@@ -1,0 +1,593 @@
+"""Тесты B03: порядок прохождения M1…M7, карта номеров, пометки ссылок вперёд.
+
+Инварианты INV-1…INV-7 из specs/B03.md, плюс проверка границ (какие файлы менял коммит B03).
+Корпус — 21 папка Курса I, имя которой соответствует ^(\\d\\d|П\\d)\\. .
+Парсинг ноутбуков: json.loads(path.read_text(encoding='utf-8')), текст ячейки — "".join(source).
+"""
+import difflib
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import unquote
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+COURSE_DIR_NAME = "1. Дизайн и анализ экспериментов"
+COURSE = ROOT / COURSE_DIR_NAME
+COURSE_README = COURSE / "README.md"
+PLAN = ROOT / "PLAN.md"
+ROOT_README = ROOT / "README.md"
+NUMBERING = ROOT / "docs" / "NUMBERING.md"
+ADR4 = ROOT / "docs" / "decisions" / "0004-learning-order.md"
+B03_COMMIT = "045a060"
+B03_PARENT = B03_COMMIT + "^"
+REPO_URL_TREE = "https://github.com/Alberelloo/Hypothesis-Testing-Course/tree/main/"
+
+DIR_RE = re.compile(r"^(\d\d|П\d)\. ")
+
+# ---------- эталон из specs/B03.md (таблица «Порядок») ----------
+ORDER_EXPECTED = [
+    ("M1", "Основы вывода", ["01", "02", "П1"]),
+    ("M2", "Ошибки, мощность и множественные проверки", ["04", "08", "06", "07", "П2"]),
+    ("M3", "Метрики, чувствительность и доверие", ["05", "03"]),
+    ("M4", "Последовательные дизайны", ["09", "10", "П4"]),
+    ("M5", "Сложные единицы рандомизации", ["11", "12", "П3"]),
+    ("M6", "Байес, бандиты, ранжирование", ["13", "14", "15"]),
+    ("M7", "Культура экспериментов", ["16", "17"]),
+]
+FLAT_EXPECTED = [n for _, _, nums in ORDER_EXPECTED for n in nums]
+POS = {num: i + 1 for i, num in enumerate(FLAT_EXPECTED)}
+MODULE_OF = {num: mod for mod, _, nums in ORDER_EXPECTED for num in nums}
+SEMINARS = ["П1", "П2", "П3", "П4"]
+
+# Эталон «старый номер» из specs/B03.md (INV-5), 10 — «—».
+OLD_NUMBER_EXPECTED = {
+    "01": "1.01", "02": "1.02", "04": "1.03", "05": "1.04", "06": "1.05", "07": "1.06",
+    "08": "1.07", "03": "1.08", "09": "2.01", "10": "—", "11": "2.02", "12": "2.03",
+    "13": "2.04", "14": "2.05", "15": "2.06", "16": "3.01", "17": "3.02",
+    "П1": "1.П1", "П2": "1.П2", "П3": "1.П3", "П4": "2.П1",
+}
+
+# Эталон зависимостей из INV-4 (сейчас): П1 {01,02}; П2 {02,04,П1}; П3 {02,05}; П4 {04,07,09,П2}.
+DEPS_EXPECTED = {
+    "П1": {"01", "02"},
+    "П2": {"02", "04", "П1"},
+    "П3": {"02", "05"},
+    "П4": {"04", "07", "09", "П2"},
+}
+
+# Известные ссылки вперёд из specs/B03.md (раздел «Ссылки вперёд в ноутбуках»).
+KNOWN_FORWARD = {
+    ("01", "П1"), ("02", "П1"), ("02", "05"), ("02", "09"), ("02", "11"), ("02", "12"),
+    ("02", "П2"), ("03", "П4"), ("05", "09"), ("07", "05"), ("07", "13"), ("07", "09"),
+    ("12", "15"), ("П1", "05"),
+}
+
+MARKER = "позже в курсе"
+
+SEQ_RE = re.compile(r"^(\d\d|П\d)( → (\d\d|П\d))*$")
+MODULE_HDR_RE = re.compile(r"^### (M\d+) · (.+)$", re.M)
+DEPS_RE = re.compile(r"\*\*Опирается на:\*\*\s*([^·\n]+?)\s*(?:·|$)", re.M)
+ROOT_SEQ_LINE_RE = re.compile(r"^(\d\d|П\d)( → (\d\d|П\d))+$", re.M)
+
+# INV-3 детектор
+LINK_A = re.compile(r"(?i)(лекци|заняти|практик|семинар)\w*\s+\[?(\d\d|П\d)(?!\d)")
+LINK_B = re.compile(r"\]\((https://github\.com/Alberelloo/Hypothesis-Testing-Course/tree/main/[^)\s]+)\)")
+COURSE2_BEFORE = re.compile(r"Курс\w*\s+II")
+BARE_SEM_RE = re.compile(r"(?<![\w/.%-])(П\d)(?!\d)")
+
+
+# ---------- общий парсинг ----------
+
+def read_text(path):
+    return Path(path).read_text(encoding="utf-8")
+
+
+def cell_text(cell):
+    src = cell.get("source")
+    return "".join(src) if isinstance(src, list) else (src or "")
+
+
+def load_nb(path):
+    return json.loads(read_text(path))
+
+
+def corpus():
+    """num -> папка. 21 элемент, порядок по номеру."""
+    out = {}
+    for d in sorted(COURSE.iterdir()):
+        if d.is_dir():
+            m = DIR_RE.match(d.name + ". ")
+            if m:
+                out[m.group(1)] = d
+    return out
+
+
+CORPUS = corpus()
+ALL_NUMS = sorted(CORPUS, key=lambda n: (n[0] == "П", n))
+
+
+def notebook_path(num):
+    folder = CORPUS[num]
+    for name in ("lecture.ipynb", "practice.ipynb"):
+        if (folder / name).exists():
+            return folder / name
+    return None
+
+
+def parse_order_section(text, after_h1=None):
+    """Возвращает список (модуль, название, [номера], строка_последовательности_ok) из раздела
+    «## Порядок прохождения». Если after_h1 задан — раздел ищется после первой строки `after_h1`."""
+    lines = text.split("\n")
+    start = 0
+    if after_h1 is not None:
+        start = next((i for i, l in enumerate(lines) if l.startswith(after_h1)), None)
+        if start is None:
+            return None
+    h = next((i for i in range(start, len(lines)) if lines[i] == "## Порядок прохождения"), None)
+    if h is None:
+        return None
+    end = next((i for i in range(h + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    section = lines[h + 1:end]
+    result = []
+    for i, line in enumerate(section):
+        m = re.match(r"^### (M\d+) · (.+)$", line)
+        if not m:
+            continue
+        j = i + 1
+        while j < len(section) and section[j].strip() == "":
+            j += 1
+        seq = section[j].strip() if j < len(section) else ""
+        if SEQ_RE.match(seq):
+            nums = seq.split(" → ")
+        else:
+            nums = None
+        result.append((m.group(1), m.group(2), nums, seq))
+    return result
+
+
+def order_from(parsed):
+    return [(mod, name, nums) for mod, name, nums, _ in parsed]
+
+
+# ---------- INV-1 ----------
+
+def test_inv_1_readme_order_matches_canon():
+    """INV-1: README курса содержит M1…M7 с эталонными номерами и названиями."""
+    parsed = parse_order_section(read_text(COURSE_README))
+    assert parsed is not None, "в README курса нет раздела «## Порядок прохождения»"
+    bad = [(m, s) for m, _, _, s in parsed if not SEQ_RE.match(s)]
+    assert not bad, f"строка последовательности не по формату: {bad}"
+    assert order_from(parsed) == ORDER_EXPECTED, (
+        f"README: {order_from(parsed)}\nэталон: {ORDER_EXPECTED}"
+    )
+
+
+def test_inv_1_plan_matches_readme():
+    """INV-1: PLAN.md (раздел Курса I) содержит тот же порядок, что README курса."""
+    plan_text = read_text(PLAN)
+    parsed = parse_order_section(plan_text, after_h1="# Курс I")
+    assert parsed is not None, "в PLAN.md внутри «# Курс I» нет раздела «## Порядок прохождения»"
+    assert order_from(parsed) == ORDER_EXPECTED, (
+        f"PLAN: {order_from(parsed)}\nэталон: {ORDER_EXPECTED}"
+    )
+    readme_parsed = parse_order_section(read_text(COURSE_README))
+    assert order_from(parsed) == order_from(readme_parsed), "PLAN.md и README курса расходятся"
+
+
+def test_inv_1_sequence_is_permutation_of_corpus():
+    """INV-1: конкатенация номеров — перестановка 21 номера корпуса, без повторов."""
+    assert len(CORPUS) == 21, f"в корпусе {len(CORPUS)} папок, ожидалось 21: {sorted(CORPUS)}"
+    flat = [n for _, _, nums in order_from(parse_order_section(read_text(COURSE_README))) for n in nums]
+    assert len(flat) == len(set(flat)), f"повторы в порядке: {flat}"
+    assert sorted(flat) == sorted(CORPUS), f"порядок {sorted(flat)} != корпус {sorted(CORPUS)}"
+
+
+def test_inv_1_section_before_theory_block():
+    """INV-1: раздел «Порядок прохождения» стоит раньше «## Теоретический блок» (README и PLAN)."""
+    readme = read_text(COURSE_README).split("\n")
+    i_order = readme.index("## Порядок прохождения")
+    i_theory = readme.index("## Теоретический блок")
+    assert i_order < i_theory, "в README курса раздел стоит после «## Теоретический блок»"
+    plan_text = read_text(PLAN)
+    lines = plan_text.split("\n")
+    c1 = next(i for i, l in enumerate(lines) if l.startswith("# Курс I"))
+    o = next(i for i in range(c1, len(lines)) if lines[i] == "## Порядок прохождения")
+    t = next(i for i in range(c1, len(lines)) if lines[i] == "## Теоретический блок")
+    assert o < t, "в PLAN.md раздел стоит после «## Теоретический блок» Курса I"
+
+
+# ---------- INV-2 ----------
+
+def test_inv_2_seminar_last_and_at_most_one_per_module():
+    """INV-2: каждый из П1–П4 последний в своём модуле; в модуле не больше одного семинара."""
+    problems = []
+    for mod, _, nums in ORDER_EXPECTED:
+        sem = [i for i, n in enumerate(nums) if n.startswith("П")]
+        if len(sem) > 1:
+            problems.append(f"{mod}: больше одного семинара {[nums[i] for i in sem]}")
+        for i in sem:
+            if i != len(nums) - 1:
+                problems.append(f"{mod}: семинар {nums[i]} не последний в модуле: {nums}")
+    parsed = order_from(parse_order_section(read_text(COURSE_README)))
+    for mod, _, nums in parsed:
+        sem = [n for n in nums if n.startswith("П")]
+        if len(sem) > 1:
+            problems.append(f"README {mod}: больше одного семинара {sem}")
+        for n in sem:
+            if nums[-1] != n:
+                problems.append(f"README {mod}: семинар {n} не последний: {nums}")
+    for s in SEMINARS:
+        assert s in FLAT_EXPECTED, f"{s} отсутствует в порядке"
+    assert not problems, "\n".join(problems)
+
+
+def test_inv_2_lecture_follows_each_seminar_and_none_after_15():
+    """INV-2: за каждым семинаром (кроме последнего элемента порядка) следует лекция;
+    ни один семинар не стоит после 15."""
+    parsed = order_from(parse_order_section(read_text(COURSE_README)))
+    flat = [n for _, _, nums in parsed for n in nums]
+    problems = []
+    for i, n in enumerate(flat):
+        if n.startswith("П") and i != len(flat) - 1:
+            nxt = flat[i + 1]
+            if nxt.startswith("П"):
+                problems.append(f"после {n} идёт семинар {nxt}")
+    pos15 = flat.index("15") + 1
+    late = [n for n in flat if n.startswith("П") and flat.index(n) + 1 > pos15]
+    assert not problems, "\n".join(problems)
+    assert not late, f"семинары после 15: {late}"
+
+
+# ---------- INV-3 ----------
+
+def _course_url_path(url):
+    """Путь после .../tree/main/ (с unquote) или None, если это не ссылка на Курс I."""
+    if not url.startswith(REPO_URL_TREE):
+        return None
+    path = unquote(url[len(REPO_URL_TREE):])
+    return path if path.startswith(COURSE_DIR_NAME + "/") else None
+
+
+def find_forward_candidates(cell_md, own):
+    """Детектор INV-3 (спека, раздел «Ссылки вперёд в ноутбуках»).
+    Формы (a) текст «лекция/занятие/практика/семинар NN», (b) markdown-ссылка на папку Курса I,
+    (c) голый номер семинара «П\\d» (круг 2, спека «Изменения»). Совпадение (c) — текст markdown-ссылки
+    «[П1](…)» или попавшее внутрь уже найденной ссылки — не считается второй ссылкой.
+    Возвращает dict: end -> (Y, start)."""
+    found = {}
+    # (b) markdown-ссылка на папку Курса I
+    for m in LINK_B.finditer(cell_md):
+        path = _course_url_path(m.group(1))
+        if path is None:
+            continue
+        rest = path[len(COURSE_DIR_NAME) + 1:]
+        dm = DIR_RE.match(rest.split("/")[0] + ". ")
+        if not dm:
+            continue
+        found[m.end()] = (dm.group(1), m.start())
+    # (a) текстовое упоминание «лекция/занятие/практика/семинар NN»
+    for m in LINK_A.finditer(cell_md):
+        window = cell_md[max(0, m.start() - 20):m.start()]
+        if COURSE2_BEFORE.search(window):
+            continue
+        end = m.end()
+        if cell_md[m.end():m.end() + 2] == "](":
+            close = cell_md.find(")", m.end())
+            if close == -1:
+                continue
+            url = cell_md[m.end() + 2:close]
+            if "2. Causal Inference" in unquote(url):
+                continue
+            end = close + 1
+        if end in found:
+            continue  # та же ссылка, что и в (b)
+        found[end] = (m.group(2), m.start())
+    # (c) голый номер семинара: «(см. П1)». Курс II и совпадения внутри уже найденных ссылок — пропуск.
+    for m in BARE_SEM_RE.finditer(cell_md):
+        window = cell_md[max(0, m.start() - 20):m.start()]
+        if COURSE2_BEFORE.search(window):
+            continue
+        if cell_md[m.end():m.end() + 2] == "](":
+            continue  # текст markdown-ссылки «[П1](…)»: его считают (a) или (b)
+        if any(st <= m.start() < en for en, (_, st) in found.items()):
+            continue
+        found[m.end()] = (m.group(1), m.start())
+    return found
+
+
+def test_inv_3_every_forward_link_has_marker():
+    """INV-3: у каждой ссылки вперёд (pos(Y) > pos(X)) в markdown-ячейках стоит маркер
+    «позже в курсе» в text[end:end+40]. Ссылок вперёд не меньше 15."""
+    failures = []
+    forward = []
+    for num in ALL_NUMS:
+        nb = load_nb(notebook_path(num))
+        for ci, cell in enumerate(nb["cells"]):
+            if cell.get("cell_type") != "markdown":
+                continue
+            text = cell_text(cell)
+            for end, (y, start) in sorted(find_forward_candidates(text, num).items()):
+                if y == num or y not in POS or num not in POS:
+                    continue
+                if POS[y] <= POS[num]:
+                    continue
+                forward.append((num, y))
+                if MARKER not in text[end:end + 40]:
+                    ctx = text[max(0, start - 40):end + 40].replace("\n", " ")
+                    failures.append(f"X={num} Y={y} cell={ci}: нет маркера; контекст: «{ctx}»")
+    print(f"\nссылок вперёд найдено: {len(forward)}")
+    print("пары (X→Y):", sorted(set(forward)))
+    assert len(forward) >= 15, f"ссылок вперёд {len(forward)} < 15: детектор, возможно, не работает"
+    assert len(forward) == 25, f"ссылок вперёд {len(forward)} != 25 (счёт ADR 0004, круг 2)"
+    assert not failures, f"ссылок вперёд без маркера: {len(failures)}\n" + "\n".join(failures)
+
+
+def test_inv_3_control_pair_01_to_P1_cell78():
+    """INV-3 (круг 2, контроль): в ячейке 78 лекции 01 голая ссылка «(см. П1)» детектируется как
+    ссылка вперёд 01→П1 и помечена маркером «позже в курсе»."""
+    nb = load_nb(notebook_path("01"))
+    text = cell_text(nb["cells"][78])
+    cands = find_forward_candidates(text, "01")
+    pairs = [(end, y) for end, (y, _) in cands.items()]
+    hits = [end for end, y in pairs if y == "П1" and POS["П1"] > POS["01"]]
+    assert hits, f"в ячейке 78 не найдена ссылка 01→П1; найдено: {pairs}; фрагмент: «{text[text.find('П1')-40:text.find('П1')+10]}»"
+    assert any(MARKER in text[end:end + 40] for end in hits), "у ссылки 01→П1 (ячейка 78) нет маркера"
+
+
+def test_inv_3_detector_finds_known_forward_links():
+    """INV-3 (защита детектора): все известные из спеки ссылки вперёд найдены."""
+    found = set()
+    for num in ALL_NUMS:
+        nb = load_nb(notebook_path(num))
+        for cell in nb["cells"]:
+            if cell.get("cell_type") == "markdown":
+                for _, (y, _) in find_forward_candidates(cell_text(cell), num).items():
+                    if POS.get(y, 0) > POS[num]:
+                        found.add((num, y))
+    missing = KNOWN_FORWARD - found
+    assert not missing, f"известные ссылки вперёд не найдены детектором: {sorted(missing)}"
+
+
+# ---------- INV-4 ----------
+
+def test_inv_4_deps_only_backward_and_match_expected():
+    """INV-4: «Опирается на» только назад (pos(dep) < pos(self)); набор зависимостей
+    совпадает с эталоном из спеки. Лекции без поля проходят."""
+    problems = []
+    seen = {}
+    for num in ALL_NUMS:
+        text = read_text(CORPUS[num] / "README.md")
+        m = DEPS_RE.search(text)
+        if not m:
+            continue
+        deps = [d.strip() for d in m.group(1).split(",") if d.strip()]
+        seen[num] = set(deps)
+        for d in deps:
+            if d not in CORPUS:
+                problems.append(f"{num}: зависимость {d} не из корпуса")
+            elif POS[d] >= POS[num]:
+                problems.append(f"{num}: зависимость {d} не раньше занятия")
+    for num, exp in DEPS_EXPECTED.items():
+        assert seen.get(num) == exp, f"{num}: «Опирается на» {seen.get(num)} != эталон {exp}"
+    assert not problems, "\n".join(problems)
+
+
+# ---------- INV-5 ----------
+
+NUM_TABLE_HEADER = "| Старый номер | Номер сейчас | Модуль | Позиция | Папка |"
+
+
+def _numbering_rows():
+    lines = read_text(NUMBERING).split("\n")
+    h = lines.index(NUM_TABLE_HEADER)
+    rows = []
+    for line in lines[h + 2:]:
+        if not line.startswith("|"):
+            break
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        rows.append(cells)
+    return rows
+
+
+def test_inv_5_numbering_table_has_21_rows_and_old_numbers():
+    """INV-5: docs/NUMBERING.md — таблица из 21 строки; «Старый номер» совпадает с эталоном."""
+    rows = _numbering_rows()
+    assert len(rows) == 21, f"строк данных {len(rows)}, ожидалось 21"
+    got = {r[1]: r[0] for r in rows}
+    assert set(got) == set(CORPUS), f"«Номер сейчас» {sorted(got)} != корпус {sorted(CORPUS)}"
+    mismatch = {n: (got[n], OLD_NUMBER_EXPECTED[n]) for n in CORPUS if got[n] != OLD_NUMBER_EXPECTED[n]}
+    assert not mismatch, f"«Старый номер» расходится с эталоном (факт, эталон): {mismatch}"
+
+
+def test_inv_5_module_position_folder_and_order():
+    """INV-5: «Модуль» и «Позиция» совпадают с INV-1; «Папка» существует и начинается с номера;
+    строки идут по возрастанию позиции."""
+    rows = _numbering_rows()
+    problems = []
+    positions = []
+    for r in rows:
+        old, num, mod, pos, folder = r
+        folder_name = folder.strip("`")
+        if num not in CORPUS:
+            problems.append(f"{num}: нет в корпусе")
+            continue
+        if MODULE_OF.get(num) != mod:
+            problems.append(f"{num}: модуль {mod} != {MODULE_OF.get(num)}")
+        if str(POS[num]) != pos:
+            problems.append(f"{num}: позиция {pos} != {POS[num]}")
+        if CORPUS[num].name != folder_name:
+            problems.append(f"{num}: папка «{folder_name}» != «{CORPUS[num].name}»")
+        if not (COURSE / folder_name).is_dir():
+            problems.append(f"{num}: папки «{folder_name}» нет")
+        positions.append(int(pos))
+    assert positions == sorted(positions) and positions == list(range(1, 22)), (
+        f"позиции не 1…21 по возрастанию: {positions}"
+    )
+    assert not problems, "\n".join(problems)
+
+
+def test_inv_5_course_readme_links_numbering():
+    """INV-5: в README курса есть ссылка на docs/NUMBERING.md."""
+    assert "docs/NUMBERING.md" in read_text(COURSE_README), "в README курса нет ссылки на docs/NUMBERING.md"
+
+
+# ---------- INV-6 ----------
+
+def test_inv_6_b01_b02_green():
+    """INV-6: pytest tests/test_B01.py tests/test_B02.py зелёный без изменений."""
+    r = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "tests/test_B01.py", "tests/test_B02.py"],
+        cwd=ROOT, capture_output=True, text=True, timeout=540,
+    )
+    tail = "\n".join(r.stdout.splitlines()[-25:])
+    assert r.returncode == 0, f"test_B01/test_B02 упали (код {r.returncode}):\n{tail}\n{r.stderr[-1500:]}"
+
+
+def test_inv_6_build_site_exit_zero():
+    """INV-6: python site/build_site.py возвращает 0."""
+    r = subprocess.run(
+        [sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True, text=True, timeout=540,
+    )
+    assert r.returncode == 0, f"build_site код {r.returncode}\nstdout:{r.stdout[-1500:]}\nstderr:{r.stderr[-1500:]}"
+
+
+def test_inv_6_root_readme_pointer_without_sequence():
+    """INV-6: корневой README содержит «Порядок прохождения» и не содержит строки-последовательности."""
+    text = read_text(ROOT_README)
+    assert "Порядок прохождения" in text, "в корневом README нет «Порядок прохождения»"
+    bad = ROOT_SEQ_LINE_RE.findall(text)
+    assert not bad, f"в корневом README есть строка-последовательность: {bad}"
+    assert "1. Дизайн и анализ экспериментов" in text, "корневой README не ссылается на Курс I"
+
+
+def test_inv_6_adr_0004_exists_with_required_terms():
+    """INV-6: docs/decisions/0004-learning-order.md существует и содержит M1, M7, «позже в курсе»,
+    «ADR 0003», «_INDEX»."""
+    assert ADR4.exists(), "нет docs/decisions/0004-learning-order.md"
+    text = read_text(ADR4)
+    for term in ["M1", "M7", MARKER, "ADR 0003", "_INDEX"]:
+        assert term in text, f"в ADR 0004 нет «{term}»"
+
+
+# ---------- INV-7 ----------
+
+def _git(*args):
+    return subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=ROOT,
+                          capture_output=True, check=True).stdout
+
+
+def _git_nb(parent_rev, rel):
+    raw = _git("show", f"{parent_rev}:{rel}")
+    return json.loads(raw.decode("utf-8"))
+
+
+def _allowed_inv7(text_adr):
+    """Блок <!-- INV7-ALLOW ... --> в ADR 0004: строки вида «путь | индекс ячейки»."""
+    m = re.search(r"<!--\s*INV7-ALLOW(.*?)-->", text_adr, re.S)
+    if not m:
+        return set()
+    out = set()
+    for line in m.group(1).splitlines():
+        mm = re.search(r"(\S.*?)\s*[|:]\s*(\d+)\s*$", line.strip())
+        if mm:
+            out.add((mm.group(1).strip(), int(mm.group(2))))
+    return out
+
+
+def _nav_free(text):
+    return text.replace(", позже в курсе", "").replace(" позже в курсе", "")
+
+
+def _word_changes(old, new):
+    a, b = old.split(), new.split()
+    sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    return sum(max(i2 - i1, j2 - j1) for tag, i1, i2, j1, j2 in sm.get_opcodes() if tag != "equal")
+
+
+def test_inv_7_notebooks_only_navigation_changes():
+    """INV-7: относительно родителя B03 у ноутбуков Курса I совпадают число ячеек, cell_type,
+    outputs и source code-ячеек; в markdown-ячейках после удаления маркеров различие ≤ 6 слов
+    (кроме явного списка INV7-ALLOW в ADR 0004)."""
+    allowed = _allowed_inv7(read_text(ADR4)) if ADR4.exists() else set()
+    problems = []
+    for num in ALL_NUMS:
+        path = notebook_path(num)
+        rel = path.relative_to(ROOT).as_posix()
+        try:
+            old = _git_nb(B03_PARENT, rel)
+        except subprocess.CalledProcessError:
+            problems.append(f"{rel}: нет в родителе B03")
+            continue
+        new = load_nb(path)
+        oc, nc = old["cells"], new["cells"]
+        if len(oc) != len(nc):
+            problems.append(f"{rel}: число ячеек {len(oc)} -> {len(nc)}")
+            continue
+        for i, (o, n) in enumerate(zip(oc, nc)):
+            if o.get("cell_type") != n.get("cell_type"):
+                problems.append(f"{rel} cell {i}: cell_type изменён")
+                continue
+            if n["cell_type"] == "code":
+                if cell_text(o) != cell_text(n):
+                    problems.append(f"{rel} cell {i}: source code-ячейки изменён")
+                if o.get("outputs") != n.get("outputs"):
+                    problems.append(f"{rel} cell {i}: outputs изменены")
+            elif n["cell_type"] == "markdown":
+                ot, nt = cell_text(o), cell_text(n)
+                if ot == nt:
+                    continue
+                ch = _word_changes(ot, _nav_free(nt))
+                if ch > 6 and (rel, i) not in allowed and (num, i) not in allowed:
+                    problems.append(f"{rel} cell {i}: {ch} слов изменено (>6), не в INV7-ALLOW")
+    assert not problems, "\n".join(problems)
+
+
+def test_inv_7_changed_files_within_scope():
+    """Границы B03: объединение файлов всех коммитов с темой «B03:» лежит в разрешённом наборе;
+    PLAN.md и README курса не меняют строк таблиц (только добавлен раздел); код Курса II и
+    tests/test_B01.py, tests/test_B02.py, site/ не тронуты."""
+    log = _git("log", "--format=%H%x00%s").decode("utf-8").splitlines()
+    b03 = [line.split("\x00")[0] for line in log if line.split("\x00", 1)[1].startswith("B03:")]
+    assert any(h.startswith(B03_COMMIT) for h in b03), f"коммит {B03_COMMIT} не найден среди коммитов «B03:»: {b03}"
+    files = set()
+    for h in b03:
+        out = _git("show", "--name-only", "--format=", h).decode("utf-8").split("\n")
+        files.update(f for f in out if f.strip())
+
+    accounting = [
+        re.compile(r"^tests/test_B03\.py$"),
+        re.compile(r"^tests/README\.md$"),
+        re.compile(r"^reports/[^/]+-B03\.md$"),
+        re.compile(r"^docs/PROGRESS\.md$"),
+        re.compile(r"^IMPROVEMENT-BACKLOG\.md$"),
+        re.compile(r"^specs/B03\.md$"),
+    ]
+    allowed_fixed = {
+        f"{COURSE_DIR_NAME}/README.md", "PLAN.md", "README.md", "docs/NUMBERING.md",
+        "docs/decisions/0004-learning-order.md",
+    }
+    corpus_nb = {notebook_path(n).relative_to(ROOT).as_posix() for n in ALL_NUMS}
+    bad = [f for f in files
+           if f not in allowed_fixed and f not in corpus_nb
+           and not any(p.match(f) for p in accounting)]
+    assert not bad, f"изменены неразрешённые файлы: {sorted(bad)}"
+
+    # PLAN.md: изменения только в разделе Курса I, раздел Курса II не тронут
+    plan_old = _git("show", f"{B03_PARENT}:PLAN.md").decode("utf-8")
+    plan_new = read_text(PLAN)
+
+    def course2(t):
+        i = t.find("\n# Курс II")
+        return t[i:] if i != -1 else None
+
+    assert course2(plan_old) == course2(plan_new), "в PLAN.md изменён раздел Курса II"
+
+    # README курса: таблицы не менялись — в коммите нет удалённых строк
+    numstat = _git("show", "--numstat", "--format=", B03_COMMIT).decode("utf-8").splitlines()
+    dels = {p[2]: int(p[1]) for p in (l.split("\t") for l in numstat) if len(p) == 3}
+    for f in (f"{COURSE_DIR_NAME}/README.md", "PLAN.md"):
+        assert dels.get(f, 0) == 0, f"в {f} удалены строки ({dels.get(f)}): таблицы должны остаться"
