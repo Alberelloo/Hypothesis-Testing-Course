@@ -1,0 +1,123 @@
+"""META-1…META-5: базовые структурные проверки корпуса Курса I.
+
+Файл общий для всех задач (спека B01, раздел «META-1…META-5»). Здесь нет git,
+allowlist и конкретных чисел занятий: только структура папок, паспортов и шапок.
+"""
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+C1 = ROOT / "1. Дизайн и анализ экспериментов"
+
+LESSON_RE = re.compile(r"^(\d{2}|П\d+)\. ")
+
+
+def _subdirs(path):
+    return sorted(d for d in path.iterdir() if d.is_dir())
+
+
+def _prefix(d):
+    return LESSON_RE.match(d.name).group(1)
+
+
+def _lesson_dirs():
+    return [d for d in _subdirs(C1) if LESSON_RE.match(d.name)]
+
+
+LESSONS = _lesson_dirs()
+LESSON_IDS = [_prefix(d) for d in LESSONS]
+
+
+def _cell_text(cell):
+    src = cell["source"]
+    return "".join(src) if isinstance(src, list) else src
+
+
+def test_meta_1_structure_numbering():
+    """META-1: подпапки C1 соответствуют LESSON_RE; номера лекций 01..T без пробелов и
+    повторов; номера семинаров П1..ПP без повторов."""
+    all_dirs = _subdirs(C1)
+    bad = [d.name for d in all_dirs if not LESSON_RE.match(d.name)]
+    assert not bad, f"подпапки не по формату NN./ПN.: {bad}"
+
+    prefixes = [_prefix(d) for d in LESSONS]
+    lectures = sorted(p for p in prefixes if p.isdigit())
+    seminars = sorted(p for p in prefixes if p.startswith("П"))
+    assert len(set(prefixes)) == len(prefixes), f"повторы номеров: {prefixes}"
+
+    expected_lectures = [f"{i:02d}" for i in range(1, len(lectures) + 1)]
+    assert lectures == expected_lectures, f"лекции не непрерывны: {lectures}"
+    expected_sem = [f"П{i}" for i in range(1, len(seminars) + 1)]
+    assert sorted(seminars, key=lambda s: int(s[1:])) == expected_sem, (
+        f"семинары не непрерывны: {seminars}"
+    )
+
+
+@pytest.mark.parametrize("lesson", LESSONS, ids=LESSON_IDS)
+def test_meta_2_files_per_lesson(lesson):
+    """META-2: лекция — lecture.ipynb без practice.ipynb; семинар — наоборот; README.md есть."""
+    is_seminar = _prefix(lesson).startswith("П")
+    has_lec = (lesson / "lecture.ipynb").is_file()
+    has_pr = (lesson / "practice.ipynb").is_file()
+    assert (lesson / "README.md").is_file(), "нет README.md"
+    if is_seminar:
+        assert has_pr and not has_lec, f"семинар: practice={has_pr}, lecture={has_lec}"
+    else:
+        assert has_lec and not has_pr, f"лекция: lecture={has_lec}, practice={has_pr}"
+
+
+@pytest.mark.parametrize("lesson", LESSONS, ids=LESSON_IDS)
+def test_meta_3_readme_header(lesson):
+    """META-3: первая строка README — `# {prefix}. <название>`; есть строка
+    `> **Курс:** Дизайн и анализ экспериментов` с **Время:** и **Статус:**."""
+    p = _prefix(lesson)
+    lines = (lesson / "README.md").read_text(encoding="utf-8").splitlines()
+    assert re.match(rf"^# {re.escape(p)}\. \S", lines[0]), f"первая строка: {lines[0]!r}"
+    banner = [
+        l for l in lines
+        if l.startswith("> **Курс:** Дизайн и анализ экспериментов")
+    ]
+    assert banner, "нет строки '> **Курс:** Дизайн и анализ экспериментов'"
+    assert any("**Время:**" in l and "**Статус:**" in l for l in banner), (
+        f"в строке курса нет **Время:** и **Статус:**: {banner}"
+    )
+
+
+@pytest.mark.parametrize("lesson", LESSONS, ids=LESSON_IDS)
+def test_meta_4_notebook_header(lesson):
+    """META-4: ноутбук парсится json, nbformat == 4, cells не пуст, cells[0] — markdown,
+    первая строка cells[0] — `# {prefix}. <название>`."""
+    p = _prefix(lesson)
+    nb_path = lesson / ("practice.ipynb" if p.startswith("П") else "lecture.ipynb")
+    nb = json.loads(nb_path.read_text(encoding="utf-8"))
+    assert nb.get("nbformat") == 4, f"nbformat={nb.get('nbformat')}"
+    assert nb["cells"], "cells пуст"
+    first = nb["cells"][0]
+    assert first["cell_type"] == "markdown", f"cells[0]={first['cell_type']}"
+    first_line = _cell_text(first).splitlines()[0] if _cell_text(first) else ""
+    assert re.match(rf"^# {re.escape(p)}\. \S", first_line), (
+        f"первая строка cells[0]: {first_line!r}"
+    )
+
+
+@pytest.mark.parametrize("lesson", LESSONS, ids=LESSON_IDS)
+def test_meta_5_course_readme_table(lesson):
+    """META-5: в C1/README.md есть строка таблицы `| {prefix} |`."""
+    text = (C1 / "README.md").read_text(encoding="utf-8")
+    assert re.search(rf"^\| {re.escape(_prefix(lesson))} \|", text, re.M), (
+        f"нет строки таблицы для {_prefix(lesson)} в C1/README.md"
+    )
+
+
+def test_meta_5_table_rows_exist():
+    """META-5 (обратная часть): каждая строка таблицы `| NN |` / `| ПN |` ссылается
+    на существующую папку."""
+    text = (C1 / "README.md").read_text(encoding="utf-8")
+    rows = re.findall(r"^\| (\d{2}|П\d+) \|", text, re.M)
+    existing = set(LESSON_IDS)
+    missing = [r for r in rows if r not in existing]
+    assert rows, "в C1/README.md нет строк таблицы занятий"
+    assert not missing, f"строки таблицы без папки: {missing}"
