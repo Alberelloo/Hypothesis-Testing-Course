@@ -18,6 +18,8 @@
 
 A/B-тестирование от основ до продвинутых дизайнов — последовательное тестирование, switchback, кластерные и байесовские A/B, MAB, interleaving — и культура экспериментов.
 
+Порядок прохождения по модулям, с семинарами внутри модулей, — в [README курса](<1. Дизайн и анализ экспериментов>).
+
 ### [Курс II · Causal Inference](<2. Causal Inference>)
 
 Причинные графы, регрессия, Difference-in-Differences, instrumental variables, RDD, matching/PSM, synthetic control и ML-оценщики.
