@@ -513,8 +513,10 @@ def _git(*args):
     return subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
 
 
-def _b01_range():
-    log = _git("log", "--format=%H%x09%s").splitlines()
+def _b01_commits():
+    """Коммиты B01 по теме (`B01:`), от старого к новому. Процессные коммиты
+    без префикса (например 554f5bb) сюда не попадают."""
+    log = _git("log", "--reverse", "--format=%H%x09%s").splitlines()
     commits = []
     for line in log:
         h, _, subj = line.partition("\t")
@@ -522,10 +524,20 @@ def _b01_range():
             commits.append(h)
     if not commits:
         pytest.fail("нет коммита B01 (тема начинается с 'B01:')")
-    # log идёт от нового к старому: commits[0] — самый поздний, commits[-1] — самый ранний
-    early, late = commits[-1], commits[0]
-    base = _git("rev-parse", f"{early}^").strip()
-    return base, late
+    return commits
+
+
+def _b01_base():
+    """База A: родитель самого раннего коммита B01 (d57a36f)."""
+    return _git("rev-parse", f"{_b01_commits()[0]}^").strip()
+
+
+def _b01_files(commit_list=None):
+    """Объединение файлов, затронутых каждым коммитом B01 (`git show` по отдельности)."""
+    files = set()
+    for h in commit_list or _b01_commits():
+        files.update(_git("show", "--name-only", "--no-renames", "--format=", h).splitlines())
+    return sorted(files)
 
 
 ALLOWED_COURSE = [
@@ -563,20 +575,26 @@ ALLOWED_FILES = (
         "docs/PROGRESS.md",
         "IMPROVEMENT-BACKLOG.md",
         "specs/B01.md",
+        "tests/test_B01.py",
+        "tests/test_meta_structure.py",
+        "tests/README.md",
+        "docs/PROGRESS.md",
+        "IMPROVEMENT-BACKLOG.md",
     }
 )
+ALLOWED_PATTERNS = (re.compile(r"^reports/.+-B01\.md$"), re.compile(r"^tests/.+"))
 
 
 def _allowed_path(p):
-    return p in ALLOWED_FILES or p.startswith(("reports/", "tests/"))
+    return p in ALLOWED_FILES or any(r.match(p) for r in ALLOWED_PATTERNS)
 
 
 def test_inv_8_only_allowed_files():
     """INV-8: git diff A..B (только коммиты B01) содержит только разрешённые файлы."""
-    base, late = _b01_range()
-    changed = _git("diff", "--no-renames", "--name-only", base, late).splitlines()
+    commits = _b01_commits()
+    changed = _b01_files(commits)
     bad = [f for f in changed if not _allowed_path(f)]
-    print(f"[info] диапазон {base[:7]}..{late[:7]}: файлов {len(changed)}")
+    print(f"[info] коммиты B01: {[c[:7] for c in commits]}; объединение файлов: {len(changed)}")
     assert not bad, f"файлы вне разрешённого набора: {bad}"
 
 
@@ -616,20 +634,14 @@ def test_inv_9_site_links_rewritten():
 
 
 # ---------------------------------------------------------------- INV-10 / INV-11
-def _changed_c1_nb():
-    base, late = _b01_range()
-    names = _git("diff", "--no-renames", "--name-only", base, late, "--", C1_NAME).splitlines()
-    return base, late, names
-
-
 def _nb_changed_list():
-    base, _late, names = _changed_c1_nb()
-    return [n for n in names if n.endswith(".ipynb")], base
+    names = [f for f in _b01_files() if f.startswith(C1_NAME + "/")]
+    return [n for n in names if n.endswith(".ipynb")]
 
 
 def _nb_list_safe():
     try:
-        return _nb_changed_list()[0]
+        return _nb_changed_list()
     except BaseException:  # нет коммита B01: тест INV-8 уже даёт FAIL с сообщением
         return []
 
@@ -638,7 +650,7 @@ def _nb_list_safe():
 def test_inv_10_only_source_changed(rel):
     """INV-10: ноутбук отличается от базы только в source (cell_type, outputs, metadata,
     execution_count, id, верхнеуровневые metadata/nbformat неизменны; число ячеек то же)."""
-    base, _late = _b01_range()  # база A; новая версия — из рабочего дерева
+    base = _b01_base()  # база A; новая версия — из рабочего дерева
     old = json.loads(_git("show", f"{base}:{rel}"))
     new = nb_load(ROOT / rel)
     assert len(old["cells"]) == len(new["cells"]), "число ячеек изменилось"
@@ -684,15 +696,20 @@ EXPECTED_N = {
 def test_inv_11_diff_volume():
     """INV-11: numstat по занятиям Курса I совпадает с таблицей: added == deleted == N,
     набор файлов тот же (24 файла, 106 строк)."""
-    base, late = _b01_range()
-    out = _git("diff", "--no-renames", "--numstat", base, late, "--", C1_NAME)
+    # Сумма numstat по каждому коммиту B01, только файлы курса (C1).
+    per_file = {}
+    for h in _b01_commits():
+        out = _git("show", "--numstat", "--no-renames", "--format=", h, "--", C1_NAME)
+        for line in out.splitlines():
+            add, dele, path = line.split("\t")
+            a, d = per_file.get(path, (0, 0))
+            per_file[path] = (a + int(add), d + int(dele))
     got = {}
-    for line in out.splitlines():
-        add, dele, path = line.split("\t")
+    for path, (a, d) in per_file.items():
         rel = path[len(C1_NAME) + 1:]
         parts = rel.split("/", 1)
         key = (_prefix_of_folder(parts[0]), parts[1] if len(parts) > 1 else parts[0])
-        got[key] = (add, dele)
+        got[key] = (str(a), str(d))
     problems = []
     for key, n in EXPECTED_N.items():
         if key not in got:

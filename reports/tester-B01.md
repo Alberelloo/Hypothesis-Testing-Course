@@ -2059,3 +2059,168 @@ tests/test_meta_structure.py::test_meta_5_table_rows_exist PASSED
 
 ======================== 472 passed, 2 skipped in 8.88s ========================
 ```
+
+## Исправление теста INV-8 (после закрытия)
+
+Причина: `_b01_range()` брал диапазон от родителя самого раннего до самого позднего коммита с темой `B01:`.
+В диапазон попал процессный коммит 554f5bb (`.claude/agents/architect.md`, `docs/FOREMAN-BRIEF.md`) без префикса `B01:`,
+а учётные файлы из коммита eedab3c (`tests/`, `reports/tester-B01.md`, `reports/reviewer-B01.md`, `docs/PROGRESS.md`,
+`IMPROVEMENT-BACKLOG.md`, `tests/README.md`) не были в разрешённом наборе.
+
+Что изменено (только `tests/test_B01.py`):
+- INV-8: файлы берутся как объединение `git show --name-only` по каждому коммиту с темой `B01:` (f4e96fb и eedab3c), а не диффом диапазона.
+- В разрешённый набор добавлены: `tests/test_B01.py`, `tests/test_meta_structure.py`, `tests/README.md`, `reports/*-B01.md`
+  (шаблон `^reports/.+-B01\.md$`), `docs/PROGRESS.md`, `IMPROVEMENT-BACKLOG.md`. Каталог `tests/` разрешён целиком, как и раньше.
+- INV-10 и INV-11 тоже не используют диапазон: база A = родитель самого раннего коммита B01 (d57a36f),
+  список ноутбуков — объединение файлов коммитов B01 внутри `1. Дизайн и анализ экспериментов/`,
+  INV-11 суммирует `git show --numstat` каждого коммита B01 только по файлам курса (C1).
+  Процессный коммит 554f5bb и учётный eedab3c на INV-11 не влияют: в курсе они ничего не меняют.
+  Значения ожидаемого объёма не менялись: 24 файла, 106 строк (added = deleted = N по таблице спеки).
+
+Код изменённых помощников и тестов:
+
+```python
+def _b01_commits():
+    """Коммиты B01 по теме (`B01:`), от старого к новому. Процессные коммиты
+    без префикса (например 554f5bb) сюда не попадают."""
+    log = _git("log", "--reverse", "--format=%H%x09%s").splitlines()
+    commits = []
+    for line in log:
+        h, _, subj = line.partition("\t")
+        if subj.startswith("B01:"):
+            commits.append(h)
+    if not commits:
+        pytest.fail("нет коммита B01 (тема начинается с 'B01:')")
+    return commits
+```
+
+```python
+def _b01_base():
+    """База A: родитель самого раннего коммита B01 (d57a36f)."""
+    return _git("rev-parse", f"{_b01_commits()[0]}^").strip()
+```
+
+```python
+def _b01_files(commit_list=None):
+    """Объединение файлов, затронутых каждым коммитом B01 (`git show` по отдельности)."""
+    files = set()
+    for h in commit_list or _b01_commits():
+        files.update(_git("show", "--name-only", "--no-renames", "--format=", h).splitlines())
+    return sorted(files)
+```
+
+```python
+ALLOWED_PATTERNS = (re.compile(r"^reports/.+-B01\.md$"), re.compile(r"^tests/.+"))
+```
+
+```python
+def _allowed_path(p):
+    return p in ALLOWED_FILES or any(r.match(p) for r in ALLOWED_PATTERNS)
+```
+
+```python
+def test_inv_8_only_allowed_files():
+    """INV-8: git diff A..B (только коммиты B01) содержит только разрешённые файлы."""
+    commits = _b01_commits()
+    changed = _b01_files(commits)
+    bad = [f for f in changed if not _allowed_path(f)]
+    print(f"[info] коммиты B01: {[c[:7] for c in commits]}; объединение файлов: {len(changed)}")
+    assert not bad, f"файлы вне разрешённого набора: {bad}"
+```
+
+```python
+def _nb_changed_list():
+    names = [f for f in _b01_files() if f.startswith(C1_NAME + "/")]
+    return [n for n in names if n.endswith(".ipynb")]
+```
+
+```python
+@pytest.mark.parametrize("rel", _nb_list_safe(), ids=lambda x: Path(x).name)
+def test_inv_10_only_source_changed(rel):
+    """INV-10: ноутбук отличается от базы только в source (cell_type, outputs, metadata,
+    execution_count, id, верхнеуровневые metadata/nbformat неизменны; число ячеек то же)."""
+    base = _b01_base()  # база A; новая версия — из рабочего дерева
+    old = json.loads(_git("show", f"{base}:{rel}"))
+    new = nb_load(ROOT / rel)
+    assert len(old["cells"]) == len(new["cells"]), "число ячеек изменилось"
+    diffs = []
+    for i, (a, b) in enumerate(zip(old["cells"], new["cells"])):
+        for key in ("cell_type", "outputs", "metadata", "execution_count", "id"):
+            if (key in a or key in b) and a.get(key) != b.get(key):
+                diffs.append(f"ячейка {i}: поле {key} изменилось")
+    for key in ("metadata", "nbformat", "nbformat_minor"):
+        if old.get(key) != new.get(key):
+            diffs.append(f"верхний уровень {key} изменился")
+    assert not diffs, "\n".join(diffs)
+```
+
+```python
+def test_inv_11_diff_volume():
+    """INV-11: numstat по занятиям Курса I совпадает с таблицей: added == deleted == N,
+    набор файлов тот же (24 файла, 106 строк)."""
+    # Сумма numstat по каждому коммиту B01, только файлы курса (C1).
+    per_file = {}
+    for h in _b01_commits():
+        out = _git("show", "--numstat", "--no-renames", "--format=", h, "--", C1_NAME)
+        for line in out.splitlines():
+            add, dele, path = line.split("\t")
+            a, d = per_file.get(path, (0, 0))
+            per_file[path] = (a + int(add), d + int(dele))
+    got = {}
+    for path, (a, d) in per_file.items():
+        rel = path[len(C1_NAME) + 1:]
+        parts = rel.split("/", 1)
+        key = (_prefix_of_folder(parts[0]), parts[1] if len(parts) > 1 else parts[0])
+        got[key] = (str(a), str(d))
+    problems = []
+    for key, n in EXPECTED_N.items():
+        if key not in got:
+            problems.append(f"нет в диффе: {key}")
+            continue
+        a, d = got[key]
+        if not (a == d == str(n)):
+            problems.append(f"{key}: added={a} deleted={d}, ожидалось {n}")
+    for key in got:
+        if key not in EXPECTED_N:
+            problems.append(f"лишний файл в диффе: {key}")
+    total = sum(int(v[0]) + int(v[1]) for v in got.values())
+    print(f"[info] файлов в диффе Курса I: {len(got)}, сумма added+deleted: {total}")
+    assert not problems, "\n".join(problems)
+```
+
+Лог (`pytest tests/test_B01.py -v -s -k "inv_8 or inv_10 or inv_11"`):
+```
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /root/Hypothesis-Testing-Course/.venv-tests/bin/python3
+rootdir: /root/Hypothesis-Testing-Course
+collecting ... collected 388 items / 366 deselected / 22 selected
+
+tests/test_B01.py::test_inv_8_only_allowed_files [info] коммиты B01: ['f4e96fb', 'eedab3c']; объединение файлов: 35
+PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[lecture.ipynb0] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[lecture.ipynb1] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[lecture.ipynb2] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[lecture.ipynb3] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[lecture.ipynb4] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[lecture.ipynb5] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[lecture.ipynb6] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[lecture.ipynb7] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[lecture.ipynb8] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[lecture.ipynb9] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[lecture.ipynb10] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[lecture.ipynb11] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[lecture.ipynb12] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[lecture.ipynb13] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[lecture.ipynb14] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[lecture.ipynb15] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[practice.ipynb0] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[practice.ipynb1] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[practice.ipynb2] PASSED
+tests/test_B01.py::test_inv_10_only_source_changed[practice.ipynb3] PASSED
+tests/test_B01.py::test_inv_11_diff_volume [info] файлов в диффе Курса I: 24, сумма added+deleted: 212
+PASSED
+
+====================== 22 passed, 366 deselected in 2.09s ======================
+```
+
+Полный прогон `pytest tests/test_B01.py -q` после исправления: 386 passed, 2 skipped (пропуски — те же два, что описаны выше).
