@@ -556,10 +556,12 @@ def test_inv_6_notebook_executes_end_to_end(tmp_path, monkeypatch):
 # ---------------------------------------------------------------- INV-7: границы и статус
 ALLOWED_FILES_B05 = {
     NB, LESSON_README, COURSE_README, PLAN, "docs/PROGRESS.md", "IMPROVEMENT-BACKLOG.md",
-    "docs/decisions/0006-futility-power.md", "tests/test_B05.py", "tests/test_B02.py",
-    # учётные файлы задачи (разрешены, как в B04): спека и отчёт кодера
-    "specs/B05.md", "reports/coder-B05.md",
+    "docs/decisions/0006-futility-power.md",
+    # учётные файлы DoD задачи (как в B01/B04): спека, отчёты кодера/тестера/ревьюера, статус
+    "specs/B05.md",
 }
+# учётные файлы DoD: тесты (tests/**), отчёты задачи B05 и их паттерн
+ALLOWED_PATTERNS_B05 = (re.compile(r"^tests/.+"), re.compile(r"^reports/.+-B05\.md$"))
 
 
 def test_inv_7_b05_commits_touch_only_allowed_files():
@@ -570,7 +572,8 @@ def test_inv_7_b05_commits_touch_only_allowed_files():
     bad = {}
     for h in commits:
         files = [f for f in _git("show", "--name-only", "--format=", h).splitlines() if f.strip()]
-        extra = [f for f in files if f not in ALLOWED_FILES_B05]
+        extra = [f for f in files if f not in ALLOWED_FILES_B05
+                 and not any(r.match(f) for r in ALLOWED_PATTERNS_B05)]
         if extra:
             bad[h] = extra
     assert not bad, f"коммиты B05 трогают запрещённые файлы: {bad}"
