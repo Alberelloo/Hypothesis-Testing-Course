@@ -606,4 +606,4 @@ def test_inv_7_test_b02_target_for_10_matches_done_state():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     name, status, hours, deps = mod.TARGET["10"]
-    assert status == "✅" and name == "Futility" and hours == 1.5 and deps == [], mod.TARGET["10"]
+    assert status == "✅" and name == "Futility" and hours == 2.75 and deps == [], mod.TARGET["10"]
