@@ -1,0 +1,606 @@
+"""Тесты B05: лекция 10 (futility). INV-1…INV-7 из specs/B05.md.
+
+Объект проверки — `1. Дизайн и анализ экспериментов/10. Futility-анализ/lecture.ipynb` на HEAD
+и (для детектора INV-1) на родителе коммита c84aa6c.
+
+Правила тестов:
+- ноутбук парсится через json.loads(path.read_text(encoding='utf-8')); nbformat только для
+  исполнения в INV-6 (nbclient требует nbformat);
+- core-ячейки (тег `core`) исполняются в подпроцессе, где импорт plotly, ipywidgets, tqdm,
+  widgetsnbextension, comm блокирован, а сокетные соединения вне loopback запрещены;
+- тяжёлые проверки (inflation_factor ~60 с, oc на 50 000 путей, исполнение всего ноутбука)
+  помечены `@pytest.mark.slow` и выполняются, а не пропускаются.
+"""
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+C1_NAME = "1. Дизайн и анализ экспериментов"
+LESSON_DIR = f"{C1_NAME}/10. Futility-анализ"
+NB = f"{LESSON_DIR}/lecture.ipynb"
+LESSON_README = f"{LESSON_DIR}/README.md"
+COURSE_README = f"{C1_NAME}/README.md"
+PLAN = "PLAN.md"  # в репозитории PLAN Курса I лежит в корне, как и в test_B02.py
+B05_COMMIT = "c84aa6c"
+B05_PARENT = B05_COMMIT + "^"
+
+# ---------------------------------------------------------------- общие хелперы
+def _git(*args):
+    return subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=ROOT,
+                          capture_output=True, text=True, encoding="utf-8", check=True).stdout
+
+
+def _blob(rev, rel):
+    return (ROOT / rel).read_text(encoding="utf-8") if rev is None else _git("show", f"{rev}:{rel}")
+
+
+def _nb(rev=None):
+    return json.loads(_blob(rev, NB))
+
+
+def _text(x):
+    return "".join(x) if isinstance(x, list) else (x or "")
+
+
+def _src(cell):
+    return _text(cell.get("source"))
+
+
+def _cid(cell):
+    return cell.get("id") or (cell.get("metadata") or {}).get("id")
+
+
+def _cells(nb, typ):
+    return [c for c in nb["cells"] if c.get("cell_type") == typ]
+
+
+def _md_cells(nb):
+    return [(_cid(c), _src(c)) for c in _cells(nb, "markdown")]
+
+
+def _tags(cell):
+    return (cell.get("metadata") or {}).get("tags") or []
+
+
+_SCRIPT = re.compile(r"<script\b.*?</script>", re.S | re.I)
+
+
+def _outputs_text(nb):
+    """Выводы code-ячеек: stream.text, execute_result/display_data text/plain и text/html.
+
+    Plotly JSON (application/vnd.plotly.v1+json), bdata и содержимое <script> в text/html
+    не включаются. text/plain у FigureWidget — тоже repr с данными графика, его пропускаем.
+    """
+    parts = []
+    for c in _cells(nb, "code"):
+        for o in c.get("outputs", []) or []:
+            if o.get("output_type") == "stream":
+                parts.append(_text(o.get("text")))
+            elif o.get("output_type") in ("execute_result", "display_data"):
+                d = o.get("data", {}) or {}
+                if "text/plain" in d:
+                    t = _text(d["text/plain"])
+                    if not re.match(r"\s*(FigureWidget|Figure)\(", t):
+                        parts.append(t)
+                if "text/html" in d:
+                    parts.append(_SCRIPT.sub(" ", _text(d["text/html"])))
+    return "\n".join(parts)
+
+
+def _cell_output_text(nb, cid):
+    cell = [c for c in _cells(nb, "code") if _cid(c) == cid]
+    assert len(cell) == 1, f"ячейка {cid}: найдено {len(cell)}"
+    return _outputs_text({"cells": cell})
+
+
+# ---------------------------------------------------------------- INV-1: детектор «текст ⊂ выводы»
+# Числа из markdown, которые проверяются по выводам. Константа ALLOWED — исключения спеки:
+# не больше 12 значений, у каждого комментарий; допустимы только входные параметры дизайна и
+# нормативные пороги (см. PERMITTED_EXC). Вычисленный результат в ALLOWED — провал.
+# Исключений не понадобилось: на HEAD все 78 контролируемых чисел находятся в выводах без них.
+# Допустимые кандидаты (спека, INV-1): входные параметры дизайна и нормативные пороги. Если на
+# будущем HEAD число не найдётся, добавлять сюда только с категорией «(а)» или «(б)» и комментарием.
+ALLOWED = {}
+PERMITTED_EXC = {0.05, 0.2, 0.15, 0.8, 0.1, 0.3, 5, 20, 30, 50}
+
+MATH_BLOCK = re.compile(r"\$\$.*?\$\$|\$[^$\n]+?\$", re.S)
+APPROX = re.compile(r"(?:\\approx|≈)\s*\$?\s*([-−]?\d+(?:\.\d+)?)")
+HEADING = re.compile(r"(?m)^#+.*$")
+LINK_PATH = re.compile(r"\.\./[^\s)\]]*")
+SECTION_REF = re.compile(r"(?:раздел\w*|разд\.|§|п\.)[^\d\n]{0,7}?\d+(?:\.\d+)+")
+TRIPLE = re.compile(r"\d+\.\d+\.\d+")
+NUM_TOKEN = re.compile(r"(?<![\w.,])([-−]?\d+(?:[.,]\d+)?)(\s?(?:%|п\.п\.))?")
+NUM_OUT = re.compile(r"-?\d+(?:\.\d+)?(?:e-?\d+)?")
+
+
+def _controlled_tokens(md):
+    """Контролируемые числа markdown: список (текст, значение, число знаков после запятой)."""
+    md = md.replace("{,}", ".")
+    md = HEADING.sub(" ", md)
+    md = LINK_PATH.sub(" ", md)
+    forced = []
+    for m in MATH_BLOCK.finditer(md):
+        for a in APPROX.finditer(m.group(0)):
+            num = a.group(1).replace("−", "-")
+            d = len(num.split(".")[1]) if "." in num else 0
+            forced.append((a.group(1), float(num), d))
+    md = MATH_BLOCK.sub(" ", md)
+    md = SECTION_REF.sub(" ", md)
+    md = TRIPLE.sub(" ", md)
+    out = list(forced)
+    for m in NUM_TOKEN.finditer(md):
+        raw, pct = m.group(1), m.group(2)
+        norm = raw.replace("−", "-").replace(",", ".")
+        if "." in norm:
+            d = len(norm.split(".")[1])
+        elif pct:
+            d = 0
+        else:
+            continue  # целое без % и п.п. не контролируется
+        out.append((raw, float(norm), d))
+    return out
+
+
+def _output_pool(nb):
+    return [float(x) for x in NUM_OUT.findall(_outputs_text(nb))]
+
+
+def _matches(x, d, pool):
+    tol = 0.5 * 10 ** (-d) + 1e-12
+    return any(abs(x - y) <= tol or abs(x - 100 * y) <= tol for y in pool)
+
+
+def _unfound(nb):
+    """Список ненайденных контролируемых чисел (без исключений ALLOWED — они отдельно)."""
+    pool = _output_pool(nb)
+    bad = []
+    for cid, md in _md_cells(nb):
+        for raw, x, d in _controlled_tokens(md):
+            if not _matches(x, d, pool):
+                bad.append((cid, raw, x, d))
+    return bad
+
+
+def _unfound_after_exceptions(nb):
+    out = []
+    for cid, raw, x, d in _unfound(nb):
+        if any(abs(x - v) < 1e-12 for v in ALLOWED):
+            continue
+        out.append((cid, raw, x, d))
+    return out
+
+
+def test_inv_1_markdown_numbers_found_in_outputs_on_head():
+    """INV-1 (контентный): каждое контролируемое число markdown есть в выводах HEAD."""
+    bad = _unfound_after_exceptions(_nb())
+    assert not bad, f"числа текста без совпадения в выводах: {bad}"
+
+
+def test_inv_1_allowed_exceptions_are_minimal_and_documented():
+    """INV-1: исключений не больше 12, каждое с комментарием и категорией (а) или (б);
+    значение — только входной параметр или нормативный порог (вычисленное в ALLOWED — провал)."""
+    assert len(ALLOWED) <= 12, f"исключений {len(ALLOWED)} > 12"
+    for v, why in ALLOWED.items():
+        assert why.strip(), f"у исключения {v} нет комментария"
+        assert why.startswith("(а)") or why.startswith("(б)"), f"у исключения {v} нет категории: {why}"
+        assert v in PERMITTED_EXC, f"исключение {v} не входной параметр и не порог; вычисленное значение в ALLOWED — провал"
+
+
+def test_inv_1_detector_finds_mismatches_on_parent_of_b05():
+    """INV-1: на родителе c84aa6c детектор находит хотя бы одно ненайденное число."""
+    parent = _nb(B05_PARENT)
+    bad = _unfound_after_exceptions(parent)
+    assert bad, "на родителе B05 детектор не нашёл расхождений: детектор не работает"
+    print(f"\nродитель {B05_PARENT}: ненайденных чисел = {len(bad)}; примеры: {bad[:8]}")
+
+
+# ---------------------------------------------------------------- INV-2: CP возрастает по θ
+THETA0 = re.compile(r"(?:\\theta|θ)\s*=\s*0(?![\d.,])")
+FORBID_THETA0_CP = re.compile(r"редко останавлива|почти никогда не останавлива|консерватив|осторожн")
+SENT_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
+# блок выбора θ для CP: <summary>Какое $\theta$ подставить</summary> … </details>
+CHOICE_BLOCK = re.compile(r"<summary>\s*Какое\s+(?:\$\\theta\$|θ)\s+подставить\s*</summary>(.*?)</details>", re.S)
+
+
+def _sentences(text):
+    return [s for s in SENT_SPLIT.split(text) if s and s.strip()]
+
+
+def test_inv_2_markdown_theta0_cp_is_aggressive_not_conservative():
+    """INV-2 (контентный): про CP при θ=0 текст не говорит «консервативно/редко останавливает».
+
+    Область: предложения с θ=0 и «CP» в любом месте, и все предложения блока «Какое θ подставить»
+    (он обязан существовать — иначе тест проходил бы пусто)."""
+    nb = _nb()
+    bad = []
+    has_aggressive = False
+    choice_blocks = 0
+    for cid, text in _md_cells(nb):
+        scope_choice = [m.group(1) for m in CHOICE_BLOCK.finditer(text)]
+        choice_blocks += len(scope_choice)
+        choice_sents = {s for blk in scope_choice for s in _sentences(blk)}
+        for s in _sentences(text):
+            if THETA0.search(s) and "агрессивн" in s:
+                has_aggressive = True
+            in_choice = s in choice_sents
+            if THETA0.search(s) and ("CP" in s or in_choice) and FORBID_THETA0_CP.search(s):
+                bad.append((cid, s.strip()[:160]))
+    assert choice_blocks >= 1, "нет блока «Какое θ подставить» в markdown"
+    assert not bad, f"предложения про CP при θ=0 с недопустимой характеристикой: {bad}"
+    assert has_aggressive, "нет предложения с θ=0 и «агрессивн»"
+    # сверх буквы спеки (усиление): ни одно предложение с θ=0 во всём markdown не называет правило
+    # «консервативным/редко останавливающим»; §4.5 («θ=0 даёт слишком осторожное правило…») без слова CP
+    strict = [(cid, s.strip()[:160]) for cid, text in _md_cells(nb) for s in _sentences(text)
+              if THETA0.search(s) and FORBID_THETA0_CP.search(s)]
+    assert not strict, f"θ=0 рядом с «осторожн/консерватив/редко останавлива»: {strict}"
+    all_md = "\n".join(t for _, t in _md_cells(nb))
+    for phrase in ("консервативно, редко останавливает", "слишком осторожное правило"):
+        assert phrase not in all_md, f"исходная формулировка осталась: «{phrase}»"
+
+
+# ---------------------------------------------------------------- INV-3: нет безусловной «гарантии β»
+FORBID_II = [
+    r"контролир\w* ошибк\w* II рода",
+    r"гаранти\w*[^.]{0,40}(мощност|II рода|\\beta)",
+    r"ошибк\w* II рода\s*\$?\\le\s*\\beta",
+    r"II рода по построению",
+    r"немного увеличьте",
+]
+II_EXCEPTION = re.compile(r"в R раз|R раз|инфляц")
+SE_INV3 = 0.80 - 3 * math.sqrt(0.16 / 50000)  # 0.7946…, граница из спеки
+
+
+def test_inv_3_markdown_no_unconditional_beta_guarantee():
+    """INV-3 (контентный): «контролирует ошибку II рода», «гарантия по β» и аналоги — только с условием R раз."""
+    bad = []
+    for cid, text in _md_cells(_nb()):
+        for pat in FORBID_II:
+            for m in re.finditer(pat, text, re.IGNORECASE):
+                s = next((x for x in _sentences(text) if m.group(0) in x), m.group(0))
+                if not II_EXCEPTION.search(s):
+                    bad.append((cid, pat, s.strip()[:160]))
+    assert not bad, f"безусловные формулировки про β: {bad}"
+
+
+def test_inv_3_markdown_has_inflation_cell_with_R_and_gap():
+    """INV-3: есть markdown-ячейка, где одновременно «инфляц», «R» и «зазор»."""
+    ok = [cid for cid, t in _md_cells(_nb())
+          if "инфляц" in t and re.search(r"\bR\b", t) and "зазор" in t]
+    assert ok, "нет markdown-ячейки с «инфляц», «R» и «зазор»"
+
+
+@pytest.mark.slow
+def test_inv_3_code_inflation_factor_and_simulation(core_full):
+    """INV-3 (код, slow): R > 1; при θ=θ_MDE·√R |f_K − e_K| < 0.02; мощность ≥ 0.80 − 3·SE.
+
+    inflation_factor(design.t, 0.05, 0.2) вызывается ячейкой code-inflation (core), которая
+    исполняется в подпроцессе; здесь берётся её результат из пространства имён.
+    """
+    r = core_full
+    assert r["R"] > 1, f"R = {r['R']}"
+    assert r["gap"] < 0.02, f"|f_K − e_K| = {r['gap']}"
+    assert r["power_R"] >= SE_INV3, f"мощность при θ_MDE√R = {r['power_R']}, порог {SE_INV3:.4f}"
+
+
+# ---------------------------------------------------------------- исполнение core-ячеек без plotly/ipywidgets/сети
+NET_BLOCK_SRC = r'''
+import socket as _s
+_LOOP = ("127.0.0.1", "localhost", "::1")
+_orig_connect = _s.socket.connect
+def _connect(self, addr):
+    host = addr[0] if isinstance(addr, tuple) else addr
+    if isinstance(host, str) and host in _LOOP:
+        return _orig_connect(self, addr)
+    raise OSError("сеть заблокирована в тесте B05")
+def _connect_ex(self, addr):
+    raise OSError("сеть заблокирована в тесте B05")
+_s.socket.connect = _connect
+_s.socket.connect_ex = _connect_ex
+'''
+
+# stdin: один JSON {"net", "sources", "probe"}. Импорт plotly/ipywidgets/tqdm/comm — ImportError.
+RUNNER = r'''
+import sys, json
+BLOCKED = ("plotly", "ipywidgets", "widgetsnbextension", "tqdm", "comm")
+class _Blocker:
+    def find_spec(self, name, path=None, target=None):
+        if name.split(".")[0] in BLOCKED:
+            raise ImportError("импорт заблокирован в core-проверке B05: " + name)
+        return None
+sys.meta_path.insert(0, _Blocker())
+payload = json.loads(sys.stdin.read())
+exec(compile(payload["net"], "<net>", "exec"), {})
+ns = {"__name__": "__core__"}
+for i, src in enumerate(payload["sources"]):
+    exec(compile(src, f"<core-cell-{i}>", "exec"), ns)
+exec(compile(payload["probe"], "<probe>", "exec"), ns)
+print("@@RESULT@@" + json.dumps(ns["RESULT"], default=lambda o: o.item() if hasattr(o, "item") else str(o)))
+'''
+
+LIGHT_PROBE = r'''
+import inspect, math, sys
+RESULT = {}
+d = design
+RESULT["theta_mde"] = float(d.theta_mde)
+RESULT["n_max"] = float(d.n_max)
+RESULT["n_max_sigma50"] = float(Design(sigma=50.0).n_max)
+RESULT["n_max_mde20"] = float(Design(mde=20.0).n_max)
+RESULT["sigma"] = float(d.sigma)
+RESULT["mde"] = float(d.mde)
+RESULT["alpha"] = float(d.alpha)
+RESULT["beta"] = float(d.beta)
+RESULT["has_K"] = hasattr(d, "K")
+RESULT["K_val"] = getattr(d, "K", len(d.t))
+RESULT["len_t"] = len(d.t)
+thetas = [0.0, 1.0, float(d.theta_mde), 4.0]
+RESULT["cp_thetas"] = thetas
+cp = {}
+for z in [-1.0, 0.0, 1.0, 2.0]:
+    for t in [0.3, 0.5, 0.8]:
+        cp[f"{z}|{t}"] = [float(conditional_power(z, t, th)) for th in thetas]
+RESULT["cp"] = cp
+RESULT["sig_compare"] = list(inspect.signature(compare_methods).parameters)
+cmp = {}
+for K in (3, 8):
+    df, _ = compare_methods(K=K, n_sim=2000)
+    cmp[str(K)] = {row[0]: float(row[1]) for row in df[["Метод", "E[N]/N_max (H1)"]].values.tolist()}
+RESULT["cmp"] = cmp
+RESULT["heavy_modules"] = sorted(m for m in sys.modules if m.split(".")[0] in ("plotly", "ipywidgets"))
+'''
+
+FULL_PROBE = r'''
+import math, sys
+RESULT = {}
+RESULT["R"] = float(R)                      # R = inflation_factor(design.t, 0.05, 0.2) из code-inflation
+RESULT["gap"] = float(abs(fut_R[-1] - eff_R[-1]))
+RESULT["power_R"] = float(oc(design.theta_mde * math.sqrt(R), design.t, eff_R, fut_R, n_sim=50000)["FPR / power"])
+RESULT["fpr_R"] = float(oc(0.0, design.t, eff_R, fut_R, n_sim=50000)["FPR / power"])
+RESULT["heavy_modules"] = sorted(m for m in sys.modules if m.split(".")[0] in ("plotly", "ipywidgets"))
+'''
+
+
+def _run_core(exclude, probe):
+    nb = _nb()
+    sources = [_src(c) for c in _cells(nb, "code")
+               if "core" in _tags(c) and _cid(c) not in exclude]
+    payload = json.dumps({"net": NET_BLOCK_SRC, "sources": sources, "probe": probe}, ensure_ascii=False)
+    p = subprocess.run([sys.executable, "-I", "-c", RUNNER], input=payload, capture_output=True,
+                       text=True, encoding="utf-8", cwd=str(ROOT), timeout=900)
+    assert p.returncode == 0, f"core-ячейки упали без plotly/ipywidgets/сети:\n{p.stderr[-3000:]}"
+    line = [ln for ln in p.stdout.splitlines() if ln.startswith("@@RESULT@@")]
+    assert line, p.stdout[-2000:]
+    return json.loads(line[-1][len("@@RESULT@@"):])
+
+
+@pytest.fixture(scope="module")
+def core_light():
+    """Все core-ячейки, кроме code-inflation (единственная ~60 с). Без plotly/ipywidgets/сети."""
+    return _run_core({"code-inflation"}, LIGHT_PROBE)
+
+
+@pytest.fixture(scope="module")
+def core_full():
+    """Все core-ячейки, включая inflation_factor. Без plotly/ipywidgets/сети (~60–90 с)."""
+    return _run_core(set(), FULL_PROBE)
+
+
+CORE_REQUIRED = ["Design", "design =", "def alpha_spending", "def beta_spending", "def _quantile",
+                 "def _convolve", "def group_sequential_boundaries", "def conditional_power",
+                 "def simulate_trial", "def oc", "def compare_methods", "def inflation_factor"]
+
+
+def test_inv_6_core_tags_cover_required_functions_and_no_drawing():
+    """INV-6 (структурный): определения расчёта помечены core; в core нет plotly/ipywidgets/interact."""
+    nb = _nb()
+    core = [_src(c) for c in _cells(nb, "code") if "core" in _tags(c)]
+    joined = "\n".join(core)
+    for need in CORE_REQUIRED:
+        assert any(need in s for s in core), f"нет core-ячейки с «{need}»"
+    for bad in ("import plotly", "from plotly", "ipywidgets", "interact(", "go.Figure", "go.FigureWidget"):
+        assert bad not in joined, f"в core-ячейке найдено «{bad}»"
+
+
+def test_inv_6_core_cells_run_without_plotly_widgets_network(core_light):
+    """INV-6 (исполняемость): core-ячейки (без code-inflation) исполнены в подпроцессе с блокировкой
+    импорта plotly/ipywidgets/tqdm/comm и сети вне loopback; plotly/ipywidgets не загружены."""
+    assert core_light["heavy_modules"] == [], core_light["heavy_modules"]
+
+
+# ---------------------------------------------------------------- INV-2 (код): CP строго возрастает по θ
+def test_inv_2_conditional_power_strictly_increasing_in_theta(core_light):
+    """INV-2 (код): CP(z,t,θ) строго возрастает по θ на сетке z∈{−1,0,1,2}, t∈{0.3,0.5,0.8}."""
+    thetas = core_light["cp_thetas"]
+    assert thetas == sorted(thetas) and len(set(thetas)) == 4
+    bad = {}
+    for key, vals in core_light["cp"].items():
+        if not all(b > a for a, b in zip(vals, vals[1:])):
+            bad[key] = vals
+    assert not bad, f"CP не возрастает по θ при: {bad}; θ = {thetas}"
+
+
+# ---------------------------------------------------------------- INV-4: ползунки живые
+def _interact_calls(nb):
+    import ast
+    calls = []
+    funcs = {}
+    for c in _cells(nb, "code"):
+        src = _src(c)
+        try:
+            tree = ast.parse(src)
+        except SyntaxError:
+            continue
+        lines = src.splitlines()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef):
+                body = "\n".join(lines[node.body[0].lineno - 1:node.end_lineno])
+                funcs[node.name] = body
+            if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "interact":
+                calls.append((cid_or_none(c), node))
+    return calls, funcs
+
+
+def cid_or_none(c):
+    return _cid(c)
+
+
+def test_inv_4_every_interact_slider_is_used_in_function_body():
+    """INV-4 (структурный): каждый interact ссылается на функцию; имя каждого kwarg-виджета
+    встречается в её теле вне строки def."""
+    import ast
+    calls, funcs = _interact_calls(_nb())
+    assert calls, "в ноутбуке нет вызовов interact"
+    for cid, node in calls:
+        assert node.args and isinstance(node.args[0], ast.Name), f"{cid}: interact без ссылки на функцию"
+        fname = node.args[0].id
+        assert fname in funcs, f"{cid}: функция {fname} не найдена в ноутбуке"
+        for kw in node.keywords:
+            assert re.search(rf"\b{re.escape(kw.arg)}\b", funcs[fname]), \
+                f"{cid}: виджет «{kw.arg}» не используется в теле {fname}"
+
+
+def test_inv_4_no_sigma_mde_sliders_and_signature_clean_by_ast():
+    """INV-4: нет ползунков sigma/mde; у plot_comparison и compare_methods (по AST) нет sigma, mde."""
+    import ast
+    nb = _nb()
+    code = "\n".join(_src(c) for c in _cells(nb, "code"))
+    assert not re.search(r"\b(sigma|mde)\s*=\s*(FloatSlider|IntSlider)", code), "есть ползунок sigma/mde"
+    names = {}
+    for c in _cells(nb, "code"):
+        try:
+            tree = ast.parse(_src(c))
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef) and node.name in ("plot_comparison", "compare_methods"):
+                a = node.args
+                names[node.name] = [x.arg for x in a.args + a.kwonlyargs]
+    assert set(names) == {"plot_comparison", "compare_methods"}, names
+    for fn, args in names.items():
+        assert "sigma" not in args and "mde" not in args, f"{fn}: параметры {args}"
+
+
+def test_inv_4_compare_methods_signature_clean_and_K_changes_result(core_light):
+    """INV-4 (исполняемость): inspect.signature(compare_methods) без sigma/mde; без виджетов
+    compare_methods(K=3) и K=8 дают различающийся E[N]/N_max (H1) хотя бы для одного метода."""
+    assert "sigma" not in core_light["sig_compare"] and "mde" not in core_light["sig_compare"], core_light["sig_compare"]
+    k3, k8 = core_light["cmp"]["3"], core_light["cmp"]["8"]
+    diffs = {m: (k3[m], k8[m]) for m in k3 if abs(k3[m] - k8[m]) > 1e-9}
+    assert diffs, f"E[N]/N_max не меняется с K ни у одного метода: {k3} vs {k8}"
+
+
+# ---------------------------------------------------------------- INV-5: Design корректен
+def test_inv_5_design_n_max_formula_and_scaling(core_light):
+    """INV-5 (исполняемость): n_max = 2σ²(z_{1−α}+z_{1−β})²/MDE²; масштаб σ² и MDE⁻²; K не противоречит t."""
+    from scipy.stats import norm
+    z = norm.ppf(0.95) + norm.ppf(0.8)
+    base = 2 * 100.0 ** 2 * z ** 2 / 10.0 ** 2
+    assert math.isclose(core_light["n_max"], base, rel_tol=1e-9), (core_light["n_max"], base)
+    assert math.isclose(core_light["n_max_sigma50"] / core_light["n_max"], 0.25, rel_tol=1e-9)
+    assert math.isclose(core_light["n_max_mde20"] / core_light["n_max"], 0.25, rel_tol=1e-9)
+    assert core_light["K_val"] == core_light["len_t"], (core_light["K_val"], core_light["len_t"])
+    assert not core_light["has_K"] or core_light["K_val"] == core_light["len_t"]
+
+
+def test_inv_5_printed_n_max_in_outputs():
+    """INV-5: в выводах ячейки Design есть печать N_max: 1237 или 1236.5."""
+    txt = _cell_output_text(_nb(), "code-003")
+    assert re.search(r"1237|1236[.,]5", txt), f"в выводе Design нет 1237/1236.5: {txt!r}"
+
+
+# ---------------------------------------------------------------- INV-6: исполнение всего ноутбука (slow)
+NET_SITECUSTOM = NET_BLOCK_SRC
+
+
+@pytest.mark.slow
+def test_inv_6_notebook_executes_end_to_end(tmp_path, monkeypatch):
+    """INV-6 (исполняемость, slow): nbclient на копии в tmp, timeout 1800 с на ячейку, ядро python3
+    из .venv-tests, сеть заблокирована; ошибок нет; markdown совпадает с HEAD."""
+    import nbformat
+    from nbclient import NotebookClient
+
+    assert ".venv-tests" in sys.executable, f"тест должен идти из .venv-tests: {sys.executable}"
+    work = tmp_path / "lesson"
+    shutil.copytree(ROOT / LESSON_DIR, work)
+    nb_path = work / "lecture.ipynb"
+    nb = nbformat.read(nb_path, 4)
+    before_md = [s for _, s in _md_cells(_nb())]
+    assert [c.source if isinstance(c.source, str) else "".join(c.source)
+            for c in nb.cells if c.cell_type == "markdown"] == before_md
+
+    blk = tmp_path / "netblock"
+    blk.mkdir()
+    (blk / "sitecustomize.py").write_text(NET_SITECUSTOM, encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(blk))
+    monkeypatch.setenv("PATH", os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""))
+
+    client = NotebookClient(nb, timeout=1800, kernel_name="python3", allow_errors=False,
+                            resources={"metadata": {"path": str(work)}})
+    client.execute()
+
+    errs = [i for i, c in enumerate(nb.cells) if c.cell_type == "code"
+            for o in c.get("outputs", []) if o.get("output_type") == "error"]
+    assert not errs, f"ячейки с ошибками: {errs}"
+    after_md = [c.source if isinstance(c.source, str) else "".join(c.source)
+                for c in nb.cells if c.cell_type == "markdown"]
+    assert after_md == before_md, "выполнение изменило markdown"
+
+
+# ---------------------------------------------------------------- INV-7: границы и статус
+ALLOWED_FILES_B05 = {
+    NB, LESSON_README, COURSE_README, PLAN, "docs/PROGRESS.md", "IMPROVEMENT-BACKLOG.md",
+    "docs/decisions/0006-futility-power.md", "tests/test_B05.py", "tests/test_B02.py",
+    # учётные файлы задачи (разрешены, как в B04): спека и отчёт кодера
+    "specs/B05.md", "reports/coder-B05.md",
+}
+
+
+def test_inv_7_b05_commits_touch_only_allowed_files():
+    """INV-7 (регрессия по коммитам): коммиты с темой «B05:» меняют только разрешённые файлы."""
+    log = _git("log", "HEAD", "--format=%H%x09%s").splitlines()
+    commits = [ln.split("\t", 1)[0] for ln in log if ln.split("\t", 1)[1].startswith("B05:")]
+    assert commits, "нет коммитов с темой B05:"
+    bad = {}
+    for h in commits:
+        files = [f for f in _git("show", "--name-only", "--format=", h).splitlines() if f.strip()]
+        extra = [f for f in files if f not in ALLOWED_FILES_B05]
+        if extra:
+            bad[h] = extra
+    assert not bad, f"коммиты B05 трогают запрещённые файлы: {bad}"
+
+
+def _status_in_three_places():
+    plan = _blob(None, PLAN)  # строка Курса I: «| I.10 | … | ✅ |»
+    m = re.search(r"^\|\s*I\.10\s*\|[^\n]*\|\s*(✅|🛠|⏳|❌)\s*\|\s*$", plan, re.M)
+    plan_status = m.group(1) if m else None
+    course = _blob(None, COURSE_README)
+    m = re.search(r"^\|\s*10\s*\|[^\n]*\|\s*(✅|🛠|⏳|❌)\s*\|\s*$", course, re.M)
+    course_status = m.group(1) if m else None
+    lesson = _blob(None, LESSON_README)
+    m = re.search(r"\*\*Статус:\*\*\s*(✅|🛠|⏳|❌)", lesson)
+    lesson_status = m.group(1) if m else None
+    return plan_status, course_status, lesson_status
+
+
+def test_inv_7_status_10_same_in_three_places_and_done():
+    """INV-7 / Р6: статус 10 одинаков в PLAN.md, README курса, README занятия; при INV-1…6 — ✅."""
+    st = _status_in_three_places()
+    assert st[0] == st[1] == st[2], f"PLAN/README курса/README занятия: {st}"
+    assert st[0] == "✅", f"статус 10 = {st[0]}, ожидалось ✅ (все инварианты B05 выполнены)"
+
+
+def test_inv_7_test_b02_target_for_10_matches_done_state():
+    """INV-7: TARGET["10"] в test_B02 согласован с состоянием на HEAD (законное изменение по B05)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("test_B02_mod", ROOT / "tests" / "test_B02.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    name, status, hours, deps = mod.TARGET["10"]
+    assert status == "✅" and name == "Futility" and hours == 1.5 and deps == [], mod.TARGET["10"]
