@@ -1,0 +1,493 @@
+"""Тесты B04: единая позиция курса по guardrail-метрикам. INV-1…INV-7 из specs/B04.md.
+
+Корпус — все *.ipynb и README.md в «1. Дизайн и анализ экспериментов/».
+Ноутбуки парсятся через json.loads(path.read_text(encoding='utf-8')); id ячейки — поле `id`
+или `metadata.id` (в 02–05 и 08 идентификатор лежит в metadata).
+Регрессия «что изменил коммит» — только через `git show <h>` против `git show <h>^`.
+Медленные тесты (исполнение ячеек П2) помечены `@pytest.mark.slow` и не пропускаются.
+"""
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import quote
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+C1_NAME = "1. Дизайн и анализ экспериментов"
+C1 = ROOT / C1_NAME
+ADR5 = ROOT / "docs" / "decisions" / "0005-guardrail-position.md"
+B04_COMMIT = "d67f29a"
+B04_PARENT = B04_COMMIT + "^"
+URL04 = ("https://github.com/Alberelloo/Hypothesis-Testing-Course/tree/main/"
+         + quote(f"{C1_NAME}/04. Множественное тестирование гипотез"))
+HEAD_H = "## Позиция курса по guardrail-метрикам"
+
+# Занятия, в которых лежат ноутбуки (папка -> имя файла вычисляется по наличию).
+NB04 = f"{C1_NAME}/04. Множественное тестирование гипотез/lecture.ipynb"
+NB02 = f"{C1_NAME}/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb"
+NB05 = f"{C1_NAME}/05. Методы ускорения AB тестов/lecture.ipynb"
+NB08 = f"{C1_NAME}/08. Графическое Тестирование/lecture.ipynb"
+NBP2 = f"{C1_NAME}/П2. Тестирование новой страницы чекаута. AB тест на z тесте/practice.ipynb"
+NBP4 = f"{C1_NAME}/П4. Последовательное тестирование/practice.ipynb"
+
+# Регэкспы раздела «Позиция курса» (INV-2), буквально из спеки.
+SECTION_PATTERNS = [
+    r"H_0", r"-\s*\\delta", r"z_\{1\s*-\s*\\alpha\}", r"z_\{1\s*-\s*\\beta\}",
+    r"1\s*-\s*2\s*\\alpha", r"(?i)intersection", r"гейткипинг", r"до (запуска|старта)",
+    r"не доказывает", r"дельта-метод",
+]
+
+# INV-1: детектор «незначимо ⇒ безопасно» (спека, INV-1, R1 и R2).
+R1 = re.compile(r"(?i)значимо\s+не\s+(ухудш\w*|хуже|вырос\w*)")
+RA = re.compile(r"(?i)(незначим\w*|не\s+значим\w*|значимо\s+не\s+измен\w*)")
+RB = re.compile(r"(?i)(безопасн\w*|не\s+ухудшил\w*|вреда\s+нет|никакого\s+вреда|всё\s+выполнено)")
+
+# INV-5: числа из новых markdown-ячеек, которые не обязаны быть в outputs.
+NUM_RE = re.compile(r"\d+[.,]\d+|\d{2,}")
+# Минимальный список (круг 2, по ревьюеру): без исключений тест падает только на «08» — номере
+# занятия в ссылке «([занятие 08](URL))» в новой ячейке 04. Остальные записи убраны, чтобы не
+# маскировать будущие числа (например «10», «80»). Прочие числа из текста — из вывода или из цифр с точкой.
+NUM_EXCLUDED = {"08"}
+
+NEW_P2_IDS = {"b04a5b01", "b04a5b02", "b04a5b03", "b04a5b04", "b04a5b05"}
+P2_OUTPUT_CHECKED = NEW_P2_IDS | {"516ba9a6"}
+
+
+# ---------------------------------------------------------------- общие хелперы
+def _git(*args):
+    return subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=ROOT,
+                          capture_output=True, text=True, encoding="utf-8", check=True).stdout
+
+
+def _blob(rev, rel):
+    return (ROOT / rel).read_text(encoding="utf-8") if rev is None else _git("show", f"{rev}:{rel}")
+
+
+def _nb(rel, rev=None):
+    return json.loads(_blob(rev, rel))
+
+
+def _text(x):
+    return "".join(x) if isinstance(x, list) else (x or "")
+
+
+def _src(cell):
+    return _text(cell.get("source"))
+
+
+def _cid(cell):
+    return cell.get("id") or (cell.get("metadata") or {}).get("id")
+
+
+def _out_text(cell):
+    parts = []
+    for o in cell.get("outputs", []) or []:
+        if "text" in o:
+            parts.append(_text(o["text"]))
+        elif "data" in o and "text/plain" in o["data"]:
+            parts.append(_text(o["data"]["text/plain"]))
+    return "\n".join(parts)
+
+
+def _corpus_rels(rev=None):
+    """Корпус: *.ipynb и README.md Курса I (ноутбуки и README занятий)."""
+    if rev is None:
+        files = [p.relative_to(ROOT).as_posix() for p in C1.rglob("*") if p.is_file()]
+    else:
+        files = _git("ls-tree", "-r", "--name-only", rev, "--", C1_NAME).splitlines()
+    out = [f for f in files if (f.endswith(".ipynb") or f.endswith("/README.md"))
+           and ".ipynb_checkpoints" not in f]
+    return sorted(out)
+
+
+def _find_cell(cells, cid):
+    hits = [c for c in cells if _cid(c) == cid]
+    assert len(hits) == 1, f"ячейка {cid}: найдено {len(hits)}"
+    return hits[0]
+
+
+def _lesson(rel):
+    return Path(rel).parts[1].split(".")[0]
+
+
+def _units(rel, rev=None):
+    """Единицы INV-1: абзац markdown, строка code, строка text/plain-вывода; абзац README."""
+    if rel.endswith("README.md"):
+        for p in re.split(r"\n\s*\n", _blob(rev, rel)):
+            yield "README", p
+        return
+    for i, c in enumerate(_nb(rel, rev)["cells"]):
+        cid = _cid(c) or f"#{i}"
+        src = _src(c)
+        if c.get("cell_type") == "markdown":
+            for p in re.split(r"\n\s*\n", src):
+                yield cid, p
+        elif c.get("cell_type") == "code":
+            for line in src.splitlines():
+                yield cid, line
+        for o in c.get("outputs", []) or []:
+            if "text" in o:
+                t = _text(o["text"])
+            elif "data" in o and "text/plain" in o["data"]:
+                t = _text(o["data"]["text/plain"])
+            else:
+                continue
+            for line in t.splitlines():
+                yield cid + " (output)", line
+
+
+def _exceptions():
+    """Исключения INV-1 — пункты «- …» в разделе «### Исключения INV-1» ADR 0005 (по умолчанию пусто)."""
+    if not ADR5.exists():
+        return []
+    m = re.search(r"### Исключения INV-1\n(.*?)(?=\n## |\n### |\Z)", ADR5.read_text(encoding="utf-8"), re.S)
+    if not m:
+        return []
+    return [line[2:].strip() for line in m.group(1).splitlines() if line.startswith("- ")]
+
+
+def _violations(rev=None):
+    exc = _exceptions()
+    out = []
+    for rel in _corpus_rels(rev):
+        for cid, unit in _units(rel, rev):
+            if any(e in unit for e in exc):
+                continue
+            if R1.search(unit):
+                out.append((_lesson(rel), cid, "R1", unit.strip()[:140]))
+            elif RA.search(unit) and RB.search(unit):
+                out.append((_lesson(rel), cid, "R2", unit.strip()[:140]))
+    return out
+
+
+def _section_cells(cells):
+    """Раздел «Позиция курса»: ячейки от заголовка до следующей ячейки, начинающейся с «## »."""
+    idx = [i for i, c in enumerate(cells)
+           if c.get("cell_type") == "markdown" and re.search(r"(?m)^## Позиция курса по guardrail-метрикам\s*$", _src(c))]
+    assert len(idx) == 1, f"ячеек с заголовком раздела: {len(idx)}"
+    h = idx[0]
+    j = h + 1
+    while j < len(cells) and not (cells[j].get("cell_type") == "markdown" and re.search(r"(?m)^## ", _src(cells[j]))):
+        j += 1
+    return h, cells[h:j]
+
+
+# ---------------------------------------------------------------- INV-1
+def test_inv_1_no_незначимо_безопасно_in_corpus():
+    """INV-1: в корпусе Курса I (HEAD) нет R1 и R2 (кроме исключений из ADR 0005)."""
+    v = _violations(None)
+    print(f"\nнарушений на HEAD: {len(v)}")
+    for item in v:
+        print("  ", item)
+    assert not v, f"нарушения INV-1 на HEAD: {len(v)}\n" + "\n".join(map(str, v))
+
+
+def test_inv_1_detector_finds_violations_on_parent():
+    """INV-1 (защита детектора): на родителе d67f29a детектор находит ≥4 нарушения,
+    среди них 04 VHh68vhO3TiX, П2 e3594ca8, П4 cell-003, П4 cell-058."""
+    v = _violations(B04_PARENT)
+    print(f"\nнарушений на {B04_PARENT}: {len(v)}")
+    for item in v:
+        print("  ", item)
+    assert len(v) >= 4, f"детектор на родителе нашёл {len(v)} < 4"
+    found = {(lesson, cid) for lesson, cid, _, _ in v}
+    for expect in [("04", "VHh68vhO3TiX"), ("П2", "e3594ca8"), ("П4", "cell-003"), ("П4", "cell-058")]:
+        assert expect in found, f"детектор на родителе не нашёл {expect}; найдено: {sorted(found)}"
+
+
+# ---------------------------------------------------------------- INV-2
+def test_inv_2_single_section_heading_in_04():
+    """INV-2: заголовок «## Позиция курса по guardrail-метрикам» — ровно в одной ячейке корпуса, в 04."""
+    pat = re.compile(r"(?m)^## Позиция курса по guardrail-метрикам\s*$")
+    hits = []
+    for rel in _corpus_rels(None):
+        if rel.endswith("README.md"):
+            hits += [(rel, "README")] * len(pat.findall(_blob(None, rel)))
+            continue
+        for i, c in enumerate(_nb(rel)["cells"]):
+            if pat.search(_src(c)):
+                hits.append((rel, _cid(c) or i))
+    print(f"\nячейки с заголовком: {hits}")
+    assert len(hits) == 1, f"заголовок встречается {len(hits)} раз: {hits}"
+    assert hits[0][0] == NB04, f"заголовок не в 04: {hits[0][0]}"
+
+
+def test_inv_2_section_position_and_content():
+    """INV-2: раздел стоит после «## На какую метрику смотреть?» и до «## Заключение»;
+    в тексте раздела есть все регэкспы спеки; есть code-ячейка с def ni_n_per_group."""
+    cells = _nb(NB04)["cells"]
+    h, sec = _section_cells(cells)
+    metric = [i for i, c in enumerate(cells) if re.search(r"(?m)^## На какую метрику смотреть\?", _src(c))]
+    concl = [i for i, c in enumerate(cells) if re.search(r"(?m)^## Заключение", _src(c))]
+    assert metric and concl, f"нет опорных заголовков: metric={metric} concl={concl}"
+    assert metric[0] < h < concl[0], f"порядок: метрика {metric[0]}, раздел {h}, заключение {concl[0]}"
+    text = "\n".join(_src(c) for c in sec)
+    missing = [p for p in SECTION_PATTERNS if not re.search(p, text)]
+    assert not missing, f"в разделе нет регэкспов: {missing}"
+    code = [c for c in sec if c.get("cell_type") == "code"]
+    assert any("def ni_n_per_group" in _src(c) for c in code), "в разделе нет code-ячейки с def ni_n_per_group"
+
+
+# ---------------------------------------------------------------- INV-3
+def test_inv_3_links_to_04_in_02_08_P2_P4():
+    """INV-3: в 08, П2, П4, 02 есть markdown-ячейка со ссылкой на 04 и «Позиция курса по guardrail»
+    в пределах 200 символов после ссылки; в 02 — ещё маркер «позже в курсе» в 40 символах после ')»."""
+    problems = []
+    for rel in (NB08, NBP2, NBP4, NB02):
+        cells = _nb(rel)["cells"]
+        link = f"]({URL04})"
+        ok = False
+        for c in cells:
+            if c.get("cell_type") != "markdown":
+                continue
+            text = _src(c)
+            pos = text.find(link)
+            while pos != -1:
+                after_end = pos + len(link)
+                window = text[after_end:after_end + 200]
+                if "Позиция курса по guardrail" in window:
+                    if rel == NB02:
+                        if "позже в курсе" in text[after_end:after_end + 40]:
+                            ok = True
+                    else:
+                        ok = True
+                pos = text.find(link, pos + 1)
+        if not ok:
+            problems.append(f"{Path(rel).parent.name}: нет ссылки с «Позиция курса по guardrail» в 200 символах"
+                            + (" и маркером «позже в курсе» в 40" if rel == NB02 else ""))
+    assert not problems, "\n".join(problems)
+
+
+def test_inv_3_05_no_pm3_and_template_non_inferiority():
+    """INV-3: в 05 нет «±3%»; ячейка шаблона (5f10f37ab490) содержит non-inferiority."""
+    nb = _nb(NB05)
+    all_text = "\n".join(_src(c) for c in nb["cells"])
+    assert "±3%" not in all_text, "в 05 осталось «±3%»"
+    cell = _find_cell(nb["cells"], "5f10f37ab490")
+    assert "non-inferiority" in _src(cell), "в ячейке шаблона 05 нет non-inferiority"
+
+
+def test_inv_3_02_guardrail_row_is_non_inferiority():
+    """INV-3: в 02 строка таблицы Guardrail не содержит «| Увеличение |» и говорит про non-inferiority."""
+    rows = [line for c in _nb(NB02)["cells"] for line in _src(c).splitlines() if line.startswith("| **Guardrail**")]
+    assert len(rows) == 1, f"строк Guardrail в 02: {len(rows)}"
+    assert "| Увеличение |" not in rows[0], f"строка осталась «Увеличение»: {rows[0]}"
+    assert "non-inferiority" in rows[0] and "Не хуже" in rows[0], f"строка: {rows[0]}"
+
+
+# ---------------------------------------------------------------- INV-4 (П2, структурно и контентно)
+def test_inv_4_p2_task_5b_and_solution():
+    """INV-4: между 5cdad773 и b8504eb6 есть «### Задание 5б» и code-ячейка с тегом solution,
+    где определены def ni_test и def ni_sample_size_total."""
+    cells = _nb(NBP2)["cells"]
+    ids = [_cid(c) for c in cells]
+    i0, i1 = ids.index("5cdad773"), ids.index("b8504eb6")
+    between = cells[i0 + 1:i1]
+    assert any(c.get("cell_type") == "markdown" and re.search(r"(?m)^### Задание 5б", _src(c)) for c in between), \
+        "между 5cdad773 и b8504eb6 нет «### Задание 5б»"
+    sol = [c for c in between if c.get("cell_type") == "code"
+           and "solution" in (c.get("metadata", {}).get("tags") or [])]
+    assert any("def ni_test" in _src(c) and "def ni_sample_size_total" in _src(c) for c in sol), \
+        "нет code-ячейки с тегом solution и def ni_test / def ni_sample_size_total"
+
+
+def test_inv_4_p2_text_changes():
+    """INV-4: e3594ca8 содержит non-inferiority и «0.3 п.п.»; «не ухудшилась» нигде в П2 (source и outputs);
+    в 2d422eba нет «Non-inferiority для ошибок оплаты»."""
+    cells = _nb(NBP2)["cells"]
+    e = _src(_find_cell(cells, "e3594ca8"))
+    assert "non-inferiority" in e and "0.3 п.п." in e, "e3594ca8 без non-inferiority или 0.3 п.п."
+    bad = [(_cid(c) or i) for i, c in enumerate(cells) if "не ухудшилась" in _src(c) or "не ухудшилась" in _out_text(c)]
+    assert not bad, f"«не ухудшилась» в ячейках: {bad}"
+    assert "Non-inferiority для ошибок оплаты" not in _src(_find_cell(cells, "2d422eba")), \
+        "в 2d422eba остался пункт «Non-inferiority для ошибок оплаты»"
+
+
+def test_inv_4_p2_outputs_match_parent_outside_new_cells():
+    """INV-4: у всех ячеек П2, кроме новых (b04a5b01…05) и 516ba9a6, outputs совпадают с родителем d67f29a.
+    Набор новых ячеек — ровно b04a5b01…05."""
+    cur = _nb(NBP2)["cells"]
+    old = _nb(NBP2, B04_PARENT)["cells"]
+    cur_ids = {_cid(c) for c in cur}
+    old_ids = {_cid(c) for c in old}
+    assert cur_ids - old_ids == NEW_P2_IDS, f"новые ячейки: {cur_ids - old_ids}"
+    old_by = {_cid(c): c for c in old}
+    diffs = []
+    for c in cur:
+        cid = _cid(c)
+        if cid in P2_OUTPUT_CHECKED or cid not in old_by:
+            continue
+        if c.get("outputs") != old_by[cid].get("outputs"):
+            diffs.append(cid)
+    assert not diffs, f"outputs изменены у ячеек вне списка новых: {diffs}"
+
+
+# ---------------------------------------------------------------- INV-5 (П2 исполняемость, медленный)
+PROBE = "print('PROBE', repr(SHARE_B), repr(P_ERR_PLAN), repr(MARGIN))"
+NET_BLOCK = (
+    "import socket as _s\n"
+    "def _no_net(*a, **k):\n"
+    "    raise RuntimeError('сеть запрещена в тесте B04')\n"
+    "_s.socket = _no_net\n"
+    "_s.create_connection = _no_net\n"
+)
+
+
+def _execute(sources, cwd):
+    """Исполнение списка code-источников через nbclient в одном namespace ядра."""
+    import nbformat
+    from nbclient import NotebookClient
+
+    nb = nbformat.v4.new_notebook()
+    nb.cells = [nbformat.v4.new_code_cell(s) for s in sources]
+    old_env = {k: os.environ.get(k) for k in ("MPLBACKEND", "PATH")}
+    os.environ["MPLBACKEND"] = "Agg"
+    os.environ["PATH"] = os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")
+    try:
+        client = NotebookClient(nb, timeout=600, kernel_name="python3", allow_errors=False,
+                                resources={"metadata": {"path": str(cwd)}})
+        client.execute()
+    finally:
+        for k, v in old_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    return nb
+
+
+def _stdout(nb):
+    return "".join(o.get("text", "") for c in nb.cells for o in c.outputs
+                   if o.get("output_type") == "stream" and o.get("name") == "stdout")
+
+
+@pytest.mark.slow
+def test_inv_5_p2_exec_prefix_and_516ba9a6():
+    """INV-5: П2 исполняется от первой code-ячейки до b04a5b04 и затем 516ba9a6 (cwd = папка П2,
+    MPLBACKEND=Agg, socket заблокирован, таймаут 600 с). Ошибок нет; в stdout 5 строк-префиксов;
+    N для guardrail совпадает (±1) с независимым расчётом по формуле."""
+    from scipy.stats import norm
+
+    p2_dir = (ROOT / NBP2).parent
+    cells = _nb(NBP2)["cells"]
+    ids = [_cid(c) for c in cells]
+    stop = ids.index("b04a5b04")
+    sources = [NET_BLOCK]
+    sources += [_src(c) for c in cells[:stop + 1] if c.get("cell_type") == "code"]
+    sources += [_src(_find_cell(cells, "516ba9a6"))]
+    sources += [PROBE]
+    nb = _execute(sources, p2_dir)  # nbclient бросит CellExecutionError при ошибке ячейки
+    out = _stdout(nb)
+    prefixes = ["N для guardrail", "N по плану дизайна", "Мощность NI", "Относительная граница", "NI на данных"]
+    lines = out.splitlines()
+    missing = [p for p in prefixes if not any(line.startswith(p) for line in lines)]
+    assert not missing, f"нет строк-префиксов в stdout: {missing}\n{out[-1500:]}"
+
+    n_line = next(line for line in lines if line.startswith("N для guardrail"))
+    n_printed = int(re.sub(r"[\s, _]", "", n_line.split(":", 1)[1]))
+    probe = next(line for line in lines if line.startswith("PROBE")).split()
+    share_b, p_err, margin = float(probe[1]), float(probe[2]), float(probe[3])
+    alpha, power = 0.05, 0.8
+    za, zb = norm.ppf(1 - alpha), norm.ppf(power)
+    n_indep = math.ceil((za + zb) ** 2 * (p_err * (1 - p_err) / (1 - share_b) + p_err * (1 - p_err) / share_b)
+                        / margin ** 2)
+    print(f"\nN printed={n_printed}, N независимо={n_indep}; SHARE_B={share_b} P_ERR_PLAN={p_err} MARGIN={margin}")
+    print("stdout:\n" + out)
+    assert abs(n_printed - n_indep) <= 1, f"N для guardrail {n_printed} != независимый {n_indep}"
+
+
+@pytest.mark.slow
+def test_inv_5_nb04_new_code_cell_runs_in_clean_namespace():
+    """INV-5: новая code-ячейка раздела 04 исполняется в чистом namespace (без сети)."""
+    cells = _nb(NB04)["cells"]
+    _, sec = _section_cells(cells)
+    code = [_src(c) for c in sec if c.get("cell_type") == "code"]
+    assert code, "в разделе 04 нет code-ячеек"
+    _execute([NET_BLOCK] + code, (ROOT / NB04).parent)
+
+
+def _nums(text):
+    return {n for n in NUM_RE.findall(re.sub(r"\]\([^)]*\)", "", text)) if n not in NUM_EXCLUDED}
+
+
+def test_inv_5_numbers_in_new_markdown_appear_in_outputs():
+    """INV-5: каждое число в новых markdown-ячейках 04 и П2 есть в outputs новых code-ячеек того же
+    ноутбука. Номера занятий и δ, α из постановки — в NUM_EXCLUDED."""
+    # 04: раздел (markdown и code), outputs новых code-ячеек раздела
+    cells = _nb(NB04)["cells"]
+    _, sec = _section_cells(cells)
+    md04 = "\n".join(_src(c) for c in sec if c.get("cell_type") == "markdown")
+    out04 = "\n".join(_out_text(c) for c in sec if c.get("cell_type") == "code")
+    # П2: новые markdown (b04a5b01, b04a5b05) и outputs новых code (b04a5b02..04)
+    cp = _nb(NBP2)["cells"]
+    md_p2 = "\n".join(_src(_find_cell(cp, i)) for i in ("b04a5b01", "b04a5b05"))
+    out_p2 = "\n".join(_out_text(_find_cell(cp, i)) for i in ("b04a5b02", "b04a5b03", "b04a5b04"))
+    missing = []
+    for name, md, out in (("04", md04, out04), ("П2", md_p2, out_p2)):
+        for n in sorted(_nums(md)):
+            if n not in out:
+                missing.append(f"{name}: «{n}»")
+    assert not missing, "числа в markdown без вывода:\n" + "\n".join(missing)
+
+
+def test_inv_7_forward_links_30_on_commit_d67f29a():
+    """INV-7(b): на коммите B04 (d67f29a) ссылок вперёд ровно 30, все с маркером «позже в курсе»;
+    относительно ece0f4b (счёт B03) новые пары — ровно {02→04, 04→05, 04→08, 04→П2, 04→П4}.
+    Точный счёт — только на коммите задачи через git show (соглашение tests/README.md)."""
+    from collections import Counter
+    import test_B03 as b3  # детектор ссылок вперёд (тот же, что в B03 INV-3)
+
+    forward, failures = b3.forward_report(B04_COMMIT)
+    base, base_fail = b3.forward_report("ece0f4b")
+    assert not base_fail, "на ece0f4b уже есть ссылки без маркера"
+    print(f"\n{B04_COMMIT}: ссылок вперёд {len(forward)}; ece0f4b: {len(base)}")
+    assert len(forward) == 30, f"на {B04_COMMIT} ссылок вперёд {len(forward)} != 30"
+    assert not failures, "\n".join(failures)
+    cf, cb = Counter(forward), Counter(base)
+    assert not (cb - cf), f"пары, пропавшие относительно ece0f4b: {cb - cf}"
+    new = cf - cb
+    expected = Counter({("02", "04"), ("04", "05"), ("04", "08"), ("04", "П2"), ("04", "П4")})
+    print("новые пары относительно ece0f4b:", sorted(new.elements()))
+    assert new == expected, f"новые пары {sorted(new.elements())} != {sorted(expected.elements())}"
+
+
+# ---------------------------------------------------------------- INV-6 (П4)
+def test_inv_6_p4_cell_003_legend():
+    """INV-6: cell-003 содержит «0.2 п.п.», «mSPRT», «14» и URL-04."""
+    c = _src(_find_cell(_nb(NBP4)["cells"], "cell-003"))
+    for term in ["0.2 п.п.", "mSPRT", "14", URL04]:
+        assert term in c, f"в cell-003 нет «{term}»"
+
+
+def test_inv_6_p4_cell_058_and_087():
+    """INV-6: cell-058 не содержит «всё выполнено»; cell-087 содержит +0.43, +0.34, +0.36, 0.2 п.п.,
+    а каждое из трёх чисел есть в выводе cell-086."""
+    cells = _nb(NBP4)["cells"]
+    assert "всё выполнено" not in _src(_find_cell(cells, "cell-058")), "в cell-058 осталось «всё выполнено»"
+    c87 = _src(_find_cell(cells, "cell-087"))
+    out86 = _out_text(_find_cell(cells, "cell-086"))
+    for term in ["+0.43", "+0.34", "+0.36", "0.2 п.п."]:
+        assert term in c87, f"в cell-087 нет «{term}»"
+    for term in ["+0.43", "+0.34", "+0.36"]:
+        assert term in out86, f"«{term}» нет в выводе cell-086: {out86[:300]!r}"
+
+
+# ---------------------------------------------------------------- INV-7 (регрессия, ADR, сборка)
+def test_inv_7_adr_0005_terms():
+    """INV-7: ADR 0005 существует и содержит «позиция по умолчанию», «non-inferiority», «гейткипинг», «вопрос 5»."""
+    assert ADR5.exists(), "нет docs/decisions/0005-guardrail-position.md"
+    low = ADR5.read_text(encoding="utf-8").lower()
+    for term in ["позиция по умолчанию", "non-inferiority", "гейткипинг", "вопрос 5"]:
+        assert term in low, f"в ADR 0005 нет «{term}»"
+
+
+def test_inv_7_build_site_exit_zero():
+    """INV-7: python site/build_site.py возвращает 0."""
+    r = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True, text=True,
+                       timeout=540)
+    assert r.returncode == 0, f"build_site код {r.returncode}\nstderr:{r.stderr[-1500:]}"

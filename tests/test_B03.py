@@ -299,13 +299,18 @@ def find_forward_candidates(cell_md, own):
     return found
 
 
-def test_inv_3_every_forward_link_has_marker():
-    """INV-3: у каждой ссылки вперёд (pos(Y) > pos(X)) в markdown-ячейках стоит маркер
-    «позже в курсе» в text[end:end+40]. Ссылок вперёд не меньше 15."""
-    failures = []
-    forward = []
+def _nb_at(num, rev=None):
+    """Ноутбук занятия: из рабочего дерева (rev=None) или `git show <rev>:path`."""
+    if rev is None:
+        return load_nb(notebook_path(num))
+    return json.loads(_git("show", f"{rev}:{notebook_path(num).relative_to(ROOT).as_posix()}").decode("utf-8"))
+
+
+def forward_report(rev=None):
+    """Ссылки вперёд по корпусу (INV-3): (список пар (X, Y), список нарушений без маркера)."""
+    forward, failures = [], []
     for num in ALL_NUMS:
-        nb = load_nb(notebook_path(num))
+        nb = _nb_at(num, rev)
         for ci, cell in enumerate(nb["cells"]):
             if cell.get("cell_type") != "markdown":
                 continue
@@ -319,11 +324,30 @@ def test_inv_3_every_forward_link_has_marker():
                 if MARKER not in text[end:end + 40]:
                     ctx = text[max(0, start - 40):end + 40].replace("\n", " ")
                     failures.append(f"X={num} Y={y} cell={ci}: нет маркера; контекст: «{ctx}»")
+    return forward, failures
+
+
+def test_inv_3_every_forward_link_has_marker():
+    """INV-3 на HEAD: у каждой ссылки вперёд стоит маркер «позже в курсе» в text[end:end+40];
+    ссылок вперёд не меньше 25 (ADR 0004 + ADR 0005; число растёт с B04, поэтому не «== N»).
+    Точный счёт — в test_inv_3_exact_count_on_commit_ece0f4b (через git show)."""
+    forward, failures = forward_report(None)
     print(f"\nссылок вперёд найдено: {len(forward)}")
     print("пары (X→Y):", sorted(set(forward)))
-    assert len(forward) >= 15, f"ссылок вперёд {len(forward)} < 15: детектор, возможно, не работает"
-    assert len(forward) == 25, f"ссылок вперёд {len(forward)} != 25 (счёт ADR 0004, круг 2)"
+    assert len(forward) >= 25, f"ссылок вперёд {len(forward)} < 25: детектор или корпус изменились"
     assert not failures, f"ссылок вперёд без маркера: {len(failures)}\n" + "\n".join(failures)
+
+
+INV3_COUNT_COMMIT = "ece0f4b"  # круг 2 B03: ровно 25 ссылок вперёд (ADR 0004)
+
+
+def test_inv_3_exact_count_on_commit_ece0f4b():
+    """INV-3 (точный счёт на коммите B03): на ece0f4b через git show ровно 25 ссылок вперёд,
+    все с маркером. Проверка на коммите, а не на HEAD: последующие задачи добавляют ссылки."""
+    forward, failures = forward_report(INV3_COUNT_COMMIT)
+    print(f"\n{INV3_COUNT_COMMIT}: ссылок вперёд {len(forward)}")
+    assert len(forward) == 25, f"на {INV3_COUNT_COMMIT} ссылок вперёд {len(forward)} != 25"
+    assert not failures, "\n".join(failures)
 
 
 def test_inv_3_control_pair_01_to_P1_cell78():
@@ -508,41 +532,52 @@ def _word_changes(old, new):
     return sum(max(i2 - i1, j2 - j1) for tag, i1, i2, j1, j2 in sm.get_opcodes() if tag != "equal")
 
 
+def b03_commits():
+    """Коммиты с темой «B03:», от старого к новому (как _b01_commits в test_B01)."""
+    log = _git("log", "--reverse", "--format=%H%x00%s").decode("utf-8").splitlines()
+    return [line.split("\x00")[0] for line in log if line.split("\x00", 1)[1].startswith("B03:")]
+
+
 def test_inv_7_notebooks_only_navigation_changes():
-    """INV-7: относительно родителя B03 у ноутбуков Курса I совпадают число ячеек, cell_type,
+    """INV-7: каждый коммит с темой «B03:», менявший ноутбук Курса I, сравнивается с родителем
+    (`h^:path` против `h:path`, не с рабочим деревом). Проверки: число ячеек, cell_type,
     outputs и source code-ячеек; в markdown-ячейках после удаления маркеров различие ≤ 6 слов
-    (кроме явного списка INV7-ALLOW в ADR 0004)."""
+    (кроме явного списка INV7-ALLOW в ADR 0004). Ноутбуки должны быть затронуты хотя бы одним коммитом."""
     allowed = _allowed_inv7(read_text(ADR4)) if ADR4.exists() else set()
+    num_of = {notebook_path(n).relative_to(ROOT).as_posix(): n for n in ALL_NUMS}
+    commits = b03_commits()
+    assert commits, "нет коммитов «B03:»"
+    touched_nb = []
     problems = []
-    for num in ALL_NUMS:
-        path = notebook_path(num)
-        rel = path.relative_to(ROOT).as_posix()
-        try:
-            old = _git_nb(B03_PARENT, rel)
-        except subprocess.CalledProcessError:
-            problems.append(f"{rel}: нет в родителе B03")
-            continue
-        new = load_nb(path)
-        oc, nc = old["cells"], new["cells"]
-        if len(oc) != len(nc):
-            problems.append(f"{rel}: число ячеек {len(oc)} -> {len(nc)}")
-            continue
-        for i, (o, n) in enumerate(zip(oc, nc)):
-            if o.get("cell_type") != n.get("cell_type"):
-                problems.append(f"{rel} cell {i}: cell_type изменён")
+    for h in commits:
+        files = _git("show", "--name-only", "--no-renames", "--format=", h).decode("utf-8").split("\n")
+        for rel in (f for f in files if f in num_of):
+            touched_nb.append((h[:7], rel))
+            num = num_of[rel]
+            old = _git_nb(f"{h}^", rel)
+            new = _git_nb(h, rel)
+            oc, nc = old["cells"], new["cells"]
+            if len(oc) != len(nc):
+                problems.append(f"{h[:7]} {rel}: число ячеек {len(oc)} -> {len(nc)}")
                 continue
-            if n["cell_type"] == "code":
-                if cell_text(o) != cell_text(n):
-                    problems.append(f"{rel} cell {i}: source code-ячейки изменён")
-                if o.get("outputs") != n.get("outputs"):
-                    problems.append(f"{rel} cell {i}: outputs изменены")
-            elif n["cell_type"] == "markdown":
-                ot, nt = cell_text(o), cell_text(n)
-                if ot == nt:
+            for i, (o, n) in enumerate(zip(oc, nc)):
+                if o.get("cell_type") != n.get("cell_type"):
+                    problems.append(f"{h[:7]} {rel} cell {i}: cell_type изменён")
                     continue
-                ch = _word_changes(ot, _nav_free(nt))
-                if ch > 6 and (rel, i) not in allowed and (num, i) not in allowed:
-                    problems.append(f"{rel} cell {i}: {ch} слов изменено (>6), не в INV7-ALLOW")
+                if n["cell_type"] == "code":
+                    if cell_text(o) != cell_text(n):
+                        problems.append(f"{h[:7]} {rel} cell {i}: source code-ячейки изменён")
+                    if o.get("outputs") != n.get("outputs"):
+                        problems.append(f"{h[:7]} {rel} cell {i}: outputs изменены")
+                elif n["cell_type"] == "markdown":
+                    ot, nt = cell_text(o), cell_text(n)
+                    if ot == nt:
+                        continue
+                    ch = _word_changes(ot, _nav_free(nt))
+                    if ch > 6 and (rel, i) not in allowed and (num, i) not in allowed:
+                        problems.append(f"{h[:7]} {rel} cell {i}: {ch} слов изменено (>6), не в INV7-ALLOW")
+    print(f"\nкоммиты B03: {[c[:7] for c in commits]}; пары (коммит, ноутбук): {touched_nb}")
+    assert touched_nb, "ни один коммит B03 не менял ноутбуки Курса I"
     assert not problems, "\n".join(problems)
 
 

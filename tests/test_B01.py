@@ -646,15 +646,13 @@ def _nb_list_safe():
         return []
 
 
-@pytest.mark.parametrize("rel", _nb_list_safe(), ids=lambda x: Path(x).name)
-def test_inv_10_only_source_changed(rel):
-    """INV-10: ноутбук отличается от базы только в source (cell_type, outputs, metadata,
-    execution_count, id, верхнеуровневые metadata/nbformat неизменны; число ячеек то же)."""
-    base = _b01_base()  # база A; новая версия — из рабочего дерева
-    old = json.loads(_git("show", f"{base}:{rel}"))
-    new = nb_load(ROOT / rel)
-    assert len(old["cells"]) == len(new["cells"]), "число ячеек изменилось"
+def _nb_nonsource_diffs(old, new):
+    """Различия ноутбуков, не относящиеся к source (INV-10): число ячеек, cell_type, outputs,
+    metadata, execution_count, id ячеек; верхний уровень metadata/nbformat."""
     diffs = []
+    if len(old["cells"]) != len(new["cells"]):
+        diffs.append(f"число ячеек {len(old['cells'])} -> {len(new['cells'])}")
+        return diffs
     for i, (a, b) in enumerate(zip(old["cells"], new["cells"])):
         for key in ("cell_type", "outputs", "metadata", "execution_count", "id"):
             if (key in a or key in b) and a.get(key) != b.get(key):
@@ -662,6 +660,23 @@ def test_inv_10_only_source_changed(rel):
     for key in ("metadata", "nbformat", "nbformat_minor"):
         if old.get(key) != new.get(key):
             diffs.append(f"верхний уровень {key} изменился")
+    return diffs
+
+
+@pytest.mark.parametrize("rel", _nb_list_safe(), ids=lambda x: Path(x).name)
+def test_inv_10_only_source_changed(rel):
+    """INV-10: каждый коммит B01, менявший ноутбук, меняет в нём только source.
+    Сравнение по коммитам: `git show <h>:path` против `git show <h>^:path` (не рабочее дерево)."""
+    touched, diffs = 0, []
+    for h in _b01_commits():
+        files = _git("show", "--name-only", "--no-renames", "--format=", h).splitlines()
+        if rel not in files:
+            continue
+        touched += 1
+        old = json.loads(_git("show", f"{h}^:{rel}"))
+        new = json.loads(_git("show", f"{h}:{rel}"))
+        diffs += [f"коммит {h[:7]}: {d}" for d in _nb_nonsource_diffs(old, new)]
+    assert touched > 0, f"ни один коммит B01 не менял {rel}"
     assert not diffs, "\n".join(diffs)
 
 
