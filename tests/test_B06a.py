@@ -326,13 +326,15 @@ def _code_key(cell):
 def test_inv_4_code_cells_untouched_except_01a():
     """INV-4: 02 и 05 — исходники и выводы code-ячеек равны родителю первого коммита «B06a:»;
     в 01 изменена ровно одна code-ячейка (с def generate_revenue), прежние строки её вывода
-    сохранены дословно; число ячеек каждого ноутбука равно родителю."""
+    сохранены дословно; число ячеек каждого ноутбука равно родителю.
+    Состояние «после» — последний коммит «B06a:» (commits[-1]), а не HEAD: позже B10a добавила
+    ячейку в 02 (96 → 97), и сравнение с HEAD давало бы ложное падение (tests/README.md, история)."""
     commits = _b06a_commits_oldest_first()
     base = f"{commits[0]}^"
     problems = []
     for nb_path in NOTEBOOKS:
         old = _nb(base, nb_path)
-        new = _nb("HEAD", nb_path)
+        new = _nb(commits[-1], nb_path)
         if len(old["cells"]) != len(new["cells"]):
             problems.append(f"{nb_path}: число ячеек {len(old['cells'])} → {len(new['cells'])}")
             continue
