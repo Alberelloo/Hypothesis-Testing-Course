@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 C1 = ROOT / "1. Дизайн и анализ экспериментов"
 
 LESSON_RE = re.compile(r"^(\d{2}|П\d+)\. ")
+# Зарезервированные номера семинаров (ADR 0004, «Планируемые места»; ADR 0008 — П7 создан).
+RESERVED_SEMINARS = {"П5", "П6"}
 
 
 def _subdirs(path):
@@ -50,9 +52,13 @@ def test_meta_1_structure_numbering():
 
     expected_lectures = [f"{i:02d}" for i in range(1, len(lectures) + 1)]
     assert lectures == expected_lectures, f"лекции не непрерывны: {lectures}"
-    expected_sem = [f"П{i}" for i in range(1, len(seminars) + 1)]
+    # Пропуск номеров допускается только для зарезервированных в ADR 0004 («Планируемые места»)
+    # и ADR 0008: П5 (M5), П6 (M6). П7 создан в B07a и стоит после П4 без пропуска по существу.
+    # Любой другой пропуск — дефект.
+    max_n = max(int(s[1:]) for s in seminars)
+    expected_sem = [f"П{i}" for i in range(1, max_n + 1) if f"П{i}" not in RESERVED_SEMINARS]
     assert sorted(seminars, key=lambda s: int(s[1:])) == expected_sem, (
-        f"семинары не непрерывны: {seminars}"
+        f"семинары не непрерывны (кроме зарезервированных {sorted(RESERVED_SEMINARS)}): {seminars}"
     )
 
 

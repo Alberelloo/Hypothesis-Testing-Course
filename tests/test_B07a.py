@@ -1,0 +1,553 @@
+"""Тесты B07a: П7 «Финальный кейс» — данные-генератор, ноутбук полного цикла, паспорт и синхронизация.
+
+Инварианты INV-1…INV-7 из specs/B07a.md (раздел «Инварианты для тестов»). Ноутбук парсится через
+json.loads(path.read_text(encoding='utf-8')). Исполнение ноутбука (INV-3) помечено `slow`:
+  - INV-3a: склейка code-ячеек с MPLBACKEND=Agg (как в спеке);
+  - INV-3b: исполнение ноутбука целиком через nbclient БЕЗ MPLBACKEND (дефолтный бэкенд).
+Детерминизм генератора (INV-2) — запуск с --out во временную папку и побайтное сравнение.
+"""
+import ast
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import quote, unquote
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+COURSE_DIR_NAME = "1. Дизайн и анализ экспериментов"
+COURSE = ROOT / COURSE_DIR_NAME
+P7 = COURSE / "П7. Финальный кейс"
+NB_PATH = P7 / "practice.ipynb"
+README_P7 = P7 / "README.md"
+DATA = P7 / "data"
+GEN = DATA / "generate_data.py"
+CSV_NAMES = ["assignments.csv", "events.csv", "pre_period.csv"]
+COURSE_README = COURSE / "README.md"
+PLAN = ROOT / "PLAN.md"
+ADR4 = ROOT / "docs" / "decisions" / "0004-learning-order.md"
+VENV_PY = ROOT / ".venv-tests" / "bin" / "python"
+RAW_PREFIX = "https://github.com/Alberelloo/Hypothesis-Testing-Course/tree/main/"
+
+PASSPORT = ("> **Курс:** Дизайн и анализ экспериментов · **Тип:** семинар · **Время:** 3 ч · "
+            "**Опирается на:** 02, 03, 04, 05, 06, П2 · **Статус:** ✅ готово")
+HEADINGS = {
+    1: "Грязные логи", 2: "Гипотеза и роли метрик", 3: "MDE и длительность", 4: "A/A",
+    5: "SRM и поломка", 6: "Анализ с CUPED", 7: "Спорный guardrail", 8: "Письменное решение",
+}
+TRIPLE_SECTIONS = [1, 3, 4, 5, 6, 7]
+TASK_MARK = "# ВАШ КОД"
+TITLE_LINE = "# @title Решение (нажмите, чтобы раскрыть)"
+# Список параметров плана из INV-5 (нормализованная запись: без пробелов, запятая → точка).
+PLAN_PARAMS = {"5%", "80%", "0.3п.п.", "0.05", "14", "3"}
+ALLOWED_IMPORTS = {"numpy", "pandas", "scipy", "statsmodels", "matplotlib", "seaborn"} | set(sys.stdlib_module_names)
+
+URL_RE = re.compile(r"\]\([^)]*\)|https?://\S+")
+PCT_RE = re.compile(r"(?<![\w.,])(\d+(?:[.,]\d+)?)\s*(%|п\.п\.)")
+DEC_RE = re.compile(r"(?<![\w.,])(\d+[.,]\d+)(?!\d)(?!\s*(?:%|п\.п\.))")
+
+
+# ---------- общий парсинг ----------
+
+def load_nb(path=NB_PATH):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def src(cell):
+    s = cell.get("source", "")
+    return "".join(s) if isinstance(s, list) else s
+
+
+def code_cells(nb):
+    return [c for c in nb["cells"] if c["cell_type"] == "code"]
+
+
+def md_cells(nb):
+    return [c for c in nb["cells"] if c["cell_type"] == "markdown"]
+
+
+def _md_text_all(nb):
+    return "\n".join(src(c) for c in md_cells(nb))
+
+
+def _outputs_text(nb):
+    """Текст stream- и execute_result-выводов всего ноутбука (запятая → точка)."""
+    parts = []
+    for c in code_cells(nb):
+        for o in c.get("outputs", []) or []:
+            if o.get("output_type") == "stream":
+                t = o.get("text", "")
+                parts.append("".join(t) if isinstance(t, list) else t)
+            elif o.get("output_type") == "execute_result":
+                t = o.get("data", {}).get("text/plain", "")
+                parts.append("".join(t) if isinstance(t, list) else t)
+    return "\n".join(parts).replace(",", ".")
+
+
+def _sections(cells):
+    """n -> range индексов ячеек от заголовка «## n.» до следующего «## m.» (или конца)."""
+    heads = {}
+    for i, c in enumerate(cells):
+        if c["cell_type"] == "markdown":
+            m = re.match(r"^## (\d+)\. ", src(c))
+            if m:
+                heads[int(m.group(1))] = i
+    return {n: range(heads[n], heads.get(n + 1, len(cells))) for n in heads}
+
+
+def _norm_token(s):
+    return re.sub(r"\s+", "", s).replace(",", ".")
+
+
+def extract_md_numbers(text):
+    """Числа с десятичной точкой/запятой или с %/п.п. из markdown (URL и ссылки вырезаны)."""
+    text = URL_RE.sub(" ", text)
+    toks = [_norm_token(m.group(1) + m.group(2)) for m in PCT_RE.finditer(text)]
+    toks += [_norm_token(m.group(1)) for m in DEC_RE.finditer(text)]
+    return toks
+
+
+def _git(*args):
+    return subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=str(ROOT),
+                          capture_output=True, encoding="utf-8", check=True).stdout
+
+
+# ---------- INV-1 (структурный): файлы и размер ----------
+
+def test_inv_1_files_exist_and_csv_total_le_15mb():
+    """INV-1: README, practice.ipynb, generate_data.py и три csv существуют; csv суммарно ≤ 15 МБ."""
+    required = [README_P7, NB_PATH, GEN] + [DATA / n for n in CSV_NAMES]
+    missing = [str(p.relative_to(ROOT)) for p in required if not p.is_file()]
+    assert not missing, f"нет файлов: {missing}"
+    total = sum((DATA / n).stat().st_size for n in CSV_NAMES)
+    assert total <= 15_000_000, f"суммарный размер csv {total} байт > 15 МБ"
+
+
+def test_inv_1_csv_tracked_in_git():
+    """Спека, «Требуемый результат» (прецедент П2–П4): csv лежат в git рядом с генератором."""
+    tracked = set(_git("ls-files", "--", f"{COURSE_DIR_NAME}/П7. Финальный кейс/data/").splitlines())
+    not_tracked = [n for n in CSV_NAMES
+                   if f"{COURSE_DIR_NAME}/П7. Финальный кейс/data/{n}" not in tracked]
+    assert not not_tracked, f"csv не в git: {not_tracked}"
+
+
+# ---------- INV-2 (исполняемость генератора, не slow): детерминизм ----------
+
+def _run_gen(out_dir):
+    # cwd — родитель выходной папки: сам генератор не должен писать в репозиторий (--out задаёт путь)
+    return subprocess.run([sys.executable, "-I", str(GEN), "--out", str(out_dir)],
+                          cwd=str(out_dir.parent), capture_output=True, encoding="utf-8", timeout=600)
+
+
+def test_inv_2_generator_exit0_and_output_bytes_equal_committed(tmp_path):
+    """INV-2: python -I generate_data.py --out <tmp> → код 0; три файла побайтно равны закоммиченным."""
+    out = tmp_path / "out"
+    r = _run_gen(out)
+    assert r.returncode == 0, f"код {r.returncode}\nstderr: {r.stderr[-2000:]}"
+    diffs = {}
+    for n in CSV_NAMES:
+        new, old = (out / n).read_bytes(), (DATA / n).read_bytes()
+        if new != old:
+            first = next((i for i, (a, b) in enumerate(zip(new, old)) if a != b), min(len(new), len(old)))
+            diffs[n] = f"len {len(new)} vs {len(old)}, первое различие на байте {first}"
+    assert not diffs, f"побайтное различие с закоммиченными csv: {diffs}"
+
+
+def test_inv_2_seed_int_and_randomness_only_via_default_rng():
+    """INV-2 (спека, «Данные»): SEED — int-константа модуля; случайность — только через default_rng(SEED)
+    (legacy np.random.* и модуль random не используются)."""
+    tree = ast.parse(GEN.read_text(encoding="utf-8"))
+    seed_vals = [n.value for n in tree.body if isinstance(n, ast.Assign)
+                 and any(isinstance(t, ast.Name) and t.id == "SEED" for t in n.targets)]
+    assert len(seed_vals) == 1 and isinstance(seed_vals[0], ast.Constant) \
+        and isinstance(seed_vals[0].value, int), f"SEED: {seed_vals}"
+    calls = [ast.unparse(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)]
+    legacy = [c for c in calls if c.startswith(("np.random.", "numpy.random."))
+              and not c.endswith("default_rng")]
+    assert not legacy, f"legacy-вызовы случайности: {legacy}"
+    imports = {a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+    assert "random" not in imports, "модуль random импортирован"
+    assert any(c.endswith("default_rng") for c in calls), "нет вызова default_rng"
+
+
+def test_inv_2_import_of_generator_writes_no_data_files(tmp_path):
+    """INV-2 (спека, «Данные»): импорт модуля не пишет файлов (генерация под __main__)."""
+    d = tmp_path / "gen"
+    d.mkdir()
+    shutil.copy(GEN, d / "generate_data.py")
+    r = subprocess.run([sys.executable, "-I", "-c",
+                        "import sys; sys.path.insert(0, sys.argv[1]); import generate_data",
+                        str(d)], cwd=str(tmp_path), capture_output=True, encoding="utf-8", timeout=300)
+    assert r.returncode == 0, r.stderr[-1500:]
+    names = {p.name for p in d.iterdir()}
+    assert not (names & set(CSV_NAMES)), f"при импорте записаны данные: {names}"
+    assert names <= {"generate_data.py", "__pycache__"}, f"лишние файлы после импорта: {names}"
+
+
+# ---------- INV-3 (исполняемость ноутбука) ----------
+
+def _code_concat(nb):
+    """Все code-ячейки по порядку; строки, начинающиеся с % или !, выкинуты (спека, INV-3)."""
+    out = []
+    for c in code_cells(nb):
+        for line in src(c).splitlines():
+            if line.startswith(("%", "!")):
+                continue
+            out.append(line)
+        out.append("")
+    return "\n".join(out)
+
+
+def test_inv_3_code_imports_within_allowed_set():
+    """INV-3: импорты code-ячеек ⊂ {numpy, pandas, scipy, statsmodels, matplotlib, seaborn, stdlib}."""
+    tree = ast.parse(_code_concat(load_nb()))
+    tops = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            tops |= {a.name.split(".")[0] for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            tops.add(node.module.split(".")[0])
+    bad = sorted(tops - ALLOWED_IMPORTS)
+    assert not bad, f"импорты вне разрешённого набора: {bad}"
+
+
+@pytest.mark.slow
+def test_inv_3a_concatenated_code_cells_run_with_agg_backend(tmp_path):
+    """INV-3a (спека): склейка code-ячеек исполняется в .venv-tests/bin/python, cwd = папка П7,
+    MPLBACKEND=Agg, код 0 (таймаут 600 с)."""
+    assert VENV_PY.exists(), f"нет {VENV_PY}: создайте .venv-tests (CLAUDE.md §8)"
+    script = tmp_path / "concat_p7.py"
+    script.write_text(_code_concat(load_nb()), encoding="utf-8")
+    env = dict(os.environ, MPLBACKEND="Agg")
+    r = subprocess.run([str(VENV_PY), str(script)], cwd=str(P7), env=env,
+                       capture_output=True, encoding="utf-8", timeout=600)
+    assert r.returncode == 0, f"код {r.returncode}\nstderr: {r.stderr[-3000:]}"
+
+
+CHILD_EXEC = r"""
+import json, sys
+from nbformat import from_dict
+from nbclient import NotebookClient
+raw = json.load(open(sys.argv[1], encoding="utf-8"))
+for c in raw["cells"]:  # в памяти: source-список → строка (nbclient ожидает строку); на диск не пишется
+    if isinstance(c.get("source"), list):
+        c["source"] = "".join(c["source"])
+nb = from_dict(raw)
+NotebookClient(nb, timeout=600, kernel_name="python3",
+               resources={"metadata": {"path": sys.argv[2]}}).execute()
+errs = sum(1 for c in nb.cells if c.cell_type == "code" for o in c.get("outputs", []) if o.get("output_type") == "error")
+print("EXEC_OK cells=%d errors=%d" % (len(nb.cells), errs))
+"""
+
+
+@pytest.mark.slow
+def test_inv_3b_full_notebook_executes_without_mplbackend():
+    """INV-3b (исполнение целиком, без MPLBACKEND=Agg): ноутбук выполняется сверху вниз в nbclient
+    (ядро python3 из .venv-tests), ошибок нет, assert-ячейки проходят. Вывод не записывается в репозиторий.
+    Парсинг — json; nbformat используется только для передачи в nbclient внутри дочернего процесса."""
+    assert VENV_PY.exists(), f"нет {VENV_PY}"
+    env = {k: v for k, v in os.environ.items() if k != "MPLBACKEND"}
+    r = subprocess.run([str(VENV_PY), "-c", CHILD_EXEC, str(NB_PATH), str(P7)], cwd=str(P7),
+                       env=env, capture_output=True, encoding="utf-8", timeout=900)
+    assert r.returncode == 0 and "EXEC_OK" in r.stdout, (
+        f"код {r.returncode}\nstdout: {r.stdout[-1500:]}\nstderr: {r.stderr[-3000:]}")
+    m = re.search(r"EXEC_OK cells=(\d+) errors=(\d+)", r.stdout)
+    assert m and m.group(2) == "0", f"ошибки в ячейках: {r.stdout[-500:]}"
+
+
+# ---------- INV-4 (структурный): разделы и тройки «задание → решение → проверка» ----------
+
+def test_inv_4_headings_1_to_8_once_ascending_with_titles():
+    """INV-4: «## n.» для n = 1…8 встречаются ровно по одному разу, по возрастанию, с названиями спеки."""
+    nb = load_nb()
+    nums = []
+    titles = {}
+    for c in md_cells(nb):
+        for line in src(c).splitlines():
+            m = re.match(r"^## (\d+)\. (.*)$", line)
+            if m:
+                nums.append(int(m.group(1)))
+                titles[int(m.group(1))] = m.group(2).strip()
+    assert nums == list(range(1, 9)), f"порядок заголовков «## n.»: {nums}"
+    assert titles == HEADINGS, f"названия: {titles}"
+
+
+@pytest.mark.parametrize("n", TRIPLE_SECTIONS)
+def test_inv_4_section_has_task_solution_assert_triple(n):
+    """INV-4: в разделе n есть тройка: ячейка с «# ВАШ КОД» → решение (первая строка — TITLE_LINE,
+    тег solution, cellView form, source_hidden) → ячейка с assert. Все задания раздела — тройки."""
+    nb = load_nb()
+    cells = nb["cells"]
+    idx = _sections(cells)[n]
+    tasks = [i for i in idx if cells[i]["cell_type"] == "code" and TASK_MARK in src(cells[i])]
+    assert tasks, f"раздел {n}: нет ячеек с «{TASK_MARK}»"
+    problems = []
+    for i in tasks:
+        if i + 2 >= len(cells):
+            problems.append(f"ячейка {i}: нет двух следующих ячеек")
+            continue
+        sol, chk = cells[i + 1], cells[i + 2]
+        if not src(sol).startswith(TITLE_LINE):
+            problems.append(f"ячейка {i+1}: первая строка не «{TITLE_LINE}»")
+        if "solution" not in sol.get("metadata", {}).get("tags", []):
+            problems.append(f"ячейка {i+1}: нет тега solution")
+        md = sol.get("metadata", {})
+        if md.get("cellView") != "form" or md.get("jupyter", {}).get("source_hidden") is not True:
+            problems.append(f"ячейка {i+1}: нет cellView=form / jupyter.source_hidden=true")
+        if not re.search(r"^assert\b", src(chk), re.M):
+            problems.append(f"ячейка {i+2}: нет assert")
+    assert not problems, f"раздел {n}: " + "; ".join(problems)
+
+
+@pytest.mark.parametrize("n", TRIPLE_SECTIONS)
+def test_inv_4_task_raises_only_inside_function(n):
+    """INV-4 (спека, «Задания»): в заготовке raise NotImplementedError внутри функции; на уровне модуля
+    заготовка не бросает."""
+    cells = load_nb()["cells"]
+    tasks = [src(cells[i]) for i in _sections(cells)[n]
+             if cells[i]["cell_type"] == "code" and TASK_MARK in src(cells[i])]
+    for t in tasks:
+        tree = ast.parse(t)
+        top_raise = [s for s in tree.body if isinstance(s, ast.Raise)]
+        inside = any(isinstance(x, ast.Raise) and ast.unparse(x.exc) == "NotImplementedError"
+                     for f in tree.body if isinstance(f, ast.FunctionDef) for x in ast.walk(f))
+        assert not top_raise, "raise на уровне модуля в заготовке"
+        assert inside, "в заготовке нет raise NotImplementedError внутри функции"
+
+
+def test_inv_4_section8_only_heading_and_one_task_no_service_marks():
+    """INV-4 / B07a раздел 8: только заголовок и задание «Напишите решение…»; служебных пометок нет."""
+    cells = load_nb()["cells"]
+    idx = list(_sections(cells)[8])
+    texts = [src(cells[i]) for i in idx]
+    assert len(idx) == 2 and texts[0].startswith("## 8. Письменное решение"), texts
+    assert texts[1].strip() == "Напишите решение для продакта (не больше 1 страницы).", texts[1]
+    whole = "\n".join(src(c) for c in cells).casefold()
+    for mark in ["todo", "b07b", "наполняется"]:
+        assert mark not in whole, f"служебная пометка «{mark}» в ноутбуке"
+
+
+# ---------- INV-5 (контентный): числа в markdown ⊂ выводы; выводы у проверок ----------
+
+def test_inv_5_markdown_numbers_are_plan_params_or_in_outputs():
+    """INV-5: каждое число с десятичной точкой/запятой или с %/п.п. в markdown входит в список
+    параметров плана {5%, 80%, 0.3 п.п., 0.05, 14, 3} или встречается в stream/execute_result-выводах."""
+    nb = load_nb()
+    tokens = sorted(set(extract_md_numbers(_md_text_all(nb))))
+    outs = _outputs_text(nb)
+    missing = []
+    for tok in tokens:
+        if tok in PLAN_PARAMS:
+            continue
+        core = tok.replace("п.п.", "").rstrip("%")
+        if not re.search(rf"(?<![\d.]){re.escape(core)}(?!\d)(?!\.\d)", outs):
+            missing.append(tok)
+    print(f"\nчисел в markdown: {len(tokens)}: {tokens}")
+    assert not missing, f"числа в markdown без подтверждения выводом: {missing}"
+
+
+def test_inv_5_checking_cells_have_outputs():
+    """INV-5: у всех ячеек-проверок (с assert или с «# Проверка») есть выводы."""
+    nb = load_nb()
+    checks = [c for c in code_cells(nb) if re.search(r"^assert\b", src(c), re.M) or src(c).startswith("# Проверка")]
+    assert len(checks) >= 7, f"ячеек-проверок {len(checks)}, ожидалось ≥ 7"
+    empty = [src(c).splitlines()[0] for c in checks if not c.get("outputs")]
+    assert not empty, f"ячейки-проверки без выводов: {empty}"
+
+
+# ---------- INV-6 (структурный): паспорт и синхронизация ----------
+
+def test_inv_6_readme_p7_passport_exact_and_h1():
+    """INV-6: паспорт README П7 равен ожидаемой строке; H1 «# П7. Финальный кейс»."""
+    lines = README_P7.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "# П7. Финальный кейс", lines[0]
+    passports = [l for l in lines if l.startswith("> **Курс:**")]
+    assert passports == [PASSPORT], passports
+
+
+def test_inv_6_course_readme_row_and_m7_order():
+    """INV-6: строка П7 в README курса: «| П7 | Финальный кейс | 3 | 02, 03, 04, 05, 06, П2 | ✅ |»;
+    M7 = «16 → 17 → П7»."""
+    lines = [l.strip() for l in COURSE_README.read_text(encoding="utf-8").splitlines()]
+    assert "| П7 | Финальный кейс | 3 | 02, 03, 04, 05, 06, П2 | ✅ |" in lines
+    assert "16 → 17 → П7" in lines
+
+
+def test_inv_6_plan_row_m7_and_itog():
+    """INV-6: PLAN.md — строка I.П7 (время 3, опоры, данные, ✅), M7 = «16 → 17 → П7», «Итог»: практика
+    7 занятий · 19 ч, итого 24 занятия · 65.75 ч."""
+    text = PLAN.read_text(encoding="utf-8")
+    rows = [l for l in text.splitlines() if l.startswith("| I.П7 |")]
+    assert len(rows) == 1, rows
+    cells = [c.strip() for c in rows[0].strip().strip("|").split("|")]
+    assert cells[3] == "3", f"время: {cells[3]}"
+    assert [x.strip() for x in cells[4].split(",")] == ["I.02", "I.03", "I.04", "I.05", "I.06", "I.П2"], cells[4]
+    for name in CSV_NAMES:
+        assert f"`{name}`" in cells[5], f"нет данных {name}: {cells[5]}"
+    assert "✅" in cells[6], cells[6]
+    assert "16 → 17 → П7" in text.splitlines()
+    assert "| Практический блок | 7 занятий · 19 ч |" in text
+    assert "24 занятия · 65.75 ч" in text
+
+
+def test_inv_6_notebook_header_has_3h_and_deps():
+    """INV-6: первая markdown-ячейка ноутбука содержит паспорт (3 ч и опоры)."""
+    nb = load_nb()
+    first = [c for c in md_cells(nb)][0]
+    assert PASSPORT in src(first), "в шапке ноутбука нет паспорта с 3 ч и опорами"
+
+
+def test_inv_6_objem_literal_and_sums_equal_course_table():
+    """INV-6: строка «Объём» равна суммам таблиц README курса (22 занятия, 62.75 ч; 17 лекций;
+    5 семинаров; с планируемыми — 24 занятия, 65.75 ч)."""
+    lines = [l for l in COURSE_README.read_text(encoding="utf-8").splitlines() if l.startswith("**Объём:**")]
+    assert lines == ["**Объём:** 22 занятия · 62.75 ч (17 лекций · 46.75 ч, 5 семинаров · 16 ч); "
+                     "с двумя планируемыми семинарами — 24 занятия · 65.75 ч."], lines
+    hours = {}
+    header = None
+    for l in COURSE_README.read_text(encoding="utf-8").splitlines():
+        if not l.startswith("|"):
+            continue
+        cells = [c.strip() for c in l.strip().strip("|").split("|")]
+        if cells and cells[0] == "№":
+            header = cells
+        elif header and cells and re.fullmatch(r"\d\d|П\d", cells[0]) and "Время (ч)" in header:
+            hours[cells[0]] = float(cells[header.index("Время (ч)")])
+    assert len(hours) == 22, sorted(hours)
+    assert abs(sum(hours.values()) - 62.75) < 1e-9, sum(hours.values())
+    lec = [v for k, v in hours.items() if k.isdigit()]
+    assert len(lec) == 17 and abs(sum(lec) - 46.75) < 1e-9
+    assert abs(sum(v for k, v in hours.items() if k.startswith("П")) - 16) < 1e-9
+
+
+def test_inv_6_adr_0004_p7_moved_into_order_table():
+    """INV-6: ADR 0004 — в таблице порядка M7 = «16 → 17 → П7»; в «Планируемых местах» (буллеты) П7 нет."""
+    text = ADR4.read_text(encoding="utf-8")
+    assert "| M7 | Культура экспериментов | 16 → 17 → П7 |" in text
+    sec = text.split("### Планируемые места", 1)[1].split("\n### ", 1)[0]
+    bullets = [l for l in sec.splitlines() if l.startswith("- ")]
+    assert not any("П7" in b for b in bullets), bullets
+
+
+# ---------- INV-7 (контентный): ссылка на лекцию 04, позиция по guardrail ----------
+
+def _p7_md():
+    return _md_text_all(load_nb())
+
+
+def test_inv_7_link_to_lecture_04_folder_adr0002_d3():
+    """INV-7: ссылка на папку лекции 04 — ровно по ADR 0002 D3: RAW_PREFIX + quote(путь папки от корня)."""
+    folders = [d for d in COURSE.iterdir() if d.is_dir() and d.name.startswith("04. ")]
+    assert len(folders) == 1, folders
+    expected = RAW_PREFIX + quote(f"{COURSE_DIR_NAME}/{folders[0].name}")
+    urls = re.findall(r"\]\((https://github\.com/[^)\s]+)\)", _p7_md())
+    assert expected in urls, f"ожидалась ссылка {expected}; найдено: {urls}"
+    for u in urls:
+        if "Hypothesis-Testing-Course/tree/main/" in u:
+            path = unquote(u.split("tree/main/", 1)[1])
+            assert u == RAW_PREFIX + quote(path), f"ссылка не по D3 (quote): {u}"
+            assert not path.endswith(".ipynb"), f"ссылка на файл, а не папку: {path}"
+
+
+def test_inv_7_guardrail_phrase_present_and_no_safe_claim():
+    """INV-7: есть фраза «незначимый тест на вред не доказывает отсутствие вреда»;
+    нет «незначимо, значит безопасно» (в любой форме детектора B04)."""
+    norm = " ".join(_p7_md().split()).casefold()
+    assert "незначимый тест на вред не доказывает отсутствие вреда" in norm
+    bad = re.findall(r"незначим\w*[^.!?\n]{0,30}значит\s+безопасн\w*", norm)
+    assert not bad, bad
+
+
+def test_inv_7_b04_detector_finds_no_violations_in_p7():
+    """INV-7: детектор B04 INV-1 (R1/R2) не находит нарушений в единицах П7."""
+    import test_B04 as b4  # детектор B04 (tests/test_B04.py)
+    assert NB_PATH.is_file(), "П7 не существует: детектор должен был бы просмотреть её единицы"
+    viol = [v for v in b4._violations(None) if v[0] == "П7"]
+    assert not viol, viol
+
+
+# ---------- круг 2 (по ревью B07a, reviewer-B07a.md): карта номеров и проверка очистки «в обеих группах» ----------
+
+NUMBERING = ROOT / "docs" / "NUMBERING.md"
+NUM_HEADER = "| Старый номер | Номер сейчас | Модуль | Позиция | Папка |"
+
+
+def test_inv_6_numbering_map_covers_corpus_22_rows():
+    """INV-6 (круг 2): docs/NUMBERING.md содержит 22 строки; «Номер сейчас» — весь корпус Курса I
+    (включая П7); П7 стоит в M7 на позиции 22 со старым номером «—» и папкой «П7. Финальный кейс»."""
+    lines = NUMBERING.read_text(encoding="utf-8").splitlines()
+    h = lines.index(NUM_HEADER)
+    rows = []
+    for line in lines[h + 2:]:
+        if not line.startswith("|"):
+            break
+        rows.append([c.strip() for c in line.strip().strip("|").split("|")])
+    assert len(rows) == 22, f"строк данных {len(rows)}, ожидалось 22"
+    corpus_nums = {}
+    for d in COURSE.iterdir():
+        m = re.match(r"^(\d\d|П\d)\. ", d.name)
+        if d.is_dir() and m:
+            corpus_nums[m.group(1)] = d.name
+    assert len(corpus_nums) == 22, sorted(corpus_nums)
+    got = {r[1]: r for r in rows}
+    assert set(got) == set(corpus_nums), f"«Номер сейчас» {sorted(got)} != корпус {sorted(corpus_nums)}"
+    bad_folder = [n for n, r in got.items() if r[4].strip("`") != corpus_nums[n]]
+    assert not bad_folder, f"папка не совпадает с корпусом: {bad_folder}"
+    assert [int(r[3]) for r in rows] == list(range(1, 23)), [r[3] for r in rows]
+    p7 = got["П7"]
+    assert p7[0] == "—" and p7[2] == "M7" and p7[3] == "22" and p7[4] == "`П7. Финальный кейс`", p7
+
+
+LAZY_CLEAN_LOGS = '''
+def clean_logs(assignments, events, start, end):
+    # «ленивое» решение: не удаляет пользователей в обеих группах, оставляет первую строку назначения
+    counts = {}
+    is_bot = assignments["user_agent"].str.contains("bot", case=False)
+    a = assignments[~is_bot].drop_duplicates("user_id").reset_index(drop=True)
+    e = events.drop_duplicates()
+    ts = pd.to_datetime(e["ts"])
+    e = e[(ts >= start) & (ts < end)]
+    e = e[e["user_id"].isin(a["user_id"])].reset_index(drop=True)
+    return a, e, counts
+'''
+
+
+def _task1_parts():
+    """Setup (код до задания 1), ячейка-заготовка, ячейка-решение, ячейка-проверка задания 1 из ноутбука."""
+    cells = load_nb()["cells"]
+    i = next(i for i in _sections(cells)[1]
+             if cells[i]["cell_type"] == "code" and TASK_MARK in src(cells[i]))
+    setup = [src(c) for c in cells[:i] if c["cell_type"] == "code"]
+    return setup, src(cells[i + 1]), src(cells[i + 2])
+
+
+def _run_task1_check(solution_src, tmp_path, name):
+    setup, _, check = _task1_parts()
+    script = tmp_path / name
+    script.write_text("\n".join(setup + [solution_src, check]), encoding="utf-8")
+    env = dict(os.environ, MPLBACKEND="Agg")
+    return subprocess.run([str(VENV_PY), str(script)], cwd=str(P7), env=env,
+                          capture_output=True, encoding="utf-8", timeout=600)
+
+
+def test_inv_4_task1_check_rejects_lazy_clean_logs(tmp_path):
+    """INV-4 (круг 2): «ленивое» clean_logs (drop_duplicates без удаления пользователей в обеих группах)
+    подставляется вместо решения; ячейка-проверка задания 1 обязана дать AssertionError именно по
+    пользователям в обеих группах."""
+    assert VENV_PY.exists(), f"нет {VENV_PY}"
+    r = _run_task1_check(LAZY_CLEAN_LOGS, tmp_path, "lazy_check.py")
+    assert r.returncode != 0, "проверка задания 1 приняла ленивое решение"
+    assert "AssertionError" in r.stderr and "пользователи в обеих группах не удалены" in r.stderr, (
+        f"упала не та проверка:\n{r.stderr[-1500:]}")
+
+
+def test_inv_4_task1_check_accepts_reference_solution(tmp_path):
+    """INV-4 (контроль к предыдущему тесту): эталонное решение из ячейки-решения проходит ту же проверку."""
+    assert VENV_PY.exists(), f"нет {VENV_PY}"
+    _, solution, _ = _task1_parts()
+    r = _run_task1_check(solution, tmp_path, "ref_check.py")
+    assert r.returncode == 0, f"эталонное решение не прошло проверку:\n{r.stderr[-1500:]}"

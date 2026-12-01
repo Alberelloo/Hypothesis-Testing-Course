@@ -477,10 +477,11 @@ DEP_IDS = [str(p.relative_to(C1)) for p, _ in DEP_FILES]
 
 
 def test_inv_7_marker_count():
-    """INV-7 (информация/контроль): «Опирается на:» в 4 ноутбуках семинаров и 4 README семинаров."""
+    """INV-7 (информация/контроль): «Опирается на:» в 5 ноутбуках семинаров и 5 README семинаров (П1–П4, П7)."""
     cnt = [str(p.relative_to(C1)) for p, k in CORPUS_NO_PY if DEP in md_corpus_text(p, k)]
     print(f"[info] файлов с «Опирается на:» = {len(cnt)}: {cnt}")
-    assert len(cnt) == 8, f"ожидалось 8 файлов, найдено {len(cnt)}"
+    # B07a (ADR 0008): + README и practice.ipynb П7 → 10 (смена ожидаемого состояния, не ослабление)
+    assert len(cnt) == 10, f"ожидалось 10 файлов, найдено {len(cnt)}"
 
 
 @pytest.mark.parametrize("path,kind", DEP_FILES, ids=DEP_IDS)

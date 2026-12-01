@@ -36,19 +36,19 @@ ORDER_EXPECTED = [
     ("M4", "Последовательные дизайны", ["09", "10", "П4"]),
     ("M5", "Сложные единицы рандомизации", ["11", "12", "П3"]),
     ("M6", "Байес, бандиты, ранжирование", ["13", "14", "15"]),
-    ("M7", "Культура экспериментов", ["16", "17"]),
+    ("M7", "Культура экспериментов", ["16", "17", "П7"]),  # П7 — B07a, ADR 0008 (последний в M7)
 ]
 FLAT_EXPECTED = [n for _, _, nums in ORDER_EXPECTED for n in nums]
 POS = {num: i + 1 for i, num in enumerate(FLAT_EXPECTED)}
 MODULE_OF = {num: mod for mod, _, nums in ORDER_EXPECTED for num in nums}
-SEMINARS = ["П1", "П2", "П3", "П4"]
+SEMINARS = ["П1", "П2", "П3", "П4", "П7"]
 
 # Эталон «старый номер» из specs/B03.md (INV-5), 10 — «—».
 OLD_NUMBER_EXPECTED = {
     "01": "1.01", "02": "1.02", "04": "1.03", "05": "1.04", "06": "1.05", "07": "1.06",
     "08": "1.07", "03": "1.08", "09": "2.01", "10": "—", "11": "2.02", "12": "2.03",
     "13": "2.04", "14": "2.05", "15": "2.06", "16": "3.01", "17": "3.02",
-    "П1": "1.П1", "П2": "1.П2", "П3": "1.П3", "П4": "2.П1",
+    "П1": "1.П1", "П2": "1.П2", "П3": "1.П3", "П4": "2.П1", "П7": "—",
 }
 
 # Эталон зависимостей из INV-4 (сейчас): П1 {01,02}; П2 {02,04,П1}; П3 {02,05}; П4 {04,07,09,П2}.
@@ -57,6 +57,7 @@ DEPS_EXPECTED = {
     "П2": {"02", "04", "П1"},
     "П3": {"02", "05"},
     "П4": {"04", "07", "09", "П2"},
+    "П7": {"02", "03", "04", "05", "06", "П2"},  # B07a, ADR 0008 D1
 }
 
 # Известные ссылки вперёд из specs/B03.md (раздел «Ссылки вперёд в ноутбуках»).
@@ -179,8 +180,8 @@ def test_inv_1_plan_matches_readme():
 
 
 def test_inv_1_sequence_is_permutation_of_corpus():
-    """INV-1: конкатенация номеров — перестановка 21 номера корпуса, без повторов."""
-    assert len(CORPUS) == 21, f"в корпусе {len(CORPUS)} папок, ожидалось 21: {sorted(CORPUS)}"
+    """INV-1: конкатенация номеров — перестановка 22 номеров корпуса (с П7, B07a), без повторов."""
+    assert len(CORPUS) == 22, f"в корпусе {len(CORPUS)} папок, ожидалось 22: {sorted(CORPUS)}"
     flat = [n for _, _, nums in order_from(parse_order_section(read_text(COURSE_README))) for n in nums]
     assert len(flat) == len(set(flat)), f"повторы в порядке: {flat}"
     assert sorted(flat) == sorted(CORPUS), f"порядок {sorted(flat)} != корпус {sorted(CORPUS)}"
@@ -227,7 +228,8 @@ def test_inv_2_seminar_last_and_at_most_one_per_module():
 
 def test_inv_2_lecture_follows_each_seminar_and_none_after_15():
     """INV-2: за каждым семинаром (кроме последнего элемента порядка) следует лекция;
-    ни один семинар не стоит после 15."""
+    после 15 стоит только финальный семинар П7 (ADR 0004 «Планируемые места», ADR 0008 D1);
+    никакой другой семинар после 15 не допускается и П7 обязан быть последним элементом порядка."""
     parsed = order_from(parse_order_section(read_text(COURSE_README)))
     flat = [n for _, _, nums in parsed for n in nums]
     problems = []
@@ -239,7 +241,7 @@ def test_inv_2_lecture_follows_each_seminar_and_none_after_15():
     pos15 = flat.index("15") + 1
     late = [n for n in flat if n.startswith("П") and flat.index(n) + 1 > pos15]
     assert not problems, "\n".join(problems)
-    assert not late, f"семинары после 15: {late}"
+    assert late == ["П7"] and flat[-1] == "П7", f"семинары после 15 (допустим только финальный П7): {late}, последний: {flat[-1]}"
 
 
 # ---------- INV-3 ----------
@@ -299,24 +301,44 @@ def find_forward_candidates(cell_md, own):
     return found
 
 
-def _nb_at(num, rev=None):
-    """Ноутбук занятия: из рабочего дерева (rev=None) или `git show <rev>:path`."""
+def _corpus_at(rev=None):
+    """num -> путь ноутбука (относительно ROOT). rev=None: рабочее дерево; иначе — дерево коммита
+    (`git ls-tree`), чтобы исторический коммит проверялся на своём корпусе, а не на текущем."""
     if rev is None:
-        return load_nb(notebook_path(num))
-    return json.loads(_git("show", f"{rev}:{notebook_path(num).relative_to(ROOT).as_posix()}").decode("utf-8"))
+        return {n: notebook_path(n).relative_to(ROOT).as_posix() for n in ALL_NUMS}
+    files = _git("ls-tree", "-r", "--name-only", rev, "--", COURSE_DIR_NAME + "/").decode("utf-8").splitlines()
+    out = {}
+    for f in files:
+        parts = f.split("/")
+        if len(parts) == 3 and parts[2] in ("lecture.ipynb", "practice.ipynb"):
+            m = DIR_RE.match(parts[1] + ". ")
+            if m:
+                out[m.group(1)] = f
+    return out
+
+
+def _nb_at(rel, rev=None):
+    """Ноутбук по относительному пути: из рабочего дерева (rev=None) или `git show <rev>:path`."""
+    if rev is None:
+        return load_nb(ROOT / rel)
+    return json.loads(_git("show", f"{rev}:{rel}").decode("utf-8"))
 
 
 def forward_report(rev=None):
-    """Ссылки вперёд по корпусу (INV-3): (список пар (X, Y), список нарушений без маркера)."""
+    """Ссылки вперёд по корпусу (INV-3): (список пар (X, Y), список нарушений без маркера).
+    Корпус — _corpus_at(rev): на историческом коммите П7 отсутствует и в корпус не попадает."""
     forward, failures = [], []
+    corpus_rev = _corpus_at(rev)
     for num in ALL_NUMS:
-        nb = _nb_at(num, rev)
+        if num not in corpus_rev:
+            continue
+        nb = _nb_at(corpus_rev[num], rev)
         for ci, cell in enumerate(nb["cells"]):
             if cell.get("cell_type") != "markdown":
                 continue
             text = cell_text(cell)
             for end, (y, start) in sorted(find_forward_candidates(text, num).items()):
-                if y == num or y not in POS or num not in POS:
+                if y == num or y not in POS or num not in POS or y not in corpus_rev:
                     continue
                 if POS[y] <= POS[num]:
                     continue
@@ -417,13 +439,15 @@ def _numbering_rows():
     return rows
 
 
-def test_inv_5_numbering_table_has_21_rows_and_old_numbers():
-    """INV-5: docs/NUMBERING.md — таблица из 21 строки; «Старый номер» совпадает с эталоном."""
+def test_inv_5_numbering_table_has_22_rows_and_old_numbers():
+    """INV-5 (круг 2, по ревью B07a): docs/NUMBERING.md — таблица из 22 строк, набор «Номер сейчас»
+    равен корпусу (включая П7); «Старый номер» совпадает с эталоном (у П7 — «—»)."""
     rows = _numbering_rows()
-    assert len(rows) == 21, f"строк данных {len(rows)}, ожидалось 21"
+    assert len(rows) == 22, f"строк данных {len(rows)}, ожидалось 22"
     got = {r[1]: r[0] for r in rows}
     assert set(got) == set(CORPUS), f"«Номер сейчас» {sorted(got)} != корпус {sorted(CORPUS)}"
-    mismatch = {n: (got[n], OLD_NUMBER_EXPECTED[n]) for n in CORPUS if got[n] != OLD_NUMBER_EXPECTED[n]}
+    mismatch = {n: (got[n], OLD_NUMBER_EXPECTED[n]) for n in CORPUS
+                if got[n] != OLD_NUMBER_EXPECTED[n]}
     assert not mismatch, f"«Старый номер» расходится с эталоном (факт, эталон): {mismatch}"
 
 
@@ -448,8 +472,8 @@ def test_inv_5_module_position_folder_and_order():
         if not (COURSE / folder_name).is_dir():
             problems.append(f"{num}: папки «{folder_name}» нет")
         positions.append(int(pos))
-    assert positions == sorted(positions) and positions == list(range(1, 22)), (
-        f"позиции не 1…21 по возрастанию: {positions}"
+    assert positions == sorted(positions) and positions == list(range(1, 23)), (
+        f"позиции не 1…22 по возрастанию: {positions}"
     )
     assert not problems, "\n".join(problems)
 

@@ -29,8 +29,14 @@ BASE = "14de535"  # база сравнения задачи B08 (родител
 DIR_RE = re.compile(r"^(\d\d|П\d)\. ")
 TIME_RE = re.compile(r"\*\*Время:\*\*\s*([\d.]+)\s*ч")
 LECTURES = [f"{i:02d}" for i in range(1, 18)]
-SEMINARS = ["П1", "П2", "П3", "П4"]
+# Охват B08 (аудит E1, спека B08): 21 занятие до появления П7.
+B08_SEMINARS = ["П1", "П2", "П3", "П4"]
+B08_NUMS = LECTURES + B08_SEMINARS
+# П7 создан в B07a (ADR 0008): часы — по паспорту (3 ч, поблочный тайминг), в таблице E1 его нет.
+NEW_AFTER_B08 = ["П7"]
+SEMINARS = B08_SEMINARS + NEW_AFTER_B08
 ALL_NUMS = LECTURES + SEMINARS
+CANON_EXTRA = {"П7": 3.0}  # ADR 0008 D2; B07a
 EPS = 1e-9
 
 # Значения ДО B08 (прежний TARGET B02). Источник — спека, раздел 1 и 2.
@@ -161,7 +167,7 @@ def audit_rows():
         if not line.startswith("|"):
             continue
         cells = split_row(line)
-        if len(cells) >= 3 and cells[0] in ALL_NUMS:
+        if len(cells) >= 3 and cells[0] in B08_NUMS:
             out[cells[0]] = (cells[1], cells[2])
     return out
 
@@ -257,12 +263,13 @@ def commit_allowed(path):
 # ---------- INV-1: часы выведены из таблицы E1 по правилу раздела 1 ----------
 
 def test_inv_1_corpus_and_audit_cover_21_items():
+    """Корпус — 22 занятия (с П7, B07a); таблица E1 и OLD — прежние 21 занятие (охват B08)."""
     assert sorted(CORPUS) == sorted(ALL_NUMS), f"корпус: {sorted(CORPUS)}"
-    assert sorted(audit_rows()) == sorted(ALL_NUMS), f"таблица E1: {sorted(audit_rows())}"
-    assert sorted(OLD) == sorted(ALL_NUMS)
+    assert sorted(audit_rows()) == sorted(B08_NUMS), f"таблица E1: {sorted(audit_rows())}"
+    assert sorted(OLD) == sorted(B08_NUMS)
 
 
-@pytest.mark.parametrize("num", ALL_NUMS)
+@pytest.mark.parametrize("num", B08_NUMS)
 def test_inv_1_hours_recomputed_from_audit_rule(num):
     z = OLD[num]
     zayavl, realno = audit_rows()[num]
@@ -285,16 +292,18 @@ def test_inv_1_hours_recomputed_from_audit_rule(num):
 
 # ---------- INV-2: одно значение часов во всех местах ----------
 
-def test_inv_2_plan_p5_p7_stay_1_5():
+def test_inv_2_plan_p5_p6_stay_1_5_and_p7_three():
+    """П5, П6 — планируемые, остаются 1.5 ч. П7 (B07a, ADR 0008 D2) — 3 ч по паспорту."""
     rows = {n: r for n, r, _ in plan_course1_rows()}
-    for num in ("П5", "П6", "П7"):
+    for num in ("П5", "П6"):
         assert num in rows, f"нет строки I.{num} в PLAN.md"
         assert float(rows[num]["Время (ч)"]) == 1.5, f"I.{num}: {rows[num]['Время (ч)']}"
+    assert float(rows["П7"]["Время (ч)"]) == 3.0, f"I.П7: {rows['П7']['Время (ч)']}"
 
 
 @pytest.mark.parametrize("num", ALL_NUMS)
 def test_inv_2_hours_same_in_all_places(num):
-    canonical = spec_canon_table()[num]
+    canonical = {**spec_canon_table(), **CANON_EXTRA}[num]
     passport = passport_time(read(CORPUS[num] / "README.md"))
     assert passport == pytest.approx(canonical, abs=EPS), f"паспорт README: {passport}"
 
@@ -335,16 +344,16 @@ def test_inv_3a_plan_itog_literals_equal_table_sums():
     pr = (len(practice), sum(float(r["Время (ч)"]) for r in practice))
     tot = (th[0] + pr[0], th[1] + pr[1])
     assert itog["Теоретический блок"] == "17 занятий · 46.75 ч", itog["Теоретический блок"]
-    assert itog["Практический блок"] == "7 занятий · 17.5 ч", itog["Практический блок"]
-    assert itog["Итого"] == "24 занятия · 64.25 ч", itog["Итого"]
+    assert itog["Практический блок"] == "7 занятий · 19 ч", itog["Практический блок"]
+    assert itog["Итого"] == "24 занятия · 65.75 ч", itog["Итого"]
     assert th == (17, pytest.approx(46.75, abs=EPS))
-    assert pr == (7, pytest.approx(17.5, abs=EPS))
-    assert tot == (24, pytest.approx(64.25, abs=EPS))
+    assert pr == (7, pytest.approx(19.0, abs=EPS))
+    assert tot == (24, pytest.approx(65.75, abs=EPS))
 
 
 def test_inv_3b_objem_single_line_four_pairs():
     pairs = objem_pairs()
-    assert pairs == [("21", "59.75"), ("17", "46.75"), ("4", "13"), ("24", "64.25")], pairs
+    assert pairs == [("22", "62.75"), ("17", "46.75"), ("5", "16"), ("24", "65.75")], pairs
 
 
 def test_inv_3b_objem_pairs_equal_table_sums():
@@ -366,8 +375,8 @@ def test_inv_3b_objem_pairs_equal_table_sums():
     for i, (g, e) in enumerate(zip(got, expect)):
         assert g[0] == e[0] and abs(g[1] - e[1]) < 1e-9, f"пара {i}: в строке {g}, по таблицам {e}"
     itog = plan_itog_cells()["Итого"]
-    assert itog == "24 занятия · 64.25 ч"
-    assert got[3] == (24, pytest.approx(64.25, abs=EPS))
+    assert itog == "24 занятия · 65.75 ч"
+    assert got[3] == (24, pytest.approx(65.75, abs=EPS))
 
 
 # ---------- INV-4: пререквизиты названы и привязаны к занятиям ----------
@@ -454,8 +463,9 @@ def test_inv_6a_b08_commits_touch_only_allowed_files():
     assert not bad, f"файлы вне разрешённого списка: {bad}"
 
 
-@pytest.mark.parametrize("num", ALL_NUMS)
+@pytest.mark.parametrize("num", B08_NUMS)
 def test_inv_6b_passport_unchanged_except_time(num):
+    """Паспорт сравнивается с BASE (14de535), где П7 ещё не существовало, — поэтому только B08_NUMS."""
     rel = course_readme_rel(num)
     old_line = passport_line(git_show(BASE, rel))
     new_line = passport_line(read(ROOT / rel))
