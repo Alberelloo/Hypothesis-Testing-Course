@@ -18,6 +18,9 @@ from urllib.parse import quote, unquote
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).parent))
+import hours_canon  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 COURSE_DIR_NAME = "1. Дизайн и анализ экспериментов"
 COURSE = ROOT / COURSE_DIR_NAME
@@ -386,7 +389,7 @@ def test_inv_6_course_readme_row_and_m7_order():
 
 def test_inv_6_plan_row_m7_and_itog():
     """INV-6: PLAN.md — строка I.П7 (время 3, опоры, данные, ✅), M7 = «16 → 17 → П7», «Итог»: практика
-    7 занятий · 19 ч, итого 24 занятия · 66.25 ч."""
+    7 занятий · 15 ч, итого 24 занятия · 45 ч."""
     text = PLAN.read_text(encoding="utf-8")
     rows = [l for l in text.splitlines() if l.startswith("| I.П7 |")]
     assert len(rows) == 1, rows
@@ -397,8 +400,9 @@ def test_inv_6_plan_row_m7_and_itog():
         assert f"`{name}`" in cells[5], f"нет данных {name}: {cells[5]}"
     assert "✅" in cells[6], cells[6]
     assert "16 → 17 → П7" in text.splitlines()
-    assert "| Практический блок | 7 занятий · 19 ч |" in text
-    assert "24 занятия · 65 ч" in text  # B10b: смена ожидаемого состояния (итого 66.25 → 65)
+    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
+    assert f"| Практический блок | {hours_canon.ITOG['Практический блок']} |" in text
+    assert hours_canon.ITOG["Итого"] in text
 
 
 def test_inv_6_notebook_header_has_3h_and_deps():
@@ -409,12 +413,11 @@ def test_inv_6_notebook_header_has_3h_and_deps():
 
 
 def test_inv_6_objem_literal_and_sums_equal_course_table():
-    """INV-6: строка «Объём» равна суммам таблиц README курса (22 занятия, 63.25 ч; 17 лекций;
-    5 семинаров; с планируемыми — 24 занятия, 66.25 ч)."""
+    """INV-6: строка «Объём» равна суммам таблиц README курса (22 занятия, 42 ч; 17 лекций, 30 ч;
+    5 семинаров, 12 ч; с планируемыми — 24 занятия, 45 ч)."""
     lines = [l for l in COURSE_README.read_text(encoding="utf-8").splitlines() if l.startswith("**Объём:**")]
-    # B10b: смена ожидаемого состояния (08 — 3.75 → 2.5: 63.25 → 62, 47.25 → 46, 66.25 → 65)
-    assert lines == ["**Объём:** 22 занятия · 62 ч (17 лекций · 46 ч, 5 семинаров · 16 ч); "
-                     "с двумя планируемыми семинарами — 24 занятия · 65 ч."], lines
+    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
+    assert lines == [hours_canon.OBJEM_LINE], lines
     hours = {}
     header = None
     for l in COURSE_README.read_text(encoding="utf-8").splitlines():
@@ -426,11 +429,11 @@ def test_inv_6_objem_literal_and_sums_equal_course_table():
         elif header and cells and re.fullmatch(r"\d\d|П\d", cells[0]) and "Время (ч)" in header:
             hours[cells[0]] = float(cells[header.index("Время (ч)")])
     assert len(hours) == 22, sorted(hours)
-    # B10b: смена ожидаемого состояния (08 — 2.5 ч: 63.25 → 62, 47.25 → 46)
-    assert abs(sum(hours.values()) - 62) < 1e-9, sum(hours.values())
+    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
+    assert abs(sum(hours.values()) - sum(hours_canon.HOURS.values())) < 1e-9, sum(hours.values())
     lec = [v for k, v in hours.items() if k.isdigit()]
-    assert len(lec) == 17 and abs(sum(lec) - 46) < 1e-9
-    assert abs(sum(v for k, v in hours.items() if k.startswith("П")) - 16) < 1e-9
+    assert len(lec) == 17 and abs(sum(lec) - sum(hours_canon.HOURS[n] for n in hours_canon.LECTURES)) < 1e-9
+    assert abs(sum(v for k, v in hours.items() if k.startswith("П")) - sum(hours_canon.HOURS[n] for n in hours_canon.SEMINARS)) < 1e-9
 
 
 def test_inv_6_adr_0004_p7_moved_into_order_table():

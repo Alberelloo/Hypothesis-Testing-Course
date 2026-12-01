@@ -1,4 +1,4 @@
-"""Тесты B07c: эксперимент-ревью дизайн-дока в конце лекции 17 и часы 17 (3.25 ч).
+"""Тесты B07c: эксперимент-ревью дизайн-дока в конце лекции 17 и часы 17 (1.5 ч после B29).
 
 Инварианты INV-1…INV-5 из specs/B07c.md («Инварианты для тестов»).
 Правило tests/README.md («Регрессионные тесты задачи Bxx»):
@@ -13,10 +13,14 @@ import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 from urllib.parse import unquote
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).parent))
+import hours_canon  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 COURSE_DIR_NAME = "1. Дизайн и анализ экспериментов"
@@ -261,22 +265,23 @@ def test_inv_4_where_in_course_links_point_to_existing_folders_and_topics():
 # ---------- INV-5 (структурный): часы 17 синхронны во всех местах ----------
 
 def test_inv_5_hours_17_passport_course_plan_and_sums():
+    """Часы проверяются для REV (по умолчанию HEAD) против канона hours_canon (B29): при REV старше B29 тест
+    ожидаемо падает."""
     lec_readme = blob(REV, LEC_README_REL)
     times = TIME_RE.findall(lec_readme)
-    assert times == ["3.25"], f"[{REV}] **Время:** в README 17: {times}"
+    assert times == ["1.5"], f"[{REV}] **Время:** в README 17: {times}"
     course = blob(REV, COURSE_README_REL)
     rows = dict(hours_tables(course))
-    assert rows["17"]["Время (ч)"] == "3.25", f"[{REV}] README курса, строка 17: {rows['17']}"
+    assert rows["17"]["Время (ч)"] == "1.5", f"[{REV}] README курса, строка 17: {rows['17']}"
     plan = blob(REV, PLAN_REL)
     plan_rows = {n: r for n, r in hours_tables(plan)}
-    assert plan_rows["17"]["Время (ч)"] == "3.25", f"[{REV}] PLAN I.17: {plan_rows['17']}"
+    assert plan_rows["17"]["Время (ч)"] == "1.5", f"[{REV}] PLAN I.17: {plan_rows['17']}"
     objem = [l for l in course.splitlines() if l.startswith("**Объём:**")]
-    # B10b: смена ожидаемого состояния (08 — 3.75 → 2.5: 63.25 → 62, 47.25 → 46, 66.25 → 65)
-    assert objem == ["**Объём:** 22 занятия · 62 ч (17 лекций · 46 ч, 5 семинаров · 16 ч); "
-                     "с двумя планируемыми семинарами — 24 занятия · 65 ч."], f"[{REV}] «Объём»: {objem}"
+    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
+    assert objem == [hours_canon.OBJEM_LINE], f"[{REV}] «Объём»: {objem}"
     theory = [float(r["Время (ч)"]) for n, r in rows.items() if n.isdigit()]
-    assert len(theory) == 17 and abs(sum(theory) - 46) < 1e-9, sum(theory)
+    assert len(theory) == 17 and abs(sum(theory) - sum(hours_canon.HOURS[n] for n in hours_canon.LECTURES)) < 1e-9, sum(theory)
     all_course = [float(r["Время (ч)"]) for r in rows.values()]
-    assert abs(sum(all_course) - 62) < 1e-9, sum(all_course)
-    assert "| Теоретический блок | 17 занятий · 46 ч |" in plan, f"[{REV}] PLAN «Итог» теория"
-    assert "**24 занятия · 65 ч**" in plan, f"[{REV}] PLAN «Итог» итого"
+    assert abs(sum(all_course) - sum(hours_canon.HOURS.values())) < 1e-9, sum(all_course)
+    assert f"| Теоретический блок | {hours_canon.ITOG['Теоретический блок']} |" in plan, f"[{REV}] PLAN «Итог» теория"
+    assert f"**{hours_canon.ITOG['Итого']}**" in plan, f"[{REV}] PLAN «Итог» итого"

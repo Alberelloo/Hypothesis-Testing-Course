@@ -15,6 +15,9 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).parent))
+import hours_canon  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 COURSE_DIR_NAME = "1. Дизайн и анализ экспериментов"
 COURSE = ROOT / COURSE_DIR_NAME
@@ -36,13 +39,9 @@ B08_NUMS = LECTURES + B08_SEMINARS
 NEW_AFTER_B08 = ["П7"]
 SEMINARS = B08_SEMINARS + NEW_AFTER_B08
 ALL_NUMS = LECTURES + SEMINARS
-CANON_EXTRA = {"П7": 3.0}  # ADR 0008 D2; B07a
-# Явное исключение из правила раздела 1 (B07c): лекция 17 получила эксперимент-ревью, объём +0.5 ч по
-# ADR 0007 D5 (пересчёт при задаче, меняющей объём) и ADR 0008 H1. Только 17 и только +0.5 ч; канон 17 — 3.25.
-B07C_DELTA = {"17": 0.5}
-# B10b: смена ожидаемого состояния. Явное исключение (ADR 0009, «Уточнение (B10b)» и раздел «B10b»):
-# лекция 08 после переноса приложения пересчитана по правилу V: 3.75 → 2.5 (Δ = −1.25). Только 08.
-B10B_DELTA = {"08": -1.25}
+# B29: смена ожидаемого состояния (ADR 0007, ревизия B29): часы — из hours_canon; правило E1 (INV-1) проверяется
+# на ревизии последнего содержательного коммита B08 (дальнейшие дельты B07c, B10b и B29 в INV-1 не входят).
+B08_REV = "e31f672"
 EPS = 1e-9
 
 # Значения ДО B08 (прежний TARGET B02). Источник — спека, раздел 1 и 2.
@@ -281,20 +280,20 @@ def test_inv_1_hours_recomputed_from_audit_rule(num):
     zayavl, realno = audit_rows()[num]
     # z — прежнее значение: совпадает с паспортом на BASE и с первым числом колонки «Заявлено» E1.
     base_time = passport_time(git_show(BASE, course_readme_rel(num)))
+    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
     assert base_time == z, f"{num}: в {BASE} часы {base_time}, в OLD {z}"
     assert parse_first_number(zayavl) == z, f"{num}: «Заявлено» E1 = {zayavl!r}, OLD = {z}"
     lo, hi = parse_range(realno)
     expected_rule = canon(z, lo, hi)
-    assert set(B07C_DELTA) == {"17"} and B07C_DELTA["17"] == 0.5, B07C_DELTA  # исключение B07c, не шире
-    expected = expected_rule + B07C_DELTA.get(num, 0.0) + B10B_DELTA.get(num, 0.0)  # B10b: 08 → 2.5
+    expected = expected_rule  # на ревизии B08_REV дельт B07c/B10b ещё нет
     spec_tbl = spec_canon_table()
     assert num in spec_tbl, f"{num}: нет строки в таблице раздела 2 спеки"
     assert spec_tbl[num] == pytest.approx(expected_rule, abs=EPS), (  # спека B08 — снимок правила до B07c
         f"{num}: спека {spec_tbl[num]}, правило {expected} (z={z}, E1 Реально {realno!r} → [{lo}, {hi}])"
     )
-    actual = passport_time(read(CORPUS[num] / "README.md"))
+    actual = passport_time(git_show(B08_REV, course_readme_rel(num)))
     assert actual == pytest.approx(expected, abs=EPS), (
-        f"{num}: паспорт {actual}, правило {expected} (z={z}, E1 Реально {realno!r} → [{lo}, {hi}])"
+        f"{num}: паспорт на {B08_REV} {actual}, правило {expected} (z={z}, E1 Реально {realno!r} → [{lo}, {hi}])"
     )
 
 
@@ -311,8 +310,8 @@ def test_inv_2_plan_p5_p6_stay_1_5_and_p7_three():
 
 @pytest.mark.parametrize("num", ALL_NUMS)
 def test_inv_2_hours_same_in_all_places(num):
-    canonical = ({**spec_canon_table(), **CANON_EXTRA}[num] + B07C_DELTA.get(num, 0.0)  # ADR 0008 H1
-                 + B10B_DELTA.get(num, 0.0))  # B10b: смена ожидаемого состояния (08 → 2.5)
+    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
+    canonical = hours_canon.HOURS[num]
     passport = passport_time(read(CORPUS[num] / "README.md"))
     assert passport == pytest.approx(canonical, abs=EPS), f"паспорт README: {passport}"
 
@@ -352,19 +351,18 @@ def test_inv_3a_plan_itog_literals_equal_table_sums():
     th = (len(theory), sum(float(r["Время (ч)"]) for r in theory))
     pr = (len(practice), sum(float(r["Время (ч)"]) for r in practice))
     tot = (th[0] + pr[0], th[1] + pr[1])
-    # B10b: смена ожидаемого состояния (08 — 2.5 ч: 47.25 → 46, 66.25 → 65)
-    assert itog["Теоретический блок"] == "17 занятий · 46 ч", itog["Теоретический блок"]
-    assert itog["Практический блок"] == "7 занятий · 19 ч", itog["Практический блок"]
-    assert itog["Итого"] == "24 занятия · 65 ч", itog["Итого"]
-    assert th == (17, pytest.approx(46.0, abs=EPS))
-    assert pr == (7, pytest.approx(19.0, abs=EPS))
-    assert tot == (24, pytest.approx(65.0, abs=EPS))
+    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
+    for label in hours_canon.ITOG:
+        assert itog[label] == hours_canon.ITOG[label], itog[label]
+    assert th == (17, pytest.approx(30.0, abs=EPS))
+    assert pr == (7, pytest.approx(15.0, abs=EPS))
+    assert tot == (24, pytest.approx(45.0, abs=EPS))
 
 
 def test_inv_3b_objem_single_line_four_pairs():
     pairs = objem_pairs()
-    # B10b: смена ожидаемого состояния (63.25 → 62, 47.25 → 46, 66.25 → 65)
-    assert pairs == [("22", "62"), ("17", "46"), ("5", "16"), ("24", "65")], pairs
+    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
+    assert pairs == [("22", "42"), ("17", "30"), ("5", "12"), ("24", "45")], pairs
 
 
 def test_inv_3b_objem_pairs_equal_table_sums():
@@ -386,8 +384,9 @@ def test_inv_3b_objem_pairs_equal_table_sums():
     for i, (g, e) in enumerate(zip(got, expect)):
         assert g[0] == e[0] and abs(g[1] - e[1]) < 1e-9, f"пара {i}: в строке {g}, по таблицам {e}"
     itog = plan_itog_cells()["Итого"]
-    assert itog == "24 занятия · 65 ч"  # B10b: смена ожидаемого состояния (66.25 → 65)
-    assert got[3] == (24, pytest.approx(65.0, abs=EPS))
+    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
+    assert itog == hours_canon.ITOG["Итого"]
+    assert got[3] == (24, pytest.approx(45.0, abs=EPS))
 
 
 # ---------- INV-4: пререквизиты названы и привязаны к занятиям ----------
@@ -496,7 +495,14 @@ def test_inv_6c_seminar_notebook_only_first_cell_one_element(num):
     assert isinstance(src_old, list) and isinstance(src_new, list), "source не список"
     assert len(src_old) == len(src_new), "число элементов source первой ячейки изменилось"
     diff = [i for i, (a, b) in enumerate(zip(src_old, src_new)) if a != b]
-    assert len(diff) == 1, f"отличающихся элементов source: {len(diff)}"
+    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29): у П3 канон (3 ч) снова равен значению на BASE (3 ч),
+    # поэтому отличающихся элементов 0; у П4 (BASE 2.5 ч, канон 3 ч) — ровно один.
+    base_hours = float(TIME_RE.search("".join(src_old)).group(1))
+    expected_diff = 0 if base_hours == hours_canon.HOURS[num] else 1
+    assert len(diff) == expected_diff, f"отличающихся элементов source: {len(diff)}"
+    if expected_diff == 0:
+        assert old == new, "ноутбук отличается от BASE при совпадающих часах"
+        return
     i = diff[0]
     assert "**Время:**" in src_old[i] and "**Время:**" in src_new[i], (src_old[i], src_new[i])
     restored = copy.deepcopy(new)
