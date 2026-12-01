@@ -7,11 +7,11 @@
 
 | Роль | Кто | Модель | Вход | Выход |
 |---|---|---|---|---|
-| **Форман** | главная сессия | Opus | бэклог, `docs/PROGRESS.md` | задачи субагентам, решения, эскалации |
+| **Форман** | главная сессия | Opus, контекст до 50k, новая сессия на задачу | бэклог, `docs/PROGRESS.md` | задачи субагентам, решения, эскалации |
 | **Архитектор** | `.claude/agents/architect.md` | Opus | задача `Bxx` | `specs/Bxx.md` |
-| **Кодер** | `.claude/agents/coder.md` | Opus | спека | код + коммит + `reports/coder-Bxx.md` |
+| **Кодер** | `.claude/agents/coder.md` | **Sonnet** (Opus — `coder-deep`) | спека | код + коммит + `reports/coder-Bxx.md` |
 | **Тестер** | `.claude/agents/tester.md` | Haiku | спека + код | `tests/test_Bxx.py` + `reports/tester-Bxx.md` |
-| **Ревьюер** | `.claude/agents/reviewer.md` | Opus | спека + тест-отчёт | `reports/reviewer-Bxx.md` с PASS/FAIL |
+| **Ревьюер** | `.claude/agents/reviewer.md` | **Sonnet** (Opus — `reviewer-deep`) | спека + тест-отчёт | `reports/reviewer-Bxx.md` с PASS/FAIL |
 
 Форман не пишет код и не пишет спеки. Его работа — контекст, порядок, контроль.
 
