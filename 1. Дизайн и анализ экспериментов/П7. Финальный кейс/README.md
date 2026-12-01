@@ -12,6 +12,7 @@
 
 ## Материалы
 - [Практика](practice.ipynb): задания со свёрнутыми решениями (раскрываются кликом в Colab, Jupyter и VS Code).
+- Рубрика письменного решения (5 критериев × 3 уровня) и свёрнутый эталон — в разделе 8 ноутбука.
 - Данные: синтетические логи [data/assignments.csv](data/assignments.csv), [data/events.csv](data/events.csv) и [data/pre_period.csv](data/pre_period.csv); их генерирует скрипт [data/generate_data.py](data/generate_data.py), в нём же зашиты истинные эффекты и проверка сценария.
 
 ## Источники
