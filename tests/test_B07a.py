@@ -386,7 +386,7 @@ def test_inv_6_course_readme_row_and_m7_order():
 
 def test_inv_6_plan_row_m7_and_itog():
     """INV-6: PLAN.md — строка I.П7 (время 3, опоры, данные, ✅), M7 = «16 → 17 → П7», «Итог»: практика
-    7 занятий · 19 ч, итого 24 занятия · 65.75 ч."""
+    7 занятий · 19 ч, итого 24 занятия · 66.25 ч."""
     text = PLAN.read_text(encoding="utf-8")
     rows = [l for l in text.splitlines() if l.startswith("| I.П7 |")]
     assert len(rows) == 1, rows
@@ -398,7 +398,7 @@ def test_inv_6_plan_row_m7_and_itog():
     assert "✅" in cells[6], cells[6]
     assert "16 → 17 → П7" in text.splitlines()
     assert "| Практический блок | 7 занятий · 19 ч |" in text
-    assert "24 занятия · 65.75 ч" in text
+    assert "24 занятия · 66.25 ч" in text
 
 
 def test_inv_6_notebook_header_has_3h_and_deps():
@@ -409,11 +409,11 @@ def test_inv_6_notebook_header_has_3h_and_deps():
 
 
 def test_inv_6_objem_literal_and_sums_equal_course_table():
-    """INV-6: строка «Объём» равна суммам таблиц README курса (22 занятия, 62.75 ч; 17 лекций;
-    5 семинаров; с планируемыми — 24 занятия, 65.75 ч)."""
+    """INV-6: строка «Объём» равна суммам таблиц README курса (22 занятия, 63.25 ч; 17 лекций;
+    5 семинаров; с планируемыми — 24 занятия, 66.25 ч)."""
     lines = [l for l in COURSE_README.read_text(encoding="utf-8").splitlines() if l.startswith("**Объём:**")]
-    assert lines == ["**Объём:** 22 занятия · 62.75 ч (17 лекций · 46.75 ч, 5 семинаров · 16 ч); "
-                     "с двумя планируемыми семинарами — 24 занятия · 65.75 ч."], lines
+    assert lines == ["**Объём:** 22 занятия · 63.25 ч (17 лекций · 47.25 ч, 5 семинаров · 16 ч); "
+                     "с двумя планируемыми семинарами — 24 занятия · 66.25 ч."], lines
     hours = {}
     header = None
     for l in COURSE_README.read_text(encoding="utf-8").splitlines():
@@ -425,9 +425,9 @@ def test_inv_6_objem_literal_and_sums_equal_course_table():
         elif header and cells and re.fullmatch(r"\d\d|П\d", cells[0]) and "Время (ч)" in header:
             hours[cells[0]] = float(cells[header.index("Время (ч)")])
     assert len(hours) == 22, sorted(hours)
-    assert abs(sum(hours.values()) - 62.75) < 1e-9, sum(hours.values())
+    assert abs(sum(hours.values()) - 63.25) < 1e-9, sum(hours.values())
     lec = [v for k, v in hours.items() if k.isdigit()]
-    assert len(lec) == 17 and abs(sum(lec) - 46.75) < 1e-9
+    assert len(lec) == 17 and abs(sum(lec) - 47.25) < 1e-9
     assert abs(sum(v for k, v in hours.items() if k.startswith("П")) - 16) < 1e-9
 
 

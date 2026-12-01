@@ -1,0 +1,281 @@
+"""Тесты B07c: эксперимент-ревью дизайн-дока в конце лекции 17 и часы 17 (3.25 ч).
+
+Инварианты INV-1…INV-5 из specs/B07c.md («Инварианты для тестов»).
+Правило tests/README.md («Регрессионные тесты задачи Bxx»):
+  (а) что изменила задача — по коммиту TIP = 5a1bf4b против родителя PARENT = 5a1bf4b^ (INV-1, побайтно);
+  (б) состояние корпуса — по ревизии REV (по умолчанию HEAD; переопределяется env B07C_REV,
+      например B07C_REV=5a1bf4b^ — демонстрация падения на родителе). Точное число ячеек
+      на HEAD не проверяется (его законно меняют последующие задачи); точное число новых ячеек
+      проверяется только на TIP.
+"""
+import importlib.util
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+from urllib.parse import unquote
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+COURSE_DIR_NAME = "1. Дизайн и анализ экспериментов"
+COURSE_README_REL = f"{COURSE_DIR_NAME}/README.md"
+LEC_DIR_NAME = "17. AB тесты в компаниях"
+LEC_REL = f"{COURSE_DIR_NAME}/{LEC_DIR_NAME}/lecture.ipynb"
+LEC_README_REL = f"{COURSE_DIR_NAME}/{LEC_DIR_NAME}/README.md"
+PLAN_REL = "PLAN.md"
+
+# Коммиты «B07c:» задачи и число ячеек, которое каждый добавляет (круг 1: +4; круг 2: правка текста, 0).
+COMMIT_DELTA = {"5a1bf4b": 4, "796dfd3": 0}
+TIP = "5a1bf4b"            # круг 1
+PARENT = "5a1bf4b^"        # его родитель
+CELLS_BEFORE = 62          # ячейки 0–61 — состояние до B07c, не меняются ни одним коммитом задачи
+REV = os.environ.get("B07C_REV", "HEAD")  # ревизия состояния корпуса (INV-1…INV-5, кроме побайтного)
+
+SUBHEADINGS = ["**Гипотеза**", "**Метрики**", "**Рандомизация**",
+               "**Размер выборки и длительность**", "**Анализ**", "**Решение**"]
+LINK_PREFIX = "https://github.com/Alberelloo/Hypothesis-Testing-Course/tree/main/"  # ADR 0002 D3
+LINK_RE = re.compile(r"\[([^\]]+)\]\((https://[^)\s]+)\)")
+TIME_RE = re.compile(r"\*\*Время:\*\*\s*([\d.]+)\s*ч")
+# Тема ошибки -> папка занятия, на которую должна вести ссылка (ADR 0002 D3); E6 — «этот раздел выше».
+EXPECT_FOLDER = {"E1": ("П1.",), "E2": ("04.",), "E3": ("05.",), "E4": ("07.",), "E5": ("09.",)}
+
+
+# ---------- общий парсинг ----------
+
+def git(*args):
+    return subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=ROOT,
+                          capture_output=True, text=True, encoding="utf-8", check=True).stdout
+
+
+def blob(rev, rel):
+    return git("show", f"{rev}:{rel}")
+
+
+def nb_cells(rev, rel=LEC_REL):
+    return json.loads(blob(rev, rel))["cells"]
+
+
+def csrc(cell):
+    src = cell.get("source", "")
+    return "".join(src) if isinstance(src, list) else src
+
+
+def split_row(line):
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def block_start(cells):
+    """Индекс первой ячейки раздела «## Эксперимент-ревью» (в конце лекции)."""
+    idx = [i for i, c in enumerate(cells) if c["cell_type"] == "markdown"
+           and re.search(r"(?m)^## Эксперимент-ревью: найдите шесть ошибок\s*$", csrc(c))]
+    assert len(idx) == 1, f"ячеек с заголовком раздела ревью: {len(idx)}"
+    return idx[0]
+
+
+def design_and_details(cells):
+    doc = [c for c in cells if c["cell_type"] == "markdown" and "### Дизайн-документ" in csrc(c)]
+    det = [c for c in cells if c["cell_type"] == "markdown" and "<details>" in csrc(c)]
+    assert len(doc) == 1, f"ячеек дизайн-дока: {len(doc)}"
+    assert len(det) == 1, f"ячеек с <details>: {len(det)}"
+    return csrc(doc[0]), csrc(det[0])
+
+
+def review_rows(details):
+    """Строки таблицы разбора: список списков из 5 колонок (без шапки и разделителя)."""
+    header_ok = "| № | Цитата из дизайн-дока | Что не так | Как правильно | Где в курсе |"
+    lines = details.splitlines()
+    assert header_ok in lines, "нет шапки таблицы разбора"
+    rows = []
+    for line in lines[lines.index(header_ok) + 1:]:
+        if not line.startswith("|"):
+            if rows:
+                break
+            continue
+        if re.fullmatch(r"\|[\s:\-|]+\|", line.strip()):
+            continue
+        rows.append(split_row(line))
+    return rows
+
+
+def hours_tables(text):
+    """Строки таблиц README курса/PLAN: [(num, {заголовок: значение})] по заголовкам с «№»."""
+    rows, header = [], None
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = split_row(line)
+        if cells and cells[0] in ("№", "I.№"):
+            header = cells
+            continue
+        if cells and header and re.fullmatch(r"(I\.)?(\d\d|П\d)", cells[0]):
+            rows.append((cells[0].replace("I.", ""), dict(zip(header, cells))))
+    return rows
+
+
+def b04_detector_module():
+    spec = importlib.util.spec_from_file_location("test_B04_mod", ROOT / "tests" / "test_B04.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# ---------- INV-1 (структурный): существующие ячейки 17 не изменены, блок ревью — в конце ----------
+
+@pytest.mark.parametrize("commit", list(COMMIT_DELTA))
+def test_inv_1_commit_keeps_existing_cells_byte_identical(commit):
+    """INV-1 (каждый коммит «B07c:» против своего родителя): ячейки 0–61 побайтно равны родителю,
+    число ячеек меняется на ожидаемую дельту (круг 1: +4; круг 2: 0), метаданные не меняются."""
+    old = nb_cells(f"{commit}^")
+    new = nb_cells(commit)
+    assert len(old) >= CELLS_BEFORE, f"ячеек на {commit}^: {len(old)}"
+    for i in range(CELLS_BEFORE):
+        a = json.dumps(old[i], ensure_ascii=False, indent=1)
+        b = json.dumps(new[i], ensure_ascii=False, indent=1)
+        assert a == b, f"ячейка {i} изменена коммитом {commit}"
+    assert len(new) == len(old) + COMMIT_DELTA[commit], (
+        f"ячеек на {commit}: {len(new)}, у родителя {len(old)}, ожидалось дельта {COMMIT_DELTA[commit]}")
+    top_old = {k: v for k, v in json.loads(blob(f"{commit}^", LEC_REL)).items() if k != "cells"}
+    top_new = {k: v for k, v in json.loads(blob(commit, LEC_REL)).items() if k != "cells"}
+    assert top_old == top_new, f"метаданные ноутбука изменены коммитом {commit}"
+
+
+def test_inv_1_head_prefix_matches_parent_and_block_order():
+    """INV-1 (состояние REV): первые N ячеек совпадают с родителем по cell_type и source; сразу за
+    ними — вводная (## Эксперимент-ревью), дизайн-док, разбор в <details>, итог ревью."""
+    old = nb_cells(PARENT)
+    cur = nb_cells(REV)
+    n = len(old)
+    assert len(cur) >= n, f"[{REV}] ячеек {len(cur)} < {n}"
+    for i in range(n):
+        assert cur[i]["cell_type"] == old[i]["cell_type"], f"[{REV}] тип ячейки {i}"
+        assert csrc(cur[i]) == csrc(old[i]), f"[{REV}] источник ячейки {i} изменён"
+    s = block_start(cur)
+    assert s == n, f"[{REV}] блок ревью начинается с ячейки {s}, ожидалось {n} (сразу после существующих)"
+    assert cur[s]["cell_type"] == "markdown"
+    assert "### Дизайн-документ" in csrc(cur[s + 1]), "ячейка n+1 — не дизайн-док"
+    assert "<details>" in csrc(cur[s + 2]), "ячейка n+2 — не разбор в <details>"
+    assert "### Итог ревью" in csrc(cur[s + 3]), "ячейка n+3 — не итог ревью"
+
+
+# ---------- INV-2 (структурный): подзаголовки дока и таблица разбора из 6 строк ----------
+
+def test_inv_2_design_doc_has_six_subheadings():
+    doc, _ = design_and_details(nb_cells(REV))
+    missing = [h for h in SUBHEADINGS if h not in doc]
+    assert not missing, f"[{REV}] в дизайн-доке нет подзаголовков: {missing}"
+
+
+def test_inv_2_details_table_has_six_rows_e1_e6_in_order():
+    _, det = design_and_details(nb_cells(REV))
+    assert det.startswith("<details><summary>Разбор"), det[:60]
+    assert "<summary>Разбор" in det and "</details>" in det
+    rows = review_rows(det)
+    ids = [r[0] for r in rows]
+    assert ids == ["E1", "E2", "E3", "E4", "E5", "E6"], f"[{REV}] номера строк разбора: {ids}"
+    assert all(len(r) == 5 for r in rows), f"[{REV}] строки не из 5 колонок: {[len(r) for r in rows]}"
+
+
+# ---------- INV-3 (контентный): цитаты дословны, в доке нет служебных пометок ----------
+
+def test_inv_3_each_quote_is_verbatim_substring_of_doc():
+    doc, det = design_and_details(nb_cells(REV))
+    rows = review_rows(det)
+    bad = []
+    for r in rows:
+        quote = r[1].replace("*", "").strip().strip("«»\"").strip()
+        if not quote or quote not in doc:
+            bad.append((r[0], quote[:80]))
+    assert not bad, f"[{REV}] цитаты, не найденные дословно в доке: {bad}"
+
+
+def test_inv_3_doc_has_no_markers_or_tips():
+    doc, _ = design_and_details(nb_cells(REV))
+    assert "ошиб" not in doc.casefold(), "в доке есть слово «ошиб…» (ошибки должны быть не помечены)"
+    assert "<details" not in doc, "в доке есть <details>"
+    found = re.findall(r"\bE[1-6]\b", doc)
+    assert not found, f"в доке есть метки: {found}"
+
+
+def _para_after(doc, heading):
+    """Абзац после подзаголовка «**heading**» до пустой строки."""
+    m = re.search(re.escape(heading) + r"\n\n(.*?)(?=\n\n|\Z)", doc, re.S)
+    assert m, f"[{REV}] нет абзаца после {heading}"
+    return m.group(1)
+
+
+def test_inv_3_no_razy_in_new_cells_and_randomization_is_user_level():
+    """INV-3 (круг 2, K2-1/K2-5): в новых ячейках нет «в разы»; абзац «Рандомизация» — по user_id
+    без слова «сессия»; абзац «Анализ» несёт формулировку ошибки E1 («как для независимых наблюдений»)."""
+    cells = nb_cells(REV)
+    new_text = "\n".join(csrc(c) for c in cells[CELLS_BEFORE:])
+    assert "в разы" not in new_text, f"[{REV}] «в разы» в новых ячейках"
+    doc, _ = design_and_details(cells)
+    rnd = _para_after(doc, "**Рандомизация**")
+    assert "user_id" in rnd, f"[{REV}] в «Рандомизация» нет user_id: {rnd!r}"
+    assert "session_id" not in rnd, f"[{REV}] в «Рандомизация» session_id: {rnd!r}"
+    assert "сесси" not in rnd.casefold(), f"[{REV}] в «Рандомизация» слово «сессия»: {rnd!r}"
+    ana = _para_after(doc, "**Анализ**")
+    assert "как для независимых наблюдений" in ana, f"[{REV}] в «Анализ» нет формулировки E1"
+
+
+def test_inv_3_detector_b04_inv1_green_on_lecture_17():
+    """INV-3 (детектор B04 INV-1 по лекции 17): R1/R2 в ячейках 17 — нет. Детектор — тот же, что в
+    tests/test_B04.py (_violations); здесь — фильтр по занятию 17."""
+    mod = b04_detector_module()
+    v = mod._violations(None if REV == "HEAD" else REV)
+    lec17 = [item for item in v if item[0] == "17"]
+    assert not lec17, f"[{REV}] нарушения детектора B04 INV-1 в лекции 17: {lec17}"
+
+
+# ---------- INV-4 (контентный): ссылки ADR 0002 D3 на существующие папки, темы = {П1,04,05,07,09,17} ----------
+
+def test_inv_4_where_in_course_links_point_to_existing_folders_and_topics():
+    _, det = design_and_details(nb_cells(REV))
+    rows = {r[0]: r for r in review_rows(det)}
+    topics = set()
+    for eid in ("E1", "E2", "E3", "E4", "E5", "E6"):
+        col = rows[eid][4]
+        links = LINK_RE.findall(col)
+        for text, url in links:
+            assert url.startswith(LINK_PREFIX), f"{eid}: ссылка не по ADR 0002 D3: {url}"
+            rel = unquote(url[len(LINK_PREFIX):])
+            folder = ROOT / rel
+            assert folder.is_dir(), f"{eid}: папки нет: {rel}"
+        if eid in EXPECT_FOLDER:
+            names = [unquote(u[len(LINK_PREFIX):]).split("/")[-1] for _, u in links]
+            ok = [n for n in names if n.startswith(EXPECT_FOLDER[eid])]
+            assert ok, f"{eid}: нет ссылки на {EXPECT_FOLDER[eid]} в «Где в курсе»: {col!r}"
+            if eid == "E1":
+                assert len(links) == 1, f"E1: ожидалась одна ссылка (П1), найдено {len(links)}"
+                assert not any(n.startswith("03.") for n in names), f"E1: есть ссылка на 03: {names}"
+            topics.add(ok[0][:2])
+        else:
+            assert "17" in col or "выше" in col, f"{eid}: «Где в курсе» без «17»/«выше»: {col!r}"
+            topics.add("17")
+    # Круг 2 (спека B07c «Изменения: круг 2»): E1 ведёт на П1 (вариант A), 03 из разбора убрана.
+    assert topics == {"П1", "04", "05", "07", "09", "17"}, f"[{REV}] темы разбора: {sorted(topics)}"
+
+
+# ---------- INV-5 (структурный): часы 17 синхронны во всех местах ----------
+
+def test_inv_5_hours_17_passport_course_plan_and_sums():
+    lec_readme = blob(REV, LEC_README_REL)
+    times = TIME_RE.findall(lec_readme)
+    assert times == ["3.25"], f"[{REV}] **Время:** в README 17: {times}"
+    course = blob(REV, COURSE_README_REL)
+    rows = dict(hours_tables(course))
+    assert rows["17"]["Время (ч)"] == "3.25", f"[{REV}] README курса, строка 17: {rows['17']}"
+    plan = blob(REV, PLAN_REL)
+    plan_rows = {n: r for n, r in hours_tables(plan)}
+    assert plan_rows["17"]["Время (ч)"] == "3.25", f"[{REV}] PLAN I.17: {plan_rows['17']}"
+    objem = [l for l in course.splitlines() if l.startswith("**Объём:**")]
+    assert objem == ["**Объём:** 22 занятия · 63.25 ч (17 лекций · 47.25 ч, 5 семинаров · 16 ч); "
+                     "с двумя планируемыми семинарами — 24 занятия · 66.25 ч."], f"[{REV}] «Объём»: {objem}"
+    theory = [float(r["Время (ч)"]) for n, r in rows.items() if n.isdigit()]
+    assert len(theory) == 17 and abs(sum(theory) - 47.25) < 1e-9, sum(theory)
+    all_course = [float(r["Время (ч)"]) for r in rows.values()]
+    assert abs(sum(all_course) - 63.25) < 1e-9, sum(all_course)
+    assert "| Теоретический блок | 17 занятий · 47.25 ч |" in plan, f"[{REV}] PLAN «Итог» теория"
+    assert "**24 занятия · 66.25 ч**" in plan, f"[{REV}] PLAN «Итог» итого"

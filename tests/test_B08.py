@@ -37,6 +37,9 @@ NEW_AFTER_B08 = ["П7"]
 SEMINARS = B08_SEMINARS + NEW_AFTER_B08
 ALL_NUMS = LECTURES + SEMINARS
 CANON_EXTRA = {"П7": 3.0}  # ADR 0008 D2; B07a
+# Явное исключение из правила раздела 1 (B07c): лекция 17 получила эксперимент-ревью, объём +0.5 ч по
+# ADR 0007 D5 (пересчёт при задаче, меняющей объём) и ADR 0008 H1. Только 17 и только +0.5 ч; канон 17 — 3.25.
+B07C_DELTA = {"17": 0.5}
 EPS = 1e-9
 
 # Значения ДО B08 (прежний TARGET B02). Источник — спека, раздел 1 и 2.
@@ -278,10 +281,12 @@ def test_inv_1_hours_recomputed_from_audit_rule(num):
     assert base_time == z, f"{num}: в {BASE} часы {base_time}, в OLD {z}"
     assert parse_first_number(zayavl) == z, f"{num}: «Заявлено» E1 = {zayavl!r}, OLD = {z}"
     lo, hi = parse_range(realno)
-    expected = canon(z, lo, hi)
+    expected_rule = canon(z, lo, hi)
+    assert set(B07C_DELTA) == {"17"} and B07C_DELTA["17"] == 0.5, B07C_DELTA  # исключение B07c, не шире
+    expected = expected_rule + B07C_DELTA.get(num, 0.0)
     spec_tbl = spec_canon_table()
     assert num in spec_tbl, f"{num}: нет строки в таблице раздела 2 спеки"
-    assert spec_tbl[num] == pytest.approx(expected, abs=EPS), (
+    assert spec_tbl[num] == pytest.approx(expected_rule, abs=EPS), (  # спека B08 — снимок правила до B07c
         f"{num}: спека {spec_tbl[num]}, правило {expected} (z={z}, E1 Реально {realno!r} → [{lo}, {hi}])"
     )
     actual = passport_time(read(CORPUS[num] / "README.md"))
@@ -303,7 +308,7 @@ def test_inv_2_plan_p5_p6_stay_1_5_and_p7_three():
 
 @pytest.mark.parametrize("num", ALL_NUMS)
 def test_inv_2_hours_same_in_all_places(num):
-    canonical = {**spec_canon_table(), **CANON_EXTRA}[num]
+    canonical = {**spec_canon_table(), **CANON_EXTRA}[num] + B07C_DELTA.get(num, 0.0)  # ADR 0008 H1
     passport = passport_time(read(CORPUS[num] / "README.md"))
     assert passport == pytest.approx(canonical, abs=EPS), f"паспорт README: {passport}"
 
@@ -343,17 +348,17 @@ def test_inv_3a_plan_itog_literals_equal_table_sums():
     th = (len(theory), sum(float(r["Время (ч)"]) for r in theory))
     pr = (len(practice), sum(float(r["Время (ч)"]) for r in practice))
     tot = (th[0] + pr[0], th[1] + pr[1])
-    assert itog["Теоретический блок"] == "17 занятий · 46.75 ч", itog["Теоретический блок"]
+    assert itog["Теоретический блок"] == "17 занятий · 47.25 ч", itog["Теоретический блок"]
     assert itog["Практический блок"] == "7 занятий · 19 ч", itog["Практический блок"]
-    assert itog["Итого"] == "24 занятия · 65.75 ч", itog["Итого"]
-    assert th == (17, pytest.approx(46.75, abs=EPS))
+    assert itog["Итого"] == "24 занятия · 66.25 ч", itog["Итого"]
+    assert th == (17, pytest.approx(47.25, abs=EPS))
     assert pr == (7, pytest.approx(19.0, abs=EPS))
-    assert tot == (24, pytest.approx(65.75, abs=EPS))
+    assert tot == (24, pytest.approx(66.25, abs=EPS))
 
 
 def test_inv_3b_objem_single_line_four_pairs():
     pairs = objem_pairs()
-    assert pairs == [("22", "62.75"), ("17", "46.75"), ("5", "16"), ("24", "65.75")], pairs
+    assert pairs == [("22", "63.25"), ("17", "47.25"), ("5", "16"), ("24", "66.25")], pairs
 
 
 def test_inv_3b_objem_pairs_equal_table_sums():
@@ -375,8 +380,8 @@ def test_inv_3b_objem_pairs_equal_table_sums():
     for i, (g, e) in enumerate(zip(got, expect)):
         assert g[0] == e[0] and abs(g[1] - e[1]) < 1e-9, f"пара {i}: в строке {g}, по таблицам {e}"
     itog = plan_itog_cells()["Итого"]
-    assert itog == "24 занятия · 65.75 ч"
-    assert got[3] == (24, pytest.approx(65.75, abs=EPS))
+    assert itog == "24 занятия · 66.25 ч"
+    assert got[3] == (24, pytest.approx(66.25, abs=EPS))
 
 
 # ---------- INV-4: пререквизиты названы и привязаны к занятиям ----------

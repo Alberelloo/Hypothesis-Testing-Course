@@ -181,7 +181,9 @@ def test_inv_1_conditional(key, trigger, required):
 def test_inv_1_table_row_applied(key, anchor):
     old = _nb(BASE, NB[key])
     new = _nb(REV, NB[key])
-    assert len(old["cells"]) == len(new["cells"])
+    # Число ячеек здесь не проверяем: на HEAD оно законно меняется последующими задачами (B07c дописал
+    # 4 ячейки в конец 17). Точное равенство числа ячеек — по коммитам задачи против родителей
+    # (test_inv_1_commits_keep_cell_count_vs_parent).
     anchored = [i for i, t in _md(old) if anchor in t]
     assert anchored, f"якорь «{anchor}» не найден в базе {BASE} — строка таблицы неверно описана"
     changed = [i for i in anchored
@@ -352,3 +354,33 @@ def test_inv_5_build_site_exit_zero():
     r = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True,
                        text=True, encoding="utf-8", timeout=900)
     assert r.returncode == 0, f"site/build_site.py: код {r.returncode}\n{r.stderr[-2000:]}"
+
+
+def _count_equal_to_parent(child_nb, parent_nb):
+    """Инъекционно проверяемый предикат: число ячеек ребёнка равно числу ячеек родителя."""
+    return len(child_nb["cells"]) == len(parent_nb["cells"])
+
+
+@pytest.mark.parametrize("commit", B06B_COMMITS)
+def test_inv_1_commits_keep_cell_count_vs_parent(commit):
+    """Коммиты задачи B06b: для каждого файла, который коммит меняет, число ячеек равно родителю."""
+    files = [f for f in _git("show", "--name-only", "--format=", commit).splitlines() if f.endswith(".ipynb")]
+    for rel in files:
+        parent = _nb(f"{commit}^", rel)
+        child = _nb(commit, rel)
+        assert _count_equal_to_parent(child, parent), (
+            f"{commit}: в {rel} ячеек {len(child['cells'])} против родителя {len(parent['cells'])}")
+
+
+def test_inv_1_count_check_catches_injected_cell_in_b06b_commit():
+    """Инъекция: копия ноутбука коммита 19bd8a3 с лишней и с удалённой ячейкой — предикат ловит оба."""
+    rel = NB["17"]
+    parent = _nb("19bd8a3^", rel)
+    child = _nb("19bd8a3", rel)
+    assert _count_equal_to_parent(child, parent), "без инъекции коммит должен проходить"
+    extra = copy.deepcopy(child)
+    extra["cells"].append(copy.deepcopy(child["cells"][0]))
+    missing = copy.deepcopy(child)
+    del missing["cells"][-1]
+    assert not _count_equal_to_parent(extra, parent), "лишняя ячейка не поймана"
+    assert not _count_equal_to_parent(missing, parent), "удалённая ячейка не поймана"
