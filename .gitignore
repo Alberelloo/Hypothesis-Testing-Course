@@ -1,5 +1,8 @@
 # Локальные рабочие деревья агентов (Claude Code и др.)
-.claude/
+.claude/*
+!.claude/agents/
+!.claude/skills/
+!.claude/settings.json
 
 # Локальный плагин-преподаватель (устанавливается в профиль DSH)
 plugins/
@@ -13,6 +16,7 @@ site_out/
 __pycache__/
 *.py[cod]
 .venv/
+.venv-tests/
 venv/
 
 # Jupyter

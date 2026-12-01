@@ -1,0 +1,747 @@
+"""Тесты спеки B01 (INV-1…INV-11). INV-4 покрыт META-4 в tests/test_meta_structure.py.
+
+Корпус и константы — по разделу «Инварианты для тестов» specs/B01.md.
+"""
+import ast
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import quote, unquote
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+C1 = ROOT / "1. Дизайн и анализ экспериментов"
+C2 = ROOT / "2. Causal Inference"
+LESSON_RE = re.compile(r"^(\d{2}|П\d+)\. ")
+OLD = r"(?:1\.0[1-8]|2\.0[1-9]|2\.1[01]|3\.0[12])"
+GH_TREE = "https://github.com/Alberelloo/Hypothesis-Testing-Course/tree/main/"
+GH_RE = re.compile(
+    r"^https://github\.com/Alberelloo/Hypothesis-Testing-Course/(tree|blob)/main/(.+)$"
+)
+LINK = re.compile(r"\]\(\s*(<[^>\n]+>|[^)\s]+)")
+
+
+def _subdirs(path):
+    return sorted(d for d in path.iterdir() if d.is_dir())
+
+
+def _prefix(d):
+    return LESSON_RE.match(d.name).group(1)
+
+
+lessons = [d for d in _subdirs(C1) if LESSON_RE.match(d.name)]
+C1_PREFIXES = {_prefix(d) for d in lessons}
+C2_PREFIXES = {_prefix(d) for d in _subdirs(C2) if LESSON_RE.match(d.name)}
+
+
+def lesson_of(path):
+    """Папка занятия (прямой потомок C1), в которой лежит файл, или None."""
+    rel = path.relative_to(C1)
+    if len(rel.parts) > 1 and LESSON_RE.match(rel.parts[0]):
+        return C1 / rel.parts[0]
+    return None
+
+
+def nb_load(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _src(cell):
+    s = cell["source"]
+    return "".join(s) if isinstance(s, list) else s
+
+
+def nb_markdown_text(path):
+    nb = nb_load(path)
+    return "\n".join(_src(c) for c in nb["cells"] if c["cell_type"] == "markdown")
+
+
+def nb_code_text(path):
+    nb = nb_load(path)
+    return "\n".join(_src(c) for c in nb["cells"] if c["cell_type"] == "code")
+
+
+# Корпус markdown: ipynb (markdown-ячейки), README.md и *.py под C1 (весь текст).
+def _corpus_md_files():
+    out = []
+    for p in sorted(C1.rglob("*")):
+        if p.suffix == ".ipynb":
+            out.append((p, "md_nb"))
+        elif p.name == "README.md" or p.suffix == ".py":
+            out.append((p, "text"))
+    return out
+
+
+def md_corpus_text(path, kind):
+    if kind == "md_nb":
+        return nb_markdown_text(path)
+    return path.read_text(encoding="utf-8")
+
+
+CORPUS = _corpus_md_files()
+CORPUS_IDS = [str(p.relative_to(C1)) for p, _ in CORPUS]
+# Без .py (INV-1b, INV-2, INV-7)
+CORPUS_NO_PY = [(p, k) for p, k in CORPUS if p.suffix != ".py"]
+CORPUS_NO_PY_IDS = [str(p.relative_to(C1)) for p, _ in CORPUS_NO_PY]
+NB_FILES = sorted(C1.rglob("*.ipynb"))
+NB_IDS = [str(p.relative_to(C1)) for p in NB_FILES]
+CODE_NB = [p for p in NB_FILES]
+
+
+def ctx(text, m, w=40):
+    s = max(0, m.start() - w)
+    e = min(len(text), m.end() + w)
+    return repr(text[s:e])
+
+
+def _fmt(matches, text):
+    return "\n".join(
+        f"    совпадение {m.group(0)!r} в позиции {m.start()}: {ctx(text, m)}" for m in matches
+    )
+
+
+# ---------------------------------------------------------------- INV-1a
+R_RULES = {
+    "R2": r"(?i)(лекци|заняти|практик|семинар)\w*\s+\[?" + OLD + r"(?!\d)",
+    "R3": r"\[" + OLD + r"\]\(",
+    "R4": r"\((?:см\.\s*)?" + OLD + r"\)",
+    "R5": r"(?m)^#\s+" + OLD + r"\.",
+    "R6": r"\*\*Опирается на:\*\*[^\n]*?(?:" + OLD + r"|[123]\.П)",
+    "R7": r"(?i)см\.\s+" + OLD + r"(?!\d)",
+    "R8": r"(?i)модул\w*\s+[23](?!\d)",
+}
+
+
+@pytest.mark.parametrize("rule", ["R1"], ids=["R1"])
+def test_inv_1a_R1_markdown_and_code(rule):
+    """INV-1a R1 = [123]\\.П\\d+ ни в корпусе markdown, ни в корпусе code."""
+    pat = re.compile(r"[123]\.П\d+")
+    problems = []
+    for p, kind in CORPUS:
+        text = md_corpus_text(p, kind)
+        problems += [f"{p.relative_to(C1)} [markdown]\n{_fmt([m], text)}" for m in pat.finditer(text)]
+    for p in NB_FILES:
+        text = nb_code_text(p)
+        problems += [f"{p.relative_to(C1)} [code]\n{_fmt([m], text)}" for m in pat.finditer(text)]
+    assert not problems, "R1 нашёл старые номера семинаров:\n" + "\n".join(problems)
+
+
+@pytest.mark.parametrize("rule", list(R_RULES), ids=list(R_RULES))
+def test_inv_1a_rules_markdown(rule):
+    """INV-1a R2…R8: ни одно правило не находит совпадений в корпусе markdown.
+    Отступление от спеки: тест параметризован по правилу, а не по (правило, файл);
+    имя файла печатается в сообщении каждого совпадения."""
+    pat = re.compile(R_RULES[rule])
+    problems = []
+    for p, kind in CORPUS:
+        text = md_corpus_text(p, kind)
+        for m in pat.finditer(text):
+            problems.append(f"{p.relative_to(C1)}\n{_fmt([m], text)}")
+    assert not problems, f"{rule} нашёл совпадения:\n" + "\n".join(problems)
+
+
+# ---------------------------------------------------------------- INV-1b
+ALLOW = [
+    ("06", "lecture.ipynb", "1.08 млн ₽", 1),
+    ("11", "lecture.ipynb", "Средняя оценка 1.01 близка", 1),
+    ("16", "lecture.ipynb", "2.14 у нас и 2.09 в пакете", 1),
+    ("16", "lecture.ipynb", "(2.28 против 2.09)", 1),
+    ("16", "lecture.ipynb", "случайные 2.09", 1),
+    ("16", "lecture.ipynb", "RR от 1.05 до 1.42", 1),
+    ("16", "lecture.ipynb", "общая оценка 2.09", 1),
+    ("П1", "practice.ipynb", "выручку теста на 1.05", 2),
+    ("П4", "practice.ipynb", "в **2.06 раза**", 1),
+    ("П4", "practice.ipynb", r"1.04 \cdot 0.95", 1),
+]
+
+
+@pytest.mark.parametrize("path,kind", CORPUS_NO_PY, ids=CORPUS_NO_PY_IDS)
+def test_inv_1b_allowlist(path, kind):
+    """INV-1b: каждое совпадение `(?<![\\d.,])OLD(?![\\d%])` в markdown (без .py)
+    лежит внутри разрешённого фрагмента allowlist для этого файла."""
+    text = md_corpus_text(path, kind)
+    pat = re.compile(r"(?<![\d.,])" + OLD + r"(?![\d%])")
+    matches = list(pat.finditer(text))
+    lesson = lesson_of(path)
+    intervals = []
+    if lesson is not None:
+        for pref, fname, frag, _n in ALLOW:
+            if not _prefix(lesson) == pref or path.name != fname:
+                continue
+            for fm in re.finditer(re.escape(frag), text):
+                intervals.append((fm.start(), fm.end(), frag))
+    unexpected = [
+        m for m in matches
+        if not any(s <= m.start() and m.end() <= e for s, e, _ in intervals)
+    ]
+    print(f"[info] {path.relative_to(C1)}: совпадений OLD = {len(matches)}, "
+          f"разрешённых фрагментов = {len(intervals)}")
+    assert not unexpected, (
+        "непразрешённые совпадения OLD (не из allowlist):\n" + _fmt(unexpected, text)
+    )
+
+
+# ---------------------------------------------------------------- INV-2
+def _links_of(path, kind):
+    text = md_corpus_text(path, kind)
+    return [m.group(1).strip("<>") for m in LINK.finditer(text)]
+
+
+def _classify(t, path):
+    """Возвращает ('skip'|'gh'|'rel', payload)."""
+    if t.startswith(("#", "data:", "attachment:", "mailto:")):
+        return "skip", None
+    m = GH_RE.match(t)
+    if m:
+        return "gh", (m.group(1), unquote(m.group(2).split("#")[0]).rstrip("/"))
+    if t.startswith(("http://", "https://")):
+        return "skip", None
+    return "rel", unquote(t.split("#")[0])
+
+
+@pytest.mark.parametrize("path,kind", CORPUS_NO_PY, ids=CORPUS_NO_PY_IDS)
+def test_inv_2_links_resolve(path, kind):
+    """INV-2: GitHub-ссылки на Курс I ведут на существующие пути (tree — на папку);
+    относительные ссылки разрешаются от папки файла."""
+    problems = []
+    gh_c1 = 0
+    for t in _links_of(path, kind):
+        cls, payload = _classify(t, path)
+        if cls == "gh":
+            typ, p = payload
+            if (ROOT / p).exists() is False:
+                problems.append(f"GitHub-ссылка на несуществующий путь: {p!r} (тип {typ})")
+            if p.startswith("1. Дизайн и анализ экспериментов/"):
+                gh_c1 += 1
+                if typ == "tree" and not (ROOT / p).is_dir():
+                    problems.append(f"tree-ссылка не на папку: {p!r}")
+        elif cls == "rel":
+            target = (path.parent / payload).resolve()
+            if not target.exists():
+                problems.append(f"относительная ссылка не существует: {payload!r}")
+    print(f"[info] {path.relative_to(C1)}: GitHub-ссылок на пути Курса I = {gh_c1}")
+    assert not problems, "\n".join(problems)
+
+
+@pytest.mark.parametrize("path,kind", CORPUS_NO_PY, ids=CORPUS_NO_PY_IDS)
+def test_inv_2b_no_relative_cross_lesson(path, kind):
+    """INV-2b: относительные ссылки из занятия не выходят за его папку."""
+    lesson = lesson_of(path)
+    if lesson is None:
+        pytest.skip("файл вне папки занятия")
+    problems = []
+    for t in _links_of(path, kind):
+        cls, payload = _classify(t, path)
+        if cls != "rel":
+            continue
+        target = (path.parent / payload).resolve()
+        if not target.is_relative_to(lesson.resolve()):
+            problems.append(f"относительная ссылка уходит из занятия: {payload!r} -> {target}")
+    assert not problems, "\n".join(problems)
+
+
+def test_inv_2_d3_format_info():
+    """INV-2 (D3, требуемый результат п.3): каждая ссылка на путь Курса I в markdown
+    имеет вид GH tree-ссылки. Счётчик blob- и относительных ссылок на другие занятия
+    печатается как информация."""
+    bad = []
+    counts = {"tree": 0, "blob": 0}
+    for p, kind in CORPUS_NO_PY:
+        for t in _links_of(p, kind):
+            cls, payload = _classify(t, p)
+            if cls != "gh":
+                continue
+            typ, path_ = payload
+            if path_.startswith("1. Дизайн и анализ экспериментов/"):
+                counts[typ] += 1
+                if typ != "tree":
+                    bad.append(f"{p.relative_to(C1)}: {t}")
+    print(f"[info] GitHub-ссылки на Курс I по типу: {counts}")
+    assert not bad, "ссылки на Курс I не в формате tree (D3):\n" + "\n".join(bad)
+
+
+# ---------------------------------------------------------------- INV-3
+def _parse_seminar_paths(nb_path):
+    """Возвращает (LOCAL_PATH, REPO_PATH, cell_source) по всем code-ячейкам."""
+    nb = nb_load(nb_path)
+    found = {"LOCAL_PATH": None, "REPO_PATH": None}
+    cell_of = {}
+    for cell in nb["cells"]:
+        if cell["cell_type"] != "code":
+            continue
+        src = _src(cell)
+        lines = [l for l in src.splitlines() if not l.lstrip().startswith(("%", "!"))]
+        try:
+            tree = ast.parse("\n".join(lines))
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Assign):
+                continue
+            for tgt in node.targets:
+                if not isinstance(tgt, ast.Name) or tgt.id not in found:
+                    continue
+                v = node.value
+                if tgt.id == "LOCAL_PATH":
+                    if (isinstance(v, ast.Call) and isinstance(v.func, ast.Name)
+                            and v.func.id == "Path" and len(v.args) == 1
+                            and isinstance(v.args[0], ast.Constant)
+                            and isinstance(v.args[0].value, str)):
+                        found["LOCAL_PATH"] = v.args[0].value
+                        cell_of["LOCAL_PATH"] = src
+                else:
+                    try:
+                        val = ast.literal_eval(v)
+                    except ValueError:
+                        continue
+                    if isinstance(val, str):
+                        found["REPO_PATH"] = val
+                        cell_of["REPO_PATH"] = src
+    return found["LOCAL_PATH"], found["REPO_PATH"], cell_of
+
+
+SEMINARS = [d for d in lessons if _prefix(d).startswith("П")]
+SEMINAR_IDS = [_prefix(d) for d in SEMINARS]
+
+
+def test_inv_3a_repo_path_set():
+    """INV-3a: REPO_PATH есть в семинарах П2, П3, П4 (и только в тех, что перечислены)."""
+    with_repo = set()
+    for d in SEMINARS:
+        _, repo, _ = _parse_seminar_paths(d / "practice.ipynb")
+        if repo is not None:
+            with_repo.add(_prefix(d))
+    print(f"[info] семинары с REPO_PATH: {sorted(with_repo)}")
+    assert {"П2", "П3", "П4"} <= with_repo, f"REPO_PATH найден в {sorted(with_repo)}"
+
+
+@pytest.mark.parametrize("lesson", SEMINARS, ids=SEMINAR_IDS)
+def test_inv_3a_seminar_data_paths(lesson):
+    """INV-3a: LOCAL_PATH и REPO_PATH существуют и указывают на один файл;
+    raw-URL и quote(REPO_PATH) стоят в той же ячейке."""
+    nb = lesson / "practice.ipynb"
+    local, repo, cells = _parse_seminar_paths(nb)
+    if repo is None and local is None:
+        pytest.skip("семинар без путей к данным (не входит в INV-3a)")
+    assert (repo is None) == (local is None), f"LOCAL_PATH={local!r}, REPO_PATH={repo!r}"
+    assert (lesson / local).is_file(), f"нет файла {local!r} относительно папки семинара"
+    first = (lesson / local).read_text(encoding="utf-8").splitlines()
+    assert first and first[0].strip(), "первая строка файла пуста"
+    assert (ROOT / repo).is_file(), f"REPO_PATH не существует: {repo!r}"
+    assert (ROOT / repo).resolve() == (lesson / local).resolve(), (
+        f"REPO_PATH {repo!r} и LOCAL_PATH {local!r} указывают на разные файлы"
+    )
+    cell = cells["REPO_PATH"]
+    raw = "https://raw.githubusercontent.com/Alberelloo/Hypothesis-Testing-Course/main/"
+    assert raw in cell, "в ячейке REPO_PATH нет базового raw-URL"
+    assert "quote(REPO_PATH)" in cell, "в ячейке REPO_PATH нет выражения quote(REPO_PATH)"
+
+
+@pytest.mark.parametrize("path", NB_FILES, ids=NB_IDS)
+def test_inv_3b_relative_reads(path):
+    """INV-3b: read_csv/readfile с относительным путём указывают на существующий файл."""
+    code = nb_code_text(path)
+    dm = re.search(r"^\s*DATA\s*=\s*['\"]([^'\"]+)['\"]", code, re.M)
+    pat = re.compile(r"(?:read_csv|readfile)\(\s*(?:(DATA)\s*\+\s*)?['\"]([^'\"{}]+)['\"]")
+    matches = list(pat.finditer(code))
+    lesson = lesson_of(path)
+    problems = []
+    for m in matches:
+        g2 = m.group(2)
+        if g2.startswith("http"):
+            continue
+        if m.group(1):
+            if not dm:
+                problems.append(f"DATA не задан, а {m.group(0)!r}")
+                continue
+            rel = dm.group(1) + g2
+        else:
+            rel = g2
+        target = lesson / rel
+        if not target.is_file():
+            problems.append(f"нет файла {rel!r} относительно {lesson.name}")
+    print(f"[info] {path.relative_to(C1)}: относительных read_csv/readfile = "
+          f"{sum(1 for m in matches if not m.group(2).startswith('http'))}")
+    assert not problems, "\n".join(problems)
+
+
+# ---------------------------------------------------------------- INV-5
+REF = re.compile(r"(?i)(лекци|заняти|практик|семинар)\w*\s+(\d{2}|П\d+)\b(?:\s+и\s+(\d{2}|П\d+)\b)?")
+COURSE2_PRE = re.compile(r"Курс\w*\s+II[\s,(]*$")
+COURSE2_REF = re.compile(r"Курс\w*\s+II\b")
+COURSE2_NUM = re.compile(r"заняти\w*\s+(\d{2})(?:\s+и\s+(\d{2}))?")
+
+
+@pytest.mark.parametrize("path,kind", CORPUS, ids=CORPUS_IDS)
+def test_inv_5_course1_refs(path, kind):
+    """INV-5 (Курс I): «лекция/занятие/практика/семинар NN|ПN» указывает на существующее
+    занятие Курса I; ссылки внутри окна «Курс II (» — на Курс II."""
+    text = md_corpus_text(path, kind)
+    problems = []
+    n = 0
+    for m in REF.finditer(text):
+        window = text[max(0, m.start() - 20):m.start()]
+        if COURSE2_PRE.search(window):
+            nums = [g for g in (m.group(2), m.group(3)) if g]
+            for g in nums:
+                if g not in C2_PREFIXES:
+                    problems.append(f"ссылка на Курс II {g!r} нет в C2: {m.group(0)!r}")
+            continue
+        n += 1
+        for g in (m.group(2), m.group(3)):
+            if g and g not in C1_PREFIXES:
+                problems.append(f"ссылка на несуществующее занятие {g!r}:\n{_fmt([m], text)}")
+    print(f"[info] {path.relative_to(C1)}: ссылок «занятие NN» на Курс I = {n}")
+    assert not problems, "\n".join(problems)
+
+
+@pytest.mark.parametrize("path,kind", CORPUS, ids=CORPUS_IDS)
+def test_inv_5_seminar_refs(path, kind):
+    """INV-5 (семинары): каждое «ПN» (не после «Курс II») — существующий семинар Курса I."""
+    text = md_corpus_text(path, kind)
+    pat = re.compile(r"(?<![\w.])П(\d+)(?!\w)")
+    problems = []
+    for m in pat.finditer(text):
+        window = text[max(0, m.start() - 20):m.start()]
+        if COURSE2_PRE.search(window):
+            continue
+        if "П" + m.group(1) not in C1_PREFIXES:
+            problems.append(f"несуществующий семинар {m.group(0)!r}:\n{_fmt([m], text)}")
+    assert not problems, "\n".join(problems)
+
+
+@pytest.mark.parametrize("path,kind", CORPUS, ids=CORPUS_IDS)
+def test_inv_5_course2_refs(path, kind):
+    """INV-5 (Курс II, D4): «Курс II … занятие NN» — NN существует в C2."""
+    text = md_corpus_text(path, kind)
+    problems = []
+    hits = 0
+    for m in COURSE2_REF.finditer(text):
+        tail = text[m.end():m.end() + 40]
+        nm = COURSE2_NUM.search(tail)
+        if not nm:
+            continue
+        hits += 1
+        for g in (nm.group(1), nm.group(2)):
+            if g and g not in C2_PREFIXES:
+                problems.append(f"Курс II, занятие {g} нет в C2: {m.group(0)!r}{tail[:nm.end()]!r}")
+    if hits:
+        print(f"[info] {path.relative_to(C1)}: мест «Курс II … занятие NN» = {hits}")
+    assert not problems, "\n".join(problems)
+
+
+def test_inv_5_course2_refs_count_info():
+    """INV-5 (информация): число мест «Курс II … занятие NN» по всему корпусу (ожидание 5)."""
+    total = 0
+    where = []
+    for p, kind in CORPUS:
+        text = md_corpus_text(p, kind)
+        for m in COURSE2_REF.finditer(text):
+            if COURSE2_NUM.search(text[m.end():m.end() + 40]):
+                total += 1
+                where.append(str(p.relative_to(C1)))
+    print(f"[info] мест Курс II с номером занятия: {total} (ожидание 5): {where}")
+
+
+# ---------------------------------------------------------------- INV-6
+OLD_PATHS = [
+    "AB Тесты",
+    "1.%20AB%20%D0%A2%D0%B5%D1%81%D1%82%D1%8B",
+    "Квази-эксперименты",
+    "2.%20%D0%9A%D0%B2%D0%B0%D0%B7%D0%B8",
+    "Теоретический блок/",
+    "Практический блок/",
+    "%D0%A2%D0%B5%D0%BE%D1%80%D0%B5%D1%82%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B9%20%D0%B1%D0%BB%D0%BE%D0%BA",
+    "%D0%9F%D1%80%D0%B0%D0%BA%D1%82%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B9%20%D0%B1%D0%BB%D0%BE%D0%BA",
+]
+RAW_FILES = sorted(p for p in C1.rglob("*") if p.suffix in (".ipynb", ".md", ".py"))
+RAW_IDS = [str(p.relative_to(C1)) for p in RAW_FILES]
+
+
+@pytest.mark.parametrize("path", RAW_FILES, ids=RAW_IDS)
+def test_inv_6_no_old_paths(path):
+    """INV-6: в сыром тексте ipynb/md/py Курса I нет старых путей и имени модуля."""
+    raw = path.read_text(encoding="utf-8")
+    found = [s for s in OLD_PATHS if s in raw]
+    assert not found, f"найдены старые подстроки {found} в {path.relative_to(C1)}"
+
+
+# ---------------------------------------------------------------- INV-7
+DEP = "**Опирается на:**"
+TOKEN = re.compile(r"^(\d{2}|П\d+)$")
+DEP_FILES = [(p, k) for p, k in CORPUS_NO_PY if DEP in md_corpus_text(p, k)]
+DEP_IDS = [str(p.relative_to(C1)) for p, _ in DEP_FILES]
+
+
+def test_inv_7_marker_count():
+    """INV-7 (информация/контроль): «Опирается на:» в 5 ноутбуках семинаров и 5 README семинаров (П1–П4, П7)."""
+    cnt = [str(p.relative_to(C1)) for p, k in CORPUS_NO_PY if DEP in md_corpus_text(p, k)]
+    print(f"[info] файлов с «Опирается на:» = {len(cnt)}: {cnt}")
+    # B07a (ADR 0008): + README и practice.ipynb П7 → 10 (смена ожидаемого состояния, не ослабление)
+    assert len(cnt) == 10, f"ожидалось 10 файлов, найдено {len(cnt)}"
+
+
+@pytest.mark.parametrize("path,kind", DEP_FILES, ids=DEP_IDS)
+def test_inv_7_depends_on_format(path, kind):
+    """INV-7: токены «Опирается на:» — NN или ПN, существующие занятия Курса I."""
+    text = md_corpus_text(path, kind)
+    problems = []
+    for line in text.splitlines():
+        if DEP not in line:
+            continue
+        body = line.split(DEP, 1)[1].split(" · ")[0]
+        for tok in body.split(","):
+            tok = tok.strip()
+            if not TOKEN.match(tok):
+                problems.append(f"токен не в формате D1: {tok!r} в {line!r}")
+            elif tok not in C1_PREFIXES:
+                problems.append(f"несуществующее занятие {tok!r} в {line!r}")
+    assert not problems, "\n".join(problems)
+
+
+def test_inv_7_p4_module():
+    """INV-7: в первой ячейке П4/practice.ipynb есть «**Модуль:** A/B тестирование»."""
+    p4 = [d for d in lessons if _prefix(d) == "П4"][0] / "practice.ipynb"
+    first = _src(nb_load(p4)["cells"][0])
+    assert "**Модуль:** A/B тестирование" in first, "в первой ячейке П4 нет «**Модуль:** A/B тестирование»"
+
+
+# ---------------------------------------------------------------- git helpers
+def _git(*args):
+    return subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+
+
+def _b01_commits():
+    """Коммиты B01 по теме (`B01:`), от старого к новому. Процессные коммиты
+    без префикса (например 554f5bb) сюда не попадают."""
+    log = _git("log", "--reverse", "--format=%H%x09%s").splitlines()
+    commits = []
+    for line in log:
+        h, _, subj = line.partition("\t")
+        if subj.startswith("B01:"):
+            commits.append(h)
+    if not commits:
+        pytest.fail("нет коммита B01 (тема начинается с 'B01:')")
+    return commits
+
+
+def _b01_base():
+    """База A: родитель самого раннего коммита B01 (d57a36f)."""
+    return _git("rev-parse", f"{_b01_commits()[0]}^").strip()
+
+
+def _b01_files(commit_list=None):
+    """Объединение файлов, затронутых каждым коммитом B01 (`git show` по отдельности)."""
+    files = set()
+    for h in commit_list or _b01_commits():
+        files.update(_git("show", "--name-only", "--no-renames", "--format=", h).splitlines())
+    return sorted(files)
+
+
+ALLOWED_COURSE = [
+    "01. Статистика в Python. Бутстрап/lecture.ipynb",
+    "02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb",
+    "02. Введение в тестирование гипотез и дизайн AB/README.md",
+    "03. Метрики и доверие к тесту/lecture.ipynb",
+    "04. Множественное тестирование гипотез/lecture.ipynb",
+    "05. Методы ускорения AB тестов/lecture.ipynb",
+    "06. Подбор уровня значимости и размера выборки теста/lecture.ipynb",
+    "07. Опасность малой мощности. Ошибки S и M типов/lecture.ipynb",
+    "08. Графическое Тестирование/lecture.ipynb",
+    "09. Последовательное тестирование/lecture.ipynb",
+    "11. Switchback тестирование/lecture.ipynb",
+    "12. Кластерные AB тесты/lecture.ipynb",
+    "13. Байесовские AB тесты/lecture.ipynb",
+    "14. Многорукие бандиты (MAB)/lecture.ipynb",
+    "15. Interleaving тестирование/lecture.ipynb",
+    "16. Мета-анализ AB тестов/lecture.ipynb",
+    "17. AB тесты в компаниях/lecture.ipynb",
+    "П1. ЦПТ. Дельта метод. Построение оценок и доверительных интервалов/practice.ipynb",
+    "П2. Тестирование новой страницы чекаута. AB тест на z тесте/practice.ipynb",
+    "П2. Тестирование новой страницы чекаута. AB тест на z тесте/data/generate_data.py",
+    "П3. Тестирование в оффлайн/practice.ipynb",
+    "П3. Тестирование в оффлайн/data/generate_pilots.py",
+    "П4. Последовательное тестирование/practice.ipynb",
+    "П4. Последовательное тестирование/data/generate_data.py",
+]
+C1_NAME = "1. Дизайн и анализ экспериментов"
+ALLOWED_FILES = (
+    {f"{C1_NAME}/{p}" for p in ALLOWED_COURSE}
+    | {
+        "docs/decisions/0002-navigation-format.md",
+        ".claude/skills/lecture-authoring/SKILL.md",
+        "docs/PROGRESS.md",
+        "IMPROVEMENT-BACKLOG.md",
+        "specs/B01.md",
+        "tests/test_B01.py",
+        "tests/test_meta_structure.py",
+        "tests/README.md",
+        "docs/PROGRESS.md",
+        "IMPROVEMENT-BACKLOG.md",
+    }
+)
+ALLOWED_PATTERNS = (re.compile(r"^reports/.+-B01\.md$"), re.compile(r"^tests/.+"))
+
+
+def _allowed_path(p):
+    return p in ALLOWED_FILES or any(r.match(p) for r in ALLOWED_PATTERNS)
+
+
+def test_inv_8_only_allowed_files():
+    """INV-8: git diff A..B (только коммиты B01) содержит только разрешённые файлы."""
+    commits = _b01_commits()
+    changed = _b01_files(commits)
+    bad = [f for f in changed if not _allowed_path(f)]
+    print(f"[info] коммиты B01: {[c[:7] for c in commits]}; объединение файлов: {len(changed)}")
+    assert not bad, f"файлы вне разрешённого набора: {bad}"
+
+
+# ---------------------------------------------------------------- INV-9
+def test_inv_9_site_builds():
+    """INV-9: site/build_site.py возвращает 0 и печатает «lessons:»."""
+    r = subprocess.run(
+        [sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True, text=True
+    )
+    out = r.stdout + r.stderr
+    print(out[-2000:])
+    assert r.returncode == 0, f"код возврата {r.returncode}"
+    assert "lessons:" in out, "в выводе нет 'lessons:'"
+
+
+def test_inv_9_site_pages_count():
+    """INV-9: в site_build/docs/course-1/ ровно len(lessons) файлов *.ipynb."""
+    d = ROOT / "site_build" / "docs" / "course-1"
+    nbs = sorted(d.glob("*.ipynb"))
+    print(f"[info] ipynb в site_build/docs/course-1: {len(nbs)}; занятий: {len(lessons)}")
+    assert len(nbs) == len(lessons), f"{len(nbs)} != {len(lessons)}"
+
+
+def test_inv_9_site_links_rewritten():
+    """INV-9: в markdown-ячейках с индексом ≥ 1 собранных ноутбуков нет ссылок
+    на tree/main/1.%20 (ячейка 0 исключена: её ставит сборщик). Выполняется после
+    test_inv_9_site_builds, читает site_build/ этого прогона."""
+    d = ROOT / "site_build" / "docs" / "course-1"
+    bad = []
+    for nb in sorted(d.glob("*.ipynb")):
+        for i, c in enumerate(nb_load(nb)["cells"]):
+            if i == 0 or c["cell_type"] != "markdown":
+                continue
+            if "https://github.com/Alberelloo/Hypothesis-Testing-Course/tree/main/1.%20" in _src(c):
+                bad.append(f"{nb.name}[{i}]")
+    assert not bad, f"ячейки с непереписанными ссылками на занятия: {bad}"
+
+
+# ---------------------------------------------------------------- INV-10 / INV-11
+def _nb_changed_list():
+    names = [f for f in _b01_files() if f.startswith(C1_NAME + "/")]
+    return [n for n in names if n.endswith(".ipynb")]
+
+
+def _nb_list_safe():
+    try:
+        return _nb_changed_list()
+    except BaseException:  # нет коммита B01: тест INV-8 уже даёт FAIL с сообщением
+        return []
+
+
+def _nb_nonsource_diffs(old, new):
+    """Различия ноутбуков, не относящиеся к source (INV-10): число ячеек, cell_type, outputs,
+    metadata, execution_count, id ячеек; верхний уровень metadata/nbformat."""
+    diffs = []
+    if len(old["cells"]) != len(new["cells"]):
+        diffs.append(f"число ячеек {len(old['cells'])} -> {len(new['cells'])}")
+        return diffs
+    for i, (a, b) in enumerate(zip(old["cells"], new["cells"])):
+        for key in ("cell_type", "outputs", "metadata", "execution_count", "id"):
+            if (key in a or key in b) and a.get(key) != b.get(key):
+                diffs.append(f"ячейка {i}: поле {key} изменилось")
+    for key in ("metadata", "nbformat", "nbformat_minor"):
+        if old.get(key) != new.get(key):
+            diffs.append(f"верхний уровень {key} изменился")
+    return diffs
+
+
+@pytest.mark.parametrize("rel", _nb_list_safe(), ids=lambda x: Path(x).name)
+def test_inv_10_only_source_changed(rel):
+    """INV-10: каждый коммит B01, менявший ноутбук, меняет в нём только source.
+    Сравнение по коммитам: `git show <h>:path` против `git show <h>^:path` (не рабочее дерево)."""
+    touched, diffs = 0, []
+    for h in _b01_commits():
+        files = _git("show", "--name-only", "--no-renames", "--format=", h).splitlines()
+        if rel not in files:
+            continue
+        touched += 1
+        old = json.loads(_git("show", f"{h}^:{rel}"))
+        new = json.loads(_git("show", f"{h}:{rel}"))
+        diffs += [f"коммит {h[:7]}: {d}" for d in _nb_nonsource_diffs(old, new)]
+    assert touched > 0, f"ни один коммит B01 не менял {rel}"
+    assert not diffs, "\n".join(diffs)
+
+
+EXPECTED_N = {
+    ("01", "lecture.ipynb"): 3,
+    ("02", "lecture.ipynb"): 10,
+    ("02", "README.md"): 3,
+    ("03", "lecture.ipynb"): 14,
+    ("04", "lecture.ipynb"): 1,
+    ("05", "lecture.ipynb"): 5,
+    ("06", "lecture.ipynb"): 2,
+    ("07", "lecture.ipynb"): 5,
+    ("08", "lecture.ipynb"): 1,
+    ("09", "lecture.ipynb"): 1,
+    ("11", "lecture.ipynb"): 1,
+    ("12", "lecture.ipynb"): 9,
+    ("13", "lecture.ipynb"): 1,
+    ("14", "lecture.ipynb"): 1,
+    ("15", "lecture.ipynb"): 7,
+    ("16", "lecture.ipynb"): 2,
+    ("17", "lecture.ipynb"): 2,
+    ("П1", "practice.ipynb"): 5,
+    ("П2", "practice.ipynb"): 8,
+    ("П2", "data/generate_data.py"): 1,
+    ("П3", "practice.ipynb"): 11,
+    ("П3", "data/generate_pilots.py"): 1,
+    ("П4", "practice.ipynb"): 11,
+    ("П4", "data/generate_data.py"): 1,
+}
+
+
+def test_inv_11_diff_volume():
+    """INV-11: numstat по занятиям Курса I совпадает с таблицей: added == deleted == N,
+    набор файлов тот же (24 файла, 106 строк)."""
+    # Сумма numstat по каждому коммиту B01, только файлы курса (C1).
+    per_file = {}
+    for h in _b01_commits():
+        out = _git("show", "--numstat", "--no-renames", "--format=", h, "--", C1_NAME)
+        for line in out.splitlines():
+            add, dele, path = line.split("\t")
+            a, d = per_file.get(path, (0, 0))
+            per_file[path] = (a + int(add), d + int(dele))
+    got = {}
+    for path, (a, d) in per_file.items():
+        rel = path[len(C1_NAME) + 1:]
+        parts = rel.split("/", 1)
+        key = (_prefix_of_folder(parts[0]), parts[1] if len(parts) > 1 else parts[0])
+        got[key] = (str(a), str(d))
+    problems = []
+    for key, n in EXPECTED_N.items():
+        if key not in got:
+            problems.append(f"нет в диффе: {key}")
+            continue
+        a, d = got[key]
+        if not (a == d == str(n)):
+            problems.append(f"{key}: added={a} deleted={d}, ожидалось {n}")
+    for key in got:
+        if key not in EXPECTED_N:
+            problems.append(f"лишний файл в диффе: {key}")
+    total = sum(int(v[0]) + int(v[1]) for v in got.values())
+    print(f"[info] файлов в диффе Курса I: {len(got)}, сумма added+deleted: {total}")
+    assert not problems, "\n".join(problems)
+
+
+def _prefix_of_folder(name):
+    m = LESSON_RE.match(name)
+    return m.group(1) if m else name

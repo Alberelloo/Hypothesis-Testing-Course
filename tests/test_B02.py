@@ -1,0 +1,361 @@
+"""Тесты B02: один источник правды (статусы, часы, «опирается на»).
+
+Инварианты INV-1…INV-7 из specs/B02.md. Парсинг общий (хелперы ниже),
+все тесты по корпусу Курса I (22 занятия, с П7 по B07a), а не по одному файлу.
+"""
+import glob
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+COURSE = ROOT / "1. Дизайн и анализ экспериментов"
+PLAN = ROOT / "PLAN.md"
+COURSE_README = COURSE / "README.md"
+
+LECTURES = [f"{i:02d}" for i in range(1, 18)]
+SEMINARS = ["П1", "П2", "П3", "П4", "П7"]  # П7 — B07a (ADR 0008); П5, П6 — ещё не созданы
+ALL_NUMS = LECTURES + SEMINARS
+
+# Эталон: целевая таблица из specs/B02.md. num -> (ключ в «Теме», статус, часы, «опирается на»)
+TARGET = {
+    "01": ("Бутстрап", "✅", 2.75, []),
+    "02": ("Введение", "✅", 3.75, []),
+    "03": ("Метрики", "✅", 3.0, []),
+    "04": ("Множественное", "✅", 2.5, []),
+    "05": ("ускорения", "✅", 3.0, []),
+    "06": ("размер выборки", "✅", 1.5, []),
+    "07": ("малой мощности", "✅", 1.5, []),
+    "08": ("Графическое", "✅", 3.75, []),
+    "09": ("Последовательное", "✅", 2.75, []),
+    "10": ("Futility", "✅", 2.75, []),
+    "11": ("Switchback", "✅", 2.25, []),
+    "12": ("Кластерные", "✅", 4.5, []),
+    "13": ("Байесовские", "✅", 3.25, []),
+    "14": ("бандиты", "✅", 1.5, []),
+    "15": ("Interleaving", "✅", 2.5, []),
+    "16": ("Мета-анализ", "✅", 2.75, []),
+    "17": ("в компаниях", "✅", 3.25, []),
+    "П1": ("ЦПТ", "✅", 1.5, ["01", "02"]),
+    "П2": ("чекаут", "✅", 1.5, ["02", "04", "П1"]),
+    "П3": ("оффлайн", "✅", 5.5, ["02", "05"]),
+    "П4": ("Последовательное", "✅", 4.5, ["04", "07", "09", "П2"]),
+    "П7": ("Финальный", "✅", 3.0, ["02", "03", "04", "05", "06", "П2"]),
+}
+
+# Исключение из INV-4, захардкоженное по спеке: П1 → 02 (по номеру в тексте П1 не упоминается).
+BODY_MENTION_EXCEPTIONS = {("П1", "02")}
+
+STATUS_EMOJI_RE = re.compile(r"(✅|🛠|🚧)")
+TIME_RE = re.compile(r"\*\*Время:\*\*\s*([\d.]+)\s*ч")
+STATUS_RE = re.compile(r"\*\*Статус:\*\*\s*(✅|🛠|🚧)")
+DEPS_RE = re.compile(r"\*\*Опирается на:\*\*\s*([^·\n]+?)\s*(?:·|$)", re.M)
+DIR_RE = re.compile(r"^(\d\d|П\d)\. ")
+H1_RE = re.compile(r"^# (\d\d|П\d)\. ", re.M)
+
+
+# ---------- общий парсинг (спека, раздел «Инварианты для тестов», общий парсинг) ----------
+
+def read(path):
+    return Path(path).read_text(encoding="utf-8")
+
+
+def corpus():
+    """Номер занятия -> путь к папке. Корпус: подпапки с именем ^(\\d\\d|П\\d)\\. ."""
+    out = {}
+    for p in sorted(COURSE.iterdir()):
+        m = DIR_RE.match(p.name)
+        if p.is_dir() and m:
+            out[m.group(1)] = p
+    return out
+
+
+CORPUS = corpus()
+
+
+def nb_path(folder):
+    lec = folder / "lecture.ipynb"
+    return lec if lec.exists() else folder / "practice.ipynb"
+
+
+def cell_text(cell):
+    src = cell.get("source", "")
+    return "".join(src) if isinstance(src, list) else src
+
+
+def nb_cells(folder):
+    return json.loads(read(nb_path(folder)))["cells"]
+
+
+def passport_line(text):
+    for line in text.splitlines():
+        if line.startswith("> **Курс:**"):
+            return line
+    return None
+
+
+def nb_passport_line(text):
+    for line in text.splitlines():
+        if line.startswith("> **"):
+            return line
+    return None
+
+
+def fields(line):
+    """Время, статус, «опирается на» из строки паспорта. None, если поля нет."""
+    out = {"time": None, "status": None, "deps": None}
+    if line is None:
+        return out
+    m = TIME_RE.search(line)
+    if m:
+        out["time"] = float(m.group(1))
+    m = STATUS_RE.search(line)
+    if m:
+        out["status"] = m.group(1)
+    m = DEPS_RE.search(line)
+    if m:
+        out["deps"] = [x.strip() for x in m.group(1).split(",") if x.strip()]
+    return out
+
+
+def split_row(line):
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def course_readme_rows():
+    """Строки README курса: [(num, {заголовок: значение})], столбцы по ближайшему заголовку «№»."""
+    rows, header = [], None
+    for line in read(COURSE_README).splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = split_row(line)
+        if cells and cells[0] == "№":
+            header = cells
+            continue
+        m = re.match(r"^\| *(\d\d|П\d) *\|", line)
+        if m and header:
+            rows.append((m.group(1), dict(zip(header, cells))))
+    return rows
+
+
+def plan_course1_rows():
+    """Строки PLAN.md между «# Курс I ·» и «# Курс II ·»: [(num, {заголовок: значение, '_table': ...})]."""
+    text = read(PLAN)
+    section = text[text.index("# Курс I ·"):text.index("# Курс II ·")]
+    rows, header = [], None
+    for line in section.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = split_row(line)
+        if cells and cells[0] == "№":
+            header = cells
+            continue
+        m = re.match(r"^\| *I\.(\d\d|П\d) *\|", line)
+        if m and header:
+            row = dict(zip(header, cells))
+            row["_table"] = "theory" if "Мини-блок" in header else "practice"
+            rows.append((m.group(1), row))
+    return rows
+
+
+def strip_i_prefix(items):
+    return [x[2:] if x.startswith("I.") else x for x in items]
+
+
+def sources_for(num):
+    """Значения полей по всем источникам, где поле есть. Возвращает dict источник -> fields-словарь."""
+    folder = CORPUS[num]
+    out = {}
+    out["README занятия"] = fields(passport_line(read(folder / "README.md")))
+    for n, row in course_readme_rows():
+        if n == num:
+            out["README курса"] = {
+                "time": float(row["Время (ч)"]),
+                "status": STATUS_EMOJI_RE.search(row["Статус"]).group(1),
+                "deps": [x.strip() for x in row["Опирается на"].split(",")] if "Опирается на" in row else None,
+            }
+    for n, row in plan_course1_rows():
+        if n == num:
+            out["PLAN.md"] = {
+                "time": float(row["Время (ч)"]),
+                "status": STATUS_EMOJI_RE.search(row["Статус"]).group(1),
+                "deps": strip_i_prefix([x.strip() for x in row["Опирается на"].split(",")])
+                if "Опирается на" in row else None,
+            }
+    out["шапка ноутбука"] = fields(nb_passport_line(cell_text(nb_cells(folder)[0])))
+    return out
+
+
+def canonical(items):
+    """Лекции по возрастанию номера, затем семинары по возрастанию номера."""
+    return sorted(items, key=lambda s: (s.startswith("П"), int(s.lstrip("П"))))
+
+
+# ---------- тесты ----------
+
+def test_corpus_has_21_lectures_and_seminars():
+    """Предусловие корпуса: ровно 22 занятия (17 + 5 семинаров) и совпадение с эталоном."""
+    assert len(CORPUS) == 22, f"папок с номером: {len(CORPUS)}, ожидалось 22: {sorted(CORPUS)}"
+    assert set(CORPUS) == set(ALL_NUMS)
+
+
+# INV-1 (структурный): номер в имени папки, H1 README, H1 ноутбука совпадают; есть строка в README курса и PLAN.md Курса I.
+
+@pytest.mark.parametrize("num", ALL_NUMS)
+def test_inv_1_number_consistent_across_sources(num):
+    folder = CORPUS[num]
+    folder_num = DIR_RE.match(folder.name).group(1)
+    readme_h1 = H1_RE.search(read(folder / "README.md"))
+    nb_h1 = H1_RE.search(cell_text(nb_cells(folder)[0]))
+    assert folder_num == num
+    assert readme_h1 and readme_h1.group(1) == num, f"H1 README: {readme_h1 and readme_h1.group(0)}"
+    assert nb_h1 and nb_h1.group(1) == num, f"H1 ноутбука: {nb_h1 and nb_h1.group(0)}"
+    assert num in [n for n, _ in course_readme_rows()], "нет строки с номером в README курса"
+    assert num in [n for n, _ in plan_course1_rows()], "нет строки с номером в PLAN.md Курса I"
+
+
+def test_inv_1_no_duplicate_numbers_in_tables():
+    course_nums = [n for n, _ in course_readme_rows()]
+    assert sorted(course_nums) == sorted(ALL_NUMS), f"README курса: {course_nums}"
+    plan_nums = [n for n, _ in plan_course1_rows()]
+    assert len(plan_nums) == len(set(plan_nums)), f"дубли в PLAN.md: {plan_nums}"
+    assert set(ALL_NUMS) <= set(plan_nums)
+
+
+# INV-2 (структурный): часы и статус совпадают во всех источниках и равны целевой таблице.
+
+@pytest.mark.parametrize("num", ALL_NUMS)
+def test_inv_2_hours_and_status_match_target(num):
+    _, status, hours, _ = TARGET[num]
+    srcs = sources_for(num)
+    readme = srcs["README занятия"]
+    assert readme["time"] is not None and readme["status"] is not None, "в README занятия нет Время/Статус"
+    for name, f in srcs.items():
+        if f.get("time") is not None:
+            assert f["time"] == hours, f"{num}: часы в «{name}» = {f['time']}, ожидалось {hours}"
+        if f.get("status") is not None:
+            assert f["status"] == status, f"{num}: статус в «{name}» = {f['status']}, ожидалось {status}"
+
+
+# INV-3 (контентный): «опирается на» у П1–П4 одинаково в четырёх источниках, равно целевой таблице, в каноническом порядке.
+
+@pytest.mark.parametrize("num", SEMINARS)
+def test_inv_3_deps_agree_and_canonical(num):
+    target = TARGET[num][3]
+    srcs = sources_for(num)
+    assert canonical(target) == target, "эталон не в каноническом порядке"
+    assert set(srcs) == {"README занятия", "README курса", "PLAN.md", "шапка ноутбука"}, sorted(srcs)
+    for name, f in srcs.items():
+        deps = f.get("deps")
+        assert deps is not None, f"{num}: в «{name}» нет поля «Опирается на»"
+        assert deps == target, f"{num}: в «{name}» {deps}, ожидалось {target}"
+        assert deps == canonical(deps), f"{num}: в «{name}» не канонический порядок: {deps}"
+
+
+# INV-4 (контентный): каждый элемент существует, строго раньше текущего, и упомянут в теле ноутбука.
+
+@pytest.mark.parametrize("num", ALL_NUMS)
+def test_inv_4_deps_exist_earlier_and_mentioned(num):
+    srcs = sources_for(num)
+    union = []
+    for f in srcs.values():
+        for x in f.get("deps") or []:
+            if x not in union:
+                union.append(x)
+    if num in LECTURES:
+        assert union == [], f"у лекции {num} появилось поле «Опирается на»: {union}"
+        return
+    # Тело (спека, INV-4, круг 2): из ячейки 0 убираются только H1 (^# ) и строки паспорта (^> **),
+    # остальной текст ячейки 0 идёт в тело; плюс все остальные ячейки.
+    cells = nb_cells(CORPUS[num])
+    head_lines = cell_text(cells[0]).splitlines()
+    head_body = [ln for ln in head_lines if not ln.startswith("# ") and not ln.startswith("> **")]
+    body = "\n".join(head_body + [cell_text(c) for c in cells[1:]])
+    assert "**Опирается на:**" not in body, f"{num}: строка паспорта попала в тело ноутбука"
+    cur_k = int(num[1:])
+    for x in union:
+        assert x in CORPUS, f"{num}: «{x}» не существует в корпусе"
+        if x in LECTURES:
+            earlier = True  # любая лекция раньше любого семинара
+            pat = re.compile(rf"(лекци\w*|заняти\w*|практик\w*|семинар\w*)\s+{x}")
+        else:
+            earlier = int(x[1:]) < cur_k
+            pat = re.compile(rf"(?<![\wА-Яа-я]){x}(?!\d)")
+        assert earlier, f"{num}: «{x}» не раньше текущего занятия"
+        if (num, x) in BODY_MENTION_EXCEPTIONS:
+            continue
+        assert pat.search(body), f"{num}: «{x}» не упомянут в теле ноутбука (regex {pat.pattern})"
+
+
+# INV-5 (структурный): строки теоретической таблицы PLAN.md Курса I идут по возрастанию номера; тема содержит ключ.
+
+def test_inv_5_plan_theory_rows_in_order():
+    theory = [n for n, r in plan_course1_rows() if r["_table"] == "theory"]
+    assert theory == LECTURES, f"порядок строк теории: {theory}"
+
+
+@pytest.mark.parametrize("num", LECTURES)
+def test_inv_5_plan_theme_contains_key(num):
+    rows = {n: r for n, r in plan_course1_rows() if r["_table"] == "theory"}
+    key = TARGET[num][0]
+    theme = rows[num]["Тема"]
+    assert key.casefold() in theme.casefold(), f"в строке I.{num} тема «{theme}» без ключа «{key}»"
+
+
+# INV-6 (структурный): «Итог» PLAN.md, столбец Курса I, равен числам из таблиц Курса I.
+
+def test_inv_6_summary_equals_table_sums():
+    text = read(PLAN)
+    itog = text[text.index("## Итог"):text.index("# Курс I ·")]
+    cells = {}
+    for line in itog.splitlines():
+        if line.startswith("|"):
+            c = split_row(line)
+            cells[c[0].replace("*", "")] = c
+    def course1(label):
+        cell = cells[label][1].replace("*", "")
+        m = re.search(r"(\d+) заняти\w* · ([\d.]+) ч", cell)
+        assert m, f"не распарсилось «{label}»: {cell!r}"
+        return int(m.group(1)), float(m.group(2)), cell
+
+    rows = plan_course1_rows()
+    theory = [r for _, r in rows if r["_table"] == "theory"]
+    practice = [r for _, r in rows if r["_table"] == "practice"]
+    th_sum = sum(float(r["Время (ч)"]) for r in theory)
+    pr_sum = sum(float(r["Время (ч)"]) for r in practice)
+    expected = {
+        "Теоретический блок": (len(theory), th_sum),
+        "Практический блок": (len(practice), pr_sum),
+        "Итого": (len(theory) + len(practice), th_sum + pr_sum),
+    }
+    literal = {
+        "Теоретический блок": "17 занятий · 47.25 ч",
+        "Практический блок": "7 занятий · 19 ч",
+        "Итого": "24 занятия · 66.25 ч",
+    }
+    for label, (cnt, hrs) in expected.items():
+        n, h, cell = course1(label)
+        assert (n, h) == (cnt, hrs), f"«{label}»: в «Итог» {cell!r}, по таблицам {cnt} · {hrs} ч"
+        assert cell == literal[label], f"«{label}»: {cell!r} != {literal[label]!r}"
+
+
+# INV-7 (структурный): ADR 0003 существует с нужными подстроками; сайт собирается с кодом 0.
+
+def test_inv_7_adr_0003_has_required_terms():
+    files = glob.glob(str(ROOT / "docs" / "decisions" / "0003-*.md"))
+    assert files, "нет docs/decisions/0003-*.md"
+    text = read(files[0])
+    for term in ["README занятия", "канонич", "10", "🛠"]:
+        assert term in text, f"в ADR 0003 нет подстроки {term!r}"
+
+
+def test_inv_7_site_build_exit_zero():
+    r = subprocess.run(
+        [sys.executable, str(ROOT / "site" / "build_site.py")],
+        cwd=str(ROOT), capture_output=True, text=True, timeout=300,
+    )
+    assert r.returncode == 0, f"код {r.returncode}\nstderr: {r.stderr[-2000:]}"

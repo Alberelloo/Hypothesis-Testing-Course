@@ -1,0 +1,506 @@
+"""Тесты B08: честные часы и пререквизиты Курса I.
+
+Инварианты INV-1…INV-6 из specs/B08.md (раздел «Инварианты для тестов», ред. 2).
+Парсинг таблиц и паспортов — по образцу tests/test_B02.py (TIME_RE, разбор таблиц).
+Проверки «что изменила задача» — по коммитам с темой «B08:» против родителей
+(правило tests/README.md, решение формана по B04). Учётные файлы DoD разрешены.
+"""
+import copy
+import glob
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+COURSE_DIR_NAME = "1. Дизайн и анализ экспериментов"
+COURSE = ROOT / COURSE_DIR_NAME
+COURSE_README = COURSE / "README.md"
+PLAN = ROOT / "PLAN.md"
+ROOT_README = ROOT / "README.md"
+BACKLOG = ROOT / "IMPROVEMENT-BACKLOG.md"
+SPEC = ROOT / "specs" / "B08.md"
+AUDIT_E1 = ROOT / "reviews" / "course-1-audit" / "e1-instructional-designer.md"
+BASE = "14de535"  # база сравнения задачи B08 (родитель 99f930f)
+
+DIR_RE = re.compile(r"^(\d\d|П\d)\. ")
+TIME_RE = re.compile(r"\*\*Время:\*\*\s*([\d.]+)\s*ч")
+LECTURES = [f"{i:02d}" for i in range(1, 18)]
+# Охват B08 (аудит E1, спека B08): 21 занятие до появления П7.
+B08_SEMINARS = ["П1", "П2", "П3", "П4"]
+B08_NUMS = LECTURES + B08_SEMINARS
+# П7 создан в B07a (ADR 0008): часы — по паспорту (3 ч, поблочный тайминг), в таблице E1 его нет.
+NEW_AFTER_B08 = ["П7"]
+SEMINARS = B08_SEMINARS + NEW_AFTER_B08
+ALL_NUMS = LECTURES + SEMINARS
+CANON_EXTRA = {"П7": 3.0}  # ADR 0008 D2; B07a
+# Явное исключение из правила раздела 1 (B07c): лекция 17 получила эксперимент-ревью, объём +0.5 ч по
+# ADR 0007 D5 (пересчёт при задаче, меняющей объём) и ADR 0008 H1. Только 17 и только +0.5 ч; канон 17 — 3.25.
+B07C_DELTA = {"17": 0.5}
+EPS = 1e-9
+
+# Значения ДО B08 (прежний TARGET B02). Источник — спека, раздел 1 и 2.
+OLD = {
+    "01": 1.5, "02": 3, "03": 3, "04": 1.5, "05": 1.5, "06": 1.5, "07": 1.5, "08": 1.5,
+    "09": 1.5, "10": 1.5, "11": 1.5, "12": 3, "13": 1.5, "14": 1.5, "15": 1.5, "16": 1.5,
+    "17": 2, "П1": 1.5, "П2": 1.5, "П3": 3, "П4": 2.5,
+}
+
+# Инвариант INV-4: ключ -> номера, которые должны стоять токенами в строке таблицы.
+PREREQ_KEYS = [
+    ("регресс", ["01", "05", "11", "12", "16", "17"]),
+    ("байес", ["06", "07", "10", "13"]),
+    ("матанализ", ["06", "09", "10", "П1"]),
+    ("мартингал", ["09", "10", "П4"]),
+    ("ML", ["05", "П3"]),
+    ("Difference-in-Differences", ["П3"]),
+]
+
+# Учётные и разрешённые пути коммитов B08 (спека, «Границы», «Можно менять» + учёт DoD).
+ALLOWED_ROOT = {
+    "PLAN.md", "README.md", "IMPROVEMENT-BACKLOG.md", "docs/PROGRESS.md",
+    "specs/B08.md", "reports/coder-B08.md", "reports/tester-B08.md",
+}
+# Учётные файлы DoD (CLAUDE.md §6, tests/README.md): тесты и отчёты задачи B08 — разрешены (B08 INV-6a
+# ослаблен только по учёту DoD; проверка файлов курса, сайта, reviews и лекций — без изменений).
+DOD_ACCOUNTING = [r"tests/.+\.py", r"tests/README\.md", r"reports/[^/]+-B08\.md"]
+
+
+# ---------- общий парсинг ----------
+
+def read(path):
+    return Path(path).read_text(encoding="utf-8")
+
+
+def git(*args):
+    r = subprocess.run(
+        ["git", "-c", "core.quotepath=off", *args],
+        cwd=str(ROOT), capture_output=True, encoding="utf-8", check=True,
+    )
+    return r.stdout
+
+
+def git_show(rev, relpath):
+    return git("show", f"{rev}:{relpath}")
+
+
+def corpus():
+    """Номер занятия -> папка. Корпус: подпапки Курса I с именем ^(\\d\\d|П\\d)\\. ."""
+    out = {}
+    for p in sorted(COURSE.iterdir()):
+        m = DIR_RE.match(p.name)
+        if p.is_dir() and m:
+            out[m.group(1)] = p
+    return out
+
+
+CORPUS = corpus()
+
+
+def nb_path(num):
+    folder = CORPUS[num]
+    return folder / ("practice.ipynb" if num in SEMINARS else "lecture.ipynb")
+
+
+def cell_text(cell):
+    src = cell.get("source", "")
+    return "".join(src) if isinstance(src, list) else src
+
+
+def split_row(line):
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def passport_line(text):
+    """Строка паспорта README занятия: первая строка «> **...», где есть **Время:**."""
+    for line in text.splitlines():
+        if line.startswith("> **") and "**Время:**" in line:
+            return line
+    return None
+
+
+def passport_time(text):
+    line = passport_line(text)
+    m = TIME_RE.search(line or "")
+    return float(m.group(1)) if m else None
+
+
+def course_readme_rows():
+    """Строки таблиц README курса: [(num, {заголовок: значение})]."""
+    rows, header = [], None
+    for line in read(COURSE_README).splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = split_row(line)
+        if cells and cells[0] == "№":
+            header = cells
+            continue
+        if cells and header and re.fullmatch(r"\d\d|П\d", cells[0]):
+            rows.append((cells[0], dict(zip(header, cells))))
+    return rows
+
+
+def plan_course1_rows():
+    """Строки PLAN.md Курса I: [(num, {заголовок: значение}, is_theory)]."""
+    text = read(PLAN)
+    section = text[text.index("# Курс I ·"):text.index("# Курс II ·")]
+    rows, header = [], None
+    for line in section.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = split_row(line)
+        if cells and cells[0] == "№":
+            header = cells
+            continue
+        m = re.fullmatch(r"I\.(\d\d|П\d)", cells[0]) if cells else None
+        if m and header:
+            rows.append((m.group(1), dict(zip(header, cells)), "Мини-блок" in header))
+    return rows
+
+
+def audit_rows():
+    """Таблица раздела 5 E1: num -> (колонка «Заявлено», колонка «Реально»)."""
+    text = read(AUDIT_E1)
+    section = text[text.index("## 5. "):text.index("**Выводы:**")]
+    out = {}
+    for line in section.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = split_row(line)
+        if len(cells) >= 3 and cells[0] in B08_NUMS:
+            out[cells[0]] = (cells[1], cells[2])
+    return out
+
+
+def parse_first_number(s):
+    return float(re.search(r"[\d.]+", s).group(0))
+
+
+def parse_range(s):
+    """«2.5–3» -> (2.5, 3.0); «1.5» -> (1.5, 1.5). Дефис и en-dash."""
+    parts = re.split(r"\s*[–-]\s*", s.strip())
+    lo = float(re.match(r"[\d.]+", parts[0]).group(0))
+    hi = float(re.match(r"[\d.]+", parts[-1]).group(0))
+    return lo, hi
+
+
+def canon(z, lo, hi):
+    """Правило раздела 1 спеки: оставить z, если он в [lo, hi], иначе середина без округления."""
+    return z if lo - EPS <= z <= hi + EPS else (lo + hi) / 2
+
+
+def spec_canon_table():
+    """Раздел 2 спеки: num -> «Канон после B08»."""
+    out = {}
+    for line in read(SPEC).splitlines():
+        m = re.match(r"^\| *(\d\d|П\d) *\| *([\d.]+) *\| *([^|]+?) *\| *([\d.]+) *\|$", line)
+        if m:
+            out[m.group(1)] = float(m.group(4))
+    return out
+
+
+def first_markdown_time(path):
+    nb = json.loads(read(path))
+    md = [c for c in nb["cells"] if c.get("cell_type") == "markdown"][0]
+    m = TIME_RE.search(cell_text(md))
+    return float(m.group(1)) if m else None
+
+
+def course_readme_rel(num):
+    return f"{COURSE_DIR_NAME}/{CORPUS[num].name}/README.md"
+
+
+def prereq_section():
+    text = read(COURSE_README)
+    assert text.count("## Пререквизиты") == 1, "раздел «## Пререквизиты» должен быть один"
+    start = text.index("## Пререквизиты")
+    end = text.index("## Порядок прохождения", start)
+    return text[start:end]
+
+
+def prereq_table_rows():
+    rows = []
+    for line in prereq_section().splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = split_row(line)
+        if cells[0] == "Что нужно" or all(re.fullmatch(r"-+", c) for c in cells):
+            continue
+        rows.append(cells)
+    return rows
+
+
+def objem_pairs():
+    lines = [ln for ln in read(COURSE_README).splitlines() if ln.startswith("**Объём:**")]
+    assert len(lines) == 1, f"строк с «**Объём:**»: {len(lines)}"
+    return re.findall(r"(\d+)\s+[А-Яа-яЁё]+\s+·\s+([\d.]+)\s*ч", lines[0])
+
+
+def b08_commits():
+    out = []
+    for line in git("log", f"{BASE}..HEAD", "--format=%H%x09%s").splitlines():
+        sha, subject = line.split("\t", 1)
+        if subject.startswith("B08:"):
+            out.append((sha, subject))
+    return out
+
+
+def commit_allowed(path):
+    if path in ALLOWED_ROOT:
+        return True
+    if any(re.fullmatch(p, path) for p in DOD_ACCOUNTING):
+        return True
+    if re.fullmatch(r"docs/decisions/0007-.*\.md", path):
+        return True
+    for num, folder in CORPUS.items():
+        if path == f"{COURSE_DIR_NAME}/{folder.name}/README.md":
+            return True
+        if num in ("П3", "П4") and path == f"{COURSE_DIR_NAME}/{folder.name}/practice.ipynb":
+            return True
+    return path == f"{COURSE_DIR_NAME}/README.md"
+
+
+# ---------- INV-1: часы выведены из таблицы E1 по правилу раздела 1 ----------
+
+def test_inv_1_corpus_and_audit_cover_21_items():
+    """Корпус — 22 занятия (с П7, B07a); таблица E1 и OLD — прежние 21 занятие (охват B08)."""
+    assert sorted(CORPUS) == sorted(ALL_NUMS), f"корпус: {sorted(CORPUS)}"
+    assert sorted(audit_rows()) == sorted(B08_NUMS), f"таблица E1: {sorted(audit_rows())}"
+    assert sorted(OLD) == sorted(B08_NUMS)
+
+
+@pytest.mark.parametrize("num", B08_NUMS)
+def test_inv_1_hours_recomputed_from_audit_rule(num):
+    z = OLD[num]
+    zayavl, realno = audit_rows()[num]
+    # z — прежнее значение: совпадает с паспортом на BASE и с первым числом колонки «Заявлено» E1.
+    base_time = passport_time(git_show(BASE, course_readme_rel(num)))
+    assert base_time == z, f"{num}: в {BASE} часы {base_time}, в OLD {z}"
+    assert parse_first_number(zayavl) == z, f"{num}: «Заявлено» E1 = {zayavl!r}, OLD = {z}"
+    lo, hi = parse_range(realno)
+    expected_rule = canon(z, lo, hi)
+    assert set(B07C_DELTA) == {"17"} and B07C_DELTA["17"] == 0.5, B07C_DELTA  # исключение B07c, не шире
+    expected = expected_rule + B07C_DELTA.get(num, 0.0)
+    spec_tbl = spec_canon_table()
+    assert num in spec_tbl, f"{num}: нет строки в таблице раздела 2 спеки"
+    assert spec_tbl[num] == pytest.approx(expected_rule, abs=EPS), (  # спека B08 — снимок правила до B07c
+        f"{num}: спека {spec_tbl[num]}, правило {expected} (z={z}, E1 Реально {realno!r} → [{lo}, {hi}])"
+    )
+    actual = passport_time(read(CORPUS[num] / "README.md"))
+    assert actual == pytest.approx(expected, abs=EPS), (
+        f"{num}: паспорт {actual}, правило {expected} (z={z}, E1 Реально {realno!r} → [{lo}, {hi}])"
+    )
+
+
+# ---------- INV-2: одно значение часов во всех местах ----------
+
+def test_inv_2_plan_p5_p6_stay_1_5_and_p7_three():
+    """П5, П6 — планируемые, остаются 1.5 ч. П7 (B07a, ADR 0008 D2) — 3 ч по паспорту."""
+    rows = {n: r for n, r, _ in plan_course1_rows()}
+    for num in ("П5", "П6"):
+        assert num in rows, f"нет строки I.{num} в PLAN.md"
+        assert float(rows[num]["Время (ч)"]) == 1.5, f"I.{num}: {rows[num]['Время (ч)']}"
+    assert float(rows["П7"]["Время (ч)"]) == 3.0, f"I.П7: {rows['П7']['Время (ч)']}"
+
+
+@pytest.mark.parametrize("num", ALL_NUMS)
+def test_inv_2_hours_same_in_all_places(num):
+    canonical = {**spec_canon_table(), **CANON_EXTRA}[num] + B07C_DELTA.get(num, 0.0)  # ADR 0008 H1
+    passport = passport_time(read(CORPUS[num] / "README.md"))
+    assert passport == pytest.approx(canonical, abs=EPS), f"паспорт README: {passport}"
+
+    course_rows = dict(course_readme_rows())
+    assert num in course_rows, f"{num}: нет строки в README курса"
+    course_h = float(course_rows[num]["Время (ч)"])
+    assert course_h == pytest.approx(canonical, abs=EPS), f"README курса: {course_h}"
+
+    plan_rows = {n: r for n, r, _ in plan_course1_rows()}
+    assert num in plan_rows, f"{num}: нет строки I.{num} в PLAN.md"
+    plan_h = float(plan_rows[num]["Время (ч)"])
+    assert plan_h == pytest.approx(canonical, abs=EPS), f"PLAN.md: {plan_h}"
+
+    if num in SEMINARS:
+        nb_h = first_markdown_time(nb_path(num))
+        assert nb_h == pytest.approx(canonical, abs=EPS), f"шапка practice.ipynb: {nb_h}"
+
+
+# ---------- INV-3: суммы равны заявленному ----------
+
+def plan_itog_cells():
+    text = read(PLAN)
+    itog = text[text.index("## Итог"):text.index("# Курс I ·")]
+    cells = {}
+    for line in itog.splitlines():
+        if line.startswith("|"):
+            c = split_row(line)
+            cells[c[0].replace("*", "")] = c[1].replace("*", "")
+    return cells
+
+
+def test_inv_3a_plan_itog_literals_equal_table_sums():
+    itog = plan_itog_cells()
+    plan = plan_course1_rows()
+    theory = [r for _, r, t in plan if t]
+    practice = [r for _, r, t in plan if not t]
+    th = (len(theory), sum(float(r["Время (ч)"]) for r in theory))
+    pr = (len(practice), sum(float(r["Время (ч)"]) for r in practice))
+    tot = (th[0] + pr[0], th[1] + pr[1])
+    assert itog["Теоретический блок"] == "17 занятий · 47.25 ч", itog["Теоретический блок"]
+    assert itog["Практический блок"] == "7 занятий · 19 ч", itog["Практический блок"]
+    assert itog["Итого"] == "24 занятия · 66.25 ч", itog["Итого"]
+    assert th == (17, pytest.approx(47.25, abs=EPS))
+    assert pr == (7, pytest.approx(19.0, abs=EPS))
+    assert tot == (24, pytest.approx(66.25, abs=EPS))
+
+
+def test_inv_3b_objem_single_line_four_pairs():
+    pairs = objem_pairs()
+    assert pairs == [("22", "63.25"), ("17", "47.25"), ("5", "16"), ("24", "66.25")], pairs
+
+
+def test_inv_3b_objem_pairs_equal_table_sums():
+    pairs = objem_pairs()
+    rows = course_readme_rows()
+    nums = [n for n, _ in rows]
+    assert sorted(nums) == sorted(ALL_NUMS), f"README курса: {nums}"
+    hours = {n: float(r["Время (ч)"]) for n, r in rows}
+    def agg(keys):
+        return len(keys), sum(hours[k] for k in keys)
+    got = [(int(a), float(b)) for a, b in pairs]
+    expect = [
+        agg(ALL_NUMS),                 # всего: обе таблицы README курса
+        agg(LECTURES),                 # лекции
+        agg(SEMINARS),                 # семинары
+    ]
+    plan_tot = [r for _, r, t in plan_course1_rows()]
+    expect.append((len(plan_tot), sum(float(r["Время (ч)"]) for r in plan_tot)))
+    for i, (g, e) in enumerate(zip(got, expect)):
+        assert g[0] == e[0] and abs(g[1] - e[1]) < 1e-9, f"пара {i}: в строке {g}, по таблицам {e}"
+    itog = plan_itog_cells()["Итого"]
+    assert itog == "24 занятия · 66.25 ч"
+    assert got[3] == (24, pytest.approx(66.25, abs=EPS))
+
+
+# ---------- INV-4: пререквизиты названы и привязаны к занятиям ----------
+
+def test_inv_4_prereq_section_placed_and_structured():
+    text = read(COURSE_README)
+    status_at = text.index("Статусы:")
+    start = text.index("## Пререквизиты")
+    assert status_at < start < text.index("## Порядок прохождения"), "раздел не между «Статусы:» и «Порядок»"
+    header = [split_row(ln) for ln in prereq_section().splitlines()
+              if ln.startswith("|") and split_row(ln)[0] == "Что нужно"]
+    assert header == [["Что нужно", "Где используется", "Где подтянуть"]], f"заголовок таблицы: {header}"
+    data = [r for r in prereq_table_rows() if r[0] != "Что нужно"]
+    assert len(data) == 6, f"строк данных в таблице пререквизитов: {len(data)}"
+    sec = prereq_section()
+    assert "по ходу" in sec, "нет подстроки «по ходу»"
+    assert "Модуль 0" in sec, "нет подстроки «Модуль 0»"
+
+
+def _has_token(text, tok):
+    return re.search(rf"(?<![0-9A-Za-zА-Яа-яЁё]){re.escape(tok)}(?![0-9A-Za-zА-Яа-яЁё])", text) is not None
+
+
+@pytest.mark.parametrize("key,nums", PREREQ_KEYS, ids=[k for k, _ in PREREQ_KEYS])
+def test_inv_4_prereq_key_row_has_all_numbers(key, nums):
+    data = [r for r in prereq_table_rows() if r[0] != "Что нужно"]
+    matched = [r for r in data if key.casefold() in " ".join(r).casefold()]
+    assert len(matched) == 1, f"строк с ключом «{key}»: {len(matched)}"
+    line = " ".join(matched[0])
+    for n in nums:
+        assert _has_token(line, n), f"в строке «{key}» нет номера {n}: {line!r}"
+    if key == "Difference-in-Differences":
+        assert "Курс II" in line and "B18" in line, f"в строке DiD нет «Курс II» или «B18»: {line!r}"
+
+
+def test_inv_4_root_readme_names_regression_and_bayes():
+    text = read(ROOT_README)
+    start = text.index("## Предварительные требования")
+    end = text.index("\n## ", start)
+    lines = text[start:end].splitlines()
+    ok = [ln for ln in lines
+          if re.search(r"Курс\w*\s+I\b", ln) and "регресс" in ln.casefold() and "байес" in ln.casefold()]
+    assert ok, f"нет строки «Курс I» + регресс + байес в «Предварительные требования»: {lines}"
+
+
+# ---------- INV-5: решение зафиксировано ----------
+
+def test_inv_5_adr_0007_exists_with_terms():
+    files = glob.glob(str(ROOT / "docs" / "decisions" / "0007-*.md"))
+    assert files, "нет docs/decisions/0007-*.md"
+    text = read(files[0])
+    for term in ["README-под-факт", "Модуль 0", "B28", "e1-instructional-designer", "середин", "ADR 0003"]:
+        assert term in text, f"в ADR 0007 нет подстроки {term!r}"
+
+
+def test_inv_5_backlog_b28_between_p1_and_p2():
+    text = read(BACKLOG)
+    heads = re.findall(r"^### B28 ·.*$", text, re.M)
+    assert len(heads) == 1, f"заголовков ### B28: {len(heads)}"
+    assert "Модуль 0" in heads[0], heads[0]
+    p1 = re.search(r"^## P1\b", text, re.M)
+    p2 = re.search(r"^## P2\b", text, re.M)
+    b28 = text.index(heads[0])
+    assert p1 and p2, "нет ## P1 или ## P2"
+    assert p1.start() < b28 < p2.start(), "B28 не между ## P1 и ## P2"
+
+
+# ---------- INV-6: ничего лишнего не тронуто ----------
+
+def test_inv_6_b08_commits_exist():
+    assert len(b08_commits()) >= 1, "нет коммитов с темой «B08:» после 14de535"
+
+
+def test_inv_6a_b08_commits_touch_only_allowed_files():
+    bad = {}
+    for sha, subject in b08_commits():
+        parent = git("rev-parse", f"{sha}^").strip()
+        files = [f for f in git("diff", "--name-only", parent, sha).splitlines() if f]
+        extra = [f for f in files if not commit_allowed(f)]
+        if extra:
+            bad[f"{sha[:7]} {subject}"] = extra
+        assert not any(f.endswith("lecture.ipynb") or f.startswith("2. Causal Inference/")
+                       or f.startswith("site/") or f.startswith("reviews/") for f in files), files
+    assert not bad, f"файлы вне разрешённого списка: {bad}"
+
+
+@pytest.mark.parametrize("num", B08_NUMS)
+def test_inv_6b_passport_unchanged_except_time(num):
+    """Паспорт сравнивается с BASE (14de535), где П7 ещё не существовало, — поэтому только B08_NUMS."""
+    rel = course_readme_rel(num)
+    old_line = passport_line(git_show(BASE, rel))
+    new_line = passport_line(read(ROOT / rel))
+    assert old_line and new_line, f"{num}: нет строки паспорта"
+    norm = lambda s: TIME_RE.sub("**Время:** X ч", s)
+    assert norm(new_line) == norm(old_line), f"{num}:\n  было:  {old_line}\n  стало: {new_line}"
+
+
+@pytest.mark.parametrize("num", ["П3", "П4"])
+def test_inv_6c_seminar_notebook_only_first_cell_one_element(num):
+    rel = f"{COURSE_DIR_NAME}/{CORPUS[num].name}/practice.ipynb"
+    old = json.loads(git_show(BASE, rel))
+    new = json.loads(read(ROOT / rel))
+    assert len(old["cells"]) == len(new["cells"]), "число ячеек изменилось"
+    src_old = old["cells"][0]["source"]
+    src_new = new["cells"][0]["source"]
+    assert isinstance(src_old, list) and isinstance(src_new, list), "source не список"
+    assert len(src_old) == len(src_new), "число элементов source первой ячейки изменилось"
+    diff = [i for i, (a, b) in enumerate(zip(src_old, src_new)) if a != b]
+    assert len(diff) == 1, f"отличающихся элементов source: {len(diff)}"
+    i = diff[0]
+    assert "**Время:**" in src_old[i] and "**Время:**" in src_new[i], (src_old[i], src_new[i])
+    restored = copy.deepcopy(new)
+    restored["cells"][0]["source"][i] = src_old[i]
+    assert restored == old, "после замены одного элемента ноутбук не совпал с BASE (выводы/метаданные)"
+
+
+def test_inv_6d_site_build_exit_zero():
+    r = subprocess.run(
+        [sys.executable, str(ROOT / "site" / "build_site.py")],
+        cwd=str(ROOT), capture_output=True, encoding="utf-8", timeout=300,
+    )
+    assert r.returncode == 0, f"код {r.returncode}\nstderr: {r.stderr[-2000:]}"
