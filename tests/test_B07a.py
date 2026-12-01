@@ -319,13 +319,20 @@ def test_inv_4_task_raises_only_inside_function(n):
         assert inside, "в заготовке нет raise NotImplementedError внутри функции"
 
 
-def test_inv_4_section8_only_heading_and_one_task_no_service_marks():
-    """INV-4 / B07a раздел 8: только заголовок и задание «Напишите решение…»; служебных пометок нет."""
+def test_inv_4_section8_heading_task_and_b07b_blocks_no_service_marks():
+    """INV-4 / раздел 8 (смена ожидаемого состояния под B07b, см. reports/tester-B07b.md): раздел 8 — заголовок,
+    задание «Напишите решение для продакта (не больше 1 страницы).» и блоки B07b (рубрика, правило зачёта,
+    сводка, эталон, разбор), всего 7 ячеек в порядке спеки B07b. Служебных пометок нет."""
     cells = load_nb()["cells"]
     idx = list(_sections(cells)[8])
     texts = [src(cells[i]) for i in idx]
-    assert len(idx) == 2 and texts[0].startswith("## 8. Письменное решение"), texts
-    assert texts[1].strip() == "Напишите решение для продакта (не больше 1 страницы).", texts[1]
+    assert len(idx) == 7 and texts[0].startswith("## 8. Письменное решение"), texts
+    assert texts[1].startswith("Напишите решение для продакта (не больше 1 страницы)."), texts[1]
+    assert "### Рубрика" in texts[2], texts[2]
+    assert texts[3].startswith("**Правило зачёта.**"), texts[3]
+    assert cells[idx[4]]["cell_type"] == "code" and "Сводка для решения" in texts[4], texts[4]
+    assert "<details>" in texts[5] and "<summary>Эталон решения" in texts[5], texts[5]
+    assert "Как эталон набирает 10 из 10" in texts[6], texts[6]
     whole = "\n".join(src(c) for c in cells).casefold()
     for mark in ["todo", "b07b", "наполняется"]:
         assert mark not in whole, f"служебная пометка «{mark}» в ноутбуке"
