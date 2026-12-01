@@ -488,21 +488,14 @@ def test_inv_6b_passport_unchanged_except_time(num):
 def test_inv_6c_seminar_notebook_only_first_cell_one_element(num):
     rel = f"{COURSE_DIR_NAME}/{CORPUS[num].name}/practice.ipynb"
     old = json.loads(git_show(BASE, rel))
-    new = json.loads(read(ROOT / rel))
+    new = json.loads(git_show(B08_REV, rel))
     assert len(old["cells"]) == len(new["cells"]), "число ячеек изменилось"
     src_old = old["cells"][0]["source"]
     src_new = new["cells"][0]["source"]
     assert isinstance(src_old, list) and isinstance(src_new, list), "source не список"
     assert len(src_old) == len(src_new), "число элементов source первой ячейки изменилось"
     diff = [i for i, (a, b) in enumerate(zip(src_old, src_new)) if a != b]
-    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29): у П3 канон (3 ч) снова равен значению на BASE (3 ч),
-    # поэтому отличающихся элементов 0; у П4 (BASE 2.5 ч, канон 3 ч) — ровно один.
-    base_hours = float(TIME_RE.search("".join(src_old)).group(1))
-    expected_diff = 0 if base_hours == hours_canon.HOURS[num] else 1
-    assert len(diff) == expected_diff, f"отличающихся элементов source: {len(diff)}"
-    if expected_diff == 0:
-        assert old == new, "ноутбук отличается от BASE при совпадающих часах"
-        return
+    assert len(diff) == 1, f"отличающихся элементов source: {len(diff)}"
     i = diff[0]
     assert "**Время:**" in src_old[i] and "**Время:**" in src_new[i], (src_old[i], src_new[i])
     restored = copy.deepcopy(new)
