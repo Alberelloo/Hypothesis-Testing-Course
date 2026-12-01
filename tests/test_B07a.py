@@ -398,7 +398,7 @@ def test_inv_6_plan_row_m7_and_itog():
     assert "✅" in cells[6], cells[6]
     assert "16 → 17 → П7" in text.splitlines()
     assert "| Практический блок | 7 занятий · 19 ч |" in text
-    assert "24 занятия · 66.25 ч" in text
+    assert "24 занятия · 65 ч" in text  # B10b: смена ожидаемого состояния (итого 66.25 → 65)
 
 
 def test_inv_6_notebook_header_has_3h_and_deps():
@@ -412,8 +412,9 @@ def test_inv_6_objem_literal_and_sums_equal_course_table():
     """INV-6: строка «Объём» равна суммам таблиц README курса (22 занятия, 63.25 ч; 17 лекций;
     5 семинаров; с планируемыми — 24 занятия, 66.25 ч)."""
     lines = [l for l in COURSE_README.read_text(encoding="utf-8").splitlines() if l.startswith("**Объём:**")]
-    assert lines == ["**Объём:** 22 занятия · 63.25 ч (17 лекций · 47.25 ч, 5 семинаров · 16 ч); "
-                     "с двумя планируемыми семинарами — 24 занятия · 66.25 ч."], lines
+    # B10b: смена ожидаемого состояния (08 — 3.75 → 2.5: 63.25 → 62, 47.25 → 46, 66.25 → 65)
+    assert lines == ["**Объём:** 22 занятия · 62 ч (17 лекций · 46 ч, 5 семинаров · 16 ч); "
+                     "с двумя планируемыми семинарами — 24 занятия · 65 ч."], lines
     hours = {}
     header = None
     for l in COURSE_README.read_text(encoding="utf-8").splitlines():
@@ -425,9 +426,10 @@ def test_inv_6_objem_literal_and_sums_equal_course_table():
         elif header and cells and re.fullmatch(r"\d\d|П\d", cells[0]) and "Время (ч)" in header:
             hours[cells[0]] = float(cells[header.index("Время (ч)")])
     assert len(hours) == 22, sorted(hours)
-    assert abs(sum(hours.values()) - 63.25) < 1e-9, sum(hours.values())
+    # B10b: смена ожидаемого состояния (08 — 2.5 ч: 63.25 → 62, 47.25 → 46)
+    assert abs(sum(hours.values()) - 62) < 1e-9, sum(hours.values())
     lec = [v for k, v in hours.items() if k.isdigit()]
-    assert len(lec) == 17 and abs(sum(lec) - 47.25) < 1e-9
+    assert len(lec) == 17 and abs(sum(lec) - 46) < 1e-9
     assert abs(sum(v for k, v in hours.items() if k.startswith("П")) - 16) < 1e-9
 
 

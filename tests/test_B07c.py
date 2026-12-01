@@ -271,11 +271,12 @@ def test_inv_5_hours_17_passport_course_plan_and_sums():
     plan_rows = {n: r for n, r in hours_tables(plan)}
     assert plan_rows["17"]["Время (ч)"] == "3.25", f"[{REV}] PLAN I.17: {plan_rows['17']}"
     objem = [l for l in course.splitlines() if l.startswith("**Объём:**")]
-    assert objem == ["**Объём:** 22 занятия · 63.25 ч (17 лекций · 47.25 ч, 5 семинаров · 16 ч); "
-                     "с двумя планируемыми семинарами — 24 занятия · 66.25 ч."], f"[{REV}] «Объём»: {objem}"
+    # B10b: смена ожидаемого состояния (08 — 3.75 → 2.5: 63.25 → 62, 47.25 → 46, 66.25 → 65)
+    assert objem == ["**Объём:** 22 занятия · 62 ч (17 лекций · 46 ч, 5 семинаров · 16 ч); "
+                     "с двумя планируемыми семинарами — 24 занятия · 65 ч."], f"[{REV}] «Объём»: {objem}"
     theory = [float(r["Время (ч)"]) for n, r in rows.items() if n.isdigit()]
-    assert len(theory) == 17 and abs(sum(theory) - 47.25) < 1e-9, sum(theory)
+    assert len(theory) == 17 and abs(sum(theory) - 46) < 1e-9, sum(theory)
     all_course = [float(r["Время (ч)"]) for r in rows.values()]
-    assert abs(sum(all_course) - 63.25) < 1e-9, sum(all_course)
-    assert "| Теоретический блок | 17 занятий · 47.25 ч |" in plan, f"[{REV}] PLAN «Итог» теория"
-    assert "**24 занятия · 66.25 ч**" in plan, f"[{REV}] PLAN «Итог» итого"
+    assert abs(sum(all_course) - 62) < 1e-9, sum(all_course)
+    assert "| Теоретический блок | 17 занятий · 46 ч |" in plan, f"[{REV}] PLAN «Итог» теория"
+    assert "**24 занятия · 65 ч**" in plan, f"[{REV}] PLAN «Итог» итого"
