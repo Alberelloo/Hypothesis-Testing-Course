@@ -209,8 +209,8 @@ def check_scenario(assignments, events, pre):
     k = (z(1 - ALPHA / 2) + z(POWER)) ** 2
     n_plain = k * 2 * sd ** 2 / (MDE_REL * base) ** 2
     n_cuped = n_plain * (1 - rho ** 2)
-    weeks = lambda n_g: 7 * int(np.ceil(2 * n_g / USERS_PER_DAY / 7))
-    assert weeks(n_plain) > 14 and weeks(n_cuped) <= 14, f"C3: {weeks(n_plain)=}, {weeks(n_cuped)=}"
+    days = lambda n_g: 7 * int(np.ceil(2 * n_g / USERS_PER_DAY / 7))
+    assert days(n_plain) > 14 and days(n_cuped) <= 14, f"C3: {days(n_plain)=}, {days(n_cuped)=}"
     # C4: CUPED по основной метрике
     rev = e[e["event"] == "purchase"].groupby("user_id")["amount"].sum()
     d["y"] = d["user_id"].map(rev).fillna(0.0)
@@ -229,8 +229,8 @@ def check_scenario(assignments, events, pre):
     p_harm = stats.norm.sf((pb - pa) / se_t)
     upper90 = pb - pa + z(0.95) * se_t
     assert p_harm > 0.05 and upper90 >= DELTA_NI, f"C5: {p_harm=}, {upper90=}"
-    return {"srm_exp": srm_exp, "srm_itt": srm_itt, "p_aa": p_aa, "weeks_plain": weeks(n_plain),
-            "weeks_cuped": weeks(n_cuped), "rho": rho, "cuped_lower": diff - z(0.975) * se,
+    return {"srm_exp": srm_exp, "srm_itt": srm_itt, "p_aa": p_aa, "days_plain": days(n_plain),
+            "days_cuped": days(n_cuped), "rho": rho, "cuped_lower": diff - z(0.975) * se,
             "p_harm": p_harm, "upper90_pp": 100 * upper90}
 
 
