@@ -55,6 +55,9 @@ ALLOWED_ROOT = {
     "PLAN.md", "README.md", "IMPROVEMENT-BACKLOG.md", "docs/PROGRESS.md",
     "specs/B08.md", "reports/coder-B08.md", "reports/tester-B08.md",
 }
+# Учётные файлы DoD (CLAUDE.md §6, tests/README.md): тесты и отчёты задачи B08 — разрешены (B08 INV-6a
+# ослаблен только по учёту DoD; проверка файлов курса, сайта, reviews и лекций — без изменений).
+DOD_ACCOUNTING = [r"tests/.+\.py", r"tests/README\.md", r"reports/[^/]+-B08\.md"]
 
 
 # ---------- общий парсинг ----------
@@ -238,6 +241,8 @@ def b08_commits():
 
 def commit_allowed(path):
     if path in ALLOWED_ROOT:
+        return True
+    if any(re.fullmatch(p, path) for p in DOD_ACCOUNTING):
         return True
     if re.fullmatch(r"docs/decisions/0007-.*\.md", path):
         return True
