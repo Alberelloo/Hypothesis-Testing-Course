@@ -582,8 +582,12 @@ def test_inv_6_passport_head_equals_base():
 
 
 def test_inv_6_diff_only_allowed_files():
-    """INV-6: git diff BASE REV --name-only ⊂ «Можно менять» (нет PLAN.md, tests/hours_canon.py, чужих занятий)."""
-    names = _git("diff", "--name-only", BASE, REV).splitlines()
+    """INV-6: файлы коммитов «B11:» (против родителей) ⊂ «Можно менять» (нет PLAN.md, tests/hours_canon.py, чужих занятий).
+
+    Объединение файлов коммитов задачи, а не диапазон BASE..REV: между коммитами B11 лежит отдельный
+    коммит «B10d-2:» (правка test_B10d2), он не часть B11 (конвенция tests/README.md).
+    """
+    names = sorted(set().union(*(_files_of(c) for c in COMMITS)))
     bad = [p for p in names if not any(r.match(p) for r in ALLOWED_FILE_RES)]
     assert not bad, f"файлы вне разрешённого списка: {bad}"
 
