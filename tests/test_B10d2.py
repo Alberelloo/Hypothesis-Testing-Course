@@ -364,9 +364,16 @@ def test_inv_5a_numbers_within_spec_allowlist(k):
 
 
 def test_rev_is_last_task_commit_touching_notebooks():
-    """Основа прогона: REV — последний коммит «B10d-2:», меняющий ноутбуки (после круга 2 — ee720c2)."""
-    assert REV == _NB_COMMITS[-1]
-    assert REV == COMMITS[-1], f"REV {REV[:7]} не последний коммит «B10d-2:» {COMMITS[-1][:7]}"
+    """Основа прогона: REV — последний коммит с префиксом «B10d-2:», который меняет файлы *.ipynb.
+
+    Закрывающий коммит задачи (be55d99) ноутбуки не трогает, поэтому REV — не COMMITS[-1], а
+    последний коммит из COMMITS, у которого в списке изменённых файлов есть путь, оканчивающийся на .ipynb
+    (на момент круга 2 это ee720c2, правка 07). Переопределение через env B10D2_REV проверяется отдельно.
+    """
+    ipynb_commits = [h for h in COMMITS if any(p.endswith(".ipynb") for p in _files_of(h))]
+    assert ipynb_commits, "ни один коммит «B10d-2:» не меняет *.ipynb"
+    assert REV == ipynb_commits[-1], (
+        f"REV {REV[:7]} != последний коммит «B10d-2:», меняющий *.ipynb: {ipynb_commits[-1][:7]}")
 
 
 INT_MARKERS = {"40": "CORPUS: k=40", "7": "significant=7", "300": "R=300"}
