@@ -69,3 +69,14 @@ tests/test_B10d2.py::test_inv_1_selfcheck_detects_wrong_anchor PASSED
 ## Полный лог прогона
 Файл `tests/test_B10d2.py` целиком (71 тест): `71 passed in 63.76s`.
 Полный прогон `pytest tests/ -q -m "not slow"`: `1228 passed, 2 skipped, 12 deselected in 181.90s`, код 0. Лог сохранён в `/root/Hypothesis-Testing-Course/.venv-tests/full_run.txt`.
+
+## Круг 2
+> Перенесено форманом из ответа субагента-тестера.
+
+REV = `ee720c2` (последний коммит «B10d-2:», меняющий ноутбуки).
+- Allowlist INV-5(а) читается из раздела «Разрешённые значения» спеки на REV (20 элементов, включая `2.1%`; на `522a083` — 19).
+- INV-2: токены `MCSE` и `2.1%` для 07; `test_inv_2_07_mcse_in_rev_matches_output`; самопроверка `test_inv_2_07_mcse_selfcheck_pre_circle2` — на `522a083` токенов нет.
+- Целые 40, 7, 300: `test_inv_5a_integers_match_16_outputs[...]` по маркерам `CORPUS: k=40` (ячейка `b10d-corpus`), `significant=7` (`b10d-prior`), `R=300` (`b10d-check`). Расхождение: спека называет источником только `b10d-estimate/check/prior`, а `CORPUS` — в `b10d-corpus`; тест ищет по всем выводам 16.
+- INV-1: удалённые строки 07 допускаются только как строки прежней версии `b10d2-07-tau` (`ee720c2^`); существующие ячейки — поэлементное равенство с BASE.
+- `test_rev_is_last_task_commit_touching_notebooks`.
+- `tests/test_B10d2.py` — все зелёные; `pytest tests/ -q -m "not slow"`: 1236 passed, 2 skipped, 12 deselected, rc 0.
