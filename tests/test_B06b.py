@@ -180,7 +180,9 @@ def test_inv_1_conditional(key, trigger, required):
 @pytest.mark.parametrize("key,anchor", TABLE_ROWS)
 def test_inv_1_table_row_applied(key, anchor):
     old = _nb(BASE, NB[key])
-    new = _nb(REV, NB[key])
+    # Сравнение по позициям из BASE — только в ревизии задачи TIP (0ec55cd, 106 ячеек, позиции совпадают с BASE).
+    # На HEAD после B10c ноутбук 13 короче (106 → 74), позиции сдвинуты: позиция 101 не существует. Поэтому HEAD → TIP.
+    new = _nb(TIP if REV == "HEAD" else REV, NB[key])
     # Число ячеек здесь не проверяем: на HEAD оно законно меняется последующими задачами (B07c дописал
     # 4 ячейки в конец 17). Точное равенство числа ячеек — по коммитам задачи против родителей
     # (test_inv_1_commits_keep_cell_count_vs_parent).
