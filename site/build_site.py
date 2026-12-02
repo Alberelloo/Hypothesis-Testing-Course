@@ -134,6 +134,15 @@ def solution_to_details(source):
     return f'<details>\n<summary>Решение (нажмите, чтобы раскрыть)</summary>\n\n```python\n{code}\n```\n\n</details>'
 
 
+def hidden_code_to_details(source):
+    """Код свёрнутой ячейки (тег hide-input) — в <details>; сама ячейка остаётся ради вывода (ADR 0014 D4)."""
+    lines = source.split('\n')
+    if lines and lines[0].lstrip().startswith('# @title'):
+        lines = lines[1:]
+    code = '\n'.join(lines).strip('\n')
+    return f'<details>\n<summary>Код графика (нажмите, чтобы раскрыть)</summary>\n\n```python\n{code}\n```\n\n</details>'
+
+
 def build_lesson(lesson, rewrite):
     nb = json.loads(read(lesson.notebook))
     nb['metadata'].pop('widgets', None)
@@ -161,6 +170,8 @@ def build_lesson(lesson, rewrite):
     for cell in cells:
         if cell['cell_type'] == 'code' and 'solution' in cell['metadata'].get('tags', []):
             cell = md_cell(solution_to_details(''.join(cell['source'])), 0)
+        elif cell['cell_type'] == 'code' and 'hide-input' in cell['metadata'].get('tags', []):
+            new_cells.append(md_cell(hidden_code_to_details(''.join(cell['source'])), 0))
         new_cells.append(cell)
     own_sources = any(c['cell_type'] == 'markdown' and ''.join(c['source']).lstrip().startswith('## Источники') for c in cells)
     if 'Источники' in sections and not own_sources:
@@ -269,6 +280,9 @@ plugins:
       include_source: false
       ignore_h1_titles: true
       execute: false
+      remove_tag_config:
+        remove_input_tags:
+          - hide-input
 nav:
 ''' + '\n'.join(nav) + '\n'
     write(OUT / 'mkdocs.yml', config)
