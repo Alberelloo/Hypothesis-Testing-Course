@@ -34,3 +34,4 @@
 5. [Sequential Experimentation in Clinical Trials](https://www.amazon.com/Sequential-Experimentation-Clinical-Trials-Statistics/dp/1461461138)
 6. [Wallis A. The Statistical Research Group, 1942–1945](https://doi.org/10.1080/01621459.1980.10477469)
 7. [Howard S. et al. Time-uniform, nonparametric, nonasymptotic confidence sequences](https://arxiv.org/abs/1810.08240)
+8. Jennison C., Turnbull B. W. Group Sequential Methods with Applications to Clinical Trials. Chapman & Hall/CRC, 2000 (гл. 8 — оценивание после остановки, гл. 9 — повторные доверительные интервалы)
