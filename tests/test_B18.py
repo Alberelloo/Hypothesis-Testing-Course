@@ -520,8 +520,12 @@ def test_inv_5_d_no_rb_words_in_new_texts():
 
 
 def test_inv_5_e_detectors_b01_b03_b04_pass_on_worktree():
-    """Precondition: рабочее дерево содержит P3 на REV. Затем B01, B03, B04 с -m «not slow»."""
-    assert (ROOT / P3_NB).read_bytes() == _bytes(REV, P3_NB), "рабочее дерево: P3 ≠ REV (precondition INV-5e)"
+    """Precondition: рабочее дерево содержит P3 на REV или его потомка, где обе ячейки B18 на месте
+    (последующие задачи вправе менять П3, например Q02 — обозначение θ → κ). Затем B01, B03, B04 с -m «not slow»."""
+    wt = json.loads((ROOT / P3_NB).read_text(encoding="utf-8"))
+    if (ROOT / P3_NB).read_bytes() != _bytes(REV, P3_NB):
+        ids = [c.get("id") for c in wt["cells"]]
+        assert all(i in ids for i in NEW_IDS), "рабочее дерево: P3 ≠ REV и ячеек B18 нет (precondition INV-5e)"
     r = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
          "tests/test_B01.py", "tests/test_B03.py", "tests/test_B04.py", "-m", "not slow"],
