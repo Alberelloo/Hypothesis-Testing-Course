@@ -5,6 +5,7 @@ INV-1…INV-6 из specs/B17-site.md.
 - Коммиты задачи — тема начинается с «B17-site:». BASE = родитель первого из них, REV = последний
   (env B17SITE_REV переопределяет). Файлы задачи — объединение файлов коммитов против их родителей.
 - Корпус плейбуков — рабочее дерево ROOT: все `[12]. */<занятие>/playbook/*.md` (без подпапок).
+  INV-1…INV-3: источники корпуса — рабочее дерево (B17b), как и сборка сайта; из REV — ADR, PROGRESS, INV-4.
   Непустота и наличие 1.17 проверяются на корпусе, а не по захардкоженному занятию.
 - Сайт: фикстура `site` один раз запускает `python -I site/build_site.py` в ROOT (код 0) и читает
   `site_build/`. Env B17SITE_BUILT=<папка> — читать уже собранный сайт вместо сборки; нужно только
@@ -156,7 +157,7 @@ def test_inv_1_page_exists(site, e):
 @pytest.mark.parametrize("e", CORPUS, ids=PAGE_IDS)
 def test_inv_1_text_equals_source_except_links(site, e):
     """INV-1: после замены всех `](…)` на `]()` текст страницы равен тексту источника (REV)."""
-    src = ANY_LINK.sub("]()", _rev_text(e["src"]))
+    src = ANY_LINK.sub("]()", _read(ROOT / e["src"]))
     page = ANY_LINK.sub("]()", _read(site / "docs" / e["page"]))
     assert src == page, "тексты различаются вне ссылок"
 
@@ -170,7 +171,7 @@ def test_inv_1_nav_block_directly_after_lesson(site, lid):
     idx = [i for i, ln in enumerate(lines) if ln.rstrip().endswith(": " + page)]
     assert len(idx) == 1, f"строк занятия {page}: {len(idx)}"
     i = idx[0]
-    expected = [f'    - "{lid} · {_h1(_rev_text(e["src"]))}": {e["page"]}' for e in entries]
+    expected = [f'    - "{lid} · {_h1(_read(ROOT / e["src"]))}": {e["page"]}' for e in entries]
     assert lines[i + 1:i + 1 + len(expected)] == expected, "блок nav после занятия не совпадает"
     nxt = lines[i + 1 + len(expected)] if i + 1 + len(expected) < len(lines) else ""
     assert "-playbook/" not in nxt, f"строка после блока — тоже плейбук: {nxt!r}"
@@ -238,7 +239,7 @@ def test_inv_2_links_cover_referenced_playbook_pages(site, lid):
     Для 1.17 — оба файла плейбука."""
     entries = LESSON_ENTRIES[lid]
     page = entries[0]["lesson_page"]
-    src_md = "\n".join(_md_cells(_rev_text(entries[0]["nb"])))
+    src_md = "\n".join(_md_cells(_read(ROOT / entries[0]["nb"])))
     refs = set(re.findall(r"\]\(playbook/([^)\s#]+)", src_md))
     targets = {_resolve_url(site, page, t) for t in LINK.findall(_page_md(site, page)) if _is_rel(t)} - {None}
     need = {f"course-{entries[0]['course']}/{entries[0]['slug']}-playbook/{f}" for f in refs}
@@ -255,8 +256,8 @@ def test_inv_2_count_equals_source_notebook(site, lid):
     README занятия тоже проверяется: INV-2 считает только ноутбук, поэтому в README ссылок быть не должно."""
     entries = LESSON_ENTRIES[lid]
     page = entries[0]["lesson_page"]
-    nb_refs = len(re.findall(r"\]\(playbook/", "\n".join(_md_cells(_rev_text(entries[0]["nb"])))))
-    readme_refs = len(re.findall(r"\]\(playbook/", _rev_text(entries[0]["readme"])))
+    nb_refs = len(re.findall(r"\]\(playbook/", "\n".join(_md_cells(_read(ROOT / entries[0]["nb"])))))
+    readme_refs = len(re.findall(r"\]\(playbook/", _read(ROOT / entries[0]["readme"])))
     page_refs = sum("-playbook/" in t for t in LINK.findall(_page_md(site, page)))
     assert readme_refs == 0, "в README появились ссылки на playbook/: счёт INV-2 нужно пересмотреть"
     assert page_refs == nb_refs, f"на странице {page_refs}, в ноутбуке {nb_refs}"
@@ -281,7 +282,7 @@ def test_inv_3_relative_links_resolve(site, e):
 @pytest.mark.parametrize("e", CORPUS, ids=PAGE_IDS)
 def test_inv_3_ipynb_and_index_links_not_lost(site, e):
     """INV-3: число ссылок на *.ipynb и index.md на странице равно числу D3-ссылок в источнике."""
-    src = _rev_text(e["src"])
+    src = _read(ROOT / e["src"])
     d3_src = len(re.findall(r"\]\(" + re.escape(D3) + r"[^)\s]*\)", src))
     page = _read(site / "docs" / e["page"])
     to_site = sum(1 for t in LINK.findall(page) if _is_rel(t) and re.search(r"(\.ipynb|index\.md)$", t.split("#")[0]))
