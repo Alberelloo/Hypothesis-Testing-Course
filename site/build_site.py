@@ -7,6 +7,7 @@
 
 Структура репозитория: два курса (`1. …`, `2. …`), внутри каждого — плоский список занятий.
 Папка занятия содержит `lecture.ipynb` (лекция) или `practice.ipynb` (семинар) и `README.md`.
+Файлы `playbook/*.md` занятия публикуются страницами `course-N/<slug>-playbook/` (ADR 0015 D1).
 Ничего в репозитории скрипт не меняет: ноутбуки копируются и обрабатываются в `site_build/docs`.
 """
 import json
@@ -47,6 +48,8 @@ class Lesson:
         self.readme = folder / 'README.md'
         self.rel = folder.relative_to(ROOT).as_posix()
         self.page = f'course-{course_no}/{self.slug}.ipynb'
+        self.playbook = sorted((folder / 'playbook').glob('*.md'))
+        self.playbook_dir = f'course-{course_no}/{self.slug}-playbook'
         title_line = read(self.readme).split('\n')[0] if self.readme.exists() else ''
         self.title = re.sub(r'^#\s*(?:\d+\.|П\d+\.)\s*', '', title_line) or folder.name.split('. ', 1)[-1]
 
@@ -143,6 +146,29 @@ def hidden_code_to_details(source):
     return f'<details>\n<summary>Код графика (нажмите, чтобы раскрыть)</summary>\n\n```python\n{code}\n```\n\n</details>'
 
 
+def playbook_page(lesson, path):
+    return f'{lesson.playbook_dir}/{path.name}'
+
+
+def playbook_links(lesson):
+    """Заменяет ссылки `playbook/<файл>.md` на ссылки на страницы плейбука, якорь сохраняется (ADR 0015 D1)."""
+    names = {p.name for p in lesson.playbook}
+
+    def one(m):
+        if m.group(1) not in names:
+            return m.group(0)
+        target = page_link(lesson.page, f'{lesson.playbook_dir}/{m.group(1)}')
+        return f']({target}{m.group(2) or ""})'
+
+    return lambda text: re.sub(r'\]\(playbook/([^)\s#]+\.md)(#[^)\s]*)?\)', one, text) if lesson.playbook else text
+
+
+def build_playbook(lesson, by_path, modules):
+    for path in lesson.playbook:
+        page = playbook_page(lesson, path)
+        write(DOCS / page, make_link_rewriter(by_path, modules, page)(read(path)))
+
+
 def build_lesson(lesson, rewrite):
     nb = json.loads(read(lesson.notebook))
     nb['metadata'].pop('widgets', None)
@@ -166,6 +192,7 @@ def build_lesson(lesson, rewrite):
         for name in ('Обзор', 'Цели занятия'):
             if name in sections:
                 header.append(f'## {name}\n\n{sections[name]}')
+    pb_links = playbook_links(lesson)
     new_cells = [md_cell('\n\n'.join(header), 0)]
     for cell in cells:
         if cell['cell_type'] == 'code' and 'solution' in cell['metadata'].get('tags', []):
@@ -180,7 +207,7 @@ def build_lesson(lesson, rewrite):
         cell['id'] = f'cell{index:03d}'
         if cell['cell_type'] == 'markdown':
             text = re.sub(r'\s*·\s*\*\*Статус:\*\*[^\n]*', '', ''.join(cell['source']))  # статусы нужны в репозитории, на сайте их нет
-            cell['source'] = rewrite(text).splitlines(True) or ['']
+            cell['source'] = pb_links(rewrite(text)).splitlines(True) or ['']
     nb['cells'] = new_cells
     out = DOCS / lesson.page
     write(out, json.dumps(nb, ensure_ascii=False, indent=1))
@@ -220,6 +247,7 @@ def build_pages(modules):
         write(DOCS / page, text)
         for lesson in lessons:
             build_lesson(lesson, make_link_rewriter(by_path, modules, lesson.page))
+            build_playbook(lesson, by_path, modules)
 
 
 def build_config(modules):
@@ -229,6 +257,9 @@ def build_config(modules):
         nav.append(f'    - Обзор курса: course-{course_no}/index.md')
         for l in lessons:
             nav.append(f'    - "{l.id}. {l.title.replace(chr(34), chr(39))}": {l.page}')
+            for path in l.playbook:
+                h1 = read(path).split('\n')[0].removeprefix('# ').replace('"', "'")
+                nav.append(f'    - "{l.id} · {h1}": {playbook_page(l, path)}')
     config = f'''site_name: Hypothesis Testing Course
 site_description: Два курса — дизайн и анализ экспериментов, причинно-следственный анализ
 site_url: {SITE_URL}
@@ -296,6 +327,7 @@ def main():
     shutil.copy(ROOT / 'site' / 'extra.css', DOCS / 'extra.css')
     build_config(modules)
     print('lessons:', sum(len(l) for _, _, l in modules))
+    print('playbook pages:', sum(len(l.playbook) for _, _, ls in modules for l in ls))
 
 
 if __name__ == '__main__':
