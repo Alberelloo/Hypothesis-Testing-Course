@@ -193,6 +193,25 @@ def _resolve(page, target):
     return posixpath.normpath(posixpath.dirname(page) + "/" + unquote(target.split("#")[0]))
 
 
+def _page_url(page):
+    """R1 (ADR 0016): URL каталога страницы-ноутбука: course-1/l17.ipynb -> course-1/l17/."""
+    return re.sub(r"\.ipynb$", "", page) + "/"
+
+
+def _resolve_url(site, page, target):
+    """R1 (ADR 0016): ссылка со страницы-ноутбука разрешается от page_url(page), а не от папки файла.
+    Возвращает путь существующего файла в docs (<t>.md, <t>.ipynb или <t>/index.md; корень — index.md)
+    или None, если ни один не существует. Форма `l17-playbook/x.md` от страницы `course-1/l17/` не разрешается."""
+    t = posixpath.normpath(posixpath.join(_page_url(page), unquote(target.split("#")[0])))
+    if t.startswith(".."):
+        return None
+    for cand in (f"{t}.md", f"{t}.ipynb", posixpath.join(t, "index.md")):
+        cand = posixpath.normpath(cand)
+        if (site / "docs" / cand).is_file():
+            return cand
+    return None
+
+
 def _is_rel(t):
     return not t.startswith(("http", "#", "mailto:"))
 
@@ -209,8 +228,8 @@ def test_inv_2_relative_playbook_links_resolve(site, lid):
     """INV-2: каждая относительная ссылка с `-playbook/` на странице занятия ведёт в существующий файл."""
     page = LESSON_ENTRIES[lid][0]["lesson_page"]
     targets = [t for t in LINK.findall(_page_md(site, page)) if _is_rel(t) and "-playbook/" in t]
-    bad = [t for t in targets if not (site / "docs" / _resolve(page, t)).is_file()]
-    assert not bad, f"не разрешаются: {bad}"
+    bad = [t for t in targets if _resolve_url(site, page, t) is None]
+    assert not bad, f"не разрешаются по R1: {bad}"
 
 
 @pytest.mark.parametrize("lid", LESSON_IDS)
@@ -221,7 +240,7 @@ def test_inv_2_links_cover_referenced_playbook_pages(site, lid):
     page = entries[0]["lesson_page"]
     src_md = "\n".join(_md_cells(_rev_text(entries[0]["nb"])))
     refs = set(re.findall(r"\]\(playbook/([^)\s#]+)", src_md))
-    targets = {_resolve(page, t) for t in LINK.findall(_page_md(site, page)) if _is_rel(t)}
+    targets = {_resolve_url(site, page, t) for t in LINK.findall(_page_md(site, page)) if _is_rel(t)} - {None}
     need = {f"course-{entries[0]['course']}/{entries[0]['slug']}-playbook/{f}" for f in refs}
     missing = need - targets
     assert not missing, f"не покрыты ссылками: {sorted(missing)}"
