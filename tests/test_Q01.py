@@ -309,7 +309,8 @@ def test_qinv_a_hours_and_passports_untouched():
     """Q-INV-A: hours_canon, PLAN.md, README курсов и паспорт 16 (строки до раздела «Дополнительные материалы»)
     не меняются коммитами Q01."""
     untouched = ["tests/hours_canon.py", "PLAN.md"]
-    touched = sorted(f for f in TASK_FILES if f in untouched or f.endswith("/README.md") and f != README16)
+    touched = sorted(f for f in TASK_FILES if f in untouched
+                     or f.endswith("/README.md") and f != README16 and not f.startswith("tests/"))
     assert touched == [], f"затронуты часы/паспорта: {touched}"
     head_r, _, _ = _readme_split(_text(REV, README16))
     head_b, _, _ = _readme_split(_text(BASE, README16))
