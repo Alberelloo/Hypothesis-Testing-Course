@@ -15,6 +15,8 @@ C1 = ROOT / "1. Дизайн и анализ экспериментов"
 LESSON_RE = re.compile(r"^(\d{2}|П\d+)\. ")
 # Зарезервированные номера семинаров (ADR 0004, «Планируемые места»; ADR 0008 — П7 создан).
 RESERVED_SEMINARS = {"П5", "П6"}
+# Справочные папки курса, которые не являются занятиями (ADR 0017: банк разминок `bank/`).
+NON_LESSON_DIRS = {"bank"}
 
 
 def _subdirs(path):
@@ -42,7 +44,7 @@ def test_meta_1_structure_numbering():
     """META-1: подпапки C1 соответствуют LESSON_RE; номера лекций 01..T без пробелов и
     повторов; номера семинаров П1..ПP без повторов."""
     all_dirs = _subdirs(C1)
-    bad = [d.name for d in all_dirs if not LESSON_RE.match(d.name)]
+    bad = [d.name for d in all_dirs if not LESSON_RE.match(d.name) and d.name not in NON_LESSON_DIRS]
     assert not bad, f"подпапки не по формату NN./ПN.: {bad}"
 
     prefixes = [_prefix(d) for d in LESSONS]

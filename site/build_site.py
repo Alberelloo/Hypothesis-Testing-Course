@@ -127,12 +127,22 @@ def repo_file_links(base_dir, published):
     return lambda text: re.sub(r'(?<!!)(\[[^\]]*\]\()([^)\s#]+)(#[^)\s]*)?\)', one, text)
 
 
+def bank_files(course_dir):
+    """Банк разминок `bank/*.md` курса (ADR 0017): `index.md` первым, остальные по имени; нет папки — []."""
+    bank = course_dir / 'bank'
+    if not bank.is_dir():
+        return []
+    files = sorted(p for p in bank.glob('*.md') if p.is_file())
+    return sorted(files, key=lambda p: (p.name != 'index.md', p.name))
+
+
 def published_files(modules):
     files = set()
-    for _, _, lessons in modules:
+    for _, course_dir, lessons in modules:
         for lesson in lessons:
             files.add(lesson.notebook.resolve())
             files.update(p.resolve() for p in lesson.playbook)
+        files.update(p.resolve() for p in bank_files(course_dir))
     return files
 
 
@@ -296,6 +306,10 @@ def build_pages(modules):
         text = read(course_dir / 'README.md')
         text = make_link_rewriter(by_path, modules, page)(text)
         write(DOCS / page, text)
+        r3_bank = repo_file_links(course_dir / 'bank', published)
+        for path in bank_files(course_dir):
+            bank_page = f'course-{course_no}/bank/{path.name}'
+            write(DOCS / bank_page, r3_bank(make_link_rewriter(by_path, modules, bank_page)(read(path))))
         for lesson in lessons:
             build_lesson(lesson, make_link_rewriter(by_path, modules, lesson.page), repo_file_links(lesson.folder, published))
             build_playbook(lesson, by_path, modules)
@@ -306,6 +320,9 @@ def build_config(modules):
     for course_no, course_dir, lessons in modules:
         nav.append(f'  - "Курс {course_no}. {COURSE_NAMES[course_no]}":')
         nav.append(f'    - Обзор курса: course-{course_no}/index.md')
+        for path in bank_files(course_dir):
+            h1 = read(path).split('\n')[0].removeprefix('# ').replace('"', "'")
+            nav.append(f'    - "Разминки · {h1}": course-{course_no}/bank/{path.name}')
         for l in lessons:
             nav.append(f'    - "{l.id}. {l.title.replace(chr(34), chr(39))}": {l.page}')
             for path in l.playbook:
@@ -379,6 +396,7 @@ def main():
     build_config(modules)
     print('lessons:', sum(len(l) for _, _, l in modules))
     print('playbook pages:', sum(len(l.playbook) for _, _, ls in modules for l in ls))
+    print('bank pages:', sum(len(bank_files(d)) for _, d, _ in modules))
 
 
 if __name__ == '__main__':
