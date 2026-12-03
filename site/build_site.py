@@ -8,6 +8,9 @@
 Структура репозитория: два курса (`1. …`, `2. …`), внутри каждого — плоский список занятий.
 Папка занятия содержит `lecture.ipynb` (лекция) или `practice.ipynb` (семинар) и `README.md`.
 Файлы `playbook/*.md` занятия публикуются страницами `course-N/<slug>-playbook/` (ADR 0015 D1).
+Схема внутренних ссылок (R1-R3, ADR 0016): со страниц-ноутбуков ссылки пишутся URL-ами каталогов
+(`../l04/`), с md-страниц остаются файловыми (`l04.ipynb`), ссылки на неопубликованные файлы
+репозитория ведут на GitHub blob.
 Ничего в репозитории скрипт не меняет: ноутбуки копируются и обрабатываются в `site_build/docs`.
 """
 import json
@@ -80,11 +83,57 @@ def collect():
     return courses
 
 
+def page_url(page):
+    """URL страницы сайта относительно корня при use_directory_urls: course-1/l17.ipynb -> course-1/l17/."""
+    if page == 'index.md':
+        return ''
+    if page.endswith('/index.md'):
+        return page[:-len('index.md')]
+    return re.sub(r'\.(ipynb|md)$', '', page) + '/'
+
+
 def page_link(from_page, to_page):
-    """Относительная ссылка между страницами сайта (пути вида course-1/l01.ipynb)."""
-    from_dir = Path(from_page).parent
+    """Ссылка между страницами сайта (пути вида course-1/l01.ipynb).
+
+    R1: со страницы-ноутбука - URL каталога относительно URL страницы (mkdocs-jupyter ссылки не переписывает).
+    R2: с md-страницы - файловая форма, её переписывает и проверяет mkdocs.
+    """
     import os
+    if from_page.endswith('.ipynb'):
+        rel = os.path.relpath(page_url(to_page) or '.', page_url(from_page) or '.').replace('\\', '/')
+        return './' if rel == '.' else rel + '/'
+    from_dir = Path(from_page).parent
     return os.path.relpath(to_page, from_dir).replace('\\', '/')
+
+
+def repo_file_links(base_dir, published):
+    """R3: ссылки `[текст](X)` на существующие неопубликованные файлы репозитория -> GitHub blob.
+
+    Картинки (`![](...)`), абсолютные URL, якоря и каталоги не трогаются.
+    """
+    def one(m):
+        raw = m.group(2)
+        if re.match(r'^[A-Za-z][A-Za-z0-9+.-]*:', raw) or raw.startswith(('#', '<')):
+            return m.group(0)
+        target = (base_dir / unquote(raw)).resolve()
+        try:
+            rel = target.relative_to(ROOT)
+        except ValueError:
+            return m.group(0)
+        if not target.is_file() or target in published:
+            return m.group(0)
+        return f'{m.group(1)}{GITHUB_BLOB}{quote(rel.as_posix())}{m.group(3) or ""})'
+
+    return lambda text: re.sub(r'(?<!!)(\[[^\]]*\]\()([^)\s#]+)(#[^)\s]*)?\)', one, text)
+
+
+def published_files(modules):
+    files = set()
+    for _, _, lessons in modules:
+        for lesson in lessons:
+            files.add(lesson.notebook.resolve())
+            files.update(p.resolve() for p in lesson.playbook)
+    return files
 
 
 def make_link_rewriter(lessons_by_path, modules, from_page):
@@ -164,12 +213,13 @@ def playbook_links(lesson):
 
 
 def build_playbook(lesson, by_path, modules):
+    r3 = repo_file_links(lesson.folder / 'playbook', published_files(modules))
     for path in lesson.playbook:
         page = playbook_page(lesson, path)
-        write(DOCS / page, make_link_rewriter(by_path, modules, page)(read(path)))
+        write(DOCS / page, r3(make_link_rewriter(by_path, modules, page)(read(path))))
 
 
-def build_lesson(lesson, rewrite):
+def build_lesson(lesson, rewrite, r3):
     nb = json.loads(read(lesson.notebook))
     nb['metadata'].pop('widgets', None)
     cells = nb['cells']
@@ -207,7 +257,7 @@ def build_lesson(lesson, rewrite):
         cell['id'] = f'cell{index:03d}'
         if cell['cell_type'] == 'markdown':
             text = re.sub(r'\s*·\s*\*\*Статус:\*\*[^\n]*', '', ''.join(cell['source']))  # статусы нужны в репозитории, на сайте их нет
-            cell['source'] = pb_links(rewrite(text)).splitlines(True) or ['']
+            cell['source'] = r3(pb_links(rewrite(text))).splitlines(True) or ['']
     nb['cells'] = new_cells
     out = DOCS / lesson.page
     write(out, json.dumps(nb, ensure_ascii=False, indent=1))
@@ -232,6 +282,7 @@ def fix_anchors(text):
 def build_pages(modules):
     by_path = {lesson.rel: lesson for _, _, lessons in modules for lesson in lessons}
     by_id = {lesson.id: lesson for lesson in by_path.values()}
+    published = published_files(modules)
     # главная
     rewrite = make_link_rewriter(by_path, modules, 'index.md')
     index = read(ROOT / 'README.md')
@@ -246,7 +297,7 @@ def build_pages(modules):
         text = make_link_rewriter(by_path, modules, page)(text)
         write(DOCS / page, text)
         for lesson in lessons:
-            build_lesson(lesson, make_link_rewriter(by_path, modules, lesson.page))
+            build_lesson(lesson, make_link_rewriter(by_path, modules, lesson.page), repo_file_links(lesson.folder, published))
             build_playbook(lesson, by_path, modules)
 
 
