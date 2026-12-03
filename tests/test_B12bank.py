@@ -608,7 +608,7 @@ def test_inv_6_nested_not_slow_suite_without_this_file_exit_0():
 
 def test_inv_6_task_files_within_allowed_list():
     """INV-6: файлы коммитов «B12-bank:» (против родителей) ⊂ список спеки + два явных исключения
-    (tests/test_meta_structure.py — правка META-1 из отчёта кодера; reports/coder-B12-bank.md — отчёт)."""
+    (tests/test_meta_structure.py — правка META-1 из отчёта кодера; reports/{coder,tester,reviewer}-B12-bank.md — отчёты ролей пайплайна)."""
     def allowed(f):
         if f.startswith(BANK + "/") and "/" not in f[len(BANK) + 1:] and f.endswith(".md"):
             return True
@@ -616,7 +616,8 @@ def test_inv_6_task_files_within_allowed_list():
             return True
         return f in {f"{C1}/README.md", "site/build_site.py", "tests/test_B12bank.py", "tests/README.md",
                      "docs/PROGRESS.md", "IMPROVEMENT-BACKLOG.md", "specs/B12-bank.md",
-                     "tests/test_meta_structure.py", "reports/coder-B12-bank.md"}
+                     "tests/test_meta_structure.py", "reports/coder-B12-bank.md",
+                     "reports/tester-B12-bank.md", "reports/reviewer-B12-bank.md"}
     bad = sorted(f for f in TASK_FILES if not allowed(f))
     assert not bad, f"файлы вне белого списка: {bad}"
 
