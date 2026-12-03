@@ -575,10 +575,13 @@ def test_inv_5_build_exit_zero_and_pages_exist(site_build):
 
 
 def test_inv_5_nav_playbook_lines(site_build):
-    """INV-5: строки nav с «-playbook/» в mkdocs.yml — 4 (lifecycle, design-doc, srm-runbook, gray-result-protocol)."""
+    """INV-5: строки nav с «-playbook/» в mkdocs.yml — по числу файлов */playbook/*.md обоих курсов (≥ 4; правка
+    B17c: было ровно 4); строки srm-runbook и gray-result-protocol на месте."""
     lines = (site_build / "mkdocs.yml").read_text(encoding="utf-8").splitlines()
     pb = [ln for ln in lines if "-playbook/" in ln]
-    assert len(pb) == 4, f"строк nav с -playbook/: {len(pb)}: {pb}"
+    n_files = len(list(ROOT.glob("[12].*/*/playbook/*.md")))
+    assert n_files >= 4, f"файлов */playbook/*.md: {n_files}"
+    assert len(pb) == n_files, f"строк nav с -playbook/: {len(pb)}, файлов playbook: {n_files}: {pb}"
     for name in ["srm-runbook.md", "gray-result-protocol.md"]:
         assert any(ln.rstrip().endswith(f"l17-playbook/{name}") for ln in pb), f"нет строки nav для {name}"
 

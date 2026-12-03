@@ -264,12 +264,22 @@ def test_inv_3_links_to_04_in_02_08_P2_P4():
 
 
 def test_inv_3_05_no_pm3_and_template_non_inferiority():
-    """INV-3: в 05 нет «±3%»; ячейка шаблона (5f10f37ab490) содержит non-inferiority."""
+    """INV-3: в 05 нет «±3%»; ячейка шаблона (5f10f37ab490) содержит non-inferiority. Если ячейка перенесена
+    (B17c) — раздел «## Метрики» design-doc-template.md содержит non-inferiority, а в 05 нет ячеек с
+    «guardrail»/«Барьерн» без non-inferiority."""
     nb = _nb(NB05)
     all_text = "\n".join(_src(c) for c in nb["cells"])
     assert "±3%" not in all_text, "в 05 осталось «±3%»"
-    cell = _find_cell(nb["cells"], "5f10f37ab490")
-    assert "non-inferiority" in _src(cell), "в ячейке шаблона 05 нет non-inferiority"
+    cells = [c for c in nb["cells"] if _cid(c) == "5f10f37ab490"]
+    if cells:
+        assert "non-inferiority" in _src(cells[0]), "в ячейке шаблона 05 нет non-inferiority"
+        return
+    tpl = (C1 / "17. AB тесты в компаниях" / "playbook" / "design-doc-template.md").read_text(encoding="utf-8")
+    m = re.search(r"(?ms)^## Метрики\s*$(.*?)(?=^## |\Z)", tpl)
+    assert m and "non-inferiority" in m.group(1), "в разделе «Метрики» шаблона дизайн-документа нет non-inferiority"
+    bad = [_cid(c) for c in nb["cells"]
+           if re.search(r"(?i)guardrail|барьерн", _src(c)) and "non-inferiority" not in _src(c)]
+    assert not bad, f"в 05 ячейки с guardrail/«Барьерн» без non-inferiority: {bad}"
 
 
 def test_inv_3_02_guardrail_row_is_non_inferiority():
