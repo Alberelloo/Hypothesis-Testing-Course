@@ -145,22 +145,37 @@ def test_inv_1_commit_keeps_existing_cells_byte_identical(commit):
     assert top_old == top_new, f"метаданные ноутбука изменены коммитом {commit}"
 
 
-def test_inv_1_head_prefix_matches_parent_and_block_order():
-    """INV-1 (состояние REV): первые N ячеек совпадают с родителем по cell_type и source; сразу за
-    ними — вводная (## Эксперимент-ревью), дизайн-док, разбор в <details>, итог ревью."""
-    old = nb_cells(PARENT)
-    cur = nb_cells(REV)
+BREAK_ID = "b15-session-break"  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
+
+
+def is_session_break(c):  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
+    return c.get("id") == BREAK_ID or c.get("metadata", {}).get("id") == BREAK_ID
+
+
+def check_head_prefix(old, cur, rev):  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
+    """Тело INV-1 состояния: ячейка разреза (не больше одной, markdown) исключается из cur до сравнения."""
+    breaks = [c for c in cur if is_session_break(c)]  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
+    assert len(breaks) <= 1, f"[{rev}] ячеек разреза: {len(breaks)}"  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
+    assert all(c["cell_type"] == "markdown" for c in breaks), f"[{rev}] ячейка разреза не markdown"  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
+    cur = [c for c in cur if not is_session_break(c)]  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
     n = len(old)
-    assert len(cur) >= n, f"[{REV}] ячеек {len(cur)} < {n}"
+    assert len(cur) >= n, f"[{rev}] ячеек {len(cur)} < {n}"
     for i in range(n):
-        assert cur[i]["cell_type"] == old[i]["cell_type"], f"[{REV}] тип ячейки {i}"
-        assert csrc(cur[i]) == csrc(old[i]), f"[{REV}] источник ячейки {i} изменён"
+        assert cur[i]["cell_type"] == old[i]["cell_type"], f"[{rev}] тип ячейки {i}"
+        assert csrc(cur[i]) == csrc(old[i]), f"[{rev}] источник ячейки {i} изменён"
     s = block_start(cur)
-    assert s == n, f"[{REV}] блок ревью начинается с ячейки {s}, ожидалось {n} (сразу после существующих)"
+    assert s == n, f"[{rev}] блок ревью начинается с ячейки {s}, ожидалось {n} (сразу после существующих)"
     assert cur[s]["cell_type"] == "markdown"
     assert "### Дизайн-документ" in csrc(cur[s + 1]), "ячейка n+1 — не дизайн-док"
     assert "<details>" in csrc(cur[s + 2]), "ячейка n+2 — не разбор в <details>"
     assert "### Итог ревью" in csrc(cur[s + 3]), "ячейка n+3 — не итог ревью"
+
+
+def test_inv_1_head_prefix_matches_parent_and_block_order():
+    """INV-1 (состояние REV): первые N ячеек совпадают с родителем по cell_type и source; сразу за
+    ними — вводная (## Эксперимент-ревью), дизайн-док, разбор в <details>, итог ревью.
+    Ячейка разреза b15-session-break (Q13) исключается из сравнения."""
+    check_head_prefix(nb_cells(PARENT), nb_cells(REV), REV)  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
 
 
 # ---------- INV-2 (структурный): подзаголовки дока и таблица разбора из 6 строк ----------

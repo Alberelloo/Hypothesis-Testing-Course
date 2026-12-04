@@ -25,3 +25,8 @@
 ## Не покрыто / замечания
 - `tests/test_Q13.py` и строка в `tests/README.md` — зона тестера, не создавались.
 - Эксперимент-ревью ≈ 30 мин не измерено; доля source — прокси.
+
+## Ревизия 2 спеки: test_B07c, сверка префикса
+- `tests/test_B07c.py`: добавлены `BREAK_ID`, `is_session_break(c)` и `check_head_prefix(old, cur, rev)`. Тело `test_inv_1_head_prefix_matches_parent_and_block_order` вынесено в неё. Перед сравнением проверяется, что ячеек разреза не больше одной и она markdown, затем она исключается из `cur`. Остальные проверки (`len`, `cell_type`, `csrc`, `block_start == n`, ячейки `s+1…s+3`) прежние, считаются по отфильтрованному списку. Тест вызывает `check_head_prefix(nb_cells(PARENT), nb_cells(REV), REV)`. `CELLS_BEFORE` и `test_inv_1_commit_keeps_existing_cells_byte_identical` не тронуты.
+- Проверка риска `b17-task`: на `5a1bf4b^` в ноутбуке 17 62 ячейки (индексы 0–61) и ячейки `b17-task` нет, то есть она лежит за префиксом; стоп не требовался.
+- Проверки: `test_B07c.py` + пять тестов INV-7 поимённо (`test_B17a::test_inv_3_b07c_green_on_head`, `test_B17b::test_inv_3_b07c_green_on_head`, `test_B17b::test_inv_5_regression_suites_green`, `test_Q07::test_inv_4_regression_files_not_slow_pass`) — 20 passed (лог `q13/t3.log`, 13 мин из-за вложенных прогонов). `test_B29/B08/B07a/B02/B15a/Q09/B05/B10d2/B11` `-m "not slow"` — 672 passed (`t4.log`). `python3 site/build_site.py` — rc 0.
