@@ -424,14 +424,14 @@ def test_inv_3_constant_stub_rejected(tmp_path):
 CHILD_EXEC = r"""
 import json, sys
 import nbformat
-from nbclient import NotebookClient
+sys.path.insert(0, sys.argv[4])
+from exec_helpers import execute_notebook
 raw = json.load(open(sys.argv[1], encoding="utf-8"))
 for c in raw["cells"]:  # nbclient ждёт source строкой; на диск не пишется
     if isinstance(c.get("source"), list):
         c["source"] = "".join(c["source"])
 nb = nbformat.from_dict(raw)
-NotebookClient(nb, timeout=900, kernel_name="python3", allow_errors=True,
-               resources={"metadata": {"path": sys.argv[2]}}).execute()
+nb = execute_notebook(nb, cwd=sys.argv[2], backend="Agg", cell_timeout=900, allow_errors=True)
 out = [{"id": (c.get("metadata", {}).get("id") or c.get("id")), "outputs": c.get("outputs", [])}
        for c in nb.cells if c.cell_type == "code"]
 json.dump(out, open(sys.argv[3], "w", encoding="utf-8"), ensure_ascii=False, default=str)
@@ -446,7 +446,8 @@ def _execute_nb(rev, subdir, path, root):
     out_json = root / "outputs.json"
     env = dict(os.environ, MPLBACKEND="Agg")
     env["PATH"] = os.path.dirname(str(VENV_PY)) + os.pathsep + env.get("PATH", "")
-    r = subprocess.run([str(VENV_PY), "-c", CHILD_EXEC, str(nb_file), str(d), str(out_json)], cwd=str(d),
+    r = subprocess.run([str(VENV_PY), "-c", CHILD_EXEC, str(nb_file), str(d), str(out_json),
+                        str(Path(__file__).resolve().parent)], cwd=str(d),
                        env=env, capture_output=True, encoding="utf-8", timeout=1800)
     res = {"rc": r.returncode, "stderr": r.stderr[-3000:], "stdout": r.stdout[-500:], "run": None}
     if r.returncode == 0 and out_json.exists():

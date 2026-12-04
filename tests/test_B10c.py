@@ -22,6 +22,8 @@ from pathlib import Path
 
 import pytest
 
+from exec_helpers import execute_notebook
+
 ROOT = Path(__file__).resolve().parents[1]
 C1 = "1. Дизайн и анализ экспериментов"
 FOLDER = f"{C1}/13. Байесовские AB тесты"
@@ -436,7 +438,6 @@ def test_inv_4_exact_line_in_outputs():
 def test_inv_5_notebook_executes_fast_and_exact_line_matches(monkeypatch):
     """INV-5: ноутбук 13 исполняется nbclient сверху вниз (cwd = папка 13, MPLBACKEND=Agg, таймаут ячейки 900 с)
     без CellExecutionError при FAST = True; строка EXACT прогона равна сохранённой."""
-    from nbclient import NotebookClient
     from nbformat import from_dict  # только для исполнения: nbclient ждёт NotebookNode, парсинг — через json
 
     # PyMC обязан быть установлен: отсутствие — провал теста, а не skip (спека INV-5).
@@ -453,18 +454,10 @@ def test_inv_5_notebook_executes_fast_and_exact_line_matches(monkeypatch):
     for c in run["cells"]:
         c["source"] = _src(c)
 
-    monkeypatch.setenv("MPLBACKEND", "Agg")
     monkeypatch.setenv("PATH", os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""))
-    client = NotebookClient(
-        from_dict(run),
-        timeout=900,
-        kernel_name="python3",
-        allow_errors=False,
-        resources={"metadata": {"path": str(ROOT / FOLDER)}},
-    )
-    client.execute()
+    nb = execute_notebook(from_dict(run), cwd=ROOT / FOLDER, backend="Agg", cell_timeout=900)
 
-    executed = {_cid(c): c for c in client.nb["cells"]}
+    executed = {_cid(c): c for c in nb["cells"]}
     got = EXACT_LINE.findall(_outputs_text_of([executed["b10c-wf-exact"]]))
     want = EXACT_LINE.findall(_outputs_text_of([cells["b10c-wf-exact"]]))
     print(f"[info] EXACT прогона: {got}; сохранено: {want}")
@@ -506,7 +499,7 @@ def test_inv_6_adr_0010_exists_and_mentions_covid_fast_pymc():
         assert term in text, f"в ADR нет «{term}»"
 
 
-def test_inv_6_site_builds():
+def test_inv_6_site_builds(built_site):
     """INV-6: python site/build_site.py — код возврата 0."""
-    r = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True, text=True)
+    r = built_site.proc
     assert r.returncode == 0, f"код {r.returncode}: {(r.stdout + r.stderr)[-1500:]}"

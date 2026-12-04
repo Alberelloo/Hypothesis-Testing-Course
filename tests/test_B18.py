@@ -560,7 +560,6 @@ def test_inv_6_adr_0021_on_rev():
     assert not missing, f"в ADR 0021 нет: {missing}"
 
 
-def test_inv_6_build_site_exit_zero():
-    r = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True,
-                       text=True, encoding="utf-8")
+def test_inv_6_build_site_exit_zero(built_site):
+    r = built_site.proc
     assert r.returncode == 0, f"build_site.py код {r.returncode}:\n{r.stderr[-3000:]}"

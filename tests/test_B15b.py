@@ -25,6 +25,8 @@ from pathlib import Path
 
 import pytest
 
+from exec_helpers import execute_notebook
+
 ROOT = Path(__file__).resolve().parents[1]
 C1 = "1. Дизайн и анализ экспериментов"
 TASK = "B15b:"
@@ -367,18 +369,12 @@ def test_inv_7_adr_qualitative_values_within_tolerance():
 def executed_nb10():
     """Исполнение лекции 10 через nbclient с COURSE_FAST=1: один прогон на модуль, последовательно."""
     import nbformat
-    from nbclient import NotebookClient
     raw = _nb(REV_NB, NB10)
     for c in raw["cells"]:
         c["source"] = _src(c)
     nb = nbformat.from_dict(raw)
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setenv("COURSE_FAST", "1")
-        mp.delenv("MPLBACKEND", raising=False)
-        client = NotebookClient(nb, timeout=600, kernel_name="python3", allow_errors=True, record_timing=True,
-                                resources={"metadata": {"path": str(ROOT / NB10_DIR)}})
-        client.execute()
-    return nb
+    return execute_notebook(nb, cwd=ROOT / NB10_DIR, backend=None, cell_timeout=600, allow_errors=True,
+                            record_timing=True, extra_env={"COURSE_FAST": "1"})
 
 
 def _seconds(cell):

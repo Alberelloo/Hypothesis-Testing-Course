@@ -495,11 +495,9 @@ def test_inv_6_b01_b02_green():
     assert r.returncode == 0, f"test_B01/test_B02 упали (код {r.returncode}):\n{tail}\n{r.stderr[-1500:]}"
 
 
-def test_inv_6_build_site_exit_zero():
+def test_inv_6_build_site_exit_zero(built_site):
     """INV-6: python site/build_site.py возвращает 0."""
-    r = subprocess.run(
-        [sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True, text=True, timeout=540,
-    )
+    r = built_site.proc
     assert r.returncode == 0, f"build_site код {r.returncode}\nstdout:{r.stdout[-1500:]}\nstderr:{r.stderr[-1500:]}"
 
 

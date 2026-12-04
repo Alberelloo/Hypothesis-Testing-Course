@@ -29,6 +29,8 @@ from urllib.parse import quote
 
 import pytest
 
+from exec_helpers import execute_notebook
+
 ROOT = Path(__file__).resolve().parents[1]
 C1 = "1. Дизайн и анализ экспериментов"
 L09_DIR = f"{C1}/09. Последовательное тестирование"
@@ -408,7 +410,6 @@ def _selected_code_cells():
 def executed09(tmp_path_factory):
     """Исполнение выбранных ячеек 09 через nbclient: MPLBACKEND=Agg, заглушка ipywidgets, record_timing."""
     import nbformat
-    from nbclient import NotebookClient
 
     stub_dir = tmp_path_factory.mktemp("ipywidgets_stub")
     (stub_dir / "ipywidgets").mkdir()
@@ -421,13 +422,9 @@ def executed09(tmp_path_factory):
         "nbformat_minor": 4,
     }
     nb = nbformat.from_dict(raw)
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setenv("MPLBACKEND", "Agg")
-        mp.setenv("PYTHONPATH", str(stub_dir) + os.pathsep + os.environ.get("PYTHONPATH", ""))
-        client = NotebookClient(nb, timeout=900, kernel_name="python3", allow_errors=True, record_timing=True,
-                                resources={"metadata": {"path": str(ROOT / L09_DIR)}})
-        client.execute()
-    return nb
+    return execute_notebook(nb, cwd=ROOT / L09_DIR, backend="Agg", cell_timeout=900, allow_errors=True,
+                            record_timing=True,
+                            extra_env={"PYTHONPATH": str(stub_dir) + os.pathsep + os.environ.get("PYTHONPATH", "")})
 
 
 def _seconds(cell):
@@ -577,10 +574,9 @@ def test_inv_7_readme_09_one_line_in_extra_materials_and_hours_unchanged():
     assert "**Время:** 1.5 ч" in passport[0], "в паспорте не 1.5 ч"
 
 
-def test_inv_7_site_build_exit_zero():
+def test_inv_7_site_build_exit_zero(built_site):
     """INV-7: python site/build_site.py — код 0."""
-    r = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True, text=True,
-                       encoding="utf-8", timeout=600)
+    r = built_site.proc
     assert r.returncode == 0, f"build_site.py код {r.returncode}:\n{r.stderr[-2000:]}"
 
 

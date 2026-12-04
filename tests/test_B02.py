@@ -354,9 +354,6 @@ def test_inv_7_adr_0003_has_required_terms():
         assert term in text, f"в ADR 0003 нет подстроки {term!r}"
 
 
-def test_inv_7_site_build_exit_zero():
-    r = subprocess.run(
-        [sys.executable, str(ROOT / "site" / "build_site.py")],
-        cwd=str(ROOT), capture_output=True, text=True, timeout=300,
-    )
+def test_inv_7_site_build_exit_zero(built_site):
+    r = built_site.proc
     assert r.returncode == 0, f"код {r.returncode}\nstderr: {r.stderr[-2000:]}"

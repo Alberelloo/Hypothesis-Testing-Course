@@ -560,9 +560,8 @@ def test_inv_6_b29_in_p1_before_b10():
 
 # ---------- INV-7: исполняемость и границы ----------
 
-def test_inv_7_site_build_exit_zero():
-    r = subprocess.run([sys.executable, str(ROOT / "site" / "build_site.py")],
-                       cwd=str(ROOT), capture_output=True, encoding="utf-8", timeout=600)
+def test_inv_7_site_build_exit_zero(built_site):
+    r = built_site.proc
     assert r.returncode == 0, f"код {r.returncode}\n{r.stderr[-1500:]}"
 
 

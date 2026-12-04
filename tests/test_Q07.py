@@ -413,10 +413,9 @@ def test_inv_4_regression_files_not_slow_pass():
     assert r.returncode == 0, f"регрессия код {r.returncode}\n{r.stdout[-2500:]}\n{r.stderr[-800:]}"
 
 
-def test_inv_4_build_site_exit_zero():
+def test_inv_4_build_site_exit_zero(built_site):
     """INV-4 (крит. 6): python site/build_site.py возвращает 0."""
-    r = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True, text=True,
-                       timeout=540, stdin=subprocess.DEVNULL)
+    r = built_site.proc
     assert r.returncode == 0, f"build_site код {r.returncode}\nstderr:{r.stderr[-1500:]}"
 
 

@@ -24,6 +24,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from exec_helpers import execute_notebook
+
 ROOT = Path(__file__).resolve().parents[1]
 C1 = "1. Дизайн и анализ экспериментов"
 DIR06 = f"{C1}/06. Подбор уровня значимости и размера выборки теста"
@@ -454,17 +456,13 @@ def test_inv_4_a_notebook_executes_and_b11_lines_match_saved(monkeypatch):
     """INV-4(а): ноутбук 06 (HEAD) исполняется nbclient целиком (MPLBACKEND=Agg, таймаут 600 с) без ошибок,
     включая assert-ы; строки ^B11-[A-Z]+: .*$ прогона == сохранённым в outputs B11_CODE и их ≥ 6."""
     import nbformat
-    from nbclient import NotebookClient
 
     nb_dict = _nb(HEAD, NB06)
     for c in nb_dict["cells"]:  # nbclient ждёт source строкой; в json это список строк (та же запись)
         c["source"] = _src(c)
     nb = nbformat.from_dict(nb_dict)
-    monkeypatch.setenv("MPLBACKEND", "Agg")
     monkeypatch.setenv("PATH", os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""))
-    client = NotebookClient(nb, timeout=600, kernel_name="python3", allow_errors=False,
-                            resources={"metadata": {"path": str(ROOT / DIR06)}})
-    client.execute()
+    execute_notebook(nb, cwd=ROOT / DIR06, backend="Agg", cell_timeout=600)
 
     errors = [c.get("cell_id") for c in nb.cells for o in c.get("outputs", []) if o.get("output_type") == "error"]
     assert not errors, f"ячейки с ошибкой: {errors}"
@@ -562,10 +560,9 @@ def test_inv_6_regression_pytest_on_head():
     assert r.returncode == 0, f"регрессия упала (код {r.returncode}):\n{tail}"
 
 
-def test_inv_6_build_site_exit_zero():
+def test_inv_6_build_site_exit_zero(built_site):
     """INV-6: python site/build_site.py — код 0."""
-    r = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True, text=True,
-                       encoding="utf-8", timeout=900)
+    r = built_site.proc
     assert r.returncode == 0, f"build_site код {r.returncode}:\n{r.stderr[-1500:]}"
 
 

@@ -17,6 +17,8 @@ from urllib.parse import quote
 
 import pytest
 
+from exec_helpers import execute_notebook
+
 ROOT = Path(__file__).resolve().parents[1]
 C1_NAME = "1. Дизайн и анализ экспериментов"
 C1 = ROOT / C1_NAME
@@ -351,24 +353,11 @@ NET_BLOCK = (
 def _execute(sources, cwd):
     """Исполнение списка code-источников через nbclient в одном namespace ядра."""
     import nbformat
-    from nbclient import NotebookClient
 
     nb = nbformat.v4.new_notebook()
     nb.cells = [nbformat.v4.new_code_cell(s) for s in sources]
-    old_env = {k: os.environ.get(k) for k in ("MPLBACKEND", "PATH")}
-    os.environ["MPLBACKEND"] = "Agg"
-    os.environ["PATH"] = os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")
-    try:
-        client = NotebookClient(nb, timeout=600, kernel_name="python3", allow_errors=False,
-                                resources={"metadata": {"path": str(cwd)}})
-        client.execute()
-    finally:
-        for k, v in old_env.items():
-            if v is None:
-                os.environ.pop(k, None)
-            else:
-                os.environ[k] = v
-    return nb
+    path = os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")
+    return execute_notebook(nb, cwd=cwd, backend="Agg", cell_timeout=600, extra_env={"PATH": path})
 
 
 def _stdout(nb):
@@ -496,8 +485,7 @@ def test_inv_7_adr_0005_terms():
         assert term in low, f"в ADR 0005 нет «{term}»"
 
 
-def test_inv_7_build_site_exit_zero():
+def test_inv_7_build_site_exit_zero(built_site):
     """INV-7: python site/build_site.py возвращает 0."""
-    r = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True, text=True,
-                       timeout=540)
+    r = built_site.proc
     assert r.returncode == 0, f"build_site код {r.returncode}\nstderr:{r.stderr[-1500:]}"

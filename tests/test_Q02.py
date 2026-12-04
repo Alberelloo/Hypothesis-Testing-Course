@@ -25,6 +25,9 @@ from pathlib import Path
 
 import pytest
 
+from exec_helpers import execute_notebook
+from exec_helpers import NOTEBOOK_BACKEND
+
 ROOT = Path(__file__).resolve().parents[1]
 C1 = "1. Дизайн и анализ экспериментов"
 C5 = f"{C1}/05. Методы ускорения AB тестов"
@@ -726,16 +729,12 @@ def _run_nb_slow(monkeypatch):
     """Полное исполнение 05 через nbclient. Парсинг — json; nbformat нужен только чтобы передать nbclient
     NotebookNode из разобранного json (как в tests/test_B14a.py)."""
     import nbformat
-    from nbclient import NotebookClient
-    monkeypatch.setenv("MPLBACKEND", "Agg")
     raw = _nb(REV)
     for c in raw["cells"]:
         c["source"] = _src(c)
     nb = nbformat.from_dict(raw)
-    client = NotebookClient(nb, timeout=900, kernel_name="python3", allow_errors=False,
-                            resources={"metadata": {"path": str(ROOT / C5)}})
-    client.execute()  # CellExecutionError при ошибке ячейки
-    return nb
+    # CellExecutionError при ошибке ячейки
+    return execute_notebook(nb, cwd=ROOT / C5, backend=NOTEBOOK_BACKEND["05"], cell_timeout=900, lesson="05")
 
 
 @pytest.mark.slow
@@ -802,10 +801,9 @@ def test_qinv_a_header_readme_and_hours_canon_unchanged():
     assert _dump(nb_b.get("metadata")) == _dump(nb_r.get("metadata")), "метаданные ноутбука изменены"
 
 
-def test_inv_6_build_site_exit_zero():
+def test_inv_6_build_site_exit_zero(built_site):
     """INV-6 (крит. 5): python site/build_site.py возвращает 0."""
-    r = subprocess.run([sys.executable, str(ROOT / "site" / "build_site.py")], cwd=ROOT,
-                       capture_output=True, text=True, encoding="utf-8")
+    r = built_site.proc
     assert r.returncode == 0, f"код {r.returncode}\n{r.stderr[-2000:]}"
 
 
@@ -921,7 +919,6 @@ def test_inv_5_slow_p7_prefix_to_cell_042_last_line(tmp_path, monkeypatch):
     с сохранённой на REV и равна «разница групп по выручке до теста (B − A): -63.1 ₽, κ = 0.237»."""
     import nbformat
     import shutil
-    from nbclient import NotebookClient
     src = ROOT / P7_DIR
     assert list((src / "data").glob("*.csv")), "в П7/data нет *.csv — стоп (спека: в сеть не ходить)"
     work = tmp_path / "p7"
@@ -930,11 +927,8 @@ def test_inv_5_slow_p7_prefix_to_cell_042_last_line(tmp_path, monkeypatch):
     raw["cells"] = raw["cells"][:_ids2(raw).index("cell-042") + 1]
     for c in raw["cells"]:
         c["source"] = _src(c)
-    monkeypatch.setenv("MPLBACKEND", "Agg")
     nb = nbformat.from_dict(raw)
-    client = NotebookClient(nb, timeout=900, kernel_name="python3", allow_errors=False,
-                            resources={"metadata": {"path": str(work)}})
-    client.execute()  # CellExecutionError при ошибке ячейки
+    execute_notebook(nb, cwd=work, backend="Agg", cell_timeout=900)  # CellExecutionError при ошибке ячейки
     errs = [_cid2(c) for c in nb["cells"] for o in c.get("outputs", []) if o.get("output_type") == "error"]
     assert not errs, f"error-выводы в ячейках: {errs}"
     fresh = _stream(_by_id2(nb, "cell-042"))

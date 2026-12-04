@@ -32,6 +32,8 @@ from urllib.parse import unquote
 
 import pytest
 
+from exec_helpers import build_site
+
 ROOT = Path(__file__).resolve().parents[1]
 TASK = "B17-site:"
 C1 = "1. Дизайн и анализ экспериментов"
@@ -128,15 +130,14 @@ def _h1(text):
 
 
 @pytest.fixture(scope="module")
-def site():
+def site(built_site):
     """Сборка сайта один раз (код 0). Возвращает папку site_build."""
     override = os.environ.get("B17SITE_BUILT")
     if override:
         return Path(override)
-    r = subprocess.run([sys.executable, str(ROOT / "site" / "build_site.py")], cwd=ROOT,
-                       capture_output=True, text=True, encoding="utf-8")
+    r = built_site.proc
     assert r.returncode == 0, f"build_site.py: код {r.returncode}\n{r.stderr}"
-    return ROOT / "site_build"
+    return built_site.out
 
 
 # ---------------------------------------------------------------- структура корпуса
@@ -296,8 +297,7 @@ def _files(d):
 
 
 def _build_in_worktree(wt):
-    r = subprocess.run([sys.executable, "-I", str(wt / "site" / "build_site.py")], cwd=wt,
-                       capture_output=True, text=True, encoding="utf-8")
+    r = build_site(wt).proc  # BASE до Q10 не знает SITE_BUILD_DIR: dest=None
     assert r.returncode == 0, f"сборка в {wt}: код {r.returncode}\n{r.stderr}"
     return r.stdout
 

@@ -559,12 +559,12 @@ def test_inv_4_detectors_self_check():
 
 # ---------------------------------------------------------------- INV-5
 @pytest.fixture(scope="module")
-def site_build():
-    """python site/build_site.py в рабочем дереве — один раз на модуль (сборка sequential)."""
-    r = subprocess.run([sys.executable, BUILD], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+def site_build(built_site):
+    """Сборка сайта рабочего дерева — общая сессионная фикстура `built_site` (ADR 0027)."""
+    r = built_site.proc
     tail = (r.stdout + r.stderr)[-1500:]
     assert r.returncode == 0, f"build_site.py: код {r.returncode}\n{tail}"
-    return ROOT / "site_build"
+    return built_site.out
 
 
 def test_inv_5_build_exit_zero_and_pages_exist(site_build):

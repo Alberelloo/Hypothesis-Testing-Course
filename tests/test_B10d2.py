@@ -457,10 +457,9 @@ def test_inv_6_regression_pytest_on_head():
     assert r.returncode == 0, f"регрессия упала (код {r.returncode}):\n{tail}"
 
 
-def test_inv_6_build_site_exit_zero():
+def test_inv_6_build_site_exit_zero(built_site):
     """INV-6: python site/build_site.py — код 0."""
-    r = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True,
-                       text=True, encoding="utf-8", timeout=900)
+    r = built_site.proc
     assert r.returncode == 0, f"build_site код {r.returncode}:\n{r.stderr[-1500:]}"
 
 

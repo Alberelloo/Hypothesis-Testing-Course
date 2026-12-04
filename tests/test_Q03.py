@@ -601,10 +601,9 @@ def test_qinv_d_detector_foreign_notebook_is_flagged():
     assert _qind_bad(TASK_FILES | fake) == sorted(fake), "детектор Q-INV-D не сработал"
 
 
-def test_inv_6_build_site_exit_zero():
+def test_inv_6_build_site_exit_zero(built_site):
     """INV-6: python site/build_site.py возвращает 0."""
-    r = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True, text=True,
-                       timeout=540)
+    r = built_site.proc
     assert r.returncode == 0, f"build_site код {r.returncode}\nstderr:{r.stderr[-1500:]}"
 
 

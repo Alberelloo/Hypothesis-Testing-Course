@@ -1,6 +1,7 @@
 """Собирает исходники сайта курса из README и ноутбуков репозитория.
 
-Результат кладётся в `site_build/` (docs + mkdocs.yml), его не нужно коммитить. Дальше:
+Результат кладётся в `site_build/` (docs + mkdocs.yml), его не нужно коммитить; другой каталог задаётся
+переменной окружения `SITE_BUILD_DIR` (так тесты собирают сайт изолированно, ADR 0027). Дальше:
 
     python site/build_site.py
     mkdocs build -f site_build/mkdocs.yml -d site_out
@@ -14,6 +15,7 @@
 Ничего в репозитории скрипт не меняет: ноутбуки копируются и обрабатываются в `site_build/docs`.
 """
 import json
+import os
 import re
 import shutil
 import sys
@@ -21,7 +23,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / 'site_build'
+OUT = Path(os.environ['SITE_BUILD_DIR']).resolve() if os.environ.get('SITE_BUILD_DIR') else ROOT / 'site_build'
 DOCS = OUT / 'docs'
 REPO = 'Alberelloo/Hypothesis-Testing-Course'
 SITE_URL = 'https://alberelloo.github.io/Hypothesis-Testing-Course/'
@@ -387,7 +389,19 @@ nav:
     write(OUT / 'mkdocs.yml', config)
 
 
+def check_out_dir():
+    """Предохранитель: путь из окружения не должен приводить к rmtree чужого каталога."""
+    unsafe = OUT == ROOT or OUT in ROOT.parents
+    foreign = OUT.exists() and (not OUT.is_dir() or (any(OUT.iterdir())
+                                                    and not ((OUT / 'mkdocs.yml').exists() or (OUT / 'docs').exists())))
+    if unsafe or foreign:
+        print(f'build_site: отказ очищать {OUT}: это не каталог сборки (нет mkdocs.yml и docs/) '
+              f'или он совпадает с корнем репозитория / его предком', file=sys.stderr)
+        sys.exit(2)
+
+
 def main():
+    check_out_dir()
     if OUT.exists():
         shutil.rmtree(OUT)
     modules = collect()

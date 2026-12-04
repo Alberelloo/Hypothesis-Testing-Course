@@ -32,6 +32,8 @@ from urllib.parse import quote, unquote
 
 import pytest
 
+from exec_helpers import build_site
+
 ROOT = Path(__file__).resolve().parents[1]
 C1 = "1. Дизайн и анализ экспериментов"
 C05 = f"{C1}/05. Методы ускорения AB тестов"
@@ -585,11 +587,10 @@ def test_inv_5_readme17_diff_only_line6_insertion_of_three_items():
 
 # ---------------------------------------------------------------- INV-6 (быстрое: сборка рабочего дерева)
 @pytest.fixture(scope="module")
-def built_worktree_site():
-    """build_site.py в рабочем дереве (код 0). Пишет site_build/ (игнорируется git); запускается один раз."""
-    r = subprocess.run([sys.executable, "-I", str(ROOT / BUILD)], cwd=ROOT, capture_output=True, text=True,
-                       encoding="utf-8", timeout=900)
-    return {"code": r.returncode, "log": (r.stdout + r.stderr)[-2000:]}
+def built_worktree_site(built_site):
+    """build_site.py в рабочем дереве (код 0): результат общей сессионной сборки `built_site` (ADR 0027)."""
+    r = built_site.proc
+    return {"code": r.returncode, "log": (r.stdout + r.stderr)[-2000:], "out": built_site.out}
 
 
 def test_inv_6_build_site_exit_0(built_worktree_site):
@@ -601,7 +602,7 @@ def test_inv_6_build_site_exit_0(built_worktree_site):
 def test_inv_6_playbook_page_and_nav_line_exist(built_worktree_site):
     """INV-6: site_build/docs/course-1/l17-playbook/process-infrastructure.md существует; есть строка nav."""
     assert built_worktree_site["code"] == 0
-    site = ROOT / "site_build"
+    site = built_worktree_site["out"]
     page = site / "docs" / "course-1" / "l17-playbook" / "process-infrastructure.md"
     assert page.is_file(), f"нет страницы {page.relative_to(ROOT)}"
     lines = (site / "mkdocs.yml").read_text(encoding="utf-8").splitlines()
@@ -639,7 +640,7 @@ def test_inv_6_r4_b17b_inv5_passes_on_site_and_fails_when_nav_one_less(built_wor
     синтетика — строка nav «-playbook/» удалена (на 1 меньше) → AssertionError."""
     assert built_worktree_site["code"] == 0
     b17b = _load("t_b17b_probe", "tests/test_B17b.py")
-    site = ROOT / "site_build"
+    site = built_worktree_site["out"]
     b17b.test_inv_5_nav_playbook_lines(site)  # контроль
     lines = (site / "mkdocs.yml").read_text(encoding="utf-8").splitlines(keepends=True)
     idx = [i for i, ln in enumerate(lines) if "-playbook/" in ln]
@@ -716,8 +717,7 @@ def rev_site():
     wt = tmp / "rev"
     try:
         _git("worktree", "add", "--detach", str(wt), REV)
-        r = subprocess.run([sys.executable, "-I", str(wt / BUILD)], cwd=wt, capture_output=True, text=True,
-                           encoding="utf-8", timeout=900)
+        r = build_site(wt).proc
         assert r.returncode == 0, f"build_site REV: код {r.returncode}\n{(r.stdout + r.stderr)[-2000:]}"
         dest = tmp / "site_out"
         m = subprocess.run([str(mk), "build", "-f", str(wt / "site_build" / "mkdocs.yml"), "-d", str(dest)],

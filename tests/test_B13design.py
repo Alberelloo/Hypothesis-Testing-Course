@@ -26,6 +26,8 @@ from urllib.parse import unquote
 
 import pytest
 
+from exec_helpers import build_site
+
 ROOT = Path(__file__).resolve().parents[1]
 TASK = "B13-design:"
 DESIGN = "docs/seminar-designs"
@@ -562,11 +564,10 @@ def test_inv_7_build_site_exit_zero_and_no_design_in_site():
     wt = tmp / "wt"
     try:
         _git("worktree", "add", "--detach", str(wt), REV)
-        r = subprocess.run([sys.executable, "site/build_site.py"], cwd=wt, capture_output=True, text=True,
-                           encoding="utf-8")
+        r = build_site(wt).proc
         assert r.returncode == 0, f"код {r.returncode}\n{r.stdout[-1500:]}\n{r.stderr[-1500:]}"
         site = wt / "site_build"
-        assert site.is_dir(), "site_build/ не создан"
+        assert site.is_dir(), "каталог site_build не создан"
         files = [p for p in site.rglob("*") if p.is_file()]
         seg = [str(p.relative_to(site)) for p in site.rglob("*") if "seminar-designs" in p.parts]
         names = [str(p.relative_to(site)) for p in files if p.name in UNIQUE_NAMES]

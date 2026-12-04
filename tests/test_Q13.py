@@ -692,9 +692,8 @@ def test_inv_7_named_q07_inv4_regression_files_not_slow_pass():
     assert r.returncode == 0, r.stdout[-3000:]
 
 
-def test_inv_7_build_site_returns_zero():
-    r = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True,
-                       text=True, encoding="utf-8", env=_pytest_env())
+def test_inv_7_build_site_returns_zero(built_site):
+    r = built_site.proc
     assert r.returncode == 0, r.stderr[-3000:]
 
 

@@ -499,8 +499,7 @@ def test_inv_7_frozen_files_equal_base(path):
     assert base == rev, f"{path} изменён относительно BASE"
 
 
-def test_inv_7_site_build_exit_zero():
+def test_inv_7_site_build_exit_zero(built_site):
     """INV-7: python site/build_site.py (рабочее дерево) завершается с кодом 0."""
-    p = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True, text=True,
-                       encoding="utf-8")
+    p = built_site.proc
     assert p.returncode == 0, f"код {p.returncode}; stderr:\n{p.stderr[-1500:]}"

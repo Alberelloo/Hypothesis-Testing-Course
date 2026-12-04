@@ -34,6 +34,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+
+from exec_helpers import execute_notebook
 from scipy import stats
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,9 +56,9 @@ NEW_IDS = {
 FUNC_ID, PLOT_ID = "b14-func", "b14-plot"
 OUT_CELLS = ["b14-demo", "b14-check"]
 CHECK_OK = "B14 сверка с лекцией: OK"
-SITE_PAGES = {"10": "site_build/docs/course-1/l10.ipynb", "12": "site_build/docs/course-1/l12.ipynb"}
+SITE_PAGES = {"10": "docs/course-1/l10.ipynb", "12": "docs/course-1/l12.ipynb"}
 PLOT_FN = {"10": "plot_futility", "12": "plot_cluster_effects"}
-MKDOCS_YML = "site_build/mkdocs.yml"
+MKDOCS_YML = "mkdocs.yml"  # относительно built_site.out
 PREFIX_LAST = "gen026"          # cell-026 спеки: код до этой ячейки включительно (префикс D9)
 EXCLUDED = ["gen027", "gen028", "gen029", "gen030", "gen031"]
 TIE_RTOL = 1e-9
@@ -993,7 +995,6 @@ def test_inv_4_futility_cp_welch_and_monotone():
 # ---------------------------------------------------------------- INV-4 (slow: полное исполнение и префикс)
 def _execute_cells(cells, cwd, timeout=900):
     import nbformat
-    from nbclient import NotebookClient
     raw_cells = []
     for c in cells:
         cc = {"cell_type": c["cell_type"], "id": c.get("id") or _cid(c), "metadata": dict(c.get("metadata", {})),
@@ -1007,17 +1008,13 @@ def _execute_cells(cells, cwd, timeout=900):
                                             "language_info": {"name": "python"}},
            "nbformat": 4, "nbformat_minor": 5}
     nb = nbformat.from_dict(raw)
-    client = NotebookClient(nb, timeout=timeout, kernel_name="python3", allow_errors=False,
-                            resources={"metadata": {"path": str(cwd)}})
-    client.execute()
-    return nb
+    return execute_notebook(nb, cwd=cwd, backend="Agg", cell_timeout=timeout)
 
 
 @pytest.mark.slow
 def test_inv_4_slow_full_execution_10_stream_matches_saved(monkeypatch):
     """INV-4 (slow): полное исполнение ноутбука 10 через nbclient (MPLBACKEND=Agg, без исключений); stream
     b14-demo и b14-check совпадает с сохранённым; строка OK в b14-check. Последовательный запуск."""
-    monkeypatch.setenv("MPLBACKEND", "Agg")
     cells = _cells(REV, "10")
     t0 = time.perf_counter()
     nb = _execute_cells(cells, ROOT / LEC_DIR["10"])
@@ -1171,9 +1168,8 @@ def test_inv_5_plot_cell_has_function(k):
 
 
 @pytest.fixture(scope="module")
-def site_build_proc():
-    return subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True, text=True,
-                          encoding="utf-8", timeout=900)
+def site_build_proc(built_site):
+    return built_site.proc
 
 
 def test_inv_7_build_site_exit_zero(site_build_proc):
@@ -1183,11 +1179,11 @@ def test_inv_7_build_site_exit_zero(site_build_proc):
 
 
 @pytest.mark.parametrize("k", LECTURES)
-def test_inv_5_site_details_before_hide_input(k, site_build_proc):
+def test_inv_5_site_details_before_hide_input(k, site_build_proc, built_site):
     """INV-5 (сайт): перед code-ячейкой с тегом hide-input, содержащей график блока, стоит md-ячейка,
     начинающаяся с <details> и содержащая имя функции отрисовки; внутри нет «# @title»."""
     assert site_build_proc.returncode == 0, "build_site.py не отработал"
-    page = ROOT / SITE_PAGES[k]
+    page = built_site.out / SITE_PAGES[k]
     cells = json.loads(page.read_text(encoding="utf-8"))["cells"]
     hidden = [i for i, c in enumerate(cells)
               if "hide-input" in c.get("metadata", {}).get("tags", []) and PLOT_FN[k] in _src(c)]
@@ -1201,10 +1197,10 @@ def test_inv_5_site_details_before_hide_input(k, site_build_proc):
     assert "# @title" not in text, "в details осталась строка # @title"
 
 
-def test_inv_5_mkdocs_remove_input_tags(site_build_proc):
+def test_inv_5_mkdocs_remove_input_tags(site_build_proc, built_site):
     """INV-5 (сайт): site_build/mkdocs.yml содержит remove_tag_config/remove_input_tags с hide-input."""
     assert site_build_proc.returncode == 0, "build_site.py не отработал"
-    text = (ROOT / MKDOCS_YML).read_text(encoding="utf-8")
+    text = (built_site.out / MKDOCS_YML).read_text(encoding="utf-8")
     pat = re.compile(r"remove_tag_config:\s*\n\s*remove_input_tags:\s*\n\s*-\s*hide-input")
     assert pat.search(text), "в mkdocs.yml нет remove_tag_config/remove_input_tags/hide-input"
 

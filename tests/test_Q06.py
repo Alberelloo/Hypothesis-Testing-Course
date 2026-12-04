@@ -28,6 +28,8 @@ from pathlib import Path
 
 import pytest
 
+from exec_helpers import execute_notebook
+
 ROOT = Path(__file__).resolve().parents[1]
 C1 = "1. Дизайн и анализ экспериментов"
 P3 = f"{C1}/П3. Тестирование в оффлайн/practice.ipynb"
@@ -669,25 +671,14 @@ def _qind_bad(files):
 @functools.lru_cache(maxsize=1)
 def _slow_run():
     import nbformat
-    from nbclient import NotebookClient
     raw = _nb(REV, P4)
     cut = _ids(raw).index(NI_NEW)
     raw["cells"] = raw["cells"][:cut + 1]
     for c in raw["cells"]:
         c["source"] = _src(c)
     nb = nbformat.from_dict(raw)
-    old = os.environ.get("MPLBACKEND")
-    os.environ["MPLBACKEND"] = "Agg"
-    try:
-        client = NotebookClient(nb, timeout=900, kernel_name="python3", allow_errors=False,
-                                resources={"metadata": {"path": str(P4_DIR)}})
-        client.execute()  # CellExecutionError при ошибке ячейки
-    finally:
-        if old is None:
-            os.environ.pop("MPLBACKEND", None)
-        else:
-            os.environ["MPLBACKEND"] = old
-    return nb
+    # CellExecutionError при ошибке ячейки
+    return execute_notebook(nb, cwd=P4_DIR, backend="Agg", cell_timeout=900)
 
 
 # ================================================================ тесты INV-1
@@ -961,10 +952,9 @@ def test_inv_6_adr_has_required_terms_on_rev():
     assert not missing, f"в ADR нет: {missing}"
 
 
-def test_inv_6_build_site_exit_zero():
+def test_inv_6_build_site_exit_zero(built_site):
     """INV-6 (крит. 6): python site/build_site.py возвращает 0."""
-    r = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True, text=True,
-                       timeout=540)
+    r = built_site.proc
     assert r.returncode == 0, f"build_site код {r.returncode}\nstderr:{r.stderr[-1500:]}"
 
 

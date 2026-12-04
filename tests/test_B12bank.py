@@ -31,6 +31,8 @@ from urllib.parse import unquote
 
 import pytest
 
+from exec_helpers import build_site
+
 ROOT = Path(__file__).resolve().parents[1]
 TASK = "B12-bank:"
 C1 = "1. Дизайн и анализ экспериментов"
@@ -445,8 +447,7 @@ def rev_site():
     wt = None
     try:
         wt = _make_worktree(tmp, "rev", REV)
-        r = subprocess.run([sys.executable, "-I", str(wt / "site" / "build_site.py")], cwd=wt,
-                           capture_output=True, text=True, encoding="utf-8", timeout=900)
+        r = build_site(wt).proc
         yield {"wt": wt, "code": r.returncode, "out": r.stdout, "err": r.stderr}
     finally:
         if wt is not None:
@@ -463,8 +464,7 @@ def nobank_site():
     try:
         wt = _make_worktree(tmp, "nobank", REV)
         shutil.rmtree(wt / BANK, ignore_errors=True)
-        r = subprocess.run([sys.executable, "-I", str(wt / "site" / "build_site.py")], cwd=wt,
-                           capture_output=True, text=True, encoding="utf-8", timeout=900)
+        r = build_site(wt).proc
         yield {"wt": wt, "code": r.returncode, "err": r.stderr}
     finally:
         if wt is not None:

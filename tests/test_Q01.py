@@ -338,10 +338,9 @@ def _nb_at(rev, rel):
 
 
 # ---------------------------------------------------------------- INV-6 (регрессия и сборка)
-def test_inv_6_build_site_exit_zero():
+def test_inv_6_build_site_exit_zero(built_site):
     """INV-6 (крит. 5): python site/build_site.py возвращает 0."""
-    r = subprocess.run([sys.executable, str(ROOT / "site" / "build_site.py")], cwd=ROOT,
-                       capture_output=True, text=True, encoding="utf-8")
+    r = built_site.proc
     assert r.returncode == 0, f"код {r.returncode}\n{r.stderr[-2000:]}"
 
 

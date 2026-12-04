@@ -503,9 +503,6 @@ def test_inv_6c_seminar_notebook_only_first_cell_one_element(num):
     assert restored == old, "после замены одного элемента ноутбук не совпал с BASE (выводы/метаданные)"
 
 
-def test_inv_6d_site_build_exit_zero():
-    r = subprocess.run(
-        [sys.executable, str(ROOT / "site" / "build_site.py")],
-        cwd=str(ROOT), capture_output=True, encoding="utf-8", timeout=300,
-    )
+def test_inv_6d_site_build_exit_zero(built_site):
+    r = built_site.proc
     assert r.returncode == 0, f"код {r.returncode}\nstderr: {r.stderr[-2000:]}"

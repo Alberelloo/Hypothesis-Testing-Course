@@ -26,6 +26,8 @@ from urllib.parse import unquote
 
 import pytest
 
+from exec_helpers import build_site
+
 ROOT = Path(__file__).resolve().parents[1]
 TASK = "B30:"
 PREFIX = "/Hypothesis-Testing-Course/"          # префикс site_url для абсолютных href
@@ -258,8 +260,7 @@ def pair():
         for name, rev in (("base", BASE), ("rev", REV)):
             _git("worktree", "add", "--detach", str(wts[name]), rev)
             added.append(wts[name])
-            r = subprocess.run([sys.executable, "-I", str(wts[name] / "site" / "build_site.py")],
-                               cwd=wts[name], capture_output=True, text=True, encoding="utf-8", timeout=900)
+            r = build_site(wts[name]).proc  # BASE до Q10 не знает SITE_BUILD_DIR: dest=None
             assert r.returncode == 0, f"сборка {name}: код {r.returncode}\n{r.stderr[-2000:]}"
         yield {"tmp": tmp, **wts}
     finally:
@@ -329,12 +330,11 @@ def test_inv_1_detector_base_build_finds_control_links_broken(html):
 
 # ---------------------------------------------------------------- INV-2 (быстрый)
 @pytest.fixture(scope="module")
-def site_root():
+def site_root(built_site):
     """Сборка сайта в ROOT (код 0) — site_build в рабочем дереве."""
-    r = subprocess.run([sys.executable, str(ROOT / "site" / "build_site.py")], cwd=ROOT,
-                       capture_output=True, text=True, encoding="utf-8")
+    r = built_site.proc
     assert r.returncode == 0, f"build_site.py: код {r.returncode}\n{r.stderr[-2000:]}"
-    return ROOT / "site_build"
+    return built_site.out
 
 
 def _page_md(site, page):
@@ -487,10 +487,9 @@ def test_inv_4_no_course_paths_or_notebooks_in_task_files():
 
 
 # ---------------------------------------------------------------- INV-5 (быстрый, регрессия)
-def test_inv_5_build_site_exit_0_and_lessons_29():
+def test_inv_5_build_site_exit_0_and_lessons_29(built_site):
     """INV-5 (критерий 6): python3 site/build_site.py — код 0, в выводе «lessons: 29»."""
-    r = subprocess.run([sys.executable, str(ROOT / "site" / "build_site.py")], cwd=ROOT,
-                       capture_output=True, text=True, encoding="utf-8")
+    r = built_site.proc
     assert r.returncode == 0, f"код {r.returncode}\n{r.stderr[-2000:]}"
     assert "lessons: 29" in r.stdout, f"нет строки «lessons: 29»: {r.stdout[-500:]}"
 

@@ -234,14 +234,14 @@ def test_inv_3a_concatenated_code_cells_run_with_agg_backend(tmp_path):
 CHILD_EXEC = r"""
 import json, sys
 from nbformat import from_dict
-from nbclient import NotebookClient
+sys.path.insert(0, sys.argv[3])
+from exec_helpers import execute_notebook
 raw = json.load(open(sys.argv[1], encoding="utf-8"))
 for c in raw["cells"]:  # в памяти: source-список → строка (nbclient ожидает строку); на диск не пишется
     if isinstance(c.get("source"), list):
         c["source"] = "".join(c["source"])
 nb = from_dict(raw)
-NotebookClient(nb, timeout=600, kernel_name="python3",
-               resources={"metadata": {"path": sys.argv[2]}}).execute()
+nb = execute_notebook(nb, cwd=sys.argv[2], backend=None, cell_timeout=600)
 errs = sum(1 for c in nb.cells if c.cell_type == "code" for o in c.get("outputs", []) if o.get("output_type") == "error")
 print("EXEC_OK cells=%d errors=%d" % (len(nb.cells), errs))
 """
@@ -254,7 +254,7 @@ def test_inv_3b_full_notebook_executes_without_mplbackend():
     Парсинг — json; nbformat используется только для передачи в nbclient внутри дочернего процесса."""
     assert VENV_PY.exists(), f"нет {VENV_PY}"
     env = {k: v for k, v in os.environ.items() if k != "MPLBACKEND"}
-    r = subprocess.run([str(VENV_PY), "-c", CHILD_EXEC, str(NB_PATH), str(P7)], cwd=str(P7),
+    r = subprocess.run([str(VENV_PY), "-c", CHILD_EXEC, str(NB_PATH), str(P7), str(Path(__file__).resolve().parent)], cwd=str(P7),
                        env=env, capture_output=True, encoding="utf-8", timeout=900)
     assert r.returncode == 0 and "EXEC_OK" in r.stdout, (
         f"код {r.returncode}\nstdout: {r.stdout[-1500:]}\nstderr: {r.stderr[-3000:]}")

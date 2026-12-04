@@ -524,10 +524,9 @@ def test_inv_6_adr_has_d1_to_d6():
     assert not missing, f"в ADR нет пунктов: {missing}"
 
 
-def test_inv_6_site_builds():
+def test_inv_6_site_builds(built_site):
     """INV-6: python site/build_site.py — код 0 (рабочее дерево)."""
-    r = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True, text=True,
-                       encoding="utf-8")
+    r = built_site.proc
     tail = (r.stdout + r.stderr)[-1500:]
     print(tail)
     assert r.returncode == 0, f"build_site.py: код {r.returncode}\n{tail}"

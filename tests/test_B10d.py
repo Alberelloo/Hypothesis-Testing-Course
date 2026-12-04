@@ -29,6 +29,9 @@ from pathlib import Path
 
 import pytest
 
+from exec_helpers import execute_notebook
+from exec_helpers import NOTEBOOK_BACKEND
+
 ROOT = Path(__file__).resolve().parents[1]
 C1 = "1. Дизайн и анализ экспериментов"
 FOLDER = f"{C1}/16. Мета-анализ AB тестов"
@@ -472,9 +475,8 @@ KEY_LINE = re.compile(r"^(CORPUS|META|CHECK|PRIOR): .*$", re.M)
 
 @pytest.mark.slow
 def test_inv_5_notebook_executes_and_key_lines_match(monkeypatch):
-    """INV-5: ноутбук 16 исполняется nbclient сверху вниз (cwd = папка 16, MPLBACKEND=Agg, таймаут ячейки 600 с)
+    """INV-5: ноутбук 16 исполняется nbclient сверху вниз (cwd = папка 16, MPLBACKEND=Agg по NOTEBOOK_BACKEND, таймаут ячейки 600 с)
     без CellExecutionError (включая asserts); строки CORPUS/META/CHECK/PRIOR прогона равны сохранённым в REV."""
-    from nbclient import NotebookClient
     from nbformat import from_dict  # только для исполнения: nbclient ждёт NotebookNode, парсинг — через json
 
     # Пакеты обязаны быть: отсутствие — падение, а не skip (спека INV-5).
@@ -492,21 +494,14 @@ def test_inv_5_notebook_executes_and_key_lines_match(monkeypatch):
     for c in run["cells"]:
         c["source"] = _src(c)  # в памяти: nbclient ждёт source строкой; файл не меняется
 
-    monkeypatch.setenv("MPLBACKEND", "Agg")
     monkeypatch.setenv("PATH", os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""))
-    client = NotebookClient(
-        from_dict(run),
-        timeout=600,
-        kernel_name="python3",
-        allow_errors=False,
-        resources={"metadata": {"path": str(ROOT / FOLDER)}},
-    )
-    client.execute()
+    nb = execute_notebook(from_dict(run), cwd=ROOT / FOLDER, backend=NOTEBOOK_BACKEND["16"], cell_timeout=600,
+                          lesson="16")
 
     def key_lines(cells):
         return [m.group(0) for c in cells for m in KEY_LINE.finditer(_outputs_text_of([c]))]
 
-    got = key_lines(client.nb["cells"])
+    got = key_lines(nb["cells"])
     want = key_lines([saved[i] for i in NEW_CODE_IDS])
     print(f"[info] строки прогона: {got}")
     assert len(want) == 4, want
@@ -539,10 +534,9 @@ def test_inv_6_regression_tests_pass_on_head():
     assert r.returncode == 0, f"регрессионные тесты упали (rc={r.returncode}):\n{r.stdout[-3000:]}"
 
 
-def test_inv_6_site_builds():
+def test_inv_6_site_builds(built_site):
     """INV-6: python site/build_site.py — код возврата 0."""
-    r = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True,
-                       text=True, encoding="utf-8", timeout=900)
+    r = built_site.proc
     assert r.returncode == 0, f"build_site rc={r.returncode}\n{r.stderr[-3000:]}"
 
 

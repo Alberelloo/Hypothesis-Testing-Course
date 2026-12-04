@@ -23,6 +23,8 @@ from pathlib import Path
 
 import pytest
 
+from exec_helpers import execute_notebook
+
 ROOT = Path(__file__).resolve().parents[1]
 C1 = "1. Дизайн и анализ экспериментов"
 L02 = f"{C1}/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb"
@@ -558,16 +560,13 @@ def test_inv_5_selfcheck_detects_corruption():
 # ---------------------------------------------------------------- INV-6: исполнение (slow)
 def _run_pair(rev, workdir):
     import nbformat
-    from nbclient import NotebookClient
     nb0 = _nb(rev, L17)
     cells = [{"cell_type": "code", "id": cid, "metadata": {}, "execution_count": None, "outputs": [],
               "source": _src(_cell(nb0, cid))} for cid in ("cell-002", "cell-056")]
     nb = nbformat.from_dict({"cells": cells, "metadata": nb0["metadata"], "nbformat": 4, "nbformat_minor": 5})
     workdir.mkdir(parents=True, exist_ok=True)
-    client = NotebookClient(nb, timeout=600, kernel_name="python3", allow_errors=False,
-                            resources={"metadata": {"path": str(workdir)}})
     t0 = time.perf_counter()
-    client.execute()  # при ошибке ячейки бросит CellExecutionError
+    execute_notebook(nb, cwd=workdir, backend=None, cell_timeout=600)  # CellExecutionError при ошибке ячейки
     dt = time.perf_counter() - t0
     return nb.cells[1], dt
 
@@ -575,13 +574,9 @@ def _run_pair(rev, workdir):
 @pytest.fixture(scope="module")
 def _exec_results(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("b22-exec")
-    saved = os.environ.pop("MPLBACKEND", None)  # без Agg: иначе PNG не сохраняется (PROGRESS Q02)
-    try:
-        base_cell, base_dt = _run_pair(BASE, tmp / "base")
-        rev_cell, rev_dt = _run_pair(REV, tmp / "rev")
-    finally:
-        if saved is not None:
-            os.environ["MPLBACKEND"] = saved
+    # backend=None (без Agg): иначе PNG не сохраняется (PROGRESS Q02)
+    base_cell, base_dt = _run_pair(BASE, tmp / "base")
+    rev_cell, rev_dt = _run_pair(REV, tmp / "rev")
     return {"base_cell": base_cell, "base_dt": base_dt, "rev_cell": rev_cell, "rev_dt": rev_dt}
 
 

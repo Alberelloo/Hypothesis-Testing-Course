@@ -314,15 +314,15 @@ def test_inv_3_appendix_has_only_allowed_h2_headings():
 CHILD_EXEC = r"""
 import json, sys
 from nbformat import from_dict
-from nbclient import NotebookClient
+sys.path.insert(0, sys.argv[4])
+from exec_helpers import execute_notebook
 raw = json.load(open(sys.argv[1], encoding="utf-8"))
 for c in raw["cells"]:  # в памяти: source-список → строка (nbclient ожидает строку); на диск не пишется
     if isinstance(c.get("source"), list):
         c["source"] = "".join(c["source"])
 nb = from_dict(raw)
 # allow_errors=False по умолчанию: CellExecutionError при любой ошибке ячейки
-NotebookClient(nb, timeout=900, kernel_name="python3",
-               resources={"metadata": {"path": sys.argv[2]}}).execute()
+nb = execute_notebook(nb, cwd=sys.argv[2], backend="Agg", cell_timeout=900)
 out = {c.get("id"): c.get("outputs", []) for c in nb.cells if c.cell_type == "code"}
 json.dump(out, open(sys.argv[3], "w", encoding="utf-8"), ensure_ascii=False, default=str)
 print("EXEC_OK cells=%d" % len(nb.cells))
@@ -356,7 +356,8 @@ def test_inv_4_notebook_executes_without_cell_errors_and_gen119_shares_equal_bas
     folder = ROOT / LEC08_DIR
     env = {k: v for k, v in os.environ.items()}
     env["MPLBACKEND"] = "Agg"
-    r = subprocess.run([str(VENV_PY), str(script), str(nb_tmp), str(folder), str(out_json)],
+    r = subprocess.run([str(VENV_PY), str(script), str(nb_tmp), str(folder), str(out_json),
+                        str(Path(__file__).resolve().parent)],
                        cwd=str(folder), env=env, capture_output=True, encoding="utf-8", timeout=1500)
     assert r.returncode == 0 and "EXEC_OK" in r.stdout, (
         f"код {r.returncode}\nstdout: {r.stdout[-1500:]}\nstderr: {r.stderr[-3000:]}")
@@ -512,8 +513,7 @@ def test_inv_6_readme08_obzor_goals_4_5_mention_appendix():
     assert "в приложении" in goals[4], goals[4][:160]
 
 
-def test_inv_6_build_site_exit_zero():
+def test_inv_6_build_site_exit_zero(built_site):
     """INV-6: python site/build_site.py возвращает 0 (сборка сайта не сломана)."""
-    r = subprocess.run([sys.executable, "site/build_site.py"], cwd=str(ROOT),
-                       capture_output=True, text=True, timeout=600)
+    r = built_site.proc
     assert r.returncode == 0, f"код {r.returncode}\n{r.stdout[-1500:]}\n{r.stderr[-1500:]}"

@@ -498,7 +498,6 @@ def test_inv_6_info_adr_base64_figure_vs_spec_regex():
 
 
 # ---------------------------------------------------------------- INV-7 (исполняемость)
-def test_inv_7_site_build_exit_zero():
-    r = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True, text=True,
-                       timeout=900, stdin=subprocess.DEVNULL)
+def test_inv_7_site_build_exit_zero(built_site):
+    r = built_site.proc
     assert r.returncode == 0, r.stderr[-2000:]

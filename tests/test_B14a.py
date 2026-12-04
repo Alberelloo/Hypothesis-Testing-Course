@@ -27,6 +27,9 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+
+from exec_helpers import execute_notebook
+from exec_helpers import NOTEBOOK_BACKEND
 from scipy import stats
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,8 +51,8 @@ OUT_CELLS = ["b14-demo", "b14-check"]
 CHECK_OK = "B14 сверка с лекцией: OK"
 PLAIN_NAMES = ["compare_groups", "cuped"]
 
-SITE_PAGES = {"02": "site_build/docs/course-1/l02.ipynb", "05": "site_build/docs/course-1/l05.ipynb"}
-MKDOCS_YML = "site_build/mkdocs.yml"
+SITE_PAGES = {"02": "docs/course-1/l02.ipynb", "05": "docs/course-1/l05.ipynb"}
+MKDOCS_YML = "mkdocs.yml"  # относительно built_site.out
 
 # Ожидаемые тексты сигнатур (спека, раздел «Сигнатуры»)
 EXPECTED_ARGS_COMPARE = [
@@ -682,16 +685,11 @@ def _run_nb_slow(k, monkeypatch):
     """Исполнение через nbclient. Парсинг — json; nbformat нужен только чтобы передать nbclient
     NotebookNode из уже разобранного json (nbclient не принимает dict)."""
     import nbformat
-    from nbclient import NotebookClient
-    monkeypatch.setenv("MPLBACKEND", "Agg")
     raw = _nb(REV, LEC[k])
     for c in raw["cells"]:  # nbformat.reads склеивает source-список в строку; nbclient ожидает строку
         c["source"] = _src(c)
     nb = nbformat.from_dict(raw)
-    client = NotebookClient(nb, timeout=900, kernel_name="python3", allow_errors=False,
-                            resources={"metadata": {"path": str(ROOT / LEC_DIR[k])}})
-    client.execute()
-    return nb
+    return execute_notebook(nb, cwd=ROOT / LEC_DIR[k], backend=NOTEBOOK_BACKEND[k], cell_timeout=900, lesson=k)
 
 
 @pytest.mark.slow
@@ -733,9 +731,8 @@ def test_inv_5_no_plotting_outside_plot_cell(k):
 
 
 @pytest.fixture(scope="module")
-def site_build_proc():
-    p = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True, text=True,
-                       encoding="utf-8", timeout=900)
+def site_build_proc(built_site):
+    p = built_site.proc
     return p
 
 
@@ -746,11 +743,11 @@ def test_inv_7_build_site_exit_zero(site_build_proc):
 
 
 @pytest.mark.parametrize("k", LECTURES)
-def test_inv_5_site_details_before_hide_input(k, site_build_proc):
+def test_inv_5_site_details_before_hide_input(k, site_build_proc, built_site):
     """INV-5 (сайт): перед каждой code-ячейкой с тегом hide-input стоит md-ячейка, начинающаяся с <details>
     и содержащая plot_effects."""
     assert site_build_proc.returncode == 0, "build_site.py не отработал"
-    page = ROOT / SITE_PAGES[k]
+    page = built_site.out / SITE_PAGES[k]
     nb = json.loads(page.read_text(encoding="utf-8"))
     cells = nb["cells"]
     hidden = [i for i, c in enumerate(cells) if "hide-input" in c.get("metadata", {}).get("tags", [])]
@@ -764,10 +761,10 @@ def test_inv_5_site_details_before_hide_input(k, site_build_proc):
     assert "# @title" not in text, "в details осталась строка # @title"
 
 
-def test_inv_5_mkdocs_remove_input_tags(site_build_proc):
+def test_inv_5_mkdocs_remove_input_tags(site_build_proc, built_site):
     """INV-5 (сайт): site_build/mkdocs.yml содержит remove_input_tags с hide-input."""
     assert site_build_proc.returncode == 0, "build_site.py не отработал"
-    text = (ROOT / MKDOCS_YML).read_text(encoding="utf-8")
+    text = (built_site.out / MKDOCS_YML).read_text(encoding="utf-8")
     pat = re.compile(r"remove_tag_config:\s*\n\s*remove_input_tags:\s*\n\s*-\s*hide-input")
     assert pat.search(text), "в mkdocs.yml нет remove_tag_config/remove_input_tags/hide-input"
 
@@ -787,11 +784,11 @@ def _course_solution_count():
     return total
 
 
-def test_inv_5_solution_details_count_matches_tags(site_build_proc):
+def test_inv_5_solution_details_count_matches_tags(site_build_proc, built_site):
     """INV-5 (сайт): число «<summary>Решение» в страницах сайта = числу code-ячеек с тегом solution в корпусе."""
     assert site_build_proc.returncode == 0, "build_site.py не отработал"
     site_count = 0
-    for p in (ROOT / "site_build" / "docs").rglob("*.ipynb"):
+    for p in (built_site.out / "docs").rglob("*.ipynb"):
         site_count += p.read_text(encoding="utf-8").count("<summary>Решение")
     assert site_count == _course_solution_count(), (site_count, _course_solution_count())
 
