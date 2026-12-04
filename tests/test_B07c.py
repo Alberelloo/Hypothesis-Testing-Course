@@ -1,4 +1,4 @@
-"""Тесты B07c: эксперимент-ревью дизайн-дока в конце лекции 17 и часы 17 (1.5 ч после B29).
+"""Тесты B07c: эксперимент-ревью дизайн-дока в конце лекции 17 и часы 17 (3 ч после Q13).
 
 Инварианты INV-1…INV-5 из specs/B07c.md («Инварианты для тестов»).
 Правило tests/README.md («Регрессионные тесты задачи Bxx»):
@@ -267,15 +267,16 @@ def test_inv_4_where_in_course_links_point_to_existing_folders_and_topics():
 def test_inv_5_hours_17_passport_course_plan_and_sums():
     """Часы проверяются для REV (по умолчанию HEAD) против канона hours_canon (B29): при REV старше B29 тест
     ожидаемо падает."""
+    EXP17 = "%g" % hours_canon.HOURS["17"]  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
     lec_readme = blob(REV, LEC_README_REL)
     times = TIME_RE.findall(lec_readme)
-    assert times == ["1.5"], f"[{REV}] **Время:** в README 17: {times}"
+    assert times == [EXP17], f"[{REV}] **Время:** в README 17: {times}"
     course = blob(REV, COURSE_README_REL)
     rows = dict(hours_tables(course))
-    assert rows["17"]["Время (ч)"] == "1.5", f"[{REV}] README курса, строка 17: {rows['17']}"
+    assert rows["17"]["Время (ч)"] == EXP17, f"[{REV}] README курса, строка 17: {rows['17']}"
     plan = blob(REV, PLAN_REL)
     plan_rows = {n: r for n, r in hours_tables(plan)}
-    assert plan_rows["17"]["Время (ч)"] == "1.5", f"[{REV}] PLAN I.17: {plan_rows['17']}"
+    assert plan_rows["17"]["Время (ч)"] == EXP17, f"[{REV}] PLAN I.17: {plan_rows['17']}"
     objem = [l for l in course.splitlines() if l.startswith("**Объём:**")]
     # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
     assert objem == [hours_canon.OBJEM_LINE], f"[{REV}] «Объём»: {objem}"

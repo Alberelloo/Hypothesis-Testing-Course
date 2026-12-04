@@ -389,7 +389,7 @@ def test_inv_6_course_readme_row_and_m7_order():
 
 def test_inv_6_plan_row_m7_and_itog():
     """INV-6: PLAN.md — строка I.П7 (время 3, опоры, данные, ✅), M7 = «16 → 17 → П7», «Итог»: практика
-    7 занятий · 15 ч, итого 24 занятия · 45 ч."""
+    7 занятий · 15 ч, итого 24 занятия · 46.5 ч."""
     text = PLAN.read_text(encoding="utf-8")
     rows = [l for l in text.splitlines() if l.startswith("| I.П7 |")]
     assert len(rows) == 1, rows
@@ -413,8 +413,8 @@ def test_inv_6_notebook_header_has_3h_and_deps():
 
 
 def test_inv_6_objem_literal_and_sums_equal_course_table():
-    """INV-6: строка «Объём» равна суммам таблиц README курса (22 занятия, 42 ч; 17 лекций, 30 ч;
-    5 семинаров, 12 ч; с планируемыми — 24 занятия, 45 ч)."""
+    """INV-6: строка «Объём» равна суммам таблиц README курса (22 занятия, 43.5 ч; 17 лекций, 31.5 ч;
+    5 семинаров, 12 ч; с планируемыми — 24 занятия, 46.5 ч)."""
     lines = [l for l in COURSE_README.read_text(encoding="utf-8").splitlines() if l.startswith("**Объём:**")]
     # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
     assert lines == [hours_canon.OBJEM_LINE], lines

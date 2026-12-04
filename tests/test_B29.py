@@ -18,6 +18,7 @@ import pytest
 TESTS = Path(__file__).resolve().parent
 ROOT = TESTS.parent
 sys.path.insert(0, str(TESTS))
+import types
 import hours_canon as hc  # noqa: E402
 
 COURSE_DIR = "1. Дизайн и анализ экспериментов"
@@ -33,7 +34,7 @@ TIME_RE = re.compile(r"\*\*Время:\*\*\s*([\d.]+)\s*ч")
 EPS = 1e-9
 NUMS = sorted(hc.PAIRS)  # 22 существующих занятия
 SEMINAR_NUMS = ["П1", "П2", "П3", "П4", "П7"]
-TWO_PAIR = {"02", "05", "12", "П3", "П4", "П7"}
+TWO_PAIR = {"02", "05", "12", "П3", "П4", "П7", "17"}  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
 CHANGED_TESTS = ["test_B02.py", "test_B05.py", "test_B07a.py", "test_B07c.py", "test_B08.py"]
 IMPORTING_TESTS = ["test_B02.py", "test_B07a.py", "test_B07c.py", "test_B08.py"]
 STALE_LITERALS = ["46 ч", "62 ч", "65 ч", "63.25", "66.25", "47.25"]
@@ -184,7 +185,18 @@ def parse_itog_value(value):
 def adr7_revision_section():
     text = read(ADR7[0])
     assert "## Ревизия B29" in text, "нет раздела «## Ревизия B29»"
-    return text.split("## Ревизия B29", 1)[1]
+    sec = text.split("## Ревизия B29", 1)[1]
+    if "## Ревизия Q13" in sec:  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
+        sec = sec.split("## Ревизия Q13", 1)[0]
+    return sec
+
+
+def canon_b29():
+    """Канон часов на последнем коммите B29 (исторические тексты B29 сверяются с ним).  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)"""
+    sha = git("log", "--grep=^B29:", "-n1", "--format=%H").strip()
+    ns = {}
+    exec(git("show", f"{sha}:tests/hours_canon.py"), ns)
+    return ns
 
 
 def literal_strings_no_docstrings(path):
@@ -260,6 +272,8 @@ def test_inv_1_passport_single_entry_equals_canon(num):
 
 
 def test_inv_1_spec_canon_table_equals_module():
+    assert canon_b29()["PAIRS"]["17"] == 1  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
+    hc = types.SimpleNamespace(**canon_b29())  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
     rows = spec_canon_rows()
     assert len(rows) == 24, f"строк таблицы спеки: {len(rows)}"
     got = {n: (p, h) for n, p, h in rows}
@@ -272,6 +286,8 @@ def test_inv_1_spec_canon_table_equals_module():
 
 
 def test_inv_1_canon_literals_identical_to_spec_text():
+    assert canon_b29()["PAIRS"]["17"] == 1  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
+    hc = types.SimpleNamespace(**canon_b29())  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
     spec = read(SPEC)
     for name in ("OBJEM_LINE", "NORM_LINE", "PLAN_RULE_LINE"):
         lit = getattr(hc, name)
@@ -354,7 +370,7 @@ def test_inv_3_objem_pairs_equal_sums_of_canon():
     assert len(got) == 4, got
     for i, (g, e) in enumerate(zip(got, expect)):
         assert g[0] == e[0] and g[1] == pytest.approx(e[1], abs=EPS), f"пара {i}: строка {g}, по канону {e}"
-    assert expect == [(22, 42.0), (17, 30.0), (5, 12.0), (24, 45.0)], expect
+    assert expect == [(22, 43.5), (17, 31.5), (5, 12.0), (24, 46.5)], expect  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
 
 
 def test_inv_3_norm_line_exact_and_next_to_objem():
@@ -382,7 +398,7 @@ def test_inv_3_plan_itog_kurs1_literals_equal_sums_of_tables():
     assert parse_itog_value(k1["Практический блок"]) == (len(pr_hours), pytest.approx(sum(pr_hours), abs=EPS))
     tot = parse_itog_value(k1["Итого"])
     assert tot == (len(th_hours) + len(pr_hours), pytest.approx(sum(th_hours) + sum(pr_hours), abs=EPS))
-    assert tot == (24, pytest.approx(45.0, abs=EPS))
+    assert tot == (24, pytest.approx(46.5, abs=EPS))  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
 
 
 def test_inv_3_plan_itog_course2_unchanged_vs_parent():
@@ -405,6 +421,8 @@ def test_inv_4_adr7_revision_section_terms():
 
 
 def test_inv_4_adr7_revision_table_24_rows_equal_canon():
+    assert canon_b29()["PAIRS"]["17"] == 1  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
+    hc = types.SimpleNamespace(**canon_b29())  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
     sec = adr7_revision_section()
     rows = re.findall(r"^\| (\d\d|П\d) \| (\d) \| ([\d.]+) \|\s*$", sec, re.M)
     assert len(rows) == 24, f"строк таблицы ревизии: {len(rows)}"

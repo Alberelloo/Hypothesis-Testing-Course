@@ -354,15 +354,15 @@ def test_inv_3a_plan_itog_literals_equal_table_sums():
     # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
     for label in hours_canon.ITOG:
         assert itog[label] == hours_canon.ITOG[label], itog[label]
-    assert th == (17, pytest.approx(30.0, abs=EPS))
+    assert th == (17, pytest.approx(31.5, abs=EPS))  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
     assert pr == (7, pytest.approx(15.0, abs=EPS))
-    assert tot == (24, pytest.approx(45.0, abs=EPS))
+    assert tot == (24, pytest.approx(46.5, abs=EPS))  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
 
 
 def test_inv_3b_objem_single_line_four_pairs():
     pairs = objem_pairs()
     # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
-    assert pairs == [("22", "42"), ("17", "30"), ("5", "12"), ("24", "45")], pairs
+    assert pairs == [("22", "43.5"), ("17", "31.5"), ("5", "12"), ("24", "46.5")], pairs  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
 
 
 def test_inv_3b_objem_pairs_equal_table_sums():
@@ -386,7 +386,7 @@ def test_inv_3b_objem_pairs_equal_table_sums():
     itog = plan_itog_cells()["Итого"]
     # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
     assert itog == hours_canon.ITOG["Итого"]
-    assert got[3] == (24, pytest.approx(45.0, abs=EPS))
+    assert got[3] == (24, pytest.approx(46.5, abs=EPS))  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
 
 
 # ---------- INV-4: пререквизиты названы и привязаны к занятиям ----------
