@@ -631,10 +631,24 @@ def _forbidden(p):
     return p in FORBIDDEN_EXACT or p.startswith(("1. ", "2. "))
 
 
-def test_inv_7_diff_within_whitelist(base_sha, rev_sha):
-    """INV-7 (крит. 8): git diff BASE..REV --name-only ⊆ белому списку; pages.yml и 1./2. не затронуты."""
-    changed = _git("diff", "--name-only", base_sha, rev_sha).splitlines()
-    print("[Q10] BASE..REV изменённые пути:")
+def _q10_changed_files():
+    """Объединение файлов по коммитам с темой «Q10:» (а не diff диапазона: между ними лежат коммиты других задач)."""
+    shas = []
+    for line in _git("log", "--format=%H%x1f%s").splitlines():
+        h, subj = line.split("\x1f", 1)
+        if subj.startswith("Q10:"):
+            shas.append(h)
+    files = set()
+    for sha in shas:
+        files.update(p for p in _git("show", "--name-only", "--format=", sha).splitlines() if p)
+    return sorted(files), shas
+
+
+def test_inv_7_diff_within_whitelist():
+    """INV-7 (крит. 8): файлы коммитов «Q10:» ⊆ белому списку; pages.yml и 1./2. не затронуты.
+    Диапазон BASE..REV не используется: в нём лежат коммиты Q11 (см. решение координатора)."""
+    changed, shas = _q10_changed_files()
+    print(f"[Q10] коммитов «Q10:»: {len(shas)}; объединение путей:")
     for p in changed:
         print("  ", p)
     bad = [p for p in changed if _forbidden(p) or not any(re.fullmatch(rx, p) for rx in ALLOWED_RX)]
