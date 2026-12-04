@@ -27,6 +27,9 @@ import pytest
 
 from exec_helpers import execute_notebook
 
+sys.path.insert(0, str(Path(__file__).parent))
+import numcheck  # noqa: E402  (Q11: сверка чисел по значению)
+
 ROOT = Path(__file__).resolve().parents[1]
 C1_NAME = "1. Дизайн и анализ экспериментов"
 P4_DIR = f"{C1_NAME}/П4. Последовательное тестирование"
@@ -447,10 +450,10 @@ def test_inv_4_signed_numbers_of_cell_087_are_in_cell_086_output():
     """INV-4: каждое число со знаком, которое цитирует cell-087, есть в выводе cell-086."""
     cells = _by_id(_nb())
     signed = sorted(set(re.findall(r"[+-]\d+\.\d+", _src(cells[CELL_NUM_MD]))))
-    out86 = "\n".join(_out_texts(cells[CELL_BUG_MD]))
     print(f"\nчисла со знаком в cell-087: {signed}")
     assert signed, "в cell-087 нет чисел со знаком"
-    missing = [s for s in signed if s not in out86]
+    # Q11: сверка по значению со знаком (tests/numcheck.py), источник — вывод cell-086
+    missing = numcheck.unconfirmed(signed, [cells[CELL_BUG_MD]], ("id",))
     assert not missing, f"нет в выводе cell-086: {missing}"
 
 

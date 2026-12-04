@@ -19,6 +19,9 @@ import pytest
 
 from exec_helpers import execute_notebook
 
+sys.path.insert(0, str(Path(__file__).parent))
+import numcheck  # noqa: E402  (Q11: сверка чисел по значению)
+
 ROOT = Path(__file__).resolve().parents[1]
 C1_NAME = "1. Дизайн и анализ экспериментов"
 C1 = ROOT / C1_NAME
@@ -55,6 +58,13 @@ NUM_RE = re.compile(r"\d+[.,]\d+|\d{2,}")
 # занятия в ссылке «([занятие 08](URL))» в новой ячейке 04. Остальные записи убраны, чтобы не
 # маскировать будущие числа (например «10», «80»). Прочие числа из текста — из вывода или из цифр с точкой.
 NUM_EXCLUDED = {"08"}
+# Q11: токены, не подтверждённые выводом названных ячеек: {(ноутбук, токен): "(н)|(в) причина"}
+Q11_UNCONFIRMED = {}
+# Q11: в тексте знак стоит вне токена («Δ₁/δ = -0.25»), в выводе число со знаком: для этих токенов "abs".
+# Ячейки 04 без id, поэтому ключ — («04», индекс markdown-ячейки в ноутбуке, токен); токен в другой ячейке 04
+# остаётся с ("id",). Тест проверяет опорную фразу в source ячейки: сдвиг индексов роняет тест.
+T2_ABS_CELL04 = 80
+Q11_T2_DERIVATIONS = {("04", T2_ABS_CELL04, t): ("id", "abs") for t in ("0.25", "0.50", "0.75")}
 
 NEW_P2_IDS = {"b04a5b01", "b04a5b02", "b04a5b03", "b04a5b04", "b04a5b05"}
 P2_OUTPUT_CHECKED = NEW_P2_IDS | {"516ba9a6"}
@@ -411,27 +421,55 @@ def test_inv_5_nb04_new_code_cell_runs_in_clean_namespace():
 
 
 def _nums(text):
-    return {n for n in NUM_RE.findall(re.sub(r"\]\([^)]*\)", "", text)) if n not in NUM_EXCLUDED}
+    """Токены чисел markdown; у токена, за которым стоит «%», суффикс «%» сохраняется (Q11)."""
+    text = re.sub(r"\]\([^)]*\)", "", text)
+    return {m.group(0) + ("%" if text[m.end():m.end() + 1] == "%" else "")
+            for m in NUM_RE.finditer(text) if m.group(0) not in NUM_EXCLUDED}
+
+
+def _derivations(tok, name=None, idx=None):
+    """Q11: производные по правилу спеки — у токена с «%» ("id", "pct"), без «%» ("id",);
+    исключения — Q11_T2_DERIVATIONS по ключу (ноутбук, индекс ячейки, токен)."""
+    return Q11_T2_DERIVATIONS.get((name, idx, tok)) or (("id", "pct") if tok.endswith("%") else ("id",))
+
+
+def _t2_unconfirmed():
+    """Q11: множество (ноутбук, токен) чисел новых markdown 04 и П2, не подтверждённых по значению выводами
+    code-ячеек (numcheck). 04 — по markdown-ячейкам раздела отдельно (индекс нужен ключу Q11_T2_DERIVATIONS);
+    П2 — новые markdown b04a5b01, b04a5b05 против code b04a5b02..04."""
+    cells = _nb(NB04)["cells"]
+    _, sec = _section_cells(cells)
+    code04 = [c for c in sec if c.get("cell_type") == "code"]
+    cp = _nb(NBP2)["cells"]
+    code_p2 = [_find_cell(cp, i) for i in ("b04a5b02", "b04a5b03", "b04a5b04")]
+    # опорная фраза каждого исключения Q11_T2_DERIVATIONS: токен — на месте «Δ₁/δ = -токен» в названной ячейке
+    for (name, idx, tok) in Q11_T2_DERIVATIONS:
+        c = cells[idx]
+        assert any(c is x for x in sec) and c.get("cell_type") == "markdown", f"ячейка {idx} не markdown раздела 04"
+        assert f"\\Delta_1/\\delta = -{tok}" in _src(c), f"в ячейке {idx} нет опорной фразы «Δ₁/δ = -{tok}»"
+    actual = set()
+    for i, c in enumerate(cells):
+        if c.get("cell_type") == "markdown" and any(c is x for x in sec):
+            for n in _nums(_src(c)):
+                # сверка по значению с допуском по последнему знаку (tests/numcheck.py, Q11)
+                if numcheck.unconfirmed([n], code04, _derivations(n, "04", i)):
+                    actual.add(("04", n))
+    md_p2 = "\n".join(_src(_find_cell(cp, i)) for i in ("b04a5b01", "b04a5b05"))
+    for n in _nums(md_p2):
+        if numcheck.unconfirmed([n], code_p2, _derivations(n, "П2")):
+            actual.add(("П2", n))
+    return actual
 
 
 def test_inv_5_numbers_in_new_markdown_appear_in_outputs():
     """INV-5: каждое число в новых markdown-ячейках 04 и П2 есть в outputs новых code-ячеек того же
     ноутбука. Номера занятий и δ, α из постановки — в NUM_EXCLUDED."""
     # 04: раздел (markdown и code), outputs новых code-ячеек раздела
-    cells = _nb(NB04)["cells"]
-    _, sec = _section_cells(cells)
-    md04 = "\n".join(_src(c) for c in sec if c.get("cell_type") == "markdown")
-    out04 = "\n".join(_out_text(c) for c in sec if c.get("cell_type") == "code")
-    # П2: новые markdown (b04a5b01, b04a5b05) и outputs новых code (b04a5b02..04)
-    cp = _nb(NBP2)["cells"]
-    md_p2 = "\n".join(_src(_find_cell(cp, i)) for i in ("b04a5b01", "b04a5b05"))
-    out_p2 = "\n".join(_out_text(_find_cell(cp, i)) for i in ("b04a5b02", "b04a5b03", "b04a5b04"))
-    missing = []
-    for name, md, out in (("04", md04, out04), ("П2", md_p2, out_p2)):
-        for n in sorted(_nums(md)):
-            if n not in out:
-                missing.append(f"{name}: «{n}»")
-    assert not missing, "числа в markdown без вывода:\n" + "\n".join(missing)
+    actual = _t2_unconfirmed()
+    missing = sorted(actual - set(Q11_UNCONFIRMED))
+    assert not missing, "числа в markdown без вывода:\n" + "\n".join(f"{a}: «{b}»" for a, b in missing)
+    stale = sorted(set(Q11_UNCONFIRMED) - actual)
+    assert not stale, f"устаревшие записи Q11_UNCONFIRMED: {stale}"
 
 
 def test_inv_7_forward_links_30_on_commit_d67f29a():

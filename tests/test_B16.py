@@ -31,6 +31,9 @@ import pytest
 
 from exec_helpers import execute_notebook
 
+sys.path.insert(0, str(Path(__file__).parent))
+import numcheck  # noqa: E402  (Q11: сверка чисел по значению)
+
 ROOT = Path(__file__).resolve().parents[1]
 C1 = "1. Дизайн и анализ экспериментов"
 L09_DIR = f"{C1}/09. Последовательное тестирование"
@@ -70,7 +73,18 @@ LINK_D3 = re.compile(r"\]\((https://github\.com/Alberelloo/Hypothesis-Testing-Co
 # INV-5: токены чисел, исключения по спеке
 NUM_TOKEN = re.compile(r"\d+[.,]\d+|\d{2,}")
 PCT_WHITELIST = {"07", "10", "2000", "95"}
-FLOAT_RE = re.compile(r"(?<![\w.])\d+\.\d+(?!\w)")
+# Q11: ячейки-источники по ячейке-тексту (единственное сужение набора: «25%» в CMP_ID — только gen039)
+Q11_SOURCES = {
+    CMP_ID: (GEN039,),
+    RESERVE_MD: (RESERVE_CODE,), RESERVE_RES: (RESERVE_CODE, GEN039),
+    AFTER_MD: (AFTER_CODE,), AFTER_RES: (AFTER_CODE,),
+    PLAN_ID: (GEN039, RESERVE_CODE, AFTER_CODE), CONCL: (GEN039, RESERVE_CODE, AFTER_CODE),
+}
+# Q11: неподтверждённые токены {(ячейка, токен): "(н) номер/параметр, не вычисленное значение" или
+# "(в) вычисленное значение без подтверждения"}
+Q11_UNCONFIRMED = {
+    (PLAN_ID, "09"): "(н) номер занятия в заголовке, не вычисленное значение",
+}
 
 
 # ---------------------------------------------------------------- git
@@ -163,12 +177,6 @@ def _clean_md(text):
 
 def _d3_links(text):
     return [(m.group(1), m.end()) for m in LINK_D3.finditer(text)]
-
-
-def _pct_ok(tok, nums):
-    """INV-5 (буква спеки): существует v в выводах 09 с round(100·v, d) == токен."""
-    d = len(tok.split(".")[1]) if "." in tok else 0
-    return any(round(100 * v, d) == float(tok) for v in nums)
 
 
 # ---------------------------------------------------------------- INV-1
@@ -328,25 +336,43 @@ def test_inv_4_gst_plus_condition_in_one_bullet():
 
 
 # ---------------------------------------------------------------- INV-5
-def test_inv_5_numbers_confirmed_by_09_outputs():
-    """INV-5: каждый токен чисел в OlgXEQP1rjhC, qgGVBSLFD-vb и b16-* (после удаления URL и $…$)
-    либо подстрока вывода code-ячеек 09, либо (при «%») round(100·v, d) == токен для v из выводов,
-    либо в whitelist {07, 10, 2000, 95}."""
-    cells = _cells(REV)
-    out_text = "\n".join(_out_text(c) for c in cells if c.get("cell_type") == "code")
-    out_nums = [float(x) for x in FLOAT_RE.findall(out_text)]
+def _inv5_raw(cells):
+    """Список (id ячейки, токен, строка нарушения) без учёта Q11_UNCONFIRMED."""
     bad = []
     for cid in [PLAN_ID, CMP_ID, *NEW_MD]:
+        src = [_find(cells, s) for s in Q11_SOURCES[cid]]
         cleaned = _clean_md(_src(_find(cells, cid)))
         for m in NUM_TOKEN.finditer(cleaned):
             tok = m.group(0).replace(",", ".")
-            if tok in PCT_WHITELIST or tok in out_text:
+            if tok in PCT_WHITELIST:
                 continue
-            if cleaned[m.end():m.end() + 1] == "%" and _pct_ok(tok, out_nums):
+            deriv = ("id",)
+            if cleaned[m.end():m.end() + 1] == "%":
+                deriv = ("id", "pct", "complement100") if cid == CMP_ID else ("id", "pct")
+            if numcheck.confirm(tok, src, deriv):
                 continue
             ctx = cleaned[max(0, m.start() - 40):m.end() + 20].replace("\n", " ")
-            bad.append(f"{cid}: «{tok}» — «…{ctx}…»")
+            bad.append((cid, tok, f"{cid}: «{tok}» — «…{ctx}…»"))
+    return bad
+
+
+def _inv5_violations(cells):
+    """INV-5 (Q11): строки-нарушения — токены чисел в PLAN_ID, CMP_ID и NEW_MD (после удаления URL и $…$),
+    не подтверждённые по значению выводами ячеек из `Q11_SOURCES` (tests/numcheck.py), не из PCT_WHITELIST
+    и не записанные в Q11_UNCONFIRMED. Производные: у токена с «%» ("id", "pct"), без «%» ("id",);
+    у CMP_ID токены с «%» ещё "complement100" («экономит 25%» при выводе «75.487%»)."""
+    return [msg for cid, tok, msg in _inv5_raw(cells) if (cid, tok) not in Q11_UNCONFIRMED]
+
+
+def test_inv_5_numbers_confirmed_by_09_outputs():
+    """INV-5 (Q11): каждый токен чисел в OlgXEQP1rjhC, qgGVBSLFD-vb и b16-* (после удаления URL и $…$)
+    подтверждён по значению (допуск по последнему знаку) выводом ячеек из карты Q11_SOURCES либо в
+    whitelist {07, 10, 2000, 95}; записи Q11_UNCONFIRMED точны (устаревшая запись роняет тест)."""
+    cells = _cells(REV)
+    bad = _inv5_violations(cells)
     assert not bad, "числа без подтверждения выводом 09:\n" + "\n".join(bad)
+    actual = {(cid, tok) for cid, tok, _ in _inv5_raw(cells)}
+    assert actual == set(Q11_UNCONFIRMED), f"Q11_UNCONFIRMED неточен: {sorted(actual ^ set(Q11_UNCONFIRMED))}"
 
 
 def test_inv_5_no_old_numbering_in_new_or_changed_text():

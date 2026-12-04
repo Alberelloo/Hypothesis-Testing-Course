@@ -26,6 +26,9 @@ import pytest
 
 from exec_helpers import execute_notebook
 
+sys.path.insert(0, str(Path(__file__).parent))
+import numcheck  # noqa: E402  (Q11: сверка чисел по значению)
+
 ROOT = Path(__file__).resolve().parents[1]
 C1 = "1. Дизайн и анализ экспериментов"
 DIR06 = f"{C1}/06. Подбор уровня значимости и размера выборки теста"
@@ -128,8 +131,9 @@ def _rev_b11_md():
 
 
 def _rev_b11_code_outputs():
+    """Ячейки B11_CODE на REV (code-ячейки как источник чисел для numcheck, Q11)."""
     by = _by_id(_cells(REV))
-    return "\n".join(_outputs_text(by[cid]) for cid in B11_CODE)
+    return [by[cid] for cid in B11_CODE]
 
 
 # ---------------------------------------------------------------- INV-1
@@ -480,10 +484,16 @@ def test_inv_4_a_notebook_executes_and_b11_lines_match_saved(monkeypatch):
 
 # ---------------------------------------------------------------- INV-5 (числа и ссылки)
 def unsupported_numbers(text, support):
-    """Числа по NUM_RE (после вырезания URL), которых нет подстрокой в support и нет в ALLOWED_NUMBERS."""
+    """Числа по NUM_RE (после вырезания URL), которые не подтверждены по значению выводами ячеек `support`
+    (список code-ячеек, numcheck.confirm, Q11) и не входят в ALLOWED_NUMBERS (строковое равенство, до сверки).
+    У токена с «%» производные ("id", "pct"), иначе ("id",)."""
     prose = URL_RE.sub("]()", text)
-    return sorted({m.group(0) for m in NUM_RE.finditer(prose)
-                   if m.group(0) not in support and m.group(0) not in ALLOWED_NUMBERS})
+    toks = {m.group(0) for m in NUM_RE.finditer(prose)} - ALLOWED_NUMBERS
+    bad = set()
+    for t in toks:
+        if numcheck.unconfirmed([t], support, ("id", "pct") if t.endswith("%") else ("id",)):
+            bad.add(t)
+    return sorted(bad)
 
 
 def test_inv_5a_numbers_supported_by_outputs():
@@ -497,9 +507,9 @@ def test_inv_5a_detector_selfcheck():
     sup = _rev_b11_code_outputs()
     assert unsupported_numbers("приор 0.777 здесь", sup) == ["0.777"]
     assert unsupported_numbers("доля 0.9 здесь", sup) == []
-    m = re.search(r"\d+\.\d+", sup)
-    assert m, "в выводах B11_CODE нет десятичных чисел — опора детектора пуста"
-    assert unsupported_numbers(f"число {m.group(0)} здесь", sup) == []
+    dec = [str(n) for c in sup for n in numcheck.output_numbers(c) if n > 0 and "." in str(n) and "E" not in str(n)]
+    assert dec, "в выводах B11_CODE нет десятичных чисел — опора детектора пуста"
+    assert unsupported_numbers(f"число {dec[0]} здесь", sup) == []
 
 
 def test_inv_5b_old_numbering_detector_silent():

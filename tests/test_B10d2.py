@@ -16,6 +16,7 @@ import re
 import subprocess
 import sys
 import urllib.parse
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -43,6 +44,7 @@ REF_RE = re.compile(r"(?i)(лекци|заняти)\w*\s+\[?16(?!\d)")
 # Детектор старой нумерации: переиспользуем OLD из test_B01 (импорт модуля соседнего теста).
 sys.path.insert(0, str(ROOT / "tests"))
 import test_B01 as B01  # noqa: E402
+import numcheck  # noqa: E402  (Q11: сверка чисел по значению)
 
 OLD_RE = re.compile(r"(?<![\d.,])" + B01.OLD + r"(?![\d%])")
 
@@ -137,17 +139,25 @@ ALLOWED = _allowed_from_spec()
 
 
 def _support16():
-    """Текст text-выводов трёх ячеек лекции 16 на HEAD (источник чисел для INV-5)."""
+    """Три code-ячейки лекции 16 на HEAD (источник чисел для INV-5; список ячеек для numcheck, Q11)."""
     cells = [c for c in _nb(HEAD, NB16)["cells"] if _cid(c) in SRC16]
     assert len(cells) == 3, f"в 16 ячеек {SRC16}: {len(cells)}, ожидалось 3"
-    return "\n".join(_outputs_text(c) for c in cells)
+    return cells
 
 
 # ---------------------------------------------------------------- детекторы INV-5
 def unsupported_numbers(text, support):
-    """Числа вида \\d+\\.\\d+%? или \\d+%, которых нет подстрокой в support. Ссылки (URL с %D0) вырезаются."""
+    """Числа вида \\d+\\.\\d+%? или \\d+%, не подтверждённые по значению выводами ячеек `support` (список
+    code-ячеек, numcheck.confirm, Q11): у токена с «%» производные ("id", "pct"), иначе ("id",).
+    Ссылки (URL с %D0) вырезаются."""
     prose = URL_RE.sub("]()", text)
-    return sorted({m.group(0) for m in NUM_RE.finditer(prose) if m.group(0) not in support})
+    toks = {m.group(0) for m in NUM_RE.finditer(prose)}
+    bad = set()
+    for t in toks:
+        deriv = ("id", "pct") if t.endswith("%") else ("id",)
+        if numcheck.unconfirmed([t], support, deriv):
+            bad.add(t)
+    return sorted(bad)
 
 
 def ref_problems(text):
@@ -393,7 +403,8 @@ def test_inv_5a_detector_selfcheck():
     sup = _support16()
     assert unsupported_numbers("приор 0.777 здесь", sup) == ["0.777"]
     assert unsupported_numbers("приор 0.01243 здесь", sup) == []
-    assert "0.01243" in sup, "в выводах 16 нет 0.01243 — опора детектора пуста"
+    nums = {n for c in sup for n in numcheck.output_numbers(c)}
+    assert Decimal("0.01243") in nums, "в выводах 16 нет 0.01243 — опора детектора пуста"
 
 
 @pytest.mark.parametrize("k", ["06", "07", "13"])
