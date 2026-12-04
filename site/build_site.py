@@ -231,10 +231,36 @@ def build_playbook(lesson, by_path, modules):
         write(DOCS / page, r3(make_link_rewriter(by_path, modules, page)(read(path))))
 
 
+IMG_MD = re.compile(r'!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
+IMG_HTML = re.compile(r'<img\b[^>]*\bsrc="([^"]+)"')
+SOURCE_MARKER = '@@SOURCE_LINK@@'
+
+
+def copy_images(lesson, cells):
+    """Копирует локальные картинки markdown-ячеек в docs/<page_url>/<путь>: страница открывается по URL каталога,
+    а mkdocs-jupyter относительные src не переписывает (ADR 0016, R1, R4)."""
+    for cell in cells:
+        if cell['cell_type'] != 'markdown':
+            continue
+        text = ''.join(cell['source'])
+        for p in IMG_MD.findall(text) + IMG_HTML.findall(text):
+            if re.match(r'[A-Za-z][A-Za-z0-9+.-]*:', p) or p.startswith(('/', '#')):
+                continue
+            rel = unquote(p)
+            src = (lesson.folder / rel).resolve()
+            if src.is_file() and src.is_relative_to(lesson.folder.resolve()):
+                dst = DOCS / page_url(lesson.page) / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dst)
+            else:
+                print(f'WARNING: image not found: {lesson.page}: {p}', file=sys.stderr)
+
+
 def build_lesson(lesson, rewrite, r3):
     nb = json.loads(read(lesson.notebook))
     nb['metadata'].pop('widgets', None)
     cells = nb['cells']
+    copy_images(lesson, cells)
     first = ''.join(cells[0]['source']) if cells and cells[0]['cell_type'] == 'markdown' else ''
     if first.startswith('# '):
         first = first.split('\n', 1)[1] if '\n' in first else ''
@@ -246,7 +272,7 @@ def build_lesson(lesson, rewrite, r3):
     header = [f'# {lesson.id}. {lesson.title}']
     if passport and not has_overview:
         header.append(passport)
-    links = [f'[Исходник на GitHub]({GITHUB_TREE}{quote(lesson.rel)})']
+    links = [SOURCE_MARKER]  # настоящая ссылка ставится после rewrite: он превратил бы её в ссылку на страницу
     if lesson.kind == 'practice':
         links.insert(0, f'[![Открыть в Colab](https://colab.research.google.com/assets/colab-badge.svg)]({COLAB}{quote(lesson.notebook.relative_to(ROOT).as_posix())})')
     header.append(' · '.join(links))
@@ -270,6 +296,7 @@ def build_lesson(lesson, rewrite, r3):
         if cell['cell_type'] == 'markdown':
             text = re.sub(r'\s*·\s*\*\*Статус:\*\*[^\n]*', '', ''.join(cell['source']))  # статусы нужны в репозитории, на сайте их нет
             cell['source'] = r3(pb_links(rewrite(text))).splitlines(True) or ['']
+    new_cells[0]['source'] = [''.join(new_cells[0]['source']).replace(SOURCE_MARKER, f'[Исходник на GitHub]({GITHUB_TREE}{quote(lesson.rel)})')]
     nb['cells'] = new_cells
     out = DOCS / lesson.page
     write(out, json.dumps(nb, ensure_ascii=False, indent=1))
