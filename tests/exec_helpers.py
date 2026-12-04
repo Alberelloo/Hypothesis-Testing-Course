@@ -21,7 +21,7 @@ SiteBuild = namedtuple("SiteBuild", ["proc", "out"])
 
 # Бэкенд matplotlib для ядра: "Agg" -> MPLBACKEND=Agg, None -> MPLBACKEND удаляется из окружения ядра.
 # Ключ — номер занятия Курса I. Значения подтверждены диагнозом Q10 (ADR 0027).
-NOTEBOOK_BACKEND = {"02": "Agg", "05": "Agg", "16": "Agg"}
+NOTEBOOK_BACKEND = {"02": "Agg", "05": "Agg", "16": None}
 
 
 def build_site(root: Path = ROOT, dest: Path | None = None, timeout: int = 900) -> SiteBuild:
