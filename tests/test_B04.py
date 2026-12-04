@@ -433,39 +433,45 @@ def _derivations(tok, name=None, idx=None):
     return Q11_T2_DERIVATIONS.get((name, idx, tok)) or (("id", "pct") if tok.endswith("%") else ("id",))
 
 
-def _t2_unconfirmed():
-    """Q11: множество (ноутбук, токен) чисел новых markdown 04 и П2, не подтверждённых по значению выводами
-    code-ячеек (numcheck). 04 — по markdown-ячейкам раздела отдельно (индекс нужен ключу Q11_T2_DERIVATIONS);
-    П2 — новые markdown b04a5b01, b04a5b05 против code b04a5b02..04."""
+def _t2_unconfirmed(md_cells, src_cells, name="04", indices=None):
+    """Q11: множество (name, токен) чисел markdown-ячеек `md_cells`, не подтверждённых по значению выводами
+    code-ячеек `src_cells` (numcheck). Токены берутся по каждой ячейке отдельно; `indices` — индексы ячеек
+    в ноутбуке для ключа Q11_T2_DERIVATIONS (по умолчанию позиции в `md_cells`), поэтому исключение «abs»
+    действует только в ячейке с индексом из карты."""
+    indices = list(range(len(md_cells))) if indices is None else list(indices)
+    assert len(indices) == len(md_cells)
+    actual = set()
+    for i, c in zip(indices, md_cells):
+        for n in _nums(_src(c)):
+            # сверка по значению с допуском по последнему знаку (tests/numcheck.py, Q11)
+            if numcheck.unconfirmed([n], src_cells, _derivations(n, name, i)):
+                actual.add((name, n))
+    return actual
+
+
+def _t2_actual():
+    """Q11: T2 на реальных ячейках: раздел 04 (markdown по отдельности, индексы ноутбука) и новые ячейки П2
+    (markdown b04a5b01, b04a5b05 против code b04a5b02..04). Проверяет опорные фразы Q11_T2_DERIVATIONS."""
     cells = _nb(NB04)["cells"]
     _, sec = _section_cells(cells)
     code04 = [c for c in sec if c.get("cell_type") == "code"]
-    cp = _nb(NBP2)["cells"]
-    code_p2 = [_find_cell(cp, i) for i in ("b04a5b02", "b04a5b03", "b04a5b04")]
+    md_idx = [i for i, c in enumerate(cells) if c.get("cell_type") == "markdown" and any(c is x for x in sec)]
     # опорная фраза каждого исключения Q11_T2_DERIVATIONS: токен — на месте «Δ₁/δ = -токен» в названной ячейке
     for (name, idx, tok) in Q11_T2_DERIVATIONS:
-        c = cells[idx]
-        assert any(c is x for x in sec) and c.get("cell_type") == "markdown", f"ячейка {idx} не markdown раздела 04"
-        assert f"\\Delta_1/\\delta = -{tok}" in _src(c), f"в ячейке {idx} нет опорной фразы «Δ₁/δ = -{tok}»"
-    actual = set()
-    for i, c in enumerate(cells):
-        if c.get("cell_type") == "markdown" and any(c is x for x in sec):
-            for n in _nums(_src(c)):
-                # сверка по значению с допуском по последнему знаку (tests/numcheck.py, Q11)
-                if numcheck.unconfirmed([n], code04, _derivations(n, "04", i)):
-                    actual.add(("04", n))
-    md_p2 = "\n".join(_src(_find_cell(cp, i)) for i in ("b04a5b01", "b04a5b05"))
-    for n in _nums(md_p2):
-        if numcheck.unconfirmed([n], code_p2, _derivations(n, "П2")):
-            actual.add(("П2", n))
-    return actual
+        assert idx in md_idx, f"ячейка {idx} не markdown раздела 04"
+        assert f"\\Delta_1/\\delta = -{tok}" in _src(cells[idx]), f"в ячейке {idx} нет опорной фразы «Δ₁/δ = -{tok}»"
+    cp = _nb(NBP2)["cells"]
+    code_p2 = [_find_cell(cp, i) for i in ("b04a5b02", "b04a5b03", "b04a5b04")]
+    md_p2 = [_find_cell(cp, i) for i in ("b04a5b01", "b04a5b05")]
+    return (_t2_unconfirmed([cells[i] for i in md_idx], code04, "04", md_idx)
+            | _t2_unconfirmed(md_p2, code_p2, "П2"))
 
 
 def test_inv_5_numbers_in_new_markdown_appear_in_outputs():
     """INV-5: каждое число в новых markdown-ячейках 04 и П2 есть в outputs новых code-ячеек того же
     ноутбука. Номера занятий и δ, α из постановки — в NUM_EXCLUDED."""
     # 04: раздел (markdown и code), outputs новых code-ячеек раздела
-    actual = _t2_unconfirmed()
+    actual = _t2_actual()
     missing = sorted(actual - set(Q11_UNCONFIRMED))
     assert not missing, "числа в markdown без вывода:\n" + "\n".join(f"{a}: «{b}»" for a, b in missing)
     stale = sorted(set(Q11_UNCONFIRMED) - actual)
