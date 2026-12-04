@@ -5,13 +5,34 @@
 
 ## Окружение
 
+Версии пакетов закреплены в `tests/requirements-tests.txt` (Python 3.12, точные пины `==`).
+
 ```bash
-python3 -m venv .venv-tests
-.venv-tests/bin/pip install -q pytest
-.venv-tests/bin/pytest tests/ -q
+python3.12 -m venv .venv-tests
+.venv-tests/bin/pip install -r tests/requirements-tests.txt
+.venv-tests/bin/python -m pytest tests/ -q -m "not slow"
 ```
 
-`.venv-tests/` в git не попадает.
+`.venv-tests/` в git не попадает. Файл версий меняется только задачей бэклога с записью в ADR
+(как в `docs/decisions/0028-q05-test-environment.md`), а не «заодно».
+
+**Предупреждение.** Slow-тесты сверяют выводы ячеек побайтно. Другая версия numpy (а также pandas
+и scipy) даёт дрейф чисел: алгоритмы распределений `np.random.Generator` вправе меняться между
+версиями, порядок суммирования тоже влияет на последние знаки. Поэтому версии закреплены
+точно, а не диапазонами.
+
+**Известные красные slow-тесты (исход B задачи Q05, окружение = numpy 2.4.6).**
+
+- `test_B06c.py::test_inv_1_head_executes_without_errors_and_outputs_match_head` — 5 расхождений с
+  сохранёнными выводами П4: `cell-008`, `cell-009`, `cell-039`, `cell-077`, `q06-p4-aa-mcse`. Причина:
+  выводы П4 сняты на numpy 2.5.5, а ячейка `q06-p4-aa-mcse` считается по таблице, разобранной из
+  сохранённого (округлённого) вывода, и не воспроизводится живым прогоном ни на какой версии numpy.
+  Решение — за заказчиком (ADR 0028, «эскалация Q05» в `docs/PROGRESS.md`).
+- `test_Q06.py::test_inv_5_slow_stream_equals_saved_or_drift_skip` — пропускается (`pytest.skip`), если
+  `cell-086` П4 в прогоне разошёлся с сохранённым (ADR 0024, D6); при дрейфе это ожидаемо.
+
+Полный slow-набор (82 теста, часть — вложенные полные прогоны) в Q05 целиком не прогонялся: окружение
+не менялось, красным подтверждён только `test_B06c`.
 
 ## Уровни тестов
 

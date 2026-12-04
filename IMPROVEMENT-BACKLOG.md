@@ -639,6 +639,7 @@ CUPED в тексте 05 переобозначить символом, не з�
 **Статус:** done (2026-12-04; спека `specs/Q04.md`, коммит `afb3ea5`; тесты `tests/test_Q04.py` 24; ревью reviewer-deep PASS круг 1)
 
 ### Q05 · Окружение тестов: закреплённые версии и воспроизводимость slow-тестов
+**Статус:** эскалация заказчику (исход B: файл версий `tests/requirements-tests.txt` по текущему `.venv-tests`; numpy 2.5.5 не даёт зелёного B06c — остаётся `q06-p4-aa-mcse`; ADR 0028, `эскалация Q05` в PROGRESS)
 **Трудоёмкость:** M · **Файлы:** `tests/requirements-tests.txt` (новый), `tests/README.md`, ADR
 · **Решение заказчика:** не требуется · **Источник:** PROGRESS (B12a: дрейф numpy, `test_B06c` slow;
 B10c, B14a, B14b: pymc<6, arviz<1, scikit-learn, networkx, statsmodels).
