@@ -139,3 +139,16 @@ P2 = 3.3% без изменений. `p4_text41_violations(REV, Q06 BASE) == []`
 Время пары 104.5 с больше 1.2 × 79 = 94.8 с (п. 6 ревизии 1, не тест). Замер шёл на общей машине (2 ядра) при
 параллельной работе других агентов (load average ≈ 1.3–2.5); в исходе B тот же C2 дал 84 с. Повторный замер — в
 новом `.venv-tests` на этапе 2.
+
+## Этап 2: новый `.venv-tests` репозитория из файла версий
+
+- `mv .venv-tests .venv-tests.bak-q05`; `python3.12 -m venv .venv-tests && .venv-tests/bin/pip install -q -r
+  tests/requirements-tests.txt`: rc 0; `pip check`: «No broken requirements found.»; `pip freeze --all` без `pip`
+  построчно равен файлу.
+- Пара `test_B06c::test_inv_1_*` (`-m slow`): rc 0, `2 passed in 107.61s`; setup прогонов 61.6 с и 45.3 с.
+- `tests/test_Q06.py -m slow`: rc 0, `3 passed, 27 deselected in 58.57s`;
+  `test_inv_5_slow_stream_equals_saved_or_drift_skip` — passed (не skip), предупреждений о дрейфе нет.
+- Время пары B06c 107.6 с больше порога 1.2 × 79 = 94.8 с (п. 6 ревизии 1, не тест). Замер не чистый:
+  load average ≈ 3 на 2 ядрах (3.12 до прогона, 3.01 после), параллельно работали другие агенты. Чистый замер
+  делает форман.
+- Бэкап `.venv-tests.bak-q05` не удалён (удаляет форман после финального прогона); полный не-slow прогон — форман.
