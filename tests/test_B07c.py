@@ -1,4 +1,4 @@
-"""Тесты B07c: эксперимент-ревью дизайн-дока в конце лекции 17 и часы 17 (3.25 ч).
+"""Тесты B07c: эксперимент-ревью дизайн-дока в конце лекции 17 и часы 17 (3 ч после Q13).
 
 Инварианты INV-1…INV-5 из specs/B07c.md («Инварианты для тестов»).
 Правило tests/README.md («Регрессионные тесты задачи Bxx»):
@@ -13,10 +13,14 @@ import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 from urllib.parse import unquote
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).parent))
+import hours_canon  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 COURSE_DIR_NAME = "1. Дизайн и анализ экспериментов"
@@ -141,22 +145,61 @@ def test_inv_1_commit_keeps_existing_cells_byte_identical(commit):
     assert top_old == top_new, f"метаданные ноутбука изменены коммитом {commit}"
 
 
-def test_inv_1_head_prefix_matches_parent_and_block_order():
-    """INV-1 (состояние REV): первые N ячеек совпадают с родителем по cell_type и source; сразу за
-    ними — вводная (## Эксперимент-ревью), дизайн-док, разбор в <details>, итог ревью."""
-    old = nb_cells(PARENT)
-    cur = nb_cells(REV)
+BREAK_ID = "b15-session-break"  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
+
+
+def is_session_break(c):  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
+    return c.get("id") == BREAK_ID or c.get("metadata", {}).get("id") == BREAK_ID
+
+
+# B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+LATER_EDITS = {"cell-056": "B22", "cell-057": "B22"}  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+
+
+def later_cells(rev):  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+    """Эталоны ячеек из LATER_EDITS: версия ячейки в последнем коммите «<задача>:», достижимом из rev
+    и меняющем лекцию 17. Коммит не найден (rev старше задачи) — ячейки в словаре нет."""  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+    out = {}  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+    for cell_id, task in LATER_EDITS.items():  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+        sha = git("log", "-1", "--format=%H", f"--grep=^{task}:", rev, "--", LEC_REL).strip()  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+        if not sha:  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+            continue  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+        found = [c for c in nb_cells(sha) if c.get("id") == cell_id]  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+        assert len(found) == 1, f"ячейка {cell_id} не найдена в коммите {task} {sha[:7]}"  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+        out[cell_id] = found[0]  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+    return out  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+
+
+def check_head_prefix(old, cur, rev, later=None):  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13); B22: later (ревизия 2)
+    """Тело INV-1 состояния: ячейка разреза (не больше одной, markdown) исключается из cur до сравнения."""
+    later = {} if later is None else later  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+    breaks = [c for c in cur if is_session_break(c)]  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
+    assert len(breaks) <= 1, f"[{rev}] ячеек разреза: {len(breaks)}"  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
+    assert all(c["cell_type"] == "markdown" for c in breaks), f"[{rev}] ячейка разреза не markdown"  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
+    cur = [c for c in cur if not is_session_break(c)]  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
     n = len(old)
-    assert len(cur) >= n, f"[{REV}] ячеек {len(cur)} < {n}"
+    assert len(cur) >= n, f"[{rev}] ячеек {len(cur)} < {n}"
     for i in range(n):
-        assert cur[i]["cell_type"] == old[i]["cell_type"], f"[{REV}] тип ячейки {i}"
-        assert csrc(cur[i]) == csrc(old[i]), f"[{REV}] источник ячейки {i} изменён"
+        ref = later.get(old[i].get("id"), old[i])  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+        what = "родитель B07c" if ref is old[i] else "коммит " + LATER_EDITS[old[i].get("id")]  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+        assert cur[i]["cell_type"] == ref["cell_type"], f"[{rev}] тип ячейки {i} (сравнение: {what})"  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+        assert csrc(cur[i]) == csrc(ref), f"[{rev}] источник ячейки {i} изменён (сравнение: {what})"  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+        if ref is not old[i]:  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+            assert cur[i].get("id") == old[i].get("id"), f"[{rev}] id ячейки {i} (сравнение: {what})"  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
     s = block_start(cur)
-    assert s == n, f"[{REV}] блок ревью начинается с ячейки {s}, ожидалось {n} (сразу после существующих)"
+    assert s == n, f"[{rev}] блок ревью начинается с ячейки {s}, ожидалось {n} (сразу после существующих)"
     assert cur[s]["cell_type"] == "markdown"
     assert "### Дизайн-документ" in csrc(cur[s + 1]), "ячейка n+1 — не дизайн-док"
     assert "<details>" in csrc(cur[s + 2]), "ячейка n+2 — не разбор в <details>"
     assert "### Итог ревью" in csrc(cur[s + 3]), "ячейка n+3 — не итог ревью"
+
+
+def test_inv_1_head_prefix_matches_parent_and_block_order():
+    """INV-1 (состояние REV): первые N ячеек совпадают с родителем по cell_type и source; сразу за
+    ними — вводная (## Эксперимент-ревью), дизайн-док, разбор в <details>, итог ревью.
+    Ячейка разреза b15-session-break (Q13) исключается из сравнения. Ячейки из LATER_EDITS (B22) сравниваются
+    с их версией в коммите задачи, а не с родителем B07c."""
+    check_head_prefix(nb_cells(PARENT), nb_cells(REV), REV, later=later_cells(REV))  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
 
 
 # ---------- INV-2 (структурный): подзаголовки дока и таблица разбора из 6 строк ----------
@@ -261,21 +304,24 @@ def test_inv_4_where_in_course_links_point_to_existing_folders_and_topics():
 # ---------- INV-5 (структурный): часы 17 синхронны во всех местах ----------
 
 def test_inv_5_hours_17_passport_course_plan_and_sums():
+    """Часы проверяются для REV (по умолчанию HEAD) против канона hours_canon (B29): при REV старше B29 тест
+    ожидаемо падает."""
+    EXP17 = "%g" % hours_canon.HOURS["17"]  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
     lec_readme = blob(REV, LEC_README_REL)
     times = TIME_RE.findall(lec_readme)
-    assert times == ["3.25"], f"[{REV}] **Время:** в README 17: {times}"
+    assert times == [EXP17], f"[{REV}] **Время:** в README 17: {times}"
     course = blob(REV, COURSE_README_REL)
     rows = dict(hours_tables(course))
-    assert rows["17"]["Время (ч)"] == "3.25", f"[{REV}] README курса, строка 17: {rows['17']}"
+    assert rows["17"]["Время (ч)"] == EXP17, f"[{REV}] README курса, строка 17: {rows['17']}"
     plan = blob(REV, PLAN_REL)
     plan_rows = {n: r for n, r in hours_tables(plan)}
-    assert plan_rows["17"]["Время (ч)"] == "3.25", f"[{REV}] PLAN I.17: {plan_rows['17']}"
+    assert plan_rows["17"]["Время (ч)"] == EXP17, f"[{REV}] PLAN I.17: {plan_rows['17']}"
     objem = [l for l in course.splitlines() if l.startswith("**Объём:**")]
-    assert objem == ["**Объём:** 22 занятия · 63.25 ч (17 лекций · 47.25 ч, 5 семинаров · 16 ч); "
-                     "с двумя планируемыми семинарами — 24 занятия · 66.25 ч."], f"[{REV}] «Объём»: {objem}"
+    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
+    assert objem == [hours_canon.OBJEM_LINE], f"[{REV}] «Объём»: {objem}"
     theory = [float(r["Время (ч)"]) for n, r in rows.items() if n.isdigit()]
-    assert len(theory) == 17 and abs(sum(theory) - 47.25) < 1e-9, sum(theory)
+    assert len(theory) == 17 and abs(sum(theory) - sum(hours_canon.HOURS[n] for n in hours_canon.LECTURES)) < 1e-9, sum(theory)
     all_course = [float(r["Время (ч)"]) for r in rows.values()]
-    assert abs(sum(all_course) - 63.25) < 1e-9, sum(all_course)
-    assert "| Теоретический блок | 17 занятий · 47.25 ч |" in plan, f"[{REV}] PLAN «Итог» теория"
-    assert "**24 занятия · 66.25 ч**" in plan, f"[{REV}] PLAN «Итог» итого"
+    assert abs(sum(all_course) - sum(hours_canon.HOURS.values())) < 1e-9, sum(all_course)
+    assert f"| Теоретический блок | {hours_canon.ITOG['Теоретический блок']} |" in plan, f"[{REV}] PLAN «Итог» теория"
+    assert f"**{hours_canon.ITOG['Итого']}**" in plan, f"[{REV}] PLAN «Итог» итого"
