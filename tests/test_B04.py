@@ -21,6 +21,7 @@ from exec_helpers import execute_notebook
 
 sys.path.insert(0, str(Path(__file__).parent))
 import numcheck  # noqa: E402  (Q11: сверка чисел по значению)
+import num_explained  # noqa: E402  (Q16: явный список объяснённых токенов)
 
 ROOT = Path(__file__).resolve().parents[1]
 C1_NAME = "1. Дизайн и анализ экспериментов"
@@ -54,10 +55,8 @@ RB = re.compile(r"(?i)(безопасн\w*|не\s+ухудшил\w*|вреда\s
 
 # INV-5: числа из новых markdown-ячеек, которые не обязаны быть в outputs.
 NUM_RE = re.compile(r"\d+[.,]\d+|\d{2,}")
-# Минимальный список (круг 2, по ревьюеру): без исключений тест падает только на «08» — номере
-# занятия в ссылке «([занятие 08](URL))» в новой ячейке 04. Остальные записи убраны, чтобы не
-# маскировать будущие числа (например «10», «80»). Прочие числа из текста — из вывода или из цифр с точкой.
-NUM_EXCLUDED = {"08"}
+# Q16: номера занятий в ссылках («05», «08») — не измерения; они в явном списке tests/num_explained.py
+# (с причиной и проверкой причины), а не в исключении по строке токена.
 # Q11: токены, не подтверждённые выводом названных ячеек: {(ноутбук, токен): "(н)|(в) причина"}
 Q11_UNCONFIRMED = {}
 # Q11: в тексте знак стоит вне токена («Δ₁/δ = -0.25»), в выводе число со знаком: для этих токенов "abs".
@@ -421,10 +420,10 @@ def test_inv_5_nb04_new_code_cell_runs_in_clean_namespace():
 
 
 def _nums(text):
-    """Токены чисел markdown; у токена, за которым стоит «%», суффикс «%» сохраняется (Q11)."""
+    """Токены чисел markdown (опорные фразы num_explained вырезает вызывающий до `_nums`); у токена, за которым стоит «%», суффикс «%» сохраняется (Q11)."""
     text = re.sub(r"\]\([^)]*\)", "", text)
     return {m.group(0) + ("%" if text[m.end():m.end() + 1] == "%" else "")
-            for m in NUM_RE.finditer(text) if m.group(0) not in NUM_EXCLUDED}
+            for m in NUM_RE.finditer(text)}
 
 
 def _derivations(tok, name=None, idx=None):
@@ -442,7 +441,7 @@ def _t2_unconfirmed(md_cells, src_cells, name="04", indices=None):
     assert len(indices) == len(md_cells)
     actual = set()
     for i, c in zip(indices, md_cells):
-        for n in _nums(_src(c)):
+        for n in _nums(num_explained.strip(_src(c), name)):
             # сверка по значению с допуском по последнему знаку (tests/numcheck.py, Q11)
             if numcheck.unconfirmed([n], src_cells, _derivations(n, name, i)):
                 actual.add((name, n))
@@ -469,7 +468,8 @@ def _t2_actual():
 
 def test_inv_5_numbers_in_new_markdown_appear_in_outputs():
     """INV-5: каждое число в новых markdown-ячейках 04 и П2 есть в outputs новых code-ячеек того же
-    ноутбука. Номера занятий и δ, α из постановки — в NUM_EXCLUDED."""
+    ноутбука. Номера занятий в ссылках — в tests/num_explained.py (Q16)."""
+    assert not num_explained.errors("04")
     # 04: раздел (markdown и code), outputs новых code-ячеек раздела
     actual = _t2_actual()
     missing = sorted(actual - set(Q11_UNCONFIRMED))

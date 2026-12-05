@@ -29,6 +29,7 @@ from exec_helpers import execute_notebook
 
 sys.path.insert(0, str(Path(__file__).parent))
 import numcheck  # noqa: E402  (Q11: сверка чисел по значению)
+import num_explained  # noqa: E402  (Q16: явный список объяснённых токенов)
 
 ROOT = Path(__file__).resolve().parents[1]
 C1_NAME = "1. Дизайн и анализ экспериментов"
@@ -449,7 +450,9 @@ def test_inv_4_b04_p4_checks_pass_on_head():
 def test_inv_4_signed_numbers_of_cell_087_are_in_cell_086_output():
     """INV-4: каждое число со знаком, которое цитирует cell-087, есть в выводе cell-086."""
     cells = _by_id(_nb())
-    signed = sorted(set(re.findall(r"[+-]\d+\.\d+", _src(cells[CELL_NUM_MD]))))
+    # Q16: «+0.2» (оценка +0.17 из cell-072) — в tests/num_explained.py; вырезается фраза, а не строка токена
+    assert not num_explained.errors("П4")
+    signed = sorted(set(re.findall(r"[+-]\d+\.\d+", num_explained.strip(_src(cells[CELL_NUM_MD]), "П4"))))
     print(f"\nчисла со знаком в cell-087: {signed}")
     assert signed, "в cell-087 нет чисел со знаком"
     # Q11: сверка по значению со знаком (tests/numcheck.py), источник — вывод cell-086
