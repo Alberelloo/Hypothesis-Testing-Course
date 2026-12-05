@@ -197,12 +197,15 @@ def test_inv_5_strip_removes_only_anchor_in_well_formed_link():
     assert kept == {"7.5", "0.031"}
 
 
-@pytest.mark.xfail(strict=True, reason="Дефект num_explained.strip (Q16, кодер): при «](» без закрывающей «)» "
-                                       "стирается весь хвост ячейки; «7.5» и «0.031» не сверяются. Зафиксировано в отчёте тестера.")
 def test_inv_5_strip_does_not_hide_tail_after_unclosed_link():
     t = "Гейткипинг из ([занятие 08](https://x.example/a%20b — хвост без скобки. Итог: эффект 7.5 п.п., p = 0.031."
     kept = set(re.findall(r"\d+[.,]\d+|\d{2,}", ne.strip(t, "04")))
     assert {"7.5", "0.031"} <= kept
+    # errors() сообщает о незакрытой ссылке
+    cs = copy.deepcopy(_cells("04"))
+    cs.append({"cell_type": "markdown", "metadata": {}, "source": [t]})
+    errs = ne.errors("04", cs)
+    assert any("не закрыта" in m for m in errs), errs
 
 
 def test_inv_5_consumer_tests_pass():

@@ -4,7 +4,8 @@
 не является измерением (номер занятия), не засчитывается: он записан в `EXPLAINED` с причиной, а `verify`
 проверяет именно эту причину. `strip` вырезает из текста только опорную фразу (anchor), тот же токен
 в другом месте проходит общую сверку. Если anchor оканчивается на «](», вместе с ним вырезается цель
-ссылки до первой «)» (иначе URL остался бы в тексте и дал бы токены).
+ссылки до первой «)» (иначе URL остался бы в тексте и дал бы токены). Если закрывающей «)» нет, `strip`
+ничего не вырезает (хвост ячейки не скрывается молча), а `verify` сообщает «ссылка якоря не закрыта».
 Модуль: stdlib + numcheck.
 """
 import json
@@ -49,15 +50,19 @@ def strip(text, lesson):
         if e["lesson"] != lesson:
             continue
         a = e["anchor"]
+        pos = 0
         while True:
-            i = text.find(a)
+            i = text.find(a, pos)
             if i < 0:
                 break
             j = i + len(a)
             if a.endswith("]("):
                 k = text.find(")", j)
-                j = k + 1 if k >= 0 else len(text)
+                if k < 0:  # ссылка не закрыта: не стираем хвост, это ошибка errors()
+                    break
+                j = k + 1
             text = text[:i] + text[j:]
+            pos = i
     return text
 
 
@@ -87,6 +92,10 @@ def verify(entry, cells):
     n = sum(_j(c.get("source")).count(anchor) for c in cells if c.get("cell_type") == "markdown")
     if n != 1:
         errs.append(pre + f"anchor встречается {n} раз в markdown, ожидалось ровно один")
+    if anchor.endswith("](") and any(
+            (t := _j(c.get("source"))).count(anchor) and ")" not in t[t.index(anchor) + len(anchor):]
+            for c in cells if c.get("cell_type") == "markdown"):
+        errs.append(pre + "ссылка якоря не закрыта: после «](» нет «)»")
     if token not in CONSUMER_RE[lesson].findall(anchor):
         errs.append(pre + "token не входит в числа, найденные регуляркой потребителя в anchor")
     if kind == "value":
