@@ -1,21 +1,22 @@
-"""Тесты Q05 (тестер): окружение тестов — файл версий и воспроизводимость slow-тестов.
+"""Тесты Q05 (тестер, ревизия A): окружение тестов — файл версий C2 и воспроизводимость П4.
 
-Спека specs/Q05.md, ADR 0028. Выбран исход B (эскалация): `tests/requirements-tests.txt` = freeze текущего
-`.venv-tests` (numpy 2.4.6); `.venv-tests` не меняется; slow `test_B06c::test_inv_1_head…` остаётся красным.
+Спека specs/Q05.md, ADR 0028. Действуют:
+- тело спеки: INV-1 (точные пины), INV-3 (README «## Окружение»), INV-4 (покрытие импортов), INV-5 (ядро nbclient из venv);
+- «Ревизия 1» (исход A): A-INV-1…A-INV-7. A-INV-2 заменяет INV-2 тела, A-INV-7 заменяет INV-6 тела;
+  A-INV-6 — контентная проверка документов исхода A;
+- «Ревизия 2»: A-INV-4 проверяет зазоры по точной доле k/n (прообраз напечатанной доли), детекторы Д1/Д2.
 
-INV-1 — точные пины `==` (структурный) + детектор (`>=`, `-e .` в памяти).
-INV-2 (slow) — чистый venv, созданный только из файла, в `tmp_path / ".venv-tests"` (basetemp задаёт запускающий
-    pytest; путь содержит `.venv-tests`). Установка — жёсткий шаг (ошибка = fail). Для исхода B проверяется
-    задокументированная краснота B06c: 1 failed / 1 passed, расхождения — ровно набор из ADR 0028, без ослабления
-    `test_B06c`. Критерий исхода A «2 passed» здесь НЕ выполняется — это фиксируется в отчёте как «не выполнен, эскалация».
-INV-3 — `tests/README.md`, раздел «## Окружение» (контентный) + детектор на `df2b2aa^`.
-INV-4 — покрытие импортов тестов и code-ячеек Курса I, ограничения B10c (структурный) + детектор (удаление xxhash).
-INV-5 (slow, в составе INV-2) — ядро nbclient работает в проверяемом venv (sys.prefix и версия numpy).
-INV-6 — границы коммитов `Q05:` (структурный) + детектор белого списка; ADR и строка «эскалация Q05» на месте.
+Исход B здесь не проверяется: `EXPECTED_B06C_RED`, ожидание «1 failed» и логика исхода B удалены.
 
-Переопределение: env `Q05_REV` (по умолчанию последний коммит «Q05:»), `Q05_BASE` (по умолчанию REV-серии ^).
+Обозначения: REV = HEAD репозитория (env `Q05_REV` переопределяет); A_BASE = родитель первого коммита «Q05:»,
+меняющего П4 (env `Q05A_BASE`). Ноутбуки и тексты читаются через `git show` и `json.loads`.
+Тесты функций `tests/test_Q06.py` импортируются, сам `test_Q06.py` не меняется.
+
+Маркер `slow`: `test_a_inv_2_*` и `test_inv_5_*` ставят чистый venv из файла (python3.12, ~1–2 мин) и исполняют
+пару B06c (~100 с). Запуск: `pytest tests/test_Q05.py -m "not slow"` — без них.
 """
 import ast
+import copy
 import json
 import os
 import re
@@ -26,40 +27,52 @@ import textwrap
 import time
 from pathlib import Path
 
+import numpy as np
 import pytest
 from packaging.version import Version
 
+import numcheck
+import test_Q06 as q06
+
 ROOT = Path(__file__).resolve().parents[1]
-REQ = ROOT / "tests" / "requirements-tests.txt"
-README = ROOT / "tests" / "README.md"
+REQ_REL = "tests/requirements-tests.txt"
+README_REL = "tests/README.md"
+CLAUDE_REL = "CLAUDE.md"
+ADR_REL = "docs/decisions/0028-q05-test-environment.md"
+PROGRESS_REL = "docs/PROGRESS.md"
+REQ = ROOT / REQ_REL
+README = ROOT / README_REL
 COURSE1 = ROOT / "1. Дизайн и анализ экспериментов"
-ADR = ROOT / "docs" / "decisions" / "0028-q05-test-environment.md"
-PROGRESS_PATH = "docs/PROGRESS.md"
+NB = q06.P4  # «1. Дизайн и анализ экспериментов/П4. Последовательное тестирование/practice.ipynb»
+P3 = q06.P3
 
 PIN_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*==[0-9][^\s=;#]*$")
 REQUIRED_NAMES = ("pytest numpy scipy pandas matplotlib seaborn statsmodels scikit-learn networkx pymc arviz "
                   "preliz plotly ipywidgets nbclient nbformat ipykernel xxhash kagglehub").split()
-DIST_MAP = {"sklearn": "scikit-learn", "PIL": "pillow", "yaml": "pyyaml",
-            "dateutil": "python-dateutil", "IPython": "ipython"}
-# ADR 0028, «Исключения проверки импортов (INV-4 в)»: список пуст. Модуль сюда можно добавить только с причиной в ADR.
+DIST_MAP = {"sklearn": "scikit-learn", "PIL": "pillow", "yaml": "pyyaml", "dateutil": "python-dateutil",
+            "IPython": "ipython"}
+# ADR 0028, «Исключения проверки импортов (INV-4 в)»: список пуст.
 EXCLUSIONS: dict = {}
-# Ожидаемая краснота B06c в исходе B (ADR 0028, таблица «база»): 5 ячеек.
-EXPECTED_B06C_RED = {"cell-008", "cell-009", "cell-039", "cell-077", "q06-p4-aa-mcse"}
-# INV-6: белый список из раздела «Границы» спеки. Решение формана: спека и отчёты коммитятся с задачей.
+# A-INV-1: пины, которые ревизия A переписала относительно A_BASE (ADR 0028, ревизия A).
+C2_PINS = {"numpy": "2.5.5", "numba": "0.68.1", "llvmlite": "0.50.0", "pytensor": "2.38.2"}
+# A-INV-5: исключения (id ячейки, токен) → причина. Ожидаемо пуст (ADR 0028, «Числа текста П4»).
+EXCEPTIONS_A: dict = {}
+# A-INV-4: сообщение ветки зазора `_print_consistent` в aa_cell_violations (допуск 0.0005 к округлению 1 знак).
+GAP_MSG = re.compile(r": зазор \S+ не совпадает с \(r−0\.025\)/MCSE")
+# INV-6 (ревизия A → A-INV-7): белый список из раздела «Границы» тела спеки + CLAUDE.md и П4 (отдельно).
 WHITELIST = [
     r"tests/requirements-tests\.txt", r"tests/README\.md", r"tests/test_Q05\.py",
     r"docs/decisions/0028-q05-test-environment\.md", r"docs/PROGRESS\.md", r"IMPROVEMENT-BACKLOG\.md",
-    r"specs/Q05\.md",
-    r"reports/[^/]*Q05[^/]*",
+    r"specs/Q05\.md", r"reports/[^/]*Q05[^/]*",
 ]
 WHITELIST_RX = [re.compile(p) for p in WHITELIST]
 
 
-# ---------------------------------------------------------------- общие помощники
+# ---------------------------------------------------------------- git и общие помощники
 
 def _git(*args):
-    r = subprocess.run(["git", *args], cwd=str(ROOT), stdin=subprocess.DEVNULL, capture_output=True,
-                       text=True, encoding="utf-8")
+    r = subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=str(ROOT), stdin=subprocess.DEVNULL,
+                       capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, f"git {' '.join(args)}: {r.stderr}"
     return r.stdout
 
@@ -78,7 +91,7 @@ def header_lines(text):
 
 
 def pin_map(text):
-    """Нормализованное имя -> версия, по строкам файла (без проверки формата; её делает validate_pins)."""
+    """Нормализованное имя -> версия по строкам файла (формат проверяет validate_pins)."""
     out = {}
     for ln in significant_lines(text):
         if "==" in ln:
@@ -87,8 +100,12 @@ def pin_map(text):
     return out
 
 
+def file_pairs(text):
+    return {(norm(ln.split("==", 1)[0]), ln.split("==", 1)[1]) for ln in significant_lines(text) if "==" in ln}
+
+
 def validate_pins(text):
-    """Список ошибок формата файла версий (INV-1). Пустой список = файл корректен."""
+    """Ошибки формата файла версий (INV-1). Пустой список = файл корректен."""
     errors = []
     for ln in significant_lines(text):
         if not PIN_RE.match(ln):
@@ -106,7 +123,7 @@ def validate_pins(text):
 
 
 def corpus_imports():
-    """Модуль верхнего уровня -> набор источников: tests/*.py (ast) и code-ячейки Курса I (ast, при сбое — регулярка)."""
+    """Модуль верхнего уровня -> источники: tests/*.py (ast) и code-ячейки Курса I (ast; при сбое — регулярка)."""
     found = {}
 
     def add(mod, src):
@@ -166,25 +183,19 @@ def missing_distributions(req_text):
 
 
 def freeze_set(venv):
-    """`pip freeze --all` (без строки pip, которой нет в файле), нормализованные пары (имя, версия)."""
+    """`pip freeze --all` без строки pip (которой нет в файле): нормализованные пары (имя, версия)."""
     r = subprocess.run([str(venv / "bin" / "pip"), "freeze", "--all", "--disable-pip-version-check"],
                        stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=600)
     assert r.returncode == 0, f"pip freeze: {r.stderr}"
     pairs = set()
     for ln in r.stdout.splitlines():
         ln = ln.strip()
-        if not ln or ln.startswith("#"):
-            continue
-        if ln.lower().startswith("pip=="):
+        if not ln or ln.startswith("#") or ln.lower().startswith("pip=="):
             continue
         assert "==" in ln, f"freeze-строка не вида имя==версия: {ln!r}"
         name, ver = ln.split("==", 1)
         pairs.add((norm(name), ver))
     return pairs
-
-
-def file_pairs(text):
-    return {(norm(ln.split("==", 1)[0]), ln.split("==", 1)[1]) for ln in significant_lines(text) if "==" in ln}
 
 
 def readme_env_section(text):
@@ -211,17 +222,25 @@ def q05_commits():
     return [ln.split("\t", 1)[0] for ln in lines if ln.split("\t", 1)[1].startswith("Q05:")]
 
 
-def boundary_violations(paths):
-    bad = []
-    for p in paths:
-        if p.endswith(".ipynb"):
-            bad.append(f"{p}: *.ipynb")
-        elif not any(rx.fullmatch(p) for rx in WHITELIST_RX):
-            bad.append(f"{p}: вне белого списка")
-    return bad
+def files_of(commit):
+    return {p for p in _git("diff", "--name-only", "--no-renames", f"{commit}^", commit).splitlines() if p}
 
 
-# ---------------------------------------------------------------- INV-1
+# ---------------------------------------------------------------- ревизии: REV и A_BASE
+
+Q05_COMMITS = q05_commits()
+assert Q05_COMMITS, "нет коммитов с темой «Q05:»"
+_NB_Q05 = [c for c in Q05_COMMITS if NB in files_of(c)]
+assert _NB_Q05, "нет коммита «Q05:», меняющего П4"
+A_BASE = os.environ.get("Q05A_BASE") or f"{_NB_Q05[0]}^"
+REV = os.environ.get("Q05_REV") or _git("rev-parse", "HEAD").strip()
+
+
+def _nb(rev):
+    return json.loads(_git("show", f"{rev}:{NB}"))
+
+
+# ---------------------------------------------------------------- INV-1 (тело): точные пины
 
 def test_inv_1_requirements_are_exact_pins():
     """INV-1: каждая значимая строка — точный пин `==`; имена уникальны; шапка с Python 3.12 и 0028."""
@@ -237,24 +256,69 @@ def test_inv_1_detector_ge_and_editable_fail_in_memory():
     m = re.search(r"^numpy==([^\s]+)$", text, re.M)
     assert m, "в файле нет строки numpy==X"
     ver = m.group(1)
-    ge_text = text.replace(f"numpy=={ver}", f"numpy>={ver}")
-    ed_text = text + "\n-e .\n"
-    err_ge = validate_pins(ge_text)
-    err_ed = validate_pins(ed_text)
+    err_ge = validate_pins(text.replace(f"numpy=={ver}", f"numpy>={ver}"))
+    err_ed = validate_pins(text + "\n-e .\n")
     assert any("numpy>=" in e for e in err_ge), f"детектор `>=` не сработал: {err_ge}"
     assert any("-e ." in e for e in err_ed), f"детектор `-e .` не сработал: {err_ed}"
 
 
-# ---------------------------------------------------------------- INV-2, INV-5 (slow, один venv на модуль)
+# ---------------------------------------------------------------- A-INV-1: файл версий — C2
+
+def c2_errors(text, base_text):
+    """A-INV-1: относительно A_BASE различаются ровно C2_PINS; шапка содержит 2.5.5, Python 3.12, 0028 и не содержит
+    «2.4.6» и «исход B»."""
+    errs = []
+    cur, base = pin_map(text), pin_map(base_text)
+    if set(cur) != set(base):
+        errs.append(f"множество имён отличается от A_BASE: {sorted(set(cur) ^ set(base))}")
+    diff = sorted(k for k in cur if cur.get(k) != base.get(k))
+    if set(diff) != set(C2_PINS):
+        errs.append(f"различаются {diff}, ожидалось {sorted(C2_PINS)}")
+    for k, v in C2_PINS.items():
+        if cur.get(k) != v:
+            errs.append(f"{k}: {cur.get(k)} ≠ {v}")
+    hdr = "\n".join(header_lines(text))
+    for needle in ("2.5.5", "Python 3.12", "0028"):
+        if needle not in hdr:
+            errs.append(f"в шапке нет {needle!r}")
+    for bad in ("2.4.6", "исход b"):
+        if bad in hdr.lower():
+            errs.append(f"в шапке есть {bad!r}")
+    return errs
+
+
+def test_a_inv_1_requirements_are_c2_against_a_base():
+    """A-INV-1: файл версий = C2 относительно A_BASE (4 пина), шапка ревизии A."""
+    text = REQ.read_text(encoding="utf-8")
+    base = _git("show", f"{A_BASE}:{REQ_REL}")
+    errs = c2_errors(text, base)
+    cur, b = pin_map(text), pin_map(base)
+    print(f"\nA_BASE={A_BASE[:9]}; пины, отличающиеся от A_BASE:")
+    for k in sorted(C2_PINS):
+        print(f"  {k}: {b.get(k)} -> {cur.get(k)}")
+    assert not errs, "\n".join(errs)
+
+
+def test_a_inv_1_detector_numpy_2_4_6_fails_in_memory():
+    """A-INV-1, детектор: в памяти numpy==2.5.5 -> numpy==2.4.6 проверка обязана упасть."""
+    text = REQ.read_text(encoding="utf-8")
+    base = _git("show", f"{A_BASE}:{REQ_REL}")
+    mutated = text.replace("numpy==2.5.5", "numpy==2.4.6")
+    assert mutated != text, "в файле нет numpy==2.5.5"
+    errs = c2_errors(mutated, base)
+    print(f"\nошибки детектора: {errs}")
+    assert errs, "детектор не сработал: numpy==2.4.6 прошёл проверку C2"
+
+
+# ---------------------------------------------------------------- slow: чистый venv из файла (A-INV-2, INV-5)
 
 @pytest.fixture(scope="module")
 def q05_venv(tmp_path_factory):
-    """Чистый venv, созданный только из tests/requirements-tests.txt. Ошибка установки — fail, не skip."""
+    """Чистый venv из tests/requirements-tests.txt в `<tmp>/.venv-tests` (путь нужен test_B06c). Ошибка установки — fail."""
     py = shutil.which("python3.12")
     if not py:
-        pytest.fail("python3.12 не найден: блокер INV-2 (окружение не создаётся)")
-    base = tmp_path_factory.mktemp("q05venv")
-    venv = base / ".venv-tests"
+        pytest.fail("python3.12 не найден: блокер (окружение из файла не создаётся)")
+    venv = tmp_path_factory.mktemp("q05venv") / ".venv-tests"
     r = subprocess.run([py, "-m", "venv", str(venv)], stdin=subprocess.DEVNULL, capture_output=True,
                        text=True, encoding="utf-8", timeout=600)
     assert r.returncode == 0, f"venv: {r.stderr[-2000:]}"
@@ -262,57 +326,39 @@ def q05_venv(tmp_path_factory):
     r = subprocess.run([str(venv / "bin" / "pip"), "install", "-r", str(REQ), "--disable-pip-version-check"],
                        stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=3600)
     secs = time.monotonic() - t0
-    assert r.returncode == 0, f"pip install -r {REQ.name} завершился с кодом {r.returncode}:\n" + \
+    assert r.returncode == 0, f"pip install -r {REQ_REL} завершился с кодом {r.returncode}:\n" + \
         (r.stdout + r.stderr)[-4000:]
-    print(f"\nvenv: {venv}\ninstall: {secs:.1f} с")
+    print(f"\nvenv: {venv}\ninstall: {secs:.1f} с (python3.12 из {py})")
     return venv
 
 
 @pytest.mark.slow
-def test_inv_2_install_from_file_gives_freeze_equal_to_file(q05_venv):
-    """INV-2 (часть 1, исход B): установка из файла прошла (проверено фикстурой), pip freeze == файл, pip check чист."""
+def test_a_inv_2_clean_venv_from_file_gives_two_b06c_passes(q05_venv):
+    """A-INV-2 (slow): freeze == файл; pip check rc 0; пара B06c `test_inv_1_*` в этом venv: rc 0, итог `2 passed`."""
     text = REQ.read_text(encoding="utf-8")
-    fz = freeze_set(q05_venv)
-    fp = file_pairs(text)
-    only_file = sorted(fp - fz)
-    only_freeze = sorted(fz - fp)
-    print(f"\nfreeze: {len(fz)}, файл: {len(fp)}; только в файле: {only_file}; только в freeze: {only_freeze}")
-    assert not only_file and not only_freeze, f"freeze != файл: в файле {only_file}, в freeze {only_freeze}"
+    fz, fp = freeze_set(q05_venv), file_pairs(text)
+    assert fz == fp, f"freeze != файл: только в файле {sorted(fp - fz)}, только в freeze {sorted(fz - fp)}"
     r = subprocess.run([str(q05_venv / "bin" / "pip"), "check"], stdin=subprocess.DEVNULL, capture_output=True,
                        text=True, encoding="utf-8", timeout=600)
-    print(f"pip check: rc={r.returncode} {r.stdout.strip()[:500]}")
+    print(f"\npip freeze: {len(fz)} пинов == файл; pip check: rc={r.returncode} {r.stdout.strip()[:300]}")
     assert r.returncode == 0, f"pip check: {r.stdout}{r.stderr}"
 
-
-@pytest.mark.slow
-def test_inv_2_b06c_pair_exit_b_documented_red(q05_venv):
-    """INV-2 (часть 2, исход B): два slow-теста B06c из venv по файлу. Ожидание исхода B: `1 failed, 1 passed`,
-    красный ровно head-тест, расхождения — набор ADR 0028 (EXPECTED_B06C_RED). Критерий исхода A «2 passed» не
-    выполняется и не подменяется: этот тест фиксирует задокументированную краснота, test_B06c не ослабляется."""
     py = str(q05_venv / "bin" / "python")
-    cmd = [py, "-m", "pytest", "-m", "slow", "-q", "-p", "no:cacheprovider", "--durations=0",
+    cmd = [py, "-m", "pytest", "-m", "slow", "-q", "-p", "no:cacheprovider",
            "tests/test_B06c.py::test_inv_1_head_executes_without_errors_and_outputs_match_head",
            "tests/test_B06c.py::test_inv_1_second_run_is_deterministic"]
     t0 = time.monotonic()
     r = subprocess.run(cmd, cwd=str(ROOT), stdin=subprocess.DEVNULL, capture_output=True, text=True,
                        encoding="utf-8", timeout=3600)
-    secs = time.monotonic() - t0
+    wall = time.monotonic() - t0
     out = r.stdout + r.stderr
-    print(f"\nкоманда: {' '.join(cmd)}\nrc={r.returncode}, {secs:.1f} с")
-    print(out[-12000:])
-    summary = [ln for ln in out.splitlines() if re.search(r"\d+ (passed|failed)", ln) and " in " in ln]
+    print(f"\nкоманда: {' '.join(cmd)}\nrc={r.returncode}; время процесса: {wall:.1f} с")
+    print(out[-6000:])
+    summary = re.findall(r"^=*\s*((?:\d+ \w+,? ?)+ in [\d.]+s[^\n]*)$", out, re.M)
     assert summary, "нет итоговой строки pytest"
-    assert "1 failed, 1 passed" in summary[-1], f"ожидалась задокументированная краснота (исход B): {summary[-1]}"
-    assert r.returncode == 1, f"rc={r.returncode}, ожидался 1 (одна красная проверка)"
-    failed = re.findall(r"^FAILED (\S+)", out, re.M)
-    assert failed == ["tests/test_B06c.py::test_inv_1_head_executes_without_errors_and_outputs_match_head"], \
-        f"красным должен быть только head-тест: {failed}"
-    ids = set(re.findall(r"\b(cell-\d+|q06-[\w-]+) \[(?:stdout|stderr|plain)\]", out))
-    cnt = re.findall(r"расхождени\w* с HEAD \((\d+)\)", out)  # B06c: «расхождения с HEAD (N)»
-    assert cnt and int(cnt[0]) == len(EXPECTED_B06C_RED), f"число расхождений: {cnt}"
-    assert ids == EXPECTED_B06C_RED, (
-        f"расхождения отличаются от ADR 0028: лишние {sorted(ids - EXPECTED_B06C_RED)}, "
-        f"пропавшие {sorted(EXPECTED_B06C_RED - ids)}")
+    last = summary[-1]
+    assert r.returncode == 0, f"rc={r.returncode}: {last}"
+    assert re.search(r"\b2 passed\b", last) and not re.search(r"\b(failed|error)", last), f"итог: {last}"
 
 
 SYNTH_CODE = "import sys, numpy; print(sys.prefix); print(numpy.__version__)"
@@ -332,8 +378,8 @@ RUNNER = textwrap.dedent('''
 
 @pytest.mark.slow
 def test_inv_5_nbclient_kernel_runs_in_checked_venv(q05_venv, tmp_path):
-    """INV-5: исполнение через tests/exec_helpers.execute_notebook из venv по файлу; первая строка вывода —
-    путь venv (sys.prefix ядра), вторая — numpy из файла. Ловит подмену kernelspec `python3`."""
+    """INV-5 (тело, часть A-INV-2): ядро nbclient из проверяемого venv; вывод: 1-я строка — путь venv,
+    2-я — numpy из файла. Ловит подмену пользовательского kernelspec `python3`."""
     nb = {"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": [{
         "cell_type": "code", "id": "q05-synth", "metadata": {}, "execution_count": None, "outputs": [],
         "source": SYNTH_CODE}]}
@@ -353,7 +399,7 @@ def test_inv_5_nbclient_kernel_runs_in_checked_venv(q05_venv, tmp_path):
     assert lines[1] == pin_map(REQ.read_text(encoding="utf-8"))["numpy"], f"numpy ядра {lines[1]}"
 
 
-# ---------------------------------------------------------------- INV-3
+# ---------------------------------------------------------------- INV-3 (тело): README
 
 def test_inv_3_readme_describes_venv_from_file():
     """INV-3: раздел «## Окружение» описывает создание venv из файла, Python 3.12, без одиночного pip install -q pytest."""
@@ -362,14 +408,14 @@ def test_inv_3_readme_describes_venv_from_file():
 
 
 def test_inv_3_detector_old_readme_fails():
-    """INV-3, детектор: README до Q05 (df2b2aa^) должен падать на той же проверке."""
-    first = q05_commits()[0]
-    old = _git("show", f"{first}^:tests/README.md")
+    """INV-3, детектор: README до Q05 (родитель первого коммита «Q05:») обязан падать на той же проверке."""
+    old = _git("show", f"{Q05_COMMITS[0]}^:{README_REL}")
     errs = readme_env_errors(old)
+    print(f"\nошибки на README до Q05: {errs}")
     assert errs, "детектор не сработал: старый README прошёл проверку INV-3"
 
 
-# ---------------------------------------------------------------- INV-4
+# ---------------------------------------------------------------- INV-4 (тело): покрытие импортов
 
 def test_inv_4_required_names_and_constraints():
     """INV-4 (а, б): обязательные имена есть в файле; pymc<6, arviz<1, preliz==0.21.0, matplotlib<3.11."""
@@ -383,12 +429,10 @@ def test_inv_4_required_names_and_constraints():
 
 
 def test_inv_4_corpus_imports_are_in_requirements():
-    """INV-4 (в): каждый сторонний модуль из import во всех tests/*.py и code-ячейках Курса I есть в файле.
-    Список исключений пуст (ADR 0028). Перечень найденного выводится в лог."""
+    """INV-4 (в): каждый сторонний модуль из import в tests/*.py и code-ячейках Курса I есть в файле."""
     text = REQ.read_text(encoding="utf-8")
-    imps = corpus_imports()
-    third = sorted(m for m in imps if m not in set(sys.stdlib_module_names) and m not in local_modules()
-                   and not m.startswith("_"))
+    third = sorted(m for m in corpus_imports() if m not in set(sys.stdlib_module_names)
+                   and m not in local_modules() and not m.startswith("_"))
     print(f"\nсторонние модули корпуса ({len(third)}): " + ", ".join(
         f"{m}->{norm(DIST_MAP.get(m, m))}" for m in third))
     missing = missing_distributions(text)
@@ -404,31 +448,398 @@ def test_inv_4_detector_removed_xxhash_fails():
     assert "xxhash" in missing, f"детектор не сработал, missing={missing}"
 
 
-# ---------------------------------------------------------------- INV-6
+# ---------------------------------------------------------------- A-INV-3: границы правки П4
 
-def test_inv_6_commit_boundaries():
-    """INV-6: объединение файлов коммитов «Q05:» ⊆ белого списка, без *.ipynb; ADR 0028 и «эскалация Q05» на месте."""
-    commits = q05_commits()
-    assert commits, "нет коммитов с темой «Q05:»"
-    rev = os.environ.get("Q05_REV") or commits[-1]
+def nb_boundary_violations(base, rev):
+    """A-INV-3: одинаковые id в том же порядке; metadata/nbformat равны; все ячейки равны как dict, кроме
+    q06-p4-aa-mcse (различается только outputs) и cell-041 (различается только source); source code-ячеек равен."""
+    errs = []
+    ids_b = [c.get("id") for c in base["cells"]]
+    ids_r = [c.get("id") for c in rev["cells"]]
+    if ids_b != ids_r:
+        errs.append("списки id различаются или порядок другой")
+    if len(set(ids_b)) != len(ids_b) or len(set(ids_r)) != len(ids_r):
+        errs.append("повторяющиеся id ячеек")
+    for k in ("metadata", "nbformat", "nbformat_minor"):
+        if base.get(k) != rev.get(k):
+            errs.append(f"верхнеуровневое {k} различается")
+    rb = {c.get("id"): c for c in base["cells"]}
+    rr = {c.get("id"): c for c in rev["cells"]}
+    for cid in ids_b:
+        if cid not in rr:
+            continue
+        cb, cr = rb[cid], rr[cid]
+        diff = sorted(k for k in set(cb) | set(cr) if cb.get(k) != cr.get(k))
+        if cid == q06.AA_NEW:
+            if diff != ["outputs"]:
+                errs.append(f"{cid}: различаются {diff}, ожидалось ['outputs']")
+        elif cid == "cell-041":
+            if diff != ["source"]:
+                errs.append(f"{cid}: различаются {diff}, ожидалось ['source']")
+        elif diff:
+            errs.append(f"{cid}: различаются {diff}")
+        if cb.get("cell_type") == "code" and q06._src(cb) != q06._src(cr):
+            errs.append(f"{cid}: source code-ячейки изменён")
+    return errs
+
+
+def test_a_inv_3_notebook_changes_only_aa_outputs_and_cell_041_source():
+    """A-INV-3: П4 на A_BASE и REV различается только выводом q06-p4-aa-mcse и source cell-041."""
+    errs = nb_boundary_violations(_nb(A_BASE), _nb(REV))
+    print(f"\nA_BASE={A_BASE[:9]} REV={REV[:9]}; нарушения границ: {errs}")
+    assert not errs, "\n".join(errs)
+
+
+def test_a_inv_3_detector_mutated_cell_039_and_cell_008_fail_in_memory():
+    """A-INV-3, детектор: в памяти source cell-039 или outputs cell-008 из REV -> проверка обязана упасть."""
+    nb_a, nb_r = _nb(A_BASE), _nb(REV)
+    m1 = copy.deepcopy(nb_r)
+    q06._by_id(m1, "cell-039")["source"] = q06._src(q06._by_id(m1, "cell-039")) + "\n# мутация Q05"
+    m2 = copy.deepcopy(nb_r)
+    c8 = q06._by_id(m2, "cell-008")
+    c8["outputs"] = list(c8.get("outputs", [])) + [{"output_type": "stream", "name": "stdout", "text": "мутация\n"}]
+    e1, e2 = nb_boundary_violations(nb_a, m1), nb_boundary_violations(nb_a, m2)
+    print(f"\nмутация cell-039 source: {e1}\nмутация cell-008 outputs: {e2}")
+    assert e1 and any("cell-039" in e for e in e1), f"детектор cell-039 не сработал: {e1}"
+    assert e2 and any("cell-008" in e for e in e2), f"детектор cell-008 не сработал: {e2}"
+
+
+# ---------------------------------------------------------------- A-INV-4: A/A-вывод, cell-041, точная доля k/n
+
+def _float_digits(nb):
+    """Число знаков display.float_format в cell-002 (ожидается 3)."""
+    m = re.search(r"\{v:,?\.(\d+)f\}", q06._src(q06._by_id(nb, "cell-002")))
+    if not m:
+        raise ValueError("в cell-002 нет display.float_format вида {v:,.Nf}")
+    return int(m.group(1))
+
+
+def _R(nb):
+    """R = значение по умолчанию в revenue_paths (cell-039), ожидается 2000."""
+    m = re.search(r"def revenue_paths\(.*?R: int = (\d+)", q06._src(q06._by_id(nb, "cell-039")), re.S)
+    if not m:
+        raise ValueError("в cell-039 нет R: int = ...")
+    return int(m.group(1))
+
+
+def _gap_formula(k, n):
+    """g(k) = round((k/n − ALPHA_PRIMARY) / sqrt(k/n·(1 − k/n)/n), 1) — выражение и округление как в source ячейки."""
+    r = k / n
+    return float(np.round((r - q06.ALPHA_PRIMARY) / np.sqrt(r * (1 - r) / n), 1))
+
+
+def _pre_image_ks(share_txt, n, d):
+    """Прообраз напечатанной доли: все k ∈ 1…n−1 с f'{k/n:.{d}f}' == share_txt (k = 0 исключён: MCSE = 0)."""
+    return [k for k in range(1, n) if f"{k / n:.{d}f}" == share_txt]
+
+
+def gap_flagged(share_txt, z_txt, n, d):
+    """Предикат: True, если напечатанный зазор z_txt недостижим ни при каком k из прообраза доли share_txt."""
+    ks = _pre_image_ks(share_txt, n, d)
+    if not ks:
+        return True
+    z = float(z_txt)
+    return not any(abs(_gap_formula(k, n) - z) <= 1e-9 for k in ks)
+
+
+def exact_gap_violations(nb):
+    """A-INV-4 (Ревизия 2): для 8 строк и GST/mSPRT напечатанный зазор достижим при некотором k/n из прообраза доли."""
+    if q06.AA_NEW not in q06._ids(nb):
+        return [f"нет {q06.AA_NEW}"]
+    cell = q06._by_id(nb, q06.AA_NEW)
+    text = q06._stream(cell)
+    rows = list(q06.AA_ROW.finditer(text))
+    errs = []
+    if len(rows) != 8:
+        errs.append(f"строк в таблице A/A: {len(rows)}, ожидалось 8")
+    n, d = _R(nb), _float_digits(nb)
+    for m in rows:
+        key = (m.group(2), m.group(3), m.group(4))
+        for name, share_g, z_g in (("GST", m.group(5), m.group(8)), ("mSPRT", m.group(6), m.group(10))):
+            if gap_flagged(share_g, z_g, n, d):
+                errs.append(f"{key} {name}: зазор {z_g} недостижим при доле {share_g} (n={n})")
+    return errs
+
+
+def _with_swapped_gaps(nb, traffic, share, cap):
+    """Д1: копия nb, в stream q06-p4-aa-mcse в строке (traffic, share, cap) зазоры GST и mSPRT поменяны местами."""
+    m2 = copy.deepcopy(nb)
+    cell = q06._by_id(m2, q06.AA_NEW)
+    for o in cell.get("outputs", []):
+        if o.get("output_type") != "stream":
+            continue
+        txt = q06._join(o.get("text", ""))
+        for m in q06.AA_ROW.finditer(txt):
+            if (m.group(2), m.group(3), m.group(4)) == (traffic, share, cap):
+                s = m.start()
+                line = m.group(0)
+                g8 = (m.start(8) - s, m.end(8) - s)
+                g10 = (m.start(10) - s, m.end(10) - s)
+                new_line = line[:g8[0]] + m.group(10) + line[g8[1]:g10[0]] + m.group(8) + line[g10[1]:]
+                o["text"] = txt[:s] + new_line + txt[m.end():]
+                return m2
+    raise AssertionError(f"строка {traffic}/{share}/{cap} не найдена в stream")
+
+
+def test_a_inv_4_aa_cell_structure_except_gap_branch():
+    """A-INV-4 (1): aa_cell_violations на REV без ветки зазора `_print_consistent` (её ошибки — ложные, Ревизия 2)."""
+    nb = _nb(REV)
+    errs = q06.aa_cell_violations(nb)
+    gap_branch = [e for e in errs if GAP_MSG.search(e)]
+    other = [e for e in errs if not GAP_MSG.search(e)]
+    print(f"\naa_cell_violations на REV: всего {len(errs)}, ветка зазора (исключены) {len(gap_branch)}:")
+    for e in gap_branch:
+        print("  исключено:", e)
+    print(f"прочие: {other}")
+    assert not other, "\n".join(other)
+
+
+def test_a_inv_4_exact_gap_on_rev_all_16_gaps_reachable():
+    """A-INV-4 (2): точная проверка зазора по прообразу k/n — 0 нарушений на REV (8 строк x 2 метода)."""
+    nb = _nb(REV)
+    errs = exact_gap_violations(nb)
+    print(f"\nn={_R(nb)}, знаков доли={_float_digits(nb)}; нарушений exact-gap: {len(errs)} {errs}")
+    assert not errs, "\n".join(errs)
+
+
+def test_a_inv_4_detector_d1_swapped_gaps_flagged():
+    """A-INV-4, Д1: в stream 6000/0.2/«Как есть» поменять местами зазоры GST (1.200) и mSPRT (−5.000) — нарушения
+    обязаны появиться для GST и mSPRT этой строки."""
+    nb = _nb(REV)
+    assert exact_gap_violations(nb) == []
+    m2 = _with_swapped_gaps(nb, "6000", "0.200", "Как есть")
+    errs = exact_gap_violations(m2)
+    print(f"\nД1 нарушения: {errs}")
+    assert any("'6000'" in e and "GST" in e for e in errs), f"Д1: GST не помечен: {errs}"
+    assert any("'6000'" in e and "mSPRT" in e for e in errs), f"Д1: mSPRT не помечен: {errs}"
+
+
+def test_a_inv_4_detector_d2_each_gap_pm_0_1_flagged_iff_unreachable():
+    """A-INV-4, Д2: для каждого из 16 зазоров отдельно z ± 0.1. Предикат помечает мутацию тогда и только тогда,
+    когда мутированное значение ∉ A = {g(k) : k ∈ прообраз}. Пойманные и непойманные перечисляются в логе."""
+    nb = _nb(REV)
+    n, d = _R(nb), _float_digits(nb)
+    caught, missed, gaps = [], [], 0
+    for m in q06.AA_ROW.finditer(q06._stream(q06._by_id(nb, q06.AA_NEW))):
+        key = f"({m.group(2)}, {m.group(3)}, {m.group(4)})"
+        for name, share_g, z_g in (("GST", m.group(5), m.group(8)), ("mSPRT", m.group(6), m.group(10))):
+            gaps += 1
+            z = float(z_g)
+            reachable = {round(_gap_formula(k, n), 1) for k in _pre_image_ks(share_g, n, d)}
+            for sign in (+1, -1):
+                zm = round(z + sign * 0.1, 1)
+                flagged = gap_flagged(share_g, f"{zm:.3f}", n, d)
+                in_a = any(abs(a - zm) <= 1e-9 for a in reachable)
+                assert flagged == (not in_a), f"Д2 {key} {name} z={z_g} мутация {zm}: flagged={flagged}, в A={in_a}"
+                (caught if flagged else missed).append(f"{key} {name} {z_g}{'+' if sign > 0 else '-'}0.1 -> {zm}")
+    print(f"\nД2: зазоров {gaps}, мутаций {gaps * 2}, поймано {len(caught)}, не поймано {len(missed)}")
+    print("поймано:\n  " + "\n  ".join(caught))
+    print("не поймано (значение совпадает с достижимым соседнего k):\n  " + "\n  ".join(missed))
+    assert len(caught) >= 1, "Д2: ни одна мутация не поймана"
+
+
+def test_a_inv_4_cell_041_text_and_stream_values_on_rev():
+    """A-INV-4 (3): p4_text41_violations(REV, BASE) == []; cell-041 содержит «на 1.2 MCSE» и «на 0.8 и 1.9 MCSE»,
+    без «на 1.1 MCSE» и «2.0 MCSE»; stream даёт 1.900 (300/0.2/«С порогом», mSPRT) и 1.200 (6000/0.2/«Как есть», GST)."""
+    nb = _nb(REV)
+    base = q06._nb(q06.BASE, NB)
+    errs = q06.p4_text41_violations(nb, base)
+    assert not errs, "\n".join(errs)
+    t = q06._src(q06._by_id(nb, "cell-041"))
+    for needle in ("на 1.2 MCSE", "на 0.8 и 1.9 MCSE"):
+        assert needle in t, f"в cell-041 нет {needle!r}"
+    for bad in ("на 1.1 MCSE", "2.0 MCSE"):
+        assert bad not in t, f"в cell-041 осталось {bad!r}"
+    rows = q06._aa_stream_rows(nb)
+    z_ms = q06._aa_row(rows, 300, 0.2, "С порогом")["z_msprt"]
+    z_gst = q06._aa_row(rows, 6000, 0.2, "Как есть")["z_gst"]
+    assert z_ms == 1.9, f"300/0.2/С порогом mSPRT = {z_ms}, ожидалось 1.900"
+    assert z_gst == 1.2, f"6000/0.2/Как есть GST = {z_gst}, ожидалось 1.200"
+
+
+def test_a_inv_4_detector_cell_041_from_a_base_flagged():
+    """A-INV-4, детектор: source cell-041 из A_BASE в REV -> p4_text41_violations обязан быть непуст."""
+    nb = _nb(REV)
+    mutated = copy.deepcopy(nb)
+    q06._by_id(mutated, "cell-041")["source"] = q06._src(q06._by_id(_nb(A_BASE), "cell-041"))
+    errs = q06.p4_text41_violations(mutated, q06._nb(q06.BASE, NB))
+    print(f"\nошибки детектора: {errs}")
+    assert errs, "детектор не сработал: cell-041 из A_BASE прошёл проверку"
+
+
+def test_a_inv_4_detector_old_stream_passes_exact_check_documented():
+    """A-INV-4 (документированное ограничение): старый вывод A_BASE проходит точную проверку (он согласован с каким-то
+    k/n: доли округлены из k/2000 с чётным k), поэтому точная проверка не является детектором «живого» расчёта.
+    Ожидание: exact_gap_violations(A_BASE) == []. Живой расчёт подтверждают A-INV-2 и A-INV-3."""
+    errs = exact_gap_violations(_nb(A_BASE))
+    print(f"\nexact_gap_violations(A_BASE): {errs}")
+    assert errs == [], "старый вывод не проходит точную проверку: ограничение из спеки нарушено, см. лог"
+
+
+# ---------------------------------------------------------------- A-INV-5: числа текста П4
+
+def _tokens(src):
+    return [m.group(0) for m in numcheck.NUM_RE.finditer(src)]
+
+
+def _md_src(nb):
+    return {c.get("id"): q06._src(c) for c in nb["cells"] if c.get("cell_type") == "markdown"}
+
+
+def _code(nb):
+    return [c for c in nb["cells"] if c.get("cell_type") == "code"]
+
+
+def stale_tokens(nb_rev, nb_a):
+    """A-INV-5 (а): токены markdown REV, подтверждённые только старым выводом q06-p4-aa-mcse."""
+    aa_old = [q06._by_id(nb_a, q06.AA_NEW)]
+    aa_new = [q06._by_id(nb_rev, q06.AA_NEW)]
+    others = [c for c in _code(nb_rev) if c.get("id") != q06.AA_NEW]
+    stale = set()
+    for cid, src in _md_src(nb_rev).items():
+        for t in set(_tokens(src)):
+            if (numcheck.confirm(t, aa_old, ("id", "pct")) and not numcheck.confirm(t, aa_new, ("id", "pct"))
+                    and not any(numcheck.confirm(t, [c], ("id", "pct")) for c in others)):
+                if (cid, t) not in EXCEPTIONS_A:
+                    stale.add((cid, t))
+    return stale
+
+
+def unconfirmed_by_cell(nb):
+    code = _code(nb)
+    return {cid: set(numcheck.unconfirmed(_tokens(src), code, ("id", "pct"))) for cid, src in _md_src(nb).items()}
+
+
+def test_a_inv_5_no_stale_numbers_in_p4_text():
+    """A-INV-5 (а): ни одно число markdown REV не подтверждено только старым выводом A/A (за вычетом EXCEPTIONS_A)."""
+    stale = stale_tokens(_nb(REV), _nb(A_BASE))
+    print(f"\nустаревшие (а): {sorted(stale)}; EXCEPTIONS_A: {EXCEPTIONS_A}")
+    assert not stale, f"устаревшие числа: {sorted(stale)}"
+
+
+def test_a_inv_5_no_new_unconfirmed_numbers_per_cell():
+    """A-INV-5 (б): для каждой markdown-ячейки unconfirmed(REV) ⊆ unconfirmed(A_BASE)."""
+    rev_u, base_u = unconfirmed_by_cell(_nb(REV)), unconfirmed_by_cell(_nb(A_BASE))
+    total_rev = sum(len(v) for v in rev_u.values())
+    total_base = sum(len(v) for v in base_u.values())
+    print(f"\nнеподтверждённых токенов: A_BASE {total_base} в {sum(1 for v in base_u.values() if v)} ячейках; "
+          f"REV {total_rev} в {sum(1 for v in rev_u.values() if v)} ячейках")
+    for cid in sorted(rev_u):
+        if rev_u[cid]:
+            print(f"  {cid}: REV {sorted(rev_u[cid])}")
+    bad = {}
+    for cid, u in rev_u.items():
+        if cid not in base_u:
+            bad[cid] = ("ячейки нет в A_BASE", sorted(u))
+        elif not u <= base_u[cid]:
+            bad[cid] = sorted(u - base_u[cid])
+    assert not bad, f"новые неподтверждённые числа: {bad}"
+    assert set(EXCEPTIONS_A) <= {(c, t) for c, ts in rev_u.items() for t in ts}, "EXCEPTIONS_A без соответствия"
+
+
+def test_a_inv_5_detector_old_cell_041_in_rev_is_flagged_or_covered_by_a_inv_4():
+    """A-INV-5, детектор: source cell-041 из A_BASE в REV. Токены 1.1 и 2.0 должны быть найдены (а), если их не
+    подтверждают другие ячейки; иначе покрывает A-INV-4 (тестер пишет это в отчёте)."""
+    nb = _nb(REV)
+    mutated = copy.deepcopy(nb)
+    q06._by_id(mutated, "cell-041")["source"] = q06._src(q06._by_id(_nb(A_BASE), "cell-041"))
+    stale = {t for c, t in stale_tokens(mutated, _nb(A_BASE)) if c == "cell-041"}
+    others = [c for c in _code(mutated) if c.get("id") != q06.AA_NEW]
+    aa_new = [q06._by_id(mutated, q06.AA_NEW)]
+    covered_elsewhere = []
+    expected = set()
+    for t in ("1.1", "2.0"):
+        if any(numcheck.confirm(t, [c], ("id", "pct")) for c in others + aa_new):
+            covered_elsewhere.append(t)
+        else:
+            expected.add(t)
+    print(f"\n(а) на мутанте, cell-041: {sorted(stale)}; покрыто A-INV-4 (подтверждено другими выводами): "
+          f"{covered_elsewhere}; ожидается найти: {sorted(expected)}")
+    assert expected <= stale, f"детектор (а) не нашёл {sorted(expected - stale)}"
+
+
+# ---------------------------------------------------------------- A-INV-6: документы описывают исход A
+
+def test_a_inv_6_claude_section_8():
+    """A-INV-6: CLAUDE.md §8 (от «## 8.» до «## 9.») содержит команду установки из файла и не содержит pip install -q pytest."""
+    text = _git("show", f"{REV}:{CLAUDE_REL}")
+    m = re.search(r"^## 8\..*?(?=^## 9\.)", text, re.S | re.M)
+    assert m, "нет раздела §8 или §9"
+    sec = m.group(0)
+    assert "pip install -r tests/requirements-tests.txt" in sec, "§8: нет pip install -r tests/requirements-tests.txt"
+    assert "-m venv .venv-tests" in sec, "§8: нет -m venv .venv-tests"
+    assert "pip install -q pytest" not in sec, "§8 содержит pip install -q pytest"
+
+
+def test_a_inv_6_detector_claude_section_8_on_a_base_fails():
+    """A-INV-6, детектор: §8 на A_BASE (до Q05) обязан падать на той же проверке."""
+    text = _git("show", f"{A_BASE}:{CLAUDE_REL}")
+    m = re.search(r"^## 8\..*?(?=^## 9\.)", text, re.S | re.M)
+    sec = m.group(0) if m else ""
+    ok = ("pip install -r tests/requirements-tests.txt" in sec and "-m venv .venv-tests" in sec
+          and "pip install -q pytest" not in sec)
+    assert not ok, "детектор не сработал: §8 на A_BASE прошёл проверку"
+
+
+def test_a_inv_6_readme_environment_section():
+    """A-INV-6: tests/README.md «## Окружение» проходит INV-3, содержит 2.5.5, не содержит «Известные красные» и 2.4.6."""
+    sec = readme_env_section(_git("show", f"{REV}:{README_REL}"))
+    assert sec is not None, "нет раздела «## Окружение»"
+    errs = readme_env_errors(_git("show", f"{REV}:{README_REL}"))
+    assert not errs, "\n".join(errs)
+    assert "2.5.5" in sec, "в разделе нет 2.5.5"
+    assert "Известные красные" not in sec, "в разделе осталось «Известные красные»"
+    assert "2.4.6" not in sec, "в разделе осталось 2.4.6"
+
+
+def test_a_inv_6_adr_0028_describes_revision_a():
+    """A-INV-6: ADR 0028 содержит «Ревизия: Исход A», 2.5.5, 1.2, 1.9."""
+    adr = _git("show", f"{REV}:{ADR_REL}")
+    for needle in ("Ревизия: Исход A", "2.5.5", "1.2", "1.9"):
+        assert needle in adr, f"ADR 0028 не содержит {needle!r}"
+
+
+def test_a_inv_6_progress_has_q05_revision_a_line():
+    """A-INV-6: docs/PROGRESS.md (REV) содержит строку, совпадающую с ^(- )?Q05 \\(ревизия A\\).
+    Строка должна быть внесена закрывающим коммитом (ADR, «Документы»); без неё документы не описывают исход A."""
+    prog = _git("show", f"{REV}:{PROGRESS_REL}")
+    hits = [ln for ln in prog.splitlines() if re.match(r"^(- )?Q05 \(ревизия A\)", ln)]
+    stat = [ln[:160] for ln in prog.splitlines() if re.search(r"^\|?\s*Q05 \|", ln)]
+    print(f"\nстрока статуса Q05 в PROGRESS (REV): {stat}")
+    assert hits, "в docs/PROGRESS.md (REV) нет строки «Q05 (ревизия A)»"
+
+
+# ---------------------------------------------------------------- A-INV-7: границы коммитов «Q05:»
+
+def boundary_violations_a(paths):
+    """A-INV-7: вне белого списка тела + CLAUDE.md + П4; *.ipynb — только П4; ни одного пути .venv*."""
+    bad = []
+    for p in sorted(paths):
+        if p.startswith(".venv"):
+            bad.append(f"{p}: путь .venv*")
+        elif p == NB or p == CLAUDE_REL:
+            continue
+        elif p.endswith(".ipynb"):
+            bad.append(f"{p}: *.ipynb (единственный допустимый — П4)")
+        elif not any(rx.fullmatch(p) for rx in WHITELIST_RX):
+            bad.append(f"{p}: вне белого списка")
+    return bad
+
+
+def test_a_inv_7_commit_boundaries_of_q05():
+    """A-INV-7: объединение файлов коммитов «Q05:» ⊆ белого списка + CLAUDE.md + П4; *.ipynb только П4."""
     paths = set()
-    for c in commits:
-        out = _git("diff", "--name-only", "--no-renames", f"{c}^", c)
-        paths |= {p for p in out.splitlines() if p}
-    print(f"\nкоммиты Q05: {commits}; REV={rev}; файлы: {sorted(paths)}")
-    bad = boundary_violations(sorted(paths))
+    for c in Q05_COMMITS:
+        paths |= files_of(c)
+    bad = boundary_violations_a(paths)
+    print(f"\nкоммиты Q05: {[c[:9] for c in Q05_COMMITS]}\nфайлы: {sorted(paths)}\nнарушения: {bad}")
     assert not bad, f"нарушение границ: {bad}"
-    adr = _git("show", f"{rev}:docs/decisions/0028-q05-test-environment.md")
-    assert "requirements-tests.txt" in adr, "ADR 0028 не ссылается на requirements-tests.txt"
-    assert ("Исход A" in adr) or ("Исход B" in adr), "ADR 0028 не содержит «Исход A/B»"
-    if "Исход B" in adr:
-        prog = _git("show", f"{rev}:{PROGRESS_PATH}")
-        assert any(re.match(r"^(- )?эскалация Q05", ln) for ln in prog.splitlines()), \
-            "в исходе B в docs/PROGRESS.md нет строки, начинающейся с «эскалация Q05»"
 
 
-def test_inv_6_detector_boundary_check_flags_violations():
-    """INV-6, детектор: ipynb и файл вне белого списка должны ловиться."""
-    bad = boundary_violations(["1. Дизайн и анализ экспериментов/П4. Последовательное тестирование/practice.ipynb",
-                               "site/build_site.py", "tests/requirements-tests.txt", "reports/coder-Q05.md"])
-    assert len(bad) == 2, f"детектор границ: {bad}"
+def test_a_inv_7_detector_flags_foreign_paths_and_passes_allowed():
+    """A-INV-7, детектор: П3 *.ipynb, site/build_site.py и tests/test_Q06.py — ловятся; П4 и CLAUDE.md — нет."""
+    flagged = boundary_violations_a([P3, "site/build_site.py", "tests/test_Q06.py"])
+    passed = boundary_violations_a([NB, CLAUDE_REL])
+    print(f"\nпойманы: {flagged}\nпропущены (ожидается пусто): {passed}")
+    assert len(flagged) == 3, f"детектор границ: {flagged}"
+    assert passed == [], f"разрешённые пути помечены: {passed}"
