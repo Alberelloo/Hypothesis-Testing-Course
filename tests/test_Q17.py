@@ -178,11 +178,16 @@ def test_inv_5_not_slow_suite_has_no_named_reds():
 # ---------------------------------------------------------------- INV-6
 def test_inv_6_docs():
     readme = (ROOT / README_T).read_text(encoding="utf-8")
-    assert any("История правок" in ln and "Q17" in ln and "LATER_EDITS" in ln for ln in readme.splitlines())
+    assert any("История правок" in ln and "Q17" in ln and "LATER_EDITS" in ln for ln in readme.splitlines()), \
+        "в tests/README.md нет записи «История правок» с Q17 и LATER_EDITS"
     adr = (ROOT / ADR).read_text(encoding="utf-8")
-    assert any(ln.startswith("#") and "Q17" in ln for ln in adr.splitlines())
+    # раздел ревизии: от заголовка «## …Q17…» до следующего «## » или конца файла (подстроки ищем только в нём,
+    # иначе «seed» из текста ADR до Q17 даёт ложное прохождение)
+    m = re.search(r"^## [^\n]*Q17[^\n]*\n.*?(?=^## |\Z)", adr, flags=re.M | re.S)
+    assert m, "в ADR нет заголовка «## …Q17…»"
+    section = m.group(0)
     for sub in ("LATER_EDITS", "seed", "исходник"):
-        assert sub in adr, sub
+        assert sub in section, f"в разделе Q17 ADR нет «{sub}»"
 
 
 # ---------------------------------------------------------------- INV-7
