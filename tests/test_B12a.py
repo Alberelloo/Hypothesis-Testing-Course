@@ -9,6 +9,10 @@
 - INV-4: code-ячейки b12a-*-task исполняются как отдельные скрипты: sys.executable -I во временной папке,
   MPLBACKEND=Agg, таймаут 10 с. Тесты НЕ помечены slow (указание формана: ~1.3 с на ячейку);
   в спеке INV-4 помечен slow — расхождение записано в отчёте тестера.
+- Поздние правки (Q17, ADR 0028): `LATER_EDITS` — ячейки, чей сохранённый вывод/разбор обновлён коммитом
+  «<задача>:» после B12a (дрейф вывода при смене окружения). Для INV-4 (сохранённый stdout) и INV-5 (разбор)
+  берётся версия ячейки из последнего такого коммита, достижимого из B12A_LATER_FROM (по умолчанию HEAD), если REV —
+  его предок; исходник для запуска и остальные инварианты — по-прежнему на REV. Сравнение строгое, без допуска.
 - Детекторы переиспользованы копией констант из test_B01 (OLD), test_B03 (LINK_A), test_B04 (RA, RB).
   Тестовые модули не импортируют друг друга.
 """
@@ -136,8 +140,31 @@ def _task_src(k):
     return _src(_find(_cells(REV, k), TASK_ID[k]))
 
 
+LATER_FROM = os.environ.get("B12A_LATER_FROM", "HEAD")  # Q17: дрейф вывода после смены окружения, ADR 0028
+# Q17: дрейф вывода после смены окружения, ADR 0028
+LATER_EDITS = {("02", "b12a-02-task"): "Q17", ("02", "b12a-02-task-review"): "Q17"}
+
+
+def _later_commit(k, task):  # Q17: дрейф вывода после смены окружения, ADR 0028
+    """Последний коммит, достижимый из LATER_FROM, с темой, начинающейся с «<task>:», меняющий LEC[k]; если
+    REV не его предок (или коммита нет) — None."""
+    rows = [ln.split("\t", 1) for ln in _git("log", "--format=%H\t%s", LATER_FROM, "--", LEC[k]).splitlines()]
+    shas = [h for h, s in rows if s.startswith(f"{task}:")]  # Q17: фильтр по теме (%s), не --grep
+    if not shas:  # Q17
+        return None
+    ok = subprocess.run(["git", "merge-base", "--is-ancestor", REV, shas[0]], cwd=ROOT).returncode == 0  # Q17
+    return shas[0] if ok else None  # Q17
+
+
+def _effective_cell(k, cid):  # Q17: дрейф вывода после смены окружения, ADR 0028
+    """Ячейка cid занятия k: поздняя версия из LATER_EDITS, если применима, иначе версия на REV."""
+    task = LATER_EDITS.get((k, cid))  # Q17
+    sha = _later_commit(k, task) if task else None  # Q17
+    return _find(_cells(sha or REV, k), cid)  # Q17
+
+
 def _task_saved_stdout(k):
-    c = _find(_cells(REV, k), TASK_ID[k])
+    c = _effective_cell(k, TASK_ID[k])  # Q17: вывод из эффективной ячейки (LATER_EDITS)
     return "".join(_j(o.get("text", "")) for o in c.get("outputs", []) if o.get("output_type") == "stream")
 
 
@@ -393,6 +420,20 @@ def test_inv_4_saved_output_equals_fresh_stdout(k):
     assert saved == r1["out"], f"сохранённый вывод:\n{saved!r}\nсвежий:\n{r1['out']!r}"
 
 
+@pytest.mark.parametrize("key", [key for key in LATER_EDITS if key[1].endswith("-task")],  # Q17
+                         ids=lambda key: f"{key[0]}-{key[1]}")
+def test_inv_4_later_edits_keep_task_source(key):  # Q17: дрейф вывода после смены окружения, ADR 0028
+    """Q17: если поздняя версия ячейки задания применена, её source побайтно равен source на REV
+    (поздняя правка меняет только вывод)."""
+    k, cid = key  # Q17
+    sha = _later_commit(k, LATER_EDITS[key])  # Q17
+    if sha is None:  # Q17
+        pytest.skip("поздняя версия не применяется (REV не предок коммита или коммита нет)")  # Q17
+    late = _find(_cells(sha, k), cid)  # Q17
+    base = _find(_cells(REV, k), cid)  # Q17
+    assert late["source"] == base["source"], f"source {cid} в {sha[:7]} отличается от REV"  # Q17
+
+
 TASK_FUNCS = {
     "01": ["percentile_ci", "bootstrap_t_ci"],
     "02": ["sample_size_per_group", "rejection_rate"],
@@ -416,7 +457,7 @@ def test_inv_4_mutation_breaks_cell(k, fname):
 @pytest.mark.parametrize("k", LECTURES)
 def test_inv_5_task_review_numbers_subset(k):
     """INV-5: NUM-токены task-review ⊂ NUM(сохранённый stdout) ∪ NUM(source task) ∪ W."""
-    review = _src(_find(_cells(REV, k), f"b12a-{k}-task-review"))
+    review = _src(_effective_cell(k, f"b12a-{k}-task-review"))  # Q17: разбор из эффективной ячейки (LATER_EDITS)
     allowed = _num_tokens(_task_saved_stdout(k)) | _num_tokens(_task_src(k)) | W
     extra = sorted(_num_tokens(review) - allowed)
     assert not extra, f"числа в разборе без источника в выводе или исходнике: {extra}"
