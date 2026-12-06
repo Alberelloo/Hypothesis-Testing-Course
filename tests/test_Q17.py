@@ -257,6 +257,12 @@ def test_r2_inv_1_only_gen032_outputs_changed():
         assert b == r, f"ячейка {_cid(b)} изменена"
     for key in ("metadata", "nbformat", "nbformat_minor"):
         assert base.get(key) == rev.get(key), key
+    # формат файла: git diff NB06 — ровно две строки, обе из массива text gen032 (ключи, порядок, EOF не меняются)
+    dl = _git("diff", "-U0", base_rev, REV, "--", NB06).splitlines()
+    minus = [ln for ln in dl if ln.startswith("-") and not ln.startswith("---")]
+    plus = [ln for ln in dl if ln.startswith("+") and not ln.startswith("+++")]
+    assert len(minus) == 2 and len(plus) == 2, (minus, plus)
+    assert all(ln[1:].lstrip().startswith('"n = ') for ln in minus + plus), (minus, plus)
     bc, rc = _cell06(base_rev), _cell06(REV)
     diff = sorted(k for k in set(bc) | set(rc) if bc.get(k) != rc.get(k))
     assert diff == ["outputs"], diff
@@ -336,7 +342,7 @@ def test_r2_inv_5_docs():
 
 # ---------------------------------------------------------------- R2-INV-6
 def test_r2_inv_6_boundaries():
-    _r2_base()
+    base_rev = _r2_base()
     files = set()
     for sha in Q17_COMMITS:
         files |= _files_of(sha)
@@ -345,6 +351,10 @@ def test_r2_inv_6_boundaries():
     for sha in _r2_commits():
         touched = _files_of(sha) & {LEC02, "tests/test_B12a.py"}
         assert not touched, f"{sha}: коммит ревизии 2 меняет файлы ревизии 1: {sorted(touched)}"
+    # шапка ревизии 2: лекцию 02 и tests/test_B12a.py ревизия 2 не трогает ни на байт (проверка на уровне файла,
+    # в том числе для коммита «Q17:», меняющего только лекцию 02)
+    for path in (LEC02, "tests/test_B12a.py"):
+        assert _git("show", f"{REV}:{path}") == _git("show", f"{base_rev}:{path}"), path
     assert _git("show", f"{REV}:{README06}") == _git("show", f"{Q17_BASE}:{README06}"), README06
 
 
