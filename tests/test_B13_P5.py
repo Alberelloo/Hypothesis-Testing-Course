@@ -13,6 +13,7 @@ import ast
 import importlib.util
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -510,12 +511,34 @@ def test_inv_5_no_old_regex_in_markdown_and_no_p6():
 
 
 # ================================================================ INV-6: переходный учёт (R1)
+# B13-P6: переходное состояние B13-P5 (PLANNED_PAIRS == {П6}, RESERVED_SEMINARS == {П6}) законно ушло вперёд, когда
+# создан П6. По прецеденту Q31/V2 оно проверяется на ревизии последнего коммита «B13-P5:», меняющего файл
+# (env B13P5_REV переопределяет), а инварианты самого П5 — и на ревизии, и на HEAD. Ожидание не ослаблено.
+def _b13p5_rev(path):
+    env = os.environ.get("B13P5_REV")
+    if env:
+        return env
+    out = subprocess.run(["git", "log", "-n", "1", "--format=%H", "--grep=^B13-P5:", "--", path],
+                         cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+    assert out, f"нет коммита «B13-P5:», меняющего {path}"
+    return out
+
+
+def _git_show(rev, path):
+    return subprocess.run(["git", "show", f"{rev}:{path}"], cwd=ROOT, capture_output=True, text=True,
+                          check=True).stdout
+
+
 def test_inv_6_hours_canon_transitional_state():
-    """INV-6: hours_canon.PAIRS['П5'] == 1; 'П5' не в PLANNED_PAIRS; 'П5' в SEMINARS; PLANNED_PAIRS == {'П6'}."""
-    assert hours_canon.PAIRS["П5"] == 1
-    assert "П5" not in hours_canon.PLANNED_PAIRS
-    assert "П5" in hours_canon.SEMINARS
-    assert set(hours_canon.PLANNED_PAIRS) == {"П6"}, hours_canon.PLANNED_PAIRS
+    """INV-6: на ревизии B13-P5 hours_canon.PAIRS['П5'] == 1; 'П5' не в PLANNED_PAIRS; 'П5' в SEMINARS;
+    PLANNED_PAIRS == {'П6'}. На HEAD П5 по-прежнему 1 пара, не планируемый и в SEMINARS (B13-P6: П6 создан)."""
+    ns = {}
+    exec(_git_show(_b13p5_rev("tests/hours_canon.py"), "tests/hours_canon.py"), ns)
+    for canon in (ns, vars(hours_canon)):
+        assert canon["PAIRS"]["П5"] == 1
+        assert "П5" not in canon["PLANNED_PAIRS"]
+        assert "П5" in canon["SEMINARS"]
+    assert set(ns["PLANNED_PAIRS"]) == {"П6"}, ns["PLANNED_PAIRS"]
 
 
 def test_inv_6_course_readme_row_m5_and_objem():
@@ -539,12 +562,22 @@ def test_inv_6_plan_row_hours_dependency_status():
     assert "11 → 12 → П3 → П5" in PLAN.read_text(encoding="utf-8").splitlines()
 
 
-def test_inv_6_reserved_seminars_is_p6():
-    """INV-6: RESERVED_SEMINARS в test_meta_structure.py == {'П6'} (смена ожидаемого состояния, R1)."""
-    tree = ast.parse(META.read_text(encoding="utf-8"))
-    vals = [ast.literal_eval(n.value) for n in tree.body
+def _reserved(text):
+    tree = ast.parse(text)
+    return [n.value for n in tree.body
             if isinstance(n, ast.Assign) and any(getattr(t, "id", None) == "RESERVED_SEMINARS" for t in n.targets)]
+
+
+def test_inv_6_reserved_seminars_is_p6():
+    """INV-6: на ревизии B13-P5 RESERVED_SEMINARS в test_meta_structure.py == {'П6'} (смена ожидаемого состояния, R1);
+    на HEAD П5 не зарезервирован (B13-P6: П6 создан, резерв пуст)."""
+    rel = "tests/test_meta_structure.py"
+    vals = [ast.literal_eval(v) for v in _reserved(_git_show(_b13p5_rev(rel), rel))]
     assert vals == [{"П6"}], vals
+    head = _reserved(META.read_text(encoding="utf-8"))
+    assert len(head) == 1, head
+    head_val = set() if ast.unparse(head[0]) == "set()" else ast.literal_eval(head[0])
+    assert "П5" not in head_val, head_val
 
 
 # ================================================================ ADR 0031 и ADR 0004 (бриф формана; не INV спеки)

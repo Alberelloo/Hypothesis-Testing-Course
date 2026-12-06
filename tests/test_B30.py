@@ -488,11 +488,12 @@ def test_inv_4_no_course_paths_or_notebooks_in_task_files():
 
 # ---------------------------------------------------------------- INV-5 (быстрый, регрессия)
 def test_inv_5_build_site_exit_0_and_lessons_29(built_site):
-    """INV-5 (критерий 6): python3 site/build_site.py — код 0, в выводе «lessons: 23»
-    (ADR 0029: Курс II вынесен в отдельный репозиторий, было 29; B13-P5: смена ожидаемого состояния 22 → 23, П5 создан)."""
+    """INV-5 (критерий 6): python3 site/build_site.py — код 0, в выводе «lessons: 24»
+    (ADR 0029: Курс II вынесен в отдельный репозиторий, было 29; B13-P5: смена ожидаемого состояния 22 → 23, П5 создан;
+    B13-P6: 23 → 24, П6 создан)."""
     r = built_site.proc
     assert r.returncode == 0, f"код {r.returncode}\n{r.stderr[-2000:]}"
-    assert "lessons: 23" in r.stdout, f"нет строки «lessons: 23»: {r.stdout[-500:]}"
+    assert "lessons: 24" in r.stdout, f"нет строки «lessons: 24»: {r.stdout[-500:]}"
 
 
 def test_inv_5_regression_nested_runs_green():

@@ -36,7 +36,7 @@ LECTURES = [f"{i:02d}" for i in range(1, 18)]
 B08_SEMINARS = ["П1", "П2", "П3", "П4"]
 B08_NUMS = LECTURES + B08_SEMINARS
 # П7 создан в B07a (ADR 0008): часы — по паспорту (3 ч, поблочный тайминг), в таблице E1 его нет.
-NEW_AFTER_B08 = ["П7", "П5"]  # B13-P5: смена ожидаемого состояния — П5 создан (ADR 0031)
+NEW_AFTER_B08 = ["П7", "П5", "П6"]  # B13-P5, B13-P6: смена ожидаемого состояния — П5, П6 созданы (ADR 0031, 0032)
 SEMINARS = B08_SEMINARS + NEW_AFTER_B08
 ALL_NUMS = LECTURES + SEMINARS
 # B29: смена ожидаемого состояния (ADR 0007, ревизия B29): часы — из hours_canon; правило E1 (INV-1) проверяется
@@ -268,7 +268,7 @@ def commit_allowed(path):
 # ---------- INV-1: часы выведены из таблицы E1 по правилу раздела 1 ----------
 
 def test_inv_1_corpus_and_audit_cover_21_items():
-    """Корпус — занятия канона (с П7, B07a, и П5, B13-P5); таблица E1 и OLD — прежние 21 занятие (охват B08)."""
+    """Корпус — занятия канона (с П7, B07a, П5, B13-P5, и П6, B13-P6); таблица E1 и OLD — прежние 21 занятие (охват B08)."""
     assert sorted(CORPUS) == sorted(ALL_NUMS), f"корпус: {sorted(CORPUS)}"
     assert sorted(audit_rows()) == sorted(B08_NUMS), f"таблица E1: {sorted(audit_rows())}"
     assert sorted(OLD) == sorted(B08_NUMS)

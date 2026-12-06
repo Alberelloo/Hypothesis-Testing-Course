@@ -1,0 +1,10 @@
+parameter,value,unit,fixed_on
+eps_rub,5000,₽,2026-10-30
+V_rub,1500,₽ за конверсию,2026-10-30
+N_h,200000,пользователей,2026-10-30
+prior_flat_a,1,—,2026-10-30
+prior_flat_b,1,—,2026-10-30
+prior_weak_a,4,—,2026-10-30
+prior_weak_b,96,—,2026-10-30
+prior_strong_a,75,—,2026-10-30
+prior_strong_b,2925,—,2026-10-30
