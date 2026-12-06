@@ -376,7 +376,10 @@ def test_inv_3_control_pair_01_to_P1_cell78():
     """INV-3 (круг 2, контроль): в ячейке 78 лекции 01 голая ссылка «(см. П1)» детектируется как
     ссылка вперёд 01→П1 и помечена маркером «позже в курсе»."""
     nb = load_nb(notebook_path("01"))
-    text = cell_text(nb["cells"][78])
+    # ячейка ищется по содержимому, а не по индексу (V3 вставляет ячейки выше); должна быть ровно одна
+    found = [c for c in nb["cells"] if "(см. П1" in cell_text(c)]
+    assert len(found) == 1, f"ожидалась ровно одна ячейка 01 с «(см. П1», найдено {len(found)}"
+    text = cell_text(found[0])
     cands = find_forward_candidates(text, "01")
     pairs = [(end, y) for end, (y, _) in cands.items()]
     hits = [end for end, y in pairs if y == "П1" and POS["П1"] > POS["01"]]
