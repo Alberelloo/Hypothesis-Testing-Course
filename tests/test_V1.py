@@ -522,11 +522,66 @@ def test_inv_2_alt_count_and_format_on_corpus(corpus):
     assert not problems, "\n".join(problems[:40])
 
 
+# B13-P6 (спека B13-P6, «Решение формана 3»): смена ожидаемого состояния по прецеденту Q13. Число 195 — счёт корпуса
+# аудита V1; семинары, созданные после аудита, исключаются из него явным списком, а их растровые выводы проверяются
+# отдельно: alt по правилу V1 (figure_alts/add_alts), с детекторами. Ожидание не ослаблено.
+POST_AUDIT = {"p5.ipynb": "П5 (B13-P5)", "p6.ipynb": "П6 (B13-P6)"}
+
+
 def test_inv_2_corpus_total_is_195(corpus):
-    """INV-2 (ожидание): растровых выводов в Курсе I 195 (аудит и спека); при расхождении см. test_inv_2_alt_count."""
-    total = sum(n for _, cells in corpus for _, n in raster_slots(cells))
-    print(f"[info] растровых выводов = {total}")
+    """INV-2 (ожидание): растровых выводов в корпусе аудита Курса I 195 (аудит и спека; без П5/П6, созданных после
+    аудита, — явный список POST_AUDIT); при расхождении см. test_inv_2_alt_count."""
+    names = {p.name for p, _ in corpus}
+    assert set(POST_AUDIT) <= names, f"список исключений устарел: {sorted(set(POST_AUDIT) - names)}"
+    total = sum(n for p, cells in corpus if p.name not in POST_AUDIT for _, n in raster_slots(cells))
+    extra = {p.name: sum(n for _, n in raster_slots(cells)) for p, cells in corpus if p.name in POST_AUDIT}
+    print(f"[info] растровых выводов в корпусе аудита = {total}; после аудита: {extra}")
     assert total == 195, f"свой счёт {total} != 195"
+
+
+def _post_audit(corpus):
+    return [(p, cells) for p, cells in corpus if p.name in POST_AUDIT]
+
+
+def test_inv_2_post_audit_rasters_get_v1_alt(corpus):
+    """B13-P6: растровые выводы П5/П6 получают alt по правилу V1: число alt = своему счёту, формат (INV-2) и
+    источник (INV-3) корректны, add_alts заменяет каждую заглушку nbconvert своим alt. У П6 есть хотя бы один вывод."""
+    img = _img()
+    counts = {}
+    for p, cells in _post_audit(corpus):
+        n = sum(k for _, k in raster_slots(cells))
+        counts[p.name] = n
+        alts = img.figure_alts(cells)
+        assert len(alts) == n, f"{p.name}: alt {len(alts)} != выводов {n}"
+        assert inv2_problems(img.figure_alts, cells) == [], p.name
+        assert inv3_problems(img.figure_alts, cells) == [], p.name
+        if n:
+            page = "".join(BLK.format(alt=STUB, b=f"X{k}") for k in range(n))
+            got = img.add_alts(page, alts)
+            assert STUB not in got, f"{p.name}: осталась заглушка"
+            assert got == "".join(BLK.format(alt=html.escape(a, quote=True), b=f"X{k}") for k, a in enumerate(alts)), p.name
+    print(f"[info] растровых выводов после аудита: {counts}")
+    assert counts.get("p6.ipynb", 0) >= 1, counts
+
+
+def test_inv_2_post_audit_detectors(corpus, tmp_path):
+    """B13-P6 детекторы: (1) абзац после графика П6 заменён на MUT_PARA -> alt ровно MUT_EXPECT (правило 1 действует
+    на П6); (2) мутант заголовочного alt без «Рисунок: » краснит INV-3 на П5/П6 там, где alt берётся из заголовка."""
+    p6 = [item for item in corpus if item[0].name == "p6.ipynb"]
+    assert p6, "нет p6.ipynb в сборке"
+    hit = _pick_slot(p6, lambda n, ok, para: n == 1)
+    assert hit, "у П6 нет растрового вывода"
+    item, i, n, j, pos = hit
+    cells = item[1]
+    j = next(k for k in range(i + 1, len(cells)) if cells[k].get("cell_type") == "markdown")
+    mutated = _mutate_cell(item, j, MUT_PARA, tmp_path)
+    _check_mutated_paragraph(_img(), mutated, i, pos, MUT_EXPECT)
+    heading_slots = [(p, cells) for p, cells in _post_audit(corpus)
+                     if any(not para_rule(cells, k)[0] for k, _ in raster_slots(cells))]
+    if heading_slots:
+        mut = _mutant(tmp_path, "return 'Рисунок: ' + clean_text(h)", "return clean_text(h)", "m_prefix_post")
+        probs = [x for _, cells in heading_slots for x in inv3_problems(mut.figure_alts, cells)]
+        assert probs, "мутант без «Рисунок: » не пойман на П5/П6"
 
 
 def _check_mutated_paragraph(m, cells, i, pos, expected):
