@@ -62,7 +62,7 @@ Q11_UNCONFIRMED = {}
 # Q11: в тексте знак стоит вне токена («Δ₁/δ = -0.25»), в выводе число со знаком: для этих токенов "abs".
 # Ячейки 04 без id, поэтому ключ — («04», индекс markdown-ячейки в ноутбуке, токен); токен в другой ячейке 04
 # остаётся с ("id",). Тест проверяет опорную фразу в source ячейки: сдвиг индексов роняет тест.
-T2_ABS_CELL04 = 80
+T2_ABS_CELL04 = 81  # V6: +1 после вставки v6-04-scenarios-key (индекс 68)
 Q11_T2_DERIVATIONS = {("04", T2_ABS_CELL04, t): ("id", "abs") for t in ("0.25", "0.50", "0.75")}
 
 NEW_P2_IDS = {"b04a5b01", "b04a5b02", "b04a5b03", "b04a5b04", "b04a5b05"}
@@ -336,7 +336,8 @@ def test_inv_4_p2_outputs_match_parent_outside_new_cells():
     old = _nb(NBP2, B04_PARENT)["cells"]
     cur_ids = {_cid(c) for c in cur}
     old_ids = {_cid(c) for c in old}
-    assert cur_ids - old_ids == NEW_P2_IDS, f"новые ячейки: {cur_ids - old_ids}"
+    later = {"v6-p2-sample-size-key"}  # V6: markdown-ключ к графикам; code-ячейки и outputs не затронуты
+    assert cur_ids - old_ids - later == NEW_P2_IDS, f"новые ячейки: {cur_ids - old_ids - later}"
     old_by = {_cid(c): c for c in old}
     diffs = []
     for c in cur:
