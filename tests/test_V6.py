@@ -459,7 +459,8 @@ def test_inv_4_p1_fit_line_red_under_seaborn_color_codes():
     saved_cache_all = dict(conv.cache)
     try:
         seaborn.set_color_codes("deep")
-        assert conv.colors["r"] != saved_colors["r"], "set_color_codes не изменил код 'r' — эмуляция не работает"
+        deep_red = tuple(float(v) for v in seaborn.color_palette("deep")[3])
+        assert tuple(float(v) for v in conv.colors["r"][:3]) == deep_red, "после set_color_codes код 'r' не красный deep"
         _p1_probplot_fit_line_checks()
     finally:
         for c in codes:

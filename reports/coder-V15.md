@@ -8,3 +8,7 @@
 
 Прогон (не-slow, </dev/null): три файла 52 passed; вместе с tests/test_B0*.py 843 passed, 2 skipped. Полный корпус не гонялся.
 Отступлений от спеки нет; непокрытого нет. Бэклог/PROGRESS не трогались.
+
+## Круг 2
+Решение формана 2: в `test_V6::test_inv_4_p1_fit_line_red_under_seaborn_color_codes` предусловие `colors["r"] != saved` заменено на «после `set_color_codes("deep")` `colors["r"]` равен `seaborn.color_palette("deep")[3]`» (не зависит от предшествующего состояния). Проверка цвета и восстановление прежние.
+Прогон: `pytest tests/test_V8.py tests/test_V6.py -m "not slow"` — 37 passed (test_V8 до test_V6 вызывает `sns.set_theme`); отдельно test_V6 — 27 passed.
