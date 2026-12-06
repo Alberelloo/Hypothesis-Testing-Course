@@ -115,10 +115,10 @@ P3, свёрнутые в счётчики: 03 (5), 04 (4), 15 (4), 16 (3), 17 (
 
 ## 4. Системные дефекты
 
-1. **У PNG-выводов на сайте нет alt. Это факт, а не предположение.**
+1. **У PNG-выводов на сайте alt — заглушка nbconvert «No description has been provided for this image», а не описание.** Подтверждено сборкой V1 (2026-12-06).
    - `site/build_site.py` выводы не трогает: он только удаляет `metadata.widgets` и копирует markdown-картинки.
    - Рендерит mkdocs-jupyter 0.27.0 (`include_source: false`, `execute: false`) через nbconvert 7.17.2.
-   - Шаблон `.venv-site/share/jupyter/nbconvert/templates/lab/base.html.j2`, блок `data_png` (стр. 207–231), выдаёт `<img src="data:image/png;base64,…" class="…">` **без атрибута alt**. Заглушки «No description…» в этой версии нет. Шаблон `mkdocs_html/notebook.html.j2` расширяет `lab/index.html.j2` и `data_png` не переопределяет.
+   - Шаблон `.venv-site/share/jupyter/nbconvert/templates/lab/base.html.j2`, блок `data_png` (стр. 207–231), в собранном HTML у `<img>` стоит alt-заглушка (сборка V1; исходно вывод сделан по шаблону). Шаблон `mkdocs_html/notebook.html.j2` расширяет `lab/index.html.j2` и `data_png` не переопределяет.
    - Собранного HTML нет, поэтому grep по `<img` на готовых страницах не выполнялся. При реализации V1 это первым делом подтверждается на `mkdocs build`.
    - Охват: все 195 выводов. Метаданными ячейки это не лечится: шаблон alt не читает. Нужна правка на уровне сборки (V1).
 2. **Нет абзаца «что показывает вывод»: 23 графика.** 01 (6), 02 (11), 08 (4), 09_03, 12_08, 13_12, 13_14. В 03–07, 11, 14–17 и семинарах абзац почти везде есть, это эталон.
