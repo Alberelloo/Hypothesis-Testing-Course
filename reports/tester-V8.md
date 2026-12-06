@@ -5,7 +5,7 @@
 - Инвариантов в спеке: 4 (INV-1…INV-4)
 - Покрыто тестами: 4 из 4 (тестов: 13 — 12 быстрых и 1 slow; `tests/test_V8.py`)
 - Прошло / упало: 12 / 1 (быстрый набор: 11 / 1; slow: 1 / 0)
-- Вердикт тестера: SOME_FAIL
+- Вердикт тестера: SOME_FAIL (круг 1); см. «Круг 2» — ALL_PASS на не-slow наборе
 
 Причина SOME_FAIL: литеральный детектор INV-1 (`test_inv_1_detector_base_legend_covers_crossing`) не срабатывает. Инвариант на REV выполнен, исполнение (INV-4) прошло, INV-2 и INV-3 выполнены. Детектор падает по собственной причине: namespace из спеки не воспроизводит рендер ноутбука (нет rcParams gen002 и шрифта Arial). В том же рендере, что и картинка 15_08 (дополнительные тесты), детектор работает. Тесты не менялись: спека не изменилась.
 
@@ -901,4 +901,74 @@ def test_inv_4_execution_matches_rev(tmp_path):
         f"расхождения {sorted(mism)} != {sorted(WIDGET_CELLS_EXPECTED_MISMATCH)} (стоп по протоколу)")
     # сам gen031 — текст обязан совпасть (exact, без исключения по FIG_RX)
     assert "gen031" not in mism
+```
+
+
+## Круг 2
+
+Основание: решение формана 2 (`specs/V8.md`, «Решение формана 2»). INV-1 проверяется в рендере ноутбука:
+rcParams ячейки gen002 (`sns.set_theme(style="whitegrid", font_scale=1.1)`, `figure.facecolor`, `axes.grid`,
+`grid.alpha`) и алиас Arial → Liberation Sans, исполнение в подпроцессе. Порог 10 px прежний. Литеральные тесты
+INV-1 по namespace спеки удалены (голый namespace не воспроизводит картинку, решение формана 2).
+
+Результат круга 2 (не-slow, `< /dev/null`): 10 passed, 1 deselected (slow). INV-1: REV зазоры 217.8 / 348.5 px
+(зелёно), BASE зазор Interleaving 5.2 px (красно). INV-2, INV-3 и INV-4 (slow, круг 1: PASS, расхождения ровно
+{gen012, gen018}) не менялись; slow в круге 2 не перепрогонялся.
+
+Вердикт тестера, круг 2: ALL_PASS на не-slow наборе; INV-4 — по прогону круга 1 (тот же код).
+
+### Круг 2: INV-1 (рендер ноутбука)
+
+```python
+def test_inv_1_rev_legend_clear_of_crossings():
+    """INV-1 (рендер ноутбука): на REV под rcParams gen002 и Arial-алиасом легенда не закрывает
+    точки обеих кривых."""
+    rep = _notebook_render_report(_src(_cell(_nb(REV), LEGEND_CELL)))
+    print("INV-1 рендер ноутбука REV:", rep)
+    assert "Liberation" in rep["font_path"]
+    assert all(g >= MIN_GAP_PX for g in rep["gaps"].values()), rep["gaps"]
+```
+
+```python
+def test_inv_1_detector_base_legend_covers_crossing():
+    """INV-1 детектор (рендер ноутбука): на BASE под тем же рендером легенда закрывает точку
+    пересечения синей кривой с 0.8 (зазор < 10 px)."""
+    rep = _notebook_render_report(_src(_cell(_nb(BASE), LEGEND_CELL)))
+    print("INV-1 рендер ноутбука BASE (детектор):", rep)
+    assert any(g < MIN_GAP_PX for g in rep["gaps"].values()), rep["gaps"]
+```
+
+### Круг 2: полный лог не-slow прогона
+```
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /root/Hypothesis-Testing-Course/.venv-tests/bin/python3.12
+rootdir: /root/Hypothesis-Testing-Course
+plugins: platformdirs-4.14.8
+collecting ... collected 11 items / 1 deselected / 10 selected
+
+tests/test_V8.py::test_inv_1_rev_legend_clear_of_crossings INV-1 рендер ноутбука REV: {'font_path': '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf', 'gaps': {'A/B': 217.82132207222216, 'Interleaving': 348.47510011886277}, 'loc_code': 4, 'legend_bbox': [578.4222222222222, 83.85277777777782, 921.7972222222222, 135.70000000000005]}
+PASSED
+tests/test_V8.py::test_inv_1_detector_base_legend_covers_crossing INV-1 рендер ноутбука BASE (детектор): {'font_path': '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf', 'gaps': {'A/B': 22.391966384555648, 'Interleaving': 5.192810457516316}, 'loc_code': 2, 'legend_bbox': [87.32777777777778, 318.61666666666656, 430.7027777777778, 370.4638888888888]}
+PASSED
+tests/test_V8.py::test_inv_2_single_line_replacement INV-2 diff gen030: ["-     ax.legend(loc='upper left')", "+     ax.legend(loc='lower right')"]
+PASSED
+tests/test_V8.py::test_inv_2_loc_code_lower_right INV-2 loc_code: 4
+PASSED
+tests/test_V8.py::test_inv_3_rest_of_notebook_equals_base INV-3 нарушения: []
+INV-3 gen031 image/png меняется: True
+INV-3 gen031 text/plain REV: ['<Figure size 950x420 with 1 Axes>']
+PASSED
+tests/test_V8.py::test_inv_3_detector_mutated_other_cell_fails INV-3 мутант source gen002 -> ['gen002: ячейка изменена (не разрешено)']
+PASSED
+tests/test_V8.py::test_inv_3_detector_mutated_text_plain_fails INV-3 мутант text/plain -> ['gen031: MIME text/plain изменён (разрешён только image/png)']
+PASSED
+tests/test_V8.py::test_inv_3_roundtrip_indent1 INV-3 round-trip 5a58855: True
+INV-3 round-trip 7927622: True
+PASSED
+tests/test_V8.py::test_inv_3_base_equals_parent_first_v8 INV-3 blob BASE 591078a9ea5d14d27621bb802c4f1e7eca4348ca blob 497bf31 591078a9ea5d14d27621bb802c4f1e7eca4348ca
+PASSED
+tests/test_V8.py::test_inv_3_commits_whitelist коммиты «V8:»: {'db38fda': ['specs/V8.md'], '154c9ba': ['reports/tester-V8.md', 'tests/test_V8.py'], '7927622': ['1. Дизайн и анализ экспериментов/15. Interleaving тестирование/lecture.ipynb', 'reports/coder-V8.md'], '5a58855': ['specs/V8.md']} вне белого списка: []
+PASSED
+
+====================== 10 passed, 1 deselected in 12.21s =======================
 ```

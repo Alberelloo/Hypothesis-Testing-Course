@@ -5,9 +5,9 @@ REV = 7927622 (последний коммит «V8:», меняющий 15), BA
 Ноутбуки и исходники читаются через `git show`, рабочее дерево не трогается.
 
 Слои:
-- INV-1 контентный: gen030 (REV) исполняется в namespace-заглушке (Agg, interact/SelectionSlider — заглушки),
-  power_demo(0.8); bbox легенды (window extent, пиксели) отстоит от точек (n_80, 0.8) обеих кривых на ≥ 10 px и
-  лежит внутри ax.bbox. Детектор: та же проверка на BASE краснеет.
+- INV-1 контентный (решение формана 2): gen030 исполняется в подпроцессе после rcParams gen002 и алиаса
+  Arial → Liberation Sans; power_demo(0.8); зазор bbox легенды (пиксели) до точек (n_80, 0.8) обеих кривых ≥ 10 px.
+  Детектор: на BASE зазор < 10 px.
 - INV-2 структурный: source gen030 REV = BASE с ровно одной заменой loc='upper left' -> loc='lower right';
   ax.get_legend()._loc == 4 при прогоне INV-1.
 - INV-3 структурный (Q-INV-D): вне gen030/gen031 ячейки равны BASE целиком; gen030 — только source, outputs == [];
@@ -109,72 +109,7 @@ def _cell(nb, cid):
     return next(c for c in nb["cells"] if _cid(c) == cid)
 
 
-# ---------------------------------------------------------------- INV-1: геометрия легенды (пиксели)
-
-def _run_power_demo(src: str, rev_label: str):
-    """Исполняет source gen030 в namespace-заглушке и вызывает power_demo(0.8). Возвращает (fig, ax)."""
-    ns = {
-        "np": np, "stats": stats, "plt": plt, "ALPHA": ALPHA, "RED": "C3", "BLUE": "C0",
-        "interact": lambda *a, **k: None,          # виджет не строим
-        "SelectionSlider": lambda **k: None,
-        "sigma_levels": [0.8],
-        "needed_by_sigma": NEEDED, "lift_by_sigma": LIFT,
-    }
-    exec(compile(src, f"<gen030:{rev_label}>", "exec"), ns)
-    ns["power_demo"](0.8)
-    fig = plt.gcf()
-    fig.canvas.draw()
-    return fig, fig.axes[0]
-
-
-def _legend_report(src: str, rev_label: str):
-    """Для источника gen030: зазоры (px) от bbox легенды до точек (n_80, 0.8) обеих кривых, loc, внутри ли bbox."""
-    fig, ax = _run_power_demo(src, rev_label)
-    try:
-        leg = ax.get_legend()
-        renderer = fig.canvas.get_renderer()
-        bb = leg.get_window_extent(renderer)
-        gaps = {}
-        for label in ("A/B", "Interleaving"):
-            px, py = ax.transData.transform((NEEDED[0.8][label], 0.8))
-            dx = max(bb.x0 - px, 0.0, px - bb.x1)
-            dy = max(bb.y0 - py, 0.0, py - bb.y1)
-            gaps[label] = math.hypot(dx, dy)
-        ab = ax.bbox
-        inside = (bb.x0 >= ab.x0 - 1e-6 and bb.x1 <= ab.x1 + 1e-6 and bb.y0 >= ab.y0 - 1e-6 and bb.y1 <= ab.y1 + 1e-6)
-        return {"gaps": gaps, "loc_code": leg._loc, "legend_bbox": tuple(round(v, 1) for v in bb.extents),
-                "inside_axes": inside}
-    finally:
-        plt.close(fig)
-
-
-def _legend_violations(src: str, rev_label: str):
-    rep = _legend_report(src, rev_label)
-    out = [f"{k}: зазор {v:.1f} px < {MIN_GAP_PX:g} px" for k, v in rep["gaps"].items() if v < MIN_GAP_PX]
-    if not rep["inside_axes"]:
-        out.append("легенда выходит за ax.bbox")
-    return out, rep
-
-
-# ---------------------------------------------------------------- INV-1
-
-def test_inv_1_legend_clear_of_crossings_rev():
-    """INV-1 (крит. 1): на REV легенда power_demo(0.8) не закрывает точки (n_80, 0.8) обеих кривых."""
-    src = _src(_cell(_nb(REV), LEGEND_CELL))
-    viol, rep = _legend_violations(src, REV[:7])
-    print("INV-1 REV:", rep, "нарушения:", viol)
-    assert viol == [], viol
-
-
-def test_inv_1_detector_base_legend_covers_crossing():
-    """INV-1 детектор: та же проверка на BASE (loc='upper left') краснеет."""
-    src = _src(_cell(_nb(BASE), LEGEND_CELL))
-    viol, rep = _legend_violations(src, BASE[:7])
-    print("INV-1 BASE (детектор):", rep, "нарушения:", viol)
-    assert viol, "детектор не сработал: на BASE легенда не закрывает ни одну точку"
-
-
-# Дополнительная проверка INV-1 в рендере ноутбука: rcParams из gen002 (sns.set_theme(style="whitegrid",
+# INV-1 (крит. 1) в рендере ноутбука (решение формана 2): rcParams из gen002 (sns.set_theme(style="whitegrid",
 # font_scale=1.1), figure.facecolor, axes.grid, grid.alpha) и алиас Arial -> Liberation Sans (протокол V7).
 # Без них размер шрифта легенды в ноутбуке не воспроизводится (см. отчёт тестера). Выполняется в подпроцессе,
 # чтобы глобальные rcParams и fontManager тестового процесса не менялись.
@@ -228,8 +163,8 @@ def _notebook_render_report(src: str):
     return json.loads(proc.stdout.strip().splitlines()[-1])
 
 
-def test_inv_1_notebook_rendering_rev_clear():
-    """INV-1 (рендер ноутбука, дополнительно): на REV под rcParams gen002 и Arial-алиасом легенда не закрывает
+def test_inv_1_rev_legend_clear_of_crossings():
+    """INV-1 (рендер ноутбука): на REV под rcParams gen002 и Arial-алиасом легенда не закрывает
     точки обеих кривых."""
     rep = _notebook_render_report(_src(_cell(_nb(REV), LEGEND_CELL)))
     print("INV-1 рендер ноутбука REV:", rep)
@@ -237,12 +172,14 @@ def test_inv_1_notebook_rendering_rev_clear():
     assert all(g >= MIN_GAP_PX for g in rep["gaps"].values()), rep["gaps"]
 
 
-def test_inv_1_notebook_rendering_detector_base_covers():
-    """INV-1 детектор (рендер ноутбука, дополнительно): на BASE под тем же рендером легенда закрывает точку
+def test_inv_1_detector_base_legend_covers_crossing():
+    """INV-1 детектор (рендер ноутбука): на BASE под тем же рендером легенда закрывает точку
     пересечения синей кривой с 0.8 (зазор < 10 px)."""
     rep = _notebook_render_report(_src(_cell(_nb(BASE), LEGEND_CELL)))
     print("INV-1 рендер ноутбука BASE (детектор):", rep)
     assert any(g < MIN_GAP_PX for g in rep["gaps"].values()), rep["gaps"]
+
+
 
 
 # ---------------------------------------------------------------- INV-2
@@ -261,7 +198,7 @@ def test_inv_2_single_line_replacement():
 def test_inv_2_loc_code_lower_right():
     """INV-2: при прогоне gen030 REV легенда получает loc 'lower right' (код 4)."""
     src = _src(_cell(_nb(REV), LEGEND_CELL))
-    rep = _legend_report(src, REV[:7])
+    rep = _notebook_render_report(src)
     print("INV-2 loc_code:", rep["loc_code"])
     assert rep["loc_code"] == 4
 
