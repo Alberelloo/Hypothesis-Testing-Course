@@ -211,9 +211,11 @@ def _inv5_violations(adr_text, progress_text):
     if "### Q24" not in adr_text:
         return ["в ADR нет заголовка ### Q24"]
     sec = adr_text[adr_text.index("### Q24"):]
-    for need in ("numpy 2.5.5", "#.3g", "исход Б", "0.842"):
+    for need in ("numpy 2.5.5", "#.3g", "0.842"):
         if need not in sec:
             out.append(f"раздел ### Q24 ADR без «{need}»")
+    if "исход б" not in sec.casefold():
+        out.append("раздел ### Q24 ADR без «исход Б» (без учёта регистра)")
     if "versions/3" not in sec and "v3" not in sec:
         out.append("раздел ### Q24 ADR без упоминания кеша v3")
     if not any(ln.startswith("- Q24") for ln in progress_text.splitlines()):
