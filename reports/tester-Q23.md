@@ -488,3 +488,168 @@ PASSED
 ..........................................                               [100%]
 42 passed, 4 deselected in 16.72s
 ```
+
+---
+
+## Круг 2 (решение формана: два знака в `cell-032`, «39%» в `cell-033`)
+
+Объект круга 2: REV = `bd6ab88` (последний «Q23:», меняющий *.ipynb; `_find_rev`), BASE = `3ea96e2` (родитель `f176d5c`).
+Вердикт тестера: ALL_PASS (решение PASS/FAIL — за ревьюером).
+
+### Сводка круга 2
+- Инварианты INV-1…INV-5 и Q-INV-B: покрыты; изменены тесты INV-2, INV-3 (`cell-033`), INV-4, INV-5 (slow).
+- Быстрый набор `tests/test_Q23.py` + `tests/test_Q05.py` + `tests/test_B06c.py` (`-m "not slow"`): 60 passed, 5 deselected.
+- Slow (один раз каждый): `test_B06c.py::test_inv_1_head_executes_without_errors_and_outputs_match_head` — PASSED (полный
+  прогон П4, 58 code-ячеек, расхождений 0, картинок 8/8); `test_Q23.py::test_inv_5_slow_prefix_…` — PASSED.
+- Запуски: `timeout`, `< /dev/null`, `-p no:cacheprovider`; логи slow — в scratchpad (`q23-b06c-slow.log`, `q23-inv5-slow.log`), текст ниже.
+
+### Что изменено в тестах (по решению формана)
+- **INV-2.** Регулярка печати доли GST — два знака:
+  `RE_GST2 = re.compile(r"GST при 2 MDE: средняя выборка (\d+\.\d{2})% от Nmax")`. Ожидание спеки «.1%» заменено решением формана.
+- **INV-3.** `cell-033` больше не сравнивается с BASE как json. Допускается ровно одна замена
+  `«против 40% при эффекте 2 MDE»` → `«против 39% при эффекте 2 MDE»` в `source`, прочие ключи равны BASE. Детектор на BASE:
+  `test_inv_3_detector_base_cell_033_differs_from_expected_39`. Прочие ячейки — как прежде; `INSERT` в `cell-032` с `{gst_share_2:.2%}`.
+- **INV-4.** `test_inv_4_later_edits_maps_cell_032_and_cell_033_to_q23`: `LATER_EDITS["cell-032"] == "Q23"` и `LATER_EDITS["cell-033"] == "Q23"`.
+- **INV-5 (slow).** Служебная ячейка `print(repr(gst_share_2))` добавлена в копию префикса только в памяти (после `cell-032`);
+  проверяется `round(100·gst_share_2) == N` из «против N% при эффекте 2 MDE» в `cell-033` REV, детектор «39» → «40» в памяти.
+  Быстрая часть: `test_inv_5_fast_share_text_matches_saved_stream_and_detector_39_to_40` (без запуска П4, по сохранённому stream `39.45`).
+
+Код ключевых тестов (круг 2):
+```python
+def _share_errors(gst2_fraction, text033):
+    """Круг 2 (решение формана): round(100·gst_share_2) обязан равняться целому «против N%» в cell-033.
+    Двойное округление (39.45 → 39.5 → 40) даёт «40» при значении 0.39454 → ошибка."""
+    m = RE_TXT_GST2.search(text033)
+    if not m:
+        return ["в cell-033 нет «против N% при эффекте 2 MDE»"]
+    k, r = int(m.group(1)), round(100 * gst2_fraction)
+    return [] if r == k else [f"round(100·gst_share_2) = {r} ≠ {k} в тексте cell-033 (двойное округление?)"]
+
+
+@pytest.mark.slow
+def test_inv_5_slow_prefix_to_cell_032_executes_and_stream_equals_saved(tmp_path):
+    # ... (префикс П4 до cell-032 + служебная ячейка PROBE_SRC = "print(repr(gst_share_2))\n" в памяти)
+    assert got == saved, "stream cell-032 прогона ≠ сохранённому"
+    assert probe_out, "служебная ячейка не вывела gst_share_2"
+    frac = float(probe_out)
+    txt = _src(_by_id(saved_nb, CELL_TXT))
+    assert _share_errors(frac, txt) == [], _share_errors(frac, txt)
+    errs_mut = _share_errors(frac, txt.replace(NEW_033, "против 40% при эффекте 2 MDE"))
+    assert errs_mut, "детектор двойного округления не сработал на «40» в прогоне"
+```
+Полный файл: `tests/test_Q23.py` (коммит круга 2).
+
+### Лог: быстрый набор (`-m "not slow"`)
+```
+$ .venv-tests/bin/pytest tests/test_Q23.py tests/test_Q05.py tests/test_B06c.py -v -m "not slow" -p no:cacheprovider < /dev/null
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+collected 65 items / 5 deselected / 60 selected
+
+tests/test_Q23.py::test_inv_1_rev_cell_033_numbers_confirmed_by_cell_032_output PASSED
+tests/test_Q23.py::test_inv_1_rev_2_5_is_alpha_primary_source PASSED
+tests/test_Q23.py::test_inv_1_detector_base_unconfirmed_contains_1_46_and_40 PASSED
+tests/test_Q23.py::test_inv_1_detector_mutated_1_66_in_memory_fails PASSED
+tests/test_Q23.py::test_inv_2_rev_stream_cell_032_printed_minimum_and_gst_share PASSED
+tests/test_Q23.py::test_inv_2_analytic_stationary_point_is_minimum PASSED
+tests/test_Q23.py::test_inv_2_detector_mutated_1_66_in_stream_fails PASSED
+tests/test_Q23.py::test_inv_2_detector_base_without_lines_fails PASSED
+tests/test_Q23.py::test_inv_3_rev_source_cell_032_equals_base_plus_insert PASSED
+tests/test_Q23.py::test_inv_3_rev_other_cells_and_cell_032_display_execute_equal_base PASSED
+tests/test_Q23.py::test_inv_3_detector_mutated_png_in_memory_fails PASSED
+tests/test_Q23.py::test_inv_3_detector_base_source_fails PASSED
+tests/test_Q23.py::test_inv_3_detector_base_cell_033_differs_from_expected_39 PASSED
+tests/test_Q23.py::test_inv_4_later_edits_maps_cell_032_and_cell_033_to_q23 PASSED
+tests/test_Q23.py::test_inv_4_a_inv_3_green_on_head PASSED
+tests/test_Q23.py::test_inv_4_a_inv_3_red_naming_cell_032_when_later_from_base PASSED
+tests/test_Q23.py::test_q_inv_b_q23_commits_touch_only_whitelisted_files PASSED
+tests/test_Q23.py::test_inv_5_fast_share_text_matches_saved_stream_and_detector_39_to_40 PASSED
+tests/test_Q05.py::test_inv_1_requirements_are_exact_pins PASSED
+tests/test_Q05.py::test_inv_1_detector_ge_and_editable_fail_in_memory PASSED
+tests/test_Q05.py::test_a_inv_1_requirements_are_c2_against_a_base PASSED
+tests/test_Q05.py::test_a_inv_1_detector_numpy_2_4_6_fails_in_memory PASSED
+tests/test_Q05.py::test_inv_3_readme_describes_venv_from_file PASSED
+tests/test_Q05.py::test_inv_3_detector_old_readme_fails PASSED
+tests/test_Q05.py::test_inv_4_required_names_and_constraints PASSED
+tests/test_Q05.py::test_inv_4_corpus_imports_are_in_requirements PASSED
+tests/test_Q05.py::test_inv_4_detector_removed_xxhash_fails PASSED
+tests/test_Q05.py::test_a_inv_3_notebook_changes_only_aa_outputs_and_cell_041_source PASSED
+tests/test_Q05.py::test_a_inv_3_detector_mutated_cell_039_and_cell_008_fail_in_memory PASSED
+tests/test_Q05.py::test_a_inv_4_aa_cell_structure_except_gap_branch PASSED
+tests/test_Q05.py::test_a_inv_4_exact_gap_on_rev_all_16_gaps_reachable PASSED
+tests/test_Q05.py::test_a_inv_4_detector_d1_swapped_gaps_flagged PASSED
+tests/test_Q05.py::test_a_inv_4_detector_d2_each_gap_pm_0_1_flagged_iff_unreachable PASSED
+tests/test_Q05.py::test_a_inv_4_cell_041_text_and_stream_values_on_rev PASSED
+tests/test_Q05.py::test_a_inv_4_detector_cell_041_from_a_base_flagged PASSED
+tests/test_Q05.py::test_a_inv_4_detector_old_stream_passes_exact_check_documented PASSED
+tests/test_Q05.py::test_a_inv_5_no_stale_numbers_in_p4_text PASSED
+tests/test_Q05.py::test_a_inv_5_no_new_unconfirmed_numbers_per_cell PASSED
+tests/test_Q05.py::test_a_inv_5_detector_old_cell_041_in_rev_is_flagged_or_covered_by_a_inv_4 PASSED
+tests/test_Q05.py::test_a_inv_6_claude_section_8 PASSED
+tests/test_Q05.py::test_a_inv_6_detector_claude_section_8_on_a_base_fails PASSED
+tests/test_Q05.py::test_a_inv_6_readme_environment_section PASSED
+tests/test_Q05.py::test_a_inv_6_adr_0028_describes_revision_a PASSED
+tests/test_Q05.py::test_a_inv_6_progress_has_q05_revision_a_line PASSED
+tests/test_Q05.py::test_a_inv_7_commit_boundaries_of_q05 PASSED
+tests/test_Q05.py::test_a_inv_7_detector_flags_foreign_paths_and_passes_allowed PASSED
+tests/test_B06c.py::test_inv_1_static_replay_gst_has_copy_and_keeps_share_line PASSED
+tests/test_B06c.py::test_inv_2_cohort_row_uses_significant_mask_in_solution PASSED
+tests/test_B06c.py::test_inv_2_cohort_effect_in_output_above_1_366 PASSED
+tests/test_B06c.py::test_inv_2_markdown_cohort_text_is_honest_and_matches_output PASSED
+tests/test_B06c.py::test_inv_3_real_commit_no_stale_numbers_head_vs_parent PASSED
+tests/test_B06c.py::test_inv_3_fails_on_parent_state_after_rerun PASSED
+tests/test_B06c.py::test_inv_3_detector_catches_stale_number_on_synthetic_violation PASSED
+tests/test_B06c.py::test_inv_4_b04_p4_checks_pass_on_head PASSED
+tests/test_B06c.py::test_inv_4_signed_numbers_of_cell_087_are_in_cell_086_output PASSED
+tests/test_B06c.py::test_inv_5_commit_touches_only_allowed_files PASSED
+tests/test_B06c.py::test_inv_5_cell_count_and_order_equal_parent PASSED
+tests/test_B06c.py::test_inv_5_code_sources_equal_parent_except_054_and_076 PASSED
+tests/test_B06c.py::test_inv_5_changed_markdown_differs_only_in_numbers_and_cohort_bullet PASSED
+tests/test_B06c.py::test_inv_5_build_site_exit_zero PASSED
+
+====================== 60 passed, 5 deselected in 17.51s =======================
+```
+
+### Лог: slow, полный прогон П4 (`test_B06c` INV-1, один раз)
+```
+$ timeout 560 .venv-tests/bin/pytest "tests/test_B06c.py::test_inv_1_head_executes_without_errors_and_outputs_match_head" -v -s -p no:cacheprovider < /dev/null
+collected 1 item
+
+tests/test_B06c.py::test_inv_1_head_executes_without_errors_and_outputs_match_head [IPKernelApp] WARNING | Kernel is running over TCP without encryption. ...
+
+code-ячеек: 58; расхождений: 0; картинок HEAD/прогон: 8/8
+PASSED
+
+========================= 1 passed in 65.93s (0:01:05) =========================
+rc=0
+```
+
+### Лог: slow, префикс П4 до `cell-032` + проверка округления (`test_Q23` INV-5, один раз)
+```
+$ timeout 560 .venv-tests/bin/pytest tests/test_Q23.py -m slow -v -s -p no:cacheprovider < /dev/null
+collected 19 items / 18 deselected / 1 selected
+
+tests/test_Q23.py::test_inv_5_slow_prefix_to_cell_032_executes_and_stream_equals_saved PASSED
+
+префикс: 34 ячеек; ячейки с ошибками: []
+stdout прогона: 'GST при MDE: мощность 0.824, средняя выборка 74.1% от Nmax\nmSPRT, τ = план: минимум ширины 1.46 обычного интервала при выборке 103% от Nmax\nGST при 2 MDE: средняя выборка 39.45% от Nmax\n'
+stdout сохранённый: 'GST при MDE: мощность 0.824, средняя выборка 74.1% от Nmax\nmSPRT, τ = план: минимум ширины 1.46 обычного интервала при выборке 103% от Nmax\nGST при 2 MDE: средняя выборка 39.45% от Nmax\n'
+gst_share_2 (repr, прогон) = 0.39454482142857145
+round(100·gst_share_2) = 39; текст cell-033: против 39% при эффекте 2 MDE
+мутация 39→40 в памяти: ошибки = ['round(100·gst_share_2) = 39 ≠ 40 в тексте cell-033 (двойное округление?)']
+
+====================== 1 passed, 18 deselected in 31.80s =======================
+rc=0
+```
+
+### Что закрывает этот круг по ревью круга 1
+- Крит. 2 / п. 3 («40%» → «39%»): `test_inv_3_rev_other_cells_…` проверяет точную замену в `cell-033`; INV-5 slow ловит двойное округление (детектор «39→40» срабатывает).
+- Крит. 6 (полный перевыполнение, выводы прочих code-ячеек совпали): закрыт slow-логом выше (58 code-ячеек, расхождений 0; сравнение stream/text/plain и число картинок, байты PNG не сравниваются — как в B06c).
+- `tests/README.md`: строка про `test_Q23.py` добавлена.
+
+### Расхождение спеки и теста (зафиксировано)
+- Спека («Требуемый результат» п. 1 и INV-2) задаёт `{gst_share_2:.1%}` и регулярку с одним знаком. Решение формана заменило это на `.2%`.
+  Тест следует решению формана; сама спека не правилась (не роль тестера) — нужна ревизия спеки архитектором или отметка решения в `specs/Q23.md` (уже есть раздел «Решение формана»).
+
+## Непокрытые инварианты (круг 2)
+- Нет. Q-INV-B проверяется не-slow тестом; INV-5 — slow (выполнено один раз).
+- Ограничение: slow-сравнение B06c не сверяет байты PNG (по дизайну B06c); PNG cell-032 в BASE/REV проверяется INV-3 структурно (`display_data` равен BASE).

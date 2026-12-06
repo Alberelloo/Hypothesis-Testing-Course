@@ -1,5 +1,6 @@
-"""Тесты Q23: П4 `cell-032` печатает минимум отношения ширины mSPRT (1.46) и долю выборки GST при 2 MDE (39.5%);
-`cell-033` сверяется с выводом по значению.
+"""Тесты Q23: П4 `cell-032` печатает минимум отношения ширины mSPRT (1.46) и долю выборки GST при 2 MDE
+(39.45%, два знака — решение формана круга 2); `cell-033` сверяется с выводом по значению, её «40%» заменено на «39%»
+(единственная правка текста по п. 3 спеки; двойное округление 39.45 → 40 запрещено).
 
 Спека: specs/Q23.md, раздел «Инварианты для тестов». Объект: `1. Дизайн и анализ экспериментов/П4. Последовательное
 тестирование/practice.ipynb`.
@@ -41,12 +42,17 @@ CELL_TXT = "cell-033"   # markdown «Что видно на графиках»
 ANCHOR = 'print(f"GST при MDE: мощность {gst_power_mde:.3f}, средняя выборка {gst_share_mde:.1%} от Nmax")\n'
 INSERT = r'''width_plan = msprt_radius(V_curve, TAU) / fixed_radius
 print(f"mSPRT, τ = план: минимум ширины {width_plan.min():.2f} обычного интервала при выборке {share[width_plan.argmin()]:.0%} от Nmax")
-print(f"GST при 2 MDE: средняя выборка {gst_share_2:.1%} от Nmax")
+print(f"GST при 2 MDE: средняя выборка {gst_share_2:.2%} от Nmax")
 '''
 
-# INV-2: разбор stdout cell-032 (регулярки из specs/Q23.md)
+# Решение формана (круг 2): в cell-033 единственная замена «40%» → «39%» (gst_share_2 = 0.39454 → 39%)
+OLD_033 = "против 40% при эффекте 2 MDE"
+NEW_033 = "против 39% при эффекте 2 MDE"
+RE_TXT_GST2 = re.compile(r"против (\d+)% при эффекте 2 MDE")
+
+# INV-2: разбор stdout cell-032 (регулярки из specs/Q23.md; круг 2 — доля GST с двумя знаками)
 RE_MIN = re.compile(r"минимум ширины (\d\.\d{2}) обычного интервала при выборке (\d+)% от Nmax")
-RE_GST2 = re.compile(r"GST при 2 MDE: средняя выборка (\d+\.\d)% от Nmax")
+RE_GST2 = re.compile(r"GST при 2 MDE: средняя выборка (\d+\.\d{2})% от Nmax")
 SHARE_LO, SHARE_HI = 85, 120       # выборка минимума ∈ [85%, 120%] (Критерий приёмки 3)
 RATIO_TOL = 0.01                   # |напечатанное − аналитическое| ≤ 0.01 (INV-2)
 
@@ -293,6 +299,15 @@ def _inv3_errors(base, rev):
                     errs.append(f"{cid}: {t} ≠ BASE")
             if cb.get("execution_count") != cr.get("execution_count"):
                 errs.append(f"{cid}: execution_count {cr.get('execution_count')} ≠ BASE {cb.get('execution_count')}")
+        elif cid == CELL_TXT:
+            # Круг 2: допускается только замена «против 40% при эффекте 2 MDE» → «против 39%…» (п. 3 + решение формана)
+            if _canon({k: v for k, v in cb.items() if k != "source"}) != \
+               _canon({k: v for k, v in cr.items() if k != "source"}):
+                errs.append(f"{cid}: кроме source различаются ключи")
+            if _src(cb).count(OLD_033) != 1:
+                errs.append(f"BASE {cid}: нет единственного «{OLD_033}»")
+            elif _src(cr) != _src(cb).replace(OLD_033, NEW_033, 1):
+                errs.append(f"{cid}: source ≠ BASE с единственной заменой «40%» → «39%» (п. 3, решение формана)")
         elif _canon(cb) != _canon(cr):
             errs.append(f"{cid}: ≠ BASE (как json)")
     return errs
@@ -333,6 +348,16 @@ def test_inv_3_detector_base_source_fails():
     assert base_src != base_src.replace(ANCHOR, ANCHOR + INSERT, 1)
 
 
+def test_inv_3_detector_base_cell_033_differs_from_expected_39():
+    """INV-3 (детектор на BASE, круг 2): на родителе cell-033 ещё «против 40%» — ожидаемый текст «против 39%» не совпадает,
+    то есть проверка rev_other_cells действительно видит правку."""
+    base_033 = _src(_by_id(_nb(BASE), CELL_TXT))
+    assert base_033.count(OLD_033) == 1
+    assert base_033 != base_033.replace(OLD_033, NEW_033, 1)
+    errs = _inv3_errors(_nb(BASE), _nb(BASE))          # BASE против себя: cell-033 обязана дать ошибку
+    assert any(CELL_TXT in e for e in errs), errs
+
+
 # ---------------------------------------------------------------- INV-4: LATER_EDITS в test_Q05 и его A-INV-3
 
 def _load_q05():
@@ -352,12 +377,13 @@ def _run_q05_a_inv_3(extra_env=None):
         cwd=str(ROOT), env=env, capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=600)
 
 
-def test_inv_4_later_edits_maps_cell_032_to_q23_and_cell_033_absent():
-    """INV-4 (структурный, крит. 7): test_Q05.LATER_EDITS содержит cell-032 → 'Q23'; cell-033 не менялась — записи нет."""
+def test_inv_4_later_edits_maps_cell_032_and_cell_033_to_q23():
+    """INV-4 (структурный, крит. 7; круг 2): test_Q05.LATER_EDITS содержит cell-032 → 'Q23' и cell-033 → 'Q23'
+    (cell-033 менялась: «40%» → «39%» по решению формана)."""
     mod = _load_q05()
     print(f"\nLATER_EDITS = {mod.LATER_EDITS}")
     assert mod.LATER_EDITS.get("cell-032") == "Q23"
-    assert "cell-033" not in mod.LATER_EDITS
+    assert mod.LATER_EDITS.get("cell-033") == "Q23"
 
 
 def test_inv_4_a_inv_3_green_on_head():
@@ -395,17 +421,51 @@ def test_q_inv_b_q23_commits_touch_only_whitelisted_files():
     assert errs == [], errs
 
 
-# ---------------------------------------------------------------- INV-5 (slow): префикс П4 до cell-032 исполняется
+# ---------------------------------------------------------------- INV-5: сверка доли GST с текстом (двойное округление)
+
+PROBE_ID = "q23-probe-gst2"
+PROBE_SRC = "print(repr(gst_share_2))\n"   # служебная ячейка ТОЛЬКО в копии префикса в памяти, не в ноутбуке
+
+
+def _share_errors(gst2_fraction, text033):
+    """Круг 2 (решение формана): round(100·gst_share_2) обязан равняться целому «против N%» в cell-033.
+    Двойное округление (39.45 → 39.5 → 40) даёт «40» при значении 0.39454 → ошибка."""
+    m = RE_TXT_GST2.search(text033)
+    if not m:
+        return ["в cell-033 нет «против N% при эффекте 2 MDE»"]
+    k, r = int(m.group(1)), round(100 * gst2_fraction)
+    return [] if r == k else [f"round(100·gst_share_2) = {r} ≠ {k} в тексте cell-033 (двойное округление?)"]
+
+
+def test_inv_5_fast_share_text_matches_saved_stream_and_detector_39_to_40():
+    """INV-5 (быстрая часть круга 2): доля GST из сохранённого stream (два знака) по округлению даёт «39» в cell-033;
+    в памяти «39» → «40» проверка обязана упасть."""
+    nb = _nb(REV)
+    m = RE_GST2.search(_stdout(_by_id(nb, CELL_OBJ)))
+    assert m, "нет строки «GST при 2 MDE: средняя выборка …%» в stream cell-032"
+    frac = float(m.group(1)) / 100
+    txt = _src(_by_id(nb, CELL_TXT))
+    print(f"\nсохранённое: {m.group(1)}% → round = {round(100 * frac)}; текст cell-033: {RE_TXT_GST2.search(txt).group(0)}")
+    assert _share_errors(frac, txt) == []
+    mutated = txt.replace(NEW_033, "против 40% при эффекте 2 MDE")
+    errs = _share_errors(frac, mutated)
+    print(f"мутация 39→40 в памяти: ошибки = {errs}")
+    assert errs, "детектор двойного округления не сработал на «40»"
+
 
 @pytest.mark.slow
 def test_inv_5_slow_prefix_to_cell_032_executes_and_stream_equals_saved(tmp_path):
-    """INV-5 (slow, исполняемость): префикс П4 до cell-032 включительно исполняется nbclient ядром из .venv-tests
-    без ошибок; stdout cell-032 прогона равен сохранённому на REV (пути ipykernel нормализованы)."""
+    """INV-5 (slow, исполняемость; круг 2): префикс П4 до cell-032 включительно исполняется nbclient ядром из .venv-tests
+    без ошибок; stdout cell-032 прогона равен сохранённому на REV (пути ipykernel нормализованы). Служебная ячейка
+    `print(repr(gst_share_2))` добавлена только в память (после cell-032); её значение: round(100·gst_share_2) обязан
+    равняться целому «против N%» в cell-033 REV; в памяти «39» → «40» — проверка обязана упасть."""
     assert ".venv-tests" in sys.executable, f"тест должен идти из .venv-tests: {sys.executable}"
     saved_nb = _nb(REV)
     idx = next(i for i, c in enumerate(saved_nb["cells"]) if c.get("id") == CELL_OBJ)
     prefix = copy.deepcopy(saved_nb)
-    prefix["cells"] = prefix["cells"][: idx + 1]
+    probe = {"cell_type": "code", "id": PROBE_ID, "metadata": {}, "execution_count": None,
+             "outputs": [], "source": PROBE_SRC}
+    prefix["cells"] = prefix["cells"][: idx + 1] + [probe]
 
     work = tmp_path / "p4"
     shutil.copytree(ROOT / P4_DIR, work, ignore=shutil.ignore_patterns("*.ipynb"))
@@ -423,7 +483,17 @@ def test_inv_5_slow_prefix_to_cell_032_executes_and_stream_equals_saved(tmp_path
             for o in c.get("outputs", []) if o.get("output_type") == "error"]
     got = _norm(_stdout(_by_id(run, CELL_OBJ)))
     saved = _norm(_stdout(_by_id(saved_nb, CELL_OBJ)))
+    probe_out = _stdout(_by_id(run, PROBE_ID)).strip()
     print(f"\nпрефикс: {len(prefix['cells'])} ячеек; ячейки с ошибками: {errs}\n"
-          f"stdout прогона: {got!r}\nstdout сохранённый: {saved!r}")
+          f"stdout прогона: {got!r}\nstdout сохранённый: {saved!r}\n"
+          f"gst_share_2 (repr, прогон) = {probe_out}")
     assert not errs, f"ячейки с ошибками: {errs}"
     assert got == saved, "stream cell-032 прогона ≠ сохранённому"
+    assert probe_out, "служебная ячейка не вывела gst_share_2"
+    frac = float(probe_out)
+    txt = _src(_by_id(saved_nb, CELL_TXT))
+    print(f"round(100·gst_share_2) = {round(100 * frac)}; текст cell-033: {RE_TXT_GST2.search(txt).group(0)}")
+    assert _share_errors(frac, txt) == [], _share_errors(frac, txt)
+    errs_mut = _share_errors(frac, txt.replace(NEW_033, "против 40% при эффекте 2 MDE"))
+    print(f"мутация 39→40 в памяти: ошибки = {errs_mut}")
+    assert errs_mut, "детектор двойного округления не сработал на «40» в прогоне"
