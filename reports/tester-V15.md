@@ -667,3 +667,115 @@ exit=0
 ```
 
 Пропуски `test_B01` (SKIPPED) — существующие условные пропуски, не относятся к V15.
+
+## Круг 2
+
+По решению формана (specs/V15.md, раздел «Решение формана»): белый список INV-6 — `reports/*-V15.md` (опечатка `reports/V15*.md` исправлена в тесте; спека не менялась). Тест `test_inv_6_impl_diff_within_whitelist` перепрогнан.
+
+- Вердикт круга 2: ALL_PASS (24 из 24 пунктов прогона `pytest tests/test_V15.py`).
+- Полный лог круга 2 (`-v -rA`):
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /root/Hypothesis-Testing-Course/.venv-tests/bin/python3.12
+rootdir: /root/Hypothesis-Testing-Course
+plugins: platformdirs-4.14.8
+collecting ... collected 24 items
+
+tests/test_V15.py::test_inv_1_q15_keys_resolve_once_to_interact_code_cells_at_head PASSED [  4%]
+tests/test_V15.py::test_inv_1_head_hard_index_05_7_is_stale_so_key_is_needed PASSED [  8%]
+tests/test_V15.py::test_inv_1_mutant_interact_removed_from_05_is_red PASSED [ 12%]
+tests/test_V15.py::test_inv_1_mutant_duplicated_anchor_in_02_is_red PASSED [ 16%]
+tests/test_V15.py::test_inv_1_mutant_gen046_turned_markdown_is_red PASSED [ 20%]
+tests/test_V15.py::test_inv_2_q15_rev_is_latest_q15_commit_and_keys_match_indices PASSED [ 25%]
+tests/test_V15.py::test_inv_2_mutant_shifted_index_7_to_8_is_red PASSED  [ 29%]
+tests/test_V15.py::test_inv_3_inv2_rev_is_last_q30_commit_touching_q11_q12 PASSED [ 33%]
+tests/test_V15.py::test_inv_3_minimal_diff_on_inv2_rev_is_one_line_per_file PASSED [ 37%]
+tests/test_V15.py::test_inv_3_detector_head_drift_is_red PASSED          [ 41%]
+tests/test_V15.py::test_inv_3_detector_two_lines_changed_is_red PASSED   [ 45%]
+tests/test_V15.py::test_inv_3_detector_timeout_5000_instead_of_5400_is_red PASSED [ 50%]
+tests/test_V15.py::test_inv_4_p1_fit_line_is_red_executed PASSED         [ 54%]
+tests/test_V15.py::test_inv_4_p1_fit_line_red_under_seaborn_color_codes_and_state_restored PASSED [ 58%]
+tests/test_V15.py::test_inv_4_mutant_blue_fit_line_turns_main_test_red[b] PASSED [ 62%]
+tests/test_V15.py::test_inv_4_mutant_blue_fit_line_turns_main_test_red[C0] PASSED [ 66%]
+tests/test_V15.py::test_inv_4_mutant_blue_under_seaborn_codes_is_red_and_state_restored[b] PASSED [ 70%]
+tests/test_V15.py::test_inv_4_mutant_blue_under_seaborn_codes_is_red_and_state_restored[C0] PASSED [ 75%]
+tests/test_V15.py::test_inv_5_is_red_spec_contract PASSED                [ 79%]
+tests/test_V15.py::test_inv_5_detector_via_set_color_blue_and_c0_are_not_red PASSED [ 83%]
+tests/test_V15.py::test_inv_6_impl_commit_is_v15_and_child_of_parent PASSED [ 87%]
+tests/test_V15.py::test_inv_6_impl_diff_within_whitelist PASSED          [ 91%]
+tests/test_V15.py::test_inv_6_q15_subsection_of_readme_unchanged PASSED  [ 95%]
+tests/test_V15.py::test_inv_6_exactly_one_history_line_v15_naming_three_tests PASSED [100%]
+
+==================================== PASSES ====================================
+__________ test_inv_1_head_hard_index_05_7_is_stale_so_key_is_needed ___________
+----------------------------- Captured stdout call -----------------------------
+
+HEAD 05: cells[7] id='4c9a0b31ac46' type=markdown; ключ → 8
+______________ test_inv_1_mutant_interact_removed_from_05_is_red _______________
+----------------------------- Captured stdout call -----------------------------
+
+мутант (а) → занятие 05, ячейка 8: в source нет interact
+________________ test_inv_2_mutant_shifted_index_7_to_8_is_red _________________
+----------------------------- Captured stdout call -----------------------------
+
+мутант 7→8: расхождения [('05', ('id', '7306ba9b0e17'), 7, 8)]
+___________ test_inv_3_inv2_rev_is_last_q30_commit_touching_q11_q12 ____________
+----------------------------- Captured stdout call -----------------------------
+
+INV2_REV=f1f3c519f890 touched=['reports/coder-Q30.md', 'tests/README.md', 'tests/test_B12bank.py', 'tests/test_Q11.py', 'tests/test_Q12.py']
+___________ test_inv_3_minimal_diff_on_inv2_rev_is_one_line_per_file ___________
+----------------------------- Captured stdout call -----------------------------
+
+BASE=f77846bf9b4b INV2_REV=f1f3c519f890
+--- BASE/test_Q11.py
++++ INV2_REV/test_Q11.py
+@@ -338 +338 @@
+-                       stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=3600)
++                       stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=5400)
+--- BASE/test_Q12.py
++++ INV2_REV/test_Q12.py
+@@ -598 +598 @@
+-    r = _pytest_sub("tests/", "-m", "not slow", "-q", "--ignore=tests/test_Q12.py", timeout=3600)
++    r = _pytest_sub("tests/", "-m", "not slow", "-q", "--ignore=tests/test_Q12.py", timeout=5400)
+____________________ test_inv_3_detector_head_drift_is_red _____________________
+----------------------------- Captured stdout call -----------------------------
+
+BASE ↔ HEAD: ['test_Q11.py: отличаются 4 строк(и), ожидалась 1']
+_________________ test_inv_3_detector_two_lines_changed_is_red _________________
+----------------------------- Captured stdout call -----------------------------
+
+две строки: ['test_Q11.py: отличаются 2 строк(и), ожидалась 1']
+____________________ test_inv_6_impl_diff_within_whitelist _____________________
+----------------------------- Captured stdout call -----------------------------
+
+диф 03e0d74..49dade8: ['reports/coder-V15.md', 'specs/V15.md', 'tests/README.md', 'tests/test_Q15.py', 'tests/test_Q30.py', 'tests/test_V6.py']
+вне белого списка: []
+=========================== short test summary info ============================
+PASSED tests/test_V15.py::test_inv_1_q15_keys_resolve_once_to_interact_code_cells_at_head
+PASSED tests/test_V15.py::test_inv_1_head_hard_index_05_7_is_stale_so_key_is_needed
+PASSED tests/test_V15.py::test_inv_1_mutant_interact_removed_from_05_is_red
+PASSED tests/test_V15.py::test_inv_1_mutant_duplicated_anchor_in_02_is_red
+PASSED tests/test_V15.py::test_inv_1_mutant_gen046_turned_markdown_is_red
+PASSED tests/test_V15.py::test_inv_2_q15_rev_is_latest_q15_commit_and_keys_match_indices
+PASSED tests/test_V15.py::test_inv_2_mutant_shifted_index_7_to_8_is_red
+PASSED tests/test_V15.py::test_inv_3_inv2_rev_is_last_q30_commit_touching_q11_q12
+PASSED tests/test_V15.py::test_inv_3_minimal_diff_on_inv2_rev_is_one_line_per_file
+PASSED tests/test_V15.py::test_inv_3_detector_head_drift_is_red
+PASSED tests/test_V15.py::test_inv_3_detector_two_lines_changed_is_red
+PASSED tests/test_V15.py::test_inv_3_detector_timeout_5000_instead_of_5400_is_red
+PASSED tests/test_V15.py::test_inv_4_p1_fit_line_is_red_executed
+PASSED tests/test_V15.py::test_inv_4_p1_fit_line_red_under_seaborn_color_codes_and_state_restored
+PASSED tests/test_V15.py::test_inv_4_mutant_blue_fit_line_turns_main_test_red[b]
+PASSED tests/test_V15.py::test_inv_4_mutant_blue_fit_line_turns_main_test_red[C0]
+PASSED tests/test_V15.py::test_inv_4_mutant_blue_under_seaborn_codes_is_red_and_state_restored[b]
+PASSED tests/test_V15.py::test_inv_4_mutant_blue_under_seaborn_codes_is_red_and_state_restored[C0]
+PASSED tests/test_V15.py::test_inv_5_is_red_spec_contract
+PASSED tests/test_V15.py::test_inv_5_detector_via_set_color_blue_and_c0_are_not_red
+PASSED tests/test_V15.py::test_inv_6_impl_commit_is_v15_and_child_of_parent
+PASSED tests/test_V15.py::test_inv_6_impl_diff_within_whitelist
+PASSED tests/test_V15.py::test_inv_6_q15_subsection_of_readme_unchanged
+PASSED tests/test_V15.py::test_inv_6_exactly_one_history_line_v15_naming_three_tests
+============================== 24 passed in 4.53s ==============================
+exit=0
+```

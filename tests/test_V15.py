@@ -28,9 +28,9 @@ ROOT = Path(__file__).resolve().parents[1]
 IMPL = "49dade8"      # коммит реализации V15 (тема «V15:»), спека specs/V15.md
 PARENT = "03e0d74"    # его родитель (граница «до V15»)
 README = "tests/README.md"
-WHITELIST = [          # критерий приёмки 5 спеки, буквально
+WHITELIST = [          # критерий приёмки 5 спеки; reports — по решению формана (specs/V15.md)
     "tests/test_Q15.py", "tests/test_Q30.py", "tests/test_V6.py", "tests/README.md",
-    "docs/PROGRESS.md", "IMPROVEMENT-BACKLOG.md", "specs/V15.md", "reports/V15*.md",
+    "docs/PROGRESS.md", "IMPROVEMENT-BACKLOG.md", "specs/V15.md", "reports/*-V15.md",
 ]
 
 
