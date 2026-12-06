@@ -25,6 +25,12 @@ from pathlib import Path
 
 import pytest
 
+from exec_helpers import execute_notebook
+
+sys.path.insert(0, str(Path(__file__).parent))
+import numcheck  # noqa: E402  (Q11: сверка чисел по значению)
+import num_explained  # noqa: E402  (Q16: явный список объяснённых токенов)
+
 ROOT = Path(__file__).resolve().parents[1]
 C1_NAME = "1. Дизайн и анализ экспериментов"
 P4_DIR = f"{C1_NAME}/П4. Последовательное тестирование"
@@ -229,7 +235,6 @@ def _cell_outputs(cell):
 def _execute_head_copy(base: Path):
     """Копия папки семинара с HEAD-версией ноутбука, исполнение через nbclient. Без MPLBACKEND."""
     import nbformat
-    from nbclient import NotebookClient
 
     assert ".venv-tests" in sys.executable, f"тест должен идти из .venv-tests: {sys.executable}"
     work = base / "p4"
@@ -240,22 +245,10 @@ def _execute_head_copy(base: Path):
     (netdir / "sitecustomize.py").write_text(NET_BLOCK_SRC, encoding="utf-8")
     nb = nbformat.read(work / "practice.ipynb", 4)
 
-    saved = {k: os.environ.get(k) for k in ("PYTHONPATH", "PATH", "MPLBACKEND")}
-    os.environ.pop("MPLBACKEND", None)  # без Agg: иначе inline-картинки не пишутся
-    os.environ["PYTHONPATH"] = str(netdir)
-    os.environ["PATH"] = os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")
-    try:
-        assert "MPLBACKEND" not in os.environ
-        client = NotebookClient(nb, timeout=900, kernel_name="python3", allow_errors=False,
-                                resources={"metadata": {"path": str(work)}})
-        client.execute()
-    finally:
-        for k, v in saved.items():
-            if v is None:
-                os.environ.pop(k, None)
-            else:
-                os.environ[k] = v
-    return nb
+    path = os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")
+    # backend=None: без Agg, иначе inline-картинки не пишутся
+    return execute_notebook(nb, cwd=work, backend=None, cell_timeout=900,
+                            extra_env={"PYTHONPATH": str(netdir), "PATH": path})
 
 
 @pytest.fixture(scope="module")
@@ -457,11 +450,13 @@ def test_inv_4_b04_p4_checks_pass_on_head():
 def test_inv_4_signed_numbers_of_cell_087_are_in_cell_086_output():
     """INV-4: каждое число со знаком, которое цитирует cell-087, есть в выводе cell-086."""
     cells = _by_id(_nb())
-    signed = sorted(set(re.findall(r"[+-]\d+\.\d+", _src(cells[CELL_NUM_MD]))))
-    out86 = "\n".join(_out_texts(cells[CELL_BUG_MD]))
+    # Q16: «+0.2» (оценка +0.17 из cell-072) — в tests/num_explained.py; вырезается фраза, а не строка токена
+    assert not num_explained.errors("П4")
+    signed = sorted(set(re.findall(r"[+-]\d+\.\d+", num_explained.strip(_src(cells[CELL_NUM_MD]), "П4"))))
     print(f"\nчисла со знаком в cell-087: {signed}")
     assert signed, "в cell-087 нет чисел со знаком"
-    missing = [s for s in signed if s not in out86]
+    # Q11: сверка по значению со знаком (tests/numcheck.py), источник — вывод cell-086
+    missing = numcheck.unconfirmed(signed, [cells[CELL_BUG_MD]], ("id",))
     assert not missing, f"нет в выводе cell-086: {missing}"
 
 
@@ -531,8 +526,8 @@ def test_inv_5_changed_markdown_differs_only_in_numbers_and_cohort_bullet():
         assert norm(pm[cid]) == norm(hm[cid]), f"{cid}: изменено больше чисел и пункта когорт"
 
 
-def test_inv_5_build_site_exit_zero():
+def test_inv_5_build_site_exit_zero(built_site):
     """INV-5: python site/build_site.py возвращает 0."""
-    r = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True, text=True)
+    r = built_site.proc
     print((r.stdout + r.stderr)[-800:])
     assert r.returncode == 0, f"код возврата {r.returncode}"

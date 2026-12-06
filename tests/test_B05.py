@@ -22,6 +22,9 @@ from pathlib import Path
 
 import pytest
 
+from exec_helpers import execute_notebook
+from exec_helpers import NOTEBOOK_BACKEND
+
 ROOT = Path(__file__).resolve().parents[1]
 C1_NAME = "1. Дизайн и анализ экспериментов"
 LESSON_DIR = f"{C1_NAME}/10. Futility-анализ"
@@ -524,7 +527,6 @@ def test_inv_6_notebook_executes_end_to_end(tmp_path, monkeypatch):
     """INV-6 (исполняемость, slow): nbclient на копии в tmp, timeout 1800 с на ячейку, ядро python3
     из .venv-tests, сеть заблокирована; ошибок нет; markdown совпадает с HEAD."""
     import nbformat
-    from nbclient import NotebookClient
 
     assert ".venv-tests" in sys.executable, f"тест должен идти из .venv-tests: {sys.executable}"
     work = tmp_path / "lesson"
@@ -541,9 +543,7 @@ def test_inv_6_notebook_executes_end_to_end(tmp_path, monkeypatch):
     monkeypatch.setenv("PYTHONPATH", str(blk))
     monkeypatch.setenv("PATH", os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""))
 
-    client = NotebookClient(nb, timeout=1800, kernel_name="python3", allow_errors=False,
-                            resources={"metadata": {"path": str(work)}})
-    client.execute()
+    execute_notebook(nb, cwd=work, backend=NOTEBOOK_BACKEND["05"], cell_timeout=1800, lesson="05")
 
     errs = [i for i, c in enumerate(nb.cells) if c.cell_type == "code"
             for o in c.get("outputs", []) if o.get("output_type") == "error"]
@@ -606,4 +606,5 @@ def test_inv_7_test_b02_target_for_10_matches_done_state():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     name, status, hours, deps = mod.TARGET["10"]
-    assert status == "✅" and name == "Futility" and hours == 2.75 and deps == [], mod.TARGET["10"]
+    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
+    assert status == "✅" and name == "Futility" and hours == 1.5 and deps == [], mod.TARGET["10"]

@@ -1,6 +1,6 @@
 # 09. Последовательное тестирование (Sequential Testing)
 
-> **Курс:** Дизайн и анализ экспериментов · **Мини-блок:** Альтернативные дизайны · **Время:** 2.75 ч · **Статус:** ✅ готово
+> **Курс:** Дизайн и анализ экспериментов · **Мини-блок:** Альтернативные дизайны · **Время:** 1.5 ч · **Статус:** ✅ готово
 
 ## Обзор
 Последовательное тестирование позволяет останавливать эксперименты в любой момент без роста уровня ложных срабатываний. Урок объясняет проблему подглядывания, знакомит с классическими и современными методами (SPRT, mSPRT, AVI, GST) и сравнивает их с фиксированным горизонтом.
@@ -34,3 +34,4 @@
 5. [Sequential Experimentation in Clinical Trials](https://www.amazon.com/Sequential-Experimentation-Clinical-Trials-Statistics/dp/1461461138)
 6. [Wallis A. The Statistical Research Group, 1942–1945](https://doi.org/10.1080/01621459.1980.10477469)
 7. [Howard S. et al. Time-uniform, nonparametric, nonasymptotic confidence sequences](https://arxiv.org/abs/1810.08240)
+8. Jennison C., Turnbull B. W. Group Sequential Methods with Applications to Clinical Trials. Chapman & Hall/CRC, 2000 (гл. 8 — оценивание после остановки, гл. 9 — повторные доверительные интервалы)

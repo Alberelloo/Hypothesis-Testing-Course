@@ -155,6 +155,9 @@ ALLOW = [
     ("П1", "practice.ipynb", "выручку теста на 1.05", 2),
     ("П4", "practice.ipynb", "в **2.06 раза**", 1),
     ("П4", "practice.ipynb", r"1.04 \cdot 0.95", 1),
+    # B10c: порог R-hat, не номер лекции (детектор старой нумерации; фрагменты точные, детектор не ослаблен)
+    ("13", "lecture.ipynb", r"\hat R \le 1.01", 1),
+    ("13", "lecture.ipynb", "Пороги 1.01 и 400", 1),
 ]
 
 
@@ -600,30 +603,28 @@ def test_inv_8_only_allowed_files():
 
 
 # ---------------------------------------------------------------- INV-9
-def test_inv_9_site_builds():
+def test_inv_9_site_builds(built_site):
     """INV-9: site/build_site.py возвращает 0 и печатает «lessons:»."""
-    r = subprocess.run(
-        [sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True, text=True
-    )
+    r = built_site.proc
     out = r.stdout + r.stderr
     print(out[-2000:])
     assert r.returncode == 0, f"код возврата {r.returncode}"
     assert "lessons:" in out, "в выводе нет 'lessons:'"
 
 
-def test_inv_9_site_pages_count():
+def test_inv_9_site_pages_count(built_site):
     """INV-9: в site_build/docs/course-1/ ровно len(lessons) файлов *.ipynb."""
-    d = ROOT / "site_build" / "docs" / "course-1"
+    d = built_site.out / "docs" / "course-1"
     nbs = sorted(d.glob("*.ipynb"))
     print(f"[info] ipynb в site_build/docs/course-1: {len(nbs)}; занятий: {len(lessons)}")
     assert len(nbs) == len(lessons), f"{len(nbs)} != {len(lessons)}"
 
 
-def test_inv_9_site_links_rewritten():
+def test_inv_9_site_links_rewritten(built_site):
     """INV-9: в markdown-ячейках с индексом ≥ 1 собранных ноутбуков нет ссылок
     на tree/main/1.%20 (ячейка 0 исключена: её ставит сборщик). Выполняется после
     test_inv_9_site_builds, читает site_build/ этого прогона."""
-    d = ROOT / "site_build" / "docs" / "course-1"
+    d = built_site.out / "docs" / "course-1"
     bad = []
     for nb in sorted(d.glob("*.ipynb")):
         for i, c in enumerate(nb_load(nb)["cells"]):

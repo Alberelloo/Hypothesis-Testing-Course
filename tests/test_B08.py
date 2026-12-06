@@ -15,6 +15,9 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).parent))
+import hours_canon  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 COURSE_DIR_NAME = "1. Дизайн и анализ экспериментов"
 COURSE = ROOT / COURSE_DIR_NAME
@@ -36,10 +39,9 @@ B08_NUMS = LECTURES + B08_SEMINARS
 NEW_AFTER_B08 = ["П7"]
 SEMINARS = B08_SEMINARS + NEW_AFTER_B08
 ALL_NUMS = LECTURES + SEMINARS
-CANON_EXTRA = {"П7": 3.0}  # ADR 0008 D2; B07a
-# Явное исключение из правила раздела 1 (B07c): лекция 17 получила эксперимент-ревью, объём +0.5 ч по
-# ADR 0007 D5 (пересчёт при задаче, меняющей объём) и ADR 0008 H1. Только 17 и только +0.5 ч; канон 17 — 3.25.
-B07C_DELTA = {"17": 0.5}
+# B29: смена ожидаемого состояния (ADR 0007, ревизия B29): часы — из hours_canon; правило E1 (INV-1) проверяется
+# на ревизии последнего содержательного коммита B08 (дальнейшие дельты B07c, B10b и B29 в INV-1 не входят).
+B08_REV = "e31f672"
 EPS = 1e-9
 
 # Значения ДО B08 (прежний TARGET B02). Источник — спека, раздел 1 и 2.
@@ -278,20 +280,20 @@ def test_inv_1_hours_recomputed_from_audit_rule(num):
     zayavl, realno = audit_rows()[num]
     # z — прежнее значение: совпадает с паспортом на BASE и с первым числом колонки «Заявлено» E1.
     base_time = passport_time(git_show(BASE, course_readme_rel(num)))
+    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
     assert base_time == z, f"{num}: в {BASE} часы {base_time}, в OLD {z}"
     assert parse_first_number(zayavl) == z, f"{num}: «Заявлено» E1 = {zayavl!r}, OLD = {z}"
     lo, hi = parse_range(realno)
     expected_rule = canon(z, lo, hi)
-    assert set(B07C_DELTA) == {"17"} and B07C_DELTA["17"] == 0.5, B07C_DELTA  # исключение B07c, не шире
-    expected = expected_rule + B07C_DELTA.get(num, 0.0)
+    expected = expected_rule  # на ревизии B08_REV дельт B07c/B10b ещё нет
     spec_tbl = spec_canon_table()
     assert num in spec_tbl, f"{num}: нет строки в таблице раздела 2 спеки"
     assert spec_tbl[num] == pytest.approx(expected_rule, abs=EPS), (  # спека B08 — снимок правила до B07c
         f"{num}: спека {spec_tbl[num]}, правило {expected} (z={z}, E1 Реально {realno!r} → [{lo}, {hi}])"
     )
-    actual = passport_time(read(CORPUS[num] / "README.md"))
+    actual = passport_time(git_show(B08_REV, course_readme_rel(num)))
     assert actual == pytest.approx(expected, abs=EPS), (
-        f"{num}: паспорт {actual}, правило {expected} (z={z}, E1 Реально {realno!r} → [{lo}, {hi}])"
+        f"{num}: паспорт на {B08_REV} {actual}, правило {expected} (z={z}, E1 Реально {realno!r} → [{lo}, {hi}])"
     )
 
 
@@ -308,7 +310,8 @@ def test_inv_2_plan_p5_p6_stay_1_5_and_p7_three():
 
 @pytest.mark.parametrize("num", ALL_NUMS)
 def test_inv_2_hours_same_in_all_places(num):
-    canonical = {**spec_canon_table(), **CANON_EXTRA}[num] + B07C_DELTA.get(num, 0.0)  # ADR 0008 H1
+    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
+    canonical = hours_canon.HOURS[num]
     passport = passport_time(read(CORPUS[num] / "README.md"))
     assert passport == pytest.approx(canonical, abs=EPS), f"паспорт README: {passport}"
 
@@ -348,17 +351,18 @@ def test_inv_3a_plan_itog_literals_equal_table_sums():
     th = (len(theory), sum(float(r["Время (ч)"]) for r in theory))
     pr = (len(practice), sum(float(r["Время (ч)"]) for r in practice))
     tot = (th[0] + pr[0], th[1] + pr[1])
-    assert itog["Теоретический блок"] == "17 занятий · 47.25 ч", itog["Теоретический блок"]
-    assert itog["Практический блок"] == "7 занятий · 19 ч", itog["Практический блок"]
-    assert itog["Итого"] == "24 занятия · 66.25 ч", itog["Итого"]
-    assert th == (17, pytest.approx(47.25, abs=EPS))
-    assert pr == (7, pytest.approx(19.0, abs=EPS))
-    assert tot == (24, pytest.approx(66.25, abs=EPS))
+    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
+    for label in hours_canon.ITOG:
+        assert itog[label] == hours_canon.ITOG[label], itog[label]
+    assert th == (17, pytest.approx(31.5, abs=EPS))  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
+    assert pr == (7, pytest.approx(15.0, abs=EPS))
+    assert tot == (24, pytest.approx(46.5, abs=EPS))  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
 
 
 def test_inv_3b_objem_single_line_four_pairs():
     pairs = objem_pairs()
-    assert pairs == [("22", "63.25"), ("17", "47.25"), ("5", "16"), ("24", "66.25")], pairs
+    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
+    assert pairs == [("22", "43.5"), ("17", "31.5"), ("5", "12"), ("24", "46.5")], pairs  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
 
 
 def test_inv_3b_objem_pairs_equal_table_sums():
@@ -380,8 +384,9 @@ def test_inv_3b_objem_pairs_equal_table_sums():
     for i, (g, e) in enumerate(zip(got, expect)):
         assert g[0] == e[0] and abs(g[1] - e[1]) < 1e-9, f"пара {i}: в строке {g}, по таблицам {e}"
     itog = plan_itog_cells()["Итого"]
-    assert itog == "24 занятия · 66.25 ч"
-    assert got[3] == (24, pytest.approx(66.25, abs=EPS))
+    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
+    assert itog == hours_canon.ITOG["Итого"]
+    assert got[3] == (24, pytest.approx(46.5, abs=EPS))  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
 
 
 # ---------- INV-4: пререквизиты названы и привязаны к занятиям ----------
@@ -483,7 +488,7 @@ def test_inv_6b_passport_unchanged_except_time(num):
 def test_inv_6c_seminar_notebook_only_first_cell_one_element(num):
     rel = f"{COURSE_DIR_NAME}/{CORPUS[num].name}/practice.ipynb"
     old = json.loads(git_show(BASE, rel))
-    new = json.loads(read(ROOT / rel))
+    new = json.loads(git_show(B08_REV, rel))
     assert len(old["cells"]) == len(new["cells"]), "число ячеек изменилось"
     src_old = old["cells"][0]["source"]
     src_new = new["cells"][0]["source"]
@@ -498,9 +503,6 @@ def test_inv_6c_seminar_notebook_only_first_cell_one_element(num):
     assert restored == old, "после замены одного элемента ноутбук не совпал с BASE (выводы/метаданные)"
 
 
-def test_inv_6d_site_build_exit_zero():
-    r = subprocess.run(
-        [sys.executable, str(ROOT / "site" / "build_site.py")],
-        cwd=str(ROOT), capture_output=True, encoding="utf-8", timeout=300,
-    )
+def test_inv_6d_site_build_exit_zero(built_site):
+    r = built_site.proc
     assert r.returncode == 0, f"код {r.returncode}\nstderr: {r.stderr[-2000:]}"

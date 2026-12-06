@@ -22,6 +22,8 @@ from pathlib import Path
 
 import pytest
 
+from exec_helpers import execute_notebook
+
 ROOT = Path(__file__).resolve().parents[1]
 C1 = "1. Дизайн и анализ экспериментов"
 NB01 = f"{C1}/01. Статистика в Python. Бутстрап/lecture.ipynb"
@@ -326,13 +328,15 @@ def _code_key(cell):
 def test_inv_4_code_cells_untouched_except_01a():
     """INV-4: 02 и 05 — исходники и выводы code-ячеек равны родителю первого коммита «B06a:»;
     в 01 изменена ровно одна code-ячейка (с def generate_revenue), прежние строки её вывода
-    сохранены дословно; число ячеек каждого ноутбука равно родителю."""
+    сохранены дословно; число ячеек каждого ноутбука равно родителю.
+    Состояние «после» — последний коммит «B06a:» (commits[-1]), а не HEAD: позже B10a добавила
+    ячейку в 02 (96 → 97), и сравнение с HEAD давало бы ложное падение (tests/README.md, история)."""
     commits = _b06a_commits_oldest_first()
     base = f"{commits[0]}^"
     problems = []
     for nb_path in NOTEBOOKS:
         old = _nb(base, nb_path)
-        new = _nb("HEAD", nb_path)
+        new = _nb(commits[-1], nb_path)
         if len(old["cells"]) != len(new["cells"]):
             problems.append(f"{nb_path}: число ячеек {len(old['cells'])} → {len(new['cells'])}")
             continue
@@ -391,7 +395,6 @@ def test_inv_5_01a_executes_and_reproduces_saved_output(tmp_path, monkeypatch):
     """INV-5: временный ноутбук из трёх code-ячеек 01 (импорты, get_percentile_ci, 01-a)
     исполняется через nbclient без сети; stdout ячейки 01-a совпадает с сохранённым построчно."""
     import nbformat
-    from nbclient import NotebookClient
 
     imp, pct, gen = _select_cells_01()
     nb = nbformat.v4.new_notebook()
@@ -410,9 +413,7 @@ def test_inv_5_01a_executes_and_reproduces_saved_output(tmp_path, monkeypatch):
                            capture_output=True, text=True, timeout=60)
     assert probe.returncode != 0 and "сеть запрещена" in probe.stderr, probe.stderr
 
-    client = NotebookClient(nb, timeout=600, kernel_name="python3", allow_errors=False,
-                            resources={"metadata": {"path": str(tmp_path)}})
-    client.execute()
+    execute_notebook(nb, cwd=tmp_path, backend="Agg", cell_timeout=600)
 
     executed = "".join(o.get("text", "") for o in nb.cells[2].outputs
                        if o.get("output_type") == "stream" and o.get("name", "stdout") == "stdout")
@@ -423,10 +424,9 @@ def test_inv_5_01a_executes_and_reproduces_saved_output(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------- INV-6: регрессия
-def test_inv_6_site_builds_and_b01_b05_suites_green():
+def test_inv_6_site_builds_and_b01_b05_suites_green(built_site):
     """INV-6: python site/build_site.py завершается с кодом 0; тесты B01…B05 зелёные (не slow)."""
-    r = subprocess.run([sys.executable, "site/build_site.py"], cwd=ROOT, capture_output=True,
-                       text=True, encoding="utf-8", timeout=600)
+    r = built_site.proc
     assert r.returncode == 0, r.stderr[-2000:]
     files = [f"tests/test_{b}.py" for b in ("B01", "B02", "B03", "B04", "B05")]
     r = subprocess.run([sys.executable, "-m", "pytest", *files, "-q", "-m", "not slow"], cwd=ROOT,

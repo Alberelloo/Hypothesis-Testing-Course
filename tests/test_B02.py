@@ -12,6 +12,9 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).parent))
+import hours_canon  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 COURSE = ROOT / "1. Дизайн и анализ экспериментов"
 PLAN = ROOT / "PLAN.md"
@@ -21,30 +24,31 @@ LECTURES = [f"{i:02d}" for i in range(1, 18)]
 SEMINARS = ["П1", "П2", "П3", "П4", "П7"]  # П7 — B07a (ADR 0008); П5, П6 — ещё не созданы
 ALL_NUMS = LECTURES + SEMINARS
 
+# B29: смена ожидаемого состояния (ADR 0007, ревизия B29) — часы берутся из hours_canon.
 # Эталон: целевая таблица из specs/B02.md. num -> (ключ в «Теме», статус, часы, «опирается на»)
 TARGET = {
-    "01": ("Бутстрап", "✅", 2.75, []),
-    "02": ("Введение", "✅", 3.75, []),
-    "03": ("Метрики", "✅", 3.0, []),
-    "04": ("Множественное", "✅", 2.5, []),
-    "05": ("ускорения", "✅", 3.0, []),
-    "06": ("размер выборки", "✅", 1.5, []),
-    "07": ("малой мощности", "✅", 1.5, []),
-    "08": ("Графическое", "✅", 3.75, []),
-    "09": ("Последовательное", "✅", 2.75, []),
-    "10": ("Futility", "✅", 2.75, []),
-    "11": ("Switchback", "✅", 2.25, []),
-    "12": ("Кластерные", "✅", 4.5, []),
-    "13": ("Байесовские", "✅", 3.25, []),
-    "14": ("бандиты", "✅", 1.5, []),
-    "15": ("Interleaving", "✅", 2.5, []),
-    "16": ("Мета-анализ", "✅", 2.75, []),
-    "17": ("в компаниях", "✅", 3.25, []),
-    "П1": ("ЦПТ", "✅", 1.5, ["01", "02"]),
-    "П2": ("чекаут", "✅", 1.5, ["02", "04", "П1"]),
-    "П3": ("оффлайн", "✅", 5.5, ["02", "05"]),
-    "П4": ("Последовательное", "✅", 4.5, ["04", "07", "09", "П2"]),
-    "П7": ("Финальный", "✅", 3.0, ["02", "03", "04", "05", "06", "П2"]),
+    "01": ("Бутстрап", "✅", hours_canon.HOURS["01"], []),
+    "02": ("Введение", "✅", hours_canon.HOURS["02"], []),
+    "03": ("Метрики", "✅", hours_canon.HOURS["03"], []),
+    "04": ("Множественное", "✅", hours_canon.HOURS["04"], []),
+    "05": ("ускорения", "✅", hours_canon.HOURS["05"], []),
+    "06": ("размер выборки", "✅", hours_canon.HOURS["06"], []),
+    "07": ("малой мощности", "✅", hours_canon.HOURS["07"], []),
+    "08": ("Графическое", "✅", hours_canon.HOURS["08"], []),
+    "09": ("Последовательное", "✅", hours_canon.HOURS["09"], []),
+    "10": ("Futility", "✅", hours_canon.HOURS["10"], []),
+    "11": ("Switchback", "✅", hours_canon.HOURS["11"], []),
+    "12": ("Кластерные", "✅", hours_canon.HOURS["12"], []),
+    "13": ("Байесовские", "✅", hours_canon.HOURS["13"], []),
+    "14": ("бандиты", "✅", hours_canon.HOURS["14"], []),
+    "15": ("Interleaving", "✅", hours_canon.HOURS["15"], []),
+    "16": ("Мета-анализ", "✅", hours_canon.HOURS["16"], []),
+    "17": ("в компаниях", "✅", hours_canon.HOURS["17"], []),
+    "П1": ("ЦПТ", "✅", hours_canon.HOURS["П1"], ["01", "02"]),
+    "П2": ("чекаут", "✅", hours_canon.HOURS["П2"], ["02", "04", "П1"]),
+    "П3": ("оффлайн", "✅", hours_canon.HOURS["П3"], ["02", "05"]),
+    "П4": ("Последовательное", "✅", hours_canon.HOURS["П4"], ["04", "07", "09", "П2"]),
+    "П7": ("Финальный", "✅", hours_canon.HOURS["П7"], ["02", "03", "04", "05", "06", "П2"]),
 }
 
 # Исключение из INV-4, захардкоженное по спеке: П1 → 02 (по номеру в тексте П1 не упоминается).
@@ -332,11 +336,8 @@ def test_inv_6_summary_equals_table_sums():
         "Практический блок": (len(practice), pr_sum),
         "Итого": (len(theory) + len(practice), th_sum + pr_sum),
     }
-    literal = {
-        "Теоретический блок": "17 занятий · 47.25 ч",
-        "Практический блок": "7 занятий · 19 ч",
-        "Итого": "24 занятия · 66.25 ч",
-    }
+    # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
+    literal = hours_canon.ITOG
     for label, (cnt, hrs) in expected.items():
         n, h, cell = course1(label)
         assert (n, h) == (cnt, hrs), f"«{label}»: в «Итог» {cell!r}, по таблицам {cnt} · {hrs} ч"
@@ -353,9 +354,6 @@ def test_inv_7_adr_0003_has_required_terms():
         assert term in text, f"в ADR 0003 нет подстроки {term!r}"
 
 
-def test_inv_7_site_build_exit_zero():
-    r = subprocess.run(
-        [sys.executable, str(ROOT / "site" / "build_site.py")],
-        cwd=str(ROOT), capture_output=True, text=True, timeout=300,
-    )
+def test_inv_7_site_build_exit_zero(built_site):
+    r = built_site.proc
     assert r.returncode == 0, f"код {r.returncode}\nstderr: {r.stderr[-2000:]}"
