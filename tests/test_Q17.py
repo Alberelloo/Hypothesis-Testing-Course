@@ -302,8 +302,19 @@ def test_r2_inv_3_q08_mechanism_and_detector():
     t = (ROOT / "tests/test_Q08.py").read_text(encoding="utf-8")
     assert re.search(r'LATER_EDITS\s*=\s*\{\s*\(NB06, "gen032"\): "Q17",?\s*\}', t), "нет LATER_EDITS для gen032"
     assert "Q08_LATER_FROM" in t
-    assert "def test_inv_4_06_later_edits_keep_source" in t
-    assert "def test_inv_4_06_later_edit_applied" in t
+    for name in ("test_inv_4_06_later_edits_keep_source", "test_inv_4_06_later_edit_applied"):
+        assert re.search(rf"^def {name}\(", t, flags=re.M), f"нет функции {name} (с точным именем)"
+    # тело защиты не вырождено: keep_source сравнивает strip(поздняя) == strip(REV), applied вызывает сверку
+    fns = {n.name: n for n in ast.parse(t).body if isinstance(n, ast.FunctionDef)}
+    keep = fns["test_inv_4_06_later_edits_keep_source"]
+    strip_cmp = [n for n in ast.walk(keep) if isinstance(n, ast.Compare) and len(n.ops) == 1
+                 and isinstance(n.ops[0], ast.Eq)
+                 and all(isinstance(s, ast.Call) and getattr(s.func, "id", "") == "strip"
+                         for s in [n.left, *n.comparators])]
+    assert strip_cmp, "keep_source: нет сравнения strip(поздняя версия) == strip(REV)"
+    applied = fns["test_inv_4_06_later_edit_applied"]
+    called = {n.func.id for n in ast.walk(applied) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+    assert {"_later_commit", "_is_ancestor", "_saved_effective", "_mismatch_cells"} <= called, sorted(called)
     for line in Q08_ASSERTS:
         assert line in t, line
     base = _r2_base()
