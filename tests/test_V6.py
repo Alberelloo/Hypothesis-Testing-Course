@@ -177,6 +177,10 @@ def _assert_inv2(cells):
     assert "method='wilson'" in ca, "ca58aa370a30: нет method='wilson'"
     k_rates = _src(_by(cells, "v6-05-plot-rates-key"))
     assert "Уилсон" in k_rates and "95%" in k_rates, "v6-05-plot-rates-key: нет «Уилсон» или «95%»"
+    assert "на панели A/B (мощность) её нет" in k_rates, "v6-05-plot-rates-key: пунктир α не ограничен панелями A/A"
+    assert "reference: float | None = ALPHA" in ca and "if reference is not None:" in ca, "ca58aa370a30: нет условной линии α"
+    assert "'A/B: мощность даёт CUPED, а не линеаризация', None)" in _src(_by(cells, "c4411ef6d009")), \
+        "c4411ef6d009: A/B-панель без reference=None"
     k_ml = _src(_by(cells, "v6-05-ml-key"))
     assert "1.96 SD" in k_ml and "Уилсон" in k_ml, "v6-05-ml-key: нет «1.96 SD» или «Уилсон»"
     ml = _src(_by(cells, "9aaf00dc248c"))
@@ -275,11 +279,27 @@ def test_inv_1_format_by_nbformat_minor():
         _assert_format(cell, MINOR[NB_OF[nid]])
 
 
+# «Решение формана» (круг 2) в specs/V6.md: три замены относительно текста таблицы
+DECISION_EDITS = {
+    "v6-05-plot-rates-key": ("Пунктирная линия — заявленный уровень α.",
+                             "Пунктирная линия — заявленный уровень α; она есть на панелях A/A, на панели A/B (мощность) её нет."),
+    "v6-p2-sample-size-key": ("каждое деление — умножение N в 10 раз.", "подписанные деления отличаются в 10 раз."),
+    "v6-p1-qq-axes": ("Красная прямая — где лежали бы точки при точной нормальности;",
+                      "Красная прямая — линия, подогнанная по точкам графика (метод наименьших квадратов, `probplot`); "
+                      "при точной нормальности точки лежали бы вдоль неё;"),
+}
+
+
 def test_inv_1_spec_text_verbatim():
     """INV-1 / критерий 2: текст каждой новой ячейки дословно совпадает с таблицей specs/V6.md."""
     for nid, nbk, _ in INSERTS:
         assert nid in SPEC, f"{nid} нет в таблице specs/V6.md"
-        assert _src(_by(REV_NB[nbk]["cells"], nid)) == SPEC[nid][1], f"{nid}: текст отличается от спеки"
+        want = SPEC[nid][1]
+        if nid in DECISION_EDITS:
+            old, new = DECISION_EDITS[nid]
+            assert old in want, f"{nid}: в таблице спеки нет заменяемой фразы"
+            want = want.replace(old, new)
+        assert _src(_by(REV_NB[nbk]["cells"], nid)) == want, f"{nid}: текст отличается от спеки (с учётом решения формана)"
 
 
 def test_inv_1_spec_anchor_column_matches():
@@ -393,7 +413,9 @@ def test_inv_4_p1_p2_keys_match_code():
 
 
 def test_inv_4_p1_fit_line_is_red_executed():
-    """INV-4 (исполняемо): у probplot прямая сравнения — красная (как написано в ключе П1)."""
+    """INV-4 (исполняемо): у probplot прямая сравнения — красная, подогнанная по точкам (как написано в ключе П1)."""
+    k1 = _src(_by(REV_NB["P1"]["cells"], "v6-p1-qq-axes"))
+    assert "подогнанная по точкам" in k1 and "y = x" not in k1, "v6-p1-qq-axes: формулировка про подгонку"
     import matplotlib
     import matplotlib.pyplot as plt
     import numpy as np
@@ -468,9 +490,9 @@ def test_inv_5_number_sources_exist():
 
 
 def test_inv_5_p2_log_decade_wording_matches_code():
-    """INV-5 (числа): «каждое деление — умножение N в 10 раз» — основание log-шкалы 10 (set_yscale('log') по умолчанию base 10)."""
+    """INV-5 (числа): «подписанные деления отличаются в 10 раз» — основание log-шкалы 10 (set_yscale('log') по умолчанию base 10)."""
     k2 = _src(_by(REV_NB["P2"]["cells"], "v6-p2-sample-size-key"))
-    assert "каждое деление — умножение N в 10 раз" in k2
+    assert "подписанные деления отличаются в 10 раз" in k2 and "умножение N" not in k2
     import matplotlib
     import matplotlib.pyplot as plt
     fig, ax = plt.subplots()
