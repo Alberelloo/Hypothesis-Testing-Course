@@ -34,6 +34,7 @@ def _math(m):
     s = _WRAP.sub(r'\1', m.group(1))
     s = re.sub(r'\\[,;! ]', ' ', s)
     s = re.sub(r'\\([A-Za-z]+)', lambda c: _SYMBOLS.get(c.group(1), ''), s)
+    s = s.replace('\\', '')
     return re.sub(r'[{}^_$]', '', s)
 
 
@@ -47,6 +48,7 @@ def clean_text(md: str) -> str:
     t = re.sub(r'\*\*|__|\*|`|~~', '', t)
     t = re.sub(r'^[ \t]*>+', '', t, flags=re.M)
     t = re.sub(r'^[ \t]*(?:[-*]|\d+\.)[ \t]+', '', t, flags=re.M)
+    t = t.replace('\\', '').replace('>', 'больше').replace('<', 'меньше')
     return re.sub(r'\s+', ' ', t).strip()
 
 
@@ -74,14 +76,16 @@ def _paragraph_alt(cells, i):
             if not s or s.startswith('<details'):
                 continue
             para = re.split(r'\n\s*\n', s, maxsplit=1)[0]
-            if para.startswith(_SKIP_START):
+            if para.startswith(_SKIP_START) or re.fullmatch(r'\s*([-_*])\1{2,}\s*', para):
                 return None
             t = clean_text(para)
             parts = _SENT.split(t)
             first = parts[0]
             if len(first) < 20:
                 first = ' '.join(parts[:2])
-            return first or None
+            if len(re.findall(r'[A-Za-zА-Яа-яЁё]', first)) < 3:
+                return None
+            return first
         return None
     return None
 
