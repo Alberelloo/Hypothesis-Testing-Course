@@ -17,6 +17,7 @@ __pycache__/
 *.py[cod]
 .venv/
 .venv-tests/
+.venv-tests.bak*/
 .venv-site/
 venv/
 
