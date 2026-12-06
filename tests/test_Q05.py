@@ -262,7 +262,7 @@ def _later_cells(rev):  # Q21
             if subj.startswith(f"{task}:"):
                 found = h
                 break
-        if found is not None and _is_ancestor(rev, found):
+        if found is not None and _is_ancestor(found, rev):
             out[cid] = (task, q06._by_id(_nb(found), cid))
     return out
 
