@@ -593,15 +593,25 @@ def test_adr_0031_exists_with_decisions_d1_d5():
 
 def test_adr_0004_revision_and_m5_order():
     """ADR 0004: таблица M5 = «11 → 12 → П3 → П5»; раздел «Ревизия «B13-P5»» с новым правилом порядка;
-    в «Планируемых местах» нет П5 (только П6)."""
+    в «Планируемых местах» нет П5. Смена ожидаемого состояния — B13h: «П6 — в M6 есть в списке» проверяется на
+    ревизии B13-P5 (прецедент Q31/V2), на HEAD — «нет П6 в списке»."""
     lines = ADR4.read_text(encoding="utf-8").splitlines()
     assert "| M5 | Сложные единицы рандомизации | 11 → 12 → П3 → П5 |" in lines
     assert any(ln.startswith("### Ревизия «B13-P5»") for ln in lines)
-    start = lines.index("### Планируемые места будущих семинаров")
-    end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("#"))
-    planned = [ln for ln in lines[start:end] if ln.startswith("- ")]
-    assert any(ln.startswith("- П6 — в M6") for ln in planned), planned
+
+    def planned_of(text):
+        ls = text.splitlines()
+        start = ls.index("### Планируемые места будущих семинаров")
+        end = next(i for i in range(start + 1, len(ls)) if ls[i].startswith("#"))
+        return [ln for ln in ls[start:end] if ln.startswith("- ")]
+
+    rev_planned = planned_of(_git_show(_b13p5_rev("docs/decisions/0004-learning-order.md"),
+                                       "docs/decisions/0004-learning-order.md"))
+    assert any(ln.startswith("- П6 — в M6") for ln in rev_planned), rev_planned
+    assert not any(ln.startswith("- П5") for ln in rev_planned), rev_planned
+    planned = planned_of(ADR4.read_text(encoding="utf-8"))
     assert not any(ln.startswith("- П5") for ln in planned), planned
+    assert not any(ln.startswith("- П6") for ln in planned), planned
 
 
 # ================================================================ Круг 2 (ревьюер B13-P5, D1–D2; коммит 0bf2947)
