@@ -1,7 +1,7 @@
 """Тесты Q17: дрейф сохранённых выводов после смены окружения (ADR 0028, ревизия Q17). INV-1…INV-7 из specs/Q17.md.
 
 - Коммиты задачи — тема начинается с «Q17:» (фильтр по %s, не --grep). Q17_BASE — родитель первого такого коммита,
-  меняющего лекцию 02; REV = HEAD (env Q17_REV переопределяет).
+  меняющего лекцию 02; REV = последний коммит «Q17:», меняющий лекцию (V2; env Q17_REV переопределяет).
   Границы INV-7/R2-INV-6 проверяются на `Q17_INV7_REV` = последний коммит «Q17:» (Q31).
 - Ноутбуки парсятся через json.loads(git show REV:path), без nbformat. Модули тестов друг друга не импортируют.
 - INV-4 (исполняемая часть) запускает pytest tests/test_B12a.py в подпроцессе; INV-5 (весь не-slow набор) — slow.
@@ -60,7 +60,9 @@ assert Q17_COMMITS, "нет коммитов с темой «Q17:»"
 NB_COMMITS = [h for h in Q17_COMMITS if LEC02 in _files_of(h)]
 assert NB_COMMITS, "нет коммитов «Q17:», меняющих лекцию 02"
 Q17_BASE = f"{NB_COMMITS[0]}^"
-REV = os.environ.get("Q17_REV", "HEAD")
+# V2: ревизия проверок целостности — последний коммит «Q17:», меняющий ноутбук (02: здесь; 06: _rev06()); env Q17_REV
+# переопределяет. Состояние ячеек Q17 на HEAD проверяет test_q17_cells_on_head_equal_q17_rev.
+REV = os.environ.get("Q17_REV") or NB_COMMITS[-1]
 Q17_INV7_REV = os.environ.get("Q17_INV7_REV") or Q17_COMMITS[-1]
 B12A_NB = [h for h in _commits("B12a:") if any(p.endswith(".ipynb") for p in _files_of(h))]
 B12A_REV = B12A_NB[-1]
@@ -99,6 +101,30 @@ def _run(src):
         path.write_text(src, encoding="utf-8")
         return subprocess.run([sys.executable, "-I", str(path)], cwd=d, env={**os.environ, "MPLBACKEND": "Agg"},
                               capture_output=True, text=True, encoding="utf-8", timeout=10)
+
+
+# ---------------------------------------------------------------- HEAD: ячейки Q17 не изменены поздними правками
+def _q17_cells_differ_on_head(head_cells=None):
+    """Список ячеек Q17 (02: TASK, REVIEW; 06: gen032), json-отличающихся на HEAD от ревизии Q17."""
+    bad = []
+    for path, ids, rev in ((LEC02, (TASK, REVIEW), NB_COMMITS[-1]), (NB06, (GEN032,), _r2_commits()[-1])):
+        head = {_cid(c): c for c in _nb("HEAD", path)["cells"]}
+        for cid in ids:
+            want = [c for c in _nb(rev, path)["cells"] if _cid(c) == cid]
+            assert len(want) == 1, (path, cid)
+            got = (head_cells or {}).get(cid, head.get(cid))
+            if got != want[0]:
+                bad.append(cid)
+    return bad
+
+
+def test_q17_cells_on_head_equal_q17_rev():
+    assert _q17_cells_differ_on_head() == []
+    # детектор: подмена вывода gen032 в памяти делает проверку красной
+    head06 = {_cid(c): c for c in _nb("HEAD", NB06)["cells"]}
+    mutated = json.loads(json.dumps(head06[GEN032]))
+    mutated["outputs"][0]["text"][0] += "x"
+    assert _q17_cells_differ_on_head({GEN032: mutated}) == [GEN032]
 
 
 # ---------------------------------------------------------------- INV-1
@@ -238,6 +264,10 @@ def _r2_commits():
     return [h for h in Q17_COMMITS if NB06 in _files_of(h)]
 
 
+def _rev06():
+    return os.environ.get("Q17_REV") or _r2_commits()[-1]
+
+
 def _r2_base():
     nb = _r2_commits()
     assert nb, "нет коммитов «Q17:», меняющих лекцию 06"
@@ -257,7 +287,7 @@ def _int(s):
 # ---------------------------------------------------------------- R2-INV-1
 def test_r2_inv_1_only_gen032_outputs_changed():
     base_rev = _r2_base()
-    base, rev = _nb(base_rev, NB06), _nb(REV, NB06)
+    base, rev = _nb(base_rev, NB06), _nb(_rev06(), NB06)
     assert [_cid(c) for c in base["cells"]] == [_cid(c) for c in rev["cells"]]
     for b, r in zip(base["cells"], rev["cells"]):
         if _cid(b) == GEN032:
@@ -266,12 +296,12 @@ def test_r2_inv_1_only_gen032_outputs_changed():
     for key in ("metadata", "nbformat", "nbformat_minor"):
         assert base.get(key) == rev.get(key), key
     # формат файла: git diff NB06 — ровно две строки, обе из массива text gen032 (ключи, порядок, EOF не меняются)
-    dl = _git("diff", "-U0", base_rev, REV, "--", NB06).splitlines()
+    dl = _git("diff", "-U0", base_rev, _rev06(), "--", NB06).splitlines()
     minus = [ln for ln in dl if ln.startswith("-") and not ln.startswith("---")]
     plus = [ln for ln in dl if ln.startswith("+") and not ln.startswith("+++")]
     assert len(minus) == 2 and len(plus) == 2, (minus, plus)
     assert all(ln[1:].lstrip().startswith('"n = ') for ln in minus + plus), (minus, plus)
-    bc, rc = _cell06(base_rev), _cell06(REV)
+    bc, rc = _cell06(base_rev), _cell06(_rev06())
     diff = sorted(k for k in set(bc) | set(rc) if bc.get(k) != rc.get(k))
     assert diff == ["outputs"], diff
     outs = rc["outputs"]
@@ -287,7 +317,7 @@ def test_r2_inv_1_only_gen032_outputs_changed():
 
 # ---------------------------------------------------------------- R2-INV-2
 def test_r2_inv_2_simulation_within_printed_band():
-    lines = _cell06(REV)["outputs"][0]["text"]
+    lines = _cell06(_rev06())["outputs"][0]["text"]
     assert len(lines) == 2, lines
     for ln in lines:
         m = SIM_LINE.match(ln.rstrip("\n"))
