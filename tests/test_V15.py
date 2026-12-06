@@ -193,16 +193,32 @@ def test_inv_4_p1_fit_line_is_red_executed():
     V6M.test_inv_4_p1_fit_line_is_red_executed()
 
 
-def test_inv_4_p1_fit_line_red_under_seaborn_color_codes_and_state_restored():
-    """INV-4: зелёный при seaborn.set_color_codes("deep"); после теста коды и кэш цвета совпадают со снимком."""
+def _seaborn_deep_check():
+    """Эмуляция состояния полного набора (решение формана 2): после set_color_codes("deep") код 'r' равен
+    красному палитры deep (seaborn.color_palette("deep")[3]); затем проверка цвета прямой. Коды восстанавливаются."""
     import matplotlib.colors as mc
+    import seaborn
     conv = mc.colorConverter
     codes = "bgrcmyk"
     colors_before = {c: conv.colors[c] for c in codes}
     cache_before = dict(conv.cache)
-    V6M.test_inv_4_p1_fit_line_red_under_seaborn_color_codes()
+    try:
+        seaborn.set_color_codes("deep")
+        deep_red = tuple(float(v) for v in seaborn.color_palette("deep")[3])
+        assert tuple(float(v) for v in conv.colors["r"][:3]) == deep_red, "после set_color_codes код 'r' не красный deep"
+        V6M._p1_probplot_fit_line_checks()
+    finally:
+        for c in codes:
+            conv.colors[c] = colors_before[c]
+        conv.cache.clear()
+        conv.cache.update(cache_before)
     assert {c: conv.colors[c] for c in codes} == colors_before
     assert dict(conv.cache) == cache_before
+
+
+def test_inv_4_p1_fit_line_red_under_seaborn_color_codes_and_state_restored():
+    """INV-4: зелёный при seaborn.set_color_codes("deep"); после теста коды и кэш цвета совпадают со снимком."""
+    _seaborn_deep_check()
 
 
 @pytest.mark.parametrize("color", ["b", "C0"])
@@ -223,7 +239,7 @@ def test_inv_4_mutant_blue_under_seaborn_codes_is_red_and_state_restored(monkeyp
     cache_before = dict(conv.cache)
     _patch_probplot_color(monkeypatch, color)
     with pytest.raises(AssertionError):
-        V6M.test_inv_4_p1_fit_line_red_under_seaborn_color_codes()
+        _seaborn_deep_check()
     assert {c: conv.colors[c] for c in codes} == colors_before
     assert dict(conv.cache) == cache_before
 
