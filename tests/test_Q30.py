@@ -2,6 +2,8 @@
 
 Без подпроцессов pytest: только ast, git show и чтение текста. Вложенные полные наборы этим файлом НЕ запускаются.
 - REV = env Q30_REV или HEAD (состояние коммитов, не рабочее дерево).
+- INV2_REV = env Q30_INV2_REV или последний «Q30:»-коммит в истории REV, меняющий test_Q11/test_Q12 (V15:
+  законные поздние правки этих файлов, напр. V6, не должны краснить INV-2; INV-3…INV-7 остаются на REV).
 - BASE = родитель первого коммита с темой, начинающейся с «Q30:» (поиск по теме, не --grep).
 - Детекторы: функции проверки принимают словарь текстов; тесты *_detector_* подают мутанты в памяти
   (рабочие файлы не трогаются) и требуют, чтобы проверка краснела.
@@ -78,6 +80,20 @@ def _base():
         if s.startswith("Q30:"):
             return _git("rev-parse", f"{h}^").strip()
     pytest.fail("нет коммита с темой «Q30:» в истории REV")
+
+
+@functools.lru_cache(maxsize=None)
+def _inv2_rev():
+    """INV2_REV: env `Q30_INV2_REV` или последний «Q30:»-коммит в истории REV, меняющий test_Q11/test_Q12."""
+    env = os.environ.get("Q30_INV2_REV")
+    if env:
+        return env
+    out = _git("log", "--format=%H%x09%s", REV, "--", f"tests/{Q11}", f"tests/{Q12}")
+    for line in out.splitlines():
+        h, _, s = line.partition("\t")
+        if s.startswith("Q30:"):
+            return h
+    pytest.fail("нет коммита с темой «Q30:», меняющего test_Q11/test_Q12, в истории REV (shallow-клон?)")
 
 
 @functools.lru_cache(maxsize=None)
@@ -385,13 +401,17 @@ def test_inv_1_detector_timeout_3600_is_red():
 # ---------------------------------------------------------------- INV-2
 
 def test_inv_2_minimal_diff_q11_q12():
-    """INV-2: относительно BASE в test_Q11.py и test_Q12.py отличается ровно одна строка, замена 3600 → 5400."""
-    base, rev = _test_sources(_base()), _test_sources(REV)
-    print(f"\nBASE={_base()[:12]} REV={REV}")
+    """INV-2: относительно BASE на INV2_REV в test_Q11.py и test_Q12.py отличается ровно одна строка, замена 3600 → 5400."""
+    rev_id = _inv2_rev()
+    if not os.environ.get("Q30_INV2_REV"):
+        subject = _git("log", "-1", "--format=%s", rev_id).strip()
+        assert subject.startswith("Q30:"), subject
+    base, rev = _test_sources(_base()), _test_sources(rev_id)
+    print(f"\nBASE={_base()[:12]} INV2_REV={rev_id[:12]}")
     probs = _inv2_problems(base, rev, Q11) + _inv2_problems(base, rev, Q12)
     for name in (Q11, Q12):
         bl, rl = base[name].splitlines(), rev[name].splitlines()
-        print("\n".join(difflib.unified_diff(bl, rl, f"BASE/{name}", f"REV/{name}", lineterm="", n=0)))
+        print("\n".join(difflib.unified_diff(bl, rl, f"BASE/{name}", f"INV2_REV/{name}", lineterm="", n=0)))
     assert probs == [], probs
 
 
@@ -401,6 +421,15 @@ def test_inv_2_detector_no_change_is_red():
     probs = _inv2_problems(base, base, Q11)
     print(f"\nмутант «правки нет» → {probs}")
     assert probs, "проверка пропустила отсутствие правки"
+
+
+def test_inv_2_detector_head_drift_is_red():
+    """INV-2 детектор: сравнение BASE ↔ HEAD непусто, пока на HEAD есть законная правка V6 в test_Q11.py
+    (проверка видит её как лишнее отличие, т.е. смена ревизии не ослабила сравнение). Если это перестанет
+    быть верным (правка V6 уйдёт/сольётся), тест покраснеет: пересмотреть детектор."""
+    probs = _inv2_problems(_test_sources(_base()), _test_sources("HEAD"), Q11)
+    print(f"\nBASE ↔ HEAD → {probs}")
+    assert probs, "проверка не видит дрейф HEAD относительно BASE"
 
 
 # ---------------------------------------------------------------- INV-3

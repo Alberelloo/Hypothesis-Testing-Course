@@ -412,11 +412,23 @@ def test_inv_4_p1_p2_keys_match_code():
     _assert_inv4(REV_NB["P1"]["cells"], REV_NB["P2"]["cells"])
 
 
-def test_inv_4_p1_fit_line_is_red_executed():
-    """INV-4 (исполняемо): у probplot прямая сравнения — красная, подогнанная по точкам (как написано в ключе П1)."""
+RED_SPECS = {"r", "red", "#ff0000", "#FF0000"}
+
+
+def _is_red_spec(color):
+    """Спецификация цвета «красный» (V15): строка из RED_SPECS или кортеж (1, 0, 0[, 1]); без to_hex от кода цвета."""
+    if isinstance(color, str):
+        return color in RED_SPECS
+    try:
+        return tuple(float(v) for v in color) in {(1.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0)}
+    except (TypeError, ValueError):
+        return False
+
+
+def _p1_probplot_fit_line_checks():
+    """Ключ П1 + исполнение probplot: прямая красная (по спецификации), подписи осей; возвращает fit-линию закрытой фигуры."""
     k1 = _src(_by(REV_NB["P1"]["cells"], "v6-p1-qq-axes"))
     assert "подогнанная по точкам" in k1 and "y = x" not in k1, "v6-p1-qq-axes: формулировка про подгонку"
-    import matplotlib
     import matplotlib.pyplot as plt
     import numpy as np
     from scipy import stats
@@ -425,10 +437,56 @@ def test_inv_4_p1_fit_line_is_red_executed():
         x = np.random.default_rng(0).standard_normal(200)
         stats.probplot((x - x.mean()) / x.std(), dist="norm", plot=ax)
         fit = ax.get_lines()[-1]
-        assert matplotlib.colors.to_hex(fit.get_color()) == "#ff0000", fit.get_color()
+        assert _is_red_spec(fit.get_color()), fit.get_color()
         assert ax.get_xlabel() == "Theoretical quantiles" and ax.get_ylabel() == "Ordered Values"
     finally:
         plt.close(fig)
+
+
+def test_inv_4_p1_fit_line_is_red_executed():
+    """INV-4 (исполняемо): у probplot прямая сравнения — красная (спецификация 'r'), подогнанная по точкам (ключ П1)."""
+    _p1_probplot_fit_line_checks()
+
+
+def test_inv_4_p1_fit_line_red_under_seaborn_color_codes():
+    """INV-4: то же при seaborn.set_color_codes("deep") (состояние полного набора); коды цвета восстанавливаются."""
+    import matplotlib.colors as mc
+    import seaborn
+    conv = mc.colorConverter
+    codes = "bgrcmyk"
+    saved_colors = {c: conv.colors[c] for c in codes}
+    cache_keys_before = set(conv.cache)
+    saved_cache_all = dict(conv.cache)
+    try:
+        seaborn.set_color_codes("deep")
+        assert conv.colors["r"] != saved_colors["r"], "set_color_codes не изменил код 'r' — эмуляция не работает"
+        _p1_probplot_fit_line_checks()
+    finally:
+        for c in codes:
+            conv.colors[c] = saved_colors[c]
+        conv.cache.clear()
+        conv.cache.update(saved_cache_all)
+    assert {c: conv.colors[c] for c in codes} == saved_colors
+    assert set(conv.cache) == cache_keys_before and dict(conv.cache) == saved_cache_all
+
+
+def test_inv_4_detector_p1_fit_line_blue_is_red():
+    """INV-4/INV-5 детектор: синяя («b», «C0») и приглушённый красный сидборна — не красная спецификация."""
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from scipy import stats
+    fig, ax = plt.subplots()
+    try:
+        x = np.random.default_rng(0).standard_normal(50)
+        stats.probplot(x, dist="norm", plot=ax)
+        fit = ax.get_lines()[-1]
+        assert _is_red_spec(fit.get_color()) is True
+        for bad in ("b", "C0"):
+            fit.set_color(bad)
+            assert _is_red_spec(fit.get_color()) is False, bad
+    finally:
+        plt.close(fig)
+    assert _is_red_spec("#c44e52") is False and _is_red_spec("r") is True
 
 
 def test_inv_4_p2_sample_size_is_total_and_executed_output_matches():
