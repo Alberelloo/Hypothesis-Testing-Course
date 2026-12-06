@@ -1069,3 +1069,150 @@ FAILED tests/test_V5.py::test_inv_2_exceptions_are_marked_before_v5_as_spec_clai
 ========================= 1 failed, 38 passed in 6.24s =========================
 EXIT 1
 ```
+
+## Круг 2
+
+Основание: «Решение формана 2» в `specs/V5.md` (коммит `c0948d7`); кодер — `b492c39`. Тесты перепрошиты по спеке.
+
+**Что изменено в тестах:**
+- `SCAN` = 10 ноутбуков + 11 (исключение `base=2`). `EXCEPT` = `{("11.", "gen028")}` — 06_06 и 07_03 из исключений удалены.
+- INV-3: тексты v5-06-alpha-grid (с «Ось n (X) логарифмическая…», «строки», «высоты»), v5-09-log-axis («Ось X правого графика…»), новая v5-07-typesm-log — дословно. Замены «ширины→высоты» больше не «отступление»: приняты формааном.
+- INV-1: 15 пометок (было 14), якорь v5-07-typesm-log = `17614bc78f00`.
+- INV-2 детектор: удаление пометок v5-06-alpha-grid или v5-07-typesm-log из REV-копии даёт красное нарушение на `Gc_niXtqCy2M` и `17614bc78f00`.
+- INV-3 по коду: n — X (`pcolormesh(n_grid, ...)`, `set_xscale('log')`), 07 — `axes[1].set_yscale('log')`, 09 — `axes[1].set_xscale('log')`.
+
+**Итог круга 2:** `.venv-tests/bin/pytest tests/test_V5.py -m "not slow"` — 40 passed, 0 failed (вердикт тестера по V5 круг 2: ALL_PASS для тестов V5). Вердикт круга 1 (SOME_FAIL) сохранён выше как история.
+
+Не запускались по указанию формана: `test_B05`, `test_Q17`, `test_B22`, полный быстрый набор корпуса (прогонит форман). Сборка сайта — тест `test_inv_5_site_build_exit_zero` входит в не-slow набор и прошёл.
+
+**Код изменённых/новых тестов (круг 2):**
+
+#### `test_inv_1_v5_cells_follow_their_anchor_and_set_matches_table`
+
+```python
+def test_inv_1_v5_cells_follow_their_anchor_and_set_matches_table():
+    """INV-1: набор v5-* — ровно 15 id из таблицы, каждый один раз; индекс v5-* = индекс якоря + 1."""
+    found = {}
+    for prefix in NON17:
+        cells = _cells(REV, prefix)
+        for i, c in enumerate(cells):
+            if _is_v5(c):
+                assert _cid(c) not in found, f"[{REV[:7]}] повтор {_cid(c)}"
+                found[_cid(c)] = (prefix, i)
+                assert i >= 1, f"{_cid(c)} стоит первой ячейкой"
+                assert c["cell_type"] == "markdown", f"{_cid(c)} не markdown"
+                anchor_prefix, pred = ANCHORS[_cid(c)]
+                assert anchor_prefix == prefix, f"{_cid(c)} в ноутбуке {prefix}, якорь в {anchor_prefix}"
+                assert pred(cells[i - 1]), f"{_cid(c)}: ячейка {i - 1} не якорь (тип {cells[i - 1]['cell_type']})"
+    assert set(found) == set(ANCHORS) == set(V5_TEXTS), f"набор v5-*: лишние {set(found) - set(ANCHORS)}, нет {set(ANCHORS) - set(found)}"
+    assert len(found) == 15
+```
+
+#### `test_inv_2_exceptions_only_11_base2`
+
+```python
+def test_inv_2_exceptions_only_11_base2():
+    """INV-2 (круг 2): единственное исключение — 11, gen028 (`set_xscale('log', base=2)`, вне аудита); 06_06 и 07_03 не исключены."""
+    assert EXCEPT == {("11.", "gen028")}
+    cells = _cells(REV, "11.")
+    c = next(x for x in cells if _cid(x) == "gen028")
+    assert "base=2" in _src(c)
+```
+
+#### `test_inv_2_detector_without_06_07_marks_is_red`
+
+```python
+def test_inv_2_detector_without_06_07_marks_is_red():
+    """INV-2 детектор (круг 2): без пометок 06_06 (v5-06-alpha-grid) и 07_03 (v5-07-typesm-log) INV-2 краснеет
+    на этих графиках. Пометки удаляются из REV-копии ноутбуков, остальное не меняется."""
+    fails = []
+    for prefix, cid in (("06.", "v5-06-alpha-grid"), ("07.", "v5-07-typesm-log")):
+        cells = [c for c in _cells(REV, prefix) if _cid(c) != cid]
+        viol = _log_violations(REV, cells_override={prefix: cells})
+        fails.append((prefix, [v[1] for v in viol if v[0] == prefix]))
+    assert fails == [("06.", ["Gc_niXtqCy2M"]), ("07.", ["17614bc78f00"])], fails
+```
+
+#### `test_inv_3_v5_texts_equal_table_with_declared_substitutions`
+
+```python
+def test_inv_3_v5_texts_equal_table_with_declared_substitutions():
+    """INV-3: нормализованный текст каждой пометки (14) равен таблице с разрешёнными заменами 06_06."""
+    for cid, (prefix, text) in V5_TEXTS.items():
+        cells = _cells(REV, prefix)
+        c = next(x for x in cells if _cid(x) == cid)
+        assert _norm(_src(c)) in _expected_variants(cid, text), f"{cid}: {_norm(_src(c))!r}"
+```
+
+#### `test_inv_3_06_wording_and_axis_facts_match_code`
+
+```python
+def test_inv_3_06_wording_and_axis_facts_match_code():
+    """INV-3 (круг 2): в 06 — «строки» и «высоты» (принято формааном); «Ось n (X)» — по коду Gc_niXtqCy2M:
+    n — первый аргумент pcolormesh по X и set_xscale('log'). В 07 и 09 — панель axes[1] с лог-осью."""
+    cells = _cells(REV, "06.")
+    c = next(x for x in cells if _cid(x) == "v5-06-alpha-grid")
+    txt = _norm(_src(c))
+    assert "нарисованы одинаковой высоты" in txt and "строки" in txt and "столбцы" not in txt
+    g = _src(next(x for x in cells if _cid(x) == "Gc_niXtqCy2M"))
+    assert "pcolormesh(n_grid, np.arange(alpha_grid.size)" in g and "ax.set_xscale('log')" in g
+    assert "Ось n (X) логарифмическая" in txt
+    code07 = _src(next(x for x in _cells(REV, "07.") if _cid(x) == "17614bc78f00"))
+    assert "axes[1].set_yscale('log')" in code07
+    code09 = _src(next(x for x in _cells(REV, "09.") if "axes[1].set_xscale('log')" in _src(x)))
+    assert "axes[1].set_xscale('log')" in code09
+```
+
+**Лог прогона круга 2 (полный вывод `pytest -m "not slow" -v`):**
+
+```
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /root/Hypothesis-Testing-Course/.venv-tests/bin/python3.12
+rootdir: /root/Hypothesis-Testing-Course
+plugins: platformdirs-4.14.8
+collecting ... collected 40 items
+
+tests/test_V5.py::test_inv_1_non17_cells_equal_base_after_removing_v5[01.] PASSED [  2%]
+tests/test_V5.py::test_inv_1_non17_cells_equal_base_after_removing_v5[02.] PASSED [  5%]
+tests/test_V5.py::test_inv_1_non17_cells_equal_base_after_removing_v5[05.] PASSED [  7%]
+tests/test_V5.py::test_inv_1_non17_cells_equal_base_after_removing_v5[06.] PASSED [ 10%]
+tests/test_V5.py::test_inv_1_non17_cells_equal_base_after_removing_v5[07.] PASSED [ 12%]
+tests/test_V5.py::test_inv_1_non17_cells_equal_base_after_removing_v5[09.] PASSED [ 15%]
+tests/test_V5.py::test_inv_1_non17_cells_equal_base_after_removing_v5[12.] PASSED [ 17%]
+tests/test_V5.py::test_inv_1_non17_cells_equal_base_after_removing_v5[13.] PASSED [ 20%]
+tests/test_V5.py::test_inv_1_non17_cells_equal_base_after_removing_v5[15.] PASSED [ 22%]
+tests/test_V5.py::test_inv_1_top_level_metadata_and_nbformat_equal[01.] PASSED [ 25%]
+tests/test_V5.py::test_inv_1_top_level_metadata_and_nbformat_equal[02.] PASSED [ 27%]
+tests/test_V5.py::test_inv_1_top_level_metadata_and_nbformat_equal[05.] PASSED [ 30%]
+tests/test_V5.py::test_inv_1_top_level_metadata_and_nbformat_equal[06.] PASSED [ 32%]
+tests/test_V5.py::test_inv_1_top_level_metadata_and_nbformat_equal[07.] PASSED [ 35%]
+tests/test_V5.py::test_inv_1_top_level_metadata_and_nbformat_equal[09.] PASSED [ 37%]
+tests/test_V5.py::test_inv_1_top_level_metadata_and_nbformat_equal[12.] PASSED [ 40%]
+tests/test_V5.py::test_inv_1_top_level_metadata_and_nbformat_equal[13.] PASSED [ 42%]
+tests/test_V5.py::test_inv_1_top_level_metadata_and_nbformat_equal[15.] PASSED [ 45%]
+tests/test_V5.py::test_inv_1_top_level_metadata_and_nbformat_equal[17.] PASSED [ 47%]
+tests/test_V5.py::test_inv_1_v5_cells_follow_their_anchor_and_set_matches_table PASSED [ 50%]
+tests/test_V5.py::test_inv_1_17_only_three_cells_changed_and_only_by_appended_paragraph PASSED [ 52%]
+tests/test_V5.py::test_inv_2_every_log_figure_marked_on_rev PASSED       [ 55%]
+tests/test_V5.py::test_inv_2_detector_base_lists_01_07 PASSED            [ 57%]
+tests/test_V5.py::test_inv_2_exceptions_only_11_base2 PASSED             [ 60%]
+tests/test_V5.py::test_inv_2_detector_without_06_07_marks_is_red PASSED  [ 62%]
+tests/test_V5.py::test_inv_3_v5_texts_equal_table_with_declared_substitutions PASSED [ 65%]
+tests/test_V5.py::test_inv_3_appended_paragraphs_in_17_equal_table PASSED [ 67%]
+tests/test_V5.py::test_inv_3_06_alpha_grid_declared_words PASSED         [ 70%]
+tests/test_V5.py::test_inv_3_06_wording_and_axis_facts_match_code PASSED [ 72%]
+tests/test_V5.py::test_inv_3_cell_054_has_artefakt_phrase PASSED         [ 75%]
+tests/test_V5.py::test_inv_3_no_lower_bound_phrase_in_changed_17_cells PASSED [ 77%]
+tests/test_V5.py::test_inv_4_numbers_in_texts_have_sources PASSED        [ 80%]
+tests/test_V5.py::test_inv_4_801_1_and_140_1_confirmed_by_cell_050_output PASSED [ 82%]
+tests/test_V5.py::test_inv_4_detector_800_1_is_red PASSED                [ 85%]
+tests/test_V5.py::test_inv_5_test_b07c_green_on_head PASSED              [ 87%]
+tests/test_V5.py::test_inv_5_later_edits_map_as_spec PASSED              [ 90%]
+tests/test_V5.py::test_inv_5_detector_base_v5_in_later_is_red PASSED     [ 92%]
+tests/test_V5.py::test_inv_5_test_b07c_not_weakened PASSED               [ 95%]
+tests/test_V5.py::test_inv_5_v5_commits_touch_only_allowed_files PASSED  [ 97%]
+tests/test_V5.py::test_inv_5_site_build_exit_zero PASSED                 [100%]
+
+============================== 40 passed in 7.20s ==============================
+EXIT 0
+```

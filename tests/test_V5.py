@@ -22,6 +22,7 @@ import numcheck  # noqa: E402
 COURSE = "1. Дизайн и анализ экспериментов/"
 PREFIXES = ["01.", "02.", "05.", "06.", "07.", "09.", "12.", "13.", "15.", "17."]
 NON17 = [p for p in PREFIXES if p != "17."]
+SCAN = PREFIXES + ["11."]  # круг 2: 11 входит в сканирование INV-2 (исключение base=2)
 LOG_PATTERNS = ("set_xscale('log'", "set_yscale('log'", "xscale='log", "loglog")
 
 
@@ -86,9 +87,10 @@ V5_TEXTS = {
     "v5-02-peeks-axis": ("02.", "Ось X логарифмическая: отрезок от 1 до 10 взглядов такой же длины, как от 10 до 100. На обычной оси кривая круто росла бы в начале и выполаживалась к концу."),
     "v5-05-trim-axis": ("05.", "Ось X логарифмическая: доли обрезки от 0.1% до 10% отложены так, что каждое деление — умножение в 10 раз; подписаны не все точки."),
     "v5-05-buckets-axis": ("05.", "Ось X (число бакетов) логарифмическая: от 10 до 5000 бакетов, каждое деление — умножение в 10 раз."),
-    "v5-06-alpha-grid": ("06.", "**Как читать карту.** Сетка α неравномерна, но столбцы нарисованы одинаковой ширины: соседние столбцы — не равные шаги по α. Цветовая шкала несимметрична относительно нуля: одинаковая насыщенность красного и синего не означает одинаковую величину, значения сверяйте по шкале справа."),
+    "v5-06-alpha-grid": ("06.", "**Как читать карту.** Сетка α неравномерна, но строки нарисованы одинаковой высоты: соседние строки — не равные шаги по α. Цветовая шкала несимметрична относительно нуля: одинаковая насыщенность красного и синего не означает одинаковую величину, значения сверяйте по шкале справа. Ось n (X) логарифмическая: каждое подписанное деление — умножение в 10 раз."),
     "v5-07-log-axis": ("07.", "Ось X логарифмическая: каждое деление — умножение в 10 раз."),
-    "v5-09-log-axis": ("09.", "Ось X логарифмическая: каждое деление — умножение в 10 раз."),
+    "v5-09-log-axis": ("09.", "Ось X правого графика логарифмическая: каждое деление — умножение в 10 раз."),
+    "v5-07-typesm-log": ("07.", "Ось Y на правом графике логарифмическая: каждое подписанное деление — умножение в 10 раз."),
     "v5-12-mde-loglog": ("12.", "Обе оси логарифмические: каждое деление — умножение в 10 раз."),
     "v5-12-fpr-loglog": ("12.", "Обе оси логарифмические. Поэтому превышение над заявленными 5% у верхних кривых на глаз сжато: точные доли — в таблице под графиком."),
     "v5-12-network-axis": ("12.", "Ось X логарифмическая: каждое деление — умножение в 10 раз."),
@@ -103,9 +105,7 @@ V5_APPEND = {
     "cell-054": "**Как читать ось X.** Доли пар отложены как равноотстоящие категории, хотя шаги между ними разные: от 1 п.п. в начале до 30 п.п. в конце. Поэтому излом линий справа — артефакт оси, а не ускорение; значения читайте по точкам и по таблице под графиком.",
     "cell-057": "Ось X логарифмическая: каждое деление — умножение в 10 раз.",
 }
-# Разрешённые замены (отчёт кодера coder-V5.md, «Сверка осей и разрешённые замены»):
-# для 06_06 — «столбцы»→«строки» (правило строки 5 спеки) и «ширины»→«высоты» (отступление кодера, см. отчёт тестера).
-ALPHA_SUBST = [("столбцы", "строки"), ("одинаковой ширины", "одинаковой высоты")]
+# Круг 2 («Решение формана 2»): «столбцы»→«строки» и «ширины»→«высоты» в 06_06 приняты; тексты сверяются дословно.
 
 # Якорь каждой пометки: (ноутбук, предикат на code-ячейке, которая стоит ПЕРЕД пометкой)
 ANCHORS = {
@@ -123,9 +123,10 @@ ANCHORS = {
     "v5-13-peeks-axis": ("13.", lambda c: _cid(c) == "gen081"),
     "v5-15-log-axis-1": ("15.", lambda c: _cid(c) == "gen024"),
     "v5-15-log-axis-2": ("15.", lambda c: _cid(c) == "gen031"),
+    "v5-07-typesm-log": ("07.", lambda c: _cid(c) == "17614bc78f00"),
 }
-# Исключения INV-2: (ноутбук, id ячейки) — графики, которые спека считает «помеченными до V5».
-EXCEPT = {("06.", "Gc_niXtqCy2M"), ("07.", "17614bc78f00")}
+# Исключения INV-2 (круг 2, «Решение формана 2»): только 11, base=2 (вне аудита). 06_06 и 07_03 — не исключения.
+EXCEPT = {("11.", "gen028")}
 
 
 def _first_diff(a, b):
@@ -159,7 +160,7 @@ def test_inv_1_top_level_metadata_and_nbformat_equal(prefix):
 
 
 def test_inv_1_v5_cells_follow_their_anchor_and_set_matches_table():
-    """INV-1: набор v5-* — ровно 14 id из таблицы, каждый один раз; индекс v5-* = индекс якоря + 1."""
+    """INV-1: набор v5-* — ровно 15 id из таблицы, каждый один раз; индекс v5-* = индекс якоря + 1."""
     found = {}
     for prefix in NON17:
         cells = _cells(REV, prefix)
@@ -173,7 +174,7 @@ def test_inv_1_v5_cells_follow_their_anchor_and_set_matches_table():
                 assert anchor_prefix == prefix, f"{_cid(c)} в ноутбуке {prefix}, якорь в {anchor_prefix}"
                 assert pred(cells[i - 1]), f"{_cid(c)}: ячейка {i - 1} не якорь (тип {cells[i - 1]['cell_type']})"
     assert set(found) == set(ANCHORS) == set(V5_TEXTS), f"набор v5-*: лишние {set(found) - set(ANCHORS)}, нет {set(ANCHORS) - set(found)}"
-    assert len(found) == 14
+    assert len(found) == 15
 
 
 def test_inv_1_17_only_three_cells_changed_and_only_by_appended_paragraph():
@@ -205,15 +206,15 @@ def _near_log(cells, i):
                for j in range(i + 1, min(i + 3, len(cells))))
 
 
-def _log_violations(rev):
+def _log_violations(rev, cells_override=None):
     """Code-ячейки с лог-шкалой по паттернам спеки, у которых нет пометки (см. INV-2 и «Исключения»).
 
     Ячейка с PNG-выводом: пометка в пределах двух следующих ячеек или исключение.
     Ячейка без PNG (функция для вызова): пометка рядом, либо пометка у ближайшей code-ячейки с PNG в
     пределах четырёх следующих (функция, которую вызывает картинка)."""
     out = []
-    for prefix in PREFIXES:
-        cells = _cells(rev, prefix)
+    for prefix in SCAN:
+        cells = (cells_override or {}).get(prefix) or _cells(rev, prefix)
         for i, c in enumerate(cells):
             if c["cell_type"] != "code":
                 continue
@@ -244,25 +245,29 @@ def test_inv_2_detector_base_lists_01_07():
     assert any(p == "01." and "axes[1].set_yscale('log')" in s for p, _, _, s in v), v
 
 
-def test_inv_2_exceptions_are_marked_before_v5_as_spec_claims():
-    """INV-2 (обоснование исключений): спека называет 06_06 (Gc_niXtqCy2M) и 07_03 (17614bc78f00)
-    «помеченными до V5». Проверка: на BASE рядом (в пределах двух ячеек) есть «логарифмическ»."""
-    for prefix, cid in sorted(EXCEPT):
-        cells = _cells(BASE, prefix)
-        i = next(k for k, c in enumerate(cells) if _cid(c) == cid)
-        assert _near_log(cells, i), f"[{BASE[:7]}] {prefix}{cid}: на BASE рядом с графиком нет «логарифмическ»"
+def test_inv_2_exceptions_only_11_base2():
+    """INV-2 (круг 2): единственное исключение — 11, gen028 (`set_xscale('log', base=2)`, вне аудита); 06_06 и 07_03 не исключены."""
+    assert EXCEPT == {("11.", "gen028")}
+    cells = _cells(REV, "11.")
+    c = next(x for x in cells if _cid(x) == "gen028")
+    assert "base=2" in _src(c)
+
+
+def test_inv_2_detector_without_06_07_marks_is_red():
+    """INV-2 детектор (круг 2): без пометок 06_06 (v5-06-alpha-grid) и 07_03 (v5-07-typesm-log) INV-2 краснеет
+    на этих графиках. Пометки удаляются из REV-копии ноутбуков, остальное не меняется."""
+    fails = []
+    for prefix, cid in (("06.", "v5-06-alpha-grid"), ("07.", "v5-07-typesm-log")):
+        cells = [c for c in _cells(REV, prefix) if _cid(c) != cid]
+        viol = _log_violations(REV, cells_override={prefix: cells})
+        fails.append((prefix, [v[1] for v in viol if v[0] == prefix]))
+    assert fails == [("06.", ["Gc_niXtqCy2M"]), ("07.", ["17614bc78f00"])], fails
 
 
 # ---------- INV-3 (контентный): тексты пометок ----------
 
 def _expected_variants(cid, text):
-    base = _norm(text)
-    out = {base}
-    if cid == "v5-06-alpha-grid":
-        s1 = base.replace(*ALPHA_SUBST[0])
-        out.add(s1)
-        out.add(s1.replace(*ALPHA_SUBST[1]))
-    return out
+    return {_norm(text)}
 
 
 def test_inv_3_v5_texts_equal_table_with_declared_substitutions():
@@ -288,12 +293,20 @@ def test_inv_3_06_alpha_grid_declared_words():
     assert "неравномерн" in _src(c) and "насыщенност" in _src(c)
 
 
-def test_inv_3_06_substitution_recorded_as_deviation():
-    """INV-3 (факт для отчёта): какие замены применены в 06_06. Спека разрешает только «столбцы»→«строки»;
-    кодер дополнительно заменил «одинаковой ширины»→«одинаковой высоты». Тест фиксирует фактический текст."""
-    c = next(x for x in _cells(REV, "06.") if _cid(x) == "v5-06-alpha-grid")
+def test_inv_3_06_wording_and_axis_facts_match_code():
+    """INV-3 (круг 2): в 06 — «строки» и «высоты» (принято формааном); «Ось n (X)» — по коду Gc_niXtqCy2M:
+    n — первый аргумент pcolormesh по X и set_xscale('log'). В 07 и 09 — панель axes[1] с лог-осью."""
+    cells = _cells(REV, "06.")
+    c = next(x for x in cells if _cid(x) == "v5-06-alpha-grid")
     txt = _norm(_src(c))
-    assert "нарисованы одинаковой высоты" in txt and "столбцы" not in txt and "строки" in txt
+    assert "нарисованы одинаковой высоты" in txt and "строки" in txt and "столбцы" not in txt
+    g = _src(next(x for x in cells if _cid(x) == "Gc_niXtqCy2M"))
+    assert "pcolormesh(n_grid, np.arange(alpha_grid.size)" in g and "ax.set_xscale('log')" in g
+    assert "Ось n (X) логарифмическая" in txt
+    code07 = _src(next(x for x in _cells(REV, "07.") if _cid(x) == "17614bc78f00"))
+    assert "axes[1].set_yscale('log')" in code07
+    code09 = _src(next(x for x in _cells(REV, "09.") if "axes[1].set_xscale('log')" in _src(x)))
+    assert "axes[1].set_xscale('log')" in code09
 
 
 def test_inv_3_cell_054_has_artefakt_phrase():
@@ -362,13 +375,13 @@ def _allowed_tokens(cid, ctx):
         assert min(bc) == 10 and max(bc) == 5000, f"bucket_counts: {bc}"
         return {"10", "5000"}
     if cid == "v5-06-alpha-grid":
-        return set()
+        return {"10"}  # декада в предложении «Ось n (X)…»
     if cid == "v5-12-fpr-loglog":
         assert ctx["axhline_alpha"], "axhline(0.05 не найден в cell-028"
         return {"5"}
     if cid == "v5-12-mde-above-100":
         return {"100", "801.1", "140.1"}  # 100 — верхняя подпись оси; 801.1/140.1 — проверяются numcheck
-    if cid in ("v5-15-log-axis-1", "v5-15-log-axis-2", "v5-13-peeks-axis", "v5-07-log-axis",
+    if cid in ("v5-15-log-axis-1", "v5-15-log-axis-2", "v5-13-peeks-axis", "v5-07-log-axis", "v5-07-typesm-log",
                "v5-09-log-axis", "v5-12-mde-loglog", "v5-12-network-axis"):
         return {"10"}
     if cid in ("cell-043", "cell-057"):
