@@ -4,7 +4,11 @@
   меняющего лекцию 02; REV = HEAD (env Q17_REV переопределяет).
 - Ноутбуки парсятся через json.loads(git show REV:path), без nbformat. Модули тестов друг друга не импортируют.
 - INV-4 (исполняемая часть) запускает pytest tests/test_B12a.py в подпроцессе; INV-5 (весь не-slow набор) — slow.
+- Ревизия 2 (лекция 06, gen032, tests/test_Q08.py): R2-INV-1…R2-INV-7 (`test_r2_inv_N_…`). R2_BASE — родитель первого
+  коммита «Q17:», меняющего лекцию 06; вычисляется внутри тестов R2 (`_r2_base()`), а не на уровне модуля, чтобы
+  отсутствие коммита роняло тесты R2, а не импорт модуля. R2-INV-6 дополняет INV-7 (ALLOWED и frozen расширены).
 """
+import ast
 import json
 import os
 import re
@@ -18,6 +22,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 C1 = "1. Дизайн и анализ экспериментов"
 LEC02 = f"{C1}/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb"
+DIR06 = f"{C1}/06. Подбор уровня значимости и размера выборки теста"
+NB06 = f"{DIR06}/lecture.ipynb"
+README06 = f"{DIR06}/README.md"
+GEN032 = "gen032"
 TASK, REVIEW = "b12a-02-task", "b12a-02-task-review"
 NUM = re.compile(r"\d+(?:[.,]\d+)?")
 W = {"0", "1", "2", "95"}
@@ -27,6 +35,7 @@ README_T = "tests/README.md"
 ALLOWED = [
     LEC02, "tests/test_B12a.py", "tests/test_Q17.py", "tests/README.md", ADR, "docs/PROGRESS.md",
     "IMPROVEMENT-BACKLOG.md", "specs/Q17.md",
+    NB06, "tests/test_Q08.py",  # ревизия 2 (R2-INV-6)
 ]
 ALLOWED_RE = [re.compile(r"^reports/.*Q17.*$")]
 
@@ -168,7 +177,7 @@ def test_inv_5_not_slow_suite_has_no_named_reds():
     env = {k: v for k, v in os.environ.items() if k not in ("B12A_REV", "B12A_LATER_FROM")}
     p = subprocess.run([sys.executable, "-m", "pytest", "tests", "-q", "-m", "not slow", "--ignore=tests/test_Q17.py",
                         "-p", "no:cacheprovider"], cwd=ROOT, env=env, capture_output=True, text=True,
-                       encoding="utf-8", timeout=3000)
+                       encoding="utf-8", timeout=5400)
     reds = [ln for ln in p.stdout.splitlines() if ln.startswith("FAILED")]
     named = [ln for ln in reds if "test_B12a" in ln or "test_B12bank.py::test_inv_6" in ln
              or "test_Q07.py::test_inv_4" in ln]
@@ -198,7 +207,7 @@ def test_inv_7_boundaries():
     bad = sorted(f for f in files if f not in ALLOWED and not any(r.match(f) for r in ALLOWED_RE))
     assert not bad, bad
     frozen = ["tests/hours_canon.py", "PLAN.md", "README.md",
-              f"{C1}/02. Введение в тестирование гипотез и дизайн AB/README.md"]
+              f"{C1}/02. Введение в тестирование гипотез и дизайн AB/README.md", README06]
     for path in frozen:
         assert _git("show", f"{REV}:{path}") == _git("show", f"{Q17_BASE}:{path}"), path
     names = _git("ls-tree", "-r", "--name-only", REV).splitlines()
@@ -207,3 +216,151 @@ def test_inv_7_boundaries():
     assert len(core) >= 8, core
     for n in core:
         assert _git("show", f"{REV}:{n}") == _git("show", f"{Q17_BASE}:{n}"), n
+
+
+# ================================================================ Ревизия 2: лекция 06, gen032, tests/test_Q08.py
+SIM_LINE = re.compile(r"^n = ([\d\s  ]+): формула (-?[\d\s  ]+) ₽, симуляция (-?[\d\s  ]+) ± ([\d\s  ]+) ₽$")
+Q08_ASSERTS = (
+    'assert not bad, f"расхождение вывода с сохранённым REV в ячейках: {bad}"',
+    'assert _compare_run_to_saved(nb06_run["run"], REV, NB06) == []',
+)
+
+
+def _r2_commits():
+    return [h for h in Q17_COMMITS if NB06 in _files_of(h)]
+
+
+def _r2_base():
+    nb = _r2_commits()
+    assert nb, "нет коммитов «Q17:», меняющих лекцию 06"
+    return _git("rev-parse", f"{nb[0]}^").strip()
+
+
+def _cell06(rev, cid=GEN032):
+    hits = [c for c in _nb(rev, NB06)["cells"] if _cid(c) == cid]
+    assert len(hits) == 1, f"ячеек {cid!r} в 06 на {rev}: {len(hits)}"
+    return hits[0]
+
+
+def _int(s):
+    return int(re.sub(r"\s", "", s))
+
+
+# ---------------------------------------------------------------- R2-INV-1
+def test_r2_inv_1_only_gen032_outputs_changed():
+    base_rev = _r2_base()
+    base, rev = _nb(base_rev, NB06), _nb(REV, NB06)
+    assert [_cid(c) for c in base["cells"]] == [_cid(c) for c in rev["cells"]]
+    for b, r in zip(base["cells"], rev["cells"]):
+        if _cid(b) == GEN032:
+            continue
+        assert b == r, f"ячейка {_cid(b)} изменена"
+    for key in ("metadata", "nbformat", "nbformat_minor"):
+        assert base.get(key) == rev.get(key), key
+    bc, rc = _cell06(base_rev), _cell06(REV)
+    diff = sorted(k for k in set(bc) | set(rc) if bc.get(k) != rc.get(k))
+    assert diff == ["outputs"], diff
+    outs = rc["outputs"]
+    assert len(outs) == 1 and outs[0]["output_type"] == "stream" and outs[0]["name"] == "stdout", outs
+    text = outs[0]["text"]
+    assert isinstance(text, list) and len(text) == 2 and all(ln.endswith("\n") for ln in text), text
+    for new, old in zip(text, bc["outputs"][0]["text"]):
+        assert new.split(", симуляция")[0] == old.split(", симуляция")[0], (new, old)
+    q08_nb = [h for h in _commits("Q08:") if any(p.endswith(".ipynb") for p in _files_of(h))]
+    assert q08_nb, "нет коммитов «Q08:» с *.ipynb"
+    assert _src(rc) == _src(_cell06(q08_nb[-1])), "source gen032 отличается от Q08 REV"
+
+
+# ---------------------------------------------------------------- R2-INV-2
+def test_r2_inv_2_simulation_within_printed_band():
+    lines = _cell06(REV)["outputs"][0]["text"]
+    assert len(lines) == 2, lines
+    for ln in lines:
+        m = SIM_LINE.match(ln.rstrip("\n"))
+        assert m, ln
+        _, formula, sim, half = (_int(g) for g in m.groups())
+        assert abs(sim - formula) <= half, f"|{sim} − {formula}| = {abs(sim - formula)} > {half}: {ln!r}"
+
+
+# ---------------------------------------------------------------- R2-INV-3
+def _q08_run(args, later_from=None):
+    env = {k: v for k, v in os.environ.items() if k not in ("Q08_REV", "Q08_LATER_FROM")}
+    if later_from:
+        env["Q08_LATER_FROM"] = later_from
+    return subprocess.run([sys.executable, "-m", "pytest", "tests/test_Q08.py", "-q", *args, "-p", "no:cacheprovider"],
+                          cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", timeout=3600,
+                          stdin=subprocess.DEVNULL)
+
+
+def test_r2_inv_3_q08_mechanism_and_detector():
+    t = (ROOT / "tests/test_Q08.py").read_text(encoding="utf-8")
+    assert re.search(r'LATER_EDITS\s*=\s*\{\s*\(NB06, "gen032"\): "Q17",?\s*\}', t), "нет LATER_EDITS для gen032"
+    assert "Q08_LATER_FROM" in t
+    assert "def test_inv_4_06_later_edits_keep_source" in t
+    assert "def test_inv_4_06_later_edit_applied" in t
+    for line in Q08_ASSERTS:
+        assert line in t, line
+    base = _r2_base()
+    ok = _q08_run(["-m", "not slow", "-k", "later_edit"])
+    assert ok.returncode == 0, ok.stdout[-2000:]
+    bad = _q08_run(["-m", "not slow", "-k", "later_edit"], later_from=base)
+    assert bad.returncode != 0, bad.stdout[-2000:]
+    assert "FAILED tests/test_Q08.py::test_inv_4_06_later_edit_applied" in bad.stdout, bad.stdout[-2000:]
+
+
+# ---------------------------------------------------------------- R2-INV-4
+@pytest.mark.slow
+def test_r2_inv_4_q08_slow_06_green_and_detector_red():
+    base = _r2_base()
+    k = ["-m", "slow", "-k", "06_outputs_equal_saved_rev or 06_widget_filter_scope"]
+    ok = _q08_run(k)
+    assert ok.returncode == 0, ok.stdout[-3000:]
+    bad = _q08_run(k, later_from=base)
+    assert bad.returncode != 0, bad.stdout[-3000:]
+    assert "FAILED tests/test_Q08.py::test_inv_4_06_outputs_equal_saved_rev" in bad.stdout, bad.stdout[-3000:]
+
+
+# ---------------------------------------------------------------- R2-INV-5
+def test_r2_inv_5_docs():
+    readme = (ROOT / README_T).read_text(encoding="utf-8")
+    assert any(all(s in ln for s in ("История правок", "Q17", "gen032", "Q08_LATER_FROM"))
+               for ln in readme.splitlines()), "в tests/README.md нет записи «История правок» Q17 ревизии 2"
+    adr = (ROOT / ADR).read_text(encoding="utf-8")
+    m = re.search(r"^## [^\n]*Q17[^\n]*\n.*?(?=^## |\Z)", adr, flags=re.M | re.S)
+    assert m, "в ADR нет заголовка «## …Q17…»"
+    sub = re.search(r"^### [^\n]*gen032[^\n]*\n.*?(?=^### |\Z)", m.group(0), flags=re.M | re.S)
+    assert sub, "в разделе Q17 ADR нет подраздела «### …gen032…»"
+    for s in ("test_Q08", "Q08_LATER_FROM", "seed"):
+        assert s in sub.group(0), f"в подразделе ревизии 2 ADR нет «{s}»"
+
+
+# ---------------------------------------------------------------- R2-INV-6
+def test_r2_inv_6_boundaries():
+    _r2_base()
+    files = set()
+    for sha in Q17_COMMITS:
+        files |= _files_of(sha)
+    bad = sorted(f for f in files if f not in ALLOWED and not any(r.match(f) for r in ALLOWED_RE))
+    assert not bad, bad
+    for sha in _r2_commits():
+        touched = _files_of(sha) & {LEC02, "tests/test_B12a.py"}
+        assert not touched, f"{sha}: коммит ревизии 2 меняет файлы ревизии 1: {sorted(touched)}"
+    assert _git("show", f"{REV}:{README06}") == _git("show", f"{Q17_BASE}:{README06}"), README06
+
+
+# ---------------------------------------------------------------- R2-INV-7
+def test_r2_inv_7_inv5_timeout_5400():
+    tree = ast.parse((ROOT / "tests/test_Q17.py").read_text(encoding="utf-8"))
+    fns = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "test_inv_5_not_slow_suite_has_no_named_reds"]
+    assert len(fns) == 1, len(fns)
+    fn = fns[0]
+    calls = [n for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+             and n.func.attr == "run" and isinstance(n.func.value, ast.Name) and n.func.value.id == "subprocess"]
+    assert len(calls) == 1, len(calls)
+    kw = [k for k in calls[0].keywords if k.arg == "timeout"]
+    assert len(kw) == 1 and isinstance(kw[0].value, ast.Constant) and kw[0].value.value == 5400, ast.dump(kw[0].value)
+    consts = [n.value for n in ast.walk(fn) if isinstance(n, ast.Constant)]
+    assert 3000 not in consts, "литерал 3000 в теле INV-5"
+    for a in ("not slow", "--ignore=tests/test_Q17.py", "-p", "no:cacheprovider"):
+        assert a in consts, a
+    assert any(isinstance(n, ast.Attribute) and n.attr == "slow" for d in fn.decorator_list for n in ast.walk(d))

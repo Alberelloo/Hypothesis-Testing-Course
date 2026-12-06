@@ -13,6 +13,13 @@
 
 Ожидаемый текст спеки (абзац ячейки 039, код ячейки 042, строки ячейки 027, предложение в 06) читается из
 `git show REV:specs/Q08.md`, а не копируется сюда, чтобы не было расхождения между спекой и тестом.
+
+Поздние правки (Q17 ревизия 2, ADR 0028): после смены окружения (numpy 2.5.5) сохранённый вывод `gen032` в 06
+обновлён коммитом «Q17:». Сравнение прогона с сохранённым (`_compare_run_to_saved`) берёт ячейки из `LATER_EDITS`
+в версии последнего коммита задачи, достижимого из `Q08_LATER_FROM` (по умолчанию HEAD), если REV — его предок;
+иначе — версия на REV. Исполняется по-прежнему дерево REV; прочие тесты читают REV напрямую.
+`Q08_LATER_FROM=<родитель коммита Q17>` отключает позднюю правку (детектор). Защита — `test_inv_4_06_later_edits_keep_source`
+(поздняя версия отличается от REV только `outputs`).
 """
 import ast
 import io
@@ -44,6 +51,9 @@ CHANGED_06 = {"b11-func-md", "b11-func"}
 WHITE_NB = {NB7, NB06}
 WHITE_PREFIX = ("specs/", "reports/", "docs/", "tests/")
 WHITE_EXACT = {"IMPROVEMENT-BACKLOG.md"}
+# Q17 ревизия 2: дрейф вывода `rng.binomial` после смены окружения, ADR 0028 (ячейка -> задача поздней правки).
+LATER_EDITS = {(NB06, "gen032"): "Q17"}  # Q17 ревизия 2
+LATER_FROM = os.environ.get("Q08_LATER_FROM", "HEAD")  # Q17 ревизия 2
 
 
 # ---------------------------------------------------------------- git и объекты задачи
@@ -475,8 +485,58 @@ def _mismatch_cells(run, saved):
             if _norm_outputs(outs) != _norm_outputs(saved[cid].get("outputs", []))]
 
 
+def _later_commit(task, path):  # Q17 ревизия 2
+    """Последний коммит, достижимый из LATER_FROM, с темой «<task>:» (фильтр по %s), меняющий path; None, если нет."""
+    for ln in _git("log", LATER_FROM, "--format=%H%x09%s", "--", path).splitlines():  # Q17 ревизия 2
+        h, subj = ln.split("\t", 1)  # Q17 ревизия 2
+        if subj.startswith(f"{task}:"):  # Q17 ревизия 2
+            return h  # Q17 ревизия 2
+    return None  # Q17 ревизия 2
+
+
+def _is_ancestor(a, b):  # Q17 ревизия 2
+    return subprocess.run(["git", "merge-base", "--is-ancestor", a, b], cwd=str(ROOT),  # Q17 ревизия 2
+                          stdin=subprocess.DEVNULL, capture_output=True).returncode == 0  # Q17 ревизия 2
+
+
+def _saved_effective(rev, path):  # Q17 ревизия 2
+    """Ячейки rev по id; для записей LATER_EDITS с этим path — версия поздней правки, если rev — её предок."""
+    saved = _by_id(_cells(rev, path))  # Q17 ревизия 2
+    for (p, cid), task in LATER_EDITS.items():  # Q17 ревизия 2
+        later = _later_commit(task, path) if p == path else None  # Q17 ревизия 2
+        if later is not None and _is_ancestor(rev, later):  # Q17 ревизия 2
+            saved[cid] = _by_id(_cells(later, path))[cid]  # Q17 ревизия 2
+    return saved  # Q17 ревизия 2
+
+
 def _compare_run_to_saved(run, rev, path):
-    return _mismatch_cells(run, _by_id(_cells(rev, path)))
+    return _mismatch_cells(run, _saved_effective(rev, path))  # Q17 ревизия 2: была _by_id(_cells(rev, path))
+
+
+def test_inv_4_06_later_edits_keep_source():  # Q17 ревизия 2
+    """Q17 ревизия 2 (защита): для каждой записи LATER_EDITS, если поздняя версия применена, ячейка поздней версии
+    без ключа outputs равна ячейке REV без outputs (source, metadata, id, execution_count, cell_type)."""
+    for (path, cid), task in LATER_EDITS.items():
+        later = _later_commit(task, path)
+        if later is None or not _is_ancestor(REV, later):
+            continue
+        strip = lambda c: {k: v for k, v in c.items() if k != "outputs"}  # noqa: E731
+        late_cell = _by_id(_cells(later, path))[cid]
+        rev_cell = _by_id(_cells(REV, path))[cid]
+        assert strip(late_cell) == strip(rev_cell), f"{cid}: поздняя правка {task} меняет не только outputs"
+
+
+def test_inv_4_06_later_edit_applied():  # Q17 ревизия 2
+    """Q17 ревизия 2 (запись не мёртвая): коммит поздней правки найден, REV — его предок; прогон с выводом поздней
+    версии совпадает с _saved_effective и не совпадает с REV ровно в этой ячейке. При Q08_LATER_FROM=<родитель Q17>
+    обязан падать (детектор)."""
+    for (path, cid), task in LATER_EDITS.items():
+        later = _later_commit(task, path)
+        assert later is not None, f"нет коммита «{task}:», меняющего {path}, достижимого из {LATER_FROM}"
+        assert _is_ancestor(REV, later), f"REV {REV} — не предок {later}"
+        run = {cid: _by_id(_cells(later, path))[cid].get("outputs", [])}
+        assert _mismatch_cells(run, _saved_effective(REV, path)) == []
+        assert _mismatch_cells(run, _by_id(_cells(REV, path))) == [cid]
 
 
 @pytest.mark.slow
