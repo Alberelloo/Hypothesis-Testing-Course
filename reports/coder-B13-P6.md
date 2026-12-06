@@ -119,3 +119,16 @@
   заголовок раздела 3).
 - `tests/README.md` — строка «История правок».
 - `test_V1 -m "not slow"` — 28 passed (корпус аудита = 195; после аудита: П5 0, П6 1).
+
+## 9. Круг 4 («Решение формана 4»: test_B30 INV-3)
+
+- Падение slow-прогона `412be99`: `test_B30::test_inv_3_changed_pages_equal_expected_set` — `FileNotFoundError` на
+  `course-1/p5.ipynb` в сборке BASE (PAGES строился по текущему корпусу, а BASE/REV задачи B30 старше П5/П6).
+- `tests/test_B30.py`: `inv3_common_pages(base, rev, pages)` — сравниваются страницы, которые есть в обеих сборках;
+  «новые» страницы допустимы только для занятий, папок которых нет на BASE (множества обязаны совпасть, иначе
+  нарушение). Быстрый детектор `test_inv_3_common_pages_detector`: страница существующего на BASE занятия удалена из
+  REV → нарушение; страница нового занятия → допустима. Строка в `tests/README.md`.
+- Прогоны (`< /dev/null`): `test_B30 -m "not slow"` — 79 passed; slow `test_inv_3_changed_pages_equal_expected_set` —
+  1 passed (изменённых страниц 22 из 22 общих, rc 0). Временные worktree теста удалены.
+- Вне задачи: в `git worktree list` висят старые worktree других тестов (`/tmp/b12bank-*`, `/tmp/q10-*`,
+  `pytest-6518/v1base0`) — не мои, не трогал.
