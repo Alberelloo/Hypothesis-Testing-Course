@@ -535,7 +535,8 @@ def test_inv_6_objem_literal_and_sums_equal_course_table():
             header = cells
         elif header and cells and re.fullmatch(r"\d\d|П\d", cells[0]) and "Время (ч)" in header:
             hours[cells[0]] = float(cells[header.index("Время (ч)")])
-    assert len(hours) == 22, sorted(hours)
+    # B13-P5: смена ожидаемого состояния — литерал 22 заменён на число занятий канона
+    assert len(hours) == len(hours_canon.HOURS), sorted(hours)
     # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
     assert abs(sum(hours.values()) - sum(hours_canon.HOURS.values())) < 1e-9, sum(hours.values())
     lec = [v for k, v in hours.items() if k.isdigit()]
@@ -605,20 +606,22 @@ def test_inv_6_numbering_map_covers_corpus_22_rows():
         if not line.startswith("|"):
             break
         rows.append([c.strip() for c in line.strip().strip("|").split("|")])
-    assert len(rows) == 22, f"строк данных {len(rows)}, ожидалось 22"
+    # B13-P5: смена ожидаемого состояния — 22 → число занятий канона (П5 добавлен в M5); П7 — последняя позиция
+    n_all = len(hours_canon.PAIRS)
+    assert len(rows) == n_all, f"строк данных {len(rows)}, ожидалось {n_all}"
     corpus_nums = {}
     for d in COURSE.iterdir():
         m = re.match(r"^(\d\d|П\d)\. ", d.name)
         if d.is_dir() and m:
             corpus_nums[m.group(1)] = d.name
-    assert len(corpus_nums) == 22, sorted(corpus_nums)
+    assert len(corpus_nums) == n_all, sorted(corpus_nums)
     got = {r[1]: r for r in rows}
     assert set(got) == set(corpus_nums), f"«Номер сейчас» {sorted(got)} != корпус {sorted(corpus_nums)}"
     bad_folder = [n for n, r in got.items() if r[4].strip("`") != corpus_nums[n]]
     assert not bad_folder, f"папка не совпадает с корпусом: {bad_folder}"
-    assert [int(r[3]) for r in rows] == list(range(1, 23)), [r[3] for r in rows]
+    assert [int(r[3]) for r in rows] == list(range(1, n_all + 1)), [r[3] for r in rows]
     p7 = got["П7"]
-    assert p7[0] == "—" and p7[2] == "M7" and p7[3] == "22" and p7[4] == "`П7. Финальный кейс`", p7
+    assert p7[0] == "—" and p7[2] == "M7" and p7[3] == str(n_all) and p7[4] == "`П7. Финальный кейс`", p7
 
 
 LAZY_CLEAN_LOGS = '''

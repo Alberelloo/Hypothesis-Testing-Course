@@ -34,21 +34,21 @@ ORDER_EXPECTED = [
     ("M2", "Ошибки, мощность и множественные проверки", ["04", "08", "06", "07", "П2"]),
     ("M3", "Метрики, чувствительность и доверие", ["05", "03"]),
     ("M4", "Последовательные дизайны", ["09", "10", "П4"]),
-    ("M5", "Сложные единицы рандомизации", ["11", "12", "П3"]),
+    ("M5", "Сложные единицы рандомизации", ["11", "12", "П3", "П5"]),  # П5 — B13-P5, ADR 0004 ревизия «B13-P5»
     ("M6", "Байес, бандиты, ранжирование", ["13", "14", "15"]),
     ("M7", "Культура экспериментов", ["16", "17", "П7"]),  # П7 — B07a, ADR 0008 (последний в M7)
 ]
 FLAT_EXPECTED = [n for _, _, nums in ORDER_EXPECTED for n in nums]
 POS = {num: i + 1 for i, num in enumerate(FLAT_EXPECTED)}
 MODULE_OF = {num: mod for mod, _, nums in ORDER_EXPECTED for num in nums}
-SEMINARS = ["П1", "П2", "П3", "П4", "П7"]
+SEMINARS = ["П1", "П2", "П3", "П4", "П5", "П7"]  # B13-P5: смена ожидаемого состояния
 
 # Эталон «старый номер» из specs/B03.md (INV-5), 10 — «—».
 OLD_NUMBER_EXPECTED = {
     "01": "1.01", "02": "1.02", "04": "1.03", "05": "1.04", "06": "1.05", "07": "1.06",
     "08": "1.07", "03": "1.08", "09": "2.01", "10": "—", "11": "2.02", "12": "2.03",
     "13": "2.04", "14": "2.05", "15": "2.06", "16": "3.01", "17": "3.02",
-    "П1": "1.П1", "П2": "1.П2", "П3": "1.П3", "П4": "2.П1", "П7": "—",
+    "П1": "1.П1", "П2": "1.П2", "П3": "1.П3", "П4": "2.П1", "П5": "—", "П7": "—",  # П5 — B13-P5
 }
 
 # Эталон зависимостей из INV-4 (сейчас): П1 {01,02}; П2 {02,04,П1}; П3 {02,05}; П4 {04,07,09,П2}.
@@ -57,6 +57,7 @@ DEPS_EXPECTED = {
     "П2": {"02", "04", "П1"},
     "П3": {"02", "05"},
     "П4": {"04", "07", "09", "П2"},
+    "П5": {"12"},  # B13-P5, ADR 0031 D3
     "П7": {"02", "03", "04", "05", "06", "П2"},  # B07a, ADR 0008 D1
 }
 
@@ -180,8 +181,8 @@ def test_inv_1_plan_matches_readme():
 
 
 def test_inv_1_sequence_is_permutation_of_corpus():
-    """INV-1: конкатенация номеров — перестановка 22 номеров корпуса (с П7, B07a), без повторов."""
-    assert len(CORPUS) == 22, f"в корпусе {len(CORPUS)} папок, ожидалось 22: {sorted(CORPUS)}"
+    """INV-1: конкатенация номеров — перестановка 23 номеров корпуса (с П7, B07a, и П5, B13-P5), без повторов."""
+    assert len(CORPUS) == 23, f"в корпусе {len(CORPUS)} папок, ожидалось 23: {sorted(CORPUS)}"
     flat = [n for _, _, nums in order_from(parse_order_section(read_text(COURSE_README))) for n in nums]
     assert len(flat) == len(set(flat)), f"повторы в порядке: {flat}"
     assert sorted(flat) == sorted(CORPUS), f"порядок {sorted(flat)} != корпус {sorted(CORPUS)}"
@@ -203,45 +204,71 @@ def test_inv_1_section_before_theory_block():
 
 # ---------- INV-2 ----------
 
-def test_inv_2_seminar_last_and_at_most_one_per_module():
-    """INV-2: каждый из П1–П4 последний в своём модуле; в модуле не больше одного семинара."""
+# B13-P5 (ревизия ADR 0004 «B13-P5», спека B13-P5 «Решение формана 2»): правило «в модуле не больше одного
+# семинара, он последний; за каждым семинаром — лекция» заменено правилом для нескольких семинаров в модуле.
+# Это смена ожидаемого состояния по решению формана; проверка не ослаблена — детекторы ниже.
+
+def inv2_problems(order, deps):
+    """Нарушения порядка (ADR 0004, ревизия «B13-P5»): order — [(модуль, название, [номера])],
+    deps — {семинар: множество опор}. Правила: (1) семинары модуля стоят подряд в конце модуля, после всех
+    его лекций; (2) за блоком семинаров модуля следует лекция следующего модуля, кроме финального П7 —
+    последнего элемента порядка; (3) после 15 стоит только П7; (4) семинар стоит после всех своих опор."""
     problems = []
-    for mod, _, nums in ORDER_EXPECTED:
+    for mod, _, nums in order:
         sem = [i for i, n in enumerate(nums) if n.startswith("П")]
-        if len(sem) > 1:
-            problems.append(f"{mod}: больше одного семинара {[nums[i] for i in sem]}")
-        for i in sem:
-            if i != len(nums) - 1:
-                problems.append(f"{mod}: семинар {nums[i]} не последний в модуле: {nums}")
-    parsed = order_from(parse_order_section(read_text(COURSE_README)))
-    for mod, _, nums in parsed:
-        sem = [n for n in nums if n.startswith("П")]
-        if len(sem) > 1:
-            problems.append(f"README {mod}: больше одного семинара {sem}")
-        for n in sem:
-            if nums[-1] != n:
-                problems.append(f"README {mod}: семинар {n} не последний: {nums}")
+        if sem and sem != list(range(len(nums) - len(sem), len(nums))):
+            problems.append(f"{mod}: семинары {[nums[i] for i in sem]} не подряд в конце модуля: {nums}")
+    flat = [n for _, _, nums in order for n in nums]
+    for i, n in enumerate(flat[:-1]):
+        nxt = flat[i + 1]
+        if n.startswith("П") and nxt.startswith("П"):
+            mod_n = next(m for m, _, nums in order if n in nums)
+            mod_next = next(m for m, _, nums in order if nxt in nums)
+            if mod_n != mod_next:
+                problems.append(f"после блока семинаров {mod_n} ({n}) идёт семинар {nxt}, а не лекция")
+    if "П7" in flat and flat[-1] != "П7":
+        problems.append(f"П7 не последний: {flat[-1]}")
+    if "15" in flat:
+        late = [n for n in flat[flat.index("15") + 1:] if n.startswith("П")]
+        if late != ["П7"]:
+            problems.append(f"семинары после 15 (допустим только П7): {late}")
+    pos = {n: i for i, n in enumerate(flat)}
+    for s, ds in deps.items():
+        for d in ds:
+            if s in pos and d in pos and pos[d] >= pos[s]:
+                problems.append(f"{s} стоит раньше своей опоры {d}")
+    return problems
+
+
+def test_inv_2_canon_and_readme_order_satisfy_rules():
+    """INV-2: эталон и порядок README курса удовлетворяют правилу ADR 0004 (ревизия «B13-P5»)."""
     for s in SEMINARS:
         assert s in FLAT_EXPECTED, f"{s} отсутствует в порядке"
-    assert not problems, "\n".join(problems)
-
-
-def test_inv_2_lecture_follows_each_seminar_and_none_after_15():
-    """INV-2: за каждым семинаром (кроме последнего элемента порядка) следует лекция;
-    после 15 стоит только финальный семинар П7 (ADR 0004 «Планируемые места», ADR 0008 D1);
-    никакой другой семинар после 15 не допускается и П7 обязан быть последним элементом порядка."""
+    assert inv2_problems(ORDER_EXPECTED, DEPS_EXPECTED) == []
     parsed = order_from(parse_order_section(read_text(COURSE_README)))
-    flat = [n for _, _, nums in parsed for n in nums]
-    problems = []
-    for i, n in enumerate(flat):
-        if n.startswith("П") and i != len(flat) - 1:
-            nxt = flat[i + 1]
-            if nxt.startswith("П"):
-                problems.append(f"после {n} идёт семинар {nxt}")
-    pos15 = flat.index("15") + 1
-    late = [n for n in flat if n.startswith("П") and flat.index(n) + 1 > pos15]
+    problems = inv2_problems(parsed, DEPS_EXPECTED)
     assert not problems, "\n".join(problems)
-    assert late == ["П7"] and flat[-1] == "П7", f"семинары после 15 (допустим только финальный П7): {late}, последний: {flat[-1]}"
+
+
+def _with_module(mod, nums):
+    return [(m, name, list(nums) if m == mod else list(ns)) for m, name, ns in ORDER_EXPECTED]
+
+
+@pytest.mark.parametrize("order,deps,needle", [
+    # семинары модуля не подряд в конце
+    (_with_module("M5", ["11", "П3", "12", "П5"]), {}, "не подряд в конце модуля"),
+    # семинар после 15, кроме П7 (П6 — гипотетический)
+    (_with_module("M6", ["13", "14", "15", "П6"]), {}, "семинары после 15"),
+    # семинар раньше своей опоры (П5 в конце M4 при опоре на 12)
+    ([(m, name, (["09", "10", "П4", "П5"] if m == "M4" else [n for n in ns if n != "П5"]))
+      for m, name, ns in ORDER_EXPECTED], {"П5": {"12"}}, "раньше своей опоры"),
+    # П7 не последний
+    (_with_module("M7", ["16", "П7", "17"]), {}, "П7 не последний"),
+], ids=["not_contiguous", "after_15", "before_dep", "p7_not_last"])
+def test_inv_2_detectors(order, deps, needle):
+    """INV-2 (защита детектора): заведомо плохой порядок даёт нарушение с нужным текстом."""
+    problems = inv2_problems(order, deps)
+    assert any(needle in p for p in problems), problems
 
 
 # ---------- INV-3 ----------
@@ -443,10 +470,10 @@ def _numbering_rows():
 
 
 def test_inv_5_numbering_table_has_22_rows_and_old_numbers():
-    """INV-5 (круг 2, по ревью B07a): docs/NUMBERING.md — таблица из 22 строк, набор «Номер сейчас»
-    равен корпусу (включая П7); «Старый номер» совпадает с эталоном (у П7 — «—»)."""
+    """INV-5 (круг 2, по ревью B07a; B13-P5 — 23 строки): docs/NUMBERING.md — таблица из 23 строк, набор
+    «Номер сейчас» равен корпусу (включая П5 и П7); «Старый номер» совпадает с эталоном (у П5 и П7 — «—»)."""
     rows = _numbering_rows()
-    assert len(rows) == 22, f"строк данных {len(rows)}, ожидалось 22"
+    assert len(rows) == 23, f"строк данных {len(rows)}, ожидалось 23"
     got = {r[1]: r[0] for r in rows}
     assert set(got) == set(CORPUS), f"«Номер сейчас» {sorted(got)} != корпус {sorted(CORPUS)}"
     mismatch = {n: (got[n], OLD_NUMBER_EXPECTED[n]) for n in CORPUS
@@ -475,8 +502,8 @@ def test_inv_5_module_position_folder_and_order():
         if not (COURSE / folder_name).is_dir():
             problems.append(f"{num}: папки «{folder_name}» нет")
         positions.append(int(pos))
-    assert positions == sorted(positions) and positions == list(range(1, 23)), (
-        f"позиции не 1…22 по возрастанию: {positions}"
+    assert positions == sorted(positions) and positions == list(range(1, 24)), (
+        f"позиции не 1…23 по возрастанию: {positions}"
     )
     assert not problems, "\n".join(problems)
 
