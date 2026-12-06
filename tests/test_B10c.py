@@ -394,22 +394,90 @@ def test_inv_4_detector_self_check_synthetic():
     assert ok == [], ok
 
 
+# ---------------------------------------------------------------- Q29: названные ячейки-источники
+# Ключ — (id markdown-ячейки, токен NUM.findall); значение — id ячеек из NEW_CODE_IDS, чей вывод (или source)
+# печатает величину, о которой говорит фраза (правило — specs/Q29.md, tests/README.md). Подтверждающий текст
+# ключа — выводы и source ТОЛЬКО названных ячеек; компаратор — прежний _unsupported_numbers; обходной путь
+# «число есть в той же ячейке на BASE» применяется первым.
+Q29_TARGETS = NEW_MD_IDS + ["gen000", "pT2ixEe8Ho39"]
+Q29_SOURCES = {
+    ("b10c-wf-prior-md", "23%"): ("b10c-wf-prior",),  # приор Beta(23, 77) задаётся в ячейке приора
+    ("b10c-wf-fit-md", "1.01"): ("b10c-wf-fit",),  # порог R-hat проверяется в ячейке подгонки
+    ("b10c-wf-exact-md", "0.005"): ("b10c-wf-exact",),
+    ("b10c-wf-exact-md", "0.10"): ("b10c-wf-exact",),
+    ("b10c-wf-exact-md", "0.01"): ("b10c-wf-exact",),
+    ("b10c-wf-ppc-md", "0.01"): ("b10c-wf-ppc",),
+    ("b10c-wf-ppc-md", "0.99"): ("b10c-wf-ppc",),
+    ("b10c-wf-overdisp-md", "0.2"): ("b10c-wf-overdisp",),
+    ("b10c-wf-summary-md", "0.2276"): ("b10c-wf-exact",),  # точные апостериорные средние — вывод EXACT
+    ("b10c-wf-summary-md", "0.2395"): ("b10c-wf-exact",),
+    ("b10c-wf-summary-md", "0.9908"): ("b10c-wf-exact",),
+    ("b10c-wf-summary-md", "0.957"): ("b10c-wf-ppc",),
+    ("b10c-wf-summary-md", "0.110"): ("b10c-wf-ppc",),
+    ("b10c-wf-summary-md", "0.000"): ("b10c-wf-overdisp",),
+}
+
+# Ключи, которые своя ячейка-источник не подтверждает (запись в docs/PROGRESS.md). Цель — пустой словарь.
+Q29_UNCONFIRMED = {}
+
+
+def q29_keys(nb, base_nb=None):
+    """Контролируемые ключи (id md-ячейки, токен NUM) после обходного пути «число есть в той же ячейке на BASE»."""
+    head = _by_id(nb)
+    base = _by_id(base_nb if base_nb is not None else _nb(BASE))
+    keys = []
+    for cid in Q29_TARGETS:
+        old = _src(base[cid]) if cid in base else ""
+        for n in NUM.findall(_src(head[cid])):
+            if _present(n, old):
+                continue
+            if (cid, n) not in keys:
+                keys.append((cid, n))
+    return keys
+
+
+def q29_check(nb, sources, base_nb=None):
+    """Отвергнутые ключи: токен без ключа в sources или не найденный (_unsupported_numbers) в выводах и source
+    названных ячеек; учитываются только ячейки из NEW_CODE_IDS."""
+    head = _by_id(nb)
+    bad = []
+    for key in q29_keys(nb, base_nb):
+        if key not in sources:
+            bad.append(key)
+            continue
+        cells = [head[i] for i in sources[key] if i in NEW_CODE_IDS and i in head]
+        supporting = _outputs_text_of(cells) + "\n" + "\n".join(_src(c) for c in cells)
+        if _unsupported_numbers(key[1], supporting):
+            bad.append(key)
+    return bad
+
+
+def _q29_info(nb, sources, fname):
+    """Сколько ключей подтверждалось бы и чужой (не названной) новой ячейкой — то, что принимал общий пул."""
+    foreign = 0
+    for key, ids in sources.items():
+        others = tuple(i for i in NEW_CODE_IDS if i not in ids)
+        if key not in q29_check(nb, {key: others}):
+            foreign += 1
+    print(f"\n[info] Q29 {fname}: ключей {len(sources)}, из них в пуле подтверждались и чужой ячейкой {foreign}")
+
+
+def _q29_assert(nb, fname):
+    _q29_info(nb, Q29_SOURCES, fname)
+    keys = q29_keys(nb)
+    missing = [k for k in keys if k not in Q29_SOURCES]
+    extra = [k for k in Q29_SOURCES if k not in keys]
+    assert not missing and not extra, f"[{REV}] карта Q29_SOURCES неполна: нет ключей {missing}; лишние {extra}"
+    bad = q29_check(nb, Q29_SOURCES)
+    assert set(bad) == set(Q29_UNCONFIRMED), (
+        f"[{REV}] числа без подтверждения названной ячейкой: {sorted(set(bad) - set(Q29_UNCONFIRMED))}; "
+        f"в Q29_UNCONFIRMED, но подтверждены: {sorted(set(Q29_UNCONFIRMED) - set(bad))}")
+
+
 def test_inv_4_numbers_in_new_and_edited_markdown_are_supported():
     """INV-4: каждое число \\d+\\.\\d+|\\d+% в новых md-ячейках, gen000, pT2ixEe8Ho39, b10c-intro есть в выводах
-    новых code-ячеек, в их source, либо в BASE-версии той же ячейки."""
-    head = _by_id(_nb(REV))
-    base = _by_id(_nb(BASE))
-    new_code = _new_cells(REV, NEW_CODE_IDS)
-    supporting = _outputs_text_of(new_code) + "\n" + "\n".join(_src(c) for c in new_code)
-    targets = NEW_MD_IDS + ["gen000", "pT2ixEe8Ho39"]
-    report = {}
-    for cid in targets:
-        md = _src(head[cid])
-        sup = supporting + "\n" + (_src(base[cid]) if cid in base else "")
-        bad = _unsupported_numbers(md, sup)
-        if bad:
-            report[cid] = bad
-    assert not report, f"[{REV}] числа без опоры в выводе/source/BASE: {report}"
+    или source своей названной новой code-ячейки (Q29_SOURCES), либо в BASE-версии той же ячейки."""
+    _q29_assert(_nb(REV), "test_B10c.py")
 
 
 def test_inv_4_new_code_cells_have_outputs_and_int_execution_count():
