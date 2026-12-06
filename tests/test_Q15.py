@@ -4,13 +4,18 @@
 - объект проверок — состояние HEAD: README и ноутбуки читаются через `git show HEAD:…`, ноутбуки — через json;
 - границы коммитов — коммиты с темой «Q15:» (`git log --grep='^Q15:'`, тема проверяется отдельно);
   дифф каждого коммита — против родителя (`git diff-tree`), белый список из спеки;
-- сети нет, ноутбуки не исполняются (INV-4 — только статическая сверка индексов и id ячеек).
+- сети нет, ноутбуки не исполняются (INV-4 — статическая сверка ячеек: на HEAD они ищутся по id/якорю,
+  индексы `nb.cells` — только на ревизии Q15 (`Q15_REV`), V15).
 """
 import fnmatch
+import copy
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 README = "tests/README.md"
@@ -24,14 +29,15 @@ LESSON_DIR = {
     "05": "05. Методы ускорения AB тестов",
     "16": "16. Мета-анализ AB тестов",
 }
-# (занятие, индекс в nb.cells, id или None) — факты п. 5 спеки; INV-2 (таблица) и INV-4 (ноутбуки)
+# (занятие, индекс в nb.cells на ревизии Q15, ключ) — факты п. 5 спеки Q15; INV-2 (таблица) и INV-4 (ноутбуки).
+# Ключ: ("id", id ячейки) или ("anchor", подстрока, единственная среди code-ячеек с interact); V15.
 PAIRS = [
-    ("02", 34, None),
-    ("05", 7, "7306ba9b0e17"),
-    ("05", 22, None),
-    ("05", 46, None),
-    ("16", 44, "gen046"),
-    ("16", 12, "gen012"),
+    ("02", 34, ("anchor", "def explore_power(")),
+    ("05", 7, ("id", "7306ba9b0e17")),
+    ("05", 22, ("id", "894333b71090")),
+    ("05", 46, ("id", "885ff11f31ac")),
+    ("16", 44, ("id", "gen046")),
+    ("16", 12, ("id", "gen012")),
 ]
 TABLE_PAIRS = {(lesson, idx) for lesson, idx, _ in PAIRS}
 REQUIRED_SUBSTRINGS = [
@@ -55,8 +61,65 @@ def git(*args):
     return r.stdout
 
 
+def rev_text(rev, path):
+    return git("show", f"{rev}:{path}")
+
+
 def head_text(path):
-    return git("show", f"HEAD:{path}")
+    return rev_text("HEAD", path)
+
+
+def _q15_rev():
+    """Q15_REV: env `Q15_REV` или последний коммит с темой «Q15:» (тема — в Python, не --grep)."""
+    env = os.environ.get("Q15_REV")
+    if env:
+        return env
+    for line in git("log", "--format=%H%x09%s").splitlines():
+        h, _, subj = line.partition("\t")
+        if subj.startswith("Q15:"):
+            return h
+    pytest.fail("не найден коммит с темой «Q15:» (shallow-клон?)")
+
+
+Q15_REV = _q15_rev()
+
+
+def _src(cell):
+    src = cell["source"]
+    return "".join(src) if isinstance(src, list) else src
+
+
+def _cell_id(cell):
+    return cell.get("id") or cell.get("metadata", {}).get("id")
+
+
+def lesson_cells(rev, lesson):
+    path = f"{C1}/{LESSON_DIR[lesson]}/lecture.ipynb"
+    return json.loads(rev_text(rev, path))["cells"]
+
+
+def resolve(cells, key):
+    """Индекс единственной ячейки по ключу: id — все ячейки с этим id; anchor — code-ячейки с interact и подстрокой."""
+    kind, value = key
+    if kind == "id":
+        found = [i for i, c in enumerate(cells) if _cell_id(c) == value]
+    else:
+        found = [i for i, c in enumerate(cells)
+                 if c["cell_type"] == "code" and "interact" in _src(c) and value in _src(c)]
+    assert len(found) == 1, f"ключ {key!r}: кандидатов {len(found)}, индексы {found}"
+    return found[0]
+
+
+def check_interact_cells(lesson_cells_by_name, pairs):
+    """Для каждой пары resolve даёт одну code-ячейку с interact (и с нужным id для ключа id)."""
+    for lesson, _idx, key in pairs:
+        cells = lesson_cells_by_name[lesson]
+        i = resolve(cells, key)
+        cell = cells[i]
+        assert cell["cell_type"] == "code", f"занятие {lesson}, ячейка {i}: тип {cell['cell_type']}"
+        assert "interact" in _src(cell), f"занятие {lesson}, ячейка {i}: в source нет interact"
+        if key[0] == "id":
+            assert _cell_id(cell) == key[1], f"занятие {lesson}, ячейка {i}: id {_cell_id(cell)!r}, ожидался {key[1]!r}"
 
 
 def subsection(text):
@@ -176,20 +239,52 @@ def test_inv_3_forbidden_claims_absent_and_execution_paragraph_updated():
 
 # ---------------------------------------------------------------- INV-4
 
+def _head_cells():
+    return {l: lesson_cells("HEAD", l) for l in LESSON_DIR}
+
+
 def test_inv_4_corpus_cells_are_interact_code_cells_at_head():
-    for lesson, idx, cid in PAIRS:
-        path = f"{C1}/{LESSON_DIR[lesson]}/lecture.ipynb"
-        nb = json.loads(head_text(path))
-        cells = nb["cells"]
-        assert idx < len(cells), f"занятие {lesson}: индекс {idx} вне nb.cells (всего {len(cells)})"
-        cell = cells[idx]
-        assert cell["cell_type"] == "code", f"занятие {lesson}, ячейка {idx}: тип {cell['cell_type']}"
-        src = cell["source"]
-        src = "".join(src) if isinstance(src, list) else src
-        assert "interact" in src, f"занятие {lesson}, ячейка {idx}: в source нет interact"
-        if cid is not None:
-            got = cell.get("id") or cell.get("metadata", {}).get("id")
-            assert got == cid, f"занятие {lesson}, ячейка {idx}: id {got!r}, ожидался {cid!r}"
+    check_interact_cells(_head_cells(), PAIRS)
+
+
+def test_inv_4_keys_match_q15_indices():
+    for lesson, idx, key in PAIRS:
+        got = resolve(lesson_cells(Q15_REV, lesson), key)
+        assert got == idx, f"занятие {lesson}, ключ {key!r}: на {Q15_REV[:7]} индекс {got}, в таблице {idx}"
+
+
+def test_inv_4_detector_interact_removed_is_red():
+    cells = _head_cells()
+    cells = copy.deepcopy(cells)
+    i = resolve(cells["05"], ("id", "7306ba9b0e17"))
+    cells["05"][i]["source"] = _src(cells["05"][i]).replace("interact", "xxx")
+    with pytest.raises(AssertionError):
+        check_interact_cells(cells, PAIRS)
+
+
+def test_inv_4_detector_duplicated_anchor_cell_is_red():
+    cells = copy.deepcopy(_head_cells())
+    i = resolve(cells["02"], PAIRS[0][2])
+    cells["02"].append(copy.deepcopy(cells["02"][i]))
+    with pytest.raises(AssertionError):
+        resolve(cells["02"], PAIRS[0][2])
+    with pytest.raises(AssertionError):
+        check_interact_cells(cells, PAIRS)
+
+
+def test_inv_4_detector_cell_turned_markdown_is_red():
+    cells = copy.deepcopy(_head_cells())
+    i = resolve(cells["16"], ("id", "gen046"))
+    cells["16"][i]["cell_type"] = "markdown"
+    with pytest.raises(AssertionError):
+        check_interact_cells(cells, PAIRS)
+
+
+def test_inv_4_detector_shifted_index_is_red():
+    bad = [(l, 8 if (l, i) == ("05", 7) else i, k) for l, i, k in PAIRS]
+    with pytest.raises(AssertionError):
+        for lesson, idx, key in bad:
+            assert resolve(lesson_cells(Q15_REV, lesson), key) == idx
 
 
 # ---------------------------------------------------------------- INV-5

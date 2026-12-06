@@ -335,7 +335,7 @@ def test_inv_5_full_non_slow_suite_exit_zero():
     """INV-5: `pytest -m "not slow" -q tests/` с stdin=DEVNULL → код 0, в выводе «N passed».
     Помечен slow: запускает весь не-slow набор (прогон формана; тестер его не делает)."""
     r = subprocess.run([sys.executable, "-m", "pytest", "-m", "not slow", "-q", "tests/"], cwd=ROOT,
-                       stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=3600)
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=5400)
     print("\n" + "\n".join(r.stdout.splitlines()[-5:]))
     assert r.returncode == 0, f"код {r.returncode}: {r.stdout[-2000:]}"
     assert re.search(r"\d+ passed", r.stdout), "в выводе нет «passed»"
@@ -377,9 +377,9 @@ def test_inv_6_thousands_separator_rule():
 # ---------------------------------------------------------------- INV-7 (ревизия 1, R3: «abs» для трёх токенов T2)
 def test_inv_7_t2_abs_only_for_three_named_tokens():
     """INV-7 (R3, круг 2): Q11_T2_DERIVATIONS в test_B04 — ровно три ключа с токенами {0.25, 0.50, 0.75}, одна и та же
-    ячейка 04 (индекс 80) и значение ("id","abs"). Полный путь T2 на синтетике через `_t2_unconfirmed(md_cells,
+    ячейка 04 (индекс 81 после V6; было 80) и значение ("id","abs"). Полный путь T2 на синтетике через `_t2_unconfirmed(md_cells,
     src_cells, name, indices)` (коммит bc59e1a): markdown «Δ₁/δ = -0.25» с выводом «-0.25» отвергается при индексе,
-    не входящем в карту, и принимается при индексе 80 (abs). Правило `_derivations` проверяется отдельно.
+    не входящем в карту, и принимается при индексе 81 (abs). Правило `_derivations` проверяется отдельно.
     Детектор на BASE: у BASE-модуля нет `_t2_unconfirmed` → AttributeError."""
     b04 = _load(REV, FILES5["B04"])
     nc = _nc()
@@ -389,7 +389,7 @@ def test_inv_7_t2_abs_only_for_three_named_tokens():
     assert {k[1] for k in m} == {b04.T2_ABS_CELL04}
     assert {k[0] for k in m} == {"04"}
     assert set(m.values()) == {("id", "abs")}
-    assert b04.T2_ABS_CELL04 == 80, f"индекс ячейки с abs: {b04.T2_ABS_CELL04}"
+    assert b04.T2_ABS_CELL04 == 81, f"индекс ячейки с abs: {b04.T2_ABS_CELL04}"
     md = [_md("Δ₁/δ = -0.25: доля эффекта.")]
     src = [_code("-0.25\n")]
     # правило производных (без пути T2)

@@ -411,6 +411,8 @@ plugins:
       remove_tag_config:
         remove_input_tags:
           - hide-input
+hooks:
+  - hooks/img_alt.py
 nav:
 ''' + '\n'.join(nav) + '\n'
     write(OUT / 'mkdocs.yml', config)
@@ -435,6 +437,8 @@ def main():
     build_pages(modules)
     shutil.copy(ROOT / 'site' / 'extra.css', DOCS / 'extra.css')
     build_config(modules)
+    (OUT / 'hooks').mkdir()
+    shutil.copyfile(ROOT / 'site' / 'img_alt.py', OUT / 'hooks' / 'img_alt.py')
     print('lessons:', sum(len(l) for _, _, l in modules))
     print('playbook pages:', sum(len(l.playbook) for _, _, ls in modules for l in ls))
     print('bank pages:', sum(len(bank_files(d)) for _, d, _ in modules))

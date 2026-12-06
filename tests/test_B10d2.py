@@ -358,8 +358,8 @@ def test_inv_4_13_forbidden_phrases(bad):
 
 # ---------------------------------------------------------------- INV-5 (числа и ссылки)
 @pytest.mark.parametrize("k", ["06", "07", "13"])
-def test_inv_5a_numbers_are_substrings_of_16_outputs(k):
-    """INV-5(а): каждое число (\\d+\\.\\d+%? или \\d+%) в новой ячейке — подстрока text-выводов 16 на HEAD."""
+def test_inv_5a_numbers_confirmed_by_16_outputs(k):
+    """INV-5(а): каждое число (\\d+\\.\\d+%? или \\d+%) в новой ячейке подтверждается по значению (numcheck, Q11) выводами трёх code-ячеек 16 на HEAD."""
     bad = unsupported_numbers(_new_src(k), _support16())
     assert not bad, f"числа без опоры в выводах 16: {bad}"
 

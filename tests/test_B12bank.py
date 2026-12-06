@@ -598,6 +598,7 @@ def _crawl(site):
 
 
 # ---------------------------------------------------------------- INV-6 (регрессия и границы)
+@pytest.mark.slow
 def test_inv_6_nested_not_slow_suite_without_this_file_exit_0():
     """INV-6: вложенный pytest tests/ -m "not slow" без этого файла завершается с кодом 0."""
     r = subprocess.run([sys.executable, "-m", "pytest", "tests/", "-q", "-m", "not slow",

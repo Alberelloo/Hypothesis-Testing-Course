@@ -255,11 +255,9 @@ def fig_recursion_gif(grid, looks, out):
         fig, ax = plt.subplots(figsize=(10, 5.6), dpi=108)
         ax.set_xlim(*xlim)
         ax.set_ylim(0, ymax)
-        ax.set_title(title, fontsize=14)
+        ax.set_title(f"{title}\n{spent}", fontsize=13)
         ax.set_xlabel(r"$B(t)$ — положение процесса")
         ax.set_ylabel("плотность выживших (под $H_1$)")
-        ax.text(0.985, 0.965, spent, transform=ax.transAxes, ha="right", va="top", fontsize=10.5,
-                bbox=dict(boxstyle="round", fc="white", ec="#bbbbbb"))
         return fig, ax
 
     def grab(fig):
@@ -280,7 +278,7 @@ def fig_recursion_gif(grid, looks, out):
         m_eff = mass(p, grid, grid > eb)
         m_cont = mass(p, grid, (grid > fb) & (grid <= eb))
         fig, ax = base(rf"Взгляд {k}  ($t={t:.2f}$): отсекаем хвосты от плотности выживших",
-                       rf"потрачено: $\alpha$={cum_a[i]:.3f}, $\beta$={cum_b[i]:.3f}")
+                       rf"потрачено к этому моменту: $\alpha$={cum_a[i]:.3f} (под $H_0$), $\beta$={cum_b[i]:.3f} (под $H_1$)")
         ax.plot(grid[sel], p[sel], color="#888888", lw=2.5)
         ax.fill_between(grid, p, where=(grid > fb) & (grid <= eb), color=C_CONT, alpha=0.25)
         ax.fill_between(grid, p, where=grid <= fb, color=C_FUT, alpha=0.6)
@@ -289,7 +287,7 @@ def fig_recursion_gif(grid, looks, out):
         ax.axvline(eb, color=C_EFF, ls="--", lw=1.8)
         ax.text(fb - 0.07, 0.80 * ymax, f"futility\n{100 * m_fut:.1f}%", color=C_FUT,
                 ha="right", va="top", fontsize=12, bbox=WHITE)
-        ax.text(eb + 0.07, 0.80 * ymax, f"efficacy\n{100 * m_eff:.1f}%", color=C_EFF,
+        ax.text(eb + 0.07, 0.80 * ymax, f"efficacy\n{100 * m_eff:.1f}% (под $H_1$)", color=C_EFF,
                 ha="left", va="top", fontsize=12, bbox=WHITE)
         ax.text(fb - 0.07, 0.62 * ymax, rf"$f_{k}\sqrt{{t_{k}}}={fb:.2f}$", color=C_FUT,
                 ha="right", va="top", fontsize=11, bbox=WHITE)
@@ -307,7 +305,7 @@ def fig_recursion_gif(grid, looks, out):
             pn = N["p_fut"]
             fig, ax = base(rf"Свёртка: выжившие из взгляда {k} переместились к взгляду {k + 1}  "
                            rf"($t={N['t']:.2f}$)",
-                           rf"потрачено: $\alpha$={cum_a[i]:.3f}, $\beta$={cum_b[i]:.3f}")
+                           rf"потрачено к этому моменту: $\alpha$={cum_a[i]:.3f} (под $H_0$), $\beta$={cum_b[i]:.3f} (под $H_1$)")
             ax.plot(grid[sel], pn[sel], color="#888888", lw=2.5)
             ax.fill_between(grid, pn, color=C_CONT, alpha=0.3)
             ax.axvline(N["fb"], color=C_FUT, ls=":", lw=1.3)

@@ -451,13 +451,50 @@ def test_inv_3_notebook_pages_differ_only_in_link_targets(pair):
     assert not bad, "\n".join(bad[:20])
 
 
+# B13-P6 (спека B13-P6, «Решение формана 4»): PAGES строится по текущему корпусу, а сборки BASE/REV задачи B30 старше
+# П5/П6. INV-3 сравнивает страницы, которые есть в обеих сборках; страница, которой нет хотя бы в одной сборке, допустима
+# только для занятия, папки которого нет на BASE (множество «новых» страниц = страницы таких занятий), иначе — красный.
+def inv3_common_pages(base_root, rev_root, pages):
+    """(страницы в обеих сборках, нарушения). base_root/rev_root — корни worktree со сборкой в site_build/."""
+    B, R = Path(base_root) / "site_build", Path(rev_root) / "site_build"
+    common, new = [], set()
+    for page in pages:
+        if (B / "docs" / page).is_file() and (R / "docs" / page).is_file():
+            common.append(page)
+        else:
+            new.add(page)
+    absent_on_base = {page for page in pages if not (Path(base_root) / LESSON_BY_PAGE[page]["folder"]).is_dir()}
+    problems = [f"{page}: занятие есть на BASE, а страницы нет в одной из сборок" for page in sorted(new - absent_on_base)]
+    problems += [f"{page}: занятия нет на BASE, а страница есть в обеих сборках" for page in sorted(absent_on_base - new)]
+    return common, problems
+
+
+def test_inv_3_common_pages_detector(tmp_path):
+    """B13-P6 детектор: страница занятия, существующего на BASE, удалена из REV -> нарушение; страница занятия,
+    которого нет на BASE и нет в сборках, -> допустима."""
+    old, new = LESSONS[0], LESSONS[-1]
+    base, rev = tmp_path / "base", tmp_path / "rev"
+    (base / old["folder"]).mkdir(parents=True)
+    for root in (base, rev):
+        (root / "site_build" / "docs" / old["page"]).parent.mkdir(parents=True, exist_ok=True)
+        (root / "site_build" / "docs" / old["page"]).write_text("{}", encoding="utf-8")
+    common, problems = inv3_common_pages(base, rev, [old["page"], new["page"]])
+    assert common == [old["page"]] and problems == [], (common, problems)
+    (rev / "site_build" / "docs" / old["page"]).unlink()
+    _, problems = inv3_common_pages(base, rev, [old["page"], new["page"]])
+    assert any(old["page"] in x for x in problems), problems
+
+
 @pytest.mark.slow
 def test_inv_3_changed_pages_equal_expected_set(pair):
     """INV-3: множество страниц-ноутбуков, где md-ячейки различаются, равно множеству страниц с
-    относительными ссылками .ipynb/.md в BASE или ссылками R3 (файл репозитория вне публикации)."""
+    относительными ссылками .ipynb/.md в BASE или ссылками R3 (файл репозитория вне публикации).
+    B13-P6: сравниваются страницы, которые есть в обеих сборках (inv3_common_pages)."""
     B, R = pair["base"] / "site_build", pair["rev"] / "site_build"
+    pages, problems = inv3_common_pages(pair["base"], pair["rev"], PAGES)
+    assert not problems, "\n".join(problems)
     changed, expected = set(), set()
-    for page in PAGES:
+    for page in pages:
         rel = f"docs/{page}"
         bmd, rmd = _page_md(B, page), _page_md(R, page)
         if bmd != rmd:
@@ -470,7 +507,7 @@ def test_inv_3_changed_pages_equal_expected_set(pair):
             elif path and (base_dir / path).is_file():
                 expected.add(page)
     assert changed == expected, f"лишние изменения: {sorted(changed - expected)}; не изменились: {sorted(expected - changed)}"
-    warnings.warn(f"INV-3: страниц с изменёнными md-ячейками: {len(changed)} из {len(PAGES)}")
+    warnings.warn(f"INV-3: страниц с изменёнными md-ячейками: {len(changed)} из {len(pages)}")
 
 
 # ---------------------------------------------------------------- INV-4 (быстрый)
@@ -488,11 +525,12 @@ def test_inv_4_no_course_paths_or_notebooks_in_task_files():
 
 # ---------------------------------------------------------------- INV-5 (быстрый, регрессия)
 def test_inv_5_build_site_exit_0_and_lessons_29(built_site):
-    """INV-5 (критерий 6): python3 site/build_site.py — код 0, в выводе «lessons: 22»
-    (ADR 0029: Курс II вынесен в отдельный репозиторий, было 29)."""
+    """INV-5 (критерий 6): python3 site/build_site.py — код 0, в выводе «lessons: 24»
+    (ADR 0029: Курс II вынесен в отдельный репозиторий, было 29; B13-P5: смена ожидаемого состояния 22 → 23, П5 создан;
+    B13-P6: 23 → 24, П6 создан)."""
     r = built_site.proc
     assert r.returncode == 0, f"код {r.returncode}\n{r.stderr[-2000:]}"
-    assert "lessons: 22" in r.stdout, f"нет строки «lessons: 22»: {r.stdout[-500:]}"
+    assert "lessons: 24" in r.stdout, f"нет строки «lessons: 24»: {r.stdout[-500:]}"
 
 
 def test_inv_5_regression_nested_runs_green():

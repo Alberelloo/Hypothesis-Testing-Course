@@ -421,22 +421,116 @@ def test_inv_4_detector_self_check_synthetic():
     assert _unsupported_numbers("0.43", "x = 0.43;") == [], "поддержка числа из source не находится"
 
 
+# ---------------------------------------------------------------- Q29: названные ячейки-источники
+# Ключ — (id markdown-ячейки, токен NUM.findall); значение — id ячеек из NEW_CODE_IDS, чей вывод (или source)
+# печатает величину, о которой говорит фраза (правило — specs/Q29.md, tests/README.md). Подтверждающий текст
+# ключа — выводы и source ТОЛЬКО названных ячеек; компаратор — прежний _unsupported_numbers; обходной путь
+# «число есть в той же ячейке на BASE» применяется первым.
+Q29_TARGETS = NEW_MD_IDS + ["gen060", "rZQRF3IdSodB"]
+Q29_SOURCES = {
+    ("b10d-estimate-md", "0.03"): ("b10d-corpus",),  # τ генератора — make_corpus(tau=0.03)
+    ("b10d-estimate-md", "0.00090"): ("b10d-estimate",),  # tau2_true печатает строка META
+    ("b10d-estimate-res-md", "0.01237"): ("b10d-estimate",),
+    ("b10d-estimate-res-md", "1.24"): ("b10d-estimate",),
+    ("b10d-estimate-res-md", "0.22"): ("b10d-estimate",),
+    ("b10d-estimate-res-md", "2.28"): ("b10d-estimate",),
+    ("b10d-estimate-res-md", "2.33"): ("b10d-estimate",),
+    ("b10d-estimate-res-md", "2.21"): ("b10d-estimate",),
+    ("b10d-estimate-res-md", "3.00"): ("b10d-estimate",),
+    ("b10d-estimate-res-md", "57.4"): ("b10d-estimate",),
+    ("b10d-estimate-res-md", "0.00043"): ("b10d-estimate",),
+    ("b10d-estimate-res-md", "0.00054"): ("b10d-estimate",),
+    ("b10d-estimate-res-md", "0.00049"): ("b10d-estimate",),
+    ("b10d-estimate-res-md", "0.00090"): ("b10d-estimate",),
+    ("b10d-estimate-res-md", "3.54"): ("b10d-estimate",),
+    ("b10d-estimate-res-md", "6.26"): ("b10d-estimate",),
+    ("b10d-estimate-res-md", "1.96"): ("b10d-estimate",),  # ячейка, строящая интервалы PI/ДИ (квантиль 1.96)
+    ("b10d-prior-md", "1.3"): ("b10d-check",),
+    ("b10d-prior-md", "2.5"): ("b10d-check",),
+    ("b10d-prior-md", "2.1"): ("b10d-check",),
+    ("b10d-prior-md", "0.927"): ("b10d-check",),
+    ("b10d-prior-md", "0.015"): ("b10d-check",),
+    ("b10d-prior-md", "95%"): ("b10d-check",),  # номинал покрытия PI; не печатается (Q29_UNCONFIRMED)
+    ("b10d-prior-md", "1.96"): ("b10d-prior",),  # порог значимости |y|/√v > 1.96 — в ячейке приора
+    ("b10d-prior-use-md", "0.01243"): ("b10d-prior",),
+    ("b10d-prior-use-md", "0.02265"): ("b10d-prior",),
+    ("b10d-prior-use-md", "2.49"): ("b10d-prior",),
+    ("b10d-prior-use-md", "2.03"): ("b10d-prior",),
+    ("b10d-prior-use-md", "1.72"): ("b10d-prior",),
+    ("b10d-prior-use-md", "5%"): ("b10d-prior",),  # «хотим +5%» — пример, не вычисляется (Q29_UNCONFIRMED)
+    ("gen060", "0.55"): ("b10d-funnel",),
+    ("gen060", "0.43"): ("b10d-funnel",),
+}
+
+# Ключи, которые своя ячейка-источник не подтверждает (запись в docs/PROGRESS.md). Цель — пустой словарь.
+Q29_UNCONFIRMED = {
+    ("b10d-prior-md", "95%"): "номинальный уровень интервала предсказания: b10d-check печатает покрытие 0.927, "
+                              "но не номинал; прежде совпадало с подписью «95% ДИ» отдельных тестов в b10d-estimate",
+    ("b10d-prior-use-md", "5%"): "«хотим +5%» — иллюстрация желаемого MDE, не вычисляется; прежде совпадало "
+                                 "с подписью полосы p-value «1% < p < 5%» в b10d-funnel",
+}
+
+
+def q29_keys(nb, base_nb=None):
+    """Контролируемые ключи (id md-ячейки, токен NUM) после обходного пути «число есть в той же ячейке на BASE»."""
+    head = _by_id(nb)
+    base = _by_id(base_nb if base_nb is not None else _nb(BASE))
+    keys = []
+    for cid in Q29_TARGETS:
+        old = _src(base[cid]) if cid in base else ""
+        for n in NUM.findall(_src(head[cid])):
+            if _present(n, old):
+                continue
+            if (cid, n) not in keys:
+                keys.append((cid, n))
+    return keys
+
+
+def q29_check(nb, sources, base_nb=None):
+    """Отвергнутые ключи: токен без ключа в sources или не найденный (_unsupported_numbers) в выводах и source
+    названных ячеек; учитываются только ячейки из NEW_CODE_IDS."""
+    head = _by_id(nb)
+    bad = []
+    for key in q29_keys(nb, base_nb):
+        if key not in sources:
+            bad.append(key)
+            continue
+        cells = [head[i] for i in sources[key] if i in NEW_CODE_IDS and i in head]
+        supporting = _outputs_text_of(cells) + "\n" + "\n".join(_src(c) for c in cells)
+        if _unsupported_numbers(key[1], supporting):
+            bad.append(key)
+    return bad
+
+
+def _q29_info(nb, sources, fname):
+    """Сколько ключей подтверждалось бы и чужой (не названной) новой ячейкой — то, что принимал общий пул."""
+    foreign = 0
+    for key, ids in sources.items():
+        others = tuple(i for i in NEW_CODE_IDS if i not in ids)
+        if key not in q29_check(nb, {key: others}):
+            foreign += 1
+    print(f"\n[info] Q29 {fname}: ключей {len(sources)}, из них в пуле подтверждались и чужой ячейкой {foreign}")
+
+
+def _q29_assert(nb, fname):
+    _q29_info(nb, Q29_SOURCES, fname)
+    keys = q29_keys(nb)
+    missing = [k for k in keys if k not in Q29_SOURCES]
+    extra = [k for k in Q29_SOURCES if k not in keys]
+    assert not missing and not extra, f"[{REV}] карта Q29_SOURCES неполна: нет ключей {missing}; лишние {extra}"
+    bad = q29_check(nb, Q29_SOURCES)
+    assert set(bad) == set(Q29_UNCONFIRMED), (
+        f"[{REV}] числа без подтверждения названной ячейкой: {sorted(set(bad) - set(Q29_UNCONFIRMED))}; "
+        f"в Q29_UNCONFIRMED, но подтверждены: {sorted(set(Q29_UNCONFIRMED) - set(bad))}")
+
+
 def test_inv_4_numbers_in_new_and_edited_markdown_supported():
-    """INV-4: каждое число \\d+\\.\\d+|\\d+% в новых markdown, gen060 и rZQRF3IdSodB поддержано выводом/source новых
-    code-ячеек или BASE-версией той же ячейки."""
+    """INV-4: каждое число \\d+\\.\\d+|\\d+% в новых markdown, gen060 и rZQRF3IdSodB поддержано выводом/source своей
+    названной новой code-ячейки (Q29_SOURCES) или BASE-версией той же ячейки."""
     head = _by_id(_nb(REV))
-    code_text = _new_code_text(head)
-    problems = {}
-    checked = {}
-    for cid in NEW_MD_IDS + ["gen060", "rZQRF3IdSodB"]:
-        md = _src(head[cid])
-        supporting = code_text + ("\n" + _src(BASE_BY_ID[cid]) if cid in BASE_BY_ID else "")
-        checked[cid] = sorted(set(NUM.findall(md)))
-        bad = _unsupported_numbers(md, supporting)
-        if bad:
-            problems[cid] = bad
+    checked = {cid: sorted(set(NUM.findall(_src(head[cid])))) for cid in Q29_TARGETS}
     print(f"[info] числа в проверенных ячейках: {checked}")
-    assert not problems, f"числа без подтверждения в выводе/source: {problems}"
+    _q29_assert(_nb(REV), "test_B10d.py")
 
 
 def test_inv_4_new_code_cells_have_outputs_and_int_execution_count():

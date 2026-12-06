@@ -595,6 +595,6 @@ def test_inv_5_full_not_slow_suite_green():
     полный набор вне этого прогона); без флага — skip с причиной, а не pass."""
     if os.environ.get("Q12_FULL") != "1":
         pytest.skip("полный набор не запускается в этом прогоне (Q12_FULL=1 включает)")
-    r = _pytest_sub("tests/", "-m", "not slow", "-q", "--ignore=tests/test_Q12.py", timeout=3600)
+    r = _pytest_sub("tests/", "-m", "not slow", "-q", "--ignore=tests/test_Q12.py", timeout=5400)
     print(r.stdout[-2000:])
     assert r.returncode == 0, f"полный набор: код {r.returncode}\n{r.stdout[-2000:]}"

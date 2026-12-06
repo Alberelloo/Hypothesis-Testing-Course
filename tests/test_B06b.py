@@ -326,22 +326,82 @@ def _unsupported_numbers(new_text, old_text, outputs):
                    if not _present(n, outputs) and not _present(n, old_text)})
 
 
+# ---------------------------------------------------------------- Q29: названные ячейки-источники
+# Ключ — (ноутбук, id markdown-ячейки на TIP, токен NUM.findall); значение — id code-ячеек того же ноутбука на HEAD,
+# чей вывод печатает величину, о которой говорит фраза (правило — specs/Q29.md, tests/README.md). Подтверждающий
+# текст ключа — выводы ТОЛЬКО названных ячеек HEAD; компаратор — прежний _present; обходной путь «число есть в той
+# же ячейке на BASE» применяется первым. На TIP все числа изменённых ячеек 13/16/17 закрыты обходным путём, поэтому
+# карта пуста; новое число в этих ячейках потребует ключа.
+Q29_SOURCES = {}
+
+# Ключи, которые своя ячейка-источник не подтверждает (запись в docs/PROGRESS.md). Цель — пустой словарь.
+Q29_UNCONFIRMED = {}
+
+
+def _q29_cid(c):
+    return c.get("id") or (c.get("metadata") or {}).get("id")
+
+
+def q29_notebooks(keys=("13", "16", "17")):
+    """Реальные данные проверки: {ноутбук: (BASE, TIP, HEAD)}."""
+    return {k: (_nb(BASE, NB[k]), _nb(TIP, NB[k]), _nb("HEAD", NB[k])) for k in keys}
+
+
+def q29_keys(nbs):
+    """Контролируемые ключи (ноутбук, id md-ячейки TIP, токен) изменённых md-ячеек после обходного пути BASE."""
+    keys = []
+    for nb_key, (old, new, _head) in nbs.items():
+        for co, cn in zip(old["cells"], new["cells"]):
+            if co.get("cell_type") != "markdown":
+                continue
+            ot, nt = _text(co.get("source")), _text(cn.get("source"))
+            if ot == nt:
+                continue
+            for n in NUM.findall(nt):
+                if _present(n, ot):
+                    continue
+                if (nb_key, _q29_cid(cn), n) not in keys:
+                    keys.append((nb_key, _q29_cid(cn), n))
+    return keys
+
+
+def q29_check(nbs, sources):
+    """Отвергнутые ключи: токен без ключа в sources или не найденный (_present) в выводах названных ячеек HEAD.
+    nbs — {ноутбук: (BASE, TIP, HEAD)}."""
+    bad = []
+    for key in q29_keys(nbs):
+        if key not in sources:
+            bad.append(key)
+            continue
+        head = nbs[key[0]][2]
+        cells = [c for c in head["cells"] if c.get("cell_type") == "code" and _q29_cid(c) in sources[key]]
+        if not _present(key[2], _outputs_text({"cells": cells})):
+            bad.append(key)
+    return bad
+
+
 @pytest.mark.parametrize("key", ["13", "16", "17"])
 def test_inv_4_numbers_in_changed_md_cells_supported(key):
-    old = _nb(BASE, NB[key])
-    new = _nb(TIP, NB[key])
-    outputs = _outputs_text(_nb("HEAD", NB[key]))
-    problems = {}
-    for i, (co, cn) in enumerate(zip(old["cells"], new["cells"])):
-        if co.get("cell_type") != "markdown":
-            continue
-        ot, nt = _text(co.get("source")), _text(cn.get("source"))
-        if ot == nt:
-            continue
-        bad = _unsupported_numbers(nt, ot, outputs)
-        if bad:
-            problems[i] = bad
-    assert not problems, f"ноутбук {key}: числа без опоры в выводах или в ячейке до правки: {problems}"
+    """Числа изменённых md-ячеек (TIP против BASE) есть в той же ячейке на BASE или в выводах своей названной
+    ячейки-источника HEAD (Q29_SOURCES); карта полна; отвергнутые ключи — ровно Q29_UNCONFIRMED."""
+    nbs = q29_notebooks((key,))
+    sources = {k: v for k, v in Q29_SOURCES.items() if k[0] == key}
+    unconfirmed = {k for k in Q29_UNCONFIRMED if k[0] == key}
+    foreign = 0
+    for k, ids in sources.items():
+        others = tuple(_q29_cid(c) for c in nbs[key][2]["cells"]
+                       if c.get("cell_type") == "code" and _q29_cid(c) not in ids)
+        if k not in q29_check(nbs, {k: others}):
+            foreign += 1
+    print(f"\n[info] Q29 test_B06b.py[{key}]: ключей {len(sources)}, из них в пуле подтверждались и чужой ячейкой {foreign}")
+    keys = q29_keys(nbs)
+    missing = [k for k in keys if k not in sources]
+    extra = [k for k in sources if k not in keys]
+    assert not missing and not extra, f"ноутбук {key}: карта Q29_SOURCES неполна: нет ключей {missing}; лишние {extra}"
+    bad = q29_check(nbs, sources)
+    assert set(bad) == unconfirmed, (
+        f"ноутбук {key}: числа без опоры в той же ячейке BASE или в выводах названной ячейки: "
+        f"{sorted(set(bad) - unconfirmed)}; в Q29_UNCONFIRMED, но подтверждены: {sorted(unconfirmed - set(bad))}")
 
 
 def test_inv_4_detector_catches_synthetic_violation():

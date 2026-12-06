@@ -161,30 +161,191 @@ def _matches(x, d, pool):
     return any(abs(x - y) <= tol or abs(x - 100 * y) <= tol for y in pool)
 
 
-def _unfound(nb):
-    """Список ненайденных контролируемых чисел (без исключений ALLOWED — они отдельно)."""
-    pool = _output_pool(nb)
+# ---------------------------------------------------------------- Q29: названные ячейки-источники
+# Ключ — (id markdown-ячейки, число в том виде, в каком его выдаёт _controlled_tokens: raw); значение — id
+# code-ячеек, чей вывод печатает величину, о которой говорит фраза (правило — specs/Q29.md, tests/README.md).
+# Подтверждающий текст для ключа — выводы ТОЛЬКО названных ячеек; компаратор — прежний _matches.
+Q29_SOURCES = {
+    # b14-demo-md: демонстрация сценария Б14 (вывод b14-demo) и сверка с функциями лекции (вывод b14-check)
+    ("b14-demo-md", "0.3"): ("b14-demo",),
+    ("b14-demo-md", "1236.5"): ("b14-demo",),
+    ("b14-demo-md", "0.15"): ("b14-demo",),
+    ("b14-demo-md", "−1.500"): ("b14-demo",),
+    ("b14-demo-md", "0.2022"): ("b14-demo",),
+    ("b14-demo-md", "2.744"): ("b14-demo",),
+    ("b14-demo-md", "0.9776"): ("b14-demo",),
+    ("b14-demo-md", "5.48"): ("b14-demo",),
+    ("b14-demo-md", "33.02"): ("b14-demo",),
+    ("b14-demo-md", "2.527"): ("b14-demo",),
+    ("b14-demo-md", "2.602"): ("b14-demo",),
+    ("b14-demo-md", "2.486"): ("b14-demo",),
+    ("b14-demo-md", "0.197087"): ("b14-check",),
+    ("b14-demo-md", "2.486475"): ("b14-check",),
+    ("b14-demo-md", "−1.475949"): ("b14-check",),
+    ("b14-demo-md", "2.621528"): ("b14-check",),
+    ("b14-demo-md", "0.300038"): ("b14-check",),
+    ("b14-demo-md", "0.966420"): ("b14-check",),
+    # мощность без инфляции «в ячейке проверки ниже»
+    ("6_EN73xFVmBi", "76,9"): ("code-inflation-check",),
+    # md-inflation: R — code-inflation; мощность, futility-стопы, зазор, MC-ошибка, ошибка I рода — code-inflation-check
+    ("md-inflation", "1.118"): ("code-inflation",),
+    ("md-inflation", "19,8"): ("code-inflation-check",),
+    ("md-inflation", "76,9"): ("code-inflation-check",),
+    ("md-inflation", "3,3"): ("code-inflation-check",),
+    ("md-inflation", "80,1"): ("code-inflation-check",),
+    ("md-inflation", "0,2"): ("code-inflation-check",),
+    ("md-inflation", "5,0"): ("code-inflation-check",),
+    # ec4881ec: результаты PPoS со скептическим prior — таблица сравнения методов code-033;
+    # «против 5.0%» — номинальный α, его печатает Design(alpha=0.05) в code-003
+    ("ec4881ec", "40.8"): ("code-033",),
+    ("ec4881ec", "19.1"): ("code-033",),
+    ("ec4881ec", "58.5"): ("code-033",),
+    ("ec4881ec", "2.7"): ("code-033",),
+    ("ec4881ec", "5.0"): ("code-003",),
+    # «вывод ячейки ниже»: экономия на диагонали — code-heatmap, потеря мощности — code-powerloss-heatmap
+    ("394a75e0", "2,3"): ("code-heatmap",),
+    ("394a75e0", "5,0"): ("code-heatmap",),
+    ("1875c353", "1,1"): ("code-powerloss-heatmap",),
+    ("1875c353", "24,5"): ("code-powerloss-heatmap",),
+    # 065a0ed6: значения на осях тепловых карт; ячейки карт их не печатают (Q29_UNCONFIRMED)
+    ("065a0ed6", "1"): ("code-heatmap",),
+    ("065a0ed6", "5"): ("code-powerloss-heatmap",),
+    # md-031 (итоги раздела 4)
+    ("md-031", "1.118"): ("code-inflation",),
+    ("md-031", "0.005"): ("code-019",),
+    ("md-031", "1.74"): ("code-025",),
+    ("md-031", "1.84"): ("code-025",),
+    ("md-031", "0.057"): ("code-025",),
+    ("md-031", "50"): ("Av2rA3xrM_tL",),  # «30–50% информации» — рекомендация; карта CP её не печатает
+    ("md-031", "30"): ("code-033",),  # расписание раздела 3 t = 0.3…1 задано в code-033, но не печатается
+    ("md-031", "100"): ("code-033",),  # «по 100% информации» и «100% у фиксированного теста» — оба про code-033
+    ("md-031", "15"): ("code-035",),  # γ = 0.15 сквозного примера
+    ("md-031", "78,5"): ("code-033",),
+    ("md-031", "78,1"): ("code-033",),
+    ("md-031", "75,0"): ("code-033",),
+    ("md-031", "74,3"): ("code-033",),
+    ("md-031", "20"): ("code-035",),  # верхняя граница типичного γ; не печатается
+    ("md-031", "5"): ("code-003",),  # «FPR не выше 5%» — номинальный α (Design); «ниже 5% экономии нет» — без ячейки
+    ("md-031", "40,8"): ("code-033",),
+    ("md-031", "19,4"): ("code-033",),
+    ("md-031", "58,5"): ("code-033",),
+    ("md-031", "21,5"): ("code-033-derived",),
+    ("md-031", "80,0"): ("code-033",),
+    ("md-031", "0,045"): ("code-025",),
+    ("md-031", "0,05"): ("code-003",),
+    ("md-031", "0,01"): ("code-025",),
+    ("md-031", "4,8"): ("code-033",),
+    ("md-031", "5,0"): ("code-033",),
+    ("md-031", "2,7"): ("code-033",),
+    ("md-031", "78,6"): ("code-033",),
+    ("md-031", "0,5"): ("code-033-derived",),
+    ("md-031", "1,9"): ("code-033-derived",),
+    ("md-031", "25,7"): ("code-033-derived",),
+    ("md-031", "77,6"): ("code-033",),
+    ("md-031", "94,1"): ("code-028",),
+    ("md-031", "58,9"): ("code-028",),
+    ("md-031", "19,7"): ("code-028",),
+    ("md-031", "68,9"): ("code-028",),
+    # md-037 (резюме лекции)
+    ("md-037", "1.118"): ("code-inflation",),
+    ("md-037", "1.74"): ("code-025",),
+    ("md-037", "1.84"): ("code-025",),
+    ("md-037", "0,057"): ("code-025",),
+    ("md-037", "94,1"): ("code-028",),
+    ("md-037", "58,9"): ("code-028",),
+    ("md-037", "4,8"): ("code-033",),
+    ("md-037", "1,9"): ("code-033-derived",),
+    ("md-037", "78,1"): ("code-033",),
+    ("md-037", "80,0"): ("code-033",),
+    ("md-037", "74,3"): ("code-033",),
+    ("md-037", "78,5"): ("code-033",),
+    ("md-037", "75,0"): ("code-033",),
+    ("md-037", "58,5"): ("code-033",),
+    ("md-037", "40,8"): ("code-033",),
+    ("md-037", "55,5"): ("code-033",),
+    ("md-037", "0,5"): ("code-033-derived",),
+}
+
+# Ключи, которые своя ячейка-источник не подтверждает (раньше проходили за счёт чужой ячейки). Ноутбук не
+# правится; записи — в docs/PROGRESS.md («ожидает решения»). Тест требует: отвергнутые ключи == эти ключи.
+Q29_UNCONFIRMED = {
+    ("md-031", "30"): "начало расписания раздела 3 (t = 0.3) задано в code-033, но ни одна ячейка его не печатает; "
+                      "прежде совпадало с t = 0.3 демонстрации b14-demo",
+    ("md-031", "50"): "рекомендация «30–50% информации» не вычисляется; прежде совпадало с t = 0.5 слайдера PPoS",
+    ("md-031", "20"): "верхняя граница типичного γ (20%) не печатается; прежде совпадало с 20.2% binding в code-033",
+    ("065a0ed6", "1"): "ASN_eff ≈ 1 и θ ≈ 1 — значения на осях карты, ячейка карты их не печатает; прежде совпадало "
+                       "с чужими 1.1 п.п. и подобными",
+    ("065a0ed6", "5"): "θ ≈ 5 — значение на оси карты, не печатается; прежде совпадало с 5.0% экономии code-heatmap",
+}
+
+
+def _q29_code_output_text(nb, ids):
+    """Выводы code-ячеек с id из ids (тот же отбор, что в _outputs_text)."""
+    return _outputs_text({"cells": [c for c in _cells(nb, "code") if _cid(c) in ids]})
+
+
+def q29_keys(nb):
+    """Контролируемые ключи (id md-ячейки, raw) после обходного пути ALLOWED, в порядке появления."""
+    keys = []
+    for cid, md in _md_cells(nb):
+        for raw, x, d in _controlled_tokens(md):
+            if any(abs(x - v) < 1e-12 for v in ALLOWED):
+                continue
+            if (cid, raw) not in keys:
+                keys.append((cid, raw))
+    return keys
+
+
+def q29_check(nb, sources):
+    """Отвергнутые ключи: токен без ключа в sources или не подтверждённый выводами названных ячеек (_matches)."""
     bad = []
     for cid, md in _md_cells(nb):
         for raw, x, d in _controlled_tokens(md):
+            if any(abs(x - v) < 1e-12 for v in ALLOWED):
+                continue
+            key = (cid, raw)
+            if key in bad:
+                continue
+            if key not in sources:
+                bad.append(key)
+                continue
+            pool = [float(v) for v in NUM_OUT.findall(_q29_code_output_text(nb, set(sources[key])))]
             if not _matches(x, d, pool):
-                bad.append((cid, raw, x, d))
+                bad.append(key)
     return bad
 
 
-def _unfound_after_exceptions(nb):
-    out = []
-    for cid, raw, x, d in _unfound(nb):
-        if any(abs(x - v) < 1e-12 for v in ALLOWED):
+def _q29_info(nb, sources):
+    """Сколько ключей подтверждалось бы и чужой (не названной) ячейкой — то, что принимал общий пул."""
+    by_key = {}
+    for cid, md in _md_cells(nb):
+        for raw, x, d in _controlled_tokens(md):
+            by_key.setdefault((cid, raw), (x, d))
+    code_ids = [_cid(c) for c in _cells(nb, "code")]
+    foreign = 0
+    for key, ids in sources.items():
+        if key not in by_key:
             continue
-        out.append((cid, raw, x, d))
-    return out
+        x, d = by_key[key]
+        others = [i for i in code_ids if i not in ids]
+        if _matches(x, d, [float(v) for v in NUM_OUT.findall(_q29_code_output_text(nb, set(others)))]):
+            foreign += 1
+    print(f"\n[info] Q29 test_B05.py: ключей {len(sources)}, из них в пуле подтверждались и чужой ячейкой {foreign}")
 
 
 def test_inv_1_markdown_numbers_found_in_outputs_on_head():
-    """INV-1 (контентный): каждое контролируемое число markdown есть в выводах HEAD."""
-    bad = _unfound_after_exceptions(_nb())
-    assert not bad, f"числа текста без совпадения в выводах: {bad}"
+    """INV-1 (контентный; Q29): каждое контролируемое число markdown подтверждается выводом своей названной
+    ячейки-источника (Q29_SOURCES); карта полна; отвергнутые ключи — ровно Q29_UNCONFIRMED."""
+    nb = _nb()
+    _q29_info(nb, Q29_SOURCES)
+    keys = q29_keys(nb)
+    missing = [k for k in keys if k not in Q29_SOURCES]
+    extra = [k for k in Q29_SOURCES if k not in keys]
+    assert not missing and not extra, f"карта Q29_SOURCES неполна: нет ключей {missing}; лишние {extra}"
+    bad = q29_check(nb, Q29_SOURCES)
+    assert set(bad) == set(Q29_UNCONFIRMED), (
+        f"числа текста без подтверждения названной ячейкой: {sorted(set(bad) - set(Q29_UNCONFIRMED))}; "
+        f"в Q29_UNCONFIRMED, но подтверждены: {sorted(set(Q29_UNCONFIRMED) - set(bad))}")
 
 
 def test_inv_1_allowed_exceptions_are_minimal_and_documented():
@@ -200,7 +361,7 @@ def test_inv_1_allowed_exceptions_are_minimal_and_documented():
 def test_inv_1_detector_finds_mismatches_on_parent_of_b05():
     """INV-1: на родителе c84aa6c детектор находит хотя бы одно ненайденное число."""
     parent = _nb(B05_PARENT)
-    bad = _unfound_after_exceptions(parent)
+    bad = q29_check(parent, Q29_SOURCES)
     assert bad, "на родителе B05 детектор не нашёл расхождений: детектор не работает"
     print(f"\nродитель {B05_PARENT}: ненайденных чисел = {len(bad)}; примеры: {bad[:8]}")
 

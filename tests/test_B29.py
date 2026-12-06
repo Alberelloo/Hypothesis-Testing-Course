@@ -248,7 +248,8 @@ def head_tree(tmp_path_factory):
 # ---------- INV-1: канон часов корректен и единственен ----------
 
 def test_inv_1_corpus_is_22_folders_equal_canon():
-    assert len(CORPUS) == 22, sorted(CORPUS)
+    # B13-P5: смена ожидаемого состояния — 22 → 23 (П5 создан, ADR 0031 D4); B13-P6: 23 → 24 (ADR 0032 D7)
+    assert len(CORPUS) == 24, sorted(CORPUS)
     assert set(CORPUS) == set(hc.PAIRS), (set(CORPUS) ^ set(hc.PAIRS))
 
 
@@ -260,7 +261,10 @@ def test_inv_1_pairs_in_1_or_2_and_hours_formula(num):
 
 def test_inv_1_two_pair_set_is_exactly_criterion_a_and_b():
     assert {n for n, v in hc.PAIRS.items() if v == 2} == TWO_PAIR
-    assert hc.PLANNED_PAIRS == {"П5": 1, "П6": 1}
+    # B13-P5: смена ожидаемого состояния — П5 перенесён из планируемых в PAIRS с той же 1 парой
+    # B13-P6: смена ожидаемого состояния — П6 перенесён из планируемых в PAIRS с той же 1 парой; планируемых нет
+    assert hc.PLANNED_PAIRS == {}
+    assert hc.PAIRS["П5"] == 1 and hc.PAIRS["П6"] == 1
 
 
 @pytest.mark.parametrize("num", NUMS)
@@ -366,11 +370,13 @@ def test_inv_3_objem_pairs_equal_sums_of_canon():
     sem_h = sum(hc.HOURS[n] for n in hc.SEMINARS)
     all_h = sum(hc.HOURS.values())
     planned_h = sum(hc.PLANNED_HOURS.values())
-    expect = [(22, all_h), (17, lec_h), (5, sem_h), (24, all_h + planned_h)]
+    # B13-P5: смена ожидаемого состояния — 22 → 23 занятия, 5 → 6 семинаров (ADR 0031 D4)
+    # B13-P6: смена ожидаемого состояния — 23 → 24 занятия, 6 → 7 семинаров; четвёртая пара — итог плана (ADR 0032 D7)
+    expect = [(24, all_h), (17, lec_h), (7, sem_h), (24, all_h + planned_h)]
     assert len(got) == 4, got
     for i, (g, e) in enumerate(zip(got, expect)):
         assert g[0] == e[0] and g[1] == pytest.approx(e[1], abs=EPS), f"пара {i}: строка {g}, по канону {e}"
-    assert expect == [(22, 43.5), (17, 31.5), (5, 12.0), (24, 46.5)], expect  # Q13: смена ожидаемого состояния (ADR 0007, ревизия Q13)
+    assert expect == [(24, 46.5), (17, 31.5), (7, 15.0), (24, 46.5)], expect  # Q13, B13-P5, B13-P6: смена ожидаемого состояния (ADR 0007, 0031, 0032)
 
 
 def test_inv_3_norm_line_exact_and_next_to_objem():

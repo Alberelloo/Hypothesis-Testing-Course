@@ -21,7 +21,7 @@ PLAN = ROOT / "PLAN.md"
 COURSE_README = COURSE / "README.md"
 
 LECTURES = [f"{i:02d}" for i in range(1, 18)]
-SEMINARS = ["П1", "П2", "П3", "П4", "П7"]  # П7 — B07a (ADR 0008); П5, П6 — ещё не созданы
+SEMINARS = ["П1", "П2", "П3", "П4", "П5", "П6", "П7"]  # П7 — B07a (ADR 0008); П5 — B13-P5 (ADR 0031); П6 — B13-P6 (ADR 0032)
 ALL_NUMS = LECTURES + SEMINARS
 
 # B29: смена ожидаемого состояния (ADR 0007, ревизия B29) — часы берутся из hours_canon.
@@ -48,6 +48,8 @@ TARGET = {
     "П2": ("чекаут", "✅", hours_canon.HOURS["П2"], ["02", "04", "П1"]),
     "П3": ("оффлайн", "✅", hours_canon.HOURS["П3"], ["02", "05"]),
     "П4": ("Последовательное", "✅", hours_canon.HOURS["П4"], ["04", "07", "09", "П2"]),
+    "П5": ("Кластерные", "✅", hours_canon.HOURS["П5"], ["12"]),  # B13-P5, ADR 0031 D3
+    "П6": ("Байесовские", "✅", hours_canon.HOURS["П6"], ["13"]),  # B13-P6, ADR 0032 D7, D8
     "П7": ("Финальный", "✅", hours_canon.HOURS["П7"], ["02", "03", "04", "05", "06", "П2"]),
 }
 
@@ -202,8 +204,10 @@ def canonical(items):
 # ---------- тесты ----------
 
 def test_corpus_has_21_lectures_and_seminars():
-    """Предусловие корпуса: ровно 22 занятия (17 + 5 семинаров) и совпадение с эталоном."""
-    assert len(CORPUS) == 22, f"папок с номером: {len(CORPUS)}, ожидалось 22: {sorted(CORPUS)}"
+    """Предусловие корпуса: число занятий равно канону часов (B13-P6: 24 = 17 + 7 семинаров) и совпадение с эталоном."""
+    # B13-P5: смена ожидаемого состояния — литерал 22 заменён на len(hours_canon.PAIRS)
+    assert len(CORPUS) == len(hours_canon.PAIRS), (
+        f"папок с номером: {len(CORPUS)}, ожидалось {len(hours_canon.PAIRS)}: {sorted(CORPUS)}")
     assert set(CORPUS) == set(ALL_NUMS)
 
 

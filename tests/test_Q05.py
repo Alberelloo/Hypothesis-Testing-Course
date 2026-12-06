@@ -240,6 +240,44 @@ def _nb(rev):
     return json.loads(_git("show", f"{rev}:{NB}"))
 
 
+# Q21: поздние правки П4 после Q05 (прецедент Q17/B22, ADR 0028). Ячейка -> задача поздней правки.
+# Спека: specs/Q21.md. Сравнение с A_BASE для таких ячеек заменяется сравнением с версией коммита задачи.
+LATER_EDITS = {"cell-087": "Q21", "cell-082": "Q22", "cell-084": "Q22", "cell-032": "Q23", "cell-033": "Q23",
+               "q06-p4-aa-mcse": "Q27"}  # Q21, Q22, Q23, Q27
+LATER_FROM = os.environ.get("Q05_LATER_FROM", "HEAD")  # Q21
+
+
+def _is_ancestor(a, b):  # Q21
+    return subprocess.run(["git", "merge-base", "--is-ancestor", a, b], cwd=str(ROOT),
+                          stdin=subprocess.DEVNULL, capture_output=True).returncode == 0
+
+
+def _later_cells(rev):  # Q21
+    """{cid: (task, ячейка)}: для каждой записи LATER_EDITS — последний коммит, достижимый из LATER_FROM, с темой
+    «<task>:», меняющий NB; применяется, только если он — предок rev или равен ему."""
+    out = {}
+    for cid, task in LATER_EDITS.items():
+        found = None
+        for ln in _git("log", LATER_FROM, "--format=%H%x09%s", "--", NB).splitlines():
+            h, subj = ln.split("\t", 1)
+            if subj.startswith(f"{task}:"):
+                found = h
+                break
+        if found is not None and _is_ancestor(found, rev):
+            out[cid] = (task, q06._by_id(_nb(found), cid))
+    return out
+
+
+def _aa_nb():  # Q27
+    """Ноутбук для проверок A-INV-4. Формат строки A/A-таблицы (`q06.AA_ROW`: доли и MCSE с 3 знаками после точки)
+    — свойство коммита Q05. Если к REV применима поздняя правка Q27 ячейки `q06-p4-aa-mcse` (доли 4 знака, MCSE
+    три значащие цифры), A-INV-4 читают П4 на последнем коммите «Q05:», меняющем П4; новый формат проверяет
+    `test_Q27` INV-1 (строже: пересчёт зазора из напечатанного). Иначе — REV, как раньше. A-INV-5 остаются на REV."""
+    if "q06-p4-aa-mcse" in _later_cells(REV):
+        return _nb(_NB_Q05[-1])
+    return _nb(REV)
+
+
 # ---------------------------------------------------------------- INV-1 (тело): точные пины
 
 def test_inv_1_requirements_are_exact_pins():
@@ -450,7 +488,7 @@ def test_inv_4_detector_removed_xxhash_fails():
 
 # ---------------------------------------------------------------- A-INV-3: границы правки П4
 
-def nb_boundary_violations(base, rev):
+def nb_boundary_violations(base, rev, later=None):
     """A-INV-3: одинаковые id в том же порядке; metadata/nbformat равны; все ячейки равны как dict, кроме
     q06-p4-aa-mcse (различается только outputs) и cell-041 (различается только source); source code-ячеек равен."""
     errs = []
@@ -465,10 +503,16 @@ def nb_boundary_violations(base, rev):
             errs.append(f"верхнеуровневое {k} различается")
     rb = {c.get("id"): c for c in base["cells"]}
     rr = {c.get("id"): c for c in rev["cells"]}
+    later = later or {}  # Q21
     for cid in ids_b:
         if cid not in rr:
             continue
         cb, cr = rb[cid], rr[cid]
+        if cid in later:  # Q21: ячейка поздней правки сравнивается с версией коммита задачи, не с A_BASE
+            task, lc = later[cid]
+            if cr != lc:
+                errs.append(f"{cid}: ≠ версии поздней правки {task}")
+            continue
         diff = sorted(k for k in set(cb) | set(cr) if cb.get(k) != cr.get(k))
         if cid == q06.AA_NEW:
             if diff != ["outputs"]:
@@ -485,7 +529,7 @@ def nb_boundary_violations(base, rev):
 
 def test_a_inv_3_notebook_changes_only_aa_outputs_and_cell_041_source():
     """A-INV-3: П4 на A_BASE и REV различается только выводом q06-p4-aa-mcse и source cell-041."""
-    errs = nb_boundary_violations(_nb(A_BASE), _nb(REV))
+    errs = nb_boundary_violations(_nb(A_BASE), _nb(REV), later=_later_cells(REV))
     print(f"\nA_BASE={A_BASE[:9]} REV={REV[:9]}; нарушения границ: {errs}")
     assert not errs, "\n".join(errs)
 
@@ -583,7 +627,7 @@ def _with_swapped_gaps(nb, traffic, share, cap):
 
 def test_a_inv_4_aa_cell_structure_except_gap_branch():
     """A-INV-4 (1): aa_cell_violations на REV без ветки зазора `_print_consistent` (её ошибки — ложные, Ревизия 2)."""
-    nb = _nb(REV)
+    nb = _aa_nb()  # Q27
     errs = q06.aa_cell_violations(nb)
     gap_branch = [e for e in errs if GAP_MSG.search(e)]
     other = [e for e in errs if not GAP_MSG.search(e)]
@@ -596,7 +640,7 @@ def test_a_inv_4_aa_cell_structure_except_gap_branch():
 
 def test_a_inv_4_exact_gap_on_rev_all_16_gaps_reachable():
     """A-INV-4 (2): точная проверка зазора по прообразу k/n — 0 нарушений на REV (8 строк x 2 метода)."""
-    nb = _nb(REV)
+    nb = _aa_nb()  # Q27
     errs = exact_gap_violations(nb)
     print(f"\nn={_R(nb)}, знаков доли={_float_digits(nb)}; нарушений exact-gap: {len(errs)} {errs}")
     assert not errs, "\n".join(errs)
@@ -605,7 +649,7 @@ def test_a_inv_4_exact_gap_on_rev_all_16_gaps_reachable():
 def test_a_inv_4_detector_d1_swapped_gaps_flagged():
     """A-INV-4, Д1: в stream 6000/0.2/«Как есть» поменять местами зазоры GST (1.200) и mSPRT (−5.000) — нарушения
     обязаны появиться для GST и mSPRT этой строки."""
-    nb = _nb(REV)
+    nb = _aa_nb()  # Q27
     assert exact_gap_violations(nb) == []
     m2 = _with_swapped_gaps(nb, "6000", "0.200", "Как есть")
     errs = exact_gap_violations(m2)
@@ -617,7 +661,7 @@ def test_a_inv_4_detector_d1_swapped_gaps_flagged():
 def test_a_inv_4_detector_d2_each_gap_pm_0_1_flagged_iff_unreachable():
     """A-INV-4, Д2: для каждого из 16 зазоров отдельно z ± 0.1. Предикат помечает мутацию тогда и только тогда,
     когда мутированное значение ∉ A = {g(k) : k ∈ прообраз}. Пойманные и непойманные перечисляются в логе."""
-    nb = _nb(REV)
+    nb = _aa_nb()  # Q27
     n, d = _R(nb), _float_digits(nb)
     caught, missed, gaps = [], [], 0
     for m in q06.AA_ROW.finditer(q06._stream(q06._by_id(nb, q06.AA_NEW))):
@@ -641,7 +685,7 @@ def test_a_inv_4_detector_d2_each_gap_pm_0_1_flagged_iff_unreachable():
 def test_a_inv_4_cell_041_text_and_stream_values_on_rev():
     """A-INV-4 (3): p4_text41_violations(REV, BASE) == []; cell-041 содержит «на 1.2 MCSE» и «на 0.8 и 1.9 MCSE»,
     без «на 1.1 MCSE» и «2.0 MCSE»; stream даёт 1.900 (300/0.2/«С порогом», mSPRT) и 1.200 (6000/0.2/«Как есть», GST)."""
-    nb = _nb(REV)
+    nb = _aa_nb()  # Q27
     base = q06._nb(q06.BASE, NB)
     errs = q06.p4_text41_violations(nb, base)
     assert not errs, "\n".join(errs)
@@ -659,7 +703,7 @@ def test_a_inv_4_cell_041_text_and_stream_values_on_rev():
 
 def test_a_inv_4_detector_cell_041_from_a_base_flagged():
     """A-INV-4, детектор: source cell-041 из A_BASE в REV -> p4_text41_violations обязан быть непуст."""
-    nb = _nb(REV)
+    nb = _aa_nb()  # Q27
     mutated = copy.deepcopy(nb)
     q06._by_id(mutated, "cell-041")["source"] = q06._src(q06._by_id(_nb(A_BASE), "cell-041"))
     errs = q06.p4_text41_violations(mutated, q06._nb(q06.BASE, NB))

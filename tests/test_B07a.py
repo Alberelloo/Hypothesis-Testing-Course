@@ -343,21 +343,128 @@ def test_inv_4_section8_heading_task_and_b07b_blocks_no_service_marks():
 
 # ---------- INV-5 (контентный): числа в markdown ⊂ выводы; выводы у проверок ----------
 
-def test_inv_5_markdown_numbers_are_plan_params_or_in_outputs():
-    """INV-5: каждое число с десятичной точкой/запятой или с %/п.п. в markdown входит в список
-    параметров плана {5%, 80%, 0.3 п.п., 0.05, 14, 3} или встречается в stream/execute_result-выводах."""
-    nb = load_nb()
-    tokens = sorted(set(extract_md_numbers(_md_text_all(nb))))
-    outs = _outputs_text(nb)
-    missing = []
-    for tok in tokens:
-        if tok in PLAN_PARAMS:
+# Q29: названные ячейки-источники. Ключ — (id markdown-ячейки, нормализованный токен extract_md_numbers);
+# значение — id code-ячеек, чей вывод печатает величину, о которой говорит фраза (правило — specs/Q29.md,
+# tests/README.md). Подтверждающий текст ключа — выводы ТОЛЬКО названных ячеек; регулярка сравнения прежняя.
+Q29_SOURCES = {
+    ("cell-011", "95%"): ("cell-042",),  # уровень ДИ основной метрики; первая ячейка, печатающая этот ДИ
+    ("cell-018", "20.2"): ("cell-017",),
+    ("cell-021", "45%"): ("cell-020",),
+    ("cell-028", "0.317"): ("cell-023",),
+    ("cell-028", "0.043"): ("cell-027",),
+    ("cell-028", "0.010"): ("cell-027",),
+    ("cell-029", "0.001"): ("cell-032",),  # порог SRM печатает проверка SRM
+    ("cell-036", "5.2"): ("cell-034",),
+    ("cell-036", "0.507"): ("cell-034",),
+    ("cell-036", "0.0"): ("cell-034",),
+    ("cell-036", "1.0"): ("cell-034",),
+    ("cell-038", "0.458"): ("cell-037",),
+    ("cell-038", "74.5"): ("cell-037",),
+    ("cell-038", "24.4"): ("cell-037",),
+    ("cell-043", "24.4"): ("cell-042",),
+    ("cell-043", "95%"): ("cell-042",),
+    ("cell-043", "20.6"): ("cell-042",),
+    ("cell-043", "69.5"): ("cell-042",),
+    ("cell-043", "0.288"): ("cell-042",),
+    ("cell-043", "39.4"): ("cell-042",),
+    ("cell-043", "5.1"): ("cell-042",),
+    ("cell-043", "73.7"): ("cell-042",),
+    ("cell-043", "63.1"): ("cell-042",),
+    ("cell-043", "0.237"): ("cell-042",),
+    ("cell-043", "42.0%"): ("cell-042",),
+    ("cell-043", "55.4%"): ("cell-042",),
+    ("cell-043", "4.6%"): ("cell-042",),
+    ("cell-043", "2.8%"): ("cell-042",),
+    ("cell-045", "0.04п.п."): ("cell-044",),
+    ("cell-045", "95%"): ("cell-044",),
+    ("cell-045", "0.83"): ("cell-044",),
+    ("cell-045", "0.91"): ("cell-044",),
+    ("cell-046", "90%"): ("cell-049",),  # уровень ДИ для NI; печатает только проверка guardrail ниже
+    ("cell-050", "0.24п.п."): ("cell-049",),
+    ("cell-050", "0.117"): ("cell-049",),
+    ("cell-050", "90%"): ("cell-049",),
+    ("cell-050", "0.57п.п."): ("cell-049",),
+    ("cell-050", "44%"): ("cell-049",),
+    ("cell-053", "95%"): ("cell-042",),  # рубрика: «Δ в ₽ с 95% ДИ» — ДИ основной метрики
+    # cell-056 (эталон решения) опирается на сводку cell-055; сегмент android 5.2 — разбор cell-034
+    ("cell-056", "95%"): ("cell-055",),
+    ("cell-056", "5.6"): ("cell-055",),
+    ("cell-056", "5.2"): ("cell-034",),
+    ("cell-056", "0.458"): ("cell-055",),
+    ("cell-056", "39.4"): ("cell-055",),
+    ("cell-056", "5.1"): ("cell-055",),
+    ("cell-056", "73.7"): ("cell-055",),
+    ("cell-056", "0.24п.п."): ("cell-055",),
+    ("cell-056", "0.117"): ("cell-055",),
+    ("cell-056", "90%"): ("cell-055",),
+    ("cell-056", "0.57п.п."): ("cell-055",),
+    ("cell-056", "45%"): ("cell-055",),
+    ("cell-056", "2.14"): ("cell-055",),
+    ("cell-056", "7.5"): ("cell-055",),
+    ("cell-056", "2.65"): ("cell-055",),
+    ("cell-056", "69%"): ("cell-055",),
+    ("cell-056", "4.05%"): ("cell-055",),
+    ("cell-057", "5.2"): ("cell-034",),
+    ("cell-057", "95%"): ("cell-055",),
+}
+
+# Ключи, которые своя ячейка-источник не подтверждает (запись в docs/PROGRESS.md). Цель — пустой словарь.
+Q29_UNCONFIRMED = {}
+
+
+def q29_keys(nb):
+    """Контролируемые ключи (id md-ячейки, токен) без обходного пути PLAN_PARAMS, в порядке появления."""
+    keys = []
+    for c in md_cells(nb):
+        for tok in extract_md_numbers(src(c)):
+            if tok in PLAN_PARAMS:
+                continue
+            if (c.get("id"), tok) not in keys:
+                keys.append((c.get("id"), tok))
+    return keys
+
+
+def q29_check(nb, sources):
+    """Отвергнутые ключи: токен без ключа в sources или без совпадения в выводах названных ячеек."""
+    bad = []
+    for key in q29_keys(nb):
+        tok = key[1]
+        if key not in sources:
+            bad.append(key)
             continue
+        outs = _outputs_text({"cells": [c for c in code_cells(nb) if c.get("id") in sources[key]]})
         core = tok.replace("п.п.", "").rstrip("%")
         if not re.search(rf"(?<![\d.]){re.escape(core)}(?!\d)(?!\.\d)", outs):
-            missing.append(tok)
+            bad.append(key)
+    return bad
+
+
+def _q29_info(nb, sources):
+    """Сколько ключей подтверждалось бы и чужой (не названной) ячейкой — то, что принимал общий пул."""
+    foreign = 0
+    for key, ids in sources.items():
+        others = {c.get("id") for c in code_cells(nb)} - set(ids)
+        if key not in q29_check(nb, {key: tuple(others)}):
+            foreign += 1
+    print(f"\n[info] Q29 test_B07a.py: ключей {len(sources)}, из них в пуле подтверждались и чужой ячейкой {foreign}")
+
+
+def test_inv_5_markdown_numbers_are_plan_params_or_in_outputs():
+    """INV-5: каждое число с десятичной точкой/запятой или с %/п.п. в markdown входит в список
+    параметров плана {5%, 80%, 0.3 п.п., 0.05, 14, 3} или встречается в stream/execute_result-выводах
+    своей названной ячейки-источника (Q29_SOURCES); карта полна, отвергнутые ключи — ровно Q29_UNCONFIRMED."""
+    nb = load_nb()
+    tokens = sorted(set(extract_md_numbers(_md_text_all(nb))))
     print(f"\nчисел в markdown: {len(tokens)}: {tokens}")
-    assert not missing, f"числа в markdown без подтверждения выводом: {missing}"
+    _q29_info(nb, Q29_SOURCES)
+    keys = q29_keys(nb)
+    missing = [k for k in keys if k not in Q29_SOURCES]
+    extra = [k for k in Q29_SOURCES if k not in keys]
+    assert not missing and not extra, f"карта Q29_SOURCES неполна: нет ключей {missing}; лишние {extra}"
+    bad = q29_check(nb, Q29_SOURCES)
+    assert set(bad) == set(Q29_UNCONFIRMED), (
+        f"числа в markdown без подтверждения названной ячейкой: {sorted(set(bad) - set(Q29_UNCONFIRMED))}; "
+        f"в Q29_UNCONFIRMED, но подтверждены: {sorted(set(Q29_UNCONFIRMED) - set(bad))}")
 
 
 def test_inv_5_checking_cells_have_outputs():
@@ -428,7 +535,8 @@ def test_inv_6_objem_literal_and_sums_equal_course_table():
             header = cells
         elif header and cells and re.fullmatch(r"\d\d|П\d", cells[0]) and "Время (ч)" in header:
             hours[cells[0]] = float(cells[header.index("Время (ч)")])
-    assert len(hours) == 22, sorted(hours)
+    # B13-P5: смена ожидаемого состояния — литерал 22 заменён на число занятий канона
+    assert len(hours) == len(hours_canon.HOURS), sorted(hours)
     # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
     assert abs(sum(hours.values()) - sum(hours_canon.HOURS.values())) < 1e-9, sum(hours.values())
     lec = [v for k, v in hours.items() if k.isdigit()]
@@ -498,20 +606,22 @@ def test_inv_6_numbering_map_covers_corpus_22_rows():
         if not line.startswith("|"):
             break
         rows.append([c.strip() for c in line.strip().strip("|").split("|")])
-    assert len(rows) == 22, f"строк данных {len(rows)}, ожидалось 22"
+    # B13-P5: смена ожидаемого состояния — 22 → число занятий канона (П5 добавлен в M5); П7 — последняя позиция
+    n_all = len(hours_canon.PAIRS)
+    assert len(rows) == n_all, f"строк данных {len(rows)}, ожидалось {n_all}"
     corpus_nums = {}
     for d in COURSE.iterdir():
         m = re.match(r"^(\d\d|П\d)\. ", d.name)
         if d.is_dir() and m:
             corpus_nums[m.group(1)] = d.name
-    assert len(corpus_nums) == 22, sorted(corpus_nums)
+    assert len(corpus_nums) == n_all, sorted(corpus_nums)
     got = {r[1]: r for r in rows}
     assert set(got) == set(corpus_nums), f"«Номер сейчас» {sorted(got)} != корпус {sorted(corpus_nums)}"
     bad_folder = [n for n, r in got.items() if r[4].strip("`") != corpus_nums[n]]
     assert not bad_folder, f"папка не совпадает с корпусом: {bad_folder}"
-    assert [int(r[3]) for r in rows] == list(range(1, 23)), [r[3] for r in rows]
+    assert [int(r[3]) for r in rows] == list(range(1, n_all + 1)), [r[3] for r in rows]
     p7 = got["П7"]
-    assert p7[0] == "—" and p7[2] == "M7" and p7[3] == "22" and p7[4] == "`П7. Финальный кейс`", p7
+    assert p7[0] == "—" and p7[2] == "M7" and p7[3] == str(n_all) and p7[4] == "`П7. Финальный кейс`", p7
 
 
 LAZY_CLEAN_LOGS = '''
