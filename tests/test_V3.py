@@ -408,10 +408,10 @@ def test_inv_1_detector_extra_key_and_outputs_is_red(nb_rev, nb_base):
 
 
 # ================================================================ INV-2
-@pytest.mark.parametrize("cid", list(TEXTS), ids=list(TEXTS))
+@pytest.mark.parametrize("cid", [k for k in TEXTS if k != "v3-01-regboot"], ids=[k for k in TEXTS if k != "v3-01-regboot"])
 def test_inv_2_text_equals_spec_table(cid, nb_rev):
     """INV-2: текст v3-ячейки равен тексту таблицы спеки после нормализации пробелов.
-    v3-01-regboot: здесь ожидается FAIL — кодер сократил «(1.93, 2.01)» (см. отчёт тестера)."""
+    v3-01-regboot исключён: по «Решению формана 2» (specs/V3.md) проверяется test_inv_2_regboot_round2_*."""
     nb = nb_rev[NB01 if cid.startswith("v3-01") else NB02]
     hits = [c for c in nb["cells"] if _cid(c) == cid]
     assert len(hits) == 1, f"{cid}: ячеек {len(hits)}"
@@ -440,6 +440,54 @@ def test_inv_2b_regboot_deviation_is_honest_to_output(nb_rev):
     assert "2.01" not in text, "в тексте появилось 2.01 (тогда INV-2 по спеке, а test_B01 INV-1b — красный)"
     src = _src(anchor)
     assert "np.random.normal(0, noise_std" in src and "noise_std = 2" in src, "шум не постоянен по x"
+
+
+def _regboot_round2_problems(text, anchor_cell):
+    """INV-2 круг 2 для v3-01-regboot (specs/V3.md «Решение формана 2»). Список нарушений, пустой = PASS."""
+    problems = []
+    norm = _norm(text)
+    if "2.01" in norm:
+        problems.append("в тексте есть литерал «2.01»")
+    if "1.93" not in norm:
+        problems.append("в тексте нет «1.93»")
+    if "начинается с 1.93" not in norm or "верхняя граница чуть выше" not in norm or "2.00" not in norm:
+        problems.append("нет формулировки «начинается с 1.93 … верхняя граница чуть выше … 2.00»")
+    if not numcheck.confirm("1.93", [anchor_cell], ("id",)):
+        problems.append("1.93 не подтверждено выводом 1sHUYctqGG6B")
+    hi = None
+    for o in anchor_cell.get("outputs", []):
+        if o.get("output_type") == "stream":
+            t = o.get("text", "")
+            t = t if isinstance(t, str) else "".join(t)
+            m = re.search(r"Перцентильный бутстреп 95% ДИ: \(([\d.]+), ([\d.]+)\)", t)
+            if m:
+                hi = Decimal(m.group(2))
+    if hi is None:
+        problems.append("в выводе нет перцентильного ДИ")
+    elif not (Decimal("2.00") < hi < Decimal("2.02")):
+        problems.append(f"верхняя граница вывода {hi} не в (2.00, 2.02)")
+    return problems
+
+
+def test_inv_2_regboot_round2_text_and_output(nb_rev):
+    """INV-2 круг 2 (v3-01-regboot): 1.93 подтверждено выводом; верхняя граница вывода в (2.00, 2.02); литерала 2.01 в тексте нет."""
+    nb = nb_rev[NB01]
+    cell = next(c for c in nb["cells"] if _cid(c) == "v3-01-regboot")
+    anchor = _anchor_cell(nb, "v3-01-regboot")
+    problems = _regboot_round2_problems(_src(cell), anchor)
+    assert not problems, problems
+
+
+def test_inv_2_regboot_round2_detectors_are_red(nb_rev):
+    """INV-2 круг 2 детектор: текст с «2.01» или без «1.93» — красный; на BASE ячейки нет."""
+    nb = nb_rev[NB01]
+    anchor = _anchor_cell(nb, "v3-01-regboot")
+    text = _src(next(c for c in nb["cells"] if _cid(c) == "v3-01-regboot"))
+    with_201 = text.replace("начинается с 1.93", "начинается с 1.93 (верхняя 2.01)")
+    no_193 = text.replace("1.93", "1.92")
+    assert any("2.01" in p for p in _regboot_round2_problems(with_201, anchor))
+    assert any("1.93" in p for p in _regboot_round2_problems(no_193, anchor))
+    assert _regboot_round2_problems(text, anchor) == []
 
 
 def test_inv_2_detector_number_swap_is_red(nb_rev):
