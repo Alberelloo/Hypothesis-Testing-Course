@@ -240,6 +240,33 @@ def _nb(rev):
     return json.loads(_git("show", f"{rev}:{NB}"))
 
 
+# Q21: поздние правки П4 после Q05 (прецедент Q17/B22, ADR 0028). Ячейка -> задача поздней правки.
+# Спека: specs/Q21.md. Сравнение с A_BASE для таких ячеек заменяется сравнением с версией коммита задачи.
+LATER_EDITS = {"cell-087": "Q21"}  # Q21
+LATER_FROM = os.environ.get("Q05_LATER_FROM", "HEAD")  # Q21
+
+
+def _is_ancestor(a, b):  # Q21
+    return subprocess.run(["git", "merge-base", "--is-ancestor", a, b], cwd=str(ROOT),
+                          stdin=subprocess.DEVNULL, capture_output=True).returncode == 0
+
+
+def _later_cells(rev):  # Q21
+    """{cid: (task, ячейка)}: для каждой записи LATER_EDITS — последний коммит, достижимый из LATER_FROM, с темой
+    «<task>:», меняющий NB; применяется, только если он — предок rev или равен ему."""
+    out = {}
+    for cid, task in LATER_EDITS.items():
+        found = None
+        for ln in _git("log", LATER_FROM, "--format=%H%x09%s", "--", NB).splitlines():
+            h, subj = ln.split("\t", 1)
+            if subj.startswith(f"{task}:"):
+                found = h
+                break
+        if found is not None and _is_ancestor(rev, found):
+            out[cid] = (task, q06._by_id(_nb(found), cid))
+    return out
+
+
 # ---------------------------------------------------------------- INV-1 (тело): точные пины
 
 def test_inv_1_requirements_are_exact_pins():
@@ -450,7 +477,7 @@ def test_inv_4_detector_removed_xxhash_fails():
 
 # ---------------------------------------------------------------- A-INV-3: границы правки П4
 
-def nb_boundary_violations(base, rev):
+def nb_boundary_violations(base, rev, later=None):
     """A-INV-3: одинаковые id в том же порядке; metadata/nbformat равны; все ячейки равны как dict, кроме
     q06-p4-aa-mcse (различается только outputs) и cell-041 (различается только source); source code-ячеек равен."""
     errs = []
@@ -465,10 +492,16 @@ def nb_boundary_violations(base, rev):
             errs.append(f"верхнеуровневое {k} различается")
     rb = {c.get("id"): c for c in base["cells"]}
     rr = {c.get("id"): c for c in rev["cells"]}
+    later = later or {}  # Q21
     for cid in ids_b:
         if cid not in rr:
             continue
         cb, cr = rb[cid], rr[cid]
+        if cid in later:  # Q21: ячейка поздней правки сравнивается с версией коммита задачи, не с A_BASE
+            task, lc = later[cid]
+            if cr != lc:
+                errs.append(f"{cid}: ≠ версии поздней правки {task}")
+            continue
         diff = sorted(k for k in set(cb) | set(cr) if cb.get(k) != cr.get(k))
         if cid == q06.AA_NEW:
             if diff != ["outputs"]:
@@ -485,7 +518,7 @@ def nb_boundary_violations(base, rev):
 
 def test_a_inv_3_notebook_changes_only_aa_outputs_and_cell_041_source():
     """A-INV-3: П4 на A_BASE и REV различается только выводом q06-p4-aa-mcse и source cell-041."""
-    errs = nb_boundary_violations(_nb(A_BASE), _nb(REV))
+    errs = nb_boundary_violations(_nb(A_BASE), _nb(REV), later=_later_cells(REV))
     print(f"\nA_BASE={A_BASE[:9]} REV={REV[:9]}; нарушения границ: {errs}")
     assert not errs, "\n".join(errs)
 
