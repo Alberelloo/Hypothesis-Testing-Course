@@ -272,3 +272,20 @@ def notebook_source(path):
 - История правок: Q11 (T4) — `test_B10d2.py::unsupported_numbers` проверяла `m.group(0) not in support` (подстрока текста). Теперь `support` — список code-ячеек 16, `numcheck.unconfirmed`; самопроверка берёт число через `numcheck.output_numbers`. Имя теста `…are_substrings_of_16_outputs` не менялось (неточно, переименование ожидает решения формана). Ожидание не ослаблено.
 - История правок: Q28 — тест переименован в `test_B10d2.py::test_inv_5a_numbers_confirmed_by_16_outputs`; тело не менялось, докстринг описывает сверку по значению.
 - История правок: Q11 (T5) — `test_B11.py::unsupported_numbers` проверяла `m.group(0) not in support`. Теперь `support` — список ячеек `B11_CODE` на REV, `numcheck.unconfirmed`; `ALLOWED_NUMBERS` — строковым равенством до сверки; самопроверка `test_inv_5a_detector_selfcheck` сохранила три утверждения. Ожидание не ослаблено.
+
+## Таймауты вложенных полных прогонов (Q30)
+
+Вложенный полный быстрый набор — вызов с `"not slow"` и путём `tests`/`tests/`. Правило запаса (к длительности):
+`T_meas` = 2644 с (замер Q1, `fe2c559`); `T_ref = ceil(T_meas * 1.2)` = 3173 с (прогноз +20% на Q2, П5, П6);
+`(timeout - T_ref) / T_ref >= 0.40`, то есть `timeout >= ceil(1.4 * T_ref)` = 4443 с. 5400 с: 104% к 2644 (51% как доля таймаута),
+70% к 3173 (41% как доля таймаута). При новом замере константы пересчитываются задачей, делающей замер.
+
+| Тест | slow | Таймаут |
+|---|---|---|
+| `test_B17c::test_inv_6_slow_full_not_slow_suite_green_without_this_file` | да | 5400 |
+| `test_Q17::test_inv_5_not_slow_suite_has_no_named_reds` | да | 5400 |
+| `test_Q11::test_inv_5_full_non_slow_suite_exit_zero` | да | 5400 (Q30, было 3600) |
+| `test_Q12::test_inv_5_full_not_slow_suite_green` | да | 5400 (Q30, было 3600) |
+| `test_B17site::test_inv_5_not_slow_suite_green` | да | нет |
+| `test_Q13::test_inv_7_suite_not_slow_no_failures_on_head` | да | нет |
+| `test_B12bank::test_inv_6_nested_not_slow_suite_without_this_file_exit_0` | да (Q30, метка добавлена) | нет |

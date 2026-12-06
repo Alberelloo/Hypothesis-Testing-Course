@@ -335,7 +335,7 @@ def test_inv_5_full_non_slow_suite_exit_zero():
     """INV-5: `pytest -m "not slow" -q tests/` с stdin=DEVNULL → код 0, в выводе «N passed».
     Помечен slow: запускает весь не-slow набор (прогон формана; тестер его не делает)."""
     r = subprocess.run([sys.executable, "-m", "pytest", "-m", "not slow", "-q", "tests/"], cwd=ROOT,
-                       stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=3600)
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=5400)
     print("\n" + "\n".join(r.stdout.splitlines()[-5:]))
     assert r.returncode == 0, f"код {r.returncode}: {r.stdout[-2000:]}"
     assert re.search(r"\d+ passed", r.stdout), "в выводе нет «passed»"
