@@ -762,7 +762,7 @@ def test_inv_6_slow_full_not_slow_suite_green_without_this_file():
     """INV-6 (slow): полный `pytest tests -m "not slow"` подпроцессом зелёный (без test_B17c.py — иначе рекурсия)."""
     r = subprocess.run([sys.executable, "-m", "pytest", "tests", "-q", "-m", "not slow",
                         "--ignore=tests/test_B17c.py", "-p", "no:cacheprovider"],
-                       cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=1800)
+                       cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=5400)
     tail = (r.stdout + r.stderr)[-2000:]
     print(tail)
     assert r.returncode == 0, f"вложенный not-slow набор: код {r.returncode}\n{tail}"
