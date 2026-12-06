@@ -14,7 +14,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 C1 = ROOT / "1. Дизайн и анализ экспериментов"
-C2 = ROOT / "2. Causal Inference"
 LESSON_RE = re.compile(r"^(\d{2}|П\d+)\. ")
 OLD = r"(?:1\.0[1-8]|2\.0[1-9]|2\.1[01]|3\.0[12])"
 GH_TREE = "https://github.com/Alberelloo/Hypothesis-Testing-Course/tree/main/"
@@ -34,7 +33,6 @@ def _prefix(d):
 
 lessons = [d for d in _subdirs(C1) if LESSON_RE.match(d.name)]
 C1_PREFIXES = {_prefix(d) for d in lessons}
-C2_PREFIXES = {_prefix(d) for d in _subdirs(C2) if LESSON_RE.match(d.name)}
 
 
 def lesson_of(path):
@@ -388,10 +386,6 @@ def test_inv_5_course1_refs(path, kind):
     for m in REF.finditer(text):
         window = text[max(0, m.start() - 20):m.start()]
         if COURSE2_PRE.search(window):
-            nums = [g for g in (m.group(2), m.group(3)) if g]
-            for g in nums:
-                if g not in C2_PREFIXES:
-                    problems.append(f"ссылка на Курс II {g!r} нет в C2: {m.group(0)!r}")
             continue
         n += 1
         for g in (m.group(2), m.group(3)):
@@ -417,24 +411,14 @@ def test_inv_5_seminar_refs(path, kind):
 
 
 @pytest.mark.parametrize("path,kind", CORPUS, ids=CORPUS_IDS)
-def test_inv_5_course2_refs(path, kind):
-    """INV-5 (Курс II, D4): «Курс II … занятие NN» — NN существует в C2."""
+def test_inv_5_course2_no_path_links(path, kind):
+    """INV-5 (после выделения Курса II): материалы курса не ссылаются на удалённую папку
+    «2. Causal Inference» путём — только текстом «Курс II, занятие NN»."""
     text = md_corpus_text(path, kind)
-    problems = []
-    hits = 0
-    for m in COURSE2_REF.finditer(text):
-        tail = text[m.end():m.end() + 40]
-        nm = COURSE2_NUM.search(tail)
-        if not nm:
-            continue
-        hits += 1
-        for g in (nm.group(1), nm.group(2)):
-            if g and g not in C2_PREFIXES:
-                problems.append(f"Курс II, занятие {g} нет в C2: {m.group(0)!r}{tail[:nm.end()]!r}")
-    if hits:
-        print(f"[info] {path.relative_to(C1)}: мест «Курс II … занятие NN» = {hits}")
-    assert not problems, "\n".join(problems)
-
+    assert "2. Causal Inference" not in text, (
+        f"{path.relative_to(C1)}: ссылка на удалённую папку Курса II; "
+        "нужна текстовая ссылка «Курс II, занятие NN»"
+    )
 
 def test_inv_5_course2_refs_count_info():
     """INV-5 (информация): число мест «Курс II … занятие NN» по всему корпусу (ожидание 5)."""

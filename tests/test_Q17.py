@@ -206,10 +206,16 @@ def test_inv_7_boundaries():
         files |= _files_of(sha)
     bad = sorted(f for f in files if f not in ALLOWED and not any(r.match(f) for r in ALLOWED_RE))
     assert not bad, bad
-    frozen = ["tests/hours_canon.py", "PLAN.md", "README.md",
+    frozen = ["tests/hours_canon.py",
               f"{C1}/02. Введение в тестирование гипотез и дизайн AB/README.md", README06]
     for path in frozen:
         assert _git("show", f"{REV}:{path}") == _git("show", f"{Q17_BASE}:{path}"), path
+    # ADR 0029 (B31) намеренно изменил PLAN.md и README.md: Курс II вынесен
+    # в отдельный репозиторий. Для этих двух файлов базовая точка — коммит B31.
+    split = _commits("B31:")
+    assert split, "нет коммита B31: (ADR 0029)"
+    for path in ("PLAN.md", "README.md"):
+        assert _git("show", f"{REV}:{path}") == _git("show", f"{split[0]}:{path}"), path
     names = _git("ls-tree", "-r", "--name-only", REV).splitlines()
     core = [n for n in names if n.endswith(".ipynb") and re.match(
         rf"^{re.escape(C1)}/(03\.|07\.|12\.|15\.|П[1-4]\.)", n)]

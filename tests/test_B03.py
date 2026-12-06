@@ -633,9 +633,11 @@ def test_inv_7_changed_files_within_scope():
            and not any(p.match(f) for p in accounting)]
     assert not bad, f"изменены неразрешённые файлы: {sorted(bad)}"
 
-    # PLAN.md: изменения только в разделе Курса I, раздел Курса II не тронут
+    # PLAN.md: изменения только в разделе Курса I, раздел Курса II не тронут.
+    # Проверка историческая — по самому коммиту B03: ADR 0029 позже вынес Курс II
+    # в отдельный репозиторий, и текущий PLAN.md намеренно изменился.
     plan_old = _git("show", f"{B03_PARENT}:PLAN.md").decode("utf-8")
-    plan_new = read_text(PLAN)
+    plan_new = _git("show", f"{B03_COMMIT}:PLAN.md").decode("utf-8")
 
     def course2(t):
         i = t.find("\n# Курс II")
