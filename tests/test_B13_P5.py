@@ -569,3 +569,154 @@ def test_adr_0004_revision_and_m5_order():
     planned = [ln for ln in lines[start:end] if ln.startswith("- ")]
     assert any(ln.startswith("- П6 — в M6") for ln in planned), planned
     assert not any(ln.startswith("- П5") for ln in planned), planned
+
+
+# ================================================================ Круг 2 (ревьюер B13-P5, D1–D2; коммит 0bf2947)
+# D1: предел MDE при удлинении и «MDE сейчас» для одного метода (OLS по заказам) — одна формула семейства DE_unequal
+#     (поправка 1 + CV²). Подмена предела на предел для равных размеров (1.62) — красный.
+# D2: план «До данных» и эталон относятся к основному методу — t-тесту по средним дарксторов; числа 56 и 1.67 — по значению.
+D1_OLS_OUT = re.compile(r"OLS по заказам: MDE при 20 дарксторах на группу ([\d.]+) мин; "
+                        r"предел при удлинении \(тот же CV\) ([\d.]+) мин")
+D1_AGG_OUT = re.compile(r"t-тест по средним дарксторов \(основной\): дарксторов на группу для MDE 1 мин (\d+); "
+                        r"MDE при 20 на группу ([\d.]+) мин; предел при удлинении ([\d.]+) мин")
+D1_OLS_TXT = re.compile(r"среднего по заказам упирается в предел ([\d.]+) мин")
+D1_AGG_TXT = re.compile(r"теста по средним — в ([\d.]+) мин")
+D2_NEED_TXT = re.compile(r"нужно около (\d+) дарксторов на группу")
+D2_MDE_TXT = re.compile(r"только ускорение от ([\d.]+) мин")
+
+
+def _cell_text(cells, cid):
+    for c in cells:
+        if c.get("id") == cid:
+            return _src(c)
+    raise AssertionError(f"нет ячейки {cid}")
+
+
+def _stream_of(cells, cid):
+    for c in cells:
+        if c.get("id") == cid:
+            return "".join("".join(o["text"]) if isinstance(o["text"], list) else o["text"]
+                           for o in c.get("outputs", []) if o.get("output_type") == "stream")
+    raise AssertionError(f"нет ячейки {cid}")
+
+
+def _rec_mde():
+    """Пересчёт из data/orders.csv и truth.csv: σ (ddof=1, как в ячейке), CV (ddof=0), ρ = 0.05, z для α = 0.05, мощность 0.8."""
+    O = pd.read_csv(DATA / "orders.csv")
+    sizes = O.groupby("store_id").size().astype(float)
+    m = sizes.mean()
+    cv = sizes.std(ddof=0) / m
+    sigma = O["delivery_min"].std()
+    rho = ICC
+    z = stats.norm.ppf(1 - ALPHA / 2) + stats.norm.ppf(0.8)
+    de_un = 1 + ((1 + cv ** 2) * m - 1) * rho
+    var_store = sigma ** 2 * (rho + (1 - rho) * (1 / sizes).mean())  # дисперсия среднего даркстора
+    return {
+        "ols_now": z * math.sqrt(2 * sigma ** 2 * de_un / (20 * m)),        # OLS по заказам, 20 на группу
+        "ols_lim": z * math.sqrt(2 * sigma ** 2 * rho * (1 + cv ** 2) / 20),  # тот же метод, предел при удлинении
+        "eq_lim": z * math.sqrt(2 * sigma ** 2 * rho / 20),                  # предел для РАВНЫХ размеров (неверен для OLS)
+        "agg_now": z * math.sqrt(2 * var_store / 20),                        # t по средним дарксторов, 20 на группу
+        "agg_lim": z * math.sqrt(2 * sigma ** 2 * rho / 20),                 # предел t по средним при удлинении
+        "need_agg": math.ceil(z ** 2 * 2 * var_store / 1.0 ** 2),            # дарксторов на группу для MDE 1 мин
+    }
+
+
+def _d1_problems(cells):
+    """Список расхождений D1 между выводом cell-036, текстом cell-037 и пересчётом. Пусто — всё сходится."""
+    probs = []
+    out = _stream_of(cells, "cell-036")
+    txt = _cell_text(cells, "cell-037")
+    rec = _rec_mde()
+    m_o, m_a = D1_OLS_OUT.search(out), D1_AGG_OUT.search(out)
+    if not m_o or not m_a:
+        return ["в выводе cell-036 нет строк OLS (MDE сейчас + предел с (1+CV²)) или агрегата"]
+    tol = 0.005 + 1e-9
+    if abs(float(m_o.group(1)) - rec["ols_now"]) > tol:
+        probs.append(f"OLS MDE сейчас: вывод {m_o.group(1)}, пересчёт {rec['ols_now']:.4f}")
+    if abs(float(m_o.group(2)) - rec["ols_lim"]) > tol:
+        probs.append(f"OLS предел при удлинении: вывод {m_o.group(2)}, пересчёт (1+CV²) {rec['ols_lim']:.4f}")
+    if abs(float(m_o.group(2)) - rec["eq_lim"]) <= tol:
+        probs.append("OLS предел совпал с пределом для равных размеров (без (1+CV²))")
+    if abs(float(m_a.group(2)) - rec["agg_now"]) > tol:
+        probs.append(f"агрегат MDE сейчас: вывод {m_a.group(2)}, пересчёт {rec['agg_now']:.4f}")
+    if abs(float(m_a.group(3)) - rec["agg_lim"]) > tol:
+        probs.append(f"агрегат предел: вывод {m_a.group(3)}, пересчёт {rec['agg_lim']:.4f}")
+    t_o, t_a = D1_OLS_TXT.search(txt), D1_AGG_TXT.search(txt)
+    if not t_o or abs(float(t_o.group(1)) - rec["ols_lim"]) > tol:
+        probs.append(f"текст cell-037, предел OLS: {t_o.group(1) if t_o else None}, должен быть {rec['ols_lim']:.2f} (1+CV²)")
+    if not t_a or abs(float(t_a.group(1)) - rec["agg_lim"]) > tol:
+        probs.append(f"текст cell-037, предел агрегата: {t_a.group(1) if t_a else None}, должен быть {rec['agg_lim']:.2f}")
+    return probs
+
+
+def _d2_problems(cells):
+    """Список расхождений D2: «План до данных» (cell-001) и эталон (cell-043) — про t-тест по средним дарксторов."""
+    probs = []
+    plan = next((p for p in _cell_text(cells, "cell-001").split("\n\n") if p.startswith("**План до данных.**")), "")
+    if "t-тест по средним дарксторов" not in plan:
+        probs.append("«План до данных» не называет t-тест по средним дарксторов основным методом")
+    out = _stream_of(cells, "cell-036")
+    m_a = D1_AGG_OUT.search(out)
+    rec = _rec_mde()
+    tol = 0.005 + 1e-9
+    if not m_a:
+        probs.append("в выводе cell-036 нет строки t-теста по средним")
+    else:
+        if int(m_a.group(1)) != rec["need_agg"]:
+            probs.append(f"дарксторов на группу для t по средним: вывод {m_a.group(1)}, пересчёт {rec['need_agg']}")
+        if abs(float(m_a.group(2)) - rec["agg_now"]) > tol:
+            probs.append(f"MDE t по средним при 20 на группу: вывод {m_a.group(2)}, пересчёт {rec['agg_now']:.4f}")
+    eth = _cell_text(cells, "cell-043")
+    mn, mm = D2_NEED_TXT.search(eth), D2_MDE_TXT.search(eth)
+    if not mn or not mm:
+        probs.append("в эталоне нет фраз «только ускорение от X мин» и «нужно около N дарксторов на группу»")
+    else:
+        if int(mn.group(1)) != rec["need_agg"]:
+            probs.append(f"эталон: около {mn.group(1)} дарксторов, пересчёт {rec['need_agg']}")
+        if abs(float(mm.group(1)) - rec["agg_now"]) > tol:
+            probs.append(f"эталон: MDE {mm.group(1)}, пересчёт {rec['agg_now']:.4f}")
+    return probs
+
+
+def _mutated(cells, cid, old, new):
+    """Копия ячеек с заменой old -> new в ячейке cid (для детекторов)."""
+    import copy
+    cs = copy.deepcopy(cells)
+    for c in cs:
+        if c.get("id") == cid:
+            s = _src(c)
+            assert old in s, (cid, old)
+            c["source"] = s.replace(old, new, 1)
+    return cs
+
+
+def test_inv_5_d1_mde_limit_and_now_same_formula_family():
+    """D1 (ревьюер): OLS по заказам — «MDE сейчас» 1.93 и предел при удлинении 1.90 одной формулой (с (1+CV²));
+    агрегат — 1.67 и 1.62; текст cell-037 называет те же пределы. Пересчёт из orders.csv и truth.csv."""
+    cells = _cells()
+    assert _d1_problems(cells) == []
+
+
+def test_inv_5_d1_detector_equal_size_limit_is_red():
+    """Детектор D1: подмена предела OLS на предел для равных размеров (1.62) в тексте cell-037 — красный."""
+    cells = _cells()
+    rec = _rec_mde()
+    mut = _mutated(cells, "cell-037", "упирается в предел %.2f мин" % rec["ols_lim"],
+                   "упирается в предел %.2f мин" % rec["eq_lim"])
+    assert _d1_problems(mut), "детектор D1 не покраснел на подмене 1.90 → предел для равных размеров"
+
+
+def test_inv_5_d2_plan_is_agg_method_values_by_value():
+    """D2 (ревьюер): «План до данных» относится к t-тесту по средним дарксторов; 56 дарксторов на группу и MDE 1.67 —
+    по значению из вывода cell-036 (пересчёт из данных); эталон «нужно около 56 ... от 1.67 мин» сходится."""
+    assert _d2_problems(_cells()) == []
+
+
+def test_inv_5_d2_detector_mutants_are_red():
+    """Детекторы D2: план, назвавший OLS основным методом, и эталон с 75 вместо 56 — красные."""
+    cells = _cells()
+    m1 = _mutated(cells, "cell-001", "t-тест по средним дарксторов: он оценивает",
+                  "OLS по заказам: он оценивает")
+    assert _d2_problems(m1), "детектор D2 не покраснел на плане с OLS основным методом"
+    m2 = _mutated(cells, "cell-043", "нужно около 56 дарксторов", "нужно около 75 дарксторов")
+    assert _d2_problems(m2), "детектор D2 не покраснел на эталоне с 75 вместо 56"
