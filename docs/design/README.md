@@ -1,0 +1,38 @@
+# Дизайн AI-перестройки Курса I — указатель
+
+> Ветка `feat/ai-redesign` (от `autonomous-merged` @ `d74dd70`, 2026-12-07). **Этап: только документы и план;
+> реализацию AI не начинать** — заказчик сначала проверяет контент курса (`REVIEW.md`). Материалы курса в этой ветке
+> не меняются.
+
+## Рабочие документы (актуальные)
+
+| Документ | Что это | Статус |
+|---|---|---|
+| [`../decisions/0033-ai-redesign.md`](../decisions/0033-ai-redesign.md) | ADR: решения по P1, P2, T1, T3, P4, отвергнутое, инварианты, приёмка, открытые вопросы | в работе |
+| [`stack.md`](stack.md) | Варианты стека (≥ 3), ограничения, рекомендация | в работе |
+| [`cases.md`](cases.md) | Сценарии: студент, преподаватель, CI/грейдер, сдача, разбор, спорная оценка | в работе |
+| [`implementation.md`](implementation.md) | Архитектура, модули, интерфейсы, интеграция с репозиторием | в работе |
+| [`roadmap.md`](roadmap.md) | Фазы, зависимости, оценки (пара = 1.5 ч) | в работе |
+| [`backlog-ai.md`](backlog-ai.md) | Бэклог AI-трека (ссылка из `IMPROVEMENT-BACKLOG.md`) | в работе |
+| [`REVIEW.md`](REVIEW.md) | Чек-лист заказчику: проверка контента до реализации | в работе |
+| [`vkr-fit.md`](vkr-fit.md) | Соответствие критериям ВКР (трек Education) | в работе |
+| [`external-references.md`](external-references.md) | Разбор Designed to Scale и LearnHarness | в работе |
+
+## Архив (перенесено из-вне git 2026-12-07, текст без правок)
+
+| Документ | Дата | Статус |
+|---|---|---|
+| [`archive/ai-concept-final.md`](archive/ai-concept-final.md) | 2026-12-02 | итоговая согласованная концепция → ADR 0033 |
+| [`archive/stack-decision.md`](archive/stack-decision.md) | 2026-12-01 | анализ стека → `stack.md` |
+| [`archive/ai-concept.md`](archive/ai-concept.md) | 2026-12-01 | первый вариант, заменён финальным |
+| [`archive/radical-ideas.md`](archive/radical-ideas.md) | 2026-12-01 | сырые идеи, не решения |
+| [`archive/handoff-v1.md`](archive/handoff-v1.md) | 2026-12-01 | передача контекста (историческая) |
+| [`archive/modernization.md`](archive/modernization.md) | 2026-11-26 | аудит модернизации (сводный) |
+| [`archive/modernize-ai.md`](archive/modernize-ai.md) | 2026-11-26 | аудит: AI-компоненты |
+| [`archive/modernize-pedagogy.md`](archive/modernize-pedagogy.md) | 2026-11-26 | аудит: педагогика |
+
+Задания заказчика: [`mandates/MANDATE-AI.md`](mandates/MANDATE-AI.md), [`mandates/MANDATE-VKR.md`](mandates/MANDATE-VKR.md),
+[`mandates/MANDATE-EXT.md`](mandates/MANDATE-EXT.md), критерии ВКР [`mandates/vkr-criteria.md`](mandates/vkr-criteria.md).
+
+Аудит курса: [`../../reviews/course-1-audit/CONSOLIDATED.md`](../../reviews/course-1-audit/CONSOLIDATED.md).
+Оригиналы вне репозитория (`/root/course-design/`, `/root/course-review/reports/`) не удалены.
