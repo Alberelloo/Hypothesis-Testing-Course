@@ -668,6 +668,8 @@ def test_inv_6_execution_matches_rev(tmp_path):
                         res.append((mime, t))
         return res
 
+    base_by_id = {c.get("id"): c for c in _nb(BASE)["cells"]}
+    skipped = []
     checked = 0
     for idx, (rc, ec) in enumerate(zip(nb["cells"], executed.cells)):
         if rc["cell_type"] != "code":
@@ -677,11 +679,18 @@ def test_inv_6_execution_matches_rev(tmp_path):
         if ec.get("id") != cid:
             mism.append(f"{idx}: id {ec.get('id')} != {cid}")
             continue
+        # Исключение виджетов (ревью V7, круг 2): пусто на REV и на BASE по id, в исходнике interact(/interactive(.
+        src = _src(rc)
+        if (not rc.get("outputs") and not base_by_id.get(cid, {}).get("outputs")
+                and ("interact(" in src or "interactive(" in src)):
+            skipped.append(cid)
+            continue
         fig_ok = cid in d_ids
         a, b = texts(rc, fig_ok), texts(ec, fig_ok)
         if a != b:
             mism.append(f"{idx} {cid}: REV {a[:2]!r} != прогон {b[:2]!r}")
-    print(f"INV-6: code-ячеек {checked}, расхождений {len(mism)}")
+    print(f"INV-6: code-ячеек {checked}, пропущено виджетов {sorted(skipped)}, расхождений {len(mism)}")
     for m in mism:
         print("  ", m)
+    assert sorted(skipped) == ["gen069", "gen105"], f"пропущены не те ячейки: {sorted(skipped)}"
     assert mism == []
