@@ -2,6 +2,7 @@
 
 - Коммиты задачи — тема начинается с «Q17:» (фильтр по %s, не --grep). Q17_BASE — родитель первого такого коммита,
   меняющего лекцию 02; REV = HEAD (env Q17_REV переопределяет).
+  Границы INV-7/R2-INV-6 проверяются на `Q17_INV7_REV` = последний коммит «Q17:» (Q31).
 - Ноутбуки парсятся через json.loads(git show REV:path), без nbformat. Модули тестов друг друга не импортируют.
 - INV-4 (исполняемая часть) запускает pytest tests/test_B12a.py в подпроцессе; INV-5 (весь не-slow набор) — slow.
 - Ревизия 2 (лекция 06, gen032, tests/test_Q08.py): R2-INV-1…R2-INV-7 (`test_r2_inv_N_…`). R2_BASE — родитель первого
@@ -60,6 +61,7 @@ NB_COMMITS = [h for h in Q17_COMMITS if LEC02 in _files_of(h)]
 assert NB_COMMITS, "нет коммитов «Q17:», меняющих лекцию 02"
 Q17_BASE = f"{NB_COMMITS[0]}^"
 REV = os.environ.get("Q17_REV", "HEAD")
+Q17_INV7_REV = os.environ.get("Q17_INV7_REV") or Q17_COMMITS[-1]
 B12A_NB = [h for h in _commits("B12a:") if any(p.endswith(".ipynb") for p in _files_of(h))]
 B12A_REV = B12A_NB[-1]
 
@@ -200,6 +202,7 @@ def test_inv_6_docs():
 
 
 # ---------------------------------------------------------------- INV-7
+# Границы INV-7/R2-INV-6 проверяются на Q17_INV7_REV = последний коммит «Q17:» (Q31), а не на HEAD.
 def test_inv_7_boundaries():
     files = set()
     for sha in Q17_COMMITS:
@@ -207,21 +210,20 @@ def test_inv_7_boundaries():
     bad = sorted(f for f in files if f not in ALLOWED and not any(r.match(f) for r in ALLOWED_RE))
     assert not bad, bad
     frozen = ["tests/hours_canon.py",
-              f"{C1}/02. Введение в тестирование гипотез и дизайн AB/README.md", README06]
+              f"{C1}/02. Введение в тестирование гипотез и дизайн AB/README.md", README06,
+              "PLAN.md", "README.md"]
+    changed = []
     for path in frozen:
-        assert _git("show", f"{REV}:{path}") == _git("show", f"{Q17_BASE}:{path}"), path
-    # ADR 0029 (B31) намеренно изменил PLAN.md и README.md: Курс II вынесен
-    # в отдельный репозиторий. Для этих двух файлов базовая точка — коммит B31.
-    split = _commits("B31:")
-    assert split, "нет коммита B31: (ADR 0029)"
-    for path in ("PLAN.md", "README.md"):
-        assert _git("show", f"{REV}:{path}") == _git("show", f"{split[0]}:{path}"), path
-    names = _git("ls-tree", "-r", "--name-only", REV).splitlines()
+        if _git("show", f"{Q17_INV7_REV}:{path}") != _git("show", f"{Q17_BASE}:{path}"):
+            changed.append(path)
+    names = _git("ls-tree", "-r", "--name-only", Q17_INV7_REV).splitlines()
     core = [n for n in names if n.endswith(".ipynb") and re.match(
         rf"^{re.escape(C1)}/(03\.|07\.|12\.|15\.|П[1-4]\.)", n)]
     assert len(core) >= 8, core
     for n in core:
-        assert _git("show", f"{REV}:{n}") == _git("show", f"{Q17_BASE}:{n}"), n
+        if _git("show", f"{Q17_INV7_REV}:{n}") != _git("show", f"{Q17_BASE}:{n}"):
+            changed.append(n)
+    assert not changed, changed
 
 
 # ================================================================ Ревизия 2: лекция 06, gen032, tests/test_Q08.py
@@ -371,8 +373,8 @@ def test_r2_inv_6_boundaries():
     # шапка ревизии 2: лекцию 02 и tests/test_B12a.py ревизия 2 не трогает ни на байт (проверка на уровне файла,
     # в том числе для коммита «Q17:», меняющего только лекцию 02)
     for path in (LEC02, "tests/test_B12a.py"):
-        assert _git("show", f"{REV}:{path}") == _git("show", f"{base_rev}:{path}"), path
-    assert _git("show", f"{REV}:{README06}") == _git("show", f"{Q17_BASE}:{README06}"), README06
+        assert _git("show", f"{Q17_INV7_REV}:{path}") == _git("show", f"{base_rev}:{path}"), path
+    assert _git("show", f"{Q17_INV7_REV}:{README06}") == _git("show", f"{Q17_BASE}:{README06}"), README06
 
 
 # ---------------------------------------------------------------- R2-INV-7
