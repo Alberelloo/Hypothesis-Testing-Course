@@ -50,6 +50,9 @@ SUF_RX = re.compile(r"\s\(рисунок \d+ из \d+\)$")
 SUF_CAP = re.compile(r" \(рисунок (\d+) из (\d+)\)$")
 CYR_NOT = re.compile(r"[^а-яё]")
 FORBID = ("$", "\\", "**", "`", "](", "<", ">", "\n")
+DELIM = re.compile(r"\s*([-_*])\1{2,}\s*")  # Ревизия 2, п. 1: абзац из одного разделителя непригоден
+LETTERS = re.compile(r"[A-Za-zА-Яа-яЁё]")  # Ревизия 2, п. 4 и INV-3: буквы для проверки «не менее 3»
+MIN_LETTERS = 3
 
 
 # ---------------------------------------------------------------- загрузка модуля и git
@@ -199,7 +202,7 @@ def para_rule(cells, i):
         if s == "" or s.startswith("<details"):
             continue
         para = re.split(r"\n\s*\n", s, maxsplit=1)[0]
-        return (not para.startswith(SKIP_PREFIX)), para, j
+        return (not para.startswith(SKIP_PREFIX) and not DELIM.fullmatch(para)), para, j
     return False, None, None
 
 
@@ -216,6 +219,11 @@ def nearest_heading(cells, i):
 
 def cyr(s):
     return CYR_NOT.sub("", s.lower())
+
+
+def para_for_match(para):
+    """Абзац в той форме, в которой его видит clean_text (Ревизия 2, п. 3): теги снимаются, > и < словами."""
+    return re.sub(r"<[^>]*>", "", para).replace(">", "больше").replace("<", "меньше")
 
 
 def alt_format_problems(a):
@@ -265,18 +273,22 @@ def inv3_problems(figure_alts, cells):
             elif m:
                 probs.append(f"ячейка {i}: лишний суффикс в {a!r}")
             core = SUF_CAP.sub("", a)
-            if ok and not core.startswith("Рисунок: "):
-                cc, cp = cyr(core), cyr(para)
-                # литера INV-3: кириллица проверяется, только если она в core; без кириллицы проверка пуста
-                # (такие alt выводятся как наблюдение в test_inv_3_alt_source_on_corpus, см. отчёт)
+            prefixed = core.startswith("Рисунок: ")
+            body = core[len("Рисунок: "):] if prefixed else core
+            if len(LETTERS.findall(body)) < MIN_LETTERS:
+                probs.append(f"ячейка {i}: в alt меньше {MIN_LETTERS} букв: {a!r}")
+            if ok and not prefixed:
+                cc, cp = cyr(core), cyr(para_for_match(para))
+                # Литера INV-3: кириллица сверяется, если она в core (без кириллицы сверка пуста;
+                # жёсткий минимум букв выше)
                 if cc and cc not in cp:
                     probs.append(f"ячейка {i}: кириллица alt {cc!r} не подстрока абзаца")
             else:
-                if not core.startswith("Рисунок: "):
+                if not prefixed:
                     probs.append(f"ячейка {i}: ожидался заголовок («Рисунок: »), alt={a!r}")
                 elif head is None:
                     probs.append(f"ячейка {i}: нет заголовка выше")
-                elif cyr(core[len("Рисунок: "):]) != cyr(head):
+                elif cyr(body) != cyr(head):
                     probs.append(f"ячейка {i}: кириллица хвоста {core!r} != заголовок {head!r}")
     return probs
 
@@ -399,6 +411,16 @@ def _mutant(tmp_path, old, new, name):
     assert src.count(old) == 1, f"подстановка для мутанта не уникальна/не найдена: {old!r}"
     p = tmp_path / f"{name}.py"
     p.write_text(src.replace(old, new), encoding="utf-8")
+    return _load(p, f"img_alt_mut_{name}")
+
+
+def _mutant_many(tmp_path, pairs, name):
+    src = IMG_PATH.read_text(encoding="utf-8")
+    for old, new in pairs:
+        assert src.count(old) == 1, f"подстановка для мутанта не уникальна/не найдена: {old!r}"
+        src = src.replace(old, new)
+    p = tmp_path / f"{name}.py"
+    p.write_text(src, encoding="utf-8")
     return _load(p, f"img_alt_mut_{name}")
 
 
@@ -553,8 +575,6 @@ def test_inv_3_alt_source_on_corpus(corpus):
                 heading_n += n
         problems += [f"{p.name}: {x}" for x in inv3_problems(img.figure_alts, cells)]
     print(f"[info] V1 INV-3: выводов {total}; правило 1 пригодно (абзац-кандидат) {paragraph_n}, иначе {heading_n}")
-    no_letters = [(p.name, a) for p, cells in corpus for a in img.figure_alts(cells) if not cyr(SUF_CAP.sub("", a))]
-    print(f"[observation] alt без кириллицы (литера INV-3 их не проверяет): {no_letters}")
     assert not problems, "\n".join(problems[:40])
 
 
@@ -680,3 +700,116 @@ def test_inv_6_detector_whitelist_rejects_notebook_and_extra_file():
     bad = _outside_whitelist(["1. Дизайн и анализ экспериментов/10. Futility-анализ/lecture.ipynb", "site/requirements.txt"])
     print("отвергнуто:", bad)
     assert len(bad) == 2
+
+
+# ================================================================ Круг 2 (Ревизия 2, п. 5): детекторы трёх классов
+
+BRACE_PARA = r"$H_{\{1,2\}}$ задан."
+BRACE_EXPECT = "H1,2 задан."
+GT_PARA = r"$P(> 0) = 0.98$"
+GT_EXPECT = "P(больше 0) = 0.98"
+DELIM_PARA = "___"
+
+
+def _round1_module(tmp_path):
+    """Код круга 1 = родитель коммита круга 2 (8e10056^), читается из git, не из рабочего дерева."""
+    rev = os.environ.get("V1_R1") or _git("rev-parse", "--verify", "8e10056^")
+    r = subprocess.run(["git", "show", f"{rev}:site/img_alt.py"], cwd=str(ROOT), capture_output=True, text=True,
+                       encoding="utf-8", stdin=subprocess.DEVNULL)
+    assert r.returncode == 0, r.stderr
+    p = tmp_path / "img_alt_round1.py"
+    p.write_text(r.stdout, encoding="utf-8")
+    return _load(p, "img_alt_round1")
+
+
+def _check_brace(m, corpus, tmp_path):
+    item, i, n, j, pos = _pick_slot(corpus, lambda n, ok, para: n == 1 and ok)
+    cells = _mutate_cell(item, j, BRACE_PARA, tmp_path)
+    alt = m.figure_alts(cells)[pos]
+    assert "\\" not in alt, f"класс «\\{{»: в alt остался обратный слеш: {alt!r}"
+    assert alt == BRACE_EXPECT, f"класс «\\{{»: alt={alt!r}, ожидался {BRACE_EXPECT!r}"
+
+
+def _check_gt(m, corpus, tmp_path):
+    item, i, n, j, pos = _pick_slot(corpus, lambda n, ok, para: n == 1 and ok)
+    cells = _mutate_cell(item, j, GT_PARA, tmp_path)
+    alt = m.figure_alts(cells)[pos]
+    assert ">" not in alt, f"класс «>»: в alt остался знак >: {alt!r}"
+    assert alt == GT_EXPECT, f"класс «>»: alt={alt!r}, ожидался {GT_EXPECT!r}"
+
+
+def _check_delim(m, corpus, tmp_path):
+    item, i, n, j, pos = _pick_slot(corpus, lambda n, ok, para: n == 1 and ok)
+    cells = _mutate_cell(item, j, DELIM_PARA, tmp_path)
+    alt = m.figure_alts(cells)[pos]
+    assert alt.startswith("Рисунок: "), f"класс «разделитель»: alt={alt!r}, ожидался заголовок «Рисунок: »"
+    assert cyr(alt[len("Рисунок: "):]) == cyr(nearest_heading(cells, i)), f"класс «разделитель»: хвост != заголовок"
+
+
+def test_inv_2_detector_class_backslash_brace(corpus, tmp_path):
+    """INV-2 детектор, класс «\\{»: абзац $H_{\\{1,2\\}}$ задан. даёт alt без «\\» (Ревизия 2, п. 2)."""
+    _check_brace(_img(), corpus, tmp_path)
+
+
+def test_inv_2_detector_class_backslash_brace_round1_red(corpus, tmp_path):
+    """INV-2 детектор на коде круга 1 (8e10056^): класс «\\{» краснеет."""
+    with pytest.raises(AssertionError) as e:
+        _check_brace(_round1_module(tmp_path), corpus, tmp_path)
+    print("круг 1 красный:", str(e.value)[:200])
+
+
+def test_inv_2_detector_class_greater_than(corpus, tmp_path):
+    """INV-2 детектор, класс «>»: $P(> 0) = 0.98$ даёт «P(больше 0) = 0.98» (Ревизия 2, п. 3)."""
+    _check_gt(_img(), corpus, tmp_path)
+
+
+def test_inv_2_detector_class_greater_than_round1_red(corpus, tmp_path):
+    """INV-2 детектор на коде круга 1: класс «>» краснеет."""
+    with pytest.raises(AssertionError) as e:
+        _check_gt(_round1_module(tmp_path), corpus, tmp_path)
+    print("круг 1 красный:", str(e.value)[:200])
+
+
+def test_inv_3_detector_class_delimiter(corpus, tmp_path):
+    """INV-3 детектор, класс «разделитель»: абзац «___» -> alt «Рисунок: » + заголовок (Ревизия 2, п. 1)."""
+    _check_delim(_img(), corpus, tmp_path)
+
+
+def test_inv_3_detector_class_delimiter_round1_red(corpus, tmp_path):
+    """INV-3 детектор на коде круга 1: класс «разделитель» краснеет (alt «_»)."""
+    with pytest.raises(AssertionError) as e:
+        _check_delim(_round1_module(tmp_path), corpus, tmp_path)
+    print("круг 1 красный:", str(e.value)[:200])
+
+
+def test_inv_2_3_round1_corpus_red(corpus, tmp_path):
+    """INV-2/INV-3 на корпусе: код круга 1 даёт проблемы по формату и по источнику (все три класса вместе)."""
+    r1 = _round1_module(tmp_path)
+    p2 = sum(len(inv2_problems(r1.figure_alts, cells)) for _, cells in corpus)
+    p3 = sum(len(inv3_problems(r1.figure_alts, cells)) for _, cells in corpus)
+    print(f"круг 1: проблем INV-2 = {p2}, INV-3 = {p3}")
+    assert p2 > 0 and p3 > 0
+
+
+def test_inv_3_mutant_delimiter_class_removed_in_head(corpus, tmp_path):
+    """INV-3 мутант на HEAD: снято и правило разделителя, и правило «≥ 3 букв» (п. 4) -> класс краснеет.
+
+    Одно снятие правила разделителя эквивалентно коду: «≥ 3 букв» (п. 4) сам откатывает абзац из разделителя
+    на заголовок. Это проверено здесь же: выход мутанта с одним снятым разделителем совпадает с HEAD на корпусе.
+    """
+    src_only_delim = _mutant(tmp_path, r"or re.fullmatch(r'\s*([-_*])\1{2,}\s*', para)", "or False", "m_delim1")
+    same = all(src_only_delim.figure_alts(cells) == _img().figure_alts(cells) for _, cells in corpus)
+    print(f"снято только разделитель: выход на корпусе совпадает с HEAD = {same} (правило 4 перекрывает)")
+    mut = _mutant_many(tmp_path, [(r"or re.fullmatch(r'\s*([-_*])\1{2,}\s*', para)", "or False"),
+                                  ("if len(re.findall(r'[A-Za-zА-Яа-яЁё]', first)) < 3:", "if False:")], "m_delim2")
+    with pytest.raises(AssertionError) as e:
+        _check_delim(mut, corpus, tmp_path)
+    print("мутант поймал:", str(e.value)[:200])
+
+
+def test_inv_2_mutant_gt_replacement_removed_in_head(corpus, tmp_path):
+    """INV-2 мутант на HEAD: замена «>» на «больше» снята -> проверка краснеет."""
+    mut = _mutant(tmp_path, ".replace('>', 'больше')", "", "m_gt")
+    with pytest.raises(AssertionError) as e:
+        _check_gt(mut, corpus, tmp_path)
+    print("мутант поймал:", str(e.value)[:200])
