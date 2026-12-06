@@ -106,3 +106,17 @@ def test_inv4_files():
         bad = {f for f in fs if f not in ALLOWED and not re.fullmatch(r"reports/[a-z]+-Q26\.md", f)}
         assert not bad, bad
         assert {f for f in fs if f.endswith(".ipynb")} <= {NB07}
+
+
+def test_inv3_raw_file_one_line_diff():
+    # Сырой файл 07: ровно одна изменённая строка, и это строка ячейки 3b9de2059c82 (git diff --stat = 1 строка).
+    # Побайтное равенство b10d2-07-tau (INV-2) следует из того, что диф не задевает её строки.
+    def raw(rev):
+        return subprocess.run(["git", "show", f"{rev}:{NB07}"], cwd=ROOT, capture_output=True,
+                              check=True).stdout.decode("utf-8").splitlines()
+    base, rev = raw(BASE), raw(REV)
+    assert len(base) == len(rev)
+    diff = [i for i, (a, b) in enumerate(zip(base, rev)) if a != b]
+    assert len(diff) == 1, diff
+    assert OLD in base[diff[0]] and NEW in rev[diff[0]]
+    assert base[diff[0]].replace(OLD, NEW) == rev[diff[0]]
