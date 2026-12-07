@@ -112,7 +112,7 @@ flowchart LR
 | `keys/<task_id>/<variant_id>.json` | ключ варианта (§4.3) | да (приватный) |
 | `roster.csv` | `repo_id → variant_id, group_id`; `repo_id` — непрозрачный, соответствие с GitHub-именем — отдельно | соответствие имён — по политике OQ-9 [Гипотеза: решение заказчика] |
 | `snapshots/<task_id>/<дедлайн>.csv` | `repo_id, sha, transport (git/manual), archive_sha256` | да |
-| `p4/prompts/`, `p4/question-bank/`, `p4/config.json`, `p4/calibration/` | P4 (ADR 0033 D5) | да, кроме калибровочных работ с персональными данными |
+| `p4/prompts/`, `p4/question-bank/` (только приватные дополнения; базовый банк публичный — DL-27), `p4/config.json`, `p4/calibration/` | P4 (ADR 0033 D5) | да, кроме калибровочных работ с персональными данными |
 | `scripts/` | раздача вариантов, снимок, батч грейдера, батч P4 | да |
 | `local/` (в `.gitignore`) | аудио, транскрипты защит и работы с агентом, пакеты и сводки P4, отчёты | **нет** (INV-9, ADR 0033 D5.6) |
 
