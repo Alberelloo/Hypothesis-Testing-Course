@@ -1,0 +1,11 @@
+# Реестр генераторов AI-трека: генератор занятия, зерно, самопроверка и истина сценария.
+# Истина (truth) вычисляется функцией и не пишется файлом в папку занятия (DL-21).
+
+[p4]
+lesson = "П4"
+path_glob = "*/П4. */data/generate_data.py"
+seed = 2027
+check = "check_scenario"
+truth = "scenario_truth"
+outputs = ["hotdeals_ab.csv"]
+network = false
