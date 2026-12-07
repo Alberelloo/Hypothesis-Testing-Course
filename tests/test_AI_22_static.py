@@ -1,5 +1,6 @@
 """Тесты AI-22 (specs/AI-22.md): INV-22-5 (без хардкода и assert) и INV-22-6 (границы правок)."""
 import ast
+import re
 import subprocess
 from pathlib import Path
 
@@ -53,8 +54,10 @@ def _git(*args):
 
 def _allowed(path):
     # specs/AI-22…24.md включены в коммит AI-22a по указанию формана (спеки ещё не были закоммичены).
+    # Отчёты тестера и ревьюера AI-22 закоммичены с префиксом AI-22 (решение формана 2, specs/AI-22.md).
     return (path.startswith("ai-track/engine/") or path.startswith("tests/test_AI_22")
-            or path == "docs/PROGRESS.md" or path in {"specs/AI-22.md", "specs/AI-23.md", "specs/AI-24.md"})
+            or path == "docs/PROGRESS.md" or path in {"specs/AI-22.md", "specs/AI-23.md", "specs/AI-24.md"}
+            or re.fullmatch(r"reports/(tester|reviewer)-AI-22[a-z]?\.md", path) is not None)
 
 
 def test_inv_22_6_scope():
@@ -63,7 +66,7 @@ def test_inv_22_6_scope():
         status, path = line.split("\t", 1)
         if path.startswith("tests/test_AI_22") and status != "A":
             problems.append(f"{status} {path}")
-    commits = _git("log", "--format=%H", "-E", "--grep=^AI-22[abc]?:", f"{BASE}..HEAD").split()
+    commits = _git("log", "--format=%H", "-E", "--grep=^AI-22[a-z]?:", f"{BASE}..HEAD").split()
     for sha in commits:
         for line in _git("show", "--name-status", "--format=", sha).splitlines():
             status, path = line.split("\t")[0], line.split("\t")[-1]
