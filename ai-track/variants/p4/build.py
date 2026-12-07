@@ -49,7 +49,7 @@ CELLS_PATH = HERE / "cells.toml"
 CSV_NAME = "hotdeals_ab.csv"
 CANDIDATES_PER_ACCEPTED = 20
 MC_SEEDS = tuple(range(1011, 1021))   # 10 независимых прогонов gst_boundaries с R ноутбука (решение формана 1)
-MAX_STOP_DAY = 7                      # M1: остановка в первую неделю (история cell-087)
+MIN_STOP_DAY, MAX_STOP_DAY = 2, 13    # M1: область, где определены ячейки ноутбука (cell-057; решение формана 2)
 M2_MCSE_MULT = 4                      # M2: запас 4·MCSE (DL-19)
 P_LEVEL = 0.05                        # M3: уровень разового одностороннего теста (cell-087)
 CHECK_NAMES = ("M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8")
@@ -90,7 +90,7 @@ def m0(ns):
 
 def m1(ns):
     stop = stop_day(ns)
-    return stop is not None and stop <= MAX_STOP_DAY, stop
+    return stop is not None and MIN_STOP_DAY <= stop <= MAX_STOP_DAY, stop
 
 
 def m2(ns, mcse):
@@ -333,6 +333,10 @@ def main(argv=None):
     ap.add_argument("--entropy", type=int, default=None, help="энтропия зёрен (по умолчанию secrets.randbits(128))")
     ap.add_argument("--allow-dirty", action="store_true", help="разрешить незакоммиченный код вариантов/П4")
     args = ap.parse_args(argv)
+    if sys.flags.optimize > 0:
+        print("отказ: самопроверка M0 (check_scenario генератора, assert) не работает под python -O; "
+              "запустите без -O", file=sys.stderr)
+        return EXIT_REFUSED
     out = Path(args.out)
     max_candidates = args.max_candidates if args.max_candidates is not None \
         else CANDIDATES_PER_ACCEPTED * args.n_accepted

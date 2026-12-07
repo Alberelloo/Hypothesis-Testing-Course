@@ -17,7 +17,7 @@
     "effect_week4": 0.0020224006808695063
   },
   "generator": {
-    "commit": "f08ab5ddb3ceff6c45c6ed97453fbbbf6315908a",
+    "commit": "5adb82783a537f9911433e00e8781fb48f7260ba",
     "name": "course:П4/generate_data@AI-29",
     "params_sha256": "7b494d79ffbf8fc833b55cc8c72adbc2c3c59db577273161ecf624effc715bb2",
     "seed": 7330304495613005947

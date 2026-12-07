@@ -156,6 +156,14 @@ def test_inv_2_refuses_out_inside_repo():
     assert r.returncode == 2 and not inside.exists()
 
 
+def test_inv_2_refuses_under_python_O(tmp_path):
+    """Решение формана 2, п. 3: M0 опирается на assert генератора — под -O сборка отказывает (код 2)."""
+    out = tmp_path / "out"
+    r = subprocess.run([sys.executable, "-O", str(BUILD), "--out", str(out), "--n-accepted", "1", "--allow-dirty"],
+                       capture_output=True, text=True, cwd=str(tmp_path))
+    assert r.returncode == 2 and "-O" in r.stderr and not out.exists()
+
+
 # ---------------------------------------------------------------- AI30-INV-3
 def test_inv_3_cells_exist_code_no_stub():
     cfg = tomllib.loads(CELLS.read_text(encoding="utf-8"))
@@ -257,6 +265,17 @@ def test_inv_5_accept_m2_shifted_bound(default_ns):
     g.loc[stop, "crossed"] = True
     ok, reason = B.accept({**ns, "gst_conv": g}, mcse)
     assert not ok and reason.startswith("M2: observed="), reason
+
+
+def test_inv_5_accept_m1_range(default_ns):
+    """M1 (решение формана 2): день остановки есть и в [2; 13]; иначе причина M1."""
+    ns, mcse = default_ns
+    g = ns["gst_conv"].copy()
+    g["crossed"] = False
+    assert B.accept({**ns, "gst_conv": g}, mcse) == (False, "M1: observed=None")
+    g.loc[g.index[-1], "crossed"] = True
+    assert B.accept({**ns, "gst_conv": g}, mcse) == (False, "M1: observed=14")
+    assert (B.MIN_STOP_DAY, B.MAX_STOP_DAY) == (2, 13)
 
 
 def test_inv_5_accept_m4_no_harm(default_ns):
