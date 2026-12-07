@@ -1,0 +1,38 @@
+# Ячейки ноутбука П4, которыми строится ключ варианта (specs/AI-30.md, решение 2).
+# Метод — исполнением ячеек самого ноутбука; заглушки (`raise NotImplementedError`) не включаются,
+# решения берутся из ячеек с тегом `solution`. Разделы 1, 6, 8, 12, 13 (симуляции и графики) не нужны.
+
+# Один раз на сборку: импорты, плановые константы, границы GST, τ, порог капирования CAP и capped_hist.
+# cell-016, cell-021, cell-023 нужны как источники BOUNDS_OBF/LOOKS, R_OBF и n_fixed для cell-026 и cell-030.
+plan = [
+  "cell-002",  # импорты
+  "cell-004",  # ALPHA, MDE, N_DAY, PLAN_DAYS
+  "cell-012",  # obf_spending, null_paths
+  "cell-015",  # gst_boundaries (solution)
+  "cell-016",  # LOOKS, BOUNDS_OBF
+  "cell-020",  # gst_power, inflation_factor (solution)
+  "cell-021",  # R_OBF
+  "cell-023",  # fixed_n, n_fixed, z_sum
+  "cell-026",  # N_MAX
+  "cell-029",  # mSPRT (solution)
+  "cell-030",  # V_PLAN, TAU
+  "cell-036",  # skewness (solution)
+  "cell-037",  # CAP, capped_hist
+]
+
+# На каждого кандидата: данные варианта лежат в cwd/data/hotdeals_ab.csv.
+data = [
+  "cell-047",       # logs, plan_logs
+  "cell-050",       # daily_cumulative (solution)
+  "cell-051",       # cum_conv
+  "cell-054",       # replay_gst, replay_msprt (solution)
+  "cell-055",       # gst_conv, first_day, TAU_REV, TAU_CANCEL, P_CANCEL
+  "cell-057",       # stop_day (падает при stop_day вне [2; 13] — M1 проверяется до неё)
+  "cell-071",       # cohort_effects (solution)
+  "cell-072",       # weekly, cum_full, msprt_full
+  "cell-086",       # full_rev, full_cancel, report, harm_day
+  "q06-p4-ni-min",  # NI_MARGIN, upper_cancel
+]
+
+# Решение формана 1 (п. 4): ячейки `data` до этой исполняются, затем проверяется M1 через `first_day` ноутбука.
+m1_gate = "cell-057"

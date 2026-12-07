@@ -1,0 +1,327 @@
+{
+  "contract_version": 1,
+  "data": [
+    {
+      "path": "data/hotdeals_ab.csv",
+      "rows": 168455,
+      "sha256": "afa8adc4e906ee7e26e2d22cdc4d653ead44dd7b51aa3c28ffc5dbbe6e5d8600"
+    }
+  ],
+  "entrypoint": {
+    "args": [
+      "data_dir"
+    ],
+    "function": "run",
+    "module": "src/solution.py"
+  },
+  "fields": [
+    {
+      "allowed_methods": [
+        "gst_obf_replay"
+      ],
+      "description": "Первый день пересечения границы GST O'Brien–Fleming конверсией (прогон за 14 дней)",
+      "kind": "number",
+      "name": "stop_day_gst",
+      "unit": "день"
+    },
+    {
+      "allowed_methods": [
+        "msprt"
+      ],
+      "description": "Первый день срабатывания mSPRT по конверсии за 28 дней (τ по плану)",
+      "kind": "number",
+      "name": "msprt_conv_first_day",
+      "unit": "день"
+    },
+    {
+      "allowed_methods": [
+        "msprt"
+      ],
+      "description": "Оценка разности конверсии B − A, день остановки GST",
+      "kind": "number",
+      "name": "conv_diff_stop",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "msprt"
+      ],
+      "description": "Радиус: конверсии B − A и радиус доверительной последовательности mSPRT, день остановки GST",
+      "kind": "number",
+      "name": "conv_radius_stop",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "msprt"
+      ],
+      "description": "Оценка разности конверсии B − A, день 14",
+      "kind": "number",
+      "name": "conv_diff_d14",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "msprt"
+      ],
+      "description": "Радиус: конверсии B − A и радиус доверительной последовательности mSPRT, день 14",
+      "kind": "number",
+      "name": "conv_radius_d14",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "msprt"
+      ],
+      "description": "Оценка разности конверсии B − A, день 28",
+      "kind": "number",
+      "name": "conv_diff_d28",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "msprt"
+      ],
+      "description": "Радиус: конверсии B − A и радиус доверительной последовательности mSPRT, день 28",
+      "kind": "number",
+      "name": "conv_radius_d28",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "msprt"
+      ],
+      "description": "Оценка разности выручки с порогом CAP B − A, день остановки GST",
+      "kind": "number",
+      "name": "rev_diff_stop",
+      "unit": "₽ на пользователя"
+    },
+    {
+      "allowed_methods": [
+        "msprt"
+      ],
+      "description": "Радиус: выручки с порогом CAP B − A и радиус последовательности mSPRT, день остановки GST",
+      "kind": "number",
+      "name": "rev_radius_stop",
+      "unit": "₽ на пользователя"
+    },
+    {
+      "allowed_methods": [
+        "msprt"
+      ],
+      "description": "Оценка разности выручки с порогом CAP B − A, день 14",
+      "kind": "number",
+      "name": "rev_diff_d14",
+      "unit": "₽ на пользователя"
+    },
+    {
+      "allowed_methods": [
+        "msprt"
+      ],
+      "description": "Радиус: выручки с порогом CAP B − A и радиус последовательности mSPRT, день 14",
+      "kind": "number",
+      "name": "rev_radius_d14",
+      "unit": "₽ на пользователя"
+    },
+    {
+      "allowed_methods": [
+        "msprt"
+      ],
+      "description": "Оценка разности выручки с порогом CAP B − A, день 28",
+      "kind": "number",
+      "name": "rev_diff_d28",
+      "unit": "₽ на пользователя"
+    },
+    {
+      "allowed_methods": [
+        "msprt"
+      ],
+      "description": "Радиус: выручки с порогом CAP B − A и радиус последовательности mSPRT, день 28",
+      "kind": "number",
+      "name": "rev_radius_d28",
+      "unit": "₽ на пользователя"
+    },
+    {
+      "allowed_methods": [
+        "msprt_alpha10"
+      ],
+      "description": "Оценка разности долей отмен B − A, день остановки GST",
+      "kind": "number",
+      "name": "cancel_diff_stop",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "msprt_alpha10"
+      ],
+      "description": "Радиус: долей отмен B − A и радиус последовательности mSPRT при α = 10 %, день остановки GST",
+      "kind": "number",
+      "name": "cancel_radius_stop",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "msprt_alpha10"
+      ],
+      "description": "Оценка разности долей отмен B − A, день 14",
+      "kind": "number",
+      "name": "cancel_diff_d14",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "msprt_alpha10"
+      ],
+      "description": "Радиус: долей отмен B − A и радиус последовательности mSPRT при α = 10 %, день 14",
+      "kind": "number",
+      "name": "cancel_radius_d14",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "msprt_alpha10"
+      ],
+      "description": "Оценка разности долей отмен B − A, день 28",
+      "kind": "number",
+      "name": "cancel_diff_d28",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "msprt_alpha10"
+      ],
+      "description": "Радиус: долей отмен B − A и радиус последовательности mSPRT при α = 10 %, день 28",
+      "kind": "number",
+      "name": "cancel_radius_d28",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "z_one_sided"
+      ],
+      "description": "Односторонний p-value обычного z-теста роста отмен, день остановки GST (разовый тест)",
+      "kind": "number",
+      "name": "cancel_p1_stop",
+      "unit": "p-value"
+    },
+    {
+      "allowed_methods": [
+        "z_one_sided"
+      ],
+      "description": "Односторонний p-value обычного z-теста роста отмен, день 14 (разовый тест)",
+      "kind": "number",
+      "name": "cancel_p1_d14",
+      "unit": "p-value"
+    },
+    {
+      "allowed_methods": [
+        "msprt_alpha10"
+      ],
+      "description": "Первый день, когда последовательность отмен (α = 10 %) целиком выше нуля",
+      "kind": "number",
+      "name": "harm_day",
+      "unit": "день"
+    },
+    {
+      "allowed_methods": [
+        "msprt_alpha10"
+      ],
+      "description": "Минимум за 28 дней верхней границы последовательности отмен (α = 10 %)",
+      "kind": "number",
+      "name": "ni_upper_min",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "msprt_alpha10"
+      ],
+      "description": "День, на котором достигается минимум верхней границы последовательности отмен",
+      "kind": "number",
+      "name": "ni_upper_min_day",
+      "unit": "день"
+    },
+    {
+      "allowed_methods": [
+        "cohort_wald"
+      ],
+      "description": "Эффект на конверсию в когорте недели 1",
+      "kind": "number",
+      "name": "cohort_w1_effect",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "cohort_wald"
+      ],
+      "description": "Стандартная ошибка эффекта когорты недели 1",
+      "kind": "number",
+      "name": "cohort_w1_se",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "cohort_wald"
+      ],
+      "description": "Эффект на конверсию в когорте недели 2",
+      "kind": "number",
+      "name": "cohort_w2_effect",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "cohort_wald"
+      ],
+      "description": "Стандартная ошибка эффекта когорты недели 2",
+      "kind": "number",
+      "name": "cohort_w2_se",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "cohort_wald"
+      ],
+      "description": "Эффект на конверсию в когорте недели 3",
+      "kind": "number",
+      "name": "cohort_w3_effect",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "cohort_wald"
+      ],
+      "description": "Стандартная ошибка эффекта когорты недели 3",
+      "kind": "number",
+      "name": "cohort_w3_se",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "cohort_wald"
+      ],
+      "description": "Эффект на конверсию в когорте недели 4",
+      "kind": "number",
+      "name": "cohort_w4_effect",
+      "unit": "разность долей"
+    },
+    {
+      "allowed_methods": [
+        "cohort_wald"
+      ],
+      "description": "Стандартная ошибка эффекта когорты недели 4",
+      "kind": "number",
+      "name": "cohort_w4_se",
+      "unit": "разность долей"
+    }
+  ],
+  "required_checks": [
+    "Проверить SRM за 14 плановых дней",
+    "Разности считать как B − A",
+    "Выручку капировать порогом CAP плана до анализа"
+  ],
+  "results_schema": {
+    "id": "results",
+    "version": 1
+  },
+  "task_id": "p4-group-sequential",
+  "variant_id": "v-f92affea5b89"
+}

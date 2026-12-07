@@ -1,0 +1,216 @@
+{
+  "contract_version": 1,
+  "dgp_truth": {
+    "cancel_a": 0.18,
+    "cancel_b": 0.195,
+    "check_median": 12000.0,
+    "check_ratio_b": 0.95,
+    "check_sigma": 1.2,
+    "conv_weekday": 0.05,
+    "conv_weekend": 0.056,
+    "effect_decay_days": 4.0,
+    "effect_early": 0.01,
+    "effect_late": 0.002,
+    "effect_week1": 0.006268814164234417,
+    "effect_week2": 0.002741808671176131,
+    "effect_week3": 0.002128907018076011,
+    "effect_week4": 0.0020224006808695063
+  },
+  "generator": {
+    "commit": "f08ab5ddb3ceff6c45c6ed97453fbbbf6315908a",
+    "name": "course:П4/generate_data@AI-29",
+    "params_sha256": "7b494d79ffbf8fc833b55cc8c72adbc2c3c59db577273161ecf624effc715bb2",
+    "seed": 7330304495613005947
+  },
+  "key_version": 1,
+  "known_errors": [
+    {
+      "field": "ni_upper_min",
+      "label": "верхняя граница обычного одностороннего 95 % ДИ роста отмен на день остановки вместо доверительной последовательности",
+      "misconception_id": "MC-sequential-1a",
+      "value": 0.004215503531362722
+    }
+  ],
+  "reference": {
+    "cancel_diff_d14": {
+      "msprt_alpha10": {
+        "value": 0.0023278291721962937
+      }
+    },
+    "cancel_diff_d28": {
+      "msprt_alpha10": {
+        "value": 0.0021135391530747397
+      }
+    },
+    "cancel_diff_stop": {
+      "msprt_alpha10": {
+        "value": 0.001926592488030338
+      }
+    },
+    "cancel_p1_d14": {
+      "z_one_sided": {
+        "value": 0.00036223291478625096
+      }
+    },
+    "cancel_p1_stop": {
+      "z_one_sided": {
+        "value": 0.08310502332388903
+      }
+    },
+    "cancel_radius_d14": {
+      "msprt_alpha10": {
+        "value": 0.0019047517165450528
+      }
+    },
+    "cancel_radius_d28": {
+      "msprt_alpha10": {
+        "value": 0.00135421760109569
+      }
+    },
+    "cancel_radius_stop": {
+      "msprt_alpha10": {
+        "value": 0.004271066869102961
+      }
+    },
+    "cohort_w1_effect": {
+      "cohort_wald": {
+        "value": 0.00804139480734218
+      }
+    },
+    "cohort_w1_se": {
+      "cohort_wald": {
+        "value": 0.0022040816641882236
+      }
+    },
+    "cohort_w2_effect": {
+      "cohort_wald": {
+        "value": 0.004691035810694334
+      }
+    },
+    "cohort_w2_se": {
+      "cohort_wald": {
+        "value": 0.0022001671507458414
+      }
+    },
+    "cohort_w3_effect": {
+      "cohort_wald": {
+        "value": 0.0012020617969305883
+      }
+    },
+    "cohort_w3_se": {
+      "cohort_wald": {
+        "value": 0.002175351363342384
+      }
+    },
+    "cohort_w4_effect": {
+      "cohort_wald": {
+        "value": 0.0024831102087918763
+      }
+    },
+    "cohort_w4_se": {
+      "cohort_wald": {
+        "value": 0.0021897592730661442
+      }
+    },
+    "conv_diff_d14": {
+      "msprt": {
+        "value": 0.006355827684540502
+      }
+    },
+    "conv_diff_d28": {
+      "msprt": {
+        "value": 0.004100007890974013
+      }
+    },
+    "conv_diff_stop": {
+      "msprt": {
+        "value": 0.013573528150447808
+      }
+    },
+    "conv_radius_d14": {
+      "msprt": {
+        "value": 0.0051062212300071914
+      }
+    },
+    "conv_radius_d28": {
+      "msprt": {
+        "value": 0.0036213777858690554
+      }
+    },
+    "conv_radius_stop": {
+      "msprt": {
+        "value": 0.010611599259616834
+      }
+    },
+    "harm_day": {
+      "msprt_alpha10": {
+        "value": 12
+      }
+    },
+    "msprt_conv_first_day": {
+      "msprt": {
+        "value": 3
+      }
+    },
+    "ni_upper_min": {
+      "msprt_alpha10": {
+        "value": 0.0033790485078346692
+      }
+    },
+    "ni_upper_min_day": {
+      "msprt_alpha10": {
+        "value": 26
+      }
+    },
+    "rev_diff_d14": {
+      "msprt": {
+        "value": 90.39000449185437
+      }
+    },
+    "rev_diff_d28": {
+      "msprt": {
+        "value": 25.621717218348067
+      }
+    },
+    "rev_diff_stop": {
+      "msprt": {
+        "value": 137.32410275833263
+      }
+    },
+    "rev_radius_d14": {
+      "msprt": {
+        "value": 200.86664240028117
+      }
+    },
+    "rev_radius_d28": {
+      "msprt": {
+        "value": 142.65030017680482
+      }
+    },
+    "rev_radius_stop": {
+      "msprt": {
+        "value": 429.2202615665815
+      }
+    },
+    "stop_day_gst": {
+      "gst_obf_replay": {
+        "value": 4
+      }
+    }
+  },
+  "self_checks": {
+    "C0": true,
+    "C1": true,
+    "C2": true,
+    "C3": true,
+    "M1": true,
+    "M2": true,
+    "M3": true,
+    "M4": true,
+    "M5": true,
+    "M6": true,
+    "M7": true
+  },
+  "task_id": "p4-group-sequential",
+  "variant_id": "v-f92affea5b89"
+}
