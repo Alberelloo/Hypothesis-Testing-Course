@@ -226,12 +226,13 @@ def test_inv_24_7_no_working_keys_or_registries_in_git():
         d, first = _fixture_readme_first_line(path)
         if d is None:
             problems.append(f"нет README фикстуры: {rel}")
-        elif d.parent == ROOT / "ai-track" / "fixtures":
-            # каталог фикстуры `ai-track/fixtures/<имя>/` — строгое правило спеки AI-24
-            if not first.startswith("ФИКСТУРА"):
+        elif d == ROOT / "ai-track" / "fixtures":
+            # единственное исключение (решение формана, specs/AI-24.md, п. 2): README корня `ai-track/fixtures/`
+            # — фикстура грейдера AI-06, первая строка «# СИНТЕТИЧЕСКАЯ ФИКСТУРА …», в AI-24 не меняется
+            if "ФИКСТУРА" not in first:
                 problems.append(f"{d.relative_to(ROOT)}/README.md: первая строка {first!r}")
-        elif "ФИКСТУРА" not in first:
-            # фикстура грейдера AI-06 лежит в корне `ai-track/fixtures/` (её README не меняется в AI-24)
+        elif not first.startswith("ФИКСТУРА"):
+            # каталоги `ai-track/fixtures/<имя>/` — строгое правило критерия 11
             problems.append(f"{d.relative_to(ROOT)}/README.md: первая строка {first!r}")
     assert "ai-track/fixtures/engine-p5/registry.csv" in fixture_files
     assert not problems, "\n".join(problems)
