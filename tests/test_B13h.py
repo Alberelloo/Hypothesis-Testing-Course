@@ -313,11 +313,22 @@ def _b13h_base():
     return _git("rev-parse", f"{first}^").strip()
 
 
-def _diff_names(base, *paths):
-    args = ["diff", "--name-only", f"{base}..HEAD"]
+def _last_b13h_commit(root=ROOT):
+    """Верхняя граница диапазона B13h — последний коммит «B13h:», а не HEAD (DL-22, ревизия INV-6).
+    Нет таких коммитов (rebase/squash/shallow) — явный отказ, а не пустой диапазон."""
+    out = subprocess.run(["git", "log", "--format=%H", "--grep=^B13h:"], cwd=root,
+                         capture_output=True, text=True, check=True).stdout.split()
+    if not out:
+        pytest.fail("нет коммитов «B13h:» в истории (rebase/squash/shallow?): диапазон B13h не определён")
+    return out[0]
+
+
+def _diff_names(base, *paths, root=ROOT):
+    args = ["git", "diff", "--name-only", f"{base}..{_last_b13h_commit(root)}"]
     if paths:
         args += ["--", *paths]
-    return [p for p in _git(*args).splitlines() if p.strip()]
+    out = subprocess.run(args, cwd=root, capture_output=True, text=True, check=True).stdout
+    return [p for p in out.splitlines() if p.strip()]
 
 
 def test_inv_5_changed_test_files_at_most_6():
