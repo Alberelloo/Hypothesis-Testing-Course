@@ -94,3 +94,34 @@ FAIL
 
 ## Круг
 1
+
+---
+
+## Круг 2 (коммит `440b69e`)
+
+### Вердикт
+PASS
+
+### Почему
+Оба требования круга 1 выполнены, сверх них ничего не правилось: добавлены пустые `ai-track/variants/__init__.py`
+и `ai-track/variants/p5/__init__.py`. В `test_AI_24_registry.py` ослабленная проверка шапки README теперь работает
+только при `d == ROOT/"ai-track"/"fixtures"`, для любого другого каталога действует `startswith("ФИКСТУРА")`.
+Исключение и формат `observed=<число|None>` записаны в спеке. В PROGRESS написано «ENG-6 < 1 с».
+
+### Прогоны
+```
+pytest -q -m "not slow" tests/test_Q05.py                                         → 28 passed, 2 deselected
+pytest -q -m "slow or not slow" tests/test_AI_24_parity.py tests/test_AI_24_registry.py tests/test_AI_04b_detectors.py → 31 passed
+```
+
+### Исключение ровно на один путь (проверка детектором)
+Скрипт ревьюера подставляет в тест фиктивный `ROOT` и список `git ls-files`. В нём три README:
+`ai-track/fixtures/README.md` («# СИНТЕТИЧЕСКАЯ ФИКСТУРА…»), `engine-p5/README.md` («ФИКСТУРА — …») и
+вложенный `engine-p5/sub/README.md`, рядом с которым лежит `registry.csv`.
+- вложенный README с первой строкой «# СИНТЕТИЧЕСКАЯ ФИКСТУРА» → тест **падает**
+  (`ai-track/fixtures/engine-p5/sub/README.md: первая строка '# СИНТЕТИЧЕСКАЯ ФИКСТУРА'`);
+- тот же README с первой строкой «ФИКСТУРА — ok» → тест проходит.
+Значит, исключение действует только для корня `ai-track/fixtures/`.
+
+### Круг
+2
