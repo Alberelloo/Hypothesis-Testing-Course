@@ -65,14 +65,35 @@ python -m grader --submission DIR --variant DIR --key FILE --repo-id ID --sha HE
   `HOME = work`, `TMPDIR = work/tmp`, `LANG`/`LC_ALL = C.UTF-8`, `PYTHONHASHSEED = 0`,
   `PYTHONDONTWRITEBYTECODE = 1`, `OMP/OPENBLAS/MKL/NUMEXPR_NUM_THREADS = 1` — переменные родителя (токены,
   API-ключи) не наследуются. `-I`/`-E` не используются: они отключили бы `PYTHONHASHSEED`.
-- Аудит-хук (`sys.addaudithook`) бросает `PermissionError("песочница грейдера: <событие>")` на чтение вне
-  разрешённых корней (`_runner.allowed_roots(work)`: `work`, `sys.prefix`, `sys.base_prefix`,
-  `sys.exec_prefix`, `sys.base_exec_prefix`, `/dev/null`, `/dev/urandom`, `/usr/share/zoneinfo`,
-  `/etc/localtime`), на запись/удаление/переименование/создание папок вне `work`, на листинг и `glob` вне
-  корней, на любое событие `socket.*`, `urllib.Request`, а также на порождение процессов
-  (`subprocess.Popen`, `os.system`, `os.exec`, `os.posix_spawn`, `os.spawn`, `os.fork`, `os.forkpty`). Пути
-  сравниваются после `Path.resolve()`. Дополнительных системных путей не понадобилось: фикстура `correct`
-  (numpy + pandas) проходит с этим списком.
+- Аудит-хук (`sys.addaudithook`) бросает `PermissionError("песочница грейдера: <событие>")`. Принцип: **всё,
+  что меняет файловую систему или адресуется к чужим процессам, разрешено только внутри `work`**.
+  - Чтение (`open` на чтение, `os.listdir`/`os.scandir`, `glob`) — только внутри разрешённых корней
+    (`_runner.allowed_roots(work)`: `work`, `sys.prefix`, `sys.base_prefix`, `sys.exec_prefix`,
+    `sys.base_exec_prefix`, `/dev/null`, `/dev/urandom`, `/usr/share/zoneinfo`, `/etc/localtime`).
+  - Изменение ФС — только внутри `work`, по **всем** путям события: `open` на запись, `os.remove`/`os.unlink`,
+    `os.rmdir`, `os.mkdir`, `os.rename`/`os.replace` (оба пути), `os.truncate`, `os.chmod`, `os.chown`,
+    `os.utime`, `os.chflags`, `os.setxattr`, `os.removexattr`, события `shutil.*` (`copyfile`, `copytree`,
+    `copymode`, `copystat`, `move`, `rmtree`, `chown`, `make_archive`, `unpack_archive`: источник — в корнях
+    чтения, цель — в `work`). Путь-дескриптор (`os.fchmod(fd, …)` и т. п.) отклоняется: его путь не проверить,
+    а `fchmod`/`fchown` работают и на дескрипторе, открытом на чтение (`ftruncate` пропускается: на запись
+    открыть можно только файл в `work`).
+  - `os.link` и `os.symlink` запрещены **всегда**, в том числе внутри `work`: ссылка — путь к чужому файлу
+    (жёсткая ссылка на ключ дала бы прочесть его по пути внутри `work`).
+  - Событие `open` не сообщает `dir_fd`, поэтому отклоняются относительный путь с компонентом `..` и
+    открытие каталога вне `work` (дескриптор каталога вне `work` — `dir_fd`, от которого путь разрешился бы
+    мимо проверки).
+  - `os.kill`, `os.killpg` — только собственному pid (`killpg`: дочерний процесс — лидер своей группы);
+    `signal.pthread_kill` адресуется потоку своего процесса и разрешён.
+  - Функции без аудит-событий, которые меняют ФС или адресуются к чужим процессам (`os.mkfifo`, `os.mknod`,
+    `os.pidfd_open`, `signal.pidfd_send_signal`), удаляются из `os`/`posix`/`signal`/`_signal` до импорта
+    кода студента.
+  - Сеть и процессы: любое событие `socket.*`, `urllib.Request`, порождение процессов (`subprocess.Popen`,
+    `os.system`, `os.exec`, `os.posix_spawn`, `os.spawn`, `os.fork`, `os.forkpty`).
+
+  Пути сравниваются после `Path.resolve()`. Дополнительных системных путей не понадобилось: фикстура
+  `correct` (numpy + pandas) проходит с этим списком. Ключ и данные преподавателя в момент прогона не
+  достижимы из `work`: в `work` копируются только данные варианта, ключ читается после `execute`
+  (порядок `validate → execute → key`).
 - Ответ — последняя строка stdout (на время `run()` `sys.stdout` подменён на stderr); `values` проверяются
   подсхемой `results.properties.values`, `decisions` — объект строк, иначе `error` (`bad output`).
 
@@ -82,7 +103,13 @@ python -m grader --submission DIR --variant DIR --key FILE --repo-id ID --sha HE
   `connect`, системные вызовы через `ctypes.CDLL` — его **обходит**. Блокировать `ctypes.dlopen` нельзя: его
   вызывает импорт `ctypes`, нужный numpy. Студенческий код может также снять хук косвенно (например, через
   `ctypes` изменить память интерпретатора).
-- Нет лимитов памяти и диска, нет отдельного пользователя ОС: код читает всё, что читает Python-уровень
+- Удалённые функции без аудит-событий (`os.pidfd_open`, `signal.pidfd_send_signal`, `os.mkfifo`, `os.mknod`)
+  возвращаются пересозданием встроенного модуля (`importlib.util.module_from_spec` для `posix`/`_signal`) —
+  это тоже не порождает аудит-событий; удаление закрывает обычный код, не целенаправленный обход.
+- Метаданные не скрыты: `os.stat`/`os.path.exists` не порождают событий, так что код видит существование,
+  размер и время изменения файлов вне корней (в том числе ключа, если знает путь), но не содержимое.
+- Исчерпание ресурсов (память, диск, число потоков) не ограничивается — только время прогона.
+- Нет отдельного пользователя ОС: код читает всё, что читает Python-уровень
   внутри разрешённых корней (в том числе окружение Python целиком), и работает с правами грейдера.
 - Поэтому песочница защищает от **обычного кода и случайностей** (сеть в библиотеке, чтение «соседних»
   файлов, утечка переменных окружения, зависание), но **не от целенаправленного обхода**. Сильная изоляция

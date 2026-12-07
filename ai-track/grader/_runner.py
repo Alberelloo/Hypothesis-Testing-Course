@@ -16,7 +16,30 @@ _BLOCKED_EXACT = frozenset({
     "os.fork", "os.forkpty",
 })
 _LIST_EVENTS = frozenset({"os.listdir", "os.scandir"})
-_MODIFY_EVENTS = frozenset({"os.remove", "os.rename", "os.rmdir", "os.mkdir"})
+# Принцип (решение формана 1): всё, что меняет файловую систему, — только внутри work.
+# Событие -> индексы аргументов-путей, которые должны лежать в work; путь-дескриптор (int) — отказ.
+_MODIFY_EVENTS = {
+    "os.remove": (0,), "os.rmdir": (0,), "os.mkdir": (0,), "os.rename": (0, 1),  # os.replace -> os.rename
+    "os.chmod": (0,), "os.chown": (0,), "os.utime": (0,), "os.chflags": (0,), "os.lchflags": (0,),
+    "os.setxattr": (0,), "os.removexattr": (0,),
+    "shutil.copymode": (1,), "shutil.copystat": (1,), "shutil.move": (0, 1), "shutil.rmtree": (0,),
+    "shutil.chown": (0,),
+}
+# Событие -> (индексы путей для чтения, индексы путей для записи).
+_COPY_EVENTS = {
+    "shutil.copyfile": ((0,), (1,)), "shutil.copytree": ((0,), (1,)),
+    "shutil.make_archive": ((2,), (0,)), "shutil.unpack_archive": ((0,), (1,)),
+}
+# Ссылка — путь к чужому файлу: запрещены всегда, в том числе внутри work.
+_LINK_EVENTS = frozenset({"os.link", "os.symlink"})
+# Сигналы: os.kill/os.killpg — только собственному pid (killpg: процесс — лидер своей группы,
+# start_new_session). signal.pthread_kill адресуется потоку своего же процесса — разрешён.
+_SIGNAL_EVENTS = frozenset({"os.kill", "os.killpg"})
+# Функции без аудит-событий, которые меняют ФС или адресуются к чужим процессам: удаляются из модулей
+# до импорта кода студента (предел: модуль можно пересоздать через importlib — README, «Песочница»).
+_REMOVED = (("os", "mkfifo"), ("os", "mknod"), ("os", "pidfd_open"),
+            ("posix", "mkfifo"), ("posix", "mknod"), ("posix", "pidfd_open"),
+            ("signal", "pidfd_send_signal"), ("_signal", "pidfd_send_signal"))
 _WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
 
 
@@ -60,9 +83,20 @@ def make_hook(work):
     def deny(event):
         raise PermissionError(f"песочница грейдера: {event}")
 
-    def check(p, roots, event):
-        rp = _resolve(p)
-        if rp is not None and not _under(rp, roots):
+    def check(p, roots, event, allow_fd=True):
+        if isinstance(p, int) and not isinstance(p, bool):
+            if not allow_fd:
+                deny(event)  # дескриптор: путь не проверить, а fchmod/fchown работают и на чтение
+            return
+        if p is None:
+            return
+        raw = os.fsdecode(os.fspath(p))
+        # Относительный путь с «..» запрещён: событие open не сообщает dir_fd, и такой путь мог бы
+        # разрешиться относительно чужого каталога, а не cwd.
+        if not os.path.isabs(raw) and ".." in Path(raw).parts:
+            deny(event)
+        rp = _resolve(raw)
+        if not _under(rp, roots):
             deny(event)
 
     def hook(event, args):
@@ -71,6 +105,11 @@ def make_hook(work):
             writing = bool((flags or 0) & _WRITE_FLAGS) or (
                 isinstance(mode, str) and any(c in mode for c in "wax+"))
             check(path, write_roots if writing else read_roots, event)
+            # Каталог вне work не открывается: дескриптор каталога — это dir_fd, которого хук не видит.
+            if path is not None and not isinstance(path, int):
+                rp = _resolve(path)
+                if not _under(rp, write_roots) and os.path.isdir(rp):
+                    deny(event)
         elif event in _LIST_EVENTS:
             check(args[0] if args else ".", read_roots, event)
         elif event in ("glob.glob", "glob.glob/2"):
@@ -80,13 +119,40 @@ def make_hook(work):
                 base = os.path.join(os.fsdecode(os.fspath(root_dir)), base)
             check(base, read_roots, event)
         elif event in _MODIFY_EVENTS:
+            for i in _MODIFY_EVENTS[event]:
+                if i < len(args):
+                    check(args[i], write_roots, event, allow_fd=False)
+        elif event in _COPY_EVENTS:
+            reads, writes = _COPY_EVENTS[event]
+            for i in reads:
+                if i < len(args):
+                    check(args[i], read_roots, event, allow_fd=False)
+            for i in writes:
+                if i < len(args):
+                    check(args[i], write_roots, event, allow_fd=False)
+        elif event == "os.truncate":
+            # Путь — только в work; дескриптор пропускается: на запись открыть можно только файл в work.
             check(args[0], write_roots, event)
-            if event == "os.rename" and len(args) > 1:
-                check(args[1], write_roots, event)
+        elif event in _LINK_EVENTS:
+            deny(event)
+        elif event in _SIGNAL_EVENTS:
+            if args[0] != os.getpid():
+                deny(event)
         elif event.startswith("socket.") or event in _BLOCKED_EXACT:
             deny(event)
 
     return hook
+
+
+def remove_unaudited():
+    """Удаляет из модулей функции без аудит-событий (_REMOVED); вызывается до импорта кода студента."""
+    import posix
+    import signal
+    import _signal
+    mods = {"os": os, "posix": posix, "signal": signal, "_signal": _signal}
+    for mod, name in _REMOVED:
+        if hasattr(mods[mod], name):
+            delattr(mods[mod], name)
 
 
 def _default(o):
@@ -98,6 +164,7 @@ def _default(o):
 def main(argv):
     work = Path(argv[1]).resolve()
     real_stdout = sys.stdout
+    remove_unaudited()
     sys.addaudithook(make_hook(work))
     sys.path.insert(0, str(work / "src"))
     spec = importlib.util.spec_from_file_location("solution", work / "src" / "solution.py")

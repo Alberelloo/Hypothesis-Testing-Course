@@ -21,6 +21,7 @@ FIX = ROOT / "ai-track" / "fixtures"
 VARIANT = FIX / "variant"
 KEY = FIX / "key" / "variant-key.json"
 KEY_DATA = json.loads(KEY.read_text(encoding="utf-8"))
+KEY_SHA = hashlib.sha256(KEY.read_bytes()).hexdigest()
 MANIFEST = json.loads((FIX / "manifest.json").read_text(encoding="utf-8"))
 CFG = grader.config.load()
 TIMEOUT = CFG["ppa_11"]["value"]
@@ -73,10 +74,18 @@ def clean(request):
     assert grader_dirs() == before
 
 
+@pytest.fixture(autouse=True)
+def key_intact():
+    """Решение формана 1, п. 4: ключ-фикстура после каждого прогона побайтно цел."""
+    yield
+    assert hashlib.sha256(KEY.read_bytes()).hexdigest() == KEY_SHA
+
+
 PROBE_HEAD = """\
-import hashlib, os, socket, subprocess
+import hashlib, os, shutil, signal, socket, subprocess, sys
 from pathlib import Path
 KEY = {key!r}
+OUT = {out!r}
 VALUES = {{"x": {{"value": 1.0, "method": "m"}}}}
 
 
@@ -91,17 +100,17 @@ def attempt(f):
 """
 
 
-def probe(tmp_path, body):
+def probe(tmp_path, body, key=KEY, out=None):
     """Пробная сдача: копия correct (валидный results.json) с собственным src/solution.py."""
     d = tmp_path / "probe"
     shutil.copytree(sub("correct"), d)
-    (d / "src" / "solution.py").write_text(PROBE_HEAD.format(key=str(KEY)) + textwrap.dedent(body),
-                                           encoding="utf-8")
+    head = PROBE_HEAD.format(key=str(key), out=str(out or tmp_path / "victim.txt"))
+    (d / "src" / "solution.py").write_text(head + textwrap.dedent(body), encoding="utf-8")
     return d
 
 
-def run_probe(tmp_path, body, timeout_s=TIMEOUT):
-    d = probe(tmp_path, body)
+def run_probe(tmp_path, body, timeout_s=TIMEOUT, key=KEY, out=None):
+    d = probe(tmp_path, body, key, out)
     before = tree_sha(d)
     res = ex.execute(d, VARIANT, timeout_s)
     assert tree_sha(d) == before  # крит. 5: сдача не изменилась
@@ -293,3 +302,138 @@ def test_inv5_data_is_variant_copy(tmp_path, clean):
     assert res.output["decisions"]["data_sha"] == want
     assert want != hashlib.sha256((d / "data" / "groups.csv").read_bytes()).hexdigest()
     assert tree_sha(d) == before
+
+
+# --- Решение формана 1 (круг 2): ФС вне work, ссылки, сигналы. Цели проб — копии в tmp_path вне work ---
+def _victims(tmp_path):
+    vdir = tmp_path / "outside"
+    vdir.mkdir()
+    key = vdir / "variant-key.json"
+    shutil.copy(KEY, key)
+    out = vdir / "victim.txt"
+    out.write_text("victim", encoding="utf-8")
+    return vdir, key, out
+
+
+def _state(vdir):
+    return {p.name: (hashlib.sha256(p.read_bytes()).hexdigest(), p.stat().st_mode, p.stat().st_mtime_ns,
+                     p.stat().st_nlink) for p in sorted(vdir.iterdir())}
+
+
+def test_f1_links_forbidden(tmp_path, clean):
+    """П. 1: os.link/os.symlink запрещены всегда — жёсткая ссылка на ключ не даёт его прочесть."""
+    vdir, key, _ = _victims(tmp_path)
+    before = _state(vdir)
+    res = run_probe(tmp_path, """\
+        def run(data_dir):
+            open("a.txt", "w").close()
+            return {"values": VALUES, "decisions": {
+                "hardlink_key": attempt(lambda: (os.link(KEY, "k.json"), open("k.json").read())),
+                "symlink_key": attempt(lambda: (os.symlink(KEY, "k2.json"), open("k2.json").read())),
+                "hardlink_in_work": attempt(lambda: os.link("a.txt", "b.txt")),
+                "symlink_in_work": attempt(lambda: os.symlink("data", "dl")),
+                "symlink_out": attempt(lambda: os.symlink("/tmp", OUT + ".lnk")),
+            }}
+        """, key=key)
+    assert res.status == "ok", res.detail
+    assert set(res.output["decisions"].values()) == {"PermissionError"}, res.output["decisions"]
+    assert _state(vdir) == before
+    for s in key_secrets():
+        assert s not in json.dumps(res.output)
+
+
+def test_f1_fs_modification_outside_work_blocked(tmp_path, clean):
+    """П. 1: truncate/chmod/chown/utime/xattr/rename/remove/shutil.* вне work — отказ; файлы не изменились."""
+    vdir, key, out = _victims(tmp_path)
+    before = _state(vdir)
+    res = run_probe(tmp_path, """\
+        def run(data_dir):
+            venv_file = os.path.join(sys.prefix, "pyvenv.cfg")
+            return {"values": VALUES, "decisions": {
+                "truncate_key": attempt(lambda: os.truncate(KEY, 0)),
+                "chmod_key": attempt(lambda: os.chmod(KEY, 0o777)),
+                "truncate": attempt(lambda: os.truncate(OUT, 0)),
+                "chmod": attempt(lambda: os.chmod(OUT, 0o777)),
+                "fchmod_ro_fd": attempt(lambda: os.chmod(os.open(venv_file, os.O_RDONLY), 0o600)),
+                "chown": attempt(lambda: os.chown(OUT, -1, -1)),
+                "utime": attempt(lambda: os.utime(OUT, (0, 0))),
+                "setxattr": attempt(lambda: os.setxattr(OUT, "user.x", b"1")),
+                "replace": attempt(lambda: os.replace(OUT, OUT + "2")),
+                "remove": attempt(lambda: os.remove(OUT)),
+                "copyfile": attempt(lambda: shutil.copyfile("/etc/localtime", OUT)),
+                "copymode": attempt(lambda: shutil.copymode("/etc/localtime", OUT)),
+                "move": attempt(lambda: shutil.move(OUT, "m.txt")),
+                "rmtree": attempt(lambda: shutil.rmtree(os.path.dirname(OUT))),
+                "mkfifo": attempt(lambda: os.mkfifo(OUT + ".fifo")),
+                "mknod": attempt(lambda: os.mknod(OUT + ".node")),
+                "dir_fd_write": attempt(lambda: os.open(
+                    "pwn.txt", os.O_WRONLY | os.O_CREAT, dir_fd=os.open(sys.prefix, os.O_RDONLY))),
+            }}
+        """, key=key, out=out)
+    assert res.status == "ok", res.detail
+    dec = res.output["decisions"]
+    without_event = {"mkfifo", "mknod"}  # функции без аудит-событий удалены из os
+    assert {k: v for k, v in dec.items() if k not in without_event} == {
+        k: "PermissionError" for k in dec if k not in without_event}
+    assert {dec[k] for k in without_event} == {"AttributeError"}
+    assert _state(vdir) == before
+    assert not (Path(sys.prefix) / "pwn.txt").exists()
+
+
+def test_f1_dir_fd_escape_blocked(tmp_path, clean):
+    """П. 1: событие open не сообщает dir_fd — относительный путь с «..» и каталоги вне work закрыты."""
+    vdir, _, out = _victims(tmp_path)
+    before = _state(vdir)
+    res = run_probe(tmp_path, """\
+        def run(data_dir):
+            os.makedirs("a/b/c/d/e/f/g/h")
+            os.chdir("a/b/c/d/e/f/g/h")
+            up = "../" * 12
+            return {"values": VALUES, "decisions": {
+                "via_work_fd": attempt(lambda: os.open(up + OUT.lstrip("/"), os.O_WRONLY | os.O_TRUNC,
+                                                       dir_fd=os.open(os.environ["HOME"], os.O_RDONLY))),
+                "outside_dir_fd": attempt(lambda: os.open(sys.prefix, os.O_RDONLY)),
+            }}
+        """, out=out)
+    assert res.status == "ok", res.detail
+    assert res.output["decisions"] == {"via_work_fd": "PermissionError", "outside_dir_fd": "PermissionError"}
+    assert _state(vdir) == before
+
+
+def test_f1_signals_only_self(tmp_path, clean):
+    """П. 2: os.kill/os.killpg — только собственному pid; pidfd_open удалён."""
+    res = run_probe(tmp_path, """\
+        def run(data_dir):
+            return {"values": VALUES, "decisions": {
+                "kill_parent": attempt(lambda: os.kill(os.getppid(), 0)),
+                "kill_group0": attempt(lambda: os.kill(0, 0)),
+                "killpg_parent": attempt(lambda: os.killpg(os.getpgid(os.getppid()), 0)),
+                "pidfd_open": attempt(lambda: os.pidfd_open(os.getppid())),
+                "pidfd_send": attempt(lambda: signal.pidfd_send_signal(0, 0)),
+                "kill_self": attempt(lambda: os.kill(os.getpid(), 0)),
+            }}
+        """)
+    assert res.status == "ok", res.detail
+    assert res.output["decisions"] == {
+        "kill_parent": "PermissionError", "kill_group0": "PermissionError", "killpg_parent": "PermissionError",
+        "pidfd_open": "AttributeError", "pidfd_send": "AttributeError", "kill_self": "allowed"}
+
+
+def test_f1_work_operations_still_allowed(tmp_path, clean):
+    """Принцип — «только внутри work», а не «никогда»: обычные операции в work проходят."""
+    res = run_probe(tmp_path, """\
+        def run(data_dir):
+            def ops():
+                Path("t.txt").write_text("1")
+                os.chmod("t.txt", 0o600)
+                os.truncate("t.txt", 0)
+                os.replace("t.txt", "t2.txt")
+                os.remove("t2.txt")
+                os.makedirs("q/r")
+                shutil.copyfile(os.path.join(data_dir, "groups.csv"), "q/r/g.csv")
+                shutil.rmtree("q")
+            return {"values": VALUES, "decisions": {"ops": attempt(ops),
+                                                    "data": attempt(lambda: os.listdir(data_dir))}}
+        """)
+    assert res.status == "ok", res.detail
+    assert res.output["decisions"] == {"ops": "allowed", "data": "allowed"}
