@@ -130,9 +130,10 @@ def test_inv2_bad_format_report():
     assert r1["summary"] == {"checks_total": 0, "checks_passed": 0, "status": "invalid"}
 
 
-def test_valid_submission_not_implemented():
-    with pytest.raises(NotImplementedError):
-        grade_bad("correct")
+def test_valid_submission_graded():
+    """После AI-09 валидная сдача доходит до отчёта (заглушка NotImplementedError снята)."""
+    r = grade_bad("correct")
+    assert r["stages"]["validate"]["status"] == "ok" and r["fields"]
 
 
 def obs(field, cons="ok", corr="ok", tol=None, ref=1.0, claimed=1.0):
@@ -284,5 +285,5 @@ def test_inv5_key_after_validate(monkeypatch, tmp_path):
     kp.write_text(json.dumps(key), encoding="utf-8")
     out = tmp_path / "out"
     with pytest.raises(GraderInputError):
-        pipeline.grade(sub("bad-format"), VARIANT, kp, meta_of("bad-format"), CFG)
-    assert not out.exists()
+        rep.write(pipeline.grade(sub("bad-format"), VARIANT, kp, meta_of("bad-format"), CFG), out)
+    assert not out.exists()  # ошибка ключа прерывает до записи: отчёт не пишется

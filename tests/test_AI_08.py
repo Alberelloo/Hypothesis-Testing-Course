@@ -230,8 +230,7 @@ def test_inv2_order_validate_execute_key(monkeypatch, clean):
     monkeypatch.setattr(val, "validate", lambda *a, **k: (order.append("validate"), real_v(*a, **k))[1])
     monkeypatch.setattr(ex, "execute", lambda *a, **k: (order.append("execute"), real_x(*a, **k))[1])
     monkeypatch.setattr(pipeline, "load_key", lambda *a, **k: (order.append("key"), real_k(*a, **k))[1])
-    with pytest.raises(NotImplementedError, match="AI-09"):
-        pipeline.grade(sub("correct"), VARIANT, KEY, meta_of("correct"), CFG)
+    pipeline.grade(sub("correct"), VARIANT, KEY, meta_of("correct"), CFG)  # после AI-09 — отчёт, не заглушка
     assert order == ["validate", "execute", "key"]
 
 
