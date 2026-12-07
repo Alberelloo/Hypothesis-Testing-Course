@@ -47,7 +47,7 @@ from variants.p5.build import (EXIT_REFUSED, ID_BITS, REGISTRY_COLUMNS, BuildRef
 
 CELLS_PATH = HERE / "cells.toml"
 CSV_NAME = "hotdeals_ab.csv"
-CANDIDATES_PER_ACCEPTED = 20
+BUDGET_PATH = HERE / "build.toml"
 MC_SEEDS = tuple(range(1011, 1021))   # 10 независимых прогонов gst_boundaries с R ноутбука (решение формана 1)
 MIN_STOP_DAY, MAX_STOP_DAY = 2, 13    # M1: область, где определены ячейки ноутбука (cell-057; решение формана 2)
 M2_MCSE_MULT = 4                      # M2: запас 4·MCSE (DL-19)
@@ -55,7 +55,17 @@ P_LEVEL = 0.05                        # M3: уровень разового од
 CHECK_NAMES = ("M0", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8")
 SPREAD_FIELDS = ("stop_day_gst", "harm_day", "conv_diff_d14", "cancel_diff_d28")
 CI_CONF, CI_METHOD = 0.95, "clopper-pearson"
-STOP_LO = 0.02
+
+
+def load_budget(path=BUDGET_PATH) -> dict:
+    """Бюджет сборки (решение формана 3): `max_minutes_per_variant`, `seconds_per_candidate_ref`."""
+    with open(path, "rb") as fh:
+        return tomllib.load(fh)
+
+
+def default_max_candidates(n_accepted, budget) -> int:
+    """Лимит кандидатов по умолчанию из бюджета: ceil(N · max_minutes_per_variant · 60 / seconds_per_candidate_ref)."""
+    return math.ceil(n_accepted * budget["max_minutes_per_variant"] * 60 / budget["seconds_per_candidate_ref"])
 
 
 def course_dir() -> Path:
@@ -287,24 +297,42 @@ def write_outputs(out: Path, rows, accepted, commit):
         (data_dir / "manifest.json").write_text(canonical_json(manifest), encoding="utf-8")
 
 
-def summary_lines(candidates, accepted) -> list:
-    """Доля принятых и отбракованных по каждому условию с 95 % CP-интервалом; разброс ключевых чисел (DL-17, DL-19)."""
+def cost(candidates, accepted, budget) -> dict:
+    """Стоимость сборки (решение формана 3): t̄, p̂ и p_lo (95 % CP), ожидаемое t̄/p̂ и верхнее t̄/p_lo время
+    на принятый вариант в секундах; `stop` — t̄/p_lo > max_minutes_per_variant (при p_lo = 0 — бесконечность)."""
+    n, k = len(candidates), len(accepted)
+    lo, hi = proportion_ci(k, n, CI_CONF, CI_METHOD)
+    t_mean = statistics.mean(c.seconds for c in candidates)
+    expected = t_mean / (k / n) if k else math.inf
+    upper = t_mean / lo if lo > 0 else math.inf
+    limit = budget["max_minutes_per_variant"] * 60
+    return {"n": n, "k": k, "p_hat": k / n, "p_lo": lo, "p_hi": hi, "t_mean": t_mean,
+            "expected_s": expected, "upper_s": upper, "limit_s": limit, "stop": not upper <= limit}
+
+
+def _minutes(seconds):
+    return "∞" if math.isinf(seconds) else f"{seconds / 60:.1f} мин"
+
+
+def summary_lines(candidates, accepted, n_requested=None, budget=None) -> list:
+    """Доля принятых и отбракованных по каждому условию с 95 % CP-интервалом; разброс ключевых чисел (DL-17, DL-19);
+    стоимость сборки на вариант и на запрошенные N с критерием STOP (решение формана 3)."""
     n = len(candidates)
     if not n:
         return ["кандидатов нет"]
+    budget = load_budget() if budget is None else budget
 
     def rate(k):
         lo, hi = proportion_ci(k, n, CI_CONF, CI_METHOD)
-        return f"{k}/{n} = {k / n:.3f} [{lo:.3f}; {hi:.3f}]", lo
+        return f"{k}/{n} = {k / n:.3f} [{lo:.3f}; {hi:.3f}]"
 
-    text, lo = rate(len(accepted))
-    lines = [f"принято: {text} (95 % CP)"]
+    lines = [f"принято: {rate(len(accepted))} (95 % CP)"]
     counts = {name: 0 for name in CHECK_NAMES}
     for c in candidates:
         if not c.accepted:
             counts[check_name(c.reason)] += 1
     for name in CHECK_NAMES:
-        lines.append(f"отбраковано по {name}: {rate(counts[name])[0]}")
+        lines.append(f"отбраковано по {name}: {rate(counts[name])}")
     secs = [c.seconds for c in candidates]
     lines.append(f"время на кандидата: среднее {statistics.mean(secs):.1f} с, максимум {max(secs):.1f} с")
     if accepted:
@@ -313,8 +341,15 @@ def summary_lines(candidates, accepted) -> list:
             vals = [r[f][1] for r in refs]
             lines.append(f"{f} по принятым: min {min(vals):.6g}, медиана {statistics.median(vals):.6g}, "
                          f"max {max(vals):.6g}")
-    if n >= 2 and lo < STOP_LO:
-        lines.append(f"STOP: нижняя граница доли принятых {lo:.3f} < {STOP_LO} — вариантов не хватит на поток")
+    c = cost(candidates, accepted, budget)
+    lines.append(f"стоимость на принятый вариант: ожидаемая t̄/p̂ = {_minutes(c['expected_s'])}, "
+                 f"верхняя t̄/p_lo = {_minutes(c['upper_s'])} (бюджет {_minutes(c['limit_s'])})")
+    if n_requested:
+        lines.append(f"на N = {n_requested}: ожидаемо {_minutes(n_requested * c['expected_s'])}, "
+                     f"верхняя оценка {_minutes(n_requested * c['upper_s'])}")
+    if c["stop"]:
+        lines.append(f"STOP: верхняя оценка времени на вариант {_minutes(c['upper_s'])} > бюджета "
+                     f"{_minutes(c['limit_s'])} (max_minutes_per_variant в build.toml)")
     return lines
 
 
@@ -329,7 +364,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Реестр, ключи и данные вариантов П4 (AI-30)")
     ap.add_argument("--out", required=True, help="каталог выхода вне репозитория курса")
     ap.add_argument("--n-accepted", type=int, required=True, help="сколько принятых вариантов нужно")
-    ap.add_argument("--max-candidates", type=int, default=None, help="предел кандидатов (по умолчанию 20·N)")
+    ap.add_argument("--max-candidates", type=int, default=None,
+                    help="предел кандидатов (по умолчанию из бюджета build.toml)")
     ap.add_argument("--entropy", type=int, default=None, help="энтропия зёрен (по умолчанию secrets.randbits(128))")
     ap.add_argument("--allow-dirty", action="store_true", help="разрешить незакоммиченный код вариантов/П4")
     args = ap.parse_args(argv)
@@ -338,8 +374,9 @@ def main(argv=None):
               "запустите без -O", file=sys.stderr)
         return EXIT_REFUSED
     out = Path(args.out)
+    budget = load_budget()
     max_candidates = args.max_candidates if args.max_candidates is not None \
-        else CANDIDATES_PER_ACCEPTED * args.n_accepted
+        else default_max_candidates(args.n_accepted, budget)
     entropy = args.entropy if args.entropy is not None else secrets.randbits(128)
     try:
         _check_out(out)
@@ -353,7 +390,7 @@ def main(argv=None):
         rows, accepted, candidates = make_variants(entropy, args.n_accepted, max_candidates, session)
         write_outputs(out, rows, accepted, git_head())
     print(f"кандидатов: {len(rows)}, принято: {len(accepted)}; выход: {out}")
-    for line in summary_lines(candidates, accepted):
+    for line in summary_lines(candidates, accepted, args.n_accepted, budget):
         print(line)
     if len(accepted) < args.n_accepted:
         print(f"отказ: принято {len(accepted)} < {args.n_accepted} после {len(rows)} кандидатов "

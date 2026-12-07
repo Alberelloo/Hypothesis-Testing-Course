@@ -351,16 +351,35 @@ def test_inv_6_known_error_ids_in_bank():
         assert e["misconception_id"] in ids, e
 
 
-# ---------------------------------------------------------------- AI30-INV-7 (slow, критерий 5)
+def test_inv_5_cost_criterion_and_budget():
+    """Решение формана 3: STOP по t̄/p_lo > max_minutes_per_variant; лимит кандидатов по умолчанию — из бюджета."""
+    budget = tomllib.loads((AI / "variants" / "p4" / "build.toml").read_text(encoding="utf-8"))
+    assert budget == B.load_budget() and budget["max_minutes_per_variant"] == 60
+    assert B.default_max_candidates(1, budget) == -(-60 * 60 // budget["seconds_per_candidate_ref"])
+    cands = [B.Candidate(i, i < 3, "" if i < 3 else "M3: observed=0.1", seconds=6.0) for i in range(200)]
+    c = B.cost(cands, [(None, x) for x in cands if x.accepted], budget)
+    lo, _ = B.proportion_ci(3, 200, 0.95, "clopper-pearson")
+    assert c["p_lo"] == lo and abs(c["upper_s"] - 6.0 / lo) < 1e-9 and not c["stop"]
+    none = [B.Candidate(i, False, "M3: observed=0.1", seconds=6.0) for i in range(200)]
+    c0 = B.cost(none, [], budget)
+    assert c0["stop"] and c0["upper_s"] == float("inf")
+    lines = B.summary_lines(none, [], 30, budget)
+    assert any(line.startswith("стоимость на принятый вариант:") for line in lines)
+    assert any(line.startswith("на N = 30:") for line in lines)
+    assert any(line.startswith("STOP:") for line in lines)
+
+
+# ---------------------------------------------------------------- AI30-INV-7 (slow, критерий 5, решение формана 3)
 @pytest.mark.slow
 def test_inv_7_acceptance_rate_200(session):
     t0 = time.perf_counter()
     rows, accepted, cands = B.make_variants(777001, 200, 200, session)
     elapsed = time.perf_counter() - t0
     assert len(cands) == 200 and len(rows) == 200
-    lines = B.summary_lines(cands, accepted)
+    budget = B.load_budget()
+    lines = B.summary_lines(cands, accepted, 30, budget)
     print("\n".join(lines))
     print(f"всего {elapsed:.0f} с на 200 кандидатов")
-    k = len(accepted)
-    lo, hi = B.proportion_ci(k, 200, 0.95, "clopper-pearson")
-    assert lo >= B.STOP_LO, f"STOP: нижняя граница доли принятых {lo:.3f} < {B.STOP_LO}"
+    c = B.cost(cands, accepted, budget)
+    assert not c["stop"], (f"STOP: t̄/p_lo = {c['upper_s'] / 60:.1f} мин > "
+                           f"{budget['max_minutes_per_variant']} мин на вариант")
