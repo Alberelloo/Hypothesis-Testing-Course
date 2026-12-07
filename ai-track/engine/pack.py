@@ -29,13 +29,22 @@ class MetricSpec:
     definition: str
 
 
+@dataclass(frozen=True)
+class BreakageSpec:
+    """Поломка сценария. `violates_unique` — таблицы, ключ которых поломка вправе нарушать (ENG-5);
+    `None` — без объявления (Р5: в режиме с такой поломкой уникальность ключей снимается со всех таблиц)."""
+
+    name: str
+    violates_unique: tuple | None = None
+
+
 @runtime_checkable
 class Scenario(Protocol):
     """Сценарий пака: параметры, допустимые поломки, таблицы студента, генерация и самопроверки."""
 
     name: str
     params: list  # list[ParamSpec]
-    allowed_breakages: list  # list[str]
+    allowed_breakages: list  # list[str | BreakageSpec]; str ≡ BreakageSpec(name)
     tables: list  # list[str] — имена таблиц студента
 
     def generate(self, seed, params, breakages):

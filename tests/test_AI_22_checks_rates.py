@@ -76,3 +76,22 @@ def test_proportion_ci_rejects_bad_input():
     for args in [(1, 0, 0.95, "wilson"), (5, 4, 0.95, "wilson"), (1, 4, 1.0, "wilson"), (1, 4, 0.95, "exact")]:
         with pytest.raises(ValueError):
             proportion_ci(*args)
+
+
+def _icc_observed(seed, overrides):
+    v = build_variant(TOY, "clusters", seed, overrides=overrides)
+    return {c.name: c.observed for c in v.checks}["icc_within_tol"]
+
+
+def test_icc_check_does_not_depend_on_theta_tau():
+    for s in range(1, 21):
+        base = _icc_observed(s, {})
+        for ov in [{"theta": 1.0}, {"tau": 1.0}, {"theta": 1.0, "tau": 1.0}]:
+            assert _icc_observed(s, ov) == base, (s, ov)
+
+
+def test_icc_check_not_applicable_with_one_control_cluster():
+    v = build_variant(TOY, "clusters", 1, overrides={"k": 4, "n_treat": 3}, strict=False)
+    c = {c.name: c for c in v.checks}["icc_within_tol"]
+    assert c.passed is False and c.observed is None and "не применимо" in c.rule
+    assert v.accepted is False

@@ -91,21 +91,35 @@ class ToyScenario:
             "theta_unit_avg": float((sizes * theta_j).sum() / sizes.sum()),
             "icc": float(p["icc"]), "sigma_u": sigma_u, "sigma_e": float(p["sigma_e"]),
             "m_mean_realized": m_bar, "cv_realized": float(sizes.std() / m_bar),
-            "icc_tol": float(p["icc_tol_se"] * donner_se(p["icc"], m_bar, k)),
         }
         return {"units": units, "events": events}, truth
 
     def checks(self, tables, truth, params, seed):
         events, units = tables["events"], tables["units"]
         n_dup = int(events.duplicated(subset=["event_id"]).sum())
-        merged = events.merge(units[["unit_id", "cluster_id"]], on="unit_id", how="left")
-        icc_hat = anova_icc(merged["value"].to_numpy(), merged["cluster_id"].to_numpy())
         return [
             CheckResult("event_id_unique", n_dup == 0, float(n_dup), "число повторов event_id = 0"),
-            CheckResult("icc_within_tol", abs(icc_hat - truth["icc"]) <= truth["icc_tol"], icc_hat,
-                        "|ICC_hat − icc| ≤ icc_tol_se · SE_Доннер(icc, m̄, k)"),
+            self._icc_check(events, units, truth, params),
         ]
 
+    @staticmethod
+    def _icc_check(events, units, truth, params):
+        """ICC — только по контрольным кластерам (group = A): там y = mu + u_j + e_ij при любых θ, τ.
+
+        Допуск — `icc_tol_se` асимптотических SE Доннера при реализованных m̄_A, k_A (по таблице units);
+        при малом k_A SE Доннера консервативна, доля отказов ниже номинала двустороннего правила.
+        """
+        ctrl = units[units["group"] == "A"]
+        sizes_a = ctrl.groupby("cluster_id").size()
+        k_a = len(sizes_a)
+        if k_a < 2:
+            return CheckResult("icc_within_tol", False, None,
+                               f"не применимо: контрольных кластеров {k_a} < 2 — ICC по контролю не оценить")
+        merged = events.merge(ctrl[["unit_id", "cluster_id"]], on="unit_id", how="inner")
+        icc_hat = anova_icc(merged["value"].to_numpy(), merged["cluster_id"].to_numpy())
+        tol = params["icc_tol_se"] * donner_se(truth["icc"], float(sizes_a.mean()), k_a)
+        return CheckResult("icc_within_tol", abs(icc_hat - truth["icc"]) <= tol, icc_hat,
+                           f"|ICC_hat(контроль) − icc| ≤ icc_tol_se · SE_Доннер(icc, m̄_A, k_A) = {tol:.4f}")
 
 PACK = Pack(
     name="_toy",

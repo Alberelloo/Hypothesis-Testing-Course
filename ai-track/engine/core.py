@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from . import ENGINE_VERSION
 from .checks import CheckResult
 from .io import canonical_json
+from .pack import BreakageSpec
 from .params import params_sha256, resolve
 from .seeds import validate_seed
 
@@ -26,7 +27,7 @@ class Variant:
     accepted: bool
 
 
-def _check_schema(pack, scenario, tables, truth, breakages):
+def _check_schema(pack, scenario, tables, truth, breakage_specs):
     if sorted(tables) != sorted(scenario.tables):
         raise SchemaError(f"таблицы {sorted(tables)} не совпадают с заявленными {sorted(scenario.tables)}")
     for name in scenario.tables:
@@ -38,14 +39,34 @@ def _check_schema(pack, scenario, tables, truth, breakages):
     leaked = sorted({c for name in scenario.tables for c in tables[name].columns} & set(truth))
     if leaked:
         raise SchemaError(f"ENG-2: поля истины в таблицах студента: {leaked}")
-    # ENG-5: в чистом режиме ключ строки уникален. Поломка нарушает схему намеренно —
-    # её обнаруживает заявленная самопроверка сценария (ENG-3, ENG-4; Р5 спеки).
-    if not breakages:
-        for name in scenario.tables:
-            key = pack.tables[name].key
-            if tables[name].duplicated(subset=key).any():
-                raise SchemaError(f"ENG-5: ключ {key} таблицы {name!r} не уникален")
+    # ENG-5: ключ строки уникален. Поломка нарушает схему намеренно — её обнаруживает заявленная
+    # самопроверка сценария (ENG-3, ENG-4). Снимается проверка только для таблиц из `violates_unique`
+    # включённых поломок; поломка без объявления (`None`) снимает её со всех таблиц (Р5 спеки).
+    exempt = set()
+    for b in breakage_specs:
+        if b.violates_unique is None:
+            exempt.update(scenario.tables)
+        else:
+            unknown = sorted(set(b.violates_unique) - set(scenario.tables))
+            if unknown:
+                raise SchemaError(f"поломка {b.name!r}: violates_unique содержит неизвестные таблицы {unknown}")
+            exempt.update(b.violates_unique)
+    for name in scenario.tables:
+        if name in exempt:
+            continue
+        key = pack.tables[name].key
+        if tables[name].duplicated(subset=key).any():
+            raise SchemaError(f"ENG-5: ключ {key} таблицы {name!r} не уникален")
 
+
+def _breakage_specs(scenario):
+    specs = {}
+    for b in scenario.allowed_breakages:
+        spec = BreakageSpec(b) if isinstance(b, str) else b
+        if not isinstance(spec, BreakageSpec):
+            raise TypeError(f"поломка должна быть str или BreakageSpec: {b!r}")
+        specs[spec.name] = spec
+    return specs
 
 def build_variant(pack, scenario, seed, overrides=None, breakages=(), strict=True) -> Variant:
     """Вариант сценария на зерне: таблицы студента, истина, самопроверки, признак принятия."""
@@ -56,14 +77,15 @@ def build_variant(pack, scenario, seed, overrides=None, breakages=(), strict=Tru
     if isinstance(breakages, str):
         raise ValueError(f"breakages — последовательность имён, а не строка: {breakages!r}")
     breakages = tuple(sorted(set(breakages)))
-    unknown = [b for b in breakages if b not in scenario.allowed_breakages]
+    allowed = _breakage_specs(scenario)
+    unknown = [b for b in breakages if b not in allowed]
     if unknown:
-        raise ValueError(f"неизвестные поломки {unknown}; допустимы {list(scenario.allowed_breakages)}")
+        raise ValueError(f"неизвестные поломки {unknown}; допустимы {sorted(allowed)}")
     tables, truth = scenario.generate(seed, params, breakages)
     truth = dict(truth)
     truth["breakages"] = ",".join(breakages)
     canonical_json(truth)  # истина — только скаляры Python (TypeError иначе)
-    _check_schema(pack, scenario, tables, truth, breakages)
+    _check_schema(pack, scenario, tables, truth, [allowed[b] for b in breakages])
     results = list(scenario.checks(tables, truth, params, seed))
     for r in results:
         if not isinstance(r, CheckResult):

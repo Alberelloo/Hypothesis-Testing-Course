@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ai-track"))
 import engine.packs  # noqa: E402
 from engine.core import SchemaError, build_variant  # noqa: E402
-from engine.pack import FieldSpec, Pack, TableSpec  # noqa: E402
+from engine.pack import BreakageSpec, FieldSpec, Pack, TableSpec  # noqa: E402
 from engine.packs._toy import PACK as TOY  # noqa: E402
 from engine.primitives import balanced_assignment, cluster_treatment_effects  # noqa: E402
 from engine.seeds import stream  # noqa: E402
@@ -124,3 +124,37 @@ def test_heterogeneity_truth_targets():
     assert v0.truth["theta_cluster_avg"] == v0.truth["theta_unit_avg"] == v0.truth["theta"]
     v1 = build_variant(TOY, "clusters", 3, overrides={"tau": 1.0})
     assert v1.truth["theta_cluster_avg"] != v1.truth["theta_unit_avg"]
+
+
+class _DupByBreakage(_Leaky):
+    """Подменный сценарий: поломка `dup` с `violates_unique=("events",)` дублирует строку таблицы `target`."""
+
+    def __init__(self, base, target):
+        super().__init__(base)
+        self.target = target
+        self.allowed_breakages = [BreakageSpec("dup", violates_unique=("events",)), "legacy"]
+
+    def generate(self, seed, params, breakages):
+        tables, truth = self.base.generate(seed, params, ())
+        if breakages:
+            df = tables[self.target]
+            tables[self.target] = df.iloc[np.r_[np.arange(len(df)), 0]].reset_index(drop=True)
+        return tables, truth
+
+
+def test_breakage_violates_unique_only_declared_tables():
+    base = TOY.scenarios["clusters"]
+    v = build_variant(TOY, _DupByBreakage(base, "events"), 1, breakages=("dup",))
+    assert v.truth["breakages"] == "dup"
+    with pytest.raises(SchemaError, match="ENG-5.*units"):
+        build_variant(TOY, _DupByBreakage(base, "units"), 1, breakages=("dup",))
+    # поломка без объявления (str) — Р5: снимает проверку со всех таблиц
+    build_variant(TOY, _DupByBreakage(base, "units"), 1, breakages=("legacy",))
+
+
+def test_breakage_violates_unique_unknown_table():
+    base = TOY.scenarios["clusters"]
+    sc = _DupByBreakage(base, "events")
+    sc.allowed_breakages = [BreakageSpec("dup", violates_unique=("no_such_table",))]
+    with pytest.raises(SchemaError, match="violates_unique"):
+        build_variant(TOY, sc, 1, breakages=("dup",))
