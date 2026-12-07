@@ -130,14 +130,14 @@ def test_inv_23_5_theta_5_fails_on_c2():
 
 # ---------------------------------------------------------------- решение формана 1
 def test_icc_check_uses_control_only():
-    """observed C3 не зависит от θ: оценка ICC — только по контрольным дарксторам."""
+    """При θ ≠ 0 или τ > 0 (решение формана 2 — режим «по контролю») observed C3 не зависит от θ и τ."""
     for s in range(1, 6):
-        base = _variant(s)
-        shifted = _variant(s, {"theta": 5.0}, strict=False)
-        c3 = [c for c in base.checks if c.name == "C3"][0]
-        c3_shift = [c for c in shifted.checks if c.name == "C3"][0]
-        assert c3.observed == c3_shift.observed, s
-        assert "k_A" in c3.rule
+        obs = []
+        for ov in ({"theta": 5.0}, {"theta": -3.0}, {"theta": 5.0, "tau": 2.0}):
+            c3 = [c for c in _variant(s, ov, strict=False).checks if c.name == "C3"][0]
+            assert "контроль" in c3.rule, c3.rule
+            obs.append(c3.observed)
+        assert obs[0] == obs[1] == obs[2], (s, obs)
 
 
 def test_icc_control_bias_negligible_on_p5_params():

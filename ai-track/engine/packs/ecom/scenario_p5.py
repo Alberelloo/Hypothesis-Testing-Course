@@ -57,6 +57,27 @@ def pre_corr_expected(sigma_u, sigma_e, sizes):
     return float(sigma_u ** 2 / (sigma_u ** 2 + sigma_e ** 2 * np.mean(1 / sizes)))
 
 
+def icc_c3(assignments, orders, p, tol_se, r):
+    """ICC для C3 и истины (решение формана 2, specs/AI-23.md): часть данных без воздействия.
+
+    При θ = 0 и τ = 0 воздействия нет ни у одного даркстора — оценка и допуск по всем k дарксторам, ровно как в П5
+    (значения из `r = methods.analyze`). Иначе — только по контрольным (group = A), где y = μ + u_j + e при любых
+    θ, τ; SE Доннера — при реализованных m̄_A, k_A (ANOVA-оценка при малом k смещена вниз — см. README пака).
+    """
+    if p["theta"] == 0 and p["tau"] == 0:
+        return {"scope": "все дарксторы", "k_used": int(r["k"]), "icc_hat": float(r["icc_hat"]),
+                "icc_se": float(r["icc_se"]), "icc_tol": float(r["icc_tol"])}
+    ctrl_ids = assignments.loc[assignments["group"] == "A", "store_id"]
+    ctrl = orders[orders["store_id"].isin(ctrl_ids)]
+    sizes_a = ctrl.groupby("store_id").size()
+    k_a = len(sizes_a)
+    if k_a < 2:
+        return {"scope": "контроль", "k_used": k_a, "icc_hat": None, "icc_se": None, "icc_tol": None}
+    se = float(methods.donner_se(p["icc"], float(sizes_a.mean()), k_a))
+    return {"scope": "контроль", "k_used": k_a, "icc_hat": float(methods.anova_icc(ctrl, "store_id", "delivery_min")),
+            "icc_se": se, "icc_tol": float(tol_se * se)}
+
+
 class P5Clusters:
     name = "p5_clusters"
     allowed_breakages = []  # только механизмы П5 (ENG-3 для П5 — «поломка» в методе, ADR 0031 D1)
@@ -88,6 +109,7 @@ class P5Clusters:
         tables = {"assignments": assignments, "orders": orders}
 
         r = methods.analyze(assignments, orders, p["icc"], self.thresholds["c3_tol_se"])
+        c3 = icc_c3(assignments, orders, p, self.thresholds["c3_tol_se"], r)
         rates = methods.placebo(assignments, orders, p["placebo_reps"], p["n_treat"], p["alpha"],
                                 offset_stream(seed, p["placebo_seed_offset"]))  # M7
         truth = {
@@ -97,7 +119,7 @@ class P5Clusters:
             "theta_cluster_avg": float(theta_j.mean()),
             "theta_unit_avg": float((sizes * theta_j).sum() / sizes.sum()),
             "de_equal": float(r["de_equal"]), "de_unequal": float(r["de_unequal"]),
-            "icc_se": float(r["icc_se"]), "icc_tol": float(r["icc_tol"]), "icc_hat": float(r["icc_hat"]),
+            "icc_se": c3["icc_se"], "icc_tol": c3["icc_tol"], "icc_hat": c3["icc_hat"],
             "naive_p": r["naive_p"], "se_naive": r["se_naive"], "cluster_p": r["cluster_p"],
             "se_cluster": r["se_cluster"], "cluster_df": r["cluster_df"], "agg_p": r["agg_p"],
             "de_emp": float((r["se_cluster"] / r["se_naive"]) ** 2),
@@ -136,7 +158,7 @@ class P5Clusters:
         c2 = (r["cluster_df"] == k - 1 and r["cluster_p"] > th["c2_p_min"] and r["agg_p"] > th["c2_p_min"])
         out.append(CheckResult("C2", c2, r["cluster_p"],
                                f"cluster_df = k − 1; cluster_p > {th['c2_p_min']} и agg_p > {th['c2_p_min']}"))
-        out.append(self._icc_check(assignments, orders, p, th))
+        out.append(self._icc_check(assignments, orders, p, th, r))
         # C4: эмпирический DE согласуется с de_unequal
         de_emp = (r["se_cluster"] / r["se_naive"]) ** 2
         lo, hi = stats.chi2.ppf(th["c4_quantiles"], k - 2) / (k - 2)
@@ -171,23 +193,15 @@ class P5Clusters:
         return out
 
     @staticmethod
-    def _icc_check(assignments, orders, p, th):
-        """C3: ANOVA-оценка ICC в пределах c3_tol_se · SE Доннера (решение формана 1, specs/AI-23.md).
-
-        Оценка — только по контрольным дарксторам (group = A): там y = μ + u_j + e при любых θ, τ. SE Доннера —
-        при реализованных m̄_A и k_A. ANOVA-оценка при малом k_A смещена вниз (см. README пака).
-        """
-        ctrl_ids = assignments.loc[assignments["group"] == "A", "store_id"]
-        ctrl = orders[orders["store_id"].isin(ctrl_ids)]
-        sizes_a = ctrl.groupby("store_id").size()
-        k_a = len(sizes_a)
-        if k_a < 2:
+    def _icc_check(assignments, orders, p, th, r):
+        """C3: ANOVA-оценка ICC в пределах c3_tol_se · SE Доннера (решения формана 1 и 2, specs/AI-23.md)."""
+        c3 = icc_c3(assignments, orders, p, th["c3_tol_se"], r)
+        if c3["icc_hat"] is None:
             return CheckResult("C3", False, None,
-                               f"не применимо: контрольных дарксторов {k_a} < 2 — ICC по контролю не оценить")
-        icc_hat_a = float(methods.anova_icc(ctrl, "store_id", "delivery_min"))
-        tol = float(th["c3_tol_se"] * methods.donner_se(p["icc"], float(sizes_a.mean()), k_a))
-        return CheckResult("C3", abs(icc_hat_a - p["icc"]) <= tol, icc_hat_a,
-                           f"|ICC_hat(контроль) − icc| ≤ c3_tol_se · SE_Доннер(icc, m̄_A, k_A) = {tol:.4f}")
+                               f"не применимо: контрольных дарксторов {c3['k_used']} < 2 — ICC по контролю не оценить")
+        return CheckResult("C3", abs(c3["icc_hat"] - p["icc"]) <= c3["icc_tol"], c3["icc_hat"],
+                           f"|ICC_hat({c3['scope']}) − icc| ≤ c3_tol_se · SE_Доннер(icc, m̄, k) = {c3['icc_tol']:.4f}, "
+                           f"k = {c3['k_used']}")
 
     @staticmethod
     def _pre_check(tables, truth, th, k):
