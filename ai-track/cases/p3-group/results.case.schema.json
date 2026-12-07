@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:hyp-course:ai-track:case:p3-group-offline:results:v1",
+  "title": "Сдача кейса P1 на П3: results.json",
+  "description": "Строгая схема сдачи кейса p3-group-offline (specs/AI-28.md): поверх общей схемы results v1 — ровно 8 полей, метод каждого поля фиксирован, полей Монте-Карло нет; decisions — три поля с перечислениями (их читает преподаватель, грейдер не сверяет, DL-12).",
+  "allOf": [
+    {
+      "$ref": "urn:hyp-course:ai-track:results:v1"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "task_id": {
+      "const": "p3-group-offline"
+    },
+    "contract_version": {
+      "const": 1
+    },
+    "values": {
+      "type": "object",
+      "properties": {
+        "naive_did_effect": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "did_all"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "naive_did_se": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "did_all"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "placebo_effect": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "did_all"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "placebo_se": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "did_all"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "did_matched_effect": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "did_matched"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "synth_effect": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "synth_nnls"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "yoy_effect": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "did_yoy"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "yoy_se": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "did_yoy"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "naive_did_effect",
+        "naive_did_se",
+        "placebo_effect",
+        "placebo_se",
+        "did_matched_effect",
+        "synth_effect",
+        "yoy_effect",
+        "yoy_se"
+      ],
+      "additionalProperties": false
+    },
+    "decisions": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "enum": [
+            "rollout_network",
+            "new_randomized_wave",
+            "stop"
+          ]
+        },
+        "primary_estimate": {
+          "enum": [
+            "naive_did",
+            "did_matched",
+            "synth",
+            "yoy"
+          ]
+        },
+        "second_wave_as_evidence": {
+          "enum": [
+            "yes",
+            "no"
+          ]
+        }
+      },
+      "required": [
+        "decision",
+        "primary_estimate",
+        "second_wave_as_evidence"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

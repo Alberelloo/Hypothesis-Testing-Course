@@ -1,0 +1,18 @@
+# Настройки кейса P1 на П3 (specs/AI-28.md, решение 1б; DL-25). Переход между режимами — одна строка panel_mode,
+# без правки кода: `cases/common.py::gitignore_fragment` читает этот файл.
+#
+# panel_mode = "commit" (по умолчанию, DL-25 (а)): группа кладёт data/train.csv и data/store.csv закреплённой версии
+#   в свой ПРИВАТНЫЙ репозиторий в организации курса и коммитит их.
+# panel_mode = "local" (DL-25 (б)): файлы панели только у группы локально; раздача (AI-14) дописывает в .gitignore
+#   группы строки gitignore.local. Smoke в CI тогда даёт `data: warn` и ошибку исполнения — это ожидаемо, группа
+#   запускает smoke локально; шаблон репозитория (AI-10) не меняется.
+panel_mode = "commit"
+
+# Предел размера одного файла на GitHub (внешний факт, не предпилотное допущение): GitHub блокирует файлы больше
+# 100 МиБ — https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github
+# Проверка — `common.check_panel_size(panel_dir, github_file_limit_mb)` при первом запуске преподавателя;
+# превышение → panel_mode = "local" с записью в отчёт.
+github_file_limit_mb = 100
+
+[gitignore]
+local = ["data/train.csv", "data/store.csv"]

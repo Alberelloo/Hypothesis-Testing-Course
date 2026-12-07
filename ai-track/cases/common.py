@@ -8,6 +8,10 @@
   раздел «Честное ограничение варианта», рубрика (ADR 0018 D4), раздаваемые файлы без фикстурных решений и эталонов
   (DL-23).
 
+Дописано в AI-28 (кейс П3, панель Rossmann): `panel_entries(panel_toml)` — записи `data` для `train.csv`, `store.csv`
+из `panel.toml`; `check_panel_size(panel_dir, limit_mb)`; `case_config`/`gitignore_fragment` — режим хранения панели
+у группы из `case.toml` (DL-25); формулировка «Честного ограничения» по кейсу — `HONEST_PHRASES`.
+
 Состав каталога кейса: `task.template.json`, `results.case.schema.json`, `rubric.toml`, `task.md`, `teacher.md`.
 Студентам раздаётся всё, кроме `teacher.md`.
 """
@@ -41,6 +45,8 @@ SEC_TOL = "Допуски по полям"
 SEC_PLAN = "План пары"
 SEC_CHECKLIST = "Чек-лист"
 HONEST_PHRASE = "варианты различаются реализацией случайности"
+# Кейсы, где варианты различаются не только случайностью (каталог кейса → обязательная формулировка)
+HONEST_PHRASES = {"p3-group": "варианты различаются составом пула и параметрами эффекта в коридоре (DL-18)"}
 TOL_TYPES = {"замкнутая форма": False, "Монте-Карло": True}   # тип строки таблицы допусков → есть ли у поля mc
 PLAN_SECTION = "ppa_13"
 RUBRIC_MIN, RUBRIC_MAX = 4, 6
@@ -264,9 +270,61 @@ def case_errors(case_dir) -> list[str]:
         for mc_id in sorted(set(MC_ID.findall((case_dir / name).read_text(encoding="utf-8")))):
             if mc_id not in known:
                 errors.append(f"{name}: {mc_id} нет в банке")
+    phrase = HONEST_PHRASES.get(case_dir.name, HONEST_PHRASE)
     honest = section(teacher_text, SEC_HONEST)
-    if honest is None or HONEST_PHRASE not in honest:
-        errors.append(f"teacher.md: нет раздела «{SEC_HONEST}» с формулировкой «{HONEST_PHRASE}…»")
+    if honest is None or phrase not in honest:
+        errors.append(f"teacher.md: нет раздела «{SEC_HONEST}» с формулировкой «{phrase}…»")
     errors += _rubric_errors(case["rubric"])
     errors += leak_errors(case_dir)
     return errors
+
+
+# ---------------------------------------------------------------- панель кейса П3 (AI-28, DL-16, DL-25)
+
+CASE_TOML = "case.toml"
+PANEL_FILES = ("train", "store")          # ключи panel.toml: <имя>_sha256, <имя>_rows; файл data/<имя>.csv
+PANEL_MODES = ("commit", "local")
+PANEL_UNFILLED = "заполните panel.toml по первому запуску (AI-27)"
+
+
+def panel_entries(panel_toml_path) -> list[dict]:
+    """Записи `task.json.data` для панели: `[{path, sha256, rows}]` по `train.csv`, `store.csv` из `panel.toml`.
+
+    Пустой sha256 или `rows = 0` (до первого запуска преподавателя) → `ValueError`.
+    """
+    with open(panel_toml_path, "rb") as f:
+        panel = tomllib.load(f)
+    out = []
+    for name in PANEL_FILES:
+        sha, rows = panel.get(f"{name}_sha256", ""), panel.get(f"{name}_rows", 0)
+        if not sha or not rows:
+            raise ValueError(PANEL_UNFILLED)
+        out.append({"path": f"data/{name}.csv", "sha256": sha, "rows": int(rows)})
+    return out
+
+
+def check_panel_size(panel_dir, limit_mb) -> list[str]:
+    """Файлы панели больше `limit_mb` МиБ (предел — `case.toml: github_file_limit_mb`); пустой список — норма."""
+    errors = []
+    for name in PANEL_FILES:
+        p = Path(panel_dir) / f"{name}.csv"
+        size_mb = p.stat().st_size / 2 ** 20
+        if size_mb > limit_mb:
+            errors.append(f"{p.name}: {size_mb:.1f} МиБ больше предела {limit_mb} МиБ — режим panel_mode = \"local\"")
+    return errors
+
+
+def case_config(case_dir) -> dict:
+    """`case.toml` кейса; `panel_mode` ∈ PANEL_MODES, иначе `ValueError`."""
+    with open(Path(case_dir) / CASE_TOML, "rb") as f:
+        cfg = tomllib.load(f)
+    if cfg.get("panel_mode") not in PANEL_MODES:
+        raise ValueError(f"{CASE_TOML}: panel_mode должен быть одним из {PANEL_MODES}")
+    return cfg
+
+
+def gitignore_fragment(case_dir) -> list[str]:
+    """Строки, которые раздача (AI-14) дописывает в `.gitignore` группы: `gitignore.local` в режиме `local`,
+    пусто в режиме `commit`."""
+    cfg = case_config(case_dir)
+    return list(cfg["gitignore"]["local"]) if cfg["panel_mode"] == "local" else []
