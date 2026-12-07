@@ -27,16 +27,16 @@ class Variant:
     accepted: bool
 
 
-def _check_schema(pack, scenario, tables, truth, breakage_specs):
-    if sorted(tables) != sorted(scenario.tables):
-        raise SchemaError(f"таблицы {sorted(tables)} не совпадают с заявленными {sorted(scenario.tables)}")
-    for name in scenario.tables:
+def _check_schema(pack, expected, tables, truth, breakage_specs):
+    if sorted(tables) != sorted(expected):
+        raise SchemaError(f"таблицы {sorted(tables)} не совпадают с заявленными {sorted(expected)}")
+    for name in expected:
         if name not in pack.tables:
             raise SchemaError(f"таблица {name!r} не описана в паке {pack.name!r}")
         spec, df = pack.tables[name], tables[name]
         if list(df.columns) != spec.column_names:
             raise SchemaError(f"{name}: столбцы {list(df.columns)} ≠ TableSpec {spec.column_names}")
-    leaked = sorted({c for name in scenario.tables for c in tables[name].columns} & set(truth))
+    leaked = sorted({c for name in expected for c in tables[name].columns} & set(truth))
     if leaked:
         raise SchemaError(f"ENG-2: поля истины в таблицах студента: {leaked}")
     # ENG-5: ключ строки уникален. Поломка нарушает схему намеренно — её обнаруживает заявленная
@@ -45,13 +45,13 @@ def _check_schema(pack, scenario, tables, truth, breakage_specs):
     exempt = set()
     for b in breakage_specs:
         if b.violates_unique is None:
-            exempt.update(scenario.tables)
+            exempt.update(expected)
         else:
-            unknown = sorted(set(b.violates_unique) - set(scenario.tables))
+            unknown = sorted(set(b.violates_unique) - set(expected))
             if unknown:
                 raise SchemaError(f"поломка {b.name!r}: violates_unique содержит неизвестные таблицы {unknown}")
             exempt.update(b.violates_unique)
-    for name in scenario.tables:
+    for name in expected:
         if name in exempt:
             continue
         key = pack.tables[name].key
@@ -85,7 +85,9 @@ def build_variant(pack, scenario, seed, overrides=None, breakages=(), strict=Tru
     truth = dict(truth)
     truth["breakages"] = ",".join(breakages)
     canonical_json(truth)  # истина — только скаляры Python (TypeError иначе)
-    _check_schema(pack, scenario, tables, truth, [allowed[b] for b in breakages])
+    # Набор таблиц может зависеть от параметров (DL-10: `orders_pre` только при pre_period = true).
+    expected = scenario.tables_for(params) if hasattr(scenario, "tables_for") else scenario.tables
+    _check_schema(pack, expected, tables, truth, [allowed[b] for b in breakages])
     results = list(scenario.checks(tables, truth, params, seed))
     for r in results:
         if not isinstance(r, CheckResult):

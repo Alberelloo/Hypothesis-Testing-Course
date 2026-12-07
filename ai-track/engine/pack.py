@@ -45,7 +45,8 @@ class Scenario(Protocol):
     name: str
     params: list  # list[ParamSpec]
     allowed_breakages: list  # list[str | BreakageSpec]; str ≡ BreakageSpec(name)
-    tables: list  # list[str] — имена таблиц студента
+    tables: list  # list[str] — имена таблиц студента; если набор зависит от параметров, сценарий
+    # дополнительно определяет `tables_for(params) -> list[str]` (используется `build_variant` вместо `tables`)
 
     def generate(self, seed, params, breakages):
         """→ (tables: dict[str, DataFrame], truth: dict скаляров)."""
