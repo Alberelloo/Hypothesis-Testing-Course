@@ -176,7 +176,7 @@ smoke-workflow без секретов (ADR 0033 D3.3). Различаются �
 | Рекомендация D: Quarto поверх `.ipynb`, MkDocs выводится | **не реализовано**: сайт на MkDocs (`site/requirements.txt`: `mkdocs>=1.6,<2`; `pages.yml`: `mkdocs build`); упоминаний пилота Quarto в PROGRESS и ADR нет. Вопрос открыт вне AI-трека | `site/`, `.github/workflows/pages.yml` |
 | «pytest в CI не запускается» | **подтверждено** | единственный workflow — `pages.yml` |
 | Дрейф MkDocs 2 (`mkdocs<2`, `NO_MKDOCS_2_WARNING`) | **подтверждено** | `pages.yml`, `site/requirements.txt` |
-| Ссылка `reviews/course-1-audit/MODERNIZATION.md` битая | **подтверждено, не исправлено**: файла нет; копия — `docs/design/archive/modernization.md` (ADR 0033 OQ-10) | чтение пути |
+| Ссылка `reviews/course-1-audit/MODERNIZATION.md` битая | **исправлено 2026-12-07** (OQ-10): файла нет; копия — `docs/design/archive/modernization.md` (ADR 0033 OQ-10) | чтение пути |
 | S7: ключи вариантов — в приватном репозитории преподавателя | **подтверждено и принято** (ADR 0033 §4.1); дополнительно: `truth.csv` П5/П6 уже публичны → для оценки нужны закрытые варианты | `П5/data/truth.csv`, `П6/data/truth.csv` |
 | «AI-защита без бэкенда — только процедура преподавателя» | **подтверждено**, основа рекомендации A | — |
 | «AI-ядро C1 + C5 + C3» (ссылка на AI-CONCEPT §6) | **заменено** финальной концепцией: P1, P2, T1, T3, P4 | [archive/ai-concept-final.md](archive/ai-concept-final.md) |
