@@ -1,0 +1,188 @@
+# Доменный пак ecom: дарксторы, заказы, сценарий П5 (specs/AI-23.md).
+# Единственное место чисел пака: модули пака читают пороги, уровни и параметры отсюда.
+
+name = "ecom"
+
+# ---------------------------------------------------------------- таблицы студента
+[tables.assignments]
+key = ["store_id"]
+fields = [
+  { name = "store_id", dtype = "str", unit = "—", description = "идентификатор даркстора (единица рандомизации), DS01…" },
+  { name = "group", dtype = "str", unit = "—", description = "группа даркстора: A — контроль, B — воздействие" },
+]
+
+[tables.orders]
+key = ["order_id"]
+fields = [
+  { name = "order_id", dtype = "int", unit = "—", description = "номер заказа, с 1" },
+  { name = "store_id", dtype = "str", unit = "—", description = "даркстор, выполнивший заказ" },
+  { name = "delivery_min", dtype = "float", unit = "мин", description = "время доставки заказа, округлено до 0.1 мин" },
+]
+
+[tables.orders_pre]
+key = ["order_id"]
+fields = [
+  { name = "order_id", dtype = "int", unit = "—", description = "номер заказа пред-периода, с 1" },
+  { name = "store_id", dtype = "str", unit = "—", description = "даркстор, выполнивший заказ в пред-периоде" },
+  { name = "delivery_min", dtype = "float", unit = "мин", description = "время доставки заказа в пред-периоде (без воздействия), округлено до 0.1 мин" },
+]
+
+# ---------------------------------------------------------------- метрики
+[metrics.delivery_min]
+unit = "мин"
+definition = "время доставки заказа"
+
+[metrics.store_mean_delivery_min]
+unit = "мин"
+definition = "среднее время доставки по заказам даркстора"
+
+[metrics.orders_per_store]
+unit = "заказов"
+definition = "число заказов даркстора за период"
+
+[metrics.effect_b_minus_a]
+unit = "мин"
+definition = "разность средних времени доставки B − A"
+
+[metrics.icc]
+unit = "—"
+definition = "внутрикластерная корреляция: доля дисперсии времени доставки между дарксторами, в [0; 1)"
+
+[metrics.design_effect]
+unit = "—"
+definition = "дизайн-эффект: отношение дисперсии оценки при кластерном дизайне к дисперсии при независимых заказах"
+
+[metrics.p_value]
+unit = "—"
+definition = "p-значение: вероятность при H0 получить статистику не менее экстремальную, чем наблюдаемая"
+
+[metrics.placebo_rate]
+unit = "—"
+definition = "доля перестановок дарксторов (плацебо), на которых p < α"
+
+# ---------------------------------------------------------------- сценарий П5
+# Коридор = точка для всех параметров (DL-09 (а)): варианты различаются только зерном.
+[scenarios.p5_clusters]
+tables = ["assignments", "orders"]
+tables_pre = ["orders_pre"]
+
+[scenarios.p5_clusters.params.k]
+unit = "дарксторов"
+default = 40
+domain = [4, 1000]
+corridor = [40, 40]
+kind = "int"
+
+[scenarios.p5_clusters.params.n_treat]
+unit = "дарксторов"
+default = 20
+domain = [2, 998]  # и n_treat ≤ k − 2 (проверка в scenario_p5.py)
+corridor = [20, 20]
+kind = "int"
+
+[scenarios.p5_clusters.params.m_mean]
+unit = "заказов"
+default = 500
+domain = [2, 1000000]
+corridor = [500, 500]
+kind = "int"
+
+[scenarios.p5_clusters.params.cv_sizes]
+unit = "—"
+default = 0.6
+domain = [0.0, 3.0]  # и cv_sizes > 0 (проверка в scenario_p5.py)
+corridor = [0.6, 0.6]
+kind = "float"
+
+[scenarios.p5_clusters.params.m_min]
+unit = "заказов"
+default = 50
+domain = [2, 1000000]  # и m_min ≤ m_mean (проверка в scenario_p5.py)
+corridor = [50, 50]
+kind = "int"
+
+[scenarios.p5_clusters.params.mu]
+unit = "мин"
+default = 40.0
+domain = [-inf, inf]  # спека домена не задаёт
+corridor = [40.0, 40.0]
+kind = "float"
+
+[scenarios.p5_clusters.params.sigma_e]
+unit = "мин"
+default = 8.0
+domain = [0.0, inf]  # и sigma_e > 0 (проверка в scenario_p5.py)
+corridor = [8.0, 8.0]
+kind = "float"
+
+[scenarios.p5_clusters.params.icc]
+unit = "—"
+default = 0.05
+domain = [0.0, 1.0]  # и icc < 1 (проверка в scenario_p5.py)
+corridor = [0.05, 0.05]
+kind = "float"
+
+[scenarios.p5_clusters.params.theta]
+unit = "мин"
+default = 0.0
+domain = [-1000.0, 1000.0]
+corridor = [0.0, 0.0]
+kind = "float"
+
+[scenarios.p5_clusters.params.tau]
+unit = "мин"
+default = 0.0
+domain = [0.0, inf]
+corridor = [0.0, 0.0]
+kind = "float"
+
+[scenarios.p5_clusters.params.alpha]
+unit = "—"
+default = 0.05
+domain = [0.0, 1.0]  # и 0 < alpha < 1 (проверка в scenario_p5.py)
+corridor = [0.05, 0.05]
+kind = "float"
+
+[scenarios.p5_clusters.params.placebo_reps]
+unit = "перестановок"
+default = 1000
+domain = [100, 100000]
+corridor = [1000, 1000]
+kind = "int"
+
+[scenarios.p5_clusters.params.placebo_seed_offset]
+unit = "—"
+default = 10000
+domain = [0, inf]  # спека домена не задаёт; смещение неотрицательно (offset_stream)
+corridor = [10000, 10000]
+kind = "int"
+
+[scenarios.p5_clusters.params.decimals]
+unit = "знаков"
+default = 1
+domain = [0, 6]
+corridor = [1, 1]
+kind = "int"
+
+[scenarios.p5_clusters.params.pre_period]
+unit = "—"
+default = false
+domain = [false, true]
+corridor = [false, false]
+kind = "bool"
+
+# Пороги самопроверок — ровно как check_scenario П5; pre_corr_tol_se — DL-10.
+[scenarios.p5_clusters.checks]
+c1_naive_p_max = 0.01
+c2_p_min = 0.20
+c3_tol_se = 3
+c4_quantiles = [0.005, 0.995]
+c5_naive_min = 0.40
+c5_naive_wilson_conf = 0.99
+c5_naive_wilson_lo_min = 0.20
+c5_band_floor = 0.025
+c5_band_ceil = 0.085
+c5_band_slack = 0.02
+c5_band_mcse_mult = 2
+closed_form_rtol = 1e-8
+pre_corr_tol_se = 4
