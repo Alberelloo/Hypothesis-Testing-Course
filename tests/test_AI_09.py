@@ -282,6 +282,9 @@ BAD_KEYS = {
     "у.е., mcse = 1.5|r|": (_task_unit("у.е."), lambda k: _perm(k).update(mcse=1.5 * abs(R_PERM))),
     "у.е., mcse = inf": (_task_unit("у.е."), lambda k: _perm(k).update(mcse=math.inf)),
     "known_errors чужое поле": (TASK, lambda k: k["known_errors"][0].update(field="nope")),
+    "NaN в эталоне": (TASK, lambda k: k["reference"]["diff_mean"]["mean_diff"].update(value=math.nan)),
+    "Infinity в known_errors": (TASK, lambda k: k["known_errors"][0].update(value=math.inf)),
+    "1e999 в эталоне": (TASK, lambda k: k["reference"]["t_stat"]["welch"].update(value=json.loads("1e999"))),
 }
 GOOD_KEYS = {
     "фикстура": (TASK, lambda k: None),
@@ -307,6 +310,21 @@ def test_inv4_good_key(case):
 def test_inv4_grade_and_cli_refuse_bad_key(tmp_path):
     kp = tmp_path / "key.json"
     kp.write_text(json.dumps(_key(lambda k: _perm(k).update(mcse=_perm(k)["mcse"] * 10))), encoding="utf-8")
+    with pytest.raises(GraderInputError):
+        pipeline.grade(sub("correct"), VARIANT, kp, meta_of("correct"), CFG)
+    out = tmp_path / "out"
+    p = cli(cli_args("correct", out, key=kp))
+    print("stderr:", p.stderr)
+    assert p.returncode == 2 and p.stdout == ""
+    assert not out.exists()
+
+
+def test_inv4_cli_nan_key(tmp_path):
+    """Решение формана 4: NaN в ключе (JSON-литерал NaN) — код 2, файлов отчёта нет."""
+    kp = tmp_path / "key.json"
+    kp.write_text(json.dumps(_key(lambda k: k["reference"]["diff_mean"]["mean_diff"].update(value=math.nan))),
+                  encoding="utf-8")
+    assert "NaN" in kp.read_text(encoding="utf-8")
     with pytest.raises(GraderInputError):
         pipeline.grade(sub("correct"), VARIANT, kp, meta_of("correct"), CFG)
     out = tmp_path / "out"

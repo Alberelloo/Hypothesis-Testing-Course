@@ -37,9 +37,29 @@ def _check_mc(name, f, ref, method):
     return []
 
 
+def _finite(v):
+    return _is_num(v) and math.isfinite(v)
+
+
+def _nonfinite(key) -> list[str]:
+    """Решение формана 4: все числа ключа, которые читает сравнение, конечны."""
+    errors = []
+    for name, methods in key.get("reference", {}).items():
+        for method, ref in methods.items():
+            for what in ("value", "mcse"):
+                if what in ref and not _finite(ref[what]):
+                    errors.append(f"ключ: reference.{name}.{method}.{what}: неконечное число")
+    for i, e in enumerate(key.get("known_errors", [])):
+        if not _finite(e["value"]):
+            errors.append(f"ключ: known_errors[{i}].value: неконечное число")
+    return errors
+
+
 def check_key(task, key) -> list[str]:
     """Ошибки ключа (С11): пустой список — ключ пригоден для compare_fields."""
-    errors = []
+    errors = _nonfinite(key)
+    if errors:
+        return errors
     reference = key.get("reference", {})
     names = set()
     for f in _fields(task):
