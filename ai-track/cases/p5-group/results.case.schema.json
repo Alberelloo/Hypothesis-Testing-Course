@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:hyp-course:ai-track:case:p5-group-clusters:results:v1",
+  "title": "Сдача кейса P1 на П5: results.json",
+  "description": "Строгая схема сдачи кейса p5-group-clusters (specs/AI-12.md): поверх общей схемы results v1 — ровно 10 полей, метод каждого поля фиксирован, у плацебо-полей reps = mc.reps задачи и seed; decisions — два поля с перечислениями (их читает преподаватель, грейдер не сверяет, DL-12).",
+  "allOf": [
+    {
+      "$ref": "urn:hyp-course:ai-track:results:v1"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "task_id": {
+      "const": "p5-group-clusters"
+    },
+    "contract_version": {
+      "const": 1
+    },
+    "values": {
+      "type": "object",
+      "properties": {
+        "icc_hat": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "anova"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "se_naive": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "welch_orders"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "naive_p": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "welch_orders"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "se_cluster": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "cr1_t_kminus1"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "cluster_p": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "cr1_t_kminus1"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "agg_p": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "student_store_means"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "de_emp": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "cr1_over_welch_sq"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "placebo_naive_rate": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "permutation"
+            },
+            "reps": {
+              "const": 1000
+            },
+            "seed": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "value",
+            "method",
+            "reps",
+            "seed"
+          ],
+          "additionalProperties": false
+        },
+        "placebo_cluster_rate": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "permutation"
+            },
+            "reps": {
+              "const": 1000
+            },
+            "seed": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "value",
+            "method",
+            "reps",
+            "seed"
+          ],
+          "additionalProperties": false
+        },
+        "placebo_agg_rate": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "permutation"
+            },
+            "reps": {
+              "const": 1000
+            },
+            "seed": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "value",
+            "method",
+            "reps",
+            "seed"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "icc_hat",
+        "se_naive",
+        "naive_p",
+        "se_cluster",
+        "cluster_p",
+        "agg_p",
+        "de_emp",
+        "placebo_naive_rate",
+        "placebo_cluster_rate",
+        "placebo_agg_rate"
+      ],
+      "additionalProperties": false
+    },
+    "decisions": {
+      "type": "object",
+      "properties": {
+        "primary_method": {
+          "enum": [
+            "student_store_means",
+            "cr1_t_kminus1",
+            "welch_orders"
+          ]
+        },
+        "ship": {
+          "enum": [
+            "yes",
+            "no",
+            "inconclusive"
+          ]
+        }
+      },
+      "required": [
+        "primary_method",
+        "ship"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
