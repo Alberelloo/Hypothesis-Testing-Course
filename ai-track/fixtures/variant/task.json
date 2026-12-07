@@ -1,0 +1,60 @@
+{
+  "contract_version": 1,
+  "data": [
+    {
+      "path": "data/groups.csv",
+      "rows": 260,
+      "sha256": "3d90800f0f1c99b964d5f2e41f9ede7ec440bfc50c6fe35737c6681d29e32d21"
+    }
+  ],
+  "entrypoint": {
+    "args": [
+      "data_dir"
+    ],
+    "function": "run",
+    "module": "src/solution.py"
+  },
+  "fields": [
+    {
+      "allowed_methods": [
+        "mean_diff"
+      ],
+      "description": "Разность средних metric: mean(B) − mean(A)",
+      "kind": "number",
+      "name": "diff_mean",
+      "unit": "у.е. на пользователя"
+    },
+    {
+      "allowed_methods": [
+        "welch"
+      ],
+      "description": "t-статистика Уэлча для разности B − A (выборочные дисперсии с ddof=1)",
+      "kind": "number",
+      "name": "t_stat",
+      "unit": "безразмерная"
+    },
+    {
+      "allowed_methods": [
+        "permutation"
+      ],
+      "description": "Перестановочный p-value для |mean(B) − mean(A)|, доля перестановок с d ≥ obs",
+      "kind": "number",
+      "mc": {
+        "reps": 2000,
+        "seed_param": "seed"
+      },
+      "name": "perm_p",
+      "unit": "доля"
+    }
+  ],
+  "required_checks": [
+    "Проверить размеры групп A и B",
+    "Разность считать как B − A"
+  ],
+  "results_schema": {
+    "id": "results",
+    "version": 1
+  },
+  "task_id": "fixture-two-groups",
+  "variant_id": "v-0f1c7e"
+}

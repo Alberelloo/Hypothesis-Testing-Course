@@ -1,0 +1,57 @@
+{
+  "contract_version": 1,
+  "dgp_truth": {
+    "mu_a": 10.0,
+    "n_a": 200,
+    "n_b": 60,
+    "reps": 2000,
+    "sd_a": 1.0,
+    "sd_b": 2.0,
+    "theta": 0.25
+  },
+  "generator": {
+    "commit": "0000000000000000000000000000000000000000",
+    "name": "ai-track/fixtures/build_fixtures.py",
+    "params_sha256": "da97bcab348848898b7a3eebbca143d48000a679cca828d8f956082a5ac31d49",
+    "seed": 990001
+  },
+  "key_version": 1,
+  "known_errors": [
+    {
+      "field": "t_stat",
+      "label": "t Стьюдента с объединённой дисперсией при неравных дисперсиях и неравных размерах групп",
+      "misconception_id": "MC-fixture-2b",
+      "value": 1.3955916094124972
+    }
+  ],
+  "reference": {
+    "diff_mean": {
+      "mean_diff": {
+        "value": 0.26854746833333465
+      }
+    },
+    "perm_p": {
+      "permutation": {
+        "mcse": 0.007995303308818247,
+        "value": 0.1505
+      }
+    },
+    "t_stat": {
+      "welch": {
+        "value": 1.0620330971047365
+      }
+    }
+  },
+  "self_checks": {
+    "correct_mc_close": true,
+    "correct_mc_differs": true,
+    "estimate_differs_from_theta": true,
+    "no_reference_collision": true,
+    "perm_normal_approx": true,
+    "welch_pooled_distinct": true,
+    "wrong_not_known_error": true,
+    "wrong_number_far": true
+  },
+  "task_id": "fixture-two-groups",
+  "variant_id": "v-0f1c7e"
+}
