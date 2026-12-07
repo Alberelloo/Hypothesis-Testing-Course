@@ -1,0 +1,35 @@
+{
+  "transcript_version": 1,
+  "submission_id": "group-fixture-01",
+  "sha": "0123456789abcdef0123456789abcdef01234567",
+  "channels": [
+    "interviewer",
+    "student"
+  ],
+  "source": "manual",
+  "interviewer": "teacher",
+  "turns": [
+    {
+      "t": "00:10",
+      "speaker": "interviewer",
+      "text": "Что в вашем эксперименте является единицей рандомизации и почему именно она?",
+      "question_id": "p5g-q-01"
+    },
+    {
+      "t": "00:40",
+      "speaker": "student",
+      "text": "Даркстор, потому что рандомизировали дарксторы целиком."
+    },
+    {
+      "t": "02:00",
+      "speaker": "interviewer",
+      "text": "Какое из чисел агента вы перепроверили сами?",
+      "question_id": "p5g-q-08"
+    },
+    {
+      "t": "02:30",
+      "speaker": "student",
+      "text": "Кластерное p-значение, пересчитали по формуле из лекции."
+    }
+  ]
+}

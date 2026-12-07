@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:hyp-course:ai-track:p4-defense-transcript:v1",
+  "title": "Транскрипт защиты P4",
+  "description": "Формат транскрипта защиты (AI-17). Без имён: роли interviewer/student. Метка t = мм:сс совпадает с evidence.ref вида defense в p4-summary. Хранится только в local/ преподавателя (INV-9).",
+  "type": "object",
+  "properties": {
+    "transcript_version": {"const": 1},
+    "submission_id": {"type": "string", "pattern": "^[A-Za-z0-9._-]+$"},
+    "sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "source": {"type": "string", "enum": ["manual", "replay", "offline", "cloud"]},
+    "interviewer": {"type": "string", "enum": ["teacher", "agent"]},
+    "channels": {"const": ["interviewer", "student"]},
+    "turns": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "t": {"type": "string", "pattern": "^[0-9]{2,}:[0-5][0-9]$"},
+          "speaker": {"type": "string", "enum": ["interviewer", "student"]},
+          "text": {"type": "string", "minLength": 1},
+          "question_id": {"type": "string", "minLength": 1}
+        },
+        "required": ["t", "speaker", "text"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["transcript_version", "submission_id", "sha", "source", "interviewer", "channels", "turns"],
+  "additionalProperties": false
+}

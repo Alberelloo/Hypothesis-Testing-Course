@@ -1,0 +1,22 @@
+{
+  "summary_ref": "a13fd64b3b87f84d4675250bfb20667a3b7b9d5bed01a0df140ea8059607f8db",
+  "path": "ai_assisted",
+  "levels": {
+    "p5g-unit": 2,
+    "p5g-icc-de": 1,
+    "p5g-placebo": 1,
+    "p5g-verify": 1,
+    "p5g-conclusion": 2
+  },
+  "overrides": [
+    {
+      "criterion_id": "p5g-placebo",
+      "from": 2,
+      "to": 1,
+      "reason": "Доля срабатываний без оценки ошибки Монте-Карло"
+    }
+  ],
+  "finalized_by": "teacher",
+  "finalized_at": "2027-01-20",
+  "supersedes": null
+}
