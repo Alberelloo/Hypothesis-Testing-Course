@@ -1,8 +1,8 @@
-"""Конвейер грейдера. В AI-07 реализованы стадии 1 (validate) и 4 (report); execute — AI-08."""
+"""Конвейер грейдера: validate (AI-07) -> execute (AI-08) -> compare (AI-09) -> report (AI-07)."""
 import json
 from pathlib import Path
 
-from . import GraderInputError, contracts, report, validate
+from . import GraderInputError, contracts, execute, report, validate
 
 
 def _load_json(path, what):
@@ -29,11 +29,30 @@ def load_key(key_path, task) -> dict:
     return key
 
 
+def timeout_s(cfg):
+    """Таймаут одного прогона execute из конфига (PPA-11, DL-15: на каждый из двух прогонов)."""
+    try:
+        sec = cfg["ppa_11"]
+        value, unit = sec["value"], sec["unit"]
+    except (KeyError, TypeError):
+        raise GraderInputError("конфиг: нет ppa_11.value/ppa_11.unit") from None
+    if unit != "s":
+        raise GraderInputError("конфиг: ppa_11.unit должен быть \"s\"")
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not value > 0:
+        raise GraderInputError("конфиг: ppa_11.value должен быть положительным числом")
+    return value
+
+
 def grade(submission_dir, variant_dir, key_path, meta, cfg) -> dict:
     task = load_task(variant_dir)
     vres = validate.validate(submission_dir, task)
     if vres.status == "ok":
-        raise NotImplementedError("execute — AI-08")
+        xres = execute.execute(submission_dir, variant_dir, timeout_s(cfg))
+        key = load_key(key_path, task)
+        if xres.status == "ok":
+            raise NotImplementedError("compare — AI-09")
+        return report.build_report(task=task, key_version=key["key_version"], meta=meta, validate=vres,
+                                   execute={"status": xres.status, "runs": xres.runs}, fields=[])
     key = load_key(key_path, task)
     return report.build_report(task=task, key_version=key["key_version"], meta=meta, validate=vres,
                                execute={"status": "skipped", "runs": 0}, fields=[])
