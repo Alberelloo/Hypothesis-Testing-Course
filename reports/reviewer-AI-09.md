@@ -61,3 +61,24 @@ Infinity` у не-MC поля молча даёт **ложный `misconception_
 
 ## Круг
 1
+
+---
+
+# Круг 2 (коммит f697c98)
+
+## Вердикт
+PASS
+
+## Почему
+Исправлено ровно названное в круге 1. `compare.check_key` сначала проверяет `math.isfinite` для каждого
+`reference[f][m].value`, `mcse` и `known_errors[].value` (`_nonfinite`) и при ошибке сразу возвращает список,
+не доходя до сравнений с NaN. Новых числовых литералов нет (ast-тест зелёный). Повтор
+`/tmp/claude-0/s/784499173140/scratchpad/ai09_probe.py`: все 7 случаев (NaN/inf в эталоне не-MC, NaN в доле, NaN в
+`mcse`, NaN/inf в `known_errors`, inf у MC-поля с `unit = "у.е."`) дают ошибку ключа → `GraderInputError`.
+Ложный `MC-fixture-2b` на `wrong-number` больше не появляется: ключ отклоняется. CLI на ключе с литералом `NaN`
+возвращает код 2 с сообщением в stderr, stdout пуст, `--out` не создан. `pytest tests/test_AI_09.py`: 34 passed (24 с).
+В спеке появилось «Решение формана 4», и тесты ему соответствуют: три новых `BAD_KEYS` (NaN, Infinity, `1e999`)
+и `test_inv4_cli_nan_key`.
+
+## Круг
+2
