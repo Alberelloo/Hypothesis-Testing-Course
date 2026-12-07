@@ -374,16 +374,32 @@ def generator_run_errors_p4(base: str, head: Path, work: Path, timeout: int = 30
     return errors
 
 
-_P3_RUNNER = textwrap.dedent('''
-    import sys, types, importlib.util
-    import numpy as np, pandas as pd
+_P3_GUARD = textwrap.dedent('''
+    import sys, types, socket
     sys.dont_write_bytecode = True
-    # DL-05 (1): kagglehub ВСЕГДА заглушка, сетевых вызовов нет; обращение к нему — ошибка.
+
+    # DL-05 (1): сеть запрещена: socket.socket подменён, kagglehub — заглушка, обращение к которой падает.
+    class _NoSocket:
+        def __init__(self, *a, **k):
+            raise RuntimeError("socket.socket: сетевой вызов запрещён")
+    socket.socket = _NoSocket
     stub = types.ModuleType("kagglehub")
     def _no_network(*a, **k):
         raise RuntimeError("kagglehub.dataset_download вызван: сетевой вызов запрещён")
     stub.dataset_download = _no_network
     sys.modules["kagglehub"] = stub
+    try:                                   # проверка, что подмена реально стоит
+        socket.socket()
+    except RuntimeError:
+        pass
+    else:
+        raise SystemExit("подмена socket.socket не действует")
+    assert sys.modules["kagglehub"] is stub
+''')
+
+_P3_RUNNER = _P3_GUARD + textwrap.dedent('''
+    import importlib.util
+    import numpy as np, pandas as pd
 
     def synthetic_panel():
         weeks = pd.date_range("2013-01-07", "2015-07-20", freq="7D", name="week")
@@ -408,8 +424,33 @@ _P3_RUNNER = textwrap.dedent('''
         assert table["stockout_if_treated"].sum() == int((mod.POOL_FORMAT_A + mod.POOL_OTHER) * mod.STOCKOUT_SHARE)
         assert ((table["in_pool"] == 1) & (table["business_list"] == 1)).sum() == 0, "пул и список не пересекаются"
         assert table["traffic_uplift"].nunique() > 1 and table["check_uplift"].nunique() > 1
+        weeks = synthetic_panel()[0].index
+        wave = pd.Timestamp(mod.WAVE1_START)
+        for label, lo, hi in (("summer", "2013-07-01", "2013-09-02"), ("spring", "2013-03-04", "2013-05-06"),
+                              ("pre", wave - pd.Timedelta(weeks=mod.PRE_WEEKS), wave)):
+            assert ((weeks >= lo) & (weeks < hi)).sum() > 0, "окно " + label + " пусто"
+        fmt = synthetic_panel()[1]["StoreType"].reindex(table["store"]).to_numpy() == "a"
+        assert fmt.any() and (~fmt).any(), "нужны магазины формата a и остальных"
+        assert table.loc[fmt, "check_uplift"].mean() > table.loc[~fmt, "check_uplift"].mean(), "обе группы check_uplift"
         table.to_csv(out, index=False)
 ''')
+
+
+_BRANCH_NODES = (ast.If, ast.IfExp, ast.For, ast.While, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+
+
+def p3_branching_errors_src(src: str, label: str) -> list[str]:
+    """DL-05 (2): синтетическая панель покрывает `generate` П3, пока в ней нет ветвлений и циклов.
+
+    Появление If/IfExp/For/While/comprehension в `generate` делает вывод «панель покрывает все ветки» недействительным."""
+    errors = []
+    for node in ast.parse(src).body:
+        if isinstance(node, ast.FunctionDef) and node.name == "generate":
+            for sub in ast.walk(node):
+                if isinstance(sub, _BRANCH_NODES):
+                    errors.append(f"{label}: в generate П3 появилось {type(sub).__name__} (строка {sub.lineno}): "
+                                  "расширьте перечень покрытия синтетической панели")
+    return errors
 
 
 def generator_run_errors_p3(base: str, head: Path, work: Path, timeout: int = 300) -> list[str]:
@@ -420,6 +461,10 @@ def generator_run_errors_p3(base: str, head: Path, work: Path, timeout: int = 30
     Панель покрывает все ветки `generate`: 300 магазинов, форматы a/b/c/d (a — 120), в `rest` хватает форматов
     a (>= 60) и не-a (>= 20) для пула, 40 магазинов списка директора, 1/3 пула в stockout (проверяется в запуске)."""
     rel = f"{_folder(base, 'П3')}/{GENERATORS['П3']}"
+    br = (p3_branching_errors_src(_show_bytes(base, rel).decode("utf-8"), "база")
+          + p3_branching_errors_src(_head_bytes(head, rel).decode("utf-8"), "дерево"))
+    if br:
+        return br
     work.mkdir(parents=True, exist_ok=True)
     (work / "gen_base_src.py").write_bytes(_show_bytes(base, rel))
     (work / "gen_head_src.py").write_bytes(_head_bytes(head, rel))
@@ -774,3 +819,27 @@ def test_neg_7_positive_control_additions(base, head):
     g.write_text(src, encoding="utf-8")
     assert "check_scenario" in g.read_text(encoding="utf-8")
     assert generator_ast_errors(base, head) == []
+
+
+def test_neg_8_p3_stub_and_socket_block_network(tmp_path):
+    """AI04-INV-4 (в), DL-05 (1): заглушка kagglehub и подмена socket.socket бросают исключение."""
+    for body, text in (("import kagglehub; kagglehub.dataset_download('x/y')", "kagglehub.dataset_download вызван"),
+                       ("import socket; socket.socket()", "socket.socket")):
+        p = subprocess.run([sys.executable, "-I", "-c", _P3_GUARD + body], cwd=tmp_path, capture_output=True)
+        assert p.returncode != 0 and text in p.stderr.decode("utf-8", "replace"), (body, p.stderr[-300:])
+    ok = subprocess.run([sys.executable, "-I", "-c", _P3_GUARD], cwd=tmp_path, capture_output=True)
+    assert ok.returncode == 0, ok.stderr
+
+
+def test_neg_9_p3_generate_branching_guard(base, head, tmp_path):
+    """DL-05 (2): ветвление/цикл/comprehension в generate П3 ловится; на базе их нет."""
+    g = Path(head) / _folder(base, "П3") / GENERATORS["П3"]
+    orig = g.read_text(encoding="utf-8")
+    assert p3_branching_errors_src(orig, "база") == []
+    marker = "    rng = np.random.default_rng(seed)\n"
+    assert marker in orig
+    for extra in ("    if seed:\n        pass\n", "    x = 1 if seed else 2\n", "    for _ in range(1):\n        pass\n",
+                  "    while False:\n        pass\n", "    y = [i for i in range(2)]\n"):
+        g.write_text(orig.replace(marker, marker + extra, 1), encoding="utf-8")
+        errs = generator_run_errors_p3(base, head, tmp_path / "w")
+        assert errs and "появилось" in errs[0], (extra, errs)
