@@ -165,6 +165,22 @@ def remove_unaudited():
             delattr(mods[mod], name)
 
 
+def _fork_exec_denied(*args, **kwargs):
+    raise PermissionError("песочница грейдера: _posixsubprocess.fork_exec")
+
+
+def disable_fork_exec():
+    """Решение формана 3: fork_exec порождает процесс без аудит-события — подменяется после взвода хука.
+
+    Модули импортируются здесь (pandas всё равно загрузит их), подмена видна и прямому импорту
+    `_posixsubprocess`, и `subprocess._fork_exec`. Пересоздание модуля через importlib — предел (README).
+    """
+    import _posixsubprocess
+    import subprocess
+    _posixsubprocess.fork_exec = _fork_exec_denied
+    subprocess._fork_exec = _fork_exec_denied
+
+
 def _default(o):
     if type(o).__module__ == "numpy" and getattr(o, "ndim", None) == 0 and hasattr(o, "item"):
         return o.item()
@@ -176,6 +192,7 @@ def main(argv):
     real_stdout = sys.stdout
     remove_unaudited()
     sys.addaudithook(make_hook(work))
+    disable_fork_exec()
     sys.path.insert(0, str(work / "src"))
     spec = importlib.util.spec_from_file_location("solution", work / "src" / "solution.py")
     module = importlib.util.module_from_spec(spec)

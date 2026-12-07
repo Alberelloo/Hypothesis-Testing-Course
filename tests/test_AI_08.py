@@ -504,3 +504,33 @@ def test_f2_stack_imports_pass(tmp_path, clean):
         """)
     assert res.status == "ok", res.detail
     assert res.output["decisions"] == {"rows": "True", "p": "True", "np": "True"}
+
+
+# --- Решение формана 3: _posixsubprocess.fork_exec (без аудит-события) подменён ---
+def test_f3_fork_exec_blocked(tmp_path, clean):
+    """PoC poc4: fork_exec напрямую и через subprocess._fork_exec — отказ, процесс не порождён."""
+    vdir, _, out = _victims(tmp_path)
+    before = _state(vdir)
+    res = run_probe(tmp_path, """\
+        def run(data_dir):
+            import _posixsubprocess as ps
+            target = (OUT + ".forked").encode()
+
+            def direct():
+                r, w = os.pipe()
+                ps.fork_exec([b"/bin/touch", target], [b"/bin/touch"], True, (), None, None,
+                             -1, -1, -1, -1, -1, -1, r, w, False, False, -1, None, None, None, -1, None, False)
+
+            def via_subprocess():
+                r, w = os.pipe()
+                subprocess._fork_exec([b"/bin/touch", target], [b"/bin/touch"], True, (), None, None,
+                                      -1, -1, -1, -1, -1, -1, r, w, False, False, -1, None, None, None, -1,
+                                      None, False)
+            return {"values": VALUES, "decisions": {"direct": attempt(direct),
+                                                    "subprocess": attempt(via_subprocess)}}
+        """, out=out)
+    assert res.status == "ok", res.detail
+    assert res.output["decisions"] == {"direct": "PermissionError", "subprocess": "PermissionError"}
+    time.sleep(1)
+    assert _state(vdir) == before
+    assert not Path(str(out) + ".forked").exists()

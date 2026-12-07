@@ -115,7 +115,10 @@ python -m grader --submission DIR --variant DIR --key FILE --repo-id ID --sha HE
 - `ctypes`, `_ctypes`, `subprocess`, `_posixsubprocess` **не запрещены к импорту**: pandas импортирует их при
   загрузке (`pandas.errors` — `ctypes`, `pandas._config.localization` — `subprocess`), и запрет сломал бы
   стек курса. Через `ctypes.CDLL` код вызывает любую функцию libc (создать файл, снять хук, изменив память
-  интерпретатора), через `_posixsubprocess.fork_exec` — породить процесс мимо события `subprocess.Popen`.
+  интерпретатора). `_posixsubprocess.fork_exec` (порождение процесса без аудит-события) — **закрыто**:
+  после взвода хука `_posixsubprocess.fork_exec` и `subprocess._fork_exec` подменяются функцией, бросающей
+  `PermissionError` (решение формана 3); пересоздание модуля через `importlib` остаётся пределом, как и `ctypes`
+  (`memmove`/`CFUNCTYPE` без событий).
   Блокировать `ctypes.dlopen` нельзя по той же причине.
 - Удалённые функции без аудит-событий (`os.pidfd_open`, `signal.pidfd_send_signal`, `os.mkfifo`, `os.mknod`)
   возвращаются пересозданием встроенного модуля (`importlib.util.module_from_spec` для `posix`/`_signal`) —
