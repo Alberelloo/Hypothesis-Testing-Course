@@ -960,6 +960,41 @@ stats-review §2 («при любом дне остановки»), §5.
 
 ---
 
+## AI-трек (ветка feat/ai-redesign)
+
+Задачи с критериями приёмки, инвариантами и оценками — `docs/design/backlog-ai.md`; решения — ADR 0033
+(`docs/decisions/0033-ai-redesign.md`); фазы и календарь — `docs/design/roadmap.md`. Ни одна задача не стартует до
+фазы Ф0 «контент принят» (`docs/design/REVIEW.md` §5.1).
+
+- AI-00 · Фиксация базы приёмки — todo (ждёт Ф0)
+- AI-01 · Разминка П5 `bank/05a-p5-clusters.md` — todo
+- AI-02 · Разминка П6 `bank/05b-p6-bayes.md` — todo
+- AI-03 · `bank/index.md`: 7 семинаров, время, уверенность — blocked by OQ-12
+- AI-04 · Охранные тесты трека — todo
+- AI-05 · Контракты: JSON-схемы и пины — todo
+- AI-06 · Фикстуры грейдера — todo
+- AI-07 · Грейдер: validate + report — todo
+- AI-08 · Грейдер: execute — todo
+- AI-09 · Грейдер: compare и допуски — todo
+- AI-10 · Шаблон репозитория сдачи + smoke — todo
+- AI-11 · Адаптер генератора П5 — todo
+- AI-12 · Кейс P1 на П5 — todo
+- AI-13 · Проведение P2 с замером — blocked by OQ-12
+- AI-14 · Скрипты раздачи и снимка — blocked by OQ-2
+- AI-15 · Генеральная репетиция — blocked by OQ-2
+- AI-16 · Пилот P1/T1 на П5 — blocked by OQ-1, OQ-2, OQ-4
+- AI-17 · P4 офлайн-часть — blocked by OQ-11
+- AI-18 · P4 с моделью — blocked by OQ-5, OQ-8
+- AI-19 · Калибровка P4 — blocked by OQ-7
+- AI-20 · Пилот P4 формативно — blocked by OQ-5, OQ-8, OQ-9, OQ-11
+- AI-21 · Итог пилота и ревизия 2 ADR 0033 — todo (после пилота)
+- AI-22 · Движок DGP: ядро — blocked by OQ-4
+- AI-23 · Доменный пак ecom — blocked by OQ-4
+- AI-24 · Миграция П5 на движок — blocked by OQ-4
+- AI-25 · Адаптер П6 — todo (условно, по итогам AI-21)
+
+---
+
 ## Что не входит в этот бэклог
 
 - **Модернизация AI-компонентами и перестройка педагогического формата** — отдельный
