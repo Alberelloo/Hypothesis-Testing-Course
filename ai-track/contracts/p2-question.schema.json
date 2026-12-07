@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:hyp-course:ai-track:p2-question:v1",
+  "title": "Вопрос разминки P2 (разбор)",
+  "description": "Разбор вопроса банка bank/0*.md в машинный вид (ADR 0017 D3). misconception_id обязателен для 05a/05b, у остальных наборов появляется после AI-39.",
+  "type": "object",
+  "properties": {
+    "set": {
+      "type": "string",
+      "pattern": "^0\\d[a-z]?-[a-z0-9-]+\\.md$"
+    },
+    "seminar": {
+      "type": "string",
+      "pattern": "^П[1-7]$"
+    },
+    "number": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "options": {
+      "type": "object",
+      "properties": {
+        "A": {
+          "type": "string",
+          "minLength": 1
+        },
+        "B": {
+          "type": "string",
+          "minLength": 1
+        },
+        "C": {
+          "type": "string",
+          "minLength": 1
+        },
+        "D": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "additionalProperties": false
+    },
+    "correct": {
+      "type": "string",
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ]
+    },
+    "wrong": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "letter": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D"
+            ]
+          },
+          "misconception": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "misconception_id": {
+            "type": "string",
+            "pattern": "^MC-[a-z]+-[1-5][a-d]$"
+          }
+        },
+        "required": [
+          "letter",
+          "misconception",
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "where": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^https://github\\.com/Alberelloo/Hypothesis-Testing-Course/tree/main/"
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "set",
+    "seminar",
+    "number",
+    "options",
+    "correct",
+    "wrong",
+    "where"
+  ],
+  "additionalProperties": false
+}

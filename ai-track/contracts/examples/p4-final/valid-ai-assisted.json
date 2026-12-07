@@ -1,0 +1,18 @@
+{
+  "summary_ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "path": "ai_assisted",
+  "levels": {
+    "K1": 1
+  },
+  "overrides": [
+    {
+      "criterion_id": "K1",
+      "from": 2,
+      "to": 1,
+      "reason": "Нет доказательства в коде"
+    }
+  ],
+  "finalized_by": "teacher",
+  "finalized_at": "2027-01-20",
+  "supersedes": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}

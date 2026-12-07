@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:hyp-course:ai-track:p4-package:v1",
+  "title": "Пакет P4 package.json",
+  "description": "Пакет для P4 в local/ преподавателя, не в git (implementation.md §4.5). Пути — относительные.",
+  "type": "object",
+  "properties": {
+    "package_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "submission_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+$"
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "grader_report_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "files": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?![/\\\\])(?![A-Za-z]:)[^\\\\]+$"
+          },
+          "minItems": 1
+        },
+        "decisions": {
+          "type": "string",
+          "pattern": "^(?![/\\\\])(?![A-Za-z]:)[^\\\\]+$"
+        },
+        "agent_transcript": {
+          "type": "string",
+          "pattern": "^(?![/\\\\])(?![A-Za-z]:)[^\\\\]+$"
+        }
+      },
+      "required": [
+        "code",
+        "decisions",
+        "agent_transcript"
+      ],
+      "additionalProperties": false
+    },
+    "defense": {
+      "type": "object",
+      "properties": {
+        "transcript_path": {
+          "type": "string",
+          "pattern": "^(?![/\\\\])(?![A-Za-z]:)[^\\\\]+$"
+        },
+        "audio_path": {
+          "type": "string",
+          "pattern": "^(?![/\\\\])(?![A-Za-z]:)[^\\\\]+$"
+        },
+        "duration_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "sha_link": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "transcript_path",
+        "duration_s",
+        "sha_link"
+      ],
+      "additionalProperties": false
+    },
+    "consent": {
+      "type": "object",
+      "properties": {
+        "given": {
+          "type": "boolean"
+        },
+        "form_version": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "given",
+        "form_version"
+      ],
+      "additionalProperties": false
+    },
+    "config": {
+      "type": "object",
+      "properties": {
+        "p4": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off"
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "formative",
+            "summative"
+          ]
+        },
+        "finalizer_role": {
+          "type": "string",
+          "enum": [
+            "teacher",
+            "assistant"
+          ]
+        }
+      },
+      "required": [
+        "p4",
+        "mode",
+        "finalizer_role"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "package_version",
+    "task_id",
+    "submission_id",
+    "sha",
+    "grader_report_sha256",
+    "files",
+    "defense",
+    "consent",
+    "config"
+  ],
+  "additionalProperties": false
+}

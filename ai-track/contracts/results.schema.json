@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:hyp-course:ai-track:results:v1",
+  "title": "Результаты студента results.json",
+  "description": "Файл results.json (implementation.md §4.2). Для MC-полей reps и seed обязательны вместе.",
+  "type": "object",
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "contract_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "variant_id": {
+      "type": "string",
+      "pattern": "^v-[0-9a-f]{6,}$"
+    },
+    "values": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number"
+          },
+          "method": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reps": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "seed": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "value",
+          "method"
+        ],
+        "additionalProperties": false,
+        "dependentRequired": {
+          "reps": [
+            "seed"
+          ],
+          "seed": [
+            "reps"
+          ]
+        }
+      }
+    },
+    "decisions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "task_id",
+    "contract_version",
+    "variant_id",
+    "values",
+    "decisions"
+  ],
+  "additionalProperties": false
+}

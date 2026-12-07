@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:hyp-course:ai-track:registry-row:v1",
+  "title": "Строка реестра вариантов",
+  "description": "Строка variants/registry.csv как объект строк (значения CSV — строки).",
+  "type": "object",
+  "properties": {
+    "variant_id": {
+      "type": "string",
+      "pattern": "^v-[0-9a-f]{6,}$"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "generator": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generator_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "seed": {
+      "type": "string",
+      "pattern": "^-?[0-9]+$"
+    },
+    "params_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "accepted",
+        "rejected"
+      ]
+    },
+    "reason": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "variant_id",
+    "task_id",
+    "generator",
+    "generator_commit",
+    "seed",
+    "params_sha256",
+    "status",
+    "reason"
+  ],
+  "additionalProperties": false
+}

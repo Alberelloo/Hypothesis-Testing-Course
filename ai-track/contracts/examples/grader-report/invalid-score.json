@@ -1,0 +1,46 @@
+{
+  "report_version": 1,
+  "grader_version": "0.1.0",
+  "env_lock_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "task_id": "demo-task",
+  "contract_version": 1,
+  "variant_id": "v-7f3a91",
+  "key_version": 1,
+  "submission": {
+    "repo_id": "r-0142",
+    "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "transport": "git"
+  },
+  "stages": {
+    "validate": {
+      "status": "ok",
+      "errors": []
+    },
+    "execute": {
+      "status": "ok",
+      "runs": 2
+    }
+  },
+  "fields": [
+    {
+      "field": "effect_hat",
+      "method": "welch",
+      "claimed": 0.047,
+      "recomputed": 0.047,
+      "consistency": "ok",
+      "reference": 0.0471,
+      "tolerance": {
+        "kind": "rel",
+        "value": 1e-06
+      },
+      "correctness": "ok",
+      "misconception_id": null
+    }
+  ],
+  "summary": {
+    "checks_total": 1,
+    "checks_passed": 1,
+    "status": "all_passed",
+    "score": 1
+  }
+}

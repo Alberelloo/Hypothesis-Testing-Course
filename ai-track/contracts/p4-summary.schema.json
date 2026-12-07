@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:hyp-course:ai-track:p4-summary:v1",
+  "title": "Черновая сводка P4 summary.draft.json",
+  "description": "Черновик сводки модели (implementation.md §4.6). status только draft (INV-7); числа только ссылкой на поле отчёта грейдера (INV-10); model_id, prompt_sha256, rubric_version, mode обязательны (INV-11); итоговой оценки нет. summative требует calibration. grader_ref указывает на поле отчёта; существование индекса проверяет AI-18.",
+  "type": "object",
+  "properties": {
+    "status": {
+      "const": "draft"
+    },
+    "model_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "prompt_sha256": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rubric_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "formative",
+        "summative"
+      ]
+    },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "criterion_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "proposed_level": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2
+            ]
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "code",
+                    "decisions",
+                    "agent_transcript",
+                    "defense"
+                  ]
+                },
+                "ref": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "kind",
+                "ref"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "criterion_id",
+          "proposed_level",
+          "rationale",
+          "evidence"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "numeric_claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "quote": {
+            "type": "string",
+            "minLength": 1
+          },
+          "grader_ref": {
+            "type": "string",
+            "pattern": "^fields\\[[0-9]+\\]\\.(claimed|recomputed|reference|correctness)$"
+          }
+        },
+        "required": [
+          "quote",
+          "grader_ref"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "inconsistencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "what": {
+            "type": "string",
+            "minLength": 1
+          },
+          "said_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "did_ref": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "what",
+          "said_ref",
+          "did_ref"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "calibration": {
+      "type": "object",
+      "properties": {
+        "record_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "passed": {
+          "const": true
+        }
+      },
+      "required": [
+        "record_sha256",
+        "passed"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "status",
+    "model_id",
+    "prompt_sha256",
+    "rubric_version",
+    "mode",
+    "criteria",
+    "numeric_claims",
+    "inconsistencies"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "const": "summative"
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "then": {
+        "required": [
+          "calibration"
+        ]
+      }
+    }
+  ]
+}

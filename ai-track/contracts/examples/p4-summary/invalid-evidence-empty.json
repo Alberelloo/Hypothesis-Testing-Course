@@ -1,0 +1,22 @@
+{
+  "status": "draft",
+  "model_id": "demo-model",
+  "prompt_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "rubric_version": "1",
+  "mode": "formative",
+  "criteria": [
+    {
+      "criterion_id": "K1",
+      "proposed_level": 1,
+      "rationale": "Обоснование (синтетическое)",
+      "evidence": []
+    }
+  ],
+  "numeric_claims": [
+    {
+      "quote": "оценка совпала",
+      "grader_ref": "fields[0].correctness"
+    }
+  ],
+  "inconsistencies": []
+}

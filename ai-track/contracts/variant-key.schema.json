@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:hyp-course:ai-track:variant-key:v1",
+  "title": "Ключ варианта (приватный)",
+  "description": "Приватный ключ варианта (implementation.md §4.3). Не попадает в репозиторий студента (INV-2). dgp_truth — для самопроверок и разбора, не эталон балла.",
+  "type": "object",
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "contract_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "variant_id": {
+      "type": "string",
+      "pattern": "^v-[0-9a-f]{6,}$"
+    },
+    "key_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "generator": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "params_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "name",
+        "commit",
+        "seed",
+        "params_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "dgp_truth": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "number",
+          "string",
+          "boolean"
+        ]
+      }
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "mcse": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "known_errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "type": "number"
+          },
+          "misconception_id": {
+            "type": "string",
+            "pattern": "^MC-[a-z]+-[1-5][a-d]$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "field",
+          "value",
+          "misconception_id",
+          "label"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "self_checks": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    }
+  },
+  "required": [
+    "task_id",
+    "contract_version",
+    "variant_id",
+    "key_version",
+    "generator",
+    "dgp_truth",
+    "reference",
+    "known_errors",
+    "self_checks"
+  ],
+  "additionalProperties": false
+}
