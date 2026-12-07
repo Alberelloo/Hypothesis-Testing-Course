@@ -974,6 +974,7 @@ stats-review §2 («при любом дне остановки»), §5.
 - Ф1 · AI-01 Разминка П5 `bank/05a-p5-clusters.md` — todo
 - Ф1 · AI-02 Разминка П6 `bank/05b-p6-bayes.md` — todo
 - Ф1 · AI-03 Банк: 7 семинаров, время 10–12 мин во всех местах — todo
+- Ф1 · AI-39 ID заблуждений в наборах П1–П4, П7 (DL-06) — todo
 - Ф1 · AI-05 Контракты, пины, `pre_pilot.toml` — todo
 - Ф1 · AI-06 Фикстуры грейдера — todo
 - Ф1 · AI-07 Грейдер: validate + report — todo
