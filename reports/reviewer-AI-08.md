@@ -41,3 +41,41 @@ FAIL
 
 ## Круг
 1
+
+---
+
+# Круг 2 (коммит d8c3158)
+
+## Вердикт
+FAIL
+
+## Что закрыто (подтверждено PoC на временных копиях; ключ репозитория sha256 не изменился)
+`os.link`/`os.symlink` (в том числе внутри work), `os.truncate`/`chmod`/`chown`/`utime`/`setxattr`, `os.replace`/`remove`, `shutil.*`,
+`os.kill` родителю и `killpg`, dir_fd-обходы (`rename`/`unlink`/`mkdir`/`fchdir` с дескриптором каталога), `mkfifo`/`mknod`/`pidfd_open`
+удалены. `poc.py`, `poc2.py` — без утечек и без изменений вне work.
+
+## Почему FAIL
+1. **Новый обход на чистом Python, не названный пределом: запись вне work через `sqlite3`.**
+   `sqlite3.connect(T + "/evil.db").execute("create table a(b)")` создаёт файл вне work (`ls T` -> `evil.db`); sqlite открывает файл в C, событие
+   `open` не возникает, а событие `sqlite3.connect` хук не проверяет. Аналогично `_posixshmem.shm_open("/x", O_CREAT|O_RDWR)` создаёт
+   объект в `/dev/shm` вне work (пережил прогон; мной удалён). README про `sqlite3`/`shm_open` молчит; «нативный код» в README относится к
+   `ctypes`/C-расширениям, а это стандартные модули stdlib. Принцип «ФС вне work не меняется» (решение формана 1) нарушен.
+   - Корневая причина: (а) реализация: `_runner.make_hook`.
+   - Что сделать: в `hook` обработать событие `sqlite3.connect` (args[0] — путь: `":memory:"` и `""` допустимы, прочее — только внутри work
+     и без `..`), заблокировать `_posixshmem.shm_open`/`shm_unlink` (в `_REMOVED` для `_posixshmem`/`multiprocessing.shared_memory`, либо событие
+     `shared_memory.__init__`/`__repr__` не подходит — удалять функции). Тест: две пробы в `tests/test_AI_08.py` (файл вне work не создан;
+     `/dev/shm` без новых имён). Либо явно вписать в README, раздел «Песочница», как предел с причиной - но так как закрытие стоит одной
+     строки, закрыть предпочтительнее.
+2. **Негерметичный тест `clean` (подтверждено).** `grader_dirs()` читает глобальный `tempfile.gettempdir()` (`tests/test_AI_08.py:46`,
+   фикстура `clean`, строки 69-74). Воспроизведение: параллельно создавать/удалять `/tmp/grader-foreign-*` -> `21 passed, 6 errors` на шаге `clean`.
+   Любой другой агент/pytest, гоняющий грейдер, ломает тест. Корневая причина: (в) тест неверен.
+   - Что переписать: `tests/test_AI_08.py`, фикстура `clean` и `grader_dirs()`: собственный каталог запуска — `monkeypatch.setenv("TMPDIR", str(tmp_path/"tmp"))`
+     + `monkeypatch.setattr(tempfile, "tempdir", None)` (чтобы `mkdtemp` в `execute._run_once` взял его), и проверять `glob("grader-*")` именно в нём
+     (пусто после `execute`). Строка 226 (`Path(tempfile.gettempdir()) / "grader-xyz"`) тоже должна использовать этот каталог. То же проверить
+     в `tests/test_AI_09.py`, если есть зависимость от глобального `/tmp`.
+
+## Остаточное (не блокирует, в README уже или принять)
+`os.stat` ключа (размер/существование) — документировано; `ctypes` — предел.
+
+## Круг
+2. Если FAIL повторится на круге 3, эскалация форману.

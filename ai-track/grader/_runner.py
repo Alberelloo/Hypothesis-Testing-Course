@@ -40,6 +40,12 @@ _SIGNAL_EVENTS = frozenset({"os.kill", "os.killpg"})
 _REMOVED = (("os", "mkfifo"), ("os", "mknod"), ("os", "pidfd_open"),
             ("posix", "mkfifo"), ("posix", "mknod"), ("posix", "pidfd_open"),
             ("signal", "pidfd_send_signal"), ("_signal", "pidfd_send_signal"))
+# Решение формана 2: C-модули, которые работают с ФС, памятью или процессами мимо событий open/os.*, —
+# запрет импорта (событие import; отказ — ImportError, чтобы необязательные импорты библиотек деградировали
+# штатно). Подмодули запрещены вместе с пакетом. ctypes/_ctypes/subprocess/_posixsubprocess сюда не входят:
+# pandas импортирует их при загрузке (README, «Песочница», пределы).
+BLOCKED_IMPORTS = ("sqlite3", "_sqlite3", "_posixshmem", "multiprocessing", "_multiprocessing", "cffi",
+                   "_cffi_backend", "_ctypes_test")
 _WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
 
 
@@ -100,7 +106,11 @@ def make_hook(work):
             deny(event)
 
     def hook(event, args):
-        if event == "open":
+        if event == "import":
+            name = args[0] if args else ""
+            if isinstance(name, str) and any(name == m or name.startswith(m + ".") for m in BLOCKED_IMPORTS):
+                raise ImportError(f"песочница грейдера: import {name}")
+        elif event == "open":
             path, mode, flags = (tuple(args) + (None, None, None))[:3]
             writing = bool((flags or 0) & _WRITE_FLAGS) or (
                 isinstance(mode, str) and any(c in mode for c in "wax+"))

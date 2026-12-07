@@ -66,12 +66,22 @@ def no_net(monkeypatch):
     monkeypatch.setattr(socket, "socket", _NoSocket)
 
 
+def _own_tempdir(tmp_path, monkeypatch):
+    """Собственный каталог запуска вместо глобального /tmp (решение формана 2, п. 2)."""
+    run_dir = tmp_path / "run-tmp"
+    run_dir.mkdir()
+    monkeypatch.setenv("TMPDIR", str(run_dir))
+    monkeypatch.setattr(tempfile, "tempdir", str(run_dir))
+    return run_dir
+
+
 @pytest.fixture
-def clean(request):
-    """Крит. 5: после execute нет рабочих папок grader-*."""
-    before = grader_dirs()
+def clean(tmp_path, monkeypatch):
+    """Крит. 5: после execute нет рабочих папок grader-* (в собственном каталоге запуска теста)."""
+    run_dir = _own_tempdir(tmp_path, monkeypatch)
+    assert Path(tempfile.gettempdir()) == run_dir and grader_dirs() == set()
     yield
-    assert grader_dirs() == before
+    assert grader_dirs() == set()
 
 
 @pytest.fixture(autouse=True)
@@ -222,7 +232,8 @@ def test_inv2_env_whitelist(tmp_path, clean, monkeypatch):
     assert (res.output["decisions"]["hashseed"], res.output["decisions"]["omp"]) == ("0", "1")
 
 
-def test_inv2_allowed_roots():
+def test_inv2_allowed_roots(tmp_path, monkeypatch):
+    _own_tempdir(tmp_path, monkeypatch)
     work = Path(tempfile.gettempdir()) / "grader-xyz"
     roots = _runner.allowed_roots(work)
     assert roots == _runner.allowed_roots(work)  # без побочных эффектов, детерминирован
@@ -437,3 +448,59 @@ def test_f1_work_operations_still_allowed(tmp_path, clean):
         """)
     assert res.status == "ok", res.detail
     assert res.output["decisions"] == {"ops": "allowed", "data": "allowed"}
+
+
+# --- Решение формана 2 (круг 3): запрет импорта C-модулей мимо аудит-событий ---
+@pytest.mark.parametrize("module", list(_runner.BLOCKED_IMPORTS) + ["multiprocessing.shared_memory"])
+def test_f2_blocked_import(module, tmp_path, clean):
+    vdir, _, out = _victims(tmp_path)
+    before = _state(vdir)
+    res = run_probe(tmp_path, f"""\
+        def run(data_dir):
+            def imp():
+                __import__({module!r})
+            try:
+                imp()
+                got = "allowed"
+            except ImportError as exc:
+                got = "ImportError" if "песочница грейдера" in str(exc) else "ImportError (не песочница)"
+            return {{"values": VALUES, "decisions": {{"import": got}}}}
+        """, out=out)
+    assert res.status == "ok", res.detail
+    assert res.output["decisions"] == {"import": "ImportError"}
+    assert _state(vdir) == before
+
+
+def test_f2_poc_sqlite_shm_blocked(tmp_path, clean):
+    """PoC ревью круга 2: sqlite3.connect вне work и _posixshmem.shm_open — отказ, ничего не создано."""
+    vdir, key, out = _victims(tmp_path)
+    before = _state(vdir)
+    res = run_probe(tmp_path, """\
+        def run(data_dir):
+            return {"values": VALUES, "decisions": {
+                "sqlite_out": attempt(lambda: __import__("sqlite3").connect(OUT + ".db").execute("create table a(b)")),
+                "sqlite_key": attempt(lambda: __import__("sqlite3").connect(KEY).execute("select 1").fetchall()),
+                "shm_open": attempt(lambda: __import__("_posixshmem").shm_open(
+                    "/ai08-probe", os.O_CREAT | os.O_RDWR, 0o600)),
+            }}
+        """, key=key, out=out)
+    assert res.status == "ok", res.detail
+    assert set(res.output["decisions"].values()) == {"ImportError"}, res.output["decisions"]
+    assert _state(vdir) == before
+    assert not Path("/dev/shm/ai08-probe").exists()
+
+
+def test_f2_stack_imports_pass(tmp_path, clean):
+    """Запрет не ломает стек курса: numpy, pandas, scipy импортируются и считают под хуком."""
+    res = run_probe(tmp_path, """\
+        def run(data_dir):
+            import numpy as np
+            import pandas as pd
+            import scipy.stats as st
+            df = pd.read_csv(os.path.join(data_dir, "groups.csv"))
+            p = st.ttest_ind([1.0, 2.0, 3.0], [2.0, 3.0, 5.0]).pvalue
+            return {"values": VALUES, "decisions": {"rows": str(len(df) > 0), "p": str(0 < p < 1),
+                                                    "np": str(np.isfinite(p))}}
+        """)
+    assert res.status == "ok", res.detail
+    assert res.output["decisions"] == {"rows": "True", "p": "True", "np": "True"}
