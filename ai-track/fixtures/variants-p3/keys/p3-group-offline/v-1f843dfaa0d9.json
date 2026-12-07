@@ -1,0 +1,120 @@
+{
+  "contract_version": 1,
+  "dgp_truth": {
+    "check_uplift_a": 0.037,
+    "check_uplift_other": 0.023,
+    "revenue_uplift_a": 0.028999999999999998,
+    "revenue_uplift_other": 0.015,
+    "store_noise": 0.01,
+    "traffic_uplift": -0.008
+  },
+  "generator": {
+    "commit": "8ffb1e1c655eb7e9cd187e3e264dbe7140012c1c",
+    "name": "course:П3/generate_pilots@AI-26+synthetic",
+    "params_sha256": "aa749a419911d3bc4627ae1cac71be7a006eaf48e07e3b2132f8f8692183b34e",
+    "seed": 3909337803501518218
+  },
+  "key_version": 1,
+  "known_errors": [],
+  "reference": {
+    "adv_auc": {
+      "gbm_cv5": {
+        "value": 0.4609375
+      }
+    },
+    "adv_perm_p": {
+      "permutation_plus1": {
+        "mcse": 0.04652411930483457,
+        "value": 0.6831683168316832
+      }
+    },
+    "breakeven": {
+      "margin_cost": {
+        "value": 0.0057636180824331565
+      }
+    },
+    "did_matched_effect": {
+      "did_matched": {
+        "value": 0.09632935857115835
+      }
+    },
+    "naive_did_effect": {
+      "did_all": {
+        "value": 0.09330552000064193
+      }
+    },
+    "naive_did_se": {
+      "did_all": {
+        "value": 0.004388990247759693
+      }
+    },
+    "network_effect": {
+      "format_reweight": {
+        "value": 0.025891828814579628
+      }
+    },
+    "network_se": {
+      "format_reweight": {
+        "value": 0.005896317909578864
+      }
+    },
+    "placebo_effect": {
+      "did_all": {
+        "value": 0.06733228487766321
+      }
+    },
+    "placebo_se": {
+      "did_all": {
+        "value": 0.004490736202494299
+      }
+    },
+    "psi_level": {
+      "psi_quantile5": {
+        "value": 0.1284490200833148
+      }
+    },
+    "psi_year": {
+      "psi_quantile5": {
+        "value": 5.934813822690283
+      }
+    },
+    "synth_effect": {
+      "synth_nnls": {
+        "value": 0.028050861437138173
+      }
+    },
+    "wave1_effect": {
+      "paired_t": {
+        "value": 0.03369580706906801
+      }
+    },
+    "wave1_se": {
+      "paired_t": {
+        "value": 0.005133544855960472
+      }
+    },
+    "yoy_effect": {
+      "did_yoy": {
+        "value": 0.025973235122978725
+      }
+    },
+    "yoy_se": {
+      "did_yoy": {
+        "value": 0.005688226871621631
+      }
+    }
+  },
+  "self_checks": {
+    "C0": true,
+    "C1": true,
+    "C2": true,
+    "C3": true,
+    "M1": true,
+    "M2": true,
+    "M3": true,
+    "M4": true,
+    "adv_fields_included": true
+  },
+  "task_id": "p3-group-offline",
+  "variant_id": "v-1f843dfaa0d9"
+}

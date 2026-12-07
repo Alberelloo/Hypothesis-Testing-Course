@@ -1,0 +1,8 @@
+# Закреплённая версия панели Rossmann для вариантов П3 (specs/AI-27.md, решения 1–2; DL-16).
+# Заполняет преподаватель при первом запуске (ai-track/variants/p3/README.md): номер версии датасета на Kaggle
+# и sha256 файлов train.csv и store.csv этой версии. Пока version = 0 или sha256 пусты, build.py --panel-dir
+# отказывает. Студенты скачивают ту же версию: kagglehub.dataset_download("<handle>/versions/<version>").
+handle = "pratyushakar/rossmann-store-sales"
+version = 0
+train_sha256 = ""
+store_sha256 = ""
