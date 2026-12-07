@@ -25,3 +25,7 @@ inv_4 ниже) зелёные, 54 passed.
 
 ## Круг
 1
+
+## Дополнение (повторный прогон)
+test_B13h целиком: 20 passed (inv_6 позеленел, когда `ai-track/variants/` перестал быть untracked). test_Q05 + свидетели: 35 passed,
+1 failed — inv_4, `variants` сторонний из-за отсутствия `ai-track/variants/__init__.py` (см. выше). Вердикт AI-04b не меняется: PASS.
