@@ -9,3 +9,13 @@ check = "check_scenario"
 truth = "scenario_truth"
 outputs = ["hotdeals_ab.csv"]
 network = false
+
+[p3]
+lesson = "П3"
+path_glob = "*/П3. */data/generate_pilots.py"
+seed = 2027
+check = "check_scenario"
+truth = "scenario_truth"
+outputs = ["pilot_stores.csv"]
+network = true
+offline_check = "синтетическая панель (DL-05)"

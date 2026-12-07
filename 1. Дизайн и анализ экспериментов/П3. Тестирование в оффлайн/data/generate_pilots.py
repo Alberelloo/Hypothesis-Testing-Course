@@ -89,7 +89,74 @@ def generate(seed=SEED, params=TRUE_PARAMS):
     return table
 
 
+def check_scenario(table, revenue, info, params=TRUE_PARAMS):
+    """Самопроверка легенды: условия C0–C3 на таблице generate() и панели weekly_panel().
+
+    revenue — недельная выручка (индекс — недели, столбцы — магазины), info — store.csv с индексом Store.
+    Нарушение бросает AssertionError с префиксом "C<n>: ". Возвращает наблюдаемые величины.
+    Офлайн (без Kaggle) самопроверка выполнена на синтетической панели; на настоящей панели её запускает
+    преподаватель — это внешняя проверка, а не утверждение о магазинах Rossmann.
+    """
+    cols = ["store", "in_pool", "business_list", "traffic_uplift", "check_uplift", "stockout_if_treated"]
+    assert list(table.columns) == cols, f"C0: столбцы {list(table.columns)} вместо {cols}"
+    assert table["store"].is_unique, "C0: номера магазинов повторяются"
+    assert set(table["store"]) == set(revenue.columns), "C0: магазины таблицы не совпадают с магазинами панели"
+    for col in ("in_pool", "business_list", "stockout_if_treated"):
+        assert table[col].isin([0, 1]).all(), f"C0: флаг {col} не из {{0, 1}}"
+    for col in ("traffic_uplift", "check_uplift"):
+        assert np.isfinite(table[col].to_numpy(dtype=float)).all(), f"C0: {col} не конечен"
+
+    stores = table["store"].to_numpy()
+    is_a = info.loc[stores, "StoreType"].to_numpy() == "a"
+    pool = table["in_pool"].to_numpy() == 1
+    listed = table["business_list"].to_numpy() == 1
+    pool_a, pool_other = int((pool & is_a).sum()), int((pool & ~is_a).sum())
+    assert (pool_a, pool_other) == (POOL_FORMAT_A, POOL_OTHER), \
+        f"C1: в пуле {pool_a} магазинов формата a и {pool_other} прочих вместо {POOL_FORMAT_A} и {POOL_OTHER}"
+    assert int(listed.sum()) == BUSINESS_SIZE, f"C1: в списке директора {int(listed.sum())} магазинов"
+    assert not (pool & listed).any(), "C1: пул и список директора пересекаются"
+
+    log_rev = np.log(revenue)
+    weeks = log_rev.index
+    summer = log_rev[(weeks >= "2013-07-01") & (weeks < "2013-09-02")].mean()
+    spring = log_rev[(weeks >= "2013-03-04") & (weeks < "2013-05-06")].mean()
+    top = set((summer - spring).sort_values(ascending=False).index[:BUSINESS_SIZE])
+    assert set(stores[listed]) == top, "C2: список директора — не самый сильный летний пик 2013 года"
+    stockout = table["stockout_if_treated"].to_numpy() == 1
+    assert not (stockout & ~pool).any(), "C2: нехватка товара вне пула"
+    start = pd.Timestamp(WAVE1_START)
+    pre = log_rev[(weeks >= start - pd.Timedelta(weeks=PRE_WEEKS)) & (weeks < start)].mean()
+    n_out = int(int(pool.sum()) * STOCKOUT_SHARE)
+    largest = set(pre[stores[pool]].sort_values(ascending=False).index[:n_out])
+    assert set(stores[stockout]) == largest, f"C2: нехватка товара не в {n_out} самых крупных магазинах пула"
+
+    assert params["check_uplift_a"] > params["check_uplift_other"] > 0 > params["traffic_uplift"], \
+        "C3: параметры нарушают легенду (чек a > чек прочих > 0 > трафик)"
+    assert params["store_noise"] > 0, "C3: store_noise должен быть положительным"
+    check_a = float(table.loc[is_a, "check_uplift"].mean())
+    check_other = float(table.loc[~is_a, "check_uplift"].mean())
+    assert check_a > check_other, f"C3: средний check_uplift формата a {check_a:.4f} не выше прочих {check_other:.4f}"
+    traffic = float(table["traffic_uplift"].mean())
+    tol = 4 * params["store_noise"] / np.sqrt(len(table))
+    assert abs(traffic - params["traffic_uplift"]) <= tol, \
+        f"C3: средний traffic_uplift {traffic:.5f} дальше {tol:.5f} от параметра {params['traffic_uplift']}"
+
+    return {"n_stores": len(table), "pool_a": pool_a, "pool_other": pool_other, "n_business": int(listed.sum()),
+            "n_stockout": int(stockout.sum()), "check_mean_a": check_a, "check_mean_other": check_other,
+            "traffic_mean": traffic}
+
+
+def scenario_truth(params=TRUE_PARAMS):
+    """Истина сценария: TRUE_PARAMS и эффект на выручку (в логарифмах трафик и чек складываются)."""
+    truth = dict(params)
+    truth["revenue_uplift_a"] = params["check_uplift_a"] + params["traffic_uplift"]
+    truth["revenue_uplift_other"] = params["check_uplift_other"] + params["traffic_uplift"]
+    return dict(sorted(truth.items()))
+
+
 if __name__ == "__main__":
     table = generate()
     table.to_csv(Path(__file__).with_name("pilot_stores.csv"), index=False)
     print(table.shape, table[["in_pool", "business_list", "stockout_if_treated"]].sum().to_dict())
+    checks = check_scenario(table, *weekly_panel())
+    print("C0–C3 выполнены:", checks)
