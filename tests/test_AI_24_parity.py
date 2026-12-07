@@ -1,0 +1,254 @@
+"""Тесты AI-24a (specs/AI-24.md): сверка движка с П5 — эквивалентность по условиям сценария (DL-08).
+
+Формулировка — «эквивалентность по условиям сценария», не «совпадение генераторов»: одна функция проверок пака
+даёт те же вердикты и числа, что `check_scenario` П5, на одних таблицах; варианты движка выполняют C0–C5 П5;
+доли выполнения условий и распределения статистик на N зёрнах явно не различаются. Совпадение DGP по закону
+этим не доказывается («явного различия не найдено»).
+
+INV-24-1 (критерии 1, 2), INV-24-2 (критерий 3, slow), INV-24-3 (критерии 4, 5).
+Генератор П5 импортируется из файла через `spec_from_file_location`; файл не меняется.
+"""
+import hashlib
+import importlib.util
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import pytest
+from scipy import stats
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "ai-track"))
+from engine.core import build_variant  # noqa: E402
+from engine.packs.ecom import PACK, methods  # noqa: E402
+from engine.params import resolve  # noqa: E402
+from engine.seeds import offset_stream  # noqa: E402
+
+BASE = "d74dd70"
+P5_DATA_REL = "1. Дизайн и анализ экспериментов/П5. Кластерные AB тесты на практике/data"
+P5_DATA = ROOT / P5_DATA_REL
+GEN = P5_DATA / "generate_data.py"
+ecom = PACK
+SC = ecom.scenarios["p5_clusters"]
+P = resolve(SC.params, {}, strict=True)
+TH = SC.thresholds
+REPS = 1000
+RTOL = 1e-12
+NUM_KEYS = ("naive_p", "cluster_p", "agg_p", "icc_hat", "de_emp",
+            "placebo_naive_rate", "placebo_cluster_rate", "placebo_agg_rate")
+
+
+def _p5():
+    spec = importlib.util.spec_from_file_location("gen_p5_ai24", GEN)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+P5 = _p5()
+
+
+def ENG(s):  # noqa: N802 — обозначение спеки: ENG = build_variant(ecom, "p5_clusters", s)
+    return build_variant(ecom, "p5_clusters", s)
+
+
+def _p5_verdict(a, o, seed):
+    """Вердикт `check_scenario` П5: (None, truth+summary) — принят; (имя первой проваленной проверки, None)."""
+    try:
+        truth, summary = P5.check_scenario(a, o, reps=REPS, seed=seed)
+    except AssertionError as e:
+        msg = str(e)
+        if msg.startswith("закрытая формула"):
+            return "closed_form", None
+        return msg.split(":")[0], None
+    return None, {**truth, **summary}
+
+
+def _pack_verdict(results):
+    return next((c.name for c in results if not c.passed), None)
+
+
+def _pack_numbers(a, o, seed):
+    """Числа пака на таблицах (те же функции, что в `scenario_p5.checks`)."""
+    r = methods.analyze(a, o, P["icc"], TH["c3_tol_se"])
+    rates = methods.placebo(a, o, P["placebo_reps"], P["n_treat"], P["alpha"],
+                            offset_stream(seed, P["placebo_seed_offset"]))
+    return {"naive_p": r["naive_p"], "cluster_p": r["cluster_p"], "agg_p": r["agg_p"],
+            "icc_hat": float(r["icc_hat"]), "de_emp": float((r["se_cluster"] / r["se_naive"]) ** 2),
+            "placebo_naive_rate": rates["naive"], "placebo_cluster_rate": rates["cluster"],
+            "placebo_agg_rate": rates["agg"]}
+
+
+def _p5_numbers(ref):
+    return {"naive_p": ref["naive_p"], "cluster_p": ref["cluster_p"], "agg_p": ref["agg_p"],
+            "icc_hat": float(ref["icc_hat"]), "de_emp": float(ref["de_emp"]),
+            "placebo_naive_rate": ref["placebo_naive_rate"], "placebo_cluster_rate": ref["placebo_cluster_rate"],
+            "placebo_agg_rate": ref["placebo_agg_rate"]}
+
+
+def _num_mismatches(ours, theirs):
+    return [(k, ours[k], theirs[k]) for k in NUM_KEYS
+            if not np.isclose(ours[k], theirs[k], rtol=RTOL, atol=0)]
+
+
+# ---------------------------------------------------------------- INV-24-1, критерий 1
+def test_inv_24_1_checks_equivalent_on_p5_tables_seeds_1_20():
+    """Эквивалентность по условиям сценария: таблицы П5 generate(s) → проверки пака и check_scenario П5."""
+    problems, accepted = [], []
+    for s in range(1, 21):
+        a, o = P5.generate(s)
+        ours = _pack_verdict(SC.checks({"assignments": a, "orders": o}, {}, P, s))
+        theirs, ref = _p5_verdict(a, o, s)
+        if ours != theirs:
+            problems.append(f"s={s}: пак {ours!r} ≠ П5 {theirs!r}")
+            continue
+        if ours is None:
+            accepted.append(s)
+            bad = _num_mismatches(_pack_numbers(a, o, s), _p5_numbers(ref))
+            if bad:
+                problems.append(f"s={s}: числа расходятся {bad}")
+    print(f"эквивалентность по условиям сценария, таблицы П5, s = 1…20: принятые {accepted}")
+    assert accepted, "ни одно зерно 1…20 не принято — числа не сверены"
+    assert not problems, "\n".join(problems)
+
+
+# ---------------------------------------------------------------- INV-24-1, критерий 2
+def _s_eng(n=2, limit=1000):
+    out = []
+    for s in range(1, limit + 1):
+        v = ENG(s)
+        if v.accepted:
+            out.append(v)
+            if len(out) == n:
+                return out
+    raise AssertionError(f"меньше {n} принятых вариантов движка на зёрнах 1…{limit}")
+
+
+def test_inv_24_1_engine_variants_pass_p5_check_scenario():
+    """Ф2: вариант П5 из движка выполняет C0–C5 П5; второй вариант с другим зерном — тоже."""
+    variants = _s_eng()
+    print("S_eng (первые два принятых зерна движка):", [v.seed for v in variants])
+    for v in variants:
+        a, o = v.tables["assignments"], v.tables["orders"]
+        truth, summary = P5.check_scenario(a, o, reps=REPS, seed=v.seed)  # без исключения = C0–C5 выполнены
+        ref = {**truth, **summary}
+        bad = _num_mismatches({k: v.truth[k] for k in NUM_KEYS}, _p5_numbers(ref))
+        assert not bad, f"s={v.seed}: истина движка ≠ check_scenario П5 на таблицах движка: {bad}"
+    assert variants[0].seed != variants[1].seed
+
+
+# ---------------------------------------------------------------- INV-24-2, критерий 3 (slow)
+def _cp(x, n):
+    ci = stats.binomtest(x, n).proportion_ci(confidence_level=0.95, method="exact")
+    return ci.low, ci.high
+
+
+DIST_KEYS = ("m_mean_realized", "cv_realized", "icc_hat",
+             "placebo_naive_rate", "placebo_cluster_rate", "placebo_agg_rate")
+
+
+@pytest.mark.slow
+def test_inv_24_2_acceptance_rate_and_distributions_n200():
+    n = 200
+    seeds = range(1, n + 1)
+    eng_ok, p5_ok, fail_counts = 0, 0, {}
+    eng_stats = {k: [] for k in DIST_KEYS}
+    p5_stats = {k: [] for k in DIST_KEYS}
+    for s in seeds:
+        v = ENG(s)
+        if v.accepted:
+            eng_ok += 1
+        else:
+            name = next(c.name for c in v.checks if not c.passed)
+            fail_counts[name] = fail_counts.get(name, 0) + 1
+        for k in DIST_KEYS:
+            eng_stats[k].append(v.truth[k])
+        a, o = P5.generate(s)
+        try:
+            P5.check_scenario(a, o, reps=REPS, seed=s)
+            p5_ok += 1
+        except AssertionError:
+            pass
+        r = P5.analyze(a, o)
+        rates = P5.placebo(a, o, reps=REPS, seed=s)
+        p5_stats["m_mean_realized"].append(float(r["m_mean_realized"]))
+        p5_stats["cv_realized"].append(float(r["cv_realized"]))
+        p5_stats["icc_hat"].append(float(r["icc_hat"]))
+        for m in ("naive", "cluster", "agg"):
+            p5_stats[f"placebo_{m}_rate"].append(rates[m])
+
+    lo_e, hi_e = _cp(eng_ok, n)
+    lo_p, hi_p = _cp(p5_ok, n)
+    print(f"движок: {eng_ok}/{n}, p̂ = {eng_ok / n:.3f}, CP 95% [{lo_e:.3f}; {hi_e:.3f}]")
+    print(f"П5:     {p5_ok}/{n}, p̂ = {p5_ok / n:.3f}, CP 95% [{lo_p:.3f}; {hi_p:.3f}]")
+    print("fail_counts движка (первая проваленная проверка):", dict(sorted(fail_counts.items())))
+    fisher_p = stats.fisher_exact([[eng_ok, n - eng_ok], [p5_ok, n - p5_ok]], alternative="two-sided").pvalue
+    print(f"Фишер двусторонний: p = {fisher_p:.4f}")
+
+    z = float(stats.norm.ppf(1 - 0.001 / 2))
+    not_covering = []
+    for k in DIST_KEYS:
+        e, q = np.asarray(eng_stats[k], float), np.asarray(p5_stats[k], float)
+        d = e.mean() - q.mean()
+        half = z * np.sqrt(e.var(ddof=1) / n + q.var(ddof=1) / n)
+        print(f"{k}: движок {e.mean():.6g}, П5 {q.mean():.6g}, разность {d:.4g}, "
+              f"интервал [{d - half:.4g}; {d + half:.4g}] (z = {z:.4f})")
+        if not d - half <= 0 <= d + half:
+            not_covering.append(k)
+
+    assert lo_e > 0.05, f"нижняя граница CP доли движка {lo_e:.3f} ≤ 0.05"
+    assert fisher_p >= 0.01, f"доли движка и П5 явно различаются: Фишер p = {fisher_p:.4g}"
+    assert not not_covering, f"интервал разности средних не содержит 0: {not_covering}"
+
+
+# ---------------------------------------------------------------- INV-24-3, критерий 4
+def test_inv_24_3_eng6_one_variant_under_60s():
+    t0 = time.perf_counter()
+    v = ENG(1)
+    elapsed = time.perf_counter() - t0
+    print(f"ENG-6: построение варианта П5 с проверками (reps = {v.params['placebo_reps']}): {elapsed:.2f} с")
+    assert v.params["placebo_reps"] == REPS
+    assert elapsed < 60
+
+
+ENG7_DIRS = (ROOT / "ai-track" / "engine", ROOT / "ai-track" / "variants" / "p5")
+ENG7_FORBIDDEN = ("learning_mindset", "1. Дизайн", "Дизайн и анализ", "spec_from_file_location")
+
+
+def test_inv_24_3_eng7_engine_and_p5_do_not_read_course_files():
+    """ENG-7 (область сужена: только движок и П5; p3/p4/common под ENG-7 не подпадают)."""
+    problems, scanned = [], 0
+    for d in ENG7_DIRS:
+        if not d.exists():
+            continue
+        for path in sorted(d.rglob("*")):
+            if not path.is_file() or "__pycache__" in path.parts:
+                continue
+            scanned += 1
+            text = path.read_text(encoding="utf-8")
+            for s in ENG7_FORBIDDEN:
+                if s in text:
+                    problems.append(f"{path.relative_to(ROOT)}: {s!r}")
+    assert scanned
+    assert not problems, "\n".join(problems)
+
+
+# ---------------------------------------------------------------- INV-24-3, критерий 5
+def _git(*args):
+    return subprocess.run(["git", "-C", str(ROOT), *args], check=True, capture_output=True, text=True).stdout
+
+
+def test_inv_24_3_p5_data_untouched():
+    assert _git("diff", "--name-status", f"{BASE}..HEAD", "--", P5_DATA_REL + "/") == ""
+
+
+def test_inv_24_3_p5_generator_reproduces_csv(tmp_path):
+    subprocess.run([sys.executable, str(GEN), "--out", str(tmp_path)], check=True, capture_output=True,
+                   cwd=str(tmp_path))
+    originals = sorted(P5_DATA.glob("*.csv"))
+    assert [p.name for p in originals] == sorted(p.name for p in tmp_path.glob("*.csv"))
+    for p in originals:
+        got = hashlib.sha256((tmp_path / p.name).read_bytes()).hexdigest()
+        assert got == hashlib.sha256(p.read_bytes()).hexdigest(), p.name
