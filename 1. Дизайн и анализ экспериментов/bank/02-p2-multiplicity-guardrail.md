@@ -1,6 +1,6 @@
 # Разминка к П2: множественность и защитные метрики
 
-> **Семинар:** [П2](https://github.com/Alberelloo/Hypothesis-Testing-Course/tree/main/1.%20%D0%94%D0%B8%D0%B7%D0%B0%D0%B9%D0%BD%20%D0%B8%20%D0%B0%D0%BD%D0%B0%D0%BB%D0%B8%D0%B7%20%D1%8D%D0%BA%D1%81%D0%BF%D0%B5%D1%80%D0%B8%D0%BC%D0%B5%D0%BD%D1%82%D0%BE%D0%B2/%D0%9F2.%20%D0%A2%D0%B5%D1%81%D1%82%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D0%B5%20%D0%BD%D0%BE%D0%B2%D0%BE%D0%B9%20%D1%81%D1%82%D1%80%D0%B0%D0%BD%D0%B8%D1%86%D1%8B%20%D1%87%D0%B5%D0%BA%D0%B0%D1%83%D1%82%D0%B0.%20AB%20%D1%82%D0%B5%D1%81%D1%82%20%D0%BD%D0%B0%20z%20%D1%82%D0%B5%D1%81%D1%82%D0%B5) · **Занятия:** 02, 04, 08 · **Время:** 10–15 минут
+> **Семинар:** [П2](https://github.com/Alberelloo/Hypothesis-Testing-Course/tree/main/1.%20%D0%94%D0%B8%D0%B7%D0%B0%D0%B9%D0%BD%20%D0%B8%20%D0%B0%D0%BD%D0%B0%D0%BB%D0%B8%D0%B7%20%D1%8D%D0%BA%D1%81%D0%BF%D0%B5%D1%80%D0%B8%D0%BC%D0%B5%D0%BD%D1%82%D0%BE%D0%B2/%D0%9F2.%20%D0%A2%D0%B5%D1%81%D1%82%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%B8%D0%B5%20%D0%BD%D0%BE%D0%B2%D0%BE%D0%B9%20%D1%81%D1%82%D1%80%D0%B0%D0%BD%D0%B8%D1%86%D1%8B%20%D1%87%D0%B5%D0%BA%D0%B0%D1%83%D1%82%D0%B0.%20AB%20%D1%82%D0%B5%D1%81%D1%82%20%D0%BD%D0%B0%20z%20%D1%82%D0%B5%D1%81%D1%82%D0%B5) · **Занятия:** 02, 04, 08 · **Время:** 10–12 минут
 
 [← Банк разминок](index.md)
 
