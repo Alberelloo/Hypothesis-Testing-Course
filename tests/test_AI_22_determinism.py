@@ -1,7 +1,6 @@
 """Тесты AI-22 (specs/AI-22.md): INV-22-1 — детерминизм по зерну (ENG-1, INV-3) и критерий 3.
 
-AI-22a: `build_variant` и пак `_toy` появятся в AI-22b; до этого межпроцессный тест строит таблицы
-и истину из именованных потоков ядра (`stream`) и пишет их `write_tables` + `canonical_json`.
+Межпроцессный тест: `build_variant(_toy, …, seed)` + `write_tables` + `canonical_json(truth)`.
 """
 import hashlib
 import os
@@ -23,22 +22,14 @@ SEED = 2 ** 62 + 7
 SCRIPT = r"""
 import sys
 from pathlib import Path
-import pandas as pd
 sys.path.insert(0, sys.argv[1])
+from engine.core import build_variant
 from engine.io import canonical_json, write_tables
-from engine.seeds import stream, offset_stream
+from engine.packs._toy import PACK
 seed, out = int(sys.argv[2]), Path(sys.argv[3])
-rng_u, rng_e, rng_o = stream(seed, "units"), stream(seed, "events"), offset_stream(seed, 10_000)
-units = pd.DataFrame({"unit_id": [f"u{i:03d}" for i in range(30)],
-                      "group": rng_u.integers(0, 2, 30)})
-events = pd.DataFrame({"event_id": [f"e{i:04d}" for i in range(200)],
-                       "unit_id": rng_e.choice(units["unit_id"].to_numpy(), 200),
-                       "value": rng_e.normal(30.0, 8.0, 200).round(1),
-                       "noise": rng_o.random(200)})
-write_tables({"units": units, "events": events}, out)
-truth = {"mean_value": float(events["value"].mean()), "n_events": int(len(events)), "breakages": "",
-         "label": "истина"}
-(out / "truth.json").write_text(canonical_json(truth), encoding="utf-8")
+v = build_variant(PACK, "clusters", seed)
+write_tables(v.tables, out)
+(out / "truth.json").write_text(canonical_json(v.truth), encoding="utf-8")
 """
 
 

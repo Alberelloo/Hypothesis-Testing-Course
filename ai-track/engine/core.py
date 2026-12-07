@@ -1,0 +1,74 @@
+"""Сборка варианта (specs/AI-22.md, AI-22b): validate_seed → resolve → generate → схема → checks."""
+from dataclasses import dataclass
+
+from . import ENGINE_VERSION
+from .checks import CheckResult
+from .io import canonical_json
+from .params import params_sha256, resolve
+from .seeds import validate_seed
+
+
+class SchemaError(Exception):
+    """Нарушение схемы таблиц студента или утечка истины в таблицы (ENG-2, ENG-5)."""
+
+
+@dataclass(frozen=True)
+class Variant:
+    pack: str
+    scenario: str
+    seed: int
+    params: dict
+    params_sha256: str
+    breakages: tuple
+    tables: dict
+    truth: dict
+    checks: list
+    accepted: bool
+
+
+def _check_schema(pack, scenario, tables, truth, breakages):
+    if sorted(tables) != sorted(scenario.tables):
+        raise SchemaError(f"таблицы {sorted(tables)} не совпадают с заявленными {sorted(scenario.tables)}")
+    for name in scenario.tables:
+        if name not in pack.tables:
+            raise SchemaError(f"таблица {name!r} не описана в паке {pack.name!r}")
+        spec, df = pack.tables[name], tables[name]
+        if list(df.columns) != spec.column_names:
+            raise SchemaError(f"{name}: столбцы {list(df.columns)} ≠ TableSpec {spec.column_names}")
+    leaked = sorted({c for name in scenario.tables for c in tables[name].columns} & set(truth))
+    if leaked:
+        raise SchemaError(f"ENG-2: поля истины в таблицах студента: {leaked}")
+    # ENG-5: в чистом режиме ключ строки уникален. Поломка нарушает схему намеренно —
+    # её обнаруживает заявленная самопроверка сценария (ENG-3, ENG-4; Р5 спеки).
+    if not breakages:
+        for name in scenario.tables:
+            key = pack.tables[name].key
+            if tables[name].duplicated(subset=key).any():
+                raise SchemaError(f"ENG-5: ключ {key} таблицы {name!r} не уникален")
+
+
+def build_variant(pack, scenario, seed, overrides=None, breakages=(), strict=True) -> Variant:
+    """Вариант сценария на зерне: таблицы студента, истина, самопроверки, признак принятия."""
+    seed = validate_seed(seed)
+    if isinstance(scenario, str):
+        scenario = pack.scenarios[scenario]
+    params = resolve(scenario.params, overrides, strict=strict)
+    if isinstance(breakages, str):
+        raise ValueError(f"breakages — последовательность имён, а не строка: {breakages!r}")
+    breakages = tuple(sorted(set(breakages)))
+    unknown = [b for b in breakages if b not in scenario.allowed_breakages]
+    if unknown:
+        raise ValueError(f"неизвестные поломки {unknown}; допустимы {list(scenario.allowed_breakages)}")
+    tables, truth = scenario.generate(seed, params, breakages)
+    truth = dict(truth)
+    truth["breakages"] = ",".join(breakages)
+    canonical_json(truth)  # истина — только скаляры Python (TypeError иначе)
+    _check_schema(pack, scenario, tables, truth, breakages)
+    results = list(scenario.checks(tables, truth, params, seed))
+    for r in results:
+        if not isinstance(r, CheckResult):
+            raise TypeError(f"проверка вернула {type(r).__name__}, ожидался CheckResult")
+    return Variant(pack=pack.name, scenario=scenario.name, seed=seed, params=params,
+                   params_sha256=params_sha256(pack.name, scenario.name, params, ENGINE_VERSION),
+                   breakages=breakages, tables=tables, truth=truth, checks=results,
+                   accepted=all(r.passed for r in results))
