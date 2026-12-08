@@ -182,9 +182,9 @@ def test_inv4_apply(stage):
     # журнал
     with open(stage / "deletion-log.csv", encoding="utf-8", newline="") as f:
         log = list(csv.DictReader(f))
-    assert {(x["id"], x["kind"]) for x in log if x["kind"] != "anonymize_transcript"} | \
-           {("r-test03", "anonymize_transcript")} == EXPECT_DUE
-    assert len(log) == len(EXPECT_DUE) and all(x["n_files"] == "1" or x["n_files"] == "2" for x in log)
+    done = [x for x in log if x["status"] == "done"]
+    assert {(x["id"], x["kind"]) for x in done} == EXPECT_DUE
+    assert len(log) == 2 * len(EXPECT_DUE) == 2 * len(done) and all(x["n_files"] in ("1", "2") for x in log)
     # повторный запуск — ничего нового (идемпотентно)
     r = run("apply", "--registry", reg, "--local-root", str(stage), "--as-of", AS_OF, "--confirm")
     assert r.returncode == 0 and r.stdout.strip() == ""
@@ -256,3 +256,23 @@ def test_ai35_commit_boundaries():
                "docs/PROGRESS.md")
     assert [p for p in out if not p.startswith(allowed)] == []
     assert not any(p.startswith(("ai-track/contracts/", "ai-track/config/", "ai-track/p4/interfaces.py")) for p in out)
+
+
+def test_journal_write_ahead_on_failure(stage, monkeypatch):
+    rows = R.load_registry(FIX / "registry.csv")
+    real, calls = R._remove, []
+
+    def flaky(p):
+        calls.append(p)
+        if len(calls) == 2:
+            raise OSError("искусственный сбой")
+        real(p)
+
+    monkeypatch.setattr(R, "_remove", flaky)
+    with pytest.raises(OSError):
+        R.apply_plan(rows, stage, CFG, dt.date.fromisoformat(AS_OF), True)
+    with open(stage / "deletion-log.csv", encoding="utf-8", newline="") as f:
+        log = list(csv.DictReader(f))
+    assert [x["status"] for x in log] == ["started", "done", "started"]
+    assert log[0]["id"] == log[1]["id"] and log[0]["kind"] == log[1]["kind"]
+    assert log[2]["id"] != "" and (log[2]["id"], log[2]["kind"]) != (log[0]["id"], log[0]["kind"])

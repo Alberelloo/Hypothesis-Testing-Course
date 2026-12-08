@@ -14,6 +14,7 @@ import csv
 import datetime as dt
 import importlib.util
 import json
+import os
 import re
 import secrets
 import subprocess
@@ -204,35 +205,47 @@ def _anonymize(action: Action, row: dict, local: Path) -> tuple[str, int]:
         (out / name).write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
     (out / "meta.json").write_text(json.dumps({"defense_date": row["defense_date"].isoformat()}), encoding="utf-8")
     for p in files:
-        p.unlink()
+        _remove(p)
     return research_id, len(files)
 
 
+def _remove(p: Path) -> None:
+    p.unlink()
+
+
+def _journal(path: Path, line: tuple) -> None:
+    """Дописывает строку журнала и сбрасывает на диск (write-ahead: запись до действия)."""
+    new = not path.exists()
+    with open(path, "a", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        if new:
+            w.writerow(["date", "id", "kind", "n_files", "status"])
+        w.writerow(line)
+        f.flush()
+        os.fsync(f.fileno())
+
+
 def apply_plan(rows, local: Path, cfg, as_of, confirm: bool) -> list[tuple]:
+    """Журнал write-ahead: строка `started` до действия, `done` после; сбой оставляет `started` без `done`."""
     plan = [a for a in build_plan(rows, local, cfg, as_of) if a.state == "due"]
     _check_apply(local, [p for a in plan for p in _targets(a, local)], confirm)
     by_id = {r["repo_id"]: r for r in rows}
+    jpath = local / "deletion-log.csv"
     log = []
     for a in plan:
+        files = _targets(a, local)
+        _journal(jpath, (as_of.isoformat(), a.repo_id, a.kind, len(files), "started"))
         if a.kind == "anonymize_transcript":
             _, n = _anonymize(a, by_id[a.repo_id], local)
         else:
-            files = _targets(a, local)
             for p in files:
-                p.unlink()
+                _remove(p)
             n = len(files)
             for d in {p.parent for p in files}:
                 if not any(d.iterdir()):
                     d.rmdir()
+        _journal(jpath, (as_of.isoformat(), a.repo_id, a.kind, n, "done"))
         log.append((as_of.isoformat(), a.repo_id, a.kind, n))
-    if log:
-        path = local / "deletion-log.csv"
-        new = not path.exists()
-        with open(path, "a", encoding="utf-8", newline="") as f:
-            w = csv.writer(f)
-            if new:
-                w.writerow(["date", "id", "kind", "n_files"])
-            w.writerows(log)
     return log
 
 
