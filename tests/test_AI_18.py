@@ -329,3 +329,40 @@ def test_inv5_providers_loader(tmp_path):
 def test_cli_script_help(tmp_path):
     r = subprocess.run([sys.executable, str(P4 / "batch.py"), "--help"], capture_output=True, text=True)
     assert r.returncode == 0 and "--ledger" in r.stdout
+
+
+def test_full_report_refused_before_calls(tmp_path):
+    pre = pre_copy(tmp_path, 1000, 5000)
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    rep = jload(FIX / "reports" / f"{SID1}.report.student.json")
+    rep["fields"][0]["reference"] = 0.5
+    rp = reports / f"{SID1}.report.student.json"
+    rp.write_text(json.dumps(rep, ensure_ascii=False), encoding="utf-8")
+    pkg = jload(FIX / "packages" / f"{SID1}.package.json")
+    pkg["grader_report_sha256"] = hashlib.sha256(rp.read_bytes()).hexdigest()
+    d = tmp_path / "pk"
+    d.mkdir()
+    (d / f"{SID1}.package.json").write_text(json.dumps(pkg), encoding="utf-8")
+    fake = FakeAnalyst({SID1: 1}, "{}")
+    argv = ["--packages", str(d), "--repos", str(FIX / "repos"), "--reports", str(reports), "--rubric", str(RUBRIC),
+            "--bank", str(BANK), "--template", str(TEMPLATE), "--providers", str(FIX / "providers.toml"),
+            "--pre-pilot", str(pre), "--ledger", str(tmp_path / "l.jsonl"), "--out", str(tmp_path / "o")]
+    assert batch.main(argv, provider=fake) == 2
+    assert fake.calls == 0 and fake.counts == 0
+    rep["fields"][0].pop("reference")
+    rep["dgp_truth"] = {"theta": 1}
+    rp.write_text(json.dumps(rep, ensure_ascii=False), encoding="utf-8")
+    pkg["grader_report_sha256"] = hashlib.sha256(rp.read_bytes()).hexdigest()
+    (d / f"{SID1}.package.json").write_text(json.dumps(pkg), encoding="utf-8")
+    assert batch.main(argv, provider=fake) == 2 and fake.calls == 0
+
+
+def test_digit_in_inconsistency_what_rejected():
+    report = jload(FIX / "reports" / f"{SID1}.report.student.json")
+    obj = {"criteria": [{"criterion_id": c["id"]} for c in __import__("p4.bank", fromlist=["x"]).load_rubric(RUBRIC)["criteria"]],
+           "numeric_claims": [], "inconsistencies": [{"what": "в 3 раза", "said_ref": "a", "did_ref": "b"}]}
+    rubric = tomllib.loads(RUBRIC.read_text(encoding="utf-8"))
+    assert any("inconsistencies" in e for e in analyst.content_errors(obj, rubric, report))
+    obj["inconsistencies"][0]["what"] = "в несколько раз"
+    assert not any("inconsistencies" in e for e in analyst.content_errors(obj, rubric, report))

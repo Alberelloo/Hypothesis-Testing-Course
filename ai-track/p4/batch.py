@@ -107,6 +107,17 @@ def build_summary(text: str, *, model_id: str, template_sha: str, rubric: dict, 
     return summary
 
 
+FULL_VIEW_KEYS = {"reference", "dgp_truth"}
+
+
+def _has_keys(obj, keys) -> bool:
+    if isinstance(obj, dict):
+        return bool(keys & set(obj)) or any(_has_keys(v, keys) for v in obj.values())
+    if isinstance(obj, list):
+        return any(_has_keys(v, keys) for v in obj)
+    return False
+
+
 def _load_packages(args, packages_dir: Path, reports_dir: Path) -> list[dict]:
     out = []
     for path in sorted(packages_dir.glob("*.package.json")):
@@ -122,6 +133,9 @@ def _load_packages(args, packages_dir: Path, reports_dir: Path) -> list[dict]:
         rpath = reports_dir / f"{pkg['submission_id']}.report.student.json"
         if hashlib.sha256(rpath.read_bytes()).hexdigest() != pkg["grader_report_sha256"]:
             raise BatchRefusal(f"{path.name}: sha256 отчёта {rpath.name} != grader_report_sha256 пакета")
+        if _has_keys(json.loads(_read(rpath)), FULL_VIEW_KEYS):
+            raise BatchRefusal(f"{rpath.name}: полный вид отчёта (есть эталоны); в промпт идёт только "
+                               "студенческий report.student.json (DL-32)")
         out.append(pkg)
     if not out:
         raise BatchRefusal(f"в {packages_dir} нет *.package.json")
