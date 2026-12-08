@@ -24,20 +24,39 @@ py -3.12 -m venv .venv-demo
 
 ## Windows
 
-Полный цикл (репетиция) на Windows **не запускается**: грейдер намеренно Linux-only —
+Полный цикл (репетиция) на Windows **не запускается напрямую**: грейдер намеренно Linux-only —
 POSIX-аудит-хук, `os.killpg`, `PATH=/usr/bin:/bin`. Это не дефект и не обходится флагом.
 
-Два пути:
+### Путь 1: Docker (рекомендуется)
 
-1. **Через сервер (рекомендуется).** На своей машине в терминале:
+Нужен запущенный Docker Desktop. Скрипт поднимает `python:3.12-slim`, ставит зависимости
+(сеть нужна только на первый прогон) и выполняет репетицию внутри контейнера:
 
-```bash
-ssh -L 8787:127.0.0.1:8787 claude "cd /root/Hypothesis-Testing-Course && .venv-tests/bin/python ai-track/testbench/server.py"
+```powershell
+.\ai-track\testbench\run_docker.ps1 -Case p5-group
+.\ai-track\testbench\run_docker.ps1 -Case p5-group -Solution naive
 ```
 
-   затем открыть `http://127.0.0.1:8787` — работает всё, включая полный цикл.
-2. **Локально на Windows** — работают сценарии файлов и самопроверка стенда; полный цикл
-   покажет понятное сообщение с подсказкой про туннель.
+или (Linux/macOS):
+
+```bash
+bash ai-track/testbench/run_docker.sh p5-group
+```
+
+### Путь 2: удалённая Linux-машина
+
+Если есть сервер с репозиторием и Linux, можно открыть стенд через SSH-туннель:
+
+```bash
+ssh -L 8787:127.0.0.1:8787 <host> "cd <repo> && .venv-tests/bin/python ai-track/testbench/server.py"
+```
+
+затем `http://127.0.0.1:8787`.
+
+### Путь 3: локально на Windows
+
+Работают сценарии файлов и самопроверка стенда; полный цикл покажет понятное сообщение
+с подсказкой про Docker/туннель.
 
 ## Остановить
 

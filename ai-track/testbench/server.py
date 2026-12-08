@@ -485,10 +485,9 @@ class Handler(BaseHTTPRequestHandler):
                     '<div style="margin:0 0 10px;padding:10px 12px;border-radius:8px;'
                     'background:rgba(248,81,73,.12);border:1px solid rgba(248,81,73,.4);'
                     'color:#f0b8b5;font-size:13px">Windows: полный цикл (репетиция) требует Linux — '
-                    'грейдер использует POSIX-аудит. Откройте стенд через SSH-туннель к серверу: '
-                    '<code>ssh -L 8787:127.0.0.1:8787 claude "cd /root/Hypothesis-Testing-Course &amp;&amp; '
-                    '.venv-tests/bin/python ai-track/testbench/server.py"</code>, затем '
-                    '<code>http://127.0.0.1:8787</code>. Сценарии файлов и самопроверка работают локально.'
+                    'грейдер использует POSIX-аудит. Запустите Docker Desktop и выполните '
+                    '<code>.\\ai-track\\testbench\\run_docker.ps1 -Case p5-group</code>. '
+                    'Сценарии файлов и самопроверка работают локально.'
                     '</div>'
                 )
             body = HTML.replace("<!--BANNER-->", banner)
