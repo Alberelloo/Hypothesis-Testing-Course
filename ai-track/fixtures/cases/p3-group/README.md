@@ -11,7 +11,7 @@
 | Путь | Что | Ожидание грейдера |
 |---|---|---|
 | `correct/src/solution.py` | эталонное решение: 8 полей кейса, функции — копия ячеек ноутбука П3 | `summary.status = all_passed` |
-| `naive-yoy/src/solution.py` | то же, но в `yoy_effect` — наивный DiD второй волны | `yoy_effect`: `correctness = fail`; `misconception_id` — из `ai-track/variants/p3/known_errors.toml`, пока там пусто — `null` |
+| `naive-yoy/src/solution.py` | то же, но в `yoy_effect` — наивный DiD второй волны | `yoy_effect`: `correctness = fail`; `misconception_id = MC-trust-5b` (из `ai-track/variants/p3/known_errors.toml`) |
 
 `results.json` и панель не хранятся: тест пишет синтетическую панель во временный каталог, собирает папку варианта
 (`task.json` из `make_task`, легенда фикстуры, `train.csv`, `store.csv`) и папку сдачи, `results.json` — запуском
