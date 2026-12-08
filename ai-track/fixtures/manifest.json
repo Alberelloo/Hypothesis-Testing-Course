@@ -1,0 +1,139 @@
+{
+  "fixture_version": 1,
+  "seed": 990001,
+  "submissions": {
+    "bad-format": {
+      "expected": {
+        "checks": [
+          0,
+          0
+        ],
+        "execute": "skipped",
+        "fields": {},
+        "summary": "invalid",
+        "validate": "invalid"
+      },
+      "meta": {
+        "repo_id": "r-fixturebadformat",
+        "sha": "2b03d2e4aac31bced71363f56bac784bb0f5c57e",
+        "transport": "manual"
+      }
+    },
+    "correct": {
+      "expected": {
+        "checks": [
+          7,
+          7
+        ],
+        "execute": "ok",
+        "fields": {
+          "diff_mean": {
+            "consistency": "ok",
+            "correctness": "ok",
+            "misconception_id": null
+          },
+          "perm_p": {
+            "consistency": "ok",
+            "correctness": "ok",
+            "misconception_id": null
+          },
+          "t_stat": {
+            "consistency": "ok",
+            "correctness": "ok",
+            "misconception_id": null
+          }
+        },
+        "summary": "all_passed",
+        "validate": "ok"
+      },
+      "meta": {
+        "repo_id": "r-fixturecorrect",
+        "sha": "3179a65eff2523bbde53c99b299b719c10a35235",
+        "transport": "manual"
+      }
+    },
+    "nondeterministic": {
+      "expected": {
+        "checks": [
+          1,
+          0
+        ],
+        "execute": "nondeterministic",
+        "fields": {},
+        "summary": "some_failed",
+        "validate": "ok"
+      },
+      "meta": {
+        "repo_id": "r-fixturenondeterministic",
+        "sha": "aabcd9e314bfb2b25f7052972cddb5ae14a8b8d0",
+        "transport": "manual"
+      }
+    },
+    "wrong-method": {
+      "expected": {
+        "checks": [
+          7,
+          6
+        ],
+        "execute": "ok",
+        "fields": {
+          "diff_mean": {
+            "consistency": "ok",
+            "correctness": "ok",
+            "misconception_id": null
+          },
+          "perm_p": {
+            "consistency": "ok",
+            "correctness": "ok",
+            "misconception_id": null
+          },
+          "t_stat": {
+            "consistency": "ok",
+            "correctness": "fail",
+            "misconception_id": "MC-fixture-2b"
+          }
+        },
+        "summary": "some_failed",
+        "validate": "ok"
+      },
+      "meta": {
+        "repo_id": "r-fixturewrongmethod",
+        "sha": "7427ca4e01d19573e9bd11362be3434a9c13ed3b",
+        "transport": "manual"
+      }
+    },
+    "wrong-number": {
+      "expected": {
+        "checks": [
+          7,
+          5
+        ],
+        "execute": "ok",
+        "fields": {
+          "diff_mean": {
+            "consistency": "ok",
+            "correctness": "fail",
+            "misconception_id": null
+          },
+          "perm_p": {
+            "consistency": "ok",
+            "correctness": "ok",
+            "misconception_id": null
+          },
+          "t_stat": {
+            "consistency": "ok",
+            "correctness": "fail",
+            "misconception_id": null
+          }
+        },
+        "summary": "some_failed",
+        "validate": "ok"
+      },
+      "meta": {
+        "repo_id": "r-fixturewrongnumber",
+        "sha": "86637035a745ef908fd54a571908a25467d25e4e",
+        "transport": "manual"
+      }
+    }
+  }
+}

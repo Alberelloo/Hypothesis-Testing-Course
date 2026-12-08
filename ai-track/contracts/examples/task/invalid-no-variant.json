@@ -1,0 +1,50 @@
+{
+  "task_id": "demo-task",
+  "contract_version": 1,
+  "data": [
+    {
+      "path": "data/demo.csv",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "rows": 100
+    }
+  ],
+  "entrypoint": {
+    "module": "src/solution.py",
+    "function": "run",
+    "args": [
+      "data_dir"
+    ]
+  },
+  "results_schema": {
+    "id": "results",
+    "version": 1
+  },
+  "fields": [
+    {
+      "name": "effect_hat",
+      "kind": "number",
+      "unit": "ratio",
+      "description": "Оценка эффекта (синтетический пример)",
+      "allowed_methods": [
+        "welch"
+      ]
+    },
+    {
+      "name": "placebo_rate",
+      "kind": "number",
+      "unit": "share",
+      "description": "Доля ложных срабатываний",
+      "allowed_methods": [
+        "permutation"
+      ],
+      "mc": {
+        "reps": 1000,
+        "seed_param": "seed"
+      }
+    }
+  ],
+  "required_checks": [
+    "Проверить баланс групп"
+  ],
+  "deadline": "2027-01-15"
+}

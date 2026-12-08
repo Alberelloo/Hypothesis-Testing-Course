@@ -1,0 +1,222 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:hyp-course:ai-track:p4-calibration-record:v1",
+  "title": "Запись калибровки P4 (AI-19)",
+  "description": "Вывод calibrate.py run (specs/AI-19.md, DL-02, DL-34). Без имён и repo_id; хранится вне репозитория (local/). summative_allowed = (n >= PPA-02) и (ci_low >= PPA-01) и (key_agreement >= PPA-03) и (CI не вырожден либо human_decision принимает вырожденный CI, DL-34). summaries_sha256 — sha256 строк «<имя файла> <sha256 файла>», отсортированных и соединённых переводом строки.",
+  "type": "object",
+  "properties": {
+    "record_version": {
+      "const": 1
+    },
+    "model_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "prompt_sha256": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rubric_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "n_works": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "n_pairs": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "agreement": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "ci_low": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "ci_high": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "ci_level": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 1
+    },
+    "bootstrap_b": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "bootstrap_seed": {
+      "type": "integer"
+    },
+    "key_criterion_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "key_agreement": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "kappa_linear": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "thresholds": {
+      "type": "object",
+      "properties": {
+        "ppa_01": {
+          "type": "number"
+        },
+        "ppa_02": {
+          "type": "integer"
+        },
+        "ppa_03": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "ppa_01",
+        "ppa_02",
+        "ppa_03"
+      ],
+      "additionalProperties": false
+    },
+    "summative_allowed": {
+      "type": "boolean"
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "n_below_min",
+          "ci_low_below_threshold",
+          "key_below_threshold",
+          "degenerate_ci"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "degenerate_ci"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "human_decision": {
+      "description": "DL-34: решение человека принять вырожденный CI; null — решения не было.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "accepted_degenerate_ci": {
+              "const": true
+            },
+            "rationale": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "accepted_degenerate_ci",
+            "rationale"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "labels_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "summaries_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "required": [
+    "record_version",
+    "model_id",
+    "prompt_sha256",
+    "rubric_version",
+    "n_works",
+    "n_pairs",
+    "agreement",
+    "ci_low",
+    "ci_high",
+    "ci_level",
+    "bootstrap_b",
+    "bootstrap_seed",
+    "key_criterion_id",
+    "key_agreement",
+    "kappa_linear",
+    "thresholds",
+    "summative_allowed",
+    "reasons",
+    "warnings",
+    "human_decision",
+    "labels_sha256",
+    "summaries_sha256"
+  ],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "summative_allowed": {
+            "const": true
+          }
+        },
+        "required": [
+          "summative_allowed"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reasons": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "summative_allowed": {
+            "const": true
+          },
+          "warnings": {
+            "contains": {
+              "const": "degenerate_ci"
+            }
+          }
+        },
+        "required": [
+          "summative_allowed",
+          "warnings"
+        ]
+      },
+      "then": {
+        "properties": {
+          "human_decision": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  ]
+}

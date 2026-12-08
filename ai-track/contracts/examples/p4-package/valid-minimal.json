@@ -1,0 +1,28 @@
+{
+  "package_version": 1,
+  "task_id": "demo-task",
+  "submission_id": "sub-0001",
+  "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "grader_report_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "files": {
+    "code": [
+      "src/solution.py"
+    ],
+    "decisions": "decisions.md",
+    "agent_transcript": "submission/agent_transcript.md"
+  },
+  "defense": {
+    "transcript_path": "defense/transcript.md",
+    "duration_s": 600,
+    "sha_link": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "consent": {
+    "given": true,
+    "form_version": "1"
+  },
+  "config": {
+    "p4": "on",
+    "mode": "formative",
+    "finalizer_role": "teacher"
+  }
+}

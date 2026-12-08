@@ -1,0 +1,20 @@
+{
+  "task_id": "demo-task",
+  "contract_version": 1,
+  "variant_id": "v-7f3a91",
+  "values": {
+    "effect_hat": {
+      "value": 0.047,
+      "method": "welch"
+    },
+    "placebo_rate": {
+      "value": 0.071,
+      "method": "permutation",
+      "reps": 1000,
+      "seed": 12345
+    }
+  },
+  "decisions": {
+    "ship": "no"
+  }
+}

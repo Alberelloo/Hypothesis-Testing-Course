@@ -1,0 +1,24 @@
+{
+ "_note": "СИНТЕТИКА: выдуманный транскрипт, не запись студента",
+ "transcript_version": 1,
+ "submission_id": "sub-test04",
+ "sha": "0123456789abcdef0123456789abcdef01234567",
+ "source": "replay",
+ "interviewer": "agent",
+ "channels": [
+  "interviewer",
+  "student"
+ ],
+ "turns": [
+  {
+   "t": "00:05",
+   "speaker": "interviewer",
+   "text": "Расскажите, что вы сделали первым."
+  },
+  {
+   "t": "00:20",
+   "speaker": "student",
+   "text": "Выдуманный ответ для проверки."
+  }
+ ]
+}

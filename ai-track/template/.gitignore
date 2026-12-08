@@ -1,0 +1,17 @@
+# Записи защит и аудио не коммитятся (INV-9)
+recordings/
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.webm
+*.WAV
+*.MP3
+*.M4A
+*.OGG
+*.WEBM
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/

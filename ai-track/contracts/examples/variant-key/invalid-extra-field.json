@@ -1,0 +1,41 @@
+{
+  "task_id": "demo-task",
+  "contract_version": 1,
+  "variant_id": "v-7f3a91",
+  "key_version": 1,
+  "generator": {
+    "name": "demo_generator",
+    "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "seed": 777,
+    "params_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "dgp_truth": {
+    "theta": 0.05,
+    "icc": 0.02
+  },
+  "reference": {
+    "effect_hat": {
+      "welch": {
+        "value": 0.0471
+      }
+    },
+    "placebo_rate": {
+      "permutation": {
+        "value": 0.05,
+        "mcse": 0.007
+      }
+    }
+  },
+  "known_errors": [
+    {
+      "field": "effect_hat",
+      "value": 0.09,
+      "misconception_id": "MC-clusters-1b",
+      "label": "игнорирование кластеров"
+    }
+  ],
+  "self_checks": {
+    "C0": true
+  },
+  "grade": 5
+}

@@ -1,0 +1,2 @@
+variant_id,task_id,generator,generator_commit,seed,params_sha256,status,reason
+v-0f1c7e,fixture-two-groups,ai-track/fixtures/build_fixtures.py,0000000000000000000000000000000000000000,990001,da97bcab348848898b7a3eebbca143d48000a679cca828d8f956082a5ac31d49,accepted,

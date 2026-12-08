@@ -1,0 +1,15 @@
+{
+  "summary_ref": null,
+  "path": "manual",
+  "levels": {
+    "p5g-unit": 2,
+    "p5g-icc-de": 1,
+    "p5g-placebo": 1,
+    "p5g-verify": 1,
+    "p5g-conclusion": 2
+  },
+  "overrides": [],
+  "finalized_by": "teacher",
+  "finalized_at": "2027-01-20",
+  "supersedes": null
+}

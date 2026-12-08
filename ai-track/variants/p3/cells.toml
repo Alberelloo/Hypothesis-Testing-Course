@@ -1,0 +1,57 @@
+# Ячейки practice.ipynb П3, которыми строится ключ варианта (specs/AI-27.md, решение 5).
+# Метод — исполнением ячеек самого ноутбука (ai-track/variants/common/nbexec.py), а не копией его кода.
+# Заглушки (`raise NotImplementedError`) не включаются: функции берутся из ячеек с тегом `solution`.
+# Симуляции и графики (A/A, design_spread, мощность, bias_table, каннибализация, гистограммы) не исполняются.
+# Запись "cell-NNN:имя" — исполнить из ячейки только определение функции `имя` (остальное в ячейке — симуляция).
+
+# Ячейка загрузки данных: `kagglehub` подменён возвратом --panel-dir; без подмены исполнение — отказ.
+kagglehub_cell = "cell-006"
+
+# Один раз на панель (панель у всех вариантов одна).
+setup = [
+  "cell-002",                # импорты
+  "cell-004",                # SEED, PRE_WEEKS, POST_WEEKS, WAVE1_START, WAVE2_START, MARGIN, ZONE_COST
+  "cell-006",                # sales, store_info, weekly (kagglehub подменён)
+  "cell-011",                # good_stores (solution)
+  "cell-012",                # good = good_stores(weekly); assert 855 — число Rossmann (см. tolerate_assert)
+  "cell-014",                # Y, Y_CUST, WEEKS, STORES, N_WEEKS, N_ALL, revenue
+  "cell-025",                # make_pairs (solution)
+  "cell-028:store_features", # только store_features; design_spread (симуляция) не исполняется
+]
+
+# На каждого кандидата: легенда варианта лежит в cwd/data/pilot_stores.csv.
+candidate = [
+  "cell-041",                # pilot, pool_idx, t1, t2, пары и пилот первой волны, apply_pilot, Y1
+  "cell-044",                # paired_analysis, sign_flip_pvalue (solution)
+  "cell-045",                # wave1, placebo1, perm_p
+  "cell-056",                # breakeven_lift, rollout_decision (solution)
+  "cell-057",                # BREAKEVEN
+  "cell-066",                # business_idx, rest2, Y2, Y2_CUST (раздел 6)
+  "cell-069",                # did_estimate (solution)
+  "cell-070",                # naive2, placebo2; assert M1 и M2 (проверка задания 9)
+  "cell-076",                # match_controls, yoy_estimate (solution)
+  "cell-077",                # matched2, synth_effect, wave2_yoy, estimates2
+]
+
+# Проверка задания 9: её assert-ы — условия отбора M1 и M2; accept() сверяет себя с ней.
+gate = "cell-070"
+
+# Только у прошедших M1–M3: печать разделов 7–9.
+key = [
+  "cell-084",                # psi, adversarial_auc (solution)
+  "cell-085",                # PSI, AUC и перестановочные p (таблица checks), R = 100 разбиений
+  "q06-p3-mcse",             # R_SPLITS, MCSE перестановочного p
+  "cell-097",                # format_effects, network_effect (solution)
+  "cell-098",                # is_a, by_format, network (перенос на сеть, раздел 8)
+  "cell-102",                # сводка раздела 9
+]
+
+# Ячейки, которым нужен scikit-learn (DL-20): без него не исполняются, поля из них в ключ не пишутся.
+adv = ["cell-084", "cell-085", "q06-p3-mcse"]
+
+# assert-ы этих ячеек проверяют числа истории ноутбука на данных по умолчанию, а не годность варианта:
+# cell-012 — 855 магазинов Rossmann; cell-045 — близость p t-теста и перестановочного p первой волны;
+# cell-070 — условия M1, M2 (их проверяет accept()). Переменные до assert-а уже присвоены.
+# Сработавшие допускаемые assert-ы принятого кандидата пишутся в reason реестра: "tolerated:<cell-id>[,…]";
+# assert ячейки `key` не из этого списка — отказ кандидата "nb_assert:<cell-id>" (specs/AI-24c.md, C).
+tolerate_assert = ["cell-012", "cell-045", "cell-070"]

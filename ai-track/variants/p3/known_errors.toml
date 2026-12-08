@@ -1,0 +1,9 @@
+# Типичные ошибки кейса P1 на П3 (вторая пара) → ID заблуждения банка (specs/AI-27.md; DL-06, AI-39).
+# Единственное место соответствия «ошибка → ID». Секция: field — поле results.json, в которое студент подставляет
+# ошибочное число; value_from — поле reference ключа, чьё значение и есть ответ с этой ошибкой.
+
+[naive_did_as_yoy]
+field = "yoy_effect"
+value_from = "naive_did_effect"
+misconception_id = "MC-trust-5b"
+label = "наивный DiD вместо коррекции на прошлый год"

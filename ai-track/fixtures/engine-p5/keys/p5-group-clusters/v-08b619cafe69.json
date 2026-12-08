@@ -1,0 +1,102 @@
+{
+  "contract_version": 1,
+  "dgp_truth": {
+    "breakages": "",
+    "cv_realized": 0.5886155542916756,
+    "de_equal": 30.168750000000003,
+    "de_unequal": 40.29211978609626,
+    "icc": 0.05,
+    "icc_se": 0.011115881150582992,
+    "icc_tol": 0.033347643451748975,
+    "k": 40,
+    "m_mean_realized": 584.375,
+    "sigma_e": 8.0,
+    "sigma_u": 1.8353258709644942,
+    "tau": 0.0,
+    "theta": 0.0,
+    "theta_cluster_avg": 0.0,
+    "theta_unit_avg": 0.0
+  },
+  "generator": {
+    "commit": "3715bdeba17aab7d8c2c433dfcf5b7e46053083b",
+    "name": "engine:ecom/p5_clusters@1",
+    "params_sha256": "6a0c6ae504753c36da920be9f4bf6c3dc87631d9225c52006b7ab35f41a979aa",
+    "seed": 3111142135763456041
+  },
+  "key_version": 1,
+  "known_errors": [
+    {
+      "field": "cluster_p",
+      "label": "p-value Welch по заказам вместо кластерного вывода",
+      "misconception_id": "MC-trust-4a",
+      "value": 4.427609209967016e-08
+    }
+  ],
+  "reference": {
+    "agg_p": {
+      "student_store_means": {
+        "value": 0.681601393130602
+      }
+    },
+    "cluster_p": {
+      "cr1_t_kminus1": {
+        "value": 0.3535233906174605
+      }
+    },
+    "de_emp": {
+      "cr1_over_welch_sq": {
+        "value": 33.99493727704638
+      }
+    },
+    "icc_hat": {
+      "anova": {
+        "value": 0.03973751322978899
+      }
+    },
+    "naive_p": {
+      "welch_orders": {
+        "value": 4.427609209967016e-08
+      }
+    },
+    "placebo_agg_rate": {
+      "permutation": {
+        "mcse": 0.007270763371201128,
+        "value": 0.056
+      }
+    },
+    "placebo_cluster_rate": {
+      "permutation": {
+        "mcse": 0.007626008130076967,
+        "value": 0.062
+      }
+    },
+    "placebo_naive_rate": {
+      "permutation": {
+        "mcse": 0.013368283360252356,
+        "value": 0.767
+      }
+    },
+    "se_cluster": {
+      "cr1_t_kminus1": {
+        "value": 0.6255365836100074
+      }
+    },
+    "se_naive": {
+      "welch_orders": {
+        "value": 0.10728662702473721
+      }
+    }
+  },
+  "self_checks": {
+    "C0": true,
+    "C1": true,
+    "C2": true,
+    "C3": true,
+    "C4": true,
+    "C5": true,
+    "closed_form": true,
+    "mc_normal_approx": true
+  },
+  "task_id": "p5-group-clusters",
+  "variant_id": "v-08b619cafe69"
+}

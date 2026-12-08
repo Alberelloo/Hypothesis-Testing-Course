@@ -161,9 +161,20 @@ def corpus_imports():
     return found
 
 
+def ai_track_local_modules():
+    """Локальные модули ai-track/ (DL-22): каталоги верхнего уровня с __init__.py и *.py верхнего уровня; не ai-track/**."""
+    base = ROOT / "ai-track"
+    if not base.is_dir():
+        return set()
+    names = {d.name for d in base.iterdir() if d.is_dir() and (d / "__init__.py").is_file()}
+    names |= {p.stem for p in base.glob("*.py")}
+    return names
+
+
 def local_modules():
     names = {p.stem for p in (ROOT / "tests").glob("*.py")}
     names |= {p.stem for p in COURSE1.rglob("*.py")}
+    names |= ai_track_local_modules()
     return names
 
 

@@ -1,0 +1,11 @@
+{
+  "appeal_version": 1,
+  "submission_id": "sub-0001",
+  "target": {
+    "kind": "field",
+    "id": "effect_hat"
+  },
+  "argument": "Допуск применён к неверному полю (синтетический пример)",
+  "filed_on": "2027-01-22",
+  "status": "open"
+}

@@ -1,0 +1,2 @@
+variant_id,task_id,generator,generator_commit,seed,params_sha256,status,reason
+v-1f843dfaa0d9,p3-group-offline,course:П3/generate_pilots@AI-26+synthetic,3715bdeba17aab7d8c2c433dfcf5b7e46053083b,3909337803501518218,aa749a419911d3bc4627ae1cac71be7a006eaf48e07e3b2132f8f8692183b34e,accepted,tolerated:cell-012

@@ -1,0 +1,28 @@
+{
+  "package_version": 1,
+  "task_id": "p5-group-clusters",
+  "submission_id": "group-fixture-01",
+  "sha": "0123456789abcdef0123456789abcdef01234567",
+  "grader_report_sha256": "19cc30227aabefff08bc205e8dd21eeb5d2d0b7e24683ae0dcee90d1f485ef12",
+  "files": {
+    "code": [
+      "src/solution.py"
+    ],
+    "decisions": "decisions.md",
+    "agent_transcript": "agent-dialog.md"
+  },
+  "defense": {
+    "transcript_path": "defense/transcript.json",
+    "duration_s": 300,
+    "sha_link": "0123456789abcdef0123456789abcdef01234567"
+  },
+  "consent": {
+    "given": true,
+    "form_version": "fixture-consent-v1"
+  },
+  "config": {
+    "p4": "on",
+    "mode": "formative",
+    "finalizer_role": "teacher"
+  }
+}

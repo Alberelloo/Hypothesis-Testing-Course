@@ -1,0 +1,71 @@
+{
+  "status": "draft",
+  "model_id": "fixture-model",
+  "prompt_sha256": "fixture-prompt",
+  "rubric_version": "p5-group-rubric-v1",
+  "mode": "formative",
+  "criteria": [
+    {
+      "criterion_id": "p5g-unit",
+      "proposed_level": 2,
+      "rationale": "Синтетическая фикстура: обоснование для проверки формата.",
+      "evidence": [
+        {
+          "kind": "defense",
+          "ref": "00:20"
+        }
+      ]
+    },
+    {
+      "criterion_id": "p5g-icc-de",
+      "proposed_level": 1,
+      "rationale": "Синтетическая фикстура: обоснование для проверки формата.",
+      "evidence": [
+        {
+          "kind": "code",
+          "ref": "src/solution.py:10"
+        }
+      ]
+    },
+    {
+      "criterion_id": "p5g-placebo",
+      "proposed_level": 2,
+      "rationale": "Синтетическая фикстура: обоснование для проверки формата.",
+      "evidence": [
+        {
+          "kind": "decisions",
+          "ref": "decisions.md:3"
+        }
+      ]
+    },
+    {
+      "criterion_id": "p5g-verify",
+      "proposed_level": 1,
+      "rationale": "Синтетическая фикстура: обоснование для проверки формата.",
+      "evidence": [
+        {
+          "kind": "defense",
+          "ref": "03:20"
+        }
+      ]
+    },
+    {
+      "criterion_id": "p5g-conclusion",
+      "proposed_level": 2,
+      "rationale": "Синтетическая фикстура: обоснование для проверки формата.",
+      "evidence": [
+        {
+          "kind": "decisions",
+          "ref": "decisions.md:5"
+        }
+      ]
+    }
+  ],
+  "numeric_claims": [
+    {
+      "quote": "p-значение по дарксторам",
+      "grader_ref": "fields[4].claimed"
+    }
+  ],
+  "inconsistencies": []
+}

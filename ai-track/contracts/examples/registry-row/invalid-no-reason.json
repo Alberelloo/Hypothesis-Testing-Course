@@ -1,0 +1,9 @@
+{
+  "variant_id": "v-7f3a91",
+  "task_id": "demo-task",
+  "generator": "demo_generator",
+  "generator_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "seed": "777",
+  "params_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "status": "accepted"
+}

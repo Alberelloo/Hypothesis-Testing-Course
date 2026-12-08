@@ -1,0 +1,242 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:hyp-course:ai-track:grader-report:v1",
+  "title": "Отчёт грейдера",
+  "description": "report.full.json / report.student.json (implementation.md §4.4). Поля итоговой оценки, времени и путей отсутствуют (INV-1, INV-7): отчёт содержит наблюдения, не оценку.",
+  "type": "object",
+  "properties": {
+    "report_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "grader_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "env_lock_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "contract_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "variant_id": {
+      "type": "string",
+      "pattern": "^v-[0-9a-f]{6,}$"
+    },
+    "key_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "submission": {
+      "type": "object",
+      "properties": {
+        "repo_id": {
+          "type": "string",
+          "pattern": "^r-[0-9a-z]+$"
+        },
+        "sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "transport": {
+          "type": "string",
+          "enum": [
+            "git",
+            "manual"
+          ]
+        }
+      },
+      "required": [
+        "repo_id",
+        "sha",
+        "transport"
+      ],
+      "additionalProperties": false
+    },
+    "stages": {
+      "type": "object",
+      "properties": {
+        "validate": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "minLength": 1
+            },
+            "errors": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "status",
+            "errors"
+          ],
+          "additionalProperties": false
+        },
+        "execute": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "ok",
+                "error",
+                "timeout",
+                "nondeterministic",
+                "skipped"
+              ]
+            },
+            "runs": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "status",
+            "runs"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "validate",
+        "execute"
+      ],
+      "additionalProperties": false
+    },
+    "fields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "minLength": 1
+          },
+          "method": {
+            "type": "string",
+            "minLength": 1
+          },
+          "claimed": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "recomputed": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "consistency": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reference": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "tolerance": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "rel",
+                  "abs",
+                  "mc"
+                ]
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          "correctness": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "fail",
+              "not_checked"
+            ]
+          },
+          "misconception_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^MC-[a-z]+-[1-5][a-d]$"
+          }
+        },
+        "required": [
+          "field",
+          "method",
+          "claimed",
+          "recomputed",
+          "consistency",
+          "correctness",
+          "misconception_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "checks_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checks_passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "all_passed",
+            "some_failed",
+            "invalid"
+          ]
+        }
+      },
+      "required": [
+        "checks_total",
+        "checks_passed",
+        "status"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "report_version",
+    "grader_version",
+    "env_lock_sha256",
+    "task_id",
+    "contract_version",
+    "variant_id",
+    "key_version",
+    "submission",
+    "stages",
+    "fields",
+    "summary"
+  ],
+  "additionalProperties": false
+}

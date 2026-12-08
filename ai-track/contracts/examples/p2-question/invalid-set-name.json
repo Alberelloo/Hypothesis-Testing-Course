@@ -1,0 +1,33 @@
+{
+  "set": "bank.md",
+  "seminar": "П5",
+  "number": 1,
+  "options": {
+    "A": "вариант а",
+    "B": "вариант б",
+    "C": "вариант в",
+    "D": "вариант г"
+  },
+  "correct": "C",
+  "wrong": [
+    {
+      "letter": "A",
+      "misconception": "заблуждение а",
+      "source": "занятие 12, «Раздел»",
+      "misconception_id": "MC-clusters-1a"
+    },
+    {
+      "letter": "B",
+      "misconception": "заблуждение б",
+      "source": "занятие 12, «Раздел»"
+    },
+    {
+      "letter": "D",
+      "misconception": "заблуждение г",
+      "source": "занятие 12, «Раздел»"
+    }
+  ],
+  "where": [
+    "https://github.com/Alberelloo/Hypothesis-Testing-Course/tree/main/x"
+  ]
+}

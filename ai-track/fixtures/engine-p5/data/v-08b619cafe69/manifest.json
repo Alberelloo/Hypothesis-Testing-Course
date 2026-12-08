@@ -1,0 +1,12 @@
+[
+  {
+    "path": "data/assignments.csv",
+    "rows": 40,
+    "sha256": "2747e1ff05a32720445d36219542940e331e75399ed66f3f53632897e443095a"
+  },
+  {
+    "path": "data/orders.csv",
+    "rows": 23375,
+    "sha256": "8d9d5dbb0eaae44f4a6e9921ca9111224c63cc658ce74bdb0f8d1c40f896da3b"
+  }
+]

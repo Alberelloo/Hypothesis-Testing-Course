@@ -1,0 +1,24 @@
+{
+  "contract_version": 1,
+  "decisions": {
+    "primary_method": "welch"
+  },
+  "task_id": "fixture-two-groups",
+  "values": {
+    "diff_mean": {
+      "method": "mean_diff",
+      "value": 0.09905660467213195
+    },
+    "perm_p": {
+      "method": "permutation",
+      "reps": 2000,
+      "seed": 11,
+      "value": 0.1595
+    },
+    "t_stat": {
+      "method": "welch",
+      "value": 0.39174226181139243
+    }
+  },
+  "variant_id": "v-0f1c7e"
+}

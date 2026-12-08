@@ -1,0 +1,44 @@
+# СИНТЕТИКА: манифест фикстуры; времена выдуманы.
+# Ручной расчёт (N: rec1 = 11, rec2 = 26; конфигурации A = large-v3+glossary, B = large-v3-turbo+glossary):
+#   A: rec1 S=D=I=0 (WER 0); rec2 I=1 («вот») -> 1/26. Пул: 1/37; среднее по записям: 1/52. Термины: 2/2 и 4/4 -> 6/6 = 1.
+#   B: rec1 S=2 («внутри»->«в», «кластера»->«кластере») -> 2/11; rec2 S=1 («бутстрапу»), D=1 («и») -> 2/26.
+#      Пул: 4/37; среднее: (2/11 + 2/26)/2. Термины: rec1 2/2; rec2 3/4 (бутстреп не распознан) -> пул 5/6.
+#   Парная разность WER (B - A): rec1 2/11; rec2 1/26.
+#   RTF: rec1 A 30/60 = 0.5, rec2 A 120/240 = 0.5; B вдвое быстрее.
+[[recording]]
+id = "rec1"
+ref = "ref1.txt"
+audio_seconds = 60
+
+[[recording.hypothesis]]
+config = "large-v3+glossary"
+path = "rec1.a.txt"
+processing_seconds = 30
+faster_whisper_version = "синтетика"
+model_version = "синтетика"
+
+[[recording.hypothesis]]
+config = "large-v3-turbo+glossary"
+path = "rec1.b.txt"
+processing_seconds = 15
+faster_whisper_version = "синтетика"
+model_version = "синтетика"
+
+[[recording]]
+id = "rec2"
+ref = "ref2.txt"
+audio_seconds = 240
+
+[[recording.hypothesis]]
+config = "large-v3+glossary"
+path = "rec2.a.txt"
+processing_seconds = 120
+faster_whisper_version = "синтетика"
+model_version = "синтетика"
+
+[[recording.hypothesis]]
+config = "large-v3-turbo+glossary"
+path = "rec2.b.txt"
+processing_seconds = 60
+faster_whisper_version = "синтетика"
+model_version = "синтетика"

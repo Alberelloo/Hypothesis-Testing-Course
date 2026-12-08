@@ -1,0 +1,27 @@
+# СИНТЕТИЧЕСКАЯ ФИКСТУРА AI-19: рубрика для тестов калибровки, не рубрика кейса. Формат — как у кейсов (ADR 0018 D4).
+version = "p4-calibration-fixture-v1"
+
+[[criteria]]
+id = "cf-key"
+title = "Ключевой критерий (синтетика)"
+key = true
+
+[[criteria]]
+id = "cf-b"
+title = "Критерий B (синтетика)"
+key = false
+
+[[criteria]]
+id = "cf-c"
+title = "Критерий C (синтетика)"
+key = false
+
+[[criteria]]
+id = "cf-d"
+title = "Критерий D (синтетика)"
+key = false
+
+[[criteria]]
+id = "cf-e"
+title = "Критерий E (синтетика)"
+key = false

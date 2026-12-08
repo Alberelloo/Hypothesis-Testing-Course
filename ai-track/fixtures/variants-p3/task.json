@@ -1,0 +1,185 @@
+{
+  "contract_version": 1,
+  "data": [
+    {
+      "path": "data/pilot_stores.csv",
+      "rows": 295,
+      "sha256": "595910de219108042b0f2e7e081a6d3a6604986132de4e729d3e9593957f6ac7"
+    }
+  ],
+  "entrypoint": {
+    "args": [
+      "data_dir"
+    ],
+    "function": "run",
+    "module": "src/solution.py"
+  },
+  "fields": [
+    {
+      "allowed_methods": [
+        "did_all"
+      ],
+      "description": "Вторая волна: DiD списка директора против всей сети без первой волны (cell-070)",
+      "kind": "number",
+      "name": "naive_did_effect",
+      "unit": "лог-разность (≈ доля)"
+    },
+    {
+      "allowed_methods": [
+        "did_all"
+      ],
+      "description": "Ошибка Уэлча по магазинам для naive_did_effect (cell-070)",
+      "kind": "number",
+      "name": "naive_did_se",
+      "unit": "лог-разность (≈ доля)"
+    },
+    {
+      "allowed_methods": [
+        "did_all"
+      ],
+      "description": "Плацебо: тот же DiD на датах год назад, t2 − 52 (cell-070)",
+      "kind": "number",
+      "name": "placebo_effect",
+      "unit": "лог-разность (≈ доля)"
+    },
+    {
+      "allowed_methods": [
+        "did_all"
+      ],
+      "description": "Ошибка Уэлча по магазинам для placebo_effect (cell-070)",
+      "kind": "number",
+      "name": "placebo_se",
+      "unit": "лог-разность (≈ доля)"
+    },
+    {
+      "allowed_methods": [
+        "did_matched"
+      ],
+      "description": "DiD с контролем, подобранным match_controls по предпериоду (cell-077)",
+      "kind": "number",
+      "name": "did_matched_effect",
+      "unit": "лог-разность (≈ доля)"
+    },
+    {
+      "allowed_methods": [
+        "synth_nnls"
+      ],
+      "description": "Синтетический контроль по 60 неделям до старта (cell-077)",
+      "kind": "number",
+      "name": "synth_effect",
+      "unit": "лог-разность (≈ доля)"
+    },
+    {
+      "allowed_methods": [
+        "did_yoy"
+      ],
+      "description": "Коррекция на прошлый год: разность Δ сейчас и Δ год назад (cell-077)",
+      "kind": "number",
+      "name": "yoy_effect",
+      "unit": "лог-разность (≈ доля)"
+    },
+    {
+      "allowed_methods": [
+        "did_yoy"
+      ],
+      "description": "Ошибка Уэлча по магазинам для yoy_effect (cell-077)",
+      "kind": "number",
+      "name": "yoy_se",
+      "unit": "лог-разность (≈ доля)"
+    },
+    {
+      "allowed_methods": [
+        "gbm_cv5"
+      ],
+      "description": "ROC AUC adversarial validation: список против мэтчинга, признаки предпериода (cell-085)",
+      "kind": "number",
+      "name": "adv_auc",
+      "unit": "безразмерная"
+    },
+    {
+      "allowed_methods": [
+        "permutation_plus1"
+      ],
+      "description": "Перестановочный p той же строки: (1 + #{AUC случайных разбиений ≥ AUC}) / (R + 1) (cell-085)",
+      "kind": "number",
+      "mc": {
+        "reps": 100,
+        "seed_param": "seed"
+      },
+      "name": "adv_perm_p",
+      "unit": "доля"
+    },
+    {
+      "allowed_methods": [
+        "psi_quantile5"
+      ],
+      "description": "PSI списка к сети по уровню продаж предпериода (cell-085)",
+      "kind": "number",
+      "name": "psi_level",
+      "unit": "безразмерная"
+    },
+    {
+      "allowed_methods": [
+        "psi_quantile5"
+      ],
+      "description": "PSI списка к сети по изменению год назад (cell-085)",
+      "kind": "number",
+      "name": "psi_year",
+      "unit": "безразмерная"
+    },
+    {
+      "allowed_methods": [
+        "margin_cost"
+      ],
+      "description": "Порог окупаемости зоны (cell-057, печать раздела 9)",
+      "kind": "number",
+      "name": "breakeven",
+      "unit": "доля выручки"
+    },
+    {
+      "allowed_methods": [
+        "paired_t"
+      ],
+      "description": "Первая волна, ITT по парам (cell-045, сводка раздела 9)",
+      "kind": "number",
+      "name": "wave1_effect",
+      "unit": "лог-разность (≈ доля)"
+    },
+    {
+      "allowed_methods": [
+        "paired_t"
+      ],
+      "description": "Ошибка парной оценки первой волны (cell-045)",
+      "kind": "number",
+      "name": "wave1_se",
+      "unit": "лог-разность (≈ доля)"
+    },
+    {
+      "allowed_methods": [
+        "format_reweight"
+      ],
+      "description": "Перенос первой волны на сеть: перевзвешивание по доле формата a (cell-098)",
+      "kind": "number",
+      "name": "network_effect",
+      "unit": "лог-разность (≈ доля)"
+    },
+    {
+      "allowed_methods": [
+        "format_reweight"
+      ],
+      "description": "Ошибка переноса на сеть (cell-098)",
+      "kind": "number",
+      "name": "network_se",
+      "unit": "лог-разность (≈ доля)"
+    }
+  ],
+  "required_checks": [
+    "Тестовая задача фикстуры AI-27: условие кейса и обязательные проверки — AI-28"
+  ],
+  "results_schema": {
+    "id": "results",
+    "version": 1
+  },
+  "task_id": "p3-group-offline",
+  "variant_id": "v-1f843dfaa0d9"
+}
