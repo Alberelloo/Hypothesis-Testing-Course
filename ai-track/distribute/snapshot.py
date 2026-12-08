@@ -59,7 +59,7 @@ def snapshot(roster, task_id, deadline, store, out, inbox=None, transports=None)
         raise ValueError("нет в assignments.csv (не раздавались): " + ", ".join(unknown))
     transports = transports or make_transports(store, inbox, deadline, task_id, sorted({r["transport"] for r in rows}))
     arch_dir = out / "archives" / task_id / deadline
-    result = []
+    result, reasons = [], {}
     with tempfile.TemporaryDirectory(prefix="snapshot-") as tmp:
         for r in rows:
             rid, kind = r["repo_id"], r["transport"]
@@ -73,6 +73,8 @@ def snapshot(roster, task_id, deadline, store, out, inbox=None, transports=None)
                 line.update(sha=sha, archive_sha256=tr.sha256_file(archive))
             except tr.SubmissionMissing:
                 line["status"] = "missing"
+            except tr.ZipLimitError:
+                line["status"], reasons[rid] = "invalid", "zip_limit"
             except tr.SubmissionInvalid:
                 line["status"] = "invalid"
             result.append(line)
@@ -80,7 +82,8 @@ def snapshot(roster, task_id, deadline, store, out, inbox=None, transports=None)
     tr.write_csv(csv_path, HEADER, result)
     log = [f"snapshot started {started} task_id={task_id} deadline={deadline}",
            "дедлайн = момент запуска снимка; дата коммита во внимание не принимается (DL-29)"]
-    log += [f"{x['repo_id']} {x['status']} sha={x['sha'] or '-'}" for x in result]
+    log += [f"{x['repo_id']} {x['status']} sha={x['sha'] or '-'}"
+             + (f" reason={reasons[x['repo_id']]}" if x["repo_id"] in reasons else "") for x in result]
     csv_path.with_suffix(".log").write_text("\n".join(log) + "\n", encoding="utf-8")
     return csv_path
 

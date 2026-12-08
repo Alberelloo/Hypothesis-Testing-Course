@@ -365,17 +365,22 @@ def test_inv3_zip_false_declared_size(env, monkeypatch):
                  ZIP_CHUNK=256)
 
 
-def test_inv3_zip_limit_cli_exit_2(env, monkeypatch):
+def test_inv3_zip_limit_is_invalid_for_one_repo_only(env):
     _e2e_prepare(env)
     z = env["inbox"] / "r-cccc.zip"
     z.unlink()
     with zipfile.ZipFile(z, "w") as zf:
-        for i in range(2001):
+        for i in range(tr.ZIP_MAX_ENTRIES + 1):
             zf.writestr(f"f{i}.txt", "")
     res = subprocess.run([sys.executable, str(DIST / "snapshot.py"), "--roster", str(env["roster"]), "--task-id",
                           "fixture-two-groups", "--deadline", "2026-01-31", "--store", str(env["store"]), "--inbox",
                           str(env["inbox"]), "--out", str(env["tmp"] / "o")], capture_output=True, text=True)
-    assert res.returncode == 2 and "превышает" in res.stderr
+    assert res.returncode == 0, res.stderr   # как и для прочих invalid: снимок записан, код 0
+    csv_path = env["tmp"] / "o" / "snapshots" / "fixture-two-groups" / "2026-01-31.csv"
+    rows = {r["repo_id"]: r for r in read_csv(csv_path)}
+    assert [rows[k]["status"] for k in ("r-aaaa", "r-bbbb", "r-cccc")] == ["ok", "ok", "invalid"]
+    assert rows["r-cccc"]["sha"] == "" and rows["r-cccc"]["archive_sha256"] == ""
+    assert "r-cccc invalid sha=- reason=zip_limit" in csv_path.with_suffix(".log").read_text(encoding="utf-8")
 
 
 # ---------------------------------------------------------------- AI14-INV-4
