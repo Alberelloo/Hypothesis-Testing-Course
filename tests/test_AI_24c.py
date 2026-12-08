@@ -201,30 +201,83 @@ def test_inv4_texts():
 
 
 # ---------------------------------------------------------------- AI24c-INV-5
-def _base24c():
-    log = subprocess.run(["git", "-C", str(ROOT), "log", "--format=%H", "--grep", "^AI-24c:"], check=True,
-                         capture_output=True, text=True).stdout.split()
-    if not log:
-        return "HEAD"
-    return subprocess.run(["git", "-C", str(ROOT), "rev-parse", f"{log[-1]}^"], check=True, capture_output=True,
-                          text=True).stdout.strip()
+def _git_out(repo, *args):
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout
+
+
+def fixture_key_diffs(repo, fixture_rel, grep="^AI-24c:"):
+    """Ключи фикстуры `fixture_rel` на последнем коммите задачи, менявшем её, против BASE24C.
+
+    BASE24C — родитель самого раннего коммита `grep`. Сравниваются версии из git (`git show <commit>:path`), а не
+    рабочее дерево: позднейшие законные правки фикстуры другими задачами (например, AI-41) тест не задевают.
+    Отличие допускается только в `self_checks.mc_normal_approx` (= true) и `generator.commit`. → список ошибок.
+    Нет коммитов задачи или ни один не менял фикстуру — `LookupError` (явный отказ, а не «HEAD»).
+    """
+    commits = _git_out(repo, "log", "--format=%H", "--grep", grep).split()
+    if not commits:
+        raise LookupError(f"нет коммитов {grep!r}: сверять нечего")
+    base = _git_out(repo, "rev-parse", f"{commits[-1]}^").strip()
+    touched = _git_out(repo, "log", "-1", "--format=%H", "--grep", grep, "--", f"{fixture_rel}/keys").split()
+    if not touched:
+        raise LookupError(f"коммиты {grep!r} не меняли {fixture_rel}/keys")
+    task = touched[0]
+    keys = [k for k in _git_out(repo, "ls-tree", "-r", "--name-only", task, "--", f"{fixture_rel}/keys").split()
+            if k.endswith(".json")]
+    if not keys:
+        return [f"{fixture_rel}/keys: нет ключей на {task}"]
+    errors = []
+    for rel in keys:
+        old = json.loads(_git_out(repo, "show", f"{base}:{rel}"))
+        new = json.loads(_git_out(repo, "show", f"{task}:{rel}"))
+        if new.get("self_checks", {}).pop(MC_KEY, None) is not True:
+            errors.append(f"{rel}: нет self_checks.{MC_KEY} = true")
+        old.get("generator", {}).pop("commit", None)
+        new.get("generator", {}).pop("commit", None)
+        if new != old:
+            errors.append(f"{rel}: отличие сверх {MC_KEY} и generator.commit")
+    return errors
 
 
 @pytest.mark.parametrize("fixture", [P5_FIXTURE, P3_FIXTURE], ids=["p5", "p3"])
 def test_inv5_fixture_keys_only_mc_flag(fixture):
-    """Отличие от BASE24C — только self_checks.mc_normal_approx (и generator.commit: коммит пересборки)."""
-    base = _base24c()
-    keys = sorted((fixture / "keys").rglob("*.json"))
-    assert keys
-    for path in keys:
-        rel = path.relative_to(ROOT).as_posix()
-        old = json.loads(subprocess.run(["git", "-C", str(ROOT), "show", f"{base}:{rel}"], check=True,
-                                        capture_output=True, text=True).stdout)
-        new = json.loads(path.read_text(encoding="utf-8"))
-        assert new["self_checks"].pop(MC_KEY) is True, rel
-        old["generator"].pop("commit")
-        new["generator"].pop("commit")
-        assert new == old, rel
+    """Отличие ключей фикстуры на коммите AI-24c от BASE24C — только mc_normal_approx (и generator.commit)."""
+    assert fixture_key_diffs(ROOT, fixture.relative_to(ROOT).as_posix()) == []
+
+
+def _witness_repo(tmp_path, task_key, extra=None):
+    """Временный репозиторий: база (ключ без флага) → коммит «AI-24c:» с `task_key` → [коммит `extra`]."""
+    repo = tmp_path / "repo"
+    keys = repo / "fx" / "keys"
+    keys.mkdir(parents=True)
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    base_key = {"generator": {"commit": "a" * 40}, "self_checks": {"C0": True}, "reference": {"x": 1}}
+    (keys / "v.json").write_text(json.dumps(base_key), encoding="utf-8")
+    subprocess.run(git + ["add", "-A"], check=True)
+    subprocess.run(git + ["commit", "-q", "-m", "база"], check=True)
+    (keys / "v.json").write_text(json.dumps(task_key), encoding="utf-8")
+    subprocess.run(git + ["commit", "-q", "-am", "AI-24c: ключи"], check=True)
+    if extra is not None:
+        (keys / "v.json").write_text(json.dumps(extra), encoding="utf-8")
+        subprocess.run(git + ["commit", "-q", "-am", "AI-41: known_errors"], check=True)
+    return repo, keys / "v.json"
+
+
+def test_inv5_witness(tmp_path):
+    """Свидетель: правки рабочего дерева и позднейших задач не влияют; подмена на коммите AI-24c — ловится."""
+    good = {"generator": {"commit": "b" * 40}, "self_checks": {"C0": True, MC_KEY: True}, "reference": {"x": 1}}
+    later = {**good, "known_errors": [{"misconception_id": "MC-trust-5b"}]}
+    repo, key = _witness_repo(tmp_path / "ok", good, extra=later)
+    key.write_text(json.dumps({"сломано": True}), encoding="utf-8")       # рабочее дерево
+    assert fixture_key_diffs(repo, "fx") == []
+    bad = {**good, "reference": {"x": 2}}
+    repo, _ = _witness_repo(tmp_path / "bad", bad)
+    assert fixture_key_diffs(repo, "fx") != []
+    no_flag = {**good, "self_checks": {"C0": True}}
+    repo, _ = _witness_repo(tmp_path / "noflag", no_flag)
+    assert fixture_key_diffs(repo, "fx") != []
+    with pytest.raises(LookupError):
+        fixture_key_diffs(repo, "fx", grep="^AI-99x:")
 
 
 # ---------------------------------------------------------------- дополнение формана: STOP П4
