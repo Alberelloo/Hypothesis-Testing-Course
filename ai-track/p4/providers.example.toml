@@ -3,3 +3,13 @@
 provider = "manual"    # manual | offline (faster-whisper, машина преподавателя); cloud* — внешняя зависимость (AI-36)
 glossary = "ai-track/p4/glossary/p5-group.txt"  # PPA-16; пусто — берётся ppa_16.glossary_path, иначе предупреждение
 language = "ru"
+
+# AI-18: модель-аналитик. Провайдер по умолчанию — ppa_18.provider (manual); здесь переопределяется.
+# Цены тарифа (USD за 10^6 токенов) — факты тарифа, не допущения пилота: вписываются в приватный providers.toml
+# вместе со ссылкой на страницу тарифа и датой проверки; для manual не нужны. Лимит ответа — ppa_23.value.
+[analyst]
+provider = "manual"    # manual | replay; cloud* — внешняя зависимость (AI-36)
+# price_in_usd_per_mtok = ...
+# price_out_usd_per_mtok = ...
+# price_source = "<ссылка на тариф>"
+# price_date = "YYYY-MM-DD"

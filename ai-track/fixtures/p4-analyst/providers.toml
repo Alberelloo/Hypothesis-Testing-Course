@@ -1,0 +1,7 @@
+# Синтетическая фикстура: цены выдуманы для теста стоимости, это НЕ тариф какого-либо провайдера.
+[analyst]
+provider = "replay"
+price_in_usd_per_mtok = 3
+price_out_usd_per_mtok = 15
+price_source = "синтетическая фикстура, не тариф"
+price_date = "2026-12-08"

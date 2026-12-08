@@ -1,0 +1,46 @@
+{
+  "transcript_version": 1,
+  "submission_id": "group-fixture-02",
+  "sha": "89abcdef0123456789abcdef0123456789abcdef",
+  "channels": [
+    "interviewer",
+    "student"
+  ],
+  "source": "replay",
+  "interviewer": "agent",
+  "turns": [
+    {
+      "t": "00:05",
+      "speaker": "interviewer",
+      "text": "Что в вашем эксперименте является единицей рандомизации?",
+      "question_id": "p5g-q-01"
+    },
+    {
+      "t": "00:20",
+      "speaker": "student",
+      "text": "Даркстор: заказы внутри него связаны общей загрузкой курьеров."
+    },
+    {
+      "t": "01:10",
+      "speaker": "interviewer",
+      "text": "Откуда берётся разница между стандартными ошибками по дарксторам и по заказам?",
+      "question_id": "p5g-q-02"
+    },
+    {
+      "t": "01:30",
+      "speaker": "student",
+      "text": "Заказы внутри даркстора коррелированы, независимых единиц меньше."
+    },
+    {
+      "t": "03:00",
+      "speaker": "interviewer",
+      "text": "Что агент предлагал вам сначала?",
+      "question_id": "p5g-q-12"
+    },
+    {
+      "t": "03:20",
+      "speaker": "student",
+      "text": "Тест Уэлча по заказам; мы поправили его на анализ по дарксторам."
+    }
+  ]
+}

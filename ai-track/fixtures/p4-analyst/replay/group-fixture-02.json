@@ -1,0 +1,7 @@
+{
+  "model_id": "fixture-analyst",
+  "text": "{\"criteria\": [{\"criterion_id\": \"p5g-unit\", \"proposed_level\": 1, \"evidence\": [{\"kind\": \"defense\", \"ref\": \"00:20\"}], \"rationale\": \"Синтетическая фикстура: обоснование для проверки формата.\"}, {\"criterion_id\": \"p5g-icc-de\", \"proposed_level\": 1, \"evidence\": [{\"kind\": \"code\", \"ref\": \"src/solution.py:3\"}], \"rationale\": \"Синтетическая фикстура: обоснование для проверки формата.\"}, {\"criterion_id\": \"p5g-placebo\", \"proposed_level\": 1, \"evidence\": [{\"kind\": \"decisions\", \"ref\": \"decisions.md:1\"}], \"rationale\": \"Синтетическая фикстура: обоснование для проверки формата.\"}, {\"criterion_id\": \"p5g-verify\", \"proposed_level\": 1, \"evidence\": [{\"kind\": \"defense\", \"ref\": \"03:20\"}], \"rationale\": \"Синтетическая фикстура: обоснование для проверки формата.\"}, {\"criterion_id\": \"p5g-conclusion\", \"proposed_level\": 1, \"evidence\": [{\"kind\": \"decisions\", \"ref\": \"decisions.md:2\"}], \"rationale\": \"Синтетическая фикстура: обоснование для проверки формата.\"}], \"numeric_claims\": [{\"quote\": \"стандартная ошибка по дарксторам\", \"grader_ref\": \"fields[3].claimed\"}], \"inconsistencies\": []}",
+  "input_tokens": 600000,
+  "output_tokens": 700,
+  "request_sha256": "1b53f6ab0b260b8fd6ca1ff2843e0a987b1487285c71dac743ca2ff917af9625"
+}
