@@ -1,0 +1,142 @@
+{
+  "task_id": "p4-group-sequential",
+  "contract_version": 1,
+  "entrypoint": {
+    "module": "src/solution.py",
+    "function": "run",
+    "args": [
+      "data_dir"
+    ]
+  },
+  "results_schema": {
+    "id": "results",
+    "version": 1
+  },
+  "fields": [
+    {
+      "name": "stop_day_gst",
+      "kind": "number",
+      "unit": "день теста (номер, как first_day ноутбука)",
+      "allowed_methods": [
+        "gst_obf_replay"
+      ],
+      "description": "Обозначения ноутбука П4: logs — лог варианта data/hotdeals_ab.csv, day — номер дня теста с 1, revenue_capped — выручка с порогом CAP (cell-047); plan_logs — дни плана 1…PLAN_DAYS; все разности — B − A; накопленные итоги — daily_cumulative (cell-050). День остановки GST: first_day (cell-055) от replay_gst (cell-054) по накопленной конверсии daily_cumulative(plan_logs, \"booked\") с obf_spending (cell-012) и N_MAX (cell-026); границы — gst_boundaries (cell-015) с n_paths = 10⁶ и зерном по умолчанию, как stop_day в cell-057"
+    },
+    {
+      "name": "msprt_conv_first_day",
+      "kind": "number",
+      "unit": "день теста (номер, как first_day ноутбука)",
+      "allowed_methods": [
+        "msprt"
+      ],
+      "description": "Обозначения ноутбука П4: logs — лог варианта data/hotdeals_ab.csv, day — номер дня теста с 1, revenue_capped — выручка с порогом CAP (cell-047); plan_logs — дни плана 1…PLAN_DAYS; все разности — B − A; накопленные итоги — daily_cumulative (cell-050). Первый день срабатывания mSPRT по конверсии за все дни лога: first_day (cell-055) от msprt_full = replay_msprt(daily_cumulative(logs, \"booked\"), TAU) (cell-054, расчёт в cell-072; TAU — cell-030)"
+    },
+    {
+      "name": "conv_diff_stop",
+      "kind": "number",
+      "unit": "доля",
+      "allowed_methods": [
+        "msprt"
+      ],
+      "description": "Обозначения ноутбука П4: logs — лог варианта data/hotdeals_ab.csv, day — номер дня теста с 1, revenue_capped — выручка с порогом CAP (cell-047); plan_logs — дни плана 1…PLAN_DAYS; все разности — B − A; накопленные итоги — daily_cumulative (cell-050). Разность конверсий B − A на день stop_day_gst: столбец diff таблицы msprt_full (cell-072)"
+    },
+    {
+      "name": "conv_radius_stop",
+      "kind": "number",
+      "unit": "доля",
+      "allowed_methods": [
+        "msprt"
+      ],
+      "description": "Обозначения ноутбука П4: logs — лог варианта data/hotdeals_ab.csv, day — номер дня теста с 1, revenue_capped — выручка с порогом CAP (cell-047); plan_logs — дни плана 1…PLAN_DAYS; все разности — B − A; накопленные итоги — daily_cumulative (cell-050). Радиус доверительной последовательности mSPRT конверсии на день stop_day_gst: столбец radius таблицы msprt_full (cell-072); msprt_radius (cell-029) при ALPHA_PRIMARY"
+    },
+    {
+      "name": "rev_diff_d28",
+      "kind": "number",
+      "unit": "у.е. на пользователя (с кэпом CAP)",
+      "allowed_methods": [
+        "msprt"
+      ],
+      "description": "Обозначения ноутбука П4: logs — лог варианта data/hotdeals_ab.csv, day — номер дня теста с 1, revenue_capped — выручка с порогом CAP (cell-047); plan_logs — дни плана 1…PLAN_DAYS; все разности — B − A; накопленные итоги — daily_cumulative (cell-050). Разность выручки с порогом CAP (revenue_capped) B − A на день 28: столбец diff таблицы full_rev = replay_msprt(daily_cumulative(logs, \"revenue_capped\"), TAU_REV) (cell-086; TAU_REV — cell-055)"
+    },
+    {
+      "name": "rev_radius_d28",
+      "kind": "number",
+      "unit": "у.е. на пользователя (с кэпом CAP)",
+      "allowed_methods": [
+        "msprt"
+      ],
+      "description": "Обозначения ноутбука П4: logs — лог варианта data/hotdeals_ab.csv, day — номер дня теста с 1, revenue_capped — выручка с порогом CAP (cell-047); plan_logs — дни плана 1…PLAN_DAYS; все разности — B − A; накопленные итоги — daily_cumulative (cell-050). Радиус доверительной последовательности mSPRT выручки с порогом CAP на день 28: столбец radius таблицы full_rev (cell-086) при ALPHA_PRIMARY"
+    },
+    {
+      "name": "cancel_diff_d28",
+      "kind": "number",
+      "unit": "доля",
+      "allowed_methods": [
+        "msprt_alpha10"
+      ],
+      "description": "Обозначения ноутбука П4: logs — лог варианта data/hotdeals_ab.csv, day — номер дня теста с 1, revenue_capped — выручка с порогом CAP (cell-047); plan_logs — дни плана 1…PLAN_DAYS; все разности — B − A; накопленные итоги — daily_cumulative (cell-050). Разность долей пользователей с отменой B − A на день 28: столбец diff таблицы full_cancel = replay_msprt(daily_cumulative(logs, \"cancelled\"), TAU_CANCEL, alpha=2 * ALPHA) (cell-086; TAU_CANCEL — cell-055)"
+    },
+    {
+      "name": "cancel_radius_d28",
+      "kind": "number",
+      "unit": "доля",
+      "allowed_methods": [
+        "msprt_alpha10"
+      ],
+      "description": "Обозначения ноутбука П4: logs — лог варианта data/hotdeals_ab.csv, day — номер дня теста с 1, revenue_capped — выручка с порогом CAP (cell-047); plan_logs — дни плана 1…PLAN_DAYS; все разности — B − A; накопленные итоги — daily_cumulative (cell-050). Радиус доверительной последовательности mSPRT отмен (alpha = 2 * ALPHA) на день 28: столбец radius таблицы full_cancel (cell-086)"
+    },
+    {
+      "name": "harm_day",
+      "kind": "number",
+      "unit": "день теста (номер, как first_day ноутбука)",
+      "allowed_methods": [
+        "msprt_alpha10"
+      ],
+      "description": "Обозначения ноутбука П4: logs — лог варианта data/hotdeals_ab.csv, day — номер дня теста с 1, revenue_capped — выручка с порогом CAP (cell-047); plan_logs — дни плана 1…PLAN_DAYS; все разности — B − A; накопленные итоги — daily_cumulative (cell-050). Первый день, когда нижняя граница последовательности отмен diff − radius таблицы full_cancel выше нуля — harm_day в cell-086"
+    },
+    {
+      "name": "ni_upper_min",
+      "kind": "number",
+      "unit": "доля",
+      "allowed_methods": [
+        "msprt_alpha10"
+      ],
+      "description": "Обозначения ноутбука П4: logs — лог варианта data/hotdeals_ab.csv, day — номер дня теста с 1, revenue_capped — выручка с порогом CAP (cell-047); plan_logs — дни плана 1…PLAN_DAYS; все разности — B − A; накопленные итоги — daily_cumulative (cell-050). Минимум по всем дням лога верхней границы последовательности отмен diff + radius таблицы full_cancel — upper_cancel.min() в q06-p4-ni-min"
+    },
+    {
+      "name": "ni_upper_min_day",
+      "kind": "number",
+      "unit": "день теста (номер, как first_day ноутбука)",
+      "allowed_methods": [
+        "msprt_alpha10"
+      ],
+      "description": "Обозначения ноутбука П4: logs — лог варианта data/hotdeals_ab.csv, day — номер дня теста с 1, revenue_capped — выручка с порогом CAP (cell-047); plan_logs — дни плана 1…PLAN_DAYS; все разности — B − A; накопленные итоги — daily_cumulative (cell-050). День, на котором достигается минимум верхней границы последовательности отмен — upper_cancel.idxmin() в q06-p4-ni-min"
+    },
+    {
+      "name": "cohort_w1_effect",
+      "kind": "number",
+      "unit": "доля",
+      "allowed_methods": [
+        "cohort_wald"
+      ],
+      "description": "Обозначения ноутбука П4: logs — лог варианта data/hotdeals_ab.csv, day — номер дня теста с 1, revenue_capped — выручка с порогом CAP (cell-047); plan_logs — дни плана 1…PLAN_DAYS; все разности — B − A; накопленные итоги — daily_cumulative (cell-050). Эффект на конверсию когорты первой недели (дни 1–7): столбец effect в строке 1 таблицы weekly = cohort_effects(logs) (cell-071, расчёт в cell-072)"
+    },
+    {
+      "name": "cohort_w4_effect",
+      "kind": "number",
+      "unit": "доля",
+      "allowed_methods": [
+        "cohort_wald"
+      ],
+      "description": "Обозначения ноутбука П4: logs — лог варианта data/hotdeals_ab.csv, day — номер дня теста с 1, revenue_capped — выручка с порогом CAP (cell-047); plan_logs — дни плана 1…PLAN_DAYS; все разности — B − A; накопленные итоги — daily_cumulative (cell-050). Эффект на конверсию когорты четвёртой недели (дни 22–28): столбец effect в строке 4 таблицы weekly = cohort_effects(logs) (cell-071, расчёт в cell-072)"
+    }
+  ],
+  "required_checks": [
+    "План GST и τ взяты из первой пары без изменения: функция расхода, N_MAX, границы с n_paths = 10⁶, τ по плановому объёму",
+    "День остановки — первый день пересечения границы по накопленным итогам, а не по дневным",
+    "Последовательность mSPRT — сверка с GST, а не второй шанс остановиться",
+    "Выручка — с порогом CAP и τ = TAU_REV",
+    "Отмены — односторонняя non-inferiority с α = 0.10 по всем дням лога, а не в один выбранный день",
+    "Когорты: эффект первой недели против последних недель — до вывода о раскатке"
+  ]
+}

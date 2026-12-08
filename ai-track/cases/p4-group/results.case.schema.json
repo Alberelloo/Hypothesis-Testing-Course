@@ -1,0 +1,279 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:hyp-course:ai-track:case:p4-group-sequential:results:v1",
+  "title": "Сдача кейса P1 на П4: results.json",
+  "description": "Строгая схема сдачи кейса p4-group-sequential (specs/AI-31.md): поверх общей схемы results v1 — ровно 13 полей, метод каждого поля фиксирован, полей Монте-Карло нет; decisions — три поля с перечислениями (их читает преподаватель, грейдер не сверяет, DL-12).",
+  "allOf": [
+    {
+      "$ref": "urn:hyp-course:ai-track:results:v1"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "task_id": {
+      "const": "p4-group-sequential"
+    },
+    "contract_version": {
+      "const": 1
+    },
+    "values": {
+      "type": "object",
+      "properties": {
+        "stop_day_gst": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "gst_obf_replay"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "msprt_conv_first_day": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "msprt"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "conv_diff_stop": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "msprt"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "conv_radius_stop": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "msprt"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "rev_diff_d28": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "msprt"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "rev_radius_d28": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "msprt"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "cancel_diff_d28": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "msprt_alpha10"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "cancel_radius_d28": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "msprt_alpha10"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "harm_day": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "msprt_alpha10"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "ni_upper_min": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "msprt_alpha10"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "ni_upper_min_day": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "msprt_alpha10"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "cohort_w1_effect": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "cohort_wald"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        },
+        "cohort_w4_effect": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "method": {
+              "const": "cohort_wald"
+            }
+          },
+          "required": [
+            "value",
+            "method"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "stop_day_gst",
+        "msprt_conv_first_day",
+        "conv_diff_stop",
+        "conv_radius_stop",
+        "rev_diff_d28",
+        "rev_radius_d28",
+        "cancel_diff_d28",
+        "cancel_radius_d28",
+        "harm_day",
+        "ni_upper_min",
+        "ni_upper_min_day",
+        "cohort_w1_effect",
+        "cohort_w4_effect"
+      ],
+      "additionalProperties": false
+    },
+    "decisions": {
+      "type": "object",
+      "properties": {
+        "rollout": {
+          "enum": [
+            "yes",
+            "no",
+            "extend"
+          ]
+        },
+        "primary_metric_verdict": {
+          "enum": [
+            "effect_shown",
+            "not_shown"
+          ]
+        },
+        "cancel_ni": {
+          "enum": [
+            "shown",
+            "not_shown"
+          ]
+        }
+      },
+      "required": [
+        "rollout",
+        "primary_metric_verdict",
+        "cancel_ni"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
