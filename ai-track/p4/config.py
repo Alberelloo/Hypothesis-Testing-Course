@@ -8,6 +8,7 @@ import jsonschema
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE_SCHEMA = ROOT / "ai-track" / "contracts" / "p4-package.schema.json"
+CALIBRATION_SCHEMA = ROOT / "ai-track" / "p4" / "schemas" / "calibration-record.schema.json"
 
 
 class ConfigError(ValueError):
@@ -23,13 +24,31 @@ def default_config() -> dict:
     return {"p4": "off", "mode": "formative", "finalizer_role": "teacher"}
 
 
-def validate_config(cfg) -> dict:
+def calibration_errors(record) -> list[str]:
+    """Ошибки записи калибровки по calibration-record.schema.json (AI-19)."""
+    schema = json.loads(CALIBRATION_SCHEMA.read_text(encoding="utf-8"))
+    return sorted(f"{'/'.join(map(str, e.path)) or '<корень>'}: {e.message}"
+                  for e in jsonschema.Draft202012Validator(schema).iter_errors(record))
+
+
+def validate_config(cfg, calibration_record=None) -> dict:
+    """summative — только с валидной записью калибровки AI-19, где summative_allowed = true (INV-11).
+
+    Совпадение записи с текущими моделью, промптом и рубрикой (D5.5) проверяет batch.py.
+    """
     validator = jsonschema.Draft202012Validator(config_schema())
     errors = sorted(f"{'/'.join(map(str, e.path)) or '<корень>'}: {e.message}" for e in validator.iter_errors(cfg))
     if errors:
         raise ConfigError("конфигурация P4 не проходит подсхему config: " + "; ".join(errors))
     if cfg["mode"] == "summative":
-        raise ConfigError("итоговый режим требует записи калибровки AI-19; пороги PPA-01…PPA-03")
+        if calibration_record is None:
+            raise ConfigError("итоговый режим требует записи калибровки AI-19; пороги PPA-01…PPA-03")
+        errs = calibration_errors(calibration_record)
+        if errs:
+            raise ConfigError("запись калибровки AI-19 не проходит схему: " + "; ".join(errs))
+        if calibration_record["summative_allowed"] is not True:
+            raise ConfigError("запись калибровки AI-19: summative_allowed = false, причины "
+                              f"{calibration_record['reasons']}")
     return dict(cfg)
 
 

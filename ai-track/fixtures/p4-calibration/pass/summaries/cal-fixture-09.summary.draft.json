@@ -1,0 +1,66 @@
+{
+  "status": "draft",
+  "model_id": "fixture-calibration-model",
+  "prompt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "rubric_version": "p4-calibration-fixture-v1",
+  "mode": "formative",
+  "criteria": [
+    {
+      "criterion_id": "cf-key",
+      "proposed_level": 0,
+      "rationale": "синтетика AI-19",
+      "evidence": [
+        {
+          "kind": "defense",
+          "ref": "fixture"
+        }
+      ]
+    },
+    {
+      "criterion_id": "cf-b",
+      "proposed_level": 1,
+      "rationale": "синтетика AI-19",
+      "evidence": [
+        {
+          "kind": "defense",
+          "ref": "fixture"
+        }
+      ]
+    },
+    {
+      "criterion_id": "cf-c",
+      "proposed_level": 2,
+      "rationale": "синтетика AI-19",
+      "evidence": [
+        {
+          "kind": "defense",
+          "ref": "fixture"
+        }
+      ]
+    },
+    {
+      "criterion_id": "cf-d",
+      "proposed_level": 1,
+      "rationale": "синтетика AI-19",
+      "evidence": [
+        {
+          "kind": "defense",
+          "ref": "fixture"
+        }
+      ]
+    },
+    {
+      "criterion_id": "cf-e",
+      "proposed_level": 1,
+      "rationale": "синтетика AI-19",
+      "evidence": [
+        {
+          "kind": "defense",
+          "ref": "fixture"
+        }
+      ]
+    }
+  ],
+  "numeric_claims": [],
+  "inconsistencies": []
+}

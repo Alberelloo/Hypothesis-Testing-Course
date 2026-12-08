@@ -1,11 +1,14 @@
 """AI-18: батч модели-аналитика P4 — сводки-черновики по пакетам, учёт стоимости (PPA-15, PPA-23).
 
 Запуск: python ai-track/p4/batch.py --packages DIR --repos DIR --reports DIR --rubric FILE --bank FILE \
-  --template FILE --providers FILE --ledger FILE --out DIR [--pre-pilot FILE] [--replay-dir DIR] [--exchange-dir DIR]
+  --template FILE --providers FILE --ledger FILE --out DIR [--pre-pilot FILE] [--replay-dir DIR] [--exchange-dir DIR] \
+  [--calibration FILE]
 Раскладка: `<packages>/<id>.package.json`, `<repos>/<id>/` (каталог сдачи), `<reports>/<id>.report.student.json`.
 Выход — `<out>/<id>.summary.draft.json` и журнал `--ledger` (JSONL); оба вне репозитория (INV-9).
 Коды: 0 — батч прошёл; 2 — отказ до вызовов; 3 — остановка по PPA-15 (до вызова модели).
 Модель не пишет служебные поля: status, model_id, prompt_sha256, rubric_version, mode добавляет батч (INV-11).
+summative (AI-19): нужна --calibration с summative_allowed = true; prompt_sha256 и rubric_version записи сверяются
+до вызовов (код 2), model_id — с первым ответом модели (код 2, сводка не пишется); в сводку — calibration.
 Итога и балла нет (INV-7); итог ставит человек в finalize.py.
 """
 from __future__ import annotations
@@ -92,11 +95,14 @@ def make_request(pkg: dict, base: Path, report: dict, rubric: dict, bank: dict, 
                                  template_sha=analyst.prompt_sha256(template_path), max_output_tokens=max_out)
 
 
-def build_summary(text: str, *, model_id: str, template_sha: str, rubric: dict, mode: str, report: dict) -> dict:
+def build_summary(text: str, *, model_id: str, template_sha: str, rubric: dict, mode: str, report: dict,
+                  calibration: dict | None = None) -> dict:
     """Разбор ответа модели и проверки сводки; нарушение — analyst.InvalidOutput."""
     obj = analyst.parse_model_text(text)
     summary = {"status": "draft", "model_id": model_id, "prompt_sha256": template_sha,
                "rubric_version": rubric["version"], "mode": mode, **{k: obj[k] for k in analyst.MODEL_KEYS}}
+    if calibration is not None:
+        summary["calibration"] = calibration
     schema = json.loads((CONTRACTS / "p4-summary.schema.json").read_text(encoding="utf-8"))
     errs = sorted(e.message for e in jsonschema.Draft202012Validator(schema).iter_errors(summary))
     if errs:
@@ -118,7 +124,7 @@ def _has_keys(obj, keys) -> bool:
     return False
 
 
-def _load_packages(args, packages_dir: Path, reports_dir: Path) -> list[dict]:
+def _load_packages(args, packages_dir: Path, reports_dir: Path, calibration_record=None) -> list[dict]:
     out = []
     for path in sorted(packages_dir.glob("*.package.json")):
         pkg = json.loads(_read(path))
@@ -127,7 +133,7 @@ def _load_packages(args, packages_dir: Path, reports_dir: Path) -> list[dict]:
             raise BatchRefusal(f"{path.name}: пакет не проходит p4-package: " + "; ".join(errs))
         if not pkg["consent"]["given"]:
             raise BatchRefusal(f"{path.name}: нет согласия студента — ручной путь (AI-17)")
-        cfg = config_mod.validate_config(pkg["config"])  # summative → ConfigError (AI-17)
+        cfg = config_mod.validate_config(pkg["config"], calibration_record)  # summative без записи → ConfigError
         if cfg["p4"] != "on":
             raise BatchRefusal(f"{path.name}: p4 = off в конфигурации пакета")
         rpath = reports_dir / f"{pkg['submission_id']}.report.student.json"
@@ -149,6 +155,7 @@ def main(argv=None, provider=None) -> int:
     ap.add_argument("--pre-pilot", help="pre_pilot.toml (по умолчанию ai-track/config/pre_pilot.toml)")
     ap.add_argument("--replay-dir", help="каталог ответов replay")
     ap.add_argument("--exchange-dir", help="каталог обмена файлами для manual")
+    ap.add_argument("--calibration", help="запись калибровки AI-19 (обязательна для summative)")
     args = ap.parse_args(argv)
     out_dir, ledger = Path(args.out), Path(args.ledger)
     try:
@@ -158,7 +165,18 @@ def main(argv=None, provider=None) -> int:
         prov_cfg = providers.load(args.providers).get("analyst", {})
         rubric = bank_mod.load_rubric(args.rubric)
         bank = bank_mod.load_bank(args.bank)
-        packages = _load_packages(args, Path(args.packages), Path(args.reports))
+        record, calibration = None, None
+        if args.calibration:
+            raw = Path(args.calibration).read_bytes()
+            record = json.loads(raw)
+            calibration = {"record_sha256": hashlib.sha256(raw).hexdigest(), "passed": True}
+        packages = _load_packages(args, Path(args.packages), Path(args.reports), record)
+        if any(p["config"]["mode"] == "summative" for p in packages):
+            current = {"prompt_sha256": analyst.prompt_sha256(Path(args.template)), "rubric_version": rubric["version"]}
+            stale = [k for k, v in current.items() if record[k] != v]
+            if stale:
+                raise BatchRefusal(f"запись калибровки не совпадает с текущими {stale}: нужна повторная калибровка "
+                                   "(D5.5, AI-19)")
         if provider is None:
             name = prov_cfg.get("provider", pre["ppa_18"]["provider"])
             kw = {"replay": {"dir": args.replay_dir}, "manual": {"exchange_dir": args.exchange_dir}}.get(name, {})
@@ -198,6 +216,20 @@ def main(argv=None, provider=None) -> int:
                     stopped = True
                     continue
             resp = provider.complete(request)
+            summative = pkg["config"]["mode"] == "summative"
+            if summative and resp["model_id"] != record["model_id"]:
+                cost = actual_usd(resp["input_tokens"], resp["output_tokens"], prov_cfg["price_in_usd_per_mtok"],
+                                  prov_cfg["price_out_usd_per_mtok"]) if billable else 0.0
+                with ledger.open("a", encoding="utf-8") as f:
+                    f.write(json.dumps({"submission_id": sid, "model_id": resp["model_id"],
+                                        "prompt_sha256": template_sha, "input_tokens": resp["input_tokens"],
+                                        "output_tokens": resp["output_tokens"], "cost_usd": cost,
+                                        "status": "calibration_mismatch"}, ensure_ascii=False) + "\n")
+                print(f"отказ: model_id ответа {resp['model_id']!r} != model_id записи калибровки "
+                      f"{record['model_id']!r}: нужна повторная калибровка (D5.5, AI-19); сводка не записана",
+                      file=sys.stderr)
+                print(f"{sid}: calibration_mismatch")
+                return 2
         except analyst.ReplayStale as exc:
             print(f"{sid}: stale_replay ({exc})", file=sys.stderr)
             print(f"{sid}: stale_replay")
@@ -209,7 +241,8 @@ def main(argv=None, provider=None) -> int:
         status = "ok"
         try:
             summary = build_summary(resp["text"], model_id=resp["model_id"], template_sha=template_sha,
-                                    rubric=rubric, mode=pkg["config"]["mode"], report=report)
+                                    rubric=rubric, mode=pkg["config"]["mode"], report=report,
+                                    calibration=calibration if summative else None)
         except analyst.InvalidOutput as exc:
             status = "invalid_output"
             print(f"{sid}: {exc}", file=sys.stderr)
