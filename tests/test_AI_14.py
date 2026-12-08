@@ -323,6 +323,61 @@ def test_inv3_zip_respects_template_gitignore(env):
     assert "talk.wav" not in files and "recordings/a.txt" not in files and "results.json" in files
 
 
+def _zip_refused(env, monkeypatch, make, exc=tr.ZipLimitError, **limits):
+    distribute_manual(env, [["r-aaaa", V1, "g-1", "manual"]])
+    for k, v in limits.items():
+        monkeypatch.setattr(tr, k, v)
+    z = env["tmp"] / "lim.zip"
+    make(z)
+    dest = env["tmp"] / "d.git"
+    with pytest.raises(exc):
+        tr.commit_from_zip(env["store"] / "bases" / "r-aaaa.git", z, "2026-01-31", dest)
+    assert not dest.exists()
+    return z
+
+
+def test_inv3_zip_too_many_entries(env, monkeypatch):
+    def make(z):
+        with zipfile.ZipFile(z, "w") as zf:
+            for i in range(4):
+                zf.writestr(f"f{i}.txt", "x")
+    _zip_refused(env, monkeypatch, make, ZIP_MAX_ENTRIES=3)
+
+
+def test_inv3_zip_too_large(env, monkeypatch):
+    def make(z):
+        with zipfile.ZipFile(z, "w") as zf:
+            zf.writestr("big.bin", b"0" * 1000)
+    _zip_refused(env, monkeypatch, make, ZIP_MAX_BYTES=999)
+
+
+def test_inv3_zip_false_declared_size(env, monkeypatch):
+    def make(z):
+        with zipfile.ZipFile(z, "w") as zf:
+            zf.writestr("big.bin", b"0" * 5000)
+        raw = bytearray(z.read_bytes())
+        # file_size в центральном каталоге (смещение 24 от сигнатуры PK\x01\x02) — занижаем до 10
+        i = raw.index(b"PK\x01\x02")
+        raw[i + 24:i + 28] = (10).to_bytes(4, "little")
+        z.write_bytes(raw)
+    # zipfile сам не читает больше заявленного и падает на CRC (invalid); счётчик — вторая линия защиты
+    _zip_refused(env, monkeypatch, make, exc=(tr.ZipLimitError, tr.SubmissionInvalid), ZIP_MAX_BYTES=1000,
+                 ZIP_CHUNK=256)
+
+
+def test_inv3_zip_limit_cli_exit_2(env, monkeypatch):
+    _e2e_prepare(env)
+    z = env["inbox"] / "r-cccc.zip"
+    z.unlink()
+    with zipfile.ZipFile(z, "w") as zf:
+        for i in range(2001):
+            zf.writestr(f"f{i}.txt", "")
+    res = subprocess.run([sys.executable, str(DIST / "snapshot.py"), "--roster", str(env["roster"]), "--task-id",
+                          "fixture-two-groups", "--deadline", "2026-01-31", "--store", str(env["store"]), "--inbox",
+                          str(env["inbox"]), "--out", str(env["tmp"] / "o")], capture_output=True, text=True)
+    assert res.returncode == 2 and "превышает" in res.stderr
+
+
 # ---------------------------------------------------------------- AI14-INV-4
 class FakeApi:
     def __init__(self, base):

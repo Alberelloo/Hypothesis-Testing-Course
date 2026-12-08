@@ -32,6 +32,9 @@ DEFAULT_URL_TEMPLATE = "https://github.com/{org}/{name}.git"
 API_ROOT = "https://api.github.com"
 API_VERSION = "2022-11-28"
 ZIP_AUTHOR = ("submission", "submission@invalid")
+ZIP_MAX_BYTES = 200_000_000     # инженерный предел суммарного размера распакованного zip (не калибровка)
+ZIP_MAX_ENTRIES = 2000          # инженерный предел числа записей zip (не калибровка)
+ZIP_CHUNK = 1 << 16
 ZIP_TIME = "T23:59:59+00:00"
 EXTERNAL_MSG = ("внешняя зависимость: организация GitHub и токен — чек-лист в ai-track/distribute/README.md; "
                 "ручной путь — manual")
@@ -52,6 +55,10 @@ class SubmissionMissing(Exception):
 
 class SubmissionInvalid(Exception):
     """Сдача получена, но не годится (битый архив, небезопасный zip, нет main)."""
+
+
+class ZipLimitError(ValueError):
+    """Zip превышает пределы распаковки: отказ без записи на диск (CLI → код 2)."""
 
 
 class InsideRepoError(ValueError):
@@ -143,8 +150,12 @@ def commit_from_zip(base_bare, zip_path, deadline, dest_bare) -> str:
         for info in infos:
             if not _zip_name_ok(info.filename) or ((info.external_attr >> 16) & 0o170000) == 0o120000:
                 raise SubmissionInvalid("zip: небезопасная запись")
+        if len(infos) > ZIP_MAX_ENTRIES or sum(i.file_size for i in infos) > ZIP_MAX_BYTES:
+            raise ZipLimitError(f"zip превышает пределы: записей не более {ZIP_MAX_ENTRIES}, "
+                                f"размер не более {ZIP_MAX_BYTES} байт")
         work = Path(tmp) / "work"
         git("clone", "-q", base_bare, work)
+        written = 0
         root = work.resolve()
         try:
             for info in infos:
@@ -154,7 +165,12 @@ def commit_from_zip(base_bare, zip_path, deadline, dest_bare) -> str:
                 if not target.resolve().is_relative_to(root):
                     raise SubmissionInvalid("zip: небезопасная запись")
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(zf.read(info))
+                with zf.open(info) as src, open(target, "wb") as dst:
+                    while chunk := src.read(ZIP_CHUNK):
+                        written += len(chunk)       # считаем реально записанное, а не заявленный file_size
+                        if written > ZIP_MAX_BYTES:
+                            raise ZipLimitError("zip превышает предел размера (фактически записано больше заявленного)")
+                        dst.write(chunk)
         except (zipfile.BadZipFile, RuntimeError, NotImplementedError, OSError, EOFError):
             raise SubmissionInvalid("zip не распаковывается") from None
         git("add", "-A", cwd=work)
