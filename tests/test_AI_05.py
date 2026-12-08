@@ -226,23 +226,40 @@ EXPECTED = {
     "ppa_18": {"provider": "manual", "dialog": "", "analyst": ""}, "ppa_19": {"value": 0},
     "ppa_20": {"value": 15, "min": 10, "unit": "min", "semantics": "planning_upper_bound"},
 }
-SECTIONS = {f"ppa_{i:02d}" for i in range(1, 21)}
+SECTIONS = {f"ppa_{i:02d}" for i in range(1, 21)}  # заморожены: значения PPA-01…20 (EXPECTED)
+# Точечные проверки новых допущений (DL-35, AI-05b); значения PPA-01…20 выше не меняются.
+EXPECTED_NEW = {
+    "ppa_21": {"wer_delta_max": 0.02, "term_recall_min": 0.90},
+    "ppa_22": {"value": 14, "unit": "days"},
+    "ppa_23": {"value": 1200, "unit": "tokens", "task": "AI-18"},
+}
 HEADER = ("# Реестр: docs/design/pre-pilot-assumptions.md (ветка feat/ai-redesign). "
           "Правка значения = одна строка здесь + строка «История» в реестре.")
 
 
 def ppa_errors(text):
-    """Список нарушений конфига: секции, значения, маркеры, бюджет ppa_13, сверка с реестром."""
+    """Список нарушений конфига: секции, значения, маркеры, бюджет ppa_13.
+
+    PPA-01…20 заморожены; новые секции (DL-35) — только номером подряд, с маркером и unit/task.
+    """
     errs, cfg = [], tomllib.loads(text)
-    if set(cfg) != SECTIONS:
-        errs.append(f"секции: нет {sorted(SECTIONS - set(cfg))}, лишние {sorted(set(cfg) - SECTIONS)}")
+    nums = sorted(int(k.split("_")[1]) for k in cfg if re.fullmatch(r"ppa_\d\d", k))
+    if nums != list(range(1, len(nums) + 1)) or len(nums) < 20 or set(cfg) != {f"ppa_{n:02d}" for n in nums}:
+        errs.append(f"секции: нет {sorted(SECTIONS - set(cfg))}, номера {nums} не подряд или лишние ключи")
+    allowed = {f"ppa_{n:02d}" for n in nums}
     for k, v in EXPECTED.items():
         if k in cfg and cfg[k] != v:
             errs.append(f"{k}: {cfg[k]} != {v}")
+    for k, v in EXPECTED_NEW.items():
+        if k in cfg and cfg[k] != v and not (set(v) <= set(cfg[k]) and all(cfg[k][a] == b for a, b in v.items())):
+            errs.append(f"{k}: {cfg[k]} != {v}")
+    for k in sorted(allowed - SECTIONS):
+        if k in cfg and not ({"unit", "task"} & set(cfg[k])):
+            errs.append(f"{k}: нет unit/task")
     lines = text.splitlines()
     if not lines or lines[0] != HEADER:
         errs.append("шапка")
-    for k in SECTIONS:
+    for k in sorted(allowed):
         n = k.split("_")[1]
         idx = [i for i, ln in enumerate(lines) if ln.strip() == f"[{k}]"]
         if len(idx) != 1 or idx[0] == 0 or not re.match(rf"# PPA-{n}: предпилотное допущение — \S", lines[idx[0] - 1]):
@@ -262,7 +279,7 @@ def test_inv5_pre_pilot_toml():
     reg = ROOT / "docs" / "design" / "pre-pilot-assumptions.md"
     if reg.is_file():
         ids = set(re.findall(r"(?m)^\| PPA-(\d\d) \|", reg.read_text(encoding="utf-8")))
-        assert {f"ppa_{i}" for i in ids} == SECTIONS
+        assert {f"ppa_{i}" for i in ids} == {k for k in cfg if re.fullmatch(r"ppa_\d\d", k)}
 
 
 def test_inv5_selfcheck_missing_section_detected(tmp_path):
@@ -285,7 +302,7 @@ def _loader():
 def test_inv5_loader(tmp_path):
     m = _loader()
     cfg = m.load()
-    assert len(cfg) == 20 and set(cfg) == SECTIONS
+    assert SECTIONS <= set(cfg) and set(EXPECTED_NEW) <= set(cfg) and len(cfg) == 23
     with pytest.warns(UserWarning, match="глоссарий не задан") as rec:
         assert m.glossary_path(cfg) is None
     assert len(rec) == 1
