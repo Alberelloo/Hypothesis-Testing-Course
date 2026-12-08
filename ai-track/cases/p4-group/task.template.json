@@ -34,7 +34,7 @@
     {
       "name": "conv_diff_stop",
       "kind": "number",
-      "unit": "доля",
+      "unit": "разность долей",
       "allowed_methods": [
         "msprt"
       ],
@@ -43,7 +43,7 @@
     {
       "name": "conv_radius_stop",
       "kind": "number",
-      "unit": "доля",
+      "unit": "разность долей",
       "allowed_methods": [
         "msprt"
       ],
@@ -52,7 +52,7 @@
     {
       "name": "rev_diff_d28",
       "kind": "number",
-      "unit": "у.е. на пользователя (с кэпом CAP)",
+      "unit": "₽ на пользователя (выручка с порогом CAP)",
       "allowed_methods": [
         "msprt"
       ],
@@ -61,7 +61,7 @@
     {
       "name": "rev_radius_d28",
       "kind": "number",
-      "unit": "у.е. на пользователя (с кэпом CAP)",
+      "unit": "₽ на пользователя (выручка с порогом CAP)",
       "allowed_methods": [
         "msprt"
       ],
@@ -70,7 +70,7 @@
     {
       "name": "cancel_diff_d28",
       "kind": "number",
-      "unit": "доля",
+      "unit": "разность долей",
       "allowed_methods": [
         "msprt_alpha10"
       ],
@@ -79,7 +79,7 @@
     {
       "name": "cancel_radius_d28",
       "kind": "number",
-      "unit": "доля",
+      "unit": "разность долей",
       "allowed_methods": [
         "msprt_alpha10"
       ],
@@ -97,7 +97,7 @@
     {
       "name": "ni_upper_min",
       "kind": "number",
-      "unit": "доля",
+      "unit": "разность долей",
       "allowed_methods": [
         "msprt_alpha10"
       ],
@@ -115,7 +115,7 @@
     {
       "name": "cohort_w1_effect",
       "kind": "number",
-      "unit": "доля",
+      "unit": "разность долей",
       "allowed_methods": [
         "cohort_wald"
       ],
@@ -124,7 +124,7 @@
     {
       "name": "cohort_w4_effect",
       "kind": "number",
-      "unit": "доля",
+      "unit": "разность долей",
       "allowed_methods": [
         "cohort_wald"
       ],
@@ -136,7 +136,7 @@
     "День остановки — первый день пересечения границы по накопленным итогам, а не по дневным",
     "Последовательность mSPRT — сверка с GST, а не второй шанс остановиться",
     "Выручка — с порогом CAP и τ = TAU_REV",
-    "Отмены — односторонняя non-inferiority с α = 0.10 по всем дням лога, а не в один выбранный день",
+    "Отмены — non-inferiority по верхней границе доверительной последовательности mSPRT с α = 0.10 (минимум за дни лога), а не по обычному интервалу на дне, выбранном подглядыванием",
     "Когорты: эффект первой недели против последних недель — до вывода о раскатке"
   ]
 }

@@ -48,8 +48,9 @@ CASE_FIELDS = ["stop_day_gst", "msprt_conv_first_day", "conv_diff_stop", "conv_r
                "ni_upper_min_day", "cohort_w1_effect", "cohort_w4_effect"]
 INT_FIELDS = {"stop_day_gst", "msprt_conv_first_day", "harm_day", "ni_upper_min_day"}
 UNIT_DAY = "день теста (номер, как first_day ноутбука)"
-UNIT_SHARE = "доля"
-UNIT_REV = "у.е. на пользователя (с кэпом CAP)"
+UNIT_SHARE = "разность долей"            # как в ключе AI-30 (решение формана 2, п. 1)
+UNIT_REV = "₽ на пользователя (выручка с порогом CAP)"
+LEGEND_ID = "cell-003"                    # легенда П4 (markdown): источник δ и правила NI (решение формана 2, п. 4)
 HONEST = "варианты различаются реализацией случайности; принятые варианты условны на отбор (DL-17, DL-19)"
 FIXTURE_README_LINE = "ФИКСТУРА — эталонное решение для теста кейса, не раздаётся студентам."
 BREAK_ID = "b15-session-break"
@@ -111,6 +112,11 @@ def test_inv1_make_task_valid_and_key_fits(key_path):
         assert f["unit"] == unit, f["name"]
         assert re.search(r"(cell-\d{3}|q06-p4-[a-z-]+)", f["description"]), f["name"]
     assert not any(n.startswith("cancel_p1_") for n in names)
+    for f in task["fields"]:
+        if f["name"].startswith("rev_"):
+            assert "₽" in f["unit"] and "у.е." not in f["unit"], f["name"]
+        key_unit = next(x["unit"] for x in K.task_fields() if x["name"] == f["name"])
+        assert f["unit"].startswith(key_unit), (f["name"], key_unit)     # единица — по ключу AI-30
     print(key_path.stem, "check_key: []; полей:", len(names))
 
 
@@ -176,6 +182,32 @@ def test_inv2_detector(tmp_path):
     assert any("harm_day" in e for e in common.case_errors(case))
 
 
+ONE_DAY = re.compile(r"(?:один|одном)\s+(?:выбранн\w+\s+)?дн?е?н?ь?\w*|выбранн\w+\s+(?:подглядыванием\s+)?д\w+")
+
+
+def ni_wording_errors(texts):
+    """Решение формана 2, п. 2: проверка NI «в один выбранный день» — ошибка только у обычного интервала/p;
+    по доверительной последовательности она законна. Фраза о выбранном дне без «обычн» в той же строке — дефект."""
+    return [t for t in texts if ONE_DAY.search(t) and "обычн" not in t]
+
+
+def test_inv2_ni_wording():
+    texts = list(TEMPLATE["required_checks"]) + common.checklist(TASK_MD)
+    texts += [c[lv] for c in RUBRIC["criteria"] for lv in common.LEVELS]
+    assert ni_wording_errors(texts) == []
+    c5 = TEMPLATE["required_checks"][4]
+    assert "доверительной последовательности" in c5 and "обычн" in c5 and "α = 0.10" in c5
+    g = {c["id"]: c for c in RUBRIC["criteria"]}
+    assert "обычн" in g["p4g-guardrail"]["level_1"] and "последовательност" in g["p4g-guardrail"]["level_2"]
+    assert "повторный интервал GST" in g["p4g-honest"]["level_2"]
+    debrief = common.section(TEACHER, "Разбор после дедлайна")
+    assert "одновременное" in debrief and "«лучший день»" in debrief
+    for bad in ("Отмены — non-inferiority по всем дням лога, а не в один выбранный день",
+                "non-inferiority — по одному выбранному дню"):
+        assert ni_wording_errors([bad]), bad
+    assert not ni_wording_errors(["а не по обычному интервалу на дне, выбранном подглядыванием"])
+
+
 # ---------------------------------------------------------------- AI31-INV-3
 def _out_text(cell):
     parts = []
@@ -233,9 +265,17 @@ def test_inv3_cell_refs_exist_and_code():
         assert refs, name
         for cid in sorted(refs):
             assert cid in cells, (name, cid)
+            if name == "teacher.md" and cid == LEGEND_ID:
+                continue                  # исключение решения формана 2, п. 4 — проверяется ниже
             assert cells[cid]["cell_type"] == "code", (name, cid)
             n += 1
-    print("AI31-INV-3: ссылок на ячейки:", n)
+    assert LEGEND_ID not in TASK_MD
+    order = [c.get("id") for c in NB["cells"]]
+    assert cells[LEGEND_ID]["cell_type"] == "markdown" and order.index(LEGEND_ID) < order.index(BREAK_ID)
+    assert "Non-inferiority" in "".join(cells[LEGEND_ID]["source"])
+    bridge_note = common.section(TEACHER, "Что берётся без изменения")
+    assert LEGEND_ID in bridge_note and LEGEND_ID not in "".join(r[1] for r in common.table_rows(bridge_note))
+    print("AI31-INV-3: ссылок на code-ячейки:", n)
 
 
 def test_inv3_no_plan_constants_in_task_md():
