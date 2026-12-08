@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
-from .interfaces import CLOUD_MESSAGE, ExternalDependencyError
+from . import interfaces  # атрибуты берутся при вызове: test_AI_17 делает importlib.reload(interfaces)
 
 ANALYST_INTERFACE_VERSION = 1
 PLACEHOLDERS = ("rubric", "question_bank", "grader_report", "code", "decisions", "agent_transcript",
@@ -144,7 +144,7 @@ ANALYST_REGISTRY = {"manual": ManualAnalyst, "replay": ReplayAnalyst}
 
 def get_analyst(name: str, **kw) -> AnalystProvider:
     if name.startswith("cloud"):
-        raise ExternalDependencyError(CLOUD_MESSAGE)
+        raise interfaces.ExternalDependencyError(interfaces.CLOUD_MESSAGE)
     if name not in ANALYST_REGISTRY:
         raise ValueError(f"неизвестный провайдер аналитика {name!r}; доступны: {sorted(ANALYST_REGISTRY)}")
     return ANALYST_REGISTRY[name](**kw)

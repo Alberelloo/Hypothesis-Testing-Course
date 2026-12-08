@@ -25,10 +25,10 @@ import jsonschema
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from p4 import analyst, bank as bank_mod, config as config_mod, package, providers  # type: ignore
-    from p4.interfaces import ExternalDependencyError  # type: ignore
+    from p4 import interfaces  # type: ignore
 else:
     from . import analyst, bank as bank_mod, config as config_mod, package, providers
-    from .interfaces import ExternalDependencyError
+    from . import interfaces
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS = ROOT / "ai-track" / "contracts"
@@ -186,7 +186,7 @@ def main(argv=None, provider=None) -> int:
         billable = getattr(provider, "billable", True)
         if billable and not {"price_in_usd_per_mtok", "price_out_usd_per_mtok"} <= set(prov_cfg):
             raise BatchRefusal("в providers.toml [analyst] нет цен тарифа (price_in/out_usd_per_mtok)")
-    except (BatchRefusal, config_mod.ConfigError, ExternalDependencyError, ValueError, OSError) as exc:
+    except (BatchRefusal, config_mod.ConfigError, interfaces.ExternalDependencyError, ValueError, OSError) as exc:
         print(f"отказ: {exc}", file=sys.stderr)
         return 2
 
