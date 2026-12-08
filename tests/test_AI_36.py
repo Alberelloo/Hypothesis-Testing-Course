@@ -14,7 +14,10 @@ SECRET_RES = [r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{8,}", r"sk-ant-", r"AIza", r"gh
               r"(?<![A-Za-z0-9])xox[abprs]-"]
 INSTRUCTIONS = ["p2.md", "p1-p3.md", "p1-p4.md", "p1-p5.md", "p4.md"]
 TERMS = ("до апробации", "внешняя проверка после финализации")
-COLS = ["ID", "Что сделать заказчику", "Источник", "Что открывает", "Ручной путь, пока не сделано", "Срок", "Статус"]
+COLS = ["ID", "Что сделать заказчику", "Источник", "Что открывает", "Ручной путь, пока не сделано",
+        "Если результат отрицательный (обратимость)", "Срок", "Статус"]
+# задачи бэклога, спек которых в ветке ещё нет
+PLANNED = {"AI-13", "AI-16", "AI-20", "AI-21", "AI-33", "AI-34"}
 
 
 def _markers(cfg_text=None):
@@ -74,7 +77,7 @@ def test_inv2_checklist_table():
     ids = [r["ID"] for r in rows]
     assert len(ids) == len(set(ids))
     assert all(re.fullmatch(r"EXT-\d\d", i) for i in ids)
-    assert {f"EXT-{k:02d}" for k in range(1, 16)} <= set(ids)
+    assert {f"EXT-{k:02d}" for k in range(1, 20)} <= set(ids)
     for r in rows:
         for c in COLS:
             assert r.get(c), (r["ID"], c)
@@ -93,39 +96,60 @@ def test_inv3_links_resolve():
 
 
 # ---------------------------------------------------------------- AI36-INV-4
-def _mentions(root):
-    pats = ["ai-track/**/*.md", "ai-track/**/*.py", "specs/AI-*.md"]
-    out = set()
-    for pat in pats:
-        for p in root.glob(pat):
-            rel = p.relative_to(root).as_posix()
-            if rel == "specs/AI-36.md" or rel.startswith("ai-track/approbation/") or "__pycache__" in rel:
-                continue
-            if "AI-36" in p.read_text(encoding="utf-8"):
-                out.add(rel)
+def _ext_mentions(root):
+    """EXT-NN, упомянутые вне пакета: specs/AI-*.md, reports/, ai-track/**/*.{md,py,toml}."""
+    out = {}
+    paths = list(root.glob("specs/AI-*.md")) + list(root.glob("reports/*.md"))
+    for ext in ("md", "py", "toml"):
+        paths += list(root.glob(f"ai-track/**/*.{ext}"))
+    for p in paths:
+        rel = p.relative_to(root).as_posix()
+        if rel.startswith("ai-track/approbation/") or "__pycache__" in rel or "AI-36" in rel:
+            continue
+        for e in set(re.findall(r"EXT-\d\d", p.read_text(encoding="utf-8"))):
+            out.setdefault(e, []).append(rel)
     return out
 
 
-def _listed():
+def _missing_in_checklist(mentions, checklist_text):
+    have = set(re.findall(r"^\| (EXT-\d\d) \|", checklist_text, re.M))
+    return {e: f for e, f in mentions.items() if e not in have}
+
+
+def test_inv4_reverse_completeness():
+    text = (PKG / "customer-checklist.md").read_text(encoding="utf-8")
+    assert not _missing_in_checklist(_ext_mentions(ROOT), text)
+
+
+def test_inv4_sources_table_files_exist():
     rows = _table(PKG / "README.md", "Файл", "EXT-ID")
-    return {r["Файл"].strip("`") for r in rows}, rows
-
-
-def test_inv4_sources_table():
-    listed, rows = _listed()
-    assert _mentions(ROOT) <= listed, sorted(_mentions(ROOT) - listed)
+    assert rows
     checklist = (PKG / "customer-checklist.md").read_text(encoding="utf-8")
     for r in rows:
-        for e in re.findall(r"EXT-\d\d", r["EXT-ID"]):
+        f = ROOT / r["Файл"].strip("`")
+        assert f.is_file(), r["Файл"]
+        ids = re.findall(r"EXT-\d\d", r["EXT-ID"])
+        assert ids, r
+        for e in ids:
             assert f"| {e} |" in checklist, e
-        assert re.findall(r"EXT-\d\d", r["EXT-ID"]), r
+        body = f.read_text(encoding="utf-8")
+        assert any(e in body for e in ids) or "AI-36" in body, r["Файл"]
 
 
-def test_inv4_selfcheck_stray_mention(tmp_path):
+def test_inv4_checklist_sources_exist():
+    for r in _table(PKG / "customer-checklist.md", "ID"):
+        for ai in re.findall(r"AI-\d\d[a-z]?", r["Источник"]):
+            ok = list(ROOT.glob(f"specs/{ai}*.md")) or ai in PLANNED
+            assert ok, (r["ID"], ai)
+
+
+def test_inv4_selfchecks(tmp_path):
+    text = (PKG / "customer-checklist.md").read_text(encoding="utf-8")
     (tmp_path / "specs").mkdir()
-    (tmp_path / "specs" / "AI-99.md").write_text("см. чек-лист AI-36", encoding="utf-8")
-    listed, _ = _listed()
-    assert _mentions(tmp_path) - listed
+    (tmp_path / "specs" / "AI-99.md").write_text("внешняя зависимость EXT-99", encoding="utf-8")
+    assert "EXT-99" in _missing_in_checklist(_ext_mentions(tmp_path), text)
+    (tmp_path / "specs" / "AI-99.md").write_text("чек-лист AI-36, без идентификатора; EXT-01", encoding="utf-8")
+    assert not _missing_in_checklist(_ext_mentions(tmp_path), text)
 
 
 # ---------------------------------------------------------------- AI36-INV-5

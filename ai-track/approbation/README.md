@@ -86,5 +86,3 @@ grep -rln "AI-36" specs/ ai-track/ --include=*.md --include=*.py
 | `ai-track/p4/asr-protocol.md` | EXT-08 |
 | `ai-track/variants/p3/README.md` | EXT-04 |
 | `ai-track/cases/p3-group/teacher.md` | EXT-02, EXT-03, EXT-05 |
-| `ai-track/distribute/README.md` | EXT-01, EXT-16, EXT-18 |
-| `ai-track/grader/README.md` | EXT-10 |
