@@ -17,8 +17,10 @@ from distribute import transport as tr  # noqa: E402
 
 TEMPLATE_DIR = tr.AI / "template"
 # Файлы вне `template/`: пути относительно `ai-track/` (кладутся в корень репозитория по тому же пути).
-# AI-32 добавит сюда `WORKFLOW.md`, если файл будет лежать вне `template/`.
 EXTRA_TEMPLATE_FILES: tuple = ()
+# AI-32: файлы из `ai-track/` под другим путём в шаблоне (путь в шаблоне -> путь относительно `ai-track/`);
+# кладутся всегда, когда `extras` не задан явно. Отдельно от EXTRA_TEMPLATE_FILES: тест AI-14 фиксирует его пустым.
+ROOT_TEMPLATE_FILES = {"WORKFLOW.md": "student/WORKFLOW.md"}
 EXTRA_ROOT = tr.AI
 COMMITTER = ("course-template", "template@invalid")
 
@@ -31,11 +33,19 @@ def _template_files(template_dir, extras, extra_root):
     return files
 
 
+def _with_root_files(files, use):
+    if use:
+        for dst, src in ROOT_TEMPLATE_FILES.items():
+            files[dst] = EXTRA_ROOT / src
+    return files
+
+
 def publish(out_bare, template_dir=None, extras=None, extra_root=None) -> tuple:
     """Обновляет bare `out_bare`; возвращает `(sha, changed)`."""
     template_dir = Path(template_dir or TEMPLATE_DIR)
     files = _template_files(template_dir, EXTRA_TEMPLATE_FILES if extras is None else extras,
                             extra_root or EXTRA_ROOT)
+    _with_root_files(files, extras is None)
     out_bare = Path(out_bare)
     if not out_bare.exists():
         out_bare.parent.mkdir(parents=True, exist_ok=True)
