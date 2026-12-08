@@ -18,8 +18,10 @@ python ai-track/variants/p3/build.py --out DIR --synthetic-panel 7 --entropy 202
 Энтропия 20261209 не совпадает с `SEED = 2027` генератора П3. scikit-learn доступен, поэтому в ключе есть поля
 `adv_*`, `psi_*` (`self_checks.adv_fields_included = true`). Пересборка даёт те же файлы, кроме `generator.commit`
 в ключе и `generator_commit` в реестре (коммит, на котором собрана фикстура).
+`reason = "tolerated:cell-012"` у принятого кандидата: допускаемый assert `cell-012` (855 магазинов Rossmann)
+на синтетической панели срабатывает (specs/AI-24c.md, C3).
 
-`task.json` — **тестовая** задача со всеми полями ключа (`key.task_fixture(variant_id, manifest)`), нужна для
+`task.json` — **тестовая** задача со всеми полями ключа (`make_key.task_fixture(variant_id, manifest)`), нужна для
 `check_key`; условие кейса и настоящий `task.json` — задача AI-28.
 
 ## Состав

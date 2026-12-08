@@ -30,7 +30,7 @@ sys.path.insert(0, str(AI))
 from grader.compare import check_key  # noqa: E402
 from variants.common.nbexec import load_notebook, run_cells, strip_magics  # noqa: E402
 from variants.p4 import build as B  # noqa: E402
-from variants.p4.key import KNOWN_ERRORS_PATH, TASK_ID, make_key, reference_values, task_fields  # noqa: E402
+from variants.p4.make_key import KNOWN_ERRORS_PATH, TASK_ID, make_key, reference_values, task_fields  # noqa: E402
 
 BUILD = AI / "variants" / "p4" / "build.py"
 CELLS = AI / "variants" / "p4" / "cells.toml"

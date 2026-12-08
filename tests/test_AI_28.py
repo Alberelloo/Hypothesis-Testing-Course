@@ -29,7 +29,7 @@ sys.path.insert(0, str(AI))
 from _ai_p3_panels import network_blocked  # noqa: E402
 from cases import common  # noqa: E402
 from grader import compare, contracts  # noqa: E402
-from variants.p3 import key as K  # noqa: E402
+from variants.p3 import make_key as K  # noqa: E402
 from variants.p3 import synthetic_rossmann as S  # noqa: E402
 
 BASE = "d74dd70"

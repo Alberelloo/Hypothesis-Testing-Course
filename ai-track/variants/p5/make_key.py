@@ -9,6 +9,7 @@ import tomllib
 from pathlib import Path
 
 from engine import ENGINE_VERSION
+from variants.common.mc import normal_approx_ok
 
 TASK_ID = "p5-group-clusters"
 CONTRACT_VERSION = 1
@@ -55,11 +56,30 @@ def _plain(value):
     return value
 
 
+def mc_violation(truth):
+    """Первое поле `PLACEBO_FIELDS`, где нарушено `R·p ≥ 10`, `R(1−p) ≥ 10` при `R = placebo_reps`; иначе None.
+
+    Поля П5 оцениваются грейдером с допуском `k·√2·MCSE` (PPA-10) — без нормального приближения вариант
+    отбраковывается (specs/AI-24c.md, B).
+    """
+    reps = int(truth["placebo_reps"])
+    for field in PLACEBO_FIELDS:
+        if not normal_approx_ok(_plain(truth[field]), reps):
+            return field
+    return None
+
+
 def make_key(variant, variant_id, commit) -> dict:
-    """Ключ принятого варианта: генератор, истина DGP, эталоны на данных, известные ошибки, самопроверки."""
+    """Ключ принятого варианта: генератор, истина DGP, эталоны на данных, известные ошибки, самопроверки.
+
+    Если MC-доля не допускает нормального приближения (`mc_violation`) — `ValueError("mc_normal_approx: …")`.
+    """
     if not variant.accepted:
         raise ValueError("ключ строится только для принятого варианта")
     t = variant.truth
+    bad = mc_violation(t)
+    if bad is not None:
+        raise ValueError(f"mc_normal_approx: {bad} p={_plain(t[bad])!r} R={int(t['placebo_reps'])}")
     reference = {field: {method: {"value": _plain(t[src])}} for field, (method, src) in REFERENCE_METHODS.items()}
     reps = int(t["placebo_reps"])
     for field in PLACEBO_FIELDS:
@@ -80,5 +100,5 @@ def make_key(variant, variant_id, commit) -> dict:
         "dgp_truth": {k: _plain(t[k]) for k in DGP_TRUTH_KEYS},
         "reference": reference,
         "known_errors": known_errors,
-        "self_checks": {c.name: bool(c.passed) for c in variant.checks},
+        "self_checks": {**{c.name: bool(c.passed) for c in variant.checks}, "mc_normal_approx": True},
     }

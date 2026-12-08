@@ -40,7 +40,7 @@ from engine.io import canonical_json  # noqa: E402
 from engine.rates import proportion_ci  # noqa: E402
 from grader.compare import check_key  # noqa: E402
 from variants.common.nbexec import CellError, load_notebook, run_cells  # noqa: E402
-from variants.p4.key import (GENERATOR_NAME, TASK_ID, make_key, params_sha256, reference_values,  # noqa: E402
+from variants.p4.make_key import (GENERATOR_NAME, TASK_ID, make_key, params_sha256, reference_values,  # noqa: E402
                              stop_day, task_fields)
 from variants.p5.build import (EXIT_REFUSED, ID_BITS, REGISTRY_COLUMNS, BuildRefused, _check_out,  # noqa: E402
                                _git, _id_rng, candidate_seeds, git_head, registry_csv)
@@ -49,6 +49,7 @@ CELLS_PATH = HERE / "cells.toml"
 CSV_NAME = "hotdeals_ab.csv"
 BUDGET_PATH = HERE / "build.toml"
 MC_SEEDS = tuple(range(1011, 1021))   # 10 независимых прогонов gst_boundaries с R ноутбука (решение формана 1)
+EXIT_STOP = 3   # критерий STOP стоимости сборки (решение формана 3; дополнение формана к specs/AI-24c.md)
 MIN_STOP_DAY, MAX_STOP_DAY = 2, 13    # M1: область, где определены ячейки ноутбука (cell-057; решение формана 2)
 M2_MCSE_MULT = 4                      # M2: запас 4·MCSE (DL-19)
 P_LEVEL = 0.05                        # M3: уровень разового одностороннего теста (cell-087)
@@ -396,6 +397,9 @@ def main(argv=None):
         print(f"отказ: принято {len(accepted)} < {args.n_accepted} после {len(rows)} кандидатов "
               "(реестр записан)", file=sys.stderr)
         return EXIT_REFUSED
+    if candidates and cost(candidates, accepted, budget)["stop"]:
+        print("STOP: верхняя оценка времени на вариант больше бюджета build.toml (выход записан)", file=sys.stderr)
+        return EXIT_STOP
     return 0
 
 

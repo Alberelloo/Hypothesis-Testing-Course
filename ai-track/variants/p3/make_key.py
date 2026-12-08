@@ -30,6 +30,7 @@ REPO = AI_TRACK.parent
 if str(AI_TRACK) not in sys.path:
     sys.path.insert(0, str(AI_TRACK))
 
+from variants.common.mc import normal_approx_ok  # noqa: E402
 from variants.common.nbexec import CellError, code_cells, load_notebook, run_cells  # noqa: E402
 
 TASK_ID = "p3-group-offline"
@@ -45,6 +46,8 @@ SCENARIO_CHECKS = ("C0", "C1", "C2", "C3")
 SELECTION_CHECKS = ("M1", "M2", "M3", "M4")
 _STDOUT = "_p3_stdout"
 _GATE = "_p3_gate_assert"
+TOLERATED = "_p3_tolerated"   # ns[TOLERATED]: кортеж id ячеек из tolerate_assert, чей assert сработал (AI-24c, C1)
+MC_CHECK = "mc_normal_approx"
 
 # Строка таблицы `checks` раздела 7, из которой берутся AUC и перестановочный p (DL-20).
 ADV_ROW = "Список и мэтчинг, признаки предпериода"
@@ -213,7 +216,9 @@ def _exec_defs(nb, entry, ns):
 def exec_cells(nb, entries, cwd, ns, cells=None, stdout=None) -> dict:
     """Исполняет записи `cells.toml` по порядку; assert-ы ячеек из `tolerate_assert` не прерывают исполнение.
 
-    Сообщение такого assert-а ячейки `gate` сохраняется в ns[_GATE]. Ячейку `kagglehub_cell` без подмены
+    Сообщение такого assert-а ячейки `gate` сохраняется в ns[_GATE]; id каждой ячейки со сработавшим допускаемым
+    assert-ом дописывается в кортеж ns[TOLERATED] (новый кортеж — копии `setup` не делят состояние). Ячейку
+    `kagglehub_cell` без подмены
     `kagglehub` — отказ (`NotStubbed`) до исполнения. Печать ячеек — в `stdout` (по умолчанию глотается).
     """
     cells = load_cells() if cells is None else cells
@@ -230,6 +235,7 @@ def exec_cells(nb, entries, cwd, ns, cells=None, stdout=None) -> dict:
                 run_cells(nb, [entry], cwd, ns)
             except CellError as e:
                 if entry in tolerate and isinstance(e.__cause__, AssertionError):
+                    ns[TOLERATED] = tuple(ns.get(TOLERATED, ())) + (entry,)
                     if entry == cells["gate"]:
                         ns[_GATE] = str(e.__cause__)
                     continue
@@ -305,7 +311,7 @@ def accept(ns):
     """Отбор M1–M3 по пространству имён ноутбука. → (bool, reason); reason = "" или "<Mn>: observed=<число>".
 
     M1 `naive2.low > BREAKEVEN` и M2 `placebo2.low > 0` — assert-ы проверки задания 9 (cell-070);
-    M3 `yoy_effect < naive_did_effect` — текст задания 10 и раздела 9: коррекция на прошлый год снижает оценку.
+    M3 `yoy_effect < naive_did_effect` — `cell-078`, `cell-103`: коррекция на прошлый год снижает оценку.
     Если в ns есть итог assert-а cell-070, вердикт M1/M2 обязан с ним совпасть (иначе — ошибка, а не отказ).
     """
     naive_low = float(ns["naive2"]["low"])
@@ -379,10 +385,17 @@ def make_known_errors(reference) -> list:
 
 
 def make_key(ns, *, variant_id, seed, params, params_sha256, commit, synthetic, adv, truth) -> dict:
-    """Ключ принятого варианта по `variant-key.schema.json` (все условия C0–C3, M1–M4 выполнены)."""
+    """Ключ принятого варианта по `variant-key.schema.json` (все условия C0–C3, M1–M4 выполнены).
+
+    При полях `adv_*` — `self_checks.mc_normal_approx = normal_approx_ok(adv_perm_p, ADV_REPS)` (только признак).
+    """
     reference = make_reference(ns, adv)
     self_checks = {name: True for name in SCENARIO_CHECKS + SELECTION_CHECKS}
     self_checks[ADV_FLAG] = bool(adv)
+    if adv:
+        # признак без отбраковки: adv_perm_p не оценивается (DL-26), а p ≥ 1/(R+1) (specs/AI-24c.md, B)
+        p = reference["adv_perm_p"][REFERENCE["adv_perm_p"][0]]["value"]
+        self_checks[MC_CHECK] = normal_approx_ok(p, ADV_REPS)
     return {
         "task_id": TASK_ID,
         "contract_version": CONTRACT_VERSION,

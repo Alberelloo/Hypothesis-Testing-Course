@@ -87,7 +87,7 @@ def test_inv1_make_task_valid_and_key_fits(key_path):
 
 
 def test_inv1_fields_and_methods_match_key_builder():
-    spec = importlib.util.spec_from_file_location("_p5_key", AI / "variants" / "p5" / "key.py")
+    spec = importlib.util.spec_from_file_location("_p5_key", AI / "variants" / "p5" / "make_key.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     fields = {f["name"]: f for f in TEMPLATE["fields"]}

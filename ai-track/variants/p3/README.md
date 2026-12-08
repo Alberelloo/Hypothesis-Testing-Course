@@ -42,18 +42,23 @@
 | M0 (C0–C3) | `check_scenario` генератора П3 | AI-26 |
 | M1 | `naive2.low > BREAKEVEN` — наивная оценка выглядит как победа | assert проверки задания 9 (`cell-070`) |
 | M2 | `placebo2.low > 0` — плацебо год назад тоже показывает рост | assert проверки задания 9 (`cell-070`) |
-| M3 | `yoy_effect < naive_did_effect` — коррекция на прошлый год снижает оценку | текст задания 10 и раздела 9 |
+| M3 | `yoy_effect < naive_did_effect` — коррекция на прошлый год снижает оценку | `cell-078`, `cell-103` |
 | M4 | `check_key(task, key) == []` — у каждого поля есть эталон и допуск | AI-09 |
 
 `accept(ns)` сверяет свой вердикт M1/M2 с assert-ами `cell-070`: расхождение — ошибка сборки, а не отказ.
-В реестре причина отказа — `"C<n>: …"` или `"M<n>: observed=<число>"` по первому нарушению.
+В реестре причина отказа — `"C<n>: …"` или `"M<n>: observed=<число>"` по первому нарушению. Assert ячейки
+разделов 7–9 (`key`, например `cell-098`), не входящей в `tolerate_assert`, — отказ кандидата
+`"nb_assert:<cell-id>"`, сборка продолжается. Сработавшие допускаемые assert-ы (`tolerate_assert` в `cells.toml`,
+например `cell-045`) у принятого кандидата видны в `reason`: `"tolerated:<cell-id>[,<cell-id>]"`.
 
 ## Ключ
 
 `task_id = "p3-group-offline"`; `generator = {name: "course:П3/generate_pilots@AI-26", commit, seed, params_sha256}`,
 `params_sha256 = sha256(canonical_json({params, panel: {version, train_sha256, store_sha256}}))`;
 `dgp_truth = scenario_truth(params)` (AI-26; для разбора, не эталон балла);
-`self_checks = {C0…C3, M1…M4: true, adv_fields_included}`.
+`self_checks = {C0…C3, M1…M4: true, adv_fields_included}`; при полях `adv_*` — ещё `mc_normal_approx`
+(`R·p ≥ 10` и `R(1−p) ≥ 10` для `adv_perm_p`, R = 100; `common/mc.py`). Это признак без отбраковки: поле
+не оценивается (DL-26), а p ≥ 1/(R + 1) делает `R·p ≥ 10` недостижимым при сильном различии групп.
 
 `reference` — оценки **на данных варианта**, исполнением ячеек `practice.ipynb` по `cells.toml`
 (`common/nbexec.py`), без копии кода ноутбука:
@@ -115,7 +120,9 @@
      варианты, храните энтропию сами в приватном месте.
    - `--allow-dirty` — разрешить незакоммиченные изменения в `ai-track/variants` и папке П3; без флага — отказ.
 5. **Записать в отчёт:** версию панели, sha256, число кандидатов и принятых, отклонённых по условиям (печать
-   `build.py`). Долю принятых на синтетике (тесты) с долей на Rossmann не сравнивать: структура сезонности разная.
+   `build.py`). Посчитать долю принятых кандидатов с 95% интервалом Клоппера–Пирсона; если нижняя граница < 0.02 —
+   сузить `corridor.toml` и пересобрать (запись в отчёт). Долю принятых на синтетике (тесты) с долей на Rossmann не
+   сравнивать: структура сезонности разная.
 
 ## Выход и куда класть
 
@@ -134,7 +141,7 @@
 | Файл | Что |
 |---|---|
 | `build.py` | CLI, коридор, отбор, реестр (`make_variants`) |
-| `key.py` | исполнение ячеек (`open_panel`, `run_candidate`, `run_key_cells`), `accept`, `make_key`, `task_fixture` |
+| `make_key.py` | исполнение ячеек (`open_panel`, `run_candidate`, `run_key_cells`), `accept`, `make_key`, `task_fixture` |
 | `cells.toml` | какие ячейки ноутбука исполняются и в каком порядке |
 | `corridor.toml` | коридор параметров легенды (DL-18) |
 | `panel.toml` | закреплённая версия панели и sha256 (заполняет преподаватель) |

@@ -30,8 +30,9 @@ if str(AI_TRACK) not in sys.path:
 
 from engine.io import canonical_json  # noqa: E402
 from grader.compare import check_key  # noqa: E402
-from variants.p3 import key as K  # noqa: E402
+from variants.p3 import make_key as K  # noqa: E402
 from variants.p3 import synthetic_rossmann  # noqa: E402
+from variants.common.nbexec import CellError  # noqa: E402
 from variants.p5.build import (CANDIDATES_PER_ACCEPTED, EXIT_REFUSED, ID_BITS, BuildRefused,  # noqa: E402
                                _id_rng, candidate_seeds, git_head, registry_csv, repo_root)
 
@@ -101,6 +102,14 @@ def _manifest(csv_bytes, rows):
     return [{"path": f"data/{DATA_FILE}", "sha256": hashlib.sha256(csv_bytes).hexdigest(), "rows": int(rows)}]
 
 
+def _with_tolerated(reason, cells) -> str:
+    """К `reason` принятого кандидата дописывается `tolerated:<cell-id>[,<cell-id>]` (через `; `, если непусто)."""
+    if not cells:
+        return reason
+    mark = "tolerated:" + ",".join(dict.fromkeys(cells))
+    return f"{reason}; {mark}" if reason else mark
+
+
 def make_variants(panel, entropy, n_accepted, max_candidates, meta, synthetic, commit, corridor=None,
                   accept=None):
     """Кандидаты по порядку до `n_accepted` принятых или `max_candidates` кандидатов.
@@ -131,7 +140,14 @@ def make_variants(panel, entropy, n_accepted, max_candidates, meta, synthetic, c
                 ns = K.run_candidate(panel, table, work)
                 ok, reason = accept(ns)
                 if ok:
-                    K.run_key_cells(panel, ns, work)
+                    try:
+                        K.run_key_cells(panel, ns, work)
+                    except CellError as e:
+                        # assert ячейки разделов 7–9 не из tolerate_assert — отказ кандидата (specs/AI-24c.md, C2)
+                        if not isinstance(e.__cause__, AssertionError):
+                            raise
+                        ok, reason = False, f"nb_assert:{e.cell_id}"
+                if ok:
                     key = K.make_key(ns, variant_id=variant_id, seed=seed, params=params, params_sha256=psha,
                                      commit=commit, synthetic=synthetic, adv=panel.adv,
                                      truth=panel.gen["scenario_truth"](params))
@@ -139,6 +155,8 @@ def make_variants(panel, entropy, n_accepted, max_candidates, meta, synthetic, c
                                        key)
                     if errors:
                         ok, reason = False, f"M4: {errors[0]}"
+                if ok:
+                    reason = _with_tolerated(reason, ns.get(K.TOLERATED, ()))
         rows.append({"variant_id": variant_id, "task_id": K.TASK_ID, "generator": gen_name,
                      "generator_commit": commit, "seed": str(seed), "params_sha256": psha,
                      "status": "accepted" if ok else "rejected", "reason": reason})
@@ -161,7 +179,7 @@ def write_outputs(out: Path, rows, accepted):
 
 
 def rejection_counts(rows) -> dict:
-    """{условие: число отклонённых} по первому нарушенному условию (префикс reason до «:»)."""
+    """{условие: число отклонённых} по первому нарушенному условию (префикс reason до «:»; `nb_assert`)."""
     out = {}
     for r in rows:
         if r["status"] == "rejected":

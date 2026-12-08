@@ -31,7 +31,7 @@ sys.path.insert(0, str(ROOT / "ai-track"))
 from engine.rates import proportion_ci  # noqa: E402
 from grader.compare import check_key  # noqa: E402
 from variants.p3 import build as B  # noqa: E402
-from variants.p3 import key as K  # noqa: E402
+from variants.p3 import make_key as K  # noqa: E402
 from variants.p3 import synthetic_rossmann as S  # noqa: E402
 
 P3 = ROOT / "ai-track" / "variants" / "p3"
@@ -56,7 +56,7 @@ _RUNNER = textwrap.dedent('''
     if hide == "1":
         sys.modules["sklearn"] = None            # подмена импорта: scikit-learn недоступен
     if reject_all == "1":
-        import variants.p3.key as K
+        import variants.p3.make_key as K
         K.accept = lambda ns: (False, "M1: observed=0.0")
     from _ai_p3_panels import network_blocked
     code = 0

@@ -21,7 +21,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ai-track"))
 from variants.p5.build import REGISTRY_COLUMNS, make_variants  # noqa: E402
-from variants.p5.key import KNOWN_ERRORS_PATH  # noqa: E402
+from variants.p5.make_key import KNOWN_ERRORS_PATH  # noqa: E402
 
 BUILD = ROOT / "ai-track" / "variants" / "p5" / "build.py"
 P5_DIR = ROOT / "ai-track" / "variants" / "p5"
@@ -121,7 +121,9 @@ def _check_schemas(d):
         jsonschema.validate(key, KEY_SCHEMA)
         assert 0 <= key["generator"]["seed"] < 2 ** 63
         assert key["variant_id"] == kp.stem
-        assert key["self_checks"] == {n: True for n in ("C0", "C1", "C2", "C3", "C4", "closed_form", "C5")}
+        # проверки движка ∪ {mc_normal_approx} (specs/AI-24c.md, решение формана 2)
+        assert key["self_checks"] == {n: True for n in ("C0", "C1", "C2", "C3", "C4", "closed_form", "C5",
+                                                         "mc_normal_approx")}
         assert key["generator"]["name"].startswith("engine:ecom/p5_clusters@")
         for field in ("placebo_naive_rate", "placebo_cluster_rate", "placebo_agg_rate"):
             ref = key["reference"][field]["permutation"]

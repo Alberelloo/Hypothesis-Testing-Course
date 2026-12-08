@@ -9,7 +9,7 @@
     "traffic_uplift": -0.008
   },
   "generator": {
-    "commit": "8ffb1e1c655eb7e9cd187e3e264dbe7140012c1c",
+    "commit": "3715bdeba17aab7d8c2c433dfcf5b7e46053083b",
     "name": "course:П3/generate_pilots@AI-26+synthetic",
     "params_sha256": "aa749a419911d3bc4627ae1cac71be7a006eaf48e07e3b2132f8f8692183b34e",
     "seed": 3909337803501518218
@@ -113,7 +113,8 @@
     "M2": true,
     "M3": true,
     "M4": true,
-    "adv_fields_included": true
+    "adv_fields_included": true,
+    "mc_normal_approx": true
   },
   "task_id": "p3-group-offline",
   "variant_id": "v-1f843dfaa0d9"

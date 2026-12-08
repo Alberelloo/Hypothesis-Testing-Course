@@ -28,7 +28,7 @@ if str(AI_TRACK) not in sys.path:
 from engine.core import build_variant  # noqa: E402
 from engine.io import canonical_json, write_tables  # noqa: E402
 from engine.packs.ecom import PACK  # noqa: E402
-from variants.p5.key import TASK_ID, generator_name, make_key  # noqa: E402
+from variants.p5.make_key import TASK_ID, generator_name, make_key, mc_violation  # noqa: E402
 
 SCENARIO = "p5_clusters"
 REGISTRY_COLUMNS = ("variant_id", "task_id", "generator", "generator_commit", "seed", "params_sha256", "status",
@@ -100,10 +100,15 @@ def make_variants(entropy, n_accepted, max_candidates, overrides=None, strict=Tr
                 used_ids.add(variant_id)
                 break
         v = build_variant(PACK, SCENARIO, seed, overrides, strict=strict)
+        ok, reason = v.accepted, _reason(v)
+        if ok:
+            bad = mc_violation(v.truth)   # MC-доли без нормального приближения — отбраковка (specs/AI-24c.md, B)
+            if bad is not None:
+                ok, reason = False, f"mc_normal_approx: {bad}"
         rows.append({"variant_id": variant_id, "task_id": TASK_ID, "generator": gen, "generator_commit": commit,
                      "seed": str(seed), "params_sha256": v.params_sha256,
-                     "status": "accepted" if v.accepted else "rejected", "reason": _reason(v)})
-        if v.accepted:
+                     "status": "accepted" if ok else "rejected", "reason": reason})
+        if ok:
             accepted.append((variant_id, v))
     return rows, accepted
 

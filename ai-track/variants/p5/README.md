@@ -13,7 +13,7 @@
 | Файл | Что |
 |---|---|
 | `build.py` | CLI и `make_variants(entropy, n_accepted, max_candidates, overrides=None, strict=True)` |
-| `key.py` | `make_key(variant, variant_id, commit)` — ключ по `ai-track/contracts/variant-key.schema.json` |
+| `make_key.py` | `make_key(variant, variant_id, commit)` — ключ по `ai-track/contracts/variant-key.schema.json` |
 | `known_errors.toml` | единственное место соответствия «типичная ошибка → ID заблуждения банка» |
 
 ## Как запускать (преподаватель)

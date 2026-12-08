@@ -21,7 +21,7 @@ from _ai_p3_panels import network_blocked  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ai-track"))
 from grader.compare import check_key  # noqa: E402
-from variants.p3 import key as K  # noqa: E402
+from variants.p3 import make_key as K  # noqa: E402
 from variants.p3 import synthetic_rossmann as S  # noqa: E402
 
 KEY_SCHEMA = json.loads((ROOT / "ai-track" / "contracts" / "variant-key.schema.json").read_text(encoding="utf-8"))
