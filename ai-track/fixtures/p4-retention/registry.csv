@@ -1,0 +1,7 @@
+# СИНТЕТИКА: выдуманный реестр для тестов retention.py, не данные студентов
+repo_id,defense_date,finalized_at,appeal_opened_at,appeal_closed_at,consent_recording,consent_research,consent_form_version,withdrawn_recording_at,withdrawn_research_at
+r-test01,2026-01-10,2026-01-12,,,yes,no,F1-v1,,
+r-test02,2026-01-10,2026-01-12,2026-01-20,,yes,no,F1-v1,,
+r-test03,2026-01-10,2026-01-12,,,yes,yes,F1-v1,,
+r-test04,2026-11-20,2026-12-20,,,yes,no,F1-v1,,
+r-test05,2026-01-10,2026-01-12,,,yes,no,F1-v1,2026-12-01,

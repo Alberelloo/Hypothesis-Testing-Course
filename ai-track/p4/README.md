@@ -83,7 +83,7 @@ python ai-track/p4/finalize.py --rubric ai-track/cases/p5-group/rubric.toml \
 ## Хранение
 
 Сроки хранения записей, транскриптов и итогов — PPA-05, PPA-06, PPA-07; окно апелляции — PPA-08; запись в два канала —
-PPA-16. Числа и единицы — только в `ai-track/config/pre_pilot.toml`. Текст согласия и регламент удаления — AI-35.
+PPA-16. Числа и единицы — только в `ai-track/config/pre_pilot.toml`. Текст согласия — `ai-track/p4/consent.md`, регламент удаления — `ai-track/p4/retention.md` (AI-35).
 В репозитории нет аудио, транскриптов и итогов (INV-9); примеры — только фикстуры `ai-track/fixtures/p4/`.
 
 ## Расширение интерфейса
