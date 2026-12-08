@@ -5,11 +5,19 @@
 
 ## Запуск
 
-Нужен Python 3.12 (тот же, что у курса). В корне репозитория:
+Нужен Python 3.12. Один раз поставьте зависимости AI-трека в отдельное окружение
+(сеть нужна только на этот шаг):
 
 ```bash
-python ai-track/testbench/server.py            # Linux/macOS
-py -3.12 ai-track\testbench\server.py          # Windows
+# Linux/macOS
+python3.12 -m venv .venv-demo
+.venv-demo/bin/pip install -r ai-track/requirements.txt
+.venv-demo/bin/python ai-track/testbench/server.py
+
+# Windows PowerShell
+py -3.12 -m venv .venv-demo
+.venv-demo\Scripts\pip install -r ai-track/requirements.txt
+.venv-demo\Scripts\python ai-track\testbench\server.py
 ```
 
 Открыть в браузере: **http://127.0.0.1:8787**
