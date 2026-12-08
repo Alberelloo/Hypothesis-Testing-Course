@@ -99,6 +99,7 @@ def test_inv3_cli(report):
     d = {p["recording"]: p["wer_delta_b_minus_a"] for p in report["paired"]}
     assert set(d) == {"rec1", "rec2"}
     assert d["rec1"] == pytest.approx(2 / 11) and d["rec2"] == pytest.approx(1 / 26)
+    assert all(r["faster_whisper_version"] and r["model_version"] for r in rows)
     assert "verdict" not in json.dumps(report).lower()
 
 
@@ -111,8 +112,9 @@ def test_term_recall_edge():
 
 def test_inv4_protocol_and_code():
     t = (AI / "p4" / "asr-protocol.md").read_text(encoding="utf-8")
-    for w in ("PPA-16", "PPA-17", "AI-35", "PPA-21", "предлагаем"):
+    for w in ("PPA-16", "PPA-17", "AI-35", "PPA-21", "DL-35", "DL-31", "faster_whisper_version", "model_version"):
         assert w in t
+    assert "предлагаем" not in t and "действующ" in t
     tree = ast.parse(SRC.read_text(encoding="utf-8"))
     mods = set()
     for n in ast.walk(tree):

@@ -102,7 +102,9 @@ def evaluate(manifest: dict, glossary: dict, base: Path) -> dict:
             cfg = hy["config"]
             hyp = _read(base, hy["path"])
             row = {"recording": rec["id"], "config": cfg, **wer(ref, hyp), **term_counts(ref, hyp, terms),
-                   "rtf": hy["processing_seconds"] / rec["audio_seconds"]}
+                   "rtf": hy["processing_seconds"] / rec["audio_seconds"],
+                   "faster_whisper_version": hy.get("faster_whisper_version"),
+                   "model_version": hy.get("model_version")}
             rows.append(row)
             if cfg not in per_cfg:
                 per_cfg[cfg] = {"N": 0, "errors": 0, "term_ref": 0, "term_hit": 0}

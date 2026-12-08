@@ -14,11 +14,15 @@ audio_seconds = 60
 config = "large-v3+glossary"
 path = "rec1.a.txt"
 processing_seconds = 30
+faster_whisper_version = "синтетика"
+model_version = "синтетика"
 
 [[recording.hypothesis]]
 config = "large-v3-turbo+glossary"
 path = "rec1.b.txt"
 processing_seconds = 15
+faster_whisper_version = "синтетика"
+model_version = "синтетика"
 
 [[recording]]
 id = "rec2"
@@ -29,8 +33,12 @@ audio_seconds = 240
 config = "large-v3+glossary"
 path = "rec2.a.txt"
 processing_seconds = 120
+faster_whisper_version = "синтетика"
+model_version = "синтетика"
 
 [[recording.hypothesis]]
 config = "large-v3-turbo+glossary"
 path = "rec2.b.txt"
 processing_seconds = 60
+faster_whisper_version = "синтетика"
+model_version = "синтетика"
