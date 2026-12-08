@@ -70,19 +70,76 @@ def test_inv2_time():
         assert "**Время:** 10–12 минут" in p.read_text(encoding="utf-8").splitlines()[2], p.name
 
 
+# AI-41 (specs/AI-41.md, «Решение формана 2»): в 05-p3 дописан ровно один блок вопроса 5 с ID MC-trust-5b.
+APPENDED = {"05-p3-trust-clusters.md": ("## Вопрос 5. ", "`MC-trust-5b`")}
+
+
+def _appended_errors(name, old, new_raw):
+    """Ошибки: исходный текст набора (по базе) — префикс без изменений, кроме строки 3 и ID; хвост — ровно один блок
+    дописанного вопроса из APPENDED (у остальных наборов хвоста нет)."""
+    new = [ID_SUFFIX.sub("", l) for l in new_raw]
+    errs, tail = [], new_raw[len(old):]
+    head = new[:len(old)]
+    if len(head) != len(old):
+        return [f"строк {len(new)} < {len(old)}"]
+    diff = [i for i, (a, b) in enumerate(zip(old, head)) if a != b]
+    if diff != [2] or old[2].replace("10–15", "10–12") != head[2]:
+        errs.append(f"префикс: изменены строки {diff}")
+    if name not in APPENDED:
+        return errs + ([f"дописано {len(tail)} строк"] if tail else [])
+    q_head, q_id = APPENDED[name]
+    block = "\n".join(tail)
+    if not (len(tail) > 2 and tail[0] == "" and tail[1].startswith(q_head) and tail[-1] == "</details>"):
+        errs.append("хвост: не блок вопроса (пустая строка, заголовок, … </details>)")
+    if len(H._questions(block)) != 1 or sum(l.startswith("## ") for l in tail) != 1:
+        errs.append("хвост: не ровно один вопрос")
+    if block.count('<details markdown="1">') != 1 or block.count("</details>") != 1 or q_id not in block:
+        errs.append("хвост: не один блок <details> или нет ID")
+    return errs
+
+
 @pytest.mark.parametrize("name", OLD_SETS)
 def test_inv3_old_sets_minimal(name):
     old = _git_show(BANK / name).splitlines()
-    new = [ID_SUFFIX.sub("", l) for l in (BANK / name).read_text(encoding="utf-8").splitlines()]
-    assert len(old) == len(new)
-    diff = [i for i, (a, b) in enumerate(zip(old, new)) if a != b]
-    assert diff == [2], diff
-    assert old[2].replace("10–15", "10–12") == new[2]
+    new_raw = (BANK / name).read_text(encoding="utf-8").splitlines()
+    assert not _appended_errors(name, old, new_raw)
+    if name in APPENDED:
+        # свидетели: вторая дописанная строка и правка исходного текста валят проверку; в других наборах хвост запрещён
+        assert _appended_errors(name, old, new_raw + ["лишняя строка"])
+        assert _appended_errors(name, old, new_raw[:5] + [new_raw[5] + " x"] + new_raw[6:])
+        other = next(n for n in OLD_SETS if n not in APPENDED)
+        o_old = _git_show(BANK / other).splitlines()
+        o_new = (BANK / other).read_text(encoding="utf-8").splitlines()
+        assert _appended_errors(other, o_old, o_new + new_raw[len(old):])
+
+
+def _index_p3_errors(new):
+    """AI-41 («Решение формана 2»): в индексе разрешена ровно одна правка сверх AI-03 — ячейка «Вопросов» строки П3
+    4 → 5. Возвращает (ошибки, индекс с возвращённой ячейкой) для прежней проверки диффа."""
+    rows = [i for i, l in enumerate(new) if "(05-p3-trust-clusters.md)" in l]
+    if len(rows) != 1 or not new[rows[0]].endswith(" | 5 |"):
+        return ["строка П3: «Вопросов» не 5"], new
+    back = list(new)
+    back[rows[0]] = new[rows[0]][:-len(" | 5 |")] + " | 4 |"
+    return [], back
+
+
+def _inv4_diff_ok(old, new):
+    ops = [op for op in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes() if op[0] != "equal"]
+    kinds = sorted((op[0], op[2] - op[1], op[4] - op[3]) for op in ops)
+    return (kinds == [("insert", 0, 2), ("replace", 1, 1), ("replace", 1, 1)]
+            and sorted(op[1] for op in ops if op[0] == "replace") == [6, 19])
 
 
 def test_inv4_index_minimal():
     old = _git_show(INDEX).splitlines()
-    new = INDEX.read_text(encoding="utf-8").splitlines()
+    errs, new = _index_p3_errors(INDEX.read_text(encoding="utf-8").splitlines())
+    assert not errs, errs
+    # свидетель: правка иной ячейки индекса (число вопросов П1) валит проверку
+    raw = INDEX.read_text(encoding="utf-8").splitlines()
+    i5 = next(i for i, l in enumerate(raw) if "(01-p1-inference.md)" in l)
+    bad = raw[:i5] + [raw[i5][:-len(" | 4 |")] + " | 5 |"] + raw[i5 + 1:]
+    assert raw[i5].endswith(" | 4 |") and not _inv4_diff_ok(old, _index_p3_errors(bad)[1])
     assert old[6].startswith("Разминка занимает 10–15") and old[19].startswith("Наборы пронумерованы")
     assert new[6] == LINE7
     i05 = next(i for i, l in enumerate(new) if "(05-p3-trust-clusters.md)" in l)

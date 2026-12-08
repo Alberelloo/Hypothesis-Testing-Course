@@ -62,9 +62,18 @@ def _git_show(name):
                           encoding="utf-8", check=True).stdout
 
 
-def _diff_errors(old, new):
+# AI-41 (specs/AI-41.md, AI41-INV-4): в 05-p3 дописан в конец вопрос 5; база сравнивается по первым len(base) строкам.
+APPENDED_Q5 = {"05-p3-trust-clusters.md"}
+
+
+def _diff_errors(old, new, appended=False):
     errs = []
     a, b = old.splitlines(), new.splitlines()
+    if appended:
+        tail = b[len(a):]
+        if len(tail) < 2 or tail[0] != "" or not tail[1].startswith("## Вопрос 5. "):
+            return ["хвост: не начинается с пустой строки и «## Вопрос 5. »"]
+        b = b[:len(a)]
     if len(a) != len(b):
         return [f"число строк {len(a)} -> {len(b)}"]
     for i, (x, y) in enumerate(zip(a, b), 1):
@@ -85,7 +94,7 @@ def test_AI39_INV1_completeness_format():
     for n in names:
         errs += _ids_errors(n, (H.BANK_DIR / n).read_text(encoding="utf-8"))
     assert not errs, errs
-    assert sum(1 for n in OLD_SETS for _ in H.ID_RE.findall((H.BANK_DIR / n).read_text(encoding="utf-8"))) == 63
+    assert sum(1 for n in OLD_SETS for _ in H.ID_RE.findall((H.BANK_DIR / n).read_text(encoding="utf-8"))) == 66
 
 
 def test_AI39_INV2_unique_and_themes():
@@ -99,8 +108,14 @@ def test_AI39_INV2_unique_and_themes():
 def test_AI39_INV3_minimal_edit():
     errs = []
     for n in OLD_SETS:
-        errs += _diff_errors(_git_show(n), (H.BANK_DIR / n).read_text(encoding="utf-8"))
+        errs += _diff_errors(_git_show(n), (H.BANK_DIR / n).read_text(encoding="utf-8"), n in APPENDED_Q5)
     assert not errs, errs
+    # самопроверка AI-41: в дописанном наборе подмена слова в базовой части ловится; хвост без «## Вопрос 5. » — тоже
+    n5 = next(iter(APPENDED_Q5))
+    old5, new5 = _git_show(n5), (H.BANK_DIR / n5).read_text(encoding="utf-8")
+    bad5 = new5.replace("город", "регион", 1)  # первое вхождение — в базовой части (вопрос 4)
+    assert bad5 != new5 and _diff_errors(old5, bad5, True)
+    assert _diff_errors(old5, old5 + "\nлишняя строка\n", True)
     # самопроверка: помимо ID изменено слово
     old = _git_show(OLD_SETS[0])
     new = (H.BANK_DIR / OLD_SETS[0]).read_text(encoding="utf-8")
@@ -117,7 +132,11 @@ def test_AI39_INV4_detectors(name):
     """D4 — не хуже базы d74dd70 (в 05-p3 вопрос 3 помощник даёт «05» из «обозначение лекции 05» уже в базе);
     R1/RB/OLD_RE и запрещённые подстроки — 0."""
     text = (H.BANK_DIR / name).read_text(encoding="utf-8")
-    assert _viol(text) == _viol(_git_show(name))
+    base, now = _viol(_git_show(name)), _viol(text)
+    # AI-41: ключи базы сравниваются как раньше, у дописанных вопросов (новые ключи) нарушений нет
+    assert {k: now.get(k) for k in base} == base
+    assert all(now[k] == [] for k in set(now) - set(base)), now
+    assert name in APPENDED_Q5 or set(now) == set(base)
     bad = []
     for k, block in H._questions(text):
         for rx in (H.R1, H.RB, H.OLD_RE):

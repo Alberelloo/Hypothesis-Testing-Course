@@ -15,7 +15,14 @@
     "seed": 3909337803501518218
   },
   "key_version": 1,
-  "known_errors": [],
+  "known_errors": [
+    {
+      "field": "yoy_effect",
+      "label": "наивный DiD вместо коррекции на прошлый год",
+      "misconception_id": "MC-trust-5b",
+      "value": 0.09330552000064193
+    }
+  ],
   "reference": {
     "adv_auc": {
       "gbm_cv5": {

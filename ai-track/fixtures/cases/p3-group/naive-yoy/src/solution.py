@@ -1,7 +1,7 @@
 """ФИКСТУРА (specs/AI-28.md, DL-23): неверное решение кейса p3-group-offline, не раздаётся студентам.
 
 Ошибка: в yoy_effect сдан наивный DiD второй волны (без коррекции на прошлый год); остальное как в correct.
-Ожидается correctness = fail у yoy_effect; known_errors ключа П3 пуст (ID банка нет), поэтому misconception_id = null.
+Ожидается correctness = fail у yoy_effect; ожидается misconception_id = MC-trust-5b (known_errors ключа П3).
 Только для сквозного теста грейдера на синтетической панели и фикстурной легенде `ai-track/fixtures/variants-p3/`.
 """
 import json
