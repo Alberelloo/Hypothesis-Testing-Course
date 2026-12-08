@@ -1,0 +1,2 @@
+# PPA-16: WER и доля распознанных терминов
+recording_id,model,channels,duration_min,wer,term_recall

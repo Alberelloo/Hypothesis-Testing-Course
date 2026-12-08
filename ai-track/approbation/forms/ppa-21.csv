@@ -1,0 +1,2 @@
+# PPA-21: применимость порогов выбора модели транскрипции (протокол AI-37)
+recording_id,wer_large_v3,wer_turbo,wer_delta,term_recall_turbo
