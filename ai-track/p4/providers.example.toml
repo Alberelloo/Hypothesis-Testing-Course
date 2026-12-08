@@ -1,0 +1,5 @@
+# AI-38: выбор провайдеров P4. Рабочая копия — providers.toml рядом (вне git, не коммитить).
+[transcription]
+provider = "manual"    # manual | offline (faster-whisper, машина преподавателя); cloud* — внешняя зависимость (AI-36)
+glossary = "ai-track/p4/glossary/p5-group.txt"  # PPA-16; пусто — берётся ppa_16.glossary_path, иначе предупреждение
+language = "ru"
