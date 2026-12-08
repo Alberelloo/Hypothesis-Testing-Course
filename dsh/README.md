@@ -32,22 +32,29 @@ plugin_manager install_bundle --target <абсолютный путь к dsh/plu
 
 | Роль | Провайдер | Модель | Почему |
 |---|---|---|---|
-| Архитектура, концепции, ревью | `glm` (Z.ai) | `glm-5` | сильнее в продумывании решений |
+| Архитектура, концепции, ревью | `glm` (Z.ai) | `glm-5.4` | флагман, сильнее в продумывании решений |
 | Реализация по готовой спеке | `deepseek-account` | `deepseek-v4-pro` | дешёвый и быстрый на детерминированных задачах |
 | Тесты, прогоны, рутина | `deepseek-account` | `deepseek-flash` | самая быстрая и дешёвая |
 | Длинный контекст 1M, картинки | `qwen` (Alibaba) | `qwen3.5-plus` | запасной путь для больших материалов |
 
-Ключи **не хранятся в конфиге**: `apiKeyEnv` читает переменные окружения.
-Задайте их один раз (Windows, PowerShell):
+Доступные модели GLM (проверено запросом `GET https://api.z.ai/api/paas/v4/models`):
+`glm-5.4`, `glm-5.3`, `glm-5.3-flash`, `glm-5.2`, `glm-5.1`, `glm-5`, `glm-5-turbo`,
+`glm-4.7`, `glm-4.6`, `glm-4.5`, `glm-4.5-air`.
+
+Ключ **не хранится в конфиге**: `apiKeyEnv` — это ссылка на хранилище секретов DSH.
+Ключ можно положить двумя способами:
+
+1. **Через интерфейс DSH** (Settings → Providers): запись `GLM_API_KEY` попадёт в
+   `.dsh/.credentials.yaml` — этого достаточно, переменная окружения не нужна.
+2. **Через переменную окружения** с тем же именем:
 
 ```powershell
 setx GLM_API_KEY "<ключ Z.ai>"
-setx DASHSCOPE_API_KEY "<ключ Alibaba DashScope>"
 ```
 
-После этого **перезапустите приложение** — конфиг читается при старте. Проверка:
-инструмент `list_subagent_models` должен показать провайдеры `glm` и `qwen`,
-а в композере появится выбор GLM-5 для основного агента.
+После изменения конфига **перезапустите приложение** — маршруты провайдеров читаются при старте.
+Проверка: `list_subagent_models` должен показать `glm — Z.ai GLM` и `qwen — Alibaba Qwen`,
+а в композере появится выбор GLM-5.4 для основного агента.
 
 ### Как поменять привязку ролей
 
@@ -58,8 +65,8 @@ setx DASHSCOPE_API_KEY "<ключ Alibaba DashScope>"
   name: "@local/course-pipeline"
   config:
     roles:
-      architect: { provider: glm, model: glm-5 }
-      reviewer:  { provider: glm, model: glm-5 }
+      architect: { provider: glm, model: glm-5.4 }
+      reviewer:  { provider: glm, model: glm-5.4 }
       coder:     { provider: deepseek-account, model: deepseek-v4-pro }
       tester:    { provider: deepseek-account, model: deepseek-flash }
 ```
@@ -69,7 +76,7 @@ setx DASHSCOPE_API_KEY "<ключ Alibaba DashScope>"
 Список моделей у провайдера может отличаться от нашего. `baseURL` умеет отдавать каталог
 (`GET {baseURL}/models`) — при настройке через интерфейс DSH модели можно получить
 из эндпоинта и поправить список в патче. Если запрос падает с `UNKNOWN_MODEL`, значит id
-не совпал; с `MISSING_CREDENTIAL` — не задана переменная окружения.
+не совпал; с `MISSING_CREDENTIAL` — не задан ключ.
 
 ## Почему так
 

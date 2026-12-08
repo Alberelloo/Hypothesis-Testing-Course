@@ -12,7 +12,7 @@
     roles:
       architect:
         provider: glm
-        model: glm-5
+        model: glm-5.4
       coder:
         provider: deepseek-account
         model: deepseek-v4-pro
@@ -21,7 +21,7 @@
         model: deepseek-flash
       reviewer:
         provider: glm
-        model: glm-5
+        model: glm-5.4
 
 - insert:
     - id: preset-course-pipeline
@@ -142,7 +142,7 @@
                   roles:
                     architect:
                       provider: glm
-                      model: glm-5
+                      model: glm-5.4
                     coder:
                       provider: deepseek-account
                       model: glm-5
@@ -151,7 +151,7 @@
                       model: deepseek-flash
                     reviewer:
                       provider: glm
-                      model: glm-5
+                      model: glm-5.4
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
           - id: tool-todo
