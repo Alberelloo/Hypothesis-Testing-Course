@@ -155,3 +155,16 @@ def test_inv2_scenario(tmp_path):
                        text=True, env=ENV)
     assert r.returncode == 0, r.stderr
     assert git("rev-parse", "HEAD", cwd=cl / "r-test01") == git("rev-parse", "main", cwd=man / "r-test01")
+
+
+def test_round2_manual_p3_report():
+    t = text()
+    secs = sections()
+    n_main = sum(len(blocks(n, False)) for n in secs)
+    n_man = sum(len(blocks(n, True)) for n in secs)
+    assert (n_main, n_man) == (6, 2)
+    assert "Ручной путь: `git push`, `git fetch` и раздел 5 вам не нужны" in t
+    assert "присылает преподаватель" in t
+    p3 = t.split("### Для П3")[1]
+    assert "приватн" in p3 and "https://www.kaggle.com/competitions/rossmann-store-sales" in p3
+    assert "видимость" in p3 and ".gitignore" in p3

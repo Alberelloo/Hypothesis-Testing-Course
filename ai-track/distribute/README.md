@@ -12,7 +12,7 @@ Git: проверено на 2.43; нужны `git init -b`, `git bundle`, `git 
 
 ## Процесс
 
-1. `publish.py --out BARE` — публикует `ai-track/template/**` (+ `EXTRA_TEMPLATE_FILES`) в bare-репозиторий шаблона.
+1. `publish.py --out BARE` — публикует `ai-track/template/**` (+ `EXTRA_TEMPLATE_FILES`; `ROOT_TEMPLATE_FILES` — `WORKFLOW.md` из `ai-track/student/` в корень шаблона) в bare-репозиторий шаблона.
    Повторный запуск добавляет коммит поверх прежних; без изменений коммита нет.
 2. `distribute.py --roster roster.csv --case ai-track/cases/<кейс> --variants <каталог вариантов> --template BARE
    --transport {manual,github} --store DIR [--accounts accounts.csv] [--org ORG]` — на каждую строку ростера
