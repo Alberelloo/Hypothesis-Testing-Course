@@ -1,0 +1,22 @@
+{
+  "name": "@local/course-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Пайплайн курса «Дизайн и анализ экспериментов»: пресет, навык course-pipeline, инструменты course_cycle и course_checks (роли: архитектор, кодер, тестер, ревьюер).",
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "assets/*.md",
+    "assets/*.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

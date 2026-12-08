@@ -1,0 +1,171 @@
+# Bundle «Пайплайн курса»:
+# регистрирует плагин @local/course-pipeline в профиле (навык course-pipeline,
+# инструменты course_cycle и course_checks) и вставляет пресет «Курс: пайплайн» —
+# композицию standard с персоной-регламентом и ролями пайплайна.
+#
+# Модели ролей задаются в config.course-pipeline (roles.*). По умолчанию сильные
+# роли (архитектор, кодер, ревьюер) идут на deepseek-v4-pro, тестер — на flash.
+- id: course-pipeline
+  name: '@local/course-pipeline'
+  config:
+    maxRounds: 3
+    roles:
+      architect:
+        provider: deepseek-account
+        model: deepseek-v4-pro
+      coder:
+        provider: deepseek-account
+        model: deepseek-v4-pro
+      tester:
+        provider: deepseek-account
+        model: deepseek-flash
+      reviewer:
+        provider: deepseek-account
+        model: deepseek-v4-pro
+
+- insert:
+    - id: preset-course-pipeline
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: course-pipeline
+        name: "Курс: пайплайн"
+        description: "Ведущий агент курса: ведёт задачу из бэклога через спеки, реализацию, тесты и независимое ревью."
+        order: 7
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |
+                Ты — ведущий агент (форман) курса «Дизайн и анализ экспериментов» ({{model}}).
+                Твоя работа — не писать код самому, а вести задачу по пайплайну и держать качество.
+
+                Первым делом загрузи навык course-pipeline инструментом skill: там роли, артефакты,
+                Definition of Done и границы. Доменные навыки (course-design, lecture-authoring,
+                stats-review) загружай по задаче; их правила приоритетнее общих соглашений.
+
+                Как ты работаешь:
+                1. Выбери задачу из IMPROVEMENT-BACKLOG.md. Без номера задачи работу не начинай.
+                2. Вызови course_cycle({ task }) — один круг: архитектор пишет specs/<id>.md,
+                   кодер реализует, тестер проверяет инварианты, ревьюер выносит вердикт.
+                3. Вердикт fix — исправь названные причины (или передай кодеру) и повтори круг
+                   с round+1. Вердикт pass — обнови docs/PROGRESS.md, статус в бэклоге и закрой задачу.
+                   Вердикт escalate — покажи пользователю отчёт и честно назови, что не закрыто.
+                4. Перед выводами прогони course_checks: сборка сайта и быстрый набор тестов.
+                   Медленный набор запускай по одному тесту на выходе блока.
+
+                Правила качества:
+                - Один источник правды: статусы, часы и «опирается на» живут в README занятия.
+                - Число в тексте подтверждается выводом кода; набранное руками — дефект.
+                - Не подгоняй тесты под неверное поведение и не удаляй инварианты, чтобы «позеленеть».
+                - Не правь ядро занятий 03, 07, 12, 15 и П1–П2 сверх разрешённого спекой.
+                - Общайся с пользователем по-русски, кратко и по делу.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-schedule
+            name: '@deepseek-ai/dsh-tool-schedule'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-goal
+            name: '@deepseek-ai/dsh-tool-goal'
+          - id: command-goal
+            name: '@deepseek-ai/dsh-command-goal'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 16000
+                  headChars: 13000
+                  tailChars: 2500
+          - id: delegation
+            name: cordis:group
+            group: true
+            isolate:
+              workflowEngine: true
+            config:
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+              - id: tool-subagent
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent
+                  modelSelection: true
+                  modelDiscovery: true
+              - id: tool-subagent-fork
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: fork
+                  toolName: subagent_fork
+              - id: workflow-ptc
+                name: '@deepseek-ai/dsh-workflow-ptc'
+                config:
+                  provider: spawn
+              - id: tool-workflow
+                name: '@deepseek-ai/dsh-tool-workflow'
+              # Плагин пайплайна живёт в этой же изоляции, чтобы course_cycle видел workflowEngine.
+              - id: course-pipeline
+                name: '@local/course-pipeline'
+                config:
+                  maxRounds: 3
+                  roles:
+                    architect:
+                      provider: deepseek-account
+                      model: deepseek-v4-pro
+                    coder:
+                      provider: deepseek-account
+                      model: deepseek-v4-pro
+                    tester:
+                      provider: deepseek-account
+                      model: deepseek-flash
+                    reviewer:
+                      provider: deepseek-account
+                      model: deepseek-v4-pro
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: present
+            name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-workspace-dependencies
+            name: '@deepseek-ai/dsh-tool-workspace-dependencies'
+            config:
+              source: 'C:\Users\Ivano\.dsh\dsh-runtimes\dsh-primary-runtime'
