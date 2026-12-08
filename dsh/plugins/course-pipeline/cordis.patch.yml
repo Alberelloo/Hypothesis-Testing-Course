@@ -1,28 +1,10 @@
 # Bundle «Пайплайн курса»:
-# регистрирует плагин @local/course-pipeline в профиле (навык course-pipeline,
-# инструменты course_cycle и course_checks) и вставляет пресет «Курс: пайплайн» —
-# композицию standard с персоной-регламентом и ролями пайплайна.
+# вставляет пресет «Курс: пайплайн» — композицию standard с персоной-регламентом,
+# навыком course-pipeline и инструментами course_cycle / course_checks.
+# Плагин монтируется внутри изоляции пресета (delegation), чтобы инструмент видел
+# workflowEngine; отдельной корневой строки у плагина нет.
 #
-# Модели ролей задаются в config.course-pipeline (roles.*). По умолчанию сильные
-# роли (архитектор, кодер, ревьюер) идут на deepseek-v4-pro, тестер — на flash.
-- id: course-pipeline
-  name: '@local/course-pipeline'
-  config:
-    maxRounds: 3
-    roles:
-      architect:
-        provider: glm
-        model: glm-5.4
-      coder:
-        provider: deepseek-account
-        model: deepseek-v4-pro
-      tester:
-        provider: deepseek-account
-        model: deepseek-flash
-      reviewer:
-        provider: glm
-        model: glm-5.4
-
+# Модели ролей задаются в config.course-pipeline (roles.*) внутри пресета.
 - insert:
     - id: preset-course-pipeline
       name: '@deepseek-ai/dsh-agent-preset'
@@ -145,7 +127,7 @@
                       model: glm-5.4
                     coder:
                       provider: deepseek-account
-                      model: glm-5
+                      model: deepseek-v4-pro
                     tester:
                       provider: deepseek-account
                       model: deepseek-flash
