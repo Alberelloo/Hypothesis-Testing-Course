@@ -202,6 +202,41 @@ def test_inv2_coverage(tmp_path):
     assert dt < 30
 
 
+def test_inv2_resamples_works_not_pairs(tmp_path):
+    """Решение формана: при полной корреляции внутри работы CI calibrate.py = бутстреп по k работам, шире, чем по парам."""
+    k_match, k_miss = 15, 5
+    d = tmp_path / "corr"
+    (d / "summaries").mkdir(parents=True)
+    crit = [c["id"] for c in tomllib.loads(RUBRIC.read_text(encoding="utf-8"))["criteria"]]
+    rows = ["work_id,criterion_id,level"]
+    for w in range(k_match + k_miss):
+        wid = f"corr-{w:02d}"
+        model = [1 if w < k_match else 2 for _ in crit]   # работа совпадает целиком или расходится целиком
+        rows += [f"{wid},{c},1" for c in crit]
+        s = jload(CFX / "pass" / "summaries" / "cal-fixture-00.summary.draft.json")
+        s["criteria"] = [dict(s["criteria"][0], criterion_id=c, proposed_level=lv) for c, lv in zip(crit, model)]
+        (d / "summaries" / f"{wid}.summary.draft.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+    (d / "labels.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    rc, rec = run(tmp_path, d)
+    assert rc == 0 and rec["agreement"] == pytest.approx(k_match / (k_match + k_miss), abs=1e-12)
+    width = rec["ci_high"] - rec["ci_low"]
+
+    pre = tomllib.loads(PRE_PILOT.read_text(encoding="utf-8"))
+    B, seed, lvl = pre["ppa_04"]["value"], pre["ppa_04"]["seed"], rec["ci_level"]
+    q = [(1 - lvl) / 2, (1 + lvl) / 2]
+    k = k_match + k_miss
+    works = np.r_[np.ones(k_match), np.zeros(k_miss)]                     # доля совпадений работы: 1 или 0
+    boot_w = works[np.random.default_rng(seed).integers(0, k, size=(B, k))].mean(axis=1)
+    lo_w, hi_w = np.quantile(boot_w, q, method="linear")
+    pairs = np.repeat(works, len(crit))                                    # n·m пар, контроль «по парам»
+    boot_p = pairs[np.random.default_rng(seed).integers(0, pairs.size, size=(B, pairs.size))].mean(axis=1)
+    lo_p, hi_p = np.quantile(boot_p, q, method="linear")
+    assert (rec["ci_low"], rec["ci_high"]) == (pytest.approx(lo_w, abs=1e-12), pytest.approx(hi_w, abs=1e-12))
+    assert hi_p - lo_p < 0.6 * width     # ожидаемо ≈ 1/sqrt(m) ≈ 0.45 ширины по работам
+    print(f"AI19-INV-2 (по работам): ширина CI calibrate.py {width:.4f} = по {k} работам {hi_w - lo_w:.4f}; "
+          f"по {pairs.size} парам {hi_p - lo_p:.4f}")
+
+
 # --- AI19-INV-3: порог из конфигурации -----------------------------------------------------------------------
 def test_inv3_thresholds_from_config(tmp_path):
     rc, base = run(tmp_path, CFX / "pass", out=tmp_path / "base.json")
