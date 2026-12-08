@@ -23,6 +23,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PYTHON = sys.executable
+IS_WINDOWS = sys.platform.startswith("win")
+# Полный цикл (репетиция) исполняет грейдер, а он намеренно Linux-only:
+# POSIX-аудит-хук, os.killpg, PATH=/usr/bin:/bin. На Windows — только через сервер.
+LINUX_ONLY = "Полный цикл требует Linux: грейдер использует POSIX-аудит и killpg. " \
+             "На Windows откройте стенд через SSH-туннель к серверу (см. README, раздел «Windows»)."
 RUNS: dict[str, dict] = {}
 HISTORY: list[dict] = []
 LOCK = threading.Lock()
@@ -248,6 +253,8 @@ def start_run(scenario_id: str) -> str | None:
     sc = SCENARIO_BY_ID.get(scenario_id)
     if sc is None:
         return None
+    if sc["kind"] == "rehearsal" and IS_WINDOWS:
+        return None
     run_id = uuid_short()
     with LOCK:
         RUNS[run_id] = {
@@ -311,6 +318,7 @@ th{background:#111820;color:var(--mut);font-weight:500}
   <h1>Тест-стенд AI-трека Курса I</h1>
   <span class="sub">локально · без сети · всё во временных каталогах</span>
 </header>
+<!--BANNER-->
 <main>
   <section id="left">
     <div class="tabs">
@@ -471,7 +479,20 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         path = self.path.split("?", 1)[0]
         if path in ("/", "/index.html"):
-            self._send(200, HTML.encode("utf-8"), "text/html; charset=utf-8")
+            banner = ""
+            if IS_WINDOWS:
+                banner = (
+                    '<div style="margin:0 0 10px;padding:10px 12px;border-radius:8px;'
+                    'background:rgba(248,81,73,.12);border:1px solid rgba(248,81,73,.4);'
+                    'color:#f0b8b5;font-size:13px">Windows: полный цикл (репетиция) требует Linux — '
+                    'грейдер использует POSIX-аудит. Откройте стенд через SSH-туннель к серверу: '
+                    '<code>ssh -L 8787:127.0.0.1:8787 claude "cd /root/Hypothesis-Testing-Course &amp;&amp; '
+                    '.venv-tests/bin/python ai-track/testbench/server.py"</code>, затем '
+                    '<code>http://127.0.0.1:8787</code>. Сценарии файлов и самопроверка работают локально.'
+                    '</div>'
+                )
+            body = HTML.replace("<!--BANNER-->", banner)
+            self._send(200, body.encode("utf-8"), "text/html; charset=utf-8")
             return
         if path == "/api/scenarios":
             with LOCK:
@@ -480,6 +501,8 @@ class Handler(BaseHTTPRequestHandler):
                     last = next((h for h in reversed(HISTORY) if h["scenario"] == sc["id"]), None)
                     item = {k: v for k, v in sc.items() if k != "paths"}
                     item["done"] = None if last is None else last["ok"]
+                    if sc["kind"] == "rehearsal" and IS_WINDOWS:
+                        item["blocked"] = LINUX_ONLY
                     payload.append(item)
             self._json(200, payload)
             return
@@ -513,7 +536,14 @@ class Handler(BaseHTTPRequestHandler):
             self._json(400, {"error": "некорректный JSON"})
             return
         sid = payload.get("id")
-        run_id = start_run(sid) if isinstance(sid, str) else None
+        sc = SCENARIO_BY_ID.get(sid) if isinstance(sid, str) else None
+        if sc is None:
+            self._json(400, {"error": f"неизвестный сценарий: {sid!r}"})
+            return
+        if sc["kind"] == "rehearsal" and IS_WINDOWS:
+            self._json(409, {"error": LINUX_ONLY})
+            return
+        run_id = start_run(sid)
         if run_id is None:
             self._json(400, {"error": f"неизвестный сценарий: {sid!r}"})
             return
