@@ -143,7 +143,7 @@ def leaks_in_clone(clone, key) -> list[str]:
             text = p.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
-        if p.suffix == ".json" and not p.name.endswith(".schema.json"):   # схема results описывает свойство seed
+        if p.suffix == ".json" and p.name != "results.schema.json":   # схема results описывает свойство seed
             try:
                 found += [f"{rel}: ключ {path}" for k, path in _json_keys(json.loads(text)) if k in FORBIDDEN_JSON_KEYS]
             except ValueError:

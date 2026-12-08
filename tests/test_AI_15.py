@@ -149,7 +149,7 @@ def test_inv2_distribution_has_no_key(runs, combo, tmp_path):
             except UnicodeDecodeError:
                 continue
             assert not [n for n in ref_numbers if n in text], p
-            if p.suffix == ".json" and not p.name.endswith(".schema.json"):
+            if p.suffix == ".json" and p.name != "results.schema.json":
                 found = set()
 
                 def keys_of(o):
@@ -174,6 +174,16 @@ def test_inv2_detector(tmp_path):
     (d / "notes.txt").write_text("значение 0.123456789", encoding="utf-8")
     found = " | ".join(RUN.leaks_in_clone(d, key))
     assert "файл key.json" in found and "ключ $.mc.seed" in found and "число эталона 0.123456789" in found
+
+
+def test_inv2_only_results_schema_excluded(tmp_path):
+    """Исключение — только `results.schema.json`; другая схема с полем seed/reference ловится."""
+    key = {"reference": {}}
+    (tmp_path / "results.schema.json").write_text(json.dumps({"properties": {"seed": {}}}), encoding="utf-8")
+    assert RUN.leaks_in_clone(tmp_path, key) == []
+    (tmp_path / "other.schema.json").write_text(json.dumps({"properties": {"reference": {}}}), encoding="utf-8")
+    found = RUN.leaks_in_clone(tmp_path, key)
+    assert len(found) == 1 and "other.schema.json" in found[0] and "reference" in found[0]
 
 
 # ---------------------------------------------------------------- AI15-INV-3

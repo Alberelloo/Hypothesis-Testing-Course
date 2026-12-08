@@ -18,7 +18,7 @@ python ai-track/rehearsal/run.py --case {p5-group,p3-group,p4-group} --workdir D
 | # | Шаг | Что проверяется |
 |---|---|---|
 | 1 | ключ и вариант | копия ключей и данных варианта в `DIR/private/` (П3 — синтетическая панель `synthetic_rossmann`, не Rossmann; П4 — CSV восстановлен генератором и сверен по sha256) |
-| 2 | раздача | `publish.py` → `distribute.py` (транспорт `manual`, 2 группы, `DIR/remotes/<repo_id>.git`); клон из `outgoing/<repo_id>.bundle`; в клоне нет файлов `key*/truth*/answers*`, ключей JSON `seed/reference/dgp_truth/known_errors` (схемы `*.schema.json` не считаются: схема `results` описывает свойство `seed`), чисел эталона |
+| 2 | раздача | `publish.py` → `distribute.py` (транспорт `manual`, 2 группы, `DIR/remotes/<repo_id>.git`); клон из `outgoing/<repo_id>.bundle`; в клоне нет файлов `key*/truth*/answers*`, ключей JSON `seed/reference/dgp_truth/known_errors` (исключение — только `tools/results.schema.json`: схема `results` описывает свойство `seed`), чисел эталона |
 | 3 | работа группы | подстановка `src/solution.py` из фикстуры, запуск, коммит, `tools/smoke.py` зелёный, сдача — bundle ветки `main` в `inbox/` |
 | 4 | снимок | `snapshot.py`; `sha` = `git rev-parse main` группы, `transport = manual`, `archive_sha256` = пересчёт |
 | 5 | грейдер | `batch_grade.py`; оба отчёта валидны по `grader-report`, в студенческом нет эталона (DL-14); `correct` — `all_passed`, неверная — `fail` только в поле и с `misconception_id` из `known_errors` ключа |
