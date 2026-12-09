@@ -23,6 +23,35 @@ function stripAnsi(s) {
   return String(s).replace(/\u001b\[[0-9;?]*[A-Za-z]/g, '');
 }
 
+// ENV-06 C.1 (зеркало env/build.py PROGRESS_LINE): чистка живого stream (ENV-19/ENV-02 C.4).
+const PROGRESS_LINE = /^\s*(?:\d+%\|[^|\r\n]*\|\s*\d+\/\d+\s*\[[^\]\r\n]*\][^\r\n]*|\d+it\s+\[[^\]\r\n]*\]|\d+\/\d+\s+\[[^\]\r\n]*\])\s*$/;
+
+function cleanStream(text) {
+  const segments = String(text).split(/[\r\n]/);
+  return segments.filter((s) => !PROGRESS_LINE.test(s)).join('\n');
+}
+
+// iopub-сообщения ядра → список выводов Jupyter (для renderOutputs), без status/execute_input/clear_output.
+export function outputsFromIopub(msgs) {
+  const out = [];
+  for (const m of msgs) {
+    if (m.msg_type === 'stream') {
+      out.push({ output_type: 'stream', name: m.content.name, text: cleanStream(m.content.text || '') });
+    } else if (m.msg_type === 'display_data' || m.msg_type === 'execute_result') {
+      out.push({ output_type: m.msg_type, data: m.content.data || {}, metadata: m.content.metadata || {} });
+    } else if (m.msg_type === 'error') {
+      out.push({ output_type: 'error', ename: m.content.ename, evalue: m.content.evalue, traceback: m.content.traceback || [] });
+    }
+  }
+  return out;
+}
+
+// Текущий исходник ячейки: правка ведущего (state.edits) или сохранённый source.
+function currentSource(cell, edits) {
+  if (edits && edits[cell.i] !== undefined && edits[cell.i] !== null) return edits[cell.i];
+  return cell.source || '';
+}
+
 // Первый ATX-заголовок источника (зеркало env/build.py:_atx_title), без `#` и пробелов.
 function atxHeading(text) {
   const first = String(text).split('\n', 1)[0] || '';
@@ -413,9 +442,19 @@ function outputsDiv(cell) {
 }
 
 // ENV-06 D.2: <pre class="code hljs"> с <code class="language-python">, запасной путь — текст.
-function codePre(cell) {
+// ENV-02 C.3: в окне ведущего код — <textarea> (подсветка выключена), правка живёт в state.edits.
+function codePre(cell, opts) {
+  opts = opts || {};
+  const src = currentSource(cell, opts.edits);
+  if (opts.editable) {
+    const ta = document.createElement('textarea');
+    ta.className = 'code-edit';
+    ta.value = src;
+    ta.spellcheck = false;
+    ta.addEventListener('input', () => { if (opts.onEdit) opts.onEdit(cell.i, ta.value); });
+    return ta;
+  }
   const pre = document.createElement('pre');
-  const src = cell.source || '';
   if (window.hljs) {
     pre.className = 'code hljs';
     const code = document.createElement('code');
@@ -492,8 +531,8 @@ function renderGroupBlock(el, data, cells, opts) {
   groupDiv.appendChild(btn);
   for (const idx of cells) {
     const c = data.cells[idx];
-    groupDiv.appendChild(codePre(c));
-    groupDiv.appendChild(outputsDiv(c));
+    groupDiv.appendChild(codePre(c, opts));
+    groupDiv.appendChild(outputsFor(c, opts));
   }
   el.appendChild(groupDiv);
 }
@@ -510,10 +549,10 @@ function solutionDetails(cellIndex, reveal, onToggle) {
   return det;
 }
 
-function appendSolutionCell(det, cell) {
+function appendSolutionCell(det, cell, opts) {
   if (cell.type === 'code') {
-    det.appendChild(codePre(cell));
-    det.appendChild(outputsDiv(cell));
+    det.appendChild(codePre(cell, opts));
+    det.appendChild(outputsFor(cell, opts));
   } else if (cell.type === 'markdown') {
     let src = cell.source;
     if (solutionHeading(src)) {
@@ -530,7 +569,7 @@ function appendSolutionCell(det, cell) {
 function renderSolutionBlock(el, data, cells, opts) {
   const det = solutionDetails(cells[0], opts.reveal, opts.onToggle);
   if (opts.id) det.id = opts.id;
-  for (const idx of cells) appendSolutionCell(det, data.cells[idx]);
+  for (const idx of cells) appendSolutionCell(det, data.cells[idx], opts);
   el.appendChild(det);
 }
 
@@ -546,9 +585,89 @@ function attachDetailsReveal(root, cellIndex, reveal, onToggle) {
 
 // ---- ячейки ----
 
+function runStateFor(opts, i) {
+  const m = opts.runStates || {};
+  return m[i] || null;
+}
+
+function liveFor(opts, i) {
+  const m = opts.liveOutputs || {};
+  return m[i] || [];
+}
+
+// ENV-02 C: панель запуска одной code-ячейки (только ведущий). exec_blocked — плашка вместо ▶.
+function runToolbar(cell, opts) {
+  const bar = document.createElement('div');
+  bar.className = 'run-bar';
+  const st = runStateFor(opts, cell.i);
+  if (cell.exec_blocked) {
+    const badge = document.createElement('span');
+    badge.className = 'run-blocked';
+    badge.textContent = 'сеть отключена: установка пакетов заблокирована';
+    bar.appendChild(badge);
+    return bar;
+  }
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'run-button';
+  btn.textContent = '▶';
+  btn.title = 'Выполнить ячейку';
+  if (st && st.status === 'running') btn.disabled = true;
+  btn.addEventListener('click', () => { if (opts.onRun) opts.onRun(cell.i); });
+  bar.appendChild(btn);
+  if (st && st.n !== null && st.n !== undefined) {
+    const n = document.createElement('span');
+    n.className = 'run-count';
+    n.textContent = '[' + st.n + ']';
+    bar.appendChild(n);
+  }
+  if (st && st.status === 'running') {
+    const sp = document.createElement('span');
+    sp.className = 'run-spinner';
+    sp.textContent = 'исполняется…';
+    bar.appendChild(sp);
+  }
+  if (st && st.status === 'error') {
+    const rb = document.createElement('button');
+    rb.type = 'button';
+    rb.className = 'run-restart';
+    rb.textContent = '⟳ перезапустить ядро';
+    rb.addEventListener('click', () => { if (opts.onRestart) opts.onRestart(); });
+    bar.appendChild(rb);
+  }
+  return bar;
+}
+
+// Вывод ячейки: до запуска — сохранённый; после — только новый с пометкой «исполнено сейчас · ЧЧ:ММ».
+function outputsFor(cell, opts) {
+  const st = runStateFor(opts, cell.i);
+  if (st && (st.status === 'done' || st.status === 'error')) {
+    const box = document.createElement('div');
+    box.className = 'outputs live';
+    const mark = document.createElement('div');
+    mark.className = 'run-mark';
+    mark.textContent = 'исполнено сейчас · ' + (st.at || '');
+    box.appendChild(mark);
+    renderOutputs(box, liveFor(opts, cell.i));
+    return box;
+  }
+  if (st && st.status === 'running') {
+    const box = document.createElement('div');
+    box.className = 'outputs live';
+    const mark = document.createElement('div');
+    mark.className = 'run-mark';
+    mark.textContent = 'исполняется…';
+    box.appendChild(mark);
+    return box;
+  }
+  return outputsDiv(cell);
+}
+
 function renderCode(el, cell, opts) {
-  const code = codePre(cell);
-  const outputs = outputsDiv(cell);
+  opts = opts || {};
+  const code = codePre(cell, opts);
+  const outputs = outputsFor(cell, opts);
+  if (opts.runControls) el.appendChild(runToolbar(cell, opts));
   if (cell.code === 'hide') {
     el.appendChild(outputs);
     return;
@@ -569,7 +688,7 @@ function renderCode(el, cell, opts) {
     return;
   }
   // code === 'show': сворачиваемый блок кода (ENV-05 п.1), состояние — reveal.
-  const long = (cell.source || '').split('\n').length > LONG_CODE_LINES;
+  const long = currentSource(cell, opts.edits).split('\n').length > LONG_CODE_LINES;
   let collapsed = reveal[key] !== undefined ? !reveal[key] : long;
   const wrap = document.createElement('div');
   wrap.className = 'code-block';
@@ -598,7 +717,7 @@ export function renderCell(el, cell, opts) {
   if (cell.solution) {
     // ENV-06 F/ENV-22: ветка решения — раньше разбора по типу.
     const det = solutionDetails(cell.i, opts.reveal, opts.onToggle);
-    appendSolutionCell(det, cell);
+    appendSolutionCell(det, cell, opts);
     el.appendChild(det);
     return;
   }
@@ -635,6 +754,12 @@ export function renderCellList(container, data, indices, opts) {
   const onToggle = opts.onToggle || null;
   const titleCell = opts.titleCell;
   const idFor = opts.idFor || null;
+  const run = {
+    runStates: opts.runStates, liveOutputs: opts.liveOutputs,
+    onRun: opts.onRun, onRestart: opts.onRestart,
+    runControls: opts.runControls, editable: opts.editable,
+    edits: opts.edits, onEdit: opts.onEdit,
+  };
   let pos = 0;
   while (pos < indices.length) {
     const i = indices[pos];
@@ -649,7 +774,7 @@ export function renderCellList(container, data, indices, opts) {
         block.push(indices[j]);
         j += 1;
       }
-      renderSolutionBlock(container, data, block, { reveal, onToggle, id: idFor ? idFor(i) : undefined });
+      renderSolutionBlock(container, data, block, Object.assign({}, run, { reveal, onToggle, id: idFor ? idFor(i) : undefined }));
       pos = j;
       continue;
     }
@@ -662,20 +787,20 @@ export function renderCellList(container, data, indices, opts) {
         block.push(indices[j]);
         j += 1;
       }
-      renderGroupBlock(container, data, block, { reveal, onToggle, id: idFor ? idFor(i) : undefined });
+      renderGroupBlock(container, data, block, Object.assign({}, run, { reveal, onToggle, id: idFor ? idFor(i) : undefined }));
       pos = j;
       continue;
     }
-    renderCell(container, cell, {
+    renderCell(container, cell, Object.assign({}, run, {
       reveal, onToggle,
       stripHeading: i === titleCell,
       id: idFor ? idFor(i) : undefined,
-    });
+    }));
     pos += 1;
   }
 }
 
-export function renderSlideCells(container, data, slide, fragment, reveal, onToggle) {
+export function renderSlideCells(container, data, slide, fragment, reveal, onToggle, extra) {
   container.textContent = '';
   if (!slide) return;
   const title = document.createElement('div');
@@ -702,7 +827,7 @@ export function renderSlideCells(container, data, slide, fragment, reveal, onTog
       indices.push(i);
     }
   }
-  renderCellList(container, data, indices, { reveal, onToggle, titleCell });
+  renderCellList(container, data, indices, Object.assign({}, extra || {}, { reveal, onToggle, titleCell }));
 }
 
 // Смена prefers-color-scheme → повторный рендер (ENV-06 E.2/G.1).

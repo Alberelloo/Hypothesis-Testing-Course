@@ -373,4 +373,50 @@ body.toc-hidden .read.with-toc {
 }
 .lesson-card .links a:hover { background: var(--accent-soft); }
 
+/* ---- ENV-02: панель запуска кода, пометки «исполнено сейчас», правка параметров ---- */
+
+.run-controls { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+.run-controls button { padding: 0.25rem 0.55rem; }
+.kernel-status { color: var(--muted); font-size: 0.85em; }
+
+.run-bar { display: flex; align-items: center; gap: 0.5rem; margin: 0.35rem 0; }
+.run-button {
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 0.15rem 0.6rem;
+  cursor: pointer;
+}
+.run-button:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent); }
+.run-button:disabled { opacity: 0.5; cursor: default; }
+.run-count { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.85em; }
+.run-spinner { color: var(--muted); font-size: 0.85em; }
+.run-restart { color: var(--accent); background: none; border: none; cursor: pointer; font-size: 0.85em; }
+.run-blocked {
+  display: inline-block;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.3rem 0.6rem;
+  color: var(--muted);
+  background: var(--bg-soft);
+  font-size: 0.9em;
+}
+.run-mark { color: var(--muted); font-size: 0.85em; margin: 0.35rem 0 0.2rem; }
+.outputs.live { border-left: 3px solid var(--accent); padding-left: 0.5rem; }
+.code-edit {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--mono);
+  font-size: 0.9em;
+  background: var(--code-bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.6em 0.8em;
+  white-space: pre;
+  overflow-x: auto;
+  resize: vertical;
+}
+
 .hidden { display: none; }

@@ -33,6 +33,14 @@ PROGRESS_LINE = re.compile(
     r"|\d+/\d+\s+\[[^\]\r\n]*\])\s*$"
 )
 
+# ENV-02 E: статический запрет установки пакетов — ячейка с %pip/!pip/%conda не исполняется.
+EXEC_BLOCKED_RX = re.compile(r'^\s*[%!]{1,2}\s*(pip|conda)\b')
+
+
+def _exec_blocked(source):
+    """`exec_blocked: "pip"` для ячеек с `%pip`/`!pip`/`%conda` (ENV-02 E); иначе None."""
+    return 'pip' if any(EXEC_BLOCKED_RX.match(line) for line in source.split('\n')) else None
+
 
 class BuildError(Exception):
     """Ошибка модели слайдов/сборки бандла. `lesson` — id занятия, `cell` — индекс ячейки."""
@@ -365,6 +373,7 @@ def build_lesson_data(nb, lesson):
             d['code'] = codes[i] or ('collapse' if 'hide-input' in tags else 'show')
             d['run'] = runs[i] or 'auto'
             d['group'] = group_of.get(i)
+            d['exec_blocked'] = _exec_blocked(''.join(cell.get('source', [])))
         if role not in ('notes', 'skip'):
             d['source'] = ''.join(cell.get('source', []))
             d['outputs'] = clean_outputs(cell.get('outputs', []))
@@ -410,6 +419,26 @@ def _copy_assets(lesson, nb, dest):
             else:
                 print(f'WARNING: image not found: {lesson.id}: {p}', file=sys.stderr)
     return sorted(seen)
+
+
+def _copy_data(lesson, dest):
+    """Копия `data/**` занятия → `notebooks/<slug>/data/` (cwd ядра — копия занятия, ENV-02 §A)."""
+    src = lesson.folder / 'data'
+    if not src.is_dir():
+        return 0
+    dst = dest / 'data'
+    n = 0
+    for f in src.rglob('*'):
+        if not f.is_file():
+            continue
+        if f.name.endswith('.pyc') or '__pycache__' in f.parts:
+            continue  # не git-артефакты данных занятия
+        rel = f.relative_to(src)
+        target = dst / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(f, target)
+        n += 1
+    return n
 
 
 # --- ENV-07: главная страница, чистка паспорта, пустые титулы ---
@@ -533,6 +562,7 @@ def _build_lesson(lesson, nb, env_dst, block_id=None):
     shutil.copyfile(lesson.notebook, nb_dst)
 
     assets = _copy_assets(lesson, nb, env_dst / 'notebooks' / slug)
+    _copy_data(lesson, env_dst / 'notebooks' / slug)
 
     return {
         'id': lesson.id,

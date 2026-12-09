@@ -1,0 +1,402 @@
+"""Тесты ENV-02a (M1b): локальное ядро jupyter_server и исполнение кода в «Лектории».
+
+Спека specs/ENV-02.md §A/§G. Инварианты ENV-43…ENV-46, ENV-49…ENV-52 (ENV-47/48 — ENV-02b/02c).
+Фикстура `server` (session, маркер slow) поднимает `env/serve.py` (jupyter_server + конфиг A) на
+свободном порту; клиент — `websocket-client`. Браузер и Node не запускаются; `.ipynb` не меняются.
+"""
+import hashlib
+import importlib.util
+import json
+import os
+import re
+import signal
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+import websocket
+
+from exec_helpers import ROOT
+
+
+def _load_env_build():
+    spec = importlib.util.spec_from_file_location("env_build", str(ROOT / "env" / "build.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+env = _load_env_build()
+
+
+# --------------------------------------------------------------------- helpers
+
+def _sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 16), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _http(url, path, token=None, method="GET", body=None):
+    import urllib.error
+    import urllib.request
+
+    full = url.rstrip("/") + "/" + path.lstrip("/")
+    if token:
+        full += ("&" if "?" in full else "?") + "token=" + token
+    data = None
+    headers = {}
+    if body is not None:
+        data = json.dumps(body).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(full, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.status, r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8")
+
+
+def _create_kernel(server):
+    status, body = _http(server["url"], "api/kernels", server["token"], method="POST",
+                         body={"name": "python3"})
+    assert status in (200, 201), (status, body)
+    return json.loads(body)["id"]
+
+
+class KernelClient:
+    """Минимальный WS-клиент ядра (execute_request по shell, iopub → выводы, input() → пустой input_reply)."""
+
+    def __init__(self, server, kernel_id, session=None):
+        self.port = server["port"]
+        self.token = server["token"]
+        self.kernel_id = kernel_id
+        self.session = session or ("s" + uuid4().hex[:16])
+        self.ws = None
+        self._seq = 0
+
+    def connect(self):
+        url = (f"ws://127.0.0.1:{self.port}/api/kernels/{self.kernel_id}/channels"
+               f"?session_id={self.session}&token={self.token}")
+        self.ws = websocket.create_connection(url, timeout=60)
+        return self.ws
+
+    def _header(self, msg_type):
+        self._seq += 1
+        return {
+            "msg_id": f"{self.session}-{self._seq}",
+            "username": "pytest",
+            "session": self.session,
+            "date": "2026-12-10T00:00:00Z",
+            "msg_type": msg_type,
+            "version": "5.3",
+        }
+
+    def send(self, channel, msg_type, content, parent_msg_id=None):
+        if self.ws is None:
+            self.connect()
+        msg = {
+            "channel": channel,
+            "header": self._header(msg_type),
+            "parent_header": {"msg_id": parent_msg_id} if parent_msg_id else {},
+            "metadata": {},
+            "content": content,
+        }
+        self.ws.send(json.dumps(msg))
+
+    def send_execute(self, code):
+        self.send("shell", "execute_request", {
+            "code": code, "silent": False, "store_history": True,
+            "user_expressions": {}, "allow_stdin": True, "stop_on_error": True,
+        })
+
+    def execute(self, code, timeout=180):
+        self.send_execute(code)
+        return self.recv_reply(timeout=timeout)
+
+    def recv_reply(self, timeout=180):
+        self.ws.settimeout(timeout)
+        outputs = []
+        while True:
+            raw = self.ws.recv()
+            if not raw:
+                return outputs, None
+            msg = json.loads(raw)
+            ch = msg.get("channel")
+            if ch == "iopub":
+                outputs.append(msg)
+            elif ch == "shell" and msg.get("msg_type") == "execute_reply":
+                return outputs, msg
+            elif ch == "stdin" and msg.get("msg_type") == "input_request":
+                # ENV-49: input() в среде не поддерживается → пустой input_reply.
+                self.send("stdin", "input_reply", {"value": ""}, parent_msg_id=msg["header"]["msg_id"])
+
+    def close(self):
+        if self.ws:
+            try:
+                self.ws.close()
+            except Exception:
+                pass
+            self.ws = None
+
+
+# --------------------------------------------------------------------- server fixture
+
+@pytest.fixture(scope="session")
+def server(built_site):
+    """jupyter_server с конфигом A (env/serve.py) на свободном порту; токен — из stdout.
+
+    Маркер `slow` ставится на тестах (ENV-43…52), а не на фикстуре — pytest 9 запрещает
+    маркировать фикстуры. При `-m "not slow"` эти тесты отбираются, фикстура не поднимается.
+    """
+    bundle = built_site.out / "env"
+    proc = subprocess.Popen(
+        [sys.executable, str(ROOT / "env" / "serve.py"), "--root", str(bundle),
+         "--port", "0", "--no-browser", "--no-static"],
+        cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, encoding="utf-8", start_new_session=True,
+    )
+    info = None
+    buf = []
+    deadline = time.monotonic() + 180
+    while time.monotonic() < deadline:
+        line = proc.stdout.readline()
+        if not line:
+            if proc.poll() is not None:
+                break
+            time.sleep(0.1)
+            continue
+        buf.append(line)
+        if line.startswith("LECTORIUM_READY "):
+            info = json.loads(line[len("LECTORIUM_READY "):].strip())
+            break
+    if info is None:
+        proc.terminate()
+        raise RuntimeError("serve.py не поднял ядро:\n" + "".join(buf) + "\n" + (proc.stderr.read() or ""))
+    try:
+        yield {
+            "url": f"http://127.0.0.1:{info['port']}",
+            "port": info["port"],
+            "token": info["token"],
+            "root": str(bundle),
+            "proc": proc,
+        }
+    finally:
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+        except (ProcessLookupError, OSError):
+            pass
+        try:
+            proc.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            except OSError:
+                pass
+
+
+# --------------------------------------------------------------------- ENV-49 (static)
+
+EXEC_BLOCKED_RX = re.compile(r"^\s*[%!]{1,2}\s*(pip|conda)\b")
+
+
+def test_ENV49_exec_blocked_exactly_pip_cells():
+    """exec_blocked стоит ровно на ячейках с %pip/!pip/%conda (HEAD: П1: 4, П3: 6)."""
+    found = []
+    for course_dir in (p for p in ROOT.iterdir() if p.is_dir() and re.match(r"^\d\. ", p.name)):
+        for folder in course_dir.iterdir():
+            if not folder.is_dir():
+                continue
+            for nb_path in folder.glob("*.ipynb"):
+                if nb_path.name not in ("lecture.ipynb", "practice.ipynb"):
+                    continue
+                nb = json.loads(nb_path.read_text(encoding="utf-8"))
+                for i, cell in enumerate(nb["cells"]):
+                    src = "".join(cell.get("source", []))
+                    if cell.get("cell_type") == "code" and env._exec_blocked(src):
+                        slug = "p" + folder.name[1] if folder.name.startswith("П") else "l" + folder.name[:2]
+                        found.append((slug, i))
+    assert sorted(found) == [("p1", 4), ("p3", 6)], found
+
+    # Синтетика: build.py `_exec_blocked` — ровно %pip/!pip/%conda, не «pip» внутри строки.
+    assert env._exec_blocked("%pip install x") == "pip"
+    assert env._exec_blocked("!pip install x") == "pip"
+    assert env._exec_blocked("%%pip install x") == "pip"
+    assert env._exec_blocked("%conda install x") == "pip"
+    assert env._exec_blocked("print('pip')") is None
+    assert env._exec_blocked("x = '!pip'") is None
+
+
+def test_ENV51_csp_and_store_state():
+    """CSP: connect-src 'self' ws://127.0.0.1:*; без инлайн-скриптов; env/js без import(; state.* в store.js."""
+    for name in ("index.html", "read.html", "audience.html", "presenter.html"):
+        text = (ROOT / "env" / name).read_text(encoding="utf-8")
+        assert "connect-src 'self' ws://127.0.0.1:*" in text, name
+        assert "http://127.0.0.1:*" in text, name
+        assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", text), name
+        assert not re.search(r"\son\w+\s*=", text), name
+    for p in (ROOT / "env" / "js").glob("*.js"):
+        assert "import(" not in p.read_text(encoding="utf-8"), p.name
+    store = (ROOT / "env" / "js" / "store.js").read_text(encoding="utf-8")
+    for key in ("kernel", "queue", "edits"):
+        assert key in store, key
+
+
+# --------------------------------------------------------------------- ENV-43
+
+@pytest.mark.slow
+def test_ENV43_server_auth_ws_and_kernel_info(server):
+    status, _ = _http(server["url"], "api/status", None)
+    assert status in (401, 403), status
+    status, _ = _http(server["url"], "api/status", server["token"])
+    assert status == 200
+
+    kernel_id = _create_kernel(server)
+    c = KernelClient(server, kernel_id)
+    c.connect()  # WS handshake 101 — create_connection падает при не-101
+    c.send("shell", "kernel_info_request", {})
+    while True:
+        msg = json.loads(c.ws.recv())
+        if msg.get("channel") == "shell" and msg.get("msg_type") == "kernel_info_reply":
+            assert msg["content"]["status"] == "ok"
+            break
+    c.close()
+
+
+# --------------------------------------------------------------------- ENV-44
+
+@pytest.mark.slow
+def test_ENV44_execute_print(server):
+    kernel_id = _create_kernel(server)
+    c = KernelClient(server, kernel_id)
+    outputs, reply = c.execute("print(6*7)")
+    streams = [m for m in outputs if m.get("msg_type") == "stream"]
+    assert any(m["content"].get("name") == "stdout" and m["content"].get("text") == "42\n" for m in streams), streams
+    statuses = [m["content"].get("execution_state") for m in outputs if m.get("msg_type") == "status"]
+    assert "idle" in statuses, statuses
+    assert reply["content"]["status"] == "ok"
+    assert isinstance(reply["content"].get("execution_count"), int)
+    c.close()
+
+
+# --------------------------------------------------------------------- ENV-45
+
+@pytest.mark.slow
+def test_ENV45_notebooks_unchanged_and_contents_readonly(server):
+    bundle = Path(server["root"])
+    notebooks = sorted((bundle / "notebooks").rglob("*.ipynb"))
+    assert len(notebooks) == 24
+    before = {p.relative_to(bundle).as_posix(): _sha256(p) for p in notebooks}
+
+    # PUT содержимого (перезапись существующего .ipynb) — отказ (read-only, pre_save_hook).
+    target = next(p for p in notebooks if "l06" in p.parts)
+    rel = target.relative_to(bundle).as_posix()
+    nb = {"cells": [], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}
+    status, _ = _http(server["url"], "api/contents/" + rel, server["token"], method="PUT",
+                      body={"type": "notebook", "format": "json", "content": nb})
+    assert status >= 400, status
+
+    after = {p.relative_to(bundle).as_posix(): _sha256(p) for p in sorted((bundle / "notebooks").rglob("*.ipynb"))}
+    assert before == after
+
+
+# --------------------------------------------------------------------- ENV-46
+
+def _non_loopback_ip():
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = info[4][0]
+            if not ip.startswith("127."):
+                return ip
+    except OSError:
+        pass
+    return None
+
+
+@pytest.mark.slow
+def test_ENV46_loopback_only(server):
+    # server.json: ip = 127.0.0.1 (конфиг A).
+    srv_json = json.loads((Path(server["root"]) / "server.json").read_text(encoding="utf-8"))
+    assert srv_json["ip"] == "127.0.0.1"
+
+    # Привязка не на 0.0.0.0: 127.0.0.2 (тот же loopback, но не адрес привязки) — refused.
+    with pytest.raises(ConnectionRefusedError):
+        socket.create_connection(("127.0.0.2", server["port"]), timeout=2)
+
+    ext = _non_loopback_ip()
+    if ext:
+        with pytest.raises(OSError):
+            socket.create_connection((ext, server["port"]), timeout=2)
+
+    # Конфиг с иным ip → serve.py rc != 0.
+    r = subprocess.run(
+        [sys.executable, str(ROOT / "env" / "serve.py"), "--ip", "0.0.0.0",
+         "--root", server["root"], "--no-browser", "--no-static"],
+        cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8",
+    )
+    assert r.returncode != 0
+
+
+# --------------------------------------------------------------------- ENV-49 (input)
+
+@pytest.mark.slow
+def test_ENV49_input_empty_reply(server):
+    kernel_id = _create_kernel(server)
+    c = KernelClient(server, kernel_id)
+    outputs, reply = c.execute("x = input()\nprint('got:', repr(x))")
+    statuses = [m["content"].get("execution_state") for m in outputs if m.get("msg_type") == "status"]
+    assert "idle" in statuses, statuses
+    assert reply["content"]["status"] == "ok"
+    streams = [m for m in outputs if m.get("msg_type") == "stream"]
+    assert any(m["content"].get("text") == "got: ''\n" for m in streams), streams
+    c.close()
+
+
+# --------------------------------------------------------------------- ENV-50
+
+@pytest.mark.slow
+def test_ENV50_interrupt_and_next_cell(server):
+    kernel_id = _create_kernel(server)
+    c = KernelClient(server, kernel_id)
+    c.send_execute("while True: pass")
+    time.sleep(3)
+    t0 = time.monotonic()
+    c.send("control", "interrupt_request", {})
+    outputs, reply = c.recv_reply(timeout=30)
+    elapsed = time.monotonic() - t0
+    assert elapsed <= 5, elapsed
+    errors = [m for m in outputs if m.get("msg_type") == "error"]
+    assert errors and errors[0]["content"].get("ename") == "KeyboardInterrupt", errors
+
+    outputs2, reply2 = c.execute("print('after')")
+    streams = [m for m in outputs2 if m.get("msg_type") == "stream"]
+    assert any(m["content"].get("text") == "after\n" for m in streams), streams
+    assert reply2["content"]["status"] == "ok"
+    c.close()
+
+
+# --------------------------------------------------------------------- ENV-52
+
+@pytest.mark.slow
+def test_ENV52_restart_clears_state(server):
+    kernel_id = _create_kernel(server)
+    c = KernelClient(server, kernel_id)
+    c.execute("x = 1")
+
+    # restart ядра → состояние очищено
+    status, body = _http(server["url"], f"api/kernels/{kernel_id}/restart", server["token"], method="POST")
+    assert status == 200, (status, body)
+
+    c.close()
+    time.sleep(2)  # ядро перезапускается
+    c.connect()
+    outputs, reply = c.execute("print(x)")
+    errors = [m for m in outputs if m.get("msg_type") == "error"]
+    assert errors and errors[0]["content"].get("ename") == "NameError", errors
+    c.close()

@@ -1,13 +1,63 @@
-// Окно аудитории (specs/ENV-01.md §F): полноэкранный слайд, без меню; fragment по шагу; состояние — из канала.
+// Окно аудитории (specs/ENV-01.md §F + ENV-02 §B/C): полноэкранный слайд, без меню; fragment по шагу;
+// состояние — из канала. Единый исполнитель — ведущий; аудитория подключается к тому же kernel.id и
+// рендерит только iopub-сообщения с parent_header.session == state.kernel.session.
 
-import { renderSlideCells, watchScheme } from './render.js';
+import { renderSlideCells, watchScheme, outputsFromIopub } from './render.js';
 import { state, subscribe, sayHello, restore } from './store.js';
+import { Kernel } from './kernel.js';
 
 const cache = {};
+
+let server = null;
+let kernel = null;
+let kernelId = null;
+let liveOutputs = {}; // { "<i>": [выводы iopub ведущего] } — локальная память аудитории
 
 async function dataFor(slug) {
   if (!cache[slug]) cache[slug] = (await (await fetch('data/' + slug + '.json')).json());
   return cache[slug];
+}
+
+async function serverFor() {
+  if (server) return server;
+  const res = await fetch('server.json');
+  if (!res.ok) throw new Error('server.json не найден — запустите python env/serve.py');
+  server = await res.json();
+  return server;
+}
+
+function runningCell() {
+  const q = state.queue || {};
+  for (const key of Object.keys(q)) {
+    if (q[key].status === 'running') return parseInt(key, 10);
+  }
+  return null;
+}
+
+async function connectKernel() {
+  const k = state.kernel;
+  if (!k || !k.id) return;
+  if (kernel && kernelId === k.id) return;
+  const srv = await serverFor();
+  kernel = new Kernel(srv);
+  kernel.onIopub = (msg) => {
+    // Рендерим только вывод исполнения ведущего (его сессия).
+    if (msg.parent_header && k.session && msg.parent_header.session !== k.session) return;
+    if (msg.msg_type === 'status' || msg.msg_type === 'execute_input') return;
+    const ci = runningCell();
+    if (ci === null) return;
+    if (msg.msg_type === 'clear_output') { liveOutputs[ci] = []; render(); return; }
+    if (msg.msg_type === 'stream' || msg.msg_type === 'display_data'
+        || msg.msg_type === 'execute_result' || msg.msg_type === 'error') {
+      if (!liveOutputs[ci]) liveOutputs[ci] = [];
+      liveOutputs[ci].push(...outputsFromIopub([msg]));
+      render();
+    }
+  };
+  try {
+    await kernel.connect(k.id);
+    kernelId = k.id;
+  } catch (e) { /* ядро ещё не поднялось — подключимся при следующем изменении state */ }
 }
 
 let renderSeq = 0;
@@ -21,11 +71,14 @@ async function render() {
   const box = document.getElementById('slide');
   box.className = 'slide';
   // ENV-06 H: аудитория применяет state.reveal и сама ничего не переключает.
-  renderSlideCells(box, data, slide, state.fragment, state.reveal || {}, null);
+  renderSlideCells(box, data, slide, state.fragment, state.reveal || {}, null, {
+    runStates: state.queue || {},
+    liveOutputs,
+  });
 }
 
 restore();
-subscribe(() => { render(); });
+subscribe(() => { connectKernel(); render(); });
 sayHello();
 watchScheme(() => { render(); });
 render();

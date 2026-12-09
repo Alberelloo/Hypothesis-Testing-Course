@@ -1,15 +1,24 @@
-// Окно ведущего (specs/ENV-01.md §F + ENV-06 B/H): текущий слайд, следующий, заметки,
-// таймер, N/M, иерархическое оглавление, «Аудитория». Раскрытия синхронизируются через state.reveal.
+// Окно ведущего (specs/ENV-01.md §F + ENV-06 B/H + ENV-02 C): текущий слайд, следующий, заметки,
+// таймер, N/M, иерархическое оглавление, «Аудитория», запуск кода (▶/■/↺/⟳). Раскрытия синхронизируются
+// через state.reveal; ядро одно на занятие (state.kernel), очередь исполнения — state.queue.
 
-import { renderSlideCells, renderCellList, renderMarkdown, renderMarkdownInline, firstTitleCell, watchScheme } from './render.js';
+import { renderSlideCells, renderCellList, renderMarkdown, renderMarkdownInline, firstTitleCell, watchScheme, outputsFromIopub } from './render.js';
 import { loadNotes } from './notes.js';
 import { state, setState, restore } from './store.js';
+import { Kernel } from './kernel.js';
 
 const DEFAULT_TIMER = 90 * 60; // 90:00 — настройка ведущего, к часам курса отношения не имеет.
 const TOC_KEY = 'lectorium.toc.v1';
+const CELL_LIMITS = [60, 300, 900, 0]; // 0 = ∞ (ENV-02 E: лимит на ячейку)
 
 const cache = {};
 const noteCache = {};
+
+let server = null;       // {ip, port, token} из server.json
+let kernel = null;       // Kernel
+let liveOutputs = {};    // { "<i>": [выводы iopub] } — память ведущего, не пишется в .ipynb
+let runLock = false;     // очередь последовательная (state.queue)
+let cellLimitMs = 300 * 1000;
 
 async function dataFor(slug) {
   if (!cache[slug]) cache[slug] = (await (await fetch('data/' + slug + '.json')).json());
@@ -19,6 +28,14 @@ async function dataFor(slug) {
 async function notesFor(slug) {
   if (!noteCache[slug]) noteCache[slug] = await loadNotes(slug);
   return noteCache[slug];
+}
+
+async function serverFor() {
+  if (server) return server;
+  const res = await fetch('server.json');
+  if (!res.ok) throw new Error('server.json не найден — запустите python env/serve.py');
+  server = await res.json();
+  return server;
 }
 
 let data = null;
@@ -40,6 +57,121 @@ function headingOf(source) {
   const m = /^\s{0,3}(#{1,6})\s+(.+?)\s*$/.exec(first);
   if (!m) return null;
   return { text: m[2].replace(/#+\s*$/, '').trim(), level: m[1].length };
+}
+
+// ---- ядро и очередь исполнения ----
+
+function nowTime() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+function setQueue(i, patch) {
+  const q = Object.assign({}, state.queue || {});
+  q[i] = Object.assign({ i, status: 'idle', n: null, at: null }, q[i] || {}, patch);
+  setState({ queue: q });
+}
+
+function cellCode(cell) {
+  return (state.edits && state.edits[cell.i] !== undefined) ? state.edits[cell.i] : cell.source;
+}
+
+async function ensureKernel(s) {
+  if (kernel && state.kernel && state.kernel.lesson === s && state.kernel.id) return;
+  const srv = await serverFor();
+  kernel = new Kernel(srv);
+  kernel.onStatus = () => {};
+  const info = await kernel.start(s);
+  setState({ kernel: { id: info.id, session: info.session, lesson: s } });
+}
+
+function setKernelStatus(html) {
+  const el = document.getElementById('kernel-status');
+  if (el) el.innerHTML = html;
+}
+
+async function runCell(i) {
+  const cell = data.cells[i];
+  if (!cell || cell.type !== 'code') return;
+  if (cell.exec_blocked) return; // ENV-02 E: %pip/!pip/%conda не исполняются
+  if (runLock) return;
+  await ensureKernel(slug());
+  runLock = true;
+  liveOutputs[i] = [];
+  setKernelStatus('● занято');
+  setQueue(i, { status: 'running', n: null, at: null });
+  render();
+  try {
+    const code = cellCode(cell);
+    let timedOut = false;
+    const timer = cellLimitMs > 0 ? setTimeout(() => { timedOut = true; kernel.interrupt(); }, cellLimitMs) : null;
+    let res;
+    try {
+      res = await kernel.execute(code);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    let outputs = outputsFromIopub(res.outputs);
+    if (timedOut) {
+      outputs.push({ output_type: 'error', ename: 'Timeout',
+        evalue: 'Превышен лимит ' + Math.round(cellLimitMs / 1000) + ' с — исполнение прервано', traceback: [] });
+    }
+    liveOutputs[i] = outputs;
+    const isError = timedOut || res.outputs.some((m) => m.msg_type === 'error');
+    const n = res.reply && res.reply.content ? res.reply.content.execution_count : null;
+    setQueue(i, { status: isError ? 'error' : 'done', n, at: nowTime() });
+  } catch (e) {
+    liveOutputs[i] = [{ output_type: 'error', ename: 'Error',
+      evalue: String((e && e.message) || e), traceback: [] }];
+    setQueue(i, { status: 'error', n: null, at: nowTime() });
+  } finally {
+    runLock = false;
+    setKernelStatus('○ idle');
+    render();
+  }
+}
+
+async function runIndices(indices) {
+  for (const i of indices) await runCell(i);
+}
+
+function runSlide() {
+  const sl = currentSlide();
+  if (!sl) return;
+  const idx = [];
+  for (const i of sl.cells) {
+    const c = data.cells[i];
+    if (c && c.type === 'code' && c.run !== 'manual') idx.push(i);
+  }
+  runIndices(idx);
+}
+
+function runAll() {
+  const idx = [];
+  for (let i = 0; i < data.cells.length; i += 1) {
+    const c = data.cells[i];
+    if (c && c.type === 'code' && (c.role === 'content' || c.role === 'fragment') && c.run !== 'manual') idx.push(i);
+  }
+  runIndices(idx);
+}
+
+function interruptKernel() {
+  if (kernel) kernel.interrupt();
+}
+
+async function restartKernel() {
+  if (!kernel) return;
+  try { await kernel.restart(); } catch (e) { /* ядро могло не быть создано */ }
+  liveOutputs = {};
+  setState({ queue: {} });
+  setKernelStatus('○ idle');
+  render();
+}
+
+function onEdit(i, value) {
+  const edits = Object.assign({}, state.edits || {});
+  edits[i] = value;
+  setState({ edits });
 }
 
 // ---- навигация ----
@@ -220,7 +352,16 @@ function render() {
   const sl = currentSlide();
   if (sl && stage) {
     stage.textContent = '';
-    renderSlideCells(stage, data, sl, state.fragment, state.reveal || {}, onReveal);
+    renderSlideCells(stage, data, sl, state.fragment, state.reveal || {}, onReveal, {
+      runControls: true,
+      editable: true,
+      edits: state.edits || {},
+      onEdit,
+      runStates: state.queue || {},
+      liveOutputs,
+      onRun: runCell,
+      onRestart: restartKernel,
+    });
   }
   const nx = nextSlide();
   if (nextBox) {
@@ -263,9 +404,27 @@ async function boot() {
   document.getElementById('btn-toc').addEventListener('click', toggleToc);
   document.getElementById('btn-timer').addEventListener('click', toggleTimer);
   document.getElementById('btn-reset').addEventListener('click', resetTimer);
+  const runSlideBtn = document.getElementById('btn-run-slide');
+  const runAllBtn = document.getElementById('btn-run-all');
+  const interruptBtn = document.getElementById('btn-interrupt');
+  const restartBtn = document.getElementById('btn-restart');
+  const limitSel = document.getElementById('sel-limit');
+  if (runSlideBtn) runSlideBtn.addEventListener('click', runSlide);
+  if (runAllBtn) runAllBtn.addEventListener('click', runAll);
+  if (interruptBtn) interruptBtn.addEventListener('click', interruptKernel);
+  if (restartBtn) restartBtn.addEventListener('click', restartKernel);
+  if (limitSel) {
+    limitSel.addEventListener('change', () => {
+      cellLimitMs = parseInt(limitSel.value, 10) * 1000;
+    });
+  }
   window.addEventListener('hashchange', () => {
     const s = slug();
-    if (state.lesson !== s) { setState({ lesson: s, slide: 0, fragment: 0, reveal: {} }); }
+    if (state.lesson !== s) {
+      liveOutputs = {};
+      if (kernel) { try { kernel.close(); } catch (e) {} kernel = null; }
+      setState({ lesson: s, slide: 0, fragment: 0, reveal: {}, queue: {}, edits: {} });
+    }
     loadLesson(s);
   });
   watchScheme(() => { render(); });
@@ -284,6 +443,7 @@ function onKey(ev) {
     if (ev.shiftKey) resetTimer(); else toggleTimer();
   }
   else if (k === 'n' || k === 'N') { ev.preventDefault(); toggleNotes(); }
+  else if (k === 'r' || k === 'R') { ev.preventDefault(); runSlide(); }
 }
 
 boot();

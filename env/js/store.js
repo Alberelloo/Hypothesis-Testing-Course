@@ -1,11 +1,20 @@
-// Состояние {lesson, slide, fragment} и синхронизация двух окон без сервера (specs/ENV-01.md §F).
-// Ведущий — единственный, кто меняет состояние. Канал: BroadcastChannel('lectorium.v1'),
-// резерв — событие storage ключа localStorage['lectorium.state.v1'].
+// Состояние {lesson, slide, fragment, reveal, kernel, queue, edits} и синхронизация двух окон
+// без сервера (specs/ENV-01.md §F + ENV-02 §B/C). Ведущий — единственный, кто меняет состояние.
+// Канал: BroadcastChannel('lectorium.v1'), резерв — событие storage ключа
+// localStorage['lectorium.state.v1'].
+//
+// ENV-51: ключи ядра описаны здесь —
+//   kernel: {id, session, lesson} — идентификатор ядра Jupyter и сессия ведущего (исполнителя);
+//           аудитория подключается к тому же kernel.id и фильтрует iopub по session.
+//   queue:  [{i, status, n}] — очередь исполнения: i — индекс ячейки, status ∈
+//           idle|running|done|error|blocked, n — execution_count.
+//   edits:  {"<i>": "<source>"} — правки параметров видимых ячеек ведущего; живут в памяти
+//           (и в канале), в `.ipynb` не пишутся.
 
 const CHANNEL_NAME = 'lectorium.v1';
 const KEY = 'lectorium.state.v1';
 
-export const state = { lesson: null, slide: 0, fragment: 0, reveal: {} };
+export const state = { lesson: null, slide: 0, fragment: 0, reveal: {}, kernel: null, queue: [], edits: {} };
 
 let channel = null;
 try { channel = new BroadcastChannel(CHANNEL_NAME); } catch (e) { channel = null; }

@@ -384,7 +384,8 @@ def test_ENV01B_source_outputs_verbatim(built_site):
 # ---------------------------------------------------------------- ENV-01-C
 
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-       "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'")
+       "img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ws://127.0.0.1:* http://127.0.0.1:*; "
+       "object-src 'none'; base-uri 'none'")
 
 
 def test_ENV01C_scaffold(built_site):
@@ -444,10 +445,15 @@ ALLOWED_RX = [
     r"^site/build_site\.py$",
     r"^env/",
     r"^tests/test_ENV01\.py$",
+    r"^tests/test_ENV02\.py$",
+    r"^tests/requirements-tests\.txt$",
     r"^reports/.*ENV-01.*\.md$",
+    r"^reports/.*ENV-02.*\.md$",
     r"^reports/.*ENV-05.*\.md$",
     r"^reports/cycles/ENV-01-.*\.json$",
+    r"^reports/cycles/ENV-02-.*\.json$",
     r"^specs/ENV-01\.md$",
+    r"^specs/ENV-02\.md$",
     r"^specs/ENV-06\.md$",
     r"^tests/test_ENV06\.py$",
     r"^reports/.*ENV-06.*\.md$",
@@ -460,6 +466,7 @@ ALLOWED_RX = [
     r"^docs/decisions/0034-.*\.md$",
     r"^docs/decisions/0035-.*\.md$",
     r"^docs/decisions/0036-.*\.md$",
+    r"^docs/decisions/0037-.*\.md$",
     r"^docs/design/product-architecture\.md$",
 ]
 
