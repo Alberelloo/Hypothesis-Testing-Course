@@ -1,4 +1,4 @@
-// Главная страница «Лектория» (ENV-07 → ENV-11): модули M1–M7 в порядке прохождения,
+// Главная страница «Лектория» (ENV-07 → ENV-11, ENV-12): семь модулей в порядке прохождения,
 // внутри модуля — явные шаги 1, 2, 3…; занятие — строка без «рамки-карточки»:
 // шаг, название, тип·номер·часы, одна строка описания и действия «Читать»/«Вести».
 // Источник порядка — manifest.blocks (собирается env/build.py из PLAN.md §«Порядок прохождения»).
@@ -12,11 +12,17 @@ function fmtHours(h) {
 }
 
 function lessonNumber(l) {
-  return l.kind === 'theory' ? String(l.number).padStart(2, '0') : 'П' + l.number;
+  // Номер практики — обычная цифра («Практика 1»), а не код «П1» (ENV-12).
+  return l.kind === 'theory' ? String(l.number).padStart(2, '0') : String(l.number);
 }
 
 function kindLabel(l) {
   return l.kind === 'theory' ? 'Лекция' : 'Практика';
+}
+
+function moduleNumber(id) {
+  // «M1» → «1»: подпись «Модуль 1 · Название» без сырого кода блока.
+  return String(id).replace(/^M/i, '');
 }
 
 function metaLine(l) {
@@ -51,7 +57,7 @@ async function main() {
     if (!block.id) continue;
     const a = document.createElement('a');
     a.href = '#' + block.id.toLowerCase();
-    a.textContent = block.id;
+    a.textContent = block.short || block.title || '';
     nav.appendChild(a);
   }
   root.appendChild(nav);
@@ -64,11 +70,7 @@ async function main() {
     if (block.title) {
       const h2 = document.createElement('h2');
       h2.className = 'module-title';
-      const code = document.createElement('span');
-      code.className = 'module-code';
-      code.textContent = block.id || '';
-      h2.appendChild(code);
-      h2.appendChild(document.createTextNode(block.title));
+      h2.textContent = 'Модуль ' + moduleNumber(block.id) + ' · ' + block.title;
       section.appendChild(h2);
     }
 

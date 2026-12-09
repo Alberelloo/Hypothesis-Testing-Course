@@ -542,6 +542,19 @@ def _token_slug(token):
     return 'l' + token  # «01» → «l01» (slug лекции с ведущим нулём, как в build_site.py)
 
 
+# ENV-12: короткие человекочитаемые подписи модулей для чипов навигации главной.
+# Ключи — технические id блоков (M1…M7 в PLAN.md); значения — имена без кода.
+MODULE_SHORT = {
+    'M1': 'Основы вывода',
+    'M2': 'Ошибки и мощность',
+    'M3': 'Метрики и доверие',
+    'M4': 'Последовательные дизайны',
+    'M5': 'Единицы рандомизации',
+    'M6': 'Байес и бандиты',
+    'M7': 'Культура экспериментов',
+}
+
+
 def _parse_blocks(plan_path):
     """Модули M1–M7 из раздела «Порядок прохождения» PLAN.md.
 
@@ -554,7 +567,13 @@ def _parse_blocks(plan_path):
     for line in plan_path.read_text(encoding='utf-8').replace('\r\n', '\n').split('\n'):
         m = re.match(r'^###\s+(M\d+)\s*·\s*(.+?)\s*$', line)
         if m:
-            cur = {'id': m.group(1), 'title': m.group(2).strip(), 'slugs': []}
+            mid = m.group(1)
+            cur = {
+                'id': mid,
+                'title': m.group(2).strip(),
+                'short': MODULE_SHORT.get(mid, m.group(2).strip()),
+                'slugs': [],
+            }
             blocks.append(cur)
             continue
         if cur is None or '→' not in line:

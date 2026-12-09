@@ -130,3 +130,34 @@ def test_ENV57_active_item_uses_thin_left_bar_not_outline(built_site):
     assert "border-left-color" in body, "активный пункт подсвечивается полосой слева"
     assert "outline" not in body, "нет широкой обводки на всю ширину"
     assert "box-shadow" not in body, "старая широкая полоса (inset box-shadow) убрана"
+
+
+# ---------------------------------------------------------------- ENV-59 (понятные подписи, без кодов M/П)
+
+def test_ENV59_no_module_or_practice_code_captions(built_site):
+    """ENV-59: в отрендеренной главной нет подписей-аббревиатур вида ``\\bM\\d\\b`` / ``\\bП\\d\\b``.
+
+    Главную строит index.js из manifest.blocks. Подписи больше не берут сырой код:
+    чип навигации — короткое имя модуля (block.short), заголовок блока — «Модуль N · Название»,
+    номер практики — обычная цифра («Практика 1»). Технический id блока остаётся только якорем.
+    """
+    manifest = _manifest(built_site)
+    js = _src("env", "js", "index.js")
+
+    # Сырой код блока больше не печатается подписью (ни чипом, ни заголовком модуля).
+    assert "textContent = block.id" not in js, "чип навигации не должен печатать block.id"
+    assert "code.textContent = block.id" not in js, "заголовок модуля не должен печатать block.id"
+    assert "'Модуль ' + moduleNumber" in js, "заголовок блока — «Модуль N · Название»"
+    assert "block.short" in js, "чип навигации берёт короткое имя модуля"
+
+    # Номер практики — обычная цифра, тип — словом («Практика 1», не «Практика П1»).
+    assert "П' + l.number" not in js, "номер практики больше не «П» + число"
+    assert "'Практика'" in js, "тип практики печатается словом"
+    assert "padStart(2, '0')" in js, "номер лекции остаётся «01…17»"
+
+    # Подписи модулей (короткое имя чипа и название заголовка) не содержат кодов M\\d / П\\d.
+    for b in manifest["blocks"]:
+        assert re.search(r"\bM\d\b", b["short"]) is None, (b["id"], "short", b["short"])
+        assert re.search(r"\bП\d\b", b["short"]) is None, (b["id"], "short", b["short"])
+        assert re.search(r"\bM\d\b", b["title"]) is None, (b["id"], "title", b["title"])
+        assert re.search(r"\bП\d\b", b["title"]) is None, (b["id"], "title", b["title"])

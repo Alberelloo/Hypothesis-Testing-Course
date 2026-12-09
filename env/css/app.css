@@ -436,7 +436,6 @@ body.toc-hidden .read.with-toc {
 
 .module { margin: 0 0 2.6rem; scroll-margin-top: 1rem; }
 .module-title { font-size: 1.5rem; letter-spacing: -0.015em; margin: 0 0 0.5rem; }
-.module-code { color: var(--accent); font-variant-numeric: tabular-nums; margin-right: 0.5rem; }
 
 .lesson-list { list-style: none; padding: 0; margin: 0; }
 .lesson-row {
