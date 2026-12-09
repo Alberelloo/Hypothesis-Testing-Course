@@ -294,14 +294,26 @@ iframe.html-output {
   z-index: 30;
   transition: transform 0.2s ease;
 }
-.toc-sidebar a { display: block; padding: 0.22em 0.4em; border-radius: 6px; color: var(--text); overflow-wrap: anywhere; }
+.toc-sidebar a {
+  display: block;
+  padding: 0.26em 0.55em 0.26em 0.5rem;
+  border-left: 2px solid transparent;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
 .toc-sidebar a:hover { background: var(--accent-soft); color: var(--accent); }
-.toc-sidebar a.current { background: var(--accent-soft); color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
-.toc-num { color: var(--muted); }
-.toc-l0 { padding-left: 0.4rem; font-size: 0.95em; font-weight: 700; }
-.toc-l1 { padding-left: 1.3rem; font-size: 0.90em; }
-.toc-l2 { padding-left: 2.2rem; font-size: 0.86em; }
-.toc-l3 { padding-left: 3.1rem; font-size: 0.82em; color: var(--muted); }
+.toc-sidebar a.current {
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+/* ENV-11: вложенность — три признака сразу: отступ + размер + вес/цвет. */
+.toc-sidebar .toc-l0 { padding-left: 0.5rem;  font-size: 0.98em; font-weight: 700; color: var(--text); }
+.toc-sidebar .toc-l1 { padding-left: 1.15rem; font-size: 0.90em; font-weight: 600; color: var(--text); }
+.toc-sidebar .toc-l2 { padding-left: 2.05rem; font-size: 0.84em; font-weight: 500; color: var(--muted); }
+.toc-sidebar .toc-l3 { padding-left: 2.95rem; font-size: 0.79em; font-weight: 400; color: var(--muted); }
 
 body.toc-hidden .toc-sidebar { transform: translateX(-100%); }
 .presenter.with-toc { margin-left: 17rem; }
@@ -341,37 +353,53 @@ body.toc-hidden .read.with-toc {
 }
 .toc-toggle:hover { background: var(--accent-soft); color: var(--accent); }
 
-/* ---- главная страница (индекс, ENV-07) ---- */
-.toc-page { max-width: 60rem; margin: 0 auto; padding: 2.5rem 1.25rem 6rem; }
-.toc-page h1 { font-size: 2rem; }
-.toc-page .block-title {
-  font-size: 1.35rem;
-  margin-top: 2.2em;
-  padding-bottom: 0.3em;
-  border-bottom: 1px solid var(--border);
-}
-.lesson-list { list-style: none; padding: 0; margin: 0.8em 0 0; }
-.lesson-card {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.7em 0.9em;
-  margin: 0.6em 0;
-  background: var(--panel);
-}
-.lesson-card .lesson-head { display: flex; align-items: baseline; gap: 0.6em; flex-wrap: wrap; }
-.lesson-card .num { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
-.lesson-card .title { font-weight: 600; }
-.lesson-card .meta { color: var(--muted); font-size: 0.85em; }
-.lesson-card .about { color: var(--muted); font-size: 0.95em; margin-top: 0.35em; }
-.lesson-card .links { margin-top: 0.5em; display: flex; gap: 0.6em; }
-.lesson-card .links a {
+/* ---- главная страница (индекс, ENV-11: минимализм, порядок шагами) ---- */
+.toc-page { max-width: 62rem; margin: 0 auto; padding: 2.5rem 1.25rem 6rem; }
+.toc-page h1 { font-size: 2.25rem; letter-spacing: -0.02em; margin-bottom: 0.15em; }
+.lede { color: var(--muted); font-size: 1.02rem; margin: 0 0 1.5em; }
+
+.module-nav { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 2.4em; }
+.module-nav a {
   padding: 0.3em 0.8em;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-soft);
-  color: var(--accent);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
 }
-.lesson-card .links a:hover { background: var(--accent-soft); }
+.module-nav a:hover { color: var(--accent); border-color: var(--accent); }
+
+.module { margin: 0 0 2.6rem; scroll-margin-top: 1rem; }
+.module-title { font-size: 1.5rem; letter-spacing: -0.015em; margin: 0 0 0.5rem; }
+.module-code { color: var(--accent); font-variant-numeric: tabular-nums; margin-right: 0.5rem; }
+
+.lesson-list { list-style: none; padding: 0; margin: 0; }
+.lesson-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.05rem 0.25rem;
+}
+.lesson-row + .lesson-row { border-top: 1px solid var(--border); }
+.lesson-step {
+  flex: 0 0 auto;
+  min-width: 1.6rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--accent);
+  padding-top: 0.1rem;
+}
+.lesson-main { flex: 1 1 auto; min-width: 0; }
+.lesson-title { font-weight: 600; font-size: 1.08rem; line-height: 1.3; }
+.lesson-meta { color: var(--muted); font-size: 0.82em; margin-top: 0.1em; }
+.lesson-about { color: var(--muted); font-size: 0.94em; margin-top: 0.25em; line-height: 1.45; max-width: 46rem; }
+.lesson-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 0.9rem; padding-top: 0.3rem; }
+.lesson-action { font-size: 0.92em; white-space: nowrap; }
+.lesson-action-read { color: var(--accent); font-weight: 600; }
+.lesson-action-read:hover { text-decoration: underline; }
+.lesson-action-present { color: var(--muted); }
+.lesson-action-present:hover { color: var(--accent); }
 
 /* ---- ENV-02: панель запуска кода, пометки «исполнено сейчас», правка параметров ---- */
 

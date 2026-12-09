@@ -452,13 +452,35 @@ def _lesson_hours(readme_text):
     return float(m.group(1)) if m else None
 
 
+# ENV-11: описание занятия на главной — одно предложение, не длиннее ABOUT_LIMIT символов.
+ABOUT_LIMIT = 120
+
+
+def _first_sentence(text, limit=ABOUT_LIMIT):
+    """Первое предложение `text`, обрезанное до `limit` по границе предложения или слова.
+
+    Обрезка идёт только по границе (точка/восклицание/вопрос/многоточие или пробел), чтобы
+    не рвать слово посреди и не оставлять «…» внутри слова.
+    """
+    text = re.sub(r'\s+', ' ', text).strip()
+    if not text:
+        return ''
+    m = re.search(r'[.!?…](?:\s|$)', text)
+    first = text[:m.end()].rstrip() if m else text
+    if len(first) <= limit:
+        return first
+    head = text[:limit]
+    cut = head.rfind(' ')
+    return (head[:cut] if cut > 0 else head).rstrip()
+
+
 def _lesson_about(readme_text):
-    """Первая содержательная строка README: без заголовка, паспорта и заголовков секций («о чём»)."""
+    """Первое предложение «о чём» из README (без заголовка, паспорта и заголовков секций), ≤ ABOUT_LIMIT."""
     for line in readme_text.split('\n'):
         s = line.strip()
         if not s or s.startswith('#') or s.startswith('> **Курс:**'):
             continue
-        return s
+        return _first_sentence(s)
     return ''
 
 

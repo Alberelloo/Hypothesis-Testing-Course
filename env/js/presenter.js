@@ -309,10 +309,8 @@ function renderToc() {
     const a = document.createElement('a');
     a.href = '#';
     a.className = 'toc-l' + depth;
-    const num = document.createElement('span');
-    num.className = 'toc-num';
-    num.textContent = (n + 1) + '. ';
-    a.appendChild(num);
+    // ENV-11: без префикса-номера слайда — заголовок уже несёт собственную нумерацию
+    // («1.1. …»); слайд без заголовка называется «Слайд N» ещё на этапе сборки (env/build.py).
     renderMarkdownInline(a, s.title || '');
     if (n === state.slide) {
       a.classList.add('current');

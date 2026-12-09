@@ -1,6 +1,7 @@
-// Главная страница «Лектория» (ENV-07): занятия по блокам и в порядке прохождения.
-// Блоки и их состав берутся из manifest.json (blocks — модули M1–M7 из PLAN.md);
-// у занятия — номер, название, тип, часы, подпись «о чём» и ссылки «Читать»/«Вести».
+// Главная страница «Лектория» (ENV-07 → ENV-11): модули M1–M7 в порядке прохождения,
+// внутри модуля — явные шаги 1, 2, 3…; занятие — строка без «рамки-карточки»:
+// шаг, название, тип·номер·часы, одна строка описания и действия «Читать»/«Вести».
+// Источник порядка — manifest.blocks (собирается env/build.py из PLAN.md §«Порядок прохождения»).
 
 import { renderMarkdownInline } from './render.js';
 
@@ -14,7 +15,11 @@ function lessonNumber(l) {
 }
 
 function kindLabel(l) {
-  return l.kind === 'theory' ? 'лекция' : 'практика';
+  return l.kind === 'theory' ? 'Лекция' : 'Практика';
+}
+
+function metaLine(l) {
+  return kindLabel(l) + ' ' + lessonNumber(l) + ' · ' + fmtHours(l.hours);
 }
 
 async function main() {
@@ -27,69 +32,99 @@ async function main() {
   h1.textContent = manifest.product || 'Лекторий';
   root.appendChild(h1);
 
+  const lede = document.createElement('p');
+  lede.className = 'lede';
+  lede.textContent = 'Дизайн и анализ экспериментов — маршрут из модулей, по порядку прохождения.';
+  root.appendChild(lede);
+
   const blocks = (manifest.blocks && manifest.blocks.length)
     ? manifest.blocks
     : [{ id: null, title: '', slugs: (manifest.lessons || []).map((l) => l.slug) }];
 
+  // Якорная навигация по модулям.
+  const nav = document.createElement('nav');
+  nav.className = 'module-nav';
+  nav.setAttribute('aria-label', 'Модули');
   for (const block of blocks) {
+    if (!block.id) continue;
+    const a = document.createElement('a');
+    a.href = '#' + block.id.toLowerCase();
+    a.textContent = block.id;
+    nav.appendChild(a);
+  }
+  root.appendChild(nav);
+
+  for (const block of blocks) {
+    const section = document.createElement('section');
+    section.className = 'module';
+    if (block.id) section.id = block.id.toLowerCase();
+
     if (block.title) {
       const h2 = document.createElement('h2');
-      h2.className = 'block-title';
-      h2.textContent = block.title;
-      root.appendChild(h2);
+      h2.className = 'module-title';
+      const code = document.createElement('span');
+      code.className = 'module-code';
+      code.textContent = block.id || '';
+      h2.appendChild(code);
+      h2.appendChild(document.createTextNode(block.title));
+      section.appendChild(h2);
     }
 
     const list = document.createElement('ol');
     list.className = 'lesson-list';
-    for (const slug of block.slugs || []) {
+    (block.slugs || []).forEach((slug, idx) => {
       const l = bySlug[slug];
-      if (!l) continue;
+      if (!l) return;
 
       const item = document.createElement('li');
-      item.className = 'lesson-card';
+      item.className = 'lesson-row';
 
-      const head = document.createElement('div');
-      head.className = 'lesson-head';
+      const step = document.createElement('span');
+      step.className = 'lesson-step';
+      step.textContent = String(idx + 1);
+      step.setAttribute('aria-hidden', 'true');
 
-      const num = document.createElement('span');
-      num.className = 'num';
-      num.textContent = lessonNumber(l);
+      const main = document.createElement('div');
+      main.className = 'lesson-main';
 
-      const title = document.createElement('span');
-      title.className = 'title';
+      const title = document.createElement('div');
+      title.className = 'lesson-title';
       title.textContent = l.title;
 
-      const meta = document.createElement('span');
-      meta.className = 'meta';
-      meta.textContent = kindLabel(l) + ' · ' + fmtHours(l.hours);
+      const meta = document.createElement('div');
+      meta.className = 'lesson-meta';
+      meta.textContent = metaLine(l);
 
-      head.appendChild(num);
-      head.appendChild(title);
-      head.appendChild(meta);
-      item.appendChild(head);
+      main.appendChild(title);
+      main.appendChild(meta);
 
       if (l.about) {
         const about = document.createElement('div');
-        about.className = 'about';
+        about.className = 'lesson-about';
         renderMarkdownInline(about, l.about);
-        item.appendChild(about);
+        main.appendChild(about);
       }
 
-      const links = document.createElement('div');
-      links.className = 'links';
+      const actions = document.createElement('div');
+      actions.className = 'lesson-actions';
       const read = document.createElement('a');
+      read.className = 'lesson-action lesson-action-read';
       read.href = 'read.html#' + l.slug;
       read.textContent = 'Читать';
       const present = document.createElement('a');
+      present.className = 'lesson-action lesson-action-present';
       present.href = 'presenter.html#' + l.slug;
       present.textContent = 'Вести';
-      links.appendChild(read);
-      links.appendChild(present);
-      item.appendChild(links);
+      actions.appendChild(read);
+      actions.appendChild(present);
 
+      item.appendChild(step);
+      item.appendChild(main);
+      item.appendChild(actions);
       list.appendChild(item);
-    }
-    root.appendChild(list);
+    });
+    section.appendChild(list);
+    root.appendChild(section);
   }
 }
 
