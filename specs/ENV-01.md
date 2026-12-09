@@ -168,7 +168,10 @@ path.read_text(encoding='utf-8'))`; `env/build.py` загружается `impor
 - **ENV-01-A** (структурный, офлайн-статика — часть ENV-9 бэклога): по всем `env/**/*.html` (`html.parser`) значения `src`, `href`,
   `poster`, `srcset`, `action` не начинаются с `http://`, `https://`, `//`; в `css/` и `js/` (кроме `vendor/`) нет
   `http://`, `https://`, `url(` с внешним хостом, `@import`; в `manifest.json` и `data/*.json` нет `http(s)://` вне `source`, `outputs`,
-  `passport`; `vendor.json` перечисляет каждый файл `vendor/` (посторонних нет) с совпадающим sha256.
+  `passport`, `title`; `vendor.json` перечисляет каждый файл `vendor/` (посторонних нет) с совпадающим sha256.
+  **Ревизия 1** (решение ревьюера ENV-01, круг 1): `title` добавлен в список исключений — заголовок слайда по D.5
+  вычисляется как дословная подстрока `source`, поэтому markdown-ссылки из ноутбука попадают в заголовок; внешние
+  ресурсы при этом не загружаются (CSP `script-src 'self'`, `connect-src 'self'`), а ноутбук не правится (дословность).
 - **ENV-01-B** (контентный, дословность): для всех занятий `cells[i].source == ''.join(nb.cells[i].source)`, `outputs` JSON-равны
   `nb.cells[i].outputs`, `cell_ids` равны id ноутбука; `slide_type`, `code`, `run` — только из закрытых множеств.
 - **ENV-01-C** (структурный, каркас): в каждом HTML бандла есть CSP из D, нет `<script>` без `src` и атрибутов `on*`; в `env/js/`
