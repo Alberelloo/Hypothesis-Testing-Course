@@ -9,6 +9,9 @@ site_build/
 site_out/
 .cache/
 
+# Офлайн-пакет «Лектория» (ENV-02c): колёса не коммитятся
+dist/
+
 # Python
 __pycache__/
 *.py[cod]

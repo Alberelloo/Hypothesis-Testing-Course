@@ -122,6 +122,40 @@ ATX-заголовок `Решение` / `Эталон` / `Ответ` (рег�
 (широковещание iopub). plotly при живом ядре — интерактивный (`staticPlot: false`, наведение/зум), тема
 среды сохраняется. Без ядра — прежняя заглушка «Виджет доступен при исполнении» и статичный plotly.
 
+## Офлайн-пакет и «пара без сети» (ENV-02c)
+
+Офлайн-пакет собирается одной командой. Сеть нужна только на этапе сборки — для скачивания
+колёс; установка и запуск сети не требуют:
+
+```bash
+python env/scripts/build_offline.py --platform win_amd64 --python-version 3.12
+```
+
+`--platform`/`--python-version` задают целевую ОС/Python (по умолчанию — ОС машины сборки и
+Python 3.12, пины ADR 0028/0037). Результат — `dist/lectorium-offline-<версия>/`:
+
+```
+wheelhouse/               все колёса окружения ядра (только бинарные, --only-binary)
+bundle/env/               готовый бандл (копия site_build/env)
+env/serve.py              лаунчер ядра + env/jupyter_config.py
+requirements-kernel.txt   пины окружения ядра (= tests/requirements-tests.txt)
+README.md                 установка/запуск и процедура «пара без сети»
+manifest.json             версия, колёса с sha256, платформа
+```
+
+На чистой машине (Python 3.12, та же ОС) — из каталога пакета:
+
+```bash
+python -m venv .venv-kernel && .venv-kernel\Scripts\activate    # Windows
+pip install --no-index --find-links wheelhouse -r requirements-kernel.txt
+python env/serve.py --root bundle/env
+```
+
+`--no-index` гарантирует установку только из `wheelhouse/`; `python env/serve.py --root bundle/env` —
+одна команда запуска (сервер + ядро + окна). «Пара без сети»: отключить сетевой адаптер → установка
+и запуск выше → занятие открывается, ядро поднимается, ячейка исполняется (ENV-10; процедура целиком —
+в `README.md` пакета).
+
 ## Ограничения
 
 - Ссылки между занятиями (`../l04/`) в среде не переписываются (R1–R3 — M3–M4).
