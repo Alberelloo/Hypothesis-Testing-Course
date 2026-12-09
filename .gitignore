@@ -29,3 +29,12 @@ desktop.ini
 # локальные переменные тест-стенда
 .env.local
 ai-track/testbench/.env.local
+
+# Локальные рабочие каталоги этой машины (не часть курса):
+# прототип «встреч» (markdown + Marp-слайды + фигуры), копии аудита, логи прогонов, временные каталоги pytest
+.workshop-out/
+reviews-local/
+reports-local/
+.pytest-temp/
+.pytest-tmp/
+pytest-of-Ivano/
