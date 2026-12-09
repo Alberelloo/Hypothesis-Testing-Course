@@ -1,10 +1,11 @@
 // Окно ведущего (specs/ENV-01.md §F): текущий слайд, следующий, заметки, таймер, N/M, оглавление, «Аудитория».
 
-import { renderSlideCells, renderCell, renderMarkdown } from './render.js';
+import { renderSlideCells, renderCell, renderMarkdown, renderMarkdownInline, firstTitleCell } from './render.js';
 import { loadNotes } from './notes.js';
 import { state, setState, restore } from './store.js';
 
 const DEFAULT_TIMER = 90 * 60; // 90:00 — настройка ведущего, к часам курса отношения не имеет.
+const TOC_KEY = 'lectorium.toc.v1';
 
 const cache = {};
 const noteCache = {};
@@ -110,8 +111,13 @@ function openAudience() {
 
 function toggleToc() {
   tocOpen = !tocOpen;
-  const el = document.getElementById('toc');
-  if (el) el.classList.toggle('hidden', !tocOpen);
+  document.body.classList.toggle('toc-hidden', !tocOpen);
+  try { localStorage.setItem(TOC_KEY, tocOpen ? '1' : '0'); } catch (e) { /* ignore */ }
+}
+
+function restoreToc() {
+  try { tocOpen = localStorage.getItem(TOC_KEY) !== '0'; } catch (e) { tocOpen = true; }
+  document.body.classList.toggle('toc-hidden', !tocOpen);
 }
 
 function toggleNotes() {
@@ -126,12 +132,19 @@ function renderToc() {
   const el = document.getElementById('toc');
   if (!el || !data) return;
   el.textContent = '';
+  const h3 = document.createElement('h3');
+  h3.textContent = 'Оглавление';
+  el.appendChild(h3);
   data.slides.forEach((s, n) => {
     const a = document.createElement('a');
     a.href = '#';
-    a.textContent = (n + 1) + '. ' + (s.title || '');
-    if (n === state.slide) a.className = 'current';
-    a.addEventListener('click', (ev) => { ev.preventDefault(); goTo(n, 0); toggleToc(); });
+    if (s.kind === 'subslide') a.className = 'toc-sub';
+    const num = document.createElement('span');
+    num.textContent = (n + 1) + '. ';
+    a.appendChild(num);
+    renderMarkdownInline(a, s.title || '');
+    if (n === state.slide) a.classList.add('current');
+    a.addEventListener('click', (ev) => { ev.preventDefault(); goTo(n, 0); });
     el.appendChild(a);
   });
 }
@@ -176,9 +189,12 @@ function render() {
       t.className = 'slide-title';
       renderMarkdown(t, nx.title || '');
       nextBox.appendChild(t);
+      const titleCell = firstTitleCell(data, nx);
       for (const i of nx.cells) {
         const cell = data.cells[i];
-        if (cell && cell.role !== 'fragment') renderCell(nextBox, cell);
+        if (cell && cell.role !== 'fragment') {
+          renderCell(nextBox, cell, { stripHeading: i === titleCell });
+        }
       }
     }
   }
@@ -196,6 +212,7 @@ async function loadLesson(s) {
 
 async function boot() {
   restore();
+  restoreToc();
   await loadLesson(slug());
   document.addEventListener('keydown', onKey);
   document.getElementById('btn-audience').addEventListener('click', openAudience);

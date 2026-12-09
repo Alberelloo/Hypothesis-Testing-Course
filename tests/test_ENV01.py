@@ -445,6 +445,7 @@ ALLOWED_RX = [
     r"^env/",
     r"^tests/test_ENV01\.py$",
     r"^reports/.*ENV-01.*\.md$",
+    r"^reports/.*ENV-05.*\.md$",
     r"^reports/cycles/ENV-01-.*\.json$",
     r"^specs/ENV-01\.md$",
     r"^docs/PROGRESS\.md$",
@@ -477,3 +478,71 @@ def test_ENV01E_build_site_functions_unchanged():
         return out
 
     assert top_funcs(base_src) == top_funcs(rev_src)
+
+
+# ---------------------------------------------------------------- ENV-11..ENV-15 (ENV-05)
+
+def _src(*parts):
+    return (ROOT.joinpath(*parts)).read_text(encoding="utf-8")
+
+
+def test_ENV11_slide_title_not_duplicated():
+    r = _src("env", "js", "render.js")
+    # Заголовок слайда рендерится inline-маркдауном (renderMarkdownInline), чтобы
+    # «06. …» не превращался в <ol start="6">, и только один раз.
+    assert "renderMarkdownInline" in r
+    assert "stripLeadingHeading" in r
+    assert "firstTitleCell" in r
+    assert "stripHeading: i === titleCell" in r
+    # Ячейка, которая была только заголовком, не рендерится повторно.
+    assert "уже показанный как slide.title" in r
+
+
+def test_ENV12_math_rendered_inside_html_blocks():
+    r = _src("env", "js", "render.js")
+    # Пост-обработка отрендеренного DOM: проход по текстовым узлам, $...$/$$...$$ → KaTeX.
+    assert "renderMathInElement" in r
+    assert "SHOW_TEXT" in r
+    # Пропускаем код/скрипты и уже отрендеренный KaTeX, чтобы не трогать литеральные `$`.
+    assert "'CODE'" in r and "'PRE'" in r and "katex" in r
+    assert "renderMathInElement(node)" in r
+    # Блочная $$...$$ не оставляет сырых $ — правило прерывает абзац.
+    assert "alt: ['paragraph']" in r
+
+
+def test_ENV13_widget_view_no_text_plain():
+    r = _src("env", "js", "render.js")
+    assert "Виджет доступен при исполнении" in r
+    # Если в выводах ячейки есть widget-view, text/plain (repr функции/виджета) не показываем.
+    assert "hasWidget" in r
+    assert "suppressText" in r
+    assert "if (suppressText) return" in r
+
+
+def test_ENV14_sidebar_toc_present_and_persistent():
+    presenter = _src("env", "presenter.html")
+    read = _src("env", "read.html")
+    pjs = _src("env", "js", "presenter.js")
+    rjs = _src("env", "js", "read.js")
+    for html in (presenter, read):
+        assert 'class="toc-sidebar"' in html, html
+        assert 'id="toc"' in html, html
+    # Состояние панели запоминается (один и тот же ключ в обоих режимах).
+    assert "lectorium.toc.v1" in pjs and "lectorium.toc.v1" in rjs
+    assert "toc-hidden" in pjs and "toc-hidden" in rjs
+    # Presenter: разделы и подразделы из слайдов/subslide; read: по заголовкам документа.
+    assert "s.kind === 'subslide'" in pjs
+    assert "headingOf" in rjs and "#cell-" in rjs
+
+
+def test_ENV15_audience_full_width_and_read_wider():
+    css = _src("env", "css", "app.css")
+    m = re.search(r"\.slide\s*\{([^}]*)\}", css)
+    assert m, "нет правила .slide"
+    # Аудитория: контент занимает всю ширину окна (нет капса 62rem) → ≥ 90%.
+    assert "max-width: none" in m.group(1)
+    assert "width: 100%" in m.group(1)
+    m2 = re.search(r"\.read\s*\{([^}]*)\}", css)
+    assert m2, "нет правила .read"
+    # Чтение: шире прежних 56rem — до 92rem.
+    assert "max-width: 92rem" in m2.group(1)

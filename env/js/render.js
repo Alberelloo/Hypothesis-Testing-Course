@@ -1,8 +1,11 @@
-// Рендер ячеек и выводов (specs/ENV-01.md §D). Среда ничего не вычисляет — только показывает.
-// Глобалы загружены классическими <script> (UMD): window.markdownit, window.katex, window.Plotly.
+// Рендер ячеек и выводов (specs/ENV-01.md §D + правки ENV-05).
+// Среда ничего не вычисляет — только показывает. Глобалы загружены классическими
+// <script> (UMD): window.markdownit, window.katex, window.Plotly.
 
 const WIDGET_VIEW = 'application/vnd.jupyter.widget-view+json';
 const PLOTLY = 'application/vnd.plotly.v1+json';
+// ENV-05 п.1: код длиннее этого числа строк свёрнут по умолчанию, короткий — показан.
+const LONG_CODE_LINES = 15;
 
 function escapeHtml(s) {
   return String(s)
@@ -12,6 +15,25 @@ function escapeHtml(s) {
 
 function stripAnsi(s) {
   return String(s).replace(/\u001b\[[0-9;?]*[A-Za-z]/g, '');
+}
+
+// Первый ATX-заголовок источника (зеркало env/build.py:_atx_title), без `#` и пробелов.
+function atxHeading(text) {
+  const first = String(text).split('\n', 1)[0] || '';
+  const m = /^\s{0,3}#{1,6}\s+(.+?)\s*$/.exec(first);
+  if (!m) return null;
+  return m[1].replace(/#+\s*$/, '').trim();
+}
+
+// Убирает ведущую строку-заголовок (ENV-11: не дублировать slide.title).
+function stripLeadingHeading(text) {
+  const s = String(text);
+  const first = s.split('\n', 1)[0] || '';
+  if (/^\s{0,3}#{1,6}\s+\S/.test(first)) {
+    const idx = s.indexOf('\n');
+    return idx === -1 ? '' : s.slice(idx + 1);
+  }
+  return s;
 }
 
 // ---- markdown-it + KaTeX ----
@@ -77,7 +99,7 @@ function mathBlock(state, startLine, endLine, silent) {
 function makeMarkdown() {
   const md = window.markdownit({ html: true, linkify: false, typographer: false });
   md.inline.ruler.after('escape', 'math_inline', mathInline);
-  md.block.ruler.after('blockquote', 'math_block', mathBlock);
+  md.block.ruler.after('blockquote', 'math_block', mathBlock, { alt: ['paragraph'] });
   md.renderer.rules.math_inline = (tokens, idx) => {
     try {
       return window.katex.renderToString(tokens[idx].content, { throwOnError: false, displayMode: false });
@@ -101,10 +123,99 @@ function md() {
   return _md;
 }
 
+// ---- Пост-обработка отрендеренного DOM: $...$ / $$...$$ → KaTeX (ENV-05 п.4). ----
+// markdown-it с html:true не разбирает inline-разметку внутри HTML-блоков (например,
+// <summary>Переход к $B(t)$</summary>), поэтому проходим по текстовым узлам готового DOM
+// и дорисовываем оставшиеся долларовые формулы. KaTeX-вывод не содержит `$`, двойного
+// разбора нет. Узлы внутри <code>/<pre>/<script>/<style> и внутри .katex не трогаем.
+
+function katexHtml(content, display) {
+  try {
+    return window.katex.renderToString(content, { throwOnError: false, displayMode: display });
+  } catch (e) {
+    return '<span class="katex-error">' + escapeHtml(content) + '</span>';
+  }
+}
+
+function mathToHtml(text) {
+  let out = '';
+  let i = 0;
+  const n = text.length;
+  let segStart = 0;
+  let found = false;
+  while (i < n) {
+    if (text.charCodeAt(i) === 0x24 /* $ */) {
+      let content = null;
+      let display = false;
+      let end = -1;
+      if (text.charCodeAt(i + 1) === 0x24) {
+        const close = text.indexOf('$$', i + 2);
+        if (close !== -1) { content = text.slice(i + 2, close); display = true; end = close + 2; }
+      } else {
+        const close = text.indexOf('$', i + 1);
+        if (close !== -1 && close !== i + 1 && !text.slice(i + 1, close).includes('\n')) {
+          content = text.slice(i + 1, close); display = false; end = close + 1;
+        }
+      }
+      if (content !== null) {
+        out += escapeHtml(text.slice(segStart, i));
+        out += katexHtml(content, display);
+        i = end;
+        segStart = end;
+        found = true;
+        continue;
+      }
+    }
+    i += 1;
+  }
+  if (!found) return null;
+  out += escapeHtml(text.slice(segStart));
+  return out;
+}
+
+const MATH_SKIP_TAGS = new Set(['CODE', 'PRE', 'SCRIPT', 'STYLE', 'TEXTAREA', 'IFRAME', 'MATH', 'SVG']);
+
+function renderMathInElement(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const v = node.nodeValue;
+      if (!v || v.indexOf('$') === -1) return NodeFilter.FILTER_REJECT;
+      let p = node.parentElement;
+      while (p && p !== root) {
+        if (MATH_SKIP_TAGS.has(p.tagName) || p.classList.contains('katex')) return NodeFilter.FILTER_REJECT;
+        p = p.parentElement;
+      }
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  const nodes = [];
+  let cur;
+  while ((cur = walker.nextNode())) nodes.push(cur);
+  for (const node of nodes) {
+    const html = mathToHtml(node.nodeValue);
+    if (html === null) continue;
+    const span = document.createElement('span');
+    span.className = 'math-inline-wrap';
+    span.innerHTML = html;
+    node.parentNode.replaceChild(span, node);
+  }
+}
+
 export function renderMarkdown(el, text) {
   const node = document.createElement('div');
   node.className = 'markdown';
   node.innerHTML = md().render(text || '');
+  renderMathInElement(node);
+  el.appendChild(node);
+}
+
+// Inline-markdown (без блочных правил): заголовок слайда не должен превращаться
+// в список (`06. …` → <ol start="6">) — используем renderInline.
+export function renderMarkdownInline(el, text) {
+  const node = document.createElement('div');
+  node.className = 'markdown';
+  node.innerHTML = md().renderInline(text || '');
+  renderMathInElement(node);
   el.appendChild(node);
 }
 
@@ -170,7 +281,18 @@ function renderHtml(el, html) {
   el.appendChild(iframe);
 }
 
-function renderRich(el, data) {
+// Табличный text/plain (строки, выровненные пробелами) рендерим без переносов (ENV-05 п.6).
+function looksLikeTable(text) {
+  const lines = String(text).split('\n');
+  if (lines.length < 2) return false;
+  let spaced = 0;
+  for (const l of lines) {
+    if (/^\s{2,}\S/.test(l) || /\S {2,}\S/.test(l)) spaced += 1;
+  }
+  return spaced >= 2;
+}
+
+function renderRich(el, data, suppressText) {
   const mime = pickMime(data);
   if (!mime) return;
   if (mime === WIDGET_VIEW) {
@@ -188,8 +310,9 @@ function renderRich(el, data) {
     img.src = 'data:image/png;base64,' + data[mime];
     el.appendChild(img);
   } else if (mime === 'text/plain') {
+    if (suppressText) return; // ENV-05 п.5: рядом с widget-view text/plain не показывать.
     const pre = document.createElement('pre');
-    pre.className = 'output';
+    pre.className = 'output' + (looksLikeTable(data[mime]) ? ' table' : '');
     pre.textContent = data[mime];
     el.appendChild(pre);
   } else {
@@ -197,7 +320,7 @@ function renderRich(el, data) {
     note.className = 'output';
     note.textContent = 'Тип ' + mime + ' без исполнения не отображается';
     el.appendChild(note);
-    if (data['text/plain']) {
+    if (data['text/plain'] && !suppressText) {
       const pre = document.createElement('pre');
       pre.className = 'output';
       pre.textContent = data['text/plain'];
@@ -208,6 +331,10 @@ function renderRich(el, data) {
 
 export function renderOutputs(el, outputs) {
   const list = outputs || [];
+  // Если в выводах ячейки есть widget-view, text/plain (repr функции/виджета) не показываем.
+  const hasWidget = list.some((o) => o
+    && (o.output_type === 'execute_result' || o.output_type === 'display_data')
+    && o.data && Object.prototype.hasOwnProperty.call(o.data, WIDGET_VIEW));
   let i = 0;
   while (i < list.length) {
     const o = list[i];
@@ -239,7 +366,7 @@ export function renderOutputs(el, outputs) {
       continue;
     }
     if (type === 'execute_result' || type === 'display_data') {
-      renderRich(el, o.data || {});
+      renderRich(el, o.data || {}, hasWidget);
     }
     i += 1;
   }
@@ -269,7 +396,9 @@ function renderCode(el, cell) {
   }
   if (cell.code === 'hide') {
     el.appendChild(outputs);
-  } else if (cell.code === 'collapse') {
+    return;
+  }
+  if (cell.code === 'collapse') {
     const det = document.createElement('details');
     const sum = document.createElement('summary');
     sum.textContent = 'Код';
@@ -277,21 +406,55 @@ function renderCode(el, cell) {
     det.appendChild(code);
     el.appendChild(det);
     el.appendChild(outputs);
-  } else {
-    el.appendChild(code);
-    el.appendChild(outputs);
+    return;
   }
+  // code === 'show': сворачиваемый блок кода (ENV-05 п.1).
+  // По умолчанию длинный код свёрнут, короткий показан; кнопка переключает в любом режиме.
+  const long = (cell.source || '').split('\n').length > LONG_CODE_LINES;
+  const wrap = document.createElement('div');
+  wrap.className = 'code-block';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'code-toggle';
+  let collapsed = long;
+  function refresh() {
+    wrap.classList.toggle('code-collapsed', collapsed);
+    btn.textContent = collapsed ? 'Показать код' : 'Скрыть код';
+    btn.setAttribute('aria-expanded', String(!collapsed));
+  }
+  btn.addEventListener('click', () => { collapsed = !collapsed; refresh(); });
+  refresh();
+  wrap.appendChild(btn);
+  wrap.appendChild(code);
+  el.appendChild(wrap);
+  el.appendChild(outputs);
 }
 
-export function renderCell(el, cell) {
+export function renderCell(el, cell, opts) {
+  opts = opts || {};
+  let src = cell.source;
+  if (cell.type === 'markdown' && opts.stripHeading) {
+    src = stripLeadingHeading(cell.source);
+    if (!src.trim()) return; // ячейка — только заголовок, уже показанный как slide.title.
+  }
   const box = document.createElement('div');
   box.className = 'cell cell-' + (cell.type || 'unknown');
+  if (opts.id) box.id = opts.id;
   if (cell.type === 'markdown') {
-    renderMarkdown(box, cell.source);
+    renderMarkdown(box, src);
   } else if (cell.type === 'code') {
     renderCode(box, cell);
   }
   el.appendChild(box);
+}
+
+// Индекс первой markdown-ячейки слайда с ATX-заголовком — источник slide.title.
+export function firstTitleCell(data, slide) {
+  for (const i of slide.cells) {
+    const cell = data.cells[i];
+    if (cell && cell.type === 'markdown' && atxHeading(cell.source) !== null) return i;
+  }
+  return -1;
 }
 
 export function renderSlideCells(container, data, slide, fragment) {
@@ -299,17 +462,18 @@ export function renderSlideCells(container, data, slide, fragment) {
   if (!slide) return;
   const title = document.createElement('div');
   title.className = 'slide-title';
-  renderMarkdown(title, slide.title || '');
+  renderMarkdownInline(title, slide.title || '');
   container.appendChild(title);
+  const titleCell = firstTitleCell(data, slide);
   let frag = 0;
   for (const i of slide.cells) {
     const cell = data.cells[i];
     if (!cell) continue;
     if (cell.role === 'fragment') {
-      if (frag < fragment) renderCell(container, cell);
+      if (frag < fragment) renderCell(container, cell, { stripHeading: i === titleCell });
       frag += 1;
     } else {
-      renderCell(container, cell);
+      renderCell(container, cell, { stripHeading: i === titleCell });
     }
   }
 }

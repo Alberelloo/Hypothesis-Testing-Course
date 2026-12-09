@@ -66,7 +66,12 @@ pre {
   line-height: 1.45;
 }
 
-pre.stream, pre.output { white-space: pre-wrap; word-break: break-word; }
+pre.code { white-space: pre; overflow-x: auto; max-width: 100%; tab-size: 4; }
+/* Потоковый вывод (print/логи): без переноса строк + горизонтальный скролл (ENV-05 п.6). */
+pre.stream { white-space: pre; word-break: normal; }
+pre.output { white-space: pre-wrap; word-break: break-word; }
+/* Табличный text/plain (колонки, выровненные пробелами) — без переносов (ENV-05 п.6). */
+pre.output.table { white-space: pre; word-break: normal; overflow-x: auto; }
 pre.stderr { color: var(--stderr); }
 
 img { max-width: 100%; height: auto; border-radius: 6px; }
@@ -90,6 +95,22 @@ details summary {
 }
 details[open] summary { margin-bottom: 0.5em; }
 
+/* ---- сворачиваемый блок кода (ENV-05 п.1) ---- */
+.code-block { position: relative; }
+.code-block .code-toggle {
+  font-family: var(--font);
+  font-size: 0.8em;
+  padding: 0.25em 0.7em;
+  margin: 0 0 0.35em;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-soft);
+  color: var(--muted);
+  cursor: pointer;
+}
+.code-block .code-toggle:hover { color: var(--accent); background: var(--accent-soft); }
+.code-block.code-collapsed .code { display: none; }
+
 /* ---- iframe вывода text/html: sandbox, без скриптов ---- */
 iframe.html-output {
   width: 100%;
@@ -105,9 +126,9 @@ iframe.html-output {
 /* ---- слайд (аудитория) ---- */
 .slide {
   width: 100%;
-  max-width: 62rem;
+  max-width: none;
   margin: 0 auto;
-  padding: 3.5vh 3vw;
+  padding: 3vh 2vw;
   font-size: clamp(1.05rem, 2.2vw, 1.5rem);
   line-height: 1.5;
 }
@@ -128,9 +149,9 @@ iframe.html-output {
 
 /* ---- чтение ---- */
 .read {
-  max-width: 56rem;
+  max-width: 92rem;
   margin: 0 auto;
-  padding: 2rem 1.25rem 6rem;
+  padding: 2rem 1.5rem 6rem;
   font-size: 1.05rem;
   line-height: 1.6;
 }
@@ -207,23 +228,65 @@ iframe.html-output {
   cursor: pointer;
 }
 .presenter button:hover { background: var(--accent-soft); }
-.presenter .toc {
+/* ---- боковое оглавление (сквозная панель, ENV-05 п.2) ---- */
+.toc-sidebar {
   position: fixed;
-  top: 0.9rem;
-  right: 0.9rem;
-  width: min(24rem, 88vw);
-  max-height: 72vh;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 17rem;
+  max-width: 86vw;
   background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-right: 1px solid var(--border);
   box-shadow: var(--shadow);
-  padding: 0.6em;
-  overflow: auto;
+  padding: 0.8rem;
+  overflow-y: auto;
   font-size: 0.9em;
-  z-index: 20;
+  z-index: 30;
+  transition: transform 0.2s ease;
 }
-.presenter .toc a { display: block; padding: 0.25em 0.4em; border-radius: 6px; color: var(--text); }
-.presenter .toc a:hover, .presenter .toc a.current { background: var(--accent-soft); }
+.toc-sidebar h3 {
+  margin: 0 0 0.5em;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.toc-sidebar a { display: block; padding: 0.22em 0.4em; border-radius: 6px; color: var(--text); }
+.toc-sidebar a:hover, .toc-sidebar a.current { background: var(--accent-soft); color: var(--accent); }
+.toc-sidebar a.toc-sub { padding-left: 1.4em; font-size: 0.95em; color: var(--muted); }
+
+body.toc-hidden .toc-sidebar { transform: translateX(-100%); }
+.presenter.with-toc { margin-left: 17rem; }
+body.toc-hidden .presenter.with-toc { margin-left: 0; }
+.read.with-toc {
+  margin-left: 17rem;
+  margin-right: auto;
+  max-width: min(92rem, calc(100vw - 17rem - 2rem));
+}
+body.toc-hidden .read.with-toc {
+  margin: 0 auto;
+  max-width: 92rem;
+}
+.presenter { transition: margin-left 0.2s ease; }
+.read { transition: margin-left 0.2s ease; }
+
+.toc-toggle {
+  position: fixed;
+  left: 0.6rem;
+  top: 0.6rem;
+  z-index: 40;
+  font-family: var(--font);
+  font-size: 0.9em;
+  padding: 0.4em 0.8em;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+.toc-toggle:hover { background: var(--accent-soft); color: var(--accent); }
 
 /* ---- оглавление (индекс) ---- */
 .toc-page { max-width: 52rem; margin: 0 auto; padding: 2.5rem 1.25rem 6rem; }
