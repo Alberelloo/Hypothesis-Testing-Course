@@ -450,24 +450,36 @@ Q29_SOURCES = {
     ("b10d-prior-md", "2.1"): ("b10d-check",),
     ("b10d-prior-md", "0.927"): ("b10d-check",),
     ("b10d-prior-md", "0.015"): ("b10d-check",),
-    ("b10d-prior-md", "95%"): ("b10d-check",),  # номинал покрытия PI; не печатается (Q29_UNCONFIRMED)
     ("b10d-prior-md", "1.96"): ("b10d-prior",),  # порог значимости |y|/√v > 1.96 — в ячейке приора
     ("b10d-prior-use-md", "0.01243"): ("b10d-prior",),
     ("b10d-prior-use-md", "0.02265"): ("b10d-prior",),
     ("b10d-prior-use-md", "2.49"): ("b10d-prior",),
     ("b10d-prior-use-md", "2.03"): ("b10d-prior",),
     ("b10d-prior-use-md", "1.72"): ("b10d-prior",),
-    ("b10d-prior-use-md", "5%"): ("b10d-prior",),  # «хотим +5%» — пример, не вычисляется (Q29_UNCONFIRMED)
     ("gen060", "0.55"): ("b10d-funnel",),
     ("gen060", "0.43"): ("b10d-funnel",),
 }
 
-# Ключи, которые своя ячейка-источник не подтверждает (запись в docs/PROGRESS.md). Цель — пустой словарь.
-Q29_UNCONFIRMED = {
-    ("b10d-prior-md", "95%"): "номинальный уровень интервала предсказания: b10d-check печатает покрытие 0.927, "
-                              "но не номинал; прежде совпадало с подписью «95% ДИ» отдельных тестов в b10d-estimate",
-    ("b10d-prior-use-md", "5%"): "«хотим +5%» — иллюстрация желаемого MDE, не вычисляется; прежде совпадало "
-                                 "с подписью полосы p-value «1% < p < 5%» в b10d-funnel",
+# Ключи, которые своя названная ячейка-источник не подтверждает, но которые заклассифицированы явно (specs/Q32.md,
+# tests/README.md): design_param — входной параметр дизайна (литерал в source названной ячейки, выводом не печатается),
+# illustration — гипотетический пример. q29_check не отвергает ключ из Q29_PARAMS, которого нет в Q29_SOURCES;
+# структуру, категории и якоря проверяет q29_params_errors в test_Q29.py.
+Q29_PARAMS = {
+    ("b10d-prior-md", "95%"): {
+        "category": "design_param",
+        "why": ("номинальный уровень интервала предсказания — параметр дизайна: в b10d-check задан двусторонним "
+                "квантилем st.t.ppf(0.975, k − 2); выводом не печатается (печатается покрытие 0.927)"),
+        "anchors": ("ниже номинальных 95%",),
+        "source": ("b10d-check",),
+        "literal": "0.975",
+        "link": "двусторонний квантиль уровня: (1 + 0.95)/2 = 0.975",
+    },
+    ("b10d-prior-use-md", "5%"): {
+        "category": "illustration",
+        "why": ("«хотим +5%» — гипотетический пример желаемого MDE для сравнения с τ̂, иллюстрация, "
+                "не вычисляется"),
+        "anchors": ("хотим +5%",),
+    },
 }
 
 
@@ -486,12 +498,16 @@ def q29_keys(nb, base_nb=None):
     return keys
 
 
-def q29_check(nb, sources, base_nb=None):
-    """Отвергнутые ключи: токен без ключа в sources или не найденный (_unsupported_numbers) в выводах и source
-    названных ячеек; учитываются только ячейки из NEW_CODE_IDS."""
+def q29_check(nb, sources, base_nb=None, params=None):
+    """Отвергнутые ключи: токен без ключа в sources (если нет записи в params) или не найденный
+    (_unsupported_numbers) в выводах и source названных ячеек; учитываются только ячейки из NEW_CODE_IDS."""
+    if params is None:
+        params = Q29_PARAMS
     head = _by_id(nb)
     bad = []
     for key in q29_keys(nb, base_nb):
+        if key in params and key not in sources:
+            continue
         if key not in sources:
             bad.append(key)
             continue
@@ -515,13 +531,14 @@ def _q29_info(nb, sources, fname):
 def _q29_assert(nb, fname):
     _q29_info(nb, Q29_SOURCES, fname)
     keys = q29_keys(nb)
-    missing = [k for k in keys if k not in Q29_SOURCES]
-    extra = [k for k in Q29_SOURCES if k not in keys]
-    assert not missing and not extra, f"[{REV}] карта Q29_SOURCES неполна: нет ключей {missing}; лишние {extra}"
+    clean = {k for k in Q29_PARAMS if k not in Q29_SOURCES}
+    have = set(Q29_SOURCES) | clean
+    missing = [k for k in keys if k not in have]
+    extra = [k for k in have if k not in keys]
+    assert not missing and not extra, (f"[{REV}] карта Q29_SOURCES ∪ Q29_PARAMS неполна: нет ключей {missing}; "
+                                       f"лишние {extra}")
     bad = q29_check(nb, Q29_SOURCES)
-    assert set(bad) == set(Q29_UNCONFIRMED), (
-        f"[{REV}] числа без подтверждения названной ячейкой: {sorted(set(bad) - set(Q29_UNCONFIRMED))}; "
-        f"в Q29_UNCONFIRMED, но подтверждены: {sorted(set(Q29_UNCONFIRMED) - set(bad))}")
+    assert bad == [], f"[{REV}] числа: нет источника и нет записи в Q29_PARAMS: {sorted(set(bad))}"
 
 
 def test_inv_4_numbers_in_new_and_edited_markdown_supported():

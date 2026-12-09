@@ -417,8 +417,9 @@ Q29_SOURCES = {
     ("b10c-wf-summary-md", "0.000"): ("b10c-wf-overdisp",),
 }
 
-# Ключи, которые своя ячейка-источник не подтверждает (запись в docs/PROGRESS.md). Цель — пустой словарь.
-Q29_UNCONFIRMED = {}
+# Ключи, которые своя названная ячейка-источник не подтверждает, но которые заклассифицированы явно
+# (specs/Q32.md, tests/README.md). Здесь их нет: все числа новых ячеек подтверждаются выводом или source.
+Q29_PARAMS = {}
 
 
 def q29_keys(nb, base_nb=None):
@@ -436,12 +437,16 @@ def q29_keys(nb, base_nb=None):
     return keys
 
 
-def q29_check(nb, sources, base_nb=None):
-    """Отвергнутые ключи: токен без ключа в sources или не найденный (_unsupported_numbers) в выводах и source
-    названных ячеек; учитываются только ячейки из NEW_CODE_IDS."""
+def q29_check(nb, sources, base_nb=None, params=None):
+    """Отвергнутые ключи: токен без ключа в sources (если нет записи в params) или не найденный
+    (_unsupported_numbers) в выводах и source названных ячеек; учитываются только ячейки из NEW_CODE_IDS."""
+    if params is None:
+        params = Q29_PARAMS
     head = _by_id(nb)
     bad = []
     for key in q29_keys(nb, base_nb):
+        if key in params and key not in sources:
+            continue
         if key not in sources:
             bad.append(key)
             continue
@@ -465,13 +470,14 @@ def _q29_info(nb, sources, fname):
 def _q29_assert(nb, fname):
     _q29_info(nb, Q29_SOURCES, fname)
     keys = q29_keys(nb)
-    missing = [k for k in keys if k not in Q29_SOURCES]
-    extra = [k for k in Q29_SOURCES if k not in keys]
-    assert not missing and not extra, f"[{REV}] карта Q29_SOURCES неполна: нет ключей {missing}; лишние {extra}"
+    clean = {k for k in Q29_PARAMS if k not in Q29_SOURCES}
+    have = set(Q29_SOURCES) | clean
+    missing = [k for k in keys if k not in have]
+    extra = [k for k in have if k not in keys]
+    assert not missing and not extra, (f"[{REV}] карта Q29_SOURCES ∪ Q29_PARAMS неполна: нет ключей {missing}; "
+                                       f"лишние {extra}")
     bad = q29_check(nb, Q29_SOURCES)
-    assert set(bad) == set(Q29_UNCONFIRMED), (
-        f"[{REV}] числа без подтверждения названной ячейкой: {sorted(set(bad) - set(Q29_UNCONFIRMED))}; "
-        f"в Q29_UNCONFIRMED, но подтверждены: {sorted(set(Q29_UNCONFIRMED) - set(bad))}")
+    assert bad == [], f"[{REV}] числа: нет источника и нет записи в Q29_PARAMS: {sorted(set(bad))}"
 
 
 def test_inv_4_numbers_in_new_and_edited_markdown_are_supported():

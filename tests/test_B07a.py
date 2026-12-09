@@ -408,8 +408,9 @@ Q29_SOURCES = {
     ("cell-057", "95%"): ("cell-055",),
 }
 
-# Ключи, которые своя ячейка-источник не подтверждает (запись в docs/PROGRESS.md). Цель — пустой словарь.
-Q29_UNCONFIRMED = {}
+# Ключи, которые своя названная ячейка-источник не подтверждает, но которые заклассифицированы явно
+# (specs/Q32.md, tests/README.md). Здесь их нет: все числа подтверждаются выводом названной ячейки.
+Q29_PARAMS = {}
 
 
 def q29_keys(nb):
@@ -424,11 +425,16 @@ def q29_keys(nb):
     return keys
 
 
-def q29_check(nb, sources):
-    """Отвергнутые ключи: токен без ключа в sources или без совпадения в выводах названных ячеек."""
+def q29_check(nb, sources, params=None):
+    """Отвергнутые ключи: токен без ключа в sources (если нет записи в params) или без совпадения в выводах
+    названных ячеек."""
+    if params is None:
+        params = Q29_PARAMS
     bad = []
     for key in q29_keys(nb):
         tok = key[1]
+        if key in params and key not in sources:
+            continue
         if key not in sources:
             bad.append(key)
             continue
@@ -452,19 +458,20 @@ def _q29_info(nb, sources):
 def test_inv_5_markdown_numbers_are_plan_params_or_in_outputs():
     """INV-5: каждое число с десятичной точкой/запятой или с %/п.п. в markdown входит в список
     параметров плана {5%, 80%, 0.3 п.п., 0.05, 14, 3} или встречается в stream/execute_result-выводах
-    своей названной ячейки-источника (Q29_SOURCES); карта полна, отвергнутые ключи — ровно Q29_UNCONFIRMED."""
+    своей названной ячейки-источника (Q29_SOURCES) или заклассифицировано в Q29_PARAMS; карта полна."""
     nb = load_nb()
     tokens = sorted(set(extract_md_numbers(_md_text_all(nb))))
     print(f"\nчисел в markdown: {len(tokens)}: {tokens}")
     _q29_info(nb, Q29_SOURCES)
     keys = q29_keys(nb)
-    missing = [k for k in keys if k not in Q29_SOURCES]
-    extra = [k for k in Q29_SOURCES if k not in keys]
-    assert not missing and not extra, f"карта Q29_SOURCES неполна: нет ключей {missing}; лишние {extra}"
+    clean = {k for k in Q29_PARAMS if k not in Q29_SOURCES}
+    have = set(Q29_SOURCES) | clean
+    missing = [k for k in keys if k not in have]
+    extra = [k for k in have if k not in keys]
+    assert not missing and not extra, (f"карта Q29_SOURCES ∪ Q29_PARAMS неполна: нет ключей {missing}; "
+                                       f"лишние {extra}")
     bad = q29_check(nb, Q29_SOURCES)
-    assert set(bad) == set(Q29_UNCONFIRMED), (
-        f"числа в markdown без подтверждения названной ячейкой: {sorted(set(bad) - set(Q29_UNCONFIRMED))}; "
-        f"в Q29_UNCONFIRMED, но подтверждены: {sorted(set(Q29_UNCONFIRMED) - set(bad))}")
+    assert bad == [], f"числа: нет источника и нет записи в Q29_PARAMS: {sorted(set(bad))}"
 
 
 def test_inv_5_checking_cells_have_outputs():

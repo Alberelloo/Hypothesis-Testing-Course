@@ -92,12 +92,12 @@ def _real(name):
     return m._nb(m.REV)  # B10c, B10d
 
 
-def _check(name, data, sources, base=None):
-    """q29_check модуля (для B10c/B10d база — BASE модуля, если не передана явно)."""
+def _check(name, data, sources, base=None, params=None):
+    """q29_check модуля (для B10c/B10d база — BASE модуля, если не передана явно; params=None → Q29_PARAMS)."""
     m = _mod(name)
     if name in ("B10c", "B10d"):
-        return m.q29_check(data, sources, base_nb=base if base is not None else _base_nb(name))
-    return m.q29_check(data, sources)
+        return m.q29_check(data, sources, base_nb=base if base is not None else _base_nb(name), params=params)
+    return m.q29_check(data, sources, params=params)
 
 
 def _T_E(name, data):
@@ -150,40 +150,189 @@ def _value_ids(name, data, key):
     return _code_ids(data)
 
 
+# ---------------------------------------------------------------- Q29_PARAMS: валидатор реестра
+PARAM_FIELDS = {"category", "why", "anchors", "source", "literal", "link"}
+PARAM_CATEGORIES = {"design_param", "norm", "illustration"}
+NORM_MARKERS = ("не раньше", "не выше", "не ниже", "не больше", "не менее", "выше", "ниже",
+                "типичн", "диапазон", "рекоменду", "дефолт", "по умолчанию")
+ILLUSTRATION_MARKERS = (r"\approx", "≈", "хотим", "например", "допустим", "представим", "скажем", "пусть")
+
+
+def _md_text_of(name, data, cid):
+    """markdown-текст ячейки cid в данных name (для якорей валидатора)."""
+    if name == "B06b":
+        for _nb_key, (_old, _new, head) in data.items():
+            for c in head["cells"]:
+                if c.get("cell_type") == "markdown" and _cid(c) == cid:
+                    return _txt(c.get("source"))
+        return None
+    for mid, md in _md_items(data):
+        if mid == cid:
+            return md
+    return None
+
+
+def _code_source_of(name, data, cid):
+    """source code-ячейки cid в данных name (для свидетельства design_param)."""
+    if name == "B06b":
+        for _nb_key, (_old, _new, head) in data.items():
+            for c in head["cells"]:
+                if c.get("cell_type") == "code" and _cid(c) == cid:
+                    return _txt(c.get("source"))
+        return None
+    for c in data.get("cells", []):
+        if c.get("cell_type") == "code" and _cid(c) == cid:
+            return _txt(c.get("source"))
+    return None
+
+
+def _tokens_of(name, md):
+    """Сырые токены экстрактора модуля в markdown-тексте (для подсчёта вхождений ключа)."""
+    m = _mod(name)
+    if name == "B05":
+        return [raw for raw, _x, _d in m._controlled_tokens(md)]
+    if name == "B07a":
+        return m.extract_md_numbers(md)
+    return m.NUM.findall(md)
+
+
+def _param_token_value(name, raw):
+    """Числовое значение токена реестра (для сверки с literal)."""
+    return float(raw.replace("п.п.", "").replace("%", "").replace(",", ".").replace("−", "-"))
+
+
+def _param_marker_ok(category, anchor):
+    if category == "norm":
+        return any(mk in anchor.casefold() for mk in NORM_MARKERS)
+    if category == "illustration":
+        return any(mk in anchor for mk in ILLUSTRATION_MARKERS)
+    return True
+
+
+def q29_params_errors(name, data, sources, params):
+    """Все ошибки реестра Q29_PARAMS (пустой список — реестр корректен): структура, категория, why, якоря
+    (уникальность, токен по границам числа, маркер категории, непересечение), полнота вхождений и
+    свидетельство design_param (specs/Q32.md)."""
+    errors = []
+    for key, rec in params.items():
+        where = f"{name} {key!r}"
+        cid = key[0] if len(key) == 2 else key[1]
+        raw = key[1] if len(key) == 2 else key[2]
+        if not isinstance(rec, dict):
+            errors.append(f"{where}: запись не dict")
+            continue
+        if not set(rec) <= PARAM_FIELDS:
+            errors.append(f"{where}: лишние поля {sorted(set(rec) - PARAM_FIELDS)}")
+        missing = {"category", "why", "anchors"} - set(rec)
+        if missing:
+            errors.append(f"{where}: нет обязательных полей {sorted(missing)}")
+        cat = rec.get("category")
+        if cat not in PARAM_CATEGORIES:
+            errors.append(f"{where}: category {cat!r} вне набора")
+        why = rec.get("why")
+        if not isinstance(why, str) or len(why) < 40:
+            errors.append(f"{where}: why — не строка ≥ 40 символов")
+        elif "ожидает решения" in why:
+            errors.append(f"{where}: в why есть «ожидает решения»")
+        # якоря
+        anchors = rec.get("anchors")
+        if isinstance(anchors, tuple) and anchors and all(isinstance(a, str) and a for a in anchors):
+            md = _md_text_of(name, data, cid)
+            if md is None:
+                errors.append(f"{where}: нет markdown-ячейки {cid!r}")
+            else:
+                spans = []
+                all_once = True
+                for a in anchors:
+                    n = md.count(a)
+                    if n != 1:
+                        errors.append(f"{where}: якорь {a!r} встречается {n} раз (нужно 1)")
+                        all_once = False
+                        continue
+                    if not re.search(r"(?<![\d.,])" + re.escape(raw) + r"(?![\d.,])", a):
+                        errors.append(f"{where}: якорь {a!r} не содержит токен {raw!r} по границам числа")
+                    if cat in PARAM_CATEGORIES and not _param_marker_ok(cat, a):
+                        errors.append(f"{where}: в якоре {a!r} нет маркера категории {cat}")
+                    s = md.find(a)
+                    spans.append((s, s + len(a)))
+                for i in range(len(spans)):
+                    for j in range(i + 1, len(spans)):
+                        s0, e0 = spans[i]
+                        s1, e1 = spans[j]
+                        if s0 < e1 and s1 < e0:
+                            errors.append(f"{where}: диапазоны якорей {i} и {j} пересекаются")
+                if all_once and cat in PARAM_CATEGORIES:
+                    n_occ = _tokens_of(name, md).count(raw)
+                    if key in sources:
+                        if not (1 <= len(anchors) < n_occ):
+                            errors.append(f"{where}: смешанный ключ — 1 ≤ якорей {len(anchors)} < вхождений {n_occ}")
+                    elif len(anchors) != n_occ:
+                        errors.append(f"{where}: чистый ключ — якорей {len(anchors)} != вхождений {n_occ}")
+        else:
+            errors.append(f"{where}: anchors — не непустой кортеж непустых строк")
+        # поля и свидетельство design_param
+        if cat == "design_param":
+            source = rec.get("source")
+            literal = rec.get("literal")
+            link = rec.get("link")
+            if not isinstance(source, tuple) or len(source) != 1 or not all(isinstance(i, str) for i in source):
+                errors.append(f"{where}: source — не кортеж ровно из одного id")
+            elif not isinstance(literal, str) or not literal:
+                errors.append(f"{where}: literal — не непустая строка")
+            elif source[0] not in set(_value_ids(name, data, key)):
+                errors.append(f"{where}: source[0]={source[0]!r} не допустимый id")
+            else:
+                src = _code_source_of(name, data, source[0])
+                if src is None:
+                    errors.append(f"{where}: нет code-ячейки {source[0]}")
+                else:
+                    if not re.search(r"(?<![\w.])" + re.escape(literal) + r"(?![\w.])", src):
+                        errors.append(f"{where}: literal {literal!r} нет в source {source[0]}")
+                    try:
+                        x = _param_token_value(name, raw)
+                        y = float(literal.replace(",", "."))
+                    except ValueError:
+                        errors.append(f"{where}: literal {literal!r} не число")
+                        y = None
+                    if y is not None and not (abs(x - y) < 1e-9 or abs(x - 100 * y) < 1e-9):
+                        if not (isinstance(link, str) and len(link) >= 20):
+                            errors.append(f"{where}: literal не равен токену и его сотой доле, а link пуст/короток")
+                    if key not in _check(name, data, {key: source}):
+                        errors.append(f"{where}: ключ подтверждается выводом source-ячейки (не параметр)")
+        elif cat in ("norm", "illustration"):
+            for f in ("source", "literal", "link"):
+                if f in rec:
+                    errors.append(f"{where}: поле {f} не свойственно категории {cat}")
+    return errors
+
+
 # ---------------------------------------------------------------- INV-1: полнота и точность карты
 @pytest.mark.parametrize("name", FILES)
 def test_inv_1_q29_keys_complete_precise_and_unconfirmed_match(name):
-    """INV-1 (контентный): множество ключей карты == T − E; значения — 1–2 code-ячейки; отвергнутые ключи
-    на реальных данных == Q29_UNCONFIRMED; каждый ключ Q29_UNCONFIRMED упомянут в docs/PROGRESS.md."""
+    """INV-1 (контентный): множество ключей карты ∪ чистых Q29_PARAMS == T − E; значения sources — 1–2 code-ячейки;
+    q29_check с реестром по умолчанию == []; реестр Q29_PARAMS проходит q29_params_errors."""
     m = _mod(name)
     data = _real(name)
-    sources, unconf = m.Q29_SOURCES, m.Q29_UNCONFIRMED
+    sources, params = m.Q29_SOURCES, m.Q29_PARAMS
     T, E = _T_E(name, data)
     need = T - E
-    have = set(sources)
+    clean = {k for k in params if k not in sources}
+    have = set(sources) | clean
     assert have == need, (f"{name}: нет ключей {sorted(need - have, key=str)}; "
                           f"лишние {sorted(have - need, key=str)}")
+    assert set(sources) <= need, f"{name}: ключи Q29_SOURCES вне T − E: {sorted(set(sources) - need, key=str)}"
     for key, ids in sources.items():
         assert isinstance(ids, tuple) and 1 <= len(ids) <= 2, f"{name} {key}: значение {ids!r} — не кортеж длины 1–2"
         assert len(set(ids)) == len(ids), f"{name} {key}: повтор id {ids!r}"
         allowed = set(_value_ids(name, data, key))
         bad_ids = [i for i in ids if i not in allowed]
         assert not bad_ids, f"{name} {key}: id {bad_ids} не code-ячейки нужного ноутбука/ревизии"
-    bad = set(_check(name, data, sources))
-    assert bad == set(unconf), (f"{name}: отвергнуто, но не в Q29_UNCONFIRMED: {sorted(bad - set(unconf), key=str)}; "
-                                f"в Q29_UNCONFIRMED, но подтверждены: {sorted(set(unconf) - bad, key=str)}")
-    # спека п. 5: запись — «ожидает решения» с файлом, ячейкой и числом; строка должна содержать все четыре признака
-    lines = [ln for ln in PROGRESS.read_text(encoding="utf-8").splitlines() if "ожидает решения" in ln.lower()]
-    no_record = []
-    for key in unconf:
-        cid, tok = key[-2], key[-1]
-        pat = re.compile(rf"(?<![\d.,]){re.escape(tok)}(?![\d.,])")
-        if not any(f"test_{name}" in ln and cid in ln and pat.search(ln) for ln in lines):
-            no_record.append(key)
-    assert not no_record, (f"{name}: нет строки в docs/PROGRESS.md (ячейка и число) для Q29_UNCONFIRMED: "
-                           f"{sorted(no_record, key=str)}")
-    print(f"\n[info] Q29 INV-1 test_{name}.py: ключей {len(sources)}, T−E = {len(need)}, "
-          f"отвергнуто = {len(bad)}, Q29_UNCONFIRMED = {len(unconf)}")
+    bad = _check(name, data, sources)
+    assert bad == [], f"{name}: нет источника и нет записи в Q29_PARAMS: {sorted(set(bad), key=str)}"
+    perr = q29_params_errors(name, data, sources, params)
+    assert perr == [], f"{name}: реестр Q29_PARAMS некорректен: {perr}"
+    print(f"\n[info] Q29 INV-1 test_{name}.py: ключей Q29_SOURCES {len(sources)}, "
+          f"чистых Q29_PARAMS {len(clean)}, T−E = {len(need)}, отвергнуто = {len(bad)}")
 
 
 # ---------------------------------------------------------------- INV-2: детектор краснеет на подмене
@@ -207,13 +356,13 @@ def _cleared(name, data, ids, clear_source, nb_key=None):
 
 @pytest.mark.parametrize("name", FILES)
 def test_inv_2_detector_red_on_source_substitution_and_cleared_source(name):
-    """INV-2 (контентный): на каждом ключе k (не в Q29_UNCONFIRMED): (а) карта, где k указывает на другую
+    """INV-2 (контентный): на каждом ключе k карты Q29_SOURCES: (а) карта, где k указывает на другую
     code-ячейку, не подтверждающую токен по компаратору модуля, → k отвергнут; (б) очистка выводов
     (и source для B10c/B10d) ячеек Q29_SOURCES[k] в памяти → k отвергнут. Нет такой ячейки — провал."""
     m = _mod(name)
     data = _real(name)
     sources = m.Q29_SOURCES
-    keys = [k for k in sources if k not in set(m.Q29_UNCONFIRMED)]
+    keys = list(sources)
     clear_src = name in ("B10c", "B10d")
     problems, n_a, n_b = [], 0, 0
     for k in keys:
