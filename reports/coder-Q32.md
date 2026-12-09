@@ -61,3 +61,31 @@
 - `reports/tester-Q32.md`, `reports/reviewer-Q32.md` — роли тестера/ревьюера, не кодера.
 - Полный прогон критерия 3 в целевом окружении `.venv-tests` (numpy 2.5.5) не выполнялся: в нём нет pytest
   (в этой рабочей копии `.venv-tests` не доустановлен); исполняемые тесты сверялись в system-python.
+
+## Круг 2
+
+Дефект (ровно один): `tests/test_Q32.py::test_inv_1_detector_value_printed_by_source_rejected` красный —
+сообщение детектора (б4) INV-1 не содержит слово «печатает», которого требует спека `specs/Q32.md`
+(п. 4, строка 146). Фактически возвращалось «ключ подтверждается выводом source-ячейки (не параметр)».
+
+Исправлено (реализация, не тест и не спека): в `tests/test_Q29.py` в `q29_params_errors` изменён текст
+сообщения — добавлено «: она его печатает». Теперь:
+`…: ключ подтверждается выводом source-ячейки: она его печатает (не параметр)`.
+Ключи/категории реестров `Q29_PARAMS` не тронуты; проверка не ослаблена.
+
+Команда:
+```
+docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" course-tests:latest python -m pytest tests/test_Q29.py tests/test_Q32.py tests/test_B05.py tests/test_B06b.py tests/test_B07a.py tests/test_B10c.py tests/test_B10d.py -q -m "not slow"
+```
+Хвост вывода: `2 failed, 211 passed, 7 deselected in 198.98s` — оба FAILED предсуществующие и не связаны с
+правкой: `tests/test_B07a.py::test_inv_4_task1_check_rejects_lazy_clean_logs` и
+`test_inv_4_task1_check_accepts_reference_solution` (нет `/work/.venv-tests/bin/python` — Linux-venv,
+отсутствует в образе/репо).
+
+Целевой тест и весь `test_Q29.py` зелёные:
+```
+docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" course-tests:latest python -m pytest "tests/test_Q32.py::test_inv_1_detector_value_printed_by_source_rejected" tests/test_Q29.py -q -m "not slow"
+```
+→ `32 passed in 27.24s`.
+
+Сборка: `python site/build_site.py` → `lessons: 24` (rc 0).

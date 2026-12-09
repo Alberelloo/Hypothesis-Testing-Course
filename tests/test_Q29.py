@@ -298,7 +298,7 @@ def q29_params_errors(name, data, sources, params):
                         if not (isinstance(link, str) and len(link) >= 20):
                             errors.append(f"{where}: literal не равен токену и его сотой доле, а link пуст/короток")
                     if key not in _check(name, data, {key: source}):
-                        errors.append(f"{where}: ключ подтверждается выводом source-ячейки (не параметр)")
+                        errors.append(f"{where}: ключ подтверждается выводом source-ячейки: она его печатает (не параметр)")
         elif cat in ("norm", "illustration"):
             for f in ("source", "literal", "link"):
                 if f in rec:
