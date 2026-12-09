@@ -540,11 +540,19 @@ _(пусто)_
 `ai-track-runner` (Python 3.12.16, numpy 2.5.5, pandas 3.1.1) + остальные пины `tests/requirements-tests.txt`.
 Запуск: `docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" course-tests:latest python -m pytest tests/ -q -m "not slow"`.
 
-Известное ограничение: **полный быстрый набор в контейнере зависает на 62%** (больше 15 минут без прогресса;
-природа зависания не установлена, вероятно одна из исполняемых ячеек). Практика: гонять набор пофайлово с
-таймаутом. `tests/test_B07a.py::test_inv_4_task1_*` в контейнере красные, потому что тест ждёт
-`/work/.venv-tests/bin/python` — дефект окружения, не курса. AI-трек (грейдер, репетиция) на Windows вне
-контейнера не работает по построению (POSIX, HANDOFF §6).
+Полный быстрый набор **проходит, если гонять его кусками по файлам** (проверено 2026-12-09 на HEAD `157ad3d`,
+4 контейнера, 64 мин): **3780 passed, 11 failed, 2 errors, 2 skipped, 128 deselected**. Все 13 красных — окружение,
+ни один не связан с задачами курса: нет Linux-venv `/work/.venv-tests/bin/python` (`test_B07a::test_inv_4_task1_*` — 2,
+`test_V5::test_inv_5_test_b07c_green_on_head`, `test_Q08` — 3 failed + 2 errors на setup); нет шрифта Liberation
+(`test_V8::test_inv_1_rev_legend_clear_of_crossings`); байты фикстур генератора (`test_B13_P5::test_inv_2a_*`,
+`test_AI_24_parity::test_inv_24_3_*`, `test_AI_24_registry::test_inv_24_7_*`); POSIX-права под root
+(`test_AI_08::test_f1_fs_modification_outside_work_blocked`). Пять из них проверены на базе `c9500dd` — красные так же.
+
+**Поправка к более ранней записи.** Утверждение «полный набор в контейнере зависает на 62%» не подтвердилось:
+контейнер был снят по SIGKILL (код 137), а прогресс не появлялся в логе из-за буферизации вывода pytest при `Tee`.
+Зависания нет — есть отсутствие потоковой записи. Практика: гонять набор кусками по файлам либо писать вывод в файл
+без буферизации (`-s` / `PYTHONUNBUFFERED=1`). AI-трек (грейдер, репетиция) на Windows вне контейнера не работает
+по построению (POSIX, HANDOFF §6).
 
 Круг `course_cycle` на этой машине упирается в таймаут инструмента (90 мин) и в дефект плагина: шаблоны ролей
 не содержали плейсхолдеров `{{TASK}}`/`{{SPEC}}`/`{{FOCUS}}`/`{{TEST_COMMAND}}` — исправлено в `e3a0063`,
