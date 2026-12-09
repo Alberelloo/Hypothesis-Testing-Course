@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'">
+<title>Лекторий — ведущий</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+</head>
+<body>
+<div class="presenter">
+  <section class="stage" id="stage"></section>
+  <section class="next" id="next"></section>
+  <section class="notes" id="notes"></section>
+  <section class="controls">
+    <div class="timer" id="timer">90:00</div>
+    <div class="counter" id="counter">0 / 0</div>
+    <div class="buttons">
+      <button type="button" id="btn-audience">Аудитория</button>
+      <button type="button" id="btn-toc">Оглавление</button>
+      <button type="button" id="btn-timer">Таймер</button>
+      <button type="button" id="btn-reset">Сброс таймера</button>
+    </div>
+  </section>
+  <div class="toc hidden" id="toc"></div>
+</div>
+<script src="vendor/markdown-it/markdown-it.min.js"></script>
+<script src="vendor/katex/katex.min.js"></script>
+<script type="module" src="js/presenter.js"></script>
+</body>
+</html>

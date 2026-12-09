@@ -1,0 +1,479 @@
+"""Тесты ENV-01 (M1a): «Лекторий» — бандл, модель слайдов, рендер без исполнения.
+
+Спека specs/ENV-01.md. Только stdlib + pytest + фикстура built_site (второй прогон сборки —
+только ENV-01-D). env/build.py загружается importlib из ROOT/env/build.py; ноутбук — json.loads.
+Браузер и Node не запускаются. В файле нет строковых литералов, начинающихся с каталога сборки
+(инварианты Q10): каталог сборки доступен только как built_site.out.
+"""
+import ast
+import hashlib
+import importlib.util
+import json
+import re
+import subprocess
+from html.parser import HTMLParser
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from exec_helpers import ROOT, build_site
+
+
+def _load_env_build():
+    spec = importlib.util.spec_from_file_location("env_build", str(ROOT / "env" / "build.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+env = _load_env_build()
+
+
+# ---------------------------------------------------------------- helpers
+
+def _env_dir(site):
+    return site.out / "env"
+
+
+def _all_lessons(site):
+    return json.loads((_env_dir(site) / "manifest.json").read_text(encoding="utf-8"))["lessons"]
+
+
+def _nb(lesson):
+    return json.loads((ROOT / lesson["folder"] / lesson["notebook"]["name"]).read_text(encoding="utf-8"))
+
+
+def _sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 16), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _tree(d):
+    d = Path(d)
+    return {p.relative_to(d).as_posix(): p.read_bytes() for p in sorted(d.rglob("*")) if p.is_file()}
+
+
+def _md(src, **meta):
+    return {"cell_type": "markdown", "source": src.splitlines(True) or [src], "metadata": meta, "id": "x"}
+
+
+def _code(src, **meta):
+    cell = {"cell_type": "code", "source": src.splitlines(True) or [src], "metadata": meta, "id": "c"}
+    cell.setdefault("outputs", [])
+    return cell
+
+
+# ---------------------------------------------------------------- ENV-1
+
+def test_ENV1_notebooks_byte_for_byte(built_site):
+    lessons = _all_lessons(built_site)
+    assert len(lessons) == 24
+    assert sum(1 for l in lessons if l["kind"] == "theory") == 17
+    assert sum(1 for l in lessons if l["kind"] == "practice") == 7
+
+    env_dir = _env_dir(built_site)
+    paths = set()
+    for l in lessons:
+        src = ROOT / l["folder"] / l["notebook"]["name"]
+        assert src.is_file(), l["folder"]
+        dst = env_dir / l["notebook"]["path"]
+        assert dst.is_file(), l["notebook"]["path"]
+        assert _sha256(dst) == _sha256(src) == l["notebook"]["sha256"], l["id"]
+        paths.add((ROOT / l["folder"] / l["notebook"]["name"]).relative_to(ROOT).as_posix())
+
+    tree = set()
+    for course_dir in (p for p in ROOT.iterdir() if p.is_dir() and re.match(r"^\d\. ", p.name)):
+        for folder in course_dir.iterdir():
+            if not folder.is_dir():
+                continue
+            for nb in folder.glob("*.ipynb"):
+                if nb.name in ("lecture.ipynb", "practice.ipynb"):
+                    tree.add(nb.relative_to(ROOT).as_posix())
+    assert paths == tree
+
+
+# ---------------------------------------------------------------- ENV-2
+
+def test_ENV2_slide_structure(built_site):
+    env_dir = _env_dir(built_site)
+    for l in _all_lessons(built_site):
+        assert l["slides"] >= 1, l["id"]
+        assert len(l["cell_ids"]) == l["cells"], l["id"]
+        assert l["split"] in ("auto", "marked"), l["id"]
+
+        data = json.loads((env_dir / l["data"]["path"]).read_text(encoding="utf-8"))
+        assert _sha256(env_dir / l["data"]["path"]) == l["data"]["sha256"], l["id"]
+        assert _sha256(env_dir / l["notes"]["path"]) == l["notes"]["sha256"], l["id"]
+
+        idx = [c["i"] for c in data["cells"]]
+        assert idx == list(range(l["cells"])), l["id"]
+
+        seen = {}
+        for s in data["slides"]:
+            for i in s["cells"]:
+                assert i not in seen, (l["id"], i)
+                seen[i] = s["n"]
+            for i in s["notes"]:
+                assert i not in seen, (l["id"], i)
+                seen[i] = s["n"]
+        for c in data["cells"]:
+            if c["role"] == "skip":
+                assert c["i"] not in seen, (l["id"], c["i"])
+            else:
+                assert c["i"] in seen, (l["id"], c["i"])
+                assert c["slide"] == seen[c["i"]], (l["id"], c["i"])
+
+        for s in data["slides"]:
+            assert len(s["cells"]) >= 1, (l["id"], s["n"])
+        assert len(data["slides"]) == l["slides"], l["id"]
+
+
+# ---------------------------------------------------------------- ENV-3
+
+def test_ENV3_corpus_split_matches_markers(built_site):
+    for l in _all_lessons(built_site):
+        nb = _nb(l)
+        has_slide = any(
+            isinstance((c.get("metadata") or {}).get("slideshow"), dict)
+            and (c.get("metadata") or {}).get("slideshow").get("slide_type") == "slide"
+            for c in nb["cells"]
+        )
+        assert (l["split"] == "marked") == has_slide, l["id"]
+
+
+def test_ENV3_synthetic_auto_and_marked():
+    nb = {"cells": [_md("# A"), _md("text"), _md("## B")]}
+    r = env.split_slides(nb)
+    assert r["split"] == "auto"
+    assert len(r["slides"]) == 2
+    assert r["slides"][0]["cells"] == [0, 1]
+    assert r["slides"][1]["cells"] == [2]
+
+    nb2 = {"cells": [_md("# A"), _md("text", slideshow={"slide_type": "slide"}), _md("## B")]}
+    r2 = env.split_slides(nb2)
+    assert r2["split"] == "marked"
+    assert len(r2["slides"]) == 2
+    assert r2["slides"][0]["cells"] == [0]  # немаркированный пролог
+    assert r2["slides"][1]["cells"] == [1, 2]  # заголовок в marked слайд не начинает
+
+
+def test_ENV3_setext_and_indent_not_headers():
+    nb = {"cells": [_md("==="), _md("    # title"), _md("# Real")]}
+    r = env.split_slides(nb)
+    assert r["split"] == "auto"
+    assert len(r["slides"]) == 2
+    assert r["slides"][0]["cells"] == [0, 1]
+    assert r["slides"][1]["cells"] == [2]
+
+
+def test_ENV3_subslide_parent():
+    nb = {"cells": [_md("# A"), _md("x", slideshow={"slide_type": "subslide"}), _md("y")]}
+    r = env.split_slides(nb)
+    assert len(r["slides"]) == 2
+    assert r["slides"][0]["kind"] == "slide" and r["slides"][0]["parent"] is None
+    assert r["slides"][1]["kind"] == "subslide"
+    assert r["slides"][1]["parent"] == r["slides"][0]["n"]
+
+
+def test_ENV3_build_errors():
+    with pytest.raises(env.BuildError):  # notes на code-ячейке
+        env.split_slides({"cells": [_md("# A"), _code("x = 1", slideshow={"slide_type": "notes"})]})
+    with pytest.raises(env.BuildError):  # notes до первого слайда
+        env.split_slides({"cells": [_md("n", slideshow={"slide_type": "notes"})]})
+    with pytest.raises(env.BuildError):  # пустой слайд (метка slide на raw-ячейке)
+        env.split_slides({"cells": [
+            {"cell_type": "raw", "source": ["x"], "metadata": {"slideshow": {"slide_type": "slide"}}, "id": "r"},
+            _md("# B", slideshow={"slide_type": "slide"}),
+        ]})
+    with pytest.raises(env.BuildError):  # slide_type вне закрытого множества
+        env.split_slides({"cells": [_md("# A", slideshow={"slide_type": "bogus"})]})
+    with pytest.raises(env.BuildError):  # lecture.code вне закрытого множества
+        env.split_slides({"cells": [_code("x = 1", lecture={"code": "nope"})]})
+    with pytest.raises(env.BuildError):  # lecture.run вне закрытого множества
+        env.split_slides({"cells": [_code("x = 1", lecture={"run": "nope"})]})
+
+
+# ---------------------------------------------------------------- ENV-4
+
+def test_ENV4_notes_skip_have_no_source(built_site):
+    env_dir = _env_dir(built_site)
+    for l in _all_lessons(built_site):
+        data = json.loads((env_dir / l["data"]["path"]).read_text(encoding="utf-8"))
+        for c in data["cells"]:
+            if c["role"] in ("notes", "skip"):
+                assert "source" not in c, (l["id"], c["i"])
+                assert "outputs" not in c, (l["id"], c["i"])
+
+
+def test_ENV4_notes_verbatim_only_in_notes_file(built_site):
+    env_dir = _env_dir(built_site)
+    for l in _all_lessons(built_site):
+        nb = _nb(l)
+        data = json.loads((env_dir / l["data"]["path"]).read_text(encoding="utf-8"))
+        notes = json.loads((env_dir / l["notes"]["path"]).read_text(encoding="utf-8"))
+        for c in data["cells"]:
+            if c["role"] == "notes":
+                src = "".join(nb["cells"][c["i"]].get("source", []))
+                assert notes["notes"][str(c["i"])] == src, l["id"]
+
+
+def test_ENV4_synthetic_notes_via_build(tmp_path):
+    nb = {"cells": [
+        _md("# A"),
+        _md("заметка ведущего", slideshow={"slide_type": "notes"}),
+        _md("скрыто", slideshow={"slide_type": "skip"}),
+    ]}
+    folder = tmp_path / "x"
+    folder.mkdir()
+    nbpath = folder / "lecture.ipynb"
+    nbpath.write_text(json.dumps(nb, ensure_ascii=False), encoding="utf-8")
+    readme = folder / "README.md"
+    readme.write_text("# X\n\n> **Курс:** Тест · **Время:** 1.5 ч\n", encoding="utf-8")
+
+    lesson = SimpleNamespace(id="9.99", slug="x99", kind="theory", course_no=9, number=99,
+                             title="X", rel="x", folder=folder, notebook=nbpath, readme=readme)
+    out = tmp_path / "out"
+    env.build_bundle([(9, folder, [lesson])], out)
+
+    data = json.loads((out / "env" / "data" / "x99.json").read_text(encoding="utf-8"))
+    notes = json.loads((out / "env" / "notes" / "x99.json").read_text(encoding="utf-8"))
+    by_i = {c["i"]: c for c in data["cells"]}
+    assert "source" not in by_i[1] and "outputs" not in by_i[1]  # notes
+    assert "source" not in by_i[2] and "outputs" not in by_i[2]  # skip
+    assert notes["notes"]["1"] == "заметка ведущего"
+    assert (out / "env" / "notebooks" / "x99" / "lecture.ipynb").is_file()
+
+
+def _js_imports(path):
+    text = path.read_text(encoding="utf-8")
+    out = set()
+    for m in re.finditer(r"(?:from\s*|import\s*)['\"]([^'\"]+)['\"]", text):
+        out.add(m.group(1))
+    return out
+
+
+def _graph_reaches(js_dir, start, target):
+    seen = set()
+    stack = [start]
+    while stack:
+        cur = stack.pop()
+        if cur == target:
+            return True
+        if cur in seen:
+            continue
+        seen.add(cur)
+        for imp in _js_imports(js_dir / cur):
+            if imp.endswith(".js") and (js_dir / imp.replace("./", "")).is_file():
+                stack.append(imp.replace("./", ""))
+    return False
+
+
+def test_ENV4_import_graph_notes_only_presenter():
+    js_dir = ROOT / "env" / "js"
+    readers = [p.name for p in js_dir.glob("*.js") if "notes/" in p.read_text(encoding="utf-8")]
+    assert readers == ["notes.js"]
+
+    for entry in ("read.js", "index.js", "audience.js"):
+        assert not _graph_reaches(js_dir, entry, "notes.js"), entry
+    assert _graph_reaches(js_dir, "presenter.js", "notes.js")
+
+
+# ---------------------------------------------------------------- ENV-01-A
+
+class _AttrCollector(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.values = []
+
+    def handle_starttag(self, tag, attrs):
+        for name, val in attrs:
+            if name in ("src", "href", "poster", "srcset", "action") and val:
+                self.values.append(val)
+
+
+def test_ENV01A_html_no_external_urls(built_site):
+    env_dir = _env_dir(built_site)
+    for html in env_dir.glob("**/*.html"):
+        p = _AttrCollector()
+        p.feed(html.read_text(encoding="utf-8"))
+        for v in p.values:
+            assert not v.startswith(("http://", "https://", "//")), f"{html}: {v}"
+
+
+def test_ENV01A_css_js_no_external(built_site):
+    env_dir = _env_dir(built_site)
+    for p in list((env_dir / "css").glob("**/*")) + list((env_dir / "js").glob("**/*")):
+        if not p.is_file():
+            continue
+        text = p.read_text(encoding="utf-8")
+        assert "http://" not in text and "https://" not in text, p.name
+        assert "@import" not in text, p.name
+        for m in re.finditer(r"url\(([^)]*)\)", text):
+            assert "http" not in m.group(1), p.name
+
+
+def _no_urls(obj, path=""):
+    """Нет http(s):// вне ключей source/outputs/passport/title (title — подстрока source)."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k in ("source", "outputs", "passport", "title"):
+                continue
+            _no_urls(v, f"{path}.{k}")
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            _no_urls(v, f"{path}[{i}]")
+    elif isinstance(obj, str):
+        assert "http://" not in obj and "https://" not in obj, f"{path}: {obj!r}"
+
+
+def test_ENV01A_manifest_data_no_urls(built_site):
+    env_dir = _env_dir(built_site)
+    _no_urls(json.loads((env_dir / "manifest.json").read_text(encoding="utf-8")), "manifest")
+    for p in (env_dir / "data").glob("*.json"):
+        _no_urls(json.loads(p.read_text(encoding="utf-8")), p.name)
+
+
+def test_ENV01A_vendor_json(built_site):
+    env_dir = _env_dir(built_site)
+    vj = json.loads((env_dir / "vendor" / "vendor.json").read_text(encoding="utf-8"))
+    listed = set()
+    for e in vj:
+        f = env_dir / "vendor" / e["file"]
+        assert f.is_file(), e["file"]
+        assert _sha256(f) == e["sha256"], e["file"]
+        listed.add(e["file"].replace("\\", "/"))
+    actual = set()
+    for p in (env_dir / "vendor").rglob("*"):
+        if p.is_file() and p.name != "vendor.json":
+            actual.add(p.relative_to(env_dir / "vendor").as_posix())
+    assert actual == listed
+
+
+# ---------------------------------------------------------------- ENV-01-B
+
+def test_ENV01B_source_outputs_verbatim(built_site):
+    env_dir = _env_dir(built_site)
+    for l in _all_lessons(built_site):
+        nb = _nb(l)
+        data = json.loads((env_dir / l["data"]["path"]).read_text(encoding="utf-8"))
+        assert l["cell_ids"] == [c.get("id") for c in nb["cells"]], l["id"]
+        for c in data["cells"]:
+            i = c["i"]
+            src = "".join(nb["cells"][i].get("source", []))
+            if c["role"] in ("notes", "skip"):
+                continue
+            assert c["source"] == src, (l["id"], i)
+            assert c["outputs"] == nb["cells"][i].get("outputs", []), (l["id"], i)
+        for c in nb["cells"]:
+            md = c.get("metadata") or {}
+            sw = md.get("slideshow")
+            if isinstance(sw, dict) and "slide_type" in sw:
+                assert sw["slide_type"] in ("slide", "subslide", "fragment", "skip", "notes"), l["id"]
+            lec = md.get("lecture")
+            if isinstance(lec, dict):
+                if "code" in lec:
+                    assert lec["code"] in ("show", "collapse", "hide"), l["id"]
+                if "run" in lec:
+                    assert lec["run"] in ("auto", "manual"), l["id"]
+
+
+# ---------------------------------------------------------------- ENV-01-C
+
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'")
+
+
+def test_ENV01C_scaffold(built_site):
+    env_dir = _env_dir(built_site)
+    for name in ("index.html", "read.html", "audience.html", "presenter.html"):
+        text = (env_dir / name).read_text(encoding="utf-8")
+        assert CSP in text, name
+        assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", text), name
+        assert not re.search(r"\son\w+\s*=", text), name
+
+    for p in (env_dir / "js").glob("*.js"):
+        assert "import(" not in p.read_text(encoding="utf-8"), p.name
+
+    docs = built_site.out / "docs"
+    assert not (env_dir / "manifest.json").resolve().is_relative_to(docs.resolve())
+    assert not docs.resolve().is_relative_to((env_dir / "manifest.json").resolve().parent)
+
+    vendor = env_dir / "vendor"
+    assert (vendor / "markdown-it" / "markdown-it.min.js").is_file()
+    assert (vendor / "katex" / "katex.min.js").is_file()
+    assert (vendor / "katex" / "katex.min.css").is_file()
+    assert (vendor / "plotly" / "plotly.min.js").is_file()
+
+
+# ---------------------------------------------------------------- ENV-01-D
+
+def test_ENV01D_reproducible(built_site, tmp_path):
+    dest = tmp_path / "second"
+    proc = build_site(ROOT, dest=dest)
+    assert proc.proc.returncode == 0, proc.proc.stderr[-2000:]
+    a = _tree(_env_dir(built_site))
+    b = _tree(dest / "env")
+    assert set(a) == set(b)
+    for rel in a:
+        assert a[rel] == b[rel], rel
+
+
+# ---------------------------------------------------------------- ENV-01-E
+
+def _git(*args):
+    r = subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=str(ROOT),
+                       capture_output=True, text=True, encoding="utf-8")
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr)
+    return r.stdout.strip()
+
+
+def _env_base():
+    for line in _git("log", "--reverse", "--format=%H%x1f%s").splitlines():
+        h, subj = line.split("\x1f", 1)
+        if subj.startswith("ENV-01:"):
+            return _git("rev-parse", h + "^")
+    pytest.skip("нет коммитов с темой «ENV-01:», BASE не определён")
+
+
+ALLOWED_RX = [
+    r"^site/build_site\.py$",
+    r"^env/",
+    r"^tests/test_ENV01\.py$",
+    r"^reports/.*ENV-01.*\.md$",
+    r"^reports/cycles/ENV-01-.*\.json$",
+    r"^specs/ENV-01\.md$",
+    r"^docs/PROGRESS\.md$",
+    r"^IMPROVEMENT-BACKLOG\.md$",
+    r"^docs/decisions/0034-.*\.md$",
+    r"^docs/decisions/0035-.*\.md$",
+    r"^docs/design/product-architecture\.md$",
+]
+
+
+def test_ENV01E_diff_within_whitelist():
+    base = _env_base()
+    rev = _git("rev-parse", "HEAD")
+    changed = _git("diff", "--name-only", base, rev).splitlines()
+    for f in changed:
+        assert any(re.match(rx, f) for rx in ALLOWED_RX), f"файл вне белого списка: {f}"
+    assert not any(f.endswith(".ipynb") for f in changed)
+
+
+def test_ENV01E_build_site_functions_unchanged():
+    base = _env_base()
+    base_src = _git("show", f"{base}:site/build_site.py").replace("\r\n", "\n")
+    rev_src = (ROOT / "site" / "build_site.py").read_text(encoding="utf-8").replace("\r\n", "\n")
+
+    def top_funcs(src):
+        out = {}
+        for node in ast.parse(src).body:
+            if isinstance(node, ast.FunctionDef) and node.name != "main":
+                out[node.name] = ast.dump(node, annotate_fields=False, include_attributes=False)
+        return out
+
+    assert top_funcs(base_src) == top_funcs(rev_src)

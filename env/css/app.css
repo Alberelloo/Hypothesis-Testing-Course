@@ -1,0 +1,237 @@
+/* «Лекторий» — среда ведения занятий. Системные шрифты, без внешних ресурсов. */
+:root {
+  --bg: #ffffff;
+  --bg-soft: #f6f7f9;
+  --panel: #ffffff;
+  --text: #1a1d21;
+  --muted: #5c6470;
+  --border: #e3e6ea;
+  --accent: #3b6fd4;
+  --accent-soft: #e8f0fc;
+  --code-bg: #f2f3f5;
+  --stderr: #b3261e;
+  --shadow: 0 1px 3px rgba(16, 24, 40, 0.08), 0 8px 24px rgba(16, 24, 40, 0.06);
+  --radius: 12px;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "Cascadia Mono", "Segoe UI Mono", Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111418;
+    --bg-soft: #181c22;
+    --panel: #1b2027;
+    --text: #e8eaed;
+    --muted: #9aa3af;
+    --border: #2b313a;
+    --accent: #6f9bef;
+    --accent-soft: #22304a;
+    --code-bg: #20262e;
+    --stderr: #f2b8b5;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 10px 28px rgba(0, 0, 0, 0.4);
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+h1, h2, h3, h4, h5, h6 {
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  margin: 0.4em 0 0.35em;
+}
+
+code, pre, kbd { font-family: var(--mono); }
+
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.85em 1em;
+  overflow-x: auto;
+  font-size: 0.92em;
+  line-height: 1.45;
+}
+
+pre.stream, pre.output { white-space: pre-wrap; word-break: break-word; }
+pre.stderr { color: var(--stderr); }
+
+img { max-width: 100%; height: auto; border-radius: 6px; }
+
+table { border-collapse: collapse; width: 100%; margin: 0.5em 0; }
+th, td { border: 1px solid var(--border); padding: 0.45em 0.7em; text-align: left; }
+th { background: var(--bg-soft); font-weight: 600; }
+
+details {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.6em 0.9em;
+  margin: 0.6em 0;
+  background: var(--panel);
+}
+details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+  outline: none;
+}
+details[open] summary { margin-bottom: 0.5em; }
+
+/* ---- iframe вывода text/html: sandbox, без скриптов ---- */
+iframe.html-output {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  display: block;
+}
+
+/* ---- plotly ---- */
+.plotly { width: 100%; }
+
+/* ---- слайд (аудитория) ---- */
+.slide {
+  width: 100%;
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 3.5vh 3vw;
+  font-size: clamp(1.05rem, 2.2vw, 1.5rem);
+  line-height: 1.5;
+}
+.slide h1 { font-size: clamp(1.6rem, 4.2vw, 3rem); }
+.slide h2 { font-size: clamp(1.35rem, 3.2vw, 2.2rem); }
+.slide h3 { font-size: clamp(1.15rem, 2.6vw, 1.7rem); }
+.slide p { margin: 0.35em 0; }
+.slide ul, .slide ol { margin: 0.3em 0; padding-left: 1.4em; }
+.slide li { margin: 0.2em 0; }
+.slide .katex-display { margin: 0.5em 0; }
+.slide-title {
+  font-size: clamp(1.6rem, 4.2vw, 3rem);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin: 0 0 0.35em;
+  line-height: 1.15;
+}
+
+/* ---- чтение ---- */
+.read {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 6rem;
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+.read .passport {
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.8em 1em;
+  color: var(--muted);
+  font-size: 0.95em;
+  margin-bottom: 1.5em;
+}
+.read .cell { margin: 1.4em 0; }
+
+/* ---- ведущий ---- */
+.presenter {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  gap: 0.9rem;
+  padding: 0.9rem;
+  height: 100vh;
+}
+.presenter .stage {
+  grid-column: 1 / 2;
+  grid-row: 1 / 4;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: auto;
+}
+.presenter .next {
+  grid-column: 2 / 3;
+  grid-row: 1 / 2;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.7rem 0.9rem;
+  overflow: auto;
+}
+.presenter .next h3 { margin-top: 0; color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.presenter .notes {
+  grid-column: 2 / 3;
+  grid-row: 2 / 3;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.7rem 0.9rem;
+  overflow: auto;
+  font-size: 0.95em;
+}
+.presenter .controls {
+  grid-column: 2 / 3;
+  grid-row: 3 / 4;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.7rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.presenter .timer { font-variant-numeric: tabular-nums; font-size: 1.4em; font-weight: 700; }
+.presenter .counter { color: var(--muted); }
+.presenter button {
+  font-family: var(--font);
+  font-size: 0.95em;
+  padding: 0.5em 0.9em;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-soft);
+  color: var(--text);
+  cursor: pointer;
+}
+.presenter button:hover { background: var(--accent-soft); }
+.presenter .toc {
+  position: fixed;
+  top: 0.9rem;
+  right: 0.9rem;
+  width: min(24rem, 88vw);
+  max-height: 72vh;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 0.6em;
+  overflow: auto;
+  font-size: 0.9em;
+  z-index: 20;
+}
+.presenter .toc a { display: block; padding: 0.25em 0.4em; border-radius: 6px; color: var(--text); }
+.presenter .toc a:hover, .presenter .toc a.current { background: var(--accent-soft); }
+
+/* ---- оглавление (индекс) ---- */
+.toc-page { max-width: 52rem; margin: 0 auto; padding: 2.5rem 1.25rem 6rem; }
+.toc-page h1 { font-size: 2rem; }
+.toc-page ul { list-style: none; padding: 0; }
+.toc-page li { margin: 0.25rem 0; }
+.toc-page a { display: block; padding: 0.55em 0.8em; border-radius: 8px; }
+.toc-page a:hover { background: var(--accent-soft); }
+.toc-page .kind { color: var(--muted); font-size: 0.85em; margin-left: 0.4em; }
+
+.hidden { display: none; }

@@ -89,9 +89,10 @@
 ### D7. Лицензии
 Всё — **проверить на M1** и записать в [external-references.md](../design/external-references.md); пока это [Гипотеза]: Jupyter
 (`jupyter_server`, `jupyterlab`, `ipykernel`) — BSD-3; ipywidgets — BSD-3; Pyodide — MPL-2.0; JupyterLite — BSD-3; расширение
-presenter — не проверено. Код LearnHarness (AGPL-3.0) не используется. JS-ассеты оболочки первого шага (ENV-01: markdown-it,
-KaTeX, plotly.js — браузерные сборки без сборщика, в `env/vendor/`) — MIT [Гипотеза: сверить с файлом лицензии дистрибутива при
-добавлении]; список с версиями и sha256 — `env/vendor/vendor.json`.
+presenter — не проверено. Код LearnHarness (AGPL-3.0) не используется. JS-ассеты оболочки первого шага (ENV-01: браузерные
+сборки без сборщика, в `env/vendor/`) — лицензии сверены с дистрибутивами при добавлении: markdown-it 14.1.0 — MIT;
+KaTeX 0.16.11 (JS/CSS) — MIT, шрифты KaTeX — SIL OFL 1.1; plotly.js 2.35.2 — MIT. Версии, лицензии и sha256 каждого файла —
+`env/vendor/vendor.json`.
 
 ### D8. Риски и митигации
 

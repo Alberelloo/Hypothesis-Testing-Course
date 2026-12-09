@@ -442,6 +442,19 @@ def main():
     print('lessons:', sum(len(l) for _, _, l in modules))
     print('playbook pages:', sum(len(l.playbook) for _, _, ls in modules for l in ls))
     print('bank pages:', sum(len(bank_files(d)) for _, d, _ in modules))
+    # --- шаг среды «Лекторий» (ENV-01): последним, бандл <OUT>/env/ ---
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('env_build', str(ROOT / 'env' / 'build.py'))
+    env_build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(env_build)
+    try:
+        manifest = env_build.build_bundle(modules, OUT)
+    except env_build.BuildError as e:
+        cell = e.cell if e.cell is not None else '?'
+        print(f'env: {e.lesson}: ячейка {cell}: {e}', file=sys.stderr)
+        sys.exit(1)
+    total_slides = sum(l['slides'] for l in manifest['lessons'])
+    print(f'env: lessons {len(manifest["lessons"])}, slides {total_slides}')
 
 
 if __name__ == '__main__':
