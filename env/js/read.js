@@ -1,9 +1,10 @@
-// Режим чтения (specs/ENV-01.md §F + ENV-05 п.2): ноутбук прокруткой, паспорт, решения
-// свёрнуты, без заметок и skip; боковое оглавление по заголовкам документа (sticky).
+// Режим чтения (specs/ENV-01.md §F + ENV-05 п.2 + ENV-06 B/F/H): ноутбук прокруткой,
+// паспорт, решения свёрнуты, без заметок и skip; иерархическое оглавление по заголовкам.
 
-import { renderCell, renderMarkdown, renderMarkdownInline } from './render.js';
+import { renderCellList, renderMarkdown, renderMarkdownInline, watchScheme } from './render.js';
 
 const TOC_KEY = 'lectorium.toc.v1';
+const REVEAL_KEY = 'lectorium.reveal.v1';
 
 function slug() {
   return location.hash.slice(1) || 'l01';
@@ -18,11 +19,20 @@ function headingOf(source) {
 }
 
 function tocOpen() {
-  try { return localStorage.getItem(TOC_KEY) !== '0'; } catch (e) { return true; }
+  try {
+    const v = localStorage.getItem(TOC_KEY);
+    if (v === null) return window.matchMedia('(min-width: 60rem)').matches;
+    return v !== '0';
+  } catch (e) { return true; }
 }
 
 function applyToc(open) {
   document.body.classList.toggle('toc-hidden', !open);
+  const btn = document.getElementById('btn-toc');
+  if (btn) {
+    btn.textContent = open ? '▾ Оглавление' : '▸ Оглавление';
+    btn.setAttribute('aria-expanded', String(open));
+  }
 }
 
 function toggleToc() {
@@ -31,22 +41,41 @@ function toggleToc() {
   try { localStorage.setItem(TOC_KEY, open ? '1' : '0'); } catch (e) { /* ignore */ }
 }
 
+// ENV-06 H: чтение хранит раскрытия в localStorage (по ключу слага и индексу ячейки).
+function revealMap() {
+  try {
+    const all = JSON.parse(localStorage.getItem(REVEAL_KEY) || '{}');
+    return (all && all[slug()]) || {};
+  } catch (e) { return {}; }
+}
+
+function onToggle(key, val) {
+  try {
+    const all = JSON.parse(localStorage.getItem(REVEAL_KEY) || '{}');
+    if (!all || typeof all !== 'object') return;
+    if (!all[slug()]) all[slug()] = {};
+    all[slug()][key] = val;
+    localStorage.setItem(REVEAL_KEY, JSON.stringify(all));
+  } catch (e) { /* ignore */ }
+}
+
+let _tocItems = [];
+
 function buildToc(data) {
   const el = document.getElementById('toc');
   if (!el) return;
   el.textContent = '';
-  const h3 = document.createElement('h3');
-  h3.textContent = 'Оглавление';
-  el.appendChild(h3);
+  _tocItems = [];
   for (let i = 0; i < data.cells.length; i += 1) {
     const cell = data.cells[i];
     if (cell.role === 'notes' || cell.role === 'skip') continue;
     if (cell.type !== 'markdown') continue;
     const h = headingOf(cell.source);
     if (!h) continue;
+    const depth = Math.min(h.level, 4) - 1;
     const a = document.createElement('a');
     a.href = '#cell-' + i;
-    if (h.level >= 2) a.className = 'toc-sub';
+    a.className = 'toc-l' + depth;
     renderMarkdownInline(a, h.text);
     a.addEventListener('click', (ev) => {
       ev.preventDefault();
@@ -54,20 +83,47 @@ function buildToc(data) {
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     el.appendChild(a);
+    _tocItems.push(a);
   }
 }
 
-async function main() {
-  const s = slug();
+let _raf = null;
+function onScroll() {
+  if (_raf) return;
+  _raf = requestAnimationFrame(() => {
+    _raf = null;
+    updateActive();
+  });
+}
+
+function updateActive() {
+  if (!_tocItems.length) return;
+  let current = null;
+  for (const a of _tocItems) {
+    const id = a.getAttribute('href').slice(1);
+    const target = document.getElementById(id);
+    if (target && target.getBoundingClientRect().top <= 96) current = a;
+  }
+  if (!current) return;
+  for (const a of _tocItems) {
+    const on = a === current;
+    a.classList.toggle('current', on);
+    if (on) a.setAttribute('aria-current', 'true');
+    else a.removeAttribute('aria-current');
+  }
+  current.scrollIntoView({ block: 'nearest' });
+}
+
+let data = null;
+let lesson = null;
+
+function renderAll() {
   const container = document.getElementById('app');
+  container.textContent = '';
   container.className = 'read with-toc';
 
-  const manifest = await (await fetch('manifest.json')).json();
-  const lesson = (manifest.lessons || []).find((l) => l.slug === s);
-  const data = await (await fetch('data/' + s + '.json')).json();
-
   const h1 = document.createElement('h1');
-  h1.textContent = (lesson ? lesson.id + '. ' : '') + (lesson ? lesson.title : s);
+  h1.textContent = (lesson ? lesson.id + '. ' : '') + (lesson ? lesson.title : slug());
   container.appendChild(h1);
 
   if (lesson && lesson.readme && lesson.readme.passport) {
@@ -77,15 +133,32 @@ async function main() {
     container.appendChild(p);
   }
 
+  const indices = [];
   for (let i = 0; i < data.cells.length; i += 1) {
     const cell = data.cells[i];
     if (cell.role === 'notes' || cell.role === 'skip') continue;
-    renderCell(container, cell, { id: 'cell-' + i });
+    indices.push(i);
   }
+  renderCellList(container, data, indices, {
+    reveal: revealMap(),
+    onToggle,
+    idFor: (i) => 'cell-' + i,
+  });
 
   buildToc(data);
   applyToc(tocOpen());
+}
+
+async function main() {
+  const s = slug();
+  const manifest = await (await fetch('manifest.json')).json();
+  lesson = (manifest.lessons || []).find((l) => l.slug === s);
+  data = await (await fetch('data/' + s + '.json')).json();
+
+  renderAll();
   document.getElementById('btn-toc').addEventListener('click', toggleToc);
+  window.addEventListener('scroll', onScroll, { passive: true });
+  watchScheme(() => { const y = window.scrollY; renderAll(); window.scrollTo(0, y); });
 }
 
 main();

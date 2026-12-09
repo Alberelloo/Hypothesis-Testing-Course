@@ -1,6 +1,6 @@
 // Окно аудитории (specs/ENV-01.md §F): полноэкранный слайд, без меню; fragment по шагу; состояние — из канала.
 
-import { renderSlideCells } from './render.js';
+import { renderSlideCells, watchScheme } from './render.js';
 import { state, subscribe, sayHello, restore } from './store.js';
 
 const cache = {};
@@ -20,10 +20,12 @@ async function render() {
   const slide = data.slides[state.slide] || data.slides[0] || null;
   const box = document.getElementById('slide');
   box.className = 'slide';
-  renderSlideCells(box, data, slide, state.fragment);
+  // ENV-06 H: аудитория применяет state.reveal и сама ничего не переключает.
+  renderSlideCells(box, data, slide, state.fragment, state.reveal || {}, null);
 }
 
 restore();
 subscribe(() => { render(); });
 sayHello();
+watchScheme(() => { render(); });
 render();

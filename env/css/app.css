@@ -14,6 +14,14 @@
   --radius: 12px;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, "Cascadia Mono", "Segoe UI Mono", Consolas, monospace;
+  --tok-comment: #5c6470;
+  --tok-keyword: #9c27b0;
+  --tok-string: #1a7f37;
+  --tok-number: #b35900;
+  --tok-title: #3b6fd4;
+  --tok-built-in: #3b6fd4;
+  --tok-meta: #5c6470;
+  --tok-literal: #b35900;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -29,6 +37,14 @@
     --code-bg: #20262e;
     --stderr: #f2b8b5;
     --shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 10px 28px rgba(0, 0, 0, 0.4);
+    --tok-comment: #9aa3af;
+    --tok-keyword: #d7aefb;
+    --tok-string: #7ee787;
+    --tok-number: #ffb454;
+    --tok-title: #6f9bef;
+    --tok-built-in: #6f9bef;
+    --tok-meta: #9aa3af;
+    --tok-literal: #ffb454;
   }
 }
 
@@ -67,14 +83,32 @@ pre {
 }
 
 pre.code { white-space: pre; overflow-x: auto; max-width: 100%; tab-size: 4; }
-/* Потоковый вывод (print/логи): без переноса строк + горизонтальный скролл (ENV-05 п.6). */
-pre.stream { white-space: pre; word-break: normal; }
-pre.output { white-space: pre-wrap; word-break: break-word; }
-/* Табличный text/plain (колонки, выровненные пробелами) — без переносов (ENV-05 п.6). */
-pre.output.table { white-space: pre; word-break: normal; overflow-x: auto; }
+/* ENV-06 E.1: текстовый вывод (stream/output/error) — всегда <pre> без переноса. */
+pre.stream, pre.output, pre.error { white-space: pre; overflow-x: auto; word-break: normal; }
 pre.stderr { color: var(--stderr); }
 
 img { max-width: 100%; height: auto; border-radius: 6px; }
+
+/* ENV-06 G.3: matplotlib PNG — карточка с белой подложкой и рамкой. */
+figure.figure {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.6rem;
+  box-shadow: var(--shadow);
+  margin: 0.6em 0;
+}
+figure.figure img { display: block; max-width: 100%; height: auto; }
+
+/* ENV-06 D.3: тема токенов highlight.js через --tok-*. */
+.hljs-comment { color: var(--tok-comment); font-style: italic; }
+.hljs-keyword { color: var(--tok-keyword); font-weight: 600; }
+.hljs-string { color: var(--tok-string); }
+.hljs-number { color: var(--tok-number); }
+.hljs-title { color: var(--tok-title); }
+.hljs-built_in { color: var(--tok-built-in); }
+.hljs-meta { color: var(--tok-meta); }
+.hljs-literal { color: var(--tok-literal); }
 
 table { border-collapse: collapse; width: 100%; margin: 0.5em 0; }
 th, td { border: 1px solid var(--border); padding: 0.45em 0.7em; text-align: left; }
@@ -111,12 +145,29 @@ details[open] summary { margin-bottom: 0.5em; }
 .code-block .code-toggle:hover { color: var(--accent); background: var(--accent-soft); }
 .code-block.code-collapsed .code { display: none; }
 
+/* ENV-06 A.6: группа кода — одна кнопка, прячется только код, вывод виден. */
+.code-group { position: relative; margin: 0.6em 0; }
+.code-group .code-toggle {
+  font-family: var(--font);
+  font-size: 0.82em;
+  padding: 0.3em 0.7em;
+  margin: 0 0 0.35em;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-soft);
+  color: var(--muted);
+  cursor: pointer;
+}
+.code-group .code-toggle:hover { color: var(--accent); background: var(--accent-soft); }
+.code-group.code-collapsed .code { display: none; }
+.code-group .code, .code-group .outputs { margin: 0.4em 0; }
+
 /* ---- iframe вывода text/html: sandbox, без скриптов ---- */
 iframe.html-output {
   width: 100%;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--panel);
   display: block;
 }
 
@@ -228,7 +279,7 @@ iframe.html-output {
   cursor: pointer;
 }
 .presenter button:hover { background: var(--accent-soft); }
-/* ---- боковое оглавление (сквозная панель, ENV-05 п.2) ---- */
+/* ---- боковое оглавление (сквозная панель, ENV-05 п.2 + ENV-06 B) ---- */
 .toc-sidebar {
   position: fixed;
   left: 0;
@@ -239,22 +290,22 @@ iframe.html-output {
   background: var(--panel);
   border-right: 1px solid var(--border);
   box-shadow: var(--shadow);
-  padding: 0.8rem;
+  padding: 3.6rem 0.8rem 0.8rem;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   font-size: 0.9em;
   z-index: 30;
   transition: transform 0.2s ease;
 }
-.toc-sidebar h3 {
-  margin: 0 0 0.5em;
-  color: var(--muted);
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.toc-sidebar a { display: block; padding: 0.22em 0.4em; border-radius: 6px; color: var(--text); }
-.toc-sidebar a:hover, .toc-sidebar a.current { background: var(--accent-soft); color: var(--accent); }
-.toc-sidebar a.toc-sub { padding-left: 1.4em; font-size: 0.95em; color: var(--muted); }
+.toc-sidebar a { display: block; padding: 0.22em 0.4em; border-radius: 6px; color: var(--text); overflow-wrap: anywhere; }
+.toc-sidebar a:hover { background: var(--accent-soft); color: var(--accent); }
+.toc-sidebar a.current { background: var(--accent-soft); color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.toc-num { color: var(--muted); }
+.toc-l0 { padding-left: 0.4rem; font-size: 0.95em; font-weight: 700; }
+.toc-l1 { padding-left: 1.3rem; font-size: 0.90em; }
+.toc-l2 { padding-left: 2.2rem; font-size: 0.86em; }
+.toc-l3 { padding-left: 3.1rem; font-size: 0.82em; color: var(--muted); }
 
 body.toc-hidden .toc-sidebar { transform: translateX(-100%); }
 .presenter.with-toc { margin-left: 17rem; }
@@ -270,6 +321,12 @@ body.toc-hidden .read.with-toc {
 }
 .presenter { transition: margin-left 0.2s ease; }
 .read { transition: margin-left 0.2s ease; }
+
+/* ENV-06 B.5: узкое окно — панель накладывается на контент. */
+@media (max-width: 60rem) {
+  .presenter.with-toc { margin-left: 0; }
+  .read.with-toc { margin-left: 0; }
+}
 
 .toc-toggle {
   position: fixed;

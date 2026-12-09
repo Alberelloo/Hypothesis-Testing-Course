@@ -6,6 +6,7 @@
 Функции: `BuildError`, `split_slides(nb)`, `build_lesson_data(nb, lesson)`,
 `build_bundle(modules, out)`. Ошибки модели — `BuildError` (называют ячейку).
 """
+import ast
 import hashlib
 import json
 import re
@@ -17,11 +18,20 @@ from urllib.parse import unquote
 SLIDE_TYPES = ('slide', 'subslide', 'fragment', 'skip', 'notes')
 CODE_MODES = ('show', 'collapse', 'hide')
 RUN_MODES = ('auto', 'manual')
+GROUP_KINDS = ('imports', 'functions', 'plotting', 'code')
+SOLUTION_WORDS = ('решение', 'эталон', 'ответ')
 
 # Фильтр ассетов — как copy_images в site/build_site.py (ADR 0016 R4).
 IMG_MD = re.compile(r'!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
 IMG_HTML = re.compile(r'<img\b[^>]*\bsrc="([^"]+)"')
 ATX = re.compile(r'^ {0,3}#{1,6}\s+\S')
+
+# ENV-06 C.1: закрытое множество строк прогресс-баров tqdm.
+PROGRESS_LINE = re.compile(
+    r"^\s*(?:\d+%\|[^|\r\n]*\|\s*\d+/\d+\s*\[[^\]\r\n]*\][^\r\n]*"
+    r"|\d+it\s+\[[^\]\r\n]*\]"
+    r"|\d+/\d+\s+\[[^\]\r\n]*\])\s*$"
+)
 
 
 class BuildError(Exception):
@@ -86,6 +96,149 @@ def _cell_meta(cell, i):
                 raise BuildError(f'lecture.run {lec["run"]!r} вне {list(RUN_MODES)}', cell=i)
             run = lec['run']
     return st, code, run
+
+
+def clean_outputs(outputs):
+    """ENV-06 C.2: удалить сегменты прогресс-баров из каждого `stream`, пустой поток — отбросить."""
+    result = []
+    for o in outputs:
+        if not isinstance(o, dict) or o.get('output_type') != 'stream':
+            result.append(o)
+            continue
+        text = o.get('text', '')
+        if isinstance(text, list):
+            text = ''.join(str(t) for t in text)
+        elif not isinstance(text, str):
+            text = str(text)
+        segments = re.split(r'[\r\n]', text)
+        kept = [s for s in segments if not PROGRESS_LINE.match(s)]
+        cleaned = '\n'.join(kept)
+        if cleaned == '':
+            continue
+        new_o = dict(o)
+        new_o['text'] = cleaned
+        result.append(new_o)
+    return result
+
+
+def _solution_word(text):
+    """Текст ATX-заголовка — `Решение`/`Эталон`/`Ответ` (F.1: регистр и крайние `:` `.` `*` не важны)."""
+    s = text.strip()
+    s = s.strip('*').strip()
+    s = s.strip(':.').strip()
+    return s.casefold() in SOLUTION_WORDS
+
+
+def _auto_kind(source):
+    """ENV-06 A.4: авто-вид группы по ast (imports/functions/code)."""
+    cleaned = '\n'.join(line for line in source.split('\n') if not re.match(r'^\s*[%!]{1,2}\w', line))
+    try:
+        tree = ast.parse(cleaned)
+    except SyntaxError:
+        return 'code'
+    stmts = []
+    for n in tree.body:
+        if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str):
+            continue  # docstring
+        stmts.append(n)
+    if not stmts:
+        return 'code'
+    if all(isinstance(n, (ast.Import, ast.ImportFrom)) for n in stmts):
+        return 'imports'
+    if any(isinstance(n, (ast.FunctionDef, ast.ClassDef)) for n in stmts) and \
+            all(isinstance(n, (ast.FunctionDef, ast.ClassDef, ast.Import, ast.ImportFrom)) for n in stmts):
+        return 'functions'
+    return 'code'
+
+
+def _solution_flags(nb):
+    """ENV-06 F.1: решение = тег `solution` ИЛИ ячейка раздела решения (текстовое правило)."""
+    cells = nb['cells']
+    solution = ['solution' in ((c.get('metadata') or {}).get('tags') or []) for c in cells]
+    section_level = None
+    for i, c in enumerate(cells):
+        if c.get('cell_type') != 'markdown':
+            if section_level is not None:
+                solution[i] = True
+            continue
+        first = ''.join(c.get('source', [])).split('\n', 1)[0]
+        m = re.match(r'^ {0,3}(#{1,6})\s+(.+?)\s*$', first)
+        if m is None:
+            if section_level is not None:
+                solution[i] = True
+            continue
+        level = len(m.group(1))
+        text = m.group(2).rstrip('#').strip()
+        if section_level is not None and level <= section_level:
+            section_level = None
+        if _solution_word(text):
+            section_level = level
+            solution[i] = True
+            continue
+        if section_level is not None:
+            solution[i] = True
+    return solution
+
+
+def _compute_groups(nb, roles, slide_of, codes, solution):
+    """ENV-06 A: максимальные последовательности группируемых code-ячеек внутри слайда, длина ≥ 2."""
+    cells = nb['cells']
+    eff = []
+    for i, c in enumerate(cells):
+        tags = (c.get('metadata') or {}).get('tags') or []
+        eff.append(codes[i] or ('collapse' if 'hide-input' in tags else 'show'))
+    labels = {}
+    for i, c in enumerate(cells):
+        lec = (c.get('metadata') or {}).get('lecture')
+        if isinstance(lec, dict) and 'group' in lec:
+            g = lec['group']
+            if g not in GROUP_KINDS:
+                raise BuildError(f'lecture.group {g!r} вне {list(GROUP_KINDS)}', cell=i)
+            labels[i] = g
+
+    groups = []
+    group_of = {}
+    cur = []
+    cur_kind = None
+
+    def flush():
+        nonlocal cur, cur_kind
+        if len(cur) >= 2:
+            kind = cur_kind
+            if kind is None:
+                combined = '\n'.join(''.join(cells[ci].get('source', [])) for ci in cur)
+                kind = _auto_kind(combined)
+            gid = 'g%d' % (len(groups) + 1)
+            groups.append({'id': gid, 'kind': kind, 'cells': list(cur)})
+            for ci in cur:
+                group_of[ci] = gid
+        cur = []
+        cur_kind = None
+
+    for i in range(len(cells)):
+        c = cells[i]
+        groupable = (c.get('cell_type') == 'code' and roles[i] == 'content'
+                     and eff[i] == 'show' and not solution[i])
+        label = labels.get(i)
+        if not groupable:
+            flush()
+            continue
+        if label is not None:
+            flush()
+            cur = [i]
+            cur_kind = label
+            continue
+        if cur:
+            prev = cur[-1]
+            if slide_of[prev] == slide_of[i] and prev + 1 == i:
+                cur.append(i)
+            else:
+                flush()
+                cur = [i]
+        else:
+            cur = [i]
+    flush()
+    return groups, group_of
 
 
 def _analyze(nb):
@@ -188,8 +341,10 @@ def split_slides(nb):
 
 
 def build_lesson_data(nb, lesson):
-    """Содержимое `data/<slug>.json` (B): ячейки без заметок/skip-текста, слайды."""
+    """Содержимое `data/<slug>.json` (B, I): ячейки без заметок/skip-текста, слайды, группы, решения."""
     mode, slides, roles, slide_of, codes, runs = _analyze(nb)
+    solution = _solution_flags(nb)
+    groups, group_of = _compute_groups(nb, roles, slide_of, codes, solution)
     cells = []
     for i, cell in enumerate(nb['cells']):
         tags = (cell.get('metadata') or {}).get('tags') or []
@@ -200,19 +355,22 @@ def build_lesson_data(nb, lesson):
             'type': cell.get('cell_type'),
             'slide': slide_of[i],
             'role': role,
-            'solution': 'solution' in tags,
+            'solution': solution[i],
             'hidden_input': 'hide-input' in tags,
             'code': None,
             'run': None,
+            'group': None,
         }
         if cell.get('cell_type') == 'code':
             d['code'] = codes[i] or ('collapse' if 'hide-input' in tags else 'show')
             d['run'] = runs[i] or 'auto'
+            d['group'] = group_of.get(i)
         if role not in ('notes', 'skip'):
             d['source'] = ''.join(cell.get('source', []))
-            d['outputs'] = cell.get('outputs', [])
+            d['outputs'] = clean_outputs(cell.get('outputs', []))
         cells.append(d)
-    return {'schema_version': 1, 'lesson': lesson.id, 'cells': cells, 'slides': slides}
+    return {'schema_version': 2, 'lesson': lesson.id, 'cells': cells, 'slides': slides,
+            'groups': groups}
 
 
 def _count_outputs(nb):
@@ -294,6 +452,7 @@ def _build_lesson(lesson, nb, env_dst):
         'cell_ids': [c.get('id') for c in nb['cells']],
         'slides': len(data['slides']),
         'assets': len(assets),
+        'groups': data['groups'],
         'data': {'path': f'data/{slug}.json', 'sha256': _sha256(data_path)},
         'notes': {'path': f'notes/{slug}.json', 'sha256': _sha256(notes_path), 'cells': len(notes)},
         'outputs': _count_outputs(nb),
@@ -330,7 +489,7 @@ def build_bundle(modules, out):
                 e.lesson = lesson.id
             raise
     manifest = {
-        'schema_version': 1,
+        'schema_version': 2,
         'product': 'Лекторий',
         'lessons': manifest_lessons,
         'vendor': 'vendor/vendor.json',

@@ -9,7 +9,8 @@
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
 </head>
 <body>
-<aside class="toc-sidebar" id="toc"></aside>
+<button type="button" class="toc-toggle" id="btn-toc" aria-expanded="true">▾ Оглавление</button>
+<aside class="toc-sidebar" id="toc" aria-label="Оглавление"></aside>
 <div class="presenter with-toc">
   <section class="stage" id="stage"></section>
   <section class="next" id="next"></section>
@@ -19,7 +20,6 @@
     <div class="counter" id="counter">0 / 0</div>
     <div class="buttons">
       <button type="button" id="btn-audience">Аудитория</button>
-      <button type="button" id="btn-toc">Оглавление</button>
       <button type="button" id="btn-timer">Таймер</button>
       <button type="button" id="btn-reset">Сброс таймера</button>
     </div>
@@ -27,6 +27,7 @@
 </div>
 <script src="vendor/markdown-it/markdown-it.min.js"></script>
 <script src="vendor/katex/katex.min.js"></script>
+<script src="vendor/highlight.js/highlight.min.js"></script>
 <script type="module" src="js/presenter.js"></script>
 </body>
 </html>

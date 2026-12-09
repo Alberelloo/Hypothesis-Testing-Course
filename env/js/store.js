@@ -5,7 +5,7 @@
 const CHANNEL_NAME = 'lectorium.v1';
 const KEY = 'lectorium.state.v1';
 
-export const state = { lesson: null, slide: 0, fragment: 0 };
+export const state = { lesson: null, slide: 0, fragment: 0, reveal: {} };
 
 let channel = null;
 try { channel = new BroadcastChannel(CHANNEL_NAME); } catch (e) { channel = null; }

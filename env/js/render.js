@@ -1,11 +1,17 @@
-// Рендер ячеек и выводов (specs/ENV-01.md §D + правки ENV-05).
+// Рендер ячеек и выводов (specs/ENV-01.md §D + ENV-05 + ENV-06a).
 // Среда ничего не вычисляет — только показывает. Глобалы загружены классическими
-// <script> (UMD): window.markdownit, window.katex, window.Plotly.
+// <script> (UMD): window.markdownit, window.katex, window.Plotly, window.hljs.
+
+import { applyPlotlyTheme } from './plotly-theme.js';
 
 const WIDGET_VIEW = 'application/vnd.jupyter.widget-view+json';
 const PLOTLY = 'application/vnd.plotly.v1+json';
-// ENV-05 п.1: код длиннее этого числа строк свёрнут по умолчанию, короткий — показан.
+// ENV-05 п.1 / ENV-06 A.5: код длиннее этого числа строк свёрнут по умолчанию.
 const LONG_CODE_LINES = 15;
+
+// ENV-06 E.2: переменные палитры, вычисляемые в родителе и внедряемые в srcdoc.
+const HTML_OUT_VARS = ['--bg', '--bg-soft', '--panel', '--text', '--muted', '--border',
+  '--accent', '--accent-soft', '--font', '--mono'];
 
 function escapeHtml(s) {
   return String(s)
@@ -124,10 +130,6 @@ function md() {
 }
 
 // ---- Пост-обработка отрендеренного DOM: $...$ / $$...$$ → KaTeX (ENV-05 п.4). ----
-// markdown-it с html:true не разбирает inline-разметку внутри HTML-блоков (например,
-// <summary>Переход к $B(t)$</summary>), поэтому проходим по текстовым узлам готового DOM
-// и дорисовываем оставшиеся долларовые формулы. KaTeX-вывод не содержит `$`, двойного
-// разбора нет. Узлы внутри <code>/<pre>/<script>/<style> и внутри .katex не трогаем.
 
 function katexHtml(content, display) {
   try {
@@ -201,16 +203,29 @@ function renderMathInElement(root) {
   }
 }
 
+// ENV-06 D.2: подсветка fences `python`/`py` в markdown.
+function highlightFences(root) {
+  if (!window.hljs) return;
+  for (const code of root.querySelectorAll('pre code.language-python, pre code.language-py')) {
+    try {
+      if (code.classList.contains('language-py') && !code.classList.contains('language-python')) {
+        code.classList.add('language-python');
+      }
+      window.hljs.highlightElement(code);
+    } catch (e) { /* подсветка не обязана ломать рендер */ }
+  }
+}
+
 export function renderMarkdown(el, text) {
   const node = document.createElement('div');
   node.className = 'markdown';
   node.innerHTML = md().render(text || '');
   renderMathInElement(node);
+  highlightFences(node);
   el.appendChild(node);
 }
 
-// Inline-markdown (без блочных правил): заголовок слайда не должен превращаться
-// в список (`06. …` → <ol start="6">) — используем renderInline.
+// Inline-markdown (без блочных правил).
 export function renderMarkdownInline(el, text) {
   const node = document.createElement('div');
   node.className = 'markdown';
@@ -255,7 +270,9 @@ function renderPlotly(el, value) {
   el.appendChild(div);
   loadPlotly(() => {
     try {
-      window.Plotly.newPlot(div, (spec && spec.data) || [], (spec && spec.layout) || {},
+      const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const themed = applyPlotlyTheme(spec, dark);
+      window.Plotly.newPlot(div, (themed && themed.data) || [], (themed && themed.layout) || {},
         { staticPlot: true, responsive: true });
     } catch (e) {
       div.textContent = 'График не отобразился: ' + e.message;
@@ -263,12 +280,25 @@ function renderPlotly(el, value) {
   });
 }
 
+function htmlOutStyle(containerEl) {
+  const cs = getComputedStyle(document.documentElement);
+  const parts = [];
+  for (const v of HTML_OUT_VARS) {
+    parts.push(v + ': ' + cs.getPropertyValue(v).trim());
+  }
+  parts.push('--html-out-font-size: ' + getComputedStyle(containerEl).fontSize);
+  return ':root{' + parts.join('; ') + ';}';
+}
+
 function renderHtml(el, html) {
   const iframe = document.createElement('iframe');
   iframe.className = 'html-output';
   iframe.setAttribute('sandbox', 'allow-same-origin');
   iframe.setAttribute('title', 'Вывод');
-  iframe.srcdoc = html;
+  const style = '<meta charset="utf-8">'
+    + '<style>' + htmlOutStyle(el) + '</style>'
+    + '<link rel="stylesheet" href="css/html-output.css">';
+  iframe.srcdoc = style + (html || '');
   iframe.addEventListener('load', () => {
     try {
       const doc = iframe.contentDocument || iframe.contentWindow.document;
@@ -279,17 +309,6 @@ function renderHtml(el, html) {
     } catch (e) { /* доступ закрыт — оставляем высоту по умолчанию */ }
   });
   el.appendChild(iframe);
-}
-
-// Табличный text/plain (строки, выровненные пробелами) рендерим без переносов (ENV-05 п.6).
-function looksLikeTable(text) {
-  const lines = String(text).split('\n');
-  if (lines.length < 2) return false;
-  let spaced = 0;
-  for (const l of lines) {
-    if (/^\s{2,}\S/.test(l) || /\S {2,}\S/.test(l)) spaced += 1;
-  }
-  return spaced >= 2;
 }
 
 function renderRich(el, data, suppressText) {
@@ -305,14 +324,17 @@ function renderRich(el, data, suppressText) {
   } else if (mime === 'text/html') {
     renderHtml(el, data[mime]);
   } else if (mime === 'image/png') {
+    const fig = document.createElement('figure');
+    fig.className = 'figure';
     const img = document.createElement('img');
     img.alt = '';
     img.src = 'data:image/png;base64,' + data[mime];
-    el.appendChild(img);
+    fig.appendChild(img);
+    el.appendChild(fig);
   } else if (mime === 'text/plain') {
     if (suppressText) return; // ENV-05 п.5: рядом с widget-view text/plain не показывать.
     const pre = document.createElement('pre');
-    pre.className = 'output' + (looksLikeTable(data[mime]) ? ' table' : '');
+    pre.className = 'output';
     pre.textContent = data[mime];
     el.appendChild(pre);
   } else {
@@ -331,7 +353,6 @@ function renderRich(el, data, suppressText) {
 
 export function renderOutputs(el, outputs) {
   const list = outputs || [];
-  // Если в выводах ячейки есть widget-view, text/plain (repr функции/виджета) не показываем.
   const hasWidget = list.some((o) => o
     && (o.output_type === 'execute_result' || o.output_type === 'display_data')
     && o.data && Object.prototype.hasOwnProperty.call(o.data, WIDGET_VIEW));
@@ -372,57 +393,187 @@ export function renderOutputs(el, outputs) {
   }
 }
 
-// ---- ячейки ----
-
-function renderCode(el, cell) {
-  const code = document.createElement('pre');
-  code.className = 'code';
-  code.textContent = cell.source || '';
-
+function outputsDiv(cell) {
   const outputs = document.createElement('div');
   outputs.className = 'outputs';
   renderOutputs(outputs, cell.outputs);
+  return outputs;
+}
 
-  if (cell.solution) {
-    const det = document.createElement('details');
-    det.className = 'solution';
-    const sum = document.createElement('summary');
-    sum.textContent = 'Решение';
-    det.appendChild(sum);
-    det.appendChild(code);
-    det.appendChild(outputs);
-    el.appendChild(det);
-    return;
+// ENV-06 D.2: <pre class="code hljs"> с <code class="language-python">, запасной путь — текст.
+function codePre(cell) {
+  const pre = document.createElement('pre');
+  const src = cell.source || '';
+  if (window.hljs) {
+    pre.className = 'code hljs';
+    const code = document.createElement('code');
+    code.className = 'language-python';
+    try {
+      code.innerHTML = window.hljs.highlight(src, { language: 'python', ignoreIllegals: true }).value;
+    } catch (e) {
+      code.textContent = src;
+    }
+    pre.appendChild(code);
+  } else {
+    pre.className = 'code';
+    pre.textContent = src;
   }
+  return pre;
+}
+
+// ENV-06 F.1 (зеркало build.py): слово раздела решения.
+function solutionWord(text) {
+  let s = (text || '').trim();
+  s = s.replace(/^\*+|\*+$/g, '').trim();
+  s = s.replace(/^[:.]+|[:.]+$/g, '').trim();
+  return /^(решение|эталон|ответ)$/i.test(s);
+}
+
+function solutionHeading(text) {
+  const first = String(text).split('\n', 1)[0] || '';
+  const m = /^\s{0,3}#{1,6}\s+(.+?)\s*$/.exec(first);
+  if (!m) return null;
+  return solutionWord(m[1]) ? m[1] : null;
+}
+
+// ---- группы и решения ----
+
+function groupKind(data, groupId) {
+  const gs = data.groups || [];
+  for (const g of gs) if (g.id === groupId) return g.kind;
+  return 'code';
+}
+
+function groupTitle(kind, n, m) {
+  const names = { imports: 'Библиотеки', functions: 'Функции', plotting: 'Функции визуализации', code: 'Код' };
+  return (names[kind] || 'Код') + ' · ' + n + ' ячеек · ' + m + ' строк';
+}
+
+function renderGroupBlock(el, data, cells, opts) {
+  const first = cells[0];
+  const groupId = data.cells[first].group;
+  const kind = groupKind(data, groupId);
+  const m = cells.reduce((s, idx) => s + (data.cells[idx].source || '').split('\n').length, 0);
+  const groupDiv = document.createElement('div');
+  groupDiv.className = 'code-group';
+  groupDiv.setAttribute('data-group', groupId);
+  if (opts.id) groupDiv.id = opts.id;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'code-toggle';
+  btn.textContent = groupTitle(kind, cells.length, m);
+  const key = String(first);
+  const reveal = opts.reveal || {};
+  const onToggle = opts.onToggle || null;
+  const defaultCollapsed = m > LONG_CODE_LINES;
+  let collapsed = reveal[key] !== undefined ? !reveal[key] : defaultCollapsed;
+  function refresh() {
+    groupDiv.classList.toggle('code-collapsed', collapsed);
+    btn.setAttribute('aria-expanded', String(!collapsed));
+  }
+  btn.addEventListener('click', () => {
+    collapsed = !collapsed;
+    refresh();
+    if (onToggle) onToggle(key, !collapsed);
+  });
+  refresh();
+  groupDiv.appendChild(btn);
+  for (const idx of cells) {
+    const c = data.cells[idx];
+    groupDiv.appendChild(codePre(c));
+    groupDiv.appendChild(outputsDiv(c));
+  }
+  el.appendChild(groupDiv);
+}
+
+function solutionDetails(cellIndex, reveal, onToggle) {
+  const det = document.createElement('details');
+  det.className = 'solution';
+  const sum = document.createElement('summary');
+  sum.textContent = 'Решение';
+  det.appendChild(sum);
+  const key = String(cellIndex);
+  if (reveal && reveal[key] !== undefined) det.open = !!reveal[key];
+  if (onToggle) det.addEventListener('toggle', () => onToggle(key, det.open));
+  return det;
+}
+
+function appendSolutionCell(det, cell) {
+  if (cell.type === 'code') {
+    det.appendChild(codePre(cell));
+    det.appendChild(outputsDiv(cell));
+  } else if (cell.type === 'markdown') {
+    let src = cell.source;
+    if (solutionHeading(src)) {
+      src = stripLeadingHeading(src);
+      if (!src.trim()) return; // ячейка — только заголовок раздела, её заменяет summary.
+    }
+    const box = document.createElement('div');
+    box.className = 'markdown';
+    renderMarkdown(box, src);
+    det.appendChild(box);
+  }
+}
+
+function renderSolutionBlock(el, data, cells, opts) {
+  const det = solutionDetails(cells[0], opts.reveal, opts.onToggle);
+  if (opts.id) det.id = opts.id;
+  for (const idx of cells) appendSolutionCell(det, data.cells[idx]);
+  el.appendChild(det);
+}
+
+// ENV-06 H: явные <details> из markdown — k-й в ячейке i → ключ «i.k».
+function attachDetailsReveal(root, cellIndex, reveal, onToggle) {
+  const details = root.querySelectorAll('details');
+  details.forEach((det, k) => {
+    const key = cellIndex + '.' + k;
+    if (reveal && reveal[key] !== undefined) det.open = !!reveal[key];
+    if (onToggle) det.addEventListener('toggle', () => onToggle(key, det.open));
+  });
+}
+
+// ---- ячейки ----
+
+function renderCode(el, cell, opts) {
+  const code = codePre(cell);
+  const outputs = outputsDiv(cell);
   if (cell.code === 'hide') {
     el.appendChild(outputs);
     return;
   }
+  const key = String(cell.i);
+  const reveal = opts.reveal || {};
+  const onToggle = opts.onToggle || null;
   if (cell.code === 'collapse') {
     const det = document.createElement('details');
     const sum = document.createElement('summary');
     sum.textContent = 'Код';
+    if (reveal[key] !== undefined) det.open = !!reveal[key];
+    if (onToggle) det.addEventListener('toggle', () => onToggle(key, det.open));
     det.appendChild(sum);
     det.appendChild(code);
     el.appendChild(det);
     el.appendChild(outputs);
     return;
   }
-  // code === 'show': сворачиваемый блок кода (ENV-05 п.1).
-  // По умолчанию длинный код свёрнут, короткий показан; кнопка переключает в любом режиме.
+  // code === 'show': сворачиваемый блок кода (ENV-05 п.1), состояние — reveal.
   const long = (cell.source || '').split('\n').length > LONG_CODE_LINES;
+  let collapsed = reveal[key] !== undefined ? !reveal[key] : long;
   const wrap = document.createElement('div');
   wrap.className = 'code-block';
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'code-toggle';
-  let collapsed = long;
   function refresh() {
     wrap.classList.toggle('code-collapsed', collapsed);
     btn.textContent = collapsed ? 'Показать код' : 'Скрыть код';
     btn.setAttribute('aria-expanded', String(!collapsed));
   }
-  btn.addEventListener('click', () => { collapsed = !collapsed; refresh(); });
+  btn.addEventListener('click', () => {
+    collapsed = !collapsed;
+    refresh();
+    if (onToggle) onToggle(key, !collapsed);
+  });
   refresh();
   wrap.appendChild(btn);
   wrap.appendChild(code);
@@ -432,18 +583,26 @@ function renderCode(el, cell) {
 
 export function renderCell(el, cell, opts) {
   opts = opts || {};
-  let src = cell.source;
-  if (cell.type === 'markdown' && opts.stripHeading) {
-    src = stripLeadingHeading(cell.source);
-    if (!src.trim()) return; // ячейка — только заголовок, уже показанный как slide.title.
+  if (cell.solution) {
+    // ENV-06 F/ENV-22: ветка решения — раньше разбора по типу.
+    const det = solutionDetails(cell.i, opts.reveal, opts.onToggle);
+    appendSolutionCell(det, cell);
+    el.appendChild(det);
+    return;
   }
+  let src = cell.source;
   const box = document.createElement('div');
   box.className = 'cell cell-' + (cell.type || 'unknown');
   if (opts.id) box.id = opts.id;
   if (cell.type === 'markdown') {
+    if (opts.stripHeading) {
+      src = stripLeadingHeading(cell.source);
+      if (!src.trim()) return; // ячейка — только заголовок, уже показанный как slide.title.
+    }
     renderMarkdown(box, src);
+    attachDetailsReveal(box, cell.i, opts.reveal, opts.onToggle);
   } else if (cell.type === 'code') {
-    renderCode(box, cell);
+    renderCode(box, cell, opts);
   }
   el.appendChild(box);
 }
@@ -457,7 +616,54 @@ export function firstTitleCell(data, slide) {
   return -1;
 }
 
-export function renderSlideCells(container, data, slide, fragment) {
+// Порядок ячеек (список индексов) → контент: группы, решения, одиночные ячейки.
+export function renderCellList(container, data, indices, opts) {
+  opts = opts || {};
+  const reveal = opts.reveal || {};
+  const onToggle = opts.onToggle || null;
+  const titleCell = opts.titleCell;
+  const idFor = opts.idFor || null;
+  let pos = 0;
+  while (pos < indices.length) {
+    const i = indices[pos];
+    const cell = data.cells[i];
+    if (!cell) { pos += 1; continue; }
+    if (cell.solution) {
+      let j = pos;
+      const block = [];
+      while (j < indices.length) {
+        const c = data.cells[indices[j]];
+        if (!c || !c.solution) break;
+        block.push(indices[j]);
+        j += 1;
+      }
+      renderSolutionBlock(container, data, block, { reveal, onToggle, id: idFor ? idFor(i) : undefined });
+      pos = j;
+      continue;
+    }
+    if (cell.group) {
+      let j = pos;
+      const block = [];
+      while (j < indices.length) {
+        const c = data.cells[indices[j]];
+        if (!c || c.group !== cell.group) break;
+        block.push(indices[j]);
+        j += 1;
+      }
+      renderGroupBlock(container, data, block, { reveal, onToggle, id: idFor ? idFor(i) : undefined });
+      pos = j;
+      continue;
+    }
+    renderCell(container, cell, {
+      reveal, onToggle,
+      stripHeading: i === titleCell,
+      id: idFor ? idFor(i) : undefined,
+    });
+    pos += 1;
+  }
+}
+
+export function renderSlideCells(container, data, slide, fragment, reveal, onToggle) {
   container.textContent = '';
   if (!slide) return;
   const title = document.createElement('div');
@@ -465,15 +671,24 @@ export function renderSlideCells(container, data, slide, fragment) {
   renderMarkdownInline(title, slide.title || '');
   container.appendChild(title);
   const titleCell = firstTitleCell(data, slide);
+  const indices = [];
   let frag = 0;
   for (const i of slide.cells) {
     const cell = data.cells[i];
     if (!cell) continue;
     if (cell.role === 'fragment') {
-      if (frag < fragment) renderCell(container, cell, { stripHeading: i === titleCell });
+      if (frag < fragment) indices.push(i);
       frag += 1;
     } else {
-      renderCell(container, cell, { stripHeading: i === titleCell });
+      indices.push(i);
     }
   }
+  renderCellList(container, data, indices, { reveal, onToggle, titleCell });
+}
+
+// Смена prefers-color-scheme → повторный рендер (ENV-06 E.2/G.1).
+export function watchScheme(fn) {
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  if (mq.addEventListener) mq.addEventListener('change', fn);
+  else if (mq.addListener) mq.addListener(fn);
 }

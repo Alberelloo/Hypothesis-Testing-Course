@@ -1,6 +1,7 @@
-// Окно ведущего (specs/ENV-01.md §F): текущий слайд, следующий, заметки, таймер, N/M, оглавление, «Аудитория».
+// Окно ведущего (specs/ENV-01.md §F + ENV-06 B/H): текущий слайд, следующий, заметки,
+// таймер, N/M, иерархическое оглавление, «Аудитория». Раскрытия синхронизируются через state.reveal.
 
-import { renderSlideCells, renderCell, renderMarkdown, renderMarkdownInline, firstTitleCell } from './render.js';
+import { renderSlideCells, renderCellList, renderMarkdown, renderMarkdownInline, firstTitleCell, watchScheme } from './render.js';
 import { loadNotes } from './notes.js';
 import { state, setState, restore } from './store.js';
 
@@ -34,6 +35,13 @@ function slideCount() { return data ? data.slides.length : 0; }
 function currentSlide() { return data ? data.slides[state.slide] : null; }
 function nextSlide() { return data ? data.slides[state.slide + 1] : null; }
 
+function headingOf(source) {
+  const first = (source || '').split('\n', 1)[0] || '';
+  const m = /^\s{0,3}(#{1,6})\s+(.+?)\s*$/.exec(first);
+  if (!m) return null;
+  return { text: m[2].replace(/#+\s*$/, '').trim(), level: m[1].length };
+}
+
 // ---- навигация ----
 
 function goNext() {
@@ -42,7 +50,7 @@ function goNext() {
   if (state.fragment < sl.fragments) {
     setState({ fragment: state.fragment + 1 });
   } else if (state.slide + 1 < slideCount()) {
-    setState({ slide: state.slide + 1, fragment: 0 });
+    setState({ slide: state.slide + 1, fragment: 0, reveal: {} });
   }
 }
 
@@ -53,12 +61,12 @@ function goPrev() {
     setState({ fragment: state.fragment - 1 });
   } else if (state.slide > 0) {
     const prev = data.slides[state.slide - 1];
-    setState({ slide: state.slide - 1, fragment: prev ? prev.fragments : 0 });
+    setState({ slide: state.slide - 1, fragment: prev ? prev.fragments : 0, reveal: {} });
   }
 }
 
 function goTo(slide, fragment) {
-  setState({ lesson: slug(), slide, fragment: fragment || 0 });
+  setState({ lesson: slug(), slide, fragment: fragment || 0, reveal: {} });
 }
 
 // ---- таймер ----
@@ -109,15 +117,28 @@ function openAudience() {
   }
 }
 
+function applyToc(open) {
+  tocOpen = open;
+  document.body.classList.toggle('toc-hidden', !open);
+  const btn = document.getElementById('btn-toc');
+  if (btn) {
+    btn.textContent = open ? '▾ Оглавление' : '▸ Оглавление';
+    btn.setAttribute('aria-expanded', String(open));
+  }
+}
+
 function toggleToc() {
-  tocOpen = !tocOpen;
-  document.body.classList.toggle('toc-hidden', !tocOpen);
+  applyToc(!tocOpen);
   try { localStorage.setItem(TOC_KEY, tocOpen ? '1' : '0'); } catch (e) { /* ignore */ }
 }
 
 function restoreToc() {
-  try { tocOpen = localStorage.getItem(TOC_KEY) !== '0'; } catch (e) { tocOpen = true; }
-  document.body.classList.toggle('toc-hidden', !tocOpen);
+  let open = true;
+  try {
+    const v = localStorage.getItem(TOC_KEY);
+    open = v === null ? window.matchMedia('(min-width: 60rem)').matches : v !== '0';
+  } catch (e) { open = true; }
+  applyToc(open);
 }
 
 function toggleNotes() {
@@ -126,27 +147,50 @@ function toggleNotes() {
   if (el) el.classList.toggle('hidden', !notesVisible);
 }
 
+// ENV-06 H: ведущий переключает раскрытия → state.reveal.
+function onReveal(key, val) {
+  const reveal = Object.assign({}, state.reveal, { [key]: val });
+  setState({ reveal });
+}
+
 // ---- рендер ----
 
 function renderToc() {
   const el = document.getElementById('toc');
   if (!el || !data) return;
   el.textContent = '';
-  const h3 = document.createElement('h3');
-  h3.textContent = 'Оглавление';
-  el.appendChild(h3);
+  let slideDepth = 0;
   data.slides.forEach((s, n) => {
+    let depth;
+    if (s.kind === 'subslide') {
+      depth = Math.min(slideDepth + 1, 3);
+    } else {
+      const tc = firstTitleCell(data, s);
+      if (tc >= 0) {
+        const h = headingOf(data.cells[tc].source);
+        depth = h ? Math.min(h.level, 4) - 1 : slideDepth;
+      } else {
+        depth = slideDepth;
+      }
+      slideDepth = depth;
+    }
     const a = document.createElement('a');
     a.href = '#';
-    if (s.kind === 'subslide') a.className = 'toc-sub';
+    a.className = 'toc-l' + depth;
     const num = document.createElement('span');
+    num.className = 'toc-num';
     num.textContent = (n + 1) + '. ';
     a.appendChild(num);
     renderMarkdownInline(a, s.title || '');
-    if (n === state.slide) a.classList.add('current');
+    if (n === state.slide) {
+      a.classList.add('current');
+      a.setAttribute('aria-current', 'step');
+    }
     a.addEventListener('click', (ev) => { ev.preventDefault(); goTo(n, 0); });
     el.appendChild(a);
   });
+  const cur = el.querySelector('a.current');
+  if (cur) cur.scrollIntoView({ block: 'nearest' });
 }
 
 function renderNotes() {
@@ -176,7 +220,7 @@ function render() {
   const sl = currentSlide();
   if (sl && stage) {
     stage.textContent = '';
-    renderSlideCells(stage, data, sl, state.fragment);
+    renderSlideCells(stage, data, sl, state.fragment, state.reveal || {}, onReveal);
   }
   const nx = nextSlide();
   if (nextBox) {
@@ -190,12 +234,12 @@ function render() {
       renderMarkdown(t, nx.title || '');
       nextBox.appendChild(t);
       const titleCell = firstTitleCell(data, nx);
+      const indices = [];
       for (const i of nx.cells) {
         const cell = data.cells[i];
-        if (cell && cell.role !== 'fragment') {
-          renderCell(nextBox, cell, { stripHeading: i === titleCell });
-        }
+        if (cell && cell.role !== 'fragment') indices.push(i);
       }
+      renderCellList(nextBox, data, indices, { titleCell });
     }
   }
   if (counter) counter.textContent = (state.slide + 1) + ' / ' + slideCount();
@@ -221,9 +265,10 @@ async function boot() {
   document.getElementById('btn-reset').addEventListener('click', resetTimer);
   window.addEventListener('hashchange', () => {
     const s = slug();
-    if (state.lesson !== s) { setState({ lesson: s, slide: 0, fragment: 0 }); }
+    if (state.lesson !== s) { setState({ lesson: s, slide: 0, fragment: 0, reveal: {} }); }
     loadLesson(s);
   });
+  watchScheme(() => { render(); });
 }
 
 function onKey(ev) {

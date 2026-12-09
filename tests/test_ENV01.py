@@ -367,7 +367,7 @@ def test_ENV01B_source_outputs_verbatim(built_site):
             if c["role"] in ("notes", "skip"):
                 continue
             assert c["source"] == src, (l["id"], i)
-            assert c["outputs"] == nb["cells"][i].get("outputs", []), (l["id"], i)
+            assert c["outputs"] == env.clean_outputs(nb["cells"][i].get("outputs", [])), (l["id"], i)
         for c in nb["cells"]:
             md = c.get("metadata") or {}
             sw = md.get("slideshow")
@@ -448,10 +448,15 @@ ALLOWED_RX = [
     r"^reports/.*ENV-05.*\.md$",
     r"^reports/cycles/ENV-01-.*\.json$",
     r"^specs/ENV-01\.md$",
+    r"^specs/ENV-06\.md$",
+    r"^tests/test_ENV06\.py$",
+    r"^reports/.*ENV-06.*\.md$",
+    r"^reports/cycles/ENV-06-.*\.json$",
     r"^docs/PROGRESS\.md$",
     r"^IMPROVEMENT-BACKLOG\.md$",
     r"^docs/decisions/0034-.*\.md$",
     r"^docs/decisions/0035-.*\.md$",
+    r"^docs/decisions/0036-.*\.md$",
     r"^docs/design/product-architecture\.md$",
 ]
 
@@ -530,8 +535,8 @@ def test_ENV14_sidebar_toc_present_and_persistent():
     # Состояние панели запоминается (один и тот же ключ в обоих режимах).
     assert "lectorium.toc.v1" in pjs and "lectorium.toc.v1" in rjs
     assert "toc-hidden" in pjs and "toc-hidden" in rjs
-    # Presenter: разделы и подразделы из слайдов/subslide; read: по заголовкам документа.
-    assert "s.kind === 'subslide'" in pjs
+    # Presenter и read: иерархия по уровням заголовков (ENV-18); read — якоря #cell-.
+    assert "toc-l" in pjs and "toc-l" in rjs
     assert "headingOf" in rjs and "#cell-" in rjs
 
 
