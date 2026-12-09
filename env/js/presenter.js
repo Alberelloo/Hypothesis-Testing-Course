@@ -2,7 +2,8 @@
 // таймер, N/M, иерархическое оглавление, «Аудитория», запуск кода (▶/■/↺/⟳). Раскрытия синхронизируются
 // через state.reveal; ядро одно на занятие (state.kernel), очередь исполнения — state.queue.
 
-import { renderSlideCells, renderCellList, renderMarkdown, renderMarkdownInline, firstTitleCell, watchScheme, outputsFromIopub } from './render.js';
+import { renderSlideCells, renderCellList, renderMarkdown, renderMarkdownInline, firstTitleCell, outputsFromIopub } from './render.js';
+import { initTheme, subscribe } from './theme.js';
 import { loadNotes } from './notes.js';
 import { state, setState, restore } from './store.js';
 import { Kernel } from './kernel.js';
@@ -434,6 +435,7 @@ async function loadLesson(s) {
 }
 
 async function boot() {
+  initTheme();
   restore();
   restoreToc();
   await loadLesson(slug());
@@ -465,7 +467,8 @@ async function boot() {
     }
     loadLesson(s);
   });
-  watchScheme(() => { render(); });
+  // ENV-10: смена темы (в т.ч. «как в системе») → перерисовка без перезагрузки.
+  subscribe(() => { render(); });
 }
 
 function onKey(ev) {

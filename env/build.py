@@ -459,8 +459,8 @@ ABOUT_LIMIT = 120
 def _first_sentence(text, limit=ABOUT_LIMIT):
     """Первое предложение `text`, обрезанное до `limit` по границе предложения или слова.
 
-    Обрезка идёт только по границе (точка/восклицание/вопрос/многоточие или пробел), чтобы
-    не рвать слово посреди и не оставлять «…» внутри слова.
+    Если первое предложение длиннее лимита, обрезка идёт по границе слова (не рвёт слово
+    посреди) и завершается «…», чтобы описание не читалось как оборванная фраза.
     """
     text = re.sub(r'\s+', ' ', text).strip()
     if not text:
@@ -471,7 +471,11 @@ def _first_sentence(text, limit=ABOUT_LIMIT):
         return first
     head = text[:limit]
     cut = head.rfind(' ')
-    return (head[:cut] if cut > 0 else head).rstrip()
+    if cut > 0:
+        base = head[:cut].rstrip()
+    else:
+        base = head[:limit - 1].rstrip() if limit > 1 else ''
+    return base + '…'
 
 
 def _lesson_about(readme_text):

@@ -3,6 +3,7 @@
 // <script> (UMD): window.markdownit, window.katex, window.Plotly, window.hljs.
 
 import { applyPlotlyTheme } from './plotly-theme.js';
+import { resolvedTheme } from './theme.js';
 
 const WIDGET_VIEW = 'application/vnd.jupyter.widget-view+json';
 const PLOTLY = 'application/vnd.plotly.v1+json';
@@ -311,7 +312,8 @@ function renderPlotly(el, value, live) {
   el.appendChild(div);
   loadPlotly(() => {
     try {
-      const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      // ENV-10: тема — из переключателя (data-theme), а не напрямую из prefers-color-scheme.
+      const dark = resolvedTheme() === 'dark';
       const themed = applyPlotlyTheme(spec, dark);
       // ENV-02b: с ядром — живой (наведение/зум); без ядра — статичный, как в ENV-06a.
       const plotlyOpts = live
@@ -331,7 +333,9 @@ function htmlOutStyle(containerEl) {
     parts.push(v + ': ' + cs.getPropertyValue(v).trim());
   }
   parts.push('--html-out-font-size: ' + getComputedStyle(containerEl).fontSize);
-  return ':root{' + parts.join('; ') + ';}';
+  // ENV-10: color-scheme по текущей теме, чтобы скроллбары/формы iframe не следовали ОС.
+  const scheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  return ':root{' + parts.join('; ') + '; color-scheme: ' + scheme + ';}';
 }
 
 function renderHtml(el, html) {

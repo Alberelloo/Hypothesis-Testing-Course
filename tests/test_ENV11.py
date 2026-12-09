@@ -83,12 +83,12 @@ def test_ENV54_no_card_frame_on_lesson_rows(built_site):
 def test_ENV54_first_sentence_truncates_on_word_boundary():
     # Первое предложение целиком, если влезает в лимит.
     assert env._first_sentence("Первое. Второе.", 120) == "Первое."
-    # Длинное первое предложение режется по границе слова, не рвёт слово и не оставляет «…».
+    # Длинное первое предложение режется по границе слова (не рвёт слово) и завершается «…».
     s = " ".join(["слово"] * 30) + ". Хвост."
     r = env._first_sentence(s, 120)
     assert len(r) <= 120
-    assert "…" not in r
-    assert r.endswith("слово"), r
+    assert r.endswith("…"), r
+    assert r[:-1].endswith("слово"), r
 
 
 # ---------------------------------------------------------------- ENV-55 (три признака иерархии)

@@ -2,7 +2,8 @@
 // состояние — из канала. Единый исполнитель — ведущий; аудитория подключается к тому же kernel.id и
 // рендерит только iopub-сообщения с parent_header.session == state.kernel.session.
 
-import { renderSlideCells, watchScheme, outputsFromIopub } from './render.js';
+import { renderSlideCells, outputsFromIopub } from './render.js';
+import { initTheme, subscribe as subscribeTheme } from './theme.js';
 import { state, subscribe, sayHello, restore } from './store.js';
 import { Kernel } from './kernel.js';
 import { WidgetRuntime } from './widgets.js';
@@ -109,8 +110,10 @@ async function render() {
   });
 }
 
+initTheme();
 restore();
 subscribe(() => { connectKernel(); render(); });
 sayHello();
-watchScheme(() => { render(); });
+// ENV-10: смена темы (в т.ч. «как в системе») → перерисовка без перезагрузки.
+subscribeTheme(() => { render(); });
 render();

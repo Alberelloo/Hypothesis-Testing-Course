@@ -30,5 +30,5 @@ table.dataframe {
 .dataframe tbody th { text-align: left; font-weight: 500; }
 .dataframe tbody tr:nth-child(even) { background: var(--bg-soft); }
 
-@media (prefers-color-scheme: dark) { html { color-scheme: dark; } }
-@media (prefers-color-scheme: light) { html { color-scheme: light; } }
+/* color-scheme задаётся инжектом в :root из render.js (htmlOutStyle) по текущей теме,
+   чтобы iframe не зависел от prefers-color-scheme ОС. */

@@ -1,7 +1,8 @@
 // Режим чтения (specs/ENV-01.md §F + ENV-05 п.2 + ENV-06 B/F/H + ENV-07): ноутбук прокруткой,
 // решения свёрнуты, без заметок и skip; иерархическое оглавление по заголовкам.
 
-import { renderCellList, renderMarkdownInline, normalizeTitle, watchScheme } from './render.js';
+import { renderCellList, renderMarkdownInline, normalizeTitle } from './render.js';
+import { initTheme, subscribe } from './theme.js';
 
 const TOC_KEY = 'lectorium.toc.v1';
 const REVEAL_KEY = 'lectorium.reveal.v1';
@@ -165,6 +166,7 @@ function renderAll() {
 }
 
 async function main() {
+  initTheme();
   const s = slug();
   const manifest = await (await fetch('manifest.json')).json();
   lesson = (manifest.lessons || []).find((l) => l.slug === s);
@@ -173,7 +175,8 @@ async function main() {
   renderAll();
   document.getElementById('btn-toc').addEventListener('click', toggleToc);
   window.addEventListener('scroll', onScroll, { passive: true });
-  watchScheme(() => { const y = window.scrollY; renderAll(); window.scrollTo(0, y); });
+  // ENV-10: смена темы (в т.ч. «как в системе») → перерисовка без перезагрузки.
+  subscribe(() => { const y = window.scrollY; renderAll(); window.scrollTo(0, y); });
 }
 
 main();

@@ -4,6 +4,7 @@
 // Источник порядка — manifest.blocks (собирается env/build.py из PLAN.md §«Порядок прохождения»).
 
 import { renderMarkdownInline } from './render.js';
+import { initTheme } from './theme.js';
 
 function fmtHours(h) {
   if (h === null || h === undefined) return '';
@@ -23,6 +24,7 @@ function metaLine(l) {
 }
 
 async function main() {
+  initTheme();
   const root = document.getElementById('app');
   const manifest = await (await fetch('manifest.json')).json();
   const bySlug = {};
