@@ -42,6 +42,18 @@ function stripLeadingHeading(text) {
   return s;
 }
 
+// ENV-07: нормализация заголовка для дедупликации. Ведущий номер занятия
+// («1.01.», «01.», «1.П1.», «П1.»), скобки и разделители убираются; регистр не важен.
+// Зеркало env/build.py не требуется — сравнение идёт только здесь, в рендере.
+export function normalizeTitle(t) {
+  let s = String(t).toLowerCase();
+  s = s.replace(/^\s*\d+\s*\.\s*/, '');                 // «1.»
+  s = s.replace(/^\s*(?:п\s*\d+|\d+)\s*\.?\s*/, '');     // «01.» / «П1.»
+  s = s.replace(/\([^)]*\)/g, '');                        // «(Sequential testing)»
+  s = s.replace(/[^0-9a-zа-яё]+/g, '');                   // точки, пробелы, дефисы
+  return s;
+}
+
 // ---- markdown-it + KaTeX ----
 
 function mathInline(state, silent) {
@@ -670,6 +682,13 @@ export function renderSlideCells(container, data, slide, fragment, reveal, onTog
   title.className = 'slide-title';
   renderMarkdownInline(title, slide.title || '');
   container.appendChild(title);
+  if (slide.subtitle) {
+    // ENV-07: титульный слайд из одного заголовка получает подзаголовок, чтобы не быть пустым.
+    const sub = document.createElement('div');
+    sub.className = 'slide-subtitle';
+    sub.textContent = slide.subtitle;
+    container.appendChild(sub);
+  }
   const titleCell = firstTitleCell(data, slide);
   const indices = [];
   let frag = 0;

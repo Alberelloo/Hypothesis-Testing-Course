@@ -1,7 +1,7 @@
-// Режим чтения (specs/ENV-01.md §F + ENV-05 п.2 + ENV-06 B/F/H): ноутбук прокруткой,
-// паспорт, решения свёрнуты, без заметок и skip; иерархическое оглавление по заголовкам.
+// Режим чтения (specs/ENV-01.md §F + ENV-05 п.2 + ENV-06 B/F/H + ENV-07): ноутбук прокруткой,
+// решения свёрнуты, без заметок и skip; иерархическое оглавление по заголовкам.
 
-import { renderCellList, renderMarkdown, renderMarkdownInline, watchScheme } from './render.js';
+import { renderCellList, renderMarkdownInline, normalizeTitle, watchScheme } from './render.js';
 
 const TOC_KEY = 'lectorium.toc.v1';
 const REVEAL_KEY = 'lectorium.reveal.v1';
@@ -117,21 +117,35 @@ function updateActive() {
 let data = null;
 let lesson = null;
 
+// ENV-07: заголовок занятия в чтении не дублируется. Титульная ячейка — первая markdown-ячейка,
+// чей ATX-заголовок после нормализации совпадает с заголовком страницы (h1). Сравнение по
+// нормализованному тексту снимает расхождение «1.01.» / «01.», скобок и дефисов.
+function titleCellIndex(data, h1) {
+  const norm = normalizeTitle(h1);
+  for (let i = 0; i < data.cells.length; i += 1) {
+    const c = data.cells[i];
+    if (c.role === 'notes' || c.role === 'skip') continue;
+    if (c.type !== 'markdown') continue;
+    const h = headingOf(c.source);
+    if (h && normalizeTitle(h.text) === norm) return i;
+  }
+  for (let i = 0; i < data.cells.length; i += 1) {
+    const c = data.cells[i];
+    if (c.role === 'notes' || c.role === 'skip') continue;
+    if (c.type === 'markdown' && headingOf(c.source)) return i;
+  }
+  return -1;
+}
+
 function renderAll() {
   const container = document.getElementById('app');
   container.textContent = '';
   container.className = 'read with-toc';
 
   const h1 = document.createElement('h1');
-  h1.textContent = (lesson ? lesson.id + '. ' : '') + (lesson ? lesson.title : slug());
+  const h1Title = (lesson ? lesson.id + '. ' : '') + (lesson ? lesson.title : slug());
+  h1.textContent = h1Title;
   container.appendChild(h1);
-
-  if (lesson && lesson.readme && lesson.readme.passport) {
-    const p = document.createElement('div');
-    p.className = 'passport';
-    renderMarkdown(p, lesson.readme.passport);
-    container.appendChild(p);
-  }
 
   const indices = [];
   for (let i = 0; i < data.cells.length; i += 1) {
@@ -143,6 +157,7 @@ function renderAll() {
     reveal: revealMap(),
     onToggle,
     idFor: (i) => 'cell-' + i,
+    titleCell: titleCellIndex(data, h1Title),
   });
 
   buildToc(data);

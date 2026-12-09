@@ -412,9 +412,111 @@ def _copy_assets(lesson, nb, dest):
     return sorted(seen)
 
 
-def _build_lesson(lesson, nb, env_dst):
+# --- ENV-07: главная страница, чистка паспорта, пустые титулы ---
+
+PASSPORT_TIME = re.compile(r'\*\*Время:\*\*\s*([\d.]+)\s*ч')
+
+
+def _lesson_hours(readme_text):
+    """Часы занятия из паспорта README («**Время:** X ч»); None, если паспорта нет."""
+    m = PASSPORT_TIME.search(readme_text)
+    return float(m.group(1)) if m else None
+
+
+def _lesson_about(readme_text):
+    """Первая содержательная строка README: без заголовка, паспорта и заголовков секций («о чём»)."""
+    for line in readme_text.split('\n'):
+        s = line.strip()
+        if not s or s.startswith('#') or s.startswith('> **Курс:**'):
+            continue
+        return s
+    return ''
+
+
+def _kind_label(kind):
+    return 'Лекция' if kind == 'theory' else 'Практика'
+
+
+def _fmt_hours(hours):
+    return ('%g' % hours) + ' ч'
+
+
+def _strip_heading(src):
+    first = src.split('\n', 1)[0]
+    if re.match(r'^\s{0,3}#{1,6}\s+\S', first):
+        idx = src.find('\n')
+        return '' if idx == -1 else src[idx + 1:]
+    return src
+
+
+def _cell_visible(cell, title_cell):
+    """Рендерится ли ячейка непустым блоком после дедупликации заголовка-титула (зеркало render.js)."""
+    if cell.get('type') == 'markdown':
+        src = ''.join(cell.get('source', []))
+        if title_cell:
+            src = _strip_heading(src)
+        return bool(src.strip())
+    if cell.get('type') == 'code':
+        return bool(''.join(cell.get('source', [])).strip()) or bool(cell.get('outputs'))
+    return bool(''.join(cell.get('source', [])).strip())
+
+
+def _slide_has_content(slide, cells):
+    """Есть ли на слайде хотя бы один непустой блок после дедупликации (ENV-41)."""
+    title_i = None
+    for i in slide['cells']:
+        c = cells[i]
+        if c.get('type') == 'markdown' and _atx_title(''.join(c.get('source', []))):
+            title_i = i
+            break
+    return any(_cell_visible(cells[i], i == title_i) for i in slide['cells'])
+
+
+def _add_subtitles(data, kind_label, hours):
+    """Титульным слайдам из одного заголовка даём подзаголовок (тип · часы), чтобы слайд не был пуст."""
+    subtitle = f'{kind_label} · {_fmt_hours(hours)}'
+    cells = data['cells']
+    for s in data['slides']:
+        if not _slide_has_content(s, cells):
+            s['subtitle'] = subtitle
+
+
+def _token_slug(token):
+    if token.startswith('П'):
+        return 'p' + str(int(token[1:]))
+    return 'l' + token  # «01» → «l01» (slug лекции с ведущим нулём, как в build_site.py)
+
+
+def _parse_blocks(plan_path):
+    """Модули M1–M7 из раздела «Порядок прохождения» PLAN.md.
+
+    Токены строк вида «01 → 02 → П1» переводятся в слаги; порядок модулей и занятий внутри
+    модуля — порядок прохождения (детерминированный, не по номеру занятия). Правило собрано
+    здесь, а не размазано по JS: один источник правды для главной страницы.
+    """
+    blocks = []
+    cur = None
+    for line in plan_path.read_text(encoding='utf-8').replace('\r\n', '\n').split('\n'):
+        m = re.match(r'^###\s+(M\d+)\s*·\s*(.+?)\s*$', line)
+        if m:
+            cur = {'id': m.group(1), 'title': m.group(2).strip(), 'slugs': []}
+            blocks.append(cur)
+            continue
+        if cur is None or '→' not in line:
+            continue
+        tokens = [t.strip() for t in line.split('→')]
+        if tokens and all(re.match(r'^(?:П\d+|\d{1,2})$', t) for t in tokens):
+            cur['slugs'].extend(_token_slug(t) for t in tokens)
+    return blocks
+
+
+def _build_lesson(lesson, nb, env_dst, block_id=None):
     slug = lesson.slug
     data = build_lesson_data(nb, lesson)
+    readme_text = lesson.readme.read_text(encoding='utf-8').replace('\r\n', '\n') if lesson.readme.exists() else ''
+    hours = _lesson_hours(readme_text)
+    if hours is not None:
+        _add_subtitles(data, _kind_label(lesson.kind), hours)
     data_path = env_dst / 'data' / f'{slug}.json'
     _write_json(data_path, data)
 
@@ -432,11 +534,6 @@ def _build_lesson(lesson, nb, env_dst):
 
     assets = _copy_assets(lesson, nb, env_dst / 'notebooks' / slug)
 
-    passport = None
-    if lesson.readme.exists():
-        readme = lesson.readme.read_text(encoding='utf-8').replace('\r\n', '\n')
-        passport = next((l for l in readme.split('\n') if l.startswith('> **Курс:**')), None)
-
     return {
         'id': lesson.id,
         'slug': slug,
@@ -444,9 +541,11 @@ def _build_lesson(lesson, nb, env_dst):
         'course': lesson.course_no,
         'number': lesson.number,
         'title': lesson.title,
+        'hours': hours,
+        'about': _lesson_about(readme_text),
+        'block': block_id,
         'folder': lesson.rel,
         'notebook': {'path': f'notebooks/{slug}/{nb_name}', 'name': nb_name, 'sha256': _sha256(lesson.notebook)},
-        'readme': {'passport': passport},
         'split': data_split(nb),
         'cells': len(nb['cells']),
         'cell_ids': [c.get('id') for c in nb['cells']],
@@ -478,12 +577,16 @@ def build_bundle(modules, out):
     for sub in ('css', 'js', 'vendor'):
         shutil.copytree(env_src / sub, env_dst / sub)
 
+    root = Path(__file__).resolve().parent.parent
+    blocks = _parse_blocks(root / 'PLAN.md')
+    block_of = {slug: b['id'] for b in blocks for slug in b['slugs']}
+
     lessons = [l for _, _, ls in modules for l in ls]
     manifest_lessons = []
     for lesson in lessons:
         nb = json.loads(lesson.notebook.read_text(encoding='utf-8'))
         try:
-            manifest_lessons.append(_build_lesson(lesson, nb, env_dst))
+            manifest_lessons.append(_build_lesson(lesson, nb, env_dst, block_id=block_of.get(lesson.slug)))
         except BuildError as e:
             if e.lesson is None:
                 e.lesson = lesson.id
@@ -492,6 +595,7 @@ def build_bundle(modules, out):
         'schema_version': 2,
         'product': 'Лекторий',
         'lessons': manifest_lessons,
+        'blocks': blocks,
         'vendor': 'vendor/vendor.json',
     }
     _write_json(env_dst / 'manifest.json', manifest)
