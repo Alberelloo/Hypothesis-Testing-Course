@@ -50,7 +50,8 @@ env/
   manifest.json          схема данных занятий (id, слайды, хеши, счётчики выводов)
   index.html read.html audience.html presenter.html
   css/app.css js/*.js    ES-модули (копируются из env/ дословно)
-  vendor/ vendor/vendor.json   markdown-it, KaTeX (+ шрифты), plotly.js, highlight.js
+  vendor/ vendor/vendor.json   markdown-it, KaTeX (+ шрифты), plotly.js, highlight.js,
+                               jupyter/ (requirejs + AMD-бандл ipywidgets — ENV-02b)
   data/<slug>.json       ячейки и слайды для чтения и аудитории (без заметок и skip)
   notes/<slug>.json      заметки ведущего (загружает только presenter.html)
   notebooks/<slug>/<имя>.ipynb   байт-в-байт; рядом — локальные картинки markdown-ячеек
@@ -111,8 +112,17 @@ ATX-заголовок `Решение` / `Эталон` / `Ответ` (рег�
   и `css/html-output.css` (рамки/зебра — `var(--…)`); matplotlib PNG — карточка `figure.figure`; plotly —
   перерисовывается в теме среды (`applyPlotlyTheme`, ахроматические цвета → цвет текста).
 
+## Виджеты и plotly (ENV-02b)
+
+При подключённом ядре `display_data` с `application/vnd.jupyter.widget-view+json` рендерится **живым**
+виджетом: менеджер `@jupyter-widgets/base` + `@jupyter-widgets/controls` (AMD-бандл `vendor/jupyter/`,
+загрузчик — requirejs) общается с ядром по comm (`comm_open`/`comm_msg`/`comm_close` по iopub от ядра,
+`comm_*` к ядру по shell). `interact` с matplotlib: бэкенд inline — фигура (PNG) внутри `Output`-виджета;
+при изменении слайдера ячейка пересчитывается в ядре, картинка обновляется в окне ведущего и в аудитории
+(широковещание iopub). plotly при живом ядре — интерактивный (`staticPlot: false`, наведение/зум), тема
+среды сохраняется. Без ядра — прежняя заглушка «Виджет доступен при исполнении» и статичный plotly.
+
 ## Ограничения
 
-- Виджеты и plotly — без интерактива (ENV-02b): виджет — заглушка, plotly — статичный график (ENV-03).
 - Ссылки между занятиями (`../l04/`) в среде не переписываются (R1–R3 — M3–M4).
 - Офлайн-пакет окружения и установка с чистого состояния — ENV-02c/ENV-04.

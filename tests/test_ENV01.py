@@ -461,6 +461,8 @@ ALLOWED_RX = [
     r"^tests/test_ENV07\.py$",
     r"^reports/.*ENV-07.*\.md$",
     r"^reports/cycles/ENV-07-.*\.json$",
+    r"^tests/test_ENV11\.py$",
+    r"^reports/.*ENV-11.*\.md$",
     r"^docs/PROGRESS\.md$",
     r"^IMPROVEMENT-BACKLOG\.md$",
     r"^docs/decisions/0034-.*\.md$",

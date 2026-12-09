@@ -5,11 +5,15 @@
 import { renderSlideCells, watchScheme, outputsFromIopub } from './render.js';
 import { state, subscribe, sayHello, restore } from './store.js';
 import { Kernel } from './kernel.js';
+import { WidgetRuntime } from './widgets.js';
+
+const WIDGET_VIEW = 'application/vnd.jupyter.widget-view+json';
 
 const cache = {};
 
 let server = null;
 let kernel = null;
+let widgets = null;
 let kernelId = null;
 let liveOutputs = {}; // { "<i>": [выводы iopub ведущего] } — локальная память аудитории
 
@@ -34,13 +38,39 @@ function runningCell() {
   return null;
 }
 
+function isWidgetOutput(o) {
+  return o && (o.output_type === 'display_data' || o.output_type === 'execute_result')
+    && o.data && Object.prototype.hasOwnProperty.call(o.data, WIDGET_VIEW);
+}
+
+// ENV-02b: аудитория рендерит те же виджеты и пересчёт interact по iopub ведущего.
+const widgetHost = {
+  currentCell: runningCell,
+  onWidgetOutput: (cell, msg) => {
+    const converted = outputsFromIopub([msg]);
+    if (!converted.length) return;
+    const outs = liveOutputs[cell] || [];
+    liveOutputs[cell] = outs.concat(converted);
+    render();
+  },
+  onWidgetClear: (cell) => {
+    const outs = liveOutputs[cell] || [];
+    liveOutputs[cell] = outs.filter(isWidgetOutput);
+    render();
+  },
+};
+
 async function connectKernel() {
   const k = state.kernel;
   if (!k || !k.id) return;
   if (kernel && kernelId === k.id) return;
   const srv = await serverFor();
   kernel = new Kernel(srv);
+  widgets = new WidgetRuntime(kernel, widgetHost);
+  try { await widgets.init(); } catch (e) { /* виджеты останутся заглушками */ }
   kernel.onIopub = (msg) => {
+    // Пересчёт interact: iopub-вывод с parent = comm_msg ведущего (ENV-17, ENV-47b).
+    if (widgets) widgets.handleIopubOutput(msg);
     // Рендерим только вывод исполнения ведущего (его сессия).
     if (msg.parent_header && k.session && msg.parent_header.session !== k.session) return;
     if (msg.msg_type === 'status' || msg.msg_type === 'execute_input') return;
@@ -74,6 +104,8 @@ async function render() {
   renderSlideCells(box, data, slide, state.fragment, state.reveal || {}, null, {
     runStates: state.queue || {},
     liveOutputs,
+    displayWidget: widgets ? (id, el, ci) => widgets.displayWidget(id, el, ci) : null,
+    live: !!(kernel && state.kernel && state.kernel.id),
   });
 }
 

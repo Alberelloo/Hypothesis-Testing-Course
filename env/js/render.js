@@ -301,7 +301,7 @@ function loadPlotly(cb) {
   document.head.appendChild(s);
 }
 
-function renderPlotly(el, value) {
+function renderPlotly(el, value, live) {
   let spec = value;
   if (typeof value === 'string') {
     try { spec = JSON.parse(value); } catch (e) { spec = null; }
@@ -313,8 +313,11 @@ function renderPlotly(el, value) {
     try {
       const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
       const themed = applyPlotlyTheme(spec, dark);
-      window.Plotly.newPlot(div, (themed && themed.data) || [], (themed && themed.layout) || {},
-        { staticPlot: true, responsive: true });
+      // ENV-02b: с ядром — живой (наведение/зум); без ядра — статичный, как в ENV-06a.
+      const plotlyOpts = live
+        ? { staticPlot: false, responsive: true }
+        : { staticPlot: true, responsive: true };
+      window.Plotly.newPlot(div, (themed && themed.data) || [], (themed && themed.layout) || {}, plotlyOpts);
     } catch (e) {
       div.textContent = 'График не отобразился: ' + e.message;
     }
@@ -352,16 +355,26 @@ function renderHtml(el, html) {
   el.appendChild(iframe);
 }
 
-function renderRich(el, data, suppressText) {
+function renderRich(el, data, suppressText, opts) {
+  opts = opts || {};
   const mime = pickMime(data);
   if (!mime) return;
   if (mime === WIDGET_VIEW) {
-    const d = document.createElement('div');
-    d.className = 'output widget-view';
-    d.textContent = 'Виджет доступен при исполнении';
-    el.appendChild(d);
+    // ENV-02b: при живом ядре — реальный виджет (displayWidget); иначе заглушка ENV-13.
+    const view = data[mime] || {};
+    if (opts.displayWidget && view.model_id) {
+      const d = document.createElement('div');
+      d.className = 'output widget-view';
+      el.appendChild(d);
+      opts.displayWidget(view.model_id, d, opts.cellIndex);
+    } else {
+      const d = document.createElement('div');
+      d.className = 'output widget-view';
+      d.textContent = 'Виджет доступен при исполнении';
+      el.appendChild(d);
+    }
   } else if (mime === PLOTLY) {
-    renderPlotly(el, data[mime]);
+    renderPlotly(el, data[mime], opts.live);
   } else if (mime === 'text/html') {
     renderHtml(el, data[mime]);
   } else if (mime === 'image/png') {
@@ -392,7 +405,8 @@ function renderRich(el, data, suppressText) {
   }
 }
 
-export function renderOutputs(el, outputs) {
+export function renderOutputs(el, outputs, opts) {
+  opts = opts || {};
   const list = outputs || [];
   const hasWidget = list.some((o) => o
     && (o.output_type === 'execute_result' || o.output_type === 'display_data')
@@ -428,16 +442,16 @@ export function renderOutputs(el, outputs) {
       continue;
     }
     if (type === 'execute_result' || type === 'display_data') {
-      renderRich(el, o.data || {}, hasWidget);
+      renderRich(el, o.data || {}, hasWidget, opts);
     }
     i += 1;
   }
 }
 
-function outputsDiv(cell) {
+function outputsDiv(cell, opts) {
   const outputs = document.createElement('div');
   outputs.className = 'outputs';
-  renderOutputs(outputs, cell.outputs);
+  renderOutputs(outputs, cell.outputs, opts);
   return outputs;
 }
 
@@ -648,7 +662,7 @@ function outputsFor(cell, opts) {
     mark.className = 'run-mark';
     mark.textContent = 'исполнено сейчас · ' + (st.at || '');
     box.appendChild(mark);
-    renderOutputs(box, liveFor(opts, cell.i));
+    renderOutputs(box, liveFor(opts, cell.i), Object.assign({}, opts, { cellIndex: cell.i }));
     return box;
   }
   if (st && st.status === 'running') {
@@ -660,7 +674,7 @@ function outputsFor(cell, opts) {
     box.appendChild(mark);
     return box;
   }
-  return outputsDiv(cell);
+  return outputsDiv(cell, Object.assign({}, opts, { cellIndex: cell.i }));
 }
 
 function renderCode(el, cell, opts) {
@@ -759,6 +773,7 @@ export function renderCellList(container, data, indices, opts) {
     onRun: opts.onRun, onRestart: opts.onRestart,
     runControls: opts.runControls, editable: opts.editable,
     edits: opts.edits, onEdit: opts.onEdit,
+    displayWidget: opts.displayWidget, live: opts.live,
   };
   let pos = 0;
   while (pos < indices.length) {

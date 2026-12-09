@@ -6,6 +6,7 @@ import { renderSlideCells, renderCellList, renderMarkdown, renderMarkdownInline,
 import { loadNotes } from './notes.js';
 import { state, setState, restore } from './store.js';
 import { Kernel } from './kernel.js';
+import { WidgetRuntime } from './widgets.js';
 
 const DEFAULT_TIMER = 90 * 60; // 90:00 — настройка ведущего, к часам курса отношения не имеет.
 const TOC_KEY = 'lectorium.toc.v1';
@@ -16,9 +17,12 @@ const noteCache = {};
 
 let server = null;       // {ip, port, token} из server.json
 let kernel = null;       // Kernel
+let widgets = null;      // WidgetRuntime (ENV-02b: живые ipywidgets)
 let liveOutputs = {};    // { "<i>": [выводы iopub] } — память ведущего, не пишется в .ipynb
 let runLock = false;     // очередь последовательная (state.queue)
 let cellLimitMs = 300 * 1000;
+
+const WIDGET_VIEW = 'application/vnd.jupyter.widget-view+json';
 
 async function dataFor(slug) {
   if (!cache[slug]) cache[slug] = (await (await fetch('data/' + slug + '.json')).json());
@@ -76,11 +80,45 @@ function cellCode(cell) {
   return (state.edits && state.edits[cell.i] !== undefined) ? state.edits[cell.i] : cell.source;
 }
 
+function runningCell() {
+  const q = state.queue || {};
+  for (const key of Object.keys(q)) {
+    if (q[key].status === 'running') return parseInt(key, 10);
+  }
+  return null;
+}
+
+function isWidgetOutput(o) {
+  return o && (o.output_type === 'display_data' || o.output_type === 'execute_result')
+    && o.data && Object.prototype.hasOwnProperty.call(o.data, WIDGET_VIEW);
+}
+
+// ENV-02b: хосты виджетов — текущая ячейка, пересчёт interact (ENV-17), синхронизация окон.
+const widgetHost = {
+  currentCell: runningCell,
+  onWidgetOutput: (cell, msg) => {
+    const converted = outputsFromIopub([msg]);
+    if (!converted.length) return;
+    const outs = liveOutputs[cell] || [];
+    liveOutputs[cell] = outs.concat(converted);
+    render();
+  },
+  onWidgetClear: (cell) => {
+    // Пересчёт interact: сохраняем виджет (слайдер), заменяем пересчитанный вывод.
+    const outs = liveOutputs[cell] || [];
+    liveOutputs[cell] = outs.filter(isWidgetOutput);
+    render();
+  },
+};
+
 async function ensureKernel(s) {
   if (kernel && state.kernel && state.kernel.lesson === s && state.kernel.id) return;
   const srv = await serverFor();
   kernel = new Kernel(srv);
   kernel.onStatus = () => {};
+  widgets = new WidgetRuntime(kernel, widgetHost);
+  try { await widgets.init(); } catch (e) { /* AMD-стек не загрузился — виджеты останутся заглушками ENV-13 */ }
+  kernel.onIopub = (msg) => { if (widgets) widgets.handleIopubOutput(msg); };
   const info = await kernel.start(s);
   setState({ kernel: { id: info.id, session: info.session, lesson: s } });
 }
@@ -359,6 +397,8 @@ function render() {
       liveOutputs,
       onRun: runCell,
       onRestart: restartKernel,
+      displayWidget: widgets ? (id, el, ci) => widgets.displayWidget(id, el, ci) : null,
+      live: !!(kernel && state.kernel && state.kernel.id),
     });
   }
   const nx = nextSlide();

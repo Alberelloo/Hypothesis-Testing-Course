@@ -400,3 +400,120 @@ def test_ENV52_restart_clears_state(server):
     errors = [m for m in outputs if m.get("msg_type") == "error"]
     assert errors and errors[0]["content"].get("ename") == "NameError", errors
     c.close()
+
+
+# --------------------------------------------------------------------- ENV-02b (виджеты)
+
+def _comm_open_state(msg):
+    return (msg.get("content", {}).get("data", {}) or {}).get("state", {}) or {}
+
+
+def test_ENV02b_vendor_amd_and_no_cdn():
+    """ENV-02b: AMD-бандлы в vendor/jupyter/ перечислены в vendor.json (loader: amd, sha256);
+    загрузчик requirejs — в vendor/; env/js без import( и без CDN."""
+    vj = json.loads((ROOT / "env" / "vendor" / "vendor.json").read_text(encoding="utf-8"))
+    amd = [e for e in vj if e.get("loader") == "amd"]
+    files = {e["file"] for e in amd}
+    assert "jupyter/require.js" in files
+    assert "jupyter/jupyter-widgets.js" in files
+    for e in amd:
+        assert (ROOT / "env" / "vendor" / e["file"]).is_file(), e["file"]
+        assert _sha256(ROOT / "env" / "vendor" / e["file"]) == e["sha256"], e["file"]
+    # Загрузчик AMD — только vendor/ (require.js); env/js его не переопределяет и не import().
+    assert (ROOT / "env" / "vendor" / "jupyter" / "require.js").is_file()
+    for p in (ROOT / "env" / "js").glob("*.js"):
+        text = p.read_text(encoding="utf-8")
+        assert "import(" not in text, p.name
+        assert "http://" not in text and "https://" not in text, p.name
+    w = (ROOT / "env" / "js" / "widgets.js").read_text(encoding="utf-8")
+    assert "window.requirejs" in w
+    assert "define(" not in w  # AMD-бандлы (define) — только в vendor/, не в env/js
+
+
+@pytest.mark.slow
+def test_ENV47a_widget_comm_open_and_msg(server):
+    """ENV-47a: IntSlider → comm_open (@jupyter-widgets/controls) + s.value=5 → comm_msg."""
+    kernel_id = _create_kernel(server)
+    c = KernelClient(server, kernel_id)
+    code = ("import ipywidgets as widgets\n"
+            "s = widgets.IntSlider(value=3, min=0, max=10, description='x')\n"
+            "s")
+    outputs, _ = c.execute(code)
+    opens = [m for m in outputs if m.get("msg_type") == "comm_open"]
+    assert opens, [m.get("msg_type") for m in outputs]
+    slider = next((m for m in opens
+                   if _comm_open_state(m).get("_model_name") == "IntSliderModel"), None)
+    assert slider is not None, [_comm_open_state(m).get("_model_name") for m in opens]
+    assert slider["content"]["target_name"] == "jupyter.widget", slider["content"]
+    st = _comm_open_state(slider)
+    assert st["_model_module"] == "@jupyter-widgets/controls", st
+    assert st["_view_module"] == "@jupyter-widgets/controls", st
+
+    # Смена значения → comm_msg (обновление модели) в логе iopub.
+    outputs2, _ = c.execute("s.value = 7")
+    msgs = [m for m in outputs2 if m.get("msg_type") == "comm_msg"]
+    assert msgs, [m.get("msg_type") for m in outputs2]
+    assert any(m["content"].get("data", {}).get("state", {}).get("value") == 7 for m in msgs), msgs
+    c.close()
+
+
+@pytest.mark.slow
+def test_ENV47b_iopub_broadcast_second_client(server):
+    """ENV-47b: второй WS-клиент того же ядра получает stream и comm_open (широковещание iopub)."""
+    kernel_id = _create_kernel(server)
+    c1 = KernelClient(server, kernel_id)
+    c2 = KernelClient(server, kernel_id)
+    c1.connect()
+    c2.connect()
+    code = ("import ipywidgets as widgets\n"
+            "print('BROADCAST-42')\n"
+            "w = widgets.IntSlider(value=5, min=0, max=10)\n"
+            "w")
+    c1.send_execute(code)
+    c1.recv_reply(timeout=120)  # осушить c1 до execute_reply
+    c2.ws.settimeout(120)
+    got_stream = False
+    got_comm_open = False
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline and not (got_stream and got_comm_open):
+        raw = c2.ws.recv()
+        if not raw:
+            break
+        msg = json.loads(raw)
+        if msg.get("channel") != "iopub":
+            continue
+        if msg.get("msg_type") == "stream" and "BROADCAST-42" in msg["content"].get("text", ""):
+            got_stream = True
+        if msg.get("msg_type") == "comm_open":
+            got_comm_open = True
+    assert got_stream, "второй клиент не получил stream (широковещание iopub — ENV-47b)"
+    assert got_comm_open, "второй клиент не получил comm_open (широковещание iopub — ENV-47b)"
+    c1.close()
+    c2.close()
+
+
+@pytest.mark.slow
+def test_ENV17_widget_recomputes_on_parameter_change(server):
+    """ENV-17: виджет пересчитывается при изменении параметра (лог ядра, без браузера)."""
+    kernel_id = _create_kernel(server)
+    c = KernelClient(server, kernel_id)
+    code = ("import ipywidgets as widgets\n"
+            "out = widgets.Output()\n"
+            "def f(x=5):\n"
+            "    out.clear_output()\n"
+            "    with out:\n"
+            "        print('RESULT', x * x)\n"
+            "s = widgets.IntSlider(value=5, min=0, max=10, description='x')\n"
+            "widgets.interactive(f, x=s)\n"
+            "display(s, out)\n")
+    outputs, _ = c.execute(code)
+    opens = [m for m in outputs if m.get("msg_type") == "comm_open"]
+    assert opens, [m.get("msg_type") for m in outputs]
+
+    # execute_request (s.value = 3) → comm_msg (value) + пересчёт → stream RESULT 9.
+    outputs2, _ = c.execute("s.value = 3")
+    msgs = [m for m in outputs2 if m.get("msg_type") == "comm_msg"]
+    assert any(m["content"].get("data", {}).get("state", {}).get("value") == 3 for m in msgs), msgs
+    streams = [m for m in outputs2 if m.get("msg_type") == "stream"]
+    assert any("RESULT 9" in m["content"].get("text", "") for m in streams), streams
+    c.close()

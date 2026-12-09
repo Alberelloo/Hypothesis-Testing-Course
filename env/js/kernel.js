@@ -28,6 +28,7 @@ export class Kernel {
     this.ws = null;
     this.onIopub = null;   // (msg) => void — широковещательный вывод ядра
     this.onStatus = null;  // (execution_state) => void
+    this.onComm = null;    // (msg) => void — comm_open/comm_msg/comm_close (iopub, ENV-02b)
     this._pending = new Map(); // msg_id -> {outputs, reply, resolve, reject}
   }
 
@@ -78,9 +79,23 @@ export class Kernel {
     }
   }
 
+  // Отправка comm-сообщения на shell (клиент → ядро): comm_open/comm_msg/comm_close (ENV-02b §B).
+  sendComm(msgType, content, metadata) {
+    this._send('shell', {
+      msg_type: msgType,
+      content: content || {},
+      header: header(msgType, this.session),
+      parent_header: {},
+      metadata: metadata || {},
+    });
+  }
+
   _handle(msg) {
     const parentId = msg.parent_header && msg.parent_header.msg_id;
     if (msg.channel === 'iopub') {
+      if (msg.msg_type === 'comm_open' || msg.msg_type === 'comm_msg' || msg.msg_type === 'comm_close') {
+        if (this.onComm) this.onComm(msg);
+      }
       if (msg.msg_type === 'status' && this.onStatus) this.onStatus(msg.content.execution_state);
       if (this.onIopub) this.onIopub(msg);
       if (parentId && this._pending.has(parentId)) this._pending.get(parentId).outputs.push(msg);
