@@ -11,6 +11,17 @@
   (выходной PNG не меняется), тёмная — из той же фигуры через `figures/restyle.restyle_dark`;
 - результат: `<cell>-light.svg`, `<cell>-dark.svg` и `manifest.json` (sha256 ноутбука/пинов/инструмента,
   id образа, список фигур с sha256 обоих файлов).
+
+Маппинг фигур к ячейкам — по **фактическим выводам** ячейки, а не по позиции (ENV-09b):
+1. каждая захваченная фигура помечается индексом ячейки, в которой сработал `plt.show()`
+   (`figures/…/captures.json`, пишет сам кернел);
+2. фигура привязывается к ячейке только если у той в `outputs` есть `image/png`/`image/svg+xml`;
+   захват из `interact`-ячейки без изображения (виджет) — «фантом», не сдвигает маппинг и в манифест
+   не попадает;
+3. несколько фигур в одной ячейке именуются `<cell>-1.svg`, `<cell>-2.svg` (порядок — порядок захвата);
+   одна фигура — `<cell>-light.svg` (без суффикса, как в пилоте л06);
+4. лимит ячейки — конфигурируемый: `--cell-timeout` (не-интерактивные, по умолчанию 300 с),
+   `--interact-timeout` (ячейки с `interact(`, по умолчанию 30 с, ADR 0036; отступление от ADR 0027).
 """
 import argparse
 import hashlib
@@ -41,7 +52,26 @@ InlineBackend.instance().close_figures = False
 
 _capture_dir = r"__CAPTURE_DIR__"
 _orig_show = plt.show
-_counter = [0]
+_seq = [0]
+_captures = []   # список {"source": исходник текущей ячейки, "fig": порядковый номер}, в порядке захвата
+_cur_source = [None]
+
+_ip = get_ipython()
+
+
+def _on_pre_run(info):
+    # Привязываем фигуру к ячейке по её исходнику (raw_cell): счётчик ячеек ненадёжен —
+    # interact-ячейка порождает лишний pre_execute (виджет), и маппинг «съезжает».
+    _cur_source[0] = info.raw_cell
+
+
+_ip.events.register('pre_run_cell', _on_pre_run)
+
+
+def _flush_captures():
+    import json as _json
+    with open(_capture_dir + "/captures.json", "w", encoding="utf-8") as _f:
+        _json.dump(_captures, _f, ensure_ascii=False)
 
 
 def _capture_show(*args, **kwargs):
@@ -49,8 +79,8 @@ def _capture_show(*args, **kwargs):
     shots = []
     for num in fignums:
         fig = plt.figure(num)
-        idx = _counter[0]
-        _counter[0] += 1
+        idx = _seq[0]
+        _seq[0] += 1
         lp = _capture_dir + "/fig_%03d_light.svg" % idx
         fig.savefig(lp, format='svg', bbox_inches='tight', metadata={"Date": None})
         shots.append((num, idx))
@@ -62,6 +92,8 @@ def _capture_show(*args, **kwargs):
         fig.savefig(dp, format='svg', bbox_inches='tight', transparent=True,
                     metadata={"Date": None})
         plt.close(fig)
+        _captures.append({"source": _cur_source[0], "fig": idx})
+    _flush_captures()
 
 
 plt.show = _capture_show
@@ -94,17 +126,20 @@ def _find_lesson(slug):
     return hits[0]
 
 
-def _figure_cells(nb):
-    """code-ячейки, чей вывод содержит image/png (источник фигур — прогон)."""
-    out = []
-    for i, c in enumerate(nb.cells):
-        if c.cell_type != 'code':
-            continue
-        if any(o.get('output_type') in ('display_data', 'execute_result')
-               and 'image/png' in (o.get('data') or {})
-               for o in c.get('outputs', [])):
-            out.append((i, c))
-    return out
+def _n_images(cell):
+    """Число выводов-изображений ячейки (`image/png`/`image/svg+xml`) — по ним фигура привязывается."""
+    n = 0
+    for o in cell.get('outputs', []) or []:
+        if o.get('output_type') in ('display_data', 'execute_result'):
+            d = o.get('data') or {}
+            if 'image/png' in d or 'image/svg+xml' in d:
+                n += 1
+    return n
+
+
+def _source(cell):
+    src = cell.get('source', '')
+    return ''.join(src) if isinstance(src, list) else (src or '')
 
 
 def main():
@@ -115,6 +150,10 @@ def main():
     ap.add_argument('--tool-sha', required=True)
     ap.add_argument('--docker-id', required=True)
     ap.add_argument('--out', required=True)
+    ap.add_argument('--cell-timeout', type=int, default=300,
+                    help='лимит не-интерактивной ячейки, с (ADR 0036: отступление от ADR 0027)')
+    ap.add_argument('--interact-timeout', type=int, default=30,
+                    help='лимит interact-ячейки, с (ADR 0036)')
     args = ap.parse_args()
 
     lesson = _find_lesson(args.lesson)
@@ -150,43 +189,65 @@ def main():
         nb = nbformat.from_dict({'cells': cells, 'metadata': raw.get('metadata', {}),
                                  'nbformat': raw.get('nbformat', 4),
                                  'nbformat_minor': raw.get('nbformat_minor', 5)})
+
+        def _cell_timeout(index, cell):
+            if cell.cell_type == 'code' and 'interact(' in _source(cell):
+                return args.interact_timeout
+            return args.cell_timeout
+
         nb = execute_notebook(
-            nb, cwd=str(lesson_copy), backend=None, cell_timeout=30,
+            nb, cwd=str(lesson_copy), backend=None, cell_timeout=_cell_timeout,
             allow_errors=True,
             extra_env={'MPLBACKEND': 'module://matplotlib_inline.backend_inline',
                        'MPLCONFIGDIR': str(Path(__file__).resolve().parent / 'rc')},
         )
 
-        figure_cells = _figure_cells(nb)
         for c in nb.cells:
             for o in c.get('outputs', []):
                 if o.get('output_type') == 'error':
                     sys.stderr.write('CELL ERROR %s: %s: %s\n' % (
                         _cell_id(c) or '?', o.get('ename'), (o.get('evalue') or '')[:200]))
+
+        captures_path = capture_dir / 'captures.json'
+        captures = (json.loads(captures_path.read_text(encoding='utf-8'))
+                    if captures_path.is_file() else [])
+        by_source = {}
+        for cap in captures:
+            by_source.setdefault(cap['source'], []).append(cap['fig'])
         light = sorted(capture_dir.glob('fig_*_light.svg'))
-        sys.stderr.write(f'DEBUG figure_cells={len(figure_cells)} light_files={len(light)} '
-                         f'[{", ".join(p.name for p in light[:3])}…] capture_dir={capture_dir}\n')
-        if len(light) < len(figure_cells):
-            raise SystemExit(f'захвачено фигур {len(light)}, figure-ячеек {len(figure_cells)}')
+        sys.stderr.write(f'DEBUG captured={len(captures)} light_files={len(light)} '
+                         f'[{", ".join(p.name for p in light[:3])}…]\n')
 
         figures = []
-        for k, (idx, cell) in enumerate(figure_cells):
-            cid = _cell_id(cell) or f'c{idx}'
-            lp = capture_dir / ('fig_%03d_light.svg' % k)
-            dp = capture_dir / ('fig_%03d_dark.svg' % k)
-            if not lp.is_file() or not dp.is_file():
-                raise SystemExit(f'нет SVG для ячейки {cid!r}')
-            light_name = f'{cid}-light.svg'
-            dark_name = f'{cid}-dark.svg'
-            shutil.copyfile(lp, out / light_name)
-            shutil.copyfile(dp, out / dark_name)
-            figures.append({
-                'cell': cid,
-                'light': light_name,
-                'light_sha256': _sha256(out / light_name),
-                'dark': dark_name,
-                'dark_sha256': _sha256(out / dark_name),
-            })
+        code_cells = [(i, c) for i, c in enumerate(nb.cells)
+                      if c.cell_type == 'code' and _cell_id(c) != '_figures_setup']
+        for nb_idx, cell in code_cells:
+            ni = _n_images(cell)
+            if ni == 0:
+                continue  # фантом: фигура захвачена из interact-ячейки, но вывода-изображения нет
+            src = _source(cell)
+            caps = sorted(by_source.get(src) or by_source.get(src.rstrip()) or [])
+            if len(caps) < ni:
+                raise SystemExit(
+                    f'ячейка {_cell_id(cell)!r}: выводов-изображений {ni}, захвачено фигур {len(caps)}')
+            cid = _cell_id(cell) or f'c{nb_idx - 1}'  # nb_idx-1 — индекс ячейки исходного ноутбука (setup — 0)
+            for k in range(ni):
+                fidx = caps[k]
+                lp = capture_dir / ('fig_%03d_light.svg' % fidx)
+                dp = capture_dir / ('fig_%03d_dark.svg' % fidx)
+                if not lp.is_file() or not dp.is_file():
+                    raise SystemExit(f'нет SVG для ячейки {cid!r}')
+                light_name = f'{cid}-light.svg' if ni == 1 else f'{cid}-{k + 1}-light.svg'
+                dark_name = f'{cid}-dark.svg' if ni == 1 else f'{cid}-{k + 1}-dark.svg'
+                shutil.copyfile(lp, out / light_name)
+                shutil.copyfile(dp, out / dark_name)
+                figures.append({
+                    'cell': cid,
+                    'light': light_name,
+                    'light_sha256': _sha256(out / light_name),
+                    'dark': dark_name,
+                    'dark_sha256': _sha256(out / dark_name),
+                })
 
         manifest = {
             'slug': _slug(lesson.name),
@@ -201,6 +262,7 @@ def main():
             json.dumps(manifest, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
 
         # Прогон 1 целиком — источник для переноса outputs в ноутбук (ADR 0036 D6.4).
+        # Ключ — индекс ячейки в nb.cells (setup=0), а не id: ячейки без id не склеиваются.
         def _plain(obj):
             if hasattr(obj, 'items'):
                 return {k: _plain(v) for k, v in obj.items()}
@@ -208,9 +270,11 @@ def main():
                 return [_plain(v) for v in obj]
             return obj
 
-        run_outputs = {_cell_id(c): _plain(c.get('outputs', []))
-                       for c in nb.cells
-                       if c.cell_type == 'code' and _cell_id(c) != '_figures_setup'}
+        run_outputs = [
+            {'cell_index': i, 'cell_id': _cell_id(c), 'outputs': _plain(c.get('outputs', []))}
+            for i, c in enumerate(nb.cells)
+            if c.cell_type == 'code' and _cell_id(c) != '_figures_setup'
+        ]
         (out / 'run-outputs.json').write_text(
             json.dumps(run_outputs, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
 

@@ -88,9 +88,11 @@ def execute_notebook(nb, *, cwd, backend, cell_timeout, total_timeout=2400, allo
     """Исполняет ноутбук поячеечно; возвращает исполненный `nb` (NotebookNode).
 
     `backend` обязателен: "Agg" или None (см. NOTEBOOK_BACKEND). Если `lesson` есть в таблице и `backend`
-    с ней не совпадает -> ValueError. `cell_timeout` ограничивает одну ячейку, `total_timeout` — весь
-    прогон (отсчёт после старта ядра). Превышение -> NotebookTimeout(index, cell_id, kind).
-    CellExecutionError пробрасывается как есть. Трекеры nbclient сбрасываются, как в `NotebookClient.execute()`.
+    с ней не совпадает -> ValueError. `cell_timeout` ограничивает одну ячейку — число секунд либо
+    вызываемый `fn(index, cell) -> int` для поячеечного лимита (нужно прогону фигур ENV-09: `interact`-ячейки
+    коротким лимитом, тяжёлые — большим). `total_timeout` — весь прогон (отсчёт после старта ядра).
+    Превышение -> NotebookTimeout(index, cell_id, kind). CellExecutionError пробрасывается как есть.
+    Трекеры nbclient сбрасываются, как в `NotebookClient.execute()`.
     """
     if lesson is not None and lesson in NOTEBOOK_BACKEND and NOTEBOOK_BACKEND[lesson] != backend:
         raise ValueError(f"занятие {lesson}: backend={backend!r}, в NOTEBOOK_BACKEND {NOTEBOOK_BACKEND[lesson]!r}")
@@ -98,9 +100,12 @@ def execute_notebook(nb, *, cwd, backend, cell_timeout, total_timeout=2400, allo
     from nbclient.exceptions import CellTimeoutError
     from nbformat import NotebookNode, from_dict
 
+    def _cell_timeout(index, cell):
+        return int(cell_timeout(index, cell)) if callable(cell_timeout) else int(cell_timeout)
+
     if not isinstance(nb, NotebookNode):
         nb = from_dict(nb)
-    client = NotebookClient(nb, timeout=max(1, int(cell_timeout)), kernel_name=kernel_name,
+    client = NotebookClient(nb, timeout=max(1, _cell_timeout(0, nb.cells[0])), kernel_name=kernel_name,
                             allow_errors=allow_errors, record_timing=record_timing,
                             resources={"metadata": {"path": str(cwd)}})
     client.reset_execution_trackers()
@@ -111,13 +116,14 @@ def execute_notebook(nb, *, cwd, backend, cell_timeout, total_timeout=2400, allo
                 remaining = total_timeout - (time.monotonic() - t0)
                 if remaining <= 0:
                     raise NotebookTimeout(index, _cell_id(cell), "notebook", f"лимит {total_timeout} с")
-                by_cell = cell_timeout <= remaining
-                client.timeout = max(1, math.ceil(min(cell_timeout, remaining)))  # ceil: int() обрезал бы 2.99 до 2 с
+                ct = _cell_timeout(index, cell)
+                by_cell = ct <= remaining
+                client.timeout = max(1, math.ceil(min(ct, remaining)))  # ceil: int() обрезал бы 2.99 до 2 с
                 try:
                     client.execute_cell(cell, index, execution_count=client.code_cells_executed + 1)
                 except CellTimeoutError as e:
                     kind = "cell" if by_cell else "notebook"
-                    lim = cell_timeout if by_cell else total_timeout
+                    lim = ct if by_cell else total_timeout
                     raise NotebookTimeout(index, _cell_id(cell), kind, f"лимит {lim} с") from e
             client.set_widgets_metadata()
     return nb
