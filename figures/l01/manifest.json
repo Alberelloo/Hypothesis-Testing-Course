@@ -3,7 +3,7 @@
  "lesson": "01. Статистика в Python. Бутстрап",
  "notebook_sha256": "a8171a4a35cdfce061647c95094601431caae621fcd524239662791db10a939e",
  "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
- "tool_sha256": "0e67144e0d87f5537baeaef1182f94f6ce89acbe7618089ad4f66a6cb0f7a8f8",
+ "tool_sha256": "742322deeb73a0500aed24d6dfc5c7f33c028e23d28316c7326f80465ae7e7f7",
  "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
  "figures": [
   {
@@ -107,5 +107,5 @@
    "dark_sha256": "708e046701b563cf02dc57a4b95a77f4db2f45dabd3c81068495c2170d21c896"
   }
  ],
- "cache_key": "3bf6eb6ee423caf6b84e486e012e928b3f9be66763c1953f18966e5f29484efa"
+ "cache_key": "5ee5340cea8e07fef2ebdb5bbe676a5140a7fe0bb6ccb6afa78345b80fcb8fa7"
 }

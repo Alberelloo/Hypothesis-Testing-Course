@@ -3,7 +3,7 @@
  "lesson": "14. Многорукие бандиты (MAB)",
  "notebook_sha256": "3a78b74190885e09714c81ef6576517f7d51505b6c3868d46b01de58d68fac34",
  "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
- "tool_sha256": "0e67144e0d87f5537baeaef1182f94f6ce89acbe7618089ad4f66a6cb0f7a8f8",
+ "tool_sha256": "742322deeb73a0500aed24d6dfc5c7f33c028e23d28316c7326f80465ae7e7f7",
  "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
  "figures": [
   {
@@ -21,5 +21,5 @@
    "dark_sha256": "d77aca612cb00e66fde7e5e05bb1debb7c26d15d8a22e68bc0138e46dc260681"
   }
  ],
- "cache_key": "faa045496c909bbfe38aff32620c5b852af16fd4b3ed428f98a096ae968f1f2f"
+ "cache_key": "6849f2c5119030beb235d58271229ed9394dc895145de28e69d810003306603e"
 }

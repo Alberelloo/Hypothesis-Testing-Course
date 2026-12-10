@@ -3,7 +3,7 @@
  "lesson": "02. Введение в тестирование гипотез и дизайн AB",
  "notebook_sha256": "9eae2b08ea3e9523c61e2bc25553c786e0211d70c34929a88a6032a39318fd3b",
  "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
- "tool_sha256": "0e67144e0d87f5537baeaef1182f94f6ce89acbe7618089ad4f66a6cb0f7a8f8",
+ "tool_sha256": "742322deeb73a0500aed24d6dfc5c7f33c028e23d28316c7326f80465ae7e7f7",
  "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
  "figures": [
   {
@@ -126,5 +126,5 @@
    "dark_sha256": "d0b51350716c580917c88dee2ced2ef1ca22783caf2261ac5efca719f179e6b3"
   }
  ],
- "cache_key": "aaed1a11b4c2b40c02c0a6556bd1490e182bcc615d4f7084710e42943dcafb37"
+ "cache_key": "4ebd1190d356b9ae505feb2cce222141d24eb4c61de6a4b2bf028b2bc71a404a"
 }
