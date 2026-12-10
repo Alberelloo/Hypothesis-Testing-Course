@@ -459,6 +459,8 @@ ALLOWED_RX = [
     r"^reports/.*ENV-?10.*\.md$",
     r"^reports/.*ENV-series.*\.md$",
     r"^docs/design/README\.md$",
+    r"^docs/HANDOFF\.md$",
+    r"^dsh/plugins/course-pipeline/cordis\.patch\.yml$",
     r"^figures/",
     r"^reports/.*ENV-09.*\.md$",
     r"^tests/test_ENV09\.py$",
@@ -501,6 +503,11 @@ ALLOWED_RX = [
     r"^reports/.*ENV-08.*\.md$",
     r"^1\. Дизайн и анализ экспериментов/П5[^/]*/practice\.ipynb$",
     r"^1\. Дизайн и анализ экспериментов/П[0-9][^/]*/data/[^/]*\.(?:csv|json)$",
+    # ENV-13 (медиа markdown в «Лектории»): тест, отчёт, пара тем GIF лекции 10 и её генератор.
+    r"^tests/test_ENV13\.py$",
+    r"^reports/.*ENV-13.*\.md$",
+    r"^1\. Дизайн и анализ экспериментов/10[^/]*/assets/make_figures\.py$",
+    r"^1\. Дизайн и анализ экспериментов/10[^/]*/assets/[^/]*\.gif$",
 ]
 
 
