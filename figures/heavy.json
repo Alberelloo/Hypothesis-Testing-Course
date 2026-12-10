@@ -21,6 +21,20 @@
    "cause": "lesson",
    "max_mb": 2.8,
    "task": "ENV-09d3"
+  },
+  {
+   "lesson": "p1",
+   "cell": "6138f219",
+   "cause": "file",
+   "max_mb": 4.2,
+   "task": "ENV-09e"
+  },
+  {
+   "lesson": "p3",
+   "cell": "cell-008",
+   "cause": "file",
+   "max_mb": 27.0,
+   "task": "ENV-09e"
   }
  ]
 }

@@ -1,0 +1,26 @@
+{
+ "slug": "p1",
+ "lesson": "П1. ЦПТ. Дельта метод. Построение оценок и доверительных интервалов",
+ "notebook_sha256": "a8cf58ab1a3a3f462da92cb9f4164b3042888e972af0c8d4b26645bed1350e1f",
+ "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
+ "tool_sha256": "742322deeb73a0500aed24d6dfc5c7f33c028e23d28316c7326f80465ae7e7f7",
+ "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
+ "figures": [
+  {
+   "cell": "28cdb08c",
+   "light": "28cdb08c-light.svg",
+   "light_sha256": "1f3098e70333f549c215d730b6cdcdf0686e2ff9bfe1c2b4cd239dcce79a9872",
+   "dark": "28cdb08c-dark.svg",
+   "dark_sha256": "ac4a5967bc84e9cc29e062ef68361a0d079e468beaa5877a55b87cac50fc19b9"
+  },
+  {
+   "cell": "6138f219",
+   "light": "6138f219-light.png",
+   "light_sha256": "65a11117e0de0885cf09313282bddcc423476525cb55a9566b05a9545789674a",
+   "dark": "6138f219-dark.png",
+   "dark_sha256": "616028e5ed79d7c7ab469bbd8d13e0c4aa6d4262e4c4f2b2393c4bc336971e02",
+   "format": "png"
+  }
+ ],
+ "cache_key": "8f17dcd995399d4cc39b3f260bd8ab95780e3344065d4ce46994da3a2e56098b"
+}
