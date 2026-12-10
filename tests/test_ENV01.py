@@ -474,6 +474,8 @@ ALLOWED_RX = [
     r"^reports/.*ENV-02c.*\.md$",
     r"^tests/test_ENV02c\.py$",
     r"^specs/ENV-09\.md$",
+    r"^specs/ENV-21\.md$",
+    r"^specs/ENV-20\.md$",
     r"^docs/decisions/0036-.*\.md$",
     r"^reports/.*ENV-11.*\.md$",
     r"^tests/test_ENV10\.py$",
