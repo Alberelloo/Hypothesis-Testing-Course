@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="405pt" height="236.16pt" viewBox="0 0 405 236.16" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.10.9, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 236.16 
+L 405 236.16 
+L 405 0 
+L 0 0 
+L 0 236.16 
+z
+" style="fill: none"/>
+  </g>
+  <g id="axes_1">
+   <g id="PathCollection_1">
+    <path d="M 202.5 69.835161 
+C 207.635636 69.835161 212.561621 67.794751 216.193064 64.163308 
+C 219.824507 60.531865 221.864917 55.60588 221.864917 50.470244 
+C 221.864917 45.334608 219.824507 40.408623 216.193064 36.77718 
+C 212.561621 33.145737 207.635636 31.105327 202.5 31.105327 
+C 197.364364 31.105327 192.438379 33.145737 188.806936 36.77718 
+C 185.175493 40.408623 183.135083 45.334608 183.135083 50.470244 
+C 183.135083 55.60588 185.175493 60.531865 188.806936 64.163308 
+C 192.438379 67.794751 197.364364 69.835161 202.5 69.835161 
+z
+" clip-path="url(#pa5122d180e)" style="fill: #4c72b0"/>
+   </g>
+   <g id="PathCollection_2">
+    <path d="M 321.585366 205.054673 
+C 326.721002 205.054673 331.646987 203.014263 335.27843 199.38282 
+C 338.909873 195.751377 340.950283 190.825392 340.950283 185.689756 
+C 340.950283 180.55412 338.909873 175.628135 335.27843 171.996692 
+C 331.646987 168.365249 326.721002 166.324839 321.585366 166.324839 
+C 316.44973 166.324839 311.523745 168.365249 307.892302 171.996692 
+C 304.260859 175.628135 302.220449 180.55412 302.220449 185.689756 
+C 302.220449 190.825392 304.260859 195.751377 307.892302 199.38282 
+C 311.523745 203.014263 316.44973 205.054673 321.585366 205.054673 
+z
+" clip-path="url(#pa5122d180e)" style="fill: #4c72b0"/>
+   </g>
+   <g id="PathCollection_3">
+    <path d="M 83.414634 205.054673 
+C 88.55027 205.054673 93.476255 203.014263 97.107698 199.38282 
+C 100.739141 195.751377 102.779551 190.825392 102.779551 185.689756 
+C 102.779551 180.55412 100.739141 175.628135 97.107698 171.996692 
+C 93.476255 168.365249 88.55027 166.324839 83.414634 166.324839 
+C 78.278998 166.324839 73.353013 168.365249 69.72157 171.996692 
+C 66.090127 175.628135 64.049717 180.55412 64.049717 185.689756 
+C 64.049717 190.825392 66.090127 195.751377 69.72157 199.38282 
+C 73.353013 203.014263 78.278998 205.054673 83.414634 205.054673 
+z
+" clip-path="url(#pa5122d180e)" style="fill: #4c72b0"/>
+   </g>
+   <g id="text_1">
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(194.070391 47.34676)">H1</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(192.885312 59.664353)">α/3</text>
+   </g>
+   <g id="text_2">
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(313.155756 182.566272)">H2</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(311.970678 194.883865)">α/3</text>
+   </g>
+   <g id="text_3">
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(74.985025 182.566272)">H3</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(73.799947 194.883865)">α/3</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="pa5122d180e">
+   <rect x="7.2" y="7.2" width="390.6" height="221.76"/>
+  </clipPath>
+ </defs>
+</svg>
