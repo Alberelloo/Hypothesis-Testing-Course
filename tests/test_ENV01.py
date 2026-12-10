@@ -493,6 +493,10 @@ ALLOWED_RX = [
     r"^docs/decisions/0036-.*\.md$",
     r"^docs/decisions/0037-.*\.md$",
     r"^docs/design/product-architecture\.md$",
+    r"^env/practice\.py$",
+    r"^tests/test_ENV08\.py$",
+    r"^reports/.*ENV-08.*\.md$",
+    r"^1\. Дизайн и анализ экспериментов/П5[^/]*/practice\.ipynb$",
 ]
 
 
@@ -503,9 +507,11 @@ def test_ENV01E_diff_within_whitelist():
     for f in changed:
         assert any(re.match(rx, f) for rx in ALLOWED_RX), f"файл вне белого списка: {f}"
     # ENV-09: ноутбуки меняет только блок перевыполнения — точный путь л06 (ADR 0036 D8).
-    nb_allowed = re.compile(r"^1\. Дизайн и анализ экспериментов/06[^/]*/lecture\.ipynb$")
+    # ENV-08: практика П5 меняется только метаданными practice (и переносом ключа, ENV-69).
+    nb_allowed = re.compile(
+        r"^1\. Дизайн и анализ экспериментов/(?:06[^/]*/lecture|П5[^/]*/practice)\.ipynb$")
     ipynb_changed = [f for f in changed if f.endswith(".ipynb")]
-    assert all(nb_allowed.match(f) for f in ipynb_changed), f"изменены ноутбуки вне ENV-09: {ipynb_changed}"
+    assert all(nb_allowed.match(f) for f in ipynb_changed), f"изменены ноутбуки вне ENV-09/ENV-08: {ipynb_changed}"
 
 
 def test_ENV01E_build_site_functions_unchanged():

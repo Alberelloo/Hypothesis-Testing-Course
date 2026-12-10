@@ -8,6 +8,7 @@
 """
 import ast
 import hashlib
+import importlib.util
 import json
 import re
 import shutil
@@ -40,6 +41,13 @@ EXEC_BLOCKED_RX = re.compile(r'^\s*[%!]{1,2}\s*(pip|conda)\b')
 def _exec_blocked(source):
     """`exec_blocked: "pip"` для ячеек с `%pip`/`!pip`/`%conda` (ENV-02 E); иначе None."""
     return 'pip' if any(EXEC_BLOCKED_RX.match(line) for line in source.split('\n')) else None
+
+
+# ENV-08: разметка практик и student-версия (handout) — env/practice.py, загружается рядом с build.py.
+_practice_spec = importlib.util.spec_from_file_location(
+    'env_practice', str(Path(__file__).resolve().parent / 'practice.py'))
+practice = importlib.util.module_from_spec(_practice_spec)
+_practice_spec.loader.exec_module(practice)
 
 
 class BuildError(Exception):
@@ -348,11 +356,16 @@ def split_slides(nb):
     return {'split': mode, 'slides': slides}
 
 
-def build_lesson_data(nb, lesson):
-    """Содержимое `data/<slug>.json` (B, I): ячейки без заметок/skip-текста, слайды, группы, решения."""
+def build_lesson_data(nb, lesson, practice_info=None):
+    """Содержимое `data/<slug>.json` (B, I): ячейки без заметок/skip-текста, слайды, группы, решения.
+
+    `practice_info` — результат `analyze_practice(nb)` (или None): даёт `phase`/`prole` на ячейку (ENV-08).
+    """
     mode, slides, roles, slide_of, codes, runs = _analyze(nb)
     solution = _solution_flags(nb)
     groups, group_of = _compute_groups(nb, roles, slide_of, codes, solution)
+    cell_phase = practice_info['cell_phase'] if practice_info else [None] * len(nb['cells'])
+    cell_prole = practice_info['cell_prole'] if practice_info else [None] * len(nb['cells'])
     cells = []
     for i, cell in enumerate(nb['cells']):
         tags = (cell.get('metadata') or {}).get('tags') or []
@@ -368,6 +381,8 @@ def build_lesson_data(nb, lesson):
             'code': None,
             'run': None,
             'group': None,
+            'phase': cell_phase[i],
+            'prole': cell_prole[i],
         }
         if cell.get('cell_type') == 'code':
             d['code'] = codes[i] or ('collapse' if 'hide-input' in tags else 'show')
@@ -623,7 +638,11 @@ def _parse_blocks(plan_path):
 
 def _build_lesson(lesson, nb, env_dst, block_id=None):
     slug = lesson.slug
-    data = build_lesson_data(nb, lesson)
+    try:
+        practice_info = practice.analyze_practice(nb)
+    except practice.BuildError as e:
+        raise BuildError(str(e), lesson=lesson.id, cell=e.cell) from None
+    data = build_lesson_data(nb, lesson, practice_info)
     figures = _load_figures(lesson, nb, env_dst)
     if figures:
         for c in data['cells']:
@@ -651,6 +670,31 @@ def _build_lesson(lesson, nb, env_dst, block_id=None):
     assets = _copy_assets(lesson, nb, env_dst / 'notebooks' / slug)
     _copy_data(lesson, env_dst / 'notebooks' / slug)
 
+    # ENV-08: раздача handout/<slug>/ (student-ноутбук + data/ без ключа) для размеченных практик.
+    practice_manifest = None
+    if practice_info is not None:
+        try:
+            handout = practice.write_handout(nb, lesson, env_dst)
+        except practice.BuildError as e:
+            raise BuildError(str(e), lesson=lesson.id, cell=e.cell) from None
+        practice_manifest = {
+            'plan': practice_info['plan'],
+            'stages': practice_info['stages'],
+            'total': practice_info['total'],
+            'student': handout['student'],
+            'handout': handout['handout'],
+            'warmup_bank': None,
+        }
+        bank_name = practice_info['warmup_bank']
+        if bank_name:
+            bank_src = lesson.folder.parent / 'bank' / bank_name
+            if not bank_src.is_file():
+                raise BuildError(f'нет банка разминки {bank_name}', lesson=lesson.id)
+            bank_dst = env_dst / 'bank' / bank_name
+            bank_dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(bank_src, bank_dst)
+            practice_manifest['warmup_bank'] = {'path': f'bank/{bank_name}', 'sha256': _sha256(bank_dst)}
+
     return {
         'id': lesson.id,
         'slug': slug,
@@ -673,6 +717,7 @@ def _build_lesson(lesson, nb, env_dst, block_id=None):
         'notes': {'path': f'notes/{slug}.json', 'sha256': _sha256(notes_path), 'cells': len(notes)},
         'outputs': _count_outputs(nb),
         'figures': sorted(figures) if figures else [],
+        'practice': practice_manifest,
     }
 
 

@@ -1,0 +1,350 @@
+"""Тесты ENV-08a: разметка практик (`metadata.practice`) и генератор student-версии (handout).
+
+Спека specs/ENV-08.md §A–C, инварианты ENV-27/28/65/66/67 (для 08a). Только stdlib + pytest +
+фикстура built_site; env/build.py и env/practice.py загружаются importlib из ROOT/env/; ноутбук — json.loads.
+Браузер и Node не запускаются.
+"""
+import importlib.util
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from exec_helpers import ROOT, build_site
+
+
+def _load(name, relpath):
+    spec = importlib.util.spec_from_file_location(name, str(ROOT / relpath))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+env = _load("env_build", "env/build.py")
+practice = _load("env_practice", "env/practice.py")
+
+
+# ---------------------------------------------------------------- helpers
+
+def _env_dir(site):
+    return site.out / "env"
+
+
+def _all_lessons(site):
+    return json.loads((_env_dir(site) / "manifest.json").read_text(encoding="utf-8"))["lessons"]
+
+
+def _nb(lesson):
+    return json.loads((ROOT / lesson["folder"] / lesson["notebook"]["name"]).read_text(encoding="utf-8"))
+
+
+def _sha256(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 16), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _p5(site):
+    return next(l for l in _all_lessons(site) if l["slug"] == "p5")
+
+
+def _checkpoints(practice_manifest):
+    return [p for p in practice_manifest["plan"] if p["kind"] == "checkpoint"]
+
+
+def _is_inserted(cell):
+    return "inserted" in ((cell.get("metadata") or {}).get("practice") or {})
+
+
+def _canon(cell):
+    return json.dumps(cell, ensure_ascii=False, sort_keys=True)
+
+
+# ---------------------------------------------------------------- ENV-27
+
+def test_ENV27_student_is_teacher_minus_solutions(built_site):
+    env_dir = _env_dir(built_site)
+    p5 = _p5(built_site)
+    assert p5["practice"] is not None
+    teacher = _nb(p5)
+    student = json.loads((env_dir / p5["practice"]["student"]["path"]).read_text(encoding="utf-8"))
+
+    info = practice.analyze_practice(teacher)
+    removed = set(info["removed"])
+
+    # (а) student без вставленных = teacher без вырезанных, поэлементно; metadata/nbformat равны.
+    kept_student = [c for c in student["cells"] if not _is_inserted(c)]
+    kept_teacher = [c for i, c in enumerate(teacher["cells"]) if i not in removed]
+    assert len(kept_student) == len(kept_teacher)
+    for a, b in zip(kept_student, kept_teacher):
+        assert _canon(a) == _canon(b)
+    assert student["metadata"] == teacher.get("metadata")
+    assert student["nbformat"] == teacher.get("nbformat")
+    assert student["nbformat_minor"] == teacher.get("nbformat_minor")
+
+    # (б) вырезанные = checkpoint-ячейки с ролью solution/check/discussion; множество равно отчёту генератора.
+    expected = set()
+    for i, cell in enumerate(teacher["cells"]):
+        if info["cell_prole"][i] in ("solution", "check", "discussion"):
+            assert info["cell_phase"][i] in ("K1", "K2", "K3"), i
+            expected.add(i)
+    assert expected == removed
+
+    _, report = practice.student_notebook(teacher)
+    assert set(report["removed"]) == removed
+
+    # (в) вставленных ровно 2 на точку с id work-<K>/answer-<K> и маркером.
+    checkpoints = _checkpoints(p5["practice"])
+    ids = [c["id"] for c in student["cells"]]
+    assert len(ids) == len(set(ids))  # id уникальны
+    inserted = [c for c in student["cells"] if _is_inserted(c)]
+    assert len(inserted) == 2 * len(checkpoints)
+    text = json.dumps(student, ensure_ascii=False)
+    for p in checkpoints:
+        assert f"work-{p['id']}" in ids
+        assert f"answer-{p['id']}" in ids
+        assert f"<!-- GROUP_ANSWER:{p['id']} -->" in text
+
+    # (г) у code-ячеек есть outputs и execution_count.
+    for c in student["cells"]:
+        if c["cell_type"] == "code":
+            assert "outputs" in c and "execution_count" in c, c["id"]
+
+
+def test_ENV27_diff_is_only_removals_and_insertions(built_site):
+    """Детектор: правка одной оставшейся ячейки в student → красный (ENV-27)."""
+    p5 = _p5(built_site)
+    teacher = _nb(p5)
+    student, report = practice.student_notebook(teacher)
+    removed = set(report["removed"])
+    kept_teacher = [c for i, c in enumerate(teacher["cells"]) if i not in removed]
+    kept_student = [c for c in student["cells"] if not _is_inserted(c)]
+    assert [_canon(c) for c in kept_student] == [_canon(c) for c in kept_teacher]
+
+
+# ---------------------------------------------------------------- ENV-28
+
+def test_ENV28_three_checkpoints_minutes_12(built_site):
+    env_dir = _env_dir(built_site)
+    p5 = _p5(built_site)
+    pr = p5["practice"]
+
+    checkpoints = _checkpoints(pr)
+    assert len(checkpoints) == 3
+    for p in checkpoints:
+        assert p["minutes"] == 12, p["id"]
+    warmup = next(p for p in pr["plan"] if p["kind"] == "warmup")
+    intro = next(p for p in pr["plan"] if p["kind"] == "intro")
+    assert warmup["minutes"] == 10
+    assert intro["minutes"] == 5
+
+    sub = sum(s["minutes"] for s in pr["stages"] if s["id"] in ("post", "explain", "review"))
+    assert sum(p["minutes"] for p in pr["plan"]) + len(checkpoints) * sub == pr["total"] == 90
+
+    assert [s["id"] for s in pr["stages"]] == ["work", "post", "explain", "review"]
+    assert next(s for s in pr["stages"] if s["id"] == "explain")["teams"] == 1
+
+    # Метаданные совпадают с манифестом: phase/prole в data/<slug>.json = analyze_practice.
+    teacher = _nb(p5)
+    info = practice.analyze_practice(teacher)
+    data = json.loads((env_dir / p5["data"]["path"]).read_text(encoding="utf-8"))
+    for i, c in enumerate(data["cells"]):
+        assert c["phase"] == info["cell_phase"][i], i
+        assert c["prole"] == info["cell_prole"][i], i
+
+
+# ---------------------------------------------------------------- ENV-65
+
+def test_ENV65_handout_no_key_no_generator(built_site):
+    env_dir = _env_dir(built_site)
+    p5 = _p5(built_site)
+    pr = p5["practice"]
+
+    # sha256 студенческого ноутбука и файлов handout совпадают с файлами бандла.
+    assert _sha256(env_dir / pr["student"]["path"]) == pr["student"]["sha256"]
+    for h in pr["handout"]:
+        assert (env_dir / h["path"]).is_file(), h["path"]
+        assert _sha256(env_dir / h["path"]) == h["sha256"]
+
+    data_dir = env_dir / "handout" / "p5" / "data"
+    assert data_dir.is_dir()
+    for f in data_dir.rglob("*"):
+        if not f.is_file():
+            continue
+        assert not f.name.startswith("truth"), f.name
+        assert not (f.name.startswith("generate") and f.name.endswith(".py")), f.name
+        # файлы данных побайтно равны источнику.
+        rel = f.relative_to(data_dir)
+        assert _sha256(f) == _sha256(ROOT / p5["folder"] / "data" / rel), rel
+
+
+# ---------------------------------------------------------------- ENV-66
+
+def test_ENV66_group_answer_marker_and_no_solution(built_site):
+    env_dir = _env_dir(built_site)
+    p5 = _p5(built_site)
+    student = json.loads((env_dir / p5["practice"]["student"]["path"]).read_text(encoding="utf-8"))
+
+    for p in _checkpoints(p5["practice"]):
+        answers = [c for c in student["cells"] if c["id"] == f"answer-{p['id']}"]
+        assert len(answers) == 1, p["id"]
+        assert f"<!-- GROUP_ANSWER:{p['id']} -->" in "".join(answers[0]["source"])
+
+    # В student нет тега solution.
+    for c in student["cells"]:
+        assert "solution" not in ((c.get("metadata") or {}).get("tags") or []), c["id"]
+
+    # assert-строки student ⊆ assert-строк task/starter teacher.
+    teacher = _nb(p5)
+    info = practice.analyze_practice(teacher)
+    allowed_asserts = set()
+    for i, cell in enumerate(teacher["cells"]):
+        if cell["cell_type"] == "code" and info["cell_prole"][i] in ("task", "starter"):
+            for line in "".join(cell.get("source", [])).split("\n"):
+                if "assert" in line:
+                    allowed_asserts.add(line.strip())
+    student_asserts = set()
+    for c in student["cells"]:
+        if c["cell_type"] == "code" and not _is_inserted(c):
+            for line in "".join(c.get("source", [])).split("\n"):
+                if "assert" in line:
+                    student_asserts.add(line.strip())
+    assert student_asserts <= allowed_asserts
+
+
+# ---------------------------------------------------------------- ENV-67
+
+def test_ENV67_unmarked_lessons_no_handout_and_build_ok(built_site):
+    env_dir = _env_dir(built_site)
+    assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
+    lessons = _all_lessons(built_site)
+    assert len(lessons) == 24
+
+    marked = [l["slug"] for l in lessons if l.get("practice") is not None]
+    assert marked == ["p5"]
+
+    for l in lessons:
+        if l["kind"] == "practice" and l["slug"] != "p5":
+            assert l.get("practice") is None, l["slug"]
+            assert not (env_dir / "handout" / l["slug"]).exists()
+
+    handout_dirs = [p.name for p in (env_dir / "handout").iterdir() if p.is_dir()]
+    assert handout_dirs == ["p5"]
+
+
+# ---------------------------------------------------------------- ENV-69 (ключ)
+
+def test_ENV69_key_only_in_check_cell(built_site):
+    teacher = _nb(_p5(built_site))
+    by_id = {c["id"]: c for c in teacher["cells"]}
+    assert not practice.KEY_RX.search("".join(by_id["cell-003"].get("source", [])))
+    assert practice.KEY_RX.search("".join(by_id["cell-007"].get("source", [])))
+
+    info = practice.analyze_practice(teacher)
+    # ключ (чтение) — только в check/solution, вне task/starter.
+    for i, cell in enumerate(teacher["cells"]):
+        if cell["cell_type"] == "code" and practice.KEY_RX.search("".join(cell.get("source", []))):
+            assert info["cell_prole"][i] in ("check", "solution"), i
+
+
+# ---------------------------------------------------------------- синтетика (валидация)
+
+def _md(src, **meta):
+    return {"cell_type": "markdown", "source": src.splitlines(True) or [src], "metadata": meta, "id": "x"}
+
+
+def _code(src, **meta):
+    cell = {"cell_type": "code", "source": src.splitlines(True) or [src], "metadata": meta, "id": "c"}
+    cell.setdefault("outputs", [])
+    cell.setdefault("execution_count", None)
+    return cell
+
+
+def _opener(i, kind, minutes, title="Фаза", **extra):
+    m = {"id": i, "title": title, "minutes": minutes, "kind": kind}
+    m.update(extra)
+    return m
+
+
+def test_ENV65_synthetic_build_errors():
+    # Разметка без открывателя (practice: null).
+    assert practice.analyze_practice({"cells": [_md("# A")]}) is None
+
+    # kind вне закрытого множества.
+    with pytest.raises(practice.BuildError):
+        practice.analyze_practice({"cells": [_md("# A", practice=_opener("W", "bogus", 10))]})
+
+    # первая ячейка не открыватель.
+    with pytest.raises(practice.BuildError):
+        practice.analyze_practice({"cells": [_md("# A"), _md("# B", practice=_opener("W", "warmup", 10))]})
+
+    # role вне закрытого множества.
+    with pytest.raises(practice.BuildError):
+        practice.analyze_practice({"cells": [
+            _md("# A", practice=_opener("W", "warmup", 10)),
+            _code("x = 1", practice={"role": "bogus"}),
+        ]})
+
+    # role solution вне checkpoint.
+    with pytest.raises(practice.BuildError):
+        practice.analyze_practice({"cells": [
+            _md("# A", practice=_opener("W", "warmup", 10)),
+            _code("x = 1", practice={"role": "solution"}),
+        ]})
+
+    # ключ в starter-ячейке.
+    with pytest.raises(practice.BuildError):
+        practice.analyze_practice({"cells": [
+            _md("# A", practice=_opener("W", "warmup", 10)),
+            _md("# B", practice=_opener("I", "intro", 5)),
+            _md("# C", practice=_opener("K1", "checkpoint", 12)),
+            _code("truth = pd.read_csv('truth.csv')", practice={"role": "starter"}),
+        ]})
+
+    # bank не у warmup.
+    with pytest.raises(practice.BuildError):
+        practice.analyze_practice({"cells": [
+            _md("# A", practice=_opener("W", "warmup", 10)),
+            _md("# B", practice=_opener("I", "intro", 5, bank="x.md")),
+        ]})
+
+    # минуты warmup != 10.
+    with pytest.raises(practice.BuildError):
+        practice.analyze_practice({"cells": [
+            _md("# A", practice=_opener("W", "warmup", 12)),
+        ]})
+
+    # checkpoint.minutes вне [10, 15].
+    with pytest.raises(practice.BuildError):
+        practice.analyze_practice({"cells": [
+            _md("# A", practice=_opener("W", "warmup", 10)),
+            _md("# B", practice=_opener("I", "intro", 5)),
+            _md("# C", practice=_opener("K1", "checkpoint", 16)),
+        ]})
+
+
+def test_ENV65_synthetic_valid_minimal():
+    """Минимальная корректная разметка: warmup → intro → checkpoint ×3 → wrapup, сумма 90."""
+    cells = [
+        _md("# W", practice=_opener("W", "warmup", 10)),
+        _md("# I", practice=_opener("I", "intro", 5)),
+        _md("# K1", practice=_opener("K1", "checkpoint", 12)),
+        _code("# ВАШ КОД", practice={"role": "starter"}),
+        _code("# Проверка", practice={"role": "check"}),
+        _md("# K2", practice=_opener("K2", "checkpoint", 12)),
+        _code("# ВАШ КОД", practice={"role": "starter"}),
+        _md("# K3", practice=_opener("K3", "checkpoint", 12)),
+        _code("# ВАШ КОД", practice={"role": "starter"}),
+        _md("# S", practice=_opener("S", "wrapup", 9)),
+    ]
+    info = practice.analyze_practice({"cells": cells})
+    assert info["total"] == 90
+    assert [p["kind"] for p in info["plan"]] == ["warmup", "intro", "checkpoint", "checkpoint", "checkpoint", "wrapup"]
+    assert info["removed"] == [4]  # только check-ячейка K1 вырезается
+    student, report = practice.student_notebook({"cells": cells})
+    assert len(student["cells"]) == len(cells) - 1 + 6
+    assert report["inserted"] == ["work-K1", "answer-K1", "work-K2", "answer-K2", "work-K3", "answer-K3"]
