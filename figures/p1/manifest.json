@@ -3,7 +3,7 @@
  "lesson": "П1. ЦПТ. Дельта метод. Построение оценок и доверительных интервалов",
  "notebook_sha256": "a8cf58ab1a3a3f462da92cb9f4164b3042888e972af0c8d4b26645bed1350e1f",
  "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
- "tool_sha256": "742322deeb73a0500aed24d6dfc5c7f33c028e23d28316c7326f80465ae7e7f7",
+ "tool_sha256": "845570d870e90543dd9ff871433fd6dd531b207b42f0854e76a59ad0020251af",
  "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
  "figures": [
   {
@@ -22,5 +22,6 @@
    "format": "png"
   }
  ],
- "cache_key": "8f17dcd995399d4cc39b3f260bd8ab95780e3344065d4ce46994da3a2e56098b"
+ "interact": [],
+ "cache_key": "4c0421fde65e39c2eda1ef52cc8ce8ebe08a5c1b57cab1b1f0c6a71688d787a8"
 }
