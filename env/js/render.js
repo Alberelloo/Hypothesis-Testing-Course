@@ -338,6 +338,12 @@ function htmlOutStyle(containerEl) {
   return ':root{' + parts.join('; ') + '; color-scheme: ' + scheme + ';}';
 }
 
+// ENV-09b: figures на ячейке — одна пара {light, dark} или список пар (мульти-фигуры <cell>-1/-2).
+function figureList(figures) {
+  if (Array.isArray(figures)) return figures;
+  return figures ? [figures] : [];
+}
+
 // ENV-09: пара SVG light/dark в одной фигуре; видимость переключает CSS по теме.
 function renderFigureSvg(el, figures) {
   const fig = document.createElement('figure');
@@ -437,6 +443,10 @@ export function renderOutputs(el, outputs, opts) {
   const hasWidget = list.some((o) => o
     && (o.output_type === 'execute_result' || o.output_type === 'display_data')
     && o.data && Object.prototype.hasOwnProperty.call(o.data, WIDGET_VIEW));
+  // ENV-09b: фигуры идут по порядку image/png-выводов (одна пара light/dark — один вывод);
+  // мульти-ячейка отдаёт пары по одной, без дублей.
+  const figures = figureList(opts.figures);
+  let figCursor = 0;
   let i = 0;
   while (i < list.length) {
     const o = list[i];
@@ -468,7 +478,11 @@ export function renderOutputs(el, outputs, opts) {
       continue;
     }
     if (type === 'execute_result' || type === 'display_data') {
-      renderRich(el, o.data || {}, hasWidget, opts);
+      const data = o.data || {};
+      const isImage = Object.prototype.hasOwnProperty.call(data, 'image/png');
+      const fig = isImage ? figures[figCursor] : undefined;
+      if (isImage) figCursor += 1;
+      renderRich(el, data, hasWidget, Object.assign({}, opts, { figures: fig }));
     }
     i += 1;
   }

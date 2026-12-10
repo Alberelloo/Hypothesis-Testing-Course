@@ -254,21 +254,20 @@ def test_ENV66_part1_removed_lines_not_in_student(built_site):
     info = practice.analyze_practice(teacher)
     removed = set(info["removed"])
 
-    # Строки, легитимно присутствующие в оставшихся ячейках (сигнатура стартера == сигнатура решения).
-    kept_lines = set()
-    for i, cell in enumerate(teacher["cells"]):
-        if i in removed:
-            continue
-        for line in _cell_lines(cell):
-            s = line.strip()
-            if len(s) >= 20:
-                kept_lines.add(s)
+    # Текст оставшихся ячеек (задания/заготовки могут цитировать фрагмент решения — например,
+    # `rng = np.random.default_rng(seed)` в формулировке задания 4 П5). Строка вырезанной ячейки —
+    # не утечка, если она целиком входит в текст оставшихся ячеек: смысл инварианта ENV-66(1) —
+    # «текст вырезанных решений не утёк», а не «ни одна строка не совпала».
+    kept_text = "\n".join(
+        line for i, cell in enumerate(teacher["cells"]) if i not in removed
+        for line in _cell_lines(cell)
+    )
 
     student_text = json.dumps(student, ensure_ascii=False)
     for i in removed:
         for line in _cell_lines(teacher["cells"][i]):
             s = line.strip()
-            if len(s) >= 20 and s not in kept_lines:
+            if len(s) >= 20 and s not in kept_text:
                 assert s not in student_text, (i, s)
 
 

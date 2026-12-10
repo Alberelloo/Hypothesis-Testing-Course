@@ -98,8 +98,12 @@ def test_ENV16_groups_consistent(built_site):
                     assert c["i"] in group_cells[c["group"]], (l["id"], c["i"])
         total_groups += len(data["groups"])
         total_cells += sum(len(g["cells"]) for g in data["groups"])
-    assert total_groups == 54
-    assert total_cells == 120
+    # ENV-09b-fix2: +1 группа и +2 ячейки к прежним 54/120. ENV-08a разбил П5 cell-027
+    # на task `cell-027` + check `cell-027b`: две подряд группируемые code-ячейки образуют
+    # новую группу g2=[27,28] (раньше cell-027 стоял один перед markdown «Задание 4»).
+    # Проверено по данным сборки: по корпусу стало 55 групп и 122 ячейки в группах.
+    assert total_groups == 55
+    assert total_cells == 122
 
 
 def test_ENV16_groups_synthetic():

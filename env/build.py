@@ -114,6 +114,18 @@ def _cell_meta(cell, i):
     return st, code, run
 
 
+def _cell_id(cell, i=None):
+    """Id ячейки для маппинга фигур (ENV-09b): верхний `cell.id`, затем `metadata.id`, затем `c<индекс>`.
+
+    Зеркало figures/runner.py::_cell_id + fallback: у л01/02/04/05 id живёт в `metadata.id`
+    (верхний пуст), у ячейки без id вообще — `c<индекс>` (порядковый индекс в ноутбуке).
+    """
+    cid = cell.get('id') or ((cell.get('metadata') or {}).get('id'))
+    if cid:
+        return cid
+    return f'c{i}' if i is not None else None
+
+
 def clean_outputs(outputs):
     """ENV-06 C.2: удалить сегменты прогресс-баров из каждого `stream`, пустой поток — отбросить."""
     result = []
@@ -372,7 +384,7 @@ def build_lesson_data(nb, lesson, practice_info=None):
         role = roles[i]
         d = {
             'i': i,
-            'id': cell.get('id'),
+            'id': _cell_id(cell, i),
             'type': cell.get('cell_type'),
             'slide': slide_of[i],
             'role': role,
@@ -461,8 +473,9 @@ def _copy_data(lesson, dest):
 def _load_figures(lesson, nb, env_dst):
     """Читает `figures/<slug>/manifest.json`, сверяет sha256 ноутбука, копирует SVG в бандл.
 
-    Возвращает {cell_id: {light, dark}} — пути относительно корня бандла env; без манифеста —
-    None (занятие показывается PNG-карточкой). Расхождение sha256 — BuildError (сборка падает).
+    Возвращает {cell_id: [{light, dark}, ...]} — пути относительно корня бандла env; ячейка с одной
+    фигурой сворачивается в {light, dark} (обратная совместимость с л03/л06 и тестом ENV-34).
+    Без манифеста — None (занятие показывается PNG-карточкой). Расхождение sha256 — BuildError.
     """
     root = Path(__file__).resolve().parent.parent
     manifest_path = root / 'figures' / lesson.slug / 'manifest.json'
@@ -486,10 +499,15 @@ def _load_figures(lesson, nb, env_dst):
             if not src.is_file():
                 raise BuildError(f'нет файла фигуры {name}', lesson=lesson.id)
             shutil.copyfile(src, dst_dir / name)
-        figures[cell] = {
+        figures.setdefault(cell, []).append({
             'light': f'figures/{lesson.slug}/{light}',
             'dark': f'figures/{lesson.slug}/{dark}',
-        }
+        })
+    # ENV-09b: у мульти-ячейки (`<cell>-1`, `-2`) — список пар light/dark; одну пару сворачиваем
+    # в {light, dark}, чтобы формат л03/л06 и `c["figures"]["light"]` (ENV-34) не менялись.
+    for cell, pairs in figures.items():
+        if len(pairs) == 1:
+            figures[cell] = pairs[0]
     return figures
 
 
