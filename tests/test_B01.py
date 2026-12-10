@@ -7,6 +7,7 @@ import json
 import re
 import subprocess
 import sys
+from copy import deepcopy
 from pathlib import Path
 from urllib.parse import quote, unquote
 
@@ -265,43 +266,144 @@ def test_inv_2_d3_format_info():
 
 
 # ---------------------------------------------------------------- INV-3
-def _parse_seminar_paths(nb_path):
-    """Возвращает (LOCAL_PATH, REPO_PATH, cell_source) по всем code-ячейкам."""
-    nb = nb_load(nb_path)
-    found = {"LOCAL_PATH": None, "REPO_PATH": None}
-    cell_of = {}
-    for cell in nb["cells"]:
+RAW_BASE = "https://raw.githubusercontent.com/Alberelloo/Hypothesis-Testing-Course/main/"
+
+
+def _raw_base_in_cell(tree, consts_here, consts_before):
+    """Базовый raw-URL есть в ячейке: строковой константой (подстрока, как в спеке INV-3a) либо
+    именем, которому он присвоен в точности — строкой выше в этой же ячейке или в одной из
+    предыдущих code-ячеек (consts_before). Другое значение имени (чужой URL, суффикс) не считается."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and RAW_BASE in node.value:
+            return True
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            values = [consts_before[node.id]] if node.id in consts_before else []
+            if node.id in consts_here and consts_here[node.id][0] < node.lineno:
+                values.append(consts_here[node.id][1])
+            if any(v == RAW_BASE for v in values):
+                return True
+    return False
+
+
+def _ast_view(text):
+    """Код ячейки без magic-строк (спека INV-3a) и номера оставшихся строк в text (0-based)."""
+    rows = text.split("\n")
+    orig = [n for n, row in enumerate(rows) if not row.lstrip().startswith(("%", "!"))]
+    return "\n".join(rows[n] for n in orig), orig
+
+
+def _span(node, orig):
+    """Срез узла в исходном тексте ячейки: (строка, байт-колонка, строка, байт-колонка)."""
+    return orig[node.lineno - 1], node.col_offset, orig[node.end_lineno - 1], node.end_col_offset
+
+
+def _single_target(node):
+    """Имя единственной цели присваивания либо None."""
+    if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+        return node.targets[0].id
+    return None
+
+
+def _parse_seminar_paths(nb):
+    """Все ссылки на данные семинара — в порядке ячеек и строк исходника, а не последняя (ENV-08-fix2).
+
+    nb — разобранный json practice.ipynb (не путь: мутации гоняются в памяти). Возвращает список
+    словарей, по одному на каждое присваивание REPO_PATH = <строка> (ast.literal_eval; скобки дают
+    одну константу) и по одному на каждое присваивание LOCAL_PATH, которому не досталось REPO_PATH.
+    Явное правило пары: REPO_PATH сочетается с ближайшим предшествующим присваиванием
+    LOCAL_PATH = Path(<строка>) — в той же ячейке строкой выше или в предыдущей code-ячейке.
+    LOCAL_PATH, за которым до следующего LOCAL_PATH нет REPO_PATH, попадает в список с repo=None;
+    REPO_PATH без предшествующего LOCAL_PATH — с local=None: тест обязан это видеть, а не пропускать.
+    Порядок списка — по ноутбуку; первая ссылка — ячейка загрузки данных.
+    Поля: index (номер ячейки ссылки), cell (её текст), local, repo, raw_ok (базовый raw-URL
+    разрешается в ячейке ссылки, см. _raw_base_in_cell), raw_literal (он стоит в ней литералом),
+    а также срезы узлов для мутаций: repo_span (значение REPO_PATH), repo_stmt (присваивание
+    целиком), local_index, local_span (аргумент Path), local_stmt.
+    """
+    refs, consts, local, local_used = [], {}, None, True
+    local_cell = local_index = local_span = local_stmt = None  # нет пары — срезы не нужны
+    for i, cell in enumerate(nb["cells"]):
         if cell["cell_type"] != "code":
             continue
-        src = _src(cell)
-        lines = [l for l in src.splitlines() if not l.lstrip().startswith(("%", "!"))]
+        src, orig = _ast_view(_src(cell))
         try:
-            tree = ast.parse("\n".join(lines))
+            tree = ast.parse(src)
         except SyntaxError:
             continue
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Assign):
+        nodes = sorted((n for n in ast.walk(tree) if isinstance(n, ast.Assign)),
+                       key=lambda n: (n.lineno, n.col_offset))
+        consts_here = {}
+        for node in nodes:
+            name = _single_target(node)
+            try:
+                val = ast.literal_eval(node.value)
+            except ValueError:
                 continue
-            for tgt in node.targets:
-                if not isinstance(tgt, ast.Name) or tgt.id not in found:
-                    continue
+            if name and isinstance(val, str):
+                consts_here[name] = (node.lineno, val)
+        raw_ok = _raw_base_in_cell(tree, consts_here, consts)
+        raw_literal = any(isinstance(n, ast.Constant) and isinstance(n.value, str) and RAW_BASE in n.value
+                          for n in ast.walk(tree))
+        for node in nodes:
+            name = _single_target(node)
+            if name == "LOCAL_PATH":
+                if local is not None and not local_used:
+                    refs.append({"index": local_index, "cell": local_cell, "local": local, "repo": None,
+                                 "raw_ok": True, "raw_literal": True})
                 v = node.value
-                if tgt.id == "LOCAL_PATH":
-                    if (isinstance(v, ast.Call) and isinstance(v.func, ast.Name)
-                            and v.func.id == "Path" and len(v.args) == 1
-                            and isinstance(v.args[0], ast.Constant)
-                            and isinstance(v.args[0].value, str)):
-                        found["LOCAL_PATH"] = v.args[0].value
-                        cell_of["LOCAL_PATH"] = src
-                else:
-                    try:
-                        val = ast.literal_eval(v)
-                    except ValueError:
-                        continue
-                    if isinstance(val, str):
-                        found["REPO_PATH"] = val
-                        cell_of["REPO_PATH"] = src
-    return found["LOCAL_PATH"], found["REPO_PATH"], cell_of
+                local = None
+                if (isinstance(v, ast.Call) and isinstance(v.func, ast.Name)
+                        and v.func.id == "Path" and len(v.args) == 1
+                        and isinstance(v.args[0], ast.Constant) and isinstance(v.args[0].value, str)):
+                    local = v.args[0].value
+                    local_span = _span(v.args[0], orig)
+                local_cell, local_index, local_used = _src(cell), i, False
+                local_stmt = _span(node, orig)
+            elif name == "REPO_PATH":
+                try:
+                    val = ast.literal_eval(node.value)
+                except ValueError:
+                    continue
+                if isinstance(val, str):
+                    refs.append({"index": i, "cell": _src(cell), "local": local, "repo": val,
+                                 "raw_ok": raw_ok, "raw_literal": raw_literal,
+                                 "repo_span": _span(node.value, orig), "repo_stmt": _span(node, orig),
+                                 "local_index": local_index, "local_span": local_span,
+                                 "local_stmt": local_stmt})
+                    local_used = True
+        consts.update({k: v[1] for k, v in consts_here.items()})
+    if local is not None and not local_used:
+        refs.append({"index": local_index, "cell": local_cell, "local": local, "repo": None,
+                     "raw_ok": True, "raw_literal": True})
+    return refs
+
+
+def _seminar_path_problems(nb, lesson, root=ROOT):
+    """INV-3a по каждой ссылке: пустой список — все ссылки семинара разрешаются."""
+    problems = []
+    for ref in _parse_seminar_paths(nb):
+        local, repo, where = ref["local"], ref["repo"], f"ячейка #{ref['index']}"
+        if repo is None:
+            problems.append(f"{where}: LOCAL_PATH={local!r} без парного REPO_PATH")
+            continue
+        if local is None:
+            problems.append(f"{where}: REPO_PATH={repo!r} без парного LOCAL_PATH")
+            continue
+        if not (lesson / local).is_file():
+            problems.append(f"{where}: нет файла {local!r} относительно папки семинара")
+        else:
+            first = (lesson / local).read_text(encoding="utf-8").splitlines()
+            if not (first and first[0].strip()):
+                problems.append(f"{where}: первая строка файла {local!r} пуста")
+        if not (root / repo).is_file():
+            problems.append(f"{where}: REPO_PATH не существует: {repo!r}")
+        elif (lesson / local).is_file() and (root / repo).resolve() != (lesson / local).resolve():
+            problems.append(f"{where}: REPO_PATH {repo!r} и LOCAL_PATH {local!r} указывают на разные файлы")
+        if not ref["raw_ok"]:
+            problems.append(f"{where}: в ячейке REPO_PATH нет базового raw-URL (литералом или именем с тем же значением)")
+        if "quote(REPO_PATH)" not in ref["cell"]:
+            problems.append(f"{where}: в ячейке REPO_PATH нет выражения quote(REPO_PATH)")
+    return problems
 
 
 SEMINARS = [d for d in lessons if _prefix(d).startswith("П")]
@@ -312,8 +414,7 @@ def test_inv_3a_repo_path_set():
     """INV-3a: REPO_PATH есть в семинарах П2, П3, П4 (и только в тех, что перечислены)."""
     with_repo = set()
     for d in SEMINARS:
-        _, repo, _ = _parse_seminar_paths(d / "practice.ipynb")
-        if repo is not None:
+        if _parse_seminar_paths(nb_load(d / "practice.ipynb")):
             with_repo.add(_prefix(d))
     print(f"[info] семинары с REPO_PATH: {sorted(with_repo)}")
     assert {"П2", "П3", "П4"} <= with_repo, f"REPO_PATH найден в {sorted(with_repo)}"
@@ -321,24 +422,121 @@ def test_inv_3a_repo_path_set():
 
 @pytest.mark.parametrize("lesson", SEMINARS, ids=SEMINAR_IDS)
 def test_inv_3a_seminar_data_paths(lesson):
-    """INV-3a: LOCAL_PATH и REPO_PATH существуют и указывают на один файл;
-    raw-URL и quote(REPO_PATH) стоят в той же ячейке."""
-    nb = lesson / "practice.ipynb"
-    local, repo, cells = _parse_seminar_paths(nb)
-    if repo is None and local is None:
+    """INV-3a: каждая ссылка на данные (все ячейки с LOCAL_PATH/REPO_PATH, а не последняя):
+    LOCAL_PATH и REPO_PATH существуют, указывают на один файл; quote(REPO_PATH) стоит в той же
+    ячейке, а базовый raw-URL в ней же — литералом или именем с тем же значением."""
+    nb = nb_load(lesson / "practice.ipynb")
+    if not _parse_seminar_paths(nb):
         pytest.skip("семинар без путей к данным (не входит в INV-3a)")
-    assert (repo is None) == (local is None), f"LOCAL_PATH={local!r}, REPO_PATH={repo!r}"
-    assert (lesson / local).is_file(), f"нет файла {local!r} относительно папки семинара"
-    first = (lesson / local).read_text(encoding="utf-8").splitlines()
-    assert first and first[0].strip(), "первая строка файла пуста"
-    assert (ROOT / repo).is_file(), f"REPO_PATH не существует: {repo!r}"
-    assert (ROOT / repo).resolve() == (lesson / local).resolve(), (
-        f"REPO_PATH {repo!r} и LOCAL_PATH {local!r} указывают на разные файлы"
-    )
-    cell = cells["REPO_PATH"]
-    raw = "https://raw.githubusercontent.com/Alberelloo/Hypothesis-Testing-Course/main/"
-    assert raw in cell, "в ячейке REPO_PATH нет базового raw-URL"
-    assert "quote(REPO_PATH)" in cell, "в ячейке REPO_PATH нет выражения quote(REPO_PATH)"
+    assert not _seminar_path_problems(nb, lesson), "\n".join(_seminar_path_problems(nb, lesson))
+
+
+def _mutated(nb, index, cuts):
+    """Копия ноутбука, где в code-ячейке index заменены срезы cuts = [(start, end, new)] —
+    байтовые смещения текста ячейки. В памяти: файл ноутбука не трогается."""
+    nb2 = deepcopy(nb)
+    data = _src(nb2["cells"][index]).encode("utf-8")
+    for start, end, new in sorted(cuts, reverse=True):
+        data = data[:start] + new.encode("utf-8") + data[end:]
+    nb2["cells"][index]["source"] = data.decode("utf-8")
+    return nb2
+
+
+def _cuts(nb, index, spans):
+    """Срезы AST (строка, байт-колонка, строка, байт-колонка, new) → байтовые смещения текста ячейки."""
+    rows = _src(nb["cells"][index]).split("\n")
+    offs, acc = [], 0
+    for row in rows:
+        offs.append(acc)
+        acc += len(row.encode("utf-8")) + 1
+    return [(offs[l1] + c1, offs[l2] + c2, new) for l1, c1, l2, c2, new in spans]
+
+
+def _text_cuts(nb, index, pairs):
+    """Срезы по подстроке: [(old, new)] → байтовые смещения всех вхождений old в ячейке
+    (в одной ячейке бывает несколько ссылок — заменяются все, иначе мутация неполная)."""
+    data = _src(nb["cells"][index]).encode("utf-8")
+    out = []
+    for old, new in pairs:
+        needle, start, found = old.encode("utf-8"), 0, 0
+        while (s := data.find(needle, start)) >= 0:
+            out.append((s, s + len(needle), new))
+            found, start = found + 1, s + len(needle)
+        assert found, f"ячейка #{index}: нет подстроки {old!r}"
+    return out
+
+
+def _raw_base_literal_cuts(nb):
+    """Срезы всех строковых констант ноутбука, равных базовому raw-URL: [(index, cuts)]."""
+    out = []
+    for i, cell in enumerate(nb["cells"]):
+        if cell["cell_type"] != "code":
+            continue
+        code, orig = _ast_view(_src(cell))
+        try:
+            tree = ast.parse(code)
+        except SyntaxError:
+            continue
+        spans = [_span(n, orig) + ('"https://example.invalid/"',) for n in ast.walk(tree)
+                 if isinstance(n, ast.Constant) and n.value == RAW_BASE]
+        if spans:
+            out.append((i, _cuts(nb, i, spans)))
+    return out
+
+
+@pytest.mark.parametrize("lesson", SEMINARS, ids=SEMINAR_IDS)
+def test_inv_3a_seminar_data_paths_detect_mutations(lesson):
+    """INV-3a, детекторы (мутации в памяти): неверный путь в ЛЮБОЙ ячейке с путями — красный,
+    включая непоследние ячейки (старый парсер брал последнюю и такие мутации пропускал)."""
+    nb = nb_load(lesson / "practice.ipynb")
+    refs = _parse_seminar_paths(nb)
+    if not refs:
+        pytest.skip("семинар без путей к данным (не входит в INV-3a)")
+    assert not _seminar_path_problems(nb, lesson), "немутант красный — детектор проверять нельзя"
+    missed, checked = [], 0
+
+    def expect(label, where, mutant, *fragments):
+        nonlocal checked
+        checked += 1
+        got = _seminar_path_problems(mutant, lesson)
+        if not any(where in p and any(f in p for f in fragments) for p in got):
+            missed.append(f"{label}, {where}: {got}")
+
+    for ref in refs:
+        where, i, li = f"ячейка #{ref['index']}", ref["index"], ref["local_index"]
+        name = ref["repo"].rsplit("/", 1)[-1]
+        expect("REPO_PATH → несуществующий", where,
+               _mutated(nb, i, _cuts(nb, i, [ref["repo_span"] + (f'"data/__missing__/{name}"',)])),
+               f"REPO_PATH не существует: 'data/__missing__/{name}'")
+        expect("LOCAL_PATH → несуществующий", where,
+               _mutated(nb, li, _cuts(nb, li, [ref["local_span"] + ('"data/__missing__.csv"',)])),
+               "нет файла 'data/__missing__.csv'")
+        expect("строка REPO_PATH удалена", where,
+               _mutated(nb, i, _cuts(nb, i, [ref["repo_stmt"] + ("",)])),
+               f"LOCAL_PATH={ref['local']!r} без парного REPO_PATH")
+        expect("строка LOCAL_PATH удалена", where,
+               _mutated(nb, li, _cuts(nb, li, [ref["local_stmt"] + ("",)])),
+               "без парного LOCAL_PATH", "указывают на разные файлы")
+        expect("quote(REPO_PATH) заменён", where,
+               _mutated(nb, i, _text_cuts(nb, i, [("quote(REPO_PATH)", "quote(LOCAL_PATH)")])),
+               "нет выражения quote(REPO_PATH)")
+        if len(refs) > 1:
+            other = next(r for r in refs if r["repo"] != ref["repo"])
+            expect("REPO_PATH → другой существующий файл", where,
+                   _mutated(nb, i, _cuts(nb, i, [ref["repo_span"] + (f'"{other["repo"]}"',)])),
+                   f"REPO_PATH {other['repo']!r} и LOCAL_PATH {ref['local']!r} указывают на разные файлы")
+    via_name = [r for r in refs if not r["raw_literal"]]
+    if via_name:
+        cuts = _raw_base_literal_cuts(nb)
+        assert cuts, "raw-URL через имя, но присваиваний с литералом нет"
+        mutant = deepcopy(nb)
+        for i, cell_cuts in cuts:
+            mutant = _mutated(mutant, i, cell_cuts)
+        for ref in via_name:
+            expect("базовый raw-URL заменён на чужой", f"ячейка #{ref['index']}", mutant,
+                   "нет базового raw-URL")
+    assert not missed, "мутации не обнаружены:\n" + "\n".join(missed)
+    assert checked >= 5 * len(refs), f"проверено {checked} мутаций, ожидалось не меньше {5 * len(refs)}"
 
 
 @pytest.mark.parametrize("path", NB_FILES, ids=NB_IDS)
