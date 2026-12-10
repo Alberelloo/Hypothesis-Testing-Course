@@ -3,7 +3,7 @@
  "lesson": "П4. Последовательное тестирование",
  "notebook_sha256": "7f818286e302012d20a29b18427413bccf938883d3fd4578499efc2f0aeb7e27",
  "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
- "tool_sha256": "742322deeb73a0500aed24d6dfc5c7f33c028e23d28316c7326f80465ae7e7f7",
+ "tool_sha256": "845570d870e90543dd9ff871433fd6dd531b207b42f0854e76a59ad0020251af",
  "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
  "figures": [
   {
@@ -63,5 +63,6 @@
    "dark_sha256": "28fd720f6daaa38e0660d913d4d3c001ccbab83bed2c07513b60f5b20f127f44"
   }
  ],
- "cache_key": "9e0b9580ee01a6148949f416e1a3aa838388331e5e2bc91bb88144cbf7606ee8"
+ "interact": [],
+ "cache_key": "19e7bcaddecf1bcafa46473866a48f3a746da0ea4d8140f2d7babfe8374da8bc"
 }
