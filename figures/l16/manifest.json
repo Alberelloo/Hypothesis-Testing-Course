@@ -1,0 +1,53 @@
+{
+ "slug": "l16",
+ "lesson": "16. Мета-анализ AB тестов",
+ "notebook_sha256": "2144cd8060406eee264cc6188e823f945d694a6c2572e84491fa8c6a633ca5f5",
+ "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
+ "tool_sha256": "4889b1b71f91ea79b3b5abb1ce926dfe7f7ddd03d4af15293d724b874132ebe2",
+ "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
+ "figures": [
+  {
+   "cell": "gen014",
+   "light": "gen014-light.svg",
+   "light_sha256": "5d368e6b0ff2e99965d1640033942cee21e056529e8f4d4061e93819cfc2425f",
+   "dark": "gen014-dark.svg",
+   "dark_sha256": "e369fe3a7eed915eee0746739d057c071d762e05264a2ec29b5f9183be0cad9d"
+  },
+  {
+   "cell": "gen026",
+   "light": "gen026-light.svg",
+   "light_sha256": "c8c638d06998ccea7a17058a37dceedc2e9bd89ead306fb1ff660da39ecef85c",
+   "dark": "gen026-dark.svg",
+   "dark_sha256": "b5ad2cbcf30e5633b907d2021b334401cc76a1d82789efc8174c5184c76db225"
+  },
+  {
+   "cell": "gen042",
+   "light": "gen042-light.svg",
+   "light_sha256": "b742f0d8b2b35297b0ec1fc7c23a608d6f8fa91590a105e7f9d99dd52c489ed1",
+   "dark": "gen042-dark.svg",
+   "dark_sha256": "88cc49965226d82d272bf64bcb0d6e3fb65c1afa3efb06b425015514013fd862"
+  },
+  {
+   "cell": "gen048",
+   "light": "gen048-light.svg",
+   "light_sha256": "56262aa5dd243c54d5d69cfdf89ae4272a067a5fee705e7d173b7117d0b8d5bc",
+   "dark": "gen048-dark.svg",
+   "dark_sha256": "75c0035ff3f667d4bb9591eafb3dc82803673ac0a7f1aceab0272ef65c4b9cf2"
+  },
+  {
+   "cell": "b10d-estimate",
+   "light": "b10d-estimate-light.svg",
+   "light_sha256": "c399c68a56910087f8c78e7054e2efff9268c52a9319754b4a8a72586abf067f",
+   "dark": "b10d-estimate-dark.svg",
+   "dark_sha256": "45a558038207103006facd9f2473e9cb476f2bc79d8f568cd44c854aa0fbc8bf"
+  },
+  {
+   "cell": "b10d-funnel",
+   "light": "b10d-funnel-light.svg",
+   "light_sha256": "c9ab6fb2e02e8a52ae0c95064a10bdade0084cff7ab33b5ee2b0a54544f08f3e",
+   "dark": "b10d-funnel-dark.svg",
+   "dark_sha256": "d29739ed9bd520e61812453015b8ef98e3c1845682c0a6bfc1b4009e698c9b07"
+  }
+ ],
+ "cache_key": "850c2d216be36d3b010919c8e9a6a5a882a0e29a7c9f57bd7a7a3bf08941067c"
+}
