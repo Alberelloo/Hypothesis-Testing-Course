@@ -7,10 +7,15 @@ sha256 инструмента (figures/*.py, rc, стиль, tests/exec_helpers.
 Исполнитель `figures/runner.py` запускается в Docker `course-tests` (Python 3.12, пины
 tests/requirements-tests.txt); он исполняет копию занятия, захватывает `<cell>-light.svg`
 и `<cell>-dark.svg` и пишет `figures/<slug>/manifest.json`.
+
+Семинары П1…П7 (ENV-09e): ноутбук — `practice.ipynb` (если нет `lecture.ipynb`), слаг — `p1`…`p7`;
+контейнер без сети; занятие с `kagglehub` требует офлайн-кеш хоста (`KAGGLEHUB_CACHE`,
+по умолчанию `~/.cache/kagglehub`) — он монтируется read-only. Формат манифеста и ключ кэша те же.
 """
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -40,12 +45,33 @@ def _sha256(path):
     return h.hexdigest()
 
 
+def _num(slug):
+    """Номер занятия из аргумента `--lesson`: '06', '6', 'l06' → '06'; 'П1', 'p1' → 'П1'."""
+    s = slug.strip()
+    if s[:1].lower() == 'l':
+        return s[1:].zfill(2)
+    if s[:1].lower() in ('p', 'п'):
+        return 'П' + s[1:]
+    return s.zfill(2)
+
+
 def _slug(slug):
-    return ('l' + slug[1:]) if slug.lower().startswith('l') else ('l' + slug.zfill(2))
+    """Слаг занятия: лекции → 'l06', семинары П1…П7 → 'p1'…'p7' (ENV-09e)."""
+    num = _num(slug)
+    return ('p' + num[1:]) if num.startswith('П') else ('l' + num)
+
+
+def _nb_path(lesson):
+    """Ноутбук занятия: `lecture.ipynb`, если его нет — `practice.ipynb` (семинары)."""
+    for name in ('lecture.ipynb', 'practice.ipynb'):
+        p = lesson / name
+        if p.is_file():
+            return p
+    raise SystemExit(f'нет ноутбука (lecture.ipynb / practice.ipynb): {lesson}')
 
 
 def _find_lesson(slug):
-    num = slug[1:] if slug.lower().startswith('l') else slug
+    num = _num(slug)
     hits = [d for d in (ROOT / COURSE).iterdir()
             if d.is_dir() and d.name.split('. ', 1)[0] == num]
     if len(hits) != 1:
@@ -62,7 +88,7 @@ def _docker_id():
 
 
 def _env_hashes(lesson):
-    nb_sha = _sha256(lesson / 'lecture.ipynb')
+    nb_sha = _sha256(_nb_path(lesson))
     req_sha = _sha256(ROOT / 'tests' / 'requirements-tests.txt')
     tool = hashlib.sha256()
     for rel in TOOL_FILES:
@@ -141,7 +167,7 @@ def _verify_lesson(slug, lesson, out):
     """
     problems = []
     heavy = {e.get('cell') for e in _load_heavy() if e.get('lesson') == slug}
-    nb_path = lesson / 'lecture.ipynb'
+    nb_path = _nb_path(lesson)
     cells = json.loads(nb_path.read_text(encoding='utf-8')).get('cells', [])
 
     missing = _heavy_in_notebook(slug, _load_heavy(), cells)
@@ -225,8 +251,26 @@ def main():
     cmd = [
         'docker', 'run', '--rm',
         '-v', f'{mount}:/work',
+    ]
+    if slug.startswith('p'):
+        # Семинары: сеть выключена жёстко (isolation контейнера). Если занятие читает датасет
+        # через kagglehub — обязателен офлайн-кеш хоста (read-only); без кеша отказ (ADR 0036 D8).
+        cmd += ['--network', 'none']
+        nb_src = '\n'.join(''.join(c.get('source', [])) if isinstance(c.get('source'), list) else (c.get('source') or '')
+                           for c in json.loads(_nb_path(lesson).read_text(encoding='utf-8'))['cells']
+                           if c.get('cell_type') == 'code')
+        if 'kagglehub' in nb_src:
+            cache = Path(os.environ.get('KAGGLEHUB_CACHE') or (Path.home() / '.cache' / 'kagglehub'))
+            if not (cache / 'datasets').is_dir():
+                raise SystemExit(
+                    f'{slug}: занятие использует kagglehub — нужен офлайн-кеш: {cache} (datasets/ не найден). '
+                    'Сеть в прогоне выключена.')
+            cache_mount = str(cache).replace('\\', '/')
+            cmd += ['-v', f'{cache_mount}:/root/.cache/kagglehub:ro',
+                    '-e', 'KAGGLEHUB_CACHE=/root/.cache/kagglehub']
+    cmd += [
         DOCKER_IMAGE, 'python', '/work/figures/runner.py',
-        '--lesson', str(args.lesson),
+        '--lesson', slug,
         '--nb-sha', nb_sha, '--req-sha', req_sha, '--tool-sha', tool_sha,
         '--docker-id', docker_id,
         '--out', f'/work/figures/{slug}',

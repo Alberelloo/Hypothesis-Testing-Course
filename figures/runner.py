@@ -27,6 +27,12 @@
    одна фигура — `<cell>-light.svg` (без суффикса, как в пилоте л06);
 4. лимит ячейки — конфигурируемый: `--cell-timeout` (не-интерактивные, по умолчанию 300 с),
    `--interact-timeout` (ячейки с `interact(`, по умолчанию 30 с, ADR 0036; отступление от ADR 0027).
+
+Семинары П1…П7 (ENV-09e): ноутбук занятия — `practice.ipynb`, если нет `lecture.ipynb`; слаг `p1`…`p7`.
+Занятие с `kagglehub.dataset_download(` исполняется только офлайн: kagglehub 1.0.3 резолвит версию
+через сеть, поэтому `dataset_download` подменяется на каталог версии кеша `KAGGLEHUB_CACHE`
+(`sitecustomize` во временном каталоге прогона — приём `tests/test_Q24.py`; ноутбук и репозиторий
+не меняются). Без кеша — отказ. Контейнер запускается без сети (`--network none` в `build.py`).
 """
 import argparse
 import hashlib
@@ -147,6 +153,37 @@ def _sha256(path):
     return h.hexdigest()
 
 
+# Подмена kagglehub.dataset_download → каталог версии офлайн-кеша (формат кеша kagglehub:
+# <KAGGLEHUB_CACHE>/datasets/<owner>/<dataset>/versions/<N>). Исполняется в ядре через
+# sitecustomize временного каталога прогона; другой handle — отказ, не сетевой вызов.
+KAGGLE_SRC = r'''
+import os
+from pathlib import Path as _P
+_CACHE = _P(os.environ["KAGGLEHUB_CACHE"]) / "datasets"
+try:
+    import kagglehub as _kh
+except ImportError:
+    _kh = None
+if _kh is not None:
+    def _dataset_download(handle, *a, **k):
+        parts = str(handle).split("/")
+        if len(parts) < 2:
+            raise RuntimeError(f"figures/runner.py: подмена kagglehub только для <owner>/<dataset>, запрошено {handle!r}")
+        versions = _CACHE / parts[0] / parts[1] / "versions"
+        if len(parts) >= 4 and parts[2] == "versions":
+            path = versions / parts[3]
+        else:
+            nums = sorted(int(p.name) for p in versions.iterdir() if p.name.isdigit()) if versions.is_dir() else []
+            if not nums:
+                raise RuntimeError(f"figures/runner.py: в кеше kagglehub нет версий {handle!r}: {versions}")
+            path = versions / str(nums[-1])
+        if not path.is_dir():
+            raise RuntimeError(f"figures/runner.py: в кеше kagglehub нет версии для {handle!r}: {path}")
+        return str(path)
+    _kh.dataset_download = _dataset_download
+'''
+
+
 def _cell_id(cell):
     return (cell.get('metadata') or {}).get('id') or cell.get('id') or None
 
@@ -164,13 +201,32 @@ def _slug(lesson_name):
     return ('p' + token[1:]) if token.startswith('П') else ('l' + token.zfill(2))
 
 
+def _num(slug):
+    """Номер занятия из слага: 'l06' → '06'; 'p1', 'П1' → 'П1' (семинары П1…П7, ENV-09e)."""
+    s = slug.strip()
+    if s[:1].lower() == 'l':
+        return s[1:].zfill(2)
+    if s[:1].lower() in ('p', 'п'):
+        return 'П' + s[1:]
+    return s.zfill(2)
+
+
 def _find_lesson(slug):
-    num = slug[1:] if slug.lower().startswith('l') else slug
+    num = _num(slug)
     hits = [d for d in (ROOT / COURSE).iterdir()
             if d.is_dir() and d.name.split('. ', 1)[0] == num]
     if len(hits) != 1:
         raise SystemExit(f'занятие {slug!r}: найдено папок {len(hits)}')
     return hits[0]
+
+
+def _nb_path(lesson):
+    """Ноутбук занятия: `lecture.ipynb`, если его нет — `practice.ipynb` (семинары, ENV-09e)."""
+    for name in ('lecture.ipynb', 'practice.ipynb'):
+        p = lesson / name
+        if p.is_file():
+            return p
+    raise SystemExit(f'нет ноутбука (lecture.ipynb / practice.ipynb): {lesson}')
 
 
 def _n_images(cell):
@@ -204,11 +260,28 @@ def main():
     args = ap.parse_args()
 
     lesson = _find_lesson(args.lesson)
-    nb_path = lesson / 'lecture.ipynb'
-    if not nb_path.is_file():
-        raise SystemExit(f'нет ноутбука: {nb_path}')
+    nb_path = _nb_path(lesson)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+
+    # Офлайн-кеш kagglehub (ADR 0036 D8): kagglehub 1.0.3 всегда резолвит версию через сеть
+    # (api.kaggle.com) и без сети падает, даже если файлы кеша на месте. Поэтому для занятия с
+    # `kagglehub.dataset_download(` подмена ставится ТОЛЬКО во временном каталоге прогона
+    # (`sitecustomize` в PYTHONPATH ядра, приём tests/test_Q24.py): handle → каталог версии кеша;
+    # ноутбук и репозиторий не меняются. Без кеша исполнитель отказывается; контейнер запускается
+    # без сети (`--network none` в build.py) — сетевой вызов невозможен.
+    src_all = '\n'.join(_source(c) for c in json.loads(nb_path.read_text(encoding='utf-8'))['cells']
+                        if c.get('cell_type') == 'code')
+    extra_env = {'MPLBACKEND': 'module://matplotlib_inline.backend_inline',
+                 'MPLCONFIGDIR': str(Path(__file__).resolve().parent / 'rc')}
+    netdir = None
+    use_kaggle = 'dataset_download(' in src_all or 'kagglehub' in src_all
+    if use_kaggle:
+        cache = os.environ.get('KAGGLEHUB_CACHE', '')
+        if not cache or not Path(cache, 'datasets').is_dir():
+            raise SystemExit(
+                f'занятие {lesson.name}: нужен офлайн-кеш kagglehub (KAGGLEHUB_CACHE={cache!r}, '
+                'каталог datasets/ не найден); в сеть исполнитель не ходит')
 
     with tempfile.TemporaryDirectory(prefix='figures-') as tmp:
         work = Path(tmp)
@@ -217,7 +290,7 @@ def main():
         capture_dir = work / 'capture'
         capture_dir.mkdir()
 
-        raw = json.loads((lesson_copy / 'lecture.ipynb').read_text(encoding='utf-8'))
+        raw = json.loads((lesson_copy / nb_path.name).read_text(encoding='utf-8'))
         slug = _slug(lesson.name)
         heavy_cells = {e.get('cell') for e in _load_heavy() if e.get('lesson') == slug}
         heavy_sources = set()
@@ -237,6 +310,11 @@ def main():
                        .replace('__HEAVY_SOURCES__', json.dumps(sorted(heavy_sources)))
                        .replace('__PNG_DPI__', str(PNG_DPI))),
         }
+        if use_kaggle:
+            netdir = work / 'netblock'
+            netdir.mkdir()
+            (netdir / 'sitecustomize.py').write_text(KAGGLE_SRC, encoding='utf-8')
+            extra_env['PYTHONPATH'] = str(netdir)
         cells = [setup] + raw['cells']
         for c in cells:
             if isinstance(c.get('source'), list):
@@ -257,8 +335,7 @@ def main():
         nb = execute_notebook(
             nb, cwd=str(lesson_copy), backend=None, cell_timeout=_cell_timeout,
             allow_errors=True,
-            extra_env={'MPLBACKEND': 'module://matplotlib_inline.backend_inline',
-                       'MPLCONFIGDIR': str(Path(__file__).resolve().parent / 'rc')},
+            extra_env=extra_env,
         )
 
         for c in nb.cells:
