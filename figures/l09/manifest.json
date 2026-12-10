@@ -3,7 +3,7 @@
  "lesson": "09. Последовательное тестирование",
  "notebook_sha256": "669b4b10af6b521e1b542ac4e286169a9c6ef644b2407f74994fb3235b8809dd",
  "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
- "tool_sha256": "742322deeb73a0500aed24d6dfc5c7f33c028e23d28316c7326f80465ae7e7f7",
+ "tool_sha256": "845570d870e90543dd9ff871433fd6dd531b207b42f0854e76a59ad0020251af",
  "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
  "figures": [
   {
@@ -57,5 +57,424 @@
    "dark_sha256": "16d4ad1baf633c3c02efb6ae3e9699372e436931b5ac0dbb5e6fd9dbe248a4e8"
   }
  ],
- "cache_key": "72a3e14730a504d353edbb3cbcf466472c23ea8bb16a49bb89d915434eeab18d"
+ "interact": [
+  {
+   "cell": "gen007",
+   "call": 1,
+   "status": "ok",
+   "reason": null,
+   "axis": {
+    "name": "looks",
+    "type": "IntSlider",
+    "default": 10,
+    "default_index": 1,
+    "min": 1,
+    "max": 100,
+    "step": 1
+   },
+   "grid": [
+    {
+     "index": 0,
+     "value": 1,
+     "label": "1"
+    },
+    {
+     "index": 1,
+     "value": 10,
+     "label": "10"
+    },
+    {
+     "index": 2,
+     "value": 26,
+     "label": "26"
+    },
+    {
+     "index": 3,
+     "value": 38,
+     "label": "38"
+    },
+    {
+     "index": 4,
+     "value": 51,
+     "label": "51"
+    },
+    {
+     "index": 5,
+     "value": 63,
+     "label": "63"
+    },
+    {
+     "index": 6,
+     "value": 75,
+     "label": "75"
+    },
+    {
+     "index": 7,
+     "value": 88,
+     "label": "88"
+    },
+    {
+     "index": 8,
+     "value": 100,
+     "label": "100"
+    }
+   ],
+   "fixed": [
+    {
+     "name": "seed",
+     "type": "IntSlider",
+     "value": 7
+    }
+   ],
+   "frames": [
+    {
+     "index": 0,
+     "value": 1,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 109171,
+     "files": {
+      "light": "interact/gen007__looks__0-light.svg",
+      "dark": "interact/gen007__looks__0-dark.svg"
+     },
+     "sha256": {
+      "light": "a708a164d8ee6de94747f803e94efccffb49b2d50039e6c1f3e3eb1fd1f871ad",
+      "dark": "027ab534b365aa190c53487f1d2ee58c3da7c400be2d509d36bef4af4776b328"
+     }
+    },
+    {
+     "index": 1,
+     "value": 10,
+     "default": true,
+     "kind": "svg",
+     "text": "",
+     "bytes": 112033,
+     "files": {
+      "light": "interact/gen007__looks__1-light.svg",
+      "dark": "interact/gen007__looks__1-dark.svg"
+     },
+     "sha256": {
+      "light": "0ac2efe03785b611e08daab4bca50b8582afbd77d79075b1c480b133f51b64b0",
+      "dark": "25d1c99a221db6b84620c0a421c4754aa6efca21a37055d45b172ee62dbb326b"
+     }
+    },
+    {
+     "index": 2,
+     "value": 26,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 117081,
+     "files": {
+      "light": "interact/gen007__looks__2-light.svg",
+      "dark": "interact/gen007__looks__2-dark.svg"
+     },
+     "sha256": {
+      "light": "a91ddb7964b0c32d387d609e2c9a694e9986a205a9fe5ffcdeaba5fb40384613",
+      "dark": "ff7c6ff5b7b9c0812126e7096f8ae8db976f0d27927e5aaf9dba0a891f0054db"
+     }
+    },
+    {
+     "index": 3,
+     "value": 38,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 120861,
+     "files": {
+      "light": "interact/gen007__looks__3-light.svg",
+      "dark": "interact/gen007__looks__3-dark.svg"
+     },
+     "sha256": {
+      "light": "031c06cb8df69ede531c4722df2a7eee44ae348311daab188dfc9f5a84d8f744",
+      "dark": "952ba439e9c09de8c4894febea702e867a4f8d2715da3570f88af93e34016114"
+     }
+    },
+    {
+     "index": 4,
+     "value": 51,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 124965,
+     "files": {
+      "light": "interact/gen007__looks__4-light.svg",
+      "dark": "interact/gen007__looks__4-dark.svg"
+     },
+     "sha256": {
+      "light": "c5ff81ed4415987602976d64d770decdb61fef09453a5f44da888b57ee494046",
+      "dark": "0f69b7d2a587b8235c88f1d06bbfd32518a8ad3dccfcbf6bdcb7b647b8171df5"
+     }
+    },
+    {
+     "index": 5,
+     "value": 63,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 128743,
+     "files": {
+      "light": "interact/gen007__looks__5-light.svg",
+      "dark": "interact/gen007__looks__5-dark.svg"
+     },
+     "sha256": {
+      "light": "a296768cd9dc096e4aa928dd83e90690b82ab20d99d1567a72b297a177b8f0ed",
+      "dark": "840a9f34badb1fee0e9bed314de889fa0830e7e3acf2c03eda8930183ead2df1"
+     }
+    },
+    {
+     "index": 6,
+     "value": 75,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 132531,
+     "files": {
+      "light": "interact/gen007__looks__6-light.svg",
+      "dark": "interact/gen007__looks__6-dark.svg"
+     },
+     "sha256": {
+      "light": "d46ab9f76c9660f4d054fe579c702e2508d5a164f0709d12f4deb8e458575795",
+      "dark": "e29dfc8fe532649d72823d27f3f54d8b47d59f6a09b7a5c7d14ff65dd7fe4cc5"
+     }
+    },
+    {
+     "index": 7,
+     "value": 88,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 136647,
+     "files": {
+      "light": "interact/gen007__looks__7-light.svg",
+      "dark": "interact/gen007__looks__7-dark.svg"
+     },
+     "sha256": {
+      "light": "199c88f704cbae09823354e372c187b1b5b6f090cbfff5b5c2f81182592d2d59",
+      "dark": "4c4dbb9eb62c48511cbd6a9ad1b75b22392eb6db324895488b7c9072968561a7"
+     }
+    },
+    {
+     "index": 8,
+     "value": 100,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 140421,
+     "files": {
+      "light": "interact/gen007__looks__8-light.svg",
+      "dark": "interact/gen007__looks__8-dark.svg"
+     },
+     "sha256": {
+      "light": "baf25bc030faf9ac69fc253221e3a1a199c2956be4f97f527bcf17060595e028",
+      "dark": "12c8718dc8e97708dbbffc7a3f8fc0947cb8d9f4c3962254b16e540a917af1a3"
+     }
+    }
+   ],
+   "ref": {
+    "light": "interact/gen007__looks__ref-light.svg",
+    "dark": "interact/gen007__looks__ref-dark.svg",
+    "sha256": {
+     "light": "0ac2efe03785b611e08daab4bca50b8582afbd77d79075b1c480b133f51b64b0",
+     "dark": "25d1c99a221db6b84620c0a421c4754aa6efca21a37055d45b172ee62dbb326b"
+    }
+   },
+   "first_text": "",
+   "t_first": 0.76717216099496,
+   "t_frames": 3.568393833003938,
+   "params": [
+    {
+     "name": "looks",
+     "type": "IntSlider",
+     "value": 10,
+     "axis": true
+    },
+    {
+     "name": "seed",
+     "type": "IntSlider",
+     "value": 7,
+     "axis": false
+    }
+   ],
+   "default_matches_ref": true
+  },
+  {
+   "cell": "gen036",
+   "call": 1,
+   "status": "ok",
+   "reason": null,
+   "axis": {
+    "name": "spending",
+    "type": "Dropdown",
+    "default": "O'Brien-Fleming",
+    "default_index": 0,
+    "options": [
+     [
+      "O'Brien-Fleming",
+      "O'Brien-Fleming"
+     ],
+     [
+      "Pocock",
+      "Pocock"
+     ],
+     [
+      "Uniform",
+      "Uniform"
+     ],
+     [
+      "Power, x = 3",
+      "Power, x = 3"
+     ],
+     [
+      "Gamma, γ = -4",
+      "Gamma, γ = -4"
+     ]
+    ]
+   },
+   "grid": [
+    {
+     "index": 0,
+     "value": "O'Brien-Fleming",
+     "label": "O'Brien-Fleming"
+    },
+    {
+     "index": 1,
+     "value": "Pocock",
+     "label": "Pocock"
+    },
+    {
+     "index": 2,
+     "value": "Uniform",
+     "label": "Uniform"
+    },
+    {
+     "index": 3,
+     "value": "Power, x = 3",
+     "label": "Power, x = 3"
+    },
+    {
+     "index": 4,
+     "value": "Gamma, γ = -4",
+     "label": "Gamma, γ = -4"
+    }
+   ],
+   "fixed": [
+    {
+     "name": "looks_count",
+     "type": "IntSlider",
+     "value": 10
+    }
+   ],
+   "frames": [
+    {
+     "index": 0,
+     "value": "O'Brien-Fleming",
+     "default": true,
+     "kind": "svg",
+     "text": "",
+     "bytes": 24679,
+     "files": {
+      "light": "interact/gen036__spending__0-light.svg",
+      "dark": "interact/gen036__spending__0-dark.svg"
+     },
+     "sha256": {
+      "light": "00f77ad1b579e6b165c119efd0b3ae09f5b33e0770a75b46241e8a0f519eee8a",
+      "dark": "522d6d16f7f1e8f7773da108bdbc1e7c12261678e70c0e4c1e2bf298b7bfa0b6"
+     }
+    },
+    {
+     "index": 1,
+     "value": "Pocock",
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 24667,
+     "files": {
+      "light": "interact/gen036__spending__1-light.svg",
+      "dark": "interact/gen036__spending__1-dark.svg"
+     },
+     "sha256": {
+      "light": "3c612d30bac23eeda6c823aad156c445493e6c17e4177e4bd007c3cb50beb684",
+      "dark": "fa80ba851cf169334908821af380bc9d26e53b8d4d7a8c69eec17d337ced6853"
+     }
+    },
+    {
+     "index": 2,
+     "value": "Uniform",
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 24667,
+     "files": {
+      "light": "interact/gen036__spending__2-light.svg",
+      "dark": "interact/gen036__spending__2-dark.svg"
+     },
+     "sha256": {
+      "light": "8b7b198b822e390acb694522e0b983008bdf848da2fef0c700241913e16ade00",
+      "dark": "df7a9eb17c3cac885610a092158dc1b53cb02cd8845413d1a0e864fb0dc35e12"
+     }
+    },
+    {
+     "index": 3,
+     "value": "Power, x = 3",
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 24685,
+     "files": {
+      "light": "interact/gen036__spending__3-light.svg",
+      "dark": "interact/gen036__spending__3-dark.svg"
+     },
+     "sha256": {
+      "light": "34514d0e8cdc7636bc84bc97a2f1178f451df3ae39b975c389ae8621086e4e48",
+      "dark": "a1e6702169f7fdfd407cc8ce8db7b0b3d39cad2ae94bc759897b0d06640cbb60"
+     }
+    },
+    {
+     "index": 4,
+     "value": "Gamma, γ = -4",
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 24679,
+     "files": {
+      "light": "interact/gen036__spending__4-light.svg",
+      "dark": "interact/gen036__spending__4-dark.svg"
+     },
+     "sha256": {
+      "light": "32e8ee7ff3856d8ccde5fa583b2797c75c6df355b056acaeba4596387cc3f86d",
+      "dark": "b3be0d962951455820e913f435670b203dca0a9da02751e54ba6887dfae20e86"
+     }
+    }
+   ],
+   "ref": {
+    "light": "interact/gen036__spending__ref-light.svg",
+    "dark": "interact/gen036__spending__ref-dark.svg",
+    "sha256": {
+     "light": "00f77ad1b579e6b165c119efd0b3ae09f5b33e0770a75b46241e8a0f519eee8a",
+     "dark": "522d6d16f7f1e8f7773da108bdbc1e7c12261678e70c0e4c1e2bf298b7bfa0b6"
+    }
+   },
+   "first_text": "",
+   "t_first": 1.5102268850023393,
+   "t_frames": 6.816780674998881,
+   "params": [
+    {
+     "name": "spending",
+     "type": "Dropdown",
+     "value": "O'Brien-Fleming",
+     "axis": true
+    },
+    {
+     "name": "looks_count",
+     "type": "IntSlider",
+     "value": 10,
+     "axis": false
+    }
+   ],
+   "default_matches_ref": true
+  }
+ ],
+ "cache_key": "a6304d3e252ea2d9a5e4e85e54224917fcbc5b441d4c7ba471146d558a06a4ae"
 }
