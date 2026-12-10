@@ -1,0 +1,46 @@
+{
+ "slug": "l07",
+ "lesson": "07. Опасность малой мощности. Ошибки S и M типов",
+ "notebook_sha256": "f0e5f6e3a1a004dd708f6d96ee511171747dc47a270ceac3dec125ba31e0a7c2",
+ "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
+ "tool_sha256": "7a703949c8beac5573bce9769b3b97c6e2c63aca0801d1afc50960782b52959a",
+ "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
+ "figures": [
+  {
+   "cell": "3b8f08722a79",
+   "light": "3b8f08722a79-light.svg",
+   "light_sha256": "d87780ed338c7c968e29c9eafb8344a0f26a0d6c3c3522516a6649e69c05c71c",
+   "dark": "3b8f08722a79-dark.svg",
+   "dark_sha256": "a6d97a623da34bdc60faf7e321420292b6bb41ca67e146af1483eeb57f83c5e3"
+  },
+  {
+   "cell": "588eb637ee34",
+   "light": "588eb637ee34-light.svg",
+   "light_sha256": "946802fde03707a0d3165eb16422336421a41d260a4b5c75c19f275fa9b65984",
+   "dark": "588eb637ee34-dark.svg",
+   "dark_sha256": "cbb1022e096f3f9d1cbbc0e3e02fe42730e8a9c1559b460dbcfd0d29020c02d3"
+  },
+  {
+   "cell": "17614bc78f00",
+   "light": "17614bc78f00-light.svg",
+   "light_sha256": "5f81f74d557eb18cf3fcf08a9ecff6e093863db49c5440f18a9e6d58290ac54e",
+   "dark": "17614bc78f00-dark.svg",
+   "dark_sha256": "55217b7dd46e71796adbe65349ab4a5fda0bb525871354187714f5b73cb97ad1"
+  },
+  {
+   "cell": "34777e7daf50",
+   "light": "34777e7daf50-light.svg",
+   "light_sha256": "1ebca068c1a50f7afc52cbd2f30ad022e00a56e1f7a573c60a5c96f9d875a590",
+   "dark": "34777e7daf50-dark.svg",
+   "dark_sha256": "8afae9a673f43c23c26e362dca3746eda4904ca728c98c35950d3a5c146cc06b"
+  },
+  {
+   "cell": "23fc5d3de598",
+   "light": "23fc5d3de598-light.svg",
+   "light_sha256": "fc712d83f5dcbcb840d1c72172e9cfafb9d14348f0ca10a73ed9403b62d85091",
+   "dark": "23fc5d3de598-dark.svg",
+   "dark_sha256": "dff4e59c6dcddf9eba0a1dae6b20fa6ad42bc3349796cafeba92d74018b9c7d8"
+  }
+ ],
+ "cache_key": "59df897755bd3db3c77dae5268e98e5e0d9db5528660aaa509fac8e09945639f"
+}
