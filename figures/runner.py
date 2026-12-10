@@ -9,6 +9,9 @@
 - цикл исполнения — только `tests/exec_helpers.execute_notebook` (вторая реализация запрещена);
 - фигуры захватываются перехватом inline-бэкенда: светлая версия снимается до отрисовки PNG ячейки
   (выходной PNG не меняется), тёмная — из той же фигуры через `figures/restyle.restyle_dark`;
+  фигура, показанная без `plt.show()` (по хуку `post_execute` inline-бэкенда `flush_figures`),
+  снимается после показа хуком `post_run_cell` — без повторного `show` (иначе в ячейке была бы
+  вторая картинка) и без «протекания» фигуры в следующий `plt.show` чужой ячейки;
 - результат: `<cell>-light.svg`, `<cell>-dark.svg` и `manifest.json` (sha256 ноутбука/пинов/инструмента,
   id образа, список фигур с sha256 обоих файлов). Ячейки из `figures/heavy.json` (ADR 0036 D4)
   сохраняются как PNG-карточка: `<cell>-light.png`/`-dark.png` (растеризация той же фигуры через
@@ -81,7 +84,8 @@ def _flush_captures():
         _json.dump(_captures, _f, ensure_ascii=False)
 
 
-def _capture_show(*args, **kwargs):
+def _capture_open(after_light):
+    """Снимает все открытые фигуры: light → after_light() → dark; закрывает и регистрирует захват."""
     fignums = sorted(plt.get_fignums())
     shots = []
     is_heavy = (_cur_source[0] in _heavy_sources) or ((_cur_source[0] or '').rstrip() in _heavy_sources)
@@ -97,7 +101,7 @@ def _capture_show(*args, **kwargs):
             lp = _capture_dir + "/fig_%03d_light.svg" % idx
             fig.savefig(lp, format='svg', bbox_inches='tight', metadata={"Date": None})
         shots.append((num, idx))
-    _orig_show(*args, **kwargs)  # PNG ячейки — светлый (close_figures=False: фигура жива)
+    after_light()
     for num, idx in shots:
         fig = plt.figure(num)
         restyle.restyle_dark(fig)          # та же фигура → тёмная
@@ -113,7 +117,25 @@ def _capture_show(*args, **kwargs):
     _flush_captures()
 
 
+def _capture_show(*args, **kwargs):
+    # PNG ячейки — светлый (close_figures=False: фигура жива до тёмного снимка)
+    _capture_open(lambda: _orig_show(*args, **kwargs))
+
+
 plt.show = _capture_show
+
+
+def _on_post_run_cell(_result):
+    # Фигура без plt.show(): её показывает flush_figures inline-бэкенда (хук post_execute;
+    # IPython срабатывает post_execute раньше post_run_cell), а close_figures=False оставляет
+    # открытой — без этого захвата она «протекла» бы в следующий plt.show чужой ячейки. Снимаем
+    # той же процедурой, но БЕЗ plt.show: PNG ячейки уже показан, второй display дал бы вторую
+    # картинку. Снятые через plt.show фигуры закрыты (plt.close) — двойного захвата нет.
+    if plt.get_fignums():
+        _capture_open(lambda: None)
+
+
+_ip.events.register('post_run_cell', _on_post_run_cell)
 '''
 
 
