@@ -458,7 +458,11 @@ def test_inv_5_test_b07c_green_on_head():
 def test_inv_5_later_edits_map_as_spec():
     """INV-5: LATER_EDITS = cell-043/054/057 → V5, cell-056 → B22 (спека V5, «Затронутые старые тесты»)."""
     m = _load_b07c()
-    assert m.LATER_EDITS == {"cell-043": "V5", "cell-054": "V5", "cell-056": "B22", "cell-057": "V5"}
+    # ENV-09d-fix: cell-002 — поздняя правка ENV-09d-17 (блок ENV-09: строка SEED в лекции 17, ADR 0036 D5);
+    # проверяется своим защитным тестом в test_B07c (test_env09d_later_edit_cell_002_is_only_seed_line).
+    # Записи V5/B22 сравниваются точно — ожидание INV-5 не ослаблено.
+    assert {k: v for k, v in m.LATER_EDITS.items() if k != "cell-002"} == \
+        {"cell-043": "V5", "cell-054": "V5", "cell-056": "B22", "cell-057": "V5"}  # ENV-09d-fix: без задокументированной поздней правки
 
 
 def test_inv_5_detector_base_v5_in_later_is_red():

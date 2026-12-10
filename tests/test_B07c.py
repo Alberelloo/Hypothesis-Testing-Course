@@ -153,7 +153,8 @@ def is_session_break(c):  # Q13: смена ожидаемого состоян�
 
 
 # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
-LATER_EDITS = {"cell-043": "V5", "cell-054": "V5", "cell-056": "B22", "cell-057": "V5"}  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2); V5: пометка оси (спека V5)
+LATER_EDITS = {"cell-043": "V5", "cell-054": "V5", "cell-056": "B22", "cell-057": "V5",  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2); V5: пометка оси (спека V5)
+               "cell-002": "ENV-09d-17"}  # ENV-09d-fix: cell-002 изменён задачей ENV-09d-17 — добавлена только строка SEED (ADR 0036 D5), остальной исходник как у родителя B07c (защита: test_env09d_later_edit_cell_002_is_only_seed_line)
 
 
 def later_cells(rev):  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
@@ -200,6 +201,21 @@ def test_inv_1_head_prefix_matches_parent_and_block_order():
     Ячейка разреза b15-session-break (Q13) исключается из сравнения. Ячейки из LATER_EDITS (B22) сравниваются
     с их версией в коммите задачи, а не с родителем B07c."""
     check_head_prefix(nb_cells(PARENT), nb_cells(REV), REV, later=later_cells(REV))  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
+
+
+def test_env09d_later_edit_cell_002_is_only_seed_line():  # ENV-09d-fix
+    """ENV-09d-fix (защита белого списка): поздняя правка cell-002 — задача ENV-09d-17, ровно одна
+    добавленная первая строка SEED (ADR 0036 D5); остальной исходник ячейки равен родителю B07c.
+    Если коммит задачи не достижим из REV, записи нет и ячейка сверяется с родителем (INV-1)."""
+    sha = git("log", "-1", "--format=%H", "--grep=^ENV-09d-17:", REV, "--", LEC_REL).strip()  # ENV-09d-fix
+    if not sha:  # ENV-09d-fix: REV старше задачи — поздняя правка не применима
+        assert "cell-002" not in later_cells(REV)  # ENV-09d-fix
+        return  # ENV-09d-fix
+    later = next(c for c in nb_cells(sha) if c.get("id") == "cell-002")  # ENV-09d-fix
+    parent = next(c for c in nb_cells(PARENT) if c.get("id") == "cell-002")  # ENV-09d-fix
+    seed_line = "SEED = 2026  # сид занятия (константа курса, ADR 0036 D5)"  # ENV-09d-fix
+    assert csrc(later).startswith(seed_line + "\n"), "cell-002: строка SEED не первая"  # ENV-09d-fix
+    assert csrc(later)[len(seed_line) + 1:] == csrc(parent), "cell-002: кроме строки SEED есть другие правки"  # ENV-09d-fix
 
 
 # ---------- INV-2 (структурный): подзаголовки дока и таблица разбора из 6 строк ----------
