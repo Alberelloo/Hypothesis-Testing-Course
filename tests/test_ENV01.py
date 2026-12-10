@@ -465,6 +465,7 @@ ALLOWED_RX = [
     r"^figures/",
     r"^reports/.*ENV-09.*\.md$",
     r"^tests/test_ENV09\.py$",
+    r"^tests/test_B01\.py$",
     r"^tests/exec_helpers\.py$",
     r"^1\. Дизайн и анализ экспериментов/06[^/]*/lecture\.ipynb$",
     r"^1\. Дизайн и анализ экспериментов/0[1-57-9][^/]*/lecture\.ipynb$",
