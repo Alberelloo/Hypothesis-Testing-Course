@@ -1,7 +1,7 @@
 {
  "slug": "l07",
  "lesson": "07. Опасность малой мощности. Ошибки S и M типов",
- "notebook_sha256": "f0e5f6e3a1a004dd708f6d96ee511171747dc47a270ceac3dec125ba31e0a7c2",
+ "notebook_sha256": "9d4068d7199a487c2e79455a22b2ba5d146d1ca6b1b04c299b56cf6447556bdd",
  "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
  "tool_sha256": "7a703949c8beac5573bce9769b3b97c6e2c63aca0801d1afc50960782b52959a",
  "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
@@ -42,5 +42,5 @@
    "dark_sha256": "dff4e59c6dcddf9eba0a1dae6b20fa6ad42bc3349796cafeba92d74018b9c7d8"
   }
  ],
- "cache_key": "59df897755bd3db3c77dae5268e98e5e0d9db5528660aaa509fac8e09945639f"
+ "cache_key": "f0b0b9459e1e2cc9e812649b7e3b7ea0e6705eeb4a42a51b0d0029f1a0dd8d9f"
 }
