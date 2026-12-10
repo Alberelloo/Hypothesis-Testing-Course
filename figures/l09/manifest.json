@@ -3,7 +3,7 @@
  "lesson": "09. Последовательное тестирование",
  "notebook_sha256": "669b4b10af6b521e1b542ac4e286169a9c6ef644b2407f74994fb3235b8809dd",
  "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
- "tool_sha256": "7a703949c8beac5573bce9769b3b97c6e2c63aca0801d1afc50960782b52959a",
+ "tool_sha256": "cc16ad3d776fe541f56d45f714f0041d657af9656cf9b0acdf2857272689b5b2",
  "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
  "figures": [
   {
@@ -36,10 +36,11 @@
   },
   {
    "cell": "TwqqpRb125sI",
-   "light": "TwqqpRb125sI-light.svg",
-   "light_sha256": "cd6ab3e9616cabcec0092073fc6068dc35a34d22ec22e179095f17f60cc5b9d7",
-   "dark": "TwqqpRb125sI-dark.svg",
-   "dark_sha256": "e7de082bfede1904c74d6789a8a5dd8665809e80ca44485b04903af59ad2a1ce"
+   "light": "TwqqpRb125sI-light.png",
+   "light_sha256": "b67fbe9bbe8fd396d9ef6a016746f3eeccf5721e5dc5c188997a1a5827725493",
+   "dark": "TwqqpRb125sI-dark.png",
+   "dark_sha256": "a9b88f830b1772c9036743cf50ce606a993407c4c1a67af29d91c0d134fc613d",
+   "format": "png"
   },
   {
    "cell": "T2ArvFTq1WZA",
@@ -56,5 +57,5 @@
    "dark_sha256": "16d4ad1baf633c3c02efb6ae3e9699372e436931b5ac0dbb5e6fd9dbe248a4e8"
   }
  ],
- "cache_key": "3e3582ac83435831cdc850f628e2c0835e67fb177ea61c573a95808a8c7e8d24"
+ "cache_key": "751f93b91fd9ac344218d73f125e7e30661d9d6a2ac65d8e28a1b51e80e34409"
 }

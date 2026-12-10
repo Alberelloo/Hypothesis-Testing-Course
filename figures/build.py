@@ -24,8 +24,12 @@ TOOL_FILES = [
     'figures/restyle.py',
     'figures/rc/matplotlibrc',
     'figures/style/dark.mplstyle',
+    'figures/heavy.json',
     'tests/exec_helpers.py',
 ]
+
+# ADR 0036 D4: один файл (SVG или PNG-карточка) ≤ 3 МБ.
+LIMIT_FILE = 3 * 1024 * 1024
 
 
 def _sha256(path):
@@ -89,6 +93,100 @@ def _manifest_ok(manifest_path, key):
     return True
 
 
+def _cell_id(cell):
+    return ((cell.get('metadata') or {}).get('id')) or cell.get('id') or None
+
+
+def _load_heavy():
+    """Записи `figures/heavy.json` (ADR 0036 D4): список `{"lesson", "cell", "cause", …}`."""
+    p = ROOT / 'figures' / 'heavy.json'
+    if not p.is_file():
+        return []
+    return (json.loads(p.read_text(encoding='utf-8')) or {}).get('heavy', [])
+
+
+def _n_images(cell):
+    n = 0
+    for o in cell.get('outputs', []) or []:
+        if o.get('output_type') in ('display_data', 'execute_result'):
+            d = o.get('data') or {}
+            if 'image/png' in d or 'image/svg+xml' in d:
+                n += 1
+    return n
+
+
+def _png_b64_len(cell):
+    """Сумма длин base64-строк `image/png` фигурных выводов ячейки (порог D4)."""
+    n = 0
+    for o in cell.get('outputs', []) or []:
+        if o.get('output_type') in ('display_data', 'execute_result'):
+            d = o.get('data') or {}
+            if 'image/png' in d:
+                n += len(d['image/png'])
+    return n
+
+
+def _heavy_in_notebook(slug, heavy_entries, cells):
+    """Тяжёлые ячейки занятия, которых нет среди code-ячеек ноутбука (ENV-76: иначе ошибка)."""
+    code_ids = {_cell_id(c) for c in cells if c.get('cell_type') == 'code'}
+    return sorted({e.get('cell') for e in heavy_entries
+                   if e.get('lesson') == slug and e.get('cell') not in code_ids})
+
+
+def _verify_lesson(slug, lesson, out):
+    """ENV-74/75/76: тяжёлые ячейки — только PNG ≤ 3 МБ, SVG нет; порог D4 для остальных.
+
+    Возвращает список проблем (пустой = OK). Порог D4 считается по нетяжёлым фигурным ячейкам:
+    Σ(light+dark SVG нетяжёлых) ≤ 3× PNG base64 нетяжёлых фигурных ячеек; каждый файл ≤ 3 МБ.
+    """
+    problems = []
+    heavy = {e.get('cell') for e in _load_heavy() if e.get('lesson') == slug}
+    nb_path = lesson / 'lecture.ipynb'
+    cells = json.loads(nb_path.read_text(encoding='utf-8')).get('cells', [])
+
+    missing = _heavy_in_notebook(slug, _load_heavy(), cells)
+    if missing:
+        problems.append(f'heavy.json: ячеек нет в ноутбуке {lesson.name}: {missing}')
+
+    svg_bytes = 0
+    for f in out.glob('*.svg'):
+        svg_bytes += f.stat().st_size
+        if f.stat().st_size > LIMIT_FILE:
+            problems.append(f'{f.name}: {f.stat().st_size} байт > {LIMIT_FILE} (3 МБ)')
+
+    png_b64 = 0
+    for c in cells:
+        if c.get('cell_type') != 'code' or _n_images(c) == 0:
+            continue
+        if _cell_id(c) in heavy:
+            continue
+        png_b64 += _png_b64_len(c)
+    if svg_bytes > 3 * png_b64:
+        problems.append(f'порог D4: light+dark SVG {svg_bytes} > 3×PNG base64 {3 * png_b64}')
+
+    manifest = json.loads((out / 'manifest.json').read_text(encoding='utf-8'))
+    for f in manifest.get('figures', []):
+        if f.get('cell') not in heavy:
+            continue
+        if f.get('format') != 'png':
+            problems.append(f'тяжёлая ячейка {f.get("cell")}: format != png')
+        for side in ('light', 'dark'):
+            name = f.get(side)
+            if not name or not name.endswith('.png'):
+                problems.append(f'тяжёлая ячейка {f.get("cell")}: нет PNG в {side!r} ({name})')
+                continue
+            p = out / name
+            if not p.is_file():
+                problems.append(f'тяжёлая ячейка {f.get("cell")}: нет файла {name}')
+                continue
+            if p.stat().st_size > LIMIT_FILE:
+                problems.append(f'{name}: {p.stat().st_size} байт > {LIMIT_FILE} (3 МБ)')
+    for cid in heavy:
+        for p in out.glob(f'{cid}*.svg'):
+            problems.append(f'тяжёлая ячейка {cid}: остался SVG {p.name}')
+    return problems
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--lesson', required=True)
@@ -106,10 +204,16 @@ def main():
 
     if args.verify:
         ok = _manifest_ok(manifest_path, key)
-        print(f'verify {slug}: key {key[:12]}… {"OK" if ok else "STALE"}')
+        problems = _verify_lesson(slug, lesson, out) if ok else []
+        if ok and not problems:
+            print(f'verify {slug}: key {key[:12]}… OK')
+            return
+        print(f'verify {slug}: key {key[:12]}… STALE')
         if not ok:
-            sys.exit(1)
-        return
+            print('  - кэш не совпадает с ноутбуком/окружением/инструментом')
+        for p in problems:
+            print(f'  - {p}')
+        sys.exit(1)
 
     if not args.force and _manifest_ok(manifest_path, key):
         m = json.loads(manifest_path.read_text(encoding='utf-8'))

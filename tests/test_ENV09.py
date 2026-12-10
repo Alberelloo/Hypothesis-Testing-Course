@@ -229,3 +229,114 @@ def test_env_34_stale_notebook_fails(tmp_path):
     msg = str(ei.value)
     assert "l06" in msg or "06" in msg, f"в сообщении нет имени занятия: {msg}"
     assert "manifest.json" in msg
+
+
+# ---------------------------------------------------------------- ENV-74/75/76
+HEAVY_JSON = ROOT / "figures" / "heavy.json"
+LIMIT_FILE = 3 * 1024 * 1024
+
+
+def _lesson_dir(slug):
+    num = slug[1:] if slug.lower().startswith("l") else slug
+    hits = [d for d in (ROOT / C1).iterdir() if d.is_dir() and d.name.split(". ", 1)[0] == num]
+    assert len(hits) == 1, slug
+    return hits[0]
+
+
+def _n_images(c):
+    n = 0
+    for o in c.get("outputs", []) or []:
+        if o.get("output_type") in ("display_data", "execute_result"):
+            d = o.get("data") or {}
+            if "image/png" in d or "image/svg+xml" in d:
+                n += 1
+    return n
+
+
+def _png_b64_len(c):
+    n = 0
+    for o in c.get("outputs", []) or []:
+        if o.get("output_type") in ("display_data", "execute_result"):
+            d = o.get("data") or {}
+            if "image/png" in d:
+                n += len(d["image/png"])
+    return n
+
+
+def _heavy_entries():
+    return (json.loads(HEAVY_JSON.read_text(encoding="utf-8")) or {}).get("heavy", [])
+
+
+def test_env_76_heavy_json_valid():
+    """ENV-76: heavy.json — версия, только известные поля, cause из закрытого множества,
+    ключи (lesson, cell) уникальны, cell — устойчивый id (не c<индекс>)."""
+    data = json.loads(HEAVY_JSON.read_text(encoding="utf-8"))
+    assert set(data) == {"version", "heavy"}
+    assert data["version"] == 1
+    seen = set()
+    for e in data["heavy"]:
+        assert set(e) <= {"lesson", "cell", "cause", "max_mb", "task"}, e
+        assert e["cause"] in ("file", "lesson"), e
+        key = (e["lesson"], e["cell"])
+        assert key not in seen, f"дубль ключа {key}"
+        seen.add(key)
+        assert not e["cell"].startswith("c"), f"устойчивый id запрещает c<индекс>: {e['cell']}"
+
+
+def test_env_76_heavy_cells_exist_in_notebooks():
+    """ENV-76: каждая тяжёлая ячейка — устойчивый id code-ячейки с изображением в outputs."""
+    for e in _heavy_entries():
+        nb = json.loads((_lesson_dir(e["lesson"]) / "lecture.ipynb").read_text(encoding="utf-8"))
+        cell = next((c for c in nb["cells"]
+                     if c.get("cell_type") == "code" and _cid(c) == e["cell"]), None)
+        assert cell is not None, f"тяжёлой ячейки {e['cell']} нет в ноутбуке {e['lesson']}"
+        assert _n_images(cell) > 0, f"тяжёлая ячейка {e['cell']} без изображения в outputs"
+
+
+def test_env_76_heavy_cell_missing_detected():
+    """ENV-76: тяжёлая ячейка, которой нет в ноутбуке, — ошибка (проверка build.py)."""
+    spec = importlib.util.spec_from_file_location("figures_build", str(ROOT / "figures" / "build.py"))
+    fb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fb)
+    cells = [{"cell_type": "code", "metadata": {"id": "Gf7CoFW24qyR"}, "id": None}]
+    assert fb._heavy_in_notebook("l01", [{"lesson": "l01", "cell": "NOPE"}], cells) == ["NOPE"]
+    assert fb._heavy_in_notebook("l01", [{"lesson": "l01", "cell": "Gf7CoFW24qyR"}], cells) == []
+
+
+def test_env_74_heavy_cells_png_only():
+    """ENV-74: у тяжёлой ячейки — только PNG-карточки (обе темы), SVG-пары нет; файлы ≤ 3 МБ."""
+    for e in _heavy_entries():
+        fig_dir = ROOT / "figures" / e["lesson"]
+        manifest = json.loads((fig_dir / "manifest.json").read_text(encoding="utf-8"))
+        heavy_figs = [f for f in manifest["figures"] if f.get("cell") == e["cell"]]
+        assert heavy_figs, f"у тяжёлой ячейки {e['cell']} нет фигур в манифесте"
+        assert not list(fig_dir.glob(f"{e['cell']}*.svg")), f"у тяжёлой ячейки {e['cell']} остались SVG"
+        for f in heavy_figs:
+            assert f.get("format") == "png", f
+            for side in ("light", "dark"):
+                name = f[side]
+                assert name.endswith(".png"), f
+                p = fig_dir / name
+                assert p.is_file(), name
+                assert p.stat().st_size <= LIMIT_FILE, f"{name}: {p.stat().st_size} > {LIMIT_FILE}"
+
+
+def test_env_75_d4_threshold_per_lesson():
+    """ENV-75: в занятии с тяжёлой ячейкой Σ(light+dark SVG нетяжёлых) ≤ 3× PNG base64
+    нетяжёлых фигурных ячеек; каждый SVG-файл ≤ 3 МБ."""
+    for slug in sorted({e["lesson"] for e in _heavy_entries()}):
+        fig_dir = ROOT / "figures" / slug
+        heavy = {e["cell"] for e in _heavy_entries() if e["lesson"] == slug}
+        nb = json.loads((_lesson_dir(slug) / "lecture.ipynb").read_text(encoding="utf-8"))
+        svg_bytes = 0
+        for p in fig_dir.glob("*.svg"):
+            assert p.stat().st_size <= LIMIT_FILE, f"{p.name}: {p.stat().st_size} > {LIMIT_FILE}"
+            svg_bytes += p.stat().st_size
+        png_b64 = 0
+        for c in nb["cells"]:
+            if c.get("cell_type") != "code" or _n_images(c) == 0:
+                continue
+            if _cid(c) in heavy:
+                continue
+            png_b64 += _png_b64_len(c)
+        assert svg_bytes <= 3 * png_b64, f"{slug}: light+dark SVG {svg_bytes} > 3×PNG base64 {3 * png_b64}"

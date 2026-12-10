@@ -3,7 +3,7 @@
  "lesson": "01. Статистика в Python. Бутстрап",
  "notebook_sha256": "a8171a4a35cdfce061647c95094601431caae621fcd524239662791db10a939e",
  "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
- "tool_sha256": "7a703949c8beac5573bce9769b3b97c6e2c63aca0801d1afc50960782b52959a",
+ "tool_sha256": "cc16ad3d776fe541f56d45f714f0041d657af9656cf9b0acdf2857272689b5b2",
  "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
  "figures": [
   {
@@ -29,17 +29,19 @@
   },
   {
    "cell": "Gf7CoFW24qyR",
-   "light": "Gf7CoFW24qyR-1-light.svg",
-   "light_sha256": "4cc685b436e5e96113f24c67174e2fcd377a6938e2f6ac860703dff7bc09b215",
-   "dark": "Gf7CoFW24qyR-1-dark.svg",
-   "dark_sha256": "539f9e30c34b16c2f3858d91b212aa045c1f6164d2f7150e2a524efe64be8fc1"
+   "light": "Gf7CoFW24qyR-1-light.png",
+   "light_sha256": "2710625978b6b2089b1c4aafeb7cbcb222f88c8e893a4588d5ecb0703392319b",
+   "dark": "Gf7CoFW24qyR-1-dark.png",
+   "dark_sha256": "dc22a9e1ddea63cde7018c621ab9dff6ce3602af90be633efedb9f50678a7ebd",
+   "format": "png"
   },
   {
    "cell": "Gf7CoFW24qyR",
-   "light": "Gf7CoFW24qyR-2-light.svg",
-   "light_sha256": "35db9c4d3b25879c9e6bc636273b72011ba4550d005a85b2c408190be62a8821",
-   "dark": "Gf7CoFW24qyR-2-dark.svg",
-   "dark_sha256": "79e6a54dc9e818563383b834ae64c3fbcc6b4961509b6dad7027da6858337171"
+   "light": "Gf7CoFW24qyR-2-light.png",
+   "light_sha256": "e163c60d8161e1f9fd55406c5add5904eb57f110bdb517651c8b50207bab11ce",
+   "dark": "Gf7CoFW24qyR-2-dark.png",
+   "dark_sha256": "f23ff280a8d5d32f5509a1ca23a890aff54174426e8815ff625177b2d455e3f1",
+   "format": "png"
   },
   {
    "cell": "sMhHp7OSHyG4",
@@ -105,5 +107,5 @@
    "dark_sha256": "708e046701b563cf02dc57a4b95a77f4db2f45dabd3c81068495c2170d21c896"
   }
  ],
- "cache_key": "a7dbacee69af720f6d1d28fb82549d95d0d12da5cf9767e7cfe908aa15fb3c45"
+ "cache_key": "0bad57e9c08d5eb026482ab14197a3081953ce56730ff251f51e6e26aa64e4a7"
 }

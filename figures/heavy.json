@@ -1,0 +1,19 @@
+{
+ "version": 1,
+ "heavy": [
+  {
+   "lesson": "l01",
+   "cell": "Gf7CoFW24qyR",
+   "cause": "file",
+   "max_mb": 5.0,
+   "task": "ENV-09b-fix3"
+  },
+  {
+   "lesson": "l09",
+   "cell": "TwqqpRb125sI",
+   "cause": "file",
+   "max_mb": 5.1,
+   "task": "ENV-09b-fix3"
+  }
+ ]
+}

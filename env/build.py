@@ -471,11 +471,13 @@ def _copy_data(lesson, dest):
 # --- ENV-09: SVG-фигуры из figures/<slug>/ (ADR 0036 D1) ---
 
 def _load_figures(lesson, nb, env_dst):
-    """Читает `figures/<slug>/manifest.json`, сверяет sha256 ноутбука, копирует SVG в бандл.
+    """Читает `figures/<slug>/manifest.json`, сверяет sha256 ноутбука, копирует SVG/PNG в бандл.
 
-    Возвращает {cell_id: [{light, dark}, ...]} — пути относительно корня бандла env; ячейка с одной
-    фигурой сворачивается в {light, dark} (обратная совместимость с л03/л06 и тестом ENV-34).
-    Без манифеста — None (занятие показывается PNG-карточкой). Расхождение sha256 — BuildError.
+    Возвращает {cell_id: [{light, dark, format?}, ...]} — пути относительно корня бандла env; ячейка
+    с одной фигурой сворачивается в {light, dark[, format]}. У тяжёлой ячейки (format: "png") — пара
+    PNG-карточек вместо SVG-пары (ADR 0036 D4); у остальных `format` отсутствует (SVG, обратная
+    совместимость с л03/л06 и тестом ENV-34). Без манифеста — None (PNG-карточка).
+    Расхождение sha256 — BuildError.
     """
     root = Path(__file__).resolve().parent.parent
     manifest_path = root / 'figures' / lesson.slug / 'manifest.json'
@@ -499,10 +501,13 @@ def _load_figures(lesson, nb, env_dst):
             if not src.is_file():
                 raise BuildError(f'нет файла фигуры {name}', lesson=lesson.id)
             shutil.copyfile(src, dst_dir / name)
-        figures.setdefault(cell, []).append({
+        entry = {
             'light': f'figures/{lesson.slug}/{light}',
             'dark': f'figures/{lesson.slug}/{dark}',
-        })
+        }
+        if f.get('format') == 'png':
+            entry['format'] = 'png'  # тяжёлая ячейка — PNG-карточка, а не SVG-пара (ADR 0036 D4)
+        figures.setdefault(cell, []).append(entry)
     # ENV-09b: у мульти-ячейки (`<cell>-1`, `-2`) — список пар light/dark; одну пару сворачиваем
     # в {light, dark}, чтобы формат л03/л06 и `c["figures"]["light"]` (ENV-34) не менялись.
     for cell, pairs in figures.items():

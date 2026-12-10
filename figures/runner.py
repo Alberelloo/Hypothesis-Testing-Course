@@ -7,10 +7,12 @@
 - ноутбук исполняется в **копии** папки занятия во временном каталоге: в репозиторий при исполнении
   ничего не пишется, сеть не используется, `MPLCONFIGDIR` — закреплённый `figures/rc/matplotlibrc`;
 - цикл исполнения — только `tests/exec_helpers.execute_notebook` (вторая реализация запрещена);
-- фигуры захватываются перехватом inline-бэкенда: светлая SVG снимается до отрисовки PNG ячейки
+- фигуры захватываются перехватом inline-бэкенда: светлая версия снимается до отрисовки PNG ячейки
   (выходной PNG не меняется), тёмная — из той же фигуры через `figures/restyle.restyle_dark`;
 - результат: `<cell>-light.svg`, `<cell>-dark.svg` и `manifest.json` (sha256 ноутбука/пинов/инструмента,
-  id образа, список фигур с sha256 обоих файлов).
+  id образа, список фигур с sha256 обоих файлов). Ячейки из `figures/heavy.json` (ADR 0036 D4)
+  сохраняются как PNG-карточка: `<cell>-light.png`/`-dark.png` (растеризация той же фигуры через
+  `savefig(dpi=100)`), SVG-пара не создаётся; в манифесте такой фигуры — `"format": "png"`.
 
 Маппинг фигур к ячейкам — по **фактическим выводам** ячейки, а не по позиции (ENV-09b):
 1. каждая захваченная фигура помечается индексом ячейки, в которой сработал `plt.show()`
@@ -35,6 +37,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]  # /work внутри контейнера
 COURSE = "1. Дизайн и анализ экспериментов"
 
+# Растеризация тяжёлых ячеек (ADR 0036 D4): PNG-карточка в том же прогоне, тот же dpi,
+# что и у инлайн-вывода image/png ячейки (значение по умолчанию matplotlibrc).
+PNG_DPI = 100
+
 # Захват фигур внутри ядра (исполняется как первая code-ячейка копии ноутбука).
 SETUP_TEMPLATE = r'''
 import sys as _sys
@@ -53,8 +59,9 @@ InlineBackend.instance().close_figures = False
 _capture_dir = r"__CAPTURE_DIR__"
 _orig_show = plt.show
 _seq = [0]
-_captures = []   # список {"source": исходник текущей ячейки, "fig": порядковый номер}, в порядке захвата
+_captures = []   # список {"source", "fig", "kind"} (kind: "svg"|"png"), в порядке захвата
 _cur_source = [None]
+_heavy_sources = set(__HEAVY_SOURCES__)  # id-источники тяжёлых ячеек занятия (heavy.json)
 
 _ip = get_ipython()
 
@@ -77,22 +84,32 @@ def _flush_captures():
 def _capture_show(*args, **kwargs):
     fignums = sorted(plt.get_fignums())
     shots = []
+    is_heavy = (_cur_source[0] in _heavy_sources) or ((_cur_source[0] or '').rstrip() in _heavy_sources)
+    fmt = 'png' if is_heavy else 'svg'
     for num in fignums:
         fig = plt.figure(num)
         idx = _seq[0]
         _seq[0] += 1
-        lp = _capture_dir + "/fig_%03d_light.svg" % idx
-        fig.savefig(lp, format='svg', bbox_inches='tight', metadata={"Date": None})
+        if is_heavy:
+            lp = _capture_dir + "/fig_%03d_light.png" % idx
+            fig.savefig(lp, format='png', dpi=__PNG_DPI__, bbox_inches='tight')
+        else:
+            lp = _capture_dir + "/fig_%03d_light.svg" % idx
+            fig.savefig(lp, format='svg', bbox_inches='tight', metadata={"Date": None})
         shots.append((num, idx))
     _orig_show(*args, **kwargs)  # PNG ячейки — светлый (close_figures=False: фигура жива)
     for num, idx in shots:
         fig = plt.figure(num)
         restyle.restyle_dark(fig)          # та же фигура → тёмная
-        dp = _capture_dir + "/fig_%03d_dark.svg" % idx
-        fig.savefig(dp, format='svg', bbox_inches='tight', transparent=True,
-                    metadata={"Date": None})
+        if is_heavy:
+            dp = _capture_dir + "/fig_%03d_dark.png" % idx
+            fig.savefig(dp, format='png', dpi=__PNG_DPI__, bbox_inches='tight', transparent=True)
+        else:
+            dp = _capture_dir + "/fig_%03d_dark.svg" % idx
+            fig.savefig(dp, format='svg', bbox_inches='tight', transparent=True,
+                        metadata={"Date": None})
         plt.close(fig)
-        _captures.append({"source": _cur_source[0], "fig": idx})
+        _captures.append({"source": _cur_source[0], "fig": idx, "kind": fmt})
     _flush_captures()
 
 
@@ -110,6 +127,14 @@ def _sha256(path):
 
 def _cell_id(cell):
     return (cell.get('metadata') or {}).get('id') or cell.get('id') or None
+
+
+def _load_heavy():
+    """Записи `figures/heavy.json` (ADR 0036 D4): список `{"lesson", "cell", "cause", …}`."""
+    p = ROOT / 'figures' / 'heavy.json'
+    if not p.is_file():
+        return []
+    return (json.loads(p.read_text(encoding='utf-8')) or {}).get('heavy', [])
 
 
 def _slug(lesson_name):
@@ -171,12 +196,24 @@ def main():
         capture_dir.mkdir()
 
         raw = json.loads((lesson_copy / 'lecture.ipynb').read_text(encoding='utf-8'))
+        slug = _slug(lesson.name)
+        heavy_cells = {e.get('cell') for e in _load_heavy() if e.get('lesson') == slug}
+        heavy_sources = set()
+        for c in raw['cells']:
+            if c.get('cell_type') == 'code' and _cell_id(c) in heavy_cells:
+                heavy_sources.add(_source(c))
+        missing = heavy_cells - {_cell_id(c) for c in raw['cells'] if c.get('cell_type') == 'code'}
+        if missing:
+            raise SystemExit(f'heavy.json: ячейки не найдены в ноутбуке {lesson.name}: {sorted(missing)}')
+
         setup = {
             'cell_type': 'code', 'id': '_figures_setup', 'metadata': {},
             'execution_count': None, 'outputs': [],
             'source': (SETUP_TEMPLATE
                        .replace('__FIGURES_DIR__', str(Path(__file__).resolve().parent))
-                       .replace('__CAPTURE_DIR__', str(capture_dir))),
+                       .replace('__CAPTURE_DIR__', str(capture_dir))
+                       .replace('__HEAVY_SOURCES__', json.dumps(sorted(heavy_sources)))
+                       .replace('__PNG_DPI__', str(PNG_DPI))),
         }
         cells = [setup] + raw['cells']
         for c in cells:
@@ -212,11 +249,14 @@ def main():
         captures = (json.loads(captures_path.read_text(encoding='utf-8'))
                     if captures_path.is_file() else [])
         by_source = {}
+        kind_by_fig = {}
         for cap in captures:
             by_source.setdefault(cap['source'], []).append(cap['fig'])
-        light = sorted(capture_dir.glob('fig_*_light.svg'))
-        sys.stderr.write(f'DEBUG captured={len(captures)} light_files={len(light)} '
-                         f'[{", ".join(p.name for p in light[:3])}…]\n')
+            kind_by_fig[cap['fig']] = cap.get('kind', 'svg')
+        light_svg = sorted(capture_dir.glob('fig_*_light.svg'))
+        light_png = sorted(capture_dir.glob('fig_*_light.png'))
+        sys.stderr.write(f'DEBUG captured={len(captures)} light_svg={len(light_svg)} '
+                         f'light_png={len(light_png)}\n')
 
         figures = []
         code_cells = [(i, c) for i, c in enumerate(nb.cells)
@@ -231,26 +271,34 @@ def main():
                 raise SystemExit(
                     f'ячейка {_cell_id(cell)!r}: выводов-изображений {ni}, захвачено фигур {len(caps)}')
             cid = _cell_id(cell) or f'c{nb_idx - 1}'  # nb_idx-1 — индекс ячейки исходного ноутбука (setup — 0)
+            expected_kind = 'png' if cid in heavy_cells else 'svg'
             for k in range(ni):
                 fidx = caps[k]
-                lp = capture_dir / ('fig_%03d_light.svg' % fidx)
-                dp = capture_dir / ('fig_%03d_dark.svg' % fidx)
+                kind = kind_by_fig.get(fidx, 'svg')
+                if kind != expected_kind:
+                    raise SystemExit(f'ячейка {cid!r}: ожидался {expected_kind}, захвачено {kind}')
+                ext = 'png' if kind == 'png' else 'svg'
+                lp = capture_dir / ('fig_%03d_light.%s' % (fidx, ext))
+                dp = capture_dir / ('fig_%03d_dark.%s' % (fidx, ext))
                 if not lp.is_file() or not dp.is_file():
-                    raise SystemExit(f'нет SVG для ячейки {cid!r}')
-                light_name = f'{cid}-light.svg' if ni == 1 else f'{cid}-{k + 1}-light.svg'
-                dark_name = f'{cid}-dark.svg' if ni == 1 else f'{cid}-{k + 1}-dark.svg'
+                    raise SystemExit(f'нет {ext} для ячейки {cid!r}')
+                light_name = f'{cid}-light.{ext}' if ni == 1 else f'{cid}-{k + 1}-light.{ext}'
+                dark_name = f'{cid}-dark.{ext}' if ni == 1 else f'{cid}-{k + 1}-dark.{ext}'
                 shutil.copyfile(lp, out / light_name)
                 shutil.copyfile(dp, out / dark_name)
-                figures.append({
+                entry = {
                     'cell': cid,
                     'light': light_name,
                     'light_sha256': _sha256(out / light_name),
                     'dark': dark_name,
                     'dark_sha256': _sha256(out / dark_name),
-                })
+                }
+                if kind == 'png':
+                    entry['format'] = 'png'
+                figures.append(entry)
 
         manifest = {
-            'slug': _slug(lesson.name),
+            'slug': slug,
             'lesson': lesson.name,
             'notebook_sha256': args.nb_sha,
             'requirements_sha256': args.req_sha,

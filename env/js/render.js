@@ -344,8 +344,10 @@ function figureList(figures) {
   return figures ? [figures] : [];
 }
 
-// ENV-09: пара SVG light/dark в одной фигуре; видимость переключает CSS по теме.
-function renderFigureSvg(el, figures) {
+// ENV-09: пара light/dark в одной фигуре; видимость переключает CSS по теме.
+// Работает и для SVG-пары, и для PNG-карточки тяжёлой ячейки (format: "png"): светлая версия
+// непрозрачна (белый фон вшит), тёмная — прозрачна (restyle + transparent=True).
+function renderFigurePair(el, figures) {
   const fig = document.createElement('figure');
   fig.className = 'figure-svg';
   const light = document.createElement('img');
@@ -405,9 +407,10 @@ function renderRich(el, data, suppressText, opts) {
   } else if (mime === 'text/html') {
     renderHtml(el, data[mime]);
   } else if (mime === 'image/png') {
-    // ENV-09: у ячейки с артефактом — пара SVG (light/dark), иначе PNG-карточка (ENV-06 G.3).
+    // ENV-09: у ячейки с артефактом — пара light/dark (SVG; у тяжёлой ячейки format: "png" —
+    // пара PNG-карточек), иначе PNG-карточка (ENV-06 G.3).
     if (opts.figures && opts.figures.light && opts.figures.dark) {
-      renderFigureSvg(el, opts.figures);
+      renderFigurePair(el, opts.figures);
       return;
     }
     const fig = document.createElement('figure');
