@@ -3,7 +3,7 @@
  "lesson": "08. Графическое Тестирование",
  "notebook_sha256": "04444e514931e323c579db2df0d4095d6b99d819397345e3617c55a30450d1d2",
  "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
- "tool_sha256": "742322deeb73a0500aed24d6dfc5c7f33c028e23d28316c7326f80465ae7e7f7",
+ "tool_sha256": "845570d870e90543dd9ff871433fd6dd531b207b42f0854e76a59ad0020251af",
  "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
  "figures": [
   {
@@ -126,5 +126,405 @@
    "dark_sha256": "5ffacbdc5d34c7e206d911434d14000e414380244ee8105c8458022fe1c5a8af"
   }
  ],
- "cache_key": "50c5900430a3781a2d732dbcd0c2b461b7e2943de3598ca0fe089a568132aadc"
+ "interact": [
+  {
+   "cell": "gen069",
+   "call": 1,
+   "status": "ok",
+   "reason": null,
+   "axis": {
+    "name": "scheme",
+    "type": "Dropdown",
+    "default": "Гейткипинг",
+    "default_index": 2,
+    "options": [
+     [
+      "Бонферрони",
+      "Бонферрони"
+     ],
+     [
+      "Холм",
+      "Холм"
+     ],
+     [
+      "Гейткипинг",
+      "Гейткипинг"
+     ],
+     [
+      "Гейткипинг с ε-рёбрами",
+      "Гейткипинг с ε-рёбрами"
+     ],
+     [
+      "Фиксированная последовательность",
+      "Фиксированная последовательность"
+     ]
+    ]
+   },
+   "grid": [
+    {
+     "index": 0,
+     "value": "Бонферрони",
+     "label": "Бонферрони"
+    },
+    {
+     "index": 1,
+     "value": "Холм",
+     "label": "Холм"
+    },
+    {
+     "index": 2,
+     "value": "Гейткипинг",
+     "label": "Гейткипинг"
+    },
+    {
+     "index": 3,
+     "value": "Гейткипинг с ε-рёбрами",
+     "label": "Гейткипинг с ε-рёбрами"
+    },
+    {
+     "index": 4,
+     "value": "Фиксированная последовательность",
+     "label": "Фиксированная последовательность"
+    }
+   ],
+   "fixed": [
+    {
+     "name": "p1",
+     "type": "FloatSlider",
+     "value": 0.02
+    },
+    {
+     "name": "p2",
+     "type": "FloatSlider",
+     "value": 0.04
+    },
+    {
+     "name": "p3",
+     "type": "FloatSlider",
+     "value": 0.01
+    },
+    {
+     "name": "p4",
+     "type": "FloatSlider",
+     "value": 0.015
+    },
+    {
+     "name": "step",
+     "type": "IntSlider",
+     "value": 1
+    }
+   ],
+   "frames": [
+    {
+     "index": 0,
+     "value": "Бонферрони",
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 12231,
+     "files": {
+      "light": "interact/gen069__scheme__0-light.svg",
+      "dark": "interact/gen069__scheme__0-dark.svg"
+     },
+     "sha256": {
+      "light": "dd8599ba2220bd4c8f48b596c6a40549d55606e0e69e0d189c589ee2fd151923",
+      "dark": "f8ac4abd30e0eb5cfed674572512f6803e063c834ddf70f8697471b974a2f3db"
+     }
+    },
+    {
+     "index": 1,
+     "value": "Холм",
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 32991,
+     "files": {
+      "light": "interact/gen069__scheme__1-light.svg",
+      "dark": "interact/gen069__scheme__1-dark.svg"
+     },
+     "sha256": {
+      "light": "cc19622cd694b7ebc2d21d7663bbe4a522bab0edb68afa2086999a012fd14c65",
+      "dark": "3e5cb1070576ec6840f8b954d2cda3bf3c7dc5c14d37a8833ca53de5a3004302"
+     }
+    },
+    {
+     "index": 2,
+     "value": "Гейткипинг",
+     "default": true,
+     "kind": "svg",
+     "text": "",
+     "bytes": 22653,
+     "files": {
+      "light": "interact/gen069__scheme__2-light.svg",
+      "dark": "interact/gen069__scheme__2-dark.svg"
+     },
+     "sha256": {
+      "light": "5366f8e1b3668737e4566d0cd09840e87e77a8fed9083a3402a3453e450debd4",
+      "dark": "f267dc50d796bec3bbec755277ad09de827693c857b6acca049d14912eeb19c5"
+     }
+    },
+    {
+     "index": 3,
+     "value": "Гейткипинг с ε-рёбрами",
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 29619,
+     "files": {
+      "light": "interact/gen069__scheme__3-light.svg",
+      "dark": "interact/gen069__scheme__3-dark.svg"
+     },
+     "sha256": {
+      "light": "f3d4a35ea9086cdda675f76192b8abce0d1feab20b24c8d4f2c78c15fd770b4d",
+      "dark": "317931e8589d2f3d4499e949ec978092690a9701d088fc44713744449f26cf6a"
+     }
+    },
+    {
+     "index": 4,
+     "value": "Фиксированная последовательность",
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 17405,
+     "files": {
+      "light": "interact/gen069__scheme__4-light.svg",
+      "dark": "interact/gen069__scheme__4-dark.svg"
+     },
+     "sha256": {
+      "light": "9afb6c1d417a066bd69b77e55397b688f6f504d790ea8e53931b893074e91156",
+      "dark": "ae8d6ac5e68ce848f077dd633fdfd932110a053b4939307df5f78184e2e3294a"
+     }
+    }
+   ],
+   "ref": {
+    "light": "interact/gen069__scheme__ref-light.svg",
+    "dark": "interact/gen069__scheme__ref-dark.svg",
+    "sha256": {
+     "light": "5366f8e1b3668737e4566d0cd09840e87e77a8fed9083a3402a3453e450debd4",
+     "dark": "f267dc50d796bec3bbec755277ad09de827693c857b6acca049d14912eeb19c5"
+    }
+   },
+   "first_text": "",
+   "t_first": 0.8777951939991908,
+   "t_frames": 2.9904453110066243,
+   "params": [
+    {
+     "name": "scheme",
+     "type": "Dropdown",
+     "value": "Гейткипинг",
+     "axis": true
+    },
+    {
+     "name": "p1",
+     "type": "FloatSlider",
+     "value": 0.02,
+     "axis": false
+    },
+    {
+     "name": "p2",
+     "type": "FloatSlider",
+     "value": 0.04,
+     "axis": false
+    },
+    {
+     "name": "p3",
+     "type": "FloatSlider",
+     "value": 0.01,
+     "axis": false
+    },
+    {
+     "name": "p4",
+     "type": "FloatSlider",
+     "value": 0.015,
+     "axis": false
+    },
+    {
+     "name": "step",
+     "type": "IntSlider",
+     "value": 1,
+     "axis": false
+    }
+   ],
+   "default_matches_ref": true
+  },
+  {
+   "cell": "gen105",
+   "call": 1,
+   "status": "ok",
+   "reason": null,
+   "axis": {
+    "name": "k",
+    "type": "IntSlider",
+    "default": 3,
+    "default_index": 2,
+    "min": 1,
+    "max": 6,
+    "step": 1
+   },
+   "grid": [
+    {
+     "index": 0,
+     "value": 1,
+     "label": "1"
+    },
+    {
+     "index": 1,
+     "value": 2,
+     "label": "2"
+    },
+    {
+     "index": 2,
+     "value": 3,
+     "label": "3"
+    },
+    {
+     "index": 3,
+     "value": 4,
+     "label": "4"
+    },
+    {
+     "index": 4,
+     "value": 5,
+     "label": "5"
+    },
+    {
+     "index": 5,
+     "value": 6,
+     "label": "6"
+    }
+   ],
+   "fixed": [
+    {
+     "name": "delta",
+     "type": "FloatSlider",
+     "value": 1.0
+    }
+   ],
+   "frames": [
+    {
+     "index": 0,
+     "value": 1,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 22031,
+     "files": {
+      "light": "interact/gen105__k__0-light.svg",
+      "dark": "interact/gen105__k__0-dark.svg"
+     },
+     "sha256": {
+      "light": "8a36779084f13ca0b28651f5da669906e71e2c9051e5f4b013a1a7ca20cfedf4",
+      "dark": "8ed8249b9bca9904d13c12f65114fbc625d84e6ade1ee32bf501de339e2cc6cb"
+     }
+    },
+    {
+     "index": 1,
+     "value": 2,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 22102,
+     "files": {
+      "light": "interact/gen105__k__1-light.svg",
+      "dark": "interact/gen105__k__1-dark.svg"
+     },
+     "sha256": {
+      "light": "15bbe4a7e4335e72d5e8a89f952aba5b05f85ea76226483c8eaeec6438afd668",
+      "dark": "ee9920a065443ba8ad195226af8e5ee5a6420a5ef9b9cdf552d2f8ff02974567"
+     }
+    },
+    {
+     "index": 2,
+     "value": 3,
+     "default": true,
+     "kind": "svg",
+     "text": "",
+     "bytes": 22077,
+     "files": {
+      "light": "interact/gen105__k__2-light.svg",
+      "dark": "interact/gen105__k__2-dark.svg"
+     },
+     "sha256": {
+      "light": "647f270581e16635ec7c0a6afe71547b7639c9b7757a7c73895294b4ff985910",
+      "dark": "306ece92ba7cf5eaed93ce7901e258487bec0ebf03dd268ccbba105dba747d3c"
+     }
+    },
+    {
+     "index": 3,
+     "value": 4,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 22108,
+     "files": {
+      "light": "interact/gen105__k__3-light.svg",
+      "dark": "interact/gen105__k__3-dark.svg"
+     },
+     "sha256": {
+      "light": "ec14cb24241346ed647a9b393491386662c03db06f429ae9a749c03118c39eb4",
+      "dark": "38b718d0f034bc490dfa1cad389a4ae159f7b06f1bae418685f1867a3975510a"
+     }
+    },
+    {
+     "index": 4,
+     "value": 5,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 22107,
+     "files": {
+      "light": "interact/gen105__k__4-light.svg",
+      "dark": "interact/gen105__k__4-dark.svg"
+     },
+     "sha256": {
+      "light": "821357d105d138de71e1430adcf86bab8568cdaba0d49c6230f04112b810ae81",
+      "dark": "5e945d5d5d739fd5e4ffe5da532a5e21e94e492133e1590f4289b207a3abc0ef"
+     }
+    },
+    {
+     "index": 5,
+     "value": 6,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 22107,
+     "files": {
+      "light": "interact/gen105__k__5-light.svg",
+      "dark": "interact/gen105__k__5-dark.svg"
+     },
+     "sha256": {
+      "light": "821357d105d138de71e1430adcf86bab8568cdaba0d49c6230f04112b810ae81",
+      "dark": "5e945d5d5d739fd5e4ffe5da532a5e21e94e492133e1590f4289b207a3abc0ef"
+     }
+    }
+   ],
+   "ref": {
+    "light": "interact/gen105__k__ref-light.svg",
+    "dark": "interact/gen105__k__ref-dark.svg",
+    "sha256": {
+     "light": "647f270581e16635ec7c0a6afe71547b7639c9b7757a7c73895294b4ff985910",
+     "dark": "306ece92ba7cf5eaed93ce7901e258487bec0ebf03dd268ccbba105dba747d3c"
+    }
+   },
+   "first_text": "",
+   "t_first": 0.47988674500084016,
+   "t_frames": 2.301734860011493,
+   "params": [
+    {
+     "name": "k",
+     "type": "IntSlider",
+     "value": 3,
+     "axis": true
+    },
+    {
+     "name": "delta",
+     "type": "FloatSlider",
+     "value": 1.0,
+     "axis": false
+    }
+   ],
+   "default_matches_ref": true
+  }
+ ],
+ "cache_key": "6f63ffe93e0692697d79a666e46a286b082e6d3941582737abb9d35917656f02"
 }
