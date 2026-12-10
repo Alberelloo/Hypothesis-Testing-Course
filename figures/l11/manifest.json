@@ -3,7 +3,7 @@
  "lesson": "11. Switchback тестирование",
  "notebook_sha256": "d53b74b7a5e3aecb26eeb2782c1c5487b5d0c2a4f5ff61f2b55ceb7e49d34411",
  "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
- "tool_sha256": "742322deeb73a0500aed24d6dfc5c7f33c028e23d28316c7326f80465ae7e7f7",
+ "tool_sha256": "845570d870e90543dd9ff871433fd6dd531b207b42f0854e76a59ad0020251af",
  "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
  "figures": [
   {
@@ -35,5 +35,236 @@
    "dark_sha256": "e33e3d169176419640401a8ad4838453f9ae5e38dffa40de76399eda255a33cd"
   }
  ],
- "cache_key": "13cc59c773dfa1063b70978f7e2f6e9c01c5b3e30e60727a7f6bcf207737c5dc"
+ "interact": [
+  {
+   "cell": "gen011",
+   "call": 1,
+   "status": "ok",
+   "reason": null,
+   "axis": {
+    "name": "supply",
+    "type": "IntSlider",
+    "default": 100,
+    "default_index": 2,
+    "min": 60,
+    "max": 200,
+    "step": 10
+   },
+   "grid": [
+    {
+     "index": 0,
+     "value": 60,
+     "label": "60"
+    },
+    {
+     "index": 1,
+     "value": 80,
+     "label": "80"
+    },
+    {
+     "index": 2,
+     "value": 100,
+     "label": "100"
+    },
+    {
+     "index": 3,
+     "value": 110,
+     "label": "110"
+    },
+    {
+     "index": 4,
+     "value": 130,
+     "label": "130"
+    },
+    {
+     "index": 5,
+     "value": 150,
+     "label": "150"
+    },
+    {
+     "index": 6,
+     "value": 160,
+     "label": "160"
+    },
+    {
+     "index": 7,
+     "value": 180,
+     "label": "180"
+    },
+    {
+     "index": 8,
+     "value": 200,
+     "label": "200"
+    }
+   ],
+   "fixed": [],
+   "frames": [
+    {
+     "index": 0,
+     "value": 60,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 21591,
+     "files": {
+      "light": "interact/gen011__supply__0-light.svg",
+      "dark": "interact/gen011__supply__0-dark.svg"
+     },
+     "sha256": {
+      "light": "be62a02a6eff2fb75cfca10b4554354bb0ae1acccd594b2737f1092c176f0458",
+      "dark": "e0170afddc5f506d560dbf174fbdcd7ec9a4cc03b28e9887d7e06ea6b2af13ab"
+     }
+    },
+    {
+     "index": 1,
+     "value": 80,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 21565,
+     "files": {
+      "light": "interact/gen011__supply__1-light.svg",
+      "dark": "interact/gen011__supply__1-dark.svg"
+     },
+     "sha256": {
+      "light": "2c0965e0d395155541f817ec91b8c7f27e223d208ea7d3378021c506e1b65fa9",
+      "dark": "b1bf290b0a5ed6681c77ba97c7b5f879e2fa27a2e03d270ff4f64b9b567ae21b"
+     }
+    },
+    {
+     "index": 2,
+     "value": 100,
+     "default": true,
+     "kind": "svg",
+     "text": "",
+     "bytes": 21567,
+     "files": {
+      "light": "interact/gen011__supply__2-light.svg",
+      "dark": "interact/gen011__supply__2-dark.svg"
+     },
+     "sha256": {
+      "light": "1ab499dfec632484eb854aaf919b69bc8a93097d5fb3b0390c00eb0606feaf51",
+      "dark": "d4d51832b12174dc035138407efc502867b5ce403c74f5a68e49d9796bd8fdf9"
+     }
+    },
+    {
+     "index": 3,
+     "value": 110,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 21567,
+     "files": {
+      "light": "interact/gen011__supply__3-light.svg",
+      "dark": "interact/gen011__supply__3-dark.svg"
+     },
+     "sha256": {
+      "light": "ccc90dd453dd51a9874eaae798bf85c0b107a62e5d22823678d6483d236c0fa4",
+      "dark": "74b3f157417719647ed9ad31d3c15c9122866784b84fb524efe7006d5e12db71"
+     }
+    },
+    {
+     "index": 4,
+     "value": 130,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 21567,
+     "files": {
+      "light": "interact/gen011__supply__4-light.svg",
+      "dark": "interact/gen011__supply__4-dark.svg"
+     },
+     "sha256": {
+      "light": "2a257a16a75ef9c3a76ee9ccd8d0c22e66cfaeeccb48977e9a7b7b02344b67bd",
+      "dark": "504bc9c224ab74c79303845425293215c79048607e753cecefaad036c87ac4f5"
+     }
+    },
+    {
+     "index": 5,
+     "value": 150,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 21567,
+     "files": {
+      "light": "interact/gen011__supply__5-light.svg",
+      "dark": "interact/gen011__supply__5-dark.svg"
+     },
+     "sha256": {
+      "light": "28ef80c7aa4bad5558f8761f5fbfca5b54959f1abdd838cfd7c0f7b9e1ee4602",
+      "dark": "ef2e5cefd03ebdbe67bc7ae25824f8e1fcf06adc10664ba32d6f6d008f706944"
+     }
+    },
+    {
+     "index": 6,
+     "value": 160,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 21567,
+     "files": {
+      "light": "interact/gen011__supply__6-light.svg",
+      "dark": "interact/gen011__supply__6-dark.svg"
+     },
+     "sha256": {
+      "light": "6b622a80c1701a552e571a6f36306eea3e1032ae98029b6fa9d2adc8b96c835f",
+      "dark": "771538f3c8b47859172f7926b9e6db4c61176757ea8af714f9bc9fdfa54b2dd8"
+     }
+    },
+    {
+     "index": 7,
+     "value": 180,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 21571,
+     "files": {
+      "light": "interact/gen011__supply__7-light.svg",
+      "dark": "interact/gen011__supply__7-dark.svg"
+     },
+     "sha256": {
+      "light": "96d7c06e6f7d6bee0b6b70c28e7880ef36d8615fe9e351d2f5ac6e3c1ba8c312",
+      "dark": "e979bb4ca8ebc8645285a2e848b578a8f7536f7ea11d992942849fe8a517764b"
+     }
+    },
+    {
+     "index": 8,
+     "value": 200,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 21583,
+     "files": {
+      "light": "interact/gen011__supply__8-light.svg",
+      "dark": "interact/gen011__supply__8-dark.svg"
+     },
+     "sha256": {
+      "light": "a318d17de0be8c79a7010d90efcbcb082a0fd36bb5d3808e9f7c725d3310884a",
+      "dark": "c9ba6d9a6cba0c47b0128280aea51aaa900098f80af1c36a6348db7e2c4723bf"
+     }
+    }
+   ],
+   "ref": {
+    "light": "interact/gen011__supply__ref-light.svg",
+    "dark": "interact/gen011__supply__ref-dark.svg",
+    "sha256": {
+     "light": "1ab499dfec632484eb854aaf919b69bc8a93097d5fb3b0390c00eb0606feaf51",
+     "dark": "d4d51832b12174dc035138407efc502867b5ce403c74f5a68e49d9796bd8fdf9"
+    }
+   },
+   "first_text": "",
+   "t_first": 1.0169602609967114,
+   "t_frames": 5.348239863989875,
+   "params": [
+    {
+     "name": "supply",
+     "type": "IntSlider",
+     "value": 100,
+     "axis": true
+    }
+   ],
+   "default_matches_ref": true
+  }
+ ],
+ "cache_key": "e7848d4ce7e45bf8afa19ac2c5f932a19aaffe8f480b6d64b8adf8492c0800f9"
 }
