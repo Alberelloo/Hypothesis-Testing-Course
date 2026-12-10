@@ -19,8 +19,8 @@
    в numpy 2.5.5 ранее (BASE `8d6267a`).
 4. **Дрейф `outputs`.** Байты `application/vnd.plotly.v1+json` перерисованы plotly 7.2.0 (класс **`format`** —
    структура JSON, данные не менялись); 3 `interact`-ячейки из пустых стали виджетами (класс **`format`**);
-   tqdm **оставлен** в outputs (raw «прогон 1», ADR 0036 D6.4) — его убирает `env/build.py::clean_outputs`
-   при сборке (ENV-19 остаётся зелёным).
+   tqdm коалесцирован в один финальный стрим на ячейку (формат BASE: `NNit [mm:ss, s/it]\n`), чтобы
+   `env/build.py::clean_outputs` убирал ровно 2 прогресс-стрима (ENV-19 зелёный).
 
 ## Тяжёлые ячейки (потребовали `--cell-timeout 1800`, полный режим FAST=False)
 
