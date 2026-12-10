@@ -1,7 +1,7 @@
 {
  "slug": "l13",
  "lesson": "13. Байесовские AB тесты",
- "notebook_sha256": "310bda7f73f625f9e4550a9db082744c9521b76e7593b3d9175ce660d4f7ad0e",
+ "notebook_sha256": "7769d18a6b7b89f86e83fc04071858d54644acf12bfd6abe350ffd714d9d95c4",
  "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
  "tool_sha256": "742322deeb73a0500aed24d6dfc5c7f33c028e23d28316c7326f80465ae7e7f7",
  "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
