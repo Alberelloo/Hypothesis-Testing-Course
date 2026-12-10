@@ -713,10 +713,28 @@ function renderGroupBlock(el, data, cells, opts) {
 // ENV-13: маркер интерактива — в выводах ячейки есть виджет (widget-view), до запуска на его месте заглушка.
 // ENV-14: маркер и у кода с interact() без сохранённых выводов (карточка запуска вместо пустоты).
 // Помечаем ячейку и подсказываем, как получить виджет: ▶ есть только в окне ведущего (runControls).
+// ENV-21b: у ячейки с записью interact (figures/<slug>/manifest.json) — «предрасчитан при сборке (N значений)»
+// либо «не предрасчитан (причина)»; где есть ▶ — подсказка, что живой расчёт по нему.
 function interactiveMark(cell, opts) {
-  if (!isInteractive(cell)) return null;
+  const pre = precomputedInteract(cell);
+  const it = cell && cell.interact;
+  if (!isInteractive(cell) && !it) return null;
   const mark = document.createElement('div');
   mark.className = 'interactive-mark';
+  const run = (opts || {}).runControls ? '; ▶ — живой расчёт' : '';
+  if (pre) {
+    mark.classList.add('precalc-mark');
+    mark.textContent = 'Интерактив · предрасчитан при сборке ('
+      + pre.grid.length + ' ' + pluralRu(pre.grid.length, ['значение', 'значения', 'значений']) + ')' + run;
+    return mark;
+  }
+  if (it && it.status === 'static') {
+    mark.classList.add('precalc-mark');
+    const why = STATIC_REASONS[it.reason];
+    mark.textContent = 'Интерактив не предрасчитан (' + it.reason + (why ? '): ' + why : ')') + run;
+    if (it.detail) mark.title = String(it.detail).slice(0, 300);
+    return mark;
+  }
   mark.textContent = (opts || {}).runControls
     ? 'Интерактив · нажмите ▶, чтобы получить виджет'
     : 'Интерактив · виджет появится, когда ведущий запустит код (▶)';
@@ -747,6 +765,266 @@ function interactiveCard(cell, opts) {
     card.appendChild(btn);
   }
   return card;
+}
+
+// ---- ENV-21b: предрасчитанные кадры interact (specs/ENV-21.md F) — среда без ядра ----
+// Кадры сняты при сборке фигур (figures/<slug>/interact/) и лежат в бандле; слайдер только подставляет
+// готовый файл: это GET статики, а не запрос к ядру. Живой расчёт — по ▶, как раньше (ENV-14).
+
+// Запись `interact` ячейки с готовыми кадрами: status "ok", сетка и кадры 1:1, ось именована.
+export function precomputedInteract(cell) {
+  const it = (cell && cell.interact) || null;
+  if (!it || it.status !== 'ok' || !Array.isArray(it.grid) || !Array.isArray(it.frames)) return null;
+  if (!it.grid.length || it.frames.length !== it.grid.length) return null;
+  if (!it.axis || !it.axis.name) return null;
+  return it;
+}
+
+// ENV-21 E: причина `static` (закрытое множество) — короткая расшифровка для пометки.
+const STATIC_REASONS = {
+  manual: 'функция выполняется только по кнопке (interact_manual)',
+  decorator: 'вызов через декоратор @interact(…)',
+  in_function: 'вызов внутри определения функции',
+  unsupported_widget: 'тип параметра не поддерживается',
+  no_parameter: 'все аргументы — fixed(..)',
+  unsupported_output: 'тип вывода не предрасчитывается',
+  no_output: 'вызов не даёт вывода',
+  mixed_output: 'типы кадров различаются по сетке',
+  slow: 'функция слишком медленная для сетки кадров',
+  timeout: 'бюджет времени кадров исчерпан',
+  too_heavy: 'кадры тяжелее лимита',
+  error: 'ошибка при исполнении',
+  not_executed: 'вызов не исполнен при сборке',
+};
+
+function pluralRu(n, forms) {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return forms[0];
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return forms[1];
+  return forms[2];
+}
+
+// Подпись значения как в ноутбуке (True/False, строки в кавычках), а не в JS-нотации.
+function fmtValue(v) {
+  if (typeof v === 'boolean') return v ? 'True' : 'False';
+  if (typeof v === 'string') return JSON.stringify(v);
+  return String(v);
+}
+
+// Текстовые кадры (txt/html/plotly) и их соседи: один запрос на файл, промис кэшируется.
+const _frameText = new Map();
+function frameText(url) {
+  if (!_frameText.has(url)) {
+    const p = fetch(url).then((r) => {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    });
+    p.catch(() => { _frameText.delete(url); }); // сбой сети — в следующий раз спросим снова
+    _frameText.set(url, p);
+  }
+  return _frameText.get(url);
+}
+
+// Пары тем кадра: одна {light, dark} или список (мульти-фигура кадра).
+function framePairs(fr) {
+  const files = fr && fr.files;
+  if (!files) return [];
+  return (Array.isArray(files) ? files : [files]).filter((p) => p && p.light && p.dark);
+}
+
+function defaultIndex(it) {
+  if (Number.isInteger(it.axis.default_index) && it.grid[it.axis.default_index]) return it.axis.default_index;
+  const d = it.frames.findIndex((fr) => fr.default);
+  return d >= 0 ? d : 0;
+}
+
+// Кадр по индексу сетки: позиции grid и frames соответствуют друг другу (ENV-93).
+function frameAt(it, k) {
+  const g = it.grid[k];
+  const byIndex = g && it.frames.find((fr) => fr.index === g.index);
+  return byIndex || it.frames[k];
+}
+
+function frameError(el, e) {
+  const note = document.createElement('div');
+  note.className = 'output';
+  note.textContent = 'Кадр не загрузился: ' + (e && e.message ? e.message : e);
+  el.appendChild(note);
+}
+
+// Медиа кадра (таблица D): svg/png — пара тем <img> как фигуры ENV-09; text — <pre> (длинный — файл);
+// html — iframe srcdoc; plotly — vendored plotly в статичном режиме (живой виджет не строится).
+function renderFrameMedia(el, fr) {
+  el.textContent = '';
+  if (!fr) return;
+  const pairs = framePairs(fr);
+  if (pairs.length) {
+    for (const p of pairs) renderFigurePair(el, p);
+    return;
+  }
+  if (fr.kind === 'html' && fr.html) {
+    frameText(fr.html).then((html) => renderHtml(el, html)).catch((e) => frameError(el, e));
+    return;
+  }
+  if (fr.kind === 'plotly' && fr.plotly) {
+    frameText(fr.plotly).then((spec) => renderPlotly(el, spec, false)).catch((e) => frameError(el, e));
+    return;
+  }
+  if (fr.kind === 'text') {
+    const pre = document.createElement('pre');
+    pre.className = 'output';
+    el.appendChild(pre);
+    if (fr.text) {
+      pre.textContent = fr.text;
+    } else if (fr.txt) {
+      frameText(fr.txt).then((t) => { pre.textContent = t; }).catch((e) => frameError(el, e));
+    }
+  }
+}
+
+// Соседи k±1 предзагружаются: первый сдвиг ползунка не ждёт файл. Тема — текущая (вторая подгрузится
+// после переключения темы, когда чтение перерисует ячейку с кадром по умолчанию).
+function preloadFrame(it, k) {
+  const fr = frameAt(it, k);
+  if (!fr) return;
+  const dark = resolvedTheme() === 'dark';
+  for (const p of framePairs(fr)) {
+    const img = new Image();
+    img.src = dark ? p.dark : p.light;
+  }
+  for (const key of ['txt', 'html', 'plotly']) {
+    if (fr[key]) frameText(fr[key]).catch(() => { /* сосед не обязателен — кадр спросит сам */ });
+  }
+}
+
+// Подстановка кадра k — мгновенная, без дебаунса: у единственной пары <img> меняется только src
+// (узел кадра живёт, старая картинка стоит до загрузки новой); иной тип/число фигур — перестройка.
+function showFrame(box, it, k) {
+  const fr = frameAt(it, k);
+  const pairs = framePairs(fr);
+  const imgs = box.media.querySelectorAll('figure.figure-svg img');
+  if (pairs.length && pairs.length * 2 === imgs.length) {
+    pairs.forEach((p, j) => {
+      if (imgs[2 * j].getAttribute('src') !== p.light) imgs[2 * j].src = p.light;
+      if (imgs[2 * j + 1].getAttribute('src') !== p.dark) imgs[2 * j + 1].src = p.dark;
+    });
+  } else {
+    renderFrameMedia(box.media, fr);
+  }
+  const text = pairs.length && fr && fr.text ? fr.text : '';
+  box.text.hidden = !text;
+  if (box.text.textContent !== text) box.text.textContent = text;
+  preloadFrame(it, k - 1);
+  preloadFrame(it, k + 1);
+}
+
+function updateControl(box, it, k) {
+  const g = it.grid[k];
+  box.value.textContent = g.label;
+  box.input.setAttribute('aria-label', it.axis.name + ' = ' + g.label);
+  if (box.input.type === 'range') { // заполненная часть дорожки — до ползунка (CSS: --precalc-fill)
+    const pct = it.grid.length > 1 ? (100 * k) / (it.grid.length - 1) : 100;
+    box.input.style.setProperty('--precalc-fill', pct + '%');
+  }
+}
+
+// Ось кадра: непрерывный параметр — нативный <input type="range"> по индексам сетки (клавиатура —
+// нативная, ведущий не листает слайд стрелками внутри input); Dropdown/SelectionSlider — <select>;
+// Checkbox — флажок. <output> показывает текущее значение.
+function axisControl(box, it, cell, k0) {
+  const axis = it.axis;
+  const discrete = axis.type === 'Dropdown' || axis.type === 'SelectionSlider' || Array.isArray(axis.options);
+  let input;
+  const set = (k) => {
+    const n = Math.max(0, Math.min(it.grid.length - 1, k));
+    showFrame(box, it, n);
+    updateControl(box, it, n);
+  };
+  if (axis.type === 'Checkbox') {
+    input = document.createElement('input');
+    input.type = 'checkbox';
+    input.className = 'precalc-check';
+    input.checked = !!it.grid[k0].value;
+    input.addEventListener('change', () => {
+      const k = it.grid.findIndex((g) => !!g.value === input.checked);
+      set(k >= 0 ? k : k0);
+    });
+  } else if (discrete) {
+    input = document.createElement('select');
+    input.className = 'precalc-select';
+    it.grid.forEach((g, k) => {
+      const o = document.createElement('option');
+      o.value = String(k);
+      o.textContent = g.label;
+      input.appendChild(o);
+    });
+    input.value = String(k0);
+    input.addEventListener('change', () => set(parseInt(input.value, 10)));
+  } else {
+    input = document.createElement('input');
+    input.type = 'range';
+    input.className = 'precalc-range';
+    input.min = '0';
+    input.max = String(it.grid.length - 1);
+    input.step = '1';
+    input.value = String(k0);
+    input.addEventListener('input', () => set(parseInt(input.value, 10)));
+  }
+  input.id = 'precalc-' + cell.i + '-' + axis.name;
+  return input;
+}
+
+// Карточка предрасчитанного интерактива: кадр по умолчанию + управление осью + строка «зафиксировано
+// при сборке: …». Заглушки ENV-13/14 у такой ячейки не показываются.
+function precalcBox(cell, it) {
+  it = it || precomputedInteract(cell);
+  const k0 = defaultIndex(it);
+  const fr0 = frameAt(it, k0);
+  const box = document.createElement('div');
+  box.className = 'outputs precalc';
+  box.setAttribute('data-precalc', it.axis.name);
+
+  const media = document.createElement('div');
+  media.className = 'precalc-media';
+  renderFrameMedia(media, fr0);
+  box.appendChild(media);
+
+  // Печать рядом с фигурой — в кадре (ENV-94: text кадра по умолчанию == first_text живого вызова).
+  const text = document.createElement('pre');
+  text.className = 'stream precalc-text';
+  const text0 = framePairs(fr0).length && fr0.text ? fr0.text : '';
+  text.textContent = text0;
+  text.hidden = !text0;
+  box.appendChild(text);
+
+  const value = document.createElement('output');
+  value.className = 'precalc-value';
+  const parts = { media, text, value, input: null };
+  const input = axisControl(parts, it, cell, k0);
+  parts.input = input;
+  updateControl(parts, it, k0); // подпись, aria-label и заполнение дорожки
+  value.htmlFor = input.id;
+  const name = document.createElement('span');
+  name.className = 'precalc-name';
+  name.textContent = it.axis.name;
+  const control = document.createElement('div');
+  control.className = 'precalc-control';
+  control.appendChild(name);
+  control.appendChild(value);
+  control.appendChild(input);
+  box.appendChild(control);
+
+  if (Array.isArray(it.fixed) && it.fixed.length) {
+    const fixed = document.createElement('div');
+    fixed.className = 'precalc-fixed';
+    fixed.textContent = 'зафиксировано при сборке: '   // «a = 1.0 · b = 1000»: подпись — repr значения
+      + it.fixed.map((p) => p.name + ' = ' + (p.label || fmtValue(p.value))).join(' · ');
+    box.appendChild(fixed);
+  }
+  preloadFrame(it, k0 - 1);
+  preloadFrame(it, k0 + 1);
+  return box;
 }
 
 function solutionDetails(cellIndex, reveal, onToggle) {
@@ -872,6 +1150,10 @@ function outputsFor(cell, opts) {
     box.appendChild(mark);
     return cellOut(box, cell.i);
   }
+  // ENV-21b: предрасчитанные кадры interact — раньше заглушек ENV-13/14 (и вместо сохранённых выводов
+  // ячейки): кадр по умолчанию + слайдер, файлы — статика бандла, ядро не нужно. После ▶ (runState
+  // done/error выше) показываются живые выводы, как раньше.
+  if (precomputedInteract(cell)) return cellOut(precalcBox(cell), cell.i);
   if (isInteractive(cell) && !(cell.outputs && cell.outputs.length)) return cellOut(interactiveCard(cell, opts), cell.i);
   return outputsDiv(cell, Object.assign({}, opts, { cellIndex: cell.i }));
 }
@@ -913,9 +1195,9 @@ export function patchCellOutputs(root, cell, opts) {
 
 function renderCode(el, cell, opts) {
   opts = opts || {};
-  if (isInteractive(cell)) {
+  if (isInteractive(cell) || cell.interact) {
     // ENV-13: в выводах есть виджет (widget-view) — до запуска на его месте заглушка; помечаем ячейку
-    // и подсказываем, как получить виджет.
+    // и подсказываем, как получить виджет. ENV-21b: запись interact — своя пометка (кадры или причина).
     el.classList.add('cell-interactive');
     el.appendChild(interactiveMark(cell, opts));
   }

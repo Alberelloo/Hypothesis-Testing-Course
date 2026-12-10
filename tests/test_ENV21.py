@@ -16,16 +16,28 @@
 
 Детекторы обязательны: убрать кадр, поменять sha256, `len(frames) != len(grid)`, подменить кадр по
 умолчанию — красный.
+
+ENV-21b (слайдер предрасчитанных кадров в чтении, specs/ENV-21.md §F, §G):
+- ENV-95 (= ENV-88 бэклога, контентный): чтение не обращается к ядру ни при загрузке, ни при работе
+  слайдера — карточка кадров в render.js стоит раньше заглушек ENV-13/14 и не ссылается на ядро (модуль
+  слайдера не импортирует kernel.js/widgets.js, в его коде нет WebSocket/server.json//api/); read.js
+  не запускает ячейки с кадрами сам (запуск — только ▶ и ?autorun=1, ENV-98); в бандле у ячеек l06
+  запись `interact.status == "ok"`, `len(frames) == len(grid)`, файлы пары light/dark и эталон лежат
+  в `figures/l06/interact/` с sha256 манифеста; нет кадра или иной sha256 — BuildError.
+  Процедурная часть (headless Chrome по стенду: 0 запросов к /api, 0 ws при загрузке и перетаскивании)
+  — отчёт reports/coder-ENV-21b.md, в pytest воспроизводится статически (импорт-граф read.html).
 """
 import ast
 import copy
 import hashlib
 import importlib.util
 import json
+import posixpath
 import re
 import shutil
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -472,3 +484,299 @@ def test_env_32_synthetic_frames_do_not_change_notebook(tmp_path):
     rand = {f["text"].split("rand=")[1] for f in d3["frames"]}
     assert len(rand) == 1 and d3["frames"][1]["text"] == d3["first_text"], "ГСЧ не восстановлен"
     assert next(f for f in d3["frames"] if f["default"])["text"] == d3["first_text"]
+
+
+# ---------------------------------------------------------------- ENV-21b: ENV-95 (= ENV-88 бэклога)
+
+ENV = ROOT / "env"
+COLOR_LITERAL = re.compile(r"#(?:fff(?:fff)?|000(?:000)?)(?![\da-f])|(?:white|black)(?![-a-z0-9])")
+
+
+def _text(*parts):
+    return ROOT.joinpath(*parts).read_text(encoding="utf-8")
+
+
+def _fn_body(src, signature):
+    """Текст функции от строки-заголовка до парной закрывающей скобки (скобки в строках не считаются)."""
+    at = src.find(signature)
+    assert at >= 0, signature
+    i = src.index("{", at)
+    depth, quote = 0, None
+    while i < len(src):
+        ch = src[i]
+        if quote:
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+        elif ch in "'\"`":
+            quote = ch
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return src[at:i + 1]
+        i += 1
+    raise AssertionError(f"нет парной скобки: {signature}")
+
+
+def _import_graph(entry):
+    """Транзитивное замыкание статических импортов модуля (пути относительно env/)."""
+    seen, stack = set(), [entry]
+    while stack:
+        rel = stack.pop()
+        if rel in seen:
+            continue
+        seen.add(rel)
+        src = _text("env", rel)
+        for m in re.finditer(r"(?:import\s+[^;]*?\sfrom\s*|import\s*\(\s*)'(\.{1,2}/[^']+)'", src):
+            stack.append(posixpath.normpath(posixpath.join(posixpath.dirname(rel), m.group(1))))
+    return seen
+
+
+def test_env95_slider_replaces_stubs_and_never_touches_kernel():
+    """ENV-95 (= ENV-88 бэклога): карточка кадров раньше заглушек; её код и импорт-граф без ядра;
+    запуск — только ▶ и ?autorun=1; смена темы — кадр по умолчанию; слайдер — нативный range."""
+    r = _text("env", "js", "render.js")
+    rd = _text("env", "js", "read.js")
+    css = _text("env", "css", "app.css")
+
+    # Карточка предрасчитанного интерактива — раньше заглушек ENV-13/14 и вместо сохранённых выводов;
+    # после ▶ (runState done/error/running выше) — живые выводы, как раньше.
+    outputs = _fn_body(r, "function outputsFor(cell, opts)")
+    pre = outputs.index("if (precomputedInteract(cell)) return cellOut(precalcBox(cell), cell.i);")
+    assert pre < outputs.index("if (isInteractive(cell) && !(cell.outputs && cell.outputs.length)) return cellOut(interactiveCard(cell, opts), cell.i);")
+    assert pre < outputs.index("return outputsDiv(cell, Object.assign({}, opts, { cellIndex: cell.i }));")
+    assert outputs.index("st.status === 'done' || st.status === 'error'") < pre
+    assert outputs.index("st.status === 'running'") < pre
+    assert "if (isInteractive(cell) || cell.interact) {" in _fn_body(r, "function renderCode(el, cell, opts)")
+
+    # Запись с кадрами — только `ok` с сеткой и кадрами 1:1 и именованной осью; иначе карточки нет.
+    pred = _fn_body(r, "export function precomputedInteract(cell)")
+    for token in ("it.status !== 'ok'", "it.frames.length !== it.grid.length", "!it.grid.length", "!it.axis.name", "return null"):
+        assert token in pred, token
+
+    section = r[r.index("// ---- ENV-21b: предрасчитанные кадры"):r.index("function solutionDetails(")]
+    # Код слайдера не знает о ядре: только статика бандла (кадры, txt/html/plotly кадра и его соседей).
+    for bad in ("WebSocket", "/api/", "server.json", "kernel", "executeWithLimit", "interactiveCard(", "widget-stub"):
+        assert bad not in section, bad
+    for token in ("frameText(fr.html)", "frameText(fr.plotly)", "frameText(fr.txt)"):
+        assert token in section, token
+    # Модуль слайдера не тянет ядро даже транзитивно: render.js импортирует только тему и палитру plotly,
+    # в его графе нет kernel.js/widgets.js и ни один модуль графа не упоминает server.json/WebSocket//api/.
+    # (клиент ядра в графе read.html есть — ради ▶ и ?autorun=1 по ENV-98/20; server.json читает только
+    # serverFor() на этом пути, main() его не трогает — проверяет test_env98.)
+    assert sorted(re.findall(r"from '(\./[^']+)'", r)) == ["./plotly-theme.js", "./theme.js"]
+    slider_graph = _import_graph("js/render.js")
+    assert {"js/render.js", "js/theme.js", "js/plotly-theme.js"} <= slider_graph
+    assert not slider_graph & {"js/kernel.js", "js/widgets.js"}
+    graph = _import_graph("js/read.js")
+    assert slider_graph | {"js/kernel.js", "js/widgets.js"} <= graph
+    for rel in slider_graph:
+        src = _text("env", rel)
+        for bad in ("WebSocket", "/api/", "server.json", "XMLHttpRequest", "fetch("):
+            assert bad not in src or (rel == "js/render.js" and bad == "fetch("), (rel, bad)
+    assert rd.count("fetch('server.json')") == 1 and "fetch('server.json')" in _fn_body(rd, "async function serverFor()")
+
+    # Нативный range по индексам сетки: min 0, max n-1, step 1; событие `input` — без дебаунса;
+    # <output> связан с ползунком; aria-label = «параметр = значение»; прочие параметры — одна строка
+    # «зафиксировано при сборке: a = 1.0 · b = 1000» (подпись — repr как в repr виджета, из build.py).
+    box = _fn_body(r, "function precalcBox(cell, it)")
+    ctl = _fn_body(r, "function axisControl(box, it, cell, k0)")
+    for token in ("box.className = 'outputs precalc';", "box.setAttribute('data-precalc', it.axis.name);",
+                  "renderFrameMedia(media, fr0);", "document.createElement('output')", "value.htmlFor = input.id;",
+                  "fixed.textContent = 'зафиксировано при сборке: '",
+                  "it.fixed.map((p) => p.name + ' = ' + (p.label || fmtValue(p.value))).join(' · ');"):
+        assert token in box, token
+    for token in ("input.type = 'range';", "input.min = '0';", "input.max = String(it.grid.length - 1);",
+                  "input.step = '1';", "input.addEventListener('input', () => set(parseInt(input.value, 10)));",
+                  "input.type = 'checkbox';", "input.className = 'precalc-select';"):
+        assert token in ctl, token
+    assert "setTimeout" not in ctl and "debounce" not in section
+    upd = _fn_body(r, "function updateControl(box, it, k)")
+    assert "box.input.setAttribute('aria-label', it.axis.name + ' = ' + g.label);" in upd
+    assert "box.value.textContent = g.label;" in upd
+    # Подстановка кадра мгновенная: у единственной пары <img> меняется только src; соседи k±1 предзагружены.
+    show = _fn_body(r, "function showFrame(box, it, k)")
+    for token in ("imgs[2 * j].src = p.light;", "imgs[2 * j + 1].src = p.dark;", "preloadFrame(it, k - 1);", "preloadFrame(it, k + 1);"):
+        assert token in show, token
+    assert "const img = new Image();" in _fn_body(r, "function preloadFrame(it, k)")
+    # Тема — та же пара <img>, что у фигур ENV-09 (светлая/тёмная выбирается CSS темы).
+    media = _fn_body(r, "function renderFrameMedia(el, fr)")
+    assert "renderFigurePair(el, p);" in media and "renderHtml(el, html)" in media and "renderPlotly(el, spec, false)" in media
+
+    # Пометки: «предрасчитан при сборке (N значений)» / «не предрасчитан (причина)»; где есть ▶ — подсказка
+    # о живом расчёте; прежние тексты ENV-13/14 на месте.
+    mark = _fn_body(r, "function interactiveMark(cell, opts)")
+    for token in ("'Интерактив · предрасчитан при сборке ('", "'Интерактив не предрасчитан ('", "'; ▶ — живой расчёт'",
+                  "'Интерактив · нажмите ▶, чтобы получить виджет'", "if (!isInteractive(cell) && !it) return null;",
+                  "pre.grid.length + ' ' + pluralRu(pre.grid.length, ['значение', 'значения', 'значений']) + ')'",
+                  "'Интерактив не предрасчитан (' + it.reason + (why ? '): ' + why : ')') + run"):
+        assert token in mark, token
+
+    # Чтение: ячейки с кадрами никто не запускает — исполнение только по ▶ (догон + нажатая) и ?autorun=1;
+    # смена темы перерисовывает урок (кадр по умолчанию, положение ползунка не хранится).
+    assert "precalc" not in rd and ".interact" not in rd and "interact_more" not in rd
+    assert re.findall(r"requestRun\((?:[^()]|\([^()]*\))*\)", rd) == [
+        "requestRun(indices, auto)", "requestRun(pending, false)", "requestRun(autoIndices(), true)"]
+    assert "subscribe(() => { const y = window.scrollY; renderAll(); window.scrollTo(0, y); });" in rd
+
+    # Слайдер в обеих темах из палитры (без системного серого): дорожка var(--border), заполнение и ползунок
+    # var(--accent); без цветовых литералов и без filter (ENV-38, ENV-89).
+    block = css[css.index("/* ---- ENV-21b:"):]
+    for token in (".outputs.precalc {", ".precalc-control {", ".precalc-range {", ".precalc-range::-webkit-slider-thumb {",
+                  ".precalc-range::-moz-range-thumb {", "background: var(--accent);", "var(--precalc-fill, 0%)"):
+        assert token in block, token
+    assert not COLOR_LITERAL.search(block) and "filter" not in block.lower()
+    assert "pre.precalc-text[hidden] { display: none; }" in block
+
+
+def test_env95_bundle_carries_precomputed_frames(built_site):
+    """ENV-95 (= ENV-88 бэклога): в бандле у ячеек l06 `interact.status == "ok"`, кадров столько же,
+    сколько значений сетки, пара light/dark и эталон лежат в figures/l06/interact/ с sha256 манифеста."""
+    env_dir = built_site.out / "env"
+    assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
+
+    data = json.loads((env_dir / "data" / f"{SLUG}.json").read_text(encoding="utf-8"))
+    by_id = {c["id"]: c for c in data["cells"]}
+    manifest = json.loads((FIG / SLUG / "manifest.json").read_text(encoding="utf-8"))
+    entries = [e for e in manifest["interact"] if e.get("status") == "ok" and e.get("cell")]
+    assert len(entries) >= 2
+    referenced = set()
+    for e in entries:
+        c = by_id[e["cell"]]
+        it = c["interact"]
+        assert it["status"] == "ok" and c["type"] == "code"
+        assert c["interactive"] is False            # запись кадров не подменяет ENV-89 (виджет не сохранён)
+        assert len(it["frames"]) == len(it["grid"]) == len(e["grid"])
+        assert [f["index"] for f in it["frames"]] == [g["index"] for g in it["grid"]]
+        assert it["axis"]["name"] == e["axis"]["name"] and it["axis"]["default_index"] == e["axis"]["default_index"]
+        assert [p["label"] for p in it["fixed"]] == [repr(p["value"]) for p in e["fixed"]]   # «3.0», не «3»
+        assert it["ref"]["light"].startswith(f"figures/{SLUG}/interact/") and it["ref"]["dark"].startswith(f"figures/{SLUG}/interact/")
+        for fr, src in zip(it["frames"], e["frames"]):
+            for side in ("light", "dark"):
+                rel = fr["files"][side]
+                assert rel == f"figures/{SLUG}/" + src["files"][side]
+                assert (env_dir / rel).is_file(), rel
+                assert _sha256(env_dir / rel) == src["sha256"][side] == fr["sha256"][side], rel
+                referenced.add(rel)
+        for side in ("light", "dark"):
+            rel = it["ref"][side]
+            assert (env_dir / rel).is_file() and _sha256(env_dir / rel) == it["ref"]["sha256"][side], rel
+            referenced.add(rel)
+    for cid in ("gen043", "gen056"):
+        assert by_id[cid]["interact"]["status"] == "ok", cid
+    # остальные занятия — как раньше (без записей interact), пока фигуры не пересобраны с кадрами
+    for entry in json.loads((env_dir / "manifest.json").read_text(encoding="utf-8"))["lessons"]:
+        lesson = json.loads((env_dir / "data" / f'{entry["slug"]}.json').read_text(encoding="utf-8"))
+        hits = [c for c in lesson["cells"] if c.get("interact")]
+        src = FIG / entry["slug"] / "manifest.json"
+        expect = {e["cell"] for e in (json.loads(src.read_text(encoding="utf-8")).get("interact") or []) if e.get("cell")}
+        assert {c["id"] for c in hits} == expect, entry["slug"]
+        for c in hits:
+            assert c["interact"]["status"] in ("ok", "static")
+    # в данных не осталось «сырых» путей манифеста (относительно figures/<slug>/) — только от корня бандла
+    text = (env_dir / "data" / f"{SLUG}.json").read_text(encoding="utf-8")
+    assert '"interact/' not in text
+    # в бандле ровно файлы, на которые ссылается манифест
+    bundled = {str(p.relative_to(env_dir)).replace("\\", "/") for p in (env_dir / "figures" / SLUG / "interact").iterdir()}
+    assert bundled == {f"figures/{SLUG}/{rel}" for rel in _manifest_interact_files(manifest)}
+
+
+def _manifest_interact_files(manifest):
+    out = set()
+    for e in manifest.get("interact") or []:
+        for fr in e.get("frames") or []:
+            files = fr.get("files") or []
+            for pair in (files if isinstance(files, list) else [files]):
+                for side in ("light", "dark"):
+                    if pair.get(side):
+                        out.add(pair[side])
+            for key in ("txt", "html", "plotly"):
+                if fr.get(key):
+                    out.add(fr[key])
+        ref = e.get("ref") or {}
+        for r in [ref] + list(ref.get("more") or []):
+            for side in ("light", "dark"):
+                if r.get(side):
+                    out.add(r[side])
+    return out
+
+
+def _mini_interact_figures(root, slug="l06"):
+    """Минимальный `figures/<slug>/` с одним ok-вызовом (кадр-пара + эталон) — как после figures/build.py."""
+    d = root / slug / "interact"
+    d.mkdir(parents=True)
+    files = {}
+    for name, body in (("c1__mu__0-light.svg", b"<svg/>"), ("c1__mu__0-dark.svg", b"<svg/>"),
+                       ("c1__mu__ref-light.svg", b"<svg/>"), ("c1__mu__ref-dark.svg", b"<svg/>")):
+        (d / name).write_bytes(body)
+        files[name] = hashlib.sha256(body).hexdigest()
+    entry = {
+        "cell": "c1", "call": 1, "status": "ok",
+        "axis": {"name": "mu", "type": "FloatSlider", "default": 0.0, "default_index": 0, "min": 0.0, "max": 0.0, "step": 1.0},
+        "grid": [{"index": 0, "value": 0.0, "label": "0.0"}],
+        "fixed": [{"name": "sigma", "type": "FloatSlider", "value": 3.0}, {"name": "n", "type": "IntSlider", "value": 1000}],
+        "frames": [{"index": 0, "value": 0.0, "default": True, "kind": "svg", "text": "",
+                    "files": {"light": "interact/c1__mu__0-light.svg", "dark": "interact/c1__mu__0-dark.svg"},
+                    "sha256": {"light": files["c1__mu__0-light.svg"], "dark": files["c1__mu__0-dark.svg"]}}],
+        "ref": {"light": "interact/c1__mu__ref-light.svg", "dark": "interact/c1__mu__ref-dark.svg",
+                "sha256": {"light": files["c1__mu__ref-light.svg"], "dark": files["c1__mu__ref-dark.svg"]}},
+        "first_text": "", "default_matches_ref": True,
+    }
+    (root / slug / "manifest.json").write_text(json.dumps({"interact": [entry]}), encoding="utf-8")
+    return entry
+
+
+def test_env95_build_copies_frames_and_fails_on_missing_or_changed_frame(tmp_path):
+    """ENV-95: pass-through манифеста — пути от корня бандла, файлы скопированы; нет кадра или иной sha256 —
+    BuildError (детекторы); без манифеста/ключа данные не меняются (None); `static` сжимается до причины."""
+    env = _load("env_build_env21b", ROOT / "env" / "build.py")
+    lesson = SimpleNamespace(id="1.06", slug="l06", number=6)
+
+    fig = tmp_path / "figures"
+    assert env._load_interact(lesson, tmp_path / "env", figures_root=fig) is None     # нет манифеста
+    (fig / "l06").mkdir(parents=True)
+    (fig / "l06" / "manifest.json").write_text("{}", encoding="utf-8")
+    assert env._load_interact(lesson, tmp_path / "env", figures_root=fig) is None     # нет ключа interact
+    assert not (tmp_path / "env").exists()
+
+    entry = _mini_interact_figures(fig)
+    out = tmp_path / "bundle"
+    got = env._load_interact(lesson, out, figures_root=fig)
+    it = got["c1"][0]
+    assert it["status"] == "ok" and it["axis"]["name"] == "mu"
+    assert it["frames"][0]["files"] == {"light": "figures/l06/interact/c1__mu__0-light.svg", "dark": "figures/l06/interact/c1__mu__0-dark.svg"}
+    assert it["ref"]["light"] == "figures/l06/interact/c1__mu__ref-light.svg"
+    assert it["fixed"] == [{"name": "sigma", "type": "FloatSlider", "value": 3.0, "label": "3.0"},
+                           {"name": "n", "type": "IntSlider", "value": 1000, "label": "1000"}]
+    for name in ("c1__mu__0-light.svg", "c1__mu__0-dark.svg", "c1__mu__ref-light.svg", "c1__mu__ref-dark.svg"):
+        assert (out / "figures" / "l06" / "interact" / name).is_file(), name
+
+    # `static` — только причина (и расшифровка), без кадров и сетки; запись без ячейки пропускается.
+    manifest = json.loads((fig / "l06" / "manifest.json").read_text(encoding="utf-8"))
+    manifest["interact"] += [
+        {"cell": "c2", "call": 1, "status": "static", "reason": "manual", "detail": "кнопка"},
+        {"cell": None, "call": 1, "status": "static", "reason": "not_executed", "detail": "псевдоним"}]
+    (fig / "l06" / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    got = env._load_interact(lesson, tmp_path / "bundle2", figures_root=fig)
+    assert sorted(got) == ["c1", "c2"]
+    assert got["c2"] == [{"cell": "c2", "call": 1, "status": "static", "reason": "manual", "detail": "кнопка"}]
+    manifest["interact"][1]["status"] = "broken"
+    (fig / "l06" / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(env.BuildError, match="статусом 'broken'"):
+        env._load_interact(lesson, tmp_path / "bundle3", figures_root=fig)
+    manifest["interact"].pop(1)
+    (fig / "l06" / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    # Детекторы: испорченный байт кадра → расхождение sha256; убранный файл → «нет файла кадра».
+    frame = fig / "l06" / "interact" / "c1__mu__0-dark.svg"
+    frame.write_bytes(b"<svg>changed</svg>")
+    with pytest.raises(env.BuildError, match="sha256 кадра .* расходится"):
+        env._load_interact(lesson, tmp_path / "bundle4", figures_root=fig)
+    frame.unlink()
+    with pytest.raises(env.BuildError, match="нет файла кадра interact/c1__mu__0-dark.svg"):
+        env._load_interact(lesson, tmp_path / "bundle5", figures_root=fig)
+    assert entry["frames"][0]["default"] is True

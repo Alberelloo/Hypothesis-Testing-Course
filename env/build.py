@@ -585,6 +585,101 @@ def _load_figures(lesson, nb, env_dst):
     return figures
 
 
+# --- ENV-21b: предрасчитанные кадры interact (`interact` манифеста фигур) ---
+
+INTERACT_STATUSES = ('ok', 'static')
+
+
+def _interact_files(entry):
+    """[(путь относительно figures/<slug>/, ожидаемый sha256)] всех файлов записи `interact` манифеста:
+    кадры (пара тем — одна или список для мульти-фигуры; txt/html/plotly), эталон `ref` и `ref.more`."""
+    out = []
+
+    def pairs(files, shas):
+        if isinstance(files, list):
+            return list(zip(files, shas if isinstance(shas, list) else []))
+        return [(files, shas)]
+
+    for fr in entry.get('frames') or []:
+        if fr.get('files'):
+            for files, shas in pairs(fr['files'], fr.get('sha256')):
+                for side in ('light', 'dark'):
+                    if files.get(side):
+                        out.append((files[side], (shas or {}).get(side)))
+        for key in ('txt', 'html', 'plotly'):
+            if fr.get(key):
+                out.append((fr[key], (fr.get('sha256') or {}).get(key)))
+    ref = entry.get('ref')
+    if ref:
+        for r in [ref] + list(ref.get('more') or []):
+            for side in ('light', 'dark'):
+                if r.get(side):
+                    out.append((r[side], (r.get('sha256') or {}).get(side)))
+    return out
+
+
+def _bundle_paths(node, base):
+    """Копия записи с путями `interact/<имя>` → `figures/<slug>/interact/<имя>` (от корня бандла env)."""
+    if isinstance(node, dict):
+        return {k: _bundle_paths(v, base) for k, v in node.items()}
+    if isinstance(node, list):
+        return [_bundle_paths(v, base) for v in node]
+    if isinstance(node, str) and node.startswith('interact/'):
+        return base + node
+    return node
+
+
+def _load_interact(lesson, env_dst, figures_root=None):
+    """ENV-21b: ключ `interact` манифеста фигур → {cell_id: [записи по вызовам]} для `cell.interact`.
+
+    Нет манифеста или ключа — None (данные занятия не меняются). Файлы кадров копируются в
+    `figures/<slug>/interact/` бандла, sha256 каждого сверяется с манифестом (нет файла или расхождение —
+    BuildError, как у фигур). Запись `ok` идёт в данных с путями от корня бандла; `static` сжимается до
+    `{cell, call, status, reason[, detail]}`. `cell.interactive` не трогается. `figures_root` — каталог
+    `figures/` (по умолчанию в репозитории; тесты подставляют копию с испорченным кадром).
+    """
+    root = Path(__file__).resolve().parent.parent
+    fig_root = Path(figures_root) if figures_root else root / 'figures'
+    manifest_path = fig_root / lesson.slug / 'manifest.json'
+    if not manifest_path.is_file():
+        return None
+    entries = json.loads(manifest_path.read_text(encoding='utf-8')).get('interact')
+    if not entries:
+        return None
+    base = f'figures/{lesson.slug}/'
+    dst_dir = env_dst / 'figures' / lesson.slug
+    by_cell = {}
+    for e in entries:
+        cell, status = e.get('cell'), e.get('status')
+        if status not in INTERACT_STATUSES:
+            raise BuildError(f'запись interact со статусом {status!r} в figures/{lesson.slug}/manifest.json',
+                             lesson=lesson.id)
+        if not cell:
+            continue  # вызов вне ячейки-кандидата (псевдоним импорта, служебная ошибка) — нечего показывать
+        if status != 'ok':
+            item = {'cell': cell, 'call': e.get('call'), 'status': 'static', 'reason': e.get('reason') or 'error'}
+            if e.get('detail'):
+                item['detail'] = e['detail']
+        else:
+            for rel, sha in _interact_files(e):
+                src = manifest_path.parent / rel
+                if not src.is_file():
+                    raise BuildError(f'нет файла кадра {rel}', lesson=lesson.id, cell=cell)
+                if not sha or _sha256(src) != sha:
+                    raise BuildError(
+                        f'sha256 кадра {rel} расходится с figures/{lesson.slug}/manifest.json; '
+                        f'пересоберите фигуры: python figures/build.py --lesson {lesson.number} --force',
+                        lesson=lesson.id, cell=cell)
+                target = dst_dir / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, target)
+            item = _bundle_paths(e, base)
+            for p in item.get('fixed') or []:  # подпись «зафиксировано при сборке» — repr как в repr виджета
+                p['label'] = repr(p.get('value'))                             # (JSON-число 3.0 в JS теряет «.0»)
+        by_cell.setdefault(cell, []).append((e.get('call') or 0, item))
+    return {cell: [it[1] for it in sorted(items, key=lambda it: it[0])] for cell, items in by_cell.items()}
+
+
 # --- ENV-07: главная страница, чистка паспорта, пустые титулы ---
 
 PASSPORT_TIME = re.compile(r'\*\*Время:\*\*\s*([\d.]+)\s*ч')
@@ -740,6 +835,16 @@ def _build_lesson(lesson, nb, env_dst, block_id=None):
         for c in data['cells']:
             if c.get('id') in figures:
                 c['figures'] = figures[c['id']]
+    # ENV-21b: предрасчитанные кадры interact — записи манифеста фигур с путями от корня бандла; без
+    # манифеста/ключа `interact` данные не меняются (занятие показывается как раньше, ENV-13/14).
+    interact = _load_interact(lesson, env_dst)
+    if interact:
+        for c in data['cells']:
+            items = interact.get(c.get('id'))
+            if items and c.get('type') == 'code':
+                c['interact'] = items[0]
+                if len(items) > 1:
+                    c['interact_more'] = items[1:]   # несколько interact() в ячейке — рендерится первый вызов
     readme_text = lesson.readme.read_text(encoding='utf-8').replace('\r\n', '\n') if lesson.readme.exists() else ''
     hours = _lesson_hours(readme_text)
     if hours is not None:
