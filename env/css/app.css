@@ -160,6 +160,49 @@ figure.figure-svg {
   :root:not([data-theme="light"]):not([data-theme="dark"]) .figure-svg-dark { display: block; }
 }
 
+/* ENV-13: медиа из markdown-ячеек. Пара light/dark — файлы `<stem>-light.<ext>`/`<stem>-dark.<ext>` рядом
+   с картинкой; видимый вариант выбирает тема (как у SVG-пар), без CSS-фильтров. Фон прозрачный: каждая
+   версия несёт свой (светлая — белый, тёмная — --bg тёмной темы). */
+figure.figure-media {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.6rem;
+  box-shadow: var(--shadow);
+  margin: 0.6em 0;
+}
+figure.figure-media img { display: block; max-width: 100%; height: auto; }
+figure.figure-media .figure-media-dark { display: none; }
+:root[data-theme="dark"] figure.figure-media .figure-media-light { display: none; }
+:root[data-theme="dark"] figure.figure-media .figure-media-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) figure.figure-media .figure-media-light { display: none; }
+  :root:not([data-theme="light"]):not([data-theme="dark"]) figure.figure-media .figure-media-dark { display: block; }
+}
+
+/* ENV-13: ячейка с виджетом (в выводах widget-view) — до запуска на месте виджета заглушка-плашка;
+   ячейка помечена, в пометке сказано, как получить виджет (▶ — в окне ведущего). */
+.cell-interactive { border-left: 3px solid var(--accent); padding-left: 0.75rem; }
+.interactive-mark {
+  display: inline-block;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.15rem 0.6rem;
+  margin: 0.35rem 0;
+  color: var(--muted);
+  background: var(--bg-soft);
+  font-size: 0.85em;
+}
+div.output.widget-stub {
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  padding: 0.75em 1em;
+  margin: 0.4em 0;
+  color: var(--muted);
+  background: var(--bg-soft);
+  text-align: center;
+}
+
 /* ENV-06 D.3: тема токенов highlight.js через --tok-*. */
 .hljs-comment { color: var(--tok-comment); font-style: italic; }
 .hljs-keyword { color: var(--tok-keyword); font-weight: 600; }

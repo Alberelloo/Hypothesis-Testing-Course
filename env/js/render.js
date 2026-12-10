@@ -258,10 +258,80 @@ function highlightFences(root) {
   }
 }
 
-export function renderMarkdown(el, text) {
+// ENV-13: медиа и ссылки markdown-ячеек. Страницы лежат в корне бандла, а файлы занятия — в копии
+// `notebooks/<slug>/` (ENV-01 §A), поэтому относительный путь получал базу `asset_base` и был битым.
+// `media.base` — база (data.asset_base) для `src`/`poster` без пары; `media.pairs` — {ссылка: {light, dark}}:
+// рядом с файлом лежат `<stem>-light<ext>`/`<stem>-dark<ext>` — показываем пару, видимость переключает тема
+// (CSS, без фильтров); `media.links` — {ссылка: путь в бандле} для `href` на файлы копии занятия.
+// Пути в `pairs` и `links` сборка уже записала от корня бандла — базу к ним не добавляем.
+function isRelativeRef(ref) {
+  return !!ref && !/^[A-Za-z][A-Za-z0-9+.-]*:/.test(ref) && ref.charAt(0) !== '/' && ref.charAt(0) !== '#';
+}
+
+function decodeRef(ref) {
+  try { return decodeURIComponent(ref); } catch (e) { return ref; }
+}
+
+// Карточка на место картинки: картинка одна в абзаце (`![…](x)` отдельной строкой) — абзац заменяем
+// карточкой; иначе карточка встаёт на место самой картинки.
+function swapCard(img, fig) {
+  const parent = img.parentNode;
+  const sole = !!parent && parent.tagName === 'P' && parent.childNodes.length === 1;
+  (sole ? parent : img).parentNode.replaceChild(fig, sole ? parent : img);
+}
+
+export function resolveMedia(root, media) {
+  media = media || {};
+  const base = media.base || '';
+  const pairs = media.pairs || {};
+  const links = media.links || {};
+  for (const img of Array.from(root.querySelectorAll('img[src]'))) {
+    const src = img.getAttribute('src');
+    if (!isRelativeRef(src)) continue;
+    const pair = pairs[decodeRef(src)];
+    if (pair) {
+      const fig = document.createElement('figure');
+      fig.className = 'figure-media';
+      for (const theme of ['light', 'dark']) {
+        const v = document.createElement('img');
+        v.className = 'figure-media-' + theme;
+        if (theme === 'light') { v.alt = img.alt; } else { v.alt = ''; v.setAttribute('aria-hidden', 'true'); }
+        v.src = pair[theme];
+        fig.appendChild(v);
+      }
+      swapCard(img, fig);
+      continue;
+    }
+    img.setAttribute('src', base + src);
+    // Растровая картинка без пары тем — карточка как у PNG-выводов (ENV-06 G.3).
+    const parent = img.parentNode;
+    if (parent && parent.tagName === 'P' && parent.childNodes.length === 1) {
+      const fig = document.createElement('figure');
+      fig.className = 'figure';
+      parent.replaceChild(fig, img);
+      fig.appendChild(img);
+    }
+  }
+  for (const el of Array.from(root.querySelectorAll('[poster]'))) {
+    const poster = el.getAttribute('poster');
+    if (isRelativeRef(poster)) el.setAttribute('poster', base + poster);
+  }
+  for (const el of Array.from(root.querySelectorAll('a[href]'))) {
+    const href = el.getAttribute('href') || '';
+    const to = links[decodeRef(href.split('#')[0])];   // якорь после `#` сохраняется
+    if (to) el.setAttribute('href', to + (href.indexOf('#') >= 0 ? href.slice(href.indexOf('#')) : ''));
+  }
+}
+
+export function renderMarkdown(el, text, media) {
+  // HTML разбираем в <template>: его содержимое инертно, и браузер не начинает качать картинки
+  // по старым относительным `src` до того, как resolveMedia их подменит (ENV-13).
+  const tpl = document.createElement('template');
+  tpl.innerHTML = md().render(text || '');
+  resolveMedia(tpl.content, media);
   const node = document.createElement('div');
   node.className = 'markdown';
-  node.innerHTML = md().render(text || '');
+  node.appendChild(tpl.content);
   renderMathInElement(node);
   highlightFences(node);
   el.appendChild(node);
@@ -398,7 +468,7 @@ function renderRich(el, data, suppressText, opts) {
       opts.displayWidget(view.model_id, d, opts.cellIndex);
     } else {
       const d = document.createElement('div');
-      d.className = 'output widget-view';
+      d.className = 'output widget-view widget-stub';
       d.textContent = 'Виджет доступен при исполнении';
       el.appendChild(d);
     }
@@ -589,9 +659,23 @@ function renderGroupBlock(el, data, cells, opts) {
   for (const idx of cells) {
     const c = data.cells[idx];
     groupDiv.appendChild(codePre(c, opts));
+    const mark = interactiveMark(c, opts);  // ENV-13: виджет внутри группы помечаем так же.
+    if (mark) groupDiv.appendChild(mark);
     groupDiv.appendChild(outputsFor(c, opts));
   }
   el.appendChild(groupDiv);
+}
+
+// ENV-13: маркер интерактива — в выводах ячейки есть виджет (widget-view), до запуска на его месте заглушка.
+// Помечаем ячейку и подсказываем, как получить виджет: ▶ есть только в окне ведущего (runControls).
+function interactiveMark(cell, opts) {
+  if (!cell.interactive) return null;
+  const mark = document.createElement('div');
+  mark.className = 'interactive-mark';
+  mark.textContent = (opts || {}).runControls
+    ? 'Интерактив · нажмите ▶, чтобы получить виджет'
+    : 'Интерактив · виджет появится, когда ведущий запустит код (▶)';
+  return mark;
 }
 
 function solutionDetails(cellIndex, reveal, onToggle) {
@@ -618,7 +702,7 @@ function appendSolutionCell(det, cell, opts) {
     }
     const box = document.createElement('div');
     box.className = 'markdown';
-    renderMarkdown(box, src);
+    renderMarkdown(box, src, mediaContext(cell, opts));
     det.appendChild(box);
   }
 }
@@ -722,6 +806,12 @@ function outputsFor(cell, opts) {
 
 function renderCode(el, cell, opts) {
   opts = opts || {};
+  if (cell.interactive) {
+    // ENV-13: в выводах есть виджет (widget-view) — до запуска на его месте заглушка; помечаем ячейку
+    // и подсказываем, как получить виджет.
+    el.classList.add('cell-interactive');
+    el.appendChild(interactiveMark(cell, opts));
+  }
   const code = codePre(cell, opts);
   const outputs = outputsFor(cell, opts);
   if (opts.runControls) el.appendChild(runToolbar(cell, opts));
@@ -769,6 +859,12 @@ function renderCode(el, cell, opts) {
   el.appendChild(outputs);
 }
 
+// Контекст медиа markdown-ячейки (ENV-13): база путей + пары тем и ссылки этой ячейки.
+function mediaContext(cell, opts) {
+  opts = opts || {};
+  return { base: opts.mediaBase || '', pairs: cell.media || null, links: cell.links || null };
+}
+
 export function renderCell(el, cell, opts) {
   opts = opts || {};
   if (cell.solution) {
@@ -787,7 +883,7 @@ export function renderCell(el, cell, opts) {
       src = stripLeadingHeading(cell.source);
       if (!src.trim()) return; // ячейка — только заголовок, уже показанный как slide.title.
     }
-    renderMarkdown(box, src);
+    renderMarkdown(box, src, mediaContext(cell, opts));
     attachDetailsReveal(box, cell.i, opts.reveal, opts.onToggle);
   } else if (cell.type === 'code') {
     renderCode(box, cell, opts);
@@ -817,6 +913,7 @@ export function renderCellList(container, data, indices, opts) {
     runControls: opts.runControls, editable: opts.editable,
     edits: opts.edits, onEdit: opts.onEdit,
     displayWidget: opts.displayWidget, live: opts.live,
+    mediaBase: data.asset_base,
   };
   let pos = 0;
   while (pos < indices.length) {
@@ -861,6 +958,8 @@ export function renderCellList(container, data, indices, opts) {
 export function renderSlideCells(container, data, slide, fragment, reveal, onToggle, extra) {
   container.textContent = '';
   if (!slide) return;
+  // ENV-13: на слайде есть ячейка с виджетом — класс для пометки в оглавлении/стилях.
+  container.classList.toggle('slide-interactive', !!slide.interactive);
   const title = document.createElement('div');
   title.className = 'slide-title';
   renderMarkdownInline(title, slide.title || '');

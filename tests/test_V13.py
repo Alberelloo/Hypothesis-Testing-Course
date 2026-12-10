@@ -30,8 +30,10 @@ SCRIPT = f"{FIG_DIR}/make_figures.py"
 GIF = f"{FIG_DIR}/l10_recursion.gif"
 PNGS = [f"{FIG_DIR}/{n}" for n in ("l10_init.png", "l10_trunc.png", "l10_conv.png")]
 # белый список файлов коммитов «V13:» (specs/V13.md, «Границы»)
-WHITELIST = [SCRIPT, GIF, "tests/test_V13.py", "tests/README.md", "specs/V13.md",
-             "reports/*V13*", "docs/PROGRESS.md", "IMPROVEMENT-BACKLOG.md"]
+# ENV-13: в assets добавилась пара тем того же GIF (`-light` байт-в-байт равен l10_recursion.gif,
+# `-dark` — перекраска по ролям); сам GIF и PNG не менялись — это по-прежнему проверяют INV-3/INV-4.
+WHITELIST = [SCRIPT, GIF, f"{FIG_DIR}/l10_recursion-*.gif", "tests/test_V13.py", "tests/README.md",
+             "specs/V13.md", "reports/*V13*", "docs/PROGRESS.md", "IMPROVEMENT-BACKLOG.md"]
 
 N_FRAMES = 9
 N_CUTOFF = 5

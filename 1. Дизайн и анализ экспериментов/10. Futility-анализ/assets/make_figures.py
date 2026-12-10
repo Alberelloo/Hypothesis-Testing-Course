@@ -249,7 +249,35 @@ def fig_recursion_gif(grid, looks, out):
     cum_a = np.cumsum([L["d_alpha"] for L in looks])
     cum_b = np.cumsum([L["d_beta"] for L in looks])
     K = len(looks)
-    frames = []
+
+    # Две темы для «Лектория» (ENV-13): light — прежний кадр (белый холст, цвета по умолчанию),
+    # dark — палитра тёмной темы env/css/app.css (data-theme="dark"): --bg, --text, --muted, --border.
+    # GIF хранит только 1-битную прозрачность, поэтому холст непрозрачный: тёмная версия — на фоне --bg.
+    # Цвета данных (C_EFF, C_FUT, C_CONT, линия плотности) общие; перекрашиваются только роли
+    # «текст / рамка / подложка подписи» — после отрисовки кадра, как в figures/restyle.py.
+    DARK = dict(bg="#111418", text="#e8eaed", muted="#9aa3af", border="#2b313a")
+    TEXT_ROLES = {"#333333": "text", "black": "text", "#666666": "muted"}  # цвет светлой версии → роль
+
+    def restyle(fig, ax, th):
+        """Тёмная тема: фон, заголовок и подписи осей → --text, метки делений → --muted, рамка → --border."""
+        fig.patch.set_facecolor(th["bg"])
+        ax.set_facecolor(th["bg"])
+        ax.title.set_color(th["text"])
+        ax.xaxis.label.set_color(th["text"])
+        ax.yaxis.label.set_color(th["text"])
+        ax.tick_params(colors=th["muted"])
+        for s in ax.spines.values():
+            s.set_color(th["border"])
+        for t in ax.texts:
+            role = TEXT_ROLES.get(t.get_color())
+            if role:
+                t.set_color(th[role])
+            box = t.get_bbox_patch()
+            if box is not None:
+                box.set_facecolor(th["bg"])
+        for line in ax.lines:
+            if line.get_color() == "black":  # вертикаль theta*t
+                line.set_color(th["text"])
 
     def base(title, spent):
         fig, ax = plt.subplots(figsize=(10, 5.6), dpi=108)
@@ -272,57 +300,73 @@ def fig_recursion_gif(grid, looks, out):
         ax.axvline(THETA * t, color="black", ls=":", lw=1)
         ax.text(THETA * t + 0.05, 0.012 * ymax, rf"$\theta t={THETA * t:.2f}$", fontsize=10)
 
-    for i, L in enumerate(looks):
-        k, t, p, eb, fb = L["k"], L["t"], L["p_fut"], L["eb"], L["fb"]
-        m_fut = mass(p, grid, grid <= fb)
-        m_eff = mass(p, grid, grid > eb)
-        m_cont = mass(p, grid, (grid > fb) & (grid <= eb))
-        fig, ax = base(rf"Взгляд {k}  ($t={t:.2f}$): отсекаем хвосты от плотности выживших",
-                       rf"потрачено к этому моменту: $\alpha$={cum_a[i]:.3f} (под $H_0$), $\beta$={cum_b[i]:.3f} (под $H_1$)")
-        ax.plot(grid[sel], p[sel], color="#888888", lw=2.5)
-        ax.fill_between(grid, p, where=(grid > fb) & (grid <= eb), color=C_CONT, alpha=0.25)
-        ax.fill_between(grid, p, where=grid <= fb, color=C_FUT, alpha=0.6)
-        ax.fill_between(grid, p, where=grid > eb, color=C_EFF, alpha=0.55)
-        ax.axvline(fb, color=C_FUT, ls="--", lw=1.8)
-        ax.axvline(eb, color=C_EFF, ls="--", lw=1.8)
-        ax.text(fb - 0.07, 0.80 * ymax, f"futility\n{100 * m_fut:.1f}%", color=C_FUT,
-                ha="right", va="top", fontsize=12, bbox=WHITE)
-        ax.text(eb + 0.07, 0.80 * ymax, f"efficacy\n{100 * m_eff:.1f}% (под $H_1$)", color=C_EFF,
-                ha="left", va="top", fontsize=12, bbox=WHITE)
-        ax.text(fb - 0.07, 0.62 * ymax, rf"$f_{k}\sqrt{{t_{k}}}={fb:.2f}$", color=C_FUT,
-                ha="right", va="top", fontsize=11, bbox=WHITE)
-        ax.text(eb + 0.07, 0.62 * ymax, rf"$e_{k}\sqrt{{t_{k}}}={eb:.2f}$", color=C_EFF,
-                ha="left", va="top", fontsize=11, bbox=WHITE)
-        cont_label = "продолжаем" if k < K else "между границами"
-        ax.text(xlim[0] + 0.15, 0.45 * ymax,
-                f"{cont_label}\n{100 * m_cont:.1f}%\n(было {100 * mass(p, grid):.1f}%)",
-                color="#333333", ha="left", va="top", fontsize=12)
-        theta_line(ax, t)
-        frames.append(grab(fig))
+    def build(style):
+        frames = []
 
-        if i < K - 1:
-            N = looks[i + 1]
-            pn = N["p_fut"]
-            fig, ax = base(rf"Свёртка: выжившие из взгляда {k} переместились к взгляду {k + 1}  "
-                           rf"($t={N['t']:.2f}$)",
-                           rf"потрачено к этому моменту: $\alpha$={cum_a[i]:.3f} (под $H_0$), $\beta$={cum_b[i]:.3f} (под $H_1$)")
-            ax.plot(grid[sel], pn[sel], color="#888888", lw=2.5)
-            ax.fill_between(grid, pn, color=C_CONT, alpha=0.3)
-            ax.axvline(N["fb"], color=C_FUT, ls=":", lw=1.3)
-            ax.axvline(N["eb"], color=C_EFF, ls=":", lw=1.3)
-            ax.text(xlim[0] + 0.15, 0.80 * ymax,
-                    f"новая плотность к взгляду {k + 1}\n(после свёртки),\n"
-                    f"масса {100 * mass(pn, grid):.1f}%",
-                    color="#333333", ha="left", va="top", fontsize=12)
-            ax.text(xlim[0] + 0.15, 0.50 * ymax,
-                    "пунктир — границы\nследующего взгляда", color="#666666",
-                    ha="left", va="top", fontsize=10)
-            theta_line(ax, N["t"])
+        def shot(fig, ax):
+            if style is not None:
+                restyle(fig, ax, style)
             frames.append(grab(fig))
 
-    frames[0].save(out / "l10_recursion.gif", save_all=True, append_images=frames[1:],
-                   duration=1500, loop=0, optimize=True)
-    return frames
+        for i, L in enumerate(looks):
+            k, t, p, eb, fb = L["k"], L["t"], L["p_fut"], L["eb"], L["fb"]
+            m_fut = mass(p, grid, grid <= fb)
+            m_eff = mass(p, grid, grid > eb)
+            m_cont = mass(p, grid, (grid > fb) & (grid <= eb))
+            fig, ax = base(rf"Взгляд {k}  ($t={t:.2f}$): отсекаем хвосты от плотности выживших",
+                           rf"потрачено к этому моменту: $\alpha$={cum_a[i]:.3f} (под $H_0$), $\beta$={cum_b[i]:.3f} (под $H_1$)")
+            ax.plot(grid[sel], p[sel], color="#888888", lw=2.5)
+            ax.fill_between(grid, p, where=(grid > fb) & (grid <= eb), color=C_CONT, alpha=0.25)
+            ax.fill_between(grid, p, where=grid <= fb, color=C_FUT, alpha=0.6)
+            ax.fill_between(grid, p, where=grid > eb, color=C_EFF, alpha=0.55)
+            ax.axvline(fb, color=C_FUT, ls="--", lw=1.8)
+            ax.axvline(eb, color=C_EFF, ls="--", lw=1.8)
+            ax.text(fb - 0.07, 0.80 * ymax, f"futility\n{100 * m_fut:.1f}%", color=C_FUT,
+                    ha="right", va="top", fontsize=12, bbox=WHITE)
+            ax.text(eb + 0.07, 0.80 * ymax, f"efficacy\n{100 * m_eff:.1f}% (под $H_1$)", color=C_EFF,
+                    ha="left", va="top", fontsize=12, bbox=WHITE)
+            ax.text(fb - 0.07, 0.62 * ymax, rf"$f_{k}\sqrt{{t_{k}}}={fb:.2f}$", color=C_FUT,
+                    ha="right", va="top", fontsize=11, bbox=WHITE)
+            ax.text(eb + 0.07, 0.62 * ymax, rf"$e_{k}\sqrt{{t_{k}}}={eb:.2f}$", color=C_EFF,
+                    ha="left", va="top", fontsize=11, bbox=WHITE)
+            cont_label = "продолжаем" if k < K else "между границами"
+            ax.text(xlim[0] + 0.15, 0.45 * ymax,
+                    f"{cont_label}\n{100 * m_cont:.1f}%\n(было {100 * mass(p, grid):.1f}%)",
+                    color="#333333", ha="left", va="top", fontsize=12)
+            theta_line(ax, t)
+            shot(fig, ax)
+
+            if i < K - 1:
+                N = looks[i + 1]
+                pn = N["p_fut"]
+                fig, ax = base(rf"Свёртка: выжившие из взгляда {k} переместились к взгляду {k + 1}  "
+                               rf"($t={N['t']:.2f}$)",
+                               rf"потрачено к этому моменту: $\alpha$={cum_a[i]:.3f} (под $H_0$), $\beta$={cum_b[i]:.3f} (под $H_1$)")
+                ax.plot(grid[sel], pn[sel], color="#888888", lw=2.5)
+                ax.fill_between(grid, pn, color=C_CONT, alpha=0.3)
+                ax.axvline(N["fb"], color=C_FUT, ls=":", lw=1.3)
+                ax.axvline(N["eb"], color=C_EFF, ls=":", lw=1.3)
+                ax.text(xlim[0] + 0.15, 0.80 * ymax,
+                        f"новая плотность к взгляду {k + 1}\n(после свёртки),\n"
+                        f"масса {100 * mass(pn, grid):.1f}%",
+                        color="#333333", ha="left", va="top", fontsize=12)
+                ax.text(xlim[0] + 0.15, 0.50 * ymax,
+                        "пунктир — границы\nследующего взгляда", color="#666666",
+                        ha="left", va="top", fontsize=10)
+                theta_line(ax, N["t"])
+                shot(fig, ax)
+        return frames
+
+    def save(frames, name):
+        frames[0].save(out / name, save_all=True, append_images=frames[1:],
+                       duration=1500, loop=0, optimize=True)
+
+    light = build(None)
+    save(light, "l10_recursion.gif")
+    # Пара тем «Лектория»: светлая — тот же файл под именем пары, тёмная — перекраска по ролям.
+    save(light, "l10_recursion-light.gif")
+    save(build(DARK), "l10_recursion-dark.gif")
+    return light
 
 
 def main():

@@ -27,6 +27,11 @@ IMG_MD = re.compile(r'!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
 IMG_HTML = re.compile(r'<img\b[^>]*\bsrc="([^"]+)"')
 ATX = re.compile(r'^ {0,3}#{1,6}\s+\S')
 
+# ENV-13: обычные ссылки markdown-ячеек (без `!` перед `[`); виджет без исполнения — заглушка в рендере.
+LINK_MD = re.compile(r'(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
+LINK_HTML = re.compile(r'<a\b[^>]*\bhref="([^"]+)"')
+WIDGET_VIEW = 'application/vnd.jupyter.widget-view+json'
+
 # ENV-06 C.1: закрытое множество строк прогресс-баров tqdm.
 PROGRESS_LINE = re.compile(
     r"^\s*(?:\d+%\|[^|\r\n]*\|\s*\d+/\d+\s*\[[^\]\r\n]*\][^\r\n]*"
@@ -378,6 +383,7 @@ def build_lesson_data(nb, lesson, practice_info=None):
     groups, group_of = _compute_groups(nb, roles, slide_of, codes, solution)
     cell_phase = practice_info['cell_phase'] if practice_info else [None] * len(nb['cells'])
     cell_prole = practice_info['cell_prole'] if practice_info else [None] * len(nb['cells'])
+    outputs = [clean_outputs(cell.get('outputs', [])) for cell in nb['cells']]
     cells = []
     for i, cell in enumerate(nb['cells']):
         tags = (cell.get('metadata') or {}).get('tags') or []
@@ -401,12 +407,98 @@ def build_lesson_data(nb, lesson, practice_info=None):
             d['run'] = runs[i] or 'auto'
             d['group'] = group_of.get(i)
             d['exec_blocked'] = _exec_blocked(''.join(cell.get('source', [])))
+            # ENV-13: в выводах есть виджет (widget-view) — без исполнения заглушка; помечаем ячейку и слайд.
+            d['interactive'] = any(
+                o.get('output_type') in ('execute_result', 'display_data')
+                and WIDGET_VIEW in (o.get('data') or {}) for o in outputs[i])
         if role not in ('notes', 'skip'):
             d['source'] = ''.join(cell.get('source', []))
-            d['outputs'] = clean_outputs(cell.get('outputs', []))
+            d['outputs'] = outputs[i]
         cells.append(d)
-    return {'schema_version': 2, 'lesson': lesson.id, 'cells': cells, 'slides': slides,
+    for s in slides:
+        s['interactive'] = any(cells[i].get('interactive') for i in s['cells'])
+    data = {'schema_version': 2, 'lesson': lesson.id, 'cells': cells, 'slides': slides,
             'groups': groups}
+    slug = getattr(lesson, 'slug', None)
+    if slug:
+        # ENV-13: база относительных путей медиа/ссылок markdown — копия занятия (страницы лежат в корне бандла).
+        data['asset_base'] = f'notebooks/{slug}/'
+    return data
+
+
+def _is_local(ref):
+    """Относительная ссылка на файл занятия: без схемы (`http:`, `data:`), не от корня и не якорь."""
+    return bool(ref) and not re.match(r'[A-Za-z][A-Za-z0-9+.-]*:', ref) and not ref.startswith(('/', '#'))
+
+
+def _themed_pair(src):
+    """ENV-13: (`<stem>-light<ext>`, `<stem>-dark<ext>`) рядом с файлом — пара тем, если есть оба; иначе None."""
+    light = src.with_name(f'{src.stem}-light{src.suffix}')
+    dark = src.with_name(f'{src.stem}-dark{src.suffix}')
+    return (light, dark) if light.is_file() and dark.is_file() else None
+
+
+def _local_refs(cell, patterns):
+    """Локальные ссылки markdown-ячейки под регулярками `patterns`: в порядке вхождения, без повторов."""
+    if cell.get('cell_type') != 'markdown':
+        return []
+    text = ''.join(cell.get('source', []))
+    seen = []
+    for pattern in patterns:
+        for p in pattern.findall(text):
+            if _is_local(p) and p not in seen:
+                seen.append(p)
+    return seen
+
+
+def _copy_assets(lesson, nb, dest, asset_base=''):
+    """Локальные картинки markdown-ячеек → `notebooks/<slug>/<путь>` (фильтр как copy_images).
+
+    ENV-13: рядом с картинкой `<stem>.<ext>` может лежать пара тем `<stem>-light<ext>` и
+    `<stem>-dark<ext>` (как SVG-фигуры ENV-09) — копируем оба и запоминаем пару для рендера.
+    Возвращает `(пути, пары)`: пути — все скопированные файлы (картинки и их пары тем), пары —
+    `{индекс ячейки: {ссылка: {light: <путь от корня бандла>, dark: <путь от корня бандла>}}}`.
+    """
+    seen = set()
+    pairs = {}
+    folder_res = lesson.folder.resolve()
+
+    def copy(src, rel):
+        dst = dest / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+        seen.add(rel)
+
+    for i, cell in enumerate(nb['cells']):
+        for p in _local_refs(cell, (IMG_MD, IMG_HTML)):
+            rel = unquote(p)
+            src = (lesson.folder / rel).resolve()
+            if not (src.is_file() and src.is_relative_to(folder_res)):
+                print(f'WARNING: image not found: {lesson.id}: {p}', file=sys.stderr)
+                continue
+            copy(src, rel)
+            pair = _themed_pair(src)
+            if pair:
+                entry = {}
+                for theme, sib in zip(('light', 'dark'), pair):
+                    sib_rel = (Path(rel).parent / sib.name).as_posix()
+                    copy(sib, sib_rel)
+                    entry[theme] = asset_base + sib_rel
+                pairs.setdefault(i, {})[rel] = entry
+    return sorted(seen), pairs
+
+
+def _lesson_links(lesson, nb, lesson_dst, asset_base):
+    """ENV-13: `{индекс ячейки: {ссылка: <путь от корня бандла>}}` — относительные ссылки `[текст](X)`/`<a href="X">`
+    на файлы, которые есть в копии занятия (`data/…`, картинки). Прочие (плейбук, `../l04/`) не трогаем:
+    их цель в бандл не входит (ENV-01 §A, R1–R3 — M3–M4)."""
+    links = {}
+    for i, cell in enumerate(nb['cells']):
+        for p in _local_refs(cell, (LINK_MD, LINK_HTML)):
+            rel = unquote(p.split('#', 1)[0])
+            if rel and (lesson_dst / rel).is_file():
+                links.setdefault(i, {})[rel] = asset_base + rel
+    return links
 
 
 def _count_outputs(nb):
@@ -423,29 +515,6 @@ def _count_outputs(nb):
                 for mime in o.get('data', {}):
                     out[mime] = out.get(mime, 0) + 1
     return out
-
-
-def _copy_assets(lesson, nb, dest):
-    """Локальные картинки markdown-ячеек → `notebooks/<slug>/<путь>` (фильтр как copy_images)."""
-    seen = set()
-    folder_res = lesson.folder.resolve()
-    for cell in nb['cells']:
-        if cell.get('cell_type') != 'markdown':
-            continue
-        text = ''.join(cell.get('source', []))
-        for p in IMG_MD.findall(text) + IMG_HTML.findall(text):
-            if re.match(r'[A-Za-z][A-Za-z0-9+.-]*:', p) or p.startswith(('/', '#')):
-                continue
-            rel = unquote(p)
-            src = (lesson.folder / rel).resolve()
-            if src.is_file() and src.is_relative_to(folder_res):
-                dst = dest / rel
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(src, dst)
-                seen.add(rel)
-            else:
-                print(f'WARNING: image not found: {lesson.id}: {p}', file=sys.stderr)
-    return sorted(seen)
 
 
 def _copy_data(lesson, dest):
@@ -675,6 +744,18 @@ def _build_lesson(lesson, nb, env_dst, block_id=None):
     hours = _lesson_hours(readme_text)
     if hours is not None:
         _add_subtitles(data, _kind_label(lesson.kind), hours)
+    # ENV-13: медиа и ссылки markdown-ячеек. Картинки (и их пары тем) и data/ копируются рядом
+    # с ноутбуком; в данных — база путей, пары light/dark (`media`) и ссылки на файлы копии (`links`).
+    lesson_dst = env_dst / 'notebooks' / slug
+    asset_base = data.get('asset_base', '')
+    assets, media = _copy_assets(lesson, nb, lesson_dst, asset_base)
+    _copy_data(lesson, lesson_dst)
+    links = _lesson_links(lesson, nb, lesson_dst, asset_base)
+    for c in data['cells']:
+        if media.get(c['i']):
+            c['media'] = media[c['i']]
+        if c['i'] in links:
+            c['links'] = links[c['i']]
     data_path = env_dst / 'data' / f'{slug}.json'
     _write_json(data_path, data)
 
@@ -689,9 +770,6 @@ def _build_lesson(lesson, nb, env_dst, block_id=None):
     nb_dst = env_dst / 'notebooks' / slug / nb_name
     nb_dst.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(lesson.notebook, nb_dst)
-
-    assets = _copy_assets(lesson, nb, env_dst / 'notebooks' / slug)
-    _copy_data(lesson, env_dst / 'notebooks' / slug)
 
     # ENV-08: раздача handout/<slug>/ (student-ноутбук + data/ без ключа) для размеченных практик.
     practice_manifest = None
