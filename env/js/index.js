@@ -1,6 +1,7 @@
-// Главная страница «Лектория» (ENV-07 → ENV-11, ENV-12): семь модулей в порядке прохождения,
+// Главная страница «Лектория» (ENV-07 → ENV-11, ENV-12, ENV-20): семь модулей в порядке прохождения,
 // внутри модуля — явные шаги 1, 2, 3…; занятие — строка без «рамки-карточки»:
-// шаг, название, тип·номер·часы, одна строка описания и действия «Читать»/«Вести».
+// шаг, название, тип·номер·часы и одна строка описания. Название занятия — ссылка на режим чтения
+// (read.html#<slug>); режим один, отдельных кнопок открытия нет (решение заказчика, ENV-20).
 // Источник порядка — manifest.blocks (собирается env/build.py из PLAN.md §«Порядок прохождения»).
 
 import { renderMarkdownInline } from './render.js';
@@ -91,8 +92,9 @@ async function main() {
       const main = document.createElement('div');
       main.className = 'lesson-main';
 
-      const title = document.createElement('div');
+      const title = document.createElement('a');
       title.className = 'lesson-title';
+      title.href = 'read.html#' + l.slug;
       title.textContent = l.title;
 
       const meta = document.createElement('div');
@@ -109,22 +111,8 @@ async function main() {
         main.appendChild(about);
       }
 
-      const actions = document.createElement('div');
-      actions.className = 'lesson-actions';
-      const read = document.createElement('a');
-      read.className = 'lesson-action lesson-action-read';
-      read.href = 'read.html#' + l.slug;
-      read.textContent = 'Читать';
-      const present = document.createElement('a');
-      present.className = 'lesson-action lesson-action-present';
-      present.href = 'presenter.html#' + l.slug;
-      present.textContent = 'Вести';
-      actions.appendChild(read);
-      actions.appendChild(present);
-
       item.appendChild(step);
       item.appendChild(main);
-      item.appendChild(actions);
       list.appendChild(item);
     });
     section.appendChild(list);

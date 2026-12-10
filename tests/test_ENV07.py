@@ -81,9 +81,13 @@ def test_ENV25_blocks_cover_all_lessons_with_type_and_hours(built_site):
 
     js = _src("env", "js", "index.js")
     assert "manifest.blocks" in js
-    assert "'Читать'" in js
-    assert "'Вести'" in js
-    assert "read.html#" in js and "presenter.html#" in js
+    # ENV-20 (решение заказчика): режим один — чтение. Действия «Вести» больше нет, отдельной кнопки
+    # «Читать» тоже нет: название занятия — ссылка на read.html#<slug>. Проверка ENV-25 «на главной есть
+    # Вести» заменена противоположной и более сильной (все 24 занятия открываются по названию —
+    # tests/test_ENV20.py::test_env84_main_single_read_mode_title_is_link), а не ослаблена.
+    assert "Вести" not in js and "'Читать'" not in js and "lesson-action" not in js
+    assert "presenter.html" not in js and "audience.html" not in js
+    assert "title.href = 'read.html#' + l.slug" in js
     assert "l.hours" in js
 
 

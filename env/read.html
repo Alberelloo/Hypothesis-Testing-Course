@@ -9,6 +9,11 @@
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
 </head>
 <body>
+<div class="kernel-strip" id="kernel-strip" hidden>
+  <span class="kernel-notice" id="kernel-notice" role="status"></span>
+  <button type="button" class="kernel-btn" id="btn-interrupt" title="Прервать расчёт">■ прервать</button>
+  <button type="button" class="kernel-btn" id="btn-restart" title="Остановить ядро и поднять новое">⟳ перезапустить ядро</button>
+</div>
 <button type="button" class="theme-toggle" id="btn-theme" aria-label="Тема"></button>
 <button type="button" class="toc-toggle" id="btn-toc" aria-expanded="true">▾ Оглавление</button>
 <aside class="toc-sidebar" id="toc" aria-label="Оглавление"></aside>
@@ -16,6 +21,7 @@
 <script src="vendor/markdown-it/markdown-it.min.js"></script>
 <script src="vendor/katex/katex.min.js"></script>
 <script src="vendor/highlight.js/highlight.min.js"></script>
+<script src="vendor/jupyter/require.js"></script>
 <script type="module" src="js/read.js"></script>
 </body>
 </html>

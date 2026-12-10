@@ -1,11 +1,16 @@
 """Запуск ядра «Лектория» одной командой (specs/ENV-02.md §A, ADR 0037).
 
 `python env/serve.py` поднимает `jupyter_server` на 127.0.0.1 (токен — `secrets.token_urlsafe(32)`),
-раздаёт бандл статическим сервером и открывает окна ведущего и аудитории. `Ctrl+C` останавливает
-сервер и ядро.
+раздаёт бандл статическим сервером и открывает «Лекторий» — главную страницу, а с `--slug l06`
+сразу занятие в режиме чтения. `Ctrl+C` останавливает сервер и ядро.
 
 Поверхность закрыта конфигом `env/jupyter_config.py`: только loopback, терминалы выключены,
 содержимое read-only, cwd ядра — копия занятия в бандле.
+
+Ядра получают inline-бэкенд matplotlib (`MPLBACKEND=module://matplotlib_inline.backend_inline`,
+ENV-20): в образе тестов задан `MPLBACKEND=Agg`, и с ним `plt.show()` в ядре ничего не выводит.
+Окружение самого контейнера/сервера не меняется — только env дочернего процесса `jupyter_server`,
+который наследуют ядра.
 
 Флаги (для тестов/CI): `--root DIR` (бандл), `--port N` (8765; 0 — свободный), `--token T`,
 `--ip IP` (иное, чем loopback → rc != 0), `--no-browser`, `--no-static`.
@@ -29,6 +34,17 @@ import jupyter_config
 
 READY = "LECTORIUM_READY"
 STATIC = "LECTORIUM_STATIC"
+INLINE_BACKEND = "module://matplotlib_inline.backend_inline"
+
+
+def kernel_env(base=None):
+    """Окружение дочернего `jupyter_server` (его наследуют ядра): копия `base` с inline-бэкендом matplotlib.
+
+    `base` — по умолчанию `os.environ`; сам словарь не меняется (ENV-20).
+    """
+    env = dict(os.environ if base is None else base)
+    env["MPLBACKEND"] = INLINE_BACKEND
+    return env
 
 
 def _free_port():
@@ -69,7 +85,7 @@ def main(argv=None):
     p.add_argument("--port", type=int, default=jupyter_config.DEFAULT_PORT, help="порт ядра (0 — свободный)")
     p.add_argument("--token", default=None, help="токен (по умолчанию secrets.token_urlsafe(32))")
     p.add_argument("--ip", default="127.0.0.1", help="адрес ядра (только loopback)")
-    p.add_argument("--slug", default=None, help="занятие для открытия окон (например l06)")
+    p.add_argument("--slug", default=None, help="занятие для открытия в режиме чтения (например l06)")
     p.add_argument("--no-browser", action="store_true", help="не открывать браузер")
     p.add_argument("--no-static", action="store_true", help="не раздавать бандл статическим сервером")
     args = p.parse_args(argv)
@@ -95,11 +111,10 @@ def main(argv=None):
         json.dumps({"ip": "127.0.0.1", "port": port, "token": token}, ensure_ascii=False, indent=1),
         encoding="utf-8")
 
-    env = dict(os.environ)
     proc = subprocess.Popen(
         [sys.executable, "-m", "jupyter_server", "--config", str(cfg)],
         cwd=str(Path(__file__).resolve().parent.parent),
-        env=env,
+        env=kernel_env(),  # ENV-20: ядра получают inline-бэкенд matplotlib
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         text=True, encoding="utf-8",
     )
@@ -120,9 +135,8 @@ def main(argv=None):
         url = f"http://127.0.0.1:{static_port}/"
         print(f"{STATIC} {url}", flush=True)
         if not args.no_browser:
-            slug = f"#{args.slug}" if args.slug else ""
-            webbrowser.open(f"{url}presenter.html{slug}")
-            webbrowser.open(f"{url}audience.html{slug}")
+            # ENV-20: режим один — чтение. С --slug открывается занятие, без него — главная.
+            webbrowser.open(f"{url}read.html#{args.slug}" if args.slug else url)
 
     try:
         # Показываем хвост лога jupyter_server на stderr, чтобы Ctrl+C и ошибки были видны.

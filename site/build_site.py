@@ -431,30 +431,40 @@ def check_out_dir():
 
 def main():
     check_out_dir()
+    # ENV-20: server.json (адрес и токен запущенного ядра — пишет env/serve.py) живёт в бандле и должен
+    # переживать пересборку: сохраняем его до очистки каталога и возвращаем после сборки бандла —
+    # в том числе когда сборка бандла упала (sys.exit) или бросила исключение.
+    server_json = OUT / 'env' / 'server.json'
+    saved_server_json = server_json.read_bytes() if server_json.is_file() else None
     if OUT.exists():
         shutil.rmtree(OUT)
-    modules = collect()
-    build_pages(modules)
-    shutil.copy(ROOT / 'site' / 'extra.css', DOCS / 'extra.css')
-    build_config(modules)
-    (OUT / 'hooks').mkdir()
-    shutil.copyfile(ROOT / 'site' / 'img_alt.py', OUT / 'hooks' / 'img_alt.py')
-    print('lessons:', sum(len(l) for _, _, l in modules))
-    print('playbook pages:', sum(len(l.playbook) for _, _, ls in modules for l in ls))
-    print('bank pages:', sum(len(bank_files(d)) for _, d, _ in modules))
-    # --- шаг среды «Лекторий» (ENV-01): последним, бандл <OUT>/env/ ---
-    import importlib.util
-    spec = importlib.util.spec_from_file_location('env_build', str(ROOT / 'env' / 'build.py'))
-    env_build = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(env_build)
     try:
-        manifest = env_build.build_bundle(modules, OUT)
-    except env_build.BuildError as e:
-        cell = e.cell if e.cell is not None else '?'
-        print(f'env: {e.lesson}: ячейка {cell}: {e}', file=sys.stderr)
-        sys.exit(1)
-    total_slides = sum(l['slides'] for l in manifest['lessons'])
-    print(f'env: lessons {len(manifest["lessons"])}, slides {total_slides}')
+        modules = collect()
+        build_pages(modules)
+        shutil.copy(ROOT / 'site' / 'extra.css', DOCS / 'extra.css')
+        build_config(modules)
+        (OUT / 'hooks').mkdir()
+        shutil.copyfile(ROOT / 'site' / 'img_alt.py', OUT / 'hooks' / 'img_alt.py')
+        print('lessons:', sum(len(l) for _, _, l in modules))
+        print('playbook pages:', sum(len(l.playbook) for _, _, ls in modules for l in ls))
+        print('bank pages:', sum(len(bank_files(d)) for _, d, _ in modules))
+        # --- шаг среды «Лекторий» (ENV-01): последним, бандл <OUT>/env/ ---
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('env_build', str(ROOT / 'env' / 'build.py'))
+        env_build = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(env_build)
+        try:
+            manifest = env_build.build_bundle(modules, OUT)
+        except env_build.BuildError as e:
+            cell = e.cell if e.cell is not None else '?'
+            print(f'env: {e.lesson}: ячейка {cell}: {e}', file=sys.stderr)
+            sys.exit(1)
+        total_slides = sum(l['slides'] for l in manifest['lessons'])
+        print(f'env: lessons {len(manifest["lessons"])}, slides {total_slides}')
+    finally:
+        if saved_server_json is not None:
+            server_json.parent.mkdir(parents=True, exist_ok=True)
+            server_json.write_bytes(saved_server_json)  # ENV-20: пересборка не рвёт работающее ядро
 
 
 if __name__ == '__main__':

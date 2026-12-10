@@ -516,6 +516,10 @@ ALLOWED_RX = [
     # ENV-14 (живой интерактив в «Лектории»): тест и отчёт кода.
     r"^tests/test_ENV14\.py$",
     r"^reports/.*ENV-14.*\.md$",
+    # ENV-20 (один режим «Читать» + устойчивый запуск ядра): тест и отчёт кода; правки env/, tests/test_ENV01.py
+    # и tests/test_ENV07.py покрыты строками выше.
+    r"^tests/test_ENV20\.py$",
+    r"^reports/.*ENV-20.*\.md$",
     # ENV-09d-fix: база тестов под ENV-09 — поздняя правка cell-002 (л17) и белые списки.
     r"^tests/test_B07c\.py$",
     r"^tests/test_V5\.py$",
