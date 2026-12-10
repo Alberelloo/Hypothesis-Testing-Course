@@ -244,10 +244,21 @@ LIMIT_FILE = 3 * 1024 * 1024
 
 
 def _lesson_dir(slug):
-    num = slug[1:] if slug.lower().startswith("l") else slug
+    """Папка занятия по слагу figures/: `l06` → «06. …», `p1` → «П1. …» (семинары, ENV-09e; как build.py::_num)."""
+    num = slug[1:] if slug.lower().startswith("l") else "П" + slug[1:]
     hits = [d for d in (ROOT / C1).iterdir() if d.is_dir() and d.name.split(". ", 1)[0] == num]
     assert len(hits) == 1, slug
     return hits[0]
+
+
+def _lesson_nb(slug):
+    """Ноутбук занятия: `lecture.ipynb`, у семинаров (`p<N>`) — `practice.ipynb`; как build.py::_nb_path (ENV-09e)."""
+    return _lesson_dir(slug) / ("practice.ipynb" if slug.lower().startswith("p") else "lecture.ipynb")
+
+
+def _positional_cell_id(cell_id):
+    """Позиционный id `c<индекс>` (ADR 0036 D4) — запрещён; устойчивый id (`Gf7CoFW24qyR`, `cell-008`) проходит."""
+    return re.fullmatch(r"c\d+", str(cell_id)) is not None
 
 
 def _n_images(c):
@@ -274,9 +285,13 @@ def _heavy_entries():
     return (json.loads(HEAVY_JSON.read_text(encoding="utf-8")) or {}).get("heavy", [])
 
 
+def _slugs_in_heavy():
+    return sorted({e["lesson"] for e in _heavy_entries()})
+
+
 def test_env_76_heavy_json_valid():
     """ENV-76: heavy.json — версия, только известные поля, cause из закрытого множества,
-    ключи (lesson, cell) уникальны, cell — устойчивый id (не c<индекс>)."""
+    ключи (lesson, cell) уникальны, cell — устойчивый id (не позиционный c<индекс>)."""
     data = json.loads(HEAVY_JSON.read_text(encoding="utf-8"))
     assert set(data) == {"version", "heavy"}
     assert data["version"] == 1
@@ -287,13 +302,29 @@ def test_env_76_heavy_json_valid():
         key = (e["lesson"], e["cell"])
         assert key not in seen, f"дубль ключа {key}"
         seen.add(key)
-        assert not e["cell"].startswith("c"), f"устойчивый id запрещает c<индекс>: {e['cell']}"
+        # ENV-09e-fix: запрещён только позиционный `c<индекс>`; устойчивый id П3 `cell-008` (metadata.id ноутбука)
+        # начинается с «c», но индексом не является.
+        assert not _positional_cell_id(e["cell"]), f"устойчивый id запрещает c<индекс>: {e['cell']}"
+
+
+def test_env_76_positional_cell_id_detected():
+    """ENV-76 (ENV-09e-fix): предикат запрещает позиционные `c<индекс>` и пропускает устойчивые id; тяжёлая ячейка
+    seminar-слага `p<N>` ищется в practice.ipynb, лекции `l<N>` — в lecture.ipynb."""
+    assert [_positional_cell_id(x) for x in ("c0", "c1", "c07", "c12")] == [True] * 4
+    assert not any(_positional_cell_id(x) for x in
+                   ("cell-008", "gen038", "6138f219", "Gf7CoFW24qyR", "TwqqpRb125sI", "q06-p3-mcse", "c", "c-1"))
+    assert _lesson_dir("p3").name.startswith("П3. ") and _lesson_dir("l09").name.startswith("09. ")
+    assert _lesson_nb("p1").name == "practice.ipynb" and _lesson_nb("l12").name == "lecture.ipynb"
+    for slug in _slugs_in_heavy():
+        assert _lesson_nb(slug).is_file() and _lesson_dir(slug).is_dir()
+    with pytest.raises(AssertionError):
+        _lesson_dir("p8")
 
 
 def test_env_76_heavy_cells_exist_in_notebooks():
     """ENV-76: каждая тяжёлая ячейка — устойчивый id code-ячейки с изображением в outputs."""
     for e in _heavy_entries():
-        nb = json.loads((_lesson_dir(e["lesson"]) / "lecture.ipynb").read_text(encoding="utf-8"))
+        nb = json.loads(_lesson_nb(e["lesson"]).read_text(encoding="utf-8"))
         cell = next((c for c in nb["cells"]
                      if c.get("cell_type") == "code" and _cid(c) == e["cell"]), None)
         assert cell is not None, f"тяжёлой ячейки {e['cell']} нет в ноутбуке {e['lesson']}"
@@ -334,7 +365,7 @@ def test_env_75_d4_threshold_per_lesson():
     for slug in sorted({e["lesson"] for e in _heavy_entries()}):
         fig_dir = ROOT / "figures" / slug
         heavy = {e["cell"] for e in _heavy_entries() if e["lesson"] == slug}
-        nb = json.loads((_lesson_dir(slug) / "lecture.ipynb").read_text(encoding="utf-8"))
+        nb = json.loads(_lesson_nb(slug).read_text(encoding="utf-8"))
         svg_bytes = 0
         for p in fig_dir.glob("*.svg"):
             assert p.stat().st_size <= LIMIT_FILE, f"{p.name}: {p.stat().st_size} > {LIMIT_FILE}"

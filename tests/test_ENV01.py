@@ -517,6 +517,13 @@ ALLOWED_RX = [
     r"^tests/test_B07c\.py$",
     r"^tests/test_V5\.py$",
     r"^tests/README\.md$",
+    # ENV-09e (ADR 0036 D7/D8): перевыполнение семинаров — practice.ipynb П1, П2, П3, П4, П6, П7 (44c4ac6, 9d6b609,
+    # ad28436, 3ea4960, 53c4dc0, ae33f09; П5 уже покрыт строкой ENV-08); сторожа под перевыполнение (ede2a1f — LATER_EDITS
+    # в Q17 и правило ENV-60 для ядра AI-04) и база тестов ENV-09e-fix. Фигуры p1…p7 и отчёты ENV-09e покрыты строками
+    # `^figures/` и `.*ENV-09.*\.md$` выше — отдельных строк не нужно.
+    r"^1\. Дизайн и анализ экспериментов/П[1-7][^/]*/practice\.ipynb$",
+    r"^tests/test_Q17\.py$",
+    r"^tests/test_AI_core_untouched\.py$",
 ]
 
 
@@ -528,9 +535,11 @@ def test_ENV01E_diff_within_whitelist():
         assert any(re.match(rx, f) for rx in ALLOWED_RX), f"файл вне белого списка: {f}"
     # ENV-09: ноутбуки меняет только блок перевыполнения — точный путь л06 (ADR 0036 D8).
     # ENV-08: практика П5 меняется только метаданными practice (и переносом ключа, ENV-69).
+    # ENV-09e: practice.ipynb семинаров П1–П7 перевыполнены (ADR 0036 D8): П1, П2 — ядро, ровно SEED + outputs
+    # (test_AI_core_untouched, критерий 1); П3, П4 — INV-13, слой outputs по LATER_EDITS (критерий 4).
     nb_allowed = re.compile(
         r"^1\. Дизайн и анализ экспериментов/"
-        r"(?:0[1-9][^/]*/lecture|1[0-7][^/]*/lecture|П[3-7][^/]*/practice)\.ipynb$")
+        r"(?:0[1-9][^/]*/lecture|1[0-7][^/]*/lecture|П[1-7][^/]*/practice)\.ipynb$")
     ipynb_changed = [f for f in changed if f.endswith(".ipynb")]
     assert all(nb_allowed.match(f) for f in ipynb_changed), f"изменены ноутбуки вне ENV-09/ENV-08: {ipynb_changed}"
 

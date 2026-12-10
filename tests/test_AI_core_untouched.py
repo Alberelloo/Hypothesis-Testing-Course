@@ -151,6 +151,10 @@ def _cell_id(cell: dict):
     return cell.get("id") or (cell.get("metadata") or {}).get("id")
 
 
+def _is_solution(cell: dict) -> bool:
+    return "solution" in (cell.get("metadata") or {}).get("tags", [])
+
+
 def _src_lines(cell: dict) -> list | None:
     """Строки source: список — как есть (его элементы — «строки»), строка — по переводам строки; иначе None."""
     s = cell.get("source", "")
@@ -302,12 +306,77 @@ def _code_cells(nb: dict) -> list[dict]:
     return [c for c in nb["cells"] if c["cell_type"] == "code"]
 
 
-def calc_cells_errors(base: str, head: Path, keys=CALC_KEYS) -> list[str]:
-    """Критерий 4 (INV-13 (1)): базовые code-ячейки П3/П4 сохранены по `id`: source, outputs, тег, порядок."""
+# ---------------------------------------------------------------- слой ENV-09e для ядра расчётов П3/П4 (INV-13)
+# ENV-09e (ADR 0036 D5/D7; specs/ENV-09, блок e — уточнение INV-13): семинары П3 и П4 перевыполнены в закреплённом
+# окружении коммитами ENV-09e-p3 (ad28436) и ENV-09e-p4 (3ea4960). Относительно базы AI-04 в базовых code-ячейках
+# изменились только `outputs` (П3 — 28 ячеек из 56, П4 — 29 из 58); в П4 в первую code-ячейку добавлена ровно одна
+# строка `SEED = 2026` (в П3 строка SEED была в cell-004, source не менялся). Механизм тот же, что LATER_EDITS в
+# test_Q17.py: базовая code-ячейка на HEAD сверяется строго (==) с эффективной — версией из самого позднего коммита
+# семейства ENV-09a…e, меняющего ноутбук и достижимого из AI04_LATER_FROM (по умолчанию HEAD), если он новее базы;
+# без записи — с базой. Что слой вправе менять относительно базы и живость записи — `_later_edit_errors`
+# (test_env09e_calc_copies_pass); детекторы — test_neg_env09e_later_edit_guards и test_neg_env09e_calc_detectors.
+ENV09_FAMILY = ("ENV-09a", "ENV-09b", "ENV-09c", "ENV-09d", "ENV-09e")
+LATER_FROM = os.environ.get("AI04_LATER_FROM", "HEAD")
+LATER_EDITS = {"П3": "ENV-09e", "П4": "ENV-09e"}     # занятие → задача блока ENV-09, перенёсшая outputs
+CALC_LATER_KEYS = ("outputs", "execution_count")     # что перевыполнение вправе менять в базовой code-ячейке
+
+
+def _is_task(subj: str, task: str) -> bool:
+    """Тема коммита относится к задаче: «<task>: …» или «<task>-<блок>: …» (у ENV-09 темы вида «ENV-09e-p3: …»)."""
+    return subj == task or subj.startswith((task + ":", task + "-"))
+
+
+def _is_ancestor(a: str, b: str) -> bool:
+    return subprocess.run(["git", "merge-base", "--is-ancestor", a, b], cwd=REPO, stdin=subprocess.DEVNULL,
+                          capture_output=True).returncode == 0
+
+
+@lru_cache(maxsize=None)
+def _later_commit(path: str, task: str, later_from: str) -> str | None:
+    """Последний коммит, достижимый из later_from, с темой задачи task, меняющий path; None, если нет."""
+    for ln in _git("log", later_from, "--format=%H%x09%s", "--", path).decode("utf-8").splitlines():
+        h, subj = ln.split("\t", 1)
+        if _is_task(subj, task):
+            return h
+    return None
+
+
+def _chain_commit(path: str, task: str, later_from: str) -> str | None:
+    """Самый поздний из коммитов цепочки (задача записи + семейство ENV-09a…e), достижимый из later_from
+    и меняющий path; None, если таких нет."""
+    best = None
+    for t in dict.fromkeys((task, *ENV09_FAMILY)):
+        h = _later_commit(path, t, later_from)
+        if h is not None and (best is None or _is_ancestor(best, h)):
+            best = h
+    return best
+
+
+def _effective_nb(base: str, key: str, rel: str, later_from: str) -> dict:
+    """Эффективный ноутбук занятия: база, а при записи в LATER_EDITS — версия коммита слоя, если он новее базы."""
+    task = LATER_EDITS.get(key)
+    sha = _chain_commit(rel, task, later_from) if task else None
+    return _base_nb(sha if sha is not None and _is_ancestor(base, sha) else base, rel)
+
+
+def _by_id(nb: dict) -> dict:
+    return {c.get("id"): c for c in nb["cells"]}
+
+
+def _n_seed(cell: dict) -> int:
+    """Число строк `SEED = <целое>` в code-ячейке."""
+    return sum(bool(SEED_LINE_RE.match(ln.rstrip("\r\n"))) for ln in _src_lines(cell) or [])
+
+
+def calc_cells_errors(base: str, head: Path, keys=CALC_KEYS, later_from: str = LATER_FROM) -> list[str]:
+    """Критерий 4 (INV-13 (1), редакция ENV-09e): базовые code-ячейки П3/П4 сохранены по `id` — тип, порядок,
+    source, metadata (включая тег solution), а также `outputs`/`execution_count`: всё строго равно эффективной
+    ячейке (база + слой ENV-09 по LATER_EDITS). Правка ячейки сверх того — красная."""
     errors = []
     for key in keys:
         rel = f"{_folder(base, key)}/practice.ipynb"
         b_nb, h_nb = _base_nb(base, rel), _head_nb(head, rel)
+        e_by_id = _by_id(_effective_nb(base, key, rel, later_from))
         for side, nb in (("база", b_nb), ("дерево", h_nb)):
             ids = [c.get("id") for c in nb["cells"]]
             dup = [i for i, n in Counter(ids).items() if n > 1 or i is None]
@@ -325,16 +394,68 @@ def calc_cells_errors(base: str, head: Path, keys=CALC_KEYS) -> list[str]:
                 errors.append(f"{key}: ячейка {cid}: missing (тип {h['cell_type']})")
                 continue
             present.append(cid)
-            if _src(h) != _src(c):
-                errors.append(f"{key}: ячейка {cid}: source изменён")
-            if h.get("outputs", []) != c.get("outputs", []):
-                errors.append(f"{key}: ячейка {cid}: outputs изменены")
-            if ("solution" in h.get("metadata", {}).get("tags", [])) != ("solution" in c.get("metadata", {}).get("tags", [])):
-                errors.append(f"{key}: ячейка {cid}: tag solution изменён")
+            e = e_by_id.get(cid)          # норма: база + слой; слой, удаливший базовую code-ячейку, — ошибка защиты записи
+            e = e if e is not None and e["cell_type"] == "code" else c
+            for k in sorted(set(c) | set(h)):
+                if k == "id" or h.get(k) == e.get(k):
+                    continue
+                if k == "source":
+                    errors.append(f"{key}: ячейка {cid}: source изменён")
+                elif k == "outputs":
+                    errors.append(f"{key}: ячейка {cid}: outputs изменены")
+                elif k == "metadata":
+                    errors.append(f"{key}: ячейка {cid}: tag solution изменён" if _is_solution(h) != _is_solution(c)
+                                  else f"{key}: ячейка {cid}: metadata изменён")
+                else:
+                    errors.append(f"{key}: ячейка {cid}: {k} изменён")
         base_order = [c.get("id") for c in _code_cells(b_nb) if c.get("id") in present]
         head_order = [c.get("id") for c in h_nb["cells"] if c.get("id") in set(present) and c["cell_type"] == "code"]
         if base_order != head_order:
             errors.append(f"{key}: order: порядок базовых code-ячеек изменён")
+    return errors
+
+
+def _later_edit_errors(base: str, key: str, rel: str, late_nb: dict | None = None,
+                       task: str | None = None, later_from: str = LATER_FROM) -> list[str]:
+    """Защита записи LATER_EDITS занятия (пустой список = норма):
+    (1) запись называет задачу, чей коммит — самый поздний в цепочке ENV-09a…e, меняющий ноутбук, и новее базы;
+    (2) слой меняет в базовых code-ячейках только `outputs`/`execution_count` и — если строки SEED не было ни в одной
+        code-ячейке базы — добавляет ровно одну строку `SEED = <целое>` в первую code-ячейку (specs/ENV-09, блок e;
+        в П3 она уже была — дубль запрещён); базовую code-ячейку не удаляет и не переучитывает;
+    (3) запись живая: без неё HEAD отличался бы от базы (мёртвую запись удаляют, «на всякий случай» не пишут).
+    late_nb — подмена версии слоя в памяти (детекторы защиты)."""
+    task = task or LATER_EDITS[key]
+    sha = _later_commit(rel, task, later_from)
+    if sha is None or not _is_ancestor(base, sha):
+        return [f"{key}: нет коммита задачи {task!r}, меняющего ноутбук позже базы (достижимого из {later_from})"]
+    errors = []
+    if _chain_commit(rel, task, later_from) != sha:
+        errors.append(f"{key}: запись называет {task!r}, а последнее изменение сделал "
+                      f"{(_chain_commit(rel, task, later_from) or 'нет коммита')[:7]}")
+    b_nb = _base_nb(base, rel)
+    e_by_id = _by_id(late_nb if late_nb is not None else _base_nb(sha, rel))
+    base_has_seed = any(SEED_LINE_RE.match(ln.rstrip("\r\n")) for c in _code_cells(b_nb) for ln in _src_lines(c) or [])
+    live = False
+    for first, c in enumerate(_code_cells(b_nb)):
+        cid, e = c.get("id"), e_by_id.get(c.get("id"))
+        if e is None or e["cell_type"] != "code":
+            errors.append(f"{key}: {task} удаляет базовую code-ячейку {cid} или меняет её тип")
+            continue
+        for k in sorted(set(c) | set(e)):
+            if k in CALC_LATER_KEYS:
+                live = live or c.get(k) != e.get(k)
+            elif k == "source":
+                live = live or c.get(k) != e.get(k)
+                src_errs = _code_source_errors(c, e, first == 0, seed_calls=False)
+                if base_has_seed and _n_seed(c) != _n_seed(e):
+                    src_errs.append("source: строка SEED добавлена, а на базе она уже есть — дубль запрещён "
+                                    "(specs/ENV-09, блок e)")
+                errors += [f"{key}: {task}: ячейка {cid}: {m}" for m in src_errs]
+            elif k != "id" and c.get(k) != e.get(k):
+                errors.append(f"{key}: {task} меняет не только {'/'.join(CALC_LATER_KEYS)} и строку SEED — "
+                              f"ячейка {cid}, ключ {k!r}")
+    if not errors and not live:
+        errors.append(f"{key}: запись {task!r} мертва — версия слоя совпадает с базой")
     return errors
 
 
@@ -624,7 +745,7 @@ def test_inv_2_solution_assert_not_decreased(base):
 
 
 def test_inv_3_calc_cells_preserved(base):
-    """AI04-INV-3: базовые code-ячейки П3/П4 сохранены."""
+    """AI04-INV-3 (редакция ENV-09e): базовые code-ячейки П3/П4 равны эффективным (база + слой outputs по LATER_EDITS)."""
     errs = calc_cells_errors(base, REPO)
     assert not errs, _fmt(errs)
 
@@ -720,11 +841,12 @@ def _first_str_leaf(obj, skip=("output_type", "name", "execution_count", "metada
 
 
 def test_neg_baseline_clean_copy(base, head):
-    """Контроль: нетронутая копия базы проходит все предикаты (иначе негативные тесты ничего не доказывают)."""
+    """Контроль: нетронутая копия базы проходит все предикаты (иначе негативные тесты ничего не доказывают).
+    Критерий 4 — исключение: после ENV-09e норма П3/П4 — база + слой outputs, нетронутая копия HEAD проверяется
+    в test_env09e_calc_copies_pass; копия базы красна ровно по перенесённым ячейкам (test_neg_env09e_later_edit_guards)."""
     assert core_files_errors(base, head, keys=["П1", "П2"]) == []
     assert counts_errors(base, head) == []
     assert stopword_errors(base, head, keys=["П1", "П2"]) == []
-    assert calc_cells_errors(base, head) == []
     assert csv_readme_errors(base, head) == []
     assert generator_ast_errors(base, head) == []
     assert hours_errors(base, head) == []
@@ -1084,15 +1206,20 @@ def test_neg_6_counts_decreased(base, head):
     assert any("solution" in e for e in counts_errors(base, head, keys=["П2"]))
 
 
-def test_neg_7_positive_control_additions(base, head):
+def test_neg_7_positive_control_additions(base, head, calc_pristine, tmp_path):
     """Допустимые дополнения: новые ячейки с новыми id в П3 и новая функция + строка в __main__ в генераторе П4."""
+    def add_cells(nb):
+        nb["cells"].append({"cell_type": "markdown", "id": "ai-new-md", "metadata": {}, "source": ["## Новый раздел"]})
+        nb["cells"].append({"cell_type": "code", "id": "ai-new-code", "metadata": {}, "execution_count": None,
+                            "outputs": [], "source": ["assert 1 + 1 == 2"]})
+
     p = _nb_path(base, head, "П3")
     nb = _load(p)
-    nb["cells"].append({"cell_type": "markdown", "id": "ai-new-md", "metadata": {}, "source": ["## Новый раздел"]})
-    nb["cells"].append({"cell_type": "code", "id": "ai-new-code", "metadata": {}, "execution_count": None,
-                        "outputs": [], "source": ["assert 1 + 1 == 2"]})
+    add_cells(nb)
     _save(p, nb)
-    assert calc_cells_errors(base, head) == []
+    # критерий 4 после ENV-09e сверяет с базой + слой outputs: норма — копия HEAD (базовая копия красна по outputs слоя)
+    calc = _calc_mutated(calc_pristine, tmp_path, "П3", add_cells)
+    assert calc_cells_errors(base, calc, keys=["П3"]) == []
     assert counts_errors(base, head) == []
     g = _gen_path(base, head)
     src = g.read_text(encoding="utf-8")
@@ -1125,3 +1252,131 @@ def test_neg_9_p3_generate_branching_guard(base, head, tmp_path):
         g.write_text(orig.replace(marker, marker + extra, 1), encoding="utf-8")
         errs = generator_run_errors_p3(base, head, tmp_path / "w")
         assert errs and "появилось" in errs[0], (extra, errs)
+
+
+# ---------------------------------------------------------------- слой ENV-09e для П3/П4: защита записи и детекторы
+# Материал: practice.ipynb П3/П4 с HEAD (git archive; на дереве — база + слой ENV-09e). Копия базы по П3/П4 теперь
+# отличается от нормы ещё и outputs слоя, поэтому негативные тесты выше на ней проверяются через any(...), а детекторы
+# «ровно одна ошибка» — на копиях HEAD. Каждая мутация — на свежей копии; нетронутая копия проходит критерию 4.
+
+def _rel(base, key):
+    return f"{_folder(base, key)}/practice.ipynb"
+
+
+@pytest.fixture(scope="module")
+def calc_pristine(tmp_path_factory, base):
+    """{занятие: копия папки семинара с HEAD} — норма критерия 4 после ENV-09e."""
+    return {key: _lec_copy(tmp_path_factory.mktemp(f"calc-{key}"), base, "HEAD", key) for key in CALC_KEYS}
+
+
+def _calc_mutated(calc_pristine, tmp_path, key, fn) -> Path:
+    """Свежий каталог с копией practice.ipynb семинара key (HEAD) и мутацией fn(nb) — материал детекторов критерия 4."""
+    root = Path(tempfile.mkdtemp(dir=tmp_path, prefix="calc-"))
+    src = next(calc_pristine[key].rglob("practice.ipynb"))
+    dst = root / src.relative_to(calc_pristine[key])
+    dst.parent.mkdir(parents=True)
+    shutil.copy(src, dst)
+    nb = _load(dst)
+    fn(nb)
+    _save(dst, nb)
+    return root
+
+
+def test_env09e_calc_copies_pass(base, calc_pristine):
+    """ENV-09e, положительный контроль: нетронутые копии HEAD (П3, П4) проходят критерию 4; записи LATER_EDITS живые,
+    слой меняет относительно базы только outputs (+ одна строка SEED в первой code-ячейке там, где её не было)."""
+    for key in CALC_KEYS:
+        assert calc_cells_errors(base, calc_pristine[key], keys=[key]) == [], key
+        errs = _later_edit_errors(base, key, _rel(base, key))
+        assert errs == [], errs
+        b_nb = _base_nb(base, _rel(base, key))
+        e_by_id = _by_id(_effective_nb(base, key, _rel(base, key), LATER_FROM))
+        moved = [c["id"] for c in _code_cells(b_nb) if c.get("outputs") != e_by_id[c["id"]].get("outputs")]
+        print(f"\n{key}: слой {LATER_EDITS[key]} перенёс outputs в {len(moved)} базовых code-ячейках из {len(_code_cells(b_nb))}")
+
+
+def test_neg_env09e_later_edit_guards(base):
+    """ENV-09e, детекторы защиты записи (версия слоя подменяется в памяти): слой, который меняет metadata или строку
+    кода, добавляет вторую строку SEED (П4) либо строку SEED туда, где она уже есть (П3), удаляет базовую ячейку
+    или совпадает с базой (мёртвая запись), — красный; без слоя (later_from до коммитов ENV-09e-p3/p4) HEAD красный
+    ровно по перенесённым ячейкам."""
+    for key in CALC_KEYS:
+        rel = _rel(base, key)
+        b_nb = _base_nb(base, rel)
+        e_nb = _effective_nb(base, key, rel, LATER_FROM)
+        first, last = _code_cells(b_nb)[0]["id"], _code_cells(b_nb)[-1]["id"]
+
+        def run(fn):
+            late = json.loads(json.dumps(e_nb))
+            fn(_by_id(late), late)
+            return _later_edit_errors(base, key, rel, late_nb=late)
+
+        assert _later_edit_errors(base, key, rel, later_from=base), "слой без коммита задачи не пойман"
+        errs = run(lambda by_id, nb: by_id[first].setdefault("metadata", {}).__setitem__("env09e", True))
+        assert len(errs) == 1 and "ключ 'metadata'" in errs[0], (key, errs)
+        errs = run(lambda by_id, nb: _with_lines(by_id[last], "x = 1\n"))
+        assert len(errs) == 1 and errs[0].endswith("source изменён (сверх строки SEED и явного сида)"), (key, errs)
+        errs = run(lambda by_id, nb: _with_lines(by_id[last], "SEED = 2026\n"))
+        assert errs and all("строка SEED" in e or "дубль запрещён" in e for e in errs), (key, errs)
+        errs = run(lambda by_id, nb: _with_lines(by_id[first], "SEED = 2026\n"))
+        if key == "П4":     # строка SEED добавлена слоем в cell-002: вторая — дубль
+            assert len(errs) == 1 and "задублирована" in errs[0], (key, errs)
+        else:               # в П3 строка SEED на базе уже есть (cell-004): новая строка — дубль
+            assert errs and any("дубль запрещён" in e for e in errs), (key, errs)
+        errs = run(lambda by_id, nb: nb["cells"].remove(by_id[last]))
+        assert len(errs) == 1 and "удаляет базовую code-ячейку" in errs[0], (key, errs)
+        assert any("мертва" in e for e in _later_edit_errors(base, key, rel, late_nb=b_nb)), key
+        # без слоя: HEAD красный ровно по ячейкам и ключам, которые слой изменил (outputs; в П4 — ещё SEED cell-002)
+        before = _git("rev-parse", _chain_commit(rel, LATER_EDITS[key], LATER_FROM) + "^").decode().strip()
+        e_by_id = _by_id(e_nb)
+        expected = sorted(f"{key}: ячейка {c['id']}: {'source изменён' if k == 'source' else 'outputs изменены'}"
+                          for c in _code_cells(b_nb) for k in ("outputs", "source")
+                          if c.get(k) != e_by_id[c["id"]].get(k))
+        assert expected and all("outputs изменены" in e for e in expected if key == "П3"), key
+        assert sorted(calc_cells_errors(base, REPO, keys=[key], later_from=before)) == expected, key
+
+
+def test_neg_env09e_calc_detectors(base, calc_pristine, tmp_path):
+    """ENV-09e, детекторы критерия 4 на копиях HEAD (П3, П4) — ровно одна ошибка на мутацию: outputs, execution_count,
+    metadata, тег solution, строка кода и строка SEED (в первой и в последней code-ячейке; SEED сверх добавленной
+    слоем — тоже красная), удаление базовой ячейки, перестановка ячеек."""
+    for key in CALC_KEYS:
+        nb = _load(_nb_path(base, calc_pristine[key], key))
+        base_cells = [c for c in _code(nb) if c["id"] in {b["id"] for b in _code_cells(_base_nb(base, _rel(base, key)))}]
+        with_out = next(c for c in base_cells if c.get("outputs"))["id"]
+        sol = next(c for c in base_cells if _is_solution(c))["id"]
+        first, last, victim = _code(nb)[0]["id"], _code(nb)[-1]["id"], base_cells[5]["id"]
+        swap = [i for i, c in enumerate(nb["cells"]) if c["cell_type"] == "code"][2:4]
+
+        def run(fn):
+            return calc_cells_errors(base, _calc_mutated(calc_pristine, tmp_path, key, fn), keys=[key])
+
+        def outputs(nb):
+            c = _by_id(nb)[with_out]
+            container, k = _first_str_leaf(c["outputs"])
+            container[k] = container[k][:-1] + ("0" if container[k][-1] != "0" else "1")
+
+        def tags_off(nb):
+            m = _by_id(nb)[sol]["metadata"]
+            m["tags"] = [t for t in m.get("tags", []) if t != "solution"]
+
+        def swap_cells(nb):
+            i, j = swap
+            nb["cells"][i], nb["cells"][j] = nb["cells"][j], nb["cells"][i]
+
+        assert run(lambda nb: None) == [], key
+        cases = [
+            (outputs, f"ячейка {with_out}: outputs изменены"),
+            (lambda nb: _by_id(nb)[with_out].__setitem__("execution_count", 99), "execution_count изменён"),
+            (lambda nb: _by_id(nb)[with_out].setdefault("metadata", {}).__setitem__("env09e", True), "metadata изменён"),
+            (tags_off, f"ячейка {sol}: tag solution изменён"),
+            (lambda nb: _with_lines(_by_id(nb)[first], "x = 1\n"), f"ячейка {first}: source изменён"),
+            (lambda nb: _with_lines(_by_id(nb)[last], "x = 1\n"), f"ячейка {last}: source изменён"),
+            (lambda nb: _with_lines(_by_id(nb)[first], "SEED = 2026\n"), f"ячейка {first}: source изменён"),
+            (lambda nb: _with_lines(_by_id(nb)[last], "SEED = 2026\n"), f"ячейка {last}: source изменён"),
+            (lambda nb: nb["cells"].remove(_by_id(nb)[victim]), f"ячейка {victim}: missing"),
+            (swap_cells, "order"),
+        ]
+        for fn, want in cases:
+            errs = run(fn)
+            assert len(errs) == 1 and want in errs[0], (key, want, errs)
