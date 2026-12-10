@@ -7,7 +7,10 @@
 import importlib.util
 import json
 import re
+import subprocess
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -62,6 +65,65 @@ def _is_inserted(cell):
 
 def _canon(cell):
     return json.dumps(cell, ensure_ascii=False, sort_keys=True)
+
+
+def _p5_folder():
+    return ROOT / "1. Дизайн и анализ экспериментов" / "П5. Кластерные AB тесты на практике"
+
+
+def _p5_teacher():
+    folder = _p5_folder()
+    return json.loads((folder / "practice.ipynb").read_text(encoding="utf-8")), folder
+
+
+def _cell_lines(cell):
+    """Строки `source` + текст `outputs` ячейки (для ENV-66 часть 1)."""
+    lines = "".join(cell.get("source", [])).split("\n")
+    if cell.get("cell_type") == "code":
+        lines += practice._cell_output_text(cell).split("\n")
+    return lines
+
+
+def _stream(text):
+    return [{"name": "stdout", "output_type": "stream", "text": [text]}]
+
+
+def _mk_practice(k1_cells):
+    """Минимальная валидная практика: warmup(10) → intro(5) → K1(k1_cells) → K2 → K3 → wrapup(9)."""
+    return {"cells": [
+        _md("# W", practice=_opener("W", "warmup", 10)),
+        _md("# I", practice=_opener("I", "intro", 5)),
+        _md("# K1", practice=_opener("K1", "checkpoint", 12)),
+        *k1_cells,
+        _md("# K2", practice=_opener("K2", "checkpoint", 12)),
+        _code("# ВАШ КОД", practice={"role": "starter"}),
+        _md("# K3", practice=_opener("K3", "checkpoint", 12)),
+        _code("# ВАШ КОД", practice={"role": "starter"}),
+        _md("# S", practice=_opener("S", "wrapup", 9)),
+    ]}
+
+
+def _strip_role(cell):
+    """Снять разметку практики/тег solution с ячейки (роль → task по умолчанию)."""
+    md = dict(cell.get("metadata") or {})
+    md.pop("practice", None)
+    tags = [t for t in (md.get("tags") or []) if t != "solution"]
+    if tags:
+        md["tags"] = tags
+    else:
+        md.pop("tags", None)
+    cell["metadata"] = md
+    return cell
+
+
+def _output_has_key_number(cell, s1):
+    for tok, x, unit, sig in practice._iter_numbers(practice._normalize(practice._cell_output_text(cell))):
+        if not practice._informative(x, sig, is_code_source=False):
+            continue
+        for e in s1:
+            if practice._approx(x, unit, e):
+                return True
+    return False
 
 
 # ---------------------------------------------------------------- ENV-27
@@ -184,23 +246,49 @@ def test_ENV65_handout_no_key_no_generator(built_site):
 
 # ---------------------------------------------------------------- ENV-66
 
-def test_ENV66_group_answer_marker_and_no_solution(built_site):
+def test_ENV66_part1_removed_lines_not_in_student(built_site):
+    env_dir = _env_dir(built_site)
+    p5 = _p5(built_site)
+    teacher = _nb(p5)
+    student = json.loads((env_dir / p5["practice"]["student"]["path"]).read_text(encoding="utf-8"))
+    info = practice.analyze_practice(teacher)
+    removed = set(info["removed"])
+
+    # Строки, легитимно присутствующие в оставшихся ячейках (сигнатура стартера == сигнатура решения).
+    kept_lines = set()
+    for i, cell in enumerate(teacher["cells"]):
+        if i in removed:
+            continue
+        for line in _cell_lines(cell):
+            s = line.strip()
+            if len(s) >= 20:
+                kept_lines.add(s)
+
+    student_text = json.dumps(student, ensure_ascii=False)
+    for i in removed:
+        for line in _cell_lines(teacher["cells"][i]):
+            s = line.strip()
+            if len(s) >= 20 and s not in kept_lines:
+                assert s not in student_text, (i, s)
+
+
+def test_ENV66_part2_no_solution_tag_or_role(built_site):
     env_dir = _env_dir(built_site)
     p5 = _p5(built_site)
     student = json.loads((env_dir / p5["practice"]["student"]["path"]).read_text(encoding="utf-8"))
-
-    for p in _checkpoints(p5["practice"]):
-        answers = [c for c in student["cells"] if c["id"] == f"answer-{p['id']}"]
-        assert len(answers) == 1, p["id"]
-        assert f"<!-- GROUP_ANSWER:{p['id']} -->" in "".join(answers[0]["source"])
-
-    # В student нет тега solution.
     for c in student["cells"]:
-        assert "solution" not in ((c.get("metadata") or {}).get("tags") or []), c["id"]
+        md = c.get("metadata") or {}
+        assert "solution" not in (md.get("tags") or []), c["id"]
+        assert (md.get("practice") or {}).get("role") != "solution", c["id"]
 
-    # assert-строки student ⊆ assert-строк task/starter teacher.
+
+def test_ENV66_part3_assert_subset_of_task_starter(built_site):
+    env_dir = _env_dir(built_site)
+    p5 = _p5(built_site)
+    student = json.loads((env_dir / p5["practice"]["student"]["path"]).read_text(encoding="utf-8"))
     teacher = _nb(p5)
     info = practice.analyze_practice(teacher)
+
     allowed_asserts = set()
     for i, cell in enumerate(teacher["cells"]):
         if cell["cell_type"] == "code" and info["cell_prole"][i] in ("task", "starter"):
@@ -216,9 +304,9 @@ def test_ENV66_group_answer_marker_and_no_solution(built_site):
     assert student_asserts <= allowed_asserts
 
 
-# ---------------------------------------------------------------- ENV-67
+# ---------------------------------------------------------------- ENV-68
 
-def test_ENV67_unmarked_lessons_no_handout_and_build_ok(built_site):
+def test_ENV68_unmarked_lessons_no_handout_and_build_ok(built_site):
     env_dir = _env_dir(built_site)
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
     lessons = _all_lessons(built_site)
@@ -348,3 +436,195 @@ def test_ENV65_synthetic_valid_minimal():
     student, report = practice.student_notebook({"cells": cells})
     assert len(student["cells"]) == len(cells) - 1 + 6
     assert report["inserted"] == ["work-K1", "answer-K1", "work-K2", "answer-K2", "work-K3", "answer-K3"]
+
+
+# ---------------------------------------------------------------- ENV-29
+
+@pytest.mark.slow
+def test_ENV29_part1_generator_reproducible(tmp_path):
+    """Два прогона data/generate*.py → одинаковый sha256, равный закоммиченным файлам."""
+    folder = _p5_folder()
+    gen = folder / "data" / "generate_data.py"
+    assert gen.is_file()
+    outs = []
+    for name in ("a", "b"):
+        out = tmp_path / name
+        out.mkdir()
+        proc = subprocess.run([sys.executable, str(gen), "--out", str(out)], capture_output=True)
+        assert proc.returncode == 0, proc.stderr.decode(errors="replace")[-2000:]
+        outs.append(out)
+    for fname in ("assignments.csv", "orders.csv", "truth.csv"):
+        a = _sha256(outs[0] / fname)
+        b = _sha256(outs[1] / fname)
+        committed = _sha256(folder / "data" / fname)
+        assert a == b == committed, fname
+
+
+def test_ENV29_part2_handout_data_equals_source(built_site):
+    env_dir = _env_dir(built_site)
+    p5 = _p5(built_site)
+    data_dir = env_dir / "handout" / "p5" / "data"
+    assert data_dir.is_dir()
+    for f in data_dir.rglob("*"):
+        if not f.is_file():
+            continue
+        rel = f.relative_to(data_dir)
+        assert _sha256(f) == _sha256(ROOT / p5["folder"] / "data" / rel), rel
+
+
+# ---------------------------------------------------------------- ENV-71
+
+def test_ENV71_leak_detector_empty_on_p5():
+    teacher, folder = _p5_teacher()
+    practice.student_notebook(teacher, key_dir=folder / "data")  # не кидает
+
+
+def test_ENV71_mutation_remove_role_leaks():
+    teacher, folder = _p5_teacher()
+    s1 = practice.key_numbers(folder / "data")
+    analysis = practice.analyze_practice(teacher)
+    mutated = 0
+    for i in analysis["removed"]:
+        cell = teacher["cells"][i]
+        if cell.get("cell_type") != "code":
+            continue
+        if not _output_has_key_number(cell, s1):
+            continue
+        nb = json.loads(json.dumps(teacher))
+        _strip_role(nb["cells"][i])
+        with pytest.raises(practice.BuildError):
+            practice.student_notebook(nb, key_dir=folder / "data")
+        mutated += 1
+    assert mutated >= 5  # несколько check/solution печатают числа ключа
+
+
+def test_ENV71_leak_detector_synthetic():
+    # число из вырезанного вывода в выводе task-ячейки точки → BuildError.
+    check = _code("# Проверка", practice={"role": "check"})
+    check["outputs"] = _stream("69.0\n")
+    task = _code("y = 2", practice={"role": "task"})
+    task["outputs"] = _stream("69.0\n")
+    nb = _mk_practice([_code("# ВАШ КОД", practice={"role": "starter"}), check, task])
+    with pytest.raises(practice.BuildError):
+        practice.student_notebook(nb)
+
+    # <details><summary>Ответ в task-markdown → BuildError.
+    nb = _mk_practice([
+        _code("# ВАШ КОД", practice={"role": "starter"}),
+        _code("# Проверка", practice={"role": "check"}),
+        _md("### Задание\n<details>\n<summary>Ответ</summary>\n**B**\n</details>\n", practice={"role": "task"}),
+    ])
+    with pytest.raises(practice.BuildError):
+        practice.student_notebook(nb)
+
+    # «69.0» в тексте при «0.690» в вырезанном выводе → BuildError (масштаб 100).
+    check = _code("# Проверка", practice={"role": "check"})
+    check["outputs"] = _stream("0.690\n")
+    nb = _mk_practice([
+        _code("# ВАШ КОД", practice={"role": "starter"}),
+        check,
+        _md("доля 69.0 процентов\n", practice={"role": "task"}),
+    ])
+    with pytest.raises(practice.BuildError):
+        practice.student_notebook(nb)
+
+    # эталон в открывателе wrapup → BuildError.
+    check = _code("# Проверка", practice={"role": "check"})
+    check["outputs"] = _stream("0.5308206759\n")
+    cells = [
+        _md("# W", practice=_opener("W", "warmup", 10)),
+        _md("# I", practice=_opener("I", "intro", 5)),
+        _md("# K1", practice=_opener("K1", "checkpoint", 12)),
+        _code("# ВАШ КОД", practice={"role": "starter"}),
+        check,
+        _md("# K2", practice=_opener("K2", "checkpoint", 12)),
+        _code("# ВАШ КОД", practice={"role": "starter"}),
+        _md("# K3", practice=_opener("K3", "checkpoint", 12)),
+        _code("# ВАШ КОД", practice={"role": "starter"}),
+        _md("# Итоги\nтест дал 0.5308206759\n", practice=_opener("S", "wrapup", 9)),
+    ]
+    with pytest.raises(practice.BuildError):
+        practice.student_notebook({"cells": cells})
+
+    # данное (ALPHA = 0.05, k = 40, число строк данных в выводе intro) — не ошибка.
+    cells = [
+        _md("# W", practice=_opener("W", "warmup", 10)),
+        _md("# I", practice=_opener("I", "intro", 5)),
+        _code("ALPHA = 0.05\nk = 40", practice={"role": "task"}),
+        _md("# K1", practice=_opener("K1", "checkpoint", 12)),
+        _code("# ВАШ КОД", practice={"role": "starter"}),
+        _code("# Проверка\nprint('k = 40')", practice={"role": "check"}),
+        _md("# K2", practice=_opener("K2", "checkpoint", 12)),
+        _code("# ВАШ КОД", practice={"role": "starter"}),
+        _md("# K3", practice=_opener("K3", "checkpoint", 12)),
+        _code("# ВАШ КОД", practice={"role": "starter"}),
+        _md("# S", practice=_opener("S", "wrapup", 9)),
+    ]
+    practice.student_notebook({"cells": cells})  # не кидает
+
+    # допуск 1e-9 в коде заготовки — не ошибка (source кода не считает 0<|x|<0.01 эталоном).
+    starter = _code("def placeholder():\n    # ВАШ КОД\n    return 1e-9\n", practice={"role": "starter"})
+    nb = _mk_practice([starter, _code("# Проверка", practice={"role": "check"})])
+    practice.student_notebook(nb)  # не кидает
+
+
+# ---------------------------------------------------------------- ENV-72
+
+def test_ENV72_static_names_synthetic():
+    # task-ячейка читает имя из вырезанной check → BuildError.
+    check = _code("naive = 1", practice={"role": "check"})
+    task = _code("print(naive)", practice={"role": "task"})
+    nb = _mk_practice([_code("# ВАШ КОД", practice={"role": "starter"}), check, task])
+    with pytest.raises(practice.BuildError):
+        practice.student_notebook(nb)
+
+    # параметры/локальные имена/import/имя, определённое в функции до вызова, — не ошибка.
+    starter = _code(
+        "import math\n\n"
+        "def f(x):\n"
+        "    y = x + 1\n"
+        "    return y\n\n"
+        "def g():\n"
+        "    z = math.sqrt(4)\n"
+        "    return z\n",
+        practice={"role": "starter"},
+    )
+    nb = _mk_practice([starter, _code("# Проверка", practice={"role": "check"})])
+    practice.student_notebook(nb)  # не кидает
+
+    # from ... import *, exec(, eval(, globals( → «непроверяемо».
+    for bad in ("from os import *", "exec('1')", "eval('1')", "globals()", "locals()"):
+        nb = _mk_practice([
+            _code("# ВАШ КОД", practice={"role": "starter"}),
+            _code("# Проверка", practice={"role": "check"}),
+            _code(bad, practice={"role": "task"}),
+        ])
+        with pytest.raises(practice.BuildError):
+            practice.student_notebook(nb)
+
+
+# ---------------------------------------------------------------- ENV-73
+
+@pytest.mark.slow
+def test_ENV73_student_executes_to_first_checkpoint(tmp_path):
+    teacher, folder = _p5_teacher()
+    lesson = SimpleNamespace(slug="p5", notebook=folder / "practice.ipynb", folder=folder)
+    practice.write_handout(teacher, lesson, tmp_path)
+    handout_dir = tmp_path / "handout" / "p5"
+    student = json.loads((handout_dir / "practice.ipynb").read_text(encoding="utf-8"))
+
+    first_checkpoint = None
+    for i, c in enumerate(student["cells"]):
+        if ((c.get("metadata") or {}).get("practice") or {}).get("kind") == "checkpoint":
+            first_checkpoint = i
+            break
+    assert first_checkpoint is not None
+
+    sources = ["".join(c.get("source", [])) for c in student["cells"][:first_checkpoint]
+               if c["cell_type"] == "code"]
+    assert sources
+    script = tmp_path / "run_student_head.py"
+    script.write_text("\n\n".join(sources), encoding="utf-8")
+    proc = subprocess.run([sys.executable, "-I", str(script)], cwd=handout_dir, capture_output=True)
+    assert proc.returncode == 0, proc.stderr.decode(errors="replace")[-2000:]
+    assert b"Traceback" not in proc.stderr

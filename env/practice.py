@@ -14,6 +14,8 @@
 - student = teacher без вырезанных ячеек + 2 заготовки на точку (spec C).
 """
 import argparse
+import ast
+import builtins
 import hashlib
 import json
 import re
@@ -271,16 +273,19 @@ def _inserted_cells(k):
     return work, answer
 
 
-def student_notebook(nb):
+def student_notebook(nb, key_dir=None):
     """Чистая функция: teacher-ноутбук → (student, report) (spec C).
 
     Удаляет solution/check/discussion внутри checkpoint, вставляет по 2 заготовки на точку;
     остальные ячейки — поэлементно равны teacher (source/outputs/metadata/id/порядок),
     nb.metadata/nbformat/nbformat_minor равны. report — множество вырезанных и вставленные id.
+    Перед вставкой прогоняет детекторы C.1/C.2 (нарушение → BuildError); `key_dir` — папка
+    `data/` занятия для чисел ключа S1.
     """
     analysis = analyze_practice(nb)
     if analysis is None:
         raise BuildError('ноутбук без разметки practice')
+    check_student(nb, analysis, key_dir)
     cells = nb['cells']
     removed = set(analysis['removed'])
 
@@ -334,9 +339,595 @@ def copy_handout_data(lesson, dest):
     return _copy_handout_data_src(lesson.folder / 'data', dest)
 
 
+# ---------------------------------------------------------------- C.1: эталон и признаки ответа
+
+_URL_RE = re.compile(r'https?://\S+')
+_DIGIT_GROUP_RE = re.compile(r'(?<=\d)[ \u00a0](?=\d{3}(?!\d))')
+_NUM_TOKEN_RE = re.compile(r'[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?')
+_ANSWER_SUMMARY_RE = re.compile(r'<details>\s*<summary>\s*(Ответ|Решение|Разбор|Эталон)')
+_CHECK_LINE_RE = re.compile(r'^\s*#\s*Проверка\b')
+
+
+def _normalize(text):
+    """C.1: убрать URL, `−` → `-`, NBSP → пробел, групповые пробелы между цифрами."""
+    text = _URL_RE.sub(' ', text)
+    text = text.replace('\u2212', '-')
+    text = text.replace('\u00a0', ' ')
+    text = _DIGIT_GROUP_RE.sub('', text)
+    return text
+
+
+def _parse_number(tok):
+    """(value, unit, sig) числового токена: unit — цена последнего разряда, sig — значащие цифры."""
+    m = re.fullmatch(r'([+-]?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?', tok)
+    intpart, frac, exp = m.group(2), m.group(3), m.group(4)
+    value = float(tok)
+    exp = int(exp) if exp else 0
+    digits_after = len(frac) if frac else 0
+    unit = 10.0 ** (-digits_after + exp)
+    digits = intpart + (frac or '')
+    sig = len(digits.lstrip('0'))
+    return value, unit, sig
+
+
+def _iter_numbers(text):
+    """Числовые токены `text` (C.1): не примыкают к букве/цифре/`_`/`.` (справа ещё `-`)."""
+    out = []
+    for m in _NUM_TOKEN_RE.finditer(text):
+        tok = m.group(0)
+        s, e = m.start(), m.end()
+        left = text[s - 1] if s > 0 else ''
+        right = text[e] if e < len(text) else ''
+        if left and (left.isalnum() or left in '_.-'):
+            continue
+        if right and (right.isalnum() or right in '_.'):
+            continue
+        out.append((tok, *_parse_number(tok)))
+    return out
+
+
+def _scales(e):
+    scales = [1.0]
+    if abs(e) <= 1:
+        scales.append(100.0)
+    if abs(e) >= 1:
+        scales.append(0.01)
+    return scales
+
+
+def _approx(value, unit, e):
+    """`value ≈ e` при масштабах C.1 (m=1 всегда; 100/0.01 по условию на |e| и |e·m|)."""
+    for m in _scales(e):
+        if m != 1 and not (abs(e * m) > 0.5 * unit):
+            continue
+        if abs(value - e * m) <= 0.5 * unit:
+            return True
+    return False
+
+
+def _informative(x, sig, is_code_source):
+    """C.1: `x` информативно (иначе числом-ответом не считается)."""
+    if sig >= 3:
+        return True
+    if sig >= 2 and abs(x) >= 10:
+        return True
+    if not is_code_source and 0 < abs(x) < 0.01:
+        return True
+    return False
+
+
+def _cell_output_text(cell):
+    """Текст выводов ячейки (C.1): stream.text, text/* у execute_result/display_data, ename:evalue."""
+    parts = []
+    for o in cell.get('outputs', []):
+        if not isinstance(o, dict):
+            continue
+        ot = o.get('output_type')
+        if ot == 'stream':
+            t = o.get('text')
+            if isinstance(t, list):
+                parts.append(''.join(str(x) for x in t))
+            elif isinstance(t, str):
+                parts.append(t)
+        elif ot in ('execute_result', 'display_data'):
+            data = o.get('data') or {}
+            for mime in ('text/plain', 'text/html', 'text/markdown'):
+                if mime in data:
+                    val = data[mime]
+                    parts.append(''.join(val) if isinstance(val, list) else str(val))
+        elif ot == 'error':
+            parts.append(f"{o.get('ename')}: {o.get('evalue')}")
+    return '\n'.join(parts)
+
+
+def key_numbers(data_dir):
+    """S1: все числа файлов `data/truth*.{csv,json}` (C.1)."""
+    data_dir = Path(data_dir)
+    if not data_dir.is_dir():
+        return []
+    vals = []
+    for p in sorted(data_dir.glob('truth*')):
+        if p.suffix.lower() not in ('.csv', '.json'):
+            continue
+        text = p.read_text(encoding='utf-8')
+        vals.extend(v for _, v, _, _ in _iter_numbers(_normalize(text)))
+    return vals
+
+
+def _phase_maps(analysis):
+    kind, opener = {}, {}
+    for ph in analysis['plan']:
+        opener[ph['cells'][0]] = ph['kind']
+        for i in ph['cells']:
+            kind[i] = ph['kind']
+    return kind, opener
+
+
+def _answer_marker(cell):
+    if cell.get('cell_type') == 'markdown':
+        m = _ANSWER_SUMMARY_RE.search(''.join(cell.get('source', [])))
+        return f'<details> с <summary>{m.group(1)}' if m else None
+    if cell.get('cell_type') == 'code':
+        for line in ''.join(cell.get('source', [])).split('\n'):
+            if _CHECK_LINE_RE.match(line):
+                return line.strip()
+    return None
+
+
+def _check_leaks(nb, analysis, key_dir=None):
+    """C.1: нарушение → BuildError (файл, ячейка, число/признак). Пусто → None."""
+    cells = nb['cells']
+    removed = set(analysis['removed'])
+    s1 = key_numbers(key_dir) if key_dir else []
+    s2 = []
+    for i in removed:
+        cell = cells[i]
+        if cell.get('cell_type') == 'markdown':
+            text = ''.join(cell.get('source', []))
+            s2.extend(v for _, v, _, _ in _iter_numbers(_normalize(text)))
+        else:
+            s2.extend(v for _, v, _, _ in _iter_numbers(_normalize(_cell_output_text(cell))))
+    E = list(s1) + s2
+
+    kind, opener = _phase_maps(analysis)
+    G = []  # (value, unit, from_cell, is_output)
+    for i, cell in enumerate(cells):
+        k = kind.get(i)
+        if k is None or k == 'self':
+            continue
+        role = analysis['cell_prole'][i]
+        if i in opener and k in ('warmup', 'intro', 'checkpoint'):
+            for _, v, u, _ in _iter_numbers(_normalize(''.join(cell.get('source', [])))):
+                G.append((v, u, i, False))
+        elif role in ('task', 'starter') and k != 'wrapup':
+            for _, v, u, _ in _iter_numbers(_normalize(''.join(cell.get('source', [])))):
+                G.append((v, u, i, False))
+            if k != 'checkpoint':
+                for _, v, u, _ in _iter_numbers(_normalize(_cell_output_text(cell))):
+                    G.append((v, u, i, True))
+
+    for i, cell in enumerate(cells):
+        k = kind.get(i)
+        if k is None or k == 'self' or i in removed:
+            continue
+        cid = cell.get('id') or f'index {i}'
+        marker = _answer_marker(cell)
+        if marker:
+            raise BuildError(f'признак ответа в student: {cid}: {marker}', cell=i)
+        G_c = [(v, u) for (v, u, fc, out) in G if not (fc == i and not out)]
+        if cell.get('cell_type') == 'code':
+            for tok, x, unit, sig in _iter_numbers(_normalize(''.join(cell.get('source', [])))):
+                if _informative(x, sig, is_code_source=True):
+                    _raise_leak(cid, i, tok, x, unit, E, G_c)
+            for tok, x, unit, sig in _iter_numbers(_normalize(_cell_output_text(cell))):
+                if _informative(x, sig, is_code_source=False):
+                    _raise_leak(cid, i, tok, x, unit, E, G_c)
+        else:
+            for tok, x, unit, sig in _iter_numbers(_normalize(''.join(cell.get('source', [])))):
+                if _informative(x, sig, is_code_source=False):
+                    _raise_leak(cid, i, tok, x, unit, E, G_c)
+
+
+def _raise_leak(cid, i, tok, x, unit, E, G_c):
+    for e in E:
+        if _approx(x, unit, e) and not any(u <= unit * (1 + 1e-9) and _approx(v, u, e) for v, u in G_c):
+            raise BuildError(f'утечка эталона: {cid}: число {tok} совпадает с эталоном {e:g}', cell=i)
+
+
+# ---------------------------------------------------------------- C.2: статические зависимости
+
+_BUILTINS = set(dir(builtins))
+
+
+def _parse_code(source):
+    try:
+        return ast.parse(source)
+    except SyntaxError:
+        return None
+
+
+def _name_binding_targets(target, names):
+    if isinstance(target, ast.Name):
+        names.add(target.id)
+    elif isinstance(target, (ast.Tuple, ast.List)):
+        for elt in target.elts:
+            _name_binding_targets(elt, names)
+    elif isinstance(target, ast.Starred):
+        _name_binding_targets(target.value, names)
+
+
+def _expr_bindings(node, names):
+    if isinstance(node, ast.NamedExpr):
+        _name_binding_targets(node.target, names)
+        _expr_bindings(node.value, names)
+    else:
+        for child in ast.iter_child_nodes(node):
+            _expr_bindings(child, names)
+
+
+def _match_pattern_bindings(pattern, names):
+    if isinstance(pattern, ast.MatchAs):
+        if pattern.name:
+            names.add(pattern.name)
+        if pattern.pattern:
+            _match_pattern_bindings(pattern.pattern, names)
+    elif isinstance(pattern, ast.MatchStar):
+        if pattern.name:
+            names.add(pattern.name)
+    elif isinstance(pattern, ast.MatchMapping):
+        for p in pattern.patterns:
+            _match_pattern_bindings(p, names)
+        if pattern.rest:
+            names.add(pattern.rest)
+    elif isinstance(pattern, ast.MatchClass):
+        for p in pattern.patterns:
+            _match_pattern_bindings(p, names)
+    elif isinstance(pattern, ast.MatchOr):
+        for p in pattern.patterns:
+            _match_pattern_bindings(p, names)
+
+
+def _stmt_bindings(node, names):
+    """Связывания одного statement на уровне модуля (не заходит в тела def/class)."""
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        names.add(node.name)
+        return
+    if isinstance(node, ast.Import):
+        for a in node.names:
+            names.add((a.asname or a.name).split('.')[0])
+        return
+    if isinstance(node, ast.ImportFrom):
+        for a in node.names:
+            if a.name != '*':
+                names.add(a.asname or a.name)
+        return
+    if isinstance(node, ast.Assign):
+        for t in node.targets:
+            _name_binding_targets(t, names)
+        return
+    if isinstance(node, ast.AnnAssign):
+        _name_binding_targets(node.target, names)
+        return
+    if isinstance(node, ast.AugAssign):
+        _name_binding_targets(node.target, names)
+        return
+    if isinstance(node, ast.NamedExpr):
+        _name_binding_targets(node.target, names)
+        return
+    if isinstance(node, (ast.For, ast.AsyncFor)):
+        _name_binding_targets(node.target, names)
+        for s in node.body + node.orelse:
+            _stmt_bindings(s, names)
+        return
+    if isinstance(node, (ast.With, ast.AsyncWith)):
+        for item in node.items:
+            if item.optional_vars:
+                _name_binding_targets(item.optional_vars, names)
+        for s in node.body:
+            _stmt_bindings(s, names)
+        return
+    if isinstance(node, ast.If):
+        for s in node.body + node.orelse:
+            _stmt_bindings(s, names)
+        return
+    if isinstance(node, ast.While):
+        for s in node.body + node.orelse:
+            _stmt_bindings(s, names)
+        return
+    if isinstance(node, ast.Try):
+        for s in node.body + node.orelse + node.finalbody:
+            _stmt_bindings(s, names)
+        for h in node.handlers:
+            if h.name:
+                names.add(h.name)
+            for s in h.body:
+                _stmt_bindings(s, names)
+        return
+    if isinstance(node, ast.Match):
+        for case in node.cases:
+            _match_pattern_bindings(case.pattern, names)
+            for s in case.body:
+                _stmt_bindings(s, names)
+        return
+    if isinstance(node, ast.Expr):
+        _expr_bindings(node.value, names)
+
+
+def _module_bindings(tree):
+    names = set()
+    for stmt in tree.body:
+        _stmt_bindings(stmt, names)
+    return names
+
+
+def _arg_names(args):
+    names = set()
+    for a in [*args.posonlyargs, *args.args, *args.kwonlyargs]:
+        names.add(a.arg)
+    if args.vararg:
+        names.add(args.vararg.arg)
+    if args.kwarg:
+        names.add(args.kwarg.arg)
+    return names
+
+
+def _args_loads(args, loads):
+    for a in [*args.posonlyargs, *args.args, *args.kwonlyargs]:
+        if a.annotation:
+            _module_loads_walk(a.annotation, loads)
+    if args.vararg and args.vararg.annotation:
+        _module_loads_walk(args.vararg.annotation, loads)
+    if args.kwarg and args.kwarg.annotation:
+        _module_loads_walk(args.kwarg.annotation, loads)
+    for d in args.defaults:
+        _module_loads_walk(d, loads)
+    for d in args.kw_defaults:
+        if d:
+            _module_loads_walk(d, loads)
+
+
+def _module_loads_walk(node, loads):
+    """Load-имена модульного уровня в statement (не заходит в тела def/class/lambda)."""
+    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+        loads.append(node.id)
+        return
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        for d in node.decorator_list:
+            _module_loads_walk(d, loads)
+        _args_loads(node.args, loads)
+        if node.returns:
+            _module_loads_walk(node.returns, loads)
+        return
+    if isinstance(node, ast.Lambda):
+        _args_loads(node.args, loads)
+        return
+    if isinstance(node, ast.ClassDef):
+        for d in node.decorator_list:
+            _module_loads_walk(d, loads)
+        for b in node.bases:
+            _module_loads_walk(b, loads)
+        for kw in node.keywords:
+            _module_loads_walk(kw.value, loads)
+        return
+    for child in ast.iter_child_nodes(node):
+        _module_loads_walk(child, loads)
+
+
+def _declared(body, kind):
+    names = set()
+    cls = ast.Global if kind == 'global' else ast.Nonlocal
+    for stmt in body:
+        if isinstance(stmt, cls):
+            names.update(stmt.names)
+    return names
+
+
+def _func_scope_walk(node, params, locals_, globals_, nonlocals_, free):
+    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+        n = node.id
+        if n not in params and n not in locals_ and n not in globals_ and n not in nonlocals_:
+            free.append(n)
+        return
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        for d in node.decorator_list:
+            _func_scope_walk(d, params, locals_, globals_, nonlocals_, free)
+        for a in [*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs]:
+            if a.annotation:
+                _func_scope_walk(a.annotation, params, locals_, globals_, nonlocals_, free)
+        if node.args.vararg and node.args.vararg.annotation:
+            _func_scope_walk(node.args.vararg.annotation, params, locals_, globals_, nonlocals_, free)
+        if node.args.kwarg and node.args.kwarg.annotation:
+            _func_scope_walk(node.args.kwarg.annotation, params, locals_, globals_, nonlocals_, free)
+        for d in node.args.defaults:
+            _func_scope_walk(d, params, locals_, globals_, nonlocals_, free)
+        for d in node.args.kw_defaults:
+            if d:
+                _func_scope_walk(d, params, locals_, globals_, nonlocals_, free)
+        if node.returns:
+            _func_scope_walk(node.returns, params, locals_, globals_, nonlocals_, free)
+        free.extend(_function_free_loads(node))
+        return
+    if isinstance(node, ast.Lambda):
+        for a in [*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs]:
+            if a.annotation:
+                _func_scope_walk(a.annotation, params, locals_, globals_, nonlocals_, free)
+        for d in node.args.defaults:
+            _func_scope_walk(d, params, locals_, globals_, nonlocals_, free)
+        free.extend(_lambda_free_loads(node))
+        return
+    if isinstance(node, ast.ClassDef):
+        for d in node.decorator_list:
+            _func_scope_walk(d, params, locals_, globals_, nonlocals_, free)
+        for b in node.bases:
+            _func_scope_walk(b, params, locals_, globals_, nonlocals_, free)
+        for kw in node.keywords:
+            _func_scope_walk(kw.value, params, locals_, globals_, nonlocals_, free)
+        _class_body_loads(node.body, free)
+        return
+    for child in ast.iter_child_nodes(node):
+        _func_scope_walk(child, params, locals_, globals_, nonlocals_, free)
+
+
+def _function_free_loads(fn):
+    params = _arg_names(fn.args)
+    body = fn.body
+    locals_ = _bound_names_in_scope(body)
+    globals_ = _declared(body, 'global')
+    nonlocals_ = _declared(body, 'nonlocal')
+    free = []
+    for stmt in body:
+        _func_scope_walk(stmt, params, locals_, globals_, nonlocals_, free)
+    return free
+
+
+def _bound_names_in_scope(body):
+    names = set()
+    for stmt in body:
+        _stmt_bindings(stmt, names)
+    return names
+
+
+def _lambda_free_loads(lam):
+    params = _arg_names(lam.args)
+    free = []
+
+    def visit(node):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            if node.id not in params:
+                free.append(node.id)
+            return
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            return
+        if isinstance(node, ast.Lambda):
+            free.extend(_lambda_free_loads(node))
+            return
+        for child in ast.iter_child_nodes(node):
+            visit(child)
+
+    visit(lam.body)
+    return free
+
+
+def _class_body_loads(body, free):
+    for stmt in body:
+        for node in ast.walk(stmt):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                free.append(node.id)
+
+
+def _collect_stmt_function_free(stmt, free):
+    if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        free.extend(_function_free_loads(stmt))
+        return
+    if isinstance(stmt, ast.ClassDef):
+        _class_body_loads(stmt.body, free)
+        return
+    for node in ast.walk(stmt):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            free.extend(_function_free_loads(node))
+        elif isinstance(node, ast.Lambda):
+            free.extend(_lambda_free_loads(node))
+
+
+def _unverifiable_reason(source):
+    """C.2(в): магия, `from ... import *`, вызовы exec/eval/globals/locals."""
+    for line in source.split('\n'):
+        if re.match(r'^\s*[%!]{1,2}', line):
+            return f'магия IPython: {line.strip()!r}'
+    tree = _parse_code(source)
+    if tree is None:
+        return 'синтаксическая ошибка (непроверяемо)'
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            if any(a.name == '*' for a in node.names):
+                return 'from ... import *'
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) \
+                and node.func.id in ('exec', 'eval', 'globals', 'locals'):
+            return f'вызов {node.func.id}()'
+    return None
+
+
+def _check_deps(nb, analysis):
+    """C.2: нарушение → BuildError (имя и ячейки-источники). Пусто → None."""
+    cells = nb['cells']
+    removed = set(analysis['removed'])
+    kept = [i for i in range(len(cells)) if i not in removed]
+    kept_set = set(kept)
+
+    student_module_names = set()
+    teacher_binding_cells = {}
+    for i, cell in enumerate(cells):
+        if cell.get('cell_type') != 'code':
+            continue
+        tree = _parse_code(''.join(cell.get('source', [])))
+        if tree is None:
+            continue
+        for name in _module_bindings(tree):
+            teacher_binding_cells.setdefault(name, []).append(i)
+            if i in kept_set:
+                student_module_names.add(name)
+
+    earlier = set()
+    for i in kept:
+        cell = cells[i]
+        if cell.get('cell_type') != 'code':
+            continue
+        source = ''.join(cell.get('source', []))
+        reason = _unverifiable_reason(source)
+        if reason:
+            raise BuildError(f'статически непроверяемо: {cell.get("id") or i}: {reason}', cell=i)
+        tree = _parse_code(source)
+        if tree is None:
+            raise BuildError(f'статически непроверяемо: {cell.get("id") or i}: синтаксическая ошибка', cell=i)
+        unresolved = {}
+        for stmt in tree.body:
+            stmt_bindings = _stmt_bindings_set(stmt)
+            module_loads = _stmt_module_loads(stmt)
+            free = []
+            _collect_stmt_function_free(stmt, free)
+            for name in module_loads:
+                if name not in earlier and name not in stmt_bindings and name not in _BUILTINS:
+                    unresolved.setdefault(name, set()).update(teacher_binding_cells.get(name, []))
+            for name in free:
+                if name not in student_module_names and name not in _BUILTINS:
+                    unresolved.setdefault(name, set()).update(teacher_binding_cells.get(name, []))
+            earlier.update(stmt_bindings)
+        if unresolved:
+            parts = []
+            for name, binds in sorted(unresolved.items()):
+                ids = [cells[j].get('id') or f'index {j}' for j in sorted(binds)]
+                removed_ids = [cells[j].get('id') or f'index {j}' for j in sorted(binds) if j in removed]
+                if ids and set(binds) <= removed:
+                    parts.append(f'{name} (определено только в вырезанных: {", ".join(ids)})')
+                elif removed_ids:
+                    parts.append(f'{name} (определено в: {", ".join(ids) or "—"}; вырезанные: {", ".join(removed_ids)})')
+                else:
+                    parts.append(f'{name} (определено в: {", ".join(ids) or "—"})')
+            raise BuildError(
+                f'имя в student не определено: {cell.get("id") or i}: ' + '; '.join(parts), cell=i)
+
+
+def _stmt_module_loads(stmt):
+    loads = []
+    _module_loads_walk(stmt, loads)
+    return loads
+
+
+def _stmt_bindings_set(stmt):
+    names = set()
+    _stmt_bindings(stmt, names)
+    return names
+
+
+def check_student(nb, analysis, key_dir=None):
+    """C.0–C.2: детекторы на промежуточном student. Нарушение → BuildError, пусто → None."""
+    _check_leaks(nb, analysis, key_dir)
+    _check_deps(nb, analysis)
+
+
 def write_handout(nb, lesson, env_dst):
     """Пишет `handout/<slug>/`: student-ноутбук + data/. Возвращает {student, handout, report}."""
-    student, report = student_notebook(nb)
+    student, report = student_notebook(nb, key_dir=lesson.folder / 'data')
     slug = lesson.slug
     nb_name = lesson.notebook.name
     handout_dir = env_dst / 'handout' / slug
@@ -366,7 +957,7 @@ def _cli(argv):
     if args.cmd == 'student':
         nb_path = Path(args.nb)
         nb = json.loads(nb_path.read_text(encoding='utf-8'))
-        student, report = student_notebook(nb)
+        student, report = student_notebook(nb, key_dir=nb_path.parent / 'data')
         out = Path(args.out)
         out.mkdir(parents=True, exist_ok=True)
         (out / 'practice.ipynb').write_text(
