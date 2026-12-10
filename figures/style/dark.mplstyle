@@ -1,0 +1,18 @@
+# Тёмная палитра фигур — одна на всё, значения равны переменным env/css/app.css
+# (:root[data-theme="dark"]): --text #e8eaed, --muted #9aa3af, --border #2b313a.
+# Файл описывает палитру для читателя и теста ENV-63; применяет её figures/restyle.py.
+#
+# Роли (как в ADR 0036 D2):
+#   текст (заголовок, подписи осей, легенда, аннотации)   -> --text   #e8eaed
+#   оси, деления, контуры                                  -> --muted  #9aa3af
+#   сетка, рамка легенды                                   -> --border #2b313a
+#   фон фигуры и осей                                      -> прозрачный
+
+text.color: "#e8eaed"
+axes.edgecolor: "#9aa3af"
+xtick.color: "#9aa3af"
+ytick.color: "#9aa3af"
+grid.color: "#2b313a"
+legend.edgecolor: "#2b313a"
+figure.facecolor: none
+axes.facecolor: none

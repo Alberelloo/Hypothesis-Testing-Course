@@ -12,6 +12,12 @@ site_out/
 # Офлайн-пакет «Лектория» (ENV-02c): колёса не коммитятся
 dist/
 
+# Временный вывод прогона фигур (ENV-09): источник для переноса outputs, не артефакт
+figures/*/run-outputs.json
+
+# Кэш шрифтов matplotlib в MPLCONFIGDIR=figures/rc (создаётся при прогоне)
+figures/rc/fontlist-*.json
+
 # Python
 __pycache__/
 *.py[cod]

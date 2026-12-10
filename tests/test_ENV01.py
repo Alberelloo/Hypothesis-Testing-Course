@@ -460,6 +460,9 @@ ALLOWED_RX = [
     r"^reports/.*ENV-series.*\.md$",
     r"^docs/design/README\.md$",
     r"^figures/",
+    r"^reports/.*ENV-09.*\.md$",
+    r"^tests/test_ENV09\.py$",
+    r"^1\. Дизайн и анализ экспериментов/06[^/]*/lecture\.ipynb$",
     r"^env/scripts/",
     r"^env/requirements-kernel\.txt$",
     r"^reports/.*ENV-02c.*\.md$",
@@ -474,6 +477,7 @@ ALLOWED_RX = [
     r"^specs/ENV-01\.md$",
     r"^specs/ENV-02\.md$",
     r"^specs/ENV-06\.md$",
+    r"^specs/ENV-08\.md$",
     r"^tests/test_ENV06\.py$",
     r"^reports/.*ENV-06.*\.md$",
     r"^reports/cycles/ENV-06-.*\.json$",
@@ -498,7 +502,10 @@ def test_ENV01E_diff_within_whitelist():
     changed = _git("diff", "--name-only", base, rev).splitlines()
     for f in changed:
         assert any(re.match(rx, f) for rx in ALLOWED_RX), f"файл вне белого списка: {f}"
-    assert not any(f.endswith(".ipynb") for f in changed)
+    # ENV-09: ноутбуки меняет только блок перевыполнения — точный путь л06 (ADR 0036 D8).
+    nb_allowed = re.compile(r"^1\. Дизайн и анализ экспериментов/06[^/]*/lecture\.ipynb$")
+    ipynb_changed = [f for f in changed if f.endswith(".ipynb")]
+    assert all(nb_allowed.match(f) for f in ipynb_changed), f"изменены ноутбуки вне ENV-09: {ipynb_changed}"
 
 
 def test_ENV01E_build_site_functions_unchanged():

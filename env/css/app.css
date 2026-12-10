@@ -143,6 +143,23 @@ figure.figure {
 }
 figure.figure img { display: block; max-width: 100%; height: auto; }
 
+/* ENV-09: SVG-фигура в двух темах — прозрачный фон (светлая/тёмная SVG несут свой фон). */
+figure.figure-svg {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.6rem;
+  box-shadow: var(--shadow);
+  margin: 0.6em 0;
+}
+.figure-svg-dark { display: none; }
+:root[data-theme="dark"] .figure-svg-light { display: none; }
+:root[data-theme="dark"] .figure-svg-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .figure-svg-light { display: none; }
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .figure-svg-dark { display: block; }
+}
+
 /* ENV-06 D.3: тема токенов highlight.js через --tok-*. */
 .hljs-comment { color: var(--tok-comment); font-style: italic; }
 .hljs-keyword { color: var(--tok-keyword); font-weight: 600; }

@@ -338,6 +338,23 @@ function htmlOutStyle(containerEl) {
   return ':root{' + parts.join('; ') + '; color-scheme: ' + scheme + ';}';
 }
 
+// ENV-09: пара SVG light/dark в одной фигуре; видимость переключает CSS по теме.
+function renderFigureSvg(el, figures) {
+  const fig = document.createElement('figure');
+  fig.className = 'figure-svg';
+  const light = document.createElement('img');
+  light.className = 'figure-svg-light';
+  light.alt = '';
+  light.src = figures.light;
+  const dark = document.createElement('img');
+  dark.className = 'figure-svg-dark';
+  dark.alt = '';
+  dark.src = figures.dark;
+  fig.appendChild(light);
+  fig.appendChild(dark);
+  el.appendChild(fig);
+}
+
 function renderHtml(el, html) {
   const iframe = document.createElement('iframe');
   iframe.className = 'html-output';
@@ -382,6 +399,11 @@ function renderRich(el, data, suppressText, opts) {
   } else if (mime === 'text/html') {
     renderHtml(el, data[mime]);
   } else if (mime === 'image/png') {
+    // ENV-09: у ячейки с артефактом — пара SVG (light/dark), иначе PNG-карточка (ENV-06 G.3).
+    if (opts.figures && opts.figures.light && opts.figures.dark) {
+      renderFigureSvg(el, opts.figures);
+      return;
+    }
     const fig = document.createElement('figure');
     fig.className = 'figure';
     const img = document.createElement('img');
@@ -455,7 +477,7 @@ export function renderOutputs(el, outputs, opts) {
 function outputsDiv(cell, opts) {
   const outputs = document.createElement('div');
   outputs.className = 'outputs';
-  renderOutputs(outputs, cell.outputs, opts);
+  renderOutputs(outputs, cell.outputs, Object.assign({}, opts, { figures: cell.figures }));
   return outputs;
 }
 

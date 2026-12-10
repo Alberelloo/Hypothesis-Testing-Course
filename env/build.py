@@ -441,6 +441,43 @@ def _copy_data(lesson, dest):
     return n
 
 
+# --- ENV-09: SVG-фигуры из figures/<slug>/ (ADR 0036 D1) ---
+
+def _load_figures(lesson, nb, env_dst):
+    """Читает `figures/<slug>/manifest.json`, сверяет sha256 ноутбука, копирует SVG в бандл.
+
+    Возвращает {cell_id: {light, dark}} — пути относительно корня бандла env; без манифеста —
+    None (занятие показывается PNG-карточкой). Расхождение sha256 — BuildError (сборка падает).
+    """
+    root = Path(__file__).resolve().parent.parent
+    manifest_path = root / 'figures' / lesson.slug / 'manifest.json'
+    if not manifest_path.is_file():
+        return None
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    if manifest.get('notebook_sha256') != _sha256(lesson.notebook):
+        raise BuildError(
+            f'sha256 ноутбука расходится с figures/{lesson.slug}/manifest.json; '
+            f'пересоберите фигуры: python figures/build.py --lesson {lesson.number}',
+            lesson=lesson.id)
+    dst_dir = env_dst / 'figures' / lesson.slug
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    figures = {}
+    for f in manifest.get('figures', []):
+        cell, light, dark = f.get('cell'), f.get('light'), f.get('dark')
+        if not cell or not light or not dark:
+            raise BuildError(f'неполная запись фигуры в figures/{lesson.slug}/manifest.json', lesson=lesson.id)
+        for name in (light, dark):
+            src = manifest_path.parent / name
+            if not src.is_file():
+                raise BuildError(f'нет файла фигуры {name}', lesson=lesson.id)
+            shutil.copyfile(src, dst_dir / name)
+        figures[cell] = {
+            'light': f'figures/{lesson.slug}/{light}',
+            'dark': f'figures/{lesson.slug}/{dark}',
+        }
+    return figures
+
+
 # --- ENV-07: главная страница, чистка паспорта, пустые титулы ---
 
 PASSPORT_TIME = re.compile(r'\*\*Время:\*\*\s*([\d.]+)\s*ч')
@@ -587,6 +624,11 @@ def _parse_blocks(plan_path):
 def _build_lesson(lesson, nb, env_dst, block_id=None):
     slug = lesson.slug
     data = build_lesson_data(nb, lesson)
+    figures = _load_figures(lesson, nb, env_dst)
+    if figures:
+        for c in data['cells']:
+            if c.get('id') in figures:
+                c['figures'] = figures[c['id']]
     readme_text = lesson.readme.read_text(encoding='utf-8').replace('\r\n', '\n') if lesson.readme.exists() else ''
     hours = _lesson_hours(readme_text)
     if hours is not None:
@@ -630,6 +672,7 @@ def _build_lesson(lesson, nb, env_dst, block_id=None):
         'data': {'path': f'data/{slug}.json', 'sha256': _sha256(data_path)},
         'notes': {'path': f'notes/{slug}.json', 'sha256': _sha256(notes_path), 'cells': len(notes)},
         'outputs': _count_outputs(nb),
+        'figures': sorted(figures) if figures else [],
     }
 
 
