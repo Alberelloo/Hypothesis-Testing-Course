@@ -3,7 +3,7 @@
  "lesson": "03. Метрики и доверие к тесту",
  "notebook_sha256": "7b55e0352c6e455eca2874a34547921a0e5adb263c5e93d9f13a55d9c58f80dd",
  "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
- "tool_sha256": "742322deeb73a0500aed24d6dfc5c7f33c028e23d28316c7326f80465ae7e7f7",
+ "tool_sha256": "845570d870e90543dd9ff871433fd6dd531b207b42f0854e76a59ad0020251af",
  "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
  "figures": [
   {
@@ -77,5 +77,6 @@
    "dark_sha256": "b6f7dd2bc9f3f76684699e7ebccfeeaffbaba4e4c4122c36d3e390521fd44628"
   }
  ],
- "cache_key": "846c1da8ed9f0931294fd1cb8c3cf98aa25c9b6200d6f1a50274f1905b20db44"
+ "interact": [],
+ "cache_key": "6f2472dc29ea2a7c504530737b8346e35ab75a4299ae0b9748c8315c03994e85"
 }
