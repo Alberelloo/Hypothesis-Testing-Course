@@ -14,6 +14,13 @@
    "cause": "file",
    "max_mb": 5.1,
    "task": "ENV-09b-fix3"
+  },
+  {
+   "lesson": "l12",
+   "cell": "gen038",
+   "cause": "lesson",
+   "max_mb": 2.8,
+   "task": "ENV-09d3"
   }
  ]
 }
