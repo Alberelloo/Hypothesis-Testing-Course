@@ -3,7 +3,7 @@
  "lesson": "07. Опасность малой мощности. Ошибки S и M типов",
  "notebook_sha256": "9d4068d7199a487c2e79455a22b2ba5d146d1ca6b1b04c299b56cf6447556bdd",
  "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
- "tool_sha256": "742322deeb73a0500aed24d6dfc5c7f33c028e23d28316c7326f80465ae7e7f7",
+ "tool_sha256": "845570d870e90543dd9ff871433fd6dd531b207b42f0854e76a59ad0020251af",
  "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
  "figures": [
   {
@@ -42,5 +42,522 @@
    "dark_sha256": "dff4e59c6dcddf9eba0a1dae6b20fa6ad42bc3349796cafeba92d74018b9c7d8"
   }
  ],
- "cache_key": "f92d906286468b532672ef5201cfc2bd0d6c8d3e23b042eed341051a2d803d03"
+ "interact": [
+  {
+   "cell": "89a828b83d0e",
+   "call": 1,
+   "status": "ok",
+   "reason": null,
+   "axis": {
+    "name": "uplift_pp",
+    "type": "FloatSlider",
+    "default": 0.2,
+    "default_index": 1,
+    "min": 0.05,
+    "max": 2.0,
+    "step": 0.05
+   },
+   "grid": [
+    {
+     "index": 0,
+     "value": 0.05,
+     "label": "0.05"
+    },
+    {
+     "index": 1,
+     "value": 0.2,
+     "label": "0.2"
+    },
+    {
+     "index": 2,
+     "value": 0.55,
+     "label": "0.55"
+    },
+    {
+     "index": 3,
+     "value": 0.8,
+     "label": "0.8"
+    },
+    {
+     "index": 4,
+     "value": 1.0,
+     "label": "1.0"
+    },
+    {
+     "index": 5,
+     "value": 1.25,
+     "label": "1.25"
+    },
+    {
+     "index": 6,
+     "value": 1.5,
+     "label": "1.5"
+    },
+    {
+     "index": 7,
+     "value": 1.75,
+     "label": "1.75"
+    },
+    {
+     "index": 8,
+     "value": 2.0,
+     "label": "2.0"
+    }
+   ],
+   "fixed": [
+    {
+     "name": "n_per_group",
+     "type": "FloatLogSlider",
+     "value": 5000.0
+    },
+    {
+     "name": "base_rate",
+     "type": "FloatSlider",
+     "value": 0.1
+    }
+   ],
+   "frames": [
+    {
+     "index": 0,
+     "value": 0.05,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 84211,
+     "files": {
+      "light": "interact/89a828b83d0e__uplift_pp__0-light.svg",
+      "dark": "interact/89a828b83d0e__uplift_pp__0-dark.svg"
+     },
+     "sha256": {
+      "light": "5f8129be6593b5905cf232770ab775c8573c13162be20701825c352f9a5da525",
+      "dark": "240d9594b40cf09e769feba9b72f953e74434c4c473910631833de02d5698abc"
+     }
+    },
+    {
+     "index": 1,
+     "value": 0.2,
+     "default": true,
+     "kind": "svg",
+     "text": "",
+     "bytes": 84179,
+     "files": {
+      "light": "interact/89a828b83d0e__uplift_pp__1-light.svg",
+      "dark": "interact/89a828b83d0e__uplift_pp__1-dark.svg"
+     },
+     "sha256": {
+      "light": "6d50969b5a3dfa67c93ea98482f9675b26d57b368fa9e42638a9bcacac747c22",
+      "dark": "ba431f7974e4e2bd0caeb09001c10df26a50558afa75e8b508fd972b480cf1b6"
+     }
+    },
+    {
+     "index": 2,
+     "value": 0.55,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 84281,
+     "files": {
+      "light": "interact/89a828b83d0e__uplift_pp__2-light.svg",
+      "dark": "interact/89a828b83d0e__uplift_pp__2-dark.svg"
+     },
+     "sha256": {
+      "light": "80bdeaf3b84c7c81d69340a4742a63867ea88cb85cf85cab51da36f1b76b2fe1",
+      "dark": "953ebbacb75688f40d71f64dea57ccd0566c91fcb69102cfbd606620e6427930"
+     }
+    },
+    {
+     "index": 3,
+     "value": 0.8,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 86687,
+     "files": {
+      "light": "interact/89a828b83d0e__uplift_pp__3-light.svg",
+      "dark": "interact/89a828b83d0e__uplift_pp__3-dark.svg"
+     },
+     "sha256": {
+      "light": "cbced3a7f988681dd17a5c665d71dbd849c44680ec5fc77a92def09e72a436a1",
+      "dark": "4713109e117ff84bb2c8f706dc923b77c884a414c1490ba4f1adcd06e2741b02"
+     }
+    },
+    {
+     "index": 4,
+     "value": 1.0,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 88753,
+     "files": {
+      "light": "interact/89a828b83d0e__uplift_pp__4-light.svg",
+      "dark": "interact/89a828b83d0e__uplift_pp__4-dark.svg"
+     },
+     "sha256": {
+      "light": "c62b971e1261970386173c40a6e356a770283dcbdee8c5dbf3e66e34e6c8b902",
+      "dark": "47a044998f99fd1f7387ba2c6f2b67663407c62731a9467396f5c41a5791c335"
+     }
+    },
+    {
+     "index": 5,
+     "value": 1.25,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 93551,
+     "files": {
+      "light": "interact/89a828b83d0e__uplift_pp__5-light.svg",
+      "dark": "interact/89a828b83d0e__uplift_pp__5-dark.svg"
+     },
+     "sha256": {
+      "light": "ffcdc3df6fe2788d94cd3cee1abd7ef73b030974fea71d3c48495aa2a74235cb",
+      "dark": "2031e4fcd6867f9ff2a6c12c2027bc3550931103ca4cdaf76cbeb391a067097a"
+     }
+    },
+    {
+     "index": 6,
+     "value": 1.5,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 95109,
+     "files": {
+      "light": "interact/89a828b83d0e__uplift_pp__6-light.svg",
+      "dark": "interact/89a828b83d0e__uplift_pp__6-dark.svg"
+     },
+     "sha256": {
+      "light": "219093c2b42f929616513c02fbb126d5f399b06d30743790e9357981658d7362",
+      "dark": "97d60e57eac48e1f378369648553fe65847f6b97d55380ec31ba830703e2d24a"
+     }
+    },
+    {
+     "index": 7,
+     "value": 1.75,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 92617,
+     "files": {
+      "light": "interact/89a828b83d0e__uplift_pp__7-light.svg",
+      "dark": "interact/89a828b83d0e__uplift_pp__7-dark.svg"
+     },
+     "sha256": {
+      "light": "19e6d95616f94e7bbc4390155d7e63cbe7199a9771d43661ecaa5f0e5da8d466",
+      "dark": "67de6447577c1e0bfc445196102a0e4cd9812055fb5716094915eee4af4cabd6"
+     }
+    },
+    {
+     "index": 8,
+     "value": 2.0,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 94053,
+     "files": {
+      "light": "interact/89a828b83d0e__uplift_pp__8-light.svg",
+      "dark": "interact/89a828b83d0e__uplift_pp__8-dark.svg"
+     },
+     "sha256": {
+      "light": "d3d6397370aa8681cdf1c80c030f1ffd25703a505f4a10159c715cfa643e99fb",
+      "dark": "ba114551a08fba973a7349440e64511e34b835952d0010e5ac9e8cd166b7282a"
+     }
+    }
+   ],
+   "ref": {
+    "light": "interact/89a828b83d0e__uplift_pp__ref-light.svg",
+    "dark": "interact/89a828b83d0e__uplift_pp__ref-dark.svg",
+    "sha256": {
+     "light": "6d50969b5a3dfa67c93ea98482f9675b26d57b368fa9e42638a9bcacac747c22",
+     "dark": "ba431f7974e4e2bd0caeb09001c10df26a50558afa75e8b508fd972b480cf1b6"
+    }
+   },
+   "first_text": "",
+   "t_first": 0.8566584369982593,
+   "t_frames": 4.481622358987806,
+   "params": [
+    {
+     "name": "uplift_pp",
+     "type": "FloatSlider",
+     "value": 0.2,
+     "axis": true
+    },
+    {
+     "name": "n_per_group",
+     "type": "FloatLogSlider",
+     "value": 5000.0,
+     "axis": false
+    },
+    {
+     "name": "base_rate",
+     "type": "FloatSlider",
+     "value": 0.1,
+     "axis": false
+    }
+   ],
+   "default_matches_ref": true
+  },
+  {
+   "cell": "6c1296ff7351",
+   "call": 1,
+   "status": "ok",
+   "reason": null,
+   "axis": {
+    "name": "estimate_pp",
+    "type": "FloatSlider",
+    "default": 1.5,
+    "default_index": 6,
+    "min": -3.0,
+    "max": 3.0,
+    "step": 0.1
+   },
+   "grid": [
+    {
+     "index": 0,
+     "value": -3.0,
+     "label": "-3.0"
+    },
+    {
+     "index": 1,
+     "value": -2.2,
+     "label": "-2.2"
+    },
+    {
+     "index": 2,
+     "value": -1.5,
+     "label": "-1.5"
+    },
+    {
+     "index": 3,
+     "value": -0.8,
+     "label": "-0.8"
+    },
+    {
+     "index": 4,
+     "value": 0.0,
+     "label": "0.0"
+    },
+    {
+     "index": 5,
+     "value": 0.8,
+     "label": "0.8"
+    },
+    {
+     "index": 6,
+     "value": 1.5,
+     "label": "1.5"
+    },
+    {
+     "index": 7,
+     "value": 2.2,
+     "label": "2.2"
+    },
+    {
+     "index": 8,
+     "value": 3.0,
+     "label": "3.0"
+    }
+   ],
+   "fixed": [
+    {
+     "name": "se_pp",
+     "type": "FloatSlider",
+     "value": 0.5
+    },
+    {
+     "name": "prior_mean_pp",
+     "type": "FloatSlider",
+     "value": 0.2
+    },
+    {
+     "name": "prior_std_pp",
+     "type": "FloatSlider",
+     "value": 0.2
+    }
+   ],
+   "frames": [
+    {
+     "index": 0,
+     "value": -3.0,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 29140,
+     "files": {
+      "light": "interact/6c1296ff7351__estimate_pp__0-light.svg",
+      "dark": "interact/6c1296ff7351__estimate_pp__0-dark.svg"
+     },
+     "sha256": {
+      "light": "2dc590b9e329043b6a8fc639d7c5136aefce3ec6907c14309e97c6d2e7fc856a",
+      "dark": "2909ea34bd2b5e2781fc483a3e40f987d619fb8bd15569dc72c9d318db8bbf89"
+     }
+    },
+    {
+     "index": 1,
+     "value": -2.2,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 28076,
+     "files": {
+      "light": "interact/6c1296ff7351__estimate_pp__1-light.svg",
+      "dark": "interact/6c1296ff7351__estimate_pp__1-dark.svg"
+     },
+     "sha256": {
+      "light": "0e5e404f6d173f07c81748813a7bc0267f424b17d2d1ebcd7e65e9093a331f84",
+      "dark": "b1d9adbca8cd1b85fdf0824826b022ec32147612ba1773bad8d174de606ab517"
+     }
+    },
+    {
+     "index": 2,
+     "value": -1.5,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 27176,
+     "files": {
+      "light": "interact/6c1296ff7351__estimate_pp__2-light.svg",
+      "dark": "interact/6c1296ff7351__estimate_pp__2-dark.svg"
+     },
+     "sha256": {
+      "light": "60e6c546f24f4d28228523f1e435b864cec9f00095a62cd530f121d6933d7c10",
+      "dark": "c8ee2a6d4f7c0e516d6425aaa253f1dbf1a7046c239e2f6ceabd0d2ff54f70e9"
+     }
+    },
+    {
+     "index": 3,
+     "value": -0.8,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 32772,
+     "files": {
+      "light": "interact/6c1296ff7351__estimate_pp__3-light.svg",
+      "dark": "interact/6c1296ff7351__estimate_pp__3-dark.svg"
+     },
+     "sha256": {
+      "light": "3045423d9f27b56a0ae7e27537776f68869551162169303b09d4f7be4c5e79a0",
+      "dark": "dd83b48cd30bf1b5d5c7fd93fed608fdb7b1da57451c27e5305c33fe4d1a6362"
+     }
+    },
+    {
+     "index": 4,
+     "value": 0.0,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 32385,
+     "files": {
+      "light": "interact/6c1296ff7351__estimate_pp__4-light.svg",
+      "dark": "interact/6c1296ff7351__estimate_pp__4-dark.svg"
+     },
+     "sha256": {
+      "light": "edd71499987670b48bcff47c6d25a51ee4cd85c6f0b4c056fd136fb91888f571",
+      "dark": "4dabc09c92bd702dcfd80f5f715e4433c5fca1d72a7916ef003781885cdf8a2a"
+     }
+    },
+    {
+     "index": 5,
+     "value": 0.8,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 32643,
+     "files": {
+      "light": "interact/6c1296ff7351__estimate_pp__5-light.svg",
+      "dark": "interact/6c1296ff7351__estimate_pp__5-dark.svg"
+     },
+     "sha256": {
+      "light": "5363fb79b41272e542112258659df1d452dc4a38bd8a0ff31bf691dd71a99880",
+      "dark": "58465a00d3a2ae553bfd482b69ea4945ddda08231e594decf652e0e8b8876947"
+     }
+    },
+    {
+     "index": 6,
+     "value": 1.5,
+     "default": true,
+     "kind": "svg",
+     "text": "",
+     "bytes": 27005,
+     "files": {
+      "light": "interact/6c1296ff7351__estimate_pp__6-light.svg",
+      "dark": "interact/6c1296ff7351__estimate_pp__6-dark.svg"
+     },
+     "sha256": {
+      "light": "3c7d21b62e6c67936112da60e9d091672aa902905a6bfe44a43977964328ff2c",
+      "dark": "3f43d5a257e222863dcff2ec15df53b7a86e73a5893f2146b5724fba7c880fce"
+     }
+    },
+    {
+     "index": 7,
+     "value": 2.2,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 27227,
+     "files": {
+      "light": "interact/6c1296ff7351__estimate_pp__7-light.svg",
+      "dark": "interact/6c1296ff7351__estimate_pp__7-dark.svg"
+     },
+     "sha256": {
+      "light": "16de283991c3e17d01e41b16fb06e505fdb2dfab1a1ef41902ca4199317ef1f4",
+      "dark": "39ef2ae27fb75eacc6746a000f6b8fb3f1ef35a719d47abec0677445f8729642"
+     }
+    },
+    {
+     "index": 8,
+     "value": 3.0,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 28415,
+     "files": {
+      "light": "interact/6c1296ff7351__estimate_pp__8-light.svg",
+      "dark": "interact/6c1296ff7351__estimate_pp__8-dark.svg"
+     },
+     "sha256": {
+      "light": "1cee4dc6d2db7d4ebcfd6001ec711aa4190d13159c20bd4a4782e43af80bc8c0",
+      "dark": "48ba9b0b7dd6f49a1c3da0a206dde435bb6c317ee3b065d7fe39f39c23466b41"
+     }
+    }
+   ],
+   "ref": {
+    "light": "interact/6c1296ff7351__estimate_pp__ref-light.svg",
+    "dark": "interact/6c1296ff7351__estimate_pp__ref-dark.svg",
+    "sha256": {
+     "light": "3c7d21b62e6c67936112da60e9d091672aa902905a6bfe44a43977964328ff2c",
+     "dark": "3f43d5a257e222863dcff2ec15df53b7a86e73a5893f2146b5724fba7c880fce"
+    }
+   },
+   "first_text": "",
+   "t_first": 0.4701717709976947,
+   "t_frames": 3.623981543001719,
+   "params": [
+    {
+     "name": "estimate_pp",
+     "type": "FloatSlider",
+     "value": 1.5,
+     "axis": true
+    },
+    {
+     "name": "se_pp",
+     "type": "FloatSlider",
+     "value": 0.5,
+     "axis": false
+    },
+    {
+     "name": "prior_mean_pp",
+     "type": "FloatSlider",
+     "value": 0.2,
+     "axis": false
+    },
+    {
+     "name": "prior_std_pp",
+     "type": "FloatSlider",
+     "value": 0.2,
+     "axis": false
+    }
+   ],
+   "default_matches_ref": true
+  }
+ ],
+ "cache_key": "cfc30908299602a4c4743a31741232999a017fcfbe6a61b7dab02be7dcbfa869"
 }
