@@ -8,6 +8,10 @@
 - Ревизия 2 (лекция 06, gen032, tests/test_Q08.py): R2-INV-1…R2-INV-7 (`test_r2_inv_N_…`). R2_BASE — родитель первого
   коммита «Q17:», меняющего лекцию 06; вычисляется внутри тестов R2 (`_r2_base()`), а не на уровне модуля, чтобы
   отсутствие коммита роняло тесты R2, а не импорт модуля. R2-INV-6 дополняет INV-7 (ALLOWED и frozen расширены).
+- Слой ENV-09 (ADR 0036 D7; перевыполнение ноутбуков): `LATER_EDITS` — ячейки, чьи выводы законно изменились после
+  ревизии Q17 коммитом блока ENV-09a…e. Ячейки Q17 на HEAD сверяются с эффективной ячейкой (строгое ==): версия из
+  самого позднего коммита задач цепочки Q17 + ENV-09a…e, достижимого из Q17_LATER_FROM (по умолчанию HEAD), если он
+  новее ревизии; ячейка без записи — с ревизией. Защита записи: меняются только outputs и строка SEED, запись живая.
 """
 import ast
 import json
@@ -76,8 +80,8 @@ def _cid(c):
     return c.get("metadata", {}).get("id") or c.get("id")
 
 
-def _cell(rev, cid):
-    hits = [c for c in _nb(rev)["cells"] if _cid(c) == cid]
+def _cell(rev, cid, path=LEC02):
+    hits = [c for c in _nb(rev, path)["cells"] if _cid(c) == cid]
     assert len(hits) == 1, f"ячеек {cid!r} на {rev}: {len(hits)}"
     return hits[0]
 
@@ -103,28 +107,188 @@ def _run(src):
                               capture_output=True, text=True, encoding="utf-8", timeout=10)
 
 
-# ---------------------------------------------------------------- HEAD: ячейки Q17 не изменены поздними правками
-def _q17_cells_differ_on_head(head_cells=None):
-    """Список ячеек Q17 (02: TASK, REVIEW; 06: gen032), json-отличающихся на HEAD от ревизии Q17."""
+# ---------------------------------------------------------------- HEAD: ячейки Q17 = ревизия + слой ENV-09 (LATER_EDITS)
+# Ноутбуки перевыполнены блоками ENV-09a…e (закреплённые сиды, новые outputs, текст под новые числа), поэтому ячейка Q17
+# на HEAD законно отличается от ревизии Q17. Исключение — запись «(ноутбук, ячейка) -> задача блока» в LATER_EDITS
+# (прецедент Q17 → B12a/Q08, B22, Q21; ADR 0028). HEAD обязан быть строго равен (==) эффективной ячейке: версии из самого
+# позднего коммита задач цепочки (Q17 и семейство ENV-09a…e, ADR 0036 D7), достижимого из Q17_LATER_FROM (по умолчанию
+# HEAD), если он новее ревизии. Ячейка без записи сравнивается с ревизией напрямую. Допусков, масок и пропусков нет.
+# Защиты записи — test_q17_later_edits_keep_source_and_are_live.
+LATER_EDITS = {(LEC02, TASK): "ENV-09b"}  # ENV-09b-02 (9fe7f02): outputs b12a-02-task перенесены из прогона 1
+LATER_FROM = os.environ.get("Q17_LATER_FROM", "HEAD")
+ENV09_FAMILY = ("ENV-09a", "ENV-09b", "ENV-09c", "ENV-09d", "ENV-09e")
+SEED_LINE = re.compile(r"[ \t]*SEED[ \t]*=[ \t]*\d+[ \t]*(?:#.*)?")
+
+
+def _q17_cells():
+    """Ячейки Q17: ((ноутбук, (id…), ревизия Q17)) — 02: TASK, REVIEW; 06: gen032."""
+    return ((LEC02, (TASK, REVIEW), NB_COMMITS[-1]), (NB06, (GEN032,), _r2_commits()[-1]))
+
+
+def _is_ancestor(a, b):
+    return subprocess.run(["git", "merge-base", "--is-ancestor", a, b], cwd=ROOT, stdin=subprocess.DEVNULL,
+                          capture_output=True).returncode == 0
+
+
+def _is_task(subj, task):
+    """Тема коммита относится к задаче: «<task>: …» или «<task>-<блок>: …» (у ENV-09 темы вида «ENV-09b-02: …»)."""
+    return subj == task or subj.startswith((task + ":", task + "-"))
+
+
+def _later_commit(path, task, later_from=LATER_FROM):
+    """Последний коммит, достижимый из later_from, с темой задачи task, меняющий path; None, если нет."""
+    for ln in _git("log", later_from, "--format=%H%x09%s", "--", path).splitlines():
+        h, subj = ln.split("\t", 1)
+        if _is_task(subj, task):
+            return h
+    return None
+
+
+def _chain_commit(path, task, later_from=LATER_FROM):
+    """Самый поздний из коммитов задач цепочки ячейки (её задача на ревизии и семейство ENV-09a…e, ADR 0036 D7),
+    достижимый из later_from и меняющий path; None, если таких коммитов нет."""
+    best = None
+    for t in dict.fromkeys((task, *ENV09_FAMILY)):
+        h = _later_commit(path, t, later_from)
+        if h is not None and (best is None or _is_ancestor(best, h)):
+            best = h
+    return best
+
+
+def _effective_cell(path, cid, rev, later_from=LATER_FROM):
+    """Эффективная ячейка на HEAD: из самого позднего коммита цепочки Q17 + ENV-09a…e (ADR 0036 D7), если ячейка
+    в LATER_EDITS и коммит новее ревизии; иначе — ревизия Q17."""
+    if (path, cid) not in LATER_EDITS:
+        return _cell(rev, cid, path)
+    sha = _chain_commit(path, "Q17", later_from)
+    return _cell(sha if sha is not None and _is_ancestor(rev, sha) else rev, cid, path)
+
+
+def _q17_cells_differ_on_head(head_cells=None, later_from=LATER_FROM):
+    """Список ячеек Q17 (02: TASK, REVIEW; 06: gen032), json-отличающихся на HEAD от эффективной ячейки
+    (ревизия Q17 + слой ENV-09 по LATER_EDITS)."""
     bad = []
-    for path, ids, rev in ((LEC02, (TASK, REVIEW), NB_COMMITS[-1]), (NB06, (GEN032,), _r2_commits()[-1])):
+    for path, ids, rev in _q17_cells():
         head = {_cid(c): c for c in _nb("HEAD", path)["cells"]}
         for cid in ids:
-            want = [c for c in _nb(rev, path)["cells"] if _cid(c) == cid]
-            assert len(want) == 1, (path, cid)
             got = (head_cells or {}).get(cid, head.get(cid))
-            if got != want[0]:
+            if got != _effective_cell(path, cid, rev, later_from):
                 bad.append(cid)
     return bad
 
 
+def _first_text(outputs):
+    """Первый текстовый вывод: (список строк, индекс) либо (строка, None); если текста нет — None."""
+    for o in outputs:
+        for text in (o.get("text"), (o.get("data") or {}).get("text/plain")):
+            if isinstance(text, list) and text and isinstance(text[0], str):
+                return text, 0
+            if isinstance(text, str) and text:
+                return text, None
+    return None
+
+
+def _mutate_outputs(cell):
+    """Копия ячейки с подменённым выводом: к первому тексту дописан «x»; текста нет — добавлен stream."""
+    m = json.loads(json.dumps(cell))
+    hit = _first_text(m.get("outputs", []))
+    if hit is None:
+        m["outputs"] = list(m.get("outputs", [])) + [{"output_type": "stream", "name": "stdout", "text": ["x"]}]
+    elif hit[1] is None:
+        hit[0] += "x"
+    else:
+        hit[0][0] += "x"
+    return m
+
+
 def test_q17_cells_on_head_equal_q17_rev():
     assert _q17_cells_differ_on_head() == []
-    # детектор: подмена вывода gen032 в памяти делает проверку красной
-    head06 = {_cid(c): c for c in _nb("HEAD", NB06)["cells"]}
-    mutated = json.loads(json.dumps(head06[GEN032]))
-    mutated["outputs"][0]["text"][0] += "x"
-    assert _q17_cells_differ_on_head({GEN032: mutated}) == [GEN032]
+    # детектор: подмена outputs в копии ячейки делает проверку красной — с записью ENV-09 (b12a-02-task) и без неё
+    # (gen032); для markdown-разбора (без outputs) — подмена числа в source
+    for path, ids, _ in _q17_cells():
+        head = {_cid(c): c for c in _nb("HEAD", path)["cells"]}
+        for cid in ids:
+            cell = head[cid]
+            mutated = _mutate_outputs(cell)
+            if cell["cell_type"] != "code":  # у markdown-разбора outputs нет — подмена числа в source
+                mutated["source"] = list(mutated["source"]) + ["\n9\n"]
+            assert _q17_cells_differ_on_head({cid: mutated}) == [cid], cid
+
+
+def _src_lines(cell):
+    s = cell.get("source", "")
+    return list(s) if isinstance(s, list) else s.splitlines(keepends=True)
+
+
+def _later_edit_errors(late_cells=None, later_from=LATER_FROM):
+    """Ошибки слоя ENV-09 по записям LATER_EDITS (пустой список = норма):
+    (1) запись называет задачу, чей коммит — самый поздний в цепочке ячейки и новее ревизии Q17;
+    (2) версия исключения отличается от ревизии только outputs и строкой SEED (markdown — только числами):
+        source, metadata, id, execution_count и прочие ключи — равны;
+    (3) запись живая: без неё ячейка на HEAD отличается от ревизии (мёртвую запись удаляют, «на всякий случай» не пишут).
+    late_cells — подмена версий исключения в памяти (детекторы защиты)."""
+    errors = []
+    revs = {path: rev for path, _, rev in _q17_cells()}
+    for (path, cid), task in LATER_EDITS.items():
+        rev = revs[path]
+        sha = _later_commit(path, task, later_from)
+        if sha is None or sha == rev or not _is_ancestor(rev, sha):
+            errors.append(f"{cid}: нет коммита задачи {task!r}, меняющего ноутбук позже ревизии Q17 "
+                          f"(достижимого из {later_from})")
+            continue
+        chain = _chain_commit(path, "Q17", later_from)
+        if chain != sha:
+            errors.append(f"{cid}: запись называет {task!r}, а последнее изменение сделал {(chain or 'нет коммита')[:7]}")
+        base = _cell(rev, cid, path)
+        late = (late_cells or {}).get(cid) or _cell(sha, cid, path)
+        for k in sorted(set(base) | set(late)):
+            if k not in ("outputs", "source") and base.get(k) != late.get(k):
+                errors.append(f"{cid}: {task} меняет не только outputs/SEED — ключ {k!r}")
+        if base.get("source") != late.get("source"):
+            is_seed = lambda ln: SEED_LINE.fullmatch(ln.rstrip("\r\n"))  # noqa: E731
+            b_lines, h_lines = _src_lines(base), _src_lines(late)
+            b_seed, h_seed = [ln for ln in b_lines if is_seed(ln)], [ln for ln in h_lines if is_seed(ln)]
+            if base["cell_type"] == late["cell_type"] == "markdown":
+                if NUM.sub("#", _src(base)) != NUM.sub("#", _src(late)):
+                    errors.append(f"{cid}: {task} меняет текст разбора вне чисел")
+            elif (isinstance(base.get("source"), list) != isinstance(late.get("source"), list)
+                  # строк SEED не более одной сверх базы, строки базы не изменены и не удалены
+                  or len(h_seed) > len(b_seed) + 1
+                  or any(h_seed.count(ln) < b_seed.count(ln) for ln in b_seed)
+                  or [ln for ln in b_lines if not is_seed(ln)] != [ln for ln in h_lines if not is_seed(ln)]):
+                errors.append(f"{cid}: {task} меняет source ячейки (кроме строки SEED)")
+        if _cell("HEAD", cid, path) == base:
+            errors.append(f"{cid}: запись мертва — ячейка на HEAD равна ревизии Q17")
+    return errors
+
+
+def test_q17_later_edits_keep_source_and_are_live():
+    """ENV-09 (защита слоя исключений): исходник ячейки не изменился — версия исключения отличается от ревизии Q17
+    только outputs и строкой SEED; запись называет задачу блока и живая (без слоя ENV-09 HEAD красный)."""
+    assert _later_edit_errors() == []
+    for (path, cid), task in LATER_EDITS.items():
+        sha = _later_commit(path, task)
+        late = _cell(sha, cid, path)
+
+        def with_line(line, cell=late):
+            m = json.loads(json.dumps(cell))
+            m["source"] = (list(m["source"]) + [line]) if isinstance(m["source"], list) else m["source"] + line
+            return m
+
+        errs = _later_edit_errors({cid: with_line("x = 1\n")})
+        assert any(cid in e and "source" in e for e in errs), errs
+        m = json.loads(json.dumps(late))
+        m["metadata"] = {**m.get("metadata", {}), "env09": True}
+        errs = _later_edit_errors({cid: m})
+        assert any(cid in e and "metadata" in e for e in errs), errs
+        # строка SEED — единственное допустимое изменение source; двух строк SEED сверх базы быть не может
+        assert _later_edit_errors({cid: with_line("SEED = 2026  # сид занятия\n")}) == []
+        two = with_line("SEED = 2026  # сид занятия\n")
+        two["source"] = list(two["source"]) + ["SEED = 7\n"]
+        assert any(cid in e and "source" in e for e in _later_edit_errors({cid: two}))
+        # живость: слой, отключённый на родителе коммита блока, даёт красный ровно в этой ячейке
+        parent = _git("rev-parse", f"{sha}^").strip()
+        assert cid in _q17_cells_differ_on_head(later_from=parent), cid
 
 
 # ---------------------------------------------------------------- INV-1

@@ -8,6 +8,12 @@
 Инварианты: AI04-INV-1 (INV-5, ядро 01–08, П1, П2), AI04-INV-2 (счётчики solution/assert),
 AI04-INV-3 (INV-13 (1), ячейки П3/П4), AI04-INV-4 (INV-13 (3)–(4), CSV/README/генераторы),
 AI04-INV-5 (INV-8, hours_canon.py), AI04-INV-7 (негативные проверки). INV-9 (медиа) — test_AI_no_pii_media.py.
+
+Редакция ENV-09e (ADR 0036 D7/D8): критерий 1 больше не побайтный для ноутбуков занятия — перевыполнение ENV-09
+законно меняет в них `outputs`, строку `SEED` в первой code-ячейке и числа markdown (вне ядра ADR — ещё явный сид
+вызова библиотеки). Правило проверяется по JSON-ключам и по строкам source (`core_files_errors` → `_notebook_errors`);
+метаданные, состав/порядок/id/типы ячеек, `execution_count` и все прочие файлы — как на базе. Детекторы и положительный
+контроль — тесты `test_neg_env09_*` / `test_pos_env09_*` (мутации во временных копиях лекций).
 """
 from __future__ import annotations
 
@@ -20,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import io
 import textwrap
 from collections import Counter
@@ -125,17 +132,111 @@ def _head_nb(head: Path, rel: str) -> dict:
 
 # ---------------------------------------------------------------- предикаты
 
+# Перевыполнение ноутбуков (ENV-09, ADR 0036 D5/D8): чем ноутбук занятия может отличаться от базы. Решение заказчика
+# разрешает в ядре 03/07/12/15/П1/П2 ровно три вида правок — строка `SEED` в первой code-ячейке, `outputs` code-ячеек
+# и числа в markdown; вне ядра specs/ENV-09 («Границы») разрешает ещё явный сид вызова библиотеки (класс `seed`).
+ADR_CORE = ("03", "07", "12", "15", "П1", "П2")
+NUM = re.compile(r"\d+(?:[.,]\d+)?")   # «число» в markdown — та же маска, что в test_Q17 (INV-2)
+_SEED_LINE = r"[ \t]*SEED[ \t]*=[ \t]*\d+[ \t]*(?:#.*)?"
+_SEED_CALL = (   # целые строки явного сида вызова библиотеки, только с именем SEED
+    r"[ \t]*(?:np|numpy)\.random\.seed\([ \t]*SEED[ \t]*\)[ \t]*(?:#.*)?",  # np.random.seed(SEED)
+    r"[ \t]*random\.seed\([ \t]*SEED[ \t]*\)[ \t]*(?:#.*)?",               # random.seed(SEED)
+    r"[ \t]*(?:random_seed|seed)[ \t]*=[ \t]*SEED[ \t]*,?[ \t]*(?:#.*)?",  # аргумент вызова: seed=SEED,
+)
+SEED_LINE_RE = re.compile(_SEED_LINE + r"\Z")                       # \Z: шаблон покрывает всю строку
+SEED_CALL_RE = re.compile("(?:" + "|".join(_SEED_CALL) + r")\Z")
+
+
+def _cell_id(cell: dict):
+    return cell.get("id") or (cell.get("metadata") or {}).get("id")
+
+
+def _src_lines(cell: dict) -> list | None:
+    """Строки source: список — как есть (его элементы — «строки»), строка — по переводам строки; иначе None."""
+    s = cell.get("source", "")
+    if isinstance(s, list):
+        return list(s)
+    return s.splitlines(keepends=True) if isinstance(s, str) else None
+
+
+def _code_source_errors(b: dict, h: dict, first_code: bool, seed_calls: bool) -> list[str]:
+    """Чем source code-ячейки дерева (h) отличается от базы (b) сверх разрешённого ENV-09 (ADR 0036 D5).
+    Строка `SEED = <целое>` — только в первой code-ячейке, не более одной, строка базы не изменена; целая строка
+    явного сида вызова (seed_calls; вне ядра ADR) может только добавляться. Всё остальное — построчно равно базе."""
+    bl, hl = _src_lines(b), _src_lines(h)
+    if bl is None or hl is None or isinstance(b.get("source"), list) != isinstance(h.get("source"), list):
+        return ["source изменён (представление)"] if b.get("source") != h.get("source") else []
+    kind = lambda lines, rx: [ln for ln in lines if rx.match(ln.rstrip("\r\n"))]  # noqa: E731
+    kept = lambda lines: [ln for ln in lines if not SEED_LINE_RE.match(ln.rstrip("\r\n"))  # noqa: E731
+                          and not SEED_CALL_RE.match(ln.rstrip("\r\n"))]
+    b_seed, h_seed = kind(bl, SEED_LINE_RE), kind(hl, SEED_LINE_RE)
+    b_call, h_call = kind(bl, SEED_CALL_RE), kind(hl, SEED_CALL_RE)
+    errs = []
+    if first_code:
+        if len(h_seed) > max(1, len(b_seed)) or any(h_seed.count(ln) < b_seed.count(ln) for ln in b_seed):
+            errs.append("source: строка SEED изменена, удалена или задублирована")
+    elif h_seed != b_seed:
+        errs.append("source: строка SEED вне первой code-ячейки")
+    if h_call != b_call and not seed_calls:
+        errs.append("source: явный сид вызова библиотеки разрешён только вне ядра ADR 0036")
+    elif any(h_call.count(ln) < b_call.count(ln) for ln in b_call):
+        errs.append("source: строка явного сида базы изменена или удалена")
+    if kept(bl) != kept(hl):
+        errs.append("source изменён (сверх строки SEED и явного сида)")
+    return errs
+
+
+def _notebook_errors(base: str, head: Path, key: str, rel: str) -> list[str]:
+    """Ноутбук занятия отличается от базы только разрешённым перевыполнением (ADR 0036 D5/D8, specs/ENV-09 «Границы»):
+    состав, порядок, id и тип ячеек, `metadata` (ячейки и ноутбука), `execution_count` и прочие ключи равны базе;
+    code-ячейка — только `outputs` и то, что разрешает `_code_source_errors`; markdown-ячейка — только числа
+    в source; raw-ячейка — побайтно."""
+    b_nb, h_nb = _base_nb(base, rel), _head_nb(head, rel)
+    tag = f"{key}: {Path(rel).name}"
+    errs = [f"{tag}: ключ ноутбука {k!r} изменён" for k in sorted(set(b_nb) | set(h_nb))
+            if k != "cells" and b_nb.get(k) != h_nb.get(k)]
+    b_cells, h_cells = b_nb["cells"], h_nb["cells"]
+    if len(b_cells) != len(h_cells):
+        errs.append(f"{tag}: число ячеек изменено: {len(b_cells)} -> {len(h_cells)}")
+    seed_calls = key not in ADR_CORE
+    seen_code = False
+    for i, (b, h) in enumerate(zip(b_cells, h_cells)):
+        cid = _cell_id(b)
+        label = f"{tag}: ячейка {i}" + (f" ({cid})" if cid else "")
+        errs += [f"{label}: {k} изменён" for k in sorted(set(b) | set(h))
+                 if k not in ("outputs", "source", "id") and b.get(k) != h.get(k)]
+        if _cell_id(b) != _cell_id(h):
+            errs.append(f"{label}: id изменён")
+        if b.get("cell_type") != h.get("cell_type"):
+            continue
+        if b["cell_type"] == "code":
+            errs += [f"{label}: {e}" for e in _code_source_errors(b, h, not seen_code, seed_calls)]
+            seen_code = True
+        elif b["cell_type"] == "markdown":
+            if b.get("source") != h.get("source") and NUM.sub("#", _src(b)) != NUM.sub("#", _src(h)):
+                errs.append(f"{label}: source изменён вне чисел")
+        elif b.get("source") != h.get("source"):
+            errs.append(f"{label}: source изменён")
+    return errs
+
+
 def core_files_errors(base: str, head: Path, keys=CORE_KEYS) -> list[str]:
-    """Критерий 1: папки занятий `keys` побайтно равны базе, новых файлов нет."""
+    """Критерий 1 (редакция ENV-09e, ADR 0036 D8): в папках занятий `keys` нет удалённых и новых файлов; всё, кроме
+    ноутбуков занятия, побайтно равно базе; ноутбук отличается от базы только разрешённым перевыполнением
+    (`_notebook_errors`): outputs, строка SEED в первой code-ячейке, числа markdown (вне ядра ADR — ещё явный сид
+    вызова библиотеки)."""
     errors = []
     files = worktree_files(head)
     for key in keys:
         folder = _folder(base, key)
         base_files = _ls_tree(base, folder + "/")
         head_files = [f for f in files if f.startswith(folder + "/")]
+        notebooks = {f"{folder}/{name}" for name in NOTEBOOKS}
         for path, oid in base_files.items():
             if path not in head_files:
                 errors.append(f"{key}: файл удалён: {path}")
+            elif path in notebooks:
+                errors += _notebook_errors(base, head, key, path)
             elif _blob_oid(_head_bytes(head, path)) != oid:
                 errors.append(f"{key}: файл изменён: {path}")
         for path in head_files:
@@ -501,7 +602,9 @@ def _fmt(errors):
 
 
 def test_inv_1_core_bytes_equal_base(base):
-    """AI04-INV-1: 01–08, П1, П2 побайтно равны базе, новых файлов нет."""
+    """AI04-INV-1 (редакция ENV-09e, ADR 0036 D8): 01–08, П1, П2 отличаются от базы только разрешённым
+    перевыполнением — outputs, строка SEED в первой code-ячейке, числа markdown (вне ядра ADR — ещё явный сид вызова);
+    metadata, состав ячеек и прочие файлы — как на базе, новых файлов нет."""
     errs = core_files_errors(base, REPO)
     assert not errs, _fmt(errs)
 
@@ -785,6 +888,185 @@ def test_neg_6_core_p1_changed_and_added(base, head):
     assert any("изменён" in e for e in errs) and any("новый файл" in e for e in errs), errs
     (d / "README.md").unlink()
     assert any("удалён" in e for e in core_files_errors(base, head, keys=["П1"]))
+    # переименован ноутбук занятия: старое имя — удалён, новое — новый файл (плюс удалённый README и новый.txt выше)
+    nb = next(d / n for n in NOTEBOOKS if (d / n).is_file())
+    nb.rename(d / "env09-renamed.ipynb")
+    errs = core_files_errors(base, head, keys=["П1"])
+    assert sum("удалён" in e for e in errs) == 2 and sum("новый файл" in e for e in errs) == 2, errs
+
+
+# ---------------------------------------------------------------- правило ENV-09: детекторы и положительный контроль
+# Материал: копии папок лекций (git archive; HEAD — коммит, не рабочее дерево). 03 — ядро ADR 0036 (жёстко),
+# 01 — вне ядра (есть явный сид вызовов). Каждая мутация — на свежей копии; нетронутая копия проходит правилу.
+
+ENV09_LECTURES = ["03", "01"]
+
+
+@pytest.fixture(scope="module")
+def lec_pristine(tmp_path_factory, base):
+    """{(ревизия, ключ): копия папки лекции} — источник для мутаций правила ENV-09."""
+    return {(rev, key): _lec_copy(tmp_path_factory.mktemp(f"lec-{rev[:7]}-{key}"), base, rev, key)
+            for rev in ("HEAD", base) for key in ENV09_LECTURES}
+
+
+def _lec_copy(root: Path, base: str, rev: str, key: str) -> Path:
+    tar = _git("archive", "--format=tar", rev, "--", _folder(base, key))
+    with tarfile.open(fileobj=io.BytesIO(tar)) as t:
+        t.extractall(root, filter="data")
+    return root
+
+
+def _lec_nb(root: Path, base: str, key: str) -> Path:
+    return Path(root) / _folder(base, key) / "lecture.ipynb"
+
+
+def _code(nb: dict) -> list:
+    return [c for c in nb["cells"] if c["cell_type"] == "code"]
+
+
+def _with_lines(cell: dict, *lines: str):
+    cell["source"] = (cell["source"] if isinstance(cell["source"], list) else [cell["source"]]) + list(lines)
+
+
+def _mutated(base, pristine, tmp_path, rev, key, fn) -> Path:
+    """Копия папки лекции key с ревизии rev и мутацией fn(nb) в lecture.ipynb."""
+    root = Path(tempfile.mkdtemp(dir=tmp_path, prefix="head-"))   # свежий каталог на каждую мутацию
+    shutil.copytree(pristine[(rev, key)], root, dirs_exist_ok=True)
+    p = _lec_nb(root, base, key)
+    nb = _load(p)
+    fn(nb)
+    _save(p, nb)
+    return root
+
+
+def test_env09_pristine_copies_pass(base, lec_pristine):
+    """Контроль детекторов: нетронутые копии лекций (HEAD и база) проходят правилу ENV-09."""
+    for (rev, key), root in lec_pristine.items():
+        assert core_files_errors(base, root, keys=[key]) == [], (rev, key)
+
+
+def test_neg_env09_seed_predicate_unit():
+    """ENV-09, детектор предиката source: строку SEED первой code-ячейки нельзя изменить, удалить или задублировать;
+    вне первой code-ячейки её нет; явный сид вызова — целая строка из закрытого списка, только с именем SEED,
+    в ядре запрещён, строка сида базы не удаляется; прочие строки — построчно равны базе."""
+    def cell(*lines):
+        return {"cell_type": "code", "source": list(lines), "outputs": [], "metadata": {}, "execution_count": 1}
+    first = cell("import numpy as np\n", "SEED = 2026\n", "np.random.seed(SEED)\n")
+    assert _code_source_errors(first, cell(*first["source"]), True, True) == []
+    for h in (cell("import numpy as np\n", "SEED = 7\n", "np.random.seed(SEED)\n"),       # значение изменено
+              cell("import numpy as np\n", "np.random.seed(SEED)\n"),                     # строка удалена
+              cell("import numpy as np\n", "SEED = 2026\n", "SEED = 2026\n", "np.random.seed(SEED)\n")):  # дубль
+        errs = _code_source_errors(first, h, True, True)
+        assert len(errs) == 1 and "строка SEED" in errs[0], (h["source"], errs)
+    assert any("вне первой" in e for e in
+               _code_source_errors(cell("x = 1\n"), cell("x = 1\n", "SEED = 2026\n"), False, True))
+    assert any("вне ядра" in e for e in
+               _code_source_errors(cell("x = 1\n"), cell("x = 1\n", "np.random.seed(SEED)\n"), False, False))
+    calls = cell("plot(seed=SEED)\n", "np.random.seed(SEED)\n")
+    assert _code_source_errors(calls, cell("plot(seed=SEED)\n", "np.random.seed(SEED)\n",
+                                           "random.seed(SEED)\n", "random_seed=SEED,\n"),
+                               False, True) == []
+    assert any("сида базы" in e for e in _code_source_errors(calls, cell("plot(seed=SEED)\n"), False, True))
+    for bad in ("np.random.seed(7)\n", "seed=SEED, ci=None\n", "np.random.seed(SEED); x = 1\n", "my.seed(SEED)\n",
+                "SEED = 2026; x = 1\n"):
+        errs = _code_source_errors(cell("x = 1\n"), cell("x = 1\n", bad), False, True)
+        assert errs == ["source изменён (сверх строки SEED и явного сида)"], bad
+
+
+def test_neg_env09_source_outside_seed(base, lec_pristine, tmp_path):
+    """ENV-09, детектор: строка кода сверх строки SEED — красный и в первой code-ячейке, и в любой другой."""
+    for key in ENV09_LECTURES:
+        for pick in (lambda cells: cells[0], lambda cells: cells[-1]):
+            def fn(nb, pick=pick):
+                _with_lines(pick(_code(nb)), "x = 1\n")
+            errs = core_files_errors(base, _mutated(base, lec_pristine, tmp_path, "HEAD", key, fn), keys=[key])
+            assert len(errs) == 1 and "source изменён" in errs[0], (key, errs)
+
+
+def test_neg_env09_seed_line_outside_first_cell(base, lec_pristine, tmp_path):
+    """ENV-09, детектор: строка SEED вне первой code-ячейки — красный (на HEAD такая строка перенесена из базы ENV-09)."""
+    for key in ENV09_LECTURES:
+        errs = core_files_errors(base, _mutated(base, lec_pristine, tmp_path, "HEAD", key,
+                                                lambda nb: _with_lines(_code(nb)[-1], "SEED = 2026\n")), keys=[key])
+        assert len(errs) == 1 and "вне первой code-ячейки" in errs[0], (key, errs)
+
+
+def test_neg_env09_seed_call_core_vs_noncore(base, lec_pristine, tmp_path):
+    """ENV-09, детектор на материале: явный сид вызова — зелёный вне ядра (01), красный в ядре (03)."""
+    def seed_call(nb):
+        _with_lines(_code(nb)[-1], "np.random.seed(SEED)\n")
+    errs = core_files_errors(base, _mutated(base, lec_pristine, tmp_path, "HEAD", "03", seed_call), keys=["03"])
+    assert len(errs) == 1 and "только вне ядра" in errs[0], errs
+    assert core_files_errors(base, _mutated(base, lec_pristine, tmp_path, "HEAD", "01", seed_call), keys=["01"]) == []
+
+
+def test_neg_env09_cells_and_metadata(base, lec_pristine, tmp_path):
+    """ENV-09, детектор: metadata ячейки и ноутбука, execution_count, id, тип, состав и порядок ячеек — красный."""
+    for key in ENV09_LECTURES:
+        def run(fn):
+            return core_files_errors(base, _mutated(base, lec_pristine, tmp_path, "HEAD", key, fn), keys=[key])
+
+        errs = run(lambda nb: _code(nb)[0].setdefault("metadata", {}).__setitem__("env09", True))
+        assert len(errs) == 1 and errs[0].endswith("metadata изменён"), (key, errs)
+        errs = run(lambda nb: nb["metadata"].__setitem__("env09", True))
+        assert len(errs) == 1 and "ключ ноутбука 'metadata'" in errs[0], (key, errs)
+        errs = run(lambda nb: nb.__setitem__("env09", True))
+        assert len(errs) == 1 and "ключ ноутбука 'env09'" in errs[0], (key, errs)
+        errs = run(lambda nb: _code(nb)[-1].__setitem__("execution_count", 99))
+        assert len(errs) == 1 and "execution_count изменён" in errs[0], (key, errs)
+        errs = run(lambda nb: nb["cells"][0].__setitem__("id", "env09-changed"))
+        assert len(errs) == 1 and errs[0].endswith("id изменён"), (key, errs)
+        errs = run(lambda nb: nb["cells"][0].__setitem__("cell_type", "raw"))
+        assert len(errs) == 1 and "cell_type изменён" in errs[0], (key, errs)
+        errs = run(lambda nb: nb["cells"].append({"cell_type": "markdown", "id": "env09-new", "metadata": {},
+                                                  "source": ["новая ячейка"]}))
+        assert len(errs) == 1 and "число ячеек изменено" in errs[0], (key, errs)
+        errs = run(lambda nb: nb["cells"].pop())
+        assert len(errs) == 1 and "число ячеек изменено" in errs[0], (key, errs)
+
+        def swap(nb):
+            i = len(nb["cells"]) // 2
+            nb["cells"][i], nb["cells"][i + 1] = nb["cells"][i + 1], nb["cells"][i]
+        errs = run(swap)
+        assert errs and all("ячейка" in e for e in errs), (key, errs)
+
+
+def test_neg_env09_markdown_only_numbers(base, lec_pristine, tmp_path):
+    """ENV-09, детектор: в markdown меняются только числа; добавленное слово — красный."""
+    for key in ENV09_LECTURES:
+        def md_cells(nb):
+            return [c for c in nb["cells"] if c["cell_type"] == "markdown" and re.search(r"\d", _src(c))]
+
+        def nums(nb):
+            for c in md_cells(nb):
+                c["source"] = [NUM.sub("99", _src(c))]
+        assert core_files_errors(base, _mutated(base, lec_pristine, tmp_path, "HEAD", key, nums), keys=[key]) == []
+        errs = core_files_errors(base, _mutated(base, lec_pristine, tmp_path, "HEAD", key,
+                                                lambda nb: _with_lines(md_cells(nb)[0], "\nновое слово\n")), keys=[key])
+        assert len(errs) == 1 and "source изменён вне чисел" in errs[0], (key, errs)
+
+
+def test_pos_env09_allowed_edits_on_base_copy(base, lec_pristine, tmp_path):
+    """ENV-09, положительный контроль на материале базы: ровно разрешённые правки (SEED в первой code-ячейке,
+    outputs, числа markdown; вне ядра — явный сид вызова) проходят; с лишней строкой кода — красный."""
+    def allowed(nb, key):
+        _with_lines(_code(nb)[0], "SEED = 2026  # сид занятия\n")
+        _code(nb)[-1]["outputs"] = [{"output_type": "stream", "name": "stdout", "text": ["новый вывод\n"]}]
+        md = next(c for c in nb["cells"] if c["cell_type"] == "markdown" and re.search(r"\d", _src(c)))
+        md["source"] = [NUM.sub("99", _src(md))]
+        if key not in ADR_CORE:
+            _with_lines(_code(nb)[-1], "np.random.seed(SEED)\n")
+
+    for key in ENV09_LECTURES:
+        errs = core_files_errors(base, _mutated(base, lec_pristine, tmp_path, base, key,
+                                                lambda nb: allowed(nb, key)), keys=[key])
+        assert errs == [], (key, errs)
+
+        def extra(nb, key=key):
+            allowed(nb, key)
+            _with_lines(_code(nb)[0], "x = 1\n")
+        errs = core_files_errors(base, _mutated(base, lec_pristine, tmp_path, base, key, extra), keys=[key])
+        assert len(errs) == 1 and "source изменён" in errs[0], (key, errs)
 
 
 def test_neg_6_counts_decreased(base, head):
