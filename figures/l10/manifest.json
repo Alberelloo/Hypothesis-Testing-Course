@@ -1,0 +1,10 @@
+{
+ "slug": "l10",
+ "lesson": "10. Futility-анализ",
+ "notebook_sha256": "e3a6255fd0c1e0aaf5f63b46486be96e5027d9df35276f2aeef0673dedb07a0f",
+ "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
+ "tool_sha256": "7a703949c8beac5573bce9769b3b97c6e2c63aca0801d1afc50960782b52959a",
+ "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
+ "figures": [],
+ "cache_key": "108af3c24e291e9a22ee8aab987e0b8c081d5685ff3197cd809ffa7ed1f53e98"
+}
