@@ -1,0 +1,81 @@
+{
+ "slug": "l05",
+ "lesson": "05. Методы ускорения AB тестов",
+ "notebook_sha256": "bf7489c3008ee76f42bc5e7129fe61906b40747a565eaae4169a050e7654ea71",
+ "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
+ "tool_sha256": "7a703949c8beac5573bce9769b3b97c6e2c63aca0801d1afc50960782b52959a",
+ "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
+ "figures": [
+  {
+   "cell": "cc9b9c245a5f",
+   "light": "cc9b9c245a5f-light.svg",
+   "light_sha256": "698424cc588de399546ed3af7ad8c62d4995606fe25f7956f98cdb4c1e344491",
+   "dark": "cc9b9c245a5f-dark.svg",
+   "dark_sha256": "749fa0e2802782d2d13f1543386f4c59a76606a9b1626b188382034b1a38f041"
+  },
+  {
+   "cell": "8809b7f37779",
+   "light": "8809b7f37779-light.svg",
+   "light_sha256": "e8b0b0c190297dd9a0ba0abeba564d07e9e2327eb0d8b4b571587b33637e006c",
+   "dark": "8809b7f37779-dark.svg",
+   "dark_sha256": "eb4b452cc2311b0fb2fb0e84157d6536bb91625865045e2ce76bbfc1360c5ca4"
+  },
+  {
+   "cell": "7447d2e19c36",
+   "light": "7447d2e19c36-light.svg",
+   "light_sha256": "b6129a8647cf18c61c1903cfb0f7c586771415b0f61fb62dd9e1ae60edcc8324",
+   "dark": "7447d2e19c36-dark.svg",
+   "dark_sha256": "964a9fd69651a938bead903a63ce06afcde1ee92672380c1469f3845cd9ee137"
+  },
+  {
+   "cell": "316a0caaa516",
+   "light": "316a0caaa516-light.svg",
+   "light_sha256": "5370c3d7cfcdf5988281ccc18df57acf24aa6bb3deefc2efb0a3599d8c14eef3",
+   "dark": "316a0caaa516-dark.svg",
+   "dark_sha256": "f42a3da41567fdadbf95912d4bb130c5c7a9cd2f903222b608d3a6413be71c33"
+  },
+  {
+   "cell": "c4411ef6d009",
+   "light": "c4411ef6d009-light.svg",
+   "light_sha256": "b632fd06a09a585c5436d18e02dbd053649f21a04dd367185dce2580d5622c79",
+   "dark": "c4411ef6d009-dark.svg",
+   "dark_sha256": "4aa9b0e4977d96e598da21b75f6ff04a26b0282d87649036034ff966d120329f"
+  },
+  {
+   "cell": "d00a0edb7c2d",
+   "light": "d00a0edb7c2d-light.svg",
+   "light_sha256": "7d2d0456cc5317af690d466aa9c9ac0a5d07153ff351dc22e9f65cf5434b6735",
+   "dark": "d00a0edb7c2d-dark.svg",
+   "dark_sha256": "dbcad68e7c8f5f341cc8463a9eed8f799be0ca298bdf9bc7254132c52f63ca0a"
+  },
+  {
+   "cell": "d9e3bedaffed",
+   "light": "d9e3bedaffed-light.svg",
+   "light_sha256": "b7f616b70df2dfeb1886ed5afcd7190716572f8e79ea2cb9622d44f1dde9d686",
+   "dark": "d9e3bedaffed-dark.svg",
+   "dark_sha256": "7b79c85e5fad67e2422ccf9dc46a99898463bb0af22f98865f9d0863079a8fec"
+  },
+  {
+   "cell": "4a3212496143",
+   "light": "4a3212496143-light.svg",
+   "light_sha256": "d34186ffb64dff76b75b2ba77cfe9b2f517c1661b2b1237b2ed27c7ecc6654f5",
+   "dark": "4a3212496143-dark.svg",
+   "dark_sha256": "9c32490a9611d3f7997409f4d31b0c3850f2eeddd8083cf12b143b5de4d56f16"
+  },
+  {
+   "cell": "b14-plot",
+   "light": "b14-plot-light.svg",
+   "light_sha256": "d9ead2178f501bd3da397c5668c8b08c06415c3fd229af37e17b02e6a8d0a85e",
+   "dark": "b14-plot-dark.svg",
+   "dark_sha256": "a4b63e774af958c454b0267fe4893eb4700b3c2708f65078b32373696bb47cd8"
+  },
+  {
+   "cell": "9aaf00dc248c",
+   "light": "9aaf00dc248c-light.svg",
+   "light_sha256": "6c8b4dc4037d9bfc696409a4a10ea7e507ceab80f5f5406cd45459b8f2060e3c",
+   "dark": "9aaf00dc248c-dark.svg",
+   "dark_sha256": "d5dd98f4c8587ea1f61cc8ad5be9a4fd18b53fd82d4c0727e6649b1416b00f78"
+  }
+ ],
+ "cache_key": "fc291baeca0188382c0a127f4fcb2c5817f72888310a198096ef884080450461"
+}
