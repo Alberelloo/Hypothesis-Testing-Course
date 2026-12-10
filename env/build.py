@@ -125,7 +125,7 @@ def _cell_id(cell, i=None):
     Зеркало figures/runner.py::_cell_id + fallback: у л01/02/04/05 id живёт в `metadata.id`
     (верхний пуст), у ячейки без id вообще — `c<индекс>` (порядковый индекс в ноутбуке).
     """
-    cid = cell.get('id') or ((cell.get('metadata') or {}).get('id'))
+    cid = (cell.get('metadata') or {}).get('id') or cell.get('id')
     if cid:
         return cid
     return f'c{i}' if i is not None else None
