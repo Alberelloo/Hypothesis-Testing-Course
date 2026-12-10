@@ -1,0 +1,39 @@
+{
+ "slug": "l11",
+ "lesson": "11. Switchback тестирование",
+ "notebook_sha256": "53b7d358acb2de000b3d36fbb00befcecaffd1fda4e7520f7effc0567ce064e3",
+ "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
+ "tool_sha256": "7a703949c8beac5573bce9769b3b97c6e2c63aca0801d1afc50960782b52959a",
+ "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
+ "figures": [
+  {
+   "cell": "gen008",
+   "light": "gen008-light.svg",
+   "light_sha256": "806f5c98eaf3add6efc9972521c2b50fe0d0762af75aa8f38d68d1106f29c48d",
+   "dark": "gen008-dark.svg",
+   "dark_sha256": "b4aa495a369e39650bb5895af0c065abda8f36e4cee9123d0541fbdbbbea7300"
+  },
+  {
+   "cell": "gen026",
+   "light": "gen026-light.svg",
+   "light_sha256": "5f4d67db0fed0639bbbdc77f5302defaf347c6ffeb60af5f32c36ed7278eb7de",
+   "dark": "gen026-dark.svg",
+   "dark_sha256": "912e236644c4a7d448ee90d875e903c91e447ee8d02fc6d7e5378f546622b007"
+  },
+  {
+   "cell": "gen028",
+   "light": "gen028-light.svg",
+   "light_sha256": "200182217105880fa0af9ee3c3a7ec387b1069fe2b695b69b608a5e2271e4708",
+   "dark": "gen028-dark.svg",
+   "dark_sha256": "33d435f2a9467e831f564618201f64419c9d9e4097a3a46456b0ddcf9318ffdd"
+  },
+  {
+   "cell": "gen031",
+   "light": "gen031-light.svg",
+   "light_sha256": "329f40a4976ae146d5e0bba962e68e2d8e2709377abc8bc624d3de3373c85e23",
+   "dark": "gen031-dark.svg",
+   "dark_sha256": "e33e3d169176419640401a8ad4838453f9ae5e38dffa40de76399eda255a33cd"
+  }
+ ],
+ "cache_key": "650cee0853dfe4cc73c6ba2e0fb9ad12615aff5bcce065a33715bf4853bf2199"
+}
