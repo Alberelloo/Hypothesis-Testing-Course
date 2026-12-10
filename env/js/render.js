@@ -53,6 +53,40 @@ function currentSource(cell, edits) {
   return cell.source || '';
 }
 
+// ENV-14: код строит интерактив (ipywidgets.interact / interact_manual / interactive), а сохранённых
+// выводов нет — в .ipynb нет widget-view, и сборка ячейку не помечает (cell.interactive = false).
+// Комментарии не считаются: хвост строки за # (вне кавычек).
+function stripComment(line) {
+  let q = null; // открытая кавычка: ', " или тройная
+  for (let k = 0; k < line.length; k += 1) {
+    const ch = line[k];
+    if (ch === '\\') { k += 1; continue; }
+    if (q) {
+      if (line.startsWith(q, k)) { k += q.length - 1; q = null; }
+      continue;
+    }
+    if (ch === '#') return line.slice(0, k);
+    if (ch === "'" || ch === '"') q = line.startsWith(ch + ch + ch, k) ? ch + ch + ch : ch;
+  }
+  return line;
+}
+
+// Вызов в начале строки, после не-буквы либо с префиксом модуля (`widgets.interact(`, `ipywidgets.interact(`);
+// имя метода чужого объекта (`self.interact(`) не считается.
+const INTERACT_CALL = /(?<![\w.])(?:(?:widgets|ipywidgets)\.)?(?:interact|interact_manual|interactive)\s*\(/;
+
+export function looksInteractive(cell) {
+  if (!cell || cell.type !== 'code') return false;
+  const lines = (cell.source || '').split('\n');
+  return lines.some((line) => INTERACT_CALL.test(stripComment(line)));
+}
+
+// ENV-13/ENV-14: интерактив — ячейка с виджетом в сохранённых выводах (widget-view) либо ячейка,
+// чей код строит виджет, но выводов не сохранилось.
+function isInteractive(cell) {
+  return !!cell.interactive || looksInteractive(cell);
+}
+
 // Первый ATX-заголовок источника (зеркало env/build.py:_atx_title), без `#` и пробелов.
 function atxHeading(text) {
   const first = String(text).split('\n', 1)[0] || '';
@@ -460,8 +494,11 @@ function renderRich(el, data, suppressText, opts) {
   if (!mime) return;
   if (mime === WIDGET_VIEW) {
     // ENV-02b: при живом ядре — реальный виджет (displayWidget); иначе заглушка ENV-13.
+    // ENV-14: сохранённый widget-view без живой модели (ядро только подключилось, ячейка ещё не
+    // исполнялась) — тоже заглушка, а не «Виджет не отобразился».
     const view = data[mime] || {};
-    if (opts.displayWidget && view.model_id) {
+    const modelKnown = !opts.hasWidgetModel || !!opts.hasWidgetModel(view.model_id);
+    if (opts.displayWidget && view.model_id && modelKnown) {
       const d = document.createElement('div');
       d.className = 'output widget-view';
       el.appendChild(d);
@@ -561,11 +598,17 @@ export function renderOutputs(el, outputs, opts) {
   }
 }
 
+// ENV-14: адрес блока выводов ячейки в DOM — patchCellOutputs обновляет его на месте.
+function cellOut(box, i) {
+  box.setAttribute('data-cell-out', String(i));
+  return box;
+}
+
 function outputsDiv(cell, opts) {
   const outputs = document.createElement('div');
   outputs.className = 'outputs';
   renderOutputs(outputs, cell.outputs, Object.assign({}, opts, { figures: cell.figures }));
-  return outputs;
+  return cellOut(outputs, cell.i);
 }
 
 // ENV-06 D.2: <pre class="code hljs"> с <code class="language-python">, запасной путь — текст.
@@ -576,6 +619,7 @@ function codePre(cell, opts) {
   if (opts.editable) {
     const ta = document.createElement('textarea');
     ta.className = 'code-edit';
+    ta.setAttribute('data-cell', String(cell.i)); // ENV-14: вернуть фокус в ту же ячейку после перерисовки
     ta.value = src;
     ta.spellcheck = false;
     ta.addEventListener('input', () => { if (opts.onEdit) opts.onEdit(cell.i, ta.value); });
@@ -667,15 +711,42 @@ function renderGroupBlock(el, data, cells, opts) {
 }
 
 // ENV-13: маркер интерактива — в выводах ячейки есть виджет (widget-view), до запуска на его месте заглушка.
+// ENV-14: маркер и у кода с interact() без сохранённых выводов (карточка запуска вместо пустоты).
 // Помечаем ячейку и подсказываем, как получить виджет: ▶ есть только в окне ведущего (runControls).
 function interactiveMark(cell, opts) {
-  if (!cell.interactive) return null;
+  if (!isInteractive(cell)) return null;
   const mark = document.createElement('div');
   mark.className = 'interactive-mark';
   mark.textContent = (opts || {}).runControls
     ? 'Интерактив · нажмите ▶, чтобы получить виджет'
     : 'Интерактив · виджет появится, когда ведущий запустит код (▶)';
   return mark;
+}
+
+// ENV-14: интерактив без сохранённых выводов (в .ipynb нет widget-view и вообще нет выводов) — до
+// запуска карточка с кнопкой запуска вместо пустоты. Кнопка ▶ — только в окне ведущего (ENV-02 §C);
+// аудитории достаточно подсказки, что виджет появится после запуска у ведущего.
+function interactiveCard(cell, opts) {
+  const card = document.createElement('div');
+  card.className = 'output widget-view widget-stub widget-card';
+  card.setAttribute('data-cell', String(cell.i));
+  const text = document.createElement('span');
+  text.textContent = (opts || {}).runControls
+    ? 'Интерактив: запустить — виджет появится после исполнения ячейки'
+    : 'Интерактив: виджет появится, когда ведущий запустит код (▶)';
+  card.appendChild(text);
+  if ((opts || {}).runControls) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'run-button widget-run';
+    btn.textContent = '▶ запустить';
+    btn.title = 'Запустить интерактив';
+    const st = runStateFor(opts, cell.i);
+    if (st && st.status === 'running') btn.disabled = true;
+    btn.addEventListener('click', () => { if (opts.onRun) opts.onRun(cell.i); });
+    card.appendChild(btn);
+  }
+  return card;
 }
 
 function solutionDetails(cellIndex, reveal, onToggle) {
@@ -790,7 +861,7 @@ function outputsFor(cell, opts) {
     mark.textContent = 'исполнено сейчас · ' + (st.at || '');
     box.appendChild(mark);
     renderOutputs(box, liveFor(opts, cell.i), Object.assign({}, opts, { cellIndex: cell.i }));
-    return box;
+    return cellOut(box, cell.i);
   }
   if (st && st.status === 'running') {
     const box = document.createElement('div');
@@ -799,14 +870,50 @@ function outputsFor(cell, opts) {
     mark.className = 'run-mark';
     mark.textContent = 'исполняется…';
     box.appendChild(mark);
-    return box;
+    return cellOut(box, cell.i);
   }
+  if (isInteractive(cell) && !(cell.outputs && cell.outputs.length)) return cellOut(interactiveCard(cell, opts), cell.i);
   return outputsDiv(cell, Object.assign({}, opts, { cellIndex: cell.i }));
+}
+
+// ENV-14: пересчёт interact (движение ползунка) — на место обновляются только выводы ячейки, сцена не
+// перерисовывается: живой виджет остаётся тем же узлом DOM, фокус на ползунке и начатое перетаскивание
+// сохраняются (после полной перерисовки фокус терялся, и следующая стрелка листала слайд вместо ползунка).
+// Всё, кроме живых виджетов, заменяется так же, как при полной перерисовке. Возвращает true, когда выводы
+// ячейки показаны на экране.
+export function patchCellOutputs(root, cell, opts) {
+  if (!root || !cell) return false;
+  const old = root.querySelector('[data-cell-out="' + cell.i + '"]');
+  if (!old) return false;
+  const keep = Array.from(old.children).filter((ch) => ch.classList.contains('widget-view')
+    && !ch.classList.contains('widget-stub'));
+  const fresh = outputsFor(cell, Object.assign({}, opts, {
+    // живой виджет не создаётся и не переносится: на его месте метка с номером модели
+    displayWidget: (id, el) => { el.setAttribute('data-widget-model', id); },
+  }));
+  old.className = fresh.className;
+  for (const node of Array.from(old.childNodes)) {
+    if (keep.indexOf(node) === -1) old.removeChild(node);
+  }
+  let k = 0;
+  const pending = [];
+  for (const node of Array.from(fresh.childNodes)) {
+    if (node.nodeType === 1 && node.hasAttribute('data-widget-model')) {
+      if (k < keep.length) { k += 1; continue; } // живой виджет уже стоит на этом месте
+      pending.push(node); // вида ещё нет — контейнер для него
+    }
+    old.insertBefore(node, keep[k] || null);
+  }
+  for (const extra of keep.slice(k)) extra.remove(); // живых узлов больше, чем виджетов в выводах
+  for (const node of pending) {
+    if (opts && opts.displayWidget) opts.displayWidget(node.getAttribute('data-widget-model'), node, cell.i);
+  }
+  return true;
 }
 
 function renderCode(el, cell, opts) {
   opts = opts || {};
-  if (cell.interactive) {
+  if (isInteractive(cell)) {
     // ENV-13: в выводах есть виджет (widget-view) — до запуска на его месте заглушка; помечаем ячейку
     // и подсказываем, как получить виджет.
     el.classList.add('cell-interactive');
@@ -877,6 +984,7 @@ export function renderCell(el, cell, opts) {
   let src = cell.source;
   const box = document.createElement('div');
   box.className = 'cell cell-' + (cell.type || 'unknown');
+  box.setAttribute('data-cell', String(cell.i)); // ENV-14: номер ячейки в DOM — адресация вида «ячейка 60»
   if (opts.id) box.id = opts.id;
   if (cell.type === 'markdown') {
     if (opts.stripHeading) {
@@ -912,7 +1020,7 @@ export function renderCellList(container, data, indices, opts) {
     onRun: opts.onRun, onRestart: opts.onRestart,
     runControls: opts.runControls, editable: opts.editable,
     edits: opts.edits, onEdit: opts.onEdit,
-    displayWidget: opts.displayWidget, live: opts.live,
+    displayWidget: opts.displayWidget, hasWidgetModel: opts.hasWidgetModel, live: opts.live,
     mediaBase: data.asset_base,
   };
   let pos = 0;
@@ -970,6 +1078,23 @@ export function renderSlideCells(container, data, slide, fragment, reveal, onTog
     sub.className = 'slide-subtitle';
     sub.textContent = slide.subtitle;
     container.appendChild(sub);
+  }
+  // ENV-14: на слайде идёт расчёт (автозапуск или ▶ ведущего) — индикация над контентом, чтобы слайд
+  // не выглядел зависшим, пока выводов ещё нет.
+  const runStates = (extra && extra.runStates) || {};
+  const running = Object.keys(runStates).some((k) => runStates[k] && runStates[k].status === 'running');
+  container.classList.toggle('slide-running', running);
+  if (running) {
+    const chip = document.createElement('div');
+    chip.className = 'slide-run-state';
+    chip.setAttribute('role', 'status');
+    const spin = document.createElement('span');
+    spin.className = 'spin';
+    spin.setAttribute('aria-hidden', 'true');
+    spin.textContent = '◌';
+    chip.appendChild(spin);
+    chip.appendChild(document.createTextNode('расчёт идёт…'));
+    container.appendChild(chip);
   }
   const titleCell = firstTitleCell(data, slide);
   const indices = [];

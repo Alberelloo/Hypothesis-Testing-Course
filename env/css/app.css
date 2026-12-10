@@ -556,6 +556,35 @@ body.toc-hidden .read.with-toc {
 }
 .run-mark { color: var(--muted); font-size: 0.85em; margin: 0.35rem 0 0.2rem; }
 .outputs.live { border-left: 3px solid var(--accent); padding-left: 0.5rem; }
+
+/* ---- ENV-14: живой интерактив — расчёт на слайде, карточка незапущенного интерактива, плашка о ядре ---- */
+
+.slide-run-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.15rem 0.8rem;
+  margin: 0 0 0.6rem;
+  color: var(--muted);
+  background: var(--bg-soft);
+  font-size: 0.85em;
+}
+.slide-run-state .spin { display: inline-block; animation: lectorium-spin 1.1s linear infinite; }
+@keyframes lectorium-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .slide-run-state .spin { animation: none; } }
+/* Карточка — та же заглушка (widget-stub), но с кнопкой запуска в окне ведущего. */
+div.output.widget-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  text-align: left;
+}
+.widget-run { font-size: 0.9em; white-space: nowrap; }
+.kernel-notice { color: var(--muted); font-size: 0.85em; }
 .code-edit {
   width: 100%;
   box-sizing: border-box;

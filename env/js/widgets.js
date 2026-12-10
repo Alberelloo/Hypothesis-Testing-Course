@@ -10,6 +10,13 @@ import { renderOutputs } from './render.js';
 const AMD_PATH = 'vendor/jupyter/jupyter-widgets';
 const IPY_MODEL = 'IPY_MODEL_';
 
+// id модели виджета: в @jupyter-widgets/base@6 это свойство model_id (свойства id у модели нет —
+// проверено по бандлу: `this.model_id = t.model_id`; сверка по `model.id` всегда была ложной).
+function modelIdOf(view) {
+  const m = view && view.model;
+  return m ? (m.model_id || m.id || (m.comm && m.comm.comm_id) || null) : null;
+}
+
 function uuid() {
   if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
   return 'lectorium-widget-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
@@ -75,6 +82,9 @@ export class WidgetRuntime {
     this.comms = new Map();        // comm_id -> Comm
     this.modelToCell = new Map();  // model_id -> cell index
     this.msgIdToCell = new Map();  // comm_msg msg_id (браузер) -> cell index
+    this.known = new Set();        // model_id зарегистрированных моделей (ENV-14: сохранённый widget-view мёртв)
+    this.views = new Map();        // cell index -> [view] — виды ячейки: повторно используются, а не плодятся (ENV-14)
+    this.creating = new Map();     // "<ячейка>|<модель>" -> Promise<view> — вид этой модели уже создаётся
     this.ready = null;
     this.manager = null;
   }
@@ -134,6 +144,7 @@ export class WidgetRuntime {
 
       register_model(modelId, modelPromise) {
         super.register_model(modelId, modelPromise);
+        Self.known.add(modelId);
         modelPromise.then((model) => {
           // Для Output-виджета: msg_id → ячейка (пересчёт interact, ENV-17).
           if (model.get('_model_name') === 'OutputModel') {
@@ -151,6 +162,18 @@ export class WidgetRuntime {
 
     this.manager = new Manager();
     this.kernel.onComm = (msg) => this._handleComm(msg);
+
+    // @jupyter-widgets/base@6.0.12: DOMWidgetView.remove() уничтожает Lumino-обёртку вида, а запланированные
+    // ею до снятия сообщения (FitRequest/UpdateRequest) на следующем кадре падают с TypeError
+    // «reading 'processLuminoMessage'» — по ошибке в консоли на каждый вложенный вид. Снятая обёртка
+    // сообщений больше не получает.
+    for (const Cls of [base.JupyterPhosphorWidget, base.JupyterLuminoWidget]) {
+      const orig = Cls.prototype.processMessage;
+      Cls.prototype.processMessage = function (msg) {
+        if (this.isDisposed) return;
+        orig.call(this, msg);
+      };
+    }
   }
 
   _sendComm(msgType, commId, targetName, data, metadata) {
@@ -173,6 +196,39 @@ export class WidgetRuntime {
     } else if (msg.msg_type === 'comm_close') {
       const comm = this.comms.get(commId);
       if (comm) { comm._handleClose(msg); this.comms.delete(commId); }
+      this.known.delete(commId); // у ipywidgets model_id совпадает с comm_id
+      this.dropViewsOf(commId);  // модель закрыта — её виды больше не показываются
+    }
+  }
+
+  // ENV-14: модель с таким id зарегистрирована в этом окне — сохранённый widget-view без модели
+  // остаётся заглушкой ENV-13, а не «Виджет не отобразился».
+  hasModel(modelId) {
+    return !!this.manager && this.known.has(modelId);
+  }
+
+  // ENV-14: ⟳ ядра / новое ядро — прежних моделей и видов больше нет.
+  reset() {
+    this.dropViewsOf(); // все виды всех ячеек
+    this.creating.clear();
+    this.known.clear();
+    this.modelToCell.clear();
+    this.msgIdToCell.clear();
+    this.comms.clear();
+  }
+
+  // Снять виды модели modelId среди видов ячейки cellKey (без аргументов — все). Вид — DOMWidgetView:
+  // remove() снимает узел и слушатели модели.
+  dropViewsOf(modelId, cellKey) {
+    for (const key of Array.from(this.views.keys())) {
+      if (cellKey !== undefined && cellKey !== null && key !== cellKey) continue;
+      const views = this.views.get(key) || [];
+      const keep = [];
+      for (const v of views) {
+        const own = modelId === undefined || modelId === null || modelIdOf(v) === modelId;
+        if (own) { try { v.remove(); } catch (e) { /* вид уже снят */ } } else keep.push(v);
+      }
+      if (keep.length) this.views.set(key, keep); else this.views.delete(key);
     }
   }
 
@@ -181,19 +237,33 @@ export class WidgetRuntime {
     if (cell !== null && cell !== undefined) this.msgIdToCell.set(msgId, cell);
   }
 
-  // iopub-вывод (stream/display_data/clear_output) с parent = comm_msg → ячейка виджета.
-  handleIopubOutput(msg) {
+  // Ячейка, которой принадлежит iopub-вывод с parent = comm_msg (пересчёт interact): Output-виджет помечен
+  // msg_id этого comm_msg. null — сообщение к виджетам этого окна не относится: чужая сессия на том же ядре
+  // (второй ведущий, Jupyter-UI) или вывод исполнения ячейки.
+  widgetCellFor(msg) {
     const parent = msg.parent_header || {};
     const parentId = parent.msg_id;
-    if (!parentId) return;
+    if (!parentId) return null;
     const cell = this.msgIdToCell.get(parentId);
-    if (cell === null || cell === undefined) return;
+    if (cell === null || cell === undefined) return null;
+    if (this.host.acceptSession && !this.host.acceptSession(parent.session)) return null;
+    return cell;
+  }
+
+  // iopub-вывод (stream/display_data/clear_output) с parent = comm_msg → хосту для ячейки виджета.
+  // ENV-14: возвращает true, когда сообщение отнесено к виджету и передано хосту, — вызывающий не должен
+  // добавлять его в выводы ячейки вторично (аудитория дублировала вывод interact-ячейки: при первом вызове
+  // функции Output-виджет помечен msg_id самого execute_request).
+  handleIopubOutput(msg) {
+    const cell = this.widgetCellFor(msg);
+    if (cell === null) return false;
     if (msg.msg_type === 'stream' || msg.msg_type === 'display_data'
         || msg.msg_type === 'execute_result' || msg.msg_type === 'error') {
-      if (this.host.onWidgetOutput) this.host.onWidgetOutput(cell, msg);
+      if (this.host.onWidgetOutput) { this.host.onWidgetOutput(cell, msg); return true; }
     } else if (msg.msg_type === 'clear_output') {
-      if (this.host.onWidgetClear) this.host.onWidgetClear(cell);
+      if (this.host.onWidgetClear) { this.host.onWidgetClear(cell); return true; }
     }
+    return false;
   }
 
   // Рекурсивно связать model_id и его children с ячейкой (ENV-17: пересчёт interact).
@@ -215,15 +285,40 @@ export class WidgetRuntime {
 
   // display_data application/vnd.jupyter.widget-view+json → живой виджет.
   displayWidget(modelId, el, cellIndex) {
-    if (!this.manager) return;
+    if (!this.manager) return Promise.resolve(null);
+    const key = cellIndex === null || cellIndex === undefined ? modelId : cellIndex;
     this._markTree(modelId, cellIndex);
-    this.manager.get_model(modelId).then((model) =>
-      this.manager.create_view(model).then((view) => {
-        el.appendChild(view.el);
-        return view;
-      })
-    ).catch((e) => {
+    // ENV-14: вид этой модели уже показан — в новый контейнер ставится тот же вид. Сцена перерисована
+    // (навигация, очередь, тема), а состояние, фокус на ползунке и начатое перетаскивание не сбрасываются.
+    const current = (this.views.get(key) || []).find((v) => modelIdOf(v) === modelId);
+    if (current && this.known.has(modelId)) {
+      el.appendChild(current.el);
+      return Promise.resolve(current);
+    }
+    const creatingKey = key + '|' + modelId;
+    // Параллельные перерисовки до появления вида ждут один create_view: иначе плодились виды, которые тут же
+    // снимались.
+    if (!this.creating.has(creatingKey)) {
+      const p = this.manager.get_model(modelId)
+        .then((model) => this.manager.create_view(model))
+        .then((view) => {
+          // виды ячейки от прежних моделей, которых на сцене уже нет, снимаем — слушатели не копятся
+          for (const v of (this.views.get(key) || [])) {
+            if (v !== view && !v.el.isConnected) { try { v.remove(); } catch (e) { /* ignore */ } }
+          }
+          this.views.set(key, (this.views.get(key) || []).filter((v) => v !== view && v.el.isConnected).concat([view]));
+          return view;
+        });
+      this.creating.set(creatingKey, p);
+      const done = () => { if (this.creating.get(creatingKey) === p) this.creating.delete(creatingKey); };
+      p.then(done, done);
+    }
+    return this.creating.get(creatingKey).then((view) => {
+      el.appendChild(view.el);
+      return view;
+    }, (e) => {
       el.textContent = 'Виджет не отобразился: ' + (e && e.message ? e.message : String(e));
+      return null;
     });
   }
 }

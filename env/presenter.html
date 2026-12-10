@@ -25,7 +25,7 @@
       <button type="button" id="btn-reset">Сброс таймера</button>
     </div>
     <div class="run-controls">
-      <span class="kernel-status" id="kernel-status">○ idle</span>
+      <span class="kernel-status" id="kernel-status">◌ ядро…</span>
       <button type="button" id="btn-run-slide" title="Выполнить code-ячейки слайда (run: auto)">↺ слайд</button>
       <button type="button" id="btn-run-all" title="Выполнить все code-ячейки занятия (run: auto)">↺ всё</button>
       <button type="button" id="btn-interrupt" title="Прервать ядро">■</button>
@@ -39,6 +39,7 @@
         </select>
       </label>
     </div>
+    <div class="kernel-notice hidden" id="kernel-notice" role="status"></div>
   </section>
 </div>
 <script src="vendor/markdown-it/markdown-it.min.js"></script>
