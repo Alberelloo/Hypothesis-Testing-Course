@@ -126,8 +126,8 @@
                       provider: glm
                       model: glm-5.4
                     coder:
-                      provider: deepseek-account
-                      model: deepseek-v4-pro
+                      provider: glm
+                      model: glm-5.4
                     tester:
                       provider: deepseek-account
                       model: deepseek-flash
