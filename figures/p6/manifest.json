@@ -1,0 +1,18 @@
+{
+ "slug": "p6",
+ "lesson": "П6. Байесовские AB тесты",
+ "notebook_sha256": "3545fe09320de9898b7d7abb2bfdd73f889b2551d6653d2d6d634d68141d74fd",
+ "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
+ "tool_sha256": "742322deeb73a0500aed24d6dfc5c7f33c028e23d28316c7326f80465ae7e7f7",
+ "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
+ "figures": [
+  {
+   "cell": "cell-017",
+   "light": "cell-017-light.svg",
+   "light_sha256": "e1f1ae00dcda6b28370cb97d209046fb6e77adcb3744497d8cc86e5e19ac6d65",
+   "dark": "cell-017-dark.svg",
+   "dark_sha256": "b5830dec770a00bb190c704701d19db42cad525aba26cb5c5f13591f39815d30"
+  }
+ ],
+ "cache_key": "fa97ff147e70a93bb449850498499b533e3d813c26170515d806698fb4e8e817"
+}
