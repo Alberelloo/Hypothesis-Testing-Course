@@ -11,6 +11,10 @@ tests/requirements-tests.txt); он исполняет копию занятия
 Семинары П1…П7 (ENV-09e): ноутбук — `practice.ipynb` (если нет `lecture.ipynb`), слаг — `p1`…`p7`;
 контейнер без сети; занятие с `kagglehub` требует офлайн-кеш хоста (`KAGGLEHUB_CACHE`,
 по умолчанию `~/.cache/kagglehub`) — он монтируется read-only. Формат манифеста и ключ кэша те же.
+
+Предрасчитанная интерактивность (ENV-21a, specs/ENV-21.md): ключ `interact` манифеста и файлы
+`figures/<slug>/interact/` собираются тем же прогоном; конфиг `figures/interact.json` входит в ключ
+кэша; `--verify` проверяет структуру записей, лимиты (файл, вызов, занятие, курс) и sha256 файлов.
 """
 import argparse
 import hashlib
@@ -30,11 +34,18 @@ TOOL_FILES = [
     'figures/rc/matplotlibrc',
     'figures/style/dark.mplstyle',
     'figures/heavy.json',
+    'figures/interact.json',
     'tests/exec_helpers.py',
 ]
 
 # ADR 0036 D4: один файл (SVG или PNG-карточка) ≤ 3 МБ.
 LIMIT_FILE = 3 * 1024 * 1024
+
+# ENV-21 D/E: закрытые множества статуса и причины записи `interact`.
+INTERACT_STATUSES = ('ok', 'static')
+INTERACT_REASONS = ('no_output', 'slow', 'too_heavy', 'timeout', 'unsupported', 'manual', 'decorator',
+                    'in_function', 'unsupported_widget', 'no_parameter', 'unsupported_output',
+                    'mixed_output', 'error', 'not_executed')
 
 
 def _sha256(path):
@@ -116,7 +127,128 @@ def _manifest_ok(manifest_path, key):
         for name in (f.get('light'), f.get('dark')):
             if not name or not (manifest_path.parent / name).is_file():
                 return False
+    for e in m.get('interact') or []:
+        for name, _sha in _interact_files(e):
+            if not (manifest_path.parent / name).is_file():
+                return False
     return True
+
+
+def _load_interact_cfg():
+    """`figures/interact.json` (ENV-21 A): сетка по умолчанию, бюджеты, исключения с задачей."""
+    return json.loads((ROOT / 'figures' / 'interact.json').read_text(encoding='utf-8'))
+
+
+def _pairs(files, sha):
+    """[(относительный путь, sha256 | None)] из `files`/`sha256` кадра или эталона (словарь либо параллельные списки)."""
+    if isinstance(files, dict):
+        files, sha = [files], [sha or {}]
+    out = []
+    for f, s in zip(files or [], sha or []):
+        out.extend((f[k], (s or {}).get(k)) for k in ('light', 'dark') if isinstance(f.get(k), str))
+    return out
+
+
+def _interact_files(entry):
+    """[(относительный путь, sha256 | None)] всех файлов записи `interact`: кадры, эталон, текст/HTML/plotly."""
+    out = []
+    for fr in entry.get('frames') or []:
+        out += _pairs(fr.get('files'), fr.get('sha256'))
+        out += [(fr[k], (fr.get('sha256') or {}).get(k)) for k in ('txt', 'html', 'plotly') if fr.get(k)]
+    ref = entry.get('ref') or {}
+    out += _pairs(ref, ref.get('sha256'))
+    for extra in ref.get('more') or []:
+        out += _pairs(extra, extra.get('sha256'))
+    return out
+
+
+def _check_interact_files(out, files, tag, problems):
+    """Файлы на месте, sha256 совпадает, каждый ≤ LIMIT_FILE (ENV-21 D). Возвращает сумму байт."""
+    total = 0
+    for name, sha in files:
+        p = out / name
+        if not name or not p.is_file():
+            problems.append(f'{tag}: нет файла {name}')
+            continue
+        if p.stat().st_size > LIMIT_FILE:
+            problems.append(f'{name}: {p.stat().st_size} байт > {LIMIT_FILE} (3 МБ)')
+        if sha and _sha256(p) != sha:
+            problems.append(f'{name}: sha256 не совпадает с манифестом')
+        total += p.stat().st_size
+    return total
+
+
+def _verify_interact(out, manifest):
+    """ENV-21 D/E, ENV-93/94/96: структура ключа `interact`, сетка ↔ кадры, лимиты, sha256."""
+    problems = []
+    entries = manifest.get('interact')
+    if entries is None:
+        return problems   # занятие собрано до ENV-21: показывается как сейчас
+    if not isinstance(entries, list):
+        return ['interact: ключ не список']
+    lim = _load_interact_cfg().get('limits') or {}
+    limit_call = int(float(lim.get('call_mb', 18)) * 1048576)
+    limit_lesson = int(float(lim.get('lesson_mb', 40)) * 1048576)
+    limit_course = int(float(lim.get('course_mb', 30)) * 1048576)
+    for e in entries:
+        tag = f"interact {e.get('cell')}#{e.get('call')}"
+        if e.get('status') not in INTERACT_STATUSES:
+            problems.append(f'{tag}: статус {e.get("status")!r}')
+            continue
+        if e['status'] == 'static':
+            if e.get('reason') not in INTERACT_REASONS:
+                problems.append(f'{tag}: причина {e.get("reason")!r} вне закрытого множества')
+            if e.get('frames'):
+                problems.append(f'{tag}: статичная запись с кадрами')
+            continue
+        axis, grid, frames = e.get('axis') or {}, e.get('grid') or [], e.get('frames') or []
+        if not axis.get('name') or not grid:
+            problems.append(f'{tag}: нет оси или сетки')
+            continue
+        vals = [repr(g.get('value')) for g in grid]
+        if [g.get('index') for g in grid] != list(range(len(grid))) or len(set(vals)) != len(vals):
+            problems.append(f'{tag}: индексы сетки не 0..n-1 или значения повторяются')
+        di = axis.get('default_index')
+        if not isinstance(di, int) or not 0 <= di < len(grid) or grid[di].get('value') != axis.get('default'):
+            problems.append(f'{tag}: значение по умолчанию не в сетке')
+        if [f.get('index') for f in frames] != [g.get('index') for g in grid]:
+            problems.append(f'{tag}: число кадров {len(frames)} != число значений сетки {len(grid)}')
+        if sum(1 for f in frames if f.get('default')) != 1:
+            problems.append(f'{tag}: кадров с default=true — {sum(1 for f in frames if f.get("default"))} (нужен 1)')
+        if len({f.get('kind') for f in frames}) != 1:
+            problems.append(f'{tag}: типы кадров различаются')
+        marked = [f for f in frames if f.get('default')]
+        ref = e.get('ref') or {}
+        if (len(marked) == 1 and ref.get('sha256') and marked[0].get('kind') in ('svg', 'png')
+                and marked[0].get('sha256') != ref.get('sha256')):
+            problems.append(f'{tag}: кадр по умолчанию отличается от эталона живого вызова __ref')
+        call_bytes = 0
+        for f in frames:
+            call_bytes += _check_interact_files(out, _interact_files({'frames': [f]}), tag, problems)
+        if call_bytes > limit_call:
+            problems.append(f'{tag}: файлы вызова {call_bytes} байт > {limit_call}')
+        if e.get('ref'):
+            ref = e['ref']
+            files = _pairs(ref, ref.get('sha256'))
+            for extra in ref.get('more') or []:
+                files += _pairs(extra, extra.get('sha256'))
+            _check_interact_files(out, files, tag + ' ref', problems)
+    lesson_bytes = 0
+    inter_dir = out / 'interact'
+    referenced = {name for e in entries for name, _sha in _interact_files(e)}
+    if inter_dir.is_dir():
+        for p in inter_dir.rglob('*'):
+            if p.is_file():
+                rel = p.relative_to(out).as_posix()
+                lesson_bytes += p.stat().st_size
+                if rel not in referenced:
+                    problems.append(f'{rel}: файл без записи в манифесте')
+    if lesson_bytes > limit_lesson:
+        problems.append(f'interact: файлы занятия {lesson_bytes} байт > {limit_lesson}')
+    course_bytes = sum(p.stat().st_size for d in (ROOT / 'figures').glob('*/interact') for p in d.rglob('*') if p.is_file())
+    if course_bytes > limit_course:
+        problems.append(f'interact: файлы курса {course_bytes} байт > {limit_course}')
+    return problems
 
 
 def _cell_id(cell):
@@ -210,6 +342,7 @@ def _verify_lesson(slug, lesson, out):
     for cid in heavy:
         for p in out.glob(f'{cid}*.svg'):
             problems.append(f'тяжёлая ячейка {cid}: остался SVG {p.name}')
+    problems += _verify_interact(out, manifest)
     return problems
 
 

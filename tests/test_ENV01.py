@@ -476,6 +476,9 @@ ALLOWED_RX = [
     r"^tests/test_ENV02c\.py$",
     r"^specs/ENV-09\.md$",
     r"^specs/ENV-21\.md$",
+    # ENV-21 (предрасчитанная интерактивность): тест и отчёты кода/тестера; figures/ и specs/ покрыты выше.
+    r"^tests/test_ENV21\.py$",
+    r"^reports/.*ENV-21.*\.md$",
     r"^specs/ENV-20\.md$",
     r"^docs/decisions/0036-.*\.md$",
     r"^reports/.*ENV-11.*\.md$",

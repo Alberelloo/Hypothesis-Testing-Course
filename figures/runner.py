@@ -33,11 +33,27 @@
 через сеть, поэтому `dataset_download` подменяется на каталог версии кеша `KAGGLEHUB_CACHE`
 (`sitecustomize` во временном каталоге прогона — приём `tests/test_Q24.py`; ноутбук и репозиторий
 не меняются). Без кеша — отказ. Контейнер запускается без сети (`--network none` в `build.py`).
+
+Предрасчитанная интерактивность (ENV-21a, specs/ENV-21.md B–D) — кадры `interact` того же прогона:
+- `INTERACT_TEMPLATE` дописывается в конец setup-ячейки (сам `SETUP_TEMPLATE` не меняется — его же
+  исполняет `tests/test_ENV09.py::_run_with_capture`): `ipywidgets.interact`/`interact_manual` заменяются
+  обёрткой, которая вызывает оригинал (виджет, вывод ячейки и ожидание ADR 0027 не меняются) и регистрирует
+  вызов — параметры (`kwargs_widgets`: имя → виджет после разбора аббревиатур), `t_first`, состояния ГСЧ
+  до/после первого вызова, захваты-«фантомы» живого вызова (эталон `__ref`);
+- кадры снимает служебная ячейка `_figures_frames_<i>` сразу после code-ячейки с кандидатом по AST
+  (`interact`/`interact_manual`/`interactive`): функция вызывается напрямую с заменой оси на значения сетки,
+  ГСЧ восстанавливается на S0 перед каждым кадром и на S1 после; `plt.show()` в кадровом вызове не показывает;
+  вывод служебной ячейки пуст, в `run-outputs.json` она не попадает (префикс `_figures_`). Служебные ячейки
+  вставляются только в копию ноутбука для прогона — `.ipynb` в репозитории не меняется;
+- результат: `figures/<slug>/interact/<cell>__<ось>__<k>-light.svg` (+ `-dark`), `…__ref-light.svg`, ключ
+  `interact` манифеста (`ok` | `static` с причиной закрытого множества); конфиг — `figures/interact.json`.
 """
 import argparse
+import ast
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -183,6 +199,771 @@ if _kh is not None:
     _kh.dataset_download = _dataset_download
 '''
 
+# Предрасчитанная интерактивность (ENV-21a, specs/ENV-21.md B–D). Дописывается в конец setup-ячейки;
+# все имена с суффиксом 21, чтобы не пересечься с именами ноутбука.
+INTERACT_TEMPLATE = r'''
+
+# ---- ENV-21a: предрасчитанная интерактивность — кадры того же прогона (specs/ENV-21.md B–D) ----
+import json as _json21
+import os as _os21
+import time as _time21
+import random as _random21
+import traceback as _tb21
+import numpy as _np21
+import ipywidgets as _iw21
+from IPython.display import display as _display21
+from IPython.utils.capture import capture_output as _capture21
+
+_cfg21 = _json21.loads(__INTERACT_CFG__)
+_lesson21 = "__LESSON_SLUG__"
+_cand21 = _json21.loads(__CAND_CELLS__)
+_heavy21 = set(__HEAVY_CELLS__)
+_FRAME_SRC21 = '\x00figures-frame'     # источник захватов кадров: в маппинг фигур не попадает
+_PNG_SRC21 = '\x00figures-frame-png'   # кадр PNG-парой (dpi 100, ADR 0036 D4) — тот же _capture_open
+_heavy_sources.add(_PNG_SRC21)
+_supported21 = ('FloatSlider', 'IntSlider', 'FloatLogSlider', 'SelectionSlider', 'Dropdown', 'Checkbox')
+_PLOTLY21 = 'application/vnd.plotly.v1+json'
+_WIDGET21 = 'application/vnd.jupyter.widget-view+json'
+_shoot21 = [False]   # идёт кадровый вызов: plt.show() не показывает
+_png21 = [False]     # кадры снимаются PNG-парой
+_reg21 = []          # перехваченные вызовы в порядке исполнения
+_res21 = []          # результаты служебных ячеек (→ frames.json)
+_err21 = []          # ошибки регистрации вызова: виджет не пострадал, в отчёт попадает текст
+
+
+def _safe21(fn):
+    try:
+        fn()
+    except Exception:
+        _err21.append(_tb21.format_exc()[-2000:])
+
+
+def _rng21():
+    return (_random21.getstate(), _np21.random.get_state())
+
+
+def _rng_restore21(st):
+    _random21.setstate(st[0])
+    _np21.random.set_state(st[1])
+
+
+def _txt21(v):
+    return ''.join(v) if isinstance(v, (list, tuple)) else ('' if v is None else str(v))
+
+
+def _plain21(v):
+    """Скаляр для JSON (numpy → Python); не сериализуется — repr."""
+    if isinstance(v, _np21.generic):
+        v = v.item()
+    try:
+        _json21.dumps(v)
+    except (TypeError, ValueError):
+        return repr(v)
+    return v
+
+
+def _value21(wg):
+    try:
+        return _plain21(wg.get_interact_value())
+    except Exception:
+        return _plain21(getattr(wg, 'value', None))
+
+
+def _outs21(items):
+    """Выводы → простые dict без данных изображений. Выходы Output-виджета — dict; IPython ≥ 9 в
+    `capture_output.outputs` отдаёт объекты RichOutput (data, metadata) — читаются атрибутами."""
+    res = []
+    for o in items or []:
+        try:
+            d = dict(o)
+        except (TypeError, ValueError):
+            d = None
+        if d is None:
+            try:
+                d = {'output_type': getattr(o, 'output_type', None) or 'display_data',
+                     'data': o.data, 'metadata': o.metadata}
+            except Exception:
+                continue
+        data = d.get('data')
+        if hasattr(data, 'keys'):
+            d['data'] = dict((k, v if k == _PLOTLY21 else _txt21(v)) for k, v in data.items()
+                             if not k.startswith('image/'))
+        res.append(d)
+    return res
+
+
+def _cap_text21(cap, nm):
+    """Текст потока `nm` из контекста capture: IPython 9 — атрибут-строка после выхода, IPython 8 — io_<nm>."""
+    for attr in (nm, 'io_' + nm, '_' + nm):
+        v = getattr(cap, attr, None)
+        if isinstance(v, str):
+            return v
+        if hasattr(v, 'getvalue'):
+            return v.getvalue()
+    return ''
+
+
+def _streams21(outs):
+    """Только печать вызова: stream (stdout+stderr по порядку), без text/plain-представлений объектов
+    (у вызова с фигурой text/plain — это `<Figure size …>` показанного объекта, а не текст)."""
+    return ''.join(_txt21(o.get('text')) for o in outs if o.get('output_type') == 'stream') or None
+
+
+def _text21(outs):
+    """Текст вызова: печать (stream); иначе text/plain первого текстового результата."""
+    s = _streams21(outs)
+    if s:
+        return s
+    for o in outs:
+        if o.get('output_type') not in ('display_data', 'execute_result'):
+            continue
+        data = o.get('data') or {}
+        if any(k.startswith('image/') or k in ('text/html', _PLOTLY21, _WIDGET21) for k in data):
+            continue
+        if 'text/plain' in data:
+            return _txt21(data['text/plain'])
+    return None
+
+
+def _outputs_of21(w):
+    """Выводы Output-виджета живого вызова (список dict)."""
+    try:
+        return list(w.out.outputs)
+    except Exception:
+        return []
+
+
+def _add21(res, s0, s1, t_first, lo, lineno, where, manual, decorator):
+    w = res if isinstance(res, _iw21.interactive) else getattr(res, 'widget', None)
+    if w is None:
+        return
+    src = _cur_source[0]
+    _reg21.append({
+        'source': src, 'call': sum(1 for r in _reg21 if r['source'] == src) + 1, 'f': w.f,
+        'params': [(getattr(wg, '_kwarg', None), wg) for wg in getattr(w, 'kwargs_widgets', [])],
+        'manual': bool(manual or getattr(w, 'manual', False)), 'decorator': bool(decorator),
+        't_first': t_first, 's0': s0, 's1': s1, 'lo': lo, 'end': lo,
+        'out': _outs21(_outputs_of21(w)), 'w': w, 'lineno': lineno, 'where': where, 'done': False})
+
+
+class _Interact21(object):
+    """Обёртка ipywidgets.interact / interact_manual (ENV-21 B.1): вызывает оригинал — виджет живёт как в
+    ноутбуке, вывод и ожидание ADR 0027 те же, — и регистрирует вызов: параметры (kwargs_widgets после
+    разбора аббревиатур), t_first, состояния ГСЧ S0/S1, захваты живого вызова (эталон __ref)."""
+
+    def __init__(self, orig):
+        self._orig = orig
+
+    def options(self, **kwds):
+        return _Interact21(self._orig.options(**kwds))
+
+    def __call__(self, *args, **kwargs):
+        f = args[0] if args else None
+        try:
+            fr = _sys._getframe(1)
+            lineno, where = fr.f_lineno, fr.f_code.co_name
+        except Exception:
+            lineno, where = None, None
+        lo = len(_captures)
+        s0 = _rng21()
+        t0 = _time21.perf_counter()
+        res = self._orig(*args, **kwargs)
+        t_first = _time21.perf_counter() - t0
+        s1 = _rng21()
+        if f is None:
+            # @interact(параметр=…): оригинал вернул фабрику, виджет появится при вызове с функцией
+            def _decorated(fn):
+                out = res(fn)
+                _safe21(lambda: _add21(out, _rng21(), None, None, lo, lineno, where, False, True))
+                return out
+            return _decorated
+        _safe21(lambda: _add21(res, s0, s1, t_first, lo, lineno, where,
+                              self._orig.opts.get('manual', False), False))
+        return res
+
+
+_iw21.interact = _Interact21(_iw21.interact)
+_iw21.interact_manual = _Interact21(_iw21.interact_manual)
+
+_show_cell21 = plt.show  # _capture_show из SETUP_TEMPLATE: светлая SVG → show → тёмная
+
+
+def _show21(*args, **kwargs):
+    if _shoot21[0]:
+        _capture_open(lambda: None)  # кадр: без show — вывод служебной ячейки пуст
+        return
+    _show_cell21(*args, **kwargs)
+
+
+plt.show = _show21
+
+
+def _dedupe21(vals):
+    return [v for i, v in enumerate(vals) if not any(v == u for u in vals[:i])]
+
+
+def _options21(wg):
+    """Варианты Dropdown/SelectionSlider → [(label, value)] (ipywidgets нормирует к парам)."""
+    out = []
+    for o in wg.options:
+        if isinstance(o, (tuple, list)) and len(o) == 2:
+            out.append((str(o[0]), _plain21(o[1])))
+        else:
+            out.append((str(o), _plain21(o)))
+    return out
+
+
+def _grid21(wg, n):
+    """Сетка оси (ENV-21 C): (grid, truncated), grid — [{index, value, label}]; None — тип не поддерживается.
+    Непрерывная ось: n точек, прижатых к шагу (если весь диапазон помещается — все значения), значение по
+    умолчанию всегда в сетке. Dropdown/SelectionSlider: все варианты (≤ n), иначе value + первые n−1 прочих
+    в порядке источника. Checkbox: [False, True]."""
+    t = type(wg).__name__
+    if t not in _supported21:
+        return None
+    val = _value21(wg)
+    labels, truncated = {}, False
+    if t == 'Checkbox':
+        vals, val = [False, True], bool(val)
+    elif t in ('Dropdown', 'SelectionSlider'):
+        pairs = _options21(wg)
+        labels = dict((repr(v), lab) for lab, v in pairs)
+        vals = [v for _lab, v in pairs]
+        if not any(v == val for v in vals):
+            vals.insert(0, val)
+        if len(vals) > n:
+            vals, truncated = [val] + [v for v in vals if v != val][:n - 1], True
+    else:
+        lo, hi, step = _plain21(wg.min), _plain21(wg.max), _plain21(wg.step)
+        if t == 'FloatLogSlider':
+            vals = [float('%.6g' % v) for v in _np21.logspace(_np21.log10(lo), _np21.log10(hi), n)]
+        elif t == 'IntSlider':
+            count = int((hi - lo) // step) + 1
+            ks = (list(range(count)) if count <= n else
+                  _dedupe21([int(round(j * (count - 1) / (n - 1))) for j in range(n)]))
+            vals = [int(lo + k * step) for k in ks]
+        else:
+            n_steps = int(round((hi - lo) / step)) if step else 0
+            if step and n_steps + 1 <= n:
+                vals = [float(round(lo + k * step, 12)) for k in range(n_steps + 1)]
+            else:
+                vals = []
+                for v in _np21.linspace(lo, hi, n):
+                    v = float(v)
+                    if step:
+                        v = min(hi, max(lo, lo + round((v - lo) / step) * step))
+                    vals.append(float(round(v, 12)))
+        pos = min(range(len(vals)), key=lambda i: abs(vals[i] - val))
+        vals[pos] = val
+        vals = _dedupe21(vals)
+    grid = [{'index': i, 'value': v, 'label': labels.get(repr(v), str(v))} for i, v in enumerate(vals)]
+    return grid, truncated
+
+
+def _kind21(caps, outs):
+    if caps:
+        return 'png' if _captures[caps[0]].get('kind') == 'png' else 'svg'
+    mimes = set()
+    for o in outs:
+        if o.get('output_type') in ('display_data', 'execute_result'):
+            mimes |= set((o.get('data') or {}).keys())
+    if _PLOTLY21 in mimes:
+        return 'plotly'
+    if 'text/html' in mimes:
+        return 'html'
+    if any(m.startswith('image/') or m == _WIDGET21 for m in mimes):
+        return 'unsupported'
+    return 'text' if _text21(outs) else 'none'
+
+
+def _write21(name, text):
+    d = _os21.path.join(_capture_dir, 'frames')
+    _os21.makedirs(d, exist_ok=True)
+    with open(_os21.path.join(d, name), 'w', encoding='utf-8') as fh:
+        fh.write(text)
+    return _os21.path.getsize(_os21.path.join(d, name))
+
+
+def _frame21(g, stem, default, caps, outs):
+    kind = _kind21(caps, outs)
+    fr = {'index': g['index'], 'value': g['value'], 'default': g['index'] == default, 'kind': kind,
+          'caps': caps, 'text': None, 'txt': None, 'html': None, 'plotly': None, 'sizes': [], 'bytes': 0,
+          'detail': None}
+    if caps:
+        ext = 'png' if _captures[caps[0]].get('kind') == 'png' else 'svg'
+        for i in caps:
+            for side in ('light', 'dark'):
+                p = _os21.path.join(_capture_dir, 'fig_%03d_%s.%s' % (i, side, ext))
+                fr['sizes'].append(_os21.path.getsize(p) if _os21.path.isfile(p) else 0)
+        fr['text'] = _streams21(outs)   # печать beside фигуры — в кадре (ENV-94: text == first_text)
+    elif kind == 'plotly':
+        for o in outs:
+            payload = (o.get('data') or {}).get(_PLOTLY21)
+            if payload is not None:
+                text = payload if isinstance(payload, str) else _json21.dumps(payload, ensure_ascii=False)
+                fr['sizes'].append(_write21(stem + '.plotly.json', text))
+                fr['plotly'] = stem + '.plotly.json'
+                break
+    elif kind == 'html':
+        for o in outs:
+            html = (o.get('data') or {}).get('text/html')
+            if html is not None:
+                fr['sizes'].append(_write21(stem + '.html', _txt21(html)))
+                fr['html'] = stem + '.html'
+                break
+    elif kind == 'text':
+        txt = _text21(outs) or ''
+        if len(txt.encode('utf-8')) > 4096:   # длинный текст — файлом (ENV-21 D)
+            fr['sizes'].append(_write21(stem + '.txt', txt))
+            fr['txt'] = stem + '.txt'
+        else:
+            fr['text'] = txt
+    elif kind == 'unsupported':
+        mimes = sorted({k for o in outs if o.get('output_type') in ('display_data', 'execute_result')
+                        for k in (o.get('data') or {})})
+        fr['detail'] = 'mimes: ' + ', '.join(mimes)
+    fr['bytes'] = sum(fr['sizes'])
+    return fr
+
+
+def _shoot21_frames(r, base, name, grid, default, budget, t0, stem):
+    """Кадры вызова по сетке: (frames, None) либо (frames, (reason, detail)) — error / timeout.
+    Частичных сеток нет: при error/timeout вызов статичен, его файлы не попадают в манифест."""
+    frames = []
+    for g in grid:
+        kw = dict(base)
+        kw[name] = g['value']
+        _rng_restore21(r['s0'])       # каждый кадр — из состояния ГСЧ до первого вызова виджета
+        prev = _cur_source[0]
+        _cur_source[0] = _PNG_SRC21 if _png21[0] else _FRAME_SRC21
+        lo = len(_captures)
+        _shoot21[0] = True
+        cap, outs = None, []
+        try:
+            with _capture21(display=True, stdout=True, stderr=True) as cap:
+                ret = r['f'](**kw)
+                if ret is not None:
+                    _display21(ret)
+                if plt.get_fignums():   # фигура без plt.show(): та же процедура, без показа
+                    _capture_open(lambda: None)
+        except Exception:
+            return frames, ('error', _tb21.format_exc()[-4000:])
+        finally:
+            _shoot21[0] = False
+            _cur_source[0] = prev
+            plt.close('all')
+        if cap is not None:   # display_data/execute_result — из capture; потоки print — из буферов
+            outs = _outs21(getattr(cap, 'outputs', None))
+            for nm in ('stdout', 'stderr'):
+                txt = _cap_text21(cap, nm)
+                if txt:
+                    outs.append({'output_type': 'stream', 'name': nm, 'text': txt})
+        frames.append(_frame21(g, '%s__%d' % (stem, g['index']), default,
+                               list(range(lo, len(_captures))), outs))
+        if _time21.perf_counter() - t0 > budget:
+            return frames, ('timeout', 'бюджет %.0f с исчерпан на кадре %d из %d'
+                            % (budget, g['index'] + 1, len(grid)))
+    return frames, None
+
+
+def _shoot21_call(r, cid):
+    """Кадры одного перехваченного вызова (ENV-21 D/E) → запись манифеста: `ok` либо `static` с причиной."""
+    budget = float(_cfg21.get('frame_budget_s', 120))
+    limits = _cfg21.get('limits') or {}
+    file_b = int(float(limits.get('file_mb', 3)) * 1048576)
+    call_b = int(float(limits.get('call_mb', 18)) * 1048576)
+    # Выводы живого вызова: Output-виджет наполняется с отложенным сбросом — на момент возврата
+    # interact() он ещё пуст, поэтому перечитываем здесь (служебная ячейка идёт следом). Если живой
+    # вызов показал фигуры — его text/plain (`<Figure size …>`) не текст: как в кадрах, только печать.
+    r['out'] = _outs21(_outputs_of21(r.get('w'))) or r['out']
+    first_text = ((_streams21(r['out']) if r['end'] > r['lo'] else _text21(r['out'])) or '')
+    res = {'cell': cid, 'call': r['call'], 'lineno': r['lineno'], 'status': 'static', 'reason': None,
+           'detail': None, 'axis': None, 'grid': [], 'truncated': False, 'fixed': [], 'frames': [],
+           'ref': None, 'stem': None, 'first_text': first_text, 't_first': r['t_first'],
+           't_frames': 0.0}
+
+    def static(reason, detail=None):
+        res['reason'], res['detail'] = reason, detail
+        return res
+
+    res['fixed'] = [{'name': n, 'type': type(wg).__name__, 'value': _value21(wg)} for n, wg in r['params']]
+    if r['decorator']:
+        return static('decorator', 'вызов через декоратор @interact(…)')
+    if r['manual']:
+        return static('manual', 'interact_manual: функция выполняется только по кнопке')
+    for o in r['out']:
+        if o.get('output_type') == 'error':
+            return static('error', ('%s: %s' % (o.get('ename', ''), _txt21(o.get('evalue'))))[:2000])
+    free = [(n, wg) for n, wg in r['params'] if n and not isinstance(wg, _iw21.fixed)]
+    if not free:
+        return static('no_parameter', 'все аргументы — fixed(..)')
+    n = int(_cfg21.get('grid', 9))
+    axis = None
+    for ov in _cfg21.get('overrides') or []:
+        if ov.get('lesson') == _lesson21 and ov.get('cell') == cid:
+            n = int(ov.get('grid', n))
+            if ov.get('axis'):
+                axis = next((p for p in free if p[0] == ov['axis']), None)
+                if axis is None:
+                    return static('unsupported_widget',
+                                  'interact.json: ось %r не найдена среди параметров' % (ov['axis'],))
+            break
+    if axis is None:
+        axis = next((p for p in free if type(p[1]).__name__ in _supported21), None)
+        if axis is None:
+            return static('unsupported_widget', '%s: %s' % (free[0][0], type(free[0][1]).__name__))
+    name, awg = axis
+    grid = _grid21(awg, n)
+    if not grid:
+        return static('unsupported_widget', '%s: %s' % (name, type(awg).__name__))
+    grid, res['truncated'] = grid
+    val = _value21(awg)
+    default = next((g['index'] for g in grid if g['value'] == val), None)
+    if default is None:
+        return static('unsupported_widget', 'значение по умолчанию вне сетки: %s=%r' % (name, val))
+    if 10.0 * float(r['t_first'] or 0.0) > budget:
+        return static('slow', '10 × t_first %.1f с > бюджета %.0f с' % (r['t_first'], budget))
+    stem = '%s__%s' % (cid, name) if r['call'] < 2 else '%s__c%d__%s' % (cid, r['call'], name)
+    res['stem'] = stem
+    base = dict((nm, _value21(wg)) for nm, wg in r['params'])
+    png = cid in _heavy21
+    t0 = _time21.perf_counter()
+    try:
+        for attempt in (1, 2):
+            _png21[0] = png
+            frames, problem = _shoot21_frames(r, base, name, grid, default, budget, t0, stem)
+            if problem is not None:
+                return static(problem[0], problem[1])
+            kinds = sorted(set(fr['kind'] for fr in frames))
+            if kinds == ['none']:
+                return static('no_output', 'вызов функции с параметрами виджета не даёт вывода')
+            if len(kinds) > 1:
+                return static('mixed_output', 'типы кадров: ' + ', '.join(kinds))
+            if kinds == ['unsupported']:
+                return static('unsupported_output', frames[0]['detail'])
+            total, over = 0, None
+            for fr in frames:
+                total += fr['bytes']
+                if any(b > file_b for b in fr['sizes']):
+                    over = 'файл кадра > %d байт' % file_b
+            if over is None and total > call_b:
+                over = 'сумма файлов вызова %d > %d байт' % (total, call_b)
+            if over is None:
+                break
+            if attempt == 1 and kinds == ['svg'] and not png:
+                png = True       # первое превышение лимита → PNG-пары; повторное — static: too_heavy
+                continue
+            return static('too_heavy', over)
+    finally:
+        _rng_restore21(r['s1'])   # после кадров ГСЧ — как после живого вызова: ячейки дальше не меняются
+        plt.close('all')
+    axis_d = {'name': name, 'type': type(awg).__name__, 'default': val, 'default_index': default}
+    if type(awg).__name__ in ('Dropdown', 'SelectionSlider'):
+        axis_d['options'] = [[lab, v] for lab, v in _options21(awg)]
+    elif type(awg).__name__ != 'Checkbox':
+        axis_d.update(min=_plain21(awg.min), max=_plain21(awg.max), step=_plain21(awg.step))
+    res.update(status='ok', axis=axis_d, grid=grid, frames=frames,
+               params=[{'name': nm, 'type': type(wg).__name__, 'value': _value21(wg), 'axis': nm == name}
+                       for nm, wg in r['params']],
+               fixed=[{'name': nm, 'type': type(wg).__name__, 'value': _value21(wg)}
+                      for nm, wg in r['params'] if nm != name])
+    res['t_frames'] = _time21.perf_counter() - t0
+    caps = list(range(r['lo'], r['end']))   # захваты живого вызова: plt.show() внутри f / фигура в конце ячейки
+    if caps and kinds[0] == ('png' if _captures[caps[0]].get('kind') == 'png' else 'svg'):
+        res['ref'] = {'caps': caps}
+    return res
+
+
+def _flush21():
+    with open(_capture_dir + "/frames.json", "w", encoding="utf-8") as fh:
+        _json21.dump({'lesson': _lesson21, 'calls': _res21, 'register_errors': _err21}, fh,
+                     ensure_ascii=False, default=repr)
+
+
+def _untick21():
+    """Служебная ячейка не сдвигает счётчик ядра: у следующей ячейки ноутбука тот же In[n], что в прогоне
+    без кадров (выводы ячеек равны побайтно, критерий 2 ENV-21)."""
+    try:
+        get_ipython().execution_count -= 1
+    except Exception:
+        pass
+
+
+def _lectorium_frames(idx):
+    """Служебная ячейка `_figures_frames_<i>`: кадры вызовов, перехваченных в ячейке <i> исходного ноутбука.
+    Ошибок наружу не отдаёт — вывод служебной ячейки обязан быть пустым (ENV-21 B.2)."""
+    try:
+        info = _cand21.get(str(idx))
+        if info:
+            cid, src = info
+            end = len(_captures)
+            for r in _reg21:
+                if r['done'] or (r['source'] or '').rstrip() != (src or '').rstrip():
+                    continue
+                r['done'] = True
+                r['end'] = end
+                res = _shoot21_call(r, cid)
+                res['cell_index'] = idx
+                _res21.append(res)
+    except Exception:
+        _res21.append({'cell_index': idx, 'cell': None, 'call': 0, 'lineno': None, 'status': 'static',
+                       'reason': 'error', 'detail': 'служебная ячейка: ' + _tb21.format_exc()[-2000:],
+                       'axis': None, 'grid': [], 'fixed': [], 'frames': [], 'ref': None,
+                       'first_text': None, 't_first': None, 't_frames': None})
+    _flush21()
+    _untick21()
+
+
+def _lectorium_flush():
+    """Последняя служебная ячейка: перехваченные вызовы без ячейки-кандидата (псевдоним импорта) — static."""
+    try:
+        for r in _reg21:
+            if not r['done']:
+                r['done'] = True
+                _res21.append({'cell_index': None, 'cell': None, 'call': r['call'], 'lineno': r['lineno'],
+                               'status': 'static', 'reason': 'not_executed',
+                               'detail': 'вызов не привязан к code-ячейке с кандидатом AST', 'axis': None,
+                               'grid': [], 'fixed': [], 'frames': [], 'ref': None, 'first_text': None,
+                               't_first': r['t_first'], 't_frames': None})
+    except Exception:
+        pass
+    _flush21()
+    _untick21()
+'''
+
+INTERACT_NAMES = ('interact', 'interact_manual', 'interactive')
+FRAME_SOURCE = '\x00figures-frame'       # источник захватов кадров (зеркало _FRAME_SRC21)
+FRAME_PNG_SOURCE = '\x00figures-frame-png'
+INTERACT_STATUSES = ('ok', 'static')
+INTERACT_REASONS = ('no_output', 'slow', 'too_heavy', 'timeout', 'unsupported', 'manual', 'decorator',
+                    'in_function', 'unsupported_widget', 'no_parameter', 'unsupported_output',
+                    'mixed_output', 'error', 'not_executed')
+
+
+def _load_interact_cfg():
+    """`figures/interact.json` (ENV-21 A): сетка по умолчанию, бюджеты, исключения с задачей."""
+    p = ROOT / 'figures' / 'interact.json'
+    if not p.is_file():
+        raise SystemExit('figures/interact.json не найден')
+    cfg = json.loads(p.read_text(encoding='utf-8'))
+    if cfg.get('version') != 1:
+        raise SystemExit(f'figures/interact.json: версия {cfg.get("version")!r}, ожидается 1')
+    return cfg
+
+
+def _ast_interact(source):
+    """Кандидаты AST (ENV-21 B.3): [(lineno, name, in_function, is_decorator)] — вызовы с именем
+    interact/interact_manual/interactive в любом месте code-ячейки, включая вложенные и декораторы."""
+    cleaned = '\n'.join(ln for ln in source.split('\n')
+                        if not re.match(r'\s*[%!]{1,2}\w', ln))   # магии и shell-строки — не Python
+    try:
+        tree = ast.parse(cleaned)
+    except SyntaxError:
+        return []
+    parents = {}
+    for p in ast.walk(tree):
+        for ch in ast.iter_child_nodes(p):
+            parents[ch] = p
+    out = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        fn = node.func
+        name = fn.id if isinstance(fn, ast.Name) else (fn.attr if isinstance(fn, ast.Attribute) else None)
+        if name not in INTERACT_NAMES:
+            continue
+        in_function, is_decorator, p = False, False, parents.get(node)
+        while p is not None:
+            if isinstance(p, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                in_function = in_function or p.name != '<module>'
+                is_decorator = is_decorator or node in p.decorator_list
+            if isinstance(p, ast.Lambda):
+                in_function = True
+            p = parents.get(p)
+        out.append((node.lineno, name, in_function, is_decorator))
+    return sorted(out)
+
+
+def _svc_cell(idx):
+    return {'cell_type': 'code', 'id': f'_figures_frames_{idx}', 'metadata': {}, 'execution_count': None,
+            'outputs': [], 'source': f'_ = _lectorium_frames({idx})'}
+
+
+FLUSH_CELL = {'cell_type': 'code', 'id': '_figures_flush', 'metadata': {}, 'execution_count': None,
+              'outputs': [], 'source': '_lectorium_flush()'}
+
+
+def _interact_candidates(raw_cells):
+    """ENV-21 B.3: индекс code-ячейки исходного ноутбука → [id, source] для ячеек с кандидатом AST."""
+    cands = {}
+    for i, c in enumerate(raw_cells):
+        if c.get('cell_type') == 'code' and _ast_interact(_source(c)):
+            cands[i] = [_cell_id(c) or f'c{i}', _source(c)]
+    return cands
+
+
+def _setup_source(capture_dir, heavy_sources, cfg, slug, cands, heavy_cells):
+    """Источник setup-ячейки: `SETUP_TEMPLATE` (байт-в-байт как был) + `INTERACT_TEMPLATE`."""
+    return (SETUP_TEMPLATE
+            .replace('__FIGURES_DIR__', str(Path(__file__).resolve().parent))
+            .replace('__CAPTURE_DIR__', capture_dir)
+            .replace('__HEAVY_SOURCES__', json.dumps(sorted(heavy_sources)))
+            .replace('__PNG_DPI__', str(PNG_DPI))) + (
+        INTERACT_TEMPLATE
+        .replace('__INTERACT_CFG__', repr(json.dumps(cfg)))
+        .replace('__LESSON_SLUG__', slug)
+        .replace('__CAND_CELLS__', repr(json.dumps(cands)))
+        .replace('__HEAVY_CELLS__', repr(json.dumps(sorted(heavy_cells)))))
+
+
+def _run_cells(raw, cands, setup):
+    """Ячейки копии для прогона: setup, ячейки ноутбука и служебная ячейка кадров после каждой
+    code-ячейки с кандидатом (ENV-21 B.2); последняя выгружает результаты. Возвращает (cells, orig_of):
+    orig_of — индекс в cells → индекс ячейки исходного ноутбука (None — служебная)."""
+    cells = [setup]
+    orig_of = {0: None}
+    for i, c in enumerate(raw['cells']):
+        cells.append(c)
+        orig_of[len(cells) - 1] = i
+        if i in cands:
+            cells.append(_svc_cell(i))
+            orig_of[len(cells) - 1] = None
+    if cands:
+        cells.append(dict(FLUSH_CELL))
+        orig_of[len(cells) - 1] = None
+    for c in cells:
+        if isinstance(c.get('source'), list):
+            c['source'] = ''.join(c['source'])
+    return cells, orig_of
+
+
+def _timeout_policy(cfg, interact_timeout, cell_timeout):
+    """Лимит ячейки: служебная — frame_budget_s + 60 (ENV-21 E), interact-ячейка — её лимит (ADR 0027)."""
+    def _cell_timeout(index, cell):
+        cid = _cell_id(cell) or ''
+        if cid.startswith('_figures_frames_') or cid == '_figures_flush':
+            return int(cfg.get('frame_budget_s', 120)) + 60
+        if cell.cell_type == 'code' and 'interact(' in _source(cell):
+            return interact_timeout
+        return cell_timeout
+    return _cell_timeout
+
+
+def _interact_entry(c, capture_dir, inter_dir):
+    """Запись манифеста `interact` (ENV-21 D): файлы кадра копируются из каталога захвата в <out>/interact/."""
+    e = {'cell': c.get('cell'), 'call': c.get('call'), 'status': c.get('status'), 'reason': c.get('reason'),
+         'axis': c.get('axis'), 'grid': c.get('grid') or [], 'fixed': c.get('fixed') or [],
+         'frames': [], 'ref': None, 'first_text': c.get('first_text'),
+         't_first': c.get('t_first'), 't_frames': c.get('t_frames')}
+    if c.get('detail'):
+        e['detail'] = c['detail']
+    if c.get('truncated'):
+        e['truncated'] = True
+    if c.get('params'):
+        e['params'] = c['params']   # параметры в порядке сигнатуры (axis: true у оси) — ENV-94
+    if e['status'] != 'ok':
+        e['reason'] = e['reason'] or 'error'
+        return e
+
+    def copy(src, name):
+        shutil.copyfile(src, inter_dir / name)
+        return {'path': 'interact/' + name, 'sha256': _sha256(inter_dir / name),
+                'bytes': (inter_dir / name).stat().st_size}
+
+    def pairs(caps, stem):
+        out = []
+        for j, i in enumerate(caps):
+            s = stem if len(caps) == 1 else f'{stem}-{j + 1}'
+            ext = 'png' if (capture_dir / f'fig_{i:03d}_light.png').is_file() else 'svg'
+            out.append({'light': copy(capture_dir / f'fig_{i:03d}_light.{ext}', f'{s}-light.{ext}'),
+                        'dark': copy(capture_dir / f'fig_{i:03d}_dark.{ext}', f'{s}-dark.{ext}')})
+        return out
+
+    def squash(ps):
+        if len(ps) == 1:
+            return ({'light': ps[0]['light']['path'], 'dark': ps[0]['dark']['path']},
+                    {'light': ps[0]['light']['sha256'], 'dark': ps[0]['dark']['sha256']})
+        return ([{'light': p['light']['path'], 'dark': p['dark']['path']} for p in ps],
+                [{'light': p['light']['sha256'], 'dark': p['dark']['sha256']} for p in ps])
+
+    frames = []
+    for fr in c.get('frames') or []:
+        stem = '%s__%d' % (c['stem'], fr['index'])
+        f = {'index': fr['index'], 'value': fr['value'], 'default': fr['default'], 'kind': fr['kind'],
+             'text': fr.get('text') or '', 'bytes': 0, 'files': None, 'sha256': None}
+        sizes = []
+        if fr.get('caps'):
+            ps = pairs(fr['caps'], stem)
+            f['files'], f['sha256'] = squash(ps)
+            sizes = [x['bytes'] for p in ps for x in (p['light'], p['dark'])]
+        else:
+            f['sha256'] = {}
+            for key, ext in (('txt', '.txt'), ('html', '.html'), ('plotly', '.plotly.json')):
+                if fr.get(key):
+                    info = copy(capture_dir / 'frames' / fr[key], stem + ext)
+                    f[key] = info['path']
+                    f['sha256'][key] = info['sha256']
+                    sizes.append(info['bytes'])
+        f['bytes'] = sum(sizes)
+        frames.append(f)
+    e['frames'] = frames
+    ref = c.get('ref') or {}
+    if ref.get('caps'):
+        ps = pairs(ref['caps'], c['stem'] + '__ref')
+        e['ref'] = {'light': ps[0]['light']['path'], 'dark': ps[0]['dark']['path'],
+                    'sha256': {'light': ps[0]['light']['sha256'], 'dark': ps[0]['dark']['sha256']}}
+        if len(ps) > 1:   # живой вызов показал несколько фигур — эталон каждой
+            e['ref']['more'] = [{'light': p['light']['path'], 'dark': p['dark']['path'],
+                                 'sha256': {'light': p['light']['sha256'], 'dark': p['dark']['sha256']}}
+                                for p in ps[1:]]
+    default = next((f for f in frames if f['default']), None)
+    e['default_matches_ref'] = None   # кадр по умолчанию == эталон живого вызова (ENV-94)
+    if default is not None and isinstance(default['sha256'], dict):
+        same_text = (default.get('text') or '') == (e['first_text'] or '')
+        if default['kind'] in ('svg', 'png') and e['ref']:
+            e['default_matches_ref'] = default['sha256'] == e['ref']['sha256'] and same_text
+        elif default['kind'] == 'text' and default.get('text') is not None:
+            e['default_matches_ref'] = same_text
+    return e
+
+
+def _interact_entries(calls, cands, cell_status, capture_dir, inter_dir):
+    """Записи ключа `interact` манифеста (ENV-21 B.3, D, E): по одной на перехваченный вызов (в порядке
+    исполнения, `call` = 1, 2, …); кандидат AST без перехвата — `static: in_function` (в теле `def`) или
+    `not_executed`; перехваченный вызов вне ячейки-кандидата (псевдоним импорта) — `static: not_executed`."""
+    entries, by_cell = [], {}
+    for c in calls:
+        by_cell.setdefault(c.get('cell_index'), []).append(c)
+    for idx in sorted(cands):
+        cid, src = cands[idx]
+        ast_c = _ast_interact(src)
+        used = [False] * len(ast_c)
+        recs = sorted(by_cell.pop(idx, []),
+                      key=lambda c: (c.get('lineno') is None, c.get('lineno') or 0, c.get('call') or 0))
+        num = 0
+        for c in recs:
+            k = next((i for i, cand in enumerate(ast_c) if not used[i] and cand[0] == c.get('lineno')), None)
+            if k is None:
+                k = next((i for i, u in enumerate(used) if not u), None)
+            if k is not None:
+                used[k] = True
+            num += 1
+            e = _interact_entry(c, capture_dir, inter_dir)
+            e['call'] = num
+            entries.append(e)
+        for (lineno, _name, in_function, _decorator), u in zip(ast_c, used):
+            if u:
+                continue
+            num += 1
+            entries.append({'cell': cid, 'call': num, 'lineno': lineno, 'status': 'static',
+                            'reason': 'in_function' if in_function else 'not_executed',
+                            'detail': cell_status.get(idx), 'axis': None, 'grid': [], 'fixed': [],
+                            'frames': [], 'ref': None, 'first_text': None, 't_first': None,
+                            't_frames': None})
+    for c in by_cell.get(None, []):
+        entries.append(_interact_entry(c, capture_dir, inter_dir))
+    return entries
+
 
 def _cell_id(cell):
     return (cell.get('metadata') or {}).get('id') or cell.get('id') or None
@@ -263,6 +1044,7 @@ def main():
     nb_path = _nb_path(lesson)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(out / 'interact', ignore_errors=True)   # кадры пересобираются целиком, старые не остаются
 
     # Офлайн-кеш kagglehub (ADR 0036 D8): kagglehub 1.0.3 всегда резолвит версию через сеть
     # (api.kaggle.com) и без сети падает, даже если файлы кеша на месте. Поэтому для занятия с
@@ -301,24 +1083,22 @@ def main():
         if missing:
             raise SystemExit(f'heavy.json: ячейки не найдены в ноутбуке {lesson.name}: {sorted(missing)}')
 
+        # Кандидаты interact по AST (ENV-21 B.3): индекс ячейки исходного ноутбука → [id, source]
+        cfg = _load_interact_cfg()
+        cands = _interact_candidates(raw['cells'])
         setup = {
             'cell_type': 'code', 'id': '_figures_setup', 'metadata': {},
             'execution_count': None, 'outputs': [],
-            'source': (SETUP_TEMPLATE
-                       .replace('__FIGURES_DIR__', str(Path(__file__).resolve().parent))
-                       .replace('__CAPTURE_DIR__', str(capture_dir))
-                       .replace('__HEAVY_SOURCES__', json.dumps(sorted(heavy_sources)))
-                       .replace('__PNG_DPI__', str(PNG_DPI))),
+            'source': _setup_source(str(capture_dir), heavy_sources, cfg, slug, cands, heavy_cells),
         }
         if use_kaggle:
             netdir = work / 'netblock'
             netdir.mkdir()
             (netdir / 'sitecustomize.py').write_text(KAGGLE_SRC, encoding='utf-8')
             extra_env['PYTHONPATH'] = str(netdir)
-        cells = [setup] + raw['cells']
-        for c in cells:
-            if isinstance(c.get('source'), list):
-                c['source'] = ''.join(c['source'])
+        # Служебные ячейки кадров — только в копии для прогона, после каждой code-ячейки с кандидатом
+        # (ENV-21 B.2); последняя выгружает результаты. В репозиторный .ipynb они не попадают.
+        cells, orig_of = _run_cells(raw, cands, setup)
 
         sys.path.insert(0, str(ROOT / 'tests'))
         import nbformat
@@ -327,10 +1107,7 @@ def main():
                                  'nbformat': raw.get('nbformat', 4),
                                  'nbformat_minor': raw.get('nbformat_minor', 5)})
 
-        def _cell_timeout(index, cell):
-            if cell.cell_type == 'code' and 'interact(' in _source(cell):
-                return args.interact_timeout
-            return args.cell_timeout
+        _cell_timeout = _timeout_policy(cfg, args.interact_timeout, args.cell_timeout)
 
         nb = execute_notebook(
             nb, cwd=str(lesson_copy), backend=None, cell_timeout=_cell_timeout,
@@ -349,17 +1126,20 @@ def main():
                     if captures_path.is_file() else [])
         by_source = {}
         kind_by_fig = {}
+        frame_caps = {cap['fig'] for cap in captures if cap['source'] in (FRAME_SOURCE, FRAME_PNG_SOURCE)}
         for cap in captures:
+            if cap['fig'] in frame_caps:
+                continue  # кадры interact сняты служебной ячейкой — к фигурам урока не относятся
             by_source.setdefault(cap['source'], []).append(cap['fig'])
             kind_by_fig[cap['fig']] = cap.get('kind', 'svg')
         light_svg = sorted(capture_dir.glob('fig_*_light.svg'))
         light_png = sorted(capture_dir.glob('fig_*_light.png'))
-        sys.stderr.write(f'DEBUG captured={len(captures)} light_svg={len(light_svg)} '
-                         f'light_png={len(light_png)}\n')
+        sys.stderr.write(f'DEBUG captured={len(captures)} (кадры interact: {len(frame_caps)}) '
+                         f'light_svg={len(light_svg)} light_png={len(light_png)}\n')
 
         figures = []
         code_cells = [(i, c) for i, c in enumerate(nb.cells)
-                      if c.cell_type == 'code' and _cell_id(c) != '_figures_setup']
+                      if c.cell_type == 'code' and not (_cell_id(c) or '').startswith('_figures')]
         for nb_idx, cell in code_cells:
             ni = _n_images(cell)
             if ni == 0:
@@ -369,7 +1149,7 @@ def main():
             if len(caps) < ni:
                 raise SystemExit(
                     f'ячейка {_cell_id(cell)!r}: выводов-изображений {ni}, захвачено фигур {len(caps)}')
-            cid = _cell_id(cell) or f'c{nb_idx - 1}'  # nb_idx-1 — индекс ячейки исходного ноутбука (setup — 0)
+            cid = _cell_id(cell) or f'c{orig_of[nb_idx]}'  # индекс ячейки исходного ноутбука (setup — 0)
             expected_kind = 'png' if cid in heavy_cells else 'svg'
             for k in range(ni):
                 fidx = caps[k]
@@ -396,18 +1176,6 @@ def main():
                     entry['format'] = 'png'
                 figures.append(entry)
 
-        manifest = {
-            'slug': slug,
-            'lesson': lesson.name,
-            'notebook_sha256': args.nb_sha,
-            'requirements_sha256': args.req_sha,
-            'tool_sha256': args.tool_sha,
-            'docker_image_id': args.docker_id,
-            'figures': figures,
-        }
-        (out / 'manifest.json').write_text(
-            json.dumps(manifest, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
-
         # Прогон 1 целиком — источник для переноса outputs в ноутбук (ADR 0036 D6.4).
         # Ключ — индекс ячейки в nb.cells (setup=0), а не id: ячейки без id не склеиваются.
         def _plain(obj):
@@ -417,15 +1185,61 @@ def main():
                 return [_plain(v) for v in obj]
             return obj
 
+        # Кадры interact (ENV-21 D/E): результаты служебных ячеек → файлы <out>/interact/ и ключ манифеста.
+        frames_path = capture_dir / 'frames.json'
+        frames_doc = (json.loads(frames_path.read_text(encoding='utf-8')) if frames_path.is_file() else {})
+        calls = frames_doc.get('calls', [])
+        for tb in frames_doc.get('register_errors') or []:
+            sys.stderr.write('INTERACT REGISTER ERROR: %s\n' % tb.replace('\n', ' | ')[-600:])
+        svc_dirty, cell_status = {}, {}
+        for nb_idx, cell in enumerate(nb.cells):
+            cid = _cell_id(cell) or ''
+            if cid != '_figures_setup' and cid.startswith('_figures_') and cell.get('outputs'):
+                svc_dirty[orig_of.get(nb_idx)] = _plain(cell.get('outputs'))
+            i = orig_of.get(nb_idx)
+            if i in cands:
+                errs = [o for o in cell.get('outputs', []) if o.get('output_type') == 'error']
+                cell_status[i] = ('ячейка исполнена с ошибкой: %s' % errs[0].get('ename')) if errs else \
+                                 'ошибок исполнения ячейки нет; вызов не перехвачен'
+        for c in calls:
+            if c.get('cell_index') in svc_dirty and c.get('status') == 'ok':
+                c['status'], c['reason'] = 'static', 'error'   # вывод служебной ячейки обязан быть пустым
+                c['detail'] = 'служебная ячейка напечатала вывод: ' + json.dumps(
+                    svc_dirty[c['cell_index']], ensure_ascii=False)[:500]
+                c['frames'], c['ref'] = [], None
+        interact = []
+        if cands:
+            (out / 'interact').mkdir(exist_ok=True)
+            interact = _interact_entries(calls, cands, cell_status, capture_dir, out / 'interact')
+        if not (out / 'interact').is_dir() or not any((out / 'interact').iterdir()):
+            shutil.rmtree(out / 'interact', ignore_errors=True)
+
+        manifest = {
+            'slug': slug,
+            'lesson': lesson.name,
+            'notebook_sha256': args.nb_sha,
+            'requirements_sha256': args.req_sha,
+            'tool_sha256': args.tool_sha,
+            'docker_image_id': args.docker_id,
+            'figures': figures,
+            'interact': interact,
+        }
+        (out / 'manifest.json').write_text(
+            json.dumps(manifest, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+
         run_outputs = [
-            {'cell_index': i, 'cell_id': _cell_id(c), 'outputs': _plain(c.get('outputs', []))}
+            {'cell_index': orig_of[i], 'cell_id': _cell_id(c), 'outputs': _plain(c.get('outputs', []))}
             for i, c in enumerate(nb.cells)
-            if c.cell_type == 'code' and _cell_id(c) != '_figures_setup'
+            if c.cell_type == 'code' and not (_cell_id(c) or '').startswith('_figures')
         ]
         (out / 'run-outputs.json').write_text(
             json.dumps(run_outputs, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
 
+    n_ok = sum(1 for e in interact if e.get('status') == 'ok')
+    n_frames = sum(len(e.get('frames') or []) for e in interact)
     print(f'figures: {len(figures)} light + {len(figures)} dark -> {out}')
+    if interact:
+        print(f'interact: ok {n_ok} ({n_frames} кадров), static {len(interact) - n_ok} -> {out / "interact"}')
 
 
 if __name__ == '__main__':

@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "grid": 9,
+ "frame_budget_s": 120,
+ "limits": {
+  "file_mb": 3,
+  "call_mb": 18,
+  "lesson_mb": 40,
+  "course_mb": 30
+ },
+ "overrides": []
+}
