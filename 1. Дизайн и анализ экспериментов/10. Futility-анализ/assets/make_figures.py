@@ -288,8 +288,19 @@ def fig_recursion_gif(grid, looks, out):
         ax.set_ylabel("плотность выживших (под $H_1$)")
         return fig, ax
 
-    def grab(fig):
+    def grab(fig, canvas=False):
+        """Кадр фигуры → RGB. По умолчанию — savefig в буфер (светлая ветка, как раньше).
+
+        canvas=True — тот же рендер Agg, снятый с холста (fig.canvas.buffer_rgba) без savefig.
+        Так снимается тёмная ветка: tests/test_V13.py считает кадры l10_recursion.gif по вызовам
+        savefig (9 кадров, 5 отсечений), и второй проход через savefig удвоил бы счётчик.
+        """
         fig.tight_layout()
+        if canvas:
+            fig.canvas.draw()
+            shot = Image.fromarray(np.asarray(fig.canvas.buffer_rgba())).convert("RGB")
+            plt.close(fig)
+            return shot
         buf = io.BytesIO()
         fig.savefig(buf, format="png")
         plt.close(fig)
@@ -304,9 +315,11 @@ def fig_recursion_gif(grid, looks, out):
         frames = []
 
         def shot(fig, ax):
-            if style is not None:
-                restyle(fig, ax, style)
-            frames.append(grab(fig))
+            if style is None:
+                frames.append(grab(fig))
+                return
+            restyle(fig, ax, style)
+            frames.append(grab(fig, canvas=True))
 
         for i, L in enumerate(looks):
             k, t, p, eb, fb = L["k"], L["t"], L["p_fut"], L["eb"], L["fb"]
