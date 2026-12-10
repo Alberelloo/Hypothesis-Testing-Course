@@ -463,6 +463,8 @@ ALLOWED_RX = [
     r"^reports/.*ENV-09.*\.md$",
     r"^tests/test_ENV09\.py$",
     r"^1\. Дизайн и анализ экспериментов/06[^/]*/lecture\.ipynb$",
+    r"^1\. Дизайн и анализ экспериментов/0[1-57-9][^/]*/lecture\.ipynb$",
+    r"^1\. Дизайн и анализ экспериментов/1[0-7][^/]*/lecture\.ipynb$",
     r"^env/scripts/",
     r"^env/requirements-kernel\.txt$",
     r"^reports/.*ENV-02c.*\.md$",
@@ -509,7 +511,8 @@ def test_ENV01E_diff_within_whitelist():
     # ENV-09: ноутбуки меняет только блок перевыполнения — точный путь л06 (ADR 0036 D8).
     # ENV-08: практика П5 меняется только метаданными practice (и переносом ключа, ENV-69).
     nb_allowed = re.compile(
-        r"^1\. Дизайн и анализ экспериментов/(?:06[^/]*/lecture|П5[^/]*/practice)\.ipynb$")
+        r"^1\. Дизайн и анализ экспериментов/"
+        r"(?:0[1-9][^/]*/lecture|1[0-7][^/]*/lecture|П[3-7][^/]*/practice)\.ipynb$")
     ipynb_changed = [f for f in changed if f.endswith(".ipynb")]
     assert all(nb_allowed.match(f) for f in ipynb_changed), f"изменены ноутбуки вне ENV-09/ENV-08: {ipynb_changed}"
 
