@@ -1,0 +1,10 @@
+{
+ "slug": "p5",
+ "lesson": "П5. Кластерные AB тесты на практике",
+ "notebook_sha256": "455815ea39436dd35ad1ece1d4c2d7ac01b339b9d78bed37b4b74c84a6ed535a",
+ "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
+ "tool_sha256": "742322deeb73a0500aed24d6dfc5c7f33c028e23d28316c7326f80465ae7e7f7",
+ "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
+ "figures": [],
+ "cache_key": "dfaf788f7e63a9d3b945b4af7817dc1e0d14b7e6e490a5e83b27b577e673908c"
+}
