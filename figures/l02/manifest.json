@@ -3,7 +3,7 @@
  "lesson": "02. Введение в тестирование гипотез и дизайн AB",
  "notebook_sha256": "9eae2b08ea3e9523c61e2bc25553c786e0211d70c34929a88a6032a39318fd3b",
  "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
- "tool_sha256": "742322deeb73a0500aed24d6dfc5c7f33c028e23d28316c7326f80465ae7e7f7",
+ "tool_sha256": "845570d870e90543dd9ff871433fd6dd531b207b42f0854e76a59ad0020251af",
  "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
  "figures": [
   {
@@ -126,5 +126,555 @@
    "dark_sha256": "d0b51350716c580917c88dee2ced2ef1ca22783caf2261ac5efca719f179e6b3"
   }
  ],
- "cache_key": "4ebd1190d356b9ae505feb2cce222141d24eb4c61de6a4b2bf028b2bc71a404a"
+ "interact": [
+  {
+   "cell": "c34",
+   "call": 1,
+   "status": "ok",
+   "reason": null,
+   "axis": {
+    "name": "delta",
+    "type": "FloatSlider",
+    "default": 1.0,
+    "default_index": 3,
+    "min": 0.0,
+    "max": 3.0,
+    "step": 0.1
+   },
+   "grid": [
+    {
+     "index": 0,
+     "value": 0.0,
+     "label": "0.0"
+    },
+    {
+     "index": 1,
+     "value": 0.4,
+     "label": "0.4"
+    },
+    {
+     "index": 2,
+     "value": 0.8,
+     "label": "0.8"
+    },
+    {
+     "index": 3,
+     "value": 1.0,
+     "label": "1.0"
+    },
+    {
+     "index": 4,
+     "value": 1.5,
+     "label": "1.5"
+    },
+    {
+     "index": 5,
+     "value": 1.9,
+     "label": "1.9"
+    },
+    {
+     "index": 6,
+     "value": 2.2,
+     "label": "2.2"
+    },
+    {
+     "index": 7,
+     "value": 2.6,
+     "label": "2.6"
+    },
+    {
+     "index": 8,
+     "value": 3.0,
+     "label": "3.0"
+    }
+   ],
+   "fixed": [
+    {
+     "name": "sigma",
+     "type": "FloatSlider",
+     "value": 5.0
+    },
+    {
+     "name": "n",
+     "type": "IntSlider",
+     "value": 500
+    },
+    {
+     "name": "alpha",
+     "type": "FloatSlider",
+     "value": 0.05
+    }
+   ],
+   "frames": [
+    {
+     "index": 0,
+     "value": 0.0,
+     "default": false,
+     "kind": "svg",
+     "text": "Стандартная ошибка: 0.316 | мощность: 5.0% | MDE при мощности 80%: 0.786\n",
+     "bytes": 143272,
+     "files": {
+      "light": "interact/c34__delta__0-light.svg",
+      "dark": "interact/c34__delta__0-dark.svg"
+     },
+     "sha256": {
+      "light": "828dc123e4bf849146ff3bb71d4570a9ad8fc7b45c86ee81555a861d08605512",
+      "dark": "c951a91551d67cfad21ca91f8ddd6fae0a51e3942e5ef4bc3ad115bd8fe63ba6"
+     }
+    },
+    {
+     "index": 1,
+     "value": 0.4,
+     "default": false,
+     "kind": "svg",
+     "text": "Стандартная ошибка: 0.316 | мощность: 35.2% | MDE при мощности 80%: 0.786\n",
+     "bytes": 143668,
+     "files": {
+      "light": "interact/c34__delta__1-light.svg",
+      "dark": "interact/c34__delta__1-dark.svg"
+     },
+     "sha256": {
+      "light": "aab38efc18185bfdd2a68450d85f6a365cb8493bf3580d725b5d421312bd9eb3",
+      "dark": "42be19f9e8c23a7c9a3b8bae821d4adc7ef56692cb2326a404a6fdd1f315e950"
+     }
+    },
+    {
+     "index": 2,
+     "value": 0.8,
+     "default": false,
+     "kind": "svg",
+     "text": "Стандартная ошибка: 0.316 | мощность: 81.2% | MDE при мощности 80%: 0.786\n",
+     "bytes": 143948,
+     "files": {
+      "light": "interact/c34__delta__2-light.svg",
+      "dark": "interact/c34__delta__2-dark.svg"
+     },
+     "sha256": {
+      "light": "c66145a5ab5d36c01dcd73e262eea5b96edec62be97375253c369f51a7c5d780",
+      "dark": "e50b6868141051aae82384a9f9d07fbd957a4ab1fd284beb86b8c0127d5e4bf6"
+     }
+    },
+    {
+     "index": 3,
+     "value": 1.0,
+     "default": true,
+     "kind": "svg",
+     "text": "Стандартная ошибка: 0.316 | мощность: 93.5% | MDE при мощности 80%: 0.786\n",
+     "bytes": 143212,
+     "files": {
+      "light": "interact/c34__delta__3-light.svg",
+      "dark": "interact/c34__delta__3-dark.svg"
+     },
+     "sha256": {
+      "light": "eb1d640df867edbe4f37669ceb0bfafeab5acf9988ce37acf63d95f86c147086",
+      "dark": "ab985b009df920cedc8b5ee93faac3116b6a6d93897811232bcf88f7b875f8a0"
+     }
+    },
+    {
+     "index": 4,
+     "value": 1.5,
+     "default": false,
+     "kind": "svg",
+     "text": "Стандартная ошибка: 0.316 | мощность: 99.9% | MDE при мощности 80%: 0.786\n",
+     "bytes": 142988,
+     "files": {
+      "light": "interact/c34__delta__4-light.svg",
+      "dark": "interact/c34__delta__4-dark.svg"
+     },
+     "sha256": {
+      "light": "3ea9dbbf70f32098ee12970a7be1f5ce0f71aed65278896c9ee34249ab40578d",
+      "dark": "f6e7fe544523f7e8c85442c2b8235b342e8ba46579b34b8afbdaa6169c5915c4"
+     }
+    },
+    {
+     "index": 5,
+     "value": 1.9,
+     "default": false,
+     "kind": "svg",
+     "text": "Стандартная ошибка: 0.316 | мощность: 100.0% | MDE при мощности 80%: 0.786\n",
+     "bytes": 138922,
+     "files": {
+      "light": "interact/c34__delta__5-light.svg",
+      "dark": "interact/c34__delta__5-dark.svg"
+     },
+     "sha256": {
+      "light": "a75bed20ad633b023c09867a5f01915a64e6adc62ba3a194d8838f1a3a499ed5",
+      "dark": "2281936db9649e3689252f1edb220e0a95d35fde85e1f9c4fb5211ffc9f01bc8"
+     }
+    },
+    {
+     "index": 6,
+     "value": 2.2,
+     "default": false,
+     "kind": "svg",
+     "text": "Стандартная ошибка: 0.316 | мощность: 100.0% | MDE при мощности 80%: 0.786\n",
+     "bytes": 138178,
+     "files": {
+      "light": "interact/c34__delta__6-light.svg",
+      "dark": "interact/c34__delta__6-dark.svg"
+     },
+     "sha256": {
+      "light": "7fa0e7fe7f3c14b786b1c7ef8a9f4d02bf44fc3053ab826cfef57f95446e9618",
+      "dark": "37f6a0d1826fd2c5b179defcf3a34a92f303162b7dd79ded17ed56a6eb4761e0"
+     }
+    },
+    {
+     "index": 7,
+     "value": 2.6,
+     "default": false,
+     "kind": "svg",
+     "text": "Стандартная ошибка: 0.316 | мощность: 100.0% | MDE при мощности 80%: 0.786\n",
+     "bytes": 138446,
+     "files": {
+      "light": "interact/c34__delta__7-light.svg",
+      "dark": "interact/c34__delta__7-dark.svg"
+     },
+     "sha256": {
+      "light": "ab833f75fe1374d0076c9823a965acd7663c2dc01c899966b3f8b2b22c60aea0",
+      "dark": "d129f220a8658e8457574be4c5c6b3ac776faa08d90bdfb3d9710ff07666772c"
+     }
+    },
+    {
+     "index": 8,
+     "value": 3.0,
+     "default": false,
+     "kind": "svg",
+     "text": "Стандартная ошибка: 0.316 | мощность: 100.0% | MDE при мощности 80%: 0.786\n",
+     "bytes": 138132,
+     "files": {
+      "light": "interact/c34__delta__8-light.svg",
+      "dark": "interact/c34__delta__8-dark.svg"
+     },
+     "sha256": {
+      "light": "418bde07e8a4b8b834bfe69431cfeacba136fbbca478bbc17f5c602976555411",
+      "dark": "b4b87b613af8344c5a257aba18beb7ec306d0030a84593e2a95e88e82e612587"
+     }
+    }
+   ],
+   "ref": {
+    "light": "interact/c34__delta__ref-light.svg",
+    "dark": "interact/c34__delta__ref-dark.svg",
+    "sha256": {
+     "light": "eb1d640df867edbe4f37669ceb0bfafeab5acf9988ce37acf63d95f86c147086",
+     "dark": "ab985b009df920cedc8b5ee93faac3116b6a6d93897811232bcf88f7b875f8a0"
+    }
+   },
+   "first_text": "Стандартная ошибка: 0.316 | мощность: 93.5% | MDE при мощности 80%: 0.786\n",
+   "t_first": 0.8380777190031949,
+   "t_frames": 5.8535923659947,
+   "params": [
+    {
+     "name": "delta",
+     "type": "FloatSlider",
+     "value": 1.0,
+     "axis": true
+    },
+    {
+     "name": "sigma",
+     "type": "FloatSlider",
+     "value": 5.0,
+     "axis": false
+    },
+    {
+     "name": "n",
+     "type": "IntSlider",
+     "value": 500,
+     "axis": false
+    },
+    {
+     "name": "alpha",
+     "type": "FloatSlider",
+     "value": 0.05,
+     "axis": false
+    }
+   ],
+   "default_matches_ref": true
+  },
+  {
+   "cell": "c40",
+   "call": 1,
+   "status": "ok",
+   "reason": null,
+   "axis": {
+    "name": "base_rate",
+    "type": "FloatSlider",
+    "default": 0.1,
+    "default_index": 2,
+    "min": 0.005,
+    "max": 0.5,
+    "step": 0.005
+   },
+   "grid": [
+    {
+     "index": 0,
+     "value": 0.005,
+     "label": "0.005"
+    },
+    {
+     "index": 1,
+     "value": 0.065,
+     "label": "0.065"
+    },
+    {
+     "index": 2,
+     "value": 0.1,
+     "label": "0.1"
+    },
+    {
+     "index": 3,
+     "value": 0.19,
+     "label": "0.19"
+    },
+    {
+     "index": 4,
+     "value": 0.255,
+     "label": "0.255"
+    },
+    {
+     "index": 5,
+     "value": 0.315,
+     "label": "0.315"
+    },
+    {
+     "index": 6,
+     "value": 0.375,
+     "label": "0.375"
+    },
+    {
+     "index": 7,
+     "value": 0.44,
+     "label": "0.44"
+    },
+    {
+     "index": 8,
+     "value": 0.5,
+     "label": "0.5"
+    }
+   ],
+   "fixed": [
+    {
+     "name": "mde_relative",
+     "type": "FloatSlider",
+     "value": 0.05
+    },
+    {
+     "name": "test_share",
+     "type": "FloatSlider",
+     "value": 0.5
+    },
+    {
+     "name": "alpha",
+     "type": "FloatSlider",
+     "value": 0.05
+    },
+    {
+     "name": "power",
+     "type": "FloatSlider",
+     "value": 0.8
+    },
+    {
+     "name": "daily_users",
+     "type": "IntSlider",
+     "value": 10000
+    }
+   ],
+   "frames": [
+    {
+     "index": 0,
+     "value": 0.005,
+     "default": false,
+     "kind": "svg",
+     "text": "Нужно 2,561,231 пользователей: 1,280,616 в контроле и 1,280,616 в тесте.\nПри 10,000 пользователей в день это 257 дн.\n",
+     "bytes": 45557,
+     "files": {
+      "light": "interact/c40__base_rate__0-light.svg",
+      "dark": "interact/c40__base_rate__0-dark.svg"
+     },
+     "sha256": {
+      "light": "7faefb61285d0d75e614760c14a26e740b974f0c3228831a378de44d8cb2563e",
+      "dark": "3dcb7907aeacbdd0ab941b1ed9123e9ad9d80efac7a02ac40c252a75724812e1"
+     }
+    },
+    {
+     "index": 1,
+     "value": 0.065,
+     "default": false,
+     "kind": "svg",
+     "text": "Нужно 184,832 пользователей: 92,416 в контроле и 92,416 в тесте.\nПри 10,000 пользователей в день это 19 дн.\n",
+     "bytes": 50105,
+     "files": {
+      "light": "interact/c40__base_rate__1-light.svg",
+      "dark": "interact/c40__base_rate__1-dark.svg"
+     },
+     "sha256": {
+      "light": "cb307132d88e0dc83436fa50af50ec60e34293c4d9c2c88d0cceda62541884c7",
+      "dark": "f5a57214283ff32e244f0fa304f280c53e2ed1500f5f82bfa4ababbb5eaf65d2"
+     }
+    },
+    {
+     "index": 2,
+     "value": 0.1,
+     "default": true,
+     "kind": "svg",
+     "text": "Нужно 115,520 пользователей: 57,760 в контроле и 57,760 в тесте.\nПри 10,000 пользователей в день это 12 дн.\n",
+     "bytes": 46551,
+     "files": {
+      "light": "interact/c40__base_rate__2-light.svg",
+      "dark": "interact/c40__base_rate__2-dark.svg"
+     },
+     "sha256": {
+      "light": "2df0365361b8f10f0ceae327c6dd09c2a73fbaba1f434e74a593c43797d13699",
+      "dark": "fd5f55f96e3f00ca561b07a6eacb233fa0d786d3aa978aecd67fc438f276a845"
+     }
+    },
+    {
+     "index": 3,
+     "value": 0.19,
+     "default": false,
+     "kind": "svg",
+     "text": "Нужно 54,547 пользователей: 27,274 в контроле и 27,274 в тесте.\nПри 10,000 пользователей в день это 6 дн.\n",
+     "bytes": 46585,
+     "files": {
+      "light": "interact/c40__base_rate__3-light.svg",
+      "dark": "interact/c40__base_rate__3-dark.svg"
+     },
+     "sha256": {
+      "light": "309eed2699a039e1e904489ae33a35c1d9d40d4a706653e8240edfa3661cfcf2",
+      "dark": "7a3127445b25aa87e1e88ed8dd1983b024b820da2b6be967dc687f1b98039104"
+     }
+    },
+    {
+     "index": 4,
+     "value": 0.255,
+     "default": false,
+     "kind": "svg",
+     "text": "Нужно 37,278 пользователей: 18,639 в контроле и 18,639 в тесте.\nПри 10,000 пользователей в день это 4 дн.\n",
+     "bytes": 49763,
+     "files": {
+      "light": "interact/c40__base_rate__4-light.svg",
+      "dark": "interact/c40__base_rate__4-dark.svg"
+     },
+     "sha256": {
+      "light": "eb37bc9efaba7b5d423f4a0c9c8ffeba2f447054cccc9d342d31bcaa94fc67f8",
+      "dark": "63d6ef498d0257dc7ed9e522ddc1d3957d0baba76d7d9717b7cf41c5ceac2e65"
+     }
+    },
+    {
+     "index": 5,
+     "value": 0.315,
+     "default": false,
+     "kind": "svg",
+     "text": "Нужно 27,663 пользователей: 13,832 в контроле и 13,832 в тесте.\nПри 10,000 пользователей в день это 3 дн.\n",
+     "bytes": 45079,
+     "files": {
+      "light": "interact/c40__base_rate__5-light.svg",
+      "dark": "interact/c40__base_rate__5-dark.svg"
+     },
+     "sha256": {
+      "light": "23945c402a03cc19c2fbd265d7580aa9199d42d0cfc8130768c17e419d22f902",
+      "dark": "718e3434587ced64e6c45fe9fbba7453be770ccb74aabffad78425c6889bbedb"
+     }
+    },
+    {
+     "index": 6,
+     "value": 0.375,
+     "default": false,
+     "kind": "svg",
+     "text": "Нужно 21,124 пользователей: 10,562 в контроле и 10,562 в тесте.\nПри 10,000 пользователей в день это 3 дн.\n",
+     "bytes": 45497,
+     "files": {
+      "light": "interact/c40__base_rate__6-light.svg",
+      "dark": "interact/c40__base_rate__6-dark.svg"
+     },
+     "sha256": {
+      "light": "8dee4fd0de8dbcdb68d2ce01196f1dbee8656023c8f85359c64d88730a08f3e7",
+      "dark": "e368aa80d21a32845ab22df7a475435e539f3ddb1f83ab2ba9cffc25ec740f95"
+     }
+    },
+    {
+     "index": 7,
+     "value": 0.44,
+     "default": false,
+     "kind": "svg",
+     "text": "Нужно 16,054 пользователей: 8,027 в контроле и 8,027 в тесте.\nПри 10,000 пользователей в день это 2 дн.\n",
+     "bytes": 47573,
+     "files": {
+      "light": "interact/c40__base_rate__7-light.svg",
+      "dark": "interact/c40__base_rate__7-dark.svg"
+     },
+     "sha256": {
+      "light": "44a84d7a85850e35efb1850c54063d831328773dbc0ad2a5da7a2ee19f1b8d22",
+      "dark": "09c5fefa1518324fdf179ace2237ae0b1dbe61f2218b71afdfa539eeac906711"
+     }
+    },
+    {
+     "index": 8,
+     "value": 0.5,
+     "default": false,
+     "kind": "svg",
+     "text": "Нужно 12,543 пользователей: 6,272 в контроле и 6,272 в тесте.\nПри 10,000 пользователей в день это 2 дн.\n",
+     "bytes": 46577,
+     "files": {
+      "light": "interact/c40__base_rate__8-light.svg",
+      "dark": "interact/c40__base_rate__8-dark.svg"
+     },
+     "sha256": {
+      "light": "77562e479b2cd80732ee0205edb5f6669b14be71b0fcfa206b7a771a521506e3",
+      "dark": "5dfb890e2d5b49be187ff64d9ccb525c931b97eccb629e73d87fc301a5aab661"
+     }
+    }
+   ],
+   "ref": {
+    "light": "interact/c40__base_rate__ref-light.svg",
+    "dark": "interact/c40__base_rate__ref-dark.svg",
+    "sha256": {
+     "light": "2df0365361b8f10f0ceae327c6dd09c2a73fbaba1f434e74a593c43797d13699",
+     "dark": "fd5f55f96e3f00ca561b07a6eacb233fa0d786d3aa978aecd67fc438f276a845"
+    }
+   },
+   "first_text": "Нужно 115,520 пользователей: 57,760 в контроле и 57,760 в тесте.\nПри 10,000 пользователей в день это 12 дн.\n",
+   "t_first": 2.1153826269874116,
+   "t_frames": 15.082700977000059,
+   "params": [
+    {
+     "name": "base_rate",
+     "type": "FloatSlider",
+     "value": 0.1,
+     "axis": true
+    },
+    {
+     "name": "mde_relative",
+     "type": "FloatSlider",
+     "value": 0.05,
+     "axis": false
+    },
+    {
+     "name": "test_share",
+     "type": "FloatSlider",
+     "value": 0.5,
+     "axis": false
+    },
+    {
+     "name": "alpha",
+     "type": "FloatSlider",
+     "value": 0.05,
+     "axis": false
+    },
+    {
+     "name": "power",
+     "type": "FloatSlider",
+     "value": 0.8,
+     "axis": false
+    },
+    {
+     "name": "daily_users",
+     "type": "IntSlider",
+     "value": 10000,
+     "axis": false
+    }
+   ],
+   "default_matches_ref": true
+  }
+ ],
+ "cache_key": "d170023486c77bd99dd207948e5c4f60a6a9de092e6e2811b5244561d58b0736"
 }
