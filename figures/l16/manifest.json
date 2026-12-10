@@ -3,7 +3,7 @@
  "lesson": "16. Мета-анализ AB тестов",
  "notebook_sha256": "663d5bf3727592a24c13cbb6fcd3ef054ac4323a18f4683c3757ca56df1f0f04",
  "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
- "tool_sha256": "742322deeb73a0500aed24d6dfc5c7f33c028e23d28316c7326f80465ae7e7f7",
+ "tool_sha256": "845570d870e90543dd9ff871433fd6dd531b207b42f0854e76a59ad0020251af",
  "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
  "figures": [
   {
@@ -49,5 +49,465 @@
    "dark_sha256": "d29739ed9bd520e61812453015b8ef98e3c1845682c0a6bfc1b4009e698c9b07"
   }
  ],
- "cache_key": "ef32217d10ca38cb70979180084559d077a81a8bb1da3882877be3d10a47d869"
+ "interact": [
+  {
+   "cell": "gen012",
+   "call": 1,
+   "status": "ok",
+   "reason": null,
+   "axis": {
+    "name": "tau",
+    "type": "FloatSlider",
+    "default": 0.3,
+    "default_index": 2,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.1
+   },
+   "grid": [
+    {
+     "index": 0,
+     "value": 0.0,
+     "label": "0.0"
+    },
+    {
+     "index": 1,
+     "value": 0.1,
+     "label": "0.1"
+    },
+    {
+     "index": 2,
+     "value": 0.3,
+     "label": "0.3"
+    },
+    {
+     "index": 3,
+     "value": 0.4,
+     "label": "0.4"
+    },
+    {
+     "index": 4,
+     "value": 0.5,
+     "label": "0.5"
+    },
+    {
+     "index": 5,
+     "value": 0.6,
+     "label": "0.6"
+    },
+    {
+     "index": 6,
+     "value": 0.8,
+     "label": "0.8"
+    },
+    {
+     "index": 7,
+     "value": 0.9,
+     "label": "0.9"
+    },
+    {
+     "index": 8,
+     "value": 1.0,
+     "label": "1.0"
+    }
+   ],
+   "fixed": [],
+   "frames": [
+    {
+     "index": 0,
+     "value": 0.0,
+     "default": false,
+     "kind": "svg",
+     "text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.944           0.950           0.939\nШирина            0.410           0.452           0.475\n",
+     "bytes": 31828,
+     "files": {
+      "light": "interact/gen012__tau__0-light.svg",
+      "dark": "interact/gen012__tau__0-dark.svg"
+     },
+     "sha256": {
+      "light": "4fc36753e92e527f19f30dafd32e3fd3e781670985e6f3654a23e59a51da74fa",
+      "dark": "5877d6ceb4d8505b8248e659d81986709ff924da18de8d81caf0027519013a75"
+     }
+    },
+    {
+     "index": 1,
+     "value": 0.1,
+     "default": false,
+     "kind": "svg",
+     "text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.923           0.940           0.934\nШирина            0.410           0.464           0.497\n",
+     "bytes": 33335,
+     "files": {
+      "light": "interact/gen012__tau__1-light.svg",
+      "dark": "interact/gen012__tau__1-dark.svg"
+     },
+     "sha256": {
+      "light": "0054a60be97af1714916057e5c60523433dc08a187bcc309de6e733465cfc184",
+      "dark": "7aa6602a1d4c7c37840a3e1fcac74174965080eaac5d31cb9006f9f4d1d8f054"
+     }
+    },
+    {
+     "index": 2,
+     "value": 0.3,
+     "default": true,
+     "kind": "svg",
+     "text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.787           0.916           0.935\nШирина            0.410           0.571           0.647\n",
+     "bytes": 33317,
+     "files": {
+      "light": "interact/gen012__tau__2-light.svg",
+      "dark": "interact/gen012__tau__2-dark.svg"
+     },
+     "sha256": {
+      "light": "e62b81527f39ae06648b1fc210b76c26f9e848749ba60e75861db1270016348b",
+      "dark": "b4e3e04d2ee5ba4ef5269243259d7fd5ee2af731531f468aeb092184b3fbbcf8"
+     }
+    },
+    {
+     "index": 3,
+     "value": 0.4,
+     "default": false,
+     "kind": "svg",
+     "text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.706           0.910           0.942\nШирина            0.410           0.657           0.750\n",
+     "bytes": 34326,
+     "files": {
+      "light": "interact/gen012__tau__3-light.svg",
+      "dark": "interact/gen012__tau__3-dark.svg"
+     },
+     "sha256": {
+      "light": "7f31fdcc4e53b084bef0be88f3ae3d6b3455fef915f1ea87a4afa19ea2c652a0",
+      "dark": "1d30b803b90017769c4839011e567bbe640722549bd2b4b47eb09cfbce65b206"
+     }
+    },
+    {
+     "index": 4,
+     "value": 0.5,
+     "default": false,
+     "kind": "svg",
+     "text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.626           0.909           0.944\nШирина            0.410           0.754           0.863\n",
+     "bytes": 33918,
+     "files": {
+      "light": "interact/gen012__tau__4-light.svg",
+      "dark": "interact/gen012__tau__4-dark.svg"
+     },
+     "sha256": {
+      "light": "4a7b0c2746594e349939f0f68b049feff01d7422f7b6146ee4ceb111125a5408",
+      "dark": "6d62f9ce5ad5c6ded2c3da80ebfc7e984d26ee0ad87eb54ecef35ea2fa610317"
+     }
+    },
+    {
+     "index": 5,
+     "value": 0.6,
+     "default": false,
+     "kind": "svg",
+     "text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.565           0.908           0.946\nШирина            0.410           0.855           0.981\n",
+     "bytes": 33910,
+     "files": {
+      "light": "interact/gen012__tau__5-light.svg",
+      "dark": "interact/gen012__tau__5-dark.svg"
+     },
+     "sha256": {
+      "light": "60d3d4864eea84ee4637da54b2a14b3e7b691cd9068ca79cb7cf7a07e2806551",
+      "dark": "dec9f83fd8ff1815b0453c21325de5dbd5e880ee852f03fc828df2dd0956c384"
+     }
+    },
+    {
+     "index": 6,
+     "value": 0.8,
+     "default": false,
+     "kind": "svg",
+     "text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.459           0.909           0.948\nШирина            0.410           1.069           1.229\n",
+     "bytes": 34994,
+     "files": {
+      "light": "interact/gen012__tau__6-light.svg",
+      "dark": "interact/gen012__tau__6-dark.svg"
+     },
+     "sha256": {
+      "light": "f1ffea353d9f3184c7fbf95d284b69292c8585a82d69a2d5e98c872f6d220f8a",
+      "dark": "80712df85125539a3f567ee9ddce1ca8e28c253b645c9fe5c856592423ff943a"
+     }
+    },
+    {
+     "index": 7,
+     "value": 0.9,
+     "default": false,
+     "kind": "svg",
+     "text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.424           0.914           0.946\nШирина            0.410           1.179           1.357\n",
+     "bytes": 30746,
+     "files": {
+      "light": "interact/gen012__tau__7-light.svg",
+      "dark": "interact/gen012__tau__7-dark.svg"
+     },
+     "sha256": {
+      "light": "88cd86277c530fce351a2826bcb93a0c0275c3b9fadf80802057055ec3911449",
+      "dark": "a54cbcc3aca9f0af3fec9dcd233210fee53baf7ff5ca955540af38b606df619b"
+     }
+    },
+    {
+     "index": 8,
+     "value": 1.0,
+     "default": false,
+     "kind": "svg",
+     "text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.384           0.913           0.946\nШирина            0.410           1.291           1.487\n",
+     "bytes": 30748,
+     "files": {
+      "light": "interact/gen012__tau__8-light.svg",
+      "dark": "interact/gen012__tau__8-dark.svg"
+     },
+     "sha256": {
+      "light": "1f0cc02083cb9de8f2ea6c4b20d138a125a60c8649a321f99e86f88a1f0a48b5",
+      "dark": "6ccc94824ea7ba05f9237369092c6e545b0434854c02be3d3c63d6325a3a4b01"
+     }
+    }
+   ],
+   "ref": {
+    "light": "interact/gen012__tau__ref-light.svg",
+    "dark": "interact/gen012__tau__ref-dark.svg",
+    "sha256": {
+     "light": "e62b81527f39ae06648b1fc210b76c26f9e848749ba60e75861db1270016348b",
+     "dark": "b4e3e04d2ee5ba4ef5269243259d7fd5ee2af731531f468aeb092184b3fbbcf8"
+    }
+   },
+   "first_text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.787           0.916           0.935\nШирина            0.410           0.571           0.647\n",
+   "t_first": 1.541813544012257,
+   "t_frames": 10.529050169003312,
+   "params": [
+    {
+     "name": "tau",
+     "type": "FloatSlider",
+     "value": 0.3,
+     "axis": true
+    }
+   ],
+   "default_matches_ref": true
+  },
+  {
+   "cell": "gen046",
+   "call": 1,
+   "status": "ok",
+   "reason": null,
+   "axis": {
+    "name": "publish_rate",
+    "type": "FloatSlider",
+    "default": 0.2,
+    "default_index": 2,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.1
+   },
+   "grid": [
+    {
+     "index": 0,
+     "value": 0.0,
+     "label": "0.0"
+    },
+    {
+     "index": 1,
+     "value": 0.1,
+     "label": "0.1"
+    },
+    {
+     "index": 2,
+     "value": 0.2,
+     "label": "0.2"
+    },
+    {
+     "index": 3,
+     "value": 0.4,
+     "label": "0.4"
+    },
+    {
+     "index": 4,
+     "value": 0.5,
+     "label": "0.5"
+    },
+    {
+     "index": 5,
+     "value": 0.6,
+     "label": "0.6"
+    },
+    {
+     "index": 6,
+     "value": 0.8,
+     "label": "0.8"
+    },
+    {
+     "index": 7,
+     "value": 0.9,
+     "label": "0.9"
+    },
+    {
+     "index": 8,
+     "value": 1.0,
+     "label": "1.0"
+    }
+   ],
+   "fixed": [],
+   "frames": [
+    {
+     "index": 0,
+     "value": 0.0,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 112376,
+     "files": {
+      "light": "interact/gen046__publish_rate__0-light.svg",
+      "dark": "interact/gen046__publish_rate__0-dark.svg"
+     },
+     "sha256": {
+      "light": "fa6a4608525c5ab94a0bcb9e0c59ce55e0b7a8f9a998bbc22c8b0d7f9f93fd14",
+      "dark": "4b9ab8b912d3eb524dc647b79bdce3631bc8ed19cdb13126d6b3c0ec9485a903"
+     }
+    },
+    {
+     "index": 1,
+     "value": 0.1,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 109818,
+     "files": {
+      "light": "interact/gen046__publish_rate__1-light.svg",
+      "dark": "interact/gen046__publish_rate__1-dark.svg"
+     },
+     "sha256": {
+      "light": "d752c0a7b1c61d0da87311a1c5f8789b8bae2473416e99ba2cec63cef6a7bb69",
+      "dark": "335352e9da76e678216a6b287c598a905756e5ab44e0a5ef0afbbd869325b5ee"
+     }
+    },
+    {
+     "index": 2,
+     "value": 0.2,
+     "default": true,
+     "kind": "svg",
+     "text": "",
+     "bytes": 107098,
+     "files": {
+      "light": "interact/gen046__publish_rate__2-light.svg",
+      "dark": "interact/gen046__publish_rate__2-dark.svg"
+     },
+     "sha256": {
+      "light": "74a119d6606085792ca55cb746439f33dd28fcd605db87b1ac4fae6cdc4ed3e6",
+      "dark": "8f48168e516db3291955ecfeb61f3b0cf221a2019a5be0ca61eb9f3c58756e69"
+     }
+    },
+    {
+     "index": 3,
+     "value": 0.4,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 103178,
+     "files": {
+      "light": "interact/gen046__publish_rate__3-light.svg",
+      "dark": "interact/gen046__publish_rate__3-dark.svg"
+     },
+     "sha256": {
+      "light": "89177c8987225813261a97fa82d91dbceee9fbd1a3ec63e533e73f43eec7ed50",
+      "dark": "093c0e85ff524a2d83afec28e07569da32786f219d21ef84fc3389eb2d57769c"
+     }
+    },
+    {
+     "index": 4,
+     "value": 0.5,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 100378,
+     "files": {
+      "light": "interact/gen046__publish_rate__4-light.svg",
+      "dark": "interact/gen046__publish_rate__4-dark.svg"
+     },
+     "sha256": {
+      "light": "1461a21d4e7011353af595fda9de6053fce6fe66e4445a31126cd8a092d082ed",
+      "dark": "86fadea9cdb847912e280e9f3d756cb8282745b3b81496c6ba45f4b83be226ac"
+     }
+    },
+    {
+     "index": 5,
+     "value": 0.6,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 97974,
+     "files": {
+      "light": "interact/gen046__publish_rate__5-light.svg",
+      "dark": "interact/gen046__publish_rate__5-dark.svg"
+     },
+     "sha256": {
+      "light": "c5581f5a741bbf620f05e5c74a26c470f9f081abb53917936b34c5512b914960",
+      "dark": "90000c5739d8ea20cc36090a7b226be420b1922dbea1a6b417bd47cde617b0d8"
+     }
+    },
+    {
+     "index": 6,
+     "value": 0.8,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 93178,
+     "files": {
+      "light": "interact/gen046__publish_rate__6-light.svg",
+      "dark": "interact/gen046__publish_rate__6-dark.svg"
+     },
+     "sha256": {
+      "light": "413b706bd2247b47b05cdc758c51ebe67490f54d4c23b52b7a425b7072b9c8e7",
+      "dark": "e6d1a007686cc70af23df0bdf6fc1a0b2dc784daa04cde7be128fdb91b302413"
+     }
+    },
+    {
+     "index": 7,
+     "value": 0.9,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 91342,
+     "files": {
+      "light": "interact/gen046__publish_rate__7-light.svg",
+      "dark": "interact/gen046__publish_rate__7-dark.svg"
+     },
+     "sha256": {
+      "light": "db353818f2c88cf736d264c9d178bc5e18f5e77d9759af720699c861a6af4ea8",
+      "dark": "4b2ca39ddaec02418d9ced18c34df6d5e2e0c92f4b898283e6a8c597d75b27be"
+     }
+    },
+    {
+     "index": 8,
+     "value": 1.0,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 88682,
+     "files": {
+      "light": "interact/gen046__publish_rate__8-light.svg",
+      "dark": "interact/gen046__publish_rate__8-dark.svg"
+     },
+     "sha256": {
+      "light": "239159b41cc4a5b7dc4b496558be79bfd4e95b8de3d5691fa3c7d3f24a892b61",
+      "dark": "1dc17a067ad439895f11782f4009ea43451e78b0def75420dabe1220c3a19ecd"
+     }
+    }
+   ],
+   "ref": {
+    "light": "interact/gen046__publish_rate__ref-light.svg",
+    "dark": "interact/gen046__publish_rate__ref-dark.svg",
+    "sha256": {
+     "light": "74a119d6606085792ca55cb746439f33dd28fcd605db87b1ac4fae6cdc4ed3e6",
+     "dark": "8f48168e516db3291955ecfeb61f3b0cf221a2019a5be0ca61eb9f3c58756e69"
+    }
+   },
+   "first_text": "",
+   "t_first": 0.9746817630075384,
+   "t_frames": 5.051426524994895,
+   "params": [
+    {
+     "name": "publish_rate",
+     "type": "FloatSlider",
+     "value": 0.2,
+     "axis": true
+    }
+   ],
+   "default_matches_ref": true
+  }
+ ],
+ "cache_key": "57e91394f7c27e1f5ca0533a3d5c0348db7b087f5e97c57108cb978df0533779"
 }
