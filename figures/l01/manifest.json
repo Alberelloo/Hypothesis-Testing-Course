@@ -3,7 +3,7 @@
  "lesson": "01. Статистика в Python. Бутстрап",
  "notebook_sha256": "29d161bdbeaae982b60aa72b7d36d3e65366d83889febaae57849651050cf751",
  "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
- "tool_sha256": "742322deeb73a0500aed24d6dfc5c7f33c028e23d28316c7326f80465ae7e7f7",
+ "tool_sha256": "845570d870e90543dd9ff871433fd6dd531b207b42f0854e76a59ad0020251af",
  "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
  "figures": [
   {
@@ -107,5 +107,248 @@
    "dark_sha256": "708e046701b563cf02dc57a4b95a77f4db2f45dabd3c81068495c2170d21c896"
   }
  ],
- "cache_key": "5ee5340cea8e07fef2ebdb5bbe676a5140a7fe0bb6ccb6afa78345b80fcb8fa7"
+ "interact": [
+  {
+   "cell": "c46",
+   "call": 1,
+   "status": "ok",
+   "reason": null,
+   "axis": {
+    "name": "n",
+    "type": "IntSlider",
+    "default": 30,
+    "default_index": 0,
+    "min": 10,
+    "max": 1000,
+    "step": 10
+   },
+   "grid": [
+    {
+     "index": 0,
+     "value": 30,
+     "label": "30"
+    },
+    {
+     "index": 1,
+     "value": 130,
+     "label": "130"
+    },
+    {
+     "index": 2,
+     "value": 260,
+     "label": "260"
+    },
+    {
+     "index": 3,
+     "value": 380,
+     "label": "380"
+    },
+    {
+     "index": 4,
+     "value": 510,
+     "label": "510"
+    },
+    {
+     "index": 5,
+     "value": 630,
+     "label": "630"
+    },
+    {
+     "index": 6,
+     "value": 750,
+     "label": "750"
+    },
+    {
+     "index": 7,
+     "value": 880,
+     "label": "880"
+    },
+    {
+     "index": 8,
+     "value": 1000,
+     "label": "1000"
+    }
+   ],
+   "fixed": [
+    {
+     "name": "B",
+     "type": "IntSlider",
+     "value": 200
+    }
+   ],
+   "frames": [
+    {
+     "index": 0,
+     "value": 30,
+     "default": true,
+     "kind": "svg",
+     "text": "",
+     "bytes": 83146,
+     "files": {
+      "light": "interact/c46__n__0-light.svg",
+      "dark": "interact/c46__n__0-dark.svg"
+     },
+     "sha256": {
+      "light": "e4829ac15d3868e086069e65a1509bceb8ace787c73a481b5ee9998a2fcba968",
+      "dark": "e2244e32be511264855a86d57a30f0e7c6867a2f90ff0f5e54271b29bec625fe"
+     }
+    },
+    {
+     "index": 1,
+     "value": 130,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 87191,
+     "files": {
+      "light": "interact/c46__n__1-light.svg",
+      "dark": "interact/c46__n__1-dark.svg"
+     },
+     "sha256": {
+      "light": "3a2eba6e86ceda0064b0e03d2995aabeb97752d0f5d19bf5a2d1982287ef03cf",
+      "dark": "b1cbf6fd82161c27fd72c597ac3359a90bb7bcac34f1eddccd70691154a31344"
+     }
+    },
+    {
+     "index": 2,
+     "value": 260,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 83154,
+     "files": {
+      "light": "interact/c46__n__2-light.svg",
+      "dark": "interact/c46__n__2-dark.svg"
+     },
+     "sha256": {
+      "light": "22afd810c6aacf1e3c647ac61866804820a1bd269968be0a7981aad076da296b",
+      "dark": "2f9ba618a580cab55df9747f41b36b9619b0e3cb0db83d3c6c7ea6755b1698ea"
+     }
+    },
+    {
+     "index": 3,
+     "value": 380,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 85196,
+     "files": {
+      "light": "interact/c46__n__3-light.svg",
+      "dark": "interact/c46__n__3-dark.svg"
+     },
+     "sha256": {
+      "light": "1dd7a02b8dc55583316aadf21fc01b5d2afac6a11942fbd115aeeeb142312ca8",
+      "dark": "c69a46d4c369b40e65697335c4da0254477f92422544278675f14da4330b2ea0"
+     }
+    },
+    {
+     "index": 4,
+     "value": 510,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 81070,
+     "files": {
+      "light": "interact/c46__n__4-light.svg",
+      "dark": "interact/c46__n__4-dark.svg"
+     },
+     "sha256": {
+      "light": "dbe186346d36259787731a688871921ba3f5745618397e4ffe083b8fce573783",
+      "dark": "f0faca00b0a5703a1fdf4ade10ace831105c6cfdcb635010665d0a29f4eedf5d"
+     }
+    },
+    {
+     "index": 5,
+     "value": 630,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 83172,
+     "files": {
+      "light": "interact/c46__n__5-light.svg",
+      "dark": "interact/c46__n__5-dark.svg"
+     },
+     "sha256": {
+      "light": "ca449ae171543e8f10c81a7863106589d2494f1730834640991727adfc9bf133",
+      "dark": "c9565c49603531ce4dc730e3fea7065b0c6a627218e7ff717ef8e01c02221939"
+     }
+    },
+    {
+     "index": 6,
+     "value": 750,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 81032,
+     "files": {
+      "light": "interact/c46__n__6-light.svg",
+      "dark": "interact/c46__n__6-dark.svg"
+     },
+     "sha256": {
+      "light": "9670498a6c52c8c9ab61b139caaeac6a6c7be4442a3e8c49d209bad3e6b2137e",
+      "dark": "0f050bf0ab22392781453743fb4263101954721199832f05038e5bab8436f26f"
+     }
+    },
+    {
+     "index": 7,
+     "value": 880,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 78932,
+     "files": {
+      "light": "interact/c46__n__7-light.svg",
+      "dark": "interact/c46__n__7-dark.svg"
+     },
+     "sha256": {
+      "light": "ca724160ca570638da86c6041de7693760194d4c79a1c52f54f257e431608301",
+      "dark": "753f7be90e77c3f1c0ec5c41b2829ff2a99d38839fbb0520d80c140ce7e784b1"
+     }
+    },
+    {
+     "index": 8,
+     "value": 1000,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 81030,
+     "files": {
+      "light": "interact/c46__n__8-light.svg",
+      "dark": "interact/c46__n__8-dark.svg"
+     },
+     "sha256": {
+      "light": "7a3083ae0880cf7e28beab97ec3717c567b3fb1f28872ddbce9b6cf5b9a308c7",
+      "dark": "054b7f191f4dab00f5a6d33c85afa429fe7b893f53ef3a43e4f84ce62f5ca86c"
+     }
+    }
+   ],
+   "ref": {
+    "light": "interact/c46__n__ref-light.svg",
+    "dark": "interact/c46__n__ref-dark.svg",
+    "sha256": {
+     "light": "e4829ac15d3868e086069e65a1509bceb8ace787c73a481b5ee9998a2fcba968",
+     "dark": "e2244e32be511264855a86d57a30f0e7c6867a2f90ff0f5e54271b29bec625fe"
+    }
+   },
+   "first_text": "",
+   "t_first": 1.854336004005745,
+   "t_frames": 13.918328742001904,
+   "params": [
+    {
+     "name": "n",
+     "type": "IntSlider",
+     "value": 30,
+     "axis": true
+    },
+    {
+     "name": "B",
+     "type": "IntSlider",
+     "value": 200,
+     "axis": false
+    }
+   ],
+   "default_matches_ref": true
+  }
+ ],
+ "cache_key": "3ee308ce13da5dd259e4ffa9e3c2fed34523b71cc6196199fc3b20142ebafbf0"
 }
