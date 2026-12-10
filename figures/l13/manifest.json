@@ -1,0 +1,130 @@
+{
+ "slug": "l13",
+ "lesson": "13. Байесовские AB тесты",
+ "notebook_sha256": "310bda7f73f625f9e4550a9db082744c9521b76e7593b3d9175ce660d4f7ad0e",
+ "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
+ "tool_sha256": "0e67144e0d87f5537baeaef1182f94f6ce89acbe7618089ad4f66a6cb0f7a8f8",
+ "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
+ "figures": [
+  {
+   "cell": "gen011",
+   "light": "gen011-1-light.svg",
+   "light_sha256": "7fdc6f6440f9a9fbbe3f16f6a3718a0a5ffe19b84a931d8b987435a273fa39e9",
+   "dark": "gen011-1-dark.svg",
+   "dark_sha256": "09e6510cccfedb474e06f01fcd0c7662f914e9fb8af7618d1ff2f9bd2de9583c"
+  },
+  {
+   "cell": "gen011",
+   "light": "gen011-2-light.svg",
+   "light_sha256": "93621b4ac798e61885d4e316d082136f79890e3783bc57fe344f11a07c248ab9",
+   "dark": "gen011-2-dark.svg",
+   "dark_sha256": "ba17877de25443118b75539e1ea2794fad16d4fca75f03cfe126af542728db8c"
+  },
+  {
+   "cell": "gen013",
+   "light": "gen013-light.svg",
+   "light_sha256": "bd3c7485b704b18885efc3f6799ae51de3868b1ed0dba889af11d871c378ed8c",
+   "dark": "gen013-dark.svg",
+   "dark_sha256": "e4dc9bd0d93c92d8944352e5397d34d55a931cbc1605bfde38538371be92a748"
+  },
+  {
+   "cell": "b10c-wf-prior",
+   "light": "b10c-wf-prior-light.svg",
+   "light_sha256": "fb6ae7a9da9e8157b206c8ecba5f0ca4ddaf267b7463f4b85d466a2ca1c44f70",
+   "dark": "b10c-wf-prior-dark.svg",
+   "dark_sha256": "c34952ba1faec7e35c954d43c13b509d7d57d725da89b5016660802ee9746f82"
+  },
+  {
+   "cell": "b10c-wf-ppc",
+   "light": "b10c-wf-ppc-light.svg",
+   "light_sha256": "f599740c508a1a7e31ce57164c9e3ee04ad3f36ac0d54c260ea863d34a7468a6",
+   "dark": "b10c-wf-ppc-dark.svg",
+   "dark_sha256": "03104b49debf2b23a9cc2d371bd1433e08f0b3a9ccedaf1e4fdf5b120f580009"
+  },
+  {
+   "cell": "b10c-wf-overdisp",
+   "light": "b10c-wf-overdisp-light.svg",
+   "light_sha256": "d62b35e47e1716ac620bac750b4941817be16dc092cee32ab470f1d9fb324441",
+   "dark": "b10c-wf-overdisp-dark.svg",
+   "dark_sha256": "757eacd98427f0312e88484bb12c31f7b0fbcf00d58e76199072c46570d85877"
+  },
+  {
+   "cell": "gen071",
+   "light": "gen071-light.svg",
+   "light_sha256": "745479af1b47a59e7c3f2790fe840d3ead1c3b63faae6d583ac9ebf7c33e9446",
+   "dark": "gen071-dark.svg",
+   "dark_sha256": "2e8cb9cba0714b21af3c5b06abb2f4bd7741d1e133db4aa7b1628669c5e68479"
+  },
+  {
+   "cell": "gen073",
+   "light": "gen073-light.svg",
+   "light_sha256": "b8af2bd36154b2ca3755a2a4cc8ab2a207d72f6ebf144e9381680511b74ddb5e",
+   "dark": "gen073-dark.svg",
+   "dark_sha256": "b6d30028e9a16a85b27cd8c93ffc60e85cf63b583c0930cc47dba5cddca2288f"
+  },
+  {
+   "cell": "gen075",
+   "light": "gen075-light.svg",
+   "light_sha256": "8e47b1214f34416cd44c923867071a79a0f654c74ceb9008b9a92c3fe51bc7c9",
+   "dark": "gen075-dark.svg",
+   "dark_sha256": "d69b0b2fe8922335fb8d96f9a25eaf98a6c0e9eff299d6a96fa2f8eeb3e8a82c"
+  },
+  {
+   "cell": "gen081",
+   "light": "gen081-light.svg",
+   "light_sha256": "f521a7f7c7d1743d1066ae4b432bb6f6f24aafe6a7c4a66544b7d68f296052b2",
+   "dark": "gen081-dark.svg",
+   "dark_sha256": "48c5b04f879f398ed2c94d7485f25b6ae5781824d7c97c621ec1b0f77256dbed"
+  },
+  {
+   "cell": "gen088",
+   "light": "gen088-light.svg",
+   "light_sha256": "e150994396e2b9c6f27038e4a0e9ce6d2786e8e9db1c7212bc7a883ab858ad79",
+   "dark": "gen088-dark.svg",
+   "dark_sha256": "fea38d54528f7e5158cf69a643535121ce2fe559e270587a5b1eada77344a2c4"
+  },
+  {
+   "cell": "gen090",
+   "light": "gen090-light.svg",
+   "light_sha256": "419fe63f21c214a72f90a573487155104cbd42b5fcbfb8cbfcca853e5e267253",
+   "dark": "gen090-dark.svg",
+   "dark_sha256": "49feeb2b58d6ead0a3879ffe05505033c236c5a8c2685b7ffc2d4e0cd21ed0ef"
+  },
+  {
+   "cell": "gen092",
+   "light": "gen092-light.svg",
+   "light_sha256": "f989d32753c5ccaaa4d1ed54154dd31ed4a2518d8271b251e482282b76afac1c",
+   "dark": "gen092-dark.svg",
+   "dark_sha256": "49ef9b782d694209ef5984819c47ae79cfc6ec68e81f31dbb1e2ca7c98cb163c"
+  },
+  {
+   "cell": "gen094",
+   "light": "gen094-light.svg",
+   "light_sha256": "b01dec58240943278d7926564c7cf2aea0ac6d8c4f111f4509a8afa1888b01e1",
+   "dark": "gen094-dark.svg",
+   "dark_sha256": "afb2c35968ef1db6bc5413f373e2a2b158277560de914378ce388da9174938c2"
+  },
+  {
+   "cell": "gen096",
+   "light": "gen096-light.svg",
+   "light_sha256": "7678f890f8f2ff864953dacee1b787dd2ab2b3d3eea5d89c8f68c675cf7b7cea",
+   "dark": "gen096-dark.svg",
+   "dark_sha256": "61e30c41eab0d1100154a667f93da433b2b0bd836de4f0c56127bc47c8394e8c"
+  },
+  {
+   "cell": "gen100",
+   "light": "gen100-light.svg",
+   "light_sha256": "7fcc04f620d5350d8ec131d0f89172b6063c729e81306c54d3b26e8ba74d7a0a",
+   "dark": "gen100-dark.svg",
+   "dark_sha256": "b2aaca0f29f19454e7a5324dd11bd9a5159c359edfa444bd22256e60e114ebcb"
+  },
+  {
+   "cell": "gen102",
+   "light": "gen102-light.svg",
+   "light_sha256": "e6a88de69c3e3f53e1ab59fecc9bc06a3910a780d55da9da35ee71e49cf0d50d",
+   "dark": "gen102-dark.svg",
+   "dark_sha256": "2c245bbd5fadfd3159e6fd0cef6c261d890b902a5eeebd32e7cc07babd9380dd"
+  }
+ ],
+ "cache_key": "d1c485d5d689f0fe39f4e95c147e7628d0a4f53591f7f29567d0fb7609b6aa1f"
+}

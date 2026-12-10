@@ -59,13 +59,20 @@ def _load_env_build():
     return mod
 
 
+# Нормализация санкционирована решением формана 2026-12-10 (ENV-09d3, лекция 13, `pymc`): строка
+# «Sampling 2 chains for … took 65 seconds.» печатается библиотекой — число секунд измеряет время
+# работы самого сэмплирования (65 ↔ 64 между прогонами), это не вывод курса. Маскируется только
+# это число; строки «Sampling: […]», «Initializing NUTS…», «Sequential sampling…» сверяются буквально.
+_PYMC_TOOK = re.compile(r"^(Sampling \d+ chains? for .* took )\d+( seconds\.)$", re.M)
+
+
 def _norm(outputs):
     """stream/text после нормализации (соседние stream склеиваются; image/* и widget-заглушки не сверяются)."""
     seq = []
     for o in outputs:
         t = o.get("output_type")
         if t == "stream":
-            txt = _j(o.get("text", ""))
+            txt = _PYMC_TOOK.sub(r"\g<1><s>\g<2>", _j(o.get("text", "")))
             if seq and seq[-1][0] == "stream":
                 seq[-1] = (seq[-1][0], seq[-1][1] + txt)
             else:
