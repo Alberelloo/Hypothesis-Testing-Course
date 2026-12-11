@@ -542,6 +542,9 @@ ALLOWED_RX = [
     r"^1\. Дизайн и анализ экспериментов/П[1-7][^/]*/practice\.ipynb$",
     r"^tests/test_Q17\.py$",
     r"^tests/test_AI_core_untouched\.py$",
+    # ENV-23 (plotly не теряется при AMD/require.js): тест и отчёты; правки env/ покрыты строкой `^env/`.
+    r"^tests/test_ENV23\.py$",
+    r"^reports/.*ENV-23.*\.md$",
 ]
 
 

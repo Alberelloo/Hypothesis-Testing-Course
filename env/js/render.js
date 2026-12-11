@@ -393,17 +393,53 @@ function pickMime(data) {
   return null;
 }
 
+// ENV-23: путь к vendored plotly один для обоих способов загрузки — обычного <script> и AMD-модуля
+// (для require.js имя модуля — тот же путь без суффикса .js).
+const PLOTLY_SRC = 'vendor/plotly/plotly.min.js';
+const PLOTLY_AMD = PLOTLY_SRC.slice(0, -'.js'.length);
+const PLOTLY_MISSING = 'библиотека графиков не загрузилась (' + PLOTLY_SRC + ')';
+
 let _plotlyLoading = false;
 let _plotlyQueue = [];
+
+// Очередь разбирается один раз по завершении загрузки — успешной или нет; каждый слушатель сам
+// проверяет window.Plotly и на месте графика показывает ошибку, если глобали нет.
+function flushPlotly() {
+  _plotlyLoading = false;
+  const q = _plotlyQueue;
+  _plotlyQueue = [];
+  q.forEach((f) => f());
+}
+
 function loadPlotly(cb) {
   if (window.Plotly) { cb(); return; }
   _plotlyQueue.push(cb);
   if (_plotlyLoading) return;
   _plotlyLoading = true;
+  // ENV-23: в странице есть require.js (AMD, подключён для виджетов — ENV-02b). UMD-обёртка plotly при
+  // define.amd регистрирует анонимный модуль и НЕ создаёт window.Plotly — обычный <script> давал пустые
+  // графики. Грузим через сам загрузчик: он связывает анонимный define с именем модуля и отдаёт его
+  // нам, а глобаль кладём сами. define.amd не прячем: в окно загрузки может попасть AMD-бандл виджетов.
+  if (typeof window.requirejs === 'function' && typeof window.define === 'function' && window.define.amd) {
+    window.requirejs([PLOTLY_AMD], (mod) => {
+      if (!window.Plotly && mod) window.Plotly = mod;
+      flushPlotly();
+    }, () => flushPlotly()); // не загрузился — слушатели покажут ошибку, очередь не висит
+    return;
+  }
   const s = document.createElement('script');
-  s.src = 'vendor/plotly/plotly.min.js';
-  s.onload = () => { const q = _plotlyQueue; _plotlyQueue = []; q.forEach((f) => f()); };
+  s.src = PLOTLY_SRC;
+  s.onload = flushPlotly;
+  // ENV-23: при сбое (404) onload не приходит — очередь висела навсегда и графики молча не рисовались.
+  s.onerror = flushPlotly;
   document.head.appendChild(s);
+}
+
+// ENV-23: понятная ошибка на месте графика вместо пустого div (библиотека не загрузилась или упала).
+function plotlyError(div, why) {
+  div.classList.add('plotly-error');
+  div.setAttribute('role', 'alert');
+  div.textContent = 'График не отобразился: ' + why;
 }
 
 function renderPlotly(el, value, live) {
@@ -415,6 +451,8 @@ function renderPlotly(el, value, live) {
   div.className = 'plotly';
   el.appendChild(div);
   loadPlotly(() => {
+    const plotly = window.Plotly;
+    if (!plotly) { plotlyError(div, PLOTLY_MISSING); return; }
     try {
       // ENV-10: тема — из переключателя (data-theme), а не напрямую из prefers-color-scheme.
       const dark = resolvedTheme() === 'dark';
@@ -423,9 +461,9 @@ function renderPlotly(el, value, live) {
       const plotlyOpts = live
         ? { staticPlot: false, responsive: true }
         : { staticPlot: true, responsive: true };
-      window.Plotly.newPlot(div, (themed && themed.data) || [], (themed && themed.layout) || {}, plotlyOpts);
+      plotly.newPlot(div, (themed && themed.data) || [], (themed && themed.layout) || {}, plotlyOpts);
     } catch (e) {
-      div.textContent = 'График не отобразился: ' + e.message;
+      plotlyError(div, e.message);
     }
   });
 }
