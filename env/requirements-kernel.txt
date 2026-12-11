@@ -145,3 +145,7 @@ uri-template==1.3.0
 webcolors==25.10.0
 webencodings==0.6.1
 websocket-client==1.9.2
+
+# --- Замыкание anywidget==0.11.0 (ENV-22, ADR 0040): только добавление, существующие строки не менялись ---
+anywidget==0.11.0
+psygnal==0.17.0

@@ -26,6 +26,16 @@ ENV-21b (слайдер предрасчитанных кадров в чтен�
   в `figures/l06/interact/` с sha256 манифеста; нет кадра или иной sha256 — BuildError.
   Процедурная часть (headless Chrome по стенду: 0 запросов к /api, 0 ws при загрузке и перетаскивании)
   — отчёт reports/coder-ENV-21b.md, в pytest воспроизводится статически (импорт-граф read.html).
+
+ENV-22 (anywidget для FigureWidget л10, ADR 0040):
+- ENV-22a (покрытие, л10): три вызова л10, чьи функции возвращают `go.FigureWidget`, сняты как
+  plotly-кадры — `ok`, кадры одного файла `…__<k>.plotly.json` с sha256, в л10 нет `static`;
+  эталон живого вызова — `…__ref.plotly.json`, кадр по умолчанию записан из него (`default_from_ref`,
+  байты равны); `anywidget` закреплён в `tests/requirements-tests.txt` (без него FigureWidget в ядре падает).
+- ENV-22b (контент, synthetic slow-тест): FigureWidget не показывается в кадровом вызове, кадр —
+  JSON той же фигуры; эталон байт в байт равен JSON живого виджета interact, кадр по умолчанию — эталону
+  (в том числе для функции с `np.random.Generator`); печать вызова — в кадре; кадры не меняют ноутбук
+  (выводы, ГСЧ); `go.Figure` и matplotlib в том же прогоне — прежними путями (SVG с эталоном `__ref`).
 """
 import ast
 import copy
@@ -55,6 +65,10 @@ REASONS = ("manual", "decorator", "in_function", "unsupported_widget", "no_param
 # specs/ENV-21.md «Зачем»: вызовы `interact(` по лекциям на 5ba0598 (сумма 33)
 AST_DISTRIBUTION = {"01": 1, "02": 2, "04": 3, "05": 4, "06": 2, "07": 2, "08": 2, "09": 2, "10": 3,
                     "11": 1, "12": 5, "13": 1, "14": 1, "15": 2, "16": 2}
+# Расширение файла кадра по типу (runner: `_frame21`, `_interact_entry`); svg/png — пара `-light`/`-dark`.
+FRAME_EXT = {"svg": "svg", "png": "png", "plotly": "plotly.json", "html": "html", "txt": "txt"}
+# ENV-22 (ADR 0040): лекция 10 — единственное занятие, где функции interact возвращают `go.FigureWidget`.
+L10 = "l10"
 
 
 def _load(name, path):
@@ -131,6 +145,7 @@ def _entry_files(entry):
         out.extend((fr[k], (fr.get("sha256") or {}).get(k)) for k in ("txt", "html", "plotly") if fr.get(k))
     ref = entry.get("ref") or {}
     pairs(ref, ref.get("sha256"))
+    out.extend((ref[k], (ref.get("sha256") or {}).get(k)) for k in ("plotly",) if ref.get(k))   # ENV-22
     for extra in ref.get("more") or []:
         pairs(extra, extra.get("sha256"))
     return out
@@ -216,12 +231,26 @@ def test_env_93_manifest_interact_structure(slug, manifest):
             assert f["bytes"] == sum((out / n).stat().st_size for n, _ in files), "bytes кадра неверен"
         assert call_bytes <= 18 * MB, "файлы вызова > 18 МБ"
         stem = f"{e['cell']}__" + (f"c{e['call']}__" if e["call"] >= 2 else "") + axis["name"]
+        kind = frames[0]["kind"]
         for f in frames:
-            assert f["files"]["light"] == f"interact/{stem}__{f['index']}-light.{frames[0]['kind']}"
-            assert f["files"]["dark"] == f"interact/{stem}__{f['index']}-dark.{frames[0]['kind']}"
-        if e["ref"]:
-            assert e["ref"]["light"] == f"interact/{stem}__ref-light.{frames[0]['kind']}"
-            assert e["ref"]["dark"] == f"interact/{stem}__ref-dark.{frames[0]['kind']}"
+            if kind in ("svg", "png"):   # пара тем: отдельные файлы light/dark
+                assert f["files"]["light"] == f"interact/{stem}__{f['index']}-light.{kind}"
+                assert f["files"]["dark"] == f"interact/{stem}__{f['index']}-dark.{kind}"
+            else:   # ENV-22: кадр одного файла (plotly JSON рендерит «Лекторий» в обеих темах; html/txt — так же)
+                assert f["files"] is None, f"у кадра {kind} нет пары тем"
+                assert set(f["sha256"]) == ({kind} if f.get(kind) else set()), f
+                if f.get(kind):
+                    assert f[kind] == f"interact/{stem}__{f['index']}.{FRAME_EXT[kind]}"
+        if e["ref"] and kind in ("svg", "png"):
+            assert e["ref"]["light"] == f"interact/{stem}__ref-light.{kind}"
+            assert e["ref"]["dark"] == f"interact/{stem}__ref-dark.{kind}"
+        elif e["ref"] and kind == "plotly":   # ENV-22: эталон FigureWidget — JSON живого вызова
+            assert e["ref"]["plotly"] == f"interact/{stem}__ref.plotly.json"
+            assert e.get("default_from_ref") is True and e["default_matches_ref"] is True, e["cell"]
+            assert (out / e["ref"]["plotly"]).read_bytes() == (out / frames[di]["plotly"]).read_bytes(), \
+                "кадр по умолчанию не равен эталону живого вызова"
+        elif kind in ("svg", "png"):
+            raise AssertionError(f"у ok-записи с кадрами {kind} нет эталона __ref: {e['cell']}#{e['call']}")
     if (out / "interact").is_dir():
         lesson_bytes = sum(p.stat().st_size for p in (out / "interact").rglob("*") if p.is_file())
         referenced = {n for e in entries for n, _ in _entry_files(e)}
@@ -346,6 +375,115 @@ def test_env_96_ast_recount_and_statuses():
         assert "interact" not in text, f"{rel} читает figures/*/interact/"
 
 
+def test_env_22_l10_figure_widget_calls_shot_as_plotly_frames():
+    """ENV-22a (ADR 0040): л10 — единственное занятие, где функции interact возвращают `go.FigureWidget`
+    (до ENV-22 все три вызова были `static`/`error`: «Please install anywidget»). Теперь записи ↔ ячейки
+    с `interact(` и `FigureWidget(` взаимно однозначны; каждая — `ok`, 9 кадров одного типа `plotly`,
+    кадр — один файл `<cell>__<ось>__<k>.plotly.json` (пары тем нет: тему применяет «Лекторий»),
+    sha256 совпадает, кадр по умолчанию один и стоит на `default_index`. Эталон живого вызова —
+    `<cell>__<ось>__ref.plotly.json` (JSON FigureWidget, который показал `interact`); кадр по умолчанию
+    не пересчитывался (`default_from_ref`), его байты равны эталону (`default_matches_ref`); `anywidget`
+    закреплён в пинах."""
+    manifest = _manifest(L10)
+    entries = manifest["interact"]
+    nb = json.loads((_lesson_dir(L10) / "lecture.ipynb").read_text(encoding="utf-8"))
+    runner = _load("figures_runner", ROOT / "figures" / "runner.py")
+    cands = runner._interact_candidates(nb["cells"])
+    widget_cells = {runner._cell_id(c) for c in nb["cells"] if c.get("cell_type") == "code"
+                    and "FigureWidget(" in runner._source(c)}
+    assert len(cands) == len(widget_cells) == len(entries) == 3
+    assert {cid for cid, _ in cands.values()} == widget_cells == {e["cell"] for e in entries}
+    assert len({(e["cell"], e["call"]) for e in entries}) == 3, "статус не один на кандидата"
+    out = FIG / L10
+    for e in entries:
+        assert e["status"] == "ok" and e["reason"] is None, (e["cell"], e["status"], e.get("reason"))
+        axis, grid, frames = e["axis"], e["grid"], e["frames"]
+        assert len(frames) == len(grid) == 9 and [f["index"] for f in frames] == list(range(9))
+        assert {f["kind"] for f in frames} == {"plotly"}, e["cell"]
+        di = axis["default_index"]
+        assert [f["default"] for f in frames].count(True) == 1 and frames[di]["default"] is True
+        for f in frames:
+            p = out / f["plotly"]
+            assert p.parent == out / "interact", p
+            assert p.name == f"{e['cell']}__{axis['name']}__{f['index']}.plotly.json", p.name
+            assert p.stat().st_size <= 3 * MB and f["bytes"] == p.stat().st_size, p.name
+            assert _sha256(p) == f["sha256"]["plotly"], f"sha256 не совпадает: {p.name}"
+            assert json.loads(p.read_text(encoding="utf-8")).get("data"), f"кадр без данных фигуры: {p.name}"
+        # эталон живого вызова; кадр по умолчанию записан из него — байты равны
+        ref = e["ref"]
+        assert isinstance(ref, dict) and set(ref) == {"plotly", "sha256"}, (e["cell"], ref)
+        assert ref["plotly"] == f"interact/{e['cell']}__{axis['name']}__ref.plotly.json", ref["plotly"]
+        assert set(ref["sha256"]) == {"plotly"}
+        rp = out / ref["plotly"]
+        assert rp.is_file() and _sha256(rp) == ref["sha256"]["plotly"], rp
+        assert json.loads(rp.read_text(encoding="utf-8")).get("data"), "эталон без данных фигуры"
+        assert e.get("default_from_ref") is True, e["cell"]
+        assert e["default_matches_ref"] is True, e["cell"]
+        assert (out / frames[di]["plotly"]).read_bytes() == rp.read_bytes(), \
+            "кадр по умолчанию побайтно не равен эталону живого вызова"
+    pins = (ROOT / "tests" / "requirements-tests.txt").read_text(encoding="utf-8")
+    assert re.search(r"^anywidget==\d+\.\d+\.\d+$", pins, re.M), "anywidget не закреплён в пинах"
+
+
+def test_env_22_verify_checks_plotly_ref(tmp_path):
+    """ENV-22 (решение ведущего: отдельный файл эталона + узкая правка верификатора `figures/build.py`):
+    `--verify` знает эталон plotly-кадров `<cell>__<ось>__ref.plotly.json` — файл есть, sha256 сходится,
+    лимит файла — и сверяет кадр по умолчанию с эталоном. Настоящий артефакт л10 — без проблем; подменить
+    байты эталона, убрать файл эталона, раздуть эталон за 3 МиБ, подменить кадр по умолчанию другим кадром,
+    подменить sha256 кадра в манифесте — красный; plotly-кадры без эталона (`go.Figure`) по-прежнему
+    проходят. До правки эталон считался «файлом без записи в манифесте», а его sha256 не проверялся."""
+    build = _load("figures_build", ROOT / "figures" / "build.py")
+    manifest = _manifest(L10)
+    entries = manifest["interact"]
+    assert entries and all(isinstance(e.get("ref"), dict) and e["ref"].get("plotly") for e in entries)
+    src, out = FIG / L10, tmp_path / "l10"
+    shutil.copytree(src / "interact", out / "interact")
+    e0 = entries[0]
+    tag = f"interact {e0['cell']}#{e0['call']}"
+    ref, di = out / e0["ref"]["plotly"], e0["axis"]["default_index"]
+    frame, other = out / e0["frames"][di]["plotly"], out / e0["frames"][di - 1]["plotly"]
+    ref_bytes, frame_bytes = ref.read_bytes(), frame.read_bytes()
+
+    def check(mutate=None):
+        m = copy.deepcopy(manifest)
+        res = build._verify_interact(out, m if mutate is None else mutate(m))
+        ref.write_bytes(ref_bytes)
+        frame.write_bytes(frame_bytes)
+        return res
+
+    assert check() == []
+    # эталон подменен / удален / раздут за лимит файла
+    ref.write_bytes(ref_bytes + b" ")
+    assert f"{e0['ref']['plotly']}: sha256 не совпадает с манифестом" in check(), "эталон не сверяется по sha256"
+    ref.unlink()
+    assert f"{tag} ref: нет файла {e0['ref']['plotly']}" in check(), "отсутствие эталона не замечено"
+    big = b" " * (3 * MB + 1)
+    ref.write_bytes(big)
+
+    def big_sha(m):
+        m["interact"][0]["ref"]["sha256"]["plotly"] = _sha256(ref)
+        return m
+    assert any(p == f"{e0['ref']['plotly']}: {len(big)} байт > {build.LIMIT_FILE} (3 МБ)" for p in check(big_sha)), \
+        "лимит файла не проверяется на эталоне"
+    # кадр по умолчанию не равен эталону: байты файла либо sha256 в манифесте
+    frame.write_bytes(other.read_bytes())
+    assert f"{e0['frames'][di]['plotly']}: sha256 не совпадает с манифестом" in check(), "подмена кадра не замечена"
+
+    def other_sha(m):
+        m["interact"][0]["frames"][di]["sha256"]["plotly"] = m["interact"][0]["frames"][di - 1]["sha256"]["plotly"]
+        return m
+    assert f"{tag}: кадр по умолчанию отличается от эталона живого вызова __ref" in check(other_sha), \
+        "расхождение кадра по умолчанию с эталоном не замечено"
+
+    def no_ref(m):   # plotly-кадры без эталона (go.Figure) — прежняя форма
+        m["interact"][0]["ref"] = None
+        m["interact"][0].pop("default_from_ref", None)
+        m["interact"][0]["default_matches_ref"] = None
+        ref.unlink()
+        return m
+    assert check(no_ref) == [], "запись с plotly-кадрами без эталона перестала проходить"
+
+
 # ---------------------------------------------------------------- ENV-32: кадры не меняют ноутбук (спайк H1–H4)
 
 DEMO = '''def demo(mu=0.0, n=5, label=0, flag=True):
@@ -384,13 +522,14 @@ def _synthetic_nb():
     ], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}
 
 
-def _run_synthetic(runner, work, with_frames):
-    """Прогон синтетического ноутбука производственным путём (setup-ячейка, служебные ячейки, лимиты)."""
+def _run_synthetic(runner, work, with_frames, raw=None):
+    """Прогон синтетического ноутбука производственным путём (setup-ячейка, служебные ячейки, лимиты).
+    `raw` — ноутбук вместо `_synthetic_nb()` (ENV-22b)."""
     import nbformat
     sys.path.insert(0, str(ROOT / "tests"))
     from exec_helpers import execute_notebook
 
-    raw = _synthetic_nb()
+    raw = raw or _synthetic_nb()
     cfg = json.loads(INTERACT_JSON.read_text(encoding="utf-8"))
     cands = runner._interact_candidates(raw["cells"]) if with_frames else {}
     capture_dir = work / "capture"
@@ -415,6 +554,12 @@ def _texts(cell):
         elif o.get("output_type") == "error":
             out.append("ERROR " + o["ename"])
     return out
+
+
+def _stdout(cell):
+    """Только stdout ячейки (без stderr-предупреждений ядра)."""
+    return "".join("".join(o["text"]) if isinstance(o["text"], list) else o["text"]
+                   for o in cell.get("outputs", []) if o.get("output_type") == "stream" and o.get("name") == "stdout")
 
 
 @pytest.mark.slow
@@ -484,6 +629,149 @@ def test_env_32_synthetic_frames_do_not_change_notebook(tmp_path):
     rand = {f["text"].split("rand=")[1] for f in d3["frames"]}
     assert len(rand) == 1 and d3["frames"][1]["text"] == d3["first_text"], "ГСЧ не восстановлен"
     assert next(f for f in d3["frames"] if f["default"])["text"] == d3["first_text"]
+
+
+FW_NB = {"cells": [
+    _cell("imports", "import random\nimport json as _json\nimport numpy as np\nimport matplotlib.pyplot as plt\n"
+                     "import plotly.graph_objects as go\nfrom ipywidgets import FloatSlider, interact\n"
+                     "SEED = 2026\nrandom.seed(SEED)\nnp.random.seed(SEED)\n"),
+    # как в л10: функция interact возвращает FigureWidget с numpy-данными и печатает текст
+    _cell("fw", '''def fw(k=1.0):
+    x = np.linspace(0, 6, 20)
+    print("k", k)
+    return go.FigureWidget(go.Scatter(x=x, y=k * np.sin(x)))
+
+interact(fw, k=FloatSlider(value=1.0, min=0.0, max=2.0, step=0.25))
+'''),
+    _cell("go", '''def plain(k=1.0):
+    return go.Figure(go.Scatter(x=[0, 1, 2], y=[0, k, 0]))
+
+interact(plain, k=FloatSlider(value=1.0, min=0.0, max=2.0, step=0.25))
+'''),
+    _cell("mpl", '''def mpl(k=1.0):
+    print("rand", round(random.random(), 6))
+    plt.figure(figsize=(3, 2))
+    plt.plot([0, 1, 2], [0, k, 0])
+    plt.show()
+
+interact(mpl, k=FloatSlider(value=1.0, min=0.0, max=2.0, step=0.25))
+'''),
+    # как в code-035 л10: фигура зависит от глобального np.random.Generator — состояние объекта runner
+    # не восстанавливает, повторный вызов с теми же аргументами даёт другой шум
+    _cell("gen", '''_rng = np.random.default_rng(11)
+def noisy(k=1.0):
+    return go.FigureWidget(go.Scatter(y=k + _rng.random(12)))
+
+interact(noisy, k=FloatSlider(value=1.0, min=0.0, max=2.0, step=0.25))
+'''),
+    # строки to_json() всех FigureWidget ядра на этот момент в порядке создания:
+    # [живой из interact, виджеты кадров] — для fw, затем для noisy (кадр по умолчанию не пересчитывается)
+    _cell("live", 'import warnings as _warnings\nimport ipywidgets as _iw\n'
+                  '_warnings.simplefilter("ignore")   # Widget.widgets — deprecated API, реестр здесь удобнее всех\n'
+                  '_fws = [w for w in _iw.Widget.widgets.values() '
+                  'if callable(getattr(w, "to_plotly_json", None))]\n'
+                  'print(_json.dumps([w.to_json() for w in _fws]))\n'),
+    _cell("tail", "print('tail', round(random.random(), 6))\n"),
+], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}
+
+
+def _no_uid(obj):
+    """JSON фигуры без случайных `uid` (plotly присваивает uuid каждому новому trace и layout)."""
+    if isinstance(obj, dict):
+        return {k: _no_uid(v) for k, v in obj.items() if k != "uid"}
+    if isinstance(obj, list):
+        return [_no_uid(v) for v in obj]
+    return obj
+
+
+@pytest.mark.slow
+def test_env_22_figure_widget_frames_match_live_widget(tmp_path):
+    """ENV-22b (synthetic): вызов, чья функция возвращает `go.FigureWidget`, снимается как plotly-кадры
+    (`ok`, 9 кадров по сетке, файлы `.plotly.json` с sha256); виджет в кадровом вызове не показывается
+    (служебные ячейки пусты); эталон `__ref.plotly.json` байт в байт равен JSON живого виджета interact,
+    кадр по умолчанию не пересчитывается, а записан из эталона (`default_from_ref`, байты равны,
+    `default_matches_ref`) — в том числе для функции с `np.random.Generator`, где повторный вызов с теми же
+    аргументами даёт другой шум; прочие значения сетки дают другие фигуры; печать вызова — в кадре
+    (`text == first_text`); кадры не меняют ноутбук: выводы ячеек и ГСЧ равны прогону без кадров;
+    `go.Figure` (plotly без эталона) и matplotlib (SVG с эталоном `__ref`) в том же прогоне — прежними
+    путями."""
+    pytest.importorskip("ipywidgets")
+    pytest.importorskip("anywidget")
+    pytest.importorskip("plotly")
+    pytest.importorskip("nbclient")
+    runner = _load("figures_runner", ROOT / "figures" / "runner.py")
+    a_dir, b_dir = tmp_path / "a", tmp_path / "b"
+    a_dir.mkdir()
+    b_dir.mkdir()
+    nb_a, orig_of, cands, calls, capture = _run_synthetic(runner, a_dir, with_frames=True, raw=FW_NB)
+    nb_b = _run_synthetic(runner, b_dir, with_frames=False, raw=FW_NB)[0]
+
+    svc = [c for c in nb_a.cells if (c.get("id") or "").startswith("_figures_")]
+    assert len(svc) == 6, [c.get("id") for c in svc]   # setup + 4 служебные + flush
+    assert all(c.get("outputs") in (None, []) for c in svc[1:]), "FigureWidget показан в кадровом вызове"
+    assert all(c.get("execution_count") is not None for c in svc), "служебная ячейка не завершилась"
+    by_id_b = {c.get("id"): c for c in nb_b.cells}
+    for c in nb_a.cells:
+        if (c.get("id") or "").startswith("_figures_") or c.get("id") == "live":
+            continue   # `live` перечисляет FigureWidget ядра — её вывод по определению зависит от кадров
+        assert _texts(c) == _texts(by_id_b[c.get("id")]), f"выводы изменились: {c.get('id')}"
+        assert not any(o.get("output_type") == "error" for o in c.get("outputs", [])), c.get("id")
+
+    out = tmp_path / "inter"   # как в runner: `<out>/interact/<имя>`, в записи — путь `interact/<имя>`
+    (out / "interact").mkdir(parents=True)
+    entries = runner._interact_entries(calls.get("calls", []), cands, {}, capture, out / "interact")
+    by_cell = {(e["cell"], e["call"]): e for e in entries}
+    assert not calls.get("register_errors"), calls.get("register_errors")
+    assert sorted(by_cell) == [("fw", 1), ("gen", 1), ("go", 1), ("mpl", 1)]
+    assert all(e["status"] == "ok" and e["reason"] is None for e in entries), [
+        (e["cell"], e["status"], e.get("reason"), e.get("detail")) for e in entries]
+    for e in entries:
+        assert e["axis"]["name"] == "k" and e["axis"]["default_index"] == 4
+        assert [f["index"] for f in e["frames"]] == list(range(9))
+        assert sum(1 for f in e["frames"] if f["default"]) == 1 and e["frames"][4]["default"] is True
+    fw, go_, mpl = by_cell[("fw", 1)], by_cell[("go", 1)], by_cell[("mpl", 1)]
+    gen = by_cell[("gen", 1)]
+    for e in (fw, go_, gen):   # plotly-кадры: один файл на кадр, пары тем нет
+        assert {f["kind"] for f in e["frames"]} == {"plotly"}
+        for f in e["frames"]:
+            assert f["files"] is None and set(f["sha256"]) == {"plotly"}
+            assert f["plotly"] == f"interact/{e['cell']}__k__{f['index']}.plotly.json"
+            assert _sha256(out / f["plotly"]) == f["sha256"]["plotly"] and f["bytes"] == (out / f["plotly"]).stat().st_size
+    assert go_["ref"] is None and "default_from_ref" not in go_, "у go.Figure эталона-виджета нет"
+    assert fw["first_text"] == "k 1.0\n" and {f["text"] for f in fw["frames"]} == {
+        f"k {g['value']}\n" for g in fw["grid"]}, "печать вызова не попала в кадр"
+    default = fw["frames"][4]
+    assert default["text"] == fw["first_text"]
+    # matplotlib в том же прогоне — прежним путём: SVG, пара тем, эталон живого вызова
+    assert {f["kind"] for f in mpl["frames"]} == {"svg"} and mpl["default_matches_ref"] is True
+    mpl_default = next(f for f in mpl["frames"] if f["default"])
+    assert mpl_default["sha256"] == mpl["ref"]["sha256"]
+    assert mpl_default["text"] == mpl["first_text"] and mpl["first_text"].startswith("rand "), \
+        "печать matplotlib-вызова не попала в кадр"
+    # строки to_json() всех FigureWidget ядра (прогон без кадров: 2 живых; с кадрами: живой + 8 кадров на вызов —
+    # кадр по умолчанию не пересчитывается)
+    raw_b = json.loads(_stdout(by_id_b["live"]))
+    raw_a = json.loads(_stdout(next(c for c in nb_a.cells if c.get("id") == "live")))
+    assert len(raw_b) == 2 and len(raw_a) == 18, (len(raw_b), len(raw_a))
+    assert [round(g["value"], 2) for g in fw["grid"]] == [i * 0.25 for i in range(9)]
+    for e, live_raw, k0 in ((fw, raw_b[0], raw_a[:9]), (gen, raw_b[1], raw_a[9:])):
+        # эталон __ref — байт в байт JSON живого виджета interact; кадр по умолчанию — байт в байт эталон
+        assert e["ref"]["plotly"] == f"interact/{e['cell']}__k__ref.plotly.json"
+        assert e.get("default_from_ref") is True and e["default_matches_ref"] is True, e["cell"]
+        ref_bytes = (out / e["ref"]["plotly"]).read_bytes()
+        assert ref_bytes == live_raw.encode("utf-8"), f"эталон не равен живому выводу: {e['cell']}"
+        assert _sha256(out / e["ref"]["plotly"]) == e["ref"]["sha256"]["plotly"]
+        assert (out / e["frames"][4]["plotly"]).read_bytes() == ref_bytes, "кадр по умолчанию != эталон"
+        assert [i for i, s in enumerate(k0) if _no_uid(json.loads(s)) == _no_uid(json.loads(live_raw))] == [0], \
+            f"дефолтный кадр пересчитывался: {e['cell']}"
+        assert len({json.dumps(_no_uid(json.loads(s)), sort_keys=True) for s in k0[1:]}) == 8, \
+            "кадры разных k совпали"
+    # Generator: повторный вызов с теми же аргументами даёт другой шум — поэтому кадр по умолчанию берётся
+    # из эталона; без пересчёта шумы кадров сетки с k != 1.0 от эталона отличаются данными
+    gen_fig = _no_uid(json.loads(raw_b[1]))
+    assert all(_no_uid(json.loads(s)) != gen_fig for s in raw_a[10:])
+    assert gen["first_text"] == "" and {f["text"] for f in gen["frames"]} == {""}, "noisy не печатает"
+    assert "".join(_texts(next(c for c in nb_a.cells if c.get("id") == "tail"))) == "".join(_texts(by_id_b["tail"]))
 
 
 # ---------------------------------------------------------------- ENV-21b: ENV-95 (= ENV-88 бэклога)

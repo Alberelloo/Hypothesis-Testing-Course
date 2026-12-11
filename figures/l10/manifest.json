@@ -2,50 +2,286 @@
  "slug": "l10",
  "lesson": "10. Futility-анализ",
  "notebook_sha256": "ed190bfe7f4bea393decde96c322338f08c64c6a319b503f9f5f37cc42a84017",
- "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
- "tool_sha256": "845570d870e90543dd9ff871433fd6dd531b207b42f0854e76a59ad0020251af",
- "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
+ "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
+ "tool_sha256": "15b7ac840ee0726e9b078802d0133360a624ac4f89056cbd07c236c94099ee93",
+ "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [],
  "interact": [
   {
    "cell": "Av2rA3xrM_tL",
    "call": 1,
-   "status": "static",
-   "reason": "error",
-   "axis": null,
-   "grid": [],
-   "fixed": [
+   "status": "ok",
+   "reason": null,
+   "axis": {
+    "name": "theta",
+    "type": "FloatSlider",
+    "default": 2.4864748605243863,
+    "default_index": 5,
+    "min": 0.0,
+    "max": 4.0,
+    "step": 0.1
+   },
+   "grid": [
     {
-     "name": "theta",
-     "type": "FloatSlider",
-     "value": 2.4864748605243863
+     "index": 0,
+     "value": 0.0,
+     "label": "0.0"
     },
+    {
+     "index": 1,
+     "value": 0.5,
+     "label": "0.5"
+    },
+    {
+     "index": 2,
+     "value": 1.0,
+     "label": "1.0"
+    },
+    {
+     "index": 3,
+     "value": 1.5,
+     "label": "1.5"
+    },
+    {
+     "index": 4,
+     "value": 2.0,
+     "label": "2.0"
+    },
+    {
+     "index": 5,
+     "value": 2.4864748605243863,
+     "label": "2.4864748605243863"
+    },
+    {
+     "index": 6,
+     "value": 3.0,
+     "label": "3.0"
+    },
+    {
+     "index": 7,
+     "value": 3.5,
+     "label": "3.5"
+    },
+    {
+     "index": 8,
+     "value": 4.0,
+     "label": "4.0"
+    }
+   ],
+   "fixed": [
     {
      "name": "gamma",
      "type": "FloatSlider",
      "value": 0.15
     }
    ],
-   "frames": [],
-   "ref": null,
+   "frames": [
+    {
+     "index": 0,
+     "value": 0.0,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 392236,
+     "files": null,
+     "sha256": {
+      "plotly": "5e262d81e2548030cf34020f9cbc81524c9b62a1a24c237c0eb995052ed87d55"
+     },
+     "plotly": "interact/Av2rA3xrM_tL__theta__0.plotly.json"
+    },
+    {
+     "index": 1,
+     "value": 0.5,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 396351,
+     "files": null,
+     "sha256": {
+      "plotly": "5c668c62edcb087ceee7367be7db15eef1108f1725e9776d36ac7ec24e18134f"
+     },
+     "plotly": "interact/Av2rA3xrM_tL__theta__1.plotly.json"
+    },
+    {
+     "index": 2,
+     "value": 1.0,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 400261,
+     "files": null,
+     "sha256": {
+      "plotly": "9d6ebfa927a0f34723a4dff910493bc037ed63c83702fae8e9b3fbcfa3c140d2"
+     },
+     "plotly": "interact/Av2rA3xrM_tL__theta__2.plotly.json"
+    },
+    {
+     "index": 3,
+     "value": 1.5,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 404851,
+     "files": null,
+     "sha256": {
+      "plotly": "084ad9026f54da8cbb2dada4516a58c5ee4e5c13d10953f91d7c51ed480cbaf2"
+     },
+     "plotly": "interact/Av2rA3xrM_tL__theta__3.plotly.json"
+    },
+    {
+     "index": 4,
+     "value": 2.0,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 408711,
+     "files": null,
+     "sha256": {
+      "plotly": "d02349d6dfec0aef2b91df9113cd59bdb8a91cff304f14d522ab2ab3f7f91104"
+     },
+     "plotly": "interact/Av2rA3xrM_tL__theta__4.plotly.json"
+    },
+    {
+     "index": 5,
+     "value": 2.4864748605243863,
+     "default": true,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 415306,
+     "files": null,
+     "sha256": {
+      "plotly": "b045d3447c9d09514bb3d2c6ef6cb64469859b721ab0b44a1270a73b92f5dea2"
+     },
+     "plotly": "interact/Av2rA3xrM_tL__theta__5.plotly.json"
+    },
+    {
+     "index": 6,
+     "value": 3.0,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 421276,
+     "files": null,
+     "sha256": {
+      "plotly": "3028ca741993e5ec429bc29cba4e32d0df88e6d1479fc0d0266aed895cc7272a"
+     },
+     "plotly": "interact/Av2rA3xrM_tL__theta__6.plotly.json"
+    },
+    {
+     "index": 7,
+     "value": 3.5,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 429626,
+     "files": null,
+     "sha256": {
+      "plotly": "98acc3a87e63686cd9b7bec9f4ab9e9341d84c5c3ef235eb610dbea415b2bd76"
+     },
+     "plotly": "interact/Av2rA3xrM_tL__theta__7.plotly.json"
+    },
+    {
+     "index": 8,
+     "value": 4.0,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 439906,
+     "files": null,
+     "sha256": {
+      "plotly": "bbd32745edebbad3e45813a25bacfbeaaa7e8ba3e17e6eec8d7b4f6d43acfa3f"
+     },
+     "plotly": "interact/Av2rA3xrM_tL__theta__8.plotly.json"
+    }
+   ],
+   "ref": {
+    "plotly": "interact/Av2rA3xrM_tL__theta__ref.plotly.json",
+    "sha256": {
+     "plotly": "b045d3447c9d09514bb3d2c6ef6cb64469859b721ab0b44a1270a73b92f5dea2"
+    }
+   },
    "first_text": "",
-   "t_first": 0.4663435480033513,
-   "t_frames": 0.0,
-   "detail": "ImportError: Please install anywidget to use the FigureWidget class"
+   "t_first": 0.28546260700386483,
+   "t_frames": 1.8392704919970129,
+   "params": [
+    {
+     "name": "theta",
+     "type": "FloatSlider",
+     "value": 2.4864748605243863,
+     "axis": true
+    },
+    {
+     "name": "gamma",
+     "type": "FloatSlider",
+     "value": 0.15,
+     "axis": false
+    }
+   ],
+   "default_from_ref": true,
+   "default_matches_ref": true
   },
   {
    "cell": "8b4ToC1BUr4u",
    "call": 1,
-   "status": "static",
-   "reason": "error",
-   "axis": null,
-   "grid": [],
-   "fixed": [
+   "status": "ok",
+   "reason": null,
+   "axis": {
+    "name": "z_t",
+    "type": "FloatSlider",
+    "default": 0.4,
+    "default_index": 5,
+    "min": -3.0,
+    "max": 3.0,
+    "step": 0.05
+   },
+   "grid": [
     {
-     "name": "z_t",
-     "type": "FloatSlider",
-     "value": 0.4
+     "index": 0,
+     "value": -3.0,
+     "label": "-3.0"
     },
+    {
+     "index": 1,
+     "value": -2.25,
+     "label": "-2.25"
+    },
+    {
+     "index": 2,
+     "value": -1.5,
+     "label": "-1.5"
+    },
+    {
+     "index": 3,
+     "value": -0.75,
+     "label": "-0.75"
+    },
+    {
+     "index": 4,
+     "value": 0.0,
+     "label": "0.0"
+    },
+    {
+     "index": 5,
+     "value": 0.4,
+     "label": "0.4"
+    },
+    {
+     "index": 6,
+     "value": 1.5,
+     "label": "1.5"
+    },
+    {
+     "index": 7,
+     "value": 2.25,
+     "label": "2.25"
+    },
+    {
+     "index": 8,
+     "value": 3.0,
+     "label": "3.0"
+    }
+   ],
+   "fixed": [
     {
      "name": "t",
      "type": "FloatSlider",
@@ -62,26 +298,225 @@
      "value": 0.8
     }
    ],
-   "frames": [],
-   "ref": null,
+   "frames": [
+    {
+     "index": 0,
+     "value": -3.0,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 39696,
+     "files": null,
+     "sha256": {
+      "plotly": "1135386ab17fc08181cf0603bc556c1c7d20b33a81f46d25797d69386e70abcb"
+     },
+     "plotly": "interact/8b4ToC1BUr4u__z_t__0.plotly.json"
+    },
+    {
+     "index": 1,
+     "value": -2.25,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 39868,
+     "files": null,
+     "sha256": {
+      "plotly": "b46c8509ba0b430b77ad06d4feb101f6a40c976f70792fe6e4ef94ca864c03c8"
+     },
+     "plotly": "interact/8b4ToC1BUr4u__z_t__1.plotly.json"
+    },
+    {
+     "index": 2,
+     "value": -1.5,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 40065,
+     "files": null,
+     "sha256": {
+      "plotly": "2c3d29e434d8f184a45af4f2e3f4fb6cf7caa97f4305f9de5c24adbdd84caab0"
+     },
+     "plotly": "interact/8b4ToC1BUr4u__z_t__2.plotly.json"
+    },
+    {
+     "index": 3,
+     "value": -0.75,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 40292,
+     "files": null,
+     "sha256": {
+      "plotly": "e4c9426106af9f09fbb499f0423a5cd1fcd05cfbdc6cfe4cdb489d15763a6703"
+     },
+     "plotly": "interact/8b4ToC1BUr4u__z_t__3.plotly.json"
+    },
+    {
+     "index": 4,
+     "value": 0.0,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 40317,
+     "files": null,
+     "sha256": {
+      "plotly": "5b9c71d40c15f26f1abc042c3af095ed67b57a0bcab935393583bba6caeb91d2"
+     },
+     "plotly": "interact/8b4ToC1BUr4u__z_t__4.plotly.json"
+    },
+    {
+     "index": 5,
+     "value": 0.4,
+     "default": true,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 40431,
+     "files": null,
+     "sha256": {
+      "plotly": "4e23a359eb71afc8335d1c30436fe3f25cc9ee96fd2ca4807eefe2a380db2d1c"
+     },
+     "plotly": "interact/8b4ToC1BUr4u__z_t__5.plotly.json"
+    },
+    {
+     "index": 6,
+     "value": 1.5,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 40667,
+     "files": null,
+     "sha256": {
+      "plotly": "e6f41f4bbe3603313899afcc75f61c219544227f949368b3cd5058b844974b93"
+     },
+     "plotly": "interact/8b4ToC1BUr4u__z_t__6.plotly.json"
+    },
+    {
+     "index": 7,
+     "value": 2.25,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 40790,
+     "files": null,
+     "sha256": {
+      "plotly": "0feaf76871c7d6ebf9167f026833fc6bb4c437c4779b243e6500f18bb41dcc12"
+     },
+     "plotly": "interact/8b4ToC1BUr4u__z_t__7.plotly.json"
+    },
+    {
+     "index": 8,
+     "value": 3.0,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 40831,
+     "files": null,
+     "sha256": {
+      "plotly": "ff168f80703f1c420567fedc8e67ec615f3059f45fecb5fbc4d48a97fc6424ed"
+     },
+     "plotly": "interact/8b4ToC1BUr4u__z_t__8.plotly.json"
+    }
+   ],
+   "ref": {
+    "plotly": "interact/8b4ToC1BUr4u__z_t__ref.plotly.json",
+    "sha256": {
+     "plotly": "4e23a359eb71afc8335d1c30436fe3f25cc9ee96fd2ca4807eefe2a380db2d1c"
+    }
+   },
    "first_text": "",
-   "t_first": 0.06215629499638453,
-   "t_frames": 0.0,
-   "detail": "ImportError: Please install anywidget to use the FigureWidget class"
+   "t_first": 0.11258149400237016,
+   "t_frames": 0.8648798890062608,
+   "params": [
+    {
+     "name": "z_t",
+     "type": "FloatSlider",
+     "value": 0.4,
+     "axis": true
+    },
+    {
+     "name": "t",
+     "type": "FloatSlider",
+     "value": 0.5,
+     "axis": false
+    },
+    {
+     "name": "theta0",
+     "type": "FloatSlider",
+     "value": 0.0,
+     "axis": false
+    },
+    {
+     "name": "tau",
+     "type": "FloatSlider",
+     "value": 0.8,
+     "axis": false
+    }
+   ],
+   "default_from_ref": true,
+   "default_matches_ref": true
   },
   {
    "cell": "code-035",
    "call": 1,
-   "status": "static",
-   "reason": "error",
-   "axis": null,
-   "grid": [],
-   "fixed": [
+   "status": "ok",
+   "reason": null,
+   "axis": {
+    "name": "K",
+    "type": "IntSlider",
+    "default": 5,
+    "default_index": 1,
+    "min": 1,
+    "max": 50,
+    "step": 1
+   },
+   "grid": [
     {
-     "name": "K",
-     "type": "IntSlider",
-     "value": 5
+     "index": 0,
+     "value": 1,
+     "label": "1"
     },
+    {
+     "index": 1,
+     "value": 5,
+     "label": "5"
+    },
+    {
+     "index": 2,
+     "value": 13,
+     "label": "13"
+    },
+    {
+     "index": 3,
+     "value": 19,
+     "label": "19"
+    },
+    {
+     "index": 4,
+     "value": 25,
+     "label": "25"
+    },
+    {
+     "index": 5,
+     "value": 32,
+     "label": "32"
+    },
+    {
+     "index": 6,
+     "value": 38,
+     "label": "38"
+    },
+    {
+     "index": 7,
+     "value": 44,
+     "label": "44"
+    },
+    {
+     "index": 8,
+     "value": 50,
+     "label": "50"
+    }
+   ],
+   "fixed": [
     {
      "name": "fam_alpha",
      "type": "Dropdown",
@@ -98,13 +533,163 @@
      "value": 0.15
     }
    ],
-   "frames": [],
-   "ref": null,
+   "frames": [
+    {
+     "index": 0,
+     "value": 1,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 10103,
+     "files": null,
+     "sha256": {
+      "plotly": "42688654288789a464440fbdb925a16c91954599ebbabfa9deeb756a7f66c07e"
+     },
+     "plotly": "interact/code-035__K__0.plotly.json"
+    },
+    {
+     "index": 1,
+     "value": 5,
+     "default": true,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 10098,
+     "files": null,
+     "sha256": {
+      "plotly": "ea037a9d9d1894fc094d7f89a84e43541545696ea77d07593ba15a17c39358f9"
+     },
+     "plotly": "interact/code-035__K__1.plotly.json"
+    },
+    {
+     "index": 2,
+     "value": 13,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 10094,
+     "files": null,
+     "sha256": {
+      "plotly": "d67cd5ccbaa3f8929336da0645f27739aee8f64cce4f8a99632c8f9fd412d2db"
+     },
+     "plotly": "interact/code-035__K__2.plotly.json"
+    },
+    {
+     "index": 3,
+     "value": 19,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 10084,
+     "files": null,
+     "sha256": {
+      "plotly": "9fd12e25e4c7eab4410dd896858a491dda52c4db4ee1c1e98aa4f2e7af226cc3"
+     },
+     "plotly": "interact/code-035__K__3.plotly.json"
+    },
+    {
+     "index": 4,
+     "value": 25,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 10079,
+     "files": null,
+     "sha256": {
+      "plotly": "ac67ff314abc5a61bfe1c6553dfd68f0807266400ee536d607f5fc61ef7c1577"
+     },
+     "plotly": "interact/code-035__K__4.plotly.json"
+    },
+    {
+     "index": 5,
+     "value": 32,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 10094,
+     "files": null,
+     "sha256": {
+      "plotly": "9b806f357837123d1c4f2fb2f98689a9233314bdb1d94516a6c723b2db45c400"
+     },
+     "plotly": "interact/code-035__K__5.plotly.json"
+    },
+    {
+     "index": 6,
+     "value": 38,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 10084,
+     "files": null,
+     "sha256": {
+      "plotly": "a44d25778b41a8d3e3a50bc57948d22865e06eefba8fa600b78642bc46251f1a"
+     },
+     "plotly": "interact/code-035__K__6.plotly.json"
+    },
+    {
+     "index": 7,
+     "value": 44,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 10079,
+     "files": null,
+     "sha256": {
+      "plotly": "384492fbcdfd0907dead6a40cf13411501afc9f6bfe78123c0055c9d1c4af4a6"
+     },
+     "plotly": "interact/code-035__K__7.plotly.json"
+    },
+    {
+     "index": 8,
+     "value": 50,
+     "default": false,
+     "kind": "plotly",
+     "text": "",
+     "bytes": 10089,
+     "files": null,
+     "sha256": {
+      "plotly": "e4f859e065fcc78b91137bad7bdb6bf4c643b954a55c6f64e4fc50d3e089a201"
+     },
+     "plotly": "interact/code-035__K__8.plotly.json"
+    }
+   ],
+   "ref": {
+    "plotly": "interact/code-035__K__ref.plotly.json",
+    "sha256": {
+     "plotly": "ea037a9d9d1894fc094d7f89a84e43541545696ea77d07593ba15a17c39358f9"
+    }
+   },
    "first_text": "",
-   "t_first": 1.120378489009454,
-   "t_frames": 0.0,
-   "detail": "ImportError: Please install anywidget to use the FigureWidget class"
+   "t_first": 1.417553738996503,
+   "t_frames": 72.54944283599616,
+   "params": [
+    {
+     "name": "K",
+     "type": "IntSlider",
+     "value": 5,
+     "axis": true
+    },
+    {
+     "name": "fam_alpha",
+     "type": "Dropdown",
+     "value": "obf",
+     "axis": false
+    },
+    {
+     "name": "fam_beta",
+     "type": "Dropdown",
+     "value": "obf",
+     "axis": false
+    },
+    {
+     "name": "gamma",
+     "type": "FloatSlider",
+     "value": 0.15,
+     "axis": false
+    }
+   ],
+   "default_from_ref": true,
+   "default_matches_ref": true
   }
  ],
- "cache_key": "8080c106a467d34a2d333684b5cddc25b747e2356cc5adeda96680e2c3fd348f"
+ "cache_key": "1b0bbf7dd987cdbb029e1c49b1dbbc160914757887e6a3c730bf6e221c8ce47b"
 }
