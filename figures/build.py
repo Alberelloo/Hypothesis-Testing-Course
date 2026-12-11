@@ -149,6 +149,15 @@ def _pairs(files, sha):
     return out
 
 
+def _ref_files(ref):
+    """[(относительный путь, sha256 | None)] эталона живого вызова: пара тем light/dark (SVG, PNG) и/или
+    один файл `plotly` (ENV-22, ADR 0040: JSON фигуры, которую показал `FigureWidget`)."""
+    sha = ref.get('sha256') or {}
+    out = _pairs(ref, sha)
+    out += [(ref[k], sha.get(k)) for k in ('plotly',) if isinstance(ref.get(k), str)]
+    return out
+
+
 def _interact_files(entry):
     """[(относительный путь, sha256 | None)] всех файлов записи `interact`: кадры, эталон, текст/HTML/plotly."""
     out = []
@@ -156,7 +165,7 @@ def _interact_files(entry):
         out += _pairs(fr.get('files'), fr.get('sha256'))
         out += [(fr[k], (fr.get('sha256') or {}).get(k)) for k in ('txt', 'html', 'plotly') if fr.get(k)]
     ref = entry.get('ref') or {}
-    out += _pairs(ref, ref.get('sha256'))
+    out += _ref_files(ref)
     for extra in ref.get('more') or []:
         out += _pairs(extra, extra.get('sha256'))
     return out
@@ -219,8 +228,13 @@ def _verify_interact(out, manifest):
             problems.append(f'{tag}: типы кадров различаются')
         marked = [f for f in frames if f.get('default')]
         ref = e.get('ref') or {}
-        if (len(marked) == 1 and ref.get('sha256') and marked[0].get('kind') in ('svg', 'png')
+        ref_sha = ref.get('sha256') or {}
+        if (len(marked) == 1 and ref_sha and marked[0].get('kind') in ('svg', 'png')
                 and marked[0].get('sha256') != ref.get('sha256')):
+            problems.append(f'{tag}: кадр по умолчанию отличается от эталона живого вызова __ref')
+        if (len(marked) == 1 and ref_sha.get('plotly') and marked[0].get('kind') == 'plotly'
+                and (marked[0].get('sha256') or {}).get('plotly') != ref_sha.get('plotly')):
+            # ENV-22: кадр по умолчанию записан из эталона живого FigureWidget — байты обязаны совпасть
             problems.append(f'{tag}: кадр по умолчанию отличается от эталона живого вызова __ref')
         call_bytes = 0
         for f in frames:
@@ -228,9 +242,8 @@ def _verify_interact(out, manifest):
         if call_bytes > limit_call:
             problems.append(f'{tag}: файлы вызова {call_bytes} байт > {limit_call}')
         if e.get('ref'):
-            ref = e['ref']
-            files = _pairs(ref, ref.get('sha256'))
-            for extra in ref.get('more') or []:
+            files = _ref_files(e['ref'])
+            for extra in e['ref'].get('more') or []:
                 files += _pairs(extra, extra.get('sha256'))
             _check_interact_files(out, files, tag + ' ref', problems)
     lesson_bytes = 0
