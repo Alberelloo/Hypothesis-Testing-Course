@@ -561,6 +561,10 @@ ALLOWED_RX = [
     # строкой `^env/` выше.
     r"^tests/test_ENV26\.py$",
     r"^reports/.*ENV-26.*\.md$",
+    r"^reports/.*ENV-27.*\.md$",
+    r"^reports/.*ENV-28.*\.md$",
+    r"^tests/test_ENV27\.py$",
+    r"^tests/test_ENV28\.py$",
     # ENV-25 / ENV-25b (база тестов под перевыполнение ENV-09, остаток таблицы «Не закрыто» ENV-09): поимённые записи
     # поздних правок в тестах, общий помощник tests/later_edits.py, отчёты кодера. Ноутбуки, env/ и figures/ не трогают.
     r"^tests/later_edits\.py$",
