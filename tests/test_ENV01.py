@@ -583,6 +583,8 @@ ALLOWED_RX = [
     r"^tests/test_AI_30\.py$",
     r"^tests/test_AI_31\.py$",
     r"^reports/coder-ENV-25b?\.md$",
+    # ENV-08b (практики в чтении: подсветка самостоятельной работы и скрытое решение): тест задачи.
+    r"^tests/test_ENV08b\.py$",
 ]
 
 

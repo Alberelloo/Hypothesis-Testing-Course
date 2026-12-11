@@ -1113,6 +1113,127 @@ function renderSolutionBlock(el, data, cells, opts) {
   el.appendChild(det);
 }
 
+// ---- ENV-08b: практики — тот же режим чтения, но самостоятельная работа подсвечена, решение скрыто ----
+// Решение заказчика (2026-12-11): у практики визуально подсветить блоки, требующие самостоятельного
+// решения, и скрыть предлагаемое решение целиком — не только код, но и графики и объяснения, чтобы не
+// было подсказок. Логика включается только передачей opts.practice (его передаёт чтение практики по
+// lesson.practice манифеста); лекция и окна ведущего/аудитории его не передают и рисуются как раньше.
+// Роли ячеек — из metadata.practice ноутбука (specs/ENV-08.md §B).
+
+// Целевое решение точки — то, что вырезано из student-версии (ENV-27): роли solution/check/discussion.
+// Тег `solution` — та же роль решения. Решение скрыто целиком, вместе с кодом, выводами и текстом.
+const PRACTICE_SOLUTION_ROLES = ['solution', 'check', 'discussion'];
+
+export function practiceSolutionCell(cell) {
+  return !!cell && (PRACTICE_SOLUTION_ROLES.indexOf(cell.prole) >= 0 || !!cell.solution);
+}
+
+// Самостоятельная работа — ячейки фазы-точки (checkpoints — id фаз kind=checkpoint из манифеста),
+// кроме решения: условие задачи, заготовка с «ВАШ КОД» и открыватель точки.
+function practiceSelfCell(cell, practice) {
+  return !!cell && !practiceSolutionCell(cell) && practice.checkpoints.indexOf(cell.phase) >= 0;
+}
+
+// Скрытый блок решения: подряд идущие ячейки решения — один <details> с контролом «Показать решение»
+// и подписью-предупреждением. Содержимое строится при первом раскрытии: до него в DOM нет ни кода,
+// ни текста решения, ни адресов его картинок — подсказок нет даже в вёрстке. Раскрытие сохраняется
+// через общий reveal (ключ — индекс первой ячейки), поэтому переживает смену темы.
+function renderPracticeSolution(el, data, cells, opts) {
+  const key = String(cells[0]);
+  const det = document.createElement('details');
+  det.className = 'solution practice-solution';
+  det.setAttribute('data-cells', cells.join(','));
+  const sum = document.createElement('summary');
+  const toggle = document.createElement('span');
+  toggle.className = 'solution-toggle';
+  const note = document.createElement('span');
+  note.className = 'solution-note';
+  note.textContent = 'решение скрыто — откройте, когда закончите';
+  sum.appendChild(toggle);
+  sum.appendChild(note);
+  const body = document.createElement('div');
+  body.className = 'solution-body';
+  let built = false;
+  const build = () => {
+    if (built) return;
+    built = true;
+    for (const idx of cells) appendSolutionCell(body, data.cells[idx], opts);
+  };
+  const refresh = () => { toggle.textContent = det.open ? 'Скрыть решение' : 'Показать решение'; };
+  // Клик по summary приходит до переключения details: раскрытие не показывает пустоту.
+  sum.addEventListener('click', build);
+  det.addEventListener('toggle', () => {
+    if (det.open) build(); // открыли не кликом (скрипт, toggle()) — строим здесь
+    refresh();
+    if (opts.onToggle) opts.onToggle(key, det.open);
+  });
+  if (opts.reveal && opts.reveal[key] !== undefined) det.open = !!opts.reveal[key];
+  if (det.open) build(); // было раскрыто раньше (reveal) — строим сразу
+  refresh();
+  if (opts.id) det.id = opts.id;
+  det.appendChild(sum);
+  det.appendChild(body);
+  el.appendChild(det);
+}
+
+// Ячейки без решений подряд: соседние code-ячейки одной группы — блок группы, как в лекции; прочие —
+// по одной. Группа не пересекает границы блока: группа сборки может соединить ячейку задания с ячейкой
+// решения (П5: g2 = заготовка + проверка), тогда в практике она делится по виду ячеек.
+function renderPlainRun(el, data, cells, opts) {
+  let pos = 0;
+  while (pos < cells.length) {
+    const i = cells[pos];
+    const cell = data.cells[i];
+    if (cell.group) {
+      let j = pos;
+      const block = [];
+      while (j < cells.length && data.cells[cells[j]].group === cell.group) { block.push(cells[j]); j += 1; }
+      if (block.length > 1) {
+        renderGroupBlock(el, data, block, Object.assign({}, opts, { id: opts.idFor ? opts.idFor(i) : undefined }));
+        pos = j;
+        continue;
+      }
+    }
+    renderCell(el, cell, Object.assign({}, opts, {
+      stripHeading: i === opts.titleCell,
+      id: opts.idFor ? opts.idFor(i) : undefined,
+    }));
+    pos += 1;
+  }
+}
+
+// Практика: порядок ячеек делится на блоки по виду — решение (скрыто), самостоятельная работа
+// (подсвечена полосой и меткой «Решите сами») и прочее (как в лекции).
+function renderPracticeList(container, data, indices, opts) {
+  const practice = opts.practice;
+  const kindOf = (cell) => (practiceSolutionCell(cell) ? 'solution'
+    : (practiceSelfCell(cell, practice) ? 'self' : 'plain'));
+  let pos = 0;
+  while (pos < indices.length) {
+    const kind = kindOf(data.cells[indices[pos]]);
+    const block = [];
+    let j = pos;
+    while (j < indices.length && kindOf(data.cells[indices[j]]) === kind) { block.push(indices[j]); j += 1; }
+    if (kind === 'solution') {
+      renderPracticeSolution(container, data, block,
+        Object.assign({}, opts, { id: opts.idFor ? opts.idFor(block[0]) : undefined }));
+    } else if (kind === 'self') {
+      const box = document.createElement('section');
+      box.className = 'self-block';
+      box.setAttribute('data-phase', data.cells[block[0]].phase || '');
+      const label = document.createElement('div');
+      label.className = 'self-label';
+      label.textContent = 'Решите сами';
+      box.appendChild(label);
+      renderPlainRun(box, data, block, opts);
+      container.appendChild(box);
+    } else {
+      renderPlainRun(container, data, block, opts);
+    }
+    pos = j;
+  }
+}
+
 // ENV-06 H: явные <details> из markdown — k-й в ячейке i → ключ «i.k».
 function attachDetailsReveal(root, cellIndex, reveal, onToggle) {
   const details = root.querySelectorAll('details');
@@ -1356,6 +1477,12 @@ export function renderCellList(container, data, indices, opts) {
     displayWidget: opts.displayWidget, hasWidgetModel: opts.hasWidgetModel, live: opts.live,
     mediaBase: data.asset_base,
   };
+  // ENV-08b: практика — свои блоки (скрытое решение, подсвеченная самостоятельная работа).
+  if (opts.practice) {
+    renderPracticeList(container, data, indices,
+      Object.assign({}, run, { reveal, onToggle, idFor, titleCell, practice: opts.practice }));
+    return;
+  }
   let pos = 0;
   while (pos < indices.length) {
     const i = indices[pos];

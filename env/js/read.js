@@ -7,8 +7,12 @@
 // запросов: с сервера берутся только манифест, данные занятия и файлы вывода. Интерактив — только
 // предрасчитанные кадры (ENV-21): слайдер подставляет готовые кадры, это запросы к статике бандла. У кого
 // кадров нет — сохранённый вывод и спокойная пометка, что интерактив доступен в ноутбуке.
+//
+// ENV-08b (решение заказчика, 2026-12-11): практика читается тем же режимом, но блоки самостоятельной
+// работы точки подсвечены, а целевое решение скрыто до явного раскрытия: показывает сохранённые данные
+// бандла, до раскрытия в странице нет ни кода, ни графиков, ни объяснений решения.
 
-import { renderCellList, renderMarkdownInline, normalizeTitle } from './render.js';
+import { renderCellList, renderMarkdownInline, normalizeTitle, practiceSolutionCell } from './render.js';
 import { initTheme, subscribe } from './theme.js';
 
 const TOC_KEY = 'lectorium.toc.v1';
@@ -78,6 +82,9 @@ function buildToc(data) {
     const cell = data.cells[i];
     if (cell.role === 'notes' || cell.role === 'skip') continue;
     if (cell.type !== 'markdown') continue;
+    // ENV-08b: заголовки скрытого решения практики не попадают в оглавление — по ним нет ни подсказок,
+    // ни мёртвых якорей.
+    if (practice && practiceSolutionCell(cell)) continue;
     const h = headingOf(cell.source);
     if (!h) continue;
     const depth = Math.min(h.level, 4) - 1;
@@ -124,8 +131,14 @@ function updateActive() {
 
 let data = null;
 let lesson = null;
+let practice = null;
 let h1Title = '';
 let tocBuilt = false;
+
+// ENV-08b: практика читается тем же режимом, что лекция, но блоки самостоятельной работы точки
+// подсвечены, а целевое решение скрыто до явного раскрытия (решение заказчика, 2026-12-11). Практика
+// узнаётся по манифесту: lesson.practice — план размеченной практики (metadata.practice ноутбука);
+// точки — его фазы kind=checkpoint. У лекции practice нет, рендер получает прежний режим.
 
 // ENV-07: заголовок занятия в чтении не дублируется. Титульная ячейка — первая markdown-ячейка,
 // чей ATX-заголовок после нормализации совпадает с заголовком страницы (h1). Сравнение по
@@ -147,6 +160,12 @@ function titleCellIndex(data, h1) {
   return -1;
 }
 
+function practiceOpt(item) {
+  const plan = (item && item.practice && item.practice.plan) || [];
+  const checkpoints = plan.filter((p) => p && p.kind === 'checkpoint').map((p) => p.id);
+  return checkpoints.length ? { checkpoints } : null;
+}
+
 // Опции рендера чтения. ENV-26: панель запуска не передаётся — рендер не ставит кнопок запуска, а пометки
 // интерактива лишь говорят, что живой виджет доступен в ноутбуке (readStatic); слайдер кадров остаётся.
 function renderOpts() {
@@ -156,6 +175,7 @@ function renderOpts() {
     idFor: (i) => 'cell-' + i,
     titleCell: titleCellIndex(data, h1Title),
     readStatic: true,
+    practice, // ENV-08b: null у лекции
   };
 }
 
@@ -165,7 +185,7 @@ function renderAll() {
   if (!container || !data) return;
   const y = window.scrollY;
   container.textContent = '';
-  container.className = 'read with-toc';
+  container.className = 'read with-toc' + (practice ? ' practice' : '');
 
   const h1 = document.createElement('h1');
   h1.textContent = h1Title;
@@ -192,6 +212,7 @@ async function main() {
   const s = slug();
   const manifest = await (await fetch('manifest.json')).json();
   lesson = (manifest.lessons || []).find((l) => l.slug === s);
+  practice = practiceOpt(lesson);
   data = await (await fetch('data/' + s + '.json')).json();
   h1Title = (lesson ? lesson.id + '. ' : '') + (lesson ? lesson.title : slug());
 

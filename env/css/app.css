@@ -248,6 +248,19 @@ details summary {
 }
 details[open] summary { margin-bottom: 0.5em; }
 
+/* ENV-08b: скрытое решение практики — компактный контрол «Показать решение» и подпись-предупреждение.
+   Закрытый блок — пунктирная рамка; после раскрытия подпись уходит, остаётся эталон. */
+.practice-solution:not([open]) { border-style: dashed; }
+.practice-solution .solution-note {
+  margin-left: 0.75em;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.9em;
+}
+.practice-solution[open] .solution-note { display: none; }
+.practice-solution .solution-body > .code,
+.practice-solution .solution-body > .outputs { margin: 0.4em 0; }
+
 /* ---- сворачиваемый блок кода (ENV-05 п.1) ---- */
 .code-block { position: relative; }
 .code-block .code-toggle {
@@ -331,6 +344,26 @@ iframe.html-output {
   line-height: 1.6;
 }
 .read .cell { margin: 1.4em 0; }
+
+/* ENV-08b: практика — блок самостоятельной работы точки: полоса слева и метка «Решите сами» цветом
+   акцента темы (обе темы). Внутри — условие задачи и заготовка с «ВАШ КОД», как обычные ячейки. */
+.self-block {
+  border-left: 3px solid var(--accent);
+  padding-left: 0.9rem;
+  margin: 1.4em 0;
+}
+.self-block > .cell { margin: 0.5em 0; }
+.self-label {
+  display: inline-block;
+  margin: 0.25rem 0 0;
+  padding: 0.1rem 0.65rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.82em;
+  font-weight: 600;
+  line-height: 1.5;
+}
 
 /* ---- ведущий ---- */
 .presenter {
