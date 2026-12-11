@@ -3,7 +3,7 @@
  "lesson": "06. Подбор уровня значимости и размера выборки теста",
  "notebook_sha256": "a257316c4c00b8ce06e5117d92d57aeeda68a3358272f753c82e083bd35d6e73",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "6eb46aff670706fb9d58fe42aa7f2636d634507f45da08f277f58f4f88813064",
+ "tool_sha256": "66ba0c8fc63038f6cfac86da242ca5c7fcea3460cb018dd59ff21f9c525d2cf4",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
@@ -562,5 +562,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "a6e70f90dca28c6ac737ea93d0a0439b7792fd33bf6ca4eb4eb0ae6193fcf736"
+ "cache_key": "5f47bd7d7756062d9c9d2d3dbbeb5f3389b1ca517a0cd2aa66e0d354f0850c84"
 }

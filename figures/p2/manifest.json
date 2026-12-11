@@ -3,7 +3,7 @@
  "lesson": "П2. Тестирование новой страницы чекаута. AB тест на z тесте",
  "notebook_sha256": "381284d2bb88c991fa180c3f0dbe5bc6948f423b1d326844bc2f51aa2f4d83d1",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "6eb46aff670706fb9d58fe42aa7f2636d634507f45da08f277f58f4f88813064",
+ "tool_sha256": "66ba0c8fc63038f6cfac86da242ca5c7fcea3460cb018dd59ff21f9c525d2cf4",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
@@ -29,5 +29,5 @@
   }
  ],
  "interact": [],
- "cache_key": "2ab3711af6079e588605fdd66233d78ec6e5043c1bb697f43a18bf0318646588"
+ "cache_key": "ac58d1ea2a8edf55c8e1e29f9e8ac5b8d0e53e3c5dbb53d8db053fbea7e06a1e"
 }

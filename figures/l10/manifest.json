@@ -3,7 +3,7 @@
  "lesson": "10. Futility-анализ",
  "notebook_sha256": "ed190bfe7f4bea393decde96c322338f08c64c6a319b503f9f5f37cc42a84017",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "6eb46aff670706fb9d58fe42aa7f2636d634507f45da08f277f58f4f88813064",
+ "tool_sha256": "66ba0c8fc63038f6cfac86da242ca5c7fcea3460cb018dd59ff21f9c525d2cf4",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [],
  "interact": [
@@ -691,5 +691,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "3546c488f94ce4ca4ec1e1ff9f818b6c3e0d41cc128d320567e24bb3ac586c48"
+ "cache_key": "2a02f4e8b31c610993afc48c0851252f2c5bb8a95b19d91beafeb8f18904b202"
 }

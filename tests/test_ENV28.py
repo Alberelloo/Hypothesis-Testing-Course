@@ -3,8 +3,9 @@
 I-1. Правила прохода: ролевая тёмная подпись → --text; обёртка маттекста в текстовой группе → --text;
      светлая подложка подписи → --bg-soft без рамки (прозрачность автора на месте). Авторские цвета,
      фигуры данных, обёртки вне текстовых групп и комментарии — побайтно на месте (эталонная строка).
-I-2. Палитра прохода = палитра `restyle.py`; критерий «ролевой тёмный» согласован с
-     `restyle._is_theme_text`, кроме документированного отклонения: авторский #222222 остаётся.
+I-2. Палитра прохода = палитра `restyle.py`; критерий «ролевой тёмный» — тот же, что
+     `restyle._is_theme_text`, без отклонений: допуск узкий (≤ 0.008, один шаг канала на округление),
+     авторские #222222 и #333333 ролевыми не считаются ни в restyle, ни в проходе (ENV-28c).
 I-3. Во всех dark-SVG всех занятий нет ролевых тёмных подписей и светлых подложек (ENV-107).
 I-4. Мутация — вернуть #262626 в подпись dark-SVG — ловится `check_text` и снимается проходом побайтно.
 I-5. Проход по копии занятия с «развернутыми» подписями и подложками возвращает репозиторные dark-SVG
@@ -111,23 +112,32 @@ def test_env28b_rules_and_byte_preserving_fragment(fix):
 
 
 def test_env28b_palette_and_role_agree_with_restyle(fix):
-    """I-2: палитра совпадает с restyle; критерий роли совпадает с restyle._is_theme_text,
-    кроме документированного отклонения (авторский #222222 остаётся тёмным: светлый текст
-    на пастельной схеме л03 не читается — reports/coder-ENV-28b.md, §5)."""
+    """I-2: палитра и критерий роли совпадают с `restyle._is_theme_text` — без отклонений (ENV-28c).
+    Допуск узкий: авторские #222222 (4 шага от #262626) и #333333 — заголовки и подписи на светлых
+    схемах л03 — ролевыми не являются, иначе перевыгон красит их в светлый --text на светлом фоне
+    (reports/coder-ENV-28b.md, §5; coder-ENV-28c.md). Возврат широкого допуска (0.02) ловят
+    граничные цвета: ±1 шаг от ролевого — ролевой, ±2 шага — уже нет."""
     restyle = _load("restyle_dark", ROOT / "figures" / "restyle.py")
     import matplotlib
-    import pytest as _pytest
 
     assert fix.DARK_TEXT == restyle.DARK_TEXT == "#e8eaed"
     assert fix.DARK_PLATE == restyle.DARK_PLATE == "#181c22"
+    assert fix.THEME_TEXT == "#262626"
+    assert restyle._TOL == fix._TOL <= 0.008          # допуск restyle и прохода один и узкий
     # Критерий restyle смотрит на rcParams['text.color']: в образе тестов стиль seaborn не установлен,
     # поэтому подставляем цвет темы, с которым runner и пишет dark-SVG.
+    role = ("#262626", "#000000", "#252525", "#272727", "#010101")            # ролевые (±1 шаг)
+    author = ("#222222", "#333333", "#242424", "#282828", "#1a1a1a", "#030303", "#050505",
+              "#ffffff", "#7f7f7f", "#e8eaed", "#9aa3af", "#c44e52", "#404040")
     with matplotlib.rc_context({"text.color": fix.THEME_TEXT}):
-        for color in ("#262626", "#000000", "#010203", "#ffffff", "#7f7f7f", "#e8eaed", "#9aa3af",
-                      "#c44e52", "#333333", "#1a1a1a", "#404040"):
+        for color in role:
+            assert restyle._is_theme_text(color) and fix.is_role_dark(color), color
+        for color in author:
+            assert not restyle._is_theme_text(color) and not fix.is_role_dark(color), color
+        for color in role + author:
             assert fix.is_role_dark(color) == bool(restyle._is_theme_text(color)), color
-        assert restyle._is_theme_text("#222222")    # допуск 0.02 вокруг #262626 накрывает авторский цвет
-    assert not fix.is_role_dark("#222222")          # …поэтому здесь цвет темы сравнивается точно
+    # авторские цвета л03 — не ролевые и без rcParams цвета темы (допуск 0.02 накрывал #222222)
+    assert not restyle._is_theme_text("#222222") and not restyle._is_theme_text("#333333")
 
 
 @pytest.mark.parametrize("slug", SLUGS)
@@ -145,16 +155,17 @@ def test_env28b_no_role_dark_text_in_dark_svg(fix, slug):
 
 
 def test_env28b_author_colours_stay_in_l03(fix):
-    """Авторские цвета на светлых схемах л03 (#222222 — заголовки и подписи на серых столбцах,
-    #333333 — текст схем) в тёмной теме остаются тёмными: их фон остаётся светлым."""
+    """ENV-28c: после честного перевыгона л03 узким restyle авторские цвета на светлых схемах
+    (#222222 — заголовки и подписи на серых столбцах, #333333 — текст схем) остались тёмными:
+    их число то же, что оставлял пост-проход ENV-28b (29), ролевых тёмных подписей нет."""
     dark = sorted((ROOT / "figures" / "l03").rglob("*-dark.svg"))
     assert len(dark) == 10
-    counts = {"#222222": 0, "#333333": 0}
+    counts = {"#222222": 0, "#333333": 0, "#262626": 0}
     for svg in dark:
         for m in re.finditer(r'<(?:text|tspan)\b[^>]*?fill: (#[0-9a-f]{6})', svg.read_text(encoding="utf-8")):
             if m.group(1) in counts:
                 counts[m.group(1)] += 1
-    assert counts == {"#222222": 19, "#333333": 10}
+    assert counts == {"#222222": 19, "#333333": 10, "#262626": 0}
 
 
 @pytest.mark.parametrize("slug", ["l03", "l08"])
