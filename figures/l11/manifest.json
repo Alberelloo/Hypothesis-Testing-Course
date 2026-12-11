@@ -3,7 +3,7 @@
  "lesson": "11. Switchback тестирование",
  "notebook_sha256": "d53b74b7a5e3aecb26eeb2782c1c5487b5d0c2a4f5ff61f2b55ceb7e49d34411",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "15b7ac840ee0726e9b078802d0133360a624ac4f89056cbd07c236c94099ee93",
+ "tool_sha256": "296b0e963d5de2cf8e77f596c4e7d2cfa3c2e8af6f437f44983b7cad56e84bbb",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
@@ -266,5 +266,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "d55d55109c076f48b5603542b378598acc294e125b2d796ba68a2cdb1beceb25"
+ "cache_key": "44ec251983d83b52ce0b9263644f2db8b63f2719fa755f518cc242e7d51195b6"
 }
