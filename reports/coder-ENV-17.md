@@ -125,11 +125,28 @@
 моих файлов) эти десять тестов дают `10 failed in 135.05s` — та же картина, что и с коммитом (`reports-local/_env17_base_red.txt`);
 набор из задания на чистом `a7d6886` — `2 failed, 98 passed, 4 deselected` (`_env17_baseline_clean.txt`).
 
-### 6.2. Красные только из-за окружения временного клона (в репозитории нет)
+### 6.2. Красные только из-за окружения (не связаны с ENV-17)
 
-`test_B07a::test_inv_4_task1_check_*` (2 шт.) и `test_V5::test_inv_5_test_b07c_green_on_head` — «нет /work/.venv-tests/bin/python»;
-`test_B11::test_inv_6_regression_pytest_on_head` — вложенный прогон превысил таймаут 1500 с под нагрузкой (другие агенты
-параллельно гоняли Docker). Эти тесты `numcheck` не проверяют; повторный прогон в основном репозитории — в разделе 6.3.
+`test_B07a::test_inv_4_task1_check_rejects_lazy_clean_logs`, `test_B07a::test_inv_4_task1_check_accepts_reference_solution` и
+`test_V5::test_inv_5_test_b07c_green_on_head` ждут `/work/.venv-tests/bin/python` — Linux-venv, которого нет ни во временном
+клоне, ни в основном дереве (там Windows-venv: `.venv-tests/Scripts/`); `numcheck` эти тесты не проверяют.
+`test_B11::test_inv_6_regression_pytest_on_head` в клоне превысил таймаут 1500 с под нагрузкой (другие агенты параллельно
+гоняли Docker) — в основном дереве зелёный (6.3).
+
+### 6.3. Контрольные прогоны после коммита (основное дерево, HEAD `024e31f`)
+
+- `pytest tests/test_ENV17.py tests/test_Q11.py -q -m "not slow"` — `62 passed, 1 deselected in 43.90s`
+  (`test_Q11` читает `numcheck` из HEAD, то есть уже новый).
+- Команда задания `pytest tests/test_ENV17.py tests/test_Q11.py tests/test_Q16.py tests/test_Q29.py tests/test_B05.py
+  tests/test_B10d.py -q -m "not slow"` — `2 failed, 148 passed, 4 deselected in 413.67s`; красные — два из п. 6.1
+  (`test_Q16::test_inv_4b_p4_output_changed` и `test_Q16::test_inv_5_consumer_tests_pass` →
+  `test_B04::test_inv_4_p2_outputs_match_parent_outside_new_cells`).
+- Три вложенных регрессионных набора, снятые в клоне: `test_B10d2::test_inv_6_regression_pytest_on_head`,
+  `test_B06c::test_inv_4_b04_p4_checks_pass_on_head`, `test_B11::test_inv_6_regression_pytest_on_head` —
+  `3 passed in 1272.32s`.
+- `tests/test_ENV17.py` + `tests/test_ENV01.py` (белый список с тремя строками ENV-17) — `75 passed in 175.26s`.
+
+Логи: `reports-local/_env17_post_fast.txt`, `_env17_post_lead.txt`, `_env17_post_nested.txt`, `_env17_final_trial.txt`.
 
 ## 7. Файлы
 
@@ -153,3 +170,7 @@
    `test_B10d2::test_inv_6_regression_pytest_on_head`, `test_B11::test_inv_6_regression_pytest_on_head`,
    `test_B06c::test_inv_4_b04_p4_checks_pass_on_head`) под полной нагрузкой машины не укладываются в таймауты —
    прогон 27 файлов занял 52 мин.
+5. В `IMPROVEMENT-BACKLOG.md` идентификатор `ENV-17` используется дважды: карточка этой задачи и инвариант
+   «виджет на слайде пересчитывается при изменении параметра» в блоке слайдов.
+6. Если появится `specs/ENV-17.md`, в белый список `ALLOWED_RX` (`tests/test_ENV01.py`) понадобится строка
+   `^specs/ENV-17\.md$` — по конвенции других ENV-задач; сейчас её нет, потому что файла спеки нет.
