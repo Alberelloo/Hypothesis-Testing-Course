@@ -5,6 +5,7 @@
 """
 import importlib.util
 import json
+import os
 import re
 import shutil
 import socket
@@ -23,6 +24,8 @@ AI = ROOT / "ai-track"
 sys.path.insert(0, str(AI))
 from cases import common  # noqa: E402
 from grader import compare, contracts  # noqa: E402
+
+import later_edits as le  # noqa: E402  (ENV-25b: записи поздних правок)
 
 BASE = "d74dd70"
 P5 = "1. Дизайн и анализ экспериментов/П5. Кластерные AB тесты на практике"
@@ -314,11 +317,55 @@ def test_inv5_end_to_end(tmp_path, monkeypatch, variant_id):
 
 
 # ---------------------------------------------------------------- AI12-INV-6
+# ENV-25b: П5 после базы меняли три задачи, каждая — поимённо: ENV-08a (a59e254) и ENV-08a-fix (f18ec5a) — practice.ipynb
+# (разметка практик и handout, specs/ENV-08 §C.7; содержательные инварианты — test_ENV08), ENV-08a-fix — data/truth.csv
+# (пересчёт в закреплённом окружении), ENV-09e-p5 (9a34318) — practice.ipynb (перевыполнение). Записи «файл -> задачи»
+# (tests/later_edits.py): записанный файл строго равен версии самого позднего коммита названных задач, остальные файлы
+# П5 — базе; задачи вне записи файлы после базы не трогали. Защита записей — test_inv6_p5_later_edits_are_named_and_live.
+P5_NB, P5_TRUTH = f"{P5}/practice.ipynb", f"{P5}/data/truth.csv"
+P5_LATER_EDITS = {P5_NB: ("ENV-08a", "ENV-08a-fix", "ENV-09e"), P5_TRUTH: "ENV-08a-fix"}
+LATER_FROM = os.environ.get("AI12_LATER_FROM", "HEAD")
+
+
 def test_inv6_p5_untouched():
-    p = subprocess.run(["git", "-c", "core.quotepath=off", "diff", "--name-only", BASE, "--", P5 + "/"],
-                       cwd=ROOT, capture_output=True, text=True)
-    assert p.returncode == 0, p.stderr
-    assert p.stdout.strip() == ""
+    files = le.tracked(P5 + "/")
+    assert files == le.tracked(P5 + "/", BASE), "состав файлов П5 изменился"
+    errs = le.untouched_errors(BASE, files, P5_LATER_EDITS, LATER_FROM)
+    assert not errs, "\n".join(errs)
+
+
+def test_inv6_p5_later_edits_are_named_and_live():
+    """ENV-25b (защита записей P5_LATER_EDITS): (1) каждая названная задача меняла свой файл после базы, а задачи вне
+    записи файлы после базы не трогали; (2) слой ENV-09e-p5 меняет ноутбук относительно родителя только
+    outputs/execution_count и строкой SEED (tests/later_edits.layer_violations); (3) запись живая и детекторы: правка
+    truth.csv или ноутбука в памяти — красная и называет файл, со снятым слоем (родитель ENV-08a-fix) INV-6 красная по обоим файлам."""
+    assert le.untouched_errors(BASE, le.tracked(P5 + "/"), P5_LATER_EDITS, LATER_FROM) == []
+    for rel, tasks in P5_LATER_EDITS.items():
+        named = le.named_commits(rel, BASE, tasks, LATER_FROM)
+        subjects = [s.split(":")[0] for _, s in named]
+        for t in le._tasks(tasks):
+            assert any(le.is_task(s, t) for s in subjects), (rel, t, subjects)
+        assert le.foreign_commits(rel, BASE, tasks, LATER_FROM) == [], rel
+        print(f"\n{rel}: {[(h[:7], s) for h, s in named]}")
+    sha = le.named_commits(P5_NB, BASE, "ENV-09e", LATER_FROM)[0][0]
+    before, after = (json.loads(le.rev_text(r, P5_NB)) for r in (f"{sha}^", sha))
+    assert le.layer_violations(before, after) == []
+    assert len(le.moved_outputs(before, after)) >= 3, "запись ENV-09e мертва: outputs не перенесены"
+    files = le.tracked(P5 + "/")
+    truth = le.tree_text(P5_TRUTH)
+    lines = truth.splitlines()
+    key_row = next(i for i, ln in enumerate(lines) if ln.startswith("cluster_p,"))
+    lines[key_row] = lines[key_row][:-1] + "9"
+    e1 = le.untouched_errors(BASE, files, P5_LATER_EDITS, LATER_FROM, {P5_TRUTH: "\n".join(lines)})
+    e2 = le.untouched_errors(BASE, files, P5_LATER_EDITS, LATER_FROM, {P5_NB: le.rev_text(BASE, P5_NB)})
+    assert len(e1) == 1 and e1[0].startswith(f"{P5_TRUTH}: ≠ версии коммита"), e1
+    assert len(e2) == 1 and e2[0].startswith(f"{P5_NB}: ≠ версии коммита"), e2
+    # слой снят (родитель ENV-08a-fix): красна по truth.csv (запись неприменима) и по ноутбуку (≠ ENV-08a; записи
+    # ENV-08a-fix и ENV-09e мертвы — их коммиты не достижимы)
+    parent = le.git("rev-parse", f"{le.named_commits(P5_TRUTH, BASE, 'ENV-08a-fix', LATER_FROM)[0][0]}^").decode().strip()
+    errs = le.untouched_errors(BASE, files, P5_LATER_EDITS, parent)
+    assert len(errs) == 3 and {e.split(":")[0] for e in errs} == {P5_NB, P5_TRUTH}, errs
+    assert sum("мёртвая запись ['ENV-08a-fix', 'ENV-09e']" in e for e in errs) == 1, errs
 
 
 def test_inv6_no_reference_values_in_case_files():

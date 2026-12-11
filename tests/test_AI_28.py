@@ -5,9 +5,11 @@ DL-16), не на данных курса: это тестовая синтет�
 решения — фикстура `ai-track/fixtures/cases/p3-group/` (DL-23). Сеть, агенты и модели не вызываются.
 """
 import ast
+import copy
 import hashlib
 import importlib.util
 import json
+import os
 import re
 import shutil
 import socket
@@ -30,6 +32,8 @@ from _ai_p3_panels import network_blocked  # noqa: E402
 from cases import common  # noqa: E402
 from grader import compare, contracts  # noqa: E402
 from variants.p3 import make_key as K  # noqa: E402
+
+import later_edits as le  # noqa: E402  (ENV-25b: записи поздних правок)
 from variants.p3 import synthetic_rossmann as S  # noqa: E402
 
 BASE = "d74dd70"
@@ -387,9 +391,84 @@ def _git(*args):
     return p.stdout
 
 
+# ENV-25b: П3 перевыполнена блоком ENV-09e-p3 (ad28436, ADR 0036 D7/D8) в закреплённом окружении — practice.ipynb
+# отличается от базы только outputs/execution_count code-ячеек. Запись «файл -> задача» (tests/later_edits.py):
+# ноутбук строго равен версии самого позднего коммита ENV-09e; README.md записи не имеет и строго равен базе.
+# Что коммит слоя вправе менять относительно родителя и живость записи — test_inv5_p3_env09_layer_is_outputs_only_and_live;
+# подмены в памяти — test_inv5_p3_detector_mutations_are_red.
+P3_FILES = (f"{P3}/practice.ipynb", f"{P3}/README.md")
+P3_LATER_EDITS = {f"{P3}/practice.ipynb": "ENV-09e"}
+LATER_FROM = os.environ.get("AI28_LATER_FROM", "HEAD")
+
+
 def test_inv5_p3_untouched():
-    out = _git("diff", "--name-only", BASE, "--", f"{P3}/practice.ipynb", f"{P3}/README.md")
-    assert out.decode("utf-8").strip() == ""
+    errs = le.untouched_errors(BASE, P3_FILES, P3_LATER_EDITS, LATER_FROM)
+    assert not errs, "\n".join(errs)
+
+
+def test_inv5_p3_env09_layer_is_outputs_only_and_live():
+    """ENV-25b (защита записи P3_LATER_EDITS): коммит ENV-09e-p3 меняет П3 относительно своего родителя только
+    outputs/execution_count code-ячеек (SEED в П3 уже был — новая строка SEED, слово в markdown, metadata, состав и
+    порядок ячеек — красные); после базы ноутбук не трогали задачи вне записи; запись живая: outputs реально перенесены,
+    а на родителе коммита слоя INV-5 красная."""
+    nb_rel = P3_FILES[0]
+    named = le.named_commits(nb_rel, BASE, "ENV-09e", LATER_FROM)
+    assert named, "нет коммита ENV-09e, меняющего practice.ipynb П3 позже базы (достижимого из AI28_LATER_FROM)"
+    assert le.foreign_commits(nb_rel, BASE, "ENV-09e", LATER_FROM) == []
+    sha = named[0][0]
+    before, after = (json.loads(le.rev_text(r, nb_rel)) for r in (f"{sha}^", sha))
+    assert le.layer_violations(before, after) == []
+    moved = le.moved_outputs(before, after)
+    print(f"\nENV-09e-p3 {sha[:9]}: outputs перенесены в {len(moved)} code-ячейках из "
+          f"{sum(c.get('cell_type') == 'code' for c in after['cells'])}")
+    assert len(moved) >= 10, f"запись мертва: outputs перенесены лишь в {moved}"
+    code = [c.get("id") for c in after["cells"] if c["cell_type"] == "code"]
+    other, md = code[1], next(c.get("id") for c in after["cells"] if c["cell_type"] == "markdown")
+
+    def run(fn):
+        bad = copy.deepcopy(after)
+        fn(bad)
+        return le.layer_violations(before, bad)
+
+    def add(nb, cid, line):
+        le.by_id(nb, cid)["source"] = le.src(le.by_id(nb, cid)) + line
+
+    cases = [
+        (lambda nb: add(nb, code[0], "\nx = 1\n"), code[0]),
+        (lambda nb: add(nb, other, "\nx = 1\n"), other),
+        (lambda nb: add(nb, md, "\nновое слово\n"), md),
+        (lambda nb: le.by_id(nb, other).setdefault("metadata", {}).__setitem__("env25b", True), other),
+    ]
+    for fn, cid in cases:
+        errs = run(fn)
+        assert len(errs) == 1 and errs[0].startswith(f"{cid}:"), (cid, errs)
+    # строка SEED: в П3 она уже была (ad28436, «SEED = 2027 предсуществующий») — вторая запрещена; не было — одна разрешена
+    has_seed = any(le.SEED_LINE.fullmatch(ln) for c in before["cells"] if c.get("cell_type") == "code"
+                   for ln in le.src(c).splitlines())
+    seed_errs = run(lambda nb: add(nb, code[0], "\nSEED = 2027\n"))
+    assert has_seed and seed_errs == [f"{code[0]}: слой меняет ['source']"], (has_seed, seed_errs)
+    assert run(lambda nb: nb["cells"].pop()) and run(lambda nb: nb.__setitem__("metadata", {}))
+    parent = le.git("rev-parse", f"{sha}^").decode().strip()
+    errs = le.untouched_errors(BASE, P3_FILES, P3_LATER_EDITS, parent)
+    assert [e.split(":")[0] for e in errs] == [nb_rel] and "санкционированной записи нет" in errs[0], errs
+
+
+def test_inv5_p3_detector_mutations_are_red():
+    """ENV-25b (детекторы INV-5): без подмены — норма; слово в source markdown-ячейки ноутбука, правка README.md и
+    подмена ноутбука версией базы — красные и называют ровно этот файл."""
+    assert le.untouched_errors(BASE, P3_FILES, P3_LATER_EDITS, LATER_FROM) == []
+    nb_rel, rd_rel = P3_FILES
+    nb = json.loads(le.tree_text(nb_rel))
+    md = next(c for c in nb["cells"] if c["cell_type"] == "markdown")
+    md["source"] = le.src(md) + "\nновое слово\n"
+    e1 = le.untouched_errors(BASE, P3_FILES, P3_LATER_EDITS, LATER_FROM,
+                              {nb_rel: json.dumps(nb, ensure_ascii=False)})
+    e2 = le.untouched_errors(BASE, P3_FILES, P3_LATER_EDITS, LATER_FROM,
+                              {rd_rel: le.rev_text(BASE, rd_rel) + "\nправка\n"})
+    e3 = le.untouched_errors(BASE, P3_FILES, P3_LATER_EDITS, LATER_FROM, {nb_rel: le.rev_text(BASE, nb_rel)})
+    assert len(e1) == 1 and e1[0].startswith(f"{nb_rel}: ≠ версии коммита"), e1
+    assert e2 == [f"{rd_rel}: изменён относительно базы {BASE}"], e2
+    assert len(e3) == 1 and e3[0].startswith(f"{nb_rel}: ≠ версии коммита"), e3
 
 
 def test_inv5_no_panel_in_repo():

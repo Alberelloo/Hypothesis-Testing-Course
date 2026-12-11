@@ -17,6 +17,7 @@
 """
 import ast
 import copy
+import importlib.metadata
 import json
 import os
 import re
@@ -50,7 +51,9 @@ PIN_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*==[0-9][^\s=;#]*$")
 REQUIRED_NAMES = ("pytest numpy scipy pandas matplotlib seaborn statsmodels scikit-learn networkx pymc arviz "
                   "preliz plotly ipywidgets nbclient nbformat ipykernel xxhash kagglehub").split()
 DIST_MAP = {"sklearn": "scikit-learn", "PIL": "pillow", "yaml": "pyyaml", "dateutil": "python-dateutil",
-            "IPython": "ipython"}
+            "IPython": "ipython",
+            # ENV-25b: модуль `websocket` ставит дистрибутив websocket-client (пин в файле есть — замыкание ENV-02a)
+            "websocket": "websocket-client"}
 # ADR 0028, «Исключения проверки импортов (INV-4 в)»: список пуст.
 EXCLUSIONS: dict = {}
 # A-INV-1: пины, которые ревизия A переписала относительно A_BASE (ADR 0028, ревизия A).
@@ -171,10 +174,26 @@ def ai_track_local_modules():
     return names
 
 
+def repo_local_modules(root=None):  # ENV-25b
+    """Имена отслеживаемых модулей репозитория вне tests/ — файлы `<каталог>/<модуль>.py` верхнего уровня
+    (figures/runner.py -> runner): это код репозитория, а не сторонний дистрибутив."""
+    root = Path(__file__).resolve().parents[1] if root is None else root
+    r = subprocess.run(["git", "ls-files", "-z", "--", "*.py"], cwd=root, stdin=subprocess.DEVNULL,
+                       capture_output=True)
+    assert r.returncode == 0, r.stderr.decode("utf-8", "replace")
+    names = set()
+    for f in r.stdout.decode("utf-8").split("\0"):
+        parts = f.split("/")
+        if len(parts) == 2 and parts[0] != "tests":
+            names.add(parts[1][:-3])
+    return names
+
+
 def local_modules():
     names = {p.stem for p in (ROOT / "tests").glob("*.py")}
     names |= {p.stem for p in COURSE1.rglob("*.py")}
     names |= ai_track_local_modules()
+    names |= repo_local_modules()  # ENV-25b
     return names
 
 
@@ -353,16 +372,94 @@ def test_inv_1_detector_ge_and_editable_fail_in_memory():
 
 # ---------------------------------------------------------------- A-INV-1: файл версий — C2
 
-def c2_errors(text, base_text):
-    """A-INV-1: относительно A_BASE различаются ровно C2_PINS; шапка содержит 2.5.5, Python 3.12, 0028 и не содержит
-    «2.4.6» и «исход B»."""
+# ENV-25b: поимённая запись поздних правок файла версий после ревизии A (A-INV-1). Задача -> добавленные ею строки
+# `имя==версия` относительно предыдущего санкционированного состояния (A_BASE + C2_PINS -> ENV-02a -> ENV-22):
+# ENV-02a (7845979, ADR 0037) — замыкание jupyter_server для локального ядра; ENV-22 (ba55157, ADR 0040) — замыкание
+# anywidget. Ожидание: текущие пины в точности равны последнему санкционированному набору — любое иное изменение файла
+# (лишнее или пропавшее имя, чужой пин) без записи красное. Что вправе менять каждая запись и её живость —
+# test_a_inv_1_req_later_edits_are_named_and_live.
+REQ_LATER_EDITS = {
+    "ENV-02a": {
+        "anyio": "4.16.0", "argon2-cffi": "25.1.0", "argon2-cffi-bindings": "26.2.0", "arrow": "1.4.0",
+        "beautifulsoup4": "4.15.0", "bleach": "6.4.0", "cffi": "2.1.1", "defusedxml": "0.7.1", "fqdn": "1.6.0",
+        "isoduration": "20.11.0", "jinja2": "3.1.6", "jsonpointer": "3.12", "jupyter-events": "0.12.1",
+        "jupyter-server": "2.21.2", "jupyter-server-terminals": "0.5.4", "jupyterlab-pygments": "0.3.0",
+        "lark": "1.3.1", "markupsafe": "3.0.4", "mistune": "3.4.0", "nbconvert": "7.17.2", "pandocfilters": "1.5.1",
+        "prometheus-client": "0.26.0", "pycparser": "3.12", "python-json-logger": "4.2.0",
+        "rfc3339-validator": "0.1.4", "rfc3986-validator": "0.1.1", "rfc3987-syntax": "1.1.0",
+        "send2trash": "2.2.0", "six": "1.17.0", "soupsieve": "4.1.4", "terminado": "0.19.0", "tinycss2": "1.5.1",
+        "uri-template": "1.3.0", "webcolors": "25.10.0", "webencodings": "0.6.1", "websocket-client": "1.9.2",
+    },
+    "ENV-22": {"anywidget": "0.11.0", "psygnal": "0.17.0"},
+}
+REQ_LATER_FROM = os.environ.get("Q05_REQ_FROM", "HEAD")
+
+
+def _req_commit(task, later_from=REQ_LATER_FROM):  # ENV-25b
+    """Последний коммит задачи, достижимый из later_from и меняющий файл версий; None, если нет."""
+    return next((ln.split("\t", 1)[0] for ln in
+                 _git("log", later_from, "--format=%H%x09%s", "--", REQ_REL).splitlines()
+                 if _is_task(ln.split("\t", 1)[1], task)), None)
+
+
+def sanctioned_pins(base_text, later_from=REQ_LATER_FROM):  # ENV-25b
+    """Ожидаемые пины файла: A_BASE + C2_PINS + добавки записей REQ_LATER_EDITS, чей коммит достижим из later_from."""
+    exp = {**pin_map(base_text), **C2_PINS}
+    for task, added in REQ_LATER_EDITS.items():
+        if _req_commit(task, later_from) is not None:
+            exp.update(added)
+    return exp
+
+
+def req_record_errors(base_text, edits=None):  # ENV-25b
+    """Защита записи REQ_LATER_EDITS (пустой список = норма): (1) каждая запись называет задачу, чей коммит меняет файл;
+    (2) до коммита записи файл равен предыдущему санкционированному состоянию (A_BASE + C2_PINS, затем итог предыдущей
+    записи) — между записями файл не трогали; (3) коммит записи меняет файл относительно родителя ровно добавками записи:
+    только новые строки `имя==версия`, существующие строки не тронуты; (4) итог равен sanctioned_pins и файлу в дереве."""
+    edits = REQ_LATER_EDITS if edits is None else edits
+    state = {**pin_map(base_text), **C2_PINS}
+    errs = []
+    for task, added in edits.items():
+        sha = _req_commit(task)
+        if sha is None:
+            errs.append(f"{task}: нет коммита, меняющего {REQ_REL} (достижимого из {REQ_LATER_FROM})")
+            continue
+        before = pin_map(_git("show", f"{sha}^:{REQ_REL}"))
+        after = pin_map(_git("show", f"{sha}:{REQ_REL}"))
+        if before != state:
+            errs.append(f"{task}: до коммита {sha[:7]} файл не равен предыдущему санкционированному состоянию: "
+                        f"различия {sorted(set(before.items()) ^ set(state.items()))[:6]}")
+        kept = {k: v for k, v in after.items() if k in before}
+        if kept != before:
+            errs.append(f"{task}: коммит {sha[:7]} изменил или удалил существующие строки: "
+                        f"{sorted(set(kept.items()) ^ set(before.items()))[:6]}")
+        got = {k: v for k, v in after.items() if k not in before}
+        if got != added:
+            errs.append(f"{task}: коммит {sha[:7]} добавил {got}, в записи {added}")
+        state = after
+    if not errs:
+        final = pin_map(REQ.read_text(encoding="utf-8"))
+        if state != sanctioned_pins(base_text):
+            errs.append("итог записей не равен sanctioned_pins")
+        if final != state:
+            errs.append(f"файл в дереве отличается от последнего санкционированного состояния: "
+                        f"{sorted(set(final.items()) ^ set(state.items()))[:6]}")
+    return errs
+
+
+def c2_errors(text, base_text, expected=None):
+    """A-INV-1: относительно A_BASE различаются ровно C2_PINS, а сверх того — ровно поимённые добавки REQ_LATER_EDITS
+    (ENV-25b; expected — санкционированный итог из sanctioned_pins; без него — только A_BASE + C2_PINS); шапка содержит
+    2.5.5, Python 3.12, 0028 и не содержит «2.4.6» и «исход B»."""
     errs = []
     cur, base = pin_map(text), pin_map(base_text)
-    if set(cur) != set(base):
-        errs.append(f"множество имён отличается от A_BASE: {sorted(set(cur) ^ set(base))}")
-    diff = sorted(k for k in cur if cur.get(k) != base.get(k))
-    if set(diff) != set(C2_PINS):
-        errs.append(f"различаются {diff}, ожидалось {sorted(C2_PINS)}")
+    exp = {**base, **C2_PINS} if expected is None else expected
+    if set(cur) != set(exp):
+        errs.append(f"множество имён отличается от санкционированного: лишние {sorted(set(cur) - set(exp))}, "
+                    f"отсутствуют {sorted(set(exp) - set(cur))}")
+    diff = sorted(k for k in cur if cur.get(k) != exp.get(k))
+    if diff:
+        errs.append(f"пины отличаются от санкционированных: {diff}")
     for k, v in C2_PINS.items():
         if cur.get(k) != v:
             errs.append(f"{k}: {cur.get(k)} ≠ {v}")
@@ -377,26 +474,62 @@ def c2_errors(text, base_text):
 
 
 def test_a_inv_1_requirements_are_c2_against_a_base():
-    """A-INV-1: файл версий = C2 относительно A_BASE (4 пина), шапка ревизии A."""
+    """A-INV-1: файл версий = C2 относительно A_BASE (4 пина), шапка ревизии A. ENV-25b: сверх того — ровно поимённые
+    добавки REQ_LATER_EDITS (ENV-02a, ENV-22); файл равен последнему санкционированному набору."""
     text = REQ.read_text(encoding="utf-8")
     base = _git("show", f"{A_BASE}:{REQ_REL}")
-    errs = c2_errors(text, base)
+    errs = c2_errors(text, base, sanctioned_pins(base))
     cur, b = pin_map(text), pin_map(base)
     print(f"\nA_BASE={A_BASE[:9]}; пины, отличающиеся от A_BASE:")
     for k in sorted(C2_PINS):
         print(f"  {k}: {b.get(k)} -> {cur.get(k)}")
+    print(f"добавки записей: " + ", ".join(f"{t}: {len(a)}" for t, a in REQ_LATER_EDITS.items()))
     assert not errs, "\n".join(errs)
 
 
+def test_a_inv_1_req_later_edits_are_named_and_live():
+    """ENV-25b (защита записи REQ_LATER_EDITS, критерии — docstring req_record_errors). Детекторы: запись с чужим пином,
+    запись задачи, не менявшей файл, и сдвиг таблицы на чужую задачу — красные; запись живая: на родителе ENV-02a файл
+    обязан быть равен A_BASE + C2_PINS, текущий файл с таким ожиданием — красный по добавленным именам."""
+    base = _git("show", f"{A_BASE}:{REQ_REL}")
+    text = REQ.read_text(encoding="utf-8")
+    assert req_record_errors(base) == []
+    bad_pin = copy.deepcopy(REQ_LATER_EDITS)
+    bad_pin["ENV-22"]["psygnal"] = "0.9.9"
+    e1 = req_record_errors(base, bad_pin)
+    assert len(e1) == 1 and e1[0].startswith("ENV-22: коммит") and "psygnal" in e1[0], e1
+    ghost = copy.deepcopy(REQ_LATER_EDITS)
+    ghost["ENV-02a"]["zope-event"] = "5.0"
+    e2 = req_record_errors(base, ghost)
+    assert len(e2) == 1 and e2[0].startswith("ENV-02a: коммит"), e2
+    swapped = {"ENV-22": REQ_LATER_EDITS["ENV-02a"], "ENV-02a": REQ_LATER_EDITS["ENV-22"]}
+    e3 = req_record_errors(base, swapped)
+    assert len(e3) == 4 and [e.split(":")[0] for e in e3] == ["ENV-22", "ENV-22", "ENV-02a", "ENV-02a"], e3
+    exp = sanctioned_pins(base)
+    assert any("лишние ['zope-event']" in e for e in
+               c2_errors(text + "\nzope-event==5.0\n", base, exp))
+    dropped = "\n".join(ln for ln in text.splitlines() if not ln.startswith("anywidget=="))
+    assert any("отсутствуют ['anywidget']" in e for e in c2_errors(dropped, base, exp))
+    assert any("['anywidget']" in e for e in c2_errors(text.replace("anywidget==0.11.0", "anywidget==0.9.9"), base, exp))
+    first = _req_commit(next(iter(REQ_LATER_EDITS)))
+    parent = _git("rev-parse", f"{first}^").strip()
+    only_a = sanctioned_pins(base, parent)
+    assert only_a == {**pin_map(base), **C2_PINS}
+    errs = c2_errors(text, base, only_a)
+    assert any("отсутствуют" in e and "websocket-client" in e for e in errs), errs
+
+
 def test_a_inv_1_detector_numpy_2_4_6_fails_in_memory():
-    """A-INV-1, детектор: в памяти numpy==2.5.5 -> numpy==2.4.6 проверка обязана упасть."""
+    """A-INV-1, детектор: в памяти numpy==2.5.5 -> numpy==2.4.6 проверка обязана упасть и назвать numpy."""
     text = REQ.read_text(encoding="utf-8")
     base = _git("show", f"{A_BASE}:{REQ_REL}")
+    expected = sanctioned_pins(base)
+    assert c2_errors(text, base, expected) == [], "положительный контроль: файл не проходит A-INV-1"
     mutated = text.replace("numpy==2.5.5", "numpy==2.4.6")
     assert mutated != text, "в файле нет numpy==2.5.5"
-    errs = c2_errors(mutated, base)
+    errs = c2_errors(mutated, base, expected)
     print(f"\nошибки детектора: {errs}")
-    assert errs, "детектор не сработал: numpy==2.4.6 прошёл проверку C2"
+    assert errs and any("numpy" in e for e in errs), f"детектор не сработал: numpy==2.4.6 прошёл проверку C2: {errs}"
 
 
 # ---------------------------------------------------------------- slow: чистый venv из файла (A-INV-2, INV-5)
@@ -535,6 +668,27 @@ def test_inv_4_detector_removed_xxhash_fails():
     assert "xxhash==" not in mutated
     missing = missing_distributions(mutated)
     assert "xxhash" in missing, f"детектор не сработал, missing={missing}"
+
+
+def test_inv_4_local_repo_modules_and_dist_map_are_proven():
+    """ENV-25b (диагноз INV-4 (в): `websocket` и `runner` — не пробелы пинов, а ошибки самого теста): (1) локальные
+    модули репозитория — отслеживаемые `<каталог>/<модуль>.py` верхнего уровня (figures/runner.py -> runner: импорт
+    test_ENV09 — код репозитория); (2) каждая запись DIST_MAP подтверждена метаданными установленного окружения
+    (importlib.metadata.packages_distributions): модуль -> дистрибутив; (3) детектор: без строки websocket-client==
+    проверка (в) обязана упасть по websocket."""
+    local = repo_local_modules()
+    assert "runner" in local and (ROOT / "figures" / "runner.py").is_file(), sorted(local)
+    assert local <= local_modules() and "runner" not in missing_distributions(REQ.read_text(encoding="utf-8"))
+    dists = importlib.metadata.packages_distributions()
+    for mod, dist in DIST_MAP.items():
+        assert norm(dist) in {norm(d) for d in dists.get(mod, [])}, (mod, dist, dists.get(mod))
+    assert "websocket" in {m for m in corpus_imports()} and "runner" in set(corpus_imports())
+    text = REQ.read_text(encoding="utf-8")
+    assert norm(DIST_MAP["websocket"]) in pin_map(text)
+    mutated = "\n".join(ln for ln in text.splitlines() if not ln.startswith("websocket-client=="))
+    assert "websocket-client==" not in mutated
+    missing = missing_distributions(mutated)
+    assert missing.get("websocket", (None,))[0] == "websocket-client", missing
 
 
 # ---------------------------------------------------------------- A-INV-3: границы правки П4

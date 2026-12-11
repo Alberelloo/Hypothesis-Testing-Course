@@ -13,6 +13,7 @@
   (тестовые модули не импортируют друг друга).
 """
 import ast
+import copy
 import json
 import math
 import os
@@ -30,6 +31,7 @@ import pytest
 
 from exec_helpers import execute_notebook
 from exec_helpers import NOTEBOOK_BACKEND
+import hours_canon  # noqa: E402  (ENV-25b: список занятий Курса I)
 from scipy import stats
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -769,19 +771,29 @@ def test_inv_5_mkdocs_remove_input_tags(site_build_proc, built_site):
     assert pat.search(text), "в mkdocs.yml нет remove_tag_config/remove_input_tags/hide-input"
 
 
+COURSE_DIR = ROOT / C1  # ENV-25b: корпус — ноутбуки Курса I, как их перебирает site/build_site.py
+
+
+def _course_notebooks():
+    """ENV-25b: ноутбуки корпуса — `*.ipynb` занятий Курса I (по одному на занятие, ровно hours_canon.PAIRS), а не все
+    `*.ipynb` репозитория: сборки и офлайн-бандлы (site_build/, dist/, env/notebooks, временные каталоги pytest) несут
+    копии practice.ipynb с теми же тегами solution и завышали счётчик в 10 раз ((55, 550) в Docker)."""
+    folders = {p.name.split(". ", 1)[0]: p for p in COURSE_DIR.iterdir() if p.is_dir()}
+    nbs = []
+    for k in hours_canon.PAIRS:
+        found = sorted(folders[k].glob("*.ipynb"))
+        assert len(found) == 1, (k, found)
+        nbs += found
+    return nbs
+
+
+def _solution_count(paths):
+    return sum(1 for p in paths for c in json.loads(p.read_text(encoding="utf-8")).get("cells", [])
+               if c.get("cell_type") == "code" and "solution" in c.get("metadata", {}).get("tags", []))
+
+
 def _course_solution_count():
-    total = 0
-    for p in ROOT.rglob("*.ipynb"):
-        parts = p.relative_to(ROOT).parts
-        if parts[0] in ("site_build", "site_out") or any(x.startswith(".") for x in parts[:-1]):
-            continue
-        try:
-            nb = json.loads(p.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        total += sum(1 for c in nb.get("cells", [])
-                     if c.get("cell_type") == "code" and "solution" in c.get("metadata", {}).get("tags", []))
-    return total
+    return _solution_count(_course_notebooks())
 
 
 def test_inv_5_solution_details_count_matches_tags(site_build_proc, built_site):
@@ -791,6 +803,38 @@ def test_inv_5_solution_details_count_matches_tags(site_build_proc, built_site):
     for p in (built_site.out / "docs").rglob("*.ipynb"):
         site_count += p.read_text(encoding="utf-8").count("<summary>Решение")
     assert site_count == _course_solution_count(), (site_count, _course_solution_count())
+
+
+def test_inv_5_solution_count_corpus_is_course_only_and_sees_tags(tmp_path):
+    """ENV-25b (защита уточнения корпуса, детекторы): (1) корпус — ровно 24 ноутбука занятий Курса I, по одному в папке;
+    копия ноутбука вне каталога курса (сборка, офлайн-бандл, временный каталог) в корпус не попадает; (2) детекторы:
+    без тега solution в одной code-ячейке счётчик меньше ровно на 1, с лишним тегом — больше ровно на 1, пустой
+    список путей — 0."""
+    nbs = _course_notebooks()
+    assert len(nbs) == len(hours_canon.PAIRS) == 24
+    assert {p.name for p in nbs} == {"lecture.ipynb", "practice.ipynb"}
+    assert all(p.parent.parent == COURSE_DIR for p in nbs) and len({p.parent for p in nbs}) == 24
+    total = _solution_count(nbs)
+    assert total >= 4 * len(hours_canon.SEMINARS), total
+    copy_nb = tmp_path / "bundle" / "env" / "notebooks" / "p3" / "practice.ipynb"
+    copy_nb.parent.mkdir(parents=True)
+    copy_nb.write_bytes(next(p for p in nbs if p.name == "practice.ipynb").read_bytes())
+    assert _solution_count([copy_nb]) >= 4 and _solution_count(_course_notebooks()) == total, "копия вне курса попала в корпус"
+    src = next(p for p in nbs if p.name == "practice.ipynb")
+    nb = json.loads(src.read_text(encoding="utf-8"))
+    code = [i for i, c in enumerate(nb["cells"]) if c.get("cell_type") == "code"]
+    tagged = [i for i in code if "solution" in nb["cells"][i].get("metadata", {}).get("tags", [])]
+    untagged = [i for i in code if i not in tagged]
+    assert tagged and untagged
+    less, more = copy.deepcopy(nb), copy.deepcopy(nb)
+    less["cells"][tagged[0]]["metadata"]["tags"].remove("solution")
+    more["cells"][untagged[0]]["metadata"].setdefault("tags", []).append("solution")
+    base = _solution_count([src])
+    one = tmp_path / "one.ipynb"
+    for mutated, delta in ((nb, 0), (less, -1), (more, 1)):
+        one.write_text(json.dumps(mutated, ensure_ascii=False), encoding="utf-8")
+        assert _solution_count([one]) == base + delta, delta
+    assert _solution_count([]) == 0
 
 
 # ---------------------------------------------------------------- INV-6 (текст)

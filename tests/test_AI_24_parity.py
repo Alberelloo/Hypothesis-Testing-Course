@@ -8,8 +8,10 @@
 INV-24-1 (критерии 1, 2), INV-24-2 (критерий 3, slow), INV-24-3 (критерии 4, 5).
 Генератор П5 импортируется из файла через `spec_from_file_location`; файл не меняется.
 """
+import csv
 import hashlib
 import importlib.util
+import os
 import subprocess
 import sys
 import time
@@ -25,6 +27,8 @@ from engine.core import build_variant  # noqa: E402
 from engine.packs.ecom import PACK, methods  # noqa: E402
 from engine.params import resolve  # noqa: E402
 from engine.seeds import offset_stream  # noqa: E402
+
+import later_edits as le  # noqa: E402  (ENV-25b: записи поздних правок)
 
 BASE = "d74dd70"
 P5_DATA_REL = "1. Дизайн и анализ экспериментов/П5. Кластерные AB тесты на практике/data"
@@ -240,8 +244,52 @@ def _git(*args):
     return subprocess.run(["git", "-C", str(ROOT), *args], check=True, capture_output=True, text=True).stdout
 
 
+# ENV-25b: после базы данные П5 меняла только ENV-08a-fix (f18ec5a) — truth.csv пересчитан в закреплённом окружении.
+# Запись «файл -> задача» (tests/later_edits.py): truth.csv строго равен версии коммита задачи, остальные файлы data/ —
+# базе; задачи вне записи данные после базы не трогали. Защита записи (в том числе «только cluster_p, в машинной
+# точности») — test_inv_24_3_truth_edit_is_cluster_p_only_and_live.
+TRUTH_REL = P5_DATA_REL + "/truth.csv"
+DATA_EDITS = {TRUTH_REL: "ENV-08a-fix"}
+LATER_FROM = os.environ.get("AI24P_LATER_FROM", "HEAD")
+
+
 def test_inv_24_3_p5_data_untouched():
-    assert _git("diff", "--name-status", f"{BASE}..HEAD", "--", P5_DATA_REL + "/") == ""
+    files = le.tracked(P5_DATA_REL + "/")
+    assert files and files == le.tracked(P5_DATA_REL + "/", BASE), "состав data/ П5 изменился"
+    errs = le.untouched_errors(BASE, files, DATA_EDITS, LATER_FROM)
+    assert not errs, "\n".join(errs)
+
+
+def test_inv_24_3_truth_edit_is_cluster_p_only_and_live():
+    """ENV-25b (защита записи DATA_EDITS): после базы truth.csv меняла только ENV-08a-fix, и её коммит относительно
+    родителя меняет лишь значение cluster_p — в машинной точности (|Δ| ≤ 1e-12·|v|; кластерная SE statsmodels в
+    закреплённом окружении, reports/coder-08a-fix.md). Запись живая: подмена значения в памяти — красная; без записи
+    (родитель коммита ENV-08a-fix) INV-24-3 красная по truth.csv."""
+    named = le.named_commits(TRUTH_REL, BASE, "ENV-08a-fix", LATER_FROM)
+    assert named and le.foreign_commits(TRUTH_REL, BASE, "ENV-08a-fix", LATER_FROM) == [], named
+    sha = named[0][0]
+
+    def kv(text):
+        rows = list(csv.reader(text.splitlines()))
+        assert rows and rows[0] == ["key", "value"], rows[:2]
+        return {r[0]: r[1] for r in rows[1:]}
+
+    vb, va = kv(le.rev_text(f"{sha}^", TRUTH_REL)), kv(le.rev_text(sha, TRUTH_REL))
+    assert list(vb) == list(va), "состав или порядок ключей truth.csv изменён"
+    changed = [k for k in vb if vb[k] != va[k]]
+    assert changed == ["cluster_p"], changed
+    x, y = float(vb["cluster_p"]), float(va["cluster_p"])
+    print(f"\nENV-08a-fix {sha[:9]}: cluster_p {x!r} -> {y!r}, |Δ|/|v| = {abs(y - x) / abs(x):.2e}")
+    assert 0 < abs(y - x) <= 1e-12 * abs(x)
+    files = le.tracked(P5_DATA_REL + "/")
+    assert le.untouched_errors(BASE, files, DATA_EDITS, LATER_FROM) == []
+    text = le.tree_text(TRUTH_REL)
+    assert text.count(va["cluster_p"]) == 1
+    e1 = le.untouched_errors(BASE, files, DATA_EDITS, LATER_FROM, {TRUTH_REL: text.replace(va["cluster_p"], vb["cluster_p"])})
+    assert e1 == [f"{TRUTH_REL}: ≠ версии коммита {sha[:7]} (ENV-08a-fix)"], e1
+    parent = le.git("rev-parse", f"{sha}^").decode().strip()
+    e2 = le.untouched_errors(BASE, files, DATA_EDITS, parent)
+    assert e2 == [f"{TRUTH_REL}: изменён относительно базы {BASE}, санкционированной записи нет"], e2
 
 
 def test_inv_24_3_p5_generator_reproduces_csv(tmp_path):

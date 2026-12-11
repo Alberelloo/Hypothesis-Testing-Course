@@ -137,17 +137,64 @@ def test_inv_4a_p4_text_changed(monkeypatch):
     _consumer_b06c_rejects(monkeypatch, cs)  # потребитель ловит нарушение, не только errors
 
 
-def test_inv_4b_p4_output_changed():
+def _replace_in_streams(cell, old, new):
+    """ENV-25b: замена old -> new в stream-выводах ячейки с сохранением формы хранения `text` (nbformat допускает
+    и одну строку, и список строк; после перевыполнения ENV-09e-p4 (3ea4960) в П4 text — одна строка).
+    Возвращает число выполненных замен."""
+    n = 0
+    for o in cell["outputs"]:
+        if o.get("output_type") != "stream":
+            continue
+        t = o.get("text", "")
+        if isinstance(t, str):
+            n += t.count(old)
+            o["text"] = t.replace(old, new)
+        else:
+            lines = list(t)
+            n += sum(ln.count(old) for ln in lines)
+            o["text"] = [ln.replace(old, new) for ln in lines]
+    return n
+
+
+def _p4_072_with_stream_form(form):
+    """Копия ячеек П4, у cell-072 stream.text приведён к форме 'str' (одна строка) или 'list' (список строк)."""
     cs = copy.deepcopy(_cells("П4"))
     c = _by_id(cs, "cell-072")
-    n = 0
     for o in c["outputs"]:
         if o.get("output_type") == "stream":
-            o["text"] = [t.replace("+0.17", "+0.47") for t in o["text"]]
-            n += 1
-    assert n and "+0.47" in numcheck._output_text(c)
-    errs = ne.errors("П4", cs)
-    assert errs and any("значение в выводе 0.47" in m for m in errs), errs
+            text = o.get("text", "")
+            if form == "str":
+                o["text"] = "".join(text) if isinstance(text, list) else text
+            else:
+                o["text"] = (text if isinstance(text, list) else text.splitlines(keepends=True))
+    return cs
+
+
+def test_inv_4b_p4_output_changed():
+    """INV-4б: подмена числа в выводе (cell-072: «+0.17» -> «+0.47») — красная. ENV-25b: подмена не зависит от формы
+    хранения stream.text (дефект: замена «по списку строк» на text-строке разбивала текст на символы и не меняла вывод)."""
+    for form in ("tree", "str", "list"):
+        cs = _cells("П4") if form == "tree" else _p4_072_with_stream_form(form)
+        cs = copy.deepcopy(cs)
+        c = _by_id(cs, "cell-072")
+        assert "+0.17" in numcheck._output_text(c), form
+        n = _replace_in_streams(c, "+0.17", "+0.47")
+        assert n >= 1, f"{form}: в stream-выводах cell-072 нет «+0.17»"
+        out = numcheck._output_text(c)
+        assert "+0.17" not in out and "+0.47" in out, (form, out[-300:])
+        errs = ne.errors("П4", cs)
+        assert errs and any("значение в выводе 0.47" in m for m in errs), (form, errs)
+
+
+def test_inv_4b_detector_control_and_wrong_mutation():
+    """INV-4б, детекторы: без подмены ошибок нет; подмена, не попавшая в вывод (n = 0), не считается — проверка
+    обязана упасть на утверждении о числе замен, а не пройти случайно."""
+    assert ne.errors("П4", copy.deepcopy(_cells("П4"))) == []
+    for form in ("tree", "str", "list"):
+        cs = copy.deepcopy(_p4_072_with_stream_form(form) if form != "tree" else _cells("П4"))
+        c = _by_id(cs, "cell-072")
+        assert _replace_in_streams(c, "+0.99", "+0.47") == 0, form
+        assert not any("значение в выводе 0.47" in m for m in ne.errors("П4", cs)), form
 
 
 def test_inv_4c_04_lesson_05_changed(monkeypatch):

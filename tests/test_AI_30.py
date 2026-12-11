@@ -32,6 +32,8 @@ from variants.common.nbexec import load_notebook, run_cells, strip_magics  # noq
 from variants.p4 import build as B  # noqa: E402
 from variants.p4.make_key import KNOWN_ERRORS_PATH, TASK_ID, make_key, reference_values, task_fields  # noqa: E402
 
+import later_edits as le  # noqa: E402  (ENV-25b: записи поздних правок)
+
 BUILD = AI / "variants" / "p4" / "build.py"
 CELLS = AI / "variants" / "p4" / "cells.toml"
 FIXTURE = AI / "fixtures" / "variants-p4"
@@ -327,10 +329,34 @@ def test_inv_6_artifacts_not_in_git():
     assert not bad, bad
     assert not [f for f in files if f.startswith("ai-track/fixtures/variants-p4/") and f.endswith(".csv")
                 and not f.endswith("registry.csv")]
-    diff = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", BASE, "--", str(_p4_dir())],
-                          check=True, capture_output=True, text=True).stdout.splitlines()
-    assert not [f for f in diff if f.endswith(("practice.ipynb", "README.md")) or "/data/" in f and
-                f.endswith(".csv")], diff
+    # ENV-25b: practice.ipynb после базы менял только блок ENV-09e-p4 (3ea4960; запись P4_LATER_EDITS в test_AI_31):
+    # README.md и data/*.csv П4 записей не имеют и строго равны базе, состав папки — как в базе.
+    p4 = _p4_dir().relative_to(ROOT).as_posix()
+    assert le.tracked(p4 + "/") == le.tracked(p4 + "/", BASE), "состав файлов П4 изменился"
+    watched = [f for f in le.tracked(p4 + "/") if f.endswith(("practice.ipynb", "README.md"))
+               or "/data/" in f and f.endswith(".csv")]
+    assert watched and f"{p4}/practice.ipynb" in watched, watched
+    errs = le.untouched_errors(BASE, watched, {f"{p4}/practice.ipynb": "ENV-09e"},
+                               os.environ.get("AI31_LATER_FROM", "HEAD"))
+    assert not errs, "\n".join(errs)
+
+
+def test_inv_6_p4_record_detector_is_red():
+    """ENV-25b (детектор INV-6): правка README.md или data/*.csv П4 в памяти — красная и называет файл; без записи
+    (родитель коммита ENV-09e-p4) красная по practice.ipynb. Защита самого слоя — test_AI_31."""
+    p4 = _p4_dir().relative_to(ROOT).as_posix()
+    rels = [f for f in le.tracked(p4 + "/") if f.endswith(("practice.ipynb", "README.md"))
+            or "/data/" in f and f.endswith(".csv")]
+    edits = {f"{p4}/practice.ipynb": "ENV-09e"}
+    assert le.untouched_errors(BASE, rels, edits, "HEAD") == []
+    for rel in (f"{p4}/README.md", *[f for f in rels if f.endswith(".csv")]):
+        errs = le.untouched_errors(BASE, rels, edits, "HEAD", {rel: le.rev_text(BASE, rel) + "\nправка\n"})
+        assert errs == [f"{rel}: изменён относительно базы {BASE}"], (rel, errs)
+    nb_rel = f"{p4}/practice.ipynb"
+    sha = le.named_commits(nb_rel, BASE, "ENV-09e", "HEAD")[0][0]
+    parent = le.git("rev-parse", f"{sha}^").decode().strip()
+    errs = le.untouched_errors(BASE, rels, edits, parent)
+    assert errs == [f"{nb_rel}: изменён относительно базы {BASE}, санкционированной записи нет"], errs
 
 
 def test_inv_6_fixture_readme_and_entropy():

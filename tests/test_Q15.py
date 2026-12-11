@@ -17,6 +17,8 @@ from pathlib import Path
 
 import pytest
 
+import later_edits as le  # noqa: E402  (ENV-25b: записи поздних правок)
+
 ROOT = Path(__file__).resolve().parents[1]
 README = "tests/README.md"
 HEADING = "### Известное поведение: ячейки с interact (Q15)"
@@ -303,5 +305,46 @@ def test_inv_5_q15_commits_touch_only_whitelist_and_code_untouched():
         if is_test_module:
             assert (status, path) == ("A", "tests/test_Q15.py"), f"{h}: tests/*.py с недопустимым статусом: {status} {path}"
     oldest = hashes[0]
-    diff = git("diff", f"{oldest}^", "HEAD", "--", "tests/exec_helpers.py", "tests/conftest.py")
-    assert diff == "", f"exec_helpers.py/conftest.py менялись с {oldest[:7]}^:\n{diff}"
+    errs = later_edit_errors(oldest)
+    assert not errs, f"exec_helpers.py/conftest.py менялись с {oldest[:7]}^:\n" + "\n".join(errs)
+
+
+# ENV-25b: поздняя правка tests/exec_helpers.py после Q15 — блок ENV-09b (80b3e3d: сборка фигур запускает ноутбуки тем же
+# исполнителем). Запись «файл -> задача» (механизм LATER_EDITS, tests/later_edits.py): файл строго равен версии самого
+# позднего коммита задачи, новее <первый коммит Q15>^; файлы без записи (conftest.py) остаются строго равны версии до Q15.
+# Что вправе менять запись и её живость — test_inv_5_q15_later_edit_is_env09b_and_live.
+CODE_FILES = ("tests/exec_helpers.py", "tests/conftest.py")
+LATER_EDITS = {"tests/exec_helpers.py": "ENV-09b"}
+LATER_FROM = os.environ.get("Q15_LATER_FROM", "HEAD")
+
+
+def later_edit_errors(oldest, later_from=LATER_FROM, texts=None, edits=None):
+    """INV-5, часть «код не тронут» (пустой список = норма): каждый файл CODE_FILES без записи строго равен версии
+    `<oldest>^`; файл с записью — версии коммита записи (later_errors). texts — {путь: текст} подмены в памяти
+    (детекторы); edits — подмена записи (детектор «запись вне exec_helpers.py»)."""
+    return le.untouched_errors(f"{oldest}^", CODE_FILES, LATER_EDITS if edits is None else edits, later_from, texts)
+
+
+def test_inv_5_q15_later_edit_is_env09b_and_live():
+    """ENV-25b (защита записи LATER_EDITS): (1) запись называет ENV-09b, чей коммит меняет tests/exec_helpers.py и новее
+    <первый коммит Q15>^, после базы файл трогали только задачи записи; (2) запись живая: без неё (Q15_LATER_FROM —
+    родитель коммита слоя) INV-5 красная по exec_helpers.py; (3) детекторы: правка любого из двух файлов в памяти и
+    запись, санкционирующая conftest.py, — красные и называют файл."""
+    oldest = q15_commits()[0]
+    assert later_edit_errors(oldest) == []                       # положительный контроль
+    rel = "tests/exec_helpers.py"
+    named = le.named_commits(rel, f"{oldest}^", LATER_EDITS[rel], LATER_FROM)
+    assert named and le.is_task(named[0][1], "ENV-09b"), named
+    print(f"\nENV-25b: {rel} после {oldest[:7]}^ меняли: {[(h[:7], s) for h, s in le._log(rel, LATER_FROM)[:4]]}")
+    assert le.foreign_commits(rel, f"{oldest}^", LATER_EDITS[rel], LATER_FROM) == []
+    parent = le.git("rev-parse", f"{named[0][0]}^").decode().strip()
+    errs = later_edit_errors(oldest, later_from=parent)
+    assert len(errs) == 1 and errs[0].startswith(rel) and "санкционированной записи нет" in errs[0], errs
+    for path in CODE_FILES:
+        errs = later_edit_errors(oldest, texts={path: le.tree_text(path) + "\n# мутация ENV-25b\n"})
+        assert len(errs) == 1 and errs[0].startswith(f"{path}:"), (path, errs)
+    # запись, уведёншая санкцию с exec_helpers.py (ложная запись для conftest.py), оставляет правку exec_helpers.py красной
+    errs = later_edit_errors(oldest, edits={"tests/conftest.py": "ENV-09b"})
+    assert errs == [f"tests/exec_helpers.py: изменён относительно базы {oldest}^"], errs
+    errs = later_edit_errors(oldest, edits={rel: "ENV-09a"})
+    assert len(errs) == 1 and errs[0].startswith(rel) and "санкционированной записи нет" in errs[0], errs

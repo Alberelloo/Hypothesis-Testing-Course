@@ -10,6 +10,7 @@
 Исполнение ноутбука — в подпроцессе с `stdin=DEVNULL` и таймаутом 300 с, во временной копии папки П5.
 """
 import ast
+import copy
 import importlib.util
 import json
 import math
@@ -32,6 +33,7 @@ TESTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTS))
 import hours_canon  # noqa: E402
 import numcheck  # noqa: E402
+import later_edits as le  # noqa: E402  (ENV-25b: записи поздних правок)
 
 P5 = ROOT / "1. Дизайн и анализ экспериментов" / "П5. Кластерные AB тесты на практике"
 README = P5 / "README.md"
@@ -120,14 +122,86 @@ def test_inv_1_block_headings_minutes_sum_90():
     assert sum(m for _, m in heads) == 90, heads
 
 
+CHECK_RE = re.compile(r"^#{1,6} Проверьте себя\s*$", re.M)           # заголовок ровно «Проверьте себя»
+ANSWER_RE = re.compile(r"^#{1,6} Ответы к .Проверьте себя.\s*$", re.M)  # «#### Ответы к „Проверьте себя“» (C.7)
+QUESTION_RE = re.compile(r"^\*\*(\d+)\.\s", re.M)
+
+
+def check_errors(cells):
+    """INV-1 «Проверьте себя» (пустой список = норма). ENV-25b: ENV-08a-fix (f18ec5a) по specs/ENV-08.md (ревизия 1,
+    §C.7) разделила блок на две ячейки — cell-041 с вопросами без <details> (ответы утекали в студенческую версию,
+    вердикт reviewer-ENV-08a.md FAIL) и сразу за ней cell-041b (role=discussion) с ответами. Ожидание: ячейка с
+    заголовком ровно одна, вопросы в ней — ряд 1..n, в ней нет <details>; в следующей markdown-ячейке ровно n ответов
+    (≥ 4), её роль — discussion (вырезается у студента)."""
+    errs = []
+    idx = [i for i, c in enumerate(cells) if c["cell_type"] == "markdown" and CHECK_RE.search(_src(c))]
+    if len(idx) != 1:
+        return [f"ячейки с заголовком «Проверьте себя»: {idx}"]
+    i = idx[0]
+    qs = [int(n) for n in QUESTION_RE.findall(_src(cells[i]))]
+    if "<details>" in _src(cells[i]):
+        errs.append(f"{cells[i].get('id')}: в ячейке вопросов есть <details> (C.7: ответы выносятся)")
+    nxt = cells[i + 1] if i + 1 < len(cells) else {}
+    answers = _src(nxt).count("<details>") if nxt.get("cell_type") == "markdown" else 0
+    if not qs or qs != list(range(1, len(qs) + 1)):
+        errs.append(f"вопросы в {cells[i].get('id')} не образуют ряд 1..n: {qs}")
+    if answers != len(qs) or answers < 4:
+        errs.append(f"ответов {answers} в следующей ячейке ({nxt.get('id')}), вопросов {len(qs)}: C.7 — поровну, ≥ 4")
+    if nxt.get("cell_type") != "markdown" or not ANSWER_RE.search(_src(nxt)):
+        errs.append(f"следующая ячейка ({nxt.get('id')}) — не «Ответы к «Проверьте себя»» (C.7)")
+    if nxt.get("metadata", {}).get("practice", {}).get("role") != "discussion":
+        errs.append(f"{nxt.get('id')}: роль не discussion — ответы останутся у студента")
+    return errs
+
+
 def test_inv_1_proverte_sebya_heading_has_4plus_details():
-    """INV-1: заголовок «Проверьте себя» и в его ячейке ≥ 4 <details>."""
-    cells = _cells()
-    idx = [i for i, c in enumerate(cells)
-           if c["cell_type"] == "markdown" and re.search(r"^#+ .*Проверьте себя", _src(c), re.M)]
-    assert len(idx) == 1, idx
-    n = _src(cells[idx[0]]).count("<details>")
-    assert n >= 4, f"<details> в «Проверьте себя»: {n}"
+    """INV-1: заголовок «Проверьте себя» и ≥ 4 <details> с ответами (ENV-25b: в следующей ячейке, §C.7 specs/ENV-08)."""
+    errs = check_errors(_cells())
+    assert not errs, "\n".join(errs)
+
+
+def _rev_cells(rev):
+    return json.loads(le.rev_text(rev, NB.relative_to(ROOT).as_posix()))["cells"]
+
+
+def test_inv_1_answers_split_is_env08a_fix_and_live():
+    """ENV-25b (защита записи о разделе «Проверьте себя»): (1) раздел сделан коммитом задачи ENV-08a-fix; (2) до него
+    блок был одной ячейкой с тем же числом вопросов и ответов; (3) запись живая: на родителе коммита новая проверка
+    красная — <details> в ячейке вопросов; (4) детекторы: потерянный ответ, второй заголовок, роль не discussion и
+    ответы не в следующей ячейке — красные."""
+    rel = NB.relative_to(ROOT).as_posix()
+    split = [(h, s) for h, s in le._log(rel, "HEAD")
+             if le.has_file(f"{h}^", rel) and "cell-041b" not in le.rev_text(f"{h}^", rel)
+             and "cell-041b" in le.rev_text(h, rel)]
+    assert len(split) == 1 and le.is_task(split[0][1], "ENV-08a-fix"), [(h[:7], s) for h, s in split[:3]]
+    sha = split[0][0]
+    before, after = _rev_cells(f"{sha}^"), _rev_cells(sha)
+    old_idx = [i for i, c in enumerate(before) if c["cell_type"] == "markdown" and CHECK_RE.search(_src(c))]
+    assert len(old_idx) == 1, old_idx
+    b = before[old_idx[0]]
+    j = next(k for k, c in enumerate(after) if c.get("id") == b.get("id"))   # индексы сдвинул cell-027b (C.6)
+    print(f"\nENV-08a-fix {sha[:9]}: до — {b.get('id')} с {len(QUESTION_RE.findall(_src(b)))} вопросами и "
+          f"{_src(b).count('<details>')} <details>; после — {check_errors(after)}")
+    assert len(QUESTION_RE.findall(_src(b))) == len(QUESTION_RE.findall(_src(after[j]))) >= 4
+    assert _src(b).count("<details>") == _src(after[j + 1]).count("<details>") >= 4
+    assert not check_errors(after) and le.foreign_commits(rel, f"{sha}^", "ENV-08a-fix", sha) == []
+    old = check_errors(before)
+    assert old and any("<details>" in e for e in old), old
+    cid = next(c.get("id") for c in after if c["cell_type"] == "markdown" and CHECK_RE.search(_src(c)))
+    i = next(k for k, c in enumerate(after) if c.get("id") == cid)
+
+    def run(fn):
+        bad = copy.deepcopy(after)
+        fn(bad)
+        return check_errors(bad)
+
+    assert any("ответов 4" in e for e in run(
+        lambda cs: cs[i + 1].__setitem__("source", _src(cs[i + 1]).replace("<details>", "", 1))))
+    assert run(lambda cs: cs[i + 1]["source"].append("\n### Проверьте себя\n"))[0].startswith("ячейки с заголовком")
+    assert any("роль не discussion" in e for e in run(
+        lambda cs: cs[i + 1]["metadata"]["practice"].__setitem__("role", "task")))
+    assert any("ответов 0" in e for e in run(
+        lambda cs: cs.insert(i + 1, {"cell_type": "markdown", "source": "слово"})))
 
 
 def test_inv_1_rubric_five_criteria_one_key():
