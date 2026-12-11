@@ -5,6 +5,18 @@
 |f(v) - x| <= 0.5*10^-d (граница включена). Арифметика на `Decimal`, без `float`.
 Ячейки-источники называет вызывающий: общий пул «всех выводов ноутбука» не поддерживается намеренно.
 
+Источник подтверждения — только результат ячейки (ENV-80), т.е. текст, который напечатал код читателя
+или который ядро вернуло как значение:
+  * `stream` канала `stdout` — печать кода (`print`); канал не назван — считается `stdout`;
+  * `execute_result` и `display_data` без widget-view — значение (`text/plain`).
+Не результат и не подтверждает:
+  * `stream` канала `stderr` — вид `log`: сообщения библиотек, предупреждения, прогресс-бары. Их курс
+    не вычисляет, часть меняется от прогона к прогону («took 23 seconds», «5.88s/it»);
+  * вывод с `application/vnd.jupyter.widget-view+json` — вид `widget`: его `text/plain` — repr виджета
+    (значения по умолчанию и границы слайдеров), а не значение ячейки.
+Токен, который законно подтверждается только логом или repr виджета, записывается в `NONRESULT_EXCEPTIONS`
+с пояснением; `confirm` применяет запись, только если вызов назвал занятие (`lesson`).
+
 Примеры (A выводит "share 0.5", C — "24.513", D — "75.487", F — "+0.297"):
     confirm("25%", [A], ("id", "pct", "complement100")) -> False
     confirm("24.5%", [C], ("id",))                      -> True
@@ -14,7 +26,8 @@
 
 Разделители тысяч: `1,237` всегда читается как 1237 (в тексте и в выводе); десятичная запятая с ровно
 тремя знаками («1,237» как 1.237) не поддерживается. Ограничения: `error`, `text/html` и картинки не читаются;
-тире «–» в диапазоне не знак (регулярка читает «54» из «37–54» как положительное).
+тире «–» в диапазоне не знак (регулярка читает «54» из «37–54» как положительное). Числа из repr фигур
+(`Figure size 640x480`) и напечатанные библиотекой в `stdout` от печати кода не отличаются и читаются.
 """
 import re
 from decimal import Decimal
@@ -33,26 +46,54 @@ DERIVATIONS = {
     "abs": lambda v: abs(v),
 }
 
+RESULT = "result"  # значение ячейки: stream/stdout, execute_result, display_data без widget-view
+LOG = "log"        # stream/stderr: лог библиотеки, предупреждение, прогресс-бар
+WIDGET = "widget"  # вывод с widget-view: text/plain — repr виджета
+NONRESULT_KINDS = (LOG, WIDGET)
+WIDGET_VIEW_MIME = "application/vnd.jupyter.widget-view+json"
+
+# Явные исключения из правила источника (ENV-80): {(занятие, id ячейки, токен): пояснение}.
+# Токен названной ячейки подтверждается и не-результатом (log/widget); пояснение — не короче 30 символов.
+# Проверка списка (занятие, ячейка, пояснение, запись не устарела) — tests/test_ENV17.py.
+# Сейчас пусто: в корпусе нет токена, который законно подтверждается только логом или repr виджета.
+NONRESULT_EXCEPTIONS = {}
+
 
 def _j(x):
     return "".join(x) if isinstance(x, list) else (x or "")
 
 
-def _output_text(cell):
+def output_kind(output):
+    """Вид вывода: RESULT, LOG, WIDGET или None (не текстовый источник: `error`, прочие типы)."""
+    t = output.get("output_type")
+    if t == "stream":
+        return LOG if output.get("name") == "stderr" else RESULT
+    if t in ("execute_result", "display_data"):
+        return WIDGET if WIDGET_VIEW_MIME in (output.get("data") or {}) else RESULT
+    return None
+
+
+def _output_text(cell, kinds=(RESULT,)):
+    """Текст выводов ячейки видов `kinds`; по умолчанию — только результаты (ENV-80)."""
     parts = []
     for o in cell.get("outputs", []) or []:
-        t = o.get("output_type")
-        if t == "stream":
+        if output_kind(o) not in kinds:
+            continue
+        if o.get("output_type") == "stream":
             parts.append(_j(o.get("text", "")))
-        elif t in ("execute_result", "display_data"):
+        else:
             parts.append(_j((o.get("data") or {}).get("text/plain", "")))
     return "\n".join(parts)
 
 
-def output_numbers(cell):
-    """Числа из stream.text и text/plain code-ячейки, как `Decimal` (U+2212 -> '-').
+def output_numbers(cell, kinds=(RESULT,)):
+    """Числа из выводов ячейки видов `kinds` (по умолчанию — только результаты), как `Decimal` (U+2212 -> '-').
     Число с разделителем тысяч `1,237` / `19,785.5` читается целиком (запятые удаляются)."""
-    return [Decimal(m.group(0).replace("−", "-").replace(",", "")) for m in NUM_RE.finditer(_output_text(cell))]
+    return [Decimal(m.group(0).replace("−", "-").replace(",", "")) for m in NUM_RE.finditer(_output_text(cell, kinds))]
+
+
+def _cell_id(cell):
+    return cell.get("id") or (cell.get("metadata") or {}).get("id")
 
 
 def parse_token(tok):
@@ -87,19 +128,28 @@ def _funcs(derivations):
     return out
 
 
-def confirm(token, cells, derivations=("id",)):
-    """True, если токен подтверждён значением из вывода названных ячеек (допуск по последнему знаку)."""
+def is_exception(lesson, cell, token):
+    """True, если (lesson, id ячейки, token) — запись `NONRESULT_EXCEPTIONS`."""
+    return (lesson, _cell_id(cell), token) in NONRESULT_EXCEPTIONS
+
+
+def confirm(token, cells, derivations=("id",), lesson=None):
+    """True, если токен подтверждён результатом из вывода названных ячеек (допуск по последнему знаку).
+
+    `lesson` — номер занятия; для записи `NONRESULT_EXCEPTIONS` с этим занятием, id ячейки и токеном
+    источником становится и не-результат (log/widget) этой ячейки. Без `lesson` читаются только результаты."""
     _check_cells(cells)
     funcs = _funcs(derivations)
     x, d = parse_token(token)
     tol = Decimal(5) / (Decimal(10) ** (d + 1))
     for c in cells:
-        for v in output_numbers(c):
+        kinds = (RESULT,) + NONRESULT_KINDS if is_exception(lesson, c, token) else (RESULT,)
+        for v in output_numbers(c, kinds):
             if any(abs(f(v) - x) <= tol for f in funcs):
                 return True
     return False
 
 
-def unconfirmed(tokens, cells, derivations=("id",)):
+def unconfirmed(tokens, cells, derivations=("id",), lesson=None):
     """Отсортированные токены без повторов, для которых `confirm` = False."""
-    return sorted({t for t in tokens if not confirm(t, cells, derivations)})
+    return sorted({t for t in tokens if not confirm(t, cells, derivations, lesson)})

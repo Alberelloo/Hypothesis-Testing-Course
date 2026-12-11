@@ -526,6 +526,11 @@ ALLOWED_RX = [
     # и tests/test_ENV07.py покрыты строками выше.
     r"^tests/test_ENV20\.py$",
     r"^reports/.*ENV-20.*\.md$",
+    # ENV-17 (numcheck: подтверждает только результат, не логи и не repr виджетов): сам модуль, тест и отчёты;
+    # tests/README.md покрыт строкой ENV-09d-fix ниже.
+    r"^tests/numcheck\.py$",
+    r"^tests/test_ENV17\.py$",
+    r"^reports/.*ENV-17.*\.md$",
     # ENV-09d-fix: база тестов под ENV-09 — поздняя правка cell-002 (л17) и белые списки.
     r"^tests/test_B07c\.py$",
     r"^tests/test_V5\.py$",
