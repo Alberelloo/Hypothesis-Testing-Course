@@ -460,6 +460,7 @@ ALLOWED_RX = [
     r"^reports/.*ENV-series.*\.md$",
     r"^reports/tester-media-audit\.md$",
     r"^docs/design/README\.md$",
+    r"^docs/design/.*\.(docx|pdf|md)$",
     r"^docs/HANDOFF\.md$",
     r"^dsh/plugins/course-pipeline/cordis\.patch\.yml$",
     r"^figures/",
