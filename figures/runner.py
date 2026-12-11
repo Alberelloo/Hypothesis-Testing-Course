@@ -27,6 +27,11 @@
    одна фигура — `<cell>-light.svg` (без суффикса, как в пилоте л06);
 4. лимит ячейки — конфигурируемый: `--cell-timeout` (не-интерактивные, по умолчанию 300 с),
    `--interact-timeout` (ячейки с `interact(`, по умолчанию 30 с, ADR 0036; отступление от ADR 0027).
+   Индивидуальный лимит ячейки — запись `by_cell` конфига `figures/timeouts.json` (ENV-18, ADR 0036 D9):
+   действует в любом запуске (руками — тоже), перекрывает оба флага для названной ячейки
+   (устойчивый `id`, лимит 300…3600 с, обоснование `reason`, задача `task`); ячейки без записи —
+   как раньше. Запись, чьей ячейки нет в ноутбуке, — отказ до старта ядра. Сам конфиг читает и `build.py`
+   (та же проверка до запуска Docker), файл входит в `tool_sha256`.
 
 Семинары П1…П7 (ENV-09e): ноутбук занятия — `practice.ipynb`, если нет `lecture.ipynb`; слаг `p1`…`p7`.
 Занятие с `kagglehub.dataset_download(` исполняется только офлайн: kagglehub 1.0.3 резолвит версию
@@ -799,6 +804,78 @@ def _load_interact_cfg():
     return cfg
 
 
+# Индивидуальные лимиты ячеек (ENV-18, ADR 0036 D9): `figures/timeouts.json`, формат записи — тот же,
+# что у heavy.json/interact.json (ключ `lesson` + `cell`, обоснование, задача). Значения D9 — константы.
+# Границы записи: не ниже 300 с (иначе запись ужесточала бы лимит занятия мимо ADR) и не выше 3600 с
+# (ячейка дольше часа — повод разбирать её задачей, а не поднимать лимит).
+CELL_TIMEOUT = 300
+INTERACT_TIMEOUT = 30
+CELL_TIMEOUT_MIN = 300
+CELL_TIMEOUT_MAX = 3600
+TIMEOUT_FIELDS = {'lesson', 'cell', 'cell_timeout', 'reason', 'task'}
+
+
+def _load_timeouts():
+    """`figures/timeouts.json` (ENV-18): `{"version": 1, "by_cell": [{"lesson", "cell", "cell_timeout",
+    "reason", "task"}]}`. Файл обязан быть на месте — он входит в ключ кэша (`figures/build.py::TOOL_FILES`)."""
+    p = ROOT / 'figures' / 'timeouts.json'
+    if not p.is_file():
+        raise SystemExit('figures/timeouts.json не найден')
+    try:
+        return json.loads(p.read_text(encoding='utf-8'))
+    except json.JSONDecodeError as e:
+        raise SystemExit(f'figures/timeouts.json: не JSON ({e})') from None
+
+
+def _timeouts_problems(slug, cells, data):
+    """Проблемы `figures/timeouts.json` (ENV-18): схема всего файла + ячейки занятия `slug`.
+    Список строк; пустой — конфиг действителен. `cells` — ячейки ноутбука занятия."""
+    name = 'figures/timeouts.json'
+    if not isinstance(data, dict) or set(data) != {'version', 'by_cell'}:
+        return [f'{name}: ожидались ровно ключи version и by_cell, получено '
+                f'{sorted(data) if isinstance(data, dict) else type(data).__name__}']
+    problems = [] if data['version'] == 1 else [f"{name}: версия {data['version']!r}, ожидается 1"]
+    if not isinstance(data['by_cell'], list):
+        return problems + [f'{name}: by_cell — не список']
+    seen = set()
+    for e in data['by_cell']:
+        if not isinstance(e, dict):
+            problems.append(f'{name}: запись by_cell — не объект')
+            continue
+        where = f'{name} [{e.get("lesson")}/{e.get("cell")}]'
+        if set(e) != TIMEOUT_FIELDS:
+            problems.append(f'{where}: поля {sorted(e)}, ожидаются ровно {sorted(TIMEOUT_FIELDS)}')
+            continue
+        if (e['lesson'], e['cell']) in seen:
+            problems.append(f'{where}: дубль ключа lesson/cell')
+        seen.add((e['lesson'], e['cell']))
+        if not (isinstance(e['lesson'], str) and re.fullmatch(r'l\d{2}|p\d', e['lesson'])):
+            problems.append(f'{where}: lesson {e["lesson"]!r} — не слаг занятия (l01…l17, p1…p7)')
+        if (not isinstance(e['cell'], str) or not e['cell'].strip()) or re.fullmatch(r'c\d+', e['cell']):
+            problems.append(f'{where}: cell {e["cell"]!r} — нужен устойчивый id ячейки (не c<индекс>)')
+        t = e['cell_timeout']
+        if isinstance(t, bool) or not isinstance(t, int) or not CELL_TIMEOUT_MIN <= t <= CELL_TIMEOUT_MAX:
+            problems.append(f'{where}: cell_timeout {t!r} — нужно целое {CELL_TIMEOUT_MIN}…{CELL_TIMEOUT_MAX}')
+        for f in ('reason', 'task'):
+            if not (isinstance(e[f], str) and e[f].strip()):
+                problems.append(f'{where}: {f} пуст — исключение без обоснования/задачи')
+    code_ids = {_cell_id(c) for c in cells if c.get('cell_type') == 'code'}
+    for e in data['by_cell']:
+        if isinstance(e, dict) and e.get('lesson') == slug and e.get('cell') not in code_ids:
+            problems.append(f"{name}: ячейки {e.get('cell')!r} нет среди code-ячеек ноутбука {slug}")
+    return problems
+
+
+def _cell_timeouts(slug, cells, data=None):
+    """`{id ячейки: секунд}` — индивидуальные лимиты ячеек занятия (ENV-18); недействительный конфиг
+    или запись без ячейки в ноутбуке — отказ. Ячейки без записи в словарь не попадают (лимит — флаги D9)."""
+    data = _load_timeouts() if data is None else data
+    problems = _timeouts_problems(slug, cells, data)
+    if problems:
+        raise SystemExit('\n'.join(problems))
+    return {e['cell']: e['cell_timeout'] for e in data['by_cell'] if e['lesson'] == slug}
+
+
 def _ast_interact(source):
     """Кандидаты AST (ENV-21 B.3): [(lineno, name, in_function, is_decorator)] — вызовы с именем
     interact/interact_manual/interactive в любом месте code-ячейки, включая вложенные и декораторы."""
@@ -885,12 +962,17 @@ def _run_cells(raw, cands, setup):
     return cells, orig_of
 
 
-def _timeout_policy(cfg, interact_timeout, cell_timeout):
-    """Лимит ячейки: служебная — frame_budget_s + 60 (ENV-21 E), interact-ячейка — её лимит (ADR 0027)."""
+def _timeout_policy(cfg, interact_timeout, cell_timeout, by_cell=None):
+    """Лимит ячейки: служебная — frame_budget_s + 60 (ENV-21 E), ячейка из `by_cell` — её индивидуальный
+    лимит (ENV-18), interact-ячейка — её лимит (ADR 0027), прочие — cell_timeout (D9)."""
+    by_cell = {str(k): int(v) for k, v in (by_cell or {}).items()}
+
     def _cell_timeout(index, cell):
         cid = _cell_id(cell) or ''
         if cid.startswith('_figures_frames_') or cid == '_figures_flush':
             return int(cfg.get('frame_budget_s', 120)) + 60
+        if cid in by_cell:
+            return by_cell[cid]
         if cell.cell_type == 'code' and 'interact(' in _source(cell):
             return interact_timeout
         return cell_timeout
@@ -1090,9 +1172,9 @@ def main():
     ap.add_argument('--tool-sha', required=True)
     ap.add_argument('--docker-id', required=True)
     ap.add_argument('--out', required=True)
-    ap.add_argument('--cell-timeout', type=int, default=300,
-                    help='лимит не-интерактивной ячейки, с (ADR 0036: отступление от ADR 0027)')
-    ap.add_argument('--interact-timeout', type=int, default=30,
+    ap.add_argument('--cell-timeout', type=int, default=CELL_TIMEOUT,
+                    help='лимит ячейки без записи в figures/timeouts.json, с (ADR 0036: отступление от ADR 0027)')
+    ap.add_argument('--interact-timeout', type=int, default=INTERACT_TIMEOUT,
                     help='лимит interact-ячейки, с (ADR 0036)')
     args = ap.parse_args()
 
@@ -1138,6 +1220,7 @@ def main():
         missing = heavy_cells - {_cell_id(c) for c in raw['cells'] if c.get('cell_type') == 'code'}
         if missing:
             raise SystemExit(f'heavy.json: ячейки не найдены в ноутбуке {lesson.name}: {sorted(missing)}')
+        by_cell = _cell_timeouts(slug, raw['cells'])   # ENV-18: индивидуальные лимиты ячеек занятия
 
         # Кандидаты interact по AST (ENV-21 B.3): индекс ячейки исходного ноутбука → [id, source]
         cfg = _load_interact_cfg()
@@ -1163,7 +1246,9 @@ def main():
                                  'nbformat': raw.get('nbformat', 4),
                                  'nbformat_minor': raw.get('nbformat_minor', 5)})
 
-        _cell_timeout = _timeout_policy(cfg, args.interact_timeout, args.cell_timeout)
+        _cell_timeout = _timeout_policy(cfg, args.interact_timeout, args.cell_timeout, by_cell)
+        sys.stderr.write('TIMEOUTS cell=%d interact=%d by_cell=%s\n'
+                         % (args.cell_timeout, args.interact_timeout, json.dumps(by_cell)))
 
         nb = execute_notebook(
             nb, cwd=str(lesson_copy), backend=None, cell_timeout=_cell_timeout,

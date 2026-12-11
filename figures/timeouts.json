@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "by_cell": [
+    {
+      "lesson": "l10",
+      "cell": "code-heatmap",
+      "cell_timeout": 900,
+      "reason": "Сетка 71×70, 15 000 симуляций на точку: в прогоне runner.py 2026-12-11 05:04 цикл tqdm занял 09:02 (542 с), в прогоне ENV-09d4 — 489 с (243,6 с отдельным замером на свободной машине) — дольше лимита D9 300 с; 900 с < 2×489 с (reports/coder-ENV-09d4.md, reports/coder-ENV-18.md)",
+      "task": "ENV-18"
+    },
+    {
+      "lesson": "l10",
+      "cell": "code-powerloss-heatmap",
+      "cell_timeout": 900,
+      "reason": "Сетка 71×70 × 15 000 симуляций; замер 415 с (цикл tqdm 06:55 в прогоне runner.py 2026-12-11 05:04), таймаут D9 300 с в прогоне 2026-12-11 06:48; лимит 900 = 2,17× (ENV-83, reports/coder-ENV-18.md)",
+      "task": "ENV-18"
+    }
+  ]
+}

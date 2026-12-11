@@ -15,11 +15,17 @@ tests/requirements-tests.txt); он исполняет копию занятия
 Предрасчитанная интерактивность (ENV-21a, specs/ENV-21.md): ключ `interact` манифеста и файлы
 `figures/<slug>/interact/` собираются тем же прогоном; конфиг `figures/interact.json` входит в ключ
 кэша; `--verify` проверяет структуру записей, лимиты (файл, вызов, занятие, курс) и sha256 файлов.
+
+Индивидуальные лимиты ячеек (ENV-18, ADR 0036 D9): конфиг `figures/timeouts.json` (входит в ключ кэша).
+Перед запуском Docker оркестратор проверяет его по ноутбуку занятия (`BuildError`: записи — только
+существующие code-ячейки, лимит 300…3600 с, обоснование, задача) и печатает применённые записи;
+исполнитель сам читает тот же файл и применяет записи к названным ячейкам, остальным — лимиты D9.
 """
 import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -35,11 +41,23 @@ TOOL_FILES = [
     'figures/style/dark.mplstyle',
     'figures/heavy.json',
     'figures/interact.json',
+    'figures/timeouts.json',
     'tests/exec_helpers.py',
 ]
 
 # ADR 0036 D4: один файл (SVG или PNG-карточка) ≤ 3 МБ.
 LIMIT_FILE = 3 * 1024 * 1024
+
+# ENV-18 (ADR 0036 D9): индивидуальный лимит ячейки — запись `by_cell` конфига `figures/timeouts.json`.
+# Границы общие с исполнителем (`runner.py::CELL_TIMEOUT_MIN/MAX`); значения D9 (300 / 30 / 2400 с) не меняются.
+CELL_TIMEOUT_MIN = 300
+CELL_TIMEOUT_MAX = 3600
+TIMEOUT_FIELDS = {'lesson', 'cell', 'cell_timeout', 'reason', 'task'}
+
+
+class BuildError(SystemExit):
+    """Ошибка конфигурации фигур (ENV-18): ведёт себя как `SystemExit` со строкой — сообщение уходит
+    в stderr, код возврата 1, — но ловится тестами по типу."""
 
 # ENV-21 D/E: закрытые множества статуса и причины записи `interact`.
 INTERACT_STATUSES = ('ok', 'static')
@@ -304,6 +322,69 @@ def _heavy_in_notebook(slug, heavy_entries, cells):
                    if e.get('lesson') == slug and e.get('cell') not in code_ids})
 
 
+def _load_timeouts():
+    """`figures/timeouts.json` (ENV-18): `{"version": 1, "by_cell": [{"lesson", "cell", "cell_timeout",
+    "reason", "task"}]}`. Файл обязан быть на месте — он входит в ключ кэша (`TOOL_FILES`)."""
+    p = ROOT / 'figures' / 'timeouts.json'
+    if not p.is_file():
+        raise BuildError('figures/timeouts.json не найден (файл инструмента, входит в ключ кэша)')
+    try:
+        return json.loads(p.read_text(encoding='utf-8'))
+    except json.JSONDecodeError as e:
+        raise BuildError(f'figures/timeouts.json: не JSON ({e})') from None
+
+
+def _timeouts_problems(slug, cells, data):
+    """Проблемы `figures/timeouts.json` (ENV-18): схема всего файла + ячейки занятия `slug`.
+    Список строк; пустой — конфиг действителен. Правила те же, что в `runner.py::_timeouts_problems`
+    (исполнитель проверяет их ещё раз до старта ядра). `cells` — ячейки ноутбука занятия."""
+    name = 'figures/timeouts.json'
+    if not isinstance(data, dict) or set(data) != {'version', 'by_cell'}:
+        return [f'{name}: ожидались ровно ключи version и by_cell, получено '
+                f'{sorted(data) if isinstance(data, dict) else type(data).__name__}']
+    problems = [] if data['version'] == 1 else [f"{name}: версия {data['version']!r}, ожидается 1"]
+    if not isinstance(data['by_cell'], list):
+        return problems + [f'{name}: by_cell — не список']
+    seen = set()
+    for e in data['by_cell']:
+        if not isinstance(e, dict):
+            problems.append(f'{name}: запись by_cell — не объект')
+            continue
+        where = f'{name} [{e.get("lesson")}/{e.get("cell")}]'
+        if set(e) != TIMEOUT_FIELDS:
+            problems.append(f'{where}: поля {sorted(e)}, ожидаются ровно {sorted(TIMEOUT_FIELDS)}')
+            continue
+        if (e['lesson'], e['cell']) in seen:
+            problems.append(f'{where}: дубль ключа lesson/cell')
+        seen.add((e['lesson'], e['cell']))
+        if not (isinstance(e['lesson'], str) and re.fullmatch(r'l\d{2}|p\d', e['lesson'])):
+            problems.append(f'{where}: lesson {e["lesson"]!r} — не слаг занятия (l01…l17, p1…p7)')
+        if (not isinstance(e['cell'], str) or not e['cell'].strip()) or re.fullmatch(r'c\d+', e['cell']):
+            problems.append(f'{where}: cell {e["cell"]!r} — нужен устойчивый id ячейки (не c<индекс>)')
+        t = e['cell_timeout']
+        if isinstance(t, bool) or not isinstance(t, int) or not CELL_TIMEOUT_MIN <= t <= CELL_TIMEOUT_MAX:
+            problems.append(f'{where}: cell_timeout {t!r} — нужно целое {CELL_TIMEOUT_MIN}…{CELL_TIMEOUT_MAX}')
+        for f in ('reason', 'task'):
+            if not (isinstance(e[f], str) and e[f].strip()):
+                problems.append(f'{where}: {f} пуст — исключение без обоснования/задачи')
+    code_ids = {_cell_id(c) for c in cells if c.get('cell_type') == 'code'}
+    for e in data['by_cell']:
+        if isinstance(e, dict) and e.get('lesson') == slug and e.get('cell') not in code_ids:
+            problems.append(f"{name}: ячейки {e.get('cell')!r} нет среди code-ячеек ноутбука {slug}")
+    return problems
+
+
+def _cell_timeouts(slug, cells, data=None):
+    """`{id ячейки: секунд}` — индивидуальные лимиты ячеек занятия (ENV-18). Недействительный конфиг
+    или запись без ячейки в ноутбуке — `BuildError` до запуска Docker. Ячейки без записи в словарь
+    не попадают: их лимиты — значения D9 исполнителя."""
+    data = _load_timeouts() if data is None else data
+    problems = _timeouts_problems(slug, cells, data)
+    if problems:
+        raise BuildError('\n'.join(problems))
+    return {e['cell']: e['cell_timeout'] for e in data['by_cell'] if e['lesson'] == slug}
+
+
 def _verify_lesson(slug, lesson, out):
     """ENV-74/75/76: тяжёлые ячейки — только PNG ≤ 3 МБ, SVG нет; порог D4 для остальных.
 
@@ -318,6 +399,7 @@ def _verify_lesson(slug, lesson, out):
     missing = _heavy_in_notebook(slug, _load_heavy(), cells)
     if missing:
         problems.append(f'heavy.json: ячеек нет в ноутбуке {lesson.name}: {missing}')
+    problems += _timeouts_problems(slug, cells, _load_timeouts())   # ENV-82: профиль лимитов действителен
 
     svg_bytes = 0
     for f in out.glob('*.svg'):
@@ -393,6 +475,9 @@ def main():
         return
 
     out.mkdir(parents=True, exist_ok=True)
+    cells = json.loads(_nb_path(lesson).read_text(encoding='utf-8'))['cells']
+    by_cell = _cell_timeouts(slug, cells)   # ENV-18: проверка конфига до запуска Docker
+    limits = ''.join(f', {cid}={sec} с' for cid, sec in sorted(by_cell.items()))
     mount = str(ROOT).replace('\\', '/')
     cmd = [
         'docker', 'run', '--rm',
@@ -421,7 +506,8 @@ def main():
         '--docker-id', docker_id,
         '--out', f'/work/figures/{slug}',
     ]
-    print(f'{slug}: запуск прогона в Docker (key {key[:12]}…)')
+    print(f'{slug}: запуск прогона в Docker (key {key[:12]}…); индивидуальные лимиты по timeouts.json'
+          f'{limits or ": нет"}')
     r = subprocess.run(cmd, cwd=str(ROOT))
     if r.returncode != 0:
         sys.exit(r.returncode)

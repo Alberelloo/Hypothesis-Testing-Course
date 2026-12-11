@@ -508,6 +508,10 @@ ALLOWED_RX = [
     r"^docs/decisions/0040-.*\.md$",
     r"^tests/test_ENV23\.py$",
     r"^reports/.*ENV-23.*\.md$",
+    # ENV-18 (поячеечный профиль лимитов, ADR 0036 D9): тест и отчёты; figures/ (timeouts.json, build.py,
+    # runner.py, README, артефакты л10) покрыты строкой `^figures/` выше.
+    r"^tests/test_ENV18\.py$",
+    r"^reports/.*ENV-18.*\.md$",
     r"^docs/design/product-architecture\.md$",
     r"^env/practice\.py$",
     r"^tests/test_ENV08\.py$",
