@@ -2,9 +2,9 @@
  "slug": "l05",
  "lesson": "05. Методы ускорения AB тестов",
  "notebook_sha256": "bf7489c3008ee76f42bc5e7129fe61906b40747a565eaae4169a050e7654ea71",
- "requirements_sha256": "9f37d5bc7355f812b5a7c212062c42e47aaefbb54caeb29b9f711bc2489ee6e1",
- "tool_sha256": "845570d870e90543dd9ff871433fd6dd531b207b42f0854e76a59ad0020251af",
- "docker_image_id": "sha256:b1d2e44f7ecb8e5f2425292f98a7eee26642fff6e5a4532d1fda6a97ccb95f81",
+ "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
+ "tool_sha256": "15b7ac840ee0726e9b078802d0133360a624ac4f89056cbd07c236c94099ee93",
+ "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
    "cell": "cc9b9c245a5f",
@@ -311,8 +311,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.47055973499664105,
-   "t_frames": 2.296514786008629,
+   "t_first": 0.17247058400243986,
+   "t_frames": 0.9521514160005609,
    "params": [
     {
      "name": "mde",
@@ -574,8 +574,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.6411965089937439,
-   "t_frames": 3.8031394989957334,
+   "t_first": 0.16930232000595424,
+   "t_frames": 0.9815488809981616,
    "params": [
     {
      "name": "between_gap",
@@ -827,8 +827,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.1840650969970739,
-   "t_frames": 6.929686171992216,
+   "t_first": 0.27826963600819,
+   "t_frames": 1.7318732929998077,
    "params": [
     {
      "name": "n_buckets",
@@ -1068,8 +1068,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.0838697260041954,
-   "t_frames": 7.914243082006578,
+   "t_first": 0.30428841200773604,
+   "t_frames": 1.933459779000259,
    "params": [
     {
      "name": "rho",
@@ -1087,5 +1087,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "22186368ed445a298113b44906ecb78eeace9c716744bc48a2cc0ab31fbee19b"
+ "cache_key": "f56604090673601e284426f3bf886eb4164ed031948179dd8fcbe63f783139c2"
 }
