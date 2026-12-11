@@ -544,7 +544,8 @@ function renderRich(el, data, suppressText, opts) {
     } else {
       const d = document.createElement('div');
       d.className = 'output widget-view widget-stub';
-      d.textContent = 'Виджет доступен при исполнении';
+      // ENV-26: чтение статично — вместо подсказки об исполнении спокойная пометка, где интерактив живой.
+      d.textContent = opts.readStatic ? 'Интерактив доступен в ноутбуке занятия' : 'Виджет доступен при исполнении';
       el.appendChild(d);
     }
   } else if (mime === PLOTLY) {
@@ -574,7 +575,9 @@ function renderRich(el, data, suppressText, opts) {
   } else {
     const note = document.createElement('div');
     note.className = 'output';
-    note.textContent = 'Тип ' + mime + ' без исполнения не отображается';
+    note.textContent = opts.readStatic
+      ? 'Тип ' + mime + ' в чтении не отображается'
+      : 'Тип ' + mime + ' без исполнения не отображается';
     el.appendChild(note);
     if (data['text/plain'] && !suppressText) {
       const pre = document.createElement('pre');
@@ -753,6 +756,8 @@ function renderGroupBlock(el, data, cells, opts) {
 // Помечаем ячейку и подсказываем, как получить виджет: ▶ есть только в окне ведущего (runControls).
 // ENV-21b: у ячейки с записью interact (figures/<slug>/manifest.json) — «предрасчитан при сборке (N значений)»
 // либо «не предрасчитан (причина)»; где есть ▶ — подсказка, что живой расчёт по нему.
+// ENV-26: чтение статично (readStatic) — подсказок о запуске в нём нет: только пометка, что интерактив
+// доступен в ноутбуке. Кнопки запуска остались у ведущего (runControls), подсказка про ведущего — у аудитории.
 function interactiveMark(cell, opts) {
   const pre = precomputedInteract(cell);
   const it = cell && cell.interact;
@@ -760,6 +765,7 @@ function interactiveMark(cell, opts) {
   const mark = document.createElement('div');
   mark.className = 'interactive-mark';
   const run = (opts || {}).runControls ? '; ▶ — живой расчёт' : '';
+  const inNotebook = (opts || {}).readStatic ? ' · интерактив доступен в ноутбуке' : '';
   if (pre) {
     mark.classList.add('precalc-mark');
     mark.textContent = 'Интерактив · предрасчитан при сборке ('
@@ -769,27 +775,32 @@ function interactiveMark(cell, opts) {
   if (it && it.status === 'static') {
     mark.classList.add('precalc-mark');
     const why = STATIC_REASONS[it.reason];
-    mark.textContent = 'Интерактив не предрасчитан (' + it.reason + (why ? '): ' + why : ')') + run;
+    mark.textContent = 'Интерактив не предрасчитан (' + it.reason + (why ? '): ' + why : ')') + run + inNotebook;
     if (it.detail) mark.title = String(it.detail).slice(0, 300);
     return mark;
   }
-  mark.textContent = (opts || {}).runControls
-    ? 'Интерактив · нажмите ▶, чтобы получить виджет'
-    : 'Интерактив · виджет появится, когда ведущий запустит код (▶)';
+  mark.textContent = (opts || {}).readStatic
+    ? 'Интерактив · доступен в ноутбуке занятия'
+    : ((opts || {}).runControls
+      ? 'Интерактив · нажмите ▶, чтобы получить виджет'
+      : 'Интерактив · виджет появится, когда ведущий запустит код (▶)');
   return mark;
 }
 
 // ENV-14: интерактив без сохранённых выводов (в .ipynb нет widget-view и вообще нет выводов) — до
 // запуска карточка с кнопкой запуска вместо пустоты. Кнопка ▶ — только в окне ведущего (ENV-02 §C);
-// аудитории достаточно подсказки, что виджет появится после запуска у ведущего.
+// аудитории достаточно подсказки, что виджет появится после запуска у ведущего. ENV-26: чтение (readStatic)
+// без кнопок и подсказок о запуске — только пометка, что интерактив доступен в ноутбуке.
 function interactiveCard(cell, opts) {
   const card = document.createElement('div');
   card.className = 'output widget-view widget-stub widget-card';
   card.setAttribute('data-cell', String(cell.i));
   const text = document.createElement('span');
-  text.textContent = (opts || {}).runControls
-    ? 'Интерактив: запустить — виджет появится после исполнения ячейки'
-    : 'Интерактив: виджет появится, когда ведущий запустит код (▶)';
+  text.textContent = (opts || {}).readStatic
+    ? 'Интерактив: доступен в ноутбуке занятия'
+    : ((opts || {}).runControls
+      ? 'Интерактив: запустить — виджет появится после исполнения ячейки'
+      : 'Интерактив: виджет появится, когда ведущий запустит код (▶)');
   card.appendChild(text);
   if ((opts || {}).runControls) {
     const btn = document.createElement('button');
@@ -807,7 +818,8 @@ function interactiveCard(cell, opts) {
 
 // ---- ENV-21b: предрасчитанные кадры interact (specs/ENV-21.md F) — среда без ядра ----
 // Кадры сняты при сборке фигур (figures/<slug>/interact/) и лежат в бандле; слайдер только подставляет
-// готовый файл: это GET статики, а не запрос к ядру. Живой расчёт — по ▶, как раньше (ENV-14).
+// готовый файл: это GET статики, а не запрос к ядру. Живой расчёт — по ▶ в окне ведущего, как раньше
+// (ENV-14); чтение статично (ENV-26) и живого расчёта не делает.
 
 // Запись `interact` ячейки с готовыми кадрами: status "ok", сетка и кадры 1:1, ось именована.
 export function precomputedInteract(cell) {
@@ -1189,8 +1201,8 @@ function outputsFor(cell, opts) {
     return cellOut(box, cell.i);
   }
   // ENV-21b: предрасчитанные кадры interact — раньше заглушек ENV-13/14 (и вместо сохранённых выводов
-  // ячейки): кадр по умолчанию + слайдер, файлы — статика бандла, ядро не нужно. После ▶ (runState
-  // done/error выше) показываются живые выводы, как раньше.
+  // ячейки): кадр по умолчанию + слайдер, файлы — статика бандла, ядро не нужно. После ▶ ведущего (runState
+  // done/error выше) показываются живые выводы, как раньше; в чтении (ENV-26) runState не бывает.
   if (precomputedInteract(cell)) return cellOut(precalcBox(cell), cell.i);
   if (isInteractive(cell) && !(cell.outputs && cell.outputs.length)) return cellOut(interactiveCard(cell, opts), cell.i);
   return outputsDiv(cell, Object.assign({}, opts, { cellIndex: cell.i }));
@@ -1339,6 +1351,7 @@ export function renderCellList(container, data, indices, opts) {
     runStates: opts.runStates, liveOutputs: opts.liveOutputs,
     onRun: opts.onRun, onRestart: opts.onRestart,
     runControls: opts.runControls, editable: opts.editable,
+    readStatic: opts.readStatic,
     edits: opts.edits, onEdit: opts.onEdit,
     displayWidget: opts.displayWidget, hasWidgetModel: opts.hasWidgetModel, live: opts.live,
     mediaBase: data.asset_base,

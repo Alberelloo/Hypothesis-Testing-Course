@@ -9,11 +9,11 @@
 <link rel="stylesheet" href="vendor/katex/katex.min.css">
 </head>
 <body>
-<div class="kernel-strip" id="kernel-strip" hidden>
-  <span class="kernel-notice" id="kernel-notice" role="status"></span>
-  <button type="button" class="kernel-btn" id="btn-interrupt" title="Прервать расчёт">■ прервать</button>
-  <button type="button" class="kernel-btn" id="btn-restart" title="Остановить ядро и поднять новое">⟳ перезапустить ядро</button>
-</div>
+<!-- ENV-26 (решение заказчика, 2026-12-11): чтение — чистая статика. Полосы ядра и кнопок запуска нет;
+     клиент ядра и живых виджетов страница не подключает, адрес ядра из бандла не читает. С сервера берутся
+     только манифест, данные занятия и файлы вывода (картинки, кадры интерактива). AMD-загрузчик ниже —
+     статический файл бандла: он нужен лишь затем, чтобы графики plotly грузились тем же путём, что на
+     служебных страницах; бандл живых виджетов им в чтении не подхватывается. -->
 <button type="button" class="theme-toggle" id="btn-theme" aria-label="Тема"></button>
 <button type="button" class="toc-toggle" id="btn-toc" aria-expanded="true">▾ Оглавление</button>
 <aside class="toc-sidebar" id="toc" aria-label="Оглавление"></aside>

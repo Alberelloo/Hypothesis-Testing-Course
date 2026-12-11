@@ -826,7 +826,8 @@ def _import_graph(entry):
 
 def test_env95_slider_replaces_stubs_and_never_touches_kernel():
     """ENV-95 (= ENV-88 бэклога): карточка кадров раньше заглушек; её код и импорт-граф без ядра;
-    запуск — только ▶ и ?autorun=1; смена темы — кадр по умолчанию; слайдер — нативный range."""
+    запуск — только ▶ в окне ведущего (чтение статично с ENV-26); смена темы — кадр по умолчанию; слайдер —
+    нативный range."""
     r = _text("env", "js", "render.js")
     rd = _text("env", "js", "read.js")
     css = _text("env", "css", "app.css")
@@ -854,19 +855,19 @@ def test_env95_slider_replaces_stubs_and_never_touches_kernel():
         assert token in section, token
     # Модуль слайдера не тянет ядро даже транзитивно: render.js импортирует только тему и палитру plotly,
     # в его графе нет kernel.js/widgets.js и ни один модуль графа не упоминает server.json/WebSocket//api/.
-    # (клиент ядра в графе read.html есть — ради ▶ и ?autorun=1 по ENV-98/20; server.json читает только
-    # serverFor() на этом пути, main() его не трогает — проверяет test_env98.)
+    # С ENV-26 (решение заказчика, 2026-12-11) чтение статично: импорт-граф read.js совпадает с графом
+    # слайдера, адрес ядра не читает никто (0 запросов при открытии — ENV-103/104, tests/test_ENV26.py).
     assert sorted(re.findall(r"from '(\./[^']+)'", r)) == ["./plotly-theme.js", "./theme.js"]
     slider_graph = _import_graph("js/render.js")
     assert {"js/render.js", "js/theme.js", "js/plotly-theme.js"} <= slider_graph
     assert not slider_graph & {"js/kernel.js", "js/widgets.js"}
     graph = _import_graph("js/read.js")
-    assert slider_graph | {"js/kernel.js", "js/widgets.js"} <= graph
+    assert slider_graph <= graph and not graph & {"js/kernel.js", "js/widgets.js"}
     for rel in slider_graph:
         src = _text("env", rel)
         for bad in ("WebSocket", "/api/", "server.json", "XMLHttpRequest", "fetch("):
             assert bad not in src or (rel == "js/render.js" and bad == "fetch("), (rel, bad)
-    assert rd.count("fetch('server.json')") == 1 and "fetch('server.json')" in _fn_body(rd, "async function serverFor()")
+    assert "server.json" not in rd
 
     # Нативный range по индексам сетки: min 0, max n-1, step 1; событие `input` — без дебаунса;
     # <output> связан с ползунком; aria-label = «параметр = значение»; прочие параметры — одна строка
@@ -904,11 +905,11 @@ def test_env95_slider_replaces_stubs_and_never_touches_kernel():
                   "'Интерактив не предрасчитан (' + it.reason + (why ? '): ' + why : ')') + run"):
         assert token in mark, token
 
-    # Чтение: ячейки с кадрами никто не запускает — исполнение только по ▶ (догон + нажатая) и ?autorun=1;
-    # смена темы перерисовывает урок (кадр по умолчанию, положение ползунка не хранится).
+    # Чтение: ячейки с кадрами никто не запускает. С ENV-26 в чтении нет запуска вовсе — ни ▶, ни догона,
+    # ни ?autorun=1 (tests/test_ENV26.py); смена темы перерисовывает урок (кадр по умолчанию, положение
+    # ползунка не хранится).
     assert "precalc" not in rd and ".interact" not in rd and "interact_more" not in rd
-    assert re.findall(r"requestRun\((?:[^()]|\([^()]*\))*\)", rd) == [
-        "requestRun(indices, auto)", "requestRun(pending, false)", "requestRun(autoIndices(), true)"]
+    assert "requestRun" not in rd and "runControls" not in rd and "\u25b6" not in rd
     assert "subscribe(() => { const y = window.scrollY; renderAll(); window.scrollTo(0, y); });" in rd
 
     # Слайдер в обеих темах из палитры (без системного серого): дорожка var(--border), заполнение и ползунок

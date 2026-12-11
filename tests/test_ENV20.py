@@ -15,11 +15,12 @@ ENV-97/ENV-98 продолжают ENV-серию (86–92 заняты ENV-13/E
           исполняемый  serve.py в окружении с MPLBACKEND=Agg (образ тестов): ядро возвращает inline-бэкенд,
                          plt.show() присылает image/png по iopub; контроль — jupyter_server с унаследованным
                          Agg картинку не присылает (проверка различает поведение, а не умолчание ipykernel).
-  ENV-98  структурный  чтение — единый интерфейс: ▶ на всех code-ячейках (одиночные, группы, решения),
-                         ядро поднимается при первом ▶ (при открытии страницы ядро не запускается), догон
-                         auto-ячеек до нажатой ячейки, ?kernel=off и ?autorun=1; presenter/audience остаются
-                         в бандле как служебные страницы и ниоткуда не открываются; CSP не тронут; новых
-                         зависимостей нет.
+  ENV-98  структурный  чтение — единый интерфейс; с ENV-26 (решение заказчика, 2026-12-11) чтение статично:
+                         в нём нет кнопок запуска и нет пути к ядру (клиент, адрес, параметры запуска);
+                         presenter/audience остаются в бандле как служебные страницы и ниоткуда не
+                         открываются; CSP не тронут; новых зависимостей нет. Прежняя проверка (▶ на всех
+                         code-ячейках, ядро при первом ▶, догон, ?kernel=off, ?autorun=1) заменена на
+                         противоположную — строже по запрету сети (0 запросов — ENV-104, tests/test_ENV26.py).
 
 Только stdlib + pytest (+ websocket-client для исполняемых); браузер и Node не запускаются.
 """
@@ -301,61 +302,48 @@ def test_env97_control_inherited_agg_backend_makes_show_a_noop(built_site):
 # ---------------------------------------------------------------- ENV-98 (чтение — единый интерфейс)
 
 def test_env98_read_mode_is_the_single_interface(built_site):
-    """▶ на всех code-ячейках, ядро при первом ▶, догон, ?kernel=off, ?autorun=1; CSP и зависимости не тронуты."""
+    """Чтение — единый интерфейс, и с ENV-26 он статичен: в чтении нет ни одной кнопки запуска и нет пути
+    к ядру — ни клиента в импортах, ни адреса в бандле; служебные страницы и CSP не тронуты.
+
+    Это не ослабление. До ENV-26 здесь проверялось ▶ на всех code-ячейках, ядро при первом ▶, догон,
+    ?kernel=off, ?autorun=1. По решению заказчика (2026-12-11) запуск из чтения убран, и проверка заменена
+    на противоположную — строже по сети: прежде чтение «не трогало ядро, пока ничего не запустили», теперь
+    у него нет пути к ядру вообще (0 запросов при открытии — ENV-103/ENV-104, tests/test_ENV26.py).
+    """
     env_dir = built_site.out / "env"
     rjs = _src("env", "js", "read.js")
     html = _src("env", "read.html")
+    body = re.sub(r'<meta\s+http-equiv="Content-Security-Policy"[^>]*>', "", html)  # CSP общий (ENV-101)
 
-    # ▶: панель запуска рендера (runControls) + панели для групп кода и решений, где рендер их не ставит.
-    assert "runControls: true" in rjs and "onRun: runCell" in rjs and "onRestart: restartKernel" in rjs
-    assert "function addRunBars(container) {" in rjs and "renderCellList(container, data, indices, renderOpts());\n  addRunBars(container);" in rjs
-    assert "btn.addEventListener('click', () => runCell(i));" in rjs
+    # Ни кнопок запуска (одиночные ячейки, группы кода, решения — рендер не получает панель запуска), ни
+    # клиента ядра и живых виджетов, ни их адреса; параметров запуска (?kernel=off, ?autorun=1) больше нет.
+    for token in ("runControls", "onRun", "onRestart", "addRunBars", "makeRunBar", "requestRun", "ensureKernel",
+                  "server.json", "kernel", "WebSocket", "\u25b6", "\u25a0", "\u27f3", "autorun",
+                  "исполнено сейчас", "расчёт идёт"):
+        assert token not in rjs, token
+    assert "readStatic: true" in rjs
+    assert sorted(re.findall(r"from '([^']+)'", rjs)) == ["./render.js", "./theme.js"]
+    assert re.findall(r"fetch\(([^)]*)\)", rjs) == ["'manifest.json'", "'data/' + s + '.json'"]
 
-    # Одно ядро, общий исполнитель и очередь kernel.js, живые виджеты widgets.js — без новых зависимостей.
-    assert sorted(re.findall(r"from '([^']+)'", rjs)) == ["./kernel.js", "./render.js", "./theme.js", "./widgets.js"]
-    for token in ("new Kernel(srv)", "new RunQueue(execRead)", "executeWithLimit(kernel, cell.source, CELL_LIMIT_MS)",
-                  "new WidgetRuntime(k, widgetHost)", "const CELL_LIMIT_MS = 300 * 1000"):
-        assert token in rjs, token
+    # Полоса ядра (состояние, ■ прервать, ⟳ перезапустить) убрана; остались оглавление, темы и раскрытия.
+    for token in ("kernel-", "\u25b6", "\u25a0", "\u27f3", "127.0.0.1"):
+        assert token not in body, token
+    for kept in ('id="toc"', 'id="btn-toc"', 'id="btn-theme"', 'src="js/read.js"'):
+        assert kept in html, kept
+    css = _src("env", "css", "app.css")
+    assert ".kernel-strip" not in css and ".kernel-btn" not in css
+    assert "@keyframes lectorium-spin { to { transform: rotate(360deg); } }" in css  # индикация ведущего не тронута
 
-    # Ядро поднимается при первом ▶ (⟳): из main() и из загрузки страницы ядро не трогается.
-    main_body = rjs[rjs.index("async function main() {"):]
-    for token in ("ensureKernel(", "startKernel(", "new Kernel(", "serverFor("):
-        assert token not in main_body, token
-    assert len(re.findall(r"await ensureKernel\(\)", rjs)) == 2  # исполнитель (▶, ?autorun=1) и ⟳
-    assert rjs.count("k.start(slug())") == 1 and "await k.start(slug())" in rjs
-    assert "function kernelOff() { return PARAMS.get('kernel') === 'off'; }" in rjs
-    assert "if (PARAMS.get('autorun') === '1' && !kernelOff()) requestRun(autoIndices(), true);" in rjs
-    assert "requestRun(autoIndices(), true)" not in rjs.replace(
-        "if (PARAMS.get('autorun') === '1' && !kernelOff()) requestRun(autoIndices(), true);", "")
-
-    # Догон: auto-ячейки от начала занятия до слайда нажатой ячейки без живого результата + сама ячейка.
-    # Ошибка — не результат (упавшая, в т.ч. прерванная ■, auto-ячейка перед нажатой исполняется заново).
-    assert "const hasResult = (k) => liveOutputs[k] !== undefined && !(runStates[k] && runStates[k].status === 'error');" in rjs
-    assert "pendingAutoCells(data, hasResult, 0, to)" in rjs
-    assert "pending.sort((a, b) => a - b);" in rjs
-    assert "requestRun(pending, false);" in rjs
-
-    # Уход со страницы останавливает ядро читателя — и то, что ещё поднималось (иначе сирота на сервере).
-    assert "pagehide" in rjs and "if (kernel) kernel.shutdown()" in rjs
-    assert "if (pageHidden) await k.shutdown()" in rjs
-
-    # Полоса ядра над текстом: читатель видит, что идёт догон (сколько ячеек в очереди), и может
-    # остановить расчёт (■) или поднять новое ядро (⟳). До первого ▶ полосы нет — чтение статично.
-    for token in ("function updateStrip() {", "function interruptKernel() {", "strip.hidden = !msg;",
-                  "document.getElementById('btn-interrupt').addEventListener('click', interruptKernel);",
-                  "document.getElementById('btn-restart').addEventListener('click', restartKernel);"):
-        assert token in rjs, token
-    for token in ("id=\"kernel-strip\"", "id=\"kernel-notice\"", "id=\"btn-interrupt\"", "id=\"btn-restart\""):
-        assert token in html, token
-
-    # read.html: AMD-загрузчик виджетов (как presenter.html); CSP тот же, что у служебных страниц.
+    # read.html: AMD-загрузчик остаётся статическим файлом бандла (plotly грузится тем же путём, что на
+    # служебных страницах, ENV-100); CSP тот же, что у служебных страниц.
     assert '<script src="vendor/jupyter/require.js"></script>' in html
     assert _csp(html) == _csp(_src("env", "presenter.html")) == _csp(_src("env", "audience.html"))
     assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html)
 
-    # Служебные страницы остаются в бандле; бандл несёт те же исходники чтения.
+    # Служебные страницы остаются в бандле со своим клиентом ядра; бандл несёт те же исходники чтения.
     for name in ("presenter.html", "audience.html", "js/presenter.js", "js/audience.js", "js/read.js", "read.html"):
         assert (env_dir / name).is_file(), name
+    assert "from './kernel.js'" in _src("env", "js", "presenter.js")
     assert (env_dir / "js" / "read.js").read_text(encoding="utf-8") == rjs
     assert (env_dir / "read.html").read_text(encoding="utf-8") == html
     assert (env_dir / "vendor" / "jupyter" / "require.js").is_file()

@@ -181,7 +181,8 @@ figure.figure-media .figure-media-dark { display: none; }
 }
 
 /* ENV-13: ячейка с виджетом (в выводах widget-view) — до запуска на месте виджета заглушка-плашка;
-   ячейка помечена, в пометке сказано, как получить виджет (▶ — в окне ведущего). */
+   ячейка помечена, в пометке сказано, как получить виджет (▶ — в окне ведущего). ENV-26: чтение статично —
+   там та же пометка лишь говорит, что интерактив доступен в ноутбуке. */
 .cell-interactive { border-left: 3px solid var(--accent); padding-left: 0.75rem; }
 .interactive-mark {
   display: inline-block;
@@ -591,43 +592,9 @@ div.output.widget-card {
 }
 .widget-run { font-size: 0.9em; white-space: nowrap; }
 .kernel-notice { color: var(--muted); font-size: 0.85em; }
-/* ENV-20: чтение — единственный режим. Пока очередь идёт (догон до нажатой ячейки), ▶ остальных
-   ячеек приглушены: очередь одна, нажатие во время исполнения ничего не ставит. */
-.read.kernel-busy .run-button:not(:disabled) { opacity: 0.5; cursor: default; pointer-events: none; }
-/* ENV-20: полоса ядра над текстом — состояние (запуск, расчёт с очередью, готово, плашка) и управление
-   (■ прервать, ⟳ перезапустить). Прилипает к верхнему краю: читатель стоит в середине занятия, а не на
-   заголовке. Лежит над колонкой текста, не над оглавлением; справа оставлено место переключателю темы. */
-.kernel-strip {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.9rem;
-  margin-left: 17rem;
-  padding: 0.4rem 3.8rem 0.4rem 0.9rem;
-  background: var(--bg);
-  border-bottom: 1px solid var(--border);
-  font-size: 0.85em;
-}
-.kernel-strip[hidden] { display: none; }
-body.toc-hidden .kernel-strip { margin-left: 0; }
-.kernel-btn {
-  font-family: var(--font);
-  font-size: inherit;
-  color: var(--text);
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 0.1rem 0.7rem;
-  cursor: pointer;
-}
-.kernel-btn:hover { background: var(--accent-soft); color: var(--accent); }
-.kernel-btn[hidden] { display: none; }
-@media (max-width: 60rem) {
-  .kernel-strip { margin-left: 0; padding-left: 9.5rem; }
-}
+/* ENV-26 (решение заказчика, 2026-12-11): чтение — чистая статика. Прежние правила чтения с запуском
+   (полоса ядра над текстом, кнопки в ней, приглушение кнопок во время очереди) убраны вместе с самой
+   возможностью запускать ячейки: в чтении нет ни кнопок запуска, ни обращений к ядру. */
 .code-edit {
   width: 100%;
   box-sizing: border-box;
