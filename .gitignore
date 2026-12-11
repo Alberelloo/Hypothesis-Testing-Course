@@ -47,3 +47,6 @@ reports-local/
 .pytest-temp/
 .pytest-tmp/
 pytest-of-Ivano/
+
+# временные профили headless-проверок
+/env2[0-9]-*/
