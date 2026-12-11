@@ -676,7 +676,7 @@ L 425.085172 39.079047
 " style="fill: none; stroke: #c44e52; stroke-width: 1.5; stroke-linecap: round"/>
     </g>
     <g id="text_15">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="434.765172" y="43.314047" transform="rotate(-0 434.765172 43.314047)">Нормальное распределение</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="434.765172" y="43.314047" transform="rotate(-0 434.765172 43.314047)">Нормальное распределение</text>
     </g>
    </g>
   </g>

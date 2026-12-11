@@ -387,10 +387,10 @@ Q 529.915529 102.20953 467.288648 135.970051
 " style="fill: none; stroke: #52514e; stroke-linecap: round"/>
    </g>
    <g id="text_16">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="502.99451" y="62.25745" transform="rotate(-0 502.99451 62.25745)">14 и больше: вероятность 19%</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="502.99451" y="62.25745" transform="rotate(-0 502.99451 62.25745)">14 и больше: вероятность 19%</text>
    </g>
    <g id="text_17">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="60.416531" y="17.229938" transform="rotate(-0 60.416531 17.229938)">Найти 14 «экстрасенсов» среди тысячи случайно угадывающих совсем не странно</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="60.416531" y="17.229938" transform="rotate(-0 60.416531 17.229938)">Найти 14 «экстрасенсов» среди тысячи случайно угадывающих совсем не странно</text>
    </g>
    <g id="legend_1">
     <g id="patch_34">
@@ -414,7 +414,7 @@ L 599.140313 39.079047
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #52514e; stroke-width: 1.5"/>
     </g>
     <g id="text_18">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="608.820313" y="43.314047" transform="rotate(-0 608.820313 43.314047)">Ожидаемое число: 10.7</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="608.820313" y="43.314047" transform="rotate(-0 608.820313 43.314047)">Ожидаемое число: 10.7</text>
     </g>
    </g>
   </g>

@@ -684,7 +684,7 @@ L 764.596438 36.7235
 " style="fill: none; stroke: #7f7f7f; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_32">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="772.596438" y="40.2235" transform="rotate(-0 772.596438 40.2235)">Случайно, обычное среднее</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="772.596438" y="40.2235" transform="rotate(-0 772.596438 40.2235)">Случайно, обычное среднее</text>
     </g>
     <g id="line2d_31">
      <path d="M 744.596438 51.401625 
@@ -693,7 +693,7 @@ L 764.596438 51.401625
 " style="fill: none; stroke: #55a868; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_33">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="772.596438" y="54.901625" transform="rotate(-0 772.596438 54.901625)">Страт. сэмплирование, страт. среднее</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="772.596438" y="54.901625" transform="rotate(-0 772.596438 54.901625)">Страт. сэмплирование, страт. среднее</text>
     </g>
     <g id="line2d_32">
      <path d="M 744.596438 66.07975 
@@ -702,7 +702,7 @@ L 764.596438 66.07975
 " style="fill: none; stroke: #4c72b0; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_34">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="772.596438" y="69.57975" transform="rotate(-0 772.596438 69.57975)">Постстратификация</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="772.596438" y="69.57975" transform="rotate(-0 772.596438 69.57975)">Постстратификация</text>
     </g>
    </g>
   </g>

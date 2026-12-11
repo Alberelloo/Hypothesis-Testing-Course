@@ -349,7 +349,7 @@ z
     </g>
    </g>
    <g id="text_15">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="52.717906" y="17.229938" transform="rotate(-0 52.717906 17.229938)">Реальные эффекты у 30% гипотез</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="52.717906" y="17.229938" transform="rotate(-0 52.717906 17.229938)">Реальные эффекты у 30% гипотез</text>
    </g>
    <g id="legend_1">
     <g id="patch_7">
@@ -374,25 +374,25 @@ L 541.970906 124.904086
     </g>
     <g id="text_16">
      <!-- Формула $1 - (1-\alpha)^{m_0}$ -->
-     <g style="fill: #262626" transform="translate(551.650906 129.139086)">
+     <g style="fill: #e8eaed" transform="translate(551.650906 129.139086)">
       <text>
-       <tspan x="0" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">Ф</tspan>
-       <tspan x="10.437683" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">о</tspan>
-       <tspan x="17.855957" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">р</tspan>
-       <tspan x="25.55249" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">м</tspan>
-       <tspan x="34.699524" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">у</tspan>
-       <tspan x="41.875061" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">л</tspan>
-       <tspan x="49.624878" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">а</tspan>
-       <tspan x="57.054993" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626"> </tspan>
-       <tspan x="60.90918" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">1</tspan>
-       <tspan x="70.985718" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">−</tspan>
-       <tspan x="83.507385" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">(</tspan>
-       <tspan x="88.237793" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">1</tspan>
-       <tspan x="98.314331" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">−</tspan>
-       <tspan x="118.828552" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">)</tspan>
-       <tspan x="110.835999" y="-0.703125" style="font-style: oblique; font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">α</tspan>
-       <tspan x="123.673804" y="-5.296875" style="font-style: oblique; font-size: 8.47px; font-family: 'DejaVu Sans'; fill: #262626">m</tspan>
-       <tspan x="131.941656" y="-3.91875" style="font-size: 5.929px; font-family: 'DejaVu Sans'; fill: #262626">0</tspan>
+       <tspan x="0" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">Ф</tspan>
+       <tspan x="10.437683" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">о</tspan>
+       <tspan x="17.855957" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">р</tspan>
+       <tspan x="25.55249" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">м</tspan>
+       <tspan x="34.699524" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">у</tspan>
+       <tspan x="41.875061" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">л</tspan>
+       <tspan x="49.624878" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">а</tspan>
+       <tspan x="57.054993" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed"> </tspan>
+       <tspan x="60.90918" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">1</tspan>
+       <tspan x="70.985718" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">−</tspan>
+       <tspan x="83.507385" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">(</tspan>
+       <tspan x="88.237793" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">1</tspan>
+       <tspan x="98.314331" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">−</tspan>
+       <tspan x="118.828552" y="-0.703125" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">)</tspan>
+       <tspan x="110.835999" y="-0.703125" style="font-style: oblique; font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">α</tspan>
+       <tspan x="123.673804" y="-5.296875" style="font-style: oblique; font-size: 8.47px; font-family: 'DejaVu Sans'; fill: #e8eaed">m</tspan>
+       <tspan x="131.941656" y="-3.91875" style="font-size: 5.929px; font-family: 'DejaVu Sans'; fill: #e8eaed">0</tspan>
       </text>
      </g>
     </g>
@@ -404,18 +404,18 @@ L 541.970906 142.689195
     </g>
     <g id="text_17">
      <!-- Граница $m\alpha$ -->
-     <g style="fill: #262626" transform="translate(551.650906 146.924195)">
+     <g style="fill: #e8eaed" transform="translate(551.650906 146.924195)">
       <text>
-       <tspan x="0" y="-0.25" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">Г</tspan>
-       <tspan x="7.394592" y="-0.25" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">р</tspan>
-       <tspan x="15.091125" y="-0.25" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">а</tspan>
-       <tspan x="22.52124" y="-0.25" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">н</tspan>
-       <tspan x="30.448669" y="-0.25" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">и</tspan>
-       <tspan x="38.328735" y="-0.25" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">ц</tspan>
-       <tspan x="46.581787" y="-0.25" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">а</tspan>
-       <tspan x="54.011902" y="-0.25" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626"> </tspan>
-       <tspan x="57.866089" y="-0.25" style="font-style: oblique; font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">m</tspan>
-       <tspan x="69.677307" y="-0.25" style="font-style: oblique; font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #262626">α</tspan>
+       <tspan x="0" y="-0.25" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">Г</tspan>
+       <tspan x="7.394592" y="-0.25" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">р</tspan>
+       <tspan x="15.091125" y="-0.25" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">а</tspan>
+       <tspan x="22.52124" y="-0.25" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">н</tspan>
+       <tspan x="30.448669" y="-0.25" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">и</tspan>
+       <tspan x="38.328735" y="-0.25" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">ц</tspan>
+       <tspan x="46.581787" y="-0.25" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">а</tspan>
+       <tspan x="54.011902" y="-0.25" style="font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed"> </tspan>
+       <tspan x="57.866089" y="-0.25" style="font-style: oblique; font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">m</tspan>
+       <tspan x="69.677307" y="-0.25" style="font-style: oblique; font-size: 12.1px; font-family: 'DejaVu Sans'; fill: #e8eaed">α</tspan>
       </text>
      </g>
     </g>
@@ -425,7 +425,7 @@ L 541.970906 142.689195
      </g>
     </g>
     <g id="text_18">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="551.650906" y="164.709305" transform="rotate(-0 551.650906 164.709305)">FWER, симуляция</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="551.650906" y="164.709305" transform="rotate(-0 551.650906 164.709305)">FWER, симуляция</text>
     </g>
     <g id="PathCollection_4">
      <g>
@@ -433,7 +433,7 @@ L 541.970906 142.689195
      </g>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="551.650906" y="182.469836" transform="rotate(-0 551.650906 182.469836)">FDR, симуляция</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="551.650906" y="182.469836" transform="rotate(-0 551.650906 182.469836)">FDR, симуляция</text>
     </g>
     <g id="line2d_18">
      <path d="M 517.770906 195.995367 
@@ -442,7 +442,7 @@ L 541.970906 195.995367
 " style="fill: none; stroke-dasharray: 4.44,1.92; stroke-dashoffset: 0; stroke: #52514e; stroke-width: 1.2"/>
     </g>
     <g id="text_20">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="551.650906" y="200.230367" transform="rotate(-0 551.650906 200.230367)">α = 0.03</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="551.650906" y="200.230367" transform="rotate(-0 551.650906 200.230367)">α = 0.03</text>
     </g>
    </g>
   </g>

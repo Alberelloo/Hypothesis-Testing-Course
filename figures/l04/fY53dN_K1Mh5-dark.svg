@@ -354,7 +354,7 @@ L 495.63425 22.318125
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_15">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="71.96825" y="16.318125" transform="rotate(-0 71.96825 16.318125)">При верной H0 p-value равномерны: 5% попадают левее 0.05</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="71.96825" y="16.318125" transform="rotate(-0 71.96825 16.318125)">При верной H0 p-value равномерны: 5% попадают левее 0.05</text>
    </g>
    <g id="legend_1">
     <g id="patch_27">
@@ -378,7 +378,7 @@ L 288.051187 244.664703
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #52514e; stroke-width: 1.5"/>
     </g>
     <g id="text_16">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="297.731187" y="248.899703" transform="rotate(-0 297.731187 248.899703)">Равномерное распределение</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="297.731187" y="248.899703" transform="rotate(-0 297.731187 248.899703)">Равномерное распределение</text>
     </g>
    </g>
   </g>
@@ -601,10 +601,10 @@ L 986.74625 22.318125
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_31">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: end; fill: #262626" x="974.03627" y="46.316925" transform="rotate(-0 974.03627 46.316925)">Синий столбец, ни одной ошибки: 7.6%</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: end; fill: #e8eaed" x="974.03627" y="46.316925" transform="rotate(-0 974.03627 46.316925)">Синий столбец, ни одной ошибки: 7.6%</text>
    </g>
    <g id="text_32">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="563.08025" y="16.318125" transform="rotate(-0 563.08025 16.318125)">Чистый запуск из 50 тестов почти не встречается</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="563.08025" y="16.318125" transform="rotate(-0 563.08025 16.318125)">Чистый запуск из 50 тестов почти не встречается</text>
    </g>
   </g>
  </g>

@@ -593,7 +593,7 @@ z
     </g>
    </g>
    <g id="text_15">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="60.416531" y="16.318125" transform="rotate(-0 60.416531 16.318125)">Бонферрони: открытий 2, ложных 0 · Холм: открытий 2, ложных 0 · BH: открытий 9, ложных 0</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="60.416531" y="16.318125" transform="rotate(-0 60.416531 16.318125)">Бонферрони: открытий 2, ложных 0 · Холм: открытий 2, ложных 0 · BH: открытий 9, ложных 0</text>
    </g>
    <g id="legend_1">
     <g id="patch_7">
@@ -616,7 +616,7 @@ z
      </g>
     </g>
     <g id="text_16">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.186531" y="42.402234" transform="rotate(-0 105.186531 42.402234)">Есть реальный эффект</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.186531" y="42.402234" transform="rotate(-0 105.186531 42.402234)">Есть реальный эффект</text>
     </g>
     <g id="PathCollection_4">
      <g>
@@ -624,7 +624,7 @@ z
      </g>
     </g>
     <g id="text_17">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.186531" y="60.162766" transform="rotate(-0 105.186531 60.162766)">Эффекта нет</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.186531" y="60.162766" transform="rotate(-0 105.186531 60.162766)">Эффекта нет</text>
     </g>
     <g id="line2d_16">
      <path d="M 71.306531 73.688297 
@@ -633,7 +633,7 @@ L 95.506531 73.688297
 " style="fill: none; stroke: #2a78d6; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_18">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.186531" y="77.923297" transform="rotate(-0 105.186531 77.923297)">Порог Бонферрони</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.186531" y="77.923297" transform="rotate(-0 105.186531 77.923297)">Порог Бонферрони</text>
     </g>
     <g id="line2d_17">
      <path d="M 71.306531 91.448828 
@@ -642,7 +642,7 @@ L 95.506531 91.448828
 " style="fill: none; stroke: #eb6834; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.186531" y="95.683828" transform="rotate(-0 105.186531 95.683828)">Порог Холма</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.186531" y="95.683828" transform="rotate(-0 105.186531 95.683828)">Порог Холма</text>
     </g>
     <g id="line2d_18">
      <path d="M 71.306531 109.209359 
@@ -651,7 +651,7 @@ L 95.506531 109.209359
 " style="fill: none; stroke: #eda100; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_20">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.186531" y="113.444359" transform="rotate(-0 105.186531 113.444359)">Порог BH</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.186531" y="113.444359" transform="rotate(-0 105.186531 113.444359)">Порог BH</text>
     </g>
    </g>
   </g>

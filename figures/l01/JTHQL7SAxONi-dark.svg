@@ -783,11 +783,11 @@ Q 750.018656 88.939687 750.018656 92.899687
 L 750.018656 135.731625 
 Q 750.018656 139.691625 753.978656 139.691625 
 z
-" style="fill: #ffffff; opacity: 0.8; stroke: #ffffff; stroke-linejoin: miter"/>
+" style="fill: #181c22; opacity: 0.8"/>
     </g>
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(753.978656 103.154437)">Среднее по выборке: 90.4</text>
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(753.978656 118.205325)">Стандартная ошибка: 0.62</text>
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(753.978656 132.986437)">ДИ: (89.1, 91.6)</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(753.978656 103.154437)">Среднее по выборке: 90.4</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(753.978656 118.205325)">Стандартная ошибка: 0.62</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(753.978656 132.986437)">ДИ: (89.1, 91.6)</text>
    </g>
    <g id="text_18">
     <text style="font-size: 14px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(384.299625 18.07625)">Распределение бутстреп t-статистик</text>
@@ -817,7 +817,7 @@ z
 " style="fill: #f77189; fill-opacity: 0.3; stroke: #f77189; stroke-width: 2; stroke-linejoin: miter"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="96.255156" y="70.521937" transform="rotate(-0 96.255156 70.521937)">Распределение бутстреп t-статистик</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="96.255156" y="70.521937" transform="rotate(-0 96.255156 70.521937)">Распределение бутстреп t-статистик</text>
     </g>
     <g id="line2d_19">
      <path d="M 68.255156 81.700062 
@@ -826,7 +826,7 @@ L 88.255156 81.700062
 " style="fill: none; stroke: #9aa3af; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_20">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="96.255156" y="85.200062" transform="rotate(-0 96.255156 85.200062)">t = 0</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="96.255156" y="85.200062" transform="rotate(-0 96.255156 85.200062)">t = 0</text>
     </g>
     <g id="line2d_20">
      <path d="M 68.255156 96.378187 
@@ -835,7 +835,7 @@ L 88.255156 96.378187
 " style="fill: none; stroke-dasharray: 7.4,3.2; stroke-dashoffset: 0; stroke: #3ba3ec; stroke-width: 2"/>
     </g>
     <g id="text_21">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="96.255156" y="99.878187" transform="rotate(-0 96.255156 99.878187)">Квантили t*, задающие 95% ДИ</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="96.255156" y="99.878187" transform="rotate(-0 96.255156 99.878187)">Квантили t*, задающие 95% ДИ</text>
     </g>
     <g id="line2d_21">
      <path d="M 68.255156 111.056312 
@@ -844,7 +844,7 @@ L 88.255156 111.056312
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #1a1a1a; stroke-opacity: 0.5; stroke-width: 1.5"/>
     </g>
     <g id="text_22">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="96.255156" y="114.556312" transform="rotate(-0 96.255156 114.556312)">Теоретическое N(0,1)</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="96.255156" y="114.556312" transform="rotate(-0 96.255156 114.556312)">Теоретическое N(0,1)</text>
     </g>
    </g>
   </g>

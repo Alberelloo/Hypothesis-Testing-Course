@@ -3633,7 +3633,7 @@ L 80.556531 66.613187
 " style="fill: none; stroke: #1f77b4; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_30">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="88.556531" y="70.113187" transform="rotate(-0 88.556531 70.113187)">n = 20</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="88.556531" y="70.113187" transform="rotate(-0 88.556531 70.113187)">n = 20</text>
     </g>
     <g id="line2d_32">
      <path d="M 60.556531 81.291313 
@@ -3642,7 +3642,7 @@ L 80.556531 81.291313
 " style="fill: none; stroke: #ff7f0e; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_31">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="88.556531" y="84.791313" transform="rotate(-0 88.556531 84.791313)">n = 200</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="88.556531" y="84.791313" transform="rotate(-0 88.556531 84.791313)">n = 200</text>
     </g>
     <g id="line2d_33">
      <path d="M 60.556531 95.969437 
@@ -3651,7 +3651,7 @@ L 80.556531 95.969437
 " style="fill: none; stroke: #2ca02c; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_32">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="88.556531" y="99.469437" transform="rotate(-0 88.556531 99.469437)">n = 2000</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="88.556531" y="99.469437" transform="rotate(-0 88.556531 99.469437)">n = 2000</text>
     </g>
     <g id="line2d_34">
      <path d="M 60.556531 110.647562 
@@ -3660,7 +3660,7 @@ L 80.556531 110.647562
 " style="fill: none; stroke-dasharray: 7.4,3.2; stroke-dashoffset: 0; stroke: #9aa3af; stroke-width: 2"/>
     </g>
     <g id="text_33">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="88.556531" y="114.147562" transform="rotate(-0 88.556531 114.147562)">Теоретическая ФР</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="88.556531" y="114.147562" transform="rotate(-0 88.556531 114.147562)">Теоретическая ФР</text>
     </g>
    </g>
   </g>

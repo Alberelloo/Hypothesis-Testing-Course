@@ -1417,7 +1417,7 @@ L 962.1655 36.553187
      </g>
     </g>
     <g id="text_47">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="970.1655" y="40.053187" transform="rotate(-0 970.1655 40.053187)">Мощность на бакетах</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="970.1655" y="40.053187" transform="rotate(-0 970.1655 40.053187)">Мощность на бакетах</text>
     </g>
     <g id="line2d_46">
      <path d="M 942.1655 51.401625 
@@ -1429,7 +1429,7 @@ L 962.1655 51.401625
      </g>
     </g>
     <g id="text_48">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="970.1655" y="54.901625" transform="rotate(-0 970.1655 54.901625)">Ошибка I рода на бакетах</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="970.1655" y="54.901625" transform="rotate(-0 970.1655 54.901625)">Ошибка I рода на бакетах</text>
     </g>
     <g id="line2d_47">
      <path d="M 942.1655 66.07975 
@@ -1438,7 +1438,7 @@ L 962.1655 66.07975
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #55a868; stroke-width: 1.5"/>
     </g>
     <g id="text_49">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="970.1655" y="69.57975" transform="rotate(-0 970.1655 69.57975)">Мощность на пользователях</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="970.1655" y="69.57975" transform="rotate(-0 970.1655 69.57975)">Мощность на пользователях</text>
     </g>
     <g id="line2d_48">
      <path d="M 942.1655 80.757875 
@@ -1447,7 +1447,7 @@ L 962.1655 80.757875
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #c44e52; stroke-width: 1.5"/>
     </g>
     <g id="text_50">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="970.1655" y="84.257875" transform="rotate(-0 970.1655 84.257875)">Уровень 5%</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="970.1655" y="84.257875" transform="rotate(-0 970.1655 84.257875)">Уровень 5%</text>
     </g>
    </g>
   </g>

@@ -244,7 +244,7 @@ L 489.703906 22.5225
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_14">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="52.717906" y="16.5225" transform="rotate(-0 52.717906 16.5225)">Без поправки мощность решения быстро падает</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="52.717906" y="16.5225" transform="rotate(-0 52.717906 16.5225)">Без поправки мощность решения быстро падает</text>
    </g>
    <g id="legend_1">
     <g id="patch_7">
@@ -268,7 +268,7 @@ L 316.628531 38.371609
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #52514e; stroke-width: 1.5"/>
     </g>
     <g id="text_15">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="326.308531" y="42.606609" transform="rotate(-0 326.308531 42.606609)">Целевая мощность 80%</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="326.308531" y="42.606609" transform="rotate(-0 326.308531 42.606609)">Целевая мощность 80%</text>
     </g>
    </g>
   </g>
@@ -513,7 +513,7 @@ L 986.665906 22.5225
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_32">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="549.679906" y="16.5225" transform="rotate(-0 549.679906 16.5225)">Поправка на мощность стоит выборки</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="549.679906" y="16.5225" transform="rotate(-0 549.679906 16.5225)">Поправка на мощность стоит выборки</text>
    </g>
   </g>
  </g>

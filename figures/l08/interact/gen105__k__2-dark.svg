@@ -152,7 +152,7 @@ L 199.282378 21.745625
     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="171.366828" y="275.469013" transform="rotate(-0 171.366828 275.469013)">8.1e-13</text>
    </g>
    <g id="text_24">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="31.789078" y="15.745625" transform="rotate(-0 31.789078 15.745625)">Синие: FWER-тест, 8. Оранжевые: добавлены, 2</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="31.789078" y="15.745625" transform="rotate(-0 31.789078 15.745625)">Синие: FWER-тест, 8. Оранжевые: добавлены, 2</text>
    </g>
   </g>
  </g>

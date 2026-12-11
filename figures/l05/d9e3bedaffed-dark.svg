@@ -665,7 +665,7 @@ L 99.359625 39.303859
 " style="fill: none; stroke: #c44e52; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="109.039625" y="43.538859" transform="rotate(-0 109.039625 43.538859)">κ = 0.73</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="109.039625" y="43.538859" transform="rotate(-0 109.039625 43.538859)">κ = 0.73</text>
     </g>
    </g>
   </g>
@@ -1698,7 +1698,7 @@ z
 " style="fill: #7f7f7f; fill-opacity: 0.4; stroke: #7f7f7f; stroke-linejoin: miter"/>
     </g>
     <g id="text_37">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="518.647625" y="43.538859" transform="rotate(-0 518.647625 43.538859)">Исходная метрика</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="518.647625" y="43.538859" transform="rotate(-0 518.647625 43.538859)">Исходная метрика</text>
     </g>
     <g id="patch_15">
      <path d="M 484.767625 61.299391 
@@ -1709,7 +1709,7 @@ z
 " style="fill: #55a868; fill-opacity: 0.4; stroke: #55a868; stroke-linejoin: miter"/>
     </g>
     <g id="text_38">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="518.647625" y="61.299391" transform="rotate(-0 518.647625 61.299391)">CUPED-метрика</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="518.647625" y="61.299391" transform="rotate(-0 518.647625 61.299391)">CUPED-метрика</text>
     </g>
    </g>
   </g>
@@ -4286,7 +4286,7 @@ z
 " style="fill: none; opacity: 0.8; stroke: #2b313a; stroke-linejoin: miter"/>
     </g>
     <g id="text_54">
-     <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="1083.559969" y="214.405062" transform="rotate(-0 1083.559969 214.405062)">Доля p &lt; 0.05</text>
+     <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="1083.559969" y="214.405062" transform="rotate(-0 1083.559969 214.405062)">Доля p &lt; 0.05</text>
     </g>
     <g id="line2d_49">
      <path d="M 1069.607 226.248687 
@@ -4295,7 +4295,7 @@ L 1089.607 226.248687
 " style="fill: none; stroke-dasharray: 8.14,3.52; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 2.2"/>
     </g>
     <g id="text_55">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="1097.607" y="229.748687" transform="rotate(-0 1097.607 229.748687)">A/A, t-тест: 4.2%</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="1097.607" y="229.748687" transform="rotate(-0 1097.607 229.748687)">A/A, t-тест: 4.2%</text>
     </g>
     <g id="line2d_50">
      <path d="M 1069.607 240.926812 
@@ -4304,7 +4304,7 @@ L 1089.607 240.926812
 " style="fill: none; stroke-dasharray: 8.14,3.52; stroke-dashoffset: 0; stroke: #55a868; stroke-width: 2.2"/>
     </g>
     <g id="text_56">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="1097.607" y="244.426812" transform="rotate(-0 1097.607 244.426812)">A/A, CUPED: 4.2%</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="1097.607" y="244.426812" transform="rotate(-0 1097.607 244.426812)">A/A, CUPED: 4.2%</text>
     </g>
     <g id="line2d_51">
      <path d="M 1069.607 255.604937 
@@ -4313,7 +4313,7 @@ L 1089.607 255.604937
 " style="fill: none; stroke: #7f7f7f; stroke-width: 2.2; stroke-linecap: round"/>
     </g>
     <g id="text_57">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="1097.607" y="259.104937" transform="rotate(-0 1097.607 259.104937)">A/B, t-тест: 30.6%</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="1097.607" y="259.104937" transform="rotate(-0 1097.607 259.104937)">A/B, t-тест: 30.6%</text>
     </g>
     <g id="line2d_52">
      <path d="M 1069.607 270.283062 
@@ -4322,7 +4322,7 @@ L 1089.607 270.283062
 " style="fill: none; stroke: #55a868; stroke-width: 2.2; stroke-linecap: round"/>
     </g>
     <g id="text_58">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="1097.607" y="273.783062" transform="rotate(-0 1097.607 273.783062)">A/B, CUPED: 53.4%</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="1097.607" y="273.783062" transform="rotate(-0 1097.607 273.783062)">A/B, CUPED: 53.4%</text>
     </g>
    </g>
   </g>

@@ -9256,10 +9256,10 @@ L 540.909612 23.229938
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_18">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="77.158652" y="48.869431" transform="rotate(-0 77.158652 48.869431)">Отвергаем H0</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="77.158652" y="48.869431" transform="rotate(-0 77.158652 48.869431)">Отвергаем H0</text>
    </g>
    <g id="text_19">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="77.158652" y="243.364056" transform="rotate(-0 77.158652 243.364056)">Принимаем H0</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="77.158652" y="243.364056" transform="rotate(-0 77.158652 243.364056)">Принимаем H0</text>
    </g>
    <g id="text_20">
     <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="296.223798" y="17.229938" transform="rotate(-0 296.223798 17.229938)">Верна H1: конверсия 12%</text>
@@ -14200,7 +14200,7 @@ L 333.418844 322.002516
 " style="fill: none; stroke: #55a868; stroke-width: 1.5; stroke-linecap: round"/>
    </g>
    <g id="text_32">
-    <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="343.098844" y="326.237516" transform="rotate(-0 343.098844 326.237516)">Закончился отвержением H0</text>
+    <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="343.098844" y="326.237516" transform="rotate(-0 343.098844 326.237516)">Закончился отвержением H0</text>
    </g>
    <g id="line2d_116">
     <path d="M 553.665312 322.002516 
@@ -14209,7 +14209,7 @@ L 577.865312 322.002516
 " style="fill: none; stroke-dasharray: 9,4.5; stroke-dashoffset: 0; stroke: #c44e52; stroke-width: 1.5"/>
    </g>
    <g id="text_33">
-    <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="587.545312" y="326.237516" transform="rotate(-0 587.545312 326.237516)">Закончился принятием H0</text>
+    <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="587.545312" y="326.237516" transform="rotate(-0 587.545312 326.237516)">Закончился принятием H0</text>
    </g>
   </g>
  </g>

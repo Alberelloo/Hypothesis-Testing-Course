@@ -415,7 +415,7 @@ L 371.880254 39.303859
 " style="fill: none; stroke: #c44e52; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="381.560254" y="43.538859" transform="rotate(-0 381.560254 43.538859)">Медиана: 31.2</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="381.560254" y="43.538859" transform="rotate(-0 381.560254 43.538859)">Медиана: 31.2</text>
     </g>
    </g>
   </g>
@@ -1138,7 +1138,7 @@ z
 " style="fill: #55a868; opacity: 0.7; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_38">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="733.846094" y="43.538859" transform="rotate(-0 733.846094 43.538859)">Бутстреп: SE = 4.37</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="733.846094" y="43.538859" transform="rotate(-0 733.846094 43.538859)">Бутстреп: SE = 4.37</text>
     </g>
     <g id="patch_85">
      <path d="M 699.966094 61.299391 
@@ -1150,7 +1150,7 @@ z
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.5; stroke-linejoin: miter"/>
     </g>
     <g id="text_39">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="733.846094" y="61.299391" transform="rotate(-0 733.846094 61.299391)">Настоящее распределение: SE = 3.66</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="733.846094" y="61.299391" transform="rotate(-0 733.846094 61.299391)">Настоящее распределение: SE = 3.66</text>
     </g>
    </g>
   </g>

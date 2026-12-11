@@ -225,9 +225,9 @@ L 187.651354 247.040895
 L 187.651354 232.15377 
 L 147.750229 232.15377 
 z
-" style="fill: #ffffff"/>
+" style="fill: #181c22"/>
     </g>
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="148.806229" y="243.239708" transform="rotate(-0 148.806229 243.239708)">0.018</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="148.806229" y="243.239708" transform="rotate(-0 148.806229 243.239708)">0.018</text>
    </g>
    <g id="text_16">
     <g id="patch_14">
@@ -236,9 +236,9 @@ L 241.466016 208.455537
 L 241.466016 193.568412 
 L 201.564891 193.568412 
 z
-" style="fill: #ffffff"/>
+" style="fill: #181c22"/>
     </g>
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="202.620891" y="204.65435" transform="rotate(-0 202.620891 204.65435)">0.043</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="202.620891" y="204.65435" transform="rotate(-0 202.620891 204.65435)">0.043</text>
    </g>
    <g id="text_17">
     <g id="patch_15">
@@ -247,9 +247,9 @@ L 241.466016 169.870179
 L 241.466016 154.983054 
 L 201.564891 154.983054 
 z
-" style="fill: #ffffff"/>
+" style="fill: #181c22"/>
     </g>
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="202.620891" y="166.068992" transform="rotate(-0 202.620891 166.068992)">0.043</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="202.620891" y="166.068992" transform="rotate(-0 202.620891 166.068992)">0.043</text>
    </g>
    <g id="text_18">
     <g id="patch_16">
@@ -258,9 +258,9 @@ L 245.645796 131.284821
 L 245.645796 116.397696 
 L 205.744671 116.397696 
 z
-" style="fill: #ffffff"/>
+" style="fill: #181c22"/>
     </g>
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="206.800671" y="127.483633" transform="rotate(-0 206.800671 127.483633)">0.045</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="206.800671" y="127.483633" transform="rotate(-0 206.800671 127.483633)">0.045</text>
    </g>
    <g id="text_19">
     <g id="patch_17">
@@ -269,9 +269,9 @@ L 256.617718 92.699463
 L 256.617718 77.812338 
 L 216.716593 77.812338 
 z
-" style="fill: #ffffff"/>
+" style="fill: #181c22"/>
     </g>
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="217.772593" y="88.898275" transform="rotate(-0 217.772593 88.898275)">0.051</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="217.772593" y="88.898275" transform="rotate(-0 217.772593 88.898275)">0.051</text>
    </g>
    <g id="text_20">
     <g id="patch_18">
@@ -280,12 +280,12 @@ L 746.696881 54.114105
 L 746.696881 39.22698 
 L 706.795756 39.22698 
 z
-" style="fill: #ffffff"/>
+" style="fill: #181c22"/>
     </g>
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="707.851756" y="50.312917" transform="rotate(-0 707.851756 50.312917)">0.285</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="707.851756" y="50.312917" transform="rotate(-0 707.851756 50.312917)">0.285</text>
    </g>
    <g id="text_21">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="103.351125" y="17.229938" transform="rotate(-0 103.351125 17.229938)">Все поправки удерживают FWER около α или ниже, если эффектов нет совсем</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="103.351125" y="17.229938" transform="rotate(-0 103.351125 17.229938)">Все поправки удерживают FWER около α или ниже, если эффектов нет совсем</text>
    </g>
    <g id="legend_1">
     <g id="patch_19">
@@ -309,7 +309,7 @@ L 697.710688 245.396516
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #52514e; stroke-width: 1.5"/>
     </g>
     <g id="text_22">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="707.390688" y="249.631516" transform="rotate(-0 707.390688 249.631516)">α = 0.05</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="707.390688" y="249.631516" transform="rotate(-0 707.390688 249.631516)">α = 0.05</text>
     </g>
    </g>
   </g>

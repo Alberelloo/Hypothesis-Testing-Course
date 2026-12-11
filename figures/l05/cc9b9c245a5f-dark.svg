@@ -302,7 +302,7 @@ L 436.011392 281.621328
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #c44e52; stroke-width: 1.5"/>
     </g>
     <g id="text_15">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="445.691392" y="285.856328" transform="rotate(-0 445.691392 285.856328)">Заявленный уровень 5%</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="445.691392" y="285.856328" transform="rotate(-0 445.691392 285.856328)">Заявленный уровень 5%</text>
     </g>
    </g>
   </g>
@@ -569,7 +569,7 @@ L 663.379764 281.621328
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #c44e52; stroke-width: 1.5"/>
     </g>
     <g id="text_24">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="673.059764" y="285.856328" transform="rotate(-0 673.059764 285.856328)">Истинный эффект 150</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="673.059764" y="285.856328" transform="rotate(-0 673.059764 285.856328)">Истинный эффект 150</text>
     </g>
    </g>
   </g>

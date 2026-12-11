@@ -413,7 +413,7 @@ L 95.506531 39.079047
 " style="fill: none; stroke: #4c72b0; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_16">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.186531" y="43.314047" transform="rotate(-0 105.186531 43.314047)">O'Brien-Fleming</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.186531" y="43.314047" transform="rotate(-0 105.186531 43.314047)">O'Brien-Fleming</text>
     </g>
     <g id="line2d_19">
      <path d="M 71.306531 56.839578 
@@ -422,7 +422,7 @@ L 95.506531 56.839578
 " style="fill: none; stroke: #c44e52; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_17">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.186531" y="61.074578" transform="rotate(-0 105.186531 61.074578)">Pocock</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.186531" y="61.074578" transform="rotate(-0 105.186531 61.074578)">Pocock</text>
     </g>
     <g id="line2d_20">
      <path d="M 71.306531 74.600109 
@@ -431,7 +431,7 @@ L 95.506531 74.600109
 " style="fill: none; stroke: #55a868; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_18">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.186531" y="78.835109" transform="rotate(-0 105.186531 78.835109)">Uniform</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.186531" y="78.835109" transform="rotate(-0 105.186531 78.835109)">Uniform</text>
     </g>
     <g id="line2d_21">
      <path d="M 71.306531 92.360641 
@@ -440,7 +440,7 @@ L 95.506531 92.360641
 " style="fill: none; stroke: #7f7f7f; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.186531" y="96.595641" transform="rotate(-0 105.186531 96.595641)">Power, x = 3</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.186531" y="96.595641" transform="rotate(-0 105.186531 96.595641)">Power, x = 3</text>
     </g>
     <g id="line2d_22">
      <path d="M 71.306531 110.121172 
@@ -449,7 +449,7 @@ L 95.506531 110.121172
 " style="fill: none; stroke: #8172b3; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_20">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.186531" y="114.356172" transform="rotate(-0 105.186531 114.356172)">Gamma, γ = -4</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.186531" y="114.356172" transform="rotate(-0 105.186531 114.356172)">Gamma, γ = -4</text>
     </g>
    </g>
   </g>
@@ -846,7 +846,7 @@ L 907.738672 39.079047
      </g>
     </g>
     <g id="text_37">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="917.418672" y="43.314047" transform="rotate(-0 917.418672 43.314047)">O'Brien-Fleming</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="917.418672" y="43.314047" transform="rotate(-0 917.418672 43.314047)">O'Brien-Fleming</text>
     </g>
     <g id="line2d_43">
      <path d="M 883.538672 56.839578 
@@ -858,7 +858,7 @@ L 907.738672 56.839578
      </g>
     </g>
     <g id="text_38">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="917.418672" y="61.074578" transform="rotate(-0 917.418672 61.074578)">Pocock</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="917.418672" y="61.074578" transform="rotate(-0 917.418672 61.074578)">Pocock</text>
     </g>
     <g id="line2d_44">
      <path d="M 883.538672 74.600109 
@@ -870,7 +870,7 @@ L 907.738672 74.600109
      </g>
     </g>
     <g id="text_39">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="917.418672" y="78.835109" transform="rotate(-0 917.418672 78.835109)">Uniform</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="917.418672" y="78.835109" transform="rotate(-0 917.418672 78.835109)">Uniform</text>
     </g>
     <g id="line2d_45">
      <path d="M 883.538672 92.360641 
@@ -882,7 +882,7 @@ L 907.738672 92.360641
      </g>
     </g>
     <g id="text_40">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="917.418672" y="96.595641" transform="rotate(-0 917.418672 96.595641)">Power, x = 3</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="917.418672" y="96.595641" transform="rotate(-0 917.418672 96.595641)">Power, x = 3</text>
     </g>
     <g id="line2d_46">
      <path d="M 883.538672 110.121172 
@@ -894,7 +894,7 @@ L 907.738672 110.121172
      </g>
     </g>
     <g id="text_41">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="917.418672" y="114.356172" transform="rotate(-0 917.418672 114.356172)">Gamma, γ = -4</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="917.418672" y="114.356172" transform="rotate(-0 917.418672 114.356172)">Gamma, γ = -4</text>
     </g>
     <g id="line2d_47">
      <path d="M 883.538672 128.087781 
@@ -903,7 +903,7 @@ L 907.738672 128.087781
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #9aa3af; stroke-width: 1.5"/>
     </g>
     <g id="text_42">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="917.418672" y="132.322781" transform="rotate(-0 917.418672 132.322781)">Обычный порог 1.96</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="917.418672" y="132.322781" transform="rotate(-0 917.418672 132.322781)">Обычный порог 1.96</text>
     </g>
    </g>
   </g>

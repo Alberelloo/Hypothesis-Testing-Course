@@ -3002,7 +3002,7 @@ L 342.992016 39.303859
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #c44e52; stroke-width: 1.5"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="352.672016" y="43.538859" transform="rotate(-0 352.672016 43.538859)">α = 0.05</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="352.672016" y="43.538859" transform="rotate(-0 352.672016 43.538859)">α = 0.05</text>
     </g>
     <g id="patch_8">
      <path d="M 318.792016 61.299391 
@@ -3013,7 +3013,7 @@ z
 " style="fill: #c44e52; fill-opacity: 0.15; stroke: #c44e52; stroke-opacity: 0.15; stroke-linejoin: miter"/>
     </g>
     <g id="text_20">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="352.672016" y="61.299391" transform="rotate(-0 352.672016 61.299391)">Тест выглядит значимым</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="352.672016" y="61.299391" transform="rotate(-0 352.672016 61.299391)">Тест выглядит значимым</text>
     </g>
    </g>
   </g>
@@ -3289,7 +3289,7 @@ L 937.473062 39.303859
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 1.5"/>
     </g>
     <g id="text_35">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="947.153062" y="43.538859" transform="rotate(-0 947.153062 43.538859)">Заявленные 5%</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="947.153062" y="43.538859" transform="rotate(-0 947.153062 43.538859)">Заявленные 5%</text>
     </g>
    </g>
   </g>

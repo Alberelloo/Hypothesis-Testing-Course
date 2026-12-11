@@ -273,7 +273,7 @@ L 95.684078 39.303859
      </g>
     </g>
     <g id="text_13">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.364078" y="43.538859" transform="rotate(-0 105.364078 43.538859)">Свой порог в каждой группе</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.364078" y="43.538859" transform="rotate(-0 105.364078 43.538859)">Свой порог в каждой группе</text>
     </g>
     <g id="line2d_14">
      <path d="M 71.484078 57.270469 
@@ -285,7 +285,7 @@ L 95.684078 57.270469
      </g>
     </g>
     <g id="text_14">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.364078" y="61.505469" transform="rotate(-0 105.364078 61.505469)">Общий порог</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.364078" y="61.505469" transform="rotate(-0 105.364078 61.505469)">Общий порог</text>
     </g>
     <g id="line2d_15">
      <path d="M 71.484078 75.031 
@@ -294,7 +294,7 @@ L 95.684078 75.031
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #9aa3af; stroke-width: 1.5"/>
     </g>
     <g id="text_15">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.364078" y="79.266" transform="rotate(-0 105.364078 79.266)">Заявленный уровень 5%</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.364078" y="79.266" transform="rotate(-0 105.364078 79.266)">Заявленный уровень 5%</text>
     </g>
    </g>
   </g>

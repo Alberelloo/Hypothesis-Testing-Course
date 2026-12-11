@@ -7,8 +7,15 @@
 цвет ролей (текст по умолчанию, контуры, края маркеров), белый фон делается
 прозрачным.
 
+Подписи и легенды (ENV-28): цвет текста «роли темы» — почти чёрный или равный
+текущему `rcParams['text.color']` (стиль seaborn даёт #262626) — становится --text;
+заданный автором цвет (белый на вершине графа, GRAY, красный) не трогается. Подложка
+подписи (`bbox` у `ax.text`/`annotate`/`fig.text`) вместо авторской белой — --bg-soft
+без рамки: светлая плашка на тёмной странице пропадает, а подпись по-прежнему
+изолирована от линий данных. Кадр легенды (осей и фигуры) прозрачный, подписи — --text.
+
 Роли и значения — как в тёмной теме plotly (ENV-06 G.1): заголовок/подписи/легенда
-— --text, деления и оси — --muted, сетка — --border.
+— --text, деления и оси — --muted, сетка — --border, подложка подписи — --bg-soft.
 """
 
 import numpy as np
@@ -18,6 +25,7 @@ import matplotlib as mpl
 DARK_TEXT = "#e8eaed"    # --text
 DARK_MUTED = "#9aa3af"   # --muted
 DARK_BORDER = "#2b313a"  # --border
+DARK_PLATE = "#181c22"   # --bg-soft (подложка подписи)
 
 _TOL = 0.02
 
@@ -40,6 +48,49 @@ def _near(color, target):
 
 def _is_black(color):
     return _near(color, "black")
+
+
+def _is_theme_text(color):
+    """Цвет подписи — роль темы, а не данных: почти чёрный или равный `rcParams['text.color']`.
+
+    Второе условие ловит #262626 — цвет текста стиля seaborn, которым создаются подписи без
+    явного цвета (легенды, аннотации, suptitle); допуск «почти чёрный» его не покрывает (ENV-28).
+    """
+    if _is_black(color):
+        return True
+    c, d = _rgb(color), _rgb(mpl.rcParams.get("text.color"))
+    return c is not None and d is not None and bool(np.all(np.abs(c - d) <= _TOL))
+
+
+def _restyle_text(t):
+    """Подпись: подложка (bbox) — --bg-soft без рамки вместо авторской белой; цвет роли темы — --text."""
+    patch = t.get_bbox_patch()
+    if patch is not None:
+        patch.set_facecolor(DARK_PLATE)
+        patch.set_edgecolor("none")
+    if _is_theme_text(t.get_color()):
+        t.set_color(DARK_TEXT)
+
+
+def _restyle_legend(leg):
+    """Легенда: прозрачный кадр, подписи и заголовок роли темы — --text, чёрные края маркеров — muted."""
+    frame = leg.get_frame()
+    frame.set_facecolor("none")
+    frame.set_edgecolor(DARK_BORDER)
+    for t in [leg.get_title()] + list(leg.get_texts()):
+        if _is_theme_text(t.get_color()):
+            t.set_color(DARK_TEXT)
+    for h in leg.legend_handles:
+        if isinstance(h, mpl.collections.Collection):
+            _recolor_black_edges(h)
+        elif isinstance(h, mpl.lines.Line2D):
+            if _is_black(h.get_color()):
+                h.set_color(DARK_MUTED)
+        elif isinstance(h, mpl.patches.Patch):
+            if _is_black(h.get_edgecolor()):
+                h.set_edgecolor(DARK_MUTED)
+            if _is_black(h.get_facecolor()):
+                h.set_facecolor(DARK_MUTED)
 
 
 def _recolor_black_edges(coll):
@@ -85,9 +136,10 @@ def restyle_dark(fig):
 
     for ax in fig.axes:
         ax.patch.set_facecolor("none")
-        # Заголовок и подписи осей — тема.
-        if ax.title is not None:
-            ax.title.set_color(DARK_TEXT)
+        # Заголовок (центральный, левый `loc='left'`, правый) и подписи осей — тема.
+        for title in (ax.title, getattr(ax, "_left_title", None), getattr(ax, "_right_title", None)):
+            if title is not None:
+                title.set_color(DARK_TEXT)
         if ax.xaxis.label is not None:
             ax.xaxis.label.set_color(DARK_TEXT)
         if ax.yaxis.label is not None:
@@ -101,10 +153,10 @@ def restyle_dark(fig):
         for gl in list(ax.get_xgridlines()) + list(ax.get_ygridlines()):
             if gl.get_visible():
                 gl.set_color(DARK_BORDER)
-        # Аннотации (значения на графике): чёрные — текст; цветные (данные) не трогаем.
+        # Подписи и аннотации (значения на графике): подложка — --bg-soft, цвет роли темы — --text;
+        # цветные (данные) не трогаем.
         for t in ax.texts:
-            if _is_black(t.get_color()):
-                t.set_color(DARK_TEXT)
+            _restyle_text(t)
         # Линии: чёрные (вертикали/контуры «black») — приглушённые, цвета данных не трогаем.
         for ln in ax.lines:
             if _is_black(ln.get_color()):
@@ -112,24 +164,13 @@ def restyle_dark(fig):
         # Коллекции (contour, scatter, colorbar outline).
         for coll in ax.collections:
             _recolor_black_edges(coll)
-        # Легенда: прозрачная рамка, подписи — текст, чёрные края маркеров — muted.
+        # Легенда осей.
         leg = ax.get_legend()
         if leg is not None:
-            frame = leg.get_frame()
-            frame.set_facecolor("none")
-            frame.set_edgecolor(DARK_BORDER)
-            for t in leg.get_texts():
-                if _is_black(t.get_color()):
-                    t.set_color(DARK_TEXT)
-            for h in leg.legend_handles:
-                if isinstance(h, mpl.collections.Collection):
-                    _recolor_black_edges(h)
-                elif isinstance(h, mpl.lines.Line2D):
-                    if _is_black(h.get_color()):
-                        h.set_color(DARK_MUTED)
-                elif isinstance(h, mpl.patches.Patch):
-                    if _is_black(h.get_edgecolor()):
-                        h.set_edgecolor(DARK_MUTED)
-                    if _is_black(h.get_facecolor()):
-                        h.set_facecolor(DARK_MUTED)
+            _restyle_legend(leg)
+    # Тексты фигуры (suptitle, fig.text) и легенды фигуры (fig.legend) — те же правила.
+    for t in fig.texts:
+        _restyle_text(t)
+    for leg in fig.legends:
+        _restyle_legend(leg)
     return fig

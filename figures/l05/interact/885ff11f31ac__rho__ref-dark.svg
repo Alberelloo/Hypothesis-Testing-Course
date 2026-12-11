@@ -348,7 +348,7 @@ z
      </g>
     </g>
     <g id="text_20">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="460.866875" y="43.314047" transform="rotate(-0 460.866875 43.314047)">Ваш κ: дисперсия 60% от исходной</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="460.866875" y="43.314047" transform="rotate(-0 460.866875 43.314047)">Ваш κ: дисперсия 60% от исходной</text>
     </g>
     <g id="PathCollection_4">
      <g>
@@ -356,7 +356,7 @@ z
      </g>
     </g>
     <g id="text_21">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="460.866875" y="61.074578" transform="rotate(-0 460.866875 61.074578)">Оптимальный κ = ρ: 51%</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="460.866875" y="61.074578" transform="rotate(-0 460.866875 61.074578)">Оптимальный κ = ρ: 51%</text>
     </g>
     <g id="line2d_19">
      <path d="M 426.986875 74.600109 
@@ -365,7 +365,7 @@ L 451.186875 74.600109
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 1.5"/>
     </g>
     <g id="text_22">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="460.866875" y="78.835109" transform="rotate(-0 460.866875 78.835109)">Без CUPED</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="460.866875" y="78.835109" transform="rotate(-0 460.866875 78.835109)">Без CUPED</text>
     </g>
    </g>
   </g>

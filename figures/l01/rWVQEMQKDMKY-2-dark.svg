@@ -755,7 +755,7 @@ L 279.333422 54.084972
 " style="fill: none; stroke: #ff0000; stroke-width: 1.5; stroke-linecap: round"/>
     </g>
     <g id="text_17">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="289.013422" y="58.319972" transform="rotate(-0 289.013422 58.319972)">Исходная статистика = 90.51</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="289.013422" y="58.319972" transform="rotate(-0 289.013422 58.319972)">Исходная статистика = 90.51</text>
     </g>
     <g id="line2d_19">
      <path d="M 255.133422 71.845503 
@@ -764,7 +764,7 @@ L 279.333422 71.845503
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #0000ff; stroke-width: 1.5"/>
     </g>
     <g id="text_18">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="289.013422" y="76.080503" transform="rotate(-0 289.013422 76.080503)">95% ДИ</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="289.013422" y="76.080503" transform="rotate(-0 289.013422 76.080503)">95% ДИ</text>
     </g>
     <g id="patch_57">
      <path d="M 255.133422 93.841034 
@@ -775,7 +775,7 @@ z
 " style="fill: #008000; fill-opacity: 0.5; stroke: #ffffff; stroke-width: 0.658796; stroke-linejoin: miter"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="289.013422" y="93.841034" transform="rotate(-0 289.013422 93.841034)">Бутстреп-статистики</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="289.013422" y="93.841034" transform="rotate(-0 289.013422 93.841034)">Бутстреп-статистики</text>
     </g>
    </g>
   </g>
@@ -1515,7 +1515,7 @@ L 776.205422 54.084972
 " style="fill: none; stroke: #ff0000; stroke-width: 1.5; stroke-linecap: round"/>
     </g>
     <g id="text_36">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="785.885422" y="58.319972" transform="rotate(-0 785.885422 58.319972)">Исходная статистика = 90.51</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="785.885422" y="58.319972" transform="rotate(-0 785.885422 58.319972)">Исходная статистика = 90.51</text>
     </g>
     <g id="line2d_40">
      <path d="M 752.005422 72.051581 
@@ -1524,7 +1524,7 @@ L 776.205422 72.051581
 " style="fill: none; stroke-dasharray: 7.4,3.2; stroke-dashoffset: 0; stroke: #ffa500; stroke-width: 2"/>
     </g>
     <g id="text_37">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="785.885422" y="76.286581" transform="rotate(-0 785.885422 76.286581)">Двойной бутстреп ДИ</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="785.885422" y="76.286581" transform="rotate(-0 785.885422 76.286581)">Двойной бутстреп ДИ</text>
     </g>
     <g id="line2d_41">
      <path d="M 752.005422 90.018191 
@@ -1533,7 +1533,7 @@ L 776.205422 90.018191
 " style="fill: none; stroke-dasharray: 1.5,2.475; stroke-dashoffset: 0; stroke: #0000ff; stroke-opacity: 0.7; stroke-width: 1.5"/>
     </g>
     <g id="text_38">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="785.885422" y="94.253191" transform="rotate(-0 785.885422 94.253191)">Обычный бутстреп ДИ</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="785.885422" y="94.253191" transform="rotate(-0 785.885422 94.253191)">Обычный бутстреп ДИ</text>
     </g>
     <g id="patch_113">
      <path d="M 752.005422 112.013722 
@@ -1544,7 +1544,7 @@ z
 " style="fill: #008000; fill-opacity: 0.5; stroke: #ffffff; stroke-width: 0.658796; stroke-linejoin: miter"/>
     </g>
     <g id="text_39">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="785.885422" y="112.013722" transform="rotate(-0 785.885422 112.013722)">Бутстреп-статистики</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="785.885422" y="112.013722" transform="rotate(-0 785.885422 112.013722)">Бутстреп-статистики</text>
     </g>
    </g>
   </g>

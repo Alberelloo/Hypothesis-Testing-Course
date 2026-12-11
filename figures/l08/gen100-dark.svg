@@ -505,7 +505,7 @@ z
 " clip-path="url(#p296050f5f8)" style="fill: #4c72b0"/>
    </g>
    <g id="text_1">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="7.2" y="15.558281" transform="rotate(-0 7.2 15.558281)">По горизонтали растёт доза, сверху вниз растёт время</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="7.2" y="15.558281" transform="rotate(-0 7.2 15.558281)">По горизонтали растёт доза, сверху вниз растёт время</text>
    </g>
    <g id="text_2">
     <text style="font-weight: 700; font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(70.347056 110.951971)">T1D1</text>

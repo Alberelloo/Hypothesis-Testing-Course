@@ -248,7 +248,7 @@ L 886.177134 63.166
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_6">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="43.641406" y="57.166" transform="rotate(-0 43.641406 57.166)">FWER, пунктир: цель 0.05</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="43.641406" y="57.166" transform="rotate(-0 43.641406 57.166)">FWER, пунктир: цель 0.05</text>
    </g>
   </g>
   <g id="axes_2">
@@ -446,7 +446,7 @@ L 886.177134 302.075333
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_13">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="43.641406" y="296.075333" transform="rotate(-0 43.641406 296.075333)">Ошибка II рода, пунктир: цель 0.2</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="43.641406" y="296.075333" transform="rotate(-0 43.641406 296.075333)">Ошибка II рода, пунктир: цель 0.2</text>
    </g>
   </g>
   <g id="axes_3">
@@ -654,7 +654,7 @@ L 886.177134 540.984667
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_24">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="43.641406" y="534.984667" transform="rotate(-0 43.641406 534.984667)">P(хотя бы один пропуск), пунктир: цель 0.2</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="43.641406" y="534.984667" transform="rotate(-0 43.641406 534.984667)">P(хотя бы один пропуск), пунктир: цель 0.2</text>
    </g>
   </g>
   <g id="legend_1">
@@ -668,8 +668,9 @@ L 492.321328 6.05
 Q 489.901328 6.05 489.901328 8.47 
 L 489.901328 25.020531 
 Q 489.901328 27.440531 492.321328 27.440531 
+L 492.321328 27.440531 
 z
-" style="fill: #ffffff; opacity: 0.8; stroke: #cccccc; stroke-linejoin: miter"/>
+" style="fill: none; opacity: 0.8; stroke: #2b313a; stroke-linejoin: miter"/>
    </g>
    <g id="line2d_47">
     <path d="M 494.741328 15.849109 
@@ -681,7 +682,7 @@ L 518.941328 15.849109
     </g>
    </g>
    <g id="text_25">
-    <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="528.621328" y="20.084109" transform="rotate(-0 528.621328 20.084109)">Без поправки</text>
+    <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="528.621328" y="20.084109" transform="rotate(-0 528.621328 20.084109)">Без поправки</text>
    </g>
    <g id="line2d_48">
     <path d="M 639.472453 15.849109 
@@ -693,7 +694,7 @@ L 663.672453 15.849109
     </g>
    </g>
    <g id="text_26">
-    <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="673.352453" y="20.084109" transform="rotate(-0 673.352453 20.084109)">Бонферрони</text>
+    <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="673.352453" y="20.084109" transform="rotate(-0 673.352453 20.084109)">Бонферрони</text>
    </g>
    <g id="line2d_49">
     <path d="M 777.499422 15.849109 
@@ -705,7 +706,7 @@ L 801.699422 15.849109
     </g>
    </g>
    <g id="text_27">
-    <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="811.379422" y="20.084109" transform="rotate(-0 811.379422 20.084109)">Холм</text>
+    <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="811.379422" y="20.084109" transform="rotate(-0 811.379422 20.084109)">Холм</text>
    </g>
    <g id="line2d_50">
     <path d="M 868.134094 15.849109 
@@ -717,7 +718,7 @@ L 892.334094 15.849109
     </g>
    </g>
    <g id="text_28">
-    <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="902.014094" y="20.084109" transform="rotate(-0 902.014094 20.084109)">BH</text>
+    <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="902.014094" y="20.084109" transform="rotate(-0 902.014094 20.084109)">BH</text>
    </g>
   </g>
  </g>

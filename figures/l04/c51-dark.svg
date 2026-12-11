@@ -337,7 +337,7 @@ L 372.354781 23.229938
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_15">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="35.942781" y="17.229938" transform="rotate(-0 35.942781 17.229938)">FWER</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="35.942781" y="17.229938" transform="rotate(-0 35.942781 17.229938)">FWER</text>
    </g>
    <g id="legend_1">
     <g id="patch_7">
@@ -364,7 +364,7 @@ L 265.133656 39.079047
      </g>
     </g>
     <g id="text_16">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="274.813656" y="43.314047" transform="rotate(-0 274.813656 43.314047)">Без поправки</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="274.813656" y="43.314047" transform="rotate(-0 274.813656 43.314047)">Без поправки</text>
     </g>
     <g id="line2d_21">
      <path d="M 240.933656 56.839578 
@@ -376,7 +376,7 @@ L 265.133656 56.839578
      </g>
     </g>
     <g id="text_17">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="274.813656" y="61.074578" transform="rotate(-0 274.813656 61.074578)">Бонферрони</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="274.813656" y="61.074578" transform="rotate(-0 274.813656 61.074578)">Бонферрони</text>
     </g>
     <g id="line2d_22">
      <path d="M 240.933656 74.600109 
@@ -388,7 +388,7 @@ L 265.133656 74.600109
      </g>
     </g>
     <g id="text_18">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="274.813656" y="78.835109" transform="rotate(-0 274.813656 78.835109)">Холм</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="274.813656" y="78.835109" transform="rotate(-0 274.813656 78.835109)">Холм</text>
     </g>
     <g id="line2d_23">
      <path d="M 240.933656 92.360641 
@@ -400,7 +400,7 @@ L 265.133656 92.360641
      </g>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="274.813656" y="96.595641" transform="rotate(-0 274.813656 96.595641)">BH</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="274.813656" y="96.595641" transform="rotate(-0 274.813656 96.595641)">BH</text>
     </g>
     <g id="line2d_24">
      <path d="M 240.933656 110.121172 
@@ -412,7 +412,7 @@ L 265.133656 110.121172
      </g>
     </g>
     <g id="text_20">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="274.813656" y="114.356172" transform="rotate(-0 274.813656 114.356172)">BY</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="274.813656" y="114.356172" transform="rotate(-0 274.813656 114.356172)">BY</text>
     </g>
    </g>
   </g>
@@ -674,7 +674,7 @@ L 751.602781 23.229938
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_35">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="415.190781" y="17.229938" transform="rotate(-0 415.190781 17.229938)">FDR</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="415.190781" y="17.229938" transform="rotate(-0 415.190781 17.229938)">FDR</text>
    </g>
   </g>
   <g id="axes_3">
@@ -890,7 +890,7 @@ L 1130.850781 23.229938
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_47">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="794.438781" y="17.229938" transform="rotate(-0 794.438781 17.229938)">Мощность</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="794.438781" y="17.229938" transform="rotate(-0 794.438781 17.229938)">Мощность</text>
    </g>
   </g>
  </g>
