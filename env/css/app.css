@@ -141,7 +141,6 @@ figure.figure {
   box-shadow: var(--shadow);
   margin: 0.6em 0;
 }
-figure.figure img { display: block; max-width: 100%; height: auto; }
 
 /* ENV-09: SVG-фигура в двух темах — прозрачный фон (светлая/тёмная SVG несут свой фон). */
 figure.figure-svg {
@@ -171,13 +170,29 @@ figure.figure-media {
   box-shadow: var(--shadow);
   margin: 0.6em 0;
 }
-figure.figure-media img { display: block; max-width: 100%; height: auto; }
 figure.figure-media .figure-media-dark { display: none; }
 :root[data-theme="dark"] figure.figure-media .figure-media-light { display: none; }
 :root[data-theme="dark"] figure.figure-media .figure-media-dark { display: block; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]) figure.figure-media .figure-media-light { display: none; }
   :root:not([data-theme="light"]):not([data-theme="dark"]) figure.figure-media .figure-media-dark { display: block; }
+}
+
+/* ENV-27: единый размер фигур. Картинка каждой фигурной карточки — PNG-вывод, пара SVG light/dark (ENV-09),
+   медиа markdown (ENV-13), кадры интерактива (ENV-21) — занимает ширину контентной колонки. Прежние
+   `max-width: 100%` оставляли мелкие figsize (349pt против 979pt) мелкими рядом с широкими.
+   Пропорции всегда из файла: height: auto, без object-fit и без max-height — при width: 100% предел
+   высоты ужимает только высоту (замер в Chrome: 1403×665 вместо пропорции 466×352), т.е. растягивает.
+   :where() обнуляет специфичность части с figure — видимость пары light/dark по-прежнему задают
+   правила темы выше (иначе display: block показал бы оба варианта). SVG вставляется как <img>
+   (render.js), селектор `svg` — на случай встроенного SVG. */
+:where(figure.figure, figure.figure-svg, figure.figure-media) img,
+:where(figure.figure-svg) svg {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
 }
 
 /* ENV-13: ячейка с виджетом (в выводах widget-view) — до запуска на месте виджета заглушка-плашка;
