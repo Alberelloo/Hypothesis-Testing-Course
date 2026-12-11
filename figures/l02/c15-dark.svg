@@ -134,13 +134,13 @@ L 917.544375 23.837812
 " style="fill: none; stroke: #9aa3af; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_8">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="405.645442" y="221.199651" transform="rotate(-0 405.645442 221.199651)">ДИ целиком внутри (-δ, +δ)</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="405.645442" y="221.199651" transform="rotate(-0 405.645442 221.199651)">ДИ целиком внутри (-δ, +δ)</text>
    </g>
    <g id="text_9">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="677.932108" y="149.329062" transform="rotate(-0 677.932108 149.329062)">ДИ целиком правее +δ</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="677.932108" y="149.329062" transform="rotate(-0 677.932108 149.329062)">ДИ целиком правее +δ</text>
    </g>
    <g id="text_10">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="536.343042" y="77.458474" transform="rotate(-0 536.343042 77.458474)">ДИ целиком правее -δ</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="536.343042" y="77.458474" transform="rotate(-0 536.343042 77.458474)">ДИ целиком правее -δ</text>
    </g>
    <g id="text_11">
     <text style="font-size: 14px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="509.114375" y="17.837812" transform="rotate(-0 509.114375 17.837812)">Доверительные интервалы для разности метрик при успешном исходе теста</text>

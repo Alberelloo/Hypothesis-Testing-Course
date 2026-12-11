@@ -320,7 +320,7 @@ L 835.044 22.318125
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_16">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="56.571" y="16.318125" transform="rotate(-0 56.571 16.318125)">n = 10000: вариант хуже на 3% внедрим с вероятностью 9.7%, лучше на 3% с вероятностью 37.3%</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="56.571" y="16.318125" transform="rotate(-0 56.571 16.318125)">n = 10000: вариант хуже на 3% внедрим с вероятностью 9.7%, лучше на 3% с вероятностью 37.3%</text>
    </g>
    <g id="legend_1">
     <g id="patch_7">
@@ -344,7 +344,7 @@ L 91.661 38.167234
 " style="fill: none; stroke-dasharray: 7.4,3.2; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 2"/>
     </g>
     <g id="text_17">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="101.341" y="42.402234" transform="rotate(-0 101.341 42.402234)">α = 0.05</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="101.341" y="42.402234" transform="rotate(-0 101.341 42.402234)">α = 0.05</text>
     </g>
     <g id="line2d_19">
      <path d="M 67.461 55.927766 
@@ -353,7 +353,7 @@ L 91.661 55.927766
 " style="fill: none; stroke: #4c72b0; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_18">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="101.341" y="60.162766" transform="rotate(-0 101.341 60.162766)">α = 0.21</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="101.341" y="60.162766" transform="rotate(-0 101.341 60.162766)">α = 0.21</text>
     </g>
     <g id="line2d_20">
      <path d="M 67.461 73.688297 
@@ -362,7 +362,7 @@ L 91.661 73.688297
 " style="fill: none; stroke-dasharray: 1.5,2.475; stroke-dashoffset: 0; stroke: #c44e52; stroke-width: 1.5"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="101.341" y="77.923297" transform="rotate(-0 101.341 77.923297)">Монетка</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="101.341" y="77.923297" transform="rotate(-0 101.341 77.923297)">Монетка</text>
     </g>
    </g>
   </g>

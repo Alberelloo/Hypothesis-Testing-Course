@@ -1069,7 +1069,7 @@ L 97.947328 39.154672
 " style="fill: none; stroke: #c44e52; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_14">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="107.627328" y="43.389672" transform="rotate(-0 107.627328 43.389672)">Взвешенная регрессия через ноль: β = 2.5</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="107.627328" y="43.389672" transform="rotate(-0 107.627328 43.389672)">Взвешенная регрессия через ноль: β = 2.5</text>
     </g>
    </g>
   </g>

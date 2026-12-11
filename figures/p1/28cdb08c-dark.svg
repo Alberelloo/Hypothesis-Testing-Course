@@ -25865,7 +25865,7 @@ L 1567.764375 1266.854531
    </g>
   </g>
   <g id="text_16">
-   <text style="font-size: 15px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="787.644375" y="18.853125" transform="rotate(-0 787.644375 18.853125)">Распределение выборочного среднего (гистограмма) и предсказание ЦПТ N(μ, σ²/n) (красная линия)</text>
+   <text style="font-size: 15px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="787.644375" y="18.853125" transform="rotate(-0 787.644375 18.853125)">Распределение выборочного среднего (гистограмма) и предсказание ЦПТ N(μ, σ²/n) (красная линия)</text>
   </g>
  </g>
  <defs>

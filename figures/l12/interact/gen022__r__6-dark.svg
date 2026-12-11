@@ -224,22 +224,22 @@ L 740.819719 22.318125
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_13">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="569.689651" y="48.464851" transform="rotate(-0 569.689651 48.464851)">ошибка I рода 6.6%</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="569.689651" y="48.464851" transform="rotate(-0 569.689651 48.464851)">ошибка I рода 6.6%</text>
    </g>
    <g id="text_14">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="480.067308" y="86.822373" transform="rotate(-0 480.067308 86.822373)">ошибка I рода 5.8%</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="480.067308" y="86.822373" transform="rotate(-0 480.067308 86.822373)">ошибка I рода 5.8%</text>
    </g>
    <g id="text_15">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="468.22475" y="125.179895" transform="rotate(-0 468.22475 125.179895)">ошибка I рода 4.8%</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="468.22475" y="125.179895" transform="rotate(-0 468.22475 125.179895)">ошибка I рода 4.8%</text>
    </g>
    <g id="text_16">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="468.22475" y="163.537417" transform="rotate(-0 468.22475 163.537417)">ошибка I рода 0.8%</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="468.22475" y="163.537417" transform="rotate(-0 468.22475 163.537417)">ошибка I рода 0.8%</text>
    </g>
    <g id="text_17">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="454.958026" y="201.894939" transform="rotate(-0 454.958026 201.894939)">ошибка I рода 1.2%</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="454.958026" y="201.894939" transform="rotate(-0 454.958026 201.894939)">ошибка I рода 1.2%</text>
    </g>
    <g id="text_18">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="455.030068" y="240.252462" transform="rotate(-0 455.030068 240.252462)">ошибка I рода 4.6%</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="455.030068" y="240.252462" transform="rotate(-0 455.030068 240.252462)">ошибка I рода 4.6%</text>
    </g>
    <g id="text_19">
     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="475.769719" y="16.318125" transform="rotate(-0 475.769719 16.318125)">Корреляция метрики до теста с исходом r = 0.7</text>

@@ -173,16 +173,16 @@ L 417.777 23.45475
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_11">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="119.899325" y="216.194906" transform="rotate(-0 119.899325 216.194906)">5%</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="119.899325" y="216.194906" transform="rotate(-0 119.899325 216.194906)">5%</text>
    </g>
    <g id="text_12">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="237.174" y="214.359286" transform="rotate(-0 237.174 214.359286)">6%</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="237.174" y="214.359286" transform="rotate(-0 237.174 214.359286)">6%</text>
    </g>
    <g id="text_13">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="354.448675" y="43.034702" transform="rotate(-0 354.448675 43.034702)">99%</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="354.448675" y="43.034702" transform="rotate(-0 354.448675 43.034702)">99%</text>
    </g>
    <g id="text_14">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="178.536662" y="192.331839" transform="rotate(-0 178.536662 192.331839)">пунктир: уровень α = 5%</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="178.536662" y="192.331839" transform="rotate(-0 178.536662 192.331839)">пунктир: уровень α = 5%</text>
    </g>
    <g id="text_15">
     <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="237.174" y="17.45475" transform="rotate(-0 237.174 17.45475)">Ложные срабатывания (истинный эффект 0)</text>
@@ -328,13 +328,13 @@ L 842.649 23.45475
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_26">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="544.771325" y="174.587507" transform="rotate(-0 544.771325 174.587507)">28%</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="544.771325" y="174.587507" transform="rotate(-0 544.771325 174.587507)">28%</text>
    </g>
    <g id="text_27">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="662.046" y="59.555287" transform="rotate(-0 662.046 59.555287)">90%</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="662.046" y="59.555287" transform="rotate(-0 662.046 59.555287)">90%</text>
    </g>
    <g id="text_28">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="779.320675" y="41.810955" transform="rotate(-0 779.320675 41.810955)">100%</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="779.320675" y="41.810955" transform="rotate(-0 779.320675 41.810955)">100%</text>
    </g>
    <g id="text_29">
     <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="662.046" y="17.45475" transform="rotate(-0 662.046 17.45475)">Мощность (эффект +4 п.п. среди затронутых)</text>

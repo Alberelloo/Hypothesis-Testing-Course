@@ -568,8 +568,8 @@ L 914.833875 33.875875
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_6">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(39.795875 15.558281)">Вариант B, истинная конверсия 23.0%</text>
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(39.795875 27.875875)">среднее 7.72%, 94% HDI [5.98%; 9.27%], P(&gt; 0) = 1.000</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(39.795875 15.558281)">Вариант B, истинная конверсия 23.0%</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(39.795875 27.875875)">среднее 7.72%, 94% HDI [5.98%; 9.27%], P(&gt; 0) = 1.000</text>
    </g>
   </g>
   <g id="axes_2">
@@ -1110,8 +1110,8 @@ L 914.833875 213.877875
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_16">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(39.795875 195.560281)">Вариант C, истинная конверсия 22.8%</text>
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(39.795875 207.877875)">среднее 7.87%, 94% HDI [6.17%; 9.52%], P(&gt; 0) = 1.000</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(39.795875 195.560281)">Вариант C, истинная конверсия 22.8%</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(39.795875 207.877875)">среднее 7.87%, 94% HDI [6.17%; 9.52%], P(&gt; 0) = 1.000</text>
    </g>
   </g>
  </g>

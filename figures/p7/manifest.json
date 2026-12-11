@@ -3,7 +3,7 @@
  "lesson": "П7. Финальный кейс",
  "notebook_sha256": "a35d9273188144b8fc4a3cd99ff65d6057d2aabde29164fab02c3f4f7c8b70bb",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "296b0e963d5de2cf8e77f596c4e7d2cfa3c2e8af6f437f44983b7cad56e84bbb",
+ "tool_sha256": "6eb46aff670706fb9d58fe42aa7f2636d634507f45da08f277f58f4f88813064",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
@@ -11,9 +11,9 @@
    "light": "cell-035-light.svg",
    "light_sha256": "70b0fc4b5b2d9ea0cf7a4e9d9860769976553ddd47c2cfbc4736bcc584166712",
    "dark": "cell-035-dark.svg",
-   "dark_sha256": "31f08ec994839e49f461b1cd5ae7e0dafe53329dbab188f7fa1841c335601190"
+   "dark_sha256": "54ec636ddd2c17e14b4eef252e618dee5d5b56b1ac7c1f94683b294931bab11e"
   }
  ],
  "interact": [],
- "cache_key": "d20f2a4dc1db9f57764dd368cb84377f4488edb0e5bde9cebac20dc2defc3aa5"
+ "cache_key": "224f862e032a2cb466eaa4e6d29c78815a64df92db3c723bdb4f7cf9827e2ba8"
 }

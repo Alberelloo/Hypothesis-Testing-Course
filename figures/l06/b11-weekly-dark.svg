@@ -987,7 +987,7 @@ L 827.425844 39.079047
      </g>
     </g>
     <g id="text_29">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="837.105844" y="43.314047" transform="rotate(-0 837.105844 43.314047)">без CUPED</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="837.105844" y="43.314047" transform="rotate(-0 837.105844 43.314047)">без CUPED</text>
     </g>
     <g id="line2d_28">
      <path d="M 803.225844 56.839578 
@@ -999,7 +999,7 @@ L 827.425844 56.839578
      </g>
     </g>
     <g id="text_30">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="837.105844" y="61.074578" transform="rotate(-0 837.105844 61.074578)">с CUPED</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="837.105844" y="61.074578" transform="rotate(-0 837.105844 61.074578)">с CUPED</text>
     </g>
     <g id="line2d_29">
      <path d="M 803.225844 74.600109 
@@ -1008,7 +1008,7 @@ L 827.425844 74.600109
 " style="fill: none; stroke-dasharray: 1.5,2.475; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 1.5"/>
     </g>
     <g id="text_31">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="837.105844" y="78.835109" transform="rotate(-0 837.105844 78.835109)">цель 5%</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="837.105844" y="78.835109" transform="rotate(-0 837.105844 78.835109)">цель 5%</text>
     </g>
    </g>
   </g>

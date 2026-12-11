@@ -290,7 +290,7 @@ L 89.416531 35.416562
 " style="fill: none; stroke: #4c72b0; stroke-width: 2.2; stroke-linecap: round"/>
     </g>
     <g id="text_17">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="97.416531" y="38.916562" transform="rotate(-0 97.416531 38.916562)">Тестовые регионы</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="97.416531" y="38.916562" transform="rotate(-0 97.416531 38.916562)">Тестовые регионы</text>
     </g>
     <g id="line2d_18">
      <path d="M 69.416531 50.094687 
@@ -299,7 +299,7 @@ L 89.416531 50.094687
 " style="fill: none; stroke: #c44e52; stroke-width: 2.2; stroke-linecap: round"/>
     </g>
     <g id="text_18">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="97.416531" y="53.594687" transform="rotate(-0 97.416531 53.594687)">Контрфакт</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="97.416531" y="53.594687" transform="rotate(-0 97.416531 53.594687)">Контрфакт</text>
     </g>
    </g>
   </g>
@@ -544,7 +544,7 @@ L 604.218531 35.416562
 " style="fill: none; stroke: #4c72b0; stroke-width: 2.2; stroke-linecap: round"/>
     </g>
     <g id="text_28">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="612.218531" y="38.916562" transform="rotate(-0 612.218531 38.916562)">Тестовые регионы</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="612.218531" y="38.916562" transform="rotate(-0 612.218531 38.916562)">Тестовые регионы</text>
     </g>
     <g id="line2d_36">
      <path d="M 584.218531 50.094687 
@@ -553,7 +553,7 @@ L 604.218531 50.094687
 " style="fill: none; stroke: #c44e52; stroke-width: 2.2; stroke-linecap: round"/>
     </g>
     <g id="text_29">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="612.218531" y="53.594687" transform="rotate(-0 612.218531 53.594687)">Контрфакт</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="612.218531" y="53.594687" transform="rotate(-0 612.218531 53.594687)">Контрфакт</text>
     </g>
    </g>
   </g>

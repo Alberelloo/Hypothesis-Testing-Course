@@ -323,7 +323,7 @@ L 329.588766 39.079047
      </g>
     </g>
     <g id="text_17">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="339.268766" y="43.314047" transform="rotate(-0 339.268766 43.314047)">O'Brien-Fleming</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="339.268766" y="43.314047" transform="rotate(-0 339.268766 43.314047)">O'Brien-Fleming</text>
     </g>
     <g id="line2d_18">
      <path d="M 305.388766 56.839578 
@@ -335,7 +335,7 @@ L 329.588766 56.839578
      </g>
     </g>
     <g id="text_18">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="339.268766" y="61.074578" transform="rotate(-0 339.268766 61.074578)">Pocock</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="339.268766" y="61.074578" transform="rotate(-0 339.268766 61.074578)">Pocock</text>
     </g>
     <g id="line2d_19">
      <path d="M 305.388766 74.806188 
@@ -344,7 +344,7 @@ L 329.588766 74.806188
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 1.5"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="339.268766" y="79.041188" transform="rotate(-0 339.268766 79.041188)">Обычный порог 2.24</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="339.268766" y="79.041188" transform="rotate(-0 339.268766 79.041188)">Обычный порог 2.24</text>
     </g>
    </g>
   </g>
@@ -639,7 +639,7 @@ L 844.640922 209.875453
      </g>
     </g>
     <g id="text_37">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="854.320922" y="214.110453" transform="rotate(-0 854.320922 214.110453)">O'Brien-Fleming</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="854.320922" y="214.110453" transform="rotate(-0 854.320922 214.110453)">O'Brien-Fleming</text>
     </g>
     <g id="line2d_38">
      <path d="M 820.440922 227.635984 
@@ -651,7 +651,7 @@ L 844.640922 227.635984
      </g>
     </g>
     <g id="text_38">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="854.320922" y="231.870984" transform="rotate(-0 854.320922 231.870984)">Pocock</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="854.320922" y="231.870984" transform="rotate(-0 854.320922 231.870984)">Pocock</text>
     </g>
     <g id="line2d_39">
      <path d="M 820.440922 245.396516 
@@ -660,7 +660,7 @@ L 844.640922 245.396516
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #c44e52; stroke-width: 1.5"/>
     </g>
     <g id="text_39">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="854.320922" y="249.631516" transform="rotate(-0 854.320922 249.631516)">Целевая мощность</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="854.320922" y="249.631516" transform="rotate(-0 854.320922 249.631516)">Целевая мощность</text>
     </g>
    </g>
   </g>

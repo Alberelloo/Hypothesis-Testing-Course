@@ -520,7 +520,7 @@ L 1049.077156 39.303859
 " style="fill: none; stroke: #c44e52; stroke-width: 1.8; stroke-linecap: round"/>
     </g>
     <g id="text_32">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="1058.757156" y="43.538859" transform="rotate(-0 1058.757156 43.538859)">Тест</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="1058.757156" y="43.538859" transform="rotate(-0 1058.757156 43.538859)">Тест</text>
     </g>
     <g id="line2d_16">
      <path d="M 1024.877156 57.064391 
@@ -529,7 +529,7 @@ L 1049.077156 57.064391
 " style="fill: none; stroke: #4c72b0; stroke-width: 1.8; stroke-linecap: round"/>
     </g>
     <g id="text_33">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="1058.757156" y="61.299391" transform="rotate(-0 1058.757156 61.299391)">Контроль</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="1058.757156" y="61.299391" transform="rotate(-0 1058.757156 61.299391)">Контроль</text>
     </g>
    </g>
   </g>

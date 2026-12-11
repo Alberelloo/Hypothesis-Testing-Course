@@ -373,7 +373,7 @@ L 279.906062 39.079047
 " style="fill: none; stroke: #55a868; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="289.586062" y="43.314047" transform="rotate(-0 289.586062 43.314047)">τ = 0.5 × план</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="289.586062" y="43.314047" transform="rotate(-0 289.586062 43.314047)">τ = 0.5 × план</text>
     </g>
     <g id="line2d_20">
      <path d="M 255.706062 56.839578 
@@ -382,7 +382,7 @@ L 279.906062 56.839578
 " style="fill: none; stroke: #4c72b0; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_20">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="289.586062" y="61.074578" transform="rotate(-0 289.586062 61.074578)">τ = 1 × план</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="289.586062" y="61.074578" transform="rotate(-0 289.586062 61.074578)">τ = 1 × план</text>
     </g>
     <g id="line2d_21">
      <path d="M 255.706062 74.600109 
@@ -391,7 +391,7 @@ L 279.906062 74.600109
 " style="fill: none; stroke: #c44e52; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_21">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="289.586062" y="78.835109" transform="rotate(-0 289.586062 78.835109)">τ = 2 × план</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="289.586062" y="78.835109" transform="rotate(-0 289.586062 78.835109)">τ = 2 × план</text>
     </g>
    </g>
   </g>
@@ -613,7 +613,7 @@ L 570.40182 234.835984
      </g>
     </g>
     <g id="text_36">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="580.08182" y="239.070984" transform="rotate(-0 580.08182 239.070984)">mSPRT</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="580.08182" y="239.070984" transform="rotate(-0 580.08182 239.070984)">mSPRT</text>
     </g>
     <g id="line2d_36">
      <path d="M 546.20182 252.596516 
@@ -622,7 +622,7 @@ L 570.40182 252.596516
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 1.5"/>
     </g>
     <g id="text_37">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="580.08182" y="256.831516" transform="rotate(-0 580.08182 256.831516)">GST, O'Brien-Fleming</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="580.08182" y="256.831516" transform="rotate(-0 580.08182 256.831516)">GST, O'Brien-Fleming</text>
     </g>
    </g>
   </g>
@@ -864,7 +864,7 @@ L 1071.906969 217.485281
      </g>
     </g>
     <g id="text_52">
-     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="1079.106969" y="220.635281" transform="rotate(-0 1079.106969 220.635281)">mSPRT, эффект = MDE</text>
+     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="1079.106969" y="220.635281" transform="rotate(-0 1079.106969 220.635281)">mSPRT, эффект = MDE</text>
     </g>
     <g id="line2d_53">
      <path d="M 1053.906969 230.695594 
@@ -876,7 +876,7 @@ L 1071.906969 230.695594
      </g>
     </g>
     <g id="text_53">
-     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="1079.106969" y="233.845594" transform="rotate(-0 1079.106969 233.845594)">mSPRT, эффект = 2 MDE</text>
+     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="1079.106969" y="233.845594" transform="rotate(-0 1079.106969 233.845594)">mSPRT, эффект = 2 MDE</text>
     </g>
     <g id="line2d_54">
      <path d="M 1053.906969 243.905906 
@@ -885,7 +885,7 @@ L 1071.906969 243.905906
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 1.5"/>
     </g>
     <g id="text_54">
-     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="1079.106969" y="247.055906" transform="rotate(-0 1079.106969 247.055906)">GST, эффект = MDE</text>
+     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="1079.106969" y="247.055906" transform="rotate(-0 1079.106969 247.055906)">GST, эффект = MDE</text>
     </g>
     <g id="line2d_55">
      <path d="M 1053.906969 257.116219 
@@ -894,7 +894,7 @@ L 1071.906969 257.116219
 " style="fill: none; stroke-dasharray: 1.5,2.475; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 1.5"/>
     </g>
     <g id="text_55">
-     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="1079.106969" y="260.266219" transform="rotate(-0 1079.106969 260.266219)">GST, эффект = 2 MDE</text>
+     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="1079.106969" y="260.266219" transform="rotate(-0 1079.106969 260.266219)">GST, эффект = 2 MDE</text>
     </g>
    </g>
   </g>

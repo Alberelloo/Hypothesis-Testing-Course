@@ -1684,7 +1684,7 @@ z
 " style="fill: #3498db; opacity: 0.5; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="567.918125" y="44.059875" transform="rotate(-0 567.918125 44.059875)">Контроль</text>
+     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="567.918125" y="44.059875" transform="rotate(-0 567.918125 44.059875)">Контроль</text>
     </g>
     <g id="patch_187">
      <path d="M 534.318125 61.673625 
@@ -1695,7 +1695,7 @@ z
 " style="fill: #e74c3c; opacity: 0.5; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_20">
-     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="567.918125" y="61.673625" transform="rotate(-0 567.918125 61.673625)">Тест</text>
+     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="567.918125" y="61.673625" transform="rotate(-0 567.918125 61.673625)">Тест</text>
     </g>
     <g id="line2d_19">
      <path d="M 534.318125 75.29175 
@@ -1704,7 +1704,7 @@ L 558.318125 75.29175
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #9aa3af; stroke-width: 1.5"/>
     </g>
     <g id="text_21">
-     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="567.918125" y="79.49175" transform="rotate(-0 567.918125 79.49175)">Среднее в обеих группах: 1.65</text>
+     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="567.918125" y="79.49175" transform="rotate(-0 567.918125 79.49175)">Среднее в обеих группах: 1.65</text>
     </g>
     <g id="line2d_20">
      <path d="M 534.318125 92.9055 
@@ -1713,7 +1713,7 @@ L 558.318125 92.9055
 " style="fill: none; stroke: #3498db; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_22">
-     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="567.918125" y="97.1055" transform="rotate(-0 567.918125 97.1055)">Медиана контроля: 1.00</text>
+     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="567.918125" y="97.1055" transform="rotate(-0 567.918125 97.1055)">Медиана контроля: 1.00</text>
     </g>
     <g id="line2d_21">
      <path d="M 534.318125 110.51925 
@@ -1722,7 +1722,7 @@ L 558.318125 110.51925
 " style="fill: none; stroke: #e74c3c; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_23">
-     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="567.918125" y="114.71925" transform="rotate(-0 567.918125 114.71925)">Медиана теста: 1.46</text>
+     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="567.918125" y="114.71925" transform="rotate(-0 567.918125 114.71925)">Медиана теста: 1.46</text>
     </g>
    </g>
   </g>

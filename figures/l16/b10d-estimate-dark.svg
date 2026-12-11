@@ -826,7 +826,7 @@ z
      </g>
     </g>
     <g id="text_51">
-     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="117.805" y="38.168531" transform="rotate(-0 117.805 38.168531)">Оценка теста, 95% ДИ</text>
+     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="117.805" y="38.168531" transform="rotate(-0 117.805 38.168531)">Оценка теста, 95% ДИ</text>
     </g>
     <g id="PathCollection_4">
      <g>
@@ -834,7 +834,7 @@ z
      </g>
     </g>
     <g id="text_52">
-     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="117.805" y="51.378844" transform="rotate(-0 117.805 51.378844)">Истинный аплифт</text>
+     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="117.805" y="51.378844" transform="rotate(-0 117.805 51.378844)">Истинный аплифт</text>
     </g>
     <g id="patch_10">
      <path d="M 92.605 64.589156 
@@ -845,7 +845,7 @@ z
 " style="fill: #c44e52; stroke: #c44e52; stroke-linejoin: miter"/>
     </g>
     <g id="text_53">
-     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="117.805" y="64.589156" transform="rotate(-0 117.805 64.589156)">Фиксированные: 1.41%</text>
+     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="117.805" y="64.589156" transform="rotate(-0 117.805 64.589156)">Фиксированные: 1.41%</text>
     </g>
     <g id="patch_11">
      <path d="M 92.605 77.799469 
@@ -856,7 +856,7 @@ z
 " style="fill: #55a868; stroke: #55a868; stroke-linejoin: miter"/>
     </g>
     <g id="text_54">
-     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="117.805" y="77.799469" transform="rotate(-0 117.805 77.799469)">Случайные (DL): 1.24%</text>
+     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="117.805" y="77.799469" transform="rotate(-0 117.805 77.799469)">Случайные (DL): 1.24%</text>
     </g>
     <g id="line2d_50">
      <path d="M 92.605 87.859781 
@@ -864,7 +864,7 @@ L 110.605 87.859781
 " style="fill: none; stroke: #9aa3af; stroke-width: 3"/>
     </g>
     <g id="text_55">
-     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="117.805" y="91.009781" transform="rotate(-0 117.805 91.009781)">Интервал предсказания [-3.5%, 6.3%]</text>
+     <text style="font-size: 9px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="117.805" y="91.009781" transform="rotate(-0 117.805 91.009781)">Интервал предсказания [-3.5%, 6.3%]</text>
     </g>
    </g>
   </g>

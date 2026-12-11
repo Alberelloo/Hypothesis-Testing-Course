@@ -308,7 +308,7 @@ L 352.980437 39.079047
 " style="fill: none; stroke: #7f7f7f; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_15">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="362.660438" y="43.314047" transform="rotate(-0 362.660438 43.314047)">Формула</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="362.660438" y="43.314047" transform="rotate(-0 362.660438 43.314047)">Формула</text>
     </g>
     <g id="PathCollection_3">
      <g>
@@ -316,7 +316,7 @@ L 352.980437 39.079047
      </g>
     </g>
     <g id="text_16">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="362.660438" y="61.074578" transform="rotate(-0 362.660438 61.074578)">Симуляция 1: меняем n</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="362.660438" y="61.074578" transform="rotate(-0 362.660438 61.074578)">Симуляция 1: меняем n</text>
     </g>
     <g id="PathCollection_4">
      <g>
@@ -324,7 +324,7 @@ L 352.980437 39.079047
      </g>
     </g>
     <g id="text_17">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="362.660438" y="78.929641" transform="rotate(-0 362.660438 78.929641)">Симуляция 2: меняем θ</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="362.660438" y="78.929641" transform="rotate(-0 362.660438 78.929641)">Симуляция 2: меняем θ</text>
     </g>
    </g>
   </g>
@@ -581,7 +581,7 @@ L 887.787437 39.079047
 " style="fill: none; stroke: #7f7f7f; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_29">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="897.467437" y="43.314047" transform="rotate(-0 897.467437 43.314047)">Формула</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="897.467437" y="43.314047" transform="rotate(-0 897.467437 43.314047)">Формула</text>
     </g>
     <g id="PathCollection_7">
      <g>
@@ -589,7 +589,7 @@ L 887.787437 39.079047
      </g>
     </g>
     <g id="text_30">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="897.467437" y="61.074578" transform="rotate(-0 897.467437 61.074578)">Симуляция 1: меняем n</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="897.467437" y="61.074578" transform="rotate(-0 897.467437 61.074578)">Симуляция 1: меняем n</text>
     </g>
     <g id="PathCollection_8">
      <g>
@@ -597,7 +597,7 @@ L 887.787437 39.079047
      </g>
     </g>
     <g id="text_31">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="897.467437" y="78.929641" transform="rotate(-0 897.467437 78.929641)">Симуляция 2: меняем θ</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="897.467437" y="78.929641" transform="rotate(-0 897.467437 78.929641)">Симуляция 2: меняем θ</text>
     </g>
    </g>
   </g>

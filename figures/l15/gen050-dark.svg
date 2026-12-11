@@ -282,8 +282,8 @@ z
     <text style="font-weight: 700; font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="133.576661" y="279.591661" transform="rotate(-0 133.576661 279.591661)">0.4</text>
    </g>
    <g id="text_7">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(103.376036 64.696802)">Контроль</text>
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(90.746036 78.134177)">частники: 2.2</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(103.376036 64.696802)">Контроль</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(90.746036 78.134177)">частники: 2.2</text>
    </g>
    <g id="text_8">
     <text style="font-weight: 700; font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="263.922297" y="108.25878" transform="rotate(-0 263.922297 108.25878)">0.9</text>
@@ -304,8 +304,8 @@ z
     <text style="font-weight: 700; font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="263.922297" y="279.591661" transform="rotate(-0 263.922297 279.591661)">0.4</text>
    </g>
    <g id="text_14">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(209.739484 64.696802)">Раскатка на всех</text>
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(221.091672 78.134177)">частники: 3.0</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(209.739484 64.696802)">Раскатка на всех</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(221.091672 78.134177)">частники: 3.0</text>
    </g>
    <g id="text_15">
     <text style="font-weight: 700; font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="394.267933" y="108.25878" transform="rotate(-0 394.267933 108.25878)">0.9</text>
@@ -326,8 +326,8 @@ z
     <text style="font-weight: 700; font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="394.267933" y="279.591661" transform="rotate(-0 394.267933 279.591661)">0.4</text>
    </g>
    <g id="text_21">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(337.566996 64.696802)">A/B по продавцам</text>
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(349.037308 78.134177)">1.7 против 0.9</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(337.566996 64.696802)">A/B по продавцам</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(349.037308 78.134177)">1.7 против 0.9</text>
    </g>
    <g id="text_22">
     <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="263.922297" y="17.229937" transform="rotate(-0 263.922297 17.229937)">Пример Авито: завышенный аплифт в A/B по продавцам</text>
@@ -342,7 +342,7 @@ z
 " style="fill: #4c72b0; stroke: #4c72b0; stroke-linejoin: miter"/>
     </g>
     <g id="text_23">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="45.92" y="315.428757" transform="rotate(-0 45.92 315.428757)">Частник, контроль</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="45.92" y="315.428757" transform="rotate(-0 45.92 315.428757)">Частник, контроль</text>
     </g>
     <g id="patch_21">
      <path d="M 189.928906 315.428757 
@@ -353,7 +353,7 @@ z
 " style="fill: #c44e52; stroke: #c44e52; stroke-linejoin: miter"/>
     </g>
     <g id="text_24">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="223.808906" y="315.428757" transform="rotate(-0 223.808906 315.428757)">Частник, изменение</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="223.808906" y="315.428757" transform="rotate(-0 223.808906 315.428757)">Частник, изменение</text>
     </g>
     <g id="patch_22">
      <path d="M 377.639609 315.428757 
@@ -364,7 +364,7 @@ z
 " style="fill: #7f7f7f; stroke: #7f7f7f; stroke-linejoin: miter"/>
     </g>
     <g id="text_25">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="411.519609" y="315.428757" transform="rotate(-0 411.519609 315.428757)">Крупный бизнес</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="411.519609" y="315.428757" transform="rotate(-0 411.519609 315.428757)">Крупный бизнес</text>
     </g>
    </g>
   </g>
@@ -622,8 +622,8 @@ z
     <text style="font-weight: 700; font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="627.48626" y="279.591661" transform="rotate(-0 627.48626 279.591661)">6</text>
    </g>
    <g id="text_32">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(586.00001 64.696802)">Контрольное</text>
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(570.672822 78.134177)">ранжирование R0</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(586.00001 64.696802)">Контрольное</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(570.672822 78.134177)">ранжирование R0</text>
    </g>
    <g id="text_33">
     <text style="font-weight: 700; font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="751.907094" y="108.25878" transform="rotate(-0 751.907094 108.25878)">2</text>
@@ -644,8 +644,8 @@ z
     <text style="font-weight: 700; font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="751.907094" y="279.591661" transform="rotate(-0 751.907094 279.591661)">5</text>
    </g>
    <g id="text_39">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(723.185844 64.696802)">Тестовое</text>
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(695.093657 78.134177)">ранжирование R1</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(723.185844 64.696802)">Тестовое</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(695.093657 78.134177)">ранжирование R1</text>
    </g>
    <g id="text_40">
     <text style="font-weight: 700; font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="900.027136" y="108.25878" transform="rotate(-0 900.027136 108.25878)">3</text>
@@ -666,7 +666,7 @@ z
     <text style="font-weight: 700; font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="900.027136" y="279.591661" transform="rotate(-0 900.027136 279.591661)">6</text>
    </g>
    <g id="text_46">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="900.027136" y="78.134177" transform="rotate(-0 900.027136 78.134177)">Смешанная выдача</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="900.027136" y="78.134177" transform="rotate(-0 900.027136 78.134177)">Смешанная выдача</text>
    </g>
    <g id="patch_41">
     <path d="M 804.26695 186.856188 
@@ -690,7 +690,7 @@ z
 " style="fill: #4c72b0; stroke: #4c72b0; stroke-linejoin: miter"/>
     </g>
     <g id="text_48">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="608.209516" y="315.222679" transform="rotate(-0 608.209516 315.222679)">Контрольные продавцы</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="608.209516" y="315.222679" transform="rotate(-0 608.209516 315.222679)">Контрольные продавцы</text>
     </g>
     <g id="patch_43">
      <path d="M 785.765672 315.222679 
@@ -701,7 +701,7 @@ z
 " style="fill: #c44e52; stroke: #c44e52; stroke-linejoin: miter"/>
     </g>
     <g id="text_49">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="819.645672" y="315.222679" transform="rotate(-0 819.645672 315.222679)">Тестовые продавцы</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="819.645672" y="315.222679" transform="rotate(-0 819.645672 315.222679)">Тестовые продавцы</text>
     </g>
    </g>
   </g>

@@ -548,7 +548,7 @@ z
 " style="fill: #f5f5f5; stroke: #f5f5f5; stroke-linejoin: miter"/>
     </g>
     <g id="text_25">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="975.897031" y="40.053187" transform="rotate(-0 975.897031 40.053187)">p &lt; 1%</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="975.897031" y="40.053187" transform="rotate(-0 975.897031 40.053187)">p &lt; 1%</text>
     </g>
     <g id="patch_18">
      <path d="M 947.897031 54.731312 
@@ -559,7 +559,7 @@ z
 " style="fill: #d3d3d3; stroke: #d3d3d3; stroke-linejoin: miter"/>
     </g>
     <g id="text_26">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="975.897031" y="54.731312" transform="rotate(-0 975.897031 54.731312)">1% &lt; p &lt; 5%</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="975.897031" y="54.731312" transform="rotate(-0 975.897031 54.731312)">1% &lt; p &lt; 5%</text>
     </g>
     <g id="patch_19">
      <path d="M 947.897031 69.409437 
@@ -570,7 +570,7 @@ z
 " style="fill: #a9a9a9; stroke: #a9a9a9; stroke-linejoin: miter"/>
     </g>
     <g id="text_27">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="975.897031" y="69.409437" transform="rotate(-0 975.897031 69.409437)">5% &lt; p &lt; 10%</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="975.897031" y="69.409437" transform="rotate(-0 975.897031 69.409437)">5% &lt; p &lt; 10%</text>
     </g>
     <g id="patch_20">
      <path d="M 947.897031 84.087562 
@@ -581,7 +581,7 @@ z
 " style="fill: #ffffff; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_28">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="975.897031" y="84.087562" transform="rotate(-0 975.897031 84.087562)">p &gt; 10%</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="975.897031" y="84.087562" transform="rotate(-0 975.897031 84.087562)">p &gt; 10%</text>
     </g>
    </g>
   </g>

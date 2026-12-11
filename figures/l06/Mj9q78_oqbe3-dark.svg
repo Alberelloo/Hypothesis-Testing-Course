@@ -225,7 +225,7 @@ L 508.281547 23.229937
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_8">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="89.138047" y="17.229937" transform="rotate(-0 89.138047 17.229937)">n = 5 000, α = 0.05, тест 0.2 нед.</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="89.138047" y="17.229937" transform="rotate(-0 89.138047 17.229937)">n = 5 000, α = 0.05, тест 0.2 нед.</text>
    </g>
   </g>
   <g id="axes_2">
@@ -427,7 +427,7 @@ L 973.451047 23.229937
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_9">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="554.307547" y="17.229937" transform="rotate(-0 554.307547 17.229937)">n = 50 000, α = 0.05, тест 2.0 нед.</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="554.307547" y="17.229937" transform="rotate(-0 554.307547 17.229937)">n = 50 000, α = 0.05, тест 2.0 нед.</text>
    </g>
   </g>
   <g id="axes_3">
@@ -4686,7 +4686,7 @@ z
 " style="fill: #55a868; fill-opacity: 0.5; stroke: #55a868; stroke-opacity: 0.5; stroke-linejoin: miter"/>
     </g>
     <g id="text_28">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="126.138047" y="278.910375" transform="rotate(-0 126.138047 278.910375)">Выгоды: 206 тыс. ₽</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="126.138047" y="278.910375" transform="rotate(-0 126.138047 278.910375)">Выгоды: 206 тыс. ₽</text>
     </g>
     <g id="patch_19">
      <path d="M 98.138047 293.758812 
@@ -4697,7 +4697,7 @@ z
 " style="fill: #c44e52; fill-opacity: 0.5; stroke: #c44e52; stroke-opacity: 0.5; stroke-linejoin: miter"/>
     </g>
     <g id="text_29">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="126.138047" y="293.758812" transform="rotate(-0 126.138047 293.758812)">Затраты без фиксированных: 63 тыс. ₽</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="126.138047" y="293.758812" transform="rotate(-0 126.138047 293.758812)">Затраты без фиксированных: 63 тыс. ₽</text>
     </g>
    </g>
   </g>
@@ -8933,7 +8933,7 @@ z
 " style="fill: #55a868; fill-opacity: 0.5; stroke: #55a868; stroke-opacity: 0.5; stroke-linejoin: miter"/>
     </g>
     <g id="text_40">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="591.307547" y="278.910375" transform="rotate(-0 591.307547 278.910375)">Выгоды: 673 тыс. ₽</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="591.307547" y="278.910375" transform="rotate(-0 591.307547 278.910375)">Выгоды: 673 тыс. ₽</text>
     </g>
     <g id="patch_27">
      <path d="M 563.307547 293.758812 
@@ -8944,7 +8944,7 @@ z
 " style="fill: #c44e52; fill-opacity: 0.5; stroke: #c44e52; stroke-opacity: 0.5; stroke-linejoin: miter"/>
     </g>
     <g id="text_41">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="591.307547" y="293.758812" transform="rotate(-0 591.307547 293.758812)">Затраты без фиксированных: 85 тыс. ₽</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="591.307547" y="293.758812" transform="rotate(-0 591.307547 293.758812)">Затраты без фиксированных: 85 тыс. ₽</text>
     </g>
    </g>
   </g>

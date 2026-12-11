@@ -379,7 +379,7 @@ z
      </g>
     </g>
     <g id="text_19">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="331.078328" y="39.828375" transform="rotate(-0 331.078328 39.828375)">Дневная когорта</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="331.078328" y="39.828375" transform="rotate(-0 331.078328 39.828375)">Дневная когорта</text>
     </g>
     <g id="line2d_21">
      <path d="M 303.078328 51.0065 
@@ -388,7 +388,7 @@ L 323.078328 51.0065
 " style="fill: none; stroke: #c44e52; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_20">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="331.078328" y="54.5065" transform="rotate(-0 331.078328 54.5065)">Истинный эффект</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="331.078328" y="54.5065" transform="rotate(-0 331.078328 54.5065)">Истинный эффект</text>
     </g>
     <g id="LineCollection_2">
      <path d="M 313.078328 70.684625 
@@ -412,7 +412,7 @@ L 313.078328 60.684625
      </g>
     </g>
     <g id="text_21">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="331.078328" y="69.184625" transform="rotate(-0 331.078328 69.184625)">Недельная когорта, 95% ДИ</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="331.078328" y="69.184625" transform="rotate(-0 331.078328 69.184625)">Недельная когорта, 95% ДИ</text>
     </g>
    </g>
   </g>
@@ -731,7 +731,7 @@ z
 " style="fill: #4c72b0; fill-opacity: 0.2; stroke: #4c72b0; stroke-opacity: 0.2; stroke-linejoin: miter"/>
     </g>
     <g id="text_39">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="816.826891" y="39.828375" transform="rotate(-0 816.826891 39.828375)">Доверит. последовательность</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="816.826891" y="39.828375" transform="rotate(-0 816.826891 39.828375)">Доверит. последовательность</text>
     </g>
     <g id="line2d_44">
      <path d="M 788.826891 51.0065 
@@ -740,7 +740,7 @@ L 808.826891 51.0065
 " style="fill: none; stroke: #9aa3af; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_40">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="816.826891" y="54.5065" transform="rotate(-0 816.826891 54.5065)">Накопленная оценка</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="816.826891" y="54.5065" transform="rotate(-0 816.826891 54.5065)">Накопленная оценка</text>
     </g>
     <g id="line2d_45">
      <path d="M 788.826891 65.684625 
@@ -749,7 +749,7 @@ L 808.826891 65.684625
 " style="fill: none; stroke-dasharray: 7.4,3.2; stroke-dashoffset: 0; stroke: #c44e52; stroke-width: 2"/>
     </g>
     <g id="text_41">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="816.826891" y="69.184625" transform="rotate(-0 816.826891 69.184625)">Долгосрочный эффект</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="816.826891" y="69.184625" transform="rotate(-0 816.826891 69.184625)">Долгосрочный эффект</text>
     </g>
     <g id="line2d_46">
      <path d="M 788.826891 80.36275 
@@ -758,7 +758,7 @@ L 808.826891 80.36275
 " style="fill: none; stroke-dasharray: 2,3.3; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 2"/>
     </g>
     <g id="text_42">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="816.826891" y="83.86275" transform="rotate(-0 816.826891 83.86275)">Остановка GST, день 6</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="816.826891" y="83.86275" transform="rotate(-0 816.826891 83.86275)">Остановка GST, день 6</text>
     </g>
    </g>
   </g>

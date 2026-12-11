@@ -295,7 +295,7 @@ L 77.872375 36.328375
      </g>
     </g>
     <g id="text_17">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="85.872375" y="39.828375" transform="rotate(-0 85.872375 39.828375)">Изоляция</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="85.872375" y="39.828375" transform="rotate(-0 85.872375 39.828375)">Изоляция</text>
     </g>
     <g id="line2d_18">
      <path d="M 57.872375 51.0065 
@@ -307,7 +307,7 @@ L 77.872375 51.0065
      </g>
     </g>
     <g id="text_18">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="85.872375" y="54.5065" transform="rotate(-0 85.872375 54.5065)">Пересечение</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="85.872375" y="54.5065" transform="rotate(-0 85.872375 54.5065)">Пересечение</text>
     </g>
    </g>
   </g>
@@ -562,7 +562,7 @@ L 900.523813 36.328375
      </g>
     </g>
     <g id="text_36">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="908.523813" y="39.828375" transform="rotate(-0 908.523813 39.828375)">Изоляция</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="908.523813" y="39.828375" transform="rotate(-0 908.523813 39.828375)">Изоляция</text>
     </g>
     <g id="line2d_37">
      <path d="M 880.523813 51.0065 
@@ -574,7 +574,7 @@ L 900.523813 51.0065
      </g>
     </g>
     <g id="text_37">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="908.523813" y="54.5065" transform="rotate(-0 908.523813 54.5065)">Пересечение</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="908.523813" y="54.5065" transform="rotate(-0 908.523813 54.5065)">Пересечение</text>
     </g>
    </g>
   </g>

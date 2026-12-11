@@ -374,7 +374,7 @@ L 279.357802 35.460312
      </g>
     </g>
     <g id="text_16">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="287.357802" y="38.960312" transform="rotate(-0 287.357802 38.960312)">|Смещение|</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="287.357802" y="38.960312" transform="rotate(-0 287.357802 38.960312)">|Смещение|</text>
     </g>
     <g id="line2d_17">
      <path d="M 259.357802 50.416562 
@@ -386,7 +386,7 @@ L 279.357802 50.416562
      </g>
     </g>
     <g id="text_17">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="287.357802" y="53.916562" transform="rotate(-0 287.357802 53.916562)">SD</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="287.357802" y="53.916562" transform="rotate(-0 287.357802 53.916562)">SD</text>
     </g>
     <g id="line2d_18">
      <path d="M 259.357802 65.094687 
@@ -398,7 +398,7 @@ L 279.357802 65.094687
      </g>
     </g>
     <g id="text_18">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="287.357802" y="68.594687" transform="rotate(-0 287.357802 68.594687)">RMSE</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="287.357802" y="68.594687" transform="rotate(-0 287.357802 68.594687)">RMSE</text>
     </g>
     <g id="PathCollection_2">
      <path d="M 269.357802 87.167015 
@@ -415,7 +415,7 @@ z
 " style="fill: none; stroke: #55a868; stroke-width: 2.5"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="287.357802" y="83.272812" transform="rotate(-0 287.357802 83.272812)">Лучшее: 763 кластеров</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="287.357802" y="83.272812" transform="rotate(-0 287.357802 83.272812)">Лучшее: 763 кластеров</text>
     </g>
    </g>
   </g>
@@ -699,7 +699,7 @@ L 676.891635 35.460312
      </g>
     </g>
     <g id="text_26">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="684.891635" y="38.960312" transform="rotate(-0 684.891635 38.960312)">|Смещение|</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="684.891635" y="38.960312" transform="rotate(-0 684.891635 38.960312)">|Смещение|</text>
     </g>
     <g id="line2d_35">
      <path d="M 656.891635 50.416562 
@@ -711,7 +711,7 @@ L 676.891635 50.416562
      </g>
     </g>
     <g id="text_27">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="684.891635" y="53.916562" transform="rotate(-0 684.891635 53.916562)">SD</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="684.891635" y="53.916562" transform="rotate(-0 684.891635 53.916562)">SD</text>
     </g>
     <g id="line2d_36">
      <path d="M 656.891635 65.094687 
@@ -723,7 +723,7 @@ L 676.891635 65.094687
      </g>
     </g>
     <g id="text_28">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="684.891635" y="68.594687" transform="rotate(-0 684.891635 68.594687)">RMSE</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="684.891635" y="68.594687" transform="rotate(-0 684.891635 68.594687)">RMSE</text>
     </g>
     <g id="PathCollection_4">
      <path d="M 666.891635 87.167015 
@@ -740,7 +740,7 @@ z
 " style="fill: none; stroke: #55a868; stroke-width: 2.5"/>
     </g>
     <g id="text_29">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="684.891635" y="83.272812" transform="rotate(-0 684.891635 83.272812)">Лучшее: 40 кластеров</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="684.891635" y="83.272812" transform="rotate(-0 684.891635 83.272812)">Лучшее: 40 кластеров</text>
     </g>
    </g>
   </g>
@@ -1024,7 +1024,7 @@ L 871.759198 35.460312
      </g>
     </g>
     <g id="text_36">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="879.759198" y="38.960312" transform="rotate(-0 879.759198 38.960312)">|Смещение|</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="879.759198" y="38.960312" transform="rotate(-0 879.759198 38.960312)">|Смещение|</text>
     </g>
     <g id="line2d_53">
      <path d="M 851.759198 50.416562 
@@ -1036,7 +1036,7 @@ L 871.759198 50.416562
      </g>
     </g>
     <g id="text_37">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="879.759198" y="53.916562" transform="rotate(-0 879.759198 53.916562)">SD</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="879.759198" y="53.916562" transform="rotate(-0 879.759198 53.916562)">SD</text>
     </g>
     <g id="line2d_54">
      <path d="M 851.759198 65.094687 
@@ -1048,7 +1048,7 @@ L 871.759198 65.094687
      </g>
     </g>
     <g id="text_38">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="879.759198" y="68.594687" transform="rotate(-0 879.759198 68.594687)">RMSE</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="879.759198" y="68.594687" transform="rotate(-0 879.759198 68.594687)">RMSE</text>
     </g>
     <g id="PathCollection_6">
      <path d="M 861.759198 87.167015 
@@ -1065,7 +1065,7 @@ z
 " style="fill: none; stroke: #55a868; stroke-width: 2.5"/>
     </g>
     <g id="text_39">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="879.759198" y="83.272812" transform="rotate(-0 879.759198 83.272812)">Лучшее: 40 кластеров</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="879.759198" y="83.272812" transform="rotate(-0 879.759198 83.272812)">Лучшее: 40 кластеров</text>
     </g>
    </g>
   </g>

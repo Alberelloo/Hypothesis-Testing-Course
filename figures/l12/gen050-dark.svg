@@ -378,7 +378,7 @@ L 103.157891 218.643734
      </g>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="112.837891" y="222.878734" transform="rotate(-0 112.837891 222.878734)">Случайно, разница сумм</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="112.837891" y="222.878734" transform="rotate(-0 112.837891 222.878734)">Случайно, разница сумм</text>
     </g>
     <g id="line2d_21">
      <path d="M 78.957891 236.404266 
@@ -390,7 +390,7 @@ L 103.157891 236.404266
      </g>
     </g>
     <g id="text_20">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="112.837891" y="240.639266" transform="rotate(-0 112.837891 240.639266)">Случайно, GBR</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="112.837891" y="240.639266" transform="rotate(-0 112.837891 240.639266)">Случайно, GBR</text>
     </g>
     <g id="line2d_22">
      <path d="M 78.957891 254.164797 
@@ -402,7 +402,7 @@ L 103.157891 254.164797
      </g>
     </g>
     <g id="text_21">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="112.837891" y="258.399797" transform="rotate(-0 112.837891 258.399797)">Пары, разница сумм</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="112.837891" y="258.399797" transform="rotate(-0 112.837891 258.399797)">Пары, разница сумм</text>
     </g>
     <g id="line2d_23">
      <path d="M 78.957891 271.925328 
@@ -414,7 +414,7 @@ L 103.157891 271.925328
      </g>
     </g>
     <g id="text_22">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="112.837891" y="276.160328" transform="rotate(-0 112.837891 276.160328)">Пары, GBR</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="112.837891" y="276.160328" transform="rotate(-0 112.837891 276.160328)">Пары, GBR</text>
     </g>
    </g>
   </g>

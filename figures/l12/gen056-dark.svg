@@ -370,7 +370,7 @@ L 76.26375 39.303859
 " style="fill: none; stroke: #c44e52; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="85.94375" y="43.538859" transform="rotate(-0 85.94375 43.538859)">Настоящий эффект 5%</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="85.94375" y="43.538859" transform="rotate(-0 85.94375 43.538859)">Настоящий эффект 5%</text>
     </g>
     <g id="line2d_20">
      <path d="M 52.06375 57.064391 
@@ -379,7 +379,7 @@ L 76.26375 57.064391
 " style="fill: none; stroke-dasharray: 6.66,2.88; stroke-dashoffset: 0; stroke: #4c72b0; stroke-width: 1.8"/>
     </g>
     <g id="text_20">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="85.94375" y="61.299391" transform="rotate(-0 85.94375 61.299391)">95% диапазон плацебо</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="85.94375" y="61.299391" transform="rotate(-0 85.94375 61.299391)">95% диапазон плацебо</text>
     </g>
    </g>
   </g>

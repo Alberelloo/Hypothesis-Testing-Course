@@ -3656,7 +3656,7 @@ L 513.878 39.079047
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 1.5"/>
     </g>
     <g id="text_33">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="523.558" y="43.314047" transform="rotate(-0 523.558 43.314047)">линия обычных изменений</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="523.558" y="43.314047" transform="rotate(-0 523.558 43.314047)">линия обычных изменений</text>
     </g>
     <g id="PathCollection_4">
      <g>
@@ -3664,7 +3664,7 @@ L 513.878 39.079047
      </g>
     </g>
     <g id="text_34">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="523.558" y="61.074578" transform="rotate(-0 523.558 61.074578)">обычные изменения</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="523.558" y="61.074578" transform="rotate(-0 523.558 61.074578)">обычные изменения</text>
     </g>
     <g id="PathCollection_5">
      <g>
@@ -3672,7 +3672,7 @@ L 513.878 39.079047
      </g>
     </g>
     <g id="text_35">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="523.558" y="78.835109" transform="rotate(-0 523.558 78.835109)">промо-акции</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="523.558" y="78.835109" transform="rotate(-0 523.558 78.835109)">промо-акции</text>
     </g>
    </g>
   </g>

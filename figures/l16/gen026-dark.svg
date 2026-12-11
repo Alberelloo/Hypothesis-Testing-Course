@@ -470,7 +470,7 @@ L 87.807906 39.079047
 " style="fill: none; stroke: #c44e52; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_13">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="97.487906" y="43.314047" transform="rotate(-0 97.487906 43.314047)">Мета-регрессия</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="97.487906" y="43.314047" transform="rotate(-0 97.487906 43.314047)">Мета-регрессия</text>
     </g>
     <g id="line2d_13">
      <path d="M 63.607906 56.839578 
@@ -479,7 +479,7 @@ L 87.807906 56.839578
 " style="fill: none; stroke-dasharray: 7.4,3.2; stroke-dashoffset: 0; stroke: #55a868; stroke-width: 2"/>
     </g>
     <g id="text_14">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="97.487906" y="61.074578" transform="rotate(-0 97.487906 61.074578)">Настоящая зависимость</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="97.487906" y="61.074578" transform="rotate(-0 97.487906 61.074578)">Настоящая зависимость</text>
     </g>
    </g>
   </g>

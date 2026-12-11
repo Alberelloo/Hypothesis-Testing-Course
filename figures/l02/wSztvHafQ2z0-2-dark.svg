@@ -1087,7 +1087,7 @@ z
 " style="fill: #3498db; fill-opacity: 0.25; stroke: #3498db; stroke-linejoin: miter"/>
     </g>
     <g id="text_20">
-     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="436.23375" y="92.518125" transform="rotate(-0 436.23375 92.518125)">Контроль</text>
+     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="436.23375" y="92.518125" transform="rotate(-0 436.23375 92.518125)">Контроль</text>
     </g>
     <g id="patch_9">
      <path d="M 402.63375 110.131875 
@@ -1098,7 +1098,7 @@ z
 " style="fill: #e74c3c; fill-opacity: 0.25; stroke: #e74c3c; stroke-linejoin: miter"/>
     </g>
     <g id="text_21">
-     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="436.23375" y="110.131875" transform="rotate(-0 436.23375 110.131875)">Тест</text>
+     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="436.23375" y="110.131875" transform="rotate(-0 436.23375 110.131875)">Тест</text>
     </g>
     <g id="line2d_19">
      <path d="M 402.63375 123.545625 
@@ -1107,7 +1107,7 @@ L 426.63375 123.545625
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #3498db; stroke-width: 1.5"/>
     </g>
     <g id="text_22">
-     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="436.23375" y="127.745625" transform="rotate(-0 436.23375 127.745625)">Медиана контроль</text>
+     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="436.23375" y="127.745625" transform="rotate(-0 436.23375 127.745625)">Медиана контроль</text>
     </g>
     <g id="line2d_20">
      <path d="M 402.63375 141.159375 
@@ -1116,7 +1116,7 @@ L 426.63375 141.159375
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #e74c3c; stroke-width: 1.5"/>
     </g>
     <g id="text_23">
-     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="436.23375" y="145.359375" transform="rotate(-0 436.23375 145.359375)">Медиана тест</text>
+     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="436.23375" y="145.359375" transform="rotate(-0 436.23375 145.359375)">Медиана тест</text>
     </g>
    </g>
   </g>
@@ -2063,7 +2063,7 @@ L 985.686875 324.667812
 " style="fill: none; stroke: #3498db; stroke-width: 1.5; stroke-linecap: round"/>
     </g>
     <g id="text_39">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="993.686875" y="328.167812" transform="rotate(-0 993.686875 328.167812)">A/A эксперимент</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="993.686875" y="328.167812" transform="rotate(-0 993.686875 328.167812)">A/A эксперимент</text>
     </g>
     <g id="line2d_40">
      <path d="M 965.686875 339.345937 
@@ -2072,7 +2072,7 @@ L 985.686875 339.345937
 " style="fill: none; stroke: #e74c3c; stroke-width: 1.5; stroke-linecap: round"/>
     </g>
     <g id="text_40">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="993.686875" y="342.845937" transform="rotate(-0 993.686875 342.845937)">A/B эксперимент</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="993.686875" y="342.845937" transform="rotate(-0 993.686875 342.845937)">A/B эксперимент</text>
     </g>
     <g id="line2d_41">
      <path d="M 965.686875 354.024062 
@@ -2081,7 +2081,7 @@ L 985.686875 354.024062
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #9aa3af; stroke-opacity: 0.6; stroke-width: 1.5"/>
     </g>
     <g id="text_41">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="993.686875" y="357.524062" transform="rotate(-0 993.686875 357.524062)">Порог α</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="993.686875" y="357.524062" transform="rotate(-0 993.686875 357.524062)">Порог α</text>
     </g>
     <g id="line2d_42">
      <path d="M 965.686875 368.702187 
@@ -2090,7 +2090,7 @@ L 985.686875 368.702187
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #2980b9; stroke-width: 1.5"/>
     </g>
     <g id="text_42">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="993.686875" y="372.202187" transform="rotate(-0 993.686875 372.202187)">Эмпирическое α = 0.050</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="993.686875" y="372.202187" transform="rotate(-0 993.686875 372.202187)">Эмпирическое α = 0.050</text>
     </g>
     <g id="line2d_43">
      <path d="M 965.686875 383.380312 
@@ -2099,12 +2099,12 @@ L 985.686875 383.380312
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #c0392b; stroke-width: 1.5"/>
     </g>
     <g id="text_43">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="993.686875" y="386.880312" transform="rotate(-0 993.686875 386.880312)">Мощность = 0.800</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="993.686875" y="386.880312" transform="rotate(-0 993.686875 386.880312)">Мощность = 0.800</text>
     </g>
    </g>
   </g>
   <g id="text_44">
-   <text style="font-size: 14px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="569.0625" y="17.899062" transform="rotate(-0 569.0625 17.899062)">Критерий Манна — Уитни | n=9,000 | dist=exponential | Δ медиан ≈ 0.24 | r = 0.021 | α=0.05</text>
+   <text style="font-size: 14px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="569.0625" y="17.899062" transform="rotate(-0 569.0625 17.899062)">Критерий Манна — Уитни | n=9,000 | dist=exponential | Δ медиан ≈ 0.24 | r = 0.021 | α=0.05</text>
   </g>
  </g>
  <defs>

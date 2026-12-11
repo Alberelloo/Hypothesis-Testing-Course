@@ -390,7 +390,7 @@ L 42.29 39.079047
 " style="fill: none; stroke: #4c72b0; stroke-width: 1.5; stroke-linecap: round"/>
     </g>
     <g id="text_9">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="51.97" y="43.314047" transform="rotate(-0 51.97 43.314047)">История (prior)</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="51.97" y="43.314047" transform="rotate(-0 51.97 43.314047)">История (prior)</text>
     </g>
     <g id="line2d_12">
      <path d="M 18.09 56.839578 
@@ -399,7 +399,7 @@ L 42.29 56.839578
 " style="fill: none; stroke: #7f7f7f; stroke-width: 1.5; stroke-linecap: round"/>
     </g>
     <g id="text_10">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="51.97" y="61.074578" transform="rotate(-0 51.97 61.074578)">Данные теста</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="51.97" y="61.074578" transform="rotate(-0 51.97 61.074578)">Данные теста</text>
     </g>
     <g id="line2d_13">
      <path d="M 18.09 74.600109 
@@ -408,7 +408,7 @@ L 42.29 74.600109
 " style="fill: none; stroke: #55a868; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_11">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="51.97" y="78.835109" transform="rotate(-0 51.97 78.835109)">Сжатая оценка</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="51.97" y="78.835109" transform="rotate(-0 51.97 78.835109)">Сжатая оценка</text>
     </g>
    </g>
   </g>

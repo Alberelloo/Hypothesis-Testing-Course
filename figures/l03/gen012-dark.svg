@@ -284,7 +284,7 @@ z
 " style="fill: #55a868; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_23">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="140.055797" y="240.443807" transform="rotate(-0 140.055797 240.443807)">значимо и в согласии с меткой</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="140.055797" y="240.443807" transform="rotate(-0 140.055797 240.443807)">значимо и в согласии с меткой</text>
     </g>
     <g id="patch_20">
      <path d="M 362.574797 240.443807 
@@ -295,7 +295,7 @@ z
 " style="fill: #c44e52; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_24">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="396.454797" y="240.443807" transform="rotate(-0 396.454797 240.443807)">значимо, но против метки</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="396.454797" y="240.443807" transform="rotate(-0 396.454797 240.443807)">значимо, но против метки</text>
     </g>
     <g id="patch_21">
      <path d="M 588.485578 240.443807 
@@ -306,7 +306,7 @@ z
 " style="fill: #cccccc; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_25">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="622.365578" y="240.443807" transform="rotate(-0 622.365578 240.443807)">не двинулась</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="622.365578" y="240.443807" transform="rotate(-0 622.365578 240.443807)">не двинулась</text>
     </g>
    </g>
   </g>

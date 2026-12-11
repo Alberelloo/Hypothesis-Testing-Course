@@ -331,7 +331,7 @@ L 197.422375 235.060797
      </g>
     </g>
     <g id="text_20">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="207.102375" y="239.295797" transform="rotate(-0 207.102375 239.295797)">Все данные</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="207.102375" y="239.295797" transform="rotate(-0 207.102375 239.295797)">Все данные</text>
     </g>
     <g id="line2d_22">
      <path d="M 173.222375 252.821328 
@@ -343,7 +343,7 @@ L 197.422375 252.821328
      </g>
     </g>
     <g id="text_21">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="207.102375" y="257.056328" transform="rotate(-0 207.102375 257.056328)">Без периодов переноса</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="207.102375" y="257.056328" transform="rotate(-0 207.102375 257.056328)">Без периодов переноса</text>
     </g>
    </g>
   </g>

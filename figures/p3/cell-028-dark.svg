@@ -336,7 +336,7 @@ L 465.669109 39.303859
      </g>
     </g>
     <g id="text_14">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="475.349109" y="43.538859" transform="rotate(-0 475.349109 43.538859)">Только пилот</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="475.349109" y="43.538859" transform="rotate(-0 475.349109 43.538859)">Только пилот</text>
     </g>
     <g id="line2d_17">
      <path d="M 441.469109 57.064391 
@@ -348,7 +348,7 @@ L 465.669109 57.064391
      </g>
     </g>
     <g id="text_15">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="475.349109" y="61.299391" transform="rotate(-0 475.349109 61.299391)">Пары по уровню</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="475.349109" y="61.299391" transform="rotate(-0 475.349109 61.299391)">Пары по уровню</text>
     </g>
     <g id="line2d_18">
      <path d="M 441.469109 74.824922 
@@ -360,7 +360,7 @@ L 465.669109 74.824922
      </g>
     </g>
     <g id="text_16">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="475.349109" y="79.059922" transform="rotate(-0 475.349109 79.059922)">DiD</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="475.349109" y="79.059922" transform="rotate(-0 475.349109 79.059922)">DiD</text>
     </g>
     <g id="line2d_19">
      <path d="M 441.469109 92.585453 
@@ -372,7 +372,7 @@ L 465.669109 92.585453
      </g>
     </g>
     <g id="text_17">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="475.349109" y="96.820453" transform="rotate(-0 475.349109 96.820453)">CUPED</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="475.349109" y="96.820453" transform="rotate(-0 475.349109 96.820453)">CUPED</text>
     </g>
     <g id="line2d_20">
      <path d="M 441.469109 110.345984 
@@ -384,7 +384,7 @@ L 465.669109 110.345984
      </g>
     </g>
     <g id="text_18">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="475.349109" y="114.580984" transform="rotate(-0 475.349109 114.580984)">Пары + DiD</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="475.349109" y="114.580984" transform="rotate(-0 475.349109 114.580984)">Пары + DiD</text>
     </g>
    </g>
   </g>

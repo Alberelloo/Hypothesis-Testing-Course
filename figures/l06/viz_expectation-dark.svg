@@ -1494,9 +1494,9 @@ L 359.411042 49.438125
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_14">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(48.872375 16.563375)">Консервативный</text>
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(48.872375 30.00075)">(изменение CTA-кнопки)</text>
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(48.872375 43.438125)">μ = 0.0%, σ = 4.0%</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(48.872375 16.563375)">Консервативный</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(48.872375 30.00075)">(изменение CTA-кнопки)</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(48.872375 43.438125)">μ = 0.0%, σ = 4.0%</text>
    </g>
    <g id="legend_1">
     <g id="patch_7">
@@ -1522,7 +1522,7 @@ z
 " style="fill: #55a868; fill-opacity: 0.35; stroke: #55a868; stroke-opacity: 0.35; stroke-linejoin: miter"/>
     </g>
     <g id="text_15">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="85.872375" y="66.036562" transform="rotate(-0 85.872375 66.036562)">θ &gt; 0: 50.0%</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="85.872375" y="66.036562" transform="rotate(-0 85.872375 66.036562)">θ &gt; 0: 50.0%</text>
     </g>
     <g id="patch_9">
      <path d="M 57.872375 80.714687 
@@ -1533,7 +1533,7 @@ z
 " style="fill: #c44e52; fill-opacity: 0.35; stroke: #c44e52; stroke-opacity: 0.35; stroke-linejoin: miter"/>
     </g>
     <g id="text_16">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="85.872375" y="80.714687" transform="rotate(-0 85.872375 80.714687)">θ &lt; 0: 50.0%</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="85.872375" y="80.714687" transform="rotate(-0 85.872375 80.714687)">θ &lt; 0: 50.0%</text>
     </g>
    </g>
   </g>
@@ -3016,9 +3016,9 @@ L 709.005708 49.438125
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_30">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(398.467042 16.563375)">Умеренный</text>
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(398.467042 30.00075)">(редизайн корзины)</text>
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(398.467042 43.438125)">μ = 2.0%, σ = 6.0%</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(398.467042 16.563375)">Умеренный</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(398.467042 30.00075)">(редизайн корзины)</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(398.467042 43.438125)">μ = 2.0%, σ = 6.0%</text>
    </g>
    <g id="legend_2">
     <g id="patch_15">
@@ -3044,7 +3044,7 @@ z
 " style="fill: #55a868; fill-opacity: 0.35; stroke: #55a868; stroke-opacity: 0.35; stroke-linejoin: miter"/>
     </g>
     <g id="text_31">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="435.467042" y="66.036562" transform="rotate(-0 435.467042 66.036562)">θ &gt; 0: 63.1%</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="435.467042" y="66.036562" transform="rotate(-0 435.467042 66.036562)">θ &gt; 0: 63.1%</text>
     </g>
     <g id="patch_17">
      <path d="M 407.467042 80.714687 
@@ -3055,7 +3055,7 @@ z
 " style="fill: #c44e52; fill-opacity: 0.35; stroke: #c44e52; stroke-opacity: 0.35; stroke-linejoin: miter"/>
     </g>
     <g id="text_32">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="435.467042" y="80.714687" transform="rotate(-0 435.467042 80.714687)">θ &lt; 0: 36.9%</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="435.467042" y="80.714687" transform="rotate(-0 435.467042 80.714687)">θ &lt; 0: 36.9%</text>
     </g>
    </g>
   </g>
@@ -4500,9 +4500,9 @@ L 1058.600375 49.438125
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_45">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(748.061708 16.318125)">Оптимистичный</text>
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(748.061708 30.00075)">(убрать поле купона)</text>
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(748.061708 43.438125)">μ = 3.3%, σ = 1.5%</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(748.061708 16.318125)">Оптимистичный</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(748.061708 30.00075)">(убрать поле купона)</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(748.061708 43.438125)">μ = 3.3%, σ = 1.5%</text>
    </g>
    <g id="legend_3">
     <g id="patch_23">
@@ -4528,7 +4528,7 @@ z
 " style="fill: #55a868; fill-opacity: 0.35; stroke: #55a868; stroke-opacity: 0.35; stroke-linejoin: miter"/>
     </g>
     <g id="text_46">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="785.061708" y="66.036562" transform="rotate(-0 785.061708 66.036562)">θ &gt; 0: 98.6%</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="785.061708" y="66.036562" transform="rotate(-0 785.061708 66.036562)">θ &gt; 0: 98.6%</text>
     </g>
     <g id="patch_25">
      <path d="M 757.061708 80.714687 
@@ -4539,7 +4539,7 @@ z
 " style="fill: #c44e52; fill-opacity: 0.35; stroke: #c44e52; stroke-opacity: 0.35; stroke-linejoin: miter"/>
     </g>
     <g id="text_47">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="785.061708" y="80.714687" transform="rotate(-0 785.061708 80.714687)">θ &lt; 0: 1.4%</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="785.061708" y="80.714687" transform="rotate(-0 785.061708 80.714687)">θ &lt; 0: 1.4%</text>
     </g>
    </g>
   </g>

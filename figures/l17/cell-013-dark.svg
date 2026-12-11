@@ -1028,7 +1028,7 @@ L 496.030797 39.303859
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 1.5"/>
     </g>
     <g id="text_17">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="505.710797" y="43.538859" transform="rotate(-0 505.710797 43.538859)">Ожидание: 1000 человек</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="505.710797" y="43.538859" transform="rotate(-0 505.710797 43.538859)">Ожидание: 1000 человек</text>
     </g>
    </g>
   </g>

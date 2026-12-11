@@ -250,7 +250,7 @@ L 420.538344 194.084516
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #c44e52; stroke-width: 1.5"/>
     </g>
     <g id="text_13">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="430.218344" y="198.319516" transform="rotate(-0 430.218344 198.319516)">Порог окупаемости 1.8%</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="430.218344" y="198.319516" transform="rotate(-0 430.218344 198.319516)">Порог окупаемости 1.8%</text>
     </g>
    </g>
   </g>

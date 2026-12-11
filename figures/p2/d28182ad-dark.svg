@@ -535,7 +535,7 @@ L 419.958125 37.638219
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #d62728; stroke-width: 1.5"/>
     </g>
     <g id="text_15">
-     <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="428.758125" y="41.488219" transform="rotate(-0 428.758125 41.488219)">α = 0.05</text>
+     <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="428.758125" y="41.488219" transform="rotate(-0 428.758125 41.488219)">α = 0.05</text>
     </g>
    </g>
   </g>
@@ -1066,7 +1066,7 @@ L 924.903125 37.638219
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #d62728; stroke-width: 1.5"/>
     </g>
     <g id="text_32">
-     <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="933.703125" y="41.488219" transform="rotate(-0 933.703125 41.488219)">α = 0.05</text>
+     <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="933.703125" y="41.488219" transform="rotate(-0 933.703125 41.488219)">α = 0.05</text>
     </g>
    </g>
   </g>

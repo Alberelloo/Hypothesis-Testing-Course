@@ -571,8 +571,8 @@ L 914.833875 33.875875
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_7">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(39.795875 15.558281)">Вариант A: истинный RPV 1.00, оценка 1.00</text>
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(39.795875 27.875875)">среднее -14.36%, 94% HDI [-17.17%; -11.31%], P(&gt; 0) = 0.000</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(39.795875 15.558281)">Вариант A: истинный RPV 1.00, оценка 1.00</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(39.795875 27.875875)">среднее -14.36%, 94% HDI [-17.17%; -11.31%], P(&gt; 0) = 0.000</text>
    </g>
   </g>
   <g id="axes_2">
@@ -1133,8 +1133,8 @@ L 914.833875 242.677875
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_19">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(39.795875 224.360281)">Вариант B: истинный RPV 1.16, оценка 1.16</text>
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(39.795875 236.677875)">среднее 16.80%, 94% HDI [12.75%; 20.73%], P(&gt; 0) = 1.000</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(39.795875 224.360281)">Вариант B: истинный RPV 1.16, оценка 1.16</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(39.795875 236.677875)">среднее 16.80%, 94% HDI [12.75%; 20.73%], P(&gt; 0) = 1.000</text>
    </g>
   </g>
  </g>

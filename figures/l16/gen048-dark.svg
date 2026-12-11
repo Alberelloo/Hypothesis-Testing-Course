@@ -538,7 +538,7 @@ z
      </g>
     </g>
     <g id="text_13">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="89.942719" y="39.29125" transform="rotate(-0 89.942719 39.29125)">Не опубликовано</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="89.942719" y="39.29125" transform="rotate(-0 89.942719 39.29125)">Не опубликовано</text>
     </g>
     <g id="PathCollection_4">
      <g>
@@ -546,7 +546,7 @@ z
      </g>
     </g>
     <g id="text_14">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="89.942719" y="54.139687" transform="rotate(-0 89.942719 54.139687)">Опубликовано</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="89.942719" y="54.139687" transform="rotate(-0 89.942719 54.139687)">Опубликовано</text>
     </g>
     <g id="line2d_15">
      <path d="M 61.942719 65.317813 
@@ -555,7 +555,7 @@ L 81.942719 65.317813
 " style="fill: none; stroke: #55a868; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_15">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="89.942719" y="68.817813" transform="rotate(-0 89.942719 68.817813)">Мета-оценка -0.001</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="89.942719" y="68.817813" transform="rotate(-0 89.942719 68.817813)">Мета-оценка -0.001</text>
     </g>
     <g id="line2d_16">
      <path d="M 61.942719 79.995937 
@@ -564,7 +564,7 @@ L 81.942719 79.995937
 " style="fill: none; stroke: #c44e52; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_16">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="89.942719" y="83.495937" transform="rotate(-0 89.942719 83.495937)">Простое среднее -0.007</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="89.942719" y="83.495937" transform="rotate(-0 89.942719 83.495937)">Простое среднее -0.007</text>
     </g>
    </g>
   </g>
@@ -1040,7 +1040,7 @@ z
      </g>
     </g>
     <g id="text_24">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="483.664052" y="39.29125" transform="rotate(-0 483.664052 39.29125)">Не опубликовано</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="483.664052" y="39.29125" transform="rotate(-0 483.664052 39.29125)">Не опубликовано</text>
     </g>
     <g id="PathCollection_8">
      <g>
@@ -1048,7 +1048,7 @@ z
      </g>
     </g>
     <g id="text_25">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="483.664052" y="54.139687" transform="rotate(-0 483.664052 54.139687)">Опубликовано</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="483.664052" y="54.139687" transform="rotate(-0 483.664052 54.139687)">Опубликовано</text>
     </g>
     <g id="line2d_31">
      <path d="M 455.664052 65.317813 
@@ -1057,7 +1057,7 @@ L 475.664052 65.317813
 " style="fill: none; stroke: #55a868; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_26">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="483.664052" y="68.817813" transform="rotate(-0 483.664052 68.817813)">Мета-оценка 0.013</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="483.664052" y="68.817813" transform="rotate(-0 483.664052 68.817813)">Мета-оценка 0.013</text>
     </g>
     <g id="line2d_32">
      <path d="M 455.664052 79.995937 
@@ -1066,7 +1066,7 @@ L 475.664052 79.995937
 " style="fill: none; stroke: #c44e52; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_27">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="483.664052" y="83.495937" transform="rotate(-0 483.664052 83.495937)">Простое среднее 0.041</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="483.664052" y="83.495937" transform="rotate(-0 483.664052 83.495937)">Простое среднее 0.041</text>
     </g>
    </g>
   </g>
@@ -1542,7 +1542,7 @@ z
      </g>
     </g>
     <g id="text_35">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="877.385385" y="39.29125" transform="rotate(-0 877.385385 39.29125)">Не опубликовано</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="877.385385" y="39.29125" transform="rotate(-0 877.385385 39.29125)">Не опубликовано</text>
     </g>
     <g id="PathCollection_12">
      <g>
@@ -1550,7 +1550,7 @@ z
      </g>
     </g>
     <g id="text_36">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="877.385385" y="54.139687" transform="rotate(-0 877.385385 54.139687)">Опубликовано</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="877.385385" y="54.139687" transform="rotate(-0 877.385385 54.139687)">Опубликовано</text>
     </g>
     <g id="line2d_47">
      <path d="M 849.385385 65.317813 
@@ -1559,7 +1559,7 @@ L 869.385385 65.317813
 " style="fill: none; stroke: #55a868; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_37">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="877.385385" y="68.817813" transform="rotate(-0 877.385385 68.817813)">Мета-оценка 0.019</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="877.385385" y="68.817813" transform="rotate(-0 877.385385 68.817813)">Мета-оценка 0.019</text>
     </g>
     <g id="line2d_48">
      <path d="M 849.385385 79.995937 
@@ -1568,7 +1568,7 @@ L 869.385385 79.995937
 " style="fill: none; stroke: #c44e52; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_38">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="877.385385" y="83.495937" transform="rotate(-0 877.385385 83.495937)">Простое среднее 0.126</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="877.385385" y="83.495937" transform="rotate(-0 877.385385 83.495937)">Простое среднее 0.126</text>
     </g>
    </g>
   </g>

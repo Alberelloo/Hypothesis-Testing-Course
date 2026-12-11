@@ -384,7 +384,7 @@ z
      </g>
     </g>
     <g id="text_12">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="97.487906" y="43.314047" transform="rotate(-0 97.487906 43.314047)">A/B-тест: ресэмплирование</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="97.487906" y="43.314047" transform="rotate(-0 97.487906 43.314047)">A/B-тест: ресэмплирование</text>
     </g>
     <g id="line2d_12">
      <path d="M 63.607906 56.839578 
@@ -393,7 +393,7 @@ L 87.807906 56.839578
 " style="fill: none; stroke: #c44e52; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_13">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="97.487906" y="61.074578" transform="rotate(-0 97.487906 61.074578)">A/B-тест: формула</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="97.487906" y="61.074578" transform="rotate(-0 97.487906 61.074578)">A/B-тест: формула</text>
     </g>
     <g id="PathCollection_4">
      <g>
@@ -401,7 +401,7 @@ L 87.807906 56.839578
      </g>
     </g>
     <g id="text_14">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="97.487906" y="78.835109" transform="rotate(-0 97.487906 78.835109)">Interleaving: ресэмплирование</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="97.487906" y="78.835109" transform="rotate(-0 97.487906 78.835109)">Interleaving: ресэмплирование</text>
     </g>
     <g id="line2d_13">
      <path d="M 63.607906 92.360641 
@@ -410,7 +410,7 @@ L 87.807906 92.360641
 " style="fill: none; stroke: #4c72b0; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_15">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="97.487906" y="96.595641" transform="rotate(-0 97.487906 96.595641)">Interleaving: формула</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="97.487906" y="96.595641" transform="rotate(-0 97.487906 96.595641)">Interleaving: формула</text>
     </g>
     <g id="line2d_14">
      <path d="M 63.607906 110.121172 
@@ -419,7 +419,7 @@ L 87.807906 110.121172
 " style="fill: none; stroke-dasharray: 4.44,1.92; stroke-dashoffset: 0; stroke: #9aa3af; stroke-width: 1.2"/>
     </g>
     <g id="text_16">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="97.487906" y="114.356172" transform="rotate(-0 97.487906 114.356172)">Мощность 80%</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="97.487906" y="114.356172" transform="rotate(-0 97.487906 114.356172)">Мощность 80%</text>
     </g>
    </g>
   </g>

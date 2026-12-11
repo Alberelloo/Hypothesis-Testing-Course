@@ -390,7 +390,7 @@ z
 " style="fill: #7f7f7f; opacity: 0.7; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_16">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="93.642375" y="43.520125" transform="rotate(-0 93.642375 43.520125)">Случайные разбиения</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="93.642375" y="43.520125" transform="rotate(-0 93.642375 43.520125)">Случайные разбиения</text>
     </g>
     <g id="line2d_16">
      <path d="M 59.762375 57.045656 
@@ -399,7 +399,7 @@ L 83.962375 57.045656
 " style="fill: none; stroke: #4c72b0; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_17">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="93.642375" y="61.280656" transform="rotate(-0 93.642375 61.280656)">Первая волна: 0.42</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="93.642375" y="61.280656" transform="rotate(-0 93.642375 61.280656)">Первая волна: 0.42</text>
     </g>
     <g id="line2d_17">
      <path d="M 59.762375 74.806188 
@@ -408,7 +408,7 @@ L 83.962375 74.806188
 " style="fill: none; stroke: #c44e52; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_18">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="93.642375" y="79.041188" transform="rotate(-0 93.642375 79.041188)">Список и мэтчинг: 0.63</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="93.642375" y="79.041188" transform="rotate(-0 93.642375 79.041188)">Список и мэтчинг: 0.63</text>
     </g>
     <g id="line2d_18">
      <path d="M 59.762375 92.566719 
@@ -417,7 +417,7 @@ L 83.962375 92.566719
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #9aa3af; stroke-width: 1.5"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="93.642375" y="96.801719" transform="rotate(-0 93.642375 96.801719)">0.5</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="93.642375" y="96.801719" transform="rotate(-0 93.642375 96.801719)">0.5</text>
     </g>
    </g>
   </g>

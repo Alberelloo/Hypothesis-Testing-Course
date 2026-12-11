@@ -335,7 +335,7 @@ L 344.130344 39.079047
      </g>
     </g>
     <g id="text_15">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="353.810344" y="43.314047" transform="rotate(-0 353.810344 43.314047)">Эффект = 0.5 MDE</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="353.810344" y="43.314047" transform="rotate(-0 353.810344 43.314047)">Эффект = 0.5 MDE</text>
     </g>
     <g id="line2d_17">
      <path d="M 319.930344 56.839578 
@@ -347,7 +347,7 @@ L 344.130344 56.839578
      </g>
     </g>
     <g id="text_16">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="353.810344" y="61.074578" transform="rotate(-0 353.810344 61.074578)">Эффект = 1.0 MDE</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="353.810344" y="61.074578" transform="rotate(-0 353.810344 61.074578)">Эффект = 1.0 MDE</text>
     </g>
     <g id="line2d_18">
      <path d="M 319.930344 74.600109 
@@ -359,7 +359,7 @@ L 344.130344 74.600109
      </g>
     </g>
     <g id="text_17">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="353.810344" y="78.835109" transform="rotate(-0 353.810344 78.835109)">Эффект = 1.5 MDE</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="353.810344" y="78.835109" transform="rotate(-0 353.810344 78.835109)">Эффект = 1.5 MDE</text>
     </g>
     <g id="line2d_19">
      <path d="M 319.930344 92.360641 
@@ -368,7 +368,7 @@ L 344.130344 92.360641
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #9aa3af; stroke-width: 1.5"/>
     </g>
     <g id="text_18">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="353.810344" y="96.595641" transform="rotate(-0 353.810344 96.595641)">Истинный эффект</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="353.810344" y="96.595641" transform="rotate(-0 353.810344 96.595641)">Истинный эффект</text>
     </g>
    </g>
   </g>
@@ -1538,7 +1538,7 @@ z
 " style="fill: #7f7f7f; opacity: 0.5; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_37">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="816.015484" y="43.314047" transform="rotate(-0 816.015484 43.314047)">Все тесты</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="816.015484" y="43.314047" transform="rotate(-0 816.015484 43.314047)">Все тесты</text>
     </g>
     <g id="patch_133">
      <path d="M 782.135484 61.074578 
@@ -1549,7 +1549,7 @@ z
 " style="fill: #c44e52; opacity: 0.6; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_38">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="816.015484" y="61.074578" transform="rotate(-0 816.015484 61.074578)">Остановленные до дня 7</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="816.015484" y="61.074578" transform="rotate(-0 816.015484 61.074578)">Остановленные до дня 7</text>
     </g>
     <g id="line2d_36">
      <path d="M 782.135484 74.600109 
@@ -1558,7 +1558,7 @@ L 806.335484 74.600109
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #9aa3af; stroke-width: 1.5"/>
     </g>
     <g id="text_39">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="816.015484" y="78.835109" transform="rotate(-0 816.015484 78.835109)">Истинный эффект</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="816.015484" y="78.835109" transform="rotate(-0 816.015484 78.835109)">Истинный эффект</text>
     </g>
    </g>
   </g>

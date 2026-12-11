@@ -442,7 +442,7 @@ L 642.505609 39.079047
 " style="fill: none; stroke: #4c72b0; stroke-width: 1.5; stroke-linecap: round"/>
     </g>
     <g id="text_12">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="652.185609" y="43.314047" transform="rotate(-0 652.185609 43.314047)">История (prior)</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="652.185609" y="43.314047" transform="rotate(-0 652.185609 43.314047)">История (prior)</text>
     </g>
     <g id="line2d_15">
      <path d="M 618.305609 56.839578 
@@ -451,7 +451,7 @@ L 642.505609 56.839578
 " style="fill: none; stroke: #7f7f7f; stroke-width: 1.5; stroke-linecap: round"/>
     </g>
     <g id="text_13">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="652.185609" y="61.074578" transform="rotate(-0 652.185609 61.074578)">Данные теста</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="652.185609" y="61.074578" transform="rotate(-0 652.185609 61.074578)">Данные теста</text>
     </g>
     <g id="line2d_16">
      <path d="M 618.305609 74.600109 
@@ -460,7 +460,7 @@ L 642.505609 74.600109
 " style="fill: none; stroke: #55a868; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_14">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="652.185609" y="78.835109" transform="rotate(-0 652.185609 78.835109)">Сжатая оценка</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="652.185609" y="78.835109" transform="rotate(-0 652.185609 78.835109)">Сжатая оценка</text>
     </g>
    </g>
   </g>

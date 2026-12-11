@@ -1202,7 +1202,7 @@ z
 " style="fill: #7f7f7f; opacity: 0.6; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_18">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="415.344313" y="38.916563" transform="rotate(-0 415.344313 38.916563)">Индивидуальная</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="415.344313" y="38.916563" transform="rotate(-0 415.344313 38.916563)">Индивидуальная</text>
     </g>
     <g id="patch_129">
      <path d="M 387.344313 53.594688 
@@ -1213,7 +1213,7 @@ z
 " style="fill: #4c72b0; opacity: 0.6; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="415.344313" y="53.594688" transform="rotate(-0 415.344313 53.594688)">Кластерная</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="415.344313" y="53.594688" transform="rotate(-0 415.344313 53.594688)">Кластерная</text>
     </g>
    </g>
   </g>

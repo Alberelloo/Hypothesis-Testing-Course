@@ -332,7 +332,7 @@ L 45.708832 242.540312
      </g>
     </g>
     <g id="text_10">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="58.708832" y="246.040312" transform="rotate(-0 58.708832 246.040312)">Фиксированные: 0.60</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="58.708832" y="246.040312" transform="rotate(-0 58.708832 246.040312)">Фиксированные: 0.60</text>
     </g>
     <g id="LineCollection_5">
      <path d="M 35.708832 257.218437 
@@ -356,7 +356,7 @@ L 45.708832 257.218437
      </g>
     </g>
     <g id="text_11">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="58.708832" y="260.718437" transform="rotate(-0 58.708832 260.718437)">Случайные: 0.60</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="58.708832" y="260.718437" transform="rotate(-0 58.708832 260.718437)">Случайные: 0.60</text>
     </g>
    </g>
   </g>

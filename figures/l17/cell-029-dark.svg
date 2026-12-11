@@ -261,7 +261,7 @@ L 479.219047 39.079047
 " style="fill: none; stroke: #c44e52; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_16">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="488.899047" y="43.314047" transform="rotate(-0 488.899047 43.314047)">Те же бакеты</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="488.899047" y="43.314047" transform="rotate(-0 488.899047 43.314047)">Те же бакеты</text>
     </g>
     <g id="line2d_16">
      <path d="M 455.019047 56.839578 
@@ -270,7 +270,7 @@ L 479.219047 56.839578
 " style="fill: none; stroke: #4c72b0; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_17">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="488.899047" y="61.074578" transform="rotate(-0 488.899047 61.074578)">Новая соль</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="488.899047" y="61.074578" transform="rotate(-0 488.899047 61.074578)">Новая соль</text>
     </g>
    </g>
   </g>

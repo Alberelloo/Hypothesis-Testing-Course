@@ -209,10 +209,10 @@ L 358.358357 154.62
     <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="309.836618" y="109.752375" transform="rotate(-0 309.836618 109.752375)">50.2</text>
    </g>
    <g id="text_15">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="406.880096" y="109.752375" transform="rotate(-0 406.880096 109.752375)">0.0</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="406.880096" y="109.752375" transform="rotate(-0 406.880096 109.752375)">0.0</text>
    </g>
    <g id="text_16">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="309.836618" y="206.772375" transform="rotate(-0 309.836618 206.772375)">0.0</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="309.836618" y="206.772375" transform="rotate(-0 309.836618 206.772375)">0.0</text>
    </g>
    <g id="text_17">
     <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="406.880096" y="206.772375" transform="rotate(-0 406.880096 206.772375)">49.8</text>
@@ -400,7 +400,7 @@ L 824.167053 154.62
 " clip-path="url(#pa5faa753e6)" style="fill: #c3daee; stroke: #ffffff"/>
    </g>
    <g id="text_32">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="775.645314" y="109.752375" transform="rotate(-0 775.645314 109.752375)">13.0</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="775.645314" y="109.752375" transform="rotate(-0 775.645314 109.752375)">13.0</text>
    </g>
    <g id="text_33">
     <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="872.688792" y="109.752375" transform="rotate(-0 872.688792 109.752375)">37.0</text>
@@ -409,7 +409,7 @@ L 824.167053 154.62
     <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="775.645314" y="206.772375" transform="rotate(-0 775.645314 206.772375)">37.0</text>
    </g>
    <g id="text_35">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="872.688792" y="206.772375" transform="rotate(-0 872.688792 206.772375)">13.0</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="872.688792" y="206.772375" transform="rotate(-0 872.688792 206.772375)">13.0</text>
    </g>
    <g id="text_36">
     <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(743.679709 39.282406)">Java hashCode, разные соли</text>
@@ -417,7 +417,7 @@ L 824.167053 154.62
    </g>
   </g>
   <g id="text_37">
-   <text style="font-size: 15.84px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="460.410531" y="19.235925" transform="rotate(-0 460.410531 19.235925)">Матрица пересечения двух тестов: при независимости в каждой клетке 25%</text>
+   <text style="font-size: 15.84px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="460.410531" y="19.235925" transform="rotate(-0 460.410531 19.235925)">Матрица пересечения двух тестов: при независимости в каждой клетке 25%</text>
   </g>
  </g>
  <defs>

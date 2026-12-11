@@ -227,7 +227,7 @@ L 381.78 220.675984
      </g>
     </g>
     <g id="text_12">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="391.46" y="224.910984" transform="rotate(-0 391.46 224.910984)">B выключен</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="391.46" y="224.910984" transform="rotate(-0 391.46 224.910984)">B выключен</text>
     </g>
     <g id="line2d_13">
      <path d="M 357.58 238.436516 
@@ -239,7 +239,7 @@ L 381.78 238.436516
      </g>
     </g>
     <g id="text_13">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="391.46" y="242.671516" transform="rotate(-0 391.46 242.671516)">B включён</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="391.46" y="242.671516" transform="rotate(-0 391.46 242.671516)">B включён</text>
     </g>
    </g>
   </g>

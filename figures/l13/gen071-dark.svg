@@ -606,8 +606,8 @@ L 914.8825 33.875875
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_14">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(47.4945 15.558281)">Априорный аплифт B к A, BetaPrior(alpha=23, beta=77)</text>
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(47.4945 27.875875)">среднее 3.49%, 94% HDI [-47.57%; 53.70%], P(&gt; 0) = 0.503</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(47.4945 15.558281)">Априорный аплифт B к A, BetaPrior(alpha=23, beta=77)</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(47.4945 27.875875)">среднее 3.49%, 94% HDI [-47.57%; 53.70%], P(&gt; 0) = 0.503</text>
    </g>
   </g>
   <g id="axes_2">
@@ -1198,8 +1198,8 @@ L 914.8825 260.747875
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_29">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(47.4945 242.430281)">Априорный аплифт B к A, BetaPrior(alpha=2300, beta=7700)</text>
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(47.4945 254.747875)">среднее 0.01%, 94% HDI [-4.71%; 4.94%], P(&gt; 0) = 0.500</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(47.4945 242.430281)">Априорный аплифт B к A, BetaPrior(alpha=2300, beta=7700)</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(47.4945 254.747875)">среднее 0.01%, 94% HDI [-4.71%; 4.94%], P(&gt; 0) = 0.500</text>
    </g>
   </g>
  </g>

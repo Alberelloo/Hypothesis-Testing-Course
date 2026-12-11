@@ -6282,7 +6282,7 @@ L 383.440609 325.880937
     </g>
    </g>
    <g id="text_33">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="391.440609" y="329.380937" transform="rotate(-0 391.440609 329.380937)">ε-greedy, ε = 0.1</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="391.440609" y="329.380937" transform="rotate(-0 391.440609 329.380937)">ε-greedy, ε = 0.1</text>
    </g>
    <g id="line2d_40">
     <path d="M 363.440609 340.559062 
@@ -6294,7 +6294,7 @@ L 383.440609 340.559062
     </g>
    </g>
    <g id="text_34">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="391.440609" y="344.059062" transform="rotate(-0 391.440609 344.059062)">ε-greedy, ε = 0.01</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="391.440609" y="344.059062" transform="rotate(-0 391.440609 344.059062)">ε-greedy, ε = 0.01</text>
    </g>
    <g id="line2d_41">
     <path d="M 504.023422 325.880937 
@@ -6306,7 +6306,7 @@ L 524.023422 325.880937
     </g>
    </g>
    <g id="text_35">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="532.023422" y="329.380937" transform="rotate(-0 532.023422 329.380937)">Softmax, τ = 0.05</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="532.023422" y="329.380937" transform="rotate(-0 532.023422 329.380937)">Softmax, τ = 0.05</text>
    </g>
    <g id="line2d_42">
     <path d="M 504.023422 340.559062 
@@ -6318,7 +6318,7 @@ L 524.023422 340.559062
     </g>
    </g>
    <g id="text_36">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="532.023422" y="344.059062" transform="rotate(-0 532.023422 344.059062)">UCB1</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="532.023422" y="344.059062" transform="rotate(-0 532.023422 344.059062)">UCB1</text>
    </g>
    <g id="line2d_43">
     <path d="M 642.921859 325.880937 
@@ -6330,7 +6330,7 @@ L 662.921859 325.880937
     </g>
    </g>
    <g id="text_37">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="670.921859" y="329.380937" transform="rotate(-0 670.921859 329.380937)">Bayesian UCB, c = 3</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="670.921859" y="329.380937" transform="rotate(-0 670.921859 329.380937)">Bayesian UCB, c = 3</text>
    </g>
    <g id="line2d_44">
     <path d="M 642.921859 340.559062 
@@ -6342,7 +6342,7 @@ L 662.921859 340.559062
     </g>
    </g>
    <g id="text_38">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="670.921859" y="344.059062" transform="rotate(-0 670.921859 344.059062)">Thompson Sampling</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="670.921859" y="344.059062" transform="rotate(-0 670.921859 344.059062)">Thompson Sampling</text>
    </g>
   </g>
  </g>

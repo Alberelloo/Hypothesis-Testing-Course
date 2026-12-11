@@ -6513,7 +6513,7 @@ L 83.962375 39.079047
 " style="fill: none; stroke: #c44e52; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_17">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="93.642375" y="43.314047" transform="rotate(-0 93.642375 43.314047)">Приор: Beta(7.5, 42.5)</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="93.642375" y="43.314047" transform="rotate(-0 93.642375 43.314047)">Приор: Beta(7.5, 42.5)</text>
     </g>
     <g id="line2d_18">
      <path d="M 59.762375 57.045656 
@@ -6522,7 +6522,7 @@ L 83.962375 57.045656
 " style="fill: none; stroke: #4c72b0; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_18">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="93.642375" y="61.280656" transform="rotate(-0 93.642375 61.280656)">Правдоподобие</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="93.642375" y="61.280656" transform="rotate(-0 93.642375 61.280656)">Правдоподобие</text>
     </g>
     <g id="line2d_19">
      <path d="M 59.762375 74.806188 
@@ -6531,7 +6531,7 @@ L 83.962375 74.806188
 " style="fill: none; stroke: #55a868; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="93.642375" y="79.041188" transform="rotate(-0 93.642375 79.041188)">Постериор: Beta(97.5, 52.5)</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="93.642375" y="79.041188" transform="rotate(-0 93.642375 79.041188)">Постериор: Beta(97.5, 52.5)</text>
     </g>
    </g>
   </g>

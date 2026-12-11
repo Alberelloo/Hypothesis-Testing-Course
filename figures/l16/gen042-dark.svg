@@ -307,7 +307,7 @@ L 95.731344 39.079047
      </g>
     </g>
     <g id="text_15">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.411344" y="43.314047" transform="rotate(-0 105.411344 43.314047)">Фишер</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.411344" y="43.314047" transform="rotate(-0 105.411344 43.314047)">Фишер</text>
     </g>
     <g id="line2d_18">
      <path d="M 71.531344 56.839578 
@@ -319,7 +319,7 @@ L 95.731344 56.839578
      </g>
     </g>
     <g id="text_16">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.411344" y="61.074578" transform="rotate(-0 105.411344 61.074578)">HMP &lt; 0.05</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.411344" y="61.074578" transform="rotate(-0 105.411344 61.074578)">HMP &lt; 0.05</text>
     </g>
     <g id="line2d_19">
      <path d="M 71.531344 74.600109 
@@ -331,7 +331,7 @@ L 95.731344 74.600109
      </g>
     </g>
     <g id="text_17">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.411344" y="78.835109" transform="rotate(-0 105.411344 78.835109)">Бонферрони</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.411344" y="78.835109" transform="rotate(-0 105.411344 78.835109)">Бонферрони</text>
     </g>
     <g id="line2d_20">
      <path d="M 71.531344 92.360641 
@@ -343,7 +343,7 @@ L 95.731344 92.360641
      </g>
     </g>
     <g id="text_18">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.411344" y="96.595641" transform="rotate(-0 105.411344 96.595641)">Вовк — Ван</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.411344" y="96.595641" transform="rotate(-0 105.411344 96.595641)">Вовк — Ван</text>
     </g>
     <g id="line2d_21">
      <path d="M 71.531344 110.121172 
@@ -352,7 +352,7 @@ L 95.731344 110.121172
 " style="fill: none; stroke-dasharray: 4.81,2.08; stroke-dashoffset: 0; stroke: #9aa3af; stroke-width: 1.3"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.411344" y="114.356172" transform="rotate(-0 105.411344 114.356172)">Заявленные 5%</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.411344" y="114.356172" transform="rotate(-0 105.411344 114.356172)">Заявленные 5%</text>
     </g>
    </g>
   </g>

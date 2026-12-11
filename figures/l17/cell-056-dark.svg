@@ -231,7 +231,7 @@ L 351.659219 222.464516
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #55a868; stroke-width: 1.5"/>
     </g>
     <g id="text_12">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="361.339219" y="226.699516" transform="rotate(-0 361.339219 226.699516)">Истинный эффект</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="361.339219" y="226.699516" transform="rotate(-0 361.339219 226.699516)">Истинный эффект</text>
     </g>
    </g>
   </g>
@@ -769,7 +769,7 @@ L 577.860172 36.328375
 " style="fill: none; stroke: #7f7f7f; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_26">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="585.860172" y="39.828375" transform="rotate(-0 585.860172 39.828375)">Потеряно 0.05% группы</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="585.860172" y="39.828375" transform="rotate(-0 585.860172 39.828375)">Потеряно 0.05% группы</text>
     </g>
     <g id="line2d_31">
      <path d="M 557.860172 51.0065 
@@ -778,7 +778,7 @@ L 577.860172 51.0065
 " style="fill: none; stroke: #8172b3; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_27">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="585.860172" y="54.5065" transform="rotate(-0 585.860172 54.5065)">Потеряно 0.10% группы</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="585.860172" y="54.5065" transform="rotate(-0 585.860172 54.5065)">Потеряно 0.10% группы</text>
     </g>
     <g id="line2d_32">
      <path d="M 557.860172 65.684625 
@@ -787,7 +787,7 @@ L 577.860172 65.684625
 " style="fill: none; stroke: #4c72b0; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_28">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="585.860172" y="69.184625" transform="rotate(-0 585.860172 69.184625)">Потеряно 0.20% группы</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="585.860172" y="69.184625" transform="rotate(-0 585.860172 69.184625)">Потеряно 0.20% группы</text>
     </g>
     <g id="line2d_33">
      <path d="M 557.860172 80.36275 
@@ -796,7 +796,7 @@ L 577.860172 80.36275
 " style="fill: none; stroke: #55a868; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_29">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="585.860172" y="83.86275" transform="rotate(-0 585.860172 83.86275)">Потеряно 0.50% группы</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="585.860172" y="83.86275" transform="rotate(-0 585.860172 83.86275)">Потеряно 0.50% группы</text>
     </g>
     <g id="line2d_34">
      <path d="M 557.860172 95.040875 
@@ -805,7 +805,7 @@ L 577.860172 95.040875
 " style="fill: none; stroke: #dd8452; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_30">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="585.860172" y="98.540875" transform="rotate(-0 585.860172 98.540875)">Потеряно 1.00% группы</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="585.860172" y="98.540875" transform="rotate(-0 585.860172 98.540875)">Потеряно 1.00% группы</text>
     </g>
    </g>
   </g>

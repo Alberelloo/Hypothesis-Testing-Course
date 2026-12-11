@@ -325,7 +325,7 @@ L 87.807906 190.698922
      </g>
     </g>
     <g id="text_18">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="97.487906" y="194.933922" transform="rotate(-0 97.487906 194.933922)">Фиксированные</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="97.487906" y="194.933922" transform="rotate(-0 97.487906 194.933922)">Фиксированные</text>
     </g>
     <g id="line2d_20">
      <path d="M 63.607906 208.459453 
@@ -337,7 +337,7 @@ L 87.807906 208.459453
      </g>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="97.487906" y="212.694453" transform="rotate(-0 97.487906 212.694453)">Случайные (DL)</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="97.487906" y="212.694453" transform="rotate(-0 97.487906 212.694453)">Случайные (DL)</text>
     </g>
     <g id="line2d_21">
      <path d="M 63.607906 226.219984 
@@ -349,7 +349,7 @@ L 87.807906 226.219984
      </g>
     </g>
     <g id="text_20">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="97.487906" y="230.454984" transform="rotate(-0 97.487906 230.454984)">Случайные (HK)</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="97.487906" y="230.454984" transform="rotate(-0 97.487906 230.454984)">Случайные (HK)</text>
     </g>
     <g id="line2d_22">
      <path d="M 63.607906 243.980516 
@@ -358,7 +358,7 @@ L 87.807906 243.980516
 " style="fill: none; stroke-dasharray: 4.81,2.08; stroke-dashoffset: 0; stroke: #9aa3af; stroke-width: 1.3"/>
     </g>
     <g id="text_21">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="97.487906" y="248.215516" transform="rotate(-0 97.487906 248.215516)">Цель 95%</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="97.487906" y="248.215516" transform="rotate(-0 97.487906 248.215516)">Цель 95%</text>
     </g>
    </g>
   </g>

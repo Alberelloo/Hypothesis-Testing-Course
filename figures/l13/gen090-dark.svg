@@ -599,8 +599,8 @@ L 914.833875 33.875875
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_7">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(39.795875 15.558281)">Вариант A: истинный RPV 1.00, оценка 1.01</text>
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(39.795875 27.875875)">среднее 1.83%, 94% HDI [-1.83%; 5.73%], P(&gt; 0) = 0.821</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(39.795875 15.558281)">Вариант A: истинный RPV 1.00, оценка 1.01</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(39.795875 27.875875)">среднее 1.83%, 94% HDI [-1.83%; 5.73%], P(&gt; 0) = 0.821</text>
    </g>
   </g>
   <g id="axes_2">
@@ -1201,8 +1201,8 @@ L 914.833875 242.677875
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_23">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(39.795875 224.360281)">Вариант B: истинный RPV 1.00, оценка 0.99</text>
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(39.795875 236.677875)">среднее -1.76%, 94% HDI [-5.62%; 1.66%], P(&gt; 0) = 0.179</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(39.795875 224.360281)">Вариант B: истинный RPV 1.00, оценка 0.99</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(39.795875 236.677875)">среднее -1.76%, 94% HDI [-5.62%; 1.66%], P(&gt; 0) = 0.179</text>
    </g>
   </g>
  </g>

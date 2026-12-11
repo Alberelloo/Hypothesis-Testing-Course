@@ -1162,7 +1162,7 @@ z
 " style="fill: #7f7f7f; opacity: 0.6; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_14">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="292.486312" y="38.916562" transform="rotate(-0 292.486312 38.916562)">Индивидуальная</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="292.486312" y="38.916562" transform="rotate(-0 292.486312 38.916562)">Индивидуальная</text>
     </g>
     <g id="patch_129">
      <path d="M 264.486312 53.594687 
@@ -1173,7 +1173,7 @@ z
 " style="fill: #4c72b0; opacity: 0.6; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_15">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="292.486312" y="53.594687" transform="rotate(-0 292.486312 53.594687)">Кластерная</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="292.486312" y="53.594687" transform="rotate(-0 292.486312 53.594687)">Кластерная</text>
     </g>
    </g>
   </g>
@@ -2331,7 +2331,7 @@ z
 " style="fill: #7f7f7f; opacity: 0.6; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_31">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="698.284312" y="38.916562" transform="rotate(-0 698.284312 38.916562)">Индивидуальная</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="698.284312" y="38.916562" transform="rotate(-0 698.284312 38.916562)">Индивидуальная</text>
     </g>
     <g id="patch_257">
      <path d="M 670.284312 53.594687 
@@ -2342,7 +2342,7 @@ z
 " style="fill: #4c72b0; opacity: 0.6; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_32">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="698.284312" y="53.594687" transform="rotate(-0 698.284312 53.594687)">Кластерная</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="698.284312" y="53.594687" transform="rotate(-0 698.284312 53.594687)">Кластерная</text>
     </g>
    </g>
   </g>
@@ -3550,7 +3550,7 @@ z
 " style="fill: #7f7f7f; opacity: 0.6; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_53">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="1104.082312" y="38.916562" transform="rotate(-0 1104.082312 38.916562)">Индивидуальная</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="1104.082312" y="38.916562" transform="rotate(-0 1104.082312 38.916562)">Индивидуальная</text>
     </g>
     <g id="patch_385">
      <path d="M 1076.082312 53.594687 
@@ -3561,7 +3561,7 @@ z
 " style="fill: #4c72b0; opacity: 0.6; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_54">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="1104.082312" y="53.594687" transform="rotate(-0 1104.082312 53.594687)">Кластерная</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="1104.082312" y="53.594687" transform="rotate(-0 1104.082312 53.594687)">Кластерная</text>
     </g>
    </g>
   </g>

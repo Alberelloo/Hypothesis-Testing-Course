@@ -315,7 +315,7 @@ L 87.807906 39.303859
      </g>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="97.487906" y="43.538859" transform="rotate(-0 97.487906 43.538859)">Что покажет DiD</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="97.487906" y="43.538859" transform="rotate(-0 97.487906 43.538859)">Что покажет DiD</text>
     </g>
     <g id="line2d_20">
      <path d="M 63.607906 57.064391 
@@ -327,7 +327,7 @@ L 87.807906 57.064391
      </g>
     </g>
     <g id="text_20">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="97.487906" y="61.299391" transform="rotate(-0 97.487906 61.299391)">Что получит сеть</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="97.487906" y="61.299391" transform="rotate(-0 97.487906 61.299391)">Что получит сеть</text>
     </g>
     <g id="line2d_21">
      <path d="M 63.607906 74.824922 
@@ -336,7 +336,7 @@ L 87.807906 74.824922
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 1.5"/>
     </g>
     <g id="text_21">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="97.487906" y="79.059922" transform="rotate(-0 97.487906 79.059922)">Порог окупаемости</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="97.487906" y="79.059922" transform="rotate(-0 97.487906 79.059922)">Порог окупаемости</text>
     </g>
    </g>
   </g>

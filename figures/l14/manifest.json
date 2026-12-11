@@ -3,7 +3,7 @@
  "lesson": "14. Многорукие бандиты (MAB)",
  "notebook_sha256": "3a78b74190885e09714c81ef6576517f7d51505b6c3868d46b01de58d68fac34",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "296b0e963d5de2cf8e77f596c4e7d2cfa3c2e8af6f437f44983b7cad56e84bbb",
+ "tool_sha256": "6eb46aff670706fb9d58fe42aa7f2636d634507f45da08f277f58f4f88813064",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
@@ -11,14 +11,14 @@
    "light": "gen025-light.svg",
    "light_sha256": "b11e54e991a76c8c62b2c2c0c19c9ca23d221305ec7e3c60c257abe304bb7cf1",
    "dark": "gen025-dark.svg",
-   "dark_sha256": "58d52a00e5c6fb00daa2eaf1938483f5053493ebc07cc82d89dfd7d6bbdd65cb"
+   "dark_sha256": "24c7c85069589248a447cfde041c41721e961fdce270a9d84547cbc93c2eed5d"
   },
   {
    "cell": "gen028",
    "light": "gen028-light.svg",
    "light_sha256": "5b7f6da07a198d79f45585f7bf1d07cf46db99b9f8661f7b6c14ee48ba7ea09e",
    "dark": "gen028-dark.svg",
-   "dark_sha256": "d77aca612cb00e66fde7e5e05bb1debb7c26d15d8a22e68bc0138e46dc260681"
+   "dark_sha256": "3638922119464e36b8b67d7926e387177d826ae88972fbe34a86192845b28b9a"
   }
  ],
  "interact": [
@@ -114,7 +114,7 @@
      },
      "sha256": {
       "light": "67891b015bbe1f5c2ee64ceef7d51c4587d04ec9bd3175ae8617df959473f69c",
-      "dark": "1384e24a99baa7c829aab47452aee9b2754302f4f2f92c9cf3105c700bcd177e"
+      "dark": "4907382c3e2b1bcd6863dd71d0e86fbf215290b0eb3db840f4eacde19b916273"
      }
     },
     {
@@ -130,7 +130,7 @@
      },
      "sha256": {
       "light": "63ad5bf85897da5756ed42c5a56099388134396751bcda0c10e5a121c3b499d9",
-      "dark": "2f5d002932c50bde78f2d0eec577d9f5307782d9d451eedea60a2a35e8f1475c"
+      "dark": "111a9d65c0c15a4b2f423167fe8967f28d14ead003c45944de7fb9de809a208b"
      }
     },
     {
@@ -146,7 +146,7 @@
      },
      "sha256": {
       "light": "ffa00e5ff11df3530bf0c1b1072de056260530dfb7ebf428d7b9f99ee11a7cb4",
-      "dark": "824dd744a3fb681919c84a4c44fc20648b826702539c375c1ec959bc12ac3dc7"
+      "dark": "bb653491aac4135b9327727ae7317ebdbd7925d99cdf357998c4aee97dc7e975"
      }
     },
     {
@@ -162,7 +162,7 @@
      },
      "sha256": {
       "light": "0c3b6584e6fc0927caeed0ab828fe170e1adbd55ec169f0eeb84852a1c0bf3e9",
-      "dark": "e044015289af34d017ddf5ea9d514b19b9af0e31c570e24b41990eaddfe2cedb"
+      "dark": "a3e56c06a870f6bcc97639d99c819a3fb1755a8b813d6c02d21f828becb86498"
      }
     },
     {
@@ -178,7 +178,7 @@
      },
      "sha256": {
       "light": "ed1db7fc82b1d9926abe82b91670eb66ae3510baf1434a31ae1169ca06fd2ab9",
-      "dark": "45a0c71c758bec01c89afd793c249059ecef8c2836d7beb42a43531a420e02b3"
+      "dark": "c2e1f05312f05db88989a63be6377f2bfb2886d5ac1b2b1a06e0576aa763a78a"
      }
     },
     {
@@ -194,7 +194,7 @@
      },
      "sha256": {
       "light": "80dd7ff909c3ab19d77e5dbe7c4cac87101f1b6ac303db6a3df8ef46ec8ec763",
-      "dark": "230f3682d0c3bae798abaaa074eec0526224df3bc2932d74ccdb0356f495a1c4"
+      "dark": "0ed638200fe76867fb00ebe6043ff33ea4a40a5a27e5c2f01c5becb48337f1c2"
      }
     },
     {
@@ -210,7 +210,7 @@
      },
      "sha256": {
       "light": "323bae3ff3af230604ce4f2e4046c702007a21a59919fd0b9bbb8a137d441f5b",
-      "dark": "1104c2b186eb66587236f305385cf15af6eb621da3e65cc559539a1ab8828ecb"
+      "dark": "cddc79bb2ea6137b1a6688e9d3ab042cb7213a600eca084080398a78d4314bdf"
      }
     },
     {
@@ -226,7 +226,7 @@
      },
      "sha256": {
       "light": "60b1cc545bf46b79abbc991ccefaf13b2da9bbd0cdc75ea139bec72ec14d526c",
-      "dark": "f63b18e85ca3d01c3ddeed9ee4059b294eac221e7cedb572c4873a1a61cc7d2c"
+      "dark": "bb17689f505a37da245672ffe0c5125720ef9f456ca2bd6c18cff42122e79cbd"
      }
     },
     {
@@ -242,7 +242,7 @@
      },
      "sha256": {
       "light": "184eab575044d1af7c14297d16b254fb5bd1d995a67e0bbb936c6a1090472ced",
-      "dark": "3f0f20f402f417377e22cf80dd8d9054c3bd98795aba841cd9debc9dcdce48d8"
+      "dark": "fb0e6bb4bf3d0d65fb2f23818016bbb29d0425480681c02704fa311751a024f8"
      }
     }
    ],
@@ -251,7 +251,7 @@
     "dark": "interact/gen031__base_percent__ref-dark.svg",
     "sha256": {
      "light": "63ad5bf85897da5756ed42c5a56099388134396751bcda0c10e5a121c3b499d9",
-     "dark": "2f5d002932c50bde78f2d0eec577d9f5307782d9d451eedea60a2a35e8f1475c"
+     "dark": "111a9d65c0c15a4b2f423167fe8967f28d14ead003c45944de7fb9de809a208b"
     }
    },
    "first_text": "",
@@ -286,5 +286,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "da42ef8221da21307a8cbbbca5c2f456bd450eee24acb18eb3b0077c8a69725f"
+ "cache_key": "94d509ad332645d8abfdff3268d9ccfd1bf026536787f30a7ed11d038556ff7f"
 }

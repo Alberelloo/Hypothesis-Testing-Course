@@ -722,7 +722,7 @@ L 283.285492 322.223
     </g>
    </g>
    <g id="text_28">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="292.085492" y="326.073" transform="rotate(-0 292.085492 326.073)">Наивный t-тест</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="292.085492" y="326.073" transform="rotate(-0 292.085492 326.073)">Наивный t-тест</text>
    </g>
    <g id="line2d_44">
     <path d="M 261.285492 338.556281 
@@ -734,7 +734,7 @@ L 283.285492 338.556281
     </g>
    </g>
    <g id="text_29">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="292.085492" y="342.406281" transform="rotate(-0 292.085492 342.406281)">CR1, нормальное приближение</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="292.085492" y="342.406281" transform="rotate(-0 292.085492 342.406281)">CR1, нормальное приближение</text>
    </g>
    <g id="line2d_45">
     <path d="M 497.118617 322.223 
@@ -746,7 +746,7 @@ L 519.118617 322.223
     </g>
    </g>
    <g id="text_30">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="527.918617" y="326.073" transform="rotate(-0 527.918617 326.073)">CR2, df Саттертуэйта</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="527.918617" y="326.073" transform="rotate(-0 527.918617 326.073)">CR2, df Саттертуэйта</text>
    </g>
    <g id="line2d_46">
     <path d="M 497.118617 338.368938 
@@ -758,7 +758,7 @@ L 519.118617 338.368938
     </g>
    </g>
    <g id="text_31">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="527.918617" y="342.218938" transform="rotate(-0 527.918617 342.218938)">Агрегация до кластеров</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="527.918617" y="342.218938" transform="rotate(-0 527.918617 342.218938)">Агрегация до кластеров</text>
    </g>
    <g id="line2d_47">
     <path d="M 691.914867 322.223 
@@ -770,7 +770,7 @@ L 713.914867 322.223
     </g>
    </g>
    <g id="text_32">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="722.714867" y="326.073" transform="rotate(-0 722.714867 326.073)">Wild cluster bootstrap</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="722.714867" y="326.073" transform="rotate(-0 722.714867 326.073)">Wild cluster bootstrap</text>
    </g>
    <g id="line2d_48">
     <path d="M 691.914867 338.368938 
@@ -782,7 +782,7 @@ L 713.914867 338.368938
     </g>
    </g>
    <g id="text_33">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="722.714867" y="342.218938" transform="rotate(-0 722.714867 342.218938)">Рандомизационный вывод</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="722.714867" y="342.218938" transform="rotate(-0 722.714867 342.218938)">Рандомизационный вывод</text>
    </g>
   </g>
  </g>

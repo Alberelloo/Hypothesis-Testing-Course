@@ -2376,7 +2376,7 @@ z
 " style="fill: #7f7f7f; opacity: 0.6; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_18">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="492.984234" y="39.828375" transform="rotate(-0 492.984234 39.828375)">Незначимые</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="492.984234" y="39.828375" transform="rotate(-0 492.984234 39.828375)">Незначимые</text>
     </g>
     <g id="patch_276">
      <path d="M 464.984234 54.5065 
@@ -2387,7 +2387,7 @@ z
 " style="fill: #55a868; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="492.984234" y="54.5065" transform="rotate(-0 492.984234 54.5065)">Значимые, верный знак</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="492.984234" y="54.5065" transform="rotate(-0 492.984234 54.5065)">Значимые, верный знак</text>
     </g>
     <g id="patch_277">
      <path d="M 464.984234 69.184625 
@@ -2398,7 +2398,7 @@ z
 " style="fill: #c44e52; stroke: #ffffff; stroke-linejoin: miter"/>
     </g>
     <g id="text_20">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="492.984234" y="69.184625" transform="rotate(-0 492.984234 69.184625)">Значимые, неверный знак</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="492.984234" y="69.184625" transform="rotate(-0 492.984234 69.184625)">Значимые, неверный знак</text>
     </g>
     <g id="line2d_16">
      <path d="M 464.984234 80.36275 
@@ -2407,7 +2407,7 @@ L 484.984234 80.36275
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #9aa3af; stroke-width: 1.5"/>
     </g>
     <g id="text_21">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="492.984234" y="83.86275" transform="rotate(-0 492.984234 83.86275)">Истинный эффект</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="492.984234" y="83.86275" transform="rotate(-0 492.984234 83.86275)">Истинный эффект</text>
     </g>
    </g>
   </g>
@@ -4047,7 +4047,7 @@ L 716.340234 36.328375
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #9aa3af; stroke-width: 1.5"/>
     </g>
     <g id="text_38">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="724.340234" y="39.828375" transform="rotate(-0 724.340234 39.828375)">Истинный эффект</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="724.340234" y="39.828375" transform="rotate(-0 724.340234 39.828375)">Истинный эффект</text>
     </g>
     <g id="line2d_34">
      <path d="M 696.340234 51.0065 
@@ -4056,7 +4056,7 @@ L 716.340234 51.0065
 " style="fill: none; stroke: #dd8452; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_39">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="724.340234" y="54.5065" transform="rotate(-0 724.340234 54.5065)">Средний модуль значимых</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="724.340234" y="54.5065" transform="rotate(-0 724.340234 54.5065)">Средний модуль значимых</text>
     </g>
    </g>
   </g>

@@ -371,7 +371,7 @@ L 103.429969 39.303859
      </g>
     </g>
     <g id="text_21">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="113.109969" y="43.538859" transform="rotate(-0 113.109969 43.538859)">По запросам</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="113.109969" y="43.538859" transform="rotate(-0 113.109969 43.538859)">По запросам</text>
     </g>
     <g id="line2d_22">
      <path d="M 79.229969 57.064391 
@@ -383,7 +383,7 @@ L 103.429969 57.064391
      </g>
     </g>
     <g id="text_22">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="113.109969" y="61.299391" transform="rotate(-0 113.109969 61.299391)">По пользователям</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="113.109969" y="61.299391" transform="rotate(-0 113.109969 61.299391)">По пользователям</text>
     </g>
     <g id="line2d_23">
      <path d="M 79.229969 74.824922 
@@ -392,7 +392,7 @@ L 103.429969 74.824922
 " style="fill: none; stroke-dasharray: 4.44,1.92; stroke-dashoffset: 0; stroke: #9aa3af; stroke-width: 1.2"/>
     </g>
     <g id="text_23">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="113.109969" y="79.059922" transform="rotate(-0 113.109969 79.059922)">Номинальный уровень 5%</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="113.109969" y="79.059922" transform="rotate(-0 113.109969 79.059922)">Номинальный уровень 5%</text>
     </g>
    </g>
   </g>

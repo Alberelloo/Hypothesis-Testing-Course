@@ -301,7 +301,7 @@ z
      </g>
     </g>
     <g id="text_13">
-     <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="359.257623" y="280.517344" transform="rotate(-0 359.257623 280.517344)">наш тест</text>
+     <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="359.257623" y="280.517344" transform="rotate(-0 359.257623 280.517344)">наш тест</text>
     </g>
    </g>
   </g>
@@ -603,7 +603,7 @@ z
      </g>
     </g>
     <g id="text_31">
-     <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="786.051652" y="51.254531" transform="rotate(-0 786.051652 51.254531)">наш тест</text>
+     <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="786.051652" y="51.254531" transform="rotate(-0 786.051652 51.254531)">наш тест</text>
     </g>
    </g>
   </g>
@@ -866,7 +866,7 @@ z
      </g>
     </g>
     <g id="text_48">
-     <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="965.126495" y="51.254531" transform="rotate(-0 965.126495 51.254531)">наш тест</text>
+     <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="965.126495" y="51.254531" transform="rotate(-0 965.126495 51.254531)">наш тест</text>
     </g>
    </g>
   </g>
@@ -1170,7 +1170,7 @@ z
      </g>
     </g>
     <g id="text_65">
-     <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="359.257623" y="355.443281" transform="rotate(-0 359.257623 355.443281)">наш тест</text>
+     <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="359.257623" y="355.443281" transform="rotate(-0 359.257623 355.443281)">наш тест</text>
     </g>
    </g>
   </g>
@@ -1459,7 +1459,7 @@ z
      </g>
     </g>
     <g id="text_80">
-     <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="786.051652" y="355.443281" transform="rotate(-0 786.051652 355.443281)">наш тест</text>
+     <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="786.051652" y="355.443281" transform="rotate(-0 786.051652 355.443281)">наш тест</text>
     </g>
    </g>
   </g>
@@ -1786,12 +1786,12 @@ z
      </g>
     </g>
     <g id="text_93">
-     <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="1212.845681" y="355.443281" transform="rotate(-0 1212.845681 355.443281)">наш тест</text>
+     <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="1212.845681" y="355.443281" transform="rotate(-0 1212.845681 355.443281)">наш тест</text>
     </g>
    </g>
   </g>
   <g id="text_94">
-   <text style="font-size: 15px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="643.488438" y="18.853125" transform="rotate(-0 643.488438 18.853125)">Зависимость общего размера выборки от параметров теста</text>
+   <text style="font-size: 15px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="643.488438" y="18.853125" transform="rotate(-0 643.488438 18.853125)">Зависимость общего размера выборки от параметров теста</text>
   </g>
  </g>
  <defs>

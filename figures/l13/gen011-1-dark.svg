@@ -604,7 +604,7 @@ L 617.497063 99.502063
 " style="fill: none; stroke: #4c72b0; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_28">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="627.177063" y="103.737063" transform="rotate(-0 627.177063 103.737063)">Beta(2, 5)</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="627.177063" y="103.737063" transform="rotate(-0 627.177063 103.737063)">Beta(2, 5)</text>
     </g>
     <g id="line2d_29">
      <path d="M 593.297063 117.262594 
@@ -613,7 +613,7 @@ L 617.497063 117.262594
 " style="fill: none; stroke: #7f7f7f; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_29">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="627.177063" y="121.497594" transform="rotate(-0 627.177063 121.497594)">Beta(5, 5)</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="627.177063" y="121.497594" transform="rotate(-0 627.177063 121.497594)">Beta(5, 5)</text>
     </g>
     <g id="line2d_30">
      <path d="M 593.297063 135.023125 
@@ -622,7 +622,7 @@ L 617.497063 135.023125
 " style="fill: none; stroke: #c44e52; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_30">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="627.177063" y="139.258125" transform="rotate(-0 627.177063 139.258125)">Beta(5, 2)</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="627.177063" y="139.258125" transform="rotate(-0 627.177063 139.258125)">Beta(5, 2)</text>
     </g>
    </g>
   </g>
@@ -945,7 +945,7 @@ L 939.400563 39.303859
 " style="fill: none; stroke: #7f7f7f; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_45">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="949.080563" y="43.538859" transform="rotate(-0 949.080563 43.538859)">Beta(3, 7)</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="949.080563" y="43.538859" transform="rotate(-0 949.080563 43.538859)">Beta(3, 7)</text>
     </g>
     <g id="line2d_47">
      <path d="M 915.200563 57.064391 
@@ -954,7 +954,7 @@ L 939.400563 57.064391
 " style="fill: none; stroke: #4c72b0; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_46">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="949.080563" y="61.299391" transform="rotate(-0 949.080563 61.299391)">Beta(30, 70)</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="949.080563" y="61.299391" transform="rotate(-0 949.080563 61.299391)">Beta(30, 70)</text>
     </g>
     <g id="line2d_48">
      <path d="M 915.200563 74.824922 
@@ -963,7 +963,7 @@ L 939.400563 74.824922
 " style="fill: none; stroke: #c44e52; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_47">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="949.080563" y="79.059922" transform="rotate(-0 949.080563 79.059922)">Beta(300, 700)</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="949.080563" y="79.059922" transform="rotate(-0 949.080563 79.059922)">Beta(300, 700)</text>
     </g>
    </g>
   </g>

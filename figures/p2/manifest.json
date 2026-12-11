@@ -3,7 +3,7 @@
  "lesson": "П2. Тестирование новой страницы чекаута. AB тест на z тесте",
  "notebook_sha256": "381284d2bb88c991fa180c3f0dbe5bc6948f423b1d326844bc2f51aa2f4d83d1",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "296b0e963d5de2cf8e77f596c4e7d2cfa3c2e8af6f437f44983b7cad56e84bbb",
+ "tool_sha256": "6eb46aff670706fb9d58fe42aa7f2636d634507f45da08f277f58f4f88813064",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
@@ -11,23 +11,23 @@
    "light": "d28182ad-light.svg",
    "light_sha256": "dd827363fb92a62f076e166e98f63c18d420d0e12dfde6b583ff3ce4ca6d0649",
    "dark": "d28182ad-dark.svg",
-   "dark_sha256": "8ddc439679ce37399b48bd7f969443d21dd313ca9760b543a6473c996e29ee74"
+   "dark_sha256": "831742ace9bab2c710ec6b4c1655252aabf402a2b8f4ee48c30339145dfb6435"
   },
   {
    "cell": "573bac1a",
    "light": "573bac1a-light.svg",
    "light_sha256": "2ef66d4474f2ba1d8c52c49834f7f4691e17242e7284e53c16f426c49d0c4140",
    "dark": "573bac1a-dark.svg",
-   "dark_sha256": "96669d48e784ce37bc8928166b0f5a1ff6d0f2776538fe82681d038006964665"
+   "dark_sha256": "0635be0ba6dd53534294596838a39a6aa8c2aecbc75f0b12f98f4b5ad6590f88"
   },
   {
    "cell": "491c830f",
    "light": "491c830f-light.svg",
    "light_sha256": "db5fd5a47b6dec2c3243278be857d09e18fbbb86e2f511f4f5afd9fa4ade5c3e",
    "dark": "491c830f-dark.svg",
-   "dark_sha256": "2bd92914a69b1c6d94752596a7c91c7d957600cb39ac763ad7bf692924c6e97b"
+   "dark_sha256": "f1c0f60d27e388b3ded039199c426d321133a08ad9ff0926013043bb10a6469a"
   }
  ],
  "interact": [],
- "cache_key": "d604bcab6a6657352cb6d21956442407433247b9341f7557883cbe5b848bd30b"
+ "cache_key": "2ab3711af6079e588605fdd66233d78ec6e5043c1bb697f43a18bf0318646588"
 }

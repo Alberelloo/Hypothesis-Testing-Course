@@ -391,7 +391,7 @@ L 270.499859 36.328375
      </g>
     </g>
     <g id="text_19">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="278.499859" y="39.828375" transform="rotate(-0 278.499859 39.828375)">Конверсия</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="278.499859" y="39.828375" transform="rotate(-0 278.499859 39.828375)">Конверсия</text>
     </g>
     <g id="line2d_22">
      <path d="M 250.499859 51.0065 
@@ -403,7 +403,7 @@ L 270.499859 51.0065
      </g>
     </g>
     <g id="text_20">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="278.499859" y="54.5065" transform="rotate(-0 278.499859 54.5065)">Выручка с порогом</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="278.499859" y="54.5065" transform="rotate(-0 278.499859 54.5065)">Выручка с порогом</text>
     </g>
     <g id="line2d_23">
      <path d="M 250.499859 65.684625 
@@ -412,7 +412,7 @@ L 270.499859 65.684625
 " style="fill: none; stroke: #c44e52; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_21">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="278.499859" y="69.184625" transform="rotate(-0 278.499859 69.184625)">Граница GST</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="278.499859" y="69.184625" transform="rotate(-0 278.499859 69.184625)">Граница GST</text>
     </g>
     <g id="PathCollection_2">
      <path d="M 260.499859 87.361474 
@@ -429,7 +429,7 @@ z
 " style="fill: none; stroke: #9aa3af; stroke-width: 2"/>
     </g>
     <g id="text_22">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="278.499859" y="83.86275" transform="rotate(-0 278.499859 83.86275)">Остановка, день 6</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="278.499859" y="83.86275" transform="rotate(-0 278.499859 83.86275)">Остановка, день 6</text>
     </g>
    </g>
   </g>
@@ -725,7 +725,7 @@ z
 " style="fill: #4c72b0; fill-opacity: 0.25; stroke: #4c72b0; stroke-opacity: 0.25; stroke-linejoin: miter"/>
     </g>
     <g id="text_39">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="625.654734" y="39.828375" transform="rotate(-0 625.654734 39.828375)">Доверит. последовательность</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="625.654734" y="39.828375" transform="rotate(-0 625.654734 39.828375)">Доверит. последовательность</text>
     </g>
     <g id="line2d_41">
      <path d="M 597.654734 51.176813 
@@ -734,7 +734,7 @@ L 617.654734 51.176813
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 1.5"/>
     </g>
     <g id="text_40">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="625.654734" y="54.676813" transform="rotate(-0 625.654734 54.676813)">Обычный интервал</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="625.654734" y="54.676813" transform="rotate(-0 625.654734 54.676813)">Обычный интервал</text>
     </g>
     <g id="line2d_42">
      <path d="M 597.654734 65.854938 
@@ -743,7 +743,7 @@ L 617.654734 65.854938
 " style="fill: none; stroke: #9aa3af; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_41">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="625.654734" y="69.354938" transform="rotate(-0 625.654734 69.354938)">Оценка эффекта</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="625.654734" y="69.354938" transform="rotate(-0 625.654734 69.354938)">Оценка эффекта</text>
     </g>
    </g>
   </g>
@@ -1000,7 +1000,7 @@ z
 " style="fill: #4c72b0; fill-opacity: 0.25; stroke: #4c72b0; stroke-opacity: 0.25; stroke-linejoin: miter"/>
     </g>
     <g id="text_57">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="1032.825234" y="39.828375" transform="rotate(-0 1032.825234 39.828375)">Последовательность, α = 10%</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="1032.825234" y="39.828375" transform="rotate(-0 1032.825234 39.828375)">Последовательность, α = 10%</text>
     </g>
     <g id="line2d_58">
      <path d="M 1004.825234 51.0065 
@@ -1009,7 +1009,7 @@ L 1024.825234 51.0065
 " style="fill: none; stroke: #9aa3af; stroke-width: 2; stroke-linecap: round"/>
     </g>
     <g id="text_58">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="1032.825234" y="54.5065" transform="rotate(-0 1032.825234 54.5065)">Рост отмен</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="1032.825234" y="54.5065" transform="rotate(-0 1032.825234 54.5065)">Рост отмен</text>
     </g>
     <g id="line2d_59">
      <path d="M 1004.825234 65.684625 
@@ -1018,7 +1018,7 @@ L 1024.825234 65.684625
 " style="fill: none; stroke-dasharray: 1.5,2.475; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 1.5"/>
     </g>
     <g id="text_59">
-     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="1032.825234" y="69.184625" transform="rotate(-0 1032.825234 69.184625)">День остановки</text>
+     <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="1032.825234" y="69.184625" transform="rotate(-0 1032.825234 69.184625)">День остановки</text>
     </g>
    </g>
   </g>

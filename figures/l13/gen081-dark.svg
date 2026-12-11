@@ -282,7 +282,7 @@ L 95.506531 39.303859
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 1.5"/>
     </g>
     <g id="text_15">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="105.186531" y="43.538859" transform="rotate(-0 105.186531 43.538859)">Заявленные 5%</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="105.186531" y="43.538859" transform="rotate(-0 105.186531 43.538859)">Заявленные 5%</text>
     </g>
    </g>
   </g>
@@ -552,7 +552,7 @@ L 628.378531 215.788266
      </g>
     </g>
     <g id="text_28">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="638.058531" y="220.023266" transform="rotate(-0 638.058531 220.023266)">Верный приор</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="638.058531" y="220.023266" transform="rotate(-0 638.058531 220.023266)">Верный приор</text>
     </g>
     <g id="line2d_28">
      <path d="M 604.178531 233.548797 
@@ -564,7 +564,7 @@ L 628.378531 233.548797
      </g>
     </g>
     <g id="text_29">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="638.058531" y="237.783797" transform="rotate(-0 638.058531 237.783797)">Плоский приор</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="638.058531" y="237.783797" transform="rotate(-0 638.058531 237.783797)">Плоский приор</text>
     </g>
     <g id="line2d_29">
      <path d="M 604.178531 251.309328 
@@ -573,7 +573,7 @@ L 628.378531 251.309328
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 1.5"/>
     </g>
     <g id="text_30">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="638.058531" y="255.544328" transform="rotate(-0 638.058531 255.544328)">Заявленные 95%</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="638.058531" y="255.544328" transform="rotate(-0 638.058531 255.544328)">Заявленные 95%</text>
     </g>
    </g>
   </g>

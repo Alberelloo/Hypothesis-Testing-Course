@@ -169,10 +169,10 @@ L 319.254781 23.45475
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_10">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="94.516083" y="55.173429" transform="rotate(-0 94.516083 55.173429)">0.51</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="94.516083" y="55.173429" transform="rotate(-0 94.516083 55.173429)">0.51</text>
    </g>
    <g id="text_11">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="260.681479" y="55.104229" transform="rotate(-0 260.681479 55.104229)">0.51</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="260.681479" y="55.104229" transform="rotate(-0 260.681479 55.104229)">0.51</text>
    </g>
    <g id="text_12">
     <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="177.598781" y="17.45475" transform="rotate(-0 177.598781 17.45475)">Успех сессии в A/B</text>
@@ -299,10 +299,10 @@ L 653.052781 23.45475
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_20">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="428.314083" y="55.104229" transform="rotate(-0 428.314083 55.104229)">0.82</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="428.314083" y="55.104229" transform="rotate(-0 428.314083 55.104229)">0.82</text>
    </g>
    <g id="text_21">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="594.479479" y="93.396281" transform="rotate(-0 594.479479 93.396281)">0.64</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="594.479479" y="93.396281" transform="rotate(-0 594.479479 93.396281)">0.64</text>
    </g>
    <g id="text_22">
     <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="511.396781" y="17.45475" transform="rotate(-0 511.396781 17.45475)">Кликов на сессию в A/B</text>
@@ -449,10 +449,10 @@ L 986.850781 23.45475
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_32">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="762.112083" y="55.104229" transform="rotate(-0 762.112083 55.104229)">0.28</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="762.112083" y="55.104229" transform="rotate(-0 762.112083 55.104229)">0.28</text>
    </g>
    <g id="text_33">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="928.277479" y="109.509627" transform="rotate(-0 928.277479 109.509627)">0.19</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="928.277479" y="109.509627" transform="rotate(-0 928.277479 109.509627)">0.19</text>
    </g>
    <g id="text_34">
     <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="845.194781" y="17.45475" transform="rotate(-0 845.194781 17.45475)">Доля побед в interleaving</text>

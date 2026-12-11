@@ -379,7 +379,7 @@ L 973.284 23.45475
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_18">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="56.571" y="17.45475" transform="rotate(-0 56.571 17.45475)">Большая выборка делает решение почти пороговым</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="56.571" y="17.45475" transform="rotate(-0 56.571 17.45475)">Большая выборка делает решение почти пороговым</text>
    </g>
    <g id="legend_1">
     <g id="patch_7">
@@ -403,7 +403,7 @@ L 91.661 39.303859
 " style="fill: none; stroke: #c44e52; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="101.341" y="43.538859" transform="rotate(-0 101.341 43.538859)">n = 2 000</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="101.341" y="43.538859" transform="rotate(-0 101.341 43.538859)">n = 2 000</text>
     </g>
     <g id="line2d_22">
      <path d="M 67.461 57.064391 
@@ -412,7 +412,7 @@ L 91.661 57.064391
 " style="fill: none; stroke-dasharray: 9.25,4; stroke-dashoffset: 0; stroke: #4c72b0; stroke-width: 2.5"/>
     </g>
     <g id="text_20">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="101.341" y="61.299391" transform="rotate(-0 101.341 61.299391)">n = 20 000</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="101.341" y="61.299391" transform="rotate(-0 101.341 61.299391)">n = 20 000</text>
     </g>
     <g id="line2d_23">
      <path d="M 67.461 74.824922 
@@ -421,7 +421,7 @@ L 91.661 74.824922
 " style="fill: none; stroke-dasharray: 16,4,2.5,4; stroke-dashoffset: 0; stroke: #55a868; stroke-width: 2.5"/>
     </g>
     <g id="text_21">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="101.341" y="79.059922" transform="rotate(-0 101.341 79.059922)">n = 200 000</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="101.341" y="79.059922" transform="rotate(-0 101.341 79.059922)">n = 200 000</text>
     </g>
     <g id="line2d_24">
      <path d="M 67.461 92.791531 
@@ -430,7 +430,7 @@ L 91.661 92.791531
 " style="fill: none; stroke-dasharray: 2,3.3; stroke-dashoffset: 0; stroke: #55a868; stroke-width: 2"/>
     </g>
     <g id="text_22">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="101.341" y="97.026531" transform="rotate(-0 101.341 97.026531)">Точка безубыточности: 0.35%</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="101.341" y="97.026531" transform="rotate(-0 101.341 97.026531)">Точка безубыточности: 0.35%</text>
     </g>
     <g id="line2d_25">
      <path d="M 67.461 110.552062 
@@ -439,7 +439,7 @@ L 91.661 110.552062
 " style="fill: none; stroke-dasharray: 1.5,2.475; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 1.5"/>
     </g>
     <g id="text_23">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="101.341" y="114.787062" transform="rotate(-0 101.341 114.787062)">α = 0.05</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="101.341" y="114.787062" transform="rotate(-0 101.341 114.787062)">α = 0.05</text>
     </g>
    </g>
   </g>

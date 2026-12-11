@@ -109,10 +109,10 @@ L 204.488531 131.5415
 " clip-path="url(#p8b8685594f)" style="fill: #1e6db2; stroke: #ffffff"/>
    </g>
    <g id="text_5">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="116.449531" y="87.290875" transform="rotate(-0 116.449531 87.290875)">1.297</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="116.449531" y="87.290875" transform="rotate(-0 116.449531 87.290875)">1.297</text>
    </g>
    <g id="text_6">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="292.527531" y="87.290875" transform="rotate(-0 292.527531 87.290875)">1.352</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="292.527531" y="87.290875" transform="rotate(-0 292.527531 87.290875)">1.352</text>
    </g>
    <g id="text_7">
     <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="116.449531" y="183.076875" transform="rotate(-0 116.449531 183.076875)">1.36</text>
@@ -207,17 +207,17 @@ L 593.360531 131.5415
 " clip-path="url(#p70b103ad9e)" style="fill: #c2d9ee; stroke: #ffffff"/>
    </g>
    <g id="text_14">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="505.321531" y="87.290875" transform="rotate(-0 505.321531 87.290875)">1.297</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="505.321531" y="87.290875" transform="rotate(-0 505.321531 87.290875)">1.297</text>
    </g>
    <g id="text_15">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="681.399531" y="87.290875" transform="rotate(-0 681.399531 87.290875)">1.352</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="681.399531" y="87.290875" transform="rotate(-0 681.399531 87.290875)">1.352</text>
    </g>
    <g id="text_16">
     <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="505.321531" y="183.076875" transform="rotate(-0 505.321531 183.076875)">1.36</text>
    </g>
    <g id="text_17">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(662.504969 175.686319)">1.322</text>
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(636.646375 190.467431)">сумма: 1.415</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(662.504969 175.686319)">1.322</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(636.646375 190.467431)">сумма: 1.415</text>
    </g>
    <g id="text_18">
     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(509.946469 16.318125)">Тесты мешают друг другу</text>

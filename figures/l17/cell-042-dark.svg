@@ -537,7 +537,7 @@ L 300.219313 225.651609
 " style="fill: none; stroke: #8172b3; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_12">
-     <text style="font-size: 9.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="307.819313" y="228.976609" transform="rotate(-0 307.819313 228.976609)">Взаимодействие 0.1 п.п.</text>
+     <text style="font-size: 9.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="307.819313" y="228.976609" transform="rotate(-0 307.819313 228.976609)">Взаимодействие 0.1 п.п.</text>
     </g>
     <g id="line2d_17">
      <path d="M 281.219313 239.595828 
@@ -546,7 +546,7 @@ L 300.219313 239.595828
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #8172b3; stroke-width: 1.5"/>
     </g>
     <g id="text_13">
-     <text style="font-size: 9.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="307.819313" y="242.920828" transform="rotate(-0 307.819313 242.920828)">Главный эффект 0.1 п.п.</text>
+     <text style="font-size: 9.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="307.819313" y="242.920828" transform="rotate(-0 307.819313 242.920828)">Главный эффект 0.1 п.п.</text>
     </g>
     <g id="line2d_18">
      <path d="M 281.219313 253.540047 
@@ -555,7 +555,7 @@ L 300.219313 253.540047
 " style="fill: none; stroke: #4c72b0; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_14">
-     <text style="font-size: 9.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="307.819313" y="256.865047" transform="rotate(-0 307.819313 256.865047)">Взаимодействие 0.2 п.п.</text>
+     <text style="font-size: 9.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="307.819313" y="256.865047" transform="rotate(-0 307.819313 256.865047)">Взаимодействие 0.2 п.п.</text>
     </g>
     <g id="line2d_19">
      <path d="M 451.193609 225.651609 
@@ -564,7 +564,7 @@ L 470.193609 225.651609
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #4c72b0; stroke-width: 1.5"/>
     </g>
     <g id="text_15">
-     <text style="font-size: 9.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="477.793609" y="228.976609" transform="rotate(-0 477.793609 228.976609)">Главный эффект 0.2 п.п.</text>
+     <text style="font-size: 9.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="477.793609" y="228.976609" transform="rotate(-0 477.793609 228.976609)">Главный эффект 0.2 п.п.</text>
     </g>
     <g id="line2d_20">
      <path d="M 451.193609 239.595828 
@@ -573,7 +573,7 @@ L 470.193609 239.595828
 " style="fill: none; stroke: #55a868; stroke-width: 2.5; stroke-linecap: round"/>
     </g>
     <g id="text_16">
-     <text style="font-size: 9.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="477.793609" y="242.920828" transform="rotate(-0 477.793609 242.920828)">Взаимодействие 0.5 п.п.</text>
+     <text style="font-size: 9.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="477.793609" y="242.920828" transform="rotate(-0 477.793609 242.920828)">Взаимодействие 0.5 п.п.</text>
     </g>
     <g id="line2d_21">
      <path d="M 451.193609 253.540047 
@@ -582,7 +582,7 @@ L 470.193609 253.540047
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #55a868; stroke-width: 1.5"/>
     </g>
     <g id="text_17">
-     <text style="font-size: 9.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="477.793609" y="256.865047" transform="rotate(-0 477.793609 256.865047)">Главный эффект 0.5 п.п.</text>
+     <text style="font-size: 9.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="477.793609" y="256.865047" transform="rotate(-0 477.793609 256.865047)">Главный эффект 0.5 п.п.</text>
     </g>
    </g>
   </g>

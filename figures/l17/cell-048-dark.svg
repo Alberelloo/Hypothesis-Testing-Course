@@ -548,7 +548,7 @@ L 392.802531 39.079047
 " style="fill: none; stroke-dasharray: 5.55,2.4; stroke-dashoffset: 0; stroke: #7f7f7f; stroke-width: 1.5"/>
     </g>
     <g id="text_17">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="402.482531" y="43.314047" transform="rotate(-0 402.482531 43.314047)">Если взаимодействий нет</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="402.482531" y="43.314047" transform="rotate(-0 402.482531 43.314047)">Если взаимодействий нет</text>
     </g>
    </g>
   </g>

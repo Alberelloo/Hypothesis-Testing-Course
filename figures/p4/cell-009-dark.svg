@@ -235,19 +235,19 @@ L 491.365092 23.45475
     <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: end; fill: #e8eaed" x="471.78674" y="215.30115" transform="rotate(-0 471.78674 215.30115)">заявленные 5%</text>
    </g>
    <g id="text_17">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="80.219696" y="211.054487" transform="rotate(-0 80.219696 211.054487)">5.0%</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="80.219696" y="211.054487" transform="rotate(-0 80.219696 211.054487)">5.0%</text>
    </g>
    <g id="text_18">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="110.340238" y="182.62011" transform="rotate(-0 110.340238 182.62011)">8.4%</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="110.340238" y="182.62011" transform="rotate(-0 110.340238 182.62011)">8.4%</text>
    </g>
    <g id="text_19">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="140.46078" y="164.000732" transform="rotate(-0 140.46078 164.000732)">10.5%</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="140.46078" y="164.000732" transform="rotate(-0 140.46078 164.000732)">10.5%</text>
    </g>
    <g id="text_20">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="260.942947" y="112.827417" transform="rotate(-0 260.942947 112.827417)">16.5%</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="260.942947" y="112.827417" transform="rotate(-0 260.942947 112.827417)">16.5%</text>
    </g>
    <g id="text_21">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="471.78674" y="66.989831" transform="rotate(-0 471.78674 66.989831)">21.9%</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="471.78674" y="66.989831" transform="rotate(-0 471.78674 66.989831)">21.9%</text>
    </g>
    <g id="text_22">
     <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="276.003218" y="17.45475" transform="rotate(-0 276.003218 17.45475)">Чем чаще смотрим, тем выше ошибка</text>
@@ -517,7 +517,7 @@ z
      </g>
     </g>
     <g id="text_39">
-     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="600.805596" y="43.538859" transform="rotate(-0 600.805596 43.538859)">p &lt; 0.05</text>
+     <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="600.805596" y="43.538859" transform="rotate(-0 600.805596 43.538859)">p &lt; 0.05</text>
     </g>
    </g>
   </g>

@@ -585,8 +585,8 @@ L 914.833875 33.875875
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_7">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(39.795875 15.558281)">Истинный аплифт 0.0%, BetaPrior(alpha=23, beta=77)</text>
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(39.795875 27.875875)">среднее 0.72%, 94% HDI [-0.86%; 2.32%], P(&gt; 0) = 0.803</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(39.795875 15.558281)">Истинный аплифт 0.0%, BetaPrior(alpha=23, beta=77)</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(39.795875 27.875875)">среднее 0.72%, 94% HDI [-0.86%; 2.32%], P(&gt; 0) = 0.803</text>
    </g>
   </g>
   <g id="axes_2">
@@ -1167,8 +1167,8 @@ L 914.833875 253.477875
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_21">
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(39.795875 235.160281)">Истинный аплифт 0.0%, BetaPrior(alpha=2300, beta=7700)</text>
-    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #262626" transform="translate(39.795875 247.477875)">среднее 0.67%, 94% HDI [-0.87%; 2.07%], P(&gt; 0) = 0.805</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(39.795875 235.160281)">Истинный аплифт 0.0%, BetaPrior(alpha=2300, beta=7700)</text>
+    <text style="font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(39.795875 247.477875)">среднее 0.67%, 94% HDI [-0.87%; 2.07%], P(&gt; 0) = 0.805</text>
    </g>
   </g>
  </g>
