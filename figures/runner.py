@@ -47,6 +47,17 @@
   вставляются только в копию ноутбука для прогона — `.ipynb` в репозитории не меняется;
 - результат: `figures/<slug>/interact/<cell>__<ось>__<k>-light.svg` (+ `-dark`), `…__ref-light.svg`, ключ
   `interact` манифеста (`ok` | `static` с причиной закрытого множества); конфиг — `figures/interact.json`.
+
+Кадры FigureWidget (ENV-22, ADR 0040): функция вызова может вернуть `plotly…FigureWidget` (виджет anywidget;
+показывается `widget-view+json`, а не plotly-mime — без правки такой вызов был бы `static/unsupported_output`).
+В кадровом вызове такой виджет не показывается: кадр — JSON той же фигуры (`to_json()`, сериализация как у
+plotly-mime у `go.Figure`; numpy-массивы — списками), файл `…__<k>.plotly.json`, `kind` кадра — `plotly`,
+в двух темах рендерит «Лекторий». Прочие типы результата (matplotlib-фигуры, текст, HTML, `go.Figure`) идут
+прежними путями. Эталон живого вызова — JSON FigureWidget, который показал `interact` (`…__ref.plotly.json`);
+кадр по умолчанию не пересчитывается, а пишется из эталона (`default_from_ref: true`; `default_matches_ref`:
+байты кадра == эталону) — функция может зависеть от состояния `np.random.Generator`, которое runner не
+восстанавливает, поэтому кадры сетки, кроме дефолтного, для такого вызова — приближение (отличаются только
+шумом ГСЧ).
 """
 import argparse
 import ast
@@ -338,11 +349,15 @@ def _add21(res, s0, s1, t_first, lo, lineno, where, manual, decorator):
     if w is None:
         return
     src = _cur_source[0]
+    try:   # ENV-22: эталон живого вызова — JSON FigureWidget, который показал interact (без пересчёта)
+        ref_fw = _fw_json21(getattr(w, 'result', None))
+    except Exception:
+        ref_fw = None
     _reg21.append({
         'source': src, 'call': sum(1 for r in _reg21 if r['source'] == src) + 1, 'f': w.f,
         'params': [(getattr(wg, '_kwarg', None), wg) for wg in getattr(w, 'kwargs_widgets', [])],
         'manual': bool(manual or getattr(w, 'manual', False)), 'decorator': bool(decorator),
-        't_first': t_first, 's0': s0, 's1': s1, 'lo': lo, 'end': lo,
+        't_first': t_first, 's0': s0, 's1': s1, 'lo': lo, 'end': lo, 'ref_fw': ref_fw,
         'out': _outs21(_outputs_of21(w)), 'w': w, 'lineno': lineno, 'where': where, 'done': False})
 
 
@@ -460,6 +475,17 @@ def _grid21(wg, n):
     return grid, truncated
 
 
+def _fw_json21(ret):
+    """ENV-22: результат вызова — plotly FigureWidget (виджет ipywidgets/anywidget с `to_plotly_json`) →
+    JSON фигуры (`to_json()`: та же сериализация, что plotly-mime у go.Figure, numpy — списками); иначе None."""
+    if isinstance(ret, _iw21.Widget) and callable(getattr(ret, 'to_plotly_json', None)):
+        try:
+            return ret.to_json()
+        except Exception:
+            return None
+    return None
+
+
 def _kind21(caps, outs):
     if caps:
         return 'png' if _captures[caps[0]].get('kind') == 'png' else 'svg'
@@ -497,6 +523,7 @@ def _frame21(g, stem, default, caps, outs):
                 fr['sizes'].append(_os21.path.getsize(p) if _os21.path.isfile(p) else 0)
         fr['text'] = _streams21(outs)   # печать beside фигуры — в кадре (ENV-94: text == first_text)
     elif kind == 'plotly':
+        fr['text'] = _streams21(outs)   # печать beside фигуры — в кадре (ENV-94), как у SVG
         for o in outs:
             payload = (o.get('data') or {}).get(_PLOTLY21)
             if payload is not None:
@@ -537,27 +564,43 @@ def _shoot21_frames(r, base, name, grid, default, budget, t0, stem):
         prev = _cur_source[0]
         _cur_source[0] = _PNG_SRC21 if _png21[0] else _FRAME_SRC21
         lo = len(_captures)
-        _shoot21[0] = True
-        cap, outs = None, []
-        try:
-            with _capture21(display=True, stdout=True, stderr=True) as cap:
-                ret = r['f'](**kw)
-                if ret is not None:
-                    _display21(ret)
-                if plt.get_fignums():   # фигура без plt.show(): та же процедура, без показа
-                    _capture_open(lambda: None)
-        except Exception:
-            return frames, ('error', _tb21.format_exc()[-4000:])
-        finally:
-            _shoot21[0] = False
-            _cur_source[0] = prev
-            plt.close('all')
-        if cap is not None:   # display_data/execute_result — из capture; потоки print — из буферов
-            outs = _outs21(getattr(cap, 'outputs', None))
-            for nm in ('stdout', 'stderr'):
-                txt = _cap_text21(cap, nm)
-                if txt:
-                    outs.append({'output_type': 'stream', 'name': nm, 'text': txt})
+        from_ref = g['index'] == default and r.get('ref_fw') is not None
+        cap, outs, fw = None, [], None
+        if from_ref:
+            # ENV-22: кадр по умолчанию — ровно то, что показал живой вызов (эталон), без пересчёта:
+            # функция может зависеть от np.random.Generator, состояние которого runner не восстанавливает
+            fw = r['ref_fw']
+            outs = [{'output_type': 'display_data', 'data': {_PLOTLY21: fw}, 'metadata': {}}]
+            live_txt = (_streams21(r['out']) if r['end'] > r['lo'] else _text21(r['out'])) or ''
+            if live_txt:   # печать живого вызова — в кадре, как у SVG (text == first_text)
+                outs.append({'output_type': 'stream', 'name': 'stdout', 'text': live_txt})
+        else:
+            _shoot21[0] = True
+            _cur_source[0] = _PNG_SRC21 if _png21[0] else _FRAME_SRC21
+            try:
+                with _capture21(display=True, stdout=True, stderr=True) as cap:
+                    ret = r['f'](**kw)
+                    if ret is not None:
+                        fw = _fw_json21(ret)   # ENV-22: FigureWidget — JSON фигуры; сам виджет не показываем
+                        if fw is None:
+                            _display21(ret)
+                    if plt.get_fignums():   # фигура без plt.show(): та же процедура, без показа
+                        _capture_open(lambda: None)
+            except Exception:
+                return frames, ('error', _tb21.format_exc()[-4000:])
+            finally:
+                _shoot21[0] = False
+                _cur_source[0] = prev
+                plt.close('all')
+            if cap is not None:   # display_data/execute_result — из capture; потоки print — из буферов
+                outs = _outs21(getattr(cap, 'outputs', None))
+                if fw is not None:   # ENV-22: FigureWidget снимается как plotly-фигура (кадр kind=plotly)
+                    outs = [o for o in outs if _WIDGET21 not in (o.get('data') or {})]
+                    outs.append({'output_type': 'display_data', 'data': {_PLOTLY21: fw}, 'metadata': {}})
+                for nm in ('stdout', 'stderr'):
+                    txt = _cap_text21(cap, nm)
+                    if txt:
+                        outs.append({'output_type': 'stream', 'name': nm, 'text': txt})
         frames.append(_frame21(g, '%s__%d' % (stem, g['index']), default,
                                list(range(lo, len(_captures))), outs))
         if _time21.perf_counter() - t0 > budget:
@@ -671,6 +714,11 @@ def _shoot21_call(r, cid):
     caps = list(range(r['lo'], r['end']))   # захваты живого вызова: plt.show() внутри f / фигура в конце ячейки
     if caps and kinds[0] == ('png' if _captures[caps[0]].get('kind') == 'png' else 'svg'):
         res['ref'] = {'caps': caps}
+    elif r.get('ref_fw') is not None and kinds[0] == 'plotly' and any(fr['default'] for fr in frames):
+        # ENV-22: эталон — JSON FigureWidget живого вызова; кадр по умолчанию записан из него же
+        res['ref'] = {'plotly': stem + '__ref.plotly.json'}
+        _write21(res['ref']['plotly'], r['ref_fw'])
+        res['default_from_ref'] = True
     return res
 
 
@@ -908,7 +956,12 @@ def _interact_entry(c, capture_dir, inter_dir):
         frames.append(f)
     e['frames'] = frames
     ref = c.get('ref') or {}
-    if ref.get('caps'):
+    if ref.get('plotly'):   # ENV-22: эталон вызова с FigureWidget — JSON фигуры живого вызова
+        info = copy(capture_dir / 'frames' / ref['plotly'], c['stem'] + '__ref.plotly.json')
+        e['ref'] = {'plotly': info['path'], 'sha256': {'plotly': info['sha256']}}
+        if c.get('default_from_ref'):
+            e['default_from_ref'] = True   # кадр по умолчанию не пересчитывался, а записан из эталона
+    elif ref.get('caps'):
         ps = pairs(ref['caps'], c['stem'] + '__ref')
         e['ref'] = {'light': ps[0]['light']['path'], 'dark': ps[0]['dark']['path'],
                     'sha256': {'light': ps[0]['light']['sha256'], 'dark': ps[0]['dark']['sha256']}}
@@ -922,6 +975,9 @@ def _interact_entry(c, capture_dir, inter_dir):
         same_text = (default.get('text') or '') == (e['first_text'] or '')
         if default['kind'] in ('svg', 'png') and e['ref']:
             e['default_matches_ref'] = default['sha256'] == e['ref']['sha256'] and same_text
+        elif default['kind'] == 'plotly' and e['ref'] and e['ref']['sha256'].get('plotly'):
+            e['default_matches_ref'] = (default['sha256'].get('plotly') == e['ref']['sha256']['plotly']
+                                        and same_text)
         elif default['kind'] == 'text' and default.get('text') is not None:
             e['default_matches_ref'] = same_text
     return e
