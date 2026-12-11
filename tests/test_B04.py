@@ -6,6 +6,7 @@
 Регрессия «что изменил коммит» — только через `git show <h>` против `git show <h>^`.
 Медленные тесты (исполнение ячеек П2) помечены `@pytest.mark.slow` и не пропускаются.
 """
+import copy
 import json
 import math
 import os
@@ -67,6 +68,67 @@ Q11_T2_DERIVATIONS = {("04", T2_ABS_CELL04, t): ("id", "abs") for t in ("0.25", 
 
 NEW_P2_IDS = {"b04a5b01", "b04a5b02", "b04a5b03", "b04a5b04", "b04a5b05"}
 P2_OUTPUT_CHECKED = NEW_P2_IDS | {"516ba9a6"}
+
+# ENV-25: слой ENV-09e-p2 (9d6b609, ADR 0036 D5/D8) — П2 перевыполнена в закреплённом окружении: в базовых code-ячейках
+# изменились только outputs/execution_count и добавлена строка SEED в первую code-ячейку. Эталон outputs ячейки —
+# эффективная версия: из самого позднего коммита цепочки (задача записи + ENV-09a…e), достижимого из B04_LATER_FROM
+# (по умолчанию HEAD), если он новее родителя B04; без записи — родитель (механизм тот же, что LATER_EDITS в test_Q17).
+# Что слой вправе менять относительно родителя и живость записи — test_inv_4_p2_later_edit_is_outputs_only_and_live.
+P2_LATER_EDITS = {NBP2: "ENV-09e-p2"}
+ENV09_FAMILY = ("ENV-09a", "ENV-09b", "ENV-09c", "ENV-09d", "ENV-09e")
+B04_LATER_FROM = os.environ.get("B04_LATER_FROM", "HEAD")
+SEED_LINE = re.compile(r"[ \t]*SEED[ \t]*=[ \t]*\d+[ \t]*(?:#.*)?")
+P2_REEXEC_KEYS = {"outputs", "execution_count"}   # что меняет перевыполнение в базовой code-ячейке
+
+
+def _is_ancestor(a, b):
+    return subprocess.run(["git", "merge-base", "--is-ancestor", a, b], cwd=ROOT, stdin=subprocess.DEVNULL,
+                          capture_output=True).returncode == 0
+
+
+def _is_task(subj, task):
+    """Тема коммита относится к задаче: «<task>: …» или «<task>-<блок>: …» (у ENV-09 темы вида «ENV-09e-p2: …»)."""
+    return subj == task or subj.startswith((task + ":", task + "-"))
+
+
+def _chain_commit(rel, task, later_from=B04_LATER_FROM):
+    """Самый поздний из коммитов цепочки (задача записи + семейство ENV-09a…e), достижимый из later_from и меняющий
+    rel; None, если таких нет."""
+    best = None
+    for t in dict.fromkeys((task, *ENV09_FAMILY)):
+        for ln in _git("log", later_from, "--format=%H%x09%s", "--", rel).splitlines():
+            h, subj = ln.split("\t", 1)
+            if _is_task(subj, t):
+                if best is None or _is_ancestor(best, h):
+                    best = h
+                break
+    return best
+
+
+def _p2_layer(later_from=B04_LATER_FROM):
+    """(sha, ячейки) версии П2 слоя ENV-09e-p2, если он новее родителя B04; иначе (None, ячейки родителя)."""
+    old = _nb(NBP2, B04_PARENT)["cells"]
+    sha = _chain_commit(NBP2, P2_LATER_EDITS[NBP2], later_from)
+    if sha is not None and _is_ancestor(B04_PARENT, sha):
+        return sha, _nb(NBP2, sha)["cells"]
+    return None, old
+
+
+def _p2_outputs_violations(cur=None, later_from=B04_LATER_FROM):
+    """INV-4: id ячеек П2 вне списка новых (b04a5b01…05, 516ba9a6), чьи outputs отличны от эффективной версии
+    (родитель B04 + слой ENV-09e-p2 по записи P2_LATER_EDITS)."""
+    cur = _nb(NBP2)["cells"] if cur is None else cur
+    old = _nb(NBP2, B04_PARENT)["cells"]
+    ref = {_cid(c): c for c in _p2_layer(later_from)[1]}
+    old_ids = {_cid(c) for c in old}
+    return [_cid(c) for c in cur
+            if _cid(c) not in P2_OUTPUT_CHECKED and _cid(c) in old_ids
+            and c.get("outputs") != ref[_cid(c)].get("outputs")]
+
+
+def _src_lines(cell):
+    s = cell.get("source", "")
+    return list(s) if isinstance(s, list) else s.splitlines(keepends=True)
 
 
 # ---------------------------------------------------------------- общие хелперы
@@ -330,7 +392,8 @@ def test_inv_4_p2_text_changes():
 
 
 def test_inv_4_p2_outputs_match_parent_outside_new_cells():
-    """INV-4: у всех ячеек П2, кроме новых (b04a5b01…05) и 516ba9a6, outputs совпадают с родителем d67f29a.
+    """INV-4: у всех ячеек П2, кроме новых (b04a5b01…05) и 516ba9a6, outputs совпадают с эффективной версией —
+    родителем d67f29a, а после перевыполнения ENV-09e-p2 (ENV-25): версией слоя (запись P2_LATER_EDITS).
     Набор новых ячеек — ровно b04a5b01…05."""
     cur = _nb(NBP2)["cells"]
     old = _nb(NBP2, B04_PARENT)["cells"]
@@ -338,15 +401,82 @@ def test_inv_4_p2_outputs_match_parent_outside_new_cells():
     old_ids = {_cid(c) for c in old}
     later = {"v6-p2-sample-size-key"}  # V6: markdown-ключ к графикам; code-ячейки и outputs не затронуты
     assert cur_ids - old_ids - later == NEW_P2_IDS, f"новые ячейки: {cur_ids - old_ids - later}"
-    old_by = {_cid(c): c for c in old}
-    diffs = []
-    for c in cur:
-        cid = _cid(c)
-        if cid in P2_OUTPUT_CHECKED or cid not in old_by:
-            continue
-        if c.get("outputs") != old_by[cid].get("outputs"):
-            diffs.append(cid)
+    diffs = _p2_outputs_violations(cur)
     assert not diffs, f"outputs изменены у ячеек вне списка новых: {diffs}"
+    # ENV-25, детектор: подмена outputs ячейки вне списка новых в памяти — красная ровно с её id
+    victim = next(_cid(c) for c in cur if _cid(c) not in P2_OUTPUT_CHECKED and _cid(c) in old_ids and c.get("outputs"))
+    mutated = copy.deepcopy(cur)
+    cell = next(c for c in mutated if _cid(c) == victim)
+    cell["outputs"] = list(cell["outputs"]) + [{"output_type": "stream", "name": "stdout", "text": ["мутация ENV-25\n"]}]
+    assert _p2_outputs_violations(mutated) == [victim]
+    assert _p2_outputs_violations(cur) == []
+
+
+def test_inv_4_p2_later_edit_is_outputs_only_and_live():
+    """ENV-25 (защита записи P2_LATER_EDITS): коммит ENV-09e-p2 меняет П2 относительно своего родителя только
+    outputs/execution_count code-ячеек и — одну строку SEED в первой code-ячейке; id, порядок, тип, metadata,
+    markdown и source остальных ячеек — как у родителя (markdown-ключ V6 добавлен раньше слоя и проверен INV-4 выше).
+    Запись живая: слой, отключённый на родителе коммита ENV-09e-p2, делает INV-4 красным."""
+    sha, layer = _p2_layer()
+    assert sha is not None, "нет коммита ENV-09e-p2, меняющего П2 (достижимого из B04_LATER_FROM)"
+    assert sha == _chain_commit(NBP2, "ENV-09e"), "последнее изменение П2 в семействе ENV-09 сделал не ENV-09e-p2"
+    # слой сверяется со своим родителем: что именно коммит ENV-09e-p2 поменял в П2 (B04, V6 и другие правки
+    # source сделаны раньше слоя и к нему не относятся)
+    before = {_cid(c): c for c in _nb(NBP2, f"{sha}^")["cells"]}
+    assert _p2_layer_violations(layer, before) == []
+    assert any(c.get("outputs") != before[_cid(c)].get("outputs") for c in layer if _cid(c) in before), \
+        "запись мертва: outputs слоя совпадают с его родителем"
+    parent = _git("rev-parse", f"{sha}^").strip()
+    assert _p2_outputs_violations(later_from=parent), "без слоя ENV-09e-p2 INV-4 обязан быть красным"
+    # детекторы защиты (слой подменяется в памяти): строка кода, строка SEED вне первой code-ячейки, metadata,
+    # markdown — ровно одна ошибка на мутацию
+    base_code = [c for c in layer if _cid(c) in before and c["cell_type"] == "code"]
+    first, last = _cid(base_code[0]), _cid(base_code[-1])
+    md = next(_cid(c) for c in layer if _cid(c) in before and c["cell_type"] == "markdown")
+
+    def run(fn):
+        bad = copy.deepcopy(layer)
+        fn({_cid(c): c for c in bad})
+        return _p2_layer_violations(bad, before)
+
+    def add(by, cid, line):
+        by[cid]["source"] = list(_src_lines(by[cid])) + [line]
+
+    for cid, line in ((first, "x = 1\n"), (first, "SEED = 2026\n"), (last, "x = 1\n"), (last, "SEED = 2026\n"),
+                      (md, "новое слово\n")):
+        errs = run(lambda by, cid=cid, line=line: add(by, cid, line))
+        assert len(errs) == 1 and errs[0].startswith(f"{cid}:"), (cid, line, errs)
+    errs = run(lambda by: by[first].setdefault("metadata", {}).__setitem__("env25", True))
+    assert len(errs) == 1 and errs[0].startswith(f"{first}:"), errs
+
+
+def _p2_layer_violations(layer, old_by):
+    """ENV-25: чем ячейки слоя ENV-09e-p2 отличаются от родителя коммита слоя сверх разрешённого (пустой список =
+    норма): code-ячейка — только outputs/execution_count и одна добавленная строка SEED в первой code-ячейке (строки
+    родителя не тронуты); markdown — никак; ячейки родителя не удалены."""
+    errs, seen_code = [], False
+    for c in layer:
+        cid = _cid(c)
+        o = old_by.get(cid)
+        if o is None:        # v6-p2-sample-size-key: markdown-ключ V6, добавлен раньше слоя (проверен INV-4)
+            continue
+        if c["cell_type"] != o["cell_type"]:
+            errs.append(f"{cid}: тип ячейки изменён")
+            continue
+        diff = sorted(k for k in set(c) | set(o) if k not in P2_REEXEC_KEYS and c.get(k) != o.get(k))
+        if c["cell_type"] != "code":
+            if diff:
+                errs.append(f"{cid}: слой меняет {diff}")
+            continue
+        if diff:
+            bl, cl = _src_lines(o), _src_lines(c)
+            seeds = [ln for ln in cl if SEED_LINE.fullmatch(ln.rstrip("\r\n"))]
+            ok = (diff == ["source"] and not seen_code and len(cl) == len(bl) + 1 and len(seeds) == 1
+                  and [ln for ln in cl if ln not in seeds] == bl)
+            if not ok:
+                errs.append(f"{cid}: слой меняет {diff} сверх outputs и строки SEED в первой code-ячейке")
+        seen_code = True
+    return errs
 
 
 # ---------------------------------------------------------------- INV-5 (П2 исполняемость, медленный)

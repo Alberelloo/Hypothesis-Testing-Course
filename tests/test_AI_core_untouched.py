@@ -190,11 +190,12 @@ def _code_source_errors(b: dict, h: dict, first_code: bool, seed_calls: bool) ->
     return errs
 
 
-def _notebook_errors(base: str, head: Path, key: str, rel: str) -> list[str]:
+def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = True) -> list[str]:
     """Ноутбук занятия отличается от базы только разрешённым перевыполнением (ADR 0036 D5/D8, specs/ENV-09 «Границы»):
     состав, порядок, id и тип ячеек, `metadata` (ячейки и ноутбука), `execution_count` и прочие ключи равны базе;
     code-ячейка — только `outputs` и то, что разрешает `_code_source_errors`; markdown-ячейка — только числа
-    в source; raw-ячейка — побайтно."""
+    в source. ENV-25: в markdown-ячейках записи INDENT_EDITS (слой отступов ENV-15) — ещё и отступы строк
+    (indent=False — допуск снят: материал детектора «запись живая»)."""
     b_nb, h_nb = _base_nb(base, rel), _head_nb(head, rel)
     tag = f"{key}: {Path(rel).name}"
     errs = [f"{tag}: ключ ноутбука {k!r} изменён" for k in sorted(set(b_nb) | set(h_nb))
@@ -217,18 +218,20 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str) -> list[str]:
             errs += [f"{label}: {e}" for e in _code_source_errors(b, h, not seen_code, seed_calls)]
             seen_code = True
         elif b["cell_type"] == "markdown":
-            if b.get("source") != h.get("source") and NUM.sub("#", _src(b)) != NUM.sub("#", _src(h)):
-                errs.append(f"{label}: source изменён вне чисел")
+            if b.get("source") != h.get("source"):
+                strip = _no_indent if indent and (key, cid) in INDENT_EDITS else _src
+                if NUM.sub("#", strip(b)) != NUM.sub("#", strip(h)):
+                    errs.append(f"{label}: source изменён вне чисел")
         elif b.get("source") != h.get("source"):
             errs.append(f"{label}: source изменён")
     return errs
 
 
-def core_files_errors(base: str, head: Path, keys=CORE_KEYS) -> list[str]:
+def core_files_errors(base: str, head: Path, keys=CORE_KEYS, indent: bool = True) -> list[str]:
     """Критерий 1 (редакция ENV-09e, ADR 0036 D8): в папках занятий `keys` нет удалённых и новых файлов; всё, кроме
     ноутбуков занятия, побайтно равно базе; ноутбук отличается от базы только разрешённым перевыполнением
     (`_notebook_errors`): outputs, строка SEED в первой code-ячейке, числа markdown (вне ядра ADR — ещё явный сид
-    вызова библиотеки)."""
+    вызова библиотеки). ENV-25: indent — допуск отступов строк в markdown-ячейках записи INDENT_EDITS (слой ENV-15)."""
     errors = []
     files = worktree_files(head)
     for key in keys:
@@ -240,7 +243,7 @@ def core_files_errors(base: str, head: Path, keys=CORE_KEYS) -> list[str]:
             if path not in head_files:
                 errors.append(f"{key}: файл удалён: {path}")
             elif path in notebooks:
-                errors += _notebook_errors(base, head, key, path)
+                errors += _notebook_errors(base, head, key, path, indent)
             elif _blob_oid(_head_bytes(head, path)) != oid:
                 errors.append(f"{key}: файл изменён: {path}")
         for path in head_files:
@@ -357,6 +360,77 @@ def _effective_nb(base: str, key: str, rel: str, later_from: str) -> dict:
     task = LATER_EDITS.get(key)
     sha = _chain_commit(rel, task, later_from) if task else None
     return _base_nb(sha if sha is not None and _is_ancestor(base, sha) else base, rel)
+
+
+# ENV-25: слой отступов ENV-15 (a3f118b, «отступы вложенных списков в markdown») в лекции 01. Правило ENV-09 разрешает
+# в markdown только числа, а эта задача правила отступы строк вложенных списков — вне правила. Запись
+# (занятие, id ячейки) -> задача: записанная markdown-ячейка дерева может отличаться от базы ещё и отступами строк
+# (текст без отступов тот же). Защита записи — _indent_layer_errors (test_env15_indent_layer_guards).
+INDENT_EDITS = {("01", "xj6SoUaCNjh7"): "ENV-15", ("01", "uPv5zbq-DLwI"): "ENV-15"}
+
+
+def _by_cid(nb: dict) -> dict:
+    """{id ячейки: ячейка} по `_cell_id` (id или metadata.id — в лекциях 01/03 идентификатор лежит в metadata)."""
+    return {_cell_id(c): c for c in nb["cells"]}
+
+
+def _no_indent(cell: dict) -> str:
+    """Текст markdown-ячейки без отступов строк (слой ENV-15 меняет только их)."""
+    return "".join(ln.lstrip() for ln in _src(cell).splitlines(keepends=True))
+
+
+def _pad(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def _indented(b: dict, h: dict) -> bool:
+    """markdown-ячейка h отличается от b только отступами строк: строк столько же, без отступов текст тот же, отступ
+    ни одной строки не уменьшился, хотя бы у одной — вырос."""
+    bl, hl = _src_lines(b) or [], _src_lines(h) or []
+    return (len(bl) == len(hl) and len(bl) > 0
+            and all(x.lstrip() == y.lstrip() and _pad(y) >= _pad(x) for x, y in zip(bl, hl))
+            and any(_pad(y) > _pad(x) for x, y in zip(bl, hl)))
+
+
+def _indent_layer_errors(base: str, key: str, rel: str, late_nb: dict | None = None,
+                         later_from: str = LATER_FROM) -> list[str]:
+    """Защита записи INDENT_EDITS занятия (пустой список = норма):
+    (1) запись называет задачу, чей коммит — самый поздний в цепочке «задача + ENV-09a…e», меняющий ноутбук, и он новее базы;
+    (2) коммит задачи меняет ноутбук относительно своего родителя только отступами строк в записанных markdown-ячейках
+        (_indented): состав, порядок, id, тип, metadata и source прочих ячеек — как у родителя;
+    (3) запись живая: коммит задачи меняет каждую записанную ячейку.
+    late_nb — подмена версии слоя в памяти (детекторы защиты)."""
+    tasks = sorted({t for (k, _), t in INDENT_EDITS.items() if k == key})
+    ids = {cid for (k, cid), _ in INDENT_EDITS.items() if k == key}
+    errors = []
+    for task in tasks:
+        sha = _later_commit(rel, task, later_from)
+        if sha is None or not _is_ancestor(base, sha):
+            return [f"{key}: нет коммита задачи {task!r}, меняющего ноутбук позже базы (достижимого из {later_from})"]
+        if _chain_commit(rel, task, later_from) != sha:
+            errors.append(f"{key}: запись называет {task!r}, а последнее изменение сделал "
+                          f"{(_chain_commit(rel, task, later_from) or 'нет коммита')[:7]}")
+        p_nb = _base_nb(f"{sha}^", rel)
+        l_nb = late_nb if late_nb is not None else _base_nb(sha, rel)
+        errors += [f"{key}: {task}: ключ ноутбука {k!r} изменён" for k in sorted(set(p_nb) | set(l_nb))
+                   if k != "cells" and p_nb.get(k) != l_nb.get(k)]
+        if len(p_nb["cells"]) != len(l_nb["cells"]):
+            errors.append(f"{key}: {task}: число ячеек изменено: {len(p_nb['cells'])} -> {len(l_nb['cells'])}")
+        touched = set()
+        for i, (p, l) in enumerate(zip(p_nb["cells"], l_nb["cells"])):
+            cid = _cell_id(p)
+            if cid != _cell_id(l) or p.get("cell_type") != l.get("cell_type"):
+                errors.append(f"{key}: {task}: ячейка {i} ({cid}): id или тип изменён")
+            errors += [f"{key}: {task}: ячейка {cid}: ключ {k!r} изменён" for k in sorted(set(p) | set(l))
+                       if k not in ("source", "id") and p.get(k) != l.get(k)]
+            if p.get("source") == l.get("source"):
+                continue
+            touched.add(cid)
+            if not (cid in ids and p.get("cell_type") == l.get("cell_type") == "markdown" and _indented(p, l)):
+                errors.append(f"{key}: {task}: ячейка {cid}: слой меняет больше, чем отступы строк "
+                              f"записанной markdown-ячейки")
+        errors += [f"{key}: {task}: запись {cid} мертва: коммит задачи ячейку не меняет" for cid in sorted(ids - touched)]
+    return errors
 
 
 def _by_id(nb: dict) -> dict:
@@ -1166,6 +1240,87 @@ def test_neg_env09_markdown_only_numbers(base, lec_pristine, tmp_path):
         errs = core_files_errors(base, _mutated(base, lec_pristine, tmp_path, "HEAD", key,
                                                 lambda nb: _with_lines(md_cells(nb)[0], "\nновое слово\n")), keys=[key])
         assert len(errs) == 1 and "source изменён вне чисел" in errs[0], (key, errs)
+
+
+def test_env15_indent_layer_guards(base):
+    """ENV-25, защита записи INDENT_EDITS (слой отступов ENV-15, лекция 01): запись называет самый поздний коммит
+    цепочки «ENV-15 + ENV-09a…e»; он меняет ноутбук относительно родителя ровно в записанных ячейках и только
+    отступами строк. Слой, который добавляет строку или слово, трогает metadata, code-ячейку или соседнюю
+    markdown-ячейку, а также мёртвая запись, — красный; без допуска отступов дерево красно ровно в записанных ячейках."""
+    key, rel = "01", f"{_folder(base, '01')}/lecture.ipynb"
+    ids = sorted(cid for (k, cid) in INDENT_EDITS if k == key)
+    assert len(ids) == 2, ids
+    assert _indent_layer_errors(base, key, rel) == []
+    sha = _later_commit(rel, INDENT_EDITS[(key, ids[0])], LATER_FROM)
+    p_nb, e_nb = _base_nb(f"{sha}^", rel), _base_nb(sha, rel)
+    changed = sorted(_cell_id(c) for p, c in zip(p_nb["cells"], e_nb["cells"]) if p != c)
+    assert changed == ids, f"коммит ENV-15 меняет {changed}, запись называет {ids}"
+    p_by, e_by = _by_cid(p_nb), _by_cid(e_nb)
+    assert all(_indented(p_by[cid], e_by[cid]) for cid in ids)
+
+    def run(fn):
+        late = json.loads(json.dumps(e_nb))
+        fn(_by_cid(late))
+        return _indent_layer_errors(base, key, rel, late_nb=late)
+
+    victim = ids[0]
+    other = next(_cell_id(c) for c in e_nb["cells"]
+                 if c["cell_type"] == "markdown" and _cell_id(c) not in ids and _cell_id(c))
+    code = next(_cell_id(c) for c in e_nb["cells"] if c["cell_type"] == "code")
+
+    def word(by, cid):
+        lines = _src_lines(by[cid])
+        by[cid]["source"] = [lines[0].rstrip("\n") + " слово\n"] + lines[1:]
+
+    def pad(by, cid):
+        by[cid]["source"] = ["   " + ln.lstrip() if ln.strip() else ln for ln in _src_lines(by[cid])]
+
+    cases = [
+        (lambda by: _with_lines(by[victim], "лишняя строка\n"), victim),
+        (lambda by: word(by, victim), victim),
+        (lambda by: pad(by, other), other),                      # отступ в ячейке вне записи
+        (lambda by: _with_lines(by[code], "x = 1\n"), code),
+        (lambda by: by[victim].setdefault("metadata", {}).__setitem__("env25", True), victim),
+        (lambda by: by[victim].__setitem__("source", p_by[victim]["source"]), victim),   # мёртвая запись
+    ]
+    for fn, cid in cases:
+        errs = run(fn)
+        assert len(errs) == 1 and cid in errs[0], (cid, errs)
+    # живость: без допуска отступов дерево красно ровно в записанных ячейках; с допуском — зелёное
+    errs = core_files_errors(base, REPO, keys=[key], indent=False)
+    assert len(errs) == len(ids) and all(sum(f"({cid}): source изменён вне чисел" in e for e in errs) == 1
+                                         for cid in ids), errs
+    assert core_files_errors(base, REPO, keys=[key]) == []
+
+
+def test_neg_env15_indent_detectors(base, lec_pristine, tmp_path):
+    """ENV-25, детекторы допуска отступов на копии HEAD лекции 01: слово или лишняя строка в записанной ячейке,
+    отступ в соседней markdown-ячейке — красный; нетронутая копия — зелёная."""
+    key = "01"
+    ids = [cid for (k, cid) in INDENT_EDITS if k == key]
+
+    def run(fn, rev="HEAD"):
+        return core_files_errors(base, _mutated(base, lec_pristine, tmp_path, rev, key, fn), keys=[key])
+
+    head_nb = _load(_lec_nb(lec_pristine[("HEAD", key)], base, key))
+    other = next(_cell_id(c) for c in head_nb["cells"]
+                 if c["cell_type"] == "markdown" and _cell_id(c) not in ids and _cell_id(c) and _src(c).strip())
+    for cid in ids + [other]:
+        errs = run(lambda nb, cid=cid: _with_lines(_by_cid(nb)[cid], "лишняя строка\n"))
+        assert len(errs) == 1 and errs[0].endswith(f"({cid}): source изменён вне чисел"), (cid, errs)
+        src = _src(_by_cid(head_nb)[cid])
+        errs = run(lambda nb, cid=cid, src=src: _by_cid(nb)[cid].__setitem__("source", [src.rstrip("\n") + " слово\n"]))
+        assert len(errs) == 1 and errs[0].endswith(f"({cid}): source изменён вне чисел"), (cid, errs)
+    errs = run(lambda nb: _by_cid(nb)[other].__setitem__(
+        "source", ["   " + ln.lstrip() if ln.strip() else ln for ln in _src_lines(_by_cid(nb)[other])]))
+    assert len(errs) == 1 and errs[0].endswith(f"({other}): source изменён вне чисел"), errs
+    assert run(lambda nb: None) == []
+    # отступ в записанной ячейке можно менять свободно (хоть вернуть к базе): текст без отступов тот же
+    for rev in ("HEAD", base):
+        errs = run(lambda nb: [c.__setitem__("source", ["  " + ln.lstrip() if ln.strip() else ln
+                                                        for ln in _src_lines(c)])
+                               for cid in ids if (c := _by_cid(nb)[cid])["cell_type"] == "markdown"], rev)
+        assert errs == [], (rev, errs)
 
 
 def test_pos_env09_allowed_edits_on_base_copy(base, lec_pristine, tmp_path):

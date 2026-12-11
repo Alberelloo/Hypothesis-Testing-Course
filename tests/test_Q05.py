@@ -264,19 +264,59 @@ def _is_ancestor(a, b):  # Q21
 
 
 def _later_cells(rev):  # Q21
-    """{cid: (task, ячейка)}: для каждой записи LATER_EDITS — последний коммит, достижимый из LATER_FROM, с темой
-    «<task>:», меняющий NB; применяется, только если он — предок rev или равен ему."""
+    """{cid: (task, ячейка)}: для каждой записи LATER_EDITS — самый поздний коммит цепочки «задача + ENV-09a…e»
+    (ENV-25: перевыполнение ENV-09e-p4 меняет и эти ячейки), достижимый из LATER_FROM и меняющий NB; применяется,
+    только если он — предок rev или равен ему."""
     out = {}
     for cid, task in LATER_EDITS.items():
-        found = None
-        for ln in _git("log", LATER_FROM, "--format=%H%x09%s", "--", NB).splitlines():
-            h, subj = ln.split("\t", 1)
-            if subj.startswith(f"{task}:"):
-                found = h
-                break
+        found = _chain_commit(task)
         if found is not None and _is_ancestor(found, rev):
             out[cid] = (task, q06._by_id(_nb(found), cid))
     return out
+
+
+# ENV-25: слой ENV-09e-p4 (3ea4960, ADR 0036 D5/D8) — П4 перевыполнена в закреплённом окружении. Относительно A_BASE
+# в базовых code-ячейках изменились только outputs/execution_count и добавлена строка SEED в первую code-ячейку
+# (SEED_CELL); ячейки поздних правок Q21/Q22/Q23/Q27 перевыполнены вместе с ноутбуком, поэтому их эффективная версия —
+# самый поздний коммит цепочки «задача записи + ENV-09a…e» (механизм LATER_EDITS в test_Q17). Что коммит слоя вправе
+# менять относительно своего родителя и живость записи — test_a_inv_3_env09_layer_is_outputs_seed_only_and_live.
+ENV09_LAYER = "ENV-09e-p4"
+ENV09_FAMILY = ("ENV-09a", "ENV-09b", "ENV-09c", "ENV-09d", "ENV-09e")
+SEED_CELL = "cell-002"                      # первая code-ячейка П4
+SEED_LINE = re.compile(r"[ \t]*SEED[ \t]*=[ \t]*\d+[ \t]*(?:#.*)?")
+REEXEC_KEYS = ("outputs", "execution_count")  # что меняет перевыполнение в базовой code-ячейке
+
+
+def _is_task(subj, task):  # ENV-25
+    """Тема коммита относится к задаче: «<task>: …» или «<task>-<блок>: …» (у ENV-09 темы вида «ENV-09e-p4: …»)."""
+    return subj == task or subj.startswith((task + ":", task + "-"))
+
+
+def _chain_commit(task):  # ENV-25
+    """Самый поздний из коммитов цепочки (задача + ENV-09a…e), достижимый из LATER_FROM и меняющий NB; None — нет таких."""
+    best = None
+    for t in dict.fromkeys((task, *ENV09_FAMILY)):
+        found = next((ln.split("\t", 1)[0] for ln in
+                      _git("log", LATER_FROM, "--format=%H%x09%s", "--", NB).splitlines()
+                      if _is_task(ln.split("\t", 1)[1], t)), None)
+        if found is not None and (best is None or _is_ancestor(best, found)):
+            best = found
+    return best
+
+
+def _env09_layer(rev):  # ENV-25
+    """{cid: ячейка} версии П4 слоя ENV09_LAYER, если его коммит новее A_BASE и является предком rev; иначе {}."""
+    sha = _chain_commit(ENV09_LAYER)
+    if not sha or not _is_ancestor(A_BASE, sha) or not _is_ancestor(sha, rev):
+        return {}
+    return {c.get("id"): c for c in _nb(sha)["cells"]}
+
+
+def _seed_only_source(b, h):  # ENV-25
+    """source code-ячейки h отличается от b ровно на одну добавленную строку `SEED = <целое>`; строки b не тронуты."""
+    bl, hl = q06._src(b).splitlines(keepends=True), q06._src(h).splitlines(keepends=True)
+    seeds = [ln for ln in hl if SEED_LINE.fullmatch(ln.rstrip("\r\n"))]
+    return len(seeds) == 1 and len(hl) == len(bl) + 1 and [ln for ln in hl if ln not in seeds] == bl
 
 
 def _aa_nb():  # Q27
@@ -499,9 +539,13 @@ def test_inv_4_detector_removed_xxhash_fails():
 
 # ---------------------------------------------------------------- A-INV-3: границы правки П4
 
-def nb_boundary_violations(base, rev, later=None):
+def nb_boundary_violations(base, rev, later=None, layer=None):
     """A-INV-3: одинаковые id в том же порядке; metadata/nbformat равны; все ячейки равны как dict, кроме
-    q06-p4-aa-mcse (различается только outputs) и cell-041 (различается только source); source code-ячеек равен."""
+    q06-p4-aa-mcse (различается только outputs) и cell-041 (различается только source); source code-ячеек равен.
+    ENV-25: layer — {cid: ячейка} версии слоя ENV-09e-p4 (пусто — слой неприменим, правило исходное). С применимым
+    слоем: (1) каждая ячейка rev строго равна версии слоя (ячейка записи LATER_EDITS — своей эффективной версии);
+    (2) относительно base различие code-ячейки сверх разрешённого — только outputs/execution_count и одна добавленная
+    строка SEED в SEED_CELL."""
     errs = []
     ids_b = [c.get("id") for c in base["cells"]]
     ids_r = [c.get("id") for c in rev["cells"]]
@@ -515,6 +559,7 @@ def nb_boundary_violations(base, rev, later=None):
     rb = {c.get("id"): c for c in base["cells"]}
     rr = {c.get("id"): c for c in rev["cells"]}
     later = later or {}  # Q21
+    layer = layer or {}  # ENV-25
     for cid in ids_b:
         if cid not in rr:
             continue
@@ -524,6 +569,8 @@ def nb_boundary_violations(base, rev, later=None):
             if cr != lc:
                 errs.append(f"{cid}: ≠ версии поздней правки {task}")
             continue
+        if cid in layer and cr != layer[cid]:  # ENV-25: HEAD обязан быть строго равен версии слоя
+            errs.append(f"{cid}: ≠ версии слоя {ENV09_LAYER}")
         diff = sorted(k for k in set(cb) | set(cr) if cb.get(k) != cr.get(k))
         if cid == q06.AA_NEW:
             if diff != ["outputs"]:
@@ -531,32 +578,122 @@ def nb_boundary_violations(base, rev, later=None):
         elif cid == "cell-041":
             if diff != ["source"]:
                 errs.append(f"{cid}: различаются {diff}, ожидалось ['source']")
-        elif diff:
-            errs.append(f"{cid}: различаются {diff}")
-        if cb.get("cell_type") == "code" and q06._src(cb) != q06._src(cr):
+        else:
+            seed_ok = bool(layer) and cid == SEED_CELL and _seed_only_source(cb, cr)
+            rest = [k for k in diff if not (layer and k in REEXEC_KEYS and cb.get("cell_type") == "code")]
+            if rest and not (seed_ok and rest == ["source"]):
+                errs.append(f"{cid}: различаются {diff}")
+        if (cb.get("cell_type") == "code" and q06._src(cb) != q06._src(cr)
+                and not (layer and cid == SEED_CELL and _seed_only_source(cb, cr))):
             errs.append(f"{cid}: source code-ячейки изменён")
     return errs
 
 
+def env09_layer_violations(before, after):  # ENV-25
+    """Чем коммит слоя ENV-09e-p4 меняет П4 относительно своего родителя сверх разрешённого (пустой список = норма):
+    тот же список id в том же порядке, те же metadata/nbformat; code-ячейка — только outputs/execution_count и одна
+    строка SEED в SEED_CELL (строки родителя не тронуты); markdown-ячейка — никак."""
+    errs = []
+    if [c.get("id") for c in before["cells"]] != [c.get("id") for c in after["cells"]]:
+        errs.append("списки id различаются или порядок другой")
+    for k in ("metadata", "nbformat", "nbformat_minor"):
+        if before.get(k) != after.get(k):
+            errs.append(f"верхнеуровневое {k} различается")
+    ab = {c.get("id"): c for c in before["cells"]}
+    for c in after["cells"]:
+        b = ab.get(c.get("id"))
+        if b is None:
+            continue
+        diff = sorted(k for k in set(b) | set(c) if b.get(k) != c.get(k))
+        rest = [k for k in diff if k not in REEXEC_KEYS]
+        if rest and not (b.get("cell_type") == c.get("cell_type") == "code" and rest == ["source"]
+                         and c.get("id") == SEED_CELL and _seed_only_source(b, c)):
+            errs.append(f"{c.get('id')}: слой меняет {diff}")
+    return errs
+
+
 def test_a_inv_3_notebook_changes_only_aa_outputs_and_cell_041_source():
-    """A-INV-3: П4 на A_BASE и REV различается только выводом q06-p4-aa-mcse и source cell-041."""
-    errs = nb_boundary_violations(_nb(A_BASE), _nb(REV), later=_later_cells(REV))
+    """A-INV-3: П4 на A_BASE и REV различается только выводом q06-p4-aa-mcse и source cell-041; сверх того —
+    только перевыполнение ENV-09e-p4 (outputs/execution_count, строка SEED в cell-002), а REV строго равен версии
+    слоя (ENV-25)."""
+    errs = nb_boundary_violations(_nb(A_BASE), _nb(REV), later=_later_cells(REV), layer=_env09_layer(REV))
     print(f"\nA_BASE={A_BASE[:9]} REV={REV[:9]}; нарушения границ: {errs}")
     assert not errs, "\n".join(errs)
 
 
 def test_a_inv_3_detector_mutated_cell_039_and_cell_008_fail_in_memory():
-    """A-INV-3, детектор: в памяти source cell-039 или outputs cell-008 из REV -> проверка обязана упасть."""
+    """A-INV-3, детектор: в памяти source cell-039, outputs cell-008 или metadata cell-039 из REV -> проверка обязана
+    упасть и назвать ровно эту ячейку (ENV-25: outputs свободны относительно A_BASE, поэтому подмена outputs ловится
+    сверкой с версией слоя ENV-09e-p4)."""
     nb_a, nb_r = _nb(A_BASE), _nb(REV)
+    later, layer = _later_cells(REV), _env09_layer(REV)
+    assert layer, "слой ENV-09e-p4 неприменим к REV: детектор outputs не имеет материала"
+    assert nb_boundary_violations(nb_a, nb_r, later, layer) == []  # положительный контроль
     m1 = copy.deepcopy(nb_r)
     q06._by_id(m1, "cell-039")["source"] = q06._src(q06._by_id(m1, "cell-039")) + "\n# мутация Q05"
     m2 = copy.deepcopy(nb_r)
     c8 = q06._by_id(m2, "cell-008")
     c8["outputs"] = list(c8.get("outputs", [])) + [{"output_type": "stream", "name": "stdout", "text": "мутация\n"}]
-    e1, e2 = nb_boundary_violations(nb_a, m1), nb_boundary_violations(nb_a, m2)
-    print(f"\nмутация cell-039 source: {e1}\nмутация cell-008 outputs: {e2}")
-    assert e1 and any("cell-039" in e for e in e1), f"детектор cell-039 не сработал: {e1}"
-    assert e2 and any("cell-008" in e for e in e2), f"детектор cell-008 не сработал: {e2}"
+    m3 = copy.deepcopy(nb_r)
+    q06._by_id(m3, "cell-039").setdefault("metadata", {}).__setitem__("env25", True)
+    e1, e2, e3 = (nb_boundary_violations(nb_a, m, later, layer) for m in (m1, m2, m3))
+    print(f"\nмутация cell-039 source: {e1}\nмутация cell-008 outputs: {e2}\nмутация cell-039 metadata: {e3}")
+    assert e1 and all("cell-039" in e for e in e1), f"детектор cell-039 не сработал: {e1}"
+    assert e2 == [f"cell-008: ≠ версии слоя {ENV09_LAYER}"], f"детектор cell-008 не сработал: {e2}"
+    assert e3 and all("cell-039" in e for e in e3) and len(e3) >= 2, f"детектор metadata не сработал: {e3}"
+    # слой, отключённый на родителе коммита ENV-09e-p4, делает проверку красной по перенесённым outputs
+    sha = _chain_commit(ENV09_LAYER)
+    parent = _git("rev-parse", f"{sha}^").strip()
+    old = os.environ.get("Q05_LATER_FROM")
+    try:
+        os.environ["Q05_LATER_FROM"] = parent
+        globals()["LATER_FROM"] = parent
+        assert _env09_layer(REV) == {}
+        errs = nb_boundary_violations(nb_a, nb_r, later=_later_cells(REV))
+    finally:
+        globals()["LATER_FROM"] = old if old is not None else "HEAD"
+    assert any("outputs" in e and "различаются" in e for e in errs), errs
+
+
+def test_a_inv_3_env09_layer_is_outputs_seed_only_and_live():
+    """ENV-25 (защита записи ENV09_LAYER): коммит ENV-09e-p4 меняет П4 относительно своего родителя только
+    outputs/execution_count code-ячеек и одной строкой SEED в cell-002 (строка реально добавлена, outputs реально
+    перенесены — запись живая). Слой, который добавляет строку кода, вторую строку SEED, SEED вне cell-002, слово
+    в markdown или metadata, — красный (подмена версии слоя в памяти)."""
+    sha = _chain_commit(ENV09_LAYER)
+    assert sha, "нет коммита ENV-09e-p4, меняющего П4 (достижимого из Q05_LATER_FROM)"
+    assert _is_ancestor(A_BASE, sha)
+    before, after = _nb(f"{sha}^"), _nb(sha)
+    assert env09_layer_violations(before, after) == []
+    assert _seed_only_source(q06._by_id(before, SEED_CELL), q06._by_id(after, SEED_CELL)), "строка SEED не добавлена"
+    moved = [c.get("id") for c in after["cells"] if c.get("cell_type") == "code"
+             and c.get("outputs") != q06._by_id(before, c.get("id")).get("outputs")]
+    print(f"\nENV-09e-p4 {sha[:9]}: outputs перенесены в {len(moved)} code-ячейках из "
+          f"{sum(c.get('cell_type') == 'code' for c in after['cells'])}")
+    assert len(moved) >= 10, f"запись мертва: outputs перенесены лишь в {moved}"
+    other = next(c.get("id") for c in after["cells"] if c["cell_type"] == "code" and c.get("id") != SEED_CELL)
+    md = next(c.get("id") for c in after["cells"] if c["cell_type"] == "markdown")
+
+    def run(fn):
+        bad = copy.deepcopy(after)
+        fn(bad)
+        return env09_layer_violations(before, bad)
+
+    def add(nb, cid, line):
+        q06._by_id(nb, cid)["source"] = q06._src(q06._by_id(nb, cid)) + line
+
+    cases = [
+        (lambda nb: add(nb, SEED_CELL, "\nx = 1\n"), SEED_CELL),
+        (lambda nb: add(nb, SEED_CELL, "\nSEED = 2026\n"), SEED_CELL),      # вторая строка SEED
+        (lambda nb: add(nb, other, "\nSEED = 2026\n"), other),              # SEED вне cell-002
+        (lambda nb: add(nb, other, "\nx = 1\n"), other),
+        (lambda nb: add(nb, md, "\nновое слово\n"), md),
+        (lambda nb: q06._by_id(nb, other).setdefault("metadata", {}).__setitem__("env25", True), other),
+    ]
+    for fn, cid in cases:
+        errs = run(fn)
+        assert len(errs) == 1 and errs[0].startswith(f"{cid}:"), (cid, errs)
+    assert run(lambda nb: nb["cells"].pop()) and run(lambda nb: nb.__setitem__("metadata", {}))
 
 
 # ---------------------------------------------------------------- A-INV-4: A/A-вывод, cell-041, точная доля k/n
