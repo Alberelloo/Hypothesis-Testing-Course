@@ -109,17 +109,99 @@ def test_inv_1_h1_and_passport_line():
     assert PASSPORT in c0.splitlines(), "в cells[0] нет той же строки паспорта"
 
 
-BLOCK_RE = re.compile(r"^## (\d)\. .+\((\d+) мин\)\s*$", re.M)
+BLOCK_RE = re.compile(r"^## (\d)\. (.+?)\s*$", re.M)   # заголовки блоков 0–6 (без минут)
+MINUTES_RX = re.compile(r"\(\d+ мин\)")
+PLAN_ROW_RE = re.compile(r"^\| (.+?) \| (.+?) \| (.+?) \|$", re.M)
 
 
-def test_inv_1_block_headings_minutes_sum_90():
-    """INV-1: markdown-заголовки блоков 0–6, у каждого «(N мин)», сумма = 90."""
+def _practice():
+    """`env/practice.py`: план фаз практики строится из `metadata.practice` ячеек ноутбука."""
+    spec = importlib.util.spec_from_file_location("env_practice_b13p5", ROOT / "env" / "practice.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def inv1_time_errors(nb):
+    """INV-1 «минуты практики» (ENV-08-fix3 — замена инварианта «(N мин) в заголовках 0–6, сумма 90»).
+
+    Формат практики менялся решением заказчика 2026-12-11: три контрольные точки по 12 минут работы
+    (specs/ENV-08 §G: 10 + 5 + 3 × (12 + 2 + 3 + 5) + 9 = 90), заголовки блоков показываются на карточке задания
+    под таймером точки, поэтому минуты в них не пишутся. Ожидание: (1) заголовки блоков 0–6 на месте и без «(N мин)»;
+    (2) в `cell-000` есть таблица фаз, построчно равная `analyze_practice` (точка — сумма подфаз `12 + 2 + 3 + 5`);
+    (3) «Итого» = сумма строк = 90. Пустой список = норма.
+    """
+    cells = nb["cells"]
+    errors = []
     heads = []
-    for c in _cells():
+    for c in cells:
         if c["cell_type"] == "markdown":
-            heads += [(int(m.group(1)), int(m.group(2))) for m in BLOCK_RE.finditer(_src(c))]
-    assert [n for n, _ in heads] == list(range(7)), heads
-    assert sum(m for _, m in heads) == 90, heads
+            heads += [(int(m.group(1)), m.group(2)) for m in BLOCK_RE.finditer(_src(c))]
+    if [n for n, _ in heads] != list(range(7)):
+        errors.append(f"заголовки блоков 0–6: {[n for n, _ in heads]}")
+    errors += [f"в заголовке блока {n} есть минуты: {t}" for n, t in heads if MINUTES_RX.search(t)]
+
+    src0 = _src(cells[0])
+    rows = [(a.strip("*"), c.strip("*")) for a, b, c in PLAN_ROW_RE.findall(src0) if not set(b) <= {"-"}]
+    if not rows or rows[0][0] != "Фаза":
+        errors.append("в cell-000 нет таблицы плана с заголовком «Фаза»")
+        return errors
+    rows = rows[1:]
+    info = _practice().analyze_practice(nb)
+    expected, n = [], 0
+    for ph in info["plan"]:
+        name, minutes = ph["title"], str(ph["minutes"])
+        if ph["kind"] == "checkpoint":
+            n += 1
+            name = f"Контрольная точка {n}. {name}"
+            stages = [ph["minutes"], *(s["minutes"] for s in info["stages"] if s["id"] in ("post", "explain", "review"))]
+            minutes = " + ".join(str(m) for m in stages)
+        expected.append((name, minutes))
+    expected.append(("Итого", str(info["total"])))
+    if rows != expected:
+        errors.append(f"таблица плана cell-000 ≠ analyze_practice: {rows} ≠ {expected}")
+        return errors
+    total = sum(sum(int(x) for x in t.split(" + ")) for _, t in rows[:-1])
+    if total != int(rows[-1][1]) or total != 90:
+        errors.append(f"сумма минут таблицы {total} ≠ «Итого» {rows[-1][1]} / 90")
+    return errors
+
+
+def test_inv_1_time_plan_in_cell000_headings_without_minutes():
+    """INV-1 (замена): минуты практики — только в таблице фаз `cell-000`, равной `analyze_practice`; в заголовках
+    блоков 0–6 минут нет; сумма = 90."""
+    assert inv1_time_errors(json.loads(NB.read_text(encoding="utf-8"))) == []
+
+
+def test_inv_1_time_plan_detectors():
+    """Детекторы замены INV-1 (мутации в памяти): «(20 мин)» в заголовке блока, убранная строка таблицы, «Итого» 85,
+    строка с другими минутами — красные."""
+    base = NB.read_text(encoding="utf-8")
+    assert inv1_time_errors(json.loads(base)) == []
+
+    m = json.loads(base)
+    cell = next(c for c in m["cells"] if c["id"] == "cell-019")
+    cell["source"] = [s.replace("## 3. Корректный вывод", "## 3. Корректный вывод (20 мин)") for s in cell["source"]]
+    assert "".join(cell["source"]).count("(20 мин)") == 1
+    errs = inv1_time_errors(m)
+    assert [e for e in errs if e.startswith("в заголовке блока 3 есть минуты")], errs
+
+    m = json.loads(base)
+    src0 = m["cells"][0]["source"]
+    del src0[next(i for i, s in enumerate(src0) if s.startswith("| Подготовка |"))]
+    errs = inv1_time_errors(m)
+    assert [e for e in errs if e.startswith("таблица плана cell-000 ≠ analyze_practice")], errs
+
+    for old, new in (("| **Итого** | 0–6 | **90** |", "| **Итого** | 0–6 | **85** |"),
+                     ("| Разминка | вопросы без ноутбука | 10 |", "| Разминка | вопросы без ноутбука | 5 |"),
+                     ("| 1. Наивный анализ | 12 + 2 + 3 + 5 |", "| 1. Наивный анализ | 12 + 2 + 3 + 3 |")):
+        m = json.loads(base)
+        src0 = m["cells"][0]["source"]
+        hits = sum(s.count(old) for s in src0)
+        assert hits == 1, (old, hits)
+        m["cells"][0]["source"] = [s.replace(old, new) for s in src0]
+        errs = inv1_time_errors(m)
+        assert [e for e in errs if e.startswith(("таблица плана", "сумма минут"))], (old, errs)
 
 
 CHECK_RE = re.compile(r"^#{1,6} Проверьте себя\s*$", re.M)           # заголовок ровно «Проверьте себя»

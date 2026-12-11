@@ -219,6 +219,65 @@ def test_ENV28_three_checkpoints_minutes_12(built_site):
         assert c["prole"] == info["cell_prole"][i], i
 
 
+_PLAN_ROW_RE = re.compile(r"^\| (.+?) \| (.+?) \| (.+?) \|$", re.M)
+_MINUTES_RE = re.compile(r"\(\d+ мин\)")
+
+
+def _plan_table(cell0_src):
+    """Таблица плана семинара из `cell-000`: [(фаза, время-строка)] без строки-заголовка и разделителя."""
+    rows = [(a.strip("*"), c.strip("*")) for a, b, c in _PLAN_ROW_RE.findall(cell0_src) if not set(b) <= {"-"}]
+    assert rows[0][0] == "Фаза", rows[0]
+    return rows[1:]
+
+
+def _expected_plan_table(info):
+    """Ожидание из `analyze_practice`: название и минуты фазы; точка — сумма подфаз `12 + 2 + 3 + 5`; затем «Итого»."""
+    rows, n = [], 0
+    for ph in info["plan"]:
+        name, minutes = ph["title"], str(ph["minutes"])
+        if ph["kind"] == "checkpoint":
+            n += 1
+            name = f"Контрольная точка {n}. {name}"
+            stages = [ph["minutes"], *(s["minutes"] for s in info["stages"] if s["id"] in practice.SUB_MINUTES)]
+            minutes = " + ".join(str(m) for m in stages)
+        rows.append((name, minutes))
+    return rows + [("Итого", str(info["total"]))]
+
+
+def test_ENV28_time_plan_in_cell000_equals_manifest(built_site):
+    """ENV-28 (ENV-08-fix3): минуты практики — в одном месте, в таблице фаз `cell-000`, и равны плану манифеста.
+
+    Заголовки блоков попадают на карточку задания аудитории (`plan.tasks`) под таймером точки, поэтому минут
+    в них нет. Числа таблицы — не ручные: построчно равны `metadata.practice` ячеек.
+    """
+    p5 = _p5(built_site)
+    pr = p5["practice"]
+    teacher = _nb(p5)
+    src0 = "".join(teacher["cells"][0]["source"])
+    rows = _plan_table(src0)
+    info = practice.analyze_practice(teacher)
+    assert rows == _expected_plan_table(info)
+    assert [(p["id"], p["title"], p["kind"], p["minutes"]) for p in pr["plan"]] == [
+        (p["id"], p["title"], p["kind"], p["minutes"]) for p in info["plan"]]
+
+    # сумма строк = «Итого» = total манифеста = 90.
+    total = sum(sum(int(x) for x in t.split(" + ")) for _, t in rows[:-1])
+    assert total == int(rows[-1][1]) == pr["total"] == 90
+
+    # легенда над таблицей: этапы точки = подфазы манифеста (work = минуты точки, post, explain, review).
+    legend = src0.split("| Фаза")[0].rstrip().rsplit("\n\n", 1)[-1]
+    assert legend.startswith("**План семинара**"), legend
+    work = next(p["minutes"] for p in pr["plan"] if p["kind"] == "checkpoint")
+    assert re.findall(r"(\d+)(?: минут)? — ", legend) == [
+        str(m) for m in [work, *(s["minutes"] for s in pr["stages"] if s["id"] in ("post", "explain", "review"))]]
+
+    # в заголовках карточки задания аудитории минут нет — при всех трёх точках.
+    tasks = [t for p in pr["plan"] for t in p["tasks"]]
+    assert len(tasks) >= 3
+    assert not [t for t in tasks if _MINUTES_RE.search(t)], tasks
+
+
+
 # ---------------------------------------------------------------- ENV-65
 
 def test_ENV65_handout_no_key_no_generator(built_site):
@@ -565,6 +624,66 @@ def test_ENV71_leak_detector_synthetic():
     starter = _code("def placeholder():\n    # ВАШ КОД\n    return 1e-9\n", practice={"role": "starter"})
     nb = _mk_practice([starter, _code("# Проверка", practice={"role": "check"})])
     practice.student_notebook(nb)  # не кидает
+
+
+def test_ENV71_leak_detector_sentence_end_punctuation():
+    """ENV-71 (ENV-08-fix3): число перед знаком конца фразы (`.`, `;`, `,`, `)`, `]`, `?`, `!`) — токен C.1.
+
+    До правки точка справа выключала токен: «p = 0.4836.» проходила сборку, «p = 0.4836,» — нет.
+    """
+    # эталон — число из вырезанного вывода; в task-тексте перед знаком конца фразы → BuildError.
+    for punct in (".", ";", ",", ")", "]", "?", "!"):
+        check = _code("# Проверка", practice={"role": "check"})
+        check["outputs"] = _stream("p = 0.4836\nдоля = 69.0\n")
+        for text in (f"p = 0.4836{punct}", f"доля ответивших (69.0{punct}", f"диапазон [0.4836{punct}"):
+            nb = _mk_practice([
+                _code("# ВАШ КОД", practice={"role": "starter"}),
+                check,
+                _md(text + "\n", practice={"role": "task"}),
+            ])
+            with pytest.raises(practice.BuildError, match="утечка эталона: x: число"):
+                practice.student_notebook(nb)
+
+    # «0.4836.» и «0.4836,» — одинаково красные.
+    for punct in (".", ","):
+        assert [t for t, *_ in practice._iter_numbers(f"p = 0.4836{punct}")] == ["0.4836"]
+
+    # не числа: версии и идентификаторы с точками; число без ведущей цифры — вне правила (слева `.`).
+    for text in ("версия 1.2.3.", "Python 3.12.3.", "cell-007.", "дата 12.10.2026.", "p = .4836."):
+        assert practice._iter_numbers(text) == [], text
+
+    # данные условия с теми же знаками — не ошибка: k = 40 дано в intro-ячейке, 19016 — вывод intro-ячейки.
+    load = _code('k = 40\nprint("строк: 19016")', practice={"role": "task"})
+    load["outputs"] = _stream("строк: 19016\n")
+    check = _code("# Проверка", practice={"role": "check"})
+    check["outputs"] = _stream("k = 40, N = 19016, p = 0.4836\n")
+    practice.student_notebook({"cells": [
+        _md("# W", practice=_opener("W", "warmup", 10)),
+        _md("# I", practice=_opener("I", "intro", 5)),
+        load,
+        _md("# K1", practice=_opener("K1", "checkpoint", 12)),
+        _code("# ВАШ КОД", practice={"role": "starter"}),
+        check,
+        _md("В тесте k = 40 дарксторов, всего 19016. заказов; α = 0.05.\n", practice={"role": "task"}),
+        _md("# K2", practice=_opener("K2", "checkpoint", 12)),
+        _code("# ВАШ КОД", practice={"role": "starter"}),
+        _md("# K3", practice=_opener("K3", "checkpoint", 12)),
+        _code("# ВАШ КОД", practice={"role": "starter"}),
+        _md("# S", practice=_opener("S", "wrapup", 9)),
+    ]})  # не кидает
+
+    # П5 с настоящим ключом (S1): число, которое есть только в truth.csv, в конце фразы → BuildError.
+    teacher, folder = _p5_teacher()
+    nb = json.loads(json.dumps(teacher))
+    by_id = {c["id"]: c for c in nb["cells"]}
+    by_id["cell-044"]["source"][-1] += "\nСтандартная ошибка оценки ICC ≈ 0.011198.\n"
+    with pytest.raises(practice.BuildError, match=r"cell-044: число 0\.011198 совпадает с эталоном 0\.0111983"):
+        practice.student_notebook(nb, key_dir=folder / "data")
+
+    # данные условия П5 с точкой — не ошибка (19016 — вывод intro-ячейки `cell-003`).
+    nb = json.loads(json.dumps(teacher))
+    nb["cells"][9]["source"][-1] += "\nВ тесте k = 40 дарксторов, всего 19016. заказов; α = 0.05.\n"
+    practice.student_notebook(nb, key_dir=folder / "data")  # не кидает
 
 
 # ---------------------------------------------------------------- ENV-72

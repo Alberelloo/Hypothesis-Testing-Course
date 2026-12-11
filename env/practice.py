@@ -371,7 +371,11 @@ def _parse_number(tok):
 
 
 def _iter_numbers(text):
-    """Числовые токены `text` (C.1): не примыкают к букве/цифре/`_`/`.` (справа ещё `-`)."""
+    """Числовые токены `text` (C.1): слева не буква/цифра/`_`/`.`/`-`, справа не буква/цифра/`_`.
+
+    Точка справа — конец фразы, а не часть числа, если за ней нет цифры: `p = 0.4836.` и `69.0.` — числа,
+    `1.2.3` и `3.12.3` (версии) — нет. Знаки `; , ) ] ? !` справа числу не мешают.
+    """
     out = []
     for m in _NUM_TOKEN_RE.finditer(text):
         tok = m.group(0)
@@ -380,7 +384,7 @@ def _iter_numbers(text):
         right = text[e] if e < len(text) else ''
         if left and (left.isalnum() or left in '_.-'):
             continue
-        if right and (right.isalnum() or right in '_.'):
+        if right and (right.isalnum() or right == '_' or (right == '.' and e + 1 < len(text) and text[e + 1].isdigit())):
             continue
         out.append((tok, *_parse_number(tok)))
     return out
