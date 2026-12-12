@@ -507,6 +507,15 @@ ALLOWED_RX = [
     r"^docs/decisions/0037-.*\.md$",
     r"^docs/decisions/0041-.*\.md$",
     r"^docs/decisions/0042-.*\.md$",
+    r"^docs/decisions/0044-.*\.md$",
+    r"^reports/coder-ENV-46\.md$",
+    r"^reports/coder-ENV-44\.md$",
+    r"^reports/coder-ENV-45\.md$",
+    r"^reports/coder-ENV-47\.md$",
+    r"^tests/test_ENV44\.py$",
+    r"^tests/test_ENV45\.py$",
+    r"^tests/test_ENV46\.py$",
+    r"^tests/test_ENV47\.py$",
     r"^docs/decisions/0043-.*\.md$",
     r"^specs/ENV-34\.md$",
     r"^docs/decisions/0040-.*\.md$",
@@ -566,8 +575,8 @@ ALLOWED_RX = [
     r"^tests/test_ENV26\.py$",
     r"^reports/.*ENV-26.*\.md$",
     r"^reports/.*ENV-27.*\.md$",
-    r"^tests/test_ENV45\.py$"
-    r"^reports/.*ENV-45.*\.md$"
+    r"^tests/test_ENV45\.py$",
+    r"^reports/.*ENV-45.*\.md$",
     r"^reports/.*ENV-28.*\.md$",
     r"^reports/tester-ENV-25-28\.md$",
     r"^reports/course-review-lectures\.md$",
@@ -683,6 +692,12 @@ ALLOWED_RX = [
     r"^tests/test_ENV46\.py$",
     r"^reports/.*ENV-46.*\.md$",
     r"^1\. Дизайн и анализ экспериментов/(?:0[1246]|14)[^/]*/assets/[^/]*\.gif$",
+    # ENV-47 (сетка интерактива в 20 равномерных точках вместо 9; вызовы с SVG-кадрами тяжелее 1,5 МиБ
+    # пересняты PNG-парами): тест и отчёт кодера; figures/interact.json, figures/runner.py, figures/build.py,
+    # figures/<slug>/** и tests/test_ENV21.py (сетка 9 → конфиг) покрыты строками выше, tests/test_ENV01.py
+    # (этот список) — строкой в начале списка.
+    r"^tests/test_ENV47\.py$",
+    r"^reports/coder-ENV-47\.md$",
 ]
 
 
