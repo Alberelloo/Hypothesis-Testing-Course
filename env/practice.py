@@ -11,6 +11,8 @@
 - целевое решение точки — ячейки checkpoint-фазы с ролью solution/check/discussion (тег `solution`
   равнозначен); эти роли вне checkpoint — BuildError;
 - чтение ключа (`truth*.csv|json`, `truth[`, `TRUE_PARAMS`, `KEY_PATH`) в task/starter — BuildError;
+- 90 минут — пара: минуты фаз в аудитории (`warmup`, `intro`, `checkpoint`, `wrapup`) + подфазы точек; `self` —
+  материал вне формата (ENV-08 §B, ENV-34 раздел F), в сумме 90 не участвует — только отчётается (`minutes_self`);
 - student = teacher без вырезанных ячеек + 2 заготовки на точку (spec C).
 """
 import argparse
@@ -46,6 +48,8 @@ CHECKPOINT_COUNT = 3
 CHECKPOINT_MIN = 10
 CHECKPOINT_MAX = 15
 TOTAL_MINUTES = 90
+# Фазы пары: их минуты плюс подфазы точек дают TOTAL_MINUTES; `self` в эту сумму не входит.
+IN_CLASS_KINDS = ('warmup', 'intro', 'checkpoint', 'wrapup')
 
 
 class BuildError(Exception):
@@ -87,6 +91,18 @@ def _eff_role(cell, role):
     return 'task'
 
 
+def _minutes_split(phases):
+    """`(minutes_in_class, minutes_self)` — минуты открывателей фаз пары и self-фаз.
+
+    90 минут — пара: `minutes_in_class` + подфазы точек (число точек × SUB_MINUTES) = TOTAL_MINUTES.
+    `self` — материал вне формата (самостоятельная работа до пары или первая пара 3-часовой практики:
+    ENV-08 §B, ENV-34 раздел F): в сумме 90 не участвует, только возвращается отчётом.
+    """
+    minutes_in_class = sum(ph['meta']['minutes'] for ph in phases if ph['meta']['kind'] in IN_CLASS_KINDS)
+    minutes_self = sum(ph['meta']['minutes'] for ph in phases if ph['meta']['kind'] == 'self')
+    return minutes_in_class, minutes_self
+
+
 def analyze_practice(nb):
     """Разметка практики (spec B) → dict или None (practice: null).
 
@@ -95,7 +111,9 @@ def analyze_practice(nb):
       {
         'plan': [{id, title, kind, minutes, cells: [i], tasks: [заголовки]}],
         'stages': [{id, minutes, ...}],
-        'total': 90,
+        'total': 90,                    # пара: minutes_in_class + подфазы точек
+        'minutes_in_class': 60,         # warmup + intro + checkpoint × 3 + wrapup (минуты открывателей)
+        'minutes_self': 0,              # self-фазы — вне формата, в total не входят
         'warmup_bank': '<файл банка>' | None,
         'cell_phase': [str|None] * n,   # фаза каждой ячейки
         'cell_prole': [str|None] * n,   # роль каждой ячейки (None у открывателя)
@@ -223,10 +241,15 @@ def analyze_practice(nb):
             'tasks': tasks,
         })
 
+    # Пара = минуты фаз в аудитории + подфазы точек; self-фазы — вне суммы.
     n_check = sum(1 for ph in phases if ph['meta']['kind'] == 'checkpoint')
-    total = sum(ph['meta']['minutes'] for ph in phases) + n_check * sum(SUB_MINUTES.values())
+    sub_total = n_check * sum(SUB_MINUTES.values())
+    minutes_in_class, minutes_self = _minutes_split(phases)
+    total = minutes_in_class + sub_total
     if total != TOTAL_MINUTES:
-        raise BuildError(f'сумма минут {total} != {TOTAL_MINUTES}', cell=phases[0]['start'])
+        raise BuildError(f'сумма минут в аудитории {total} != {TOTAL_MINUTES} '
+                         f'(фазы {minutes_in_class} + подфазы точек {sub_total}; '
+                         f'self {minutes_self} вне суммы)', cell=phases[0]['start'])
 
     warmup_bank = None
     for ph in phases:
@@ -238,6 +261,8 @@ def analyze_practice(nb):
         'plan': plan,
         'stages': STAGES,
         'total': total,
+        'minutes_in_class': minutes_in_class,
+        'minutes_self': minutes_self,
         'warmup_bank': warmup_bank,
         'cell_phase': cell_phase,
         'cell_prole': cell_prole,

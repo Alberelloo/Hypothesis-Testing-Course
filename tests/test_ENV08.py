@@ -496,6 +496,100 @@ def test_ENV65_synthetic_valid_minimal():
     assert report["inserted"] == ["work-K1", "answer-K1", "work-K2", "answer-K2", "work-K3", "answer-K3"]
 
 
+# ---------------------------------------------------------------- ENV-133 (ENV-34a-fix): минуты в аудитории и self-фазы
+
+PILOT_SKELETON = ROOT / "practice-kit" / "skeletons" / "p2-checkout" / "skeleton.toml"
+SUB_PER_CHECKPOINT = 2 + 3 + 5   # подфазы точки: post + explain + review (ENV-08 §G); в тексте каркаса их нет
+
+
+def _skeleton_nb(path=PILOT_SKELETON):
+    """`(phases, nb)`: раскладка каркаса `practice-skeleton/2` → `[(id, kind, minutes)]` и ноутбук из открывателей
+    фаз (блок-содержимое `role` — task-markdown внутри текущей фазы, в точке — заготовка): разметку для ENV-133
+    сборка 34b получает из каркаса именно так. Порядок и минуты — из `skeleton.toml`, не из `env/practice.py`."""
+    import tomllib
+    doc = tomllib.loads(path.read_text(encoding="utf-8"))
+    phases, cells = [], []
+    for b in doc["block"]:
+        if "kind" in b:
+            opener = {"id": b["id"], "title": b["title"], "minutes": b["minutes"], "kind": b["kind"]}
+            if "bank" in b:
+                opener["bank"] = b["bank"]
+            phases.append((b["id"], b["kind"], b["minutes"]))
+            cells.append(_md(f"# {b['title']}", practice=opener))
+            if b["kind"] == "checkpoint":
+                cells.append(_code("# ВАШ КОД", practice={"role": "starter"}))
+        else:
+            cells.append(_md(f"# {b['title']}", practice={"role": "task"}))
+    return phases, {"cells": cells}
+
+
+def test_ENV133_skeleton_minutes_in_class_plus_sub_is_90():
+    """ENV-133 (ENV-34a-fix): раскладка каркаса `[self]… → warmup → intro → checkpoint × 3 → wrapup` проходит
+    `analyze_practice`: 90 — пара (минуты фаз в аудитории + подфазы точек), self-фазы — вне суммы."""
+    phases, nb = _skeleton_nb()
+    assert [k for _, k, _ in phases] == [
+        "self", "self", "warmup", "intro", "checkpoint", "checkpoint", "checkpoint", "wrapup"]
+    in_class = sum(m for _, k, m in phases if k != "self")
+    self_minutes = sum(m for _, k, m in phases if k == "self")
+    assert (in_class, self_minutes) == (60, 55)   # 10 + 5 + 3 × 12 + 9; D1 25 + V1 30 — самостоятельная работа до пары
+
+    info = practice.analyze_practice(nb)
+    assert info["minutes_in_class"] == in_class
+    assert info["minutes_self"] == self_minutes
+    assert info["minutes_in_class"] + practice.CHECKPOINT_COUNT * SUB_PER_CHECKPOINT == info["total"] == 90
+
+    # self-фазы не теряются: план несёт их на своих местах, student — как есть (ENV-08 §B), плюс 2 заготовки на точку.
+    assert [(p["id"], p["kind"], p["minutes"]) for p in info["plan"]] == phases
+    student, report = practice.student_notebook(nb)
+    assert len(report["inserted"]) == 2 * practice.CHECKPOINT_COUNT and report["removed"] == []
+    assert [_canon(c) for c in student["cells"] if not _is_inserted(c)] == [_canon(c) for c in nb["cells"]]
+
+
+def test_ENV133_p5_layout_unchanged_total_90_self_0():
+    """ENV-28 / ENV-133: действующая П5 (без self-фаз) — прежняя раскладка 10 + 5 + 3 × (12 + 2 + 3 + 5) + 9:
+    `total` = 90, self = 0; пока self-фаз нет, Σ `plan.minutes` = минуты в аудитории (прежняя формула ENV-28)."""
+    teacher, _folder = _p5_teacher()
+    info = practice.analyze_practice(teacher)
+    assert not [p for p in info["plan"] if p["kind"] == "self"]
+    assert info["minutes_self"] == 0
+    assert info["minutes_in_class"] == sum(p["minutes"] for p in info["plan"]) == 60
+    assert info["minutes_in_class"] + practice.CHECKPOINT_COUNT * SUB_PER_CHECKPOINT == info["total"] == 90
+
+
+def test_ENV133_self_phases_at_edges_stay_outside_90():
+    """Self-фазы по краям проходят; пара при этом по-прежнему проверяется (wrapup 10 вместо 9 → BuildError)."""
+    cells = _mk_practice([_code("# ВАШ КОД", practice={"role": "starter"})])["cells"]
+    lead = _md("# Дома", practice=_opener("H1", "self", 90, "Первая пара"))
+    trail = _md("# Дома", practice=_opener("H2", "self", 15, "После пары"))
+    info = practice.analyze_practice({"cells": [lead, *cells, trail]})
+    assert (info["minutes_in_class"], info["minutes_self"], info["total"]) == (60, 105, 90)
+
+    # self остаётся в student как есть — по краям, заготовки вставляются только в точки.
+    student, _report = practice.student_notebook({"cells": [lead, *cells, trail]})
+    assert _canon(student["cells"][0]) == _canon(lead)
+    assert _canon(student["cells"][-1]) == _canon(trail)
+
+    with pytest.raises(practice.BuildError, match="сумма минут в аудитории 91 != 90"):
+        practice.analyze_practice({"cells": [
+            lead, *cells[:-1], _md("# S", practice=_opener("S", "wrapup", 10)), trail]})
+
+
+def test_ENV133_detector_self_minutes_counted_in_class_is_red(monkeypatch):
+    """Детектор: если self-минуты посчитать «в аудитории» (правило до ENV-34a-fix — сумма минут всех фаз + подфазы),
+    раскладка каркаса краснеет; П5 старое правило не различает — поэтому дефект был виден только на каркасе."""
+    _phases, nb = _skeleton_nb()
+    teacher, _folder = _p5_teacher()
+
+    def old_rule(phases):   # до ENV-34a-fix: в сумме 90 участвовали и self-фазы
+        return sum(p["meta"]["minutes"] for p in phases), 0
+
+    monkeypatch.setattr(practice, "_minutes_split", old_rule)
+    with pytest.raises(practice.BuildError, match="сумма минут в аудитории 145 != 90"):   # 25 + 30 + 60 + 30
+        practice.analyze_practice(nb)
+    info = practice.analyze_practice(teacher)
+    assert (info["total"], info["minutes_in_class"], info["minutes_self"]) == (90, 60, 0)  # П5 — как прежде
+
+
 # ---------------------------------------------------------------- ENV-29
 
 @pytest.mark.slow
