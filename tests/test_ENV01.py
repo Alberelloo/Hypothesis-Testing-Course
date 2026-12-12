@@ -619,6 +619,12 @@ ALLOWED_RX = [
     # ENV-35 (тексты ноутбуков без обещаний скрытой ENV-31 статичной версии): отчёт кодера; ноутбук л12
     # и figures/l12/manifest.json (только notebook_sha256/cache_key) покрыты строками выше.
     r"^reports/.*ENV-35.*\.md$",
+    # ENV-34a (формат каркаса practice-skeleton/2, валидатор, пилотный каркас): код kit-а с прокладкой импорта
+    # practice_kit/ (каталог practice-kit/ не импортируется из-за дефиса), каркасы, тест и отчёт кодера.
+    r"^practice-kit/",
+    r"^practice_kit/",
+    r"^tests/test_ENV34a\.py$",
+    r"^reports/.*ENV-34a.*\.md$",
 ]
 
 

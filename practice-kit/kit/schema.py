@@ -1,0 +1,153 @@
+"""Закрытые множества и реестры формата `practice-skeleton/2` (ENV-34a).
+
+Единственный источник правды для валидатора (`validate.py`) и сборки (34b). Тайминг и `ID_RX` — те же,
+что в `env/practice.py` (ENV-08 §B); их равенство проверяет тест `test_env127_schema_matches_env08`.
+Токенизатор чисел везде один — `_iter_numbers` из `env/practice.py` (ENV-128); своей реализации в kit нет.
+"""
+import importlib.util
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]          # корень репозитория
+SCHEMA = "practice-skeleton/2"
+
+# Фазы практики — те же kind, что metadata.practice (ENV-08 §B).
+KINDS = ("self", "warmup", "intro", "checkpoint", "wrapup")
+# Блоки-содержимое внутри фазы (у блока ровно одно из kind / role):
+#   method   — определения, формулы, условия применимости; LLM их не переписывает (спека ENV-34, раздел C);
+#   tool     — готовый код инструмента (функция по формуле) + тот же метод-текст; «реализуй функцию» — не шаг;
+#   exercise — упражнение-инструмент вне точки, с эталоном; разрешено только в self / warmup.
+ROLES = ("method", "tool", "exercise")
+# Тип крупного шага (ADR 0043 D2).
+STEP_TYPES = ("data-prep", "design", "validate", "estimate", "present", "decide")
+HOURS = (1.5, 3.0)
+
+WARMUP_MINUTES = 10
+INTRO_MINUTES = 5
+CHECKPOINT_COUNT = 3
+CHECKPOINT_MIN = 10
+CHECKPOINT_MAX = 15
+SUB_MINUTES = 10            # подфазы точки: post 2 + explain 3 + review 5 (env/practice.py, SUB_MINUTES)
+TOTAL_MINUTES = 90
+SELF_MIN_RANGE = (20, 30)   # бюджет шага в self-фазе (спека ENV-34, раздел F) — предупреждение вне диапазона
+
+ID_RX = r"^[A-Za-z0-9_-]{1,16}$"      # id блоков — как ID_RX в env/practice.py
+NAME_RX = r"^[a-z][a-z0-9_]*$"        # needs, machine_checks, requires.id / metric, tool, ключи NUMBERS
+LECTURE_RX = r"^(?:\d{2}|П\d)$"       # «опирается на»: лекция или практика текущего курса
+
+# --- закрытые множества полей (неизвестное поле — ошибка: в каркасе нет места seed, company, params и т. п.)
+TOP_KEYS = frozenset(("schema", "id", "version", "title", "lectures", "hours", "needs",
+                      "allowed_constants", "context_blocks", "requires", "block"))
+PHASE_KEYS = frozenset(("id", "kind", "minutes", "title", "text", "bank", "step"))
+CONTENT_KEYS = frozenset(("id", "role", "title", "text", "tool", "solution"))
+STEP_KEYS = frozenset(("type", "question", "compute", "visualize", "arrive", "inputs", "artefact",
+                       "student_decides", "allowed_approaches", "forbidden", "machine_checks",
+                       "rubric", "solution", "check"))
+REQUIRES_KEYS = frozenset(("id", "metric", "lo", "hi"))
+MANAGED_DIRS = ("text", "solution", "check", "rubrics")
+CONTEXT_PARTS = ("task", "discussion")   # части шага, которые кейс вправе переписать
+
+SKELETON_DIR = ROOT / "practice-kit" / "skeletons"
+
+# --- плейсхолдеры: {{entities.*}} → needs (словарь домена), {{case.*}} → вход кейса, {{n.*}} → реестр чисел
+PLACEHOLDER_RX = re.compile(r"\{\{([^{}]*)\}\}")
+PLACEHOLDER_OK_RX = re.compile(r"(entities|case|n)\.([A-Za-z_][A-Za-z0-9_]*)")
+NUMBER_LITERAL_RX = re.compile(r"[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?")   # формат записи allowed_constants
+
+# --- рубрика: 4–6 критериев × 3 уровня; четыре аспекта обязательны (ADR 0043 D3)
+RUBRIC_MIN, RUBRIC_MAX, RUBRIC_COLUMNS = 4, 6, 4     # четвёртый столбец — название критерия
+RUBRIC_ASPECTS = (
+    ("подход", "выбор подхода и основание"),
+    ("услови", "корректность условий применимости"),
+    ("артефакт", "качество артефакта"),
+    ("решение", "решение и следующий шаг"),
+)
+
+# --- контекст старых практик, которому в каркасе не место (ENV-128). Список закрытый: новая строка —
+# только вместе с задачей и источником. Слова самого домена (маркетплейс, подписка, доставка, самовывоз,
+# даркстор) сюда не входят — это кейсы одного домена, а не старые сферы (ADR 0043 D1).
+LEGACY_CONTEXT = (
+    (r"rossmann", "П3: внешний датасет Rossmann (reports/audit-practices-data.md, раздел 1)"),
+    (r"online\s+retail", "П1: внешний датасет Online Retail II (там же)"),
+    (r"kaggle", "П1, П3: внешние данные Kaggle (specs/ENV-34.md, ENV-142)"),
+    (r"(?<![\w-])отел|гостиниц|(?<![a-z])hotel", "П4: сфера «бронирование отелей» (аудит, раздел 4)"),
+    (r"тревел|(?<![a-z])travel(?![a-z])", "П4: та же сфера"),
+    (r"дрогер", "П3: сфера «сеть дрогери» (аудит, раздел 4)"),
+    (r"(?<![a-z])saas(?![a-z])|тарифн", "П6: сфера «подписка / SaaS, тарифы» (аудит, раздел 4)"),
+    (r"великобритан|(?<![a-z])uk(?![a-z])|united\s+kingdom", "П1: данные по Великобритании (аудит, раздел 4)"),
+)
+
+# --- заготовка «реализуй функцию» в точке запрещена (ENV-129): формулировка или def с пустым телом.
+STUB_PHRASE_RX = re.compile(
+    r"реализуй(?:те)?\s+функцию|напиши(?:те)?\s+функцию|допиши(?:те)?\s+функцию"
+    r"|верните\s+функцию|implement\s+the\s+function", re.I)
+STUB_BODY_RX = re.compile(r"NotImplementedError|ВАШ\s+КОД|YOUR\s+CODE|\bTODO\b")
+STUB_DEF_RX = re.compile(r"^([ \t]*)def\s+\w+\s*\(")
+IDENT_RX = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def stub_functions(text):
+    """Имена функций в `text`, чьё тело — заготовка: `NotImplementedError`, `# ВАШ КОД` или только `pass` / `...`.
+
+    Тело — строки с отступом глубже `def` до первой строки с отступом не глубже; докстрока не считается телом.
+    """
+    out = []
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        m = STUB_DEF_RX.match(line)
+        if not m:
+            continue
+        base = len(m.group(1))
+        body = []
+        for nxt in lines[i + 1:]:
+            if not nxt.strip():
+                body.append(nxt)
+                continue
+            if len(nxt) - len(nxt.lstrip(" \t")) <= base:
+                break
+            body.append(nxt)
+        joined = "\n".join(body)
+        stripped = [b.strip() for b in body if b.strip()]
+        if STUB_BODY_RX.search(joined) or all(b in ("pass", "...", '"""', "'''") or b.startswith(('"""', "'''")) for b in stripped):
+            if stripped:
+                out.append((i + 1, line.strip()))
+    return out
+
+
+def env_practice():
+    """`env/practice.py`, загруженный по пути (в репозитории нет пакета `env`): токенизатор чисел C.1."""
+    path = ROOT / "env" / "practice.py"
+    spec = importlib.util.spec_from_file_location("practice_env_source", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def number_tokens(text):
+    """Числовые токены `text` — `[(tok, value, line)]`, токенизатор `_iter_numbers` из `env/practice.py`.
+
+    Перед разбором плейсхолдеры заменяются пробелами той же длины (числа приходят только подстановкой),
+    URL убирает `_normalize`. Строка считается по исходному тексту. Слепые зоны токенизатора — те же, что
+    в ENV-08 C.1 (число без ведущей цифры, десятичная запятая, число словами), это граница формата.
+    """
+    mod = env_practice()
+    out = []
+    for line_no, line in enumerate(text.split("\n"), 1):
+        norm = mod._normalize(PLACEHOLDER_RX.sub(lambda m: " " * len(m.group(0)), line))
+        out.extend((tok, value, line_no) for tok, value, _unit, _sig in mod._iter_numbers(norm))
+    return out
+
+
+def course_bank_dir():
+    """Каталог `bank/` Курса I (единственный каталог `^\\d\\. ` с `bank/`) или None — вне репозитория."""
+    for course_dir in sorted(p for p in ROOT.iterdir() if p.is_dir() and re.match(r"^\d\. ", p.name)):
+        if (course_dir / "bank").is_dir():
+            return course_dir / "bank"
+    return None
+
+
+def skeleton_paths():
+    """`skeleton.toml` всех каркасов `practice-kit/skeletons/*/` (по алфавиту id)."""
+    if not SKELETON_DIR.is_dir():
+        return []
+    return sorted(SKELETON_DIR.glob("*/skeleton.toml"))
