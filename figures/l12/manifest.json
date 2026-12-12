@@ -1,7 +1,7 @@
 {
  "slug": "l12",
  "lesson": "12. Кластерные AB тесты",
- "notebook_sha256": "5f78b7dca0e9f8a05d71625b18827d96a1f542958d4f844a00a8d79e08530fcf",
+ "notebook_sha256": "96fce9b721cac5ec8818ba3d9bb4fde7e9138801d9c52fbacee0fc334075ef5d",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "66ba0c8fc63038f6cfac86da242ca5c7fcea3460cb018dd59ff21f9c525d2cf4",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -1277,5 +1277,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "c4100ab45bcc4ea80d728c3683a11d6939669bed37ce3412c9e88bd217be6c33"
+ "cache_key": "7edd0565ea5c7bd70526a3d873251d2b08d6c078248f0cf619f767cff7d35cc9"
 }

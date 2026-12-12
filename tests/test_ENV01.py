@@ -616,6 +616,9 @@ ALLOWED_RX = [
     # тест и отчёты задачи; env/ покрыт строками выше.
     r"^tests/test_ENV31\.py$",
     r"^reports/.*ENV-31.*\.md$",
+    # ENV-35 (тексты ноутбуков без обещаний скрытой ENV-31 статичной версии): отчёт кодера; ноутбук л12
+    # и figures/l12/manifest.json (только notebook_sha256/cache_key) покрыты строками выше.
+    r"^reports/.*ENV-35.*\.md$",
 ]
 
 
