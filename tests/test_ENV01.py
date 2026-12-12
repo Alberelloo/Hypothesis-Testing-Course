@@ -626,6 +626,7 @@ ALLOWED_RX = [
     r"^tests/test_ENV40\.py$",
     r"^reports/.*ENV-40.*\.md$",
     r"^reports/toc-audit\.md$",
+    r"^reports/course-walkthrough-verify\.md$",
     # ENV-34a (формат каркаса practice-skeleton/2, валидатор, пилотный каркас): код kit-а с прокладкой импорта
     # practice_kit/ (каталог practice-kit/ не импортируется из-за дефиса), каркасы, тест и отчёт кодера.
     r"^practice-kit/",
