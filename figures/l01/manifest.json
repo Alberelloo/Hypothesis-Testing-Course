@@ -1,7 +1,7 @@
 {
  "slug": "l01",
  "lesson": "01. Статистика в Python. Бутстрап",
- "notebook_sha256": "59a47fe936e2fbeec8d3005023512ee67e9a1c184b652407dbe320aaf05d4685",
+ "notebook_sha256": "32730a51fc9da79cf9469244be7f75224a1d50b3682a953fd4689e9386ce9763",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "66ba0c8fc63038f6cfac86da242ca5c7fcea3460cb018dd59ff21f9c525d2cf4",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -102,9 +102,9 @@
   {
    "cell": "M39Ha70c7zkY",
    "light": "M39Ha70c7zkY-light.svg",
-   "light_sha256": "4051527a50c4c2852cdd53df8a12ad3a88072c1d2eaaed4d3b6ee5789cc52152",
+   "light_sha256": "1f7bdb81f4b51aaea160794d23de25fe22692af8be17a64f5ea0134f12d34be1",
    "dark": "M39Ha70c7zkY-dark.svg",
-   "dark_sha256": "1866ff0af3e96d43197494e1698fb429915386648eacbf77e3f4b4f251847ac3"
+   "dark_sha256": "cc1359a3d4fb82d4b50bda5fcd70976541742ab23ed257c6522c3a52d6c5d326"
   }
  ],
  "interact": [
@@ -331,8 +331,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.8342927920020884,
-   "t_frames": 6.2404732659924775,
+   "t_first": 0.7129916799895,
+   "t_frames": 5.533932335994905,
    "params": [
     {
      "name": "n",
@@ -350,5 +350,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "050e9fffdaae17cc12d80197b3b566c59139df1d7ac5111015c58ac14cc13a34"
+ "cache_key": "e0c219ae2472528f0ed3eb753b0c38a122022d96aff96d3817afc00a743a5feb"
 }
