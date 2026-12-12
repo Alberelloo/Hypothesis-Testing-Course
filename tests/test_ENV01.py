@@ -625,6 +625,10 @@ ALLOWED_RX = [
     r"^practice_kit/",
     r"^tests/test_ENV34a\.py$",
     r"^reports/.*ENV-34a.*\.md$",
+    # ENV-41 (боковое оглавление главной шире и целиком в кадре без внутренней прокрутки): тест и отчёты;
+    # env/ покрыт строкой `^env/` выше.
+    r"^tests/test_ENV41\.py$",
+    r"^reports/.*ENV-41.*\.md$",
 ]
 
 
