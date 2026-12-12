@@ -632,6 +632,12 @@ def _copy_data(lesson, dest):
 
 # --- ENV-09: SVG-фигуры из figures/<slug>/ (ADR 0036 D1) ---
 
+def _figures_manifest(lesson):
+    """`figures/<slug>/manifest.json` (словарь) или None, если манифеста нет."""
+    path = Path(__file__).resolve().parent.parent / 'figures' / lesson.slug / 'manifest.json'
+    return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else None
+
+
 def _load_figures(lesson, nb, env_dst):
     """Читает `figures/<slug>/manifest.json`, сверяет sha256 ноутбука, копирует SVG/PNG в бандл.
 
@@ -771,6 +777,58 @@ def _load_interact(lesson, env_dst, figures_root=None):
                 p['label'] = repr(p.get('value'))                             # (JSON-число 3.0 в JS теряет «.0»)
         by_cell.setdefault(cell, []).append((e.get('call') or 0, item))
     return {cell: [it[1] for it in sorted(items, key=lambda it: it[0])] for cell, items in by_cell.items()}
+
+
+# --- ENV-31: статичный дубль кадра по умолчанию interact ---
+
+TWIN_WINDOW = 4  # дубль и его интерактив — не дальше стольких ячеек (пометка указывает на соседнюю карточку)
+
+
+def _pairs(item):
+    """Список пар из одной пары или списка пар (мульти-фигура)."""
+    return list(item) if isinstance(item, list) else [item]
+
+
+def _mark_twin_figures(data, manifest, slug):
+    """ENV-31: помечает в данных ячеек статичные фигуры-дубли кадра по умолчанию interact (то же занятие).
+
+    Дубль — пара {light, dark} у ячейки не далее TWIN_WINDOW ячеек от ячейки с показываемой записью `interact`
+    (`status == "ok"`), у которой sha256 светлой и тёмной версии (`figures` манифеста) равны sha256 кадра по
+    умолчанию (`axis.default_index`) этой записи. Такой паре ставятся `twin_of: <id ячейки interact>` и
+    `twin_dir: "above" | "below"` — в чтении она не показывается: интерактивная карточка рядом даёт тот же
+    график (render.js), на месте пары — пометка с направлением. Похожие, но не равные байт в байт фигуры
+    не помечаются. Возвращает [(id ячейки interact, id ячейки-дубля)].
+    """
+    cells = data['cells']
+    by_id = {c.get('id'): c for c in cells}
+    twins = {}  # (id ячейки-дубля, имя светлой версии) → (расстояние, id interact, где интерактив)
+    for c in cells:  # ячейки по порядку ноутбука: при равном расстоянии остаётся интерактив выше
+        it = c.get('interact')
+        if not it or it.get('status') != 'ok':
+            continue
+        di = (it.get('axis') or {}).get('default_index')
+        frames = it.get('frames') or []
+        if not isinstance(di, int) or not 0 <= di < len(frames):
+            continue
+        for sha in _pairs(frames[di].get('sha256')):
+            for f in manifest.get('figures') or []:
+                static = by_id.get(f.get('cell'))
+                dist = abs(static['i'] - c['i']) if static else None
+                if not dist or dist > TWIN_WINDOW:
+                    continue
+                if (f.get('light_sha256') and f.get('dark_sha256')
+                        and f['light_sha256'] == sha.get('light') and f['dark_sha256'] == sha.get('dark')):
+                    key = (f['cell'], f['light'])
+                    if key not in twins or dist < twins[key][0]:
+                        twins[key] = (dist, c['id'], 'above' if c['i'] < static['i'] else 'below')
+    out = []
+    for (cell_id, light), (_, twin_of, where) in twins.items():
+        for pair in _pairs(by_id[cell_id].get('figures')):
+            if pair.get('light') == f'figures/{slug}/{light}':
+                pair['twin_of'] = twin_of
+                pair['twin_dir'] = where
+                out.append((twin_of, cell_id))
+    return sorted(out)
 
 
 # --- ENV-07: главная страница, чистка паспорта, пустые титулы ---
@@ -938,6 +996,8 @@ def _build_lesson(lesson, nb, env_dst, block_id=None):
                 c['interact'] = items[0]
                 if len(items) > 1:
                     c['interact_more'] = items[1:]   # несколько interact() в ячейке — рендерится первый вызов
+        # ENV-31: статичный график, байт в байт равный кадру по умолчанию interact, — дубль: в чтении скрыт.
+        _mark_twin_figures(data, _figures_manifest(lesson) or {}, slug)
     readme_text = lesson.readme.read_text(encoding='utf-8').replace('\r\n', '\n') if lesson.readme.exists() else ''
     hours = _lesson_hours(readme_text)
     if hours is not None:

@@ -741,3 +741,50 @@ pre.precalc-text[hidden] { display: none; }
 }
 .precalc-check { justify-self: start; width: 1.1rem; height: 1.1rem; accent-color: var(--accent); cursor: pointer; }
 .precalc-fixed { color: var(--muted); font-size: 0.85em; overflow-wrap: anywhere; }
+
+/* ---- ENV-31: метка «эталон» на дорожке предрасчитанного интерактива; пометка скрытого дубля графика ---- */
+/* Долю дорожки --precalc-ref (0…1 = k0 из n-1) задаёт скрипт. Центр ползунка проходит от половины ширины
+   ползунка до (100% − половина), поэтому риска и подпись стоят на
+   --precalc-ref × (100% − ползунок) + ползунок / 2; у краёв подпись прижата к краю дорожки. Подпись живёт
+   ниже дорожки и ползунок не перекрывает, риска указатель не ловит; ползунок на эталоне — подпись тише.
+   Обе темы — из палитры. */
+.precalc-slider { --precalc-thumb: 18px; }
+.precalc-slider-range { position: relative; padding-bottom: 1.35em; }
+.precalc-slider-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; }
+.precalc-control:has(.precalc-slider-range) { align-items: start; }
+.precalc-control:has(.precalc-slider-range) > .precalc-name { margin-top: 0.1rem; }
+.precalc-slider-range .precalc-ref-tick,
+.precalc-slider-range .precalc-ref {
+  left: calc(var(--precalc-ref, 0) * (100% - var(--precalc-thumb)) + var(--precalc-thumb) / 2);
+}
+.precalc-slider-range .precalc-ref-tick {
+  position: absolute;
+  top: 0.25rem;
+  bottom: 1.35em;
+  width: 2px;
+  transform: translateX(-50%);
+  border-radius: 1px;
+  background: var(--accent);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.precalc-ref {
+  font: inherit;
+  font-size: 0.78em;
+  line-height: 1.2;
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  padding: 0 0.35em;
+  cursor: pointer;
+}
+.precalc-slider-range .precalc-ref { position: absolute; bottom: 0; transform: translateX(-50%); white-space: nowrap; }
+.precalc-ref[data-ref-edge="start"] { transform: translateX(calc(var(--precalc-thumb) / -2)); }
+.precalc-ref[data-ref-edge="end"] { transform: translateX(calc(-100% + var(--precalc-thumb) / 2)); }
+.precalc-ref[data-at-ref="true"] { color: var(--muted); }
+.precalc-ref:hover,
+.precalc-ref:focus-visible { color: var(--accent); }
+.precalc-ref:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.output.dup-note { color: var(--muted); font-size: 0.85em; font-style: italic; }
+@supports (-moz-appearance: none) { .precalc-slider { --precalc-thumb: 14px; } } /* ползунок Firefox (ENV-21b) */

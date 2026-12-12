@@ -598,6 +598,8 @@ export function renderOutputs(el, outputs, opts) {
   // мульти-ячейка отдаёт пары по одной, без дублей.
   const figures = figureList(opts.figures);
   let figCursor = 0;
+  let twinOf = null; // ENV-31: скрытый статичный дубль кадра interact (пометка на ячейку — одна)
+  let twinWhere = 'выше';
   let i = 0;
   while (i < list.length) {
     const o = list[i];
@@ -633,10 +635,29 @@ export function renderOutputs(el, outputs, opts) {
       const isImage = Object.prototype.hasOwnProperty.call(data, 'image/png');
       const fig = isImage ? figures[figCursor] : undefined;
       if (isImage) figCursor += 1;
+      // ENV-31: в чтении (readStatic) статичный дубль кадра по умолчанию interact не показываем — тот же
+      // график уже стоит в интерактивной карточке рядом, выше или ниже (twin_of от build.py: обе темы
+      // байт в байт равны). Прочие выводы ячейки (печать, таблицы) остаются: на них ссылаются слова занятия.
+      if (fig && fig.twin_of && opts.readStatic) {
+        twinOf = fig.twin_of;
+        twinWhere = fig.twin_dir === 'below' ? 'ниже' : 'выше';
+        i += 1;
+        continue;
+      }
       renderRich(el, data, hasWidget, Object.assign({}, opts, { figures: fig }));
     }
     i += 1;
   }
+  if (twinOf) el.appendChild(dupNote(twinWhere));
+}
+
+// ENV-31: пометка на месте скрытого дубля — куда делся график ячейки (интерактив выше или ниже).
+function dupNote(where) {
+  const note = document.createElement('div');
+  note.className = 'output dup-note';
+  note.textContent = 'График этой ячейки — тот же, что в интерактиве ' + where
+    + ' в положении «эталон»; здесь не повторяется';
+  return note;
 }
 
 // ENV-14: адрес блока выводов ячейки в DOM — patchCellOutputs обновляет его на месте.
@@ -977,6 +998,7 @@ function updateControl(box, it, k) {
     const pct = it.grid.length > 1 ? (100 * k) / (it.grid.length - 1) : 100;
     box.input.style.setProperty('--precalc-fill', pct + '%');
   }
+  if (box.ref) box.ref.setAttribute('data-at-ref', String(k === box.k0)); // ENV-31: ползунок на эталоне?
 }
 
 // Ось кадра: непрерывный параметр — нативный <input type="range"> по индексам сетки (клавиатура —
@@ -988,9 +1010,13 @@ function axisControl(box, it, cell, k0) {
   let input;
   const set = (k) => {
     const n = Math.max(0, Math.min(it.grid.length - 1, k));
+    // ENV-31: возврат к эталону двигает и сам ползунок (иначе кадр вернулся, а ручка осталась в стороне)
+    if (input.type !== 'checkbox' && input.value !== String(n)) input.value = String(n);
     showFrame(box, it, n);
     updateControl(box, it, n);
   };
+  box.set = set; // ENV-31: возврат к эталону — та же подстановка кадра, что у управления осью
+  box.k0 = k0;
   if (axis.type === 'Checkbox') {
     input = document.createElement('input');
     input.type = 'checkbox';
@@ -1023,6 +1049,42 @@ function axisControl(box, it, cell, k0) {
   }
   input.id = 'precalc-' + cell.i + '-' + axis.name;
   return input;
+}
+
+// ENV-31: метка «эталон» на оси — предусмотренное лекцией значение (`axis.default`: кадр по умолчанию, на нём
+// ползунок стоит при открытии). На дорожке — риска в положении k0 из n-1 и подпись «эталон»; подпись — кнопка
+// (клик, Tab и Enter/Space): возвращает кадр по умолчанию. У Dropdown/флажка дорожки нет — та же кнопка рядом
+// с управлением. Риска не ловит указатель: ползунок в положении эталона берётся мышью как обычно.
+function refControl(box, it, cell, k0, input) {
+  const n = it.grid.length;
+  const range = input.type === 'range';
+  const frac = String(n > 1 ? k0 / (n - 1) : 1);
+  const wrap = document.createElement('div');
+  wrap.className = 'precalc-slider ' + (range ? 'precalc-slider-range' : 'precalc-slider-inline');
+  wrap.appendChild(input);
+  if (range) {
+    const tick = document.createElement('span');
+    tick.className = 'precalc-ref-tick';
+    tick.setAttribute('aria-hidden', 'true');
+    tick.style.setProperty('--precalc-ref', frac); // доля дорожки: центр ползунка при k0
+    wrap.appendChild(tick);
+  }
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'precalc-ref';
+  btn.setAttribute('data-ref-index', String(k0));
+  btn.setAttribute('data-at-ref', 'true');
+  if (range) { // у краёв дорожки подпись не вылезает за панель
+    btn.setAttribute('data-ref-edge', n > 1 && k0 === 0 ? 'start' : (k0 >= n - 1 ? 'end' : 'none'));
+    btn.style.setProperty('--precalc-ref', frac);
+  }
+  btn.textContent = 'эталон';
+  btn.title = 'Вернуть значение из лекции';
+  btn.setAttribute('aria-label', 'Вернуть эталон: ' + it.axis.name + ' = ' + it.grid[k0].label);
+  btn.addEventListener('click', () => box.set(box.k0));
+  box.ref = btn;
+  wrap.appendChild(btn);
+  return wrap;
 }
 
 // Карточка предрасчитанного интерактива: кадр по умолчанию + управление осью + строка «зафиксировано
@@ -1062,7 +1124,7 @@ function precalcBox(cell, it) {
   control.className = 'precalc-control';
   control.appendChild(name);
   control.appendChild(value);
-  control.appendChild(input);
+  control.appendChild(refControl(parts, it, cell, k0, input)); // ENV-31: управление + метка «эталон»
   box.appendChild(control);
 
   if (Array.isArray(it.fixed) && it.fixed.length) {
