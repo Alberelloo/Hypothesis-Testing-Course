@@ -466,8 +466,8 @@ def test_inv_5_later_edits_map_as_spec():
     # test_env42d_later_edits_keep_b22_v5_text в test_B07c; записи cell-043/054 сравниваются точно.
     env42d = {k: v for k, v in m.LATER_EDITS.items() if v == "ENV-42d"}  # ENV-42d
     assert env42d == {"cell-012": "ENV-42d", "cell-015": "ENV-42d", "cell-056": "ENV-42d", "cell-057": "ENV-42d"}  # ENV-42d
-    assert {k: v for k, v in m.LATER_EDITS.items() if k not in ("cell-002", "cell-056", "cell-057")} == \
-        {"cell-043": "V5", "cell-054": "V5"}  # ENV-09d-fix: без задокументированной поздней правки; ENV-42d: без cell-056/057
+    assert {k: v for k, v in m.LATER_EDITS.items() if k != "cell-002" and v != "ENV-42d"} == \
+        {"cell-043": "V5", "cell-054": "V5"}  # ENV-09d-fix: без задокументированной поздней правки; ENV-42d: без четырёх записей ENV-42d (свернуты выше)
 
 
 def test_inv_5_detector_base_v5_in_later_is_red():
