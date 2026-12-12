@@ -160,15 +160,16 @@ def _entry_files(entry):
 # ---------------------------------------------------------------- ENV-93: структура
 
 def test_env_93_interact_json_closed_schema():
-    """ENV-93: `figures/interact.json` — закрытая схема (A): version 1, сетка (ENV-47: 20), бюджет 120 с,
-    лимиты файла/вызова/занятия/курса (D) и порог SVG-вызова → PNG (ENV-47), исключения — только с `reason`
-    и `task`."""
+    """ENV-93: `figures/interact.json` — закрытая схема (A): version 1, сетка (ENV-47: 20), бюджет кадров
+    (ENV-48: 240 с — 20 кадров самого медленного вызова л10 под нагрузкой не влезали в 120 с), лимиты
+    файла/вызова/занятия/курса (D; лимит курса 60 МиБ — решение заказчика под сетку 20) и порог SVG-вызова → PNG
+    (ENV-47), исключения — только с `reason` и `task`."""
     cfg = json.loads(INTERACT_JSON.read_text(encoding="utf-8"))
     assert set(cfg) == {"version", "grid", "frame_budget_s", "limits", "overrides"}
-    assert cfg["version"] == 1 and cfg["grid"] == 20 and cfg["frame_budget_s"] == 120
+    assert cfg["version"] == 1 and cfg["grid"] == 20 and cfg["frame_budget_s"] == 240
     assert set(cfg["limits"]) == {"file_mb", "call_mb", "lesson_mb", "course_mb", "svg_call_mb"}
     assert cfg["limits"]["file_mb"] == 3 and cfg["limits"]["call_mb"] == 18
-    assert cfg["limits"]["lesson_mb"] == 40 and cfg["limits"]["course_mb"] <= 30
+    assert cfg["limits"]["lesson_mb"] == 40 and cfg["limits"]["course_mb"] == 60
     assert isinstance(cfg["overrides"], list)
     for ov in cfg["overrides"]:
         assert {"lesson", "cell", "reason", "task"} <= set(ov), ov
@@ -183,7 +184,7 @@ def test_env_93_interact_json_closed_schema():
 def test_env_93_manifest_interact_structure(slug, manifest):
     """ENV-93: структура ключа `interact`; сетка упорядочена, без дублей, содержит default;
     `len(frames) == len(grid)`; файлы существуют, sha256 совпадает; статусы и причины закрыты;
-    лимиты файла (3 МБ), вызова (18 МБ), занятия (40 МБ)."""
+    лимиты файла (3 МБ), вызова (18 МБ), занятия (40 МБ), курса — из конфига (ENV-48)."""
     entries = manifest.get("interact")
     assert isinstance(entries, list), "нет ключа interact"
     cfg = json.loads(INTERACT_JSON.read_text(encoding="utf-8"))
@@ -266,7 +267,8 @@ def test_env_93_manifest_interact_structure(slug, manifest):
                 assert p.relative_to(out).as_posix() in referenced, f"файл без записи: {p.name}"
     assert lesson_bytes <= 40 * MB
     course = sum(p.stat().st_size for d in FIG.glob("*/interact") for p in d.rglob("*") if p.is_file())
-    assert course <= 30 * MB
+    # ENV-48: лимит курса читаем из конфига (60 МиБ с ENV-47 — решение заказчика под сетку 20; пин «30» устарел)
+    assert course <= cfg["limits"]["course_mb"] * MB, course
 
 
 def test_env_93_detector(tmp_path_factory):
@@ -279,7 +281,10 @@ def test_env_93_detector(tmp_path_factory):
     assert build._verify_interact(src, manifest) == []
 
     def check(mutate, drop=None):
-        tmp = tmp_path_factory.mktemp(SLUG)
+        # ENV-48: каталог копии обязан называться слагом занятия — `--verify` берёт занятие из имени каталога
+        # (исключения overrides, tool_sha256); во временном каталоге pytest `mktemp('l06')` даёт «l060».
+        tmp = tmp_path_factory.mktemp(SLUG + "-copy") / SLUG
+        tmp.mkdir()
         shutil.copytree(src / "interact", tmp / "interact")
         m = copy.deepcopy(manifest)
         mutate(m)
@@ -376,21 +381,32 @@ def test_env_96_ast_recount_and_statuses():
     assert all(e["status"] in STATUSES for e in entries)
     assert [e["status"] for e in entries] == ["ok", "ok"], entries
     # ENV-47: сетка 20; prior_mean (−2…2, шаг 0,25) помещается целиком — 17 значений, alpha — 20. Манифест
-    # прежнего инструмента (ждёт перевыполнения: test_ENV47::test_env47_rollout_complete) — ровно 9 и 9.
-    assert [len(e["frames"]) for e in entries] == [len(e["grid"]) for e in entries] == (
-        [9, 9] if _tool_stale(SLUG) else [17, 20]), entries
+    # прежнего инструмента ждёт перевыполнения (test_ENV47::test_env47_rollout_complete): у него проверяем
+    # только «кадры ↔ своя сетка» — 9 у инструмента до ENV-47, 17/20 у инструмента ENV-47 до ENV-48 (правка
+    # interact.json в ENV-48 сменила tool_sha256, и перевыполненные им манифесты снова ждут очереди).
+    sizes = [len(e["frames"]) for e in entries]
+    assert sizes == [len(e["grid"]) for e in entries], entries
+    if not _tool_stale(SLUG):
+        assert sizes == [17, 20], entries
 
     for rel in ("tests/numcheck.py", "tests/num_explained.py"):
         text = (ROOT / rel).read_text(encoding="utf-8")
         assert "interact" not in text, f"{rel} читает figures/*/interact/"
 
 
+def _l10_grid(cell):
+    """Число точек вызова л10: первая подходящая запись overrides, иначе сетка конфига (как в исполнителе)."""
+    cfg = json.loads(INTERACT_JSON.read_text(encoding="utf-8"))
+    return next((int(ov["grid"]) for ov in cfg["overrides"] if ov.get("lesson") == L10 and ov.get("cell") == cell),
+                int(cfg["grid"]))
+
+
 def test_env_22_l10_figure_widget_calls_shot_as_plotly_frames():
     """ENV-22a (ADR 0040): л10 — единственное занятие, где функции interact возвращают `go.FigureWidget`
     (до ENV-22 все три вызова были `static`/`error`: «Please install anywidget»). Теперь записи ↔ ячейки
-    с `interact(` и `FigureWidget(` взаимно однозначны; каждая — `ok`, 9 кадров одного типа `plotly`,
-    кадр — один файл `<cell>__<ось>__<k>.plotly.json` (пары тем нет: тему применяет «Лекторий»),
-    sha256 совпадает, кадр по умолчанию один и стоит на `default_index`. Эталон живого вызова —
+    с `interact(` и `FigureWidget(` взаимно однозначны; каждая — `ok`, кадры по сетке конфига (ENV-47: 20 точек)
+    одного типа `plotly`, кадр — один файл `<cell>__<ось>__<k>.plotly.json` (пары тем нет: тему применяет
+    «Лекторий»), sha256 совпадает, кадр по умолчанию один и стоит на `default_index`. Эталон живого вызова —
     `<cell>__<ось>__ref.plotly.json` (JSON FigureWidget, который показал `interact`); кадр по умолчанию
     не пересчитывался (`default_from_ref`), его байты равны эталону (`default_matches_ref`); `anywidget`
     закреплён в пинах."""
@@ -408,9 +424,10 @@ def test_env_22_l10_figure_widget_calls_shot_as_plotly_frames():
     for e in entries:
         assert e["status"] == "ok" and e["reason"] is None, (e["cell"], e["status"], e.get("reason"))
         axis, grid, frames = e["axis"], e["grid"], e["frames"]
-        # ENV-47: л10 ещё ждёт перевыполнения (манифест прежнего инструмента, сетка 9); при сетке 20 здесь
-        # ожидается {"Av2rA3xrM_tL": 10, "8b4ToC1BUr4u": 20, "code-035": 15} (тесты ENV-47 следят за раскаткой).
-        assert len(frames) == len(grid) == 9 and [f["index"] for f in frames] == list(range(9))
+        # ENV-48: л10 перевыполнен текущим инструментом — у каждого вызова столько кадров, сколько задаёт конфиг
+        # (сетка 20; исключение — только записью overrides с reason/task, за ними следят тесты ENV-47).
+        n = _l10_grid(e["cell"])
+        assert len(frames) == len(grid) == n and [f["index"] for f in frames] == list(range(n)), e["cell"]
         assert {f["kind"] for f in frames} == {"plotly"}, e["cell"]
         di = axis["default_index"]
         assert [f["default"] for f in frames].count(True) == 1 and frames[di]["default"] is True
