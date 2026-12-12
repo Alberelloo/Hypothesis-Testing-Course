@@ -1,7 +1,7 @@
 {
  "slug": "l16",
  "lesson": "16. Мета-анализ AB тестов",
- "notebook_sha256": "8e06f0a055a9a02e51391387993a03fcdd06cb0857357a8cc09500a05c9a425d",
+ "notebook_sha256": "8efcfa109821e0f6d6fa5bc31b091d18af0ca34cf69fe2ce6b837c5a57c4618f",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "66ba0c8fc63038f6cfac86da242ca5c7fcea3460cb018dd59ff21f9c525d2cf4",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -267,8 +267,8 @@
     }
    },
    "first_text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.787           0.916           0.935\nШирина            0.410           0.571           0.647\n",
-   "t_first": 1.1102644909988157,
-   "t_frames": 5.576378361991374,
+   "t_first": 0.46187646000180393,
+   "t_frames": 3.146522941009607,
    "params": [
     {
      "name": "tau",
@@ -496,8 +496,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.8564471700228751,
-   "t_frames": 4.53763774401159,
+   "t_first": 0.4255877379910089,
+   "t_frames": 2.1296246529964264,
    "params": [
     {
      "name": "publish_rate",
@@ -509,5 +509,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "b3635f95f2f3e46e9f91639cd8f4574f8e8a464e4b5a91132cff9a5cb89ea1d3"
+ "cache_key": "e5f5c0876c3340f63404cfa8f917d5f337fe431959080102e28a7bac222c857a"
 }
