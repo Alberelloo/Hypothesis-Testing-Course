@@ -50,3 +50,7 @@ pytest-of-Ivano/
 
 # временные профили headless-проверок
 /env2[0-9]-*/
+
+# Выход сборки практик (ENV-34b): генерируется, не коммитится
+/practice-kit/out/
+/practice-kit/**/__pycache__/
