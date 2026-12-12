@@ -649,6 +649,11 @@ ALLOWED_RX = [
     # Хёффдинга и первая граница O'Brien–Fleming): отчёт кодера; ноутбуки лекций и figures/ покрыты
     # строками выше, tests/test_ENV01.py — строкой в начале списка.
     r"^reports/coder-ENV-42b\.md$",
+    # ENV-42d (дефекты л13, л14, л16, л17 из §2A/2B отчёта course-walkthrough-verify: δ в Monetization, калибровка
+    # p_ppc и предупреждение вместо assert, числа uplift_panel, условие k≥3, srm_p с запланированными долями,
+    # единое преобразование «хеш → число»): отчёт кодера; ноутбуки лекций и figures/ покрыты строками выше,
+    # tests/test_ENV01.py, test_ENV17.py, test_B07c.py, test_V5.py — строками в начале списка.
+    r"^reports/coder-ENV-42d\.md$",
 ]
 
 

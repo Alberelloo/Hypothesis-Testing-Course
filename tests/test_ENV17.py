@@ -14,8 +14,8 @@
 Детекторы:
 - правило — три мутанта numcheck в памяти (stderr-лог читается как результат; repr виджета читается; фильтр
   видов проигнорирован): список нарушений обязан стать непустым с названной парой (ячейка, токен);
-- данные — число в тексте л13 заменено на число из лога («58» из «took 58 seconds»), число в тексте л12 — на
-  параметр слайдера («0.2» из `max=0.2`): сверка обязана отвергнуть подмену;
+- данные — число в тексте л13 заменено на число из лога («39» из «took 39 seconds»; ENV-42d: до перевыполнения
+  л13 было «58»), число в тексте л12 — на параметр слайдера («0.2» из `max=0.2`): сверка обязана отвергнуть подмену;
 - ревизия — numcheck с родителя первого коммита «ENV-17:» (`git show`): нарушения обязаны быть.
   `ENV17_REV=<ревизия>` применяет ту же загрузку ко всем тестам файла.
 """
@@ -46,8 +46,13 @@ NONRESULT = (LOG, WIDGET)
 ALL_KINDS = (RESULT,) + NONRESULT
 NOTEBOOKS = {p.parent.name[:2]: p for p in sorted(C1.glob("*/*.ipynb"))}
 # токены, которые до ENV-17 «подтверждались» чужим числом (reports/coder-ENV-09d3.md): (занятие, токен) -> ячейки-ловушки
-ENV81 = {("13", "4"): ("b10c-wf-fit", "gen100"), ("13", "23"): ("gen100", "gen102"),
-         ("13", "34"): ("gen073",), ("12", "0.02"): ("cell-009", "cell-015")}
+# ENV-42d: л13 перевыполнен, тайминги в stderr изменились («took 23 seconds» → 49 в gen100 и 59 в gen102,
+# «took 34 seconds» → 24 в gen073, «took 58 seconds» → 39 в b10c-wf-fit); записи с таймингами переклеены на числа
+# нового прогона. («13», "12") — число из предупреждения pytensor в логе gen002: не тайминг. («13», "4") убрано:
+# «4» теперь подтверждается результатами (3.8% в строках CALIB ячейки b10c-wf-ppc и числа строк uplift_panel
+# в gen092 попадают в допуск целого токена), то есть это больше не «чужое число».
+ENV81 = {("13", "12"): ("gen002",), ("13", "39"): ("b10c-wf-fit",), ("13", "49"): ("gen100",),
+         ("13", "59"): ("gen102",), ("13", "24"): ("gen073",), ("12", "0.02"): ("cell-009", "cell-015")}
 _REV_CACHE = {}
 
 
@@ -286,8 +291,8 @@ def _mutant(name):
 
 
 @pytest.mark.parametrize("mutant,lesson,expected", [
-    ("log", "13", ("gen100", "23")),             # «took 23 seconds» → 23 наблюдения Beta(23, 77)
-    ("log", "13", ("gen073", "34")),             # «took 34 seconds» → «при 200 взглядах 34%»
+    ("log", "13", ("gen100", "49")),             # «took 49 seconds» → число 49 из лога (ENV-42d: было 23)
+    ("log", "13", ("gen073", "24")),             # «took 24 seconds» → число 24 из лога (ENV-42d: было 34)
     ("log", "13", ("b10c-wf-fit", "4")),         # «at least 4 chains» → пункт перечисления «4.»
     ("log", "10", ("code-heatmap", "57")),       # «71it [06:57, 5.88s/it]» tqdm
     ("log", "10", ("code-powerloss-heatmap", "50")),  # «71it [05:50, 4.93s/it]» tqdm
@@ -295,7 +300,7 @@ def _mutant(name):
     ("widget", "12", ("cell-015", "0.02")),
     ("widget", "13", ("gen015", "0.05")),        # параметры слайдера в repr
     ("widget", "10", ("code-035", "50")),
-    ("filter", "13", ("gen100", "23")),
+    ("filter", "13", ("gen100", "49")),          # ENV-42d: было («gen100», «23»)
     ("filter", "12", ("cell-009", "0.02")),
 ])
 def test_env_80_detector_rule_mutant_is_caught(mutant, lesson, expected):
@@ -311,7 +316,7 @@ def test_env_80_detector_parent_commit_is_red():
     parent = _parent_rev()
     old = _load_rev(parent)
     v13 = _violations(old, "13")
-    for pair in (("b10c-wf-fit", "4"), ("gen100", "4"), ("gen100", "23"), ("gen102", "23"), ("gen073", "34")):
+    for pair in (("b10c-wf-fit", "4"), ("gen100", "4"), ("gen100", "49"), ("gen102", "59"), ("gen073", "24")):  # ENV-42d: тайминги л13 (было 23, 23, 34)
         assert pair in v13, (pair, v13[:12])
     v12 = _violations(old, "12")
     for pair in (("cell-009", "0.02"), ("cell-015", "0.02")):
@@ -357,7 +362,7 @@ def test_env_80_exception_validator_rejects_malformed_and_stale_entries():
     """Валидатор списка ловит каждый вид ошибки записи (на записях по ячейкам корпуса)."""
     nc = numcheck
     why = "число печатает только логгер библиотеки, код курса его не считает"
-    assert _exception_errors(nc, {("13", "gen100", "23"): why}) == []
+    assert _exception_errors(nc, {("13", "gen100", "49"): why}) == []  # ENV-42d: было «23» — тайминг до перевыполнения л13
     cases = [
         ({"bad": why}, "ключ"),
         ({("13", "gen100", "23"): "коротко"}, "пояснение"),
@@ -393,28 +398,34 @@ def test_env_81_named_token_not_confirmed_by_log_or_widget(named):
 
 
 def test_env_81_l13_34_has_real_source_and_it_is_not_the_log():
-    """«34%» в л13 подтверждается таблицей gen081 (0.344 через pct), а не «took 34 seconds» из gen073."""
+    """«34%» в л13 подтверждается таблицей gen081 (0.344 через pct), а не логом генератора gen073.
+    ENV-42d: л13 перевыполнен, в логе gen073 теперь «took 24 seconds» — число 24 есть только в логе, результат
+    ячейки его не подтверждает, сверка его не засчитывает (до перевыполнения ловушкой было «34»)."""
     nc = _nc()
     cells = _cells("13")
+    gen = _by_id(cells, "gen073")
+    assert _matches(nc, "24", gen, (LOG,)) and not _matches(nc, "24", gen, (RESULT,))  # 24 есть только в логе
+    assert nc.confirm("24", [gen]) is False, "число из лога подтверждено сверкой"
     assert nc.confirm("34%", [_by_id(cells, "gen081")], ("id", "pct")) is True
-    assert nc.confirm("34%", [_by_id(cells, "gen073")], ("id", "pct")) is False
+    assert nc.confirm("34%", [gen], ("id", "pct")) is False
     assert nc.confirm("34", [_by_id(cells, "gen081")]) is False  # в точной сверке 0.344 — не 34
     assert nc.confirm("23%", [_by_id(cells, "b10c-wf-fit")], ("id", "pct")) is True  # «конверсия 23%» — результат
 
 
 def test_env_81_detector_text_number_equal_to_log_number_is_rejected():
-    """Детектор данных: в тексте л13 «$p_{ppc}$ = 0.956» подменено на «= 58», где 58 — число из stderr-лога
-    b10c-wf-fit («took 58 seconds»); результата с таким значением нет. Сверка обязана отвергнуть подмену."""
+    """Детектор данных: в тексте л13 «$p_{ppc}$ = 0.956» подменено на «= 39», где 39 — число из stderr-лога
+    b10c-wf-fit («took 39 seconds»; ENV-42d: до перевыполнения л13 было «58»); результата с таким значением нет.
+    Сверка обязана отвергнуть подмену."""
     nc = _nc()
     cells = copy.deepcopy(_cells("13"))
     md = [c for c in cells if c.get("cell_type") == "markdown" and "$p_{ppc}$ = 0.956" in _src(c)]
     assert len(md) == 1 and _cid(md[0]) == "b10c-wf-summary-md"
-    md[0]["source"] = [_src(md[0]).replace("$p_{ppc}$ = 0.956", "$p_{ppc}$ = 58")]
-    assert "$p_{ppc}$ = 58" in _src(md[0])
+    md[0]["source"] = [_src(md[0]).replace("$p_{ppc}$ = 0.956", "$p_{ppc}$ = 39")]
+    assert "$p_{ppc}$ = 39" in _src(md[0])
     fit = _by_id(cells, "b10c-wf-fit")
-    assert _matches(nc, "58", fit, (LOG,)) and not _matches(nc, "58", fit, (RESULT,))  # 58 есть только в логе
-    assert nc.confirm("58", [fit]) is False, "число из лога подтвердило подмену в тексте"
-    assert _load_rev(_parent_rev()).confirm("58", [fit]) is True  # до ENV-17 подмена проходила — там этот тест красный
+    assert _matches(nc, "39", fit, (LOG,)) and not _matches(nc, "39", fit, (RESULT,))  # 39 есть только в логе
+    assert nc.confirm("39", [fit]) is False, "число из лога подтвердило подмену в тексте"
+    assert _load_rev(_parent_rev()).confirm("39", [fit]) is True  # до ENV-17 подмена проходила — там этот тест красный
     assert nc.confirm("0.956", [_by_id(_cells("13"), "b10c-wf-ppc")]) is True  # исходное число подтверждено результатом
 
 

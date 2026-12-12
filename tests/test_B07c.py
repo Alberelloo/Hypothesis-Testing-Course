@@ -153,8 +153,12 @@ def is_session_break(c):  # Q13: смена ожидаемого состоян�
 
 
 # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
-LATER_EDITS = {"cell-043": "V5", "cell-054": "V5", "cell-056": "B22", "cell-057": "V5",  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2); V5: пометка оси (спека V5)
-               "cell-002": "ENV-09d-17"}  # ENV-09d-fix: cell-002 изменён задачей ENV-09d-17 — добавлена только строка SEED (ADR 0036 D5), остальной исходник как у родителя B07c (защита: test_env09d_later_edit_cell_002_is_only_seed_line)
+LATER_EDITS = {"cell-043": "V5", "cell-054": "V5", "cell-056": "ENV-42d", "cell-057": "ENV-42d",  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2); V5: пометка оси (спека V5)
+                "cell-012": "ENV-42d", "cell-015": "ENV-42d",  # ENV-42d: единое преобразование «хеш → число» (md5_int) в bucket_steps и hash_ids
+                "cell-002": "ENV-09d-17"}  # ENV-09d-fix: cell-002 изменён задачей ENV-09d-17 — добавлена только строка SEED (ADR 0036 D5), остальной исходник как у родителя B07c (защита: test_env09d_later_edit_cell_002_is_only_seed_line)
+# ENV-42d: cell-056 — srm_p принимает запланированные доли (f_exp) и демо сплита 10/90; cell-057 — дописан абзац
+# о запланированных долях. Эталон этих ячеек сдвинут с B22/V5 на коммит ENV-42d; сохранность правок B22 (cell-056)
+# и V5 (cell-057) защищает test_env42d_later_edits_keep_b22_v5_text.
 
 
 def later_cells(rev):  # B22: поздние правки, задокументированные задачей (спека B22, ревизия 2)
@@ -216,6 +220,34 @@ def test_env09d_later_edit_cell_002_is_only_seed_line():  # ENV-09d-fix
     seed_line = "SEED = 2026  # сид занятия (константа курса, ADR 0036 D5)"  # ENV-09d-fix
     assert csrc(later).startswith(seed_line + "\n"), "cell-002: строка SEED не первая"  # ENV-09d-fix
     assert csrc(later)[len(seed_line) + 1:] == csrc(parent), "cell-002: кроме строки SEED есть другие правки"  # ENV-09d-fix
+
+
+def test_env42d_later_edits_keep_b22_v5_text():  # ENV-42d
+    """ENV-42d (защита белого списка): поздние правки cell-012/015/056/057 — задача ENV-42d. В её коммите:
+    cell-057 — версия родительского коммита плюс ровно один вставленный абзац о запланированных долях (правки
+    V5 и B22 на месте); cell-056 сохраняет правки B22 (порог 0.001, заголовок мощности, строка losses) и меняет
+    только ожидание SRM (запланированная доля теста через f_exp); cell-012/015 — таблица бакетов и hash_ids
+    используют одно преобразование «хеш → число». Если коммит задачи не достижим из REV — поздняя правка не применима."""
+    sha = git("log", "-1", "--format=%H", "--grep=^ENV-42d:", REV, "--", LEC_REL).strip()  # ENV-42d
+    if not sha:  # ENV-42d: REV старше задачи — поздняя правка не применима
+        assert not {"cell-012", "cell-015", "cell-056", "cell-057"} & set(later_cells(REV))  # ENV-42d
+        return  # ENV-42d
+    cur = {c.get("id"): csrc(c) for c in nb_cells(sha)}  # ENV-42d
+    prev = {c.get("id"): csrc(c) for c in nb_cells(sha + "^")}  # ENV-42d: родительский коммит задачи
+    blocks = cur["cell-057"].split("\n\n")  # ENV-42d
+    added = [b for b in blocks if "запланированными" in b]  # ENV-42d
+    assert len(added) == 1 and "10/90" in added[0], "cell-057: нет абзаца о запланированных долях сплита"  # ENV-42d
+    assert "\n\n".join(b for b in blocks if b not in added) == prev["cell-057"], "cell-057: кроме вставленного абзаца есть другие правки"  # ENV-42d
+    s56 = cur["cell-056"]  # ENV-42d
+    for need in ("stats.chi2.isf(0.001, 1)", "'Порог p < 0.001: мощность проверки сплита'",  # ENV-42d
+                 "losses = np.array([0.0005, 0.001, 0.002, 0.005, 0.01])"):  # ENV-42d
+        assert need in s56, f"cell-056: нет «{need}»"  # ENV-42d
+    assert "isf(0.0005" not in s56 and "p < 0.0005" not in s56, "cell-056: вернулся порог 0.0005"  # ENV-42d
+    assert "def srm_p(n_test: int, n_control: int, share_test: float = 0.5)" in s56 and "f_exp=expected" in s56, \
+        "cell-056: srm_p не принимает запланированные доли"  # ENV-42d
+    assert "number = md5_int(key)" in cur["cell-012"] and "demo_number = md5_int('exp_7:1000123')" in cur["cell-012"], \
+        "cell-012: таблица бакетов или число на схеме считаются не через md5_int"  # ENV-42d
+    assert "hash_ids(sample_ids, salt) % 100" in cur["cell-015"], "cell-015: таблица не сверяется с hash_ids"  # ENV-42d
 
 
 # ---------- INV-2 (структурный): подзаголовки дока и таблица разбора из 6 строк ----------

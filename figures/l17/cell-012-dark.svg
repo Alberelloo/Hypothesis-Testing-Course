@@ -135,8 +135,8 @@ z
 " clip-path="url(#pbeea6aa0dd)" style="fill: #e4dfec; stroke: #444444; stroke-linejoin: miter"/>
    </g>
    <g id="text_1">
-    <text style="font-size: 10.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(49.381975 83.858414)">id + соль</text>
-    <text style="font-size: 10.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(33.764046 95.616117)">1000123:exp_7</text>
+    <text style="font-size: 10.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(55.349749 83.858414)">соль:id</text>
+    <text style="font-size: 10.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(33.764046 95.616117)">exp_7:1000123</text>
    </g>
    <g id="text_2">
     <text style="font-size: 10.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(190.326357 84.00443)">Хеш-функция</text>
@@ -144,7 +144,7 @@ z
    </g>
    <g id="text_3">
     <text style="font-size: 10.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(339.78066 84.00443)">Большое число</text>
-    <text style="font-size: 10.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(353.296129 95.762133)">8151325…</text>
+    <text style="font-size: 10.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(353.296129 95.762133)">1256561…</text>
    </g>
    <g id="text_4">
     <text style="font-size: 10.5px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #e8eaed" transform="translate(479.870276 84.00443)">Остаток от деления</text>

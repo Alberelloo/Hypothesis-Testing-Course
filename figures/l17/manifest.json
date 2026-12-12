@@ -1,7 +1,7 @@
 {
  "slug": "l17",
  "lesson": "17. AB тесты в компаниях",
- "notebook_sha256": "fa2dd7211f82766734f732411d8bb100d92a7d6abf3ceb5f6caf14d3d19ef3e7",
+ "notebook_sha256": "5b0e3c5fb2ae0142317bbc430658f64d84f9ae806f4633bacf119379c35614de",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "66ba0c8fc63038f6cfac86da242ca5c7fcea3460cb018dd59ff21f9c525d2cf4",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -30,9 +30,9 @@
   {
    "cell": "cell-012",
    "light": "cell-012-light.svg",
-   "light_sha256": "48f36168fd6e1a9133e7bbf93fd2817b9fd514d81a98e0031e45360b68c5abe2",
+   "light_sha256": "151a626791ad662ada691cf1021de5cf73d82c0a2f94a1be0b5856f5f230ad48",
    "dark": "cell-012-dark.svg",
-   "dark_sha256": "56efea9f6d0f86dc285a581a5d1aa25faf9016548d213cf00849cc3766b3630a"
+   "dark_sha256": "5a13aee44171fd81e572408ce47b47f762496ab02e3185da18b7cf6f28807fe4"
   },
   {
    "cell": "cell-013",
@@ -141,5 +141,5 @@
   }
  ],
  "interact": [],
- "cache_key": "82c94ee5a51e72a07827f33add21351407b62a1fd558ba5f9dc2f627d19e7c7e"
+ "cache_key": "e021d101d51f8f0b67a4abf545fdec30d9b0fcc6c229bfe82c7f9bebfcd88de1"
 }
