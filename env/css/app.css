@@ -30,6 +30,11 @@
   --tok-built-in: #3b6fd4;
   --tok-meta: #5c6470;
   --tok-literal: #b35900;
+  /* ENV-32: главная — второй (тёплый) акцент и подложка шапки; те же имена в тёмной теме. */
+  --accent-2: #b45309;
+  --accent-2-soft: #fcefdc;
+  --hero-1: #e4edfb;
+  --hero-2: #fdefe2;
   color-scheme: light;
 }
 
@@ -58,6 +63,10 @@
   --tok-built-in: #6f9bef;
   --tok-meta: #9aa3af;
   --tok-literal: #ffb454;
+  --accent-2: #f0b45f;
+  --accent-2-soft: #3b2d1a;
+  --hero-1: #18263e;
+  --hero-2: #2e2318;
   color-scheme: dark;
 }
 
@@ -87,6 +96,10 @@
     --tok-built-in: #6f9bef;
     --tok-meta: #9aa3af;
     --tok-literal: #ffb454;
+    --accent-2: #f0b45f;
+    --accent-2-soft: #3b2d1a;
+    --hero-1: #18263e;
+    --hero-2: #2e2318;
     color-scheme: dark;
   }
 }
@@ -527,42 +540,164 @@ body.toc-hidden .read.with-toc {
 }
 .theme-toggle:hover { background: var(--accent-soft); color: var(--accent); }
 
-/* ---- главная страница (индекс, ENV-11: минимализм, порядок шагами) ---- */
-.toc-page { max-width: 62rem; margin: 0 auto; padding: 2.5rem 1.25rem 6rem; }
-.toc-page h1 { font-size: 2.25rem; letter-spacing: -0.02em; margin-bottom: 0.15em; }
-.lede { color: var(--muted); font-size: 1.02rem; margin: 0 0 1.5em; }
+/* ---- главная страница (индекс, ENV-11: минимализм, порядок шагами; ENV-32: боковое оглавление и шапка) ----
+   Ритм страницы (шаг 0.25rem): шапка — 3.5rem сверху; модуль — 2.5rem до разделителя и 3.25rem после него;
+   строка занятия — 1.15rem. Цвета — только переменные палитры, поэтому обе темы и «как в системе»
+   получают одно и то же оформление. */
+/* Нижнее поле — у контента, а не у сетки: тогда колонка оглавления тянется до конца страницы
+   и sticky не съезжает вверх на последнем экране. */
+.toc-page { min-width: 0; margin: 0; padding: 0 0 5rem; }
+/* Переход по якорю оглавления — плавный; при reduced-motion — мгновенный (ниже). */
+:root.home-page { scroll-behavior: smooth; }
 
-.module-nav { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 2.4em; }
-.module-nav a {
-  padding: 0.3em 0.8em;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 0.85em;
-  font-variant-numeric: tabular-nums;
+/* Раскладка: слева sticky оглавление, справа контент; в узком окне — одна колонка (см. @media ниже). */
+.home-shell {
+  --home-nav-w: 14.5rem;
+  display: grid;
+  grid-template-columns: var(--home-nav-w) minmax(0, 1fr);
+  column-gap: 3rem;
+  align-items: start;
+  max-width: 86rem;
+  margin: 0 auto;
+  padding: 0 2rem;
 }
-.module-nav a:hover { color: var(--accent); border-color: var(--accent); }
 
-.module { margin: 0 0 2.6rem; scroll-margin-top: 1rem; }
-.module-title { font-size: 1.5rem; letter-spacing: -0.015em; margin: 0 0 0.5rem; }
+/* ENV-32: оглавление главной — как в чтении, но мельче; стоит в своей колонке (sticky), а не поверх
+   контента. Список длиннее окна — прокручивается внутри. */
+.toc-sidebar.home-nav {
+  position: sticky;
+  left: auto;
+  top: 0;
+  bottom: auto;
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: 100vh;
+  padding: 1.25rem 0.35rem 1rem 0;
+  border-right: 0;
+  box-shadow: none;
+  background: transparent;
+  font-size: 0.88em;
+  transform: none;
+}
+.home-nav .toc-l0 { margin-top: 1.1em; line-height: 1.3; }
+.home-nav .toc-l0:first-child { margin-top: 0; }
+.home-nav .nav-mod { color: var(--accent-2); font-variant-numeric: tabular-nums; margin-right: 0.3em; }
+.home-nav .nav-mod::after { content: "·"; }
+.home-nav .toc-l1 { font-weight: 400; line-height: 1.35; padding-top: 0.3em; padding-bottom: 0.3em; }
+.home-nav .nav-num { color: var(--muted); font-size: 0.92em; font-variant-numeric: tabular-nums; margin-right: 0.3em; }
+/* Наведение и активный пункт — текст цвета темы на мягкой подложке (контраст AA в обеих темах),
+   активный — с полосой акцента слева. Фокус с клавиатуры — явная рамка. */
+.home-nav a:hover { background: var(--bg-soft); color: var(--text); }
+.home-nav a.current { background: var(--accent-soft); border-left-color: var(--accent); color: var(--text); font-weight: 600; }
+.home-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+
+/* Шапка: крупный заголовок и подзаголовок на мягком градиенте палитры, справа — иллюстрация A/B. */
+.home-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  margin: 0 0 3rem;
+  padding: 3.5rem 2rem 2.75rem;
+  border-radius: calc(var(--radius) * 1.5);
+  background: linear-gradient(115deg, var(--hero-1) 0%, var(--hero-2) 58%, var(--bg) 100%);
+}
+.hero-copy { flex: 1 1 24rem; min-width: 0; }
+/* Размер — только ширина: высоту svg берёт из viewBox (пропорции); пара «width + height: auto» в файле
+   одна — у общего правила фигур (ENV-105). */
+.hero-art { flex: 0 1 20rem; min-width: 0; }
+.home-art { display: block; width: 100%; }
+.toc-page h1 { font-size: clamp(2.4rem, 4.2vw, 3.4rem); letter-spacing: -0.025em; line-height: 1.05; margin: 0 0 0.3em; }
+.lede { color: var(--muted); font-size: 1.08rem; line-height: 1.5; margin: 0; max-width: 34rem; }
+
+/* Иллюстрация: A — контроль (приглушённый), B — вариант (акцент), точки наблюдений B — тёплым акцентом. */
+.art-blob { fill: var(--accent-2-soft); }
+.art-axis { stroke: var(--border); stroke-width: 1.5; }
+.art-area-a { fill: var(--muted); fill-opacity: 0.12; }
+.art-area-b { fill: var(--accent); fill-opacity: 0.2; }
+.art-line { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.art-line-a { stroke: var(--muted); stroke-width: 2; }
+.art-line-b { stroke: var(--accent); stroke-width: 2.5; }
+.art-mean { stroke-width: 1.5; stroke-dasharray: 4 4; }
+.art-mean-a { stroke: var(--muted); }
+.art-mean-b { stroke: var(--accent); }
+.art-label { font-family: var(--font); font-size: 15px; font-weight: 700; }
+.art-label-a { fill: var(--muted); }
+.art-label-b { fill: var(--accent); }
+.art-dots circle { stroke: none; }
+.art-dots-a circle { fill: var(--muted); fill-opacity: 0.55; }
+.art-dots-b circle { fill: var(--accent-2); fill-opacity: 0.95; }
+.art-effect { fill: none; stroke: var(--accent-2); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Модули: крупный заголовок с надзаголовком «Модуль N» тёплым акцентом, между модулями — разделитель:
+   тонкая линия, гаснющая вправо, с короткой цветной чертой. */
+.module { margin: 0 0 2.5rem; scroll-margin-top: 1.25rem; }
+.module-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15em 0.75em;
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin: 0 0 0.75rem;
+}
+.module-kicker {
+  color: var(--accent-2);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.module-divider {
+  position: relative;
+  height: 1px;
+  margin: 0 0 3.25rem;
+  border: 0;
+  background: linear-gradient(90deg, var(--border), var(--border) 34%, transparent);
+}
+.module-divider::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -2px;
+  width: 5rem;
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
 
 .lesson-list { list-style: none; padding: 0; margin: 0; }
 .lesson-row {
   display: flex;
   align-items: flex-start;
-  gap: 1rem;
-  padding: 1.05rem 0.25rem;
+  gap: 1.1rem;
+  padding: 1.15rem 0.5rem;
+  scroll-margin-top: 1.25rem;
 }
 .lesson-row + .lesson-row { border-top: 1px solid var(--border); }
+/* Шаг — круглый бейдж на мягком акценте (у практики — на тёплом); при наведении на строку — ореол. */
 .lesson-step {
   flex: 0 0 auto;
-  min-width: 1.6rem;
-  text-align: right;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
-  color: var(--accent);
-  padding-top: 0.1rem;
+  font-size: 0.9em;
+  color: var(--text);
+  margin-top: 0.1rem;
+  transition: box-shadow 0.15s ease;
 }
+.lesson-row[data-kind="practice"] .lesson-step { background: var(--accent-2-soft); }
+.lesson-row:hover .lesson-step { box-shadow: 0 0 0 4px var(--accent-soft); }
+.lesson-row[data-kind="practice"]:hover .lesson-step { box-shadow: 0 0 0 4px var(--accent-2-soft); }
 .lesson-main { flex: 1 1 auto; min-width: 0; }
 /* ENV-20: режим один — чтение. Название занятия — ссылка на read.html#<slug>; отдельных кнопок нет.
    Цвет — как у текста строки, ссылку выдаёт тонкая линия того же цвета, что и разделитель строк. */
@@ -579,6 +714,51 @@ a.lesson-title {
 a.lesson-title:hover { color: var(--accent); text-decoration-color: var(--accent); }
 .lesson-meta { color: var(--muted); font-size: 0.82em; margin-top: 0.1em; }
 .lesson-about { color: var(--muted); font-size: 0.94em; margin-top: 0.25em; line-height: 1.45; max-width: 46rem; }
+
+/* ENV-32: кнопка-иконка оглавления видна только в узком окне (правило @media ниже); подложка закрывает
+   страницу за выехавшей панелью. */
+.home-nav-toggle { display: none; align-items: center; justify-content: center; }
+.home-nav-icon { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.home-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  background: color-mix(in srgb, var(--text) 38%, transparent);
+}
+.home-backdrop[hidden] { display: none; }
+
+@media (max-width: 60rem) {
+  .home-shell { display: block; padding: 0 1.25rem; }
+  /* Узкое окно: оглавление свёрнуто в иконку, панель выезжает поверх контента (как в чтении). */
+  .toc-sidebar.home-nav {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 17rem;
+    max-width: 86vw;
+    height: auto;
+    max-height: none;
+    padding: 3.6rem 0.8rem 1rem;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    font-size: 0.92em;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+  .toc-sidebar.home-nav.open { transform: none; }
+  .home-nav-toggle { display: inline-flex; }
+  .toc-page { padding-bottom: 4rem; }
+  .home-hero { flex-direction: column; align-items: stretch; padding: 3.75rem 1.25rem 1.75rem; margin-bottom: 2.25rem; }
+  .hero-art { flex: none; max-width: 18rem; align-self: flex-end; }
+  .module-title { font-size: 1.5rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root.home-page { scroll-behavior: auto; }
+  .toc-sidebar.home-nav { transition: none; }
+}
 
 /* ---- ENV-02: панель запуска кода, пометки «исполнено сейчас», правка параметров ---- */
 

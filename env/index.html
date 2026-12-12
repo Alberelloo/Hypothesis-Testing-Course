@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" class="home-page">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,7 +10,34 @@
 </head>
 <body>
 <button type="button" class="theme-toggle" id="btn-theme" aria-label="Тема"></button>
+<!-- ENV-32: боковое оглавление главной. В широком окне колонка sticky слева, кнопка скрыта; в узком (< 60rem)
+     оглавление свёрнуто в иконку: панель выезжает по кнопке. Ссылки занятий строит js/index.js из манифеста. -->
+<button type="button" class="toc-toggle home-nav-toggle" id="btn-toc" aria-expanded="false" aria-controls="toc" aria-label="Оглавление">
+<svg class="home-nav-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
+</button>
+<div class="home-shell">
+<nav class="toc-sidebar home-nav" id="toc" aria-label="Занятия курса"></nav>
 <main class="toc-page" id="app"></main>
+</div>
+<!-- Иллюстрация шапки — локальный SVG: каркас здесь, кривые (две нормальные плотности A и B) считает js/index.js.
+     Декоративная, aria-hidden; цвета — переменные темы, внешних ресурсов нет. -->
+<template id="tpl-home-art">
+<svg class="home-art" viewBox="0 0 360 200" aria-hidden="true" focusable="false">
+<circle class="art-blob" cx="274" cy="44" r="44"/>
+<line class="art-axis" x1="20" y1="168" x2="340" y2="168"/>
+<path class="art-area art-area-a" d=""/>
+<path class="art-area art-area-b" d=""/>
+<g class="art-dots art-dots-a"></g>
+<g class="art-dots art-dots-b"></g>
+<line class="art-mean art-mean-a" x1="136" y1="168" x2="136" y2="56"/>
+<line class="art-mean art-mean-b" x1="204" y1="168" x2="204" y2="56"/>
+<path class="art-line art-line-a" d=""/>
+<path class="art-line art-line-b" d=""/>
+<text class="art-label art-label-a" x="136" y="46" text-anchor="middle">A</text>
+<text class="art-label art-label-b" x="204" y="46" text-anchor="middle">B</text>
+<path class="art-effect" d="M144 186H196M150 181L144 186L150 191M190 181L196 186L190 191"/>
+</svg>
+</template>
 <script src="vendor/markdown-it/markdown-it.min.js"></script>
 <script src="vendor/katex/katex.min.js"></script>
 <script type="module" src="js/index.js"></script>
