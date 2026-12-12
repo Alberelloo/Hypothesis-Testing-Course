@@ -1399,6 +1399,15 @@ plotly перекрашивается только в тёмную. Нужны *
 бандл не копирует plotly-эталон (на показ не влияет); живой показ `FigureWidget` по ▶ требует JS-фронтенда anywidget (не проверялся);
 предупреждения sklearn в эталонном `run-outputs.json` л05 не воспроизводятся (1 прогон из 11); `test_V5::test_inv_5_test_b07c_green_on_head` и часть B07a требуют Linux-venv, которого нет в образе.
 
+### ENV-30 · Локальный `.venv-tests` отстаёт от `tests/requirements-tests.txt`
+**Статус:** blocked окружением (2026-12-12) · **Трудоёмкость:** S
+**Факт.** В `.venv-tests` 41 пакет вместо 143: нет 104 (в т.ч. seaborn, plotly, websocket-client), у 8 версии не совпадают. Быстрый набор в нём красный (234 failed, 68 errors, 3849 passed) — это дефект локального venv, а не курса: в Docker-образе `course-tests:latest` набор зелёный (4127 passed, 10 failed — все окруженческие/предсуществующие).
+**Попытка обновления** (`pip install -r tests/requirements-tests.txt`, Python 3.13): процесс провисел 65 минут с нулевой загрузкой CPU и был снят; причина не установлена (сеть/прокси/сборка колёс под 3.13).
+**Критерии приёмки**
+1. venv пересоздан из Python 3.12 (как в ADR 0028) и `pip install -r tests/requirements-tests.txt` завершается успешно; `python -m pytest tests/ -m "not slow"` даёт ту же картину, что Docker (расхождение объяснено).
+2. В `docs/PIPELINE.md` зафиксировано: канонический прогон — Docker `course-tests:latest`, локальный venv — вспомогательный.
+**Инвариант** `ENV-123`: число пакетов в `.venv-tests` совпадает с числом строк-пинов в `tests/requirements-tests.txt` (с учётом транзитивных — фиксируется скриптом проверки).
+
 ## AI-трек (ветка feat/ai-redesign)
 
 Задачи с критериями приёмки, инвариантами и оценками — `docs/design/backlog-ai.md`; решения — ADR 0033
