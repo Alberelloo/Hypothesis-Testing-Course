@@ -3,7 +3,7 @@
  "lesson": "10. Futility-анализ",
  "notebook_sha256": "d196c6e5c635013d3f19f6d34113f8e391af4c860d2dc664300e66db19a6b10e",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "5e292cc08989d6933b4ece7616ea5feeda3b4b020e20f4a6b224d64e78d6140e",
+ "tool_sha256": "8d9e14a7f0a0d1f7b16818c8fc4d8046bb11b765131f5ac72dcf2323af8f27b2",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [],
  "interact": [
@@ -399,8 +399,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.6829103089985438,
-   "t_frames": 5.289962189999642,
+   "t_first": 1.2504371269606054,
+   "t_frames": 5.0610868849908,
    "params": [
     {
      "name": "theta",
@@ -820,8 +820,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.10186510998755693,
-   "t_frames": 4.17684838801506,
+   "t_first": 0.24920172203565016,
+   "t_frames": 1.9134244290180504,
    "params": [
     {
      "name": "z_t",
@@ -994,7 +994,7 @@
      "bytes": 10519,
      "files": null,
      "sha256": {
-      "plotly": "c0d146e31f15538a200d50239ca03903f4a41db23bbfed86eb9ac24e67e79282"
+      "plotly": "5d059653ac116fb3fc4f7a4243519146c627b33b66011a955917b3027168c666"
      },
      "plotly": "interact/code-035__K__0.plotly.json"
     },
@@ -1017,10 +1017,10 @@
      "default": false,
      "kind": "plotly",
      "text": "",
-     "bytes": 10499,
+     "bytes": 10494,
      "files": null,
      "sha256": {
-      "plotly": "ebaa1a97f745f9110a0fe961f55c1e4e28b0aec1190a60385437527cbfc5ec2a"
+      "plotly": "dc92df72600ab80fc7fa40af5b6367764778cc802cd01cc3e4e751f6f0e0a577"
      },
      "plotly": "interact/code-035__K__2.plotly.json"
     },
@@ -1030,10 +1030,10 @@
      "default": false,
      "kind": "plotly",
      "text": "",
-     "bytes": 10499,
+     "bytes": 10509,
      "files": null,
      "sha256": {
-      "plotly": "00b076026ab5581f83b56a2653b6b09bb45f597a5e549b39b39f6dd2cdc85df7"
+      "plotly": "db39ff3f972a72ce54d2aeec315c618f120f0eccf752daa5b432b340ee32164d"
      },
      "plotly": "interact/code-035__K__3.plotly.json"
     },
@@ -1043,10 +1043,10 @@
      "default": false,
      "kind": "plotly",
      "text": "",
-     "bytes": 10505,
+     "bytes": 10500,
      "files": null,
      "sha256": {
-      "plotly": "44aa1dd1cd3c19951a2d1f7dd0efaff6378a2f0f3d506f19a804e9c414c328aa"
+      "plotly": "bf176ad800ab89dc1ef32221fca80a1b342b0c0ab297fbf25138e24f9b0e3846"
      },
      "plotly": "interact/code-035__K__4.plotly.json"
     },
@@ -1056,10 +1056,10 @@
      "default": false,
      "kind": "plotly",
      "text": "",
-     "bytes": 10490,
+     "bytes": 10505,
      "files": null,
      "sha256": {
-      "plotly": "ff50f166ae4c4989a3875fc9fef43dd475aaf13088647636ac71a6105f2c9eb3"
+      "plotly": "76f5188c844645507e1acfb420158845eebc4391d4170baa4fc18b5cb0960e55"
      },
      "plotly": "interact/code-035__K__5.plotly.json"
     },
@@ -1069,10 +1069,10 @@
      "default": false,
      "kind": "plotly",
      "text": "",
-     "bytes": 10510,
+     "bytes": 10495,
      "files": null,
      "sha256": {
-      "plotly": "cc332eb14d9f2c02c4b1825bf1f41d0a20ee4844e98e883e48bc1a405adc33ae"
+      "plotly": "5e1e79043813c82a39b99014f287d8a023001af4eef96c2a955063afd62183af"
      },
      "plotly": "interact/code-035__K__6.plotly.json"
     },
@@ -1082,10 +1082,10 @@
      "default": false,
      "kind": "plotly",
      "text": "",
-     "bytes": 10505,
+     "bytes": 10500,
      "files": null,
      "sha256": {
-      "plotly": "312edc873d0c85da144099990fac9894d58cef75c27f6ca3e7962c624e13467d"
+      "plotly": "8f8f66c8649cd75ec93cd9e3bbb6f7a839d76c5d11cf60b9f8b06814cffee9f2"
      },
      "plotly": "interact/code-035__K__7.plotly.json"
     },
@@ -1098,7 +1098,7 @@
      "bytes": 10510,
      "files": null,
      "sha256": {
-      "plotly": "9415dbf22f02e7fe5692bd2d26c1b445561e7503d97a9e60f814fee1c6aa057a"
+      "plotly": "6f11773c54b9f4591e57e3e1515a23e67e79415f19e691f28c83e0ef73207c23"
      },
      "plotly": "interact/code-035__K__8.plotly.json"
     },
@@ -1108,10 +1108,10 @@
      "default": false,
      "kind": "plotly",
      "text": "",
-     "bytes": 10515,
+     "bytes": 10530,
      "files": null,
      "sha256": {
-      "plotly": "6913215cfcf8887a3cef5ccb229c90c32e1107a3f6826599c85f1c4178c380c1"
+      "plotly": "f79291ee17e5a5f716de73cfb35cb367bbf686f3e0896046a3e2c86632b88323"
      },
      "plotly": "interact/code-035__K__9.plotly.json"
     },
@@ -1121,10 +1121,10 @@
      "default": false,
      "kind": "plotly",
      "text": "",
-     "bytes": 10500,
+     "bytes": 10520,
      "files": null,
      "sha256": {
-      "plotly": "20f3cc2ff95495ec57bf0773e4b183fa352a430741b86563e91463b25039470b"
+      "plotly": "42cbf907bbc4603fc0464071ab6bdb953f2956096855ca7e051fd87803300f01"
      },
      "plotly": "interact/code-035__K__10.plotly.json"
     },
@@ -1134,10 +1134,10 @@
      "default": false,
      "kind": "plotly",
      "text": "",
-     "bytes": 10490,
+     "bytes": 10500,
      "files": null,
      "sha256": {
-      "plotly": "528a0208542718baa12746f702db098d46d45a0b9bdc6ee3d489c8314dd7f8e4"
+      "plotly": "ee088ce63f1cebad81fe21e520e70dc29f612097b279c809713a0761e1e98cf2"
      },
      "plotly": "interact/code-035__K__11.plotly.json"
     },
@@ -1147,10 +1147,10 @@
      "default": false,
      "kind": "plotly",
      "text": "",
-     "bytes": 10500,
+     "bytes": 10495,
      "files": null,
      "sha256": {
-      "plotly": "5c68e089706964e2723c3b4c8eeff48ea5ed12ba7a43e6b6b1d96dcd5b3e4ed2"
+      "plotly": "72d339fa38667c8e3b3729ef7eac11d05e19881261ab584ffb5809ebe6f0a011"
      },
      "plotly": "interact/code-035__K__12.plotly.json"
     },
@@ -1160,10 +1160,10 @@
      "default": false,
      "kind": "plotly",
      "text": "",
-     "bytes": 10515,
+     "bytes": 10500,
      "files": null,
      "sha256": {
-      "plotly": "b75f0f9ad4ddb28db42c89673b61f4fcfc29d40b3f0832b25b93cb1ce46678a1"
+      "plotly": "1b903bb542524c7b58d2859932ce41b7bee9a8516bbe2d26ee7211d34f6af153"
      },
      "plotly": "interact/code-035__K__13.plotly.json"
     },
@@ -1173,10 +1173,10 @@
      "default": false,
      "kind": "plotly",
      "text": "",
-     "bytes": 10515,
+     "bytes": 10510,
      "files": null,
      "sha256": {
-      "plotly": "07060b0b16eb17989b726eba138b441b7542d406218850e549ae3e4a414f0df1"
+      "plotly": "ab382ad063eb92c90c174f04ccd51e4e843c998e46737c32336169526828a680"
      },
      "plotly": "interact/code-035__K__14.plotly.json"
     },
@@ -1186,10 +1186,10 @@
      "default": false,
      "kind": "plotly",
      "text": "",
-     "bytes": 10500,
+     "bytes": 10515,
      "files": null,
      "sha256": {
-      "plotly": "dbb1655b27f34734aa6c8cebfc21775841ff8732457833bb56bd80e9359da5e2"
+      "plotly": "fdf81a7a07585283de1a447fe190aa37f3e6fd8d99268cb4185ee9664860b160"
      },
      "plotly": "interact/code-035__K__15.plotly.json"
     },
@@ -1199,10 +1199,10 @@
      "default": false,
      "kind": "plotly",
      "text": "",
-     "bytes": 10505,
+     "bytes": 10495,
      "files": null,
      "sha256": {
-      "plotly": "15a096549b753241e8adc4c369054d591a05ca4c3139fba42c0dee789786a5d4"
+      "plotly": "8966b071f44941da69a94045890a4ae478b5ad74133d94f3f7244cc3fd6f66f2"
      },
      "plotly": "interact/code-035__K__16.plotly.json"
     },
@@ -1215,7 +1215,7 @@
      "bytes": 10505,
      "files": null,
      "sha256": {
-      "plotly": "ed14ef62b529832252f89d6cce5fa6570d5519e0b6c664fb583d0817c1aac3a5"
+      "plotly": "7d8bc4f0f74da636e7e48d2dbc2580c94254a9ab5c0de90471753478adb9f997"
      },
      "plotly": "interact/code-035__K__17.plotly.json"
     },
@@ -1225,10 +1225,10 @@
      "default": false,
      "kind": "plotly",
      "text": "",
-     "bytes": 10510,
+     "bytes": 10500,
      "files": null,
      "sha256": {
-      "plotly": "021b9a6ded076aed61a002650fb786d499294b314b7530526658d99ed4fec406"
+      "plotly": "565d6dc88f93337506a3deb6e6b33d5157c2ace2b86fc1dfc0c232d1e2d996c0"
      },
      "plotly": "interact/code-035__K__18.plotly.json"
     },
@@ -1238,10 +1238,10 @@
      "default": false,
      "kind": "plotly",
      "text": "",
-     "bytes": 10505,
+     "bytes": 10500,
      "files": null,
      "sha256": {
-      "plotly": "5646880b77e2aab72cf6613493084c0c5a3dfc2de874bcaa4fc1ed14ca8c3bd3"
+      "plotly": "2df723a4424ff7972f2d63ca7e3ac6e1972ebcf6728ce81bacda4b99b99a12a2"
      },
      "plotly": "interact/code-035__K__19.plotly.json"
     }
@@ -1253,8 +1253,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.5571471719886176,
-   "t_frames": 182.21084714500466,
+   "t_first": 1.6453763169702142,
+   "t_frames": 147.25080580002395,
    "params": [
     {
      "name": "K",
@@ -1285,5 +1285,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "eaa884ae7c21217d864fb6c0afc8c16531894c34a978762eb520687bd92e96b3"
+ "cache_key": "c87c53d7406b88f832bea71ddca2dd64d333c8085e2a68c578c9f0196c8559e8"
 }

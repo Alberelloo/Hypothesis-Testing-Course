@@ -47,7 +47,9 @@
   до/после первого вызова, захваты-«фантомы» живого вызова (эталон `__ref`);
 - кадры снимает служебная ячейка `_figures_frames_<i>` сразу после code-ячейки с кандидатом по AST
   (`interact`/`interact_manual`/`interactive`): функция вызывается напрямую с заменой оси на значения сетки,
-  ГСЧ восстанавливается на S0 перед каждым кадром и на S1 после; `plt.show()` в кадровом вызове не показывает;
+  ГСЧ восстанавливается на S0 перед каждым кадром и на S1 после (S0/S1 — глобальные `random`/`np.random` и все
+  объекты `np.random.Generator`/`RandomState` в пространстве имён ноутбука, ENV-50); `plt.show()` в кадровом
+  вызове не показывает;
   вывод служебной ячейки пуст, в `run-outputs.json` она не попадает (префикс `_figures_`). Служебные ячейки
   вставляются только в копию ноутбука для прогона — `.ipynb` в репозитории не меняется;
 - результат: `figures/<slug>/interact/<cell>__<ось>__<k>-light.svg` (+ `-dark`), `…__ref-light.svg`, ключ
@@ -60,9 +62,15 @@ plotly-mime у `go.Figure`; numpy-массивы — списками), файл
 в двух темах рендерит «Лекторий». Прочие типы результата (matplotlib-фигуры, текст, HTML, `go.Figure`) идут
 прежними путями. Эталон живого вызова — JSON FigureWidget, который показал `interact` (`…__ref.plotly.json`);
 кадр по умолчанию не пересчитывается, а пишется из эталона (`default_from_ref: true`; `default_matches_ref`:
-байты кадра == эталону) — функция может зависеть от состояния `np.random.Generator`, которое runner не
-восстанавливает, поэтому кадры сетки, кроме дефолтного, для такого вызова — приближение (отличаются только
-шумом ГСЧ).
+байты кадра == эталону) — ровно то, что показал живой вызов.
+
+Состояние ГСЧ вокруг съёмки кадров (ENV-50, инвариант ENV-151: выводы ячеек не зависят от того, снимались ли
+кадры). Помимо глобальных `random`/`np.random`, в S0/S1 входят все объекты-генераторы в пространстве имён
+ноутбука (`np.random.Generator` — как `rng = np.random.default_rng(SEED)` в первой code-ячейке занятия, и
+`np.random.RandomState`), на верхнем уровне и вложенные в список/кортеж/словарь/множество на один уровень:
+`bit_generator.state` / `get_state()` снимается, перед каждым кадром возвращается S0, после кадров — S1.
+До ENV-50 объекты не восстанавливались: кадры расходовали общий `rng` занятия, и ячейки после интерактива
+получали другие числа (л10: `code-sweep-plot`, `code-heatmap`; reports/coder-ENV-48.md §6).
 """
 import argparse
 import ast
@@ -260,13 +268,64 @@ def _safe21(fn):
         _err21.append(_tb21.format_exc()[-2000:])
 
 
+def _gens21():
+    """ENV-50: объекты-генераторы в пространстве имён ноутбука (та же таблица глобалей, что у его code-ячеек):
+    `np.random.Generator` и `np.random.RandomState` на верхнем уровне и вложенные в список/кортеж/словарь/
+    множество на один уровень → [(holder, key, obj, is_gen, state)]. holder/key — где лежит объект (связь имени
+    возвращается после кадров, если кадровый вызов её переприсвоил); state — срез состояния: numpy отдаёт
+    независимую копию (`bit_generator.state` — новый словарь, `get_state()` — новый кортеж с копией ключа)."""
+    ns = globals()
+    out, seen = [], set()
+
+    def _add(holder, key, v):
+        if id(v) in seen:
+            return
+        if isinstance(v, _np21.random.Generator):
+            out.append((holder, key, v, True, v.bit_generator.state))
+        elif isinstance(v, _np21.random.RandomState):
+            out.append((holder, key, v, False, v.get_state()))
+        else:
+            return
+        seen.add(id(v))
+
+    for k, v in list(ns.items()):
+        _add(ns, k, v)
+        if isinstance(v, (list, tuple, dict, set, frozenset)):
+            for kk, vv in (v.items() if isinstance(v, dict) else enumerate(v)):
+                _add(v, kk, vv)
+    return out
+
+
 def _rng21():
-    return (_random21.getstate(), _np21.random.get_state())
+    """Состояние ГСЧ: глобальные `random`, `np.random` и (ENV-50) все объекты-генераторы в пространстве имён."""
+    return (_random21.getstate(), _np21.random.get_state(), _gens21())
 
 
 def _rng_restore21(st):
     _random21.setstate(st[0])
     _np21.random.set_state(st[1])
+    _gens_restore21(st[2])
+
+
+def _gens_restore21(items):
+    """ENV-50: вернуть объектам-генераторам срезанное состояние; имя, переприсвоенное в кадровом вызове
+    (`global rng; rng = …`), — прежнему объекту. Кортеж/множество неизменяемы — только состояние.
+    Не восстановилось — в `_err21` (попадает в `register_errors` отчёта), тихо проглотить нельзя."""
+    for holder, key, obj, is_gen, state in items:
+        try:
+            if is_gen:
+                obj.bit_generator.state = state
+            else:
+                obj.set_state(state)
+        except Exception:
+            _err21.append(_tb21.format_exc()[-2000:])
+            continue
+        if isinstance(holder, (dict, list)):
+            try:
+                if holder[key] is not obj:
+                    holder[key] = obj
+            except Exception:
+                pass
 
 
 def _txt21(v):
@@ -595,8 +654,9 @@ def _shoot21_frames(r, base, name, grid, default, budget, t0, stem):
         from_ref = g['index'] == default and r.get('ref_fw') is not None
         cap, outs, fw = None, [], None
         if from_ref:
-            # ENV-22: кадр по умолчанию — ровно то, что показал живой вызов (эталон), без пересчёта:
-            # функция может зависеть от np.random.Generator, состояние которого runner не восстанавливает
+            # ENV-22: кадр по умолчанию — ровно то, что показал живой вызов (эталон), без пересчёта
+            # (с ENV-50 перед кадром восстанавливается и состояние объектов-генераторов — пересчёт из S0
+            # дал бы тот же шум; эталон остаётся источником кадра по умолчанию)
             fw = r['ref_fw']
             outs = [{'output_type': 'display_data', 'data': {_PLOTLY21: fw}, 'metadata': {}}]
             live_txt = (_streams21(r['out']) if r['end'] > r['lo'] else _text21(r['out'])) or ''

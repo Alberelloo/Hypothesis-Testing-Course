@@ -702,6 +702,10 @@ ALLOWED_RX = [
     # кодера; ноутбук л10, figures/l10/** и tests/test_ENV01.py (этот список) покрыты строками выше.
     r"^tests/test_ENV48\.py$",
     r"^reports/coder-ENV-48\.md$",
+    # ENV-50 (восстановление состояния объектов-генераторов вокруг съёмки кадров, инвариант ENV-151): тест и
+    # отчёт кодера; figures/runner.py, figures/l10/** и tests/test_ENV01.py (этот список) покрыты строками выше.
+    r"^tests/test_ENV50\.py$",
+    r"^reports/coder-ENV-50\.md$",
 ]
 
 
