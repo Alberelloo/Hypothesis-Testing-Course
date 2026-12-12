@@ -2,6 +2,8 @@
 
 Загружается `site/build_site.py` через importlib на последнем шаге `main()`.
 Модель слайдов — specs/ENV-01.md §C, схема манифеста и данных — §B, рендер — §D.
+Чистка выводов при сборке — `clean_outputs`: прогресс-бары tqdm (specs/ENV-06.md §C.1) и технический
+шум по закрытому списку `NOISE_LINE` (ENV-33, пометка ячейки `outputs_filtered`).
 
 Функции: `BuildError`, `split_slides(nb)`, `build_lesson_data(nb, lesson)`,
 `build_bundle(modules, out)`. Ошибки модели — `BuildError` (называют ячейку).
@@ -14,6 +16,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import unquote
 
 SLIDE_TYPES = ('slide', 'subslide', 'fragment', 'skip', 'notes')
@@ -38,6 +41,62 @@ PROGRESS_LINE = re.compile(
     r"|\d+it\s+\[[^\]\r\n]*\]"
     r"|\d+/\d+\s+\[[^\]\r\n]*\])\s*$"
 )
+
+# ENV-33: закрытый список технического шума в `stream` — предупреждения среды исполнения, которые не говорят
+# о расчёте занятия. Строка, ЦЕЛИКОМ совпавшая с шаблоном, удаляется при сборке тем же механизмом, что и tqdm
+# (ENV-06 C.2); новый шаблон добавляется только вместе с задачей и обоснованием (`why`).
+# Намеренно НЕ входит: служебные строки PyMC («Initializing NUTS…», «Auto-assigning NUTS sampler…»,
+# «Sampling …») — заказчик просил сохранить ход байесовского расчёта; предупреждения, поднятые кодом самого
+# занятия (путь к файлу занятия), и предупреждения прочих библиотек — их исправляют в ячейке, а не прячут;
+# ошибки (`error`, `Traceback`) — фильтр смотрит только `stream` и только целые строки по шаблону.
+
+
+class _NoiseLine(NamedTuple):
+    """Шаблон одной строки шума: `rx` — совпадение с целой строкой, `why` — обоснование, `task` — задача,
+    `kind` — вид шума в пометке ячейки (`outputs_filtered`).
+
+    `source_line`: вслед за таким предупреждением Python печатает строку исходника с отступом
+    (`  from … import …`); она удаляется, только если стоит непосредственно за совпавшим предупреждением.
+    """
+
+    rx: re.Pattern
+    why: str
+    kind: str = 'warnings'
+    task: str = 'ENV-33'
+    source_line: bool = False
+
+
+_NOISE_LIBS = r'(?:preliz|pymc|pytensor|arviz|statsmodels|matplotlib)'
+NOISE_LINE = (
+    _NoiseLine(
+        re.compile(r"^WARNING \(pytensor\.configdefaults\): g\+\+ not detected![^\n]*$"),
+        "в окружении исполнения нет компилятора g++: pytensor сообщает, что не соберёт C-код и будет "
+        "считать на Python; о расчёте занятия это не говорит",
+    ),
+    _NoiseLine(
+        re.compile(r"^(?:\S*[\\/])?" + _NOISE_LIBS
+                   + r"[\\/][^\s:]*:\d+: (?:FutureWarning|DeprecationWarning): [^\n]*$"),
+        "FutureWarning/DeprecationWarning изнутри перечисленных библиотек — про их внутренние API "
+        "(например, preliz → pytensor.graph.basic.ancestors), к занятию отношения не имеет",
+        source_line=True,
+    ),
+    _NoiseLine(
+        re.compile(r"^\S+:\d+: UserWarning: FigureCanvasAgg is non-interactive[^\n]*$"),
+        "UserWarning про неинтерактивный холст Agg: среда исполнения сохраняет рисунок в PNG и не открывает окон",
+        source_line=True,
+    ),
+)
+# Строка исходника за предупреждением: непустая, с отступом (формат warnings.formatwarning).
+WARNING_SOURCE_LINE = re.compile(r'^[ \t]+\S.*$')
+
+
+def noise_line(line):
+    """ENV-33: запись `NOISE_LINE`, с которой `line` совпадает целиком; иначе None."""
+    for pattern in NOISE_LINE:
+        if pattern.rx.match(line):
+            return pattern
+    return None
+
 
 # ENV-02 E: статический запрет установки пакетов — ячейка с %pip/!pip/%conda не исполняется.
 EXEC_BLOCKED_RX = re.compile(r'^\s*[%!]{1,2}\s*(pip|conda)\b')
@@ -131,9 +190,17 @@ def _cell_id(cell, i=None):
     return f'c{i}' if i is not None else None
 
 
-def clean_outputs(outputs):
-    """ENV-06 C.2: удалить сегменты прогресс-баров из каждого `stream`, пустой поток — отбросить."""
+def _clean_streams(outputs):
+    """ENV-06 C.2 + ENV-33: чистка `stream` → `(outputs, виды удалённого шума)`.
+
+    Сегменты потока, совпавшие с `PROGRESS_LINE` (tqdm, любой `name`), или строки, целиком совпавшие
+    с шаблоном `NOISE_LINE` (вместе со своей строкой исходника), удаляются; остальные склеиваются через
+    `\\n` в прежнем порядке; пустой поток отбрасывается. Прочие типы выводов проходят без изменений.
+    Второй элемент — виды шума (`kind` шаблона, например `['warnings']`), сработавшие хотя бы в одном
+    потоке; прогресс tqdm ENV-06 не помечается. Пусто — если ничего не удалено.
+    """
     result = []
+    kinds = []
     for o in outputs:
         if not isinstance(o, dict) or o.get('output_type') != 'stream':
             result.append(o)
@@ -143,15 +210,34 @@ def clean_outputs(outputs):
             text = ''.join(str(t) for t in text)
         elif not isinstance(text, str):
             text = str(text)
-        segments = re.split(r'[\r\n]', text)
-        kept = [s for s in segments if not PROGRESS_LINE.match(s)]
+        kept = []
+        after_warning = False  # предыдущая строка — предупреждение: следующая может быть его исходником
+        for s in re.split(r'[\r\n]', text):
+            if after_warning and WARNING_SOURCE_LINE.match(s):
+                continue
+            after_warning = False
+            if PROGRESS_LINE.match(s):
+                continue
+            pattern = noise_line(s)
+            if pattern is not None:
+                if pattern.kind not in kinds:
+                    kinds.append(pattern.kind)
+                after_warning = pattern.source_line
+                continue
+            kept.append(s)
         cleaned = '\n'.join(kept)
         if cleaned == '':
             continue
         new_o = dict(o)
         new_o['text'] = cleaned
         result.append(new_o)
-    return result
+    return result, kinds
+
+
+def clean_outputs(outputs):
+    """ENV-06 C.2 + ENV-33: удалить из каждого `stream` прогресс-бары и строки технического шума
+    (`NOISE_LINE`), пустой поток — отбросить. Виды удалённого шума — `_clean_streams`."""
+    return _clean_streams(outputs)[0]
 
 
 def _solution_word(text):
@@ -377,13 +463,17 @@ def build_lesson_data(nb, lesson, practice_info=None):
     """Содержимое `data/<slug>.json` (B, I): ячейки без заметок/skip-текста, слайды, группы, решения.
 
     `practice_info` — результат `analyze_practice(nb)` (или None): даёт `phase`/`prole` на ячейку (ENV-08).
+
+    ENV-33: `outputs` проходят `clean_outputs` (tqdm ENV-06 + технический шум `NOISE_LINE`); ячейка, у которой
+    сработал шаблон шума, получает `outputs_filtered: ["warnings"]`.
     """
     mode, slides, roles, slide_of, codes, runs = _analyze(nb)
     solution = _solution_flags(nb)
     groups, group_of = _compute_groups(nb, roles, slide_of, codes, solution)
     cell_phase = practice_info['cell_phase'] if practice_info else [None] * len(nb['cells'])
     cell_prole = practice_info['cell_prole'] if practice_info else [None] * len(nb['cells'])
-    outputs = [clean_outputs(cell.get('outputs', [])) for cell in nb['cells']]
+    cleaned = [_clean_streams(cell.get('outputs', [])) for cell in nb['cells']]
+    outputs = [c[0] for c in cleaned]
     cells = []
     for i, cell in enumerate(nb['cells']):
         tags = (cell.get('metadata') or {}).get('tags') or []
@@ -414,6 +504,9 @@ def build_lesson_data(nb, lesson, practice_info=None):
         if role not in ('notes', 'skip'):
             d['source'] = ''.join(cell.get('source', []))
             d['outputs'] = outputs[i]
+            if cleaned[i][1]:
+                # ENV-33: в выводах ячейки был отфильтрован технический шум — пометка в данных.
+                d['outputs_filtered'] = cleaned[i][1]
         cells.append(d)
     for s in slides:
         s['interactive'] = any(cells[i].get('interactive') for i in s['cells'])
