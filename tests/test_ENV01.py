@@ -507,6 +507,8 @@ ALLOWED_RX = [
     r"^docs/decisions/0037-.*\.md$",
     r"^docs/decisions/0041-.*\.md$",
     r"^docs/decisions/0042-.*\.md$",
+    r"^docs/decisions/0043-.*\.md$",
+    r"^specs/ENV-34\.md$",
     r"^docs/decisions/0040-.*\.md$",
     r"^tests/test_ENV23\.py$",
     r"^reports/.*ENV-23.*\.md$",
@@ -567,6 +569,13 @@ ALLOWED_RX = [
     r"^reports/.*ENV-28.*\.md$",
     r"^reports/tester-ENV-25-28\.md$",
     r"^reports/course-review-lectures\.md$",
+    r"^reports/audit-practices-data\.md$",
+    r"^reports/coder-ENV-31\.md$",
+    r"^reports/coder-ENV-32\.md$",
+    r"^reports/coder-ENV-33\.md$",
+    r"^tests/test_ENV31\.py$",
+    r"^tests/test_ENV32\.py$",
+    r"^tests/test_ENV33\.py$",
     r"^reports/review-verify-top5\.md$",
     r"^reports/coder-ENV-08b\.md$",
     r"^reports/coder-ENV-08-fix3\.md$",
@@ -595,6 +604,10 @@ ALLOWED_RX = [
     r"^reports/.*ENV-29.*\.md$",
     # ENV-29c (ловушка усечения τ² в л16 показана кодом): тест задачи; ноутбук л16 и figures/ покрыты строками выше.
     r"^tests/test_ENV29c\.py$",
+    # ENV-32 (главная «Лектория»: боковое оглавление вместо списка блоков, оформление палитрой): тест и отчёты;
+    # env/ покрыт строками выше.
+    r"^tests/test_ENV32\.py$",
+    r"^reports/.*ENV-32.*\.md$",
     # ENV-33 (фильтр технического шума в выводах «Лектория»): тест и отчёты; env/ и tests/test_ENV06.py
     # (счётчик ENV-19 по происхождению) покрыты строками выше.
     r"^tests/test_ENV33\.py$",
