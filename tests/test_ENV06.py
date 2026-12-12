@@ -200,16 +200,94 @@ def test_ENV19_clean_outputs_synthetic():
     assert cleaned[-1]["output_type"] == "display_data"
 
 
+def _stream_text(o):
+    text = o.get("text", "")
+    return "".join(text) if isinstance(text, list) else text
+
+
+def _stream_origin(o):
+    """Происхождение stream-вывода по его непустым строкам — без вызова чистки.
+
+    `tqdm` — каждая непустая строка совпадает с PROGRESS_LINE (ENV-06); `warnings` — каждая совпадает
+    с шаблоном NOISE_LINE или является строкой исходника непосредственно за ним (ENV-33); `meaningful` —
+    есть строка вне шаблонов; `mixed` — tqdm и warnings в одном потоке; `empty` — непустых строк нет.
+    """
+    kinds = set()
+    after_warning = False
+    for s in re.split(r"[\r\n]", _stream_text(o)):
+        if after_warning and env.WARNING_SOURCE_LINE.match(s):
+            kinds.add("warnings")
+            after_warning = False
+            continue
+        after_warning = False
+        if not s.strip():
+            continue
+        if env.PROGRESS_LINE.match(s):
+            kinds.add("tqdm")
+            continue
+        pattern = env.noise_line(s)
+        if pattern is None:
+            kinds.add("meaningful")
+        else:
+            kinds.add("warnings")
+            after_warning = pattern.source_line
+    if not kinds:
+        return "empty"
+    if "meaningful" in kinds:
+        return "meaningful"
+    return next(iter(kinds)) if len(kinds) == 1 else "mixed"
+
+
+def _is_projection(dst, src):
+    """`dst` — тот же поток, что `src` (то же имя), возможно с вырезанными строками: строки `dst` идут в порядке `src`."""
+    if dst.get("name") != src.get("name"):
+        return False
+    lines = iter(re.split(r"[\r\n]", _stream_text(src)))
+    return all(any(s == t for t in lines) for s in re.split(r"[\r\n]", _stream_text(dst)))
+
+
 def test_ENV19_two_streams_removed(built_site):
+    """Удалённые при сборке потоки считаются по происхождению, а не одним числом.
+
+    Имя историческое: в ENV-06 счётчик был `removed == 2` (два tqdm-потока л10). ENV-33 добавил второй
+    механизм — технический шум по закрытому списку `NOISE_LINE`, — и общее число 4 смешивало бы две разные
+    причины. Теперь каждый класс считается отдельно; третий класс шума даст красный, пока не описан с задачей.
+    """
     env_dir = _env_dir(built_site)
-    removed = 0
+    removed = {"tqdm": [], "warnings": [], "meaningful": [], "mixed": [], "empty": []}
+    source_of = {}
+    hidden = 0
     for l in _all_lessons(built_site):
         nb = _nb(l)
         data = json.loads((env_dir / l["data"]["path"]).read_text(encoding="utf-8"))
-        nb_streams = sum(1 for c in nb["cells"] for o in c.get("outputs", []) if o.get("output_type") == "stream")
-        data_streams = sum(1 for c in data["cells"] for o in c.get("outputs", []) if o.get("output_type") == "stream")
-        removed += nb_streams - data_streams
-    assert removed == 2
+        for c in data["cells"]:
+            src = [o for o in nb["cells"][c["i"]].get("outputs", []) if o.get("output_type") == "stream"]
+            if c["role"] in ("notes", "skip"):
+                # ENV-06: потоки notes/skip не попадают в данные по ENV-4 (не из-за чистки); прежде входили
+                # в общий счётчик — учитываем отдельно, чтобы охват не сузился.
+                hidden += len(src)
+                continue
+            source_of[(l["slug"], c["i"])] = c.get("source", "")
+            dst = [o for o in c.get("outputs", []) if o.get("output_type") == "stream"]
+            j = 0
+            for o in src:
+                if j < len(dst) and _is_projection(dst[j], o):
+                    j += 1
+                else:
+                    removed[_stream_origin(o)].append((l["slug"], c["i"]))
+            assert j == len(dst), (l["slug"], c["i"])  # в данных нет потока, которого не было в ноутбуке
+    # ENV-06: прогресс-бары tqdm — ровно 2 потока, л10, ячейки 60 и 63 (прежний смысл `removed == 2`).
+    assert sorted(removed["tqdm"]) == [("l10", 60), ("l10", 63)], removed["tqdm"]
+    # ENV-33: технический шум — ровно 2 потока (g++ и FutureWarning preliz), обе в одной ячейке импортов л13.
+    assert len(removed["warnings"]) == 2, removed["warnings"]
+    noise_cells = set(removed["warnings"])
+    assert len(noise_cells) == 1, noise_cells
+    (noise_cell,) = noise_cells
+    assert noise_cell[0] == "l13" and "import pymc as pm" in source_of[noise_cell], noise_cell
+    # Ни один смысловой поток не удалён; неописанных классов (смешанный, пустой) и потоков в notes/skip — 0.
+    assert removed["meaningful"] == [], removed["meaningful"]
+    assert removed["mixed"] == [] and removed["empty"] == [], removed
+    assert hidden == 0, "stream-выводы в notes/skip-ячейках: чистка тут ни при чём (ENV-4)"
 
 
 # ---------------------------------------------------------------- ENV-20 (тема plotly)
