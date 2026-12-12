@@ -506,6 +506,7 @@ ALLOWED_RX = [
     r"^docs/decisions/0036-.*\.md$",
     r"^docs/decisions/0037-.*\.md$",
     r"^docs/decisions/0041-.*\.md$",
+    r"^docs/decisions/0042-.*\.md$",
     r"^docs/decisions/0040-.*\.md$",
     r"^tests/test_ENV23\.py$",
     r"^reports/.*ENV-23.*\.md$",
