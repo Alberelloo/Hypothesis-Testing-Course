@@ -24,9 +24,12 @@
                          свойств, меняющих пропорции заменяемого элемента.
 
 Разбор CSS — без браузера: правила app.css каскадируются на виртуальную картинку каждого вида фигуры
-(специфичность, порядок, @media темы) — `computed()`. Детекторы обязательны: прежний CSS
-(`max-width: 100%`, ширина не задана) красный; мутации (фиксированная высота, object-fit: fill, обычные
-селекторы вместо :where(), выпавший вид фигуры, неодинаковая ширина, снятый предел высоты) — красные.
+(специфичность, порядок, @media темы и размеров окна) — `computed()`. Каждое @media-условие app.css
+обязано быть в KNOWN_MEDIA и переключаться на своём пороге в двух окнах по высоте (700 и 1080 px) —
+test_env105_known_media_conditions. Детекторы обязательны: прежний CSS (`max-width: 100%`, ширина не
+задана) красный; мутации (фиксированная высота, object-fit: fill, обычные селекторы вместо :where(),
+выпавший вид фигуры, неодинаковая ширина, снятый предел высоты, правило ступени невысокого окна,
+задевшее фигуру, неизвестное @media-условие) — красные.
 """
 import functools
 import importlib.util
@@ -298,12 +301,33 @@ def _picture(kind, data_theme):
     return _element(tag, (variant,) if variant else (), parent=_element("figure", (fig,), parent=app))
 
 
-KNOWN_MEDIA = {"(prefers-color-scheme: dark)", "(max-width: 60rem)", "(prefers-reduced-motion: reduce)"}
+# 1rem в медиа-условиях = 16 px: базовый кегль браузера (в app.css кегль html не переопределён).
+# Пороги app.css: узкое окно — 60rem = 960 px (флаг narrow), невысокое (ступень ENV-41) — 53rem = 848 px.
+REM_PX = 16
+# Высота окна по умолчанию для разбора — высокая: ступень ≤ 848 px не действует, результат прежний.
+DEFAULT_WINDOW_HEIGHT = 1080
+# Высоты окна, на которых проверяется каскад: ниже и выше ступени ENV-41 (848 px).
+WINDOW_HEIGHTS = (700, 1080)
+
+KNOWN_MEDIA = {
+    "(prefers-color-scheme: dark)",
+    "(max-width: 60rem)",
+    "(max-height: 53rem)",  # ENV-41: уплотнение оглавления главной в невысоком окне
+    "(prefers-reduced-motion: reduce)",
+}
 
 
-def _media_applies(media, scheme_dark, narrow):
-    """Условия @media: prefers-color-scheme — по состоянию страницы, max-width — по ширине окна,
-    prefers-reduced-motion — считается действующим (новое условие ловит test_env105_known_media_conditions)."""
+def _limit_px(cond):
+    """Порог условия «(max-width: Nrem)» / «(max-height: Nrem)» в px; None — условие не о размере окна."""
+    m = re.fullmatch(r"\(max-(?:width|height): (\d+(?:\.\d+)?)rem\)", cond)
+    return float(m.group(1)) * REM_PX if m else None
+
+
+def _media_applies(media, scheme_dark, narrow, window_height=DEFAULT_WINDOW_HEIGHT):
+    """Условия @media: prefers-color-scheme — по состоянию страницы, max-width — по флагу narrow
+    (ширина окна ≤ 60rem = 960 px), max-height — по высоте окна (истинно, пока window_height ≤ порога:
+    53rem = 848 px), prefers-reduced-motion — считается действующим. Условие вне KNOWN_MEDIA — красный;
+    условие, которое есть в KNOWN_MEDIA, но не переключается, ловит test_env105_known_media_conditions."""
     if media is None:
         return True
     for cond in " ".join(media).split(" and "):
@@ -313,6 +337,8 @@ def _media_applies(media, scheme_dark, narrow):
             return False
         if cond == "(max-width: 60rem)" and not narrow:
             return False
+        if cond.startswith("(max-height:") and window_height > _limit_px(cond):
+            return False
     return True
 
 
@@ -320,13 +346,21 @@ def _media_conditions(css):
     return {re.sub(r"\s+", " ", cond.strip()) for rule in parse_css(css) if rule["media"] for cond in rule["media"]}
 
 
-def computed(css, kind, state="light", narrow=False):
+def media_problems(css):
+    """ENV-105: что не так с @media-условиями текста (пусто — каждое известно разбору, лишних записей нет)."""
+    conditions = _media_conditions(css)
+    return ([f"новое условие @media, разбор не проверен: {cond!r}" for cond in sorted(conditions - KNOWN_MEDIA)]
+            + [f"условие в app.css отсутствует — запись разбора мёртвая: {cond!r}"
+               for cond in sorted(KNOWN_MEDIA - conditions)])
+
+
+def computed(css, kind, state="light", narrow=False, window_height=DEFAULT_WINDOW_HEIGHT):
     """Каскад app.css для картинки фигуры: {свойство: значение} по всем применимым правилам."""
     data_theme, scheme_dark = STATES[state]
     el = _picture(kind, data_theme)
     hits, skipped = [], []
     for rule in parse_css(css):
-        if not _media_applies(rule["media"], scheme_dark, narrow):
+        if not _media_applies(rule["media"], scheme_dark, narrow, window_height):
             continue
         for sel in rule["selectors"]:
             try:
@@ -350,24 +384,25 @@ def figure_problems(css):
     for kind in TARGETS:
         for state in ("light", "dark"):
             for narrow in (False, True):
-                c = computed(css, kind, state, narrow)
-                widths[kind] = c.get("width")
-                if c.get("width") is None:
-                    problems.append(f"{_label(kind)}: width не задан — картинка остаётся в натуральном размере figsize")
-                if c.get("height") != "auto":
-                    problems.append(f"{_label(kind)}: height: {c.get('height')!r} — пропорции форсируются, нужно auto")
-                if c.get("max-width") not in ("100%", "none"):
-                    problems.append(f"{_label(kind)}: max-width: {c.get('max-width')!r} ужимает картинку")
-                if state in VISIBLE.get(kind, STATES) and c.get("display") != "block":
-                    problems.append(f"{_label(kind)}: display: {c.get('display')!r}, нужно block")
-                if c.get("margin") != "0 auto":
-                    problems.append(f"{_label(kind)}: margin: {c.get('margin')!r}, картинка не центрируется (нужно 0 auto)")
-                for prop in ("object-fit", "aspect-ratio", "min-height", "min-width", "max-height"):
-                    if prop in c:
-                        problems.append(f"{_label(kind)}: {prop}: {c[prop]!r} — влияет на пропорции")
-    if len(set(widths.values())) != 1:
+                for window_height in WINDOW_HEIGHTS:  # и в невысоком окне: ступень ENV-41 не должна задевать фигуры
+                    c = computed(css, kind, state, narrow, window_height)
+                    widths.setdefault(kind, set()).add(c.get("width"))
+                    if c.get("width") is None:
+                        problems.append(f"{_label(kind)}: width не задан — картинка остаётся в натуральном размере figsize")
+                    if c.get("height") != "auto":
+                        problems.append(f"{_label(kind)}: height: {c.get('height')!r} — пропорции форсируются, нужно auto")
+                    if c.get("max-width") not in ("100%", "none"):
+                        problems.append(f"{_label(kind)}: max-width: {c.get('max-width')!r} ужимает картинку")
+                    if state in VISIBLE.get(kind, STATES) and c.get("display") != "block":
+                        problems.append(f"{_label(kind)}: display: {c.get('display')!r}, нужно block")
+                    if c.get("margin") != "0 auto":
+                        problems.append(f"{_label(kind)}: margin: {c.get('margin')!r}, картинка не центрируется (нужно 0 auto)")
+                    for prop in ("object-fit", "aspect-ratio", "min-height", "min-width", "max-height"):
+                        if prop in c:
+                            problems.append(f"{_label(kind)}: {prop}: {c[prop]!r} — влияет на пропорции")
+    if len({frozenset(w) for w in widths.values()}) != 1:
         problems.append(f"ширина не единая: {widths}")
-    elif widths["png"] != "100%":
+    elif widths["png"] != {"100%"}:
         problems.append(f"ширина не колонка, а {widths['png']!r}")
     for rule in parse_css(css):
         if rule["decls"].get("object-fit") == "fill":
@@ -400,7 +435,7 @@ def test_env105_all_figure_images_share_column_width_and_keep_aspect():
     for kind in TARGETS:
         assert any(_match_complex(_complex(s), _picture(kind, "light")) for s in size_rules[0]["selectors"]), \
             f"{_label(kind)} вне единого правила {size_rules[0]['selectors']}"
-    assert _media_conditions(css) <= KNOWN_MEDIA
+    assert media_problems(css) == []
 
 
 def test_env105_svg_pair_is_inserted_as_img_so_svg_selector_alone_matches_nothing():
@@ -446,6 +481,8 @@ UNIFIED_IMG = ":where(figure.figure, figure.figure-svg, figure.figure-media) img
      f"{_label('media-light')}: width не задан"),             # выпала медиа-пара
     (UNIFIED_IMG + ":where(figure.figure-svg) svg {", UNIFIED_IMG.rstrip(",\n") + " {",
      f"{_label('svg-inline')}: width не задан"),              # выпал встроенный SVG из формулировки ENV-105
+    ("@media (max-height: 53rem) {\n", "@media (max-height: 53rem) {\n  figure.figure img { height: 240px; }\n",
+     "height: '240px'"),                                     # ступень задела фигуру: видно только при высоте 700
 ])
 def test_env105_mutations_are_red(old, new, needle):
     """ENV-105, мутации: каждое отступление от правила размера ловится детектором."""
@@ -459,6 +496,54 @@ def test_env105_uneven_width_is_red():
     """ENV-105, мутация: добавленное правило с иной шириной для одного вида фигуры — «единой ширины» больше нет."""
     css = CSS.read_text(encoding="utf-8") + "\nfigure.figure img { width: 80%; }\n"
     assert "ширина не единая" in "\n".join(figure_problems(css))
+
+
+def _spec_truth(cond, scheme_dark, narrow, window_height):
+    """Эталон @media-условия по спецификации CSS Media Queries: только от того, от чего оно может зависеть.
+    Числа — пороги app.css (53rem = 848 px), а не результат разбора."""
+    return {
+        "(prefers-color-scheme: dark)": scheme_dark,          # схема ОС страницы
+        "(max-width: 60rem)": narrow,                          # окно не шире 960 px
+        "(max-height: 53rem)": window_height <= 848,           # окно не выше 53rem = 848 px
+        "(prefers-reduced-motion: reduce)": True,              # разбор считает действующим всегда
+    }[cond]
+
+
+def test_env105_known_media_conditions():
+    """ENV-105: каждое @media-условие app.css известно разбору (в обе стороны: без неизвестных и без мёртвых
+    записей), и разбор даёт результат спецификации в двух окнах по высоте — 700 px (ступень ENV-41 действует)
+    и 1080 px (нет). Условие, которое лишь записано в KNOWN_MEDIA, но не переключается, — красный."""
+    css = CSS.read_text(encoding="utf-8")
+    assert media_problems(css) == [], media_problems(css)
+    conditions = _media_conditions(css)
+    # Пороги — не руками: rem-коэффициент один для ширины и высоты (960 px — порог узкого окна, 848 px — ступени).
+    assert (53 * REM_PX, 60 * REM_PX) == (848, 960)
+    assert [_limit_px(c) for c in ("(max-height: 53rem)", "(max-width: 60rem)")] == [848, 960]
+    for cond in sorted(conditions):
+        for scheme_dark in (False, True):
+            for narrow in (False, True):
+                for height in WINDOW_HEIGHTS:
+                    want = _spec_truth(cond, scheme_dark, narrow, height)
+                    assert _media_applies([cond], scheme_dark, narrow, height) is want, \
+                        (cond, scheme_dark, narrow, height, want)
+    # Ступень ENV-41 включительная по порогу: 848 px — ещё невысокое окно, 849 px — уже высокое.
+    assert _media_applies(["(max-height: 53rem)"], False, True, 848) is True
+    assert _media_applies(["(max-height: 53rem)"], True, False, 849) is False
+
+
+@pytest.mark.parametrize("unknown", ["(min-height: 10rem)", "(max-height: 54rem)"])
+def test_env105_unknown_media_condition_is_red(unknown):
+    """ENV-105, детектор: условие вне KNOWN_MEDIA — красный. `(min-height: 10rem)` — незнакомый вид условия,
+    `(max-height: 54rem)` — знакомая форма с другим порогом: «форма та же» не значит «порог сверен»."""
+    css = CSS.read_text(encoding="utf-8")
+    mutant = css.replace("@media (max-height: 53rem) {", f"@media {unknown} {{", 1)
+    assert mutant != css and f"@media {unknown} {{" in mutant
+    found = "\n".join(media_problems(mutant))
+    assert f"новое условие @media, разбор не проверен: {unknown!r}" in found, found
+    # Тот же мутант в каскаде: неизвестное условие не молчит (иначе правило считалось бы всегда истинным
+    # или всегда ложным) — падает ровно с этой диагностикой, а не с чужой причиной.
+    with pytest.raises(AssertionError, match="новое условие @media, разбор не проверен"):
+        figure_problems(mutant)
 
 
 def test_offline_readme_does_not_offer_run_button_in_reading(tmp_path):
