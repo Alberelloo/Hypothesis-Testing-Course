@@ -6,10 +6,12 @@
 """
 import importlib.util
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]          # корень репозитория
 SCHEMA = "practice-skeleton/2"
+ENV_MODULE = "practice_env_source"                  # имя модуля env/practice.py в sys.modules
 
 # Фазы практики — те же kind, что metadata.practice (ENV-08 §B).
 KINDS = ("self", "warmup", "intro", "checkpoint", "wrapup")
@@ -115,12 +117,23 @@ def stub_functions(text):
 
 
 def env_practice():
-    """`env/practice.py`, загруженный по пути (в репозитории нет пакета `env`): токенизатор чисел C.1."""
+    """`env/practice.py`, загруженный по пути (в репозитории нет пакета `env`): токенизатор чисел C.1.
+
+    Модуль один на процесс и лежит в `sys.modules`: `BuildError` из него — один и тот же класс для всех
+    `except` сборки (иначе ошибка стадии text не ловится обработчиком CLI)."""
     path = ROOT / "env" / "practice.py"
-    spec = importlib.util.spec_from_file_location("practice_env_source", path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    mod = sys.modules.get(ENV_MODULE)
+    if mod is None or Path(getattr(mod, "__file__", "")).resolve() != path.resolve():
+        spec = importlib.util.spec_from_file_location(ENV_MODULE, path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        sys.modules[ENV_MODULE] = mod
     return mod
+
+
+def build_error():
+    """Класс `BuildError` из env/practice.py — единая ошибка сборки (ENV-34b): не прошедший валидацию комплект не экспортируется."""
+    return env_practice().BuildError
 
 
 def number_tokens(text):

@@ -1,4 +1,4 @@
-# practice-kit — каркасы практик
+# practice-kit — каркасы практик и сборка комплекта
 
 Каркас — это **метод** практики: вопросы, подходы, инварианты результата, рубрики. Кейса в нём нет: ни компании,
 ни легенды, ни одного числа-результата. Кейс (домен `e-commerce` с доставкой и самовывозом) добавляет контекст,
@@ -9,22 +9,57 @@
 ```
 practice-kit/
   README.md
-  kit/            код: schema.py (закрытые множества), validate.py, __main__.py
-  templates/      rubric.md — шаблон рубрики
-  skeletons/<id>/ skeleton.toml, text/, rubrics/, solution/, check/
+  .gitignore          out/ — сборка в git не попадает (ENV-140)
+  kit/                код: schema.py (закрытые множества), validate.py, dgp.py (генератор данных),
+                      build.py (сборщик), enrich.py (стадия text), tools.py (инструменты — встраиваются
+                      в ноутбук), prompt.md (промпт стадии text)
+  templates/          rubric.md — шаблон рубрики
+  skeletons/<id>/     skeleton.toml, text/, rubrics/, solution/, check/
+  domains/<домен>/    domain.toml — словарь домена, коридоры кейса, форматы чисел, путь к генератору
+  cases/<кейс>/       case.toml — вход кейса: seed, params, data, expect, context;
+                      llm/ — templates.toml (тексты стадии) и blocks.json (результат compose)
+  out/<кейс>@<версия>/  сборка: practice.ipynb, student/, data/, numbers.json, manifest.json
 practice_kit/__init__.py   прокладка импорта: пакет — это practice-kit/kit/
 ```
 
-Собранные ноутбуки и `out/` в git не попадают (ENV-140); `.ipynb` в каркасе — ошибка валидатора.
+`.ipynb` в исходниках (`skeletons/`, `cases/`, `kit/`) — ошибка валидатора и теста; собранные ноутбуки лежат
+только в `out/`.
 
 ## Команды
 
 ```
-python -m practice_kit.validate practice-kit/skeletons/p2-checkout
+python -m practice_kit.validate practice-kit/skeletons/p2-checkout --strict
 python -m practice_kit validate --all [--strict] [--json]
+python -m practice_kit compose p2-checkout-ecom            # стадия text → cases/<кейс>/llm/blocks.json
+python -m practice_kit build --case p2-checkout-ecom --reviewer <имя>   # → practice-kit/out/p2-checkout-ecom@1/
 ```
 
-Код выхода — 0, если ошибок нет; 1 — есть ошибки (при `--strict` и предупреждения). Каждая запись — путь и причина.
+Код выхода — 0, если ошибок нет; 1 — есть ошибки или `BuildError` (при `--strict` и предупреждения); 2 —
+неверное использование команды. Каждая запись — путь и причина. Сборка без `--reviewer` не экспортирует
+комплект. `seed` в кейсе — начало детерминированного поиска сида; принятый сид, все попытки и устойчивость
+на соседних сидах записаны в манифесте.
+
+## Сборка комплекта (ENV-34b)
+
+1. **Данные.** `kit/dgp.py` детерминирован: сид → пользователи → сессии → заказы, назначение A/B, метрики,
+   контроль SRM. Выход — таблицы CSV, ключ `data/truth.json` (вне данных студента) и правдоподобие P1–P10.
+2. **Стадия text** (`compose`, `kit/enrich.py`). Провайдер `template` (по умолчанию, без сети) заполняет
+   `cases/<кейс>/llm/templates.toml`; модель (`--provider llm --model <имя>`) подключается только с флагом
+   `--consent-llm` через внешнюю команду-адаптер — без согласия `BuildError`. Модель, промпт и их хеши попадают
+   в манифест. Блок с числом вне реестра и `allowed_constants`, с ключом или запрещённой формулировкой
+   не проходит валидацию.
+3. **Сборка** (`build`). Каркас + блоки + реестр чисел → `practice.ipynb`, студенческая версия, `numbers.json`,
+   `manifest.json`. Числа в тексте — только подстановкой `{{n.<ключ>}}` или из `allowed_constants`; иначе
+   `BuildError`. В манифесте: сид и его поиск, устойчивость на сидах, sha256 таблиц, ключа, реестра, ноутбуков
+   и исходников, окружение (python, numpy, pandas), стадия text (провайдер, модель, хеш промпта) или `null`.
+
+**Правило перегенерации.** После любого изменения `case.toml`, `domain.toml`, `skeleton.toml`, `llm/templates.toml`,
+`kit/enrich.py` или `kit/prompt.md` повторите `compose`: сборка сверяет хеши и останавливается с `BuildError`,
+если `blocks.json` устарел.
+
+**Воспроизводимость.** В одном окружении две сборки совпадают побайтно (ноутбук, данные, манифест). Между
+версиями numpy/raw-значения Монте-Карло шага V1 могут отличаться в последних знаках — гарантия относится
+к одному окружению (оно записано в манифесте).
 
 ## Что такое крупный шаг
 
@@ -106,5 +141,6 @@ python -m practice_kit validate --all [--strict] [--json]
 
 ## Статус
 
-ENV-34a: формат, валидатор и пилотный каркас `p2-checkout`. Эталоны и проверки — контракты (падают с
-`NotImplementedError`); генератор данных, обёртка LLM и сборка ноутбука — 34b.
+ENV-34a: формат, валидатор и пилотный каркас `p2-checkout`. ENV-34b: генератор данных, стадия text, сборщик
+и пилотный комплект `p2-checkout-ecom` (домен `ecom-marketplace`): эталоны и проверки каркаса реализованы,
+`--strict` даёт 0 предупреждений. Экспорт по манифесту (34e) не входит.

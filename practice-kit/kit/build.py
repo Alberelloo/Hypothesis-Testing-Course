@@ -1,0 +1,670 @@
+"""Сборщик практики из каркаса и кейса (ENV-34b; спека ENV-34, разделы B–D) — `python -m practice_kit build`.
+
+Стадии: данные (DGP: сид — поиск по requires и P1–P8) → код (каркас: инструменты, эталоны, проверки) → числа
+(реестр: условия плана, константы, выходы шагов) → текст (блоки стадии text подставляются плейсхолдерами) →
+сборка и исполнение ноутбука → валидация → комплект. Ядро — только исполнение; без сети и без вызова модели.
+
+Что детерминировано: сид, таблицы, числа реестра, тексты, байты ноутбука, student-версии и манифеста — две сборки
+в одном окружении от тех же исходников совпадают побайтно. Что описывает окружение, а не комплект: `env`
+(версии python / numpy / pandas) и `source.commit`.
+
+Валидация (любой провал — `BuildError`, комплект не записывается):
+  * каркас — валидатор 34a без ошибок и предупреждений, плейсхолдеры разрешаются в реестры;
+  * данные — requires каркаса и правдоподобие P1–P10 зелёные, сид-устойчивость не ниже объявленной;
+  * код — эталон каждого шага публикует ровно объявленные ключи NUMBERS, машинные проверки шага исполнены;
+  * текст — плейсхолдеров не осталось; числа markdown только из реестра или allowed_constants (ENV-135); нет
+    запрещённых оборотов, имён старых практик и сетевых обращений в ячейках (ENV-142);
+  * структура — `analyze_practice` и student-версия через `student_notebook` с детекторами C.1/C.2 (ENV-133).
+"""
+import argparse
+import ast
+import contextlib
+import hashlib
+import io
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+from . import dgp as DGP
+from . import enrich
+from . import schema as S
+from .validate import validate
+
+KIT = S.ROOT / "practice-kit"
+OUT_ROOT = KIT / "out"
+CASE_SCHEMA = "practice-case/2"
+DOMAIN_SCHEMA = "practice-domain/1"
+MANIFEST_SCHEMA = "practice-kit-manifest/1"
+CASE_KEYS = frozenset(("schema", "id", "version", "title", "domain", "skeleton", "seed", "brief", "context",
+                       "params", "data", "expect"))
+CONTEXT_KEYS = frozenset(("history", "change", "owner", "risk", "units", "if_primary_significant",
+                          "if_primary_missed", "if_harm_detected", "if_harm_missed", "if_ni_failed",
+                          "if_ni_proven", "next_step_hold", "next_step_rollout"))
+PARAM_KEYS = frozenset(("p_base", "effect_primary", "guard_base", "effect_guard", "share_b", "alpha", "power",
+                        "mde_abs", "ni_margin", "srm_threshold", "n_dup_rows", "n_both_groups", "mobile_share"))
+DATA_KEYS = frozenset(("users_per_day", "days", "start_date"))
+EXPECT_KEYS = frozenset(("primary_significant", "guard_harm_detected", "ni_proven"))
+DOMAIN_KEYS = frozenset(("schema", "id", "version", "title", "entities", "dgp", "mc", "p7", "seed", "fmt",
+                         "tables", "plausible"))
+TOL = 1e-12
+ID_RX = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+NUMBERS_ITEM_RX = re.compile(r'^\s{4}"([a-z_]+)",', re.M)
+BuildError = S.build_error()
+
+# Преамбула ноутбука: импорты, инструменты каркаса (файл kit/tools.py целиком) и реестр чисел.
+PREAMBLE_HEAD = """# Инструменты каркаса и реестр чисел. Числа шагов публикуются в реестр и уходят в numbers.json.
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+"""
+PREAMBLE_TAIL = '''
+
+
+# ---- реестр чисел: каждое число тетради публикуется шагом; текст для тетради считается из значения
+REGISTRY = {}
+_CELL = {"id": None}          # id текущей ячейки — ставит сборщик перед исполнением
+
+
+def publish(key, value, fmt="f4", kind="output"):
+    """Занести число шага в реестр и вернуть значение — чтобы присвоить его переменной шага."""
+    REGISTRY[key] = {"key": key, "value": value, "fmt": fmt, "kind": kind, "cell": _CELL["id"],
+                     "text": format_number(value, fmt)}
+    return value
+'''
+
+
+# ---------------------------------------------------------------- входы
+def _sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def _read(path):
+    return path.read_bytes()
+
+
+def _load_toml(path):
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+        raise BuildError(f"{path}: не читается как TOML: {exc}")
+
+
+def _check_keys(doc, allowed, where):
+    unknown = sorted(k for k in doc if k not in allowed)
+    if unknown:
+        raise BuildError(f"{where}: неизвестные поля {unknown}; допустимы только {sorted(allowed)}")
+    missing = sorted(allowed - doc.keys())
+    if missing:
+        raise BuildError(f"{where}: нет обязательных полей {missing}")
+
+
+def resolve_case(ref):
+    """id кейса, каталог кейса или путь к case.toml → путь к case.toml."""
+    for cand in (KIT / "cases" / str(ref) / "case.toml", KIT / "cases" / str(ref),
+                 Path(str(ref)), Path(str(ref)) / "case.toml"):
+        if cand.is_file() and cand.name == "case.toml":
+            return cand.resolve()
+    raise BuildError(f"кейс {ref!r} не найден: ожидается id, каталог или путь к case.toml в practice-kit/cases/")
+
+
+def load_inputs(case_path):
+    """Читает и проверяет кейс, домен и каркас. Возвращает пути и документы."""
+    case = _load_toml(case_path)
+    _check_keys(case, CASE_KEYS, case_path.name)
+    if case["schema"] != CASE_SCHEMA:
+        raise BuildError(f"{case_path}: schema = {case['schema']!r}: ожидается {CASE_SCHEMA!r}")
+    if not isinstance(case["id"], str) or not ID_RX.fullmatch(case["id"]) or case["id"] != case_path.parent.name:
+        raise BuildError(f"{case_path}: id = {case.get('id')!r} не совпадает с каталогом кейса")
+    _check_keys(case["context"], CONTEXT_KEYS, "case.context")
+    _check_keys(case["params"], PARAM_KEYS, "case.params")
+    _check_keys(case["data"], DATA_KEYS, "case.data")
+    _check_keys(case["expect"], EXPECT_KEYS, "case.expect")
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in case["params"].values()):
+        raise BuildError(f"{case_path}: params — числа")
+    if not all(isinstance(v, bool) for v in case["expect"].values()):
+        raise BuildError(f"{case_path}: expect — логические значения")
+    if not isinstance(case["seed"], int) or case["seed"] < 0:
+        raise BuildError(f"{case_path}: seed — целое неотрицательное")
+
+    domain_path = KIT / "domains" / str(case["domain"]) / "domain.toml"
+    if not domain_path.is_file():
+        raise BuildError(f"домен {case['domain']!r}: нет {domain_path}")
+    domain = _load_toml(domain_path)
+    _check_keys(domain, DOMAIN_KEYS, domain_path.name)
+    if domain["schema"] != DOMAIN_SCHEMA or domain["id"] != case["domain"]:
+        raise BuildError(f"{domain_path}: schema/id домена не совпадают с кейсом")
+    if domain["dgp"]["id"] != DGP.DGP_ID:
+        raise BuildError(f"{domain_path}: dgp.id = {domain['dgp']['id']!r}, а генератор {DGP.DGP_ID!r}")
+    skel_dir = KIT / "skeletons" / str(case["skeleton"])
+    skel = _load_toml(skel_dir / "skeleton.toml")
+    return {"case_path": case_path, "case": case, "domain_path": domain_path, "domain": domain,
+            "skel_dir": skel_dir, "skel": skel}
+
+
+def declared_numbers(skel_dir):
+    """Ключи NUMBERS всех шагов каркаса: {id шага: [ключи]} — из solution/<шаг>.py."""
+    out = {}
+    for path in sorted((skel_dir / "solution").glob("*.py")):
+        src = path.read_text(encoding="utf-8")
+        if "NUMBERS = (" not in src:
+            raise BuildError(f"{path}: эталон шага не объявляет NUMBERS")
+        block = src.split("NUMBERS = (", 1)[1].split("\n)", 1)[0]
+        keys = NUMBERS_ITEM_RX.findall(block)
+        if not keys or len(set(keys)) != len(keys):
+            raise BuildError(f"{path}: NUMBERS пуст или ключи повторяются")
+        out[path.stem] = keys
+    return out
+
+
+# ---------------------------------------------------------------- план и данные
+def make_plan(case, entities):
+    """`data/plan.json` — условия плана до данных: параметры, роли метрик, правило решения. Числа — из кейса."""
+    p, d = case["params"], case["data"]
+    return {
+        "metric_primary": entities["metric_primary"],
+        "metric_secondary": entities["metric_secondary"],
+        "metric_guard": entities["metric_guard"],
+        "primary_two_sided": True,
+        "secondary_family_size": 1,
+        "p_base": float(p["p_base"]),
+        "mde_abs": float(p["mde_abs"]),
+        "share_b": float(p["share_b"]),
+        "alpha": float(p["alpha"]),
+        "power": float(p["power"]),
+        "ni_margin": float(p["ni_margin"]),
+        "srm_threshold": float(p["srm_threshold"]),
+        "users_per_day": int(d["users_per_day"]),
+        "days": int(d["days"]),
+        "start_date": str(d["start_date"]),
+        "decision_rule": ("rollout, если по основной метрике двусторонний p-value ниже alpha и нижняя граница "
+                          "интервала уровня 1 − alpha выше нуля, а по контрольной метрике неухудшение доказано: "
+                          "верхняя граница одностороннего интервала не выше ni_margin; иначе hold"),
+        "srm_rule": "p-value критерия хи-квадрат против сплита плана ниже srm_threshold — эффекты не считаются",
+    }
+
+
+def _dump_json(obj):
+    return json.dumps(obj, ensure_ascii=False, indent=2) + "\n"
+
+
+def _write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(data, str):
+        data = data.encode("utf-8")
+    path.write_bytes(data)
+
+
+# ---------------------------------------------------------------- исполнение кода ячейки
+def _repr(value):
+    if value is None:
+        return None
+    if hasattr(value, "to_string") and callable(getattr(value, "to_string")):
+        return value.to_string()
+    return repr(value)
+
+
+def exec_cell(ns, source, cell_id):
+    """Исполняет код ячейки как ноутбук: последний оператор-выражение → результат. Возвращает outputs.
+
+    Печать и результат — выводы ячейки; stderr уходит выводом `stderr` (как в ноутбуке), исключение — наверх.
+    """
+    ns.setdefault("_CELL", {"id": None})["id"] = cell_id
+    tree = ast.parse(source)
+    last = None
+    if tree.body and isinstance(tree.body[-1], ast.Expr):
+        last = ast.Expression(tree.body.pop().value)
+    out, err = io.StringIO(), io.StringIO()
+    result = None
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        exec(compile(tree, f"<{cell_id}>", "exec"), ns)
+        if last is not None:
+            result = _repr(eval(compile(last, f"<{cell_id}>", "eval"), ns))
+    outputs = []
+    if err.getvalue():
+        outputs.append({"output_type": "stream", "name": "stderr", "text": err.getvalue()})
+    if out.getvalue():
+        outputs.append({"output_type": "stream", "name": "stdout", "text": out.getvalue()})
+    if result is not None:
+        outputs.append({"output_type": "execute_result", "execution_count": None, "data": {"text/plain": result},
+                        "metadata": {}})
+    return outputs
+
+
+def _strip_docstring(source):
+    """Исходник без модульной докстроки: контракт файла — разработчику, в ноутбуке он не нужен."""
+    tree = ast.parse(source)
+    if tree.body and isinstance(tree.body[0], ast.Expr) and isinstance(tree.body[0].value, ast.Constant) \
+            and isinstance(tree.body[0].value.value, str):
+        return "\n".join(source.split("\n")[tree.body[0].end_lineno:]).lstrip("\n")
+    return source
+
+
+def _split_opener(text):
+    """self-фаза: `(открыватель — заголовок и врезка `>`, задача — остальное)`."""
+    lines = text.split("\n")
+    i = 1
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    while i < len(lines) and lines[i].startswith(">"):
+        i += 1
+    return "\n".join(lines[:i]).strip(), "\n".join(lines[i:]).strip()
+
+
+def _tokens(text):
+    """Числовые токены `[(токен, значение, значащих цифр, строка)]` — токенизатор env/practice.py."""
+    env = S.env_practice()
+    out = []
+    for line_no, line in enumerate(text.split("\n"), 1):
+        clean = S.PLACEHOLDER_RX.sub(lambda m: " " * len(m.group(0)), line)
+        out.extend((tok, value, sig, line_no) for tok, value, _unit, sig in env._iter_numbers(env._normalize(clean)))
+    return out
+
+
+def _same(a, b):
+    try:
+        return math.isclose(float(a), float(b), rel_tol=0.0, abs_tol=TOL)
+    except (TypeError, ValueError):
+        return a == b
+
+
+# ---------------------------------------------------------------- сборка ячеек
+def assemble(ctx, blocks):
+    """Ячейки ноутбука по порядку блоков каркаса; markdown — с плейсхолдерами (подстановка после исполнения)."""
+    skel, skel_dir = ctx["skel"], ctx["skel_dir"]
+    cells = []
+
+    def md(source, practice):
+        cells.append({"cell_type": "markdown", "id": "", "metadata": {"practice": practice}, "source": source})
+
+    def code(source, practice, extra=None):
+        cell = {"cell_type": "code", "id": "", "metadata": {"practice": practice}, "execution_count": None,
+                "outputs": [], "source": source}
+        if extra:
+            cell["metadata"].update(extra)
+        cells.append(cell)
+
+    def read(ref):
+        return (skel_dir / ref).read_text(encoding="utf-8")
+
+    def rubric(block, practice):
+        text = read(block["step"]["rubric"])
+        md(f'<details>\n<summary>Рубрика шага</summary>\n\n{text.strip()}\n\n</details>', practice)
+
+    def step_files(block):
+        solution = _strip_docstring(read(block["step"]["solution"]))
+        check = _strip_docstring(read(block["step"]["check"]))
+        return solution, check
+
+    for block in skel["block"]:
+        if "kind" in block:
+            meta = {"id": block["id"], "title": block["title"], "minutes": block["minutes"], "kind": block["kind"]}
+            if "bank" in block:
+                meta["bank"] = block["bank"]
+            text = read(block["text"])
+            discussion = blocks.get(f"{block['id']}.discussion", "")
+            task_llm = blocks.get(f"{block['id']}.task", "")
+            if block["kind"] == "self":
+                head, task = _split_opener(text)
+                md(head, meta)
+                md(f"{task}\n\n{task_llm}".strip(), {"role": "task"})
+                solution, check = step_files(block)
+                code(solution, {"role": "task"}, {"tags": ["solution"]})
+                code(check, {"role": "task"}, {"tags": ["check"]})
+                rubric(block, {"role": "task"})
+                md(f"### Разбор эталона\n\n{discussion}", {"role": "task"})
+            elif block["kind"] == "checkpoint":
+                md(f"{text}\n\n{task_llm}".strip(), meta)
+                solution, check = step_files(block)
+                code(f"# @title Решение (нажмите, чтобы раскрыть)\n{solution}", {"role": "solution"},
+                     {"tags": ["solution"], "cellView": "form", "jupyter": {"source_hidden": True}})
+                code(check, {"role": "check"}, {"tags": ["check"]})
+                rubric(block, {"role": "discussion"})
+                md(f'<details>\n<summary>Разбор</summary>\n\n{discussion}\n\n</details>', {"role": "discussion"})
+            else:
+                md(text.strip(), meta)
+        else:
+            md(read(block["text"]).strip(), {"role": "task"})
+    # Преамбула — сразу после открывателя первой фазы: инструменты и реестр объявлены до любого шага.
+    tools = (KIT / ctx["domain"]["dgp"]["path"]).with_name("tools.py").read_text(encoding="utf-8")
+    cells.insert(1, {"cell_type": "code", "id": "", "execution_count": None, "outputs": [],
+                     "metadata": {"practice": {"role": "task"}, "tags": ["tool"]},
+                     "source": PREAMBLE_HEAD + tools.strip("\n") + PREAMBLE_TAIL})
+    for i, cell in enumerate(cells):
+        cell["id"] = f"cell-{i:03d}"
+    return cells
+
+
+# ---------------------------------------------------------------- реестр и текст
+def collect_registry(registry, plan, case, domain, allowed):
+    """numbers.json: выходы шагов (из REGISTRY), условия плана и константы. `{key: запись}`."""
+    fmts = domain["fmt"]
+    rows = {}
+    for key, num in registry.items():
+        rows[key] = dict(num)
+    for key, value in plan.items():
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or key in rows:
+            continue
+        if key not in fmts:
+            continue   # условие объявлено только для кода шагов — текстом тетради его называть нельзя
+        from .tools import format_number
+        rows[key] = {"key": key, "value": value, "text": format_number(value, fmts[key]), "cell": "data/plan.json",
+                     "kind": "condition", "fmt": fmts[key]}
+    for const in allowed:
+        rows[const] = {"key": const, "value": float(const), "text": const, "cell": None, "kind": "constant",
+                       "fmt": "str"}
+    return rows
+
+
+def render_values(rows, entities, case, blocks):
+    values = {f"entities.{k}": v for k, v in entities.items()}
+    values.update({f"case.{k}": v for k, v in case["context"].items()})
+    values["case.brief"] = blocks["I"]
+    values.update({f"n.{k}": r["text"] for k, r in rows.items()})
+    return values
+
+def render(text, values, where):
+    def sub(m):
+        name = m.group(1).strip()
+        if name not in values:
+            raise BuildError(f"{where}: плейсхолдер {{{{{name}}}}} не разрешается (entities / case / n)")
+        return values[name]
+    for _ in range(6):   # легенда кейса сама содержит имена домена: подставляем до полного разрешения
+        if "{{" not in text:
+            break
+        newer = S.PLACEHOLDER_RX.sub(sub, text)
+        if newer == text:
+            break
+        text = newer
+    return text
+
+
+def check_markdown(cells, rows, allowed):
+    """ENV-135 и текстовые детекторы: по всем markdown-ячейкам собранного ноутбука."""
+    known = set()
+    for row in rows.values():
+        known.update(float(v) for _tok, v, _sig, _line in _tokens(str(row["text"])) if isinstance(v, (int, float)))
+    known.update(float(c) for c in allowed)
+    for cell in cells:
+        if cell["cell_type"] != "markdown":
+            continue
+        text = cell["source"]
+        where = cell["id"]
+        if "{{" in text or "}}" in text:
+            raise BuildError(f"{where}: остался плейсхолдер", cell=cell["id"])
+        enrich.check_text(text, where)
+        for tok, value, sig, line in _tokens(text):
+            if sig >= 2 and not any(_same(value, k) for k in known):
+                raise BuildError(f"{where}: число {tok!r} (строка {line}) вне реестра чисел и allowed_constants "
+                                 f"(ENV-135)", cell=cell["id"])
+
+
+# ---------------------------------------------------------------- манифест и отчёт
+def _git(*args):
+    try:
+        return subprocess.run(["git", *args], cwd=S.ROOT, capture_output=True, text=True, timeout=20).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def _versions():
+    out = {"python": "%d.%d" % sys.version_info[:2], "numpy": None, "pandas": None}
+    try:
+        import numpy
+        import pandas
+        out["numpy"], out["pandas"] = numpy.__version__, pandas.__version__
+    except ImportError:
+        pass
+    req = S.ROOT / "env" / "requirements-kernel.txt"
+    out["requirements_sha256"] = _sha(_read(req)) if req.is_file() else None
+    return out
+
+
+def _md_table(headers, lines):
+    return "\n".join(["| " + " | ".join(headers) + " |", "|" + "---|" * len(headers), *lines])
+
+
+def report_markdown(mf, gen, stab, plan, checks):
+    tries = _md_table(["сид", "итог", "что не прошло"],
+                      [f"| {t['seed']} | {'принят' if t['ok'] else 'отклонён'} | {', '.join(t['failed']) or '—'} |"
+                       for t in mf["seed_search"]["tries"]])
+    plaus = _md_table(["id", "метрика", "значение", "коридор", "итог"],
+                      [f"| {r['id']} | {r['metric']} | {r['value']:.6g} | [{r['lo']:g}; {r['hi']:g}] | "
+                       f"{'ок' if r['ok'] else 'ПРОВАЛ'} |" for r in gen["plausibility"]])
+    scen = _md_table(["условие", "метрика", "значение", "коридор", "итог"],
+                     [f"| {r['id']} | {r['metric']} | {r['value']:.6g} | [{r['lo']:g}; {r['hi']:g}] | "
+                      f"{'ок' if r['ok'] else 'ПРОВАЛ'} |" for r in gen["requires"]])
+    step_checks = "\n".join(f"- **{step}**: " + ", ".join(f"`{name}` — ок" for name in names) for step, names in checks)
+    return f"""# Отчёт о сборке: {mf["case"]["id"]} (версия {mf["case"]["version"]})
+
+Комплект собран из каркаса `{mf["skeleton"]["id"]}` (версия {mf["skeleton"]["version"]}), кейса и домена
+`{mf["domain"]["id"]}`. Все числа ниже посчитаны сборкой; сид данных — `{mf["seed"]}`.
+
+## Сид: поиск и устойчивость
+
+{tries}
+
+Устойчивость (те же условия на {stab['total']} сидах подряд): принято {stab['accepted']} из {stab['total']},
+норматив — не ниже {stab['min_accept']:.0%}.
+
+## Условия сценария (requires каркаса)
+
+{scen}
+
+## Правдоподобие данных (P1–P10)
+
+{plaus}
+
+## Машинные проверки шагов
+
+{step_checks}
+
+## Стадия text
+
+{mf["text"]["provider"]}: блоки `cases/{mf["case"]["id"]}/llm/blocks.json`, хеши промпта и источников сверены.
+Модель: {"не вызывалась" if mf["llm"] is None else mf["llm"]["model"]}.
+
+## Ревью
+
+Ревьюёр: {mf["review"]["reviewer"]}. Числа тетради — в `numbers.md`; рубрики шагов — в `rubrics.md`.
+"""
+
+
+# ---------------------------------------------------------------- главная функция
+def build(case_ref, out=None, reviewer=""):
+    """Собирает комплект кейса. Возвращает сводку; любой провал валидации — `BuildError`."""
+    if not str(reviewer).strip():
+        raise BuildError("нужен --reviewer: комплект без ревью не экспортируется (спека ENV-34, предохранитель г)")
+    inp = load_inputs(resolve_case(case_ref))
+    case, domain, skel = inp["case"], inp["domain"], inp["skel"]
+    entities = domain["entities"]
+    missing = sorted(set(skel["needs"]) - set(entities))
+    if missing:
+        raise BuildError(f"домен {domain['id']!r}: нет имён needs каркаса: {missing}")
+    declared = declared_numbers(inp["skel_dir"])
+    # пространство `n` реестра: выходы шагов из NUMBERS + условия плана, для которых домен объявил формат
+    n_keys = {key for keys in declared.values() for key in keys} | set(domain["fmt"])
+    registry = {"entities": set(entities), "n": n_keys,
+                "case": {"brief", *case["context"]}}
+    rep = validate(inp["skel_dir"], registry=registry)
+    if rep.errors or rep.warnings:
+        detail = "; ".join(f"{i.path}: {i.reason}" for i in [*rep.errors, *rep.warnings])
+        raise BuildError(f"каркас {skel['id']!r} не проходит валидатор (--strict): {detail}")
+    allowed = [float(x) for x in skel["allowed_constants"]]
+    blocks, llm = enrich.load_blocks(inp, n_keys, allowed)
+
+    # ---- данные
+    requires = skel.get("requires", [])
+    seed, tries, state = DGP.search_seed(case, domain, requires)
+    if seed is None:
+        raise BuildError(f"сид не найден за {len(tries)} попыток от {case['seed']}: {tries[-1]['failed']}")
+    gen = DGP.generate(seed, case, domain, requires, state=state)
+    if gen["failed"]:
+        raise BuildError(f"сид {seed}: правдоподобие не сошлось: {gen['failed']}")
+    stab = DGP.stability(case, domain, requires, seed=seed)
+    if stab["accepted"] < math.ceil(stab["min_accept"] * stab["total"] - TOL):
+        raise BuildError(f"сид-устойчивость {stab['accepted']}/{stab['total']} ниже нормы {stab['min_accept']}")
+    plan = make_plan(case, entities)
+
+    # ---- код: ячейки и исполнение
+    ctx = {"skel": skel, "skel_dir": inp["skel_dir"], "domain": domain}
+    cells = assemble(ctx, blocks)
+    out_dir = Path(out).resolve() if out else OUT_ROOT / f"{case['id']}@{case['version']}"
+    work = out_dir / "data"
+    work.mkdir(parents=True, exist_ok=True)
+    for name, blob in gen["tables"].items():
+        _write(work / name, blob)
+    _write(work / "truth.json", _dump_json(gen["truth"]))
+    _write(work / "plan.json", _dump_json(plan))
+    cwd, ns, count, checks = os.getcwd(), {"__name__": "__main__"}, 0, {}
+    os.chdir(out_dir)   # относительные пути `data/…` в ячейках — как в каталоге комплекта
+    try:
+        for cell in cells:
+            if cell["cell_type"] != "code":
+                continue
+            count += 1
+            try:
+                cell["outputs"] = exec_cell(ns, cell["source"], cell["id"])
+            except BuildError:
+                raise
+            except Exception as exc:  # исполнение шага — часть валидации: падение = комплект не собран
+                raise BuildError(f"{cell['id']}: ячейка упала: {type(exc).__name__}: {exc}", cell=cell["id"])
+            cell["execution_count"] = count
+            for out_item in cell["outputs"]:
+                if out_item["output_type"] == "execute_result":
+                    out_item["execution_count"] = count
+    finally:
+        os.chdir(cwd)
+    published = {key: (num, num["cell"]) for key, num in ns["REGISTRY"].items()}
+    # эталон каждого шага публикует ровно объявленные ключи NUMBERS
+    by_cell = {}
+    for key, (_num, cell_id) in published.items():
+        by_cell.setdefault(cell_id, set()).add(key)
+    solution_cells = {c["source"]: c["id"] for c in cells if c["cell_type"] == "code"}
+    for step, keys in declared.items():
+        src = _strip_docstring((inp["skel_dir"] / "solution" / f"{step}.py").read_text(encoding="utf-8"))
+        cell_id = next((cid for source, cid in solution_cells.items() if source.endswith(src)), None)
+        got = by_cell.get(cell_id, set())
+        if got != set(keys):
+            raise BuildError(f"эталон {step}: в реестре {sorted(got)}, объявлено NUMBERS {sorted(keys)}")
+        checks[step] = list(skel_next_step(skel, step)["step"]["machine_checks"])
+    unknown = set(published) - {k for keys in declared.values() for k in keys}
+    if unknown:
+        raise BuildError(f"в реестре числа вне NUMBERS каркаса: {sorted(unknown)}")
+
+    # ---- числа и текст
+    rows = collect_registry(ns["REGISTRY"], plan, case, domain, skel["allowed_constants"])
+    values = render_values(rows, entities, case, blocks)
+    for cell in cells:
+        if cell["cell_type"] == "markdown":
+            cell["source"] = render(cell["source"], values, cell["id"])
+        else:
+            enrich.check_text(cell["source"], cell["id"], code=True)
+    check_markdown(cells, rows, allowed)
+    notebook = {"cells": cells, "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python",
+                                                            "name": "python3"},
+                                             "language_info": {"name": "python"}},
+                "nbformat": 4, "nbformat_minor": 5}
+    env = S.env_practice()
+    env.analyze_practice(notebook)
+    student, student_report = env.student_notebook(notebook, key_dir=work)
+
+    # ---- комплект
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+    data_dir = out_dir / "data"
+    data_dir.mkdir(parents=True)
+    _write(data_dir / "truth.json", _dump_json(gen["truth"]))
+    _write(data_dir / "plan.json", _dump_json(plan))
+    for name, blob in gen["tables"].items():
+        _write(data_dir / name, blob)
+    nb_bytes = (_dump_json(notebook)).encode("utf-8")
+    _write(out_dir / "practice.ipynb", nb_bytes)
+    student_dir = out_dir / "student"
+    _write(student_dir / "practice.ipynb", _dump_json(student))
+    env._copy_handout_data_src(data_dir, student_dir / "data")
+    number_list = list(rows.values())
+    _write(out_dir / "numbers.json", _dump_json(number_list))
+    _write(out_dir / "numbers.md", "# Реестр чисел\n\n" + _md_table(
+        ["ключ", "текст", "значение", "вид", "формат", "ячейка"],
+        [f"| `{r['key']}` | {r['text']} | {r['value']!r} | {r['kind']} | {r['fmt']} | {r['cell'] or '—'} |"
+         for r in number_list]) + "\n")
+    step_of = {b["id"]: b for b in skel["block"] if "kind" in b and "step" in b}
+    _write(out_dir / "rubrics.md", "\n\n".join(
+        f"## {b['title']}\n\n{(inp['skel_dir'] / b['step']['rubric']).read_text(encoding='utf-8').strip()}"
+        for b in step_of.values()) + "\n")
+    src_hashes = {p.relative_to(S.ROOT).as_posix(): _sha(_read(p)) for p in sorted(inp["skel_dir"].rglob("*")) if p.is_file()}
+    for p in (inp["case_path"], inp["domain_path"], *sorted((inp["case_path"].parent / "llm").glob("*"))):
+        if p.is_file():
+            src_hashes[p.relative_to(S.ROOT).as_posix()] = _sha(_read(p))
+    manifest = {
+        "schema": MANIFEST_SCHEMA,
+        "case": {"id": case["id"], "version": case["version"], "sha256": _sha(_read(inp["case_path"]))},
+        "domain": {"id": domain["id"], "sha256": _sha(_read(inp["domain_path"]))},
+        "skeleton": {"id": skel["id"], "version": skel["version"],
+                     "sha256": _sha(_read(inp["skel_dir"] / "skeleton.toml"))},
+        "dgp": {"id": DGP.DGP_ID, "sha256": _sha(_read(KIT / domain["dgp"]["path"]))},
+        "seed": seed,
+        "seed_search": {"from": case["seed"], "max_tries": int(domain["seed"]["max_tries"]), "tries": tries},
+        "seed_stability": stab,
+        "tables": [{"name": name, "sha256": _sha(blob), "rows": blob.count(b"\n") - 1}
+                   for name, blob in gen["tables"].items()],
+        "truth_sha256": _sha(_dump_json(gen["truth"]).encode("utf-8")),
+        "numbers_sha256": _sha(_dump_json(number_list).encode("utf-8")),
+        "notebook_sha256": _sha(nb_bytes),
+        "student_sha256": _sha(_dump_json(student).encode("utf-8")),
+        "sources": src_hashes,
+        "env": _versions(),
+        "source": {"commit": _git("rev-parse", "HEAD") or None,
+                   "dirty": bool(_git("status", "--porcelain", "--", "practice-kit"))},
+        "scenario": gen["requires"],
+        # P9 (устойчивость на сидах) считается по отдельным прогонам — его строка в том же списке, что P1–P8 и P10
+        "plausibility": gen["plausibility"] + [{
+            "id": "P9", "metric": "seed_stability_share", "value": stab["accepted"] / stab["total"],
+            "lo": stab["min_accept"], "hi": 1.0, "ok": stab["accepted"] / stab["total"] >= stab["min_accept"]}],
+        "text": {"provider": blocks_provider(llm), "blocks_sha256": llm["blocks_sha256"]},
+        "llm": llm["manifest"],
+        "review": {"reviewer": reviewer},
+    }
+    _write(out_dir / "manifest.json", _dump_json(manifest))
+    _write(out_dir / "report.md", report_markdown(manifest, gen, stab, plan, checks))
+    return {"out": out_dir, "seed": seed, "cells": len(cells), "numbers": len(number_list), "manifest": manifest}
+
+
+def skel_next_step(skel, step):
+    return next(b for b in skel["block"] if b.get("id") == step)
+
+
+def blocks_provider(llm):
+    return llm["provider"]
+
+
+def cli(argv=None):
+    parser = argparse.ArgumentParser(prog="practice_kit build", description="Собрать практику из каркаса и кейса.")
+    parser.add_argument("case", nargs="?", help="id, каталог кейса или путь к case.toml")
+    parser.add_argument("--case", dest="case_opt", help="то же, что позиционный аргумент")
+    parser.add_argument("--out", help="каталог комплекта (по умолчанию practice-kit/out/<кейс>@<версия>/)")
+    parser.add_argument("--reviewer", default="", help="кто ревьюировал комплект (без ревьюера сборка не экспортируется)")
+    args = parser.parse_args(argv)
+    ref = args.case_opt or args.case
+    if not ref:
+        parser.error("укажите кейс")
+    try:
+        summary = build(ref, out=args.out, reviewer=args.reviewer)
+    except BuildError as exc:
+        print(f"ОШИБКА СБОРКИ: {exc}", file=sys.stderr)
+        return 1
+    print(f"OK {summary['out']} — ячеек {summary['cells']}, чисел {summary['numbers']}, сид {summary['seed']}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(cli())

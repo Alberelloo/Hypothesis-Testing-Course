@@ -639,6 +639,11 @@ ALLOWED_RX = [
     r"^practice_kit/",
     r"^tests/test_ENV34a\.py$",
     r"^reports/.*ENV-34a.*\.md$",
+    # ENV-34b (DGP, сборщик комплекта из каркаса и кейса, LLM-стадия text): кейс, домен и код kit-а покрыты
+    # строками `^practice-kit/` и `^practice_kit/` выше; сборка лежит в practice-kit/out/ и в git не попадает
+    # (practice-kit/.gitignore); добавлены тест и отчёт кодера.
+    r"^tests/test_ENV34b\.py$",
+    r"^reports/.*ENV-34b.*\.md$",
     # ENV-41 (боковое оглавление главной шире и целиком в кадре без внутренней прокрутки): тест и отчёты;
     # env/ покрыт строкой `^env/` выше.
     r"^tests/test_ENV41\.py$",

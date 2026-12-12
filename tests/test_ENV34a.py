@@ -58,11 +58,20 @@ def _append(rel, extra):
 # ---------------------------------------------------------------- ENV-127: схема
 
 def test_env127_skeleton_schema():
-    """Пилот проходит валидатор: схему, файлы, порядок фаз и минуты."""
+    """Пилот проходит валидатор: схему, файлы, порядок фаз и минуты; каждый контракт шага реализован."""
     report = V.validate(PILOT)
     assert report.errors == [], _reasons(report)
-    assert report.ok and len(report.warnings) == 5      # пять эталонов — контракты без реализации (34a)
+    # ENV-34b: раньше здесь было «ровно 5 предупреждений — эталоны-контракты без реализации» (переходное
+    # состояние 34a). Реализация написана, ожидание усилено: предупреждений 0, и у каждого шага эталон
+    # и проверка — не пустые и без заглушек (было: 5 предупреждений допускали отсутствие реализации).
+    assert report.ok and len(report.warnings) == 0, [i.reason for i in report.warnings]
     assert [b for b in _steps(PILOT)] == ["D1", "V1", "K1", "K2", "K3"]
+    for step in _steps(PILOT):
+        for kind in ("solution", "check"):
+            path = PILOT / kind / f"{step}.py"
+            source = path.read_text(encoding="utf-8")
+            body = source.split('"""', 2)[2].strip()            # код после docstring-контракта
+            assert body and "NotImplementedError" not in source and not re.search(r"^\s*pass\s*$", source, re.M), path
 
 
 def _steps(root):
@@ -168,8 +177,17 @@ def test_env127_cli_exit_codes(tmp_path):
     broken = _broken(tmp_path, _drop(r'^visualize = ".*"\n'))
     proc = run("practice_kit.validate", broken.as_posix())
     assert proc.returncode == 1 and "visualize" in proc.stdout
+    # ENV-34b: раньше ожидали «--strict на пилоте — rc 1 из-за предупреждений о контрактах без реализации»
+    # (переходное состояние 34a). Реализация написана, ожидание усилено: --strict на полном каркасе — rc 0;
+    # rc 1 под --strict сохранён и проверен на двух сломанных копиях — с ошибкой и только с предупреждением.
     strict = run("practice_kit", "validate", PILOT.as_posix(), "--strict")
-    assert strict.returncode == 1 and "ПРЕДУПРЕЖД." in strict.stdout
+    assert strict.returncode == 0 and "предупреждений — 0" in strict.stdout, strict.stdout
+    broken_strict = run("practice_kit", "validate", broken.as_posix(), "--strict")
+    assert broken_strict.returncode == 1 and "visualize" in broken_strict.stdout
+    warn_only = _broken(tmp_path / "warn", _sub("minutes = 25", "minutes = 35"))  # self-фаза вне бюджета 20–30 мин
+    assert run("practice_kit.validate", warn_only.as_posix()).returncode == 0
+    warned = run("practice_kit", "validate", warn_only.as_posix(), "--strict")
+    assert warned.returncode == 1 and "ПРЕДУПРЕЖД." in warned.stdout
     assert run("practice_kit").returncode == 2
 
 
@@ -310,10 +328,21 @@ def test_env129_negative_rubric(mutate, expected, tmp_path):
 
 def test_env129_negative_no_numbers_key_declared(tmp_path):
     """Ключ {{n.*}} без объявления в NUMBERS эталона не разрешается; объявление — кортеж строк."""
-    report = V.validate(_broken(tmp_path, lambda r, t: (
-        (r / "solution" / "K1.py").write_text(
-            (r / "solution" / "K1.py").read_text(encoding="utf-8").replace('"srm_pvalue"', '"renamed_key"'),
-            encoding="utf-8"))))
+    # ENV-34b: мутация дописывает в копию text/K1.md ссылку на {{n.srm_pvalue}} и только затем переименовывает
+    # ключ — иначе проверка тривиальна. После 34b числа-результаты живут в блоках стадии text, и в text/*.md
+    # каркаса ссылок на {{n.*}} нет (в S.md число-эталон оставался бы в студенческой версии — утечка по C.1).
+    # Инвариант валидатора тот же; добавлен контроль: та же дописанная ссылка при объявленном ключе проходит.
+    link = "\nЭталон: p-value SRM — {{n.srm_pvalue}}.\n"
+
+    def mutate(root, text):
+        task = root / "text" / "K1.md"
+        task.write_text(task.read_text(encoding="utf-8") + link, encoding="utf-8")
+        solution = root / "solution" / "K1.py"
+        solution.write_text(solution.read_text(encoding="utf-8").replace('"srm_pvalue"', '"renamed_key"'),
+                            encoding="utf-8")
+
+    assert V.validate(_broken(tmp_path / "control", _append("text/K1.md", link))).errors == []   # контроль: ключ объявлен
+    report = V.validate(_broken(tmp_path / "broken", mutate))
     assert any("{{n.srm_pvalue}} не разрешается из реестра" in r for r in _reasons(report)), _reasons(report)
 
 
@@ -324,7 +353,15 @@ def test_env140_no_notebooks_in_kit():
     tracked = subprocess.run(["git", "ls-files", "practice-kit"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
     assert tracked.returncode == 0, tracked.stderr
     assert not [p for p in tracked.stdout.split() if p.lower().endswith(".ipynb")]
-    assert not [p.as_posix() for p in KIT.rglob("*.ipynb")]
+    # ENV-34b: раньше искали .ipynb по всему practice-kit/ на диске (переходное состояние: до сборщика
+    # единственное место ноутбуков — исходники). Сборщик 34b кладёт собранные ноутбуки в practice-kit/out/
+    # (игнорируется git), поэтому на диске ищем во всех источниках, кроме out/, и добавили проверку,
+    # что out/ действительно исключён из git: это сильнее прежнего (раньше сам факт исключения не проверялся).
+    on_disk = [p.as_posix() for p in KIT.rglob("*.ipynb") if p.relative_to(KIT).parts[0] != "out"]
+    assert not on_disk, on_disk
+    assert (KIT / ".gitignore").read_text(encoding="utf-8").split() == ["out/"]
+    ignored = subprocess.run(["git", "check-ignore", "-q", "practice-kit/out/x.ipynb"], cwd=ROOT)
+    assert ignored.returncode == 0, "practice-kit/out/ должен игнорироваться git"
     for path in S.skeleton_paths():
         assert V.validate(path).ok                                        # каркасы валидны и без мутаций
 
