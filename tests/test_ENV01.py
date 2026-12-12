@@ -671,6 +671,10 @@ ALLOWED_RX = [
     # строками выше, tests/test_ENV01.py — строкой в начале списка.
     r"^reports/coder-ENV-43\.md$",
     r"^reports/coder-ENV-43-layer\.md$",
+    # ENV-44 (выделение текста — палитрой темы, в тёмной теме не белым): тест и отчёт кодера; env/ (app.css)
+    # и tests/test_ENV01.py (этот список) покрыты строками в начале списка.
+    r"^tests/test_ENV44\.py$",
+    r"^reports/coder-ENV-44\.md$",
 ]
 
 

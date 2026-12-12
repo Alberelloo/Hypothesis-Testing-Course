@@ -35,6 +35,11 @@
   --accent-2-soft: #fcefdc;
   --hero-1: #e4edfb;
   --hero-2: #fdefe2;
+  /* ENV-44: выделение текста (::selection) — отдельные переменные, --accent не переопределяется.
+     Фон — акцент темы 30% + фон 70% (#c4d4f2): светлая подложка, на которой читаемы и текст, и цветные
+     токены кода, и ссылки; текст — обычный цвет темы. Контрасты — в reports/coder-ENV-44.md. */
+  --selection: #c4d4f2;
+  --selection-text: var(--text);
   color-scheme: light;
 }
 
@@ -67,6 +72,10 @@
   --accent-2-soft: #3b2d1a;
   --hero-1: #18263e;
   --hero-2: #2e2318;
+  /* ENV-44: выделение текста — приглушённый акцент: акцент темы 40% + фон 60% (#374a6e), текст — обычный
+     цвет темы. Системное выделение в тёмной схеме красит текст белым на насыщенном синем. */
+  --selection: #374a6e;
+  --selection-text: var(--text);
   color-scheme: dark;
 }
 
@@ -100,6 +109,8 @@
     --accent-2-soft: #3b2d1a;
     --hero-1: #18263e;
     --hero-2: #2e2318;
+    --selection: #374a6e;  /* ENV-44: те же значения, что в тёмной теме */
+    --selection-text: var(--text);
     color-scheme: dark;
   }
 }
@@ -118,6 +129,12 @@ html, body {
 
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
+
+/* ENV-44: выделение текста — палитрой темы, а не системным. Фон и цвет текста задают отдельные переменные
+   палитры (--selection, --selection-text); прямых значений цвета здесь нет. Префиксное правило — отдельное:
+   в общем селекторном списке браузер, не знающий ::-moz-selection, отбросил бы оба правила. */
+::selection { background-color: var(--selection); color: var(--selection-text); }
+::-moz-selection { background-color: var(--selection); color: var(--selection-text); }
 
 h1, h2, h3, h4, h5, h6 {
   font-weight: 700;
