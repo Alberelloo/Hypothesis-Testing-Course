@@ -624,6 +624,12 @@ ALLOWED_RX = [
     # ноутбук л01, env/ и figures/l01/manifest.json (notebook_sha256/cache_key) покрыты строками выше,
     # tests/test_ENV06.py (правило уровней ENV-18) — строкой в начале списка.
     r"^tests/test_ENV40\.py$",
+    r"^tests/test_B05\.py$",
+    r"^tests/test_V5\.py$",
+    r"^tests/test_B07c\.py$",
+    r"^tests/test_ENV17\.py$",
+    r"^tests/test_ENV34a\.py$",
+    r"^tests/test_ENV41\.py$",
     r"^reports/.*ENV-40.*\.md$",
     r"^reports/toc-audit\.md$",
     r"^reports/course-walkthrough-verify\.md$",
