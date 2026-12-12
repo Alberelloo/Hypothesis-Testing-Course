@@ -1,7 +1,7 @@
 {
  "slug": "l04",
  "lesson": "04. Множественное тестирование гипотез",
- "notebook_sha256": "dd4577014697a1e6d31178c1dee90706a0b11c640b48dd2f2b83826e0c90d42e",
+ "notebook_sha256": "831fc29f9aed8e6a677450b4460b04666bd5a57164e2fbbe1e360f00071853fa",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "66ba0c8fc63038f6cfac86da242ca5c7fcea3460cb018dd59ff21f9c525d2cf4",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -299,8 +299,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.5272988569922745,
-   "t_frames": 4.692636186999152,
+   "t_first": 1.7074261090019718,
+   "t_frames": 10.672474436985794,
    "params": [
     {
      "name": "alpha",
@@ -561,8 +561,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.3942043990100501,
-   "t_frames": 3.7332572970044566,
+   "t_first": 1.4829491960117593,
+   "t_frames": 6.530329253000673,
    "params": [
     {
      "name": "m",
@@ -830,8 +830,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.5775112229894148,
-   "t_frames": 3.84334419699735,
+   "t_first": 1.8209631100180559,
+   "t_frames": 18.566683683980955,
    "params": [
     {
      "name": "N",
@@ -861,5 +861,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "f0d1ef6e6cf5006ee2d86876ff77beac022a971af5d038c3b34dbe430ade4ecd"
+ "cache_key": "38c2f2cdcdefbfd0fdc76eb426096e001cd1a1b63b4d7dc1cfa7c4f3773503ad"
 }
