@@ -23,19 +23,21 @@
   детектор красный, если решение снова видно (режим практики выключен либо решение раскрыто и
       построено по умолчанию).
 
-Нумерация инвариантов (решение бэклога «ENV-08 · Решения по ревизии 2 спеки»)
+Нумерация инвариантов — ревизия 3 спеки (решение формана, «ENV-08 · Решения по ревизии 2 спеки»)
   ENV-113  блок самостоятельной работы определяется фазой-точкой (kind: checkpoint), а не ролью task;
            режим практики включается только по lesson.practice манифеста (metadata.practice ноутбука);
-  ENV-114  решение скрыто целиком: код, выводы (включая изображения и HTML-вывод), markdown; заголовки
-           решения вне оглавления; детекторы — отрицательный контроль этого инварианта;
+           phase и prole ячеек данных бандла равны cell_phase и cell_prole analyze_practice;
+  ENV-114  решение скрыто целиком: код, выводы (включая изображения и HTML-вывод), markdown;
   ENV-115  тело решения строится при раскрытии, до этого пустое;
-  ENV-116  один контрол на группу с предупреждающей подписью; лекция и неразмеченная практика читаются
-           прежним режимом;
-  ENV-117  0 обращений к ядру на странице практики.
-  В спеке ревизии 2 тот же диапазон 113…117 назван иначе (113 структурный … 117 детектор); сверка —
-  ревизия 3 спеки, которая отдаёт дополнительные проверки (оглавление, регрессия лекций, детектор
-  сокрытия) под ENV-124…126. До неё имена детекторов несут ID инварианта, на нарушении которого они
-  краснеют (ENV-114/ENV-115), — без выдуманных номеров.
+  ENV-116  один контрол на группу с предупреждающей подписью;
+  ENV-117  0 обращений к ядру на странице практики;
+  ENV-124  заголовки решения не попадают в оглавление;
+  ENV-125  лекция и неразмеченная практика читаются прежним режимом;
+  ENV-126  детектор сокрытия и подсветки: practice_problems / lecture_problems — чистые функции над
+           снимком страницы — красный, если решение снова видно или раскрыто по умолчанию, у блока
+           работы нет метки, у контрола нет подписи, на лекции есть метки практики.
+  Имя теста перечисляет инварианты, чьи проверки есть внутри него; тесты детектора названы по ENV-126,
+  а красный на мутации — отрицательный контроль того инварианта, который эта мутация ломает.
 
 Исполняемая часть — headless-браузер по CDP (хелперы tests/test_ENV26.py, stdlib); без браузера — skip.
 """
@@ -401,16 +403,21 @@ def test_env113_practice_mode_follows_metadata_practice(built_site):
         _, data, exp, _ = pages[lesson["slug"]]
         analysis = practice.analyze_practice(nb)
         assert exp["hidden"] == analysis["removed"], "скрытое в чтении расходится с вырезанным из student-версии"
+        # ENV-113 (данные): фаза и роль каждой ячейки бандла — из analyze_practice (у открывателей роли нет).
         assert [c.get("phase") for c in data["cells"]] == analysis["cell_phase"]
+        assert [c.get("prole") for c in data["cells"]] == analysis["cell_prole"], \
+            "prole ячеек данных бандла расходится с cell_prole analyze_practice"
         assert [p["id"] for p in lesson["practice"]["plan"] if p["kind"] == "checkpoint"] == exp["checkpoints"]
         assert set(exp["hidden"]) <= {i for i, c in enumerate(data["cells"]) if c.get("phase") in exp["checkpoints"]}
         assert exp["solutions"] and exp["self"], "нет ни решений, ни самостоятельной работы"
 
 
-def test_env113_env115_env116_sources_gate_practice_mode_in_render(built_site):
-    """Структура: чтение включает режим практики по lesson.practice; рендер делит практику на скрытое
-    решение и подсвеченную работу и строит содержимое решения при раскрытии; бандл несёт те же файлы;
-    стили — из палитры темы."""
+def test_env113_env114_env115_env116_env124_sources_gate_practice_mode_in_render(built_site):
+    """Структура (исходники): чтение включает режим практики по lesson.practice, точки — фазы плана,
+    блок работы — не-решение фазы-точки (ENV-113); скрыто — ячейки solution/check/discussion или с тегом
+    solution (ENV-114); тело решения строится при раскрытии (ENV-115); один контрол с подписью (ENV-116);
+    buildToc пропускает ячейки решения — заголовков решения нет в оглавлении (ENV-124); бандл несёт те же
+    файлы; стили — из палитры темы."""
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
     env_dir = built_site.out / "env"
     rjs = (ENV / "js" / "read.js").read_text(encoding="utf-8")
@@ -458,9 +465,11 @@ def test_env113_env115_env116_sources_gate_practice_mode_in_render(built_site):
     assert ".practice-solution[open] .solution-note { display: none; }" in css
 
 
-def test_env114_env115_detector_is_red_without_browser():
-    """Детектор красный на снимке прежнего чтения практики (решения на виду, меток нет) и на регрессии
-    «решение построено и раскрыто по умолчанию»; на верном снимке — зелёный."""
+def test_env126_detector_is_red_without_browser():
+    """ENV-126: детектор красный на снимке прежнего чтения практики (решения на виду, меток нет —
+    отрицательный контроль ENV-113 и ENV-114) и на регрессии «решение построено и раскрыто по
+    умолчанию» (ENV-115); блок работы без метки или с иной меткой — ENV-113, контрол без подписи —
+    ENV-116; метки практики на лекции — красный у lecture_problems (ENV-125). На верных снимках — зелёный."""
     exp = {"checkpoints": ["K1"], "hidden": [2, 3], "solutions": [[2, 3]], "self": [[0, 1]], "visibleCode": 1, "keepMarkers": []}
     text = "условие задачи\n# ВАШ КОД"
 
@@ -501,10 +510,12 @@ def test_env114_env115_detector_is_red_without_browser():
 
 # ---------------------------------------------------------------- исполняемая часть (headless-браузер)
 
-def test_env113_env114_env115_env116_env117_headless_practice_hides_solutions_and_marks_self_work(browser, built_site):
-    """read.html#p5: до раскрытия в странице нет ни кода, ни картинок, ни текста решений, у блоков
-    самостоятельной работы метка «Решите сами»; «Показать решение» открывает сохранённые данные и
-    переживает смену темы; запросов к ядру нет; лекция и неразмеченная практика — как раньше."""
+def test_env113_env114_env115_env116_env117_env124_env125_headless_practice_hides_solutions_and_marks_self_work(browser, built_site):
+    """read.html#p5 (DOM): до раскрытия в странице нет ни кода, ни картинок, ни текста решений (ENV-114),
+    у блоков самостоятельной работы метка «Решите сами» (ENV-113); «Показать решение» открывает
+    сохранённые данные и переживает смену темы (ENV-115), один контрол с подписью (ENV-116); в
+    оглавлении нет заголовков решения (ENV-124); запросов к ядру нет (ENV-117); лекция и неразмеченная
+    практика — как раньше (ENV-125)."""
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
     env_dir = built_site.out / "env"
     pages, manifest = _practice_pages(built_site)
@@ -588,9 +599,10 @@ def test_env113_env114_env115_env116_env117_headless_practice_hides_solutions_an
     assert browser.exceptions() == []
 
 
-def test_env114_headless_detector_is_red_on_regressed_stand(browser, built_site, tmp_path):
-    """Детектор красный на регрессии в самом стенде: режим практики выключен (решения видны как в лекции;
-    так П5 читалась до задачи) и решение построено и раскрыто по умолчанию."""
+def test_env126_headless_detector_is_red_on_regressed_stand(browser, built_site, tmp_path):
+    """ENV-126: детектор красный на регрессии в самом стенде: режим практики выключен (решения видны
+    как в лекции; так П5 читалась до задачи — отрицательный контроль ENV-113 и ENV-114) и решение
+    построено и раскрыто по умолчанию (ENV-115)."""
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
     env_dir = built_site.out / "env"
     pages, _ = _practice_pages(built_site)
