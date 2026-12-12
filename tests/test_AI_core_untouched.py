@@ -196,13 +196,18 @@ def _code_source_errors(b: dict, h: dict, first_code: bool, seed_calls: bool) ->
     return errs
 
 
-def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = True) -> list[str]:
+def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = True, levels: bool = True,
+                     shared: bool = True) -> list[str]:
     """Ноутбук занятия отличается от базы только разрешённым перевыполнением (ADR 0036 D5/D8, specs/ENV-09 «Границы»):
     состав, порядок, id и тип ячеек, `metadata` (ячейки и ноутбука), `execution_count` и прочие ключи равны базе;
     code-ячейка — только `outputs` и то, что разрешает `_code_source_errors`; markdown-ячейка — только числа
     в source. ENV-25: в markdown-ячейках записи INDENT_EDITS (слой отступов ENV-15) — ещё и отступы строк
     (indent=False — допуск снят: материал детектора «запись живая»). ENV-29d: markdown-ячейка записи ENV_TEXT_EDITS
-    (слой текстовых правок) отличается от базы по `_text_cell_errors` — только source и без новых чисел."""
+    (слой текстовых правок) отличается от базы по `_text_cell_errors` — только source и без новых чисел.
+    ENV-40: markdown-ячейка записи HEADING_EDITS (слой уровней заголовков) отличается от базы ровно уровнем одного
+    заголовка (`_releveled`; levels=False — допуск снят). ENV-42a: ячейки записи SHARED_EDITS (соседняя задача в том же
+    ноутбуке) не проверяются по source — их правки на совести своей записи (`_shared_layer_errors`); shared=False —
+    допуск снят. Прочие ключи, id и тип записанных ячеек равны базе, outputs могут меняться только у code-ячейки."""
     b_nb, h_nb = _base_nb(base, rel), _head_nb(head, rel)
     tag = f"{key}: {Path(rel).name}"
     errs = [f"{tag}: ключ ноутбука {k!r} изменён" for k in sorted(set(b_nb) | set(h_nb))
@@ -212,6 +217,7 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
         errs.append(f"{tag}: число ячеек изменено: {len(b_cells)} -> {len(h_cells)}")
     seed_calls = key not in ADR_CORE
     seen_code = False
+    shared_cells = _shared_cells(key) if shared else frozenset()
     for i, (b, h) in enumerate(zip(b_cells, h_cells)):
         cid = _cell_id(b)
         label = f"{tag}: ячейка {i}" + (f" ({cid})" if cid else "")
@@ -222,6 +228,12 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
                  if k not in ("outputs", "source", "id") and b.get(k) != h.get(k)]
         if _cell_id(b) != _cell_id(h):
             errs.append(f"{label}: id изменён")
+        if i in shared_cells:
+            if b.get("cell_type") != h.get("cell_type"):
+                errs.append(f"{label}: тип изменён")
+            if b.get("cell_type") != "code" and b.get("outputs") != h.get("outputs"):
+                errs.append(f"{label}: outputs изменён")
+            continue   # ENV-42a: source записанных ячеек проверяет защита записи, а не правило ENV-09
         if b.get("cell_type") != h.get("cell_type"):
             continue
         if b["cell_type"] == "code":
@@ -230,19 +242,23 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
         elif b["cell_type"] == "markdown":
             if b.get("source") != h.get("source"):
                 strip = _no_indent if indent and (key, cid) in INDENT_EDITS else _src
-                if NUM.sub("#", strip(b)) != NUM.sub("#", strip(h)):
+                releveled = levels and (key, cid) in HEADING_EDITS and _releveled(b, h)
+                if not releveled and NUM.sub("#", strip(b)) != NUM.sub("#", strip(h)):
                     errs.append(f"{label}: source изменён вне чисел")
         elif b.get("source") != h.get("source"):
             errs.append(f"{label}: source изменён")
     return errs
 
 
-def core_files_errors(base: str, head: Path, keys=CORE_KEYS, indent: bool = True) -> list[str]:
+def core_files_errors(base: str, head: Path, keys=CORE_KEYS, indent: bool = True, levels: bool = True,
+                      shared: bool = True) -> list[str]:
     """Критерий 1 (редакция ENV-09e, ADR 0036 D8): в папках занятий `keys` нет удалённых и новых файлов; всё, кроме
     ноутбуков занятия, побайтно равно базе; ноутбук отличается от базы только разрешённым перевыполнением
     (`_notebook_errors`): outputs, строка SEED в первой code-ячейке, числа markdown (вне ядра ADR — ещё явный сид
     вызова библиотеки). ENV-25: indent — допуск отступов строк в markdown-ячейках записи INDENT_EDITS (слой ENV-15).
-    ENV-29d: markdown-ячейки записи ENV_TEXT_EDITS — только source и без новых чисел (`_text_cell_errors`)."""
+    ENV-29d: markdown-ячейки записи ENV_TEXT_EDITS — только source и без новых чисел (`_text_cell_errors`).
+    ENV-40: levels — допуск уровня заголовка в записи HEADING_EDITS. ENV-42a: shared — допуск правок source
+    в записанных ячейках SHARED_EDITS. levels=False / shared=False — допуск снят (детекторы живости записи)."""
     errors = []
     files = worktree_files(head)
     for key in keys:
@@ -254,7 +270,7 @@ def core_files_errors(base: str, head: Path, keys=CORE_KEYS, indent: bool = True
             if path not in head_files:
                 errors.append(f"{key}: файл удалён: {path}")
             elif path in notebooks:
-                errors += _notebook_errors(base, head, key, path, indent)
+                errors += _notebook_errors(base, head, key, path, indent, levels, shared)
             elif _blob_oid(_head_bytes(head, path)) != oid:
                 errors.append(f"{key}: файл изменён: {path}")
         for path in head_files:
@@ -441,6 +457,176 @@ def _indent_layer_errors(base: str, key: str, rel: str, late_nb: dict | None = N
                 errors.append(f"{key}: {task}: ячейка {cid}: слой меняет больше, чем отступы строк "
                               f"записанной markdown-ячейки")
         errors += [f"{key}: {task}: запись {cid} мертва: коммит задачи ячейку не меняет" for cid in sorted(ids - touched)]
+    return errors
+
+
+# ENV-40: слой уровней заголовков. Правило ENV-09 разрешает в markdown только числа, а ENV-40 (оглавление чтения
+# строится по структуре заголовков) меняет в записанной markdown-ячейке ровно одну строку — ATX-заголовок, и только
+# числом решёток: текст заголовка тот же. Запись (занятие, id ячейки) -> задача. Ядро ADR не редактируется
+# (CLAUDE.md §3.7): регистрация в 03/07/12/15/П1/П2 запрещена. Защита записи — _heading_layer_errors
+# (test_env40_heading_layer_guards), детекторы — test_env40_heading_predicate_unit, test_neg_env40_heading_detectors.
+HEADING_EDITS = {("01", "iu3BvJosDBxp"): "ENV-40"}   # ячейка 62 — «Бутстреп в бутстрепе»: #### -> ###, как у соседних разделов
+
+# ENV-42a: соседняя задача в том же ноутбуке (л01) — правки текста и кода по ревизии. Запись (занятие, задача) ->
+# индексы ячеек (у ячеек 74 и 75 л01 нет id, поэтому ключ — индекс). В л01 сходятся две задачи, каждая со своей
+# записью: ячейка 62 (уровень заголовка) — ENV-40, ячейки 71, 74, 75, 78, 79 — ENV-42a. Записанные ячейки коммит
+# задачи и дерево могут менять в source (текст, код); outputs — как обычно (правило ENV-09); прочие ключи в них
+# и все остальные ячейки — по общему правилу. Защита записи — _shared_layer_errors (test_env42a_shared_layer_guards):
+# запись ожидает свой коммит задачи; детекторы — test_neg_env42a_shared_detectors.
+SHARED_EDITS = {("01", "ENV-42a"): (71, 74, 75, 78, 79)}
+
+_ATX = re.compile(r" {0,3}(#{1,6})([ \t]+\S.*?)(?:[ \t]+#+)?[ \t]*$")   # текст заголовка — без закрывающих решёток
+_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
+_MATH = re.compile(r" {0,3}\$\$")
+
+
+def _shared_cells(key: str) -> frozenset[int]:
+    """Индексы ячеек занятия key, записанных за соседними задачами (SHARED_EDITS)."""
+    return frozenset(i for (k, _), idx in SHARED_EDITS.items() if k == key for i in idx)
+
+
+def _prose(lines: list) -> list[bool]:
+    """Какие строки markdown — текст: не внутри блока кода (``` / ~~~) и не внутри блочной формулы ($$ … $$);
+    `$$…$$` в одной строке — целый блок, незакрытый `$$` блоком не считается. Правило то же, что в headingOf
+    env/js/read.js (ENV-40)."""
+    out = [True] * len(lines)
+    fence = None
+    k = 0
+    while k < len(lines):
+        s = lines[k].rstrip("\r\n")
+        f = _FENCE.match(s)
+        if f:
+            out[k] = False
+            fence = f.group(1)[0] if fence is None else (None if fence == f.group(1)[0] else fence)
+        elif fence is not None:
+            out[k] = False
+        elif _MATH.match(s):
+            out[k] = False
+            if s.count("$$") % 2 == 1:
+                for j in range(k + 1, len(lines)):
+                    if "$$" in lines[j]:
+                        for t in range(k + 1, j + 1):
+                            out[t] = False
+                        k = j
+                        break
+        k += 1
+    return out
+
+
+def _releveled(b: dict, h: dict) -> bool:
+    """markdown-ячейка h отличается от b ровно уровнем одного ATX-заголовка: представление и число строк те же,
+    отличается одна строка, и в обеих версиях это строка-заголовок вне блока кода и блочной формулы с тем же текстом
+    после решёток; решёток разное число."""
+    bl, hl = _src_lines(b), _src_lines(h)
+    if (b.get("cell_type") != "markdown" or h.get("cell_type") != "markdown"
+            or not bl or not hl or len(bl) != len(hl)
+            or isinstance(b.get("source"), list) != isinstance(h.get("source"), list)):
+        return False
+    diff = [k for k, (x, y) in enumerate(zip(bl, hl)) if x != y]
+    if len(diff) != 1:
+        return False
+    k = diff[0]
+    mb, mh = _ATX.match(bl[k].rstrip("\r\n")), _ATX.match(hl[k].rstrip("\r\n"))
+    return (mb is not None and mh is not None and mb.group(1) != mh.group(1) and mb.group(2) == mh.group(2)
+            and _prose(bl)[k] and _prose(hl)[k])
+
+
+def _heading_layer_errors(base: str, key: str, rel: str, late_nb: dict | None = None,
+                          tree_nb: dict | None = None, later_from: str = LATER_FROM) -> list[str]:
+    """Защита записи HEADING_EDITS занятия (пустой список = норма):
+    (0) занятие вне ядра ADR 0036 (03/07/12/15/П1/П2 — ядро не редактируется, CLAUDE.md §3.7);
+    (1) задача записи называет коммит, меняющий ноутбук, достижимый из later_from и новее базы;
+    (2) коммит задачи меняет ноутбук относительно родителя ровно в записанных ячейках и только их source, причём
+        ровно уровнем одного заголовка (_releveled): состав, порядок, id, тип, metadata и source прочих ячеек —
+        как у родителя;
+    (3) запись живая: коммит задачи меняет каждую записанную ячейку, и на дереве она отличается от базы уровнем
+        заголовка (мёртвую запись удаляют, «на всякий случай» не пишут).
+    late_nb / tree_nb — подмена версии коммита / дерева в памяти (детекторы защиты)."""
+    if key in ADR_CORE:
+        return [f"{key}: слой уровней заголовков нельзя регистрировать в ядре ADR 0036"]
+    rec: dict[str, str] = {cid: task for (k, cid), task in HEADING_EDITS.items() if k == key}
+    errors: list[str] = []
+    for task in sorted(set(rec.values())):
+        ids = sorted(cid for cid, t in rec.items() if t == task)
+        sha = _later_commit(rel, task, later_from)
+        if sha is None or not _is_ancestor(base, sha):
+            errors.append(f"{key}: нет коммита задачи {task!r}, меняющего ноутбук позже базы (достижимого из {later_from})")
+            continue
+        p_nb = _base_nb(f"{sha}^", rel)
+        l_nb = late_nb if late_nb is not None else _base_nb(sha, rel)
+        errors += [f"{key}: {task}: ключ ноутбука {k!r} изменён" for k in sorted(set(p_nb) | set(l_nb))
+                   if k != "cells" and p_nb.get(k) != l_nb.get(k)]
+        if len(p_nb["cells"]) != len(l_nb["cells"]):
+            errors.append(f"{key}: {task}: число ячеек изменено: {len(p_nb['cells'])} -> {len(l_nb['cells'])}")
+        touched = set()
+        for i, (p, l) in enumerate(zip(p_nb["cells"], l_nb["cells"])):
+            if p == l:
+                continue
+            cid = _cell_id(p)
+            touched.add(cid)
+            others = [k for k in sorted(set(p) | set(l)) if k != "source" and p.get(k) != l.get(k)]
+            if others or cid not in ids or not (p.get("cell_type") == l.get("cell_type") == "markdown") \
+                    or not _releveled(p, l):
+                errors.append(f"{key}: {task}: ячейка {i} ({cid}): коммит задачи меняет её, а она отличается "
+                              f"от родителя не только уровнем заголовка записанной markdown-ячейки")
+        errors += [f"{key}: {task}: запись {cid} мертва: коммит задачи ячейку не меняет" for cid in sorted(set(ids) - touched)]
+    t_nb = tree_nb if tree_nb is not None else _head_nb(REPO, rel)
+    b_nb = _base_nb(base, rel)
+    if len(t_nb["cells"]) == len(b_nb["cells"]):
+        b_by, t_by = _by_cid(b_nb), _by_cid(t_nb)
+        for cid in sorted(rec):
+            b, t = b_by.get(cid), t_by.get(cid)
+            if b is None or t is None or not (b.get("cell_type") == t.get("cell_type") == "markdown") \
+                    or not _releveled(b, t):
+                errors.append(f"{key}: запись {cid} мертва: на дереве ячейка не отличается от базы уровнем заголовка")
+    return errors
+
+
+def _shared_layer_errors(base: str, key: str, rel: str, late_nb: dict | None = None,
+                         tree_nb: dict | None = None, later_from: str = LATER_FROM) -> list[str]:
+    """Защита записи SHARED_EDITS занятия (пустой список = норма):
+    (0) занятие вне ядра ADR 0036;
+    (1) задача записи называет свой коммит, меняющий ноутбук, достижимый из later_from и новее базы;
+    (2) коммит задачи меняет ноутбук относительно родителя только в записанных ячейках этой задачи (их source и
+        outputs) и в outputs прочих code-ячеек (обычное перевыполнение ENV-09): состав, порядок, id, тип, metadata
+        и source прочих ячеек — как у родителя;
+    (3) запись живая: коммит задачи меняет каждую записанную ячейку, и на дереве каждая отличается от базы по source.
+    late_nb / tree_nb — подмена версии коммита / дерева в памяти (детекторы защиты)."""
+    if key in ADR_CORE:
+        return [f"{key}: запись соседних задач нельзя регистрировать в ядре ADR 0036"]
+    rec: dict[str, list[int]] = {}
+    for (k, task), idx in SHARED_EDITS.items():
+        if k == key:
+            rec.setdefault(task, []).extend(idx)
+    errors: list[str] = []
+    for task in sorted(rec):
+        ids = sorted(rec[task])
+        sha = _later_commit(rel, task, later_from)
+        if sha is None or not _is_ancestor(base, sha):
+            errors.append(f"{key}: нет коммита задачи {task!r}, меняющего ноутбук позже базы (достижимого из {later_from})")
+            continue
+        p_nb = _base_nb(f"{sha}^", rel)
+        l_nb = late_nb if late_nb is not None else _base_nb(sha, rel)
+        errors += [f"{key}: {task}: ключ ноутбука {k!r} изменён" for k in sorted(set(p_nb) | set(l_nb))
+                   if k != "cells" and p_nb.get(k) != l_nb.get(k)]
+        if len(p_nb["cells"]) != len(l_nb["cells"]):
+            errors.append(f"{key}: {task}: число ячеек изменено: {len(p_nb['cells'])} -> {len(l_nb['cells'])}")
+        touched = set()
+        for i, (p, l) in enumerate(zip(p_nb["cells"], l_nb["cells"])):
+            changed = [k for k in sorted(set(p) | set(l)) if p.get(k) != l.get(k)]
+            if not changed:
+                continue
+            if i in ids:
+                touched.add(i)
+            elif not (p.get("cell_type") == l.get("cell_type") == "code" and changed == ["outputs"]):
+                errors.append(f"{key}: {task}: ячейка {i} ({_cell_id(p)}): изменена вне записи")
+        errors += [f"{key}: {task}: запись ячейки {i} мертва: коммит задачи её не меняет" for i in sorted(set(ids) - touched)]
+    t_nb = tree_nb if tree_nb is not None else _head_nb(REPO, rel)
+    b_nb = _base_nb(base, rel)
+    if len(t_nb["cells"]) == len(b_nb["cells"]):
+        errors += [f"{key}: запись ячейки {i} мертва: на дереве ячейка не отличается от базы по source"
+                   for i in sorted(x for idx in rec.values() for x in idx)
+                   if b_nb["cells"][i].get("source") == t_nb["cells"][i].get("source")]
     return errors
 
 
@@ -1428,6 +1614,215 @@ def test_neg_env15_indent_detectors(base, lec_pristine, tmp_path):
                                                         for ln in _src_lines(c)])
                                for cid in ids if (c := _by_cid(nb)[cid])["cell_type"] == "markdown"], rev)
         assert errs == [], (rev, errs)
+
+
+# ---------------------------------------------------------------- слои ENV-40 (уровень заголовка) и ENV-42a (соседние ячейки) в л01
+
+def _heading_line(cell: dict) -> int:
+    """Номер первой строки-заголовка markdown-ячейки (вне блока кода и блочной формулы)."""
+    lines = _src_lines(cell) or []
+    return next(i for i, (ln, ok) in enumerate(zip(lines, _prose(lines))) if ok and _ATX.match(ln.rstrip("\r\n")))
+
+
+def _put_heading(cell: dict, mark: str, suffix: str = "") -> None:
+    """Заменить строку-заголовок: марка `mark`, остальная часть строки та же (+ `suffix` в конце); прочие строки
+    не трогаются. Для записанной ячейки другое число решёток — правка ровно уровня заголовка."""
+    lines = _src_lines(cell)
+    k = _heading_line(cell)
+    s = lines[k].rstrip("\r\n")
+    cell["source"] = lines[:k] + [mark + s[len(_ATX.match(s).group(1)):] + suffix + "\n"] + lines[k + 1:]
+
+
+def test_env40_heading_predicate_unit():
+    """ENV-40, предикат записи: ячейка отличается от базы ровно уровнем одного заголовка — true (закрывающие решётки
+    и пробелы в конце не в счёт); другой текст заголовка, лишняя, изменённая или снятая строка, два заголовка сразу,
+    строка внутри блока кода или блочной формулы, другое представление source, нет изменений — false."""
+    def cell(*lines, kind="markdown"):
+        return {"cell_type": kind, "source": list(lines), "metadata": {}}
+
+    b = cell("Абзац.\n", "\n", "#### Заголовок\n", "Ещё текст.\n")
+    assert _releveled(b, cell("Абзац.\n", "\n", "### Заголовок\n", "Ещё текст.\n"))
+    assert _releveled(b, cell("Абзац.\n", "\n", "# Заголовок ###  \n", "Ещё текст.\n"))
+    for h in (cell("Абзац.\n", "\n", "### Другой текст\n", "Ещё текст.\n"),
+              cell("Абзац.\n", "\n", "### Заголовок\n", "Ещё текст.\n", "строка\n"),
+              cell("Абзац!\n", "\n", "### Заголовок\n", "Ещё текст.\n"),
+              cell("Абзац.\n", "\n", "Заголовок\n", "Ещё текст.\n"),
+              cell("Абзац.\n", "\n", "### Заголовок\n", "#### Ещё текст.\n"),
+              cell("Абзац.\n", "\n", "#### Заголовок\n", "Ещё текст.\n"),            # без изменений — не правка слоя
+              {**b, "source": "Абзац.\n\n#### Заголовок\nЕщё текст.\n"},
+              cell("Абзац.\n", "\n", "### Заголовок\n", "Ещё текст.\n", kind="code")):
+        assert not _releveled(b, h), h
+    code = cell("```md\n", "#### В коде\n", "```\n")
+    assert not _releveled(code, cell("```md\n", "### В коде\n", "```\n"))
+    math = cell("$$\n", "# В формуле\n", "$$\n")
+    assert not _releveled(math, cell("$$\n", "## В формуле\n", "$$\n"))
+    mixed = cell("$$\n", "# В формуле\n", "$$\n", "\n", "#### После формулы\n")
+    assert _releveled(mixed, cell("$$\n", "# В формуле\n", "$$\n", "\n", "### После формулы\n"))
+    # правило _prose то же, что в headingOf env/js/read.js: незакрытый `$$` блоком формулы не считается
+    assert _prose(["```py\n", "# a\n", "```\n", "## b\n", "$$\n", "# c\n", "$$\n", "## d\n", "$$\n", "# e\n", "текст\n"]) \
+        == [False, False, False, True, False, False, False, True, False, True, True]
+
+
+def test_env40_heading_layer_guards(base, lec_pristine):
+    """ENV-40, защита записи HEADING_EDITS (уровень заголовка в лекции 01): занятие вне ядра ADR; запись называет
+    коммит задачи, меняющий ноутбук позже базы; коммит меняет ноутбук ровно в записанных ячейках и только уровнем
+    заголовка; на дереве записанная ячейка отличается от базы уровнем заголовка. Без допуска слоя HEAD красен ровно
+    в записанных ячейках. Ячейка вне записи, лишняя строка, другой текст заголовка и metadata в коммите, мёртвая
+    запись (в коммите и на дереве) — красные."""
+    key, rel = "01", f"{_folder(base, '01')}/lecture.ipynb"
+    ids = sorted(cid for (k, cid) in HEADING_EDITS if k == key)
+    assert ids == ["iu3BvJosDBxp"] and not {k for k, _ in HEADING_EDITS} & set(ADR_CORE)
+    assert _heading_layer_errors(base, key, rel) == []
+    assert _heading_layer_errors(base, "03", f"{_folder(base, '03')}/lecture.ipynb") == \
+        ["03: слой уровней заголовков нельзя регистрировать в ядре ADR 0036"]
+    sha = _later_commit(rel, HEADING_EDITS[(key, ids[0])], LATER_FROM)
+    p_nb, e_nb = _base_nb(f"{sha}^", rel), _base_nb(sha, rel)
+    assert sorted(_cell_id(p) for p, c in zip(p_nb["cells"], e_nb["cells"]) if p != c) == ids
+    p_by = _by_cid(p_nb)
+    victim = ids[0]
+    other = next(_cell_id(c) for c in e_nb["cells"]
+                 if c["cell_type"] == "markdown" and _cell_id(c) and _cell_id(c) not in ids and _src(c).strip())
+    code = next(_cell_id(c) for c in e_nb["cells"] if c["cell_type"] == "code")
+
+    def run(fn):
+        late = json.loads(json.dumps(e_nb))
+        fn(_by_cid(late))
+        return _heading_layer_errors(base, key, rel, late_nb=late)
+
+    for fn, needle in (
+            (lambda by: _with_lines(by[victim], "лишняя строка\n"), f"({victim})"),
+            (lambda by: _put_heading(by[victim], "###", " слово"), f"({victim})"),
+            (lambda by: by[victim].setdefault("metadata", {}).__setitem__("env40", True), f"({victim})"),
+            (lambda by: _with_lines(by[other], "слово\n"), f"({other})"),
+            (lambda by: _with_lines(by[code], "x = 1\n"), f"({code})"),
+            (lambda by: by[victim].__setitem__("source", p_by[victim]["source"]), "мертва")):
+        errs = run(fn)
+        assert len(errs) == 1 and needle in errs[0], (needle, errs)
+    tree = json.loads(json.dumps(_head_nb(REPO, rel)))
+    _by_cid(tree)[victim].__setitem__("source", _by_cid(_base_nb(base, rel))[victim]["source"])
+    errs = _heading_layer_errors(base, key, rel, tree_nb=tree)
+    assert len(errs) == 1 and victim in errs[0] and "мертва" in errs[0], errs
+    # без допуска слоя HEAD красен ровно в записленных ячейках (копия HEAD, а не рабочее дерево соседних задач)
+    errs = core_files_errors(base, lec_pristine[("HEAD", key)], keys=[key], levels=False)
+    assert [e.rsplit(" (", 1)[1].split(")")[0] for e in errs] == ids, errs
+    assert core_files_errors(base, lec_pristine[("HEAD", key)], keys=[key]) == []
+
+
+def test_neg_env40_heading_detectors(base, lec_pristine, tmp_path):
+    """ENV-40, детекторы слоя уровней заголовков на копии HEAD лекции 01: слово, лишняя строка или другой текст
+    заголовка в записанной ячейке, смена уровня заголовка в ячейке вне записи — красный; в записанной ячейке уровень
+    меняется свободно (любой и назад к базе); нетронутая копия HEAD и базы — зелёные."""
+    key = "01"
+    ids = [cid for (k, cid) in HEADING_EDITS if k == key]
+
+    def run(fn, rev="HEAD"):
+        return core_files_errors(base, _mutated(base, lec_pristine, tmp_path, rev, key, fn), keys=[key])
+
+    head_nb = _load(_lec_nb(lec_pristine[("HEAD", key)], base, key))
+    outside = next(i for i, c in enumerate(head_nb["cells"]) if c["cell_type"] == "markdown"
+                   and i not in _shared_cells(key) and _cell_id(c) and _cell_id(c) not in ids
+                   and any(ok and _ATX.match(ln.rstrip("\r\n"))
+                           for ln, ok in zip(_src_lines(c) or [], _prose(_src_lines(c) or []))))
+    errs = run(lambda nb: _put_heading(nb["cells"][outside], "##"))
+    assert len(errs) == 1 and errs[0].endswith(f"({_cell_id(head_nb['cells'][outside])}): source изменён вне чисел"), errs
+    for cid in ids:
+        errs = run(lambda nb, cid=cid: _with_lines(_by_cid(nb)[cid], "лишняя строка\n"))
+        assert len(errs) == 1 and errs[0].endswith(f"({cid}): source изменён вне чисел"), (cid, errs)
+        errs = run(lambda nb, cid=cid: _put_heading(_by_cid(nb)[cid], "###", " слово"))
+        assert len(errs) == 1 and errs[0].endswith(f"({cid}): source изменён вне чисел"), (cid, errs)
+        for mark in ("##", "#####"):
+            assert run(lambda nb, cid=cid, mark=mark: _put_heading(_by_cid(nb)[cid], mark)) == [], mark
+        for rev in ("HEAD", base):  # уровень в записанной ячейке меняется свободно, хоть назад к базе
+            assert run(lambda nb, cid=cid, rev=rev: _put_heading(_by_cid(nb)[cid], "#####"), rev) == [], rev
+    assert run(lambda nb: None) == []
+    assert run(lambda nb: None, base) == []
+
+
+def test_env42a_shared_layer_guards(base, lec_pristine):
+    """ENV-42a, защита записи SHARED_EDITS (соседние ячейки лекции 01): занятие вне ядра ADR; запись называет свой
+    коммит ENV-42a, меняющий ноутбук позже базы; коммит меняет ноутбук относительно родителя только в записанных
+    ячейках и outputs code-ячеек; без допуска записи HEAD красен ровно в записанных ячейках; на дереве каждая
+    записанная ячейка отличается от базы по source. Ячейка вне записи (source и metadata), metadata ноутбука,
+    мёртвая запись (в коммите и на дереве) — красные; outputs вне записи — обычное перевыполнение. Запись ожидает
+    коммит ENV-42a: пока его нет — красный, это и значит «запись живая»."""
+    key, rel = "01", f"{_folder(base, '01')}/lecture.ipynb"
+    rec = sorted(_shared_cells(key))
+    assert rec == [71, 74, 75, 78, 79] and key not in ADR_CORE
+    assert _shared_layer_errors(base, key, rel) == []
+    assert _shared_layer_errors(base, "03", f"{_folder(base, '03')}/lecture.ipynb") == \
+        ["03: запись соседних задач нельзя регистрировать в ядре ADR 0036"]
+    task = next(t for (k, t) in SHARED_EDITS if k == key)
+    sha = _later_commit(rel, task, LATER_FROM)
+    p_nb, e_nb = _base_nb(f"{sha}^", rel), _base_nb(sha, rel)
+    changed = [i for i, (p, c) in enumerate(zip(p_nb["cells"], e_nb["cells"])) if p != c]
+    for i in changed:  # вне записи — только outputs code-ячейки
+        p, c = p_nb["cells"][i], e_nb["cells"][i]
+        assert i in rec or (p.get("cell_type") == c.get("cell_type") == "code"
+                            and [k for k in set(p) | set(c) if p.get(k) != c.get(k)] == ["outputs"]), i
+    assert set(rec) <= set(changed)
+    # без допуска записи копия HEAD красна ровно в записанных ячейках (копия HEAD, а не рабочее дерево)
+    errs = core_files_errors(base, lec_pristine[("HEAD", key)], keys=[key], shared=False)
+    assert {int(m.group(1)) for e in errs for m in [re.search(r"ячейка (\d+)", e)] if m} == set(rec), errs
+    assert core_files_errors(base, lec_pristine[("HEAD", key)], keys=[key]) == []
+
+    def run(fn):
+        late = json.loads(json.dumps(e_nb))
+        fn(late)
+        return _shared_layer_errors(base, key, rel, late_nb=late)
+
+    outside = next(i for i, c in enumerate(e_nb["cells"])
+                   if i not in rec and i != 62 and c["cell_type"] == "markdown" and _src(c).strip())
+    for fn, needle in (
+            (lambda nb: _with_lines(nb["cells"][outside], "слово\n"), f"ячейка {outside}"),
+            (lambda nb: nb["cells"][outside].__setitem__("metadata", {**nb["cells"][outside].get("metadata", {}), "x": 1}),
+             f"ячейка {outside}"),
+            (lambda nb: nb.__setitem__("metadata", {**nb.get("metadata", {}), "env42a": True}), "ключ ноутбука"),
+            (lambda nb: nb["cells"][rec[0]].__setitem__("source", p_nb["cells"][rec[0]]["source"]),
+             f"запись ячейки {rec[0]} мертва")):
+        errs = run(fn)
+        assert len(errs) == 1 and needle in errs[0], (needle, errs)
+    code_out = next(i for i, c in enumerate(e_nb["cells"]) if i not in rec and c["cell_type"] == "code")
+    outputs = e_nb["cells"][code_out].get("outputs")
+    new_outputs = [] if outputs else [{"output_type": "stream", "name": "stdout", "text": ["x\n"]}]
+    assert run(lambda nb: nb["cells"][code_out].__setitem__("outputs", new_outputs)) == []
+    tree = json.loads(json.dumps(_head_nb(REPO, rel)))
+    tree["cells"][rec[0]].__setitem__("source", _base_nb(base, rel)["cells"][rec[0]].get("source"))
+    errs = _shared_layer_errors(base, key, rel, tree_nb=tree)
+    assert len(errs) == 1 and f"запись ячейки {rec[0]} мертва" in errs[0], errs
+
+
+def test_neg_env42a_shared_detectors(base, lec_pristine, tmp_path):
+    """ENV-42a, детекторы записи соседних ячеек на копии HEAD лекции 01: правка source внутри записи (текст и код)
+    и outputs code-ячейки записи — зелёные; outputs у markdown-ячейки записи, metadata в записанной ячейке, правка
+    ячейки вне записи — красные; нетронутая копия HEAD и базы — зелёные."""
+    key = "01"
+    rec = sorted(_shared_cells(key))
+
+    def run(fn, rev="HEAD", **kw):
+        return core_files_errors(base, _mutated(base, lec_pristine, tmp_path, rev, key, fn), keys=[key], **kw)
+
+    head_nb = _load(_lec_nb(lec_pristine[("HEAD", key)], base, key))
+    md_i = next(i for i in rec if head_nb["cells"][i]["cell_type"] == "markdown")
+    code_i = next(i for i in rec if head_nb["cells"][i]["cell_type"] == "code")
+    for i in rec:
+        errs = run(lambda nb, i=i: _with_lines(nb["cells"][i], "правка\n"))
+        assert errs == [], (i, errs)
+    outputs = head_nb["cells"][code_i].get("outputs")
+    errs = run(lambda nb: nb["cells"][code_i].__setitem__(
+        "outputs", [] if outputs else [{"output_type": "stream", "name": "stdout", "text": ["x\n"]}]))
+    assert errs == [], errs
+    stream = [{"output_type": "stream", "name": "stdout", "text": ["x\n"]}]
+    errs = run(lambda nb: nb["cells"][md_i].__setitem__("outputs", stream))
+    assert len(errs) == 1 and f"ячейка {md_i}" in errs[0] and "outputs" in errs[0], errs
+    errs = run(lambda nb: nb["cells"][md_i].__setitem__("metadata", {**nb["cells"][md_i].get("metadata", {}), "x": 1}))
+    assert len(errs) == 1 and f"ячейка {md_i}" in errs[0], errs
+    outside = next(i for i, c in enumerate(head_nb["cells"]) if c["cell_type"] == "markdown" and i not in rec
+                   and _cell_id(c) not in [cid for (k, cid) in HEADING_EDITS if k == key]
+                   and _cell_id(c) not in [cid for (k, cid) in INDENT_EDITS if k == key] and _src(c).strip())
+    errs = run(lambda nb: _with_lines(nb["cells"][outside], "лишняя строка\n"))
+    assert len(errs) == 1 and errs[0].endswith("source изменён вне чисел"), errs
+    assert run(lambda nb: None) == []
+    assert run(lambda nb: None, base) == []
 
 
 # ---------------------------------------------------------------- слой текстовых правок ENV-29d (л02, л08): защита записи и детекторы

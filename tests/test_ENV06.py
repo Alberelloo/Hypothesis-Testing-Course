@@ -143,6 +143,25 @@ def test_ENV16_groups_synthetic():
 
 # ---------------------------------------------------------------- ENV-18 (оглавление)
 
+def _toc_depth_rule(js):
+    """Правило уровней оглавления чтения (ENV-40): глубина пунктов — relativeDepths(...) от уровней заголовков
+    (стек предков: пока верх стека не ниже уровня — pop; глубина = длина стека, поэтому пропущенный уровень
+    даёт шаг на один), показ — min(глубина, TOC_MAX_DEPTH). → (выполнено, что не сошлось)."""
+    fn = re.search(r"function relativeDepths\(levels\)\s*\{(.*?)\n\}", js, re.S)
+    checks = {
+        "стек предков закрывается при возврате уровня":
+            bool(fn) and "while (stack.length && stack[stack.length - 1] >= level) stack.pop();" in fn.group(1),
+        "глубина = число открытых предков":
+            bool(fn) and "out.push(stack.length);" in fn.group(1) and "stack.push(level);" in fn.group(1),
+        "buildToc считает глубину по структуре":
+            "const depths = relativeDepths(entries.map((e) => e.level));" in js,
+        "предел показа — три уровня": "const TOC_MAX_DEPTH = 2;" in js,
+        "пункт глубже предела стоит на уровне 2":
+            "a.className = 'toc-l' + Math.min(depth, TOC_MAX_DEPTH);" in js,
+    }
+    return all(checks.values()), [k for k, ok in checks.items() if not ok]
+
+
 def test_ENV18_toc_levels():
     css = _src("env", "css", "app.css")
     pads = []
@@ -169,7 +188,17 @@ def test_ENV18_toc_levels():
         assert "toc-l" in js, js
         assert "aria-current" in js, js
     assert "Math.min(h.level, 4) - 1" in pjs
-    assert "Math.min(h.level, 4) - 1" in rjs
+    # ENV-40 (литерал формулы min(h.level, 4) - 1) заменён по решению ведущего, 2026-12-12): в чтении глубина
+    # пункта считается относительно структуры занятия, показ — не глубже третьего уровня. Инвариант тот же
+    # («в чтении есть оглавление с уровнями и ограничением глубины»), проверяется новое правило.
+    rule, why = _toc_depth_rule(rjs)
+    assert rule, why
+    # детекторы: старая формула (абсолютный уровень заголовка) или снятый предел глубины — красный
+    old_formula = rjs.replace("relativeDepths(entries.map((e) => e.level))",
+                              "entries.map((e) => Math.min(e.level, 4) - 1)")
+    assert old_formula != rjs and "Math.min(e.level, 4) - 1" in old_formula and not _toc_depth_rule(old_formula)[0]
+    no_cap = rjs.replace("Math.min(depth, TOC_MAX_DEPTH)", "depth")
+    assert no_cap != rjs and not _toc_depth_rule(no_cap)[0]
 
 
 # ---------------------------------------------------------------- ENV-19 (прогресс-бары)

@@ -479,6 +479,9 @@ iframe.html-output {
 .toc-sidebar .toc-l1 { padding-left: 1.15rem; font-size: 0.90em; font-weight: 600; color: var(--text); }
 .toc-sidebar .toc-l2 { padding-left: 2.05rem; font-size: 0.84em; font-weight: 500; color: var(--muted); }
 .toc-sidebar .toc-l3 { padding-left: 2.95rem; font-size: 0.79em; font-weight: 400; color: var(--muted); }
+/* ENV-40: пункт глубже третьего уровня стоит на уровне 2 (toc-l2 + toc-deep); отличие — мельче и светлее весом,
+   полная подпись — в title. Наведение и текущий пункт (выше по специфичности) перебивают цвет. */
+.toc-sidebar .toc-deep { font-size: 0.79em; font-weight: 400; }
 
 body.toc-hidden .toc-sidebar { transform: translateX(-100%); }
 .presenter.with-toc { margin-left: 17rem; }
