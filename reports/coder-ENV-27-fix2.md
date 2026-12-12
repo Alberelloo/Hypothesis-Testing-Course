@@ -1,8 +1,10 @@
 # ENV-27-fix2 (кодер): разбор @media с max-height — починены 9 красных в `test_ENV27`
 
 **Задача.** Бриф ведущего (спеки нет): после ENV-41 краснеют 9 тестов `tests/test_ENV27.py` — «новое условие
-@media, разбор не проверен». **База:** HEAD `e845484` (ветка `autonomous-merged`). Коммит отдельный,
-`ENV-27-fix2: разбор @media с max-height` (хеш — в ответе ведущему).
+@media, разбор не проверен». **База на старте:** HEAD `e845484` (ветка `autonomous-merged`). За время работы
+в ветку пришёл чужой коммит `d5e373b` (ENV-47: `figures/**`, `tests/test_ENV21.py`, `tests/test_ENV47.py`,
+`reports/coder-ENV-47.md` — файлы этого набора не затронуты); коммит задачи `215617d` лёг поверх него.
+Уточнение отчёта (фактическая база и контрольный прогон после коммита) — следующим коммитом, только этот файл.
 
 Файлы правки: `tests/test_ENV27.py`, этот отчёт. Не тронуты: `env/css/app.css` (условие
 `@media (max-height: 53rem)` оставлено как есть), ноутбуки, `figures/**`, `site/build_site.py`, `ai-track/`.
@@ -63,6 +65,7 @@
 | Прогон | Результат | Лог |
 |---|---|---|
 | Docker `course-tests:latest` (`b42878a2ac65`): `docker run --rm -v "<репозиторий>:/work" -w /work course-tests:latest python -m pytest tests/test_ENV27.py tests/test_ENV45.py tests/test_ENV01.py -q -m "not slow" -p no:cacheprovider` | **45 passed, 3 skipped in 156.23s**, rc 0 | `reports-local/env27fix2-pytest-docker.log` |
+| Docker, тот же образ и команда, **на закоммиченном HEAD `215617d`** (контроль после коммита); затем `tests/test_ENV01.py -q -k ENV01E` | **45 passed, 3 skipped in 83.47s**, rc 0; ENV01E — **2 passed, 23 deselected** | `reports-local/env27fix2-pytest-docker-head.log` |
 | хост `.venv-tests`, `pytest tests/test_ENV27.py -q -m "not slow" -k "not bundle"` | 15 passed, 1 deselected | вывод в сессии |
 | хост `.venv-tests`, `pytest tests/test_ENV45.py -q -m "not slow" -rs` (причина skip) | 7 passed | вывод в сессии |
 | `python site/build_site.py` (хост, Python 3.13.3) | **rc 0**: `lessons: 24`, `playbook pages: 5`, `bank pages: 9`, `env: lessons 24, slides 494` | `reports-local/env27fix2-build.log` |
@@ -74,8 +77,8 @@
 - 2 падения `test_ENV01` из отчёта ENV-45 (`fatal: not a git repository` в связанном worktree) не
   воспроизвелись: прогон шёл в основном checkout, а не в worktree.
 - Файлы коммита покрыты строками белого списка `tests/test_ENV01.py` (`^tests/test_ENV27\.py$`,
-  `^reports/.*ENV-27.*\.md$`) — проверено разбором `ALLOWED_RX` до коммита; контрольный прогон
-  `test_ENV01.py -k ENV01E` в Docker после коммита — в ответе ведущему.
+  `^reports/.*ENV-27.*\.md$`): проверено разбором `ALLOWED_RX` до коммита и прогоном `test_ENV01.py -k ENV01E`
+  после коммита на `215617d` — 2 passed.
 
 ## 5. Честно: оговорки
 
@@ -89,4 +92,5 @@
 4. Проверка на равенство — сознательная жёсткость: удалить условие из `app.css` теперь можно только вместе
    с записью в `KNOWN_MEDIA`, иначе тест красный.
 5. В рабочем дереве во время работы лежали чужие незакоммиченные файлы (`figures/**`, `tests/test_ENV21.py`,
-   `tests/test_ENV47.py`, `reports/coder-ENV-47.md`) — в коммит они не входят.
+   `tests/test_ENV47.py`, `reports/coder-ENV-47.md`); они вошли в ветку коммитом `d5e373b` (ENV-47),
+   в коммит этой задачи не входят.
