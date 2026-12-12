@@ -566,6 +566,8 @@ ALLOWED_RX = [
     r"^tests/test_ENV26\.py$",
     r"^reports/.*ENV-26.*\.md$",
     r"^reports/.*ENV-27.*\.md$",
+    r"^tests/test_ENV45\.py$"
+    r"^reports/.*ENV-45.*\.md$"
     r"^reports/.*ENV-28.*\.md$",
     r"^reports/tester-ENV-25-28\.md$",
     r"^reports/course-review-lectures\.md$",

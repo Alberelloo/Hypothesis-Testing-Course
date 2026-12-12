@@ -14,6 +14,7 @@ import importlib.util
 import json
 import re
 import shutil
+import struct
 import sys
 from pathlib import Path
 from typing import NamedTuple
@@ -632,6 +633,78 @@ def _copy_data(lesson, dest):
 
 # --- ENV-09: SVG-фигуры из figures/<slug>/ (ADR 0036 D1) ---
 
+# --- ENV-45: пропорция файла фигуры (ширина/высота) для предела высоты в CSS ---
+
+_SVG_ROOT = re.compile(r'<svg\b([^>]*)>', re.S)
+_SVG_ATTR = re.compile(r'\s([\w:-]+)\s*=\s*"([^"]*)"')
+_SVG_LENGTH = re.compile(r'(-?[\d.]+)([a-z%]*)$')
+# Абсолютные единицы SVG-атрибутов в px (96 dpi) — как naturalWidth у <img src="…svg"> в браузере.
+_LENGTH_PX = {'px': 1.0, 'pt': 96 / 72, 'pc': 16.0, 'in': 96.0, 'cm': 96 / 2.54, 'mm': 96 / 25.4, 'q': 96 / 101.6}
+
+
+def _svg_size(text):
+    """(ширина, высота) корневого <svg> в px: атрибуты width/height в абсолютных единицах, иначе viewBox;
+    иначе None (проценты, без размеров)."""
+    m = _SVG_ROOT.search(text)
+    if not m:
+        return None
+    attrs = dict(_SVG_ATTR.findall(m.group(1)))
+
+    def length(value):
+        mm = value and _SVG_LENGTH.match(value.strip())
+        if not mm or mm.group(2).lower() not in _LENGTH_PX:
+            return None
+        return float(mm.group(1)) * _LENGTH_PX[mm.group(2).lower()]
+
+    w, h = length(attrs.get('width')), length(attrs.get('height'))
+    if w and h and w > 0 and h > 0:
+        return w, h
+    box = re.findall(r'-?[\d.]+(?:[eE][-+]?\d+)?', attrs.get('viewBox') or '')
+    if len(box) == 4 and float(box[2]) > 0 and float(box[3]) > 0:
+        return float(box[2]), float(box[3])
+    return None
+
+
+def _raster_size(head):
+    """(ширина, высота) PNG/GIF/JPEG по началу файла; иначе None."""
+    if head[:8] == b'\x89PNG\r\n\x1a\n' and head[12:16] == b'IHDR':
+        return struct.unpack('>II', head[16:24])
+    if head[:6] in (b'GIF87a', b'GIF89a'):
+        return struct.unpack('<HH', head[6:10])
+    if head[:2] == b'\xff\xd8':  # JPEG: размеры в сегменте SOF (C0–CF кроме C4, C8, CC)
+        i = 2
+        while i + 4 <= len(head) and head[i] == 0xFF:
+            marker = head[i + 1]
+            if marker in (0x01, 0xD8) or 0xD0 <= marker <= 0xD7:
+                i += 2
+                continue
+            if marker in (0x4F, 0xFF) or not 0xC0 <= marker <= 0xFE:
+                return None
+            if marker in (0xDA, 0xD9):
+                return None
+            if marker not in (0xC4, 0xC8, 0xCC):  # SOF: длина (2), точность (1), высота (2), ширина (2)
+                return struct.unpack('>HH', head[i + 5:i + 9])[::-1]
+            i += 2 + int.from_bytes(head[i + 2:i + 4], 'big')
+    return None
+
+
+def _figure_aspect(path):
+    """ENV-45: отношение ширины к высоте файла фигуры (SVG, PNG, GIF, JPEG), 4 знака; None — не определено."""
+    path = Path(path)
+    try:
+        if path.suffix.lower() == '.svg':
+            with open(path, 'rb') as f:
+                size = _svg_size(f.read(1 << 14).decode('utf-8', 'ignore'))
+        else:
+            with open(path, 'rb') as f:
+                size = _raster_size(f.read(1 << 16))
+    except (OSError, ValueError, struct.error):
+        return None
+    if not size or not size[0] or not size[1]:
+        return None
+    return round(size[0] / size[1], 4)
+
+
 def _figures_manifest(lesson):
     """`figures/<slug>/manifest.json` (словарь) или None, если манифеста нет."""
     path = Path(__file__).resolve().parent.parent / 'figures' / lesson.slug / 'manifest.json'
@@ -675,6 +748,9 @@ def _load_figures(lesson, nb, env_dst):
         }
         if f.get('format') == 'png':
             entry['format'] = 'png'  # тяжёлая ячейка — PNG-карточка, а не SVG-пара (ADR 0036 D4)
+        aspect = _figure_aspect(manifest_path.parent / light)  # ENV-45: пропорция файла — предел высоты в CSS
+        if aspect is not None:
+            entry['aspect'] = aspect
         figures.setdefault(cell, []).append(entry)
     # ENV-09b: у мульти-ячейки (`<cell>-1`, `-2`) — список пар light/dark; одну пару сворачиваем
     # в {light, dark}, чтобы формат л03/л06 и `c["figures"]["light"]` (ENV-34) не менялись.
@@ -775,6 +851,15 @@ def _load_interact(lesson, env_dst, figures_root=None):
             item = _bundle_paths(e, base)
             for p in item.get('fixed') or []:  # подпись «зафиксировано при сборке» — repr как в repr виджета
                 p['label'] = repr(p.get('value'))                             # (JSON-число 3.0 в JS теряет «.0»)
+            # ENV-45: пропорция кадра (ширина/высота светлого файла) — рядом с `files`, той же формы: число
+            # у одной пары, список у мульти-фигуры; сам `files` не меняется (формат ENV-95).
+            for fr, fr_out in zip(e.get('frames') or [], item.get('frames') or []):
+                files = fr.get('files')
+                multi = isinstance(files, list)
+                aspects = [_figure_aspect(manifest_path.parent / p['light'])
+                           for p in (files if multi else [files]) if p and p.get('light')]
+                if aspects and (multi or aspects[0] is not None):
+                    fr_out['aspect'] = aspects if multi else aspects[0]
         by_cell.setdefault(cell, []).append((e.get('call') or 0, item))
     return {cell: [it[1] for it in sorted(items, key=lambda it: it[0])] for cell, items in by_cell.items()}
 
@@ -985,6 +1070,11 @@ def _build_lesson(lesson, nb, env_dst, block_id=None):
     if figures:
         for c in data['cells']:
             if c.get('id') in figures:
+                recs = figures[c['id']]
+                recs = recs if isinstance(recs, list) else [recs]
+                # ENV-45: пропорции файлов (ширина/высота) — отдельным ключом ячейки, по порядку figures.
+                # Запись фигуры не меняется: набор её ключей закреплён тестами ENV-31.
+                c['figure_aspects'] = [r.pop('aspect', None) for r in recs]
                 c['figures'] = figures[c['id']]
     # ENV-21b: предрасчитанные кадры interact — записи манифеста фигур с путями от корня бандла; без
     # манифеста/ключа `interact` данные не меняются (занятие показывается как раньше, ENV-13/14).

@@ -306,6 +306,34 @@ function decodeRef(ref) {
   try { return decodeURIComponent(ref); } catch (e) { return ref; }
 }
 
+// ENV-45: предел высоты без искажения пропорций. Фигура «квадратная или высокая», если отношение ширины
+// к высоте её файла меньше TALL_ASPECT (8:5): во всю колонку (ENV-27) она выходит выше 62vh — «огромный
+// квадрат». Такой карточке — data-aspect="tall" и --figure-aspect (CSS вписывает её в колонку И в 62vh);
+// широкая — data-aspect="wide", во всю колонку, как в ENV-27. Порог один для всех видов фигур; пропорция
+// берётся из данных сборки (cell.figures и кадры interact — без скачка вёрстки) либо, если её нет
+// (PNG-вывод без артефакта, медиа markdown, живое исполнение), из натуральных размеров загруженной картинки.
+const TALL_ASPECT = 1.6;
+
+function markFigureAspect(fig, aspect) {
+  if (!(aspect > 0)) { // пропорция неизвестна — карточка ведёт себя как прежде (ENV-27)
+    fig.removeAttribute('data-aspect');
+    fig.style.removeProperty('--figure-aspect');
+    return;
+  }
+  fig.setAttribute('data-aspect', aspect < TALL_ASPECT ? 'tall' : 'wide');
+  fig.style.setProperty('--figure-aspect', String(aspect));
+}
+
+function markFigureByLoad(fig, img) {
+  const mark = () => markFigureAspect(fig, img.naturalWidth / img.naturalHeight);
+  if (img.complete && img.naturalWidth > 0) mark();
+  else img.addEventListener('load', mark, { once: true });
+}
+
+function listAt(list, k) {
+  return Array.isArray(list) ? list[k] : undefined;
+}
+
 // Карточка на место картинки: картинка одна в абзаце (`![…](x)` отдельной строкой) — абзац заменяем
 // карточкой; иначе карточка встаёт на место самой картинки.
 function swapCard(img, fig) {
@@ -333,6 +361,8 @@ export function resolveMedia(root, media) {
         v.src = pair[theme];
         fig.appendChild(v);
       }
+      markFigureAspect(fig, pair.aspect); // ENV-45
+      if (!(pair.aspect > 0)) markFigureByLoad(fig, fig.firstChild);
       swapCard(img, fig);
       continue;
     }
@@ -344,6 +374,7 @@ export function resolveMedia(root, media) {
       fig.className = 'figure';
       parent.replaceChild(fig, img);
       fig.appendChild(img);
+      markFigureByLoad(fig, img); // ENV-45
     }
   }
   for (const el of Array.from(root.querySelectorAll('[poster]'))) {
@@ -489,7 +520,10 @@ function figureList(figures) {
 // ENV-09: пара light/dark в одной фигуре; видимость переключает CSS по теме.
 // Работает и для SVG-пары, и для PNG-карточки тяжёлой ячейки (format: "png"): светлая версия
 // непрозрачна (белый фон вшит), тёмная — прозрачна (restyle + transparent=True).
-function renderFigurePair(el, figures) {
+// ENV-45: пропорция — figures.aspect (кадр interact: сборка ставит её паре в renderFrameMedia) либо третий
+// аргумент aspect (фигура ячейки: cell.figure_aspects по порядку); нет и её — натуральные размеры светлой картинки.
+function renderFigurePair(el, figures, aspect) {
+  if (aspect === undefined) aspect = figures.aspect;
   const fig = document.createElement('figure');
   fig.className = 'figure-svg';
   const light = document.createElement('img');
@@ -502,6 +536,8 @@ function renderFigurePair(el, figures) {
   dark.src = figures.dark;
   fig.appendChild(light);
   fig.appendChild(dark);
+  markFigureAspect(fig, aspect);
+  if (!(aspect > 0)) markFigureByLoad(fig, light);
   el.appendChild(fig);
 }
 
@@ -556,7 +592,7 @@ function renderRich(el, data, suppressText, opts) {
     // ENV-09: у ячейки с артефактом — пара light/dark (SVG; у тяжёлой ячейки format: "png" —
     // пара PNG-карточек), иначе PNG-карточка (ENV-06 G.3).
     if (opts.figures && opts.figures.light && opts.figures.dark) {
-      renderFigurePair(el, opts.figures);
+      renderFigurePair(el, opts.figures, opts.figureAspect);
       return;
     }
     const fig = document.createElement('figure');
@@ -565,6 +601,7 @@ function renderRich(el, data, suppressText, opts) {
     img.alt = '';
     img.src = 'data:image/png;base64,' + data[mime];
     fig.appendChild(img);
+    markFigureByLoad(fig, img); // ENV-45: пропорция — по натуральным размерам PNG
     el.appendChild(fig);
   } else if (mime === 'text/plain') {
     if (suppressText) return; // ENV-05 п.5: рядом с widget-view text/plain не показывать.
@@ -634,6 +671,7 @@ export function renderOutputs(el, outputs, opts) {
       const data = o.data || {};
       const isImage = Object.prototype.hasOwnProperty.call(data, 'image/png');
       const fig = isImage ? figures[figCursor] : undefined;
+      const figAspect = isImage ? listAt(opts.figureAspects, figCursor) : undefined; // ENV-45
       if (isImage) figCursor += 1;
       // ENV-31: в чтении (readStatic) статичный дубль кадра по умолчанию interact не показываем — тот же
       // график уже стоит в интерактивной карточке рядом, выше или ниже (twin_of от build.py: обе темы
@@ -644,7 +682,7 @@ export function renderOutputs(el, outputs, opts) {
         i += 1;
         continue;
       }
-      renderRich(el, data, hasWidget, Object.assign({}, opts, { figures: fig }));
+      renderRich(el, data, hasWidget, Object.assign({}, opts, { figures: fig, figureAspect: figAspect }));
     }
     i += 1;
   }
@@ -669,7 +707,7 @@ function cellOut(box, i) {
 function outputsDiv(cell, opts) {
   const outputs = document.createElement('div');
   outputs.className = 'outputs';
-  renderOutputs(outputs, cell.outputs, Object.assign({}, opts, { figures: cell.figures }));
+  renderOutputs(outputs, cell.outputs, Object.assign({}, opts, { figures: cell.figures, figureAspects: cell.figure_aspects }));
   return cellOut(outputs, cell.i);
 }
 
@@ -924,6 +962,13 @@ function frameError(el, e) {
   el.appendChild(note);
 }
 
+// ENV-45: пропорция j-й фигуры кадра — fr.aspect (сборка): число у одной пары, список у мульти-фигуры
+// (по индексу в `files`).
+function frameAspect(fr, j) {
+  const a = fr && fr.aspect;
+  return Array.isArray(a) ? a[j] : a;
+}
+
 // Медиа кадра (таблица D): svg/png — пара тем <img> как фигуры ENV-09; text — <pre> (длинный — файл);
 // html — iframe srcdoc; plotly — vendored plotly в статичном режиме (живой виджет не строится).
 function renderFrameMedia(el, fr) {
@@ -931,7 +976,10 @@ function renderFrameMedia(el, fr) {
   if (!fr) return;
   const pairs = framePairs(fr);
   if (pairs.length) {
-    for (const p of pairs) renderFigurePair(el, p);
+    for (let j = 0; j < pairs.length; j += 1) {
+      const p = Object.assign({}, pairs[j], { aspect: frameAspect(fr, j) }); // ENV-45: пропорция кадра
+      renderFigurePair(el, p);
+    }
     return;
   }
   if (fr.kind === 'html' && fr.html) {
@@ -979,6 +1027,13 @@ function showFrame(box, it, k) {
     pairs.forEach((p, j) => {
       if (imgs[2 * j].getAttribute('src') !== p.light) imgs[2 * j].src = p.light;
       if (imgs[2 * j + 1].getAttribute('src') !== p.dark) imgs[2 * j + 1].src = p.dark;
+      // ENV-45: пропорция кадра может отличаться от прежнего — карточка пересчитывает предел высоты.
+      const fig = imgs[2 * j].closest('figure');
+      const aspect = frameAspect(fr, j);
+      if (fig) {
+        markFigureAspect(fig, aspect);
+        if (!(aspect > 0)) markFigureByLoad(fig, imgs[2 * j]);
+      }
     });
   } else {
     renderFrameMedia(box.media, fr);
