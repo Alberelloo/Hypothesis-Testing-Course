@@ -205,18 +205,39 @@ def _check_interact_files(out, files, tag, problems):
     return total
 
 
+def _expected_grid(axis, n):
+    """ENV-47: сколько значений обязано быть в сетке оси при бюджете `n` точек (зеркало
+    `runner.py::_grid21`): непрерывная ось — все значения шага, если они помещаются, иначе ровно n;
+    Dropdown/SelectionSlider — все варианты (обрезаны до n); Checkbox — [False, True]."""
+    t = axis.get('type')
+    if t == 'Checkbox':
+        return 2
+    if t in ('Dropdown', 'SelectionSlider'):
+        return min(n, len(axis.get('options') or []))
+    lo, hi, step = axis.get('min'), axis.get('max'), axis.get('step')
+    if t == 'IntSlider':
+        return min(n, int((hi - lo) // step) + 1)
+    if t == 'FloatLogSlider' or not step:
+        return n
+    n_steps = int(round((hi - lo) / step))
+    return n_steps + 1 if n_steps + 1 <= n else n
+
+
 def _verify_interact(out, manifest):
-    """ENV-21 D/E, ENV-93/94/96: структура ключа `interact`, сетка ↔ кадры, лимиты, sha256."""
+    """ENV-21 D/E, ENV-93/94/96: структура ключа `interact`, сетка ↔ кадры, лимиты, sha256.
+    ENV-47: сетка = n точек конфига (или overrides), SVG-вызов — не выше порога PNG."""
     problems = []
     entries = manifest.get('interact')
     if entries is None:
         return problems   # занятие собрано до ENV-21: показывается как сейчас
     if not isinstance(entries, list):
         return ['interact: ключ не список']
-    lim = _load_interact_cfg().get('limits') or {}
+    cfg = _load_interact_cfg()
+    lim = cfg.get('limits') or {}
     limit_call = int(float(lim.get('call_mb', 18)) * 1048576)
     limit_lesson = int(float(lim.get('lesson_mb', 40)) * 1048576)
     limit_course = int(float(lim.get('course_mb', 30)) * 1048576)
+    limit_svg = int(float(lim.get('svg_call_mb', 1.5)) * 1048576)
     for e in entries:
         tag = f"interact {e.get('cell')}#{e.get('call')}"
         if e.get('status') not in INTERACT_STATUSES:
@@ -240,6 +261,16 @@ def _verify_interact(out, manifest):
             problems.append(f'{tag}: значение по умолчанию не в сетке')
         if [f.get('index') for f in frames] != [g.get('index') for g in grid]:
             problems.append(f'{tag}: число кадров {len(frames)} != число значений сетки {len(grid)}')
+        n = int(cfg.get('grid', 20))
+        for ov in cfg.get('overrides') or []:   # ENV-47: исключение занятия/ячейки — как в исполнителе
+            if ov.get('lesson') == out.name and ov.get('cell') == e.get('cell'):
+                n = int(ov.get('grid', n))
+                break
+        expected = _expected_grid(axis, n)
+        # ENV-47: размер сетки — только у манифеста текущего инструмента; собранный прежним (grid 9) и так STALE
+        same_tool = manifest.get('tool_sha256') == _env_hashes(_find_lesson(out.name))[2]
+        if same_tool and len(grid) != expected:
+            problems.append(f'{tag}: в сетке {len(grid)} значений, ожидалось {expected} (сетка {n})')
         if sum(1 for f in frames if f.get('default')) != 1:
             problems.append(f'{tag}: кадров с default=true — {sum(1 for f in frames if f.get("default"))} (нужен 1)')
         if len({f.get('kind') for f in frames}) != 1:
@@ -259,6 +290,9 @@ def _verify_interact(out, manifest):
             call_bytes += _check_interact_files(out, _interact_files({'frames': [f]}), tag, problems)
         if call_bytes > limit_call:
             problems.append(f'{tag}: файлы вызова {call_bytes} байт > {limit_call}')
+        if {f.get('kind') for f in frames} == {'svg'} and call_bytes > limit_svg:
+            # ENV-47: SVG-вызов сверх порога обязан быть переснят PNG-парами light/dark
+            problems.append(f'{tag}: SVG-кадры {call_bytes} байт > порога PNG {limit_svg}')
         if e.get('ref'):
             files = _ref_files(e['ref'])
             for extra in e['ref'].get('more') or []:

@@ -102,6 +102,7 @@ _orig_show = plt.show
 _seq = [0]
 _captures = []   # список {"source", "fig", "kind"} (kind: "svg"|"png"), в порядке захвата
 _cur_source = [None]
+_png_copy = [False]  # ENV-47: при True рядом с SVG той же фигуры пишется PNG-пара (живой вызов interact — эталон PNG-кадров)
 _heavy_sources = set(__HEAVY_SOURCES__)  # id-источники тяжёлых ячеек занятия (heavy.json)
 
 _ip = get_ipython()
@@ -138,6 +139,8 @@ def _capture_open(after_light):
         else:
             lp = _capture_dir + "/fig_%03d_light.svg" % idx
             fig.savefig(lp, format='svg', bbox_inches='tight', metadata={"Date": None})
+            if _png_copy[0]:   # ENV-47: та же процедура, что у PNG-кадра (dpi, tight) — для сверки с кадром
+                fig.savefig(lp[:-4] + '.png', format='png', dpi=__PNG_DPI__, bbox_inches='tight')
         shots.append((num, idx))
     after_light()
     for num, idx in shots:
@@ -150,6 +153,9 @@ def _capture_open(after_light):
             dp = _capture_dir + "/fig_%03d_dark.svg" % idx
             fig.savefig(dp, format='svg', bbox_inches='tight', transparent=True,
                         metadata={"Date": None})
+            if _png_copy[0]:
+                fig.savefig(dp[:-4] + '.png', format='png', dpi=__PNG_DPI__, bbox_inches='tight',
+                            transparent=True)
         plt.close(fig)
         _captures.append({"source": _cur_source[0], "fig": idx, "kind": fmt})
     _flush_captures()
@@ -366,6 +372,14 @@ def _add21(res, s0, s1, t_first, lo, lineno, where, manual, decorator):
         'out': _outs21(_outputs_of21(w)), 'w': w, 'lineno': lineno, 'where': where, 'done': False})
 
 
+def _live_png21(lo):
+    """ENV-47: PNG-копия живого вызова гаснет после вызова, если он сам показал фигуру (plt.show внутри f).
+    Фигура, которую покажет flush в конце ячейки (без plt.show), снимается с копией — флаг гаснет
+    в служебной ячейке кадров (`_shoot21_call`)."""
+    if len(_captures) > lo:
+        _png_copy[0] = False
+
+
 class _Interact21(object):
     """Обёртка ipywidgets.interact / interact_manual (ENV-21 B.1): вызывает оригинал — виджет живёт как в
     ноутбуке, вывод и ожидание ADR 0027 те же, — и регистрирует вызов: параметры (kwargs_widgets после
@@ -387,13 +401,22 @@ class _Interact21(object):
         lo = len(_captures)
         s0 = _rng21()
         t0 = _time21.perf_counter()
-        res = self._orig(*args, **kwargs)
+        _png_copy[0] = True   # ENV-47: фигуры живого вызова — SVG + PNG-копия (эталон, если кадры уйдут в PNG)
+        try:
+            res = self._orig(*args, **kwargs)
+        finally:
+            _live_png21(lo)
         t_first = _time21.perf_counter() - t0
         s1 = _rng21()
         if f is None:
             # @interact(параметр=…): оригинал вернул фабрику, виджет появится при вызове с функцией
             def _decorated(fn):
-                out = res(fn)
+                lo = len(_captures)
+                _png_copy[0] = True
+                try:
+                    out = res(fn)
+                finally:
+                    _live_png21(lo)
                 _safe21(lambda: _add21(out, _rng21(), None, None, lo, lineno, where, False, True))
                 return out
             return _decorated
@@ -616,10 +639,12 @@ def _shoot21_frames(r, base, name, grid, default, budget, t0, stem):
 
 def _shoot21_call(r, cid):
     """Кадры одного перехваченного вызова (ENV-21 D/E) → запись манифеста: `ok` либо `static` с причиной."""
+    _png_copy[0] = False   # ENV-47: захваты живого вызова ячейки закончились — дальше снимаются кадры
     budget = float(_cfg21.get('frame_budget_s', 120))
     limits = _cfg21.get('limits') or {}
     file_b = int(float(limits.get('file_mb', 3)) * 1048576)
     call_b = int(float(limits.get('call_mb', 18)) * 1048576)
+    svg_b = int(float(limits.get('svg_call_mb', 1.5)) * 1048576)   # ENV-47: порог SVG-вызова → PNG-пары
     # Выводы живого вызова: Output-виджет наполняется с отложенным сбросом — на момент возврата
     # interact() он ещё пуст, поэтому перечитываем здесь (служебная ячейка идёт следом). Если живой
     # вызов показал фигуры — его text/plain (`<Figure size …>`) не текст: как в кадрах, только печать.
@@ -645,7 +670,7 @@ def _shoot21_call(r, cid):
     free = [(n, wg) for n, wg in r['params'] if n and not isinstance(wg, _iw21.fixed)]
     if not free:
         return static('no_parameter', 'все аргументы — fixed(..)')
-    n = int(_cfg21.get('grid', 9))
+    n = int(_cfg21.get('grid', 20))
     axis = None
     for ov in _cfg21.get('overrides') or []:
         if ov.get('lesson') == _lesson21 and ov.get('cell') == cid:
@@ -696,6 +721,9 @@ def _shoot21_call(r, cid):
                     over = 'файл кадра > %d байт' % file_b
             if over is None and total > call_b:
                 over = 'сумма файлов вызова %d > %d байт' % (total, call_b)
+            if over is None and kinds == ['svg'] and not png and total > svg_b:
+                # ENV-47: SVG-вызов сверх порога → PNG-пары light/dark (кадры 20 точек в SVG не влезают в лимит курса)
+                over = 'сумма SVG-файлов вызова %d > порога PNG %d байт' % (total, svg_b)
             if over is None:
                 break
             if attempt == 1 and kinds == ['svg'] and not png:
@@ -717,8 +745,15 @@ def _shoot21_call(r, cid):
                       for nm, wg in r['params'] if nm != name])
     res['t_frames'] = _time21.perf_counter() - t0
     caps = list(range(r['lo'], r['end']))   # захваты живого вызова: plt.show() внутри f / фигура в конце ячейки
-    if caps and kinds[0] == ('png' if _captures[caps[0]].get('kind') == 'png' else 'svg'):
-        res['ref'] = {'caps': caps}
+    if caps and kinds[0] in ('svg', 'png'):
+        live = 'png' if _captures[caps[0]].get('kind') == 'png' else 'svg'
+        copy_ok = kinds[0] == 'png' and all(
+            _os21.path.isfile('%s/fig_%03d_%s.png' % (_capture_dir, i, side))
+            for i in caps for side in ('light', 'dark'))
+        if live == kinds[0] or copy_ok:
+            # ENV-94: эталон — захват живого вызова в формате кадров; для PNG, выбранных по порогу, —
+            # PNG-копия живой фигуры, снятая той же процедурой _capture_open (dpi, tight, transparent)
+            res['ref'] = {'caps': caps, 'ext': kinds[0]}
     elif r.get('ref_fw') is not None and kinds[0] == 'plotly' and any(fr['default'] for fr in frames):
         # ENV-22: эталон — JSON FigureWidget живого вызова; кадр по умолчанию записан из него же
         res['ref'] = {'plotly': stem + '__ref.plotly.json'}
@@ -1000,11 +1035,13 @@ def _interact_entry(c, capture_dir, inter_dir):
         return {'path': 'interact/' + name, 'sha256': _sha256(inter_dir / name),
                 'bytes': (inter_dir / name).stat().st_size}
 
-    def pairs(caps, stem):
+    def pairs(caps, stem, ext=None):
         out = []
         for j, i in enumerate(caps):
             s = stem if len(caps) == 1 else f'{stem}-{j + 1}'
-            ext = 'png' if (capture_dir / f'fig_{i:03d}_light.png').is_file() else 'svg'
+            # ENV-47: формат задаёт запись (у живого вызова рядом с SVG лежит PNG-копия — эталон берётся
+            # в формате кадров); без указания — по файлу на диске
+            ext = ext or ('png' if (capture_dir / f'fig_{i:03d}_light.png').is_file() else 'svg')
             out.append({'light': copy(capture_dir / f'fig_{i:03d}_light.{ext}', f'{s}-light.{ext}'),
                         'dark': copy(capture_dir / f'fig_{i:03d}_dark.{ext}', f'{s}-dark.{ext}')})
         return out
@@ -1044,7 +1081,7 @@ def _interact_entry(c, capture_dir, inter_dir):
         if c.get('default_from_ref'):
             e['default_from_ref'] = True   # кадр по умолчанию не пересчитывался, а записан из эталона
     elif ref.get('caps'):
-        ps = pairs(ref['caps'], c['stem'] + '__ref')
+        ps = pairs(ref['caps'], c['stem'] + '__ref', ref.get('ext'))
         e['ref'] = {'light': ps[0]['light']['path'], 'dark': ps[0]['dark']['path'],
                     'sha256': {'light': ps[0]['light']['sha256'], 'dark': ps[0]['dark']['sha256']}}
         if len(ps) > 1:   # живой вызов показал несколько фигур — эталон каждой

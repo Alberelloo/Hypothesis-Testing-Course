@@ -1,12 +1,28 @@
 {
- "version": 1,
- "grid": 9,
- "frame_budget_s": 120,
- "limits": {
-  "file_mb": 3,
-  "call_mb": 18,
-  "lesson_mb": 40,
-  "course_mb": 30
- },
- "overrides": []
-}
+  "version": 1,
+  "grid": 20,
+  "frame_budget_s": 120,
+  "limits": {
+   "file_mb": 3,
+   "call_mb": 18,
+   "lesson_mb": 40,
+   "course_mb": 30,
+   "svg_call_mb": 1.5
+  },
+  "overrides": [
+   {
+    "lesson": "l10",
+    "cell": "code-035",
+    "grid": 15,
+    "reason": "время кадра растёт с K (compare_methods: n_sim=8000 симуляций на взгляд): 9 кадров (сумма K по сетке 227) — 54,7 с; при 20 точках (сумма K 511) оценка 123 с — за пределами бюджета кадров 120 с; 15 точек (сумма K 383) — оценка 92 с",
+    "task": "ENV-47"
+   },
+   {
+    "lesson": "l10",
+    "cell": "Av2rA3xrM_tL",
+    "grid": 10,
+    "reason": "heatmap plotly (сетка 120×240): кадр — JSON в среднем 0,39 МиБ, PNG-пары к нему неприменимы; при 20 кадрах вызов с эталоном ≈ 8,3 МиБ — почти треть лимита курса 30 МиБ; 10 кадров — ≈ 4,3 МиБ",
+    "task": "ENV-47"
+   }
+  ]
+ }

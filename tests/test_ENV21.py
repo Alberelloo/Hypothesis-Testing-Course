@@ -120,6 +120,12 @@ def _manifest(slug):
     return json.loads((FIG / slug / "manifest.json").read_text(encoding="utf-8"))
 
 
+def _tool_stale(slug):
+    """ENV-47: манифест собран прежним инструментом (tool_sha256 ≠ текущему) — ждёт перевыполнения."""
+    build = _load("figures_build_stale", ROOT / "figures" / "build.py")
+    return _manifest(slug).get("tool_sha256") != build._env_hashes(_lesson_dir(slug))[2]
+
+
 def _interact_manifests():
     """[(слаг, манифест)] занятий, чей манифест уже несёт ключ `interact`."""
     out = []
@@ -154,12 +160,13 @@ def _entry_files(entry):
 # ---------------------------------------------------------------- ENV-93: структура
 
 def test_env_93_interact_json_closed_schema():
-    """ENV-93: `figures/interact.json` — закрытая схема (A): version 1, сетка 9, бюджет 120 с, лимиты
-    файла/вызова/занятия/курса (D), исключения — только с `reason` и `task`."""
+    """ENV-93: `figures/interact.json` — закрытая схема (A): version 1, сетка (ENV-47: 20), бюджет 120 с,
+    лимиты файла/вызова/занятия/курса (D) и порог SVG-вызова → PNG (ENV-47), исключения — только с `reason`
+    и `task`."""
     cfg = json.loads(INTERACT_JSON.read_text(encoding="utf-8"))
     assert set(cfg) == {"version", "grid", "frame_budget_s", "limits", "overrides"}
-    assert cfg["version"] == 1 and cfg["grid"] == 9 and cfg["frame_budget_s"] == 120
-    assert set(cfg["limits"]) == {"file_mb", "call_mb", "lesson_mb", "course_mb"}
+    assert cfg["version"] == 1 and cfg["grid"] == 20 and cfg["frame_budget_s"] == 120
+    assert set(cfg["limits"]) == {"file_mb", "call_mb", "lesson_mb", "course_mb", "svg_call_mb"}
     assert cfg["limits"]["file_mb"] == 3 and cfg["limits"]["call_mb"] == 18
     assert cfg["limits"]["lesson_mb"] == 40 and cfg["limits"]["course_mb"] <= 30
     assert isinstance(cfg["overrides"], list)
@@ -368,7 +375,10 @@ def test_env_96_ast_recount_and_statuses():
     assert len({(e["cell"], e["call"]) for e in entries}) == len(entries), "статус не один на кандидата"
     assert all(e["status"] in STATUSES for e in entries)
     assert [e["status"] for e in entries] == ["ok", "ok"], entries
-    assert all(len(e["frames"]) == 9 for e in entries), "по 9 кадров на вызов (сетка 9)"
+    # ENV-47: сетка 20; prior_mean (−2…2, шаг 0,25) помещается целиком — 17 значений, alpha — 20. Манифест
+    # прежнего инструмента (ждёт перевыполнения: test_ENV47::test_env47_rollout_complete) — ровно 9 и 9.
+    assert [len(e["frames"]) for e in entries] == [len(e["grid"]) for e in entries] == (
+        [9, 9] if _tool_stale(SLUG) else [17, 20]), entries
 
     for rel in ("tests/numcheck.py", "tests/num_explained.py"):
         text = (ROOT / rel).read_text(encoding="utf-8")
@@ -398,6 +408,8 @@ def test_env_22_l10_figure_widget_calls_shot_as_plotly_frames():
     for e in entries:
         assert e["status"] == "ok" and e["reason"] is None, (e["cell"], e["status"], e.get("reason"))
         axis, grid, frames = e["axis"], e["grid"], e["frames"]
+        # ENV-47: л10 ещё ждёт перевыполнения (манифест прежнего инструмента, сетка 9); при сетке 20 здесь
+        # ожидается {"Av2rA3xrM_tL": 10, "8b4ToC1BUr4u": 20, "code-035": 15} (тесты ENV-47 следят за раскаткой).
         assert len(frames) == len(grid) == 9 and [f["index"] for f in frames] == list(range(9))
         assert {f["kind"] for f in frames} == {"plotly"}, e["cell"]
         di = axis["default_index"]
@@ -606,11 +618,12 @@ def test_env_32_synthetic_frames_do_not_change_notebook(tmp_path):
     demo1 = by_cell[("demo1", 1)]
     # H2: параметры после разбора аббревиатур
     assert demo1["axis"]["name"] == "mu" and demo1["axis"]["type"] == "FloatSlider"
-    assert demo1["axis"]["default"] == 0.0 and demo1["axis"]["default_index"] == 4
+    assert demo1["axis"]["default"] == 0.0 and demo1["axis"]["default_index"] == 8
     assert [(p["name"], p["type"], p["value"]) for p in demo1["fixed"]] == [
         ("n", "IntSlider", 5), ("label", "Dropdown", 0), ("flag", "Checkbox", True)]
-    assert [p["value"] for p in demo1["grid"]] == [-2.0, -1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0]
-    assert len(demo1["frames"]) == len(demo1["grid"]) == 9
+    # ENV-47: сетка 20, весь диапазон (шаг 0,25 → 17 значений) помещается — все значения шага
+    assert [p["value"] for p in demo1["grid"]] == [round(-2.0 + 0.25 * k, 2) for k in range(17)]
+    assert len(demo1["frames"]) == len(demo1["grid"]) == 17
     assert {f["kind"] for f in demo1["frames"]} == {"svg"}
     default = next(f for f in demo1["frames"] if f["default"])
     # H4: кадр по умолчанию = эталон живого вызова, байт в байт
