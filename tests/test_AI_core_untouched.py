@@ -20,6 +20,12 @@ AI04-INV-5 (INV-8, hours_canon.py), AI04-INV-7 (негативные прове�
 только числа; в записанной markdown-ячейке меняется только `source` и не добавляются числа, metadata/outputs/id/тип/порядок
 ячеек — как на базе. Защита записи — `test_env29d_text_layer_guards`, детекторы — `test_neg_env29d_text_detectors` и
 `test_neg_env29d_number_predicate_unit`.
+Слой ENV-42b (запись `PINNED_EDITS`): исправление подтверждённых дефектов ревизии курса (`reports/course-walkthrough-verify.md`,
+§2A) в л05 (ячейки 12, 17, 36, 37, 78), л07 (35) и л08 (25) — код, текст и новое число. Правило — по ожидаемому содержимому:
+для каждой записанной ячейки хранится sha256 её `source` после правки, и текущий `source` должен совпасть с ним; любая иная
+правка записанной ячейки и любая правка вне записи краснеют, `outputs`/`metadata` — по общему правилу. л07/35 — осознанное
+исключение для ядра ADR (ADR 0042, дополнение ENV-42b). Защита записи — `test_env42b_pinned_layer_guards`, детекторы —
+`test_neg_env42b_pinned_detectors`.
 """
 from __future__ import annotations
 
@@ -221,6 +227,9 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
     for i, (b, h) in enumerate(zip(b_cells, h_cells)):
         cid = _cell_id(b)
         label = f"{tag}: ячейка {i}" + (f" ({cid})" if cid else "")
+        if (key, cid) in PINNED_EDITS:
+            errs += _pinned_cell_errors(label, b, h, PINNED_EDITS[(key, cid)])
+            continue   # ENV-42b: source записанной ячейки сверяется с зарегистрированным sha256
         if (key, cid) in ENV_TEXT_EDITS and b.get("cell_type") == h.get("cell_type") == "markdown":
             errs += _text_cell_errors(label, b, h)   # ENV-29d: только source, без новых чисел; outputs — как на базе
             continue
@@ -629,6 +638,64 @@ def _shared_layer_errors(base: str, key: str, rel: str, late_nb: dict | None = N
                    if b_nb["cells"][i].get("source") == t_nb["cells"][i].get("source")]
     return errors
 
+
+# ENV-42b: правки по подтверждённым дефектам ревизии курса (reports/course-walkthrough-verify.md, §2A). В л05, л07 и л08
+# правки меняют и код, и текст с новым числом (11.3), поэтому слоя ENV_TEXT_EDITS («только source, без новых чисел, вне ядра»)
+# недостаточно. Правило — по ожидаемому содержимому (ADR 0042, дополнение ENV-42b): (занятие, id ячейки) -> {task, sha256},
+# где sha256 — свёртка `source` ячейки после правки; текущий `source` должен совпасть с ним ровно. Иная правка записанной
+# ячейки (хоть один символ) и правка вне записи — красные; outputs (только у code-ячейки) и metadata — по общему правилу ENV-09.
+# л07/35 — исключение для ядра ADR; допустимо, потому что метод не изменён, а снято ложное утверждение, и любая иная правка
+# этой ячейки краснеет (решение ведущего 2026-12-12, ADR 0042):
+# ENV-42b: текст ядра л07/35 исправлен по подтверждённому дефекту (Type M 1.125 при мощности 0.800), правило `ENV-09` для этой ячейки заменено проверкой по зарегистрированному sha256
+# Мёртвая запись (на настоящем дереве ячейка равна базе) ловит защита записи. Защита записи — test_env42b_pinned_layer_guards,
+# детекторы — test_neg_env42b_pinned_detectors.
+PINNED_EDITS = {
+    ("05", "cc9b9c245a5f"): {"task": "ENV-42b", "sha256": "04711181c8b7dd5acab2bfc80605c713eb89069a6d7910ddae5d766ff2a7e250"},   # 12 — колонка «Смещение, %» и печать цены винзоризации (код)
+    ("05", "62478f1c6eb4"): {"task": "ENV-42b", "sha256": "c0bfac1cada975dce0e24b6b96b06634f2bf38589856c72968451277afb5bc19"},   # 17 — «Смещение остаётся: … на 11.3% ниже истинного эффекта»
+    ("05", "6f3808d4c644"): {"task": "ENV-42b", "sha256": "9ce45ad2da41c1d8829c8d292833d85b76f7b8e3c7694492517e2e1859deee3b"},   # 36 — обрезка вероятности клика — часть генератора, а не приём анализа
+    ("05", "c4411ef6d009"): {"task": "ENV-42b", "sha256": "9d872151a5fff9f674f53ac9b80b3f4e2c4aa05ada73d7569a05eaebafb218c5"},   # 37 — np.clip(ctr, 0.0, 1.0) в generate_ctr_data (код)
+    ("05", "c82d5e19276f"): {"task": "ENV-42b", "sha256": "e9ba95e72e8a693f2c3701d2c6a7e6b20e6e0544043f13dda0adb87bb62c7e8e"},   # 78 — «Винзоризация … — с ценой: оценка занижена на 11.3%»
+    ("07", "bc24083365ed"): {"task": "ENV-42b", "sha256": "6b5fe1beae7afe5570f4bfbaf2d6bbc71c80ed7e389bca30374e3776d6a65ea2"},   # 35 — ядро ADR, исключение по ADR 0042: расчёт убирает ошибку S, но не M
+    ("08", "5zhPD1CzX7PL"): {"task": "ENV-42b", "sha256": "fe39a954e5dd0fb157d0ee80c9f7f677dfa49aac44355ca489653a7de540903c"},   # 25 — замкнутая процедура отвергает ровно элементарную H1
+}
+
+
+def _pinned_cell_errors(label: str, b: dict, h: dict, rec: dict) -> list[str]:
+    """Правило записанной ячейки (PINNED_EDITS, слой ENV-42b) относительно базы (пустой список = норма):
+    (1) всё, кроме source, — по общему правилу ENV-09: любой другой ключ (metadata, execution_count, …) и id равны базе,
+        тип тот же, outputs меняются только у code-ячейки;
+    (2) source — либо базовый (нетронутая копия базы проходит критерий 1), либо ровно зарегистрированный:
+        sha256(source) == rec["sha256"]; иная правка, даже в один символ, — красная;
+    (3) мёртвая запись (на настоящем дереве ячейка равна базе) ловит защита записи — _pinned_layer_errors."""
+    errs = [f"{label}: {k} изменён" for k in sorted(set(b) | set(h))
+            if k not in ("outputs", "source", "id", "cell_type") and b.get(k) != h.get(k)]
+    if _cell_id(b) != _cell_id(h):
+        errs.append(f"{label}: id изменён")
+    if b.get("cell_type") != h.get("cell_type"):
+        errs.append(f"{label}: тип изменён")
+    elif b["cell_type"] != "code" and b.get("outputs") != h.get("outputs"):
+        errs.append(f"{label}: outputs изменён")
+    if _src(h) != _src(b) and hashlib.sha256(_src(h).encode("utf-8")).hexdigest() != rec["sha256"]:
+        errs.append(f"{label}: source не совпадает с зарегистрированным {rec['task']} (sha256)")
+    return errs
+
+
+def _pinned_layer_errors(base: str, key: str, head: Path = REPO) -> list[str]:
+    """Защита записи PINNED_EDITS занятия на дереве head (пустой список = норма): каждая записанная ячейка есть
+    на базе и на дереве и на дереве отличается от базы по source — мёртвая запись даёт красный тест
+    (test_env42b_pinned_layer_guards)."""
+    rel = f"{_folder(base, key)}/lecture.ipynb"
+    b_by, h_by = _by_cid(_base_nb(base, rel)), _by_cid(_head_nb(head, rel))
+    errors: list[str] = []
+    for (k, cid), rec in sorted(PINNED_EDITS.items()):
+        if k != key:
+            continue
+        b, h = b_by.get(cid), h_by.get(cid)
+        if b is None or h is None:
+            errors.append(f"{key}: запись {cid} ({rec['task']}): ячейка на дереве или на базе не найдена")
+        elif _src(h) == _src(b):
+            errors.append(f"{key}: запись {cid} ({rec['task']}) мертва: ячейка на дереве не отличается от базы")
+    return errors
 
 # ENV-29d: слой текстовых правок в лекциях ядра. Запись (занятие, id ячейки) -> задача. AI-04 INV-1 замораживает 01–08 к базе
 # против случайных правок AI-трека; ядром по политике курса (CLAUDE.md §3.7) считаются только 03/07/12/15 и П1–П2, поэтому
@@ -2175,3 +2242,119 @@ def test_neg_env09e_calc_detectors(base, calc_pristine, tmp_path):
         for fn, want in cases:
             errs = run(fn)
             assert len(errs) == 1 and want in errs[0], (key, want, errs)
+
+# ---------------------------------------------------------------- слой ENV-42b (правки по подтверждённым дефектам: ожидаемое содержимое)
+
+ENV42B_KEYS = ["05", "07", "08"]
+ENV42B_ADR = "docs/decisions/0042-core-text-edit-layer.md"   # исключение для ядра (л07/35) названо здесь строкой решения
+ENV42B_ADR_LINE = "ENV-42b: текст ядра л07/35 исправлен по подтверждённому дефекту (Type M 1.125 при мощности 0.800), правило `ENV-09` для этой ячейки заменено проверкой по зарегистрированному sha256"   # решение ведущего 2026-12-12 — слово в слово
+
+
+@pytest.fixture(scope="module")
+def env42b_pristine(tmp_path_factory, base):
+    """{(ревизия, ключ): копия папки лекции} — источник мутаций слоя ENV-42b (HEAD — с правками, база — без них)."""
+    return {(rev, key): _lec_copy(tmp_path_factory.mktemp(f"lec-env42b-{rev[:7]}-{key}"), base, rev, key)
+            for rev in ("HEAD", base) for key in ENV42B_KEYS}
+
+
+def _env42b_rel(base: str, key: str) -> str:
+    return f"{_folder(base, key)}/lecture.ipynb"
+
+
+def _env42b_touch(cell: dict) -> None:
+    """Один символ в source (последний); представление — список строк или строка — сохраняется."""
+    lines = _src_lines(cell)
+    lines[-1] = lines[-1][:-1] + ("а" if lines[-1][-1] != "а" else "б")
+    cell["source"] = lines if isinstance(cell.get("source"), list) else "".join(lines)
+
+
+def _env42b_append(cell: dict, line: str) -> None:
+    """Добавить строку в конец source, сохранив представление (список строк или строка)."""
+    if isinstance(cell.get("source"), list):
+        src = list(cell["source"])
+        if src and not src[-1].endswith("\n"):
+            src[-1] += "\n"
+        cell["source"] = src + [line]
+    else:
+        cell["source"] = cell["source"] + ("" if cell["source"].endswith("\n") else "\n") + line
+
+
+def test_env42b_pinned_layer_guards(base):
+    """ENV-42b, защита записи PINNED_EDITS на настоящем дереве (критерий 1 с записью — test_inv_1_core_bytes_equal_base):
+    (0) запись называет одну задачу ENV-42b и только занятия л05, л07, л08 — чужие слои (л01 — ENV-40/ENV-42a,
+        л13, л14, л16, л17 — ENV-42d) она не покрывает;
+    (1) в ядре ADR 0036 записана ровно л07/35, и это исключение названо в ADR 0042 строкой решения ENV42B_ADR_LINE;
+    (2) запись живая: каждая записанная ячейка на дереве отличается от базы по source и её sha256 совпадает
+        с зарегистрированным; её id уникален в ноутбуке;
+    (3) запись точная: критерий 1 по л05, л07, л08 зелёный — иных правок сверх правила ENV-09 в них нет."""
+    assert {rec["task"] for rec in PINNED_EDITS.values()} == {"ENV-42b"}
+    assert {k for k, _ in PINNED_EDITS} == set(ENV42B_KEYS)
+    assert sorted(k for k, _ in PINNED_EDITS if k in ADR_CORE) == ["07"]
+    assert ENV42B_ADR_LINE in (REPO / ENV42B_ADR).read_text(encoding="utf-8"), \
+        "исключение для ядра не названо в ADR 0042 строкой решения"
+    for key in ENV42B_KEYS:
+        assert _pinned_layer_errors(base, key) == [], key
+    for (key, cid), rec in sorted(PINNED_EDITS.items()):
+        h_nb = _head_nb(REPO, _env42b_rel(base, key))
+        h = _by_cid(h_nb)[cid]
+        assert hashlib.sha256(_src(h).encode("utf-8")).hexdigest() == rec["sha256"], (key, cid)
+        assert sum(_cell_id(c) == cid for c in h_nb["cells"]) == 1, (key, cid)
+    assert core_files_errors(base, REPO, keys=ENV42B_KEYS) == []
+
+
+def test_neg_env42b_pinned_detectors(base, env42b_pristine, tmp_path):
+    """ENV-42b, детекторы на копиях л05, л07, л08 — ровно одна ошибка на мутацию: один символ в source записанной ячейки;
+    metadata и тип записанной ячейки; outputs в записанной markdown-ячейке; слово в markdown-ячейке и строка кода
+    в ячейке вне записи; мёртвая запись (source возвращён к базе) — красная у защиты записи. Нетронутая копия HEAD
+    и нетронутая копия базы зелёные; outputs записанной code-ячейки меняются свободно — правило ENV-09 слой не отбирает."""
+    def run(key, fn, rev="HEAD"):
+        return core_files_errors(base, _mutated(base, env42b_pristine, tmp_path, rev, key, fn), keys=[key])
+
+    def dead(key, fn):
+        return _pinned_layer_errors(base, key, head=_mutated(base, env42b_pristine, tmp_path, "HEAD", key, fn))
+
+    def word(by, cid):
+        c = by[cid]
+        lines = _src_lines(c)
+        lines[-1] = lines[-1].rstrip("\n") + " слово\n"
+        c["source"] = lines if isinstance(c.get("source"), list) else "".join(lines)
+
+    for key in ENV42B_KEYS:
+        ids = sorted(cid for k, cid in PINNED_EDITS if k == key)
+        by = _by_cid(_load(_lec_nb(env42b_pristine[("HEAD", key)], base, key)))
+        base_by = _by_cid(_base_nb(base, _env42b_rel(base, key)))
+        md = next(_cell_id(c) for c in by.values()
+                  if c["cell_type"] == "markdown" and _cell_id(c) and _cell_id(c) not in ids and _src(c).strip())
+        code = next(_cell_id(c) for c in by.values()
+                    if c["cell_type"] == "code" and _cell_id(c) and _cell_id(c) not in ids)
+        assert run(key, lambda nb: None) == [] and dead(key, lambda nb: None) == [], key
+        assert run(key, lambda nb: None, rev=base) == [], key          # нетронутая копия базы проходит критерий 1
+        for cid in ids:
+            cases = [
+                (lambda nb, cid=cid: _env42b_touch(_by_cid(nb)[cid]),
+                 f"({cid}): source не совпадает с зарегистрированным ENV-42b (sha256)"),
+                (lambda nb, cid=cid: _by_cid(nb)[cid].setdefault("metadata", {}).__setitem__("env42b", True),
+                 f"({cid}): metadata изменён"),
+                (lambda nb, cid=cid: _by_cid(nb)[cid].__setitem__("cell_type", "raw"), f"({cid}): тип изменён"),
+            ]
+            if by[cid]["cell_type"] == "markdown":
+                cases.append((lambda nb, cid=cid: _by_cid(nb)[cid].__setitem__("outputs", []), f"({cid}): outputs изменён"))
+            else:
+                assert run(key, lambda nb, cid=cid: _by_cid(nb)[cid].__setitem__(
+                    "outputs", [{"output_type": "stream", "name": "stdout", "text": ["перевыполнение"]}])) == [], (key, cid)
+            for fn, want in cases:
+                errs = run(key, fn)
+                assert len(errs) == 1 and errs[0].endswith(want), (key, want, errs)
+            revert = lambda nb, cid=cid: _by_cid(nb)[cid].__setitem__("source", base_by[cid]["source"])   # мёртвая запись
+            assert run(key, revert) == [], key                                          # отклонения от базы нет
+            errs = dead(key, revert)
+            assert len(errs) == 1 and cid in errs[0] and errs[0].endswith("мертва: ячейка на дереве не отличается от базы"), (key, errs)
+            errs = dead(key, lambda nb, cid=cid: nb["cells"].remove(_by_cid(nb)[cid]))
+            assert len(errs) == 1 and f"запись {cid} (ENV-42b): ячейка на дереве или на базе не найдена" in errs[0], (key, errs)
+        outside = [
+            (lambda by: word(by, md), md, "source изменён вне чисел"),
+            (lambda by: _env42b_append(by[code], "x = 1\n"), code, "source изменён (сверх строки SEED и явного сида)"),
+        ]
+        for fn, cid, want in outside:
+            errs = run(key, lambda nb, fn=fn: fn(_by_cid(nb)))
+            assert len(errs) == 1 and errs[0].endswith(f"({cid}): {want}"), (key, cid, errs)
