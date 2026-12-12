@@ -14,6 +14,12 @@ AI04-INV-5 (INV-8, hours_canon.py), AI04-INV-7 (негативные прове�
 вызова библиотеки). Правило проверяется по JSON-ключам и по строкам source (`core_files_errors` → `_notebook_errors`);
 метаданные, состав/порядок/id/типы ячеек, `execution_count` и все прочие файлы — как на базе. Детекторы и положительный
 контроль — тесты `test_neg_env09_*` / `test_pos_env09_*` (мутации во временных копиях лекций).
+
+Слой ENV-29d (запись `ENV_TEXT_EDITS`): текстовые правки лекций 02 и 08 (ENV-29a, ENV-29d — устранение ложных утверждений
+о существовании эффекта из значимости) зарегистрированы поимённо. Ожидание не ослаблено: вне записи в markdown меняются
+только числа; в записанной markdown-ячейке меняется только `source` и не добавляются числа, metadata/outputs/id/тип/порядок
+ячеек — как на базе. Защита записи — `test_env29d_text_layer_guards`, детекторы — `test_neg_env29d_text_detectors` и
+`test_neg_env29d_number_predicate_unit`.
 """
 from __future__ import annotations
 
@@ -195,7 +201,8 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
     состав, порядок, id и тип ячеек, `metadata` (ячейки и ноутбука), `execution_count` и прочие ключи равны базе;
     code-ячейка — только `outputs` и то, что разрешает `_code_source_errors`; markdown-ячейка — только числа
     в source. ENV-25: в markdown-ячейках записи INDENT_EDITS (слой отступов ENV-15) — ещё и отступы строк
-    (indent=False — допуск снят: материал детектора «запись живая»)."""
+    (indent=False — допуск снят: материал детектора «запись живая»). ENV-29d: markdown-ячейка записи ENV_TEXT_EDITS
+    (слой текстовых правок) отличается от базы по `_text_cell_errors` — только source и без новых чисел."""
     b_nb, h_nb = _base_nb(base, rel), _head_nb(head, rel)
     tag = f"{key}: {Path(rel).name}"
     errs = [f"{tag}: ключ ноутбука {k!r} изменён" for k in sorted(set(b_nb) | set(h_nb))
@@ -208,6 +215,9 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
     for i, (b, h) in enumerate(zip(b_cells, h_cells)):
         cid = _cell_id(b)
         label = f"{tag}: ячейка {i}" + (f" ({cid})" if cid else "")
+        if (key, cid) in ENV_TEXT_EDITS and b.get("cell_type") == h.get("cell_type") == "markdown":
+            errs += _text_cell_errors(label, b, h)   # ENV-29d: только source, без новых чисел; outputs — как на базе
+            continue
         errs += [f"{label}: {k} изменён" for k in sorted(set(b) | set(h))
                  if k not in ("outputs", "source", "id") and b.get(k) != h.get(k)]
         if _cell_id(b) != _cell_id(h):
@@ -231,7 +241,8 @@ def core_files_errors(base: str, head: Path, keys=CORE_KEYS, indent: bool = True
     """Критерий 1 (редакция ENV-09e, ADR 0036 D8): в папках занятий `keys` нет удалённых и новых файлов; всё, кроме
     ноутбуков занятия, побайтно равно базе; ноутбук отличается от базы только разрешённым перевыполнением
     (`_notebook_errors`): outputs, строка SEED в первой code-ячейке, числа markdown (вне ядра ADR — ещё явный сид
-    вызова библиотеки). ENV-25: indent — допуск отступов строк в markdown-ячейках записи INDENT_EDITS (слой ENV-15)."""
+    вызова библиотеки). ENV-25: indent — допуск отступов строк в markdown-ячейках записи INDENT_EDITS (слой ENV-15).
+    ENV-29d: markdown-ячейки записи ENV_TEXT_EDITS — только source и без новых чисел (`_text_cell_errors`)."""
     errors = []
     files = worktree_files(head)
     for key in keys:
@@ -430,6 +441,101 @@ def _indent_layer_errors(base: str, key: str, rel: str, late_nb: dict | None = N
                 errors.append(f"{key}: {task}: ячейка {cid}: слой меняет больше, чем отступы строк "
                               f"записанной markdown-ячейки")
         errors += [f"{key}: {task}: запись {cid} мертва: коммит задачи ячейку не меняет" for cid in sorted(ids - touched)]
+    return errors
+
+
+# ENV-29d: слой текстовых правок в лекциях ядра. Запись (занятие, id ячейки) -> задача. AI-04 INV-1 замораживает 01–08 к базе
+# против случайных правок AI-трека; ядром по политике курса (CLAUDE.md §3.7) считаются только 03/07/12/15 и П1–П2, поэтому
+# л02 и л08 редактируемы. ENV-29a (6bf8c7c) и ENV-29d устранили из них ложные утверждения о существовании эффекта из
+# значимости («заключаем, что эффект существует», «данные подтверждают гипотезу», «эффект доказан»). Правило ENV-09 (в markdown
+# только числа) при живом тексте невыполнимо, поэтому нужен не откат, а зарегистрированный слой: вне записи правило то же,
+# в записанной markdown-ячейке меняется только `source`, числа можно убирать, добавлять нельзя; ядро ADR регистрировать
+# нельзя. Защита записи — _text_layer_errors (test_env29d_text_layer_guards), детекторы — test_neg_env29d_text_detectors.
+ENV_TEXT_EDITS = {
+    ("02", "mvArOYEezZwu"): "ENV-29d",   # ячейка 10 — вердикт аналитики: «отвергается ли нулевая гипотеза на уровне значимости»
+    ("02", "PsZii5EdGQID"): "ENV-29d",   # 14 — TOST: «отвергаем H_0 … это не гарантия, что разница в пределах (–δ, +δ)»
+    ("02", "OUs12ravYdAN"): "ENV-29d",   # 20 — таблица дизайнов: «проверка гипотезы» вместо «доказательство гипотезы»
+    ("02", "gM_Ap0KwRdda"): "ENV-29d",   # 24 — формулировки для заказчика: «H_0 отвергнута на уровне α»
+    ("02", "eVpXBJeJUTah"): "ENV-29a",   # 50 — «отвергаем H_0 на уровне α; это не гарантия, что эффект есть»
+    ("02", "64r9LoXmaoBf"): "ENV-29a",   # 57 — то же
+    ("02", "o9S61L8YUv5X"): "ENV-29a",   # 66 — то же
+    ("02", "oCHWuHYIUzqg"): "ENV-29a",   # 73 — то же
+    ("08", "b6vwXFIHwGoc"): "ENV-29d",   # 6 — «эффект по основной метрике не значим» вместо «не доказан его эффект»
+    ("08", "UlNq0PWP94QW"): "ENV-29d",   # 9 — «если эффект A статистически значим» вместо «если это удалось доказать»
+    ("08", "LVN8rbUz-P-P"): "ENV-29d",   # 11 — «эффект … ещё не значим» вместо «не доказал превосходства»
+    ("08", "iHJArZW1Chi1"): "ENV-29d",   # 62 — «проверить … и получить статистически значимый результат» вместо «доказать»
+    ("08", "gen118"): "ENV-29d",         # 73 — «эффект варианта по revenue статистически значим» вместо «доказал эффект»
+    ("08", "gen120"): "ENV-29d",         # 75 — «без значимого эффекта по revenue» вместо «не доказал эффект»
+}
+HYP_LABEL = re.compile(r"H_\{?[01]\}?")   # метки гипотез (H_0, H_{1}) — обозначения, а не числа
+
+
+def _num_set(cell: dict) -> set[str]:
+    """Числа markdown-ячейки (маска NUM); метки гипотез H_0/H_1 — не числа."""
+    return set(NUM.findall(HYP_LABEL.sub("H", _src(cell))))
+
+
+def _text_cell_errors(label: str, b: dict, h: dict) -> list[str]:
+    """Правило записанной markdown-ячейки (ENV_TEXT_EDITS) относительно базы (пустой список = норма):
+    (1) меняется только `source` — любой другой ключ (metadata, outputs, id, …) равен базе;
+    (2) текст сверх замены чисел может отличаться свободно, но числа можно только убирать: числа, которого не было
+        на базе (метки H_0/H_1 — не числа), нет. Замена чисел проходит и без записи (правило ENV-09)."""
+    errs = [f"{label}: {k} изменён" for k in sorted(set(b) | set(h)) if k != "source" and b.get(k) != h.get(k)]
+    if NUM.sub("#", _src(b)) != NUM.sub("#", _src(h)):
+        new = sorted(_num_set(h) - _num_set(b))
+        if new:
+            errs.append(f"{label}: добавлены числа {new} (в записанной ячейке числа можно убирать, добавлять нельзя)")
+    return errs
+
+
+def _text_layer_errors(base: str, key: str, rel: str, late_nb: dict | None = None, tree_nb: dict | None = None,
+                       later_from: str = LATER_FROM, only: str | None = None) -> list[str]:
+    """Защита записи ENV_TEXT_EDITS занятия (пустой список = норма):
+    (0) занятие вне ядра ADR 0036 (03/07/12/15/П1/П2 — ядро не редактируется, CLAUDE.md §3.7);
+    (1) каждая задача записи называет коммит, меняющий ноутбук, достижимый из later_from и новее базы;
+    (2) коммит задачи меняет ноутбук относительно своего родителя ровно в записанных ячейках этой задачи и только их
+        source (_text_cell_errors): состав, порядок, id, тип, metadata, outputs и source прочих ячеек — как у родителя;
+    (3) запись живая: коммит задачи меняет каждую записанную ячейку, и на дереве записанная markdown-ячейка отличается
+        от базы (мёртвую запись удаляют, «на всякий случай» не пишут).
+    late_nb / tree_nb — подмена версии слоя / дерева в памяти (детекторы защиты); late_nb относится к задаче only
+    (версия одного коммита подменяют только в его задаче)."""
+    if key in ADR_CORE:
+        return [f"{key}: слой текстовых правок нельзя регистрировать в ядре ADR 0036"]
+    rec: dict[str, str] = {cid: task for (k, cid), task in ENV_TEXT_EDITS.items() if k == key}
+    errors: list[str] = []
+    for task in sorted(set(rec.values())):
+        if only is not None and task != only:
+            continue
+        ids = sorted(cid for cid, t in rec.items() if t == task)
+        sha = _later_commit(rel, task, later_from)
+        if sha is None or not _is_ancestor(base, sha):
+            errors.append(f"{key}: нет коммита задачи {task!r}, меняющего ноутбук позже базы (достижимого из {later_from})")
+            continue
+        p_nb = _base_nb(f"{sha}^", rel)
+        l_nb = late_nb if late_nb is not None else _base_nb(sha, rel)
+        errors += [f"{key}: {task}: ключ ноутбука {k!r} изменён" for k in sorted(set(p_nb) | set(l_nb))
+                   if k != "cells" and p_nb.get(k) != l_nb.get(k)]
+        if len(p_nb["cells"]) != len(l_nb["cells"]):
+            errors.append(f"{key}: {task}: число ячеек изменено: {len(p_nb['cells'])} -> {len(l_nb['cells'])}")
+        touched = set()
+        for p, l in zip(p_nb["cells"], l_nb["cells"]):
+            cid = _cell_id(p)
+            if p == l:
+                continue
+            touched.add(cid)
+            if not (cid in ids and p.get("cell_type") == l.get("cell_type") == "markdown"):
+                errors.append(f"{key}: {task}: ячейка {cid}: слой меняет больше, чем source записанной markdown-ячейки")
+            else:
+                errors += [f"{key}: {task}: {e}" for e in _text_cell_errors(f"ячейка {cid}", p, l)]
+        errors += [f"{key}: {task}: запись {cid} мертва: коммит задачи ячейку не меняет"
+                   for cid in sorted(set(ids) - touched)]
+    t_by, b_by = _by_cid(tree_nb if tree_nb is not None else _head_nb(REPO, rel)), _by_cid(_base_nb(base, rel))
+    for cid in sorted(rec):
+        b, t = b_by.get(cid), t_by.get(cid)
+        if b is None or t is None or t.get("cell_type") != "markdown" or b.get("cell_type") != "markdown":
+            errors.append(f"{key}: запись {cid} ({rec[cid]}): ячейка на дереве или на базе не найдена либо не markdown")
+        elif _src(t) == _src(b):
+            errors.append(f"{key}: запись {cid} ({rec[cid]}) мертва: ячейка на дереве не отличается от базы")
     return errors
 
 
@@ -799,7 +905,8 @@ def _fmt(errors):
 def test_inv_1_core_bytes_equal_base(base):
     """AI04-INV-1 (редакция ENV-09e, ADR 0036 D8): 01–08, П1, П2 отличаются от базы только разрешённым
     перевыполнением — outputs, строка SEED в первой code-ячейке, числа markdown (вне ядра ADR — ещё явный сид вызова);
-    metadata, состав ячеек и прочие файлы — как на базе, новых файлов нет."""
+    metadata, состав ячеек и прочие файлы — как на базе, новых файлов нет. ENV-29d: в записанных ENV_TEXT_EDITS
+    markdown-ячейках л02/л08 текст отличается от базы (слой ENV-29a/ENV-29d), живость записи — test_env29d_text_layer_guards."""
     errs = core_files_errors(base, REPO)
     assert not errs, _fmt(errs)
 
@@ -1321,6 +1428,144 @@ def test_neg_env15_indent_detectors(base, lec_pristine, tmp_path):
                                                         for ln in _src_lines(c)])
                                for cid in ids if (c := _by_cid(nb)[cid])["cell_type"] == "markdown"], rev)
         assert errs == [], (rev, errs)
+
+
+# ---------------------------------------------------------------- слой текстовых правок ENV-29d (л02, л08): защита записи и детекторы
+
+def _text_rec(key: str) -> dict[str, list[str]]:
+    """{задача: [id ячеек]} записи ENV_TEXT_EDITS занятия."""
+    rec: dict[str, list[str]] = {}
+    for (k, cid), task in ENV_TEXT_EDITS.items():
+        if k == key:
+            rec.setdefault(task, []).append(cid)
+    return {t: sorted(v) for t, v in sorted(rec.items())}
+
+
+ENV29D_KEYS = sorted({k for k, _ in ENV_TEXT_EDITS})
+
+
+def test_env29d_text_layer_guards(base):
+    """ENV-29d, защита записи ENV_TEXT_EDITS (слой текстовых правок ENV-29a/ENV-29d в лекциях 02 и 08): занятие вне ядра
+    ADR; каждая задача записи называет коммит, меняющий ноутбук позже базы; этот коммит меняет ноутбук относительно
+    родителя ровно в записанных ячейках этой задачи и только их source (без новых чисел); на дереве каждая записанная
+    ячейка отличается от базы. Мутации слоя в памяти (новое число, outputs, metadata, code-ячейка, соседняя
+    markdown-ячейка, мёртвая запись) и мёртвая запись на дереве — красные; с записью дерево проходит критерию 1."""
+    assert not set(ENV29D_KEYS) & set(ADR_CORE)
+    assert set(_text_rec("02")) == {"ENV-29a", "ENV-29d"} and set(_text_rec("08")) == {"ENV-29d"}
+    adr_rel = f"{_folder(base, '03')}/lecture.ipynb"
+    assert _text_layer_errors(base, "03", adr_rel) == ["03: слой текстовых правок нельзя регистрировать в ядре ADR 0036"]
+    for key in ENV29D_KEYS:
+        rel = f"{_folder(base, key)}/lecture.ipynb"
+        rec = _text_rec(key)
+        assert _text_layer_errors(base, key, rel) == []
+        assert core_files_errors(base, REPO, keys=[key]) == []
+        tree_nb, base_nb = _head_nb(REPO, rel), _base_nb(base, rel)
+        t_by, b_by = _by_cid(tree_nb), _by_cid(base_nb)
+        reg = {cid for ids_ in rec.values() for cid in ids_}
+        for task, ids in rec.items():
+            sha = _later_commit(rel, task, LATER_FROM)
+            assert sha is not None and _is_ancestor(base, sha), (key, task)
+            p_nb, e_nb = _base_nb(f"{sha}^", rel), _base_nb(sha, rel)
+            changed = sorted(_cell_id(c) for p, c in zip(p_nb["cells"], e_nb["cells"]) if p != c)
+            assert changed == ids, f"{key}: коммит {task} меняет {changed}, запись называет {ids}"
+            p_by, e_by = _by_cid(p_nb), _by_cid(e_nb)
+            assert all(_text_cell_errors(f"ячейка {cid}", p_by[cid], e_by[cid]) == [] for cid in ids)
+
+            def run(fn):
+                late = json.loads(json.dumps(e_nb))
+                fn(_by_cid(late))
+                return _text_layer_errors(base, key, rel, late_nb=late, only=task)
+
+            victim = ids[0]
+            other = next(_cell_id(c) for c in e_nb["cells"]
+                         if c["cell_type"] == "markdown" and _cell_id(c) and _cell_id(c) not in reg and _src(c).strip())
+            code = next(_cell_id(c) for c in e_nb["cells"] if c["cell_type"] == "code" and _cell_id(c))
+            assert other is not None and code is not None
+
+            def word(by, cid):
+                lines = _src_lines(by[cid])
+                by[cid]["source"] = [lines[0].rstrip("\n") + " слово\n"] + lines[1:]
+
+            cases = [
+                (lambda by: _with_lines(by[victim], " 12345\n"), victim, "добавлены числа"),
+                (lambda by: by[victim].__setitem__("outputs", [{"output_type": "stream", "name": "stdout",
+                                                                "text": ["x\n"]}]), victim, "outputs изменён"),
+                (lambda by: by[victim].setdefault("metadata", {}).__setitem__("env29d", True), victim, "metadata изменён"),
+                (lambda by: _with_lines(by[code], "x = 1\n"), code, "больше, чем source"),
+                (lambda by: word(by, other), other, "больше, чем source"),
+                (lambda by: by[victim].__setitem__("source", p_by[victim]["source"]), victim, "мертва"),
+            ]
+            for fn, cid, what in cases:
+                errs = run(fn)
+                assert len(errs) == 1 and cid in errs[0] and what in errs[0], (key, task, cid, what, errs)
+            # текст без новых чисел — норма слоя; метка H_0 — не число
+            assert run(lambda by: word(by, victim)) == []
+            assert run(lambda by: _with_lines(by[victim], "отвергаем $H_0$ на уровне $\\alpha$\n")) == []
+        # мёртвая запись на дереве: записанная ячейка возвращена к базе
+        dead = rec[sorted(rec)[0]][0]
+        tree = json.loads(json.dumps(tree_nb))
+        _by_cid(tree)[dead]["source"] = b_by[dead]["source"]
+        errs = _text_layer_errors(base, key, rel, tree_nb=tree)
+        assert len(errs) == 1 and dead in errs[0] and errs[0].endswith("мертва: ячейка на дереве не отличается от базы"), errs
+
+
+def test_neg_env29d_number_predicate_unit():
+    """ENV-29d, предикат записанной ячейки: новое число и ключ сверх source (outputs, metadata, id) — красный; убранное
+    число, метка H_0/H_1, замена числа (правило ENV-09: числа меняются свободно) — зелёные."""
+    def md(s, **kw):
+        return {"cell_type": "markdown", "id": "c", "metadata": {}, "source": [s], **kw}
+
+    b = md("уровень 5%: отвергаем $H_0$\n")
+    assert _text_cell_errors("x", b, md("уровень 5%: отвергаем $H_{1}$; это не гарантия\n")) == []
+    assert _text_cell_errors("x", b, md("отвергаем $H_0$\n")) == []                       # число убрано
+    assert _text_cell_errors("x", b, md("уровень 7%: отвергаем $H_0$\n")) == []            # замена числа — правило ENV-09
+    errs = _text_cell_errors("x", b, md("уровень 5%: мощность 80%\n"))
+    assert len(errs) == 1 and errs[0].startswith("x: добавлены числа ['80']"), errs
+    errs = _text_cell_errors("x", md("без чисел\n"), md("значимо на уровне 0,05\n"))
+    assert len(errs) == 1 and errs[0].startswith("x: добавлены числа ['0,05']"), errs
+    assert _text_cell_errors("x", b, md("уровень 5%: отвергаем $H_0$\n", outputs=[])) == ["x: outputs изменён"]
+    assert _text_cell_errors("x", b, md("уровень 5%: отвергаем $H_0$\n", id="d")) == ["x: id изменён"]
+
+
+def test_neg_env29d_text_detectors(base, tmp_path):
+    """ENV-29d, детекторы слоя на копии коммита задачи ENV-29d лекций 02 и 08: правка code-ячейки, подмена outputs, новое
+    число и metadata в записанной ячейке, слово в markdown-ячейке вне записи — красный; слово или метка H_0 в записанной
+    ячейке без нового числа и нетронутая копия — зелёные."""
+    for key in ENV29D_KEYS:
+        rel = f"{_folder(base, key)}/lecture.ipynb"
+        rec = _text_rec(key)
+        ids = [cid for v in rec.values() for cid in v]
+        rev = _later_commit(rel, "ENV-29d", LATER_FROM)
+        assert rev is not None, key
+        pristine = {(rev, key): _lec_copy(tmp_path / f"pristine-{key}", base, rev, key)}
+
+        def run(fn):
+            return core_files_errors(base, _mutated(base, pristine, tmp_path, rev, key, fn), keys=[key])
+
+        head_nb = _load(_lec_nb(pristine[(rev, key)], base, key))
+        victim = ids[0]
+        code = next(_cell_id(c) for c in head_nb["cells"] if c["cell_type"] == "code" and _cell_id(c))
+        other = next(_cell_id(c) for c in head_nb["cells"]
+                     if c["cell_type"] == "markdown" and _cell_id(c) not in ids and _cell_id(c) and _src(c).strip())
+        assert run(lambda nb: None) == []
+        errs = run(lambda nb: _with_lines(_by_cid(nb)[code], "x = 1\n"))
+        assert len(errs) == 1 and code in errs[0] and "source изменён" in errs[0], (key, errs)
+        for fn, what in (
+            (lambda nb: _by_cid(nb)[victim].__setitem__("outputs", [{"output_type": "stream", "name": "stdout",
+                                                                     "text": ["x\n"]}]), "outputs изменён"),
+            (lambda nb: _with_lines(_by_cid(nb)[victim], " 12345\n"), "добавлены числа"),
+            (lambda nb: _by_cid(nb)[victim].setdefault("metadata", {}).__setitem__("env29d", True), "metadata изменён"),
+        ):
+            errs = run(fn)
+            assert len(errs) == 1 and f"({victim}): {what}" in errs[0], (key, what, errs)
+        src = _src(_by_cid(head_nb)[other])
+        errs = run(lambda nb: _by_cid(nb)[other].__setitem__("source", [src.rstrip("\n") + " слово\n"]))
+        assert len(errs) == 1 and errs[0].endswith(f"({other}): source изменён вне чисел"), (key, errs)
+        # в записанной ячейке текст можно менять — лишь бы без нового числа
+        for tail in (" слово\n", "$H_0$ отвергнута на уровне $\\alpha$\n"):
+            src = _src(_by_cid(head_nb)[victim])
+            assert run(lambda nb, src=src, tail=tail: _by_cid(nb)[victim].__setitem__(
+                "source", [src.rstrip("\n") + tail])) == [], (key, tail)
 
 
 def test_pos_env09_allowed_edits_on_base_copy(base, lec_pristine, tmp_path):
