@@ -207,6 +207,11 @@ Q29_SOURCES = {
     ("394a75e0", "5,0"): ("code-heatmap",),
     ("1875c353", "1,1"): ("code-powerloss-heatmap",),
     ("1875c353", "24,5"): ("code-powerloss-heatmap",),
+    # ba982c5b (binding против non-binding, ENV-42c): α со стопом и без него — обе строки code-025
+    ("ba982c5b", "0,0501"): ("code-025",),
+    ("ba982c5b", "0,0450"): ("code-025",),
+    ("ba982c5b", "0,0507"): ("code-025",),
+    ("ba982c5b", "0,0566"): ("code-025",),
     # md-031 (итоги раздела 4)
     ("md-031", "1.118"): ("code-inflation",),
     ("md-031", "0.005"): ("code-019",),
