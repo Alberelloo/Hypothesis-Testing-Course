@@ -1,7 +1,7 @@
 {
  "slug": "l09",
  "lesson": "09. Последовательное тестирование",
- "notebook_sha256": "415606d3d8b107ffe5329522e1e00e192fb300ee0010693ef43f3b2f09e39bd3",
+ "notebook_sha256": "c5743a0f6fd8dded1e1345e84d4983bf9b56279f74fac1c2c698129e8221cc80",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "66ba0c8fc63038f6cfac86da242ca5c7fcea3460cb018dd59ff21f9c525d2cf4",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -45,9 +45,9 @@
   {
    "cell": "T2ArvFTq1WZA",
    "light": "T2ArvFTq1WZA-light.svg",
-   "light_sha256": "6db7d80358583c2797ab3b5c9a8b1c6cca8776cc1357dfb030fe2bc2b9231dc7",
+   "light_sha256": "aafb86bbae5b241d06a848303a8878a808225100620a3074b8d44745383dfc58",
    "dark": "T2ArvFTq1WZA-dark.svg",
-   "dark_sha256": "7aa496d51e45eae07d098ffaae3610865283c875cbcc593eab2747ad278aa4b5"
+   "dark_sha256": "1a0d414d34a25ce49b1baaed9b9728bfc7709ec32b31c4c83d3bf35b50501ef8"
   },
   {
    "cell": "gen039",
@@ -281,8 +281,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.27044564300740603,
-   "t_frames": 2.5867614610033343,
+   "t_first": 0.9305001790053211,
+   "t_frames": 6.593465297977673,
    "params": [
     {
      "name": "looks",
@@ -379,8 +379,8 @@
       "dark": "interact/gen036__spending__0-dark.svg"
      },
      "sha256": {
-      "light": "00f77ad1b579e6b165c119efd0b3ae09f5b33e0770a75b46241e8a0f519eee8a",
-      "dark": "522d6d16f7f1e8f7773da108bdbc1e7c12261678e70c0e4c1e2bf298b7bfa0b6"
+      "light": "198205a1b2e9e6abd1c789d629cacdb7a6dd9e116a4f6e4666f857503428a392",
+      "dark": "1b6384865859367d902c8ffec18d32912becd404a6c1f9950b11ffdb9b8aeab3"
      }
     },
     {
@@ -452,13 +452,13 @@
     "light": "interact/gen036__spending__ref-light.svg",
     "dark": "interact/gen036__spending__ref-dark.svg",
     "sha256": {
-     "light": "00f77ad1b579e6b165c119efd0b3ae09f5b33e0770a75b46241e8a0f519eee8a",
-     "dark": "522d6d16f7f1e8f7773da108bdbc1e7c12261678e70c0e4c1e2bf298b7bfa0b6"
+     "light": "198205a1b2e9e6abd1c789d629cacdb7a6dd9e116a4f6e4666f857503428a392",
+     "dark": "1b6384865859367d902c8ffec18d32912becd404a6c1f9950b11ffdb9b8aeab3"
     }
    },
    "first_text": "",
-   "t_first": 0.8806732700031716,
-   "t_frames": 3.3337421539908974,
+   "t_first": 2.021739129006164,
+   "t_frames": 5.258544996991986,
    "params": [
     {
      "name": "spending",
@@ -476,5 +476,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "1cd0a19db5d43ea6e7b4f70edaf125939c8a32e6c54d554c86088d9795cc24bc"
+ "cache_key": "b5bcae84d7544cb9691bec2807b33b99962596b925608ae16afdc6b6527bb9f2"
 }
