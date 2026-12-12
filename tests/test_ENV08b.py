@@ -23,6 +23,20 @@
   детектор красный, если решение снова видно (режим практики выключен либо решение раскрыто и
       построено по умолчанию).
 
+Нумерация инвариантов (решение бэклога «ENV-08 · Решения по ревизии 2 спеки»)
+  ENV-113  блок самостоятельной работы определяется фазой-точкой (kind: checkpoint), а не ролью task;
+           режим практики включается только по lesson.practice манифеста (metadata.practice ноутбука);
+  ENV-114  решение скрыто целиком: код, выводы (включая изображения и HTML-вывод), markdown; заголовки
+           решения вне оглавления; детекторы — отрицательный контроль этого инварианта;
+  ENV-115  тело решения строится при раскрытии, до этого пустое;
+  ENV-116  один контрол на группу с предупреждающей подписью; лекция и неразмеченная практика читаются
+           прежним режимом;
+  ENV-117  0 обращений к ядру на странице практики.
+  В спеке ревизии 2 тот же диапазон 113…117 назван иначе (113 структурный … 117 детектор); сверка —
+  ревизия 3 спеки, которая отдаёт дополнительные проверки (оглавление, регрессия лекций, детектор
+  сокрытия) под ENV-124…126. До неё имена детекторов несут ID инварианта, на нарушении которого они
+  краснеют (ENV-114/ENV-115), — без выдуманных номеров.
+
 Исполняемая часть — headless-браузер по CDP (хелперы tests/test_ENV26.py, stdlib); без браузера — skip.
 """
 import base64
@@ -372,7 +386,7 @@ def _dump(cdp, name, anchor=None, **extra):
 
 # ---------------------------------------------------------------- структура и данные
 
-def test_env08b_practice_mode_follows_metadata_practice(built_site):
+def test_env113_practice_mode_follows_metadata_practice(built_site):
     """Режим практики включается только там, где есть metadata.practice: lesson.practice манифеста
     есть ровно у ноутбуков с такой разметкой; скрытое решение = вырезанное из student-версии (ENV-27)."""
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
@@ -393,7 +407,7 @@ def test_env08b_practice_mode_follows_metadata_practice(built_site):
         assert exp["solutions"] and exp["self"], "нет ни решений, ни самостоятельной работы"
 
 
-def test_env08b_sources_gate_practice_mode_in_render(built_site):
+def test_env113_env115_env116_sources_gate_practice_mode_in_render(built_site):
     """Структура: чтение включает режим практики по lesson.practice; рендер делит практику на скрытое
     решение и подсвеченную работу и строит содержимое решения при раскрытии; бандл несёт те же файлы;
     стили — из палитры темы."""
@@ -444,7 +458,7 @@ def test_env08b_sources_gate_practice_mode_in_render(built_site):
     assert ".practice-solution[open] .solution-note { display: none; }" in css
 
 
-def test_env08b_detector_is_red_without_browser():
+def test_env114_env115_detector_is_red_without_browser():
     """Детектор красный на снимке прежнего чтения практики (решения на виду, меток нет) и на регрессии
     «решение построено и раскрыто по умолчанию»; на верном снимке — зелёный."""
     exp = {"checkpoints": ["K1"], "hidden": [2, 3], "solutions": [[2, 3]], "self": [[0, 1]], "visibleCode": 1, "keepMarkers": []}
@@ -487,7 +501,7 @@ def test_env08b_detector_is_red_without_browser():
 
 # ---------------------------------------------------------------- исполняемая часть (headless-браузер)
 
-def test_env08b_headless_practice_hides_solutions_and_marks_self_work(browser, built_site):
+def test_env113_env114_env115_env116_env117_headless_practice_hides_solutions_and_marks_self_work(browser, built_site):
     """read.html#p5: до раскрытия в странице нет ни кода, ни картинок, ни текста решений, у блоков
     самостоятельной работы метка «Решите сами»; «Показать решение» открывает сохранённые данные и
     переживает смену темы; запросов к ядру нет; лекция и неразмеченная практика — как раньше."""
@@ -574,7 +588,7 @@ def test_env08b_headless_practice_hides_solutions_and_marks_self_work(browser, b
     assert browser.exceptions() == []
 
 
-def test_env08b_headless_detector_is_red_on_regressed_stand(browser, built_site, tmp_path):
+def test_env114_headless_detector_is_red_on_regressed_stand(browser, built_site, tmp_path):
     """Детектор красный на регрессии в самом стенде: режим практики выключен (решения видны как в лекции;
     так П5 читалась до задачи) и решение построено и раскрыто по умолчанию."""
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
@@ -606,7 +620,7 @@ def test_env08b_headless_detector_is_red_on_regressed_stand(browser, built_site,
     assert browser.exceptions() == []
 
 
-def test_env08b_headless_solution_media_stay_hidden_until_revealed(browser, built_site, tmp_path):
+def test_env114_headless_solution_media_stay_hidden_until_revealed(browser, built_site, tmp_path):
     """График и HTML-вывод решения (в П5 их нет — подкладываем в данные бандла): до раскрытия в странице
     нет ни картинки, ни iframe решения; после «Показать решение» они на месте, запросы — статика бандла."""
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
