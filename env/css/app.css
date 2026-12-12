@@ -552,24 +552,31 @@ body.toc-hidden .read.with-toc {
 
 /* Раскладка: слева sticky оглавление, справа контент; в узком окне — одна колонка (см. @media ниже). */
 .home-shell {
-  /* ENV-41: колонка оглавления шире — 14.5rem у порога узкого окна (60rem) растёт линейно до 21rem (336 px);
-   336 px — при ширине окна ≥ 1198 px (в диапазон 300–360 px попадает от 1097 px). При 336 px каждый из 31 пункта
-   занимает не больше двух строк (при 232 px было до трёх). Контент: 928 px при окне 1600 px (было 1032),
-   817 px при 1280 px; горизонтальной прокрутки нет. Числа — замер getBoundingClientRect (reports/coder-ENV-41.md). */
-  --home-nav-w: clamp(14.5rem, calc(43.75vw - 11.75rem), 21rem);
+  /* ENV-41: колонка оглавления шире — 14.5rem (232 px) у порога узкого окна (60rem), дальше растёт линейно.
+   ENV-41b (пожелание заказчика: «Сделай шире сами строки, чтобы название вместилось на 1 строке — слева ещё
+   много места»): потолок 21rem (336 px) → 34rem (544 px), достигается при ширине окна 1600 px и шире.
+   При 336 px и прежнем кегле пункта (12.67 px) в одну строку укладывались 17 занятий из 24. 544 px дают каждой
+   строке пункта 521 px: самая широкая — «Практика 1 · ЦПТ. Дельта метод. Построение оценок и доверительных
+   интервалов» — занимает 473 px обычным весом и 486 px активным (font-weight: 600; кегль пункта занятия 12 px —
+   .home-nav .toc-l1 ниже). Запас 48 px обычным весом и 35 px у активного пункта; 31rem — предел без запаса
+   (активный пункт занял бы две строки), при 30rem не влезает и обычный. Сетка расширена 86rem → 90rem, поэтому
+   колонка растёт влево, в свободное поле: контент 784 px при окне 1600 px (при 336 px было 928), 765 px при
+   1280 px (было 817); горизонтальной прокрутки нет. Числа — замер getBoundingClientRect (reports/coder-ENV-41b.md). */
+  --home-nav-w: clamp(14.5rem, calc(48.75vw - 14.75rem), 34rem);
   display: grid;
   grid-template-columns: var(--home-nav-w) minmax(0, 1fr);
   column-gap: 3rem;
   align-items: start;
-  max-width: 86rem;
+  max-width: 90rem;
   margin: 0 auto;
   padding: 0 2rem;
 }
 
 /* ENV-32: оглавление главной — как в чтении, но мельче; стоит в своей колонке (sticky), а не поверх
-   контента. ENV-41: при ширине колонки 336 px список (7 модулей + 24 занятия) занимает 848 px — целиком в кадре
-   при высоте окна от 848 px (900, 1000, 1080), внутренней прокрутки нет; она остаётся только в окне ниже 758 px
-   (порог — правило @media (max-height: 53rem) ниже). */
+   контента. ENV-41: список (7 модулей + 24 занятия) целиком в кадре на типовых высотах (900, 1000, 1080),
+   внутренней прокрутки нет. ENV-41b: при колонке 544 px каждый пункт — одна строка, список 714 px (было 848) —
+   целиком в кадре от 714 px; на ступени невысокого окна — 667 px (порог — @media (max-height: 53rem) ниже),
+   внутренняя прокрутка остаётся только в окне ниже 667 px. */
 .toc-sidebar.home-nav {
   position: sticky;
   left: auto;
@@ -590,11 +597,15 @@ body.toc-hidden .read.with-toc {
 .home-nav .toc-l0:first-child { margin-top: 0; }
 .home-nav .nav-mod { color: var(--accent-2); font-variant-numeric: tabular-nums; margin-right: 0.3em; }
 .home-nav .nav-mod::after { content: "·"; }
-.home-nav .toc-l1 { font-weight: 400; line-height: 1.22; padding-top: 0.18em; padding-bottom: 0.18em; }
+/* ENV-41b: кегль пункта занятия — 12 px (0.75rem; было 0.90em ≈ 12.67 px, нижний предел по брифу): при нём
+   самая широкая строка — 473 px обычным весом и 486 px активным — влезает в колонку 544 px одной строкой.
+   В панели узкого окна кегль прежний (0.90em) — правило в @media (max-width: 60rem) ниже. */
+.home-nav .toc-l1 { font-weight: 400; font-size: 0.75rem; line-height: 1.22; padding-top: 0.18em; padding-bottom: 0.18em; }
 .home-nav .nav-num { color: var(--muted); font-size: 0.92em; font-variant-numeric: tabular-nums; margin-right: 0.3em; }
-/* ENV-41: невысокое окно (≤ 53rem = 848 px) — пункты плотнее и чуть мельче (12.1 px у занятия): список
-   высотой 758 px, целиком в кадре от 758 px. Правило стоит до блока узкого окна: там панель задаёт свой
-   font-size (0.92em), и он сильнее — ниже по файлу при той же специфичности. */
+/* ENV-41: невысокое окно (≤ 53rem = 848 px) — пункты плотнее, модули чуть мельче: список высотой 667 px
+   (ENV-41b: было 758), целиком в кадре от 667 px. Кегль пункта занятия (12 px, rem) ступень не меняет.
+   Правило стоит до блока узкого окна: там панель задаёт свой font-size (0.92em), и он сильнее — ниже по файлу
+   при той же специфичности. */
 @media (max-height: 53rem) {
   .toc-sidebar.home-nav { font-size: 0.84em; }
   .home-nav .toc-l0 { margin-top: 0.6em; }
@@ -761,6 +772,8 @@ a.lesson-title:hover { color: var(--accent); text-decoration-color: var(--accent
     transform: translateX(-100%);
     transition: transform 0.2s ease;
   }
+  /* ENV-41b: кегль пункта занятия в панели прежний — 0.90em от 0.92em (13.25 px); 12 px — только для колонки. */
+  .home-nav .toc-l1 { font-size: 0.90em; }
   .toc-sidebar.home-nav.open { transform: none; }
   .home-nav-toggle { display: inline-flex; }
   .toc-page { padding-bottom: 4rem; }
