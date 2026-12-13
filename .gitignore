@@ -63,3 +63,4 @@ pytest-of-Ivano/
 /chrome_*/
 /.pip-probe/
 /figures_ab/
+.pytest_cache/.n.venv-demo/
