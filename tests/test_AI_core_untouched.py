@@ -46,6 +46,14 @@ ENV_TEXT_EDITS (ENV-29d): к ней применяется только прав
 краснеет. Нетронутая копия базы проходит (норма «база либо запись», как у ENV-42b), мёртвая запись краснеет в защите
 записи `_pinned36_layer_errors`. Защита записи — `test_env36_pinned_layer_guards`, детекторы —
 `test_neg_env36_pinned_detectors`.
+Слой ENV-46 (запись `PINNED_EDITS_46`): в л01, л02, л04, л06 и л14 шесть встроенных base64-GIF в markdown-ячейках
+заменены ссылками `<img src="assets/<name>.gif">` и файлами `assets/<name>.gif` + пара тем `-light`/`-dark`
+(`reports/coder-ENV-46.md`, коммит b802a67; ENV-92/ENV-94: кадры анимации не менялись, `-light.gif` побайтно равен
+исходнику). Критерий 1 видел это как «source изменён вне чисел» в шести ячейках и 18 новых файлов. Запись по
+ожидаемому содержимому (формат PINNED_EDITS): для ячейки — ровно зарегистрированный sha256 `source` (нетронутая база
+проходит, как прежде), для файла — существует и совпадает по sha256; вне записи — прежние правила, мёртвая запись и
+пропавший файл — красные. л14 вне критерия 1, но регистрируется: защита слоя проверяет живость и ассеты занятия.
+Защита записи — `test_env46_pinned_layer_guards`, детекторы — `test_neg_env46_pinned_detectors`.
 """
 from __future__ import annotations
 
@@ -233,7 +241,8 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
     ENV-40: markdown-ячейка записи HEADING_EDITS (слой уровней заголовков) отличается от базы ровно уровнем одного
     заголовка (`_releveled`; levels=False — допуск снят). ENV-42a: ячейки записи SHARED_EDITS (соседняя задача в том же
     ноутбуке) не проверяются по source — их правки на совести своей записи (`_shared_layer_errors`); shared=False —
-    допуск снят. Прочие ключи, id и тип записанных ячеек равны базе, outputs могут меняться только у code-ячейки."""
+    допуск снят. Прочие ключи, id и тип записанных ячеек равны базе, outputs могут меняться только у code-ячейки.
+    ENV-46: записанная ячейка анимации (PINNED_EDITS_46) — source ровно зарегистрированный (`_pinned_cell_errors`)."""
     b_nb, h_nb = _base_nb(base, rel), _head_nb(head, rel)
     tag = f"{key}: {Path(rel).name}"
     errs = [f"{tag}: ключ ноутбука {k!r} изменён" for k in sorted(set(b_nb) | set(h_nb))
@@ -251,6 +260,10 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
         if pinned is not None:
             errs += _pinned_cell_errors(label, b, h, pinned)
             continue   # ENV-42b / ENV-42a / ENV-43: source записанной ячейки сверяется с зарегистрированным sha256
+        pinned46 = _pinned46_cell_rec(key, i, cid)
+        if pinned46 is not None:
+            errs += _pinned_cell_errors(label, b, h, pinned46)
+            continue   # ENV-46: source записанной ячейки анимации — ровно зарегистрированный sha256
         if (key, cid) in ENV_TEXT_EDITS and b.get("cell_type") == h.get("cell_type") == "markdown":
             errs += _text_cell_errors(label, b, h)   # ENV-29d: только source, без новых чисел; outputs — как на базе
             continue
@@ -288,7 +301,10 @@ def core_files_errors(base: str, head: Path, keys=CORE_KEYS, indent: bool = True
     вызова библиотеки). ENV-25: indent — допуск отступов строк в markdown-ячейках записи INDENT_EDITS (слой ENV-15).
     ENV-29d: markdown-ячейки записи ENV_TEXT_EDITS — только source и без новых чисел (`_text_cell_errors`).
     ENV-40: levels — допуск уровня заголовка в записи HEADING_EDITS. ENV-42a: shared — допуск правок source
-    в записанных ячейках SHARED_EDITS. levels=False / shared=False — допуск снят (детекторы живости записи)."""
+    в записанных ячейках SHARED_EDITS. levels=False / shared=False — допуск снят (детекторы живости записи).
+    ENV-46: новый файл занятия принимается, только если он записан в PINNED_EDITS_46 и его sha256 совпадает
+    (`_pinned46_new_file_errors`); пропавший записанный файл здесь не ловится — на базе его нет, и копия базы обязана
+    проходить критерий, как прежде: удаление ловит защита записи `_pinned46_layer_errors` (как у ENV-36 в критерии 5а)."""
     errors = []
     files = worktree_files(head)
     for key in keys:
@@ -305,7 +321,7 @@ def core_files_errors(base: str, head: Path, keys=CORE_KEYS, indent: bool = True
                 errors.append(f"{key}: файл изменён: {path}")
         for path in head_files:
             if path not in base_files:
-                errors.append(f"{key}: новый файл: {path}")
+                errors += _pinned46_new_file_errors(key, folder, path, head)
     return errors
 
 
@@ -969,6 +985,145 @@ def _pinned_task_errors(base: str, key: str, rel: str, records: dict, late_nb: d
     errors += [f"{key}: {task}: запись {cid}: зарегистрированный sha256 не совпадает с source в коммите задачи {sha[:7]}"
                for cid in sorted(set(rec) & touched)
                if hashlib.sha256(_src(_pinned_cell(l_nb, cid)).encode("utf-8")).hexdigest() != rec[cid]["sha256"]]
+    return errors
+
+
+# ENV-46 (b802a67; reports/coder-ENV-46.md): GIF-анимации лекций — файлами в теме, а не base64 на белом холсте.
+# Шесть встроенных base64-GIF в markdown-ячейках л01, л02, л04, л06 и л14 заменены ссылками
+# `<img src="assets/<name>.gif">`, рядом легли `assets/<name>.gif`, `<name>-light.gif` и `<name>-dark.gif`
+# (пара тем — механизм ENV-13, л10). Коммит меняет в папках занятий ровно шесть markdown-ячеек (только `source`:
+# атрибут `src`; `alt`, `width`, выводы и прочие файлы — как были) и добавляет 18 файлов ассетов; кадры анимации
+# не менялись (`-light.gif` байт-в-байт равен `<name>.gif`, `-dark.gif` отличается только таблицами цветов — ENV-92/94).
+# Критерий 1 (01–08) видел правку как «source изменён вне чисел» и «новый файл»: правило ENV-09 разрешает в markdown
+# только числа, а новые файлы запрещает. Правило — по ожидаемому содержимому, формат PINNED_EDITS (ENV-42b): для
+# записанной ячейки `source` обязан совпасть с зарегистрированным sha256 (нетронутая база проходит, как прежде),
+# для записанного файла — он существует и совпадает по sha256; вне записи действуют прежние правила, мёртвая запись
+# и пропавший файл — красные. л14 вне критерия 1 (его нет в CORE_KEYS), но запись регистрируется целиком: защита слоя
+# проверяет живость ячейки и файлов, а незарегистрированный `assets/*.gif` в папке занятия краснеет и там.
+# Допуск назван в ADR 0042, дополнение «Слой ENV-46» (решение ведущего 2026-12-13):
+# ENV-46: л01/л02/л04/л06/л14 — встроенные base64-GIF заменены файлами `assets/<name>{,-light,-dark}.gif` (6 ячеек), регистрация по sha256 содержимого; кадры анимации не менялись
+# Защита записи — _pinned46_layer_errors (test_env46_pinned_layer_guards), детекторы — test_neg_env46_pinned_detectors.
+ENV46_TASK = "ENV-46"
+ENV46_COMMIT = "b802a67695aed5487982ad3e4d8ecdb6c3be8b29"
+ENV46_ADR = "docs/decisions/0042-core-text-edit-layer.md"
+ENV46_ADR_LINE = "ENV-46: л01/л02/л04/л06/л14 — встроенные base64-GIF заменены файлами `assets/<name>{,-light,-dark}.gif` (6 ячеек), регистрация по sha256 содержимого; кадры анимации не менялись"   # решение ведущего 2026-12-13 — слово в слово
+ENV46_KEYS = ["01", "02", "04", "06", "14"]   # занятия записи; у л14 критерий 1 не работает, живость держит защита слоя
+PINNED_EDITS_46 = {
+    # (занятие, ключ ячейки) -> {task, sha256 `source` после правки}; у ячеек л01/44, л02/33 и л02/99 нет id, ключ — «#<индекс>»
+    "cells": {
+        ("01", "#44"): {"task": ENV46_TASK, "sha256": "91b4db8aa4ba1fdaece0acab20e6a4924b51bf671f017d6a6564afd884c3e2b5"},   # 44 — «Наивный бутстреп»: l01_bootstrap.gif
+        ("02", "#33"): {"task": ENV46_TASK, "sha256": "c7a6d741f0cd49bb4f45439fee71d67555fdb3d1fb766a9270bb042267e57afb"},   # 33 — α, β, эффект и размер выборки: l02_power_n.gif
+        ("02", "#99"): {"task": ENV46_TASK, "sha256": "9c983e83e6d27bd06c7f67451df9af868294f70b062461583e8249aa1f408a93"},   # 99 — подглядывание в A/A: l02_peeking.gif
+        ("04", "k4vNwSIhtva4"): {"task": ENV46_TASK, "sha256": "394c953863a2164faa35fa1e1924ec7c99f51e32f64be931c55f2b99f4ac9695"},   # 32 — пороги Бонферрони/Холма/BH: l04_bh.gif
+        ("06", "WHFL-ClHJW9a"): {"task": ENV46_TASK, "sha256": "243960cec423e43352151c4e8c7035ada6d66c0211e7828c77fa0fc496d0e007"},   # 74 — асимметрия одностороннего теста: l06_rollout.gif
+        ("14", "UBAROSULhbwY"): {"task": ENV46_TASK, "sha256": "f09d3f75a8532716cb2a38fa08731cc50ba772f5ffa43743154d3816669d1ff1"},   # 20 — постериоры Thompson Sampling: l14_thompson.gif
+    },
+    # (занятие, путь от папки занятия) -> {task, sha256 файла}; на базе этих файлов нет — запись регистрирует новые
+    "files": {
+        ("01", "assets/l01_bootstrap.gif"): {"task": ENV46_TASK, "sha256": "688f1935653480ee6603573561375db0f8349743282aa96ae6a38a898c2e9dda"},
+        ("01", "assets/l01_bootstrap-light.gif"): {"task": ENV46_TASK, "sha256": "688f1935653480ee6603573561375db0f8349743282aa96ae6a38a898c2e9dda"},
+        ("01", "assets/l01_bootstrap-dark.gif"): {"task": ENV46_TASK, "sha256": "01f28f9a7f1b025dbc10b746e4c19cf058aa4577e7c5d07de06371d8a7a14747"},
+        ("02", "assets/l02_peeking.gif"): {"task": ENV46_TASK, "sha256": "be38462e9f1eacffb8db28b5c8a86e9ef109365a9c392c9754697e1645db44f8"},
+        ("02", "assets/l02_peeking-light.gif"): {"task": ENV46_TASK, "sha256": "be38462e9f1eacffb8db28b5c8a86e9ef109365a9c392c9754697e1645db44f8"},
+        ("02", "assets/l02_peeking-dark.gif"): {"task": ENV46_TASK, "sha256": "ac7c32c563d2adb57f14e406c0b43e6e0b431f5558c0b76f8d445d6d75398783"},
+        ("02", "assets/l02_power_n.gif"): {"task": ENV46_TASK, "sha256": "3a61d9abf9edd46ebc0e8882028fc8c7509fdad2f389ceba882fd07fe9bccfdb"},
+        ("02", "assets/l02_power_n-light.gif"): {"task": ENV46_TASK, "sha256": "3a61d9abf9edd46ebc0e8882028fc8c7509fdad2f389ceba882fd07fe9bccfdb"},
+        ("02", "assets/l02_power_n-dark.gif"): {"task": ENV46_TASK, "sha256": "cea4502efea58cdfddbc7c59528be5eedec38e88099b3d08bdbfa45973c2f31b"},
+        ("04", "assets/l04_bh.gif"): {"task": ENV46_TASK, "sha256": "93e2d343c02f1d1afb24234fa67b3f1899bd6534d92b7c51c0b869187ccb6f6e"},
+        ("04", "assets/l04_bh-light.gif"): {"task": ENV46_TASK, "sha256": "93e2d343c02f1d1afb24234fa67b3f1899bd6534d92b7c51c0b869187ccb6f6e"},
+        ("04", "assets/l04_bh-dark.gif"): {"task": ENV46_TASK, "sha256": "e5234f0ae1709872aa917c4f0b291398200c733dd283a32e377efa770969d4ea"},
+        ("06", "assets/l06_rollout.gif"): {"task": ENV46_TASK, "sha256": "5da7b66c1e27b775f352cfbb583617d8c61223738ccb82e19af77b314caff4ed"},
+        ("06", "assets/l06_rollout-light.gif"): {"task": ENV46_TASK, "sha256": "5da7b66c1e27b775f352cfbb583617d8c61223738ccb82e19af77b314caff4ed"},
+        ("06", "assets/l06_rollout-dark.gif"): {"task": ENV46_TASK, "sha256": "d8d89e16e9ec602bdcfd59291b51de7306959fc4850ad4c9582e23a3c8a70d50"},
+        ("14", "assets/l14_thompson.gif"): {"task": ENV46_TASK, "sha256": "620fbb8a0cd8a91e2ca62ee14dfc18fe80763cde90ecf23dcf02251827dc039f"},
+        ("14", "assets/l14_thompson-light.gif"): {"task": ENV46_TASK, "sha256": "620fbb8a0cd8a91e2ca62ee14dfc18fe80763cde90ecf23dcf02251827dc039f"},
+        ("14", "assets/l14_thompson-dark.gif"): {"task": ENV46_TASK, "sha256": "fcc35cb924de3dffa137df714b88b4b805607c872e0cc932102ece8a079d3cb9"},
+    },
+}
+
+
+def _pinned46_cell_rec(key: str, i: int, cid):
+    """Запись PINNED_EDITS_46 для ячейки позиции i занятия key или None (id, а без id — «#<индекс>»)."""
+    return PINNED_EDITS_46["cells"].get((key, cid if cid else f"#{i}"))
+
+
+def _pinned46_file_rec(key: str, rel: str):
+    """Запись PINNED_EDITS_46 для файла занятия (путь от папки занятия) или None."""
+    return PINNED_EDITS_46["files"].get((key, rel))
+
+
+def _pinned46_new_file_errors(key: str, folder: str, path: str, head: Path) -> list[str]:
+    """Новый файл занятия (на базе его нет; пустой список = норма): запись ENV-46 — файл существует и sha256 содержимого
+    совпадает; вне записи — прежнее сообщение критерия 1 «новый файл»."""
+    rec = _pinned46_file_rec(key, path[len(folder) + 1:])
+    if rec is None:
+        return [f"{key}: новый файл: {path}"]
+    if _sha256(_head_bytes(head, path)) != rec["sha256"]:
+        return [f"{key}: новый файл: {path} — не совпадает с зарегистрированным {rec['task']} (sha256)"]
+    return []
+
+
+def _pinned46_layer_errors(base: str, head: Path = REPO, later_from: str = LATER_FROM,
+                           late_files: dict | None = None) -> list[str]:
+    """Защита записи PINNED_EDITS_46 (слой ENV-46) на дереве head (пустой список = норма):
+    (0) запись называет одну задачу ENV-46 и её коммит b802a67, достижимый из later_from и новее базы;
+    (1) коммит меняет ноутбуки только в записанных ячейках (`_pinned_task_errors`: их source и outputs перевыполнения)
+        и добавляет ровно записанные файлы ассетов, содержимое которых совпадает с зарегистрированным sha256; внутри
+        папок занятий записи он не меняет ничего сверх записи;
+    (2) запись живая: каждая записанная ячейка на дереве отличается от базы и совпадает с зарегистрированным sha256;
+        каждый записанный файл существует, совпадает с sha256 и на базе отсутствует (мёртвую запись удаляют);
+        в `assets/` записанных занятий нет незарегистрированных `.gif`.
+    late_files — подмена содержимого файлов коммита в памяти (детекторы защиты)."""
+    cells, files = PINNED_EDITS_46["cells"], PINNED_EDITS_46["files"]
+    if {r["task"] for r in [*cells.values(), *files.values()]} != {ENV46_TASK}:
+        return [f"PINNED_EDITS_46: запись обязана называть одну задачу {ENV46_TASK}"]
+    if not _is_ancestor(base, ENV46_COMMIT) or not _is_ancestor(ENV46_COMMIT, later_from):
+        return [f"коммит {ENV46_COMMIT[:7]} задачи {ENV46_TASK} не новее базы или недостижим из {later_from}"]
+    errors: list[str] = []
+    folders = {key: _folder(base, key) for key in ENV46_KEYS}
+    for key in ENV46_KEYS:
+        errors += _pinned_task_errors(base, key, f"{folders[key]}/lecture.ipynb", cells, later_from=later_from)
+    changed = {p for p in _git("show", "--name-only", "--format=", ENV46_COMMIT).decode("utf-8").splitlines()}
+    notebooks = {f"{folder}/lecture.ipynb" for folder in folders.values()}
+    registered = {f"{folders[key]}/{rel}" for key, rel in files}
+    extra = sorted(p for p in changed if any(p.startswith(folder + "/") for folder in folders.values())
+                   and p not in notebooks and p not in registered)
+    if extra:
+        errors.append(f"{ENV46_TASK}: коммит {ENV46_COMMIT[:7]} меняет файлы занятий вне записи: {extra}")
+    for (key, rel), rec in sorted(files.items()):
+        full = f"{folders[key]}/{rel}"
+        if full not in changed:
+            errors.append(f"{key}: {ENV46_TASK}: коммит {ENV46_COMMIT[:7]} не меняет {rel} (запись мертва)")
+            continue
+        data = late_files.get(full) if late_files is not None and full in late_files else _show_bytes(ENV46_COMMIT, full)
+        if _sha256(data) != rec["sha256"]:
+            errors.append(f"{key}: {ENV46_TASK}: зарегистрированный sha256 не совпадает с содержимым {rel} "
+                          f"в коммите задачи {ENV46_COMMIT[:7]}")
+    for key, folder in sorted(folders.items()):
+        b_tree = _ls_tree(base, folder + "/")
+        errors += [f"{key}: запись {rel} ({ENV46_TASK}): на базе файл уже есть — запись не новая"
+                   for (k, rel) in sorted(files) if k == key and f"{folder}/{rel}" in b_tree]
+    for (key, cid), rec in sorted(cells.items()):
+        rel = f"{folders[key]}/lecture.ipynb"
+        t, b = _pinned_cell(_head_nb(head, rel), cid), _pinned_cell(_base_nb(base, rel), cid)
+        if t is None or b is None:
+            errors.append(f"{key}: запись {cid} ({ENV46_TASK}): ячейка на дереве или на базе не найдена")
+        elif _src(t) == _src(b):
+            errors.append(f"{key}: запись {cid} ({ENV46_TASK}) мертва: ячейка на дереве не отличается от базы")
+        elif _sha256(_src(t).encode("utf-8")) != rec["sha256"]:
+            errors.append(f"{key}: запись {cid} ({ENV46_TASK}): source на дереве не совпадает с зарегистрированным (sha256)")
+    trees = worktree_files(head)
+    for key, folder in sorted(folders.items()):
+        known = {rel for (k, rel) in files if k == key}
+        errors += [f"{key}: незарегистрированный {path}" for path in trees
+                   if path.startswith(folder + "/assets/") and path.lower().endswith(".gif")
+                   and path[len(folder) + 1:] not in known]
+    for (key, rel), rec in sorted(files.items()):
+        path = Path(head) / folders[key] / rel
+        if not path.is_file():
+            errors.append(f"{key}: запись {rel} ({ENV46_TASK}) мертва: файла на дереве нет")
+        elif _sha256(path.read_bytes()) != rec["sha256"]:
+            errors.append(f"{key}: запись {rel} ({ENV46_TASK}): sha256 на дереве не совпадает с зарегистрированным")
     return errors
 
 
@@ -1885,11 +2040,14 @@ def test_neg_env09_cells_and_metadata(base, lec_pristine, tmp_path):
 
 def test_neg_env09_markdown_only_numbers(base, lec_pristine, tmp_path):
     """ENV-09, детектор: в markdown меняются только числа; добавленное слово — красный. Ячейки записи PINNED_ALL
-    (л03/8, л03/30 — слой ENV-42a) под мутацию не берутся: в них числа менять тоже нельзя (test_neg_env42a_pinned_detectors)."""
+    (л03/8, л03/30 — слой ENV-42a) под мутацию не берутся: в них числа менять тоже нельзя (test_neg_env42a_pinned_detectors).
+    ENV-46: так же не берутся записанные ячейки анимаций (PINNED_EDITS_46) — их `source` сверяется по sha256."""
     for key in ENV09_LECTURES:
         def md_cells(nb):
-            return [c for c in nb["cells"] if c["cell_type"] == "markdown" and re.search(r"\d", _src(c))
-                    and (key, _cell_id(c)) not in PINNED_ALL]
+            return [c for i, c in enumerate(nb["cells"])
+                    if c["cell_type"] == "markdown" and re.search(r"\d", _src(c))
+                    and (key, _cell_id(c)) not in PINNED_ALL
+                    and (key, _cell_id(c) or f"#{i}") not in PINNED_EDITS_46["cells"]]
 
         def nums(nb):
             for c in md_cells(nb):
@@ -2349,13 +2507,15 @@ def test_pos_env09_allowed_edits_on_base_copy(base, lec_pristine, tmp_path):
     """ENV-09, положительный контроль на материале базы: ровно разрешённые правки (SEED в первой code-ячейке,
     outputs, числа markdown; вне ядра — явный сид вызова) проходят; с лишней строкой кода — красный. В первой
     code-ячейке л03 (запись PINNED_ALL, слой ENV-42a) строка SEED менять нельзя — там правило sha256, допуск ENV-09
-    показан на л01, а его отказ для л03/2 — test_neg_env42a_pinned_detectors."""
+    показан на л01, а его отказ для л03/2 — test_neg_env42a_pinned_detectors. ENV-46: markdown-ячейка под мутацию чисел
+    берётся вне записанных ячеек анимаций (их `source` сверяется по sha256)."""
     def allowed(nb, key):
         first = _code(nb)[0]
         if (key, _cell_id(first)) not in PINNED_ALL:
             _with_lines(first, "SEED = 2026  # сид занятия\n")
         _code(nb)[-1]["outputs"] = [{"output_type": "stream", "name": "stdout", "text": ["новый вывод\n"]}]
-        md = next(c for c in nb["cells"] if c["cell_type"] == "markdown" and re.search(r"\d", _src(c)))
+        md = next(c for i, c in enumerate(nb["cells"]) if c["cell_type"] == "markdown" and re.search(r"\d", _src(c))
+                  and (key, _cell_id(c) or f"#{i}") not in PINNED_EDITS_46["cells"])   # ENV-46: анимации — по sha256
         md["source"] = [NUM.sub("99", _src(md))]
         if key not in ADR_CORE:
             _with_lines(_code(nb)[-1], "np.random.seed(SEED)\n")
@@ -3220,3 +3380,187 @@ def test_neg_env36_pinned_detectors(base, env36_pristine, tmp_path):
 
     errs = csv(mutated(extra))
     assert any("новый csv" in e for e in errs) and any("README изменён" in e for e in errs), errs
+
+
+# ---------------------------------------------------------------- слой ENV-46 (GIF-анимации: ассеты файлами)
+
+@pytest.fixture(scope="module")
+def env46_pristine(tmp_path_factory, base):
+    """{(ревизия, ключ): копия папки лекции} — источник мутаций слоя ENV-46 (HEAD — с файлами ассетов, база — base64)."""
+    return {(rev, key): _lec_copy(tmp_path_factory.mktemp(f"lec-env46-{rev[:7]}-{key}"), base, rev, key)
+            for rev in ("HEAD", base) for key in ENV46_KEYS}
+
+
+def _env46_copy(env46_pristine, tmp_path, rev: str = "HEAD") -> Path:
+    """Свежий каталог с папками всех занятий записи ENV-46 (ревизия rev): мутации — в копии, репозиторий не трогается."""
+    root = Path(tempfile.mkdtemp(dir=tmp_path, prefix=f"env46-{rev[:7]}-"))
+    for key in ENV46_KEYS:
+        shutil.copytree(env46_pristine[(rev, key)], root, dirs_exist_ok=True)
+    return root
+
+
+def _env46_mutate(base, env46_pristine, tmp_path, key: str, fn, rev: str = "HEAD") -> Path:
+    """Свежий каталог с копией папки занятия key (ревизия rev) и мутацией fn(папка занятия)."""
+    root = Path(tempfile.mkdtemp(dir=tmp_path, prefix="env46-head-"))
+    shutil.copytree(env46_pristine[(rev, key)], root, dirs_exist_ok=True)
+    fn(root / _folder(base, key))
+    return root
+
+
+def _env46_flip_dark(folder: Path) -> None:
+    """Подмена одного байта в `*-dark.gif` (файл остаётся GIF, меняется ровно содержимое)."""
+    p = next(folder.glob("assets/*-dark.gif"))
+    data = bytearray(p.read_bytes())
+    data[len(data) // 2] ^= 0x01
+    p.write_bytes(bytes(data))
+
+
+def _env46_drop_light(folder: Path) -> None:
+    """Удалить светлую версию пары."""
+    next(folder.glob("assets/*-light.gif")).unlink()
+
+
+def _env46_change_src(folder: Path) -> None:
+    """Изменить `src` в записанной markdown-ячейке (ссылка на тёмную версию вместо исходника)."""
+    p = folder / "lecture.ipynb"
+    nb = _load(p)
+    for cell in nb["cells"]:
+        s = _src(cell)
+        if re.search(r'<img\b[^>]*\bsrc="assets/[^"]+\.gif"', s):
+            cell["source"] = [re.sub(r'src="assets/([^"]+)\.gif"',
+                                     lambda m: f'src="assets/{m.group(1)}-dark.gif"', s)]
+    _save(p, nb)
+
+
+def _env46_extra_gif(folder: Path) -> None:
+    """Положить в `assets/` незарегистрированный GIF."""
+    src = next(folder.glob("assets/*-light.gif"))
+    (src.parent / "l01_extra.gif").write_bytes(src.read_bytes())
+
+
+def test_env46_pinned_layer_guards(base, env46_pristine, tmp_path):
+    """ENV-46, защита записи PINNED_EDITS_46 на настоящем дереве (критерий 1 с записью — test_inv_1_core_bytes_equal_base):
+    (0) запись называет одну задачу ENV-46, занятия ровно л01, л02, л04, л06, л14 (вне ядра ADR 0036), ячеек 6 и файлов
+        18 (по три на анимацию: исходник, `-light`, `-dark`; у л02 анимаций две), записи соседних слоёв не пересекаются,
+        строка решения лежит в ADR 0042 слово в слово;
+    (1) запись ожидает свой коммит b802a67: он новее базы и меняет ноутбуки только в записанных ячейках, а в папках
+        занятий — ровно ноутбуки и 18 файлов ассетов; содержимое файлов в коммите совпадает с sha256;
+    (2) запись живая: ячейка на дереве отличается от базы и совпадает с sha256, файл существует и совпадает, на базе
+        файла нет; каждая записанная ячейка ссылается на зарегистрированный файл своего занятия;
+    (3) запись точная: критерий 1 по л01, л02, л04, л06 зелёный;
+    (4) детекторы защиты записи в памяти: коммит зарегистрировал не своё содержимое файла и ячейки, коммита задачи нет,
+        мёртвая запись на дереве (ячейка возвращена к базе, файл удалён) — красные."""
+    cells, files = PINNED_EDITS_46["cells"], PINNED_EDITS_46["files"]
+    assert {r["task"] for r in [*cells.values(), *files.values()]} == {ENV46_TASK}
+    assert sorted({k for k, _ in cells}) == ENV46_KEYS and sorted({k for k, _ in files}) == ENV46_KEYS
+    assert len(cells) == 6 and len(files) == 18
+    assert not {k for k, _ in cells} & set(ADR_CORE)                              # запись вне ядра ADR 0036
+    assert not set(cells) & (set(PINNED_ALL) | set(ENV_TEXT_EDITS) | set(INDENT_EDITS) | set(HEADING_EDITS)
+                             | {("01", f"#{i}") for i in _shared_cells("01")})    # записи слоёв не пересекаются
+    assert ENV46_ADR_LINE in (REPO / ENV46_ADR).read_text(encoding="utf-8"), \
+        "допуск по слою не назван в ADR 0042 строкой решения"
+    assert _pinned46_layer_errors(base) == []                                     # (1)–(2) коммит, живость, ассеты
+    assert core_files_errors(base, REPO, keys=[k for k in ENV46_KEYS if k in CORE_KEYS]) == []   # (3) запись точная
+    for key in ENV46_KEYS:
+        rel = f"{_folder(base, key)}/lecture.ipynb"
+        h_nb, b_nb = _head_nb(REPO, rel), _base_nb(base, rel)
+        for (k, cid), rec in sorted(cells.items()):
+            if k != key:
+                continue
+            h, b = _pinned_cell(h_nb, cid), _pinned_cell(b_nb, cid)
+            assert h["cell_type"] == "markdown" and _sha256(_src(h).encode("utf-8")) == rec["sha256"], (key, cid)
+            assert _src(h) != _src(b), (key, cid)
+            refs = re.findall(r'<img\b[^>]*\bsrc="assets/([^"]+\.gif)"', _src(h))
+            assert len(refs) == 1 and (key, f"assets/{refs[0]}") in files, (key, cid, refs)   # ссылка ведёт в запись
+    stems = {(key, re.sub(r"(?:-light|-dark)?\.gif$", "", rel.rsplit("/", 1)[-1])) for key, rel in files}
+    assert len(stems) == 6
+    for key, stem in sorted(stems):     # у каждой анимации записаны все три файла
+        assert {(key, f"assets/{stem}{suffix}.gif") for suffix in ("", "-light", "-dark")} <= set(files), (key, stem)
+    for (key, rel), rec in sorted(files.items()):
+        data = _head_bytes(REPO, f"{_folder(base, key)}/{rel}")
+        assert _sha256(data) == rec["sha256"], (key, rel)
+        assert f"{_folder(base, key)}/{rel}" not in _ls_tree(base, f"{_folder(base, key)}/"), (key, rel)
+    # (4) детекторы защиты записи: коммит зарегистрировал не своё состояние
+    rel01 = f"{_folder(base, '01')}/lecture.ipynb"
+    late = json.loads(json.dumps(_base_nb(ENV46_COMMIT, rel01)))
+    _env42b_touch(_pinned_cell(late, "#44"))
+    errs = _pinned_task_errors(base, "01", rel01, cells, late_nb=late)
+    assert len(errs) == 1 and errs[0].endswith(f"зарегистрированный sha256 не совпадает с source в коммите задачи "
+                                               f"{ENV46_COMMIT[:7]}"), errs
+    dark01 = f"{_folder(base, '01')}/assets/l01_bootstrap-dark.gif"
+    errs = _pinned46_layer_errors(base, late_files={dark01: b"GIF89a"})
+    assert len(errs) == 1 and errs[0].endswith("не совпадает с содержимым assets/l01_bootstrap-dark.gif "
+                                               f"в коммите задачи {ENV46_COMMIT[:7]}"), errs
+    errs = _pinned46_layer_errors(base, later_from=f"{ENV46_COMMIT}^")
+    assert len(errs) == 1 and errs[0].startswith(f"коммит {ENV46_COMMIT[:7]} задачи {ENV46_TASK}"), errs
+    # (4) мёртвая запись на дереве: ячейка возвращена к базе, файл удалён
+    def revert(folder):
+        p = folder / "lecture.ipynb"
+        nb = _load(p)
+        _pinned_cell(nb, "#44")["source"] = _pinned_cell(_base_nb(base, rel01), "#44")["source"]
+        _save(p, nb)
+
+    root = _env46_copy(env46_pristine, tmp_path)
+    revert(root / _folder(base, "01"))
+    errs = _pinned46_layer_errors(base, head=root)
+    assert errs == [f"01: запись #44 ({ENV46_TASK}) мертва: ячейка на дереве не отличается от базы"], errs
+    root = _env46_copy(env46_pristine, tmp_path)
+    (root / _folder(base, "06") / "assets" / "l06_rollout-dark.gif").unlink()
+    errs = _pinned46_layer_errors(base, head=root)
+    assert errs == [f"06: запись assets/l06_rollout-dark.gif ({ENV46_TASK}) мертва: файла на дереве нет"], errs
+
+
+def test_neg_env46_pinned_detectors(base, env46_pristine, tmp_path):
+    """ENV-46, детекторы на копиях папок занятий записи (HEAD и база) — каждое нарушение обязано краснеть:
+    подмена байта в `*-dark.gif` (sha256 файла), изменённый `src` в записанной ячейке (sha256 source) и
+    незарегистрированный `assets/*.gif` (новый файл) — красные и критерием 1, и защитой слоя; удалённый `*-light.gif`
+    критерий 1 не видит (на базе файла нет), его ловит защита слоя («запись мертва»); нетронутая копия HEAD зелёная,
+    нетронутая копия базы проходит критерию 1, как прежде, и красна защите слоя как мёртвая запись (ячейки не
+    отличаются от базы, файлов нет)."""
+    cells, files = PINNED_EDITS_46["cells"], PINNED_EDITS_46["files"]
+
+    def core(key, root):
+        return core_files_errors(base, root, keys=[key])
+
+    for key in ENV46_KEYS:            # нетронутые копии: HEAD зелёный, база проходит критерий 1, как прежде
+        if key in CORE_KEYS:
+            assert core(key, _env46_mutate(base, env46_pristine, tmp_path, key, lambda folder: None)) == [], key
+            assert core(key, _env46_mutate(base, env46_pristine, tmp_path, key, lambda folder: None, rev=base)) == [], key
+    assert _pinned46_layer_errors(base, head=_env46_copy(env46_pristine, tmp_path)) == []
+    errs = _pinned46_layer_errors(base, head=_env46_copy(env46_pristine, tmp_path, rev=base))
+    assert len(errs) == len(cells) + len(files) and all("мертва" in e for e in errs), errs
+    # (1) подмена байта в *-dark.gif: и критерий 1, и запись
+    errs = core("06", _env46_mutate(base, env46_pristine, tmp_path, "06", _env46_flip_dark))
+    assert len(errs) == 1 and errs[0].endswith("assets/l06_rollout-dark.gif — не совпадает с зарегистрированным "
+                                               f"{ENV46_TASK} (sha256)"), errs
+    root = _env46_copy(env46_pristine, tmp_path)
+    _env46_flip_dark(root / _folder(base, "06"))
+    errs = _pinned46_layer_errors(base, head=root)
+    assert errs == [f"06: запись assets/l06_rollout-dark.gif ({ENV46_TASK}): sha256 на дереве "
+                    f"не совпадает с зарегистрированным"], errs
+    # (2) удалённый *-light.gif: критерий 1 о новом файле не знает (на базе его нет), запись — красная
+    errs = core("04", _env46_mutate(base, env46_pristine, tmp_path, "04", _env46_drop_light))
+    assert errs == [], errs
+    root = _env46_copy(env46_pristine, tmp_path)
+    _env46_drop_light(root / _folder(base, "04"))
+    errs = _pinned46_layer_errors(base, head=root)
+    assert errs == [f"04: запись assets/l04_bh-light.gif ({ENV46_TASK}) мертва: файла на дереве нет"], errs
+    # (3) изменённый src записанной ячейки
+    errs = core("01", _env46_mutate(base, env46_pristine, tmp_path, "01", _env46_change_src))
+    assert errs == [f"01: lecture.ipynb: ячейка 44: source не совпадает с зарегистрированным {ENV46_TASK} (sha256)"], errs
+    root = _env46_copy(env46_pristine, tmp_path)
+    _env46_change_src(root / _folder(base, "01"))
+    errs = _pinned46_layer_errors(base, head=root)
+    assert errs == [f"01: запись #44 ({ENV46_TASK}): source на дереве не совпадает с зарегистрированным (sha256)"], errs
+    # (4) незарегистрированный assets/*.gif
+    errs = core("01", _env46_mutate(base, env46_pristine, tmp_path, "01", _env46_extra_gif))
+    assert errs == [f"01: новый файл: {_folder(base, '01')}/assets/l01_extra.gif"], errs
+    root = _env46_copy(env46_pristine, tmp_path)
+    _env46_extra_gif(root / _folder(base, "01"))
+    errs = _pinned46_layer_errors(base, head=root)
+    assert errs == [f"01: незарегистрированный {_folder(base, '01')}/assets/l01_extra.gif"], errs
+    # л14 вне критерия 1: нарушение ловится только защитой слоя
+    root = _env46_copy(env46_pristine, tmp_path)
+    (root / _folder(base, "14") / "assets" / "l14_thompson-light.gif").unlink()
+    errs = _pinned46_layer_errors(base, head=root)
+    assert errs == [f"14: запись assets/l14_thompson-light.gif ({ENV46_TASK}) мертва: файла на дереве нет"], errs
