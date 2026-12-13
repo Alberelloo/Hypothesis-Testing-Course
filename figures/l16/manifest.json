@@ -3,7 +3,7 @@
  "lesson": "16. Мета-анализ AB тестов",
  "notebook_sha256": "3932b53f15bd125d1a12e1556d9917f38ca4ecf5f5a3e6001d8bc17b03315521",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "66ba0c8fc63038f6cfac86da242ca5c7fcea3460cb018dd59ff21f9c525d2cf4",
+ "tool_sha256": "8d9e14a7f0a0d1f7b16818c8fc4d8046bb11b765131f5ac72dcf2323af8f27b2",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
@@ -59,7 +59,7 @@
     "name": "tau",
     "type": "FloatSlider",
     "default": 0.3,
-    "default_index": 2,
+    "default_index": 3,
     "min": 0.0,
     "max": 1.0,
     "step": 0.1
@@ -77,36 +77,46 @@
     },
     {
      "index": 2,
+     "value": 0.2,
+     "label": "0.2"
+    },
+    {
+     "index": 3,
      "value": 0.3,
      "label": "0.3"
     },
     {
-     "index": 3,
+     "index": 4,
      "value": 0.4,
      "label": "0.4"
     },
     {
-     "index": 4,
+     "index": 5,
      "value": 0.5,
      "label": "0.5"
     },
     {
-     "index": 5,
+     "index": 6,
      "value": 0.6,
      "label": "0.6"
     },
     {
-     "index": 6,
+     "index": 7,
+     "value": 0.7,
+     "label": "0.7"
+    },
+    {
+     "index": 8,
      "value": 0.8,
      "label": "0.8"
     },
     {
-     "index": 7,
+     "index": 9,
      "value": 0.9,
      "label": "0.9"
     },
     {
-     "index": 8,
+     "index": 10,
      "value": 1.0,
      "label": "1.0"
     }
@@ -147,14 +157,30 @@
     },
     {
      "index": 2,
+     "value": 0.2,
+     "default": false,
+     "kind": "svg",
+     "text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.864           0.916           0.930\nШирина            0.410           0.504           0.559\n",
+     "bytes": 33227,
+     "files": {
+      "light": "interact/gen012__tau__2-light.svg",
+      "dark": "interact/gen012__tau__2-dark.svg"
+     },
+     "sha256": {
+      "light": "1e43b9f4ebfbaa0490adb478e24d80695e4cb8b74d3f43f39b8c1648c2c55d2f",
+      "dark": "1929cfdd5b6347bd94980d7d37ec38a50214fe1e42bf283004f8462f8ff911d9"
+     }
+    },
+    {
+     "index": 3,
      "value": 0.3,
      "default": true,
      "kind": "svg",
      "text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.787           0.916           0.935\nШирина            0.410           0.571           0.647\n",
      "bytes": 33317,
      "files": {
-      "light": "interact/gen012__tau__2-light.svg",
-      "dark": "interact/gen012__tau__2-dark.svg"
+      "light": "interact/gen012__tau__3-light.svg",
+      "dark": "interact/gen012__tau__3-dark.svg"
      },
      "sha256": {
       "light": "e62b81527f39ae06648b1fc210b76c26f9e848749ba60e75861db1270016348b",
@@ -162,15 +188,15 @@
      }
     },
     {
-     "index": 3,
+     "index": 4,
      "value": 0.4,
      "default": false,
      "kind": "svg",
      "text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.706           0.910           0.942\nШирина            0.410           0.657           0.750\n",
      "bytes": 34326,
      "files": {
-      "light": "interact/gen012__tau__3-light.svg",
-      "dark": "interact/gen012__tau__3-dark.svg"
+      "light": "interact/gen012__tau__4-light.svg",
+      "dark": "interact/gen012__tau__4-dark.svg"
      },
      "sha256": {
       "light": "7f31fdcc4e53b084bef0be88f3ae3d6b3455fef915f1ea87a4afa19ea2c652a0",
@@ -178,15 +204,15 @@
      }
     },
     {
-     "index": 4,
+     "index": 5,
      "value": 0.5,
      "default": false,
      "kind": "svg",
      "text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.626           0.909           0.944\nШирина            0.410           0.754           0.863\n",
      "bytes": 33918,
      "files": {
-      "light": "interact/gen012__tau__4-light.svg",
-      "dark": "interact/gen012__tau__4-dark.svg"
+      "light": "interact/gen012__tau__5-light.svg",
+      "dark": "interact/gen012__tau__5-dark.svg"
      },
      "sha256": {
       "light": "4a7b0c2746594e349939f0f68b049feff01d7422f7b6146ee4ceb111125a5408",
@@ -194,15 +220,15 @@
      }
     },
     {
-     "index": 5,
+     "index": 6,
      "value": 0.6,
      "default": false,
      "kind": "svg",
      "text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.565           0.908           0.946\nШирина            0.410           0.855           0.981\n",
      "bytes": 33910,
      "files": {
-      "light": "interact/gen012__tau__5-light.svg",
-      "dark": "interact/gen012__tau__5-dark.svg"
+      "light": "interact/gen012__tau__6-light.svg",
+      "dark": "interact/gen012__tau__6-dark.svg"
      },
      "sha256": {
       "light": "60d3d4864eea84ee4637da54b2a14b3e7b691cd9068ca79cb7cf7a07e2806551",
@@ -210,15 +236,31 @@
      }
     },
     {
-     "index": 6,
+     "index": 7,
+     "value": 0.7,
+     "default": false,
+     "kind": "svg",
+     "text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.508           0.908           0.947\nШирина            0.410           0.961           1.103\n",
+     "bytes": 33914,
+     "files": {
+      "light": "interact/gen012__tau__7-light.svg",
+      "dark": "interact/gen012__tau__7-dark.svg"
+     },
+     "sha256": {
+      "light": "e4a926606fea7eb7741c29a57aba14f4b68a8975cd6737e969f6b0f163a97b48",
+      "dark": "b7fe2ab77d4fb93adc23e6fdf85a18f0b447208e0074e2f2c5b8bc106ecead25"
+     }
+    },
+    {
+     "index": 8,
      "value": 0.8,
      "default": false,
      "kind": "svg",
      "text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.459           0.909           0.948\nШирина            0.410           1.069           1.229\n",
      "bytes": 34994,
      "files": {
-      "light": "interact/gen012__tau__6-light.svg",
-      "dark": "interact/gen012__tau__6-dark.svg"
+      "light": "interact/gen012__tau__8-light.svg",
+      "dark": "interact/gen012__tau__8-dark.svg"
      },
      "sha256": {
       "light": "f1ffea353d9f3184c7fbf95d284b69292c8585a82d69a2d5e98c872f6d220f8a",
@@ -226,15 +268,15 @@
      }
     },
     {
-     "index": 7,
+     "index": 9,
      "value": 0.9,
      "default": false,
      "kind": "svg",
      "text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.424           0.914           0.946\nШирина            0.410           1.179           1.357\n",
      "bytes": 30746,
      "files": {
-      "light": "interact/gen012__tau__7-light.svg",
-      "dark": "interact/gen012__tau__7-dark.svg"
+      "light": "interact/gen012__tau__9-light.svg",
+      "dark": "interact/gen012__tau__9-dark.svg"
      },
      "sha256": {
       "light": "88cd86277c530fce351a2826bcb93a0c0275c3b9fadf80802057055ec3911449",
@@ -242,15 +284,15 @@
      }
     },
     {
-     "index": 8,
+     "index": 10,
      "value": 1.0,
      "default": false,
      "kind": "svg",
      "text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.384           0.913           0.946\nШирина            0.410           1.291           1.487\n",
      "bytes": 30748,
      "files": {
-      "light": "interact/gen012__tau__8-light.svg",
-      "dark": "interact/gen012__tau__8-dark.svg"
+      "light": "interact/gen012__tau__10-light.svg",
+      "dark": "interact/gen012__tau__10-dark.svg"
      },
      "sha256": {
       "light": "1f0cc02083cb9de8f2ea6c4b20d138a125a60c8649a321f99e86f88a1f0a48b5",
@@ -267,8 +309,8 @@
     }
    },
    "first_text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.787           0.916           0.935\nШирина            0.410           0.571           0.647\n",
-   "t_first": 1.3980644029797986,
-   "t_frames": 7.723498488019686,
+   "t_first": 0.626534775015898,
+   "t_frames": 3.915437160001602,
    "params": [
     {
      "name": "tau",
@@ -311,31 +353,41 @@
     },
     {
      "index": 3,
+     "value": 0.3,
+     "label": "0.3"
+    },
+    {
+     "index": 4,
      "value": 0.4,
      "label": "0.4"
     },
     {
-     "index": 4,
+     "index": 5,
      "value": 0.5,
      "label": "0.5"
     },
     {
-     "index": 5,
+     "index": 6,
      "value": 0.6,
      "label": "0.6"
     },
     {
-     "index": 6,
+     "index": 7,
+     "value": 0.7,
+     "label": "0.7"
+    },
+    {
+     "index": 8,
      "value": 0.8,
      "label": "0.8"
     },
     {
-     "index": 7,
+     "index": 9,
      "value": 0.9,
      "label": "0.9"
     },
     {
-     "index": 8,
+     "index": 10,
      "value": 1.0,
      "label": "1.0"
     }
@@ -392,14 +444,30 @@
     },
     {
      "index": 3,
+     "value": 0.3,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 105338,
+     "files": {
+      "light": "interact/gen046__publish_rate__3-light.svg",
+      "dark": "interact/gen046__publish_rate__3-dark.svg"
+     },
+     "sha256": {
+      "light": "72f24bb4ae425dff96320448428040cd4b89af4b895feb49821e03d8b3f64995",
+      "dark": "7f8367103b34199e5153fd41101f41d0380297be3369ae0e02ebf8c8d2a09869"
+     }
+    },
+    {
+     "index": 4,
      "value": 0.4,
      "default": false,
      "kind": "svg",
      "text": "",
      "bytes": 103178,
      "files": {
-      "light": "interact/gen046__publish_rate__3-light.svg",
-      "dark": "interact/gen046__publish_rate__3-dark.svg"
+      "light": "interact/gen046__publish_rate__4-light.svg",
+      "dark": "interact/gen046__publish_rate__4-dark.svg"
      },
      "sha256": {
       "light": "89177c8987225813261a97fa82d91dbceee9fbd1a3ec63e533e73f43eec7ed50",
@@ -407,15 +475,15 @@
      }
     },
     {
-     "index": 4,
+     "index": 5,
      "value": 0.5,
      "default": false,
      "kind": "svg",
      "text": "",
      "bytes": 100378,
      "files": {
-      "light": "interact/gen046__publish_rate__4-light.svg",
-      "dark": "interact/gen046__publish_rate__4-dark.svg"
+      "light": "interact/gen046__publish_rate__5-light.svg",
+      "dark": "interact/gen046__publish_rate__5-dark.svg"
      },
      "sha256": {
       "light": "1461a21d4e7011353af595fda9de6053fce6fe66e4445a31126cd8a092d082ed",
@@ -423,15 +491,15 @@
      }
     },
     {
-     "index": 5,
+     "index": 6,
      "value": 0.6,
      "default": false,
      "kind": "svg",
      "text": "",
      "bytes": 97974,
      "files": {
-      "light": "interact/gen046__publish_rate__5-light.svg",
-      "dark": "interact/gen046__publish_rate__5-dark.svg"
+      "light": "interact/gen046__publish_rate__6-light.svg",
+      "dark": "interact/gen046__publish_rate__6-dark.svg"
      },
      "sha256": {
       "light": "c5581f5a741bbf620f05e5c74a26c470f9f081abb53917936b34c5512b914960",
@@ -439,15 +507,31 @@
      }
     },
     {
-     "index": 6,
+     "index": 7,
+     "value": 0.7,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 95898,
+     "files": {
+      "light": "interact/gen046__publish_rate__7-light.svg",
+      "dark": "interact/gen046__publish_rate__7-dark.svg"
+     },
+     "sha256": {
+      "light": "0d9742bcb079bcf909a02a134888bc799cc489f1dc5fe05952bb7e4a922b693c",
+      "dark": "ca5092a9b4137ee44b2179a7e683584028fb2f60f57464711e0e354d38750e9c"
+     }
+    },
+    {
+     "index": 8,
      "value": 0.8,
      "default": false,
      "kind": "svg",
      "text": "",
      "bytes": 93178,
      "files": {
-      "light": "interact/gen046__publish_rate__6-light.svg",
-      "dark": "interact/gen046__publish_rate__6-dark.svg"
+      "light": "interact/gen046__publish_rate__8-light.svg",
+      "dark": "interact/gen046__publish_rate__8-dark.svg"
      },
      "sha256": {
       "light": "413b706bd2247b47b05cdc758c51ebe67490f54d4c23b52b7a425b7072b9c8e7",
@@ -455,15 +539,15 @@
      }
     },
     {
-     "index": 7,
+     "index": 9,
      "value": 0.9,
      "default": false,
      "kind": "svg",
      "text": "",
      "bytes": 91342,
      "files": {
-      "light": "interact/gen046__publish_rate__7-light.svg",
-      "dark": "interact/gen046__publish_rate__7-dark.svg"
+      "light": "interact/gen046__publish_rate__9-light.svg",
+      "dark": "interact/gen046__publish_rate__9-dark.svg"
      },
      "sha256": {
       "light": "db353818f2c88cf736d264c9d178bc5e18f5e77d9759af720699c861a6af4ea8",
@@ -471,15 +555,15 @@
      }
     },
     {
-     "index": 8,
+     "index": 10,
      "value": 1.0,
      "default": false,
      "kind": "svg",
      "text": "",
      "bytes": 88682,
      "files": {
-      "light": "interact/gen046__publish_rate__8-light.svg",
-      "dark": "interact/gen046__publish_rate__8-dark.svg"
+      "light": "interact/gen046__publish_rate__10-light.svg",
+      "dark": "interact/gen046__publish_rate__10-dark.svg"
      },
      "sha256": {
       "light": "239159b41cc4a5b7dc4b496558be79bfd4e95b8de3d5691fa3c7d3f24a892b61",
@@ -496,8 +580,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.9512642610061448,
-   "t_frames": 5.867135208012769,
+   "t_first": 0.9161040359758772,
+   "t_frames": 2.982548170024529,
    "params": [
     {
      "name": "publish_rate",
@@ -509,5 +593,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "e7bf36c5f1cd196b16a0e64daaafe45b837bbe0c972b95d43e1e39f31f9c18f9"
+ "cache_key": "d290c14131a41b7e5f65dbfed6e60f4979483fdc8b56a7f812703d749eabde58"
 }
