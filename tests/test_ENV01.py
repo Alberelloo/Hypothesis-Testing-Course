@@ -710,6 +710,9 @@ ALLOWED_RX = [
     # figures/<slug>/** и figures/interact.json покрыты строкой `^figures/` выше, tests/test_ENV01.py
     # (этот список) — строкой в начале списка.
     r"^reports/coder-ENV-47b\.md$",
+    # ENV-47c (концы ползунка в сетке кадров): отчёт кодера; figures/runner.py, figures/<slug>/**,
+    # figures/interact.json и tests/test_ENV47.py покрыты строками выше.
+    r"^reports/coder-ENV-47c\.md$",
 ]
 
 

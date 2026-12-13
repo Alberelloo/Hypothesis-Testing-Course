@@ -515,11 +515,31 @@ def _options21(wg):
     return out
 
 
+def _ends21(lo, hi, step, n, cast):
+    """ENV-47c: n точек непрерывной оси — концы диапазона точные (`grid[0] == min`, `grid[-1] == max`),
+    между ними n−2 равномерных точек со снапом к step; дубликаты убираются. Значения — `cast` (int для
+    IntSlider, иначе float с округлением до 12 знаков)."""
+    if n <= 1:
+        return [cast(lo)]
+    if n == 2:
+        return sorted(_dedupe21([cast(lo), cast(hi)]))
+    mid = []
+    for v in _np21.linspace(lo, hi, n)[1:-1]:
+        v = float(v)
+        if step:
+            v = min(hi, max(lo, lo + round((v - lo) / step) * step))
+        mid.append(int(round(v)) if cast is int else float(round(v, 12)))
+    return sorted(_dedupe21([cast(lo)] + mid + [cast(hi)]))
+
+
 def _grid21(wg, n):
-    """Сетка оси (ENV-21 C): (grid, truncated), grid — [{index, value, label}]; None — тип не поддерживается.
-    Непрерывная ось: n точек, прижатых к шагу (если весь диапазон помещается — все значения), значение по
-    умолчанию всегда в сетке. Dropdown/SelectionSlider: все варианты (≤ n), иначе value + первые n−1 прочих
-    в порядке источника. Checkbox: [False, True]."""
+    """Сетка оси (ENV-21 C, ENV-47c): (grid, truncated), grid — [{index, value, label}]; None — тип не
+    поддерживается. Непрерывная ось: концы диапазона точные (`min`/`max` — ползунок доходит до краёв),
+    между ними n−2 равномерных точек со снапом к step; если весь диапазон сводится к ≤ n значениям шага —
+    все эти значения (сетка короче n). `FloatLog` — n точек, равномерных по показателю log10. Дубликаты
+    убираются; значение по умолчанию всегда в сетке — заменяет ближайшую внутреннюю точку (концы не
+    трогаются). Dropdown/SelectionSlider: все варианты (≤ n), иначе value + первые n−1 прочих в порядке
+    источника. Checkbox: [False, True]."""
     t = type(wg).__name__
     if t not in _supported21:
         return None
@@ -540,24 +560,19 @@ def _grid21(wg, n):
         if t == 'FloatLogSlider':
             vals = [float('%.6g' % v) for v in _np21.logspace(_np21.log10(lo), _np21.log10(hi), n)]
         elif t == 'IntSlider':
-            count = int((hi - lo) // step) + 1
-            ks = (list(range(count)) if count <= n else
-                  _dedupe21([int(round(j * (count - 1) / (n - 1))) for j in range(n)]))
-            vals = [int(lo + k * step) for k in ks]
+            count = int((hi - lo) // step) + 1 if step else 1
+            vals = ([int(lo + k * step) for k in range(count)] if count <= n
+                    else _ends21(lo, hi, step, n, int))
         else:
             n_steps = int(round((hi - lo) / step)) if step else 0
-            if step and n_steps + 1 <= n:
-                vals = [float(round(lo + k * step, 12)) for k in range(n_steps + 1)]
-            else:
-                vals = []
-                for v in _np21.linspace(lo, hi, n):
-                    v = float(v)
-                    if step:
-                        v = min(hi, max(lo, lo + round((v - lo) / step) * step))
-                    vals.append(float(round(v, 12)))
-        pos = min(range(len(vals)), key=lambda i: abs(vals[i] - val))
-        vals[pos] = val
-        vals = _dedupe21(vals)
+            vals = ([float(round(lo + k * step, 12)) for k in range(n_steps + 1)]
+                    if step and n_steps + 1 <= n
+                    else _ends21(lo, hi, step, n, float))
+        if not any(v == val for v in vals):   # ENV-47c: умолчание обязано быть в сетке
+            # Ближайшая внутренняя точка уступает место умолчанию; концы диапазона не трогаются.
+            cand = range(1, len(vals) - 1) if len(vals) > 2 else range(len(vals))
+            pos = min(cand, key=lambda i: abs(vals[i] - val))
+            vals = sorted(_dedupe21([val if i == pos else v for i, v in enumerate(vals)]))
     grid = [{'index': i, 'value': v, 'label': labels.get(repr(v), str(v))} for i, v in enumerate(vals)]
     return grid, truncated
 

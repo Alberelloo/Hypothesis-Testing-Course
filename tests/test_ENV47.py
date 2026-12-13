@@ -14,9 +14,9 @@ PNG-копия фигуры живого вызова, снятая той же 
 - (б) сетка: в каждом вызове актуального манифеста статус `ok` (при 9 точках ok были все 33 вызова —
       потеря кадров из-за бюджета или веса на сетке 20 считается регрессией);
       `len(frames) == len(grid) == min(20, значений оси)`
-      (или `grid` исключения); сетка равномерная — концы диапазона в сетке, значения на решётке шага
-      (кроме, возможно, значения по умолчанию), промежутки вне окрестности умолчания различаются не больше
-      чем на шаг; значение по умолчанию в сетке, кадр по умолчанию один;
+      (или `grid` исключения); концы диапазона — **точные** `min`/`max` (ENV-47c: ползунок доходит до краёв),
+      между ними значения на решётке шага (кроме, возможно, значения по умолчанию), промежутки вне окрестности
+      умолчания различаются не больше чем на шаг; значение по умолчанию в сетке, кадр по умолчанию один;
 - (в) тип кадра: SVG-вызов не выше порога PNG; у PNG-вызова кадры и эталон — файлы `.png`;
       кадр по умолчанию == эталон живого вызова (ENV-94 не сломан: sha256 по файлам на диске);
 - (г) курс: сумма `figures/*/interact` ≤ лимита курса из конфига (60 МиБ);
@@ -116,6 +116,8 @@ def grid_problems(e, n):
     di = axis["default_index"]
     if not isinstance(di, int) or not 0 <= di < len(grid) or vals[di] != axis["default"]:
         return problems + ["значение по умолчанию не в сетке"]
+    if axis["default"] not in vals:
+        return problems + ["значение по умолчанию не в сетке"]
     if exp_vals is not None:
         if vals != exp_vals:
             problems.append(f"значения сетки {vals} != ожидаемых {exp_vals}")
@@ -123,11 +125,14 @@ def grid_problems(e, n):
     if vals != sorted(vals) or len(set(vals)) != len(vals):
         return problems + ["сетка не упорядочена или с повторами"]
     lo, hi, step = axis["min"], axis["max"], axis["step"]
-    if vals[0] != lo or vals[-1] != hi:
-        problems.append("концы диапазона не в сетке")
+    # ENV-47c: концы диапазона точные — левый край ползунка достижим, правый тоже.
+    if vals[0] != lo:
+        problems.append(f"левый конец диапазона {vals[0]!r} != min {lo!r} — ползунок не доходит до края")
+    if vals[-1] != hi:
+        problems.append(f"правый конец диапазона {vals[-1]!r} != max {hi!r} — ползунок не доходит до края")
     if axis["type"] != "FloatLogSlider" and step:
-        if any(not _on_lattice(v, lo, step) for i, v in enumerate(vals) if i != di):
-            problems.append("значение вне решётки шага (кроме умолчания)")
+        if any(not _on_lattice(v, lo, step) for i, v in enumerate(vals) if di not in (i, 0, len(vals) - 1)):
+            problems.append("значение вне решётки шага (кроме концов и умолчания)")
         unit = step
     else:
         unit = (hi - lo) / (len(vals) - 1)
@@ -300,7 +305,10 @@ def test_env47_detectors(tmp_path):
     assert any("умолчанию" in p for p in grid_problems(c, n)), "умолчание вне сетки не замечено"
     d = copy.deepcopy(e)
     d["grid"][-1]["value"] = d["grid"][-1]["value"] - (d["axis"]["step"] or 1)
-    assert any("концы" in p for p in grid_problems(d, n)), "ускользнувший конец диапазона не замечен"
+    assert any("конец" in p for p in grid_problems(d, n)), "ускользнувший правый конец диапазона не замечен"
+    d0 = copy.deepcopy(e)
+    d0["grid"][0]["value"] = d0["grid"][0]["value"] + (d0["axis"]["step"] or 1)
+    assert any("конец" in p for p in grid_problems(d0, n)), "ускользнувший левый конец диапазона не замечен"
     heavy = next(((copy.deepcopy(x), s) for s, m in fresh for x in m["interact"]
                   if x["status"] == "ok" and x["frames"][0]["kind"] == "png"), None)
     assert heavy is not None, "нет актуального PNG-вызова — детектор подмены эталона не на что навести"
