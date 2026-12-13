@@ -3,7 +3,7 @@
  "lesson": "07. Опасность малой мощности. Ошибки S и M типов",
  "notebook_sha256": "39a3c80be1c6923e382cbf12a950578467c0f9cfa69e5f67224d247d33f52658",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "8d9e14a7f0a0d1f7b16818c8fc4d8046bb11b765131f5ac72dcf2323af8f27b2",
+ "tool_sha256": "534c61491adf86fe064fec10d2b761bd05fcd2b34b12f56f0680fd32267bdede",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
@@ -502,8 +502,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.6014947290532291,
-   "t_frames": 6.797536151017994,
+   "t_first": 0.7110698340111412,
+   "t_frames": 10.015482730988879,
    "params": [
     {
      "name": "uplift_pp",
@@ -990,8 +990,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.42498509999131784,
-   "t_frames": 2.83189339999808,
+   "t_first": 0.4246836509555578,
+   "t_frames": 4.0399678610265255,
    "params": [
     {
      "name": "estimate_pp",
@@ -1021,5 +1021,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "d9de8e00071d7689760ce4c2bf827771de6065a82e9e0a77e77ed384d0b9d1b2"
+ "cache_key": "8b6fdba300ee820c83f4ef4562f007a772f7d46ac003e0760677c94e74bfafc7"
 }
