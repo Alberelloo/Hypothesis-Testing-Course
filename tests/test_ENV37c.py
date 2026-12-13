@@ -16,11 +16,9 @@
   числа ноутбуков  выводы сохранённых ячеек совпадают с пересчётом по данным.
 
 Медленный тест (`slow`) — два прогона генераторов: файлы байт-в-байт и равны закоммиченным данным.
-Известный остаток (см. `reports/coder-ENV-37c.md` §7): `schema_convert --check` на уже переведённых
-П2/П4/П7 сообщает, что `truth.csv` нет в маппинге 37a — правка `env/schema_convert.py` в этой задаче
-запрещена. Тест `test_env37c_check_idempotent_and_mapping_gap` держит ровно это сообщение (не любой
-набор ошибок), побайтную неизменность каталога и двухпрогонную идемпотентность, а данные проверяет
-валидатор — у него 0 ошибок.
+ENV-37c-fix: `truth.csv` П2/П4/П7 объявлен в маппинге конвертера ролью `truth` (длинный ключ,
+`kind`/`unit` из файла), поэтому `--check` на переведённых практиках — 0 нарушений и 0 ошибок
+миграции, а `--apply` дважды — те же байты; подмена значения в `truth.csv` ловится `--diff`.
 """
 import csv
 import json
@@ -382,48 +380,71 @@ def test_env37c_p7_amount_sum_unchanged():
 
 # ---------------------------------------------------------------- --check / --apply
 
-def test_env37c_check_idempotent_and_mapping_gap(tmp_path):
-    """`--check` ничего не пишет и повторяется байт-в-байт; в выводе — только известный долг 37a.
+@pytest.mark.parametrize('name', ['П2', 'П4', 'П7'])
+def test_env37c_check_clean_and_idempotent(name, tmp_path):
+    """ENV-37c-fix: `--check` на переведённых П2/П4/П7 — 0 нарушений, 0 ошибок миграции.
 
-    `truth.csv` у П2/П4/П7 появился этой задачей, а в `TABLES` конвертера 37a его нет. Правка
-    `env/schema_convert.py` в ENV-37c запрещена (границы задачи), поэтому `--check` на уже
-    переведённых данных сообщает ровно это; данные при этом валидатор пропускает без ошибок
-    (`test_env37c_real_data_validates_clean`). Любое другое нарушение/ошибка — красные.
+    `truth.csv` объявлен в маппинге ролью `truth` с длинным ключом (§D): `kind`/`unit` берутся
+    из файла, ключ не пересобирается. `--check` ничего не пишет, два прогона дают одинаковый
+    вывод, каталог байт-в-байт тот же.
     """
-    for name in ('П2', 'П4', 'П7'):
-        d = tmp_path / name
-        shutil.copytree(DATA[name], d)
-        before = _tree(d)
-        outs = []
-        for _ in range(2):
-            proc = subprocess.run([sys.executable, str(ENV / 'schema_convert.py'), '--check', str(d)],
-                                  capture_output=True, text=True, encoding='utf-8', cwd=str(ROOT))
-            assert proc.returncode == 1, proc.stdout + proc.stderr
-            outs.append(proc.stdout)
-            assert _tree(d) == before, name
-        assert outs[0] == outs[1], name
-        assert f'truth.csv: файла нет в маппинге практики {name}' in outs[0], outs[0]
-        assert 'нарушений 1' in outs[0], outs[0]          # manifest.truth во временной проверке
-        assert _errors(d) == [], name
+    d = tmp_path / name
+    shutil.copytree(DATA[name], d)
+    before = _tree(d)
+    outs = []
+    for _ in range(2):
+        proc = subprocess.run([sys.executable, str(ENV / 'schema_convert.py'), '--check', str(d)],
+                              capture_output=True, text=True, encoding='utf-8', cwd=str(ROOT))
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        outs.append(proc.stdout)
+        assert _tree(d) == before, name
+    assert outs[0] == outs[1], name
+    assert 'truth.csv → truth' in outs[0], outs[0]
+    assert 'нарушений 0, ошибок миграции 0' in outs[0], outs[0]
+    assert _errors(d) == [], name
 
 
-def test_env37c_apply_twice_same_bytes(tmp_path):
-    """`--apply` дважды подряд → те же байты; повтор после миграции не портит данные.
+@pytest.mark.parametrize('name', ['П2', 'П4', 'П7'])
+def test_env37c_apply_twice_same_bytes(name, tmp_path):
+    """ENV-37c-fix: `--apply` дважды на переведённых данных → те же байты, `truth.csv` в маппинге.
 
-    Как и `--check`, `--apply` на уже переведённых П2/П4/П7 упирается в отсутствие `truth.csv`
-    в `TABLES` 37a (правка `env/schema_convert.py` в ENV-37c запрещена): отчёт — ровно это
-    сообщение, каталог не меняется ни на байт. Пересборка данных доказывается генераторами
-    (`test_env37c_generators_reproduce_committed_data`, slow).
+    Конвертер не пересобирает длинный ключ истины: `kind`/`unit` остаются из файла, поэтому
+    второй прогон и запись `truth.csv` не меняют ни одного байта (идемпотентность §F).
     """
     import io
-    for name in ('П2', 'П4', 'П7'):
-        d = tmp_path / name
-        shutil.copytree(DATA[name], d)
-        before = _tree(d)
-        for _ in range(2):
-            res = conv.apply_dir(d, name, out=io.StringIO())
-            assert res['problems'] == [f'truth.csv: файла нет в маппинге практики {name}'], res['problems']
-            assert _tree(d) == before, name
+    d = tmp_path / name
+    shutil.copytree(DATA[name], d)
+    before = _tree(d)
+    for _ in range(2):
+        res = conv.apply_dir(d, name, out=io.StringIO())
+        assert res['problems'] == [], res['problems']
+        assert 'truth.csv' in res['applied'], res
+        assert _tree(d) == before, name
+
+
+@pytest.mark.parametrize('name', ['П2', 'П4', 'П7'])
+def test_env37c_diff_detector_truth_red(name, tmp_path):
+    """Детектор ENV-158: подмена значения в `truth.csv` копии → `--diff` красный по `truth.csv`.
+
+    `--diff` сверяет строки и по колонке без числового типа — число различных значений
+    (`value` в `truth.csv` не вся числовая: `start_date` — дата, §B). Поэтому подмена значения
+    одного ключа значением другого видна как расхождение `value:distinct`.
+    """
+    old = tmp_path / f'{name}-old'
+    new = tmp_path / f'{name}-new'
+    shutil.copytree(DATA[name], old)
+    shutil.copytree(DATA[name], new)
+    header, rows = _read(new / 'truth.csv')
+    vi, ui = header.index('value'), header.index('unit')
+    idx = [i for i, row in enumerate(rows) if row[ui] != 'date']
+    src = idx[0]
+    dst = next(i for i in idx[1:] if rows[i][vi] != rows[src][vi])
+    rows[dst][vi] = rows[src][vi]
+    _write(new, 'truth.csv', header, rows)
+    proc = subprocess.run([sys.executable, str(ENV / 'schema_convert.py'), '--diff', str(old), str(new)],
+                          capture_output=True, text=True, encoding='utf-8', cwd=str(ROOT))
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert 'расхождение: truth.csv: value:distinct' in proc.stdout, proc.stdout
 
 
 # ---------------------------------------------------------------- раздача

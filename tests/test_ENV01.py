@@ -754,6 +754,14 @@ ALLOWED_RX = [
     # `П[0-9]/data/*.(csv|json|py)` и `П[1-7]/practice.ipynb` выше, figures/p2|p4|p7/** — строкой `^figures/`.
     r"^tests/test_ENV37c\.py$",
     r"^reports/coder-ENV-37c\.md$",
+    # ENV-37c-fix (конвертер знает `truth.csv` П2/П4/П7: роль `truth`, длинный ключ не пересобирается,
+    # `kind`/`unit` из файла): отчёт кодера; env/schema_convert.py покрыт `^env/`, тесты ENV-37* —
+    # строками выше, `reports/coder-ENV-37c.md` не правился.
+    r"^reports/coder-ENV-37c-fix\.md$",
+    # ENV-37c-layer (слой правок П2/П4/П7 в стороже ядра: ячейки practice.ipynb, файлы data/ и счётчики
+    # перевыполнения зарегистрированы по sha256 содержимого): отчёт кодера слоя; tests/test_AI_core_untouched.py,
+    # tests/README.md и docs/decisions/0042-*.md покрыты строками выше.
+    r"^reports/coder-ENV-37c-layer\.md$",
     r"^1\. Дизайн и анализ экспериментов/П[0-9][^/]*/data/[^/]*\.py$",
 ]
 

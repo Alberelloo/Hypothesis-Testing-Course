@@ -463,15 +463,16 @@ def test_env37_converter_p2_rename_and_numbers(tmp_path):
 
     ENV-37c перевёл П2 на схему, поэтому «старый» каталог здесь — уже каталог схемы:
     конвертер обязан отработать как no-op по числам, а источник остаться байт-в-байт.
+    Ключ истины (`truth.csv`, длинный формат) объявлен в маппинге с ENV-37c-fix и не
+    пересобирается — повторная запись даёт те же байты.
     """
     old = _copy_data(tmp_path, 'П2', 'old')
     new = _copy_data(tmp_path, 'П2', 'new')
-    for d in (old, new):                     # ключ и манифест — вне маппинга 37a (ENV-37c §0 отчёта)
-        (d / 'truth.csv').unlink(missing_ok=True)
-        (d / 'manifest.json').unlink(missing_ok=True)
     before = _tree(old)
     res = conv.apply_dir(new, 'П2')
     assert res['problems'] == [], res['problems']
+    assert 'truth.csv' in res['applied'], res
+    assert _read(new / 'truth.csv')[0] == ['scope', 'key', 'value', 'kind', 'unit']
     header, _ = _read(new / 'checkout_ab.csv')
     assert header == ['user_id', 'date', 'group', 'converted', 'revenue_rub',
                       'checkout_time_sec', 'payment_error']

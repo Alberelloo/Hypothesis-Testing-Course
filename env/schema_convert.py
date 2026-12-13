@@ -48,10 +48,14 @@ EXCLUDED = {
 TABLES = {
     'П2': {
         'checkout_ab.csv': {'role': 'obs', 'rename': {'revenue': 'revenue_rub'}},
+        # ENV-37c-fix: ключ истины появился в ENV-37c; длинный ключ уже в схеме — `kind`/`unit`
+        # берутся из файла (§D), пересборки нет (идемпотентность ENV-37b-fix).
+        'truth.csv': {'role': 'truth', 'truth_long': True},
     },
     'П4': {
         'hotdeals_ab.csv': {'role': 'obs',
                             'rename': {'revenue': 'revenue_rub', 'booked': 'converted'}},
+        'truth.csv': {'role': 'truth', 'truth_long': True},
     },
     'П5': {
         'assignments.csv': {'role': 'assign_cluster'},
@@ -74,6 +78,7 @@ TABLES = {
         'pre_period.csv': {'role': 'pre',
                            'rename': {'revenue_pre_1': 'pre_revenue_rub_1',
                                       'revenue_pre_2': 'pre_revenue_rub_2'}},
+        'truth.csv': {'role': 'truth', 'truth_long': True},
     },
 }
 
