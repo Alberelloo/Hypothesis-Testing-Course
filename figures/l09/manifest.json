@@ -3,7 +3,7 @@
  "lesson": "09. Последовательное тестирование",
  "notebook_sha256": "c5743a0f6fd8dded1e1345e84d4983bf9b56279f74fac1c2c698129e8221cc80",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "45dc0983547794292c8a1f6ddeb25f883be5dc0b6a711d9d21b5d81b427807e4",
+ "tool_sha256": "8d9e14a7f0a0d1f7b16818c8fc4d8046bb11b765131f5ac72dcf2323af8f27b2",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
@@ -512,8 +512,8 @@
     }
    },
    "first_text": "",
-   "t_first": 2.7416632260137703,
-   "t_frames": 45.53319752498646,
+   "t_first": 0.6173666220274754,
+   "t_frames": 9.847667817026377,
    "params": [
     {
      "name": "looks",
@@ -688,8 +688,8 @@
     }
    },
    "first_text": "",
-   "t_first": 2.8910391319950577,
-   "t_frames": 13.848002229002304,
+   "t_first": 1.0412445869878866,
+   "t_frames": 3.0702027510269545,
    "params": [
     {
      "name": "spending",
@@ -707,5 +707,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "11de4a4e705ddeb6817a2a4e1b0ac4e9830e205442697cb5d1637355bf9540c0"
+ "cache_key": "6ae973f54e01a01d8ab96cf226eb2022bafed04f2d2f7c6f19f69c05b3254dbf"
 }
