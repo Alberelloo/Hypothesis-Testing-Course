@@ -3,7 +3,7 @@
  "lesson": "17. AB тесты в компаниях",
  "notebook_sha256": "5b0e3c5fb2ae0142317bbc430658f64d84f9ae806f4633bacf119379c35614de",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "8d9e14a7f0a0d1f7b16818c8fc4d8046bb11b765131f5ac72dcf2323af8f27b2",
+ "tool_sha256": "534c61491adf86fe064fec10d2b761bd05fcd2b34b12f56f0680fd32267bdede",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
@@ -141,5 +141,5 @@
   }
  ],
  "interact": [],
- "cache_key": "708a8b9c1b35e783f1e75636d6c1354b217d7cda882fd133a62c082b68c2cfae"
+ "cache_key": "fee002df26fad7f332191a3ade3c048acb727c7252c086e80f60051a9847d5f7"
 }
