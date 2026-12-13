@@ -14,6 +14,11 @@
 - 90 минут — пара: минуты фаз в аудитории (`warmup`, `intro`, `checkpoint`, `wrapup`) + подфазы точек; `self` —
   материал вне формата (ENV-08 §B, ENV-34 раздел F), в сумме 90 не участвует — только отчётается (`minutes_self`);
 - student = teacher без вырезанных ячеек + 2 заготовки на точку (spec C).
+
+Манифест данных (specs/ENV-37.md §E): если в `data/` есть `manifest.json` формата
+`practice-data/1`, `read_manifest` его читает, а раздача (`copy_handout_data`) не копирует
+файл общего генератора `dgp.path` — то же правило, что для `generate*.py` по имени.
+Без манифеста поведение прежнее (обратная совместимость): `read_manifest` → None.
 """
 import argparse
 import ast
@@ -27,6 +32,10 @@ from pathlib import Path
 
 KINDS = ('self', 'warmup', 'intro', 'checkpoint', 'wrapup')
 ROLES = ('task', 'starter', 'solution', 'check', 'discussion')
+
+# Манифест данных практики (specs/ENV-37.md §E).
+MANIFEST_NAME = 'manifest.json'
+SCHEMA_ID = 'practice-data/1'
 
 # Ключ ответа (spec B): truth*.csv|json, truth[, TRUE_PARAMS, KEY_PATH.
 KEY_RX = re.compile(r'truth[\w.-]*\.(?:csv|json)|truth\s*\[|TRUE_PARAMS|KEY_PATH')
@@ -339,10 +348,11 @@ def student_notebook(nb, key_dir=None):
     return student, report
 
 
-def _copy_handout_data_src(src, dest):
-    """Копия data/** → dest без `truth*`, `generate*.py`, `__pycache__`, `*.pyc`; возвращает rel-пути."""
+def _copy_handout_data_src(src, dest, exclude=()):
+    """Копия data/** → dest без `truth*`, `generate*.py`, `__pycache__`, `*.pyc`, `exclude`; rel-пути."""
     if not src.is_dir():
         return []
+    excluded = {Path(p).as_posix() for p in exclude}
     files = []
     for f in sorted(src.rglob('*')):
         if not f.is_file():
@@ -352,6 +362,8 @@ def _copy_handout_data_src(src, dest):
         if f.name.startswith('truth') or (f.name.startswith('generate') and f.name.endswith('.py')):
             continue
         rel = f.relative_to(src)
+        if rel.as_posix() in excluded:
+            continue
         target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(f, target)
@@ -359,9 +371,43 @@ def _copy_handout_data_src(src, dest):
     return files
 
 
+def read_manifest(data_dir):
+    """Манифест `data/manifest.json` формата `practice-data/1` (specs/ENV-37.md §E) или None.
+
+    None — манифеста нет (старое поведение, обратная совместимость). Манифест не того
+    формата или без `data_seed` — BuildError: данные практики объявлены не по схеме.
+    """
+    path = Path(data_dir) / MANIFEST_NAME
+    if not path.is_file():
+        return None
+    try:
+        manifest = json.loads(path.read_text(encoding='utf-8'))
+    except ValueError as exc:
+        raise BuildError(f'{MANIFEST_NAME}: не JSON ({exc})')
+    if not isinstance(manifest, dict):
+        raise BuildError(f'{MANIFEST_NAME}: не словарь')
+    if manifest.get('schema') != SCHEMA_ID:
+        raise BuildError(f'{MANIFEST_NAME}: schema {manifest.get("schema")!r} != {SCHEMA_ID!r}')
+    seed = manifest.get('data_seed')
+    if not isinstance(seed, int) or isinstance(seed, bool) or seed < 0:
+        raise BuildError(f'{MANIFEST_NAME}: data_seed {seed!r} не целое >= 0')
+    return manifest
+
+
+def _manifest_excludes(manifest):
+    """Файлы `data/`, которые не копируются в раздачу по манифесту: общий генератор `dgp.path`."""
+    if not manifest:
+        return []
+    dgp = manifest.get('dgp')
+    if isinstance(dgp, dict) and isinstance(dgp.get('path'), str) and dgp['path']:
+        return [dgp['path']]
+    return []
+
+
 def copy_handout_data(lesson, dest):
     """Копия `data/` занятия → handout/<slug>/data/ (без ключа и генератора), файлы байт-в-байт."""
-    return _copy_handout_data_src(lesson.folder / 'data', dest)
+    src = lesson.folder / 'data'
+    return _copy_handout_data_src(src, dest, exclude=_manifest_excludes(read_manifest(src)))
 
 
 # ---------------------------------------------------------------- C.1: эталон и признаки ответа

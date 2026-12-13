@@ -725,6 +725,12 @@ ALLOWED_RX = [
     # генератор зарегистрированы по sha256 содержимого): отчёт кодера слоя; tests/test_AI_core_untouched.py,
     # tests/README.md и docs/decisions/0042-*.md покрыты строками выше.
     r"^reports/coder-ENV-36-layer\.md$",
+    # ENV-37a (схема данных практик, валидатор и конвертер старых файлов): тест задачи и отчёт кодера;
+    # env/schema.py и env/schema_convert.py покрыты строкой `^env/` выше, env/practice.py — строкой ENV-08,
+    # спека specs/ENV-37.md пришла коммитом архитектора до этой задачи (b6319ea).
+    r"^specs/ENV-37\.md$",
+    r"^tests/test_ENV37\.py$",
+    r"^reports/coder-ENV-37a\.md$",
 ]
 
 
