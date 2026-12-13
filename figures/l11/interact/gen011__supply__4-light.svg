@@ -165,24 +165,24 @@ L 555.580453 45.239322
    </g>
    <g id="patch_3">
     <path d="M 190.393983 162.963937 
-L 320.805723 162.963937 
-L 320.805723 132.253168 
+L 193.697094 162.963937 
+L 193.697094 132.253168 
 L 190.393983 132.253168 
 z
 " clip-path="url(#pc27d2eb88a)" style="fill: #7f7f7f; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
    <g id="patch_4">
     <path d="M 190.393983 111.779322 
-L 470.266807 111.779322 
-L 470.266807 81.068553 
+L 412.691508 111.779322 
+L 412.691508 81.068553 
 L 190.393983 81.068553 
 z
 " clip-path="url(#pc27d2eb88a)" style="fill: #c44e52; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
    <g id="patch_5">
     <path d="M 190.393983 60.594707 
-L 318.720855 60.594707 
-L 318.720855 29.883937 
+L 192.956952 60.594707 
+L 192.956952 29.883937 
 L 190.393983 29.883937 
 z
 " clip-path="url(#pc27d2eb88a)" style="fill: #4c72b0; stroke: #ffffff; stroke-linejoin: miter"/>
@@ -208,16 +208,16 @@ L 555.580453 23.229938
 " style="fill: none; stroke: #cccccc; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_14">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="320.805723" y="151.250928" transform="rotate(-0 320.805723 151.250928)"> 0.054</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="193.697094" y="151.250928" transform="rotate(-0 193.697094 151.250928)"> 0.001</text>
    </g>
    <g id="text_15">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="470.266807" y="100.066312" transform="rotate(-0 470.266807 100.066312)"> 0.115</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="412.691508" y="100.066312" transform="rotate(-0 412.691508 100.066312)"> 0.091</text>
    </g>
    <g id="text_16">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="318.720855" y="48.881697" transform="rotate(-0 318.720855 48.881697)"> 0.053</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #262626" x="192.956952" y="48.881697" transform="rotate(-0 192.956952 48.881697)"> 0.001</text>
    </g>
    <g id="text_17">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="348.641453" y="17.229937" transform="rotate(-0 348.641453 17.229937)">130 водителей на 200 пассажиров</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="348.641453" y="17.229937" transform="rotate(-0 348.641453 17.229937)">100 водителей на 200 пассажиров</text>
    </g>
   </g>
  </g>
