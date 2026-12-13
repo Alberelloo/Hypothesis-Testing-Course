@@ -195,7 +195,7 @@ Q 411.865043 69.902534 411.865043 72.999053
 L 411.865043 97.771204 
 Q 411.865043 100.867723 418.21273 100.867723 
 z
-" clip-path="url(#pd17e05ba89)" style="fill: #c44e52; stroke: #ffffff; stroke-linejoin: miter"/>
+" clip-path="url(#pd17e05ba89)" style="fill: #4c72b0; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
    <g id="patch_15">
     <path d="M 418.21273 139.574209 
@@ -208,7 +208,7 @@ Q 411.865043 108.60902 411.865043 111.705539
 L 411.865043 136.477691 
 Q 411.865043 139.574209 418.21273 139.574209 
 z
-" clip-path="url(#pd17e05ba89)" style="fill: #4c72b0; stroke: #ffffff; stroke-linejoin: miter"/>
+" clip-path="url(#pd17e05ba89)" style="fill: #c44e52; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
    <g id="patch_16">
     <path d="M 418.21273 178.280696 
@@ -305,10 +305,10 @@ z
     <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="265.074783" y="55.794963" transform="rotate(-0 265.074783 55.794963)">Ранжировщик B</text>
    </g>
    <g id="text_15">
-    <text style="font-weight: 700; font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="471.374609" y="89.027503" transform="rotate(-0 471.374609 89.027503)">b</text>
+    <text style="font-weight: 700; font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="471.374609" y="89.027503" transform="rotate(-0 471.374609 89.027503)">a</text>
    </g>
    <g id="text_16">
-    <text style="font-weight: 700; font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="471.374609" y="127.73399" transform="rotate(-0 471.374609 127.73399)">a</text>
+    <text style="font-weight: 700; font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="471.374609" y="127.73399" transform="rotate(-0 471.374609 127.73399)">b</text>
    </g>
    <g id="text_17">
     <text style="font-weight: 700; font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #ffffff" x="471.374609" y="166.440476" transform="rotate(-0 471.374609 166.440476)">e</text>
@@ -335,7 +335,7 @@ L 394.410501 180.920696
 " style="fill: none; stroke: #7f7f7f; stroke-width: 2; stroke-linecap: round"/>
    </g>
    <g id="text_22">
-    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="280.944" y="17.45475" transform="rotate(-0 280.944 17.45475)">Первым выбирает в раундах: B, B, B</text>
+    <text style="font-size: 13.2px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="280.944" y="17.45475" transform="rotate(-0 280.944 17.45475)">Первым выбирает в раундах: A, B, B</text>
    </g>
   </g>
  </g>
