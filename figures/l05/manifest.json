@@ -3,7 +3,7 @@
  "lesson": "05. Методы ускорения AB тестов",
  "notebook_sha256": "c46abf758403a15cc5e49e230b9b764ef813dc9698022da80af8609ea00c4302",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "8d9e14a7f0a0d1f7b16818c8fc4d8046bb11b765131f5ac72dcf2323af8f27b2",
+ "tool_sha256": "534c61491adf86fe064fec10d2b761bd05fcd2b34b12f56f0680fd32267bdede",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
@@ -542,8 +542,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.45134144701296464,
-   "t_frames": 3.306800607999321,
+   "t_first": 0.4524543449515477,
+   "t_frames": 4.24062994500855,
    "params": [
     {
      "name": "mde",
@@ -1036,8 +1036,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.3890666469815187,
-   "t_frames": 3.0866280090413056,
+   "t_first": 0.42971404403215274,
+   "t_frames": 4.439781675988343,
    "params": [
     {
      "name": "between_gap",
@@ -1075,7 +1075,7 @@
     "name": "n_buckets",
     "type": "IntSlider",
     "default": 100,
-    "default_index": 0,
+    "default_index": 1,
     "min": 20,
     "max": 5000,
     "step": 20
@@ -1083,13 +1083,13 @@
    "grid": [
     {
      "index": 0,
-     "value": 100,
-     "label": "100"
+     "value": 20,
+     "label": "20"
     },
     {
      "index": 1,
-     "value": 280,
-     "label": "280"
+     "value": 100,
+     "label": "100"
     },
     {
      "index": 2,
@@ -1192,34 +1192,34 @@
    "frames": [
     {
      "index": 0,
+     "value": 20,
+     "default": false,
+     "kind": "svg",
+     "text": "",
+     "bytes": 27905,
+     "files": {
+      "light": "interact/658a38773c2c__n_buckets__0-light.svg",
+      "dark": "interact/658a38773c2c__n_buckets__0-dark.svg"
+     },
+     "sha256": {
+      "light": "bf9b6bbf9911b17b7a3669380fd2f37058a63220903e2507dacf4d27cdcc20f5",
+      "dark": "88a5b39e65ea5f9cf55f7f798abb3dbade931e82b41cb05b9ef44dd4cb9096ce"
+     }
+    },
+    {
+     "index": 1,
      "value": 100,
      "default": true,
      "kind": "svg",
      "text": "",
      "bytes": 53535,
      "files": {
-      "light": "interact/658a38773c2c__n_buckets__0-light.svg",
-      "dark": "interact/658a38773c2c__n_buckets__0-dark.svg"
-     },
-     "sha256": {
-      "light": "d40688b9a03ddffbf4e81a804d01a2c2358212c3d712e8d474b7289fbcd560f0",
-      "dark": "f7d585dec4f426b24d2c3b9b65a1936e049b403f161b12acb4d2c05d6bb89240"
-     }
-    },
-    {
-     "index": 1,
-     "value": 280,
-     "default": false,
-     "kind": "svg",
-     "text": "",
-     "bytes": 53595,
-     "files": {
       "light": "interact/658a38773c2c__n_buckets__1-light.svg",
       "dark": "interact/658a38773c2c__n_buckets__1-dark.svg"
      },
      "sha256": {
-      "light": "65b16c884159c6f0f551aafe6d54a4ea87e08d208e53e99b33e2f4dbabbf6561",
-      "dark": "149af869e6eae9c1f6e4c16366604e96c590846c5b4d4896007a2dad547ec3a2"
+      "light": "d40688b9a03ddffbf4e81a804d01a2c2358212c3d712e8d474b7289fbcd560f0",
+      "dark": "f7d585dec4f426b24d2c3b9b65a1936e049b403f161b12acb4d2c05d6bb89240"
      }
     },
     {
@@ -1520,8 +1520,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.5353679599938914,
-   "t_frames": 6.412116289022379,
+   "t_first": 1.5902805410441943,
+   "t_frames": 8.777880397974513,
    "params": [
     {
      "name": "n_buckets",
@@ -1992,8 +1992,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.6407496359897777,
-   "t_frames": 6.349920840992127,
+   "t_first": 0.9906928749987856,
+   "t_frames": 8.478483245999087,
    "params": [
     {
      "name": "rho",
@@ -2011,5 +2011,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "7556c2ac2d0e56164fbd02c10700105b7420ed78a4af937171db390c35b5752a"
+ "cache_key": "121c4332f0f8e60638dc0347eeb160ff9df9f74c87b8419122b360c1dc8ad6f4"
 }
