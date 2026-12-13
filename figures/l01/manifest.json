@@ -3,7 +3,7 @@
  "lesson": "01. Статистика в Python. Бутстрап",
  "notebook_sha256": "56f8ea2a1e0d43997fc822e7e92bd18ac4a9481a2a93f12f19f2e7f49bf52346",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "8d9e14a7f0a0d1f7b16818c8fc4d8046bb11b765131f5ac72dcf2323af8f27b2",
+ "tool_sha256": "534c61491adf86fe064fec10d2b761bd05fcd2b34b12f56f0680fd32267bdede",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
@@ -117,7 +117,7 @@
     "name": "n",
     "type": "IntSlider",
     "default": 30,
-    "default_index": 0,
+    "default_index": 1,
     "min": 10,
     "max": 1000,
     "step": 10
@@ -125,13 +125,13 @@
    "grid": [
     {
      "index": 0,
-     "value": 30,
-     "label": "30"
+     "value": 10,
+     "label": "10"
     },
     {
      "index": 1,
-     "value": 60,
-     "label": "60"
+     "value": 30,
+     "label": "30"
     },
     {
      "index": 2,
@@ -234,34 +234,34 @@
    "frames": [
     {
      "index": 0,
+     "value": 10,
+     "default": false,
+     "kind": "png",
+     "text": "",
+     "bytes": 101124,
+     "files": {
+      "light": "interact/c46__n__0-light.png",
+      "dark": "interact/c46__n__0-dark.png"
+     },
+     "sha256": {
+      "light": "ad74952857acad0b180da42466c34c38a10f66fd14802b124e98d3ab87a0d8a5",
+      "dark": "20ea60818d9e0867b8dc84c3a7b4a651cc79f19ef34ff117a52a2e85c3e9ea24"
+     }
+    },
+    {
+     "index": 1,
      "value": 30,
      "default": true,
      "kind": "png",
      "text": "",
      "bytes": 91076,
      "files": {
-      "light": "interact/c46__n__0-light.png",
-      "dark": "interact/c46__n__0-dark.png"
-     },
-     "sha256": {
-      "light": "a68c4531275e4bce5b81f02a32389d34d3709b087af767e6f75b0798e074aa6d",
-      "dark": "1f9c3096e42786437605ce136d31e6fe59f2c7ec51376f6d09bbe0c65dd872f5"
-     }
-    },
-    {
-     "index": 1,
-     "value": 60,
-     "default": false,
-     "kind": "png",
-     "text": "",
-     "bytes": 89568,
-     "files": {
       "light": "interact/c46__n__1-light.png",
       "dark": "interact/c46__n__1-dark.png"
      },
      "sha256": {
-      "light": "9cad9ca784a04c8c1cb1146e038b08b11ecd1e7147841a6606ffedf51a96c802",
-      "dark": "e459288d49dabd04d70e89264a5164d086345aa412cb13724e9f3f0aefc841cc"
+      "light": "a68c4531275e4bce5b81f02a32389d34d3709b087af767e6f75b0798e074aa6d",
+      "dark": "1f9c3096e42786437605ce136d31e6fe59f2c7ec51376f6d09bbe0c65dd872f5"
      }
     },
     {
@@ -562,8 +562,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.4767728559672832,
-   "t_frames": 30.412588551000226,
+   "t_first": 1.862424703023862,
+   "t_frames": 45.17719966504956,
    "params": [
     {
      "name": "n",
@@ -581,5 +581,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "71e3396afa863b22c82ad6ed6a09e4094778f7590835075131e52220f7bd2798"
+ "cache_key": "9f626e0f38b6e5f5a1c348cc5d7c191402cebe5b1a5b5f6ae3ea56f606864817"
 }
