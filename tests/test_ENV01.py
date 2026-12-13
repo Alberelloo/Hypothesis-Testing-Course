@@ -721,6 +721,10 @@ ALLOWED_RX = [
     r"^tests/test_ENV36\.py$",
     r"^reports/coder-ENV-36\.md$",
     r"^1\. Дизайн и анализ экспериментов/П3[^/]*/data/(?:pilot_stores\.csv|truth_pilot\.csv|generate_pilots\.py)$",
+    # ENV-36-layer (слой правок П3 в стороже ядра: ячейка cell-041, pilot_stores.csv, новый truth_pilot.csv и
+    # генератор зарегистрированы по sha256 содержимого): отчёт кодера слоя; tests/test_AI_core_untouched.py,
+    # tests/README.md и docs/decisions/0042-*.md покрыты строками выше.
+    r"^reports/coder-ENV-36-layer\.md$",
 ]
 
 

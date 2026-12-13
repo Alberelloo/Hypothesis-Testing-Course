@@ -37,6 +37,15 @@ AI04-INV-5 (INV-8, hours_canon.py), AI04-INV-7 (негативные прове�
 ENV_TEXT_EDITS (ENV-29d): к ней применяется только правило sha256, текстовый допуск «без новых чисел» — нет. Запись ожидает свой
 коммит задачи (`_pinned_task_errors`) и жива (`_pinned_layer_errors`). л02 — вне ядра ADR 0036 (ADR 0042, дополнение ENV-43).
 Защита записи — `test_env43_pinned_layer_guards`, детекторы — `test_neg_env43_pinned_detectors`.
+Слой ENV-36 в П3 (запись `PINNED_EDITS_36`): истина пилота вынесена из данных ученика в `data/truth_pilot.csv`
+(`reports/coder-ENV-36.md`, коммит cda1293) — ячейка `cell-041` practice.ipynb читает истину из нового файла, из
+`data/pilot_stores.csv` сняты три столбца истины, `__main__` генератора пишет два файла (`generate()`, `SEED`,
+`TRUE_PARAMS` не тронуты). П3 — ядро расчётов INV-13, а не ядро ADR 0036, поэтому допуск дан не задаче, а ровно
+четырём состояниям, зарегистрированным по sha256 содержимого: критерии 4 (ячейка), 5а (CSV) и 5б (генератор) сверяют
+записанное состояние с sha256, а вне записи работают как раньше — иная правка ячейки, CSV, README или генератора
+краснеет. Нетронутая копия базы проходит (норма «база либо запись», как у ENV-42b), мёртвая запись краснеет в защите
+записи `_pinned36_layer_errors`. Защита записи — `test_env36_pinned_layer_guards`, детекторы —
+`test_neg_env36_pinned_detectors`.
 """
 from __future__ import annotations
 
@@ -768,6 +777,155 @@ PINNED_EDITS_43 = {
 }
 PINNED_ALL = {**PINNED_EDITS, **PINNED_EDITS_42A, **PINNED_EDITS_43}   # общий поиск записи в крюке _notebook_errors
 
+# ENV-36 (П3; reports/coder-ENV-36.md; коммит правок cda1293): истина пилота вынесена из данных ученика в
+# data/truth_pilot.csv. Коммит меняет ровно четыре артефакта занятия: ячейку `cell-041` practice.ipynb (чтение истины
+# из truth_pilot.csv, 8+/3−; прочие ключи ячейки — как на базе), data/pilot_stores.csv (сняты три столбца истины),
+# новый data/truth_pilot.csv и `__main__`-блок data/generate_pilots.py (пишет два файла; `generate()`, `SEED`,
+# `TRUE_PARAMS` не тронуты). П3 — ядро расчётов INV-13, а не ядро ADR 0036, поэтому допуск дан не задаче и не занятию,
+# а ровно четырём состояниям: запись по ожидаемому содержимому (формат PINNED_EDITS / ENV-42b), sha256 `source` ячейки
+# и sha256 файлов (генератор зарегистрирован целиком — это строже, чем только `__main__`-блок: любая правка файла
+# краснеет). Критерии 4 (ячейка), 5а (CSV и README) и 5б (генератор) принимают либо состояние базы (нетронутая копия
+# проходит критерий, как прежде), либо ровно зарегистрированное; всё прочее — красное. Запись называет свой коммит и
+# живая: коммит обязан быть новее базы, менять файлы занятия только в записи и регистрировать ровно своё состояние,
+# а на дереве каждая запись обязана отличаться от базы (`_pinned36_layer_errors`). Защита записи —
+# test_env36_pinned_layer_guards, детекторы — test_neg_env36_pinned_detectors; строка решения — ADR 0042,
+# дополнение «Слой ENV-36».
+PINNED_EDITS_36 = {
+    "П3": {
+        "cells": {
+            "cell-041": {"task": "ENV-36", "commit": "cda129397159c4510b8b1af798d4ef07a909f0ad",
+                         "sha256": "40af427cd8cadce57377fd53d16067d9f25fe785d2469c8a73a709111c91ee2e"},   # 42 — истина из truth_pilot.csv (код)
+        },
+        "files": {
+            "data/pilot_stores.csv": {"task": "ENV-36", "commit": "cda129397159c4510b8b1af798d4ef07a909f0ad",
+                                      "sha256": "f3c84ae70c147b1dc75993bee11628c82468c9d51865e9e57719f2c82bfbe10e"},   # только наблюдаемые признаки (855 × 3)
+            "data/truth_pilot.csv": {"task": "ENV-36", "commit": "cda129397159c4510b8b1af798d4ef07a909f0ad",
+                                     "sha256": "75f80df0c4ca5445cb62c5dd8211924aa1c36ab2798c599e9f188fabd98bf9ce"},    # новый файл с истиной (на базе его нет)
+            "data/generate_pilots.py": {"task": "ENV-36", "commit": "cda129397159c4510b8b1af798d4ef07a909f0ad",
+                                        "sha256": "813a9751fece935b60873dfc1e07270540bcd7270ba39246583b50a84e672033"},  # весь файл: __main__ пишет два файла
+        },
+    },
+}
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _pinned36_cell(key: str, cid) -> dict | None:
+    """Запись PINNED_EDITS_36 для ячейки занятия key или None."""
+    return PINNED_EDITS_36.get(key, {}).get("cells", {}).get(cid or "")
+
+
+def _pinned36_file(key: str, rel: str) -> dict | None:
+    """Запись PINNED_EDITS_36 для файла занятия (путь от папки занятия) или None."""
+    return PINNED_EDITS_36.get(key, {}).get("files", {}).get(rel)
+
+
+def _pinned36_source_errors(key: str, cid, h_src: str, e_src: str) -> list[str]:
+    """Правило source базовой code-ячейки П3 в критерии 4 (пустой список = норма): либо source эффективной версии
+    (нетронутая копия базы/слоя ENV-09e проходит, как прежде), либо ровно зарегистрированный sha256 содержимого (слой
+    ENV-36); иная правка, даже в один символ, — красная сообщением правила записи."""
+    if h_src == e_src:
+        return []
+    rec = _pinned36_cell(key, cid)
+    if rec is None:
+        return ["source изменён"]
+    if _sha256(h_src.encode("utf-8")) == rec["sha256"]:
+        return []
+    return [f"source не совпадает с зарегистрированным {rec['task']} (sha256)"]
+
+
+def _pinned36_file_errors(key: str, folder: str, path: str, data: bytes, what: str) -> list[str]:
+    """Правило файла занятия в критерии 5а (CSV), который отличается от базы (what — сообщение базы): нет записи —
+    сообщение базы как есть; записанный файл принимается только с зарегистрированным sha256 содержимого."""
+    rec = _pinned36_file(key, path[len(folder) + 1:])
+    if rec is not None and _sha256(data) == rec["sha256"]:
+        return []
+    tail = f" — не совпадает с зарегистрированным {rec['task']} (sha256)" if rec is not None else ""
+    return [f"{key}: {what}: {path}{tail}"]
+
+
+def _pinned36_layer_errors(base: str, head: Path = REPO, later_from: str = LATER_FROM,
+                           late_nb: dict | None = None, late_files: dict | None = None) -> list[str]:
+    """Защита записи PINNED_EDITS_36 (слой ENV-36, П3) на дереве head (пустой список = норма):
+    (0) занятие вне ядра ADR 0036 (регистрация в 03/07/12/15/П1/П2 запрещена); П3 — ядро расчётов INV-13, поэтому
+        допуск обязан быть назван строкой решения в ADR 0042 (проверяет тест защиты записи);
+    (1) запись называет одну задачу ENV-36 и её коммит: коммит достижим из later_from, новее базы, его тема — задача
+        записи, он меняет ноутбук и все зарегистрированные файлы, и внутри папки занятия не меняет ничего сверх записи;
+    (2) запись зарегистрировала ровно состояние своего коммита: sha256 содержимого ячейки и файлов в нём равны
+        записанным;
+    (3) запись живая: на дереве ячейка совпадает с зарегистрированным source и отличается от базы, файлы существуют
+        и совпадают с зарегистрированным sha256, а файл, который есть на базе, отличается от неё (мёртвую запись
+        удаляют, «на всякий случай» не пишут); файл, которого на базе нет, обязан отсутствовать на базе.
+    late_nb / late_files — подмена версии коммита в памяти (детекторы защиты)."""
+    errors: list[str] = []
+    for key in sorted(PINNED_EDITS_36):
+        rec = PINNED_EDITS_36[key]
+        if key in ADR_CORE:
+            errors.append(f"{key}: слой правок ENV-36 нельзя регистрировать в ядре ADR 0036")
+            continue
+        cells, files = rec["cells"], rec["files"]
+        tasks = {r["task"] for r in [*cells.values(), *files.values()]}
+        commits = {r["commit"] for r in [*cells.values(), *files.values()]}
+        if len(tasks) != 1 or len(commits) != 1:
+            errors.append(f"{key}: запись PINNED_EDITS_36 обязана называть одну задачу и один коммит")
+            continue
+        task, sha = tasks.pop(), commits.pop()
+        folder = _folder(base, key)
+        nb_rel = f"{folder}/practice.ipynb"
+        found = _later_commit(nb_rel, task, later_from)
+        if found is None or not _is_ancestor(base, found):
+            errors.append(f"{key}: нет коммита задачи {task!r}, меняющего ноутбук позже базы "
+                          f"(достижимого из {later_from})")
+            continue
+        if found != sha or not _is_ancestor(sha, later_from):
+            errors.append(f"{key}: запись называет коммит {sha[:7]}, а ноутбук меняет {found[:7]}")
+        full_files = {rel: f"{folder}/{rel}" for rel in files}
+        for rel, full in sorted(full_files.items()):
+            if _later_commit(full, task, later_from) != sha:
+                errors.append(f"{key}: {task}: коммит {sha[:7]} не меняет {rel} (запись мертва)")
+        changed = {p for p in _git("show", "--name-only", "--format=", sha).decode("utf-8").splitlines()
+                   if p.startswith(folder + "/")}
+        extra = sorted(changed - {nb_rel} - set(full_files.values()))
+        if extra:
+            errors.append(f"{key}: {task}: коммит {sha[:7]} меняет файлы вне записи: {extra}")
+        c_nb = late_nb if late_nb is not None else _base_nb(sha, nb_rel)
+        for cid, r in sorted(cells.items()):
+            c = _pinned_cell(c_nb, cid)
+            if c is None:
+                errors.append(f"{key}: {task}: запись {cid}: ячейки нет в коммите {sha[:7]}")
+            elif _sha256(_src(c).encode("utf-8")) != r["sha256"]:
+                errors.append(f"{key}: {task}: зарегистрированный sha256 не совпадает с source ячейки {cid} "
+                              f"в коммите задачи {sha[:7]}")
+        for rel, full in sorted(full_files.items()):
+            data = late_files.get(full) if late_files is not None and full in late_files else _show_bytes(sha, full)
+            if _sha256(data) != files[rel]["sha256"]:
+                errors.append(f"{key}: {task}: зарегистрированный sha256 не совпадает с содержимым {rel} "
+                              f"в коммите задачи {sha[:7]}")
+        t_nb, b_nb = _head_nb(head, nb_rel), _base_nb(base, nb_rel)
+        for cid, r in sorted(cells.items()):
+            t, b = _pinned_cell(t_nb, cid), _pinned_cell(b_nb, cid)
+            if t is None or b is None:
+                errors.append(f"{key}: запись {cid} ({task}): ячейка на дереве или на базе не найдена")
+            elif _src(t) == _src(b):
+                errors.append(f"{key}: запись {cid} ({task}) мертва: ячейка на дереве не отличается от базы")
+            elif _sha256(_src(t).encode("utf-8")) != r["sha256"]:
+                errors.append(f"{key}: запись {cid} ({task}): source на дереве не совпадает "
+                              f"с зарегистрированным (sha256)")
+        b_tree = _ls_tree(base, folder + "/")
+        for rel, full in sorted(full_files.items()):
+            path = Path(head) / full
+            if not path.is_file():
+                errors.append(f"{key}: запись {rel} ({task}) мертва: файла на дереве нет")
+                continue
+            data = path.read_bytes()
+            if full in b_tree and _blob_oid(data) == b_tree[full]:
+                errors.append(f"{key}: запись {rel} ({task}) мертва: файл на дереве не отличается от базы")
+            elif _sha256(data) != files[rel]["sha256"]:
+                errors.append(f"{key}: запись {rel} ({task}): sha256 на дереве не совпадает с зарегистрированным")
+    return errors
+
 
 def _pinned_task_errors(base: str, key: str, rel: str, records: dict, late_nb: dict | None = None,
                         later_from: str = LATER_FROM) -> list[str]:
@@ -927,7 +1085,9 @@ def _n_seed(cell: dict) -> int:
 def calc_cells_errors(base: str, head: Path, keys=CALC_KEYS, later_from: str = LATER_FROM) -> list[str]:
     """Критерий 4 (INV-13 (1), редакция ENV-09e): базовые code-ячейки П3/П4 сохранены по `id` — тип, порядок,
     source, metadata (включая тег solution), а также `outputs`/`execution_count`: всё строго равно эффективной
-    ячейке (база + слой ENV-09 по LATER_EDITS). Правка ячейки сверх того — красная."""
+    ячейке (база + слой ENV-09 по LATER_EDITS). Правка ячейки сверх того — красная. ENV-36: source базовой
+    code-ячейки записи PINNED_EDITS_36 принимается ещё и в зарегистрированном состоянии (`_pinned36_source_errors`);
+    иная правка этой ячейки — красная сообщением правила записи."""
     errors = []
     for key in keys:
         rel = f"{_folder(base, key)}/practice.ipynb"
@@ -956,7 +1116,8 @@ def calc_cells_errors(base: str, head: Path, keys=CALC_KEYS, later_from: str = L
                 if k == "id" or h.get(k) == e.get(k):
                     continue
                 if k == "source":
-                    errors.append(f"{key}: ячейка {cid}: source изменён")
+                    errors += [f"{key}: ячейка {cid}: {m}"
+                               for m in _pinned36_source_errors(key, cid, _src(h), _src(e))]
                 elif k == "outputs":
                     errors.append(f"{key}: ячейка {cid}: outputs изменены")
                 elif k == "metadata":
@@ -1016,7 +1177,9 @@ def _later_edit_errors(base: str, key: str, rel: str, late_nb: dict | None = Non
 
 
 def csv_readme_errors(base: str, head: Path, keys=CALC_KEYS) -> list[str]:
-    """Критерий 5а: *.csv в data/ и README П3/П4 равны базе (множество и содержимое)."""
+    """Критерий 5а: *.csv в data/ и README П3/П4 равны базе (множество и содержимое). ENV-36: файл записи
+    PINNED_EDITS_36 занятия принимается ещё и в зарегистрированном состоянии (`_pinned36_file_errors`), в том числе
+    как новый файл, которого на базе нет; прочие CSV, README и набор файлов — как раньше."""
     errors = []
     files = worktree_files(head)
     for key in keys:
@@ -1027,10 +1190,10 @@ def csv_readme_errors(base: str, head: Path, keys=CALC_KEYS) -> list[str]:
             if p not in h_csv:
                 errors.append(f"{key}: csv удалён: {p}")
             elif _blob_oid(_head_bytes(head, p)) != oid:
-                errors.append(f"{key}: csv изменён: {p}")
+                errors += _pinned36_file_errors(key, folder, p, _head_bytes(head, p), "csv изменён")
         for p in h_csv:
             if p not in b_csv:
-                errors.append(f"{key}: новый csv: {p}")
+                errors += _pinned36_file_errors(key, folder, p, _head_bytes(head, p), "новый csv")
         readme = f"{folder}/README.md"
         if readme not in files:
             errors.append(f"{key}: README удалён")
@@ -1117,11 +1280,19 @@ def generator_ast_errors_src(base_src: str, head_src: str, label: str = "") -> l
 
 
 def generator_ast_errors(base: str, head: Path, keys=CALC_KEYS) -> list[str]:
+    """Критерий 5б: правило AST для генератора занятия. ENV-36: генератор П3 зарегистрирован целиком по sha256
+    содержимого (PINNED_EDITS_36) — зарегистрированное состояние правило AST не проверяет (sha256 строже), нетронутая
+    копия базы проходит как прежде, а любое иное состояние краснеет и правилом AST, и сообщением записи."""
     errors = []
     for key in keys:
         rel = f"{_folder(base, key)}/{GENERATORS[key]}"
-        errors += generator_ast_errors_src(_show_bytes(base, rel).decode("utf-8"),
-                                           _head_bytes(head, rel).decode("utf-8"), key)
+        rec = _pinned36_file(key, rel[len(_folder(base, key)) + 1:])
+        h_bytes = _head_bytes(head, rel)
+        if rec is not None and (_sha256(h_bytes) == rec["sha256"] or h_bytes == _show_bytes(base, rel)):
+            continue   # записанное состояние слоя либо нетронутая копия базы
+        errors += generator_ast_errors_src(_show_bytes(base, rel).decode("utf-8"), h_bytes.decode("utf-8"), key)
+        if rec is not None:
+            errors.append(f"{key}: {Path(rel).name} не совпадает с зарегистрированным {rec['task']} (sha256)")
     return errors
 
 
@@ -2842,3 +3013,210 @@ def test_neg_env43_pinned_detectors(base, env43_pristine, tmp_path):
     for fn, cid, what in outside:
         errs = run(lambda nb, fn=fn: fn(_by_cid(nb)))
         assert len(errs) == 1 and errs[0].endswith(f"({cid}): {what}"), (cid, errs)
+
+
+# ---------------------------------------------------------------- слой ENV-36 в П3 (истина пилота вынесена: ожидаемое содержимое)
+
+ENV36_KEY = "П3"
+ENV36_ADR = ENV42A_ADR   # решение ведущего по слою — та же запись ADR 0042
+ENV36_ADR_LINE = "ENV-36: П3 — истина пилота вынесена в `truth_pilot.csv` (ячейка `cell-041`, `pilot_stores.csv`, новый `truth_pilot.csv`, `__main__` генератора), регистрация по sha256 содержимого; метод и числа не менялись"   # решение ведущего 2026-12-13 — слово в слово
+ENV36_COMMIT = "cda129397159c4510b8b1af798d4ef07a909f0ad"
+ENV36_CELL = "cell-041"
+ENV36_FILES = ["data/generate_pilots.py", "data/pilot_stores.csv", "data/truth_pilot.csv"]   # в порядке sorted()
+
+
+@pytest.fixture(scope="module")
+def env36_pristine(tmp_path_factory, base):
+    """{(ревизия, ключ): копия папки семинара П3} — источник мутаций слоя ENV-36 (HEAD — с правками, база — без них)."""
+    return {(rev, ENV36_KEY): _lec_copy(tmp_path_factory.mktemp(f"env36-{rev[:7]}"), base, rev, ENV36_KEY)
+            for rev in ("HEAD", base)}
+
+
+def _env36_copy(env36_pristine, tmp_path, rev: str = "HEAD") -> Path:
+    """Свежий каталог с копией папки П3 ревизии rev: мутации — в копии, репозиторий не трогается."""
+    root = Path(tempfile.mkdtemp(dir=tmp_path, prefix="env36-head-"))
+    shutil.copytree(env36_pristine[(rev, ENV36_KEY)], root, dirs_exist_ok=True)
+    return root
+
+
+def _env36_path(root: Path, base: str, rel: str = "") -> Path:
+    """Путь внутри копии папки П3 (rel — от папки занятия)."""
+    p = Path(root) / _folder(base, ENV36_KEY)
+    return p / rel if rel else p
+
+
+def test_env36_pinned_layer_guards(base, env36_pristine, tmp_path):
+    """ENV-36, защита записи PINNED_EDITS_36 на настоящем дереве (критерии 4, 5а, 5б с записью —
+    test_inv_3_calc_cells_preserved, test_inv_4_csv_and_readme_equal_base, test_inv_4_generators_ast):
+    (0) запись называет одну задачу ENV-36, занятие ровно П3 (вне ядра ADR 0036), регистрирует ровно ячейку cell-041
+        и три файла, и допуск назван в ADR 0042 строкой решения слово в слово;
+    (1) запись называет свой коммит cda1293: он новее базы и меняет в папке занятия ровно ячейку и три файла;
+    (2) запись зарегистрировала ровно состояние коммита — sha256 source ячейки и sha256 файлов;
+    (3) запись живая: на дереве ячейка и файлы совпадают с записанным и отличаются от базы; truth_pilot.csv — новый;
+    (4) запись точная: критерии 4, 5а и 5б по П3 на настоящем дереве зелёные;
+    (5) детекторы защиты: нет коммита задачи, коммит зарегистрировал не своё состояние (ячейка и файл), мёртвая запись
+        на дереве (ячейка возвращена к базе, файл удалён) — красные."""
+    key, rel_nb, folder = ENV36_KEY, _rel(base, ENV36_KEY), _folder(base, ENV36_KEY)
+    rec = PINNED_EDITS_36[key]
+    assert set(PINNED_EDITS_36) == {key} and key not in ADR_CORE          # П3 — ядро расчётов, не ядро ADR 0036
+    assert set(rec["cells"]) == {ENV36_CELL} and sorted(rec["files"]) == ENV36_FILES
+    cells_files = [*rec["cells"].values(), *rec["files"].values()]
+    assert {r["task"] for r in cells_files} == {"ENV-36"}
+    assert {r["commit"] for r in cells_files} == {ENV36_COMMIT}
+    assert ENV36_ADR_LINE in (REPO / ENV36_ADR).read_text(encoding="utf-8"), \
+        "допуск в ядре расчётов не назван в ADR 0042 строкой решения"
+    # (1) запись называет свой коммит: он новее базы, самый поздний по ноутбуку, меняет ровно записанные пути
+    assert _later_commit(rel_nb, "ENV-36", LATER_FROM) == ENV36_COMMIT, "коммит ENV-36 не найден или перекрыт поздним"
+    assert _is_ancestor(base, ENV36_COMMIT) and _is_ancestor(ENV36_COMMIT, "HEAD")
+    changed = {p for p in _git("show", "--name-only", "--format=", ENV36_COMMIT).decode("utf-8").splitlines()
+               if p.startswith(folder + "/")}
+    assert changed == {rel_nb} | {f"{folder}/{rel}" for rel in ENV36_FILES}, changed
+    # (2) запись зарегистрировала ровно состояние коммита и (3) живая на дереве
+    assert _pinned36_layer_errors(base) == []
+    c = _pinned_cell(_base_nb(ENV36_COMMIT, rel_nb), ENV36_CELL)
+    assert _sha256(_src(c).encode("utf-8")) == rec["cells"][ENV36_CELL]["sha256"]
+    h_nb, b_nb = _head_nb(REPO, rel_nb), _base_nb(base, rel_nb)
+    h, b = _pinned_cell(h_nb, ENV36_CELL), _pinned_cell(b_nb, ENV36_CELL)
+    assert _sha256(_src(h).encode("utf-8")) == rec["cells"][ENV36_CELL]["sha256"]
+    assert _src(h) != _src(b)
+    b_tree = _ls_tree(base, folder + "/")
+    for rel in ENV36_FILES:
+        data = _head_bytes(REPO, f"{folder}/{rel}")
+        assert _sha256(data) == rec["files"][rel]["sha256"], rel
+        assert f"{folder}/{rel}" not in b_tree or _blob_oid(data) != b_tree[f"{folder}/{rel}"], rel
+    assert f"{folder}/data/truth_pilot.csv" not in b_tree        # новый файл: на базе его нет
+    # (4) запись точная: критерии 4, 5а и 5б по П3 зелёные
+    assert calc_cells_errors(base, REPO, keys=[key]) == []
+    assert csv_readme_errors(base, REPO, keys=[key]) == []
+    assert generator_ast_errors(base, REPO, keys=[key]) == []
+    # (5) детекторы защиты: нет коммита задачи
+    errs = _pinned36_layer_errors(base, later_from=f"{ENV36_COMMIT}^")
+    assert len(errs) == 1 and errs[0].startswith(f"{key}: нет коммита задачи 'ENV-36'"), errs
+    # (5) коммит зарегистрировал не своё состояние: ячейка и файл подменены в памяти
+
+    def run_commit(fn=None, **kw):
+        late = json.loads(json.dumps(_base_nb(ENV36_COMMIT, rel_nb)))
+        if fn is not None:
+            fn(late)
+        return _pinned36_layer_errors(base, late_nb=late, **kw)
+
+    errs = run_commit(lambda nb: _env42b_touch(_by_cid(nb)[ENV36_CELL]))
+    assert len(errs) == 1 and errs[0].endswith(f"в коммите задачи {ENV36_COMMIT[:7]}"), errs
+    assert run_commit(lambda nb: nb["cells"].remove(_by_cid(nb)[ENV36_CELL])) == [
+        f"{key}: ENV-36: запись {ENV36_CELL}: ячейки нет в коммите {ENV36_COMMIT[:7]}"]
+    errs = _pinned36_layer_errors(base, late_files={f"{folder}/data/pilot_stores.csv": b"store\n1\n"})
+    assert len(errs) == 1 and errs[0] == (f"{key}: ENV-36: зарегистрированный sha256 не совпадает с содержимым "
+                                          f"data/pilot_stores.csv в коммите задачи {ENV36_COMMIT[:7]}"), errs
+
+    # (5) мёртвая запись на дереве: ячейка возвращена к базе, файл удалён
+    def revert_cell(root):
+        p = _env36_path(root, base, "practice.ipynb")
+        nb = _load(p)
+        _by_cid(nb)[ENV36_CELL]["source"] = _by_cid(b_nb)[ENV36_CELL]["source"]
+        _save(p, nb)
+
+    errs = _pinned36_layer_errors(base, head=_env36_copy(env36_pristine, tmp_path, rev=base))
+    assert len(errs) == 4 and all("мертва" in e for e in errs), errs      # копия базы: запись не отличается от базы
+    root = _env36_copy(env36_pristine, tmp_path)
+    revert_cell(root)
+    errs = _pinned36_layer_errors(base, head=root)
+    assert len(errs) == 1 and errs[0] == (f"{key}: запись {ENV36_CELL} (ENV-36) мертва: "
+                                          f"ячейка на дереве не отличается от базы"), errs
+
+
+def test_neg_env36_pinned_detectors(base, env36_pristine, tmp_path):
+    """ENV-36, детекторы на копиях папки П3 (HEAD и база) — каждая мутация обязана краснеть: подмена байта
+    в pilot_stores.csv (`csv изменён` и запись); удалённый truth_pilot.csv (критерий 5а о новом файле не знает —
+    набор CSV базы без него, поэтому удаление ловит защита записи); один символ в ячейке cell-041; изменение
+    generate() (не __main__) и отдельно __main__; строка в другой code-ячейке; лишний csv и слово в README.
+    Нетронутая копия HEAD зелёная; нетронутая копия базы проходит критериям 5а и 5б, как прежде, и красна записи как
+    мёртвая (4 записи не отличаются от базы)."""
+    key = ENV36_KEY
+
+    def mutated(fn=None, rev: str = "HEAD") -> Path:
+        root = _env36_copy(env36_pristine, tmp_path, rev)
+        if fn is not None:
+            fn(root)
+        return root
+
+    def calc(root):
+        return calc_cells_errors(base, root, keys=[key])
+
+    def csv(root):
+        return csv_readme_errors(base, root, keys=[key])
+
+    def gen(root):
+        return generator_ast_errors(base, root, keys=[key])
+
+    def live(root):
+        return _pinned36_layer_errors(base, head=root)
+
+    assert calc(mutated()) == [] and csv(mutated()) == [] and gen(mutated()) == [] and live(mutated()) == []
+    assert csv(mutated(rev=base)) == [] and gen(mutated(rev=base)) == []   # копия базы проходит, как прежде
+    errs = live(mutated(rev=base))
+    assert len(errs) == 4 and all("мертва" in e for e in errs), errs
+
+    # (1) подмена байта в pilot_stores.csv: и критерий 5а, и запись
+    def flip_csv(root):
+        p = _env36_path(root, base, "data/pilot_stores.csv")
+        data = bytearray(p.read_bytes())
+        data[len(data) // 2] ^= 0x01
+        p.write_bytes(bytes(data))
+
+    errs = csv(mutated(flip_csv))
+    assert len(errs) == 1 and errs[0].startswith(f"{key}: csv изменён: ") \
+        and errs[0].endswith("не совпадает с зарегистрированным ENV-36 (sha256)"), errs
+    assert live(mutated(flip_csv)) == [f"{key}: запись data/pilot_stores.csv (ENV-36): sha256 на дереве "
+                                       f"не совпадает с зарегистрированным"]
+
+    # (2) удалён truth_pilot.csv: критерий 5а молчит (на базе такого файла нет), запись — красная
+    def drop_truth(root):
+        _env36_path(root, base, "data/truth_pilot.csv").unlink()
+
+    assert csv(mutated(drop_truth)) == []
+    assert live(mutated(drop_truth)) == [f"{key}: запись data/truth_pilot.csv (ENV-36) мертва: файла на дереве нет"]
+
+    # (3) один символ в source записанной ячейки cell-041
+    def touch_cell(root):
+        p = _env36_path(root, base, "practice.ipynb")
+        nb = _load(p)
+        _env42b_touch(_by_cid(nb)[ENV36_CELL])
+        _save(p, nb)
+
+    assert calc(mutated(touch_cell)) == \
+        [f"{key}: ячейка {ENV36_CELL}: source не совпадает с зарегистрированным ENV-36 (sha256)"]
+    assert len(live(mutated(touch_cell))) == 1
+
+    # (4) изменён generate() (не __main__) и отдельно __main__: sha256 всего файла — красный в обоих случаях
+    def gen_replace(old, new):
+        def fn(root):
+            p = _env36_path(root, base, "data/generate_pilots.py")
+            src = p.read_text(encoding="utf-8")
+            assert old in src, old
+            p.write_text(src.replace(old, new), encoding="utf-8")
+        return fn
+
+    errs = gen(mutated(gen_replace("PRE_WEEKS = 12", "PRE_WEEKS = 13")))
+    assert any("не совпадает с зарегистрированным ENV-36 (sha256)" in e for e in errs), errs
+    errs = gen(mutated(gen_replace("    table = generate()", "    table = generate(seed=1)")))
+    assert any("не совпадает с зарегистрированным ENV-36 (sha256)" in e for e in errs), errs
+    assert len(live(mutated(gen_replace("PRE_WEEKS = 12", "PRE_WEEKS = 13")))) == 1
+
+    # (5) правка вне записи: другой code-ячейки, лишнего csv, слова в README — красные, как раньше
+    def touch_other(root):
+        p = _env36_path(root, base, "practice.ipynb")
+        nb = _load(p)
+        cid = next(_cell_id(c) for c in _code(nb) if _cell_id(c) != ENV36_CELL)
+        _env42b_append(_by_cid(nb)[cid], "x = 1\n")
+        _save(p, nb)
+
+    errs = calc(mutated(touch_other))
+    assert len(errs) == 1 and errs[0].endswith(": source изменён") and ENV36_CELL not in errs[0], errs
+
+    def extra(root):
+        _env36_path(root, base, "data/extra.csv").write_text("a\n1\n", encoding="utf-8")
+        with open(_env36_path(root, base, "README.md"), "a", encoding="utf-8") as f:
+            f.write("\nправка\n")
+
+    errs = csv(mutated(extra))
+    assert any("новый csv" in e for e in errs) and any("README изменён" in e for e in errs), errs
