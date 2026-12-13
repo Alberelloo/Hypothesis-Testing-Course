@@ -3,7 +3,7 @@
  "lesson": "02. Введение в тестирование гипотез и дизайн AB",
  "notebook_sha256": "5a9f05472f074664c1d905684460ea3bff5b8f00db7454ed872fd3a51f0aec02",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "8d9e14a7f0a0d1f7b16818c8fc4d8046bb11b765131f5ac72dcf2323af8f27b2",
+ "tool_sha256": "534c61491adf86fe064fec10d2b761bd05fcd2b34b12f56f0680fd32267bdede",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
@@ -591,8 +591,8 @@
     }
    },
    "first_text": "Стандартная ошибка: 0.316 | мощность: 93.5% | MDE при мощности 80%: 0.786\n",
-   "t_first": 0.7142165779951029,
-   "t_frames": 12.538228486955632,
+   "t_first": 1.0057039220118895,
+   "t_frames": 15.788009129988495,
    "params": [
     {
      "name": "delta",
@@ -1095,8 +1095,8 @@
     }
    },
    "first_text": "Нужно 115,520 пользователей: 57,760 в контроле и 57,760 в тесте.\nПри 10,000 пользователей в день это 12 дн.\n",
-   "t_first": 1.261878484976478,
-   "t_frames": 15.094774978002533,
+   "t_first": 1.6512643190217204,
+   "t_frames": 18.63559688895475,
    "params": [
     {
      "name": "base_rate",
@@ -1138,5 +1138,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "a1da969680c47569deceb26c7ba088e38d7c4adf324b6a71191cc7d5dfb614c5"
+ "cache_key": "10c8c259710ddf9042683510f09f30af16787a678f9038383a7cb7fec27678c5"
 }
