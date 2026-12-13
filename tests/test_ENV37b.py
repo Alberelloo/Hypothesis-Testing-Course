@@ -3,8 +3,9 @@
 Спека: схема и валидатор — `env/schema.py`, конвертер — `env/schema_convert.py` (ENV-37a).
 Здесь проверяется миграция двух практик и что числа не изменились (ENV-158):
 
-  ENV-152/155/156  реальные `data/` П5 и П6 проходят валидатор (П6 — кроме одной известной
-                   дыры схемы, см. `P6_KNOWN_GAP`);
+  ENV-152/155/156  реальные `data/` П5 и П6 проходят валидатор без единой ошибки; конверсионная
+                   метрика без выручки у П6 `users.csv` объявлена в манифесте (`metric`), и без
+                   объявления валидатор снова требует `revenue_rub` (ENV-37b-fix);
   ENV-153          в данных и в коде чтения ноутбуков нет запрещённых имён (`variant`, `day`,
                    `amount_rub`, …); отрицательный контроль — возврат `variant` в копию;
   ENV-158          файлы «до» (собранные из закоммиченных по обратному маппингу) дают тот же
@@ -20,6 +21,7 @@
 """
 import csv
 import importlib.util
+import io
 import json
 import re
 import shutil
@@ -56,13 +58,11 @@ P5_GRAIN = {'assignments.csv': 'assign_cluster', 'orders.csv': 'obs_cluster', 't
 P6_GRAIN = {'users.csv': 'obs', 'second_run.csv': 'obs', 'plan.csv': 'plan', 'truth.csv': 'truth'}
 START_DATE = '2026-11-02'      # понедельник, день 1 теста П6 (START_DATE генератора)
 
-# Известная дыра схемы (§A): у П6 `users.csv` нет денег — это конверсия без сумм, значит
-# обязательная `revenue_rub` роли `obs` неоткуда взять. Пока схема не получила роль
-# «пользователь-день по конверсии» (или необязательную метрику, как `metric` у `obs_cluster`),
-# валидатор П6 называет ровно одну ошибку — и это единственная разрешённая. Тест пиньит её
-# по коду/файлу/колонке: любой другой дефект по-прежнему красный, а после правки схемы
-# список ожидаемых ошибок станет пустым.
-P6_KNOWN_GAP = [('column.required', 'users.csv', 'revenue_rub')]
+# ENV-37b-fix: дыра схемы §A закрыта объявлением метрики. У П6 `users.csv` денег нет по построению
+# (конверсия без выручки), поэтому таблица объявляет метрику в манифесте: `"metric": {"users.csv":
+# "converted"}`. Тогда `revenue_rub` для неё не обязателен, `converted` остаётся обязательным,
+# а без объявления прежнее требование §A возвращается (отрицательный контроль ниже).
+P6_KNOWN_GAP = []              # разрешённых ошибок больше нет: П6 по схеме, как П5
 
 
 # ---------------------------------------------------------------- helpers
@@ -134,8 +134,9 @@ def test_env37b_p5_validates_real_data():
 
 
 def test_env37b_p6_validates_real_data():
-    """ENV-152/155/156: `data/` П6 по схеме, кроме одной объявленной дыры §A (P6_KNOWN_GAP)."""
+    """ENV-152/155/156: `data/` П6 проходит валидатор без единой ошибки (метрика объявлена в манифесте)."""
     assert _codes(_errors(P6)) == P6_KNOWN_GAP
+    assert _errors(P6) == []
 
 
 def test_env37b_manifests_follow_practice_data_1():
@@ -156,10 +157,19 @@ def test_env37b_manifests_follow_practice_data_1():
             assert entry['sha256'] == schema._sha256(data / file), file
         truth = manifest['truth']
         assert truth['file'] == 'truth.csv' and truth['rows'] == len(_read(data / 'truth.csv')[1])
-        assert _errors(data) == [] or name == 'П6'
+        assert _errors(data) == [], name
         # значений истины в манифесте нет: только имя файла, строки, sha256
         flat = json.dumps(manifest, ensure_ascii=False)
         assert 'theta_' not in flat and 'uplift' not in flat
+
+
+def test_env37b_manifest_declares_conversion_metric():
+    """ENV-37b-fix: у П6 метрика без денег объявлена в манифесте — `users.csv` → `converted`."""
+    manifest = _manifest(P6)
+    assert manifest.get('metric') == {'users.csv': 'converted'}, manifest.get('metric')
+    assert schema.OBS_METRICS == ('converted',)
+    assert schema.METRICS_BY_ROLE['obs'] == ('converted',)
+    assert _errors(P6) == []
 
 
 def test_env37b_p5_truth_has_long_key():
@@ -227,6 +237,77 @@ def test_env37b_detector_variant_returns_red(tmp_path):
     schema.save_manifest(manifest, broken)
     errors = schema.validate_practice_data(broken, manifest)
     assert ('column.forbidden', 'users.csv', 'variant') in _codes(errors), _codes(errors)
+
+
+# ---------------------------------------------------------------- ENV-37b-fix: метрика без денег
+
+def test_env37b_fix_metric_removed_requires_revenue(tmp_path):
+    """Отрицательный контроль: без объявления метрики `revenue_rub` снова обязателен (ошибка).
+
+    `users.csv` без выручки — единственная таблица, где объявление метрики что-то меняет:
+    у `second_run.csv` деньги есть, он обязан остаться зелёным.
+    """
+    broken = tmp_path / 'data'
+    shutil.copytree(P6, broken)
+    manifest = schema.load_manifest(broken)
+    del manifest['metric']
+    schema.save_manifest(manifest, broken)
+    codes = _codes(schema.validate_practice_data(broken, schema.load_manifest(broken)))
+    assert ('column.required', 'users.csv', 'revenue_rub') in codes, codes
+    assert ('column.required', 'second_run.csv', 'revenue_rub') not in codes, codes
+
+
+def test_env37b_fix_metric_declaration_checked(tmp_path):
+    """Объявление метрики проверяется: роль без метрик, метрика вне §A, метрики нет в файле."""
+    broken = tmp_path / 'data'
+    shutil.copytree(P6, broken)
+    manifest = schema.load_manifest(broken)
+
+    manifest['metric'] = {'plan.csv': 'converted'}          # у роли plan метрик нет
+    codes = _codes(schema.validate_practice_data(broken, manifest))
+    assert ('metric.role', 'plan.csv', 'converted') in codes, codes
+
+    manifest['metric'] = {'users.csv': 'delivery_min'}      # роль obs вправе объявить только converted
+    codes = _codes(schema.validate_practice_data(broken, manifest))
+    assert ('metric.unknown', 'users.csv', 'delivery_min') in codes, codes
+
+    header, rows = _read(broken / 'users.csv')
+    _write(broken, 'users.csv', [c for c in header if c != 'converted'],
+           [[row[i] for i, c in enumerate(header) if c != 'converted'] for row in rows])
+    manifest = schema.manifest_for_dir(broken, 'П6', P6_GRAIN, 3, truth_file='truth.csv',
+                                      metric={'users.csv': 'converted'})
+    codes = _codes(schema.validate_practice_data(broken, manifest))
+    assert ('column.metric', 'users.csv', 'converted') in codes, codes
+
+
+# ---------------------------------------------------------------- ENV-37b-fix: идемпотентность
+
+def test_env37b_fix_check_on_converted_data_is_clean(tmp_path):
+    """(б) `--check` на уже сконвертированных П5/П6: 0 нарушений, 0 ошибок миграции, файлы не меняются."""
+    for prefix, data in (('П5', P5), ('П6', P6)):
+        d = tmp_path / prefix
+        shutil.copytree(data, d)
+        before = {p.name: p.read_bytes() for p in sorted(d.iterdir())}
+        proc = subprocess.run([sys.executable, str(ENV / 'schema_convert.py'), '--check', str(d)],
+                              capture_output=True, text=True, encoding='utf-8', cwd=str(ROOT))
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        assert 'нарушений 0' in proc.stdout, proc.stdout
+        assert 'ошибок миграции 0' in proc.stdout, proc.stdout
+        assert {p.name: p.read_bytes() for p in sorted(d.iterdir())} == before, prefix
+
+
+def test_env37b_fix_apply_twice_same_bytes(tmp_path):
+    """(г) `--apply` дважды подряд → те же байты; второй прогон ничего не меняет, данные = закоммиченные."""
+    for prefix, data, start in (('П5', P5, None), ('П6', P6, START_DATE)):
+        d = tmp_path / prefix
+        shutil.copytree(data, d)
+        once = conv.apply_dir(d, prefix, start, out=io.StringIO())
+        assert once['problems'] == [], once['problems']
+        first = {p.name: p.read_bytes() for p in sorted(d.iterdir())}
+        twice = conv.apply_dir(d, prefix, start, out=io.StringIO())
+        assert twice['problems'] == [], twice['problems']
+        assert {p.name: p.read_bytes() for p in sorted(d.iterdir())} == first, prefix
+        assert first == {p.name: p.read_bytes() for p in sorted(data.iterdir())}, prefix
 
 
 # ---------------------------------------------------------------- числа не изменились (ENV-158)
@@ -381,4 +462,4 @@ def test_env37b_generators_reproduce_committed_data(tmp_path):
         for name in names:
             a, b, committed = ((out / name).read_bytes() for out in (outs[0], outs[1], data))
             assert a == b == committed, f'{data.parent.name}: {name}'
-        assert _errors(data) == [] or data == P6
+        assert _errors(data) == [], data.name

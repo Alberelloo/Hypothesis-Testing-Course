@@ -13,6 +13,14 @@
 Правила миграции — только переименование, приведение типа без потери значения и производные
 колонки (§«Маппинг миграции»). Значения не меняются: `--diff` падает при расхождении > 1e-9.
 Ноутбуки и `data/` практик конвертер не правит, пока не вызван `--apply` явно.
+
+Идемпотентность (ENV-37b-fix): повторный `--check`/`--apply` на уже сконвертированных данных
+даёт 0 ошибок и те же байты. Таблица, в которой нет старых имён (`variant`, `day`, `amount_rub`, …),
+считается уже приведённой к схеме и проходит без изменений; длинный ключ истины
+(`scope,key,value,kind,unit`) не пересобирается — `kind`/`unit` из файла остаются источником
+правды (иначе `start_date` с `unit=date` терял бы единицу). `start_date` — параметр ключа
+(`key="start_date"`, `unit="date"`, §B): читается из ключа, из `--start-date` или не нужен,
+если `day` в файле уже нет.
 """
 import argparse
 import csv
@@ -51,7 +59,10 @@ TABLES = {
         'truth.csv': {'role': 'truth', 'truth_long': True},
     },
     'П6': {
-        'users.csv': {'role': 'obs', 'rename': {'variant': 'group'}, 'day_to_date': True},
+        # ENV-37b-fix: `users.csv` — конверсия без выручки (денег в данных нет по построению),
+        # поэтому метрика объявляется в манифесте, а `revenue_rub` для неё не обязателен (§A).
+        'users.csv': {'role': 'obs', 'rename': {'variant': 'group'}, 'day_to_date': True,
+                      'metric': {'users.csv': 'converted'}},
         'second_run.csv': {'role': 'obs',
                            'rename': {'variant': 'group', 'amount_rub': 'revenue_rub'}},
         'plan.csv': {'role': 'plan'},
@@ -98,6 +109,8 @@ TRUTH_META = {
         'V2_A': ('param', '₽'),
         'V2_B': ('param', '₽'),
         'V_rub': ('param', '₽'),
+        # §B: `start_date` — строка ключа (`unit=date`, не число); старт недели, а не метрика.
+        'start_date': ('param', 'date'),
     },
 }
 TRUTH_DEFAULT = ('param', '—')
@@ -157,20 +170,27 @@ def convert_table(header, rows, spec, practice, start_date=None):
     Возвращает `(new_header, new_rows, report)`; report — {'renames','added','dropped','notes'}.
     Значения сохраняются: `day` заменяется производной датой `start_date + (day − 1)` (§B),
     `int`-деньги становятся `float` без потери значения, истина переезжает в длинный формат (§D).
+    Таблица, уже приведённая к схеме (старых имён нет), возвращается без изменений — идемпотентность.
     """
     if spec.get('truth_long'):
         return _convert_truth(header, rows, practice)
     rename = dict(spec.get('rename') or {})
     new_header = [rename.get(col, col) for col in header]
-    day_to_date = spec.get('day_to_date')
+    notes = []
+    day_to_date = bool(spec.get('day_to_date'))
     if day_to_date:
-        if 'day' not in header:
+        if 'day' in header:
+            if not start_date:
+                raise ValueError('day_to_date: нет start_date (ключ истины start_date или --start-date)')
+            if 'date' in new_header:
+                raise ValueError('day_to_date: колонка date уже есть')
+            new_header = ['date' if col == 'day' else col for col in new_header]
+        elif 'date' in new_header:
+            # уже сконвертировано: `day` производное и в схеме не хранится, `date` на месте
+            day_to_date = False
+            notes.append('уже в новой схеме: day→date не нужен')
+        else:
             raise ValueError('day_to_date: в таблице нет колонки day')
-        if not start_date:
-            raise ValueError('day_to_date: нет start_date (ключ истины start_date или --start-date)')
-        if 'date' in new_header:
-            raise ValueError('day_to_date: колонка date уже есть')
-        new_header = ['date' if col == 'day' else col for col in new_header]
     money_idx = [i for i, col in enumerate(new_header) if col in schema.MONEY_COLUMNS]
     cast_int = {}
     for i in money_idx:
@@ -209,7 +229,8 @@ def convert_table(header, rows, spec, practice, start_date=None):
         'renames': {old: new for old, new in rename.items() if old in header},
         'added': [c for c in added if c != 'date'],
         'dropped': dropped,
-        'notes': [_cast_note(cast_int), 'ts приведён к YYYY-MM-DDTHH:MM:SSZ (тот же момент UTC)' if utc_ts else ''],
+        'notes': [_cast_note(cast_int),
+                  'ts приведён к YYYY-MM-DDTHH:MM:SSZ (тот же момент UTC)' if utc_ts else ''] + notes,
     }
     _retained(new_rows, header, new_header)
     return new_header, new_rows, report
@@ -248,7 +269,17 @@ def _retained(new_rows, header, new_header):
 
 
 def _convert_truth(header, rows, practice):
-    """Широкий ключ (`key|parameter, value`) → длинный `scope,key,value,kind,unit` (§D)."""
+    """Широкий ключ (`key|parameter, value`) → длинный `scope,key,value,kind,unit` (§D).
+
+    Длинный ключ уже в схеме (`scope,key,value,kind,unit`) — возвращается без изменений:
+    `kind`/`unit` из файла остаются источником правды, `start_date` не теряет `unit=date`
+    (§B; идемпотентность ENV-37b-fix).
+    """
+    if list(header) == list(TRUTH_COLUMNS):
+        return list(header), [list(row) for row in rows], {
+            'renames': {}, 'added': [], 'dropped': [],
+            'notes': ['уже в новой схеме: длинный ключ сохранён (kind/unit из файла)'],
+        }
     key_col = 'key' if 'key' in header else ('parameter' if 'parameter' in header else None)
     if key_col is None or 'value' not in header:
         raise ValueError(f'truth_long: ожидались колонки key|parameter,value, а есть {header}')
@@ -274,14 +305,15 @@ def _convert_truth(header, rows, practice):
 # ---------------------------------------------------------------- каталог целиком
 
 def convert_dir(src, practice=None, start_date=None):
-    """Конвертировать `src` в памяти. Возвращает {'practice','files','tables','errors'}.
+    """Конвертировать `src` в памяти. Возвращает {'practice','files','tables','metric','errors'}.
 
     `files` — отчёты по файлам, `tables` — {имя: (header, rows)} в новой схеме,
+    `metric` — {файл: метрика} из маппинга (объявление §A для `--check`),
     `errors` — нарушения миграции (нет маппинга, нет start_date и т.п.).
     """
     src = Path(src)
     practice = practice or practice_of(src)
-    out = {'practice': practice, 'files': [], 'tables': {}, 'errors': []}
+    out = {'practice': practice, 'files': [], 'tables': {}, 'metric': {}, 'errors': []}
     if practice is None:
         out['errors'].append(f'{src}: не удалось определить практику (--practice Пn)')
         return out
@@ -301,6 +333,8 @@ def convert_dir(src, practice=None, start_date=None):
         if spec is None:
             out['errors'].append(f'{name}: файла нет в маппинге практики {practice}')
             continue
+        if spec.get('metric'):
+            out['metric'].update(spec['metric'])
         header, rows = _csv_read(src / name)
         try:
             new_header, new_rows, report = convert_table(header, rows, spec, practice, start_date)
@@ -347,12 +381,18 @@ def check_dir(src, practice=None, start_date=None, out=None):
     """`--check`: отчёт по каталогу без записи в него. Возвращает {'practice','files','violations','errors'}.
 
     Конвертация идёт в памяти, валидатор работает по временному каталогу: `data/` практики
-    не меняется ни одним байтом.
+    не меняется ни одним байтом. Объявление метрики (§A) берётся из маппинга и из уже
+    существующего `data/manifest.json` — поэтому повторный `--check` на сконвертированных
+    данных даёт 0 нарушений (идемпотентность ENV-37b-fix).
     """
     src = Path(src)
     converted = convert_dir(src, practice, start_date)
+    existing = schema.load_manifest(src) or {}
+    metric = dict(existing.get('metric') or {})
+    metric.update(converted.get('metric') or {})
     result = {'practice': converted['practice'], 'files': converted['files'],
-              'errors': list(converted['errors']), 'violations': []}
+              'errors': list(converted['errors']), 'violations': [],
+              'metric': metric, 'manifest_present': bool(existing)}
     if converted['tables']:
         grain = {f['name']: f['role'] for f in converted['files']}
         truth = next((n for n in converted['tables'] if n.startswith('truth')), None)
@@ -361,7 +401,7 @@ def check_dir(src, practice=None, start_date=None, out=None):
             for name, (header, rows) in converted['tables'].items():
                 _csv_write(Path(tmp) / name, header, rows)
             manifest = schema.manifest_for_dir(tmp, converted['practice'], grain, seed,
-                                               truth_file=truth)
+                                               truth_file=truth, metric=metric or None)
             result['violations'] = schema.validate_practice_data(tmp, manifest)
         result['data_seed'] = seed
     if out is not None:
@@ -386,8 +426,13 @@ def _print_check(result, out=sys.stdout, examples=2):
     for err in result['errors']:
         print(f'  ошибка миграции: {err}', file=out)
     if not result['errors']:
-        print(f'  manifest: нет data/{schema.MANIFEST_NAME} — появится в 37b/c; '
-              f'data_seed в проверке {result.get("data_seed")}', file=out)
+        metric = result.get('metric') or {}
+        shown = ', '.join(f'{file}→{column}' for file, column in sorted(metric.items()))
+        origin = 'прочитан' if result.get('manifest_present') else 'нет — data_seed в проверке'
+        print(f'  manifest: {schema.MANIFEST_NAME} {origin}'
+              + (f'; метрики из манифеста: {shown}' if shown else '')
+              + (f'; data_seed {result.get("data_seed")}' if not result.get('manifest_present') else ''),
+              file=out)
     groups = {}
     for v in result['violations']:
         groups.setdefault((v['code'], v['file'], v['column']), []).append(v)

@@ -263,7 +263,8 @@ def main(out_dir=None):
     write_csv(plan, out / "plan.csv")
     write_csv(second_run, out / "second_run.csv")
     write_csv(truth, out / "truth.csv")
-    manifest = schema.manifest_for_dir(out, "П6", GRAIN, SEED, truth_file="truth.csv")
+    manifest = schema.manifest_for_dir(out, "П6", GRAIN, SEED, truth_file="truth.csv",
+                                      metric={"users.csv": "converted"})
     schema.save_manifest(manifest, out)
     print(f"users: {len(users)}, second_run: {len(second_run)}")
     print("C1–C6 выполнены:", {k: round(float(v), 6) for k, v in res.items()})

@@ -49,5 +49,8 @@
   "file": "truth.csv",
   "rows": 8,
   "sha256": "16b072954fc029184740b9b8d517dd691f0b6d3b867492e7b96d19c851cdd093"
+ },
+ "metric": {
+  "users.csv": "converted"
  }
 }

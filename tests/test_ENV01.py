@@ -737,6 +737,18 @@ ALLOWED_RX = [
     # выше, figures/p6/**, env/practice.py (манифест не едет в раздачу) — строками ^figures/ и ^env/.
     r"^tests/test_ENV37b\.py$",
     r"^reports/coder-ENV-37b\.md$",
+    # ENV-37b: `tests/test_B13_P6.py` переписан по именам схемы (group/date/revenue_rub, длинный ключ,
+    # манифест в data/), проверки чисел C1–C6 не ослаблены, но строки в белом списке 37b не было —
+    # test_ENV01E был красным на HEAD. Строка добавлена ENV-37b-fix (одна запись на файл).
+    r"^tests/test_B13_P6\.py$",
+    # ENV-37b-layer (слой правок П6 в стороже ядра: ячейки practice.ipynb и файлы data/ зарегистрированы по
+    # sha256 содержимого): отчёт кодера слоя; tests/test_AI_core_untouched.py, tests/README.md и
+    # docs/decisions/0042-*.md покрыты строками выше.
+    r"^reports/coder-ENV-37b-layer\.md$",
+    # ENV-37b-fix (метрика без денег через манифест, идемпотентный конвертер): отчёт кодера;
+    # env/schema*.py покрыты `^env/`, манифест и генератор П6 — строками data/** выше,
+    # тесты ENV-37* — строками выше.
+    r"^reports/coder-ENV-37b-fix\.md$",
     r"^1\. Дизайн и анализ экспериментов/П[0-9][^/]*/data/[^/]*\.py$",
 ]
 

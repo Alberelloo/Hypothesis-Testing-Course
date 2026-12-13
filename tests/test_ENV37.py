@@ -172,7 +172,70 @@ def test_env152_unknown_role_and_column_red(tmp_path):
     assert 'role.unknown' in _codes(schema.validate_practice_data(d, manifest))
 
 
-# ---------------------------------------------------------------- ENV-154: время
+# ---------------------------------------------------------------- ENV-37b-fix: метрика без денег
+
+def _obs_without_money(d):
+    """`obs.csv` без `revenue_rub`: конверсионная метрика без выручки (как П6 `users.csv`)."""
+    header, rows = _read(Path(d) / 'obs.csv')
+    keep = [i for i, c in enumerate(header) if c != 'revenue_rub']
+    _write(d, 'obs.csv', [header[i] for i in keep], [[row[i] for i in keep] for row in rows])
+    return Path(d)
+
+
+def test_env152_obs_metric_declared_without_money(tmp_path):
+    """ENV-37b-fix: `obs` с объявленной в манифесте метрикой `converted` не требует `revenue_rub`.
+
+    Без объявления действует §A: `revenue_rub` обязателен — тест держит обе стороны правила
+    и отрицательные контроли объявления (роль без метрик, метрика вне §A, метрики нет в файле).
+    """
+    d = _obs_without_money(_valid_set(tmp_path / 'conv'))
+    declared = schema.manifest_for_dir(d, 'П2', GRAIN, 2026, truth_file='truth.csv',
+                                       metric={'obs.csv': 'converted'})
+    assert schema.validate_practice_data(d, declared) == []
+
+    plain = schema.manifest_for_dir(d, 'П2', GRAIN, 2026, truth_file='truth.csv')
+    errs = schema.validate_practice_data(d, plain)
+    assert ('column.required', 'obs.csv', 'revenue_rub') == (errs[0]['code'], errs[0]['file'],
+                                                            errs[0]['column']), errs
+
+    wrong = schema.manifest_for_dir(d, 'П2', GRAIN, 2026, truth_file='truth.csv',
+                                    metric={'obs.csv': 'delivery_min'})
+    assert 'metric.unknown' in _codes(schema.validate_practice_data(d, wrong))
+
+    no_role = schema.manifest_for_dir(d, 'П2', GRAIN, 2026, truth_file='truth.csv',
+                                      metric={'plan.csv': 'converted'})
+    assert 'metric.role' in _codes(schema.validate_practice_data(d, no_role))
+
+    header, rows = _read(d / 'obs.csv')
+    keep = [i for i, c in enumerate(header) if c != 'converted']
+    _write(d, 'obs.csv', [header[i] for i in keep], [[row[i] for i in keep] for row in rows])
+    missing = schema.manifest_for_dir(d, 'П2', GRAIN, 2026, truth_file='truth.csv',
+                                      metric={'obs.csv': 'converted'})
+    codes = _codes(schema.validate_practice_data(d, missing))
+    assert 'column.metric' in codes and 'column.required' in codes, codes
+
+
+def test_env37_convert_table_is_idempotent():
+    """§F/ENV-37b-fix: новая схема не конвертируется второй раз; `start_date` — параметр с `unit=date`."""
+    spec = conv.table_spec('П6', 'users.csv')
+    header = ['user_id', 'group', 'date', 'converted']
+    rows = [['1', 'A', '2026-11-02', '1'], ['2', 'B', '2026-11-03', '0']]
+    new_header, new_rows, report = conv.convert_table(header, rows, spec, 'П6', start_date='2026-11-02')
+    assert new_header == header and new_rows == rows, (new_header, new_rows)
+    assert any('day→date не нужен' in n for n in report['notes']), report['notes']
+
+    truth_spec = conv.table_spec('П6', 'truth.csv')
+    long_header = ['scope', 'key', 'value', 'kind', 'unit']
+    long_rows = [['global', 'start_date', '2026-11-02', 'param', 'date'],
+                 ['global', 'theta_A', '0.04', 'param', 'доля']]
+    h, r, _ = conv.convert_table(long_header, long_rows, truth_spec, 'П6')
+    assert h == long_header and r == long_rows, (h, r)
+
+    wide_header, wide_rows = ['parameter', 'value'], [['start_date', '2026-11-02'], ['theta_A', '0.04']]
+    _, r, _ = conv.convert_table(wide_header, wide_rows, truth_spec, 'П6')
+    assert r[0] == ['global', 'start_date', '2026-11-02', 'param', 'date'], r[0]
+    assert r[1] == ['global', 'theta_A', '0.04', 'param', 'доля'], r[1]
+
 
 def test_env154_date_ts_rules(tmp_path):
     """`date` только YYYY-MM-DD, `ts` только эксZ и только в events, `start_date` — понедельник."""

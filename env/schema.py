@@ -10,6 +10,14 @@
 Конвертер старых файлов лежит отдельно (`env/schema_convert.py`): здесь только чтение и проверка.
 Валидатор не бросает исключений на нарушения данных: он возвращает список словарей
 `{'code','file','column','row','message'}` — путь к файлу, колонка и номер строки CSV (1 — шапка).
+
+Метрика без денег (ENV-37b-fix). У роли `obs` обязательна `revenue_rub`, но у П6 `users.csv` денег
+нет по построению: это конверсия без выручки (аудит `reports/audit-practices-data.md`). Выдумывать
+суммы запрещено, поэтому таблица объявляет свою метрику в манифесте — `"metric": {"users.csv":
+"converted"}` — и тогда `revenue_rub` для этой таблицы не обязателен, а `converted` остаётся
+обязательным. Объявление проверяется: роль без метрик, метрика вне §A и метрика, которой нет
+в файле, — ошибки (`metric.role`, `metric.unknown`, `column.metric`). Без объявления действует
+прежнее требование §A: `revenue_rub` обязателен. Валидатор объявления не угадывает.
 """
 import csv
 import hashlib
@@ -75,8 +83,11 @@ ROLES = {
 # Роли, где зерно — снимок без времени (§B): `date`/`ts` не выводятся из имени таблицы.
 SNAPSHOT_ROLES = ('assign_cluster', 'pre', 'plan', 'legend')
 
-# Роли с метрикой из манифеста (`obs_cluster`): допустимые метрики словаря.
+# Роли с метрикой из манифеста: какие метрики словаря роль вправе объявить (`§A`).
+OBS_METRICS = ('converted',)
 OBS_CLUSTER_METRICS = ('delivery_min',)
+# Роль → метрики, которые она вправе объявить в манифесте (ENV-37b-fix: `obs` без денег).
+METRICS_BY_ROLE = {'obs': OBS_METRICS, 'obs_cluster': OBS_CLUSTER_METRICS}
 
 # Роли наблюдения (§D): в них не бывает колонок истины и значений, равных ключу.
 OBSERVATION_ROLES = ('assign', 'obs', 'obs_cluster', 'events', 'pre', 'plan', 'legend')
@@ -238,7 +249,8 @@ def manifest_for_dir(dir_path, practice, grain, data_seed, truth_file=None, metr
     """Собрать манифест `practice-data/1` по фактическим файлам каталога.
 
     `grain` — {имя файла: роль} §A; `truth_file` — `truth*.csv` (по умолчанию первый такой файл);
-    `metric` — {файл: колонка-метрика} для `obs_cluster` (по умолчанию `delivery_min`);
+    `metric` — {файл: колонка-метрика} §A: для `obs_cluster` по умолчанию `delivery_min`,
+    для `obs` объявляется явно (`{"users.csv": "converted"}` — конверсия без выручки, ENV-37b-fix);
     `dgp` — {path, sha256} общего генератора (`practice-kit/domains/<domain>/dgp.py`, ENV-34b), если есть.
     Значений истины в манифесте нет: только имя файла, строки и sha256 (§E).
     """
@@ -366,6 +378,10 @@ def validate_practice_data(dir_path, manifest):
                        f'{t["name"]}: объявлена в манифесте, но файла нет', file=t['name'])
     if truth_file and truth_file not in files:
         errors.add('truth.missing', f'{truth_file}: файл истины объявлен, но отсутствует', file=truth_file)
+    for name in metric:
+        if name not in files:
+            errors.add('manifest.metric',
+                       f'{name}: метрика объявлена в манифесте, но таблицы нет в каталоге', file=name)
 
     truth_values = []
     for name in files:
@@ -403,6 +419,17 @@ def _check_manifest(errors, manifest, dir_path):
             errors.add('manifest.grain_role', f'{name}: роль {role!r} вне §A', file=name)
     if not isinstance(manifest.get('tables'), list):
         errors.add('manifest.tables', 'tables не список')
+    metric = manifest.get('metric')
+    if metric is not None:
+        if not isinstance(metric, dict):
+            errors.add('manifest.metric', 'metric не словарь {файл: колонка-метрика} (§A)')
+        else:
+            for file, column in metric.items():
+                if not isinstance(file, str) or not file.strip() \
+                        or not isinstance(column, str) or not column.strip():
+                    errors.add('manifest.metric',
+                               f'metric[{file!r}] = {column!r}: нужны непустые строки (§A)',
+                               file=file if isinstance(file, str) else '')
     truth = manifest.get('truth')
     if not isinstance(truth, dict) or not truth.get('file'):
         errors.add('manifest.truth', 'truth не объявлен: нет {file, rows, sha256} (§E)')
@@ -410,8 +437,37 @@ def _check_manifest(errors, manifest, dir_path):
 
 def _check_table(errors, dir_path, name, role, header, rows, metric):
     """Проверить одну таблицу; вернуть числа её колонки `value` (для истины) — иначе []."""
-    req = ROLES[role]['required']
-    allowed = req + ROLES[role]['allowed']
+    req = list(ROLES[role]['required'])
+    allowed = list(ROLES[role]['allowed'])
+    # Объявленная в манифесте метрика (§A): `obs_cluster` — обязательная, `obs` — снимает деньги.
+    declared = (metric or {}).get(name)
+    if declared is not None:
+        role_metrics = METRICS_BY_ROLE.get(role)
+        if not role_metrics:
+            errors.add('metric.role',
+                       f'{name} ({role}): манифест объявляет метрику {declared!r} у роли без метрик §A',
+                       file=name, column=declared)
+        elif declared not in role_metrics:
+            errors.add('metric.unknown',
+                       f'{name} ({role}): метрика {declared!r} вне {role_metrics} (§A)',
+                       file=name, column=declared)
+        elif declared not in header:
+            errors.add('column.metric',
+                       f'{name} ({role}): объявленной метрики {declared!r} нет в файле',
+                       file=name, column=declared)
+        elif role == 'obs':
+            # ENV-37b-fix: конверсионная метрика без выручки объявлена явно — `revenue_rub`
+            # для этой таблицы не обязателен (денег в данных нет по построению, не выдумываем).
+            req = [c for c in req if c != 'revenue_rub']
+            allowed = allowed + ['revenue_rub']
+    elif role == 'obs_cluster':
+        metric_col = next((c for c in OBS_CLUSTER_METRICS if c in header), None)
+        if metric_col is None:
+            errors.add('column.metric',
+                       f'{name} (obs_cluster): нет метрики из манифеста (допустимо: {OBS_CLUSTER_METRICS})',
+                       file=name)
+        else:
+            declared = metric_col
 
     # Заголовок: запрещённые имена, словарь, обязательные/лишние колонки.
     seen = set()
@@ -429,16 +485,7 @@ def _check_table(errors, dir_path, name, role, header, rows, metric):
         if col not in header:
             errors.add('column.required', f'{name} ({role}): нет обязательной колонки {col!r}',
                        file=name, column=col)
-    if role == 'obs_cluster':
-        metric_col = metric.get(name) or next((c for c in OBS_CLUSTER_METRICS if c in header), None)
-        if metric_col is None:
-            errors.add('column.metric',
-                       f'{name} (obs_cluster): нет метрики из манифеста (допустимо: {OBS_CLUSTER_METRICS})',
-                       file=name)
-        elif metric_col not in header:
-            errors.add('column.metric', f'{name} (obs_cluster): метрики {metric_col!r} нет в файле',
-                       file=name, column=metric_col)
-    extra = [c for c in header if c not in req and c not in ROLES[role]['allowed']]
+    extra = [c for c in header if c not in req and c not in allowed]
     for col in extra:
         if role == 'obs_cluster' and col in OBS_CLUSTER_METRICS:
             continue
