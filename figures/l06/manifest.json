@@ -3,7 +3,7 @@
  "lesson": "06. Подбор уровня значимости и размера выборки теста",
  "notebook_sha256": "fc36a117ff482237e17d86f88444a61fadc6dbc3ad9a65cb52d255ff072ec8df",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "8d9e14a7f0a0d1f7b16818c8fc4d8046bb11b765131f5ac72dcf2323af8f27b2",
+ "tool_sha256": "534c61491adf86fe064fec10d2b761bd05fcd2b34b12f56f0680fd32267bdede",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
@@ -458,8 +458,8 @@
     }
    },
    "first_text": "",
-   "t_first": 2.176152230997104,
-   "t_frames": 36.06126085697906,
+   "t_first": 2.768629500991665,
+   "t_frames": 46.25423240696546,
    "params": [
     {
      "name": "prior_mean",
@@ -942,8 +942,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.49597764399368316,
-   "t_frames": 4.290889925963711,
+   "t_first": 1.1724126760382205,
+   "t_frames": 6.331493108009454,
    "params": [
     {
      "name": "alpha",
@@ -961,5 +961,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "d1d28bb049041d2f014187e9a807698d64ccaeda7b37727ad3e53991d3f80404"
+ "cache_key": "44500025ee5868343da32884d64ddbb2b0cefa84b34745f13b9e834afa19831c"
 }
