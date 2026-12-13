@@ -5,18 +5,23 @@
 ноутбук скачивает данные с Kaggle. Пилот вымышленный: скрипт только выбирает магазины
 и задаёт, насколько изменились бы их показатели, если бы там появилась бьюти-зона.
 
-Одна строка pilot_stores.csv — один магазин:
+Одна строка pilot_stores.csv — один магазин, только наблюдаемые признаки:
 
     store                номер магазина в Rossmann
     in_pool              входит в пул первой волны (0/1)
     business_list        входит в список директора для второй волны (0/1)
+
+Истина пилота — отдельный файл truth_pilot.csv (эффекты, известные генератору; в раздачу
+ученику не входит, ноутбук читает его из репозитория):
+
+    store                номер магазина в Rossmann
     traffic_uplift       изменение логарифма числа покупателей, если зона есть
     check_uplift         изменение логарифма среднего чека, если зона есть
     stockout_if_treated  если магазин попадёт в пилот, на 3-4 неделе закончится товар (0/1)
 
 Истинные эффекты заданы в TRUE_PARAMS. Не подсматривайте в них до раздела 9.
 
-Запуск: python generate_pilots.py  (перезаписывает pilot_stores.csv рядом со скриптом)
+Запуск: python generate_pilots.py  (перезаписывает pilot_stores.csv и truth_pilot.csv рядом со скриптом)
 """
 
 from pathlib import Path
@@ -156,7 +161,10 @@ def scenario_truth(params=TRUE_PARAMS):
 
 if __name__ == "__main__":
     table = generate()
-    table.to_csv(Path(__file__).with_name("pilot_stores.csv"), index=False)
+    # Истина пилота — отдельным файлом: в данных ученика остаются только наблюдаемые признаки.
+    truth_cols = ["traffic_uplift", "check_uplift", "stockout_if_treated"]
+    table.drop(columns=truth_cols).to_csv(Path(__file__).with_name("pilot_stores.csv"), index=False)
+    table[["store"] + truth_cols].to_csv(Path(__file__).with_name("truth_pilot.csv"), index=False)
     print(table.shape, table[["in_pool", "business_list", "stockout_if_treated"]].sum().to_dict())
     checks = check_scenario(table, *weekly_panel())
     print("C0–C3 выполнены:", checks)

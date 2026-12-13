@@ -715,6 +715,12 @@ ALLOWED_RX = [
     # ENV-47c (концы ползунка в сетке кадров): отчёт кодера; figures/runner.py, figures/<slug>/**,
     # figures/interact.json и tests/test_ENV47.py покрыты строками выше.
     r"^reports/coder-ENV-47c\.md$",
+    # ENV-36 (истина пилота П3 вынесена из данных ученика в data/truth_pilot.csv, который не попадает
+    # в раздачу): тест и отчёт кодера; ноутбук семинара П3 — строкой nb_allowed ниже, figures/p3 —
+    # строкой `^figures/` выше, tests/test_ENV01.py (этот список) — строкой в начале списка.
+    r"^tests/test_ENV36\.py$",
+    r"^reports/coder-ENV-36\.md$",
+    r"^1\. Дизайн и анализ экспериментов/П3[^/]*/data/(?:pilot_stores\.csv|truth_pilot\.csv|generate_pilots\.py)$",
 ]
 
 
