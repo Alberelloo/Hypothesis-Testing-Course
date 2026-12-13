@@ -51,42 +51,42 @@ L 210.719719 22.318125
     </g>
     <g id="xtick_2">
      <g id="line2d_2">
-      <path d="M 325.588021 260.710125 
-L 325.588021 22.318125 
+      <path d="M 318.658446 260.710125 
+L 318.658446 22.318125 
 " clip-path="url(#pc7ef5f38c9)" style="fill: none; stroke: #2b313a; stroke-opacity: 0.3; stroke-linecap: round"/>
      </g>
      <g id="text_2">
-      <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #9aa3af" x="325.588021" y="279.404234" transform="rotate(-0 325.588021 279.404234)">0.1</text>
+      <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #9aa3af" x="318.658446" y="279.404234" transform="rotate(-0 318.658446 279.404234)">0.1</text>
      </g>
     </g>
     <g id="xtick_3">
      <g id="line2d_3">
-      <path d="M 440.456324 260.710125 
-L 440.456324 22.318125 
+      <path d="M 426.597173 260.710125 
+L 426.597173 22.318125 
 " clip-path="url(#pc7ef5f38c9)" style="fill: none; stroke: #2b313a; stroke-opacity: 0.3; stroke-linecap: round"/>
      </g>
      <g id="text_3">
-      <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #9aa3af" x="440.456324" y="279.404234" transform="rotate(-0 440.456324 279.404234)">0.2</text>
+      <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #9aa3af" x="426.597173" y="279.404234" transform="rotate(-0 426.597173 279.404234)">0.2</text>
      </g>
     </g>
     <g id="xtick_4">
      <g id="line2d_4">
-      <path d="M 555.324626 260.710125 
-L 555.324626 22.318125 
+      <path d="M 534.5359 260.710125 
+L 534.5359 22.318125 
 " clip-path="url(#pc7ef5f38c9)" style="fill: none; stroke: #2b313a; stroke-opacity: 0.3; stroke-linecap: round"/>
      </g>
      <g id="text_4">
-      <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #9aa3af" x="555.324626" y="279.404234" transform="rotate(-0 555.324626 279.404234)">0.3</text>
+      <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #9aa3af" x="534.5359" y="279.404234" transform="rotate(-0 534.5359 279.404234)">0.3</text>
      </g>
     </g>
     <g id="xtick_5">
      <g id="line2d_5">
-      <path d="M 670.192929 260.710125 
-L 670.192929 22.318125 
+      <path d="M 642.474627 260.710125 
+L 642.474627 22.318125 
 " clip-path="url(#pc7ef5f38c9)" style="fill: none; stroke: #2b313a; stroke-opacity: 0.3; stroke-linecap: round"/>
      </g>
      <g id="text_5">
-      <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #9aa3af" x="670.192929" y="279.404234" transform="rotate(-0 670.192929 279.404234)">0.4</text>
+      <text style="font-size: 12.1px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #9aa3af" x="642.474627" y="279.404234" transform="rotate(-0 642.474627 279.404234)">0.4</text>
      </g>
     </g>
     <g id="text_6">
@@ -165,40 +165,40 @@ z
    </g>
    <g id="patch_4">
     <path d="M 210.719719 96.444037 
-L 385.897353 96.444037 
-L 385.897353 71.511647 
+L 521.87983 96.444037 
+L 521.87983 71.511647 
 L 210.719719 71.511647 
 z
 " clip-path="url(#pc7ef5f38c9)" style="fill: #4c72b0; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
    <g id="patch_5">
     <path d="M 210.719719 134.801559 
-L 334.706818 134.801559 
-L 334.706818 109.869169 
+L 521.620165 134.801559 
+L 521.620165 109.869169 
 L 210.719719 109.869169 
 z
 " clip-path="url(#pc7ef5f38c9)" style="fill: #55a868; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
    <g id="patch_6">
     <path d="M 210.719719 173.159081 
-L 334.706818 173.159081 
-L 334.706818 148.226691 
+L 521.620165 173.159081 
+L 521.620165 148.226691 
 L 210.719719 148.226691 
 z
 " clip-path="url(#pc7ef5f38c9)" style="fill: #55a868; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
    <g id="patch_7">
     <path d="M 210.719719 211.516603 
-L 318.282735 211.516603 
-L 318.282735 186.584213 
+L 507.556879 211.516603 
+L 507.556879 186.584213 
 L 210.719719 186.584213 
 z
 " clip-path="url(#pc7ef5f38c9)" style="fill: #dd8452; stroke: #ffffff; stroke-linejoin: miter"/>
    </g>
    <g id="patch_8">
     <path d="M 210.719719 249.874125 
-L 318.357191 249.874125 
-L 318.357191 224.941736 
+L 507.597649 249.874125 
+L 507.597649 224.941736 
 L 210.719719 224.941736 
 z
 " clip-path="url(#pc7ef5f38c9)" style="fill: #dd8452; stroke: #ffffff; stroke-linejoin: miter"/>
@@ -224,25 +224,25 @@ L 740.819719 22.318125
 " style="fill: none; stroke: #9aa3af; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_13">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="569.863134" y="48.464851" transform="rotate(-0 569.863134 48.464851)">ошибка I рода 5.4%</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="569.516655" y="48.464851" transform="rotate(-0 569.516655 48.464851)">ошибка I рода 7.2%</text>
    </g>
    <g id="text_14">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="391.640768" y="86.822373" transform="rotate(-0 391.640768 86.822373)">ошибка I рода 5.4%</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="527.276766" y="86.822373" transform="rotate(-0 527.276766 86.822373)">ошибка I рода 5.6%</text>
    </g>
    <g id="text_15">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="340.450234" y="125.179895" transform="rotate(-0 340.450234 125.179895)">ошибка I рода 5.2%</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="527.017101" y="125.179895" transform="rotate(-0 527.017101 125.179895)">ошибка I рода 4.4%</text>
    </g>
    <g id="text_16">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="340.450234" y="163.537417" transform="rotate(-0 340.450234 163.537417)">ошибка I рода 0.0%</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="527.017101" y="163.537417" transform="rotate(-0 527.017101 163.537417)">ошибка I рода 2.6%</text>
    </g>
    <g id="text_17">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="324.02615" y="201.894939" transform="rotate(-0 324.02615 201.894939)">ошибка I рода 0.0%</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="512.953815" y="201.894939" transform="rotate(-0 512.953815 201.894939)">ошибка I рода 3.2%</text>
    </g>
    <g id="text_18">
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="324.100606" y="240.252462" transform="rotate(-0 324.100606 240.252462)">ошибка I рода 4.6%</text>
+    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: start; fill: #e8eaed" x="512.994586" y="240.252462" transform="rotate(-0 512.994586 240.252462)">ошибка I рода 4.6%</text>
    </g>
    <g id="text_19">
-    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="475.769719" y="16.318125" transform="rotate(-0 475.769719 16.318125)">Корреляция метрики до теста с исходом r = 0.95</text>
+    <text style="font-size: 12px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="475.769719" y="16.318125" transform="rotate(-0 475.769719 16.318125)">Корреляция метрики до теста с исходом r = 0.4</text>
    </g>
   </g>
  </g>
