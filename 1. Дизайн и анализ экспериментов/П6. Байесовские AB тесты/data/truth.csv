@@ -1,8 +1,9 @@
-parameter,value
-theta_A,0.04
-theta_B,0.046
-theta2_A,0.045
-theta2_B,0.045
-V2_A,1500.0
-V2_B,1155.0
-V_rub,1500.0
+scope,key,value,kind,unit
+global,theta_A,0.04,param,доля
+global,theta_B,0.046,param,доля
+global,theta2_A,0.045,param,доля
+global,theta2_B,0.045,param,доля
+global,V2_A,1500.0,param,₽
+global,V2_B,1155.0,param,₽
+global,V_rub,1500.0,param,₽
+global,start_date,2026-11-02,param,date

@@ -361,8 +361,13 @@ def _column_sum(path, column):
 
 
 def test_env37_converter_p5_new_schema_and_numbers(tmp_path):
-    """ENV-158: П5 → новая схема (роли, длинный ключ), числа не изменились, валидатор зелёный."""
+    """ENV-158: П5 → новая схема (роли, длинный ключ), числа не изменились, валидатор зелёный.
+
+    ENV-37b перевёл П5 на схему, поэтому «старый» каталог здесь — уже каталог схемы:
+    конвертер обязан отработать как no-op по числам, а источник остаться байт-в-байт.
+    """
     old = _copy_data(tmp_path, 'П5', 'old')
+    before = _tree(old)
     new = _copy_data(tmp_path, 'П5', 'new')
     res = conv.apply_dir(new, 'П5')
     assert res['problems'] == [], res['problems']
@@ -387,7 +392,7 @@ def test_env37_converter_p5_new_schema_and_numbers(tmp_path):
                                        {'assignments.csv': 'assign_cluster', 'orders.csv': 'obs_cluster'},
                                        4, truth_file='truth.csv')
     assert schema.validate_practice_data(new, manifest) == []
-    assert (old / 'truth.csv').read_text(encoding='utf-8').startswith('key,value')
+    assert _tree(old) == before              # источник конвертера не переписан (ENV-37b: П5 уже по схеме)
 
 
 def test_env37_converter_p2_rename_and_numbers(tmp_path):

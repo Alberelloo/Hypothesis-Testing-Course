@@ -731,6 +731,13 @@ ALLOWED_RX = [
     r"^specs/ENV-37\.md$",
     r"^tests/test_ENV37\.py$",
     r"^reports/coder-ENV-37a\.md$",
+    # ENV-37b (П5/П6 по единой схеме): тест задачи и отчёт кодера; data/** практик — строка
+    # `П[0-9]/data/*.(csv|json)` выше, генераторы практик (`data/generate_data.py`, они пишут
+    # схему и манифест) — новая строка `*.py` ниже, ноутбук П6 — строкой `П[1-7]/practice.ipynb`
+    # выше, figures/p6/**, env/practice.py (манифест не едет в раздачу) — строками ^figures/ и ^env/.
+    r"^tests/test_ENV37b\.py$",
+    r"^reports/coder-ENV-37b\.md$",
+    r"^1\. Дизайн и анализ экспериментов/П[0-9][^/]*/data/[^/]*\.py$",
 ]
 
 

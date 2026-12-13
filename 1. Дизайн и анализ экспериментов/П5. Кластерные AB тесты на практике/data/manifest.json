@@ -1,0 +1,40 @@
+{
+ "practice": "П5",
+ "schema": "practice-data/1",
+ "data_seed": 4,
+ "timezone": "UTC",
+ "grain": {
+  "assignments.csv": "assign_cluster",
+  "orders.csv": "obs_cluster",
+  "truth.csv": "truth"
+ },
+ "tables": [
+  {
+   "name": "assignments.csv",
+   "rows": 40,
+   "sha256": "c873bc96bcddac1a4b65b1abb9922b84da819f882b368bba810849cb01c0a0ac",
+   "columns": [
+    "store_id",
+    "group"
+   ]
+  },
+  {
+   "name": "orders.csv",
+   "rows": 19016,
+   "sha256": "9b77d4f734e7d1ce8f5fbad736a66a2aeba9dee2b45774a85d47d047b9603ba4",
+   "columns": [
+    "order_id",
+    "store_id",
+    "delivery_min"
+   ]
+  }
+ ],
+ "truth": {
+  "file": "truth.csv",
+  "rows": 20,
+  "sha256": "091467f29ac3e55b1be8dc51d7499cca52da761ce15c46ac59c24d7e795e4093"
+ },
+ "metric": {
+  "orders.csv": "delivery_min"
+ }
+}

@@ -22,12 +22,15 @@ a + b = 3000 — «сильный» приор с чужой страницы).
 в A и B разная, поэтому средняя сумма оплаты V2_A = 990 + 1500 · P_EXP_A и V2_B = 990 + 1500 · P_EXP_B
 различаются (перевод потерь через общее V на этом наборе недопустим).
 
-Файлы слушателя:
-    users.csv       user_id, variant (A|B), day (1..14), converted (0|1)
+Файлы слушателя (схема practice-data/1, specs/ENV-37 §A–C):
+    users.csv       user_id, group (A|B), date (YYYY-MM-DD, день теста), converted (0|1)
     plan.csv        parameter, value, unit, fixed_on
-    second_run.csv  user_id, variant (A|B), converted (0|1), amount_rub (0 при converted = 0)
+    second_run.csv  user_id, group (A|B), converted (0|1), revenue_rub (0 при converted = 0), date
 Ключ (известная истина генератора):
-    truth.csv       parameter, value — theta_A, theta_B, theta2_A, theta2_B, V2_A, V2_B, V_rub
+    truth.csv       scope, key, value, kind, unit — theta_A, theta_B, theta2_A, theta2_B, V2_A, V2_B,
+                    V_rub, start_date (день 1 теста, понедельник)
+Манифест данных:
+    manifest.json   practice-data/1 (specs/ENV-37 §E): seed, grain, строки и sha256 таблиц
 
 Условия сценария (check_scenario). Ранний срез — дни ≤ EARLY_DAYS, итоговый — все дни; L₽(B) = L(B) · V_RUB · N_H;
 P(B > A) и L(B) считаются точно (quad):
@@ -43,12 +46,21 @@ P(B > A) и L(B) считаются точно (quad):
 """
 
 import argparse
+import datetime
+import io
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from scipy import integrate, stats
 from scipy.special import betaln
+
+_ROOT = Path(__file__).resolve().parents[3]
+if str(_ROOT / "env") not in sys.path:
+    sys.path.insert(0, str(_ROOT / "env"))
+import schema  # noqa: E402  (env/schema.py: манифест practice-data/1, specs/ENV-37 §E)
+import schema_convert  # noqa: E402  (единый словарь kind/unit ключа истины)
 
 SEED = 3                      # первое зерно с 1, на котором выполняются C1–C6 (проверены зёрна 1…3)
 THETA_A = 0.040               # истинная конверсия A
@@ -74,6 +86,33 @@ V2_A = TARIFFS[0] + (TARIFFS[1] - TARIFFS[0]) * P_EXP_A
 V2_B = TARIFFS[0] + (TARIFFS[1] - TARIFFS[0]) * P_EXP_B
 
 
+def day_to_date(day):
+    """§B: `date = start_date + (day − 1)`; `day` — производное число, в данных не хранится."""
+    return (datetime.date.fromisoformat(START_DATE) + datetime.timedelta(days=int(day) - 1)).isoformat()
+
+
+def last_date(max_day):
+    """Дата последнего дня среза «первые max_day дней»."""
+    return day_to_date(max_day)
+
+
+def write_csv(frame, path):
+    """CSV схемы §E: UTF-8 без BOM, `\\n`, без индекса (pandas на Windows иначе пишет CRLF)."""
+    buf = io.StringIO()
+    frame.to_csv(buf, index=False, lineterminator="\n")
+    Path(path).write_text(buf.getvalue(), encoding="utf-8", newline="")
+
+
+def truth_table():
+    """truth.csv в длинном формате §D: scope,key,value,kind,unit; kind/unit — словарь конвертера (§F)."""
+    keys = [("theta_A", THETA_A), ("theta_B", THETA_B), ("theta2_A", THETA2), ("theta2_B", THETA2),
+            ("V2_A", V2_A), ("V2_B", V2_B), ("V_rub", float(V_RUB))]
+    meta = schema_convert.TRUTH_META["П6"]
+    rows = [("global", key, repr(float(value)), *meta[key]) for key, value in keys]
+    rows.append(("global", "start_date", START_DATE, "param", "date"))
+    return pd.DataFrame(rows, columns=list(schema_convert.TRUTH_COLUMNS))
+
+
 def generate(seed=SEED):
     """Возвращает (users, plan, second_run, truth) как DataFrame. Детерминирован по seed."""
     rng = np.random.default_rng(seed)
@@ -81,24 +120,26 @@ def generate(seed=SEED):
 
     # основной набор
     parts = []
-    for variant, theta in [("A", THETA_A), ("B", THETA_B)]:
+    for group, theta in [("A", THETA_A), ("B", THETA_B)]:
+        days = rng.integers(1, DAYS + 1, size=n_var)
         parts.append(pd.DataFrame({
-            "variant": variant,
-            "day": rng.integers(1, DAYS + 1, size=n_var),
+            "group": group,
+            "date": [day_to_date(d) for d in days],
             "converted": (rng.random(n_var) < theta).astype(int),
         }))
     users = pd.concat(parts, ignore_index=True)
     users.insert(0, "user_id", rng.choice(np.arange(100_000, 1_000_000), size=len(users), replace=False))
-    users = users.sort_values(["day", "user_id"], kind="mergesort").reset_index(drop=True)
+    users = users.sort_values(["date", "user_id"], kind="mergesort").reset_index(drop=True)
 
-    # второй запуск
+    # второй запуск: у него нет дней — снимок внутри окна теста, все строки датированы днём старта
     parts = []
-    for variant, p_exp in [("A", P_EXP_A), ("B", P_EXP_B)]:
+    for group, p_exp in [("A", P_EXP_A), ("B", P_EXP_B)]:
         conv = (rng.random(N2) < THETA2).astype(int)
         amount = np.where(rng.random(N2) < p_exp, TARIFFS[1], TARIFFS[0]) * conv
-        parts.append(pd.DataFrame({"variant": variant, "converted": conv, "amount_rub": amount}))
+        parts.append(pd.DataFrame({"group": group, "converted": conv, "revenue_rub": amount.astype(float)}))
     second_run = pd.concat(parts, ignore_index=True)
     second_run.insert(0, "user_id", rng.choice(np.arange(1_000_000, 2_000_000), size=len(second_run), replace=False))
+    second_run["date"] = START_DATE
     second_run = second_run.sort_values("user_id", kind="mergesort").reset_index(drop=True)
 
     plan_rows = [("eps_rub", EPS_RUB, "₽"), ("V_rub", V_RUB, "₽ за конверсию"), ("N_h", N_H, "пользователей")]
@@ -108,17 +149,14 @@ def generate(seed=SEED):
     plan = pd.DataFrame(plan_rows, columns=["parameter", "value", "unit"])
     plan["fixed_on"] = FIXED_ON
 
-    truth = pd.DataFrame({
-        "parameter": ["theta_A", "theta_B", "theta2_A", "theta2_B", "V2_A", "V2_B", "V_rub"],
-        "value": [THETA_A, THETA_B, THETA2, THETA2, V2_A, V2_B, float(V_RUB)],
-    })
+    truth = truth_table()
     return users, plan, second_run, truth
 
 
 # ---------------------------------------------------------------- расчёты (те же формулы, что в ноутбуке)
 def counts(users, max_day):
-    """{вариант: (x, n)} по пользователям с day ≤ max_day."""
-    s = users[users["day"] <= max_day].groupby("variant")["converted"].agg(["sum", "size"])
+    """{группа: (x, n)} по пользователям первых max_day дней (date ≤ последний день среза)."""
+    s = users[users["date"] <= last_date(max_day)].groupby("group")["converted"].agg(["sum", "size"])
     return {v: (int(s.loc[v, "sum"]), int(s.loc[v, "size"])) for v in ["A", "B"]}
 
 
@@ -196,10 +234,12 @@ def check_scenario(users, plan, second_run, truth):
     assert gap < 0.01, f"C4: {gap=}"
     # C5
     paid = second_run[second_run["converted"] == 1]
-    diff, lo, hi = welch_ci(paid.loc[paid.variant == "A", "amount_rub"], paid.loc[paid.variant == "B", "amount_rub"])
+    diff, lo, hi = welch_ci(paid.loc[paid.group == "A", "revenue_rub"],
+                            paid.loc[paid.group == "B", "revenue_rub"])
     assert not (lo <= 0 <= hi), f"C5: [{lo}, {hi}]"
     # C6
-    tv = truth.set_index("parameter")["value"]
+    tv = truth.set_index("key")["value"]
+    tv = tv[tv.index != "start_date"].astype(float)
     for v, post in [("A", f["post_a"]), ("B", f["post_b"])]:
         a, b = post
         mean, sd = a / (a + b), np.sqrt(a * b / ((a + b) ** 2 * (a + b + 1)))
@@ -211,15 +251,20 @@ def check_scenario(users, plan, second_run, truth):
     return out
 
 
+GRAIN = {"users.csv": "obs", "second_run.csv": "obs", "plan.csv": "plan", "truth.csv": "truth"}
+
+
 def main(out_dir=None):
     out = Path(out_dir) if out_dir else Path(__file__).resolve().parent
     out.mkdir(parents=True, exist_ok=True)
     users, plan, second_run, truth = generate()
     res = check_scenario(users, plan, second_run, truth)
-    users.to_csv(out / "users.csv", index=False)
-    plan.to_csv(out / "plan.csv", index=False)
-    second_run.to_csv(out / "second_run.csv", index=False)
-    truth.to_csv(out / "truth.csv", index=False)
+    write_csv(users, out / "users.csv")
+    write_csv(plan, out / "plan.csv")
+    write_csv(second_run, out / "second_run.csv")
+    write_csv(truth, out / "truth.csv")
+    manifest = schema.manifest_for_dir(out, "П6", GRAIN, SEED, truth_file="truth.csv")
+    schema.save_manifest(manifest, out)
     print(f"users: {len(users)}, second_run: {len(second_run)}")
     print("C1–C6 выполнены:", {k: round(float(v), 6) for k, v in res.items()})
     return res

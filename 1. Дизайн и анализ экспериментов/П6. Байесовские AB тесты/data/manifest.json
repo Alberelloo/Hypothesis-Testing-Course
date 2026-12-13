@@ -1,0 +1,53 @@
+{
+ "practice": "П6",
+ "schema": "practice-data/1",
+ "data_seed": 3,
+ "timezone": "UTC",
+ "grain": {
+  "users.csv": "obs",
+  "second_run.csv": "obs",
+  "plan.csv": "plan",
+  "truth.csv": "truth"
+ },
+ "tables": [
+  {
+   "name": "plan.csv",
+   "rows": 9,
+   "sha256": "35e3669e4068581d5a1597e132470690ed271b01df9ceb13ad219be06b39e915",
+   "columns": [
+    "parameter",
+    "value",
+    "unit",
+    "fixed_on"
+   ]
+  },
+  {
+   "name": "second_run.csv",
+   "rows": 20000,
+   "sha256": "10af938921683b07863501a3c9fbf04e71c3b74c1ad818e0d4a3c2a9d1c0e421",
+   "columns": [
+    "user_id",
+    "group",
+    "converted",
+    "revenue_rub",
+    "date"
+   ]
+  },
+  {
+   "name": "users.csv",
+   "rows": 56000,
+   "sha256": "b2a006919582a08f26eaedc9eb4af42d6a09da372819ef18ef825c3a04261f03",
+   "columns": [
+    "user_id",
+    "group",
+    "date",
+    "converted"
+   ]
+  }
+ ],
+ "truth": {
+  "file": "truth.csv",
+  "rows": 8,
+  "sha256": "16b072954fc029184740b9b8d517dd691f0b6d3b867492e7b96d19c851cdd093"
+ }
+}

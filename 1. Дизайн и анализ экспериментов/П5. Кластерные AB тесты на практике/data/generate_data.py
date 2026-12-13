@@ -16,11 +16,13 @@
 m_j = max(50, round(LogNormal(mu_ln, sigma_ln))), sigma_ln = sqrt(ln(1 + CV^2)),
 mu_ln = ln(M_MEAN) - sigma_ln^2 / 2. Время доставки округляется до 0.1 мин.
 
-Файлы слушателя (полей ключа в них нет):
+Файлы слушателя (схема practice-data/1, specs/ENV-37 §A):
     assignments.csv  store_id, group (A|B)
     orders.csv       order_id, store_id, delivery_min
 Ключ (известная истина и результаты проверок):
-    truth.csv        key, value
+    truth.csv        scope, key, value, kind, unit — длинный формат §D
+Манифест данных:
+    manifest.json    practice-data/1 (specs/ENV-37 §E): seed, grain, строки и sha256 таблиц
 
 Обозначения в truth.csv: m_mean_realized — средний размер даркстора m̄; cv_realized — коэффициент вариации
 размеров std / mean с ddof = 0 (как в лекции 12, где sum(m_j^2) / N = (1 + CV^2) * m̄ точно);
@@ -34,12 +36,20 @@ agg_p — t-тест Стьюдента по средним дарксторов
 """
 
 import argparse
+import io
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import statsmodels.formula.api as smf
 from scipy import stats
+
+_ROOT = Path(__file__).resolve().parents[3]
+if str(_ROOT / "env") not in sys.path:
+    sys.path.insert(0, str(_ROOT / "env"))
+import schema  # noqa: E402  (env/schema.py: манифест practice-data/1, specs/ENV-37 §E)
+import schema_convert  # noqa: E402  (единый словарь kind/unit ключа истины)
 
 SEED = 4                      # первое зерно с 1, на котором выполняются C0–C5 (см. docstring)
 K = 40                        # дарксторов, по 20 в группе
@@ -241,11 +251,22 @@ def check_scenario(assignments, orders, reps=PLACEBO_REPS, seed=SEED):
     return truth, summary
 
 
+def write_csv(frame, path):
+    """CSV схемы §E: UTF-8 без BOM, `\\n`, без индекса (pandas на Windows иначе пишет CRLF)."""
+    buf = io.StringIO()
+    frame.to_csv(buf, index=False, lineterminator="\n")
+    Path(path).write_text(buf.getvalue(), encoding="utf-8", newline="")
+
+
 def write_truth(truth, path):
-    """truth.csv: key,value; числа с полной точностью repr."""
-    rows = [(key, repr(float(truth[key])) if isinstance(truth[key], float) else str(truth[key]))
-            for key in TRUTH_KEYS]
-    pd.DataFrame(rows, columns=["key", "value"]).to_csv(path, index=False)
+    """truth.csv в длинном формате §D: scope,key,value,kind,unit; числа с полной точностью repr."""
+    meta = schema_convert.TRUTH_META["П5"]
+    rows = [("global", key, repr(float(truth[key])) if isinstance(truth[key], float) else str(truth[key]),
+             *meta[key]) for key in TRUTH_KEYS]
+    write_csv(pd.DataFrame(rows, columns=list(schema_convert.TRUTH_COLUMNS)), path)
+
+
+GRAIN = {"assignments.csv": "assign_cluster", "orders.csv": "obs_cluster", "truth.csv": "truth"}
 
 
 if __name__ == "__main__":
@@ -256,9 +277,12 @@ if __name__ == "__main__":
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     assignments, orders = generate(SEED)
-    assignments.to_csv(out / "assignments.csv", index=False)
-    orders.to_csv(out / "orders.csv", index=False)
+    write_csv(assignments, out / "assignments.csv")
+    write_csv(orders, out / "orders.csv")
     truth, summary = check_scenario(assignments, orders, reps=args.reps, seed=SEED)
     write_truth(truth, out / "truth.csv")
+    manifest = schema.manifest_for_dir(out, "П5", GRAIN, SEED, truth_file="truth.csv",
+                                       metric={"orders.csv": "delivery_min"})
+    schema.save_manifest(manifest, out)
     print(f"assignments: {len(assignments)}, orders: {len(orders)}")
     print("C0–C5 выполнены:", {k: round(float(v), 4) for k, v in {**truth, **summary}.items()})

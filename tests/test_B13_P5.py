@@ -424,7 +424,7 @@ def test_inv_2c_csv_columns_unique_and_20_20():
     assert A["group"].value_counts().to_dict() == {"A": 20, "B": 20}
     assert set(O["store_id"]) <= set(A["store_id"])
     assert O["delivery_min"].min() > 0
-    assert list((DATA / "truth.csv").read_text(encoding="utf-8").splitlines()[0].split(",")) == ["key", "value"]
+    assert list((DATA / "truth.csv").read_text(encoding="utf-8").splitlines()[0].split(",")) == ["scope", "key", "value", "kind", "unit"]
 
 
 # ================================================================ INV-3: генератор на многих повторах (slow)

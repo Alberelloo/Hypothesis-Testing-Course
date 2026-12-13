@@ -144,9 +144,10 @@ def _users():
 
 
 def _counts(users, max_day):
-    """Независимый подсчёт: {вариант: (x, n)} по day <= max_day."""
-    u = users[users["day"] <= max_day]
-    return {v: (int(u.loc[u.variant == v, "converted"].sum()), int((u.variant == v).sum())) for v in ["A", "B"]}
+    """Независимый подсчёт: {группа: (x, n)} по первым max_day дням (ENV-37: дата вместо day)."""
+    last = (pd.Timestamp(users["date"].min()) + pd.Timedelta(days=max_day - 1)).strftime("%Y-%m-%d")
+    u = users[users["date"] <= last]
+    return {v: (int(u.loc[u.group == v, "converted"].sum()), int((u.group == v).sum())) for v in ["A", "B"]}
 
 
 def _post(x, n, a, b):
@@ -234,7 +235,7 @@ def test_inv_1_folder_contains_exactly_expected_files():
     names = {p.name for p in P6.iterdir() if p.name != "__pycache__"}
     assert names == {"README.md", "practice.ipynb", "data"}, names
     data = {p.name for p in DATA.iterdir() if p.name != "__pycache__"}
-    assert data == {"generate_data.py", *CSV_NAMES}, data
+    assert data == {"generate_data.py", "manifest.json", *CSV_NAMES}, data
 
 
 def test_inv_1_readme_h1_and_passport_equals_notebook_cell0():
@@ -379,7 +380,8 @@ def test_inv_1_no_pymc_arviz_alpha_beta_parametrization():
 
 def test_inv_1_code_imports_whitelist():
     """INV-1: импорты кода ноутбука и генератора — только numpy, pandas, scipy, matplotlib и стандартная библиотека."""
-    allowed = {"numpy", "pandas", "scipy", "matplotlib", "pathlib", "urllib", "argparse", "math", "io", "json"}
+    allowed = {"numpy", "pandas", "scipy", "matplotlib", "pathlib", "urllib", "argparse", "math", "io", "json",
+               "sys", "datetime", "schema", "schema_convert"}   # ENV-37 §E: манифест через env/schema, дата дня
     sources = [_src(c) for c in _cells() if c["cell_type"] == "code"] + [GEN.read_text(encoding="utf-8")]
     for s in sources:
         for m in re.finditer(r"^\s*(?:from|import)\s+([\w.]+)", s, re.M):
@@ -517,9 +519,9 @@ def test_inv_3_check_scenario_passes_and_scenario_constants(gen_mod, gen_run):
 
 def test_inv_3_truth_has_seven_parameters_and_matches_constants(gen_mod):
     """INV-3: truth.csv полон (theta_A, theta_B, theta2_A, theta2_B, V2_A, V2_B, V_rub); theta_A/theta_B = константы."""
-    truth = pd.read_csv(DATA / "truth.csv").set_index("parameter")["value"]
-    assert list(truth.index) == ["theta_A", "theta_B", "theta2_A", "theta2_B", "V2_A", "V2_B", "V_rub"]
-    assert truth["theta_A"] == gen_mod.THETA_A and truth["theta_B"] == gen_mod.THETA_B
+    truth = pd.read_csv(DATA / "truth.csv").set_index("key")["value"]
+    assert list(truth.index) == ["theta_A", "theta_B", "theta2_A", "theta2_B", "V2_A", "V2_B", "V_rub", "start_date"]
+    assert float(truth["theta_A"]) == gen_mod.THETA_A and float(truth["theta_B"]) == gen_mod.THETA_B
     assert truth["V2_A"] != truth["V2_B"], "в ключе V второго запуска различаются (P6-T4)"
 
 
@@ -536,12 +538,14 @@ def test_inv_3_plan_fixed_before_day_one():
 def test_inv_3_csv_structure_and_repro_bytes(tmp_path):
     """INV-3: csv — заявленные столбцы; повторный main() во временную папку даёт побайтно те же csv."""
     users, plan, second, truth = _users(), _plan(), pd.read_csv(DATA / "second_run.csv"), pd.read_csv(DATA / "truth.csv")
-    assert list(users.columns) == ["user_id", "variant", "day", "converted"]
+    assert list(users.columns) == ["user_id", "group", "date", "converted"]
     assert list(plan.columns) == ["parameter", "value", "unit", "fixed_on"]
-    assert list(second.columns) == ["user_id", "variant", "converted", "amount_rub"]
-    assert list(truth.columns) == ["parameter", "value"]
-    assert set(users["variant"]) == {"A", "B"} and users["day"].between(1, 14).all()
-    assert (second.loc[second["converted"] == 0, "amount_rub"] == 0).all()
+    assert list(second.columns) == ["user_id", "group", "converted", "revenue_rub", "date"]
+    assert list(truth.columns) == ["scope", "key", "value", "kind", "unit"]
+    assert set(users["group"]) == {"A", "B"}
+    dates = pd.to_datetime(users["date"])
+    assert dates.min() == pd.Timestamp(_gen().START_DATE) and (dates.max() - dates.min()).days == 13
+    assert (second.loc[second["converted"] == 0, "revenue_rub"] == 0).all()
     gen = _gen()
     gen.main(tmp_path)
     for name in CSV_NAMES:
@@ -720,10 +724,10 @@ def test_inv_4_c4_c5_c6_recomputed():
     assert abs(pf - (1 - p_one)) < 0.01                                   # C4
     sr = pd.read_csv(DATA / "second_run.csv")
     paid = sr[sr["converted"] == 1]
-    d, lo, hi = _welch(paid.loc[paid.variant == "A", "amount_rub"].to_numpy(float),
-                       paid.loc[paid.variant == "B", "amount_rub"].to_numpy(float))
+    d, lo, hi = _welch(paid.loc[paid.group == "A", "revenue_rub"].to_numpy(float),
+                       paid.loc[paid.group == "B", "revenue_rub"].to_numpy(float))
     assert not (lo <= 0 <= hi), (lo, hi)                                   # C5
-    tv = pd.read_csv(DATA / "truth.csv").set_index("parameter")["value"]
+    tv = pd.read_csv(DATA / "truth.csv").set_index("key")["value"].drop("start_date").astype(float)
     for v in ["A", "B"]:
         a, b = _post(*final[v], 1, 1)
         mean, sd = a / (a + b), math.sqrt(a * b / ((a + b) ** 2 * (a + b + 1)))
@@ -737,8 +741,8 @@ def test_inv_4_welch_interval_against_outputs_and_truth_direction():
     cells_extra = _code_in(cells, [n for n in _sections(cells) if n.startswith("Дополнительные")])
     sr = pd.read_csv(DATA / "second_run.csv")
     paid = sr[sr["converted"] == 1]
-    d, lo, hi = _welch(paid.loc[paid.variant == "A", "amount_rub"].to_numpy(float),
-                       paid.loc[paid.variant == "B", "amount_rub"].to_numpy(float))
+    d, lo, hi = _welch(paid.loc[paid.group == "A", "revenue_rub"].to_numpy(float),
+                       paid.loc[paid.group == "B", "revenue_rub"].to_numpy(float))
     assert any(_has(cell, f"{d:.1f}") for cell in cells_extra), d
     assert any(_has(cell, f"{lo:.1f}") for cell in cells_extra), lo
     assert any(_has(cell, f"{hi:.1f}") for cell in cells_extra), hi

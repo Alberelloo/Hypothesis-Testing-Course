@@ -395,13 +395,19 @@ def read_manifest(data_dir):
 
 
 def _manifest_excludes(manifest):
-    """Файлы `data/`, которые не копируются в раздачу по манифесту: общий генератор `dgp.path`."""
+    """Файлы `data/`, которые не копируются в раздачу по манифесту (§E).
+
+    Общий генератор `dgp.path` (когда появится, ENV-34b) и сам `manifest.json`: в нём сид данных
+    и sha256 таблиц, то есть ключ воспроизведения сценария. `truth*` и `generate*.py` режет
+    `_copy_handout_data_src` по имени — манифест для этого правила не нужен.
+    """
+    excludes = [MANIFEST_NAME]
     if not manifest:
-        return []
+        return excludes
     dgp = manifest.get('dgp')
     if isinstance(dgp, dict) and isinstance(dgp.get('path'), str) and dgp['path']:
-        return [dgp['path']]
-    return []
+        excludes.append(dgp['path'])
+    return excludes
 
 
 def copy_handout_data(lesson, dest):
