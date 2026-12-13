@@ -54,3 +54,12 @@ pytest-of-Ivano/
 # Выход сборки практик (ENV-34b): генерируется, не коммитится
 /practice-kit/out/
 /practice-kit/**/__pycache__/
+
+# Пип и pytest, писавшие в каталог репозитория (ENV-49): временные каталоги, не артефакты курса
+/pip-*/
+/pytest-cache-files-*/
+/pytest-of-*/
+/tmp*/
+/chrome_*/
+/.pip-probe/
+/figures_ab/
