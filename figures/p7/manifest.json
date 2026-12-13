@@ -3,7 +3,7 @@
  "lesson": "П7. Финальный кейс",
  "notebook_sha256": "a35d9273188144b8fc4a3cd99ff65d6057d2aabde29164fab02c3f4f7c8b70bb",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "66ba0c8fc63038f6cfac86da242ca5c7fcea3460cb018dd59ff21f9c525d2cf4",
+ "tool_sha256": "8d9e14a7f0a0d1f7b16818c8fc4d8046bb11b765131f5ac72dcf2323af8f27b2",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
@@ -15,5 +15,5 @@
   }
  ],
  "interact": [],
- "cache_key": "398a09b4013b9df2a00f498c400322d88702aaf8d94ab5ea434782d38e42a3bb"
+ "cache_key": "589e02888a5685982901b0278b4c1436a151f24608a4a899d78d32bacc41b6aa"
 }
