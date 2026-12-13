@@ -3,9 +3,9 @@
  "lesson": "П5. Кластерные AB тесты на практике",
  "notebook_sha256": "76609ecc844af76926723c797e6a7425058515069b114967a05374c11bbd300c",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "8d9e14a7f0a0d1f7b16818c8fc4d8046bb11b765131f5ac72dcf2323af8f27b2",
+ "tool_sha256": "534c61491adf86fe064fec10d2b761bd05fcd2b34b12f56f0680fd32267bdede",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [],
  "interact": [],
- "cache_key": "3b25a4f46d4f361c3082a0f8a980587aec2ffcffe2f88032d1f8beebcfbabbde"
+ "cache_key": "6fcb64ec718f57b12f10038c03b19be7c18d460239898c185454b5c449a900e8"
 }
