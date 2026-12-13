@@ -1,0 +1,12 @@
+scope,key,value,kind,unit
+global,seed,4,seed,—
+global,start_date,2026-10-05,param,date
+global,rev_lift,0.05,param,доля
+global,conv_lift,0.03,param,доля
+global,ticket_diff_pp,0.15,param,п.п.
+global,base_ticket,0.04,param,доля
+global,n_bots,250,count,пользователь
+global,n_both_groups,90,count,пользователь
+global,n_duplicates,1500,count,—
+global,n_out_of_window,600,count,—
+global,broken_from_day,8,count,—

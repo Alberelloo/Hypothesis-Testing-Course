@@ -1,4 +1,4 @@
-user_id,group,assign_date,platform,app_version,user_agent
+user_id,group,date,platform,app_version,user_agent
 8493752,A,2026-10-13,android,5.1,ShopApp/5.1 (Linux; Android 14)
 9951406,A,2026-10-08,ios,5.1,ShopApp/5.1 (iPhone; iOS 17.6)
 5922685,A,2026-10-15,ios,5.2,ShopApp/5.2 (iPhone; iOS 17.6)

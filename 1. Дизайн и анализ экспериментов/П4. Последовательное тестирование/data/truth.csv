@@ -1,0 +1,13 @@
+scope,key,value,kind,unit
+global,seed,2027,seed,—
+global,start_date,2026-09-07,param,date
+global,conv_weekday,0.05,param,доля
+global,conv_weekend,0.056,param,доля
+global,effect_early,0.01,param,доля
+global,effect_late,0.002,param,доля
+global,effect_decay_days,4.0,param,—
+global,check_median,12000,param,₽
+global,check_sigma,1.2,param,—
+global,check_ratio_b,0.95,param,—
+global,cancel_a,0.18,param,доля
+global,cancel_b,0.195,param,доля

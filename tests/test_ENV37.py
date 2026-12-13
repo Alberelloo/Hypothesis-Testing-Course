@@ -459,17 +459,25 @@ def test_env37_converter_p5_new_schema_and_numbers(tmp_path):
 
 
 def test_env37_converter_p2_rename_and_numbers(tmp_path):
-    """§F: `revenue`→`revenue_rub` в П2; значения и статистики те же, запрещённого имени нет."""
+    """§F: `revenue`→`revenue_rub` в П2; значения и статистики те же, запрещённого имени нет.
+
+    ENV-37c перевёл П2 на схему, поэтому «старый» каталог здесь — уже каталог схемы:
+    конвертер обязан отработать как no-op по числам, а источник остаться байт-в-байт.
+    """
     old = _copy_data(tmp_path, 'П2', 'old')
     new = _copy_data(tmp_path, 'П2', 'new')
+    for d in (old, new):                     # ключ и манифест — вне маппинга 37a (ENV-37c §0 отчёта)
+        (d / 'truth.csv').unlink(missing_ok=True)
+        (d / 'manifest.json').unlink(missing_ok=True)
+    before = _tree(old)
     res = conv.apply_dir(new, 'П2')
     assert res['problems'] == [], res['problems']
     header, _ = _read(new / 'checkout_ab.csv')
     assert header == ['user_id', 'date', 'group', 'converted', 'revenue_rub',
                       'checkout_time_sec', 'payment_error']
     assert 'revenue' not in header
-    assert _column_sum(old / 'checkout_ab.csv', 'revenue') == _column_sum(new / 'checkout_ab.csv', 'revenue_rub')
-    assert _read(old / 'checkout_ab.csv')[0][4] == 'revenue'      # старый файл не переписан
+    assert _column_sum(old / 'checkout_ab.csv', 'revenue_rub') == _column_sum(new / 'checkout_ab.csv', 'revenue_rub')
+    assert _tree(old) == before              # источник не переписан (ENV-37c: П2 уже по схеме)
     assert conv.diff_dirs(old, new, 'П2')['problems'] == []
 
 

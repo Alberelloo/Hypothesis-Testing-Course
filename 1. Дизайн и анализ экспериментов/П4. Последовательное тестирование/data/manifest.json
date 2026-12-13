@@ -1,0 +1,30 @@
+{
+ "practice": "П4",
+ "schema": "practice-data/1",
+ "data_seed": 2027,
+ "timezone": "UTC",
+ "grain": {
+  "hotdeals_ab.csv": "obs",
+  "truth.csv": "truth"
+ },
+ "tables": [
+  {
+   "name": "hotdeals_ab.csv",
+   "rows": 167861,
+   "sha256": "721715b59d2e70a6c72e4ccf72ea5a26da1d8be3b0447d72ce7e432836709d47",
+   "columns": [
+    "user_id",
+    "date",
+    "group",
+    "converted",
+    "revenue_rub",
+    "cancelled"
+   ]
+  }
+ ],
+ "truth": {
+  "file": "truth.csv",
+  "rows": 12,
+  "sha256": "ed9aa68a6c05cbf39c651f6c255f2eb14b49f0bb3f73e09c8b10ba1d5945a8d4"
+ }
+}

@@ -1,7 +1,7 @@
 {
  "slug": "p7",
  "lesson": "П7. Финальный кейс",
- "notebook_sha256": "a35d9273188144b8fc4a3cd99ff65d6057d2aabde29164fab02c3f4f7c8b70bb",
+ "notebook_sha256": "ec5d34ffd567e5e3558e5a5a6a97263dbc4e7a9098d2c9e75b25270549f1d18d",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "534c61491adf86fe064fec10d2b761bd05fcd2b34b12f56f0680fd32267bdede",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -15,5 +15,5 @@
   }
  ],
  "interact": [],
- "cache_key": "0067222109f2f0150c3122a23b41a532e320b62c2c6e6d35117da63e1426052e"
+ "cache_key": "f370fe2c5f23938e8d9da599a6d175bbacb872642b4fc23e44d1ca98f2251cca"
 }

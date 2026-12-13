@@ -1,0 +1,31 @@
+{
+ "practice": "П2",
+ "schema": "practice-data/1",
+ "data_seed": 2035,
+ "timezone": "UTC",
+ "grain": {
+  "checkout_ab.csv": "obs",
+  "truth.csv": "truth"
+ },
+ "tables": [
+  {
+   "name": "checkout_ab.csv",
+   "rows": 105330,
+   "sha256": "0647e17a40480523e4487c7ee9eae1790ea859c2b4899aaa81797dab7589b875",
+   "columns": [
+    "user_id",
+    "date",
+    "group",
+    "converted",
+    "revenue_rub",
+    "checkout_time_sec",
+    "payment_error"
+   ]
+  }
+ ],
+ "truth": {
+  "file": "truth.csv",
+  "rows": 14,
+  "sha256": "38b9dab79a00419e1fcbe7ee648f5627814a7ccde9e9c451a6f315e5b0fd6438"
+ }
+}

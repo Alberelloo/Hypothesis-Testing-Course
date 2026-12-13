@@ -9,28 +9,39 @@
 единица рандомизации — пользователь, назначение — при первом заходе в тест.
 
 Файлы:
-    assignments.csv  user_id, group (A|B), assign_date, platform (ios|android|web),
+    assignments.csv  user_id, group (A|B), date (YYYY-MM-DD), platform (ios|android|web),
                      app_version, user_agent
-    events.csv       user_id, ts (ISO), event (exposure|purchase|support_ticket),
-                     amount (₽, только у purchase)
-    pre_period.csv   user_id, revenue_pre_1 (дни −28…−15 до старта),
-                     revenue_pre_2 (дни −14…−1 до старта), ₽
+    events.csv       user_id, ts (YYYY-MM-DDTHH:MM:SSZ, UTC), event (exposure|purchase|support_ticket),
+                     amount_rub (₽, только у purchase; пусто ⇔ не purchase)
+    pre_period.csv   user_id, pre_revenue_rub_1 (дни −28…−15 до старта),
+                     pre_revenue_rub_2 (дни −14…−1 до старта), ₽
 
 Грязь ровно четырёх типов: точные дубли строк events; боты (user_agent содержит «bot»);
 пользователи в обеих группах; события вне окна теста.
 Поломка: в группе B у android 5.2 с дня 8 теряются события exposure.
 
 Истинные эффекты — константы TRUE_* ниже; не подсматривайте в них до конца семинара.
+Схема данных — practice-data/1 (specs/ENV-37 §A–C): истина сценария вынесена в truth.csv
+(длинный ключ §D), формат таблиц объявлен в manifest.json (§E). Время — UTC: `date` —
+день, `ts` — момент с суффиксом Z (§B).
 
 Запуск: python generate_data.py [--out DIR]   (по умолчанию — папка скрипта)
 """
 
 import argparse
+import io
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from scipy import stats
+
+_ROOT = Path(__file__).resolve().parents[3]
+if str(_ROOT / "env") not in sys.path:
+    sys.path.insert(0, str(_ROOT / "env"))
+import schema  # noqa: E402
+import schema_convert  # noqa: E402  (единый словарь длинного ключа)  (env/schema.py: манифест practice-data/1, specs/ENV-37 §E)
 
 SEED = 4
 START_DATE = pd.Timestamp("2026-10-05")   # понедельник, день 1 теста
@@ -53,12 +64,53 @@ N_OUT_OF_WINDOW = 600
 # параметры плана (как в разделах 2–3 ноутбука)
 ALPHA, POWER, MDE_REL, DELTA_NI = 0.05, 0.80, 0.05, 0.003
 
+TRUTH_META = {
+    "seed": ("seed", "—"), "start_date": ("param", "date"),
+    "rev_lift": ("param", "доля"), "conv_lift": ("param", "доля"),
+    "ticket_diff_pp": ("param", "п.п."), "base_ticket": ("param", "доля"),
+    "n_bots": ("count", "пользователь"), "n_both_groups": ("count", "пользователь"),
+    "n_duplicates": ("count", "—"), "n_out_of_window": ("count", "—"),
+    "broken_from_day": ("count", "—"),
+}
+
+
+def _num_text(value):
+    "Значение ключа как текст: int — целым, float — repr-точностью (§«Округления нет»)."
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (int, np.integer)):
+        return str(int(value))
+    return repr(float(value))
+
+
+def truth_table():
+    "truth.csv в длинном формате §D: значения — константы TRUE_* без округления."
+    keys = [("seed", SEED), ("start_date", START_DATE.strftime("%Y-%m-%d")),
+            ("rev_lift", TRUE_REV_LIFT), ("conv_lift", TRUE_CONV_LIFT),
+            ("ticket_diff_pp", TRUE_TICKET_DIFF_PP), ("base_ticket", BASE_TICKET),
+            ("n_bots", N_BOTS), ("n_both_groups", N_BOTH_GROUPS),
+            ("n_duplicates", N_DUPLICATES), ("n_out_of_window", N_OUT_OF_WINDOW),
+            ("broken_from_day", BROKEN_FROM_DAY)]
+    rows = [("global", key, _num_text(value), *TRUTH_META[key]) for key, value in keys]
+    return pd.DataFrame(rows, columns=schema_convert.TRUTH_COLUMNS)
+
+
+def write_csv(frame, path):
+    "CSV схемы §E: UTF-8 без BOM, LF, без индекса (pandas на Windows иначе пишет CRLF)."
+    buf = io.StringIO()
+    frame.to_csv(buf, index=False, lineterminator="\n")
+    Path(path).write_text(buf.getvalue(), encoding="utf-8", newline="")
+
+
+GRAIN = {"assignments.csv": "assign", "events.csv": "events",
+         "pre_period.csv": "pre", "truth.csv": "truth"}
+
 
 def _ts(rng, day):
     """ISO-время внутри дня `day` (1 — первый день теста)."""
     sec = rng.integers(0, 86_400, size=len(day))
     t = START_DATE + pd.to_timedelta(np.asarray(day) - 1, unit="D") + pd.to_timedelta(sec, unit="s")
-    return t.strftime("%Y-%m-%dT%H:%M:%S")
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def generate(seed=SEED):
@@ -126,23 +178,23 @@ def generate(seed=SEED):
     t_day = day[ti] + np.floor(rng.random(len(ti)) * left[ti]).astype(int)
 
     events = pd.concat([
-        pd.DataFrame({"user_id": user_id[ei], "ts": _ts(rng, exp_day), "event": "exposure", "amount": np.nan}),
-        pd.DataFrame({"user_id": user_id[bi], "ts": _ts(rng, buy_day), "event": "purchase", "amount": buy_amt}),
-        pd.DataFrame({"user_id": user_id[ti], "ts": _ts(rng, t_day), "event": "support_ticket", "amount": np.nan}),
+        pd.DataFrame({"user_id": user_id[ei], "ts": _ts(rng, exp_day), "event": "exposure", "amount_rub": np.nan}),
+        pd.DataFrame({"user_id": user_id[bi], "ts": _ts(rng, buy_day), "event": "purchase", "amount_rub": buy_amt}),
+        pd.DataFrame({"user_id": user_id[ti], "ts": _ts(rng, t_day), "event": "support_ticket", "amount_rub": np.nan}),
     ], ignore_index=True)
 
     assignments = pd.DataFrame({
         "user_id": user_id, "group": group,
-        "assign_date": (START_DATE + pd.to_timedelta(day - 1, unit="D")).strftime("%Y-%m-%d"),
+        "date": (START_DATE + pd.to_timedelta(day - 1, unit="D")).strftime("%Y-%m-%d"),
         "platform": platform, "app_version": version, "user_agent": ua,
     })
-    pre = pd.DataFrame({"user_id": user_id, "revenue_pre_1": pre1, "revenue_pre_2": pre2})
+    pre = pd.DataFrame({"user_id": user_id, "pre_revenue_rub_1": pre1, "pre_revenue_rub_2": pre2})
 
     # --- грязь 1: боты (признак до воздействия — user_agent)
     b_day = rng.integers(1, N_DAYS + 1, N_BOTS)
     bots = pd.DataFrame({
         "user_id": bot_id, "group": rng.permutation(np.repeat(["A", "B"], N_BOTS // 2)),
-        "assign_date": (START_DATE + pd.to_timedelta(b_day - 1, unit="D")).strftime("%Y-%m-%d"),
+        "date": (START_DATE + pd.to_timedelta(b_day - 1, unit="D")).strftime("%Y-%m-%d"),
         "platform": "web", "app_version": "web",
         "user_agent": rng.choice(["Mozilla/5.0 (compatible; Googlebot/2.1)", "Mozilla/5.0 (compatible; YandexBot/3.0)",
                                   "Mozilla/5.0 (compatible; AhrefsBot/7.0)"], N_BOTS),
@@ -150,10 +202,10 @@ def generate(seed=SEED):
     k_bot = rng.integers(10, 40, N_BOTS)
     bj = np.repeat(np.arange(N_BOTS), k_bot)
     bot_day = np.minimum(b_day[bj] + rng.integers(0, 3, len(bj)), N_DAYS)
-    bot_events = pd.DataFrame({"user_id": bot_id[bj], "ts": _ts(rng, bot_day), "event": "exposure", "amount": np.nan})
+    bot_events = pd.DataFrame({"user_id": bot_id[bj], "ts": _ts(rng, bot_day), "event": "exposure", "amount_rub": np.nan})
     assignments = pd.concat([assignments, bots], ignore_index=True)
     events = pd.concat([events, bot_events], ignore_index=True)
-    pre = pd.concat([pre, pd.DataFrame({"user_id": bot_id, "revenue_pre_1": 0.0, "revenue_pre_2": 0.0})],
+    pre = pd.concat([pre, pd.DataFrame({"user_id": bot_id, "pre_revenue_rub_1": 0.0, "pre_revenue_rub_2": 0.0})],
                     ignore_index=True)
 
     # --- грязь 2: пользователи в обеих группах (вторая строка назначения с другой группой)
@@ -168,7 +220,7 @@ def generate(seed=SEED):
     o_ev = rng.choice(["exposure", "purchase"], N_OUT_OF_WINDOW, p=[0.6, 0.4])
     o_amt = np.where(o_ev == "purchase", np.round(rng.lognormal(amount_mu, amount_sigma, N_OUT_OF_WINDOW), 2), np.nan)
     events = pd.concat([events, pd.DataFrame({"user_id": user_id[oi], "ts": _ts(rng, o_day),
-                                              "event": o_ev, "amount": o_amt})], ignore_index=True)
+                                              "event": o_ev, "amount_rub": o_amt})], ignore_index=True)
 
     # --- грязь 4: точные дубли строк events
     events = pd.concat([events, events.sample(N_DUPLICATES, random_state=seed + 1)], ignore_index=True)
@@ -185,7 +237,7 @@ def _clean(assignments, events):
     n_groups = a.groupby("user_id")["group"].nunique()
     a = a[a["user_id"].isin(n_groups.index[n_groups == 1])].drop_duplicates("user_id")
     e = events.drop_duplicates()
-    ts = pd.to_datetime(e["ts"])
+    ts = pd.to_datetime(e["ts"], utc=True).dt.tz_localize(None)   # §B: ts в UTC с Z
     e = e[(ts >= START_DATE) & (ts < START_DATE + pd.Timedelta(days=N_DAYS))]
     return a, e[e["user_id"].isin(a["user_id"])]
 
@@ -200,19 +252,19 @@ def check_scenario(assignments, events, pre):
     assert srm_exp < 0.001 and srm_itt > 0.05, f"C1: {srm_exp=}, {srm_itt=}"
     # C2: A/A по pre-периоду
     d = a.merge(pre, on="user_id", how="left")
-    d["pre"] = d["revenue_pre_1"] + d["revenue_pre_2"]
+    d["pre"] = d["pre_revenue_rub_1"] + d["pre_revenue_rub_2"]
     p_aa = stats.ttest_ind(d.loc[d.group == "B", "pre"], d.loc[d.group == "A", "pre"], equal_var=False).pvalue
     assert p_aa > 0.05, f"C2: {p_aa=}"
     # C3: длительность без CUPED > 14, с CUPED <= 14
-    base, sd = d["revenue_pre_2"].mean(), d["revenue_pre_2"].std()
-    rho = d["revenue_pre_1"].corr(d["revenue_pre_2"])
+    base, sd = d["pre_revenue_rub_2"].mean(), d["pre_revenue_rub_2"].std()
+    rho = d["pre_revenue_rub_1"].corr(d["pre_revenue_rub_2"])
     k = (z(1 - ALPHA / 2) + z(POWER)) ** 2
     n_plain = k * 2 * sd ** 2 / (MDE_REL * base) ** 2
     n_cuped = n_plain * (1 - rho ** 2)
     days = lambda n_g: 7 * int(np.ceil(2 * n_g / USERS_PER_DAY / 7))
     assert days(n_plain) > 14 and days(n_cuped) <= 14, f"C3: {days(n_plain)=}, {days(n_cuped)=}"
     # C4: CUPED по основной метрике
-    rev = e[e["event"] == "purchase"].groupby("user_id")["amount"].sum()
+    rev = e[e["event"] == "purchase"].groupby("user_id")["amount_rub"].sum()
     d["y"] = d["user_id"].map(rev).fillna(0.0)
     theta = np.cov(d["y"], d["pre"])[0, 1] / d["pre"].var()
     d["y_cuped"] = d["y"] - theta * (d["pre"] - d["pre"].mean())
@@ -240,9 +292,12 @@ if __name__ == "__main__":
     out = Path(parser.parse_args().out)
     out.mkdir(parents=True, exist_ok=True)
     assignments, events, pre = generate()
-    assignments.to_csv(out / "assignments.csv", index=False)
-    events.to_csv(out / "events.csv", index=False)
-    pre.to_csv(out / "pre_period.csv", index=False)
+    write_csv(assignments, out / "assignments.csv")
+    write_csv(events, out / "events.csv")
+    write_csv(pre, out / "pre_period.csv")
+    write_csv(truth_table(), out / "truth.csv")
+    manifest = schema.manifest_for_dir(out, "П7", GRAIN, SEED, truth_file="truth.csv")
+    schema.save_manifest(manifest, out)
     res = check_scenario(assignments, events, pre)
     print(f"assignments: {len(assignments)}, events: {len(events)}, pre_period: {len(pre)}")
     print("C1–C5 выполнены:", {k: round(float(v), 4) for k, v in res.items()})

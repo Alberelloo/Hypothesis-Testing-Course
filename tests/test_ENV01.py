@@ -749,6 +749,11 @@ ALLOWED_RX = [
     # env/schema*.py покрыты `^env/`, манифест и генератор П6 — строками data/** выше,
     # тесты ENV-37* — строками выше.
     r"^reports/coder-ENV-37b-fix\.md$",
+    # ENV-37c (П2/П4/П7 по единой схеме: revenue_rub, converted, date, пустота events, истина в ключ):
+    # тест задачи и отчёт кодера; data/** практик, генераторы и ноутбуки П2/П4/П7 покрыты строками
+    # `П[0-9]/data/*.(csv|json|py)` и `П[1-7]/practice.ipynb` выше, figures/p2|p4|p7/** — строкой `^figures/`.
+    r"^tests/test_ENV37c\.py$",
+    r"^reports/coder-ENV-37c\.md$",
     r"^1\. Дизайн и анализ экспериментов/П[0-9][^/]*/data/[^/]*\.py$",
 ]
 

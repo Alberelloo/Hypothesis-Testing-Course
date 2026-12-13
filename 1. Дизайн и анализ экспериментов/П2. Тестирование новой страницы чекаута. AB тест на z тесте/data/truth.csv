@@ -1,0 +1,15 @@
+scope,key,value,kind,unit
+global,seed,2035,seed,—
+global,start_date,2026-09-07,param,date
+global,conv_a,0.7,param,доля
+global,conv_b,0.711,param,доля
+global,aov_mu_a,7.8,param,—
+global,aov_mu_b,7.8,param,—
+global,aov_sigma,0.8,param,—
+global,time_mu_a,4.553876891600541,param,—
+global,time_mu_b,4.533674184283021,param,—
+global,time_sigma,0.6,param,—
+global,pay_err_a,0.02,param,доля
+global,pay_err_b,0.0225,param,доля
+global,n_duplicates,250,count,—
+global,n_both_groups,60,count,—

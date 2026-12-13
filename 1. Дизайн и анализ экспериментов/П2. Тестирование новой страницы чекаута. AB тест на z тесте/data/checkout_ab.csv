@@ -1,4 +1,4 @@
-user_id,date,group,converted,revenue,checkout_time_sec,payment_error
+user_id,date,group,converted,revenue_rub,checkout_time_sec,payment_error
 7480367,2026-09-20,A,1,1214.44,102.3,0
 9280410,2026-09-12,A,1,2440.6,383.3,0
 5231080,2026-09-16,B,1,2873.18,101.5,0
