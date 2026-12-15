@@ -460,6 +460,8 @@ ALLOWED_RX = [
     r"^reports/.*ENV-series.*\.md$",
     r"^reports/tester-media-audit\.md$",
     r"^docs/design/README\.md$",
+    # GLM-очередь: отдельный список поручений владельца курса (docs/GLM-QUEUE.md)
+    r"^docs/GLM-QUEUE\.md$",
     # ENV-49: раздел «Карта репозитория» и строка про кодировку имён в README.md
     r"^README\.md$",
     r"^docs/design/.*\.(docx|pdf|md)$",
