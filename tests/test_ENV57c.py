@@ -10,10 +10,13 @@ _clean_streams` отбрасывает пробельный поток (пере
 Инварианты:
   ENV-177   test_env177_no_empty_outputs_in_data      — в 24 data/*.json 0 пустых выводов; предусловие: в ноутбуках
             после прежней чистки (tqdm + шум, без отбраковки пробельных) остаётся ≥ 1 пустой поток, и все они
-            в данных отсутствуют; данные == clean_outputs(ноутбука) (ENV-01 B на корпусе);
+            в данных отсутствуют; данные == clean_outputs(ноутбука) (ENV-01 B на корпусе); ячейки с такими
+            потоками опознаются по данным (пробельный stream в ячейке со строкой tqdm), а не по индексам —
+            сдвиг нумерации занятия (ENV-58c: новая ячейка в л10) тест не роняет;
             test_env177_build_drops_empty_outputs      — unit чистки и сборки данных на синтетике;
             test_env177_detector_is_red                — подсадка `stream '\\n'`, пустой display_data и пустой error
-            в копию данных → детектор находит ровно их, непустые не находит;
+            в копию данных (ячейка — по факту, первая с пустым после прежней чистки) → детектор находит
+            ровно их, непустые не находит;
             test_env177_render_skips_empty_stream_js   — статически: в ветках stream/error/text рендера пропуск
             пустого текста стоит до создания `pre`/`iframe`.
   ENV-177.1 test_env177_no_empty_output_dom            — headless Chrome: emptyOutputBlocks(document) == 0 на 24
@@ -102,6 +105,50 @@ def _data(built_site, lesson):
     return json.loads((built_site.out / "env" / lesson["data"]["path"]).read_text(encoding="utf-8"))
 
 
+def _text(v):
+    """Строка или список строк nbformat → строка."""
+    return "".join(v) if isinstance(v, list) else (v if isinstance(v, str) else str(v))
+
+
+def _has_progress_line(outputs):
+    """ENV-06: в сырых stream-выводах ячейки есть строка прогресса tqdm (`PROGRESS_LINE`, любой `name`)."""
+    return any(env.PROGRESS_LINE.match(s)
+               for o in outputs or [] if isinstance(o, dict) and o.get("output_type") == "stream"
+               for s in re.split(r"[\r\n]", _text(o.get("text", ""))))
+
+
+def _scan_corpus(built_site):
+    """Проход по всем ячейкам чтения 24 занятий (кроме notes/skip): `empty_in_data` — пустые выводы в данных
+    (slug, i, k); `legacy_empty` — (slug, i, k) выводов, пустых после прежней чистки (предмет задачи), для этих
+    ячеек `raw[(slug, i)]` — сырые выводы ноутбука; `mismatches` — ячейки, где данные != `clean_outputs`."""
+    scan = SimpleNamespace(lessons=0, empty_in_data=[], legacy_empty=[], mismatches=[], raw={})
+    for l in _manifest(built_site):
+        if l["slug"] not in SLUGS:
+            continue
+        scan.lessons += 1
+        nb = _notebook(l)
+        data = _data(built_site, l)
+        for c in data["cells"]:
+            if c["role"] in ("notes", "skip"):
+                continue
+            raw = nb["cells"][c["i"]].get("outputs", [])
+            scan.empty_in_data += [(l["slug"], c["i"], k) for k in empty_outputs(c.get("outputs"))]
+            # что прежняя чистка оставила бы пустым (предмет задачи) и тождество ENV-01 B
+            legacy = _legacy_clean(raw)
+            ks = empty_outputs(legacy)
+            scan.legacy_empty += [(l["slug"], c["i"], k) for k in ks]
+            if ks:
+                scan.raw[(l["slug"], c["i"])] = raw
+            if c.get("outputs") != env.clean_outputs(raw):
+                scan.mismatches.append((l["slug"], c["i"]))
+    return scan
+
+
+@pytest.fixture(scope="module")
+def corpus_scan(built_site):
+    return _scan_corpus(built_site)
+
+
 def _stream(text, name="stderr"):
     return {"output_type": "stream", "name": name, "text": text.splitlines(True)}
 
@@ -117,28 +164,24 @@ def _md(src):
 
 # ---------------------------------------------------------------- ENV-177: данные чтения
 
-def test_env177_no_empty_outputs_in_data(built_site):
-    lessons = [l for l in _manifest(built_site) if l["slug"] in SLUGS]
-    assert len(lessons) == 24
-    empty_in_data, legacy_empty, mismatches = [], [], []
-    for l in lessons:
-        nb = _notebook(l)
-        data = _data(built_site, l)
-        for c in data["cells"]:
-            if c["role"] in ("notes", "skip"):
-                continue
-            raw = nb["cells"][c["i"]].get("outputs", [])
-            empty_in_data += [(l["slug"], c["i"], k) for k in empty_outputs(c.get("outputs"))]
-            # что прежняя чистка оставила бы пустым (предмет задачи) и тождество ENV-01 B
-            legacy_empty += [(l["slug"], c["i"], k) for k in empty_outputs(_legacy_clean(raw))]
-            if c.get("outputs") != env.clean_outputs(raw):
-                mismatches.append((l["slug"], c["i"]))
-    assert empty_in_data == [], empty_in_data
-    assert mismatches == [], mismatches
-    # Предусловие смысла: в ноутбуках есть пробельные потоки, которые прежняя чистка пропускала в данные
-    # (на HEAD — ровно `'\n'` после tqdm в l10/60 и l10/63). Пропали — тест потерял предмет, пересмотреть.
-    assert legacy_empty, "в ноутбуках больше нет пустых после чистки потоков — тест потерял предмет"
-    assert sorted({(s, i) for s, i, _ in legacy_empty}) == [("l10", 60), ("l10", 63)], legacy_empty
+def test_env177_no_empty_outputs_in_data(corpus_scan):
+    scan = corpus_scan
+    assert scan.lessons == 24
+    assert scan.empty_in_data == [], scan.empty_in_data
+    assert scan.mismatches == [], scan.mismatches
+    # Предусловие смысла: в ноутбуках есть пробельные потоки, которые прежняя чистка пропускала в данные,
+    # и все они в данных отсутствуют (первый ассерт). Ячейки не закрепляются за индексами: сдвиг нумерации
+    # занятия (ENV-58c добавил ячейку в л10 — было 60/63, стало 61/64) смысл не меняет, предмет опознаётся
+    # по данным корпуса: пустой после прежней чистки — пробельный stream в ячейке со строкой прогресса tqdm
+    # (перевод строки, который tqdm печатает после своей строки). Пропали такие потоки — тест потерял предмет,
+    # пересмотреть.
+    assert scan.legacy_empty, "в ноутбуках больше нет пустых после чистки потоков — тест потерял предмет"
+    for slug, i, k in scan.legacy_empty:
+        raw = scan.raw[(slug, i)]
+        o = _legacy_clean(raw)[k]
+        assert o["output_type"] == "stream" and _text(o["text"]).strip() == "", (slug, i, k, o)
+        assert _has_progress_line(raw), (slug, i, k, "предмет ENV-57c — перевод строки после tqdm; в ячейке "
+                                                           "нет строки прогресса — другой источник, пересмотреть")
 
 
 def test_env177_build_drops_empty_outputs():
@@ -168,10 +211,14 @@ def test_env177_build_drops_empty_outputs():
     assert env._drop_empty_outputs([{"output_type": "stream", "text": "\n"}, "не словарь", None]) == ["не словарь", None]
 
 
-def test_env177_detector_is_red(built_site):
-    l = next(x for x in _manifest(built_site) if x["slug"] == "l10")
+def test_env177_detector_is_red(built_site, corpus_scan):
+    # ячейка — по факту, не по индексу: первая, чей реальный вывод прежняя чистка оставила пустым
+    # (сдвиг нумерации занятия — ENV-58c — тест не затрагивает)
+    assert corpus_scan.legacy_empty, "в корпусе нет пустого после прежней чистки потока — тест потерял предмет"
+    slug, i, k = corpus_scan.legacy_empty[0]
+    l = next(x for x in _manifest(built_site) if x["slug"] == slug)
     data = _data(built_site, l)
-    cell = copy.deepcopy(next(c for c in data["cells"] if c["i"] == 60))
+    cell = copy.deepcopy(next(c for c in data["cells"] if c["i"] == i))
     assert empty_outputs(cell["outputs"]) == []  # чисто
     planted = [
         {"output_type": "stream", "name": "stderr", "text": "\n"},
@@ -182,9 +229,9 @@ def test_env177_detector_is_red(built_site):
     ]
     cell["outputs"] = planted
     assert empty_outputs(cell["outputs"]) == [0, 1, 2]
-    # детектор находит и то, что прежняя чистка пропускала в данные: копия реального вывода l10/60 из ноутбука
-    nb = _notebook(l)
-    assert empty_outputs(_legacy_clean(nb["cells"][60]["outputs"])) == [1]
+    # детектор находит и то, что прежняя чистка пропускала в данные: реальный вывод этой же ячейки из ноутбука
+    legacy = _legacy_clean(corpus_scan.raw[(slug, i)])
+    assert empty_outputs(legacy) == [k] and _text(legacy[k]["text"]).strip() == "", legacy
 
 
 def test_env177_render_skips_empty_stream_js():

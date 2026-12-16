@@ -309,8 +309,12 @@ def test_ENV19_two_streams_removed(built_site):
                 else:
                     removed[_stream_origin(o)].append((l["slug"], c["i"]))
             assert j == len(dst), (l["slug"], c["i"])  # в данных нет потока, которого не было в ноутбуке
-    # ENV-06: прогресс-бары tqdm — ровно 2 потока, л10, ячейки 60 и 63 (прежний смысл `removed == 2`).
-    assert sorted(removed["tqdm"]) == [("l10", 60), ("l10", 63)], removed["tqdm"]
+    # ENV-06: прогресс-бары tqdm — ровно 2 потока в двух разных ячейках л10, где tqdm вызывается в коде (прежний
+    # смысл `removed == 2`). Индексы ячеек не закрепляются: сдвиг нумерации занятия (ENV-58c — новая ячейка в л10)
+    # смысл не меняет, ячейка опознаётся по занятию и источнику.
+    assert len(removed["tqdm"]) == len(set(removed["tqdm"])) == 2, removed["tqdm"]
+    assert {slug for slug, _ in removed["tqdm"]} == {"l10"}, removed["tqdm"]
+    assert all("tqdm" in source_of[c] for c in removed["tqdm"]), removed["tqdm"]
     # ENV-33: технический шум — ровно 2 потока (g++ и FutureWarning preliz), обе в одной ячейке импортов л13.
     assert len(removed["warnings"]) == 2, removed["warnings"]
     noise_cells = set(removed["warnings"])
@@ -320,8 +324,9 @@ def test_ENV19_two_streams_removed(built_site):
     # Ни один смысловой поток не удалён; смешанных (tqdm и шум в одном потоке) — 0.
     assert removed["meaningful"] == [], removed["meaningful"]
     assert removed["mixed"] == [], removed
-    # ENV-57c: пробельный поток (перевод строки после tqdm) — ровно 2, те же ячейки л10; описан с задачей ENV-57c.
-    assert sorted(removed["empty"]) == [("l10", 60), ("l10", 63)], removed["empty"]
+    # ENV-57c: пробельный поток (перевод строки после tqdm) — ровно в тех же ячейках, что и tqdm, по одному на
+    # ячейку (поток стоит следом за строкой прогресса); описан с задачей ENV-57c.
+    assert sorted(removed["empty"]) == sorted(removed["tqdm"]), removed["empty"]
     assert hidden == 0, "stream-выводы в notes/skip-ячейках: чистка тут ни при чём (ENV-4)"
 
 
