@@ -2,6 +2,6 @@
   "schema": "practice-review/1",
   "case": "p6-bayes-ecom",
   "version": 1,
-  "reviewer": "AI-ревьюер (glm-5.4) — PASS после фикса D3 (ENV-54-fix): контрольная метрика из файла плана вошла в правило решения П6, вердикт тетради совпал с ключом (hold); подробно в reports/coder-ENV-54-fix.md",
-  "notebook_sha256": "30011e5adafff8b8176baf03479016b884bcb0cf0e4a9c3c761e82bfd891f242"
+  "reviewer": "AI-ревьюер (glm-5.4) — PASS после фикса D3 (ENV-54-fix): контрольная метрика из файла плана вошла в правило решения П6, вердикт тетради совпал с ключом (hold); подробно в reports/coder-ENV-54-fix.md; блоки стадии text перегенерированы под правило плана целиком (ENV-54-fix2, reports/coder-ENV-54-fix2.md)",
+  "notebook_sha256": "357a258b1d1a0feba5e26ec6ecef3abbcb8c194658b391a4721882ca2a18ea99"
 }

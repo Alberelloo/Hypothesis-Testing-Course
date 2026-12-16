@@ -265,7 +265,10 @@ def test_env135_replaced_number_turns_red(kit):
 
 def test_discussion_follows_declared_expectation(kit):
     """Разбор ветвится только по объявленному [expect]: в кейсе частотный тест замечает рост — в разборе решения
-    фраза if_primary_significant, а не if_primary_missed; фразы неухудшения в этой практике нет."""
+    фраза if_primary_significant, а не if_primary_missed. Неухудшение по контрольной метрике (второе условие плана,
+    ENV-54-fix) приходит в разбор ключами реестра шага оценки — ni_verdict и decision_plan, — а не фразой кейса
+    if_ni_failed / if_ni_proven: шаблон стадии text их не подставляет, поэтому обе фразы по-прежнему не должны
+    попасть в ноутбук."""
     case = tomllib.loads((KIT / "cases" / CASE / "case.toml").read_text(encoding="utf-8"))
     verdict = kit["truth"]["verdict"]
     assert (verdict["primary_significant"], verdict["guard_harm_detected"], verdict["ni_proven"]) == (
@@ -273,3 +276,6 @@ def test_discussion_follows_declared_expectation(kit):
     md = "\n".join(_src(c) for c in kit["nb"]["cells"] if c["cell_type"] == "markdown")
     assert case["context"]["if_primary_significant"] in md and case["context"]["if_primary_missed"] not in md
     assert case["context"]["if_ni_failed"] not in md and case["context"]["if_ni_proven"] not in md
+    # ...а само неухудшение и решение по плану — в ноутбуке строками реестра шага оценки
+    rows = {row["key"]: row for row in kit["numbers"]}
+    assert rows["ni_verdict"]["text"] in md and rows["decision_plan"]["text"] in md
