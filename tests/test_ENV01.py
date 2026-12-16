@@ -665,6 +665,10 @@ ALLOWED_RX = [
     # (practice-kit/.gitignore); добавлены тест и отчёт кодера.
     r"^tests/test_ENV34b\.py$",
     r"^reports/.*ENV-34b.*\.md$",
+    # ENV-34c (каркас П7 «Финальный кейс» на skeleton.toml и кейс e-commerce к нему): каркас и кейс покрыты
+    # строкой `^practice-kit/` выше; сборка лежит в practice-kit/out/ и в git не попадает; тест и отчёт кодера.
+    r"^tests/test_ENV34c_p7\.py$",
+    r"^reports/.*ENV-34c.*\.md$",
     # ENV-41 (боковое оглавление главной шире и целиком в кадре без внутренней прокрутки): тест и отчёты;
     # env/ покрыт строкой `^env/` выше.
     r"^tests/test_ENV41\.py$",
