@@ -466,6 +466,8 @@ ALLOWED_RX = [
     r"^docs/design/block-transitions\.md$",
     r"^reports/glm02-block-transitions\.md$",
     r"^reports/glm01-presentation\.md$",
+    # GLM-01: материалы презентации к лекции 02 живут в отдельной папке
+    r"^build_presentation/glm/",
     # ENV-49: раздел «Карта репозитория» и строка про кодировку имён в README.md
     r"^README\.md$",
     r"^docs/design/.*\.(docx|pdf|md)$",
@@ -768,6 +770,12 @@ ALLOWED_RX = [
     # перевыполнения зарегистрированы по sha256 содержимого): отчёт кодера слоя; tests/test_AI_core_untouched.py,
     # tests/README.md и docs/decisions/0042-*.md покрыты строками выше.
     r"^reports/coder-ENV-37c-layer\.md$",
+    # ENV-37d (П3 на синтетических данных единой схемы: генератор всей панели без сети, sales/stores
+    # по словарю, ключ длинным форматом, ноутбук читает по схеме): тест задачи и отчёт кодера; data/** П3
+    # (sales.csv, stores.csv, truth_pilot.csv, manifest.json) и генератор — строками `П[0-9]/data/*`
+    # выше, ноутбук — `П[1-7]/practice.ipynb` (nb_allowed), figures/p3/** — строкой `^figures/`.
+    r"^tests/test_ENV37d\.py$",
+    r"^reports/coder-ENV-37d-p3\.md$",
     r"^1\. Дизайн и анализ экспериментов/П[0-9][^/]*/data/[^/]*\.py$",
     # ENV-37d (П1: синтетический журнал заказов генератором по единой схеме — events.csv, truth.csv длинным
     # ключом, manifest.json; ноутбук мигрировал на data/ и перевыполнен, числа в тексте — из выводов):
