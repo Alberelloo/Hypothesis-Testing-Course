@@ -1,11 +1,33 @@
 {
  "slug": "l10",
  "lesson": "10. Futility-анализ",
- "notebook_sha256": "d196c6e5c635013d3f19f6d34113f8e391af4c860d2dc664300e66db19a6b10e",
+ "notebook_sha256": "5beb4112de7f8d0f5b403ce6e2ae52dc2d524f961de34f4b190bc5d9a4830d6f",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "534c61491adf86fe064fec10d2b761bd05fcd2b34b12f56f0680fd32267bdede",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
- "figures": [],
+ "figures": [
+  {
+   "cell": "l10-recursion-steps",
+   "light": "l10-recursion-steps-1-light.svg",
+   "light_sha256": "cf835d8d9ab1ce6db5fee0c6d7d6423865397b3d9ea9f72623f193ea623cebe2",
+   "dark": "l10-recursion-steps-1-dark.svg",
+   "dark_sha256": "1c31eb4d04fa3a7af3e95c13a31bdfa644cc732b9c13866883d496474a613a29"
+  },
+  {
+   "cell": "l10-recursion-steps",
+   "light": "l10-recursion-steps-2-light.svg",
+   "light_sha256": "521745cf73150ba73ee8c4b28e9b00cb28ca28d24831cbf4373fc39aa377de21",
+   "dark": "l10-recursion-steps-2-dark.svg",
+   "dark_sha256": "3f6ab5a938a4e4beba2f39084a194e6ab488ceaa94daba545f12305ae0d92ec6"
+  },
+  {
+   "cell": "l10-recursion-steps",
+   "light": "l10-recursion-steps-3-light.svg",
+   "light_sha256": "b25eac3bb19ca5ab91d754b27bf1681be54fe5f50b0cb7fe33c43cb07ca4ffde",
+   "dark": "l10-recursion-steps-3-dark.svg",
+   "dark_sha256": "8da414a6dc3577324e343df4248bf9c1e94254d5372a2f6ae8ef4300a266dbb6"
+  }
+ ],
  "interact": [
   {
    "cell": "Av2rA3xrM_tL",
@@ -399,8 +421,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.4066601329832338,
-   "t_frames": 5.234802715014666,
+   "t_first": 0.24518558799900347,
+   "t_frames": 2.7077660960003413,
    "params": [
     {
      "name": "theta",
@@ -820,8 +842,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.11520024796482176,
-   "t_frames": 3.0510719139711,
+   "t_first": 0.07506481900054496,
+   "t_frames": 1.2411382529990078,
    "params": [
     {
      "name": "z_t",
@@ -1253,8 +1275,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.249375184008386,
-   "t_frames": 155.04894474399043,
+   "t_first": 1.1383189839998522,
+   "t_frames": 133.71587151200038,
    "params": [
     {
      "name": "K",
@@ -1285,5 +1307,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "d89dda1daac9f3f183c84f0e622c8a8fe5327bef3f27fdeca9e3af4852ca1779"
+ "cache_key": "c7f64c713deb3ddcf008057de2f0c80cbd083124cd6dc987ed96bc96502badbb"
 }
