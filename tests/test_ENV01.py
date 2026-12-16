@@ -782,6 +782,7 @@ ALLOWED_RX = [
     r"^tests/test_ENV56\.py$",
     r"^tests/test_ENV57\.py$",
     r"^tests/test_ENV57c\.py$",
+    r"^reports/coder-ENV-57c\.md$",
     r"^reports/audit-visualizations\.md$",
     r"^reports/coder-ENV-56a\.md$",
     r"^docs/decisions/0046-.*\.md$",
