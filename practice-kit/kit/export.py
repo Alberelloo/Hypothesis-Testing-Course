@@ -295,9 +295,11 @@ def verify_files(files):
     def err(path, reason):
         errors.append((path, reason))
 
-    doc = _parse_manifest(files.get("export.json", b"").decode("utf-8", "replace"), "export.json", err)
-    if "export.json" not in files:
+    raw = files.get("export.json")
+    if raw is None:
         err("export.json", "нет export.json: это не репозиторий читки")
+        return errors, stats
+    doc = _parse_manifest(raw.decode("utf-8", "replace"), "export.json", err)
     if not isinstance(doc, dict):
         return errors, stats
     if _keys(doc, TOP_KEYS, "export.json", err) and doc["schema"] != EXPORT_SCHEMA:

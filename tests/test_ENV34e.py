@@ -36,8 +36,9 @@ def _git(cwd, *args):
 
 
 def _run(args, cwd):
-    return subprocess.run([sys.executable, "-X", "utf8", "-m", *args], cwd=cwd, capture_output=True, text=True,
-                          encoding="utf-8")
+    """`python -X utf8 -m practice_kit <args>` в каталоге `cwd` (cwd — корень клона)."""
+    return subprocess.run([sys.executable, "-X", "utf8", "-m", "practice_kit", *args], cwd=cwd, capture_output=True,
+                          text=True, encoding="utf-8")
 
 
 def _clone(dest):
@@ -314,7 +315,7 @@ def test_review_record_guard(tmp_path, monkeypatch):
     (records / "p2-checkout-ecom@1.json").write_bytes(_dump(bad))
     with pytest.raises(X.ExportError, match="reviewer пуст"):
         X._load_review("p2-checkout-ecom", 1)
-    (records / "p2-checkout-ecom@1.json").write_bytes(_dump(dict(good, notebook_sha256="0" * 64)))
+    (records / "p2-checkout-ecom@1.json").write_bytes(_dump(dict(good, notebook_sha256="abc")))   # не hex
     with pytest.raises(X.ExportError, match="64 hex"):
         X._load_review("p2-checkout-ecom", 1)
     (records / "p2-checkout-ecom@1.json").unlink()
