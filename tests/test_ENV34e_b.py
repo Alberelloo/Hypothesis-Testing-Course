@@ -12,6 +12,7 @@
   подтверждает, что ни один файл исходного репозитория не открывался;
 - бандл из repo для тех же материалов (лекции) совпадает с бандлом из source побайтно; расхождения —
   только материалы практик (экспорт пересобирает практики китом) и провенанс `lesson.folder` в manifest;
+  блоки M1–M7 из README читки равны блокам PLAN.md по id, слагам и порядку (заголовки — темы README, ENV-56b);
 - ссылки в страницах стенда ведут на страницы стенда и репозиторий читки, не на исходный репозиторий;
 - подмена файла экспорта и удалённый export.json останавливают verify и сборку (rc 1);
 - `--source source` остаётся рабочим (rc 0, 24 занятия).
@@ -23,6 +24,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 
@@ -114,6 +116,11 @@ def _verify_cli(reader):
     return _run(['-m', 'practice_kit', 'verify', str(reader)], cwd=ROOT)
 
 
+def _paths(doc):
+    """`{id: path}` занятий из export.json — каталожные пути читки (ENV-56b)."""
+    return {i['id']: i['path'] for i in doc['items'] if i['kind'] != 'bank'}
+
+
 @pytest.fixture(scope='module')
 def exported(tmp_path_factory):
     tmp = tmp_path_factory.mktemp('env34eb_export')
@@ -146,11 +153,12 @@ def built(exported, tmp_path_factory):
 
 
 # ---------------------------------------------------------------- ENV-163: сборка из репозитория читки
-def test_env163_repo_build_reads_only_reader(built):
+def test_env163_repo_build_reads_only_reader(built, exported):
     proc = built['repo_proc']
     assert proc.returncode == 0, proc.stderr
     assert 'verify: OK' in proc.stdout
     assert 'lessons: 24' in proc.stdout and 'env: lessons 24' in proc.stdout
+    assert 'course page: mermaid blocks replaced: 1' in proc.stdout        # ENV-56b: карта → ссылка на «Лекторий»
 
     manifest = json.loads((built['repo_out'] / 'env' / 'manifest.json').read_text(encoding='utf-8'))
     assert [l['id'] for l in manifest['lessons']] == (
@@ -167,14 +175,15 @@ def test_env163_repo_build_reads_only_reader(built):
     assert opened, 'аудит не записал ни одного open'
     for path in opened:
         assert not _under(path, ROOT), f'сборка читала исходный репозиторий: {path}'
-    for rel in ('README.md', 'lectures/README.md', 'lectures/01/lecture.ipynb',
-                'lectures/01/figures/manifest.json', 'practices/П1/practice.ipynb', 'bank/index.md'):
+    paths = _paths(exported['doc'])
+    for rel in ('README.md', 'lectures/README.md', 'practices/README.md', f"{paths['01']}/lecture.ipynb",
+                f"{paths['01']}/figures/manifest.json", f"{paths['П1']}/practice.ipynb", 'bank/index.md'):
         assert any(_under(path, reader / rel) for path in opened), f'не читался материал читки: {rel}'
     for rel in ('site/build_site.py', 'env/build.py', 'practice-kit/kit/export.py'):
         assert any(_under(path, built['code'] / rel) for path in opened), f'не читался код стенда: {rel}'
 
 
-def test_env163_bundle_matches_source_for_same_materials(built):
+def test_env163_bundle_matches_source_for_same_materials(built, exported):
     src_env = _tree(built['source_out'] / 'env')
     repo_env = _tree(built['repo_out'] / 'env')
 
@@ -204,26 +213,35 @@ def test_env163_bundle_matches_source_for_same_materials(built):
     assert list(ma) == list(mb)
     assert ma['schema_version'] == mb['schema_version'] and ma['product'] == mb['product']
     assert ma['vendor'] == mb['vendor']
-    assert ma['blocks'] == mb['blocks'] and [b['id'] for b in mb['blocks']] == [f'M{n}' for n in range(1, 8)]
+    # Блоки: PLAN.md (source) и «Список материалов» README читки (repo) — одни модули, слаги и порядок
+    # (ENV-56b); заголовки в repo — темы README, id по порядку.
+    assert [(b['id'], b['slugs']) for b in ma['blocks']] == [(b['id'], b['slugs']) for b in mb['blocks']]
+    assert [b['id'] for b in mb['blocks']] == [f'M{n}' for n in range(1, 8)]
+    assert all(b['title'] == b['short'] and b['title'] for b in mb['blocks'])
+    assert len({s for b in mb['blocks'] for s in b['slugs']}) == 24
     assert [l['id'] for l in ma['lessons']] == [l['id'] for l in mb['lessons']]
     la = {l['id']: l for l in ma['lessons']}
     lb = {l['id']: l for l in mb['lessons']}
+    paths = _paths(exported['doc'])
     for lid in la:
         left, right = dict(la[lid]), dict(lb[lid])
         left.pop('folder')
         folder = right.pop('folder')
         if lid.startswith('1.П'):
-            assert folder == f'practices/{lid[2:]}'
+            assert folder == paths['П' + lid[3:]]
             assert left != right       # практики в экспорте пересобраны китом — материалы другие
+            for key in ('kind', 'title', 'about', 'hours', 'block'):      # метаданные — из export.json и README читки
+                assert left[key] == right[key], (lid, key)
         else:
             assert left == right, f'{lid}: бандл лекции разошёлся с source кроме folder'
-            assert folder == f'lectures/{lid[2:]}'
+            assert folder == paths[lid[2:]]
             assert la[lid]['folder'].startswith(COURSE_FOLDER + '/')
+        assert lb[lid]['hours'] == la[lid]['hours']           # часы из export.json = часам из паспорта источника
     manifest_text = repo_env['manifest.json'].decode('utf-8')
     assert COURSE_FOLDER + '/' not in manifest_text      # rel-пути источника в бандл не попали
 
 
-def test_env163_links_rewritten_to_stand_and_reader(built):
+def test_env163_links_rewritten_to_stand_and_reader(built, exported):
     docs = built['repo_out'] / 'docs'
     pages = {rel: data.decode('utf-8', 'replace') for rel, data in _tree(docs).items()
              if rel.endswith(('.md', '.ipynb'))}
@@ -231,9 +249,10 @@ def test_env163_links_rewritten_to_stand_and_reader(built):
         assert SOURCE_REPO not in text, f'{rel}: осталась ссылка на исходный репозиторий'
     assert any(READER_REPO in text for text in pages.values())
 
+    paths = _paths(exported['doc'])
     p1 = pages['course-1/p1.ipynb']
-    assert f'colab.research.google.com/github/{READER_REPO}/blob/main/practices/%D0%9F1/practice.ipynb' in p1
-    assert f'github.com/{READER_REPO}/tree/main/practices/%D0%9F1' in p1
+    assert f'colab.research.google.com/github/{READER_REPO}/blob/main/{quote(paths["П1"] + "/practice.ipynb", safe="/")}' in p1
+    assert f'github.com/{READER_REPO}/tree/main/{quote(paths["П1"], safe="/")}' in p1
     bank_index = pages['course-1/bank/index.md']
     assert '](../p1.ipynb)' in bank_index                       # ссылка на семинар — страница стенда
 
@@ -243,6 +262,13 @@ def test_env163_links_rewritten_to_stand_and_reader(built):
     src_bank = _tree(built['source_out'] / 'docs' / 'course-1' / 'bank')
     repo_bank = _tree(docs / 'course-1' / 'bank')
     assert src_bank == repo_bank
+    # ENV-56b: страница курса — ссылки таблиц и Mermaid переписаны в страницы стенда, Mermaid заменён ссылкой
+    # на «Лекторий»; ссылки «П1» в текстах занятий остались (id не менялись).
+    course = pages['course-1/index.md']
+    assert '```mermaid' not in course and '(<' not in course
+    assert '](l01.ipynb)' in course and '](p1.ipynb)' in course and '](bank/index.md)' in course
+    assert '[«Лекторий»](../env/index.html)' in course
+    assert '```mermaid' in (built['source_out'] / 'docs' / 'course-1' / 'index.md').read_text(encoding='utf-8')
 
 
 def test_env163_source_mode_still_builds(built):
@@ -255,7 +281,7 @@ def test_env163_source_mode_still_builds(built):
 
 # ---------------------------------------------------------------- ENV-163: verify-ошибка останавливает сборку
 def test_env163_tampered_export_stops_build(exported, tmp_path):
-    target = exported['out'] / 'lectures' / '01' / 'lecture.ipynb'
+    target = exported['out'] / _paths(exported['doc'])['01'] / 'lecture.ipynb'
     original = target.read_bytes()
     target.write_bytes(original + b'\n')
     try:

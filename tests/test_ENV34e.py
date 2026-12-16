@@ -1,14 +1,17 @@
 """ENV-34e-a: экспорт репозитория читки и verify (спека specs/ENV-34e.md §A–B, §E; формат — specs/ENV-34.md §E, E1–E6).
+Каталожные пути, `hours`, README читки без паспорта — ENV-56b (спека specs/ENV-56.md §B).
 
 Экспорт отказывает на изменённом дереве (E6: экспорт воспроизводим по `source.commit`), поэтому fixture делает
 неглубокий клон HEAD репозитория и запускает `python -m practice_kit export` в клоне: заодно проверяется E6
 (чистый клон `source.commit` даёт экспорт). Один экспорт — семь детерминированных сборок, поэтому fixture
 модульная; второй экспорт из второго клона (ENV-160) — медленный тест.
 
-Инварианты: ENV-159 схема course-export/1 (закрытые ключи, порядок, типы, пути POSIX); ENV-160 воспроизводимость
-двух экспортов байт в байт, включая export.json (slow); ENV-161 verify зелёный на экспорте и красный на подмене,
-лишнем и пропавшем файле, пустом reviewer, абсолютном пути, дате, Publish-коммите; ENV-162 в экспорте нет истины
-и внутренностей (E5); ENV-164 состав полон и совпадает со снимками источника.
+Инварианты: ENV-159 схема course-export/2 (закрытые ключи, порядок, типы, каталожные пути POSIX, `hours` из
+паспортов = hours_canon); ENV-160 воспроизводимость двух экспортов байт в байт, включая export.json (slow);
+ENV-161 verify зелёный на экспорте и красный на подмене, лишнем и пропавшем файле, пустом reviewer, абсолютном
+пути, дате, Publish-коммите, старом пути, номере не по id, неверных часах; ENV-162 в экспорте нет истины
+и внутренностей (E5); ENV-164 состав полон и совпадает со снимками источника (README занятий — без паспорта,
+README курса — со ссылками практик по каталожным номерам, practices/README.md и README читки — по шаблону).
 """
 import hashlib
 import json
@@ -22,10 +25,26 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from practice_kit import export as X  # noqa: E402
+import hours_canon as hc  # noqa: E402
 
 COURSE = "1. Дизайн и анализ экспериментов"
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
+LECTURE_IDS = [f"{n:02d}" for n in range(1, 18)]
+PRACTICE_IDS = [f"П{n}" for n in range(1, 8)]
+FOLDER_NAMES = {p.name[:2] if p.name[0].isdigit() else p.name[:2]: p.name            # «01»/«П1» → имя папки
+                for p in (ROOT / COURSE).iterdir() if p.is_dir() and X.LESSON_RX.match(p.name)}
+
+
+def _lp(lid):
+    """Каталожный путь лекции в читке: имя папки исходника (номер лекции совпадает с каталожным)."""
+    return f"lectures/{FOLDER_NAMES[lid]}"
+
+
+def _pp(n):
+    """Каталожный путь практики в читке: `practices/<17+N>. <имя папки исходника без «ПN. »>`."""
+    return f"practices/{17 + n:02d}. {FOLDER_NAMES[f'П{n}'][4:]}"
 
 
 def _git(cwd, *args):
@@ -69,28 +88,30 @@ def exported(tmp_path_factory):
             "doc": json.loads((out / "export.json").read_text(encoding="utf-8"))}
 
 
-# ---------------------------------------------------------------- ENV-159: схема course-export/1
+# ---------------------------------------------------------------- ENV-159: схема course-export/2
 def test_env159_export_schema(exported):
     doc, raw = exported["doc"], (exported["out"] / "export.json").read_bytes()
     assert raw == _dump(doc) and raw.endswith(b"\n") and b"\r" not in raw     # indent=1, ensure_ascii=False, LF
-    assert list(doc) == ["schema", "source", "docs", "items"] and doc["schema"] == "course-export/1"
+    assert list(doc) == ["schema", "source", "docs", "items"] and doc["schema"] == "course-export/2"
     assert list(doc["source"]) == ["repo", "commit", "kit_sha256"]
     assert re.fullmatch(r"[0-9a-f]{40}", doc["source"]["commit"])
     assert doc["source"]["commit"] == _git(exported["src"], "rev-parse", "HEAD").strip()   # HEAD дерева экспорта
     assert HEX64.fullmatch(doc["source"]["kit_sha256"])
-    assert [d["path"] for d in doc["docs"]] == ["README.md", "lectures/README.md"]
+    assert [d["path"] for d in doc["docs"]] == ["README.md", "lectures/README.md", "practices/README.md"]
     assert all(list(d) == ["path", "sha256"] and HEX64.fullmatch(d["sha256"]) for d in doc["docs"])
     items = doc["items"]
     assert [i["kind"] for i in items] == ["lecture"] * 17 + ["practice"] * 7 + ["bank"] * 9
-    assert [i["id"] for i in items[:17]] == [f"{n:02d}" for n in range(1, 18)]
-    assert [i["id"] for i in items[17:24]] == [f"П{n}" for n in range(1, 8)]
+    assert [i["id"] for i in items[:17]] == LECTURE_IDS
+    assert [i["id"] for i in items[17:24]] == PRACTICE_IDS
     for item in items:
         kind = item["kind"]
-        keys = ["kind", "id", "version", "path", "files"] + (["practice"] if kind == "practice" else [])
+        keys = (["kind", "id", "version", "path", "files"] if kind == "bank"             # разминка — без часов
+                else ["kind", "id", "version", "hours", "path", "files"] + (["practice"] if kind == "practice" else []))
         assert list(item) == keys
-        expected = {"lecture": f"lectures/{item['id']}", "practice": f"practices/{item['id']}",
-                    "bank": f"bank/{item['id']}.md"}[kind]
-        assert item["path"] == expected and item["files"]
+        expected = {"lecture": _lp, "practice": lambda lid: _pp(int(lid[1:])), "bank": lambda lid: f"bank/{lid}.md"}[kind]
+        assert item["path"] == expected(item["id"]) and item["files"]
+        if kind != "bank":                                                    # часы — из паспорта = канон, кратно 1.5
+            assert item["hours"] == hc.HOURS[item["id"]] and item["hours"] % 1.5 == 0
         assert [f["path"] for f in item["files"]] == sorted(f["path"] for f in item["files"])
         for entry in item["files"]:
             assert list(entry) == ["path", "sha256"] and HEX64.fullmatch(entry["sha256"])
@@ -186,12 +207,13 @@ def _practice(doc):
 
 
 CASES = [
-    ("modified", _edit_file("lectures/01/lecture.ipynb", b"\n"), "sha256 не совпал"),
-    ("extra", _add_file("practices/П2/notes.txt"), "лишний файл"),
+    ("modified", _edit_file(f"{_lp('01')}/lecture.ipynb", b"\n"), "sha256 не совпал"),
+    ("extra", _add_file(f"{_pp(2)}/notes.txt"), "лишний файл"),
     ("missing", _remove_file("bank/index.md"), "отсутствует"),
-    ("truth", _add_file("practices/П2/data/truth.json", '{"a": 1}'), "истина"),
-    ("code", _add_file("lectures/10/figures/make_figures.py"), "код"),
-    ("numbers", _add_file("lectures/01/figures/numbers.md"), "numbers"),
+    ("truth", _add_file(f"{_pp(2)}/data/truth.json", '{"a": 1}'), "истина"),
+    ("code", _add_file(f"{_lp('10')}/figures/make_figures.py"), "код"),
+    ("numbers", _add_file(f"{_lp('01')}/figures/numbers.md"), "numbers"),
+    ("extra_doc", _add_file("lectures/extra.md"), "лишний файл"),
     ("sha_in_manifest", _edit_manifest(lambda d: d["items"][0]["files"][0].__setitem__("sha256", "0" * 64)),
      "sha256 не совпал"),
     ("reviewer_empty", _edit_manifest(lambda d: _practice(d)["review"].__setitem__("reviewer", "  ")), "reviewer пуст"),
@@ -201,9 +223,20 @@ CASES = [
     ("date", _edit_manifest(lambda d: _practice(d)["review"].__setitem__("reviewer", "смотрено 2026-12-16 10:00")),
      "дата или время"),
     ("forbidden_key", _edit_manifest(lambda d: _practice(d).__setitem__("seed_search", {})), "запрещённый ключ"),
-    ("schema", _edit_manifest(lambda d: d.__setitem__("schema", "course-export/2")), "schema = 'course-export/2'"),
+    ("schema", _edit_manifest(lambda d: d.__setitem__("schema", "course-export/1")), "schema = 'course-export/1'"),
     ("seed_list", _edit_manifest(lambda d: _practice(d).__setitem__("seed", [1, 2])), "seed — одно целое"),
     ("path_kind", _edit_manifest(lambda d: d["items"][0].__setitem__("path", "lectures/01x")), "по виду lecture"),
+    ("path_old", _edit_manifest(lambda d: d["items"][17].__setitem__("path", "practices/П1")), "по виду practice"),
+    ("path_number", _edit_manifest(lambda d: d["items"][17].__setitem__("path", _pp(2))),
+     "каталожный номер '19' не соответствует id 'П1'"),
+    ("path_bad_char", _edit_manifest(lambda d: d["items"][0].__setitem__("path", "lectures/01. a:b")),
+     "запрещённый символ"),
+    ("path_long", _edit_manifest(lambda d: d["items"][0].__setitem__("path", "lectures/01. " + "x" * 121)),
+     "длиннее 120"),
+    ("hours_zero", _edit_manifest(lambda d: d["items"][0].__setitem__("hours", 0)), "число ≥ 1"),
+    ("hours_text", _edit_manifest(lambda d: d["items"][0].__setitem__("hours", "1.5")), "число ≥ 1"),
+    ("hours_missing", _edit_manifest(lambda d: d["items"][0].pop("hours")),
+     "ожидались ['kind', 'id', 'version', 'hours', 'path', 'files']"),
     ("dup_id", _edit_manifest(lambda d: d["items"][1].__setitem__("id", d["items"][0]["id"])), "повторяется"),
 ]
 
@@ -256,35 +289,79 @@ def test_env164_composition_matches_source(exported):
     tracked = {p for p in _git(src, "ls-files", "-z", "--", COURSE).split("\0") if p}
     by_path = {i["path"]: {f["path"]: f["sha256"] for f in i["files"]} for i in doc["items"]}
     course = src / COURSE
+    passport = X.PASSPORT_PREFIX.encode("utf-8")
+
+    def snapshot_equals_source(rel, source_bytes):                            # снимок = источник; README — минус паспорт
+        if rel.endswith("/README.md"):
+            assert tree[rel] == X._strip_passport(source_bytes) and passport not in tree[rel], rel
+            assert source_bytes.count(b"\n") - tree[rel].count(b"\n") == 1, rel    # ровно одна строка паспорта
+        else:
+            assert tree[rel] == source_bytes, rel
+
     for n in range(1, 18):
         lid = f"{n:02d}"
         folder = next(p for p in course.iterdir() if p.is_dir() and p.name.startswith(f"{lid}. "))
         base = folder.relative_to(src).as_posix()
-        expected = {f"lectures/{lid}/{rel[len(base) + 1:]}" for rel in tracked
+        lp = _lp(lid)
+        assert lp == f"lectures/{folder.name}"                                   # имя папки исходника, номер = id
+        expected = {f"{lp}/{rel[len(base) + 1:]}" for rel in tracked
                     if rel.startswith(base + "/") and not X._lecture_excluded(rel[len(base) + 1:])}
-        got = by_path[f"lectures/{lid}"]
-        assert expected <= set(got) and f"lectures/{lid}/lecture.ipynb" in got and f"lectures/{lid}/README.md" in got
-        assert any(p.startswith(f"lectures/{lid}/figures/") for p in got)      # фигуры лекции — внутри item
+        got = by_path[lp]
+        assert expected <= set(got) and f"{lp}/lecture.ipynb" in got and f"{lp}/README.md" in got
+        assert any(p.startswith(f"{lp}/figures/") for p in got)      # фигуры лекции — внутри item
         assert not any(p.endswith(".py") or "truth" in p for p in got)
         for rel in expected:                                                   # снимок = источник, байт в байт
-            assert tree[rel] == (src / rel.replace(f"lectures/{lid}", base, 1)).read_bytes(), rel
+            snapshot_equals_source(rel, (src / rel.replace(lp, base, 1)).read_bytes())
         fig = src / f"figures/l{lid}"
         for p in sorted(fig.rglob("*")):
             if p.is_file() and p.name not in X.FIGURES_INTERNAL and p.relative_to(src).as_posix() in tracked:
-                assert got[f"lectures/{lid}/figures/{p.relative_to(fig).as_posix()}"] == hashlib.sha256(p.read_bytes()).hexdigest()
+                assert got[f"{lp}/figures/{p.relative_to(fig).as_posix()}"] == hashlib.sha256(p.read_bytes()).hexdigest()
     for n in range(1, 8):
         lid = f"П{n}"
-        got = by_path[f"practices/{lid}"]
-        assert {f"practices/{lid}/practice.ipynb", f"practices/{lid}/README.md"} <= set(got)
-        assert any(p.startswith(f"practices/{lid}/data/") for p in got) and not any("truth" in p for p in got)
+        folder = next(p for p in course.iterdir() if p.is_dir() and p.name.startswith(f"{lid}. "))
+        pp = _pp(n)
+        assert pp == f"practices/{17 + n:02d}. {folder.name[4:]}"                 # П1. X → 18. X
+        got = by_path[pp]
+        assert {f"{pp}/practice.ipynb", f"{pp}/README.md"} <= set(got)
+        assert any(p.startswith(f"{pp}/data/") for p in got) and not any("truth" in p for p in got)
         assert not any("/figures/" in p for p in got)                           # практики — без фигур (ENV-55, ADR 0045)
+        snapshot_equals_source(f"{pp}/README.md", (folder / "README.md").read_bytes())
     bank = [i for i in doc["items"] if i["kind"] == "bank"]
     assert len(bank) == 9 and bank[0]["id"] == "index" and bank[0]["path"] == "bank/index.md"
     assert {f["path"] for i in bank for f in i["files"]} == {f"bank/{p.rsplit('/', 1)[-1]}" for p in tracked
-                                                           if p.startswith(f"{COURSE}/bank/") and p.endswith(".md")}
-    assert (out / "lectures/README.md").read_bytes() == (course / "README.md").read_bytes()
-    readme = (out / "README.md").read_text("utf-8")
-    assert readme != (course / "README.md").read_text("utf-8") and "export.json" in readme
+                                                            if p.startswith(f"{COURSE}/bank/") and p.endswith(".md")}
+    # README курса: снимок с перезаписью ссылок практик по каталожным номерам и банка — на уровень выше (Решение 4)
+    source_readme = (course / "README.md").read_bytes().decode("utf-8")
+    snap = tree["lectures/README.md"].decode("utf-8")
+    assert snap != source_readme and snap.count("\n") == source_readme.count("\n")    # те же строки, другие ссылки
+    assert "П1. " not in snap and "(<П" not in snap and "](bank/" not in snap
+    for n in range(1, 8):
+        name = f"{17 + n:02d}. " + FOLDER_NAMES[f"П{n}"][4:]
+        assert f"[{name}](<../practices/{name}/>)" in snap                        # таблицы
+        assert f'"{name}"]' in snap and f'href "../practices/{name}/"' in snap     # Mermaid
+    assert snap.count("click ") == 24 and snap.count('href "../practices/') == 7
+    assert "](../bank/index.md)" in snap
+    for n in range(1, 18):                                                        # ссылки лекций — как в исходнике
+        assert f"(<{FOLDER_NAMES[f'{n:02d}']}/>)" in snap
+    # practices/README.md: H1, на каждую практику раздел с каталожным номером, ссылкой, опорами и временем
+    practices = tree["practices/README.md"].decode("utf-8")
+    assert practices.startswith("# Практики\n") and passport not in practices.encode()
+    for n in range(1, 8):
+        name = f"{17 + n:02d}. " + FOLDER_NAMES[f"П{n}"][4:]
+        assert f"\n## {name}\n" in practices and f"[Открыть практику](<{name}/>)" in practices
+        assert f"**Время:** {('%g' % hc.HOURS[f'П{n}'])} ч" in practices
+    assert "### Отрабатывается" in practices and "Основывается на" in practices
+    assert "](<../lectures/" + FOLDER_NAMES["01"] + "/>)" in practices            # опора П1 → 01 — ссылка на папку
+    # README читки: шаблон без «курса I» и слова «паспорт», таблица состава с временем из паспортов
+    readme = tree["README.md"].decode("utf-8")
+    assert readme != source_readme and "export.json" in readme
+    assert "паспорт" not in readme and "курса I" not in readme and "Курс I" not in readme
+    assert "| № | Материал | Вид | Время |" in readme and readme.count(" ч |") == 24
+    for item in doc["items"]:
+        if item["kind"] != "bank":
+            assert f"| {item['id']} | [{item['path'].split('/', 1)[1]}](<{item['path']}/>) | " \
+                   f"{'лекция' if item['kind'] == 'lecture' else 'практика'} | {'%g' % item['hours']} ч |" in readme
+    assert "practices/README.md" in readme and "lectures/<NN. название>/" in readme
     assert not (out / "practice.ipynb").exists() and not (out / "site").exists()
 
 

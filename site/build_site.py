@@ -46,7 +46,7 @@ def write(path, text):
 
 
 class Lesson:
-    def __init__(self, course_no, course_dir, kind, number, folder, figures_dir=None, bank_dir=None):
+    def __init__(self, course_no, course_dir, kind, number, folder, figures_dir=None, bank_dir=None, hours=None):
         self.course_no, self.kind, self.folder = course_no, kind, folder
         self.number = number
         self.id = f'{course_no}.{number:02d}' if kind == 'theory' else f'{course_no}.П{number}'
@@ -59,6 +59,7 @@ class Lesson:
         self.playbook_dir = f'course-{course_no}/{self.slug}-playbook'
         self.figures_dir = figures_dir  # ENV-34e-b: у режима repo фигуры лежат внутри item-каталога
         self.bank_dir = bank_dir        # ENV-34e-b: банк разминок репозитория читки (bank/ в корне)
+        self.hours = hours              # ENV-56b: из export.json (режим repo); None — паспорт README (env/build.py)
         title_line = read(self.readme).split('\n')[0] if self.readme.exists() else ''
         self.title = re.sub(r'^#\s*(?:\d+\.|П\d+\.)\s*', '', title_line) or folder.name.split('. ', 1)[-1]
 
@@ -83,9 +84,10 @@ class ReaderSource:
     """Режим `--source repo` (ENV-34e-b): стенд читает только репозиторий читки по `export.json`.
 
     Сначала `verify` (импорт `practice-kit/kit/export.py` из кода стенда) — ошибка отменяет сборку.
-    Затем материалы берутся из item-каталогов (`lectures/<NN>`, `practices/<ПN>`, `bank/`), фигуры —
-    из `figures/` внутри item, блоки M1–M7 — из `lectures/README.md`. Ссылки источника на папки занятий
-    в снимках переписываются в страницы стенда, остальные — в URL репозитория читки.
+    Затем материалы берутся из item-каталогов (`lectures/<NN. имя>`, `practices/<17+N. имя>`, `bank/`), фигуры —
+    из `figures/` внутри item, часы занятий — из `items[].hours`, блоки M1–M7 — из `lectures/README.md`.
+    Ссылки источника на папки занятий в снимках переписываются в страницы стенда, остальные — в URL репозитория
+    читки; Mermaid-карта страницы курса (GitHub рендерит сам, MkDocs — нет) заменяется ссылкой на «Лекторий» (ENV-56).
     """
 
     SOURCE_REPO = 'Alberelloo/Hypothesis-Testing-Course'
@@ -128,9 +130,12 @@ class ReaderSource:
         return self.doc
 
     def course_folder(self):
-        """Имя каталога курса в исходном репозитории (только для распознавания ссылок в снимках)."""
+        """Имя каталога курса в исходном репозитории (только для распознавания ссылок в снимках).
+        ENV-56: заголовок README читки — без номера («Дизайн и анализ экспериментов»), каталог исходника —
+        «1. Дизайн и анализ экспериментов»; распознаём обе формы заголовка (старый — с номером)."""
         line = read(self.reader / 'lectures' / 'README.md').split('\n')[0]
-        return line[2:].strip() if line.startswith('# ') else line.strip()
+        title = line[2:].strip() if line.startswith('# ') else line.strip()
+        return title if re.match(r'^\d\.\s', title) else f'{self.course_no}. {title}'
 
     def modules(self):
         """`modules` для build_pages/build_config/env.build: один курс, занятия из items `export.json`."""
@@ -150,9 +155,24 @@ class ReaderSource:
             folder = self.reader / item['path']
             bucket.append(Lesson(self.course_no, course, kind, number, folder,
                                  figures_dir=folder / 'figures',
-                                 bank_dir=self.reader / 'bank'))
+                                 bank_dir=self.reader / 'bank', hours=item['hours']))
         return [(self.course_no, course, sorted(lectures, key=lambda l: l.number)
                  + sorted(practices, key=lambda l: l.number))]
+
+    MERMAID_RX = re.compile(r'(?ms)^```mermaid[ \t]*\n.*?^```[ \t]*\n?')
+
+    def rewrite_course_page(self, docs_dir):
+        """ENV-56: Mermaid-блок страницы курса (карта `lectures/README.md`) на сайте не рендерится — заменяется
+        абзацем со ссылкой на главную «Лектория» (`env/index.html` рядом с docs/). Один блок — одна замена;
+        блока нет (старый экспорт) — страница не меняется."""
+        page = Path(docs_dir) / f'course-{self.course_no}' / 'index.md'
+        text = read(page)
+        link = os.path.relpath('env/index.html', page.parent.relative_to(docs_dir).as_posix()).replace('\\', '/')
+        new, count = self.MERMAID_RX.subn(
+            f'Карта в интерактивном виде — на главной [«Лекторий»]({link}): темы, уровни и часы занятий.\n', text)
+        if count:
+            write(page, new)
+        return count
 
     def rewrite_docs(self, docs_dir, modules):
         """Снимки ссылаются на папки курса исходного репозитория; в страницах стенда — страницы стенда
@@ -320,9 +340,16 @@ def published_files(modules):
 
 
 def make_link_rewriter(lessons_by_path, modules, from_page):
-    """Заменяет ссылки на папки занятий и курсов (GitHub-ссылки и относительные) на ссылки внутри сайта."""
+    """Заменяет ссылки на папки занятий и курсов (GitHub-ссылки и относительные) на ссылки внутри сайта.
+
+    ENV-56: относительные формы README курса и README читки — по имени папки занятия: `(<NN. имя/>)`,
+    `(<lectures/NN. имя/>)`, `(<../practices/NN. имя/…>)`; банк — `bank/<файл>` и `../bank/<файл>` (в том числе
+    без угловых скобок). Остальные относительные ссылки не трогаются.
+    """
     by_path = dict(lessons_by_path)
     course_pages = {COURSE_FOLDERS[no]: f'course-{no}/index.md' for no, _, _ in modules}
+    by_folder = {lesson.folder.name: lesson for lesson in by_path.values()}
+    bank_pages = {f'bank/{p.name}': f'course-{no}/bank/{p.name}' for no, d, _ in modules for p in bank_files(d)}
 
     def to_site(path_text):
         path = unquote(path_text).strip('/').replace('\\', '/')
@@ -330,6 +357,15 @@ def make_link_rewriter(lessons_by_path, modules, from_page):
             return page_link(from_page, by_path[path].page)
         if path in course_pages:
             return page_link(from_page, course_pages[path])
+        rel = re.sub(r'^(?:\.\./)+', '', path)        # относительно README курса/читки
+        if rel in bank_pages:
+            return page_link(from_page, bank_pages[rel])
+        head, slash, suffix = rel.partition('/')
+        if head in ('lectures', 'practices'):
+            head, slash, suffix = suffix.partition('/')
+        lesson = by_folder.get(head)
+        if lesson:
+            return page_link(from_page, lesson.page)
         return None
 
     def rewrite(text):
@@ -343,7 +379,15 @@ def make_link_rewriter(lessons_by_path, modules, from_page):
             site = to_site(m.group(1))
             return f'({site})' if site else m.group(0)
 
-        return re.sub(r'\(<([^>]+)>\)', angle, text)
+        text = re.sub(r'\(<([^>]+)>\)', angle, text)
+
+        def plain(m):
+            site = to_site(m.group(1))
+            return f']({site})' if site else m.group(0)
+
+        if from_page.endswith('.md'):                 # R2: с md-страниц — файловая форма; ноутбуки — R1 (mkdocs-jupyter)
+            text = re.sub(r'\]\(([^)\s<>#]+)\)', plain, text)
+        return text
     return rewrite
 
 
@@ -648,6 +692,8 @@ def main():
         build_pages(modules)
         if source is not None:
             source.rewrite_docs(DOCS, modules)
+            replaced = source.rewrite_course_page(DOCS)   # ENV-56: Mermaid-карта → ссылка на «Лекторий»
+            print(f'course page: mermaid blocks replaced: {replaced}')
         shutil.copy(code_root / 'site' / 'extra.css', DOCS / 'extra.css')
         build_config(modules)
         (OUT / 'hooks').mkdir()

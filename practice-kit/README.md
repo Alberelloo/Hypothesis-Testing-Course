@@ -50,7 +50,7 @@ python site/publish_reader.py --export <dir> --remote <url>   # публикац
 Публичный репозиторий читки (`reader_repo` в `export.toml` — `Alberelloo/Design_and_Analysis_of_Experiments-AITH-2027`) —
 это **снимок экспорта**, а не ветка источника: у источника объектный формат SHA-1, у нового репозитория GitHub — SHA-256,
 `git push` между ними невозможен (ADR 0044). Публикация — импорт: один корневой коммит `Publish <source.commit>` на
-публикацию, `main` заменяется целиком. Состав снимка описывает `export.json` (схема `course-export/1`) — единственный
+публикацию, `main` заменяется целиком. Состав снимка описывает `export.json` (схема `course-export/2`, ENV-56) — единственный
 указатель; `verify` и стенд (`.github/workflows/pages.yml`, ENV-53) читают только его и перечисленные в нём файлы.
 
 Коды выхода: **0** — успех; **1** — ошибка экспорта/проверки/публикации; **2** — неверное использование (argparse).
@@ -66,13 +66,23 @@ python site/publish_reader.py --export <dir> --remote <url>   # публикац
 
 Что входит в экспорт — и только это:
 
-- `README.md` — «что здесь и как читать» (шаблон кита, не снимок README источника);
-- `export.json` — `source{repo, commit, kit_sha256}`, `docs[{path, sha256}]`, `items[{kind, id, version, path, files[{path, sha256}], practice{…}}]`;
-- `lectures/README.md` — снимок README курса (порядок прохождения; нужен стенду); `lectures/<NN>/` — снимок занятия
-  (`lecture.ipynb`, `README.md`, `assets/`, `data/`, `playbook/`, `figures/<slug>/`) без `*.py`, `truth*`, `data/manifest.json`;
-- `practices/<ПN>/` — `practice.ipynb` и `data/*` сборки кита **без истины** (`truth.*`), `README.md` занятия —
-  **без фигур** (решение B, [ADR 0045](../docs/decisions/0045-practice-figures-in-export.md), ENV-55);
+- `README.md` — «что здесь и как читать» (шаблон кита, не снимок README источника): структура, «как читать», таблица
+  «Состав» (`| № | Материал | Вид | Время |`, время — из паспортов исходника, `items[].hours`);
+- `export.json` — `source{repo, commit, kit_sha256}`, `docs[{path, sha256}]` (три README),
+  `items[{kind, id, version, hours, path, files[{path, sha256}], practice{…}}]` (`hours` — только у лекций и практик);
+- `lectures/README.md` — снимок README курса (карта прохождения по темам; нужен стенду), ссылки практик переписаны
+  на папки читки по каталожным номерам (`(<П1. X/>)` → `(<../practices/18. X/>)`), банк — `../bank/`;
+- `lectures/<NN. название>/` — снимок лекции (`lecture.ipynb`, `README.md` **без строки паспорта** `> **Курс:**`,
+  `assets/`, `data/`, `playbook/`, `figures/<slug>/`) без `*.py`, `truth*`, `data/manifest.json`; `NN` = номер лекции,
+  название = имя папки исходника;
+- `practices/README.md` — о каждой практике: что отрабатывает, на чём основывается, время (из паспортов исходника);
+- `practices/<17+N. название>/` — `practice.ipynb` и `data/*` сборки кита **без истины** (`truth.*`), `README.md` занятия
+  без паспорта и **без фигур** (решение B, [ADR 0045](../docs/decisions/0045-practice-figures-in-export.md), ENV-55);
+  `18. …` = П1, …, `24. …` = П7 (каталожный номер — идентификатор, не порядок прохождения; ENV-56);
 - `bank/*.md` — разминки курса.
+
+`verify` сверяет и правила путей: вид (`lectures/<NN. …>`, `practices/<NN. …>`, `bank/<id>.md`), каталожный номер по `id`,
+имя без `/ \ : * ? " < > |` и не длиннее 120, `files[].path` внутри `path`, `hours` — число ≥ 1.
 
 **Фигуры в экспорте.** У лекций `figures/<slug>/` входит в item, и манифест фигур обязан соответствовать ноутбуку
 (иначе rc 1 — как и раньше). У практик фигур нет осознанно: сборки кита не порождают графических выводов

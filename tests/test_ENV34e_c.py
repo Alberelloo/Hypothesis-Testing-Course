@@ -100,6 +100,11 @@ def _ls_remote(remote):
     return proc.stdout.strip()
 
 
+def _paths(doc):
+    """`{id: path}` занятий из export.json — каталожные пути читки (ENV-56b)."""
+    return {i['id']: i['path'] for i in doc['items'] if i['kind'] != 'bank'}
+
+
 @pytest.fixture(scope='module')
 def exported(tmp_path_factory):
     tmp = tmp_path_factory.mktemp('env34ec_export')
@@ -204,13 +209,14 @@ def test_env165_clone_verify_with_autocrlf_config(exported, tmp_path):
     assert bad.returncode == 1 and bad.stdout == ''
 
 
-def test_env165_tampering_and_extra_file_red(published, tmp_path):
+def test_env165_tampering_and_extra_file_red(published, exported, tmp_path):
     base = published['clone']
     copy = tmp_path / 'tampered'
     shutil.copytree(base, copy)
+    paths = _paths(exported['doc'])
 
     # Подмена байта -> verify красный (sha256 не совпал), CLI rc 1.
-    lecture = copy / 'lectures' / '01' / 'lecture.ipynb'
+    lecture = copy / paths['01'] / 'lecture.ipynb'
     original = lecture.read_bytes()
     lecture.write_bytes(original + b'\n')
     errors, _ = X.verify(copy)
@@ -222,7 +228,7 @@ def test_env165_tampering_and_extra_file_red(published, tmp_path):
     assert X.verify(copy)[0] == []
 
     # Лишний файл истины -> красный.
-    truth = copy / 'practices' / 'П2' / 'data' / 'truth.json'
+    truth = copy / paths['П2'] / 'data' / 'truth.json'
     truth.write_text('{"a": 1}', encoding='utf-8')
     errors, _ = X.verify(copy)
     reasons = '\n'.join(f'{p}: {r}' for p, r in errors)
@@ -230,7 +236,7 @@ def test_env165_tampering_and_extra_file_red(published, tmp_path):
     truth.unlink()
 
     # Обычный лишний файл -> красный.
-    junk = copy / 'practices' / 'П2' / 'notes.txt'
+    junk = copy / paths['П2'] / 'notes.txt'
     junk.write_text('x\n', encoding='utf-8')
     errors, _ = X.verify(copy)
     assert any('лишний файл' in reason for _, reason in errors), errors
@@ -247,12 +253,13 @@ def test_env165_tampering_and_extra_file_red(published, tmp_path):
 def test_env165_publisher_refuses_bad_export_before_push(exported, tmp_path, case):
     bad = tmp_path / ('bad_' + case)
     shutil.copytree(exported['out'], bad)
+    paths = _paths(exported['doc'])
     if case == 'tampered':
-        target = bad / 'lectures' / '01' / 'lecture.ipynb'
+        target = bad / paths['01'] / 'lecture.ipynb'
         target.write_bytes(target.read_bytes() + b'\n')
         expected = 'sha256 не совпал'
     else:
-        target = bad / 'practices' / 'П2' / 'data' / 'truth.json'
+        target = bad / paths['П2'] / 'data' / 'truth.json'
         target.write_text('{"a": 1}', encoding='utf-8')
         expected = 'истина'
     remote = _make_bare(tmp_path / ('aith_' + case + '.git'))

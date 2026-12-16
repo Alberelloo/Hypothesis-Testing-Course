@@ -1079,16 +1079,22 @@ MODULE_SHORT = {
 }
 
 
-def _parse_blocks(plan_path):
-    """Модули M1–M7 из раздела «Порядок прохождения» PLAN.md.
+def _parse_blocks(plan_path, reader=False):
+    """Модули M1–M7: режим source — раздел «Порядок прохождения» PLAN.md; режим repo (`reader=True`, ENV-56b) —
+    раздел «Список материалов» `lectures/README.md` репозитория читки.
 
-    Токены строк вида «01 → 02 → П1» переводятся в слаги; порядок модулей и занятий внутри
-    модуля — порядок прохождения (детерминированный, не по номеру занятия). Правило собрано
-    здесь, а не размазано по JS: один источник правды для главной страницы.
+    PLAN.md: токены строк вида «01 → 02 → П1» переводятся в слаги; порядок модулей и занятий внутри
+    модуля — порядок прохождения (детерминированный, не по номеру занятия).
+    README читки: `### <тема>` → блок (`id` = M<k> по порядку следования, `title` = `short` = тема), слаги —
+    по строкам таблиц `| NN |` / `| ПN |` в порядке следования; Mermaid-карта и строка порядка не парсятся.
+    Правило собрано здесь, а не размазано по JS: один источник правды для главной страницы.
     """
+    text = plan_path.read_text(encoding='utf-8').replace('\r\n', '\n')
+    if reader:
+        return _parse_reader_blocks(text)
     blocks = []
     cur = None
-    for line in plan_path.read_text(encoding='utf-8').replace('\r\n', '\n').split('\n'):
+    for line in text.split('\n'):
         m = re.match(r'^###\s+(M\d+)\s*·\s*(.+?)\s*$', line)
         if m:
             mid = m.group(1)
@@ -1105,6 +1111,32 @@ def _parse_blocks(plan_path):
         tokens = [t.strip() for t in line.split('→')]
         if tokens and all(re.match(r'^(?:П\d+|\d{1,2})$', t) for t in tokens):
             cur['slugs'].extend(_token_slug(t) for t in tokens)
+    return blocks
+
+
+READER_ROW_RX = re.compile(r'^\|\s*(П\d+|\d{2})\s*\|')
+
+
+def _parse_reader_blocks(text):
+    """Блоки из «Списка материалов» README читки (ENV-56b): `### <тема>` внутри раздела `## Список материалов`
+    открывает блок M<k> (по порядку), строки таблиц `| NN |`/`| ПN |` добавляют слаги; Mermaid-блок и строка
+    порядка парсером игнорируются (не начинаются с `| NN |`). Вне раздела строки не читаются."""
+    blocks, cur, in_list = [], None, False
+    for line in text.split('\n'):
+        if line.startswith('## '):
+            in_list = line.strip() == '## Список материалов'
+            cur = None
+            continue
+        if not in_list:
+            continue
+        m = re.match(r'^###\s+(.+?)\s*$', line)
+        if m:
+            cur = {'id': f'M{len(blocks) + 1}', 'title': m.group(1), 'short': m.group(1), 'slugs': []}
+            blocks.append(cur)
+            continue
+        m = READER_ROW_RX.match(line) if cur is not None else None
+        if m:
+            cur['slugs'].append(_token_slug(m.group(1)))
     return blocks
 
 
@@ -1138,7 +1170,9 @@ def _build_lesson(lesson, nb, env_dst, block_id=None):
         # ENV-31: статичный график, байт в байт равный кадру по умолчанию interact, — дубль: в чтении скрыт.
         _mark_twin_figures(data, _figures_manifest(lesson) or {}, slug)
     readme_text = lesson.readme.read_text(encoding='utf-8').replace('\r\n', '\n') if lesson.readme.exists() else ''
-    hours = _lesson_hours(readme_text)
+    hours = getattr(lesson, 'hours', None)      # ENV-56b: режим repo — из export.json (паспорта в снимках нет)
+    if hours is None:
+        hours = _lesson_hours(readme_text)       # режим source — паспорт README
     if hours is not None:
         _add_subtitles(data, _kind_label(lesson.kind), hours)
     # ENV-13: медиа и ссылки markdown-ячеек. Картинки (и их пары тем) и data/ копируются рядом
@@ -1240,10 +1274,11 @@ def build_bundle(modules, out):
         shutil.copytree(env_src / sub, env_dst / sub)
 
     root = Path(__file__).resolve().parent.parent
-    # ENV-34e-b: в режиме repo блоки M1–M7 — из `lectures/README.md` («Порядок прохождения»),
+    # ENV-34e-b/ENV-56b: в режиме repo блоки M1–M7 — из «Списка материалов» `lectures/README.md`,
     # путь передаёт course_dir (ReaderCourse.blocks_path); в режиме source — прежний PLAN.md.
     blocks_path = getattr(modules[0][1], 'blocks_path', None) if modules else None
-    blocks = _parse_blocks(Path(blocks_path) if blocks_path is not None else root / 'PLAN.md')
+    blocks = _parse_blocks(Path(blocks_path) if blocks_path is not None else root / 'PLAN.md',
+                           reader=blocks_path is not None)
     block_of = {slug: b['id'] for b in blocks for slug in b['slugs']}
 
     lessons = [l for _, _, ls in modules for l in ls]

@@ -1,6 +1,6 @@
 """Экспорт репозитория читки по `export.json` и его проверка (ENV-34e, разделы A–B, E; формат — ENV-34 §E, E1–E6).
 
-    python -m practice_kit export --out <dir>     # собрать репозиторий читки (course-export/1) в пустой каталог
+    python -m practice_kit export --out <dir>     # собрать репозиторий читки (course-export/2) в пустой каталог
     python -m practice_kit verify <dir>           # проверить копию репозитория читки по export.json, без исходников
 
 Что делает `export`. Вход — `practice-kit/export.toml` (course-export-config/1), каталог курса, `figures/` и кит
@@ -12,18 +12,25 @@
 только отслеживаемые файлы (`git ls-files`), поэтому экспорт из чистого клона того же коммита даёт те же байты
 (E6). Всё собирается в памяти, проходит самопроверку (`verify` по дереву в памяти) и только потом пишется в `--out`.
 
-Состав репозитория читки: `README.md` (шаблон кита), `export.json`, `lectures/README.md` (снимок README курса),
-`lectures/<NN>/` (снимок занятия без `*.py`, `truth*`, `data/manifest.json`, кэшей + `figures/<slug>/**` внутри
-item), `practices/<ПN>/` (`practice.ipynb` и `data/*` сборки без истины, README занятия — **без фигур**: сборки
-кита не порождают графических выводов, результаты читаются по таблицам в выводах ноутбука; `figures/p*` экспорт
-не читает; если в сборке появится графика — вывод `image/*` или импорт библиотеки графиков — экспорт
-останавливается с rc 1, не теряя её молча (`_practice_media_guard`, ENV-55, ADR 0045); в stderr — одна строка
-`ИНФО`), `bank/*.md`. Не входят: `practice-kit/**`, `site/**`,
+Состав репозитория читки (ENV-56, каталожные пути): `README.md` (шаблон кита), `export.json`,
+`lectures/README.md` (снимок README курса со ссылками практик по каталожным номерам — `_reader_links`),
+`practices/README.md` (генерируется из паспортов исходника — `_practices_readme`),
+`lectures/<NN. имя папки исходника>/` (снимок занятия без `*.py`, `truth*`, `data/manifest.json`, кэшей +
+`figures/<slug>/**` внутри item), `practices/<17+N. имя>/` (`practice.ipynb` и `data/*` сборки без истины, README
+занятия — **без фигур**: сборки кита не порождают графических выводов, результаты читаются по таблицам в выводах
+ноутбука; `figures/p*` экспорт не читает; если в сборке появится графика — вывод `image/*` или импорт библиотеки
+графиков — экспорт останавливается с rc 1, не теряя её молча (`_practice_media_guard`, ENV-55, ADR 0045); в stderr —
+одна строка `ИНФО`), `bank/*.md`. Каталожный номер — идентификатор (П1 → 18, …, П7 → 24), а не порядок прохождения:
+порядок — в карте `lectures/README.md`; `id` занятий не меняются (`01`…`17`, `П1`…`П7`). Снимок `README.md` занятия =
+исходник минус строки, начинающиеся с `> **Курс:**` (паспорт остаётся только в источнике — `_strip_passport`), остальное
+байт в байт. Не входят: `practice-kit/**`, `site/**`,
 `env/**`, `tests/**`, `reports/**`, `docs/**`, `PLAN.md`, `ai-track/**`, `figures/` корня, README курса в корне,
 `figures/<slug>/numbers.md` (протокол сверки, ENV-162 запрещает `numbers.*`) и `run-outputs.json` (не в git).
 
-`export.json` (course-export/1): `schema`, `source{repo, commit, kit_sha256}`, `docs[{path, sha256}]` (README.md и
-lectures/README.md), `items[{kind, id, version, path, files[{path, sha256}], practice?}]`; `practice` только у
+`export.json` (course-export/2): `schema`, `source{repo, commit, kit_sha256}`, `docs[{path, sha256}]` (README.md,
+lectures/README.md, practices/README.md), `items[{kind, id, version, hours, path, files[{path, sha256}], practice?}]`;
+`hours` — время занятия из паспорта исходника (`**Время:** X ч`), число, кратное 1.5 (у разминок ключа нет — это файл
+без паспорта); `practice` только у
 практик: `{skeleton{id, version, sha256}, case{id, version, sha256}, dgp{id, sha256}, seed,
 llm{model, prompt_sha256}|null, review{reviewer}}` из манифеста сборки. Пути — POSIX от корня репозитория читки;
 `source.repo` — репозиторий читки (`reader_repo` конфига: стенд переписывает ссылки на него), `source.commit` —
@@ -59,7 +66,7 @@ KIT = ROOT / "practice-kit"
 CONFIG = KIT / "export.toml"
 REVIEWS = KIT / "reviews"
 CONFIG_SCHEMA = "course-export-config/1"
-EXPORT_SCHEMA = "course-export/1"
+EXPORT_SCHEMA = "course-export/2"
 REVIEW_SCHEMA = "practice-review/1"
 CONFIG_KEYS = ("schema", "course", "reader_repo", "practice")
 PRACTICE_KEYS = ("lesson", "case", "version")
@@ -67,7 +74,9 @@ REVIEW_KEYS = ("schema", "case", "version", "reviewer", "notebook_sha256")
 TOP_KEYS = ("schema", "source", "docs", "items")
 SOURCE_KEYS = ("repo", "commit", "kit_sha256")
 ENTRY_KEYS = ("path", "sha256")
-ITEM_KEYS = ("kind", "id", "version", "path", "files")
+# Ключи item: лекции и практики — с `hours` (из паспорта исходника, ENV-56); разминки — файл без паспорта, без часов.
+ITEM_KEYS = ("kind", "id", "version", "hours", "path", "files")
+BANK_ITEM_KEYS = ("kind", "id", "version", "path", "files")
 PRACTICE_ITEM_KEYS = ITEM_KEYS + ("practice",)
 PRACTICE_E_KEYS = ("skeleton", "case", "dgp", "seed", "llm", "review")
 ID_KEYS = ("id", "version", "sha256")
@@ -76,7 +85,21 @@ LLM_KEYS = ("model", "prompt_sha256")
 REVIEW_E_KEYS = ("reviewer",)
 KINDS = ("lecture", "practice", "bank")
 ID_RX = {"lecture": r"\d{2}", "practice": r"П\d", "bank": r"[^/\\]+"}
-ITEM_PATH = {"lecture": "lectures/{id}", "practice": "practices/{id}", "bank": "bank/{id}.md"}
+# Каталожные пути item (ENV-56): lectures/<NN. имя>, practices/<17+N. имя>, bank/<id>.md. Имя папки в читке — имя
+# папки исходника с каталожным номером вместо префикса `01.`/`П1.` (П1. X → 18. X); NN — идентификатор, не порядок.
+ITEM_PATH_RX = {
+    "lecture": re.compile(r"^lectures/(0[1-9]|1[0-7])\. \S.+$"),
+    "practice": re.compile(r"^practices/(1[89]|2[0-4])\. \S.+$"),
+    "bank": re.compile(r"^bank/[^/\\]+\.md$"),
+}
+ITEM_PATH_EXAMPLE = {"lecture": "lectures/<NN>. <имя>", "practice": "practices/<18-24>. <имя>",
+                     "bank": "bank/<id>.md"}
+NAME_BAD_RX = re.compile(r'[/\\:*?"<>|]')
+NAME_MAX = 120
+PASSPORT_PREFIX = "> **Курс:**"              # паспорт занятия в читку не попадает (ENV-56)
+HOURS_RX = re.compile(r"\*\*Время:\*\*\s*([\d.]+)\s*ч")
+DEPS_RX = re.compile(r"\*\*Опирается на:\*\*\s*([^·\n]+)")
+LESSON_ID_RX = re.compile(r"П\d|\d{2}")
 TOP_ENTRIES = ("README.md", "export.json", "lectures", "practices", "bank")
 LESSON_RX = re.compile(r"^(\d{2}|П\d)\. ")
 REPO_RX = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -111,6 +134,10 @@ def _sha(data):
 
 def _is_int(x):
     return isinstance(x, int) and not isinstance(x, bool)
+
+
+def _is_number(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
 
 
 def _warn(message):
@@ -197,7 +224,7 @@ def _parse_manifest(text, where, err):
     return doc
 
 
-# ---------------------------------------------------------------- verify: схема course-export/1
+# ---------------------------------------------------------------- verify: схема course-export/2
 def _keys(doc, keys, where, err):
     """Ключи ровно `keys` и в том же порядке (схема закрытая)."""
     if not isinstance(doc, dict):
@@ -251,8 +278,33 @@ def _check_practice(pr, where, err):
         err(f"{where}:review.reviewer", "reviewer пуст — комплект без ревью не экспортируется")
 
 
+def _catalog_number(lid):
+    """Каталожный номер занятия по id: лекция — свой номер, практика — 17 + N (П1 → 18; ENV-56)."""
+    return lid if lid[0].isdigit() else f"{17 + int(lid[1:]):02d}"
+
+
+def _path_problem(kind, ident, path):
+    """Почему `path` item не по схеме (ENV-56), или None: вид пути, каталожный номер по id, имя без запрещённых
+    символов (`/ \\ : * ? " < > |`) и не длиннее 120; у разминки путь — сам файл `bank/<id>.md`."""
+    if not isinstance(path, str) or not ITEM_PATH_RX[kind].fullmatch(path):
+        return f"path = {path!r}: по виду {kind} ожидается {ITEM_PATH_EXAMPLE[kind]!r}"
+    if kind == "bank":
+        if path != f"bank/{ident}.md":
+            return f"path = {path!r}: у разминки путь — bank/<id>.md"
+        return None
+    number, _, name = path.split("/", 1)[1].partition(". ")
+    expected = _catalog_number(ident)
+    if number != expected:
+        return f"path = {path!r}: каталожный номер {number!r} не соответствует id {ident!r} (ожидается {expected})"
+    if NAME_BAD_RX.search(name):
+        return f"path = {path!r}: имя содержит запрещённый символ (/ \\ : * ? \" < > |)"
+    if len(name) > NAME_MAX:
+        return f"path = {path!r}: имя длиннее {NAME_MAX} символов"
+    return None
+
+
 def _check_item(item, where, err):
-    """Один item: вид, id, path, version, files, practice. Возвращает kind или None, если item не разобран."""
+    """Один item: вид, id, hours, path, version, files, practice. Возвращает kind или None, если item не разобран."""
     if not isinstance(item, dict):
         err(where, "ожидается объект")
         return None
@@ -260,14 +312,18 @@ def _check_item(item, where, err):
     if kind not in KINDS:
         err(f"{where}:kind", f"kind = {kind!r}: допустимы {', '.join(KINDS)}")
         return None
-    if not _keys(item, PRACTICE_ITEM_KEYS if kind == "practice" else ITEM_KEYS, where, err):
+    keys = {"lecture": ITEM_KEYS, "practice": PRACTICE_ITEM_KEYS, "bank": BANK_ITEM_KEYS}[kind]
+    if not _keys(item, keys, where, err):
         return None
     ident, path = item["id"], item["path"]
     if not isinstance(ident, str) or not re.fullmatch(ID_RX[kind], ident):
         err(f"{where}:id", f"id = {ident!r} не по виду {kind}")
         return kind
-    if path != ITEM_PATH[kind].format(id=ident):
-        err(f"{where}:path", f"path = {path!r}: по виду {kind} ожидается {ITEM_PATH[kind].format(id=ident)!r}")
+    if kind != "bank" and (not _is_number(item["hours"]) or item["hours"] < 1):
+        err(f"{where}:hours", f"hours = {item['hours']!r}: время занятия из паспорта исходника — число ≥ 1, кратное 1.5")
+    problem = _path_problem(kind, ident, path)
+    if problem:
+        err(f"{where}:path", problem)
     if not _is_int(item["version"]) or item["version"] < 1:
         err(f"{where}:version", "version — целое ≥ 1")
     files = item["files"]
@@ -475,9 +531,69 @@ def _lecture_excluded(sub):
             or any(p in CACHE_DIRS for p in parts[:-1]) or name in FIGURES_INTERNAL)
 
 
-def _title(readme_bytes):
-    first = readme_bytes.decode("utf-8").split("\n", 1)[0]
-    return re.sub(r"^#\s*(?:\d+\.|П\d+\.)\s*", "", first.strip())
+def _folder_name(lid, source_name):
+    """Имя папки занятия в читке: имя папки исходника с каталожным номером вместо префикса (`П1. X` → `18. X`)."""
+    prefix, sep, name = source_name.partition(". ")
+    if not sep or not name:
+        raise ExportError(f"{source_name!r}: имя папки занятия не по виду '<NN>. <имя>'")
+    if NAME_BAD_RX.search(name) or len(name) > NAME_MAX:
+        raise ExportError(f"{source_name!r}: имя после префикса содержит запрещённый символ или длиннее {NAME_MAX}")
+    return f"{_catalog_number(lid)}. {name}"
+
+
+def _item_path(lid, source_name):
+    return f"{'lectures' if lid[0].isdigit() else 'practices'}/{_folder_name(lid, source_name)}"
+
+
+def _strip_passport(data):
+    """Снимок README занятия = исходник минус строки, начинающиеся с `> **Курс:**`; остальное — байт в байт (ENV-56)."""
+    return b"\n".join(line for line in data.split(b"\n") if not line.startswith(PASSPORT_PREFIX.encode("utf-8")))
+
+
+def _passport(readme_bytes, lid):
+    """`(hours, [id опор])` из паспорта README занятия (`**Время:** X ч`, `**Опирается на:** …`) — единственный
+    источник часов; время обязано быть кратным 1.5 (как и часы на сайте)."""
+    passport = next((l for l in readme_bytes.decode("utf-8").split("\n") if l.startswith(PASSPORT_PREFIX)), "")
+    m = HOURS_RX.search(passport)
+    if not m:
+        raise ExportError(f"{lid}: в паспорте README нет «**Время:** <число> ч»")
+    hours = float(m.group(1))
+    if hours <= 0 or abs(hours / 1.5 - round(hours / 1.5)) > 1e-9:
+        raise ExportError(f"{lid}: время {hours!r} ч из паспорта не кратно 1.5")
+    deps = DEPS_RX.search(passport)
+    return (int(hours) if hours.is_integer() else hours), (LESSON_ID_RX.findall(deps.group(1)) if deps else [])
+
+
+def _section(text, name):
+    """Тело раздела `## <name>` до следующего заголовка `## ` — как есть, без крайних пустых строк."""
+    m = re.search(rf"(?ms)^## {re.escape(name)}[ \t]*\n(.*?)(?=^## |\Z)", text)
+    return m.group(1).strip("\n") if m else ""
+
+
+def _first_sentence(text):
+    """Первая фраза README после заголовка (строки паспорта пропускаются) — о чём занятие."""
+    for line in text.split("\n"):
+        line = line.strip()
+        if not line or line.startswith("#") or line.startswith(PASSPORT_PREFIX):
+            continue
+        return re.split(r"(?<=[.!?])\s", line, 1)[0]
+    return ""
+
+
+def _fmt_hours(hours):
+    return "%g" % hours
+
+
+def _reader_links(text, practice_names):
+    """Снимок `lectures/README.md` (спека ENV-56, Решение 4): текст и адреса ссылок практик — по каталожным
+    номерам и папкам читки: `[П1. X]` → `[18. X]`, `(<П1. X/…>)` → `(<../practices/18. X/…>)`, Mermaid — те же
+    имена и `href "../practices/18. X/"`; `(bank/…)` → `(../bank/…)`. Ссылки на лекции не меняются."""
+    for old, new in practice_names.items():
+        text = text.replace(f"(<{old}/", f"(<../practices/{new}/")
+        text = text.replace(f"[{old}]", f"[{new}]")
+        text = text.replace(f'"{old}"', f'"{new}"')
+        text = text.replace(f'href "{old}/"', f'href "../practices/{new}/"')
+    return text.replace("](bank/", "](../bank/").replace("(<bank/", "(<../bank/")
 
 
 def _figures(slug, prefix, notebook_sha, files):
@@ -557,43 +673,52 @@ def _practice_media_guard(nb, where):
                           "выполняется, чтобы не потерять графику молча (ENV-55, ADR 0045): " + "; ".join(found))
 
 
-def _readme(cfg, commit, lectures, practices, bank, titles):
-    """README.md репозитория читки — шаблон кита (не снимок исходного README); без времени и абсолютных путей."""
-    rows = [f"| лекция | {lid} | lectures/{lid} | {titles[lid]} |" for lid in lectures]
-    rows += [f"| практика | {lid} | practices/{lid} | {titles[lid]} |" for lid in practices]
-    rows += [f"| разминка | {name[:-3]} | bank/{name} | — |" for name in bank]
+def _readme(cfg, commit, rows):
+    """README.md репозитория читки — шаблон кита (не снимок исходного README): структура с каталожными путями, как
+    читать по карте, состав со временем из паспортов; без «курса I», слова «паспорт», времени экспорта, абсолютных
+    путей и внутренних номеров (ENV-56)."""
+    table = [f"| {r['id']} | [{r['name']}](<{r['path']}/>) | {r['kind']} | {_fmt_hours(r['hours'])} ч |" for r in rows]
     return "\n".join([
         f"# {cfg['course']} — материалы для чтения",
         "",
-        "Здесь лежат готовые материалы курса I: лекции, практики и разминки — в том виде, в котором их читает сайт",
+        "Здесь лежат готовые материалы курса: лекции, практики и разминки — в том виде, в котором их читает сайт",
         "курса («Лекторий»), и GitHub. Исходников здесь нет: генераторы данных, эталоны, студенческие версии и",
         "внутренние документы в этот репозиторий не попадают.",
         "",
         "## Структура",
         "",
         "```",
-        "README.md            что здесь и как читать (этот файл)",
-        "export.json          манифест состава: репозиторий, коммит источника, sha256 каждого файла",
-        "lectures/README.md   обзор курса и порядок прохождения",
-        "lectures/<NN>/       лекция: lecture.ipynb, README.md, assets/, data/, playbook/, figures/",
-        "practices/<ПN>/      практика: practice.ipynb, README.md, data/ — без фигур: таблицы в выводах ноутбука",
-        "bank/*.md            разминки (index.md первой)",
+        "README.md                  что здесь и как читать (этот файл)",
+        "export.json                манифест состава: репозиторий, коммит источника, sha256 каждого файла",
+        "lectures/README.md         обзор курса и карта прохождения",
+        "lectures/<NN. название>/   лекция: lecture.ipynb, README.md, assets/, data/, playbook/, figures/",
+        "practices/README.md        практики: о чём каждая, что отрабатывает и на чём основывается",
+        "practices/<NN. название>/  практика: practice.ipynb, README.md, data/ — без фигур: таблицы в выводах ноутбука",
+        "bank/*.md                  разминки (index.md первой)",
         "```",
+        "",
+        "Номер в имени папки — каталожный, сквозной: `lectures/01. …` … `lectures/17. …` — лекции,",
+        "`practices/18. …` … `practices/24. …` — практики (18 = П1, …, 24 = П7; в текстах занятий — «П1»…«П7»).",
+        "Номер — идентификатор, а не порядок прохождения: порядок — в карте `lectures/README.md`.",
         "",
         "## Как читать",
         "",
-        "- Лекции — по порядку прохождения из `lectures/README.md` (модули M1–M7): ноутбук `lecture.ipynb`,",
-        "  паспорт занятия — в `README.md` рядом; фигуры — в `figures/` той же папки.",
-        "- Практики — ноутбук `practice.ipynb` с данными `data/`: результаты — таблицы в выводах ноутбука,",
-        "  отдельных фигур у практик нет; паспорт (цели, время, пререквизиты) — в `README.md`.",
+        "- Начните с `lectures/README.md`: карта по семи темам с уровнями «база»/«продвинутый», опорами и",
+        "  рекомендуемым порядком прохождения.",
+        "- Лекция — ноутбук `lecture.ipynb`; цели и материалы — в `README.md` рядом; фигуры — в `figures/` той же",
+        "  папки.",
+        "- Практика — ноутбук `practice.ipynb` с данными `data/`: результаты — таблицы в выводах ноутбука,",
+        "  отдельных фигур у практик нет; что отрабатывается и на чём основывается — в `practices/README.md`.",
         "- Разминки — `bank/index.md` и файлы рядом.",
         "- Целостность копии: `export.json` хранит sha256 каждого файла и коммит источника (`source.commit`).",
         "",
         "## Состав",
         "",
-        "| Раздел | Id | Путь | Название |",
+        "| № | Материал | Вид | Время |",
         "|---|---|---|---|",
-        *rows,
+        *table,
+        "",
+        "Разминки: [банк закрытых вопросов](bank/index.md).",
         "",
         "## Происхождение",
         "",
@@ -603,10 +728,28 @@ def _readme(cfg, commit, lectures, practices, bank, titles):
     ]).encode("utf-8")
 
 
+def _practices_readme(rows):
+    """`practices/README.md` читки (ENV-56) — из паспортов и README исходника: на каждую практику `## <NN. имя папки>`
+    со ссылкой на папку, о чём она (первая фраза README), опоры из `**Опирается на:**` (ссылки на папки занятий —
+    лекций и практик), «Отрабатывается» — раздел «Цели занятия» как есть — и время. Без внутренних номеров."""
+    out = ["# Практики", "",
+           "Практики курса: ноутбуки с заданиями и данными. Что отрабатывает каждая и на каких занятиях основывается —",
+           "ниже; порядок прохождения и уровни — в [карте курса](../lectures/README.md).", ""]
+    for r in rows:
+        deps = ", ".join(f"[{d[0]}](<{d[1]}>)" for d in r["deps"]) or "—"
+        out += [f"## {r['name']}", "",
+                f"[Открыть практику](<{r['name']}/>)", "",
+                r["about"], "",
+                f"**Основывается на:** {deps} · **Время:** {_fmt_hours(r['hours'])} ч", "",
+                "### Отрабатывается", "",
+                r["goals"] or "—", ""]
+    return ("\n".join(out).rstrip("\n") + "\n").encode("utf-8")
+
+
 def _export_item(item, files):
-    """Item манифеста: ключи в порядке схемы (`practice` — только у практик), files отсортированы по пути."""
-    out = {"kind": item["kind"], "id": item["id"], "version": item["version"], "path": item["path"],
-           "files": [{"path": p, "sha256": _sha(files[p])} for p in sorted(item["files"])]}
+    """Item манифеста: ключи в порядке схемы (`hours` — у занятий, `practice` — только у практик), files отсортированы по пути."""
+    out = {k: item[k] for k in (BANK_ITEM_KEYS if item["kind"] == "bank" else ITEM_KEYS)}
+    out["files"] = [{"path": p, "sha256": _sha(files[p])} for p in sorted(item["files"])]
     if "practice" in item:
         out["practice"] = item["practice"]
     return out
@@ -646,7 +789,7 @@ def export(out, config_path=CONFIG, warn=_warn):
         raise ExportError("отслеживаемые исходники изменены — экспорт не воспроизвести по source.commit; "
                           f"закоммитьте или отмените правки: {dirty.stdout.strip().splitlines()}")
     course_tracked = _tracked([course_rel])
-    files, items, lecture_ids, practice_ids, built = {}, [], [], [], []
+    files, items, lecture_ids, practice_ids, built, practice_rows = {}, [], [], [], [], []
 
     def put(dst, data):
         if dst in files:
@@ -654,19 +797,25 @@ def export(out, config_path=CONFIG, warn=_warn):
         files[dst] = data
         return dst
 
-    # --- лекции: снимок занятия без генераторов, истины, манифеста данных и кэшей + фигуры
+    # --- лекции: снимок занятия без генераторов, истины, манифеста данных и кэшей + фигуры; README — без паспорта
     for lid in sorted(k for k in lessons if k[0].isdigit()):
         base = lessons[lid].relative_to(ROOT).as_posix()
-        prefix = f"lectures/{lid}"
+        prefix = _item_path(lid, lessons[lid].name)
+        if f"{base}/README.md" not in course_tracked:
+            raise ExportError(f"{base}/README.md: README занятия не отслеживается git")
+        hours, _deps = _passport((ROOT / base / "README.md").read_bytes(), lid)
         item_files = []
         for rel in course_tracked:
             if rel.startswith(base + "/") and not _lecture_excluded(rel[len(base) + 1:]):
-                item_files.append(put(f"{prefix}/{rel[len(base) + 1:]}", (ROOT / rel).read_bytes()))
+                sub = rel[len(base) + 1:]
+                data = (ROOT / rel).read_bytes()
+                item_files.append(put(f"{prefix}/{sub}", _strip_passport(data) if sub == "README.md" else data))
         if f"{prefix}/lecture.ipynb" not in files:
             raise ExportError(f"{base}: lecture.ipynb не отслеживается git")
         item_files += _figures(f"l{lid}", prefix, _sha(files[f"{prefix}/lecture.ipynb"]), files)
         lecture_ids.append(lid)
-        items.append({"kind": "lecture", "id": lid, "version": 1, "path": prefix, "files": item_files})
+        items.append({"kind": "lecture", "id": lid, "version": 1, "hours": hours, "path": prefix,
+                      "files": item_files})
 
     # --- практики: детерминированная сборка во временный каталог; истина и внутренности комплекта не выходят.
     # Фигур у практик нет (ENV-55, ADR 0045): `figures/p*` относится к ноутбукам каталога курса, а сборки кита
@@ -683,7 +832,7 @@ def export(out, config_path=CONFIG, warn=_warn):
             except Exception as exc:
                 raise ExportError(f"{case}@{version}: сборка не удалась: {exc}") from exc
             manifest = summary["manifest"]
-            prefix = f"practices/{lid}"
+            prefix = _item_path(lid, lessons[lid].name)
             nb_bytes = (summary["out"] / "practice.ipynb").read_bytes()
             _practice_media_guard(json.loads(nb_bytes), f"{prefix}/practice.ipynb")
             if manifest["notebook_sha256"] != review["notebook_sha256"]:
@@ -698,9 +847,13 @@ def export(out, config_path=CONFIG, warn=_warn):
             readme_rel = f"{lessons[lid].relative_to(ROOT).as_posix()}/README.md"
             if readme_rel not in course_tracked:
                 raise ExportError(f"{readme_rel}: README занятия не отслеживается git")
-            item_files += tables + [put(f"{prefix}/README.md", (ROOT / readme_rel).read_bytes())]
+            readme_bytes = (ROOT / readme_rel).read_bytes()
+            hours, deps = _passport(readme_bytes, lid)
+            readme_text = _strip_passport(readme_bytes).decode("utf-8")
+            item_files += tables + [put(f"{prefix}/README.md", _strip_passport(readme_bytes))]
             llm = manifest.get("llm")
-            items.append({"kind": "practice", "id": lid, "version": version, "path": prefix, "files": item_files,
+            items.append({"kind": "practice", "id": lid, "version": version, "hours": hours, "path": prefix,
+                          "files": item_files,
                           "practice": {
                               "skeleton": {k: manifest["skeleton"][k] for k in ID_KEYS},
                               "case": {k: manifest["case"][k] for k in ID_KEYS},
@@ -709,6 +862,8 @@ def export(out, config_path=CONFIG, warn=_warn):
                               "llm": None if llm is None else {k: llm[k] for k in LLM_KEYS},
                               "review": {"reviewer": review["reviewer"]}}})
             practice_ids.append(lid)
+            practice_rows.append({"id": lid, "name": _folder_name(lid, lessons[lid].name), "hours": hours, "deps": deps,
+                                  "about": _first_sentence(readme_text), "goals": _section(readme_text, "Цели занятия")})
             built.append((lid, case, version, manifest["seed"]))
     _info("фигуры практик: не экспортируются — в сборках кита нет графических выводов (ENV-55, ADR 0045)")
 
@@ -723,14 +878,29 @@ def export(out, config_path=CONFIG, warn=_warn):
         dst = put(f"bank/{name}", (ROOT / bank_rel / name).read_bytes())
         items.append({"kind": "bank", "id": name[:-3], "version": 1, "path": dst, "files": [dst]})
 
-    # --- docs: README репозитория читки (шаблон кита) и снимок README курса
+    # --- docs: README репозитория читки (шаблон кита), снимок README курса со ссылками по каталожным номерам,
+    # practices/README.md из паспортов исходника (ENV-56)
     readme_course = f"{course_rel}/README.md"
     if readme_course not in course_tracked:
         raise ExportError(f"{readme_course}: README курса не отслеживается git")
-    docs = [put("lectures/README.md", (ROOT / readme_course).read_bytes())]
-    titles = {lid: _title(files[f"{'lectures' if lid[0].isdigit() else 'practices'}/{lid}/README.md"])
-              for lid in lecture_ids + practice_ids}
-    docs.insert(0, put("README.md", _readme(cfg, commit, lecture_ids, practice_ids, bank, titles)))
+    practice_names = {lessons[lid].name: _folder_name(lid, lessons[lid].name) for lid in practice_ids}
+    docs = [put("lectures/README.md", _reader_links((ROOT / readme_course).read_bytes().decode("utf-8"),
+                                                    practice_names).encode("utf-8"))]
+    by_id = {row["id"]: row for row in practice_rows}
+    by_id.update({lid: {"id": lid, "name": _folder_name(lid, lessons[lid].name)} for lid in lecture_ids})
+    for row in practice_rows:                    # опоры — ссылки на папки читки (лекция — ../lectures/, практика — сосед)
+        links = []
+        for d in row["deps"]:
+            if d not in by_id:
+                raise ExportError(f"{row['id']}: опора {d!r} из паспорта — не занятие курса")
+            links.append((by_id[d]["name"], f"../lectures/{by_id[d]['name']}/" if d[0].isdigit()
+                          else f"{by_id[d]['name']}/"))
+        row["deps"] = links
+    docs.append(put("practices/README.md", _practices_readme(practice_rows)))
+    table_rows = [{"id": item["id"], "kind": "лекция" if item["kind"] == "lecture" else "практика",
+                   "name": item["path"].split("/", 1)[1], "path": item["path"], "hours": item["hours"]}
+                  for item in items if item["kind"] != "bank"]          # разминки — не занятия, в таблицу не входят
+    docs.insert(0, put("README.md", _readme(cfg, commit, table_rows)))
 
     # --- kit_sha256: все отслеживаемые файлы practice-kit/** кроме out/, __pycache__ и *.pyc
     kit_lines = "".join(f"{p}\n{_sha((ROOT / p).read_bytes())}\n" for p in _tracked(["practice-kit"])
@@ -761,7 +931,7 @@ def export(out, config_path=CONFIG, warn=_warn):
 # ---------------------------------------------------------------- CLI
 def cli_export(argv=None):
     parser = argparse.ArgumentParser(prog="practice_kit export",
-                                     description="Собрать репозиторий читки по practice-kit/export.toml (course-export/1).")
+                                     description="Собрать репозиторий читки по practice-kit/export.toml (course-export/2).")
     parser.add_argument("--out", required=True, help="несуществующий или пустой каталог репозитория читки")
     args = parser.parse_args(argv)
     try:
