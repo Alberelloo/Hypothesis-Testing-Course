@@ -2,6 +2,6 @@
   "schema": "practice-review/1",
   "case": "p2-checkout-ecom",
   "version": 1,
-  "reviewer": "ожидает ревью (ENV-34d); собрано и проверено машинами в ENV-34c",
+  "reviewer": "AI-ревьюер (glm-5.4), ENV-54: PASS с замечаниями — сборка воспроизводима в Docker, ключ не утёк, проверки работают; числа без вывода и прочие замечания перечислены в reports/review-practices.md",
   "notebook_sha256": "7b1ffae34783777b48a8f5d8547c3494151afcf8ed40ece496f773ac9b3449e1"
 }

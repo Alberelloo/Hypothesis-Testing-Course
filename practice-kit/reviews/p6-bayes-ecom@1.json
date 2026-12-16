@@ -2,6 +2,6 @@
   "schema": "practice-review/1",
   "case": "p6-bayes-ecom",
   "version": 1,
-  "reviewer": "ожидает ревью (ENV-34d); собрано и проверено машинами в ENV-34c",
+  "reviewer": "AI-ревьюер (glm-5.4), ENV-54: FAIL — контрольная метрика выпала из правила решения (тетрадь против plan.json и вердикта ключа), 12 чисел без вывода; подробно в reports/review-practices.md",
   "notebook_sha256": "40e21838b3104eea7d9d556518e999fb6371c09e102037bbf88991949fa1b954"
 }

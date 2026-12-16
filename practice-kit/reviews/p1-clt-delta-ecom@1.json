@@ -2,6 +2,6 @@
   "schema": "practice-review/1",
   "case": "p1-clt-delta-ecom",
   "version": 1,
-  "reviewer": "ожидает ревью (ENV-34d); собрано и проверено машинами в ENV-34c",
+  "reviewer": "AI-ревьюер (glm-5.4), ENV-54: PASS с замечаниями — сборка воспроизводима в Docker, ключ не утёк, проверки работают; числа без вывода и прочие замечания перечислены в reports/review-practices.md",
   "notebook_sha256": "cd8e36b2c894600f283a99343240b27b835464fa965692f788216a4cf8fd0c76"
 }
