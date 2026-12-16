@@ -1,0 +1,7 @@
+{
+  "schema": "practice-review/1",
+  "case": "p3-offline-ecom",
+  "version": 1,
+  "reviewer": "ожидает ревью (ENV-34d); собрано и проверено машинами в ENV-34c",
+  "notebook_sha256": "89d4bfc41d618321f83beffbfc633b91b33b976eea917af9d14292fe249f0476"
+}

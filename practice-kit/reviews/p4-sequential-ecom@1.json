@@ -1,0 +1,7 @@
+{
+  "schema": "practice-review/1",
+  "case": "p4-sequential-ecom",
+  "version": 1,
+  "reviewer": "ожидает ревью (ENV-34d); собрано и проверено машинами в ENV-34c",
+  "notebook_sha256": "b554bd9a12ad2c85e5afc434f42f9049e54191dec24c37782296154e325cf8af"
+}

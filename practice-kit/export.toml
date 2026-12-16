@@ -1,0 +1,41 @@
+# Конфигурация экспорта репозитория читки (ENV-34e): что и откуда попадает в `python -m practice_kit export`.
+# Один источник правды о составе: курс, репозиторий читки и связка «занятие → кейс кита». Для каждой практики
+# нужна запись ревью practice-kit/reviews/<case>@<version>.json, иначе комплект не экспортируется.
+schema = "course-export-config/1"
+course = "1. Дизайн и анализ экспериментов"
+reader_repo = "Alberelloo/Design_and_Analysis_of_Experiments-AITH-2027"
+
+[[practice]]
+lesson = "П1"
+case = "p1-clt-delta-ecom"
+version = 1
+
+[[practice]]
+lesson = "П2"
+case = "p2-checkout-ecom"
+version = 1
+
+[[practice]]
+lesson = "П3"
+case = "p3-offline-ecom"
+version = 1
+
+[[practice]]
+lesson = "П4"
+case = "p4-sequential-ecom"
+version = 1
+
+[[practice]]
+lesson = "П5"
+case = "p5-cluster-ecom"
+version = 1
+
+[[practice]]
+lesson = "П6"
+case = "p6-bayes-ecom"
+version = 1
+
+[[practice]]
+lesson = "П7"
+case = "p7-final-ecom"
+version = 1

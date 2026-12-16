@@ -1,0 +1,7 @@
+{
+  "schema": "practice-review/1",
+  "case": "p5-cluster-ecom",
+  "version": 1,
+  "reviewer": "ожидает ревью (ENV-34d); собрано и проверено машинами в ENV-34c",
+  "notebook_sha256": "799aa1b35afd4766cad26e28ca06d1045ff0ebc1966ba087787f785c2844e75f"
+}

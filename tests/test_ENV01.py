@@ -681,6 +681,10 @@ ALLOWED_RX = [
     # practice-kit/examples/legacy-contexts.md покрыты строкой `^practice-kit/` выше): тест реестров и сводный отчёт.
     r"^tests/test_ENV34d\.py$",
     r"^reports/migration-ENV-34d\.md$",
+    # ENV-34e-a (команды export/verify кита — репозиторий читки по export.json; practice-kit/** покрыт строкой
+    # `^practice-kit/` выше): тест и отчёт кодера.
+    r"^tests/test_ENV34e\.py$",
+    r"^reports/coder-ENV-34e-a\.md$",
     # ENV-41 (боковое оглавление главной шире и целиком в кадре без внутренней прокрутки): тест и отчёты;
     # env/ покрыт строкой `^env/` выше.
     r"^tests/test_ENV41\.py$",
