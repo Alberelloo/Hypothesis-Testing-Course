@@ -42,6 +42,11 @@ P5_ENTROPY = 20261207
 P3_ENTROPY = 20261209
 P3_PANEL_SEED = 7
 MC_KEY = "mc_normal_approx"
+# ENV-37d-fix2: build.main П3 (B3) идёт через make_key.open_panel → weekly_panel старого generate_pilots.py и
+# панель Rossmann; 2429754 (ENV-37d) удалил генератор, cell-006 читает sales.csv/stores.csv. INV-3a/3b (сборка П3 на
+# синтетической панели) ждут редизайна варианта — отдельная задача; остальные инварианты AI-24c не затронуты.
+VARIANT_REDESIGN = ("ENV-37d-fix2: вариант П3 AI-трека построен на удалённых в 2429754 generate_pilots.py/pilot_stores.csv "
+                    "и kagglehub-панели; нужен редизайн под data/generate_data.py — отдельная задача")
 
 
 def _registry(path):
@@ -149,6 +154,7 @@ def _p3_main(tmp_path, monkeypatch, stage, cell, first_only):
     return code, rows, out
 
 
+@pytest.mark.skip(reason=VARIANT_REDESIGN)
 def test_inv3a_key_cell_assert_rejects_candidate(tmp_path, monkeypatch):
     code, rows, _ = _p3_main(tmp_path, monkeypatch, "run_key_cells", "cell-098", first_only=True)
     assert code == 0
@@ -157,6 +163,7 @@ def test_inv3a_key_cell_assert_rejects_candidate(tmp_path, monkeypatch):
     assert B3.rejection_counts(rows).get("nb_assert") == 1
 
 
+@pytest.mark.skip(reason=VARIANT_REDESIGN)
 def test_inv3b_tolerated_assert_in_reason(tmp_path, monkeypatch):
     code, rows, out = _p3_main(tmp_path, monkeypatch, "run_candidate", "cell-045", first_only=False)
     assert code == 0

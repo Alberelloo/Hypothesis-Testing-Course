@@ -1,5 +1,7 @@
 # Реестр генераторов AI-трека: генератор занятия, зерно, самопроверка и истина сценария.
-# Истина (truth) вычисляется функцией и не пишется файлом в папку занятия (DL-21).
+# Истина (truth) вычисляется функцией и не пишется файлом в папку занятия (DL-21) — кроме П3: с ENV-36/ENV-37d
+# (specs/ENV-37.md §D) ключ истины П3 пишется файлом `truth_pilot.csv`, который env/practice.py не кладёт
+# в student-раздачу. Для П3 `truth` — имя функции, дающей строки ключа, `truth_file` — файл в data/.
 
 [p4]
 lesson = "П4"
@@ -12,10 +14,12 @@ network = false
 
 [p3]
 lesson = "П3"
-path_glob = "*/П3. */data/generate_pilots.py"
-seed = 2027
-check = "check_scenario"
-truth = "scenario_truth"
-outputs = ["pilot_stores.csv"]
-network = true
-offline_check = "синтетическая панель (DL-05)"
+path_glob = "*/П3. */data/generate_data.py"
+seed = 2042                      # SEED генератора = data_seed манифеста (practice-data/1)
+schema = "practice-data/1"
+check = "check_scenario"         # (legend, weekly, good, store_type, params) — самопроверка C0–C3
+truth = "truth_rows"             # (data) — строки truth_pilot.csv длинным форматом
+truth_file = "truth_pilot.csv"
+outputs = ["sales.csv", "stores.csv"]
+network = false
+offline_check = "самопроверка C0–C3 на собственной синтетической панели генератора (ENV-37d)"
