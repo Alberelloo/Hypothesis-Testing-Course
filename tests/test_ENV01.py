@@ -683,6 +683,8 @@ ALLOWED_RX = [
     r"^\.github/workflows/pages\.yml$",
     r"^tests/test_ENV53\.py$",
     r"^reports/coder-ENV-53\.md$",
+    # ENV-54: отчёт настоящего ревью семи практик
+    r"^reports/review-practices\.md$",
     r"^reports/coder-ENV-51\.md$",
     # ENV-34d (реестры переноса учебных элементов П1–П7 в комплект: practice-kit/migration/** и архив сфер
     # practice-kit/examples/legacy-contexts.md покрыты строкой `^practice-kit/` выше): тест реестров и сводный отчёт.
