@@ -669,6 +669,9 @@ ALLOWED_RX = [
     # строкой `^practice-kit/` выше; сборка лежит в practice-kit/out/ и в git не попадает; тест и отчёт кодера.
     r"^tests/test_ENV34c_p7\.py$",
     r"^reports/.*ENV-34c.*\.md$",
+    # ENV-34c (каркас П6 «Байесовские AB тесты» на skeleton.toml и кейс e-commerce к нему): аналогично П7 —
+    # каркас и кейс покрыты строкой `^practice-kit/` выше, сборка в git не попадает; добавлен тест кодера.
+    r"^tests/test_ENV34c_p6\.py$",
     # ENV-41 (боковое оглавление главной шире и целиком в кадре без внутренней прокрутки): тест и отчёты;
     # env/ покрыт строкой `^env/` выше.
     r"^tests/test_ENV41\.py$",
@@ -793,6 +796,7 @@ ALLOWED_RX = [
     # README занятия (обзор, данные, источники); сам отчёт — `^reports/coder-ENV-37d-p3\.md$` выше.
     r"^reports/coder-ENV-37d-fix\.md$",
     r"^reports/coder-ENV-37d-p1-layer\.md$",
+    r"^reports/coder-ENV-37d-p3-layer\.md$",
     r"^1\. Дизайн и анализ экспериментов/П3[^/]*/README\.md$",
 ]
 
