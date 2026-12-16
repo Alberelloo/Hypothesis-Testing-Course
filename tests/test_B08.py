@@ -52,14 +52,16 @@ OLD = {
 }
 
 # Инвариант INV-4: ключ -> номера, которые должны стоять токенами в строке таблицы.
+# ENV-56a (спека ENV-56 §A, решение формана): пререквизиты — ровно три строки: базовая статистика
+# (распределения, тесты, линейная регрессия), основы матанализа, уверенный Python. Строк «Случайные
+# процессы», «Основы ML», «Difference-in-Differences», «Базовый байес» больше нет: байес, мартингалы,
+# DiD объясняются по ходу курса и не являются входным требованием.
 PREREQ_KEYS = [
-    ("регресс", ["01", "05", "11", "12", "16", "17"]),
-    ("байес", ["06", "07", "10", "13"]),
+    ("статистик", ["01", "05", "11", "12", "16", "17"]),
     ("матанализ", ["06", "09", "10", "П1"]),
-    ("мартингал", ["09", "10", "П4"]),
-    ("ML", ["05", "П3"]),
-    ("Difference-in-Differences", ["П3"]),
+    ("Python", []),
 ]
+PREREQ_REMOVED = ["Случайные процессы", "Основы ML", "Difference-in-Differences", "Базовый байес"]
 
 # Учётные и разрешённые пути коммитов B08 (спека, «Границы», «Можно менять» + учёт DoD).
 ALLOWED_ROOT = {
@@ -219,7 +221,8 @@ def prereq_section():
     text = read(COURSE_README)
     assert text.count("## Пререквизиты") == 1, "раздел «## Пререквизиты» должен быть один"
     start = text.index("## Пререквизиты")
-    end = text.index("## Порядок прохождения", start)
+    # ENV-56a: раздел «Порядок прохождения» заменён картой в «## Список материалов»
+    end = text.index("## Список материалов", start)
     return text[start:end]
 
 
@@ -398,17 +401,21 @@ def test_inv_3b_objem_pairs_equal_table_sums():
 
 def test_inv_4_prereq_section_placed_and_structured():
     text = read(COURSE_README)
-    status_at = text.index("Статусы:")
+    brief_at = text.index("## Краткое описание")
     start = text.index("## Пререквизиты")
-    assert status_at < start < text.index("## Порядок прохождения"), "раздел не между «Статусы:» и «Порядок»"
+    assert brief_at < start < text.index("## Список материалов"), (
+        "раздел не между «## Краткое описание» и «## Список материалов»")
     header = [split_row(ln) for ln in prereq_section().splitlines()
               if ln.startswith("|") and split_row(ln)[0] == "Что нужно"]
     assert header == [["Что нужно", "Где используется", "Где подтянуть"]], f"заголовок таблицы: {header}"
     data = [r for r in prereq_table_rows() if r[0] != "Что нужно"]
-    assert len(data) == 6, f"строк данных в таблице пререквизитов: {len(data)}"
+    # ENV-56a: смена ожидаемого состояния — ровно три строки (было шесть)
+    assert len(data) == 3, f"строк данных в таблице пререквизитов: {len(data)}"
     sec = prereq_section()
-    assert "по ходу" in sec, "нет подстроки «по ходу»"
-    assert "Модуль 0" in sec, "нет подстроки «Модуль 0»"
+    for gone in PREREQ_REMOVED:
+        assert gone not in sec, f"в пререквизитах осталась строка «{gone}»"
+    assert "Курс II" not in sec and "скаффолд" not in sec and "B18" not in sec, "внутренние упоминания в пререквизитах"
+    assert "numpy" in sec and "pandas" in sec, "в пререквизитах нет numpy/pandas"
 
 
 def _has_token(text, tok):
@@ -423,18 +430,27 @@ def test_inv_4_prereq_key_row_has_all_numbers(key, nums):
     line = " ".join(matched[0])
     for n in nums:
         assert _has_token(line, n), f"в строке «{key}» нет номера {n}: {line!r}"
-    if key == "Difference-in-Differences":
-        assert "Курс II" in line and "B18" in line, f"в строке DiD нет «Курс II» или «B18»: {line!r}"
+    if key == "статистик":
+        for word in ("распределени", "тест", "регресси"):
+            assert word.casefold() in line.casefold(), f"в строке «{key}» нет «{word}»: {line!r}"
+    if key == "матанализ":
+        for word in ("производн", "интеграл"):
+            assert word.casefold() in line.casefold(), f"в строке «{key}» нет «{word}»: {line!r}"
 
 
 def test_inv_4_root_readme_names_regression_and_bayes():
+    """ENV-56a: корневой README в «Предварительных требованиях» называет три новых пререквизита
+    (базовая статистика с регрессией, матанализ, Python) и не называет «Курс I» и байес как требование."""
     text = read(ROOT_README)
     start = text.index("## Предварительные требования")
     end = text.index("\n## ", start)
-    lines = text[start:end].splitlines()
-    ok = [ln for ln in lines
-          if re.search(r"Курс\w*\s+I\b", ln) and "регресс" in ln.casefold() and "байес" in ln.casefold()]
-    assert ok, f"нет строки «Курс I» + регресс + байес в «Предварительные требования»: {lines}"
+    sec = text[start:end]
+    lines = sec.splitlines()
+    assert re.search(r"статистик.*регресси", sec, re.S | re.I), f"нет «статистика … регрессия»: {lines}"
+    assert "матанализ" in sec.casefold(), f"нет матанализа: {lines}"
+    assert re.search(r"Python", sec) and "numpy" in sec, f"нет Python/numpy: {lines}"
+    assert not re.search(r"Курс\w*\s+I\b", sec), f"в пререквизитах корневого README остался «Курс I»: {lines}"
+    assert "байес" not in sec.casefold(), f"байес остался входным требованием: {lines}"
 
 
 # ---------- INV-5: решение зафиксировано ----------

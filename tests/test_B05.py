@@ -780,11 +780,16 @@ def test_inv_7_b05_commits_touch_only_allowed_files():
 
 
 def _status_in_three_places():
+    """(PLAN.md, README курса, README занятия). ENV-56a: в README курса колонка «Статус» убрана из
+    таблиц материалов — статус читается из строки занятия 10 и должен отсутствовать (None);
+    источники статуса — паспорт README занятия и PLAN.md."""
     plan = _blob(None, PLAN)  # строка Курса I: «| I.10 | … | ✅ |»
     m = re.search(r"^\|\s*I\.10\s*\|[^\n]*\|\s*(✅|🛠|⏳|❌)\s*\|\s*$", plan, re.M)
     plan_status = m.group(1) if m else None
     course = _blob(None, COURSE_README)
-    m = re.search(r"^\|\s*10\s*\|[^\n]*\|\s*(✅|🛠|⏳|❌)\s*\|\s*$", course, re.M)
+    rows = [ln for ln in course.splitlines() if re.match(r"^\|\s*10\s*\|", ln)]
+    assert len(rows) == 1, f"в README курса строк занятия 10: {len(rows)}"
+    m = re.search(r"\|\s*(✅|🛠|⏳|❌)\s*\|\s*$", rows[0])
     course_status = m.group(1) if m else None
     lesson = _blob(None, LESSON_README)
     m = re.search(r"\*\*Статус:\*\*\s*(✅|🛠|⏳|❌)", lesson)
@@ -793,10 +798,13 @@ def _status_in_three_places():
 
 
 def test_inv_7_status_10_same_in_three_places_and_done():
-    """INV-7 / Р6: статус 10 одинаков в PLAN.md, README курса, README занятия; при INV-1…6 — ✅."""
+    """INV-7 / Р6: статус 10 одинаков в PLAN.md и README занятия и равен ✅; в README курса статуса
+    нет (ENV-56a: колонка убрана, строка занятия 10 — в таблице «Ошибки, мощность и множественные
+    проверки»)."""
     st = _status_in_three_places()
-    assert st[0] == st[1] == st[2], f"PLAN/README курса/README занятия: {st}"
+    assert st[0] == st[2], f"PLAN/README занятия: {st}"
     assert st[0] == "✅", f"статус 10 = {st[0]}, ожидалось ✅ (все инварианты B05 выполнены)"
+    assert st[1] is None, f"в README курса у занятия 10 остался статус: {st[1]}"
 
 
 def test_inv_7_test_b02_target_for_10_matches_done_state():

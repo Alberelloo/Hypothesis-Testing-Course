@@ -123,7 +123,12 @@ def notebook_path(num):
 
 def parse_order_section(text, after_h1=None):
     """Возвращает список (модуль, название, [номера], строка_последовательности_ok) из раздела
-    «## Порядок прохождения». Если after_h1 задан — раздел ищется после первой строки `after_h1`."""
+    «## Порядок прохождения». Если after_h1 задан — раздел ищется после первой строки `after_h1`.
+
+    ENV-56a: в README курса раздел «Порядок прохождения» заменён картой в «## Список материалов»;
+    порядок там — одна строка «Рекомендуемый порядок: 01 → … → П7» (ENV-174), а темы — подзаголовки
+    «### <тема>» без M-кодов. Для README курса порядок читается из этой строки (см. readme_order_flat);
+    PLAN.md парсится по-прежнему."""
     lines = text.split("\n")
     start = 0
     if after_h1 is not None:
@@ -152,6 +157,15 @@ def parse_order_section(text, after_h1=None):
     return result
 
 
+RECOMMENDED_RE = re.compile(r"^Рекомендуемый порядок: (\d\d|П\d)( → (\d\d|П\d))*\s*$", re.M)
+
+
+def readme_order_flat_tokens(text):
+    """Порядок прохождения из README курса: токены строки «Рекомендуемый порядок: …» (ENV-174)."""
+    m = RECOMMENDED_RE.search(text)
+    return m.group(0).split(":", 1)[1].strip().split(" → ") if m else None
+
+
 def order_from(parsed):
     return [(mod, name, nums) for mod, name, nums, _ in parsed]
 
@@ -159,42 +173,42 @@ def order_from(parsed):
 # ---------- INV-1 ----------
 
 def test_inv_1_readme_order_matches_canon():
-    """INV-1: README курса содержит M1…M7 с эталонными номерами и названиями."""
-    parsed = parse_order_section(read_text(COURSE_README))
-    assert parsed is not None, "в README курса нет раздела «## Порядок прохождения»"
-    bad = [(m, s) for m, _, _, s in parsed if not SEQ_RE.match(s)]
-    assert not bad, f"строка последовательности не по формату: {bad}"
-    assert order_from(parsed) == ORDER_EXPECTED, (
-        f"README: {order_from(parsed)}\nэталон: {ORDER_EXPECTED}"
-    )
+    """INV-1 (ENV-56a): README курса содержит строку «Рекомендуемый порядок» из 24 токенов, побайтно
+    равную эталонному порядку PLAN.md (M1…M7 → плоская последовательность)."""
+    flat = readme_order_flat_tokens(read_text(COURSE_README))
+    assert flat is not None, "в README курса нет строки «Рекомендуемый порядок: …»"
+    assert flat == FLAT_EXPECTED, f"README: {flat}\nэталон: {FLAT_EXPECTED}"
 
 
 def test_inv_1_plan_matches_readme():
-    """INV-1: PLAN.md (раздел Курса I) содержит тот же порядок, что README курса."""
+    """INV-1: PLAN.md (раздел Курса I) содержит эталонный порядок, его плоская последовательность
+    равна строке «Рекомендуемый порядок» README курса."""
     plan_text = read_text(PLAN)
     parsed = parse_order_section(plan_text, after_h1="# Курс I")
     assert parsed is not None, "в PLAN.md внутри «# Курс I» нет раздела «## Порядок прохождения»"
     assert order_from(parsed) == ORDER_EXPECTED, (
         f"PLAN: {order_from(parsed)}\nэталон: {ORDER_EXPECTED}"
     )
-    readme_parsed = parse_order_section(read_text(COURSE_README))
-    assert order_from(parsed) == order_from(readme_parsed), "PLAN.md и README курса расходятся"
+    plan_flat = [n for _, _, nums in order_from(parsed) for n in nums]
+    assert readme_order_flat_tokens(read_text(COURSE_README)) == plan_flat, "PLAN.md и README курса расходятся"
 
 
 def test_inv_1_sequence_is_permutation_of_corpus():
-    """INV-1: конкатенация номеров — перестановка 24 номеров корпуса (с П7, B07a, П5, B13-P5, и П6, B13-P6), без повторов."""
+    """INV-1: последовательность — перестановка 24 номеров корпуса (с П7, B07a, П5, B13-P5, и П6, B13-P6), без повторов."""
     assert len(CORPUS) == 24, f"в корпусе {len(CORPUS)} папок, ожидалось 24: {sorted(CORPUS)}"
-    flat = [n for _, _, nums in order_from(parse_order_section(read_text(COURSE_README))) for n in nums]
-    assert len(flat) == len(set(flat)), f"повторы в порядке: {flat}"
+    flat = readme_order_flat_tokens(read_text(COURSE_README))
+    assert flat is not None and len(flat) == len(set(flat)), f"повторы в порядке: {flat}"
     assert sorted(flat) == sorted(CORPUS), f"порядок {sorted(flat)} != корпус {sorted(CORPUS)}"
 
 
 def test_inv_1_section_before_theory_block():
-    """INV-1: раздел «Порядок прохождения» стоит раньше «## Теоретический блок» (README и PLAN)."""
+    """INV-1: в PLAN.md раздел «Порядок прохождения» стоит раньше «## Теоретический блок» (Курс I);
+    в README курса (ENV-56a) строка порядка стоит внутри «## Список материалов», раньше таблиц тем."""
     readme = read_text(COURSE_README).split("\n")
-    i_order = readme.index("## Порядок прохождения")
-    i_theory = readme.index("## Теоретический блок")
-    assert i_order < i_theory, "в README курса раздел стоит после «## Теоретический блок»"
+    i_list = readme.index("## Список материалов")
+    i_rec = next(i for i, l in enumerate(readme) if l.startswith("Рекомендуемый порядок:"))
+    i_first_table = next(i for i, l in enumerate(readme) if l.startswith("| № |"))
+    assert i_list < i_rec < i_first_table, "строка порядка не между «## Список материалов» и первой таблицей"
     plan_text = read_text(PLAN)
     lines = plan_text.split("\n")
     c1 = next(i for i, l in enumerate(lines) if l.startswith("# Курс I"))
@@ -249,12 +263,48 @@ def inv2_problems(order, deps):
     return problems
 
 
+THEME_HDR_RE = re.compile(r"^### (.+)$")
+
+
+def readme_themes(text):
+    """Темы карты README курса (ENV-56a): [(название, [номера])] по подзаголовкам «### <тема>» внутри
+    «## Список материалов»; номера — строки таблиц `| NN |` / `| ПN |` в порядке следования."""
+    lines = text.split("\n")
+    start = lines.index("## Список материалов")
+    out, cur = [], None
+    for line in lines[start + 1:]:
+        if line.startswith("## "):
+            break
+        m = THEME_HDR_RE.match(line)
+        if m:
+            cur = (m.group(1).strip(), [])
+            out.append(cur)
+            continue
+        rm = re.match(r"^\| (\d\d|П\d) \|", line)
+        if rm and cur is not None:
+            cur[1].append(rm.group(1))
+    return out
+
+
+THEME_NAME_EXPECTED = [
+    "Основы вывода", "Ошибки, мощность и множественные проверки", "Метрики и доверие",
+    "Последовательные дизайны", "Сложные единицы рандомизации", "Байес и бандиты", "Культура экспериментов",
+]
+
+
 def test_inv_2_canon_and_readme_order_satisfy_rules():
-    """INV-2: эталон и порядок README курса удовлетворяют правилу ADR 0004 (ревизия «B13-P5»)."""
+    """INV-2: эталон и порядок README курса удовлетворяют правилу ADR 0004 (ревизия «B13-P5»).
+    ENV-56a: темы README — семь подзаголовков без M-кодов; порядок внутри тем = строки таблиц."""
     for s in SEMINARS:
         assert s in FLAT_EXPECTED, f"{s} отсутствует в порядке"
     assert inv2_problems(ORDER_EXPECTED, DEPS_EXPECTED) == []
-    parsed = order_from(parse_order_section(read_text(COURSE_README)))
+    themes = readme_themes(read_text(COURSE_README))
+    assert [name for name, _ in themes] == THEME_NAME_EXPECTED, [name for name, _ in themes]
+    # Номера и разбиение по темам — как в PLAN.md (ORDER_EXPECTED); имена тем в README — новые,
+    # по спеке ENV-56 (в PLAN.md остались старые названия модулей с M-кодами — их не меняем).
+    assert [(m, nums) for m, _, nums in ORDER_EXPECTED] == [
+        (f"M{i + 1}", nums) for i, (_, nums) in enumerate(themes)], [nums for _, nums in themes]
+    parsed = [(f"M{i + 1}", name, nums) for i, (name, nums) in enumerate(themes)]
     problems = inv2_problems(parsed, DEPS_EXPECTED)
     assert not problems, "\n".join(problems)
 
@@ -522,8 +572,10 @@ def test_inv_5_module_position_folder_and_order():
 
 
 def test_inv_5_course_readme_links_numbering():
-    """INV-5: в README курса есть ссылка на docs/NUMBERING.md."""
-    assert "docs/NUMBERING.md" in read_text(COURSE_README), "в README курса нет ссылки на docs/NUMBERING.md"
+    """INV-5 (ENV-56a, смена ожидаемого состояния): ссылка на внутренний документ docs/NUMBERING.md
+    из README курса удалена — читателю карта старых номеров не нужна. Сам документ и его таблица
+    остаются (проверка выше): карта старых номеров — внутренняя документация."""
+    assert "docs/NUMBERING.md" not in read_text(COURSE_README), "в README курса осталась ссылка на docs/NUMBERING.md"
 
 
 # ---------- INV-6 ----------
@@ -545,12 +597,14 @@ def test_inv_6_build_site_exit_zero(built_site):
 
 
 def test_inv_6_root_readme_pointer_without_sequence():
-    """INV-6: корневой README содержит «Порядок прохождения» и не содержит строки-последовательности."""
+    """INV-6: корневой README указывает на карту прохождения в README курса и не содержит
+    строки-последовательности и кодов модулей M1…M7 (ENV-56a)."""
     text = read_text(ROOT_README)
-    assert "Порядок прохождения" in text, "в корневом README нет «Порядок прохождения»"
+    assert "Карта прохождения" in text, "в корневом README нет указателя «Карта прохождения»"
     bad = ROOT_SEQ_LINE_RE.findall(text)
     assert not bad, f"в корневом README есть строка-последовательность: {bad}"
-    assert "1. Дизайн и анализ экспериментов" in text, "корневой README не ссылается на Курс I"
+    assert not re.search(r"\bM[1-7]\b", text), f"в корневом README остались коды модулей: {re.findall(r'\bM[1-7]\b', text)}"
+    assert "1. Дизайн и анализ экспериментов" in text, "корневой README не ссылается на курс"
 
 
 def test_inv_6_adr_0004_exists_with_required_terms():

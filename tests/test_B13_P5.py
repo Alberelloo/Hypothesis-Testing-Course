@@ -698,11 +698,18 @@ def test_inv_6_hours_canon_transitional_state():
 
 
 def test_inv_6_course_readme_row_m5_and_objem():
-    """INV-6: в README курса строка «| П5 | Кластерные A/B тесты на практике | 1.5 | 12 | ✅ |» (опора 12 по
-    решению формана 1), M5 = «11 → 12 → П3 → П5»; строка «Объём» равна канону."""
+    """INV-6: в README курса строка П5 (ENV-56a: «| № | Материал | Уровень | Опирается на | Время (ч) |»):
+    продвинутый, опора 12 по решению формана 1, 1.5 ч; тема «Сложные единицы рандомизации» в порядке —
+    «11 → 12 → П3 → П5» (подстрока «Рекомендуемого порядка»); строка «Объём» равна канону."""
     lines = COURSE_README.read_text(encoding="utf-8").splitlines()
-    assert "| П5 | Кластерные A/B тесты на практике | 1.5 | 12 | ✅ |" in lines
-    assert "11 → 12 → П3 → П5" in lines
+    rows = [l.strip() for l in lines if l.startswith("| П5 |")]
+    assert len(rows) == 1, rows
+    cells = [c.strip() for c in rows[0].strip("|").split("|")]
+    assert len(cells) == 5, cells
+    assert cells[1] == "[П5. Кластерные AB тесты на практике](<П5. Кластерные AB тесты на практике/>)", cells[1]
+    assert cells[2] == "продвинутый" and cells[3] == "12" and cells[4] == "1.5", cells
+    rec = [l for l in lines if l.startswith("Рекомендуемый порядок:")]
+    assert len(rec) == 1 and "11 → 12 → П3 → П5" in rec[0], rec
     objem = [ln for ln in lines if ln.startswith("**Объём:**")]
     assert objem == [hours_canon.OBJEM_LINE], objem
 

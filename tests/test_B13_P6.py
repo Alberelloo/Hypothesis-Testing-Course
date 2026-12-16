@@ -935,10 +935,17 @@ def test_hours_canon_accounting_via_hours_canon():
 
 
 def test_course_readme_and_plan_rows_for_p6():
-    """Строки П6 в README курса и PLAN.md совпадают с паспортом (опора 13, 1.5 ч, статус ✅)."""
+    """Строки П6 в README курса и PLAN.md совпадают с паспортом (опора 13, 1.5 ч, статус ✅ — в PLAN.md
+    и паспорте; в README курса статуса нет, ENV-56a). Порядок темы «Байес и бандиты» — 13 → П6 → 14 → 15."""
     course = COURSE_README.read_text(encoding="utf-8")
-    assert "| П6 | Байесовские A/B тесты | 1.5 | 13 | ✅ |" in course
-    assert "13 → П6 → 14 → 15" in course
+    rows = [l.strip() for l in course.splitlines() if l.startswith("| П6 |")]
+    assert len(rows) == 1, rows
+    cells = [c.strip() for c in rows[0].strip("|").split("|")]
+    assert len(cells) == 5, cells
+    assert cells[1] == "[П6. Байесовские AB тесты](<П6. Байесовские AB тесты/>)", cells[1]
+    assert cells[2] == "продвинутый" and cells[3] == "13" and cells[4] == "1.5", cells
+    rec = [l for l in course.splitlines() if l.startswith("Рекомендуемый порядок:")]
+    assert len(rec) == 1 and "13 → П6 → 14 → 15" in rec[0], rec
     plan = PLAN.read_text(encoding="utf-8")
     assert "13 → П6 → 14 → 15" in plan
     assert "| I.П6 |" in plan
@@ -996,8 +1003,13 @@ def test_detectors_on_base_without_exception_flag_p6_placement():
 
 # ================================================================ INV-5 (быстрая часть): ссылки на паспорт в README курса
 def test_inv_5_course_readme_row_p6_and_hours_pair():
-    """Строка П6 в README курса: 1.5 ч, опора 13, статус ✅ — тот же статус, что у паспорта семинара."""
+    """Строка П6 в README курса: 1.5 ч, опора 13, продвинутый (ENV-56a: статуса в таблице нет) — статус ✅
+    тот же, что у паспорта семинара и PLAN.md."""
     course = COURSE_README.read_text(encoding="utf-8")
     row = next(ln for ln in course.splitlines() if ln.startswith("| П6 |"))
-    assert row == "| П6 | Байесовские A/B тесты | 1.5 | 13 | ✅ |", row
+    cells = [c.strip() for c in row.strip("|").split("|")]
+    assert cells[2:] == ["продвинутый", "13", "1.5"], row
+    assert not any(s in row for s in ("✅", "🛠", "🚧")), row
     assert "✅ готово" in README.read_text(encoding="utf-8")
+    assert "| I.П6 |" in PLAN.read_text(encoding="utf-8") and "✅" in next(
+        ln for ln in PLAN.read_text(encoding="utf-8").splitlines() if ln.startswith("| I.П6 |"))

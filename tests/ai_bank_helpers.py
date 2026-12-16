@@ -106,9 +106,16 @@ def d3_folder(url):
 
 
 # ---------------------------------------------------------------- порядок курса
+_RECOMMENDED_RE = re.compile(r"^Рекомендуемый порядок:\s*(.+?)\s*$", re.M)
+
+
 def course_order(root=ROOT):
-    """Порядок занятий Курса I из README курса: блоки «### M1…M7», строки со стрелками «→»."""
+    """Порядок занятий курса из README курса: строка «Рекомендуемый порядок: 01 → 02 → П1 → …»
+    (ENV-56a, карта по темам); на старых ревизиях — блоки «### M1…M7» со строками «→»."""
     text = (Path(root) / C1 / "README.md").read_text(encoding="utf-8")
+    m = _RECOMMENDED_RE.search(text)
+    if m:
+        return [x.strip() for x in m.group(1).split("→") if x.strip()]
     order, in_block = [], False
     for ln in text.splitlines():
         if ln.startswith("### "):

@@ -494,11 +494,18 @@ def test_inv_6_readme_p7_passport_exact_and_h1():
 
 
 def test_inv_6_course_readme_row_and_m7_order():
-    """INV-6: строка П7 в README курса: «| П7 | Финальный кейс | 3 | 02, 03, 04, 05, 06, П2 | ✅ |»;
-    M7 = «16 → 17 → П7»."""
+    """INV-6: строка П7 в README курса (ENV-56a: таблица материалов «| № | Материал | Уровень | Опирается на |
+    Время (ч) |», «Материал» — ссылка на папку): база, опоры 02, 03, 04, 05, 06, П2, 3 ч; тема «Культура
+    экспериментов» в порядке — «16 → 17 → П7» (последняя строка «Рекомендуемого порядка»)."""
     lines = [l.strip() for l in COURSE_README.read_text(encoding="utf-8").splitlines()]
-    assert "| П7 | Финальный кейс | 3 | 02, 03, 04, 05, 06, П2 | ✅ |" in lines
-    assert "16 → 17 → П7" in lines
+    rows = [l for l in lines if l.startswith("| П7 |")]
+    assert len(rows) == 1, rows
+    cells = [c.strip() for c in rows[0].strip("|").split("|")]
+    assert len(cells) == 5, cells
+    assert cells[1] == "[П7. Финальный кейс](<П7. Финальный кейс/>)", cells[1]
+    assert cells[2] == "база" and cells[3] == "02, 03, 04, 05, 06, П2" and cells[4] == "3", cells
+    assert any(l.startswith("Рекомендуемый порядок:") and l.endswith("→ 16 → 17 → П7") for l in lines), (
+        "«16 → 17 → П7» не в конце рекомендуемого порядка")
 
 
 def test_inv_6_plan_row_m7_and_itog():
