@@ -17,7 +17,9 @@
 4. `git push --force <remote> HEAD:refs/heads/<branch>` (по умолчанию `main`).
 5. Клон remote -> `verify` клона, проверка сообщения коммита, числа коммитов (один),
    формата SHA-256 и побайтного совпадения дерева с экспортом. Публикация считается
-   успешной только при зелёном `verify` на клоне (ENV-165).
+   успешной только при зелёном `verify` на клоне (ENV-165). Все git-вызовы идут с
+   `-c core.autocrlf=false`: байты экспорта (включая CRLF в части файлов) сохраняются
+   в blob'ах снимка и в рабочей копии клона независимо от system/global git config.
 
 Только stdlib + git. Remote (URL или локальный путь) — обязательный параметр.
 `--no-push` — тест-режим: коммит собирается и проверяется, remote не меняется.
@@ -44,6 +46,11 @@ EXPORT_MODULE = ROOT / 'practice-kit' / 'kit' / 'export.py'
 MAX_FILE_BYTES = 100 * 1024 * 1024
 GIT_IDENTITY = ['-c', 'user.name=course-publisher',
                 '-c', 'user.email=course-publisher@users.noreply.github.com']
+# EOL-байты экспорта — часть sha256-манифеста: никаких CRLF-преобразований ни при add/commit
+# снимка, ни при клоне после push. Без этого system/global `core.autocrlf=true` (Git for Windows)
+# меняет байты текстовых файлов: CRLF в экспорте превращается в LF в blob'ах снимка, а LF — в CRLF
+# при клоне на Windows; `verify` клона падает с «sha256 не совпал с манифестом».
+GIT_NO_EOL = ['-c', 'core.autocrlf=false', '-c', 'core.safecrlf=false']
 
 
 class PublishError(Exception):
@@ -61,7 +68,7 @@ def _load_export_module():
 
 
 def _git(args, cwd, check=True):
-    proc = subprocess.run(['git', *GIT_IDENTITY, *args], cwd=str(cwd), capture_output=True,
+    proc = subprocess.run(['git', *GIT_NO_EOL, *GIT_IDENTITY, *args], cwd=str(cwd), capture_output=True,
                           text=True, encoding='utf-8')
     if check and proc.returncode != 0:
         detail = (proc.stderr or proc.stdout).strip()

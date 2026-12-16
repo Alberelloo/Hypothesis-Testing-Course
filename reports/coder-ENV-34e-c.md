@@ -230,3 +230,72 @@ rc 1, если клон не прошёл `verify`.
 - **`practice-kit/README.md`** — команды `export`/`verify`/публикации там не описаны (вне границ 34e-c);
   обновить отдельно.
 - **Реальные записи ревью** (34d) вместо заглушек — как и было в 34e-a.
+
+## 8. ENV-34e-c-fix: EOL-байты снимка и клона (коммит `ENV-34e-c-fix: пост-пушная проверка клона без CRLF`)
+
+Задача: после публикации в `Alberelloo/Design_and_Analysis_of_Experiments-AITH-2027` (main,
+`7d0bb7b7…`, сообщение `Publish a5da6cac2496d94a513519f9b7dde211ea4b5842`) пост-пушная проверка клона
+на Windows падала с `sha256 не совпал с манифестом`. Границы: `site/publish_reader.py`,
+`tests/test_ENV34e_c.py`, этот отчёт; повторный push не выполнялся.
+
+### 8.1 Причина (фактически подтверждена)
+
+На хосте Git for Windows: `C:/Program Files/Git/etc/gitconfig` → `core.autocrlf=true`. Паблишер
+выполняет git-вызовы без подавления EOL-преобразований, и в снимке нет `.gitattributes` (export его
+не содержит и добавлять его нельзя). Отсюда два независимых искажения байтов:
+
+1. `git add -A` в чистом временном снимке при `core.autocrlf=true` нормализует CRLF→LF в blob'ах.
+   Экспорт содержит файлы с разными окончаниями (исходники курса хранятся побайтно из-за
+   `* -text` в `.gitattributes` источника): например, `lectures/01/lecture.ipynb` в экспорте — CRLF,
+   `bank/*.md` — LF. В опубликованном снимке часть CRLF-файлов стала LF-blob'ами, а `sha256`
+   в `export.json` записан по исходным байтам экспорта.
+2. `git clone` без `-c core.autocrlf=false` на Windows превращает все текстовые файлы рабочей копии
+   в CRLF, в том числе LF-файлы (`bank/*.md`), — отсюда падение с `bank/*.md`.
+
+Фактическая проверка опубликованного main (клон в temp, `python -m practice_kit verify <clone>`):
+
+- клон с `-c core.autocrlf=false` (байты = blob'ы GitHub): **rc 1, 21 ошибка** — 4 файла
+  `lectures/{01,02,04,05}/lecture.ipynb` и 17 файлов `lectures/*/figures/manifest.json`
+  (`sha256 не совпал с манифестом — файл изменён`); остальные файлы, включая `bank/*.md`, сходятся;
+- клон по умолчанию на Windows (autocrlf=true): **rc 1, 1222 ошибки** (CRLF во всех текстовых
+  файлах клона, включая `bank/*.md`).
+
+**Вывод: текущий опубликованный коммит `7d0bb7b7…` не побайтно совпадает со своим `export.json`**
+(21 файл был нормализован в LF при `git add`) ни при каком одном режиме EOL — ни LF-клон, ни
+Windows-клон не проходят `verify`. Ожидаемого `OK … (лекций 17, практик 7, разминок 9)` на текущем
+GitHub-клоне получить нельзя; для исправления нужна повторная публикация исправленным паблишером
+(не выполнялась по постановке). Новый тест ниже на реальном экспорте из HEAD (`a5da6ca`) с
+исправленным паблишером даёт зелёный `verify` клона, т.е. повторная публикация того же источника
+исправленным кодом даст корректный снимок.
+
+### 8.2 Что изменено
+
+- `site/publish_reader.py`: добавлен `GIT_NO_EOL = ['-c', 'core.autocrlf=false', '-c', 'core.safecrlf=false']`
+  и включён во **все** git-вызовы паблишера (`_git`): init/add/commit/push/клон. Байты экспорта
+  сохраняются в blob'ах снимка и в рабочей копии клона независимо от system/global git config;
+  `.gitattributes` в репозиторий не добавляется, набор файлов снимка не меняется. Docstring
+  паблишера дополнен пунктом про EOL.
+- `tests/test_ENV34e_c.py`:
+  - `_git` теста дополнен `-c core.autocrlf=false` (тестовые клоны побайтны на любом хосте);
+  - `_run`/`_publish` принимают `env`; `_autocrlf_env` пишет global config с `core.autocrlf=true`
+    и `core.eol=crlf` (эмуляция Git for Windows в Docker);
+  - новый тест `test_env165_clone_verify_with_autocrlf_config`: локальный bare SHA-256 remote,
+    публикация реального экспорта под autocrlf=true-конфигом → rc 0, `клон: verify OK`, байты клона
+    совпадают с экспортом (включая CRLF там, где он в экспорте), CLI `verify` — `OK`;
+    детектор — перевод `bank/index.md` клона в CRLF → `verify` rc 1, `sha256 не совпал`.
+- `tests/test_ENV01.py` не менялся: строки белого списка для `site/publish_reader.py`,
+  `tests/test_ENV34e_c.py`, `reports/coder-ENV-34e-c.md` уже есть (строки 691–693).
+
+### 8.3 Прогоны
+
+- Docker `course-tests:latest`, `python -m pytest tests/test_ENV34e_c.py tests/test_ENV34e.py tests/test_ENV34e_b.py -q -m "not slow"`
+  — **39 passed, 1 deselected** (309.67 s).
+- Отдельно новый тест: `pytest tests/test_ENV34e_c.py -q -m "not slow" -k autocrlf` — **1 passed**
+  (77.60 s).
+- `python site/build_site.py` — rc 0: `lessons: 24`, `playbook pages: 5`, `bank pages: 9`,
+  `env: lessons 24, slides 494`.
+- GitHub-клон (`-c core.autocrlf=false`, remote main `7d0bb7b7…`): `verify` rc 1, 21 ошибка (см. §8.1);
+  повторный push не выполнялся.
+
+Коммит: `ENV-34e-c-fix: пост-пушная проверка клона без CRLF`; хеш — в ответе кодера / `git log -1`
+(отчёт входит в сам коммит, поэтому хеш в нём не записан).

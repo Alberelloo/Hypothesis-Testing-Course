@@ -11,6 +11,8 @@ SHA-256 remote в тесте.
   внутренностями: после публикации старый снимок исчез, корень — только материалы §B, история — один
   коммит `Publish <source.commit>`, клон проходит `verify` и побайтно равен экспорту;
 - подмена байта, лишний файл (включая `truth.json`) и пропавший файл в клоне — `verify` красный;
+- хост с `core.autocrlf=true` (Git for Windows): публикация и пост-пушный `verify` клона зелёные,
+  байты клона = байты экспорта; CRLF-порча файла в клоне — `verify` красный (ENV-34e-c-fix);
 - паблишер отказывает на подменённом/загрязнённом экспорте ДО push (в remote пусто);
 - `--no-push` (тест-режим) не меняет remote и печатает команду push;
 - локальный remote с SHA-1 отвергается (публичный репозиторий — SHA-256);
@@ -22,6 +24,7 @@ SHA-256 remote в тесте.
 import hashlib
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -41,20 +44,31 @@ OLD_MARKERS = ('old_snapshot.txt', 'PLAN.md', 'practice-kit/old.txt', 'tests/old
 
 
 def _git(cwd, *args):
-    proc = subprocess.run(['git', '-C', str(cwd), '-c', 'user.name=t', '-c', 'user.email=t@t', *args],
+    # Тестовые clone/checkout — тоже побайтно, без EOL-преобразований хоста.
+    proc = subprocess.run(['git', '-c', 'core.autocrlf=false', '-C', str(cwd),
+                           '-c', 'user.name=t', '-c', 'user.email=t@t', *args],
                           capture_output=True, text=True, encoding='utf-8')
     assert proc.returncode == 0, proc.stderr
     return proc.stdout
 
 
-def _run(args, cwd=ROOT):
+def _run(args, cwd=ROOT, env=None):
     return subprocess.run([sys.executable, '-X', 'utf8', *args], cwd=str(cwd), capture_output=True,
-                          text=True, encoding='utf-8')
+                          text=True, encoding='utf-8', env=env)
 
 
-def _publish(export_dir, remote, *extra):
+def _publish(export_dir, remote, *extra, env=None):
     return _run([str(ROOT / 'site' / 'publish_reader.py'), '--export', str(export_dir),
-                 '--remote', str(remote), *extra])
+                 '--remote', str(remote), *extra], env=env)
+
+
+def _autocrlf_env(tmp_path):
+    """Окружение как у Git for Windows: core.autocrlf=true в global config."""
+    cfg = tmp_path / 'gitconfig_autocrlf'
+    cfg.write_text('[core]\n\tautocrlf = true\n\teol = crlf\n', encoding='utf-8')
+    env = os.environ.copy()
+    env['GIT_CONFIG_GLOBAL'] = str(cfg)
+    return env
 
 
 def _make_bare(path, fmt='sha256'):
@@ -161,6 +175,33 @@ def test_env165_public_reader_repo_is_export(exported, published):
     verify_proc = _run(['-m', 'practice_kit', 'verify', str(clone)])
     assert verify_proc.returncode == 0 and verify_proc.stdout.startswith('OK '), verify_proc.stderr
     assert 'Publish совпал' in verify_proc.stdout
+
+
+def test_env165_clone_verify_with_autocrlf_config(exported, tmp_path):
+    """ENV-34e-c-fix: хост с core.autocrlf=true не портит снимок и клон (байты = sha256 манифеста)."""
+    remote = _make_bare(tmp_path / 'aith_autocrlf.git')
+    proc = _publish(exported['out'], remote, env=_autocrlf_env(tmp_path))
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert 'клон: verify OK' in proc.stdout
+
+    clone = tmp_path / 'clone'
+    _git(tmp_path, 'clone', '-q', '--branch', 'main', str(remote), str(clone))
+    errors, _stats = X.verify(clone)
+    assert errors == [], errors
+    # Байты клона совпадают с экспортом, включая CRLF там, где он был в экспорте.
+    assert _hashes(clone) == _hashes(exported['out'])
+    verify_proc = _run(['-m', 'practice_kit', 'verify', str(clone)])
+    assert verify_proc.returncode == 0 and verify_proc.stdout.startswith('OK '), verify_proc.stderr
+
+    # Детектор: CRLF-порча файла в клоне (что и делал autocrlf=true) -> verify красный.
+    bank = clone / 'bank' / 'index.md'
+    raw = bank.read_bytes()
+    assert b'\r\n' not in raw
+    bank.write_bytes(raw.replace(b'\n', b'\r\n'))
+    errors, _ = X.verify(clone)
+    assert any('sha256 не совпал' in reason for _, reason in errors), errors
+    bad = _run(['-m', 'practice_kit', 'verify', str(clone)])
+    assert bad.returncode == 1 and bad.stdout == ''
 
 
 def test_env165_tampering_and_extra_file_red(published, tmp_path):
