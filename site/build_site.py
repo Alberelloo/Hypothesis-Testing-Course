@@ -160,19 +160,25 @@ class ReaderSource:
                  + sorted(practices, key=lambda l: l.number))]
 
     MERMAID_RX = re.compile(r'(?ms)^```mermaid[ \t]*\n.*?^```[ \t]*\n?')
+    # Легенда карты README исходника (GitHub рендерит Mermaid сам) описывает рамку/пунктир схемы, которой на
+    # странице нет — ENV-56c. Переписали легенду в README — тест ENV-171 (на странице нет «Сплошная рамка
+    # узла») станет красным: обновить регулярное выражение.
+    MAP_LEGEND_RX = re.compile(r'(?m)^Сплошная рамка узла —[^\n]*\n\n?')
+    MAP_NOTE = 'Карта прохождения — в таблицах ниже по семи темам: уровень, опоры и время каждого занятия.\n'
 
     def rewrite_course_page(self, docs_dir):
-        """ENV-56: Mermaid-блок страницы курса (карта `lectures/README.md`) на сайте не рендерится — заменяется
-        абзацем со ссылкой на главную «Лектория» (`env/index.html` рядом с docs/). Один блок — одна замена;
-        блока нет (старый экспорт) — страница не меняется."""
+        """ENV-56: Mermaid-карта страницы курса (`lectures/README.md`) на сайте не рендерится (плагин не
+        добавляем) — заменяется абзацем-подсказкой о таблицах ниже; легенда карты («Сплошная рамка узла — …»)
+        удаляется. Ссылка на «Лекторий» не ставится (ADR 0046): бандл лежит вне `docs/`, страницами не
+        публикуется и из `mkdocs serve`/Pages недостижим — ссылка была бы битой. Блока нет (старый экспорт) —
+        страница не меняется. Возвращает `(заменено блоков, удалено легенд)`."""
         page = Path(docs_dir) / f'course-{self.course_no}' / 'index.md'
         text = read(page)
-        link = os.path.relpath('env/index.html', page.parent.relative_to(docs_dir).as_posix()).replace('\\', '/')
-        new, count = self.MERMAID_RX.subn(
-            f'Карта в интерактивном виде — на главной [«Лекторий»]({link}): темы, уровни и часы занятий.\n', text)
-        if count:
+        new, blocks = self.MERMAID_RX.subn(self.MAP_NOTE, text)
+        new, legends = self.MAP_LEGEND_RX.subn('', new)
+        if blocks or legends:
             write(page, new)
-        return count
+        return blocks, legends
 
     def rewrite_docs(self, docs_dir, modules):
         """Снимки ссылаются на папки курса исходного репозитория; в страницах стенда — страницы стенда
@@ -692,8 +698,8 @@ def main():
         build_pages(modules)
         if source is not None:
             source.rewrite_docs(DOCS, modules)
-            replaced = source.rewrite_course_page(DOCS)   # ENV-56: Mermaid-карта → ссылка на «Лекторий»
-            print(f'course page: mermaid blocks replaced: {replaced}')
+            replaced, legends = source.rewrite_course_page(DOCS)   # ENV-56: Mermaid-карта → подсказка о таблицах
+            print(f'course page: mermaid blocks replaced: {replaced}, map legends removed: {legends}')
         shutil.copy(code_root / 'site' / 'extra.css', DOCS / 'extra.css')
         build_config(modules)
         (OUT / 'hooks').mkdir()

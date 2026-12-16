@@ -158,7 +158,7 @@ def test_env163_repo_build_reads_only_reader(built, exported):
     assert proc.returncode == 0, proc.stderr
     assert 'verify: OK' in proc.stdout
     assert 'lessons: 24' in proc.stdout and 'env: lessons 24' in proc.stdout
-    assert 'course page: mermaid blocks replaced: 1' in proc.stdout        # ENV-56b: карта → ссылка на «Лекторий»
+    assert 'course page: mermaid blocks replaced: 1, map legends removed: 1' in proc.stdout   # ENV-56b/c: карта → подсказка
 
     manifest = json.loads((built['repo_out'] / 'env' / 'manifest.json').read_text(encoding='utf-8'))
     assert [l['id'] for l in manifest['lessons']] == (
@@ -262,12 +262,15 @@ def test_env163_links_rewritten_to_stand_and_reader(built, exported):
     src_bank = _tree(built['source_out'] / 'docs' / 'course-1' / 'bank')
     repo_bank = _tree(docs / 'course-1' / 'bank')
     assert src_bank == repo_bank
-    # ENV-56b: страница курса — ссылки таблиц и Mermaid переписаны в страницы стенда, Mermaid заменён ссылкой
-    # на «Лекторий»; ссылки «П1» в текстах занятий остались (id не менялись).
+    # ENV-56b/c: страница курса — ссылки таблиц переписаны в страницы стенда, Mermaid заменён абзацем-подсказкой о
+    # таблицах (без ссылки на «Лекторий»: бандл страницами не публикуется, ADR 0046), легенда карты удалена;
+    # ссылки «П1» в текстах занятий остались (id не менялись).
     course = pages['course-1/index.md']
     assert '```mermaid' not in course and '(<' not in course
     assert '](l01.ipynb)' in course and '](p1.ipynb)' in course and '](bank/index.md)' in course
-    assert '[«Лекторий»](../env/index.html)' in course
+    assert '\nКарта прохождения — в таблицах ниже по семи темам' in course
+    assert '«Лекторий»' not in course and 'env/index.html' not in course
+    assert 'Сплошная рамка узла' not in course and 'пунктир' not in course
     assert '```mermaid' in (built['source_out'] / 'docs' / 'course-1' / 'index.md').read_text(encoding='utf-8')
 
 

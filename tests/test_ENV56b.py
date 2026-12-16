@@ -9,7 +9,7 @@
 - ENV-171: ни один README.md экспорта (корень, `lectures/README.md`, `practices/README.md`, 24 README занятий)
   не содержит строк `> **Курс:**` и подстрок `**Мини-блок:**`, `**Статус:**`; снимок = источник минус ровно
   строка паспорта; паспорт, дописанный в снимок, — verify красный; в манифесте «Лектория» часы каждого занятия
-  = `hours_canon.HOURS`; страницы стенда `--source repo` — без паспорта, Mermaid заменён ссылкой на «Лекторий»;
+  = `hours_canon.HOURS`; страницы стенда `--source repo` — без паспорта, Mermaid заменён абзацем-подсказкой о таблицах;
 - `_parse_blocks` в режиме repo читает «Список материалов» снимка README курса и даёт блоки PLAN.md
   (id, слаги, порядок); `_strip_passport`, `_reader_links`, `_path_problem` — чистые функции, проверены отдельно.
 
@@ -184,7 +184,11 @@ def test_env171_no_passport_in_reader_readmes(exported, built):
             continue
         source = (ROOT / COURSE / _source_folder(item["id"]) / "README.md").read_bytes()
         snap = tree[f"{item['path']}/README.md"]
-        assert snap == X._strip_passport(source), item["id"]                   # снимок = источник минус паспорт
+        expected = X._strip_passport(source).decode("utf-8")
+        if item["id"].startswith("П"):                                         # ENV-56c: «Данные» — под состав data/ сборки
+            expected = X._practice_materials(expected, sorted(
+                f["path"].rsplit("/", 1)[-1] for f in item["files"] if "/data/" in f["path"]))
+        assert snap == expected.encode("utf-8"), item["id"]                   # снимок = источник минус паспорт
         assert source.count(b"\n") - snap.count(b"\n") == 1 and b"> **\xd0\x9a\xd1\x83\xd1\x80\xd1\x81:**" in source
     # Паспорт, дописанный в снимок, — verify красный (sha256), CLI rc 1.
     problems, _stats = X.verify_files(dict(exported["tree"], **{
@@ -195,7 +199,7 @@ def test_env171_no_passport_in_reader_readmes(exported, built):
     for lesson in manifest["lessons"]:
         lid = lesson["id"].split(".", 1)[1]
         assert lesson["hours"] == hc.HOURS[lid], lesson["id"]
-    # Страницы стенда без паспорта; карта — ссылкой на «Лекторий»
+    # Страницы стенда без паспорта; карта — абзац-подсказка о таблицах (без ссылки на «Лекторий», ADR 0046)
     docs = built["out"] / "docs"
     for rel in ["index.md", "course-1/index.md"] + [f"course-1/{s}.ipynb" for s in
                                                      [f"l{n:02d}" for n in range(1, 18)] + [f"p{n}" for n in range(1, 8)]]:
@@ -203,7 +207,8 @@ def test_env171_no_passport_in_reader_readmes(exported, built):
         for mark in ("**Курс:**", "**Мини-блок:**", "**Время:**", "**Статус:**"):
             assert mark not in text, f"{rel}: {mark}"
     course = (docs / "course-1" / "index.md").read_text(encoding="utf-8")
-    assert "```mermaid" not in course and "[«Лекторий»](../env/index.html)" in course
+    assert "```mermaid" not in course and "\nКарта прохождения — в таблицах ниже по семи темам" in course
+    assert "«Лекторий»" not in course and "env/index.html" not in course     # ENV-56c: бандл страницами не публикуется
     assert "(<" not in course and "](l01.ipynb)" in course and "](p1.ipynb)" in course
     assert "github.com/Alberelloo/Hypothesis-Testing-Course" not in course
 

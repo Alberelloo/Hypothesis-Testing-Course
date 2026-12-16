@@ -596,6 +596,38 @@ def _reader_links(text, practice_names):
     return text.replace("](bank/", "](../bank/").replace("(<bank/", "(<../bank/")
 
 
+DATA_ROW_PREFIX = "- Данные:"
+
+
+def _practice_materials(text, data_files):
+    """Раздел «Материалы» снимка README практики — под фактический состав читки (ENV-56c, ENV-173).
+
+    Строка(-и) раздела, начинающиеся с `- Данные:`, описывают файлы каталога курса исходника (старые имена,
+    `generate_data.py`, `truth.csv`), которых в сборке кита нет: в читке они были бы битыми ссылками и неверным
+    описанием. Заменяются одной строкой со ссылками на реальные таблицы `data/` сборки (`data_files` — имена
+    файлов в `data/`) и пояснением, что генератор, истина и манифест в читку не входят. Остальной текст раздела
+    и README — байт в байт. Раздела «Материалы» или строки «- Данные:» нет — текст не меняется (линкчек
+    экспорта `tests/linkcheck.py` тогда покажет остаток)."""
+    m = re.search(r"(?ms)^## Материалы[ \t]*\r?\n(.*?)(?=^## |\Z)", text)
+    if not m or not any(ln.startswith(DATA_ROW_PREFIX) for ln in m.group(1).split("\n")):
+        return text
+    links = ", ".join(f"[data/{name}](data/{name})" for name in data_files)
+    eol = "\r" if "\r\n" in m.group(1) else ""
+    row = (f"{DATA_ROW_PREFIX} сборка практического комплекта по единой схеме данных — {links}. Генератор "
+           "данных, ключ истины и манифест данных остаются в исходном репозитории и в материалы для чтения "
+           f"не входят.{eol}")
+    lines = m.group(1).split("\n")
+    out, placed = [], False
+    for ln in lines:
+        if ln.startswith(DATA_ROW_PREFIX):
+            if not placed:
+                out.append(row)
+                placed = True
+            continue
+        out.append(ln)
+    return text[:m.start(1)] + "\n".join(out) + text[m.end(1):]
+
+
 def _figures(slug, prefix, notebook_sha, files):
     """Отслеживаемые файлы `figures/<slug>/` → `<prefix>/figures/…`; возвращает список путей.
 
@@ -849,8 +881,11 @@ def export(out, config_path=CONFIG, warn=_warn):
                 raise ExportError(f"{readme_rel}: README занятия не отслеживается git")
             readme_bytes = (ROOT / readme_rel).read_bytes()
             hours, deps = _passport(readme_bytes, lid)
-            readme_text = _strip_passport(readme_bytes).decode("utf-8")
-            item_files += tables + [put(f"{prefix}/README.md", _strip_passport(readme_bytes))]
+            # Снимок README практики: без паспорта; строка «Данные» раздела «Материалы» — под фактический
+            # состав data/ сборки (ENV-56c: в читке не должно быть ссылок на файлы, которых экспорт не отдаёт).
+            readme_text = _practice_materials(_strip_passport(readme_bytes).decode("utf-8"),
+                                              [t.rsplit("/", 1)[-1] for t in tables])
+            item_files += tables + [put(f"{prefix}/README.md", readme_text.encode("utf-8"))]
             llm = manifest.get("llm")
             items.append({"kind": "practice", "id": lid, "version": version, "hours": hours, "path": prefix,
                           "files": item_files,

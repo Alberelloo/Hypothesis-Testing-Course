@@ -325,7 +325,15 @@ def test_env164_composition_matches_source(exported):
         assert {f"{pp}/practice.ipynb", f"{pp}/README.md"} <= set(got)
         assert any(p.startswith(f"{pp}/data/") for p in got) and not any("truth" in p for p in got)
         assert not any("/figures/" in p for p in got)                           # практики — без фигур (ENV-55, ADR 0045)
-        snapshot_equals_source(f"{pp}/README.md", (folder / "README.md").read_bytes())
+        # README практики: снимок минус паспорт, строка «Данные» раздела «Материалы» — под фактический состав
+        # data/ сборки (ENV-56c: ссылок на невыданные файлы в читке нет); остальное — байт в байт.
+        data_names = sorted(p.rsplit("/", 1)[-1] for p in got if p.startswith(f"{pp}/data/"))
+        source_readme = (folder / "README.md").read_bytes()
+        expected_readme = X._practice_materials(X._strip_passport(source_readme).decode("utf-8"), data_names)
+        assert tree[f"{pp}/README.md"] == expected_readme.encode("utf-8"), pp
+        assert passport not in tree[f"{pp}/README.md"]
+        assert source_readme.count(b"\n") - tree[f"{pp}/README.md"].count(b"\n") == 1, pp  # ровно одна строка паспорта
+        assert all(f"](data/{name})" in expected_readme for name in data_names), pp
     bank = [i for i in doc["items"] if i["kind"] == "bank"]
     assert len(bank) == 9 and bank[0]["id"] == "index" and bank[0]["path"] == "bank/index.md"
     assert {f["path"] for i in bank for f in i["files"]} == {f"bank/{p.rsplit('/', 1)[-1]}" for p in tracked
