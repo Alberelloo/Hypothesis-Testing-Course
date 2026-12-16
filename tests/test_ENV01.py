@@ -798,6 +798,7 @@ ALLOWED_RX = [
     r"^reports/coder-ENV-58b\.md$",
     # ENV-58a: графики л02 «подглядывание» перерисованы в SVG; тест и отчёт.
     r"^tests/test_ENV58\.py$",
+    r"^tests/test_ENV58b\.py$",
     r"^reports/coder-ENV-58a\.md$",
     r"^reports/coder-ENV-58c\.md$",
     r"^docs/decisions/0046-.*\.md$",
