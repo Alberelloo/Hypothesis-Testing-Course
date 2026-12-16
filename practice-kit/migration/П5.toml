@@ -6,11 +6,11 @@ practice = "П5"
 title = "Кластерные AB тесты на практике"
 notebook = "1. Дизайн и анализ экспериментов/П5. Кластерные AB тесты на практике/practice.ipynb"
 generator = "1. Дизайн и анализ экспериментов/П5. Кластерные AB тесты на практике/data/generate_data.py"
-skeleton = ""
-case = ""
-blocked_by = "ENV-34c"
+skeleton = "p5-cluster"
+case = "p5-cluster-ecom"
+blocked_by = ""
 base = "fe30963"
-note = "Каркаса П5 нет (ENV-34c). В колонке note — предлагаемый тип шага (по §F спеки ENV-34), не id. Кластер старой практики — даркстор; в домене ecom-marketplace ему соответствует пункт самовывоза (orders.fulfilment = pickup), не сфера «доставка»."
+note = "Каркас p5-cluster и кейс p5-cluster-ecom: кластер — пользователь, единица наблюдения — сессия; наивный анализ — по сессиям, корректный — по пользователю (агрегация или CR1). Кластер старой практики — даркстор — в домене ecom-marketplace не воспроизводится (рандомизация по пользователям), поэтому наивный t-тест по заказам стал тестом по сессиям, а элементы перенесены в шаги A1, K1, K2, K3."
 
 [[element]]
 id = "cell:cell-003:infra"
@@ -29,7 +29,7 @@ cell_id = "cell-005"
 kind = "stub"
 title = "size_summary"
 status = "carry"
-step = "TBD"
+step = "L1"
 note = "Задание 0: размеры кластеров (size_summary) — data-prep"
 
 [[element]]
@@ -39,7 +39,7 @@ cell_id = "cell-006"
 kind = "solution"
 title = "size_summary"
 status = "carry"
-step = "TBD"
+step = "L1"
 note = "Задание 0: решение size_summary"
 
 [[element]]
@@ -49,7 +49,7 @@ cell_id = "cell-007"
 kind = "check"
 title = ""
 status = "carry"
-step = "TBD"
+step = "L1"
 note = "Задание 0: проверка"
 
 [[element]]
@@ -59,7 +59,7 @@ cell_id = "cell-010"
 kind = "stub"
 title = "naive_welch"
 status = "carry"
-step = "TBD"
+step = "A1"
 note = "Задание 1: наивный t-тест по заказам (naive_welch) — estimate, анти-пример"
 
 [[element]]
@@ -69,7 +69,7 @@ cell_id = "cell-011"
 kind = "solution"
 title = "naive_welch"
 status = "carry"
-step = "TBD"
+step = "A1"
 note = "Задание 1: решение naive_welch"
 
 [[element]]
@@ -79,7 +79,7 @@ cell_id = "cell-012"
 kind = "check"
 title = ""
 status = "carry"
-step = "TBD"
+step = "A1"
 note = "Задание 1: проверка"
 
 [[element]]
@@ -89,7 +89,7 @@ cell_id = "cell-015"
 kind = "stub"
 title = "anova_icc"
 status = "carry"
-step = "TBD"
+step = "K1"
 note = "Задание 2: ICC и две формулы DE (anova_icc) — estimate"
 
 [[element]]
@@ -99,7 +99,7 @@ cell_id = "cell-016"
 kind = "solution"
 title = "anova_icc"
 status = "carry"
-step = "TBD"
+step = "K1"
 note = "Задание 2: решение anova_icc"
 
 [[element]]
@@ -109,7 +109,7 @@ cell_id = "cell-017"
 kind = "check"
 title = ""
 status = "carry"
-step = "TBD"
+step = "K1"
 note = "Задание 2: проверка"
 
 [[element]]
@@ -119,7 +119,7 @@ cell_id = "cell-020"
 kind = "stub"
 title = "cluster_means_ttest"
 status = "carry"
-step = "TBD"
+step = "K1"
 note = "Задание 3: два корректных метода (cluster_means_ttest, CR1) — estimate"
 
 [[element]]
@@ -129,7 +129,7 @@ cell_id = "cell-021"
 kind = "solution"
 title = "cluster_means_ttest"
 status = "carry"
-step = "TBD"
+step = "K1"
 note = "Задание 3: решение cluster_means_ttest"
 
 [[element]]
@@ -139,7 +139,7 @@ cell_id = "cell-022"
 kind = "check"
 title = ""
 status = "carry"
-step = "TBD"
+step = "K1"
 note = "Задание 3: проверка"
 
 [[element]]
@@ -149,7 +149,7 @@ cell_id = "cell-024"
 kind = "solution"
 title = "эмпирический DE против de_unequal"
 status = "carry"
-step = "TBD"
+step = "K1"
 note = "Задание 3: эмпирический DE против de_unequal"
 
 [[element]]
@@ -159,7 +159,7 @@ cell_id = "cell-027b"
 kind = "check"
 title = ""
 status = "carry"
-step = "TBD"
+step = "A1"
 note = "Задание 3: сравнение с эталоном (check)"
 
 [[element]]
@@ -169,7 +169,7 @@ cell_id = "cell-029"
 kind = "stub"
 title = "placebo_rates"
 status = "carry"
-step = "TBD"
+step = "A1"
 note = "Задание 4: доля p < α на многих перестановках (placebo_rates) — validate"
 
 [[element]]
@@ -179,7 +179,7 @@ cell_id = "cell-030"
 kind = "solution"
 title = "placebo_rates"
 status = "carry"
-step = "TBD"
+step = "A1"
 note = "Задание 4: решение placebo_rates"
 
 [[element]]
@@ -189,7 +189,7 @@ cell_id = "cell-031"
 kind = "check"
 title = ""
 status = "carry"
-step = "TBD"
+step = "A1"
 note = "Задание 4: проверка"
 
 [[element]]
@@ -199,7 +199,7 @@ cell_id = "cell-034"
 kind = "stub"
 title = "clusters_per_group"
 status = "carry"
-step = "TBD"
+step = "K2"
 note = "Задание 5: число кластеров (clusters_per_group) — design/decide"
 
 [[element]]
@@ -209,7 +209,7 @@ cell_id = "cell-035"
 kind = "solution"
 title = "clusters_per_group"
 status = "carry"
-step = "TBD"
+step = "K2"
 note = "Задание 5: решение clusters_per_group"
 
 [[element]]
@@ -219,7 +219,7 @@ cell_id = "cell-036"
 kind = "check"
 title = "_reference"
 status = "carry"
-step = "TBD"
+step = "K2"
 note = "Задание 5: проверка (_reference)"
 
 [[element]]
@@ -229,7 +229,7 @@ cell_id = "cell-039"
 kind = "solution"
 title = "сводка чисел для письменного вывода"
 status = "carry"
-step = "TBD"
+step = "K3"
 note = "сводка чисел для письменного вывода — present"
 
 [[element]]
@@ -239,7 +239,7 @@ cell_id = "cell-042"
 kind = "task"
 title = "Письменный вывод"
 status = "carry"
-step = "TBD"
+step = "K3"
 note = "письменный вывод для продакта — decide"
 
 [[element]]
@@ -249,7 +249,7 @@ cell_id = "cell-042"
 kind = "rubric"
 title = "Письменный вывод"
 status = "carry"
-step = "TBD"
+step = "K3"
 note = "рубрика письменного вывода (5 критериев, правило «продолжай, если») — decide"
 
 # Условия сценария генератора: по одному assert; requires — ключ из skeleton.toml каркаса,
@@ -262,8 +262,8 @@ kind = "gen"
 label = "C0"
 title = "C0: неположительное время доставки"
 status = "carry"
-requires = "TBD"
-note = "данные корректны (время доставки > 0, 20/20 кластеров, order_id уникален) — предлагается schema ENV-141 + requires `clusters_balanced`"
+requires = "schema"
+note = "структура таблиц и корректность значений (дубли, обе группы, уникальность, диапазоны, даты) — гарантируется схемой домена ENV-141 и DGP"
 
 [[element]]
 id = "gen:C0:2"
@@ -272,8 +272,8 @@ kind = "gen"
 label = "C0"
 title = "C0: не 20/20"
 status = "carry"
-requires = "TBD"
-note = "данные корректны (время доставки > 0, 20/20 кластеров, order_id уникален) — предлагается schema ENV-141 + requires `clusters_balanced`"
+requires = "schema"
+note = "структура таблиц и корректность значений (дубли, обе группы, уникальность, диапазоны, даты) — гарантируется схемой домена ENV-141 и DGP"
 
 [[element]]
 id = "gen:C0:3"
@@ -282,8 +282,8 @@ kind = "gen"
 label = "C0"
 title = "C0: order_id не уникален"
 status = "carry"
-requires = "TBD"
-note = "данные корректны (время доставки > 0, 20/20 кластеров, order_id уникален) — предлагается schema ENV-141 + requires `clusters_balanced`"
+requires = "schema"
+note = "структура таблиц и корректность значений (дубли, обе группы, уникальность, диапазоны, даты) — гарантируется схемой домена ENV-141 и DGP"
 
 [[element]]
 id = "gen:C1:1"
@@ -292,8 +292,8 @@ kind = "gen"
 label = "C1"
 title = "C1: naive_p="
 status = "carry"
-requires = "TBD"
-note = "наивный Welch по заказам ложнозначим (p < 0.01) — предлагается `naive_significant`"
+step = "K1"
+note = "наивный тест по сессиям на сессионной копии конверсии ложнозначим — машинная проверка naive_vs_correct_level шага K1"
 
 [[element]]
 id = "gen:C2:1"
@@ -302,8 +302,8 @@ kind = "gen"
 label = "C2"
 title = "C2: df="
 status = "carry"
-requires = "TBD"
-note = "кластерный вывод незначим (df = K − 1, cluster_p и agg_p > 0.20) — предлагается `cluster_null`"
+step = "K1"
+note = "основной тест на уровне пользователя и CR1 не отвергают нулевую — машинная проверка naive_vs_correct_level шага K1"
 
 [[element]]
 id = "gen:C2:2"
@@ -312,8 +312,8 @@ kind = "gen"
 label = "C2"
 title = "C2: cluster_p=, agg_p="
 status = "carry"
-requires = "TBD"
-note = "кластерный вывод незначим (df = K − 1, cluster_p и agg_p > 0.20) — предлагается `cluster_null`"
+step = "K1"
+note = "основной тест на уровне пользователя и CR1 не отвергают нулевую — машинная проверка naive_vs_correct_level шага K1"
 
 [[element]]
 id = "gen:C3:1"
@@ -322,8 +322,8 @@ kind = "gen"
 label = "C3"
 title = "C3: icc_hat=, tol="
 status = "carry"
-requires = "TBD"
-note = "ANOVA-оценка ICC в пределах 3·SE от ICC — предлагается `icc_estimable`"
+step = "K1"
+note = "ICC сессионной копии исхода равен единице и оценивается ANOVA с поправкой на неравные размеры — машинная проверка icc_de_consistent шага K1"
 
 [[element]]
 id = "gen:C4:1"
@@ -332,8 +332,8 @@ kind = "gen"
 label = "C4"
 title = "C4: de_emp="
 status = "carry"
-requires = "TBD"
-note = "эмпирический DE согласуется с de_unequal — предлагается `de_consistent`"
+step = "K1"
+note = "эмпирический DE согласуется с формулой для неравных размеров в пределах 10% — машинная проверка icc_de_consistent шага K1"
 
 [[element]]
 id = "gen:nolabel:1"
@@ -342,8 +342,8 @@ kind = "gen"
 label = "nolabel"
 title = "закрытая формула  != "
 status = "carry"
-requires = "TBD"
-note = "закрытые формулы перестановочного теста совпадают со statsmodels — свойство процедуры, не кейса: в метод блока validate"
+step = "A1"
+note = "свойство процедуры (совпадение закрытых формул с расчётом по сессиям) — не условие кейса; переносится в машинные проверки шага A1"
 
 [[element]]
 id = "gen:C5:1"
@@ -352,8 +352,8 @@ kind = "gen"
 label = "C5"
 title = "C5: naive="
 status = "carry"
-requires = "TBD"
-note = "доли p < α на многих перестановках в заявленных полосах (naive ≥ 0.40; остальные в полосе) — предлагается `placebo_rates_band`"
+step = "A1"
+note = "доли p < α на перестановках: наивный тест по сессиям завышает уровень, агрегация и CR1 держат — машинные проверки naive_inflates и correct_hold шага A1"
 
 [[element]]
 id = "gen:C5:2"
@@ -362,8 +362,8 @@ kind = "gen"
 label = "C5"
 title = "C5: =, полоса "
 status = "carry"
-requires = "TBD"
-note = "доли p < α на многих перестановках в заявленных полосах (naive ≥ 0.40; остальные в полосе) — предлагается `placebo_rates_band`"
+step = "A1"
+note = "доли p < α на перестановках: наивный тест по сессиям завышает уровень, агрегация и CR1 держат — машинные проверки naive_inflates и correct_hold шага A1"
 
 [[element]]
 id = "context:sphere"

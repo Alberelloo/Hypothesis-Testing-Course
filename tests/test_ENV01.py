@@ -676,6 +676,7 @@ ALLOWED_RX = [
     r"^tests/test_ENV34c_p4\.py$",
     r"^tests/test_ENV34c_p3\.py$",
     r"^tests/test_ENV34c_p1\.py$",
+    r"^tests/test_ENV34c_p5\.py$",
     # ENV-34d (реестры переноса учебных элементов П1–П7 в комплект: practice-kit/migration/** и архив сфер
     # practice-kit/examples/legacy-contexts.md покрыты строкой `^practice-kit/` выше): тест реестров и сводный отчёт.
     r"^tests/test_ENV34d\.py$",
