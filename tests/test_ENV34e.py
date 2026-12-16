@@ -76,7 +76,7 @@ def test_env159_export_schema(exported):
     assert list(doc) == ["schema", "source", "docs", "items"] and doc["schema"] == "course-export/1"
     assert list(doc["source"]) == ["repo", "commit", "kit_sha256"]
     assert re.fullmatch(r"[0-9a-f]{40}", doc["source"]["commit"])
-    assert doc["source"]["commit"] == _git(ROOT, "rev-parse", "HEAD").strip()
+    assert doc["source"]["commit"] == _git(exported["src"], "rev-parse", "HEAD").strip()   # HEAD дерева экспорта
     assert HEX64.fullmatch(doc["source"]["kit_sha256"])
     assert [d["path"] for d in doc["docs"]] == ["README.md", "lectures/README.md"]
     assert all(list(d) == ["path", "sha256"] and HEX64.fullmatch(d["sha256"]) for d in doc["docs"])
@@ -94,7 +94,8 @@ def test_env159_export_schema(exported):
         assert [f["path"] for f in item["files"]] == sorted(f["path"] for f in item["files"])
         for entry in item["files"]:
             assert list(entry) == ["path", "sha256"] and HEX64.fullmatch(entry["sha256"])
-            assert entry["path"].startswith(item["path"] + "/") and "\\" not in entry["path"]
+            assert entry["path"] == item["path"] or entry["path"].startswith(item["path"] + "/")
+            assert "\\" not in entry["path"]
         if kind == "practice":
             practice = item["practice"]
             assert list(practice) == ["skeleton", "case", "dgp", "seed", "llm", "review"]
@@ -128,17 +129,17 @@ def test_env161_verify_ok_and_publish_commit(exported, tmp_path):
     shutil.copytree(exported["out"], copy)
     errors, _stats = X.verify(copy)                                        # без ошибок
     assert errors == []
-    proc = _run(["verify", str(copy)], cwd=tmp_path)
+    proc = _run(["verify", str(copy)], cwd=exported["src"])
     assert proc.returncode == 0 and proc.stdout.startswith("OK "), proc.stderr
     assert "без .git" in proc.stdout
     commit = exported["doc"]["source"]["commit"]
     _git(copy, "init", "-q")
     _git(copy, "add", "-A")
     _git(copy, "commit", "-q", "-m", f"Publish {commit}")
-    proc = _run(["verify", str(copy)], cwd=tmp_path)
+    proc = _run(["verify", str(copy)], cwd=exported["src"])
     assert proc.returncode == 0 and "Publish совпал" in proc.stdout, proc.stderr
     _git(copy, "commit", "-q", "--amend", "-m", "Publish " + "0" * 40)   # чужой коммит источника
-    proc = _run(["verify", str(copy)], cwd=tmp_path)
+    proc = _run(["verify", str(copy)], cwd=exported["src"])
     assert proc.returncode == 1 and "Publish" in proc.stderr and proc.stdout == ""
 
 
@@ -212,17 +213,17 @@ def test_env161_verify_detects(name, apply, expected, exported):
         errors, _stats = X.verify(out)
         reasons = "\n".join(f"{p}: {r}" for p, r in errors)
         assert expected in reasons, reasons
-        proc = _run(["verify", str(out)], cwd=out.parent)
+        proc = _run(["verify", str(out)], cwd=exported["src"])
         assert proc.returncode == 1 and proc.stdout == "", proc.stdout
         assert any(line.startswith("ОШИБКА ") for line in proc.stderr.splitlines()), proc.stderr
     finally:
         undo()
 
 
-def test_env161_verify_refuses_non_export(tmp_path):
+def test_env161_verify_refuses_non_export(exported, tmp_path):
     errors, _stats = X.verify(tmp_path)
     assert errors and "export.json" in errors[0][1]
-    assert _run(["verify", str(tmp_path / "nope")], cwd=tmp_path).returncode == 1
+    assert _run(["verify", str(tmp_path / "nope")], cwd=exported["src"]).returncode == 1
 
 
 # ---------------------------------------------------------------- ENV-162: нет истины и внутренностей (E5)
