@@ -679,6 +679,10 @@ ALLOWED_RX = [
     r"^tests/test_ENV34c_p5\.py$",
     # ENV-51 (переходы между блоками «Лектория», по GLM-02): тест и отчёт кодера.
     r"^tests/test_ENV51\.py$",
+    # ENV-53: CI/Pages собирают сайт из репозитория читки; описание команд в README кита.
+    r"^\.github/workflows/pages\.yml$",
+    r"^tests/test_ENV53\.py$",
+    r"^reports/coder-ENV-53\.md$",
     r"^reports/coder-ENV-51\.md$",
     # ENV-34d (реестры переноса учебных элементов П1–П7 в комплект: practice-kit/migration/** и архив сфер
     # practice-kit/examples/legacy-contexts.md покрыты строкой `^practice-kit/` выше): тест реестров и сводный отчёт.
