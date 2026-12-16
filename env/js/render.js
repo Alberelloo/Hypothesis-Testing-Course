@@ -24,6 +24,17 @@ function stripAnsi(s) {
   return String(s).replace(/\u001b\[[0-9;?]*[A-Za-z]/g, '');
 }
 
+// ENV-57c: текст вывода (строка или список строк nbformat) и признак «пустой» — только пробельные символы.
+// Пустой stream/text/error не рисуется вообще: у pre и iframe вывода есть рамка, пустая рамка — дефект.
+function textOf(value) {
+  if (Array.isArray(value)) return value.map(textOf).join('');
+  return value === undefined || value === null ? '' : String(value);
+}
+
+function isBlank(value) {
+  return textOf(value).trim() === '';
+}
+
 // ENV-06 C.1 (зеркало env/build.py PROGRESS_LINE): чистка живого stream (ENV-19/ENV-02 C.4).
 const PROGRESS_LINE = /^\s*(?:\d+%\|[^|\r\n]*\|\s*\d+\/\d+\s*\[[^\]\r\n]*\][^\r\n]*|\d+it\s+\[[^\]\r\n]*\]|\d+\/\d+\s+\[[^\]\r\n]*\])\s*$/;
 
@@ -587,6 +598,7 @@ function renderRich(el, data, suppressText, opts) {
   } else if (mime === PLOTLY) {
     renderPlotly(el, data[mime], opts.live);
   } else if (mime === 'text/html') {
+    if (isBlank(data[mime])) return; // ENV-57c: пустой HTML — без пустого iframe
     renderHtml(el, data[mime]);
   } else if (mime === 'image/png') {
     // ENV-09: у ячейки с артефактом — пара light/dark (SVG; у тяжёлой ячейки format: "png" —
@@ -605,6 +617,7 @@ function renderRich(el, data, suppressText, opts) {
     el.appendChild(fig);
   } else if (mime === 'text/plain') {
     if (suppressText) return; // ENV-05 п.5: рядом с widget-view text/plain не показывать.
+    if (isBlank(data[mime])) return; // ENV-57c: пустой текст — без пустой рамки
     const pre = document.createElement('pre');
     pre.className = 'output';
     pre.textContent = data[mime];
@@ -649,6 +662,7 @@ export function renderOutputs(el, outputs, opts) {
         text += list[j].text || '';
         j += 1;
       }
+      if (isBlank(text)) { i = j; continue; } // ENV-57c: пустой (пробельный) поток — без пустой рамки
       const pre = document.createElement('pre');
       pre.className = 'stream' + (name === 'stderr' ? ' stderr' : '');
       pre.textContent = text;
@@ -657,12 +671,14 @@ export function renderOutputs(el, outputs, opts) {
       continue;
     }
     if (type === 'error') {
-      const pre = document.createElement('pre');
-      pre.className = 'error';
       let head = o.ename || '';
       if (o.evalue) head = head ? (head + ': ' + o.evalue) : o.evalue;
-      pre.textContent = head;
-      for (const line of (o.traceback || [])) pre.textContent += '\n' + stripAnsi(line);
+      let body = head;
+      for (const line of (o.traceback || [])) body += '\n' + stripAnsi(line);
+      if (isBlank(body)) { i += 1; continue; } // ENV-57c: пустая ошибка — без пустой рамки
+      const pre = document.createElement('pre');
+      pre.className = 'error';
+      pre.textContent = body;
       el.appendChild(pre);
       i += 1;
       continue;

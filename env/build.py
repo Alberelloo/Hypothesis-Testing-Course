@@ -3,7 +3,8 @@
 Загружается `site/build_site.py` через importlib на последнем шаге `main()`.
 Модель слайдов — specs/ENV-01.md §C, схема манифеста и данных — §B, рендер — §D.
 Чистка выводов при сборке — `clean_outputs`: прогресс-бары tqdm (specs/ENV-06.md §C.1) и технический
-шум по закрытому списку `NOISE_LINE` (ENV-33, пометка ячейки `outputs_filtered`).
+шум по закрытому списку `NOISE_LINE` (ENV-33, пометка ячейки `outputs_filtered`); пустые (пробельные)
+выводы в данные чтения не попадают (ENV-57c, `_drop_empty_outputs`).
 
 Функции: `BuildError`, `split_slides(nb)`, `build_lesson_data(nb, lesson)`,
 `build_bundle(modules, out)`. Ошибки модели — `BuildError` (называют ячейку).
@@ -196,7 +197,9 @@ def _clean_streams(outputs):
 
     Сегменты потока, совпавшие с `PROGRESS_LINE` (tqdm, любой `name`), или строки, целиком совпавшие
     с шаблоном `NOISE_LINE` (вместе со своей строкой исходника), удаляются; остальные склеиваются через
-    `\\n` в прежнем порядке; пустой поток отбрасывается. Прочие типы выводов проходят без изменений.
+    `\\n` в прежнем порядке; пустой поток отбрасывается — в том числе пробельный (`'\\n'`, ENV-57c: перевод
+    строки, который tqdm печатает после своей строки, не превращается на сайте в пустую рамку). Прочие
+    типы выводов проходят без изменений.
     Второй элемент — виды шума (`kind` шаблона, например `['warnings']`), сработавшие хотя бы в одном
     потоке; прогресс tqdm ENV-06 не помечается. Пусто — если ничего не удалено.
     """
@@ -227,7 +230,7 @@ def _clean_streams(outputs):
                 continue
             kept.append(s)
         cleaned = '\n'.join(kept)
-        if cleaned == '':
+        if not cleaned.strip():
             continue
         new_o = dict(o)
         new_o['text'] = cleaned
@@ -235,10 +238,42 @@ def _clean_streams(outputs):
     return result, kinds
 
 
+def _blank(value):
+    """ENV-57c: строка или список строк (nbformat) целиком из пробелов; не-текст (json виджета, число,
+    base64-картинка) — содержательный, не пустой."""
+    if isinstance(value, str):
+        return value.strip() == ''
+    if isinstance(value, list):
+        return all(_blank(v) for v in value)
+    return False
+
+
+def _output_empty(o):
+    """ENV-57c (specs/ENV-57.md §2.4): вывод пуст, если у `stream` текст без непробельных символов; у
+    `display_data`/`execute_result` `data` пуста или каждое её значение (строка или список строк)
+    пробельное; у `error` пусты `ename`, `evalue`, `traceback`. Прочие типы не пусты."""
+    kind = o.get('output_type')
+    if kind == 'stream':
+        return _blank(o.get('text', ''))
+    if kind in ('display_data', 'execute_result'):
+        data = o.get('data')
+        return not data or all(_blank(v) for v in data.values())
+    if kind == 'error':
+        return not (o.get('ename') or o.get('evalue') or o.get('traceback'))
+    return False
+
+
+def _drop_empty_outputs(outputs):
+    """ENV-57c: убрать пустые выводы (`_output_empty`) — вызывается после чистки `_clean_streams`; вход не
+    мутируется. Пометка `outputs_filtered` — только о шуме ENV-33, на пустые выводы не распространяется."""
+    return [o for o in outputs if not (isinstance(o, dict) and _output_empty(o))]
+
+
 def clean_outputs(outputs):
-    """ENV-06 C.2 + ENV-33: удалить из каждого `stream` прогресс-бары и строки технического шума
-    (`NOISE_LINE`), пустой поток — отбросить. Виды удалённого шума — `_clean_streams`."""
-    return _clean_streams(outputs)[0]
+    """ENV-06 C.2 + ENV-33 + ENV-57c: удалить из каждого `stream` прогресс-бары и строки технического шума
+    (`NOISE_LINE`), пустой (пробельный) поток — отбросить; затем убрать пустые выводы любого типа
+    (`_drop_empty_outputs`). Виды удалённого шума — `_clean_streams`."""
+    return _drop_empty_outputs(_clean_streams(outputs)[0])
 
 
 def _solution_word(text):
@@ -467,6 +502,8 @@ def build_lesson_data(nb, lesson, practice_info=None):
 
     ENV-33: `outputs` проходят `clean_outputs` (tqdm ENV-06 + технический шум `NOISE_LINE`); ячейка, у которой
     сработал шаблон шума, получает `outputs_filtered: ["warnings"]`.
+    ENV-57c: после чистки пустые выводы (пробельный `stream`, пустые `display_data`/`execute_result`/`error`)
+    убираются `_drop_empty_outputs` — в данных чтения их нет, как и `clean_outputs` от ноутбука (ENV-01 B).
     """
     mode, slides, roles, slide_of, codes, runs = _analyze(nb)
     solution = _solution_flags(nb)
@@ -474,7 +511,7 @@ def build_lesson_data(nb, lesson, practice_info=None):
     cell_phase = practice_info['cell_phase'] if practice_info else [None] * len(nb['cells'])
     cell_prole = practice_info['cell_prole'] if practice_info else [None] * len(nb['cells'])
     cleaned = [_clean_streams(cell.get('outputs', [])) for cell in nb['cells']]
-    outputs = [c[0] for c in cleaned]
+    outputs = [_drop_empty_outputs(c[0]) for c in cleaned]
     cells = []
     for i, cell in enumerate(nb['cells']):
         tags = (cell.get('metadata') or {}).get('tags') or []
