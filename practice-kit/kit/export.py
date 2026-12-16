@@ -263,10 +263,13 @@ def _check_item(item, where, err):
     if not isinstance(files, list) or not files:
         err(f"{where}:files", "files — непустой список")
         return kind
+    if kind == "bank" and (len(files) != 1 or not isinstance(files[0], dict) or files[0].get("path") != path):
+        err(f"{where}:files", f"у разминки files — ровно один файл, сам {path!r} (спека: item на файл)")
     for i, entry in enumerate(files):
         if not _entry_ok(entry, f"{where}:files[{i}]", err):
             continue
-        if not entry["path"].startswith(path + "/"):
+        inside = entry["path"] == path if kind == "bank" else entry["path"].startswith(path + "/")
+        if not inside:
             err(f"{where}:files[{i}].path", f"{entry['path']!r} вне {path!r}")
         reason = forbidden_reason(entry["path"])
         if reason:
