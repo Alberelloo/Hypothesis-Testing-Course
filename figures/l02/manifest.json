@@ -1,7 +1,7 @@
 {
  "slug": "l02",
  "lesson": "02. Введение в тестирование гипотез и дизайн AB",
- "notebook_sha256": "5a9f05472f074664c1d905684460ea3bff5b8f00db7454ed872fd3a51f0aec02",
+ "notebook_sha256": "0c5bc7603a30a613359d905dd008271a82623c0667119d7e217ebcaa277e8849",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "534c61491adf86fe064fec10d2b761bd05fcd2b34b12f56f0680fd32267bdede",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -119,10 +119,24 @@
    "dark_sha256": "99e3b12ad2d7e3e597f13ec83a50120f5180d9a79ea2f19c7c3a77df46b6d32b"
   },
   {
-   "cell": "c100",
-   "light": "c100-light.svg",
+   "cell": "l02-peeking-pvalue",
+   "light": "l02-peeking-pvalue-1-light.svg",
+   "light_sha256": "91d8f5824a83cb84bd5368b111978249884513bfc67920d2068b7137fcb24142",
+   "dark": "l02-peeking-pvalue-1-dark.svg",
+   "dark_sha256": "a45a2358c49d9530fe8d12730c3ffc76d758cc5d2d5511cbe761838477d69c2b"
+  },
+  {
+   "cell": "l02-peeking-pvalue",
+   "light": "l02-peeking-pvalue-2-light.svg",
+   "light_sha256": "54475e11d2bbd764ff00058e00328f1a81700551847ac49bdfed918205c2792b",
+   "dark": "l02-peeking-pvalue-2-dark.svg",
+   "dark_sha256": "b2b700c4ff33b8a1397bcb8b8a5ffa9b05c4eaa2a99c953e9345b5b5a12698a1"
+  },
+  {
+   "cell": "c101",
+   "light": "c101-light.svg",
    "light_sha256": "60a1925f0779a796ad4ec0d9141953205c14eee3a8b1e55542c20c68034ac3d2",
-   "dark": "c100-dark.svg",
+   "dark": "c101-dark.svg",
    "dark_sha256": "03d656acc8d20f79a05a3fe2bdd216e5f07b47f9ebfe1c5f3609f4b54fb54270"
   }
  ],
@@ -591,8 +605,8 @@
     }
    },
    "first_text": "Стандартная ошибка: 0.316 | мощность: 93.5% | MDE при мощности 80%: 0.786\n",
-   "t_first": 1.0057039220118895,
-   "t_frames": 15.788009129988495,
+   "t_first": 0.7093344439999782,
+   "t_frames": 15.578352507998716,
    "params": [
     {
      "name": "delta",
@@ -1095,8 +1109,8 @@
     }
    },
    "first_text": "Нужно 115,520 пользователей: 57,760 в контроле и 57,760 в тесте.\nПри 10,000 пользователей в день это 12 дн.\n",
-   "t_first": 1.6512643190217204,
-   "t_frames": 18.63559688895475,
+   "t_first": 1.5311843169984058,
+   "t_frames": 16.645340543000202,
    "params": [
     {
      "name": "base_rate",
@@ -1138,5 +1152,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "10c8c259710ddf9042683510f09f30af16787a678f9038383a7cb7fec27678c5"
+ "cache_key": "66d86d134fc48ca72305f25c1614204b22881ddac7794c70a59910c6fa56d7ba"
 }
