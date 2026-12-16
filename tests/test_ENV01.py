@@ -766,6 +766,10 @@ ALLOWED_RX = [
     # спека specs/ENV-37.md пришла коммитом архитектора до этой задачи (b6319ea).
     r"^specs/ENV-37\.md$",
     r"^specs/ENV-34e\.md$",
+    r"^specs/ENV-55\.md$",
+    r"^docs/decisions/0045-.*\.md$",
+    r"^tests/test_ENV55\.py$",
+    r"^reports/coder-ENV-55\.md$",
     r"^tests/test_ENV37\.py$",
     r"^reports/coder-ENV-37a\.md$",
     # ENV-37b (П5/П6 по единой схеме): тест задачи и отчёт кодера; data/** практик — строка
