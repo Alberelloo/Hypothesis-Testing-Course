@@ -1,7 +1,7 @@
 {
  "slug": "l16",
  "lesson": "16. Мета-анализ AB тестов",
- "notebook_sha256": "3932b53f15bd125d1a12e1556d9917f38ca4ecf5f5a3e6001d8bc17b03315521",
+ "notebook_sha256": "9247f2e8cd0e03b71a72bb671df4afdb75e285a6635ba59a6e0cbf4c03821626",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "534c61491adf86fe064fec10d2b761bd05fcd2b34b12f56f0680fd32267bdede",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -19,6 +19,41 @@
    "light_sha256": "c8c638d06998ccea7a17058a37dceedc2e9bd89ead306fb1ff660da39ecef85c",
    "dark": "gen026-dark.svg",
    "dark_sha256": "155c40c64792fb3b8804c755e4fc83edb576c5db2a98dd08a4d1d75e711b85a2"
+  },
+  {
+   "cell": "l16-fisher-pairs",
+   "light": "l16-fisher-pairs-light.svg",
+   "light_sha256": "a35db6577be63504f4a118c3bcac43b3ae6b23d4bd4c360baaa9b7dbcf403b10",
+   "dark": "l16-fisher-pairs-dark.svg",
+   "dark_sha256": "50f1e0cf8b184ead6f4c42dd577f8c157a176d4dc0687133ddd0017d5504d113"
+  },
+  {
+   "cell": "l16-fisher-cloud",
+   "light": "l16-fisher-cloud-light.svg",
+   "light_sha256": "7e66be8b29aab71a1d9f3abb3fafbb226e379a778ca63ed553ab4fc28f27a7ec",
+   "dark": "l16-fisher-cloud-dark.svg",
+   "dark_sha256": "0c12b6eadc06765c2300d745ce28fbd1f29869f8061666df0236afdd2b7df559"
+  },
+  {
+   "cell": "l16-fisher-swap",
+   "light": "l16-fisher-swap-light.svg",
+   "light_sha256": "6f3b8dead5d538335aa38a022867ca9038e6baf2b544f08dd47c4ca681363308",
+   "dark": "l16-fisher-swap-dark.svg",
+   "dark_sha256": "e6d956086193d13bc07a9c50c1ed4e4b94cdce2402ee834bd71b3e4fe3c5fe56"
+  },
+  {
+   "cell": "l16-fisher-region",
+   "light": "l16-fisher-region-light.svg",
+   "light_sha256": "96f30a06edc954ce861eb5d2ffb3ae37e554219a50e5c8b7a866f9d1ee3e6399",
+   "dark": "l16-fisher-region-dark.svg",
+   "dark_sha256": "2b75488172367e6e2f9951cfe3dc5f59cff8959923c02f4b1f0606f4f97b94bf"
+  },
+  {
+   "cell": "l16-fisher-region-0051",
+   "light": "l16-fisher-region-0051-light.svg",
+   "light_sha256": "f59123140e7af10fc100439de005d136a8248ca175fb998654f638f37d87ba07",
+   "dark": "l16-fisher-region-0051-dark.svg",
+   "dark_sha256": "4b4cbf13b29a885d7cc3623084eba35498d2213590cd20bef924dc70835fff25"
   },
   {
    "cell": "gen042",
@@ -309,8 +344,8 @@
     }
    },
    "first_text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.787           0.916           0.935\nШирина            0.410           0.571           0.647\n",
-   "t_first": 0.6899207770475186,
-   "t_frames": 4.002034952980466,
+   "t_first": 0.4512151429989899,
+   "t_frames": 2.2720192150009098,
    "params": [
     {
      "name": "tau",
@@ -580,8 +615,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.7090000409516506,
-   "t_frames": 2.924626910011284,
+   "t_first": 0.43766058000073826,
+   "t_frames": 2.0708856349992857,
    "params": [
     {
      "name": "publish_rate",
@@ -593,5 +628,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "6cd80f2f11e21a10c8c9fda774652c9ae66a127043b613f1069eeaf89179aa9d"
+ "cache_key": "669f192551bb294f69b1a8e5d8d9cabf7cb27d675318e43713e6135dd3b7e7e4"
 }
