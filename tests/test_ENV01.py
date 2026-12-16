@@ -688,6 +688,7 @@ ALLOWED_RX = [
     # ENV-54-fix: тест D1/D3 и отчёт
     r"^tests/test_ENV54\.py$",
     r"^reports/coder-ENV-54-fix\.md$",
+    r"^reports/coder-ENV-54-fix2\.md$",
     r"^reports/coder-ENV-51\.md$",
     # ENV-34d (реестры переноса учебных элементов П1–П7 в комплект: practice-kit/migration/** и архив сфер
     # practice-kit/examples/legacy-contexts.md покрыты строкой `^practice-kit/` выше): тест реестров и сводный отчёт.
