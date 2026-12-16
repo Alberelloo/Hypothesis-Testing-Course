@@ -1,0 +1,28 @@
+{
+ "practice": "П1",
+ "schema": "practice-data/1",
+ "data_seed": 2028,
+ "timezone": "UTC",
+ "grain": {
+  "events.csv": "events",
+  "truth.csv": "truth"
+ },
+ "tables": [
+  {
+   "name": "events.csv",
+   "rows": 21974,
+   "sha256": "0cf0e31af751a448b61ec2ffda7779e0a4fee78ec53b9c7cd84b8dc3917577cd",
+   "columns": [
+    "user_id",
+    "ts",
+    "event",
+    "amount_rub"
+   ]
+  }
+ ],
+ "truth": {
+  "file": "truth.csv",
+  "rows": 23,
+  "sha256": "1565fa389748f0fb5e29433f56a4add7621fa4f8d776ed5301ae984f7b5fb7b1"
+ }
+}
