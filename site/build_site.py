@@ -14,6 +14,8 @@
 репозитория ведут на GitHub blob.
 Ничего в репозитории скрипт не меняет: ноутбуки копируются и обрабатываются в `site_build/docs`.
 """
+import argparse
+import importlib.util
 import json
 import os
 import re
@@ -44,7 +46,7 @@ def write(path, text):
 
 
 class Lesson:
-    def __init__(self, course_no, course_dir, kind, number, folder):
+    def __init__(self, course_no, course_dir, kind, number, folder, figures_dir=None, bank_dir=None):
         self.course_no, self.kind, self.folder = course_no, kind, folder
         self.number = number
         self.id = f'{course_no}.{number:02d}' if kind == 'theory' else f'{course_no}.П{number}'
@@ -55,8 +57,177 @@ class Lesson:
         self.page = f'course-{course_no}/{self.slug}.ipynb'
         self.playbook = sorted((folder / 'playbook').glob('*.md'))
         self.playbook_dir = f'course-{course_no}/{self.slug}-playbook'
+        self.figures_dir = figures_dir  # ENV-34e-b: у режима repo фигуры лежат внутри item-каталога
+        self.bank_dir = bank_dir        # ENV-34e-b: банк разминок репозитория читки (bank/ в корне)
         title_line = read(self.readme).split('\n')[0] if self.readme.exists() else ''
         self.title = re.sub(r'^#\s*(?:\d+\.|П\d+\.)\s*', '', title_line) or folder.name.split('. ', 1)[-1]
+
+
+class ReaderCourse:
+    """Каталог курса для режима `--source repo`: README курса — `lectures/README.md`, банк — `bank/`."""
+
+    def __init__(self, reader):
+        self.reader = Path(reader)
+        self.name = 'lectures'
+        self.blocks_path = self.reader / 'lectures' / 'README.md'  # вместо PLAN.md: блоки M1–M7
+
+    def __truediv__(self, part):
+        if part == 'README.md':
+            return self.reader / 'lectures' / 'README.md'
+        if part == 'bank':
+            return self.reader / 'bank'
+        return self.reader / part
+
+
+class ReaderSource:
+    """Режим `--source repo` (ENV-34e-b): стенд читает только репозиторий читки по `export.json`.
+
+    Сначала `verify` (импорт `practice-kit/kit/export.py` из кода стенда) — ошибка отменяет сборку.
+    Затем материалы берутся из item-каталогов (`lectures/<NN>`, `practices/<ПN>`, `bank/`), фигуры —
+    из `figures/` внутри item, блоки M1–M7 — из `lectures/README.md`. Ссылки источника на папки занятий
+    в снимках переписываются в страницы стенда, остальные — в URL репозитория читки.
+    """
+
+    SOURCE_REPO = 'Alberelloo/Hypothesis-Testing-Course'
+    COURSE_NO = 1
+
+    def __init__(self, reader, code_root):
+        self.reader = Path(reader).resolve()
+        self.code_root = Path(code_root)
+        self.course_no = self.COURSE_NO
+        self.doc = None
+        self.source_repo = None
+        self.files = set()
+
+    def verify(self):
+        """`verify` репозитория читки кодом кита; ошибки — в stderr, False (сборка не начинается)."""
+        path = self.code_root / 'practice-kit' / 'kit' / 'export.py'
+        if not path.is_file():
+            print(f'build_site: в режиме --source repo нужен verify: нет файла {path}', file=sys.stderr)
+            return False
+        spec = importlib.util.spec_from_file_location('course_export_verify', str(path))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        errors, stats = module.verify(self.reader)
+        if errors:
+            for where, reason in errors:
+                print(f'ОШИБКА {where}: {reason}', file=sys.stderr)
+            print(f'verify {self.reader}: ошибок {len(errors)} — репозиторий читки не прошёл проверку, '
+                  f'сборка отменена', file=sys.stderr)
+            return False
+        print(f'verify: OK {self.reader} — предметов {stats.get("items")}, файлов {stats.get("files")}')
+        return True
+
+    def load(self):
+        if self.doc is None:
+            self.doc = json.loads(read(self.reader / 'export.json'))
+            self.source_repo = self.doc['source']['repo']
+            self.files = {entry['path'] for entry in self.doc['docs']}
+            for item in self.doc['items']:
+                self.files.update(entry['path'] for entry in item['files'])
+        return self.doc
+
+    def course_folder(self):
+        """Имя каталога курса в исходном репозитории (только для распознавания ссылок в снимках)."""
+        line = read(self.reader / 'lectures' / 'README.md').split('\n')[0]
+        return line[2:].strip() if line.startswith('# ') else line.strip()
+
+    def modules(self):
+        """`modules` для build_pages/build_config/env.build: один курс, занятия из items `export.json`."""
+        self.load()
+        course = ReaderCourse(self.reader)
+        title_line = read(self.reader / 'lectures' / 'README.md').split('\n')[0]
+        COURSE_NAMES[self.course_no] = re.sub(r'^#\s*\d+\.\s*', '', title_line) or course.name
+        COURSE_FOLDERS[self.course_no] = self.course_folder()
+        lectures, practices = [], []
+        for item in self.doc['items']:
+            if item['kind'] == 'lecture':
+                kind, number, bucket = 'theory', int(item['id']), lectures
+            elif item['kind'] == 'practice':
+                kind, number, bucket = 'practice', int(item['id'][1:]), practices
+            else:
+                continue
+            folder = self.reader / item['path']
+            bucket.append(Lesson(self.course_no, course, kind, number, folder,
+                                 figures_dir=folder / 'figures',
+                                 bank_dir=self.reader / 'bank'))
+        return [(self.course_no, course, sorted(lectures, key=lambda l: l.number)
+                 + sorted(practices, key=lambda l: l.number))]
+
+    def rewrite_docs(self, docs_dir, modules):
+        """Снимки ссылаются на папки курса исходного репозитория; в страницах стенда — страницы стенда
+        для папок занятий и URL репозитория читки для остальных путей (ENV-34e-b)."""
+        lessons = [lesson for _, _, items in modules for lesson in items]
+        by_key = {(f'{l.number:02d}' if l.kind == 'theory' else f'П{l.number}'): l for l in lessons}
+        by_slug = {l.slug: l for l in lessons}
+        course_folder = self.course_folder()
+        course_page = f'course-{self.course_no}/index.md'
+        source_base = f'https://github.com/{self.SOURCE_REPO}'
+        reader_base = f'https://github.com/{self.source_repo}'
+        rx = re.compile(re.escape(source_base) + r'/(?:tree|blob)/main/([^)\s"\'<>\\#]+)(#[^)\s"\'<>\\]*)?')
+        base_rx = re.compile(re.escape(source_base))
+
+        def key_of(folder):
+            m = re.match(r'^(\d{2}|П\d)\.(?:\s|$)', folder)
+            return m.group(1) if m else None
+
+        def site_target(path, from_page):
+            if path == course_folder or path == f'{course_folder}/README.md':
+                return page_link(from_page, course_page)
+            if path.startswith(course_folder + '/'):
+                rest = path[len(course_folder) + 1:]
+                if '/' not in rest and key_of(rest) in by_key:
+                    return page_link(from_page, by_key[key_of(rest)].page)
+            return None
+
+        def map_path(path):
+            if path in ('', '.'):
+                return ''
+            if path == course_folder or path == f'{course_folder}/README.md':
+                return 'lectures/README.md'
+            if path.startswith(course_folder + '/'):
+                rest = path[len(course_folder) + 1:]
+                if rest.startswith('bank/'):
+                    return rest
+                folder, slash, suffix = rest.partition('/')
+                lesson = by_key.get(key_of(folder))
+                if lesson:
+                    return lesson.rel + (('/' + suffix) if slash else '')
+                return ''
+            if path.startswith('figures/'):
+                slug, slash, suffix = path[len('figures/'):].partition('/')
+                lesson = by_slug.get(slug)
+                if lesson:
+                    return lesson.rel + '/figures' + (('/' + suffix) if slash else '')
+                return ''
+            return ''
+
+        def reader_url(mapped):
+            if not mapped:
+                return reader_base
+            mode = 'blob' if mapped in self.files else 'tree'
+            return f'{reader_base}/{mode}/main/{quote(mapped, safe="/")}'
+
+        for path in sorted(docs_dir.rglob('*')):
+            if not path.is_file() or path.suffix not in ('.md', '.ipynb'):
+                continue
+            text = path.read_text(encoding='utf-8')
+            if source_base not in text:
+                continue
+            from_page = path.relative_to(docs_dir).as_posix()
+
+            def one(m):
+                raw, fragment = m.group(1), m.group(2) or ''
+                target = unquote(raw).strip('/')
+                site = site_target(target, from_page)
+                if site is not None:
+                    return site + fragment
+                return reader_url(map_path(target)) + fragment
+
+            updated = rx.sub(one, text)
+            updated = base_rx.sub(reader_base, updated)
+            if updated != text:
+                write(path, updated)
 
 
 def collect():
@@ -430,7 +601,31 @@ def check_out_dir():
 
 
 def main():
+    global ROOT, REPO, GITHUB_TREE, GITHUB_BLOB, COLAB
+    parser = argparse.ArgumentParser(description='Сборка сайта и бандла «Лекторий» (ENV-34e-b: --source repo — из репозитория читки)')
+    parser.add_argument('--source', choices=('source', 'repo'), default='source',
+                        help='source — исходники курса (по умолчанию); repo — репозиторий читки по export.json')
+    parser.add_argument('--reader', default=os.environ.get('COURSE_READER_DIR'),
+                        help='каталог репозитория читки для --source repo (или переменная COURSE_READER_DIR)')
+    args = parser.parse_args()
+    code_root = ROOT
+    source = None
+    if args.source == 'repo':
+        if not args.reader:
+            print('build_site: --source repo требует --reader <dir> или переменную COURSE_READER_DIR', file=sys.stderr)
+            sys.exit(2)
+        source = ReaderSource(args.reader, code_root)
+        if not source.verify():
+            sys.exit(1)
+        source.load()
     check_out_dir()
+    if source is not None:
+        # ENV-34e-b: не дать очистить или засорить каталог репозитория читки.
+        out_res, reader_res = OUT.resolve(), source.reader.resolve()
+        if out_res == reader_res or out_res in reader_res.parents or reader_res in out_res.parents:
+            print(f'build_site: отказ: SITE_BUILD_DIR {OUT} пересекается с репозиторием читки {source.reader}',
+                  file=sys.stderr)
+            sys.exit(2)
     # ENV-20: server.json (адрес и токен запущенного ядра — пишет env/serve.py) живёт в бандле и должен
     # переживать пересборку: сохраняем его до очистки каталога и возвращаем после сборки бандла —
     # в том числе когда сборка бандла упала (sys.exit) или бросила исключение.
@@ -439,18 +634,29 @@ def main():
     if OUT.exists():
         shutil.rmtree(OUT)
     try:
-        modules = collect()
+        if source is not None:
+            # ROOT — корень материалов для существующих функций (README, bank, rel-пути, ссылки);
+            # код стенда и «Лекторий» остаются в code_root.
+            ROOT = source.reader
+            REPO = source.source_repo
+            GITHUB_TREE = f'https://github.com/{REPO}/tree/main/'
+            GITHUB_BLOB = f'https://github.com/{REPO}/blob/main/'
+            COLAB = f'https://colab.research.google.com/github/{REPO}/blob/main/'
+            modules = source.modules()
+        else:
+            modules = collect()
         build_pages(modules)
-        shutil.copy(ROOT / 'site' / 'extra.css', DOCS / 'extra.css')
+        if source is not None:
+            source.rewrite_docs(DOCS, modules)
+        shutil.copy(code_root / 'site' / 'extra.css', DOCS / 'extra.css')
         build_config(modules)
         (OUT / 'hooks').mkdir()
-        shutil.copyfile(ROOT / 'site' / 'img_alt.py', OUT / 'hooks' / 'img_alt.py')
+        shutil.copyfile(code_root / 'site' / 'img_alt.py', OUT / 'hooks' / 'img_alt.py')
         print('lessons:', sum(len(l) for _, _, l in modules))
         print('playbook pages:', sum(len(l.playbook) for _, _, ls in modules for l in ls))
         print('bank pages:', sum(len(bank_files(d)) for _, d, _ in modules))
         # --- шаг среды «Лекторий» (ENV-01): последним, бандл <OUT>/env/ ---
-        import importlib.util
-        spec = importlib.util.spec_from_file_location('env_build', str(ROOT / 'env' / 'build.py'))
+        spec = importlib.util.spec_from_file_location('env_build', str(code_root / 'env' / 'build.py'))
         env_build = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(env_build)
         try:

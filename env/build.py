@@ -705,23 +705,36 @@ def _figure_aspect(path):
     return round(size[0] / size[1], 4)
 
 
+def _figures_dir(lesson):
+    """Каталог фигур занятия с `manifest.json` внутри.
+
+    Режим source: `<repo>/figures/<slug>/`. Режим repo (ENV-34e-b): `figures/` внутри item-каталога
+    репозитория читки (атрибут `figures_dir` у Lesson), без подкаталога `<slug>`.
+    """
+    own = getattr(lesson, 'figures_dir', None)
+    if own is not None:
+        return Path(own)
+    return Path(__file__).resolve().parent.parent / 'figures' / lesson.slug
+
+
 def _figures_manifest(lesson):
     """`figures/<slug>/manifest.json` (словарь) или None, если манифеста нет."""
-    path = Path(__file__).resolve().parent.parent / 'figures' / lesson.slug / 'manifest.json'
+    path = _figures_dir(lesson) / 'manifest.json'
     return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else None
 
 
-def _load_figures(lesson, nb, env_dst):
+def _load_figures(lesson, nb, env_dst, figures_root=None):
     """Читает `figures/<slug>/manifest.json`, сверяет sha256 ноутбука, копирует SVG/PNG в бандл.
 
     Возвращает {cell_id: [{light, dark, format?}, ...]} — пути относительно корня бандла env; ячейка
     с одной фигурой сворачивается в {light, dark[, format]}. У тяжёлой ячейки (format: "png") — пара
     PNG-карточек вместо SVG-пары (ADR 0036 D4); у остальных `format` отсутствует (SVG, обратная
     совместимость с л03/л06 и тестом ENV-34). Без манифеста — None (PNG-карточка).
-    Расхождение sha256 — BuildError.
+    Расхождение sha256 — BuildError. `figures_root` — корень `figures/` (как у source-режима);
+    по умолчанию — `_figures_dir(lesson)` (у repo-режима это сразу каталог item-фигур).
     """
-    root = Path(__file__).resolve().parent.parent
-    manifest_path = root / 'figures' / lesson.slug / 'manifest.json'
+    fig_dir = (Path(figures_root) / lesson.slug) if figures_root is not None else _figures_dir(lesson)
+    manifest_path = fig_dir / 'manifest.json'
     if not manifest_path.is_file():
         return None
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
@@ -813,9 +826,8 @@ def _load_interact(lesson, env_dst, figures_root=None):
     `{cell, call, status, reason[, detail]}`. `cell.interactive` не трогается. `figures_root` — каталог
     `figures/` (по умолчанию в репозитории; тесты подставляют копию с испорченным кадром).
     """
-    root = Path(__file__).resolve().parent.parent
-    fig_root = Path(figures_root) if figures_root else root / 'figures'
-    manifest_path = fig_root / lesson.slug / 'manifest.json'
+    fig_dir = (Path(figures_root) / lesson.slug) if figures_root else _figures_dir(lesson)
+    manifest_path = fig_dir / 'manifest.json'
     if not manifest_path.is_file():
         return None
     entries = json.loads(manifest_path.read_text(encoding='utf-8')).get('interact')
@@ -1136,7 +1148,8 @@ def _build_lesson(lesson, nb, env_dst, block_id=None):
         }
         bank_name = practice_info['warmup_bank']
         if bank_name:
-            bank_src = lesson.folder.parent / 'bank' / bank_name
+            bank_dir = getattr(lesson, 'bank_dir', None) or (lesson.folder.parent / 'bank')
+            bank_src = Path(bank_dir) / bank_name
             if not bank_src.is_file():
                 raise BuildError(f'нет банка разминки {bank_name}', lesson=lesson.id)
             bank_dst = env_dst / 'bank' / bank_name
@@ -1190,7 +1203,10 @@ def build_bundle(modules, out):
         shutil.copytree(env_src / sub, env_dst / sub)
 
     root = Path(__file__).resolve().parent.parent
-    blocks = _parse_blocks(root / 'PLAN.md')
+    # ENV-34e-b: в режиме repo блоки M1–M7 — из `lectures/README.md` («Порядок прохождения»),
+    # путь передаёт course_dir (ReaderCourse.blocks_path); в режиме source — прежний PLAN.md.
+    blocks_path = getattr(modules[0][1], 'blocks_path', None) if modules else None
+    blocks = _parse_blocks(Path(blocks_path) if blocks_path is not None else root / 'PLAN.md')
     block_of = {slug: b['id'] for b in blocks for slug in b['slugs']}
 
     lessons = [l for _, _, ls in modules for l in ls]
