@@ -86,7 +86,21 @@
 
 ## После коммита
 
-(заполняется после коммита: полный набор pytest, `export`, `verify`)
+Коммит `69fc23b` (19 файлов, только разрешённые пути; рабочее дерево после коммита чистое по моим путям).
+
+- `python -m practice_kit export --out /tmp/env54-export2` (Docker, чистое committed-дерево): rc 0 —
+  «OK — предметов 33, файлов 1625, практик 7»; `python -m practice_kit verify /tmp/env54-export2`: rc 0 —
+  «OK — предметов 33, файлов 1625 (лекций 17, практик 7, разминок 9)». Строка ревьюёра без даты прошла `DATE_RX`,
+  `notebook_sha256` ревью совпал с собранной тетрадью.
+- Полный набор `tests/test_ENV54.py tests/test_ENV34a.py tests/test_ENV34b.py tests/test_ENV34c_p6.py
+  tests/test_ENV34e.py tests/test_ENV01.py` (Docker, 9 мин): **168 passed, 2 failed, 2 deselected** —
+  `test_ENV34e::test_env162` теперь зелёный (экспорт = записанное ревью). Два красных:
+  1. `test_ENV01E_diff_within_whitelist` — «файл вне белого списка: reports/coder-ENV-54-fix.md»: ожидаемо,
+     нужны две строки в `tests/test_ENV01.py` (вне моих границ, см. ниже). test_ENV54.py в тот же список.
+  2. `test_ENV01B_source_outputs_verbatim` ('1.10', 60) — не от этой задачи: в общем дереве параллельно
+     правятся `env/build.py` и `env/js/render.js` (ENV-57c, не закоммичено). На чистом worktree HEAD `76d9759`
+     (включает `69fc23b`) этот тест зелёный: 1 passed (80 с); до коммита в общем дереве он тоже был зелёным.
+  Логи: `reports-local/env54-pytest-docker-post.log`, `reports-local/env54-pytest-docker.log` (не в git).
 
 ## Что вне границ — для ведущего
 
