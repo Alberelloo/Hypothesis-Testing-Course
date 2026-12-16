@@ -784,6 +784,11 @@ ALLOWED_RX = [
     r"^tests/test_ENV37d_p1\.py$",
     r"^reports/coder-ENV-37d-p1\.md$",
     r"^1\. Дизайн и анализ экспериментов/П1[^/]*/README\.md$",
+    # ENV-37d-fix (роль panel и паспорт магазина в схеме, П1/П3 без исключений): отчёт кодера; env/schema*.py
+    # покрыт `^env/`. ENV-37d (П3, финал: data_seed 2042, summer_gap, ρ = 0.7 — текст и числа по выводам):
+    # README занятия (обзор, данные, источники); сам отчёт — `^reports/coder-ENV-37d-p3\.md$` выше.
+    r"^reports/coder-ENV-37d-fix\.md$",
+    r"^1\. Дизайн и анализ экспериментов/П3[^/]*/README\.md$",
 ]
 
 

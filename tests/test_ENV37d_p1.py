@@ -15,10 +15,8 @@
   §E                  `manifest.json` формата `practice-data/1` совпадает с файлами (строки, sha256,
                      колонки), `data_seed` = ключ `seed`; раздача без `truth*`, `generate*.py`, `manifest.json`;
   ENV-157             два прогона генератора байт-в-байт равны закоммиченным данным;
-  §F                  `--check` на П1 пока отвечает исключением 37a (П1 нет в маппинге конвертера —
-                     границы задачи не разрешают править `env/schema_convert.py`; дыра закрыта
-                     фиксацией сообщения); с маппингом `events`/`truth_long` в памяти `check_dir`
-                     даёт 0 нарушений и 0 ошибок — данных для `--check` достаточно;
+  §F                  `--check` на П1 — rc 0, 0 нарушений, 0 ошибок миграции (маппинг `events`/`truth_long`
+                      появился в конвертере в ENV-37d-fix; до него задача фиксировала исключение 37a);
   содержание          популяция годится для практики: тяжёлый правый хвост выручки, заказы одного
                      клиента похожи (наивный ДИ по заказам занижает дисперсию среднего чека вдвое+),
                      доля повторных заказов внутри (0, 1) — конверсия осмысленна.
@@ -284,20 +282,22 @@ def test_env37d_p1_handout_without_truth_and_manifest(tmp_path):
 
 # ---------------------------------------------------------------- конвертер §F
 
-def test_env37d_p1_check_excluded_until_converter_mapping():
-    """§F (дыра, к фиксу): `--check` на П1 отвечает исключением 37a и не пишет в `data/`; данные не меняются."""
+def test_env37d_p1_check_zero_after_fix():
+    """§F (после ENV-37d-fix): `--check` на П1 — rc 0, 0 нарушений, 0 ошибок миграции, без исключения;
+    ничего не пишет в `data/`."""
     before = {p.name: p.read_bytes() for p in P1.iterdir()}
     proc = subprocess.run([sys.executable, str(ENV / 'schema_convert.py'), '--check', str(P1)],
                           capture_output=True, text=True, encoding='utf-8', cwd=str(ROOT))
-    assert proc.returncode == 1, proc.stdout + proc.stderr
-    assert 'practice П1' in proc.stdout and 'П1: исключение 37a' in proc.stdout
-    assert 'нарушений 0, ошибок миграции 1' in proc.stdout
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert 'practice П1' in proc.stdout and 'исключение' not in proc.stdout
+    assert 'нарушений 0, ошибок миграции 0' in proc.stdout
+    assert 'П1' not in conv.EXCLUDED
     assert {p.name: p.read_bytes() for p in P1.iterdir()} == before
 
 
 def test_env37d_p1_ready_for_check_once_mapped(monkeypatch):
-    """§F: с маппингом `events`/`truth_long` для П1 в памяти `check_dir` даёт 0 нарушений и 0 ошибок —
-    данных достаточно, не хватает только записи конвертера (за границами задачи)."""
+    """§F (регрессия до фикса): с маппингом `events`/`truth_long` для П1 в памяти `check_dir` даёт
+    0 нарушений и 0 ошибок — данных достаточно; после ENV-37d-fix маппинг живёт в конвертере."""
     monkeypatch.setattr(conv, 'EXCLUDED', {k: v for k, v in conv.EXCLUDED.items() if k != 'П1'})
     monkeypatch.setitem(conv.TABLES, 'П1', {'events.csv': {'role': 'events'},
                                             'truth.csv': {'role': 'truth', 'truth_long': True}})

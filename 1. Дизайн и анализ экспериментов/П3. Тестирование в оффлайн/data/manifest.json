@@ -1,0 +1,43 @@
+{
+ "practice": "П3",
+ "schema": "practice-data/1",
+ "data_seed": 2042,
+ "timezone": "UTC",
+ "grain": {
+  "sales.csv": "panel",
+  "stores.csv": "legend",
+  "truth_pilot.csv": "truth"
+ },
+ "tables": [
+  {
+   "name": "sales.csv",
+   "rows": 845696,
+   "sha256": "6b8abb63fe1dc8d9443e555288e3d61f87847e8f2efb532fb5c5a144ce418535",
+   "columns": [
+    "store_id",
+    "date",
+    "revenue_rub",
+    "customers"
+   ]
+  },
+  {
+   "name": "stores.csv",
+   "rows": 1115,
+   "sha256": "9e66f5a323bb725567ca8081e045c8ffd296745d33e37e36417416b8fce84240",
+   "columns": [
+    "store_id",
+    "store_type",
+    "assortment",
+    "competition_distance",
+    "promo2",
+    "in_pool",
+    "business_list"
+   ]
+  }
+ ],
+ "truth": {
+  "file": "truth_pilot.csv",
+  "rows": 2572,
+  "sha256": "2b26ec7117607d701661c39cf2e93e0a5c2a883c92c98bf0f4ee22967ece179a"
+ }
+}
