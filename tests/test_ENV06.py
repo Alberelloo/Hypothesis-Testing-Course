@@ -102,8 +102,11 @@ def test_ENV16_groups_consistent(built_site):
     # на task `cell-027` + check `cell-027b`: две подряд группируемые code-ячейки образуют
     # новую группу g2=[27,28] (раньше cell-027 стоял один перед markdown «Задание 4»).
     # Проверено по данным сборки: по корпусу стало 55 групп и 122 ячейки в группах.
-    assert total_groups == 55
-    assert total_cells == 122
+    # ENV-37d (П1 — синтетика генератора): в П1 за ячейкой проверки p95 добавлена ячейка сверки истины
+    # с ключом data/truth.csv → две подряд группируемые code-ячейки образуют группу g=[46, 47] (+1 группа,
+    # +2 ячейки). К ENV-57c не относится: на 3a83f0b (до ENV-57c) сборка даёт те же 56 групп и 124 ячейки.
+    assert total_groups == 56
+    assert total_cells == 124
 
 
 def test_ENV16_groups_synthetic():
@@ -281,6 +284,7 @@ def test_ENV19_two_streams_removed(built_site):
     Имя историческое: в ENV-06 счётчик был `removed == 2` (два tqdm-потока л10). ENV-33 добавил второй
     механизм — технический шум по закрытому списку `NOISE_LINE`, — и общее число 4 смешивало бы две разные
     причины. Теперь каждый класс считается отдельно; третий класс шума даст красный, пока не описан с задачей.
+    Четвёртый класс — пустой (пробельный) поток — описан задачей ENV-57c: такие потоки отбрасываются при сборке.
     """
     env_dir = _env_dir(built_site)
     removed = {"tqdm": [], "warnings": [], "meaningful": [], "mixed": [], "empty": []}
@@ -313,9 +317,11 @@ def test_ENV19_two_streams_removed(built_site):
     assert len(noise_cells) == 1, noise_cells
     (noise_cell,) = noise_cells
     assert noise_cell[0] == "l13" and "import pymc as pm" in source_of[noise_cell], noise_cell
-    # Ни один смысловой поток не удалён; неописанных классов (смешанный, пустой) и потоков в notes/skip — 0.
+    # Ни один смысловой поток не удалён; смешанных (tqdm и шум в одном потоке) — 0.
     assert removed["meaningful"] == [], removed["meaningful"]
-    assert removed["mixed"] == [] and removed["empty"] == [], removed
+    assert removed["mixed"] == [], removed
+    # ENV-57c: пробельный поток (перевод строки после tqdm) — ровно 2, те же ячейки л10; описан с задачей ENV-57c.
+    assert sorted(removed["empty"]) == [("l10", 60), ("l10", 63)], removed["empty"]
     assert hidden == 0, "stream-выводы в notes/skip-ячейках: чистка тут ни при чём (ENV-4)"
 
 

@@ -169,10 +169,16 @@ def _removed_lines(src, dst):
 
 
 def _removed_origins(lines):
-    """Классы удалённых строк — независимый проход: tqdm (ENV-06), warnings (ENV-33), meaningful."""
+    """Классы удалённых строк — независимый проход: tqdm (ENV-06), warnings (ENV-33), meaningful.
+
+    Пробельные строки не классифицируются (ENV-57c): пробельный поток — перевод строки после tqdm —
+    отбрасывается при сборке целиком и содержательным выводом не является (то же правило, что `_stream_origin`
+    в test_ENV06). Непустая строка вне tqdm/шума по-прежнему даёт `meaningful` — красный."""
     kinds = set()
     after_warning = False
     for s in lines:
+        if not s.strip():
+            continue  # ENV-57c: пробельная строка (перевод строки после tqdm) — не смысловой вывод
         if after_warning and env.WARNING_SOURCE_LINE.match(s):
             kinds.add("warnings")
             after_warning = False
