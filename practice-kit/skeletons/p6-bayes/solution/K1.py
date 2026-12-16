@@ -3,10 +3,12 @@
 КОНТРАКТ (ENV-34a): реализация (ENV-34c) написана поверх данных генератора домена и инструментов каркаса
 и исполняется на стадии `code` — код считает, в тексты уходят только ключи из NUMBERS.
 
-Входы: счётчики, чувствительность и решение по правилу (A1); план (D1); таблица заказов.
+Входы: счётчики, чувствительность и решение по правилу потерь (A1); план (D1); таблица заказов; таблица событий —
+контрольная метрика из файла плана.
 Артефакт: таблица апостериоров (среднее, sd, интервал по срезам и группам), таблица потерь в рублях
-по всем приорам, решение по плану и проверка условия «ценность заказа одинакова в группах».
-Инструменты: beta_interval, beta_mean, beta_sd, mcse_sd, z_test_means, launch_by_loss.
+по всем приорам, решение по плану целиком (правило потерь и неухудшение по контрольной метрике) и проверка
+условия «ценность заказа одинакова в группах».
+Инструменты: beta_interval, beta_mean, beta_sd, mcse_sd, z_test_means, ni_test, launch_by_loss, decide_by_plan.
 Проверки: check/K1.py — counts_match_key, loss_matches_key, value_condition_checked.
 """
 NUMBERS = (
@@ -35,6 +37,16 @@ NUMBERS = (
     "aov_ci",
     "aov_p",
     "value_same",
+    "guard_users_a",
+    "guard_users_b",
+    "guard_rate_a",
+    "guard_rate_b",
+    "guard_p",
+    "ni_upper",
+    "ni_p",
+    "ni_verdict",
+    "decision_plan",
+    "decision_code",
 )
 
 # ---- Апостериоры при плоском приоре: своды по группам и срезам. Интервал равнохвостый, уровень — из плана.
@@ -69,7 +81,7 @@ post_ci_final_b = publish("post_ci_final_b", (final_post.loc["B", "нижняя 
 strong_early = sens[("ранний", "сильный")]
 prior_shift_early_b = publish("prior_shift_early_b", abs(beta_mean(strong_early["a_post_b"], strong_early["b_post_b"]) - post_mean_early_b), "pp3")
 
-# ---- Потери в рублях по всем приорам: точно, Монте-Карло с MCSE, доля от порога и решение по правилу плана
+# ---- Потери в рублях по всем приорам: точно, Монте-Карло с MCSE, доля от порога и решение по правилу потерь
 loss_rows = []
 for slice_name, n_a, x_a, n_b, x_b in SLICES:
     for prior_name in PRIORS:
@@ -104,17 +116,53 @@ aov_ci = publish("aov_ci", aov["ci"], "ci:f0")
 aov_p = publish("aov_p", aov["p_value"], "p3")
 value_same = publish("value_same", "да" if aov["ci"][0] <= 0.0 <= aov["ci"][1] else "нет", "str")
 
+# ---- Второе условие плана — контрольная метрика из файла плана: неухудшение доказано, если верхняя граница
+# одностороннего интервала для разности долей (B − A) не выше границы ni_margin; граница и уровень — из файла
+# плана, инструмент — тот же, что в частотных практиках курса. Пользователь считается случаем ошибки, если хоть
+# одна его сессия в окне отмечена ошибкой оплаты; счётчики — по очищенным пользователям на моменте решения.
+users_guard = events.loc[events["day_no"] <= decision_day].groupby("user_id", as_index=False) \
+    .agg(group=("group", "first"), error=("payment_error", "max"))
+assert len(users_guard) == n_final_a + n_final_b, "K1: пользователи на моменте решения не совпадают со счётчиками A1"
+guard_users_a = publish("guard_users_a", int(((users_guard["group"] == "A") & (users_guard["error"] == 1)).sum()), "int")
+guard_users_b = publish("guard_users_b", int(((users_guard["group"] == "B") & (users_guard["error"] == 1)).sum()), "int")
+alpha_plan = float(plan["alpha"])
+ni = ni_test(guard_users_a, n_final_a, guard_users_b, n_final_b, float(plan["ni_margin"]), alpha_plan)
+guard_rate_a = publish("guard_rate_a", ni["p_a"], "pct2")
+guard_rate_b = publish("guard_rate_b", ni["p_b"], "pct2")
+guard_p = publish("guard_p", ni["p_harm"], "p3")
+ni_upper = publish("ni_upper", ni["upper"], "pp3")
+ni_p = publish("ni_p", ni["p_ni"], "p3")
+ni_proven = bool(ni["proven"])
+ni_verdict = publish("ni_verdict", "доказано" if ni_proven else "не доказано", "str")
+harm_detected = bool(ni["p_harm"] < alpha_plan)
+ni_text = (f"неухудшение по контрольной метрике «{plan['metric_guard']}» {ni_verdict}: верхняя граница "
+           f"{format_number(ni_upper, 'pp3')} {'не выше' if ni_proven else 'выше'} границы "
+           f"{format_number(float(plan['ni_margin']), 'pp3')} из файла плана (доля ошибок: A {format_number(guard_rate_a, 'pct2')}, "
+           f"B {format_number(guard_rate_b, 'pct2')}; p-value против вреда {format_number(guard_p, 'p3')})")
+
+# ---- Решение по плану целиком: правило потерь при всех приорах (первое условие) И неухудшение по контрольной
+# метрике (второе). Код — rollout или hold; текст называет выполненные и невыполненные условия с числами.
+launch_final = all(sens[("итоговый", prior_name)]["launch"] for prior_name in PRIORS)
+decision_code = decide_by_plan(launch_final, ni)
+# Текст решения называет оба условия с числами — выполнено каждое или нет; код — rollout или hold.
+plan_text = ("запускать B: " if decision_code == "rollout" else "не запускать (hold): ") \
+    + f"правило потерь: {decision_final}; {ni_text}"
+decision_plan = publish("decision_plan", plan_text, "str")
+decision_code = publish("decision_code", decision_code, "str")
+
 decision_box = pd.DataFrame([
     {"пункт": "момент решения", "значение": f"конец дня {format_number(decision_day, 'int')}"},
     {"пункт": "правило плана", "значение": decision_rule},
-    {"пункт": "потери при плоском приоре", "значение": f"{format_number(loss_rub_final, 'int')} ₽ = {format_number(loss_ratio_final, 'f2')} порога"},
-    {"пункт": "потери при сильном приоре", "значение": f"{format_number(sens[('итоговый', 'сильный')]['loss_rub'], 'int')} ₽ = {format_number(loss_ratio_final_strong, 'f2')} порога"},
-    {"пункт": "запас до порога", "значение": f"{format_number(loss_margin_rub, 'int')} ₽"},
-    {"пункт": "решение", "значение": decision_final},
+    {"пункт": "правило потерь (первое условие)", "значение": f"{decision_final}; потери при плоском приоре {format_number(loss_rub_final, 'int')} ₽ = "
+                                                              f"{format_number(loss_ratio_final, 'f2')} порога, запас до порога {format_number(loss_margin_rub, 'int')} ₽"},
+    {"пункт": "контрольная метрика (второе условие)", "значение": ni_text},
+    {"пункт": "решение по плану", "значение": decision_plan},
     {"пункт": "условие «ценность заказа одинакова»", "значение": f"{value_same}: интервал разности средних чеков {format_number(aov_ci, 'ci:f0')} ₽, p-value {format_number(aov_p, 'p3')}"},
 ])
 print(f"K1: на моменте решения потери {format_number(loss_rub_final, 'int')} ₽ = {format_number(loss_ratio_final, 'f2')} порога при плоском приоре и "
-      f"{format_number(loss_ratio_final_strong, 'f2')} порога при сильном; {decision_final}; ценность заказа одинакова — {value_same} (p-value {format_number(aov_p, 'p3')})")
+      f"{format_number(loss_ratio_final_strong, 'f2')} порога при сильном; правило потерь: {decision_final}; контрольная метрика: неухудшение {ni_verdict} "
+      f"(верхняя граница {format_number(ni_upper, 'pp3')}); решение по плану: {decision_plan}; "
+      f"ценность заказа одинакова — {value_same} (p-value {format_number(aov_p, 'p3')})")
 print(posterior_table.to_string(index=False))
 print(decision_box.to_string(index=False))
 loss_table

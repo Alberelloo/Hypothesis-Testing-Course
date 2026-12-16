@@ -452,7 +452,7 @@ def report_markdown(mf, gen, stab, plan, checks):
     scen = _md_table(["условие", "метрика", "значение", "коридор", "итог"],
                      [f"| {r['id']} | {r['metric']} | {r['value']:.6g} | [{r['lo']:g}; {r['hi']:g}] | "
                       f"{'ок' if r['ok'] else 'ПРОВАЛ'} |" for r in gen["requires"]])
-    step_checks = "\n".join(f"- **{step}**: " + ", ".join(f"`{name}` — ок" for name in names) for step, names in checks)
+    step_checks = "\n".join(f"- **{step}**: " + ", ".join(f"`{name}` — ок" for name in names) for step, names in checks.items())
     return f"""# Отчёт о сборке: {mf["case"]["id"]} (версия {mf["case"]["version"]})
 
 Комплект собран из каркаса `{mf["skeleton"]["id"]}` (версия {mf["skeleton"]["version"]}), кейса и домена

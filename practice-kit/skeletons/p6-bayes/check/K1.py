@@ -2,7 +2,7 @@
 
 counts_match_key        — счётчики после очистки и на моменте решения совпадают с истиной генератора.
 loss_matches_key        — потери Монте-Карло в пределах MCSE от точных; рубли, доля порога и запас складываются;
-                          решение — правило плана.
+                          решение — правило плана целиком: потери и неухудшение по контрольной метрике (ключ кейса).
 value_condition_checked — интервал разности средних чеков посчитан инструментом и совпадает с истиной; флаг верен.
 """
 truth = json.loads(Path("data/truth.json").read_text(encoding="utf-8"))
@@ -39,7 +39,31 @@ assert loss_margin_rub == eps_rub - loss_rub_final and (loss_margin_rub > 0) == 
     "loss_matches_key: запас до порога не равен разности порога и потерь"
 assert decision_final.startswith("одно при всех приорах — запускать") == launch_final, \
     "loss_matches_key: текст решения не соответствует правилу плана"
-assert decision_box["значение"].str.contains(decision_final).any(), "loss_matches_key: в таблице решения нет вердикта по плану"
+assert decision_box["значение"].str.contains(decision_final, regex=False).any(), "loss_matches_key: в таблице решения нет вердикта по правилу потерь"
+# Второе условие плана — контрольная метрика из файла плана: счётчики, интервал и вердикт неухудшения совпадают
+# с ключом кейса; решение по плану целиком — оба условия, а не только потери.
+assert (guard_users_a, guard_users_b) == (key["g_a"], key["g_b"]), "loss_matches_key: пользователи с ошибками оплаты не совпадают с ключом"
+# Истина хранит наблюдения с десятью знаками — допуск 1e-9 много больше округления ключа и много меньше любой ошибки пересчёта
+assert abs(guard_rate_a - key["guard_a"]) <= 1e-9 and abs(guard_rate_b - key["guard_b"]) <= 1e-9, \
+    "loss_matches_key: доли ошибок оплаты не совпадают с ключом"
+assert abs(ni_upper - key["ni_upper"]) <= 1e-9 and abs(ni_p - key["ni_p"]) <= 1e-9, \
+    "loss_matches_key: интервал или p-value неухудшения не совпадают с ключом"
+# p-value против вреда в ni_test — на стандартной ошибке без объединения, в ключе (z_test_props) — с объединением при H0:
+# расхождение — доли десятитысячной (допуск 1e-6), вердикт по вреду обязан совпасть
+assert abs(guard_p - key["p_guard_one_sided"]) <= 1e-6 and harm_detected is verdict["guard_harm_detected"], \
+    "loss_matches_key: p-value против вреда или вердикт по вреду не совпадают с ключом"
+assert ni_proven is verdict["ni_proven"] and ni_verdict == ("доказано" if ni_proven else "не доказано"), \
+    "loss_matches_key: вердикт неухудшения не совпадает с ключом"
+assert decision_code == ("rollout" if launch_final and ni_proven else "hold"), \
+    "loss_matches_key: решение по плану не следует правилу — потери при всех приорах и неухудшение по контрольной метрике"
+assert decision_plan.startswith("запускать B: ") == (decision_code == "rollout") and decision_plan.startswith("не запускать (hold): ") == (decision_code == "hold"), \
+    "loss_matches_key: текст решения не соответствует коду решения"
+assert ni_text in decision_plan and decision_final in decision_plan and ("не доказано" in decision_plan) == (not ni_proven), \
+    "loss_matches_key: текст решения называет не оба условия плана или неверно говорит о неухудшении"
+assert decision_box.loc[decision_box["пункт"] == "решение по плану", "значение"].item() == decision_plan, \
+    "loss_matches_key: таблица решения расходится с решением по плану"
+if launch_final == verdict["primary_significant"]:
+    assert decision_code == verdict["decision"], "loss_matches_key: решение по плану расходится с вердиктом ключа"
 for slice_name, n_a, x_a, n_b, x_b in SLICES:
     flat = posterior_table.loc[posterior_table["срез"] == slice_name].set_index("группа")
     for group, n_g, x_g in (("A", n_a, x_a), ("B", n_b, x_b)):
@@ -60,4 +84,4 @@ assert abs(aov["p_value"] - key["p_secondary"]) <= 1e-9 and abs(aov["effect"] - 
 assert aov["ci"][0] < aov["ci"][1] and 0.0 <= aov["p_value"] <= 1.0 and abs(aov["z"] - aov["effect"] / aov["se"]) <= 1e-12, \
     "value_condition_checked: интервал или статистика среднего чека некорректны"
 assert value_same == ("да" if aov["ci"][0] <= 0.0 <= aov["ci"][1] else "нет"), "value_condition_checked: флаг «ценность одинакова» не соответствует интервалу"
-print("K1: счётчики совпали с истиной; потери в рублях складываются с порогом; решение по правилу; условие про ценность заказа проверено инструментом")
+print("K1: счётчики совпали с истиной; потери в рублях складываются с порогом; решение по правилу плана — потери и контрольная метрика, вердикт неухудшения совпал с ключом; условие про ценность заказа проверено инструментом")

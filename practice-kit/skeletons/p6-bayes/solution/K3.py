@@ -3,9 +3,9 @@
 КОНТРАКТ (ENV-34a): реализация (ENV-34c) написана поверх данных генератора домена и инструментов каркаса
 и исполняется на стадии `code` — код считает, в тексты уходят только ключи из NUMBERS.
 
-Входы: счётчики и чувствительность (A1), потери и решение по плану (K1), картина (K2), план (D1).
+Входы: счётчики и чувствительность (A1), потери, контрольная метрика и решение по плану (K1), картина (K2), план (D1).
 Артефакт: таблица «вероятность превосходства и p-value» по срезам, отчёт владельцу из четырёх разделов
-и ответ коллеге с числами раннего среза.
+(решение — оба условия плана: потери и контрольная метрика) и ответ коллеге с числами раннего среза.
 Инструменты: z_test_props.
 Проверки: check/K3.py — report_sections, decision_matches_rule, colleague_reply_consistent, pvalue_matches_key.
 """
@@ -60,7 +60,8 @@ for value in pvalue_table["расхождение"]:
     gaps.append(f"{value:.1e}")
 pvalue_table_text["расхождение"] = gaps
 
-# ---- Отчёт владельцу: Решение → основание → условия → следующий шаг. Решение — по правилу плана при всех приорах.
+# ---- Отчёт владельцу: Решение → основание → условия → следующий шаг. Решение — по правилу плана целиком (K1):
+# правило потерь при всех приорах И неухудшение по контрольной метрике из файла плана; следующий шаг — по коду решения.
 launch_final = True
 for prior_name in PRIORS:
     if not sens[("итоговый", prior_name)]["launch"]:
@@ -69,15 +70,33 @@ launch_early = True
 for prior_name in PRIORS:
     if not sens[("ранний", prior_name)]["launch"]:
         launch_early = False
-if launch_final:
-    what_next = publish("what_next", "поэтапная выкатка B: на полной волне следить за конверсией и средним чеком; "
-                                     "при изменении ценности заказа или горизонта пересчитать порог до следующего решения", "str")
-else:
-    what_next = publish("what_next", "B не запускать; приор и порог согласовать до следующего теста, этот тест не продлевать", "str")
+guard_note = (f"верхняя граница {format_number(ni_upper, 'pp3')} "
+              f"{'не выше' if ni_proven else 'выше'} границы {format_number(float(plan['ni_margin']), 'pp3')} из файла плана")
 if launch_early:
-    colleague_verdict = publish("colleague_verdict", "на раннем срезе правило плана тоже выполнено — вывод по плану тот же", "str")
+    early_note = "на раннем срезе правило потерь тоже выполнено"
 else:
-    colleague_verdict = publish("colleague_verdict", "на раннем срезе правило плана не выполнено — не запускать", "str")
+    early_note = "на раннем срезе правило потерь не выполнено — не запускать"
+if decision_code == "rollout":
+    final_note = "на моменте решения оба условия плана выполнены"
+elif launch_final:
+    final_note = f"на моменте решения правило потерь выполнено, но второе условие плана — неухудшение по контрольной метрике — {ni_verdict} ({guard_note}): итог — не запускать (hold)"
+else:
+    final_note = "на моменте решения правило потерь не выполнено"
+colleague_verdict = publish("colleague_verdict", early_note + "; " + final_note, "str")
+if decision_code == "rollout":
+    what_next = publish("what_next", "поэтапная выкатка B: на полной волне следить за конверсией, средним чеком и долей ошибок оплаты; "
+                                     "при изменении ценности заказа или горизонта пересчитать порог до следующего решения", "str")
+elif launch_final:
+    if harm_detected:
+        why_hold = "доля ошибок оплаты в B выше границы плана — вред обнаружен"
+    else:
+        why_hold = "данные не различают разницу с границей плана — интервал шире границы, «не доказано» здесь не «безвредно»"
+    what_next = publish("what_next", f"B не запускать (hold): правило потерь выполнено, но неухудшение по контрольной метрике {ni_verdict} "
+                                     f"({guard_note}): {why_hold}; границу и объём следующего теста согласовать заново до данных, "
+                                     f"этот тест не продлевать и не досматривать", "str")
+else:
+    what_next = publish("what_next", f"B не запускать (hold): правило потерь не выполнено ({decision_final}); "
+                                     f"приор и порог согласовать до следующего теста, этот тест не продлевать", "str")
 # Запас (или дефицит) до порога в рублях — при плоском приоре; пометка о чувствительности — по флагу решения.
 # Числа в текстах — в форматах реестра (format_number): те же строки, что в плейсхолдерах разбора.
 if loss_margin_rub >= 0:
@@ -90,16 +109,19 @@ else:
     robust_text = "решение зависит от приора: " + decision_final
 dups_removed = rows_raw - rows_after_dups
 report = pd.DataFrame([
-    {"раздел": "Решение", "текст": f"{decision_final}; {margin_text} на горизонте {format_number(horizon_days, 'int')} дней"},
+    {"раздел": "Решение", "текст": f"{decision_plan}; {margin_text} на горизонте {format_number(horizon_days, 'int')} дней"},
     {"раздел": "Основание", "текст": f"на моменте решения ожидаемые потери при плоском приоре {format_number(loss_rub_final, 'int')} ₽ = "
                                       f"{format_number(loss_ratio_final, 'f2')} порога, при сильном {format_number(loss_ratio_final_strong, 'f2')} порога; "
                                       f"P(B > A) от {format_number(p_final_flat, 'f4')} до {format_number(p_final_strong, 'f4')} по приорам плана; "
                                       f"p-value двустороннее {format_number(p_two_final, 'p3')}; потери Монте-Карло {format_number(loss_mc_final_flat, 'int')} ₽ "
-                                      f"при MCSE {format_number(loss_mcse_final_flat, 'int')} ₽"},
+                                      f"при MCSE {format_number(loss_mcse_final_flat, 'int')} ₽; контрольная метрика «{plan['metric_guard']}»: "
+                                      f"доля ошибок A {format_number(guard_rate_a, 'pct2')}, B {format_number(guard_rate_b, 'pct2')}, "
+                                      f"{guard_note}, p-value против вреда {format_number(guard_p, 'p3')}"},
     {"раздел": "Условия", "текст": f"данные очищены: {format_number(dups_removed, 'int')} дублей, {format_number(users_excluded, 'int')} пользователей "
                                    f"в обеих группах; SRM p-value {format_number(srm_pvalue, 'p3')}; тест остановлен один раз — в конце дня "
                                    f"{format_number(decision_day, 'int')}; {robust_text}; ценность заказа одинакова в группах — {value_same} "
-                                   f"(p-value {format_number(aov_p, 'p3')}); апостериорный интервал описывает конверсию при этой модели и приоре, "
+                                   f"(p-value {format_number(aov_p, 'p3')}); контрольная метрика — частотный заслон с границей из файла плана, "
+                                   f"потери по ней не считают; апостериорный интервал описывает конверсию при этой модели и приоре, "
                                    f"а не частоту накрытия"},
     {"раздел": "Следующий шаг", "текст": what_next},
 ])

@@ -4,7 +4,8 @@
 и исполняется на стадии `code` — код считает, в тексты уходят только ключи из NUMBERS.
 
 Входы: план и функции-инструменты (D1); таблицы событий и назначений с двумя правилами очистки.
-Артефакт: таблица чувствительности «срез × приор» (P(B > A) точно и Монте-Карло, потери, решение) и счётчики срезов.
+Артефакт: таблица чувствительности «срез × приор» (P(B > A) точно и Монте-Карло, потери, решение по правилу потерь —
+первое условие плана) и счётчики срезов.
 Инструменты: p_gt_sum, p_gt_quad, expected_loss_sum, expected_loss_quad, mc_samples, mcse_mean, launch_by_loss.
 Проверки: check/A1.py — p_gt_a_exact_matches_key, mc_within_mcse, same_decision_matches_key.
 """
@@ -188,7 +189,7 @@ diff_final = publish("diff_final", float(diff_final_sample.mean()), "pp2")
 diff_final_q = np.quantile(diff_final_sample, [tail, 1.0 - tail])
 diff_ci_final = publish("diff_ci_final", (float(diff_final_q[0]), float(diff_final_q[1])), "ci:pp2")
 
-# Потери и решение по правилу плана: на каждом срезе — при каждом приоре
+# Потери и решение по правилу потерь — первое условие плана; второе (контрольная метрика) и итог — на шаге оценки
 loss_early_flat = publish("loss_early_flat", sens[("ранний", "плоский")]["loss"], "pp5")
 loss_early_strong = publish("loss_early_strong", sens[("ранний", "сильный")]["loss"], "pp5")
 loss_final_flat = publish("loss_final_flat", sens[("итоговый", "плоский")]["loss"], "pp5")

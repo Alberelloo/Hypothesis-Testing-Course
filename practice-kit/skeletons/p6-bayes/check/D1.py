@@ -2,7 +2,8 @@
 
 eps_theta_matches_plan — порог в конверсии переведён из рублей и обратно без расхождения; горизонт — поток × дни.
 priors_declared        — три приора с разными весами; центр слабого — на базовой доле плана, центр сильного — ниже.
-decision_moment_fixed  — момент решения — конец окна плана, ранний срез раньше; правило применяет сам инструмент.
+decision_moment_fixed  — момент решения — конец окна плана, ранний срез раньше; правило применяет сам инструмент;
+                           правило плана — два условия: потери и неухудшение по контрольной метрике из файла плана.
 """
 # eps_theta_matches_plan
 assert abs(eps_theta * value_per_order * horizon_users - eps_rub) <= 1e-6 * eps_rub, \
@@ -38,5 +39,12 @@ assert {"порог потерь в конверсии eps_theta", "правил
 assert decision_rule in set(bayes_plan["значение"]), "decision_moment_fixed: правило решения в таблице отличается от плана"
 assert launch_by_loss(0.5 * eps_theta) is True and launch_by_loss(2.0 * eps_theta) is False, \
     "decision_moment_fixed: правило плана применено неверно"
+assert "контрольная метрика (второе условие)" in set(bayes_plan["параметр"]), \
+    "decision_moment_fixed: в таблице плана нет второго условия — контрольной метрики"
+assert plan["metric_guard"] in decision_rule and format_number(float(plan["ni_margin"]), "pp3") in decision_rule, \
+    "decision_moment_fixed: правило решения не называет контрольную метрику и границу из файла плана"
+assert decide_by_plan(True, {"proven": True}) == "rollout" and decide_by_plan(False, {"proven": True}) == "hold" \
+    and decide_by_plan(True, {"proven": False}) == "hold", \
+    "decision_moment_fixed: правило плана не учитывает неухудшение по контрольной метрике"
 assert PLAN["level"] == 0.95 and 0.0 < colleague_threshold < 1.0, "decision_moment_fixed: уровень интервала или порог коллеги вне допустимого"
-print("D1: порог потерь переведён в конверсию и обратно; три приора с весами; момент решения — конец окна, ранний срез — не решение")
+print("D1: порог потерь переведён в конверсию и обратно; три приора с весами; момент решения — конец окна, ранний срез — не решение; правило плана — потери и контрольная метрика")
