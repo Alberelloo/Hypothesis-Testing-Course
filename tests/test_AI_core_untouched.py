@@ -84,6 +84,13 @@ ENV_TEXT_EDITS (ENV-29d): к ней применяется только прав
  запускается в изолированной копии с `--out`, и четыре файла сравниваются с записью по sha256. Вне записи — прежние
  правила; мёртвая запись, пропавший файл, возвращённый удалённый файл и незарегистрированный файл в `data/` краснеют
  защите слоя. Защита записи — `test_env37d_p3_layer_guards`, детекторы — `test_neg_env37d_p3_detectors`.
+ Слой ENV-56a (запись `PINNED_EDITS_56A`; reports/coder-ENV-56a.md, коммит d9bf1d4): README курса под структуру читателя.
+ Из замороженной области коммит меняет два файла: README.md П1 (убрана ссылка «(ADR 0043 D10)») — он уже зарегистрирован
+ слоем ENV-37d, поэтому это первый слой поверх слоя: файл имеет цепочку зарегистрированных состояний [ENV-37d, ENV-56a],
+ критерий 1 принимает любое звено (как нетронутая база), а живость новейшего звена держит защита `_pinned56a_layer_errors`
+ (возврат к ENV-37d, к базе и любая иная правка — красные); и `tests/hours_canon.py` (из NORM_LINE убрано «Критерий —
+ ADR 0007…») — критерий 6 принимает базу или ровно зарегистрированный sha256. Защита записи — `test_env56a_pinned_layer_guards`,
+ детекторы — `test_neg_env56a_pinned_detectors`.
 """
 from __future__ import annotations
 
@@ -390,7 +397,9 @@ def core_files_errors(base: str, head: Path, keys=CORE_KEYS, indent: bool = True
     критерия 1. Пропавший записанный файл, которого нет на базе, ловит защита записи `_pinned37b_layer_errors`.
     ENV-37d: файл занятия, записанный в PINNED_EDITS_37D (README.md и `data/` П1), принимается только с
     зарегистрированным sha256 содержимого (`_pinned37d_file_errors`), новый — `_pinned_new_file_errors`; пропавший
-    ловит `_pinned37d_layer_errors`."""
+    ловит `_pinned37d_layer_errors`.
+    ENV-56a: файл занятия в зарегистрированном состоянии ENV-56a (`_pinned56a_lesson_file_ok`) — следующее звено цепочки
+    после ENV-37d (П1/README.md) — проходит; живость этого звена держит `_pinned56a_layer_errors`."""
     errors = []
     files = worktree_files(head)
     for key in keys:
@@ -404,6 +413,8 @@ def core_files_errors(base: str, head: Path, keys=CORE_KEYS, indent: bool = True
             elif path in notebooks:
                 errors += _notebook_errors(base, head, key, path, indent, levels, shared)
             elif _blob_oid(_head_bytes(head, path)) != oid:
+                if _pinned56a_lesson_file_ok(key, path[len(folder) + 1:], _head_bytes(head, path)):
+                    continue   # ENV-56a: состояние следующего звена цепочки (П1/README.md после ENV-37d)
                 if _pinned37b_file_rec(key, path[len(folder) + 1:]) is not None:
                     errors += _pinned37b_file_errors(key, folder, path, _head_bytes(head, path))
                 elif _pinned37c_file_rec(key, path[len(folder) + 1:]) is not None:
@@ -2037,7 +2048,9 @@ def _pinned37d_layer_errors(base: str, head: Path = REPO, later_from: str = LATE
             data = path.read_bytes()
             if full in b_tree and _blob_oid(data) == b_tree[full]:
                 errors.append(f"{key}: запись {rel} ({task}) мертва: файл на дереве не отличается от базы")
-            elif _sha256(data) != files[rel]["sha256"]:
+            elif _sha256(data) != files[rel]["sha256"] and not _pinned56a_lesson_file_ok(key, rel, data):
+                # ENV-56a: README.md П1 в состоянии следующего звена цепочки — не нарушение записи ENV-37d;
+                # живость этого звена держит _pinned56a_layer_errors
                 errors.append(f"{key}: запись {rel} ({task}): sha256 на дереве не совпадает "
                               f"с зарегистрированным")
         for rel, full in sorted(full_deleted.items()):
@@ -2059,6 +2072,119 @@ def _source_edit_msg(key: str, cell: dict) -> str:
     записана по ожидаемому содержимому (PINNED_ALL), сообщение её правила («source не совпадает с зарегистрированным»)."""
     return ("source не совпадает с зарегистрированным" if (key, _cell_id(cell)) in PINNED_ALL
             else "source изменён")
+
+
+# ENV-56a (запись PINNED_EDITS_56A; reports/coder-ENV-56a.md, коммит d9bf1d4): README курса переписан под структуру
+# читателя (краткое описание, три пререквизита, список материалов по семи темам с уровнями «база/продвинутый»). Из
+# замороженной сторожем области коммит меняет два файла: README.md П1 — в разделе «Материалы» убрана ссылка «(ADR 0043 D10)»;
+# tests/hours_canon.py — из NORM_LINE убрано «Критерий — ADR 0007, ревизии B29 и Q13.». README.md П1 уже зарегистрирован
+# слоем ENV-37d (sha256 коммита b382cd3), поэтому это первый слой поверх слоя: у файла цепочка зарегистрированных
+# состояний [ENV-37d, ENV-56a]. Критерий 1 принимает любое звено цепочки (норма «зарегистрированное состояние»; как
+# нетронутая база проходит критерий 1), запись ENV-37d остаётся ровно состоянием своего коммита и её защита не меняется,
+# а живость новейшего звена держит `_pinned56a_layer_errors`. Критерий 6 (hours_canon) до слоя знал только «равен базе» —
+# принимает базу или ровно зарегистрированный sha256. Запись — формат `files` записи ENV-37d: {task, commit, sha256
+# содержимого}; `lessons` — (занятие, путь от папки занятия), `repo` — путь от корня репозитория. Инварианты не ослаблены:
+# иная правка любого из двух файлов красна критерием 1/6 и обеими защитами. Допуск назван в ADR 0042, дополнение
+# «Слой ENV-56a» (решение ведущего 2026-12-17) строкой:
+# ENV-56a: П1/README.md и tests/hours_canon.py — правки ENV-56a (README курса под структуру читателя), регистрация по sha256 содержимого; README.md П1 — цепочка поверх слоя ENV-37d
+# Защита записи — test_env56a_pinned_layer_guards, детекторы — test_neg_env56a_pinned_detectors.
+ENV56A_TASK = "ENV-56a"
+ENV56A_COMMIT = "d9bf1d465c8bbedd1195986c7264ec31c235a83e"     # ENV-56a: README курса под структуру читателя
+ENV56A_ADR = "docs/decisions/0042-core-text-edit-layer.md"
+ENV56A_ADR_LINE = ("ENV-56a: П1/README.md и tests/hours_canon.py — правки ENV-56a (README курса под структуру читателя), "
+                   "регистрация по sha256 содержимого; README.md П1 — цепочка поверх слоя ENV-37d")   # решение ведущего 2026-12-17 — слово в слово
+PINNED_EDITS_56A = {
+    # (занятие, путь от папки занятия) -> {task, commit, sha256 содержимого после правки}
+    "lessons": {
+        ("П1", "README.md"): {"task": ENV56A_TASK, "commit": ENV56A_COMMIT,
+                              "sha256": "72fcae64cdb96adc871f1f8d151724394545029f15a7944da3757d1ae803388a"},   # убрана ссылка «(ADR 0043 D10)»; предыдущее звено — запись ENV-37d
+    },
+    # путь от корня репозитория -> {task, commit, sha256 содержимого после правки}
+    "repo": {
+        HOURS_CANON: {"task": ENV56A_TASK, "commit": ENV56A_COMMIT,
+                      "sha256": "8c64034d6f0ee3245d3be935aac3a689e85d93e2cd8237942402bf4d4e359ec2"},   # NORM_LINE без «Критерий — ADR 0007, ревизии B29 и Q13.»
+    },
+}
+
+
+def _pinned56a_lesson_rec(key: str, rel: str) -> dict | None:
+    """Запись ENV-56a для файла rel занятия key или None."""
+    return PINNED_EDITS_56A["lessons"].get((key, rel))
+
+
+def _pinned56a_lesson_file_ok(key: str, rel: str, data: bytes) -> bool:
+    """Файл занятия — ровно в зарегистрированном состоянии ENV-56a (следующее звено цепочки после ENV-37d)."""
+    rec = _pinned56a_lesson_rec(key, rel)
+    return rec is not None and _sha256(data) == rec["sha256"]
+
+
+def _pinned56a_repo_file_ok(path: str, data: bytes) -> bool:
+    """Файл вне папок занятий — ровно в зарегистрированном состоянии ENV-56a (критерий 6: hours_canon.py)."""
+    rec = PINNED_EDITS_56A["repo"].get(path)
+    return rec is not None and _sha256(data) == rec["sha256"]
+
+
+def _pinned56a_records(base: str) -> dict:
+    """{путь от корня репозитория: (занятие или None, путь от папки занятия, запись)} — запись ENV-56A с путями от корня."""
+    return {**{_folder(base, key) + "/" + rel: (key, rel, rec) for (key, rel), rec in PINNED_EDITS_56A["lessons"].items()},
+            **{path: (None, path, rec) for path, rec in PINNED_EDITS_56A["repo"].items()}}
+
+
+def _pinned56a_layer_errors(base: str, head: Path = REPO, later_from: str = LATER_FROM,
+                            late_files: dict | None = None) -> list[str]:
+    """Защита записи ENV-56a (слой поверх ENV-37d) на дереве head (пустой список = норма):
+    (1) запись называет одну задачу ENV-56a и её коммит: он новее базы, достижим из later_from, его тема — задача записи,
+        и он новее слоя ENV-37d, на который легла запись;
+    (2) запись полная и точная: в замороженной области (папки занятий CORE_KEYS ∪ CALC_KEYS и файлы записи `repo`)
+        коммит меняет ровно записанные файлы, и sha256 содержимого каждого из них в коммите равен зарегистрированному;
+    (3) запись живая: на дереве каждый записанный файл существует, отличается от базы и совпадает с зарегистрированным
+        sha256 — возврат к предыдущему звену (ENV-37d) или к базе, пропажа и любая иная правка красные.
+    late_files — подмена содержимого файлов коммита в памяти (детекторы защиты)."""
+    lessons, repo = PINNED_EDITS_56A["lessons"], PINNED_EDITS_56A["repo"]
+    every = [*lessons.values(), *repo.values()]
+    sha7 = ENV56A_COMMIT[:7]
+    if {r["task"] for r in every} != {ENV56A_TASK} or {r["commit"] for r in every} != {ENV56A_COMMIT}:
+        return [f"запись ENV-56a обязана называть одну задачу {ENV56A_TASK} и её коммит {sha7}"]
+    if not _is_ancestor(base, ENV56A_COMMIT) or not _is_ancestor(ENV56A_COMMIT, later_from):
+        return [f"коммит {sha7} задачи {ENV56A_TASK} не новее базы или недостижим из {later_from}"]
+    errors: list[str] = []
+    subj = _git("log", "-1", "--format=%s", ENV56A_COMMIT).decode("utf-8").strip()
+    if not _is_task(subj, ENV56A_TASK):
+        errors.append(f"коммит {sha7} не относится к задаче {ENV56A_TASK} (тема «{subj}»)")
+    if not _is_ancestor(ENV37D_COMMIT, ENV56A_COMMIT):
+        errors.append(f"коммит {sha7} не новее слоя {ENV37D_TASK} ({ENV37D_COMMIT[:7]}), на который легла запись")
+    records = _pinned56a_records(base)
+    status: dict[str, str] = {}
+    for line in _git("show", "--name-status", "--format=", ENV56A_COMMIT).decode("utf-8").splitlines():
+        parts = line.split("\t")
+        if len(parts) == 2:
+            status[parts[1]] = parts[0][:1]
+    frozen_prefixes = tuple(_folder(base, key) + "/" for key in CORE_KEYS + CALC_KEYS)
+    frozen = {p for p in status if p.startswith(frozen_prefixes) or p in repo}
+    if frozen - set(records):
+        errors.append(f"{ENV56A_TASK}: коммит {sha7} меняет замороженную область вне записи: {sorted(frozen - set(records))}")
+    for path, (key, rel, rec) in sorted(records.items()):
+        if path not in status or status[path] == "D":
+            errors.append(f"{ENV56A_TASK}: коммит {sha7} не меняет {path} (запись мертва)")
+            continue
+        data = late_files.get(path) if late_files is not None and path in late_files else _show_bytes(ENV56A_COMMIT, path)
+        if _sha256(data) != rec["sha256"]:
+            errors.append(f"{ENV56A_TASK}: зарегистрированный sha256 не совпадает с содержимым {path} в коммите задачи {sha7}")
+        f = Path(head) / path
+        if not f.is_file():
+            errors.append(f"{ENV56A_TASK}: запись {path} мертва: файла на дереве нет")
+            continue
+        data = f.read_bytes()
+        want = _git("rev-parse", f"{base}:{path}", check=False).decode().strip()
+        prev = _pinned37d_file_rec(key, rel) if key is not None else None
+        if want and _blob_oid(data) == want:
+            errors.append(f"{ENV56A_TASK}: запись {path} мертва: файл на дереве не отличается от базы")
+        elif prev is not None and _sha256(data) == prev["sha256"]:
+            errors.append(f"{ENV56A_TASK}: запись {path} мертва: файл на дереве возвращён к состоянию предыдущего слоя "
+                          f"{prev['task']}")
+        elif _sha256(data) != rec["sha256"]:
+            errors.append(f"{ENV56A_TASK}: запись {path}: sha256 на дереве не совпадает с зарегистрированным")
+    return errors
 
 # ENV-29d: слой текстовых правок в лекциях ядра. Запись (занятие, id ячейки) -> задача. AI-04 INV-1 замораживает 01–08 к базе
 # против случайных правок AI-трека; ядром по политике курса (CLAUDE.md §3.7) считаются только 03/07/12/15 и П1–П2, поэтому
@@ -2750,12 +2876,14 @@ def generator_run_errors_p3(base: str, head: Path, work: Path, timeout: int = 30
 
 
 def hours_errors(base: str, head: Path) -> list[str]:
-    """Критерий 6 (INV-8): blob tests/hours_canon.py в дереве = blob на базе."""
+    """Критерий 6 (INV-8): blob tests/hours_canon.py в дереве = blob на базе, либо (слой ENV-56a, запись
+    `PINNED_EDITS_56A["repo"]`) содержимое совпадает с зарегистрированным sha256; живость записи — `_pinned56a_layer_errors`."""
     want = _git("rev-parse", f"{base}:{HOURS_CANON}").decode().strip()
     f = Path(head) / HOURS_CANON
     if not f.is_file():
         return [f"{HOURS_CANON} отсутствует"]
-    if _blob_oid(f.read_bytes()) != want:
+    data = f.read_bytes()
+    if _blob_oid(data) != want and not _pinned56a_repo_file_ok(HOURS_CANON, data):
         return [f"{HOURS_CANON} изменён относительно базы"]
     return []
 
@@ -5255,7 +5383,8 @@ def test_env37d_pinned_layer_guards(base, env37d_pristine, tmp_path):
     (2) запись зарегистрировала ровно состояние коммита: sha256 `source` 11 ячеек, sha256 5 файлов, счётчики `exec`;
         новая check-ячейка на базе и у родителя отсутствует, в коммите — одна, после якоря; штампы исполнения Colab
         есть на базе у всех 23 code-ячеек, на дереве — ни у одного, прочие ключи `metadata` равны базе;
-    (3) запись живая: на дереве ячейки и файлы совпадают с записью и отличаются от базы; критерии 1–3 по П1 зелёные;
+    (3) запись живая: на дереве ячейки и файлы совпадают с записью и отличаются от базы (README.md — в состоянии
+        следующего звена цепочки, ENV-56a: `test_env56a_pinned_layer_guards`); критерии 1–3 по П1 зелёные;
     (4) детекторы защиты в памяти (коммит зарегистрировал не своё состояние ячейки/файла/счётчика, новая ячейка не там,
         правка source, `metadata` и счётчика вне записи, лишняя ячейка, коммита нет) и мёртвая запись на дереве
         (ячейка возвращена к базе, файл удалён, новая ячейка удалена) — красные;
@@ -5302,7 +5431,9 @@ def test_env37d_pinned_layer_guards(base, env37d_pristine, tmp_path):
         else:
             assert _at_anchor(t_ids, cid, r["after"]) and t["cell_type"] == "code", cid
     for rel, r in sorted(files.items()):
-        assert _sha256(_head_bytes(REPO, f"{folder}/{rel}")) == r["sha256"], rel
+        data = _head_bytes(REPO, f"{folder}/{rel}")
+        # README.md на дереве — в состоянии следующего звена цепочки (ENV-56a); его живость держит test_env56a_pinned_layer_guards
+        assert _sha256(data) == r["sha256"] or _pinned56a_lesson_file_ok("П1", rel, data), rel
     for cid, value in sorted(execs.items()):
         assert _pinned_cell(t_nb, cid)["execution_count"] == value, cid
     code = [(b, _pinned_cell(t_nb, _cell_id(b))) for b in b_nb["cells"] if b["cell_type"] == "code"]
@@ -5817,3 +5948,127 @@ def test_neg_env37d_p3_detectors(base, env37d_p3_pristine, tmp_path):
         + [f"П3: запись {rel} ({ENV37D_TASK}) мертва: файла на дереве нет"
            for rel in sorted(files) if rel != "README.md"]
         + [f"П3: файл {rel} возвращён на дерево (удалён записью {ENV37D_TASK})" for rel in sorted(rec["deleted"])])
+
+# ---------------------------------------------------------------- ENV-56a: защита записи и детекторы (слой поверх ENV-37d)
+
+
+def _env56a_with_hours(root: Path, rev: str) -> None:
+    """Положить в копию tests/hours_canon.py ревизии rev (в копии папки П1 его нет, а запись слоя его требует)."""
+    (root / "tests").mkdir(exist_ok=True)
+    (root / HOURS_CANON).write_bytes(_show_bytes(rev, HOURS_CANON))
+
+
+def test_env56a_pinned_layer_guards(base, env37d_pristine, tmp_path):
+    """ENV-56a, защита записи PINNED_EDITS_56A на настоящем дереве:
+    (0) запись называет одну задачу ENV-56a и её коммит d9bf1d4: новее базы, достижим из HEAD, тема — задача; новее слоя
+        ENV-37d, на который легла запись; ровно два файла — README.md П1 (файл записи ENV-37d: цепочка состояний) и
+        tests/hours_canon.py (критерий 6); строка решения лежит в ADR 0042 слово в слово (ровно один раз);
+    (1) запись полная и точная: в замороженной области (папки CORE_KEYS ∪ CALC_KEYS, hours_canon.py) коммит меняет ровно
+        записанные файлы, sha256 содержимого каждого в коммите — по записи;
+    (2) запись живая: на дереве оба файла совпадают с записью и отличаются от базы (README.md П1 — и от записи ENV-37d);
+        критерии 1 и 6 на дереве зелёные, защита ENV-37d зелёная (её запись не менялась);
+    (3) детекторы защиты в памяти (коммит зарегистрировал не своё состояние каждого файла; коммита нет в истории) — красные."""
+    lessons, repo = PINNED_EDITS_56A["lessons"], PINNED_EDITS_56A["repo"]
+    every = [*lessons.values(), *repo.values()]
+    sha7 = ENV56A_COMMIT[:7]
+    assert {r["task"] for r in every} == {ENV56A_TASK} and {r["commit"] for r in every} == {ENV56A_COMMIT}
+    assert list(lessons) == [("П1", "README.md")] and list(repo) == [HOURS_CANON]
+    assert _pinned37d_file_rec("П1", "README.md") is not None and "П1" in CORE_KEYS      # слой поверх слоя ENV-37d
+    assert lessons[("П1", "README.md")]["sha256"] != _pinned37d_file_rec("П1", "README.md")["sha256"]
+    assert _is_ancestor(ENV37D_COMMIT, ENV56A_COMMIT) and _is_ancestor(ENV56A_COMMIT, LATER_FROM)
+    assert (REPO / ENV56A_ADR).read_text(encoding="utf-8").count(ENV56A_ADR_LINE) == 1, \
+        "допуск по слою не назван в ADR 0042 строкой решения (ровно один раз)"
+    # (1)–(2) коммит, точность и полнота записи, живость
+    assert _pinned56a_layer_errors(base) == []
+    records = _pinned56a_records(base)
+    assert sorted(records) == sorted([f"{_folder(base, 'П1')}/README.md", HOURS_CANON])
+    for path, (_, _, rec) in sorted(records.items()):
+        data = _head_bytes(REPO, path)
+        assert _sha256(data) == rec["sha256"] == _sha256(_show_bytes(ENV56A_COMMIT, path)), path
+        assert _blob_oid(data) != _git("rev-parse", f"{base}:{path}").decode().strip(), path
+    assert core_files_errors(base, REPO, keys=["П1"]) == [] and hours_errors(base, REPO) == []
+    assert _pinned37d_layer_errors(base) == []
+    head_copy = _env37d_copy(env37d_pristine, tmp_path)
+    _env56a_with_hours(head_copy, "HEAD")
+    assert _pinned56a_layer_errors(base, head=head_copy) == []          # нетронутая копия HEAD (П1 + hours_canon)
+    # (3) детекторы защиты: коммит зарегистрировал не своё состояние; коммита нет в истории
+    for path in sorted(records):
+        errs = _pinned56a_layer_errors(base, late_files={path: b"x"})
+        assert errs == [f"{ENV56A_TASK}: зарегистрированный sha256 не совпадает с содержимым {path} "
+                        f"в коммите задачи {sha7}"], errs
+    errs = _pinned56a_layer_errors(base, later_from=f"{ENV56A_COMMIT}^")
+    assert errs == [f"коммит {sha7} задачи {ENV56A_TASK} не новее базы или недостижим из {ENV56A_COMMIT}^"], errs
+
+
+def test_neg_env56a_pinned_detectors(base, env37d_pristine, tmp_path):
+    """ENV-56a, детекторы на копиях (папка П1 HEAD и hours_canon.py; HEAD и база) — каждое нарушение обязано краснеть:
+    (1) строка в README.md П1 — красная критерием 1 (сообщение правила ENV-37d: файл его записи), защитой ENV-37d
+        и защитой ENV-56a;
+    (2) README.md П1 возвращён к записи ENV-37d (предыдущее звено): критерий 1 и защита ENV-37d зелёные (норма
+        «зарегистрированное состояние»), защита ENV-56a — красная («возвращён к предыдущему слою»);
+    (3) README.md П1 возвращён к базе: критерий 1 зелёный (нетронутая база проходит, как прежде), обе защиты — красные;
+    (4) hours_canon.py: строка — красна критерием 6 и защитой ENV-56a; возвращён к базе — критерий 6 зелёный (как прежде),
+        защита ENV-56a — красная; удалён — обе красные;
+    (5) hours_canon.py в состоянии ENV-56a, а README.md П1 с правкой вне записи — критерии 1 и 6 видят каждый своё;
+    нетронутые копии HEAD зелёные."""
+    folder = _folder(base, "П1")
+    readme = f"{folder}/README.md"
+
+    def core(root):
+        return core_files_errors(base, root, keys=["П1"])
+
+    def guard37d(root):
+        return _pinned37d_layer_errors(base, head=root, only="П1")
+
+    def guard56a(root):
+        return _pinned56a_layer_errors(base, head=root)
+
+    def mutate(fn, rev="HEAD"):
+        return _env37d_mutate(base, env37d_pristine, tmp_path, fn, rev)
+
+    def append_line(path: Path) -> None:
+        with open(path, "ab") as f:
+            f.write(b"\n" + "Правка вне записи.".encode("utf-8") + b"\n")
+
+    # нетронутая копия HEAD (П1 + hours_canon.py) зелёная по критериям 1, 6 и обеим защитам
+    head_copy = _env37d_copy(env37d_pristine, tmp_path)
+    _env56a_with_hours(head_copy, "HEAD")
+    assert core(head_copy) == [] and hours_errors(base, head_copy) == []
+    assert guard37d(head_copy) == [] and guard56a(head_copy) == []
+    # (1) строка в README.md П1
+    root = mutate(lambda f: append_line(f / "README.md"))
+    _env56a_with_hours(root, "HEAD")
+    assert core(root) == [f"П1: файл изменён: {readme} — не совпадает с зарегистрированным {ENV37D_TASK} (sha256)"]
+    assert guard37d(root) == [f"П1: запись README.md ({ENV37D_TASK}): sha256 на дереве не совпадает с зарегистрированным"]
+    assert guard56a(root) == [f"{ENV56A_TASK}: запись {readme}: sha256 на дереве не совпадает с зарегистрированным"]
+    # (2) README.md П1 возвращён к записи ENV-37d (предыдущее звено цепочки)
+    root = mutate(lambda f: (f / "README.md").write_bytes(_show_bytes(ENV37D_COMMIT, readme)))
+    _env56a_with_hours(root, "HEAD")
+    assert core(root) == [] and guard37d(root) == []
+    assert guard56a(root) == [f"{ENV56A_TASK}: запись {readme} мертва: файл на дереве возвращён к состоянию "
+                              f"предыдущего слоя {ENV37D_TASK}"]
+    # (3) README.md П1 возвращён к базе
+    root = mutate(lambda f: (f / "README.md").write_bytes(_show_bytes(base, readme)))
+    _env56a_with_hours(root, "HEAD")
+    assert core(root) == []
+    assert guard56a(root) == [f"{ENV56A_TASK}: запись {readme} мертва: файл на дереве не отличается от базы"]
+    assert guard37d(root) == [f"П1: запись README.md ({ENV37D_TASK}) мертва: файл на дереве не отличается от базы"]
+    # (4) hours_canon.py: строка, возврат к базе, удаление
+    root = _env37d_copy(env37d_pristine, tmp_path)
+    _env56a_with_hours(root, "HEAD")
+    append_line(root / HOURS_CANON)
+    assert hours_errors(base, root) == [f"{HOURS_CANON} изменён относительно базы"]
+    assert guard56a(root) == [f"{ENV56A_TASK}: запись {HOURS_CANON}: sha256 на дереве не совпадает с зарегистрированным"]
+    _env56a_with_hours(root, base)
+    assert hours_errors(base, root) == []                                     # база проходит критерий 6, как прежде
+    assert guard56a(root) == [f"{ENV56A_TASK}: запись {HOURS_CANON} мертва: файл на дереве не отличается от базы"]
+    (root / HOURS_CANON).unlink()
+    assert hours_errors(base, root) == [f"{HOURS_CANON} отсутствует"]
+    assert guard56a(root) == [f"{ENV56A_TASK}: запись {HOURS_CANON} мертва: файла на дереве нет"]
+    # (5) копия целиком на базе: критерии 1 и 6 проходят (норма ENV-09/критерия 6 до слоя), защита ENV-56a — мёртвая запись
+    base_copy = mutate(lambda folder_path: (folder_path / "README.md").write_bytes(_show_bytes(base, readme)), rev=base)
+    _env56a_with_hours(base_copy, base)
+    assert core(base_copy) == [] and hours_errors(base, base_copy) == []
+    assert guard56a(base_copy) == [
+        f"{ENV56A_TASK}: запись {readme} мертва: файл на дереве не отличается от базы",
+        f"{ENV56A_TASK}: запись {HOURS_CANON} мертва: файл на дереве не отличается от базы"]
