@@ -462,6 +462,10 @@ ALLOWED_RX = [
     r"^docs/design/README\.md$",
     # GLM-очередь: отдельный список поручений владельца курса (docs/GLM-QUEUE.md)
     r"^docs/GLM-QUEUE\.md$",
+    # GLM-02: исследование переходов между блоками «Лектория» — документ и отчёт
+    r"^docs/design/block-transitions\.md$",
+    r"^reports/glm02-block-transitions\.md$",
+    r"^reports/glm01-presentation\.md$",
     # ENV-49: раздел «Карта репозитория» и строка про кодировку имён в README.md
     r"^README\.md$",
     r"^docs/design/.*\.(docx|pdf|md)$",
