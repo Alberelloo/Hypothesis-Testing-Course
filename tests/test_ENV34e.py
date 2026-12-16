@@ -41,9 +41,9 @@ def _run(args, cwd):
                           text=True, encoding="utf-8")
 
 
-def _clone(dest):
+def _clone(source, dest):
     """Неглубокий клон HEAD = чистое дерево `source.commit` (E6)."""
-    proc = subprocess.run(["git", "clone", "--quiet", "--depth", "1", ROOT.as_uri(), str(dest)],
+    proc = subprocess.run(["git", "clone", "--quiet", "--depth", "1", source.as_uri(), str(dest)],
                           capture_output=True, text=True, encoding="utf-8")
     assert proc.returncode == 0, proc.stderr
     return dest
@@ -61,7 +61,7 @@ def _dump(doc):
 @pytest.fixture(scope="module")
 def exported(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("env34e")
-    src = _clone(tmp / "src")
+    src = _clone(ROOT, tmp / "src")
     out = tmp / "reader"
     proc = _run(["export", "--out", str(out)], cwd=src)
     assert proc.returncode == 0, proc.stderr
@@ -112,15 +112,18 @@ def test_env159_export_schema(exported):
 # ---------------------------------------------------------------- ENV-160: воспроизводимость (slow)
 @pytest.mark.slow
 def test_env160_export_is_reproducible(tmp_path):
-    outs = []
+    outs, source = [], ROOT
     for name in ("a", "b"):
-        src = _clone(tmp_path / name / "src")
+        src = _clone(source, tmp_path / name / "src")        # второй клон — из первого: тот же коммит,
+        source = src                                         # даже если в репозитории параллельно коммитят
         out = tmp_path / name / "reader"
         proc = _run(["export", "--out", str(out)], cwd=src)
         assert proc.returncode == 0, proc.stderr
         outs.append(out)
-    assert _tree(outs[0]) == _tree(outs[1])
-    assert (outs[0] / "export.json").read_bytes() == (outs[1] / "export.json").read_bytes()
+    a, b = (_tree(out) for out in outs)
+    assert a == b
+    assert json.loads(a["export.json"])["source"]["commit"] == json.loads(b["export.json"])["source"]["commit"]
+    assert json.loads(a["export.json"])["source"]["commit"] == _git(outs[0].parent / "src", "rev-parse", "HEAD").strip()
 
 
 # ---------------------------------------------------------------- ENV-161: verify
