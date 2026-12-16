@@ -14,7 +14,8 @@
              уникальные id, минуты и порядок фаз (ENV-08 §B), ссылки на файлы;
   шаг        compute / visualize / arrive заполнены, два и более подходов, машинные проверки есть
              в check/, рубрика 4–6 критериев × 3 уровня, решение и проверка на месте; в checkpoint
-             нет заготовки «реализуй функцию» (ENV-129);
+             нет заготовки «реализуй функцию» (ENV-129); `NUMBERS` эталона шага объявлен и читается
+             тем же разбором, что в сборщике (`numbers_keys`, ENV-34c-fix);
   контекст   в текстах нет чисел вне allowed_constants (токенизатор `env/practice.py`, ENV-128),
              нет имён и сфер старых практик; плейсхолдеры разрешаются из реестра.
 """
@@ -103,6 +104,73 @@ def _rubric_table(text):
     if not all(re.fullmatch(r":?-+:?", c) for c in current[1]):
         return None
     return current[0], current[2:]
+
+
+# ---------------------------------------------------------------- NUMBERS: один разбор для валидатора и сборщика
+# До ENV-34c-fix валидатор читал `NUMBERS` через `ast` (любая раскладка), а сборщик — построчной регэксплой
+# «четыре пробела, ключ, запятая» до строки `)`: кортеж в одну строку проходил валидатор и падал на сборке
+# с «NUMBERS пуст». Спека ENV-34 §A раскладку не нормирует, поэтому правило одно — `ast`: кортеж или список
+# строковых литералов в любой раскладке, а причины отказов (`numbers_problem`) общие для обеих сторон.
+Numbers = namedtuple("Numbers", ["line", "keys"])   # строка объявления; `[(строка, ключ)]` в порядке записи
+NUMBERS_FORM = "NUMBERS — кортеж или список строк-ключей реестра чисел (в одну или несколько строк)"
+NUMBERS_EMPTY = "NUMBERS пуст: эталон шага публикует в реестр чисел хотя бы один ключ"
+NUMBERS_MISSING = "эталон шага не объявляет NUMBERS — кортеж строк-ключей, которые он публикует в реестр чисел"
+
+
+class NumbersError(ValueError):
+    """Объявление `NUMBERS` — не кортеж (список) строковых литералов: `reason` и `line` — для отчёта и BuildError."""
+
+    def __init__(self, reason, line=None):
+        super().__init__(reason)
+        self.reason, self.line = reason, line
+
+
+def numbers_keys(tree):
+    """Ключи `NUMBERS` эталона или проверки — единственный разбор для валидатора и сборщика (ENV-34c-fix).
+
+    `tree` — модуль после `ast.parse`. Читает присваивания `NUMBERS = (...)` и `NUMBERS: T = (...)` на верхнем
+    уровне любой корректной раскладки — то, что валидатор пропускает, сборщик (`build.declared_numbers`) читает
+    так же. Возвращает `Numbers(строка объявления, [(строка, ключ)])` — повторы внутри файла сохранены, их
+    проверяет `numbers_problem`; `None`, если `NUMBERS` в файле не объявлен. Не кортеж строковых литералов —
+    `NumbersError` с причиной и строкой.
+    """
+    line, keys, declared = None, [], False
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            targets = node.targets
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets = [node.target]
+        else:
+            continue
+        if not any(isinstance(t, ast.Name) and t.id == "NUMBERS" for t in targets):
+            continue
+        if not declared:
+            line, declared = node.lineno, True
+        value = node.value
+        if not isinstance(value, (ast.Tuple, ast.List)) or not all(
+                isinstance(e, ast.Constant) and isinstance(e.value, str) for e in value.elts):
+            raise NumbersError(NUMBERS_FORM, node.lineno)
+        keys.extend((e.lineno, e.value) for e in value.elts)
+    return Numbers(line, keys) if declared else None
+
+
+def numbers_problem(decl):
+    """Первая причина, почему объявленные ключи `NUMBERS` (`Numbers`) не годятся: `(строка, причина)` или `None`.
+
+    Правило одно для валидатора и сборщика: имя `[a-z][a-z0-9_]*` (`schema.NAME_RX`), без повторов внутри файла,
+    не пусто. Повторы между файлами каркаса проверяет только валидатор — реестр чисел один на каркас.
+    """
+    for line_no, key in decl.keys:
+        if not re.fullmatch(S.NAME_RX, key):
+            return line_no, f"ключ реестра чисел {key!r} — имя [a-z][a-z0-9_]*"
+    seen = set()
+    for line_no, key in decl.keys:
+        if key in seen:
+            return line_no, f"ключ реестра чисел {key!r} объявлен дважды"
+        seen.add(key)
+    if not decl.keys:
+        return decl.line, NUMBERS_EMPTY
+    return None
 
 
 class _Skeleton:
@@ -434,35 +502,33 @@ class _Skeleton:
                 self.rep.error(path, f"{where}: в рубрике нет аспекта «{label}»")
 
     def _python(self, path, where, sub):
-        """Эталон или проверка разбирается `ast`; `NUMBERS` идёт в реестр чисел. Возвращает имена идентификаторов."""
+        """Эталон или проверка разбирается `ast`; `NUMBERS` читается общим со сборщиком разбором (`numbers_keys`)
+        и идёт в реестр чисел; в эталоне шага (`sub == "solution"`) объявление обязательно. Возвращает имена идентификаторов."""
         try:
             source = path.read_text(encoding="utf-8")
             tree = ast.parse(source)
         except (SyntaxError, UnicodeDecodeError, OSError, ValueError) as exc:
             self.rep.error(path, f"{where}: файл не разбирается — {exc}")
             return set()
-        for node in tree.body:
-            if isinstance(node, ast.Assign):
-                targets = node.targets
-            elif isinstance(node, ast.AnnAssign) and node.value is not None:
-                targets = [node.target]
+        try:
+            decl = numbers_keys(tree)
+        except NumbersError as exc:
+            self.rep.error(path, f"{where}: {exc.reason}", exc.line)
+        else:
+            if decl is None:
+                if sub == "solution":
+                    self.rep.error(path, f"{where}: {NUMBERS_MISSING}")
             else:
-                continue
-            if not any(isinstance(t, ast.Name) and t.id == "NUMBERS" for t in targets):
-                continue
-            value = node.value
-            if not isinstance(value, (ast.Tuple, ast.List)) or not all(
-                    isinstance(e, ast.Constant) and isinstance(e.value, str) for e in value.elts):
-                self.rep.error(path, f"{where}: NUMBERS — кортеж строк-ключей реестра чисел")
-                continue
-            for e in value.elts:
-                key = e.value
-                if not re.fullmatch(S.NAME_RX, key):
-                    self.rep.error(path, f"{where}: ключ реестра чисел {key!r} — имя [a-z][a-z0-9_]*")
-                elif key in self.numbers:
-                    self.rep.error(path, f"{where}: ключ реестра чисел {key!r} объявлен дважды")
+                problem = numbers_problem(decl)
+                if problem is not None:
+                    self.rep.error(path, f"{where}: {problem[1]}", problem[0])
+                    self.numbers.update(key for _line_no, key in decl.keys)
                 else:
-                    self.numbers.add(key)
+                    for line_no, key in decl.keys:
+                        if key in self.numbers:
+                            self.rep.error(path, f"{where}: ключ реестра чисел {key!r} объявлен дважды", line_no)
+                        else:
+                            self.numbers.add(key)
         if sub == "solution" and re.search(r"raise\s+NotImplementedError", source):
             self.rep.warn(path, f"{where}: эталон — контракт без реализации; на сборке это ошибка, а не молчаливый пропуск")
         return set(S.IDENT_RX.findall(source))

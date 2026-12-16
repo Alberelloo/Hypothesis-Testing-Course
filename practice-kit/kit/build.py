@@ -34,7 +34,7 @@ from pathlib import Path
 from . import dgp as DGP
 from . import enrich
 from . import schema as S
-from .validate import validate
+from .validate import NUMBERS_MISSING, NumbersError, numbers_keys, numbers_problem, validate
 
 KIT = S.ROOT / "practice-kit"
 OUT_ROOT = KIT / "out"
@@ -54,7 +54,6 @@ DOMAIN_KEYS = frozenset(("schema", "id", "version", "title", "entities", "dgp", 
                          "tables", "plausible"))
 TOL = 1e-12
 ID_RX = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-NUMBERS_ITEM_RX = re.compile(r'^\s{4}"([a-z_]+)",', re.M)
 BuildError = S.build_error()
 
 # Преамбула ноутбука: импорты, инструменты каркаса (файл kit/tools.py целиком) и реестр чисел.
@@ -151,17 +150,28 @@ def load_inputs(case_path):
 
 
 def declared_numbers(skel_dir):
-    """Ключи NUMBERS всех шагов каркаса: {id шага: [ключи]} — из solution/<шаг>.py."""
+    """Ключи NUMBERS всех шагов каркаса: {id шага: [ключи]} — из solution/<шаг>.py.
+
+    Разбор — тот же, что в валидаторе (`validate.numbers_keys` + `numbers_problem`, ENV-34c-fix): кортеж или список
+    строковых литералов в любой раскладке, причины отказов те же. До ENV-34c-fix объявление читалось построчной
+    регэксплой «четыре пробела, ключ, запятая», и кортеж в одну строку, который валидатор пропускал,
+    падал здесь с «NUMBERS пуст или ключи повторяются».
+    """
     out = {}
     for path in sorted((skel_dir / "solution").glob("*.py")):
         src = path.read_text(encoding="utf-8")
-        if "NUMBERS = (" not in src:
-            raise BuildError(f"{path}: эталон шага не объявляет NUMBERS")
-        block = src.split("NUMBERS = (", 1)[1].split("\n)", 1)[0]
-        keys = NUMBERS_ITEM_RX.findall(block)
-        if not keys or len(set(keys)) != len(keys):
-            raise BuildError(f"{path}: NUMBERS пуст или ключи повторяются")
-        out[path.stem] = keys
+        try:
+            decl = numbers_keys(ast.parse(src))
+        except SyntaxError as exc:
+            raise BuildError(f"{path}: файл не разбирается — {exc}")
+        except NumbersError as exc:
+            raise BuildError(f"{path}: {exc.reason} (строка {exc.line})")
+        if decl is None:
+            raise BuildError(f"{path}: {NUMBERS_MISSING}")
+        problem = numbers_problem(decl)
+        if problem is not None:
+            raise BuildError(f"{path}: {problem[1]} (строка {problem[0]})")
+        out[path.stem] = [key for _line, key in decl.keys]
     return out
 
 

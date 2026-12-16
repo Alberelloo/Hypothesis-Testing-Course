@@ -4,8 +4,11 @@
   ENV-127 — схема каркаса: закрытые множества, обязательные поля, уникальные id, файлы на месте, порядок фаз и минуты;
   ENV-128 — в каркасе нет контекста старых практик и чисел вне allowed_constants; плейсхолдеры разрешаются из реестра;
   ENV-129 — контракт крупного шага; в checkpoint нет заготовки «реализуй функцию»;
-  ENV-140 — под practice-kit/ в git нет .ipynb.
+  ENV-140 — под practice-kit/ в git нет .ipynb;
+  ENV-34c-fix — `NUMBERS` эталонов читается одним `ast`-разбором в валидаторе и сборщике: любая корректная
+  раскладка (кортеж в одну строку включительно) проходит обе стороны, негодное объявление красит обе с одной причиной.
 """
+import ast
 import json
 import re
 import shutil
@@ -18,11 +21,14 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))            # pytest не кладёт корень репозитория в sys.path
 
+from practice_kit import build as B      # noqa: E402
 from practice_kit import schema as S      # noqa: E402
 from practice_kit import validate as V    # noqa: E402
 
 KIT = ROOT / "practice-kit"
 PILOT = KIT / "skeletons" / "p2-checkout"
+P7 = KIT / "skeletons" / "p7-final"
+BuildError = B.BuildError
 
 
 def _reasons(report):
@@ -371,3 +377,156 @@ def test_env140_negative_notebook_in_skeleton(tmp_path):
         (root / "text" / "out.ipynb").write_text("{}", encoding="utf-8")
     report = V.validate(_broken(tmp_path, mutate))
     assert any("ENV-140" in r for r in _reasons(report)), _reasons(report)
+
+
+# ---------------------------------------------------------------- ENV-34c-fix: единый разбор NUMBERS
+# До правки валидатор читал NUMBERS через ast (любая раскладка), сборщик — построчной регэксплой; кортеж в одну
+# строку проходил валидатор и падал на сборке. Теперь обе стороны читают объявление функцией `V.numbers_keys`
+# и отвергают его по правилу `V.numbers_problem`. Оракул «ключи NUMBERS = ключи publish() в коде эталона»
+# независим от разбора.
+
+NUMBERS_FORMS = [
+    ("multi_line", 'NUMBERS = (\n    "rows_raw",\n    "dup_rows",\n)\n', [(2, "rows_raw"), (3, "dup_rows")]),
+    ("multi_line_no_trailing_comma", 'NUMBERS = (\n    "rows_raw",\n    "dup_rows"\n)\n', [(2, "rows_raw"), (3, "dup_rows")]),
+    ("one_line", 'NUMBERS = ("rows_raw", "dup_rows")\n', [(1, "rows_raw"), (1, "dup_rows")]),
+    ("one_line_trailing_comma", 'NUMBERS = ("rows_raw", "dup_rows",)\n', [(1, "rows_raw"), (1, "dup_rows")]),
+    ("one_line_list", 'NUMBERS = ["rows_raw", "dup_rows"]\n', [(1, "rows_raw"), (1, "dup_rows")]),
+    ("one_line_annotated", 'NUMBERS: tuple = ("rows_raw", "dup_rows")\n', [(1, "rows_raw"), (1, "dup_rows")]),
+    ("close_paren_on_last_item", 'NUMBERS = (\n    "rows_raw",\n    "dup_rows")\n', [(2, "rows_raw"), (3, "dup_rows")]),
+    ("wrapped_pair", 'NUMBERS = ("rows_raw",\n             "dup_rows")\n', [(1, "rows_raw"), (2, "dup_rows")]),
+]
+
+
+@pytest.mark.parametrize("source,expected", [f[1:] for f in NUMBERS_FORMS], ids=[f[0] for f in NUMBERS_FORMS])
+def test_env34c_fix_numbers_forms_parse_the_same(source, expected):
+    """ENV-34c-fix: кортеж или список строк в любой раскладке читается одинаково — с номерами строк ключей; проблем нет."""
+    decl = V.numbers_keys(ast.parse(source))
+    assert decl.line == 1 and decl.keys == expected
+    assert V.numbers_problem(decl) is None
+    assert V.numbers_keys(ast.parse("x = 1\n")) is None                   # объявления нет — None, а не []
+
+
+def _publish_mismatch(root):
+    """Эталоны копии каркаса, у которых ключи NUMBERS разошлись с ключами, которые код публикует `publish("…")`:
+    `[(файл, публикуется, но не объявлено, объявлено, но не публикуется)]`."""
+    out = []
+    for path in sorted(root.glob("solution/*.py")):
+        source = path.read_text(encoding="utf-8")
+        declared = [key for _line, key in V.numbers_keys(ast.parse(source)).keys]
+        published = re.findall(r'publish\("([a-z_]+)"', source)
+        assert len(set(published)) == len(published), (path, "ключ публикуется дважды")
+        if sorted(declared) != sorted(published):
+            out.append((path.name, sorted(set(published) - set(declared)), sorted(set(declared) - set(published))))
+    return out
+
+
+@pytest.mark.parametrize("skel", [PILOT, P7], ids=["p2-checkout", "p7-final"])
+def test_env34c_fix_numbers_equal_published_keys(skel):
+    """ENV-34c-fix: ключи NUMBERS каждого эталона — ровно те, что код публикует (оракул независим от разбора);
+    L1 каркаса П7 — пятнадцать ключей дословно по файлу."""
+    assert _publish_mismatch(skel) == []
+    l1 = V.numbers_keys(ast.parse((P7 / "solution" / "L1.py").read_text(encoding="utf-8")))
+    assert [key for _line, key in l1.keys] == [
+        "rows_raw", "dup_rows", "rows_after_dups", "users_excluded", "rows_clean", "both_rows", "mismatch_rows",
+        "n_orders", "n_users", "n_a", "n_b", "share_b_hat", "srm_pvalue", "srm_segments", "srm_min_pvalue"]
+
+
+def _numbers_node(tree):
+    return next(n for n in tree.body if isinstance(n, ast.Assign)
+                and any(isinstance(t, ast.Name) and t.id == "NUMBERS" for t in n.targets))
+
+
+def _replace_numbers(path, text):
+    """Заменить оператор `NUMBERS = (...)` файла на одну строку `text` (пусто — убрать оператор)."""
+    lines = path.read_text(encoding="utf-8").split("\n")
+    node = _numbers_node(ast.parse("\n".join(lines)))
+    lines[node.lineno - 1:node.end_lineno] = [text] if text else []
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def _one_line_numbers(root):
+    """В копии каркаса `NUMBERS` каждого эталона переписан кортежем в одну строку — ключи и остальной файл те же."""
+    for path in sorted(root.glob("solution/*.py")):
+        keys = [key for _line, key in V.numbers_keys(ast.parse(path.read_text(encoding="utf-8"))).keys]
+        _replace_numbers(path, "NUMBERS = (" + ", ".join(f'"{k}"' for k in keys) + ")")
+
+
+@pytest.mark.parametrize("skel", [PILOT, P7], ids=["p2-checkout", "p7-final"])
+def test_env34c_fix_one_line_form_passes_validator_and_builder(skel, tmp_path):
+    """ENV-34c-fix: кортеж в одну строку валидатор пропускает, и сборщик читает из него те же ключи, что из
+    многострочного; `--strict`-эквивалент — ошибок и предупреждений нет."""
+    one_line = tmp_path / skel.name
+    shutil.copytree(skel, one_line)
+    _one_line_numbers(one_line)
+    assert all(len([l for l in p.read_text(encoding="utf-8").split("\n") if l.startswith("NUMBERS = (")]) == 1
+               for p in one_line.glob("solution/*.py"))
+    registry = {"n": {key for keys in B.declared_numbers(skel).values() for key in keys}}
+    report = V.validate(one_line, registry=registry)
+    assert report.errors == [] and report.warnings == [], _reasons(report) + [i.reason for i in report.warnings]
+    assert B.declared_numbers(one_line) == B.declared_numbers(skel)
+    assert B.declared_numbers(one_line)                                 # контроль: словарь не пуст
+
+
+NUMBERS_NEGATIVE = [
+    ("removed", "", V.NUMBERS_MISSING),
+    ("empty_tuple", "NUMBERS = ()", V.NUMBERS_EMPTY),
+    ("empty_list", "NUMBERS = []", V.NUMBERS_EMPTY),
+    ("duplicate", 'NUMBERS = ("n_plan", "n_plan")', "объявлен дважды"),
+    ("bad_name", 'NUMBERS = ("N_plan",)', "имя [a-z][a-z0-9_]*"),
+    ("not_strings", "NUMBERS = (1, 2)", V.NUMBERS_FORM),
+    ("not_literal", "NUMBERS = KEYS", V.NUMBERS_FORM),
+    ("starred", 'NUMBERS = (*OTHER, "n_plan")', V.NUMBERS_FORM),
+]
+
+
+@pytest.mark.parametrize("text,expected", [c[1:] for c in NUMBERS_NEGATIVE], ids=[c[0] for c in NUMBERS_NEGATIVE])
+def test_env34c_fix_negative_numbers_validator_and_builder_agree(text, expected, tmp_path, monkeypatch):
+    """ENV-34c-fix: негодное объявление NUMBERS в эталоне шага красит валидатор и сборщик с одной причиной —
+    в том числе убранное объявление и пустой кортеж (детектор «убрать числа → красный»). Сборка падает на
+    чтении объявления, до генерации данных."""
+    root = _broken(tmp_path, lambda r, t: _replace_numbers(r / "solution" / "K1.py", text))
+    assert any(expected in r for r in _reasons(V.validate(root))), _reasons(V.validate(root))
+    with pytest.raises(BuildError, match=re.escape(expected)):
+        B.declared_numbers(root)
+    load = B.load_inputs
+    monkeypatch.setattr(B, "load_inputs", lambda case_path: {**load(case_path), "skel_dir": root})
+    with pytest.raises(BuildError, match=re.escape(expected)):
+        B.build("p2-checkout-ecom", out=tmp_path / "out", reviewer="tests/test_ENV34a.py")
+
+
+def test_env34c_fix_detector_removed_key_is_red(tmp_path):
+    """ENV-34c-fix, детектор: из NUMBERS убран один ключ, а код его публикует — оракул «NUMBERS = publish» красный
+    ровно по этому ключу; контроль без мутации — пусто."""
+    def mutate(root, text):
+        path = root / "solution" / "K1.py"
+        keys = [key for _line, key in V.numbers_keys(ast.parse(path.read_text(encoding="utf-8"))).keys]
+        assert len(keys) >= 2
+        _replace_numbers(path, "NUMBERS = (" + ", ".join(f'"{k}"' for k in keys[1:]) + ")")
+    assert _publish_mismatch(_broken(tmp_path / "control", lambda r, t: t)) == []
+    missing = _publish_mismatch(_broken(tmp_path / "broken", mutate))
+    assert len(missing) == 1 and len(missing[0][1]) == 1 and missing[0][2] == [], missing
+
+
+@pytest.mark.slow
+def test_env34c_fix_one_line_form_builds_same_numbers(tmp_path, monkeypatch):
+    """ENV-34c-fix (slow): сборка пилота с однострочным NUMBERS проходит и даёт тот же numbers.json (sha256
+    в манифесте) и те же таблицы, что сборка исходного каркаса, — раскладка объявления на числа не влияет."""
+    one_line = KIT / "out" / f"env34c-fix-{tmp_path.name}" / PILOT.name     # под practice-kit/: манифест пишет
+    shutil.copytree(PILOT, one_line)                                        # пути исходников относительно корня
+    try:
+        _one_line_numbers(one_line)
+        load, load_blocks = B.load_inputs, B.enrich.load_blocks
+        # Сторож «блоки устарели» (enrich._sources) сверяет пути источников относительно корня репозитория;
+        # копия лежит в out/, поэтому provenance стадии text считаем по исходному каркасу (его skeleton.toml
+        # идентичен копии), а n_keys — по копии: тест изолирует раскладку NUMBERS.
+        monkeypatch.setattr(B, "load_inputs", lambda case_path: {**load(case_path), "skel_dir": one_line})
+        monkeypatch.setattr(B.enrich, "load_blocks",
+                            lambda inp, n_keys, allowed: load_blocks({**inp, "skel_dir": PILOT}, n_keys, allowed))
+        a = B.build("p2-checkout-ecom", out=tmp_path / "a", reviewer="tests/test_ENV34a.py")["manifest"]
+        monkeypatch.setattr(B, "load_inputs", load)
+        monkeypatch.setattr(B.enrich, "load_blocks", load_blocks)
+        b = B.build("p2-checkout-ecom", out=tmp_path / "b", reviewer="tests/test_ENV34a.py")["manifest"]
+    finally:
+        shutil.rmtree(one_line.parent)
+    assert a["numbers_sha256"] == b["numbers_sha256"] and a["truth_sha256"] == b["truth_sha256"]
+    assert [t["sha256"] for t in a["tables"]] == [t["sha256"] for t in b["tables"]]
