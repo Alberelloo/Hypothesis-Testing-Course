@@ -277,8 +277,7 @@ def test_env164_composition_matches_source(exported):
         got = by_path[f"practices/{lid}"]
         assert {f"practices/{lid}/practice.ipynb", f"practices/{lid}/README.md"} <= set(got)
         assert any(p.startswith(f"practices/{lid}/data/") for p in got) and not any("truth" in p for p in got)
-        noted = json.loads((src / f"figures/p{n}/manifest.json").read_text("utf-8"))["notebook_sha256"]
-        assert any("/figures/" in p for p in got) == (noted == got[f"practices/{lid}/practice.ipynb"])
+        assert not any("/figures/" in p for p in got)                           # практики — без фигур (ENV-55, ADR 0045)
     bank = [i for i in doc["items"] if i["kind"] == "bank"]
     assert len(bank) == 9 and bank[0]["id"] == "index" and bank[0]["path"] == "bank/index.md"
     assert {f["path"] for i in bank for f in i["files"]} == {f"bank/{p.rsplit('/', 1)[-1]}" for p in tracked

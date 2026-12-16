@@ -70,9 +70,18 @@ python site/publish_reader.py --export <dir> --remote <url>   # публикац
 - `export.json` — `source{repo, commit, kit_sha256}`, `docs[{path, sha256}]`, `items[{kind, id, version, path, files[{path, sha256}], practice{…}}]`;
 - `lectures/README.md` — снимок README курса (порядок прохождения; нужен стенду); `lectures/<NN>/` — снимок занятия
   (`lecture.ipynb`, `README.md`, `assets/`, `data/`, `playbook/`, `figures/<slug>/`) без `*.py`, `truth*`, `data/manifest.json`;
-- `practices/<ПN>/` — `practice.ipynb` и `data/*` сборки кита **без истины** (`truth.*`), `README.md` занятия, `figures/<slug>/`
-  (когда sha256 ноутбука в манифесте фигур совпал; иначе фигуры пропускаются с предупреждением в stderr);
+- `practices/<ПN>/` — `practice.ipynb` и `data/*` сборки кита **без истины** (`truth.*`), `README.md` занятия —
+  **без фигур** (решение B, [ADR 0045](../docs/decisions/0045-practice-figures-in-export.md), ENV-55);
 - `bank/*.md` — разминки курса.
+
+**Фигуры в экспорте.** У лекций `figures/<slug>/` входит в item, и манифест фигур обязан соответствовать ноутбуку
+(иначе rc 1 — как и раньше). У практик фигур нет осознанно: сборки кита не порождают графических выводов
+(`kit/build.py::exec_cell` пишет только `stream` и `text/plain`), а `figures/p1…p7` — фигуры ноутбуков каталога
+курса (source-режим), экспорт их не читает. Результаты практик читаются по таблицам в выводах ноутбука; экспорт
+печатает одну строку `ИНФО фигуры практик: не экспортируются … (ENV-55, ADR 0045)`. Если в сборке появится графика —
+вывод `image/*` или импорт библиотеки графиков (`matplotlib`, `seaborn`, `plotly`, …) — экспорт остановится с rc 1
+и назовёт практику и ячейку (страж ENV-166): графика не пропадает молча. Триггер вернуть фигуры — после замены
+практик в курсе (34c-ПN) и графиков в решениях шагов с новым ревью — в ADR 0045.
 
 Не входят нигде: `practice-kit/**`, `site/**`, `env/**`, `tests/**`, `reports/**`, `docs/**`, `PLAN.md`, `ai-track/**`,
 `*.py`, `student/`, `numbers.*`, `report.md`, `manifest.json` сборки, закрытые варианты и другие сиды. Два экспорта одного

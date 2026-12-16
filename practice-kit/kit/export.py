@@ -14,10 +14,11 @@
 
 Состав репозитория читки: `README.md` (шаблон кита), `export.json`, `lectures/README.md` (снимок README курса),
 `lectures/<NN>/` (снимок занятия без `*.py`, `truth*`, `data/manifest.json`, кэшей + `figures/<slug>/**` внутри
-item), `practices/<ПN>/` (`practice.ipynb` и `data/*` сборки без истины, README занятия, `figures/<slug>/**`,
-когда notebook_sha256 манифеста фигур совпал с собранным ноутбуком; иначе фигуры пропускаются с предупреждением
-в stderr — у пересобранных практик манифесты фигур относятся к старым ноутбукам курса, а `figures/build.py` их не
-пересобирает; решение записано в reports/coder-ENV-34e-a.md), `bank/*.md`. Не входят: `practice-kit/**`, `site/**`,
+item), `practices/<ПN>/` (`practice.ipynb` и `data/*` сборки без истины, README занятия — **без фигур**: сборки
+кита не порождают графических выводов, результаты читаются по таблицам в выводах ноутбука; `figures/p*` экспорт
+не читает; если в сборке появится графика — вывод `image/*` или импорт библиотеки графиков — экспорт
+останавливается с rc 1, не теряя её молча (`_practice_media_guard`, ENV-55, ADR 0045); в stderr — одна строка
+`ИНФО`), `bank/*.md`. Не входят: `practice-kit/**`, `site/**`,
 `env/**`, `tests/**`, `reports/**`, `docs/**`, `PLAN.md`, `ai-track/**`, `figures/` корня, README курса в корне,
 `figures/<slug>/numbers.md` (протокол сверки, ENV-162 запрещает `numbers.*`) и `run-outputs.json` (не в git).
 
@@ -43,6 +44,7 @@ HEAD источника, `kit_sha256` — sha256 конкатенации `<пу
 Только стандартная библиотека.
 """
 import argparse
+import ast
 import hashlib
 import json
 import re
@@ -82,6 +84,11 @@ HEX64 = re.compile(r"^[0-9a-f]{64}$")
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 CACHE_DIRS = (".ipynb_checkpoints", "__pycache__")
 FIGURES_INTERNAL = ("numbers.md", "run-outputs.json")   # протокол сверки и временные выводы прогона — не для читки
+# Страж фигур практик (ENV-55, ENV-166): библиотеки графиков, импорт которых в коде сборки — ошибка экспорта.
+# Список закрытый: новая строка — только с задачей (как FORBIDDEN в kit/enrich.py).
+PLOT_LIBS = ("matplotlib", "mpl_toolkits", "seaborn", "plotly", "bokeh", "altair", "plotnine")
+PLOT_MAGIC_RX = re.compile(r"^\s*%matplotlib\b", re.M)
+IMPORT_RX = re.compile(r"^\s*(?:from\s+([\w.]+)\s+import\b|import\s+([\w.]+))", re.M)
 FORBIDDEN_KEYS = re.compile(r"^(seed_search|seed_stability|variants|closed|truth.*)$")
 ABS_PATH_RX = re.compile(r"[A-Za-z]:[\\/]|(?:^|/)(?:Users|home)/|^/")
 DATE_RX = re.compile(r"\d{4}-\d{2}-\d{2}|T\d{2}:\d{2}|(?<!\d)\d{2}:\d{2}(?!\d)")
@@ -108,6 +115,10 @@ def _is_int(x):
 
 def _warn(message):
     print(f"ПРЕДУПРЕЖДЕНИЕ {message}", file=sys.stderr)
+
+
+def _info(message):
+    print(f"ИНФО {message}", file=sys.stderr)
 
 
 # ---------------------------------------------------------------- git
@@ -469,11 +480,12 @@ def _title(readme_bytes):
     return re.sub(r"^#\s*(?:\d+\.|П\d+\.)\s*", "", first.strip())
 
 
-def _figures(slug, prefix, notebook_sha, files, strict):
+def _figures(slug, prefix, notebook_sha, files):
     """Отслеживаемые файлы `figures/<slug>/` → `<prefix>/figures/…`; возвращает список путей.
 
-    Манифест фигур обязан соответствовать экспортируемому ноутбуку (`notebook_sha256`): для лекций расхождение —
-    ошибка экспорта (стенд на нём всё равно остановится), для практик — предупреждение, фигуры пропускаются.
+    Только для лекций: манифест фигур обязан соответствовать экспортируемому ноутбуку (`notebook_sha256`),
+    расхождение — ошибка экспорта (стенд на нём всё равно остановится). Практики фигур не несут —
+    см. `_practice_media_guard`.
     """
     base = f"figures/{slug}"
     tracked = _tracked([base])
@@ -487,11 +499,8 @@ def _figures(slug, prefix, notebook_sha, files, strict):
     except ValueError as exc:
         raise ExportError(f"{base}/manifest.json: JSON не разбирается: {exc}")
     if noted != notebook_sha:
-        reason = f"{base}/manifest.json: notebook_sha256 не совпадает с экспортируемым ноутбуком — фигуры устарели"
-        if strict:
-            raise ExportError(f"{reason}; пересоберите фигуры (python figures/build.py --lesson <номер>)")
-        _warn(f"{reason}; фигуры не экспортируются")
-        return []
+        raise ExportError(f"{base}/manifest.json: notebook_sha256 не совпадает с экспортируемым ноутбуком — фигуры "
+                          f"устарели; пересоберите фигуры (python figures/build.py --lesson <номер>)")
     out = []
     for rel in tracked:
         if rel.rsplit("/", 1)[-1] in FIGURES_INTERNAL:
@@ -500,6 +509,52 @@ def _figures(slug, prefix, notebook_sha, files, strict):
         files[dst] = (ROOT / rel).read_bytes()
         out.append(dst)
     return out
+
+
+def _plot_imports(source):
+    """Библиотеки графиков (`PLOT_LIBS`), импортированные в коде ячейки, и магия `%matplotlib` — список причин.
+
+    Разбор — AST (`import x`, `from x import y`, корень имени); если ячейка не разбирается — те же импорты по
+    строкам (`IMPORT_RX`).
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        roots = {m.group(1) or m.group(2) for m in IMPORT_RX.finditer(source)}
+    else:
+        roots = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                roots.update(alias.name.split(".")[0] for alias in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                roots.add(node.module.split(".")[0])
+    found = [f"импорт {name}" for name in sorted(roots & set(PLOT_LIBS))]
+    if PLOT_MAGIC_RX.search(source):
+        found.append("магия %matplotlib")
+    return found
+
+
+def _practice_media_guard(nb, where):
+    """Страж ENV-166: в собранной практике нет ни выводов `image/*`, ни импортов библиотек графиков.
+
+    Механизм фигур практик не реализован (ENV-55, ADR 0045): графика в сборке в репозитории читки пропала бы
+    молча. Любая находка — `ExportError` с путём ноутбука и id ячейки; `nb` — разобранный JSON ноутбука.
+    """
+    found = []
+    for cell in nb.get("cells", []):
+        if cell.get("cell_type") != "code":
+            continue
+        at = f"{where}:{cell.get('id') or '?'}"
+        mimes = sorted({key for out in cell.get("outputs") or [] for key in (out.get("data") or {})
+                        if key.startswith("image/")})
+        if mimes:
+            found.append(f"{at}: вывод {', '.join(mimes)}")
+        source = cell.get("source") or ""
+        source = source if isinstance(source, str) else "".join(source)
+        found.extend(f"{at}: {reason}" for reason in _plot_imports(source))
+    if found:
+        raise ExportError("в сборке практики есть графика, а механизм фигур практик не реализован — экспорт не "
+                          "выполняется, чтобы не потерять графику молча (ENV-55, ADR 0045): " + "; ".join(found))
 
 
 def _readme(cfg, commit, lectures, practices, bank, titles):
@@ -521,15 +576,16 @@ def _readme(cfg, commit, lectures, practices, bank, titles):
         "export.json          манифест состава: репозиторий, коммит источника, sha256 каждого файла",
         "lectures/README.md   обзор курса и порядок прохождения",
         "lectures/<NN>/       лекция: lecture.ipynb, README.md, assets/, data/, playbook/, figures/",
-        "practices/<ПN>/      практика: practice.ipynb, README.md, data/, figures/",
+        "practices/<ПN>/      практика: practice.ipynb, README.md, data/ — без фигур: таблицы в выводах ноутбука",
         "bank/*.md            разминки (index.md первой)",
         "```",
         "",
         "## Как читать",
         "",
         "- Лекции — по порядку прохождения из `lectures/README.md` (модули M1–M7): ноутбук `lecture.ipynb`,",
-        "  паспорт занятия — в `README.md` рядом.",
-        "- Практики — ноутбук `practice.ipynb` с данными `data/`; паспорт (цели, время, пререквизиты) — в `README.md`.",
+        "  паспорт занятия — в `README.md` рядом; фигуры — в `figures/` той же папки.",
+        "- Практики — ноутбук `practice.ipynb` с данными `data/`: результаты — таблицы в выводах ноутбука,",
+        "  отдельных фигур у практик нет; паспорт (цели, время, пререквизиты) — в `README.md`.",
         "- Разминки — `bank/index.md` и файлы рядом.",
         "- Целостность копии: `export.json` хранит sha256 каждого файла и коммит источника (`source.commit`).",
         "",
@@ -578,7 +634,7 @@ def export(out, config_path=CONFIG, warn=_warn):
         if lid not in lessons:
             raise ExportError(f"practice-kit/export.toml: занятие {lid!r} не найдено в {course_rel}/ "
                               f"(нужна практика с practice.ipynb)")
-    slugs = [f"l{lid}" for lid in lessons if lid[0].isdigit()] + [f"p{lid[1:]}" for lid, _c, _v in rows]
+    slugs = [f"l{lid}" for lid in lessons if lid[0].isdigit()]          # фигуры — только лекций (ENV-55)
     read_paths = [course_rel, "env/practice.py", "practice_kit/__init__.py", "practice-kit/kit", "practice-kit/domains",
                   "practice-kit/skeletons", "practice-kit/cases", "practice-kit/reviews", _rel(config_path),
                   *(f"figures/{s}" for s in slugs)]
@@ -608,11 +664,13 @@ def export(out, config_path=CONFIG, warn=_warn):
                 item_files.append(put(f"{prefix}/{rel[len(base) + 1:]}", (ROOT / rel).read_bytes()))
         if f"{prefix}/lecture.ipynb" not in files:
             raise ExportError(f"{base}: lecture.ipynb не отслеживается git")
-        item_files += _figures(f"l{lid}", prefix, _sha(files[f"{prefix}/lecture.ipynb"]), files, strict=True)
+        item_files += _figures(f"l{lid}", prefix, _sha(files[f"{prefix}/lecture.ipynb"]), files)
         lecture_ids.append(lid)
         items.append({"kind": "lecture", "id": lid, "version": 1, "path": prefix, "files": item_files})
 
-    # --- практики: детерминированная сборка во временный каталог; истина и внутренности комплекта не выходят
+    # --- практики: детерминированная сборка во временный каталог; истина и внутренности комплекта не выходят.
+    # Фигур у практик нет (ENV-55, ADR 0045): `figures/p*` относится к ноутбукам каталога курса, а сборки кита
+    # графических выводов не порождают; страж ниже останавливает экспорт, если это изменится.
     from . import build as B                     # импорт здесь: verify не зависит от сборщика и env/practice.py
 
     for lid, case, version in rows:
@@ -625,11 +683,13 @@ def export(out, config_path=CONFIG, warn=_warn):
             except Exception as exc:
                 raise ExportError(f"{case}@{version}: сборка не удалась: {exc}") from exc
             manifest = summary["manifest"]
+            prefix = f"practices/{lid}"
+            nb_bytes = (summary["out"] / "practice.ipynb").read_bytes()
+            _practice_media_guard(json.loads(nb_bytes), f"{prefix}/practice.ipynb")
             if manifest["notebook_sha256"] != review["notebook_sha256"]:
                 raise ExportError(f"practice-kit/reviews/{case}@{version}.json: notebook_sha256 не совпал с ноутбуком "
                                   f"сборки ({manifest['notebook_sha256']}) — запись ревью устарела, комплект не экспортируется")
-            prefix = f"practices/{lid}"
-            item_files = [put(f"{prefix}/practice.ipynb", (summary["out"] / "practice.ipynb").read_bytes())]
+            item_files = [put(f"{prefix}/practice.ipynb", nb_bytes)]
             tables = [put(f"{prefix}/data/{t.name}", t.read_bytes())
                       for t in sorted((summary["out"] / "data").iterdir())
                       if t.is_file() and not t.name.startswith("truth")]
@@ -639,7 +699,6 @@ def export(out, config_path=CONFIG, warn=_warn):
             if readme_rel not in course_tracked:
                 raise ExportError(f"{readme_rel}: README занятия не отслеживается git")
             item_files += tables + [put(f"{prefix}/README.md", (ROOT / readme_rel).read_bytes())]
-            item_files += _figures(f"p{lid[1:]}", prefix, manifest["notebook_sha256"], files, strict=False)
             llm = manifest.get("llm")
             items.append({"kind": "practice", "id": lid, "version": version, "path": prefix, "files": item_files,
                           "practice": {
@@ -651,6 +710,7 @@ def export(out, config_path=CONFIG, warn=_warn):
                               "review": {"reviewer": review["reviewer"]}}})
             practice_ids.append(lid)
             built.append((lid, case, version, manifest["seed"]))
+    _info("фигуры практик: не экспортируются — в сборках кита нет графических выводов (ENV-55, ADR 0045)")
 
     # --- банк: все bank/*.md курса, index.md первым, далее по имени; один item на файл
     bank_rel = f"{course_rel}/bank"
