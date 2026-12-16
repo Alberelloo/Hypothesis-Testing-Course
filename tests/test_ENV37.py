@@ -1,12 +1,15 @@
 """ENV-37a — единая схема данных практик: схема, валидатор, конвертер старых файлов.
 
 Спека specs/ENV-37.md §A–F. Инварианты 37a:
-  ENV-152 структурный — валидатор закрыт: роль таблицы, колонка, запрещённые имена; исключение {П1, П3};
+  ENV-152 структурный — валидатор закрыт: роль таблицы, колонка, запрещённые имена; исключений нет
+                        (ENV-37d-fix: роль `panel` и паспорт точки добавлены 37d по §A, П1/П3 в маппинге);
   ENV-154 (часть)   — время: `date`/`ts` по формату §B, `start_date` — понедельник, `day`/`assign_date` нет;
   ENV-155 контентный — отсутствие значения §C: «нет покупки» = 0, `converted=1 ⇒ revenue_rub>0`,
                        `cancelled ≤ converted`, пусто только в `events.amount_rub` ⇔ `event ≠ purchase`;
   ENV-156 (часть)   — истина только в `truth*.csv`, её значений нет в данных наблюдения (1e-9);
-  ENV-158 (часть)   — конвертер не меняет чисел: `--diff` до/после пуст (1e-9), подмена числа — красный.
+  ENV-158 (часть)   — конвертер не меняет чисел: `--diff` до/после пуст (1e-9), подмена числа — красный;
+  ENV-152/37d-fix   — реальные `data/` П1 и П3: `--check` → 0 нарушений / 0 ошибок; детекторы: роль `panel`
+                        вне §A и подмена колонки паспорта — красные.
 
 Только stdlib и копии `data/` практик во временном каталоге: сами данные не правятся.
 """
@@ -68,6 +71,7 @@ GRAIN = {
     'assign_cluster.csv': 'assign_cluster',
     'obs.csv': 'obs',
     'obs_cluster.csv': 'obs_cluster',
+    'panel.csv': 'panel',
     'events.csv': 'events',
     'pre.csv': 'pre',
     'plan.csv': 'plan',
@@ -80,7 +84,7 @@ TRUTH = [['global', 'start_date', '2026-09-07', 'param', 'date'],
 
 
 def _valid_set(dir_path):
-    """Синтетический корректный набор: все девять ролей, §A–D соблюдены."""
+    """Синтетический корректный набор: все десять ролей (девять §A + `panel` 37d), §A–D соблюдены."""
     dir_path = Path(dir_path)
     dir_path.mkdir(parents=True, exist_ok=True)
     _write(dir_path, 'assign.csv', ['user_id', 'group', 'date', 'platform'],
@@ -92,6 +96,9 @@ def _valid_set(dir_path):
             ['2', 'B', '2026-09-08', '0', '0.0', '0']])
     _write(dir_path, 'obs_cluster.csv', ['order_id', 'store_id', 'delivery_min'],
            [['1', 'DS01', '52.2'], ['2', 'DS02', '41.0']])
+    # ENV-37d-fix: панель точка-день (П3 `sales.csv`): `date` по §B, метрики из словаря.
+    _write(dir_path, 'panel.csv', ['store_id', 'date', 'revenue_rub', 'customers'],
+           [['DS01', '2026-09-07', '11145.44', '1103'], ['DS02', '2026-09-08', '23170.99', '1292']])
     _write(dir_path, 'events.csv', ['user_id', 'ts', 'event', 'amount_rub'],
            [['1', '2026-09-07T10:00:00Z', 'purchase', '100.5'],
             ['2', '2026-09-08T10:05:00Z', 'exposure', '']])
@@ -99,8 +106,10 @@ def _valid_set(dir_path):
            [['1', '0.0', '10.0'], ['2', '5.0', '0.0']])
     _write(dir_path, 'plan.csv', ['parameter', 'value', 'unit', 'fixed_on'],
            [['eps_rub', '5000', '₽', '2026-09-01']])
-    _write(dir_path, 'legend.csv', ['store_id', 'in_pool', 'business_list'],
-           [['DS01', '1', '0']])
+    # ENV-37d-fix: паспорт точки = легенда + ковариаты до воздействия (П3 `stores.csv`).
+    _write(dir_path, 'legend.csv', ['store_id', 'store_type', 'assortment', 'competition_distance',
+                                    'promo2', 'in_pool', 'business_list'],
+           [['DS01', 'a', 'a', '3518', '1', '0', '0'], ['DS02', 'c', 'b', '1175', '0', '1', '0']])
     _write(dir_path, 'truth.csv', ['scope', 'key', 'value', 'kind', 'unit'], TRUTH)
     return dir_path
 
@@ -125,7 +134,7 @@ def _mutation(tmp_path, table, mutate, tag=None):
 # ---------------------------------------------------------------- ENV-152: схема закрыта
 
 def test_env152_validator_accepts_correct_set(tmp_path):
-    """Корректный набор по всем девяти ролям проходит валидатор без ошибок."""
+    """Корректный набор по всем десяти ролям (девять §A + `panel`) проходит валидатор без ошибок."""
     d = _valid_set(tmp_path / 'ok')
     assert schema.validate_practice_data(d, _manifest(d)) == []
 
@@ -142,9 +151,13 @@ def test_env152_forbidden_column_red(tmp_path):
 
 
 def test_env152_roles_and_names_closed():
-    """ENV-152/153: девять ролей §A, закрытый список запрещённых имён, исключение {П1, П3}."""
-    assert tuple(schema.ROLES) == ('assign', 'assign_cluster', 'obs', 'obs_cluster', 'events',
+    """ENV-152/153: десять ролей (девять §A + `panel` 37d), закрытый список запрещённых имён,
+    словарь знает панель и паспорт точки; исключений нет — все семь практик в маппинге конвертера."""
+    assert tuple(schema.ROLES) == ('assign', 'assign_cluster', 'obs', 'obs_cluster', 'panel', 'events',
                                    'pre', 'plan', 'legend', 'truth')
+    assert schema.ROLES['panel']['required'] == ('store_id', 'date')
+    assert schema.ROLES['panel']['allowed'] == ('revenue_rub', 'customers')
+    assert 'panel' in schema.OBSERVATION_ROLES and 'panel' not in schema.SNAPSHOT_ROLES
     for name in ('variant', 'day', 'assign_date', 'revenue', 'amount', 'store', 'booked',
                  'week', 'is_treatment', 'DATE'):
         assert schema.forbidden_reason(name), name
@@ -152,9 +165,15 @@ def test_env152_roles_and_names_closed():
                  'theta_A', 'params', 'seed'):
         assert schema.forbidden_reason(name), name
     assert schema.forbidden_reason('revenue_rub') is None
-    assert conv.EXCLUDED.keys() == {'П1', 'П3'}
-    for practice in ('П2', 'П4', 'П5', 'П6', 'П7'):
-        assert practice in conv.TABLES, practice
+    # ENV-37d-fix: паспорт точки — в словаре и в `allowed` роли `legend`; типы — по фактическим данным П3.
+    assert schema.ROLES['legend']['allowed'] == ('store_type', 'assortment', 'competition_distance', 'promo2')
+    assert schema.COLUMNS['store_type'][0] == schema.COLUMNS['assortment'][0] == 'str'
+    assert schema.COLUMNS['competition_distance'][0] == 'int64'
+    assert schema.COLUMNS['promo2'][0] == 'int8' and 'promo2' in schema.FLAG_COLUMNS
+    assert schema.COLUMNS['customers'][0] == 'int64'
+    assert conv.EXCLUDED == {}
+    assert set(conv.TABLES) == {'П1', 'П2', 'П3', 'П4', 'П5', 'П6', 'П7'}
+    assert set(conv.TRUTH_META) >= {'П1', 'П3'}
 
 
 def test_env152_unknown_role_and_column_red(tmp_path):
@@ -168,8 +187,72 @@ def test_env152_unknown_role_and_column_red(tmp_path):
 
     d = _valid_set(tmp_path / 'unknown_role')
     manifest = _manifest(d)
-    manifest['grain']['obs.csv'] = 'panel'              # роли panel в 37a ещё нет
+    manifest['grain']['obs.csv'] = 'timeseries'              # роль вне §A (`panel` с 37d — легальна)
     assert 'role.unknown' in _codes(schema.validate_practice_data(d, manifest))
+
+
+def test_env152_panel_and_passport_detectors_red(tmp_path):
+    """ENV-152/37d-fix, отрицательные контроли: (а) роль `panel` вне манифеста → `table.undeclared` /
+    `role.unknown`; (б) лишняя колонка паспорта → `column.extra` + `column.unknown`; (в) `promo2` не 0/1,
+    `date` панели не по §B, `customers` не целое — красные; (г) `panel` без `date` — `column.required`."""
+    # (а) роль panel не объявлена / неизвестна
+    d = _valid_set(tmp_path / 'undeclared')
+    manifest = _manifest(d)
+    del manifest['grain']['panel.csv']
+    assert 'table.undeclared' in _codes(schema.validate_practice_data(d, manifest))
+    manifest = _manifest(d)
+    manifest['grain']['panel.csv'] = 'lines'                 # `lines` в §A объявлен на будущее (37d), не реализован
+    assert 'role.unknown' in _codes(schema.validate_practice_data(d, manifest))
+
+    # (б) колонка паспорта вне словаря/роли
+    def extra_passport(header, rows):
+        return header + ['store_format'], [row + ['x'] for row in rows]
+    d, manifest = _mutation(tmp_path, 'legend', extra_passport, tag='legend_extra')
+    errs = schema.validate_practice_data(d, manifest)
+    assert {('column.extra', 'legend.csv', 'store_format'), ('column.unknown', 'legend.csv', 'store_format')} \
+        <= set((e['code'], e['file'], e['column']) for e in errs), errs
+
+    # (в) типы/значения панели и паспорта
+    def bad_promo(header, rows):
+        rows = [list(row) for row in rows]
+        rows[0][header.index('promo2')] = '2'
+        return header, rows
+    d, manifest = _mutation(tmp_path, 'legend', bad_promo, tag='legend_promo')
+    assert 'value.flag' in _codes(schema.validate_practice_data(d, manifest))
+
+    def bad_distance(header, rows):
+        rows = [list(row) for row in rows]
+        rows[0][header.index('competition_distance')] = '1.5 km'
+        return header, rows
+    d, manifest = _mutation(tmp_path, 'legend', bad_distance, tag='legend_dist')
+    assert 'value.int' in _codes(schema.validate_practice_data(d, manifest))
+
+    def bad_panel_date(header, rows):
+        rows = [list(row) for row in rows]
+        rows[0][header.index('date')] = '2013/01/08'
+        return header, rows
+    d, manifest = _mutation(tmp_path, 'panel', bad_panel_date, tag='panel_date')
+    assert 'time.date' in _codes(schema.validate_practice_data(d, manifest))
+
+    def bad_customers(header, rows):
+        rows = [list(row) for row in rows]
+        rows[0][header.index('customers')] = '1103.5'
+        return header, rows
+    d, manifest = _mutation(tmp_path, 'panel', bad_customers, tag='panel_customers')
+    assert 'value.int' in _codes(schema.validate_practice_data(d, manifest))
+
+    def ts_in_panel(header, rows):
+        return header + ['ts'], [row + ['2026-09-07T10:00:00Z'] for row in rows]
+    d, manifest = _mutation(tmp_path, 'panel', ts_in_panel, tag='panel_ts')
+    assert 'column.extra' in _codes(schema.validate_practice_data(d, manifest))   # ts только в events (§B)
+
+    # (г) panel без даты: время панели не снимок
+    def drop_date(header, rows):
+        keep = [i for i, c in enumerate(header) if c != 'date']
+        return [header[i] for i in keep], [[row[i] for i in keep] for row in rows]
+    d, manifest = _mutation(tmp_path, 'panel', drop_date, tag='panel_no_date')
+    errs = schema.validate_practice_data(d, manifest)
+    assert ('column.required', 'panel.csv', 'date') in set((e['code'], e['file'], e['column']) for e in errs), errs
 
 
 # ---------------------------------------------------------------- ENV-37b-fix: метрика без денег
@@ -510,10 +593,43 @@ def test_env37_diff_detector_red(tmp_path):
 
 
 def test_env37_converter_refuses_excluded_practices(tmp_path):
-    """Исключение {П1, П3} закрыто до 37d: конвертер не трогает их и говорит почему."""
-    for practice in ('П1', 'П3'):
-        res = conv.convert_dir(tmp_path, practice)
-        assert res['errors'] and 'исключение 37a' in res['errors'][0], res['errors']
+    """ENV-37d-fix: закрытый список исключений пуст — конвертер знает все практики с `data/` (П1…П7);
+    практика вне маппинга (П8) отказывает явной ошибкой, а не молчит и не пишет в каталог."""
+    assert conv.EXCLUDED == {}
+    for practice in ('П1', 'П2', 'П3', 'П4', 'П5', 'П6', 'П7'):
+        assert conv.table_spec(practice, 'truth.csv') or practice == 'П3', practice
+    assert conv.table_spec('П3', 'truth_pilot.csv') == {'role': 'truth', 'truth_long': True}
+    unknown = Path(tmp_path) / 'П8. Нет такой'
+    unknown.mkdir()
+    _write(unknown, 'events.csv', ['user_id', 'ts', 'event', 'amount_rub'],
+           [['1', '2026-09-07T10:00:00Z', 'purchase', '1.0']])
+    res = conv.convert_dir(unknown, 'П8')
+    assert res['errors'] == ['П8: нет маппинга миграции'], res['errors']
+    assert res['tables'] == {} and (unknown / 'events.csv').is_file()
+
+
+def test_env37_check_p1_and_p3_real_data_clean(tmp_path):
+    """ENV-37d-fix/§F: `--check` на реальных `data/` П1 и П3 — rc 0, 0 нарушений, 0 ошибок миграции,
+    роли из маппинга (`events`/`truth`, `panel`/`legend`/`truth`), каталог не меняется ни байтом.
+    Данные П3 порождаются генератором (перегенерация с другим сидом структуру не меняет), поэтому
+    тест держит структуру и валидатор, а не sha256 конкретного сида."""
+    expected = {
+        'П1': {'events.csv': 'events', 'truth.csv': 'truth'},
+        'П3': {'sales.csv': 'panel', 'stores.csv': 'legend', 'truth_pilot.csv': 'truth'},
+    }
+    for practice, roles in expected.items():
+        d = _copy_data(tmp_path, practice, 'check')
+        before = _tree(d)
+        proc = subprocess.run([sys.executable, str(ENV / 'schema_convert.py'), '--check', str(d)],
+                              capture_output=True, text=True, encoding='utf-8', cwd=str(ROOT))
+        assert proc.returncode == 0, f'{practice}: {proc.stdout}{proc.stderr}'
+        assert f'practice {practice}' in proc.stdout, proc.stdout
+        for name, role in roles.items():
+            assert f'{name} → {role}' in proc.stdout, (practice, name, proc.stdout)
+        assert 'нарушений 0, ошибок миграции 0' in proc.stdout, proc.stdout
+        assert _tree(d) == before
+        # валидатор по манифесту практики — тот же результат, что и через конвертер
+        assert schema.validate_practice_data(d, schema.load_manifest(d)) == [], practice
 
 
 # ---------------------------------------------------------------- форма модуля

@@ -11,6 +11,14 @@
 Валидатор не бросает исключений на нарушения данных: он возвращает список словарей
 `{'code','file','column','row','message'}` — путь к файлу, колонка и номер строки CSV (1 — шапка).
 
+Панель магазин-день и паспорт магазина (ENV-37d-fix). Спека §A объявляет: «`lines`/`panel` добавляет
+37d». Роль `panel` — панель точка-день (`store_id,date` + метрики из словаря: `revenue_rub`,
+`customers`); снимком не является, `date` обязателен и проверяется по §B. Паспорт магазина (`legend`
+П3) несёт ковариаты точки до воздействия — `store_type`, `assortment` (формат/ассортимент, строка),
+`competition_distance` (метры до конкурента, целое), `promo2` (участие в постоянной акции, 0/1) —
+они внесены в словарь и в `allowed` роли `legend`. Ключ `(store_id, date)` панели уникален — это
+требование данных, а не формата, и проверяется тестами практики, не валидатором.
+
 Метрика без денег (ENV-37b-fix). У роли `obs` обязательна `revenue_rub`, но у П6 `users.csv` денег
 нет по построению: это конверсия без выручки (аудит `reports/audit-practices-data.md`). Выдумывать
 суммы запрещено, поэтому таблица объявляет свою метрику в манифесте — `"metric": {"users.csv":
@@ -53,6 +61,12 @@ ROLES = {
         'allowed': ('delivery_min',),
         'what': 'заказ в кластере',
     },
+    # ENV-37d-fix: панель точка-день (П3 `sales.csv`): дата по §B обязательна, метрики — из словаря.
+    'panel': {
+        'required': ('store_id', 'date'),
+        'allowed': ('revenue_rub', 'customers'),
+        'what': 'панель точка-день',
+    },
     'events': {
         'required': ('user_id', 'ts', 'event', 'amount_rub'),
         'allowed': (),
@@ -70,7 +84,8 @@ ROLES = {
     },
     'legend': {
         'required': ('store_id', 'in_pool', 'business_list'),
-        'allowed': (),
+        # ENV-37d-fix: паспорт магазина — ковариаты точки до воздействия (П3 `stores.csv`).
+        'allowed': ('store_type', 'assortment', 'competition_distance', 'promo2'),
         'what': 'снимок пула точек',
     },
     'truth': {
@@ -90,7 +105,7 @@ OBS_CLUSTER_METRICS = ('delivery_min',)
 METRICS_BY_ROLE = {'obs': OBS_METRICS, 'obs_cluster': OBS_CLUSTER_METRICS}
 
 # Роли наблюдения (§D): в них не бывает колонок истины и значений, равных ключу.
-OBSERVATION_ROLES = ('assign', 'obs', 'obs_cluster', 'events', 'pre', 'plan', 'legend')
+OBSERVATION_ROLES = ('assign', 'obs', 'obs_cluster', 'panel', 'events', 'pre', 'plan', 'legend')
 
 # ---------------------------------------------------------------- словарь колонок
 
@@ -117,6 +132,12 @@ COLUMNS = {
     'platform': ('str', '—', 'признак до воздействия'),
     'app_version': ('str', '—', 'признак до воздействия'),
     'user_agent': ('str', '—', 'признак до воздействия'),
+    # ENV-37d-fix: панель и паспорт точки (П3). Типы — по фактическим значениям `data/` П3.
+    'customers': ('int64', 'покупатель', 'число покупателей точки за день (панель; > 0 в открытый день)'),
+    'store_type': ('str', '—', 'формат точки (passport): a / b / c / d'),
+    'assortment': ('str', '—', 'ассортимент точки: a / b / c'),
+    'competition_distance': ('int64', 'метр', 'расстояние до ближайшего конкурента (паспорт точки)'),
+    'promo2': ('int8', '0/1', 'точка участвует в постоянной акции Promo2 (паспорт точки)'),
     'parameter': ('str', '—', 'параметр плана'),
     'value': ('float', '—', 'значение параметра плана / истины'),
     'unit': ('str', '—', 'единица'),
@@ -135,7 +156,7 @@ TRUTH_UNITS = ('—', '₽', 'п.п.', 'доля', 'секунда', 'минут
 # Колонки-деньги (float64, экспонента допустима, repr-точность).
 MONEY_COLUMNS = ('revenue_rub', 'amount_rub', 'pre_revenue_rub_1', 'pre_revenue_rub_2')
 # Колонки-счётчики (int8: 0/1).
-FLAG_COLUMNS = ('converted', 'cancelled', 'payment_error', 'in_pool', 'business_list')
+FLAG_COLUMNS = ('converted', 'cancelled', 'payment_error', 'in_pool', 'business_list', 'promo2')
 # Колонки-id: числа, но суммы/средние по ним не считаются.
 ID_COLUMNS = ('user_id', 'order_id')
 

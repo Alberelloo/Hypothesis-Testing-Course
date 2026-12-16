@@ -5,6 +5,7 @@
   * `--check DIR`  — ничего не пишет в DIR: конвертирует файлы в памяти, печатает отчёт
     (роль, строки, переименования) и нарушения схемы, найденные валидатором `env/schema.py`;
     DIR — каталог `data/` практики или корень курса (тогда проверяются все практики П1…П7).
+    Практики, рождённые сразу в схеме (П1, П3 — ENV-37d), проверяются без переименований.
   * `--apply DIR`  — переписывает `data/` практики в новую схему; перед записью снимает
     контрольные суммы до/после и при расхождении чисел > 1e-9 откатывает файлы.
   * `--diff BEFORE AFTER` — сравнивает канонические статистики старого каталога (в памяти
@@ -38,14 +39,26 @@ import schema  # noqa: E402  (соседний модуль env/schema.py)
 
 MAX_DIFF = 1e-9
 
-# Практики, которые НЕ конвертируются в 37a: исключение {П1, П3} закрыто до 37d (§Миграция п.3).
-EXCLUDED = {
-    'П1': 'нет data/ (kagglehub, ADR 0043 D10) — синтетика в 37d',
-    'П3': 'Rossmann, длинный ключ пилота — 37d',
-}
+# Практики вне маппинга. В 37a здесь было исключение {П1, П3} (§Миграция п.3): обе не имели `data/`
+# в схеме (Kaggle/Rossmann). ENV-37d перевёл их на синтетику DGP сразу в новой схеме, ENV-37d-fix
+# закрыл маппинг — исключений нет, `EXCLUDED` пуст. Конвертер обязан знать все практики с `data/`;
+# неизвестная практика — ошибка `нет маппинга миграции`, а не молчаливый пропуск.
+EXCLUDED = {}
 
 # Маппинг миграции (§F, §«Маппинг миграции»): файл → роль, переименования, производные колонки.
 TABLES = {
+    # ENV-37d-fix (П1): синтетический журнал заказов сразу в схеме — конвертировать нечего, только
+    # роль и проверка; ключ длинный, `kind`/`unit` из файла (как 37c-fix).
+    'П1': {
+        'events.csv': {'role': 'events'},
+        'truth.csv': {'role': 'truth', 'truth_long': True},
+    },
+    # ENV-37d-fix (П3): панель точка-день, паспорт = легенда + ковариаты, длинный ключ пилота.
+    'П3': {
+        'sales.csv': {'role': 'panel'},
+        'stores.csv': {'role': 'legend'},
+        'truth_pilot.csv': {'role': 'truth', 'truth_long': True},
+    },
     'П2': {
         'checkout_ab.csv': {'role': 'obs', 'rename': {'revenue': 'revenue_rub'}},
         # ENV-37c-fix: ключ истины появился в ENV-37c; длинный ключ уже в схеме — `kind`/`unit`
@@ -84,6 +97,47 @@ TABLES = {
 
 # Ключ истины → (kind, unit) из закрытых списков §D. Значения ключей — доменное решение 37b/c.
 TRUTH_META = {
+    # ENV-37d-fix (П3): длинный ключ уже в файле — `kind`/`unit` из него и есть источник правды
+    # (`_convert_truth` не пересобирает). Запись документирует словарь ключа и применяется, только
+    # если ключ придёт широким. Значения — из фактического `data/truth_pilot.csv` П3.
+    'П3': {
+        'seed': ('seed', '—'),
+        'start_date': ('param', 'date'),
+        'wave2_start': ('param', 'date'),
+        'check_uplift_a': ('param', 'доля'),
+        'check_uplift_other': ('param', 'доля'),
+        'traffic_uplift_mean': ('param', 'доля'),
+        'store_noise': ('param', 'доля'),
+        'traffic_uplift': ('param', 'доля'),
+        'check_uplift': ('param', 'доля'),
+        'stockout_if_treated': ('param', '—'),
+    },
+    # ENV-37d-fix (П1): то же — длинный ключ в файле, значения из `data/truth.csv` П1 (23 ключа).
+    'П1': {
+        'seed': ('seed', '—'),
+        'start_date': ('param', 'date'),
+        'n_days': ('param', '—'),
+        'n_users': ('count', 'пользователь'),
+        'share_retail': ('param', 'доля'),
+        'share_smb': ('param', 'доля'),
+        'share_wholesale': ('param', 'доля'),
+        'base_orders_retail': ('param', 'заказ'),
+        'base_orders_smb': ('param', 'заказ'),
+        'base_orders_wholesale': ('param', 'заказ'),
+        'lam_orders_retail': ('param', 'заказ'),
+        'lam_orders_smb': ('param', 'заказ'),
+        'lam_orders_wholesale': ('param', 'заказ'),
+        'order_median_retail': ('param', '₽'),
+        'order_median_smb': ('param', '₽'),
+        'order_median_wholesale': ('param', '₽'),
+        'sigma_customer': ('param', '—'),
+        'sigma_within': ('param', '—'),
+        'n_orders': ('count', 'заказ'),
+        'mean_revenue_rub': ('realised', '₽'),
+        'repeat_rate': ('realised', 'доля'),
+        'aov_rub': ('realised', '₽'),
+        'p95_order_rub': ('realised', '₽'),
+    },
     'П5': {
         'seed': ('seed', '—'),
         'k': ('count', 'пользователь'),
@@ -323,7 +377,7 @@ def convert_dir(src, practice=None, start_date=None):
         out['errors'].append(f'{src}: не удалось определить практику (--practice Пn)')
         return out
     if practice in EXCLUDED:
-        out['errors'].append(f'{practice}: исключение 37a — {EXCLUDED[practice]}')
+        out['errors'].append(f'{practice}: исключение — {EXCLUDED[practice]}')
         return out
     if practice not in TABLES:
         out['errors'].append(f'{practice}: нет маппинга миграции')
@@ -594,7 +648,7 @@ def _cli(argv):
     group.add_argument('--apply', metavar='DIR', help='переписать data/ в новой схеме')
     group.add_argument('--diff', nargs=2, metavar=('BEFORE', 'AFTER'),
                        help='сравнить статистики старого и нового каталогов')
-    parser.add_argument('--practice', help='метка практики (П2…П7); по умолчанию из пути')
+    parser.add_argument('--practice', help='метка практики (П1…П7); по умолчанию из пути')
     parser.add_argument('--start-date', help='YYYY-MM-DD для day→date, если ключа start_date нет')
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(encoding='utf-8')
