@@ -1,0 +1,299 @@
+# Реестр переноса учебных элементов практики П7 в комплект practice-kit (ENV-34d, инвариант ENV-134).
+# Один источник правды о судьбе каждого элемента: ровно один статус у каждого (carry | tool | drop).
+# Правила элементов и проверки — tests/test_ENV34d.py; сводка — reports/migration-ENV-34d.md.
+schema = "practice-migration/1"
+practice = "П7"
+title = "Финальный кейс"
+notebook = "1. Дизайн и анализ экспериментов/П7. Финальный кейс/practice.ipynb"
+generator = "1. Дизайн и анализ экспериментов/П7. Финальный кейс/data/generate_data.py"
+skeleton = "p7-final"
+case = "p7-final-ecom"
+blocked_by = ""
+base = "fe30963"
+note = "Шаги каркаса p7-final: L1 (data-prep), D1 (design), A1 (validate), K1 (estimate), K2 (present), K3 (decide)."
+
+[[element]]
+id = "cell:cell-003:infra"
+cell = 3
+cell_id = "cell-003"
+kind = "infra"
+title = "load"
+status = "drop"
+reason = "загрузка из raw.githubusercontent.com (запасной путь для Colab): комплект читает локальные CSV по схеме домена (practice-kit/domains/ecom-marketplace/domain.toml, ENV-141), сети нет"
+note = "Загрузка assignments.csv / events.csv / pre_period.csv"
+
+[[element]]
+id = "cell:cell-005:stub"
+cell = 5
+cell_id = "cell-005"
+kind = "stub"
+title = "clean_logs"
+status = "carry"
+step = "L1"
+note = "Задание 1: очистка (clean_logs) → L1 «Грязные логи»"
+
+[[element]]
+id = "cell:cell-006:solution"
+cell = 6
+cell_id = "cell-006"
+kind = "solution"
+title = "clean_logs"
+status = "carry"
+step = "L1"
+note = "Задание 1: решение clean_logs"
+
+[[element]]
+id = "cell:cell-007:assert"
+cell = 7
+cell_id = "cell-007"
+kind = "assert"
+title = ""
+status = "carry"
+step = "L1"
+note = "Задание 1: проверка"
+
+[[element]]
+id = "cell:cell-015:stub"
+cell = 15
+cell_id = "cell-015"
+kind = "stub"
+title = "sample_size"
+status = "tool"
+step = "D1"
+tool = "sample_size"
+note = "Задание 2: размер выборки и длительность → T-size / D1"
+
+[[element]]
+id = "cell:cell-016:solution"
+cell = 16
+cell_id = "cell-016"
+kind = "solution"
+title = "sample_size"
+status = "tool"
+step = "D1"
+tool = "sample_size"
+note = "Задание 2: решение sample_size"
+
+[[element]]
+id = "cell:cell-017:assert"
+cell = 17
+cell_id = "cell-017"
+kind = "assert"
+title = ""
+status = "tool"
+step = "D1"
+tool = "sample_size"
+note = "Задание 2: проверка"
+
+[[element]]
+id = "cell:cell-025:stub"
+cell = 25
+cell_id = "cell-025"
+kind = "stub"
+title = "aa_false_positive_rate"
+status = "carry"
+step = "A1"
+note = "Задание 3: A/A пересплитом pre-периода (aa_false_positive_rate) → A1"
+
+[[element]]
+id = "cell:cell-026:solution"
+cell = 26
+cell_id = "cell-026"
+kind = "solution"
+title = "aa_false_positive_rate"
+status = "carry"
+step = "A1"
+note = "Задание 3: решение aa_false_positive_rate"
+
+[[element]]
+id = "cell:cell-027:assert"
+cell = 27
+cell_id = "cell-027"
+kind = "assert"
+title = ""
+status = "carry"
+step = "A1"
+note = "Задание 3: проверка"
+
+[[element]]
+id = "cell:cell-030:stub"
+cell = 31
+cell_id = "cell-030"
+kind = "stub"
+title = "srm_pvalue"
+status = "carry"
+step = "L1"
+note = "Задание 4: SRM (srm_pvalue) → L1 «диагноз сплитования» / M-srm"
+
+[[element]]
+id = "cell:cell-031:solution"
+cell = 32
+cell_id = "cell-031"
+kind = "solution"
+title = "srm_pvalue"
+status = "carry"
+step = "L1"
+note = "Задание 4: решение srm_pvalue"
+
+[[element]]
+id = "cell:cell-032:assert"
+cell = 33
+cell_id = "cell-032"
+kind = "assert"
+title = ""
+status = "carry"
+step = "L1"
+note = "Задание 4: проверка"
+
+[[element]]
+id = "cell:cell-037:assert"
+cell = 38
+cell_id = "cell-037"
+kind = "assert"
+title = ""
+status = "carry"
+step = "A1"
+note = "Задание 3: пересплиты pre-периода, проверка → A1"
+
+[[element]]
+id = "cell:cell-040:stub"
+cell = 42
+cell_id = "cell-040"
+kind = "stub"
+title = "cuped"
+status = "carry"
+step = "K1"
+note = "Задание 5: CUPED и разница средних с ДИ (cuped) → K1 / M-variance"
+
+[[element]]
+id = "cell:cell-041:solution"
+cell = 43
+cell_id = "cell-041"
+kind = "solution"
+title = "cuped"
+status = "carry"
+step = "K1"
+note = "Задание 5: решение cuped"
+
+[[element]]
+id = "cell:cell-042:assert"
+cell = 44
+cell_id = "cell-042"
+kind = "assert"
+title = ""
+status = "carry"
+step = "K1"
+note = "Задание 5: проверка"
+
+[[element]]
+id = "cell:cell-047:stub"
+cell = 49
+cell_id = "cell-047"
+kind = "stub"
+title = "guardrail_check"
+status = "tool"
+step = "K1"
+tool = "ni_test"
+note = "Задание 6: guardrail (guardrail_check) → T-ni, K1 «спорный guardrail»"
+
+[[element]]
+id = "cell:cell-048:solution"
+cell = 50
+cell_id = "cell-048"
+kind = "solution"
+title = "guardrail_check"
+status = "tool"
+step = "K1"
+tool = "ni_test"
+note = "Задание 6: решение guardrail_check"
+
+[[element]]
+id = "cell:cell-049:assert"
+cell = 51
+cell_id = "cell-049"
+kind = "assert"
+title = ""
+status = "tool"
+step = "K1"
+tool = "ni_test"
+note = "Задание 6: проверка"
+
+[[element]]
+id = "cell:cell-051:task"
+cell = 53
+cell_id = "cell-051"
+kind = "task"
+title = "8. Письменное решение"
+status = "carry"
+step = "K3"
+note = "Раздел 8: письменное решение → K3 «Письменное решение владельцу»"
+
+[[element]]
+id = "cell:cell-053:rubric"
+cell = 55
+cell_id = "cell-053"
+kind = "rubric"
+title = "Рубрика"
+status = "carry"
+step = "K3"
+note = "рубрика (К1–К5, зачёт ≥ 8 из 10) → K3"
+
+# Условия сценария генератора: по одному assert; requires — ключ из skeleton.toml каркаса,
+# «schema» (гарантируется схемой комплекта ENV-141) или «TBD» (ключа нет — предложение в note).
+
+[[element]]
+id = "gen:C1:1"
+line = 252
+kind = "gen"
+label = "C1"
+title = "C1: srm_exp=, srm_itt="
+status = "carry"
+requires = "TBD"
+note = "SRM по exposure срабатывает (< 0.001), по ITT — нет (> 0.05): srm_ok каркаса закрывает только ITT; «поломка логирования видна» — предлагаемый `exposure_srm_fires`"
+
+[[element]]
+id = "gen:C2:1"
+line = 257
+kind = "gen"
+label = "C2"
+title = "C2: p_aa="
+status = "carry"
+requires = "TBD"
+note = "A/A по pre-периоду p > 0.05 — предлагается `aa_pre_p`"
+
+[[element]]
+id = "gen:C3:1"
+line = 265
+kind = "gen"
+label = "C3"
+title = "C3: days(n_plain)=, days(n_cuped)="
+status = "carry"
+requires = "TBD"
+note = "длительность без CUPED > 14 дней, с CUPED ≤ 14 — предлагается `cuped_duration_gain`"
+
+[[element]]
+id = "gen:C4:1"
+line = 274
+kind = "gen"
+label = "C4"
+title = "C4: lower="
+status = "carry"
+requires = "TBD"
+note = "с CUPED нижняя граница 95% ДИ > 0 — частично effect/power; предлагается `effect_detectable_cuped`"
+
+[[element]]
+id = "gen:C5:1"
+line = 283
+kind = "gen"
+label = "C5"
+title = "C5: p_harm=, upper90="
+status = "carry"
+requires = "TBD"
+note = "guardrail: p_harm > 0.05 и верхняя 90% граница ≥ δ (NI не доказана) — guard_rate закрывает только достаточность событий; предлагается `ni_not_proven`"
+
+[[element]]
+id = "context:sphere"
+kind = "context"
+title = "маркетплейс, мобильное приложение"
+status = "drop"
+reason = "сфера как сфера не переносится: один домен ecom-marketplace (ADR 0043 D1); формулировки контекста хранятся для справки в practice-kit/examples/legacy-contexts.md и сборкой не читаются"

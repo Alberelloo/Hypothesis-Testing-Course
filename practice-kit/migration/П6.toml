@@ -1,0 +1,339 @@
+# Реестр переноса учебных элементов практики П6 в комплект practice-kit (ENV-34d, инвариант ENV-134).
+# Один источник правды о судьбе каждого элемента: ровно один статус у каждого (carry | tool | drop).
+# Правила элементов и проверки — tests/test_ENV34d.py; сводка — reports/migration-ENV-34d.md.
+schema = "practice-migration/1"
+practice = "П6"
+title = "Байесовские AB тесты"
+notebook = "1. Дизайн и анализ экспериментов/П6. Байесовские AB тесты/practice.ipynb"
+generator = "1. Дизайн и анализ экспериментов/П6. Байесовские AB тесты/data/generate_data.py"
+skeleton = "p6-bayes"
+case = "p6-bayes-ecom"
+blocked_by = ""
+base = "fe30963"
+note = "Шаги каркаса p6-bayes: D1 (design), A1 (validate), K1 (estimate), K2 (present), K3 (decide)."
+
+[[element]]
+id = "cell:cell-003:infra"
+cell = 3
+cell_id = "cell-003"
+kind = "infra"
+title = "load"
+status = "drop"
+reason = "загрузка из raw.githubusercontent.com (запасной путь для Colab): комплект читает локальные CSV по схеме домена (practice-kit/domains/ecom-marketplace/domain.toml, ENV-141), сети нет"
+note = "Загрузка users.csv / plan.csv / second_run.csv / truth.csv"
+
+[[element]]
+id = "cell:cell-007:stub"
+cell = 7
+cell_id = "cell-007"
+kind = "stub"
+title = "eps_theta"
+status = "carry"
+step = "D1"
+note = "Задание 1: порог в шкале конверсии (eps_theta) → D1 «План до данных»"
+
+[[element]]
+id = "cell:cell-008:solution"
+cell = 8
+cell_id = "cell-008"
+kind = "solution"
+title = "eps_theta"
+status = "carry"
+step = "D1"
+note = "Задание 1: решение eps_theta"
+
+[[element]]
+id = "cell:cell-009:assert"
+cell = 9
+cell_id = "cell-009"
+kind = "assert"
+title = ""
+status = "carry"
+step = "D1"
+note = "Задание 1: проверка"
+
+[[element]]
+id = "cell:cell-014:stub"
+cell = 14
+cell_id = "cell-014"
+kind = "stub"
+title = "posterior"
+status = "carry"
+step = "K1"
+note = "Задание 2: апостериор и его сводка (posterior) → K1 / M-bayes"
+
+[[element]]
+id = "cell:cell-015:solution"
+cell = 15
+cell_id = "cell-015"
+kind = "solution"
+title = "posterior"
+status = "carry"
+step = "K1"
+note = "Задание 2: решение posterior"
+
+[[element]]
+id = "cell:cell-016:assert"
+cell = 16
+cell_id = "cell-016"
+kind = "assert"
+title = ""
+status = "carry"
+step = "K1"
+note = "Задание 2: проверка"
+
+[[element]]
+id = "cell:cell-021:stub"
+cell = 22
+cell_id = "cell-021"
+kind = "stub"
+title = "p_b_gt_a_exact"
+status = "carry"
+step = "K1"
+note = "Задание 3: P(B > A) интегралом и Монте-Карло (p_b_gt_a_exact) → K1"
+
+[[element]]
+id = "cell:cell-022:solution"
+cell = 23
+cell_id = "cell-022"
+kind = "solution"
+title = "p_b_gt_a_exact"
+status = "carry"
+step = "K1"
+note = "Задание 3: решение p_b_gt_a_exact"
+
+[[element]]
+id = "cell:cell-023:assert"
+cell = 24
+cell_id = "cell-023"
+kind = "assert"
+title = "p_b_gt_a_miller"
+status = "carry"
+step = "K1"
+note = "Задание 3: проверка (p_b_gt_a_miller)"
+
+[[element]]
+id = "cell:cell-027:stub"
+cell = 28
+cell_id = "cell-027"
+kind = "stub"
+title = "prior_sensitivity"
+status = "carry"
+step = "A1"
+note = "Задание 4: таблица чувствительности к приору (prior_sensitivity) → A1"
+
+[[element]]
+id = "cell:cell-028:solution"
+cell = 29
+cell_id = "cell-028"
+kind = "solution"
+title = "prior_sensitivity"
+status = "carry"
+step = "A1"
+note = "Задание 4: решение prior_sensitivity"
+
+[[element]]
+id = "cell:cell-029:assert"
+cell = 30
+cell_id = "cell-029"
+kind = "assert"
+title = ""
+status = "carry"
+step = "A1"
+note = "Задание 4: проверка"
+
+[[element]]
+id = "cell:cell-033:stub"
+cell = 34
+cell_id = "cell-033"
+kind = "stub"
+title = "z_test"
+status = "tool"
+step = "K1"
+tool = "z_test_props"
+note = "Задание 5: z-тест рядом с P(B > A) → T-ztest (M-pvalue)"
+
+[[element]]
+id = "cell:cell-034:solution"
+cell = 35
+cell_id = "cell-034"
+kind = "solution"
+title = "z_test"
+status = "tool"
+step = "K1"
+tool = "z_test_props"
+note = "Задание 5: решение z_test"
+
+[[element]]
+id = "cell:cell-035:assert"
+cell = 36
+cell_id = "cell-035"
+kind = "assert"
+title = ""
+status = "tool"
+step = "K1"
+tool = "z_test_props"
+note = "Задание 5: проверка"
+
+[[element]]
+id = "cell:cell-039:stub"
+cell = 40
+cell_id = "cell-039"
+kind = "stub"
+title = "expected_loss_exact"
+status = "carry"
+step = "K1"
+note = "Задание 6: L(B) точно и Монте-Карло, решение по плану (expected_loss_exact) → K1"
+
+[[element]]
+id = "cell:cell-040:solution"
+cell = 41
+cell_id = "cell-040"
+kind = "solution"
+title = "expected_loss_exact"
+status = "carry"
+step = "K1"
+note = "Задание 6: решение expected_loss_exact"
+
+[[element]]
+id = "cell:cell-041:assert"
+cell = 42
+cell_id = "cell-041"
+kind = "assert"
+title = ""
+status = "carry"
+step = "K1"
+note = "Задание 6: проверка"
+
+[[element]]
+id = "cell:cell-046:task"
+cell = 48
+cell_id = "cell-046"
+kind = "task"
+title = "7. Письменный вывод"
+status = "carry"
+step = "K3"
+note = "Задание 7: решение для продакта → K3 «Вывод для продакта и ответ коллеге»"
+
+[[element]]
+id = "cell:cell-046:rubric"
+cell = 48
+cell_id = "cell-046"
+kind = "rubric"
+title = "7. Письменный вывод"
+status = "carry"
+step = "K3"
+note = "рубрика письменного вывода (6 критериев) → K3"
+
+[[element]]
+id = "cell:cell-051:extra"
+cell = 53
+cell_id = "cell-051"
+kind = "extra"
+title = "Дополнительные задания (вне 90 минут)"
+status = "carry"
+step = "K1"
+note = "Доп. 1 «второй запуск: общая V под вопросом» — текст задания к T-means (K1)"
+
+[[element]]
+id = "cell:cell-052:stub"
+cell = 54
+cell_id = "cell-052"
+kind = "stub"
+title = "welch_amount"
+status = "tool"
+step = "K1"
+tool = "z_test_means"
+note = "Доп. 1: welch_amount → T-means (нормальная аппроксимация к Уэлчу, K1.py каркаса)"
+
+[[element]]
+id = "cell:cell-053:solution"
+cell = 55
+cell_id = "cell-053"
+kind = "solution"
+title = "welch_amount"
+status = "tool"
+step = "K1"
+tool = "z_test_means"
+note = "Доп. 1: решение welch_amount"
+
+[[element]]
+id = "cell:cell-054:assert"
+cell = 56
+cell_id = "cell-054"
+kind = "assert"
+title = ""
+status = "tool"
+step = "K1"
+tool = "z_test_means"
+note = "Доп. 1: проверка"
+
+# Условия сценария генератора: по одному assert; requires — ключ из skeleton.toml каркаса,
+# «schema» (гарантируется схемой комплекта ENV-141) или «TBD» (ключа нет — предложение в note).
+
+[[element]]
+id = "gen:C1:1"
+line = 225
+kind = "gen"
+label = "C1"
+title = "C1: e['p']=, e['loss_rub']="
+status = "carry"
+requires = "TBD"
+note = "после первого дня p ∈ [0.90; 0.99) и L₽ > ε₽ — решение преждевременно; предлагается `early_not_decisive`"
+
+[[element]]
+id = "gen:C2:1"
+line = 227
+kind = "gen"
+label = "C2"
+title = "C2: f['p']=, f['loss_rub']="
+status = "carry"
+requires = "TBD"
+note = "на итоговом срезе L₽ < ε₽ и p > 0.99 — решение «запускаем B»; предлагается `final_decisive`"
+
+[[element]]
+id = "gen:C3:1"
+line = 231
+kind = "gen"
+label = "C3"
+title = "C3: d_early=, d_final="
+status = "carry"
+requires = "TBD"
+note = "расхождение Монте-Карло с точным расчётом: рано ≥ 0.05, в финале < 0.02; свойство процедуры + кейса"
+
+[[element]]
+id = "gen:C4:1"
+line = 234
+kind = "gen"
+label = "C4"
+title = "C4: gap="
+status = "carry"
+requires = "TBD"
+note = "чувствительность к приору на финале: разница < 0.01 — предлагается `prior_insensitive`"
+
+[[element]]
+id = "gen:C5:1"
+line = 239
+kind = "gen"
+label = "C5"
+title = "C5: [, ]"
+status = "carry"
+requires = "TBD"
+note = "95% апостериорный интервал θ_B − θ_A не накрывает 0 — предлагается `ci_excludes_zero`"
+
+[[element]]
+id = "gen:C6:1"
+line = 246
+kind = "gen"
+label = "C6"
+title = "C6 : mean=, sd="
+status = "carry"
+requires = "TBD"
+note = "выборочные средние Монте-Карло в пределах 4 SD от истины — свойство процедуры Монте-Карло (M-mc, MCSE), не кейса"
+
+[[element]]
+id = "context:sphere"
+kind = "context"
+title = "подписка/SaaS, тарифы"
+status = "drop"
+reason = "сфера как сфера не переносится: один домен ecom-marketplace (ADR 0043 D1); формулировки контекста хранятся для справки в practice-kit/examples/legacy-contexts.md и сборкой не читаются"

@@ -1,0 +1,145 @@
+# Реестр переноса учебных элементов практики П1 в комплект practice-kit (ENV-34d, инвариант ENV-134).
+# Один источник правды о судьбе каждого элемента: ровно один статус у каждого (carry | tool | drop).
+# Правила элементов и проверки — tests/test_ENV34d.py; сводка — reports/migration-ENV-34d.md.
+schema = "practice-migration/1"
+practice = "П1"
+title = "ЦПТ. Дельта метод. Построение оценок и доверительных интервалов"
+notebook = "1. Дизайн и анализ экспериментов/П1. ЦПТ. Дельта метод. Построение оценок и доверительных интервалов/practice.ipynb"
+generator = "1. Дизайн и анализ экспериментов/П1. ЦПТ. Дельта метод. Построение оценок и доверительных интервалов/data/generate_data.py"
+skeleton = ""
+case = ""
+blocked_by = "ENV-34c"
+base = "fe30963"
+note = "Каркаса П1 нет (ENV-34c). Генератор data/generate_data.py (ENV-37d) без самопроверки: условия сценария — truth.csv (ключ длинным форматом) и manifest.json; requires появятся вместе с каркасом."
+
+[[element]]
+id = "cell:80fa6153:stub"
+cell = 12
+cell_id = "80fa6153"
+kind = "stub"
+title = "sample_means"
+status = "carry"
+step = "TBD"
+note = "Задание 1: ЦПТ на выручке — self-фаза «ЦПТ и скорость сходимости»"
+
+[[element]]
+id = "cell:4c428b08:solution"
+cell = 13
+cell_id = "4c428b08"
+kind = "solution"
+title = "sample_means"
+status = "carry"
+step = "TBD"
+note = "Задание 1: решение sample_means"
+
+[[element]]
+id = "cell:6138f219:assert"
+cell = 14
+cell_id = "6138f219"
+kind = "assert"
+title = ""
+status = "carry"
+step = "TBD"
+note = "Задание 1: проверка ЦПТ"
+
+[[element]]
+id = "cell:067758c3:stub"
+cell = 21
+cell_id = "067758c3"
+kind = "stub"
+title = "z_crit"
+status = "drop"
+reason = "обёртка z_crit над norm.ppf(1 - alpha/2): в комплекте квантиль — прямой вызов, отдельного шага и инструмента не требует (в kit/tools.py такого инструмента нет)"
+note = "Задание 3: заготовка z_crit"
+
+[[element]]
+id = "cell:886a9679:solution"
+cell = 22
+cell_id = "886a9679"
+kind = "solution"
+title = "ci_mean_abs"
+status = "carry"
+step = "TBD"
+note = "Задание 3: ДИ для value-метрик (ci_mean_abs, z_crit)"
+
+[[element]]
+id = "cell:6dc794d5:stub"
+cell = 31
+cell_id = "6dc794d5"
+kind = "stub"
+title = "var_ratio_delta"
+status = "carry"
+step = "TBD"
+note = "Задание 2: дисперсия uplift дельта-методом"
+
+[[element]]
+id = "cell:3b803cb5:solution"
+cell = 32
+cell_id = "3b803cb5"
+kind = "solution"
+title = "var_ratio_delta"
+status = "carry"
+step = "TBD"
+note = "Задание 2: решение var_ratio_delta"
+
+[[element]]
+id = "cell:fcd55610:stub"
+cell = 43
+cell_id = "fcd55610"
+kind = "stub"
+title = "ci_quantile_rank_cluster"
+status = "carry"
+step = "TBD"
+note = "Задание 5: перцентильный ДИ с учётом кластеризации"
+
+[[element]]
+id = "cell:9e51cfae:solution"
+cell = 44
+cell_id = "9e51cfae"
+kind = "solution"
+title = "ci_quantile_rank_cluster"
+status = "carry"
+step = "TBD"
+note = "Задание 5: решение ci_quantile_rank_cluster"
+
+[[element]]
+id = "cell:b7c1e2d4:assert"
+cell = 47
+cell_id = "b7c1e2d4"
+kind = "assert"
+title = ""
+status = "carry"
+step = "TBD"
+note = "сверка истины с ключом truth.csv — эталон/реестр чисел комплекта"
+
+[[element]]
+id = "cell:c2a5946a:extra"
+cell = 51
+cell_id = "c2a5946a"
+kind = "extra"
+title = "7. Итоги"
+status = "carry"
+step = "TBD"
+note = "раздел «Дополнительные задания» (4 задачи вне 90 минут): в формате каркаса нет слота для внеаудиторных заданий — нужен слот или перенос в README (эскалация в отчёте)"
+
+# Условия сценария генератора: по одному assert; requires — ключ из skeleton.toml каркаса,
+# «schema» (гарантируется схемой комплекта ENV-141) или «TBD» (ключа нет — предложение в note).
+
+# Условий-assert в генераторе нет (ENV-37d для П1; TRUE_PARAMS для П2): элементов gen не создаётся.
+
+[[element]]
+id = "cell:f6c1c69c:infra"
+base_cell = 4
+base_cell_id = "f6c1c69c"
+kind = "infra"
+title = "kagglehub: Online Retail II"
+status = "drop"
+base_only = true
+reason = "внешний датасет Kaggle (mashlyn/online-retail-ii-uci): на базе fe30963 ячейка 4 скачивала его через kagglehub; с ENV-37d данные П1 синтетические (data/generate_data.py, сид фиксирован), внешних источников нет"
+
+[[element]]
+id = "context:sphere"
+kind = "context"
+title = "e-commerce, реальные транзакции (подарки, UK)"
+status = "drop"
+reason = "сфера как сфера не переносится: один домен ecom-marketplace (ADR 0043 D1); формулировки контекста хранятся для справки в practice-kit/examples/legacy-contexts.md и сборкой не читаются"

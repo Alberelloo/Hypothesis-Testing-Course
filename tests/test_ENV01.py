@@ -672,6 +672,10 @@ ALLOWED_RX = [
     # ENV-34c (каркас П6 «Байесовские AB тесты» на skeleton.toml и кейс e-commerce к нему): аналогично П7 —
     # каркас и кейс покрыты строкой `^practice-kit/` выше, сборка в git не попадает; добавлен тест кодера.
     r"^tests/test_ENV34c_p6\.py$",
+    # ENV-34d (реестры переноса учебных элементов П1–П7 в комплект: practice-kit/migration/** и архив сфер
+    # practice-kit/examples/legacy-contexts.md покрыты строкой `^practice-kit/` выше): тест реестров и сводный отчёт.
+    r"^tests/test_ENV34d\.py$",
+    r"^reports/migration-ENV-34d\.md$",
     # ENV-41 (боковое оглавление главной шире и целиком в кадре без внутренней прокрутки): тест и отчёты;
     # env/ покрыт строкой `^env/` выше.
     r"^tests/test_ENV41\.py$",

@@ -1,0 +1,623 @@
+# Реестр переноса учебных элементов практики П4 в комплект practice-kit (ENV-34d, инвариант ENV-134).
+# Один источник правды о судьбе каждого элемента: ровно один статус у каждого (carry | tool | drop).
+# Правила элементов и проверки — tests/test_ENV34d.py; сводка — reports/migration-ENV-34d.md.
+schema = "practice-migration/1"
+practice = "П4"
+title = "Последовательное тестирование"
+notebook = "1. Дизайн и анализ экспериментов/П4. Последовательное тестирование/practice.ipynb"
+generator = "1. Дизайн и анализ экспериментов/П4. Последовательное тестирование/data/generate_data.py"
+skeleton = "p4-sequential"
+case = "p4-sequential-ecom"
+blocked_by = ""
+base = "fe30963"
+note = "Каркас p4-sequential и кейс p4-sequential-ecom на момент реестра есть только в рабочем дереве (не закоммичены, другая задача): пока они не в HEAD, проверка шагов теста опирается на файлы на диске."
+
+[[element]]
+id = "cell:cell-006:stub"
+cell = 6
+cell_id = "cell-006"
+kind = "stub"
+title = "peeking_fpr"
+status = "carry"
+step = "A1"
+note = "Задание 1: симуляция подглядывания на нашем расписании (peeking_fpr) → A1"
+
+[[element]]
+id = "cell:cell-007:solution"
+cell = 7
+cell_id = "cell-007"
+kind = "solution"
+title = "peeking_fpr"
+status = "carry"
+step = "A1"
+note = "Задание 1: решение peeking_fpr"
+
+[[element]]
+id = "cell:cell-008:assert"
+cell = 8
+cell_id = "cell-008"
+kind = "assert"
+title = ""
+status = "carry"
+step = "A1"
+note = "Задание 1: проверка"
+
+[[element]]
+id = "cell:cell-014:stub"
+cell = 14
+cell_id = "cell-014"
+kind = "stub"
+title = "gst_boundaries"
+status = "carry"
+step = "D1"
+note = "Задание 2: границы GST (gst_boundaries) → D1 / M-gst"
+
+[[element]]
+id = "cell:cell-015:solution"
+cell = 15
+cell_id = "cell-015"
+kind = "solution"
+title = "gst_boundaries"
+status = "carry"
+step = "D1"
+note = "Задание 2: решение gst_boundaries"
+
+[[element]]
+id = "cell:cell-016:assert"
+cell = 16
+cell_id = "cell-016"
+kind = "assert"
+title = ""
+status = "carry"
+step = "D1"
+note = "Задание 2: проверка"
+
+[[element]]
+id = "cell:cell-019:stub"
+cell = 19
+cell_id = "cell-019"
+kind = "stub"
+title = "gst_power"
+status = "carry"
+step = "D1"
+note = "Задание 3: запас выборки (gst_power) → D1"
+
+[[element]]
+id = "cell:cell-020:solution"
+cell = 20
+cell_id = "cell-020"
+kind = "solution"
+title = "gst_power"
+status = "carry"
+step = "D1"
+note = "Задание 3: решение gst_power"
+
+[[element]]
+id = "cell:cell-021:assert"
+cell = 21
+cell_id = "cell-021"
+kind = "assert"
+title = ""
+status = "carry"
+step = "D1"
+note = "Задание 3: проверка"
+
+[[element]]
+id = "cell:cell-028:stub"
+cell = 28
+cell_id = "cell-028"
+kind = "stub"
+title = "msprt_log_lambda"
+status = "carry"
+step = "D1"
+note = "Задание 4: mSPRT (msprt_log_lambda) → D1 / M-msprt"
+
+[[element]]
+id = "cell:cell-029:solution"
+cell = 29
+cell_id = "cell-029"
+kind = "solution"
+title = "msprt_log_lambda"
+status = "carry"
+step = "D1"
+note = "Задание 4: решение msprt_log_lambda"
+
+[[element]]
+id = "cell:cell-030:assert"
+cell = 30
+cell_id = "cell-030"
+kind = "assert"
+title = ""
+status = "carry"
+step = "D1"
+note = "Задание 4: проверка"
+
+[[element]]
+id = "cell:cell-035:stub"
+cell = 35
+cell_id = "cell-035"
+kind = "stub"
+title = "skewness"
+status = "carry"
+step = "A1"
+note = "Задание 5: скошенность → A1"
+
+[[element]]
+id = "cell:cell-036:solution"
+cell = 36
+cell_id = "cell-036"
+kind = "solution"
+title = "skewness"
+status = "carry"
+step = "A1"
+note = "Задание 5: решение skewness"
+
+[[element]]
+id = "cell:cell-037:assert"
+cell = 37
+cell_id = "cell-037"
+kind = "assert"
+title = "history_revenue"
+status = "carry"
+step = "A1"
+note = "Задание 5: проверка (history_revenue)"
+
+[[element]]
+id = "cell:cell-042:stub"
+cell = 43
+cell_id = "cell-042"
+kind = "stub"
+title = "revenue_mde"
+status = "carry"
+step = "D1"
+note = "Задание 6: чувствительность, MDE по выручке (revenue_mde) → D1"
+
+[[element]]
+id = "cell:cell-043:solution"
+cell = 44
+cell_id = "cell-043"
+kind = "solution"
+title = "revenue_mde"
+status = "carry"
+step = "D1"
+note = "Задание 6: решение revenue_mde"
+
+[[element]]
+id = "cell:cell-044:assert"
+cell = 45
+cell_id = "cell-044"
+kind = "assert"
+title = ""
+status = "carry"
+step = "D1"
+note = "Задание 6: проверка"
+
+[[element]]
+id = "cell:cell-047:infra"
+cell = 49
+cell_id = "cell-047"
+kind = "infra"
+title = ""
+status = "drop"
+reason = "загрузка из raw.githubusercontent.com (запасной путь для Colab): комплект читает локальные CSV по схеме домена (practice-kit/domains/ecom-marketplace/domain.toml, ENV-141), сети нет"
+note = "Загрузка hotdeals_ab.csv"
+
+[[element]]
+id = "cell:cell-049:stub"
+cell = 51
+cell_id = "cell-049"
+kind = "stub"
+title = "daily_cumulative"
+status = "carry"
+step = "L1"
+note = "Задание 7: накопленные итоги по дням (daily_cumulative) → L1"
+
+[[element]]
+id = "cell:cell-050:solution"
+cell = 52
+cell_id = "cell-050"
+kind = "solution"
+title = "daily_cumulative"
+status = "carry"
+step = "L1"
+note = "Задание 7: решение daily_cumulative"
+
+[[element]]
+id = "cell:cell-051:assert"
+cell = 53
+cell_id = "cell-051"
+kind = "assert"
+title = ""
+status = "carry"
+step = "L1"
+note = "Задание 7: проверка"
+
+[[element]]
+id = "cell:cell-053:stub"
+cell = 55
+cell_id = "cell-053"
+kind = "stub"
+title = "replay_gst"
+status = "carry"
+step = "K1"
+note = "Задание 8: прогон GST по логам (replay_gst) → K1"
+
+[[element]]
+id = "cell:cell-054:solution"
+cell = 56
+cell_id = "cell-054"
+kind = "solution"
+title = "replay_gst"
+status = "carry"
+step = "K1"
+note = "Задание 8: решение replay_gst"
+
+[[element]]
+id = "cell:cell-055:assert"
+cell = 57
+cell_id = "cell-055"
+kind = "assert"
+title = "first_day"
+status = "carry"
+step = "K1"
+note = "Задание 8: проверка (first_day)"
+
+[[element]]
+id = "cell:cell-060:stub"
+cell = 62
+cell_id = "cell-060"
+kind = "stub"
+title = "stopped_estimates"
+status = "carry"
+step = "A1"
+note = "Задание 9: симуляция остановок, оценка при остановке (stopped_estimates) → A1"
+
+[[element]]
+id = "cell:cell-061:solution"
+cell = 63
+cell_id = "cell-061"
+kind = "solution"
+title = "stopped_estimates"
+status = "carry"
+step = "A1"
+note = "Задание 9: решение stopped_estimates"
+
+[[element]]
+id = "cell:cell-062:assert"
+cell = 64
+cell_id = "cell-062"
+kind = "assert"
+title = ""
+status = "carry"
+step = "A1"
+note = "Задание 9: проверка"
+
+[[element]]
+id = "cell:cell-065:stub"
+cell = 67
+cell_id = "cell-065"
+kind = "stub"
+title = "coverage_at_stop"
+status = "carry"
+step = "A1"
+note = "Задание 9: покрытие при остановке (coverage_at_stop) → A1"
+
+[[element]]
+id = "cell:cell-066:solution"
+cell = 68
+cell_id = "cell-066"
+kind = "solution"
+title = "coverage_at_stop"
+status = "carry"
+step = "A1"
+note = "Задание 9: решение coverage_at_stop"
+
+[[element]]
+id = "cell:cell-067:assert"
+cell = 69
+cell_id = "cell-067"
+kind = "assert"
+title = ""
+status = "carry"
+step = "A1"
+note = "Задание 9: проверка"
+
+[[element]]
+id = "cell:cell-070:stub"
+cell = 72
+cell_id = "cell-070"
+kind = "stub"
+title = "cohort_effects"
+status = "carry"
+step = "K1"
+note = "Задание 11: эффект по когортам (cohort_effects) → K1"
+
+[[element]]
+id = "cell:cell-071:solution"
+cell = 73
+cell_id = "cell-071"
+kind = "solution"
+title = "cohort_effects"
+status = "carry"
+step = "K1"
+note = "Задание 11: решение cohort_effects"
+
+[[element]]
+id = "cell:cell-072:assert"
+cell = 74
+cell_id = "cell-072"
+kind = "assert"
+title = "true_effect"
+status = "carry"
+step = "K1"
+note = "Задание 11: проверка"
+
+[[element]]
+id = "cell:cell-072:infra"
+cell = 74
+cell_id = "cell-072"
+kind = "infra"
+title = "true_effect"
+status = "drop"
+reason = "загрузка ключа истины truth.csv из raw.githubusercontent.com: истина комплекта — реестр чисел и manifest.json кейса, в ноутбук не тянется"
+note = "Ключ истины по сети"
+
+[[element]]
+id = "cell:cell-075:stub"
+cell = 77
+cell_id = "cell-075"
+kind = "stub"
+title = "simulate_rules"
+status = "carry"
+step = "A1"
+note = "Задание 12: правило минимальной длительности (simulate_rules) → A1"
+
+[[element]]
+id = "cell:cell-076:solution"
+cell = 78
+cell_id = "cell-076"
+kind = "solution"
+title = "simulate_rules"
+status = "carry"
+step = "A1"
+note = "Задание 12: решение simulate_rules"
+
+[[element]]
+id = "cell:cell-077:assert"
+cell = 79
+cell_id = "cell-077"
+kind = "assert"
+title = ""
+status = "carry"
+step = "A1"
+note = "Задание 12: проверка"
+
+[[element]]
+id = "cell:cell-080:stub"
+cell = 83
+cell_id = "cell-080"
+kind = "stub"
+title = "overrun_fpr"
+status = "carry"
+step = "A1"
+note = "Задание 13: выход за N_max (overrun_fpr) → A1"
+
+[[element]]
+id = "cell:cell-081:solution"
+cell = 84
+cell_id = "cell-081"
+kind = "solution"
+title = "overrun_fpr"
+status = "carry"
+step = "A1"
+note = "Задание 13: решение overrun_fpr"
+
+[[element]]
+id = "cell:cell-082:assert"
+cell = 85
+cell_id = "cell-082"
+kind = "assert"
+title = "deviation_table"
+status = "carry"
+step = "A1"
+note = "Задание 13: проверка; таблица отклонений (deviation_table) → K2"
+
+[[element]]
+id = "cell:cell-085:task"
+cell = 88
+cell_id = "cell-085"
+kind = "task"
+title = "9. Решение и регламент"
+status = "carry"
+step = "K3"
+note = "Задание 14: письменное решение продакту → K3 «Решение и регламент»"
+
+[[element]]
+id = "cell:cell-087:extra"
+cell = 91
+cell_id = "cell-087"
+kind = "extra"
+title = "Регламент для команды"
+status = "carry"
+step = "TBD"
+note = "«Регламент для команды» и «Дополнительные задания» (4 задачи): регламент — в K3; для внеаудиторных заданий слота в формате нет — нужен слот или перенос в README"
+
+# Условия сценария генератора: по одному assert; requires — ключ из skeleton.toml каркаса,
+# «schema» (гарантируется схемой комплекта ENV-141) или «TBD» (ключа нет — предложение в note).
+
+[[element]]
+id = "gen:C0:1"
+line = 133
+kind = "gen"
+label = "C0"
+title = "C0: столбцы  вместо "
+status = "carry"
+requires = "schema"
+note = "структура таблиц (столбцы, уникальность user_id, даты подряд, группы, 0/1, отмена ≤ бронь, revenue ≥ 0 и 0 без брони) — гарантируется схемой комплекта ENV-141 и DGP kit, requires не нужен"
+
+[[element]]
+id = "gen:C0:2"
+line = 134
+kind = "gen"
+label = "C0"
+title = "C0: user_id не уникален"
+status = "carry"
+requires = "schema"
+note = "структура таблиц (столбцы, уникальность user_id, даты подряд, группы, 0/1, отмена ≤ бронь, revenue ≥ 0 и 0 без брони) — гарантируется схемой комплекта ENV-141 и DGP kit, requires не нужен"
+
+[[element]]
+id = "gen:C0:3"
+line = 136
+kind = "gen"
+label = "C0"
+title = "C0: даты не равны  дням подряд от "
+status = "carry"
+requires = "schema"
+note = "структура таблиц (столбцы, уникальность user_id, даты подряд, группы, 0/1, отмена ≤ бронь, revenue ≥ 0 и 0 без брони) — гарантируется схемой комплекта ENV-141 и DGP kit, requires не нужен"
+
+[[element]]
+id = "gen:C0:4"
+line = 137
+kind = "gen"
+label = "C0"
+title = "C0: группы  вместо ['A', 'B']"
+status = "carry"
+requires = "schema"
+note = "структура таблиц (столбцы, уникальность user_id, даты подряд, группы, 0/1, отмена ≤ бронь, revenue ≥ 0 и 0 без брони) — гарантируется схемой комплекта ENV-141 и DGP kit, requires не нужен"
+
+[[element]]
+id = "gen:C0:5"
+line = 138
+kind = "gen"
+label = "C0"
+title = "C0: converted/cancelled не в {0, 1}"
+status = "carry"
+requires = "schema"
+note = "структура таблиц (столбцы, уникальность user_id, даты подряд, группы, 0/1, отмена ≤ бронь, revenue ≥ 0 и 0 без брони) — гарантируется схемой комплекта ENV-141 и DGP kit, requires не нужен"
+
+[[element]]
+id = "gen:C0:6"
+line = 139
+kind = "gen"
+label = "C0"
+title = "C0: отмена без брони"
+status = "carry"
+requires = "schema"
+note = "структура таблиц (столбцы, уникальность user_id, даты подряд, группы, 0/1, отмена ≤ бронь, revenue ≥ 0 и 0 без брони) — гарантируется схемой комплекта ENV-141 и DGP kit, requires не нужен"
+
+[[element]]
+id = "gen:C0:7"
+line = 140
+kind = "gen"
+label = "C0"
+title = "C0: отрицательная revenue_rub"
+status = "carry"
+requires = "schema"
+note = "структура таблиц (столбцы, уникальность user_id, даты подряд, группы, 0/1, отмена ≤ бронь, revenue ≥ 0 и 0 без брони) — гарантируется схемой комплекта ENV-141 и DGP kit, requires не нужен"
+
+[[element]]
+id = "gen:C0:8"
+line = 141
+kind = "gen"
+label = "C0"
+title = "C0: revenue_rub > 0 без брони"
+status = "carry"
+requires = "schema"
+note = "структура таблиц (столбцы, уникальность user_id, даты подряд, группы, 0/1, отмена ≤ бронь, revenue ≥ 0 и 0 без брони) — гарантируется схемой комплекта ENV-141 и DGP kit, requires не нужен"
+
+[[element]]
+id = "gen:C1:1"
+line = 146
+kind = "gen"
+label = "C1"
+title = "C1: SRM, доля B = , p = "
+status = "carry"
+requires = "srm_ok"
+note = "SRM p > 0.001 — requires srm_ok каркаса p4-sequential"
+
+[[element]]
+id = "gen:C2:1"
+line = 149
+kind = "gen"
+label = "C2"
+title = "C2: нет затухающего эффекта новизны"
+status = "carry"
+requires = "TBD"
+note = "затухающий эффект новизны (effect_early > effect_late > 0, decay > 0, чек в B ниже, отмены в B растут, доли в (0,1)) — предлагается requires `effect_decay`"
+
+[[element]]
+id = "gen:C2:2"
+line = 150
+kind = "gen"
+label = "C2"
+title = "C2: effect_decay_days <= 0"
+status = "carry"
+requires = "TBD"
+note = "затухающий эффект новизны (effect_early > effect_late > 0, decay > 0, чек в B ниже, отмены в B растут, доли в (0,1)) — предлагается requires `effect_decay`"
+
+[[element]]
+id = "gen:C2:3"
+line = 151
+kind = "gen"
+label = "C2"
+title = "C2: брони в B не дешевле"
+status = "carry"
+requires = "TBD"
+note = "затухающий эффект новизны (effect_early > effect_late > 0, decay > 0, чек в B ниже, отмены в B растут, доли в (0,1)) — предлагается requires `effect_decay`"
+
+[[element]]
+id = "gen:C2:4"
+line = 152
+kind = "gen"
+label = "C2"
+title = "C2: отмены в B не растут"
+status = "carry"
+requires = "TBD"
+note = "затухающий эффект новизны (effect_early > effect_late > 0, decay > 0, чек в B ниже, отмены в B растут, доли в (0,1)) — предлагается requires `effect_decay`"
+
+[[element]]
+id = "gen:C2:5"
+line = 153
+kind = "gen"
+label = "C2"
+title = "C2: конверсия или доля отмен вне (0, 1)"
+status = "carry"
+requires = "TBD"
+note = "затухающий эффект новизны (effect_early > effect_late > 0, decay > 0, чек в B ниже, отмены в B растут, доли в (0,1)) — предлагается requires `effect_decay`"
+
+[[element]]
+id = "gen:C3:1"
+line = 162
+kind = "gen"
+label = "C3"
+title = "C3: рост отмен на день 14 не значим, p = "
+status = "carry"
+requires = "TBD"
+note = "рост отмен на день 14 незначим, конверсия растёт, чек в B ниже: частично закрыт effect_large (z_primary 4–30); для отмен и чека предлагается `guard_flat`"
+
+[[element]]
+id = "gen:C3:2"
+line = 164
+kind = "gen"
+label = "C3"
+title = "C3: нет роста конверсии, разность = "
+status = "carry"
+requires = "TBD"
+note = "рост отмен на день 14 незначим, конверсия растёт, чек в B ниже: частично закрыт effect_large (z_primary 4–30); для отмен и чека предлагается `guard_flat`"
+
+[[element]]
+id = "gen:C3:3"
+line = 168
+kind = "gen"
+label = "C3"
+title = "C3: брони в B не дешевле:  против "
+status = "carry"
+requires = "TBD"
+note = "рост отмен на день 14 незначим, конверсия растёт, чек в B ниже: частично закрыт effect_large (z_primary 4–30); для отмен и чека предлагается `guard_flat`"
+
+[[element]]
+id = "context:sphere"
+kind = "context"
+title = "тревел, бронирование отелей"
+status = "drop"
+reason = "сфера как сфера не переносится: один домен ecom-marketplace (ADR 0043 D1); формулировки контекста хранятся для справки в practice-kit/examples/legacy-contexts.md и сборкой не читаются"

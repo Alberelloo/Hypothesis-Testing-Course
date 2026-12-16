@@ -1,0 +1,512 @@
+# Реестр переноса учебных элементов практики П3 в комплект practice-kit (ENV-34d, инвариант ENV-134).
+# Один источник правды о судьбе каждого элемента: ровно один статус у каждого (carry | tool | drop).
+# Правила элементов и проверки — tests/test_ENV34d.py; сводка — reports/migration-ENV-34d.md.
+schema = "practice-migration/1"
+practice = "П3"
+title = "Тестирование в оффлайн"
+notebook = "1. Дизайн и анализ экспериментов/П3. Тестирование в оффлайн/practice.ipynb"
+generator = "1. Дизайн и анализ экспериментов/П3. Тестирование в оффлайн/data/generate_data.py"
+skeleton = ""
+case = ""
+blocked_by = "ENV-34c"
+base = "fe30963"
+note = "Каркаса П3 нет (ENV-34c). В колонке note — предлагаемый тип шага (по §F спеки ENV-34), не id. Генератор data/generate_data.py (ENV-37d-fix2, сид 2042), самопроверка C0–C3."
+
+[[element]]
+id = "cell:cell-006:infra"
+cell = 6
+cell_id = "cell-006"
+kind = "infra"
+title = ""
+status = "drop"
+reason = "загрузка из raw.githubusercontent.com (запасной путь для Colab): комплект читает локальные CSV по схеме домена (practice-kit/domains/ecom-marketplace/domain.toml, ENV-141), сети нет"
+note = "Загрузка sales.csv / stores.csv"
+
+[[element]]
+id = "cell:cell-010:stub"
+cell = 10
+cell_id = "cell-010"
+kind = "stub"
+title = "good_stores"
+status = "carry"
+step = "TBD"
+note = "Задание 1: отбор магазинов (good_stores) — data-prep"
+
+[[element]]
+id = "cell:cell-011:solution"
+cell = 11
+cell_id = "cell-011"
+kind = "solution"
+title = "good_stores"
+status = "carry"
+step = "TBD"
+note = "Задание 1: решение good_stores"
+
+[[element]]
+id = "cell:cell-012:assert"
+cell = 12
+cell_id = "cell-012"
+kind = "assert"
+title = ""
+status = "carry"
+step = "TBD"
+note = "Задание 1: проверка"
+
+[[element]]
+id = "cell:cell-018:stub"
+cell = 18
+cell_id = "cell-018"
+kind = "stub"
+title = "aa_pvalue"
+status = "carry"
+step = "TBD"
+note = "Задание 2: A/A на разных единицах (aa_pvalue) — validate"
+
+[[element]]
+id = "cell:cell-019:solution"
+cell = 19
+cell_id = "cell-019"
+kind = "solution"
+title = "aa_pvalue"
+status = "carry"
+step = "TBD"
+note = "Задание 2: решение aa_pvalue"
+
+[[element]]
+id = "cell:cell-020:assert"
+cell = 21
+cell_id = "cell-020"
+kind = "assert"
+title = "random_window"
+status = "carry"
+step = "TBD"
+note = "Задание 2: проверка (random_window)"
+
+[[element]]
+id = "cell:cell-024:stub"
+cell = 25
+cell_id = "cell-024"
+kind = "stub"
+title = "make_pairs"
+status = "carry"
+step = "TBD"
+note = "Задание 3: подбор пар (make_pairs) — design"
+
+[[element]]
+id = "cell:cell-025:solution"
+cell = 26
+cell_id = "cell-025"
+kind = "solution"
+title = "make_pairs"
+status = "carry"
+step = "TBD"
+note = "Задание 3: решение make_pairs"
+
+[[element]]
+id = "cell:cell-026:assert"
+cell = 27
+cell_id = "cell-026"
+kind = "assert"
+title = ""
+status = "carry"
+step = "TBD"
+note = "Задание 3: проверка"
+
+[[element]]
+id = "cell:cell-034:stub"
+cell = 35
+cell_id = "cell-034"
+kind = "stub"
+title = "did_sd"
+status = "carry"
+step = "TBD"
+note = "Задание 4: разброс и мощность по истории (did_sd) — design"
+
+[[element]]
+id = "cell:cell-035:solution"
+cell = 36
+cell_id = "cell-035"
+kind = "solution"
+title = "did_sd"
+status = "carry"
+step = "TBD"
+note = "Задание 4: решение did_sd"
+
+[[element]]
+id = "cell:cell-036:assert"
+cell = 37
+cell_id = "cell-036"
+kind = "assert"
+title = ""
+status = "carry"
+step = "TBD"
+note = "Задание 4: проверка"
+
+[[element]]
+id = "cell:cell-043:stub"
+cell = 44
+cell_id = "cell-043"
+kind = "stub"
+title = "paired_analysis"
+status = "carry"
+step = "TBD"
+note = "Задание 5: анализ пар (paired_analysis) — estimate"
+
+[[element]]
+id = "cell:cell-044:solution"
+cell = 45
+cell_id = "cell-044"
+kind = "solution"
+title = "paired_analysis"
+status = "carry"
+step = "TBD"
+note = "Задание 5: решение paired_analysis"
+
+[[element]]
+id = "cell:cell-045:assert"
+cell = 46
+cell_id = "cell-045"
+kind = "assert"
+title = ""
+status = "carry"
+step = "TBD"
+note = "Задание 5: проверка"
+
+[[element]]
+id = "cell:cell-050:stub"
+cell = 51
+cell_id = "cell-050"
+kind = "stub"
+title = "decompose_revenue"
+status = "carry"
+step = "TBD"
+note = "Задание 6: трафик и чек (decompose_revenue) — estimate"
+
+[[element]]
+id = "cell:cell-051:solution"
+cell = 52
+cell_id = "cell-051"
+kind = "solution"
+title = "decompose_revenue"
+status = "carry"
+step = "TBD"
+note = "Задание 6: решение decompose_revenue"
+
+[[element]]
+id = "cell:cell-052:assert"
+cell = 53
+cell_id = "cell-052"
+kind = "assert"
+title = ""
+status = "carry"
+step = "TBD"
+note = "Задание 6: проверка"
+
+[[element]]
+id = "cell:cell-055:stub"
+cell = 56
+cell_id = "cell-055"
+kind = "stub"
+title = "breakeven_lift"
+status = "carry"
+step = "TBD"
+note = "Задание 7: окупаемость (breakeven_lift) — decide"
+
+[[element]]
+id = "cell:cell-056:solution"
+cell = 57
+cell_id = "cell-056"
+kind = "solution"
+title = "breakeven_lift"
+status = "carry"
+step = "TBD"
+note = "Задание 7: решение breakeven_lift"
+
+[[element]]
+id = "cell:cell-057:assert"
+cell = 58
+cell_id = "cell-057"
+kind = "assert"
+title = ""
+status = "carry"
+step = "TBD"
+note = "Задание 7: проверка"
+
+[[element]]
+id = "cell:cell-061:stub"
+cell = 62
+cell_id = "cell-061"
+kind = "stub"
+title = "stockout_scenarios"
+status = "carry"
+step = "TBD"
+note = "Задание 8: нехватка товара (stockout_scenarios) — estimate"
+
+[[element]]
+id = "cell:cell-062:solution"
+cell = 63
+cell_id = "cell-062"
+kind = "solution"
+title = "stockout_scenarios"
+status = "carry"
+step = "TBD"
+note = "Задание 8: решение stockout_scenarios"
+
+[[element]]
+id = "cell:cell-063:assert"
+cell = 64
+cell_id = "cell-063"
+kind = "assert"
+title = ""
+status = "carry"
+step = "TBD"
+note = "Задание 8: проверка"
+
+[[element]]
+id = "cell:cell-068:stub"
+cell = 70
+cell_id = "cell-068"
+kind = "stub"
+title = "did_estimate"
+status = "carry"
+step = "TBD"
+note = "Задание 9: DiD и плацебо (did_estimate) — estimate"
+
+[[element]]
+id = "cell:cell-069:solution"
+cell = 71
+cell_id = "cell-069"
+kind = "solution"
+title = "did_estimate"
+status = "carry"
+step = "TBD"
+note = "Задание 9: решение did_estimate"
+
+[[element]]
+id = "cell:cell-070:assert"
+cell = 72
+cell_id = "cell-070"
+kind = "assert"
+title = ""
+status = "carry"
+step = "TBD"
+note = "Задание 9: проверка"
+
+[[element]]
+id = "cell:cell-075:stub"
+cell = 78
+cell_id = "cell-075"
+kind = "stub"
+title = "match_controls"
+status = "carry"
+step = "TBD"
+note = "Задание 10: как исправить оценку (match_controls) — validate"
+
+[[element]]
+id = "cell:cell-076:solution"
+cell = 79
+cell_id = "cell-076"
+kind = "solution"
+title = "match_controls"
+status = "carry"
+step = "TBD"
+note = "Задание 10: решение match_controls"
+
+[[element]]
+id = "cell:cell-077:assert"
+cell = 80
+cell_id = "cell-077"
+kind = "assert"
+title = "synth_effect"
+status = "carry"
+step = "TBD"
+note = "Задание 10: проверка (synth_effect)"
+
+[[element]]
+id = "cell:cell-083:stub"
+cell = 86
+cell_id = "cell-083"
+kind = "stub"
+title = "psi"
+status = "carry"
+step = "TBD"
+note = "Задание 11: PSI и adversarial validation (psi) — validate"
+
+[[element]]
+id = "cell:cell-084:solution"
+cell = 87
+cell_id = "cell-084"
+kind = "solution"
+title = "psi"
+status = "carry"
+step = "TBD"
+note = "Задание 11: решение psi"
+
+[[element]]
+id = "cell:cell-085:assert"
+cell = 88
+cell_id = "cell-085"
+kind = "assert"
+title = ""
+status = "carry"
+step = "TBD"
+note = "Задание 11: проверка"
+
+[[element]]
+id = "cell:cell-091:stub"
+cell = 95
+cell_id = "cell-091"
+kind = "stub"
+title = "spillover_overstatement"
+status = "carry"
+step = "TBD"
+note = "Задание 12: насколько завышается оценка (spillover_overstatement) — validate"
+
+[[element]]
+id = "cell:cell-092:solution"
+cell = 96
+cell_id = "cell-092"
+kind = "solution"
+title = "spillover_overstatement"
+status = "carry"
+step = "TBD"
+note = "Задание 12: решение spillover_overstatement"
+
+[[element]]
+id = "cell:cell-093:assert"
+cell = 97
+cell_id = "cell-093"
+kind = "assert"
+title = ""
+status = "carry"
+step = "TBD"
+note = "Задание 12: проверка"
+
+[[element]]
+id = "cell:cell-096:stub"
+cell = 100
+cell_id = "cell-096"
+kind = "stub"
+title = "format_effects"
+status = "carry"
+step = "TBD"
+note = "Задание 13: перевзвешивание по форматам (format_effects) — decide"
+
+[[element]]
+id = "cell:cell-097:solution"
+cell = 101
+cell_id = "cell-097"
+kind = "solution"
+title = "format_effects"
+status = "carry"
+step = "TBD"
+note = "Задание 13: решение format_effects"
+
+[[element]]
+id = "cell:cell-098:assert"
+cell = 102
+cell_id = "cell-098"
+kind = "assert"
+title = ""
+status = "carry"
+step = "TBD"
+note = "Задание 13: проверка"
+
+[[element]]
+id = "cell:cell-103:extra"
+cell = 107
+cell_id = "cell-103"
+kind = "extra"
+title = "Что решаем"
+status = "carry"
+step = "TBD"
+note = "«Что решаем», «Регламент для команды» и «Дополнительные задания» (3 задачи): слота для внеаудиторных заданий в формате нет — нужен слот или перенос в README"
+
+# Условия сценария генератора: по одному assert; requires — ключ из skeleton.toml каркаса,
+# «schema» (гарантируется схемой комплекта ENV-141) или «TBD» (ключа нет — предложение в note).
+
+[[element]]
+id = "gen:C0:1"
+line = 295
+kind = "gen"
+label = "C0"
+title = "C0: без дыр должно остаться 855 магазинов без №13"
+status = "carry"
+requires = "TBD"
+note = "структура панели: без дыр 855 магазинов без №13 — предлагается requires `panel_complete`"
+
+[[element]]
+id = "gen:C1:1"
+line = 296
+kind = "gen"
+label = "C1"
+title = "C1: список директора из 40 магазинов вне пула"
+status = "carry"
+requires = "TBD"
+note = "список директора из 40 магазинов вне пула; пул 60 + 20 — предлагается `director_list_outside_pool`"
+
+[[element]]
+id = "gen:C1:2"
+line = 297
+kind = "gen"
+label = "C1"
+title = "C1: состав пула 60 + 20"
+status = "carry"
+requires = "TBD"
+note = "список директора из 40 магазинов вне пула; пул 60 + 20 — предлагается `director_list_outside_pool`"
+
+[[element]]
+id = "gen:C2:1"
+line = 298
+kind = "gen"
+label = "C2"
+title = "C2: нехватка товара — в трети самых крупных магазинов пула"
+status = "carry"
+requires = "TBD"
+note = "нехватка товара в трети крупнейших магазинов пула — предлагается `stockout_share`"
+
+[[element]]
+id = "gen:C3:1"
+line = 300
+kind = "gen"
+label = "C3"
+title = "C3: легенда нарушена"
+status = "carry"
+requires = "TBD"
+note = "легенда нарушена: check_uplift a > прочих > 0 > traffic_uplift; средний check_uplift формата a не выше прочих — предлагается `legend_uplifts`"
+
+[[element]]
+id = "gen:C3:2"
+line = 302
+kind = "gen"
+label = "C3"
+title = "C3: средний check_uplift формата a не выше прочих"
+status = "carry"
+requires = "TBD"
+note = "легенда нарушена: check_uplift a > прочих > 0 > traffic_uplift; средний check_uplift формата a не выше прочих — предлагается `legend_uplifts`"
+
+[[element]]
+id = "cell:cell-041:infra"
+base_cell = 42
+base_cell_id = "cell-041"
+kind = "infra"
+title = "pilot_stores.csv из RAW"
+status = "drop"
+base_only = true
+reason = "на базе fe30963 ячейка 42 читала pilot_stores.csv из raw.githubusercontent.com; с ENV-37d файл заменён на sales.csv / stores.csv / truth_pilot.csv, читаемые локально"
+
+[[element]]
+id = "data:pilot_stores.csv:truth-columns"
+base_cell_id = "pilot_stores.csv"
+kind = "data"
+title = "traffic_uplift, check_uplift, stockout_if_treated"
+status = "drop"
+base_only = true
+reason = "истинные эффекты лежали столбцами в файле данных пилота (утечка ключа в данные); теперь истина — только в data/truth_pilot.csv длинным форматом (scope,key,value,kind,unit), в данных её нет"
+
+[[element]]
+id = "context:sphere"
+kind = "context"
+title = "офлайн-ритейл (дрогери, Rossmann)"
+status = "drop"
+reason = "сфера как сфера не переносится: один домен ecom-marketplace (ADR 0043 D1); формулировки контекста хранятся для справки в practice-kit/examples/legacy-contexts.md и сборкой не читаются"

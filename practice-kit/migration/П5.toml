@@ -1,0 +1,373 @@
+# Реестр переноса учебных элементов практики П5 в комплект practice-kit (ENV-34d, инвариант ENV-134).
+# Один источник правды о судьбе каждого элемента: ровно один статус у каждого (carry | tool | drop).
+# Правила элементов и проверки — tests/test_ENV34d.py; сводка — reports/migration-ENV-34d.md.
+schema = "practice-migration/1"
+practice = "П5"
+title = "Кластерные AB тесты на практике"
+notebook = "1. Дизайн и анализ экспериментов/П5. Кластерные AB тесты на практике/practice.ipynb"
+generator = "1. Дизайн и анализ экспериментов/П5. Кластерные AB тесты на практике/data/generate_data.py"
+skeleton = ""
+case = ""
+blocked_by = "ENV-34c"
+base = "fe30963"
+note = "Каркаса П5 нет (ENV-34c). В колонке note — предлагаемый тип шага (по §F спеки ENV-34), не id. Кластер старой практики — даркстор; в домене ecom-marketplace ему соответствует пункт самовывоза (orders.fulfilment = pickup), не сфера «доставка»."
+
+[[element]]
+id = "cell:cell-003:infra"
+cell = 3
+cell_id = "cell-003"
+kind = "infra"
+title = "load"
+status = "drop"
+reason = "загрузка из raw.githubusercontent.com (запасной путь для Colab): комплект читает локальные CSV по схеме домена (practice-kit/domains/ecom-marketplace/domain.toml, ENV-141), сети нет"
+note = "Загрузка assignments.csv / orders.csv / pre_period.csv"
+
+[[element]]
+id = "cell:cell-005:stub"
+cell = 5
+cell_id = "cell-005"
+kind = "stub"
+title = "size_summary"
+status = "carry"
+step = "TBD"
+note = "Задание 0: размеры кластеров (size_summary) — data-prep"
+
+[[element]]
+id = "cell:cell-006:solution"
+cell = 6
+cell_id = "cell-006"
+kind = "solution"
+title = "size_summary"
+status = "carry"
+step = "TBD"
+note = "Задание 0: решение size_summary"
+
+[[element]]
+id = "cell:cell-007:check"
+cell = 7
+cell_id = "cell-007"
+kind = "check"
+title = ""
+status = "carry"
+step = "TBD"
+note = "Задание 0: проверка"
+
+[[element]]
+id = "cell:cell-010:stub"
+cell = 10
+cell_id = "cell-010"
+kind = "stub"
+title = "naive_welch"
+status = "carry"
+step = "TBD"
+note = "Задание 1: наивный t-тест по заказам (naive_welch) — estimate, анти-пример"
+
+[[element]]
+id = "cell:cell-011:solution"
+cell = 11
+cell_id = "cell-011"
+kind = "solution"
+title = "naive_welch"
+status = "carry"
+step = "TBD"
+note = "Задание 1: решение naive_welch"
+
+[[element]]
+id = "cell:cell-012:check"
+cell = 12
+cell_id = "cell-012"
+kind = "check"
+title = ""
+status = "carry"
+step = "TBD"
+note = "Задание 1: проверка"
+
+[[element]]
+id = "cell:cell-015:stub"
+cell = 15
+cell_id = "cell-015"
+kind = "stub"
+title = "anova_icc"
+status = "carry"
+step = "TBD"
+note = "Задание 2: ICC и две формулы DE (anova_icc) — estimate"
+
+[[element]]
+id = "cell:cell-016:solution"
+cell = 16
+cell_id = "cell-016"
+kind = "solution"
+title = "anova_icc"
+status = "carry"
+step = "TBD"
+note = "Задание 2: решение anova_icc"
+
+[[element]]
+id = "cell:cell-017:check"
+cell = 17
+cell_id = "cell-017"
+kind = "check"
+title = ""
+status = "carry"
+step = "TBD"
+note = "Задание 2: проверка"
+
+[[element]]
+id = "cell:cell-020:stub"
+cell = 20
+cell_id = "cell-020"
+kind = "stub"
+title = "cluster_means_ttest"
+status = "carry"
+step = "TBD"
+note = "Задание 3: два корректных метода (cluster_means_ttest, CR1) — estimate"
+
+[[element]]
+id = "cell:cell-021:solution"
+cell = 21
+cell_id = "cell-021"
+kind = "solution"
+title = "cluster_means_ttest"
+status = "carry"
+step = "TBD"
+note = "Задание 3: решение cluster_means_ttest"
+
+[[element]]
+id = "cell:cell-022:check"
+cell = 22
+cell_id = "cell-022"
+kind = "check"
+title = ""
+status = "carry"
+step = "TBD"
+note = "Задание 3: проверка"
+
+[[element]]
+id = "cell:cell-024:solution"
+cell = 24
+cell_id = "cell-024"
+kind = "solution"
+title = "эмпирический DE против de_unequal"
+status = "carry"
+step = "TBD"
+note = "Задание 3: эмпирический DE против de_unequal"
+
+[[element]]
+id = "cell:cell-027b:check"
+cell = 28
+cell_id = "cell-027b"
+kind = "check"
+title = ""
+status = "carry"
+step = "TBD"
+note = "Задание 3: сравнение с эталоном (check)"
+
+[[element]]
+id = "cell:cell-029:stub"
+cell = 30
+cell_id = "cell-029"
+kind = "stub"
+title = "placebo_rates"
+status = "carry"
+step = "TBD"
+note = "Задание 4: доля p < α на многих перестановках (placebo_rates) — validate"
+
+[[element]]
+id = "cell:cell-030:solution"
+cell = 31
+cell_id = "cell-030"
+kind = "solution"
+title = "placebo_rates"
+status = "carry"
+step = "TBD"
+note = "Задание 4: решение placebo_rates"
+
+[[element]]
+id = "cell:cell-031:check"
+cell = 32
+cell_id = "cell-031"
+kind = "check"
+title = ""
+status = "carry"
+step = "TBD"
+note = "Задание 4: проверка"
+
+[[element]]
+id = "cell:cell-034:stub"
+cell = 35
+cell_id = "cell-034"
+kind = "stub"
+title = "clusters_per_group"
+status = "carry"
+step = "TBD"
+note = "Задание 5: число кластеров (clusters_per_group) — design/decide"
+
+[[element]]
+id = "cell:cell-035:solution"
+cell = 36
+cell_id = "cell-035"
+kind = "solution"
+title = "clusters_per_group"
+status = "carry"
+step = "TBD"
+note = "Задание 5: решение clusters_per_group"
+
+[[element]]
+id = "cell:cell-036:check"
+cell = 37
+cell_id = "cell-036"
+kind = "check"
+title = "_reference"
+status = "carry"
+step = "TBD"
+note = "Задание 5: проверка (_reference)"
+
+[[element]]
+id = "cell:cell-039:solution"
+cell = 40
+cell_id = "cell-039"
+kind = "solution"
+title = "сводка чисел для письменного вывода"
+status = "carry"
+step = "TBD"
+note = "сводка чисел для письменного вывода — present"
+
+[[element]]
+id = "cell:cell-042:task"
+cell = 44
+cell_id = "cell-042"
+kind = "task"
+title = "Письменный вывод"
+status = "carry"
+step = "TBD"
+note = "письменный вывод для продакта — decide"
+
+[[element]]
+id = "cell:cell-042:rubric"
+cell = 44
+cell_id = "cell-042"
+kind = "rubric"
+title = "Письменный вывод"
+status = "carry"
+step = "TBD"
+note = "рубрика письменного вывода (5 критериев, правило «продолжай, если») — decide"
+
+# Условия сценария генератора: по одному assert; requires — ключ из skeleton.toml каркаса,
+# «schema» (гарантируется схемой комплекта ENV-141) или «TBD» (ключа нет — предложение в note).
+
+[[element]]
+id = "gen:C0:1"
+line = 210
+kind = "gen"
+label = "C0"
+title = "C0: неположительное время доставки"
+status = "carry"
+requires = "TBD"
+note = "данные корректны (время доставки > 0, 20/20 кластеров, order_id уникален) — предлагается schema ENV-141 + requires `clusters_balanced`"
+
+[[element]]
+id = "gen:C0:2"
+line = 211
+kind = "gen"
+label = "C0"
+title = "C0: не 20/20"
+status = "carry"
+requires = "TBD"
+note = "данные корректны (время доставки > 0, 20/20 кластеров, order_id уникален) — предлагается schema ENV-141 + requires `clusters_balanced`"
+
+[[element]]
+id = "gen:C0:3"
+line = 212
+kind = "gen"
+label = "C0"
+title = "C0: order_id не уникален"
+status = "carry"
+requires = "TBD"
+note = "данные корректны (время доставки > 0, 20/20 кластеров, order_id уникален) — предлагается schema ENV-141 + requires `clusters_balanced`"
+
+[[element]]
+id = "gen:C1:1"
+line = 215
+kind = "gen"
+label = "C1"
+title = "C1: naive_p="
+status = "carry"
+requires = "TBD"
+note = "наивный Welch по заказам ложнозначим (p < 0.01) — предлагается `naive_significant`"
+
+[[element]]
+id = "gen:C2:1"
+line = 217
+kind = "gen"
+label = "C2"
+title = "C2: df="
+status = "carry"
+requires = "TBD"
+note = "кластерный вывод незначим (df = K − 1, cluster_p и agg_p > 0.20) — предлагается `cluster_null`"
+
+[[element]]
+id = "gen:C2:2"
+line = 218
+kind = "gen"
+label = "C2"
+title = "C2: cluster_p=, agg_p="
+status = "carry"
+requires = "TBD"
+note = "кластерный вывод незначим (df = K − 1, cluster_p и agg_p > 0.20) — предлагается `cluster_null`"
+
+[[element]]
+id = "gen:C3:1"
+line = 220
+kind = "gen"
+label = "C3"
+title = "C3: icc_hat=, tol="
+status = "carry"
+requires = "TBD"
+note = "ANOVA-оценка ICC в пределах 3·SE от ICC — предлагается `icc_estimable`"
+
+[[element]]
+id = "gen:C4:1"
+line = 224
+kind = "gen"
+label = "C4"
+title = "C4: de_emp="
+status = "carry"
+requires = "TBD"
+note = "эмпирический DE согласуется с de_unequal — предлагается `de_consistent`"
+
+[[element]]
+id = "gen:nolabel:1"
+line = 232
+kind = "gen"
+label = "nolabel"
+title = "закрытая формула  != "
+status = "carry"
+requires = "TBD"
+note = "закрытые формулы перестановочного теста совпадают со statsmodels — свойство процедуры, не кейса: в метод блока validate"
+
+[[element]]
+id = "gen:C5:1"
+line = 237
+kind = "gen"
+label = "C5"
+title = "C5: naive="
+status = "carry"
+requires = "TBD"
+note = "доли p < α на многих перестановках в заявленных полосах (naive ≥ 0.40; остальные в полосе) — предлагается `placebo_rates_band`"
+
+[[element]]
+id = "gen:C5:2"
+line = 239
+kind = "gen"
+label = "C5"
+title = "C5: =, полоса "
+status = "carry"
+requires = "TBD"
+note = "доли p < α на многих перестановках в заявленных полосах (naive ≥ 0.40; остальные в полосе) — предлагается `placebo_rates_band`"
+
+[[element]]
+id = "context:sphere"
+kind = "context"
+title = "доставка (дарксторы)"
+status = "drop"
+reason = "сфера как сфера не переносится: один домен ecom-marketplace (ADR 0043 D1); формулировки контекста хранятся для справки в practice-kit/examples/legacy-contexts.md и сборкой не читаются"

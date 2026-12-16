@@ -1,0 +1,257 @@
+# Реестр переноса учебных элементов практики П2 в комплект practice-kit (ENV-34d, инвариант ENV-134).
+# Один источник правды о судьбе каждого элемента: ровно один статус у каждого (carry | tool | drop).
+# Правила элементов и проверки — tests/test_ENV34d.py; сводка — reports/migration-ENV-34d.md.
+schema = "practice-migration/1"
+practice = "П2"
+title = "Тестирование новой страницы чекаута. AB тест на z тесте"
+notebook = "1. Дизайн и анализ экспериментов/П2. Тестирование новой страницы чекаута. AB тест на z тесте/practice.ipynb"
+generator = "1. Дизайн и анализ экспериментов/П2. Тестирование новой страницы чекаута. AB тест на z тесте/data/generate_data.py"
+skeleton = "p2-checkout"
+case = "p2-checkout-ecom"
+blocked_by = ""
+base = "fe30963"
+note = "Генератор без самопроверки (assert нет): условия сценария заданы TRUE_PARAMS (p_base, share_b, эффект) и закрыты requires srm_ok и base_rate каркаса."
+
+[[element]]
+id = "cell:b184649c:stub"
+cell = 4
+cell_id = "b184649c"
+kind = "stub"
+title = "sample_size_total"
+status = "tool"
+step = "D1"
+tool = "sample_size"
+note = "Задание 1: размер выборки → T-size"
+
+[[element]]
+id = "cell:f211df7f:solution"
+cell = 5
+cell_id = "f211df7f"
+kind = "solution"
+title = "sample_size_total"
+status = "tool"
+step = "D1"
+tool = "sample_size"
+note = "Задание 1: решение sample_size_total"
+
+[[element]]
+id = "cell:adba2f96:assert"
+cell = 7
+cell_id = "adba2f96"
+kind = "assert"
+title = ""
+status = "tool"
+step = "D1"
+tool = "sample_size"
+note = "Задание 1: проверка"
+
+[[element]]
+id = "cell:8e44722e:stub"
+cell = 13
+cell_id = "8e44722e"
+kind = "stub"
+title = "z_test_props"
+status = "tool"
+step = "V1"
+tool = "z_test_props"
+note = "Задание 2: z-тест для двух долей → T-ztest (критерий до запуска)"
+
+[[element]]
+id = "cell:b545de35:solution"
+cell = 14
+cell_id = "b545de35"
+kind = "solution"
+title = "z_test_props"
+status = "tool"
+step = "V1"
+tool = "z_test_props"
+note = "Задание 2: решение z_test_props"
+
+[[element]]
+id = "cell:4975baeb:assert"
+cell = 15
+cell_id = "4975baeb"
+kind = "assert"
+title = ""
+status = "tool"
+step = "V1"
+tool = "z_test_props"
+note = "Задание 2: проверка"
+
+[[element]]
+id = "cell:f1c725cb:infra"
+cell = 21
+cell_id = "f1c725cb"
+kind = "infra"
+title = ""
+status = "drop"
+reason = "загрузка из raw.githubusercontent.com (запасной путь для Colab): комплект читает локальные CSV по схеме домена (practice-kit/domains/ecom-marketplace/domain.toml, ENV-141), сети нет"
+note = "Загрузка checkout_ab.csv"
+
+[[element]]
+id = "cell:c870f3bf:stub"
+cell = 23
+cell_id = "c870f3bf"
+kind = "stub"
+title = "clean_data"
+status = "carry"
+step = "K1"
+note = "Задание 3: качество данных → K1 «Качество данных и SRM»"
+
+[[element]]
+id = "cell:17fec383:solution"
+cell = 24
+cell_id = "17fec383"
+kind = "solution"
+title = "clean_data"
+status = "carry"
+step = "K1"
+note = "Задание 3: решение clean_data"
+
+[[element]]
+id = "cell:2cabd51c:assert"
+cell = 25
+cell_id = "2cabd51c"
+kind = "assert"
+title = ""
+status = "carry"
+step = "K1"
+note = "Задание 3: проверка"
+
+[[element]]
+id = "cell:e8630d97:stub"
+cell = 29
+cell_id = "e8630d97"
+kind = "stub"
+title = "conversion_report"
+status = "carry"
+step = "K2"
+note = "Задание 4: эффект на конверсию, ДИ abs/rel → K2 «Эффект и роли метрик»"
+
+[[element]]
+id = "cell:cc7d97a4:solution"
+cell = 30
+cell_id = "cc7d97a4"
+kind = "solution"
+title = "conversion_report"
+status = "carry"
+step = "K2"
+note = "Задание 4: решение conversion_report"
+
+[[element]]
+id = "cell:8424d06a:assert"
+cell = 31
+cell_id = "8424d06a"
+kind = "assert"
+title = ""
+status = "carry"
+step = "K2"
+note = "Задание 4: проверка"
+
+[[element]]
+id = "cell:d95a4d0d:stub"
+cell = 34
+cell_id = "d95a4d0d"
+kind = "stub"
+title = "mean_test"
+status = "tool"
+step = "K2"
+tool = "z_test_means"
+note = "Задание 5: тест для средних → инструмент kit z_test_means; в каркасе p2-checkout он НЕ объявлен (есть T-size, T-ztest, T-ni) — провал владельца каркаса, см. отчёт"
+
+[[element]]
+id = "cell:f5c3a4f7:solution"
+cell = 35
+cell_id = "f5c3a4f7"
+kind = "solution"
+title = "mean_test"
+status = "tool"
+step = "K2"
+tool = "z_test_means"
+note = "Задание 5: решение mean_test"
+
+[[element]]
+id = "cell:88e689fc:assert"
+cell = 36
+cell_id = "88e689fc"
+kind = "assert"
+title = ""
+status = "tool"
+step = "K2"
+tool = "z_test_means"
+note = "Задание 5: проверка"
+
+[[element]]
+id = "cell:b04a5b02:stub"
+cell = 42
+cell_id = "b04a5b02"
+kind = "stub"
+title = "ni_test"
+status = "tool"
+step = "K3"
+tool = "ni_test"
+note = "Задание 5б: non-inferiority и мощность → T-ni"
+
+[[element]]
+id = "cell:b04a5b03:solution"
+cell = 43
+cell_id = "b04a5b03"
+kind = "solution"
+title = "ni_test"
+status = "tool"
+step = "K3"
+tool = "ni_test"
+note = "Задание 5б: решение ni_test"
+
+[[element]]
+id = "cell:b04a5b04:assert"
+cell = 44
+cell_id = "b04a5b04"
+kind = "assert"
+title = ""
+status = "tool"
+step = "K3"
+tool = "ni_test"
+note = "Задание 5б: проверка"
+
+[[element]]
+id = "cell:b8504eb6:task"
+cell = 46
+cell_id = "b8504eb6"
+kind = "task"
+title = "Задание 6. Решение"
+status = "carry"
+step = "K3"
+note = "Задание 6: письменное решение владельцу → K3 «Отчёт владельцу»"
+
+[[element]]
+id = "cell:468cc2d6:task"
+cell = 49
+cell_id = "468cc2d6"
+kind = "task"
+title = "5. От чего зависит размер выборки"
+status = "carry"
+step = "D1"
+note = "Задание 7: гипотезы о размере выборки до запуска → D1 «План теста до данных»"
+
+[[element]]
+id = "cell:2d422eba:extra"
+cell = 53
+cell_id = "2d422eba"
+kind = "extra"
+title = "Итоги"
+status = "carry"
+step = "TBD"
+note = "«Дополнительные задания» (подглядывание — закрыто практикой П4; обратная задача размера выборки): в формате каркаса нет слота для внеаудиторных заданий — нужен слот или перенос в README"
+
+# Условия сценария генератора: по одному assert; requires — ключ из skeleton.toml каркаса,
+# «schema» (гарантируется схемой комплекта ENV-141) или «TBD» (ключа нет — предложение в note).
+
+# Условий-assert в генераторе нет (ENV-37d для П1; TRUE_PARAMS для П2): элементов gen не создаётся.
+
+[[element]]
+id = "context:sphere"
+kind = "context"
+title = "e-commerce, чекаут"
+status = "drop"
+reason = "сфера как сфера не переносится: один домен ecom-marketplace (ADR 0043 D1); формулировки контекста хранятся для справки в practice-kit/examples/legacy-contexts.md и сборкой не читаются"
