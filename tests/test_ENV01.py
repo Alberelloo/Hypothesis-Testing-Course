@@ -688,6 +688,9 @@ ALLOWED_RX = [
     # `^practice-kit/` выше): тест и отчёт кодера.
     r"^tests/test_ENV34e\.py$",
     r"^tests/test_ENV34e_b\.py$",
+    r"^tests/test_ENV34e_c\.py$",
+    r"^reports/coder-ENV-34e-c\.md$",
+    r"^site/publish_reader\.py$",
     r"^reports/coder-ENV-34e-b\.md$",
     r"^reports/coder-ENV-34e-a\.md$",
     # ENV-41 (боковое оглавление главной шире и целиком в кадре без внутренней прокрутки): тест и отчёты;
