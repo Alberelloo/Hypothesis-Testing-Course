@@ -462,12 +462,13 @@ ALLOWED_RX = [
     r"^docs/design/README\.md$",
     # GLM-очередь: отдельный список поручений владельца курса (docs/GLM-QUEUE.md)
     r"^docs/GLM-QUEUE\.md$",
+    # GLM-01 (презентация к лекции 02) отклонена заказчиком и удалена 2026-12-16:
+    # пути удалённых файлов всё равно видны в diff base..HEAD — фиксируем их удаление.
+    r"^build_presentation/glm/",
+    r"^reports/glm01-presentation\.md$",
     # GLM-02: исследование переходов между блоками «Лектория» — документ и отчёт
     r"^docs/design/block-transitions\.md$",
     r"^reports/glm02-block-transitions\.md$",
-    r"^reports/glm01-presentation\.md$",
-    # GLM-01: материалы презентации к лекции 02 живут в отдельной папке
-    r"^build_presentation/glm/",
     # ENV-49: раздел «Карта репозитория» и строка про кодировку имён в README.md
     r"^README\.md$",
     r"^docs/design/.*\.(docx|pdf|md)$",
@@ -751,6 +752,7 @@ ALLOWED_RX = [
     # env/schema.py и env/schema_convert.py покрыты строкой `^env/` выше, env/practice.py — строкой ENV-08,
     # спека specs/ENV-37.md пришла коммитом архитектора до этой задачи (b6319ea).
     r"^specs/ENV-37\.md$",
+    r"^specs/ENV-34e\.md$",
     r"^tests/test_ENV37\.py$",
     r"^reports/coder-ENV-37a\.md$",
     # ENV-37b (П5/П6 по единой схеме): тест задачи и отчёт кодера; data/** практик — строка
