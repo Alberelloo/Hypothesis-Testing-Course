@@ -787,6 +787,9 @@ ALLOWED_RX = [
     r"^reports/coder-ENV-57c-fix\.md$",
     r"^reports/audit-visualizations\.md$",
     r"^reports/coder-ENV-56a\.md$",
+    # ENV-56b: экспорт и стенд под новые пути, README читателя без паспорта.
+    r"^tests/test_ENV56b\.py$",
+    r"^reports/coder-ENV-56b\.md$",
     # ENV-58a: графики л02 «подглядывание» перерисованы в SVG; тест и отчёт.
     r"^tests/test_ENV58\.py$",
     r"^reports/coder-ENV-58a\.md$",
@@ -896,7 +899,15 @@ def test_ENV01E_build_site_functions_unchanged():
                 out[node.name] = ast.dump(node, annotate_fields=False, include_attributes=False)
         return out
 
-    assert top_funcs(base_src) == top_funcs(rev_src)
+    # ENV-56b: поимённое исключение — make_link_rewriter единственная изменяемая функция;
+    # её поведение закрепляют ENV-173/174 (тесты ссылок и карты), остальные функции — без изменений.
+    allowed = {"make_link_rewriter"}
+    base_funcs, rev_funcs = top_funcs(base_src), top_funcs(rev_src)
+    assert set(base_funcs) - allowed == set(rev_funcs) - allowed
+    for name in set(base_funcs) | set(rev_funcs):
+        if name not in allowed:
+            assert base_funcs.get(name) == rev_funcs.get(name), name
+    assert "make_link_rewriter" in rev_funcs
 
 
 # ---------------------------------------------------------------- ENV-11..ENV-15 (ENV-05)
