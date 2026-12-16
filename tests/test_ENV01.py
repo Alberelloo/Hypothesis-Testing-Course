@@ -790,6 +790,11 @@ ALLOWED_RX = [
     # ENV-56b: экспорт и стенд под новые пути, README читателя без паспорта.
     r"^tests/test_ENV56b\.py$",
     r"^reports/coder-ENV-56b\.md$",
+    r"^tests/linkcheck\.py$",
+    r"^tests/test_ENV56c\.py$",
+    r"^reports/coder-ENV-56c\.md$",
+    r"^reports/coder-ENV-56a-layer\.md$",
+    r"^reports/coder-ENV-58b\.md$",
     # ENV-58a: графики л02 «подглядывание» перерисованы в SVG; тест и отчёт.
     r"^tests/test_ENV58\.py$",
     r"^reports/coder-ENV-58a\.md$",
