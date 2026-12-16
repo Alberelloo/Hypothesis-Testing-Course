@@ -542,6 +542,15 @@ def _readme(cfg, commit, lectures, practices, bank, titles):
     ]).encode("utf-8")
 
 
+def _export_item(item, files):
+    """Item манифеста: ключи в порядке схемы (`practice` — только у практик), files отсортированы по пути."""
+    out = {"kind": item["kind"], "id": item["id"], "version": item["version"], "path": item["path"],
+           "files": [{"path": p, "sha256": _sha(files[p])} for p in sorted(item["files"])]}
+    if "practice" in item:
+        out["practice"] = item["practice"]
+    return out
+
+
 def export(out, config_path=CONFIG, warn=_warn):
     """Собирает репозиторий читки в `out` (несуществующий или пустой каталог). Возвращает сводку."""
     out = Path(out)
@@ -666,9 +675,7 @@ def export(out, config_path=CONFIG, warn=_warn):
         "schema": EXPORT_SCHEMA,
         "source": {"repo": cfg["reader_repo"], "commit": commit, "kit_sha256": _sha(kit_lines.encode("utf-8"))},
         "docs": [{"path": p, "sha256": _sha(files[p])} for p in docs],
-        "items": [{**{k: v for k, v in item.items() if k != "files"},
-                   "files": [{"path": p, "sha256": _sha(files[p])} for p in sorted(item["files"])]}
-                  for item in items],
+        "items": [_export_item(item, files) for item in items],
     }
     put("export.json", (json.dumps(doc, ensure_ascii=False, indent=1) + "\n").encode("utf-8"))
     bad = [(p, forbidden_reason(p)) for p in files if forbidden_reason(p)]
