@@ -12,8 +12,11 @@ practice-kit/
   .gitignore          out/ — сборка в git не попадает (ENV-140)
   kit/                код: schema.py (закрытые множества), validate.py, dgp.py (генератор данных),
                       build.py (сборщик), enrich.py (стадия text), tools.py (инструменты — встраиваются
-                      в ноутбук), prompt.md (промпт стадии text)
+                      в ноутбук), prompt.md (промпт стадии text), export.py (export/verify репозитория
+                      читки, ENV-34e)
   templates/          rubric.md — шаблон рубрики
+  export.toml         состав экспорта (course-export-config/1): курс, репозиторий читки, «занятие → кейс»
+  reviews/<case>@<version>.json  записи ревью (practice-review/1): reviewer и notebook_sha256 отревьюированного ноутбука
   skeletons/<id>/     skeleton.toml, text/, rubrics/, solution/, check/
   domains/<домен>/    domain.toml — словарь домена, коридоры кейса, форматы чисел, путь к генератору
   cases/<кейс>/       case.toml — вход кейса: seed, params, data, expect, context;
@@ -32,12 +35,86 @@ python -m practice_kit.validate practice-kit/skeletons/p2-checkout --strict
 python -m practice_kit validate --all [--strict] [--json]
 python -m practice_kit compose p2-checkout-ecom            # стадия text → cases/<кейс>/llm/blocks.json
 python -m practice_kit build --case p2-checkout-ecom --reviewer <имя>   # → practice-kit/out/p2-checkout-ecom@1/
+python -m practice_kit export --out <dir>                  # репозиторий читки по export.toml → <dir> (см. ниже)
+python -m practice_kit verify <dir>                        # проверить копию репозитория читки по export.json
+python site/publish_reader.py --export <dir> --remote <url>   # публикация <dir> в репозиторий читки (SHA-256)
 ```
 
 Код выхода — 0, если ошибок нет; 1 — есть ошибки или `BuildError` (при `--strict` и предупреждения); 2 —
 неверное использование команды. Каждая запись — путь и причина. Сборка без `--reviewer` не экспортирует
 комплект. `seed` в кейсе — начало детерминированного поиска сида; принятый сид, все попытки и устойчивость
 на соседних сидах записаны в манифесте.
+
+## Репозиторий читки: `export`, `verify`, публикация (ENV-34e)
+
+Публичный репозиторий читки (`reader_repo` в `export.toml` — `Alberelloo/Design_and_Analysis_of_Experiments-AITH-2027`) —
+это **снимок экспорта**, а не ветка источника: у источника объектный формат SHA-1, у нового репозитория GitHub — SHA-256,
+`git push` между ними невозможен (ADR 0044). Публикация — импорт: один корневой коммит `Publish <source.commit>` на
+публикацию, `main` заменяется целиком. Состав снимка описывает `export.json` (схема `course-export/1`) — единственный
+указатель; `verify` и стенд (`.github/workflows/pages.yml`, ENV-53) читают только его и перечисленные в нём файлы.
+
+Коды выхода: **0** — успех; **1** — ошибка экспорта/проверки/публикации; **2** — неверное использование (argparse).
+Каждая запись — `ОШИБКА <путь>: <причина>` в stderr. Только стандартная библиотека (+ git для публикации).
+
+**`export --out <dir>`** — собрать репозиторий читки в несуществующий или пустой каталог. Вход: `practice-kit/export.toml`
+(`course-export-config/1`: каталог курса, репозиторий читки, связь «занятие → кейс»), отслеживаемые файлы курса и `figures/`,
+код кита. Отслеживаемые исходники, которые читает экспорт, должны быть без изменений, иначе rc 1; `source.commit` —
+`git rev-parse HEAD`. Для каждой практики выполняется детерминированная сборка `build` (без сети и модели) во временный
+каталог; `review.reviewer` берётся из закоммиченной записи `practice-kit/reviews/<case>@<version>.json`, её `notebook_sha256`
+обязан совпасть с ноутбуком сборки — иначе rc 1, комплект не экспортируется. Всё собирается в памяти, проходит
+самопроверку (`verify`) и только потом пишется в `--out`. Вывод: `OK <dir> — предметов N, файлов N, практик N, коммит <12 знаков>`.
+
+Что входит в экспорт — и только это:
+
+- `README.md` — «что здесь и как читать» (шаблон кита, не снимок README источника);
+- `export.json` — `source{repo, commit, kit_sha256}`, `docs[{path, sha256}]`, `items[{kind, id, version, path, files[{path, sha256}], practice{…}}]`;
+- `lectures/README.md` — снимок README курса (порядок прохождения; нужен стенду); `lectures/<NN>/` — снимок занятия
+  (`lecture.ipynb`, `README.md`, `assets/`, `data/`, `playbook/`, `figures/<slug>/`) без `*.py`, `truth*`, `data/manifest.json`;
+- `practices/<ПN>/` — `practice.ipynb` и `data/*` сборки кита **без истины** (`truth.*`), `README.md` занятия, `figures/<slug>/`
+  (когда sha256 ноутбука в манифесте фигур совпал; иначе фигуры пропускаются с предупреждением в stderr);
+- `bank/*.md` — разминки курса.
+
+Не входят нигде: `practice-kit/**`, `site/**`, `env/**`, `tests/**`, `reports/**`, `docs/**`, `PLAN.md`, `ai-track/**`,
+`*.py`, `student/`, `numbers.*`, `report.md`, `manifest.json` сборки, закрытые варианты и другие сиды. Два экспорта одного
+коммита в одном окружении совпадают побайтно, включая `export.json` (времени и абсолютных путей в нём нет).
+
+**`verify <dir>`** — проверить копию репозитория читки по `export.json`. Читает только `<dir>` (и `.git`, если есть),
+кит не импортирует, исходники не нужны. Проверяет: схему `export.json` (закрытые множества ключей, порядок, типы);
+уникальность `id`; `path` по виду (`lectures/<NN>`, `practices/<ПN>`, `bank/…`); каждый файл из `items`/`docs` существует
+и совпал по sha256; **лишних** файлов вне манифеста нет и ни один не пропал; при наличии `.git` сообщение последнего коммита —
+`Publish <source.commit>`; `review.reviewer` непуст, `seed` — целое, хеши — 64 hex; запрещённые пути и ключи (истина,
+закрытые варианты, `*.py`, `student/`, `practice-kit/`, `docs/decisions/`, `reports/`); абсолютные пути, `..`, даты и время
+в `export.json`. Вывод: `OK <dir> — предметов N, файлов N (лекций N, практик N, разминок N), коммит Publish совпал`
+(или `без .git (коммит не сверялся)`); любое нарушение — rc 1 и список `ОШИБКА <путь>: <причина>`.
+
+**`site/publish_reader.py --export <dir> --remote <url>`** — опубликовать каталог экспорта в публичный репозиторий читки.
+Порядок: `verify` экспорта кодом кита (красный → push не выполняется) → проверки до push (в корне только `README.md`,
+`export.json`, `lectures/`, `practices/`, `bank/`; ни один файл не больше 100 МБ; повторный проход детектора запрещённых
+путей) → копия экспорта в чистый временный репозиторий `git init --object-format=sha256`, один коммит
+`Publish <source.commit>`, повторный `verify` уже с `.git` → `git push --force <remote> HEAD:refs/heads/main` (снимок
+заменяется целиком) → клон remote и `verify` клона: сообщение коммита, один коммит в истории, формат `sha256`, дерево
+побайтно равно экспорту. Публикация считается успешной только при зелёном `verify` клона. Все git-вызовы идут с
+`-c core.autocrlf=false`: байты экспорта — часть sha256-манифеста, преобразования окончаний строк недопустимы.
+`--branch` — ветка публичного репозитория (по умолчанию `main`); `--no-push` — тест-режим (коммит собирается и
+проверяется, remote не меняется); `--keep-temp` — не удалять временный каталог. Вывод по шагам: `экспорт: verify OK …`,
+`размер: …`, `коммит: 'Publish …' …`, `push: OK …`, `клон: verify OK …`. Нужен доступ на запись в AITH-2027
+(HTTPS-креденшл/PAT или SSH-URL) и разрешение force-push в `main`.
+
+Полный цикл публикации (из чистого дерева источника):
+
+```bash
+python -m practice_kit export --out /tmp/aith-reader
+python -m practice_kit verify /tmp/aith-reader
+python site/publish_reader.py --export /tmp/aith-reader --no-push \
+  --remote https://github.com/Alberelloo/Design_and_Analysis_of_Experiments-AITH-2027.git   # репетиция, без push
+python site/publish_reader.py --export /tmp/aith-reader \
+  --remote https://github.com/Alberelloo/Design_and_Analysis_of_Experiments-AITH-2027.git   # публикация
+```
+
+После публикации сайт пересобирается из репозитория читки: GitHub → Actions → «Сайт курса» → **Run workflow** (ветка
+`autonomous-merged`). Workflow клонирует публичный AITH-2027, `python site/build_site.py --source repo --reader reader`
+сначала выполняет `verify` клона (ошибка → сборка отменена), затем собирает «Лекторий» и сайт, и Pages переиздаётся.
+Локальная сборка из исходников — `python site/build_site.py` (`--source source`, отладочный режим).
 
 ## Сборка комплекта (ENV-34b)
 
@@ -143,4 +220,5 @@ python -m practice_kit build --case p2-checkout-ecom --reviewer <имя>   # →
 
 ENV-34a: формат, валидатор и пилотный каркас `p2-checkout`. ENV-34b: генератор данных, стадия text, сборщик
 и пилотный комплект `p2-checkout-ecom` (домен `ecom-marketplace`): эталоны и проверки каркаса реализованы,
-`--strict` даёт 0 предупреждений. Экспорт по манифесту (34e) не входит.
+`--strict` даёт 0 предупреждений. ENV-34e: `export`/`verify` репозитория читки и публикация — раздел выше;
+сайт и Pages собираются из репозитория читки (ENV-53), а не из исходников.

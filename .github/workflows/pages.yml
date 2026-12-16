@@ -1,8 +1,41 @@
 name: Сайт курса
 
+# ENV-53: сайт и «Лекторий» собираются из ПУБЛИЧНОГО репозитория читки, а не из исходников
+# (ADR 0044; specs/ENV-34e.md §C–D; инвариант ENV-163 — стенд читает только код стенда и читку).
+#
+# Откуда что берётся
+#   - actions/checkout — приватный источник, но только ради кода стенда (sparse-checkout: site/,
+#     env/, practice-kit/kit/): site/build_site.py, env/build.py, practice-kit/kit/export.py (verify).
+#     Каталог курса «1. …», figures/, PLAN.md, practice-kit/{skeletons,cases} сборкой не читаются
+#     и в runner не попадают.
+#   - git clone — публичный Alberelloo/Design_and_Analysis_of_Experiments-AITH-2027 (main): снимок
+#     экспорта по export.json (README.md, lectures/, practices/, bank/). Публичный — токен не нужен.
+#   - build_site.py --source repo --reader reader: сначала verify клона (расхождение sha256, лишний
+#     или пропавший файл → rc 1, сайт не собирается), затем бандл «Лектория» и docs для MkDocs.
+#
+# Когда запускается
+#   - push в autonomous-merged (рабочая ветка источника, ADR 0044) или main, если затронут код стенда
+#     (site/**, env/**, practice-kit/kit/**) или сам workflow. Правки только материалов источника
+#     («1. …»/**, figures/, practice-kit/{skeletons,cases}) триггером не считаются: на сайт они
+#     попадают не из источника, а через публикацию в AITH-2027.
+#   - workflow_dispatch — вручную. Нужен после каждой публикации в AITH-2027
+#     (python site/publish_reader.py --export <dir> --remote <url> — в AITH-2027 появляется новый
+#     коммит «Publish <source.commit>»). Публикация не создаёт push в источнике, автоматической
+#     связки «публикация → запуск» нет, поэтому после неё нажать Run workflow (ветка autonomous-merged):
+#     шаг клона заберёт свежий main читки, verify сверит его с export.json, Pages переиздастся.
+#
+# Секреты не используются: клон публичный (GITHUB_TOKEN ему не нужен), checkout источника идёт
+# автоматическим токеном действия (permissions.contents: read), deploy-pages — pages: write +
+# id-token: write. Настройки репозитория: Settings → Pages → Source = GitHub Actions.
+
 on:
   push:
-    branches: [main]
+    branches: [main, autonomous-merged]
+    paths:
+      - "site/**"
+      - "env/**"
+      - "practice-kit/kit/**"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -22,13 +55,27 @@ jobs:
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Только код стенда (см. шапку): материалы источника сборкой не читаются (ENV-163).
+          sparse-checkout: |
+            site
+            env
+            practice-kit/kit
+          sparse-checkout-cone-mode: true
+      - name: Клон репозитория читки (AITH-2027 публичный — без токена)
+        run: |
+          # core.autocrlf=false: байты клона должны равняться blob'ам публикации — sha256 в export.json
+          # считаются по исходным байтам экспорта (ENV-34e-c-fix). На ubuntu-latest это значение по умолчанию.
+          git -c core.autocrlf=false clone --depth 1 --branch main https://github.com/Alberelloo/Design_and_Analysis_of_Experiments-AITH-2027.git reader
+          git -C reader log -1 --format='читка: %h %s'
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: site/requirements.txt
       - run: pip install -r site/requirements.txt
-      - run: python site/build_site.py
+      - name: Сборка сайта и «Лектория» из репозитория читки (verify → бандл → docs)
+        run: python site/build_site.py --source repo --reader reader
       - run: mkdocs build -f site_build/mkdocs.yml -d ../site_out
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
