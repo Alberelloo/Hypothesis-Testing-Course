@@ -219,6 +219,31 @@ function onScroll() {
   });
 }
 
+// ENV-51: полоса текущего раздела — декоративная (aria-hidden): текст пункта и номер «k / n» из того же
+// scroll-spy, что подсвечивает оглавление. Создаётся в renderAll до ячеек (sticky сверху колонки).
+function progressBar() {
+  const box = document.createElement('div');
+  box.className = 'read-progress';
+  box.setAttribute('aria-hidden', 'true');
+  const k = document.createElement('span');
+  k.className = 'read-progress-k';
+  const t = document.createElement('span');
+  t.className = 'read-progress-t';
+  box.appendChild(k);
+  box.appendChild(t);
+  return box;
+}
+
+function updateProgress(current) {
+  const box = document.querySelector('.read-progress');
+  if (!box || !current) return;
+  const k = box.querySelector('.read-progress-k');
+  const t = box.querySelector('.read-progress-t');
+  const idx = _tocItems.indexOf(current);
+  if (k) k.textContent = (idx + 1) + ' / ' + _tocItems.length + ' · ';
+  if (t) t.textContent = current.textContent.replace(/\s+/g, ' ').trim();
+}
+
 function updateActive() {
   if (!_tocItems.length) return;
   let current = null;
@@ -227,14 +252,22 @@ function updateActive() {
     const target = document.getElementById(id);
     if (target && target.getBoundingClientRect().top <= 96) current = a;
   }
-  if (!current) return;
+  // ENV-51: до первого раздела (и при загрузке наверху) текущий — первый пункт (заголовок занятия),
+  // иначе полоса пуста, пока страницу не прокрутят.
+  if (!current) current = _tocItems[0];
+  // ENV-40: пункт-заголовок занятия (h1 страницы) — не раздел: при загрузке он получает aria-current и
+  // текст полосы, но класс current не ставится (точный набор классов оглавления на загрузке проверяет
+  // test_ENV40; разделы получают current при прокрутке, как и раньше).
+  const titleItem = current.getAttribute('href') === '#' + PAGE_TITLE_ID;
   for (const a of _tocItems) {
     const on = a === current;
-    a.classList.toggle('current', on);
+    if (titleItem) a.classList.remove('current');
+    else a.classList.toggle('current', on);
     if (on) a.setAttribute('aria-current', 'true');
     else a.removeAttribute('aria-current');
   }
-  current.scrollIntoView({ block: 'nearest' });
+  if (!titleItem) current.scrollIntoView({ block: 'nearest' });
+  updateProgress(current);
 }
 
 let data = null;
@@ -294,6 +327,7 @@ function renderAll() {
   const y = window.scrollY;
   container.textContent = '';
   container.className = 'read with-toc' + (practice ? ' practice' : '');
+  container.appendChild(progressBar()); // ENV-51: полоса текущего раздела — до ячеек, sticky сверху колонки
 
   const h1 = document.createElement('h1');
   h1.textContent = h1Title;
@@ -315,6 +349,7 @@ function renderAll() {
   }
   applyToc(tocOpen());
   window.scrollTo(0, y);
+  updateActive(); // ENV-51: при загрузке и после перерисовки полоса и оглавление уже знают текущий раздел
 }
 
 async function main() {

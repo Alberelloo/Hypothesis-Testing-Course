@@ -1555,6 +1555,7 @@ export function renderCell(el, cell, opts) {
   const box = document.createElement('div');
   box.className = 'cell cell-' + (cell.type || 'unknown');
   box.setAttribute('data-cell', String(cell.i)); // ENV-14: номер ячейки в DOM — адресация вида «ячейка 60»
+  if (cell.slide !== undefined && cell.slide !== null) box.dataset.slide = String(cell.slide); // ENV-51: хук границы слайда
   if (opts.id) box.id = opts.id;
   if (cell.type === 'markdown') {
     if (opts.stripHeading) {

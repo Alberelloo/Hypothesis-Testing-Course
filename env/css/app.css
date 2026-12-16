@@ -393,7 +393,74 @@ iframe.html-output {
   font-size: 1.05rem;
   line-height: 1.6;
 }
-.read .cell { margin: 1.4em 0; }
+/* ENV-51 (GLM-02, шаг 1): визуально различимые границы блоков чтения — воздух перед заголовком растёт
+   с уровнем, кегли h4–h6 не мельче текста, у h2 — черта --accent. Граница блока — ATX-заголовок, как в
+   оглавлении (решение Q1); черта одним --accent (Q3), h5/h6 не мельче текста (Q4). */
+.read .cell { margin: 0 0 1.1em; } /* воздух перед границей задаёт заголовок, а не ячейка */
+.read .markdown :is(h2, h3, h4, h5, h6) { line-height: 1.25; margin-bottom: 0.4em; }
+.read .markdown h2 { font-size: 1.6em; margin-top: 3rem; }     /* 48 px ≥ 2× межъячеечного (1.1em = 18.5 px) */
+.read .markdown h3 { font-size: 1.3em; margin-top: 2.1rem; }   /* 33.6 px ≥ 1.5× */
+.read .markdown h4 { font-size: 1.12em; margin-top: 1.6rem; }  /* ≥ кегля текста (16.8 px) */
+.read .markdown h5 { font-size: 1.02em; margin-top: 1.4rem; }
+.read .markdown h6 { font-size: 1em; margin-top: 1.4rem; text-transform: none; }
+.read .markdown h2::before { /* черта как мотив .module-divider::after главной, но одним --accent */
+  content: "";
+  display: block;
+  width: 3rem;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+  margin-bottom: 0.55rem;
+}
+/* Исключения: внутри «Решите сами» (ENV-08b) и свёрнутых решений (details) воздух умеренный — полоса
+   слева и рамки не «разуваются», заголовки не раздувают плотные блоки. */
+.self-block .markdown :is(h2, h3, h4, h5, h6),
+.read details .markdown :is(h2, h3, h4, h5, h6) { margin-top: 0.8em; }
+.read [id] { scroll-margin-top: 1.25rem; } /* переход по оглавлению не прижимает цель к верху */
+
+/* ENV-51 (GLM-02, шаг 2): полоса текущего раздела — «где я» в длинном блоке и на мобильном, где
+   оглавления нет. Наполнение — из scroll-spy; для скринридеров декоративна (aria-hidden), роль «где я»
+   несёт aria-current оглавления. На десктопе sticky сверху колонки (под шапкой не перекрывает оглавление
+   слева), на мобильном fixed снизу. Высота десктопной полосы (≈19 px) меньше scroll-margin-top (20 px):
+   переход по оглавлению не прячет заголовок под полосой. */
+.read-progress {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: baseline;
+  gap: 0.35em;
+  margin: 0 0 1rem;
+  padding: 0 3rem 0 0; /* справа — место фиксированной кнопке темы */
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.85em;
+  line-height: 1.25;
+}
+.read-progress-k { flex: none; font-variant-numeric: tabular-nums; }
+.read-progress-t { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 60rem) {
+  .read-progress {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    margin: 0;
+    padding: 0.3rem 1rem calc(0.3rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    border-bottom: 0;
+  }
+  /* В узком окне якорь не должен уходить под фиксированную кнопку «Оглавление» (top 0.6rem + ≈2rem):
+     запас 3.5rem (56 px) вместо 1.25rem на десктопе. */
+  .read [id] { scroll-margin-top: 3.5rem; }
+  /* ENV-51, критерий приёмки «390×844 без горизонтального скролла»: широкие блочные формулы KaTeX и
+     широкие таблицы до правки растягивали страницу (scrollWidth 798 при окне 390 — замер до/после).
+     Прокрутка остаётся внутри самого блока, колонка и полоса раздела не едут. */
+  .read .markdown .katex-display { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+  .read .markdown table { display: block; max-width: 100%; overflow-x: auto; }
+}
 
 /* ENV-08b: практика — блок самостоятельной работы точки: полоса слева и метка «Решите сами» цветом
    акцента темы (обе темы). Внутри — условие задачи и заготовка с «ВАШ КОД», как обычные ячейки. */
