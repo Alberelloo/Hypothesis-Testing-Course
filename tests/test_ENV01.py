@@ -785,6 +785,7 @@ ALLOWED_RX = [
     r"^tests/test_ENV57c\.py$",
     r"^reports/coder-ENV-57c\.md$",
     r"^reports/coder-ENV-57c-fix\.md$",
+    r"^reports/coder-ENV-57c-fix2\.md$",
     r"^reports/audit-visualizations\.md$",
     r"^reports/coder-ENV-56a\.md$",
     # ENV-56b: экспорт и стенд под новые пути, README читателя без паспорта.
