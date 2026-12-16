@@ -788,6 +788,7 @@ ALLOWED_RX = [
     # покрыт `^env/`. ENV-37d (П3, финал: data_seed 2042, summer_gap, ρ = 0.7 — текст и числа по выводам):
     # README занятия (обзор, данные, источники); сам отчёт — `^reports/coder-ENV-37d-p3\.md$` выше.
     r"^reports/coder-ENV-37d-fix\.md$",
+    r"^reports/coder-ENV-37d-p1-layer\.md$",
     r"^1\. Дизайн и анализ экспериментов/П3[^/]*/README\.md$",
 ]
 
