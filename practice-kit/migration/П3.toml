@@ -6,11 +6,11 @@ practice = "П3"
 title = "Тестирование в оффлайн"
 notebook = "1. Дизайн и анализ экспериментов/П3. Тестирование в оффлайн/practice.ipynb"
 generator = "1. Дизайн и анализ экспериментов/П3. Тестирование в оффлайн/data/generate_data.py"
-skeleton = ""
-case = ""
-blocked_by = "ENV-34c"
+skeleton = "p3-offline"
+case = "p3-offline-ecom"
+blocked_by = ""
 base = "fe30963"
-note = "Каркаса П3 нет (ENV-34c). В колонке note — предлагаемый тип шага (по §F спеки ENV-34), не id. Генератор data/generate_data.py (ENV-37d-fix2, сид 2042), самопроверка C0–C3."
+note = "Каркас p3-offline и кейс p3-offline-ecom: в DGP домена нет панели магазинов — единица рандомизации пользователь, единица анализа проверяется на сессиях-повторах; пар/предпериода, второй волны, нехватки товара и перетока в домене нет — эти элементы drop с причиной."
 
 [[element]]
 id = "cell:cell-006:infra"
@@ -29,7 +29,7 @@ cell_id = "cell-010"
 kind = "stub"
 title = "good_stores"
 status = "carry"
-step = "TBD"
+step = "L1"
 note = "Задание 1: отбор магазинов (good_stores) — data-prep"
 
 [[element]]
@@ -39,7 +39,7 @@ cell_id = "cell-011"
 kind = "solution"
 title = "good_stores"
 status = "carry"
-step = "TBD"
+step = "L1"
 note = "Задание 1: решение good_stores"
 
 [[element]]
@@ -49,7 +49,7 @@ cell_id = "cell-012"
 kind = "assert"
 title = ""
 status = "carry"
-step = "TBD"
+step = "L1"
 note = "Задание 1: проверка"
 
 [[element]]
@@ -59,7 +59,7 @@ cell_id = "cell-018"
 kind = "stub"
 title = "aa_pvalue"
 status = "carry"
-step = "TBD"
+step = "A1"
 note = "Задание 2: A/A на разных единицах (aa_pvalue) — validate"
 
 [[element]]
@@ -69,7 +69,7 @@ cell_id = "cell-019"
 kind = "solution"
 title = "aa_pvalue"
 status = "carry"
-step = "TBD"
+step = "A1"
 note = "Задание 2: решение aa_pvalue"
 
 [[element]]
@@ -78,9 +78,9 @@ cell = 21
 cell_id = "cell-020"
 kind = "assert"
 title = "random_window"
-status = "carry"
-step = "TBD"
-note = "Задание 2: проверка (random_window)"
+status = "drop"
+reason = "random_window выбирал случайное окно истории для псевдопилота; в DGP домена нет предпериода (единицы входят в окно один раз), A/A-механика перенесена в A1 пересплитом меток на уровне пользователя"
+note = "Задание 2: проверка (random_window) — drop: окна истории нет, A1 делает пересплит меток"
 
 [[element]]
 id = "cell:cell-024:stub"
@@ -88,9 +88,9 @@ cell = 25
 cell_id = "cell-024"
 kind = "stub"
 title = "make_pairs"
-status = "carry"
-step = "TBD"
-note = "Задание 3: подбор пар (make_pairs) — design"
+status = "drop"
+reason = "подбор пар магазинов: в домене нет предпериодных признаков и панели точек для пар; дизайн D1 считает объём и мощность инъекцией на истории единиц"
+note = "Задание 3: подбор пар (make_pairs) — drop: нет предпериодных признаков"
 
 [[element]]
 id = "cell:cell-025:solution"
@@ -98,9 +98,9 @@ cell = 26
 cell_id = "cell-025"
 kind = "solution"
 title = "make_pairs"
-status = "carry"
-step = "TBD"
-note = "Задание 3: решение make_pairs"
+status = "drop"
+reason = "подбор пар магазинов: в домене нет предпериодных признаков и панели точек для пар; дизайн D1 считает объём и мощность инъекцией на истории единиц"
+note = "Задание 3: решение make_pairs — drop"
 
 [[element]]
 id = "cell:cell-026:assert"
@@ -108,9 +108,9 @@ cell = 27
 cell_id = "cell-026"
 kind = "assert"
 title = ""
-status = "carry"
-step = "TBD"
-note = "Задание 3: проверка"
+status = "drop"
+reason = "подбор пар магазинов: в домене нет предпериодных признаков и панели точек для пар; дизайн D1 считает объём и мощность инъекцией на истории единиц"
+note = "Задание 3: проверка — drop"
 
 [[element]]
 id = "cell:cell-034:stub"
@@ -119,7 +119,7 @@ cell_id = "cell-034"
 kind = "stub"
 title = "did_sd"
 status = "carry"
-step = "TBD"
+step = "D1"
 note = "Задание 4: разброс и мощность по истории (did_sd) — design"
 
 [[element]]
@@ -129,7 +129,7 @@ cell_id = "cell-035"
 kind = "solution"
 title = "did_sd"
 status = "carry"
-step = "TBD"
+step = "D1"
 note = "Задание 4: решение did_sd"
 
 [[element]]
@@ -139,7 +139,7 @@ cell_id = "cell-036"
 kind = "assert"
 title = ""
 status = "carry"
-step = "TBD"
+step = "D1"
 note = "Задание 4: проверка"
 
 [[element]]
@@ -149,7 +149,7 @@ cell_id = "cell-043"
 kind = "stub"
 title = "paired_analysis"
 status = "carry"
-step = "TBD"
+step = "K1"
 note = "Задание 5: анализ пар (paired_analysis) — estimate"
 
 [[element]]
@@ -159,7 +159,7 @@ cell_id = "cell-044"
 kind = "solution"
 title = "paired_analysis"
 status = "carry"
-step = "TBD"
+step = "K1"
 note = "Задание 5: решение paired_analysis"
 
 [[element]]
@@ -169,7 +169,7 @@ cell_id = "cell-045"
 kind = "assert"
 title = ""
 status = "carry"
-step = "TBD"
+step = "K1"
 note = "Задание 5: проверка"
 
 [[element]]
@@ -179,7 +179,7 @@ cell_id = "cell-050"
 kind = "stub"
 title = "decompose_revenue"
 status = "carry"
-step = "TBD"
+step = "K1"
 note = "Задание 6: трафик и чек (decompose_revenue) — estimate"
 
 [[element]]
@@ -189,7 +189,7 @@ cell_id = "cell-051"
 kind = "solution"
 title = "decompose_revenue"
 status = "carry"
-step = "TBD"
+step = "K1"
 note = "Задание 6: решение decompose_revenue"
 
 [[element]]
@@ -199,7 +199,7 @@ cell_id = "cell-052"
 kind = "assert"
 title = ""
 status = "carry"
-step = "TBD"
+step = "K1"
 note = "Задание 6: проверка"
 
 [[element]]
@@ -209,7 +209,7 @@ cell_id = "cell-055"
 kind = "stub"
 title = "breakeven_lift"
 status = "carry"
-step = "TBD"
+step = "K1"
 note = "Задание 7: окупаемость (breakeven_lift) — decide"
 
 [[element]]
@@ -219,7 +219,7 @@ cell_id = "cell-056"
 kind = "solution"
 title = "breakeven_lift"
 status = "carry"
-step = "TBD"
+step = "K1"
 note = "Задание 7: решение breakeven_lift"
 
 [[element]]
@@ -229,7 +229,7 @@ cell_id = "cell-057"
 kind = "assert"
 title = ""
 status = "carry"
-step = "TBD"
+step = "K1"
 note = "Задание 7: проверка"
 
 [[element]]
@@ -239,7 +239,7 @@ cell_id = "cell-061"
 kind = "stub"
 title = "stockout_scenarios"
 status = "carry"
-step = "TBD"
+step = "K2"
 note = "Задание 8: нехватка товара (stockout_scenarios) — estimate"
 
 [[element]]
@@ -249,7 +249,7 @@ cell_id = "cell-062"
 kind = "solution"
 title = "stockout_scenarios"
 status = "carry"
-step = "TBD"
+step = "K2"
 note = "Задание 8: решение stockout_scenarios"
 
 [[element]]
@@ -259,7 +259,7 @@ cell_id = "cell-063"
 kind = "assert"
 title = ""
 status = "carry"
-step = "TBD"
+step = "K2"
 note = "Задание 8: проверка"
 
 [[element]]
@@ -268,9 +268,9 @@ cell = 70
 cell_id = "cell-068"
 kind = "stub"
 title = "did_estimate"
-status = "carry"
-step = "TBD"
-note = "Задание 9: DiD и плацебо (did_estimate) — estimate"
+status = "drop"
+reason = "DiD и плацебо второй волны: в DGP домена нет предпериода и неслучайного назначения «списком директора»; неслучайный отбор не моделируется"
+note = "Задание 9: DiD и плацебо (did_estimate) — drop: нет предпериода и неслучайной второй волны"
 
 [[element]]
 id = "cell:cell-069:solution"
@@ -278,9 +278,9 @@ cell = 71
 cell_id = "cell-069"
 kind = "solution"
 title = "did_estimate"
-status = "carry"
-step = "TBD"
-note = "Задание 9: решение did_estimate"
+status = "drop"
+reason = "DiD и плацебо второй волны: в DGP домена нет предпериода и неслучайного назначения «списком директора»; неслучайный отбор не моделируется"
+note = "Задание 9: решение did_estimate — drop"
 
 [[element]]
 id = "cell:cell-070:assert"
@@ -288,9 +288,9 @@ cell = 72
 cell_id = "cell-070"
 kind = "assert"
 title = ""
-status = "carry"
-step = "TBD"
-note = "Задание 9: проверка"
+status = "drop"
+reason = "DiD и плацебо второй волны: в DGP домена нет предпериода и неслучайного назначения «списком директора»; неслучайный отбор не моделируется"
+note = "Задание 9: проверка — drop"
 
 [[element]]
 id = "cell:cell-075:stub"
@@ -298,9 +298,9 @@ cell = 78
 cell_id = "cell-075"
 kind = "stub"
 title = "match_controls"
-status = "carry"
-step = "TBD"
-note = "Задание 10: как исправить оценку (match_controls) — validate"
+status = "drop"
+reason = "мэтчинг контроля по предпериоду: в домене нет предпериода и неслучайной второй волны; баланс платформы до воздействия проверяется в K2 (PSI)"
+note = "Задание 10: мэтчинг контроля (match_controls) — drop: нет предпериода"
 
 [[element]]
 id = "cell:cell-076:solution"
@@ -308,9 +308,9 @@ cell = 79
 cell_id = "cell-076"
 kind = "solution"
 title = "match_controls"
-status = "carry"
-step = "TBD"
-note = "Задание 10: решение match_controls"
+status = "drop"
+reason = "мэтчинг контроля по предпериоду: в домене нет предпериода и неслучайной второй волны; баланс платформы до воздействия проверяется в K2 (PSI)"
+note = "Задание 10: решение match_controls — drop"
 
 [[element]]
 id = "cell:cell-077:assert"
@@ -318,9 +318,9 @@ cell = 80
 cell_id = "cell-077"
 kind = "assert"
 title = "synth_effect"
-status = "carry"
-step = "TBD"
-note = "Задание 10: проверка (synth_effect)"
+status = "drop"
+reason = "мэтчинг контроля по предпериоду: в домене нет предпериода и неслучайной второй волны; баланс платформы до воздействия проверяется в K2 (PSI)"
+note = "Задание 10: проверка — drop"
 
 [[element]]
 id = "cell:cell-083:stub"
@@ -329,7 +329,7 @@ cell_id = "cell-083"
 kind = "stub"
 title = "psi"
 status = "carry"
-step = "TBD"
+step = "K2"
 note = "Задание 11: PSI и adversarial validation (psi) — validate"
 
 [[element]]
@@ -339,7 +339,7 @@ cell_id = "cell-084"
 kind = "solution"
 title = "psi"
 status = "carry"
-step = "TBD"
+step = "K2"
 note = "Задание 11: решение psi"
 
 [[element]]
@@ -349,7 +349,7 @@ cell_id = "cell-085"
 kind = "assert"
 title = ""
 status = "carry"
-step = "TBD"
+step = "K2"
 note = "Задание 11: проверка"
 
 [[element]]
@@ -358,9 +358,9 @@ cell = 95
 cell_id = "cell-091"
 kind = "stub"
 title = "spillover_overstatement"
-status = "carry"
-step = "TBD"
-note = "Задание 12: насколько завышается оценка (spillover_overstatement) — validate"
+status = "drop"
+reason = "переток между магазинами: в DGP домена нет географической структуры и сетевых эффектов между единицами"
+note = "Задание 12: переток (spillover_overstatement) — drop: нет географии и сетевых эффектов"
 
 [[element]]
 id = "cell:cell-092:solution"
@@ -368,9 +368,9 @@ cell = 96
 cell_id = "cell-092"
 kind = "solution"
 title = "spillover_overstatement"
-status = "carry"
-step = "TBD"
-note = "Задание 12: решение spillover_overstatement"
+status = "drop"
+reason = "переток между магазинами: в DGP домена нет географической структуры и сетевых эффектов между единицами"
+note = "Задание 12: решение spillover_overstatement — drop"
 
 [[element]]
 id = "cell:cell-093:assert"
@@ -378,9 +378,9 @@ cell = 97
 cell_id = "cell-093"
 kind = "assert"
 title = ""
-status = "carry"
-step = "TBD"
-note = "Задание 12: проверка"
+status = "drop"
+reason = "переток между магазинами: в DGP домена нет географической структуры и сетевых эффектов между единицами"
+note = "Задание 12: проверка — drop"
 
 [[element]]
 id = "cell:cell-096:stub"
@@ -389,7 +389,7 @@ cell_id = "cell-096"
 kind = "stub"
 title = "format_effects"
 status = "carry"
-step = "TBD"
+step = "K2"
 note = "Задание 13: перевзвешивание по форматам (format_effects) — decide"
 
 [[element]]
@@ -399,7 +399,7 @@ cell_id = "cell-097"
 kind = "solution"
 title = "format_effects"
 status = "carry"
-step = "TBD"
+step = "K2"
 note = "Задание 13: решение format_effects"
 
 [[element]]
@@ -409,7 +409,7 @@ cell_id = "cell-098"
 kind = "assert"
 title = ""
 status = "carry"
-step = "TBD"
+step = "K2"
 note = "Задание 13: проверка"
 
 [[element]]
@@ -419,11 +419,11 @@ cell_id = "cell-103"
 kind = "extra"
 title = "Что решаем"
 status = "carry"
-step = "TBD"
-note = "«Что решаем», «Регламент для команды» и «Дополнительные задания» (3 задачи): слота для внеаудиторных заданий в формате нет — нужен слот или перенос в README"
+step = "K3"
+note = "«Что решаем» и «Регламент для команды» → K3; «Дополнительные задания» (3 задачи) слота в формате не имеют — решение в отчёте"
 
-# Условия сценария генератора: по одному assert; requires — ключ из skeleton.toml каркаса,
-# «schema» (гарантируется схемой комплекта ENV-141) или «TBD» (ключа нет — предложение в note).
+# Условия сценария генератора: по одному assert; requires — ключ из skeleton.toml каркаса
+# или «schema» (гарантируется схемой комплекта ENV-141); drop — с причиной в reason.
 
 [[element]]
 id = "gen:C0:1"
@@ -432,8 +432,8 @@ kind = "gen"
 label = "C0"
 title = "C0: без дыр должно остаться 855 магазинов без №13"
 status = "carry"
-requires = "TBD"
-note = "структура панели: без дыр 855 магазинов без №13 — предлагается requires `panel_complete`"
+requires = "schema"
+note = "структура таблиц (единица в одной группе кроме объявленной грязи, даты в окне, флаги 0/1) — гарантируется схемой домена ENV-141 и DGP; панели магазинов в домене нет"
 
 [[element]]
 id = "gen:C1:1"
@@ -441,9 +441,9 @@ line = 296
 kind = "gen"
 label = "C1"
 title = "C1: список директора из 40 магазинов вне пула"
-status = "carry"
-requires = "TBD"
-note = "список директора из 40 магазинов вне пула; пул 60 + 20 — предлагается `director_list_outside_pool`"
+status = "drop"
+reason = "список директора вне пула: в DGP домена нет панели магазинов и второй волны с неслучайным списком"
+note = "список директора вне пула — drop: нет панели магазинов и неслучайной второй волны"
 
 [[element]]
 id = "gen:C1:2"
@@ -451,9 +451,9 @@ line = 297
 kind = "gen"
 label = "C1"
 title = "C1: состав пула 60 + 20"
-status = "carry"
-requires = "TBD"
-note = "список директора из 40 магазинов вне пула; пул 60 + 20 — предлагается `director_list_outside_pool`"
+status = "drop"
+reason = "состав пула 60 + 20: в DGP домена нет панели магазинов и пула точек"
+note = "состав пула — drop: нет панели магазинов"
 
 [[element]]
 id = "gen:C2:1"
@@ -461,9 +461,9 @@ line = 298
 kind = "gen"
 label = "C2"
 title = "C2: нехватка товара — в трети самых крупных магазинов пула"
-status = "carry"
-requires = "TBD"
-note = "нехватка товара в трети крупнейших магазинов пула — предлагается `stockout_share`"
+status = "drop"
+reason = "нехватка товара в крупнейших магазинах: в домене нет товарных остатков и нехватки товара; операционный риск представлен контрольной метрикой ошибок оплаты"
+note = "нехватка товара — drop: нет товарных остатков; риск представлен контрольной метрикой ошибок оплаты"
 
 [[element]]
 id = "gen:C3:1"
@@ -471,9 +471,9 @@ line = 300
 kind = "gen"
 label = "C3"
 title = "C3: легенда нарушена"
-status = "carry"
-requires = "TBD"
-note = "легенда нарушена: check_uplift a > прочих > 0 > traffic_uplift; средний check_uplift формата a не выше прочих — предлагается `legend_uplifts`"
+status = "drop"
+reason = "легенда эффектов форматов магазинов: в DGP домена нет форматов магазинов и столбцов истинных эффектов"
+note = "легенда форматов — drop: нет форматов магазинов и истинных эффектов в данных"
 
 [[element]]
 id = "gen:C3:2"
@@ -481,9 +481,9 @@ line = 302
 kind = "gen"
 label = "C3"
 title = "C3: средний check_uplift формата a не выше прочих"
-status = "carry"
-requires = "TBD"
-note = "легенда нарушена: check_uplift a > прочих > 0 > traffic_uplift; средний check_uplift формата a не выше прочих — предлагается `legend_uplifts`"
+status = "drop"
+reason = "легенда эффектов форматов магазинов: в DGP домена нет форматов магазинов и столбцов истинных эффектов"
+note = "легенда форматов — drop"
 
 [[element]]
 id = "cell:cell-041:infra"
