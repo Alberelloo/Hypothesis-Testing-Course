@@ -797,6 +797,13 @@ ALLOWED_RX = [
     r"^reports/coder-ENV-37d-fix\.md$",
     r"^reports/coder-ENV-37d-p1-layer\.md$",
     r"^reports/coder-ENV-37d-p3-layer\.md$",
+    # ENV-37d-fix2: AI-трек и тесты П3 после перехода на синтетику (генератор generate_data.py, сид 2042)
+    r"^ai-track/generators\.toml$",
+    r"^tests/test_AI_26\.py$",
+    r"^tests/test_AI_27a\.py$",
+    r"^tests/test_AI_27b\.py$",
+    r"^tests/test_AI_24c\.py$",
+    r"^reports/coder-ENV-37d-fix2\.md$",
     r"^1\. Дизайн и анализ экспериментов/П3[^/]*/README\.md$",
 ]
 
