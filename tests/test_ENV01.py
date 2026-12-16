@@ -677,6 +677,9 @@ ALLOWED_RX = [
     r"^tests/test_ENV34c_p3\.py$",
     r"^tests/test_ENV34c_p1\.py$",
     r"^tests/test_ENV34c_p5\.py$",
+    # ENV-51 (переходы между блоками «Лектория», по GLM-02): тест и отчёт кодера.
+    r"^tests/test_ENV51\.py$",
+    r"^reports/coder-ENV-51\.md$",
     # ENV-34d (реестры переноса учебных элементов П1–П7 в комплект: practice-kit/migration/** и архив сфер
     # practice-kit/examples/legacy-contexts.md покрыты строкой `^practice-kit/` выше): тест реестров и сводный отчёт.
     r"^tests/test_ENV34d\.py$",
