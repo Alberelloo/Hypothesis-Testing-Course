@@ -687,6 +687,8 @@ ALLOWED_RX = [
     # ENV-34e-a (команды export/verify кита — репозиторий читки по export.json; practice-kit/** покрыт строкой
     # `^practice-kit/` выше): тест и отчёт кодера.
     r"^tests/test_ENV34e\.py$",
+    r"^tests/test_ENV34e_b\.py$",
+    r"^reports/coder-ENV-34e-b\.md$",
     r"^reports/coder-ENV-34e-a\.md$",
     # ENV-41 (боковое оглавление главной шире и целиком в кадре без внутренней прокрутки): тест и отчёты;
     # env/ покрыт строкой `^env/` выше.
