@@ -4823,7 +4823,8 @@ def test_neg_env38_pinned_detectors(base, env38_pristine, tmp_path):
             (lambda nb: nb["cells"][pos].__setitem__("outputs", [
                 {"output_type": "stream", "name": "stdout", "text": ["x\n"]}]), want("outputs изменён")),
             (lambda nb: _env42a_word(_by_cid(nb)[other]), f"({other}): source изменён вне чисел"),
-            (lambda nb: _env42b_append(_by_cid(nb)[code], "x = 1\n"), f"({code}): source изменён")):
+            (lambda nb: _env42b_append(_by_cid(nb)[code], "x = 1\n"),
+             f"({code}): source изменён (сверх строки SEED и явного сида)")):
         errs = run(fn)
         assert len(errs) == 1 and errs[0].endswith(tail), (tail, errs)
     errs = run(lambda nb: _env42a_nums(nb["cells"][pos]), rev=base)           # «в markdown только числа» — не для записи

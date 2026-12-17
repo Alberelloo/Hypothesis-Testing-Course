@@ -14,6 +14,7 @@ import tarfile
 from pathlib import Path
 
 import pytest
+from _pytest.compat import ascii_escaped  # noqa: E402  — экранирование id параметров при сборке (pytest)
 
 TESTS = Path(__file__).resolve().parent
 ROOT = TESTS.parent
@@ -508,8 +509,46 @@ def test_inv_5_collected_tests_not_fewer_than_parent(fname, parent_tree, head_tr
     assert rc0 == 0, f"collect на родителе: rc={rc0}\n{log0[-1500:]}"
     assert rc1 == 0, f"collect на HEAD: rc={rc1}\n{log1[-1500:]}"
     missing = sorted(set(ids0) - set(ids1))
-    assert not missing, f"пропали тесты относительно родителя: {missing}"
-    assert len(ids1) >= len(ids0), f"собрано {len(ids1)} < {len(ids0)}"
+    retired = _retired_params(fname, parent_tree, head_tree, ids1)   # ENV-63a: параметры снятых строк пререквизитов
+    assert not [m for m in missing if m not in retired], f"пропали тесты относительно родителя: {[m for m in missing if m not in retired]}"
+    assert not [r for r in retired if r in ids1], "снятые параметры вернулись в коллекцию"
+    assert len(ids1) >= len(ids0) - len(retired), f"собрано {len(ids1)} < {len(ids0)} − {len(retired)} (снятые ENV-56a)"
+
+
+# ENV-63a: параметризация test_B08::test_inv_4_prereq_key_row_has_all_numbers идёт по строкам таблицы пререквизитов
+# README (PREREQ_KEYS). ENV-56a (d9bf1d4, спека ENV-56 §A, ADR 0042 «Слой ENV-56a») сократила таблицу до трёх строк —
+# параметры снятых строк пропали из коллекции. Это не потеря проверок: снятие строк — само инвариант HEAD
+# (PREREQ_REMOVED и test_inv_4_prereq_section_placed_and_structured). Пропущены могут быть ровно id этой параметризации
+# с ключами, снятыми из PREREQ_KEYS (сверка литералов родителя и HEAD по ast, без импорта), и ни один иной тест.
+RETIRED_PARAMS = {"test_B08.py": "test_inv_4_prereq_key_row_has_all_numbers"}
+
+
+def _literal(src, name):
+    """Значение литерала `name = [...]` из исходника теста (ast.literal_eval), без импорта модуля."""
+    for node in ast.parse(src).body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
+            return ast.literal_eval(node.value)
+    raise AssertionError(f"в исходнике нет литерала {name}")
+
+
+def _retired_params(fname, parent_tree, head_tree, ids1):
+    """ENV-63a: id параметров, пропавших из коллекции HEAD вместе со снятыми строками пререквизитов (пусто для
+    файлов вне RETIRED_PARAMS): ключи PREREQ_KEYS родителя, которых нет в PREREQ_KEYS HEAD; HEAD обязан назвать снятые
+    строки (PREREQ_REMOVED) и держать тест, снимающий их; параметры HEAD — ровно по его PREREQ_KEYS."""
+    if fname not in RETIRED_PARAMS:
+        return set()
+    test = RETIRED_PARAMS[fname]
+    src0, src1 = (read(Path(tree) / "tests" / fname) for tree in (parent_tree, head_tree))
+    keys0 = [k for k, _ in _literal(src0, "PREREQ_KEYS")]
+    keys1 = [k for k, _ in _literal(src1, "PREREQ_KEYS")]
+    gone = [k for k in keys0 if k not in keys1]
+    assert gone and len(keys1) < len(keys0), f"PREREQ_KEYS не сокращались: {keys0} → {keys1}"
+    assert _literal(src1, "PREREQ_REMOVED"), "HEAD не называет снятые строки пререквизитов (PREREQ_REMOVED)"
+    assert "def test_inv_4_prereq_section_placed_and_structured" in src1 and "ENV-56a" in src1, \
+        "HEAD не держит тест, снимающий строки пререквизитов (ENV-56a)"
+    live = {f"tests/{fname}::{test}[{ascii_escaped(k)}]" for k in keys1}   # pytest экранирует не-ASCII id при сборке
+    assert {i for i in ids1 if i.startswith(f"tests/{fname}::{test}[")} == live, "параметры HEAD вне его PREREQ_KEYS"
+    return {f"tests/{fname}::{test}[{ascii_escaped(k)}]" for k in gone}
 
 
 def test_inv_5_b08_inv1_collects_21_params_and_reads_revision(head_tree):

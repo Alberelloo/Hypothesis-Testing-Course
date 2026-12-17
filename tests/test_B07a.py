@@ -33,7 +33,28 @@ CSV_NAMES = ["assignments.csv", "events.csv", "pre_period.csv"]
 COURSE_README = COURSE / "README.md"
 PLAN = ROOT / "PLAN.md"
 ADR4 = ROOT / "docs" / "decisions" / "0004-learning-order.md"
-VENV_PY = ROOT / ".venv-tests" / "bin" / "python"
+
+
+def _pinned_python():
+    """Интерпретатор закреплённого окружения (CLAUDE.md §8, ADR 0028). ENV-63a: venv репозитория ищется в раскладке
+    текущей платформы — POSIX (.venv-tests/bin/python) или Windows (.venv-tests/Scripts/python.exe); если venv этой
+    раскладки нет вовсе (в образе course-tests пины стоят в самом образе, а смонтированный venv хоста — чужой платформы)
+    — интерпретатор, которым запущены сами тесты (sys.executable: тесты и дочерние процессы идут им же). Каталог раскладки
+    есть, а интерпретатора в нём нет — ошибка, а не запасной путь."""
+    venv = ROOT / ".venv-tests"
+    layout = ("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")
+    if (venv / layout[0]).exists():
+        exe = venv / layout[0] / layout[1]
+        assert exe.exists(), f"{venv / layout[0]} есть, но в нём нет {layout[1]}"
+        return exe
+    return Path(sys.executable)
+
+
+VENV_PY = _pinned_python()
+# ENV-63a: с ENV-37c (a0d778a, specs/ENV-37 §E) генератор П7 зависит от модулей репозитория env/schema.py и
+# env/schema_convert.py (единая схема данных practice-data/1). Для импорта в изолированной папке копируются ровно они;
+# новая зависимость генератора от репозитория без правки здесь = ModuleNotFoundError в тесте INV-2 (красный).
+GEN_REPO_DEPS = (ROOT / "env" / "schema.py", ROOT / "env" / "schema_convert.py")
 RAW_PREFIX = "https://github.com/Alberelloo/Hypothesis-Testing-Course/tree/main/"
 
 PASSPORT = ("> **Курс:** Дизайн и анализ экспериментов · **Тип:** семинар · **Время:** 3 ч · "
@@ -178,17 +199,21 @@ def test_inv_2_seed_int_and_randomness_only_via_default_rng():
 
 
 def test_inv_2_import_of_generator_writes_no_data_files(tmp_path):
-    """INV-2 (спека, «Данные»): импорт модуля не пишет файлов (генерация под __main__)."""
+    """INV-2 (спека, «Данные»): импорт модуля не пишет файлов (генерация под __main__).
+    ENV-63a: генератор копируется вместе с двумя модулями env/, от которых зависит (ENV-37c), — иначе импорт падает
+    по ModuleNotFoundError раньше, чем дойдёт до проверок; лишними считаются любые файлы, кроме них и __pycache__."""
     d = tmp_path / "gen"
     d.mkdir()
-    shutil.copy(GEN, d / "generate_data.py")
+    for f in (GEN, *GEN_REPO_DEPS):
+        shutil.copy(f, d / f.name)
     r = subprocess.run([sys.executable, "-I", "-c",
                         "import sys; sys.path.insert(0, sys.argv[1]); import generate_data",
                         str(d)], cwd=str(tmp_path), capture_output=True, encoding="utf-8", timeout=300)
     assert r.returncode == 0, r.stderr[-1500:]
     names = {p.name for p in d.iterdir()}
     assert not (names & set(CSV_NAMES)), f"при импорте записаны данные: {names}"
-    assert names <= {"generate_data.py", "__pycache__"}, f"лишние файлы после импорта: {names}"
+    allowed = {"generate_data.py", "__pycache__", *(f.name for f in GEN_REPO_DEPS)}
+    assert names <= allowed, f"лишние файлы после импорта: {names - allowed}"
 
 
 # ---------- INV-3 (исполняемость ноутбука) ----------
@@ -220,8 +245,8 @@ def test_inv_3_code_imports_within_allowed_set():
 
 @pytest.mark.slow
 def test_inv_3a_concatenated_code_cells_run_with_agg_backend(tmp_path):
-    """INV-3a (спека): склейка code-ячеек исполняется в .venv-tests/bin/python, cwd = папка П7,
-    MPLBACKEND=Agg, код 0 (таймаут 600 с)."""
+    """INV-3a (спека): склейка code-ячеек исполняется интерпретатором закреплённого окружения (VENV_PY: venv репозитория
+    либо интерпретатор тестов — ENV-63a), cwd = папка П7, MPLBACKEND=Agg, код 0 (таймаут 600 с)."""
     assert VENV_PY.exists(), f"нет {VENV_PY}: создайте .venv-tests (CLAUDE.md §8)"
     script = tmp_path / "concat_p7.py"
     script.write_text(_code_concat(load_nb()), encoding="utf-8")
@@ -648,6 +673,10 @@ def test_inv_6_numbering_map_covers_corpus_22_rows():
     assert p7[0] == "—" and p7[2] == "M7" and p7[3] == str(n_all) and p7[4] == "`П7. Финальный кейс`", p7
 
 
+# ENV-63a: с ENV-37c (a0d778a, единая схема practice-data/1) столбец ts — момент с суффиксом Z (UTC), и эталон разбирает
+# его как pd.to_datetime(..., utc=True).dt.tz_localize(None). Разбор времени в «ленивом» решении тот же, что в эталоне
+# (сверяется в тесте), иначе оно падает по TypeError раньше проверки — и тест проверял бы устаревший разбор времени, а не
+# дефект. Дефект прежний: пользователи в обеих группах не удаляются, counts пуст.
 LAZY_CLEAN_LOGS = '''
 def clean_logs(assignments, events, start, end):
     # «ленивое» решение: не удаляет пользователей в обеих группах, оставляет первую строку назначения
@@ -655,7 +684,7 @@ def clean_logs(assignments, events, start, end):
     is_bot = assignments["user_agent"].str.contains("bot", case=False)
     a = assignments[~is_bot].drop_duplicates("user_id").reset_index(drop=True)
     e = events.drop_duplicates()
-    ts = pd.to_datetime(e["ts"])
+    ts = pd.to_datetime(e["ts"], utc=True).dt.tz_localize(None)
     e = e[(ts >= start) & (ts < end)]
     e = e[e["user_id"].isin(a["user_id"])].reset_index(drop=True)
     return a, e, counts
@@ -683,8 +712,11 @@ def _run_task1_check(solution_src, tmp_path, name):
 def test_inv_4_task1_check_rejects_lazy_clean_logs(tmp_path):
     """INV-4 (круг 2): «ленивое» clean_logs (drop_duplicates без удаления пользователей в обеих группах)
     подставляется вместо решения; ячейка-проверка задания 1 обязана дать AssertionError именно по
-    пользователям в обеих группах."""
+    пользователям в обеих группах. Скрипт идёт интерпретатором закреплённого окружения (VENV_PY)."""
     assert VENV_PY.exists(), f"нет {VENV_PY}"
+    _, solution, _ = _task1_parts()   # ENV-63a: разбор ts в «ленивом» решении — строка в строку как в эталоне
+    ref_ts = [ln.strip() for ln in solution.splitlines() if ln.strip().startswith('ts = pd.to_datetime(e["ts"]')]
+    assert len(ref_ts) == 1 and ref_ts[0] in LAZY_CLEAN_LOGS, f"разбор ts «ленивого» решения расходится с эталоном: {ref_ts}"
     r = _run_task1_check(LAZY_CLEAN_LOGS, tmp_path, "lazy_check.py")
     assert r.returncode != 0, "проверка задания 1 приняла ленивое решение"
     assert "AssertionError" in r.stderr and "пользователи в обеих группах не удалены" in r.stderr, (

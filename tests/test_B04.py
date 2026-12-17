@@ -74,7 +74,14 @@ P2_OUTPUT_CHECKED = NEW_P2_IDS | {"516ba9a6"}
 # эффективная версия: из самого позднего коммита цепочки (задача записи + ENV-09a…e), достижимого из B04_LATER_FROM
 # (по умолчанию HEAD), если он новее родителя B04; без записи — родитель (механизм тот же, что LATER_EDITS в test_Q17).
 # Что слой вправе менять относительно родителя и живость записи — test_inv_4_p2_later_edit_is_outputs_only_and_live.
-P2_LATER_EDITS = {NBP2: "ENV-09e-p2"}
+# ENV-63a: в цепочку добавлен слой ENV-37c (a0d778a, ADR 0042 «Слой ENV-37c») — П2 перевыполнена после перехода на единую
+# схему данных: в четырёх ячейках (P2_37C_RENAMED) source отличается от родителя ровно заменой revenue → revenue_rub, у
+# code-ячеек изменились outputs/execution_count. Эталон — новейшее звено цепочки (ENV-37c); что оно вправе менять
+# относительно своего родителя и его живость — test_inv_4_p2_37c_layer_is_rename_only_and_live.
+P2_LATER_EDITS = {NBP2: ("ENV-09e-p2", "ENV-37c")}   # звенья цепочки эталона, от старого к новому
+P2_37C = "ENV-37c"
+P2_37C_RENAMED = {"ba835665", "e3594ca8", "88e689fc", "84aec01f"}   # ячейки, где слой менял source (markdown ×2, code ×2)
+P2_37C_RENAME = ("revenue", "revenue_rub")                            # единственная разрешённая замена — имя столбца схемы
 ENV09_FAMILY = ("ENV-09a", "ENV-09b", "ENV-09c", "ENV-09d", "ENV-09e")
 B04_LATER_FROM = os.environ.get("B04_LATER_FROM", "HEAD")
 SEED_LINE = re.compile(r"[ \t]*SEED[ \t]*=[ \t]*\d+[ \t]*(?:#.*)?")
@@ -91,11 +98,12 @@ def _is_task(subj, task):
     return subj == task or subj.startswith((task + ":", task + "-"))
 
 
-def _chain_commit(rel, task, later_from=B04_LATER_FROM):
-    """Самый поздний из коммитов цепочки (задача записи + семейство ENV-09a…e), достижимый из later_from и меняющий
-    rel; None, если таких нет."""
+def _chain_commit(rel, tasks, later_from=B04_LATER_FROM):
+    """Самый поздний из коммитов цепочки (задача записи или кортеж задач-звеньев + семейство ENV-09a…e), достижимый из
+    later_from и меняющий rel; None, если таких нет."""
+    tasks = (tasks,) if isinstance(tasks, str) else tasks
     best = None
-    for t in dict.fromkeys((task, *ENV09_FAMILY)):
+    for t in dict.fromkeys((*tasks, *ENV09_FAMILY)):
         for ln in _git("log", later_from, "--format=%H%x09%s", "--", rel).splitlines():
             h, subj = ln.split("\t", 1)
             if _is_task(subj, t):
@@ -106,7 +114,8 @@ def _chain_commit(rel, task, later_from=B04_LATER_FROM):
 
 
 def _p2_layer(later_from=B04_LATER_FROM):
-    """(sha, ячейки) версии П2 слоя ENV-09e-p2, если он новее родителя B04; иначе (None, ячейки родителя)."""
+    """(sha, ячейки) эффективной версии П2 (новейшее звено цепочки P2_LATER_EDITS), если оно новее родителя B04;
+    иначе (None, ячейки родителя)."""
     old = _nb(NBP2, B04_PARENT)["cells"]
     sha = _chain_commit(NBP2, P2_LATER_EDITS[NBP2], later_from)
     if sha is not None and _is_ancestor(B04_PARENT, sha):
@@ -116,7 +125,7 @@ def _p2_layer(later_from=B04_LATER_FROM):
 
 def _p2_outputs_violations(cur=None, later_from=B04_LATER_FROM):
     """INV-4: id ячеек П2 вне списка новых (b04a5b01…05, 516ba9a6), чьи outputs отличны от эффективной версии
-    (родитель B04 + слой ENV-09e-p2 по записи P2_LATER_EDITS)."""
+    (родитель B04 + цепочка слоёв ENV-09e-p2, ENV-37c по записи P2_LATER_EDITS)."""
     cur = _nb(NBP2)["cells"] if cur is None else cur
     old = _nb(NBP2, B04_PARENT)["cells"]
     ref = {_cid(c): c for c in _p2_layer(later_from)[1]}
@@ -393,8 +402,8 @@ def test_inv_4_p2_text_changes():
 
 def test_inv_4_p2_outputs_match_parent_outside_new_cells():
     """INV-4: у всех ячеек П2, кроме новых (b04a5b01…05) и 516ba9a6, outputs совпадают с эффективной версией —
-    родителем d67f29a, а после перевыполнения ENV-09e-p2 (ENV-25): версией слоя (запись P2_LATER_EDITS).
-    Набор новых ячеек — ровно b04a5b01…05."""
+    родителем d67f29a, а после перевыполнений ENV-09e-p2 (ENV-25) и ENV-37c (ENV-63a): версией новейшего звена
+    цепочки (запись P2_LATER_EDITS). Набор новых ячеек — ровно b04a5b01…05."""
     cur = _nb(NBP2)["cells"]
     old = _nb(NBP2, B04_PARENT)["cells"]
     cur_ids = {_cid(c) for c in cur}
@@ -416,10 +425,12 @@ def test_inv_4_p2_later_edit_is_outputs_only_and_live():
     """ENV-25 (защита записи P2_LATER_EDITS): коммит ENV-09e-p2 меняет П2 относительно своего родителя только
     outputs/execution_count code-ячеек и — одну строку SEED в первой code-ячейке; id, порядок, тип, metadata,
     markdown и source остальных ячеек — как у родителя (markdown-ключ V6 добавлен раньше слоя и проверен INV-4 выше).
-    Запись живая: слой, отключённый на родителе коммита ENV-09e-p2, делает INV-4 красным."""
-    sha, layer = _p2_layer()
+    Запись живая: outputs слоя отличаются от родителя; слой, отключённый на родителе коммита ENV-09e-p2, делает INV-4
+    красным (ENV-63a: звено ENV-37c новее и проверено отдельно — test_inv_4_p2_37c_layer_is_rename_only_and_live)."""
+    sha = _chain_commit(NBP2, P2_LATER_EDITS[NBP2][0])
     assert sha is not None, "нет коммита ENV-09e-p2, меняющего П2 (достижимого из B04_LATER_FROM)"
     assert sha == _chain_commit(NBP2, "ENV-09e"), "последнее изменение П2 в семействе ENV-09 сделал не ENV-09e-p2"
+    layer = _nb(NBP2, sha)["cells"]
     # слой сверяется со своим родителем: что именно коммит ENV-09e-p2 поменял в П2 (B04, V6 и другие правки
     # source сделаны раньше слоя и к нему не относятся)
     before = {_cid(c): c for c in _nb(NBP2, f"{sha}^")["cells"]}
@@ -477,6 +488,88 @@ def _p2_layer_violations(layer, old_by):
                 errs.append(f"{cid}: слой меняет {diff} сверх outputs и строки SEED в первой code-ячейке")
         seen_code = True
     return errs
+
+
+def _p2_37c_layer_violations(layer, old_by):
+    """ENV-63a: чем ячейки слоя ENV-37c отличаются от родителя коммита сверх разрешённого (пустой список = норма):
+    code-ячейка — только outputs/execution_count; source — только в записанных ячейках P2_37C_RENAMED и ровно заменой
+    revenue → revenue_rub (P2_37C_RENAME); ячейки родителя не удалены и не добавлены."""
+    errs = []
+    for c in layer:
+        cid = _cid(c)
+        o = old_by.get(cid)
+        if o is None:
+            errs.append(f"{cid}: ячейка добавлена слоем")
+            continue
+        if c["cell_type"] != o["cell_type"]:
+            errs.append(f"{cid}: тип ячейки изменён")
+            continue
+        diff = sorted(k for k in set(c) | set(o) if k not in P2_REEXEC_KEYS and c.get(k) != o.get(k))
+        if not diff:
+            continue
+        if diff == ["source"] and cid in P2_37C_RENAMED and _src(c) == _src(o).replace(*P2_37C_RENAME):
+            continue
+        errs.append(f"{cid}: слой меняет {diff} сверх outputs/execution_count и замены {' → '.join(P2_37C_RENAME)} "
+                    f"в записанных ячейках")
+    if len(layer) != len(old_by):
+        errs.append(f"число ячеек изменено: {len(old_by)} -> {len(layer)}")
+    return errs
+
+
+def test_inv_4_p2_37c_layer_is_rename_only_and_live():
+    """ENV-63a (защита звена ENV-37c цепочки эталона outputs П2): коммит ENV-37c меняет П2 относительно своего родителя
+    только outputs/execution_count code-ячеек и source четырёх записанных ячеек (P2_37C_RENAMED) — ровно заменой
+    revenue → revenue_rub (имя столбца единой схемы данных); id, порядок, тип, metadata и прочие source — как у родителя.
+    Звено новее ENV-09e-p2 и есть эффективный эталон (_p2_layer); запись живая: outputs слоя отличаются от родителя,
+    и без слоя (B04_LATER_FROM=<родитель слоя>) INV-4 красный. Детекторы (слой подменяется в памяти): строка кода,
+    слово в markdown, metadata, тип, источник записанной ячейки сверх замены, удаление ячейки — ровно одна ошибка;
+    outputs и execution_count любой code-ячейки, точная замена в записанной ячейке — свободно."""
+    sha = _chain_commit(NBP2, P2_37C)
+    assert sha is not None, "нет коммита ENV-37c, меняющего П2 (достижимого из B04_LATER_FROM)"
+    sha09 = _chain_commit(NBP2, P2_LATER_EDITS[NBP2][0])
+    assert sha09 is not None and _is_ancestor(sha09, sha) and sha09 != sha, "звено ENV-37c новее ENV-09e-p2"
+    assert _p2_layer()[:1] == (sha,), "эффективный эталон П2 — новейшее звено цепочки (ENV-37c)"
+    layer = _nb(NBP2, sha)["cells"]
+    before = {_cid(c): c for c in _nb(NBP2, f"{sha}^")["cells"]}
+    assert _p2_37c_layer_violations(layer, before) == []
+    assert sorted(_cid(c) for c in layer if _cid(c) in before and _src(c) != _src(before[_cid(c)])) == sorted(P2_37C_RENAMED)
+    assert {(_cid(c), c["cell_type"]) for c in layer if _cid(c) in P2_37C_RENAMED} == {
+        ("ba835665", "markdown"), ("e3594ca8", "markdown"), ("88e689fc", "code"), ("84aec01f", "code")}
+    assert any(c.get("outputs") != before[_cid(c)].get("outputs") for c in layer if _cid(c) in before), \
+        "запись мертва: outputs слоя совпадают с его родителем"
+    parent = _git("rev-parse", f"{sha}^").strip()
+    assert _p2_outputs_violations(later_from=parent), "без слоя ENV-37c INV-4 обязан быть красным"
+    code = next(_cid(c) for c in layer if _cid(c) in before and c["cell_type"] == "code")
+    other_code = next(_cid(c) for c in layer if _cid(c) in before and c["cell_type"] == "code" and _cid(c) not in P2_37C_RENAMED)
+    md = next(_cid(c) for c in layer if _cid(c) in before and c["cell_type"] == "markdown" and _cid(c) not in P2_37C_RENAMED)
+
+    def run(fn):
+        bad = copy.deepcopy(layer)
+        fn({_cid(c): c for c in bad}, bad)
+        return _p2_37c_layer_violations(bad, before)
+
+    def add(by, cid, line):
+        by[cid]["source"] = list(_src_lines(by[cid])) + [line]
+
+    for fn, cid in (
+            (lambda by, nb: add(by, other_code, "x = 1\n"), other_code),
+            (lambda by, nb: add(by, "88e689fc", "x = 1\n"), "88e689fc"),                         # записанная code-ячейка
+            (lambda by, nb: add(by, md, "новое слово\n"), md),
+            (lambda by, nb: add(by, "ba835665", "новое слово\n"), "ba835665"),                 # записанная markdown-ячейка
+            (lambda by, nb: by[other_code].setdefault("metadata", {}).__setitem__("env63a", True), other_code),
+            (lambda by, nb: by[md].__setitem__("cell_type", "raw"), md),
+            (lambda by, nb: by["e3594ca8"].__setitem__("source", _src(by["e3594ca8"]).replace(
+                "revenue_rub", "revenue_rub_rub")), "e3594ca8"),                                # замена сверх записанной
+            (lambda by, nb: by[md].__setitem__("source", _src(before[md]).replace(*P2_37C_RENAME) + " слово\n"), md),
+            (lambda by, nb: nb.pop(), None)):
+        errs = run(fn)
+        assert len(errs) == 1 and errs[0].startswith(f"{cid}:" if cid else "число ячеек изменено"), (cid, errs)
+    for fn in (lambda by, nb: by[other_code].__setitem__("outputs", [
+            {"output_type": "stream", "name": "stdout", "text": ["перевыполнение"]}]),
+            lambda by, nb: by[code].__setitem__("execution_count", 999),
+            lambda by, nb: by["ba835665"].__setitem__("source", list(_src_lines(by["ba835665"]))),
+            lambda by, nb: by[md].__setitem__("source", copy.deepcopy(before[md]["source"]))):   # представление — как у родителя
+        assert run(fn) == [], fn
 
 
 # ---------------------------------------------------------------- INV-5 (П2 исполняемость, медленный)
