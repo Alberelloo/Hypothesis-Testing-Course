@@ -230,6 +230,42 @@ def test_inv_58_8_l16_pairs_are_themed_text_and_light():
         assert light.startswith("<?xml") and dark.startswith("<?xml") and "viewBox" in light
 
 
+def _exec_cell(src, name, ns):
+    """ENV-64b: исполнение источника ячейки (Agg) → (stdout, номера фигур, созданных исполнением). Число фигур —
+    разность `plt.get_fignums()` до/после, а не абсолютное (тот же приём, что `test_ENV58._exec_cell`, ENV-64): pyplot —
+    глобальное состояние процесса pytest, и в полном прогоне к моменту теста может быть открыта фигура, оставленная
+    earlier-тестом (2 вместо 1 в первой итерации). Вызывающий после исполнения делает `plt.close("all")` — дальше
+    состояние не утекает."""
+    before = set(plt.get_fignums())
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        exec(compile(src, name, "exec"), ns)
+    return out.getvalue(), set(plt.get_fignums()) - before
+
+
+def _stored_streams(by):
+    return ["".join("".join(o["text"]) for o in by[cid]["outputs"] if o["output_type"] == "stream") for cid in L16_NEW_CODE]
+
+
+def _run_l16_cells(by):
+    """ENV-64b: `gen002` (тема, палитра, rng — как в ноутбуке) и следом пять `l16-fisher-*` ячеек, внутри
+    `matplotlib.rc_context()` → (ns, streams, created, open_at_count): печать ячеек, число фигур, созданных каждой
+    (разность до/после), и абсолютное число открытых фигур pyplot в момент подсчёта — по нему детектор отличает чужую
+    фигуру от фигуры исполнения. После каждой ячейки `plt.close("all")` — как было до правки: состояние не утекает
+    следующим тестам."""
+    ns, streams, created, open_at_count = {}, [], [], []
+    with matplotlib.rc_context(), warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        exec(compile(_src(by["gen002"]), "gen002", "exec"), ns)
+        for cid in L16_NEW_CODE:
+            out, figs = _exec_cell(_src(by[cid]), cid, ns)
+            streams.append(out)
+            created.append(len(figs))
+            open_at_count.append(len(plt.get_fignums()))
+            plt.close("all")
+    return ns, streams, created, open_at_count
+
+
 def test_inv_58_9_l16_cloud_reproduces_outputs_and_numbers_in_text():
     """ENV-58b-9: исполнение источников пяти ячеек (Agg, после ячейки настройки `gen002`) печатает ровно сохранённый
     текст и строит по одной фигуре; облако — 100 500 пар; числа в тексте — из вывода: «100 500 комбинаций» = размер
@@ -237,18 +273,8 @@ def test_inv_58_9_l16_cloud_reproduces_outputs_and_numbers_in_text():
     совпадает со `scipy.stats.combine_pvalues(..., "fisher")` — тем методом, что в `gen032`."""
     nb = _load(_l16_notebook_path())
     by = {_cid(c): c for c in nb["cells"]}
-    ns, streams, figs = {}, [], []
-    with matplotlib.rc_context(), warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        exec(compile(_src(by["gen002"]), "gen002", "exec"), ns)                  # тема, палитра, rng — как в ноутбуке
-        for cid in L16_NEW_CODE:
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                exec(compile(_src(by[cid]), cid, "exec"), ns)
-            streams.append(out.getvalue())
-            figs.append(len(plt.get_fignums()))
-            plt.close("all")
-    stored = ["".join("".join(o["text"]) for o in by[cid]["outputs"] if o["output_type"] == "stream") for cid in L16_NEW_CODE]
+    ns, streams, figs, _ = _run_l16_cells(by)
+    stored = _stored_streams(by)
     assert streams == stored and figs == [1] * 5, (streams, stored, figs)
     pairs = ns["pairs"]
     assert ns["N_PAIRS"] == 100_500 and pairs.shape == (100_500, 2)
@@ -268,3 +294,21 @@ def test_inv_58_9_l16_cloud_reproduces_outputs_and_numbers_in_text():
     assert r"\simeq 0.18$" in md["fisher-md-0051"] and f"{share_045:.2f}" == "0.18"
     assert "P[0.051, 0.051] = 0.018" in md["fisher-md-interpretation"] and f"{share_0051:.3f}" == "0.018"
     assert ns["p_meta"] == share_0051
+
+
+def test_inv_58_9_detector_foreign_figure_open_before_exec_is_not_counted():
+    """ENV-64b, детектор сценария полного прогона: до исполнения открыта чужая фигура (утечка earlier-теста).
+    Прежнее абсолютное условие `len(plt.get_fignums())` давало в первой итерации 2 — красное ([2, 1, 1, 1, 1] != [1]*5);
+    `_exec_cell` считает только фигуры исполнения — по одной на ячейку, печать та же; после `plt.close("all")` открытых
+    фигур нет (тест не утекает дальше)."""
+    by = {_cid(c): c for c in _load(_l16_notebook_path())["cells"]}
+    try:
+        plt.close("all")                                       # сценарий задаём сами: ровно одна чужая фигура
+        foreign = plt.figure()
+        assert foreign.number in plt.get_fignums()
+        _ns, streams, figs, open_at_count = _run_l16_cells(by)
+        assert streams == _stored_streams(by) and figs == [1] * 5, (streams, figs)   # чужая фигура в счёт не попадает
+        assert open_at_count == [2, 1, 1, 1, 1], open_at_count    # при подсчёте первой ячейки чужая ещё открыта — старое условие красное
+        assert plt.get_fignums() == []                           # после close("all") открытых фигур нет
+    finally:
+        plt.close("all")
