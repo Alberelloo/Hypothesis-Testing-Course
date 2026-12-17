@@ -17,7 +17,12 @@
   INV-2  детектор ловит дефект: в копии ячейки пункту возвращают отступ 2 (как до правки) — дефект найден.
   INV-3  правка ENV-15 затронула ровно 4 markdown-ячейки (44 строки) в лекциях 01, 13, 16 и ничего
          сверх: metadata, outputs, id, code-ячейки не менялись, в затронутых `source` изменились
-         только ведущие пробелы этих строк.
+         только ведущие пробелы этих строк. Проверяется на самой правке — база (родитель коммита
+         «ENV-15:») ↔ коммит правки; пока правка не закоммичена — дерево. Сравнивать с текущим деревом
+         по всем ячейкам нельзя: с 2026-12-11 ноутбуки правили другие задачи (ENV-08a-fix3, ENV-40,
+         ENV-42a, ENV-46, ENV-58b, …) — их охраняют свои тесты и слои `tests/test_AI_core_untouched.py`.
+         На текущем дереве проверяется то, что принадлежит ENV-15: в этих четырёх ячейках с тех пор
+         изменились только ведущие пробелы (те же 44 строки).
 """
 import json
 import re
@@ -268,44 +273,109 @@ def _git(*args):
     return r.stdout
 
 
-def _env15_base():
-    """Ревизия до правки ENV-15: родитель коммита «ENV-15:», а пока правка не закоммичена — HEAD."""
+def _env15_revisions():
+    """(база, правка): база — ревизия до правки ENV-15 (родитель коммита «ENV-15:»), правка — сам коммит;
+    пока правка не закоммичена — (HEAD, None): правкой считается дерево."""
     rows = _git("log", "--format=%H%x1f%s").splitlines()
     for row in rows:
         h, _, subj = row.partition("\x1f")
         if subj.startswith("ENV-15:"):
-            return _git("rev-parse", h + "^").strip()
-    return _git("rev-parse", "HEAD").strip()
+            return _git("rev-parse", h + "^").strip(), h
+    return _git("rev-parse", "HEAD").strip(), None
+
+
+def _indent_only_changes(c0, c1, where):
+    """Число строк markdown-ячейки, в которых изменились только ведущие пробелы, и только в сторону роста;
+    изменено что-либо ещё (metadata, id, число строк, текст строки, отступ уменьшился) — assert."""
+    d0, d1 = dict(c0), dict(c1)
+    s0, s1 = d0.pop("source", None), d1.pop("source", None)
+    assert c0.get("cell_type") == "markdown" and c1.get("cell_type") == "markdown", f"{where}: не markdown-ячейка"
+    assert d0 == d1, f"{where}: изменено что-то кроме source"
+    t0, t1 = "".join(s0 or []), "".join(s1 or [])
+    if t0 == t1:
+        return 0
+    l0, l1 = t0.split("\n"), t1.split("\n")
+    assert len(l0) == len(l1), (where, len(l0), len(l1))
+    changed = 0
+    for a, b in zip(l0, l1):
+        assert a.lstrip(" ") == b.lstrip(" ") or (a.strip() == "" and b.strip() == ""), (where, a, b)
+        if a != b:
+            assert len(b) - len(b.lstrip(" ")) > len(a) - len(a.lstrip(" ")), (where, a, b)
+            changed += 1
+    return changed
 
 
 def test_ENV15_change_scope_only_indent_in_four_cells():
     if not (ROOT / ".git").exists():
         pytest.skip("нет истории git: объём правки ENV-15 не проверить")
-    base = _env15_base()
+    base, fix = _env15_revisions()
+    books = notebooks()
+
+    # (1) Объём самой правки ENV-15: база ↔ коммит правки, все 24 ноутбука, все ячейки.
     touched, changed_lines = {}, 0
-    for lid, path in notebooks():
+    for lid, path in books:
         rel = path.relative_to(ROOT).as_posix()
         was = json.loads(_git("show", f"{base}:{rel}"))
-        now = load(path)
+        now = load(path) if fix is None else json.loads(_git("show", f"{fix}:{rel}"))
         assert {k: v for k, v in was.items() if k != "cells"} == {k: v for k, v in now.items() if k != "cells"}, rel
         assert len(was["cells"]) == len(now["cells"]), rel
         for i, (c0, c1) in enumerate(zip(was["cells"], now["cells"])):
-            d0, d1 = dict(c0), dict(c1)
-            s0, s1 = d0.pop("source", None), d1.pop("source", None)
             if c0.get("cell_type") != "markdown":
                 assert c0 == c1, f"{rel} cell {i}: изменена не-markdown-ячейка"
                 continue
-            assert d0 == d1, f"{rel} cell {i}: изменено что-то кроме source"
-            t0, t1 = "".join(s0 or []), "".join(s1 or [])
-            if t0 == t1:
-                continue
-            l0, l1 = t0.split("\n"), t1.split("\n")
-            assert len(l0) == len(l1), (rel, i)
-            for a, b in zip(l0, l1):                 # изменились только ведущие пробелы, и только в сторону роста
-                assert a.lstrip(" ") == b.lstrip(" ") or (a.strip() == "" and b.strip() == ""), (rel, i, a, b)
-                if a != b:
-                    assert len(b) - len(b.lstrip(" ")) > len(a) - len(a.lstrip(" ")), (rel, i, a, b)
-                    changed_lines += 1
-            touched.setdefault(lid, []).append(i)
+            n = _indent_only_changes(c0, c1, f"{rel} cell {i}")
+            if n:
+                touched.setdefault(lid, []).append(i)
+                changed_lines += n
     assert touched == {lid: sorted(v) for lid, v in TOUCHED.items()}, touched
     assert changed_lines == TOUCHED_LINES, changed_lines
+
+    # (2) Текущее дерево: в этих четырёх ячейках с тех пор ничего, кроме отступов ENV-15, не менялось —
+    #     то же правило построчно против базы; правка не отменена ни в одной строке.
+    by_lid = dict(books)
+    kept_lines = 0
+    for lid, cells in TOUCHED.items():
+        path = by_lid[lid]
+        rel = path.relative_to(ROOT).as_posix()
+        was = json.loads(_git("show", f"{base}:{rel}"))
+        now = load(path)
+        for i, _ in cells.items():                      # индекс в начале ноутбука: вставки позже (л16, ENV-58b) его не сдвигают
+            assert i < len(now["cells"]), (rel, i, len(now["cells"]))
+            n = _indent_only_changes(was["cells"][i], now["cells"][i], f"{rel} cell {i} (дерево)")
+            assert n > 0, (rel, i, "правка отступов ENV-15 отменена")
+            kept_lines += n
+    assert kept_lines == TOUCHED_LINES, kept_lines
+
+
+def test_ENV15_scope_rule_detects_changes_beyond_growing_indents():
+    """Детектор правила INV-3 на реальной паре (база ↔ правка, л01 #51): нетронутая проходит и даёт > 0,
+    одинаковая — 0; изменённый текст строки, уменьшенный отступ, metadata, id, другой тип ячейки, иное число
+    строк — красные (правило не ослаблено переносом сравнения на коммит правки)."""
+    base, fix = _env15_revisions()
+    rel = next(p for lid, p in notebooks() if lid == "01").relative_to(ROOT).as_posix()
+    c0 = json.loads(_git("show", f"{base}:{rel}"))["cells"][51]
+    c1 = (load(ROOT / rel) if fix is None else json.loads(_git("show", f"{fix}:{rel}")))["cells"][51]
+    where = "л01 cell 51"
+    assert _indent_only_changes(c0, c1, where) > 0
+    assert _indent_only_changes(c1, c1, where) == 0
+    first, old = TOUCHED["01"][51]
+    lines = cell_lines(c1)
+    assert len(lines[first]) - len(lines[first].lstrip(" ")) > old, (lines[first], old)
+
+    def mutated(**changes):
+        m = json.loads(json.dumps(c1))
+        m.update(changes)
+        return m
+
+    text = list(c1["source"])
+    assert text[first].endswith("\n") and text[first].strip(), text[first]
+    text[first] = text[first][:-1] + "!\n"
+    for bad in (mutated(source=text),                       # текст исправленной строки изменён
+                mutated(source=c1["source"] + ["\n"]),       # иное число строк
+                mutated(metadata={"id": "x"}),               # metadata
+                mutated(id="x"),                             # id
+                mutated(cell_type="code")):                  # не markdown
+        with pytest.raises(AssertionError):
+            _indent_only_changes(c0, bad, where)
+    with pytest.raises(AssertionError):
+        _indent_only_changes(c1, c0, where)                  # отступы уменьшены (правка «наоборот»)
