@@ -239,20 +239,29 @@ def test_inv_58_3_new_pairs_are_themed_text():
     assert light.count(zone) == 1 and dark.count(zone) == 1 and "#bfbfbf" not in light + dark
 
 
+def _exec_cell(src, name, ns):
+    """ENV-64: исполнение источника ячейки (Agg) → (stdout, номера фигур, созданных исполнением). Число фигур —
+    разность `plt.get_fignums()` до/после, а не абсолютное: pyplot — глобальное состояние процесса pytest, и в полном
+    прогоне к моменту теста может быть открыта фигура, оставленная earlier-тестом (3 вместо 2). Вызывающий после
+    исполнения делает `plt.close("all")` — дальше состояние не утекает."""
+    before = set(plt.get_fignums())
+    out = io.StringIO()
+    with warnings.catch_warnings(), contextlib.redirect_stdout(out):
+        warnings.simplefilter("ignore")
+        exec(compile(src, name, "exec"), ns)
+    return out.getvalue(), set(plt.get_fignums()) - before
+
+
 def test_inv_58_4_trajectory_behaves_like_alt_texts_and_reproduces_output():
     """ENV-58-4: исполнение источника ячейки (Agg) печатает ровно сохранённый в ноутбуке текст, строит две фигуры;
     траектория: p-value в середине ≥ 3 дня подряд ниже α, к концу — выше α (alt-тексты прежних картинок)."""
     nb = _load(_notebook_path())
     cell = next(c for c in nb["cells"] if _cid(c) == NEW_ID)
     ns = {"np": np, "stats": stats, "plt": plt}
-    out = io.StringIO()
-    with warnings.catch_warnings(), contextlib.redirect_stdout(out):
-        warnings.simplefilter("ignore")
-        exec(compile(_src(cell), NEW_ID, "exec"), ns)
-    n_figs = len(plt.get_fignums())
+    out, created = _exec_cell(_src(cell), NEW_ID, ns)
     plt.close("all")
     stored = "".join("".join(o["text"]) for o in cell["outputs"] if o["output_type"] == "stream")
-    assert out.getvalue() == stored and n_figs == 2, (out.getvalue(), stored, n_figs)
+    assert out == stored and len(created) == 2, (out, stored, created)
     p, alpha, days = ns["p_daily"], ns["alpha"], ns["days"]
     assert alpha == 0.05 and len(p) == 14 and days[0] == 1 and days[-1] == 14
     assert ns["peek_day"] == 6 and p[ns["peek_day"] - 1] < alpha            # момент подглядывания — внутри серии
@@ -440,14 +449,10 @@ def test_inv_58c_4_numbers_match_make_figures_and_animation_paragraph():
     nb = _load(_l10_notebook_path())
     cell = next(c for c in nb["cells"] if _cid(c) == L10_NEW_ID)
     ns = {"np": np, "stats": stats, "norm": stats.norm, "math": math, "plt": plt}
-    out = io.StringIO()
-    with warnings.catch_warnings(), contextlib.redirect_stdout(out):
-        warnings.simplefilter("ignore")
-        exec(compile(_src(cell), L10_NEW_ID, "exec"), ns)
-    n_figs = len(plt.get_fignums())
+    out, created = _exec_cell(_src(cell), L10_NEW_ID, ns)
     plt.close("all")
     stored = "".join("".join(o["text"]) for o in cell["outputs"] if o["output_type"] == "stream")
-    assert out.getvalue() == stored and n_figs == 3, (out.getvalue(), stored, n_figs)
+    assert out == stored and len(created) == 3, (out, stored, created)
     grid, looks = ns["grid"], ns["looks"]
     ref_grid, ref = _l10_make_figures().run_recursion()
     assert np.array_equal(grid, ref_grid) and len(looks) == len(ref) == 5
@@ -475,5 +480,27 @@ def test_inv_58c_4_numbers_match_make_figures_and_animation_paragraph():
     assert "$" + "\\to".join(rus(mass(L["p_fut"], grid)) for L in looks) + "$" in anchor
     assert f"{sum(L['d_beta'] for L in looks):.2f}" == f"{ns['beta_ill']:.2f}" == "0.20"
     assert "$\\beta=0{,}20$" in anchor and f"$1-\\beta={rus(1 - ns['beta_ill'])}$" in anchor
+
+
+def test_inv_58_4_detector_foreign_figure_open_before_exec_is_not_counted():
+    """ENV-64, детектор сценария полного прогона: до исполнения открыта чужая фигура (утечка earlier-теста).
+    Прежнее абсолютное условие `len(plt.get_fignums()) == 2` при этом красное (3); `_exec_cell` считает только фигуры
+    исполнения — л02 две, л10 три, печать та же; после `plt.close("all")` открытых фигур нет (тест не утекает дальше)."""
+    cases = ((_notebook_path(), NEW_ID, {"np": np, "stats": stats, "plt": plt}, 2),
+             (_l10_notebook_path(), L10_NEW_ID, {"np": np, "stats": stats, "norm": stats.norm, "math": math, "plt": plt}, 3))
+    try:
+        for path, cid, ns, want in cases:
+            plt.close("all")                                       # сценарий задаём сами: ровно одна чужая фигура
+            foreign = plt.figure()
+            assert foreign.number in plt.get_fignums()
+            cell = next(c for c in _load(path)["cells"] if _cid(c) == cid)
+            out, created = _exec_cell(_src(cell), cid, ns)
+            stored = "".join("".join(o["text"]) for o in cell["outputs"] if o["output_type"] == "stream")
+            assert out == stored and len(created) == want, (cid, created)            # чужая фигура в счёт не попадает
+            assert len(plt.get_fignums()) == want + 1, plt.get_fignums()            # она всё ещё открыта — 3, как в прогоне
+            plt.close("all")
+            assert plt.get_fignums() == []
+    finally:
+        plt.close("all")
 
 
