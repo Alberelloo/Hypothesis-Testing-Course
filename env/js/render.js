@@ -405,7 +405,7 @@ export function resolveMedia(root, media) {
 // ---- ENV-57a: типы блоков материалов (specs/ENV-57.md §2.1; ENV-175…175.2): разметка появляется на рендере,
 // ноутбуки не меняются. Словарь [тип, слова-якоря…], порядок = приоритет. Якорь — начало абзаца или подписи
 // <details> без учёта регистра, до «.», «:», «(» или конца; «N» — необязательный номер («Ловушка 2»).
-// Семьи цвета (--box-key/do/warn/muted по типам) — в app.css.
+// Семьи цвета (--box-key/example/practice/warn/muted по типам) — в app.css.
 export const BOX_TYPES = [
   ['definition', 'определение'],
   ['theorem', 'теорема', 'лемма', 'утверждение', 'следствие'],
@@ -431,6 +431,18 @@ export function boxType(text) {
 // Заголовки и .practice-solution боксами не становятся.
 const BOX_CONTINUERS = new Set(['UL', 'OL', 'BLOCKQUOTE', 'PRE', 'TABLE']);
 const LEAD_TAIL = /^[\s.:;!?…—–-]+/;  // «.»/«:»/пробел после вводной
+// ENV-66: продолжитель — продолжение бокса? Список, цитата, код, таблица, формула — да; нумерованный список —
+// только если он не начинает новую нумерацию: <ol start="N"> без нумерованного списка в боксе (л02: «2. **Non-inferiority
+// Tests…**» после «Примеры» — пункт внешней структуры, а не продолжение примеров) или с разрывом нумерации — новый
+// блок, бокс закрывается. Шаги одного вывода (л04: «Вывод»: 1 → 2 → 3 → 4 через формулы) продолжают бокс.
+function continuesBox(box, el) {
+  if (el.tagName !== 'OL') return BOX_CONTINUERS.has(el.tagName) || el.classList.contains('katex-display');
+  const start = parseInt(el.getAttribute('start') || '1', 10);
+  const lists = box ? box.querySelectorAll(':scope > ol') : [];
+  if (!lists.length) return start === 1;
+  const prev = lists[lists.length - 1];
+  return start === parseInt(prev.getAttribute('start') || '1', 10) + prev.children.length;
+}
 function boxLead(p) {  // { type, label, cut } | null — абзац начинается с <strong>Слово</strong> из словаря
   const s = p.firstElementChild;
   if (!s || s.tagName !== 'STRONG' || s.childNodes.length !== 1 || s.firstChild.nodeType !== 3) return null;
@@ -501,7 +513,7 @@ export function applyBoxes(root) {  // вызывается из renderMarkdown 
       let tail = el.nextElementSibling;
       if (lead && !body) {  // вводная была всем абзацем: тело — следующий обычный абзац или продолжители
         if (tail && tail.tagName === 'P' && !boxLead(tail)) { body = tail; tail = tail.nextElementSibling; }
-        else if (!(tail && (BOX_CONTINUERS.has(tail.tagName) || tail.classList.contains('katex-display')))) lead = null; // иначе подзаголовок
+        else if (!(tail && continuesBox(null, tail))) lead = null; // иначе подзаголовок
       }
       if (!lead) {
         if (container === root && isSubhead(el)) el.classList.add('subhead');  // псевдозаголовок
@@ -511,7 +523,7 @@ export function applyBoxes(root) {  // вызывается из renderMarkdown 
       const aside = boxElement(lead);
       el.replaceWith(aside);
       if (body) aside.appendChild(body);
-      while (tail && (BOX_CONTINUERS.has(tail.tagName) || tail.classList.contains('katex-display'))) {
+      while (tail && continuesBox(aside, tail)) {
         const n = tail.nextElementSibling;
         aside.appendChild(tail);
         tail = n;

@@ -35,6 +35,8 @@
   --accent-2-soft: #fcefdc;
   --hero-1: #e4edfb;
   --hero-2: #fdefe2;
+  /* ENV-66: зелёный палитры — семья «попробуйте сами / проверьте себя» у боксов материалов (те же имена в тёмной). */
+  --green: #1a7f37;
   /* ENV-44: выделение текста (::selection) — отдельные переменные, --accent не переопределяется.
      Фон — акцент темы 30% + фон 70% (#c4d4f2): светлая подложка, на которой читаемы и текст, и цветные
      токены кода, и ссылки; текст — обычный цвет темы. Контрасты — в reports/coder-ENV-44.md. */
@@ -72,6 +74,8 @@
   --accent-2-soft: #3b2d1a;
   --hero-1: #18263e;
   --hero-2: #2e2318;
+  /* ENV-66: зелёный палитры — семья «попробуйте сами / проверьте себя» у боксов материалов. */
+  --green: #7ee787;
   /* ENV-44: выделение текста — приглушённый акцент: акцент темы 40% + фон 60% (#374a6e), текст — обычный
      цвет темы. Системное выделение в тёмной схеме красит текст белым на насыщенном синем. */
   --selection: #374a6e;
@@ -109,6 +113,7 @@
     --accent-2-soft: #3b2d1a;
     --hero-1: #18263e;
     --hero-2: #2e2318;
+    --green: #7ee787;  /* ENV-66: те же значения, что в тёмной теме */
     --selection: #374a6e;  /* ENV-44: те же значения, что в тёмной теме */
     --selection-text: var(--text);
     color-scheme: dark;
@@ -460,6 +465,12 @@ iframe.html-output {
 .read .katex { position: relative; }
 .read .markdown :is(p, li, td, th) code { overflow-wrap: anywhere; }
 .read .markdown p:has(.katex):not(:has(.katex-display)) { overflow-x: auto; overflow-y: hidden; }
+/* ENV-66: номер уравнения (KaTeX \begin{equation} / \tag) — <span class="tag"> прижат к правому краю формулы,
+   а его .vlist-t2 несёт margin-right: -2px (компенсация 2px-распорки KaTeX) и вылезает на 2px за край
+   → scrollWidth 1050 > clientWidth 1048 → горизонтальная полоса под каждой такой формулой при любой ширине
+   (л02 «Цель тестирования», 10 из 27 формул). Отрицательное поле внутри тега убираем: тег целиком внутри
+   колонки, кегль формулы не трогаем. Правило ENV-61 выше — на месте: формула реально шире колонки — скролл. */
+.read .markdown .katex-display .tag > .vlist-t2 { margin-right: 0; }
 
 /* ENV-08b: практика — блок самостоятельной работы точки: полоса слева и метка «Решите сами» цветом
    акцента темы (обе темы). Внутри — условие задачи и заготовка с «ВАШ КОД», как обычные ячейки. */
@@ -486,10 +497,19 @@ iframe.html-output {
    <aside class="box" data-box="тип"><p class="box-label">Слово автора</p>…</aside>. Семьи цвета — ссылки на
    палитру темы, объявлены один раз и разрешаются в light/dark/system. Рамка и фон — примеси цвета типа к
    --border/--bg: акцент остаётся за интерактивом, текст и подпись — --text (≥ 4.5:1 к фону бокса в обеих
-   темах, замеры — reports/coder-ENV-57a.md). Вне чтения (слайды) бокс нейтрален: отступ как у <p>. */
+   темах, замеры — reports/coder-ENV-57a.md). Вне чтения (слайды) бокс нейтрален: отступ как у <p>.
+   ENV-66: явная карта «тип → семья» по назначению (заказчик: примеры, «что показывает вывод», «проверь себя»,
+   ловушки — разные цвета) и заметная тонировка: фон 12 % (было 7 % — фоны семей неразличимы, ΔE < 3), рамка 40 %
+   (было 32 %); различимость фонов ΔE76 ≥ 4 в обеих темах и контрасты — reports/coder-ENV-66.md.
+     key      (синий --accent)   definition, theorem, takeaway, walkthrough — знать и понимать: определения, теоремы, итог, что показывает вывод
+     example  (янтарный --accent-2)  example — примеры и ситуации
+     practice (зелёный --green) exercise, question — попробуйте сами, проверьте себя
+     warn     (красный --stderr)  warning — важно, ловушки, типичные ошибки
+     muted    (серый --muted)     remark, solution (умолчание) — замечания, справка, решения и ответы */
 :root {
   --box-key: var(--accent);
-  --box-do: var(--accent-2);
+  --box-example: var(--accent-2);
+  --box-practice: var(--green);
   --box-warn: var(--stderr);
   --box-muted: var(--muted);
 }
@@ -499,12 +519,13 @@ aside.box { margin: 1em 0; }
 .read .box {
   margin: 0.9em 0;
   padding: 0.7em 0.95em;
-  border: 1px solid color-mix(in srgb, var(--box-c) 32%, var(--border));
+  border: 1px solid color-mix(in srgb, var(--box-c) 40%, var(--border));
   border-radius: 8px;
-  background: color-mix(in srgb, var(--box-c) 7%, var(--bg));
+  background: color-mix(in srgb, var(--box-c) 12%, var(--bg));
 }
-.read :is(.box, details):is([data-box="definition"], [data-box="theorem"], [data-box="takeaway"]) { --box-c: var(--box-key); }
-.read :is(.box, details):is([data-box="example"], [data-box="exercise"], [data-box="question"], [data-box="walkthrough"]) { --box-c: var(--box-do); }
+.read :is(.box, details):is([data-box="definition"], [data-box="theorem"], [data-box="takeaway"], [data-box="walkthrough"]) { --box-c: var(--box-key); }
+.read :is(.box, details)[data-box="example"] { --box-c: var(--box-example); }
+.read :is(.box, details):is([data-box="exercise"], [data-box="question"]) { --box-c: var(--box-practice); }
 .read :is(.box, details)[data-box="warning"] { --box-c: var(--box-warn); }
 .read .box > p { margin: 0 0 0.6em; }
 .read .box > :last-child { margin-bottom: 0; }

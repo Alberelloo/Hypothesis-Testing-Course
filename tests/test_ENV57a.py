@@ -19,10 +19,10 @@ data-box; абзац из одного <strong> без словарной вво
             по типам == независимому пересчёту по data/*.json (значит, ложных срабатываний нет: пересчёт видит
             только абзацы, начинающиеся со <strong>словарного слова</strong>); цитата l07 «Главный тезис» → бокс;
             заголовки/.practice-solution/details боксами не стали; пустых боксов нет; текст бокса виден (≥ 4.5:1).
-  ENV-175.1 test_env175_1_css_boxes_and_contrast — CSS по спеке (рамка 32 %, фон 7 %, radius 8px, отступы; подпись
-            --text 700 0.95em, штрих --box-c 1.6em×3px; семьи key/do/warn/muted; --box-* по одному разу в :root
+  ENV-175.1 test_env175_1_css_boxes_and_contrast — CSS по спеке (рамка 40 %, фон 12 % — ENV-66, было 32/7: фоны семей были неразличимы;
+            --text 700 0.95em, штрих --box-c 1.6em×3px; семьи key/example/practice/warn/muted (карта «тип → семья» ENV-66, по назначению); --box-* по одному разу в :root
             ссылками; литералов цвета вне блоков тем нет; сводки .markdown — var(--text), фокус 2px --accent);
-            контрасты light/dark/system для четырёх семей: текст и подпись ≥ 4.5:1 к фону бокса, рамка ≥ 1.5:1,
+            контрасты light/dark/system для пяти семей: текст и подпись ≥ 4.5:1 к фону бокса, рамка ≥ 1.5:1,
             штрих и контур фокуса ≥ 3:1;
             test_env175_1_detector_is_red — мутации CSS красят детектор.
   ENV-175.2 test_env175_2_spacing_dom — headless: списки padding-left 1.6em, li+li 0.3em, вложенный список
@@ -58,9 +58,10 @@ SPEC_DICT = {
     "remark": {"замечание", "справка", "пояснение", "нюанс", "подробнее"},
     "solution": {"ответ", "решение", "эталон"},
 }
-FAMILIES = {  # §2.1: семья цвета по типу (remark/solution — нейтральная, умолчание .read .box)
-    "key": ("definition", "theorem", "takeaway"),
-    "do": ("example", "exercise", "question", "walkthrough"),
+FAMILIES = {  # ENV-66: семья цвета по назначению (remark/solution — нейтральная, умолчание .read .box)
+    "key": ("definition", "theorem", "takeaway", "walkthrough"),  # знать и понимать: итог, «что показывает вывод»
+    "example": ("example",),
+    "practice": ("exercise", "question"),  # попробуйте сами / проверьте себя
     "warn": ("warning",),
     "muted": ("remark", "solution"),
 }
@@ -173,8 +174,8 @@ def source_problems(render_js, css):
     if not box:
         out.append("ENV-175.1: нет правила .read .box")
     else:
-        want = {"border": "1px solid color-mix(in srgb, var(--box-c) 32%, var(--border))",
-                "background": "color-mix(in srgb, var(--box-c) 7%, var(--bg))",
+        want = {"border": "1px solid color-mix(in srgb, var(--box-c) 40%, var(--border))",
+                "background": "color-mix(in srgb, var(--box-c) 12%, var(--bg))",
                 "border-radius": "8px", "padding": "0.7em 0.95em", "margin": "0.9em 0"}
         for k, v in want.items():
             if box.get(k) != v:
@@ -192,7 +193,8 @@ def source_problems(render_js, css):
             found = [s for s, d in rules if ".read" in s and f'[data-box="{typ}"]' in s and ".box" in s and "details" in s]
             if fam != "muted" and not any(d.get("--box-c") == f"var(--box-{fam})" for s, d in rules if s in found):
                 out.append(f"ENV-175.1: тип {typ} не получает семью --box-{fam} (.box и details[data-box])")
-    for var, ref in (("--box-key", "--accent"), ("--box-do", "--accent-2"), ("--box-warn", "--stderr"), ("--box-muted", "--muted")):
+    for var, ref in (("--box-key", "--accent"), ("--box-example", "--accent-2"), ("--box-practice", "--green"),
+                     ("--box-warn", "--stderr"), ("--box-muted", "--muted")):
         where = [s for s, d in rules if var in d]
         if where != [":root"] or _decl(rules, ":root", var) != f"var({ref})" or len(re.findall(rf"{re.escape(var)}\s*:", css)) != 1:
             out.append(f"ENV-175.1: {var} должен быть объявлен один раз в :root как var({ref}): {where}")
@@ -249,7 +251,7 @@ def _theme_blocks(css):
         else:
             key = "dark" if s == ':root[data-theme="dark"]' else ("system" if ":not(" in s else "light")
             themes.setdefault(key, {}).update(decls)
-    assert set(themes) == {"light", "dark", "system"} and len(base) == 4, (list(themes), len(base))
+    assert set(themes) == {"light", "dark", "system"} and len(base) == len(FAMILIES), (list(themes), len(base))
     return {k: base | v for k, v in themes.items()}
 
 
@@ -298,7 +300,7 @@ def box_mix(css):
 
 
 def contrast_problems(css):
-    """Контрасты ENV-175.1 в light/dark/system для четырёх семей (пусто — всё выполнено)."""
+    """Контрасты ENV-175.1 в light/dark/system для пяти семей (пусто — всё выполнено)."""
     out = []
     pa_border, pa_bg = box_mix(css)
     for theme, pal in _theme_blocks(css).items():
@@ -490,14 +492,14 @@ MUTATIONS_JS = [
 MUTATIONS_CSS = [
     (".read .box-label { margin: 0 0 0.45em; color: var(--text);", ".read .box-label { margin: 0 0 0.45em; color: var(--accent);", "ENV-175.1: .read .box-label"),
     ("  --box-key: var(--accent);\n", "", "ENV-175.1: --box-key"),
-    ("var(--box-c) 32%, var(--border)", "var(--box-c) 12%, var(--border)", "ENV-175.1: .read .box border"),
+    ("var(--box-c) 40%, var(--border)", "var(--box-c) 12%, var(--border)", "ENV-175.1: .read .box border"),
     (".read .markdown summary { color: var(--text); }", ".read .markdown summary { color: var(--accent); }", "ENV-175.1: сводки"),
     (".read details > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }", "", "ENV-175.1: нет видимого контура"),
     (".read .markdown ul, .read .markdown ol { margin: 0.5em 0; padding-left: 1.6em; }", ".read .markdown ul, .read .markdown ol { margin: 0.5em 0; padding-left: 0.8em; }", "ENV-175.2"),
     (".read .markdown hr { border: 0; border-top: 1px solid var(--border);", ".read .markdown hr { border: 0; border-top: 1px solid #e3e6ea;", "ENV-175.1: в разделе ENV-57a"),
     (".slide aside.box { margin: 0.35em 0; }", ".slide aside.box { margin: 2em 0; }", "ENV-175: aside.box вне чтения"),
     (".read :is(.box, details[data-box]) { --box-c: var(--box-muted); }", "", "ENV-175.1: умолчание --box-c"),
-    ('[data-box="takeaway"]) { --box-c: var(--box-key); }', '[data-box="takeaway-x"]) { --box-c: var(--box-key); }', "ENV-175.1: тип takeaway"),
+    ('[data-box="walkthrough"]) { --box-c: var(--box-key); }', '[data-box="walkthrough-x"]) { --box-c: var(--box-key); }', "ENV-175.1: тип walkthrough"),
 ]
 
 
@@ -525,16 +527,16 @@ def test_env175_1_css_boxes_and_contrast():
     css = (ENV / "css" / "app.css").read_text(encoding="utf-8")
     render_js = (ENV / "js" / "render.js").read_text(encoding="utf-8")
     assert source_problems(render_js, css) == []
-    assert box_mix(css) == (0.32, 0.07)
+    assert box_mix(css) == (0.40, 0.12)
     probs = contrast_problems(css)
     assert probs == [], probs
     for theme, pal in _theme_blocks(css).items():  # ссылки --box-* разрешаются в каждой теме к цвету палитры
-        for fam, ref in (("key", "--accent"), ("do", "--accent-2"), ("warn", "--stderr"), ("muted", "--muted")):
+        for fam, ref in (("key", "--accent"), ("example", "--accent-2"), ("practice", "--green"), ("warn", "--stderr"), ("muted", "--muted")):
             if f"--box-{fam}" in pal:
                 assert pal[f"--box-{fam}"] == f"var({ref})", (theme, fam)
             assert _rgb(pal.get(ref), pal) is not None, (theme, ref)
     # мутация: слабее рамка/фон или литерал вместо ссылки — детектор красный
-    weak = css.replace("var(--box-c) 32%, var(--border)", "var(--box-c) 4%, var(--border)", 1)
+    weak = css.replace("var(--box-c) 40%, var(--border)", "var(--box-c) 4%, var(--border)", 1)
     assert contrast_problems(weak), "контраст рамки 4 % должен быть ниже 1.5:1"
     lit = css.replace("  --box-key: var(--accent);\n", "  --box-key: #3b6fd4;\n", 1)
     assert any(p.startswith("ENV-175.1: --box-key") for p in source_problems(render_js, lit))
