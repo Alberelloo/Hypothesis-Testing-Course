@@ -796,6 +796,7 @@ ALLOWED_RX = [
     # ENV-61: горизонтальный скролл л01, предсуществующие красные, мелкие комментарии.
     r"^tests/test_ENV61\.py$",
     r"^reports/coder-ENV-61\.md$",
+    r"^reports/coder-ENV-62\.md$",
     r"^tests/test_B10c\.py$",
     r"^tests/test_B10d\.py$",
     r"^tests/test_B11\.py$",
