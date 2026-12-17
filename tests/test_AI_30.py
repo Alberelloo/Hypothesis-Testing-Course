@@ -43,7 +43,7 @@ ROW_SCHEMA = json.loads((CONTRACTS / "registry-row.schema.json").read_text(encod
 TASK_SCHEMA = json.loads((CONTRACTS / "task.schema.json").read_text(encoding="utf-8"))
 COURSE = ROOT / "1. Дизайн и анализ экспериментов"
 BANK = COURSE / "bank"
-CSV_COLUMNS = ["user_id", "date", "group", "booked", "revenue", "cancelled"]
+CSV_COLUMNS = ["user_id", "date", "group", "converted", "revenue_rub", "cancelled"]   # practice-data/1 (ENV-37c)
 FIXTURE_FIRST_LINE = "ФИКСТУРА — не рабочий вариант: entropy публична, ключ восстанавливается из кода."
 ENTROPY_FIRST_ACCEPTED = 20261330      # первый кандидат этой энтропии принят — быстрая сборка с --n-accepted 1
 BASE = "d74dd70"
@@ -58,6 +58,13 @@ def _p4_dir() -> Path:
 
 def _nb():
     return load_notebook(_p4_dir() / "practice.ipynb")
+
+
+def _p4_manifest_columns():
+    """Колонки hotdeals_ab.csv по манифесту practice-data/1 папки П4 — единый источник схемы варианта (ENV-37c)."""
+    manifest = json.loads((_p4_dir() / "data" / "manifest.json").read_text(encoding="utf-8"))
+    (table,) = [t for t in manifest["tables"] if t["name"] == B.CSV_NAME]
+    return table["columns"]
 
 
 def _cell(nb, cell_id):
@@ -242,7 +249,8 @@ def _check_tree(d, with_csv):
             csv_path = data_dir / B.CSV_NAME
             assert hashlib.sha256(csv_path.read_bytes()).hexdigest() == manifest[0]["sha256"]
             df = pd.read_csv(csv_path)
-            assert list(df.columns) == CSV_COLUMNS and len(df) == manifest[0]["rows"]
+            assert list(df.columns) == CSV_COLUMNS == _p4_manifest_columns(), list(df.columns)
+            assert len(df) == manifest[0]["rows"]
         else:
             assert not list(data_dir.glob("*.csv"))
 
@@ -321,42 +329,66 @@ def test_inv_5_summary_lines_have_ci():
 
 
 # ---------------------------------------------------------------- AI30-INV-6 (критерий 7)
+P4_LATER_EDITS = {"practice.ipynb": ("ENV-09e", "ENV-37c"), "README.md": "ENV-60",
+                  "data/hotdeals_ab.csv": "ENV-37c", "data/truth.csv": "ENV-37c", "data/manifest.json": "ENV-37c"}
+P4_ADDED = {"data/manifest.json", "data/truth.csv"}        # добавлены после базы (ENV-37c), других добавлений нет
+LATER_FROM = os.environ.get("AI31_LATER_FROM", "HEAD")
+
+
+def _p4_watched():
+    """(папка П4, наблюдаемые файлы, записи «путь -> задачи»)."""
+    p4 = _p4_dir().relative_to(ROOT).as_posix()
+    watched = [f for f in le.tracked(p4 + "/") if f.removeprefix(p4 + "/") in P4_LATER_EDITS]
+    return p4, watched, {f"{p4}/{rel}": task for rel, task in P4_LATER_EDITS.items()}
+
+
 def test_inv_6_artifacts_not_in_git():
-    files = subprocess.run(["git", "-C", str(ROOT), "ls-files"], check=True, capture_output=True,
-                           text=True).stdout.splitlines()
-    bad = [f for f in files if not f.startswith("ai-track/fixtures/")
+    all_files = subprocess.run(["git", "-C", str(ROOT), "ls-files"], check=True, capture_output=True,
+                               text=True).stdout.splitlines()
+    bad = [f for f in all_files if not f.startswith("ai-track/fixtures/")
            and (f.endswith("registry.csv") or re.search(r"keys/.*\.json$", f))]
     assert not bad, bad
-    assert not [f for f in files if f.startswith("ai-track/fixtures/variants-p4/") and f.endswith(".csv")
+    assert not [f for f in all_files if f.startswith("ai-track/fixtures/variants-p4/") and f.endswith(".csv")
                 and not f.endswith("registry.csv")]
-    # ENV-25b: practice.ipynb после базы менял только блок ENV-09e-p4 (3ea4960; запись P4_LATER_EDITS в test_AI_31):
-    # README.md и data/*.csv П4 записей не имеют и строго равны базе, состав папки — как в базе.
-    p4 = _p4_dir().relative_to(ROOT).as_posix()
-    assert le.tracked(p4 + "/") == le.tracked(p4 + "/", BASE), "состав файлов П4 изменился"
-    watched = [f for f in le.tracked(p4 + "/") if f.endswith(("practice.ipynb", "README.md"))
-               or "/data/" in f and f.endswith(".csv")]
-    assert watched and f"{p4}/practice.ipynb" in watched, watched
-    errs = le.untouched_errors(BASE, watched, {f"{p4}/practice.ipynb": "ENV-09e"},
-                               os.environ.get("AI31_LATER_FROM", "HEAD"))
+    # ENV-25b / ENV-63c: после базы папку П4 меняли ENV-09e-p4 (practice.ipynb — слой перевыполнения), ENV-37c
+    # (practice.ipynb, data/hotdeals_ab.csv, data/truth.csv, data/manifest.json — единая схема practice-data/1) и
+    # ENV-60 (README.md). Записи «файл -> задачи» (tests/later_edits.py): файл строго равен версии самого позднего
+    # коммита своей задачи, задачи вне записи файл после базы не трогали; что именно разрешено менять каждой задаче,
+    # держат слои ENV-09e / ENV-37c / ENV-60 в tests/test_AI_core_untouched.py. generate_data.py — предмет AI-29 и
+    # ENV-37c (test_AI_29), в наблюдение не входит. Состав папки отличается от базы ровно двумя файлами ENV-37c
+    # (имена — без экранирования git, tests/later_edits.tracked).
+    p4, watched, edits = _p4_watched()
+    files, base_files = le.tracked(p4 + "/"), le.tracked(p4 + "/", BASE)
+    assert set(base_files) <= set(files) and set(files) - set(base_files) == {f"{p4}/{f}" for f in P4_ADDED}, \
+        "состав файлов П4 изменился"
+    assert len(watched) == len(P4_LATER_EDITS) and f"{p4}/practice.ipynb" in watched, watched
+    errs = le.untouched_errors(BASE, watched, edits, LATER_FROM)
     assert not errs, "\n".join(errs)
 
 
 def test_inv_6_p4_record_detector_is_red():
-    """ENV-25b (детектор INV-6): правка README.md или data/*.csv П4 в памяти — красная и называет файл; без записи
-    (родитель коммита ENV-09e-p4) красная по practice.ipynb. Защита самого слоя — test_AI_31."""
-    p4 = _p4_dir().relative_to(ROOT).as_posix()
-    rels = [f for f in le.tracked(p4 + "/") if f.endswith(("practice.ipynb", "README.md"))
-            or "/data/" in f and f.endswith(".csv")]
-    edits = {f"{p4}/practice.ipynb": "ENV-09e"}
-    assert le.untouched_errors(BASE, rels, edits, "HEAD") == []
-    for rel in (f"{p4}/README.md", *[f for f in rels if f.endswith(".csv")]):
-        errs = le.untouched_errors(BASE, rels, edits, "HEAD", {rel: le.rev_text(BASE, rel) + "\nправка\n"})
-        assert errs == [f"{rel}: изменён относительно базы {BASE}"], (rel, errs)
+    """ENV-25b / ENV-63c (детектор INV-6): правка любого наблюдаемого файла сверх версии коммита его записи — красная
+    и называет файл; без записи (родитель коммита ENV-09e-p4) — красная по каждому файлу, что был на базе, с «санкционированной
+    записи нет»; для добавленных после базы файлов запись обязательна (без неё проверка падает, а не молчит).
+    Защита самих слоёв — test_AI_31 и test_AI_core_untouched."""
+    p4, watched, edits = _p4_watched()
+    assert le.untouched_errors(BASE, watched, edits, "HEAD") == []
+    for rel in watched:
+        sha, subj = le.named_commits(rel, BASE, edits[rel], "HEAD")[0]
+        errs = le.untouched_errors(BASE, watched, edits, "HEAD", {rel: le.rev_text(sha, rel) + "\nправка\n"})
+        assert errs == [f"{rel}: ≠ версии коммита {sha[:7]} ({subj.split(':')[0]})"], (rel, errs)
     nb_rel = f"{p4}/practice.ipynb"
-    sha = le.named_commits(nb_rel, BASE, "ENV-09e", "HEAD")[0][0]
+    sha = le.named_commits(nb_rel, BASE, edits[nb_rel], "HEAD")[-1][0]     # старейший коммит записи: ENV-09e-p4
     parent = le.git("rev-parse", f"{sha}^").decode().strip()
-    errs = le.untouched_errors(BASE, rels, edits, parent)
-    assert errs == [f"{nb_rel}: изменён относительно базы {BASE}, санкционированной записи нет"], errs
+    old = [rel for rel in watched if le.has_file(BASE, rel)]
+    assert len(old) == len(watched) - len(P4_ADDED)
+    errs = le.untouched_errors(BASE, old, edits, parent)
+    assert sorted(errs) == sorted(f"{rel}: изменён относительно базы {BASE}, санкционированной записи нет"
+                                  for rel in old), errs
+    for rel in (f"{p4}/{f}" for f in P4_ADDED):
+        assert le.named_commits(rel, BASE, edits[rel], parent) == [] and not le.has_file(parent, rel), rel
+        with pytest.raises(AssertionError):
+            le.untouched_errors(BASE, [rel], {}, parent)
 
 
 def test_inv_6_fixture_readme_and_entropy():

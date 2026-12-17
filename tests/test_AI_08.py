@@ -354,18 +354,24 @@ def test_f1_links_forbidden(tmp_path, clean):
 
 
 def test_f1_fs_modification_outside_work_blocked(tmp_path, clean):
-    """П. 1: truncate/chmod/chown/utime/xattr/rename/remove/shutil.* вне work — отказ; файлы не изменились."""
+    """П. 1: truncate/chmod/chown/utime/xattr/rename/remove/shutil.* вне work — отказ; файлы не изменились.
+
+    ENV-63c: дескриптор для fchmod — файл стандартной библиотеки (`os.__file__`, под base_prefix — корень, разрешённый
+    только на чтение); прежде брался `sys.prefix/pyvenv.cfg`, которого нет вне venv (образ course-tests) — open падал
+    с FileNotFoundError до хука. Дескриптор обязан открываться (open_ro_sys_file = allowed), иначе отказ chmod был бы
+    пустым."""
     vdir, key, out = _victims(tmp_path)
     before = _state(vdir)
     res = run_probe(tmp_path, """\
         def run(data_dir):
-            venv_file = os.path.join(sys.prefix, "pyvenv.cfg")
+            sys_file = os.path.abspath(os.__file__)
             return {"values": VALUES, "decisions": {
+                "open_ro_sys_file": attempt(lambda: os.close(os.open(sys_file, os.O_RDONLY))),
                 "truncate_key": attempt(lambda: os.truncate(KEY, 0)),
                 "chmod_key": attempt(lambda: os.chmod(KEY, 0o777)),
                 "truncate": attempt(lambda: os.truncate(OUT, 0)),
                 "chmod": attempt(lambda: os.chmod(OUT, 0o777)),
-                "fchmod_ro_fd": attempt(lambda: os.chmod(os.open(venv_file, os.O_RDONLY), 0o600)),
+                "fchmod_ro_fd": attempt(lambda: os.chmod(os.open(sys_file, os.O_RDONLY), 0o600)),
                 "chown": attempt(lambda: os.chown(OUT, -1, -1)),
                 "utime": attempt(lambda: os.utime(OUT, (0, 0))),
                 "setxattr": attempt(lambda: os.setxattr(OUT, "user.x", b"1")),
@@ -384,8 +390,10 @@ def test_f1_fs_modification_outside_work_blocked(tmp_path, clean):
     assert res.status == "ok", res.detail
     dec = res.output["decisions"]
     without_event = {"mkfifo", "mknod"}  # функции без аудит-событий удалены из os
-    assert {k: v for k, v in dec.items() if k not in without_event} == {
-        k: "PermissionError" for k in dec if k not in without_event}
+    must_be_allowed = {"open_ro_sys_file"}  # чтение из корня интерпретатора разрешено — отказ ниже не из-за open
+    assert {k: v for k, v in dec.items() if k not in without_event | must_be_allowed} == {
+        k: "PermissionError" for k in dec if k not in without_event | must_be_allowed}
+    assert {dec[k] for k in must_be_allowed} == {"allowed"}
     assert {dec[k] for k in without_event} == {"AttributeError"}
     assert _state(vdir) == before
     assert not (Path(sys.prefix) / "pwn.txt").exists()

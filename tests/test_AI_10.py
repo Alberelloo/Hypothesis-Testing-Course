@@ -1,5 +1,6 @@
 """Тесты AI-10: шаблон репозитория сдачи и smoke без секретов (specs/AI-10.md, AI10-INV-1…5)."""
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -9,6 +10,8 @@ from pathlib import Path
 
 import pytest
 import yaml
+
+import later_edits as le  # noqa: E402  (ENV-63c: запись поздней правки pages.yml задачей курса)
 
 ROOT = Path(__file__).resolve().parents[1]
 AI = ROOT / "ai-track"
@@ -182,12 +185,37 @@ def test_inv5_single_source():
     assert first == "# Окружение smoke: Python 3.12; версии = ai-track/requirements.txt"
 
 
+# AI10-INV-5 / критерий 8: множество файлов `.github/workflows/` корня = базе d74dd70; pages.yml побайтно = базе, кроме
+# поимённых поздних правок задач курса — ENV-53 (5946f9b: CI и Pages собирают сайт из репозитория читки). Запись
+# «файл -> задача» (tests/later_edits.py): файл строго равен версии коммита задачи, а задачи вне записи (в том числе
+# любые AI-*) его после базы не трогали. Защита записи — test_inv5_course_record_detector_is_red.
+WORKFLOWS = ".github/workflows/"
+WORKFLOW_EDITS = {".github/workflows/pages.yml": "ENV-53"}
+LATER_FROM = os.environ.get("AI10_LATER_FROM", "HEAD")
+
+
 def test_inv5_course_untouched():
     def tree(rev):
-        out = _git("ls-tree", "-r", rev, "--", ".github/workflows").stdout
+        out = _git("ls-tree", "-r", rev, "--", WORKFLOWS).stdout
         return {l.split("\t")[1]: l.split()[2] for l in out.splitlines()}
     head = {k: v for k, v in tree("HEAD").items()}
     assert set(head) == set(tree(BASE))
-    assert head[".github/workflows/pages.yml"] == tree(BASE)[".github/workflows/pages.yml"]
-    wt = sorted(p.as_posix() for p in (ROOT / ".github/workflows").glob("*"))
+    errs = le.untouched_errors(BASE, sorted(head), WORKFLOW_EDITS, LATER_FROM)
+    assert not errs, "\n".join(errs)
+    wt = sorted(p.as_posix() for p in (ROOT / WORKFLOWS).glob("*"))
     assert len(wt) == len(head)
+
+
+def test_inv5_course_record_detector_is_red():
+    """ENV-63c (защита записи WORKFLOW_EDITS): правка pages.yml сверх версии коммита ENV-53 — красная и называет файл;
+    без записи (родитель коммита ENV-53) — «санкционированной записи нет», с пустой записью — «изменён относительно
+    базы»."""
+    rel = next(iter(WORKFLOW_EDITS))
+    sha, subj = le.named_commits(rel, BASE, WORKFLOW_EDITS[rel], LATER_FROM)[0]
+    assert subj.startswith("ENV-53:"), subj
+    e1 = le.untouched_errors(BASE, [rel], WORKFLOW_EDITS, LATER_FROM, {rel: le.rev_text(sha, rel) + "\n# правка\n"})
+    assert e1 == [f"{rel}: ≠ версии коммита {sha[:7]} (ENV-53)"], e1
+    parent = le.git("rev-parse", f"{sha}^").decode().strip()
+    assert le.untouched_errors(BASE, [rel], WORKFLOW_EDITS, parent) == [
+        f"{rel}: изменён относительно базы {BASE}, санкционированной записи нет"]
+    assert le.untouched_errors(BASE, [rel], {}, LATER_FROM) == [f"{rel}: изменён относительно базы {BASE}"]

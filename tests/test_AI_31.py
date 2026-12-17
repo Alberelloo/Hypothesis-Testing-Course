@@ -416,8 +416,10 @@ def _git(*args):
 # (tests/later_edits.py): ноутбук строго равен версии самого позднего коммита ENV-09e; README.md записи не имеет и строго
 # равен базе. Защита записи — test_inv5_p4_env09_layer_is_outputs_seed_only_and_live; подмены в памяти —
 # test_inv5_p4_detector_mutations_are_red.
+# ENV-63c: позже базу П4 меняли ещё ENV-37c (practice.ipynb — единая схема данных practice-data/1, что именно — держит
+# слой PINNED_EDITS_37C["П4"] в test_AI_core_untouched.py) и ENV-60 (README.md): цепочка записей, как для П3 в test_AI_28.
 P4_FILES = (f"{P4}/practice.ipynb", f"{P4}/README.md")
-P4_LATER_EDITS = {f"{P4}/practice.ipynb": "ENV-09e"}
+P4_LATER_EDITS = {f"{P4}/practice.ipynb": ("ENV-09e", "ENV-37c"), f"{P4}/README.md": "ENV-60"}
 LATER_FROM = os.environ.get("AI31_LATER_FROM", "HEAD")
 
 
@@ -434,7 +436,7 @@ def test_inv5_p4_env09_layer_is_outputs_seed_only_and_live():
     nb_rel = P4_FILES[0]
     named = le.named_commits(nb_rel, BASE, "ENV-09e", LATER_FROM)
     assert named, "нет коммита ENV-09e, меняющего practice.ipynb П4 позже базы (достижимого из AI31_LATER_FROM)"
-    assert le.foreign_commits(nb_rel, BASE, "ENV-09e", LATER_FROM) == []
+    assert le.foreign_commits(nb_rel, BASE, P4_LATER_EDITS[nb_rel], LATER_FROM) == []
     sha = named[0][0]
     before, after = (json.loads(le.rev_text(r, nb_rel)) for r in (f"{sha}^", sha))
     assert le.layer_violations(before, after) == []
@@ -470,12 +472,14 @@ def test_inv5_p4_env09_layer_is_outputs_seed_only_and_live():
     assert run(lambda nb: nb["cells"].pop()) and run(lambda nb: nb.__setitem__("metadata", {}))
     parent = le.git("rev-parse", f"{sha}^").decode().strip()
     errs = le.untouched_errors(BASE, P4_FILES, P4_LATER_EDITS, parent)
-    assert [e.split(":")[0] for e in errs] == [nb_rel] and "санкционированной записи нет" in errs[0], errs
+    assert sorted(e.split(":")[0] for e in errs) == sorted(P4_FILES), errs
+    assert all("санкционированной записи нет" in e for e in errs), errs
 
 
 def test_inv5_p4_detector_mutations_are_red():
     """ENV-25b (детекторы INV-5): без подмены — норма; слово в source markdown-ячейки ноутбука, правка README.md и
-    подмена ноутбука версией базы — красные и называют ровно этот файл."""
+    подмена ноутбука версией базы — красные и называют ровно этот файл. ENV-63c: README.md после базы менял ENV-60,
+    поэтому правка README сверх версии коммита записи даёт «≠ версии коммита»."""
     assert le.untouched_errors(BASE, P4_FILES, P4_LATER_EDITS, LATER_FROM) == []
     nb_rel, rd_rel = P4_FILES
     nb = json.loads(le.tree_text(nb_rel))
@@ -487,7 +491,8 @@ def test_inv5_p4_detector_mutations_are_red():
                               {rd_rel: le.rev_text(BASE, rd_rel) + "\nправка\n"})
     e3 = le.untouched_errors(BASE, P4_FILES, P4_LATER_EDITS, LATER_FROM, {nb_rel: le.rev_text(BASE, nb_rel)})
     assert len(e1) == 1 and e1[0].startswith(f"{nb_rel}: ≠ версии коммита"), e1
-    assert e2 == [f"{rd_rel}: изменён относительно базы {BASE}"], e2
+    sha60 = le.named_commits(rd_rel, BASE, "ENV-60", LATER_FROM)[0][0]
+    assert e2 == [f"{rd_rel}: ≠ версии коммита {sha60[:7]} (ENV-60)"], e2
     assert len(e3) == 1 and e3[0].startswith(f"{nb_rel}: ≠ версии коммита"), e3
 
 

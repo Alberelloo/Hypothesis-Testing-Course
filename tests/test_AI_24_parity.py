@@ -248,26 +248,37 @@ def _git(*args):
 # Запись «файл -> задача» (tests/later_edits.py): truth.csv строго равен версии коммита задачи, остальные файлы data/ —
 # базе; задачи вне записи данные после базы не трогали. Защита записи (в том числе «только cluster_p, в машинной
 # точности») — test_inv_24_3_truth_edit_is_cluster_p_only_and_live.
+# ENV-63c: позже базу data/ П5 меняла ENV-37b (3545771): truth.csv переписан длинным ключом practice-data/1,
+# generate_data.py — единая схема, добавлен manifest.json (единственный новый файл). Что именно разрешено менять
+# ENV-37b — держат test_ENV37b (ключ и значения прежние, конвертер старого формата даёт ровно закоммиченные файлы,
+# генератор воспроизводит CSV); здесь — цепочка записей по тем же правилам.
 TRUTH_REL = P5_DATA_REL + "/truth.csv"
-DATA_EDITS = {TRUTH_REL: "ENV-08a-fix"}
+GEN_REL = P5_DATA_REL + "/generate_data.py"
+MANIFEST_REL = P5_DATA_REL + "/manifest.json"
+DATA_EDITS = {TRUTH_REL: ("ENV-08a-fix", "ENV-37b"), GEN_REL: "ENV-37b", MANIFEST_REL: "ENV-37b"}
+DATA_ADDED = {MANIFEST_REL}
 LATER_FROM = os.environ.get("AI24P_LATER_FROM", "HEAD")
 
 
 def test_inv_24_3_p5_data_untouched():
-    files = le.tracked(P5_DATA_REL + "/")
-    assert files and files == le.tracked(P5_DATA_REL + "/", BASE), "состав data/ П5 изменился"
+    files, base_files = le.tracked(P5_DATA_REL + "/"), le.tracked(P5_DATA_REL + "/", BASE)
+    assert files and set(base_files) <= set(files) and set(files) - set(base_files) == DATA_ADDED, \
+        "состав data/ П5 изменился"
     errs = le.untouched_errors(BASE, files, DATA_EDITS, LATER_FROM)
     assert not errs, "\n".join(errs)
 
 
 def test_inv_24_3_truth_edit_is_cluster_p_only_and_live():
-    """ENV-25b (защита записи DATA_EDITS): после базы truth.csv меняла только ENV-08a-fix, и её коммит относительно
-    родителя меняет лишь значение cluster_p — в машинной точности (|Δ| ≤ 1e-12·|v|; кластерная SE statsmodels в
-    закреплённом окружении, reports/coder-08a-fix.md). Запись живая: подмена значения в памяти — красная; без записи
-    (родитель коммита ENV-08a-fix) INV-24-3 красная по truth.csv."""
-    named = le.named_commits(TRUTH_REL, BASE, "ENV-08a-fix", LATER_FROM)
-    assert named and le.foreign_commits(TRUTH_REL, BASE, "ENV-08a-fix", LATER_FROM) == [], named
-    sha = named[0][0]
+    """ENV-25b (защита записи DATA_EDITS): после базы truth.csv меняли ENV-08a-fix и ENV-37b (длинный ключ, значения
+    прежние — test_ENV37b); коммит ENV-08a-fix относительно родителя меняет лишь значение cluster_p — в машинной
+    точности (|Δ| ≤ 1e-12·|v|; кластерная SE statsmodels в закреплённом окружении, reports/coder-08a-fix.md). Запись
+    живая: подмена значения в памяти — красная относительно коммита ENV-37b; без записи (родитель коммита
+    ENV-08a-fix) INV-24-3 красная по truth.csv и generate_data.py, а для добавленного manifest.json проверка падает."""
+    tasks = DATA_EDITS[TRUTH_REL]
+    named = le.named_commits(TRUTH_REL, BASE, tasks, LATER_FROM)
+    assert named and le.foreign_commits(TRUTH_REL, BASE, tasks, LATER_FROM) == [], named
+    assert all(any(le.is_task(s, t) for _, s in named) for t in le._tasks(tasks)), named   # мёртвых записей нет
+    sha = next(h for h, s in named if le.is_task(s, "ENV-08a-fix"))
 
     def kv(text):
         rows = list(csv.reader(text.splitlines()))
@@ -285,11 +296,17 @@ def test_inv_24_3_truth_edit_is_cluster_p_only_and_live():
     assert le.untouched_errors(BASE, files, DATA_EDITS, LATER_FROM) == []
     text = le.tree_text(TRUTH_REL)
     assert text.count(va["cluster_p"]) == 1
+    latest = le.named_commits(TRUTH_REL, BASE, tasks, LATER_FROM)[0][0]
     e1 = le.untouched_errors(BASE, files, DATA_EDITS, LATER_FROM, {TRUTH_REL: text.replace(va["cluster_p"], vb["cluster_p"])})
-    assert e1 == [f"{TRUTH_REL}: ≠ версии коммита {sha[:7]} (ENV-08a-fix)"], e1
+    assert e1 == [f"{TRUTH_REL}: ≠ версии коммита {latest[:7]} (ENV-37b)"], e1
     parent = le.git("rev-parse", f"{sha}^").decode().strip()
-    e2 = le.untouched_errors(BASE, files, DATA_EDITS, parent)
-    assert e2 == [f"{TRUTH_REL}: изменён относительно базы {BASE}, санкционированной записи нет"], e2
+    old = [f for f in files if le.has_file(BASE, f)]
+    assert set(files) - set(old) == DATA_ADDED
+    e2 = le.untouched_errors(BASE, old, DATA_EDITS, parent)
+    assert sorted(e2) == sorted(f"{rel}: изменён относительно базы {BASE}, санкционированной записи нет"
+                                for rel in (TRUTH_REL, GEN_REL)), e2
+    with pytest.raises(AssertionError):                 # файла не было на базе: без записи проверка падает (git show базы)
+        le.untouched_errors(BASE, [MANIFEST_REL], {}, parent)
 
 
 def test_inv_24_3_p5_generator_reproduces_csv(tmp_path):

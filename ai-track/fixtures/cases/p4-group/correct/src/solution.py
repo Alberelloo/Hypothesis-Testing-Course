@@ -125,7 +125,7 @@ def first_day(result: pd.DataFrame):
     return int(result.index[result["crossed"].argmax()]) if result["crossed"].any() else None
 
 
-def cohort_effects(df: pd.DataFrame, metric: str = "booked", period: int = 7) -> pd.DataFrame:
+def cohort_effects(df: pd.DataFrame, metric: str = "converted", period: int = 7) -> pd.DataFrame:
     """cell-071."""
     cohort = (df["day"] - 1) // period + 1
     grouped = df.groupby([cohort, "group"])[metric].agg(["mean", "var", "size"]).unstack()
@@ -138,10 +138,10 @@ def analyse(logs: pd.DataFrame) -> dict:
     """Разделы 5, 7, 9 ноутбука на логах варианта: cell-047, cell-055, cell-057, cell-072, cell-086, q06-p4-ni-min."""
     logs = logs.copy()
     logs["day"] = (logs["date"] - logs["date"].min()).dt.days + 1
-    logs["revenue_capped"] = logs["revenue"].clip(upper=CAP)
+    logs["revenue_capped"] = logs["revenue_rub"].clip(upper=CAP)
     plan_logs = logs[logs["day"] <= PLAN_DAYS]
 
-    gst_conv = replay_gst(daily_cumulative(plan_logs, "booked"), obf_spending)
+    gst_conv = replay_gst(daily_cumulative(plan_logs, "converted"), obf_spending)
     stop_day = first_day(gst_conv)
 
     capped_hist = np.minimum(history_revenue(3_000_000), CAP)
@@ -150,7 +150,7 @@ def analyse(logs: pd.DataFrame) -> dict:
     tau_cancel = tau_from_plan(2 * p_cancel * (1 - p_cancel) / N_MAX, alpha=2 * ALPHA)
 
     weekly = cohort_effects(logs)
-    msprt_full = replay_msprt(daily_cumulative(logs, "booked"), TAU)
+    msprt_full = replay_msprt(daily_cumulative(logs, "converted"), TAU)
     full_rev = replay_msprt(daily_cumulative(logs, "revenue_capped"), tau_rev)
     full_cancel = replay_msprt(daily_cumulative(logs, "cancelled"), tau_cancel, alpha=2 * ALPHA)
     harm = (full_cancel["diff"] - full_cancel["radius"]) > 0

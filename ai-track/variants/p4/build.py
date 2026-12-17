@@ -213,11 +213,24 @@ class Session:
         self.gen = runpy.run_path(str(self.course / "data" / "generate_data.py"))
         self.workdir = Path(workdir)
         (self.workdir / "data").mkdir(parents=True, exist_ok=True)
+        self._write_truth_key()
         with contextlib.redirect_stdout(io.StringIO()):
             self.plan_ns = run_cells(self.nb, self.cells["plan"], self.workdir)
         gate = self.cells["m1_gate"]
         data = self.cells["data"]
         self.data_before, self.data_after = data[:data.index(gate)], data[data.index(gate):]
+
+    def _write_truth_key(self):
+        """Ключ истины генератора — в `workdir/data/<truth.csv>` (practice-data/1, specs/ENV-37 §D).
+
+        С ENV-37c ячейка cell-072 ноутбука П4 читает истину сценария из `data/truth.csv` относительно cwd; без файла
+        она уходит в сеть за репозиторной версией (ENV-63c). Значения ключа — константы `TRUE_PARAMS`, от зерна не
+        зависят, поэтому файл пишется один раз на сборку — функциями самого генератора (`truth_table`, `write_csv`),
+        тем же форматом, что в папке занятия. Рабочий каталог — временный, вне репозитория; в выход сборки ключ
+        варианта не попадает (`write_outputs`, DL-21)."""
+        truth = [name for name, role in self.gen.get("GRAIN", {}).items() if role == "truth"]
+        if truth:
+            (self.gen["write_csv"](self.gen["truth_table"](), self.workdir / "data" / truth[0]))
 
     def run_data(self, ids, ns):
         with contextlib.redirect_stdout(io.StringIO()):

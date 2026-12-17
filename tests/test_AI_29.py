@@ -54,7 +54,7 @@ def _dup_first(d, p):
 
 def _revenue_without_booking(d, p):
     d = d.copy()
-    d.loc[d.index[d["booked"] == 0][0], "revenue"] = 1
+    d.loc[d.index[d["converted"] == 0][0], "revenue_rub"] = 1
     return d, p
 
 
@@ -103,10 +103,17 @@ def _call_name(node):
     return f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else None
 
 
+def _kw(call):
+    return {k.arg: k.value for k in call.keywords}
+
+
 def test_inv_3_ast():
+    """AI29-INV-3 на генераторе practice-data/1 (ENV-37c): самопроверка C0–C3 — до записи файлов; файлы пишет только
+    `write_csv` (index=False, LF, utf-8 без перевода строк — побайтовая воспроизводимость); `main` печатает итог
+    и возвращает его, `__main__` вызывает `main`."""
     tree = ast.parse(_gen_path().read_text(encoding="utf-8"))
     funcs = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
-    assert {"check_scenario", "scenario_truth"} <= set(funcs)
+    assert {"check_scenario", "scenario_truth", "truth_table", "write_csv", "main"} <= set(funcs)
     asserts = [n for n in ast.walk(funcs["check_scenario"]) if isinstance(n, ast.Assert)]
     assert len(asserts) >= 4
     msgs = []
@@ -119,13 +126,32 @@ def test_inv_3_ast():
         assert any(m.startswith(pref) for m in msgs), pref
     mains = [n for n in tree.body if _is_main(n)]
     assert len(mains) == 1
-    last2 = mains[0].body[-2:]
-    assert any(isinstance(c, ast.Call) and _call_name(c) == "check_scenario" for c in ast.walk(last2[0]))
-    assert isinstance(last2[1], ast.Expr) and _call_name(last2[1].value) == "print"
+    tail = mains[0].body[-1]
+    assert isinstance(tail, ast.Expr) and _call_name(tail.value) == "main", ast.unparse(tail)
+    calls = [_call_name(c) for c in ast.walk(funcs["main"]) if isinstance(c, ast.Call)]
+    assert calls.count("check_scenario") == 1 and calls.count("write_csv") == 2 and "save_manifest" in calls, calls
+    first_write = min(i for i, c in enumerate(calls) if c == "write_csv")
+    assert calls.index("check_scenario") < first_write < calls.index("save_manifest"), calls   # C0–C3 → данные → манифест
+    body = funcs["main"].body
+    assert isinstance(body[-1], ast.Return) and ast.unparse(body[-1].value) == "checks", ast.unparse(body[-1])
+    # после записи манифеста main только печатает итог (вычислений, способных упасть после записи файлов, нет)
+    manifest_line = min(n.lineno for n in ast.walk(funcs["main"])
+                        if isinstance(n, ast.Call) and _call_name(n) == "save_manifest")
+    tail = [s for s in body[:-1] if s.lineno > manifest_line]
+    assert tail and all(isinstance(s, ast.Expr) and _call_name(s.value) == "print" for s in tail), \
+        [ast.unparse(s) for s in tail]
     writers = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
                and (_call_name(n) in {"to_csv", "open", "write_text", "write_bytes"}
                     or ast.unparse(n.func) == "json.dump")]
-    assert [ast.unparse(w) for w in writers] == ["df.to_csv(out, index=False)"]
+    assert sorted(_call_name(w) for w in writers) == ["to_csv", "write_text"], [ast.unparse(w) for w in writers]
+    assert all(any(w is c for c in ast.walk(funcs["write_csv"])) for w in writers), "запись файла вне write_csv"
+    (to_csv,) = [w for w in writers if _call_name(w) == "to_csv"]
+    (write_text,) = [w for w in writers if _call_name(w) == "write_text"]
+    assert isinstance(to_csv.func.value, ast.Name) and to_csv.func.value.id == "frame"
+    assert isinstance(_kw(to_csv)["index"], ast.Constant) and _kw(to_csv)["index"].value is False
+    assert isinstance(_kw(to_csv)["lineterminator"], ast.Constant) and _kw(to_csv)["lineterminator"].value == "\n"
+    assert _call_name(write_text.func.value) == "Path" and _call_name(write_text.args[0]) == "getvalue"
+    assert _kw(write_text)["encoding"].value == "utf-8" and _kw(write_text)["newline"].value == ""
 
 
 # ---------------------------------------------------------------- AI29-INV-4
