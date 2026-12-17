@@ -142,7 +142,9 @@ class ReaderSource:
         self.load()
         course = ReaderCourse(self.reader)
         title_line = read(self.reader / 'lectures' / 'README.md').split('\n')[0]
-        COURSE_NAMES[self.course_no] = re.sub(r'^#\s*\d+\.\s*', '', title_line) or course.name
+        # ENV-59: заголовок README читки без номера («# Дизайн и анализ экспериментов», ENV-56a) — в заголовок
+        # nav «Курс 1. …» попадал «# »; снимаем маркер заголовка и с номером, и без (строка та же, что в source).
+        COURSE_NAMES[self.course_no] = re.sub(r'^#\s*(?:\d+\.\s*)?', '', title_line) or course.name
         COURSE_FOLDERS[self.course_no] = self.course_folder()
         lectures, practices = [], []
         for item in self.doc['items']:
@@ -179,6 +181,42 @@ class ReaderSource:
         if blocks or legends:
             write(page, new)
         return blocks, legends
+
+    # ENV-59: страница «Практики» — `practices/README.md` читки (генерирует экспорт, `_practices_readme`) как
+    # страница сайта `course-<N>/practices.md`; в nav — сразу после «Обзор курса» того же курса.
+    PRACTICES_PAGE = 'practices.md'
+    OVERVIEW_NAV = '    - Обзор курса: course-{no}/index.md\n'
+
+    def practices_page(self):
+        return f'course-{self.course_no}/{self.PRACTICES_PAGE}'
+
+    def build_practices_page(self, docs_dir, modules):
+        """ENV-59: `practices/README.md` читки → страница сайта (в `docs_dir`). Файла в читке нет (старый
+        экспорт) — None, страница не строится. Снимок: на каждую практику — заголовок-имя папки, ссылка на
+        папку, опоры, время и «Отрабатывается». Ссылки на папки занятий и обзор курса (`lectures/README.md`)
+        переписываются в страницы стенда (`make_link_rewriter`), прочие относительные — в репозиторий читки
+        (R3); абсолютные ссылки на источник перепишет `rewrite_docs` — страница строится до него. Возвращает
+        путь страницы (`course-<N>/practices.md`)."""
+        src = self.reader / 'practices' / 'README.md'
+        if not src.is_file():
+            return None
+        page = self.practices_page()
+        by_path = {lesson.rel: lesson for _, _, lessons in modules for lesson in lessons}
+        text = make_link_rewriter(by_path, modules, page)(read(src))
+        text = repo_file_links(self.reader / 'practices', published_files(modules))(text)
+        write(Path(docs_dir) / page, text)
+        return page
+
+    def add_practices_nav(self, config_path, page):
+        """ENV-59: строка nav «Практики» сразу после «Обзор курса» того же курса (`build_config` заморожен
+        ENV-01 — строка вставляется в готовый `mkdocs.yml`). Без строки nav страница недостижима.
+        Возвращает число вставленных строк (0 — в конфиге нет строки «Обзор курса»)."""
+        overview = self.OVERVIEW_NAV.format(no=self.course_no)
+        text = read(config_path)
+        if overview not in text:
+            return 0
+        write(config_path, text.replace(overview, overview + f'    - Практики: {page}\n', 1))
+        return 1
 
     def rewrite_docs(self, docs_dir, modules):
         """Снимки ссылаются на папки курса исходного репозитория; в страницах стенда — страницы стенда
@@ -351,9 +389,12 @@ def make_link_rewriter(lessons_by_path, modules, from_page):
     ENV-56: относительные формы README курса и README читки — по имени папки занятия: `(<NN. имя/>)`,
     `(<lectures/NN. имя/>)`, `(<../practices/NN. имя/…>)`; банк — `bank/<файл>` и `../bank/<файл>` (в том числе
     без угловых скобок). Остальные относительные ссылки не трогаются.
+    ENV-59: `lectures/README.md` читки (обзор курса и карта, с `../` или без) — страница курса: страница
+    «Практики» (`ReaderSource.build_practices_page`) ссылается на карту именно так.
     """
     by_path = dict(lessons_by_path)
     course_pages = {COURSE_FOLDERS[no]: f'course-{no}/index.md' for no, _, _ in modules}
+    overview = f'course-{min(no for no, _, _ in modules)}/index.md'   # читка — один курс; его README → эта страница
     by_folder = {lesson.folder.name: lesson for lesson in by_path.values()}
     bank_pages = {f'bank/{p.name}': f'course-{no}/bank/{p.name}' for no, d, _ in modules for p in bank_files(d)}
 
@@ -364,6 +405,8 @@ def make_link_rewriter(lessons_by_path, modules, from_page):
         if path in course_pages:
             return page_link(from_page, course_pages[path])
         rel = re.sub(r'^(?:\.\./)+', '', path)        # относительно README курса/читки
+        if rel == 'lectures/README.md':
+            return page_link(from_page, overview)
         if rel in bank_pages:
             return page_link(from_page, bank_pages[rel])
         head, slash, suffix = rel.partition('/')
@@ -696,12 +739,17 @@ def main():
         else:
             modules = collect()
         build_pages(modules)
+        practices_page = None
         if source is not None:
+            practices_page = source.build_practices_page(DOCS, modules)   # ENV-59: «Практики» из читки → страница
             source.rewrite_docs(DOCS, modules)
             replaced, legends = source.rewrite_course_page(DOCS)   # ENV-56: Mermaid-карта → подсказка о таблицах
             print(f'course page: mermaid blocks replaced: {replaced}, map legends removed: {legends}')
         shutil.copy(code_root / 'site' / 'extra.css', DOCS / 'extra.css')
         build_config(modules)
+        if practices_page:
+            added = source.add_practices_nav(OUT / 'mkdocs.yml', practices_page)
+            print(f'practices page: {practices_page}, nav lines added: {added}')
         (OUT / 'hooks').mkdir()
         shutil.copyfile(code_root / 'site' / 'img_alt.py', OUT / 'hooks' / 'img_alt.py')
         print('lessons:', sum(len(l) for _, _, l in modules))

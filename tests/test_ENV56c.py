@@ -41,6 +41,11 @@ ALL_NUMS = src.ALL_NUMS
 H3 = re.compile(r"^### (.+)$", re.M)
 PASSPORT_MARKS = ("**Курс:**", "**Статус:**", "**Мини-блок:**")
 WARMUP_HEADER = "> **Семинар:**"
+# ENV-59: страница «Практики» (`practices/README.md` читки) — часы практики в строке опор; это `items[].hours`
+# export.json (test_ENV59 сверяет), не паспорт: строка допускается только на этой странице и только в таком виде.
+PRACTICES_PAGE = "course-1/practices.md"
+PRACTICES_DEPS = "**Основывается на:**"
+PRACTICES_HOURS_RX = re.compile(r"· \*\*Время:\*\* [\d.]+ ч$")
 
 
 def reader_name(num):
@@ -106,8 +111,11 @@ def test_env171_no_passport_on_site_pages(built):
             if "**Время:**" not in line:
                 continue
             is_warmup_header = rel.startswith("course-1/bank/") and line.startswith(WARMUP_HEADER)
-            assert is_warmup_header, f"{rel}: «**Время:**» вне шапки разминки: {line!r}"
-            warmup += 1
+            # ENV-59: на странице «Практики» — только строка опор практики (часы = items[].hours, test_ENV59)
+            is_practice_hours = rel == PRACTICES_PAGE and line.startswith(PRACTICES_DEPS) \
+                and PRACTICES_HOURS_RX.search(line) is not None
+            assert is_warmup_header or is_practice_hours, f"{rel}: «**Время:**» вне шапки разминки: {line!r}"
+            warmup += is_warmup_header
     assert warmup >= 1, "шапка разминки банка с временем не найдена (правило ENV-171 устарело)"
     course = (docs / "course-1" / "index.md").read_text(encoding="utf-8")
     assert "Сплошная рамка узла" not in course and "пунктир" not in course, "легенда карты осталась на странице"
