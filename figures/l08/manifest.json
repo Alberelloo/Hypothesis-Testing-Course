@@ -1,7 +1,7 @@
 {
  "slug": "l08",
  "lesson": "08. Графическое Тестирование",
- "notebook_sha256": "778160bb0fd7f2bff8be6fac203371b5db2085f41a903a2893c8d54dda2119e0",
+ "notebook_sha256": "d9a5a495fa7c03fad8bcaf119d88cfe601fca6a9a5d5d9e02e796695cab5d769",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "534c61491adf86fe064fec10d2b761bd05fcd2b34b12f56f0680fd32267bdede",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -526,5 +526,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "34d70a69585d1ae856a2441fee778f18b20f8b67f4e971d261a46dbdf19a298d"
+ "cache_key": "3bcc52e47d58737db82a2bff295dfe9f564a85edcfc153f86f9cc91c4de06b1a"
 }

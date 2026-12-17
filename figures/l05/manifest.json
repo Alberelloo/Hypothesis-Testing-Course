@@ -1,7 +1,7 @@
 {
  "slug": "l05",
  "lesson": "05. Методы ускорения AB тестов",
- "notebook_sha256": "c46abf758403a15cc5e49e230b9b764ef813dc9698022da80af8609ea00c4302",
+ "notebook_sha256": "e0132a40b4fa6f74c16e3292c2dd6e63f1390cad4b0bddda5574f966f9fe36fb",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "534c61491adf86fe064fec10d2b761bd05fcd2b34b12f56f0680fd32267bdede",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -2011,5 +2011,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "121c4332f0f8e60638dc0347eeb160ff9df9f74c87b8419122b360c1dc8ad6f4"
+ "cache_key": "0ea7d529c02116ae95c08ae72a42483ddd30abd289314ee6e36d4e221109e582"
 }

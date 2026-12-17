@@ -1,7 +1,7 @@
 {
  "slug": "l16",
  "lesson": "16. Мета-анализ AB тестов",
- "notebook_sha256": "9247f2e8cd0e03b71a72bb671df4afdb75e285a6635ba59a6e0cbf4c03821626",
+ "notebook_sha256": "269c4220b1e6b503f01d44e66bd84a2a5965fed239e713182f4d530a83d73eeb",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "534c61491adf86fe064fec10d2b761bd05fcd2b34b12f56f0680fd32267bdede",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -628,5 +628,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "669f192551bb294f69b1a8e5d8d9cabf7cb27d675318e43713e6135dd3b7e7e4"
+ "cache_key": "f7c5b85621b5d81939e3ca07894d37839b61fcad3e0f4158582277553052e1c8"
 }

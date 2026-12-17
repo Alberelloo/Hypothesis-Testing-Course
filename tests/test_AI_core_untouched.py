@@ -311,7 +311,11 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
     ловит защита записи. ENV-58a: записанные markdown-ячейки л02 (PINNED_EDITS_58A) — `_pinned_cell_errors`;
     записанная новая code-ячейка (PINNED_EDITS_58A_NEW, якорь `after`) изымается из позиционного сравнения с базой
     и проверяется отдельно (`_pinned58a_new_cell_errors`: ровно одна после якоря, тип/id/metadata/счётчик и sha256
-    `source` записи); пропавшая ловится защитой записи `_pinned58a_layer_errors`."""
+    `source` записи); пропавшая ловится защитой записи `_pinned58a_layer_errors`.
+    ENV-67: в занятиях критерия 1 последняя ячейка — новая markdown-ячейка «## Источники» (PINNED_EDITS_67_NEW, якорь
+    `after` — последняя ячейка базы) — изымается из позиционного сравнения и проверяется отдельно (`_pinned67_new_cell_errors`:
+    ровно одна, сразу после якоря, тип/id/metadata, без счётчика и outputs, sha256 `source` записи); в л03 записанная ячейка
+    gen067 (PINNED_EDITS_67 — тот же раздел с подзаголовком) — `_pinned_cell_errors`; пропавшая ловится `_pinned67_layer_errors`."""
     b_nb, h_nb = _base_nb(base, rel), _head_nb(head, rel)
     tag = f"{key}: {Path(rel).name}"
     errs = [f"{tag}: ключ ноутбука {k!r} изменён" for k in sorted(set(b_nb) | set(h_nb))
@@ -326,10 +330,15 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
     if new58a:
         errs += _pinned58a_new_cell_errors(tag, key, h_nb, new58a)
         h_cells = [c for c in h_cells if _cell_id(c) not in new58a]   # ENV-58a: новая ячейка записи сравнивается отдельно
+    new67 = _pinned67_new_cells(key)
+    if new67:
+        errs += _pinned67_new_cell_errors(tag, h_nb, new67)
+        h_cells = [c for c in h_cells if _cell_id(c) not in new67]   # ENV-67: новая ячейка «Источники» сравнивается отдельно
     if len(b_cells) != len(h_cells):
         errs.append(f"{tag}: число ячеек изменено: {len(b_cells)} -> {len(h_cells)}"
                     + (" (без новых ячеек записи ENV-37d)" if new37d else "")
-                    + (" (без новой ячейки записи ENV-58a)" if new58a else ""))
+                    + (" (без новой ячейки записи ENV-58a)" if new58a else "")
+                    + (" (без новой ячейки записи ENV-67)" if new67 else ""))
     seed_calls = key not in ADR_CORE
     seen_code = False
     shared_cells = _shared_cells(key) if shared else frozenset()
@@ -352,6 +361,10 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
         if pinned58a is not None:
             errs += _pinned_cell_errors(label, b, h, pinned58a)
             continue   # ENV-58a: source записанной markdown-ячейки — ровно зарегистрированный sha256
+        pinned67 = _pinned67_cell_rec(key, cid)
+        if pinned67 is not None:
+            errs += _pinned_cell_errors(label, b, h, pinned67)
+            continue   # ENV-67: source записанной ячейки (л03 — подзаголовок раздела «Источники») — ровно зарегистрированный sha256
         pinned37c = _pinned37c_cell_rec(key, cid) if Path(rel).name == "practice.ipynb" else None
         if pinned37c is not None:
             errs += _pinned_cell_errors(label, b, h, pinned37c, md_repr=True)
@@ -748,6 +761,7 @@ def _heading_layer_errors(base: str, key: str, rel: str, late_nb: dict | None = 
                               f"от родителя не только уровнем заголовка записанной markdown-ячейки")
         errors += [f"{key}: {task}: запись {cid} мертва: коммит задачи ячейку не меняет" for cid in sorted(set(ids) - touched)]
     t_nb = tree_nb if tree_nb is not None else _head_nb(REPO, rel)
+    t_nb = dict(t_nb, cells=_base_pos_cells(t_nb))   # ENV-67: новые ячейки записей слоёв изъяты — позиции на базе, живость на дереве проверяется
     b_nb = _base_nb(base, rel)
     if len(t_nb["cells"]) == len(b_nb["cells"]):
         b_by, t_by = _by_cid(b_nb), _by_cid(t_nb)
@@ -799,11 +813,12 @@ def _shared_layer_errors(base: str, key: str, rel: str, late_nb: dict | None = N
                 errors.append(f"{key}: {task}: ячейка {i} ({_cell_id(p)}): изменена вне записи")
         errors += [f"{key}: {task}: запись ячейки {i} мертва: коммит задачи её не меняет" for i in sorted(set(ids) - touched)]
     t_nb = tree_nb if tree_nb is not None else _head_nb(REPO, rel)
+    t_cells = _base_pos_cells(t_nb)   # ENV-67: новые ячейки записей слоёв изъяты — позиции на базе, живость на дереве проверяется
     b_nb = _base_nb(base, rel)
-    if len(t_nb["cells"]) == len(b_nb["cells"]):
+    if len(t_cells) == len(b_nb["cells"]):
         errors += [f"{key}: запись ячейки {i} мертва: на дереве ячейка не отличается от базы по source"
                    for i in sorted(x for idx in rec.values() for x in idx)
-                   if b_nb["cells"][i].get("source") == t_nb["cells"][i].get("source")]
+                   if b_nb["cells"][i].get("source") == t_cells[i].get("source")]
     return errors
 
 
@@ -2444,10 +2459,43 @@ PINNED_EDITS_58A_NEW = {
     ("02", "l02-peeking-pvalue"): {"task": ENV58A_TASK, "after": "BkqrvZre9LbJ", "exec": None,
                                    "sha256": "c4fb700e7bc78b633e8622e666529c7113fcae592a15472eb996d01f2e76441b"},   # — -> 97 — новая code-ячейка: обе фигуры строит код
 }
-# Новые ячейки записей слоёв (ENV-37d — П1/П3, с якорем `after`; ENV-58a — л02): на дереве они сдвигают позиции следующих
-# ячеек, поэтому позиционные ключи «#i» (ENV-43: #41, #100; ENV-46: #99) разрешаются в проекции без них (_base_pos_cells).
+# ENV-67: раздел «## Источники» в конце каждой лекции Курса I — строки из README занятия, дословно (ADR 0042, «Слой ENV-67»).
+# В занятиях критерия 1 это новая markdown-ячейка `lNN-sources` после последней ячейки базы: запись {task, after, sha256,
+# exec} — изымается из позиционного сравнения с базой и проверяется отдельно (`_pinned67_new_cell_errors`), пропавшая ловит
+# защита записи (`_pinned67_layer_errors`). В л03 раздел уже был последней ячейкой gen067 — приведён к единому формату
+# подзаголовком `### Основные источники`, список не менялся: запись {task, sha256}, правило общее (`_pinned_cell_errors`).
+# Ядро ADR 0036 (03, 07) — осознанное исключение: дополнение в конец, ячейки расчётов и текста не менялись.
+ENV67_TASK = "ENV-67"
+ENV67_KEYS = ["01", "02", "03", "04", "05", "06", "07", "08"]   # занятия критерия 1; л09–л17 вне сторожа — их проверяет test_ENV67
+ENV67_ADR = "docs/decisions/0042-core-text-edit-layer.md"
+ENV67_ADR_LINE = ("ENV-67: во всех 17 лекциях в конец добавлен раздел «## Источники» (строки из README занятия, дословно); "
+                  "в занятиях критерия 1 новая markdown-ячейка `lNN-sources` зарегистрирована по sha256 и якорю `after`, "
+                  "в л03 существовавший раздел приведён к формату подзаголовком — ячейка gen067 по sha256; ядро 03/07 — "
+                  "дополнение в конец, расчёты и текст не менялись")   # решение ведущего 2026-12-17 — слово в слово
+PINNED_EDITS_67 = {
+    ("03", "gen067"): {"task": ENV67_TASK, "sha256": "0b68017ab16ff8694f9ff0895248820b24f7466f3838e3072e3710316ce6b538"},   # 70 — «## Источники»: добавлен подзаголовок «### Основные источники»
+}
+PINNED_EDITS_67_NEW = {
+    ("01", "l01-sources"): {"task": ENV67_TASK, "after": "b12a-01-task-review", "exec": None,
+                            "sha256": "1b76e4491c358762cba7dab516667c51055c1311f72bf2be830df0d933d23967"},   # — -> 90 — новая markdown-ячейка «## Источники»
+    ("02", "l02-sources"): {"task": ENV67_TASK, "after": "b12a-02-task-review", "exec": None,
+                            "sha256": "acc016d4cdb2f4b213a4d6d5ebec2aa65b9cfada450349397df66002874ea654"},   # — -> 116
+    ("04", "l04-sources"): {"task": ENV67_TASK, "after": "b12a-04-task-review", "exec": None,
+                            "sha256": "06399e8105d607d026d443dbb4a8d43249e6a5f0125617cc8e9df045355d0bf5"},   # — -> 87
+    ("05", "l05-sources"): {"task": ENV67_TASK, "after": "b17c-link", "exec": None,
+                            "sha256": "a05575918f2481c326dec4c262ee160e7c48796d31a958bc546d619650c75f5e"},   # — -> 81
+    ("06", "l06-sources"): {"task": ENV67_TASK, "after": "gen056", "exec": None,
+                            "sha256": "47bdd0c514dddb2eb6b90ea6c63abac363f72799d532ae895b5430dc2c7c9948"},   # — -> 80 (последняя ячейка базы — code)
+    ("07", "l07-sources"): {"task": ENV67_TASK, "after": "57f7a9f9f0ed", "exec": None,
+                            "sha256": "261a8bb295f52f5d53990354a8acb2bbd2c209f14770e3359f39417d90353631"},   # — -> 49 — ядро ADR, исключение по ADR 0042
+    ("08", "l08-sources"): {"task": ENV67_TASK, "after": "24eLvp_KIFE5", "exec": None,
+                            "sha256": "07c92de5d2f93578d0476a613c000dc3428f049b8b38f70bb29d09515af45df5"},   # — -> 133
+}
+# Новые ячейки записей слоёв (ENV-37d — П1/П3, с якорем `after`; ENV-58a — л02; ENV-67 — л01, 02, 04–08): на дереве они
+# сдвигают позиции следующих ячеек, поэтому позиционные ключи «#i» (ENV-43: #41, #100; ENV-46: #99) разрешаются в проекции
+# без них (_base_pos_cells).
 INSERTED_CELL_IDS = frozenset({cid for d in PINNED_EDITS_37D.values() for cid, rec in d["cells"].items() if "after" in rec}
-                             | {cid for _, cid in PINNED_EDITS_58A_NEW})
+                              | {cid for _, cid in PINNED_EDITS_58A_NEW} | {cid for _, cid in PINNED_EDITS_67_NEW})
 
 
 def _pinned58a_cell_rec(key: str, cid) -> dict | None:
@@ -2557,6 +2605,138 @@ def _pinned58a_layer_errors(base: str, head: Path = REPO, later_from: str = LATE
         elif _sha256(_src(h).encode("utf-8")) != rec["sha256"]:
             errs.append(f"запись {cid}: source на дереве не совпадает с зарегистрированным {ENV58A_TASK} (sha256)")
     errs += [f"запись {cid}: новой ячейки нет на дереве" for cid in new if _pinned_cell(h_nb, cid) is None]
+    return errs
+
+
+# ---------------------------------------------------------------- слой ENV-67 (все занятия критерия 1: раздел «## Источники»)
+
+def _pinned67_cell_rec(key: str, cid) -> dict | None:
+    """Запись PINNED_EDITS_67 (изменённая ячейка) для id ячейки занятия key или None (крюк `_notebook_errors`)."""
+    rec = PINNED_EDITS_67.get((key, cid))
+    return rec if rec is not None and rec["task"] == ENV67_TASK else None
+
+
+def _pinned67_new_cells(key: str) -> dict:
+    """{id новой ячейки: запись} занятия key (запись с якорем `after`)."""
+    return {cid: rec for (k, cid), rec in PINNED_EDITS_67_NEW.items() if k == key}
+
+
+def _pinned67_new_cell_shape(cid: str, rec: dict) -> tuple:
+    """Ожидаемые ключи новой markdown-ячейки ENV-67: тип, `id` и `metadata.id`, счётчик записи (у markdown его нет), без outputs."""
+    return (("cell_type", "markdown"), ("id", cid), ("metadata", {"id": cid}), ("execution_count", rec["exec"]),
+            ("outputs", None))
+
+
+def _pinned67_new_cell_errors(tag: str, h_nb: dict, new: dict) -> list[str]:
+    """Записанная новая ячейка ENV-67 на дереве (пустой список = норма): встречается ровно один раз и стоит сразу после
+    якоря (якорь — последняя ячейка базы, поэтому на дереве без чужих вставок ячейка последняя — это проверяет
+    test_ENV67/test_env67_pinned_layer_guards); тип markdown, `id` и `metadata.id` — её id, без счётчика и outputs,
+    `source` — ровно зарегистрированный sha256. Пропавшую новую ячейку критерий 1 не видит (дерево выглядит как база
+    и проходит, как прежде) — её ловит защита записи `_pinned67_layer_errors`; ячейку, вставленную после неё,
+    ловит счётчик ячеек (как всякую незарегистрированную)."""
+    errs: list[str] = []
+    ids = [_cell_id(c) for c in h_nb["cells"]]
+    for cid, rec in sorted(new.items()):
+        if cid not in ids:
+            continue
+        label = f"{tag}: запись {cid}"
+        h = _pinned_cell(h_nb, cid)
+        if ids.count(cid) != 1 or not _at_anchor(ids, cid, rec["after"]):
+            errs.append(f"{label}: новая ячейка встречается {ids.count(cid)} раз(а) или стоит не после {rec['after']}")
+            continue
+        for k, want in _pinned67_new_cell_shape(cid, rec):
+            if h.get(k) != want:
+                errs.append(f"{label}: {k} не совпадает с зарегистрированным {ENV67_TASK}")
+        if _sha256(_src(h).encode("utf-8")) != rec["sha256"]:
+            errs.append(f"{label}: source не совпадает с зарегистрированным {ENV67_TASK} (sha256)")
+    return errs
+
+
+def _pinned67_key_errors(base: str, key: str, head: Path, later_from: str, late_nb: dict | None) -> list[str]:
+    """Защита записи ENV-67 по одному занятию — пункты (1)–(3) из `_pinned67_layer_errors`."""
+    rel = _env42b_rel(base, key)
+    new = _pinned67_new_cells(key)
+    mod = {cid: rec for (k, cid), rec in PINNED_EDITS_67.items() if k == key}
+    sha = _later_commit(rel, ENV67_TASK, later_from)
+    if sha is None:
+        return [f"{key}: нет коммита задачи {ENV67_TASK!r}, меняющего ноутбук позже базы (достижимого из {later_from})"]
+    sha7 = sha[:7]
+    if not _is_ancestor(base, sha):
+        return [f"{key}: коммит {sha7} задачи {ENV67_TASK} не новее базы"]
+    subj = _git("log", "-1", "--format=%s", sha).decode("utf-8").strip()
+    if not _is_task(subj, ENV67_TASK):
+        return [f"{key}: коммит {sha7} не относится к задаче {ENV67_TASK} (тема «{subj}»)"]
+    p_nb, e_nb = _base_nb(f"{sha}^", rel), _base_nb(sha, rel)
+    if late_nb is not None:
+        e_nb = late_nb
+    errs: list[str] = []
+    e_ids = [_cell_id(c) for c in e_nb["cells"]]
+    rest = [c for c in e_nb["cells"] if _cell_id(c) not in new]
+    if len(e_nb["cells"]) - len(rest) != len(new) or [_cell_id(c) for c in rest] != [_cell_id(c) for c in p_nb["cells"]]:
+        errs.append(f"{key}: коммит задачи меняет состав или порядок ячеек сверх записи (ожидалась ровно одна новая "
+                    f"после якоря)")
+    else:
+        for cid, rec in new.items():
+            e = _pinned_cell(e_nb, cid)
+            if not _at_anchor(e_ids, cid, rec["after"]):
+                errs.append(f"запись {cid}: новая ячейка в коммите задачи стоит не после {rec['after']}")
+                continue
+            for k, want in _pinned67_new_cell_shape(cid, rec):
+                if e.get(k) != want:
+                    errs.append(f"запись {cid}: {k} новой ячейки не совпадает с зарегистрированным {ENV67_TASK}")
+            if _sha256(_src(e).encode("utf-8")) != rec["sha256"]:
+                errs.append(f"запись {cid}: зарегистрированный sha256 не совпадает с source в коммите задачи {sha7}")
+        for p, e in zip(p_nb["cells"], rest):
+            cid = _cell_id(p)
+            if ([k for k in sorted(set(p) | set(e)) if k not in ("source", "outputs") and p.get(k) != e.get(k)]
+                    or (p.get("cell_type") != "code" and p.get("outputs") != e.get("outputs"))):
+                errs.append(f"({cid}): коммит задачи меняет её сверх source (и outputs code-ячейки)")
+            rec = _pinned67_cell_rec(key, cid)
+            if rec is not None:
+                if _src(p) == _src(e):   # как в `_pinned_task_errors`: мертвой записью ведает только коммит задачи
+                    errs.append(f"запись {cid} мертва: коммит задачи её не меняет")
+                elif _sha256(_src(e).encode("utf-8")) != rec["sha256"]:
+                    errs.append(f"запись {cid}: зарегистрированный sha256 не совпадает с source в коммите задачи {sha7}")
+            elif p.get("source") != e.get("source"):
+                errs.append(f"({cid}): изменена вне записи")
+    if {k: v for k, v in p_nb.items() if k != "cells"} != {k: v for k, v in e_nb.items() if k != "cells"}:
+        errs.append(f"{key}: ключ ноутбука изменён")
+    # дерево: репозиторий целиком (head=REPO) или копия папки лекции (детекторы защиты, как у ENV-43)
+    h_nb = _head_nb(head, rel) if Path(head) == Path(REPO) else _load(_lec_nb(Path(head), base, key))
+    b_nb = _base_nb(base, rel)
+    for cid, rec in mod.items():
+        h, b = _pinned_cell(h_nb, cid), _pinned_cell(b_nb, cid)
+        if h is None or b is None:
+            errs.append(f"{key}: ячейка записи {cid} нет на дереве или на базе")
+        elif _src(h) == _src(b):
+            errs.append(f"запись {cid} мертва: дерево совпадает с базой")
+        elif _sha256(_src(h).encode("utf-8")) != rec["sha256"]:
+            errs.append(f"запись {cid}: source на дереве не совпадает с зарегистрированным {ENV67_TASK} (sha256)")
+    errs += [f"запись {cid}: новой ячейки нет на дереве" for cid in new if _pinned_cell(h_nb, cid) is None]
+    return errs
+
+
+def _pinned67_layer_errors(base: str, head: Path = REPO, later_from: str = LATER_FROM, late_nb: dict | None = None,
+                           keys=None) -> list[str]:
+    """Защита записи ENV-67 на дереве head (пустой список = норма), по каждому занятию keys (по умолчанию ENV67_KEYS —
+    занятия критерия 1):
+    (1) записи называют одну задачу ENV-67 и ровно занятия ENV67_KEYS, все — в CORE_KEYS; коммит задачи — последний коммит,
+        меняющий ноутбук, достижимый из later_from и новее базы, тема — задача записи;
+    (2) запись зарегистрировала ровно состояние коммита: относительно родителя коммит меняет `source` только в записанных
+        изменённых ячейках (sha256 — по записи) и вставляет ровно записанную новую ячейку после якоря (тип/id/metadata/
+        счётчик/outputs и sha256 `source` — по записи); прочие ключи ячеек (включая счётчики), порядок и число прочих ячеек
+        и ключи ноутбука — как у родителя (`outputs` code-ячеек не сверяются — перевыполнение);
+    (3) запись живая: на дереве каждая записанная изменённая ячейка отличается от базы и совпадает с записью, новая ячейка
+        есть (остальное о ней проверяет критерий 1). late_nb — подмена версии коммита в памяти (детекторы защиты; только
+        при одном занятии в keys)."""
+    recs = [*PINNED_EDITS_67.values(), *PINNED_EDITS_67_NEW.values()]
+    if ({r["task"] for r in recs} != {ENV67_TASK}
+            or ENV67_KEYS != sorted({k for k, _ in PINNED_EDITS_67} | {k for k, _ in PINNED_EDITS_67_NEW})
+            or not set(ENV67_KEYS) <= set(CORE_KEYS)):
+        return [f"ENV-67: запись обязана называть одну задачу {ENV67_TASK} и ровно занятия критерия 1 {ENV67_KEYS}"]
+    errs: list[str] = []
+    for key in (keys or ENV67_KEYS):
+        errs += _pinned67_key_errors(base, key, head, later_from, late_nb if list(keys or []) == [key] else None)
     return errs
 
 
@@ -3533,8 +3713,17 @@ def test_neg_env09_cells_and_metadata(base, lec_pristine, tmp_path):
         errs = run(lambda nb: nb["cells"].append({"cell_type": "markdown", "id": "env09-new", "metadata": {},
                                                   "source": ["новая ячейка"]}))
         assert len(errs) == 1 and "число ячеек изменено" in errs[0], (key, errs)
-        errs = run(lambda nb: nb["cells"].pop())
-        assert len(errs) == 1 and "число ячеек изменено" in errs[0], (key, errs)
+
+        def pop(nb):   # ENV-67: последняя ячейка л01/02/04–08 — зарегистрированная новая; её пропажу критерий 1 не видит
+            nb["cells"].pop()   # (дерево выглядит как база) — ловит защита записи (test_env67_pinned_layer_guards); иначе — счётчик
+        if key in ENV67_KEYS and key != "03":
+            gone = next(iter(_pinned67_new_cells(key)))
+            assert run(pop) == [] and _pinned67_layer_errors(
+                base, head=_mutated(base, lec_pristine, tmp_path, "HEAD", key, pop), keys=[key]) == \
+                [f"запись {gone}: новой ячейки нет на дереве"], key
+        else:
+            errs = run(pop)
+            assert len(errs) == 1 and "число ячеек изменено" in errs[0], (key, errs)
 
         def swap(nb):
             i = len(nb["cells"]) // 2
@@ -3546,13 +3735,16 @@ def test_neg_env09_cells_and_metadata(base, lec_pristine, tmp_path):
 def test_neg_env09_markdown_only_numbers(base, lec_pristine, tmp_path):
     """ENV-09, детектор: в markdown меняются только числа; добавленное слово — красный. Ячейки записи PINNED_ALL
     (л03/8, л03/30 — слой ENV-42a) под мутацию не берутся: в них числа менять тоже нельзя (test_neg_env42a_pinned_detectors).
-    ENV-46: так же не берутся записанные ячейки анимаций (PINNED_EDITS_46) — их `source` сверяется по sha256."""
+    ENV-46: так же не берутся записанные ячейки анимаций (PINNED_EDITS_46) — их `source` сверяется по sha256.
+    ENV-67: так же не берутся ячейка gen067 л03 и новые ячейки «## Источники» (PINNED_EDITS_67/_67_NEW) — sha256,
+    их мутации проверяет test_env67_pinned_layer_guards."""
     for key in ENV09_LECTURES:
         def md_cells(nb):
             return [c for i, c in enumerate(nb["cells"])
                     if c["cell_type"] == "markdown" and re.search(r"\d", _src(c))
                     and (key, _cell_id(c)) not in PINNED_ALL
-                    and (key, _cell_id(c) or f"#{i}") not in PINNED_EDITS_46["cells"]]
+                    and (key, _cell_id(c) or f"#{i}") not in PINNED_EDITS_46["cells"]
+                    and (key, _cell_id(c)) not in PINNED_EDITS_67 and (key, _cell_id(c)) not in PINNED_EDITS_67_NEW]
 
         def nums(nb):
             for c in md_cells(nb):
@@ -5170,6 +5362,200 @@ def test_env58a_pinned_layer_guards(base, env58a_pristine, tmp_path):
     root = mut(lambda nb: _env42b_touch(_pinned_cell(nb, md)))
     assert _pinned58a_layer_errors(base, head=root) == \
         [f"запись {md}: source на дереве не совпадает с зарегистрированным {ENV58A_TASK} (sha256)"]
+
+
+# ---------------------------------------------------------------- слой ENV-67 (все занятия критерия 1: раздел «## Источники»)
+
+@pytest.fixture(scope="module")
+def env67_pristine(tmp_path_factory, base):
+    """{(ревизия, ключ): копия папки лекции} — источник мутаций критерия 1 слоя ENV-67 (HEAD — с разделом, база — без него);
+    л02 — новая ячейка, л03 — изменённая gen067."""
+    return {(rev, key): _lec_copy(tmp_path_factory.mktemp(f"lec-env67-{rev[:7]}-{key}"), base, rev, key)
+            for rev in ("HEAD", base) for key in ("02", "03")}
+
+
+ENV67_LINK = re.compile(r"\]\((https?://[^)\s]+)\)")
+
+
+def _env67_readme_links(base: str, key: str) -> list:
+    """URL раздела «## Источники» README занятия (до следующего `## `), в порядке README."""
+    text = (REPO / _folder(base, key) / "README.md").read_text(encoding="utf-8")
+    body = text[re.search(r"(?m)^## Источники[ \t]*$", text).end():]
+    return ENV67_LINK.findall(body[:re.search(r"(?m)^## ", body).start()] if re.search(r"(?m)^## ", body) else body)
+
+
+def test_env67_pinned_layer_guards(base, env67_pristine, tmp_path):
+    """ENV-67, защита записи на настоящем дереве (критерий 1 с записью — test_inv_1_core_bytes_equal_base):
+    (0) запись называет одну задачу ENV-67 и ровно занятия критерия 1 (л03, л07 — ядро ADR 0036: дополнение в конец
+        по решению ведущего); в л01, 02, 04–08 — по одной новой markdown-ячейке после последней ячейки базы, в л03 —
+        запись sha256 ячейки gen067; записи прочих слоёв не задеты, id новых ячеек уникальны, на базе их нет; строка
+        решения лежит в ADR 0042 слово в слово;
+    (1) новая ячейка — раздел «## Источники» из README занятия: заголовок в первой строке, подзаголовок «### Основные
+        источники», ≥ 2 внешних ссылок, URL те же и в том же порядке, что в разделе README; в л03 базовая gen067 без
+        подзаголовка, на дереве — с ним, список тот же;
+    (2) запись ожидает свой коммит: новее базы, меняет ноутбук только записанной ячейкой (л03) и вставляет новую после
+        якоря; запись зарегистрировала ровно его состояние; запись живая; критерий 1 по всем занятиям записи зелёный;
+    (3) детекторы защиты (2) в памяти (л02 — новая ячейка, л03 — изменённая): коммит меняет ячейку вне записи, metadata/
+        счётчик/outputs/source новой ячейки, ставит её не после якоря, счётчик старой code-ячейки, ключ ноутбука, лишнюю
+        или недостающую ячейку, запись зарегистрировала не состояние коммита, мёртвая запись — красные, по одной ошибке;
+        outputs любой code-ячейки коммит меняет свободно;
+    (4) детекторы критерия 1 на копии HEAD: символ в ячейке вне записи, новая ячейка не последняя / с иным source /
+        metadata / outputs — красные, по одной ошибке; удалённая новая ячейка ловится только защитой записи; нетронутая
+        копия HEAD зелёная; копия базы проходит критерий 1, как прежде, и красна защите слоя (л03 — мёртвая запись,
+        л02 — новой ячейки нет)."""
+    recs = [*PINNED_EDITS_67.values(), *PINNED_EDITS_67_NEW.values()]
+    assert {r["task"] for r in recs} == {ENV67_TASK}                                            # (0)
+    assert ENV67_KEYS == sorted({k for k, _ in PINNED_EDITS_67} | {k for k, _ in PINNED_EDITS_67_NEW})
+    assert set(ENV67_KEYS) <= set(CORE_KEYS) and {k for k, _ in PINNED_EDITS_67} == {"03"} and "07" in ENV67_KEYS
+    assert not (set(PINNED_EDITS_67) | set(PINNED_EDITS_67_NEW)) & (set(PINNED_ALL) | set(ENV_TEXT_EDITS)
+                                                                     | set(INDENT_EDITS) | set(HEADING_EDITS)
+                                                                     | set(PINNED_EDITS_46["cells"]) | set(PINNED_EDITS_58A)
+                                                                     | set(PINNED_EDITS_58A_NEW))
+    assert len(PINNED_EDITS_67) == 1 and len(PINNED_EDITS_67_NEW) == 7
+    assert ENV67_ADR_LINE in (REPO / ENV67_ADR).read_text(encoding="utf-8"), \
+        "решение по слою не названо в ADR 0042 строкой слово в слово"
+    for key in ENV67_KEYS:                                                                      # (1) раздел из README
+        rel = _env42b_rel(base, key)
+        h_nb, b_nb = _head_nb(REPO, rel), _base_nb(base, rel)
+        ids = [_cell_id(c) for c in h_nb["cells"]]
+        rd_links = _env67_readme_links(base, key)
+        assert len(rd_links) >= 2, key
+        new = _pinned67_new_cells(key)
+        if new:
+            (cid, rec), = new.items()
+            assert rec["after"] == _cell_id(b_nb["cells"][-1]) and rec["exec"] is None and _pinned_cell(b_nb, cid) is None
+            assert _at_anchor(ids, cid, rec["after"]) and ids[-1] == cid and ids.count(cid) == 1
+            h = _pinned_cell(h_nb, cid)
+            assert h["cell_type"] == "markdown" and "outputs" not in h and "execution_count" not in h
+            assert _src(h).startswith("## Источники\n\n### Основные источники\n\n") and ENV67_LINK.findall(_src(h)) == rd_links, key
+        else:
+            (cid, rec), = [(cid, r) for (k, cid), r in PINNED_EDITS_67.items() if k == key]
+            h, b = _pinned_cell(h_nb, cid), _pinned_cell(b_nb, cid)
+            assert ids[-1] == cid and h["cell_type"] == b["cell_type"] == "markdown"
+            assert "### " not in _src(b) and _src(h) == _src(b).replace("## Источники\n\n", "## Источники\n\n### Основные источники\n\n", 1)
+            assert ENV67_LINK.findall(_src(h)) == rd_links, key
+        assert hashlib.sha256(_src(h).encode("utf-8")).hexdigest() == rec["sha256"], key
+    shas = {key: _later_commit(_env42b_rel(base, key), ENV67_TASK, LATER_FROM) for key in ENV67_KEYS}   # (2) свой коммит
+    assert all(s is not None and _is_ancestor(base, s) for s in shas.values()), shas
+    assert len(set(shas.values())) == 1, shas   # одна задача — один коммит по всем занятиям записи
+    assert _pinned67_layer_errors(base) == [] and core_files_errors(base, REPO, keys=ENV67_KEYS) == []
+    sha = shas["02"]
+    sha7 = sha[:7]
+    errs = _pinned67_layer_errors(base, later_from=f"{sha}^")
+    assert errs == [f"{key}: нет коммита задачи {ENV67_TASK!r}, меняющего ноутбук позже базы (достижимого из {sha}^)"
+                    for key in ENV67_KEYS], errs
+    for key in ("02", "03"):                                                                    # (3) детекторы защиты
+        rel = _env42b_rel(base, key)
+        new = _pinned67_new_cells(key)
+        (mod_id,) = [cid for k, cid in PINNED_EDITS_67 if k == key] or [None]
+        p_nb, e_nb = _base_nb(f"{sha}^", rel), _base_nb(sha, rel)
+        if new:
+            new_id, rec = next(iter(new.items()))
+            assert len(e_nb["cells"]) == len(p_nb["cells"]) + 1 and _pinned_cell(p_nb, new_id) is None
+        else:
+            new_id, rec = None, None
+            mod_rec = PINNED_EDITS_67[(key, mod_id)]
+            assert len(e_nb["cells"]) == len(p_nb["cells"])
+        taken = {c for c in (mod_id, new_id) if c}
+        other = next(cid for c in p_nb["cells"] if (cid := _cell_id(c)) and cid not in taken
+                     and c["cell_type"] == "markdown" and _src(c).strip())
+        code = next(cid for c in p_nb["cells"] if (cid := _cell_id(c)) and cid not in taken and c["cell_type"] == "code")
+        p_by = _by_cid(p_nb)
+        e_ids = [_cell_id(c) for c in e_nb["cells"]]
+
+        def run(fn):
+            late = json.loads(json.dumps(e_nb))
+            fn(_by_cid(late), late)
+            return _pinned67_layer_errors(base, late_nb=late, keys=[key])
+
+        composition = f"{key}: коммит задачи меняет состав или порядок ячеек сверх записи (ожидалась ровно одна новая после якоря)"
+        if new:
+            def moved(by, nb):   # новая ячейка — перед якорем, а не после
+                nb["cells"].insert(e_ids.index(rec["after"]), nb["cells"].pop(e_ids.index(new_id)))
+
+            cases = (
+                (lambda by, nb: _env42b_touch(by[new_id]), f"запись {new_id}: зарегистрированный sha256 не совпадает с source в коммите задачи {sha7}"),
+                (lambda by, nb: by[new_id]["metadata"].__setitem__("tags", []),
+                 f"запись {new_id}: metadata новой ячейки не совпадает с зарегистрированным {ENV67_TASK}"),
+                (lambda by, nb: by[new_id].__setitem__("outputs", []),
+                 f"запись {new_id}: outputs новой ячейки не совпадает с зарегистрированным {ENV67_TASK}"),
+                (moved, f"запись {new_id}: новая ячейка в коммите задачи стоит не после {rec['after']}"),
+                (lambda by, nb: nb["cells"].pop(), composition),
+                (lambda by, nb: nb["cells"].pop(e_ids.index(other)), composition))
+        else:
+            cases = (
+                (lambda by, nb: _env42b_touch(by[mod_id]), f"запись {mod_id}: зарегистрированный sha256 не совпадает с source в коммите задачи {sha7}"),
+                (lambda by, nb: by[mod_id].__setitem__("source", _src(p_by[mod_id])), f"запись {mod_id} мертва: коммит задачи её не меняет"),
+                (lambda by, nb: by[mod_id]["metadata"].__setitem__("tags", []), f"({mod_id}): коммит задачи меняет её сверх source (и outputs code-ячейки)"),
+                (lambda by, nb: nb["cells"].pop(), composition),
+                (lambda by, nb: nb["cells"].pop(e_ids.index(other)), composition))
+        for fn, want in cases + (
+                (lambda by, nb: _env42b_touch(by[other]), f"({other}): изменена вне записи"),
+                (lambda by, nb: _env42b_append(by[code], "x = 1\n"), f"({code}): изменена вне записи"),
+                (lambda by, nb: by[code].__setitem__("execution_count", 999),
+                 f"({code}): коммит задачи меняет её сверх source (и outputs code-ячейки)"),
+                (lambda by, nb: nb["metadata"].__setitem__("env67", True), f"{key}: ключ ноутбука изменён")):
+            errs = run(fn)
+            assert len(errs) == 1 and errs[0] == want, (key, errs, want)
+        assert run(lambda by, nb: by[code].__setitem__("outputs", [{"output_type": "stream", "name": "stdout", "text": ["x"]}])) == []
+
+    key = "02"                                                                                   # (4) детекторы критерия 1
+    rel = _env42b_rel(base, key)
+    h_nb, b_nb = _head_nb(REPO, rel), _base_nb(base, rel)
+    new_id, rec = next(iter(_pinned67_new_cells(key).items()))
+    ids, b_ids = [_cell_id(c) for c in h_nb["cells"]], [_cell_id(c) for c in b_nb["cells"]]
+
+    def mut(fn, rev="HEAD", k=key):
+        return _mutated(base, env67_pristine, tmp_path, rev, k, fn)
+
+    def core(root, k=key):
+        return core_files_errors(base, root, keys=[k])
+
+    assert core(mut(lambda nb: None)) == [] and core(mut(lambda nb: None, rev=base)) == []       # нетронутые копии
+    assert core(mut(lambda nb: None, k="03"), "03") == [] and core(mut(lambda nb: None, rev=base, k="03"), "03") == []
+    assert _pinned67_layer_errors(base, head=env67_pristine[("HEAD", key)], keys=[key]) == []
+    assert _pinned67_layer_errors(base, head=env67_pristine[("HEAD", "03")], keys=["03"]) == []
+    assert _pinned67_layer_errors(base, head=env67_pristine[(base, key)], keys=[key]) == [f"запись {new_id}: новой ячейки нет на дереве"]
+    assert _pinned67_layer_errors(base, head=env67_pristine[(base, "03")], keys=["03"]) == ["запись gen067 мертва: дерево совпадает с базой"]
+    other = next(cid for c in b_nb["cells"] if (cid := _cell_id(c)) and cid not in (new_id,) and c["cell_type"] == "markdown"
+                 and _src(c).strip() and not NUM.search(_src(c).rstrip()[-3:]))
+    for fn, want in (
+            (lambda nb: _env42b_touch(_by_cid(nb)[other]),
+             f"{key}: lecture.ipynb: ячейка {b_ids.index(other)} ({other}): source изменён вне чисел"),
+            (lambda nb: _env42b_append(_pinned_cell(nb, new_id), "x\n"),
+             f"{key}: lecture.ipynb: запись {new_id}: source не совпадает с зарегистрированным {ENV67_TASK} (sha256)"),
+            (lambda nb: _pinned_cell(nb, new_id)["metadata"].__setitem__("tags", []),
+             f"{key}: lecture.ipynb: запись {new_id}: metadata не совпадает с зарегистрированным {ENV67_TASK}"),
+            (lambda nb: _pinned_cell(nb, new_id).__setitem__("outputs", []),
+             f"{key}: lecture.ipynb: запись {new_id}: outputs не совпадает с зарегистрированным {ENV67_TASK}"),
+            (lambda nb: nb["cells"].insert(ids.index(rec["after"]), nb["cells"].pop(ids.index(new_id))),
+             f"{key}: lecture.ipynb: запись {new_id}: новая ячейка встречается 1 раз(а) или стоит не после {rec['after']}"),
+            (lambda nb: nb["cells"].append({"cell_type": "markdown", "id": "env67-after", "metadata": {}, "source": ["x"]}), "append"),
+            (lambda nb: (nb["cells"].pop(), nb["cells"].append({"cell_type": "markdown", "id": "env67-x", "metadata": {}, "source": ["x"]})), "swap")):
+        if want in ("append", "swap"):   # незарегистрированная ячейка вместо/после записанной — счётчик, как у всякой новой
+            errs = core(mut(fn))
+            assert len(errs) == 1 and errs[0] == (f"{key}: lecture.ipynb: число ячеек изменено: {len(b_ids)} -> {len(b_ids) + 1}"
+                                                 f"{' (без новой ячейки записи ENV-58a)' if key == '02' else ''} (без новой ячейки записи ENV-67)"), (want, errs)
+            if want == "swap":   # записанная ячейка пропала — ловит только защита записи
+                assert _pinned67_layer_errors(base, head=mut(fn), keys=[key]) == [f"запись {new_id}: новой ячейки нет на дереве"]
+            continue
+        errs = core(mut(fn))
+        assert errs == [want], (fn, errs)
+    assert core(mut(lambda nb: nb["cells"].pop(ids.index(new_id)))) == []                      # критерий 1 пропажу не видит
+    root = mut(lambda nb: nb["cells"].pop(ids.index(new_id)))
+    assert _pinned67_layer_errors(base, head=root, keys=[key]) == [f"запись {new_id}: новой ячейки нет на дереве"]
+    root = mut(lambda nb: _env42b_touch(_pinned_cell(nb, new_id)))
+    assert _pinned67_layer_errors(base, head=root, keys=[key]) == []                           # содержимое новой ячейки на дереве — критерий 1 (выше)
+    mod_id = next(cid for k, cid in PINNED_EDITS_67 if k == "03")
+    root = mut(lambda nb: _pinned_cell(nb, mod_id).__setitem__("source", _src(_pinned_cell(_base_nb(base, _env42b_rel(base, "03")), mod_id))), k="03")
+    assert core_files_errors(base, root, keys=["03"]) == []                                   # базовый source проходит критерий 1 —
+    assert _pinned67_layer_errors(base, head=root, keys=["03"]) == ["запись gen067 мертва: дерево совпадает с базой"]   # мёртвую запись ловит защита
+    root = mut(lambda nb: _env42b_touch(_pinned_cell(nb, mod_id)), k="03")
+    gen_i = [_cell_id(c) for c in _base_nb(base, _env42b_rel(base, "03"))["cells"]].index(mod_id)
+    assert core_files_errors(base, root, keys=["03"]) == \
+        [f"03: lecture.ipynb: ячейка {gen_i} ({mod_id}): source не совпадает с зарегистрированным {ENV67_TASK} (sha256)"]
+    assert _pinned67_layer_errors(base, head=root, keys=["03"]) == \
+        [f"запись {mod_id}: source на дереве не совпадает с зарегистрированным {ENV67_TASK} (sha256)"]
 
 
 # ---------------------------------------------------------------- слой ENV-37b (П6: единая схема данных)
