@@ -4,10 +4,17 @@
 code-ячеек и исполняет их по порядку в одном пространстве имён. Графики не рисуются (`MPLBACKEND=Agg`,
 `plt.show` и `display` — no-op), строки-магии (`%…`, `!…`) заменяются на `pass` с тем же отступом.
 Модуль ничего не пишет на диск, кроме каталога `cwd`, в котором исполняются ячейки.
+
+Глобальное состояние процесса — как до исполнения (ENV-65): ячейки свободно меняют опции pandas, печать numpy,
+фильтры warnings и `rcParams` matplotlib, но после `run_cells` (в том числе при падении ячейки) вызывающий
+процесс получает своё состояние обратно. Иначе `pd.set_option("display.float_format", …)` из cell-002 П4
+оставался в процессе pytest и менял вывод чужих ячеек (`practice-kit/kit/build.py::exec_cell`).
 """
 import contextlib
+import copy
 import json
 import os
+import warnings
 from pathlib import Path
 
 os.environ.setdefault("MPLBACKEND", "Agg")
@@ -48,6 +55,7 @@ def _noop(*args, **kwargs):
 @contextlib.contextmanager
 def _quiet_plots():
     import matplotlib
+    saved_rc = dict(matplotlib.rcParams)
     matplotlib.use("Agg", force=True)
     import matplotlib.pyplot as plt
     saved = plt.show
@@ -57,6 +65,9 @@ def _quiet_plots():
     finally:
         plt.show = saved
         plt.close("all")
+        # `rcParams`, которые выставили ячейки (sns.set_theme, plt.rcParams[...] = …), — назад; backend остаётся Agg
+        saved_rc.pop("backend", None)
+        matplotlib.rcParams.update(saved_rc)
 
 
 @contextlib.contextmanager
@@ -67,6 +78,27 @@ def _chdir(path):
         yield
     finally:
         os.chdir(old)
+
+
+@contextlib.contextmanager
+def _process_state():
+    """Все глобальные опции pandas, печать numpy и фильтры warnings — как до блока, даже если ячейка упала.
+
+    pandas не даёт обойти валидаторы и предупреждения устаревших опций через `set_option` по всем ключам, поэтому
+    снимок и возврат — тот же приём, что `pd.reset_option("all")`: копия `pd._config.config._global_config`.
+    """
+    import numpy as np
+    import pandas as pd
+    config = pd._config.config
+    saved_pd = copy.deepcopy(config._global_config)
+    saved_np = np.get_printoptions()
+    try:
+        with warnings.catch_warnings():
+            yield
+    finally:
+        config._global_config.clear()
+        config._global_config.update(saved_pd)
+        np.set_printoptions(**saved_np)
 
 
 def run_cells(ipynb, ids, cwd, namespace=None) -> dict:
@@ -82,7 +114,7 @@ def run_cells(ipynb, ids, cwd, namespace=None) -> dict:
         raise KeyError(f"нет code-ячеек с id: {missing}")
     ns = {"__name__": "__nbexec__"} if namespace is None else namespace
     ns["display"] = _noop
-    with _chdir(cwd), _quiet_plots() as plt:
+    with _chdir(cwd), _process_state(), _quiet_plots() as plt:
         for cell_id in ids:
             code = compile(strip_magics(cells[cell_id]), f"<{cell_id}>", "exec")
             try:

@@ -5,7 +5,8 @@
 сборка и исполнение ноутбука → валидация → комплект. Ядро — только исполнение; без сети и без вызова модели.
 
 Что детерминировано: сид, таблицы, числа реестра, тексты, байты ноутбука, student-версии и манифеста — две сборки
-в одном окружении от тех же исходников совпадают побайтно. Что описывает окружение, а не комплект: `env`
+в одном окружении от тех же исходников совпадают побайтно; вывод ячеек не зависит от опций pandas/numpy
+вызывающего процесса (`_canonical_options`, ENV-65). Что описывает окружение, а не комплект: `env`
 (версии python / numpy / pandas) и `source.commit`.
 
 Валидация (любой провал — `BuildError`, комплект не записывается):
@@ -214,6 +215,43 @@ def _write(path, data):
 
 
 # ---------------------------------------------------------------- исполнение кода ячейки
+# Печать numpy «как во свежем интерпретаторе»: открытых умолчаний numpy не хранит, таблица сверяется с
+# np.get_printoptions() свежего процесса в tests/test_ENV65.py.
+_NUMPY_PRINT_DEFAULTS = {"precision": 8, "threshold": 1000, "edgeitems": 3, "linewidth": 75, "suppress": False,
+                         "nanstr": "nan", "infstr": "inf", "sign": "-", "formatter": None, "floatmode": "maxprec",
+                         "legacy": False, "override_repr": None}
+
+
+@contextlib.contextmanager
+def _canonical_options():
+    """Ячейки исполняются с опциями процесса «как во свежем интерпретаторе» (ENV-136, ENV-65).
+
+    Вывод `exec_cell` (to_string таблиц, repr массивов) зависит от глобальных опций pandas и печати numpy. Внутри
+    блока они — умолчания: `reset_option("all")` pandas (под `ignore` — для устаревших опций он предупреждает) и
+    `_NUMPY_PRINT_DEFAULTS`; фильтры warnings изолированы. Состояние вызывающего процесса (например, pytest, где
+    `display.float_format` оставил чужой тест) возвращается на выходе, в том числе при падении ячейки — иначе
+    сборка in-process отличалась бы от CLI-сборки.
+    """
+    import copy
+    import warnings
+    import numpy as np
+    import pandas as pd
+    config = pd._config.config
+    saved_pd = copy.deepcopy(config._global_config)
+    saved_np = np.get_printoptions()
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            pd.reset_option("all")
+        np.set_printoptions(**{k: v for k, v in _NUMPY_PRINT_DEFAULTS.items() if k in saved_np})
+        with warnings.catch_warnings():
+            yield
+    finally:
+        config._global_config.clear()
+        config._global_config.update(saved_pd)
+        np.set_printoptions(**saved_np)
+
+
 def _repr(value):
     if value is None:
         return None
@@ -537,20 +575,21 @@ def build(case_ref, out=None, reviewer=""):
     cwd, ns, count, checks = os.getcwd(), {"__name__": "__main__"}, 0, {}
     os.chdir(out_dir)   # относительные пути `data/…` в ячейках — как в каталоге комплекта
     try:
-        for cell in cells:
-            if cell["cell_type"] != "code":
-                continue
-            count += 1
-            try:
-                cell["outputs"] = exec_cell(ns, cell["source"], cell["id"])
-            except BuildError:
-                raise
-            except Exception as exc:  # исполнение шага — часть валидации: падение = комплект не собран
-                raise BuildError(f"{cell['id']}: ячейка упала: {type(exc).__name__}: {exc}", cell=cell["id"])
-            cell["execution_count"] = count
-            for out_item in cell["outputs"]:
-                if out_item["output_type"] == "execute_result":
-                    out_item["execution_count"] = count
+        with _canonical_options():   # опции процесса — как во свежем интерпретаторе, как у CLI-сборки
+            for cell in cells:
+                if cell["cell_type"] != "code":
+                    continue
+                count += 1
+                try:
+                    cell["outputs"] = exec_cell(ns, cell["source"], cell["id"])
+                except BuildError:
+                    raise
+                except Exception as exc:  # исполнение шага — часть валидации: падение = комплект не собран
+                    raise BuildError(f"{cell['id']}: ячейка упала: {type(exc).__name__}: {exc}", cell=cell["id"])
+                cell["execution_count"] = count
+                for out_item in cell["outputs"]:
+                    if out_item["output_type"] == "execute_result":
+                        out_item["execution_count"] = count
     finally:
         os.chdir(cwd)
     published = {key: (num, num["cell"]) for key, num in ns["REGISTRY"].items()}
