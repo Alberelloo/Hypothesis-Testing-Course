@@ -402,6 +402,125 @@ export function resolveMedia(root, media) {
   }
 }
 
+// ---- ENV-57a: типы блоков материалов (specs/ENV-57.md §2.1; ENV-175…175.2): разметка появляется на рендере,
+// ноутбуки не меняются. Словарь [тип, слова-якоря…], порядок = приоритет. Якорь — начало абзаца или подписи
+// <details> без учёта регистра, до «.», «:», «(» или конца; «N» — необязательный номер («Ловушка 2»).
+// Семьи цвета (--box-key/do/warn/muted по типам) — в app.css.
+export const BOX_TYPES = [
+  ['definition', 'определение'],
+  ['theorem', 'теорема', 'лемма', 'утверждение', 'следствие'],
+  ['takeaway', 'итог', 'итог шага', 'главный тезис', 'большая идея', 'вывод', 'резюме'],
+  ['example', 'пример', 'примеры', 'ситуация N', 'кейс', 'анти-пример'],
+  ['exercise', 'попробуйте сами', 'упражнение', 'задание N'],
+  ['question', 'вопрос', 'вопрос N', 'ключевой вопрос'],
+  ['walkthrough', 'разбор', 'что показывает вывод', 'что получилось', 'как читать'],
+  ['warning', 'важно', 'внимание', 'осторожно', 'ловушка N', 'типичная ошибка', 'частая ошибка'],
+  ['remark', 'замечание', 'справка', 'пояснение', 'нюанс', 'подробнее'],
+  ['solution', 'ответ', 'решение', 'эталон'],
+];
+// Тип по вводной: текст до «.», «:», «(» (или целиком), без хвоста-номера, в нижнем регистре.
+export function boxType(text) {
+  const key = String(text).split(/[.:(]/)[0].trim().toLowerCase().replace(/\s+\d+$/, '');
+  const hit = BOX_TYPES.find(([, ...words]) => words.some((w) => w.replace(/ N$/, '') === key));
+  return hit ? hit[0] : null;
+}
+
+// Область неявного бокса — абзац-вводная плюс подряд идущие «продолжители»; обычный абзац, заголовок, hr,
+// details, figure закрывают. Если вводная была всем абзацем («**Замечание**» + текст следом), тело бокса —
+// следующий абзац, иначе это подзаголовок (только верхнего уровня; в оглавление не попадает, ENV-40).
+// Заголовки и .practice-solution боксами не становятся.
+const BOX_CONTINUERS = new Set(['UL', 'OL', 'BLOCKQUOTE', 'PRE', 'TABLE']);
+const LEAD_TAIL = /^[\s.:;!?…—–-]+/;  // «.»/«:»/пробел после вводной
+function boxLead(p) {  // { type, label, cut } | null — абзац начинается с <strong>Слово</strong> из словаря
+  const s = p.firstElementChild;
+  if (!s || s.tagName !== 'STRONG' || s.childNodes.length !== 1 || s.firstChild.nodeType !== 3) return null;
+  const first = p.firstChild;
+  if (first !== s && (first.nodeType !== 3 || first.nodeValue.trim())) return null;
+  const cut = s.textContent.search(/[.:(]/);
+  const label = (cut < 0 ? s.textContent : s.textContent.slice(0, cut)).trim();
+  const type = boxType(label);
+  return type ? { type, label, cut } : null;
+}
+function boxBody(p, cut) {  // копия абзаца без вводной; null — вводная была всем абзацем
+  const body = p.cloneNode(true);
+  const s = body.firstElementChild;
+  if (cut < 0) body.removeChild(s);  // вводная целиком — весь <strong>
+  else { s.firstChild.deleteData(0, cut); s.firstChild.nodeValue = s.firstChild.nodeValue.replace(LEAD_TAIL, ''); }
+  if (s.parentNode === body && !s.textContent) body.removeChild(s);
+  const first = body.firstChild;
+  if (first && first.nodeType === 3) {
+    first.nodeValue = first.nodeValue.replace(LEAD_TAIL, '');
+    if (!first.nodeValue && body.childNodes.length > 1) body.removeChild(first);
+    else if (s.parentNode === body && first.nodeValue) first.nodeValue = ' ' + first.nodeValue;  // «…**: текст» → пробел
+  }
+  return body.textContent.trim() ? body : null;
+}
+function boxElement(lead) {  // <aside class="box" data-box="тип"><p class="box-label">Слово</p></aside>
+  const aside = document.createElement('aside');
+  aside.className = 'box';
+  aside.dataset.box = lead.type;
+  const label = document.createElement('p');
+  label.className = 'box-label';
+  label.textContent = lead.label;
+  aside.appendChild(label);
+  return aside;
+}
+function isSubhead(p) {  // весь абзац — один <strong> (плюс замыкающие «.»/«:»), без словарной вводной
+  const s = p.firstElementChild;
+  if (!s || s.tagName !== 'STRONG' || s.nextElementSibling) return false;
+  return !Array.from(p.childNodes).filter((n) => n !== s).map((n) => n.nodeValue || '').join('').replace(/[\s.:;!?]/g, '');
+}
+
+export function applyBoxes(root) {  // вызывается из renderMarkdown после формул и подсветки
+  for (const det of root.querySelectorAll('details')) {  // типовая подпись → data-box; подпись остаётся как есть
+    const type = boxType((det.querySelector(':scope > summary') || {}).textContent || '');
+    if (type) det.dataset.box = type;
+  }
+  // Блочные контейнеры: сам .markdown и details/blockquote/li внутри — «каждый абзац» (ENV-175).
+  for (const container of [root, ...root.querySelectorAll('details, blockquote, li')]) {
+    if (container.closest('.box')) continue;
+    let el = container.firstElementChild;
+    while (el) {
+      const next = el.nextElementSibling;
+      if (el.tagName === 'BLOCKQUOTE') {  // явная форма: цитата, начинающаяся с вводной, — бокс целиком
+        const first = el.firstElementChild, lead = first && first.tagName === 'P' ? boxLead(first) : null;
+        if (lead) {
+          const aside = boxElement(lead);
+          const body = boxBody(first, lead.cut);
+          el.removeChild(first);
+          if (body) aside.appendChild(body);
+          while (el.firstElementChild) aside.appendChild(el.firstElementChild);
+          el.replaceWith(aside);
+        }
+        el = next;
+        continue;
+      }
+      if (el.tagName !== 'P') { el = next; continue; }
+      let lead = boxLead(el);
+      let body = lead ? boxBody(el, lead.cut) : null;
+      let tail = el.nextElementSibling;
+      if (lead && !body) {  // вводная была всем абзацем: тело — следующий обычный абзац или продолжители
+        if (tail && tail.tagName === 'P' && !boxLead(tail)) { body = tail; tail = tail.nextElementSibling; }
+        else if (!(tail && (BOX_CONTINUERS.has(tail.tagName) || tail.classList.contains('katex-display')))) lead = null; // иначе подзаголовок
+      }
+      if (!lead) {
+        if (container === root && isSubhead(el)) el.classList.add('subhead');  // псевдозаголовок
+        el = next;
+        continue;
+      }
+      const aside = boxElement(lead);
+      el.replaceWith(aside);
+      if (body) aside.appendChild(body);
+      while (tail && (BOX_CONTINUERS.has(tail.tagName) || tail.classList.contains('katex-display'))) {
+        const n = tail.nextElementSibling;
+        aside.appendChild(tail);
+        tail = n;
+      }
+      el = tail;
+    }
+  }
+}
+
 export function renderMarkdown(el, text, media) {
   // HTML разбираем в <template>: его содержимое инертно, и браузер не начинает качать картинки
   // по старым относительным `src` до того, как resolveMedia их подменит (ENV-13).
@@ -413,6 +532,7 @@ export function renderMarkdown(el, text, media) {
   node.appendChild(tpl.content);
   renderMathInElement(node);
   highlightFences(node);
+  applyBoxes(node);
   el.appendChild(node);
 }
 

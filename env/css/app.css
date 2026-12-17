@@ -467,6 +467,59 @@ iframe.html-output {
   line-height: 1.5;
 }
 
+/* ENV-57a (GLM-02, шаг 3; ENV-175…175.2): типы блоков материалов. Ноутбуки не меняются — render.js
+   распознаёт вводные («**Попробуйте сами.**», «**Типичная ошибка:**», типовые подписи <details>) и собирает
+   <aside class="box" data-box="тип"><p class="box-label">Слово автора</p>…</aside>. Семьи цвета — ссылки на
+   палитру темы, объявлены один раз и разрешаются в light/dark/system. Рамка и фон — примеси цвета типа к
+   --border/--bg: акцент остаётся за интерактивом, текст и подпись — --text (≥ 4.5:1 к фону бокса в обеих
+   темах, замеры — reports/coder-ENV-57a.md). Вне чтения (слайды) бокс нейтрален: отступ как у <p>. */
+:root {
+  --box-key: var(--accent);
+  --box-do: var(--accent-2);
+  --box-warn: var(--stderr);
+  --box-muted: var(--muted);
+}
+aside.box { margin: 1em 0; }
+.slide aside.box { margin: 0.35em 0; }
+.read :is(.box, details[data-box]) { --box-c: var(--box-muted); } /* умолчание: remark/solution — нейтральные */
+.read .box {
+  margin: 0.9em 0;
+  padding: 0.7em 0.95em;
+  border: 1px solid color-mix(in srgb, var(--box-c) 32%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--box-c) 7%, var(--bg));
+}
+.read :is(.box, details):is([data-box="definition"], [data-box="theorem"], [data-box="takeaway"]) { --box-c: var(--box-key); }
+.read :is(.box, details):is([data-box="example"], [data-box="exercise"], [data-box="question"], [data-box="walkthrough"]) { --box-c: var(--box-do); }
+.read :is(.box, details)[data-box="warning"] { --box-c: var(--box-warn); }
+.read .box > p { margin: 0 0 0.6em; }
+.read .box > :last-child { margin-bottom: 0; }
+.read .box > .box-label + * { margin-top: 0; }
+.read .box-label { margin: 0 0 0.45em; color: var(--text); font-weight: 700; font-size: 0.95em; }
+.read :is(.box-label, details[data-box] > summary)::before { /* штрих цвета типа */
+  content: "";
+  display: inline-block;
+  width: 1.6em;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--box-c);
+  vertical-align: middle;
+  margin-right: 0.45em;
+}
+/* Сводки <details> в материалах — цветом текста (акцент — у интерактива), тип — штрихом; фокус с клавиатуры
+   виден у всякой сводки чтения (было outline: none без замены). */
+.read .markdown summary { color: var(--text); }
+.read details > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Отступы материалов и псевдозаголовки: абзац из одного <strong> без словарной вводной — p.subhead, в оглавление
+   не попадает (ENV-40 не трогаем); вложенный список ≥ 1.2em от родителя (padding-left 1.6em). */
+.read .markdown ul, .read .markdown ol { margin: 0.5em 0; padding-left: 1.6em; }
+.read .markdown li + li { margin-top: 0.3em; }
+.read .markdown li::marker { color: var(--muted); }
+.read .markdown li > ul, .read .markdown li > ol { margin: 0.3em 0; }
+.read .markdown blockquote { margin: 0.8em 0; padding: 0.15em 1em; border-left: 3px solid var(--border); background: var(--bg-soft); }
+.read .markdown hr { border: 0; border-top: 1px solid var(--border); margin: 1.6em 0; }
+.read .markdown p.subhead { margin: 1.2em 0 0.3em; font-weight: 650; }
+
 /* ---- ведущий ---- */
 .presenter {
   display: grid;
