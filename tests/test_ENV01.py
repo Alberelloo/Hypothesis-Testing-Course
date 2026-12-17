@@ -786,6 +786,9 @@ ALLOWED_RX = [
     r"^tests/test_ENV56\.py$",
     r"^tests/test_ENV57\.py$",
     r"^tests/test_ENV57c\.py$",
+    # ENV-57b: кодовые ячейки в чтении свёрнуты по умолчанию.
+    r"^tests/test_ENV57b\.py$",
+    r"^reports/coder-ENV-57b\.md$",
     r"^reports/coder-ENV-57c\.md$",
     r"^reports/coder-ENV-57c-fix\.md$",
     r"^reports/coder-ENV-57c-fix2\.md$",
