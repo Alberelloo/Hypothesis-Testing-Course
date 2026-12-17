@@ -87,6 +87,8 @@ def test_env166_practice_export_has_no_figures_and_guard(exported):
     assert exported["rc"] == 0, exported["stderr"]
     practices = [i for i in exported["doc"]["items"] if i["kind"] == "practice"]
     assert [i["id"] for i in practices] == [f"П{n}" for n in range(1, 8)]
+    # ENV-56b: папки практик — каталожные номера 18…24 (П1 → 18), а не прежние practices/<ПN>/
+    assert [re.match(r"practices/(\d+)\. ", i["path"]).group(1) for i in practices] == [str(n) for n in range(18, 25)]
     for item in practices:
         paths = [f["path"] for f in item["files"]]
         assert not any("/figures/" in p for p in paths), paths
@@ -96,21 +98,27 @@ def test_env166_practice_export_has_no_figures_and_guard(exported):
         code_cells = [c for c in nb["cells"] if c["cell_type"] == "code"]
         assert code_cells and all(X._plot_imports(_source(c)) == [] for c in code_cells)
         X._practice_media_guard(nb, rel)                                   # чистая сборка — страж молчит
-    line = next(l for l in (exported["out"] / "README.md").read_text(encoding="utf-8").splitlines()
-                if l.startswith("practices/<ПN>/"))
+    reader = (exported["out"] / "README.md").read_text(encoding="utf-8")
+    line = next(l for l in reader.splitlines() if l.startswith("practices/<NN. название>/"))
     assert "figures/" not in line and "без фигур" in line                   # README читки фигур не обещает
+    assert "отдельных фигур у практик нет" in reader                        # и в «как читать» — то же
+    assert not [l for l in reader.splitlines() if l.startswith("practices/<ПN>/")], "старые пути практик"
+
+
+# Путь ноутбука П1 в репозитории читки (ENV-56b: каталожный номер 18, имя папки — имя занятия источника).
+P1_WHERE = "practices/18. ЦПТ. Дельта метод. Построение оценок и доверительных интервалов/practice.ipynb"
 
 
 GUARD_CASES = [
     (_cell("c-img", "x = 1", [{"output_type": "display_data", "data": {"image/png": "iVBORw0KGgo="}, "metadata": {}}]),
-     "practices/П1/practice.ipynb:c-img: вывод image/png"),
+     f"{P1_WHERE}:c-img: вывод image/png"),
     (_cell("c-svg", "x = 1", [{"output_type": "execute_result", "data": {"text/plain": "1", "image/svg+xml": "<svg/>"}}]),
-     "practices/П1/practice.ipynb:c-svg: вывод image/svg+xml"),
-    (_cell("c-mpl", "import matplotlib.pyplot as plt"), "practices/П1/practice.ipynb:c-mpl: импорт matplotlib"),
-    (_cell("c-sns", ["from seaborn import sns\n"]), "practices/П1/practice.ipynb:c-sns: импорт seaborn"),
-    (_cell("c-go", "import plotly.graph_objects as go"), "practices/П1/practice.ipynb:c-go: импорт plotly"),
-    (_cell("c-magic", "%matplotlib inline\nimport numpy as np"), "practices/П1/practice.ipynb:c-magic: магия %matplotlib"),
-    (_cell("c-broken", "def broken(:\n    import bokeh"), "practices/П1/practice.ipynb:c-broken: импорт bokeh"),
+     f"{P1_WHERE}:c-svg: вывод image/svg+xml"),
+    (_cell("c-mpl", "import matplotlib.pyplot as plt"), f"{P1_WHERE}:c-mpl: импорт matplotlib"),
+    (_cell("c-sns", ["from seaborn import sns\n"]), f"{P1_WHERE}:c-sns: импорт seaborn"),
+    (_cell("c-go", "import plotly.graph_objects as go"), f"{P1_WHERE}:c-go: импорт plotly"),
+    (_cell("c-magic", "%matplotlib inline\nimport numpy as np"), f"{P1_WHERE}:c-magic: магия %matplotlib"),
+    (_cell("c-broken", "def broken(:\n    import bokeh"), f"{P1_WHERE}:c-broken: импорт bokeh"),
 ]
 
 
@@ -119,7 +127,7 @@ GUARD_CASES = [
 def test_env166_guard_detects_media(cell, expected):
     clean = _cell("c-ok", 'import pandas as pd\ndf = pd.read_csv("data/orders.csv")\ndf.head()')
     with pytest.raises(X.ExportError, match=re.escape(expected)) as info:
-        X._practice_media_guard({"cells": [clean, cell]}, "practices/П1/practice.ipynb")
+        X._practice_media_guard({"cells": [clean, cell]}, P1_WHERE)
     assert "ENV-55" in str(info.value) and "ADR 0045" in str(info.value)
 
 
@@ -132,7 +140,7 @@ def test_env166_guard_clean_notebook_passes():
         _cell("c2", 'df = pd.read_csv("data/orders.csv")\ndf.head()',
               [{"output_type": "execute_result", "data": {"text/plain": "   a\n0  1"}}]),
     ]}
-    X._practice_media_guard(nb, "practices/П1/practice.ipynb")
+    X._practice_media_guard(nb, P1_WHERE)
     assert X._plot_imports("import matplotlibly\nfrom plotting import draw\nimport pandas as pd") == []
 
 
@@ -166,14 +174,18 @@ sys.exit(X.cli_export(sys.argv[3:]))
 @pytest.mark.parametrize("kind,expected", [("image", "вывод image/png"), ("import", "импорт matplotlib")],
                          ids=["image_png_output", "matplotlib_import"])
 def test_env166_guard_stops_export(kind, expected, exported, tmp_path):
-    """Подсаженный в сборку вывод/импорт → export rc 1: путь практики, ячейка, ENV-55; репозиторий читки не записан."""
+    """Подсаженный в сборку вывод/импорт → export rc 1: путь практики (каталожный, ENV-56b), ячейка, ENV-55;
+    репозиторий читки не записан."""
+    p1 = next(i for i in exported["doc"]["items"] if i["id"] == "П1")
+    assert p1["path"].startswith("practices/18. "), p1["path"]          # не прежний practices/П1/
     out = tmp_path / "reader"
     proc = subprocess.run([sys.executable, "-X", "utf8", "-c", INJECT, kind, P1_CASE, "--out", str(out)],
                           cwd=exported["src"], capture_output=True, text=True, encoding="utf-8")
     assert proc.returncode == 1, proc.stdout + proc.stderr
     injected = next(l for l in proc.stderr.splitlines() if l.startswith("INJECTED "))
     cell_id = injected.split()[-1]
-    assert f"practices/П1/practice.ipynb:{cell_id}: {expected}" in proc.stderr, proc.stderr
+    assert f"{p1['path']}/practice.ipynb:{cell_id}: {expected}" in proc.stderr, proc.stderr
+    assert "practices/П1/" not in proc.stderr
     assert "ОШИБКА ЭКСПОРТА" in proc.stderr and "ENV-55" in proc.stderr and "ADR 0045" in proc.stderr
     assert "notebook_sha256 не совпал" not in proc.stderr       # остановил страж, а не запись ревью
     assert proc.stdout == "" and not out.exists()
@@ -236,7 +248,12 @@ def test_env169_decision_documented():
         assert needle in text, needle
     readme = (ROOT / "practice-kit/README.md").read_text(encoding="utf-8")
     assert "без фигур" in readme and "ENV-55" in readme and "0045-practice-figures-in-export.md" in readme
-    reader = X._readme({"course": "c", "reader_repo": "a/b"}, "0" * 40, ["01"], ["П1"], ["index.md"],
-                       {"01": "t", "П1": "t"}).decode("utf-8")
-    line = next(l for l in reader.splitlines() if l.startswith("practices/<ПN>/"))
+    # `_readme(cfg, commit, rows)` (ENV-56b): строки «Состав» — id, имя папки, каталожный путь, вид, часы
+    rows = [{"id": "01", "kind": "лекция", "name": "01. t", "path": "lectures/01. t", "hours": 2},
+            {"id": "П1", "kind": "практика", "name": "18. t", "path": "practices/18. t", "hours": 1.5}]
+    reader = X._readme({"course": "c", "reader_repo": "a/b"}, "0" * 40, rows).decode("utf-8")
+    line = next(l for l in reader.splitlines() if l.startswith("practices/<NN. название>/"))
     assert "figures/" not in line and "без фигур" in line
+    assert "отдельных фигур у практик нет" in reader                        # «как читать»: фигур у практик нет
+    assert "figures/" not in "\n".join(l for l in reader.splitlines() if l.startswith("practices"))
+    assert "| П1 | [18. t](<practices/18. t/>) | практика | 1.5 ч |" in reader   # каталожный путь, не <ПN>

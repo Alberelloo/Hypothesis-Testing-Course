@@ -29,7 +29,14 @@
 test_env105_known_media_conditions. Детекторы обязательны: прежний CSS (`max-width: 100%`, ширина не
 задана) красный; мутации (фиксированная высота, object-fit: fill, обычные селекторы вместо :where(),
 выпавший вид фигуры, неодинаковая ширина, снятый предел высоты, правило ступени невысокого окна,
-задевшее фигуру, неизвестное @media-условие) — красные.
+задевшее фигуру, неизвестное @media-условие, правило о положении среди соседей, которому до картинки
+фигуры не хватает только этого положения) — красные.
+
+Условия положения среди соседей (`:first-child`/`:last-child`/`:only-child`; ENV-57a принёс в app.css
+`.read .box > :last-child`, ENV-62 научил разбор) виртуальное дерево не знает — у картинки фигуры в нём
+нет соседей. Такие правила не пропускаются молча: остальная часть селектора с картинкой не совпала —
+правило доказуемо не о ней (False); совпала — NotImplementedError, и computed() красит его как
+неверифицируемое (test_env105_structural_pseudo_is_decided).
 """
 import functools
 import importlib.util
@@ -211,7 +218,17 @@ def _simples(compound):
             raise NotImplementedError(compound)
 
 
-def _match_compound(compound, el):
+# Условия положения элемента среди соседей: виртуальное дерево (html > body > main.read#app > figure > картинка)
+# соседей картинки не знает, поэтому такое условие нельзя ни подтвердить, ни опровергнуть. Разбор оценивает
+# селектор дважды — положение «выполнено» и «не выполнено» (необходимое условие): ответы совпали — селектор
+# проверяем (его результат от положения не зависит); разошлись — правило может дойти до картинки именно из-за
+# положения, и computed() красит его как неверифицируемое, а не молчит (test_env105_structural_pseudo_is_decided).
+# Внутри :not() значение инвертируется: `:not(:first-child)` при «невыполненном» положении не опровергается.
+STRUCTURAL_PSEUDO = {"first-child", "last-child", "only-child"}
+STRUCTURAL_RX = re.compile(r":(?:first|last|only)-child(?![\w-])")
+
+
+def _match_compound(compound, el, structural):
     for s in _simples(compound):
         kind = s[0]
         if kind == "type":
@@ -233,14 +250,18 @@ def _match_compound(compound, el):
         elif kind == "func":
             alts = [_complex(a.strip()) for a in _split_top(s[2], ",")]
             if s[1] in ("where", "is"):
-                if not any(_match_complex(a, el) for a in alts):
+                if not any(_match(a, el, structural) for a in alts):
                     return False
             elif s[1] == "not":
-                if any(_match_complex(a, el) for a in alts):
+                if any(_match(a, el, not structural) for a in alts):
                     return False
             else:
                 raise NotImplementedError(compound)
         elif kind == "pseudo":
+            if s[1] in STRUCTURAL_PSEUDO:
+                if not structural:
+                    return False                    # необходимое условие: положение считается невыполняющимся
+                continue
             if s[1] != "root":
                 raise NotImplementedError(compound)  # состояние (hover, focus) у статичной картинки не проверяем
             if el["tag"] != "html":
@@ -250,22 +271,69 @@ def _match_compound(compound, el):
     return True
 
 
-def _match_complex(tokens, el):
+def _match(tokens, el, structural):
+    """Сопоставление с заданным значением условий положения среди соседей (необходимое условие применимости)."""
     (compound, comb), rest = tokens[-1], tokens[:-1]
-    if not _match_compound(compound, el):
+    if not _match_compound(compound, el, structural):
         return False
     if not rest:
         return True
     if comb == ">":
-        return el["parent"] is not None and _match_complex(rest, el["parent"])
+        return el["parent"] is not None and _match(rest, el["parent"], structural)
     if comb == " ":
         node = el["parent"]
         while node is not None:
-            if _match_complex(rest, node):
+            if _match(rest, node, structural):
                 return True
             node = node["parent"]
         return False
+    # `+`/`~` — соседние братья: в виртуальном дереве соседей нет, проверить нельзя (NotImplementedError);
+    # но брат делит с элементом родителя, поэтому контекст брата обязан ложиться на цепочку родителей —
+    # не ложится (`details.code-block > summary + .code`, `.read .box > .box-label + *`: `.box` у фигуры нет)
+    # значит правило доказуемо не об элементе.
+    if not _sibling_context(rest, el["parent"], structural):
+        return False
     raise NotImplementedError(comb)
+
+
+def _sibling_context(rest, parent, structural):
+    """Необходимое условие для `+`/`~`: гипотетический брат элемента (тот же родитель `parent`) может закрыть
+    `rest`, если часть rest левее его последней составной части ложится на цепочку parent'а: `>` — сам parent,
+    ` ` — parent или его предок, `+`/`~` — ещё один гипотетический брат того же родителя."""
+    if parent is None:
+        return False
+    (_, comb), lead = rest[-1], rest[:-1]
+    if not lead:
+        return True
+    if comb in "+~":
+        return _sibling_context(lead, parent, structural)
+    if comb == ">":
+        return _match(lead, parent, structural)
+    node = parent
+    while node is not None:
+        if _match(lead, node, structural):
+            return True
+        node = node["parent"]
+    return False
+
+
+def _text(tokens):
+    """Строка сложного селектора обратно из токенов — для диагностики."""
+    out = tokens[0][0]
+    for compound, comb in tokens[1:]:
+        out += (f" {comb} " if comb in ">+~" else " ") + compound
+    return out
+
+
+def _match_complex(tokens, el):
+    """Применён ли сложный селектор к элементу виртуального дерева? Условия, которых дерево не знает
+    (hover/focus, положение среди соседей), — NotImplementedError. Положение проверяется необходимым
+    условием — два прогона, «выполнено» и «не выполнено»: ответы совпали — селектор от него не зависит
+    (`.read .box > :last-child` доказуемо не о картинке: `.box` в цепочке нет), разошлись — неверифицируемо."""
+    yes, no = _match(tokens, el, True), _match(tokens, el, False)
+    if yes != no:
+        raise NotImplementedError(_text(tokens))
+    return yes
 
 
 @functools.lru_cache(maxsize=None)
@@ -366,12 +434,14 @@ def computed(css, kind, state="light", narrow=False, window_height=DEFAULT_WINDO
             try:
                 ok = _match_complex(_complex(sel), el)
             except NotImplementedError:
-                if re.search(r"(?:^|[\s>+~])(?:img|svg)(?![\w-])", sel):
+                # hover/focus у img/svg либо положение среди соседей, до которого селектору «хватило» остальной
+                # части: в обоих случаях правило может дойти до картинки, а проверить его нельзя — красный.
+                if re.search(r"(?:^|[\s>+~])(?:img|svg)(?![\w-])", sel) or STRUCTURAL_RX.search(sel):
                     skipped.append(sel)
                 continue
             if ok:
                 hits.append((specificity(sel), rule["order"], rule["decls"]))
-    assert not skipped, f"{_label(kind)}: непроверяемые селекторы с img/svg: {skipped}"
+    assert not skipped, f"{_label(kind)}: непроверяемые селекторы, которые могут задеть картинку: {skipped}"
     out = {}
     for _, _, decls in sorted(hits, key=lambda h: (h[0], h[1])):  # специфичнее и позднее — важнее
         out.update(decls)
@@ -496,6 +566,44 @@ def test_env105_uneven_width_is_red():
     """ENV-105, мутация: добавленное правило с иной шириной для одного вида фигуры — «единой ширины» больше нет."""
     css = CSS.read_text(encoding="utf-8") + "\nfigure.figure img { width: 80%; }\n"
     assert "ширина не единая" in "\n".join(figure_problems(css))
+
+
+def test_env105_structural_pseudo_is_decided():
+    """ENV-105 + ENV-62: правила о положении среди соседей — `.read .box > :last-child`, `.read .box > .box-label + *`
+    (ENV-57a), `.home-nav .toc-l0:first-child`, `details.code-block > summary + .code` — не пропускаются молча.
+    Виртуальное дерево не знает соседей картинки, поэтому разбор решает необходимое условие: часть селектора
+    без псевдокласса (контекст брата) с картинкой и её цепочкой родителей не совпадает — правило доказуемо
+    не о ней (False: фигуры лежат в выводах ячеек, `.box` оборачивает абзацы markdown, `.home-nav` — главная),
+    и каскад фигуры его не учитывает; совпадает — неверифицируемо, и figure_problems красный ровно с диагностикой
+    непроверяемого селектора, а не «находок нет». То же внутри :not()."""
+    css = CSS.read_text(encoding="utf-8")
+    structural = [s for rule in parse_css(css) for s in rule["selectors"] if STRUCTURAL_RX.search(s)]
+    assert {".read .box > :last-child", ".home-nav .toc-l0:first-child"} <= set(structural), structural
+    for sel in structural:
+        for kind in TARGETS:
+            for data_theme in (None, "light", "dark"):
+                assert _match_complex(_complex(sel), _picture(kind, data_theme)) is False, (sel, kind)
+    assert _match_complex(_complex(".read .box > :last-child"), _picture("png", "light")) is False
+    assert _match_complex(_complex(".home-nav .toc-l0:first-child figure img"), _picture("png", "light")) is False
+    for sel in ("figure > :last-child", "figure :first-child", ":where(figure) > :only-child",
+                ".figure-svg-light:last-child", "figure > :not(:first-child)", ":is(:last-child, .nope) img"):
+        with pytest.raises(NotImplementedError, match=re.escape(sel)):
+            _match_complex(_complex(sel), _picture("svg-light", "light"))
+        with pytest.raises(AssertionError, match="непроверяемые селекторы"):
+            figure_problems(css + f"\n{sel} {{ height: 240px; }}\n")
+    # Соседние братья (`+`/`~`, ENV-57a: `.read .box > .box-label + *`) — та же логика: контекст брата ложится
+    # на цепочку родителей (`figure > * + img`) — неверифицируемо и красный; не ложится — доказуемо False.
+    sibling = [s for rule in parse_css(css) for s in rule["selectors"]
+               if any(comb in "+~" for _, comb in _complex_tokens(s))]
+    assert ".read .box > .box-label + *" in sibling, sibling
+    for sel in sibling:
+        for kind in TARGETS:
+            for data_theme in (None, "light", "dark"):
+                assert _match_complex(_complex(sel), _picture(kind, data_theme)) is False, (sel, kind)
+    with pytest.raises(NotImplementedError, match=r"^\+$"):
+        _match_complex(_complex("figure > * + img"), _picture("svg-light", "light"))
+    with pytest.raises(AssertionError, match="непроверяемые селекторы"):
+        figure_problems(css + "\nfigure > * + img { height: 240px; }\n")
 
 
 def _spec_truth(cond, scheme_dark, narrow, window_height):

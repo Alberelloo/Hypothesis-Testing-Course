@@ -87,6 +87,14 @@ def _manifest(dir_path):
     return schema.load_manifest(dir_path)
 
 
+def _files(dir_path):
+    """{имя: байты} содержимого каталога данных. `__pycache__/` не входит: каталог ignored, появляется в `data/`
+    от импорта `generate_data.py` как модуля и переезжает с copytree в рабочую копию — это не данные (ENV-62).
+    Любая другая запись обязана быть файлом: не-файл → IsADirectoryError, как и прежде, — это находка."""
+    return {p.name: p.read_bytes() for p in sorted(Path(dir_path).iterdir())
+            if not (p.name == "__pycache__" and p.is_dir())}
+
+
 def _errors(dir_path):
     return schema.validate_practice_data(dir_path, _manifest(dir_path))
 
@@ -287,13 +295,14 @@ def test_env37b_fix_check_on_converted_data_is_clean(tmp_path):
     for prefix, data in (('П5', P5), ('П6', P6)):
         d = tmp_path / prefix
         shutil.copytree(data, d)
-        before = {p.name: p.read_bytes() for p in sorted(d.iterdir())}
+        before = _files(d)
+        assert set(before) >= set(P5_GRAIN if prefix == 'П5' else P6_GRAIN) | {'manifest.json', 'generate_data.py'}
         proc = subprocess.run([sys.executable, str(ENV / 'schema_convert.py'), '--check', str(d)],
                               capture_output=True, text=True, encoding='utf-8', cwd=str(ROOT))
         assert proc.returncode == 0, proc.stdout + proc.stderr
         assert 'нарушений 0' in proc.stdout, proc.stdout
         assert 'ошибок миграции 0' in proc.stdout, proc.stdout
-        assert {p.name: p.read_bytes() for p in sorted(d.iterdir())} == before, prefix
+        assert _files(d) == before, prefix
 
 
 def test_env37b_fix_apply_twice_same_bytes(tmp_path):
@@ -303,11 +312,12 @@ def test_env37b_fix_apply_twice_same_bytes(tmp_path):
         shutil.copytree(data, d)
         once = conv.apply_dir(d, prefix, start, out=io.StringIO())
         assert once['problems'] == [], once['problems']
-        first = {p.name: p.read_bytes() for p in sorted(d.iterdir())}
+        first = _files(d)
         twice = conv.apply_dir(d, prefix, start, out=io.StringIO())
         assert twice['problems'] == [], twice['problems']
-        assert {p.name: p.read_bytes() for p in sorted(d.iterdir())} == first, prefix
-        assert first == {p.name: p.read_bytes() for p in sorted(data.iterdir())}, prefix
+        assert _files(d) == first, prefix
+        assert first == _files(data), prefix
+        assert set(first) == set(P5_GRAIN if prefix == 'П5' else P6_GRAIN) | {'manifest.json', 'generate_data.py'}
 
 
 # ---------------------------------------------------------------- числа не изменились (ENV-158)

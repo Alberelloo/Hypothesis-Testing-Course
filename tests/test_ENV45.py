@@ -107,6 +107,10 @@ def _applies(media, narrow):
 
 
 def _cascade(css, el, narrow=False):
+    """Каскад app.css на элемент фигуры (карточку или картинку). Без try/except намеренно: селектор, который
+    разбор test_ENV27 не может ни применить, ни опровергнуть (hover/focus; положение среди соседей, до которого
+    остальная часть совпала — ENV-57a/ENV-62), роняет тест, а не пропускается молча. Доказуемо неприменимые
+    (`.read .box > :last-child`: `.box` в цепочке фигуры нет) _match_complex возвращает False."""
     t27 = pytest.importorskip("test_ENV27")
     hits = []
     for rule in t27.parse_css(css):
@@ -151,10 +155,26 @@ def test_env45_css_caps_tall_figures_by_height_and_leaves_the_rest_as_in_env27()
     assert _tall_problems(css) == []
 
 
+def _without_env45(css):
+    """CSS без блока ENV-45 целиком: комментарий и оба правила (`container-type` карточки; ширина/высота/предел
+    картинки). Комментарии убраны как в parse_css, границы — по селектору и `var(--figure-aspect)` в объявлении,
+    а не по первому `}` после `--figure-aspect`: то встречается и в комментарии блока (ENV-62: прежде вырезались
+    только комментарий и container-type, правило размера оставалось — «старый CSS» был не старым)."""
+    text = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    start = text.index(':where(figure[data-aspect="tall"])')
+    removed = text[start:text.index("}", text.index("var(--figure-aspect)", start)) + 1]
+    assert removed.count("}") == 2 and "container-type: inline-size" in removed and "max-height: 62vh" in removed, removed
+    return text[:start] + text[start + len(removed):]
+
+
 def test_env45_detector_is_red_on_old_css():
-    css = CSS.read_text(encoding="utf-8")
-    marker = css.index("/* ENV-45:")
-    assert _tall_problems(css[:marker] + css[css.index("}", css.index("--figure-aspect", marker)) + 1:]) != []
+    """Детектор красный именно по существу ENV-45 (у tall-карточки нет ширины auto, предела и container-type),
+    а не из-за постороннего падения разбора (ENV-62) и не только из-за container-type."""
+    problems = _tall_problems(_without_env45(CSS.read_text(encoding="utf-8")))
+    assert ("tall width", "100%") in problems, problems          # осталась ширина колонки ENV-27
+    assert ("tall max-height", None) in problems, problems       # предел снят
+    assert ("tall container-type", None) in problems, problems   # контейнер для 100cqw не объявлен
+    assert not [p for p in problems if "без tall" in p[0]], problems   # широкие карточки и прежде были верными
 
 
 # ---- I3. JS -----------------------------------------------------------------------------------------

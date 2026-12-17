@@ -184,11 +184,17 @@ README_REQUIRED = [
     "python -m practice_kit verify <dir>",
     "python site/publish_reader.py --export <dir> --remote <url>",
     "--no-push", "--branch", "--keep-temp",
-    "export.json", "course-export/1", "export.toml",
+    "export.json", "export.toml",
+    # состав экспорта по схеме course-export/2 (ENV-56b; прежняя /1 с путями practices/<ПN>/ устарела):
+    "course-export/2", "items[].hours", "`hours` — только у лекций и практик",
+    "`practices/<17+N. название>/`", "каталожный номер — идентификатор, не порядок прохождения",
+    "`(<../practices/18. X/>)`", "**без строки паспорта**",
+    # что проверяет verify: правила каталожных путей
+    "`practices/<NN. …>`",
     "sha256", "Publish <source.commit>",
     "--source repo", "Run workflow",
 ]
-README_FORBIDDEN = ["Экспорт по манифесту (34e) не входит"]
+README_FORBIDDEN = ["Экспорт по манифесту (34e) не входит", "course-export/1"]
 
 
 def _paragraph(text, start):
@@ -259,16 +265,20 @@ def test_env53_pages_detectors_are_red():
 # ---------------------------------------------------------------- README кита
 
 def test_env53_readme_describes_kit_commands():
-    """ENV-53-RD1: README кита описывает export/verify/публикацию и запуск Pages после публикации."""
+    """ENV-53-RD1: README кита описывает export/verify/публикацию и запуск Pages после публикации;
+    состав экспорта — по схеме course-export/2 (ENV-56b): каталожные пути практик, часы, README без паспорта."""
     text = README.read_text(encoding="utf-8")
     assert readme_problems(text) == [], "\n".join(readme_problems(text))
     section = text[text.index("## Репозиторий читки"):text.index("## Сборка комплекта")]
-    for needle in ("export --out", "verify <dir>", "publish_reader.py", "Run workflow", "--source repo"):
+    for needle in ("export --out", "verify <dir>", "publish_reader.py", "Run workflow", "--source repo",
+                   "course-export/2", "practices/<17+N. название>/", "каталожный номер — идентификатор"):
         assert needle in section, needle
+    assert "course-export/1" not in text and "practices/<ПN>/" not in text   # старая схема и старые пути
 
 
 def test_env53_readme_detectors_are_red():
-    """ENV-53-RD1: без раздела, без кодов выхода, без проверки лишних файлов, со старым «экспорт не входит»."""
+    """ENV-53-RD1: без раздела, без кодов выхода, без проверки лишних файлов, со старым «экспорт не входит»,
+    со старой схемой course-export/1 или без правила каталожных номеров (ENV-56b)."""
     text = README.read_text(encoding="utf-8")
     no_section = text[:text.index("## Репозиторий читки")] + text[text.index("## Сборка комплекта"):]
     found = "\n".join(readme_problems(no_section))
@@ -281,3 +291,9 @@ def test_env53_readme_detectors_are_red():
     assert "лишних файлов" in found, found
     found = "\n".join(readme_problems(text + "\nЭкспорт по манифесту (34e) не входит.\n"))
     assert "устаревшее утверждение" in found, found
+    found = "\n".join(readme_problems(text.replace("course-export/2", "course-export/1", 1)))
+    assert "в README нет «course-export/2»" in found and "устаревшее утверждение «course-export/1»" in found, found
+    rule = "(каталожный номер — идентификатор, не порядок прохождения; ENV-56)"
+    assert text.count(rule) == 1
+    found = "\n".join(readme_problems(text.replace(rule, "", 1)))
+    assert "в README нет «каталожный номер — идентификатор, не порядок прохождения»" in found, found

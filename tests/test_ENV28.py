@@ -72,10 +72,16 @@ def _sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+DARK_SUFFIXES = ("-dark.svg", "-dark.png")   # SVG-фигуры и (ENV-47c) PNG: тяжёлые вызовы интерактива и фигуры format: png
+
+
 def _dark_entries(node, out):
-    """Независимый от инструмента обход манифеста: (путь dark-SVG, sha256 из манифеста)."""
+    """Независимый от инструмента обход манифеста: (путь dark-файла SVG/PNG, sha256 из манифеста).
+    Три формы записи: figures[i] — `dark` + `dark_sha256`; interact.frames[k].files — `files{dark}` + `sha256.dark`;
+    interact.ref — `dark` + `sha256.dark` (ENV-62: прежняя версия видела только `-dark.svg` и пропускала
+    PNG-фигуры и ref-кадры — их sha не проверялись вовсе)."""
     if isinstance(node, dict):
-        if isinstance(node.get("dark"), str) and node["dark"].endswith("-dark.svg"):
+        if isinstance(node.get("dark"), str) and node["dark"].endswith(DARK_SUFFIXES):
             if isinstance(node.get("sha256"), dict):
                 yield out / node["dark"], node["sha256"].get("dark")
             if "dark_sha256" in node:
@@ -236,16 +242,21 @@ def test_env28b_pass_restores_dark_and_leaves_light(fix, monkeypatch, tmp_path, 
 
 @pytest.mark.parametrize("slug", SLUGS)
 def test_env28b_manifest_dark_sha_matches_files(slug):
-    """I-6: sha256 каждого dark-SVG в манифесте — sha256 файла; светлые sha тоже сходятся."""
+    """I-6: sha256 каждого dark-файла в манифесте (SVG-фигуры, PNG-фигуры, кадры и ref интерактива) — sha256 файла;
+    манифест покрывает ровно dark-файлы на диске — ни пропущенных, ни дублей, ни записей без файла (ENV-62:
+    прежде считали только `*-dark.svg` и PNG с их sha выпадали из проверки); светлые sha тоже сходятся."""
     out = ROOT / "figures" / slug
     m = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
-    seen = 0
-    for path, sha in _dark_entries(m, out):
+    entries = list(_dark_entries(m, out))
+    for path, sha in entries:
         assert path.is_file() and sha == _sha(path), path.relative_to(ROOT).as_posix()
-        seen += 1
+    listed = [path.relative_to(out).as_posix() for path, _ in entries]
+    assert len(listed) == len(set(listed)), "дубли dark-записей в манифесте"
+    on_disk = sorted(p.relative_to(out).as_posix() for p in out.rglob("*")
+                     if p.is_file() and p.name.endswith(DARK_SUFFIXES))
+    assert sorted(listed) == on_disk, (sorted(set(listed) - set(on_disk)), sorted(set(on_disk) - set(listed)))
     for f in m["figures"]:
         assert f["light_sha256"] == _sha(out / f["light"])
-    assert seen == sum(1 for _ in out.rglob("*-dark.svg"))
 
 
 @pytest.mark.skipif(not shutil.which("docker"), reason="build.py --verify сверяет id docker-образа")
