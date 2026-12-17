@@ -67,7 +67,7 @@ python site/publish_reader.py --export <dir> --remote <url>   # публикац
 Что входит в экспорт — и только это:
 
 - `README.md` — «что здесь и как читать» (шаблон кита, не снимок README источника): структура, «как читать», таблица
-  «Состав» (`| № | Материал | Вид | Время |`, время — из паспортов исходника, `items[].hours`);
+  «Состав» (`| № | Материал | Вид | Время |`, время — из канона PLAN.md исходника, `items[].hours`);
 - `export.json` — `source{repo, commit, kit_sha256}`, `docs[{path, sha256}]` (три README),
   `items[{kind, id, version, hours, path, files[{path, sha256}], practice{…}}]` (`hours` — только у лекций и практик);
 - `lectures/README.md` — снимок README курса (карта прохождения по темам; нужен стенду), ссылки практик переписаны
@@ -75,7 +75,7 @@ python site/publish_reader.py --export <dir> --remote <url>   # публикац
 - `lectures/<NN. название>/` — снимок лекции (`lecture.ipynb`, `README.md` **без строки паспорта** `> **Курс:**`,
   `assets/`, `data/`, `playbook/`, `figures/<slug>/`) без `*.py`, `truth*`, `data/manifest.json`; `NN` = номер лекции,
   название = имя папки исходника;
-- `practices/README.md` — о каждой практике: что отрабатывает, на чём основывается, время (из паспортов исходника);
+- `practices/README.md` — о каждой практике: что отрабатывает, на чём основывается, время (из канона PLAN.md исходника);
 - `practices/<17+N. название>/` — `practice.ipynb` и `data/*` сборки кита **без истины** (`truth.*`), `README.md` занятия
   без паспорта и **без фигур** (решение B, [ADR 0045](../docs/decisions/0045-practice-figures-in-export.md), ENV-55);
   `18. …` = П1, …, `24. …` = П7 (каталожный номер — идентификатор, не порядок прохождения; ENV-56);

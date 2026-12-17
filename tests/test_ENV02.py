@@ -206,10 +206,12 @@ def server(built_site):
 EXEC_BLOCKED_RX = re.compile(r"^\s*[%!]{1,2}\s*(pip|conda)\b")
 
 
-def test_ENV49_exec_blocked_exactly_pip_cells():
-    """exec_blocked стоит ровно на ячейках с %pip/!pip/%conda (HEAD: П1: 4, П3: 6)."""
+def _exec_blocked_cells(root):
+    """[(слаг, индекс)] code-ячеек с %pip/!pip/%%pip/%conda в lecture.ipynb/practice.ipynb курса под `root`.
+    Каждая ячейка судится двумя независимыми способами — regex теста и `env.build._exec_blocked`;
+    расхождение — ошибка."""
     found = []
-    for course_dir in (p for p in ROOT.iterdir() if p.is_dir() and re.match(r"^\d\. ", p.name)):
+    for course_dir in (p for p in root.iterdir() if p.is_dir() and re.match(r"^\d\. ", p.name)):
         for folder in course_dir.iterdir():
             if not folder.is_dir():
                 continue
@@ -219,10 +221,34 @@ def test_ENV49_exec_blocked_exactly_pip_cells():
                 nb = json.loads(nb_path.read_text(encoding="utf-8"))
                 for i, cell in enumerate(nb["cells"]):
                     src = "".join(cell.get("source", []))
-                    if cell.get("cell_type") == "code" and env._exec_blocked(src):
+                    if cell.get("cell_type") != "code":
+                        continue
+                    by_rx = any(EXEC_BLOCKED_RX.match(line) for line in src.split("\n"))
+                    assert by_rx == bool(env._exec_blocked(src)), (nb_path, i, src[:40])
+                    if by_rx:
                         slug = "p" + folder.name[1] if folder.name.startswith("П") else "l" + folder.name[:2]
                         found.append((slug, i))
-    assert sorted(found) == [("p1", 4), ("p3", 6)], found
+    return sorted(found)
+
+
+def test_ENV49_exec_blocked_exactly_pip_cells(tmp_path):
+    """exec_blocked стоит ровно на ячейках с %pip/!pip/%conda. С ENV-37d (b382cd3 — П1, 2429754 — П3: данные
+    синтетические, внешних установок нет) в ноутбуках курса таких ячеек нет: раньше П1: 4 и П3: 6, теперь
+    пусто. Ожидание измерено, а не «пусто потому что пусто»: тот же обход на синтетическом дереве находит
+    каждую форму (%pip, !pip, %%pip, %conda, !conda) в lecture и practice и пропускает «pip» внутри строки
+    и посторонний .ipynb."""
+    assert _exec_blocked_cells(ROOT) == []
+
+    def nb(cells):
+        return json.dumps({"cells": [{"cell_type": "code", "source": [s]} for s in cells]})
+
+    lesson = tmp_path / "1. Курс" / "П1. Синтетика"
+    lesson.mkdir(parents=True)
+    (lesson / "practice.ipynb").write_text(nb(["print('pip')", "%pip install x", "x = '!pip'", "!pip install y",
+                                               "%%pip install z", "%conda install w", "pip install v"]), encoding="utf-8")
+    (lesson / "lecture.ipynb").write_text(nb(["pass", "x = 1", "!conda install q"]), encoding="utf-8")
+    (lesson / "other.ipynb").write_text(nb(["%pip install t"]), encoding="utf-8")
+    assert _exec_blocked_cells(tmp_path) == [("p1", 1), ("p1", 2), ("p1", 3), ("p1", 4), ("p1", 5)]
 
     # Синтетика: build.py `_exec_blocked` — ровно %pip/!pip/%conda, не «pip» внутри строки.
     assert env._exec_blocked("%pip install x") == "pip"

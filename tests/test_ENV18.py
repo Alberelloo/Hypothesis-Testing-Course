@@ -16,7 +16,9 @@
   здесь проверяется проводка: команда `build.py` для л10 не передаёт лимитов, а `runner.py` с
   аргументами по умолчанию читает профиль сам и отдаёт `execute_notebook` политику, где
   `code-heatmap` = 900, `code-powerloss-heatmap` = 900, interact-ячейки = 30, прочие = 300,
-  служебные — `frame_budget_s + 60`.
+  служебные — `frame_budget_s + 60`. Подменённый исполнитель заменяет сохранённые выводы, как nbclient
+  (с ENV-58c в ноутбуке л10 хранятся выводы-изображения); детектор — вывод-изображение без захваченной
+  фигуры останавливает `runner.py` до манифеста.
 
 Детекторы обязательны: неизвестная ячейка, лимит вне 300…3600 (в том числе вещественный и строка),
 пустое обоснование/задача, дубль ключа, лишнее/отсутствующее поле, `c<индекс>`, неверный слаг,
@@ -335,25 +337,52 @@ def test_env_83_build_refuses_bad_profile_before_docker(build, monkeypatch):
         assert str(exc.value).startswith("figures/timeouts.json"), name
 
 
-def test_env_83_runner_default_args_apply_profile(runner, tmp_path, monkeypatch, capsys):
-    """`runner.py --lesson 10` с аргументами по умолчанию (ровно то, что запускает `build.py`) читает профиль
-    сам: политика, отданная `execute_notebook`, даёт `code-heatmap` 900 с, `code-powerloss-heatmap` 900 с,
-    interact-ячейкам — 30, прочим ячейкам ноутбука — 300, служебным — `frame_budget_s + 60`; общий лимит
-    ноутбука не переопределяется (по умолчанию 2400 с, D9). Ядро не стартует: `exec_helpers` подменён."""
+def _fake_kernel_run(runner, tmp_path, monkeypatch, replace_outputs, inject_image=False):
+    """`runner.main()` для л10 с аргументами по умолчанию и подменённым `exec_helpers` (ядро не стартует).
+    Поддельный исполнитель запоминает политику лимитов; `replace_outputs=True` — ведёт себя как nbclient
+    (`execute_cell` на `execute_input` заменяет сохранённые выводы ячейки выводами прогона): ядро ничего
+    не посчитало — выводы пусты. `inject_image` — в копию прогона добавляется вывод-изображение ( ENV-83,
+    детектор: без захвата фигур исполнитель обязан отказаться). Возвращает `seen`."""
     seen = {}
 
     def fake_execute(nb, **kwargs):
         policy = kwargs["cell_timeout"]
         seen["limits"] = {runner._cell_id(c) or f"#{i}": policy(i, c) for i, c in enumerate(nb.cells)}
         seen["kwargs"] = sorted(kwargs)
+        seen["stored_images"] = sum(runner._n_images(c) for c in nb.cells)
+        if replace_outputs:
+            for c in nb.cells:
+                c.outputs = []
         return nb
 
     fake = ModuleType("exec_helpers")
     fake.execute_notebook = fake_execute
     monkeypatch.setitem(sys.modules, "exec_helpers", fake)
+    if inject_image:
+        orig = runner._run_cells
+
+        def run_cells(raw, cands, setup):
+            cells, orig_of = orig(raw, cands, setup)
+            cell = next(c for c in cells[1:] if c.get("cell_type") == "code")
+            cell["outputs"] = list(cell.get("outputs") or []) + [
+                {"output_type": "display_data", "metadata": {}, "data": {"image/png": "iVBORw0KGgo="}}]
+            return cells, orig_of
+
+        monkeypatch.setattr(runner, "_run_cells", run_cells)
     monkeypatch.setattr(sys, "argv", ["runner.py", "--lesson", "10", "--nb-sha", "x", "--req-sha", "x",
                                       "--tool-sha", "x", "--docker-id", "x", "--out", str(tmp_path / "out")])
     runner.main()
+    return seen
+
+
+def test_env_83_runner_default_args_apply_profile(runner, tmp_path, monkeypatch, capsys):
+    """`runner.py --lesson 10` с аргументами по умолчанию (ровно то, что запускает `build.py`) читает профиль
+    сам: политика, отданная `execute_notebook`, даёт `code-heatmap` 900 с, `code-powerloss-heatmap` 900 с,
+    interact-ячейкам — 30, прочим ячейкам ноутбука — 300, служебным — `frame_budget_s + 60`; общий лимит
+    ноутбука не переопределяется (по умолчанию 2400 с, D9). Ядро не стартует: `exec_helpers` подменён и,
+    как nbclient, заменяет сохранённые выводы (с ENV-58c в л10 хранятся 3 вывода-изображения; подделка,
+    возвращающая их нетронутыми, спотыкается о привязку фигур — см. детектор ниже)."""
+    seen = _fake_kernel_run(runner, tmp_path, monkeypatch, replace_outputs=True)
     limits = seen["limits"]
     cfg = json.loads(INTERACT_JSON.read_text(encoding="utf-8"))
     code = [_cid(c) for c in _cells(L10) if c.get("cell_type") == "code"]
@@ -372,4 +401,16 @@ def test_env_83_runner_default_args_apply_profile(runner, tmp_path, monkeypatch,
     err = capsys.readouterr().err
     assert f"TIMEOUTS cell={D9_CELL} interact={D9_INTERACT} by_cell=" in err
     assert f"by_cell={json.dumps(L10_PROFILE)}" in err
-    assert (tmp_path / "out" / "manifest.json").is_file()
+    manifest = json.loads((tmp_path / "out" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["figures"] == [] and manifest["slug"] == L10  # ядра не было — фигур не связано, манифест написан
+
+
+def test_env_83_runner_refuses_images_without_capture(runner, tmp_path, monkeypatch, capsys):
+    """Детектор ENV-83: вывод-изображение без захваченной фигуры — исполнитель останавливается (`runner.py`
+    привязывает фигуры по выводам ячейки, а не по сохранённым в ноутбуке). Подделка, которая возвращает
+    сохранённые выводы нетронутыми (как бывшая подделка теста выше до ENV-58c), снимает эту защиту;
+    с явным выводом-изображением в копии прогона `main` падает ровно с этим приговором — до манифеста."""
+    with pytest.raises(SystemExit, match=r"выводов-изображений \d+, захвачено фигур 0"):
+        _fake_kernel_run(runner, tmp_path, monkeypatch, replace_outputs=False, inject_image=True)
+    assert not (tmp_path / "out" / "manifest.json").exists()
+    assert f"TIMEOUTS cell={D9_CELL} interact={D9_INTERACT}" in capsys.readouterr().err  # политика выдана до отказа

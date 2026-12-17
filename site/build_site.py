@@ -59,7 +59,7 @@ class Lesson:
         self.playbook_dir = f'course-{course_no}/{self.slug}-playbook'
         self.figures_dir = figures_dir  # ENV-34e-b: у режима repo фигуры лежат внутри item-каталога
         self.bank_dir = bank_dir        # ENV-34e-b: банк разминок репозитория читки (bank/ в корне)
-        self.hours = hours              # ENV-56b: из export.json (режим repo); None — паспорт README (env/build.py)
+        self.hours = hours              # ENV-56b: из export.json (режим repo); None — канон PLAN.md (env/build.py)
         title_line = read(self.readme).split('\n')[0] if self.readme.exists() else ''
         self.title = re.sub(r'^#\s*(?:\d+\.|П\d+\.)\s*', '', title_line) or folder.name.split('. ', 1)[-1]
 
