@@ -37,6 +37,11 @@ AI04-INV-5 (INV-8, hours_canon.py), AI04-INV-7 (негативные прове�
 ENV_TEXT_EDITS (ENV-29d): к ней применяется только правило sha256, текстовый допуск «без новых чисел» — нет. Запись ожидает свой
 коммит задачи (`_pinned_task_errors`) и жива (`_pinned_layer_errors`). л02 — вне ядра ADR 0036 (ADR 0042, дополнение ENV-43).
 Защита записи — `test_env43_pinned_layer_guards`, детекторы — `test_neg_env43_pinned_detectors`.
+Слой ENV-38 в л08 (запись `PINNED_EDITS_38`, формат тот же): оборот «незначимо ⇒ безопасно» в ячейке 11 (LVN8rbUz-P-P),
+находка детектора B04 INV-1 (ENV-38), переформулирован — правило решения и оговорка «неотвержение — не доказательство
+отсутствия эффекта». Ячейка входит и в запись ENV_TEXT_EDITS (ENV-29d): к ней применяется только правило sha256. Запись
+ожидает свой коммит задачи и жива. л08 — вне ядра ADR 0036 (ADR 0042, дополнение «Слой ENV-38»). Защита записи —
+`test_env38_pinned_layer_guards`, детекторы — `test_neg_env38_pinned_detectors`.
 Слой ENV-36 в П3 (истина пилота вынесена в `data/truth_pilot.csv`; `reports/coder-ENV-36.md`, коммит cda1293) снят
 слоем ENV-37d: коммит 2429754 переписал каждое из четырёх состояний ENV-36 (`cell-041`, `truth_pilot.csv`) либо удалил
 файл (`data/generate_pilots.py`, `data/pilot_stores.csv`), поэтому запись `PINNED_EDITS_36` удалена вместе со своей
@@ -931,7 +936,24 @@ PINNED_EDITS_43 = {
     ("02", "Cqjv9hNrZXpa"): {"task": "ENV-43", "sha256": "2268613321baa3a4aa9b7e64755509935afc814f38e0570c9a81988a17c32638"},   # 81 — бутстреп: печать α̂ и мощности с MCSE (код)
     ("02", "#100"): {"task": "ENV-43", "sha256": "86db3eca3346641131a4e2e09c2150711470d38dbb8be0186d53ff96ef0bc43c"},            # 100 — подглядывание: таблица долей ложных прокрасов (код; ячейка без id)
 }
-PINNED_ALL = {**PINNED_EDITS, **PINNED_EDITS_42A, **PINNED_EDITS_43}   # общий поиск записи в крюке _notebook_errors
+# ENV-38 (л08/11; reports/coder-ENV-63a.md, IMPROVEMENT-BACKLOG «ENV-38»): в markdown-ячейке LVN8rbUz-P-P абзац
+# «Неэффективное распределение α» кончался оборотом «…не должны «тратить» статистический бюджет на проверку безопасности
+# того, у чего нет значимого эффекта» — детектор B04 INV-1 (R2: «не значим» + «безопасност» в одном абзаце) читал его как
+# «незначимо ⇒ безопасно» (сам оборот принёс ENV-29d: «ещё не значим» вместо «не доказал превосходства»). Переформулирован
+# по образцу ENV-29d: правило решения (вспомогательная метрика проверяется только после отвержения основной гипотезы)
+# и явная оговорка «неотвержение основной гипотезы — не доказательство отсутствия эффекта»; новых чисел нет, код и выводы
+# не менялись (figures/l08 пересобраны — в манифесте новый notebook_sha256/cache_key). Ячейка входит и в запись
+# ENV_TEXT_EDITS (ENV-29d): к ней применяется только правило sha256, текстовый допуск «без новых чисел» — нет (как л02/24
+# в ENV-43). Формат записи — PINNED_EDITS (ENV-42b); запись ожидает свой коммит (_pinned_task_errors) и жива
+# (_pinned_layer_errors). л08 — вне ядра ADR 0036 (решение ведущего 2026-12-17, ADR 0042, дополнение «Слой ENV-38»):
+# ENV-38: л08/11 — оборот «незначимо ⇒ безопасно» переформулирован (правило решения + «неотвержение — не доказательство отсутствия эффекта»), регистрация по sha256 содержимого
+# Защита записи — test_env38_pinned_layer_guards, детекторы — test_neg_env38_pinned_detectors.
+ENV38_KEY, ENV38_MD, ENV38_POS = "08", "LVN8rbUz-P-P", 11
+ENV38_ADR = "docs/decisions/0042-core-text-edit-layer.md"
+PINNED_EDITS_38 = {
+    ("08", "LVN8rbUz-P-P"): {"task": "ENV-38", "sha256": "fb9bb1e823ab6bae7f20c7d15ea2d090fb5287468cdd8ea5f46056c6c4546731"},   # 11 — абзац «Неэффективное распределение α» (текст)
+}
+PINNED_ALL = {**PINNED_EDITS, **PINNED_EDITS_42A, **PINNED_EDITS_43, **PINNED_EDITS_38}   # общий поиск записи в крюке _notebook_errors
 
 
 def _sha256(data: bytes) -> str:
@@ -3946,7 +3968,7 @@ def test_neg_env29d_text_detectors(base, tmp_path):
             return core_files_errors(base, _mutated(base, pristine, tmp_path, rev, key, fn), keys=[key])
 
         head_nb = _load(_lec_nb(pristine[(rev, key)], base, key))
-        victim = ids[0]
+        victim = next(cid for cid in ids if (key, cid) not in PINNED_ALL)   # ENV-38: л08/11 позже записана по sha256
         # ENV-43: записанная по sha256 ячейка (PINNED_ALL) под «code-ячейку вне записи» не берётся: её правка красна
         # сообщением правила sha256 (test_neg_env43_pinned_detectors)
         code = next(_cell_id(c) for c in head_nb["cells"]
@@ -3956,14 +3978,14 @@ def test_neg_env29d_text_detectors(base, tmp_path):
         # ENV-43: л02/24 позже записана по sha256 (PINNED_EDITS_43), и допуск текстового слоя к ней не применяется: состояние
         # коммита ENV-29d в этой ячейке красно сообщением правила sha256, прочие ячейки копии — зелёные
         superseded = sorted(cid for cid in ids if (key, cid) in PINNED_ALL)
-        assert superseded == (["gM_Ap0KwRdda"] if key == "02" else [])
+        assert superseded == {"02": ["gM_Ap0KwRdda"], "08": [ENV38_MD]}.get(key, [])   # ENV-43: л02/24; ENV-38: л08/11
         known = run(lambda nb: None)   # постоянные ошибки копии: состояние ENV-29d в ячейках, позже записанных по sha256
         assert len(known) == len(superseded) and all(
             e.endswith(f"({cid}): source не совпадает с зарегистрированным {PINNED_ALL[(key, cid)]['task']} (sha256)")
             for e, cid in zip(known, superseded)), (key, known)
 
         def added(fn):
-            """Ошибки мутации сверх постоянных ошибок копии (для л08 known пуст — как прежде)."""
+            """Ошибки мутации сверх постоянных ошибок копии (known — по одной на ячейку, позже записанную по sha256)."""
             return [e for e in run(fn) if e not in known]
 
         errs = added(lambda nb: _with_lines(_by_cid(nb)[code], "x = 1\n"))
@@ -4384,7 +4406,8 @@ def test_env42a_pinned_layer_guards(base):
     assert ENV42A_ADR_LINE in (REPO / ENV42A_ADR).read_text(encoding="utf-8"), \
         "допуск для ядра не назван в ADR 0042 строкой решения"
     assert not set(PINNED_EDITS) & set(PINNED_EDITS_42A) \
-        and set(PINNED_ALL) == set(PINNED_EDITS) | set(PINNED_EDITS_42A) | set(PINNED_EDITS_43)   # ENV-43 — отдельная запись
+        and set(PINNED_ALL) == set(PINNED_EDITS) | set(PINNED_EDITS_42A) | set(PINNED_EDITS_43) \
+        | set(PINNED_EDITS_38)                                                          # ENV-43, ENV-38 — отдельные записи
     shas = set()
     for key in ENV42A_KEYS:
         rel = _env42b_rel(base, key)
@@ -4676,6 +4699,149 @@ def test_neg_env43_pinned_detectors(base, env43_pristine, tmp_path):
     for fn, cid, what in outside:
         errs = run(lambda nb, fn=fn: fn(_by_cid(nb)))
         assert len(errs) == 1 and errs[0].endswith(f"({cid}): {what}"), (cid, errs)
+
+
+# ---------------------------------------------------------------- слой ENV-38 в л08 (оборот «незначимо ⇒ безопасно»: ожидаемое содержимое)
+
+ENV38_ADR_LINE = "ENV-38: л08/11 — оборот «незначимо ⇒ безопасно» переформулирован (правило решения + «неотвержение — не доказательство отсутствия эффекта»), регистрация по sha256 содержимого"   # решение ведущего 2026-12-17 — слово в слово
+ENV38_R1 = re.compile(r"(?i)значимо\s+не\s+(ухудш\w*|хуже|вырос\w*)")                               # R1 детектора B04 INV-1
+ENV38_RA = re.compile(r"(?i)(незначим\w*|не\s+значим\w*|значимо\s+не\s+измен\w*)")                 # RA детектора B04 INV-1
+ENV38_RB = re.compile(r"(?i)(безопасн\w*|не\s+ухудшил\w*|вреда\s+нет|никакого\s+вреда|всё\s+выполнено)")   # RB детектора B04 INV-1
+
+
+@pytest.fixture(scope="module")
+def env38_pristine(tmp_path_factory, base):
+    """{(ревизия, ключ): копия папки лекции} — источник мутаций слоя ENV-38 (HEAD — с правкой, база — без неё)."""
+    return {(rev, key): _lec_copy(tmp_path_factory.mktemp(f"lec-env38-{rev[:7]}-{key}"), base, rev, key)
+            for rev in ("HEAD", base) for key in [ENV38_KEY]}
+
+
+def test_env38_pinned_layer_guards(base):
+    """ENV-38, защита записи PINNED_EDITS_38 на настоящем дереве (критерий 1 с записью — test_inv_1_core_bytes_equal_base):
+    (0) запись называет одну задачу ENV-38, занятие ровно л08 (вне ядра ADR 0036), одну markdown-ячейку позиции 11
+        (LVN8rbUz-P-P, id уникален); с записями ENV-42b/ENV-42a/ENV-43 не пересекается; строка решения лежит в ADR 0042
+        слово в слово; ячейка — она же запись ENV_TEXT_EDITS (ENV-29d), но применяется к ней только правило sha256:
+        текстовый допуск правку принял бы и без свёртки, с неверной свёрткой правило sha256 красное;
+    (1) содержимое: ни в одном абзаце записанной ячейки нет оборота R1 и пары RA+RB детектора B04 (INV-1), оговорка
+        «не доказательство отсутствия эффекта» на месте, новые числа не добавлялись (числа — только убывать, как в ENV-29d);
+    (2) запись ожидает свой коммит: коммит задачи ENV-38 новее базы, меняет ноутбук только в записанной ячейке, и запись
+        зарегистрировала ровно его состояние;
+    (3) запись живая: ячейка на дереве отличается от базы по source, её sha256 совпадает с зарегистрированным;
+    (4) запись точная: критерий 1 по л08 зелёный;
+    (5) детекторы защиты (2): пока коммита задачи нет, коммит меняет ячейку вне записи, metadata записанной ячейки, ключ
+        или число ячеек ноутбука, запись зарегистрировала не состояние коммита, запись мертва в коммите — красные, по одной
+        ошибке; outputs прочих code-ячеек коммит меняет свободно."""
+    key, rel = ENV38_KEY, _env42b_rel(base, ENV38_KEY)
+    h_nb, b_nb = _head_nb(REPO, rel), _base_nb(base, rel)
+    rec = PINNED_EDITS_38[(key, ENV38_MD)]
+    assert list(PINNED_EDITS_38) == [(key, ENV38_MD)] and rec["task"] == "ENV-38" and key not in ADR_CORE      # (0)
+    assert not set(PINNED_EDITS_38) & (set(PINNED_EDITS) | set(PINNED_EDITS_42A) | set(PINNED_EDITS_43))
+    assert ENV38_ADR_LINE in (REPO / ENV38_ADR).read_text(encoding="utf-8"), \
+        "решение по слою не названо в ADR 0042 строкой слово в слово"
+    h, b = _pinned_cell(h_nb, ENV38_MD), _pinned_cell(b_nb, ENV38_MD)
+    assert h is not None and b is not None and _cell_id(h) == _cell_id(b) == ENV38_MD
+    assert h["cell_type"] == b["cell_type"] == "markdown" and sum(_cell_id(c) == ENV38_MD for c in h_nb["cells"]) == 1
+    assert _pinned_rec(key, ENV38_POS, ENV38_MD) is rec and _base_pos_cells(h_nb)[ENV38_POS] is h   # ключ и позиция — как в правиле
+    assert (key, ENV38_MD) in ENV_TEXT_EDITS and _text_cell_errors("x", b, h) == []                # текстовый слой принял бы…
+    assert _pinned_cell_errors("x", b, h, rec) == [] \
+        and _pinned_cell_errors("x", b, h, {**rec, "sha256": "0" * 64}) == [f"x: source не совпадает с зарегистрированным ENV-38 (sha256)"]   # …но действует только sha256
+    paras = re.split(r"\n\s*\n", _src(h))                                                         # (1)
+    assert not [p for p in paras if ENV38_R1.search(p) or (ENV38_RA.search(p) and ENV38_RB.search(p))]
+    assert any("не доказательство отсутствия эффекта" in p for p in paras) and _num_set(h) <= _num_set(b)
+    assert _pinned_task_errors(base, key, rel, PINNED_EDITS_38) == [], key                         # (2)
+    sha = _later_commit(rel, "ENV-38", LATER_FROM)
+    assert sha is not None and _is_ancestor(base, sha), sha
+    p_nb, e_nb = _base_nb(f"{sha}^", rel), _base_nb(sha, rel)
+    assert [_cell_id(p) for p, c in zip(p_nb["cells"], e_nb["cells"]) if p != c] == [ENV38_MD]
+    assert len(p_nb["cells"]) == len(e_nb["cells"])
+    assert _pinned_layer_errors(base, key) == [], key                                             # (3)
+    assert _src(h) != _src(b) and hashlib.sha256(_src(h).encode("utf-8")).hexdigest() == rec["sha256"]
+    assert core_files_errors(base, REPO, keys=[key]) == []                                        # (4)
+    p_by = _by_cid(p_nb)
+    other = next(cid for cid in p_by if p_by[cid]["cell_type"] == "markdown" and cid and cid != ENV38_MD
+                 and _src(p_by[cid]).strip())
+    code = next(cid for cid in p_by if p_by[cid]["cell_type"] == "code" and cid and cid != ENV38_MD)
+
+    def run(fn):                                                                                  # (5)
+        late = json.loads(json.dumps(e_nb))
+        fn(_by_cid(late), late)
+        return _pinned_task_errors(base, key, rel, PINNED_EDITS_38, late_nb=late)
+
+    for fn, want in (
+            (lambda by, nb: _env42a_word(by[other]), f"({other}): изменена вне записи"),
+            (lambda by, nb: _env42b_append(by[code], "x = 1\n"), f"({code}): изменена вне записи"),
+            (lambda by, nb: by[ENV38_MD].setdefault("metadata", {}).__setitem__("env38", True),
+             f"({ENV38_MD}): коммит задачи меняет её сверх source"),
+            (lambda by, nb: _env42b_touch(by[ENV38_MD]),
+             f"запись {ENV38_MD}: зарегистрированный sha256 не совпадает с source в коммите задачи {sha[:7]}"),
+            (lambda by, nb: by[ENV38_MD].__setitem__("source", p_by[ENV38_MD]["source"]),
+             f"запись {ENV38_MD} мертва: коммит задачи её не меняет"),
+            (lambda by, nb: nb["metadata"].__setitem__("env38", True), "ключ ноутбука 'metadata' изменён"),
+            (lambda by, nb: nb["cells"].pop(), "число ячеек изменено")):
+        errs = run(fn)
+        assert len(errs) == 1 and want in errs[0], (want, errs)
+    assert _pinned_task_errors(base, key, rel, PINNED_EDITS_38, later_from=f"{sha}^") == [
+        f"{key}: нет коммита задачи 'ENV-38', меняющего ноутбук позже базы (достижимого из {sha}^)"]
+    assert run(lambda by, nb: by[code].__setitem__("outputs", [                                       # outputs прочих code-ячеек — свободно
+        {"output_type": "stream", "name": "stdout", "text": ["перевыполнение"]}])) == []
+
+
+def test_neg_env38_pinned_detectors(base, env38_pristine, tmp_path):
+    """ENV-38, детекторы на копиях л08 (HEAD и база) и на дереве — ровно одна ошибка на мутацию: один символ в source,
+    metadata, тип и outputs записанной markdown-ячейки; слово в markdown-ячейке и строка кода в ячейке вне записи — красные
+    у критерия 1; source записанной ячейки, возвращённый к базе (мёртвая запись), и удалённая ячейка с id — красные у защиты
+    записи. Допуски ENV-09 («в markdown только числа») и текстового слоя ENV-29d к записанной ячейке не применяются:
+    числа, заменённые в ней на копии базы, и состояние ENV-29d той же ячейки — красные по sha256. Нетронутые копии HEAD
+    и базы зелёны; outputs code-ячеек меняются свободно — правило ENV-09 слой не отбирает."""
+    key, pos = ENV38_KEY, ENV38_POS
+    rel = _env42b_rel(base, key)
+    pinned = "source не совпадает с зарегистрированным ENV-38 (sha256)"
+
+    def run(fn, rev="HEAD"):
+        return core_files_errors(base, _mutated(base, env38_pristine, tmp_path, rev, key, fn), keys=[key])
+
+    def dead(fn):
+        return _pinned_layer_errors(base, key, head=_mutated(base, env38_pristine, tmp_path, "HEAD", key, fn))
+
+    head_nb = _load(_lec_nb(env38_pristine[("HEAD", key)], base, key))
+    base_nb = _load(_lec_nb(env38_pristine[(base, key)], base, key))
+    assert _cell_id(head_nb["cells"][pos]) == _cell_id(base_nb["cells"][pos]) == ENV38_MD
+
+    def want(what):   # хвост ошибки критерия 1 для записанной ячейки
+        return f"ячейка {pos} ({ENV38_MD}): {what}"
+
+    other = next(_cell_id(c) for c in head_nb["cells"] if c["cell_type"] == "markdown" and _cell_id(c)
+                 and _cell_id(c) != ENV38_MD and (key, _cell_id(c)) not in ENV_TEXT_EDITS and _src(c).strip())
+    code = next(_cell_id(c) for c in head_nb["cells"]
+                if c["cell_type"] == "code" and _cell_id(c) and (key, _cell_id(c)) not in PINNED_ALL)
+    assert run(lambda nb: None) == [] and dead(lambda nb: None) == []          # нетронутая копия HEAD
+    assert run(lambda nb: None, rev=base) == []                                # нетронутая копия базы
+    for fn, tail in (
+            (lambda nb: _env42b_touch(nb["cells"][pos]), want(pinned)),
+            (lambda nb: nb["cells"][pos].setdefault("metadata", {}).__setitem__("env38", True), want("metadata изменён")),
+            (lambda nb: nb["cells"][pos].__setitem__("cell_type", "raw"), want("тип изменён")),
+            (lambda nb: nb["cells"][pos].__setitem__("outputs", [
+                {"output_type": "stream", "name": "stdout", "text": ["x\n"]}]), want("outputs изменён")),
+            (lambda nb: _env42a_word(_by_cid(nb)[other]), f"({other}): source изменён вне чисел"),
+            (lambda nb: _env42b_append(_by_cid(nb)[code], "x = 1\n"), f"({code}): source изменён")):
+        errs = run(fn)
+        assert len(errs) == 1 and errs[0].endswith(tail), (tail, errs)
+    errs = run(lambda nb: _env42a_nums(nb["cells"][pos]), rev=base)           # «в markdown только числа» — не для записи
+    assert len(errs) == 1 and errs[0].endswith(want(pinned)), errs
+    env29d = _later_commit(rel, "ENV-29d", LATER_FROM)
+    assert env29d is not None
+    old_src = _by_cid(_base_nb(env29d, rel))[ENV38_MD]["source"]              # состояние л08/11 до ENV-38 (коммит ENV-29d)
+    errs = run(lambda nb: nb["cells"][pos].__setitem__("source", old_src))   # допуск ENV-29d — не для записи
+    assert len(errs) == 1 and errs[0].endswith(want(pinned)), errs
+    revert = lambda nb: nb["cells"][pos].__setitem__("source", base_nb["cells"][pos]["source"])   # мёртвая запись
+    assert run(revert) == []                                                  # отклонений от базы нет
+    errs = dead(revert)
+    assert len(errs) == 1 and f"запись {ENV38_MD} (ENV-38)" in errs[0] \
+        and errs[0].endswith("мертва: ячейка на дереве не отличается от базы"), errs
+    errs = dead(lambda nb: nb["cells"].pop(pos))
+    assert len(errs) == 1 and f"запись {ENV38_MD} (ENV-38): ячейка на дереве или на базе не найдена" in errs[0], errs
+    assert run(lambda nb: _by_cid(nb)[code].__setitem__("outputs", [          # outputs code-ячеек — свободно
+        {"output_type": "stream", "name": "stdout", "text": ["перевыполнение"]}])) == []
 
 
 # ---------------------------------------------------------------- слой ENV-46 (GIF-анимации: ассеты файлами)
