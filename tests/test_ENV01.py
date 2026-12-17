@@ -810,6 +810,9 @@ ALLOWED_RX = [
     r"^reports/coder-ENV-66\.md$",
     r"^tests/test_ENV67\.py$",
     r"^reports/coder-ENV-67\.md$",
+    # VIS (трек «Визуальный язык курса», мандат 2026-12-17): отчёты разведки — инвентарь визуализаций, карта
+    # нарратива, аудит инфраструктуры стиля (черновики; IMPROVEMENT-BACKLOG.md и docs/PROGRESS.md — учётные файлы DoD).
+    r"^reviews/visual-style/[^/]*\.md$",
     r"^ai-track/variants/common/nbexec\.py$",
     # ENV-63b: долг Q/V-трека — исправленные тесты.
     r"^tests/test_Q08\.py$",
