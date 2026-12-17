@@ -805,6 +805,11 @@ ALLOWED_RX = [
     # ENV-65: утечка опций pandas из AI-трека и независимость сборки кита от глобального состояния.
     r"^tests/test_ENV65\.py$",
     r"^reports/coder-ENV-65\.md$",
+    # ENV-66: боксы — заголовки не забираются, формулы без скролла, цвета по назначению.
+    r"^tests/test_ENV66\.py$",
+    r"^reports/coder-ENV-66\.md$",
+    r"^tests/test_ENV67\.py$",
+    r"^reports/coder-ENV-67\.md$",
     r"^ai-track/variants/common/nbexec\.py$",
     # ENV-63b: долг Q/V-трека — исправленные тесты.
     r"^tests/test_Q08\.py$",
