@@ -793,6 +793,11 @@ ALLOWED_RX = [
     # ENV-60: паспорт «Курс: …» убран из README занятий исходника; слой и тесты.
     r"^1\. Дизайн и анализ экспериментов/[^/]+/README\.md$",
     r"^tests/test_ENV60\.py$",
+    r"^tests/test_B10c\.py$",
+    r"^tests/test_B10d\.py$",
+    r"^tests/test_B11\.py$",
+    r"^tests/test_B29\.py$",
+    r"^tests/test_meta_structure\.py$",
     r"^reports/coder-ENV-60\.md$",
     r"^reports/coder-ENV-59\.md$",
     r"^reports/coder-ENV-57a\.md$",
