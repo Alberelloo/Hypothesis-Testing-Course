@@ -800,6 +800,8 @@ ALLOWED_RX = [
     r"^reports/coder-ENV-63a\.md$",
     r"^reports/coder-ENV-63b\.md$",
     r"^reports/coder-ENV-63c\.md$",
+    r"^reports/coder-ENV-64\.md$",
+    r"^reports/coder-ENV-64b\.md$",
     # ENV-63b: долг Q/V-трека — исправленные тесты.
     r"^tests/test_Q08\.py$",
     r"^tests/test_Q32\.py$",
