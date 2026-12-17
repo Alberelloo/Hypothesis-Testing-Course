@@ -518,7 +518,8 @@ def test_inv_2_alt_count_and_format_on_corpus(corpus):
     for p, cells in corpus:
         total += sum(n for _, n in raster_slots(cells))
         problems += [f"{p.name}: {x}" for x in inv2_problems(img.figure_alts, cells)]
-    print(f"[info] V1 INV-2: растровых выводов по Курсу I (свой счёт) = {total}; ожидание спеки 195")
+    print(f"[info] V1 INV-2: растровых выводов по Курсу I (свой счёт) = {total}; ожидание: корпус аудита {AUDIT_TOTAL}"
+          f" + ENV-58a/b/c {sum(ENV58_RASTERS.values())} + П5/П6 (test_inv_2_corpus_total_is_195)")
     assert not problems, "\n".join(problems[:40])
 
 
@@ -526,17 +527,121 @@ def test_inv_2_alt_count_and_format_on_corpus(corpus):
 # аудита V1; семинары, созданные после аудита, исключаются из него явным списком, а их растровые выводы проверяются
 # отдельно: alt по правилу V1 (figure_alts/add_alts), с детекторами. Ожидание не ослаблено.
 POST_AUDIT = {"p5.ipynb": "П5 (B13-P5)", "p6.ipynb": "П6 (B13-P6)"}
+AUDIT_TOTAL = 195
+
+# ENV-V1-fix: ENV-58a/b/c (2a9dad8, 41a896d, d8bf967) перевели графики-картинки markdown л02/л10/л16 в SVG-пары из кода:
+# 10 растровых вставок markdown (7 base64 в л02/л16 + 3 файла assets/*.png в л10) убраны — их отсутствие охраняет ENV-178
+# (tests/test_ENV58.py, tests/test_ENV58b.py), — а в ноутбуках появились 7 code-ячеек с PNG-выводами (+10).
+# Выводы-картинки — предмет V1 (alt через figure_alts/add_alts), поэтому по тому же прецеденту B13-P6 прирост
+# зарегистрирован явным списком «(ноутбук сборки, id ячейки) -> растровых выводов»: корпус аудита без этих ячеек
+# по-прежнему ровно 195, каждая новая ячейка — ровно своё число, весь корпус без П5/П6 — ровно 205.
+# Идентификатор ячейки — metadata.id: сборка переписывает id в cellNNN, исходный id сохраняет в metadata.
+ENV58_RASTERS = {
+    ("l02.ipynb", "l02-peeking-pvalue"): 2,  # ENV-58a: p-value по дням, середина и конец одной траектории
+    ("l10.ipynb", "l10-recursion-steps"): 3,  # ENV-58c: инициализация, отсечение, свёртка
+    ("l16.ipynb", "l16-fisher-pairs"): 1,  # ENV-58b: пять картинок метода Фишера
+    ("l16.ipynb", "l16-fisher-cloud"): 1,
+    ("l16.ipynb", "l16-fisher-swap"): 1,
+    ("l16.ipynb", "l16-fisher-region"): 1,
+    ("l16.ipynb", "l16-fisher-region-0051"): 1,
+}
+
+
+def _rasters_by_cell_id(cells):
+    """[(id ячейки, растровых выводов)] для code-ячеек с растровыми выводами; id — metadata.id, иначе id."""
+    out = []
+    for i, n in raster_slots(cells):
+        c = cells[i]
+        out.append((c.get("metadata", {}).get("id") or c.get("id"), n))
+    return out
+
+
+EXPECTED_TOTAL = 205  # весь корпус без П5/П6; записан отдельно, чтобы правка ENV58_RASTERS не сдвинула его молча
+
+
+def _inv2_total_problems(by_nb):
+    """Ожидание INV-2 по {ноутбук: [(id ячейки, растровых выводов)]}: (проблемы, корпус аудита, ENV-58a/b/c).
+
+    Проблемы пустые <=> каждая ячейка ENV-58 встречается один раз с ровно записанным числом выводов, корпус аудита
+    без ENV-58 и П5/П6 равен ровно AUDIT_TOTAL, весь корпус без П5/П6 — ровно EXPECTED_TOTAL (равенства точные).
+    """
+    problems, env58 = [], 0
+    for (nb, cid), k in sorted(ENV58_RASTERS.items()):
+        hits = [n for key, n in by_nb.get(nb, []) if key == cid]
+        if len(hits) != 1:
+            problems.append(f"{nb}/{cid}: ячеек с таким id и растровыми выводами {len(hits)}, ожидалась одна")
+            continue
+        env58 += hits[0]
+        if hits[0] != k:
+            problems.append(f"{nb}/{cid}: растровых выводов {hits[0]}, ожидалось {k}")
+    total = sum(n for nb in set(by_nb) - set(POST_AUDIT) for key, n in by_nb[nb] if (nb, key) not in ENV58_RASTERS)
+    if total != AUDIT_TOTAL:
+        problems.append(f"корпус аудита без ENV-58: свой счёт {total} != {AUDIT_TOTAL}")
+    if total + env58 != EXPECTED_TOTAL:
+        problems.append(f"весь корпус без П5/П6: {total + env58} != {EXPECTED_TOTAL}")
+    return problems, total, env58
 
 
 def test_inv_2_corpus_total_is_195(corpus):
     """INV-2 (ожидание): растровых выводов в корпусе аудита Курса I 195 (аудит и спека; без П5/П6, созданных после
-    аудита, — явный список POST_AUDIT); при расхождении см. test_inv_2_alt_count."""
-    names = {p.name for p, _ in corpus}
+    аудита, — явный список POST_AUDIT, и без code-ячеек ENV-58a/b/c — явный список ENV58_RASTERS); каждая ячейка
+    ENV-58 даёт ровно записанное число выводов, весь корпус без П5/П6 — ровно 195 + 10 = 205; при расхождении
+    см. test_inv_2_alt_count."""
+    assert EXPECTED_TOTAL == AUDIT_TOTAL + sum(ENV58_RASTERS.values()), "записанные ожидания не согласованы между собой"
+    by_nb = {p.name: _rasters_by_cell_id(cells) for p, cells in corpus}
+    names = set(by_nb)
     assert set(POST_AUDIT) <= names, f"список исключений устарел: {sorted(set(POST_AUDIT) - names)}"
-    total = sum(n for p, cells in corpus if p.name not in POST_AUDIT for _, n in raster_slots(cells))
-    extra = {p.name: sum(n for _, n in raster_slots(cells)) for p, cells in corpus if p.name in POST_AUDIT}
-    print(f"[info] растровых выводов в корпусе аудита = {total}; после аудита: {extra}")
-    assert total == 195, f"свой счёт {total} != 195"
+    env58_nbs = {nb for nb, _ in ENV58_RASTERS}
+    assert env58_nbs <= names, f"список ENV-58 устарел: {sorted(env58_nbs - names)}"
+    problems, total, env58 = _inv2_total_problems(by_nb)
+    extra = {nb: sum(n for _, n in by_nb[nb]) for nb in POST_AUDIT}
+    print(f"[info] растровых выводов в корпусе аудита = {total} (ожидание {AUDIT_TOTAL}); ENV-58a/b/c = {env58}; "
+          f"итого без П5/П6 = {total + env58} (ожидание {EXPECTED_TOTAL}); после аудита: {extra}")
+    assert not problems, "; ".join(problems)
+
+
+FAKE_PNG = {"output_type": "display_data", "metadata": {}, "data": {"image/png": "iVBORw0KGgo="}}
+
+
+def test_inv_2_corpus_total_detector_added_or_removed_raster_is_red(corpus):
+    """ENV-V1-fix детекторы точного ожидания (не `>=`): нетронутый корпус — без проблем; (+1) лишний PNG-вывод
+    в любой code-ячейке корпуса аудита — красный по корпусу; (−1) у ячейки ENV-58 на один вывод меньше и (0) ячейки
+    ENV-58 нет вовсе — красные по ячейке и по итогу; П5/П6 на ожидание не влияют."""
+    by_nb = {p.name: _rasters_by_cell_id(cells) for p, cells in corpus}
+    assert _inv2_total_problems(by_nb) == ([], AUDIT_TOTAL, sum(ENV58_RASTERS.values()))
+    # (+1): первая code-ячейка л01 без растровых выводов получает лишний PNG-вывод
+    l01 = next(cells for p, cells in corpus if p.name == "l01.ipynb")
+    i = next(k for k, c in enumerate(l01) if c.get("cell_type") == "code" and not raster_count(c))
+    added = copy.deepcopy(l01)
+    added[i]["outputs"].append(copy.deepcopy(FAKE_PNG))
+    probs, total, env58 = _inv2_total_problems({**by_nb, "l01.ipynb": _rasters_by_cell_id(added)})
+    print("(+1):", probs)
+    assert (total, env58) == (AUDIT_TOTAL + 1, sum(ENV58_RASTERS.values()))
+    assert probs == [f"корпус аудита без ENV-58: свой счёт {AUDIT_TOTAL + 1} != {AUDIT_TOTAL}",
+                     f"весь корпус без П5/П6: {EXPECTED_TOTAL + 1} != {EXPECTED_TOTAL}"], probs
+    # (−1): у l02-peeking-pvalue (2 вывода) один PNG-вывод удалён — ровно 1, итог 204
+    l02 = next(cells for p, cells in corpus if p.name == "l02.ipynb")
+    j = next(k for k, c in enumerate(l02) if c.get("metadata", {}).get("id") == "l02-peeking-pvalue")
+    minus = copy.deepcopy(l02)
+    png = next(o for o in minus[j]["outputs"] if o.get("output_type") == "display_data" and "image/png" in o.get("data", {}))
+    minus[j]["outputs"].remove(png)
+    probs, total, env58 = _inv2_total_problems({**by_nb, "l02.ipynb": _rasters_by_cell_id(minus)})
+    print("(−1):", probs)
+    assert (total, env58) == (AUDIT_TOTAL, sum(ENV58_RASTERS.values()) - 1)
+    assert probs == ["l02.ipynb/l02-peeking-pvalue: растровых выводов 1, ожидалось 2",
+                     f"весь корпус без П5/П6: {EXPECTED_TOTAL - 1} != {EXPECTED_TOTAL}"], probs
+    # (0): ячейка удалена целиком
+    gone = [c for k, c in enumerate(l02) if k != j]
+    probs, total, env58 = _inv2_total_problems({**by_nb, "l02.ipynb": _rasters_by_cell_id(gone)})
+    print("(0):", probs)
+    assert probs[0] == "l02.ipynb/l02-peeking-pvalue: ячеек с таким id и растровыми выводами 0, ожидалась одна", probs
+    assert (total, env58) == (AUDIT_TOTAL, sum(ENV58_RASTERS.values()) - 2)
+    # П5/П6: лишний вывод в П6 не меняет ожидание корпуса (у П6 свой тест — test_inv_2_post_audit_rasters_get_v1_alt)
+    p6 = next(cells for p, cells in corpus if p.name == "p6.ipynb")
+    added = copy.deepcopy(p6)
+    added[next(k for k, c in enumerate(added) if c.get("cell_type") == "code" and not raster_count(c))]["outputs"].append(
+        copy.deepcopy(FAKE_PNG))
+    assert _inv2_total_problems({**by_nb, "p6.ipynb": _rasters_by_cell_id(added)}) == _inv2_total_problems(by_nb)
 
 
 def _post_audit(corpus):
@@ -696,7 +801,9 @@ def test_inv_5_mkdocs_build_every_raster_has_figure_alt(head_mk, corpus):
     assert r.returncode == 0, r.stderr[-3000:]
     assert "PluginError" not in r.stderr
     n_img, stubs, empties = _stub_stats(head_mk.dest)
-    print(f"[info] V1 INV-5: выводов в HTML = {n_img}, alt-заглушек = {stubs}, пустых alt = {empties} (ожидание 195, 0, 0)")
+    own = sum(n for _, cells in corpus for _, n in raster_slots(cells))
+    print(f"[info] V1 INV-5: выводов в HTML = {n_img} (свой счёт по ноутбукам {own}), alt-заглушек = {stubs}, "
+          f"пустых alt = {empties} (ожидание {own}, 0, 0)")
     probs = _inv5_problems(head_mk.dest, corpus, _img().figure_alts)
     assert not probs, "\n".join(probs[:40])
     assert stubs == 0 and empties == 0
