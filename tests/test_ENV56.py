@@ -8,12 +8,13 @@
   `hours_canon.OBJEM_LINE`, следующая строка = `NORM_LINE`) → `## Пререквизиты` (ровно 3 строки) →
   `## Список материалов` (карта по Решению 3);
 - ENV-172 (исходник): README курса, корневой и README занятий не содержат ADR/спек/ревизий/задач,
-  M1…M7, «Курс I», «скаффолд» — вне строк паспорта `> **Курс:**`;
+  M1…M7, «Курс I», «скаффолд»;
 - ENV-174 (карта): 7 тем с именами по спеке, 24 строки-ссылки с именами папок, уровни по Решению 3,
   параллельность названа, рекомендуемый порядок = PLAN.md, Mermaid-узлы = 24, `click … href` = папки;
 - часы в таблицах = `hours_canon.HOURS` (Решение 3а);
 - все относительные ссылки README курса и корневого README разрешаются в файл/каталог;
-- паспорт `> **Курс:**` в README занятий остаётся (решение формана: из исходника убирает ENV-60).
+- ENV-60: паспорт `> **Курс:**` в README занятий исходника убран; канон часов/статуса/опор — PLAN.md
+  (`test_env60_passport_removed_from_source_readmes`, сверка таблиц с PLAN.md — ниже).
 """
 import re
 import sys
@@ -37,7 +38,7 @@ THEMES = [
 ]
 BASE = ["01", "02", "П1", "04", "06", "07", "П2", "05", "03", "17", "П7"]
 ADVANCED = ["08", "09", "10", "П4", "11", "12", "П3", "П5", "13", "П6", "14", "15", "16"]
-# Опоры практик — из паспортов README занятий (проверяется ниже), здесь — ожидание по PLAN.md.
+# Опоры практик — канон PLAN.md (строки «| I.ПN |»), проверяется ниже через plan_deps().
 DEPS = {
     "П1": ["01", "02"], "П2": ["02", "04", "П1"], "П3": ["02", "05"], "П4": ["04", "07", "09", "П2"],
     "П5": ["12"], "П6": ["13"], "П7": ["02", "03", "04", "05", "06", "П2"],
@@ -120,21 +121,30 @@ def plan_order():
 
 
 def strip_passports(t):
+    """До ENV-60 убирала строки паспорта; паспорт убран из исходника — функция оставлена как защитный
+    фильтр (для ревизий) и детекторов: на текущем дереве она ничего не вырезает."""
     return "\n".join(l for l in t.splitlines() if not l.startswith("> **Курс:**"))
 
 
 def passport(num):
+    """Строка паспорта README занятия или «» (ENV-60: всегда «», детектор возврата)."""
     return next((l for l in read(CORPUS[num] / "README.md").splitlines() if l.startswith("> **Курс:**")), "")
 
 
-def passport_deps(num):
-    m = re.search(r"\*\*Опирается на:\*\*\s*([^·\n]+?)\s*(?:·|$)", passport(num))
-    return [x.strip() for x in m.group(1).split(",")] if m else []
+def plan_row(num):
+    """Строка PLAN.md «| I.<num> |» -> список ячеек (теория: Время — ячейка 4; практика: Время — 3,
+    «Опирается на» — 4). С ENV-60 — единственный источник часов/статуса/опор занятия."""
+    rows = [l for l in read(PLAN).splitlines() if l.startswith(f"| I.{num} |")]
+    assert len(rows) == 1, (num, rows)
+    return [c.strip() for c in rows[0].strip().strip("|").split("|")]
 
 
-def passport_hours(num):
-    m = re.search(r"\*\*Время:\*\*\s*([\d.]+)\s*ч", passport(num))
-    return float(m.group(1)) if m else None
+def plan_deps(num):
+    return [x.strip()[2:] for x in plan_row(num)[4].split(",")] if num[0] == "П" else []
+
+
+def plan_hours(num):
+    return float(plan_row(num)[3] if num[0] == "П" else plan_row(num)[4])
 
 
 def mermaid_block():
@@ -198,10 +208,15 @@ def test_env172_no_internals_in_lesson_readme_outside_passport(num):
     assert not re.search(r"^#{2,3} M[1-7]\b|\bмодул\w* M[1-7]\b", body, re.M | re.I), f"{num}: код модуля в README занятия"
 
 
-def test_env172_passport_stays_in_source_readmes():
-    """Решение формана: паспорт `> **Курс:**` в исходнике остаётся (убирает экспорт — 56b; из исходника — ENV-60)."""
+def test_env60_passport_removed_from_source_readmes():
+    """ENV-60: паспорт `> **Курс:**` убран из README занятий исходника (решение формана по ENV-56:
+    канон часов/статуса/опор переезжает в PLAN.md; детектор возврата паспорта — красный)."""
     for num in ALL_NUMS:
-        assert passport(num).startswith("> **Курс:** Дизайн и анализ экспериментов"), f"{num}: паспорт пропал"
+        assert passport(num) == "", f"{num}: паспорт вернулся в README: {passport(num)}"
+        t = read(CORPUS[num] / "README.md")
+        for mark in ("**Курс:**", "**Время:**", "**Статус:**", "**Мини-блок:**", "**Опирается на:**"):
+            assert mark not in t, f"{num}: в README занятия остался «{mark}»"
+        assert plan_row(num)[-1] == "✅", f"{num}: статус PLAN.md {plan_row(num)[-1]!r}"
     assert "**Статус:**" not in text() and "Статусы:" not in text(), "в README курса остался статус"
 
 
@@ -252,10 +267,10 @@ def test_env174_24_rows_with_folder_links_levels_and_hours():
         expected_level = "база" if num in BASE else "продвинутый"
         assert level == expected_level, (num, level, expected_level)
         assert float(hours) == pytest.approx(hc.HOURS[num]), (num, hours)
-        assert float(hours) == pytest.approx(passport_hours(num)), (num, hours, passport_hours(num))
+        assert float(hours) == pytest.approx(plan_hours(num)), (num, hours, plan_hours(num))  # ENV-60: канон — PLAN.md
         if num[0] == "П":
             assert deps == ", ".join(DEPS[num]), (num, deps)
-            assert deps == ", ".join(passport_deps(num)), (num, deps, passport_deps(num))
+            assert deps == ", ".join(plan_deps(num)), (num, deps, plan_deps(num))
         else:
             assert deps == "", (num, deps)
     assert sorted(seen) == sorted(ALL_NUMS) and len(set(seen)) == 24, seen

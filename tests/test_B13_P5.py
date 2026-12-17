@@ -100,13 +100,23 @@ def test_inv_1_files_exist():
 
 
 def test_inv_1_h1_and_passport_line():
-    """INV-1: H1 README и cells[0] начинаются с «# П5. »; паспорт README равен строке спеки и есть в cells[0]."""
+    """INV-1: H1 README и cells[0] начинаются с «# П5. »; паспорт — строка спеки — есть в cells[0] (ноутбук
+    не меняется). ENV-60: из README паспорт убран (канон часов/опор — PLAN.md I.П5, test_inv_6_plan_row_p5);
+    строка шапки ноутбука сверяется с PLAN.md здесь. Детектор возврата паспорта в README — красный."""
     lines = README.read_text(encoding="utf-8").splitlines()
     assert lines[0] == "# П5. Кластерные AB тесты на практике", lines[0]
-    assert PASSPORT in lines, "паспорт README отличается от строки спеки"
+    assert not [l for l in lines if l.startswith("> **Курс:**")], "паспорт вернулся в README П5 (ENV-60)"
+    for mark in ("**Время:**", "**Опирается на:**", "**Статус:**"):
+        assert mark not in "\n".join(lines), f"в README П5 осталось «{mark}»"
     c0 = _src(_cells()[0])
     assert c0.startswith("# П5. "), c0[:60]
-    assert PASSPORT in c0.splitlines(), "в cells[0] нет той же строки паспорта"
+    assert PASSPORT in c0.splitlines(), "в cells[0] нет строки паспорта"
+    rows = [l for l in PLAN.read_text(encoding="utf-8").splitlines() if l.startswith("| I.П5 |")]
+    assert len(rows) == 1, rows
+    cells = [c.strip() for c in rows[0].strip().strip("|").split("|")]
+    deps = ", ".join(x.strip()[2:] for x in cells[4].split(","))
+    assert f"**Время:** {cells[3]} ч · **Опирается на:** {deps} · " in PASSPORT, (cells, PASSPORT)
+    assert cells[-1] == "✅" and "**Статус:** ✅" in PASSPORT, (cells[-1], PASSPORT)
 
 
 BLOCK_RE = re.compile(r"^## (\d)\. (.+?)\s*$", re.M)   # заголовки блоков 0–6 (без минут)

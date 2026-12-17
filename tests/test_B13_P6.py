@@ -239,17 +239,28 @@ def test_inv_1_folder_contains_exactly_expected_files():
 
 
 def test_inv_1_readme_h1_and_passport_equals_notebook_cell0():
-    """INV-1: H1 README «# П6. Байесовские AB тесты»; паспорт README — та же строка, что в cells[0] ноутбука.
-    Паспорт: «Тип: семинар», «Время: 1.5 ч», «Опирается на: 13» (решение формана 2), «Статус: ✅»."""
+    """INV-1: H1 README «# П6. Байесовские AB тесты»; паспорт — та же строка, что в cells[0] ноутбука:
+    «Тип: семинар», «Время: 1.5 ч», «Опирается на: 13» (решение формана 2), «Статус: ✅».
+    ENV-60: из README паспорт убран (канон — PLAN.md I.П6); строка шапки ноутбука сверяется с PLAN.md
+    здесь. Детектор возврата паспорта в README — красный."""
     lines = README.read_text(encoding="utf-8").splitlines()
     assert lines[0] == "# П6. Байесовские AB тесты", lines[0]
     passports = [ln for ln in lines if ln.startswith("> **Курс:**")]
-    assert len(passports) == 1, passports
-    pl = passports[0]
-    assert pl.startswith(PASSPORT_PREFIX) and pl.endswith("✅ готово"), pl
+    assert passports == [], f"паспорт вернулся в README П6 (ENV-60): {passports}"
+    for mark in ("**Курс:**", "**Время:**", "**Опирается на:**", "**Статус:**"):
+        assert mark not in "\n".join(lines), f"в README П6 осталось «{mark}»"
     c0 = _src(_cells()[0]).splitlines()
     assert c0[0] == "# П6. Байесовские AB тесты", c0[0]
-    assert pl in c0, "в cells[0] нет той же строки паспорта, что в README"
+    pl = [ln for ln in c0 if ln.startswith("> **Курс:**")]
+    assert len(pl) == 1, pl
+    pl = pl[0]
+    assert pl.startswith(PASSPORT_PREFIX) and pl.endswith("✅ готово"), pl
+    rows = [ln for ln in PLAN.read_text(encoding="utf-8").splitlines() if ln.startswith("| I.П6 |")]
+    assert len(rows) == 1, rows
+    cells = [c.strip() for c in rows[0].strip().strip("|").split("|")]
+    deps = ", ".join(x.strip()[2:] for x in cells[4].split(","))
+    assert f"**Время:** {cells[3]} ч · **Опирается на:** {deps} · " in pl, (cells, pl)
+    assert cells[-1] == "✅" and "**Статус:** ✅" in pl, (cells[-1], pl)
 
 
 def test_inv_1_readme_sections_present():
@@ -1010,6 +1021,8 @@ def test_inv_5_course_readme_row_p6_and_hours_pair():
     cells = [c.strip() for c in row.strip("|").split("|")]
     assert cells[2:] == ["продвинутый", "13", "1.5"], row
     assert not any(s in row for s in ("✅", "🛠", "🚧")), row
-    assert "✅ готово" in README.read_text(encoding="utf-8")
+    readme_text = README.read_text(encoding="utf-8")
+    assert "**Статус:**" not in readme_text and "✅" not in readme_text, "статус вернулся в README П6 (ENV-60)"
+    assert "✅ готово" in _src(_cells()[0]), "копия статуса — шапка ноутбука (сверена с PLAN.md в INV-1)"
     assert "| I.П6 |" in PLAN.read_text(encoding="utf-8") and "✅" in next(
         ln for ln in PLAN.read_text(encoding="utf-8").splitlines() if ln.startswith("| I.П6 |"))

@@ -781,8 +781,9 @@ def test_inv_7_b05_commits_touch_only_allowed_files():
 
 def _status_in_three_places():
     """(PLAN.md, README курса, README занятия). ENV-56a: в README курса колонка «Статус» убрана из
-    таблиц материалов — статус читается из строки занятия 10 и должен отсутствовать (None);
-    источники статуса — паспорт README занятия и PLAN.md."""
+    таблиц материалов — статус читается из строки занятия 10 и должен отсутствовать (None).
+    ENV-60: паспорт README занятия убран — статуса в README занятия нет (None); единственный источник
+    статуса — PLAN.md."""
     plan = _blob(None, PLAN)  # строка Курса I: «| I.10 | … | ✅ |»
     m = re.search(r"^\|\s*I\.10\s*\|[^\n]*\|\s*(✅|🛠|⏳|❌)\s*\|\s*$", plan, re.M)
     plan_status = m.group(1) if m else None
@@ -798,13 +799,13 @@ def _status_in_three_places():
 
 
 def test_inv_7_status_10_same_in_three_places_and_done():
-    """INV-7 / Р6: статус 10 одинаков в PLAN.md и README занятия и равен ✅; в README курса статуса
-    нет (ENV-56a: колонка убрана, строка занятия 10 — в таблице «Ошибки, мощность и множественные
-    проверки»)."""
+    """INV-7 / Р6: статус 10 — ✅ в PLAN.md (единственный источник); в README курса статуса нет (ENV-56a:
+    колонка убрана) и в README занятия — нет (ENV-60: паспорт убран). Детектор возврата паспорта — красный."""
     st = _status_in_three_places()
-    assert st[0] == st[2], f"PLAN/README занятия: {st}"
-    assert st[0] == "✅", f"статус 10 = {st[0]}, ожидалось ✅ (все инварианты B05 выполнены)"
+    assert st[0] == "✅", f"статус 10 в PLAN.md = {st[0]}, ожидалось ✅ (все инварианты B05 выполнены)"
     assert st[1] is None, f"в README курса у занятия 10 остался статус: {st[1]}"
+    assert st[2] is None, f"в README занятия 10 вернулся паспорт со статусом (ENV-60): {st[2]}"
+    assert "> **Курс:**" not in _blob(None, LESSON_README), "паспорт вернулся в README занятия 10 (ENV-60)"
 
 
 def test_inv_7_test_b02_target_for_10_matches_done_state():

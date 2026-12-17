@@ -353,7 +353,10 @@ def test_inv_2_readme_no_halo_passport_and_overview():
     md = _show(HEAD, README)
     assert not _stop_hits(_strip_images(md)), _stop_hits(_strip_images(md))
     assert not re.search("Haloperidol", md, re.I)
-    assert "**Время:** 1.5 ч" in md, "паспорт README 16 не содержит «**Время:** 1.5 ч»"
+    # ENV-60: паспорт README убран — часы занятия живут в PLAN.md (I.16 на HEAD = 1.5 ч); в README записей нет
+    assert "**Время:**" not in md, "паспорт вернулся в README 16 (ENV-60)"
+    row = next(ln for ln in _show(HEAD, "PLAN.md").splitlines() if ln.startswith("| I.16 |"))
+    assert row.strip().strip("|").split("|")[4].strip() == "1.5", row
     m = re.search(r"^## Обзор\s*$(.*?)(?=^## |\Z)", md, re.M | re.S)
     assert m, "нет раздела «## Обзор»"
     overview = m.group(1)

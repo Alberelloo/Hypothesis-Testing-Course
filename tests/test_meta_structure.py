@@ -81,19 +81,16 @@ def test_meta_2_files_per_lesson(lesson):
 
 @pytest.mark.parametrize("lesson", LESSONS, ids=LESSON_IDS)
 def test_meta_3_readme_header(lesson):
-    """META-3: первая строка README — `# {prefix}. <название>`; есть строка
-    `> **Курс:** Дизайн и анализ экспериментов` с **Время:** и **Статус:**."""
+    """META-3: первая строка README — `# {prefix}. <название>`; паспорта в README нет (ENV-60: строка
+    `> **Курс:** … **Время:** … **Статус:**` убрана, канон часов/статуса — PLAN.md; до ENV-60 строка была
+    обязательной). Детектор: возвращённый паспорт — красный."""
     p = _prefix(lesson)
-    lines = (lesson / "README.md").read_text(encoding="utf-8").splitlines()
+    text = (lesson / "README.md").read_text(encoding="utf-8")
+    lines = text.splitlines()
     assert re.match(rf"^# {re.escape(p)}\. \S", lines[0]), f"первая строка: {lines[0]!r}"
-    banner = [
-        l for l in lines
-        if l.startswith("> **Курс:** Дизайн и анализ экспериментов")
-    ]
-    assert banner, "нет строки '> **Курс:** Дизайн и анализ экспериментов'"
-    assert any("**Время:**" in l and "**Статус:**" in l for l in banner), (
-        f"в строке курса нет **Время:** и **Статус:**: {banner}"
-    )
+    assert not [l for l in lines if l.startswith("> **Курс:**")], "в README вернулась строка паспорта '> **Курс:**'"
+    for mark in ("**Курс:**", "**Время:**", "**Статус:**", "**Мини-блок:**"):
+        assert mark not in text, f"в README занятия остался «{mark}»"
 
 
 @pytest.mark.parametrize("lesson", LESSONS, ids=LESSON_IDS)

@@ -268,11 +268,14 @@ def test_inv_1_two_pair_set_is_exactly_criterion_a_and_b():
 
 
 @pytest.mark.parametrize("num", NUMS)
-def test_inv_1_passport_single_entry_equals_canon(num):
-    found = TIME_RE.findall(read(CORPUS[num] / "README.md"))
-    assert len(found) == 1, f"{num}: вхождений **Время:** {len(found)}: {found}"
-    assert found[0] in ("1.5", "3"), f"{num}: запись {found[0]!r}, ожидается «1.5» или «3»"
-    assert float(found[0]) == pytest.approx(hc.HOURS[num], abs=EPS), f"{num}: {found[0]} != {hc.HOURS[num]}"
+def test_inv_1_no_passport_entries_in_lesson_readme(num):
+    """ENV-60: паспорт убран из README занятия — записей **Время:** ровно 0 и нет строки `> **Курс:**`
+    (до ENV-60 здесь была ровно одна запись, равная канону). Канон часов занятия — PLAN.md
+    (test_inv_2_plan_kurs1_row_equals_canon). Детектор: возвращённый паспорт — красный."""
+    text = read(CORPUS[num] / "README.md")
+    found = TIME_RE.findall(text)
+    assert found == [], f"{num}: паспорт вернулся в README, **Время:** {found}"
+    assert "> **Курс:**" not in text, f"{num}: строка паспорта вернулась в README"
 
 
 def test_inv_1_spec_canon_table_equals_module():
@@ -343,8 +346,11 @@ def test_inv_2_notebook_first_markdown_cell_equals_canon(num):
 
 @pytest.mark.parametrize("num", NUMS)
 def test_inv_2_all_copies_same_value(num):
-    passport = float(TIME_RE.findall(read(CORPUS[num] / "README.md"))[0])
-    values = {passport, float(course_readme_hours()[num]), float(plan_kurs1_hours()["I." + num])}
+    # ENV-60: паспорт README больше не копия часов (записей **Время:** в README занятия нет); копии —
+    # README курса, PLAN.md и первая markdown-ячейка семинара.
+    readme_text = read(CORPUS[num] / "README.md")
+    assert TIME_RE.findall(readme_text) == [], f"{num}: паспорт вернулся в README занятия"
+    values = {float(course_readme_hours()[num]), float(plan_kurs1_hours()["I." + num])}
     if num in SEMINAR_NUMS:
         nb = json.loads(read(CORPUS[num] / "practice.ipynb"))
         md = next(c for c in nb["cells"] if c.get("cell_type") == "markdown")

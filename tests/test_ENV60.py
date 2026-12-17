@@ -1,0 +1,291 @@
+"""ENV-60: паспорт `> **Курс:** …` убран из README занятий исходника — один источник правды (CLAUDE.md §3.3).
+
+Было: README каждого занятия начиналось строкой-паспортом
+`> **Курс:** Дизайн и анализ экспериментов · **Мини-блок:** … · **Время:** 1.5 ч · **Статус:** ✅ готово`
+(практики: `· **Тип:** семинар · … · **Опирается на:** … ·`), т.е. часы/статус/опоры жили в четырёх местах
+(README занятия, README курса, PLAN.md, шапка ноутбука семинара). Стало (ENV-60):
+
+- в README занятий исходника паспорта нет; после H1 ровно одна пустая строка, затем раздел `## `;
+- канон часов, статуса, мини-блоков и опор практик — PLAN.md (таблицы «Теоретический блок» и
+  «Практический блок» Курса I, строки `| I.<NN|ПN> |`); `tests/hours_canon.py` — ожидания тестов,
+  сверяемые с PLAN.md (B02/B29/ENV-56 и здесь);
+- копии, остающиеся в исходнике: таблицы README курса (часы, опоры; без статуса — ENV-56a) и шапка
+  ноутбука семинара (cell 0: `**Время:**`, `**Опирается на:**`; П5–П7 — полная строка с `**Курс:**`,
+  `**Тип:**`, `**Статус:**`); ноутбуки ENV-60 не менял.
+
+Инварианты (задание формана, п. 1–4):
+
+- ENV-60-1 `test_env60_1_no_passport_in_lesson_readmes`: в 24 README нет ни строки `> **Курс:**`, ни полей
+  «Курс/Мини-блок/Время/Статус/Опирается на»; после H1 одна пустая строка, затем `## `.
+- ENV-60-2 `test_env60_2_plan_rows_are_canon`: PLAN.md, 24 строк `| I.<id> |`: часы = `hours_canon.HOURS`,
+  статус ✅, опоры практик = колонке README курса, мини-блок лекции непустой.
+- ENV-60-3 `test_env60_3_notebook_header_copy_equals_plan`: шапка ноутбука семинара (cell 0) = PLAN.md по
+  часам и опорам (П5–П7 — ещё `**Тип:** семинар`, `**Статус:** ✅ готово`).
+- ENV-60-4 `test_env60_4_site_build_ok_and_header_without_readme_passport`: сайт (source) собирается rc 0
+  (`lessons: 24`, `env: lessons 24, slides 494`); шапка страницы занятия не получает паспорт из README
+  (у лекций и П1–П4 на странице нет `**Курс:**`; у П5–П7 строка — из шапки ноутбука, не из README).
+- ENV-60-5 `test_env60_5_lectoriy_hours_equal_canon`: «Лекторий» (source): `hours` 24 занятий = канон —
+  xfail(strict): `env/build.py::_lesson_hours` читал паспорт README и без него даёт None; fallback на
+  PLAN.md — вне границ ENV-60 (`env/**`). Известный разлом, см. reports/coder-ENV-60.md.
+- ENV-60-6 `test_env60_6_export_hours_equal_canon`: repo-режим: `export.py::_passport` даёт часы = канон —
+  xfail(strict): `practice-kit/kit/export.py::_passport` бросает ExportError без паспорта README
+  (экспорт читки не собирается); переход на PLAN.md — вне границ ENV-60 (`practice-kit/**`).
+- ENV-60-7 `test_env60_7_detectors_red_when_passport_returns`: детектор на копии README с возвращённым
+  паспортом (оба вида строки) — красный; на исходнике — без замечаний.
+"""
+import importlib.util
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hours_canon as hc  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+COURSE = ROOT / "1. Дизайн и анализ экспериментов"
+# practice-kit/kit/export.py — только чтение (импорт модуля, без запуска CLI): _passport — экспорт часов/опор читки
+_EXPORT_SPEC = importlib.util.spec_from_file_location("env60_export", str(ROOT / "practice-kit" / "kit" / "export.py"))
+EXPORT = importlib.util.module_from_spec(_EXPORT_SPEC)
+_EXPORT_SPEC.loader.exec_module(EXPORT)
+COURSE_README = COURSE / "README.md"
+PLAN = ROOT / "PLAN.md"
+DIR_RE = re.compile(r"^(\d\d|П\d)\. ")
+
+PASSPORT_PREFIX = "> **Курс:**"
+PASSPORT_MARKS = ("**Курс:**", "**Мини-блок:**", "**Время:**", "**Статус:**", "**Опирается на:**", "**Тип:**")
+TIME_RX = re.compile(r"\*\*Время:\*\*\s*([\d.]+)\s*ч")
+DEPS_RX = re.compile(r"\*\*Опирается на:\*\*\s*([^·\n]+?)\s*(?:·|$)")
+
+# Опоры практик — канон PLAN.md (колонка «Опирается на»), та же запись, что в README курса.
+DEPS = {
+    "П1": ["01", "02"], "П2": ["02", "04", "П1"], "П3": ["02", "05"], "П4": ["04", "07", "09", "П2"],
+    "П5": ["12"], "П6": ["13"], "П7": ["02", "03", "04", "05", "06", "П2"],
+}
+# Обе исторические формы строки (лекция / семинар) — для детектора возврата.
+PASSPORT_LECTURE = "> **Курс:** Дизайн и анализ экспериментов · **Мини-блок:** M1 Основы вывода · **Время:** 1.5 ч · **Статус:** ✅ готово"
+PASSPORT_SEMINAR = ("> **Курс:** Дизайн и анализ экспериментов · **Тип:** семинар · **Время:** 1.5 ч · "
+                    "**Опирается на:** 01, 02 · **Статус:** ✅ готово")
+
+
+def read(path):
+    return Path(path).read_text(encoding="utf-8")
+
+
+def corpus():
+    out = {}
+    for p in sorted(COURSE.iterdir()):
+        m = DIR_RE.match(p.name)
+        if p.is_dir() and m:
+            out[m.group(1)] = p
+    return out
+
+
+CORPUS = corpus()
+ALL_NUMS = sorted(CORPUS, key=lambda n: (n[0] == "П", int(n[1:])))
+LECTURES = [n for n in ALL_NUMS if n[0].isdigit()]
+SEMINARS = [n for n in ALL_NUMS if n[0] == "П"]
+ENV_ID = {n: f"1.{n}" for n in ALL_NUMS}          # id занятия в манифесте «Лектория» и H1 страницы сайта
+PAGE = {n: (f"course-1/l{n}.ipynb" if n[0].isdigit() else f"course-1/p{n[1:]}.ipynb") for n in ALL_NUMS}
+
+
+# ---------------------------------------------------------------- детектор и читатели канона
+def passport_problems(text):
+    """Замечания ENV-60 к README занятия: строка паспорта или любое поле паспорта в тексте."""
+    out = []
+    lines = [l for l in text.splitlines() if l.startswith(PASSPORT_PREFIX)]
+    out += [f"строка паспорта: {l}" for l in lines]
+    out += [f"поле паспорта «{m}»" for m in PASSPORT_MARKS if m in text]
+    return out
+
+
+def plan_row(num):
+    """Ячейки строки PLAN.md «| I.<num> |»: теория [id, мини-блок, тема, что внутри, время, статус];
+    практика [id, тема, что внутри, время, опоры (I.xx), данные, статус]."""
+    rows = [l for l in read(PLAN).splitlines() if l.startswith(f"| I.{num} |")]
+    assert len(rows) == 1, (num, rows)
+    return [c.strip() for c in rows[0].strip().strip("|").split("|")]
+
+
+def plan_hours(num):
+    return float(plan_row(num)[3] if num[0] == "П" else plan_row(num)[4])
+
+
+def plan_deps(num):
+    return [x.strip()[2:] for x in plan_row(num)[4].split(",")] if num[0] == "П" else []
+
+
+def course_readme_rows():
+    """{num: [уровень, опоры, часы]} из таблиц README курса (строки «| NN |» / «| ПN |»)."""
+    out = {}
+    for ln in read(COURSE_README).splitlines():
+        m = re.match(r"^\|\s*(\d\d|П\d)\s*\|", ln)
+        if m:
+            cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+            out[m.group(1)] = cells
+    return out
+
+
+def notebook_header(num):
+    nb = json.loads((CORPUS[num] / "practice.ipynb").read_text(encoding="utf-8"))
+    src = "".join(nb["cells"][0]["source"])
+    return next((l for l in src.splitlines() if l.startswith("> **")), "")
+
+
+def site_page_cells(path):
+    nb = json.loads(Path(path).read_text(encoding="utf-8"))
+    return ["".join(c["source"]) for c in nb["cells"] if c.get("cell_type") == "markdown"]
+
+
+# ---------------------------------------------------------------- ENV-60-1: паспорт убран, структура цела
+@pytest.mark.parametrize("num", ALL_NUMS)
+def test_env60_1_no_passport_in_lesson_readmes(num):
+    text = read(CORPUS[num] / "README.md")
+    assert passport_problems(text) == [], f"{num}: {passport_problems(text)}"
+    lines = text.splitlines()
+    assert re.match(rf"^# {re.escape(num)}\. \S", lines[0]), f"{num}: первая строка {lines[0]!r}"
+    assert lines[1] == "", f"{num}: после H1 ожидается одна пустая строка, got {lines[1]!r}"
+    assert lines[2].startswith("## "), f"{num}: третья строка ожидается разделом «## », got {lines[2]!r}"
+    assert not (lines[0].endswith(" ") or text.startswith("\n")), f"{num}: мусор вокруг H1"
+
+
+def test_env60_1_no_passport_in_course_and_root_readme():
+    """Корневой и README курса полей паспорта не несут (часы — в таблицах, статус — только PLAN.md)."""
+    for p in (COURSE_README, ROOT / "README.md"):
+        t = read(p)
+        assert not [l for l in t.splitlines() if l.startswith(PASSPORT_PREFIX)], p
+        for mark in ("**Курс:**", "**Время:**", "**Статус:**", "**Опирается на:**", "**Тип:**"):
+            assert mark not in t, f"{p.name}: «{mark}»"
+    assert len(CORPUS) == 24 and len(ALL_NUMS) == 24
+
+
+# ---------------------------------------------------------------- ENV-60-2: PLAN.md — канон
+@pytest.mark.parametrize("num", ALL_NUMS)
+def test_env60_2_plan_rows_are_canon(num):
+    cells = plan_row(num)
+    assert float(cells[3] if num[0] == "П" else cells[4]) == pytest.approx(hc.HOURS[num]), (num, cells)
+    assert cells[-1] == "✅", (num, cells[-1])
+    course = course_readme_rows()[num]
+    if num[0] == "П":
+        assert len(cells) == 7 and cells[4].split(", ") and all(x.startswith("I.") for x in cells[4].split(", ")), cells
+        assert plan_deps(num) == DEPS[num] == [x.strip() for x in course[3].split(",")], (num, cells, course)
+        assert float(course[4]) == pytest.approx(hc.HOURS[num]), (num, course)
+    else:
+        assert len(cells) == 6 and cells[1].strip(), (num, cells)
+        assert float(course[-1]) == pytest.approx(hc.HOURS[num]), (num, course)
+        assert "Опирается на" not in " ".join(course) and len(course) == 5, (num, course)
+
+
+def test_env60_2_hours_canon_sums_match_plan():
+    """Часы PLAN.md (Курс I) = hours_canon: суммы теории/практики и строки «Итог» — из канона."""
+    rows = {n: plan_row(n) for n in ALL_NUMS}
+    assert len(rows) == 24
+    theory = sum(float(rows[n][4]) for n in LECTURES)
+    practice = sum(float(rows[n][3]) for n in SEMINARS)
+    assert theory == pytest.approx(sum(hc.HOURS[n] for n in hc.LECTURES)) == pytest.approx(31.5), theory
+    assert practice == pytest.approx(sum(hc.HOURS[n] for n in hc.SEMINARS)) == pytest.approx(15), practice
+    plan = read(PLAN)
+    assert f"| Теоретический блок | {hc.ITOG['Теоретический блок']} |" in plan
+    assert f"| Практический блок | {hc.ITOG['Практический блок']} |" in plan
+    assert f"**{hc.ITOG['Итого']}**" in plan
+    assert hc.OBJEM_LINE.startswith("**Объём:** 24 занятия · 46.5 ч (17 лекций · 31.5 ч, 7 семинаров · 15 ч)")
+    assert read(COURSE_README).count(hc.OBJEM_LINE) == 1 and read(COURSE_README).count(hc.NORM_LINE) == 1
+
+
+# ---------------------------------------------------------------- ENV-60-3: копия в шапке ноутбука
+@pytest.mark.parametrize("num", SEMINARS)
+def test_env60_3_notebook_header_copy_equals_plan(num):
+    line = notebook_header(num)
+    assert line, f"{num}: в cell 0 нет шапки `> **…**`"
+    time = TIME_RX.search(line)
+    deps = DEPS_RX.search(line)
+    assert time and float(time.group(1)) == pytest.approx(plan_hours(num)) == pytest.approx(hc.HOURS[num]), (num, line)
+    got = [x.strip() for x in deps.group(1).split(",")] if deps else []
+    assert got == plan_deps(num) == DEPS[num], (num, line)
+    if num in ("П5", "П6", "П7"):
+        assert line.startswith(PASSPORT_PREFIX) and "**Тип:** семинар" in line and line.endswith("**Статус:** ✅ готово"), line
+        assert plan_row(num)[-1] == "✅"
+    else:
+        assert not line.startswith(PASSPORT_PREFIX) and "**Курс:**" not in line, line
+
+
+@pytest.mark.parametrize("num", LECTURES)
+def test_env60_3_lecture_notebooks_have_no_passport(num):
+    nb = json.loads((CORPUS[num] / "lecture.ipynb").read_text(encoding="utf-8"))
+    head = "".join("".join(c["source"]) for c in nb["cells"][:2] if c.get("cell_type") == "markdown")
+    assert passport_problems(head) == [], f"{num}: в первых ячейках лекции {passport_problems(head)}"
+
+
+# ---------------------------------------------------------------- ENV-60-4: сайт (source)
+def test_env60_4_site_build_ok_and_header_without_readme_passport(built_site):
+    assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
+    assert "lessons: 24" in built_site.proc.stdout and "env: lessons 24, slides 494" in built_site.proc.stdout
+    docs = built_site.out / "docs"
+    for num in ALL_NUMS:
+        cells = site_page_cells(docs / PAGE[num])
+        assert cells and cells[0].startswith(f"# {ENV_ID[num]}. "), (num, cells[0][:40] if cells else None)
+        joined = "\n".join(cells)
+        assert "**Статус:**" not in joined and "**Мини-блок:**" not in joined, num
+        kurs = [l for l in joined.splitlines() if l.startswith(PASSPORT_PREFIX)]
+        if num in ("П5", "П6", "П7"):
+            # строка — копия из шапки ноутбука (cell 0), не из README: README её больше не содержит;
+            # сайт снимает «· **Статус:** …» (site/build_site.py::build_lesson) — остальное слово в слово
+            expect = re.sub(r"\s*·\s*\*\*Статус:\*\*[^\n]*", "", notebook_header(num))
+            assert expect != notebook_header(num) and len(kurs) == 1 and kurs[0] == expect, (num, kurs)
+            assert read(CORPUS[num] / "README.md").find(kurs[0]) == -1
+        else:
+            assert kurs == [] and "**Курс:**" not in joined, (num, kurs)
+            assert ("**Время:**" in joined) == (num[0] == "П"), num     # копия часов — только шапка семинара
+
+
+# ---------------------------------------------------------------- ENV-60-5: «Лекторий» (source)
+@pytest.mark.xfail(strict=True, reason=(
+    "env/build.py::_lesson_hours читал часы из паспорта README; после ENV-60 паспорт убран -> hours: None "
+    "для 24 занятий (подпись «Лекция 01 · » без часов). Нужен fallback на PLAN.md — вне границ ENV-60 (env/**). "
+    "Сними метку, когда env/build.py возьмёт часы из PLAN.md."))
+def test_env60_5_lectoriy_hours_equal_canon(built_site):
+    assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
+    lessons = json.loads((built_site.out / "env" / "manifest.json").read_text(encoding="utf-8"))["lessons"]
+    hours = {l["id"]: l["hours"] for l in lessons}
+    assert len(hours) == 24, len(hours)
+    for num in ALL_NUMS:
+        assert hours[ENV_ID[num]] is not None, f"{num}: «Лекторий» без часов"
+        assert float(hours[ENV_ID[num]]) == pytest.approx(hc.HOURS[num]) == pytest.approx(plan_hours(num)), num
+
+
+# ---------------------------------------------------------------- ENV-60-6: repo-режим (экспорт)
+@pytest.mark.xfail(strict=True, raises=EXPORT.ExportError, reason=(
+    "practice-kit/kit/export.py::_passport читает часы и опоры из паспорта README и без него бросает "
+    "ExportError «в паспорте README нет «**Время:** <число> ч»» — экспорт читки (режим repo, items[].hours) "
+    "не собирается. Нужен переход на PLAN.md — вне границ ENV-60 (practice-kit/**). "
+    "Сними метку, когда экспорт возьмёт часы и опоры из PLAN.md."))
+def test_env60_6_export_hours_equal_canon():
+    for num in ALL_NUMS:
+        try:
+            hours, deps = EXPORT._passport((CORPUS[num] / "README.md").read_bytes(), num)
+        except EXPORT.ExportError as e:
+            assert "в паспорте README нет" in str(e), f"{num}: иная причина отказа: {e}"   # иная причина — не xfail, а FAIL
+            raise
+        assert float(hours) == pytest.approx(hc.HOURS[num]) == pytest.approx(plan_hours(num)), num
+        assert deps == plan_deps(num), (num, deps)
+
+
+# ---------------------------------------------------------------- ENV-60-7: детекторы
+@pytest.mark.parametrize("num", ["01", "10", "П1", "П7"])
+@pytest.mark.parametrize("passport", [PASSPORT_LECTURE, PASSPORT_SEMINAR])
+def test_env60_7_detectors_red_when_passport_returns(num, passport):
+    """Детектор ENV-60: паспорт, возвращённый в README (любая из двух исторических форм, на любой позиции),
+    даёт замечание; исходник замечаний не имеет."""
+    text = read(CORPUS[num] / "README.md")
+    assert passport_problems(text) == []
+    for lines in ([text.splitlines()[0], "", passport, *text.splitlines()[1:]],   # как было: H1, пусто, паспорт
+                  [*text.splitlines(), "", passport],                               # в конец
+                  [passport, *text.splitlines()]):                                  # первой строкой
+        problems = passport_problems("\n".join(lines))
+        assert any("строка паспорта" in p for p in problems), (num, problems)
+        assert {"поле паспорта «**Время:**»", "поле паспорта «**Статус:**»"} <= set(problems), (num, problems)
+    # сам детектор стреляет и на одно поле без строки паспорта
+    assert passport_problems(text + "\n**Время:** 1.5 ч\n") == ["поле паспорта «**Время:**»"]
+    assert passport_problems(text.replace("## ", "## **Мини-блок:** ", 1)) == ["поле паспорта «**Мини-блок:**»"]

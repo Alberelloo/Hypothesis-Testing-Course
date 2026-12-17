@@ -560,7 +560,10 @@ def test_inv_6_readme_overview_and_goals():
     bullets = [ln for ln in goals_txt.splitlines() if ln.startswith("- ")]
     assert len(bullets) == 3, f"целей: {len(bullets)}"
     assert "Beta-Binomial" in bullets[2], f"цель 3: {bullets[2]}"
-    assert "**Время:** 1.5 ч" in md, "паспорт: нет «**Время:** 1.5 ч»"
+    # ENV-60: паспорт README убран — часы занятия живут в PLAN.md (I.13 на HEAD = 1.5 ч); в README записей нет
+    assert "**Время:**" not in md, "паспорт вернулся в README 13 (ENV-60)"
+    row = next(ln for ln in _show("HEAD", "PLAN.md").splitlines() if ln.startswith("| I.13 |"))
+    assert row.strip().strip("|").split("|")[4].strip() == "1.5", row
 
 
 def test_inv_6_adr_0010_exists_and_mentions_covid_fast_pymc():

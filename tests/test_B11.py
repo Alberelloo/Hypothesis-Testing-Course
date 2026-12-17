@@ -581,11 +581,18 @@ def _passport(text):
 
 
 def test_inv_6_passport_head_equals_base():
-    """INV-6: строка паспорта README 06 на HEAD == BASE (часы и статус не изменены)."""
+    """INV-6 (исторически): строка паспорта README 06 на HEAD == BASE (часы и статус не изменены).
+    ENV-60: на HEAD паспорта в README 06 нет (детектор возврата); часы и статус паспорта BASE сверены
+    с PLAN.md на HEAD (I.06: 1.5 ч, ✅) — не изменены."""
     head = _passport(_git("show", f"{HEAD}:{README06}"))
     base = _passport(_git("show", f"{BASE}:{README06}"))
     assert len(base) == 1, f"в BASE строк паспорта: {len(base)}"
-    assert head == base, f"HEAD {head} != BASE {base}"
+    assert head == [], f"HEAD: паспорт вернулся в README 06 (ENV-60): {head}"
+    plan_row = next(ln for ln in _git("show", f"{HEAD}:PLAN.md").splitlines() if ln.startswith("| I.06 |"))
+    cells = [c.strip() for c in plan_row.strip().strip("|").split("|")]
+    base_time = re.search(r"\*\*Время:\*\*\s*([\d.]+)\s*ч", base[0]).group(1)
+    base_status = re.search(r"\*\*Статус:\*\*\s*(\S+)", base[0]).group(1)
+    assert cells[4] == base_time and cells[5] == base_status, (cells, base[0])
 
 
 def test_inv_6_diff_only_allowed_files():

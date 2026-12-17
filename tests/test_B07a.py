@@ -486,11 +486,21 @@ def test_inv_5_checking_cells_have_outputs():
 # ---------- INV-6 (структурный): паспорт и синхронизация ----------
 
 def test_inv_6_readme_p7_passport_exact_and_h1():
-    """INV-6: паспорт README П7 равен ожидаемой строке; H1 «# П7. Финальный кейс»."""
+    """INV-6: H1 README П7 «# П7. Финальный кейс». ENV-60: паспорт README убран (канон — PLAN.md I.П7:
+    test_inv_6_plan_row_m7_and_itog); строка PASSPORT осталась копией в шапке ноутбука и сверяется с PLAN.md
+    здесь. Детектор: возвращённый в README паспорт — красный."""
     lines = README_P7.read_text(encoding="utf-8").splitlines()
     assert lines[0] == "# П7. Финальный кейс", lines[0]
     passports = [l for l in lines if l.startswith("> **Курс:**")]
-    assert passports == [PASSPORT], passports
+    assert passports == [], f"паспорт вернулся в README П7 (ENV-60): {passports}"
+    for mark in ("**Курс:**", "**Время:**", "**Статус:**", "**Опирается на:**"):
+        assert mark not in "\n".join(lines), f"в README П7 осталось «{mark}»"
+    rows = [l for l in PLAN.read_text(encoding="utf-8").splitlines() if l.startswith("| I.П7 |")]
+    assert len(rows) == 1, rows
+    cells = [c.strip() for c in rows[0].strip().strip("|").split("|")]
+    deps = ", ".join(x.strip()[2:] for x in cells[4].split(","))
+    assert f"**Время:** {cells[3]} ч · **Опирается на:** {deps} · " in PASSPORT, (cells, PASSPORT)
+    assert cells[-1] == "✅" and "**Статус:** ✅" in PASSPORT, (cells[-1], PASSPORT)
 
 
 def test_inv_6_course_readme_row_and_m7_order():

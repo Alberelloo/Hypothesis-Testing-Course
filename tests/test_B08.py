@@ -315,8 +315,11 @@ def test_inv_2_plan_p5_p6_stay_1_5_and_p7_three():
 def test_inv_2_hours_same_in_all_places(num):
     # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
     canonical = hours_canon.HOURS[num]
-    passport = passport_time(read(CORPUS[num] / "README.md"))
-    assert passport == pytest.approx(canonical, abs=EPS), f"паспорт README: {passport}"
+    # ENV-60: паспорт убран из README занятия — часов в нём нет (детектор возврата паспорта); копии часов —
+    # README курса и PLAN.md (канон) + hours_canon.
+    readme_text = read(CORPUS[num] / "README.md")
+    assert passport_time(readme_text) is None, f"{num}: паспорт вернулся в README: {passport_line(readme_text)}"
+    assert TIME_RE.search(readme_text) is None, f"{num}: в README занятия осталась запись **Время:**"
 
     course_rows = dict(course_readme_rows())
     assert num in course_rows, f"{num}: нет строки в README курса"
@@ -496,13 +499,16 @@ def test_inv_6a_b08_commits_touch_only_allowed_files():
 
 @pytest.mark.parametrize("num", B08_NUMS)
 def test_inv_6b_passport_unchanged_except_time(num):
-    """Паспорт сравнивается с BASE (14de535), где П7 ещё не существовало, — поэтому только B08_NUMS."""
+    """Паспорт сравнивается с BASE (14de535), где П7 ещё не существовал, — поэтому только B08_NUMS.
+    ENV-60: на HEAD паспорта в README нет — историческая проверка «B08 меняла в паспорте только время»
+    идёт по ревизии B08_REV; на дереве — детектор возврата паспорта."""
     rel = course_readme_rel(num)
     old_line = passport_line(git_show(BASE, rel))
-    new_line = passport_line(read(ROOT / rel))
-    assert old_line and new_line, f"{num}: нет строки паспорта"
+    rev_line = passport_line(git_show(B08_REV, rel))
+    assert passport_line(read(ROOT / rel)) is None, f"{num}: паспорт вернулся в README занятия (ENV-60)"
+    assert old_line and rev_line, f"{num}: нет строки паспорта в BASE/B08_REV"
     norm = lambda s: TIME_RE.sub("**Время:** X ч", s)
-    assert norm(new_line) == norm(old_line), f"{num}:\n  было:  {old_line}\n  стало: {new_line}"
+    assert norm(rev_line) == norm(old_line), f"{num}:\n  было:  {old_line}\n  стало: {new_line}"
 
 
 @pytest.mark.parametrize("num", ["П3", "П4"])

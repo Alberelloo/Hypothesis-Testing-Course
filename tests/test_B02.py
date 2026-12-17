@@ -175,9 +175,11 @@ def strip_i_prefix(items):
 def sources_for(num):
     """Значения полей по всем источникам, где поле есть. Возвращает dict источник -> fields-словарь.
 
-    ENV-56a: README курса больше не несёт статуса (колонка «Статус» убрана из таблиц материалов);
-    статус сверяется паспорт README занятия ↔ PLAN.md. «Опирается на» практик в README курса —
-    колонка таблицы (у лекций пустая ячейка = поля нет)."""
+    ENV-56a: README курса больше не несёт статуса (колонка «Статус» убрана из таблиц материалов).
+    ENV-60: паспорт `> **Курс:**` убран из README занятий — строка «README занятия» всегда без полей
+    (детектор возврата паспорта — `test_inv_2_no_passport_in_lesson_readme`); канон часов, статуса и опор —
+    PLAN.md, «Опирается на» практик в README курса — колонка таблицы (у лекций пустая ячейка = поля нет);
+    шапка ноутбука семинара — вторая копия, сверяется с PLAN.md."""
     folder = CORPUS[num]
     out = {}
     out["README занятия"] = fields(passport_line(read(folder / "README.md")))
@@ -255,11 +257,23 @@ def test_inv_1_course_readme_tables_have_no_status_column():
 # INV-2 (структурный): часы и статус совпадают во всех источниках и равны целевой таблице.
 
 @pytest.mark.parametrize("num", ALL_NUMS)
+def test_inv_2_no_passport_in_lesson_readme(num):
+    """ENV-60: в README занятия нет паспорта — ни строки `> **Курс:**`, ни полей «Время»/«Статус»/
+    «Мини-блок»/«Опирается на» (канон — PLAN.md). Детектор: возвращённый паспорт — красный."""
+    text = read(CORPUS[num] / "README.md")
+    assert passport_line(text) is None, f"{num}: паспорт вернулся в README: {passport_line(text)}"
+    for mark in ("**Курс:**", "**Время:**", "**Статус:**", "**Мини-блок:**", "**Опирается на:**"):
+        assert mark not in text, f"{num}: в README занятия осталось «{mark}»"
+
+
+@pytest.mark.parametrize("num", ALL_NUMS)
 def test_inv_2_hours_and_status_match_target(num):
     _, status, hours, _ = TARGET[num]
     srcs = sources_for(num)
     readme = srcs["README занятия"]
-    assert readme["time"] is not None and readme["status"] is not None, "в README занятия нет Время/Статус"
+    # ENV-60: паспорт убран из README занятия; статус обязан жить в PLAN.md (единственный источник).
+    assert readme == {"time": None, "status": None, "deps": None}, f"{num}: README занятия: {readme}"
+    assert srcs["PLAN.md"]["status"] is not None, f"{num}: в PLAN.md нет статуса"
     for name, f in srcs.items():
         if f.get("time") is not None:
             assert f["time"] == hours, f"{num}: часы в «{name}» = {f['time']}, ожидалось {hours}"
@@ -267,7 +281,8 @@ def test_inv_2_hours_and_status_match_target(num):
             assert f["status"] == status, f"{num}: статус в «{name}» = {f['status']}, ожидалось {status}"
 
 
-# INV-3 (контентный): «опирается на» у П1–П4 одинаково в четырёх источниках, равно целевой таблице, в каноническом порядке.
+# INV-3 (контентный): «опирается на» у П1–П4 одинаково во всех источниках, где поле есть, равно целевой таблице,
+# в каноническом порядке; README занятия поля не несёт (ENV-60).
 
 @pytest.mark.parametrize("num", SEMINARS)
 def test_inv_3_deps_agree_and_canonical(num):
@@ -275,7 +290,10 @@ def test_inv_3_deps_agree_and_canonical(num):
     srcs = sources_for(num)
     assert canonical(target) == target, "эталон не в каноническом порядке"
     assert set(srcs) == {"README занятия", "README курса", "PLAN.md", "шапка ноутбука"}, sorted(srcs)
+    assert srcs["README занятия"]["deps"] is None, f"{num}: паспорт с опорами вернулся в README занятия"
     for name, f in srcs.items():
+        if name == "README занятия":
+            continue
         deps = f.get("deps")
         assert deps is not None, f"{num}: в «{name}» нет поля «Опирается на»"
         assert deps == target, f"{num}: в «{name}» {deps}, ожидалось {target}"
