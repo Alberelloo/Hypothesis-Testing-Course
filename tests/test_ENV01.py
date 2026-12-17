@@ -548,6 +548,9 @@ ALLOWED_RX = [
     r"^1\. Дизайн и анализ экспериментов/10[^/]*/assets/make_figures\.py$",
     r"^1\. Дизайн и анализ экспериментов/10[^/]*/assets/[^/]*\.gif$",
     r"^tests/test_V13\.py$",   # ENV-13: белый список V13 пополнен парой тем того же GIF
+    # ENV-V1-fix: подсчёт растровых выводов корпуса после SVG-фигур ENV-58.
+    r"^tests/test_V1\.py$",
+    r"^reports/coder-ENV-V1-fix\.md$",
     # ENV-14 (живой интерактив в «Лектории»): тест и отчёт кода.
     r"^tests/test_ENV14\.py$",
     r"^reports/.*ENV-14.*\.md$",
