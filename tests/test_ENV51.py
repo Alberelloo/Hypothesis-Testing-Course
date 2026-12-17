@@ -456,7 +456,10 @@ MEASURE = r"""(() => {
     cellMargin: firstCell ? cs(firstCell).margin : null,
     scrollMarginCell: firstCell ? cs(firstCell).scrollMarginTop : null,
     scrollMarginHead: firstHead ? cs(firstHead).scrollMarginTop : null,
-    details: app.querySelectorAll('details').length,
+    // ENV-57b: кодовые <details class="code-block"> считаются отдельно; details — решения и явные details
+    // из markdown (то, что было до свёртки кода).
+    details: app.querySelectorAll('details:not(.code-block)').length,
+    codeDetails: app.querySelectorAll('details.code-block').length,
     codeGroups: app.querySelectorAll('.code-group').length,
     selfBlocks: app.querySelectorAll('.self-block').length,
     practiceSolutions: app.querySelectorAll('.practice-solution').length,
@@ -667,7 +670,8 @@ def test_env51_headless_gaps_sizes_bar_and_progress(browser, built_site, theme, 
 
 def test_env51_headless_h5_h6_scale_and_l10_groups_p5_practice(browser, built_site):
     """ENV-160 на реальных h5/h6 (l16): кегли не мельче текста; l10: .code-group на месте (в l08 в бандле
-    нет ни details, ни group — проверка на нём пустая); l06 (details/.code-group) проверен в тесте выше;
+    нет ни details решений, ни group — на нём проверяются кодовые details ENV-57b); l06 (details/.code-group)
+    проверен в тесте выше;
     p5: практика не «разулась» — .self-block и скрытые решения на месте, воздух заголовков внутри 0.8em."""
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
     t26 = pytest.importorskip("test_ENV26")
@@ -688,9 +692,11 @@ def test_env51_headless_h5_h6_scale_and_l10_groups_p5_practice(browser, built_si
 
         m08 = _open(browser, origin, "l08", "light", 1400, 900, "l08")
         top08 = t26._evaluate(browser, MEASURE)
-        # в l08 в данных бандла нет ни solution-, ни group-ячеек: details/.code-group здесь не проверить,
-        # но порядок ячеек и отсутствие горизонтального скролла — регрессия ENV-51.
+        # в l08 в данных бандла нет ни solution-, ни group-ячеек: details решений/.code-group здесь не проверить,
+        # но код л08 свёрнут в details.code-block (ENV-57b; в чтении — все), а порядок ячеек и отсутствие
+        # горизонтального скролла — регрессия ENV-51.
         assert top08["details"] == 0 and top08["codeGroups"] == 0, (top08["details"], top08["codeGroups"])
+        assert top08["codeDetails"] >= 10, top08["codeDetails"]
         assert [int(x) for x in top08["dataCells"]] == sorted(set(int(x) for x in top08["dataCells"]))
         assert not top08["hScroll"]
 

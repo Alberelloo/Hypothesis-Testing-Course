@@ -311,38 +311,23 @@ details[open] summary { margin-bottom: 0.5em; }
 .practice-solution .solution-body > .code,
 .practice-solution .solution-body > .outputs { margin: 0.4em 0; }
 
-/* ---- сворачиваемый блок кода (ENV-05 п.1) ---- */
-.code-block { position: relative; }
-.code-block .code-toggle {
-  font-family: var(--font);
-  font-size: 0.8em;
-  padding: 0.25em 0.7em;
-  margin: 0 0 0.35em;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-soft);
-  color: var(--muted);
-  cursor: pointer;
-}
-.code-block .code-toggle:hover { color: var(--accent); background: var(--accent-soft); }
-.code-block.code-collapsed .code { display: none; }
-
-/* ENV-06 A.6: группа кода — одна кнопка, прячется только код, вывод виден. */
-.code-group { position: relative; margin: 0.6em 0; }
-.code-group .code-toggle {
-  font-family: var(--font);
+/* ---- сворачиваемый блок кода (ENV-05 п.1; ENV-57b — нативный <details>, ENV-176/176.1) ----
+   Код стоит в DOM внутри закрытого details (Ctrl+F находит и раскрывает его), а не в display: none;
+   кнопки и класс code-collapsed удалены, прежний шрифт/кегль кнопки — у сводки. Рамку, фон и отступы
+   блоку даёт общее правило details; фокус сводки виден (keyboard: Tab → summary, Enter/Space). */
+summary.code-toggle {
   font-size: 0.82em;
-  padding: 0.3em 0.7em;
-  margin: 0 0 0.35em;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg-soft);
   color: var(--muted);
   cursor: pointer;
 }
-.code-group .code-toggle:hover { color: var(--accent); background: var(--accent-soft); }
-.code-group.code-collapsed .code { display: none; }
-.code-group .code, .code-group .outputs { margin: 0.4em 0; }
+summary.code-toggle:hover { color: var(--text); }
+summary.code-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+details.code-block > .code { margin: 0.4em 0 0; }
+details.code-block > summary + .code { margin-top: 0; }
+
+/* ENV-06 A.6: группа кода — одна сводка, прячется только код; выводы ячеек стоят за <details> (ENV-57b). */
+.code-group { position: relative; margin: 0.6em 0; }
+.code-group .outputs { margin: 0.4em 0; }
 
 /* ---- iframe вывода text/html: sandbox, без скриптов ---- */
 iframe.html-output {

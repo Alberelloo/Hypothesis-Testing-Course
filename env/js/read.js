@@ -309,6 +309,9 @@ function practiceOpt(item) {
 
 // Опции рендера чтения. ENV-26: панель запуска не передаётся — рендер не ставит кнопок запуска, а пометки
 // интерактива лишь говорят, что живой виджет доступен в ноутбуке (readStatic); слайдер кадров остаётся.
+// ENV-57b: код в чтении свёрнут по умолчанию целиком (foldCode; ENV-176) — нативный <details>, код остаётся
+// в DOM для Ctrl+F, вывод всегда виден; заготовки практик не сворачиваются (render.js), состояние раскрытий —
+// reveal (ENV-06 H).
 function renderOpts() {
   return {
     reveal: revealMap(),
@@ -316,6 +319,7 @@ function renderOpts() {
     idFor: (i) => 'cell-' + i,
     titleCell: titleCellIndex(data, h1Title),
     readStatic: true,
+    foldCode: true,
     practice, // ENV-08b: null у лекции
   };
 }

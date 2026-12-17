@@ -7,8 +7,11 @@ import { resolvedTheme } from './theme.js';
 
 const WIDGET_VIEW = 'application/vnd.jupyter.widget-view+json';
 const PLOTLY = 'application/vnd.plotly.v1+json';
-// ENV-05 п.1 / ENV-06 A.5: код длиннее этого числа строк свёрнут по умолчанию.
+// ENV-05 п.1 / ENV-06 A.5: код длиннее этого числа строк свёрнут по умолчанию (вне чтения — ENV-57b).
 const LONG_CODE_LINES = 15;
+// ENV-57b: заготовка самостоятельной работы в практиках — код с такой пометкой виден, как заготовки
+// .self-block (спека ENV-57 §2.3, вопрос 6): в чтении свёрнут весь код, кроме заготовок.
+const TEMPLATE_MARK = 'ВАШ КОД';
 
 // ENV-06 E.2: переменные палитры, вычисляемые в родителе и внедряемые в srcdoc.
 const HTML_OUT_VARS = ['--bg', '--bg-soft', '--panel', '--text', '--muted', '--border',
@@ -784,41 +787,87 @@ function groupKind(data, groupId) {
 
 function groupTitle(kind, n, m) {
   const names = { imports: 'Библиотеки', functions: 'Функции', plotting: 'Функции визуализации', code: 'Код' };
-  return (names[kind] || 'Код') + ' · ' + n + ' ячеек · ' + m + ' строк';
+  // ENV-57b: сводка — единственная видимая подпись группы, числа согласуются («3 ячейки · 48 строк»).
+  return (names[kind] || 'Код') + ' · ' + n + ' ' + pluralRu(n, ['ячейка', 'ячейки', 'ячеек'])
+    + ' · ' + m + ' ' + pluralRu(m, ['строка', 'строки', 'строк']);
+}
+
+// ENV-57b: подпись сводки одиночной ячейки — «Код · N строк(и/а)» (для ≤ 3 строк без вывода — та же сводка).
+function codeTitle(lines) {
+  return 'Код · ' + lines + ' ' + pluralRu(lines, ['строка', 'строки', 'строк']);
+}
+
+// Число строк показанного исходника (правка ведущего — state.edits — или сохранённый source).
+function codeLines(cell, opts) {
+  return currentSource(cell, (opts || {}).edits).split('\n').length;
+}
+
+function isTemplate(cell) {
+  return String((cell && cell.source) || '').indexOf(TEMPLATE_MARK) >= 0;
+}
+
+// ENV-57b: свёрнут ли код по умолчанию. В чтении (opts.foldCode — передаёт read.js) закрыт весь код, кроме
+// заготовок самостоятельной работы: явное `template` («ВАШ КОД» в практике без разметки ENV-08b — хотя бы в одной
+// ячейке группы) видно всегда; .self-block (renderPracticeList передаёт foldCode: false) и код ведущего/аудитории —
+// по прежнему правилу: длинный (> LONG_CODE_LINES) и явный `collapse`.
+function codeFoldedDefault(cell, lines, opts, template) {
+  if (template) return false;
+  if (cell.code === 'collapse') return true;
+  if (opts.foldCode) return true;
+  return lines > LONG_CODE_LINES;
+}
+
+// ENV-57b: нативный <details> свёрнутого кода (ENV-176): код остаётся в DOM (Ctrl+F находит и раскрывает
+// его — Chromium ≥ 97, Firefox ≥ 139), скрыт закрытым details, а не display: none. Раскрытие — клик по
+// сводке; клавиатура нативная: Tab до summary, Enter/Space. Состояние — как раньше (ENV-06 H, reveal[key]):
+// `open = reveal[key] ?? !folded`, событие toggle после клика/клавиши по сводке → onToggle.
+function codeDetails(title, key, folded, opts) {
+  const det = document.createElement('details');
+  det.className = 'code-block';
+  const sum = document.createElement('summary');
+  sum.className = 'code-toggle';
+  sum.textContent = title;
+  det.appendChild(sum);
+  const reveal = opts.reveal || {};
+  det.open = reveal[key] !== undefined ? !!reveal[key] : !folded;
+  if (opts.onToggle) {
+    // Первичная установка open (блок раскрыт по умолчанию) приходит тем же событием toggle — дефолт в reveal
+    // не пишем. Маркер пользователя — click по сводке (клавиатурные Enter/Space дают тот же синтетический click):
+    // Chrome сливает быстрые повторные toggle в одно событие с конечным состоянием, поэтому различать
+    // «первичное» и «пользовательское» по значению open нельзя — потерялось бы, например, Enter+Space подряд.
+    let userToggle = false;
+    det.addEventListener('click', (ev) => {
+      const t = ev.target;
+      if (t && t.closest && t.closest('summary')) userToggle = true;
+    });
+    det.addEventListener('toggle', () => {
+      if (!userToggle) return;
+      userToggle = false;
+      opts.onToggle(key, det.open);
+    });
+  }
+  return det;
 }
 
 function renderGroupBlock(el, data, cells, opts) {
   const first = cells[0];
   const groupId = data.cells[first].group;
   const kind = groupKind(data, groupId);
-  const m = cells.reduce((s, idx) => s + (data.cells[idx].source || '').split('\n').length, 0);
+  const m = cells.reduce((s, idx) => s + codeLines(data.cells[idx], opts), 0);
   const groupDiv = document.createElement('div');
   groupDiv.className = 'code-group';
   groupDiv.setAttribute('data-group', groupId);
   if (opts.id) groupDiv.id = opts.id;
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'code-toggle';
-  btn.textContent = groupTitle(kind, cells.length, m);
-  const key = String(first);
-  const reveal = opts.reveal || {};
-  const onToggle = opts.onToggle || null;
-  const defaultCollapsed = m > LONG_CODE_LINES;
-  let collapsed = reveal[key] !== undefined ? !reveal[key] : defaultCollapsed;
-  function refresh() {
-    groupDiv.classList.toggle('code-collapsed', collapsed);
-    btn.setAttribute('aria-expanded', String(!collapsed));
-  }
-  btn.addEventListener('click', () => {
-    collapsed = !collapsed;
-    refresh();
-    if (onToggle) onToggle(key, !collapsed);
-  });
-  refresh();
-  groupDiv.appendChild(btn);
+  // ENV-57b: группа — один <details> на все ячейки (ENV-176), состояние — reveal по первой ячейке;
+  // заготовка в группе («ВАШ КОД» хотя бы в одной ячейке) не сворачивается.
+  const template = cells.some((idx) => isTemplate(data.cells[idx]));
+  const det = codeDetails(groupTitle(kind, cells.length, m), String(first),
+    codeFoldedDefault(data.cells[first], m, opts, template), opts);
+  for (const idx of cells) det.appendChild(codePre(data.cells[idx], opts));
+  groupDiv.appendChild(det);
+  // Вывод всегда виден: пометки интерактива (ENV-13) и выводы ячеек — за <details>, вне его, по порядку.
   for (const idx of cells) {
     const c = data.cells[idx];
-    groupDiv.appendChild(codePre(c, opts));
     const mark = interactiveMark(c, opts);  // ENV-13: виджет внутри группы помечаем так же.
     if (mark) groupDiv.appendChild(mark);
     groupDiv.appendChild(outputsFor(c, opts));
@@ -1358,7 +1407,8 @@ function renderPracticeList(container, data, indices, opts) {
       label.className = 'self-label';
       label.textContent = 'Решите сами';
       box.appendChild(label);
-      renderPlainRun(box, data, block, opts);
+      // ENV-57b: заготовки «Решите сами» — код виден (foldCode: false; длинные — по прежнему правилу).
+      renderPlainRun(box, data, block, Object.assign({}, opts, { foldCode: false }));
       container.appendChild(box);
     } else {
       renderPlainRun(container, data, block, opts);
@@ -1512,43 +1562,12 @@ function renderCode(el, cell, opts) {
     el.appendChild(outputs);
     return;
   }
-  const key = String(cell.i);
-  const reveal = opts.reveal || {};
-  const onToggle = opts.onToggle || null;
-  if (cell.code === 'collapse') {
-    const det = document.createElement('details');
-    const sum = document.createElement('summary');
-    sum.textContent = 'Код';
-    if (reveal[key] !== undefined) det.open = !!reveal[key];
-    if (onToggle) det.addEventListener('toggle', () => onToggle(key, det.open));
-    det.appendChild(sum);
-    det.appendChild(code);
-    el.appendChild(det);
-    el.appendChild(outputs);
-    return;
-  }
-  // code === 'show': сворачиваемый блок кода (ENV-05 п.1), состояние — reveal.
-  const long = currentSource(cell, opts.edits).split('\n').length > LONG_CODE_LINES;
-  let collapsed = reveal[key] !== undefined ? !reveal[key] : long;
-  const wrap = document.createElement('div');
-  wrap.className = 'code-block';
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'code-toggle';
-  function refresh() {
-    wrap.classList.toggle('code-collapsed', collapsed);
-    btn.textContent = collapsed ? 'Показать код' : 'Скрыть код';
-    btn.setAttribute('aria-expanded', String(!collapsed));
-  }
-  btn.addEventListener('click', () => {
-    collapsed = !collapsed;
-    refresh();
-    if (onToggle) onToggle(key, !collapsed);
-  });
-  refresh();
-  wrap.appendChild(btn);
-  wrap.appendChild(code);
-  el.appendChild(wrap);
+  // ENV-57b: show/collapse — один нативный <details class="code-block"> со сводкой «Код · N строк» (ENV-176);
+  // код в DOM, в чтении закрыт по умолчанию (foldCode), вывод всегда виден — стоит за <details>.
+  const lines = codeLines(cell, opts);
+  const det = codeDetails(codeTitle(lines), String(cell.i), codeFoldedDefault(cell, lines, opts, isTemplate(cell)), opts);
+  det.appendChild(code);
+  el.appendChild(det);
   el.appendChild(outputs);
 }
 
@@ -1607,6 +1626,7 @@ export function renderCellList(container, data, indices, opts) {
     onRun: opts.onRun, onRestart: opts.onRestart,
     runControls: opts.runControls, editable: opts.editable,
     readStatic: opts.readStatic,
+    foldCode: opts.foldCode, // ENV-57b: чтение сворачивает весь код; у ведущего/аудитории не задано
     edits: opts.edits, onEdit: opts.onEdit,
     displayWidget: opts.displayWidget, hasWidgetModel: opts.hasWidgetModel, live: opts.live,
     mediaBase: data.asset_base,
