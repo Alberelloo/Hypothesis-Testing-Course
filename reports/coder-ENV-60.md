@@ -98,7 +98,7 @@ ENV-60]`, остальные записанные README.md `[база, ENV-60]`
 | `python site/build_site.py` (source), дерево `8c90b48` | хост | **rc 0**: `lessons: 24`, `playbook pages: 5`, `bank pages: 9`, `env: lessons 24, slides 494` |
 | `python -m practice_kit export` (с чего начинается repo-режим `--source repo`), дерево `8c90b48` | хост, `.venv-tests` | **rc 1**: `ОШИБКА ЭКСПОРТА 01: в паспорте README нет «**Время:** <число> ч»` → repo-режим сборки сайта недоступен (п. 6.2, вне зоны) |
 | Сторож, подмножество слоёв `-k "env37b or env37d or env60 or env56a"` (содержимое = `8c90b48`) | Docker `course-tests:latest`, `--network none` | **10 passed, 60 deselected** (1658 с) —ENV-37b/37d/56a/60 слои и отрицательные детекторы зелёные |
-| Набор ведущего: `tests/test_ENV60.py tests/test_B02.py tests/test_B08.py tests/test_AI_core_untouched.py tests/test_ENV56.py tests/test_ENV01.py -q -m "not slow" -rfE`, дерево `8c90b48` | Docker | {{LEAD}} |
+| Набор ведущего: `tests/test_ENV60.py tests/test_B02.py tests/test_B08.py tests/test_AI_core_untouched.py tests/test_ENV56.py tests/test_ENV01.py -q -m "not slow" -rfE`, дерево `8c90b48` | Docker | **1 failed, 447 passed, 2 xfailed in 2973.18s**; сторож целиком (70 тестов) — зелёный; 2 xfailed — строгие `xfail(strict=True)` п. 6.1–6.2; единственный красный — `test_ENV01.py::test_ENV01E_diff_within_whitelist`: «файл вне белого списка: 1. Дизайн и анализ экспериментов/01. …/README.md» (строки — п. 6.5) |
 | Полный набор `tests/` (190 модулей + `test_ENV60.py`, 6 шардов, `-m "not slow" -rfE`), дерево `8c90b48` ↔ база `1b527c8` (клон без ENV-60) | Docker, те же шарды | {{SHARDS}} |
 
 ## 6. Вне зоны кодера — сломано ENV-60, требует правок (не делал)

@@ -799,6 +799,7 @@ ALLOWED_RX = [
     r"^tests/test_B29\.py$",
     r"^tests/test_meta_structure\.py$",
     r"^reports/coder-ENV-60\.md$",
+    r"^reports/coder-ENV-60-fix\.md$",
     r"^reports/coder-ENV-59\.md$",
     r"^reports/coder-ENV-57a\.md$",
     # ENV-57b: кодовые ячейки в чтении свёрнуты по умолчанию.
