@@ -14,7 +14,7 @@
 
 Состав репозитория читки (ENV-56, каталожные пути): `README.md` (шаблон кита), `export.json`,
 `lectures/README.md` (снимок README курса со ссылками практик по каталожным номерам — `_reader_links`),
-`practices/README.md` (генерируется из паспортов исходника — `_practices_readme`),
+`practices/README.md` (генерируется из PLAN.md и README исходника — `_practices_readme`),
 `lectures/<NN. имя папки исходника>/` (снимок занятия без `*.py`, `truth*`, `data/manifest.json`, кэшей +
 `figures/<slug>/**` внутри item), `practices/<17+N. имя>/` (`practice.ipynb` и `data/*` сборки без истины, README
 занятия — **без фигур**: сборки кита не порождают графических выводов, результаты читаются по таблицам в выводах
@@ -22,15 +22,15 @@
 графиков — экспорт останавливается с rc 1, не теряя её молча (`_practice_media_guard`, ENV-55, ADR 0045); в stderr —
 одна строка `ИНФО`), `bank/*.md`. Каталожный номер — идентификатор (П1 → 18, …, П7 → 24), а не порядок прохождения:
 порядок — в карте `lectures/README.md`; `id` занятий не меняются (`01`…`17`, `П1`…`П7`). Снимок `README.md` занятия =
-исходник минус строки, начинающиеся с `> **Курс:**` (паспорт остаётся только в источнике — `_strip_passport`), остальное
-байт в байт. Не входят: `practice-kit/**`, `site/**`,
+исходник минус строки, начинающиеся с `> **Курс:**` (`_strip_passport` — предохранитель: после ENV-60 паспорта в README
+исходника нет и снимок = исходник байт в байт). Не входят: `practice-kit/**`, `site/**`,
 `env/**`, `tests/**`, `reports/**`, `docs/**`, `PLAN.md`, `ai-track/**`, `figures/` корня, README курса в корне,
 `figures/<slug>/numbers.md` (протокол сверки, ENV-162 запрещает `numbers.*`) и `run-outputs.json` (не в git).
 
 `export.json` (course-export/2): `schema`, `source{repo, commit, kit_sha256}`, `docs[{path, sha256}]` (README.md,
 lectures/README.md, practices/README.md), `items[{kind, id, version, hours, path, files[{path, sha256}], practice?}]`;
-`hours` — время занятия из паспорта исходника (`**Время:** X ч`), число, кратное 1.5 (у разминок ключа нет — это файл
-без паспорта); `practice` только у
+`hours` — время занятия из канона PLAN.md (колонка «Время» строки `| I.<id> |`, `_plan_lessons`; ENV-60-fix — паспорт
+README убран, ENV-60), число, кратное 1.5 (у разминок ключа нет — это файл без строки в PLAN.md); `practice` только у
 практик: `{skeleton{id, version, sha256}, case{id, version, sha256}, dgp{id, sha256}, seed,
 llm{model, prompt_sha256}|null, review{reviewer}}` из манифеста сборки. Пути — POSIX от корня репозитория читки;
 `source.repo` — репозиторий читки (`reader_repo` конфига: стенд переписывает ссылки на него), `source.commit` —
@@ -74,7 +74,7 @@ REVIEW_KEYS = ("schema", "case", "version", "reviewer", "notebook_sha256")
 TOP_KEYS = ("schema", "source", "docs", "items")
 SOURCE_KEYS = ("repo", "commit", "kit_sha256")
 ENTRY_KEYS = ("path", "sha256")
-# Ключи item: лекции и практики — с `hours` (из паспорта исходника, ENV-56); разминки — файл без паспорта, без часов.
+# Ключи item: лекции и практики — с `hours` (из PLAN.md, ENV-60-fix); разминки — файл без строки в PLAN.md, без часов.
 ITEM_KEYS = ("kind", "id", "version", "hours", "path", "files")
 BANK_ITEM_KEYS = ("kind", "id", "version", "path", "files")
 PRACTICE_ITEM_KEYS = ITEM_KEYS + ("practice",)
@@ -96,10 +96,13 @@ ITEM_PATH_EXAMPLE = {"lecture": "lectures/<NN>. <имя>", "practice": "practice
                      "bank": "bank/<id>.md"}
 NAME_BAD_RX = re.compile(r'[/\\:*?"<>|]')
 NAME_MAX = 120
-PASSPORT_PREFIX = "> **Курс:**"              # паспорт занятия в читку не попадает (ENV-56)
-HOURS_RX = re.compile(r"\*\*Время:\*\*\s*([\d.]+)\s*ч")
-DEPS_RX = re.compile(r"\*\*Опирается на:\*\*\s*([^·\n]+)")
-LESSON_ID_RX = re.compile(r"П\d|\d{2}")
+PASSPORT_PREFIX = "> **Курс:**"              # паспорт занятия в читку не попадает (ENV-56); в исходнике с ENV-60 его нет
+# Канон часов и опор занятий — PLAN.md, строки Курса I `| I.<NN> |` / `| I.ПN |` (ENV-60-fix: паспорт README убран, ENV-60).
+# Лекция — 6 ячеек `[id, мини-блок, тема, что внутри, время, статус]` (время — 5-я); практика — 7 ячеек
+# `[id, тема, что внутри, время, опоры (I.xx, …), данные, статус]` (время — 4-я, опоры — 5-я). Разминки строк не имеют.
+PLAN_ROW_RX = re.compile(r"^\| I\.(П\d|\d{2}) \|")
+PLAN_DEP_RX = re.compile(r"I\.(П\d|\d{2})")
+PLAN_NUMBER_RX = re.compile(r"\d+(?:\.\d+)?")
 TOP_ENTRIES = ("README.md", "export.json", "lectures", "practices", "bank")
 LESSON_RX = re.compile(r"^(\d{2}|П\d)\. ")
 REPO_RX = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -320,7 +323,7 @@ def _check_item(item, where, err):
         err(f"{where}:id", f"id = {ident!r} не по виду {kind}")
         return kind
     if kind != "bank" and (not _is_number(item["hours"]) or item["hours"] < 1):
-        err(f"{where}:hours", f"hours = {item['hours']!r}: время занятия из паспорта исходника — число ≥ 1, кратное 1.5")
+        err(f"{where}:hours", f"hours = {item['hours']!r}: время занятия (PLAN.md, колонка «Время») — число ≥ 1, кратное 1.5")
     problem = _path_problem(kind, ident, path)
     if problem:
         err(f"{where}:path", problem)
@@ -550,18 +553,44 @@ def _strip_passport(data):
     return b"\n".join(line for line in data.split(b"\n") if not line.startswith(PASSPORT_PREFIX.encode("utf-8")))
 
 
-def _passport(readme_bytes, lid):
-    """`(hours, [id опор])` из паспорта README занятия (`**Время:** X ч`, `**Опирается на:** …`) — единственный
-    источник часов; время обязано быть кратным 1.5 (как и часы на сайте)."""
-    passport = next((l for l in readme_bytes.decode("utf-8").split("\n") if l.startswith(PASSPORT_PREFIX)), "")
-    m = HOURS_RX.search(passport)
-    if not m:
-        raise ExportError(f"{lid}: в паспорте README нет «**Время:** <число> ч»")
-    hours = float(m.group(1))
-    if hours <= 0 or abs(hours / 1.5 - round(hours / 1.5)) > 1e-9:
-        raise ExportError(f"{lid}: время {hours!r} ч из паспорта не кратно 1.5")
-    deps = DEPS_RX.search(passport)
-    return (int(hours) if hours.is_integer() else hours), (LESSON_ID_RX.findall(deps.group(1)) if deps else [])
+def _plan_lessons(text):
+    """`{id: (hours, [id опор])}` из строк PLAN.md `| I.<id> |` — канон часов и опор занятий (ENV-60-fix: паспорт
+    README убран, ENV-60). Время — число, кратное 1.5; опоры практик — токены `I.<id>` (у лекций опор нет).
+    Битая строка — `ExportError` с id занятия; отсутствие строки занятия проверяет `_plan_item`."""
+    out = {}
+    for line in text.split("\n"):
+        m = PLAN_ROW_RX.match(line)
+        if not m:
+            continue
+        lid = m.group(1)
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        practice = lid.startswith("П")
+        at, ncells = (3, 7) if practice else (4, 6)        # колонка «Время»; у практики ещё опоры и данные
+        where = f"PLAN.md: строка «| I.{lid} |»"
+        if len(cells) != ncells:
+            raise ExportError(f"{where}: {len(cells)} ячеек, ожидалось {ncells}")
+        if not PLAN_NUMBER_RX.fullmatch(cells[at]):
+            raise ExportError(f"{where}: в колонке «Время» нет числа (получено «{cells[at]}»)")
+        hours = float(cells[at])
+        if hours <= 0 or abs(hours / 1.5 - round(hours / 1.5)) > 1e-9:
+            raise ExportError(f"{where}: время {hours!r} ч не кратно 1.5")
+        deps = []
+        for token in (cells[4].split(",") if practice else []):
+            d = PLAN_DEP_RX.fullmatch(token.strip())
+            if not d:
+                raise ExportError(f"{where}: опора «{token.strip()}» не по виду I.<id>")
+            deps.append(d.group(1))
+        if lid in out:
+            raise ExportError(f"{where}: строка повторяется")
+        out[lid] = (int(hours) if hours.is_integer() else hours, deps)
+    return out
+
+
+def _plan_item(plan, lid):
+    """`(hours, [id опор])` занятия `lid` из разбора PLAN.md; строки занятия нет — `ExportError` (часы неизвестны)."""
+    if lid not in plan:
+        raise ExportError(f"PLAN.md: нет строки «| I.{lid} |» — часы занятия неизвестны (канон часов — PLAN.md)")
+    return plan[lid]
 
 
 def _section(text, name):
@@ -707,7 +736,7 @@ def _practice_media_guard(nb, where):
 
 def _readme(cfg, commit, rows):
     """README.md репозитория читки — шаблон кита (не снимок исходного README): структура с каталожными путями, как
-    читать по карте, состав со временем из паспортов; без «курса I», слова «паспорт», времени экспорта, абсолютных
+    читать по карте, состав со временем из PLAN.md; без «курса I», слова «паспорт», времени экспорта, абсолютных
     путей и внутренних номеров (ENV-56)."""
     table = [f"| {r['id']} | [{r['name']}](<{r['path']}/>) | {r['kind']} | {_fmt_hours(r['hours'])} ч |" for r in rows]
     return "\n".join([
@@ -761,9 +790,9 @@ def _readme(cfg, commit, rows):
 
 
 def _practices_readme(rows):
-    """`practices/README.md` читки (ENV-56) — из паспортов и README исходника: на каждую практику `## <NN. имя папки>`
-    со ссылкой на папку, о чём она (первая фраза README), опоры из `**Опирается на:**` (ссылки на папки занятий —
-    лекций и практик), «Отрабатывается» — раздел «Цели занятия» как есть — и время. Без внутренних номеров."""
+    """`practices/README.md` читки (ENV-56) — из PLAN.md и README исходника: на каждую практику `## <NN. имя папки>`
+    со ссылкой на папку, о чём она (первая фраза README), опоры из колонки «Опирается на» PLAN.md (ссылки на папки
+    занятий — лекций и практик), «Отрабатывается» — раздел «Цели занятия» как есть — и время. Без внутренних номеров."""
     out = ["# Практики", "",
            "Практики курса: ноутбуки с заданиями и данными. Что отрабатывает каждая и на каких занятиях основывается —",
            "ниже; порядок прохождения и уровни — в [карте курса](../lectures/README.md).", ""]
@@ -810,7 +839,7 @@ def export(out, config_path=CONFIG, warn=_warn):
             raise ExportError(f"practice-kit/export.toml: занятие {lid!r} не найдено в {course_rel}/ "
                               f"(нужна практика с practice.ipynb)")
     slugs = [f"l{lid}" for lid in lessons if lid[0].isdigit()]          # фигуры — только лекций (ENV-55)
-    read_paths = [course_rel, "env/practice.py", "practice_kit/__init__.py", "practice-kit/kit", "practice-kit/domains",
+    read_paths = [course_rel, "PLAN.md", "env/practice.py", "practice_kit/__init__.py", "practice-kit/kit", "practice-kit/domains",
                   "practice-kit/skeletons", "practice-kit/cases", "practice-kit/reviews", _rel(config_path),
                   *(f"figures/{s}" for s in slugs)]
     dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no", "--", *read_paths],
@@ -821,6 +850,13 @@ def export(out, config_path=CONFIG, warn=_warn):
         raise ExportError("отслеживаемые исходники изменены — экспорт не воспроизвести по source.commit; "
                           f"закоммитьте или отмените правки: {dirty.stdout.strip().splitlines()}")
     course_tracked = _tracked([course_rel])
+    # Канон часов и опор — PLAN.md (ENV-60-fix): строка каждого занятия обязательна, иначе часы неизвестны.
+    try:
+        plan = _plan_lessons((ROOT / "PLAN.md").read_bytes().decode("utf-8"))
+    except UnicodeDecodeError as exc:
+        raise ExportError(f"PLAN.md: не читается как UTF-8: {exc}") from exc
+    for lid in lessons:
+        _plan_item(plan, lid)
     files, items, lecture_ids, practice_ids, built, practice_rows = {}, [], [], [], [], []
 
     def put(dst, data):
@@ -835,7 +871,7 @@ def export(out, config_path=CONFIG, warn=_warn):
         prefix = _item_path(lid, lessons[lid].name)
         if f"{base}/README.md" not in course_tracked:
             raise ExportError(f"{base}/README.md: README занятия не отслеживается git")
-        hours, _deps = _passport((ROOT / base / "README.md").read_bytes(), lid)
+        hours, _deps = _plan_item(plan, lid)
         item_files = []
         for rel in course_tracked:
             if rel.startswith(base + "/") and not _lecture_excluded(rel[len(base) + 1:]):
@@ -880,9 +916,9 @@ def export(out, config_path=CONFIG, warn=_warn):
             if readme_rel not in course_tracked:
                 raise ExportError(f"{readme_rel}: README занятия не отслеживается git")
             readme_bytes = (ROOT / readme_rel).read_bytes()
-            hours, deps = _passport(readme_bytes, lid)
-            # Снимок README практики: без паспорта; строка «Данные» раздела «Материалы» — под фактический
-            # состав data/ сборки (ENV-56c: в читке не должно быть ссылок на файлы, которых экспорт не отдаёт).
+            hours, deps = _plan_item(plan, lid)
+            # Снимок README практики: без паспорта (в исходнике его нет — ENV-60); строка «Данные» раздела «Материалы» —
+            # под фактический состав data/ сборки (ENV-56c: в читке не должно быть ссылок на файлы, которых экспорт не отдаёт).
             readme_text = _practice_materials(_strip_passport(readme_bytes).decode("utf-8"),
                                               [t.rsplit("/", 1)[-1] for t in tables])
             item_files += tables + [put(f"{prefix}/README.md", readme_text.encode("utf-8"))]
@@ -913,8 +949,8 @@ def export(out, config_path=CONFIG, warn=_warn):
         dst = put(f"bank/{name}", (ROOT / bank_rel / name).read_bytes())
         items.append({"kind": "bank", "id": name[:-3], "version": 1, "path": dst, "files": [dst]})
 
-    # --- docs: README репозитория читки (шаблон кита), снимок README курса со ссылками по каталожным номерам,
-    # practices/README.md из паспортов исходника (ENV-56)
+    # --- docs: README репозитория читки (шапка кита), снимок README курса со ссылками по каталожным номерам,
+    # practices/README.md из PLAN.md и README исходника (ENV-56, ENV-60-fix)
     readme_course = f"{course_rel}/README.md"
     if readme_course not in course_tracked:
         raise ExportError(f"{readme_course}: README курса не отслеживается git")
@@ -927,7 +963,7 @@ def export(out, config_path=CONFIG, warn=_warn):
         links = []
         for d in row["deps"]:
             if d not in by_id:
-                raise ExportError(f"{row['id']}: опора {d!r} из паспорта — не занятие курса")
+                raise ExportError(f"{row['id']}: опора {d!r} из PLAN.md — не занятие курса")
             links.append((by_id[d]["name"], f"../lectures/{by_id[d]['name']}/" if d[0].isdigit()
                           else f"{by_id[d]['name']}/"))
         row["deps"] = links

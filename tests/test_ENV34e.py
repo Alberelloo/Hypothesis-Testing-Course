@@ -7,7 +7,7 @@
 модульная; второй экспорт из второго клона (ENV-160) — медленный тест.
 
 Инварианты: ENV-159 схема course-export/2 (закрытые ключи, порядок, типы, каталожные пути POSIX, `hours` из
-паспортов = hours_canon); ENV-160 воспроизводимость двух экспортов байт в байт, включая export.json (slow);
+PLAN.md = hours_canon, ENV-60-fix); ENV-160 воспроизводимость двух экспортов байт в байт, включая export.json (slow);
 ENV-161 verify зелёный на экспорте и красный на подмене, лишнем и пропавшем файле, пустом reviewer, абсолютном
 пути, дате, Publish-коммите, старом пути, номере не по id, неверных часах; ENV-162 в экспорте нет истины
 и внутренностей (E5); ENV-164 состав полон и совпадает со снимками источника (README занятий — без паспорта,
@@ -110,7 +110,7 @@ def test_env159_export_schema(exported):
         assert list(item) == keys
         expected = {"lecture": _lp, "practice": lambda lid: _pp(int(lid[1:])), "bank": lambda lid: f"bank/{lid}.md"}[kind]
         assert item["path"] == expected(item["id"]) and item["files"]
-        if kind != "bank":                                                    # часы — из паспорта = канон, кратно 1.5
+        if kind != "bank":                                                    # часы — из PLAN.md = канон, кратно 1.5
             assert item["hours"] == hc.HOURS[item["id"]] and item["hours"] % 1.5 == 0
         assert [f["path"] for f in item["files"]] == sorted(f["path"] for f in item["files"])
         for entry in item["files"]:
@@ -291,10 +291,10 @@ def test_env164_composition_matches_source(exported):
     course = src / COURSE
     passport = X.PASSPORT_PREFIX.encode("utf-8")
 
-    def snapshot_equals_source(rel, source_bytes):                            # снимок = источник; README — минус паспорт
+    def snapshot_equals_source(rel, source_bytes):                            # снимок = источник; паспорт в исходнике нет (ENV-60)
         if rel.endswith("/README.md"):
-            assert tree[rel] == X._strip_passport(source_bytes) and passport not in tree[rel], rel
-            assert source_bytes.count(b"\n") - tree[rel].count(b"\n") == 1, rel    # ровно одна строка паспорта
+            assert passport not in source_bytes and tree[rel] == X._strip_passport(source_bytes), rel
+            assert tree[rel] == source_bytes, rel                             # _strip_passport — тождество: снимать нечего
         else:
             assert tree[rel] == source_bytes, rel
 
@@ -325,14 +325,14 @@ def test_env164_composition_matches_source(exported):
         assert {f"{pp}/practice.ipynb", f"{pp}/README.md"} <= set(got)
         assert any(p.startswith(f"{pp}/data/") for p in got) and not any("truth" in p for p in got)
         assert not any("/figures/" in p for p in got)                           # практики — без фигур (ENV-55, ADR 0045)
-        # README практики: снимок минус паспорт, строка «Данные» раздела «Материалы» — под фактический состав
-        # data/ сборки (ENV-56c: ссылок на невыданные файлы в читке нет); остальное — байт в байт.
+        # README практики: снимок (паспорта в исходнике нет — ENV-60), строка «Данные» раздела «Материалы» — под
+        # фактический состав data/ сборки (ENV-56c: ссылок на невыданные файлы в читке нет); остальное — байт в байт.
         data_names = sorted(p.rsplit("/", 1)[-1] for p in got if p.startswith(f"{pp}/data/"))
         source_readme = (folder / "README.md").read_bytes()
         expected_readme = X._practice_materials(X._strip_passport(source_readme).decode("utf-8"), data_names)
         assert tree[f"{pp}/README.md"] == expected_readme.encode("utf-8"), pp
-        assert passport not in tree[f"{pp}/README.md"]
-        assert source_readme.count(b"\n") - tree[f"{pp}/README.md"].count(b"\n") == 1, pp  # ровно одна строка паспорта
+        assert passport not in tree[f"{pp}/README.md"] and passport not in source_readme, pp
+        assert X._strip_passport(source_readme) == source_readme, pp             # снимать нечего: паспорта нет (ENV-60)
         assert all(f"](data/{name})" in expected_readme for name in data_names), pp
     bank = [i for i in doc["items"] if i["kind"] == "bank"]
     assert len(bank) == 9 and bank[0]["id"] == "index" and bank[0]["path"] == "bank/index.md"
@@ -360,7 +360,7 @@ def test_env164_composition_matches_source(exported):
         assert f"**Время:** {('%g' % hc.HOURS[f'П{n}'])} ч" in practices
     assert "### Отрабатывается" in practices and "Основывается на" in practices
     assert "](<../lectures/" + FOLDER_NAMES["01"] + "/>)" in practices            # опора П1 → 01 — ссылка на папку
-    # README читки: шаблон без «курса I» и слова «паспорт», таблица состава с временем из паспортов
+    # README читки: шаблон без «курса I» и слова «паспорт», таблица состава с временем из PLAN.md
     readme = tree["README.md"].decode("utf-8")
     assert readme != source_readme and "export.json" in readme
     assert "паспорт" not in readme and "курса I" not in readme and "Курс I" not in readme

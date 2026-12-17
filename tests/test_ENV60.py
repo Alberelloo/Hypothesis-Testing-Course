@@ -27,9 +27,9 @@
 - ENV-60-5 `test_env60_5_lectoriy_hours_equal_canon`: «Лекторий» (source): `hours` 24 занятий = канон —
   xfail(strict): `env/build.py::_lesson_hours` читал паспорт README и без него даёт None; fallback на
   PLAN.md — вне границ ENV-60 (`env/**`). Известный разлом, см. reports/coder-ENV-60.md.
-- ENV-60-6 `test_env60_6_export_hours_equal_canon`: repo-режим: `export.py::_passport` даёт часы = канон —
-  xfail(strict): `practice-kit/kit/export.py::_passport` бросает ExportError без паспорта README
-  (экспорт читки не собирается); переход на PLAN.md — вне границ ENV-60 (`practice-kit/**`).
+- ENV-60-6 `test_env60_6_export_hours_equal_canon` / `test_env60_6_export_detects_broken_plan_rows`: экспорт берёт
+  часы и опоры из канона PLAN.md (`export.py::_plan_lessons` / `_plan_item`, ENV-60-fix): 24 занятия = `hours_canon`,
+  опоры практик = `DEPS`; нет строки занятия, нет числа в «Время», время не кратно 1.5, опора не `I.<id>` — ExportError.
 - ENV-60-7 `test_env60_7_detectors_red_when_passport_returns`: детектор на копии README с возвращённым
   паспортом (оба вида строки) — красный; на исходнике — без замечаний.
 """
@@ -46,7 +46,7 @@ import hours_canon as hc  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 COURSE = ROOT / "1. Дизайн и анализ экспериментов"
-# practice-kit/kit/export.py — только чтение (импорт модуля, без запуска CLI): _passport — экспорт часов/опор читки
+# practice-kit/kit/export.py — только чтение (импорт модуля, без запуска CLI): _plan_lessons/_plan_item — часы и опоры читки
 _EXPORT_SPEC = importlib.util.spec_from_file_location("env60_export", str(ROOT / "practice-kit" / "kit" / "export.py"))
 EXPORT = importlib.util.module_from_spec(_EXPORT_SPEC)
 _EXPORT_SPEC.loader.exec_module(EXPORT)
@@ -255,21 +255,56 @@ def test_env60_5_lectoriy_hours_equal_canon(built_site):
         assert float(hours[ENV_ID[num]]) == pytest.approx(hc.HOURS[num]) == pytest.approx(plan_hours(num)), num
 
 
-# ---------------------------------------------------------------- ENV-60-6: repo-режим (экспорт)
-@pytest.mark.xfail(strict=True, raises=EXPORT.ExportError, reason=(
-    "practice-kit/kit/export.py::_passport читает часы и опоры из паспорта README и без него бросает "
-    "ExportError «в паспорте README нет «**Время:** <число> ч»» — экспорт читки (режим repo, items[].hours) "
-    "не собирается. Нужен переход на PLAN.md — вне границ ENV-60 (practice-kit/**). "
-    "Сними метку, когда экспорт возьмёт часы и опоры из PLAN.md."))
+# ---------------------------------------------------------------- ENV-60-6: экспорт (часы из PLAN.md, ENV-60-fix)
 def test_env60_6_export_hours_equal_canon():
+    """Экспорт читки берёт часы и опоры из канона PLAN.md, а не из паспорта README (его нет): 24 занятия =
+    `hours_canon.HOURS`; опоры практик = `DEPS` (README занятий часами не обладают — `_plan_lessons` их не читает)."""
+    plan = EXPORT._plan_lessons(read(PLAN))
+    assert sorted(plan) == sorted(ALL_NUMS), sorted(plan)
     for num in ALL_NUMS:
-        try:
-            hours, deps = EXPORT._passport((CORPUS[num] / "README.md").read_bytes(), num)
-        except EXPORT.ExportError as e:
-            assert "в паспорте README нет" in str(e), f"{num}: иная причина отказа: {e}"   # иная причина — не xfail, а FAIL
-            raise
-        assert float(hours) == pytest.approx(hc.HOURS[num]) == pytest.approx(plan_hours(num)), num
+        hours, deps = EXPORT._plan_item(plan, num)
+        assert float(hours) == pytest.approx(hc.HOURS[num]) == pytest.approx(plan_hours(num)), (num, hours)
         assert deps == plan_deps(num), (num, deps)
+        assert "**Время:**" not in read(CORPUS[num] / "README.md"), num               # паспорт README не источник
+
+
+def _plan_row_edit(row, index, value):
+    cells = [c.strip() for c in row.strip().strip("|").split("|")]
+    cells[index] = value
+    return "| " + " | ".join(cells) + " |"
+
+
+@pytest.mark.parametrize("num", ["01", "02", "П1", "П7"])
+def test_env60_6_export_detects_broken_plan_rows(num):
+    """Детектор (ENV-60-fix): в PLAN.md нет строки занятия / нет числа в «Время» / время не кратно 1.5 / опора не
+    `I.<id>` — экспорт отказывает (`ExportError` с id занятия), а не берёт часы откуда-то ещё; исходный PLAN.md чист."""
+    text = read(PLAN)
+    rows = [l for l in text.splitlines() if l.startswith(f"| I.{num} |")]
+    assert len(rows) == 1 and text.count(rows[0]) == 1, (num, rows)
+    row = rows[0]
+    at = 3 if num[0] == "П" else 4                                              # колонка «Время»
+    hours_cell = row.strip().strip("|").split("|")[at].strip()
+    broken = {
+        "нет числа в «Время»": _plan_row_edit(row, at, "—"),
+        "время не кратно 1.5": _plan_row_edit(row, at, "2"),
+        "лишняя ячейка": _plan_row_edit(row, at, hours_cell) + " x |",
+    }
+    reasons = {"нет числа в «Время»": "Время", "время не кратно 1.5": "кратно 1.5", "лишняя ячейка": "ячеек"}
+    if num[0] == "П":
+        broken["опора не занятие Курса I"] = _plan_row_edit(row, 4, "I.01, II.03")
+        reasons["опора не занятие Курса I"] = "опора"
+    plan = EXPORT._plan_lessons(text)
+    assert plan[num] == (float(plan_row(num)[at]), plan_deps(num))             # исходная строка читается
+    for name, plan_text in broken.items():
+        with pytest.raises(EXPORT.ExportError, match=re.escape(f"I.{num} |")) as info:
+            EXPORT._plan_lessons(plan_text)
+        assert reasons[name] in str(info.value), (name, str(info.value))       # причина — по виду дефекта
+    with pytest.raises(EXPORT.ExportError, match=re.escape("I.99 |") if num[0] != "П" else re.escape("I.П9 |")):
+        EXPORT._plan_item(plan, "99" if num[0] != "П" else "П9")              # занятия нет в PLAN.md
+    without = EXPORT._plan_lessons(text.replace(row + "\n", ""))
+    assert num not in without and len(without) == 23
+    with pytest.raises(EXPORT.ExportError, match=re.escape(f"I.{num} |")):      # строки нет — часы неизвестны
+        EXPORT._plan_item(without, num)
 
 
 # ---------------------------------------------------------------- ENV-60-7: детекторы

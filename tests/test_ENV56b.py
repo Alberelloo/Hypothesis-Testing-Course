@@ -2,7 +2,7 @@
 
 Инварианты:
 - ENV-170: 17 путей `lectures/<NN. <имя папки исходника>>` (NN = id) и 7 `practices/<17+N>. <имя без «ПN. »>`;
-  на диске папки с теми же именами; `hours` у лекций и практик — из паспорта исходника, кратно 1.5 и равно
+  на диске папки с теми же именами; `hours` у лекций и практик — из канона PLAN.md (ENV-60-fix), кратно 1.5 и равно
   `hours_canon.HOURS`; у разминок ключа `hours` нет; `verify` красный на старом пути (`lectures/01`,
   `practices/П1`), номере не по id (`practices/19. …` при `id = П1`), пустом имени, запрещённом символе,
   имени длиннее 120, неверных часах;
@@ -123,7 +123,7 @@ def test_env170_paths_numbered_and_titled(exported):
         assert len(name) <= X.NAME_MAX
         assert (out / item["path"]).is_dir() and (out / item["path"] / "README.md").is_file()
         assert f"{item['path']}/README.md" in tree and f"{item['path']}/{'lecture' if lid[0].isdigit() else 'practice'}.ipynb" in tree
-        assert item["hours"] == hc.HOURS[lid] and item["hours"] % 1.5 == 0            # из паспорта = канон
+        assert item["hours"] == hc.HOURS[lid] and item["hours"] % 1.5 == 0            # из PLAN.md = канон
         assert X._catalog_number(lid) == item["path"].split("/", 1)[1][:2]
     assert all("hours" not in i for i in doc["items"] if i["kind"] == "bank")           # разминка — не занятие
     assert sorted(p.name for p in (out / "lectures").iterdir() if p.is_dir()) == sorted(_catalog_path(l)[9:] for l in LECTURE_IDS)
@@ -189,7 +189,11 @@ def test_env171_no_passport_in_reader_readmes(exported, built):
             expected = X._practice_materials(expected, sorted(
                 f["path"].rsplit("/", 1)[-1] for f in item["files"] if "/data/" in f["path"]))
         assert snap == expected.encode("utf-8"), item["id"]                   # снимок = источник минус паспорт
-        assert source.count(b"\n") - snap.count(b"\n") == 1 and b"> **\xd0\x9a\xd1\x83\xd1\x80\xd1\x81:**" in source
+        # ENV-60: паспорта в README исходника нет — снимок лекции = источник байт в байт (у практики меняется
+        # только строка «Данные», сверено выше); вернувшийся паспорт ловит детектор test_ENV60 и sha256-сверка ниже
+        assert b"> **\xd0\x9a\xd1\x83\xd1\x80\xd1\x81:**" not in source and b"> **\xd0\x9a\xd1\x83\xd1\x80\xd1\x81:**" not in snap
+        if item["id"][0] != "П":
+            assert snap == source and source.count(b"\n") == snap.count(b"\n"), item["id"]
     # Паспорт, дописанный в снимок, — verify красный (sha256), CLI rc 1.
     problems, _stats = X.verify_files(dict(exported["tree"], **{
         f"{_catalog_path('01')}/README.md": tree[f"{_catalog_path('01')}/README.md"] + (PASSPORT + " x\n").encode()}))
@@ -255,10 +259,18 @@ def test_env56b_reader_links_and_strip_passport():
         b"# 01. X\r\n\r\n## \xd0\x9e\r\n"
     plain = "# 01. X\n\n## Обзор\n".encode("utf-8")
     assert X._strip_passport(plain) == plain
+    plan = ("| I.01 | Блок | Тема | внутри | 3 | ✅ |\n"
+            "| I.П1 | Тема | внутри | 1.5 | I.01, I.П2 | — | ✅ |\n"
+            "| II.01 | другой курс | x | y | 9 | ✅ |\n")
+    got = X._plan_lessons(plan)                                           # ENV-60-fix: канон — PLAN.md, паспорт README не читается
+    assert got == {"01": (3, []), "П1": (1.5, ["01", "П2"])}               # только строки Курса I `| I.<id> |`
+    assert X._plan_item(got, "01") == (3, []) and X._plan_item(got, "П1") == (1.5, ["01", "П2"])
+    with pytest.raises(X.ExportError, match=r"I\.02 \|"):
+        X._plan_item(got, "02")                                           # строки нет — часы неизвестны
     with pytest.raises(X.ExportError, match="Время"):
-        X._passport(b"# 01. X\n\n## \xd0\x9e\xd0\xb1\xd0\xb7\xd0\xbe\xd1\x80\n", "01")
-    hours, deps = X._passport("# 01. X\n\n> **Курс:** a **Время:** 3 ч **б**\n".encode("utf-8"), "01")
-    assert hours == 3 and deps == []
+        X._plan_lessons("| I.01 | Блок | Тема | внутри | — | ✅ |\n")
+    with pytest.raises(X.ExportError, match="1.5"):
+        X._plan_lessons("| I.01 | Блок | Тема | внутри | 2 | ✅ |\n")
     assert X._folder_name("П1", "П1. ЦПТ. Дельта") == "18. ЦПТ. Дельта"
     assert X._folder_name("01", "01. Статистика") == "01. Статистика"
     for bad in ("П1.ЦПТ", "П1. ", "01", "П2. a/b"):
