@@ -788,6 +788,9 @@ ALLOWED_RX = [
     r"^tests/test_ENV57c\.py$",
     # ENV-57a: боксы и типографика материалов лекций.
     r"^tests/test_ENV57a\.py$",
+    # ENV-59: перевыпуск экспорта, сайт из репозитория читки, страница практик.
+    r"^tests/test_ENV59\.py$",
+    r"^reports/coder-ENV-59\.md$",
     r"^reports/coder-ENV-57a\.md$",
     # ENV-57b: кодовые ячейки в чтении свёрнуты по умолчанию.
     r"^tests/test_ENV57b\.py$",
