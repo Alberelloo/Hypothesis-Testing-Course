@@ -493,17 +493,27 @@ def test_inv_3_detector_finds_known_forward_links():
 
 # ---------- INV-4 ----------
 
+def plan_deps(num):
+    """ENV-60: «Опирается на» занятия — ячейка 4 строки PLAN.md «| I.<num> |» (запись «I.01, I.02»; у лекций
+    ячейки опор нет — пусто). С ENV-60 это единственное место опор: паспорт README убран (CLAUDE.md §3.3)."""
+    rows = [l for l in read_text(PLAN).split("\n") if l.startswith(f"| I.{num} |")]
+    assert len(rows) == 1, (num, rows)
+    cells = [c.strip() for c in rows[0].strip().strip("|").split("|")]
+    return [x.strip()[2:] for x in cells[4].split(",")] if num[0] == "П" else []
+
+
 def test_inv_4_deps_only_backward_and_match_expected():
     """INV-4: «Опирается на» только назад (pos(dep) < pos(self)); набор зависимостей
-    совпадает с эталоном из спеки. Лекции без поля проходят."""
+    совпадает с эталоном из спеки. Лекции без поля проходят.
+    ENV-60: канон опор — PLAN.md (строки «| I.ПN |»); в README занятия поля больше нет (детектор возврата)."""
     problems = []
     seen = {}
     for num in ALL_NUMS:
         text = read_text(CORPUS[num] / "README.md")
-        m = DEPS_RE.search(text)
-        if not m:
+        assert not DEPS_RE.search(text), f"{num}: поле «Опирается на» вернулось в README занятия (ENV-60)"
+        deps = plan_deps(num)
+        if not deps:
             continue
-        deps = [d.strip() for d in m.group(1).split(",") if d.strip()]
         seen[num] = set(deps)
         for d in deps:
             if d not in CORPUS:

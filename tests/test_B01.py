@@ -664,14 +664,34 @@ DEP_FILES = [(p, k) for p, k in CORPUS_NO_PY if DEP in md_corpus_text(p, k)]
 DEP_IDS = [str(p.relative_to(C1)) for p, _ in DEP_FILES]
 
 
+PLAN_DEP_TOKEN = re.compile(r"^I\.(\d\d|П\d)$")
+
+
 def test_inv_7_marker_count():
-    """INV-7 (информация/контроль): «Опирается на:» в 7 ноутбуках семинаров и 7 README семинаров (П1–П7)."""
+    """INV-7 (информация/контроль): «Опирается на:» — в 7 ноутбуках семинаров (П1–П7/practice.ipynb).
+    ENV-60: паспорт убран из README занятий (один источник правды, CLAUDE.md §3.3) — вторая копия опор
+    семинара не README, а строка PLAN.md «| I.ПN |» (здесь: строка есть, опоры — занятия Курса I)."""
     cnt = [str(p.relative_to(C1)) for p, k in CORPUS_NO_PY if DEP in md_corpus_text(p, k)]
     print(f"[info] файлов с «Опирается на:» = {len(cnt)}: {cnt}")
     # B07a (ADR 0008): + README и practice.ipynb П7 → 10 (смена ожидаемого состояния, не ослабление)
     # B13-P5 (ADR 0031): + README и practice.ipynb П5 → 12 (смена ожидаемого состояния, не ослабление)
     # B13-P6 (ADR 0032): + README и practice.ipynb П6 → 14 (смена ожидаемого состояния, не ослабление)
-    assert len(cnt) == 14, f"ожидалось 14 файлов, найдено {len(cnt)}"
+    # ENV-60: − 7 README семинаров (паспорт убран из исходника, опоры — PLAN.md) → 7 (смена ожидаемого состояния)
+    assert len(cnt) == 7, f"ожидалось 7 файлов, найдено {len(cnt)}"
+    assert all(Path(c).name == "practice.ipynb" for c in cnt), cnt
+    assert {_prefix((C1 / c).parent) for c in cnt} == {f"П{n}" for n in range(1, 8)}, cnt
+    # ни в одном README/лекции корпуса поля нет (детектор возврата паспорта)
+    readme_md = [str(p.relative_to(C1)) for p, k in CORPUS_NO_PY if p.suffix == ".md"]
+    assert not [c for c in cnt if c in readme_md], f"«Опирается на:» вернулось в README: {[c for c in cnt if c in readme_md]}"
+    # вторая копия опор каждого семинара — строка PLAN.md «| I.ПN |»: ячейка опор — занятия Курса I
+    plan_rows = {m.group(1): line for line in (ROOT / "PLAN.md").read_text(encoding="utf-8").splitlines()
+                 if (m := re.match(r"^\| I\.(П\d) \|", line))}
+    assert sorted(plan_rows) == [f"П{n}" for n in range(1, 8)], sorted(plan_rows)
+    for sem, line in plan_rows.items():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        deps = [t.strip() for t in cells[4].split(",")]
+        assert deps and all(PLAN_DEP_TOKEN.match(t) and t[2:] in C1_PREFIXES for t in deps), (sem, cells[4])
+    # опоры только назад и равны эталону спеки — INV-4 (tests/test_B03.py) по тому же PLAN.md
 
 
 @pytest.mark.parametrize("path,kind", DEP_FILES, ids=DEP_IDS)
