@@ -802,6 +802,10 @@ ALLOWED_RX = [
     r"^reports/coder-ENV-63c\.md$",
     r"^reports/coder-ENV-64\.md$",
     r"^reports/coder-ENV-64b\.md$",
+    # ENV-65: утечка опций pandas из AI-трека и независимость сборки кита от глобального состояния.
+    r"^tests/test_ENV65\.py$",
+    r"^reports/coder-ENV-65\.md$",
+    r"^ai-track/variants/common/nbexec\.py$",
     # ENV-63b: долг Q/V-трека — исправленные тесты.
     r"^tests/test_Q08\.py$",
     r"^tests/test_Q32\.py$",
