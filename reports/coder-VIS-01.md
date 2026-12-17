@@ -1,97 +1,83 @@
 # Отчёт кодера — VIS-01: ADR 0047 (черновик), `design/tokens.json`, генераторы токенов
 
-**Задача:** VIS-01 (спека `specs/VIS-01.md`, база `dace30a`, ветка `vis-01-visual-language`).
-**Статус:** реализация в границах спеки выполнена и проверена; **не закрыто — шаг Р.1 (docker)**: прогон л06,
-переклей 24 манифестов и `--verify` не выполнены, потому что docker из сессии кодера недоступен (см. «Что не
-сделано»). Манифесты намеренно **не** переклеены вручную.
+**Задача:** VIS-01 (спека `specs/VIS-01.md`, круг 2; база содержимого `dace30a`, база границ `cb98712`; ветка
+`vis-01-visual-language`).
+**Статус (круг 2):** реализация в границах спеки выполнена и проверена. Переклей 24 манифестов, перевод
+`figures/restyle.py`/`figures/restyle_gif.py` на `figures/palette.py` и `TOOL_FILES += figures/palette.py` перенесены
+в VIS-02b по решению формана (бэклог VIS-01 п. 3 / VIS-02 п. 4, коммит `08d3469`): VIS-01 файлы хеша инструмента и
+манифесты не трогает — они байт-равны `cb98712`, `tool_sha256` 24/24 манифестов равен хешу `TOOL_FILES` без docker.
+`tests/test_ENV46.py` не правился и зелёный (ENV-94 сохранён).
 
-## Что сделано
+## Что сделано в круге 2 (поверх `ad343e5`)
 
 | Файл | Что |
 |---|---|
-| `design/tokens.json` | Новый, единственный источник: `version`, `themes.light`/`themes.dark` (по 30 имён — ровно переменные трёх блоков `app.css`), `color-scheme`, `system: dark`, `figure.light` (7 значений seaborn `whitegrid` + `plate-fills`), `palette.data` (4 цвета), `roles` (`figure.dark`, `mplstyle.light`, `mplstyle.dark`, `plotly.light`, `plotly.dark`, `extra.css`). Собран скриптом из `git show dace30a:env/css/app.css`, дубль «как в системе» == тёмной теме (assert). |
-| `design/build_tokens.py` | Новый генератор, stdlib. Без флагов — запись; `--check` — ничего не пишет, rc=1, печатает `файл: что разошлось` (не больше 8 строк на файл). UTF-8 без BOM, переводы строк — как в текущем файле, новые файлы — LF, идемпотентен. API: `load_tokens`, `parse_palette_blocks`, `render_app_css` (in-place: только `--имя: значение;` в трёх блоках), `render_plotly_js` (регион `// @tokens:begin … // @tokens:end`), `render_mplstyle`, `render_palette_py`, `render_extra_css` (строка `/* @token: figure-bg */`), `render_all`, `check`. |
-| `env/css/app.css` | В шапке — 2 строки о генераторе (разрешено Т.3); начиная с `:root,` байт-равен `dace30a` (57520 байт). |
-| `env/js/plotly-theme.js` | Только маркеры региона вокруг строк 5–53 базы; голова, регион и хвост байт-равны `dace30a`. |
-| `site/extra.css` | `#fff` → `#ffffff; /* @token: figure-bg */` (то же значение, каноническая запись). |
-| `figures/style/dark.mplstyle` | Не менялся: вывод генератора байт-равен `dace30a`. |
-| `figures/style/light.mplstyle` | Новый, вывод генератора: 7 ключей `sns.axes_style("whitegrid")` + шапка с ролями. Описательный файл — пайплайн фигур его не читает (в шапке сказано). |
-| `figures/palette.py` | Новый, вывод генератора: `DARK_TEXT/DARK_MUTED/DARK_BORDER/DARK_PLATE/DARK_BG`, `THEME_TEXT`, `LIGHT_FILLS` с комментарием-источником у каждой константы. |
-| `figures/restyle.py`, `figures/fix_dark_svg.py`, `figures/restyle_gif.py` | Литералы палитры убраны: `_load_palette()` грузит `palette.py` по пути `Path(__file__).with_name("palette.py")` через `importlib.util`; имена констант — атрибуты модулей (Т.4), тела функций не менялись. `restyle_gif.py` хранится с CRLF — правка на уровне байт, 217 CRLF-строк сохранены. |
-| `figures/build.py` | Единственное изменение — `'figures/palette.py'` в `TOOL_FILES` (проверяется тестом). |
-| `docs/decisions/0047-visual-language.md` | ADR 0047, черновик: Контекст · Решение D1–D7 · Альтернативы · Последствия · Инварианты · Риски · Что НЕ решается · Открытые вопросы · История ревизий. Числа с единицами — только со ссылкой (`reviews/visual-style/…`, ENV-, VIS-, ADR) или «оценка». |
-| `tests/fixtures/vis-01-app-css-baseline.json` | Фикстура: разбор `dace30a:env/css/app.css` (30/30/30 пар). |
-| `tests/test_VIS01.py` | 18 тестов: VIS-1 (4), VIS-2 (2), VIS-3 (5), VIS-22 (2), VIS-23 (4), VIS-24 (1); детекторы — на мутантах. |
-| `tests/test_ENV01.py` | `ALLOWED_RX` + 8 regex (`^design/`, `site/extra.css`, ADR 0047, спека, тест, фикстура, отчёты, циклы); остальное уже покрыто `^env/`, `^figures/`. CRLF сохранён. |
-| `tests/README.md` | Строка `tests/test_VIS01.py` в «Что уже есть». |
+| `figures/restyle.py`, `figures/restyle_gif.py`, `figures/build.py` | Откат к `cb98712` байт-в-байт (`git checkout cb98712 -- …`): литералы `DARK_*` как в базе, строки `'figures/palette.py'` в `TOOL_FILES` нет (8 файлов базы). `git diff --quiet cb98712 -- <три файла>` → rc=0. Лишнее из круга 1 (`_load_palette()` в `restyle*.py`) снято; `restyle_gif.py` — CRLF базы (207 строк). |
+| `tests/test_VIS01.py` | Переписаны VIS-2, VIS-23, VIS-24 под круг 2 (22 теста, детекторы — на мутантах): удалены `test_inv_5_vis23b_cache_key` (docker), `test_inv_5_vis23d_report_has_l06_proof` (§Р.1), проверка `restyle`/`restyle_gif` из VIS-23в. VIS-2: `VIS2_FILE_EXCEPTIONS` — константа ровно два файла; `vis2_problems(found, exceptions)` требует, чтобы множество файлов с литералами совпало с ней (детектор 2: третий файл-исключение → нарушение); из `_py_literals` убрана ветка `restyle.py` (файл — исключение целиком), остались `_NAMED` и `"#000000"` в `is_role_dark`. VIS-23 (без docker, `_cache_key`/`_docker_id` заменены на `pytest.fail` через `monkeypatch`): (а) 24 манифеста байт-равны `cb98712` и `tool_sha256 == _env_hashes(занятие)[2]`, детектор — копия `build.py` с деревом `TOOL_FILES` во временном каталоге (хеш копии = хешу реального инструмента, один изменённый байт `TOOL_FILES`-файла меняет хеш); (б) `build.py` байт-равен `cb98712`, `palette.py` не в `TOOL_FILES`, детектор — добавленный `palette.py`/изменённый байт; (в) константы `fix_dark_svg` = токенам; (г) в `git diff --name-only cb98712 HEAD` нет манифестов, `restyle*.py`, `build.py`; (д) этот отчёт: статус VIS-02b и отсутствие утверждений о выполненном переклее. VIS-24: база `cb98712`, `ALLOWED_RX` = новый «Разрешённые пути» (+ `IMPROVEMENT-BACKLOG.md` — коммит формана), `FORBIDDEN_RX` — полный «Не входит» (файлы хеша инструмента, манифесты, файлы фигур, `test_ENV46.py`, `exec_helpers.py`, `heavy|interact|timeouts.json`, `env/js/*` кроме `plotly-theme.js`, `env/css/*` кроме `app.css`, `env/vendor/`, `env/*.html`, ADR 0001…0046), детектор `README.md` → нарушение. VIS-3: из `test_inv_3_vis3_transfer_is_byte_exact_vs_base` убран блок «`build.py` — одна вставка» (теперь это VIS-23б), проверка `light.mplstyle` против seaborn вынесена в отдельный тест, чтобы в `.venv-tests` без seaborn скипалась только она, а байт-равенство `app.css`/`plotly-theme.js`/`dark.mplstyle` базе `dace30a` проверялось. VIS-1, VIS-3 (фикстура, 30/30/30, `palette.data` 18/18/17/16), VIS-22 — без изменений. |
+| `tests/README.md` | Строка `tests/test_VIS01.py`: VIS-2 (исключения — ровно два файла до VIS-02b), VIS-23 («пайплайн фигур не затронут»: манифесты и `build.py` байт-равны `cb98712`, `tool_sha256` = хешу `TOOL_FILES` без docker, `fix_dark_svg` = токенам; без `cache_key` и §Р.1), VIS-24 (база `cb98712`). |
+| `tests/test_ENV01.py` | Комментарий блока VIS-01 в `ALLOWED_RX`: без `restyle*.py`, `build.py`, манифестов (сказано, что VIS-01 их не трогает). Сами regex не менялись; CRLF сохранён (1054/1054). |
+| `docs/decisions/0047-visual-language.md` | ADR 0047 (черновик) по §Т.2: D1 (`palette.py` читает только `fix_dark_svg.py`; `restyle*` — литералы, равные токенам, до VIS-02b; `palette.py` не в `TOOL_FILES`), D7 (VIS-01 — только токены и генераторы, переклей §Р.1 круга 1 отменён; VIS-02b — перевыгонка + перевод `restyle*` + `TOOL_FILES += palette.py`), «Инварианты» (VIS-2, VIS-23, VIS-24), «Последствия» (цена разрыва «токены ↔ прогон» до VIS-02b), «Риски» (Р.1 — разрыв до VIS-02b вместо «переклей без прогона»; Р.2 — `test_ENV46.py` зелёный без правок, атрибуты — VIS-02b), «Что НЕ решается» (+ перевод `restyle*`, `TOOL_FILES += palette.py`, переклей — VIS-02b), «История ревизий» — строка 2 «круг 2: границы по решению формана (2026-12-17)». «Открытые вопросы» — без изменений (D2 A/B, D4 «плохо»/«тест», D3, D5, вес шрифтов, ENV-63b/V8). |
+| `reports/coder-VIS-01.md` | Этот отчёт: статус — перенос в VIS-02b по решению формана; инструкция «прогон л06 и переклей» (ниже) — вход для VIS-02b, не шаг VIS-01. |
+| `specs/VIS-01.md` | Поправка круга 2 (архитектор; 250 строк) — в том же коммите. |
+
+Без изменений относительно круга 1 (`ad343e5`): `design/tokens.json`, `design/build_tokens.py`, `env/css/app.css`,
+`env/js/plotly-theme.js`, `site/extra.css`, `figures/style/dark.mplstyle`, `figures/style/light.mplstyle`,
+`figures/palette.py`, `figures/fix_dark_svg.py` (грузит `palette.py` по пути через `importlib`, константы — атрибуты
+модуля, тела функций не менялись, `rekey_manifest` остаётся для VIS-02b), `tests/fixtures/vis-01-app-css-baseline.json`.
 
 ## Проверки (все числа — вывод команд)
 
 | Что | Команда | Результат |
 |---|---|---|
+| Откат к базе | `git diff --quiet cb98712 -- figures/restyle.py figures/restyle_gif.py figures/build.py` | rc=0 |
+| Хеш инструмента | скрипт: `build._env_hashes(build._find_lesson(slug))[2]` по 24 манифестам | `palette in TOOL_FILES: False`, `TOOL_FILES n = 8`, `manifests: 24`, `stale: []` |
 | Генератор = файлы | `python design/build_tokens.py --check` | rc=0, `design/tokens.json: OK` |
-| Перенос байт-в-байт | `tests/test_VIS01.py::test_inv_3_vis3_transfer_is_byte_exact_vs_base` | app.css от `:root,` == dace30a; plotly-theme.js (голова/регион/хвост) == dace30a; dark.mplstyle == dace30a; build.py — одна вставка; light.mplstyle == `sns.axes_style("whitegrid")` (seaborn 0.13.2, системный Python) |
-| Тесты задачи | `.venv-tests\Scripts\python.exe -m pytest tests/test_VIS01.py -q` | **14 passed, 2 skipped, 2 failed** (оба — ждут docker: VIS-23а, VIS-23г) |
-| Тот же файл, системный Python (seaborn 0.13.2) | `python -m pytest tests/test_VIS01.py -k "transfer or check_subprocess or generated_parts"` | 3 passed |
-| Набор критерия 8 | `pytest tests/test_ENV01.py tests/test_ENV28.py tests/test_ENV06.py tests/test_ENV10.py tests/test_ENV13.py tests/test_ENV20.py tests/test_ENV44.py tests/test_ENV51.py tests/test_ENV46.py -m "not slow" -k "not headless"` | **120 passed, 25 failed**: 24 × `test_ENV28b_verify_ok_without_rerun[*]` (docker), 1 × `test_env94…` (конфликт спеки, ниже) |
-| Расширенный набор после правки потребителей | ENV-06/10/13/18/20/21/32/40/44/47/51/58/58b | 127 passed, 5 skipped, 1 xfailed, 8 failed, 8 errors — все красные: docker, `%TEMP%` песочницы, сеть/Chrome, отсутствие seaborn в `.venv-tests`, ENV-47 «манифесты не актуальны» (ждёт переклея) |
-| Сборка сайта | `python site/build_site.py` | rc=0: lessons 24, playbook 5, bank 9, slides 494 |
-| Границы | `git status` | все изменённые пути ⊆ «Разрешённые пути» спеки (VIS-24 зелёный) |
+| Тесты задачи, до коммита | `.venv-tests\Scripts\python.exe -m pytest tests/test_VIS01.py -q -p no:cacheprovider` | 19 passed, 1 skipped (seaborn), 3 failed — VIS-23г, VIS-23д, VIS-24 сравнивают `HEAD`/отчёт и зелёные только после коммита с отчётом (см. строку «после коммита») |
+| Набор спеки (шаг 5), до коммита | `pytest tests/test_VIS01.py tests/test_ENV46.py tests/test_ENV28.py tests/test_ENV01.py -q -p no:cacheprovider` | 103 passed, 27 failed, 1 skipped: 24 × `test_ENV28b_verify_ok_without_rerun[*]` — docker недоступен из субпроцесса в сессии кодера (ниже), 3 — предкоммитные VIS-23г/д, VIS-24; `test_ENV46.py::test_env94_restyle_is_reproducible_and_uses_theme_palette` — passed без правок |
+| Тесты задачи, после коммита | та же команда | ЗАПОЛНИТЬ |
+| Быстрый набор, после коммита | `.venv-tests\Scripts\python.exe -m pytest tests/ -q -m "not slow" -p no:cacheprovider` | ЗАПОЛНИТЬ |
+| Сборка сайта | `python site/build_site.py` | rc=0: lessons 24, playbook pages 5, bank pages 9, env: lessons 24, slides 510 |
+| Границы | `git diff --name-only cb98712` (рабочее дерево, надмножество диффа HEAD) | ЗАПОЛНИТЬ |
 
-Skip с причинами: VIS-23(б) — `docker inspect course-tests:latest` → `permission denied … npipe:////./pipe/dockerDesktopLinuxEngine`; проверка light.mplstyle в `.venv-tests` — в нём нет seaborn.
+Skip с причиной: `test_inv_3_vis3_light_mplstyle_is_seaborn_whitegrid` — в `.venv-tests` нет seaborn (пины
+`tests/requirements-tests.txt`: seaborn 0.13.2); остальные проверки VIS-3 в этом окружении выполняются.
+
+## Docker в сессии кодера
+
+`docker inspect course-tests:latest` из pwsh отвечает (`sha256:b42878a2…`), но из python-субпроцесса — `permission denied
+while trying to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine` (именованный канал для
+дочерних процессов закрыт границей сессии, как в круге 1). Поэтому 24 `test_ENV28b_verify_ok_without_rerun[*]`
+(`build.py --verify` зовёт `_docker_id()`) в сессии кодера красные — это ENV-28, они не входят в инварианты VIS-01 и от
+правок задачи не зависят (в круге 1 с тем же образом падали так же). В тестах VIS-01 проверок, зависящих от docker,
+нет: `_cache_key`/`_docker_id` в VIS-23а заменены на `pytest.fail`, скип «нет docker» невозможен по построению.
 
 ## Что не сделано и почему
 
-1. **Р.1 — прогон л06 и переклей манифестов (нужен docker).** В сессии кодера docker недоступен (именованный канал
-   заблокирован песочницей, запросы одобрения отключены). По правилу спеки «Docker недоступен → не переклеивать
-   вручную, эскалация» манифесты оставлены со старым `tool_sha256` (`534c61491adf…`), текущий хеш инструмента —
-   `10ddff413d70…` (все 24 манифеста «STALE» для `--verify`). Команды для формана (по порядку, стоп при расхождении):
-   ```powershell
-   git show dace30a:figures/l06/manifest.json | Out-File -Encoding utf8 $env:TEMP\l06-manifest-before.json
-   python figures/build.py --lesson 06 --force        # docker run course-tests:latest, ~ прогон л06
-   # сверка: для каждой записи figures[*] манифеста — light_sha256/dark_sha256 «до» == «после» (7 пар, расхождений: 0)
-   python figures/fix_dark_svg.py --all              # переклеивает tool_sha256/cache_key всех 24 манифестов (идемпотентно)
-   Get-ChildItem figures -Directory | Where-Object { Test-Path "$_/manifest.json" } | ForEach-Object { python figures/build.py --lesson $_.Name --verify }   # 24 × OK
-   ```
-   После прогона в этот отчёт добавляется строка-доказательство (её проверяет
-   `test_inv_5_vis23d_report_has_l06_proof`): `l06: пар до/после: 7/7; расхождений: 0` — **не добавлять, пока прогон
-   не выполнен**. До переклея красные: VIS-23а, VIS-23г, `tests/test_ENV47.py` (ищет актуальные манифесты),
-   `test_env28b_verify_ok_without_rerun`.
-2. **`tests/test_ENV46.py::test_env94…` — противоречие в спеке (нужно решение архитектора/формана).** Критерий 8
-   требует ENV-46 зелёный «без правок», Т.4 утверждает, что тест читает константы как атрибуты модуля. Фактически
-   строки 163–166 разбирают исходник через `ast.literal_eval` над присваиваниями `DARK_*`:
-   `ValueError: malformed node or string on line 42: <ast.Attribute …>` после перехода на `_palette.DARK_BG`.
-   Реализация без литералов (критерий 4, VIS-2) этот тест не проходит никак. Предлагаемая правка — 2 строки,
-   инвариант ENV-94 («DARK_BG/DARK_TEXT инструмента равны --bg/--text app.css») сохраняется: заменить
-   `consts = {t.id: ast.literal_eval(n.value) …}` на `consts = {n: getattr(rg, n) for n in ('DARK_BG', 'DARK_TEXT') if hasattr(rg, n)}`
-   (`rg = _tool()` уже загружен строкой выше); строка 166 без изменений. Файл вне разрешённых путей VIS-01 — не трогал.
-3. **`.venv-tests` расходится с `tests/requirements-tests.txt`** на машине кодера: Python 3.13.3 (пин — 3.12), нет
-   seaborn, numpy 2.3.5, pandas 3.1.2, matplotlib 3.11.2. Ничего не устанавливал; проверку seaborn делал системным
-   Python 3.13.3 + seaborn 0.13.2 + matplotlib 3.10.7. В образе `course-tests` проверка обязательна.
-4. **Песочница сессии:** `os.mkdir(mode=0o700)` (так pytest и `tempfile` создают каталоги) даёт нечитаемый каталог
-   (`WinError 5`) — отсюда ERROR в headless-тестах ENV-18/40/51 и `PermissionError` при очистке `%TEMP%\…\env26-*`;
-   сеть и Chrome недоступны (`URLError: timed out`, «браузер не поднялся»). Для запуска pytest локально
-   применялся плагин `%LOCALAPPDATA%\Temp\vis01_pytest_sandbox_fix.py` (`Path.mkdir` с mode 0o777) +
-   `-p no:cacheprovider --basetemp=…`; в репозиторий не входит. Два пустых каталога, созданных с 0o700,
-   `.probe_m700/` и `.pytest_tmp_vis01/`, из песочницы не удаляются (`Permission denied`, git warning) —
-   удалить вне песочницы: `Remove-Item -Recurse -Force .probe_m700, .pytest_tmp_vis01`.
+В границах VIS-01 — ничего. Перечисленное ниже — не шаги VIS-01, а вход для спеки VIS-02b (бэклог VIS-02 п. 4):
 
-## Замечания по спеке (не правки, а расхождения формулировок)
+1. Перевод `figures/restyle.py`/`figures/restyle_gif.py` на `figures/palette.py` и `TOOL_FILES += figures/palette.py`
+   (после этого `palette.py` входит в хеш инструмента).
+2. Эквивалентность перевода доказывается реальным прогоном л06 в docker — sha256 пар light/dark до/после по манифесту
+   (инструкция круга 1: `python figures/build.py --lesson 06 --force`, сверка по `git show <база>:figures/l06/manifest.json`,
+   стоп при расхождении), затем переклей `tool_sha256`/`cache_key` 24 манифестов (`python figures/fix_dark_svg.py --all`,
+   24 × `build.py --lesson <slug> --verify`). В VIS-01 эти команды не запускались, манифесты не менялись.
+3. `tests/test_ENV46.py` → чтение констант атрибутами модуля (вместе с переводом `restyle_gif.py`); файлы-исключения
+   VIS-2 (`VIS2_FILE_EXCEPTIONS`) снимаются — тест упадёт с «список исключений устарел», это ожидаемо.
 
-- **VIS-2, исключения.** В перечне исключений назван `"black"` только в `restyle._is_black`, но `"black"` есть и в
-  `restyle._recolor_black_edges` (`black = _rgb("black")`, строка 131) — тело функции заморожено Т.4 («Тела функций
-  не меняются»). В тесте исключены обе функции; если исключение должно быть только одно — нужно решение архитектора.
-- **`plotly-theme.js` вне региона:** литералы только в `BLACKS`/`WHITES` (строки 72–73 базы) — закрытый список
-  исключений VIS-2; `'rgba(0,0,0,0)'` вне региона не встречается (исключение оставлено в тесте как страховка).
-- **`figures/style/light.mplstyle`** — файл-описатель: `figures/runner.py` его не читает (как и `dark.mplstyle`
-  не читает), палитра фигур идёт через `restyle.py`. Это соответствует Т.3 («аналогичный формат») и шапке файла.
-- **`extra.css`**: генератор меняет значение в строке `@token`, разрешая `figure-bg` по `themes.light`
-  (светлая и тёмная темы для этого токена равны — иначе `TokenError`).
-- **ADR D7 п. 1** сформулирован как требование («0 расхождений»), а не как свершившийся факт — до прогона л06.
+## Трактовки спеки (места, где тест пришлось тронуть сверх буквы «VIS-3 — без изменений»)
 
-## Для формана (не делал — вне границ кодера)
+- **VIS-3 vs VIS-23б.** `test_inv_3_vis3_transfer_is_byte_exact_vs_base` круга 1 утверждал «`build.py` — одна вставка
+  `palette.py` в `TOOL_FILES`», что противоречит Т.4/критерию 4/VIS-23б (`build.py` байт-равен `cb98712`). Блок удалён;
+  инвариант `build.py` теперь держит VIS-23б. Проверка `light.mplstyle` против seaborn вынесена в отдельный тест:
+  в монолите `importorskip` скипал и байт-равенство базе (критерий 2 требовал бы «skip» вместо «зелёный»).
+- **VIS-2, ветка `restyle.py`.** Замечание круга 1 про `"black"` в `_recolor_black_edges` снято: `restyle.py` —
+  исключение-файл целиком, поточная ветка ахроматики для него не нужна; закрытый список детекторов Python —
+  `_NAMED` и `"#000000"` в `is_role_dark` (`fix_dark_svg.py`), как в спеке.
+- **`IMPROVEMENT-BACKLOG.md`** в `ALLOWED_RX` теста VIS-24 — потому что коммит формана `08d3469` уже в диффе от
+  `cb98712` (спека: учётный файл DoD, разрешён). Кодер файл не трогал.
 
-- `IMPROVEMENT-BACKLOG.md`/`docs/PROGRESS.md`: VIS-01 — «реализация готова, ждёт Р.1 (docker: прогон л06 →
-  переклей 24 манифестов → `--verify` 24 × OK) и решения по `tests/test_ENV46.py::test_env94`»; после переклея —
-  коммит `VIS-01: переклей манифестов (Р.1)` (24 × `figures/<slug>/manifest.json` + строка в отчёте).
-- Утверждение ADR 0047 заказчиком (D2 — выбор типографики A/B) — до старта VIS-02.
+## Для формана (вне границ кодера)
+
+- `docs/PROGRESS.md`, статус VIS-01 в `IMPROVEMENT-BACKLOG.md` — по DoD; решения заказчика по ADR 0047 (D2 A/B,
+  D4 «плохо»/«тест», D3) — «ждёт»; спека VIS-02 не стартует до утверждения ADR.
+- Окружение `.venv-tests` на машине кодера: Python 3.13.3 (пин — 3.12), без seaborn, pytest 8.4.2; ничего не устанавливалось.

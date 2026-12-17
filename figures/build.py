@@ -37,7 +37,6 @@ DOCKER_IMAGE = "course-tests:latest"
 TOOL_FILES = [
     'figures/runner.py',
     'figures/restyle.py',
-    'figures/palette.py',   # VIS-01: палитра restyle.py (генерируется из design/tokens.json)
     'figures/rc/matplotlibrc',
     'figures/style/dark.mplstyle',
     'figures/heavy.json',

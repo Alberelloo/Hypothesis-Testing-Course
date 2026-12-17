@@ -932,8 +932,9 @@ ALLOWED_RX = [
     r"^1\. Дизайн и анализ экспериментов/П3[^/]*/README\.md$",
     # VIS-01 (ADR 0047, черновик): единый источник токенов design/tokens.json + генератор design/build_tokens.py;
     # потребители: три блока env/css/app.css и регион env/js/plotly-theme.js (покрыты `^env/`), figures/palette.py,
-    # figures/style/*.mplstyle, figures/restyle*.py, figures/fix_dark_svg.py, figures/build.py и манифесты фигур
-    # (покрыты `^figures/`); строка @token в site/extra.css; ADR 0047, спека, тест с фикстурой, отчёты и циклы задачи.
+    # figures/style/*.mplstyle, figures/fix_dark_svg.py (покрыты `^figures/`); строка @token в site/extra.css;
+    # ADR 0047, спека, тест с фикстурой, отчёты и циклы задачи; файлы хеша инструмента (restyle*.py, build.py), манифесты фигур
+    # и tests/test_ENV46.py задача не трогает — байт-равны cb98712 (перевод restyle* на palette.py и переклей — VIS-02b).
     r"^design/",
     r"^site/extra\.css$",
     r"^docs/decisions/0047-.*\.md$",

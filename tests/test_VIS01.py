@@ -1,35 +1,39 @@
 """VIS-01 — единый источник палитры: design/tokens.json → генераторы файлов-потребителей (ADR 0047, черновик).
 
-Постановка — specs/VIS-01.md (бэклог VIS-01). Перенос, а не редизайн: три блока env/css/app.css, регион
-env/js/plotly-theme.js, figures/style/{dark,light}.mplstyle, figures/palette.py и строка `@token` в
-site/extra.css генерируются из design/tokens.json скриптом design/build_tokens.py; вид «Лектория», сайта
-и фигур не меняется (проверка на базе dace30a).
+Постановка — specs/VIS-01.md (бэклог VIS-01; круг 2 — границы по решению формана, коммит 08d3469). Перенос, а не
+редизайн: три блока env/css/app.css, регион env/js/plotly-theme.js, figures/style/{dark,light}.mplstyle,
+figures/palette.py и строка `@token` в site/extra.css генерируются из design/tokens.json скриптом
+design/build_tokens.py; вид «Лектория», сайта и фигур не меняется (база содержимого dace30a). Файлы хеша
+инструмента (figures/restyle.py, figures/restyle_gif.py, figures/build.py) и 24 манифеста VIS-01 не трогает —
+база границ cb98712; перевод restyle* на palette.py, TOOL_FILES += palette.py и переклей манифестов — VIS-02b.
 
 Инварианты (specs/VIS-01.md, раздел «Инварианты для тестов»):
 
   VIS-1   исполняемость+структурный  сгенерированные части файлов байт-равны выводу генератора из tokens.json;
-                                       `--check` через subprocess → rc=0; повторная запись в копии не меняет ни байта;
-                                       детектор: `--bg` светлой темы в копии репозитория → rc=1, вывод называет
-                                       `env/css/app.css` и `bg`.
+                                        `--check` через subprocess → rc=0; повторная запись в копии не меняет ни байта;
+                                        детектор: `--bg` светлой темы в копии репозитория → rc=1, вывод называет
+                                        `env/css/app.css` и `bg`.
   VIS-2   структурный                вне токенов нет литералов палитры в env/js/*.js, figures/*.py, figures/style/*,
-                                       site/extra.css (литерал: #rgb/#rrggbb/#rrggbbaa, rgb(/rgba(, white|black);
-                                       не считаются генерируемые файлы/регионы VIS-1 и закрытый список детекторов
-                                       ахроматики данных); детектор: '#e8eaed' вне исключений → файл, строка, литерал.
+                                        site/extra.css (литерал: #rgb/#rrggbb/#rrggbbaa, rgb(/rgba(, white|black);
+                                        не считаются генерируемые файлы/регионы VIS-1 и детекторы ахроматики данных);
+                                        закрытый список исключений-файлов — ровно два (restyle.py, restyle_gif.py до
+                                        VIS-02b): множество файлов с литералами равно ровно ему. Детекторы: '#e8eaed'
+                                        вне исключений → файл, строка, литерал; третий файл-исключение → нарушение.
   VIS-3   контентный                 палитра app.css (светлая, тёмная, дубль «как в системе») = фикстуре — разбору
-                                       `git show dace30a:env/css/app.css`: 30/30/30 пар, 0 расхождений;
-                                       themes.light/dark = фикстуре, themes.dark = дублю; palette.data — 4 цвета
-                                       в коде ноутбуков (18/18/17/16 из 24).
+                                        `git show dace30a:env/css/app.css`: 30/30/30 пар, 0 расхождений;
+                                        themes.light/dark = фикстуре, themes.dark = дублю; palette.data — 4 цвета
+                                        в коде ноутбуков (18/18/17/16 из 24).
   VIS-22  структурный+контентный     ADR 0047 — черновик: статус в первых 5 строках, заголовки D1–D7, оговорённые
-                                       термины; числа с единицами (px, МБ, ч, %) — в абзаце со ссылкой-источником
-                                       (reviews/, ADR, ENV-, VIS-) или словом «оценка».
-  VIS-23  структурный+исполняемость  переклей манифестов законен: (а) tool_sha256 24 манифестов = хешу инструмента
-                                       figures/build.py; (б) cache_key = _cache_key(nb, req, tool, docker_id) — без
-                                       docker skip с причиной; (в) константы трёх модулей = токенам; (г) отчёт кодера
-                                       содержит доказательство §Р.1: пары l06 до/после = числу записей манифеста,
-                                       «расхождений: 0».
-  VIS-24  структурный                `git diff --name-only dace30a` ⊆ «Разрешённые пути» спеки; в диффе нет ноутбуков,
-                                       site/build_site.py, env/build.py, figures/runner.py, figures/rc/*,
-                                       env/css/html-output.css и файлов фигур figures/<slug>/*.{svg,png,gif}.
+                                        термины; числа с единицами (px, МБ, ч, %) — в абзаце со ссылкой-источником
+                                        (reviews/, ADR, ENV-, VIS-) или словом «оценка».
+  VIS-23  структурный+контентный     пайплайн фигур не затронут (без docker): (а) 24 манифеста байт-равны cb98712,
+                                        tool_sha256 = _env_hashes(занятие)[2]; (б) build.py байт-равен cb98712,
+                                        palette.py не в TOOL_FILES; (в) константы fix_dark_svg = токенам; (г) в диффе
+                                        от cb98712 нет манифестов, restyle*.py, build.py; (д) отчёт кодера: переклей,
+                                        перевод restyle*, TOOL_FILES — VIS-02b. Детекторы (а), (б).
+  VIS-24  структурный                `git diff --name-only cb98712 HEAD` ⊆ «Разрешённые пути» спеки; в диффе нет путей
+                                        из «Не входит» (ноутбуки, файлы хеша инструмента, манифесты, файлы фигур,
+                                        test_ENV46.py, build_site.py, runner.py, rc/*, html-output.css …).
 """
 import ast
 import hashlib
@@ -45,7 +49,8 @@ import pytest
 
 from exec_helpers import ROOT
 
-BASE = 'dace30a'
+BASE = 'dace30a'          # база содержимого (перенос без редизайна): app.css, plotly-theme.js, dark.mplstyle
+BOUNDARY = 'cb98712'      # база границ (= dace30a + ENV-67 «Источники»): дифф задачи, файлы хеша инструмента, манифесты
 COURSE = ROOT / '1. Дизайн и анализ экспериментов'
 TOKENS = ROOT / 'design' / 'tokens.json'
 GEN = ROOT / 'design' / 'build_tokens.py'
@@ -62,19 +67,31 @@ REPORT = ROOT / 'reports' / 'coder-VIS-01.md'
 MANIFESTS = sorted(ROOT.glob('figures/*/manifest.json'))
 SLUGS = 24
 PALETTE_DATA_COUNTS = {'h0': 18, 'h1': 18, 'target': 17, 'neutral': 16}      # ноутбуков из 24 с цветом в коде
+# VIS-2: закрытый список исключений-файлов — ровно два (литералы палитры до VIS-02b, specs/VIS-01.md §Границы).
+VIS2_FILE_EXCEPTIONS = frozenset({'figures/restyle.py', 'figures/restyle_gif.py'})
 
-# «Разрешённые пути изменений» specs/VIS-01.md (§Границы) — тело VIS-24.
+# «Разрешённые пути изменений» specs/VIS-01.md (§Границы) — тело VIS-24. IMPROVEMENT-BACKLOG.md — только форман
+# (коммит 08d3469, учётный файл DoD).
 ALLOWED_RX = [
     r'^design/tokens\.json$', r'^design/build_tokens\.py$', r'^env/css/app\.css$', r'^env/js/plotly-theme\.js$',
     r'^site/extra\.css$', r'^figures/style/dark\.mplstyle$', r'^figures/style/light\.mplstyle$',
-    r'^figures/palette\.py$', r'^figures/restyle\.py$', r'^figures/fix_dark_svg\.py$', r'^figures/restyle_gif\.py$',
-    r'^figures/build\.py$', r'^figures/(l\d\d|p\d)/manifest\.json$', r'^docs/decisions/0047-.*\.md$',
-    r'^specs/VIS-01\.md$', r'^tests/test_VIS01\.py$', r'^tests/fixtures/vis-01-.*\.json$', r'^tests/test_ENV01\.py$',
-    r'^tests/README\.md$', r'^reports/(coder|tester|reviewer)-VIS-01\.md$', r'^reports/cycles/VIS-01-.*\.json$',
+    r'^figures/palette\.py$', r'^figures/fix_dark_svg\.py$', r'^docs/decisions/0047-.*\.md$',
+    r'^specs/VIS-01\.md$', r'^tests/test_VIS01\.py$', r'^tests/fixtures/vis-01-.*\.json$',
+    r'^tests/test_ENV01\.py$', r'^tests/README\.md$', r'^reports/(coder|tester|reviewer)-VIS-01\.md$',
+    r'^reports/cycles/VIS-01-.*\.json$', r'^IMPROVEMENT-BACKLOG\.md$',
 ]
+# «Не входит» specs/VIS-01.md (§Границы): любой путь из диффа здесь — нарушение VIS-24.
 FORBIDDEN_RX = [
-    r'\.ipynb$', r'^site/build_site\.py$', r'^env/build\.py$', r'^figures/runner\.py$', r'^figures/rc/',
-    r'^env/css/html-output\.css$', r'^figures/[^/]+/.*\.(svg|png|gif)$',
+    r'\.ipynb$',                                                   # ноутбуки (в т.ч. ядра 03/07/12/15, П1–П4)
+    r'^site/build_site\.py$', r'^env/build\.py$', r'^env/[^/]+\.html$', r'^env/vendor/',
+    r'^env/css/(?!app\.css$)', r'^env/js/(?!plotly-theme\.js$)',  # html-output.css; env/js/* кроме plotly-theme.js
+    r'^figures/runner\.py$', r'^figures/rc/', r'^figures/(heavy|interact|timeouts)\.json$',
+    r'^tests/exec_helpers\.py$',                                   # остальное из TOOL_FILES
+    r'^figures/build\.py$', r'^figures/restyle[^/]*\.py$',       # файлы хеша инструмента: перевод — VIS-02b
+    r'^figures/[^/]+/manifest\.json$', r'^figures/[^/]+/(numbers\.md|run-outputs\.json)$',
+    r'^figures/[^/]+/.*\.(svg|png|gif)$',                         # манифесты и файлы фигур (ENV-1)
+    r'^tests/test_ENV46\.py$',                                     # читает DARK_* через ast.literal_eval — без правок
+    r'^docs/decisions/(?!0047-)',                                  # ADR 0001…0046 не переписываются
 ]
 
 
@@ -94,6 +111,14 @@ def _git(*args):
     return r.stdout if r.returncode == 0 else None
 
 
+def _changed_paths(base):
+    """Пути `git diff --name-only <base> HEAD`; без git-объекта — skip с причиной."""
+    names = _git('diff', '--name-only', base, 'HEAD')
+    if names is None:
+        pytest.skip(f'нет git-объекта {base} (база границ задачи)')
+    return [n for n in names.decode('utf-8').splitlines() if n]
+
+
 def _generator():
     return _load('build_tokens_vis01', GEN)
 
@@ -106,6 +131,21 @@ def _copy_repo(tmp_path):
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / rel, dst)
     return repo
+
+
+def _copy_tool_tree(tmp_path):
+    """Копия figures/build.py с деревом TOOL_FILES во временном каталоге (детектор VIS-23а): ROOT копии —
+    временный каталог, ноутбук занятия — пустой JSON (в хеш инструмента [2] не входит)."""
+    real = _load('figures_build_vis01', ROOT / 'figures' / 'build.py')
+    repo = tmp_path / 'repo'
+    for rel in ('figures/build.py', *real.TOOL_FILES, 'tests/requirements-tests.txt'):
+        dst = repo / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / rel, dst)
+    lesson = repo / real.COURSE / '06. Копия'
+    lesson.mkdir(parents=True)
+    (lesson / 'lecture.ipynb').write_bytes(b'{}')
+    return _load('figures_build_vis01_copy', repo / 'figures' / 'build.py'), lesson
 
 
 def _run_check(repo):
@@ -172,7 +212,7 @@ REGION_BEGIN, REGION_END = '// @tokens:begin', '// @tokens:end'
 
 def _py_literals(rel, text):
     """[(номер строки, литерал)] — строковые константы-цвета вне docstring; закрытый список исключений —
-    детекторы ахроматики данных (specs/VIS-01.md, VIS-2)."""
+    детектор ахроматики данных (specs/VIS-01.md, VIS-2): _NAMED и аргумент "#000000" в is_role_dark."""
     tree = ast.parse(text)
     docs = set()
     for node in ast.walk(tree):
@@ -193,9 +233,7 @@ def _py_literals(rel, text):
             m = COLOR_RX.search(node.value)
             if m:
                 fn = stack[-1] if stack else ''
-                achromatic = (rel == 'figures/restyle.py' and node.value == 'black'
-                              and fn in ('_is_black', '_recolor_black_edges')) or \
-                             (rel == 'figures/fix_dark_svg.py' and node.value == '#000000' and fn == 'is_role_dark')
+                achromatic = rel == 'figures/fix_dark_svg.py' and node.value == '#000000' and fn == 'is_role_dark'
                 if not achromatic:
                     hits.append((node.lineno, m.group(0)))
         for child in ast.iter_child_nodes(node):
@@ -229,7 +267,8 @@ def _text_literals(rel, text, comment_rx):
 
 
 def scan_color_literals(files):
-    """[(файл, строка, литерал)] — литералы палитры вне токенов; files — [(относительный путь, текст)]."""
+    """[(файл, строка, литерал)] — литералы палитры вне токенов; files — [(относительный путь, текст)].
+    Исключения-файлы (VIS2_FILE_EXCEPTIONS) не вычитаются — их проверяет vis2_problems по множеству файлов."""
     out = []
     for rel, text in sorted(files):
         if rel in GENERIC:
@@ -244,6 +283,19 @@ def scan_color_literals(files):
     return out
 
 
+def vis2_problems(found, exceptions):
+    """Нарушения VIS-2: found — множество файлов с литералами вне генерируемых регионов, exceptions — закрытый
+    список исключений-файлов (ровно два). Множества обязаны совпасть: файл с литералом вне списка — нарушение,
+    даже если его добавить в исключения (тогда список не равен ровно двум файлам с литералами); исключение без
+    литералов — список устарел (VIS-02b перевёл файл на токены)."""
+    problems = []
+    if found - exceptions:
+        problems.append(f'литералы палитры вне токенов и исключений: {sorted(found - exceptions)}')
+    if exceptions - found:
+        problems.append(f'файлы-исключения без литералов (список исключений устарел): {sorted(exceptions - found)}')
+    return problems
+
+
 def _scope():
     files = []
     for pattern in ('env/js/*.js', 'figures/*.py', 'figures/style/*'):
@@ -252,31 +304,44 @@ def _scope():
     return files
 
 
-def test_inv_2_vis2_no_palette_literals_outside_tokens():
-    """VIS-2: в env/js/*.js, figures/*.py, figures/style/*, site/extra.css вне генерируемого и исключений
-    нет литералов палитры."""
+def test_inv_2_vis2_files_with_literals_are_exactly_the_two_exceptions():
+    """VIS-2: множество файлов с литералами палитры вне генерируемых регионов и детекторов ахроматики равно ровно
+    VIS2_FILE_EXCEPTIONS (figures/restyle.py, figures/restyle_gif.py — литералы до VIS-02b); в остальных файлах
+    env/js/*.js, figures/*.py, figures/style/*, site/extra.css литералов нет."""
     files = _scope()
     assert {rel for rel, _ in files} >= {PLOTLY_JS, 'figures/restyle.py', 'figures/fix_dark_svg.py',
                                          'figures/restyle_gif.py', 'figures/runner.py', 'figures/build.py',
                                          MPL_DARK, MPL_LIGHT, EXTRA_CSS}
-    assert scan_color_literals(files) == []
+    assert len(VIS2_FILE_EXCEPTIONS) == 2, VIS2_FILE_EXCEPTIONS
+    hits = scan_color_literals(files)
+    assert [h for h in hits if h[0] not in VIS2_FILE_EXCEPTIONS] == []
+    assert vis2_problems({rel for rel, _, _ in hits}, VIS2_FILE_EXCEPTIONS) == []
 
 
 def test_inv_2_vis2_detector_reports_file_line_literal():
-    """VIS-2, детектор: '#e8eaed' вне исключений → нарушение называет файл, строку и литерал (Python и JS)."""
+    """VIS-2, детектор 1: '#e8eaed' вне исключений → нарушение называет файл, строку и литерал (Python и JS);
+    детектор 2: третий файл-исключение → нарушение."""
     py = scan_color_literals([('figures/synthetic.py', 'X = 1\nY = "#e8eaed"\n')])
     assert py == [('figures/synthetic.py', 2, '#e8eaed')], py
     js = scan_color_literals([('env/js/synthetic.js', "const c = '#e8eaed'; // #123456\n")])
     assert js == [('env/js/synthetic.js', 1, '#e8eaed')], js
-    # docstring и разрешённые детекторы ахроматики (black в _is_black, #000000 в is_role_dark) — не нарушение
+    problems = vis2_problems({h[0] for h in py + js} | VIS2_FILE_EXCEPTIONS, VIS2_FILE_EXCEPTIONS)
+    assert len(problems) == 1, problems
+    assert 'figures/synthetic.py' in problems[0] and 'env/js/synthetic.js' in problems[0], problems
+    # файл с литералом, добавленный в исключения, — всё равно нарушение: список исключений ровно два файла
+    three = VIS2_FILE_EXCEPTIONS | {'figures/runner.py'}
+    problems = vis2_problems(VIS2_FILE_EXCEPTIONS, three)
+    assert len(problems) == 1 and 'figures/runner.py' in problems[0], problems
+    # docstring и разрешённые детекторы ахроматики (_NAMED, #000000 в is_role_dark) — не литералы
     ok = scan_color_literals([
-        ('figures/restyle.py', '"""#e8eaed"""\ndef _is_black(color):\n    return _near(color, "black")\n'),
-        ('figures/fix_dark_svg.py', 'def is_role_dark(c):\n    return _near(c, "#000000")\n'),
+        ('figures/synthetic.py', '"""#e8eaed"""\nX = 1\n'),
+        ('figures/fix_dark_svg.py', '_NAMED = {"white": "#ffffff", "black": "#000000"}\n'
+                                    'def is_role_dark(c):\n    return _near(c, "#000000")\n'),
     ])
     assert ok == [], ok
-    # тот же black в другой функции — нарушение
-    bad = scan_color_literals([('figures/restyle.py', 'def paint(c):\n    return _rgb("black")\n')])
-    assert bad == [('figures/restyle.py', 2, 'black')], bad
+    # тот же #000000 в другой функции fix_dark_svg.py — литерал
+    bad = scan_color_literals([('figures/fix_dark_svg.py', 'def paint(c):\n    return _near(c, "#000000")\n')])
+    assert bad == [('figures/fix_dark_svg.py', 2, '#000000')], bad
 
 
 # ---------------------------------------------------------------- VIS-3: палитра сохранена
@@ -326,10 +391,9 @@ def _code(nb):
 
 def test_inv_3_vis3_transfer_is_byte_exact_vs_base():
     """VIS-3 (перенос, не редизайн): app.css начиная с `:root,` байт-равен dace30a; plotly-theme.js вне региона
-    @tokens (и сам регион) байт-равен dace30a (строки 5–53); dark.mplstyle байт-равен dace30a; figures/build.py
-    отличается от dace30a только добавлением figures/palette.py в TOOL_FILES; light.mplstyle — 7 значений
-    sns.axes_style("whitegrid") (seaborn 0.13.2 закреплён; без seaborn — skip с причиной)."""
-    base = {rel: _git('show', f'{BASE}:{rel}') for rel in (APP_CSS, PLOTLY_JS, MPL_DARK, 'figures/build.py')}
+    @tokens (и сам регион) байт-равен dace30a (строки 5–53); dark.mplstyle байт-равен dace30a; light.mplstyle
+    существует (файлы хеша инструмента — VIS-23, база cb98712)."""
+    base = {rel: _git('show', f'{BASE}:{rel}') for rel in (APP_CSS, PLOTLY_JS, MPL_DARK)}
     if any(v is None for v in base.values()):
         pytest.skip(f'нет объектов git {BASE} (сравнить с базей нельзя)')
     # app.css: шапка-комментарий может быть переписана, всё начиная с `:root,` — байт-в-байт
@@ -342,18 +406,14 @@ def test_inv_3_vis3_transfer_is_byte_exact_vs_base():
     region, tail = rest.split(REGION_END + '\n', 1)
     assert head == ''.join(old_lines[:4]) and region == ''.join(old_lines[4:53]), 'регион @tokens ≠ строк 5–53 базы'
     assert tail == ''.join(old_lines[53:]), 'хвост plotly-theme.js ≠ базе'
-    # dark.mplstyle — целиком как в базе
+    # dark.mplstyle — целиком как в базе; light.mplstyle — новый файл генератора
     assert (ROOT / MPL_DARK).read_bytes() == base[MPL_DARK]
-    # build.py — единственное изменение: строка figures/palette.py в TOOL_FILES
-    import difflib
-    new_lines = (ROOT / 'figures' / 'build.py').read_bytes().decode('utf-8').splitlines(keepends=True)
-    old_src = base['figures/build.py'].decode('utf-8')
-    ops = [op for op in difflib.SequenceMatcher(None, old_src.splitlines(keepends=True), new_lines).get_opcodes()
-           if op[0] != 'equal']
-    assert len(ops) == 1 and ops[0][0] == 'insert', ops
-    added = new_lines[ops[0][3]:ops[0][4]]
-    assert len(added) == 1 and "'figures/palette.py'" in added[0], added
-    # light.mplstyle = seaborn whitegrid (критерий 3 спеки)
+    assert (ROOT / MPL_LIGHT).is_file()
+
+
+def test_inv_3_vis3_light_mplstyle_is_seaborn_whitegrid():
+    """VIS-3 (критерий 2): 7 значений light.mplstyle = sns.axes_style("whitegrid") (seaborn 0.13.2 закреплён;
+    в окружении без seaborn — skip с причиной)."""
     sns = pytest.importorskip('seaborn', reason='в окружении нет seaborn (пины tests/requirements-tests.txt: seaborn 0.13.2)')
     style = dict(line.split(':', 1) for line in (ROOT / MPL_LIGHT).read_text(encoding='utf-8').splitlines()
                  if line and not line.startswith('#'))
@@ -405,71 +465,146 @@ def test_inv_4_vis22_numbers_with_units_have_source():
     assert bad == [], bad
 
 
-# ---------------------------------------------------------------- VIS-23: переклей манифестов законен
+# ---------------------------------------------------------------- VIS-23: пайплайн фигур не затронут (без docker)
 
 def _manifests():
     assert len(MANIFESTS) == SLUGS, len(MANIFESTS)
     return [(p, json.loads(p.read_text(encoding='utf-8'))) for p in MANIFESTS]
 
 
-def test_inv_5_vis23a_manifest_tool_sha():
-    """VIS-23(а): manifest.tool_sha256 == figures/build.py::_env_hashes(занятие)[2] для всех 24 слогов."""
+def test_inv_5_vis23a_manifests_untouched_and_tool_sha(monkeypatch):
+    """VIS-23(а): 24 манифеста байт-равны cb98712; manifest.tool_sha256 == figures/build.py::_env_hashes(занятие)[2]
+    (чистые хеши файлов TOOL_FILES; _cache_key и _docker_id не вызываются — docker не нужен)."""
     build = _load('figures_build_vis01', ROOT / 'figures' / 'build.py')
-    stale = [m['slug'] for _, m in _manifests()
-             if m.get('tool_sha256') != build._env_hashes(build._find_lesson(m['slug']))[2]]
-    assert stale == [], f'манифесты не переклеены к текущему инструменту: {stale} (ждёт прогона l06, §Р.1)'
+    monkeypatch.setattr(build, '_cache_key', lambda *a, **k: pytest.fail('VIS-23 не зовёт _cache_key (docker)'))
+    monkeypatch.setattr(build, '_docker_id', lambda *a, **k: pytest.fail('VIS-23 не зовёт _docker_id (docker)'))
+    changed, stale = [], []
+    for p, m in _manifests():
+        rel = p.relative_to(ROOT).as_posix()
+        base = _git('show', f'{BOUNDARY}:{rel}')
+        if base is None:
+            pytest.skip(f'нет объекта git {BOUNDARY}:{rel} (сравнить манифест с базей нельзя)')
+        if p.read_bytes() != base:
+            changed.append(rel)
+        if m.get('tool_sha256') != build._env_hashes(build._find_lesson(m['slug']))[2]:
+            stale.append(m['slug'])
+    assert changed == [], f'манифесты изменены относительно {BOUNDARY}: {changed}'
+    assert stale == [], f'tool_sha256 ≠ хешу TOOL_FILES ({BOUNDARY}): {stale}'
 
 
-def test_inv_5_vis23b_cache_key():
-    """VIS-23(б): cache_key == _cache_key(nb, req, tool, docker_id); docker_image_id манифеста = образу; без docker — skip."""
+def test_inv_5_vis23a_detector_changed_tool_byte_changes_hash(tmp_path):
+    """VIS-23(а), детектор: в копии build.py (дерево TOOL_FILES во временном каталоге) изменён один байт
+    файла TOOL_FILES → _env_hashes(занятие)[2] меняется; без правки хеш копии равен хешу реального инструмента."""
+    real = _load('figures_build_vis01', ROOT / 'figures' / 'build.py')
+    copy, lesson = _copy_tool_tree(tmp_path)
+    assert copy.ROOT != real.ROOT and copy._find_lesson('l06') == lesson
+    before = copy._env_hashes(lesson)[2]
+    assert before == copy._env_hashes(lesson)[2], 'хеш инструмента недетерминирован'
+    assert before == real._env_hashes(real._find_lesson('l06'))[2], 'копия дерева TOOL_FILES ≠ реальному инструменту'
+    victim = copy.ROOT / copy.TOOL_FILES[0]
+    data = victim.read_bytes()
+    victim.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))      # изменён ровно один байт
+    assert copy._env_hashes(lesson)[2] != before
+
+
+def vis23b_problems(tool_files, build_bytes, base_bytes):
+    """Нарушения VIS-23(б): figures/build.py байт-равен базе границ; 'figures/palette.py' не в TOOL_FILES."""
+    problems = []
+    if build_bytes != base_bytes:
+        problems.append(f'figures/build.py ≠ {BOUNDARY}')
+    if 'figures/palette.py' in tool_files:
+        problems.append("'figures/palette.py' в TOOL_FILES (TOOL_FILES += palette.py — VIS-02b)")
+    return problems
+
+
+def test_inv_5_vis23b_build_py_untouched():
+    """VIS-23(б): figures/build.py байт-равен cb98712; 'figures/palette.py' in build.TOOL_FILES — False."""
+    base = _git('show', f'{BOUNDARY}:figures/build.py')
+    if base is None:
+        pytest.skip(f'нет объекта git {BOUNDARY}:figures/build.py (сравнить с базей нельзя)')
     build = _load('figures_build_vis01', ROOT / 'figures' / 'build.py')
-    try:
-        docker_id = build._docker_id()
-    except SystemExit as e:
-        pytest.skip(f'docker недоступен: {e}')
-    bad = [m['slug'] for _, m in _manifests()
-           if m.get('docker_image_id') != docker_id
-           or m.get('cache_key') != build._cache_key(m['notebook_sha256'], m['requirements_sha256'],
-                                                     m['tool_sha256'], docker_id)]
-    assert bad == [], bad
+    assert vis23b_problems(build.TOOL_FILES, (ROOT / 'figures' / 'build.py').read_bytes(), base) == []
 
 
-def test_inv_5_vis23c_constants_equal_tokens():
-    """VIS-23(в): константы restyle/fix_dark_svg/restyle_gif = themes.dark.* и figure.light.text (без литералов)."""
-    dark = json.loads(TOKENS.read_text(encoding='utf-8'))['themes']['dark']
-    light = json.loads(TOKENS.read_text(encoding='utf-8'))['figure']['light']
-    restyle = _load('restyle_vis01', ROOT / 'figures' / 'restyle.py')
+def test_inv_5_vis23b_detector_palette_in_tool_files_is_violation():
+    """VIS-23(б), детектор: список TOOL_FILES с добавленным figures/palette.py → нарушение; изменённый build.py →
+    нарушение."""
+    build = _load('figures_build_vis01', ROOT / 'figures' / 'build.py')
+    cur = (ROOT / 'figures' / 'build.py').read_bytes()
+    problems = vis23b_problems([*build.TOOL_FILES, 'figures/palette.py'], cur, cur)
+    assert len(problems) == 1 and 'palette.py' in problems[0], problems
+    problems = vis23b_problems(build.TOOL_FILES, cur + b'\n', cur)
+    assert len(problems) == 1 and 'build.py' in problems[0], problems
+
+
+def test_inv_5_vis23c_fix_dark_svg_constants_equal_tokens():
+    """VIS-23(в): fix_dark_svg.DARK_TEXT == themes.dark.text, DARK_PLATE == themes.dark['bg-soft'],
+    THEME_TEXT == figure.light.text (атрибуты модуля, импорт по пути; restyle* и ENV-46 не участвуют)."""
+    tokens = json.loads(TOKENS.read_text(encoding='utf-8'))
     fix = _load('fix_dark_svg_vis01', ROOT / 'figures' / 'fix_dark_svg.py')
-    gif = _load('restyle_gif_vis01', ROOT / 'figures' / 'restyle_gif.py')
-    assert (restyle.DARK_TEXT, restyle.DARK_MUTED, restyle.DARK_BORDER, restyle.DARK_PLATE) == \
-        (dark['text'], dark['muted'], dark['border'], dark['bg-soft'])
-    assert (fix.DARK_TEXT, fix.DARK_PLATE, fix.THEME_TEXT) == (dark['text'], dark['bg-soft'], light['text'])
-    assert list(fix.LIGHT_FILLS) == light['plate-fills']
-    assert (gif.DARK_TEXT, gif.DARK_BG) == (dark['text'], dark['bg'])
+    assert fix.DARK_TEXT == tokens['themes']['dark']['text']
+    assert fix.DARK_PLATE == tokens['themes']['dark']['bg-soft']
+    assert fix.THEME_TEXT == tokens['figure']['light']['text']
+    assert list(fix.LIGHT_FILLS) == tokens['figure']['light']['plate-fills']
 
 
-def test_inv_5_vis23d_report_has_l06_proof():
-    """VIS-23(г): reports/coder-VIS-01.md содержит доказательство §Р.1 — пары l06 до/после = числу записей
-    манифеста l06, «расхождений: 0»."""
-    l06 = json.loads((ROOT / 'figures' / 'l06' / 'manifest.json').read_text(encoding='utf-8'))
+VIS23_FORBIDDEN_RX = [r'^figures/[^/]+/manifest\.json$', r'^figures/restyle[^/]*\.py$', r'^figures/build\.py$']
+
+
+def test_inv_5_vis23g_diff_touches_no_figure_pipeline_files():
+    """VIS-23(г): `git diff --name-only cb98712 HEAD` не содержит figures/<slug>/manifest.json,
+    figures/restyle*.py, figures/build.py."""
+    changed = _changed_paths(BOUNDARY)
+    bad = [n for n in changed if any(re.search(rx, n) for rx in VIS23_FORBIDDEN_RX)]
+    assert bad == [], f'файлы пайплайна фигур в диффе от {BOUNDARY}: {bad}'
+
+
+# VIS-23(д): утверждения, которых в отчёте VIS-01 быть не должно (переклей и доказательство — VIS-02b).
+REPORT_FORBIDDEN_RX = [
+    r'переклей выполнен', r'манифесты актуальны после переклея', r'доказательство §Р\.1',
+    r'^l06: пар до/после: \d+/\d+; расхождений: 0\s*$',          # строка-доказательство прогона л06 (круг 1)
+]
+
+
+def test_inv_5_vis23d_report_status_is_deferred_to_vis02b():
+    """VIS-23(д): reports/coder-VIS-01.md — статус «переклей, перевод restyle*, TOOL_FILES — VIS-02b»; нет
+    утверждений «переклей выполнен» / «манифесты актуальны после переклея» / «доказательство §Р.1»."""
     if not REPORT.is_file():
         pytest.fail(f'нет отчёта {REPORT.relative_to(ROOT).as_posix()}')
-    m = re.search(r'^l06: пар до/после: (\d+)/(\d+); расхождений: 0\s*$', REPORT.read_text(encoding='utf-8'), re.M)
-    if m is None:
-        pytest.fail('в reports/coder-VIS-01.md нет доказательства §Р.1 (прогон l06 в docker, «расхождений: 0»)')
-    assert (int(m.group(1)), int(m.group(2))) == (len(l06['figures']), len(l06['figures']))
+    text = REPORT.read_text(encoding='utf-8')
+    paragraphs = [p.replace('\n', ' ').lower() for p in re.split(r'\n\s*\n', text)]
+    status = [p for p in paragraphs
+              if 'vis-02b' in p and 'перекле' in p and 'restyle' in p and 'tool_files' in p]
+    assert status, 'в reports/coder-VIS-01.md нет статуса: переклей, перевод restyle*, TOOL_FILES — VIS-02b'
+    for rx in REPORT_FORBIDDEN_RX:
+        assert not re.search(rx, text, re.M | re.I), f'в reports/coder-VIS-01.md есть утверждение {rx!r}'
 
 
 # ---------------------------------------------------------------- VIS-24: границы задачи
 
+def outside_allowed(paths):
+    """Пути вне «Разрешённых путей» (ALLOWED_RX) — тело VIS-24."""
+    return [n for n in paths if not any(re.match(rx, n) for rx in ALLOWED_RX)]
+
+
 def test_inv_6_vis24_diff_within_allowed_paths():
-    """VIS-24: изменённые с dace30a пути ⊆ «Разрешённые пути»; нет ноутбуков, build_site.py, runner.py,
-    figures/rc/*, html-output.css и файлов фигур."""
-    names = _git('diff', '--name-only', BASE)
-    if names is None:
-        pytest.skip(f'нет git-объекта {BASE} (база задачи)')
-    changed = [n for n in names.decode('utf-8').splitlines() if n]
-    outside = [n for n in changed if not any(re.match(rx, n) for rx in ALLOWED_RX)]
+    """VIS-24: `git diff --name-only cb98712 HEAD` ⊆ «Разрешённые пути» спеки; в диффе нет ни одного пути
+    из «Не входит» (ноутбуки, файлы хеша инструмента, манифесты и файлы фигур, test_ENV46.py, build_site.py,
+    runner.py, figures/rc/*, html-output.css …)."""
+    changed = _changed_paths(BOUNDARY)
+    outside = outside_allowed(changed)
     assert outside == [], f'вне разрешённых путей: {outside}'
     forbidden = [n for n in changed if any(re.search(rx, n) for rx in FORBIDDEN_RX)]
     assert forbidden == [], forbidden
+
+
+def test_inv_6_vis24_detector_path_outside_list_is_violation():
+    """VIS-24, детектор: путь вне списка (README.md) → нарушение; пути списка — нет; пути из «Не входит» — нарушение."""
+    assert outside_allowed(['README.md']) == ['README.md']
+    assert outside_allowed(['design/tokens.json', 'figures/fix_dark_svg.py', 'tests/test_VIS01.py',
+                            'IMPROVEMENT-BACKLOG.md']) == []
+    banned = ['1. Дизайн и анализ экспериментов/06. X/lecture.ipynb', 'figures/build.py', 'figures/restyle_gif.py',
+              'tests/test_ENV46.py', 'figures/l06/manifest.json', 'figures/l06/c1-light.svg', 'figures/runner.py',
+              'figures/rc/matplotlibrc', 'env/css/html-output.css', 'env/js/other.js', 'env/vendor/x.js',
+              'env/build.py', 'env/presenter.html', 'site/build_site.py', 'docs/decisions/0046-reader-repository.md']
+    assert [n for n in banned if not any(re.search(rx, n) for rx in FORBIDDEN_RX)] == []
