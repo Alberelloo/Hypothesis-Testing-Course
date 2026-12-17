@@ -11,6 +11,7 @@
 """
 import ast
 import copy
+import hashlib
 import importlib.util
 import re
 import shutil
@@ -352,17 +353,135 @@ def test_inv_4_q32_commits_within_whitelist_and_no_notebooks():
     print(f"\n[info] Q32 INV-4: коммитов {len(Q32_COMMITS)}, файлов {len(touched)}: {sorted(touched)}")
 
 
-def test_inv_4_frozen_sources_equal_base():
-    """INV-4(в) (структурный, Q-INV-A): `tests/hours_canon.py`, `PLAN.md`, README курса и занятий 10 и 16
-    на HEAD побайтно равны версии Q32_BASE."""
-    changed = []
-    for rel in FROZEN:
-        base = _git("show", f"{Q32_BASE}:{rel}", text=False)
-        head = (ROOT / rel).read_bytes()
-        if base != head:
-            changed.append(rel)
+def test_inv_4_frozen_sources_equal_base_or_registered_layers():
+    """INV-4(в) (структурный, Q-INV-A): `tests/hours_canon.py`, `PLAN.md`, README курса и занятий 10 и 16 на HEAD
+    побайтно равны версии Q32_BASE — либо (ENV-63b) ровно зарегистрированному состоянию слоя FROZEN_LAYERS
+    (правки ENV-56a и ENV-60 после Q32_BASE). Точность и полнота записи — test_inv_4_frozen_layers_exact_and_complete,
+    детекторы — test_inv_4_frozen_detectors."""
+    head = {rel: (ROOT / rel).read_bytes() for rel in FROZEN}
+    changed = frozen_state_errors(head)
     assert not changed, f"изменены замороженные файлы: {changed}"
-    print(f"\n[info] Q32 INV-4: замороженных файлов без изменений {len(FROZEN)}")
+    base_eq = [rel for rel in FROZEN if head[rel] == _git("show", f"{Q32_BASE}:{rel}", text=False)]
+    print(f"\n[info] Q32 INV-4: замороженных файлов {len(FROZEN)}; равны базе {len(base_eq)}: {base_eq}; "
+          f"в зарегистрированном состоянии {len(FROZEN) - len(base_eq)}")
+
+
+# ENV-63b: Q-INV-A после Q32_BASE. Замороженные файлы меняли только зарегистрированные слои — формат записи как в
+# ADR 0042 (PINNED_EDITS: задача, полный хеш коммита, sha256 содержимого после коммита): ENV-56a (README курса под
+# структуру читателя: README курса; hours_canon.py — NORM_LINE без «Критерий — ADR 0007, ревизии B29 и Q13.») и
+# ENV-60 (паспорт «> **Курс:**» убран из README занятий, в том числе 10 и 16; hours_canon.py). PLAN.md с базы не
+# менялся. Норма: на HEAD файл побайтно равен базе или зарегистрированному состоянию; всякий иной коммит после базы,
+# тронувший замороженный файл, — нарушение (полнота записи).
+HOURS_CANON, COURSE_README, L10_README, L16_README = FROZEN[0], FROZEN[2], FROZEN[3], FROZEN[4]
+ENV56A_COMMIT = "d9bf1d465c8bbedd1195986c7264ec31c235a83e"
+ENV60_COMMIT = "8a5bc40c3f658c1dac0c1fd7fe09e219a36d7ec3"
+FROZEN_LAYERS = {  # файл -> [(задача, коммит, sha256 содержимого после коммита)], от старого слоя к новому
+    HOURS_CANON: [("ENV-56a", ENV56A_COMMIT, "8c64034d6f0ee3245d3be935aac3a689e85d93e2cd8237942402bf4d4e359ec2"),
+                  ("ENV-60", ENV60_COMMIT, "d97e134be7f11246f51fde7e0ed66b9423a2ca95d0ea4c2759546cac0cb119cb")],
+    COURSE_README: [("ENV-56a", ENV56A_COMMIT, "ba38bdb78edec539a09893351f7827e11596ef2a9b739d79988fded4973ca632")],
+    L10_README: [("ENV-60", ENV60_COMMIT, "d4648bdcf2359353769f48bf45b38b8f6e1c7c8af66ed819f577ef120f57ccb7")],
+    L16_README: [("ENV-60", ENV60_COMMIT, "de34333c7041ddf02e9c1c048f2a49c4c363635a90befd677fb71935d4e7ca1c")],
+}
+
+
+def _sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def frozen_state_errors(head, layers=None):
+    """Q-INV-A (пустой список = норма): для каждого замороженного файла байты head равны базе Q32_BASE или одному из
+    зарегистрированных состояний layers (файл -> [(задача, коммит, sha256)])."""
+    layers = FROZEN_LAYERS if layers is None else layers
+    errs = []
+    for rel in FROZEN:
+        if head[rel] == _git("show", f"{Q32_BASE}:{rel}", text=False):
+            continue
+        if not any(_sha256(head[rel]) == sha for _, _, sha in layers.get(rel, [])):
+            errs.append(f"{rel}: изменён относительно базы и всех зарегистрированных состояний")
+    return errs
+
+
+def frozen_history_errors(commits, layers=None):
+    """Полнота записи (пустой список = норма): commits — {хеш коммита после базы: набор тронутых файлов}; всякий
+    коммит, тронувший замороженный файл, зарегистрирован и тронул ровно приписанные ему замороженные файлы."""
+    layers = FROZEN_LAYERS if layers is None else layers
+    registered = {}
+    for rel, recs in layers.items():
+        for _, commit, _ in recs:
+            registered.setdefault(commit, set()).add(rel)
+    errs = []
+    for commit, files in commits.items():
+        touched = set(files) & set(FROZEN)
+        if commit in registered:
+            if touched != registered[commit]:
+                errs.append(f"{commit[:9]}: тронул {sorted(touched)}, зарегистрировано {sorted(registered[commit])}")
+        elif touched:
+            errs.append(f"{commit[:9]}: незарегистрированный коммит тронул {sorted(touched)}")
+    return errs
+
+
+def _frozen_touching_commits():
+    """{хеш: {файлы}} коммитов Q32_BASE..HEAD, тронувших хотя бы один замороженный файл."""
+    out = {}
+    for h in _git("log", "--format=%H", f"{Q32_BASE}..HEAD", "--", *FROZEN).split():
+        out[h] = set(_git("show", "--name-only", "--format=", h).splitlines()) - {""}
+    return out
+
+
+def test_inv_4_frozen_layers_exact_and_complete():
+    """ENV-63b (защита записи FROZEN_LAYERS): (1) каждая запись точна — коммит новее Q32_BASE, его тема называет
+    задачу записи, файл в этом коммите имеет записанный sha256; (2) полнота — коммиты после базы трогали замороженные
+    файлы только из записи, каждый — ровно приписанные; (3) живость — HEAD отличается от базы ровно в файлах записи."""
+    layers = FROZEN_LAYERS
+    for rel, recs in layers.items():
+        assert rel in FROZEN, rel
+        for task, commit, sha in recs:
+            anc = subprocess.run(["git", "merge-base", "--is-ancestor", Q32_BASE, commit], cwd=ROOT,
+                                 stdin=subprocess.DEVNULL, capture_output=True).returncode
+            assert _git("rev-parse", commit).strip() == commit and anc == 0, (commit, task)
+            assert _git("log", "-1", "--format=%s", commit).startswith(task + ":"), (commit, task)
+            assert _sha256(_git("show", f"{commit}:{rel}", text=False)) == sha, f"запись неточна: {rel} @ {commit[:9]}"
+            names = set(_git("show", "--name-only", "--format=", commit).splitlines()) - {""}
+            assert rel in names, f"{commit[:9]} не трогает {rel}"
+    commits = _frozen_touching_commits()
+    assert commits, "нет коммитов после Q32_BASE, тронувших замороженные файлы: запись мертва"
+    assert frozen_history_errors(commits) == [], frozen_history_errors(commits)
+    assert set(commits) <= {c for recs in layers.values() for _, c, _ in recs}
+    head = {rel: (ROOT / rel).read_bytes() for rel in FROZEN}
+    differ = {rel for rel in FROZEN if head[rel] != _git("show", f"{Q32_BASE}:{rel}", text=False)}
+    assert differ == set(layers), f"HEAD отличается от базы не там, где запись: {sorted(differ ^ set(layers))}"
+    assert "PLAN.md" not in differ
+    print(f"\n[info] Q32 INV-4 слои: коммитов после базы {sorted(c[:9] for c in commits)}; файлов в слоях {len(layers)}")
+
+
+def test_inv_4_frozen_detectors():
+    """ENV-63b (детекторы, всё в памяти): (1) чужой байт в hours_canon.py — красный, назван файл; (2) без записи ENV-60
+    HEAD-состояния часов и README 10/16 не принимаются (запись несущая); (3) испорченный sha256 в записи не принимает
+    HEAD; (4) незарегистрированный коммит, тронувший PLAN.md, и коммит, тронувший сверх приписанного, — красные."""
+    head = {rel: (ROOT / rel).read_bytes() for rel in FROZEN}
+    assert frozen_state_errors(head) == []  # положительный контроль
+    alien = dict(head)
+    alien[HOURS_CANON] = head[HOURS_CANON] + "\n# чужая правка\n".encode("utf-8")
+    assert frozen_state_errors(alien) == [f"{HOURS_CANON}: изменён относительно базы и всех зарегистрированных состояний"]
+    no60 = {rel: [r for r in recs if r[1] != ENV60_COMMIT] for rel, recs in FROZEN_LAYERS.items()}
+    assert set(frozen_state_errors(head, no60)) == {f"{rel}: изменён относительно базы и всех зарегистрированных состояний"
+                                                   for rel in (HOURS_CANON, L10_README, L16_README)}
+    bad_sha = {rel: [(t, c, sha[:-1] + ("0" if sha[-1] != "0" else "1")) for t, c, sha in recs] for rel, recs in FROZEN_LAYERS.items()}
+    assert len(frozen_state_errors(head, bad_sha)) == len(FROZEN_LAYERS)
+    assert frozen_history_errors(_frozen_touching_commits()) == []  # положительный контроль
+    ghost = dict(_frozen_touching_commits())
+    ghost["0" * 40] = {"PLAN.md"}
+    assert frozen_history_errors(ghost) == ["000000000: незарегистрированный коммит тронул ['PLAN.md']"]
+    extra = dict(_frozen_touching_commits())
+    extra[ENV60_COMMIT] = extra[ENV60_COMMIT] | {"PLAN.md"}
+    errs = frozen_history_errors(extra)
+    assert len(errs) == 1 and errs[0].startswith("8a5bc40c3: тронул") and "PLAN.md" in errs[0], errs
+    swapped = {rel: [("ENV-56a", ENV56A_COMMIT, sha) for _, _, sha in recs] for rel, recs in FROZEN_LAYERS.items()}
+    errs = frozen_history_errors(_frozen_touching_commits(), swapped)
+    assert len(errs) == 2, errs
+    assert any(e.startswith(f"{ENV60_COMMIT[:9]}: незарегистрированный коммит тронул") for e in errs), errs
+    hit = next(e for e in errs if e.startswith(f"{ENV56A_COMMIT[:9]}: тронул"))
+    assert f"зарегистрировано {sorted(FROZEN_LAYERS)}" in hit and L10_README not in hit.split("зарегистрировано")[0], hit
 
 
 def _rel(name):

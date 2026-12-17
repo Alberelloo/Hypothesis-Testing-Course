@@ -449,8 +449,12 @@ def _load_b07c():
 
 
 def test_inv_5_test_b07c_green_on_head():
-    """INV-5: tests/test_B07c.py зелёный на HEAD с LATER_EDITS (только этот файл, не корпус)."""
-    proc = subprocess.run([str(ROOT / ".venv-tests" / "bin" / "pytest"), "tests/test_B07c.py", "-q", "-p", "no:cacheprovider"],
+    """INV-5: tests/test_B07c.py зелёный на HEAD с LATER_EDITS (только этот файл, не корпус).
+    ENV-63b: прогон в закреплённом окружении ADR 0028 — `test_Q08.pinned_python()`: venv .venv-tests либо
+    интерпретатор процесса тестов (Docker course-tests); версии дистрибутивов сверяются с файлом пинов."""
+    import test_Q08 as q08  # ENV-63b: хелпер закреплённого окружения живёт в test_Q08 (его INV-1…3 исполняют в нём)
+    py = q08.pinned_python()
+    proc = subprocess.run([str(py), "-m", "pytest", "tests/test_B07c.py", "-q", "-p", "no:cacheprovider"],
                           cwd=ROOT, capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=600)
     assert proc.returncode == 0, proc.stdout[-3000:] + proc.stderr[-1000:]
 

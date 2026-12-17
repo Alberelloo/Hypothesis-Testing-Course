@@ -7,7 +7,8 @@ REV = 7927622 (последний коммит «V8:», меняющий 15), BA
 Слои:
 - INV-1 контентный (решение формана 2): gen030 исполняется в подпроцессе после rcParams gen002 и алиаса
   Arial → Liberation Sans; power_demo(0.8); зазор bbox легенды (пиксели) до точек (n_80, 0.8) обеих кривых ≥ 10 px.
-  Детектор: на BASE зазор < 10 px.
+  Детектор: на BASE зазор < 10 px. ENV-63b: без Liberation Sans в окружении (образ course-tests) INV-1
+  пропускается с причиной — зазоры при другом шрифте ничего не доказывают для читателя с Arial.
 - INV-2 структурный: source gen030 REV = BASE с ровно одной заменой loc='upper left' -> loc='lower right';
   ax.get_legend()._loc == 4 при прогоне INV-1.
 - INV-3 структурный (Q-INV-D): вне gen030/gen031 ячейки равны BASE целиком; gen030 — только source, outputs == [];
@@ -163,13 +164,54 @@ def _notebook_render_report(src: str):
     return json.loads(proc.stdout.strip().splitlines()[-1])
 
 
+# ENV-63b: протокол V7 (алиас Arial → Liberation Sans — метрически совместим с Arial) выполним только там, где
+# Liberation Sans установлен. В каноническом образе course-tests системных шрифтов нет, Arial разрешается в DejaVu Sans,
+# и зазоры легенды отвечают на вопрос о другом шрифте: вывод о читателе с Arial из них не следует. Поэтому шлюз смотрит
+# ровно на наличие шрифта в списке matplotlib (не на ОС и не на путь): шрифт есть — полная проверка (алиас обязан
+# сработать, зазоры ≥ MIN_GAP_PX); шрифта нет — явный skip с причиной, «похожая» проверка не подставляется.
+FONT_QUERY = ("import json; from matplotlib import font_manager as fm; "
+              "print(json.dumps(sorted({f.name for f in fm.fontManager.ttflist})))")
+
+
+def _font_names():
+    """Имена шрифтов, которые видит matplotlib в свежем процессе той же среды."""
+    proc = subprocess.run([sys.executable, "-c", FONT_QUERY], capture_output=True, text=True, encoding="utf-8",
+                          stdin=subprocess.DEVNULL, timeout=300)
+    assert proc.returncode == 0, proc.stderr[-2000:]
+    return json.loads(proc.stdout.strip().splitlines()[-1])
+
+
+def _liberation_in(names):
+    return "Liberation Sans" in names
+
+
 def test_inv_1_rev_legend_clear_of_crossings():
     """INV-1 (рендер ноутбука): на REV под rcParams gen002 и Arial-алиасом легенда не закрывает
-    точки обеих кривых."""
+    точки обеих кривых. ENV-63b: без Liberation Sans в окружении — skip с причиной (протокол V7 невыполним)."""
+    names = _font_names()
     rep = _notebook_render_report(_src(_cell(_nb(REV), LEGEND_CELL)))
     print("INV-1 рендер ноутбука REV:", rep)
+    if not _liberation_in(names):
+        pytest.skip(f"в окружении нет Liberation Sans: алиас Arial → Liberation Sans не действует "
+                    f"(font_path={Path(rep['font_path']).name}), зазоры при подстановке другого шрифта {rep['gaps']} "
+                    "не отвечают на вопрос INV-1; установите fonts-liberation (reports-local/Dockerfile.tests) — "
+                    "проверка выполнится полностью")
     assert "Liberation" in rep["font_path"]
     assert all(g >= MIN_GAP_PX for g in rep["gaps"].values()), rep["gaps"]
+
+
+def test_inv_1_detector_font_gate_is_presence_of_liberation():
+    """Детектор шлюза ENV-63b: шлюз — ровно вхождение «Liberation Sans» в список шрифтов; подмена списка
+    (только DejaVu) его закрывает, добавление Liberation Sans — открывает; в среде с Liberation Sans проверка
+    INV-1 идёт по строгой ветке (алиас обязан сработать)."""
+    assert _liberation_in(["DejaVu Sans", "DejaVu Serif"]) is False
+    assert _liberation_in(["DejaVu Sans", "Liberation Sans"]) is True
+    names = _font_names()
+    if _liberation_in(names):
+        rep = _notebook_render_report(_src(_cell(_nb(REV), LEGEND_CELL)))
+        assert "Liberation" in rep["font_path"], "шрифт есть, а алиас Arial → Liberation Sans не сработал"
+    else:
+        print("\n[info] V8: Liberation Sans в среде нет — INV-1 пропускается с причиной, детектор BASE ниже идёт")
 
 
 def test_inv_1_detector_base_legend_covers_crossing():

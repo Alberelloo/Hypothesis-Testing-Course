@@ -20,6 +20,12 @@
 иначе — версия на REV. Исполняется по-прежнему дерево REV; прочие тесты читают REV напрямую.
 `Q08_LATER_FROM=<родитель коммита Q17>` отключает позднюю правку (детектор). Защита — `test_inv_4_06_later_edits_keep_source`
 (поздняя версия отличается от REV только `outputs`).
+
+Закреплённое окружение (ADR 0028; ENV-63b): исполняющие тесты берут интерпретатор `pinned_python()` —
+`.venv-tests/bin/python`, если venv есть (CLAUDE.md §8), иначе интерпретатор самого процесса тестов (канонический
+прогон в Docker course-tests, ENV-30). Признак закреплённости — не путь, а содержимое: версии всех дистрибутивов
+tests/requirements-tests.txt совпадают (иначе AssertionError с расхождениями). Защита — test_env_pinned_python_*:
+пустой venv на месте окружения и чужой пин в копии файла отвергаются.
 """
 import ast
 import io
@@ -28,6 +34,7 @@ import math
 import os
 import re
 import subprocess
+import sys
 import tarfile
 from pathlib import Path
 
@@ -41,8 +48,101 @@ L05 = f"{C1}/05. Методы ускорения AB тестов/lecture.ipynb"
 DIR06 = f"{C1}/06. Подбор уровня значимости и размера выборки теста"
 NB06 = f"{DIR06}/lecture.ipynb"
 SPEC = "specs/Q08.md"
-VENV_PY = ROOT / ".venv-tests" / "bin" / "python"
 TASK = "Q08:"
+
+# ---------------------------------------------------------------- закреплённое окружение (ADR 0028; ENV-63b)
+# Два допустимых размещения одного и того же окружения: локальный venv `<корень>/.venv-tests` (CLAUDE.md §8) и
+# канонический прогон в Docker `course-tests:latest` (ENV-30, docs/PIPELINE.md), где venv нет, а пины файла
+# установлены в сам интерпретатор процесса тестов. Признак закреплённости — не путь к python, а содержимое: версии
+# всех дистрибутивов файла tests/requirements-tests.txt в проверяемом интерпретаторе (PIN_CHECK, python -I).
+# Путь к venv сам по себе ничего не говорит о версиях в нём (ENV-30: 41 пакет из 143), поэтому проверка по содержимому.
+VENV_DIR = ROOT / ".venv-tests"
+REQ = ROOT / "tests" / "requirements-tests.txt"
+PIN_CHECK = r'''
+import importlib.metadata as md, json, re, sys
+norm = lambda n: re.sub(r"[-_.]+", "-", n).lower()  # noqa: E731
+pins = {}
+for ln in open(sys.argv[1], encoding="utf-8"):
+    ln = ln.strip()
+    if ln and not ln.startswith("#") and "==" in ln:
+        name, ver = ln.split("==", 1)
+        pins[norm(name)] = ver
+bad = {}
+for name, ver in pins.items():
+    try:
+        have = md.version(name)
+    except md.PackageNotFoundError:
+        have = None
+    if have != ver:
+        bad[name] = [ver, have]
+print(json.dumps({"python": sys.version.split()[0], "pins": len(pins), "bad": bad}))
+'''
+
+
+def pin_errors(py, req=None):
+    """{(дистрибутив, пин, установленная версия или None)} — расхождения версий интерпретатора py с файлом req
+    (по умолчанию tests/requirements-tests.txt); пусто — окружение закреплено. Ошибка запуска — AssertionError."""
+    r = subprocess.run([str(py), "-I", "-c", PIN_CHECK, str(req or REQ)], stdin=subprocess.DEVNULL,
+                       capture_output=True, encoding="utf-8", timeout=300)
+    assert r.returncode == 0, f"проверка пинов в {py}: код {r.returncode}\n{r.stderr[-1500:]}"
+    rep = json.loads(r.stdout.strip().splitlines()[-1])
+    assert rep["pins"] >= 100, f"файл пинов прочитан частично: {rep['pins']}"
+    return {(n, v[0], v[1]) for n, v in rep["bad"].items()}
+
+
+def pinned_python(venv=None):
+    """Интерпретатор закреплённого окружения: `.venv-tests/bin/python`, если venv есть (CLAUDE.md §8), иначе —
+    интерпретатор самого процесса тестов (Docker course-tests: тот же python). В обоих случаях версии всех
+    дистрибутивов равны tests/requirements-tests.txt, иначе AssertionError перечисляет расхождение."""
+    venv_py = Path(VENV_DIR if venv is None else venv) / "bin" / "python"
+    py = venv_py if venv_py.exists() else Path(sys.executable)
+    bad = pin_errors(py)
+    assert not bad, (f"{py} — не закреплённое окружение ADR 0028 ({'venv' if py == venv_py else 'интерпретатор процесса'}): "
+                     f"{len(bad)} версий отличаются от {REQ.name}: "
+                     + "; ".join(f"{n}: пин {p}, установлено {h}" for n, p, h in sorted(bad)[:12]))
+    return py
+
+
+def test_env_pinned_python_satisfies_file_pins():
+    """Закреплённое окружение (ADR 0028, ENV-63b): `pinned_python()` — существующий файл Python 3.12, и версии всех
+    дистрибутивов tests/requirements-tests.txt в нём равны файлу (проверка в самом интерпретаторе, `python -I`)."""
+    py = pinned_python()
+    layout = "venv .venv-tests" if py.parent.parent == VENV_DIR else "интерпретатор процесса тестов (Docker course-tests)"
+    r = subprocess.run([str(py), "-I", "-c", "import sys; print(sys.version_info[:2])"], stdin=subprocess.DEVNULL,
+                       capture_output=True, encoding="utf-8", timeout=120)
+    assert r.stdout.strip() == "(3, 12)", (r.stdout, r.stderr)
+    assert pin_errors(py) == set()
+    print(f"\n[info] закреплённое окружение: {py} ({layout}), Python {r.stdout.strip()}, все пины файла совпали")
+
+
+def test_env_pinned_python_detector_empty_venv_is_rejected(tmp_path):
+    """Детектор (ENV-63b): путь `.venv-tests/bin/python` сам по себе не доказывает закреплённость — пустой venv
+    (`python -m venv --without-pip`) на месте окружения отвергается: все пины файла без установленных версий,
+    `pinned_python()` падает AssertionError «не закреплённое окружение»."""
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(tmp_path / "venv")], check=True,
+                   stdin=subprocess.DEVNULL, capture_output=True, timeout=300)
+    empty_py = tmp_path / "venv" / "bin" / "python"
+    assert empty_py.exists()
+    bad = pin_errors(empty_py)
+    assert bad and all(installed is None for _, _, installed in bad), sorted(bad)[:5]
+    with pytest.raises(AssertionError, match="не закреплённое окружение ADR 0028"):
+        pinned_python(venv=tmp_path / "venv")
+
+
+def test_env_pinned_python_detector_foreign_pin_is_named(tmp_path):
+    """Детектор (ENV-63b): проверка читает файл пинов, а не память теста, — в копии файла у numpy другая версия:
+    расхождение ровно {numpy: (пин копии, версия интерпретатора)}."""
+    lines = REQ.read_text(encoding="utf-8").splitlines(keepends=True)
+    i = [k for k, ln in enumerate(lines) if ln.startswith("numpy==")]
+    assert len(i) == 1, i
+    pin = lines[i[0]].strip().split("==", 1)[1]
+    foreign = tmp_path / "requirements-tests.txt"
+    lines[i[0]] = f"numpy=={pin}0\n"  # «2.5.50» ≠ «2.5.5»: другая версия того же дистрибутива
+    foreign.write_text("".join(lines), encoding="utf-8")
+    py = pinned_python()
+    assert pin_errors(py, req=foreign) == {("numpy", f"{pin}0", pin)}
+
+
 Q08_CELL = "q08-effectresult"
 # Ячейки П7, которые спека разрешает менять (INV-5).
 CHANGED_P7 = {"cell-027", "cell-039", "cell-040", "cell-041", "cell-042", "cell-055"}
@@ -271,7 +371,7 @@ def test_inv_1_c_executes_and_matches_05_numerically(tmp_path):
     до cell-041) и `cuped` из 05 b14-func. Два синтетических DataFrame (seed 0; n = 500/600; вторая — с группой C
     и перемешанными строками), conf_level ∈ {0.95, 0.9}. estimate, ci_low, ci_high, p_value, se и details — rel 1e-9
     (abs 1e-12 для значений около нуля); n_control, n_treatment, method, conf_level — точно."""
-    assert VENV_PY.exists(), f"нет {VENV_PY} (CLAUDE.md §8)"
+    py = pinned_python()  # закреплённое окружение ADR 0028: venv .venv-tests либо интерпретатор процесса с теми же пинами
     p7 = _by_id(_cells(REV, NB7))
     assert Q08_CELL in _code_ids(_cells(REV, NB7)), "нет ячейки q08-effectresult"
     q08 = _by_id(_cells(REV, NB7))[Q08_CELL]
@@ -281,7 +381,7 @@ def test_inv_1_c_executes_and_matches_05_numerically(tmp_path):
     }
     (tmp_path / "spec.json").write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
     (tmp_path / "driver.py").write_text(DRIVER_EQUIV, encoding="utf-8")
-    r = subprocess.run([str(VENV_PY), "-I", str(tmp_path / "driver.py"), str(tmp_path / "spec.json")],
+    r = subprocess.run([str(py), "-I", str(tmp_path / "driver.py"), str(tmp_path / "spec.json")],
                        cwd=str(tmp_path), capture_output=True, encoding="utf-8", timeout=600)
     assert r.returncode == 0, f"код {r.returncode}\nstderr: {r.stderr[-3000:]}"
     rows = json.loads(r.stdout)
@@ -356,12 +456,12 @@ def test_inv_2_b11_func_prefix_runs_in_clean_process(tmp_path):
     """INV-2(а): узлы верхнего уровня `b11-func` до первого не-Import/ImportFrom/FunctionDef/Assign исполняются в
     `python -I` на синтетическом логе (70 дней, 3000 пользователей, seed 0). plan_by_weeks для conversion/arpu/check,
     plan_by_weeks(…, cuped=True) и required_weeks(…, 0.10): код 0, индекс плана [1…6], результат int или None."""
-    assert VENV_PY.exists(), f"нет {VENV_PY}"
+    py = pinned_python()
     _, nodes, prefix = _b11_prefix_source()
     assert len(nodes) >= 3, f"prefix слишком короткий: {len(nodes)} узлов"
     script = tmp_path / "b11_clean.py"
     script.write_text(prefix + "\n\n" + B11_TEST, encoding="utf-8")
-    r = subprocess.run([str(VENV_PY), "-I", str(script)], cwd=str(tmp_path), capture_output=True,
+    r = subprocess.run([str(py), "-I", str(script)], cwd=str(tmp_path), capture_output=True,
                        encoding="utf-8", timeout=600)
     assert r.returncode == 0 and "INV2_OK" in r.stdout, \
         f"код {r.returncode}\nstdout: {r.stdout[-1000:]}\nstderr: {r.stderr[-3000:]}"
@@ -404,14 +504,15 @@ def _run_task3(tmp_path, rev, solution_src, name, extra=""):
     script = tmp_path / f"task3_{name}.py"
     script.write_text(_task3_script(rev, solution_src, extra), encoding="utf-8")
     env = dict(os.environ, MPLBACKEND="Agg")
-    return subprocess.run([str(VENV_PY), str(script)], cwd=str(p7), env=env, capture_output=True,
+    return subprocess.run([str(pinned_python()), str(script)], cwd=str(p7), env=env, capture_output=True,
                           encoding="utf-8", timeout=600)
 
 
 @pytest.fixture(scope="module")
 def task3_reference(tmp_path_factory):
-    assert VENV_PY.exists(), f"нет {VENV_PY}"
+    py = pinned_python()
     ref_src = _src(_by_id(_cells(REV, NB7))["cell-026"])
+    print(f"\nзакреплённый интерпретатор: {py}")
     return _run_task3(tmp_path_factory.mktemp("t3ref"), REV, ref_src, "ref", extra=RATE_PRINT)
 
 
@@ -424,7 +525,7 @@ def test_inv_3_reference_solution_passes(task3_reference):
 def test_inv_3_constant_stub_rejected(tmp_path):
     """INV-3(б): `def aa_false_positive_rate(df, col, n_iter=2000, alpha=ALPHA, seed=0): return 0.05` даёт код ≠ 0
     и AssertionError в stderr (проверка при alpha = 0.5 из cell-027)."""
-    assert VENV_PY.exists(), f"нет {VENV_PY}"
+    assert Path(sys.executable).exists() and pinned_python().is_file()
     r = _run_task3(tmp_path, REV, STUB, "stub")
     assert r.returncode != 0, "заглушка return 0.05 прошла проверку задания 3"
     assert "AssertionError" in r.stderr, f"нет AssertionError в stderr: {r.stderr[-1500:]}"
@@ -450,13 +551,13 @@ print("EXEC_DONE")
 
 
 def _execute_nb(rev, subdir, path, root):
-    assert VENV_PY.exists(), f"нет {VENV_PY}"
+    py = pinned_python()
     d = _extract_tree(rev, subdir, root / "nb")
     nb_file = root / "nb" / path
     out_json = root / "outputs.json"
     env = dict(os.environ, MPLBACKEND="Agg")
-    env["PATH"] = os.path.dirname(str(VENV_PY)) + os.pathsep + env.get("PATH", "")
-    r = subprocess.run([str(VENV_PY), "-c", CHILD_EXEC, str(nb_file), str(d), str(out_json),
+    env["PATH"] = os.path.dirname(str(py)) + os.pathsep + env.get("PATH", "")  # ядро python3 — из того же окружения
+    r = subprocess.run([str(py), "-c", CHILD_EXEC, str(nb_file), str(d), str(out_json),
                         str(Path(__file__).resolve().parent)], cwd=str(d),
                        env=env, capture_output=True, encoding="utf-8", timeout=1800)
     res = {"rc": r.returncode, "stderr": r.stderr[-3000:], "stdout": r.stdout[-500:], "run": None}
@@ -604,7 +705,7 @@ def test_inv_4_existing_slow_b07a_b11_green():
         "tests/test_B07a.py::test_inv_3b_full_notebook_executes_without_mplbackend",
         "tests/test_B11.py::test_inv_4_a_notebook_executes_and_b11_lines_match_saved",
     ]
-    r = subprocess.run([str(VENV_PY), "-m", "pytest", "-p", "no:cacheprovider", "-q", *nodes], cwd=str(ROOT),
+    r = subprocess.run([str(pinned_python()), "-m", "pytest", "-p", "no:cacheprovider", "-q", *nodes], cwd=str(ROOT),
                        capture_output=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=3000)
     assert r.returncode == 0, f"код {r.returncode}\n{r.stdout[-3000:]}\n{r.stderr[-1000:]}"
 
