@@ -790,6 +790,10 @@ ALLOWED_RX = [
     r"^tests/test_ENV57a\.py$",
     # ENV-59: перевыпуск экспорта, сайт из репозитория читки, страница практик.
     r"^tests/test_ENV59\.py$",
+    # ENV-60: паспорт «Курс: …» убран из README занятий исходника; слой и тесты.
+    r"^1\. Дизайн и анализ экспериментов/[^/]+/README\.md$",
+    r"^tests/test_ENV60\.py$",
+    r"^reports/coder-ENV-60\.md$",
     r"^reports/coder-ENV-59\.md$",
     r"^reports/coder-ENV-57a\.md$",
     # ENV-57b: кодовые ячейки в чтении свёрнуты по умолчанию.
