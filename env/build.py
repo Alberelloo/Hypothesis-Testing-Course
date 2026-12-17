@@ -5,6 +5,8 @@
 Чистка выводов при сборке — `clean_outputs`: прогресс-бары tqdm (specs/ENV-06.md §C.1) и технический
 шум по закрытому списку `NOISE_LINE` (ENV-33, пометка ячейки `outputs_filtered`); пустые (пробельные)
 выводы в данные чтения не попадают (ENV-57c, `_drop_empty_outputs`).
+Часы занятий source-режима — канон PLAN.md (`_plan_hours`, ENV-60-fix2: паспорт README с ENV-60 убран; разбор
+строк `| I.<id> |` — `practice-kit/kit/export.py::_plan_lessons`, тот же, что у экспорта читки).
 
 Функции: `BuildError`, `split_slides(nb)`, `build_lesson_data(nb, lesson)`,
 `build_bundle(modules, out)`. Ошибки модели — `BuildError` (называют ячейку).
@@ -971,9 +973,44 @@ PASSPORT_TIME = re.compile(r'\*\*Время:\*\*\s*([\d.]+)\s*ч')
 
 
 def _lesson_hours(readme_text):
-    """Часы занятия из паспорта README («**Время:** X ч»); None, если паспорта нет."""
+    """Часы занятия из паспорта README («**Время:** X ч»); None, если паспорта нет (в README исходника его
+    с ENV-60 нет — часы даёт `_plan_hours`, канон PLAN.md)."""
     m = PASSPORT_TIME.search(readme_text)
     return float(m.group(1)) if m else None
+
+
+# --- ENV-60-fix2: часы занятий source-режима — канон PLAN.md (паспорт README с ENV-60 убран)
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+PLAN_PATH = ROOT_DIR / 'PLAN.md'
+KIT_EXPORT = ROOT_DIR / 'practice-kit' / 'kit' / 'export.py'
+_PLAN = {}
+
+
+def _plan_hours(lesson):
+    """Часы занятия из канона PLAN.md — колонка «Время» строки `| I.<id> |` (`id` занятия после точки: «01», «П1»);
+    None, если строки занятия нет (занятие вне Курса I — синтетические занятия тестов).
+
+    Разбор — `practice-kit/kit/export.py::_plan_lessons`: тот же парсер и те же детекторы, что у экспорта читки
+    (ENV-60-fix), поэтому часы source-режима = `items[].hours` экспорта (режим repo: оттуда приходят `Lesson.hours`,
+    и эта функция не вызывается). export.py — код стенда (как site/ и env/, входит в sparse-checkout pages.yml и
+    в копию кода стенда). PLAN.md читается один раз за процесс; битая строка — BuildError с текстом парсера
+    (строка PLAN.md и причина), как ExportError у экспорта.
+    """
+    if 'plan' not in _PLAN:
+        if not PLAN_PATH.is_file():
+            raise BuildError(f'нет {PLAN_PATH}: канон часов занятий (режим source) — PLAN.md')
+        if not KIT_EXPORT.is_file():
+            raise BuildError(f'нет {KIT_EXPORT}: разбор канона PLAN.md — код стенда practice-kit/kit/export.py')
+        spec = importlib.util.spec_from_file_location('env_plan_canon', str(KIT_EXPORT))
+        kit = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(kit)
+        try:
+            _PLAN['plan'] = kit._plan_lessons(PLAN_PATH.read_text(encoding='utf-8'))
+        except kit.ExportError as e:
+            raise BuildError(str(e), lesson=lesson.id) from None
+    item = _PLAN['plan'].get(lesson.id.split('.', 1)[-1])
+    return item[0] if item else None
 
 
 # ENV-11: описание занятия на главной — одно предложение, не длиннее ABOUT_LIMIT символов.
@@ -1172,7 +1209,9 @@ def _build_lesson(lesson, nb, env_dst, block_id=None):
     readme_text = lesson.readme.read_text(encoding='utf-8').replace('\r\n', '\n') if lesson.readme.exists() else ''
     hours = getattr(lesson, 'hours', None)      # ENV-56b: режим repo — из export.json (паспорта в снимках нет)
     if hours is None:
-        hours = _lesson_hours(readme_text)       # режим source — паспорт README
+        hours = _lesson_hours(readme_text)       # паспорт README (синтетические занятия тестов; в исходнике с ENV-60 его нет)
+    if hours is None:
+        hours = _plan_hours(lesson)              # ENV-60-fix2: режим source — канон PLAN.md
     if hours is not None:
         _add_subtitles(data, _kind_label(lesson.kind), hours)
     # ENV-13: медиа и ссылки markdown-ячеек. Картинки (и их пары тем) и data/ копируются рядом

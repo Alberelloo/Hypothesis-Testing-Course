@@ -24,9 +24,11 @@
 - ENV-60-4 `test_env60_4_site_build_ok_and_header_without_readme_passport`: сайт (source) собирается rc 0
   (`lessons: 24`, `env: lessons 24, slides 494`); шапка страницы занятия не получает паспорт из README
   (у лекций и П1–П4 на странице нет `**Курс:**`; у П5–П7 строка — из шапки ноутбука, не из README).
-- ENV-60-5 `test_env60_5_lectoriy_hours_equal_canon`: «Лекторий» (source): `hours` 24 занятий = канон —
-  xfail(strict): `env/build.py::_lesson_hours` читал паспорт README и без него даёт None; fallback на
-  PLAN.md — вне границ ENV-60 (`env/**`). Известный разлом, см. reports/coder-ENV-60.md.
+- ENV-60-5 `test_env60_5_lectoriy_hours_equal_canon`: «Лекторий» (source): `hours` 24 занятий = канон, подписи
+  титульных слайдов `data/<slug>.json` — «<тип> · <часы> ч» из канона. ENV-60-fix2: `env/build.py::_plan_hours` берёт
+  часы из PLAN.md разбором кита (`export.py::_plan_lessons` — тот же, что кладёт `items[].hours` экспорта), паспорт
+  README больше не нужен — строгий `xfail` снят. `test_env60_5_plan_hours_canon_and_detectors`: `_plan_hours` = канон
+  для 24 занятий; занятие вне Курса I (синтетика тестов) — None; битая строка PLAN.md — BuildError с id занятия.
 - ENV-60-6 `test_env60_6_export_hours_equal_canon` / `test_env60_6_export_detects_broken_plan_rows`: экспорт берёт
   часы и опоры из канона PLAN.md (`export.py::_plan_lessons` / `_plan_item`, ENV-60-fix): 24 занятия = `hours_canon`,
   опоры практик = `DEPS`; нет строки занятия, нет числа в «Время», время не кратно 1.5, опора не `I.<id>` — ExportError.
@@ -38,6 +40,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -241,18 +244,51 @@ def test_env60_4_site_build_ok_and_header_without_readme_passport(built_site):
 
 
 # ---------------------------------------------------------------- ENV-60-5: «Лекторий» (source)
-@pytest.mark.xfail(strict=True, reason=(
-    "env/build.py::_lesson_hours читал часы из паспорта README; после ENV-60 паспорт убран -> hours: None "
-    "для 24 занятий (подпись «Лекция 01 · » без часов). Нужен fallback на PLAN.md — вне границ ENV-60 (env/**). "
-    "Сними метку, когда env/build.py возьмёт часы из PLAN.md."))
+def _env_build():
+    spec = importlib.util.spec_from_file_location("env60_build", str(ROOT / "env" / "build.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def test_env60_5_lectoriy_hours_equal_canon(built_site):
+    """ENV-60-fix2: часы «Лектория» в source-режиме — канон PLAN.md (`env/build.py::_plan_hours`, разбор кита): те же
+    значения, что экспорт кладёт в `items[].hours` для режима repo; подпись титульного слайда — «<тип> · <часы> ч»."""
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
-    lessons = json.loads((built_site.out / "env" / "manifest.json").read_text(encoding="utf-8"))["lessons"]
+    env_dir = built_site.out / "env"
+    lessons = json.loads((env_dir / "manifest.json").read_text(encoding="utf-8"))["lessons"]
     hours = {l["id"]: l["hours"] for l in lessons}
     assert len(hours) == 24, len(hours)
+    label = {"theory": "Лекция", "practice": "Практика"}
+    with_subtitle = 0
     for num in ALL_NUMS:
         assert hours[ENV_ID[num]] is not None, f"{num}: «Лекторий» без часов"
         assert float(hours[ENV_ID[num]]) == pytest.approx(hc.HOURS[num]) == pytest.approx(plan_hours(num)), num
+        lesson = next(l for l in lessons if l["id"] == ENV_ID[num])
+        data = json.loads((env_dir / lesson["data"]["path"]).read_text(encoding="utf-8"))
+        subs = {s["subtitle"] for s in data["slides"] if "subtitle" in s}
+        assert subs <= {f'{label[lesson["kind"]]} · {"%g" % hc.HOURS[num]} ч'}, (num, subs)
+        with_subtitle += bool(subs)
+    assert with_subtitle, "ни одно занятие не имеет титульного слайда с подписью — проверка подписей пуста"
+
+
+def test_env60_5_plan_hours_canon_and_detectors(tmp_path, monkeypatch):
+    """ENV-60-fix2: `_plan_hours` — часы из канона PLAN.md разбором кита (`export.py::_plan_lessons`): 24 занятия =
+    `hours_canon.HOURS` = `items[].hours` экспорта (тот же разбор); занятие вне Курса I (синтетика тестов) — None;
+    битая строка PLAN.md — BuildError с id занятия и текстом парсера (сборка не берёт часы откуда-то ещё)."""
+    env = _env_build()
+    plan = EXPORT._plan_lessons(read(PLAN))
+    for num in ALL_NUMS:
+        assert env._plan_hours(SimpleNamespace(id=ENV_ID[num])) == hc.HOURS[num] == EXPORT._plan_item(plan, num)[0], num
+    assert env._plan_hours(SimpleNamespace(id="9.99")) is None                       # нет строки «| I.99 |»
+    row = next(l for l in read(PLAN).splitlines() if l.startswith("| I.02 |"))
+    broken = tmp_path / "PLAN.md"
+    broken.write_text(read(PLAN).replace(row, _plan_row_edit(row, 4, "2")), encoding="utf-8")
+    monkeypatch.setattr(env, "PLAN_PATH", broken)
+    monkeypatch.setattr(env, "_PLAN", {})
+    with pytest.raises(env.BuildError, match=re.escape("I.02 |")) as info:
+        env._plan_hours(SimpleNamespace(id="1.05"))
+    assert info.value.lesson == "1.05" and "кратно 1.5" in str(info.value)
 
 
 # ---------------------------------------------------------------- ENV-60-6: экспорт (часы из PLAN.md, ENV-60-fix)
