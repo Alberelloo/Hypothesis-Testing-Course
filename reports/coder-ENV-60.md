@@ -5,7 +5,12 @@
 
 - `8a5bc40` — содержание: 24 README занятий, `tests/hours_canon.py` (докстринг), обновлённые тесты, новый `tests/test_ENV60.py`;
 - `8c90b48` — слой сторожа (`PINNED_EDITS_60`), дополнение ADR 0042, `tests/test_B01.py` / `tests/test_B03.py`;
-- отчёт с итоговыми прогонами — следующий коммит (хеш в ответе ведущему: отчёт входит в коммит).
+- `b25a193` — ведущий закоммитил черновик этого отчёта (строка «Набор ведущего» в п. 5 уже была заполнена);
+- следующий коммит — `tests/test_AI_28.py` (запись README П3 как цепочка ENV-37d → ENV-60, п. 3 и п. 5.1) и этот отчёт
+  с итоговыми прогонами (хеш — в ответе ведущему: отчёт входит в коммит).
+
+Пока шёл полный набор, ведущий закрыл вне-зонные разломы п. 6.1–6.2 задачами ENV-60-fix (`af94322`: часы/опоры экспорта
+из PLAN.md) и ENV-60-fix2 (`43477ff`: часы «Лектория» из PLAN.md) и дополнил белый список ENV-01 — статусы в п. 6.
 
 Границы соблюдены: ноутбуки (только чтение), `env/**`, `practice-kit/**`, `site/**`, `figures/**`, `ai-track/**`, константы
 часов и `tests/test_ENV01.py` не тронуты; незакоммиченные чужие файлы (`site/build_site.py`, `tests/test_ENV59.py`,
@@ -50,6 +55,7 @@
 | `test_B29.py` | INV-1/INV-2: запись паспорта = канон, все копии равны | INV-1: в README занятия записей `**Время:**` нет; INV-2: PLAN.md = hours_canon, в README поля нет |
 | `test_B01.py` | INV-7: «Опирается на:» в 7 ноутбуках и 7 README семинаров (14 файлов) | 7 файлов = `practice.ipynb` П1–П7; в README поля нет (детектор возврата); вторая копия опор — строки `\| I.ПN \|` PLAN.md (токены `I.NN`/`I.ПN` — занятия Курса I) |
 | `test_B03.py` | INV-4: опоры из паспорта README | опоры — ячейка 4 строки PLAN.md `\| I.<num> \|` (`plan_deps`); в README поля нет (детектор возврата); «только назад» и эталон `DEPS_EXPECTED` без изменений |
+| `test_AI_28.py` | INV-5 П3: `README.md` строго равен версии коммита ENV-37d (запись `later_edits`: `"ENV-37d"`) | запись — цепочка `("ENV-37d", "ENV-60")`: файл строго равен версии коммита ENV-60 `8a5bc40`; добавлен детектор: README, возвращённый к версии ENV-37d (с паспортом), — красный «≠ версии коммита»; детекторы ноутбука и посторонней правки README без изменений |
 | `test_meta_structure.py` | шапка README = H1 + паспорт | H1 по регулярке + ни одного поля паспорта |
 | `test_ENV56.py` | паспорт остаётся в README исходника | `test_env60_passport_removed_from_source_readmes`: все поля отсутствуют, статус ✅ в PLAN.md; копии сверяются с `plan_hours/plan_deps` |
 | `test_B07a.py` | паспорт README П7 точный | в README П7 паспорта нет; строка `I.П7` PLAN.md сверяется с константой `PASSPORT` |
@@ -59,10 +65,12 @@
 | `test_B10c.py`, `test_B10d.py` | часы л13/л16 из паспорта README на HEAD | `**Время:**` в README нет; ячейка «Время» строки `I.13`/`I.16` PLAN.md на HEAD = 1.5 |
 | `test_B11.py` | паспорт README 06 на HEAD = базе | на HEAD паспорта `[]`; на базе 1 строка, её время/статус = PLAN.md `I.06` |
 
-Новый `tests/test_ENV60.py` (85 тестов, 7 групп): отсутствие паспорта в 24 README + README курса/корня; PLAN.md =
+Новый `tests/test_ENV60.py` (на коммите `8a5bc40` — 85 тестов, 7 групп): отсутствие паспорта в 24 README + README курса/корня; PLAN.md =
 hours_canon; шапки ноутбуков = PLAN.md; сборка сайта rc 0 (`lessons: 24`, `env: lessons 24, slides 494`) и шапки страниц
-без паспорта README; часы «Лектория» и экспорта — строгие `xfail(strict=True)` до правок вне зоны (п. 6); детекторы
-возврата паспорта по 8 формам (лекция/практика, с «Тип», без «Статус» и т.д.) — красные.
+без паспорта README; часы «Лектория» и экспорта — строгие `xfail(strict=True)` до правок вне зоны (п. 6.1–6.2); детекторы
+возврата паспорта по 8 формам (лекция/практика, с «Тип», без «Статус» и т.д.) — красные. В ENV-60-fix (`af94322`) и
+ENV-60-fix2 (`43477ff`) — задачи ведущего, вне моих границ — оба `xfail` сняты и добавлены детекторы битых строк PLAN.md
+(90 тестов на `841c79c`).
 
 ## 4. Слой ENV-60 в стороже AI-04 (`tests/test_AI_core_untouched.py`, ADR 0042)
 
@@ -96,31 +104,87 @@ ENV-60]`, остальные записанные README.md `[база, ENV-60]`
 | Прогон | Где | Результат |
 |---|---|---|
 | `python site/build_site.py` (source), дерево `8c90b48` | хост | **rc 0**: `lessons: 24`, `playbook pages: 5`, `bank pages: 9`, `env: lessons 24, slides 494` |
-| `python -m practice_kit export` (с чего начинается repo-режим `--source repo`), дерево `8c90b48` | хост, `.venv-tests` | **rc 1**: `ОШИБКА ЭКСПОРТА 01: в паспорте README нет «**Время:** <число> ч»` → repo-режим сборки сайта недоступен (п. 6.2, вне зоны) |
+| `python -m practice_kit export` (с чего начинается repo-режим `--source repo`), дерево `8c90b48` | хост, `.venv-tests` | **rc 1**: `ОШИБКА ЭКСПОРТА 01: в паспорте README нет «**Время:** <число> ч»` → repo-режим сборки сайта недоступен (п. 6.2; вне зоны — закрыто ENV-60-fix `af94322`) |
 | Сторож, подмножество слоёв `-k "env37b or env37d or env60 or env56a"` (содержимое = `8c90b48`) | Docker `course-tests:latest`, `--network none` | **10 passed, 60 deselected** (1658 с) —ENV-37b/37d/56a/60 слои и отрицательные детекторы зелёные |
 | Набор ведущего: `tests/test_ENV60.py tests/test_B02.py tests/test_B08.py tests/test_AI_core_untouched.py tests/test_ENV56.py tests/test_ENV01.py -q -m "not slow" -rfE`, дерево `8c90b48` | Docker | **1 failed, 447 passed, 2 xfailed in 2973.18s**; сторож целиком (70 тестов) — зелёный; 2 xfailed — строгие `xfail(strict=True)` п. 6.1–6.2; единственный красный — `test_ENV01.py::test_ENV01E_diff_within_whitelist`: «файл вне белого списка: 1. Дизайн и анализ экспериментов/01. …/README.md» (строки — п. 6.5) |
-| Полный набор `tests/` (190 модулей + `test_ENV60.py`, 6 шардов, `-m "not slow" -rfE`), дерево `8c90b48` ↔ база `1b527c8` (клон без ENV-60) | Docker, те же шарды | {{SHARDS}} |
+| Полный набор `tests/` (190 модулей + `test_ENV60.py`, 6 шардов, `-m "not slow" -rfE`), ENV-60 ↔ база `1b527c8` (клон без ENV-60, те же шарды) | Docker, `--network none` | **новых красных 15, ушедших 0**; сверка по node id — п. 5.1: 13 — следствия разломов п. 6.1–6.2 и белого списка (закрыты ENV-60-fix/fix2 и ENV-01 ведущего), 2 — `test_AI_28.py` (закрыты этим коммитом) |
 
-## 6. Вне зоны кодера — сломано ENV-60, требует правок (не делал)
+### 5.1. Полный набор по шардам: база `1b527c8` ↔ ENV-60
+
+Шард 0 (в нём `test_ENV60.py`) прогонялся на дереве `8c90b48` — только мои коммиты; шарды 1–5 — на дереве, где во время
+прогона появились коммиты ведущего ENV-60-fix (`af94322`, 07:33) и ENV-60-fix2 (`43477ff`, 08:10) (старт 07:32, HEAD на
+момент запуска `0f97377`); поэтому их классификация подтверждена повторными прогонами на `841c79c` (ниже). Логи:
+`reports-local/env60-full-base-{i}.log`, `env60-mine-{i}.log`, сверка — `env60_compare_shards.py` (не коммитятся).
+
+| Шард | База (без ENV-60) | Дерево ENV-60 | Новые красные (по node id) |
+|---|---|---|---|
+| 0 | 12 failed, 580 passed, 11 skipped, 2 errors | 15 failed, 652 passed, 11 skipped, 2 xfailed, 10 errors | 11: `test_ENV34e_c.py` ×8 (ERROR в фиксации — экспорт читки, п. 6.2), `test_ENV55.py::test_env167_export_single_notice` и `::test_env167_stale_lecture_figures_still_fail` (экспорт rc 1), `test_ENV01.py::test_ENV01E_diff_within_whitelist` (п. 6.5) |
+| 1 | 9 failed, 731 passed, 8 skipped | 9 failed, 733 passed, 8 skipped | 0 |
+| 2 | 14 failed, 665 passed, 27 skipped | 16 failed, 665 passed, 25 skipped | 2: `test_AI_28.py::test_inv5_p3_untouched`, `::test_inv5_p3_detector_mutations_are_red` (запись README П3, п. 3) |
+| 3 | 10 failed, 597 passed, 6 skipped | 10 failed, 597 passed, 6 skipped | 0 |
+| 4 | 12 failed, 1397 passed, 19 skipped, 7 errors | 14 failed, 1388 passed, 19 skipped, 7 errors | 2: `test_ENV07.py::test_ENV25_blocks_cover_all_lessons_with_type_and_hours` (`hours` занятия `None`), `::test_ENV41_no_empty_slide` (слайд «Лектория» без подписи) — п. 6.1 |
+| 5 | 9 failed, 732 passed, 7 skipped | 9 failed, 756 passed, 7 skipped | 0 |
+| Итого | 66 failed + 9 errors, 4702 passed | 73 failed + 10 errors, 4791 passed, 2 xfailed | **15** |
+
+- Ушедших красных нет ни в одном шарде: ENV-60 не «починил» и не скрыл ни одного бывшего красного; бывшие красные те же
+  по составу, что на базе.
+- Состав набора изменился на +109 тестов (`pytest --collect-only -m "not slow"` на обоих деревьях: 605/745/706/613/1435/748
+  → 695/747/706/613/1428/772): `test_ENV60.py` +90 (на `8c90b48` — 85), сторож +2, `test_ENV56` −1/+1, `test_B29` −24/+24,
+  `test_B01` −7, `test_B02` +24. Число passed сходится с базой точно в шардах 0, 1, 3, 4, 5; в шарде 2 на 2 меньше
+  skipped и на 2 больше passed (какие два условных skip перестали срабатывать — не сверял: логи без `-rs`; это
+  модули вне `test_ENV60.py`; бывшие красные шарда те же, что на базе, новых — только 2 в `test_AI_28.py`).
+- Суммарное время: база 6:45 ч, ENV-60 — 5:18 ч (5–8 контейнеров параллельно, 18 CPU).
+
+Повторные прогоны новых красных на дереве с ENV-60-fix/fix2 (`841c79c`, Docker):
+
+- шард 0, 10 тестов `test_ENV34e_c.py` / `test_ENV55.py` (следствие п. 6.2): `pytest tests/test_ENV34e_c.py tests/test_ENV55.py`
+  — **20 passed, 4 failed**; все 4 — те же бывшие красные ENV-55, что и на базе (`_readme()`: TypeError, `test_env166_*` ×3,
+  `test_env169_decision_documented`); новых нет;
+- шард 4, 2 теста `test_ENV07.py` (следствие п. 6.1): `pytest tests/test_ENV07.py` — **5 passed**;
+- `test_ENV01E_diff_within_whitelist`: белый список закрыт ведущим (`5620c88`, `3062ac1`, `0f97377`, `841c79c`); все 56
+  путей, изменённых с `0e8e971` (HEAD + рабочее дерево с этим коммитом), матчатся строками `ALLOWED_RX`
+  (`reports-local/env60_whitelist_all.py`: not whitelisted 0);
+- шард 2, 2 теста `test_AI_28.py` (запись `later_edits` README П3): после правки записи
+  `pytest tests/test_AI_28.py -k "p3_untouched or p3_detector or p3_env09_layer"` — **3 passed**.
+
+## 6. Вне зоны кодера — сломано ENV-60 (состояние на `841c79c`)
 
 1. **«Лекторий»** — `env/build.py::_lesson_hours` брал часы из паспорта README → в source-режиме `env/manifest.json`
-   теперь `hours: null` ×24, `env/js/index.js::metaLine` не печатает часы. Правка: брать из PLAN.md. Закреплено строгим
-   `xfail` `test_env60_5_lectoriy_hours_equal_canon`.
-2. **Экспорт practice-kit** — `practice-kit/kit/export.py::_passport` падает `ExportError` (текст — в п. 5): repo-режим
-   `site/build_site.py --source repo`, `test_ENV34e_*`, `test_ENV56b`, `test_ENV56c` и перевыпуск читки ENV-59 недоступны
-   до правки. Правка: часы/опоры из PLAN.md. Закреплено строгим `xfail` `test_env60_6_export_hours_equal_canon`.
+   `hours: null` ×24, `env/js/index.js::metaLine` не печатает часы. Было закреплено строгим `xfail`
+   `test_env60_5_lectoriy_hours_equal_canon`. **Закрыто ведущим**: ENV-60-fix2 `43477ff` (`_plan_hours` из PLAN.md,
+   `xfail` снят; `pytest tests/test_ENV07.py` — 5 passed, п. 5.1).
+2. **Экспорт practice-kit** — `practice-kit/kit/export.py::_passport` падал `ExportError` (текст — в п. 5): repo-режим
+   `site/build_site.py --source repo`, `test_ENV34e_*`, `test_ENV56b`, `test_ENV56c` и перевыпуск читки ENV-59 были
+   недоступны. Было закреплено строгим `xfail` `test_env60_6_export_hours_equal_canon`. **Закрыто ведущим**: ENV-60-fix
+   `af94322` (`_plan_lessons`/`_plan_item` из PLAN.md, `xfail` снят; `test_ENV34e_c.py` + `test_ENV55.py` — только бывшие
+   красные ENV-55, п. 5.1). Сам перевыпуск читки ENV-59 не делал.
 3. **Шапка страниц лекций на сайте** — `site/build_site.py::build_lesson` брал паспорт README в заголовок; теперь заголовок
    лекции = H1 + ссылка на исходник, без часов и «Мини-блока» (у П1–П4 часы — из cell 0, у П5–П7 — полный паспорт
    ноутбука без статуса). Нужны ли часы в шапке — решение архитектора (тогда источник — PLAN.md).
 4. **ADR 0003 D1** («паспорт README — канон») противоречит новому состоянию — поправка за архитектором.
-5. **ENV-01** — белый список `tests/test_ENV01.py::ALLOWED_RX` не правился (вне границ); после моих коммитов
-   `test_ENV01E_diff_within_whitelist` просит (проверено подстановкой путей в regex списка):
-   `r"^1\. Дизайн и анализ экспериментов/[^/]+/README\.md$"` (22 README: 01–17, П2, П4–П7; П1 и П3 уже закрыты),
-   `r"^tests/test_ENV60\.py$"`, `r"^reports/coder-ENV-60\.md$"`, `r"^tests/test_B10c\.py$"`, `r"^tests/test_B10d\.py$"`,
-   `r"^tests/test_B11\.py$"`, `r"^tests/test_B29\.py$"`, `r"^tests/test_meta_structure\.py$"`. Остальные мои тесты, сторож и
-   `docs/decisions/0042-*.md` строками закрыты.
+5. **ENV-01** — белый список `tests/test_ENV01.py::ALLOWED_RX` я не правил (вне границ). Нужно было (проверено
+   подстановкой путей в regex списка): `r"^1\. Дизайн и анализ экспериментов/[^/]+/README\.md$"` (22 README: 01–17, П2,
+   П4–П7; П1 и П3 уже закрыты), `r"^tests/test_ENV60\.py$"`, `r"^reports/coder-ENV-60\.md$"`, `r"^tests/test_B10c\.py$"`,
+   `r"^tests/test_B10d\.py$"`, `r"^tests/test_B11\.py$"`, `r"^tests/test_B29\.py$"`, `r"^tests/test_meta_structure\.py$"`.
+   **Строки добавил ведущий** (`5620c88`, `3062ac1`, `0f97377`, `b25a193`, `841c79c`; строки 794–803 файла): все 56 путей,
+   изменённых с `0e8e971`, закрыты (п. 5.1).
 6. **`tests/README.md`** — строка реестра для `tests/test_ENV60.py` не добавлялась (путь вне границ).
+7. **`tests/test_AI_28.py`** — запись `later_edits` README П3 (`"ENV-37d"`) не принимала ENV-60 (полн. набор, шард 2):
+   правка в моей зоне, этим коммитом (п. 3; 3 passed, п. 5.1).
 
 ## 7. Не прогнано / оговорки
 
-{{NOTES}}
+- Медленные тесты (`-m slow`) не прогонялись ни на одном дереве: полный набор, набор ведущего и повторы — `-m "not slow"`.
+- Авторитетный прогон — Docker `course-tests:latest` (`--network none`, репозиторий в `/work` с полной историей git).
+  На хосте git-зависимые тесты падают по окружению (`subprocess.run(capture_output=True)` даёт `stdout=None`), хостовые
+  прогоны не учитывались; на хосте — только сборка сайта и `export` (п. 5).
+- Первый прогон шардов 1–5 полного набора сорван извне: около 07:00–07:30 все контейнеры Docker были удалены не мной;
+  перезапущено в 07:32 фоновыми заданиями с логами в файлы (`reports-local/env60-mine-{i}.log`). Из-за этого шард 0
+  записан на `8c90b48`, шарды 1–5 — на движущемся дереве с ENV-60-fix/fix2 (п. 5.1): классификация новых красных
+  подтверждена повторными прогонами на `841c79c`.
+- 5–8 контейнеров параллельно (18 CPU, 8 ГБ): возможны таймауты/флаки у медленных тестов; состав бывших красных
+  совпал с базой по node id во всех шардах, новых «мигающих» красных не обнаружено, но полной гарантии от флаков нет.
+- `tests/test_ENV60.py`: 85 тестов на `8c90b48` (2 строгих `xfail`), 90 — на `841c79c` (правки ENV-60-fix/fix2
+  ведущего; в полном наборе — шард 0, на `8c90b48`).
+- Клоны для базы полного набора (`..\htc-env60-base` @ `0e8e971`, `..\htc-env60-full` @ `1b527c8`) — вне репозитория,
+  удалены после сверки; `reports-local/**` не коммитится.

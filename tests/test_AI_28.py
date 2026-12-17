@@ -410,10 +410,13 @@ def _git(*args):
 # вынесена в truth_pilot.csv) и ENV-37d (2429754: синтетика generate_data.py, текст и числа по выводам; README
 # переписан). Обе в записи; что именно им разрешено менять относительно родителя — держит слой PINNED_EDITS_37D["П3"]
 # в test_AI_core_untouched.py (test_env37d_p3_layer_guards). Файлы без записи (data/**) — test_ENV37d/сторож.
+# ENV-60: паспорт `> **Курс:** …` убран из README.md П3 (8a5bc40; канон часов/статуса/опор — PLAN.md) — запись README
+# стала цепочкой («ENV-37d», «ENV-60»): файл строго равен версии коммита ENV-60, возврат к версии ENV-37d — красный
+# (test_inv5_p3_detector_mutations_are_red); sha256 состояния ENV-60 держит слой PINNED_EDITS_60 в стороже.
 # Что коммит ENV-09e вправе менять относительно родителя и живость записи — test_inv5_p3_env09_layer_is_outputs_only_and_live;
 # подмены в памяти — test_inv5_p3_detector_mutations_are_red.
 P3_FILES = (f"{P3}/practice.ipynb", f"{P3}/README.md")
-P3_LATER_EDITS = {f"{P3}/practice.ipynb": ("ENV-09e", "ENV-36", "ENV-37d"), f"{P3}/README.md": "ENV-37d"}
+P3_LATER_EDITS = {f"{P3}/practice.ipynb": ("ENV-09e", "ENV-36", "ENV-37d"), f"{P3}/README.md": ("ENV-37d", "ENV-60")}
 LATER_FROM = os.environ.get("AI28_LATER_FROM", "HEAD")
 
 
@@ -489,6 +492,11 @@ def test_inv5_p3_detector_mutations_are_red():
     # README с записью ENV-37d: правка сверх версии коммита записи (не базы) — красная и называет README
     assert len(e2) == 1 and e2[0].startswith(f"{rd_rel}: ≠ версии коммита"), e2
     assert len(e3) == 1 and e3[0].startswith(f"{nb_rel}: ≠ версии коммита"), e3
+    # ENV-60: README возвращён к предыдущему звену цепочки (версия ENV-37d, с паспортом) — красный, называет README
+    # и коммит ENV-60; посторонняя правка сверх версии ENV-60 — то же (e2)
+    (p3_37d,) = [h for h, _ in le.named_commits(rd_rel, BASE, "ENV-37d", LATER_FROM)]
+    e4 = le.untouched_errors(BASE, P3_FILES, P3_LATER_EDITS, LATER_FROM, {rd_rel: le.rev_text(p3_37d, rd_rel)})
+    assert len(e4) == 1 and e4[0].startswith(f"{rd_rel}: ≠ версии коммита"), e4
 
 
 def test_inv5_no_panel_in_repo():
