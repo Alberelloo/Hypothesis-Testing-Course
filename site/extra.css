@@ -18,7 +18,7 @@
 /* Ноутбуки: графики всегда на белом фоне, чтобы тёмная тема не ломала подписи */
 .jupyter-wrapper .jp-RenderedImage img,
 .jupyter-wrapper .jp-OutputArea-output img {
-  background: #fff;
+  background: #ffffff; /* @token: figure-bg */
   border-radius: 4px;
   max-width: 100%;
 }

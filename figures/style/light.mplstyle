@@ -1,0 +1,18 @@
+# Светлая палитра фигур — фактический стиль корпуса: seaborn.axes_style("whitegrid"),
+# font_scale=1.1 (tests/requirements-tests.txt, seaborn 0.13.2). Значения перенесены в design/tokens.json
+# (figure.light); файл описывает палитру для читателя, файлы фигур из него не собираются.
+#
+# Роли (как в ADR 0036 D2):
+#   текст (заголовок, подписи осей, легенда, аннотации)   -> text       #262626
+#   оси                                                    -> axes-edge #cccccc
+#   деления                                                -> tick       #262626
+#   сетка                                                  -> grid       #cccccc
+#   фон фигуры и осей                                      -> face       #ffffff
+
+text.color: "#262626"
+axes.edgecolor: "#cccccc"
+xtick.color: "#262626"
+ytick.color: "#262626"
+grid.color: "#cccccc"
+figure.facecolor: "#ffffff"
+axes.facecolor: "#ffffff"

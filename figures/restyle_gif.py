@@ -24,13 +24,23 @@ matplotlib: кадры уже нарисованы (в ноутбуке они �
     python figures/restyle_gif.py <file.gif> [<file.gif> ...]
 Рядом с каждым файлом пишет `<stem>-light.gif` (копия исходного) и `<stem>-dark.gif`.
 """
+import importlib.util
 import math
 import sys
 from pathlib import Path
 
-# Тёмная палитра из env/css/app.css, :root[data-theme="dark"] (те же значения, что figures/restyle.py).
-DARK_TEXT = "#e8eaed"    # --text
-DARK_BG = "#111418"      # --bg
+def _load_palette():
+    """Палитра — figures/palette.py (генерируется из design/tokens.json, VIS-01): импорт по пути, как в restyle.py."""
+    spec = importlib.util.spec_from_file_location("figures_palette", Path(__file__).with_name("palette.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# Тёмная палитра — переменные env/css/app.css, :root[data-theme="dark"] (значения — в design/tokens.json).
+_palette = _load_palette()
+DARK_TEXT = _palette.DARK_TEXT    # --text
+DARK_BG = _palette.DARK_BG        # --bg
 
 NEUTRAL_CHROMA = 16      # max - min ≤ 16 (из 255) — пиксель нейтральный (текст, оси, сетка)
 CORE_CHROMA = 40         # цвет с max - min ≥ 40 участвует в поиске ядра семейства

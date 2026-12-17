@@ -930,6 +930,18 @@ ALLOWED_RX = [
     r"^tests/test_AI_24c\.py$",
     r"^reports/coder-ENV-37d-fix2\.md$",
     r"^1\. Дизайн и анализ экспериментов/П3[^/]*/README\.md$",
+    # VIS-01 (ADR 0047, черновик): единый источник токенов design/tokens.json + генератор design/build_tokens.py;
+    # потребители: три блока env/css/app.css и регион env/js/plotly-theme.js (покрыты `^env/`), figures/palette.py,
+    # figures/style/*.mplstyle, figures/restyle*.py, figures/fix_dark_svg.py, figures/build.py и манифесты фигур
+    # (покрыты `^figures/`); строка @token в site/extra.css; ADR 0047, спека, тест с фикстурой, отчёты и циклы задачи.
+    r"^design/",
+    r"^site/extra\.css$",
+    r"^docs/decisions/0047-.*\.md$",
+    r"^specs/VIS-01\.md$",
+    r"^tests/test_VIS01\.py$",
+    r"^tests/fixtures/vis-01-.*\.json$",
+    r"^reports/(coder|tester|reviewer)-VIS-01\.md$",
+    r"^reports/cycles/VIS-01-.*\.json$",
 ]
 
 

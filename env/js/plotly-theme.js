@@ -2,6 +2,7 @@
 // литералы в нижнем регистре, что в блоках :root файла css/app.css. Ахроматические цвета
 // (чёрный в обеих темах, белый — только в тёмной) заменяются на цвет текста.
 
+// @tokens:begin
 export const PLOTLY_THEME_LIGHT = {
   paper_bgcolor: 'rgba(0,0,0,0)',
   plot_bgcolor: 'rgba(0,0,0,0)',
@@ -51,6 +52,7 @@ export const PLOTLY_THEME_DARK = {
 };
 
 const TEXT_COLOR = { light: '#1a1d21', dark: '#e8eaed' };
+// @tokens:end
 
 function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v);

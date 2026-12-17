@@ -48,17 +48,26 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Палитра — та же, что figures/restyle.py (сверяется тестом tests/test_ENV28.py).
-DARK_TEXT = "#e8eaed"    # --text
-DARK_PLATE = "#181c22"   # --bg-soft (подложка подписи)
+# Палитра — figures/palette.py (генерируется из design/tokens.json, VIS-01): та же, что figures/restyle.py
+# (сверяется тестом tests/test_ENV28.py). Импорт по пути — надёжно и в figures/runner.py (Docker: /work), и в тестах.
+def _load_palette():
+    spec = importlib.util.spec_from_file_location("figures_palette", Path(__file__).with_name("palette.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_palette = _load_palette()
+DARK_TEXT = _palette.DARK_TEXT    # --text
+DARK_PLATE = _palette.DARK_PLATE   # --bg-soft (подложка подписи)
 
 # Цвет текста темы (rcParams['text.color'] стиля seaborn) и допуск сравнения — те же значения,
 # что в figures/restyle.py (сверяется тестом tests/test_ENV28.py): допуск чуть больше одного шага
 # квантования канала, авторские #222222/#333333 под ролевой цвет не попадают (ENV-28c).
-THEME_TEXT = "#262626"
+THEME_TEXT = _palette.THEME_TEXT
 _TOL = 0.005
 # Светлые заливки подложки — закрытый список правила 2.
-LIGHT_FILLS = ("#ffffff", "#f8f8f8", "#f0f0f0", "#eaeaea")
+LIGHT_FILLS = tuple(_palette.LIGHT_FILLS)
 
 _TOKEN = re.compile(r'<!--.*?-->|<\?.*?\?>|<(/?)([A-Za-z][\w:.-]*)((?:[^>"]|"[^"]*")*)>', re.S)
 _ATTR = re.compile(r'\s([\w:.-]+)\s*=\s*"([^"]*)"')
