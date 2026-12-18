@@ -1,8 +1,9 @@
 """VIS-09b — режим «Слайды» в «Лектории»: колода, холст 16:9, типографика, раскладка на сборке, вид и переходы.
 
-Постановка — specs/VIS-09b.md (Т.1–Т.8, критерии приёмки и инварианты VIS-27…VIS-30, VIS-35…VIS-37, VIS-70…VIS-72;
-VIS-31…VIS-34 — 09c, здесь не проверяются). Тесты структурные (быстрые, без браузера) и браузерные: headless
-Chrome/Edge по CDP, без браузера — skip с причиной (как ENV-26/45).
+Постановка — specs/VIS-09b.md (Т.1–Т.8, критерии приёмки и инварианты VIS-27…VIS-30, VIS-35…VIS-37, VIS-70…VIS-73;
+VIS-31…VIS-34 — 09c, здесь не проверяются; VIS-73 — круг 2: ре-бейзлайн VIS-3 под секцию `slide`). Тесты
+структурные (быстрые, без браузера) и браузерные: headless Chrome/Edge по CDP, без браузера — skip с причиной
+(как ENV-26/45).
 
 Покрытие:
 - VIS-27 — холст 16:9 из tokens.json, --slide-* в app.css до `:root,`, масштаб k = min(vw/w, vh/h) в deck.js,
@@ -19,14 +20,22 @@ Chrome/Edge по CDP, без браузера — skip с причиной (ка
   интерактива/первой ячейке; интерактив/ядро/▶ — только в чтении;
 - VIS-37 — нет таймера/заметок ведущего/синхронизации/печати (@media print, @page), новые BroadcastChannel/
   localStorage в deck.js не появляются, presenter/audience и их тесты не тронуты;
-- VIS-70 — дифф START..<закрывающий> ⊆ «Разрешённые пути», путей из «Не входит» нет (списки + синтетическая история);
+- VIS-70 — дифф START..<закрывающий> ⊆ «Разрешённые пути», путей из «Не входит» нет (списки + синтетическая
+  история); закрывающий коммит заморожен на круге 2 (ee2d221), дифф — объединение путей коммитов темы VIS-09b:
+  (чужие коммиты VIS-09a внутри диапазона не входят), круг 2 (tests/test_VIS01.py) виден;
 - VIS-71 — данные чтения не изменились: schema_version 2 (manifest/data), число слайдов чтения, deck_slides ==
-  len(deck.slides), фигурные манифесты не в диффе, строка сборки `env: lessons 24, slides 513` (факт HEAD;
-  в спеке 09a указано 510 — корпус с тех пор вырос, чтение не менялось); тесты-стражи ENV-* зелёные без правок;
+  len(deck.slides), фигурные манифесты не в диффе (24 манифеста, единый tool_sha256), site/build_site.py не тронут,
+  строка сборки `env: lessons 24, slides 513` (факт HEAD; в спеке 09a указано 510 — корпус вырос, чтение не
+  менялось); тесты-стражи ENV-* зелёные без правок;
 - VIS-72 — колода только из ячеек: cells ⊆ индексов data.cells, title/текст из source существующих ячеек,
-  в env/ нет файлов «текста для слайда» (второго текста нет).
+  в env/ нет файлов «текста для слайда» (второго текста нет);
+- VIS-73 (круг 2) — верхние ключи tokens.json = 8 (7 + slide) в порядке SCHEMA_KEYS; VIS-3 в tests/test_VIS01.py
+  ожидает 8 ключей и не ослаблен (палитра/шрифты/`:root,` на месте); детекторы: убран `slide` из ожиданий,
+  9-й ключ в tokens.json, удалена проверка палитры.
 """
+import ast
 import base64
+import difflib
 import importlib.util
 import json
 import re
@@ -46,6 +55,18 @@ DECK_JS = ENV / 'js' / 'deck.js'
 READ_HTML = ENV / 'read.html'
 READ_JS = ENV / 'js' / 'read.js'
 INDEX_JS = ENV / 'js' / 'index.js'
+GEN = ROOT / 'design' / 'build_tokens.py'
+VIS01 = ROOT / 'tests' / 'test_VIS01.py'
+
+# VIS-70: база границ и замороженный конец VIS-09b. START — родитель первого реализационного коммита 3bb9ad1
+# (54b4ff4, перед ним уже лежат коммит спеки 5d3b817 с бэклогом/PROGRESS и чужие задачи). Конец заморожен на
+# круге 2 (ee2d221, ре-бейзлайн VIS-3): между 3bb9ad1 и ee2d221 лежат коммиты самой задачи (4d855ab, ee2d221) и
+# чужие коммиты VIS-09a (5f31ce7), поэтому пути считаются объединением коммитов темы «VIS-09b:».
+TASK_START = '54b4ff4'
+ROUND2_CLOSING = 'ee2d221'
+TASK_TOPIC_RX = re.compile(r'^VIS-09b:')
+# VIS-73: база ре-бейзлайна VIS-3 — HEAD круга 1 до правки ожидаемого списка ключей (4d855ab).
+VIS3_REBASE_BASE = '4d855ab'
 
 SLIDE_BEGIN = '/* @slide:begin */'
 SLIDE_END = '/* @slide:end */'
@@ -142,19 +163,35 @@ def _canvas_problems(tokens, css):
     for key in ('title', 'lead', 'body', 'caption', 'min'):
         if not isinstance(font.get(key), (int, float)) or isinstance(font.get(key), bool):
             problems.append(f'slide.font.{key} нет/не число')
+    for section, keys in (('hero', ('max_text_chars', 'min_aspect')),
+                          ('layout', ('columns_max', 'measure_chars'))):
+        for key in keys:
+            value = (slide.get(section) or {}).get(key)
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                problems.append(f'slide.{section}.{key} нет/не число')
     if problems:
         return problems
     if abs(canvas['w'] / canvas['h'] - 16 / 9) > 1e-9:
         problems.append(f'холст не 16:9: {canvas["w"]}/{canvas["h"]}')
+    if canvas['w'] != 1920 or canvas['h'] != 1080:
+        problems.append(f'канонический холст 1920×1080 изменён: {canvas["w"]}×{canvas["h"]}')
+    if (font['title'], font['lead'], font['body']) != (64, 44, 36):
+        problems.append(f'шкала кеглей не 64/44/36: {font["title"]}/{font["lead"]}/{font["body"]}')
     if font['min'] > min(font[k] for k in ('title', 'lead', 'body', 'caption', 'min')):
         problems.append('slide.font.min больше другого кегля шкалы')
+    if font['min'] != font['caption']:
+        problems.append(f'N = slide.font.min ({font["min"]}) != caption ({font["caption"]})')
     if font['min'] <= 0 or canvas['pad'] < 0:
         problems.append('кегль/поле не положительны')
     got = _css_slide_vars(css)
     for name, (path, unit) in SLIDE_VAR_MAP.items():
         value = tokens['slide']
-        for part in path:
-            value = value[part]
+        try:
+            for part in path:
+                value = value[part]
+        except (KeyError, TypeError):
+            problems.append(f'--slide-{name}: нет токена slide.{".".join(path)}')
+            continue
         want = f'{value}{unit}'
         if got.get(name) != want:
             problems.append(f'--slide-{name}: {got.get(name)!r}, ожидается {want!r}')
@@ -171,6 +208,8 @@ def _canvas_problems(tokens, css):
             problems.append(f'слайдовый блок использует {name}')
     if '--slide-' not in block:
         problems.append('слайдовый блок не использует var(--slide-*)')
+    if re.search(r'(?<!\d)(?:1920|1080)(?!\d)', block):
+        problems.append('литерал размера холста в слайдовом блоке CSS (размеры — только из --slide-*)')
     return problems
 
 
@@ -183,6 +222,8 @@ def _scale_problems(js):
         problems.append('ширина/высота холста не из --slide-canvas-*')
     if 'scale(' not in js or '.transform' not in js:
         problems.append('нет transform: scale(k)')
+    if re.search(r'\bscale[XY]\s*\(', js):
+        problems.append('масштаб по одной оси (scaleX/scaleY)')
     if 'transformOrigin' not in js and 'transform-origin' not in js:
         problems.append('нет transform-origin')
     if re.search(r'(?<!\d)(?:1920|1080)(?!\d)', js):
@@ -195,6 +236,12 @@ def _font_problems(css, tokens):
     n = tokens['slide']['font']['min']
     values = _css_slide_vars(css)
     problems = []
+    for name in ('font-title', 'font-lead', 'font-body', 'font-caption', 'font-min'):
+        px = _px(values.get(name))
+        if px is None:
+            problems.append(f'--slide-{name} не в px')
+        elif px < n:
+            problems.append(f'--slide-{name}: кегль {px} < N={n}')
     seen = 0
     for selector, decls in _css_rules(_region(css, SLIDE_BEGIN, SLIDE_END)):
         for prop, value in decls:
@@ -245,12 +292,20 @@ def _overflow_problems(css, js):
 def _switch_problems(html, js):
     """VIS-35: кнопка, клавиша P с защитой фокуса, без перезагрузки, DOM чтения не разрушается, scroll сохраняется."""
     problems = []
-    if not re.search(r'<button[^>]*\bid="btn-slides"[^>]*>', html):
-        problems.append('в read.html нет кнопки #btn-slides')
+    if not re.search(r'<button[^>]*type="button"[^>]*\bid="btn-slides"[^>]*>', html):
+        problems.append('в read.html нет кнопки #btn-slides с type="button"')
     if 'Слайды ↔ Чтение' not in html:
         problems.append('на кнопке нет текста «Слайды ↔ Чтение»')
     if not re.search(r'<script[^>]*type="module"[^>]*src="js/deck\.js"', html):
         problems.append('read.html не подключает js/deck.js модулем')
+    scripts = re.findall(r'<script[^>]*\bsrc="([^"]+)"', html)
+    if not scripts or scripts[-1] != 'js/read.js':
+        problems.append(f'js/read.js не последний script (ENV-104): {scripts[-1:]!r}')
+    if 'js/deck.js' not in scripts or 'js/read.js' not in scripts \
+            or scripts.index('js/deck.js') > scripts.index('js/read.js'):
+        problems.append('js/deck.js не подключён до js/read.js')
+    if re.search(r'<script(?![^>]*\bsrc=)[^>]*>', html):
+        problems.append('inline <script> в read.html (CSP)')
     if 'location.reload' in js or 'location.href' in js:
         problems.append('deck.js перезагружает страницу')
     if re.search(r"\.key\s*===\s*'P'", js) is None and "KeyP" not in js:
@@ -262,6 +317,19 @@ def _switch_problems(html, js):
         problems.append('не сохраняется/не восстанавливается scrollY чтения')
     if re.search(r"getElementById\('app'\)\s*\.\s*(?:textContent|innerHTML)|app\.remove\(", js):
         problems.append('deck.js разрушает DOM чтения (#app)')
+    return problems
+
+
+def _history_problems(js):
+    """VIS-36/Т.5 п.7: URL слайдового вида `?view=slides&slide=<n>#<slug>`, история pushState/replaceState/popstate."""
+    problems = []
+    if not re.search(r"\?view=slides&slide=", js):
+        problems.append('нет URL ?view=slides&slide=<n>#<slug>')
+    for token in ('pushState', 'replaceState', 'popstate'):
+        if token not in js:
+            problems.append(f'нет history.{token}/popstate')
+    if 'location.hash' not in js:
+        problems.append('хеш слага не используется в URL')
     return problems
 
 
@@ -287,9 +355,11 @@ def _read_static_problems(js):
 def _transition_problems(js):
     """VIS-36: переходы по data-cell/data-slide/#cell-N, цель — ячейка интерактива или первая ячейка слайда."""
     problems = []
-    for token in ('data-cell', 'data-slide', "'cell-'", 'slide.cells', 'cell.interactive'):
+    for token in ('data-cell', "'cell-'", 'slide.cells', 'cell.interactive'):
         if token not in js:
             problems.append(f'в deck.js нет перехода по {token}')
+    if "getAttribute('data-slide')" not in js and 'dataset.slide' not in js:
+        problems.append('в deck.js нет чтения data-slide (scroll-spy чтение → слайд)')
     if re.search(r'cells\s*\[\s*0\s*\]', js) is None:
         problems.append('нет перехода к первой ячейке слайда')
     for token in ('kernel.js', 'widgets.js', 'server.json', '\u25b6', 'runControls', 'precomputedInteract'):
@@ -304,7 +374,9 @@ def _extra_product_problems(text, name=''):
     for rx, what in ((r'@media\s+print', '@media print'), (r'@page\b', '@page'),
                      (r'\bBroadcastChannel\b', 'BroadcastChannel'), (r'\blocalStorage\b', 'localStorage'),
                      (r'\bsessionStorage\b', 'sessionStorage'), (r'\bWebSocket\b', 'WebSocket'),
-                     (r'\bIndexedDB\b', 'IndexedDB')):
+                     (r'\bIndexedDB\b', 'IndexedDB'), (r'\bsetInterval\b', 'setInterval'),
+                     (r'\bsetTimeout\b', 'setTimeout'), (r'\bSharedWorker\b', 'SharedWorker'),
+                     (r'\bEventSource\b', 'EventSource'), (r'\bsendBeacon\b', 'sendBeacon')):
         if re.search(rx, text):
             problems.append(f'{name}: есть {what}')
     return problems
@@ -327,19 +399,40 @@ def _first_added(path, cwd=ROOT):
     return lines[0] if lines else None
 
 
+def _topical_commits(end, cwd=ROOT):
+    """[(sha, subject)] — коммиты темы «VIS-09b:», достижимые из end (не из HEAD)."""
+    out = _git('log', '--format=%H%x1f%s', end, cwd=cwd)
+    if out is None:
+        return None
+    items = []
+    for line in out.decode('utf-8', 'replace').splitlines():
+        if '\x1f' not in line:
+            continue
+        sha, subject = line.split('\x1f', 1)
+        if TASK_TOPIC_RX.match(subject):
+            items.append((sha, subject))
+    return items
+
+
 def _closing_commit(cwd=ROOT):
-    """Закрывающий коммит VIS-09b: первый коммит, добавивший tests/test_VIS09b.py; None до коммита."""
-    return _first_added('tests/test_VIS09b.py', cwd=cwd)
+    """Закрывающий коммит VIS-09b. В рабочем репозитории заморожен на круге 2 (ROUND2_CLOSING = ee2d221,
+    ре-бейзлайн VIS-3), чтобы дифф включал круг 2/ee2d221 и не зависел от HEAD. Для синтетических историй —
+    последний коммит темы «VIS-09b:»; None — коммитов задачи нет."""
+    if cwd == ROOT:
+        return ROUND2_CLOSING
+    commits = _topical_commits('HEAD', cwd=cwd)
+    if not commits:
+        return None
+    return commits[0][0]
 
 
 def _start_commit(cwd=ROOT):
-    """База границ диффа VIS-70: коммит, предшествующий первому изменению по задаче, — родитель закрывающего
-    коммита (реализации). Так чужие коммиты, случившиеся между спеку-коммитом и реализацией, в дифф задачи не
-    попадают (в этой истории START = `closing^` = 54b4ff4, чужой коммит VIS-09a)."""
-    closing = _closing_commit(cwd=cwd)
-    if closing is None:
+    """База границ диффа VIS-70: родитель первого коммита, добавившего tests/test_VIS09b.py (3bb9ad1), — 54b4ff4.
+    Так чужие коммиты до реализации (спека 5d3b817 с бэклогом/PROGRESS, VIS-09a) в дифф задачи не попадают."""
+    first = _first_added('tests/test_VIS09b.py', cwd=cwd)
+    if first is None:
         return None
-    out = _git('rev-parse', f'{closing}^', cwd=cwd)
+    out = _git('rev-parse', f'{first}^', cwd=cwd)
     if out is None:
         return None
     sha = out.decode('ascii', 'replace').strip()
@@ -358,6 +451,7 @@ ALLOWED_RX = [
     r'^tests/test_VIS09b\.py$',
     r'^tests/test_ENV01\.py$',
     r'^tests/README\.md$',
+    r'^tests/test_VIS01\.py$',              # круг 2: ре-бейзлайн VIS-3 (одна строка + докстринг, VIS-73)
     r'^reports/(coder|tester|reviewer)-VIS-09b\.md$',
     r'^reports/cycles/VIS-09b-.*\.json$',
 ]
@@ -374,7 +468,7 @@ FORBIDDEN_RX = [
     r'^docs/decisions/',
     r'^docs/PROGRESS\.md$',
     r'^IMPROVEMENT-BACKLOG\.md$',
-    r'^tests/(?!test_VIS09b\.py$|test_ENV01\.py$|README\.md$)',
+    r'^tests/(?!test_VIS09b\.py$|test_ENV01\.py$|test_VIS01\.py$|README\.md$)',
 ]
 
 
@@ -399,17 +493,38 @@ def _paths(start, end=None, cwd=ROOT):
     return sorted({ln for ln in diff.decode('utf-8').splitlines() + untracked.decode('utf-8').splitlines() if ln})
 
 
+def _commit_paths(sha, cwd=ROOT):
+    out = _git('diff', '--name-only', f'{sha}^', sha, cwd=cwd)
+    if out is None:
+        return None
+    return [ln for ln in out.decode('utf-8').splitlines() if ln]
+
+
+def _task_commits(cwd=ROOT):
+    """Коммиты задачи в диапазоне START..<закрывающий>: тема «VIS-09b:», чужие коммиты (VIS-09a) и коммиты вне
+    диапазона отбрасываются; None — нет git-объектов."""
+    start, closing = _start_commit(cwd=cwd), _closing_commit(cwd=cwd)
+    if start is None or closing is None:
+        return None
+    commits = _topical_commits(closing, cwd=cwd)
+    out = _git('rev-list', f'{start}..{closing}', cwd=cwd)
+    if commits is None or out is None:
+        return None
+    in_range = set(out.decode('ascii', 'replace').split())
+    return [(sha, subject) for sha, subject in commits if sha in in_range]
+
+
 def _task_paths(cwd=ROOT):
-    end = _closing_commit(cwd=cwd)
-    if end is None:
-        # до коммита: база — последний коммит с темой VIS-09b (спека), дифф включает рабочее дерево
-        out = _git('log', '--format=%H', '-1', '--extended-regexp', '--grep=^VIS-09b:', cwd=cwd)
-        if out is None:
+    commits = _task_commits(cwd=cwd)
+    if commits is None:
+        return None
+    paths = []
+    for sha, _subject in commits:
+        changed = _commit_paths(sha, cwd=cwd)
+        if changed is None:
             return None
-        lines = [ln.strip() for ln in out.decode('ascii', 'replace').splitlines() if ln.strip()]
-        return _paths(lines[0], None, cwd=cwd) if lines else None
-    start = _start_commit(cwd=cwd)
-    return _paths(start, end, cwd=cwd) if start else None
+        paths += changed
+    return sorted(set(paths))
 
 
 # ---------------------------------------------------------------- VIS-27
@@ -489,7 +604,8 @@ def _lesson_data(env_dir, manifest):
 
 # ---------------------------------------------------------------- VIS-29
 
-def _layout_data_problems(datas):
+def _layout_data_problems(datas, slide_tokens=None):
+    columns_max = (slide_tokens or _slide_tokens())['layout']['columns_max']
     problems = []
     for slug, data in datas.items():
         deck = data.get('deck')
@@ -510,6 +626,24 @@ def _layout_data_problems(datas):
                     problems.append(f'{slug}: deck[{k}] без {key}')
             if not isinstance(slide.get('cells'), list) or not all(isinstance(i, int) for i in slide['cells']):
                 problems.append(f'{slug}: deck[{k}].cells не список индексов')
+            layout, figures = slide.get('layout'), slide.get('figures')
+            error = slide.get('layout_error')
+            if layout == 'title' and figures != 0:
+                problems.append(f'{slug}:{k}: title с figures={figures}')
+            if layout == 'hero' and figures != 1:
+                problems.append(f'{slug}:{k}: hero с figures={figures}')
+            if isinstance(figures, int):
+                if figures >= 2 and layout != 'columns':
+                    problems.append(f'{slug}:{k}: {figures} фигур при layout={layout!r}')
+                if layout == 'columns' and figures < 2:
+                    problems.append(f'{slug}:{k}: columns с figures={figures}')
+                if figures > columns_max:
+                    if error != 'columns_max':
+                        problems.append(f'{slug}:{k}: figures={figures} > columns_max без layout_error')
+                elif error is not None:
+                    problems.append(f'{slug}:{k}: layout_error={error!r} без превышения columns_max')
+            if error not in (None, 'columns_max'):
+                problems.append(f'{slug}:{k}: неизвестный layout_error={error!r}')
         if deck.get('split') == 'auto':
             if len(deck['slides']) != len(data.get('slides') or []):
                 problems.append(f'{slug}: auto-колода не 1:1 со slides чтения')
@@ -521,12 +655,18 @@ def _layout_data_problems(datas):
 
 
 def test_vis29_layouts_are_computed_on_build(built_site):
-    """VIS-29: layout ∈ {title, hero, columns, text} в данных всех 24 занятий; auto-колода — 1:1 чтению."""
+    """VIS-29: layout ∈ {title, hero, columns, text} в данных всех 24 занятий; auto-колода — 1:1 чтению,
+    draft=true, deck_slides == len(deck.slides), сумма колоды == сумме слайдов чтения (513)."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
     assert len(datas) == 24, len(datas)
-    assert _layout_data_problems(datas) == [], _layout_data_problems(datas)[:10]
+    assert _layout_data_problems(datas, _slide_tokens()) == [], _layout_data_problems(datas)[:10]
+    assert all(d['deck']['split'] == 'auto' and d['deck']['draft'] is True for d in datas.values())
+    assert sum(l.get('deck_slides', 0) for l in manifest['lessons']) == READING_SLIDES
+    for lesson in manifest['lessons']:
+        data = datas[lesson['slug']]
+        assert lesson.get('deck_slides') == len(data['deck']['slides']) == len(data['slides'])
 
 
 def test_vis29_js_does_not_choose_layout_and_overflow_is_visible():
@@ -668,11 +808,9 @@ def _svg_min_font(path):
     return min(fonts) if fonts else None
 
 
-def _hero_svg_font_problems(datas, env_dir, slide_tokens):
-    """VIS-30: кегль текста SVG-героя ≥ N в слоте (svg_font_px × slot_w / 900 ≥ N)."""
-    n = slide_tokens['font']['min']
-    slot_w = slide_tokens['canvas']['w'] - 2 * slide_tokens['canvas']['pad']
-    problems = []
+def _hero_svg_checks(datas, env_dir):
+    """[(slug, n, path, font_px|None)] — SVG-фигуры hero-слайдов, найденные в собранном бандле."""
+    checks = []
     for slug, data in datas.items():
         cells = data.get('cells') or []
         for slide in (data.get('deck') or {}).get('slides') or []:
@@ -689,9 +827,19 @@ def _hero_svg_font_problems(datas, env_dir, slide_tokens):
                     if not light.lower().endswith('.svg'):
                         continue
                     path = env_dir / light
-                    font = _svg_min_font(path) if path.is_file() else None
-                    if font is not None and font * slot_w / 900 < n:
-                        problems.append(f'{slug}:{slide["n"]}: кегль SVG {font} × {slot_w} / 900 < {n}')
+                    if path.is_file():
+                        checks.append((slug, slide['n'], path, _svg_min_font(path)))
+    return checks
+
+
+def _hero_svg_font_problems(datas, env_dir, slide_tokens):
+    """VIS-30: кегль текста SVG-героя ≥ N в слоте (svg_font_px × slot_w / 900 ≥ N)."""
+    n = slide_tokens['font']['min']
+    slot_w = slide_tokens['canvas']['w'] - 2 * slide_tokens['canvas']['pad']
+    problems = []
+    for slug, n_slide, _path, font in _hero_svg_checks(datas, env_dir):
+        if font is not None and font * slot_w / 900 < n:
+            problems.append(f'{slug}:{n_slide}: кегль SVG {font} × {slot_w} / 900 < {n}')
     return problems
 
 
@@ -701,8 +849,14 @@ def test_vis30_hero_conditions_on_built_data(built_site):
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
     tokens = _slide_tokens()
+    heroes = [(slug, s) for slug, data in datas.items()
+              for s in (data.get('deck') or {}).get('slides') or [] if s.get('layout') == 'hero']
+    assert heroes, 'в колоде нет hero-слайда — VIS-30 не проверял бы hero-условия'
     assert _hero_data_problems(datas, tokens) == [], _hero_data_problems(datas, tokens)[:10]
     assert _hero_svg_font_problems(datas, env_dir, tokens) == [], _hero_svg_font_problems(datas, env_dir, tokens)
+    checks = _hero_svg_checks(datas, env_dir)
+    assert checks, 'нет SVG-героя в бандле — проверка кегля SVG не выполнялась'
+    assert any(font is not None for *_head, font in checks), 'у SVG-героя не найден font-size'
 
 
 # ---- синтетика раскладки (без браузера)
@@ -775,6 +929,13 @@ def test_vis30_synthetic_layout_rules():
                                     'data': {'application/vnd.plotly.v1+json': spec}}])])
     assert plotly['slides'][0]['figures'] == 1
     assert plotly['slides'][0]['layout'] == 'hero', plotly['slides'][0]
+    # неизвестная пропорция (PNG без размеров в выводах/манифесте) — НЕ hero, fallback на text
+    unknown = _deck_of([_md_cell('# Слайд\n\nТезис'),
+                        _code_cell([{'output_type': 'display_data',
+                                     'data': {'image/png': 'iVBORw0KGgo='}}])])
+    assert unknown['slides'][0]['figures'] == 1
+    assert unknown['slides'][0]['layout'] != 'hero', unknown['slides'][0]
+    assert unknown['slides'][0]['layout'] == 'text', unknown['slides'][0]
     # marked: в колоду идут только помеченные ячейки, непомеченные остаются чтению
     marked = _deck_of([
         _md_cell('# A', 'slide'),
@@ -818,6 +979,33 @@ def test_vis30_detector_mutant_hero_caught():
     assert (border - 0.01) * slot_w / 900 < n
 
 
+def test_vis30_detector_hero_svg_font_below_n_is_caught(tmp_path):
+    """VIS-30, детектор: SVG-герой с кеглем в слоте < N — красный; чуть выше порога — чисто."""
+    tokens = _slide_tokens()
+    env_dir = tmp_path / 'env'
+    svg_dir = env_dir / 'figures' / 'x'
+    svg_dir.mkdir(parents=True)
+    slot_w = tokens['canvas']['w'] - 2 * tokens['canvas']['pad']
+    n = tokens['font']['min']
+    border = n * 900 / slot_w
+    low_px, ok_px = border - 0.5, border + 0.5
+    (svg_dir / 'low.svg').write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg"><text font-size="{low_px:.4f}px">x</text></svg>',
+        encoding='utf-8')
+    (svg_dir / 'ok.svg').write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg"><text font-size="{ok_px:.4f}px">x</text></svg>',
+        encoding='utf-8')
+
+    def data_for(name):
+        return {'x': {'cells': [{'i': 0, 'type': 'code', 'outputs': [],
+                                 'figures': [{'light': f'figures/x/{name}'}]}],
+                      'deck': {'slides': [{'n': 0, 'layout': 'hero', 'cells': [0], 'figures': 1,
+                                           'text_chars': 0}]}}}
+
+    assert _hero_svg_font_problems(data_for('low.svg'), env_dir, tokens)
+    assert _hero_svg_font_problems(data_for('ok.svg'), env_dir, tokens) == []
+
+
 # ---------------------------------------------------------------- VIS-35
 
 def test_vis35_button_key_switch_and_static_reading():
@@ -851,6 +1039,13 @@ def test_vis35_detectors_reload_app_destruction_and_read_static_are_caught():
     assert _switch_problems(html, js + '\nlocation.reload();\n')
     assert _switch_problems(html, js + "\ndocument.getElementById('app').textContent = '';\n")
     assert _switch_problems(html, js.replace("ev.key === 'p' || ev.key === 'P' || ev.code === 'KeyP'", 'false'))
+    deck_tag = '<script type="module" src="js/deck.js"></script>\n'
+    read_tag = '<script type="module" src="js/read.js"></script>'
+    assert deck_tag in html and read_tag in html
+    swapped = html.replace(deck_tag + read_tag, read_tag + '\n' + deck_tag)
+    assert swapped != html
+    assert any('последний script' in p or 'до js/read.js' in p for p in _switch_problems(swapped, js))
+    assert _switch_problems(html + '<script>1</script>', js)
     assert _read_static_problems(rjs) == []
     assert _read_static_problems("import { x } from './deck.js';\n" + rjs)
     assert _read_static_problems("import { kernel } from './kernel.js';\n" + rjs)
@@ -860,9 +1055,11 @@ def test_vis35_detectors_reload_app_destruction_and_read_static_are_caught():
 # ---------------------------------------------------------------- VIS-36
 
 def test_vis36_transitions_structural():
-    """VIS-36: переходы по data-cell/data-slide/#cell-N; цель — интерактив или первая ячейка; на слайдах нет ▶/ядра."""
+    """VIS-36: переходы по data-cell/data-slide/#cell-N; цель — интерактив или первая ячейка; URL/история
+    `?view=slides&slide=<n>#<slug>` с pushState/replaceState/popstate; на слайдах нет ▶/ядра."""
     js = DECK_JS.read_text(encoding='utf-8')
     assert _transition_problems(js) == [], _transition_problems(js)
+    assert _history_problems(js) == [], _history_problems(js)
 
 
 def test_vis36_target_cells_are_in_slide_and_exist(built_site):
@@ -891,7 +1088,12 @@ def test_vis36_detector_mutant_non_interactive_or_no_hook_is_caught():
     assert _transition_problems(js) == []
     assert _transition_problems(js.replace('cell.interactive', 'cell.active'))
     assert _transition_problems(js.replace('data-cell', 'data-x'))
+    assert _transition_problems(js.replace("node.getAttribute('data-slide')", "node.getAttribute('data-x')"))
     assert _transition_problems(js + '\nconst runControls = true;\n')
+    assert _history_problems(js) == []
+    assert _history_problems(js.replace('popstate', 'nostate'))
+    assert _history_problems(js.replace('?view=slides&slide=', '?view=deck&slide='))
+    assert _history_problems(js.replace('pushState', 'replaceAll'))
 
 
 # ---------------------------------------------------------------- VIS-37
@@ -911,43 +1113,80 @@ def test_vis37_no_print_sync_timer_and_protected_files():
     assert 'localStorage' in rjs  # раскрытия/оглавление чтения как были
     task = _task_paths()
     if task is not None:
+        # tests/test_VIS01.py в круг 2 разрешён (одна строка ре-бейзлайна VIS-3; границы правки — VIS-73),
+        # поэтому в protected его нет; прочие стражи VIS-09a и чтения не тронуты.
         protected = ('env/presenter.html', 'env/audience.html', 'env/js/presenter.js', 'env/js/audience.js',
                      'env/js/read.js', 'env/js/render.js', 'env/js/index.js', 'env/index.html',
                      'env/serve.py', 'tests/test_ENV07.py', 'tests/test_ENV20.py', 'tests/test_ENV26.py',
                      'tests/test_ENV45.py', 'tests/test_ENV27.py', 'tests/test_ENV10.py', 'tests/test_ENV23.py',
-                     'tests/test_ENV51.py', 'tests/test_VIS01.py', 'tests/test_VIS09a.py')
+                     'tests/test_ENV51.py', 'tests/test_VIS09a.py')
         assert [p for p in task if p in protected] == []
 
 
 def test_vis37_detectors_print_broadcast_new_storage_are_caught():
-    """VIS-37, детекторы: @media print/@page/BroadcastChannel/localStorage ловятся."""
+    """VIS-37, детекторы: @media print/@page/BroadcastChannel/localStorage/таймеры ловятся."""
     assert _extra_product_problems('@media print { .x { display: none; } }', 'css')
     assert _extra_product_problems('@page { margin: 0; }', 'css')
     assert _extra_product_problems("new BroadcastChannel('x');", 'js')
     assert _extra_product_problems("localStorage.setItem('x', '1');", 'js')
+    assert _extra_product_problems("setInterval(f, 1000);", 'js')
+    assert _extra_product_problems("setTimeout(f, 10);", 'js')
 
 
 # ---------------------------------------------------------------- VIS-70
 
 def test_vis70_task_diff_within_allowed_paths():
-    """VIS-70: дифф START..<закрывающий> ⊆ «Разрешённые пути»; путей из «Не входит» нет."""
-    start = _start_commit()
-    if start is None:
-        pytest.skip('нет коммита спеки VIS-09b и git-объектов для диффа')
+    """VIS-70: дифф START..<закрывающий> ⊆ «Разрешённые пути»; путей из «Не входит» нет. Конец заморожен на
+    круге 2 (ee2d221), поэтому круг 2 (tests/test_VIS01.py) виден; чужие коммиты VIS-09a (5f31ce7) не входят."""
+    start, closing = _start_commit(), _closing_commit()
+    if start is None or closing is None:
+        pytest.skip('нет коммитов VIS-09b и git-объектов для диффа')
+    assert closing == ROUND2_CLOSING, f'закрывающий коммит не заморожен: {closing}'
+    assert start.startswith(TASK_START), f'START не заморожен: {start}'
+    commits = _task_commits()
+    assert commits is not None
+    shas = {sha[:7] for sha, _ in commits}
+    assert {'3bb9ad1', '4d855ab', 'ee2d221'} <= shas, f'VIS-70 не видит коммиты задачи/круг 2: {sorted(shas)}'
+    assert all(TASK_TOPIC_RX.match(subject) for _, subject in commits)
     task = _task_paths()
     if task is None:
         pytest.skip('нет git-объектов для диффа VIS-09b')
     assert task, 'дифф VIS-09b пуст — граничный тест не проверил бы ничего'
+    assert 'tests/test_VIS01.py' in task, 'круг 2 (ре-бейзлайн VIS-3) не попал в дифф VIS-70'
+    assert 'tests/test_VIS09a.py' not in task and 'reports/tester-VIS-09a.md' not in task, \
+        'чужой коммит VIS-09a попал в дифф VIS-09b'
     outside, forbidden = outside_allowed(task), in_forbidden(task)
     assert outside == [], f'вне разрешённых путей: {outside}'
     assert forbidden == [], f'пути из «Не входит»: {forbidden}'
 
 
+def _synth_repo(base_dir, history):
+    """Синтетическая история: [(сообщение, [пути])] → (repo, [sha]); без git — skip."""
+    repo = base_dir
+    repo.mkdir(parents=True, exist_ok=True)
+    if _git('init', '-q', cwd=repo) is None:
+        pytest.skip('в окружении нет git: синтетическая история невозможна')
+    shas = []
+    for msg, rels in history:
+        for rel in rels:
+            p = repo / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(msg + '\n', encoding='utf-8')
+        assert _git('add', '-A', cwd=repo) is not None
+        assert _git('-c', 'user.name=vis09b', '-c', 'user.email=vis09b@example.com', 'commit', '-q', '-m', msg,
+                    cwd=repo) is not None, msg
+        sha = _git('rev-parse', 'HEAD', cwd=repo)
+        assert sha is not None
+        shas.append(sha.decode('ascii').strip())
+    return repo, shas
+
+
 def test_vis70_detector_lists_and_synthetic_history(tmp_path):
-    """VIS-70, детекторы: списки путей; синтетическая история — путь после закрывающего не входит, запрет в задаче ловится."""
+    """VIS-70, детекторы: списки путей; синтетическая история — круг 2 (tests/test_VIS01.py) внутри задачи виден,
+    чужие коммиты VIS-09a внутри диапазона не входят, путь после закрывающего не входит, запрет в задаче ловится."""
     allowed = ['specs/VIS-09b.md', 'design/tokens.json', 'design/build_tokens.py', 'env/css/app.css',
                'env/js/deck.js', 'env/read.html', 'env/build.py', 'env/README.md', 'tests/test_VIS09b.py',
-               'tests/test_ENV01.py', 'tests/README.md', 'reports/coder-VIS-09b.md',
+               'tests/test_ENV01.py', 'tests/README.md', 'tests/test_VIS01.py', 'reports/coder-VIS-09b.md',
                'reports/tester-VIS-09b.md', 'reports/reviewer-VIS-09b.md',
                'reports/cycles/VIS-09b-round-1.json']
     assert outside_allowed(allowed) == [] and in_forbidden(allowed) == []
@@ -955,56 +1194,44 @@ def test_vis70_detector_lists_and_synthetic_history(tmp_path):
               'figures/build.py', 'env/js/read.js', 'env/js/render.js', 'env/js/index.js', 'env/js/presenter.js',
               'env/js/audience.js', 'env/index.html', 'env/presenter.html', 'env/audience.html', 'env/serve.py',
               'site/build_site.py', 'course_viz/charts.py', 'docs/decisions/0047-visual-language.md',
-              'docs/PROGRESS.md', 'IMPROVEMENT-BACKLOG.md', 'tests/test_VIS09a.py', 'tests/test_VIS01.py']
+              'docs/PROGRESS.md', 'IMPROVEMENT-BACKLOG.md', 'tests/test_VIS09a.py']
     for path in banned:
         assert outside_allowed([path]) == [path] or in_forbidden([path]) == [path], path
         assert in_forbidden([path]), path
-    repo = tmp_path / 'repo'
-    repo.mkdir()
-    if _git('init', '-q', cwd=repo) is None:
-        pytest.skip('в окружении нет git: синтетическая история невозможна')
-    shas = []
-    for msg, rels in (('base', ['README.md']),
-                      ('VIS-09b: спека', ['specs/VIS-09b.md']),
-                      ('VIS-09b: реализация', ['env/js/deck.js', 'tests/test_VIS09b.py']),
-                      ('later', ['figures/l02/manifest.json'])):
-        for rel in rels:
-            p = repo / rel
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(msg + '\n', encoding='utf-8')
-        assert _git('add', '-A', cwd=repo) is not None
-        assert _git('-c', 'user.name=vis09b', '-c', 'user.email=vis09b@example.com', 'commit', '-q', '-m', msg,
-                    cwd=repo) is not None
-        sha = _git('rev-parse', 'HEAD', cwd=repo)
-        assert sha is not None
-        shas.append(sha.decode('ascii').strip())
-    start, closing = shas[1], shas[2]
+    repo, shas = _synth_repo(tmp_path / 'repo', [
+        ('base', ['README.md']),
+        ('VIS-09b: спека', ['specs/VIS-09b.md']),
+        ('VIS-09a: чужая задача', ['tests/test_VIS09a.py', 'reports/tester-VIS-09a.md']),
+        ('VIS-09b: реализация', ['env/js/deck.js', 'tests/test_VIS09b.py', 'tests/test_ENV01.py']),
+        ('VIS-09a: чужая правка', ['reports/tester-VIS-09a.md']),
+        ('VIS-09b: круг 2', ['tests/test_VIS01.py', 'reports/coder-VIS-09b.md']),
+        ('later', ['figures/l02/manifest.json']),
+    ])
+    start, closing = shas[2], shas[5]       # реализация^ (чужая VIS-09a) и последний коммит темы VIS-09b
     assert _start_commit(cwd=repo) == start
     assert _closing_commit(cwd=repo) == closing
-    paths = _paths(start, closing, cwd=repo)
-    assert paths == ['env/js/deck.js', 'tests/test_VIS09b.py'], paths
+    commits = _task_commits(cwd=repo)
+    assert {sha for sha, _ in commits} == {shas[3], shas[5]}, commits
+    paths = _task_paths(cwd=repo)
+    assert set(paths) == {'env/js/deck.js', 'tests/test_VIS09b.py', 'tests/test_ENV01.py',
+                          'tests/test_VIS01.py', 'reports/coder-VIS-09b.md'}, paths
+    assert 'tests/test_VIS09a.py' not in paths and 'reports/tester-VIS-09a.md' not in paths
+    assert 'figures/l02/manifest.json' not in paths          # после закрывающего — не входит
     assert outside_allowed(paths) == [] and in_forbidden(paths) == []
     later = _paths(start, 'HEAD', cwd=repo)
-    assert 'figures/l02/manifest.json' in later and in_forbidden(later) == ['figures/l02/manifest.json']
-    mutant = tmp_path / 'mutant'
-    mutant.mkdir()
-    assert _git('init', '-q', cwd=mutant) is not None
-    (mutant / 'specs').mkdir()
-    (mutant / 'specs' / 'VIS-09b.md').write_text('spec\n', encoding='utf-8')
-    assert _git('add', '-A', cwd=mutant) is not None
-    assert _git('-c', 'user.name=vis09b', '-c', 'user.email=vis09b@example.com', 'commit', '-q', '-m', 'spec',
-                cwd=mutant) is not None
-    (mutant / 'env' / 'js').mkdir(parents=True)
-    (mutant / 'env' / 'js' / 'deck.js').write_text('x\n', encoding='utf-8')
-    (mutant / 'env' / 'js' / 'read.js').write_text('y\n', encoding='utf-8')
-    (mutant / 'tests').mkdir()
-    (mutant / 'tests' / 'test_VIS09b.py').write_text('z\n', encoding='utf-8')
-    assert _git('add', '-A', cwd=mutant) is not None
-    assert _git('-c', 'user.name=vis09b', '-c', 'user.email=vis09b@example.com', 'commit', '-q', '-m',
-                'VIS-09b: mutant', cwd=mutant) is not None
-    mstart = _start_commit(cwd=mutant)
-    mpaths = _paths(mstart, 'HEAD', cwd=mutant)
-    assert 'env/js/read.js' in mpaths and in_forbidden(mpaths) == ['env/js/read.js']
+    assert 'figures/l02/manifest.json' in later and in_forbidden(later)
+    assert 'reports/tester-VIS-09a.md' in later and in_forbidden(later)
+    mutant, mshas = _synth_repo(tmp_path / 'mutant', [
+        ('base', ['README.md']),
+        ('VIS-09b: реализация', ['env/js/deck.js', 'env/js/read.js', 'tests/test_VIS09b.py']),
+        ('VIS-09b: круг 2', ['figures/l02/manifest.json', 'env/css/app.css']),
+        ('later', ['tests/test_VIS09a.py']),
+    ])
+    mpaths = _task_paths(cwd=mutant)
+    assert 'env/js/read.js' in mpaths and 'figures/l02/manifest.json' in mpaths
+    assert 'tests/test_VIS09a.py' not in mpaths
+    assert 'env/js/read.js' in in_forbidden(mpaths) and 'figures/l02/manifest.json' in in_forbidden(mpaths)
+    assert 'tests/test_VIS09b.py' in mpaths and 'tests/test_VIS09b.py' not in in_forbidden(mpaths)
 
 
 # ---------------------------------------------------------------- VIS-71
@@ -1045,10 +1272,16 @@ def test_vis71_reading_data_and_manifest_unchanged(built_site):
     assert problems == [], problems
     assert f'env: lessons 24, slides {READING_SLIDES}' in built_site.proc.stdout, built_site.proc.stdout[-1000:]
     assert len(datas) == 24
+    manifests = sorted(ROOT.glob('figures/*/manifest.json'))
+    assert len(manifests) == 24, f'фигурных манифестов {len(manifests)}, а не 24'
+    tool_shas = {json.loads(p.read_text(encoding='utf-8')).get('tool_sha256') for p in manifests}
+    assert len(tool_shas) == 1 and None not in tool_shas, f'tool_sha256 манифестов не единый: {tool_shas}'
     task = _task_paths()
     if task is not None:
         assert [p for p in task if re.match(r'^figures/', p)] == [], 'фигурные манифесты/файлы не трогаются'
         assert not [p for p in task if re.search(r'figures/.*/manifest\.json$', p)]
+        assert 'site/build_site.py' not in task, 'site/build_site.py не меняется (VIS-71/Т.6)'
+        assert 'env/js/read.js' not in task and 'env/js/render.js' not in task, 'чтение не меняется'
 
 
 def test_vis71_detector_mutants_schema_slides_deck_slides_are_caught():
@@ -1142,6 +1375,208 @@ def test_vis72_detector_cell_outside_and_second_text_are_caught():
     notes = {'l01': {'schema_version': 2, 'cells': [{'i': 0, 'role': 'notes'}],
                      'deck': {'slides': [{'n': 0, 'cells': [0]}]}}}
     assert _deck_cell_problems(manifest, notes)
+
+
+# ---------------------------------------------------------------- VIS-73 / круг 2 (ре-бейзлайн VIS-3)
+
+TOKENS_KEYS = ('version', 'themes', 'color-scheme', 'system', 'figure', 'palette', 'roles', 'slide')
+VIS3_FN = 'test_inv_3_vis3_tokens_equal_fixture'
+VIS01_KEEP_FNS = ('test_inv_1_vis1_generated_parts_equal_generator_output',
+                  'test_inv_2_vis2_files_with_literals_are_empty_after_restyle_to_palette',
+                  'test_inv_3_vis3_app_css_palette_unchanged',
+                  'test_inv_3_vis3_transfer_is_byte_exact_vs_base',
+                  'test_inv_4_vis22_adr_is_accepted_with_decisions',
+                  'test_inv_5_vis23a_manifests_fresh_hashes',
+                  'test_inv_6_vis24_diff_within_allowed_paths')
+
+
+def _schema_keys(gen_src):
+    """SCHEMA_KEYS из исходника design/build_tokens.py (порядок ключей — часть инварианта VIS-73)."""
+    m = re.search(r'SCHEMA_KEYS\s*=\s*\(([^)]*)\)', gen_src, re.S)
+    if not m:
+        return None
+    try:
+        return tuple(ast.literal_eval('(' + m.group(1).replace('\n', ' ') + ')'))
+    except (ValueError, SyntaxError):
+        return None
+
+
+def _vis73_static_problems(tokens, gen_src, vis01_src):
+    """VIS-73: tokens.json — 8 верхних ключей = SCHEMA_KEYS (порядок, slide на месте); VIS-3 в test_VIS01.py
+    ожидает те же 8 и не ослаблен (палитра/шрифты/version/`:root,` и стражи VIS-1/VIS-2/VIS-22/VIS-23/VIS-24)."""
+    problems = []
+    schema = _schema_keys(gen_src)
+    if schema is None:
+        problems.append('SCHEMA_KEYS в design/build_tokens.py не читается')
+    elif schema != TOKENS_KEYS:
+        problems.append(f'SCHEMA_KEYS={schema}, ожидается {TOKENS_KEYS}')
+    if tuple(tokens) != TOKENS_KEYS:
+        problems.append(f'верхние ключи tokens.json={tuple(tokens)}, ожидается {TOKENS_KEYS}')
+    if schema is not None and list(tokens) != list(schema):
+        problems.append('ключи tokens.json != SCHEMA_KEYS')
+    if not isinstance(tokens.get('slide'), dict):
+        problems.append('в tokens.json нет секции slide')
+    m = re.search(r'assert\s+list\(tokens\)\s*==\s*(\[[^\]]*\])', vis01_src)
+    if not m:
+        problems.append('VIS-3 не сверяет список верхних ключей tokens.json')
+    else:
+        try:
+            expected = ast.literal_eval(m.group(1))
+        except (ValueError, SyntaxError):
+            expected = None
+        if expected != list(TOKENS_KEYS):
+            problems.append(f'VIS-3 ожидает ключи {expected}, а не {list(TOKENS_KEYS)}')
+        if expected != list(tokens):
+            problems.append('ожидаемые ключи VIS-3 != фактическим ключам tokens.json')
+    required = [
+        ("assert [list(kv) for kv in tokens['themes']['light'].items()] == fx['light']",
+         'VIS-3 не сверяет палитру светлой темы с фикстурой'),
+        ("assert [list(kv) for kv in tokens['themes']['dark'].items()] == fx['dark']",
+         'VIS-3 не сверяет палитру тёмной темы с фикстурой'),
+        ("assert [list(kv) for kv in tokens['themes']['dark'].items()] == fx['system']",
+         'VIS-3 не сверяет дубль system'),
+        ("for theme in ('light', 'dark'):", 'VIS-3 не сверяет шрифтовые пары'),
+        ("assert tokens['system'] == 'dark' and tokens['version'] == 1",
+         'VIS-3 не сверяет system/version'),
+        ("cur_css.index(':root,')", 'VIS-3 не сверяет app.css от `:root,`'),
+        ("old_css.index(':root,')", 'VIS-3 не сверяет app.css от `:root,` (база)'),
+        ('ревизия 8', 'VIS-22 «ревизия 8» не найден'),
+    ]
+    for needle, msg in required:
+        if needle not in vis01_src:
+            problems.append(msg)
+    for fn_name in VIS01_KEEP_FNS:
+        if f'def {fn_name}(' not in vis01_src:
+            problems.append(f'в tests/test_VIS01.py нет {fn_name}')
+    return problems
+
+
+def _function_span(src, name):
+    tree = ast.parse(src)
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name:
+            return node.lineno, node.end_lineno
+    return None
+
+
+def _allowed_vis3_line(line):
+    s = line.strip()
+    if s.startswith('assert list(tokens) =='):
+        return True
+    if 'VIS-02' in s and 'новые значения' in s:
+        return True
+    if 'VIS-09b круг 2' in s:
+        return True
+    return False
+
+
+def _vis01_rebase_problems(old_src, new_src):
+    """VIS-73: правка tests/test_VIS01.py круга 2 — только внутри test_inv_3_vis3_tokens_equal_fixture и только
+    докстринг + строка `assert list(tokens) == [...]` (ни одна проверка палитры/шрифтов/VIS-22 не снята и не
+    изменена, VIS-1/VIS-2/VIS-23/VIS-24 на месте)."""
+    span_old = _function_span(old_src, VIS3_FN)
+    span_new = _function_span(new_src, VIS3_FN)
+    if span_old is None or span_new is None:
+        return [f'в tests/test_VIS01.py нет {VIS3_FN}']
+    problems = []
+    old, new = old_src.splitlines(), new_src.splitlines()
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, old, new).get_opcodes():
+        if tag == 'equal':
+            continue
+        for idx in range(i1, i2):
+            line = old[idx]
+            if not (span_old[0] <= idx + 1 <= span_old[1]):
+                problems.append(f'ре-бейзлайн VIS-3 изменил строку вне {VIS3_FN}: {line.strip()[:70]}')
+            elif not _allowed_vis3_line(line):
+                problems.append(f'ре-бейзлайн VIS-3 изменил проверку VIS-3: {line.strip()[:70]}')
+        for idx in range(j1, j2):
+            line = new[idx]
+            if not (span_new[0] <= idx + 1 <= span_new[1]):
+                problems.append(f'ре-бейзлайн VIS-3 добавил строку вне {VIS3_FN}: {line.strip()[:70]}')
+            elif not _allowed_vis3_line(line):
+                problems.append(f'ре-бейзлайн VIS-3 добавил проверку VIS-3: {line.strip()[:70]}')
+    for fn_name in VIS01_KEEP_FNS:
+        if f'def {fn_name}(' not in new_src:
+            problems.append(f'в tests/test_VIS01.py нет {fn_name}')
+    return problems
+
+
+def _load_vis01():
+    spec = importlib.util.spec_from_file_location('vis01_vis73', str(VIS01))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_vis73_tokens_keys_and_vis3_rebase():
+    """VIS-73: tokens.json — 8 верхних ключей = SCHEMA_KEYS; VIS-3 ожидает 8 ключей; правка круга 2 — только
+    одна строка ре-бейзлайна + докстринг, проверки палитры/шрифтов/`:root,` и VIS-1/2/22/23/24 не ослаблены."""
+    tokens = _tokens()
+    gen_src = GEN.read_text(encoding='utf-8')
+    vis01_src = VIS01.read_text(encoding='utf-8')
+    problems = _vis73_static_problems(tokens, gen_src, vis01_src)
+    assert problems == [], problems
+    base = _git('show', f'{VIS3_REBASE_BASE}:tests/test_VIS01.py')
+    if base is not None:
+        problems = _vis01_rebase_problems(base.decode('utf-8'), vis01_src)
+        assert problems == [], problems
+    assert len(tokens) == 8 and 'slide' in tokens
+
+
+def test_vis73_vis3_test_is_red_on_extra_top_key_and_missing_slide(monkeypatch, tmp_path):
+    """VIS-73, поведенческий детектор: сам VIS-3 (tests/test_VIS01.py) на исходных токенах зелёный, а на
+    tokens.json с 9-м ключом и без `slide` — красный (тест не пустой и реально пинит 8 ключей)."""
+    mod = _load_vis01()
+    mod.test_inv_3_vis3_tokens_equal_fixture()
+    tokens = _tokens()
+    extra = json.loads(json.dumps(tokens))
+    extra['extra'] = {}
+    p9 = tmp_path / 'tokens9.json'
+    p9.write_text(json.dumps(extra, ensure_ascii=False), encoding='utf-8')
+    monkeypatch.setattr(mod, 'TOKENS', p9)
+    with pytest.raises(AssertionError):
+        mod.test_inv_3_vis3_tokens_equal_fixture()
+    missing = {k: v for k, v in tokens.items() if k != 'slide'}
+    p7 = tmp_path / 'tokens7.json'
+    p7.write_text(json.dumps(missing, ensure_ascii=False), encoding='utf-8')
+    monkeypatch.setattr(mod, 'TOKENS', p7)
+    with pytest.raises(AssertionError):
+        mod.test_inv_3_vis3_tokens_equal_fixture()
+
+
+def test_vis73_detectors_removed_slide_and_weakened_palette_are_caught():
+    """VIS-73, детекторы (мутанты): убран `slide` из ожиданий VIS-3; 9-й ключ в tokens.json; SCHEMA_KEYS без
+    `slide`; удалена проверка палитры light в VIS-3 (ослабление) — всё красное; исходники чисты."""
+    tokens = _tokens()
+    gen_src = GEN.read_text(encoding='utf-8')
+    vis01_src = VIS01.read_text(encoding='utf-8')
+    assert _vis73_static_problems(tokens, gen_src, vis01_src) == []
+    base = _git('show', f'{VIS3_REBASE_BASE}:tests/test_VIS01.py')
+    if base is None:
+        pytest.skip('нет объектов git для базы ре-бейзлайна VIS-3')
+    base_src = base.decode('utf-8')
+    assert _vis01_rebase_problems(base_src, vis01_src) == []
+    # 1) убрать 'slide' из списка ожиданий VIS-3
+    mutant = vis01_src.replace("'roles', 'slide']", "'roles']")
+    assert mutant != vis01_src
+    problems = _vis73_static_problems(tokens, gen_src, mutant)
+    assert any('VIS-3 ожидает ключи' in p for p in problems), problems
+    # 2) добавить 9-й верхний ключ в tokens.json
+    extra = json.loads(json.dumps(tokens))
+    extra['extra'] = {}
+    problems = _vis73_static_problems(extra, gen_src, vis01_src)
+    assert any('верхние ключи tokens.json' in p for p in problems), problems
+    # 3) SCHEMA_KEYS без slide
+    gen_mut = gen_src.replace(', "slide")', ')')
+    assert gen_mut != gen_src
+    assert any('SCHEMA_KEYS' in p for p in _vis73_static_problems(tokens, gen_mut, vis01_src))
+    # 4) ослабить VIS-3 — удалить проверку палитры светлой темы
+    palette_line = "    assert [list(kv) for kv in tokens['themes']['light'].items()] == fx['light']\n"
+    assert palette_line in vis01_src
+    weakened = vis01_src.replace(palette_line, '', 1)
+    assert weakened != vis01_src
+    assert any('палитр' in p for p in _vis73_static_problems(tokens, gen_src, weakened))
+    assert _vis01_rebase_problems(base_src, weakened)
 
 
 # ---------------------------------------------------------------- браузерные проверки (headless; без браузера — skip)
