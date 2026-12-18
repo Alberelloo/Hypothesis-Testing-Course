@@ -1649,6 +1649,19 @@ ENV-34e (доставка) → ENV-52 (ревизия нового формат�
 
 Остаточные skip: 11 в AI-треке (редизайн варианта П3 после ENV-37d-fix2 — отдельная задача), V8 INV-1 (Liberation Sans в образе), браузерные (нет Chrome в образе тестов).
 
+### ENV-68 · Хвост ENV-67: число слайдов в тестах и карта Q29 для «Источников» л10
+**Статус:** todo · **Трудоёмкость:** S · **Найдено:** 2026-12-18 (полный быстрый набор VIS-01 в `course-tests`, воспроизведено на базе `cb98712`)
+**Что:** после ENV-67 («Источники» во всех лекциях) 8 тестов красные и на базе, и на HEAD: (1) `tests/test_ENV55.py::test_env168_source_practice_figures_intact`
+и `tests/test_ENV60.py::test_env60_4_site_build_ok_and_header_without_readme_passport` ждут `env: lessons 24, slides 494`, а сборка даёт 510 —
+число в тестах набрано руками (CLAUDE.md §3.2); (2) в markdown л10 появились идентификаторы источников `10.1201`, `0543.62059`, `10.1007`,
+которых нет в карте `Q29_SOURCES ∪ Q29_PARAMS` → каскад `tests/test_B05.py::test_inv_1_markdown_numbers_found_in_outputs_on_head`,
+`tests/test_Q29.py::test_inv_1_q29_keys_complete_precise_and_unconfirmed_match[B05]`, `tests/test_Q32.py::test_inv_2_unconfirmed_removed_and_registry_complete[B05]`,
+`tests/test_Q32.py::test_inv_4_q29_fast_suite_green`, `tests/test_B14b.py::test_inv_6_test_b05_numbers_green_without_new_allowed`,
+`tests/test_B06a.py::test_inv_6_site_builds_and_b01_b05_suites_green`.
+**Сделать:** ожидаемое число слайдов брать из кода/вывода сборки, а не литералом (иначе следующее добавление слайдов снова краснит);
+идентификаторы DOI/arXiv классифицировать в карте Q29 как идентификаторы, а не «неподтверждённые числа», не смягчая проверку остальных чисел.
+**Инварианты:** `ENV-180` перечисленные 8 тестов зелёные в `course-tests`; карта Q29 полна, неподтверждённых чисел в markdown — 0.
+
 ## Трек «Визуальный язык курса» (VIS, 2026-12-17, мандат заказчика)
 
 **Мандат (заказчик, 2026-12-17):** «разработка стиля презентаций, типографики, визуализаций, чтобы потом поверх лекций сделать красивые
