@@ -38,7 +38,8 @@ VIS-09a зафиксировал продуктовое решение зака�
   `env/jupyter_config.py` — «Вести»/ядро/синхронизация не трогаются.
 - Тесты `test_ENV07.py`, `test_ENV20.py`, `test_ENV26.py`, `test_ENV27.py`, `test_ENV45.py`, `test_ENV10.py`,
   `test_ENV23.py`, `test_ENV06.py`, `test_ENV34e_b.py`, `test_ENV55.py`, `test_ENV56b.py`, `test_ENV60.py`,
-  `test_VIS01.py`, `test_VIS09a.py`, `test_VIS02b.py`, `test_VIS05/06/07`, `test_VIZ_figures.py`,
+  `test_VIS01.py` (круг 2: ре-бейзлайн VIS-3, одна строка), `test_VIS09a.py`, `test_VIS02b.py`,
+  `test_VIS06.py`, `test_VIS07.py`, `test_VIZ_figures.py`,
   `test_ENV51.py`, `test_ENV01.py` (кроме 4 строк).
 - `site/` (в т.ч. `site/build_site.py`), `course_viz/**`, `figures/*/manifest.json`, `reports/viz-figures.json`,
   `docs/decisions/**` (все ADR, включая 0047/0034 — см. Т.7).
@@ -47,14 +48,15 @@ VIS-09a зафиксировал продуктовое решение зака�
 **Разрешённые пути изменений** (тело граничного теста VIS-70):
 `^specs/VIS-09b\.md$`, `^design/tokens\.json$`, `^design/build_tokens\.py$`, `^env/css/app\.css$`,
 `^env/js/deck\.js$`, `^env/read\.html$`, `^env/build\.py$`, `^env/README\.md$`,
-`^tests/test_VIS09b\.py$`, `^tests/test_ENV01\.py$`, `^tests/README\.md$`,
+`^tests/test_VIS09b\.py$`, `^tests/test_ENV01\.py$`, `^tests/README\.md$`, `^tests/test_VIS01\.py$` (круг 2),
 `^reports/(coder|tester|reviewer)-VIS-09b\.md$`, `^reports/cycles/VIS-09b-.*\.json$`.
 `IMPROVEMENT-BACKLOG.md`, `docs/PROGRESS.md` — только форман.
 
 **Коррекция к предварительному списку 09a (обоснована ниже в Т.1/Т.2/Т.7):** `env/js/{read,render,index}.js` и
 `env/index.html` **не меняются** (ENV-98/ENV-104/ENV-84); `figures/*/manifest.json` **не меняются**
-(`deck_slides` идёт в `env/manifest.json`, а не в фигурный манифест); `docs/decisions/**` и `tests/test_VIS01.py`/
-`tests/test_VIS09a.py` **не меняются** (ADR — отдельная задача, Т.7).
+(`deck_slides` идёт в `env/manifest.json`, а не в фигурный манифест); `docs/decisions/**` **не меняются** и
+`tests/test_VIS01.py` (кроме одной строки ре-бейзлайна VIS-3, круг 2)/`tests/test_VIS09a.py` **не меняются**
+(ADR — отдельная задача, Т.7).
 
 ## Факты разведки (числа и строки — из кода/файлов на HEAD `51f8084`)
 
@@ -110,7 +112,7 @@ VIS-09a зафиксировал продуктовое решение зака�
   и его правка рискует STALE (VIS-23/41/65). 09a Т.2 «манифест занятия» = вход занятия `env/manifest.json`.
 - **`schema_version` не повышается** (остаётся 2): `deck`/`deck_slides` — аддитивные ключи; `test_ENV06.py:68,73`
   пинит 2, а 09a Т.2 разрешает повышать только если этого требует ENV-01 (не требует). **Данные чтения не меняются:**
-  `slides` (модель чтения) и строка `env: lessons 24, slides 510` остаются (Ф.9); `deck` — отдельный ключ рядом с
+  `slides` (модель чтения) и строка `env: lessons 24, slides 513` остаются (Ф.9; в 09a было 510 — см. «Круг 2»); `deck` — отдельный ключ рядом с
   `slides`.
 - Из чего слайд (marked): `slide` — начало/заголовок; `subslide` — шаг с родителем-`slide`; `fragment` — раскрытие
   внутри слайда; `notes`/`skip` **не используются** (09a Т.2 п.2–3). `layout`/`text_chars` вычисляются **на сборке**,
@@ -166,8 +168,11 @@ VIS-09a зафиксировал продуктовое решение зака�
   1. `title` — 0 фигурных ячеек И ровно одна markdown-ячейка, чья первая строка — ATX-заголовок (она же заголовок
      слайда; subtitle ENV-41).
   2. `hero` — ровно 1 фигурная ячейка И `text_chars ≤ slide.hero.max_text_chars` И aspect фигуры
-     `> slide.hero.min_aspect` (не квадрат).
-  3. `columns` — ≥ 2 фигурных ячеек; при `> slide.layout.columns_max` — ошибка разметки (видимая, не глушится).
+     `> slide.hero.min_aspect` (не квадрат); **неизвестная пропорция** (нет размеров ни в фигурном манифесте, ни в выводах) — слайд **не**
+     `hero` (fallback на `text`).
+  3. `columns` — ≥ 2 фигурных ячеек; при `> slide.layout.columns_max` сборка **не падает** (иначе 21 слайд авторазбивки не собрать): `layout` остаётся
+      `columns`, добавляется аддитивное поле `layout_error: "columns_max"`, вид «Слайды» показывает видимую пометку
+      (не глушится).
   4. `text` — иначе (одна колонка ≤ `slide.layout.measure_chars` знаков в строке).
   `layout` кладётся в `data/<slug>.json` (`deck.slides[*].layout`); `deck.js` только читает его, не вычисляет (VIS-29).
   Переполнение (тело выше 1080) не обрезается и не масштабируется ниже N — видимый индикатор (VIS-29).
@@ -181,7 +186,9 @@ VIS-09a зафиксировал продуктовое решение зака�
 
 1. **`read.html`** (минимальные изменения, CSP не меняется — Ф.10): рядом с `#btn-theme`/`#btn-toc` — кнопка
    `#btn-slides` (текст «Слайды ↔ Чтение», `type="button"`); `<script type="module" src="js/deck.js"></script>`
-   **после** `js/read.js`. Никаких `on*`-атрибутов, inline-`<script>` и литералов `kernel`/`127.0.0.1`/`▶`.
+   **до** `js/read.js` — сторож ENV-104 (`tests/test_ENV26.py:223`) требует, чтобы последним `<script src>` чтения
+   оставался `js/read.js` (`scripts[-1] == "js/read.js"`); `deck.js` — модуль, независим от порядка (свои
+   fetch/подписка). Никаких `on*`-атрибутов, inline-`<script>` и литералов `kernel`/`127.0.0.1`/`▶`.
 2. **`deck.js`** рендерит слайды в **собственный контейнер** (создаётся им, скрыт по умолчанию), **не разрушая
    DOM чтения** (`#app`): переключение в «Слайды» = скрыть `#app`, показать/отрисовать контейнер слайдов; обратно =
    скрыть слайды, показать `#app`. DOM чтения не перерисовывается ⇒ `scrollY`, раскрытия (`reveal`), оглавление
@@ -213,7 +220,11 @@ VIS-09a зафиксировал продуктовое решение зака�
 
 - `build_bundle` уже копирует `env/js/` целиком (`shutil.copytree`, `env/build.py:1312-1313`) — `deck.js` попадает
   в бандл без правки `build_bundle`. `ENTRY_JS` (`test_ENV10.py:28`) не пополняется (`deck.js` не entry — Ф.13).
-- `site/build_site.py` **не меняется** (Ф.9); `env: lessons 24, slides 510` остаётся (ENV-67/ENV-68 не задеваются).
+- `site/build_site.py` **не меняется** (Ф.9); `env: lessons 24, slides 513` остаётся (ENV-67/ENV-68 не задеваются).
+- **Repo-режим без `design/`:** `tests/test_ENV34e_b.py` собирает бандл из копии только `site/`+`env/`+`practice-kit/`
+  (без `design/tokens.json`); `env/build.py::_slide_limits` при отсутствии `design/tokens.json` берёт **те же
+  значения по умолчанию** (иначе repo-сборка разошлась бы с source-сборкой). В source-режиме значения — из
+  `design/tokens.json`.
 - `env/README.md`: раздел «Режим презентации „Слайды“» — как открыть, переключение (кнопка + `P`), что на слайде
   (заголовок, фигура/тезис, статика; кода нет), пометка draft для авторазбивки, переходы слайд ↔ ячейка, печати нет.
 - Граф импортов: `deck.js` импортирует `render.js` (рендер markdown/фигур/plotly) и `theme.js` (тема); он **не**
@@ -285,13 +296,13 @@ VIS-09a зафиксировал продуктовое решение зака�
    `localStorage`)/печати (`@media print`/`@page`)/новых каналов; `env/{presenter,audience}.html`,
    `env/js/{presenter,audience}.js` и их тесты не тронуты.
 8. **VIS-70:** дифф `START..<закрывающий VIS-09b>` ⊆ «Разрешённые пути», путей из «Не входит» нет.
-9. **VIS-71:** данные чтения не изменились — `sum(l['slides'])` = 510, `schema_version` = 2 (manifest и data),
+9. **VIS-71:** данные чтения не изменились — `sum(l['slides'])` = 513, `schema_version` = 2 (manifest и data),
    `deck_slides` в манифесте == `len(data['<slug>'].deck.slides)`, манифесты фигур не тронуты, строка
-   `env: lessons 24, slides 510` в сборке; `test_ENV06/ENV34e_b/ENV55/ENV56b/ENV60/ENV68` зелёные без правок.
+   `env: lessons 24, slides 513` в сборке; `test_ENV06/ENV34e_b/ENV55/ENV56b/ENV60/ENV68` зелёные без правок.
 10. **VIS-72:** `deck` только из ячеек — каждый `deck.slides[*].cells` ⊆ индексов `data.cells`; текст слайда —
     `source` существующих ячеек; в `env/` нет файлов «текста для слайда» (второго текста нет).
 11. Быстрый набор зелёный: `tests/test_VIS09b.py`, `test_ENV26.py`, `test_ENV51.py`, `test_ENV10.py`,
-    `test_ENV23.py`, `test_ENV01.py`, `test_VIS01.py`, `test_VIS02b.py`, `test_VIS05/06/07`,
+    `test_ENV23.py`, `test_ENV01.py`, `test_VIS01.py`, `test_VIS02b.py`, `test_VIS06.py`, `test_VIS07.py`,
     `test_ENV34e_b.py`, `test_ENV56b.py`, `test_ENV55.py`, `test_ENV60.py`, `test_ENV45.py`, `test_ENV27.py`,
     `test_ENV20.py`, `test_ENV07.py`; `site/build_site.py` rc 0; `design/build_tokens.py --check` rc 0.
 12. Коммит один, сообщение `VIS-09b: …`; `docs/PROGRESS.md`/бэклог — форман.
@@ -333,9 +344,9 @@ VIS-09a зафиксировал продуктовое решение зака�
   presenter/audience/их тестов.
 - **VIS-70** — границы 09b. Структурный. `git diff --name-only START..<закрывающий>` ⊆ «Разрешённые пути»; путей из
   «Не входит» нет. Детекторы списков + синтетической истории (образец `test_VIS07.py::test_inv_vis68_*`).
-- **VIS-71** — данные чтения и сборка не задеты. Структурный + контентный. `sum(l['slides']) == 510`,
+- **VIS-71** — данные чтения и сборка не задеты. Структурный + контентный. `sum(l['slides']) == 513`,
   `manifest["schema_version"] == 2` и `data["schema_version"] == 2` для всех 24; `deck_slides ==
-  len(data['<slug>'].deck.slides)`; `figures/*/manifest.json` не в диффе; строка `env: lessons 24, slides 510` в
+  len(data['<slug>'].deck.slides)`; `figures/*/manifest.json` не в диффе; строка `env: lessons 24, slides 513` в
   сборке (`built_site.proc.stdout`). Нарушение: изменение числа/схемы чтения, расхождение `deck_slides`, трогание
   фигурного манифеста.
 - **VIS-72** — колода только из ячеек (структурная часть VIS-31). Структурный. Каждый `deck.slides[*].cells` —
@@ -371,7 +382,7 @@ N = `slide.font.min` = 24 px — нижняя граница на холсте 1
 | **Главный: ENV-98/ENV-103/ENV-104 замораживают импорты/fetch `read.js`** | Т.5: `deck.js` — отдельный модуль, не импортируется из `read.js`; DOM чтения не разрушается; VIS-35/критерий 5 |
 | Дословное «deck: null → кнопка отключена» оставляет 09b без демонстрации | Т.1: draft-колода (`deck.draft`), кнопка активна с пометкой; противоречие зафиксировано и разрешено |
 | Правка `app.css` ломает VIS-1/2/3, ENV-35/38 | Т.3: `--slide-*` — отдельный блок **до** `:root,`, без цветов; `design/build_tokens.py --check` |
-| Правка `env/build.py` меняет все 24 `data/*.json`/манифест | Т.2/Ф.8: `deck`/`deck_slides` аддитивны; `schema_version` 2; `slides`/`env: … 510` не меняются; VIS-71 |
+| Правка `env/build.py` меняет все 24 `data/*.json`/манифест | Т.2/Ф.8: `deck`/`deck_slides` аддитивны; `schema_version` 2; `slides`/`env: … 513` не меняются; VIS-71 |
 | Случайное трогание `figures/*/manifest.json` → STALE | Т.2: `deck_slides` в `env/manifest.json`, фигурный манифест **не в диффе** (VIS-70/VIS-71) |
 | ADR D3.1/D8 | **вынесено отдельной задачей** (Т.7): «ревизия 8» пинят `test_VIS01.py` VIS-22 и `test_VIS09a.py` VIS-25 — их правка в 09b нарушила бы атомарность/границы |
 | Числа в D8 ADR без источника → VIS-22 красный | не актуально в 09b (ADR не правится); требование переносится в задачу D3.1/D8 |
@@ -387,11 +398,12 @@ N = `slide.font.min` = 24 px — нижняя граница на холсте 1
 - `notes`-ячейки, второй текст слайдов, числа руками, печать/PDF, «Вести»/presenter/audience, ядро/▶ на слайдах.
 - Изменения `read.js`/`render.js`/`index.js`/`index.html`, `figures/**`, `site/**`, `course_viz/**`,
   `env/js/{presenter,audience,kernel,widgets,store,notes}.js`, `env/serve.py`.
-- Правка ADR (`docs/decisions/**`, в т.ч. 0047/0034) и тестов `test_VIS01.py`/`test_VIS09a.py` — D3.1/D8 отдельной
-  задачей (Т.7).
+- Правка ADR (`docs/decisions/**`, в т.ч. 0047/0034) и ре-бейзлайн `test_VIS01.py` VIS-22 / `test_VIS09a.py`
+  VIS-25 («ревизия 8» → «ревизия 9») — D3.1/D8 отдельной задачей (Т.7); это НЕ тот ре-бейзлайн, что в круге 2
+  (круг 2 добавляет только ключ `slide` в список верхних ключей VIS-3, ревизию не трогает).
 - Новые зависимости (npm/pip), сборщики, `package.json`.
-- Правка тестов-стражей ENV-20/26/27/45/10/23/06/07/51/34e_b/55/56b/60/68 и VIS-01/09a/02b/05/06/07 (кроме 4 строк
-  `ALLOWED_RX`).
+- Правка тестов-стражей ENV-20/26/27/45/10/23/06/07/51/34e_b/55/56b/60/68 и VIS-01 (кроме одной строки
+  ре-бейзлайна VIS-3, круг 2)/09a/02b/06/07 (кроме 4 строк `ALLOWED_RX`).
 
 ## Документация
 
@@ -402,3 +414,86 @@ N = `slide.font.min` = 24 px — нижняя граница на холсте 1
 - `IMPROVEMENT-BACKLOG.md` (форман): статус VIS-09b; пометка о решении «draft-колода для auto» и «`deck_slides`
   в `env/manifest.json`, не в фигурном манифесте»; новая задача «VIS-09d: ADR D3.1/D8» (Т.7).
 - `tests/README.md` — строка `test_VIS09b.py`.
+
+## Круг 2 (2026-12-19) — ре-бейзлайн VIS-3 под секцию `slide`
+
+### Причина
+
+Круг 1 реализовал Т.3 (`slide` в `design/tokens.json`, `SCHEMA_KEYS += "slide"` в `design/build_tokens.py`).
+Замороженный в 09b тест `tests/test_VIS01.py::test_inv_3_vis3_tokens_equal_fixture` (строка **601** на HEAD
+`4d855ab`) пинит точный список верхнеуровневых ключей `tokens.json` из 7 элементов; теперь их 8 (`+slide`) —
+тест красный: `Left contains one more item: 'slide'`. Это **единственное** падение контура (подтверждено
+Docker-прогонами круга 1, `reports/coder-VIS-09b.md` п. 11, 187–195).
+
+### Решение — ре-бейзлайн, не ослабление
+
+`tests/test_VIS01.py` — одна правка: в ожидаемый список верхнеуровневых ключей добавить `'slide'`
+(7 → 8, в порядке `SCHEMA_KEYS`). **Не ослабляются** проверки VIS-1/VIS-2/VIS-3:
+
+- палитра/шрифты/значения внутри `test_inv_3_vis3_tokens_equal_fixture` (строки 595–601 на HEAD) — без изменений;
+- `test_inv_3_vis3_app_css_palette_unchanged` (30/30/30 пар) — без изменений;
+- `test_inv_3_vis3_transfer_is_byte_exact_vs_base` (байт-равенство `app.css` от `:root,`) — без изменений;
+- VIS-22 «ревизия 8» (`test_inv_4_vis22_adr_is_accepted_with_decisions`) — без изменений (D3.1/D8 — отдельная
+  задача, Т.7).
+
+**Строки для правки в `tests/test_VIS01.py` (HEAD `4d855ab`):**
+
+- строка **601**: `assert list(tokens) == ['version', 'themes', 'color-scheme', 'system', 'figure', 'palette',
+  'roles']` → добавить `'slide'` перед `]`;
+- строки **590–591** (докстринг): дополнить «верхние ключи tokens.json — ровно 8 = SCHEMA_KEYS (VIS-09b круг 2:
+  ре-бейзлайн под секцию `slide`)».
+
+### Разрешённые пути круга 2
+
+К списку «Разрешённые пути» добавлен `^tests/test_VIS01\.py$` (круг 2). Дифф круга 2 ⊆ {`specs/VIS-09b.md`,
+`tests/test_VIS01.py`}. `test_VIS01.py` выходит из «Не входит» только для этой одной правки; VIS-22 «ревизия 8»
+не меняется, а ре-бейзлайн VIS-22/VIS-25 «ревизия 9» остаётся в отдельной задаче D3.1/D8 (Т.7). Тестер круга 2
+обновляет список путей граничного теста VIS-70 (`tests/test_VIS09b.py`), чтобы круг 2 прошёл.
+
+### Инвариант VIS-73 — верхние ключи `tokens.json` = 8 (7 + `slide`)
+
+Структурный + детекторы (мутанты). `design/tokens.json` содержит секцию `slide`; `SCHEMA_KEYS` в
+`design/build_tokens.py` — 8 ключей в порядке `version, themes, color-scheme, system, figure, palette, roles,
+slide`; тест VIS-3 ожидает тот же упорядоченный список из 8 ключей и по-прежнему сверяет палитру/шрифты/значения
+(строки 595–601) и байт-равенство `:root,` (VIS-3). Детекторы:
+
+1. убрать `'slide'` из списка ожиданий → **красный** (в `tokens.json` 8 ключей, список из 7 не равен);
+2. добавить в `tokens.json` ещё один верхнеуровневый ключ → **красный** (9 ≠ 8);
+3. убрать/ослабить проверку палитры в VIS-3 (например, удалить
+   `assert [list(kv) for kv in tokens['themes']['light'].items()] == fx['light']`) → **красный** (детектор
+   ослабления теста).
+
+(Структурная часть «в `tokens.json` есть `slide.canvas.*`» уже покрыта VIS-27; VIS-73 добавляет именно
+ре-бейзлайн списка верхних ключей и запрет ослабления VIS-3.)
+
+### Тесты тестера после круга 2
+
+`tests/test_VIS01.py`, `tests/test_VIS09b.py`, `tests/test_ENV01.py`, `tests/test_ENV27.py`,
+`tests/test_ENV45.py` (Docker `course-tests`, `-m "not slow"`); плюс регресс быстрого набора (критерий 11) и
+`design/build_tokens.py --check` rc 0. Ожидается: `test_VIS01.py` зелёный (33 passed), `test_VIS09b.py` зелёный
+с обновлённым VIS-70, ENV-27/ENV-45/ENV-01 зелёные без правок.
+
+### Несогласованность с продуктовой спекой (не менять 09a)
+
+`specs/VIS-09.md` (продуктовая, 09a) в факте 3 фиксирует `510` слайдов чтения и строку `env: lessons 24,
+slides 510`. Фактически на HEAD `513` (независимо: `site_build/env/manifest.json` — `lessons=24`,
+`slides_sum=513`, `deck_slides_sum=513`, `schema=2`; сборка печатает `env: lessons 24, slides 513`). Причина —
+VIS-07 добавил 3 markdown-заголовка после базы разведки 09a (HEAD `51f8084`). **Спеку 09a не менять** (её проверяет
+VIS-25); расхождение фиксируется здесь, а `510 → 513` в `specs/VIS-09.md` — отдельной задачей, только если
+заказчик переутвердит 09a.
+
+### Уточнения спеки по расхождениям кодера (круг 1 → круг 2)
+
+1. **Порядок `<script>`:** `read.js` — последним (ENV-104, `test_ENV26.py:223` `scripts[-1] == "js/read.js"`);
+   `deck.js` — **до** `read.js` (исправлено в Т.5 п. 1).
+2. **Слайдов чтения — 513** (не 510): VIS-07 добавил 3 markdown-заголовка; исправлено в Т.2/Т.6/VIS-71/критерии 9.
+3. **`columns_max` без `BuildError`:** `layout` остаётся `columns`, аддитивное `layout_error: "columns_max"` и
+   видимая пометка в виде «Слайды» (21 слайд авторазбивки); исправлено в Т.4 п. 3.
+4. **`hero` с неизвестной пропорцией** (нет размеров в манифесте/выводах) — не `hero`; исправлено в Т.4 п. 2.
+5. **Repo-режим без `design/`** (ENV-34e_b копирует только `site/`+`env/`+`practice-kit/`): `_slide_limits`
+   берёт те же значения по умолчанию; добавлено в Т.6.
+6. **`tests/test_VIS05.py` не существует** (в контуре — `test_VIS06.py`, `test_VIS07.py`, `test_VIZ_figures.py`);
+   список тестов исправлен (убрано `test_VIS05`).
+
+`specs/VIS-09b.md` уже в белом списке `test_ENV01.py` (`ALLOWED_RX`, строка `^specs/VIS-09b\.md$` — подтверждено
+`tests/test_ENV01.py:1013`); новых строк белого списка круг 2 не требует.
