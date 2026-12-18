@@ -22,7 +22,8 @@ VIS-70…VIS-73; VIS-31…VIS-34 — 09c, не проверяются) · **Ро
   `tests/test_VIS01.py` зелёный (круг 2), `tests/test_VIS09b.py` зелёный, ENV-27/45/26/51/20/01 и прочие стражи —
   без правок.
 - Прогон (c), нативно после Docker: `design/tokens.json: OK` (rc=0), `env: lessons 24, slides 513` (rc=0).
-- Прогон (b) после коммита тестера на чистом дереве — см. «Прогоны», (b).
+- Прогон (b) после коммита тестера (`e11a915`), чистое дерево, Docker: **`87 passed, 3 skipped in 144.45s
+  (0:02:24)`**, EXIT=0 (см. «Прогоны», (b)).
 - Тестер укрепил `tests/test_VIS09b.py` (без ослабления) и обновил `tests/README.md`:
   1. VIS-27 — канонический холст 1920×1080/шкала 64/44/36, `N = caption`, числа `slide.hero/layout.*`, запрет
      литерала 1920/1080 в слайдовом CSS и `scaleX/scaleY`.
@@ -242,8 +243,18 @@ SKIPPED [1] tests/test_VIS03.py:204: docker недоступен: импорт �
 EXIT=0. Точечный прогон `tests/test_VIS09b.py` до полного блока: `29 passed, 3 skipped in 74.81s` (лог
 `%TEMP%\vis09b-quick2.log`).
 
-### (b) После коммита тестера, чистое дерево
-*(выполняется после коммита; результат — в отдельном обновлении отчёта/итоговом сообщении тестера)*
+### (b) После коммита тестера (`e11a915`), чистое дерево, Docker
+Команда:
+```
+docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest python -m pytest tests/test_VIS09b.py tests/test_VIS01.py tests/test_ENV01.py -q -m "not slow" -p no:cacheprovider -rfEs
+```
+Дерево перед прогоном чистое (`git status --short` пуст). Лог `C:\Users\Ivano\AppData\Local\Temp\vis09b-b.log`;
+дословный хвост:
+```
+SKIPPED [3] tests/test_VIS09b.py:1587: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+87 passed, 3 skipped in 144.45s (0:02:24)
+```
+EXIT=0.
 
 ### (c) Нативно после Docker (`.venv-tests`, `PYTHONUTF8=1`)
 ```
