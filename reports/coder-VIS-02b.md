@@ -280,3 +280,76 @@ site rc=0
 Нет. Вне границ кодера остались только учётные файлы: форман обновляет `docs/PROGRESS.md`, статус
 `IMPROVEMENT-BACKLOG.md` (VIS-02b → done; в VIS-02 п. 3–4 — ссылка на VIS-02b) и при необходимости переносит
 `VIS-7` на VIS-06. `specs/VIS-02b.md` не правился.
+
+---
+
+## Круг 2 (2026-12-18)
+
+**Причина.** Тестер VIS-02b дал ALL_PASS по инвариантам VIS-02b, но нашёл два регресса вне границ задачи:
+1. `tests/test_ENV58.py::test_inv_58_2_manifest_matches_notebook_and_files` — эталон `C101_SHA256` байтов
+   `figures/l02/c101-{light,dark}.svg` устарел после перевыгонки под шрифт Inter (прежние значения — байты
+   `c100-*.svg` эпохи ENV-58a);
+2. `tests/test_ENV45.py::test_env45_js_classifies_by_one_threshold_and_the_customer_example_is_tall` — пример
+   заказчика `l01:Gf7CoFW24qyR-1` стал aspect 1,6341 (tight-bbox при Inter) при `TALL_ASPECT = 1.6`; класс
+   сменили 3 объекта (он и `l16:gen012` `τ__1`/`τ__2`). Анализ — `reviews/visual-style/env45-retint.md`.
+   **Заказчик 2026-12-18 выбрал `TALL_ASPECT = 1,65`** (вариант B анализа; 8:5 = 1,6 — значение до смены шрифта).
+
+**Правки.**
+- `env/js/render.js`: `const TALL_ASPECT = 1.6;` → `const TALL_ASPECT = 1.65;`; комментарий блока ENV-45 переписан:
+  убрано «(8:5)», добавлено «Порог 1,65 — решение заказчика 2026-12-18 (круг 2 VIS-02b): после перехода фигур
+  на шрифт Inter пример заказчика l01:Gf7CoFW24qyR-1 стал 1,634 по tight-bbox, и порог 1,6 (8:5) перестал считать
+  его tall». Условие `aspect < TALL_ASPECT ? 'tall' : 'wide'` не менялось; других вхождений `TALL_ASPECT` в
+  `env/js/render.js` нет; `1.6` в `env/css/app.css` — комментарий ENV-45 (файл не трогался по границам) и
+  несвязанные `1.6rem/em`; блок 62vh от числа не зависит.
+- `tests/test_ENV58.py`: `C101_SHA256` = light `e575a4ca81e20a6bb6a63988a0571b4908d2a62589aad1538901c7cc87859304`,
+  dark `a822d4626ea34ead1c9be028bbbb3b4f4350296a09ad35590594e37cbc6e3aff` (сверено sha256 файлов и
+  `figures/l02/manifest.json`); комментарий — ре-бейзлайн круга 2 после перехода на шрифт Inter; старых sha256
+  в репозитории больше нет.
+- `tests/README.md`: добавлена строка истории правок про круг 2; в описании `test_VIS01.py` — «ревизия 8».
+- `tests/test_VIS01.py` (дополнение ведущего из-за ревизии 8 ADR 0047, внесённой архитектором в параллель):
+  VIS-22 — «ревизия 7» → «ревизия 8» в шапке, докстрингах, комментарии и проверке (стр. 1, 31, 691, 694, 698);
+  статус «принято», слово «утверждён» и раздел «Решения заказчика» проверяются по-прежнему.
+- `docs/decisions/0047-visual-language.md`, `specs/VIS-02b.md` — правки архитектора (ревизия 8,
+  `TALL_ASPECT = 1,65`), включены в коммит круга 2.
+- `tests/test_ENV45.py` не менялся: порог читается из `render.js` (`_threshold`), при 1,65 тест зелёный.
+
+**Проверки (дословно).**
+
+1. Утечки `http.server 8010` (`Get-CimInstance Win32_Process`, фильтр по CommandLine): не обнаружено.
+
+2. Первый полный прогон задания (`tests/test_ENV45.py tests/test_ENV58.py tests/test_VIS02b.py
+   tests/test_VIS01.py tests/test_ENV27.py tests/test_ENV01.py -q -m "not slow" -p no:cacheprovider -rfEs`)
+   до ре-бейзлайна VIS-22: единственное падение — `test_VIS01.py::test_inv_4_vis22_adr_is_accepted_with_decisions`
+   (ADR 0047 уже ревизия 8 от архитектора, тест ждал «ревизия 7»; к правкам круга 2 отношения не имеет):
+
+```
+1 failed, 109 passed, 4 skipped in 245.63s (0:04:05)
+```
+
+3. Точечный прогон правленых тестов:
+
+```
+tests/test_ENV45.py::test_env45_js_classifies_by_one_threshold_and_the_customer_example_is_tall PASSED [ 50%]
+tests/test_ENV58.py::test_inv_58_2_manifest_matches_notebook_and_files PASSED [100%]
+
+============================== 2 passed in 41.56s ==============================
+```
+
+4. Прогон после ре-бейзлайна VIS-22 (`tests/test_VIS01.py tests/test_ENV45.py tests/test_ENV58.py -q -m "not slow"`):
+
+```
+50 passed, 3 skipped in 50.39s
+```
+
+(3 skip — headless-тесты ENV-45 без браузера, `tests/test_ENV26.py:371`.)
+
+5. Итоговый полный прогон того же набора задания после всех правок:
+
+```
+SKIPPED [3] tests/test_ENV26.py:371: нет headless-браузера (Chrome/Edge/Chromium): ENV-104 проверен структурно
+SKIPPED [1] tests/test_VIS02b.py:651: build.py --verify сверяет id docker-образа (нужен docker)
+110 passed, 4 skipped in 253.89s (0:04:13)
+```
+
+`test_ENV45.py::test_env45_js_classifies_by_one_threshold_and_the_customer_example_is_tall` — зелёный
+(входит в 110 passed).

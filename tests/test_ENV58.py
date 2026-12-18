@@ -74,11 +74,13 @@ NEW_ID = "l02-peeking-pvalue"
 ANCHOR, AFTER = "BkqrvZre9LbJ", "W_q-Fxdq-JWW"   # из этих markdown-ячеек убраны base64-картинки
 L10_NEW_ID, L10_ANCHOR, L10_AFTER = "l10-recursion-steps", "6_EN73xFVmBi", "code-019"
 # 14 ячеек / 17 SVG-пар до задачи. Ячейка таблицы FWER без id, её фигура именуется по позиции (`c<индекс>`): новая ячейка
-# ENV-58a сдвинула её со 100-й на 101-ю — те же байты, что были в `c100-{light,dark}.svg` (C101_SHA256).
+# ENV-58a сдвинула её со 100-й на 101-ю (до VIS-02b байты совпадали с `c100-{light,dark}.svg`; эталон — C101_SHA256).
 OLD_CELLS = {"2GdBVwDU2DAP", "Cqjv9hNrZXpa", "E2tV7JY0ibGs", "JNAjYPDtFpqr", "b14-plot", "c101", "c15", "c18",
              "c41", "c77", "ccHNAKI-eeR2", "iGIwYXzdEJtL", "uDE0R3oOeeMP", "wSztvHafQ2z0"}
-C101_SHA256 = {"light": "60a1925f0779a796ad4ec0d9141953205c14eee3a8b1e55542c20c68034ac3d2",   # sha256 прежних c100-*.svg
-               "dark": "03d656acc8d20f79a05a3fe2bdd216e5f07b47f9ebfe1c5f3609f4b54fb54270"}     # (манифест л02 до ENV-58a)
+# Ре-бейзлайн круга 2 VIS-02b (2026-12-18): перевыгонка л02 под шрифт Inter сменила tight-bbox
+# фигуры FWER-ячейки (прежние байты — c100-*.svg эпохи ENV-58a: light 60a1925f…, dark 03d656ac…).
+C101_SHA256 = {"light": "e575a4ca81e20a6bb6a63988a0571b4908d2a62589aad1538901c7cc87859304",
+               "dark": "a822d4626ea34ead1c9be028bbbb3b4f4350296a09ad35590594e37cbc6e3aff"}
 NEW_FIGURES = [f"{NEW_ID}-{k}{theme}.svg" for k in (1, 2) for theme in ("-light", "-dark")]
 BASE64_IMG = re.compile(r"!\[[^\]]*\]\(data:image/[a-z]+;base64,|<img\b[^>]*\bsrc=\"data:image/[a-z]+;base64,")
 BASE64_ITEM = re.compile(r"!\[[^\]]*\]\(data:image/([a-z]+);base64,([^)]+)\)|<img\b[^>]*\bsrc=\"data:image/([a-z]+);base64,([^\"]+)\"")
