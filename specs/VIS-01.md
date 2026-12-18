@@ -141,7 +141,7 @@ Python-потребитель вне хеша инструмента); (6) `test
 5. VIS-22: ADR 0047 — D1–D7, статус черновика, альтернативы A/B с рекомендацией, «Открытые вопросы»; D1/D7/
    Инварианты/Последствия/Риски согласованы с §Т.2.
 6. Тесты VIS-1…VIS-3, VIS-22…VIS-24 зелёные; ENV-06/10/13/20/28/32/44/46/51/58 зелёные без правок (`tests/test_ENV46.py` — без изменений в диффе).
-7. VIS-24: `git diff --name-only cb98712 HEAD` ⊆ «Разрешённые пути»; `python site/build_site.py` без ошибок.
+7. VIS-24: `git diff --name-only cb98712 31027a8` ⊆ «Разрешённые пути» (дифф задачи заморожен на закрывающем коммите); `python site/build_site.py` без ошибок.
 8. Коммит круга 2 один: `VIS-01: откат restyle.py/restyle_gif.py/build.py к базе, границы по решению формана (круг 2)`.
 
 ## Инварианты для тестов
@@ -179,15 +179,18 @@ Python-потребитель вне хеша инструмента); (6) `test
   не вызывается). (б) `figures/build.py` байт-равен `cb98712`; `'figures/palette.py' in build.TOOL_FILES` — `False`.
   (в) `fix_dark_svg.DARK_TEXT == themes.dark.text`, `fix_dark_svg.DARK_PLATE == themes.dark['bg-soft']`,
   `fix_dark_svg.THEME_TEXT == figure.light.text` (атрибуты модуля, импорт по пути; `restyle*` и ENV-46 не участвуют).
-  (г) `git diff --name-only cb98712 HEAD` не содержит `figures/<slug>/manifest.json`, `figures/restyle*.py`, `figures/build.py`.
+  (г) `git diff --name-only cb98712 31027a8` не содержит `figures/<slug>/manifest.json`, `figures/restyle*.py`, `figures/build.py`.
   (д) Контентный: `reports/coder-VIS-01.md` — статус «переклей, перевод `restyle*`, `TOOL_FILES` — VIS-02b», нет
   утверждений «переклей выполнен» / «манифесты актуальны после переклея» / «доказательство §Р.1». Детектор (а): в копии
   `build.py` изменён один байт `TOOL_FILES`-файла → хеш меняется; (б): список с добавленным `palette.py` → нарушение.
-- **VIS-24** — границы задачи. Уровень: структурный. `git diff --name-only cb98712 HEAD` ⊆ «Разрешённые пути»
+- **VIS-24** — границы задачи. Уровень: структурный. `git diff --name-only cb98712 31027a8` ⊆ «Разрешённые пути»
   (база границ — `cb98712`: ENV-67 «Источники» между `dace30a` и задачей; `IMPROVEMENT-BACKLOG.md` — коммит формана
   `08d3469`, учётный файл DoD, разрешён); в диффе нет ни одного пути из «Не входит» (`*.ipynb`, `figures/build.py`,
   `figures/restyle*.py`, `tests/test_ENV46.py`, `figures/<slug>/manifest.json`, `figures/<slug>/*.{svg,png,gif}` …).
   Детектор: путь вне списка (`README.md`) → нарушение.
+  **Поправка после закрытия (2026-12-18, форман):** верхняя граница диффа — закрывающий коммит задачи `31027a8`
+  («VIS-01: ревью PASS (круг 3)…»), а не HEAD: HEAD двигается каждой следующей задачей (ENV-68 правит `tests/test_B05.py`,
+  `tests/test_Q29.py` и т.п.), и с HEAD проверка краснела бы по чужим причинам. То же — для VIS-23(г).
 
 ## Математическая корректность
 Задача математику не меняет; формул и утверждений в материалах не добавляет. Числа в ADR 0047 — только из

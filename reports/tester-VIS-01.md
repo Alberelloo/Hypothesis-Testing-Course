@@ -3,7 +3,8 @@
 **Задача:** VIS-01 (круги 2–3) · **Спека:** `specs/VIS-01.md` · **Роль:** тестер (`tester-vis01`) · **Ветка:** `autonomous-merged` ·
 **HEAD:** этап 1 — `1b4523d` + правки тестов; этап 2 — `3f8be76` (правки тестера и отчёт этапа 1 закоммичены форманом);
 **круг 3 — `1a81c3b`** (исправление по ревью: docstring `figures/palette.py` и генератора, ADR 0047 рев. 4; отчёт этапа 2 закоммичен
-форманом в `53f67de`) · **Базы:** содержимого `dace30a`, границ `cb98712` · **Дата:** 2026-12-18.
+форманом в `53f67de`) · **Базы:** содержимого `dace30a`, границ `cb98712` · **Дата:** 2026-12-18. **После закрытия — `31027a8`**
+(ревью PASS, задача закрыта): фиксация границ диффа VIS-23(г)/VIS-24 (`cb98712..VIS01_END`), +2 детектора — раздел «После закрытия».
 **Окружение:** этап 1 — нативный `.venv-tests` (Python 3.13.3, pytest 9.2.0, seaborn 0.13.2, matplotlib 3.10.9); этап 2 и круг 3 — рабочий
 контур **Docker `course-tests:latest` (Python 3.12.16, пины `tests/requirements-tests.txt`)** по указанию формана; нативный запуск после
 этапа 1 не использовался. Ничего не устанавливалось.
@@ -29,6 +30,11 @@
 - Этап: **2 из 2** выполнен (раздел «Этап 2»); **круг 3** — раздел «Круг 3».
 - Что изменено тестером: этап 1 — `tests/test_VIS01.py` (+3 теста, усилены 2) и этот отчёт (закоммичены форманом в `3f8be76`); этап 2 и
   круг 3 — только этот отчёт (разделы, «Сводка», сняты устаревшие оговорки). Тестер не коммитил ничего; тесты в круге 3 не менялись.
+- **После закрытия (HEAD `31027a8`, 2026-12-18, дефект формана):** VIS-23(г) и VIS-24 считали дифф `cb98712..HEAD` — HEAD двигается
+  следующими задачами (ENV-68 правит `tests/test_B05.py`, `test_Q29.py` …), тесты краснели бы по чужим причинам. Правка тестера:
+  `VIS01_END = '31027a8'`, `_changed_paths(base, end)` — дифф `BOUNDARY..VIS01_END`; +2 детектора (путь, изменённый после END,
+  на вердикт не влияет; мутант внутри диапазона ловится). Теперь **32 теста** (было 30); Docker: `test_VIS01 + test_ENV01` —
+  **57 passed, 0 failed, 0 skipped**. Изменены только `tests/test_VIS01.py` и этот отчёт, без коммита. Раздел «После закрытия».
 
 **Усиления тестов, сделанные тестером (этап 1):**
 1. **VIS-1** — добавлен параметризованный детектор по каждому из шести файлов (`test_inv_1_vis1_detector_drift_in_each_file_fails_check`):
@@ -561,6 +567,8 @@
 ### INV-VIS-23(г): `git diff --name-only cb98712 HEAD` не содержит `figures/<slug>/manifest.json`, `figures/restyle*.py`, `figures/build.py`
 - Тест: `tests/test_VIS01.py::test_inv_5_vis23g_diff_touches_no_figure_pipeline_files`
 - Статус: **PASS** (1 тест)
+- **Правка после закрытия:** диапазон заморожен — `cb98712..VIS01_END` (`31027a8`), +1 детектор; код и лог ниже — запись кругов 2–3
+  (дифф «до HEAD»), актуальное состояние — раздел «После закрытия: фиксация границ задачи».
 - Оценка качества теста: весь дифф от базы границ (16 путей) прогоняется через три regex; подтверждено напрямую — `git diff --quiet` по
   `build.py`, `restyle.py`, `restyle_gif.py` → rc=0, манифестов в списке нет.
 - Код теста:
@@ -622,6 +630,8 @@
 ### INV-VIS-24: `git diff --name-only cb98712 HEAD` ⊆ «Разрешённые пути» спеки; в диффе нет путей из «Не входит»; детектор — путь вне списка → нарушение
 - Тесты: `tests/test_VIS01.py::test_inv_6_vis24_diff_within_allowed_paths`, `::test_inv_6_vis24_detector_path_outside_list_is_violation`
 - Статус: **PASS** (2 теста)
+- **Правка после закрытия:** диапазон заморожен — `cb98712..VIS01_END` (`31027a8`), +1 детектор; код и лог ниже — запись кругов 2–3
+  (дифф «до HEAD»), актуальное состояние — раздел «После закрытия: фиксация границ задачи».
 - Оценка качества теста: весь дифф (16 путей) — против `ALLOWED_RX` (сверен поимённо с §Границы спеки: 17 путей + `IMPROVEMENT-BACKLOG.md`
   как учётный файл формана — совпадает) и против `FORBIDDEN_RX` (полный «Не входит»: ноутбуки, `build_site.py`, `env/build.py`, `env/*.html`,
   `env/vendor/`, `env/css/*` кроме `app.css`, `env/js/*` кроме `plotly-theme.js`, `runner.py`, `rc/*`, `heavy|interact|timeouts.json`,
@@ -1079,6 +1089,177 @@ $ git status --short -- figures tests/test_ENV46.py        (пусто)
 - `tests/test_VIS01.py` на HEAD `1a81c3b`: **30 passed / 0 failed**. VIS-23 а–д — PASS (тесты + прямой diff). VIS-24: 17 путей диффа
   `cb98712..HEAD`, все разрешены (в т.ч. 4 пути круга 3 и untracked отчёт ревьюера).
 - **Вердикт тестера по кругу 3: ALL_PASS.**
+
+## После закрытия: фиксация границ задачи (HEAD `31027a8`, 2026-12-18)
+
+**Причина (дефект найден форманом после закрытия VIS-01 с ревью PASS).** `test_inv_5_vis23g_diff_touches_no_figure_pipeline_files`
+(VIS-23(г)) и `test_inv_6_vis24_diff_within_allowed_paths` (VIS-24) считали `git diff --name-only cb98712 HEAD`. HEAD двигается
+каждой следующей задачей — например, ENV-68 поправит `tests/test_B05.py`, `tests/test_Q29.py` и т.п. — поэтому оба теста стали бы
+красными по причинам, не связанным с VIS-01. Задача закрыта коммитом `31027a8` («VIS-01: ревью PASS (круг 3) — задача закрыта…»):
+дифф задачи заморожен, и проверять нужно ровно его — `cb98712..31027a8`.
+
+**Правка — только `tests/test_VIS01.py` и этот отчёт** (остальные 30 тестов файла не менялись: `git diff` затрагивает только
+перечисленные ниже фрагменты; ничего не коммитировалось, пакеты не ставились, `worktree/prune/gc/stash/checkout` не использовались):
+
+1. Константа `VIS01_END = '31027a8'` с комментарием: закрывающий коммит задачи; дифф границ — `BOUNDARY..VIS01_END`; HEAD двигается
+   следующими задачами — на вердикт VIS-23(г)/VIS-24 не влияет.
+2. Хелперы: `_git(*args, cwd=ROOT)` — необязательный `cwd` (по умолчанию как раньше, поведение прочих тестов не меняется);
+   `_changed_paths(base, end, cwd=ROOT)` — дифф `<base>..<end>` вместо `<base>..HEAD` (нет объектов — skip с причиной); новый
+   `_synthetic_repo(tmp_path, commits)` — синтетическая история во временном каталоге (`git init`/`commit`; без git — skip с
+   причиной, неудавшийся коммит — fail: детектор не должен молча проходить).
+3. VIS-23(г) и VIS-24: тело вынесено в `vis23g_problems(changed)` / `in_forbidden(paths)`, оба теста берут
+   `_changed_paths(BOUNDARY, VIS01_END)`; прежние детекторы сохранены без изменений.
+4. Новый детектор на каждый тест — на синтетической истории base → «задача» (= END) → «позже»: путь вне списка, изменённый
+   **после** END, в дифф base..END не попадает (вердикт чист), хотя в диффе base..HEAD он есть (дефект с HEAD воспроизведён);
+   мутант — тот же путь, изменённый **внутри** диапазона (второй репозиторий), — ловится. Для VIS-24 в мутанте проверяются обе
+   половины тела (`outside_allowed` и `in_forbidden`).
+5. Docstring файла: строка VIS-24 таблицы инвариантов — «`git diff --name-only cb98712..VIS01_END`»; строка VIS-23(г) —
+   «в диффе cb98712..VIS01_END … Детекторы (а), (б), (г)».
+
+- Код (новые и изменённые фрагменты `tests/test_VIS01.py`):
+  ```python
+  VIS01_END = '31027a8'     # закрывающий коммит задачи «VIS-01: ревью PASS (круг 3)…»: дифф границ — BOUNDARY..VIS01_END.
+                            # HEAD двигается следующими задачами (ENV-68 правит tests/test_B05.py, test_Q29.py …) — на вердикт
+                            # VIS-23(г)/VIS-24 не влияет: их дифф заморожен закрывающим коммитом.
+
+  def _git(*args, cwd=ROOT):
+      """stdout команды git (байты) или None, если git/объект недоступны; cwd — каталог репозитория (по умолчанию ROOT;
+      синтетические истории детекторов границ — во временном каталоге)."""
+      try:
+          r = subprocess.run(['git', *args], cwd=cwd, capture_output=True)
+      except OSError:
+          return None
+      return r.stdout if r.returncode == 0 else None
+
+  def _changed_paths(base, end, cwd=ROOT):
+      """Пути `git diff --name-only <base> <end>` — замороженный дифф задачи (BOUNDARY..VIS01_END), а не HEAD: коммиты
+      следующих задач в него не входят. Без git-объектов — skip с причиной."""
+      names = _git('diff', '--name-only', base, end, cwd=cwd)
+      if names is None:
+          pytest.skip(f'нет git-объектов {base}..{end} (границы диффа задачи)')
+      return [n for n in names.decode('utf-8').splitlines() if n]
+
+  def _synthetic_repo(tmp_path, commits):
+      """Синтетическая история для детекторов границ (во временном каталоге): commits — [(сообщение, [пути])], каждый
+      коммит пишет в каждый путь строку «сообщение». Возвращает (каталог репозитория, [sha коммитов] в порядке создания);
+      без git в окружении — skip с причиной, коммит не удался — fail (детектор не должен молча проходить)."""
+      repo = tmp_path / 'repo'
+      repo.mkdir(parents=True)
+      if _git('init', '-q', cwd=repo) is None:
+          pytest.skip('в окружении нет git: синтетическая история для детектора невозможна')
+      shas = []
+      for msg, rels in commits:
+          for rel in rels:
+              p = repo / rel
+              p.parent.mkdir(parents=True, exist_ok=True)
+              p.write_text(msg + '\n', encoding='utf-8')
+          added = _git('add', '-A', cwd=repo) is not None
+          committed = added and _git('-c', 'user.name=vis01', '-c', 'user.email=vis01@example.com',
+                                     'commit', '-q', '-m', msg, cwd=repo) is not None
+          head = _git('rev-parse', 'HEAD', cwd=repo) if committed else None
+          sha = head.decode('ascii').strip() if head else None
+          assert sha and sha not in shas, f'синтетический коммит «{msg}» не создан'
+          shas.append(sha)
+      return repo, shas
+
+  # ---- VIS-23(г)
+  def vis23g_problems(changed):
+      """Нарушения VIS-23(г): пути диффа, совпавшие с файлами пайплайна фигур (манифесты, restyle*.py, build.py)."""
+      return [n for n in changed if any(re.search(rx, n) for rx in VIS23_FORBIDDEN_RX)]
+
+  def test_inv_5_vis23g_diff_touches_no_figure_pipeline_files():
+      bad = vis23g_problems(_changed_paths(BOUNDARY, VIS01_END))
+      assert bad == [], f'файлы пайплайна фигур в диффе {BOUNDARY}..{VIS01_END}: {bad}'
+
+  def test_inv_5_vis23g_detector_path_after_end_ignored_mutant_in_range_caught(tmp_path):
+      repo, (base, end, _) = _synthetic_repo(tmp_path / 'later', [
+          ('base', ['README.md']), ('task', ['design/tokens.json']), ('later', ['figures/build.py'])])
+      frozen = _changed_paths(base, end, cwd=repo)
+      assert frozen == ['design/tokens.json'], frozen
+      assert vis23g_problems(frozen) == []
+      assert vis23g_problems(_changed_paths(base, 'HEAD', cwd=repo)) == ['figures/build.py']   # дефект с HEAD воспроизведён
+      repo, (base, end, _) = _synthetic_repo(tmp_path / 'mutant', [
+          ('base', ['README.md']), ('task', ['design/tokens.json', 'figures/build.py']), ('later', ['tests/test_B05.py'])])
+      mutant = _changed_paths(base, end, cwd=repo)
+      assert 'figures/build.py' in mutant and 'tests/test_B05.py' not in mutant, mutant
+      assert vis23g_problems(mutant) == ['figures/build.py']
+      for rel in ('figures/l06/manifest.json', 'figures/restyle_gif.py'):
+          assert vis23g_problems([rel]) == [rel]
+
+  # ---- VIS-24
+  def in_forbidden(paths):
+      """Пути, совпавшие с «Не входит» (FORBIDDEN_RX), — вторая половина тела VIS-24."""
+      return [n for n in paths if any(re.search(rx, n) for rx in FORBIDDEN_RX)]
+
+  def test_inv_6_vis24_diff_within_allowed_paths():
+      changed = _changed_paths(BOUNDARY, VIS01_END)
+      outside = outside_allowed(changed)
+      assert outside == [], f'вне разрешённых путей: {outside}'
+      forbidden = in_forbidden(changed)
+      assert forbidden == [], forbidden
+
+  def test_inv_6_vis24_detector_path_after_end_ignored_mutant_in_range_caught(tmp_path):
+      repo, (base, end, _) = _synthetic_repo(tmp_path / 'later', [
+          ('base', ['README.md']), ('task', ['design/tokens.json']), ('later', ['tests/test_B05.py'])])
+      frozen = _changed_paths(base, end, cwd=repo)
+      assert frozen == ['design/tokens.json'], frozen
+      assert outside_allowed(frozen) == [] and in_forbidden(frozen) == []
+      assert outside_allowed(_changed_paths(base, 'HEAD', cwd=repo)) == ['tests/test_B05.py']   # дефект с HEAD воспроизведён
+      repo, (base, end, _) = _synthetic_repo(tmp_path / 'mutant', [
+          ('base', ['README.md']), ('task', ['design/tokens.json', 'tests/test_B05.py']), ('later', ['figures/build.py'])])
+      mutant = _changed_paths(base, end, cwd=repo)
+      assert 'tests/test_B05.py' in mutant and 'figures/build.py' not in mutant, mutant
+      assert outside_allowed(mutant) == ['tests/test_B05.py'] and in_forbidden(mutant) == []
+      assert in_forbidden([*mutant, 'figures/build.py']) == ['figures/build.py']
+  ```
+- Детектор детектора — мутант самого хелпера (Docker, `%TEMP%\vis01_pin\mutant_check.py`: модуль теста загружен по пути, тестовые
+  функции вызваны напрямую с временным каталогом; `_changed_paths` подменён на старое поведение `<base>..HEAD`). С настоящим
+  хелпером оба детектора проходят; с мутантом — падают ровно тем чужим путём, который и есть дефект:
+  ```
+  python 3.12.16 | VIS01_END = 31027a8 | BOUNDARY = cb98712
+  test_inv_5_vis23g_detector_path_after_end_ignored_mutant_in_range_caught
+     real helper   : PASS
+     HEAD mutant   : FAIL(AssertionError): ['design/tokens.json', 'figures/build.py']
+  test_inv_6_vis24_detector_path_after_end_ignored_mutant_in_range_caught
+     real helper   : PASS
+     HEAD mutant   : FAIL(AssertionError): ['design/tokens.json', 'tests/test_B05.py']
+  real repo: diff cb98712..31027a8 paths = 19 | outside_allowed = [] | in_forbidden = [] | vis23g_problems = []
+  real repo: diff cb98712..HEAD paths = 19 (HEAD == VIS01_END: True )
+  ```
+- Прогон — рабочий контур Docker `course-tests:latest` (Python 3.12.16, pytest 9.2.0, git 2.47.3), команда формана
+  (`%TEMP%\vis01_pin_pytest.log`, rc=0):
+  ```
+  docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest python -m pytest tests/test_VIS01.py tests/test_ENV01.py -q -m "not slow" -p no:cacheprovider -rfEs
+  .........................................................                [100%]
+  57 passed in 83.99s (0:01:23)
+  ```
+  **57 passed, 0 failed, 0 skipped** = 32 теста `tests/test_VIS01.py` (было 30; +2 детектора) + 25 `tests/test_ENV01.py` (`ENV01E` —
+  `tests/test_VIS01.py` по-прежнему в белом списке). Скипов нет: git и объекты в контуре есть, seaborn-проверка выполнена.
+  `tests/test_VIS01.py` отдельно (`-v`, `%TEMP%\vis01_pin_vis01_v.log`): `32 passed in 11.06s`, в том числе:
+  ```
+  tests/test_VIS01.py::test_inv_5_vis23g_diff_touches_no_figure_pipeline_files PASSED [ 84%]
+  tests/test_VIS01.py::test_inv_5_vis23g_detector_path_after_end_ignored_mutant_in_range_caught PASSED [ 87%]
+  tests/test_VIS01.py::test_inv_6_vis24_diff_within_allowed_paths PASSED   [ 93%]
+  tests/test_VIS01.py::test_inv_6_vis24_detector_path_after_end_ignored_mutant_in_range_caught PASSED [ 96%]
+  tests/test_VIS01.py::test_inv_6_vis24_detector_path_outside_list_is_violation PASSED [100%]
+  ```
+- Прямая сверка границ (на момент прогона): `git diff --name-only cb98712 31027a8` — 19 путей (17 этапа 2 + `docs/PROGRESS.md`,
+  `reports/reviewer-VIS-01.md` из закрывающего коммита), каждый в `ALLOWED_RX`; `FORBIDDEN_RX` и `VIS23_FORBIDDEN_RX` — пусто;
+  `git log --oneline 31027a8..HEAD` — пусто (коммитов после закрывающего нет, поэтому диффы `..HEAD` и `..31027a8` сегодня
+  совпадают; разойдутся с первым коммитом следующей задачи — что детекторы и показывают на синтетике). До правки тот же прогон
+  на HEAD `31027a8`: `55 passed` (30 + 25) — расхождение ровно +2 новых теста.
+- `git diff --stat` (рабочее дерево против HEAD `31027a8`; `specs/VIS-01.md` — незакоммиченная правка формана, не тестера):
+  ```
+   reports/tester-VIS-01.md | 183 ++++++++++++++++++++++++++++++++++++++++++++++-
+   specs/VIS-01.md          |   9 ++-
+   tests/test_VIS01.py      | 118 ++++++++++++++++++++++++------
+   3 files changed, 286 insertions(+), 24 deletions(-)
+  ```
+- Что не изменилось: остальные 30 тестов `tests/test_VIS01.py` — без правок; `test_inv_6_vis24_detector_path_outside_list_is_violation` —
+  как был. Спеку `specs/VIS-01.md` (VIS-24: диапазон `cb98712..31027a8`) правит форман. Разделы INV-VIS-23(г) и INV-VIS-24 выше —
+  историческая запись кругов 2–3 (дифф «до HEAD»); актуальный диапазон — этот раздел.
+- Замечание форману: `tests/README.md` (строка `test_VIS01.py`) ещё не упоминает фиксацию границ и новые детекторы — обновить в
+  коммите фиксации (файл вне границ тестера).
 
 ## Полный лог прогона (этап 1)
 

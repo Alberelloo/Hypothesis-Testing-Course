@@ -32,9 +32,9 @@ design/build_tokens.py; вид «Лектория», сайта и фигур н
   VIS-23  структурный+контентный     пайплайн фигур не затронут (без docker): (а) 24 манифеста байт-равны cb98712,
                                         tool_sha256 = _env_hashes(занятие)[2]; (б) build.py байт-равен cb98712,
                                         palette.py не в TOOL_FILES; (в) константы fix_dark_svg = токенам; (г) в диффе
-                                        от cb98712 нет манифестов, restyle*.py, build.py; (д) отчёт кодера: переклей,
-                                        перевод restyle*, TOOL_FILES — VIS-02b. Детекторы (а), (б).
-  VIS-24  структурный                `git diff --name-only cb98712 HEAD` ⊆ «Разрешённые пути» спеки; в диффе нет путей
+                                        cb98712..VIS01_END нет манифестов, restyle*.py, build.py; (д) отчёт кодера: переклей,
+                                        перевод restyle*, TOOL_FILES — VIS-02b. Детекторы (а), (б), (г).
+  VIS-24  структурный                `git diff --name-only cb98712..VIS01_END` ⊆ «Разрешённые пути» спеки; в диффе нет путей
                                         из «Не входит» (ноутбуки, файлы хеша инструмента, манифесты, файлы фигур,
                                         test_ENV46.py, build_site.py, runner.py, rc/*, html-output.css …).
 """
@@ -54,6 +54,9 @@ from exec_helpers import ROOT
 
 BASE = 'dace30a'          # база содержимого (перенос без редизайна): app.css, plotly-theme.js, dark.mplstyle
 BOUNDARY = 'cb98712'      # база границ (= dace30a + ENV-67 «Источники»): дифф задачи, файлы хеша инструмента, манифесты
+VIS01_END = '31027a8'     # закрывающий коммит задачи «VIS-01: ревью PASS (круг 3)…»: дифф границ — BOUNDARY..VIS01_END.
+                          # HEAD двигается следующими задачами (ENV-68 правит tests/test_B05.py, test_Q29.py …) — на вердикт
+                          # VIS-23(г)/VIS-24 не влияет: их дифф заморожен закрывающим коммитом.
 COURSE = ROOT / '1. Дизайн и анализ экспериментов'
 TOKENS = ROOT / 'design' / 'tokens.json'
 GEN = ROOT / 'design' / 'build_tokens.py'
@@ -105,21 +108,47 @@ def _load(name, path):
     return mod
 
 
-def _git(*args):
-    """stdout команды git (байты) или None, если git/объект недоступны."""
+def _git(*args, cwd=ROOT):
+    """stdout команды git (байты) или None, если git/объект недоступны; cwd — каталог репозитория (по умолчанию ROOT;
+    синтетические истории детекторов границ — во временном каталоге)."""
     try:
-        r = subprocess.run(['git', *args], cwd=ROOT, capture_output=True)
+        r = subprocess.run(['git', *args], cwd=cwd, capture_output=True)
     except OSError:
         return None
     return r.stdout if r.returncode == 0 else None
 
 
-def _changed_paths(base):
-    """Пути `git diff --name-only <base> HEAD`; без git-объекта — skip с причиной."""
-    names = _git('diff', '--name-only', base, 'HEAD')
+def _changed_paths(base, end, cwd=ROOT):
+    """Пути `git diff --name-only <base> <end>` — замороженный дифф задачи (BOUNDARY..VIS01_END), а не HEAD: коммиты
+    следующих задач в него не входят. Без git-объектов — skip с причиной."""
+    names = _git('diff', '--name-only', base, end, cwd=cwd)
     if names is None:
-        pytest.skip(f'нет git-объекта {base} (база границ задачи)')
+        pytest.skip(f'нет git-объектов {base}..{end} (границы диффа задачи)')
     return [n for n in names.decode('utf-8').splitlines() if n]
+
+
+def _synthetic_repo(tmp_path, commits):
+    """Синтетическая история для детекторов границ (во временном каталоге): commits — [(сообщение, [пути])], каждый
+    коммит пишет в каждый путь строку «сообщение». Возвращает (каталог репозитория, [sha коммитов] в порядке создания);
+    без git в окружении — skip с причиной, коммит не удался — fail (детектор не должен молча проходить)."""
+    repo = tmp_path / 'repo'
+    repo.mkdir(parents=True)
+    if _git('init', '-q', cwd=repo) is None:
+        pytest.skip('в окружении нет git: синтетическая история для детектора невозможна')
+    shas = []
+    for msg, rels in commits:
+        for rel in rels:
+            p = repo / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(msg + '\n', encoding='utf-8')
+        added = _git('add', '-A', cwd=repo) is not None
+        committed = added and _git('-c', 'user.name=vis01', '-c', 'user.email=vis01@example.com',
+                                   'commit', '-q', '-m', msg, cwd=repo) is not None
+        head = _git('rev-parse', 'HEAD', cwd=repo) if committed else None
+        sha = head.decode('ascii').strip() if head else None
+        assert sha and sha not in shas, f'синтетический коммит «{msg}» не создан'
+        shas.append(sha)
+    return repo, shas
 
 
 def _generator():
@@ -660,12 +689,36 @@ def test_inv_5_vis23c_fix_dark_svg_constants_equal_tokens():
 VIS23_FORBIDDEN_RX = [r'^figures/[^/]+/manifest\.json$', r'^figures/restyle[^/]*\.py$', r'^figures/build\.py$']
 
 
+def vis23g_problems(changed):
+    """Нарушения VIS-23(г): пути диффа, совпавшие с файлами пайплайна фигур (манифесты, restyle*.py, build.py)."""
+    return [n for n in changed if any(re.search(rx, n) for rx in VIS23_FORBIDDEN_RX)]
+
+
 def test_inv_5_vis23g_diff_touches_no_figure_pipeline_files():
-    """VIS-23(г): `git diff --name-only cb98712 HEAD` не содержит figures/<slug>/manifest.json,
-    figures/restyle*.py, figures/build.py."""
-    changed = _changed_paths(BOUNDARY)
-    bad = [n for n in changed if any(re.search(rx, n) for rx in VIS23_FORBIDDEN_RX)]
-    assert bad == [], f'файлы пайплайна фигур в диффе от {BOUNDARY}: {bad}'
+    """VIS-23(г): `git diff --name-only cb98712 31027a8` (BOUNDARY..VIS01_END) не содержит figures/<slug>/manifest.json,
+    figures/restyle*.py, figures/build.py. Дифф заморожен закрывающим коммитом задачи: HEAD двигается следующими
+    задачами и на вердикт не влияет."""
+    bad = vis23g_problems(_changed_paths(BOUNDARY, VIS01_END))
+    assert bad == [], f'файлы пайплайна фигур в диффе {BOUNDARY}..{VIS01_END}: {bad}'
+
+
+def test_inv_5_vis23g_detector_path_after_end_ignored_mutant_in_range_caught(tmp_path):
+    """VIS-23(г), детектор на синтетической истории (base → «задача» = END → «позже»): figures/build.py, изменённый
+    ПОСЛЕ END, в дифф base..END не попадает (вердикт чист), хотя в диффе base..HEAD он есть — со старой базой (HEAD)
+    тест краснел бы по чужой причине; мутант — тот же путь, изменённый внутри диапазона, — ловится."""
+    repo, (base, end, _) = _synthetic_repo(tmp_path / 'later', [
+        ('base', ['README.md']), ('task', ['design/tokens.json']), ('later', ['figures/build.py'])])
+    frozen = _changed_paths(base, end, cwd=repo)
+    assert frozen == ['design/tokens.json'], frozen
+    assert vis23g_problems(frozen) == []
+    assert vis23g_problems(_changed_paths(base, 'HEAD', cwd=repo)) == ['figures/build.py']   # дефект с HEAD воспроизведён
+    repo, (base, end, _) = _synthetic_repo(tmp_path / 'mutant', [
+        ('base', ['README.md']), ('task', ['design/tokens.json', 'figures/build.py']), ('later', ['tests/test_B05.py'])])
+    mutant = _changed_paths(base, end, cwd=repo)
+    assert 'figures/build.py' in mutant and 'tests/test_B05.py' not in mutant, mutant
+    assert vis23g_problems(mutant) == ['figures/build.py']
+    for rel in ('figures/l06/manifest.json', 'figures/restyle_gif.py'):
+        assert vis23g_problems([rel]) == [rel]
 
 
 # VIS-23(д): утверждения, которых в отчёте VIS-01 быть не должно (переклей и доказательство — VIS-02b).
@@ -696,15 +749,40 @@ def outside_allowed(paths):
     return [n for n in paths if not any(re.match(rx, n) for rx in ALLOWED_RX)]
 
 
+def in_forbidden(paths):
+    """Пути, совпавшие с «Не входит» (FORBIDDEN_RX), — вторая половина тела VIS-24."""
+    return [n for n in paths if any(re.search(rx, n) for rx in FORBIDDEN_RX)]
+
+
 def test_inv_6_vis24_diff_within_allowed_paths():
-    """VIS-24: `git diff --name-only cb98712 HEAD` ⊆ «Разрешённые пути» спеки; в диффе нет ни одного пути
-    из «Не входит» (ноутбуки, файлы хеша инструмента, манифесты и файлы фигур, test_ENV46.py, build_site.py,
-    runner.py, figures/rc/*, html-output.css …)."""
-    changed = _changed_paths(BOUNDARY)
+    """VIS-24: `git diff --name-only cb98712 31027a8` (BOUNDARY..VIS01_END) ⊆ «Разрешённые пути» спеки; в диффе нет
+    ни одного пути из «Не входит» (ноутбуки, файлы хеша инструмента, манифесты и файлы фигур, test_ENV46.py,
+    build_site.py, runner.py, figures/rc/*, html-output.css …). Дифф заморожен закрывающим коммитом задачи: HEAD
+    двигается следующими задачами и на вердикт не влияет."""
+    changed = _changed_paths(BOUNDARY, VIS01_END)
     outside = outside_allowed(changed)
     assert outside == [], f'вне разрешённых путей: {outside}'
-    forbidden = [n for n in changed if any(re.search(rx, n) for rx in FORBIDDEN_RX)]
+    forbidden = in_forbidden(changed)
     assert forbidden == [], forbidden
+
+
+def test_inv_6_vis24_detector_path_after_end_ignored_mutant_in_range_caught(tmp_path):
+    """VIS-24, детектор на синтетической истории (base → «задача» = END → «позже»): tests/test_B05.py, изменённый
+    ПОСЛЕ END (пример — ENV-68), в дифф base..END не попадает (вердикт чист), хотя в диффе base..HEAD он есть — со
+    старой базой (HEAD) тест краснел бы по чужой причине; мутант — тот же путь, изменённый внутри диапазона, — ловится
+    outside_allowed, путь figures/build.py внутри диапазона — in_forbidden."""
+    repo, (base, end, _) = _synthetic_repo(tmp_path / 'later', [
+        ('base', ['README.md']), ('task', ['design/tokens.json']), ('later', ['tests/test_B05.py'])])
+    frozen = _changed_paths(base, end, cwd=repo)
+    assert frozen == ['design/tokens.json'], frozen
+    assert outside_allowed(frozen) == [] and in_forbidden(frozen) == []
+    assert outside_allowed(_changed_paths(base, 'HEAD', cwd=repo)) == ['tests/test_B05.py']   # дефект с HEAD воспроизведён
+    repo, (base, end, _) = _synthetic_repo(tmp_path / 'mutant', [
+        ('base', ['README.md']), ('task', ['design/tokens.json', 'tests/test_B05.py']), ('later', ['figures/build.py'])])
+    mutant = _changed_paths(base, end, cwd=repo)
+    assert 'tests/test_B05.py' in mutant and 'figures/build.py' not in mutant, mutant
+    assert outside_allowed(mutant) == ['tests/test_B05.py'] and in_forbidden(mutant) == []
+    assert in_forbidden([*mutant, 'figures/build.py']) == ['figures/build.py']
 
 
 def test_inv_6_vis24_detector_path_outside_list_is_violation():
