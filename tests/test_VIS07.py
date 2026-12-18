@@ -20,9 +20,13 @@
   VIS-67  структурный (fast, JSON+HTML) отчёт/базы/превью согласованы: fingerprint == пересчёту, viz-figures-baseline.json
                                        байт-равен базе, пилотная база == отчёту и нарушения не выросли, preview.html
                                        содержит пары всех фигур пилота; детекторы подмен.
-  VIS-68  структурный + детекторы      границы диффа START..<закрывающий VIS-07> ⊆ «Разрешённые пути», путей из
-                                       «Не входит» нет; детекторы списков и синтетической истории.
+  VIS-68  структурный + детекторы      границы диффа START..<закрывающий VIS-07 круг 2> ⊆ «Разрешённые пути», путей
+                                       из «Не входит» нет; детекторы списков и синтетической истории.
+  VIS-69  статический + поведенческий  круг 2: ENV67-4 читает `after` из коммита ENV-67 (git), а не с диска;
+                                       проверки «ровно +1», префикс ячеек и `sources_cell(before) is None` сохранены;
+                                       варианты с `after = nb(path)` и без проверки +1 — красные.
 """
+import ast
 import copy
 import hashlib
 import importlib.util
@@ -31,6 +35,7 @@ import re
 import shutil
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -53,6 +58,12 @@ SLUG = {'06': 'l06', '07': 'l07', '09': 'l09'}
 BASE = '027243d'          # закрывающий коммит VIS-04 (specs/VIS-07.md, §Статус)
 BASE_AI04 = 'd74dd70'     # база test_AI_core_untouched (content-accepted)
 MANIFEST_SLUGS = 24
+# Круг 2 VIS-07 (specs/VIS-07.md §Круг 2): ре-бейзлайн ENV-67 (`tests/test_ENV67.py`). Закрывающий коммит VIS-07
+# заморожен на последнем коммите круга 2: дифф START..ROUND2_CLOSING включает tests/test_ENV67.py и ⊆ разрешённых путей.
+ROUND2_CLOSING = 'e5747a8'
+NEW_INSERT_BEFORE = {'06': 'b11-appendix', '07': '57f7a9f9f0ed', '09': 'b16-conclusion'}
+ENV67_TEST_PATH = TESTS / 'test_ENV67.py'
+ENV67_FUNC = 'test_env67_commit_adds_only_sources_cell'
 
 NEW_CELLS = {
     '06': ['l06-design-plane-intro', 'l06-design-plane', 'l06-design-plane-result', 'l06-roi', 'l06-roi-result'],
@@ -142,14 +153,25 @@ def _load_test_module(name):
 # ---------------------------------------------------------------- VIS-19: новые ячейки и база
 
 def vis19_problems(cur_nb, base_nb, key):
-    """VIS-19: новые ячейки — ровно перечисленный список с устойчивыми id; существующие ячейки (все JSON-ключи,
-    включая outputs и metadata) равны базе 027243d; порядок существующих сохранён."""
+    """VIS-19: новые ячейки — ровно перечисленный список с устойчивыми id, непрерывным блоком в конце основного
+    тела (перед «## Приложение…» в 06 — «## Заключения» там нет; перед «## 8. Выводы» 07; перед «## Заключение» 09),
+    «## Источники» последняя; существующие ячейки (все JSON-ключи, включая outputs и metadata) равны базе 027243d;
+    порядок существующих сохранён."""
     problems = []
     base_ids = [_cell_id(c) for c in base_nb['cells']]
     cur_ids = [_cell_id(c) for c in cur_nb['cells']]
     new_ids = [cid for cid in cur_ids if cid not in base_ids]
     if new_ids != NEW_CELLS[key]:
         problems.append(f'{key}: новые ячейки {new_ids} != {NEW_CELLS[key]}')
+    else:
+        idxs = [cur_ids.index(cid) for cid in new_ids]
+        if idxs != list(range(idxs[0], idxs[0] + len(idxs))):
+            problems.append(f'{key}: новые ячейки не непрерывным блоком ({idxs})')
+        elif idxs[-1] + 1 >= len(cur_ids) or cur_ids[idxs[-1] + 1] != NEW_INSERT_BEFORE[key]:
+            after = cur_ids[idxs[-1] + 1] if idxs[-1] + 1 < len(cur_ids) else None
+            problems.append(f'{key}: блок новых ячеек не перед {NEW_INSERT_BEFORE[key]} (после блока {after!r})')
+    if not cur_ids or cur_ids[-1] != f'l{key}-sources':
+        problems.append(f'{key}: последняя ячейка {(cur_ids[-1] if cur_ids else None)!r} — не l{key}-sources')
     rest = [c for c in cur_nb['cells'] if _cell_id(c) in base_ids]
     if [ _cell_id(c) for c in rest] != base_ids:
         problems.append(f'{key}: состав/порядок существующих ячеек изменён')
@@ -210,22 +232,42 @@ def test_inv_vis19_detector_existing_cell_or_new_id_mutation_caught():
         bad = copy.deepcopy(cur_nb)
         bad['cells'] = [c for c in bad['cells'] if _cell_id(c) != NEW_CELLS[key][-1]]
         assert vis19_problems(bad, base_nb, key), key
+        # metadata существующей ячейки — часть байт-равенства
+        bad = copy.deepcopy(cur_nb)
+        _pinned = next(c for c in bad['cells'] if _cell_id(c) == _cell_id(existing))
+        _pinned.setdefault('metadata', {})['vis07-mutation'] = True
+        assert vis19_problems(bad, base_nb, key), key
+        # блок новых ячеек перенесён в конец (после «Источники») — не на своём месте
+        bad = copy.deepcopy(cur_nb)
+        moved = [c for c in bad['cells'] if _cell_id(c) in NEW_CELLS[key]]
+        bad['cells'] = [c for c in bad['cells'] if _cell_id(c) not in NEW_CELLS[key]] + moved
+        assert vis19_problems(bad, base_nb, key), key
+        # блок новых ячеек разорван: существующая ячейка-якорь вставлена внутрь блока (порядок новых id сохранён)
+        bad = copy.deepcopy(cur_nb)
+        ids = [_cell_id(c) for c in bad['cells']]
+        anchor = bad['cells'].pop(ids.index(NEW_INSERT_BEFORE[key]))
+        bad['cells'].insert(ids.index(NEW_CELLS[key][0]) + 1, anchor)
+        assert vis19_problems(bad, base_nb, key), key
 
 
 # ---------------------------------------------------------------- VIS-20: числа markdown == вывод
 
-def _code_cell_outputs(slug, code_id):
-    """Выводы code-ячейки для numcheck: run-outputs.json (прогон фигур) или сохранённые выводы ноутбука."""
-    ro_path = FIG / slug / 'run-outputs.json'
-    if ro_path.is_file():
-        ro = _load_json(ro_path)
-        cell = next((c for c in ro if c.get('cell_id') == code_id), None)
-        if cell is not None:
-            return {'cell_type': 'code', 'outputs': cell.get('outputs') or []}
-    nb = _load_nb(_nb_path(slug[1:]))
+def _code_cell_outputs(key, code_id):
+    """Выводы code-ячейки для numcheck — сохранённые в ноутбуке (в git; надёжный путь). `run-outputs.json`
+    перевыгонки лежит в `.gitignore` и используется только для сверки согласованности (`_run_outputs_entry`)."""
+    nb = _load_nb(_nb_path(key))
     cell = next((c for c in nb['cells'] if _cell_id(c) == code_id), None)
-    assert cell is not None, f'{slug}: нет code-ячейки {code_id}'
+    assert cell is not None, f'{key}: нет code-ячейки {code_id}'
     return {'cell_type': 'code', 'outputs': cell.get('outputs') or []}
+
+
+def _run_outputs_entry(slug, code_id):
+    """Запись `run-outputs.json` для code-ячейки (или None: файла нет — чистый клон; это допустимо)."""
+    ro_path = FIG / slug / 'run-outputs.json'
+    if not ro_path.is_file():
+        return None
+    ro = _load_json(ro_path)
+    return next((c for c in ro if c.get('cell_id') == code_id), None)
 
 
 def vis20_problems(md_text, code_cell):
@@ -247,8 +289,20 @@ def test_inv_vis20_markdown_numbers_confirmed_by_code_output():
             md_text = _src(by_id[md_id])
             assert 'Что показывает вывод' in md_text, md_id
             assert vis20_tokens(md_text), md_id
-            problems = vis20_problems(md_text, _code_cell_outputs(SLUG[key], code_id))
+            problems = vis20_problems(md_text, _code_cell_outputs(key, code_id))
             assert problems == [], f'{key}/{md_id} -> {code_id}: {problems}'
+
+
+def test_inv_vis20_run_outputs_agree_with_notebook_outputs():
+    """VIS-20: run-outputs.json перевыгонки (в .gitignore) не противоречит сохранённым выводам ноутбука; если файла
+    нет (чистый клон), источником остаются сохранённые выводы — тест от файла не зависит."""
+    for key in PILOT_KEYS:
+        for code_id in RESULT_MD[key].values():
+            cell = _code_cell_outputs(key, code_id)
+            entry = _run_outputs_entry(SLUG[key], code_id)
+            if entry is None:
+                continue
+            assert numcheck._output_text(entry) == numcheck._output_text(cell), (key, code_id)
 
 
 def test_inv_vis20_detector_substituted_number_caught():
@@ -258,7 +312,7 @@ def test_inv_vis20_detector_substituted_number_caught():
         by_id = {_cell_id(c): c for c in nb['cells']}
         for md_id, code_id in RESULT_MD[key].items():
             md_text = _src(by_id[md_id])
-            code_cell = _code_cell_outputs(SLUG[key], code_id)
+            code_cell = _code_cell_outputs(key, code_id)
             assert vis20_problems(md_text, code_cell) == []
             mutated = re.sub(numcheck.NUM_RE, '999', md_text, count=1)
             assert mutated != md_text
@@ -337,6 +391,52 @@ def test_inv_vis21_detector_bad_status_or_override_caught():
     assert override_problems(json.dumps(cfg_bad), base_text)
 
 
+def test_inv_vis21_new_interact_frames_shape_and_budgets_native():
+    """VIS-21: реальная форма новых interact-наборов (l07-s-cloud — 20 PNG-кадров + ref = 42 файла; l09-boundary —
+    4 SVG-кадра + ref = 10 файлов) и бюджеты `interact.json` через ту же `_verify_interact`, что в `--verify`
+    (без docker: не зависит от id образа; проверяет call/lesson/course/svg_call, sha256 и сетку)."""
+    build = _load_build()
+    for slug in PILOT_SLUGS:
+        out = FIG / slug
+        manifest = _load_json(out / 'manifest.json')
+        assert build._verify_interact(out, manifest) == [], slug
+    expected = {'l07': ('l07-s-cloud', 20, 'png', 42), 'l09': ('l09-boundary', 4, 'svg', 10)}
+    for slug, (cell, n_frames, kind, n_files) in expected.items():
+        manifest = _load_json(FIG / slug / 'manifest.json')
+        entry = next(e for e in manifest['interact'] if e.get('cell') == cell)
+        assert len(entry['grid']) == n_frames, (slug, cell)
+        assert len(entry['frames']) == n_frames, (slug, cell)
+        assert {f['kind'] for f in entry['frames']} == {kind}, (slug, cell)
+        files = [p for p in (FIG / slug / 'interact').iterdir() if p.is_file() and p.name.startswith(cell + '__')]
+        assert len(files) == n_files, (slug, cell, len(files))
+        assert {p.suffix for p in files} == {'.' + kind}, (slug, cell)
+        assert entry.get('ref'), (slug, cell)
+
+
+def test_inv_vis21_detector_budget_overrun_caught(monkeypatch):
+    """VIS-21, детектор: превышение бюджетов call/svg_call/lesson — проблема `_verify_interact` (та же проверка,
+    что в `--verify`); лимиты подменяются в памяти, `interact.json` не правится."""
+    build = _load_build()
+    orig = build._load_interact_cfg
+
+    def tight():
+        cfg = orig()
+        limits = dict(cfg.get('limits') or {})
+        limits.update(call_mb=0.001, svg_call_mb=0.001, lesson_mb=0.001)
+        cfg['limits'] = limits
+        return cfg
+
+    monkeypatch.setattr(build, '_load_interact_cfg', tight)
+    for slug in ('l07', 'l09'):
+        out = FIG / slug
+        manifest = _load_json(out / 'manifest.json')
+        problems = build._verify_interact(out, manifest)
+        assert any('файлы вызова' in p for p in problems), (slug, problems)
+        assert any('файлы занятия' in p for p in problems), (slug, problems)
+        if slug == 'l09':
+            assert any('SVG-кадры' in p for p in problems), (slug, problems)
+
+
 @pytest.mark.parametrize('key', PILOT_KEYS)
 def test_inv_vis21_verify_interact_budgets(key):
     """VIS-21 (исполняемость): `figures/build.py --verify --lesson 6/7/9` OK (нужен docker; без docker — skip)."""
@@ -363,10 +463,15 @@ def _start_commit(cwd=ROOT, after=BASE):
 
 
 def _closing_commit(cwd=ROOT, start=None):
-    """Первый коммит после START, добавивший tests/test_VIS07.py; до коммита — None."""
+    """Закрывающий коммит VIS-07. Для рабочего репозитория — замороженный коммит круга 2 (ROUND2_CLOSING):
+    дифф START..ROUND2_CLOSING включает tests/test_ENV67.py (ре-бейзлайн ENV-67) и не зависит от последующих
+    коммитов (ревьюер, закрытие, другие задачи). Для синтетической истории — первый коммит после START,
+    добавивший tests/test_VIS07.py; до коммита — None."""
     start = start or _start_commit(cwd=cwd)
     if start is None:
         return None
+    if Path(cwd).resolve() == ROOT.resolve():
+        return ROUND2_CLOSING
     out = _git('log', '--format=%H', '--reverse', f'{start}..HEAD', '--', 'tests/test_VIS07.py', cwd=cwd)
     if out is None:
         return None
@@ -402,6 +507,7 @@ ALLOWED_RX = [
     r'^tests/test_AI_core_untouched\.py$',
     r'^tests/test_VIS06\.py$',
     r'^tests/test_ENV01\.py$',
+    r'^tests/test_ENV67\.py$',
     r'^tests/README\.md$',
     r'^1\. Дизайн и анализ экспериментов/(06|07|09)[^/]*/lecture\.ipynb$',
     r'^figures/(l06|l07|l09)/',
@@ -455,6 +561,7 @@ def test_inv_vis64_tool_boundary_and_tool_sha():
     """VIS-64: дифф задачи не трогает TOOL_FILES/build.py/restyle_gif/fix_dark_svg/build_preview/course_viz;
     tool_sha256 всех 24 манифестов = _env_hashes(занятие)[2]."""
     build = _load_build()
+    assert TOOL_FILES == build.TOOL_FILES, (TOOL_FILES, build.TOOL_FILES)
     task = _task_paths()
     if task is None:
         pytest.skip('нет git-объектов для диффа VIS-07')
@@ -602,6 +709,20 @@ def test_inv_vis66_detector_shifted_or_deleted_new_cell_caught(tmp_path):
         nb_path.write_text(json.dumps(gone, ensure_ascii=False), encoding='utf-8')
         layer = ai._pinned_vis07_layer_errors(ai.BASE, head=root, keys=[key])
         assert f'запись {cid}: новой ячейки нет на дереве' in layer, (key, layer)
+        # слой не ослабляет критерий 1: правка существующей ячейки (вне записи) — по-прежнему красная
+        root2 = tmp_path / f'existing-{key}'
+        dest2 = root2 / ai._folder(ai.BASE, key)
+        dest2.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(folder, dest2)
+        nb2 = _load_nb(dest2 / 'lecture.ipynb')
+        existing = next(c for c in nb2['cells'] if _cell_id(c) and _cell_id(c) not in new
+                        and c.get('cell_type') == 'markdown')
+        src = existing.get('source')
+        existing['source'] = (list(src) + ['# правка вне записи']) if isinstance(src, list) \
+            else (src or '') + '# правка вне записи'
+        (dest2 / 'lecture.ipynb').write_text(json.dumps(nb2, ensure_ascii=False), encoding='utf-8')
+        errs = ai.core_files_errors(ai.BASE, root2, keys=[key])
+        assert any('source изменён' in e for e in errs), (key, errs)
 
 
 # ---------------------------------------------------------------- VIS-67: отчёт, базы, превью
@@ -713,14 +834,20 @@ def test_inv_vis67_detector_stale_report_baseline_preview_caught():
 # ---------------------------------------------------------------- VIS-68: границы диффа
 
 def test_inv_vis68_boundary_task_diff_within_allowed():
-    """VIS-68: дифф START..<закрывающий VIS-07> ⊆ «Разрешённые пути»; путей из «Не входит» нет."""
+    """VIS-68: дифф START..<закрывающий VIS-07 круг 2> ⊆ «Разрешённые пути»; путей из «Не входит» нет; круг 2
+    (`tests/test_ENV67.py`) входит в дифф (закрывающий коммит заморожен на ROUND2_CLOSING)."""
     start = _start_commit()
     if start is None:
         pytest.skip('нет коммита спеки VIS-07')
+    closing = _closing_commit(start=start)
+    assert closing == ROUND2_CLOSING, closing
+    subject = _git('log', '-1', '--format=%s', closing)
+    assert subject and subject.decode('utf-8').startswith('VIS-07:'), subject
     task = _task_paths(start=start)
     if task is None:
         pytest.skip('нет git-объектов для диффа VIS-07')
     assert task, 'дифф VIS-07 пуст — граничный тест не проверил бы ничего'
+    assert 'tests/test_ENV67.py' in task, 'круг 2 (tests/test_ENV67.py) не вошёл в дифф VIS-68'
     outside = outside_allowed(task)
     assert outside == [], f'вне разрешённых путей: {outside}'
     forbidden = in_forbidden(task)
@@ -732,7 +859,7 @@ def test_inv_vis68_detector_lists():
     docs/decisions, чужие ноутбуки, baseline/test_VIZ/VIS01-03, backlog/PROGRESS — forbidden."""
     allowed = [
         'specs/VIS-07.md', 'tests/test_VIS07.py', 'tests/test_AI_core_untouched.py', 'tests/test_VIS06.py',
-        'tests/test_ENV01.py', 'tests/README.md',
+        'tests/test_ENV01.py', 'tests/test_ENV67.py', 'tests/README.md',
         '1. Дизайн и анализ экспериментов/06. X/lecture.ipynb',
         '1. Дизайн и анализ экспериментов/07. X/lecture.ipynb',
         '1. Дизайн и анализ экспериментов/09. X/lecture.ipynb',
@@ -806,10 +933,130 @@ def test_inv_vis68_detector_synthetic_history(tmp_path):
     assert outside_allowed(mutant) == ['figures/runner.py']
     repo, (base, start, task, _) = _synthetic_repo(tmp_path / 'frozen', [
         ('base', ['README.md']), ('spec', ['specs/VIS-07.md']),
-        ('task', ['tests/test_VIS07.py', 'tests/README.md']),
-        ('later', ['tests/test_VIS07.py', 'figures/palette.py'])])
+        ('task', ['tests/test_VIS07.py', 'tests/test_ENV67.py', 'tests/README.md']),
+        ('later', ['tests/test_VIS07.py', 'tests/test_ENV67.py', 'figures/palette.py'])])
     assert _start_commit(cwd=repo, after=base) == start
     assert _closing_commit(cwd=repo, start=start) == task
-    assert _task_paths(cwd=repo, start=start) == ['tests/README.md', 'tests/test_VIS07.py']
+    assert _task_paths(cwd=repo, start=start) == ['tests/README.md', 'tests/test_ENV67.py', 'tests/test_VIS07.py']
     assert outside_allowed(_task_paths(cwd=repo, start=start)) == []
     assert in_forbidden(_task_paths(cwd=repo, start=start)) == []
+
+
+# ---------------------------------------------------------------- VIS-69: круг 2 — ENV-67 читает after из git
+
+def env67_static_problems(src_text):
+    """VIS-69 (1): статически — тело `test_env67_commit_adds_only_sources_cell` не читает `after` с диска
+    (`after = nb(path)`), читает `before`/`after` из git (`_git_nb`/`git show`) и сохраняет проверки «ровно +1»,
+    префикс ячеек и `sources_cell(before) is None`."""
+    problems = []
+    try:
+        tree = ast.parse(src_text)
+    except SyntaxError as exc:
+        return [f'test_ENV67.py не парсится: {exc}']
+    fn = next((n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == ENV67_FUNC), None)
+    if fn is None:
+        return [f'нет функции {ENV67_FUNC}']
+    fn_src = ast.get_source_segment(src_text, fn) or ''
+    compact = re.sub(r'\s+', ' ', fn_src)
+    for var in ('before', 'after'):
+        assigns = [n for n in ast.walk(fn)
+                   if isinstance(n, ast.Assign)
+                   and any(isinstance(t, ast.Name) and t.id == var for t in n.targets)]
+        if not assigns:
+            problems.append(f'{var}: присваивания нет')
+            continue
+        segs = [ast.get_source_segment(src_text, a) or '' for a in assigns]
+        if any(re.search(r'\bnb\s*\(', s) for s in segs):
+            problems.append(f'{var} читается с диска (nb(...)), а не из git')
+        elif not any(re.search(r'\b_git_nb\s*\(', s) or ('git' in s and 'show' in s) for s in segs):
+            problems.append(f'{var} не читается из git (git show/_git_nb)')
+    for needle in ('len(after["cells"]) == len(before["cells"]) + 1',
+                   'after["cells"][:-1] == before["cells"]',
+                   'sources_cell(before) is None'):
+        if needle not in compact:
+            problems.append(f'убрана проверка: {needle}')
+    return problems
+
+
+def _env67_variant_module(src_text, name):
+    """Модуль из (мутированного) исходника tests/test_ENV67.py с сохранённым `__file__` (REPO указывает на репо)."""
+    mod = types.ModuleType(name)
+    mod.__file__ = str(ENV67_TEST_PATH)
+    exec(compile(src_text, str(ENV67_TEST_PATH), 'exec'), mod.__dict__)
+    return mod
+
+
+def _env67_src_mutant(src_text, old, new):
+    assert old in src_text, f'нет строки для мутанта: {old!r}'
+    mutated = src_text.replace(old, new, 1)
+    assert mutated != src_text
+    return mutated
+
+
+def _assert_texts(src_text):
+    """Нормализованные исходники всех assert-инструкций файла (для сверки «проверки сохранены»)."""
+    tree = ast.parse(src_text)
+    out = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assert):
+            seg = ast.get_source_segment(src_text, node) or ''
+            if seg:
+                out.append(re.sub(r'\s+', ' ', seg).strip())
+    return sorted(out)
+
+
+def test_inv_vis69_env67_reads_after_from_git_static():
+    """VIS-69 (1): статически — ENV67-4 не присваивает `after = nb(path)` (после круга 2 после — из git) и
+    содержит проверку «ровно +1»; на 06/07/09 диск длиннее коммита ENV-67, git-вариант теста зелёный."""
+    src = ENV67_TEST_PATH.read_text(encoding='utf-8')
+    assert env67_static_problems(src) == []
+    env67 = _load_test_module('test_ENV67')
+    for key in ('06', '07', '09'):
+        path = _nb_path(key)
+        sha = env67._task_commit(path)
+        assert sha is not None, key
+        before = env67._git_nb(f'{sha}^', path)
+        after = env67._git_nb(sha, path)
+        disk = _load_nb(path)
+        assert len(after['cells']) == len(before['cells']) + 1, key
+        assert len(disk['cells']) > len(after['cells']), (key, len(disk['cells']), len(after['cells']))
+        env67.test_env67_commit_adds_only_sources_cell(key)   # git-вариант зелёный на текущем дереве
+
+
+def test_inv_vis69_env67_detector_disk_after_variant_is_red():
+    """VIS-69 (2): поведенчески — вариант ENV67-4 с `after = nb(path)` (чтение с диска) на 06/07/09 красный:
+    на диске ячеек больше, чем в коммите ENV-67."""
+    src = ENV67_TEST_PATH.read_text(encoding='utf-8')
+    mutated = _env67_src_mutant(src, '    after = _git_nb(sha, path)', '    after = nb(path)')
+    mod = _env67_variant_module(mutated, 'env67_disk_variant')
+    for key in ('06', '07', '09'):
+        with pytest.raises(AssertionError):
+            mod.test_env67_commit_adds_only_sources_cell(key)
+
+
+def test_inv_vis69_detector_weakened_checks_caught():
+    """VIS-69 (3): мутанты теста ENV67-4 — убрана проверка «ровно +1», убрана `sources_cell(before) is None`,
+    `after = nb(path)` — статический детектор краснеет."""
+    src = ENV67_TEST_PATH.read_text(encoding='utf-8')
+    assert env67_static_problems(src) == []
+    plus_one = '    assert len(after["cells"]) == len(before["cells"]) + 1 and after["cells"][:-1] == before["cells"]'
+    mut = _env67_src_mutant(src, plus_one, '    assert after["cells"][:-1] == before["cells"]')
+    assert any('+ 1' in p for p in env67_static_problems(mut)), env67_static_problems(mut)
+    sources = '    assert sources_cell(before) is None, "раздел «Источники» уже был до задачи"'
+    mut = _env67_src_mutant(src, sources, '    pass')
+    assert any('sources_cell(before) is None' in p for p in env67_static_problems(mut))
+    mut = _env67_src_mutant(src, '    after = _git_nb(sha, path)', '    after = nb(path)')
+    assert any('after' in p and 'с диска' in p for p in env67_static_problems(mut))
+
+
+def test_inv_vis69_round2_preserved_env67_assertions():
+    """VIS-69: правка круга 2 не ослабила ENV67-4 — все assert'ы версии 11c6176 (круг 1) сохранены дословно
+    (нормализованно), добавлен только новый assert `merge-base --is-ancestor`."""
+    old_src = _show('11c6176', 'tests/test_ENV67.py')
+    assert old_src is not None
+    old_asserts = _assert_texts(old_src.decode('utf-8'))
+    new_asserts = _assert_texts(ENV67_TEST_PATH.read_text(encoding='utf-8'))
+    missing = [a for a in old_asserts if a not in new_asserts]
+    assert missing == [], f'ослаблены проверки ENV67-4: {missing}'
+    assert any('merge-base' in a and '--is-ancestor' in a for a in new_asserts)
+    assert len(new_asserts) == len(old_asserts) + 1, (len(old_asserts), len(new_asserts))
