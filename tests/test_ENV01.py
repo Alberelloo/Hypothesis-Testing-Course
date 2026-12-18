@@ -943,6 +943,9 @@ ALLOWED_RX = [
     r"^tests/fixtures/vis-01-.*\.json$",
     r"^reports/(coder|tester|reviewer)-VIS-01\.md$",
     r"^reports/cycles/VIS-01-.*\.json$",
+    # VIS-09a (спека-черновик презентационного режима «Лектория», форма Б мандата 2026-12-17): спека на обсуждение с заказчиком;
+    # факты по открытым вопросам ADR 0047 — reviews/visual-style/adr-0047-facts.md (покрыт строкой reviews/visual-style выше).
+    r"^specs/VIS-09\.md$",
 ]
 
 
