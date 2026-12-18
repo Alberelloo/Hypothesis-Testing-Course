@@ -310,3 +310,101 @@ RC_SITE=0
 schema 2, 513, `deck_slides` согласован, 24 фигурных манифеста с единым `tool_sha256`, `site/build_site.py` не
 тронут), VIS-72 (колода только из ячеек, второго текста нет), VIS-73 (8 ключей `tokens.json` = `SCHEMA_KEYS`,
 VIS-3 ожидает 8 и не ослаблен, детекторы мутантов и поведенческий прогон). Провалов нет.
+
+## Круг 2 (2026-12-19) — браузерный тест кегля и KaTeX-распорки; VIS-35 после фикса кодера
+
+**Повод:** FIX ревьюера (`reports/reviewer-VIS-09b.md`, блокирующее 2): браузерный тест VIS-28/29
+(`test_vis28_29_browser_font_scale_and_overflow_indicator`) обходил TreeWalker'ом все текстовые узлы
+`.deck-canvas`, включая внутренние распорки KaTeX `.vlist-s` (`\u200b`, `font-size: 1px`), и давал ложный
+`minSize=1px`; реализация корректна (видимый текст 36/24/44.8 px ≥ 24×k). Блокирующее 1 (VIS-35, сохранение
+слайда) исправлено кодером в `9ae9461`; проверено тем же браузерным тестом.
+
+**HEAD при проверке:** `9ae9461` (фикс кодера VIS-35) + рабочая правка тестера в `tests/test_VIS09b.py`
+(коммит тестера — ниже). Ветка `autonomous-merged`. Утечек `python -m http.server 8010` не обнаружено
+(`Get-CimInstance Win32_Process`, свой PID и оболочки исключены); процессы на 8765 не трогались. Файлы
+реализации (`env/`, `design/`), `specs/**`, `tests/test_ENV01.py` тестером не правились.
+
+### Что исправлено в тесте VIS-28/29 (`tests/test_VIS09b.py`)
+
+- Замер кегля вынесен в `_FONT_FACTS_JS`: TreeWalker по `.deck-canvas`, но в минимум попадает только
+  **видимый** текст. Не считаются:
+  - KaTeX-распорки `.vlist-s`/`.strut` (внутри нулевой пробел `\u200b`, `font-size: 1px`);
+  - текстовые узлы, у которых после удаления zero-width/форматирующих символов (`\u200b-\u200f`,
+    `\u2028-\u202f`, `\u2060`, `\ufeff`) и `trim()` не осталось видимых символов;
+  - скрытая MathML-копия формулы `.katex-mathml` (`clip: rect(1px,1px,1px,1px)`, `position: absolute`);
+  - узлы с `display: none` или `visibility: hidden|collapse` (на самом элементе или предке).
+- `aria-hidden` намеренно **не** используется как признак невидимости: замер на реальных слайдах показал,
+  что у KaTeX видимая HTML-копия формулы (`.katex-html`) сама помечена `aria-hidden="true"` (для
+  скринридеров), а скрытая MathML-копия — нет; фильтр по `aria-hidden` выкинул бы видимый текст формулы и
+  ослабил бы тест. Исключена именно скрытая копия `.katex-mathml`; видимый текст формулы проверяется.
+- Тест не ослаблен: по-прежнему требуется `minSize ≥ N × k - 0.5`, где `N = tokens['slide']['font']['min']`
+  (24), `k` — из `transform: scale(k)`. Слайд выбирается функцией `_formula_text_slide` — самый длинный
+  `text`/`columns`-слайд, в markdown-исходнике которого есть формула (сейчас `l11`, слайд `5`,
+  `text_chars = 11227`). Проверка не вакуумна: `assert facts['katex'] > 0 and facts['struts'] > 0` (на слайде
+  реально есть KaTeX и его распорки), `assert facts['visibleCount'] > 0`.
+- Новый браузерный тест-детектор `test_vis28_browser_visible_text_mutant_and_hidden_mutant` на том же
+  слайде: базовый минимум ≥ N×k; мутант 1 — видимый `span` 10 px в `.deck-body` роняет минимум до 10 px
+  (`< N×k`), тест красный; мутант 2 — тот же `span` с `display: none` не считается (`minSize` и
+  `visibleCount` возвращаются к базовым); мутант 3 — видимый узел из одного `\u200b` (`font-size: 1px`, не
+  `.vlist-s`) не считается. Ложный минимум 1 px из `.vlist-s` устранён.
+- Прочие тесты файла не менялись; `tests/test_ENV01.py`, `tests/test_VIS01.py` не правились.
+
+### Нативный Chrome (хост)
+
+До правки теста (HEAD `82a43e1`, дефект теста воспроизведён; лог `%TEMP%\vis09b-t2-before.log`):
+```
+$ .venv-tests\Scripts\python.exe -m pytest tests/test_VIS09b.py -k "browser" -q -p no:cacheprovider -rfE
+...
+>               assert facts['minSize'] >= n * facts['k'] - 0.5, (facts, n)
+E               AssertionError: ({'k': 0.666667, 'minSize': 1, 'overflow': 'visible', 'indicator': True}, 24)
+E               assert 1 >= ((24 * 0.666667) - 0.5)
+
+tests\test_VIS09b.py:1728: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_VIS09b.py::test_vis28_29_browser_font_scale_and_overflow_indicator
+1 failed, 2 passed, 29 deselected in 21.48s
+EXIT=1
+```
+Примечание: в этом исходном прогоне на неисправленном `82a43e1` браузерный VIS-35 прошёл (`2 passed`) —
+падение ревьюера (`slide 2 → 3`) в этой сессии не воспроизвелось (scroll-spy в момент замера дал тот же
+слайд; зависит от загрузки шрифтов/тайминга раскладки). Дефект реализации подтверждён диффом и фиксом
+кодера; после фикса тест зелёный.
+
+Только тесты кегля после правки (лог `%TEMP%\vis09b-t2-font.log`):
+```
+..                                                                       [100%]
+2 passed, 31 deselected in 18.15s
+EXIT=0
+```
+Все браузерные тесты после коммита кодера `9ae9461` (лог `%TEMP%\vis09b-t2-browser2.log`):
+```
+....                                                                     [100%]
+4 passed, 29 deselected in 22.52s
+EXIT=0
+```
+Т.е. `test_vis35_browser_switch_scroll_theme_and_key`, `test_vis36_browser_slide_to_reading_cell_and_back` и
+оба VIS-28/29-браузерных — PASS. Прогон всех браузерных на рабочем дереве с фиксом кодера до его коммита —
+тоже `4 passed, 29 deselected in 23.37s` (лог `%TEMP%\vis09b-t2-browser.log`).
+
+### Docker (`course-tests:latest`)
+
+Команда задания; дерево — `9ae9461` + правка теста (лог `%TEMP%\vis09b-t2-docker.log`):
+```
+docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest python -m pytest tests/test_VIS09b.py tests/test_ENV01.py tests/test_VIS01.py -q -m "not slow" -p no:cacheprovider -rfEs
+...
+SKIPPED [4] tests/test_VIS09b.py:1587: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+87 passed, 4 skipped in 191.19s (0:03:11)
+EXIT=0
+```
+Skip — только 4 браузерных теста VIS-09b (было 3; добавлен детектор-мутант). Структурные тесты
+`tests/test_VIS09b.py`, `tests/test_ENV01.py`, `tests/test_VIS01.py` — зелёные.
+
+### Вердикт
+
+- **VIS-28/29: PASS.** Браузерный тест кегля теперь измеряет только видимый текст слайда: KaTeX-распорки
+  `.vlist-s` (`\u200b`, 1 px) и скрытая `.katex-mathml` не дают ложного минимума; на реальном слайде с
+  формулой `l11[5]` видимый минимум ≥ N×k (N = 24 из `tokens.json`, k ≈ 0.6667); мутант с видимым текстом
+  10 px ловится, скрытый `display: none` и zero-width не считаются. Docker-набор зелёный (87 passed / 4
+  skipped).
+- **VIS-35: PASS** после фикса кодера `9ae9461` (нативный Chrome, `4 passed`; слайд при возврате из чтения
+  сохраняется). Тестер правил только `tests/test_VIS09b.py`; фикс `env/js/deck.js` — коммит кодера.

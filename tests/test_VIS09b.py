@@ -1683,48 +1683,142 @@ def test_vis36_browser_slide_to_reading_cell_and_back(built_site):
             assert rect['bottom'] > 0 and rect['top'] < rect['vh'], rect
 
 
+# VIS-28/29 (браузер, круг 2): замер минимального computed font-size ВИДИМОГО текста слайда.
+# Не считаются внутренние распорки KaTeX (`.vlist-s`/`.strut`: нулевой пробел \u200b, font-size 1px) и скрытая
+# MathML-копия формулы `.katex-mathml` (clip: rect(1px,1px,1px,1px)). `aria-hidden` НЕ признак невидимости:
+# у KaTeX именно видимая HTML-копия формулы (`.katex-html`) помечена aria-hidden="true" для скринридеров, и её
+# текст обязан проверяться. Не считаются и узлы, скрытые display:none / visibility:hidden|collapse.
+_FONT_FACTS_JS = r"""(() => {
+  const stage = document.querySelector('.deck-stage');
+  const m = /scale\(([\d.]+)\)/.exec(stage.style.transform || '');
+  const k = m ? parseFloat(m[1]) : 1;
+  const canvas = document.querySelector('.deck-canvas');
+  const ZERO = /[\u200b-\u200f\u2028-\u202f\u2060\ufeff]/g;
+  const hidden = (el) => {
+    for (let a = el; a && a.nodeType === 1; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse') return true;
+    }
+    return false;
+  };
+  let minSize = Infinity;
+  let visibleCount = 0;
+  let struts = 0;
+  const walker = document.createTreeWalker(canvas, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    const el = node.parentElement;
+    if (!el) continue;
+    if (el.closest('.vlist-s, .strut')) { struts += 1; continue; }
+    if (el.closest('.katex-mathml')) continue;
+    if (!(node.nodeValue || '').replace(ZERO, '').trim()) continue;
+    if (hidden(el)) continue;
+    const size = parseFloat(getComputedStyle(el).fontSize);
+    if (Number.isFinite(size)) { minSize = Math.min(minSize, size); visibleCount += 1; }
+  }
+  const over = document.querySelector('.deck-overflow');
+  return { k, minSize, visibleCount, struts, katex: canvas.querySelectorAll('.katex').length,
+           overflow: getComputedStyle(canvas).overflow,
+           indicator: !!over && getComputedStyle(over).display !== 'none' };
+})()"""
+
+FORMULA_RX = re.compile(r'\$[^$\n]+\$|\$\$|\\\(|\\\[|\\begin\{')
+
+
+def _formula_text_slide(datas):
+    """Самый длинный текстовый слайд с формулой (KaTeX) — для браузерной проверки кегля VIS-28."""
+    best = None
+    for slug, data in datas.items():
+        cells = {c['i']: c for c in data.get('cells') or []}
+        for slide in (data.get('deck') or {}).get('slides') or []:
+            if slide.get('layout') not in ('text', 'columns') or not (slide.get('text_chars') or 0):
+                continue
+            source = ''.join((cells.get(i) or {}).get('source') or ''
+                             for i in slide.get('cells') or []
+                             if (cells.get(i) or {}).get('type') == 'markdown')
+            if not FORMULA_RX.search(source):
+                continue
+            if best is None or slide['text_chars'] > best[2]:
+                best = (slug, slide['n'], slide['text_chars'])
+    return best
+
+
+def _open_slide(env26, cdp, origin, slug, n_slide):
+    _nav(env26, cdp, f'{origin}/read.html?view=slides&slide={n_slide}#{slug}',
+         "document.querySelector('.deck-canvas') !== null")
+    env26._wait(cdp, "document.querySelectorAll('.deck-canvas .deck-cell').length > 0")
+
+
 def test_vis28_29_browser_font_scale_and_overflow_indicator(built_site):
-    """VIS-28/29 (браузер): computed кегль текста слайда ≥ N × k; переполнение даёт видимый индикатор."""
+    """VIS-28/29 (браузер): computed кегль ВИДИМОГО текста слайда с формулой ≥ N × k; распорки KaTeX
+    (`.vlist-s` с \u200b и font-size 1px) не дают ложного минимума; переполнение даёт видимый индикатор."""
     env26 = _browser()
     env_dir = built_site.out / 'env'
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
     n = _min_font()
-    best = None
-    for slug, data in datas.items():
-        for slide in (data.get('deck') or {}).get('slides') or []:
-            if slide.get('layout') in ('text', 'columns') and (slide.get('text_chars') or 0) > 0:
-                if best is None or slide['text_chars'] > best[2]:
-                    best = (slug, slide['n'], slide['text_chars'])
-    assert best, 'нет текстового слайда для проверки переполнения'
-    slug, n_slide, _ = best
+    pick = _formula_text_slide(datas)
+    assert pick, 'нет текстового слайда с формулой (KaTeX) для браузерной проверки кегля'
+    slug, n_slide, _ = pick
     with env26._static_server(env_dir) as origin:
         with env26._headless() as cdp:
             cdp.call('Emulation.setDeviceMetricsOverride',
                      {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
-            _nav(env26, cdp, f'{origin}/read.html?view=slides&slide={n_slide}#{slug}',
-                 "document.querySelector('.deck-canvas') !== null")
-            env26._wait(cdp, "document.querySelectorAll('.deck-canvas .deck-cell').length > 0")
-            facts = env26._evaluate(cdp, r"""(() => {
-              const stage = document.querySelector('.deck-stage');
-              const m = /scale\(([\d.]+)\)/.exec(stage.style.transform || '');
-              const k = m ? parseFloat(m[1]) : 1;
-              const canvas = document.querySelector('.deck-canvas');
-              let minSize = Infinity;
-              const walker = document.createTreeWalker(canvas, NodeFilter.SHOW_TEXT);
-              while (walker.nextNode()) {
-                const node = walker.currentNode;
-                if (!node.nodeValue || !node.nodeValue.trim()) continue;
-                const el = node.parentElement;
-                if (!el) continue;
-                const size = parseFloat(getComputedStyle(el).fontSize);
-                if (Number.isFinite(size)) minSize = Math.min(minSize, size);
-              }
-              const over = document.querySelector('.deck-overflow');
-              return { k, minSize, overflow: getComputedStyle(canvas).overflow,
-                       indicator: !!over && getComputedStyle(over).display !== 'none' };
-            })()""")
+            _open_slide(env26, cdp, origin, slug, n_slide)
+            facts = env26._evaluate(cdp, _FONT_FACTS_JS)
             assert facts['k'] > 0
+            assert facts['katex'] > 0 and facts['struts'] > 0, facts  # слайд действительно с формулой и распорками
+            assert facts['visibleCount'] > 0, facts
             assert facts['minSize'] >= n * facts['k'] - 0.5, (facts, n)
             assert facts['overflow'] != 'hidden', facts
             assert facts['indicator'], 'переполнение не показано индикатором'
+
+
+def test_vis28_browser_visible_text_mutant_and_hidden_mutant(built_site):
+    """VIS-28 (браузер, детекторы): видимый мелкий текст 10 px ловит (минимум падает ниже N × k); тот же текст
+    с display:none и видимый узел из нулевого пробела (\\u200b) не считаются."""
+    env26 = _browser()
+    env_dir = built_site.out / 'env'
+    manifest = _manifest(env_dir)
+    datas = _lesson_data(env_dir, manifest)
+    n = _min_font()
+    pick = _formula_text_slide(datas)
+    assert pick, 'нет текстового слайда с формулой (KaTeX) для браузерной проверки кегля'
+    slug, n_slide, _ = pick
+    with env26._static_server(env_dir) as origin:
+        with env26._headless() as cdp:
+            cdp.call('Emulation.setDeviceMetricsOverride',
+                     {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
+            _open_slide(env26, cdp, origin, slug, n_slide)
+            base = env26._evaluate(cdp, _FONT_FACTS_JS)
+            assert base['k'] > 0 and base['visibleCount'] > 0 and base['struts'] > 0, base
+            assert base['minSize'] >= n * base['k'] - 0.5, (base, n)
+            threshold = n * base['k'] - 0.5
+            # Мутант 1: реальный видимый мелкий текст 10 px — минимум падает, порог нарушен (детектор красный).
+            env26._evaluate(cdp, """(() => {
+              const span = document.createElement('span');
+              span.id = 'vis28-small';
+              span.style.fontSize = '10px';
+              span.textContent = 'мелкий текст';
+              document.querySelector('.deck-body').appendChild(span);
+            })()""")
+            visible = env26._evaluate(cdp, _FONT_FACTS_JS)
+            assert visible['minSize'] <= 10.01 and visible['minSize'] < threshold, (visible, threshold)
+            assert not (visible['minSize'] >= threshold)
+            # Мутант 2: тот же мелкий текст скрыт display:none — не считается, минимум возвращается к исходному.
+            env26._evaluate(cdp, "document.getElementById('vis28-small').style.display = 'none'")
+            hidden = env26._evaluate(cdp, _FONT_FACTS_JS)
+            assert hidden['minSize'] == base['minSize'], (hidden, base)
+            assert hidden['visibleCount'] == base['visibleCount'], (hidden, base)
+            assert hidden['minSize'] >= threshold, (hidden, threshold)
+            # Мутант 3: видимый узел из нулевого пробела (не .vlist-s) — тоже не считается.
+            env26._evaluate(cdp, """(() => {
+              const span = document.createElement('span');
+              span.id = 'vis28-zero';
+              span.style.fontSize = '1px';
+              span.textContent = '\\u200b';
+              document.querySelector('.deck-body').appendChild(span);
+            })()""")
+            zero = env26._evaluate(cdp, _FONT_FACTS_JS)
+            assert zero['minSize'] == base['minSize'], (zero, base)
+            assert zero['visibleCount'] == base['visibleCount'], (zero, base)
