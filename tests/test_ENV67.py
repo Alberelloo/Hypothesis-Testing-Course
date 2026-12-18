@@ -143,16 +143,26 @@ def _task_commit(path: Path):
     return None
 
 
+def _git_nb(rev: str, rel: Path) -> dict:
+    """Ноутбук из git-объекта `rev:rel` (историческое состояние, не с диска)."""
+    out = subprocess.run(["git", "show", f"{rev}:{rel.relative_to(REPO).as_posix()}"], cwd=REPO,
+                         capture_output=True, check=True).stdout.decode("utf-8")
+    return json.loads(out)
+
+
 @pytest.mark.parametrize("num", LECTURES)
 def test_env67_commit_adds_only_sources_cell(num):
     """ENV67-4: коммит задачи меняет ноутбук ровно дополнением раздела источников: новая последняя markdown-ячейка
-    `lNN-sources` (л03 — только подзаголовок в gen067), прочие ячейки, их ключи и ключи ноутбука равны родителю коммита."""
+    `lNN-sources` (л03 — только подзаголовок в gen067), прочие ячейки, их ключи и ключи ноутбука равны родителю коммита.
+    Событие ENV-67 проверяется по истории: и `before`, и `after` читаются из git (`{sha}^:rel`, `{sha}:rel`),
+    а не с диска — последующие задачи (VIS-07) дописывают ячейки в 06/07/09 и не ломают проверку события ENV-67."""
     path = lessons()[num] / "lecture.ipynb"
     sha = _task_commit(path)
     assert sha is not None, f"нет коммита задачи {TASK}, меняющего {path.name}"
-    before = json.loads(subprocess.run(["git", "show", f"{sha}^:{path.relative_to(REPO).as_posix()}"], cwd=REPO,
-                                       capture_output=True, check=True).stdout.decode("utf-8"))
-    after = nb(path)
+    assert subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], cwd=REPO,
+                          capture_output=True).returncode == 0, f"коммит ENV-67 {sha} не в истории HEAD"
+    before = _git_nb(f"{sha}^", path)
+    after = _git_nb(sha, path)
     assert {k: v for k, v in before.items() if k != "cells"} == {k: v for k, v in after.items() if k != "cells"}
     if num == "03":
         assert len(after["cells"]) == len(before["cells"]) == 71 and cell_id(after["cells"][-1]) == "gen067"

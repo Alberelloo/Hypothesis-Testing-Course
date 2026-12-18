@@ -163,3 +163,52 @@
    VIS-20/VIS-65; если файла нет, VIS-20 падает на сохранённые выводы новых ячеек (они внесены в ноутбуки).
 8. **Ре-бейзлайн пилотной базы** `tests/fixtures/viz-figures-pilot-baseline.json` (после `VIS-02b` → `VIS-07`):
    счётчики обновлены по отчёту, ключи нарушений не росли; `after` в файле — `VIS-07`.
+
+## Круг 2 (2026-12-18) — ре-бейзлайн ENV-67: тест читает `after` из коммита ENV-67
+
+**Причина.** `tests/test_ENV67.py::test_env67_commit_adds_only_sources_cell` проверяет историческое событие
+ENV-67 (ENV67-4), но читал `before` из родителя коммита ENV-67 (`git show {sha}^:path`), а `after` — **с текущего
+диска** (`after = nb(path)`). После VIS-07 (`11c6176`, ячейки в 06/07/09) ноутбуки на диске длиннее коммита
+ENV-67, и три параметра `[06]`, `[07]`, `[09]` падали на `len(after["cells"]) == len(before["cells"]) + 1`
+(см. «Расхождения», п. 2). Замер по git (коммит ENV-67 `cb98712`): ячеек в родителе → в коммите ENV-67 → на
+диске: 03 — 71/71/71, 06 — 80/81/86, 07 — 49/50/53, 09 — 50/51/54. Это ре-бейзлайн (тест не входил в
+разрешённые пути круга 1), а не ослабление.
+
+**Правка (`tests/test_ENV67.py`, единственный изменённый файл кода; `specs/VIS-07.md` §Круг 2).**
+- было (стр. 153–156):
+  `before = json.loads(subprocess.run(["git", "show", f"{sha}^:..."]...))` и `after = nb(path)`.
+- стало: помощник `_git_nb(rev, rel)` (стр. 146–150, `git show {rev}:{rel}` → JSON) и в тесте
+  стр. 164–165: `before = _git_nb(f"{sha}^", path)`, `after = _git_nb(sha, path)` — оба состояния из истории.
+- добавлена проверка (стр. 162–163), что коммит ENV-67 — предок HEAD: `git merge-base --is-ancestor {sha} HEAD`
+  возвращает 0. Docstring (стр. 155–158) дополнен: событие проверяется по истории, последующие задачи
+  (VIS-07) его не ломают.
+- `l03`: `after` тоже из git (диск l03 == коммит ENV-67, 71 ячейка), проверки `len == 71`, `gen067`,
+  `after["cells"][:-1] == before["cells"][:-1]`, равенство ключей/метаданных и подзаголовок в `source` —
+  без изменений. `nb(rel)` оставлен (нужен остальным тестам).
+
+**Проверки сохранены (не ослаблены).** Все assert'ы ENV67-4 на месте: равенство ключей ноутбука кроме `cells`;
+`len(after["cells"]) == len(before["cells"]) + 1`; `after["cells"][:-1] == before["cells"]`; `cell_id(new) ==
+lNN-sources`, `cell_type == markdown`, `id == metadata.id`, нет `outputs`/`execution_count`;
+`sources_cell(before) is None`; ветка `l03` — `len == 71`, `gen067`, совпадение всех ячеек кроме последней,
+равенство ключей последней ячейки кроме `source`, точная подстановка подзаголовка. Проверка добавлена, ничего не
+удалено. Остальные тесты `test_ENV67.py` (ENV67-1…3 по текущему дереву, детекторы ENV67-5) не менялись —
+они проверяют текущее состояние («## Источники» последняя и корректна) и зелёные.
+
+**Прогон (Docker `course-tests:latest`, `-m "not slow"`, `-p no:cacheprovider`; утечек `http.server 8010`
+перед прогоном нет, slow-тестов в `test_ENV67.py` нет — медленный набор не гонялся):**
+```
+docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest python -m pytest tests/test_ENV67.py tests/test_VIS07.py tests/test_AI_core_untouched.py tests/test_VIS06.py tests/test_ENV01.py tests/test_VIS01.py -q -m "not slow" -p no:cacheprovider -rfEs
+..........................................sss....sss.................... [ 33%]
+................................................................sss..... [ 67%]
+......................................................................   [100%]
+=========================== short test summary info ============================
+SKIPPED [3] tests/test_VIS07.py:344: build.py --verify сверяет id docker-образа (нужен docker)
+SKIPPED [3] tests/test_VIS07.py:548: build.py --verify сверяет id docker-образа (нужен docker)
+SKIPPED [3] tests/test_VIS06.py:181: build.py --verify сверяет id docker-образа (нужен docker)
+205 passed, 9 skipped in 1072.91s (0:17:52)
+```
+`EXIT=0`; лог — `%TEMP%\vis07-r2-block1.log`.
+
+**Вне границ круга 2 (не делалось):** инвариант VIS-69 (детекторы в `tests/test_VIS07.py`, `ALLOWED_RX`/VIS-68)
+— `tests/test_VIS07.py` в задании кодера круга 2 не разрешён; спека §Круг 2 относит его к `test_VIS07.py`.
+Правка `tests/README.md` не потребовалась. `specs/VIS-07.md` (правит архитектор) в коммит не входит.
