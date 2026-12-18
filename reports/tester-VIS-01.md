@@ -1,16 +1,26 @@
 # Тест-отчёт VIS-01
 
-**Задача:** VIS-01 (круг 2) · **Спека:** `specs/VIS-01.md` · **Роль:** тестер (`tester-vis01`) · **Ветка/HEAD:** `autonomous-merged` / `1b4523d` ·
-**Базы:** содержимого `dace30a`, границ `cb98712` · **Дата:** 2026-12-18 · **Окружение:** Python 3.13.3, pytest 9.2.0, seaborn 0.13.2,
-matplotlib 3.10.9 (`.venv-tests`) — ничего не устанавливалось.
+**Задача:** VIS-01 (круг 2) · **Спека:** `specs/VIS-01.md` · **Роль:** тестер (`tester-vis01`) · **Ветка:** `autonomous-merged` ·
+**HEAD:** этап 1 — `1b4523d` + правки тестов; этап 2 — `3f8be76` (правки тестера и отчёт этапа 1 закоммичены форманом; рабочее дерево чистое) ·
+**Базы:** содержимого `dace30a`, границ `cb98712` · **Дата:** 2026-12-18.
+**Окружение:** этап 1 — нативный `.venv-tests` (Python 3.13.3, pytest 9.2.0, seaborn 0.13.2, matplotlib 3.10.9); этап 2 — рабочий контур
+**Docker `course-tests:latest` (Python 3.12.16, пины `tests/requirements-tests.txt`)** по указанию формана; нативный запуск на этапе 2 не
+использовался. Ничего не устанавливалось.
 
 ## Сводка
 - Инвариантов в спеке: 6 (VIS-1, VIS-2, VIS-3, VIS-22, VIS-23 с подпунктами а–д, VIS-24) — 10 проверяемых пунктов.
 - Покрыто тестами: 10 / 10 (каждый пункт — отдельный тест с ID инварианта в имени; 30 тестов в `tests/test_VIS01.py`).
-- Прошло / упало: **30 / 0** (пропусков нет — в `.venv-tests` есть seaborn, проверка `light.mplstyle` выполнена, не скипнута).
-- Вердикт тестера: **ALL_PASS**.
-- Этап: **1 из 2** (`tests/test_VIS01.py`); этап 2 — набор критерия 6 спеки и быстрый набор (добавляется после сообщения формана).
-- Что изменено тестером: только `tests/test_VIS01.py` (+3 теста, усилены 2) и этот отчёт; ничего не закоммичено.
+- Прошло / упало по инвариантам: **30 / 0** (этап 1, нативно; этап 2, Docker — те же 30 зелёные; пропусков нет — seaborn есть в обоих окружениях,
+  проверка `light.mplstyle` выполнена, не скипнута).
+- **Итоговый вердикт тестера: ALL_PASS** — все 10 пунктов инвариантов и критерий 6 спеки зелёные (142 passed, 31 skipped — все скипы
+  объяснимы контейнером: 24 × docker-id ENV-28, 7 × нет headless-браузера; 0 failed).
+- Полный быстрый набор (прогон формана, Docker, 4 контейнера, HEAD `1b4523d` + правки тестов): **9 failed / 4981 passed / 89 skipped /
+  154 deselected**; все 9 красных вне VIS-01: 8 — регрессия ENV-67 (воспроизведена на базе `cb98712` без VIS-01, 4 failed/4 passed в каждом
+  из двух прогонов; 2 из 8 перепроверены мной на HEAD — причина та же: карта Q29 для «Источников» л10), 1 — артефакт untracked-отчёта тестера
+  (зелёный после коммита: форман 115 passed/24 skipped, мой прогон — PASSED). Набор не зелёный по причинам вне задачи — ENV-68 в бэклоге.
+- Этап: **2 из 2** (выполнен: набор критерия 6 — раздел «Этап 2», полный быстрый набор — там же).
+- Что изменено тестером: этап 1 — `tests/test_VIS01.py` (+3 теста, усилены 2) и этот отчёт (закоммичены форманом в `3f8be76`); этап 2 — только
+  этот отчёт (раздел «Этап 2», «Сводка», сняты устаревшие оговорки). Тестер не коммитил ничего.
 
 **Усиления тестов, сделанные тестером (этап 1):**
 1. **VIS-1** — добавлен параметризованный детектор по каждому из шести файлов (`test_inv_1_vis1_detector_drift_in_each_file_fails_check`):
@@ -793,8 +803,11 @@ sys.exit(0 if counts == expected and len(nbs) == 24 else 1)
 - **VIS-23(д)** — проверяется наличие статус-абзаца и отсутствие запрещённых формулировок; семантика отчёта — ревьюер.
 - **Критерий 2 (seaborn)** — в этом окружении seaborn 0.13.2 есть, проверка выполнена (не skip). В отчёте кодера указан skip — это верно
   для его окружения (Python 3.13 без seaborn), в `.venv-tests` формана тест выполняется.
-- **Критерий 6 и сборка сайта (этап 2)** — по указанию формана не запускались на этапе 1 (параллельно идёт быстрый набор); будут добавлены
-  после сообщения формана.
+- **Критерий 6 и полный быстрый набор (этап 2)** — выполнены, см. раздел «Этап 2»: набор критерия 6 в Docker — 142 passed / 0 failed;
+  полный быстрый набор (прогон формана) — 9 красных, все вне VIS-01. Сборку сайта (критерий 7) тестер отдельно не запускал; её подтверждает
+  лог куска 2 (фикстура `built_site`): `python -I /work/site/build_site.py` → `returncode=0`, stdout
+  `lessons: 24 / playbook pages: 5 / bank pages: 9 / env: lessons 24, slides 510`. Оба «сборочных» красных — ENV-67: `test_env60_4` ожидает
+  строку «slides 494» (в ENV-67 слайдов стало 510), `test_B06a` падает на вложенном прогоне B01–B05 (1 failed = B05), а не на сборке.
 
 ## Замечания форману (вне границ тестера, ничего не менял)
 
@@ -803,7 +816,140 @@ sys.exit(0 if counts == expected and len(nbs) == 24 else 1)
 2. В корне репозитория во время этапа 1 появлялись и исчезали пустые каталоги `tmp????????` (untracked) — это активность **параллельного**
    быстрого набора (мои прогоны работают в `%TEMP%` и `tmp_path` pytest). На VIS-24 не влияют (untracked не входят в `git diff`), но перед
    коммитом стоит убедиться, что они не останутся в рабочем дереве.
-3. `reports/coder-VIS-01.md` изменён вне коммита (2 строки таблицы «Проверки») — VIS-23(д) и VIS-24 это допускают; путь разрешён.
+3. `reports/coder-VIS-01.md` на этапе 1 был изменён вне коммита (2 строки таблицы «Проверки») — VIS-23(д) и VIS-24 это допускали; на этапе 2
+   файл закоммичен в `3f8be76` (дополнен разделом о полном наборе; статус VIS-02b сохранён — тест VIS-23(д) зелёный в Docker).
+4. (Этап 2) Детектор `test_inv_6_vis24_detector_path_outside_list_is_violation` не содержит явного случая «`docs/PROGRESS.md` разрешён» —
+   добавление формана (`^docs/PROGRESS\.md$`) проверено мной вручную в Docker (раздел «Этап 2», п. 2): путь разрешён, похожие пути —
+   нарушение. По условиям этапа 2 тест не менялся; случай можно добавить в следующем круге.
+
+## Этап 2 (набор критерия 6 спеки, правки формана, полный быстрый набор)
+
+Условия этапа: HEAD `3f8be76` на `autonomous-merged` (правки тестера и отчёт этапа 1 закоммичены форманом; `fc8b10d` — ENV-68 в бэклоге),
+рабочее дерево чистое (`git status --short` — пусто). Рабочий контур — Docker `course-tests:latest` (Python 3.12.16), нативный запуск не
+использовался. Команда прогонов:
+
+```
+docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest python -m pytest <файлы> -q -m "not slow" -p no:cacheprovider -rfEs
+```
+
+### 2.1. Набор критерия 6 спеки — PASS
+
+Критерий 6: «Тесты VIS-1…VIS-3, VIS-22…VIS-24 зелёные; ENV-06/10/13/20/28/32/44/46/51/58 зелёные без правок (`tests/test_ENV46.py` — без
+изменений в диффе)».
+
+**«Без правок»:** `git diff --name-only cb98712 HEAD` (17 путей) не содержит ни одного из `tests/test_ENV06.py`, `test_ENV10.py`,
+`test_ENV13.py`, `test_ENV20.py`, `test_ENV28.py`, `test_ENV32.py`, `test_ENV44.py`, `test_ENV46.py`, `test_ENV51.py`, `test_ENV58.py`;
+`git diff --stat cb98712 HEAD -- tests/test_ENV46.py` → пусто (rc=0). Единственный тест в диффе вне VIS-01 — `tests/test_ENV01.py`
+(разрешён спекой; в наборе ниже — зелёный).
+
+Полный вывод прогона (`%TEMP%\vis01_tester\stage2_criterion6.log`, rc=0):
+
+```
+docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest python -m pytest tests/test_VIS01.py tests/test_ENV06.py tests/test_ENV10.py tests/test_ENV13.py tests/test_ENV20.py tests/test_ENV28.py tests/test_ENV32.py tests/test_ENV44.py tests/test_ENV46.py tests/test_ENV51.py tests/test_ENV58.py -q -m "not slow" -p no:cacheprovider -rfEs
+........................................................................ [ 41%]
+..........................................ssssssssssssssssssssssss...s.. [ 83%]
+s..........sssss.............                                            [100%]
+=========================== short test summary info ============================
+SKIPPED [24] tests/test_ENV28.py:262: build.py --verify сверяет id docker-образа
+SKIPPED [2] tests/test_ENV26.py:371: нет headless-браузера (Chrome/Edge/Chromium): ENV-104 проверен структурно
+SKIPPED [4] tests/test_ENV51.py:566: нет headless-браузера (Chrome/Edge/Chromium): ENV-104 проверен структурно
+SKIPPED [1] tests/test_ENV51.py:671: нет headless-браузера (Chrome/Edge/Chromium): ENV-104 проверен структурно
+142 passed, 31 skipped, 2 deselected in 156.20s (0:02:36)
+```
+
+Разбор: **142 passed, 0 failed** — 30 тестов VIS-01 (все 10 пунктов инвариантов, включая VIS-23(д) по дополненному отчёту кодера и VIS-22
+по ADR рев. 3) + 112 ENV-тестов; 31 skipped — все по окружению контейнера, не по VIS-01: 24 × `test_ENV28b_verify_ok_without_rerun[*]`
+(нужен docker внутри docker), 2 × `test_ENV26` + 5 × `test_ENV51` (нет headless-браузера, ENV-104 проверен структурно); 2 deselected —
+`-m "not slow"`. Против набора формана на `1b4523d`+правки (`test_VIS01 + test_ENV01 + test_ENV46 + test_ENV28 + test_B13h`: 115 passed,
+24 skipped) — расхождений нет по общим файлам; `test_VIS01.py` в Docker: 30 passed, 0 skipped.
+
+### 2.2. Правки формана в `3f8be76` (`specs/VIS-01.md`, `tests/test_VIS01.py`) — согласовано
+
+`git show 3f8be76 -- specs/VIS-01.md tests/test_VIS01.py` (часть правок — мои усиления этапа 1, они вошли как есть):
+
+| Спека §Границы | Тест `ALLOWED_RX` | Итог |
+|---|---|---|
+| «`IMPROVEMENT-BACKLOG.md`, `docs/PROGRESS.md` — только форман (учётные файлы DoD; коммит `08d3469`). Поправка круга 2 (2026-12-18): `docs/PROGRESS.md` добавлен в список — шаг 6 плана без него ломал бы VIS-24» | комментарий обновлён; добавлен `r'^docs/PROGRESS\.md$'` (19 regex) | **Согласовано**: разрешён ровно один точный путь `docs/PROGRESS.md`; «Не входит» (`FORBIDDEN_RX`) не менялся — `^docs/decisions/(?!0047-)` по-прежнему запрещает прочие ADR |
+
+Проверка детектора VIS-24 после правки (в Docker, `python -c` с загрузкой `tests/test_VIS01.py`):
+
+```
+python 3.12.16
+ALLOWED_RX содержит docs/PROGRESS.md: True | длина 19
+docs/PROGRESS.md -> []
+README.md -> ['README.md']
+docs/PROGRESS_v2.md, docs/progress.md, docs/PROGRESS.md.bak -> ['docs/PROGRESS_v2.md', 'docs/progress.md', 'docs/PROGRESS.md.bak']
+дифф cb98712..HEAD: 17 путей | вне разрешённых: [] | forbidden: []
+```
+
+17 путей диффа `cb98712..HEAD` = 16 путей этапа 1 + `reports/tester-VIS-01.md`; `IMPROVEMENT-BACKLOG.md` (поправлен `fc8b10d`/ENV-68) —
+разрешён; `docs/PROGRESS.md` пока в диффе нет (форман обновит при закрытии — путь уже разрешён). Детектор по-прежнему ловит чужой путь
+(`README.md`), а добавление формана не открывает похожие (`docs/progress.md`, `.bak`, `_v2`) и не расширяет `docs/` целиком.
+Тесты VIS-24 в наборе 2.1 — `test_inv_6_vis24_diff_within_allowed_paths`, `test_inv_6_vis24_detector_path_outside_list_is_violation` — PASSED.
+
+### 2.3. Полный быстрый набор (прогон формана, Docker, HEAD `1b4523d` + правки тестов тестера)
+
+4 контейнера кусками по файлам `tests/` (`-m "not slow"`). Числа сверены мной с логами формана
+(`%TEMP%\vis01-docker-chunk-{0,1,2,3}.log`, итоговые строки):
+
+| Кусок | failed | passed | skipped | deselected | Время |
+|---|---|---|---|---|---|
+| 0 | 1 | 777 | 8 | 18 | 3735.04s |
+| 1 | 2 | 1118 | 50 | 52 | 4557.13s |
+| 2 | 4 | 1772 | 22 | 41 | 6415.59s |
+| 3 | 2 | 1314 | 9 | 43 | 3982.78s |
+| **Итого** | **9** | **4981** | **89** | **154** | |
+
+Все 9 красных и их классификация (по логам кусков + репро формана на базе `cb98712` без VIS-01: `%TEMP%\vis01-base-repro.log` —
+`4 failed, 4 passed in 108.11s`, `%TEMP%\vis01-base-repro2.log` — `4 failed, 4 passed in 393.81s`):
+
+**A. 8 — регрессия ENV-67 (вне VIS-01; воспроизведена на `cb98712` теми же тестами):**
+
+| # | Тест | Кусок | Причина (из лога) |
+|---|---|---|---|
+| 1 | `tests/test_B05.py::test_inv_1_markdown_numbers_found_in_outputs_on_head` | 1 | карта Q29 неполна: нет ключей `('l10-sources','10.1201')`, `('l10-sources','0543.62059')`, `('l10-sources','10.1007')` |
+| 2 | `tests/test_Q29.py::test_inv_1_q29_keys_complete_precise_and_unconfirmed_match[B05]` | 1 | то же: `B05: нет ключей [('l10-sources','0543.62059'), ('l10-sources','10.1007'), ('l10-sources','10.1201')]` |
+| 3 | `tests/test_Q32.py::test_inv_2_unconfirmed_removed_and_registry_complete[B05]` | 2 | `B05: нет источника и нет записи в Q29_PARAMS: [('l10-sources','0543.62059'), ('l10-sources','10.1007'), ('l10-sources','10.1201')]` |
+| 4 | `tests/test_Q32.py::test_inv_4_q29_fast_suite_green` | 2 | вложенный прогон `tests/test_Q29.py`: `1 failed, 30 passed` (тест 2) |
+| 5 | `tests/test_B14b.py::test_inv_6_test_b05_numbers_green_without_new_allowed` | 3 | вложенный прогон B05: `1 failed` (тест 1) |
+| 6 | `tests/test_B06a.py::test_inv_6_site_builds_and_b01_b05_suites_green` | 2 | сборка rc=0; вложенный прогон B01–B05: `1 failed, 655 passed` (тест 1) |
+| 7 | `tests/test_ENV55.py::test_env168_source_practice_figures_intact` | 3 | сборка rc=0, но `assert "env: lessons 24, slides 494" in stdout` — фактически «slides 510» (тот же ENV-67, что и #8) |
+| 8 | `tests/test_ENV60.py::test_env60_4_site_build_ok_and_header_without_readme_passport` | 2 | сборка rc=0, но ожидается «env: lessons 24, slides 494», фактически «slides 510» |
+
+Общее у всех восьми: они читают markdown/слайды лекций, изменённые ENV-67 («Источники» → слайдов 494→510, в markdown л10 —
+идентификаторы DOI/arXiv `10.1201`, `0543.62059`, `10.1007`), а не файлы VIS-01 (`tokens.json`, `build_tokens.py`, `app.css`,
+`plotly-theme.js`, `extra.css`, `*.mplstyle`, `palette.py`, `fix_dark_svg.py`). На базе `cb98712` (без VIS-01) красные те же 8 → причиной
+является ENV-67, а не VIS-01; учтены в бэклоге как ENV-68 (`fc8b10d`).
+
+Моя выборочная перепроверка на HEAD `3f8be76` в Docker (`%TEMP%\vis01_tester\stage2_env68_check.log`) — тесты 1, 2 и B13h:
+
+```
+.FF                                                                      [100%]
+FAILED tests/test_B05.py::test_inv_1_markdown_numbers_found_in_outputs_on_head
+  AssertionError: карта Q29_SOURCES ∪ Q29_PARAMS неполна: нет ключей [('l10-sources', '10.1201'), ('l10-sources', '0543.62059'), ('l10-sources', '10.1007')]; лишние []
+FAILED tests/test_Q29.py::test_inv_1_q29_keys_complete_precise_and_unconfirmed_match[B05]
+  AssertionError: B05: нет ключей [('l10-sources', '0543.62059'), ('l10-sources', '10.1007'), ('l10-sources', '10.1201')]; лишние []
+2 failed, 1 passed in 21.30s
+```
+
+(1 passed — `tests/test_B13h.py::test_inv_6_changed_paths_within_allowed_set`.)
+
+**B. 1 — артефакт рабочего дерева (снят коммитом):** `tests/test_B13h.py::test_inv_6_changed_paths_within_allowed_set` (кусок 0) брал в
+«изменённые пути» untracked `reports/tester-VIS-01.md` рабочего дерева. После коммита `3f8be76`: форман — 115 passed / 24 skipped на
+`test_B13h + test_VIS01 + test_ENV01 + test_ENV46 + test_ENV28`; мой прогон (выше) — **PASSED**. Относится к свойству теста B13h (читает
+`git status`, а не дифф) — на усмотрение формана, вне VIS-01.
+
+**Вывод по полному набору:** набор не зелёный (9 failed), но ни один красный не связан с VIS-01; после снятия артефакта — 8 красных ENV-67,
+зарегистрированных как ENV-68. Для VIS-01 быстрый набор считаю чистым: тестов VIS-01 среди красных нет, тестов с фикстурой `built_site`
+среди красных по причине VIS-01 нет (два «сборочных» красных — ENV-67, сборка rc=0).
+
+### 2.4. Итог этапа 2
+
+- Набор критерия 6 спеки: **PASS** (142 passed, 0 failed, 31 skipped по окружению, 2 deselected; `test_ENV46.py` без изменений в диффе).
+- Правки формана `3f8be76` (спека ↔ `ALLOWED_RX`): **согласовано**, детектор VIS-24 ловит чужой путь.
+- Полный быстрый набор: 9 failed / 4981 passed / 89 skipped / 154 deselected — **все красные вне VIS-01** (8 — ENV-67/ENV-68, репро на
+  `cb98712`; 1 — артефакт untracked, зелёный после коммита).
+- **Итоговый вердикт тестера по VIS-01: ALL_PASS.**
 
 ## Полный лог прогона (этап 1)
 
