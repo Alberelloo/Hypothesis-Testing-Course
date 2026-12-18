@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "after": "VIS-02b",
+  "violations": {
+    "kegel": {
+      "static": 0,
+      "interact": 0
+    },
+    "foreign_color": {
+      "static": 76,
+      "interact": 126
+    },
+    "aspect_non_d3": {
+      "static": 151,
+      "interact": 339
+    },
+    "duplicate_static_interact": 13,
+    "missing_paragraph": 0
+  }
+}
