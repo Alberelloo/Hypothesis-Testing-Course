@@ -45,7 +45,8 @@ Python-потребитель вне хеша инструмента); (6) `test
 `env/js/plotly-theme.js`, `site/extra.css`, `figures/style/dark.mplstyle`, `figures/style/light.mplstyle`,
 `figures/palette.py`, `figures/fix_dark_svg.py`, `docs/decisions/0047-*.md`, `specs/VIS-01.md`, `tests/test_VIS01.py`,
 `tests/fixtures/vis-01-*.json`, `tests/test_ENV01.py`, `tests/README.md`, `reports/{coder,tester,reviewer}-VIS-01.md`,
-`reports/cycles/VIS-01-*.json`; `IMPROVEMENT-BACKLOG.md` — только форман (коммит `08d3469` — учётный файл DoD).
+`reports/cycles/VIS-01-*.json`; `IMPROVEMENT-BACKLOG.md`, `docs/PROGRESS.md` — только форман (учётные файлы DoD; коммит `08d3469`).
+  Поправка круга 2 (2026-12-18): `docs/PROGRESS.md` добавлен в список — шаг 6 плана («Форман: `docs/PROGRESS.md`») без него ломал бы VIS-24.
 ## Требуемый результат
 ### Т.1. `design/tokens.json` — схема (обязательные ключи, порядок ключей = порядок вывода)
 ```json

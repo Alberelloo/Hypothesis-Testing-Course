@@ -12,20 +12,23 @@ design/build_tokens.py; вид «Лектория», сайта и фигур н
   VIS-1   исполняемость+структурный  сгенерированные части файлов байт-равны выводу генератора из tokens.json;
                                         `--check` через subprocess → rc=0; повторная запись в копии не меняет ни байта;
                                         детектор: `--bg` светлой темы в копии репозитория → rc=1, вывод называет
-                                        `env/css/app.css` и `bg`.
+                                        `env/css/app.css` и `bg`; мутант значения в каждом из шести файлов → rc=1,
+                                        вывод называет файл и строку.
   VIS-2   структурный                вне токенов нет литералов палитры в env/js/*.js, figures/*.py, figures/style/*,
                                         site/extra.css (литерал: #rgb/#rrggbb/#rrggbbaa, rgb(/rgba(, white|black);
                                         не считаются генерируемые файлы/регионы VIS-1 и детекторы ахроматики данных);
                                         закрытый список исключений-файлов — ровно два (restyle.py, restyle_gif.py до
                                         VIS-02b): множество файлов с литералами равно ровно ему. Детекторы: '#e8eaed'
-                                        вне исключений → файл, строка, литерал; третий файл-исключение → нарушение.
+                                        вне исключений (синтетика и копия всего корпуса) → файл, строка, литерал;
+                                        третий файл-исключение (с литералами или без) → нарушение.
   VIS-3   контентный                 палитра app.css (светлая, тёмная, дубль «как в системе») = фикстуре — разбору
                                         `git show dace30a:env/css/app.css`: 30/30/30 пар, 0 расхождений;
                                         themes.light/dark = фикстуре, themes.dark = дублю; palette.data — 4 цвета
                                         в коде ноутбуков (18/18/17/16 из 24).
   VIS-22  структурный+контентный     ADR 0047 — черновик: статус в первых 5 строках, заголовки D1–D7, оговорённые
-                                        термины; числа с единицами (px, МБ, ч, %) — в абзаце со ссылкой-источником
-                                        (reviews/, ADR, ENV-, VIS-) или словом «оценка».
+                                        термины, альтернативы A/B с рекомендацией в D2; числа с единицами (px, МБ,
+                                        ч, %) — в абзаце со ссылкой-источником (reviews/, ADR №, ENV-№, VIS-№) или
+                                        словом «оценка».
   VIS-23  структурный+контентный     пайплайн фигур не затронут (без docker): (а) 24 манифеста байт-равны cb98712,
                                         tool_sha256 = _env_hashes(занятие)[2]; (б) build.py байт-равен cb98712,
                                         palette.py не в TOOL_FILES; (в) константы fix_dark_svg = токенам; (г) в диффе
@@ -70,15 +73,15 @@ PALETTE_DATA_COUNTS = {'h0': 18, 'h1': 18, 'target': 17, 'neutral': 16}      # �
 # VIS-2: закрытый список исключений-файлов — ровно два (литералы палитры до VIS-02b, specs/VIS-01.md §Границы).
 VIS2_FILE_EXCEPTIONS = frozenset({'figures/restyle.py', 'figures/restyle_gif.py'})
 
-# «Разрешённые пути изменений» specs/VIS-01.md (§Границы) — тело VIS-24. IMPROVEMENT-BACKLOG.md — только форман
-# (коммит 08d3469, учётный файл DoD).
+# «Разрешённые пути изменений» specs/VIS-01.md (§Границы) — тело VIS-24. IMPROVEMENT-BACKLOG.md и docs/PROGRESS.md —
+# только форман (учётные файлы DoD; коммит 08d3469; поправка круга 2 — 2026-12-18).
 ALLOWED_RX = [
     r'^design/tokens\.json$', r'^design/build_tokens\.py$', r'^env/css/app\.css$', r'^env/js/plotly-theme\.js$',
     r'^site/extra\.css$', r'^figures/style/dark\.mplstyle$', r'^figures/style/light\.mplstyle$',
     r'^figures/palette\.py$', r'^figures/fix_dark_svg\.py$', r'^docs/decisions/0047-.*\.md$',
     r'^specs/VIS-01\.md$', r'^tests/test_VIS01\.py$', r'^tests/fixtures/vis-01-.*\.json$',
     r'^tests/test_ENV01\.py$', r'^tests/README\.md$', r'^reports/(coder|tester|reviewer)-VIS-01\.md$',
-    r'^reports/cycles/VIS-01-.*\.json$', r'^IMPROVEMENT-BACKLOG\.md$',
+    r'^reports/cycles/VIS-01-.*\.json$', r'^IMPROVEMENT-BACKLOG\.md$', r'^docs/PROGRESS\.md$',
 ]
 # «Не входит» specs/VIS-01.md (§Границы): любой путь из диффа здесь — нарушение VIS-24.
 FORBIDDEN_RX = [
@@ -204,6 +207,70 @@ def test_inv_1_vis1_detector_changed_light_bg_fails_check(tmp_path):
     assert 'fffffe' in r.stdout and 'ffffff' in r.stdout, r.stdout
 
 
+HEX6 = re.compile(r'#[0-9a-fA-F]{6}\b')
+CSS_DECL = re.compile(r'^[ \t]*--[A-Za-z0-9-]+\s*:')
+
+
+def _controlled_hex(rel, text, gen):
+    """(номер строки, hex-литерал) — первое значение-цвет, контролируемое генератором в файле rel: app.css —
+    объявление `--имя: …;` внутри трёх блоков палитры (остальное — VIS-3); plotly-theme.js — регион @tokens;
+    extra.css — строка @token; dark/light.mplstyle и palette.py — целиком (строка без комментария `#`)."""
+    lines = text.splitlines()
+    selectors = {s for s, _ in gen.PALETTE_SELECTORS}
+    begin = end = None
+    if rel == PLOTLY_JS:
+        begin, end = lines.index(REGION_BEGIN), lines.index(REGION_END)
+    active = False
+    for n, line in enumerate(lines, 1):
+        s = line.strip()
+        if rel == APP_CSS:
+            if s in selectors:
+                active = True
+                continue
+            if active and s == '}':
+                active = False
+            if not (active and CSS_DECL.match(line)):
+                continue
+        elif rel == PLOTLY_JS and not begin < n - 1 < end:
+            continue
+        elif rel == EXTRA_CSS and '@token' not in line:
+            continue
+        elif rel in GENERIC and s.startswith('#'):
+            continue
+        m = HEX6.search(line)
+        if m:
+            return n, m.group(0)
+    pytest.fail(f'{rel}: в выводе генератора нет значения-цвета, которое можно мутировать')
+
+
+def _mutate_hex(lit):
+    """Мутант литерала: последняя hex-цифра заменяется (f → 0, иначе → f) — значение отличается от токена."""
+    return lit[:-1] + ('0' if lit[-1].lower() != '0' else 'f')
+
+
+@pytest.mark.parametrize('rel', GENERATED)
+def test_inv_1_vis1_detector_drift_in_each_file_fails_check(tmp_path, rel):
+    """VIS-1, детектор по каждому из шести файлов: в копии репозитория одно значение-цвет, контролируемое
+    генератором, заменено мутантом → `--check` rc=1, вывод называет файл, строку, значение в файле и по токенам."""
+    repo = _copy_repo(tmp_path)
+    gen = _generator()
+    tokens = json.loads((repo / 'design' / 'tokens.json').read_text(encoding='utf-8'))
+    want = gen.render_all(tokens, repo)[rel]
+    path = repo / rel
+    raw = path.read_bytes().decode('utf-8')
+    assert raw == want, rel
+    n, lit = _controlled_hex(rel, want, gen)
+    mutant = _mutate_hex(lit)
+    lines = raw.splitlines(keepends=True)
+    assert lit in lines[n - 1], (rel, n, lines[n - 1])
+    lines[n - 1] = lines[n - 1].replace(lit, mutant, 1)
+    path.write_bytes(''.join(lines).encode('utf-8'))
+    r = _run_check(repo)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert f'{rel}: строка {n}:' in r.stdout, r.stdout
+    assert mutant in r.stdout and lit in r.stdout, r.stdout
+
+
 # ---------------------------------------------------------------- VIS-2: литералы вне токенов
 
 COLOR_RX = re.compile(r'#[0-9a-fA-F]{3,8}\b|rgba?\(|\b(?:white|black)\b')
@@ -285,10 +352,13 @@ def scan_color_literals(files):
 
 def vis2_problems(found, exceptions):
     """Нарушения VIS-2: found — множество файлов с литералами вне генерируемых регионов, exceptions — закрытый
-    список исключений-файлов (ровно два). Множества обязаны совпасть: файл с литералом вне списка — нарушение,
-    даже если его добавить в исключения (тогда список не равен ровно двум файлам с литералами); исключение без
-    литералов — список устарел (VIS-02b перевёл файл на токены)."""
+    список исключений-файлов. Инвариант: found равно ровно константе VIS2_FILE_EXCEPTIONS (два файла), поэтому
+    (1) список исключений, отличный от константы, — нарушение сам по себе (третий файл-исключение падает, даже если
+    у него есть литералы); (2) файл с литералом вне списка — нарушение; (3) исключение без литералов — список
+    устарел (VIS-02b перевёл файл на токены, константу надо снять)."""
     problems = []
+    if exceptions != VIS2_FILE_EXCEPTIONS or len(exceptions) != 2:
+        problems.append(f'список исключений-файлов — ровно два {sorted(VIS2_FILE_EXCEPTIONS)}, получено {sorted(exceptions)}')
     if found - exceptions:
         problems.append(f'литералы палитры вне токенов и исключений: {sorted(found - exceptions)}')
     if exceptions - found:
@@ -296,11 +366,12 @@ def vis2_problems(found, exceptions):
     return problems
 
 
-def _scope():
+def _scope(root=ROOT):
+    """[(относительный путь, текст)] — корпус VIS-2; root — копия репозитория (детектор на корпусе)."""
     files = []
     for pattern in ('env/js/*.js', 'figures/*.py', 'figures/style/*'):
-        files += [(p.relative_to(ROOT).as_posix(), p.read_text(encoding='utf-8')) for p in sorted(ROOT.glob(pattern))]
-    files.append((EXTRA_CSS, (ROOT / EXTRA_CSS).read_text(encoding='utf-8')))
+        files += [(p.relative_to(root).as_posix(), p.read_text(encoding='utf-8')) for p in sorted(root.glob(pattern))]
+    files.append((EXTRA_CSS, (root / EXTRA_CSS).read_text(encoding='utf-8')))
     return files
 
 
@@ -331,7 +402,12 @@ def test_inv_2_vis2_detector_reports_file_line_literal():
     # файл с литералом, добавленный в исключения, — всё равно нарушение: список исключений ровно два файла
     three = VIS2_FILE_EXCEPTIONS | {'figures/runner.py'}
     problems = vis2_problems(VIS2_FILE_EXCEPTIONS, three)
-    assert len(problems) == 1 and 'figures/runner.py' in problems[0], problems
+    assert len(problems) == 2, problems
+    assert any('figures/runner.py' in p for p in problems), problems
+    # третий файл-исключение, у которого литералы реально есть (found == exceptions == три файла), — тоже нарушение:
+    # инвариант — равенство ровно константе, а не «found == exceptions»
+    problems = vis2_problems(three, three)
+    assert len(problems) == 1 and 'figures/runner.py' in problems[0] and 'ровно два' in problems[0], problems
     # docstring и разрешённые детекторы ахроматики (_NAMED, #000000 в is_role_dark) — не литералы
     ok = scan_color_literals([
         ('figures/synthetic.py', '"""#e8eaed"""\nX = 1\n'),
@@ -342,6 +418,36 @@ def test_inv_2_vis2_detector_reports_file_line_literal():
     # тот же #000000 в другой функции fix_dark_svg.py — литерал
     bad = scan_color_literals([('figures/fix_dark_svg.py', 'def paint(c):\n    return _near(c, "#000000")\n')])
     assert bad == [('figures/fix_dark_svg.py', 2, '#000000')], bad
+
+
+def test_inv_2_vis2_detector_new_file_in_corpus_copy_is_caught(tmp_path):
+    """VIS-2, детектор 1 на корпусе: в копии всего скоупа (env/js/*.js, figures/*.py, figures/style/*,
+    site/extra.css) новый файл figures/synthetic.py с '#e8eaed' подхватывается _scope и нарушение называет файл,
+    строку и литерал; добавление этого файла в исключения — всё равно нарушение; литерал, дописанный в копию
+    figures/fix_dark_svg.py, ловится с номером строки (реальный файл корпуса, не синтетика)."""
+    repo = tmp_path / 'repo'
+    corpus = _scope()
+    for rel, _ in corpus:
+        dst = repo / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / rel, dst)
+    assert _scope(repo) == corpus, 'копия корпуса ≠ корпусу'
+    (repo / 'figures' / 'synthetic.py').write_text('X = 1\nY = "#e8eaed"\n', encoding='utf-8')
+    hits = scan_color_literals(_scope(repo))
+    assert ('figures/synthetic.py', 2, '#e8eaed') in hits, hits
+    found = {h[0] for h in hits}
+    problems = vis2_problems(found, VIS2_FILE_EXCEPTIONS)
+    assert len(problems) == 1 and 'figures/synthetic.py' in problems[0], problems
+    problems = vis2_problems(found, VIS2_FILE_EXCEPTIONS | {'figures/synthetic.py'})
+    assert problems and any('figures/synthetic.py' in p for p in problems), problems      # даже в исключениях
+    fix = repo / 'figures' / 'fix_dark_svg.py'
+    text = fix.read_text(encoding='utf-8')
+    fix.write_text(text + '\nPAINT = "#e8eaed"\n', encoding='utf-8')
+    n = len(text.splitlines()) + 2
+    hits = scan_color_literals(_scope(repo))
+    assert ('figures/fix_dark_svg.py', n, '#e8eaed') in hits, [h for h in hits if h[0] == 'figures/fix_dark_svg.py']
+    problems = vis2_problems({h[0] for h in hits}, VIS2_FILE_EXCEPTIONS)
+    assert any('figures/fix_dark_svg.py' in p for p in problems), problems
 
 
 # ---------------------------------------------------------------- VIS-3: палитра сохранена
@@ -446,21 +552,24 @@ def test_inv_4_vis22_adr_is_draft_with_decisions():
     assert 'черновик' in head.lower() and re.search(r'утвержд', head.lower()), head
     for n in range(1, 8):
         assert re.search(rf'^#{{1,6}} .*D{n}\b', text, re.M), f'нет заголовка D{n}'
-    for term in ('tokens.json', 'Inter', 'JetBrains Mono', 'OFL', 'системн', '1×3', '1×2', 'квадрат', 'H0', 'H1',
-                 'порог', 'цель', 'плохо', 'SVG', 'кадры', 'plotly', 'iframe', 'ENV-58', 'ENV-20', '2026-12-17',
-                 'VIS-02b', 'VIS-06', 'VIS-08', 'Открытые вопросы'):
+    for term in ('tokens.json', 'Inter', 'JetBrains Mono', 'OFL', 'системн', 'рекомендац', '1×3', '1×2', 'квадрат',
+                 'H0', 'H1', 'порог', 'цель', 'плохо', 'SVG', 'кадры', 'plotly', 'iframe', 'ENV-58', 'ENV-20',
+                 '2026-12-17', 'VIS-02b', 'VIS-06', 'VIS-08', 'Открытые вопросы'):
         assert term in text, f'в ADR 0047 нет «{term}»'
     for section in ('Контекст', 'Решение', 'Альтернативы', 'Последствия', 'Инварианты', 'Риски',
                     'Что НЕ решается', 'История ревизий'):
         assert re.search(rf'^#{{1,6}} .*{re.escape(section)}', text, re.M), section
+    # D2 — две альтернативы с рекомендацией (критерий 5): вариант A и вариант B названы в разделе D2
+    d2 = text.split('### D2', 1)[1].split('\n### D3', 1)[0]
+    assert re.search(r'\*\*A \(рекомендац', d2) and re.search(r'\*\*B:\*\*', d2), d2[:400]
 
 
 def test_inv_4_vis22_numbers_with_units_have_source():
-    """VIS-22: абзац ADR с числом в единицах (px, МБ, ч, %) содержит ссылку-источник (reviews/, ADR, ENV-, VIS-)
-    или слово «оценка»."""
+    """VIS-22: абзац ADR с числом в единицах (px, МБ, ч, %) содержит ссылку-источник — reviews/, ADR с номером,
+    ENV-<n>, VIS-<n> — или слово «оценка»; голое «ADR»/«ENV-» без номера источником не считается."""
     text = ADR.read_text(encoding='utf-8')
     number = re.compile(r'\d\s*(?:px|МБ|ч\b|%)')
-    source = re.compile(r'reviews/|ADR|ENV-|VIS-|оценка', re.I)
+    source = re.compile(r'reviews/|ADR\s*\d{4}|ENV-\d+|VIS-\d+|оценка', re.I)
     bad = [p.strip()[:120] for p in re.split(r'\n\s*\n', text) if number.search(p) and not source.search(p)]
     assert bad == [], bad
 
