@@ -39,8 +39,29 @@ MPLSTYLE = {"dark": "figures/style/dark.mplstyle", "light": "figures/style/light
 PALETTE_PY = "figures/palette.py"
 EXTRA_CSS = "site/extra.css"
 
-SCHEMA_KEYS = ("version", "themes", "color-scheme", "system", "figure", "palette", "roles")
+SCHEMA_KEYS = ("version", "themes", "color-scheme", "system", "figure", "palette", "roles", "slide")
 RESERVED = ("none", "transparent")
+
+# VIS-09b: токены слайда (slide.* в tokens.json) → CSS-переменные --slide-* отдельным блоком app.css ДО
+# `:root,` (байт-равенство app.css от `:root,` и далее — VIS-3). Блок темо-независим: значений цветов в нём нет,
+# он вне трёх блоков палитры (ENV-35/38). Единицы: px холста — у размеров и кеглей, числа — у лимитов/порогов.
+SLIDE_BEGIN = "/* @tokens:slide:begin */\n"
+SLIDE_END = "/* @tokens:slide:end */\n"
+SLIDE_VARS = (
+    (("canvas", "w"), "canvas-w", "px"),
+    (("canvas", "h"), "canvas-h", "px"),
+    (("canvas", "pad"), "canvas-pad", "px"),
+    (("canvas", "min_width"), "canvas-min-width", "px"),
+    (("font", "title"), "font-title", "px"),
+    (("font", "lead"), "font-lead", "px"),
+    (("font", "body"), "font-body", "px"),
+    (("font", "caption"), "font-caption", "px"),
+    (("font", "min"), "font-min", "px"),
+    (("hero", "max_text_chars"), "hero-max-text-chars", ""),
+    (("hero", "min_aspect"), "hero-min-aspect", ""),
+    (("layout", "columns_max"), "layout-columns-max", ""),
+    (("layout", "measure_chars"), "layout-measure-chars", ""),
+)
 
 # Объявление палитры: `--имя: значение;` + остаток строки (комментарий ENV-32/44/66 остаётся на месте).
 _DECL = re.compile(r"^(?P<indent>[ \t]*)--(?P<name>[A-Za-z0-9-]+):[ \t]*(?P<value>.*?);(?P<rest>.*)$")
@@ -119,8 +140,38 @@ def parse_palette_blocks(text):
     return out
 
 
+def _slide_value(slide, path):
+    """Значение slide.<путь> из tokens.json (число; bool и нечисловые значения — ошибка схемы)."""
+    node = slide
+    for part in path:
+        if not isinstance(node, dict) or part not in node:
+            raise TokenError(f"{TOKENS}: нет токена slide.{'.'.join(path)}")
+        node = node[part]
+    if isinstance(node, bool) or not isinstance(node, (int, float)):
+        raise TokenError(f"{TOKENS}: slide.{'.'.join(path)} = {node!r}, ожидается число")
+    return node
+
+
+def render_slide_region(tokens):
+    """Регион `--slide-*` app.css (маркеры @tokens:slide) по tokens.json — темо-независимый `:root {}` без цветов."""
+    slide = tokens.get("slide")
+    if not isinstance(slide, dict):
+        raise TokenError(f"{TOKENS}: нет секции slide")
+    out = [SLIDE_BEGIN,
+           "/* VIS-09b: токены слайда (slide.* в design/tokens.json). Блок генерируется design/build_tokens.py;\n"
+           "   темо-независим — значений цветов нет, вне трёх блоков палитры (ENV-35/38). */\n",
+           ":root {\n"]
+    for path, name, unit in SLIDE_VARS:
+        value = _slide_value(slide, path)
+        out.append(f"  --slide-{name}: {value}{unit};\n")
+    out += ["}\n", SLIDE_END]
+    return "".join(out)
+
+
 def render_app_css(tokens, text):
-    """app.css с значениями трёх блоков палитры из tokens.json; прочие строки — байт-в-байт."""
+    """app.css с значениями трёх блоков палитры из tokens.json; прочие строки — байт-в-байт.
+    Блок `--slide-*` (VIS-09b) стоит до `:root,`: регион между маркерами заменяется, без маркеров — вставляется
+    перед первой строкой `:root,`."""
     out, active = [], None
     for line in text.splitlines(keepends=True):
         body = line.rstrip("\r\n")
@@ -145,7 +196,15 @@ def render_app_css(tokens, text):
                 raise TokenError(f"{APP_CSS}: в блоке {active} переменная --{m['name']} есть, токена нет") from None
             body = f"{m['indent']}--{m['name']}: {value};{m['rest']}"
         out.append(body + ending)
-    return "".join(out)
+    css = "".join(out)
+    region = render_slide_region(tokens)
+    begin, end = css.find(SLIDE_BEGIN), css.find(SLIDE_END)
+    if begin != -1 and end != -1 and end > begin:
+        return css[:begin] + region + css[end + len(SLIDE_END):]
+    pos = css.find(":root,")
+    if pos == -1:
+        raise TokenError(f"{APP_CSS}: нет строки ':root,' — куда вставить блок --slide-*")
+    return css[:pos] + region + "\n" + css[pos:]
 
 
 # ---------------------------------------------------------------- plotly-theme.js

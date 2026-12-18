@@ -12,6 +12,7 @@
 `build_bundle(modules, out)`. Ошибки модели — `BuildError` (называют ячейку).
 """
 import ast
+import base64
 import hashlib
 import importlib.util
 import json
@@ -497,15 +498,243 @@ def split_slides(nb):
     return {'split': mode, 'slides': slides}
 
 
-def build_lesson_data(nb, lesson, practice_info=None):
+# --- VIS-09b: колода презентации «Слайды» (deck) ---
+
+# Мимы фигурных выводов (Т.4): картинка PNG/SVG или plotly. Ячейка с записью в фигурном манифесте (figures или
+# interact) — тоже фигурная; это решает `_cell_is_figure` по переданным словарям сборки.
+DECK_FIGURE_MIMES = ('image/png', 'image/svg', 'image/svg+xml', 'application/vnd.plotly.v1+json')
+DECK_LAYOUTS = ('title', 'hero', 'columns', 'text')
+
+# Лимиты раскладки из design/tokens.json (slide.hero.*, slide.layout.*). В режиме repo (ENV-34e-b) копия стенда
+# собирается без design/, поэтому значения по умолчанию совпадают с tokens.json; при наличии токенов читаются они.
+SLIDE_LIMIT_DEFAULTS = {'hero_max_text_chars': 280, 'hero_min_aspect': 1.2, 'columns_max': 2, 'measure_chars': 70}
+
+_MD_IMAGE = re.compile(r'!\[[^\]]*\]\([^)]*\)')
+_MD_HTML_IMAGE = re.compile(r'<img\b[^>]*>', re.I)
+_MD_DATA_URI = re.compile(r'data:image/[^;\s]+;base64,[A-Za-z0-9+/=]+')
+_MD_MATH_BLOCK = re.compile(r'\$\$.*?\$\$', re.S)
+_MD_MATH_INLINE = re.compile(r'\$[^$\n]+\$')
+_MD_MARKUP = re.compile(r'[#*_`|]')
+
+
+def _slide_limits():
+    """Лимиты раскладки слайда: slide.* из design/tokens.json, иначе те же значения (repo-режим без design/)."""
+    path = Path(__file__).resolve().parent.parent / 'design' / 'tokens.json'
+    try:
+        slide = json.loads(path.read_text(encoding='utf-8')).get('slide') or {}
+    except (OSError, ValueError):
+        slide = {}
+
+    def num(node, *keys):
+        cur = node
+        for key in keys:
+            if not isinstance(cur, dict) or key not in cur:
+                return None
+            cur = cur[key]
+        return float(cur) if isinstance(cur, (int, float)) and not isinstance(cur, bool) else None
+
+    limits = {}
+    sources = (('hero_max_text_chars', ('hero', 'max_text_chars')),
+               ('hero_min_aspect', ('hero', 'min_aspect')),
+               ('columns_max', ('layout', 'columns_max')),
+               ('measure_chars', ('layout', 'measure_chars')))
+    for name, keys in sources:
+        value = num(slide, *keys)
+        limits[name] = value if value is not None else SLIDE_LIMIT_DEFAULTS[name]
+    return limits
+
+
+def _text_chars(source):
+    """VIS-09b Т.4: видимая длина markdown-ячейки (приближение, не точный замер): source минус разметка
+    (`#`, `*`, `_`, `` ` ``, `|` таблиц), минус блоки формул `$$…$$`/`$…$`, минус вставки картинок/base64;
+    пробелы схлопываются до одного. Детерминированно, тестируется без браузера."""
+    text = source or ''
+    text = _MD_IMAGE.sub(' ', text)
+    text = _MD_HTML_IMAGE.sub(' ', text)
+    text = _MD_DATA_URI.sub(' ', text)
+    text = _MD_MATH_BLOCK.sub(' ', text)
+    text = _MD_MATH_INLINE.sub(' ', text)
+    text = _MD_MARKUP.sub('', text)
+    return len(re.sub(r'\s+', ' ', text).strip())
+
+
+def _cell_is_figure(cell, figures, interact):
+    """Фигурная ячейка (Т.4): outputs содержат image/png, image/svg, plotly или запись в фигурном манифесте
+    занятия (figures — cell id → фигуры, interact — cell id → кадры interact)."""
+    cid = cell.get('id')
+    if cid and ((figures and cid in figures) or (interact and cid in interact)):
+        return True
+    for out in cell.get('outputs') or []:
+        if not isinstance(out, dict) or out.get('output_type') not in ('execute_result', 'display_data'):
+            continue
+        data = out.get('data') or {}
+        if any(mime in data for mime in DECK_FIGURE_MIMES):
+            return True
+    return False
+
+
+def _png_aspect(b64):
+    """Пропорция PNG из base64-вывода ячейки (без фигурного манифеста); None — не PNG."""
+    if not isinstance(b64, str):
+        return None
+    head = b64[:256]
+    try:
+        raw = base64.b64decode(head + '=' * ((4 - len(head) % 4) % 4))
+    except (ValueError, TypeError):
+        return None
+    if raw[:8] != b'\x89PNG\r\n\x1a\n' or raw[12:16] != b'IHDR' or len(raw) < 24:
+        return None
+    w, h = struct.unpack('>II', raw[16:24])
+    return w / h if w and h else None
+
+
+def _output_aspect(cell):
+    """Пропорция первой фигуры из outputs ячейки: PNG (IHDR), SVG (width/height или viewBox), plotly
+    (layout.width/layout.height, если оба заданы); иначе None."""
+    for out in cell.get('outputs') or []:
+        if not isinstance(out, dict) or out.get('output_type') not in ('execute_result', 'display_data'):
+            continue
+        data = out.get('data') or {}
+        if 'image/png' in data:
+            aspect = _png_aspect(data['image/png'])
+            if aspect:
+                return aspect
+        for mime in ('image/svg', 'image/svg+xml'):
+            if mime in data:
+                svg = data[mime]
+                if isinstance(svg, (list, tuple)):
+                    svg = ''.join(str(x) for x in svg)
+                if isinstance(svg, str):
+                    size = _svg_size(svg)
+                    if size:
+                        return size[0] / size[1]
+        if 'application/vnd.plotly.v1+json' in data:
+            spec = data['application/vnd.plotly.v1+json']
+            if isinstance(spec, str):
+                try:
+                    spec = json.loads(spec)
+                except ValueError:
+                    spec = None
+            layout = (spec or {}).get('layout') or {}
+            w, h = layout.get('width'), layout.get('height')
+            if isinstance(w, (int, float)) and isinstance(h, (int, float)) and w > 0 and h > 0:
+                return float(w) / float(h)
+    return None
+
+
+def _cell_figure_aspect(cell, figures, interact):
+    """Пропорция фигуры ячейки: запись фигурного манифеста (figures, затем кадры interact), иначе outputs."""
+    cid = cell.get('id')
+    entry = (figures or {}).get(cid)
+    if entry:
+        items = entry if isinstance(entry, list) else [entry]
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            aspect = item.get('aspect')
+            if isinstance(aspect, (int, float)) and not isinstance(aspect, bool) and aspect > 0:
+                return float(aspect)
+    for item in (interact or {}).get(cid) or []:
+        for frame in item.get('frames') or []:
+            aspects = frame.get('aspect')
+            for aspect in (aspects if isinstance(aspects, list) else [aspects]):
+                if isinstance(aspect, (int, float)) and not isinstance(aspect, bool) and aspect > 0:
+                    return float(aspect)
+    return _output_aspect(cell)
+
+
+def _deck_layout(by_i, cells, fig_idx, md_idx, text_chars, limits, figures, interact):
+    """Раскладка слайда колоды по правилам Т.4 (детерминированно, на сборке); возвращает (layout, ошибка|None)."""
+    if not fig_idx and len(md_idx) == 1 and _is_atx(by_i[md_idx[0]].get('source') or ''):
+        return 'title', None
+    if len(fig_idx) == 1:
+        aspect = _cell_figure_aspect(by_i[fig_idx[0]], figures, interact)
+        if (text_chars <= limits['hero_max_text_chars'] and aspect is not None
+                and aspect > limits['hero_min_aspect']):
+            return 'hero', None
+    if len(fig_idx) >= 2:
+        return 'columns', ('columns_max' if len(fig_idx) > limits['columns_max'] else None)
+    return 'text', None
+
+
+def _deck_marked_slides(nb, cells_by_i):
+    """Слайды колоды marked-ноутбука (VIS-09b Т.2): только помеченные ячейки (slide/subslide/fragment);
+    непомеченные остаются чтению, skip/notes в колоду не входят."""
+    slides, cur, start = [], None, None
+    for i, cell in enumerate(nb['cells']):
+        st, _code, _run = _cell_meta(cell, i)
+        if st in ('slide', 'subslide'):
+            cur = {'n': len(slides), 'cells': [], 'title': '', 'fragments': 0}
+            slides.append(cur)
+            start = i
+        elif st == 'fragment':
+            if cur is None:
+                cur = {'n': len(slides), 'cells': [], 'title': '', 'fragments': 0}
+                slides.append(cur)
+                start = i
+        else:
+            continue
+        data_cell = cells_by_i.get(i)
+        if not data_cell or data_cell.get('role') not in ('content', 'fragment'):
+            continue
+        cur['cells'].append(i)
+        if st == 'fragment':
+            cur['fragments'] += 1
+    out = []
+    for k, slide in enumerate(slides):
+        if not slide['cells']:
+            raise BuildError('пустой слайд колоды', cell=start)
+        slide['n'] = k
+        slide['title'] = _slide_title({'cells': slide['cells'], 'n': k}, nb['cells'])
+        out.append(slide)
+    return out
+
+
+def _build_deck(nb, cells, slides, mode, figures=None, interact=None):
+    """VIS-09b Т.1/Т.2: колода презентации `{'split', 'draft', 'slides': [...]}` для всех занятий.
+    auto — 1:1 проекция слайдов чтения (draft), marked — только помеченные ячейки; layout/text_chars/figures
+    вычисляются на сборке (Т.4), JS их не выбирает."""
+    by_i = {c['i']: c for c in cells}
+    limits = _slide_limits()
+    if mode == 'marked':
+        base = _deck_marked_slides(nb, by_i)
+    else:
+        base = [{'n': k, 'cells': list(s['cells']), 'title': s['title'], 'fragments': 0}
+                for k, s in enumerate(slides)]
+    out = []
+    for k, slide in enumerate(base):
+        indices = [i for i in slide['cells'] if i in by_i]
+        fig_idx = [i for i in indices if _cell_is_figure(by_i[i], figures, interact)]
+        md_idx = [i for i in indices if by_i[i].get('type') == 'markdown']
+        text_chars = sum(_text_chars(by_i[i].get('source') or '') for i in md_idx)
+        layout, error = _deck_layout(by_i, cells, fig_idx, md_idx, text_chars, limits, figures, interact)
+        item = {
+            'n': k,
+            'layout': layout,
+            'cells': indices,
+            'title': slide['title'],
+            'figures': len(fig_idx),
+            'text_chars': text_chars,
+            'fragments': 0 if mode == 'auto' else slide.get('fragments', 0),
+        }
+        if error:
+            item['layout_error'] = error
+        out.append(item)
+    return {'split': mode, 'draft': mode == 'auto', 'slides': out}
+
+
+def build_lesson_data(nb, lesson, practice_info=None, figures=None, interact=None):
     """Содержимое `data/<slug>.json` (B, I): ячейки без заметок/skip-текста, слайды, группы, решения.
 
     `practice_info` — результат `analyze_practice(nb)` (или None): даёт `phase`/`prole` на ячейку (ENV-08).
+    `figures`/`interact` — записи фигурного манифеста занятия (cell id → фигуры / кадры interact; VIS-09b):
+    нужны для определения фигурных ячеек колоды; без них фигура узнаётся по выводам ячейки.
 
     ENV-33: `outputs` проходят `clean_outputs` (tqdm ENV-06 + технический шум `NOISE_LINE`); ячейка, у которой
     сработал шаблон шума, получает `outputs_filtered: ["warnings"]`.
     ENV-57c: после чистки пустые выводы (пробельный `stream`, пустые `display_data`/`execute_result`/`error`)
     убираются `_drop_empty_outputs` — в данных чтения их нет, как и `clean_outputs` от ноутбука (ENV-01 B).
+    VIS-09b: аддитивный ключ `deck` — колода презентации (модель чтения `slides` не меняется).
     """
     mode, slides, roles, slide_of, codes, runs = _analyze(nb)
     solution = _solution_flags(nb)
@@ -551,7 +780,7 @@ def build_lesson_data(nb, lesson, practice_info=None):
     for s in slides:
         s['interactive'] = any(cells[i].get('interactive') for i in s['cells'])
     data = {'schema_version': 2, 'lesson': lesson.id, 'cells': cells, 'slides': slides,
-            'groups': groups}
+            'groups': groups, 'deck': _build_deck(nb, cells, slides, mode, figures=figures, interact=interact)}
     slug = getattr(lesson, 'slug', None)
     if slug:
         # ENV-13: база относительных путей медиа/ссылок markdown — копия занятия (страницы лежат в корне бандла).
@@ -1183,8 +1412,12 @@ def _build_lesson(lesson, nb, env_dst, block_id=None):
         practice_info = practice.analyze_practice(nb)
     except practice.BuildError as e:
         raise BuildError(str(e), lesson=lesson.id, cell=e.cell) from None
-    data = build_lesson_data(nb, lesson, practice_info)
+    # VIS-09b: манифест фигур/interact читается до данных — колоде нужны фигурные ячейки (в т.ч. кадры interact).
     figures = _load_figures(lesson, nb, env_dst)
+    # ENV-21b: предрасчитанные кадры interact — записи манифеста фигур с путями от корня бандла; без
+    # манифеста/ключа `interact` данные не меняются (занятие показывается как раньше, ENV-13/14).
+    interact = _load_interact(lesson, env_dst)
+    data = build_lesson_data(nb, lesson, practice_info, figures=figures, interact=interact)
     if figures:
         for c in data['cells']:
             if c.get('id') in figures:
@@ -1194,9 +1427,6 @@ def _build_lesson(lesson, nb, env_dst, block_id=None):
                 # Запись фигуры не меняется: набор её ключей закреплён тестами ENV-31.
                 c['figure_aspects'] = [r.pop('aspect', None) for r in recs]
                 c['figures'] = figures[c['id']]
-    # ENV-21b: предрасчитанные кадры interact — записи манифеста фигур с путями от корня бандла; без
-    # манифеста/ключа `interact` данные не меняются (занятие показывается как раньше, ENV-13/14).
-    interact = _load_interact(lesson, env_dst)
     if interact:
         for c in data['cells']:
             items = interact.get(c.get('id'))
@@ -1283,6 +1513,7 @@ def _build_lesson(lesson, nb, env_dst, block_id=None):
         'cells': len(nb['cells']),
         'cell_ids': [c.get('id') for c in nb['cells']],
         'slides': len(data['slides']),
+        'deck_slides': len(data['deck']['slides']),
         'assets': len(assets),
         'groups': data['groups'],
         'data': {'path': f'data/{slug}.json', 'sha256': _sha256(data_path)},

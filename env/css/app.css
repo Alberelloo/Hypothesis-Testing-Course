@@ -79,6 +79,269 @@
   unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
 }
 
+/* @tokens:slide:begin */
+/* VIS-09b: токены слайда (slide.* в design/tokens.json). Блок генерируется design/build_tokens.py;
+   темо-независим — значений цветов нет, вне трёх блоков палитры (ENV-35/38). */
+:root {
+  --slide-canvas-w: 1920px;
+  --slide-canvas-h: 1080px;
+  --slide-canvas-pad: 96px;
+  --slide-canvas-min-width: 1280px;
+  --slide-font-title: 64px;
+  --slide-font-lead: 44px;
+  --slide-font-body: 36px;
+  --slide-font-caption: 24px;
+  --slide-font-min: 24px;
+  --slide-hero-max-text-chars: 280;
+  --slide-hero-min-aspect: 1.2;
+  --slide-layout-columns-max: 2;
+  --slide-layout-measure-chars: 70;
+}
+/* @tokens:slide:end */
+
+/* @slide:begin */
+/* VIS-09b: вид «Слайды» (решение заказчика 2026-12-18). Холст 16:9 и кегль — из --slide-* (design/tokens.json),
+   тема — var(--bg)/var(--text)/var(--border)/var(--muted), семейство — var(--font). Слайдовый слой лежит поверх
+   страницы отдельным контейнером; DOM чтения не разрушается (переключение видов без перезагрузки). Кегль
+   любого текста слайда ≥ N = --slide-font-min: все правила font-size слайдового блока — var(--slide-*).
+   Печати/PDF нет (VIS-37). max-height у фигур нет (ENV-27): фигуру вписывает слот-контейнер.
+   Переполнение не обрезается (overflow не hidden) и не масштабируется ниже N — его показывает .deck-overflow. */
+#btn-slides {
+  position: fixed;
+  right: 3.4rem;
+  top: 0.6rem;
+  z-index: 50;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+  cursor: pointer;
+}
+#btn-slides:hover { border-color: var(--muted); }
+#btn-slides[aria-pressed="true"] { border-color: var(--muted); }
+.deck-layer {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+}
+.deck-layer.deck-open { display: block; }
+body.slides-view #app,
+body.slides-view .toc-sidebar,
+body.slides-view #btn-toc { display: none; }
+.deck-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--slide-canvas-w);
+  height: var(--slide-canvas-h);
+  transform-origin: 0 0;
+}
+.deck-canvas {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: var(--slide-canvas-pad);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--slide-font-body);
+  line-height: 1.35;
+  text-align: left;
+}
+.deck-title {
+  flex: none;
+  margin: 0 0 calc(var(--slide-canvas-pad) / 4);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--slide-font-title);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.deck-body {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--slide-canvas-pad) / 4);
+  container-type: size;
+}
+.deck-cell { margin: 0; min-width: 0; }
+.deck-canvas .markdown {
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--slide-font-body);
+  line-height: 1.35;
+}
+.deck-canvas p,
+.deck-canvas li,
+.deck-canvas td,
+.deck-canvas th {
+  font-family: var(--font);
+  font-size: var(--slide-font-body);
+}
+.deck-canvas h1,
+.deck-canvas h2,
+.deck-canvas h3 {
+  font-family: var(--font);
+  font-size: var(--slide-font-title);
+  line-height: 1.15;
+  margin: 0.2em 0 0.3em;
+}
+.deck-canvas h4,
+.deck-canvas h5,
+.deck-canvas h6 {
+  font-family: var(--font);
+  font-size: var(--slide-font-lead);
+  line-height: 1.2;
+  margin: 0.2em 0 0.3em;
+}
+.deck-canvas pre,
+.deck-canvas code,
+.deck-canvas .stream,
+.deck-canvas .output,
+.deck-canvas .error {
+  font-size: var(--slide-font-caption);
+}
+.deck-canvas .katex { font-size: var(--slide-font-title); }
+.deck-canvas[data-layout="title"] {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+.deck-canvas[data-layout="title"] .deck-body {
+  flex: 0 1 auto;
+  align-items: center;
+  container-type: normal;
+}
+.deck-canvas[data-layout="title"] p,
+.deck-canvas[data-layout="title"] li { font-size: var(--slide-font-lead); }
+.deck-canvas[data-layout="text"] .deck-body .markdown {
+  max-width: calc(var(--slide-layout-measure-chars) * 1ch);
+}
+.deck-canvas[data-layout="columns"] .deck-body {
+  display: grid;
+  grid-template-columns: repeat(var(--slide-layout-columns-max), minmax(0, 1fr));
+  gap: calc(var(--slide-canvas-pad) / 2);
+  align-items: start;
+}
+.deck-canvas .deck-cell .outputs { margin: 0; }
+.deck-canvas figure.figure,
+.deck-canvas figure.figure-svg,
+.deck-canvas figure.figure-media {
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--bg);
+}
+.deck-canvas figure.figure-svg img,
+.deck-canvas figure.figure img,
+.deck-canvas figure.figure-media img {
+  width: auto;
+  max-width: 100%;
+  height: min(100cqh, calc(100cqw / var(--figure-aspect, 1.6)));
+  margin: 0 auto;
+}
+.deck-canvas figure:not([data-aspect]) img {
+  width: 100%;
+  height: auto;
+}
+.deck-canvas[data-layout="hero"] .deck-body figure.figure-svg img,
+.deck-canvas[data-layout="hero"] .deck-body figure.figure img,
+.deck-canvas[data-layout="hero"] .deck-body figure.figure-media img {
+  height: min(65cqh, calc(100cqw / var(--figure-aspect, 1.6)));
+}
+.deck-canvas[data-layout="columns"] .deck-body figure.figure-svg img,
+.deck-canvas[data-layout="columns"] .deck-body figure.figure img,
+.deck-canvas[data-layout="columns"] .deck-body figure.figure-media img {
+  height: min(100cqh, calc((100cqw - var(--slide-canvas-pad)) / var(--slide-layout-columns-max)
+    / var(--figure-aspect, 1.6)));
+}
+.deck-overflow {
+  position: absolute;
+  left: var(--slide-canvas-pad);
+  bottom: calc(var(--slide-canvas-pad) / 4);
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.2em 0.5em;
+  font-family: var(--font);
+  font-size: var(--slide-font-caption);
+}
+.deck-draft {
+  position: fixed;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 55;
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.25em 0.6em;
+  pointer-events: none;
+  font-family: var(--font);
+  font-size: var(--slide-font-caption);
+}
+.deck-error {
+  position: fixed;
+  left: 1rem;
+  top: 1rem;
+  z-index: 56;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.25em 0.6em;
+  font-family: var(--font);
+  font-size: var(--slide-font-caption);
+}
+.deck-controls {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 55;
+  display: flex;
+  gap: 0.5rem;
+}
+.deck-controls button {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.3rem 0.7rem;
+  cursor: pointer;
+}
+.deck-controls button:hover { border-color: var(--muted); }
+.deck-narrow {
+  display: none;
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  padding: var(--slide-canvas-pad);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--slide-font-lead);
+  text-align: center;
+}
+.deck-layer.deck-too-narrow .deck-narrow { display: flex; }
+.deck-layer.deck-too-narrow .deck-stage { display: none; }
+/* @slide:end */
+
 /* --- Светлая тема (по умолчанию и явно data-theme="light") --- */
 :root,
 :root[data-theme="light"] {

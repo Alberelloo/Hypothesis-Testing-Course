@@ -16,12 +16,16 @@
      служебных страницах; бандл живых виджетов им в чтении не подхватывается. -->
 <button type="button" class="theme-toggle" id="btn-theme" aria-label="Тема"></button>
 <button type="button" class="toc-toggle" id="btn-toc" aria-expanded="true">▾ Оглавление</button>
+<button type="button" class="slides-toggle" id="btn-slides" aria-pressed="false">Слайды ↔ Чтение</button>
 <aside class="toc-sidebar" id="toc" aria-label="Оглавление"></aside>
 <main class="read with-toc" id="app"></main>
 <script src="vendor/markdown-it/markdown-it.min.js"></script>
 <script src="vendor/katex/katex.min.js"></script>
 <script src="vendor/highlight.js/highlight.min.js"></script>
 <script src="vendor/jupyter/require.js"></script>
+<!-- VIS-09b: вид «Слайды» — отдельный модуль; не импортируется из read.js (ENV-98/104). Стоит до read.js:
+     сторож ENV-26 требует, чтобы последним <script src> чтения оставался js/read.js. -->
+<script type="module" src="js/deck.js"></script>
 <script type="module" src="js/read.js"></script>
 </body>
 </html>

@@ -1009,8 +1009,11 @@ ALLOWED_RX = [
     r"^reports/(coder|tester|reviewer)-VIS-07\.md$",
     r"^reports/cycles/VIS-07-.*\.json$",
     # VIS-09b (режим «Слайды» в «Лектории»: deck/deck_slides, токены slide.*, deck.js, read.html, env/build.py) —
-    # строки теста/отчётов добавит кодер VIS-09b.
+    # тест, отчёты и циклы задачи.
     r"^specs/VIS-09b\.md$",
+    r"^tests/test_VIS09b\.py$",
+    r"^reports/(coder|tester|reviewer)-VIS-09b\.md$",
+    r"^reports/cycles/VIS-09b-.*\.json$",
     # ENV-68: хвост ENV-67 — число слайдов из манифеста, реестр идентификаторов источников Q29_IDENTIFIERS; тест, отчёты, циклы.
     r"^tests/test_Q29\.py$",
     r"^tests/test_ENV68\.py$",
