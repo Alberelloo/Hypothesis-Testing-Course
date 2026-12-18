@@ -69,16 +69,16 @@ z
 " clip-path="url(#pa5122d180e)" style="fill: #4c72b0"/>
    </g>
    <g id="text_1">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(194.070391 47.34676)">H1</text>
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(192.885312 59.664353)">α/3</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(196.020312 47.425306)">H1</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(192.99875 59.272994)">α/3</text>
    </g>
    <g id="text_2">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(313.155756 182.566272)">H2</text>
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(311.970678 194.883865)">α/3</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(314.012553 182.644819)">H2</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(312.084116 194.492506)">α/3</text>
    </g>
    <g id="text_3">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(74.985025 182.566272)">H3</text>
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(73.799947 194.883865)">α/3</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(75.755884 182.644819)">H3</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(73.913384 194.492506)">α/3</text>
    </g>
   </g>
  </g>

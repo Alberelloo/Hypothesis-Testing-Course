@@ -17,10 +17,12 @@ design/build_tokens.py; вид «Лектория», сайта и фигур н
   VIS-2   структурный                вне токенов нет литералов палитры в env/js/*.js, figures/*.py, figures/style/*,
                                         site/extra.css (литерал: #rgb/#rrggbb/#rrggbbaa, rgb(/rgba(, white|black);
                                         не считаются генерируемые файлы/регионы VIS-1 и детекторы ахроматики данных);
-                                        закрытый список исключений-файлов — ровно два (restyle.py, restyle_gif.py до
-                                        VIS-02b): множество файлов с литералами равно ровно ему. Детекторы: '#e8eaed'
-                                        вне исключений (синтетика и копия всего корпуса) → файл, строка, литерал;
-                                        третий файл-исключение (с литералами или без) → нарушение.
+                                        VIS-02b: список исключений пуст (restyle.py/restyle_gif.py переведены на
+                                        palette.py), множество файлов с литералами обязано быть пустым. Детекторы:
+                                        '#e8eaed' вне токенов (синтетика и копия всего корпуса) → файл, строка,
+                                        литерал; любой файл-исключение (с литералами или без) → нарушение; "black"
+                                        в детекторах ахроматики restyle.py (_is_black, _recolor_black_edges) —
+                                        не литерал, в другой функции — литерал.
   VIS-3   контентный                 палитра app.css (светлая, тёмная, дубль «как в системе»): 30/30/30 пар,
                                         28 цветовых пар каждого блока = базе `git show dace30a:env/css/app.css`,
                                         2 шрифтовые (`font`, `mono`) — новые (Inter / JetBrains Mono, VIS-02);
@@ -30,11 +32,13 @@ design/build_tokens.py; вид «Лектория», сайта и фигур н
                                         оговорённые термины, альтернативы A/B с рекомендацией в D2; числа с единицами (px, МБ,
                                         ч, %) — в абзаце со ссылкой-источником (reviews/, ADR №, ENV-№, VIS-№) или
                                         словом «оценка».
-  VIS-23  структурный+контентный     пайплайн фигур не затронут (без docker): (а) 24 манифеста байт-равны cb98712,
-                                        tool_sha256 = _env_hashes(занятие)[2]; (б) build.py байт-равен cb98712,
-                                        palette.py не в TOOL_FILES; (в) константы fix_dark_svg = токенам; (г) в диффе
-                                        cb98712..VIS01_END нет манифестов, restyle*.py, build.py; (д) отчёт кодера: переклей,
-                                        перевод restyle*, TOOL_FILES — VIS-02b. Детекторы (а), (б), (г).
+  VIS-23  структурный+контентный     (а) 24 манифеста свежие: tool_sha256 = _env_hashes(занятие)[2] (с palette.py
+                                        в TOOL_FILES), notebook_sha256 = sha256(ноутбука), requirements_sha256 =
+                                        sha256(requirements-tests.txt); (б) figures/palette.py в build.TOOL_FILES;
+                                        (в) константы fix_dark_svg = токенам; (г) в диффе cb98712..VIS01_END нет
+                                        манифестов, restyle*.py, build.py; (д) отчёт кодера: переклей, перевод
+                                        restyle*, TOOL_FILES — VIS-02b. Детекторы (а), (б), (г). Ре-бейзлайн (а)/(б)
+                                        — VIS-02b (в VIS-01 манифесты были байт-равны cb98712, build.py не тронут).
   VIS-24  структурный                `git diff --name-only cb98712..VIS01_END` ⊆ «Разрешённые пути» спеки; в диффе нет путей
                                         из «Не входит» (ноутбуки, файлы хеша инструмента, манифесты, файлы фигур,
                                         test_ENV46.py, build_site.py, runner.py, rc/*, html-output.css …).
@@ -74,8 +78,8 @@ REPORT = ROOT / 'reports' / 'coder-VIS-01.md'
 MANIFESTS = sorted(ROOT.glob('figures/*/manifest.json'))
 SLUGS = 24
 PALETTE_DATA_COUNTS = {'h0': 18, 'h1': 18, 'target': 17, 'neutral': 16}      # ноутбуков из 24 с цветом в коде
-# VIS-2: закрытый список исключений-файлов — ровно два (литералы палитры до VIS-02b, specs/VIS-01.md §Границы).
-VIS2_FILE_EXCEPTIONS = frozenset({'figures/restyle.py', 'figures/restyle_gif.py'})
+# VIS-2: закрытый список исключений-файлов; VIS-02b перевёл restyle*.py на figures/palette.py — список пуст.
+VIS2_FILE_EXCEPTIONS = frozenset()
 # VIS-02 (типографика A, ADR 0047 D2): новые значения двух шрифтовых пар --font/--mono; 28 цветовых пар = базе dace30a.
 FONT_STACK = '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
 MONO_STACK = '"JetBrains Mono", ui-monospace, SFMono-Regular, "Cascadia Mono", "Segoe UI Mono", Consolas, monospace'
@@ -313,7 +317,8 @@ REGION_BEGIN, REGION_END = '// @tokens:begin', '// @tokens:end'
 
 def _py_literals(rel, text):
     """[(номер строки, литерал)] — строковые константы-цвета вне docstring; закрытый список исключений —
-    детектор ахроматики данных (specs/VIS-01.md, VIS-2): _NAMED и аргумент "#000000" в is_role_dark."""
+    детекторы ахроматики данных (specs/VIS-01.md, VIS-2): _NAMED и аргумент "#000000" в is_role_dark
+    (fix_dark_svg.py), "black" в _is_black/_recolor_black_edges (restyle.py, VIS-02b)."""
     tree = ast.parse(text)
     docs = set()
     for node in ast.walk(tree):
@@ -334,7 +339,11 @@ def _py_literals(rel, text):
             m = COLOR_RX.search(node.value)
             if m:
                 fn = stack[-1] if stack else ''
-                achromatic = rel == 'figures/fix_dark_svg.py' and node.value == '#000000' and fn == 'is_role_dark'
+                achromatic = (
+                    (rel == 'figures/fix_dark_svg.py' and node.value == '#000000' and fn == 'is_role_dark')
+                    or (rel == 'figures/restyle.py' and node.value == 'black'
+                        and fn in ('_is_black', '_recolor_black_edges'))
+                )
                 if not achromatic:
                     hits.append((node.lineno, m.group(0)))
         for child in ast.iter_child_nodes(node):
@@ -386,15 +395,15 @@ def scan_color_literals(files):
 
 def vis2_problems(found, exceptions):
     """Нарушения VIS-2: found — множество файлов с литералами вне генерируемых регионов, exceptions — закрытый
-    список исключений-файлов. Инвариант: found равно ровно константе VIS2_FILE_EXCEPTIONS (два файла), поэтому
-    (1) список исключений, отличный от константы, — нарушение сам по себе (третий файл-исключение падает, даже если
-    у него есть литералы); (2) файл с литералом вне списка — нарушение; (3) исключение без литералов — список
-    устарел (VIS-02b перевёл файл на токены, константу надо снять)."""
+    список исключений-файлов. VIS-02b: список исключений пуст (restyle*.py переведены на palette.py), поэтому
+    (1) непустой список исключений — нарушение сам по себе (файл-исключение падает, даже если у него есть
+    литералы); (2) файл с литералом — нарушение; (3) исключение без литералов — список устарел."""
     problems = []
-    if exceptions != VIS2_FILE_EXCEPTIONS or len(exceptions) != 2:
-        problems.append(f'список исключений-файлов — ровно два {sorted(VIS2_FILE_EXCEPTIONS)}, получено {sorted(exceptions)}')
+    if exceptions != VIS2_FILE_EXCEPTIONS:
+        problems.append(f'список исключений-файлов — пуст (VIS-02b, {sorted(VIS2_FILE_EXCEPTIONS)}), '
+                        f'получено {sorted(exceptions)}')
     if found - exceptions:
-        problems.append(f'литералы палитры вне токенов и исключений: {sorted(found - exceptions)}')
+        problems.append(f'литералы палитры вне токенов: {sorted(found - exceptions)}')
     if exceptions - found:
         problems.append(f'файлы-исключения без литералов (список исключений устарел): {sorted(exceptions - found)}')
     return problems
@@ -409,56 +418,60 @@ def _scope(root=ROOT):
     return files
 
 
-def test_inv_2_vis2_files_with_literals_are_exactly_the_two_exceptions():
-    """VIS-2: множество файлов с литералами палитры вне генерируемых регионов и детекторов ахроматики равно ровно
-    VIS2_FILE_EXCEPTIONS (figures/restyle.py, figures/restyle_gif.py — литералы до VIS-02b); в остальных файлах
-    env/js/*.js, figures/*.py, figures/style/*, site/extra.css литералов нет."""
+def test_inv_2_vis2_files_with_literals_are_empty_after_restyle_to_palette():
+    """VIS-2 (ре-бейзлайн VIS-02b): множество файлов с литералами палитры вне генерируемых регионов и детекторов
+    ахроматики пусто; VIS2_FILE_EXCEPTIONS пуст (restyle.py/restyle_gif.py переведены на figures/palette.py)."""
     files = _scope()
     assert {rel for rel, _ in files} >= {PLOTLY_JS, 'figures/restyle.py', 'figures/fix_dark_svg.py',
                                          'figures/restyle_gif.py', 'figures/runner.py', 'figures/build.py',
-                                         MPL_DARK, MPL_LIGHT, EXTRA_CSS}
-    assert len(VIS2_FILE_EXCEPTIONS) == 2, VIS2_FILE_EXCEPTIONS
+                                         'figures/palette.py', MPL_DARK, MPL_LIGHT, EXTRA_CSS}
+    assert VIS2_FILE_EXCEPTIONS == frozenset(), VIS2_FILE_EXCEPTIONS
     hits = scan_color_literals(files)
-    assert [h for h in hits if h[0] not in VIS2_FILE_EXCEPTIONS] == []
+    assert hits == [], hits
     assert vis2_problems({rel for rel, _, _ in hits}, VIS2_FILE_EXCEPTIONS) == []
 
 
 def test_inv_2_vis2_detector_reports_file_line_literal():
-    """VIS-2, детектор 1: '#e8eaed' вне исключений → нарушение называет файл, строку и литерал (Python и JS);
-    детектор 2: третий файл-исключение → нарушение."""
+    """VIS-2, детектор 1: '#e8eaed' вне токенов → нарушение называет файл, строку и литерал (Python и JS);
+    детектор 2 (VIS-02b): любой файл-исключение → нарушение (список исключений пуст)."""
     py = scan_color_literals([('figures/synthetic.py', 'X = 1\nY = "#e8eaed"\n')])
     assert py == [('figures/synthetic.py', 2, '#e8eaed')], py
     js = scan_color_literals([('env/js/synthetic.js', "const c = '#e8eaed'; // #123456\n")])
     assert js == [('env/js/synthetic.js', 1, '#e8eaed')], js
-    problems = vis2_problems({h[0] for h in py + js} | VIS2_FILE_EXCEPTIONS, VIS2_FILE_EXCEPTIONS)
+    problems = vis2_problems({h[0] for h in py + js}, VIS2_FILE_EXCEPTIONS)
     assert len(problems) == 1, problems
     assert 'figures/synthetic.py' in problems[0] and 'env/js/synthetic.js' in problems[0], problems
-    # файл с литералом, добавленный в исключения, — всё равно нарушение: список исключений ровно два файла
-    three = VIS2_FILE_EXCEPTIONS | {'figures/runner.py'}
-    problems = vis2_problems(VIS2_FILE_EXCEPTIONS, three)
+    # любой файл-исключение — нарушение: список исключений пуст
+    one = VIS2_FILE_EXCEPTIONS | {'figures/runner.py'}
+    problems = vis2_problems(VIS2_FILE_EXCEPTIONS, one)
     assert len(problems) == 2, problems
     assert any('figures/runner.py' in p for p in problems), problems
-    # третий файл-исключение, у которого литералы реально есть (found == exceptions == три файла), — тоже нарушение:
-    # инвариант — равенство ровно константе, а не «found == exceptions»
-    problems = vis2_problems(three, three)
-    assert len(problems) == 1 and 'figures/runner.py' in problems[0] and 'ровно два' in problems[0], problems
-    # docstring и разрешённые детекторы ахроматики (_NAMED, #000000 в is_role_dark) — не литералы
+    # файл-исключение, у которого литералы реально есть (found == exceptions), — тоже нарушение:
+    # инвариант — равенство пустой константе, а не «found == exceptions»
+    problems = vis2_problems(one, one)
+    assert len(problems) == 1 and 'figures/runner.py' in problems[0] and 'пуст' in problems[0], problems
+    # docstring и разрешённые детекторы ахроматики (_NAMED, #000000 в is_role_dark; "black" в restyle.py) — не литералы
     ok = scan_color_literals([
         ('figures/synthetic.py', '"""#e8eaed"""\nX = 1\n'),
         ('figures/fix_dark_svg.py', '_NAMED = {"white": "#ffffff", "black": "#000000"}\n'
                                     'def is_role_dark(c):\n    return _near(c, "#000000")\n'),
+        ('figures/restyle.py', 'def _is_black(c):\n    return _near(c, "black")\n'
+                               'def _recolor_black_edges(c):\n    return _rgb("black")\n'),
     ])
     assert ok == [], ok
     # тот же #000000 в другой функции fix_dark_svg.py — литерал
     bad = scan_color_literals([('figures/fix_dark_svg.py', 'def paint(c):\n    return _near(c, "#000000")\n')])
     assert bad == [('figures/fix_dark_svg.py', 2, '#000000')], bad
+    # "black" в другой функции restyle.py — литерал
+    bad = scan_color_literals([('figures/restyle.py', 'def paint(c):\n    return _near(c, "black")\n')])
+    assert bad == [('figures/restyle.py', 2, 'black')], bad
 
 
 def test_inv_2_vis2_detector_new_file_in_corpus_copy_is_caught(tmp_path):
     """VIS-2, детектор 1 на корпусе: в копии всего скоупа (env/js/*.js, figures/*.py, figures/style/*,
     site/extra.css) новый файл figures/synthetic.py с '#e8eaed' подхватывается _scope и нарушение называет файл,
     строку и литерал; добавление этого файла в исключения — всё равно нарушение; литерал, дописанный в копию
-    figures/fix_dark_svg.py, ловится с номером строки (реальный файл корпуса, не синтетика)."""
+    figures/fix_dark_svg.py или figures/restyle.py, ловится с номером строки (реальные файлы корпуса)."""
     repo = tmp_path / 'repo'
     corpus = _scope()
     for rel, _ in corpus:
@@ -482,6 +495,12 @@ def test_inv_2_vis2_detector_new_file_in_corpus_copy_is_caught(tmp_path):
     assert ('figures/fix_dark_svg.py', n, '#e8eaed') in hits, [h for h in hits if h[0] == 'figures/fix_dark_svg.py']
     problems = vis2_problems({h[0] for h in hits}, VIS2_FILE_EXCEPTIONS)
     assert any('figures/fix_dark_svg.py' in p for p in problems), problems
+    restyle = repo / 'figures' / 'restyle_gif.py'
+    rtext = restyle.read_text(encoding='utf-8')
+    restyle.write_text(rtext + '\nLEGACY = "#e8eaed"\n', encoding='utf-8')
+    rn = len(rtext.splitlines()) + 2
+    hits = scan_color_literals(_scope(repo))
+    assert ('figures/restyle_gif.py', rn, '#e8eaed') in hits, [h for h in hits if h[0] == 'figures/restyle_gif.py']
 
 
 # ---------------------------------------------------------------- VIS-3: палитра сохранена
@@ -708,24 +727,23 @@ def _manifests():
     return [(p, json.loads(p.read_text(encoding='utf-8'))) for p in MANIFESTS]
 
 
-def test_inv_5_vis23a_manifests_untouched_and_tool_sha(monkeypatch):
-    """VIS-23(а): 24 манифеста байт-равны cb98712; manifest.tool_sha256 == figures/build.py::_env_hashes(занятие)[2]
-    (чистые хеши файлов TOOL_FILES; _cache_key и _docker_id не вызываются — docker не нужен)."""
+def test_inv_5_vis23a_manifests_fresh_hashes(monkeypatch):
+    """VIS-23(а) (ре-бейзлайн VIS-02b): 24 манифеста свежие — tool_sha256 == _env_hashes(занятие)[2] (с palette.py
+    в TOOL_FILES), notebook_sha256 == sha256(ноутбука), requirements_sha256 == sha256(requirements-tests.txt)
+    (чистые хеши файлов; _cache_key и _docker_id не вызываются — docker не нужен)."""
     build = _load('figures_build_vis01', ROOT / 'figures' / 'build.py')
     monkeypatch.setattr(build, '_cache_key', lambda *a, **k: pytest.fail('VIS-23 не зовёт _cache_key (docker)'))
     monkeypatch.setattr(build, '_docker_id', lambda *a, **k: pytest.fail('VIS-23 не зовёт _docker_id (docker)'))
-    changed, stale = [], []
+    stale = []
     for p, m in _manifests():
-        rel = p.relative_to(ROOT).as_posix()
-        base = _git('show', f'{BOUNDARY}:{rel}')
-        if base is None:
-            pytest.skip(f'нет объекта git {BOUNDARY}:{rel} (сравнить манифест с базей нельзя)')
-        if p.read_bytes() != base:
-            changed.append(rel)
-        if m.get('tool_sha256') != build._env_hashes(build._find_lesson(m['slug']))[2]:
-            stale.append(m['slug'])
-    assert changed == [], f'манифесты изменены относительно {BOUNDARY}: {changed}'
-    assert stale == [], f'tool_sha256 ≠ хешу TOOL_FILES ({BOUNDARY}): {stale}'
+        nb_sha, req_sha, tool_sha = build._env_hashes(build._find_lesson(m['slug']))
+        if m.get('tool_sha256') != tool_sha:
+            stale.append(f'{m["slug"]}: tool_sha256')
+        if m.get('notebook_sha256') != nb_sha:
+            stale.append(f'{m["slug"]}: notebook_sha256')
+        if m.get('requirements_sha256') != req_sha:
+            stale.append(f'{m["slug"]}: requirements_sha256')
+    assert stale == [], f'манифесты не свежие (VIS-02b): {stale}'
 
 
 def test_inv_5_vis23a_detector_changed_tool_byte_changes_hash(tmp_path):
@@ -743,34 +761,29 @@ def test_inv_5_vis23a_detector_changed_tool_byte_changes_hash(tmp_path):
     assert copy._env_hashes(lesson)[2] != before
 
 
-def vis23b_problems(tool_files, build_bytes, base_bytes):
-    """Нарушения VIS-23(б): figures/build.py байт-равен базе границ; 'figures/palette.py' не в TOOL_FILES."""
+def vis23b_problems(tool_files):
+    """Нарушения VIS-23(б) (ре-бейзлайн VIS-02b): figures/palette.py обязан быть в build.TOOL_FILES."""
     problems = []
-    if build_bytes != base_bytes:
-        problems.append(f'figures/build.py ≠ {BOUNDARY}')
-    if 'figures/palette.py' in tool_files:
-        problems.append("'figures/palette.py' в TOOL_FILES (TOOL_FILES += palette.py — VIS-02b)")
+    if 'figures/palette.py' not in tool_files:
+        problems.append("'figures/palette.py' не в TOOL_FILES (TOOL_FILES += palette.py — VIS-02b)")
     return problems
 
 
-def test_inv_5_vis23b_build_py_untouched():
-    """VIS-23(б): figures/build.py байт-равен cb98712; 'figures/palette.py' in build.TOOL_FILES — False."""
-    base = _git('show', f'{BOUNDARY}:figures/build.py')
-    if base is None:
-        pytest.skip(f'нет объекта git {BOUNDARY}:figures/build.py (сравнить с базей нельзя)')
+def test_inv_5_vis23b_palette_in_tool_files():
+    """VIS-23(б) (ре-бейзлайн VIS-02b): 'figures/palette.py' in build.TOOL_FILES — True."""
     build = _load('figures_build_vis01', ROOT / 'figures' / 'build.py')
-    assert vis23b_problems(build.TOOL_FILES, (ROOT / 'figures' / 'build.py').read_bytes(), base) == []
+    assert vis23b_problems(build.TOOL_FILES) == []
+    assert 'figures/palette.py' in build.TOOL_FILES
 
 
-def test_inv_5_vis23b_detector_palette_in_tool_files_is_violation():
-    """VIS-23(б), детектор: список TOOL_FILES с добавленным figures/palette.py → нарушение; изменённый build.py →
-    нарушение."""
+def test_inv_5_vis23b_detector_missing_palette_is_violation():
+    """VIS-23(б), детектор (перевёрнут в VIS-02b): список TOOL_FILES с figures/palette.py — не нарушение; без
+    figures/palette.py — нарушение."""
     build = _load('figures_build_vis01', ROOT / 'figures' / 'build.py')
-    cur = (ROOT / 'figures' / 'build.py').read_bytes()
-    problems = vis23b_problems([*build.TOOL_FILES, 'figures/palette.py'], cur, cur)
+    assert vis23b_problems(build.TOOL_FILES) == []
+    without = [f for f in build.TOOL_FILES if f != 'figures/palette.py']
+    problems = vis23b_problems(without)
     assert len(problems) == 1 and 'palette.py' in problems[0], problems
-    problems = vis23b_problems(build.TOOL_FILES, cur + b'\n', cur)
-    assert len(problems) == 1 and 'build.py' in problems[0], problems
 
 
 def test_inv_5_vis23c_fix_dark_svg_constants_equal_tokens():

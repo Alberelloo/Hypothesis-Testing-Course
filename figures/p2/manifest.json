@@ -3,31 +3,31 @@
  "lesson": "П2. Тестирование новой страницы чекаута. AB тест на z тесте",
  "notebook_sha256": "f96d86f4cb0887b2c847b58684635d73e2b8dfd0bc693cd45bd7e726e6887c05",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "534c61491adf86fe064fec10d2b761bd05fcd2b34b12f56f0680fd32267bdede",
+ "tool_sha256": "25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
    "cell": "d28182ad",
    "light": "d28182ad-light.svg",
-   "light_sha256": "dd827363fb92a62f076e166e98f63c18d420d0e12dfde6b583ff3ce4ca6d0649",
+   "light_sha256": "127ef0eb6c648704a9231c57a52e162faf4e9cd5127ca167134b13cb75a4c580",
    "dark": "d28182ad-dark.svg",
-   "dark_sha256": "831742ace9bab2c710ec6b4c1655252aabf402a2b8f4ee48c30339145dfb6435"
+   "dark_sha256": "9d40a8fc6841d537f2802aaa8d8a1d369ea3a2ac156331ba86e0a93252a3afeb"
   },
   {
    "cell": "573bac1a",
    "light": "573bac1a-light.svg",
-   "light_sha256": "2ef66d4474f2ba1d8c52c49834f7f4691e17242e7284e53c16f426c49d0c4140",
+   "light_sha256": "ebcdc275af84e6118361762aca7c818b23f5a2116aae1c9bcb2a051505f30f71",
    "dark": "573bac1a-dark.svg",
-   "dark_sha256": "0635be0ba6dd53534294596838a39a6aa8c2aecbc75f0b12f98f4b5ad6590f88"
+   "dark_sha256": "5741aac151e286abbe52139163858995964b0a0ce76709e00101f2e3c3f1174b"
   },
   {
    "cell": "491c830f",
    "light": "491c830f-light.svg",
-   "light_sha256": "db5fd5a47b6dec2c3243278be857d09e18fbbb86e2f511f4f5afd9fa4ade5c3e",
+   "light_sha256": "4b32379ac936cf34ad757784d97e47f1c694b75f644cc5f1fad1372296bb35a1",
    "dark": "491c830f-dark.svg",
-   "dark_sha256": "f1c0f60d27e388b3ded039199c426d321133a08ad9ff0926013043bb10a6469a"
+   "dark_sha256": "940f75be8fcb37203182bdd5847cd33691de5c8453fea803e4494da1b96961e9"
   }
  ],
  "interact": [],
- "cache_key": "c257364e0f1422721e4eb48ec1abe6f826c50de89aec8c15199cbbd498518b8e"
+ "cache_key": "66358719bb48aeb0107b93f750a5ab5779a67585912fb35db3d3398832c6dfab"
 }

@@ -19,14 +19,27 @@
 — --text, деления и оси — --muted, сетка — --border, подложка подписи — --bg-soft.
 """
 
+import importlib.util
+from pathlib import Path
+
 import numpy as np
 import matplotlib as mpl
 
-# Тёмная палитра из env/css/app.css, :root[data-theme="dark"].
-DARK_TEXT = "#e8eaed"    # --text
-DARK_MUTED = "#9aa3af"   # --muted
-DARK_BORDER = "#2b313a"  # --border
-DARK_PLATE = "#181c22"   # --bg-soft (подложка подписи)
+
+# Палитра — figures/palette.py (генерируется из design/tokens.json, VIS-01): та же, что в env/css/app.css.
+# Импорт по пути — как в figures/fix_dark_svg.py: надёжно и в figures/runner.py (Docker: /work), и в тестах.
+def _load_palette():
+    spec = importlib.util.spec_from_file_location("figures_palette", Path(__file__).with_name("palette.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_palette = _load_palette()
+DARK_TEXT = _palette.DARK_TEXT      # --text
+DARK_MUTED = _palette.DARK_MUTED    # --muted
+DARK_BORDER = _palette.DARK_BORDER  # --border
+DARK_PLATE = _palette.DARK_PLATE    # --bg-soft (подложка подписи)
 
 # Допуск сравнения цветов — чуть больше одного шага квантования канала SVG (1/255 ≈ 0.0039): сильнее
 # ролевой цвет от своего значения отличается только округлением float → hex, поэтому ±1 шаг — предел.

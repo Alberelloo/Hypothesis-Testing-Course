@@ -3,141 +3,141 @@
  "lesson": "02. Введение в тестирование гипотез и дизайн AB",
  "notebook_sha256": "dfb9aa9b3b9c4a2349b6ebcb35bfc50fc8a73ff68027a80881e382beeb515d0a",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "534c61491adf86fe064fec10d2b761bd05fcd2b34b12f56f0680fd32267bdede",
+ "tool_sha256": "25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
    "cell": "c15",
    "light": "c15-light.svg",
-   "light_sha256": "698854e5723a3879312e07e4c0b72c2c68a5a98023b7401d8730982327d65cbf",
+   "light_sha256": "549e533a4588d76cadb6335c3bea58b83c986500a6fa0ab12fd395dd433fbfe5",
    "dark": "c15-dark.svg",
-   "dark_sha256": "8c9a4283fde23820616622c9258b727b6ddb0747faa451ea25111744567e67e8"
+   "dark_sha256": "1a433a7d3b505967cb80fb655f43c7f4fbc083a843215ea3c6946e57d472c0ea"
   },
   {
    "cell": "c18",
    "light": "c18-light.svg",
-   "light_sha256": "146b2e42c80ba1ad6280e7010e61454a2a43c7fee5bb42dd3d3bc402544acace",
+   "light_sha256": "c28386826449c9da65ff12f04860a3246d5e741361dad0edb4a3646a857969ee",
    "dark": "c18-dark.svg",
-   "dark_sha256": "e9075ef1486c6bfadba21a59855269c26bf08f25bb180e84896c6591287119ef"
+   "dark_sha256": "d69f1e73cc229e31575d56e2e591371d1b140486c48c257d752af1eaf792b953"
   },
   {
    "cell": "E2tV7JY0ibGs",
    "light": "E2tV7JY0ibGs-light.svg",
-   "light_sha256": "5280e75330ff3bd08af2a32171946f1983e600ce8b5b6272030a81f08ea8983f",
+   "light_sha256": "97b3f97231c561b2e2a947d5b01a144512b4cdc48757d8295fab4f578b407cb0",
    "dark": "E2tV7JY0ibGs-dark.svg",
-   "dark_sha256": "494ee9dc939a81e22d25de5cac28e0137d6da4326cebd6d27a1b6a2b0fac535e"
+   "dark_sha256": "71095b393b349e0e8e2491afc56403c47f7f5e786c986e54efce00c0e377290b"
   },
   {
    "cell": "2GdBVwDU2DAP",
    "light": "2GdBVwDU2DAP-light.svg",
-   "light_sha256": "fed81841d8bfb0faf56a32170156426f66276a868fab30353223add3e4d0f1a9",
+   "light_sha256": "2c7338580f610b5f261d6d76c775240fd143bd9ea50c204b3a764c957290b4e7",
    "dark": "2GdBVwDU2DAP-dark.svg",
-   "dark_sha256": "3c8574d3cc48dd4ae5fcfc250bfc40ac93519f5eedaa63ccff37c584293e0513"
+   "dark_sha256": "20d59eb82443b1164266741811f2fc3f636624353b3ac7a68515dc69eb894317"
   },
   {
    "cell": "c41",
    "light": "c41-light.svg",
-   "light_sha256": "2df0365361b8f10f0ceae327c6dd09c2a73fbaba1f434e74a593c43797d13699",
+   "light_sha256": "f39d796b8040fbff35679e1de870e93c44e1956024b049acc584806008945852",
    "dark": "c41-dark.svg",
-   "dark_sha256": "fd5f55f96e3f00ca561b07a6eacb233fa0d786d3aa978aecd67fc438f276a845"
+   "dark_sha256": "4fb6b5ea3a36ce0f4aa8229d01701f52847f4965a029978e0d84f6e21419af5d"
   },
   {
    "cell": "uDE0R3oOeeMP",
    "light": "uDE0R3oOeeMP-light.svg",
-   "light_sha256": "b495dda1fb835ed48db3c7bc327a044972427e282e48806dc1a824f68da21706",
+   "light_sha256": "d01303120e0ff02e1cd20769f012de4924a9ba615161da618f09bbb9e2c80b60",
    "dark": "uDE0R3oOeeMP-dark.svg",
-   "dark_sha256": "f219e1ec4f7c134eb00e5ed5e0482632014da6de62b424d824e21daebb777523"
+   "dark_sha256": "ef95fdbbf0affaf1a3e0322ae07fe4d758dba2f814e007eae881b588081a3563"
   },
   {
    "cell": "iGIwYXzdEJtL",
    "light": "iGIwYXzdEJtL-1-light.svg",
-   "light_sha256": "d72863582d1157e35f45adc88b180414244dd395581be4af949ba32f7ff5de9b",
+   "light_sha256": "1f9b0d6fd42e8362eb062cdcd6b6e404520cf284a73ce2d60b89a73b5d95ff5f",
    "dark": "iGIwYXzdEJtL-1-dark.svg",
-   "dark_sha256": "30c1541a3cee475ba08bfc1701cdf60d0bda95306dee341ad8583b585db1dbb1"
+   "dark_sha256": "f76b049b6019157970b1fa5ba902d198e27685e17beb13f02a559c25c02062d2"
   },
   {
    "cell": "iGIwYXzdEJtL",
    "light": "iGIwYXzdEJtL-2-light.svg",
-   "light_sha256": "3f3a5407cd3373bfa727eaef78a86ffa71faac9104a5fc613b33397c0ac5964d",
+   "light_sha256": "c13d90ef19a56d133df85cdcb9d9d72ba59d7345face212a3d5d3c92627b5d65",
    "dark": "iGIwYXzdEJtL-2-dark.svg",
-   "dark_sha256": "4194d640cd99db1d802537d3d13148eee5d340e152c87c1d641b4578d8a2302d"
+   "dark_sha256": "3f46f21ab9b4d548d13ba04bd1dce4982f3f7a7d2bea63935f833ae202ccb006"
   },
   {
    "cell": "JNAjYPDtFpqr",
    "light": "JNAjYPDtFpqr-light.svg",
-   "light_sha256": "35e616ee7d78e1f066772920daa05b7bfaf7fb33ee79a0e6cd7fcfb11237dd17",
+   "light_sha256": "79fca21fe565f3c07939f0c05580ae9105ffe92723719c0bf32d707791539ea5",
    "dark": "JNAjYPDtFpqr-dark.svg",
-   "dark_sha256": "af1928b505ab2da901338da97469af60f3ec3060ab062d66fa6a9cadaeaa24e9"
+   "dark_sha256": "516c30afa42ffe8dd883b5671cfb1c90e858b34bb57559fd53d53b24e5b12991"
   },
   {
    "cell": "wSztvHafQ2z0",
    "light": "wSztvHafQ2z0-1-light.svg",
-   "light_sha256": "6481c7034202a500218641b62ccfd7afc80a3a83ead4bbbb88f9e1b6b49e600c",
+   "light_sha256": "c6b08e9cecccd555fcd5b5ef9dc8b700eb3fe8886150331ed5c4e5cda53aeeb4",
    "dark": "wSztvHafQ2z0-1-dark.svg",
-   "dark_sha256": "4784a8859f48d8c2d0b49c240a055b24f22289413a376924556d3fc54d8f3aa6"
+   "dark_sha256": "841a34fc1bae870a5fd090e4ae4084120744b9efd5070e20f470c12d6aad3a40"
   },
   {
    "cell": "wSztvHafQ2z0",
    "light": "wSztvHafQ2z0-2-light.svg",
-   "light_sha256": "ef93daef035f1055f7ca10f329c5abb7e349128f8ddad225815a8c376f877699",
+   "light_sha256": "53d8c64aba3542d096e7b91537640c48afd7c1e454aaebc4c0306bad52ccce35",
    "dark": "wSztvHafQ2z0-2-dark.svg",
-   "dark_sha256": "e6b40e47f2378f177e0f50999336b104fa9f994d908ae9225a9bd2c2b3ddf902"
+   "dark_sha256": "01a752b1715ed0bb82b4b154951e1be29a21d06ef6dbd4057976d5f0d8f8cf81"
   },
   {
    "cell": "c77",
    "light": "c77-light.svg",
-   "light_sha256": "a34b5f72b4e4af19c4c0a451115a2dd46155b3c62732423aaabce00f365a09d1",
+   "light_sha256": "4a4443936974ab83afff46037c537388bc0423163d31e13df5e2c024fc9b8142",
    "dark": "c77-dark.svg",
-   "dark_sha256": "5a01e99fab572fe473c4d2d7e53c0e6bcbc7d2d3ecd588c54e43ffe9acb9ef48"
+   "dark_sha256": "cef512f5a693428f87c5a802cfea79fbf8ecd4d2e872c5b73bc9b001ab74d976"
   },
   {
    "cell": "Cqjv9hNrZXpa",
    "light": "Cqjv9hNrZXpa-1-light.svg",
-   "light_sha256": "e921cf070792b4c6f44a6bc15647d2b9bf0e594fd7e49583d4ef74fd0fac67f7",
+   "light_sha256": "90d738f2d2a2a16314dea7754b2438c6a6f0d541bbbcc7411e4f601c01cbeb36",
    "dark": "Cqjv9hNrZXpa-1-dark.svg",
-   "dark_sha256": "0a565091965684fa16cffc6fd8abc6e0b1e182492a998922efaf0cbe1165ccbc"
+   "dark_sha256": "1e1767b4dd03c53ce26e7db761a85d406896b0c74b8eb4bc8bb6f9702a25b8ca"
   },
   {
    "cell": "Cqjv9hNrZXpa",
    "light": "Cqjv9hNrZXpa-2-light.svg",
-   "light_sha256": "5d2cbcaccda0de4228da41783f114d74073bce2ce593a6c6b57f19945f90f7a2",
+   "light_sha256": "7ae3d9d6e623c06b9ece31f64c9d7012674fda84e1ba19e6b40263904d0b35b8",
    "dark": "Cqjv9hNrZXpa-2-dark.svg",
-   "dark_sha256": "e1d45bb8ef84be5749e4e0175965e8169bb033cdb00d959d9c38acd981e75bdf"
+   "dark_sha256": "92bdfd44cac3e8a7ed9e881adc6b47aa3e5cd7a39f014c37a0e83481140ac62a"
   },
   {
    "cell": "b14-plot",
    "light": "b14-plot-light.svg",
-   "light_sha256": "4b323692ad197ade082f0c47fa49adfcb03a36ed48e33331a29fc4911c00090d",
+   "light_sha256": "85beb558e097d33e258694874ffdbaa04682ac726bdac49a5de09885ff6093ed",
    "dark": "b14-plot-dark.svg",
-   "dark_sha256": "4f094f7b005fea0210f8115fb76833c5cba56a0d31afce607ba4b2f3d5dc771e"
+   "dark_sha256": "ce34bcf9267be15bd79c8b71267cbea4a09244a29ee5e0adb1fdf31d11bdd7c3"
   },
   {
    "cell": "ccHNAKI-eeR2",
    "light": "ccHNAKI-eeR2-light.svg",
-   "light_sha256": "5219c2975c1cb57d40b4d404bc72829c4eeb4eaeea045845d69090be070ff296",
+   "light_sha256": "1a8b173773e679daae9c599020ace159254514655722cc4dabb491a5263f3722",
    "dark": "ccHNAKI-eeR2-dark.svg",
-   "dark_sha256": "99e3b12ad2d7e3e597f13ec83a50120f5180d9a79ea2f19c7c3a77df46b6d32b"
+   "dark_sha256": "cc0c3e6e8dc57c0fbd6d7fe8bb68facd427e00c6a7cbb24c6089a0ac9d1bec0e"
   },
   {
    "cell": "l02-peeking-pvalue",
    "light": "l02-peeking-pvalue-1-light.svg",
-   "light_sha256": "91d8f5824a83cb84bd5368b111978249884513bfc67920d2068b7137fcb24142",
+   "light_sha256": "c7baab3705d2222f28fc142d421034171a7de58460f4cf0e689489fdf898dd43",
    "dark": "l02-peeking-pvalue-1-dark.svg",
-   "dark_sha256": "a45a2358c49d9530fe8d12730c3ffc76d758cc5d2d5511cbe761838477d69c2b"
+   "dark_sha256": "871c03031ecb317c0966bfe5b22a14338e23126f6beff3caffc4e9ee3d381256"
   },
   {
    "cell": "l02-peeking-pvalue",
    "light": "l02-peeking-pvalue-2-light.svg",
-   "light_sha256": "54475e11d2bbd764ff00058e00328f1a81700551847ac49bdfed918205c2792b",
+   "light_sha256": "10ce3adbf8c80bfbc9caef574559125f6a09ee2fc531a4e6047f9290725e9ff3",
    "dark": "l02-peeking-pvalue-2-dark.svg",
-   "dark_sha256": "b2b700c4ff33b8a1397bcb8b8a5ffa9b05c4eaa2a99c953e9345b5b5a12698a1"
+   "dark_sha256": "33c87f00d5629b00738a5ed8d76143a34618c05d322b68927477fce25a992e67"
   },
   {
    "cell": "c101",
    "light": "c101-light.svg",
-   "light_sha256": "60a1925f0779a796ad4ec0d9141953205c14eee3a8b1e55542c20c68034ac3d2",
+   "light_sha256": "e575a4ca81e20a6bb6a63988a0571b4908d2a62589aad1538901c7cc87859304",
    "dark": "c101-dark.svg",
-   "dark_sha256": "03d656acc8d20f79a05a3fe2bdd216e5f07b47f9ebfe1c5f3609f4b54fb54270"
+   "dark_sha256": "a822d4626ea34ead1c9be028bbbb3b4f4350296a09ad35590594e37cbc6e3aff"
   }
  ],
  "interact": [
@@ -281,14 +281,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 5.0% | MDE при мощности 80%: 0.786\n",
-     "bytes": 132708,
+     "bytes": 142740,
      "files": {
       "light": "interact/c34__delta__0-light.png",
       "dark": "interact/c34__delta__0-dark.png"
      },
      "sha256": {
-      "light": "15474d917944e39c5fe4e35407b483ce2a6b70bac4348665a4278582a076e211",
-      "dark": "d1ce20a65f7667d1a57e59ff8c699fdf9eaaf28ffa08c1d90a7d911ceda5d65b"
+      "light": "b95f0a0b0a4519718d1ee1caee309b027ce9cf5db9ad9ed1c53e2cc1aec26204",
+      "dark": "d271262a6f42b5ef5a33939e3d1c0a307652fba96c20f15389d141d54f5ba21c"
      }
     },
     {
@@ -297,14 +297,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 15.6% | MDE при мощности 80%: 0.786\n",
-     "bytes": 154057,
+     "bytes": 165231,
      "files": {
       "light": "interact/c34__delta__1-light.png",
       "dark": "interact/c34__delta__1-dark.png"
      },
      "sha256": {
-      "light": "b8ecb54dfb9a37388433d38aba4be8db5b8b528b47af49f63b4ab5889256a218",
-      "dark": "a92a41367729fe901f37fda3b3587c534074b0c0cdda7d2859ab74b9710019ce"
+      "light": "659735c1606dd892bf86d1b4f556fd8f7236390b13ac73f5f8a12eca2ecd5d78",
+      "dark": "0a3f635105430041ba8283f261686a35ca56474da9509812580c4d27cc56f337"
      }
     },
     {
@@ -313,14 +313,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 24.3% | MDE при мощности 80%: 0.786\n",
-     "bytes": 154131,
+     "bytes": 164668,
      "files": {
       "light": "interact/c34__delta__2-light.png",
       "dark": "interact/c34__delta__2-dark.png"
      },
      "sha256": {
-      "light": "bdb8ab10958aba730d7052df6643a715046d1d0cbe31b670f55c306371640610",
-      "dark": "897df15d3fd8a2327160824d2ed67d13f0819936967e3a89b99f194bc67ab695"
+      "light": "fc81f7a82c97f496ee9546b4bfb22435d3369f2c770ed4c496221cb53a0eb65d",
+      "dark": "398089e06f2d06e66e92a8df96fb3280c417aa24005740cc12e36d5f45159d77"
      }
     },
     {
@@ -329,14 +329,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 47.5% | MDE при мощности 80%: 0.786\n",
-     "bytes": 151580,
+     "bytes": 163151,
      "files": {
       "light": "interact/c34__delta__3-light.png",
       "dark": "interact/c34__delta__3-dark.png"
      },
      "sha256": {
-      "light": "51a004cccf9279f8edab8ec5dad587a558a097cb4eab20f7606348ba25da05ac",
-      "dark": "b4f4b06cc8abf06549cb976fb8d2cf14a6105ccfc85055a82a7794ce7f55447f"
+      "light": "5426594958588c3b3bc7f39c67d85f8ad5547bf18e5b3b503aea99c1177e3956",
+      "dark": "54bef699b2dec25048b56066bf03563b005cc13411f6815661870845a1e4102f"
      }
     },
     {
@@ -345,14 +345,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 60.0% | MDE при мощности 80%: 0.786\n",
-     "bytes": 151533,
+     "bytes": 162453,
      "files": {
       "light": "interact/c34__delta__4-light.png",
       "dark": "interact/c34__delta__4-dark.png"
      },
      "sha256": {
-      "light": "bb4502e38bc30bee4a5ab101b4cc87b6092fa8810cae3a96e7a9f80847536fd4",
-      "dark": "1f89a1ddfbab3627fc00af0dc9c59b3aabf34b74067e4bce3d329a72d7b42e63"
+      "light": "50c0991e243988cd0c9dc31696d3d9f76e6b834e3987ad03b58bf95dec59c6e3",
+      "dark": "3a5065b3f863b5b899ce8972f29c9f18b1c4a1104cee6d53e215cf802bae282a"
      }
     },
     {
@@ -361,14 +361,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 81.2% | MDE при мощности 80%: 0.786\n",
-     "bytes": 148991,
+     "bytes": 160023,
      "files": {
       "light": "interact/c34__delta__5-light.png",
       "dark": "interact/c34__delta__5-dark.png"
      },
      "sha256": {
-      "light": "054a827e9dc9ac67a1aae9a075f1078206eecbeb4f35a3333e6fdcdfe2e343a6",
-      "dark": "69550ed3deabe3bd79258f7054ec3a283eb742522c4e10bd1a5d2a83d3e1747f"
+      "light": "eda34668bd8743d84992c13cb156ea691c47f906749a820ce6fab82519c05cd4",
+      "dark": "a39f13df89deb0f9babd952598d3c8ef204fdf0f3e043430cac1d852c2470edf"
      }
     },
     {
@@ -377,14 +377,14 @@
      "default": true,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 93.5% | MDE при мощности 80%: 0.786\n",
-     "bytes": 146433,
+     "bytes": 156888,
      "files": {
       "light": "interact/c34__delta__6-light.png",
       "dark": "interact/c34__delta__6-dark.png"
      },
      "sha256": {
-      "light": "f6b3ac73284cff2e057fbcd43fa6a16505e48ebea0431b2d46132c33331d75f9",
-      "dark": "575283998e4c30a6feda13905e58efb14aedba71eef9747fa0cca2bc00a2d0e3"
+      "light": "8a40c13040551230eb9233b77ab35c7e7ff3f27654e0b331503bb9951e2a691c",
+      "dark": "42679b8e00735450316cd9456da5f3ca348cfa8c0d0e26110a5c1245fdd246b6"
      }
     },
     {
@@ -393,14 +393,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 96.7% | MDE при мощности 80%: 0.786\n",
-     "bytes": 144488,
+     "bytes": 156951,
      "files": {
       "light": "interact/c34__delta__7-light.png",
       "dark": "interact/c34__delta__7-dark.png"
      },
      "sha256": {
-      "light": "ff5351ae2448fc2db56a339108ac79c963ca94eac8b71f94ef9fa89d36543e02",
-      "dark": "923cfbf640bb231cddb515fb936ac15698c018a5d64123b1a4fc26505b92fabd"
+      "light": "d59e42b68680ad0a24abbb85bba790126b8139dbe2fa9ba8728150b0ae4ab7e2",
+      "dark": "f27809fcc2c481e5c61d3d84da9d3864db293c08540e560d5d111f6668a455a7"
      }
     },
     {
@@ -409,14 +409,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 99.3% | MDE при мощности 80%: 0.786\n",
-     "bytes": 144336,
+     "bytes": 155535,
      "files": {
       "light": "interact/c34__delta__8-light.png",
       "dark": "interact/c34__delta__8-dark.png"
      },
      "sha256": {
-      "light": "438c2d41efc5b28690daeecb0ba4391163ef142d166a08acbed200bf5b92c347",
-      "dark": "5aac1ae867c655ff63520ef5f37a18693abd9bc22fc7a99a78c036e7b8ef1140"
+      "light": "a6a7fcca869a4ce0c2fdfe891d6d69c5a0ddf363364164b4de1b6ce20e24f825",
+      "dark": "b4e6be94b473d2a77abf8c50f519dc61222f85121309ea706aa3bb676c12449a"
      }
     },
     {
@@ -425,14 +425,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 99.7% | MDE при мощности 80%: 0.786\n",
-     "bytes": 143562,
+     "bytes": 155505,
      "files": {
       "light": "interact/c34__delta__9-light.png",
       "dark": "interact/c34__delta__9-dark.png"
      },
      "sha256": {
-      "light": "897ca3d86041ef6b7a1cd4737e418f465f39fbf62acd4e918a2953b7eaff41ee",
-      "dark": "5d46f9a41415edd6856dbbe4ef3a7e0aaa61511a4a4008571749b2000402f97c"
+      "light": "dfff1f6f5ae4e519e958e95f6f44867420ac016068ca6f554cecc41b96f59a92",
+      "dark": "efd8e22e7aa9bfba23be8b380274130fba2f8f2bbc5bfc23e86805b2daeab4a0"
      }
     },
     {
@@ -441,14 +441,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 100.0% | MDE при мощности 80%: 0.786\n",
-     "bytes": 139511,
+     "bytes": 148213,
      "files": {
       "light": "interact/c34__delta__10-light.png",
       "dark": "interact/c34__delta__10-dark.png"
      },
      "sha256": {
-      "light": "bc22031ec5519cf27dad5c7064412e2c78a1e74cc58c84e3597aeaa184579dc8",
-      "dark": "542b3093f38e807f774181100656284172f280abaf6d869b37cfc1ff86629303"
+      "light": "eb8d68bf7d9ff1cae44409a10cc4899ae403dabadf662a1c1e0c8b9161afd155",
+      "dark": "fba3810d05b07ac8a9a6a169921a9e96711cc4d4b5b8a3811a63d52182b64e5a"
      }
     },
     {
@@ -457,14 +457,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 100.0% | MDE при мощности 80%: 0.786\n",
-     "bytes": 136830,
+     "bytes": 145549,
      "files": {
       "light": "interact/c34__delta__11-light.png",
       "dark": "interact/c34__delta__11-dark.png"
      },
      "sha256": {
-      "light": "439f5aa37eeecec32e857beea9d05b00f64a4c236931ff00bdfce3369cf67070",
-      "dark": "ed5d2488bd9a8625202634f14090e56356e737cdfe690cf91186388e00a9c599"
+      "light": "f079e81a8e27d1d23640eb44924c1c446cb782247c02887f532784e02520142b",
+      "dark": "c60e016159c72b8f43c89d8707e515a16acba8c1357fd02e06c3789454bf829e"
      }
     },
     {
@@ -473,14 +473,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 100.0% | MDE при мощности 80%: 0.786\n",
-     "bytes": 137215,
+     "bytes": 146624,
      "files": {
       "light": "interact/c34__delta__12-light.png",
       "dark": "interact/c34__delta__12-dark.png"
      },
      "sha256": {
-      "light": "bdf28e9ff8573e5a98aa4f09221bba8a8327f964258a3182f088bbb3177899a3",
-      "dark": "c549511034e3cd8ec6fa6f5160ada4913f3166fcb31749c0fcadb995993e4c5a"
+      "light": "a2da97d9bb41cd2bc27ac89b332e6416a22311690a815884f87e72e4eff8c948",
+      "dark": "2afbc9adeebb9386c0805a0c2354b4b9b74e8370c7b69c36d3615f596d13af9b"
      }
     },
     {
@@ -489,14 +489,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 100.0% | MDE при мощности 80%: 0.786\n",
-     "bytes": 135710,
+     "bytes": 144345,
      "files": {
       "light": "interact/c34__delta__13-light.png",
       "dark": "interact/c34__delta__13-dark.png"
      },
      "sha256": {
-      "light": "0da4575e4b88def05c2891aacb8e671d48d86337d8f41fa81d1090fffd6c3183",
-      "dark": "423c61c0da9d26aa4b2f16a9464339ed50da784a894fddc1935d5b264dac7299"
+      "light": "ce799e5f923208ffe088e8f97482b6075e33ad96e2220fdbe01758b832d0370c",
+      "dark": "2fdcaea24ccbbea68b6f291ed9d3fde57ce00b7c52ab0c30ff8cf90fcaf4ad28"
      }
     },
     {
@@ -505,14 +505,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 100.0% | MDE при мощности 80%: 0.786\n",
-     "bytes": 134744,
+     "bytes": 143956,
      "files": {
       "light": "interact/c34__delta__14-light.png",
       "dark": "interact/c34__delta__14-dark.png"
      },
      "sha256": {
-      "light": "30e8f8164ec1e4712a716868e88b260903b5635c01ab4c6a43e55d23588cee15",
-      "dark": "9c921c86ca8c7df23346802b58c48365eda3d6408262da39f261733e71778e11"
+      "light": "ca94442176ef807b6994fff0ae7e16ffd005062c90c964498356bf28a35b34e6",
+      "dark": "6c37ad04e9c79fe462f4d4bfb329e11ef1ba91197d64ae7dff9915f0414c4eb2"
      }
     },
     {
@@ -521,14 +521,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 100.0% | MDE при мощности 80%: 0.786\n",
-     "bytes": 134420,
+     "bytes": 142695,
      "files": {
       "light": "interact/c34__delta__15-light.png",
       "dark": "interact/c34__delta__15-dark.png"
      },
      "sha256": {
-      "light": "fc9005ff31bbe9287ea8094dc15bbac97b34d0b1e1b89d5bc18009d0bfc6a993",
-      "dark": "5606bf6add553882e76320fab62861c6696836460042a7241b056a14d00a9e13"
+      "light": "faa932e77e45e23ba9a8a730fe98297a104cea1be76358905b222284bcf86c3f",
+      "dark": "48700205c853cc0f3a1300f8871df162ec68d4df814b0ee4fd155ee2a9faca7e"
      }
     },
     {
@@ -537,14 +537,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 100.0% | MDE при мощности 80%: 0.786\n",
-     "bytes": 134293,
+     "bytes": 143468,
      "files": {
       "light": "interact/c34__delta__16-light.png",
       "dark": "interact/c34__delta__16-dark.png"
      },
      "sha256": {
-      "light": "a661f6172ffc6b88af0f1ccdbb2fae1016d9b9186ebce959078fdefc0638641b",
-      "dark": "8da28f78c441b4f3c70c971e2a8d121fb8ea00b915c121151c63eb5f35f8817f"
+      "light": "a41d752bda7fab279e4ef0d28076bdb0221052275eca95aa956ec8574dd44398",
+      "dark": "e79e31973366380d15c922959a89ebe777f56790a494323ebda39e25f4507fe5"
      }
     },
     {
@@ -553,14 +553,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 100.0% | MDE при мощности 80%: 0.786\n",
-     "bytes": 133283,
+     "bytes": 141822,
      "files": {
       "light": "interact/c34__delta__17-light.png",
       "dark": "interact/c34__delta__17-dark.png"
      },
      "sha256": {
-      "light": "14cf52f354c9fb9f515bb0b47b252b6ad457d152a7919d37d1dae8921c4858e2",
-      "dark": "d6b5a661a61b2ade8116dc2c16ddf993b735e4e7b988a8909f4593a9ba11655f"
+      "light": "7983b9475a018c7d4f93c39271a04eccd252ba2d4148007a1284948335bbb9ef",
+      "dark": "8df7b88c03e758133ae6208c36630d99f989e692cbcb7c9e6e4a22d203d1f9ce"
      }
     },
     {
@@ -569,14 +569,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 100.0% | MDE при мощности 80%: 0.786\n",
-     "bytes": 132862,
+     "bytes": 141317,
      "files": {
       "light": "interact/c34__delta__18-light.png",
       "dark": "interact/c34__delta__18-dark.png"
      },
      "sha256": {
-      "light": "66a7b64b0781d232ae3fa2c6b700a62404680f7a9e2a53bbdae44911c5e245b4",
-      "dark": "0eca2e6971a88e9a12c379e48aa795220650a520f42413b15ef998fbdefed39d"
+      "light": "0223e2ebc65feefb9d27f6549c89f28b4352059765cfbc8dae7c77e28200153b",
+      "dark": "231870c0a31075cc74ea8b8fe285a69b133c7dec8473ae97c2ab5790db55d29b"
      }
     },
     {
@@ -585,14 +585,14 @@
      "default": false,
      "kind": "png",
      "text": "Стандартная ошибка: 0.316 | мощность: 100.0% | MDE при мощности 80%: 0.786\n",
-     "bytes": 133141,
+     "bytes": 141405,
      "files": {
       "light": "interact/c34__delta__19-light.png",
       "dark": "interact/c34__delta__19-dark.png"
      },
      "sha256": {
-      "light": "498abb791491804d2bdfe9320d4b7e32e5915c4bdcaa5ee904dc510f815377ae",
-      "dark": "060fa5d5df4397bfbd51204c8e2deccadbb2259ece87b8e06745ceae3ce79747"
+      "light": "791fd93c7e7f3169cb0e83e1315dd6153c046539424bb36750d5539872a1e7bf",
+      "dark": "fde81462e290002a693eb8608a59a683f1e8a6af8d09263a3975c14818a92ec6"
      }
     }
    ],
@@ -600,13 +600,13 @@
     "light": "interact/c34__delta__ref-light.png",
     "dark": "interact/c34__delta__ref-dark.png",
     "sha256": {
-     "light": "f6b3ac73284cff2e057fbcd43fa6a16505e48ebea0431b2d46132c33331d75f9",
-     "dark": "575283998e4c30a6feda13905e58efb14aedba71eef9747fa0cca2bc00a2d0e3"
+     "light": "8a40c13040551230eb9233b77ab35c7e7ff3f27654e0b331503bb9951e2a691c",
+     "dark": "42679b8e00735450316cd9456da5f3ca348cfa8c0d0e26110a5c1245fdd246b6"
     }
    },
    "first_text": "Стандартная ошибка: 0.316 | мощность: 93.5% | MDE при мощности 80%: 0.786\n",
-   "t_first": 0.7093344439999782,
-   "t_frames": 15.578352507998716,
+   "t_first": 1.8590190079999047,
+   "t_frames": 27.757370578000064,
    "params": [
     {
      "name": "delta",
@@ -785,14 +785,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 2,561,231 пользователей: 1,280,616 в контроле и 1,280,616 в тесте.\nПри 10,000 пользователей в день это 257 дн.\n",
-     "bytes": 45557,
+     "bytes": 38465,
      "files": {
       "light": "interact/c40__base_rate__0-light.svg",
       "dark": "interact/c40__base_rate__0-dark.svg"
      },
      "sha256": {
-      "light": "7faefb61285d0d75e614760c14a26e740b974f0c3228831a378de44d8cb2563e",
-      "dark": "3dcb7907aeacbdd0ab941b1ed9123e9ad9d80efac7a02ac40c252a75724812e1"
+      "light": "bc550e6391a8e42f82620129fef7d2f6ca11ac9d910277f8c93f2e491a343e56",
+      "dark": "7c9828e75f67861632a330b8e04595a3d9d126aa45ef03259071aa2d6e5a7764"
      }
     },
     {
@@ -801,14 +801,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 415,871 пользователей: 207,936 в контроле и 207,936 в тесте.\nПри 10,000 пользователей в день это 42 дн.\n",
-     "bytes": 49155,
+     "bytes": 38219,
      "files": {
       "light": "interact/c40__base_rate__1-light.svg",
       "dark": "interact/c40__base_rate__1-dark.svg"
      },
      "sha256": {
-      "light": "82c91e9a3734e0169d7338486bdb0133129742667c06a642d8d6a3076f3a0bc4",
-      "dark": "cbf74a3adfcbc2431338d87cab75a5d33f6be83701960d405561569cb3cda6cb"
+      "light": "fe2d2a5cafbe2bb8e85c8ba763eacdbcacb79506e6c741df3d71cc177788dd70",
+      "dark": "070082d3f9bedfc1f3b006528d47f3cee7e437431ad7ed42b95620876e8e5629"
      }
     },
     {
@@ -817,14 +817,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 220,838 пользователей: 110,419 в контроле и 110,419 в тесте.\nПри 10,000 пользователей в день это 23 дн.\n",
-     "bytes": 45503,
+     "bytes": 38443,
      "files": {
       "light": "interact/c40__base_rate__2-light.svg",
       "dark": "interact/c40__base_rate__2-dark.svg"
      },
      "sha256": {
-      "light": "2ad3b1dacd14a771731bcb72e2ed41f1cb1db9efab0eaeda52ea8ecbda5d3bd5",
-      "dark": "20e56db3840f16dc89ccbc8d1b9cc7cb32e7ea5338bfce7cbcff35bc47d5cabf"
+      "light": "8eca0e61e87fecb2f24fa5a246e08e18043f7ce4e50c7f18bb5b0567c5cfac0f",
+      "dark": "c489f0a956045cfa62a04b77e8a82c1675ac16b49a9acaf3d2b53a0594a72ccd"
      }
     },
     {
@@ -833,14 +833,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 138,236 пользователей: 69,118 в контроле и 69,118 в тесте.\nПри 10,000 пользователей в день это 14 дн.\n",
-     "bytes": 46531,
+     "bytes": 39603,
      "files": {
       "light": "interact/c40__base_rate__3-light.svg",
       "dark": "interact/c40__base_rate__3-dark.svg"
      },
      "sha256": {
-      "light": "73535f06bd4385a06071dfed9d1012d5618f6327a87f6dc560931c7dd1010452",
-      "dark": "131017958106f70e7e31178425fc8417b53e66ade91f85215285b995cb857713"
+      "light": "be29930b790520d96b78be42829692c8de4bc92d6b93954f028f42d1a06908cd",
+      "dark": "4bb25f3502af73fc811efbfbdbde513f99772045d529e4fd9cfddc5df01b5f09"
      }
     },
     {
@@ -849,14 +849,14 @@
      "default": true,
      "kind": "svg",
      "text": "Нужно 115,520 пользователей: 57,760 в контроле и 57,760 в тесте.\nПри 10,000 пользователей в день это 12 дн.\n",
-     "bytes": 46551,
+     "bytes": 39559,
      "files": {
       "light": "interact/c40__base_rate__4-light.svg",
       "dark": "interact/c40__base_rate__4-dark.svg"
      },
      "sha256": {
-      "light": "2df0365361b8f10f0ceae327c6dd09c2a73fbaba1f434e74a593c43797d13699",
-      "dark": "fd5f55f96e3f00ca561b07a6eacb233fa0d786d3aa978aecd67fc438f276a845"
+      "light": "f39d796b8040fbff35679e1de870e93c44e1956024b049acc584806008945852",
+      "dark": "4fb6b5ea3a36ce0f4aa8229d01701f52847f4965a029978e0d84f6e21419af5d"
      }
     },
     {
@@ -865,14 +865,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 82,148 пользователей: 41,074 в контроле и 41,074 в тесте.\nПри 10,000 пользователей в день это 9 дн.\n",
-     "bytes": 48619,
+     "bytes": 37789,
      "files": {
       "light": "interact/c40__base_rate__5-light.svg",
       "dark": "interact/c40__base_rate__5-dark.svg"
      },
      "sha256": {
-      "light": "91e1b9e5f6c9b5765d05159fb48c7e61fe166b863040267b3208e8993dd3dee3",
-      "dark": "9104567a7b80d2cd97924b25e25cda1d6e134174d0345ea3e03a92fc1d854651"
+      "light": "2efe1e4f475de9fb0d9d3b7b2003b8878cc3947c8ad5bec88b327215b62480cb",
+      "dark": "5db6c5667128eae53bd9384f59b38d952d1e642e6dab150cee798f2a46ae3c1c"
      }
     },
     {
@@ -881,14 +881,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 67,250 пользователей: 33,625 в контроле и 33,625 в тесте.\nПри 10,000 пользователей в день это 7 дн.\n",
-     "bytes": 46571,
+     "bytes": 39623,
      "files": {
       "light": "interact/c40__base_rate__6-light.svg",
       "dark": "interact/c40__base_rate__6-dark.svg"
      },
      "sha256": {
-      "light": "b7bc34e245ae532c1eafd5031ca859b56709116e0b6381e573c508d434750689",
-      "dark": "00a64846d2e7ef9ff4ee7ceea9b717dead297e41f3a285cdde266c87f59d8df1"
+      "light": "4e61dc13b60417b6563598e9033b90d320c0de36cf466db0b3bca9631e8a95d3",
+      "dark": "9bbdc949a727b48228f19042233b382a94c324431c4828455fc7f420bba3d8d5"
      }
     },
     {
@@ -897,14 +897,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 56,378 пользователей: 28,189 в контроле и 28,189 в тесте.\nПри 10,000 пользователей в день это 6 дн.\n",
-     "bytes": 46589,
+     "bytes": 39611,
      "files": {
       "light": "interact/c40__base_rate__7-light.svg",
       "dark": "interact/c40__base_rate__7-dark.svg"
      },
      "sha256": {
-      "light": "60589ea3a51d11148f06acc7c2833dd26e08fcefddb27115bbe86ff7b0693741",
-      "dark": "c0578b54488ffcf200edd6ea8ee640760d1a242c964366d5c7cfeac07ab0435f"
+      "light": "0ca8b389e818f56d61f7964b84ef9549266cf8e5f312c8d52fb1c3773fbb2c43",
+      "dark": "0c731dc2f1ff6abae57cbced23b2a7a51c73e74da946bf6d7a749bd97cfb1033"
      }
     },
     {
@@ -913,14 +913,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 46,669 пользователей: 23,334 в контроле и 23,334 в тесте.\nПри 10,000 пользователей в день это 5 дн.\n",
-     "bytes": 49707,
+     "bytes": 38727,
      "files": {
       "light": "interact/c40__base_rate__8-light.svg",
       "dark": "interact/c40__base_rate__8-dark.svg"
      },
      "sha256": {
-      "light": "5005a9053241dabe8e4350798d03baebe08bb7388cb24166bae83192d696a38a",
-      "dark": "93743ceb247ab8388f6b60ddcca1f259e3197e98736f5c8f3bac6c5a116a8b7d"
+      "light": "8b24b41a4ba762eda6a0bc9228693b0f307095120746b8643a3799ac45a542ab",
+      "dark": "74ea9b5d9af01933be7187c206a3653aacf2b8609eade746a55dd75f9456ab8c"
      }
     },
     {
@@ -929,14 +929,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 40,433 пользователей: 20,216 в контроле и 20,216 в тесте.\nПри 10,000 пользователей в день это 5 дн.\n",
-     "bytes": 47675,
+     "bytes": 37863,
      "files": {
       "light": "interact/c40__base_rate__9-light.svg",
       "dark": "interact/c40__base_rate__9-dark.svg"
      },
      "sha256": {
-      "light": "78c6c2805e04e9a9c1840dfdb6a1ee586f94c45e34077e372490a229a9cc64e0",
-      "dark": "cd8bc862d1e442e9f0835532523779553dcc76b9a632e5f7b0691a018e441684"
+      "light": "105b7d786a77a9b3c673a180069f5ceefab485033b329938947cb146f79ad50f",
+      "dark": "bcc6b67717e5c08d79a5dc505fb90154f172f0c57280fe8f6aa18658e457d8c3"
      }
     },
     {
@@ -945,14 +945,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 35,373 пользователей: 17,686 в контроле и 17,686 в тесте.\nПри 10,000 пользователей в день это 4 дн.\n",
-     "bytes": 48717,
+     "bytes": 39665,
      "files": {
       "light": "interact/c40__base_rate__10-light.svg",
       "dark": "interact/c40__base_rate__10-dark.svg"
      },
      "sha256": {
-      "light": "ad92362addffe5587f3eca87651df14e5b0649b4f70f8a8c0d2199ebab201231",
-      "dark": "6694d052c1819c0146c04f891bb127d1c4979aea5fd568350da0cb349e21dd20"
+      "light": "bd29d8889686e199ba1cb93fda7d7a248589415bf83724a7786674207764a9c1",
+      "dark": "9c6738a33ea1d499dcae9ff662dab0369ed1551e0ef3b28ab8de5b2c48ab2ab5"
      }
     },
     {
@@ -961,14 +961,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 31,185 пользователей: 15,592 в контроле и 15,592 в тесте.\nПри 10,000 пользователей в день это 4 дн.\n",
-     "bytes": 47673,
+     "bytes": 39689,
      "files": {
       "light": "interact/c40__base_rate__11-light.svg",
       "dark": "interact/c40__base_rate__11-dark.svg"
      },
      "sha256": {
-      "light": "4c76a00cc690c95ba11100ff7a74f75cc31e4f290cb32f97d815d4f746288a14",
-      "dark": "2321d7561b47c6405611329dab71848a7abdca92c49de7513972a16fb4486ef6"
+      "light": "611cbada9bb642992f7ac72ddd495cc41968c64cb4ea78d147796b8ffa485354",
+      "dark": "853222022da3402014018099b2964c8e05f0227554f42384c42695beb0b49121"
      }
     },
     {
@@ -977,14 +977,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 27,024 пользователей: 13,512 в контроле и 13,512 в тесте.\nПри 10,000 пользователей в день это 3 дн.\n",
-     "bytes": 45053,
+     "bytes": 38139,
      "files": {
       "light": "interact/c40__base_rate__12-light.svg",
       "dark": "interact/c40__base_rate__12-dark.svg"
      },
      "sha256": {
-      "light": "6558840824fb97a7d02692ec3d209cd613b311ebe4cda9efc4a812f3f89b741b",
-      "dark": "18c7e0a04c1ae39a179170f9817298a34ede99f93fbd8275533e97043b6538d5"
+      "light": "d22b67b83df53d6662da5b98fbe17ca8ed8c05b6df7624dd1ee944a4b0466c8f",
+      "dark": "01638451a42752d995c3b9ee3aa20468889c6b46b4933011fad0be346087c274"
      }
     },
     {
@@ -993,14 +993,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 24,109 пользователей: 12,054 в контроле и 12,054 в тесте.\nПри 10,000 пользователей в день это 3 дн.\n",
-     "bytes": 45003,
+     "bytes": 38081,
      "files": {
       "light": "interact/c40__base_rate__13-light.svg",
       "dark": "interact/c40__base_rate__13-dark.svg"
      },
      "sha256": {
-      "light": "1dd0f3f5ea28a4f0932bc7784444e06b97f61211dd51742f4a27da58a7e3d655",
-      "dark": "fc304de910f6172bdf2bbf3028ef9e87d331077bb31b9cbc2c5bc13ac79face4"
+      "light": "d4c1d71af747bf18fabee74d8a7d0fba85e871227025dfd17e1247f74e83c62f",
+      "dark": "e1d3331ba76e9d4334a12cd17984157e53d73c99a8a87c81569116a033938e85"
      }
     },
     {
@@ -1009,14 +1009,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 21,588 пользователей: 10,794 в контроле и 10,794 в тесте.\nПри 10,000 пользователей в день это 3 дн.\n",
-     "bytes": 43957,
+     "bytes": 37137,
      "files": {
       "light": "interact/c40__base_rate__14-light.svg",
       "dark": "interact/c40__base_rate__14-dark.svg"
      },
      "sha256": {
-      "light": "3bcc63a11eaf22e353ccdfcb3c22a34a3f9894c6a8bd6ea9e835e49a12436002",
-      "dark": "57cfbc7a898a999e284a9647ce41b46b9140360319d749c3b1b9c6a77b88046c"
+      "light": "02b6c164d1bb0fccca0eedcc3a0064787e58ad600aac363618381eceb18361cb",
+      "dark": "42a1db7b77549fc94f10fa90107558e13cf86d29c00756d9cf21a8f42e0ee28d"
      }
     },
     {
@@ -1025,14 +1025,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 19,386 пользователей: 9,693 в контроле и 9,693 в тесте.\nПри 10,000 пользователей в день это 2 дн.\n",
-     "bytes": 45441,
+     "bytes": 38637,
      "files": {
       "light": "interact/c40__base_rate__15-light.svg",
       "dark": "interact/c40__base_rate__15-dark.svg"
      },
      "sha256": {
-      "light": "843d10d78a202f381911831110fa3701955b41a2a47b2bc55cb42bff82d4b82a",
-      "dark": "e40d5e116fd604364f15d1e4c510f9df124dbb6d1719d2afbaef05a162b1c5a8"
+      "light": "dc972ff2d622337dd5c7584d5bc6f7dd12944a1688606c2bacc3f20fd9773e9c",
+      "dark": "f1fae82b29e4afe7197007e45b022eef0d1108f4c113e24206cade880e09d4a6"
      }
     },
     {
@@ -1041,14 +1041,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 17,447 пользователей: 8,724 в контроле и 8,724 в тесте.\nПри 10,000 пользователей в день это 2 дн.\n",
-     "bytes": 48567,
+     "bytes": 37725,
      "files": {
       "light": "interact/c40__base_rate__16-light.svg",
       "dark": "interact/c40__base_rate__16-dark.svg"
      },
      "sha256": {
-      "light": "1d10d91fbdb96abdcb78d14c916e916a7eed43fa56f5aa22532b6e9b1312ff8f",
-      "dark": "b6cd48cd5de85299452f6a80cce8551a136781566f7e96a6f912093a2b1911ea"
+      "light": "f38f7f469b30255a8850b6d77e6167b1220796da62141227ea0063d7b2a2ca82",
+      "dark": "95ba51ce277bc41687f45268cdff2a4cbfc32424102d1014e76e56b6f10d8d97"
      }
     },
     {
@@ -1057,14 +1057,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 15,403 пользователей: 7,702 в контроле и 7,702 в тесте.\nПри 10,000 пользователей в день это 2 дн.\n",
-     "bytes": 47577,
+     "bytes": 37763,
      "files": {
       "light": "interact/c40__base_rate__17-light.svg",
       "dark": "interact/c40__base_rate__17-dark.svg"
      },
      "sha256": {
-      "light": "8576deb54da15f1c19b7b3758a1fedb768d29a92c9071923cd10e8945204432b",
-      "dark": "38eb1b19dfe006def07d9f2027dd08b62ab623ca81de84791abfe7deb77f051a"
+      "light": "f9e0f1b0029d92a86a258a3e6dd41ed3ca2b4ae513243a3cf095954cfa4f68ca",
+      "dark": "4de8d493f489788a7d32d2e63c0d0945bf6b7284c40e576be740ad1bbb2d8084"
      }
     },
     {
@@ -1073,14 +1073,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 13,898 пользователей: 6,949 в контроле и 6,949 в тесте.\nПри 10,000 пользователей в день это 2 дн.\n",
-     "bytes": 46519,
+     "bytes": 39561,
      "files": {
       "light": "interact/c40__base_rate__18-light.svg",
       "dark": "interact/c40__base_rate__18-dark.svg"
      },
      "sha256": {
-      "light": "27def01bb78fba045d3d516d4cbb18c5922e61c5b997c973d6af8c98100b9b85",
-      "dark": "98c39352dd14cb1a964839e401633af89211dad793238b56a03f1ef0dcca28f0"
+      "light": "d3a81d7ff16d778b3d8673eca5e286e9cb09bd57a0b8ba1e4211f3e68815e6fd",
+      "dark": "b8c1759430b02d9c287a648be904fa55d51d6c12801dc0b0694af31d48548bab"
      }
     },
     {
@@ -1089,14 +1089,14 @@
      "default": false,
      "kind": "svg",
      "text": "Нужно 12,543 пользователей: 6,272 в контроле и 6,272 в тесте.\nПри 10,000 пользователей в день это 2 дн.\n",
-     "bytes": 46577,
+     "bytes": 39607,
      "files": {
       "light": "interact/c40__base_rate__19-light.svg",
       "dark": "interact/c40__base_rate__19-dark.svg"
      },
      "sha256": {
-      "light": "77562e479b2cd80732ee0205edb5f6669b14be71b0fcfa206b7a771a521506e3",
-      "dark": "5dfb890e2d5b49be187ff64d9ccb525c931b97eccb629e73d87fc301a5aab661"
+      "light": "fa7d0fd5d65fc33d9b27376cdeb9e584ed004ab459a8d88c5c583220f5fe07fc",
+      "dark": "d4b3df9c6ba4baff5995ecff2a325d8eaab3653ff880182d9871d66f01a691ab"
      }
     }
    ],
@@ -1104,13 +1104,13 @@
     "light": "interact/c40__base_rate__ref-light.svg",
     "dark": "interact/c40__base_rate__ref-dark.svg",
     "sha256": {
-     "light": "2df0365361b8f10f0ceae327c6dd09c2a73fbaba1f434e74a593c43797d13699",
-     "dark": "fd5f55f96e3f00ca561b07a6eacb233fa0d786d3aa978aecd67fc438f276a845"
+     "light": "f39d796b8040fbff35679e1de870e93c44e1956024b049acc584806008945852",
+     "dark": "4fb6b5ea3a36ce0f4aa8229d01701f52847f4965a029978e0d84f6e21419af5d"
     }
    },
    "first_text": "Нужно 115,520 пользователей: 57,760 в контроле и 57,760 в тесте.\nПри 10,000 пользователей в день это 12 дн.\n",
-   "t_first": 1.5311843169984058,
-   "t_frames": 16.645340543000202,
+   "t_first": 2.1880668429998877,
+   "t_frames": 17.005847854000194,
    "params": [
     {
      "name": "base_rate",
@@ -1152,5 +1152,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "ce27ace8fbe044c3a87d3cfcffb6658edc9ff1eec7fb159bf60f91a43f0f8c00"
+ "cache_key": "9492d8f21644d1b166b85129a63a5594e4c7f4b9c5e3ff6beec3d032534d997d"
 }

@@ -70,47 +70,47 @@ z
    </g>
    <g id="text_1">
     <g id="patch_6">
-     <path d="M 106.230662 93.57426 
-L 124.324412 93.57426 
-L 124.324412 81.896135 
-L 106.230662 81.896135 
+     <path d="M 107.393162 93.39301 
+L 123.161912 93.39301 
+L 123.161912 82.077385 
+L 107.393162 82.077385 
 z
 " style="fill: #ffffff"/>
     </g>
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="115.277537" y="90.494572" transform="rotate(-0 115.277537 90.494572)">1/2</text>
+    <text style="font-size: 10px; font-family: 'Inter'; text-anchor: middle; fill: #262626" x="115.277537" y="90.352385" transform="rotate(-0 115.277537 90.352385)">1/2</text>
    </g>
    <g id="text_2">
     <g id="patch_7">
-     <path d="M 208.303833 105.92289 
-L 226.397583 105.92289 
-L 226.397583 94.244765 
-L 208.303833 94.244765 
+     <path d="M 209.466333 105.74164 
+L 225.235083 105.74164 
+L 225.235083 94.426015 
+L 209.466333 94.426015 
 z
 " style="fill: #ffffff"/>
     </g>
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="217.350708" y="102.843202" transform="rotate(-0 217.350708 102.843202)">1/2</text>
+    <text style="font-size: 10px; font-family: 'Inter'; text-anchor: middle; fill: #262626" x="217.350708" y="102.701015" transform="rotate(-0 217.350708 102.701015)">1/2</text>
    </g>
    <g id="text_3">
     <g id="patch_8">
-     <path d="M 111.096287 181.983865 
-L 119.458787 181.983865 
-L 119.458787 170.30574 
-L 111.096287 170.30574 
+     <path d="M 112.243944 181.802615 
+L 118.311131 181.802615 
+L 118.311131 170.48699 
+L 112.243944 170.48699 
 z
 " style="fill: #ffffff"/>
     </g>
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="115.277537" y="178.904178" transform="rotate(-0 115.277537 178.904178)">1</text>
+    <text style="font-size: 10px; font-family: 'Inter'; text-anchor: middle; fill: #262626" x="115.277537" y="178.76199" transform="rotate(-0 115.277537 178.76199)">1</text>
    </g>
    <g id="text_4">
     <g id="patch_9">
-     <path d="M 213.169458 169.635235 
-L 221.531958 169.635235 
-L 221.531958 157.95711 
-L 213.169458 157.95711 
+     <path d="M 214.317114 169.453985 
+L 220.384302 169.453985 
+L 220.384302 158.13836 
+L 214.317114 158.13836 
 z
 " style="fill: #ffffff"/>
     </g>
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #262626" x="217.350708" y="166.555548" transform="rotate(-0 217.350708 166.555548)">1</text>
+    <text style="font-size: 10px; font-family: 'Inter'; text-anchor: middle; fill: #262626" x="217.350708" y="166.41336" transform="rotate(-0 217.350708 166.41336)">1</text>
    </g>
    <g id="PathCollection_1">
     <path d="M 174.6 75.243941 
@@ -165,20 +165,20 @@ z
 " clip-path="url(#p2d98c4bd3e)" style="fill: #4c72b0"/>
    </g>
    <g id="text_5">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(166.170391 52.75554)">H1</text>
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(164.985312 65.073134)">α/5</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(168.120312 52.834087)">H1</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(165.227656 64.681774)">α/5</text>
    </g>
    <g id="text_6">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(64.09722 128.816516)">H2</text>
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(59.085345 141.134109)">2α/5</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(64.954017 128.895062)">H2</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(59.690345 140.74275)">2α/5</text>
    </g>
    <g id="text_7">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(268.243561 128.816516)">H3</text>
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(267.058483 141.134109)">α/5</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(269.014421 128.895062)">H3</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(267.300827 140.74275)">α/5</text>
    </g>
    <g id="text_8">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(166.170391 204.877491)">H4</text>
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(164.985312 217.195085)">α/5</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(166.771953 204.956038)">H4</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(165.227656 216.803726)">α/5</text>
    </g>
   </g>
  </g>

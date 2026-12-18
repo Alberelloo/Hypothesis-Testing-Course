@@ -37,6 +37,7 @@ DOCKER_IMAGE = "course-tests:latest"
 TOOL_FILES = [
     'figures/runner.py',
     'figures/restyle.py',
+    'figures/palette.py',
     'figures/rc/matplotlibrc',
     'figures/style/dark.mplstyle',
     'figures/heavy.json',

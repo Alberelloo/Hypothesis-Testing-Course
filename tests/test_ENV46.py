@@ -23,7 +23,6 @@
   ENV-96  детектор     подмена белого в тёмный файл ловится пиксельным критерием ENV-93: светлый файл под видом
                          тёмного и тёмный с перекрашенным в белый холстом — красные; настоящие тёмные — зелёные.
 """
-import ast
 import importlib.util
 import io
 import json
@@ -159,9 +158,8 @@ def test_env93_dark_has_no_white_canvas_and_same_animation():
 def test_env94_restyle_is_reproducible_and_uses_theme_palette():
     """ENV-94: `restyle_gif(исходник)` == файл `-dark.gif`; DARK_BG/DARK_TEXT инструмента равны --bg/--text app.css."""
     rg = _tool()
-    tree = ast.parse(TOOL.read_text(encoding='utf-8'))
-    consts = {t.id: ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
-              for t in n.targets if isinstance(t, ast.Name) and t.id.startswith('DARK_')}
+    # VIS-02b: DARK_* — атрибуты модуля (константы приходят из figures/palette.py), а не литералы в исходнике.
+    consts = {'DARK_BG': rg.DARK_BG, 'DARK_TEXT': rg.DARK_TEXT}
     dark_css = _dark_palette(ENV_CSS.read_text(encoding='utf-8'))
     assert consts == {'DARK_BG': dark_css['--bg'], 'DARK_TEXT': dark_css['--text']}
     assert dark_css['--bg'] == '#111418'

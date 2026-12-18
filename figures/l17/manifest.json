@@ -3,143 +3,143 @@
  "lesson": "17. AB тесты в компаниях",
  "notebook_sha256": "395a28d5a0ad6ddd5394e7c16a4380856d040e40c6e0e310cfc6d4699a46b392",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "534c61491adf86fe064fec10d2b761bd05fcd2b34b12f56f0680fd32267bdede",
+ "tool_sha256": "25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
    "cell": "cell-004",
    "light": "cell-004-light.svg",
-   "light_sha256": "88996683b1c8d5cc75180e4f09a46e0ac4eeefc1e73d61e3f5ee8bd7361300af",
+   "light_sha256": "45af654a1557a7e0e1a59275224857a4cf3ffd4d1e5768bc320f228d3b768a33",
    "dark": "cell-004-dark.svg",
-   "dark_sha256": "2caefc9a07bdf5e0a557aec8e557c84784d344d60037520c3e2dd1822ccf086e"
+   "dark_sha256": "389dc3f513c36d69c8c19ea415b682d8e645269965b75c0944087761333e358b"
   },
   {
    "cell": "cell-006",
    "light": "cell-006-light.svg",
-   "light_sha256": "ccbf9e2122e8feb6621087904e273c6c8685d9ea10e6013aff57f10b213f72ff",
+   "light_sha256": "a30dd380936e3a8c8facf52794d4121d8a417fb5cf355558b1a943901839266f",
    "dark": "cell-006-dark.svg",
-   "dark_sha256": "0f4116415655f1a2eeb98af982c0d36e72fcded7edb866b8321ea98c4bfb5a6e"
+   "dark_sha256": "4331a140626099e839af9ad561a876bbd0c2a53c22762ccb7bd20600bbd0f37b"
   },
   {
    "cell": "cell-010",
    "light": "cell-010-light.svg",
-   "light_sha256": "b98cdd99f7f33d8463b1918fdcd2a82fabfb755032629c3242ccace439016da9",
+   "light_sha256": "7ec8088a78d8eaa6d2a46b98de93e851c3415378fe7bad9b5b934a68597695a2",
    "dark": "cell-010-dark.svg",
-   "dark_sha256": "69b52ba2164c7af081c249bc2dbd7057f424fa26557a8e5cae55ee2000585c46"
+   "dark_sha256": "18746951d2e797548ddcac9009b5f8bd333cfe2bfa636e7e5395e920651c2177"
   },
   {
    "cell": "cell-012",
    "light": "cell-012-light.svg",
-   "light_sha256": "151a626791ad662ada691cf1021de5cf73d82c0a2f94a1be0b5856f5f230ad48",
+   "light_sha256": "3a9ed5f4a95b5b45670be68fb1ed79c24c5a8b492f1c1e38484e40efb63d8a29",
    "dark": "cell-012-dark.svg",
-   "dark_sha256": "5a13aee44171fd81e572408ce47b47f762496ab02e3185da18b7cf6f28807fe4"
+   "dark_sha256": "044048b2440d78a27910441703eb10bed882e5bf2645dccba8750ca7f57038fa"
   },
   {
    "cell": "cell-013",
    "light": "cell-013-light.svg",
-   "light_sha256": "14c4af50fb53bdfdfa3ab88427aa50e638e77027169b7d99a63d867640b946a2",
+   "light_sha256": "a2f56e159368a0bc04d10ddc2d1ce97f4f4fee7f3bc5ae6f10c3176b29a8284d",
    "dark": "cell-013-dark.svg",
-   "dark_sha256": "a9092d13b938a09e1f48102531ea139936130bd92186020d448556eebcd2c67a"
+   "dark_sha256": "3a5a0deefe6686f9a1ddc3eba4bf64c2e304110d1b842c2e129e22b1df2466cf"
   },
   {
    "cell": "cell-021",
    "light": "cell-021-light.svg",
-   "light_sha256": "2230b5021c7b286c5346b13691592e39984308a76bd3b424a288f514796214c7",
+   "light_sha256": "bbdb6a9f2bbca00aa7be77c393461db2938f1aacdd063a26d6c27534277b1f80",
    "dark": "cell-021-dark.svg",
-   "dark_sha256": "9a9a50edff018804c6885d5752fd6b78894392a1c4ae9f97e69ab8c715e7e09a"
+   "dark_sha256": "6e3cf9cf361be3a561c94836a8e30719ef6d3039a60e1b3ee8f3efe14931a836"
   },
   {
    "cell": "cell-023",
    "light": "cell-023-light.svg",
-   "light_sha256": "810896df8f65f4f8e90b3c9a5a9e2a97a312b8a4bc508506e0090e6e94bd7200",
+   "light_sha256": "9cb0dc8eec1b677f7024859b9e1f8f2920e34ab98f3a76e6deb9e712237c4a76",
    "dark": "cell-023-dark.svg",
-   "dark_sha256": "67a543b520c27dfdb23ef7c241846da2b7ad1753999dcceb6f27c20deb8a22da"
+   "dark_sha256": "83411f5eb470f8df5bcf77e2d5f3ce363611b9e3d7845e274801921abcfa7e02"
   },
   {
    "cell": "cell-026",
    "light": "cell-026-light.svg",
-   "light_sha256": "984dfdfe69b530c6723a2ebad97b3ad0fb9077d900ddee2d3dde7b7e555115fc",
+   "light_sha256": "9e8440e7a59212b918d81ead3003c8e70b29769cd815b7778b86ed65ce1de0f6",
    "dark": "cell-026-dark.svg",
-   "dark_sha256": "86c291251a9ba8e15e1bcfed2fa6c6b148ed78c0376fc0b23d7f7f179fc73c63"
+   "dark_sha256": "e99a74811981049e93badea989aee1aa412b0c2acdd67cbf675a3ce8d0c3bb49"
   },
   {
    "cell": "cell-027",
    "light": "cell-027-light.svg",
-   "light_sha256": "346609e85c3b960a466367dd797f40738a55febf7aa520a8e1673d7b4591d2e6",
+   "light_sha256": "4076cb35976640cd0d0de765b6bdcbfc6c88450c533b545deccdc4d25e1333f3",
    "dark": "cell-027-dark.svg",
-   "dark_sha256": "9637d139f17d224faf2cee8ff13014615dc4669df42ea3dc78b9bc9db8991a14"
+   "dark_sha256": "b36ee477b94e0743896602a7d845e84596b2d8e378b9860a5c3e7794424fd9f7"
   },
   {
    "cell": "cell-029",
    "light": "cell-029-light.svg",
-   "light_sha256": "5f4c10b40712911118599598109bd3aeadefd64436d2a48a2ae92d0922e8b11e",
+   "light_sha256": "1a546ea7c0e5bb95968d91a02f5027c1677c4dd6d89295ce26b321953f1aa007",
    "dark": "cell-029-dark.svg",
-   "dark_sha256": "2983c9e64ac0060c4986d124125758d1b928f6380624c5f60f962332032bc524"
+   "dark_sha256": "0f4048c0be5cc6f6b86254d34adfe482eaa88950840063d3e2db34f86dc5a4be"
   },
   {
    "cell": "cell-033",
    "light": "cell-033-light.svg",
-   "light_sha256": "fd2357e1564d1753bdc94608775ab497cdb44a2d0f1095114745554e513e538f",
+   "light_sha256": "efe06b24d1575ceb6e2f765cfe50fc6cdf545a4208ed989958cb7b724d8efb4f",
    "dark": "cell-033-dark.svg",
-   "dark_sha256": "30f4409c125350acc816f175fffe6923347f8ab91a6aa5532b884d25624f14ca"
+   "dark_sha256": "b9504f3f074a66b7fcec136c8426ed66ef0d044fb1fbf2f69d3dccb149476512"
   },
   {
    "cell": "cell-035",
    "light": "cell-035-light.svg",
-   "light_sha256": "b1a849ff4b8fe5007c12abe30bc77392101bd07e997bb5379a97c24a1777a895",
+   "light_sha256": "87f5bbbddab278c9939c7c59cb18f9fd96bd69612989678fc837b7e8498c577d",
    "dark": "cell-035-dark.svg",
-   "dark_sha256": "59d0fc5ac2188bf092286dfc1fb745d3e6f3ded0198a138182b7fb9e21577654"
+   "dark_sha256": "e8fe94fd42e38dbebafa2c09dd68990225cc3f9596c6b05ac72260ea6550721f"
   },
   {
    "cell": "cell-040",
    "light": "cell-040-light.svg",
-   "light_sha256": "bc0d6136fbb5a6e132f8651c6fe1471d61654e1460f71c1bb28cc960ec126958",
+   "light_sha256": "1220a835900c1de83675f5f6ced39ec6e39b7f3ddc9a527494df9321198a69c7",
    "dark": "cell-040-dark.svg",
-   "dark_sha256": "41fa8f453e6d2cd60b2e9a06aae85631aa72f274589990dcf8141dfae7b8b84e"
+   "dark_sha256": "cca2a05987fb7652c7c6472fbdd086d05f6cdbdd252eb13b68a4866c18a4be0e"
   },
   {
    "cell": "cell-041",
    "light": "cell-041-light.svg",
-   "light_sha256": "c4fc1d328d6522b4b571de0bd98c12925ab758bc35d73fe6298fc13a27fd72c9",
+   "light_sha256": "fe60ce326fb78f454497160a2a5ecc77efa82608f00a0ac24f92cce4480ad0c7",
    "dark": "cell-041-dark.svg",
-   "dark_sha256": "670684190c6d29b056a5c8fd639063059baefeee21dc7a1411adc6cfec74099b"
+   "dark_sha256": "7935119415bcb8e8deff77efadbdcfc76f8c06854dc2695bc2160cb35a20f197"
   },
   {
    "cell": "cell-042",
    "light": "cell-042-light.svg",
-   "light_sha256": "69f8290b05d949e59fdf0c9211729976b0714d66ab1e7a879e8812be3c189758",
+   "light_sha256": "aeb74a0672f01502c26500e5a3c395e52e1dd4b63eb86324adedfb1d4999b183",
    "dark": "cell-042-dark.svg",
-   "dark_sha256": "e4a22127e1acf2137731d459677870bce7bd489ba3361a2de2d018af45b71922"
+   "dark_sha256": "ff76e5b51e89d8a9fdc6cfe1442603aa658a53f99a0257f8150e1398b46eb97b"
   },
   {
    "cell": "cell-046",
    "light": "cell-046-light.svg",
-   "light_sha256": "d96d44aa527ebced1ddd6c22d462a8ef17d74620e1a44d77fa8d2bb75e6f0117",
+   "light_sha256": "2d18fd80bba81a0ce24c00015074e34bf47c43593f1053da9068e33feab023f6",
    "dark": "cell-046-dark.svg",
-   "dark_sha256": "3a0acd128d81ee4dde5f66e04ca995d3405e14b59b708892d62b87e3fd2f13dc"
+   "dark_sha256": "986bf51106dcb6c3a8b0f6f892220e6f6d20fce7b229db76faa9a961dad9deb7"
   },
   {
    "cell": "cell-048",
    "light": "cell-048-light.svg",
-   "light_sha256": "046ec763805de940c3beac724f0fcde5d05bb899ac826a2a1f3b277a8eec31d8",
+   "light_sha256": "7dcaec9a639f514dd81114effc5e829bad361b3116af31ed9559d5f3f69cb105",
    "dark": "cell-048-dark.svg",
-   "dark_sha256": "7ee9f21558a95cf2de257b0620ab9f286f9807cb5f8cd50b91b2704f82993bc3"
+   "dark_sha256": "4c8130ebaf9b151affdd7e024e3f53937186977b3fad73e0b5feed614d6ea2c0"
   },
   {
    "cell": "cell-052",
    "light": "cell-052-light.svg",
-   "light_sha256": "4cf1f5fcf29de00788f60646e859064c28a8bca3ff724b9fb2dc0d687b3404b8",
+   "light_sha256": "d0f83ed74b3055d1b42f54fd9938a17908b0bb54b1d7d798fc103c24ec31bb3e",
    "dark": "cell-052-dark.svg",
-   "dark_sha256": "447c3d467392d633174fffe407b79293491b78f7720f8f3fa4e6ff46bf85f2a3"
+   "dark_sha256": "de816ad842af4b62aa9b8431a41a25de06ec2c31a29ee8fcd228025e0a67b61e"
   },
   {
    "cell": "cell-056",
    "light": "cell-056-light.svg",
-   "light_sha256": "dd248b2c7df0a8422e1cc34f62674b258f1295e7df41805791d5f476a6686764",
+   "light_sha256": "244a656d44a484a322100d0966a9b77c73c1bffdabd99aef1b415fc27fd28fc9",
    "dark": "cell-056-dark.svg",
-   "dark_sha256": "280b858219aad57892109c32fb5631c2e4809a49a3962504798ac0ccfcce939e"
+   "dark_sha256": "55d63cba6991be18e11392d26db931daef72e2b9648191c2096042bfb1e37443"
   }
  ],
  "interact": [],
- "cache_key": "a06038f19d4a7ea685af9a34a56e7bbe8b94ce963228601f43f1c8f5b080cec3"
+ "cache_key": "86739bf0e2b14be3b113ca87f0ec02408988bc5867efe82b04fd25c6d40b1d04"
 }

@@ -51,25 +51,25 @@ z
    </g>
    <g id="text_1">
     <g id="patch_4">
-     <path d="M 170.41875 104.607012 
-L 178.78125 104.607012 
-L 178.78125 92.928887 
-L 170.41875 92.928887 
+     <path d="M 171.566406 104.425762 
+L 177.633594 104.425762 
+L 177.633594 93.110137 
+L 171.566406 93.110137 
 z
 " style="fill: #181c22"/>
     </g>
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="174.6" y="101.527324" transform="rotate(-0 174.6 101.527324)">1</text>
+    <text style="font-size: 10px; font-family: 'Inter'; text-anchor: middle; fill: #e8eaed" x="174.6" y="101.385137" transform="rotate(-0 174.6 101.385137)">1</text>
    </g>
    <g id="text_2">
     <g id="patch_5">
-     <path d="M 170.41875 76.703113 
-L 178.78125 76.703113 
-L 178.78125 65.024988 
-L 170.41875 65.024988 
+     <path d="M 171.566406 76.521863 
+L 177.633594 76.521863 
+L 177.633594 65.206238 
+L 171.566406 65.206238 
 z
 " style="fill: #181c22"/>
     </g>
-    <text style="font-size: 10px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; text-anchor: middle; fill: #e8eaed" x="174.6" y="73.623426" transform="rotate(-0 174.6 73.623426)">1</text>
+    <text style="font-size: 10px; font-family: 'Inter'; text-anchor: middle; fill: #e8eaed" x="174.6" y="73.481238" transform="rotate(-0 174.6 73.481238)">1</text>
    </g>
    <g id="PathCollection_1">
     <path d="M 72.526829 104.180917 
@@ -98,12 +98,12 @@ z
 " clip-path="url(#p244ff250ea)" style="fill: #4c72b0"/>
    </g>
    <g id="text_3">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(64.09722 81.692516)">H1</text>
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(62.912142 94.010109)">α/2</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(66.047142 81.771063)">H1</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(63.111517 93.61875)">α/2</text>
    </g>
    <g id="text_4">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(268.243561 81.692516)">H2</text>
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Arial', 'DejaVu Sans', 'Liberation Sans', 'Bitstream Vera Sans', sans-serif; fill: #ffffff" transform="translate(267.058483 94.010109)">α/2</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(269.100358 81.771063)">H2</text>
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(267.257858 93.61875)">α/2</text>
    </g>
   </g>
  </g>

@@ -94,10 +94,76 @@ PNG_DPI = 100
 SETUP_TEMPLATE = r'''
 import sys as _sys
 _sys.path.insert(0, r"__FIGURES_DIR__")
+import glob as _glob
+import re as _re
 import matplotlib
 import matplotlib.pyplot as plt
+from matplotlib import font_manager as _font_manager
+from matplotlib.text import Text as _Text21
 from matplotlib_inline.backend_inline import InlineBackend
 import restyle
+
+# VIS-02b (ADR 0047 D2/D3): шрифт A в фигурах — Inter + JetBrains Mono из figures/fonts/*.ttf.
+# Регистрация через addfont, затем font.family = Inter; fallback для глифов, которых нет в Inter.
+for _font_path in sorted(_glob.glob(r"__FIGURES_DIR__/fonts/*.ttf")):
+    _font_manager.fontManager.addfont(_font_path)
+
+plt.rcParams['font.family'] = 'Inter'
+plt.rcParams['font.sans-serif'] = ['Inter', 'DejaVu Sans']
+plt.rcParams['font.monospace'] = ['JetBrains Mono', 'DejaVu Sans Mono']
+# mathtext: тот же Inter (svg.fonttype: none пишет font-family и у математических подписей).
+plt.rcParams['mathtext.fontset'] = 'custom'
+plt.rcParams['mathtext.rm'] = 'Inter'
+plt.rcParams['mathtext.it'] = 'Inter'
+plt.rcParams['mathtext.bf'] = 'Inter:bold'
+plt.rcParams['mathtext.sf'] = 'Inter'
+plt.rcParams['mathtext.tt'] = 'JetBrains Mono'
+plt.rcParams['mathtext.cal'] = 'Inter'
+# Без fallback на cmex10/STIX: иначе расширяемые символы пишут font-family: 'cmex10' (VIS-6: font-family — Inter).
+plt.rcParams['mathtext.fallback'] = 'None'
+
+# VIS-02b, Т.2 (типоразмеры D3): дефолт для фигур без явного figsize — одиночный (1,8) 9,5 pt;
+# правило кегля pt >= 13 * width_pt / 900 (рендер в колонку 900 px даёт >= 13 px).
+_DEFAULT_FIGSIZE21 = (9.0, 5.0)
+_DEFAULT_FONT_SIZE21 = 9.5
+_FONT_SIZE_KEYS21 = ('font.size', 'axes.titlesize', 'axes.labelsize', 'xtick.labelsize',
+                     'ytick.labelsize', 'legend.fontsize', 'legend.title_fontsize', 'figure.titlesize')
+plt.rcParams['figure.figsize'] = list(_DEFAULT_FIGSIZE21)
+for _k in _FONT_SIZE_KEYS21:
+    plt.rcParams[_k] = _DEFAULT_FONT_SIZE21
+
+
+def _apply_font_style21():
+    """Возвращает шрифт A после sns.set_theme (seaborn сбрасывает font.family в sans-serif/Arial)."""
+    plt.rcParams['font.family'] = 'Inter'
+    plt.rcParams['font.sans-serif'] = ['Inter', 'DejaVu Sans']
+    plt.rcParams['font.monospace'] = ['JetBrains Mono', 'DejaVu Sans Mono']
+
+
+def _apply_font_size21(figsize):
+    """Кегль по фактической ширине фигуры: pt = 13 * (figsize[0] * 72) / 900 (Т.2, правило D3)."""
+    if figsize is None:
+        width = float(plt.rcParams['figure.figsize'][0])
+        size = max(_DEFAULT_FONT_SIZE21, 13.0 * width * 72.0 / 900.0)
+    else:
+        size = 13.0 * float(figsize[0]) * 72.0 / 900.0
+    for _k in _FONT_SIZE_KEYS21:
+        plt.rcParams[_k] = size
+    return size
+
+
+_orig_figure21 = plt.figure
+
+
+def _figure_font21(*args, **kwargs):
+    # Перехват создания фигуры (plt.figure / plt.subplots и всё, что идёт через них): выставляем кегль
+    # по figsize[0] ДО создания осей; геометрия (figsize) не меняется.
+    _apply_font_style21()
+    _apply_font_size21(kwargs.get('figsize'))
+    return _orig_figure21(*args, **kwargs)
+
+
+plt.figure = _figure_font21
 
 matplotlib.rcParams['svg.hashsalt'] = 'env09-pilot'
 
@@ -131,6 +197,56 @@ def _flush_captures():
         _json.dump(_captures, _f, ensure_ascii=False)
 
 
+def _svg_font_ratio21(path):
+    """Кегль в колонке 900 px по фактическому SVG: max font-size × 900 / viewBox_width (VIS-6)."""
+    with open(path, encoding='utf-8') as _f:
+        _text = _f.read()
+    _m = _re.search(r'viewBox="([^"]+)"', _text)
+    if not _m:
+        return None
+    try:
+        _width = float(_m.group(1).replace(',', ' ').split()[2])
+    except Exception:
+        return None
+    _sizes = [float(_x) for _x in _re.findall(r'font-size:\s*([0-9.]+)px', _text)]
+    if not _sizes or _width <= 0:
+        return None
+    return max(_sizes) * 900.0 / _width
+
+
+def _save_light21(fig, lp, is_heavy):
+    if is_heavy:
+        fig.savefig(lp, format='png', dpi=__PNG_DPI__, bbox_inches='tight')
+    else:
+        fig.savefig(lp, format='svg', bbox_inches='tight', metadata={"Date": None})
+        if _png_copy[0]:   # ENV-47: та же процедура, что у PNG-кадра (dpi, tight) — для сверки с кадром
+            fig.savefig(lp[:-4] + '.png', format='png', dpi=__PNG_DPI__, bbox_inches='tight')
+
+
+def _enforce_min_font21(fig, lp):
+    """VIS-6: max font-size × 900 / viewBox_width ≥ 13 для сохранённой светлой фигуры.
+
+    Правило D3 pt ≥ 13 × width_pt / 900 считается от фактического viewBox (bbox_inches='tight' может быть шире
+    figsize и/или текст задан явным fontsize в ноутбуке). Если после сохранения правило нарушено, все тексты
+    фигуры масштабируются (иерархия кеглей сохраняется) и снимок пересохраняется; figsize не меняется.
+    """
+    ratio = _svg_font_ratio21(lp)
+    for _ in range(8):
+        if ratio is None or ratio >= 13.0:
+            return ratio
+        factor = 13.0 / ratio * 1.002
+        for _t in fig.findobj(_Text21):
+            try:
+                _size = _t.get_fontsize()
+            except Exception:
+                continue
+            if _size and _size > 0:
+                _t.set_fontsize(_size * factor)
+        _save_light21(fig, lp, False)
+        ratio = _svg_font_ratio21(lp)
+    return ratio
+
+
 def _capture_open(after_light):
     """Снимает все открытые фигуры: light → after_light() → dark; закрывает и регистрирует захват."""
     fignums = sorted(plt.get_fignums())
@@ -143,12 +259,11 @@ def _capture_open(after_light):
         _seq[0] += 1
         if is_heavy:
             lp = _capture_dir + "/fig_%03d_light.png" % idx
-            fig.savefig(lp, format='png', dpi=__PNG_DPI__, bbox_inches='tight')
+            _save_light21(fig, lp, True)
         else:
             lp = _capture_dir + "/fig_%03d_light.svg" % idx
-            fig.savefig(lp, format='svg', bbox_inches='tight', metadata={"Date": None})
-            if _png_copy[0]:   # ENV-47: та же процедура, что у PNG-кадра (dpi, tight) — для сверки с кадром
-                fig.savefig(lp[:-4] + '.png', format='png', dpi=__PNG_DPI__, bbox_inches='tight')
+            _save_light21(fig, lp, False)
+            _enforce_min_font21(fig, lp)
         shots.append((num, idx))
     after_light()
     for num, idx in shots:

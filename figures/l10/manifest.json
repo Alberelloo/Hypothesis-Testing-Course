@@ -3,29 +3,29 @@
  "lesson": "10. Futility-анализ",
  "notebook_sha256": "2efa958feeff5a373ca1ad591344ad441362f53918716be054aae99aa0c9d7e8",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "534c61491adf86fe064fec10d2b761bd05fcd2b34b12f56f0680fd32267bdede",
+ "tool_sha256": "25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
    "cell": "l10-recursion-steps",
    "light": "l10-recursion-steps-1-light.svg",
-   "light_sha256": "cf835d8d9ab1ce6db5fee0c6d7d6423865397b3d9ea9f72623f193ea623cebe2",
+   "light_sha256": "8a12f786845ced6cc8bb9831bfd303e4f16b153f47f5bf71763aff1bad0d532b",
    "dark": "l10-recursion-steps-1-dark.svg",
-   "dark_sha256": "1c31eb4d04fa3a7af3e95c13a31bdfa644cc732b9c13866883d496474a613a29"
+   "dark_sha256": "e3d369895dafe0dc64c42480178e859b71136e4f1ea03214fec791331879d643"
   },
   {
    "cell": "l10-recursion-steps",
    "light": "l10-recursion-steps-2-light.svg",
-   "light_sha256": "521745cf73150ba73ee8c4b28e9b00cb28ca28d24831cbf4373fc39aa377de21",
+   "light_sha256": "0380463c62daddbbc6bbd4d4464cba20324e49e2341b75e180cc919936d03b41",
    "dark": "l10-recursion-steps-2-dark.svg",
-   "dark_sha256": "3f6ab5a938a4e4beba2f39084a194e6ab488ceaa94daba545f12305ae0d92ec6"
+   "dark_sha256": "8e4367681b40de83472fad4e873708860e994f5aebc606ac28d2e28becdff163"
   },
   {
    "cell": "l10-recursion-steps",
    "light": "l10-recursion-steps-3-light.svg",
-   "light_sha256": "b25eac3bb19ca5ab91d754b27bf1681be54fe5f50b0cb7fe33c43cb07ca4ffde",
+   "light_sha256": "08609cfe0d15ec6b87ed50cac7080a05cd186accf04ea2b545bd2dd399721911",
    "dark": "l10-recursion-steps-3-dark.svg",
-   "dark_sha256": "8da414a6dc3577324e343df4248bf9c1e94254d5372a2f6ae8ef4300a266dbb6"
+   "dark_sha256": "a334d12d0e01175330ad0ffefe6894bec50bde27c5cb5f5d31d80994955bf15a"
   }
  ],
  "interact": [
@@ -421,8 +421,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.24518558799900347,
-   "t_frames": 2.7077660960003413,
+   "t_first": 0.25050771599990185,
+   "t_frames": 3.0489508369996656,
    "params": [
     {
      "name": "theta",
@@ -842,8 +842,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.07506481900054496,
-   "t_frames": 1.2411382529990078,
+   "t_first": 0.09783707299993694,
+   "t_frames": 1.627793888999804,
    "params": [
     {
      "name": "z_t",
@@ -1275,8 +1275,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.1383189839998522,
-   "t_frames": 133.71587151200038,
+   "t_first": 1.0846330549998129,
+   "t_frames": 120.90759432599998,
    "params": [
     {
      "name": "K",
@@ -1307,5 +1307,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "28e42123bc28fdb565048fde2778085d9f5f540e6e79abcb6f5723d7ced9a780"
+ "cache_key": "bb0dbb09170115896149885ade5aa634c8675f738f5b206bef2aafa09174543b"
 }
