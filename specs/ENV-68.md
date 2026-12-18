@@ -130,7 +130,7 @@ Q29_IDENTIFIERS = {
 | Тест | Что делает | Почему зеленеет |
 |---|---|---|
 | `test_Q29.py::test_inv_1[B05]` (`:311-335`) | `have == need`, `q29_check == []`, `q29_params_errors == []` | `have` дополняется `Q29_IDENTIFIERS` (правка теста — третий член) |
-| `test_Q32.py::test_inv_2[B05]` (`:251-277`) | то же + `params={}` отвергает чистые `Q29_PARAMS` | третий член в объединении; `params={}` по-прежнему отвергает 8 |
+| `test_Q32.py::test_inv_2[B05]` (`:251-277`) | то же + `params={}` отвергает чистые `Q29_PARAMS` | третий член в объединении; `params={}` по-прежнему отвергает все чистые `Q29_PARAMS` (5 — поправка в Т.2) |
 | `test_Q32.py::test_inv_4_q29_fast_suite_green` (`:564-570`) | подпроцесс `pytest tests/test_Q29.py -m "not slow"` | следует за test_Q29 |
 | `test_B14b.py::test_inv_6_test_b05_numbers_green…` (`:1317-1327`) | подпроцесс `test_B05::test_inv_1`; коммиты «B14b:» не трогают `test_B05.py` | следует за test_B05; ENV-68 коммит — не «B14b:» |
 | `test_B06a.py::test_inv_6_site_builds_and_b01_b05_suites_green` (`:427-434`) | `build_site` rc 0 + подпроцесс B01…B05 | следует за test_B05 |
