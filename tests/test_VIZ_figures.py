@@ -1024,6 +1024,8 @@ def test_inv_vis15_lesson_sums_match_aggregates():
     assert problems == [], problems
     for key in CRITERIA:
         assert key in report['violations'], key
+    # ровно пять критериев спеки: диагностика B2 (duplicate_b2) в violations/храповик не входит
+    assert set(report['violations']) == set(CRITERIA), sorted(set(report['violations']) ^ set(CRITERIA))
     for key in ('kegel', 'foreign_color', 'aspect_non_d3'):
         assert set(report['violations'][key]) == {'static', 'interact'}, key
 
@@ -1051,6 +1053,12 @@ def test_inv_vis15_detector_report_mutations_caught():
     broken = copy.deepcopy(report)
     broken['lessons']['p5'] = copy.deepcopy(next(iter(report['lessons'].values())))
     assert report_problems(broken, manifests)
+    # пропущенная фигура в разделе занятия: totals сходится с манифестами, но сумма по занятиям — нет
+    broken = copy.deepcopy(report)
+    slug = sorted(broken['lessons'])[0]
+    broken['lessons'][slug]['static_figures'] -= 1
+    assert report_problems(broken, manifests) == []
+    assert lesson_sum_problems(broken), 'пропущенная фигура в занятии не поймана суммой по занятиям'
 
 
 def test_inv_vis16_violations_not_above_baseline():
