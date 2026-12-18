@@ -1815,8 +1815,17 @@ Docker 65 passed / 1 skipped (skip — docker-id), slow 25 passed 26,5 с, бы�
 базовой линии (база `tests/fixtures/viz-figures-baseline.json` после VIS-02b; пересчёт — VIS-06).
 
 ### VIS-06 · Пилот: фигуры лекций 06, 07, 09 — превью, попилотная база, храповик
-**Статус:** spec (спека написана 2026-12-18: `specs/VIS-06.md` — Т.1–Т.7, инварианты VIS-17, VIS-18, VIS-50…VIS-54) ·
-**Трудоёмкость:** M · **Зависит от** VIS-02b, VIS-05 (закрыты)
+**Статус:** done (2026-12-18, ревью PASS; коммиты `fc4fd1b` кодер, `15a4a62` тестер, `9554937` ревьюер; спека `specs/VIS-06.md`;
+инварианты VIS-17, VIS-18, VIS-50…VIS-54) · **Трудоёмкость:** M · **Зависит от** VIS-02b, VIS-05 (закрыты)
+**Итог:** превью `figures/viz/preview.html` (7211 Б, 19 пар light/dark: 18 SVG + 1 PNG `l09 TwqqpRb125sI`, без внешних URL/JS,
+детерминизм; генератор `figures/viz/build_preview.py`, stdlib) + попилотная база `tests/fixtures/viz-figures-pilot-baseline.json`
+(l06: 2 чужих цвета, aspect 5+21; l07: 1, 4+21; l09: 1, 6+6; дубли 0, абзац 0, кегль 0) + `tests/test_VIS06.py` (22 кейса).
+`TOOL_FILES` и `figures/<slug>/` не тронуты, 24/24 манифеста свежие (`tool_sha256` = `25a05e1e…1cfa`), перевыгонки нет, `reports/
+viz-figures.json` байт-равен; «честные» чужие цвета не скрыты (`allowed_extra_colors == []`): l06 `#DD8452` + 238 hex heatmap (237
+шагов RdBu + `#edb120`), l07 `#DD8452`, l09 `#8172B3`. Прогоны: Docker 134 passed / 7 skipped (skip — 3 docker-id VIS-06, 1
+docker-id VIS-02b, 3 headless), slow 25 passed 25,3 с; ревьюер — 84 passed / 4 skipped + slow 25 passed.
+**Замечания ревьюера (не блокируют):** проза «238 hex (RdBu) + #edb120» (фактически 237 + 1 = 238); `--verify` — skip в образе и
+npipe на хосте (эквивалент `_verify_lesson == []` подтверждён); `ENV26` в сводке тестера — пре-существующий headless-skip.
 **Уточнение фактами кода (2026-12-18, архитектор):** пилот уже рисует семантическими константами h0/h1/target/neutral (`restyle.py`
 перекрашивает только роли темы, не данные), типоразмеры D3 уже в VIS-02b (`runner.py`: дефолт 1,8 и перехват `plt.figure`); цветá
 данных seaborn-deep не перекрашиваются без правки ноутбуков; правка `TOOL_FILES` (`runner.py`/`restyle.py`/`rc`/`style/dark.mplstyle` и
