@@ -1,26 +1,34 @@
 # Тест-отчёт VIS-01
 
-**Задача:** VIS-01 (круг 2) · **Спека:** `specs/VIS-01.md` · **Роль:** тестер (`tester-vis01`) · **Ветка:** `autonomous-merged` ·
-**HEAD:** этап 1 — `1b4523d` + правки тестов; этап 2 — `3f8be76` (правки тестера и отчёт этапа 1 закоммичены форманом; рабочее дерево чистое) ·
-**Базы:** содержимого `dace30a`, границ `cb98712` · **Дата:** 2026-12-18.
-**Окружение:** этап 1 — нативный `.venv-tests` (Python 3.13.3, pytest 9.2.0, seaborn 0.13.2, matplotlib 3.10.9); этап 2 — рабочий контур
-**Docker `course-tests:latest` (Python 3.12.16, пины `tests/requirements-tests.txt`)** по указанию формана; нативный запуск на этапе 2 не
-использовался. Ничего не устанавливалось.
+**Задача:** VIS-01 (круги 2–3) · **Спека:** `specs/VIS-01.md` · **Роль:** тестер (`tester-vis01`) · **Ветка:** `autonomous-merged` ·
+**HEAD:** этап 1 — `1b4523d` + правки тестов; этап 2 — `3f8be76` (правки тестера и отчёт этапа 1 закоммичены форманом);
+**круг 3 — `1a81c3b`** (исправление по ревью: docstring `figures/palette.py` и генератора, ADR 0047 рев. 4; отчёт этапа 2 закоммичен
+форманом в `53f67de`) · **Базы:** содержимого `dace30a`, границ `cb98712` · **Дата:** 2026-12-18.
+**Окружение:** этап 1 — нативный `.venv-tests` (Python 3.13.3, pytest 9.2.0, seaborn 0.13.2, matplotlib 3.10.9); этап 2 и круг 3 — рабочий
+контур **Docker `course-tests:latest` (Python 3.12.16, пины `tests/requirements-tests.txt`)** по указанию формана; нативный запуск после
+этапа 1 не использовался. Ничего не устанавливалось.
 
 ## Сводка
 - Инвариантов в спеке: 6 (VIS-1, VIS-2, VIS-3, VIS-22, VIS-23 с подпунктами а–д, VIS-24) — 10 проверяемых пунктов.
 - Покрыто тестами: 10 / 10 (каждый пункт — отдельный тест с ID инварианта в имени; 30 тестов в `tests/test_VIS01.py`).
-- Прошло / упало по инвариантам: **30 / 0** (этап 1, нативно; этап 2, Docker — те же 30 зелёные; пропусков нет — seaborn есть в обоих окружениях,
-  проверка `light.mplstyle` выполнена, не скипнута).
+- Прошло / упало по инвариантам: **30 / 0** — этап 1 (нативно), этап 2 и **круг 3 на HEAD `1a81c3b`** (Docker): те же 30 зелёные;
+  пропусков нет — seaborn есть в обоих окружениях, проверка `light.mplstyle` выполнена, не скипнута.
 - **Итоговый вердикт тестера: ALL_PASS** — все 10 пунктов инвариантов и критерий 6 спеки зелёные (142 passed, 31 skipped — все скипы
   объяснимы контейнером: 24 × docker-id ENV-28, 7 × нет headless-браузера; 0 failed).
+- **Круг 3 (по ревью, FIX с одной причиной):** причина закрыта без побочных изменений — в `1a81c3b` изменены только docstring
+  `figures/palette.py` (через `PALETTE_HEADER` и docstring `design/build_tokens.py`): 7 констант (`DARK_TEXT/MUTED/BORDER/PLATE/BG`,
+  `THEME_TEXT`, `LIGHT_FILLS` × 4) побайтно равны кругу 2, AST генератора без docstring равен, из 6 выводов генератора отличается только
+  `palette.py`, `--check` rc=0; `restyle.py`/`restyle_gif.py`/`build.py`/24 манифеста в диффе от `cb98712` по-прежнему пусты (VIS-23 а–д
+  зелёные тестами и прямым diff). Раздел «Круг 3».
 - Полный быстрый набор (прогон формана, Docker, 4 контейнера, HEAD `1b4523d` + правки тестов): **9 failed / 4981 passed / 89 skipped /
   154 deselected**; все 9 красных вне VIS-01: 8 — регрессия ENV-67 (воспроизведена на базе `cb98712` без VIS-01, 4 failed/4 passed в каждом
   из двух прогонов; 2 из 8 перепроверены мной на HEAD — причина та же: карта Q29 для «Источников» л10), 1 — артефакт untracked-отчёта тестера
   (зелёный после коммита: форман 115 passed/24 skipped, мой прогон — PASSED). Набор не зелёный по причинам вне задачи — ENV-68 в бэклоге.
-- Этап: **2 из 2** (выполнен: набор критерия 6 — раздел «Этап 2», полный быстрый набор — там же).
-- Что изменено тестером: этап 1 — `tests/test_VIS01.py` (+3 теста, усилены 2) и этот отчёт (закоммичены форманом в `3f8be76`); этап 2 — только
-  этот отчёт (раздел «Этап 2», «Сводка», сняты устаревшие оговорки). Тестер не коммитил ничего.
+  На круг 3 полный набор форманом не перегонялся (правка — docstring двух файлов и текст ADR; набор критерия 6 на круг 3 — прогон формана
+  `test_VIS01 + test_ENV46 + test_ENV28 + test_ENV01`: 114 passed, 24 skipped).
+- Этап: **2 из 2** выполнен (раздел «Этап 2»); **круг 3** — раздел «Круг 3».
+- Что изменено тестером: этап 1 — `tests/test_VIS01.py` (+3 теста, усилены 2) и этот отчёт (закоммичены форманом в `3f8be76`); этап 2 и
+  круг 3 — только этот отчёт (разделы, «Сводка», сняты устаревшие оговорки). Тестер не коммитил ничего; тесты в круге 3 не менялись.
 
 **Усиления тестов, сделанные тестером (этап 1):**
 1. **VIS-1** — добавлен параметризованный детектор по каждому из шести файлов (`test_inv_1_vis1_detector_drift_in_each_file_fails_check`):
@@ -950,6 +958,127 @@ FAILED tests/test_Q29.py::test_inv_1_q29_keys_complete_precise_and_unconfirmed_m
 - Полный быстрый набор: 9 failed / 4981 passed / 89 skipped / 154 deselected — **все красные вне VIS-01** (8 — ENV-67/ENV-68, репро на
   `cb98712`; 1 — артефакт untracked, зелёный после коммита).
 - **Итоговый вердикт тестера по VIS-01: ALL_PASS.**
+
+## Круг 3 (исправление по ревью — коммит `1a81c3b`)
+
+**Причина ревьюера** (`reports/reviewer-VIS-01.md`, вердикт FIX): сгенерированный `figures/palette.py` (docstring из `PALETTE_HEADER`
+и docstring модуля `design/build_tokens.py`) называл читателями констант `restyle.py`/`restyle_gif.py`, хотя по решению формана в VIS-01
+константы читает только `fix_dark_svg.py` (перевод `restyle*` — VIS-02b). **Правка кодера:** два docstring, перегенерация `palette.py`,
+ADR 0047 («Контекст», «Альтернативы», ревизия 4), раздел «Круг 3» в `reports/coder-VIS-01.md`.
+
+Условия проверки: HEAD `1a81c3b` на `autonomous-merged`; контур — Docker `course-tests:latest` (Python 3.12.16); тесты в круге 3 не менялись
+(правка — текст, инварианты те же). `git status --short` на момент прогона: только untracked `reports/reviewer-VIS-01.md` (отчёт ревьюера,
+не тестера; путь разрешён `ALLOWED_RX`).
+
+### 3.1. `tests/test_VIS01.py` целиком на HEAD `1a81c3b` — PASS
+
+```
+docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest python -m pytest tests/test_VIS01.py -q -m "not slow" -p no:cacheprovider -rfEs
+..............................                                           [100%]
+30 passed in 10.81s
+```
+
+Лог: `%TEMP%\vis01_tester\round3_vis01.log`, rc=0; 0 failed, 0 skipped, 0 deselected. Все 10 пунктов (VIS-1, VIS-2, VIS-3, VIS-22,
+VIS-23 а–д, VIS-24) зелёные на новом HEAD — в том числе VIS-1 (перегенерированный `palette.py` байт-равен выводу нового генератора,
+`--check` rc=0), VIS-22 (ADR рев. 4) и VIS-23(д) (дополненный отчёт кодера: статус VIS-02b сохранён, запрещённых формулировок нет).
+
+### 3.2. Что изменилось в `1a81c3b` — только текст docstring
+
+`git show 1a81c3b --stat`: 4 файла — `design/build_tokens.py` (+9/−5), `docs/decisions/0047-visual-language.md` (+10/−7),
+`figures/palette.py` (+6/−4), `reports/coder-VIS-01.md` (+25). `git show 1a81c3b -- figures/palette.py design/build_tokens.py`: в
+`build_tokens.py` затронуты docstring модуля (строки 9–13: «константы; в VIS-01 читает только figures/fix_dark_svg.py … перейдут в VIS-02b»)
+и текст `PALETTE_HEADER` (строки 244–252); в `palette.py` — только docstring модуля (строки 1–10). Ни одного изменённого оператора.
+
+Строгое сравнение ревизий `3f8be76` (круг 2) и `1a81c3b` (круг 3) — обе выгружены `git show` во временные файлы, сравнение в Docker
+(`%TEMP%\vis01_tester\round3_ast.py` → `round3_ast.out`):
+
+```
+python 3.12.16
+=== figures/palette.py: константы (значения модуля) ===
+константы (круг 3): 7 ['DARK_BG', 'DARK_BORDER', 'DARK_MUTED', 'DARK_PLATE', 'DARK_TEXT', 'LIGHT_FILLS', 'THEME_TEXT']
+  DARK_BG      '#111418'                    -> '#111418'                    равны
+  DARK_BORDER  '#2b313a'                    -> '#2b313a'                    равны
+  DARK_MUTED   '#9aa3af'                    -> '#9aa3af'                    равны
+  DARK_PLATE   '#181c22'                    -> '#181c22'                    равны
+  DARK_TEXT    '#e8eaed'                    -> '#e8eaed'                    равны
+  LIGHT_FILLS  ('#ffffff', '#f8f8f8', '#f0f0f0', '#eaeaea') -> ('#ffffff', '#f8f8f8', '#f0f0f0', '#eaeaea') равны
+  THEME_TEXT   '#262626'                    -> '#262626'                    равны
+набор и значения констант совпадают: True
+текст после docstring байт-равен (константы, комментарии, LIGHT_FILLS): True
+AST без docstring равен: True
+=== design/build_tokens.py: логика без docstring модуля и без текста PALETTE_HEADER ===
+AST равен: True
+PALETTE_HEADER изменился (ожидание — да, только текст): True
+PALETTE_SELECTORS равны: True
+имена функций генератора равны: True
+=== генератор круга 2 на HEAD: вывод должен совпасть с коммитом (в файлах меняется только palette.py) ===
+render_all(круг 2) == render_all(круг 3): False
+  env/css/app.css                    в HEAD == вывод круга 3: True | == вывод круга 2: True
+  env/js/plotly-theme.js             в HEAD == вывод круга 3: True | == вывод круга 2: True
+  site/extra.css                     в HEAD == вывод круга 3: True | == вывод круга 2: True
+  figures/style/dark.mplstyle        в HEAD == вывод круга 3: True | == вывод круга 2: True
+  figures/style/light.mplstyle       в HEAD == вывод круга 3: True | == вывод круга 2: True
+  figures/palette.py                 в HEAD == вывод круга 3: True | == вывод круга 2: False
+=== design/build_tokens.py --check в контейнере на HEAD ===
+rc = 0 | design/tokens.json: OK
+```
+
+Вывод: `render_all` кругов 2 и 3 различается **только** `palette.py` (его docstring) — остальные пять файлов генератор выводит
+побайтно так же; в HEAD все шесть файлов равны выводу генератора круга 3. Значения констант соответствуют токенам (`themes.dark.*`,
+`figure.light.text`, `figure.light.plate-fills`) — это же подтверждает VIS-23(в) (`fix_dark_svg` читает те же значения).
+
+### 3.3. VIS-23 (а, б, в, г, д) на HEAD `1a81c3b` — PASS
+
+Тесты (в прогоне 3.1): `test_inv_5_vis23a_manifests_untouched_and_tool_sha`, `test_inv_5_vis23a_detector_changed_tool_byte_changes_hash`,
+`test_inv_5_vis23b_build_py_untouched`, `test_inv_5_vis23b_detector_palette_in_tool_files_is_violation`,
+`test_inv_5_vis23c_fix_dark_svg_constants_equal_tokens`, `test_inv_5_vis23g_diff_touches_no_figure_pipeline_files`,
+`test_inv_5_vis23d_report_status_is_deferred_to_vis02b` — все PASSED. Прямые git-проверки (вывод команд; текст после `#` — мои пояснения,
+не вывод git):
+
+```
+$ git diff --stat cb98712 HEAD -- figures/restyle.py figures/restyle_gif.py figures/build.py figures/palette.py
+ figures/palette.py | 18 ++++++++++++++++++      # первые три пусты; palette.py — новый файл круга 2 (18 строк)
+$ git diff --stat cb98712 HEAD -- 'figures/*/manifest.json'
+(пусто)                                rc=0     # манифестов в git: 24 (git ls-files 'figures/*/manifest.json')
+$ git diff --name-only 3f8be76 HEAD
+design/build_tokens.py
+docs/decisions/0047-visual-language.md
+figures/palette.py
+reports/coder-VIS-01.md
+reports/tester-VIS-01.md            # отчёт этапа 2 (53f67de); сам 1a81c3b — первые четыре
+$ git diff --name-only cb98712 HEAD | wc -l   → 17 путей (как на этапе 2; docs/PROGRESS.md пока нет)
+$ git diff --quiet cb98712 HEAD -- figures/build.py        rc=0
+$ git diff --quiet cb98712 HEAD -- figures/restyle.py      rc=0
+$ git diff --quiet cb98712 HEAD -- figures/restyle_gif.py  rc=0
+$ git status --short -- figures tests/test_ENV46.py        (пусто)
+```
+
+| Пункт | Статус | Основание |
+|---|---|---|
+| (а) 24 манифеста байт-равны `cb98712`, `tool_sha256 == _env_hashes(занятие)[2]` | PASS | дифф манифестов пуст; тест + детектор PASSED (docker не нужен) |
+| (б) `build.py` байт-равен `cb98712`, `palette.py` не в `TOOL_FILES` | PASS | `git diff --quiet … build.py` rc=0 (в базе `palette.py` не существовало); тест + детектор PASSED |
+| (в) константы `fix_dark_svg` = токенам | PASS | тест PASSED; таблица 3.2 — значения не менялись с круга 2 |
+| (г) в диффе нет манифестов, `restyle*.py`, `build.py` | PASS | прямые проверки rc=0; тест PASSED |
+| (д) отчёт кодера: статус VIS-02b, нет запрещённых формулировок | PASS | тест PASSED по рабочему файлу с разделом «Круг 3» |
+
+### 3.4. ADR 0047 рев. 4 — согласовано с решением формана
+
+`git show 1a81c3b -- docs/decisions/0047-visual-language.md`: «Контекст» — «шести местах — источник и пять потребителей» (`app.css`,
+`plotly-theme.js`, `restyle.py`, `restyle_gif.py`, `dark.mplstyle`, `fix_dark_svg.py`) с оговоркой, что infra-audit §7 п. 1 называет 5 мест
+без `restyle_gif.py`, а фактический счёт — по базе `cb98712`; строка таблицы «Альтернативы» («оставить литералы») обновлена с «пяти» на
+«шесть»; добавлена ревизия 4 («без изменений решений»). Упоминания `restyle` в ADR на HEAD — 18 строк, 25 вхождений (`Select-String … -Pattern 'restyle'`),
+все в контексте «исторически хранили литералы» / «файлы хеша инструмента, VIS-01 не трогает» / «хранят литералы до VIS-02b» / «VIS-02b
+переводит»; ни одно не говорит, что `palette.py` читают `restyle*.py`, т.е. противоречие, названное ревьюером, снято и не перенесено в ADR.
+Новых чисел с единицами (px/МБ/ч/%) правка не добавила; тесты VIS-22 (`test_inv_4_vis22_adr_is_draft_with_decisions`,
+`test_inv_4_vis22_numbers_with_units_have_source`) — PASSED. Число «6» в «Контексте» перечислимо по списку файлов в том же предложении.
+
+### 3.5. Итог круга 3
+
+- Причина ревьюера закрыта: читатель констант в docstring `palette.py`/генератора — только `fix_dark_svg.py`, `restyle*` — VIS-02b.
+- Побочных изменений нет: константы, логика генератора и 5 из 6 генерируемых файлов побайтно неизменны; `--check` rc=0.
+- `tests/test_VIS01.py` на HEAD `1a81c3b`: **30 passed / 0 failed**. VIS-23 а–д — PASS (тесты + прямой diff). VIS-24: 17 путей диффа
+  `cb98712..HEAD`, все разрешены (в т.ч. 4 пути круга 3 и untracked отчёт ревьюера).
+- **Вердикт тестера по кругу 3: ALL_PASS.**
 
 ## Полный лог прогона (этап 1)
 
