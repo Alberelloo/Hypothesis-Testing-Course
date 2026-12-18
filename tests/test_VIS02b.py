@@ -20,15 +20,22 @@
                                         меняется при изменении байта любого файла TOOL_FILES (включая palette.py).
   VIS-41  структурный + исполняемость    ровно 24 `figures/<slug>/manifest.json`; у каждого tool_sha256 ==
                                         `_env_hashes(занятие)[2]`, notebook_sha256 == sha256(ноутбука),
-                                        requirements_sha256 == sha256(tests/requirements-tests.txt);
-                                        `build.py --verify` OK для всех 24 (без docker — skip, как test_ENV28).
+                                        requirements_sha256 == sha256(tests/requirements-tests.txt),
+                                        cache_key == `_cache_key(хеши, docker_image_id)`, `_manifest_ok`;
+                                        без docker исполняется тело `--verify` (`_verify_lesson`), сам `--verify`
+                                        OK для всех 24 (нужен docker — skip, как test_ENV28); детектор подмены
+                                        манифеста.
   VIS-42  контентный + детектор         `tests/test_ENV46.py` читает DARK_BG/DARK_TEXT атрибутами модуля (не
-                                        `ast.literal_eval`); ENV-94 сохранён: `restyle_gif(исходник)` == `-dark.gif`
+                                        `ast.literal_eval`); функция ENV-94 сохранена и не ослаблена (не skip,
+                                        утверждения на месте); ENV-94: `restyle_gif(исходник)` == `-dark.gif`
                                         для 6 GIF и DARK_BG/DARK_TEXT == --bg/--text тёмной темы app.css.
-  VIS-43  структурный                   ENV-1: ни один `.ipynb` не изменён (дифф задачи без `*.ipynb`),
-                                        notebook_sha256 24 манифестов равны sha256 источников.
-  VIS-44  структурный                   границы: дифф `fcf9046..<закрывающий VIS-02b>` ⊆ «Разрешённые пути»,
-                                        путей из «Не входит» нет; детекторы на списках и синтетической истории.
+  VIS-43  структурный                   ENV-1: ни один `.ipynb` не изменён (дифф задачи и полный дифф
+                                        `fcf9046..<закрывающий>` без `*.ipynb`), notebook_sha256 24 манифестов
+                                        равны sha256 источников.
+  VIS-44  структурный                   границы: дифф `d8f829e..<закрывающий VIS-02b>` ⊆ «Разрешённые пути»,
+                                        путей из «Не входит» нет; полный дифф `fcf9046..<закрывающий>` =
+                                        унаследованные BASE..START (коммит спеки, INHERITED_PATHS) ∪ задача;
+                                        детекторы на списках и синтетической истории.
 
 `VIS-7` (aspect) в VIS-02b не проверяется — обоснование в specs/VIS-02b.md «Что НЕ делается».
 """
@@ -49,6 +56,11 @@ from exec_helpers import ROOT
 
 BASE = 'fcf9046'          # база границ VIS-02b (закрывающий коммит VIS-02)
 START = 'd8f829e'         # коммит спеки VIS-02b: до него в BASE..START — только коммит спеки
+# Унаследованные пути BASE..START (коммит спеки d8f829e, форман): спека, учётные файлы формана, белый список
+# ENV01E. Заморожены историей; в дифф задачи (START..<закрывающий>) не входят и «Не входит» для кодера не считаются.
+INHERITED_PATHS = frozenset({
+    'IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md', 'specs/VIS-02b.md', 'tests/test_ENV01.py',
+})
 COURSE = ROOT / '1. Дизайн и анализ экспериментов'
 TOKENS = ROOT / 'design' / 'tokens.json'
 FIG = ROOT / 'figures'
@@ -232,6 +244,12 @@ def test_inv_vis6_detector_small_font_and_foreign_family_are_caught():
     foreign = ('<svg viewBox="0 0 900 300">'
                '<text style="font-size: 14px; font-family: \'DejaVu Sans\'">x</text></svg>')
     assert any('font-family' in p for p in vis6_problems('figures/l06/x-light.svg', foreign))
+    # маттекст: второе семейство (cmex10) при Inter в первом тексте — тоже нарушение (ловится любое объявление)
+    mathtext = ('<svg viewBox="0 0 900 300">'
+                '<text style="font-size: 14px; font-family: \'Inter\'">x</text>'
+                '<text style="font-size: 12px; font-family: \'cmex10\'">∫</text></svg>')
+    problems = vis6_problems('figures/l06/math-light.svg', mathtext)
+    assert any('font-family' in p and 'cmex10' in p for p in problems), problems
 
 
 # ---------------------------------------------------------------- VIS-38: регистрация шрифта и механизм кегля
@@ -318,19 +336,38 @@ def _run_vis38(tmp_path):
     return json.loads(lines[-1][len('RESULT='):])
 
 
+def vis38_template_problems(tpl, rc_lines):
+    """Нарушения VIS-38 в SETUP_TEMPLATE и некомментарных строках matplotlibrc: нет addfont для
+    `figures/fonts/*.ttf`, font.family/font.sans-serif != Inter, нет font.monospace JetBrains Mono, mathtext не
+    на Inter/с fallback; строки rc не равны ровно двум исходным (svg.hashsalt / svg.fonttype: none)."""
+    problems = []
+    if 'addfont' not in tpl or 'fonts/*.ttf' not in tpl:
+        problems.append('нет addfont для figures/fonts/*.ttf')
+    if "plt.rcParams['font.family'] = 'Inter'" not in tpl:
+        problems.append("font.family != 'Inter'")
+    if "plt.rcParams['font.sans-serif'] = ['Inter'" not in tpl:
+        problems.append("font.sans-serif != ['Inter', ...]")
+    if "'JetBrains Mono'" not in tpl or 'font.monospace' not in tpl:
+        problems.append('нет font.monospace с JetBrains Mono')
+    if 'mathtext.fontset' not in tpl or "mathtext.rm'] = 'Inter'" not in tpl:
+        problems.append('mathtext не настроен на Inter')
+    if "mathtext.fallback'] = 'None'" not in tpl:
+        problems.append('mathtext.fallback не None (расширяемые символы уйдут в cmex10)')
+    expected_rc = ['svg.hashsalt: env09-pilot', 'svg.fonttype: none']
+    if rc_lines != expected_rc:
+        problems.append(f'matplotlibrc: {rc_lines} != {expected_rc}')
+    return problems
+
+
 def test_inv_vis38_setup_template_registers_fonts_and_family():
     """VIS-38 (структурный): SETUP_TEMPLATE регистрирует `font_manager.addfont` для `figures/fonts/*.ttf`,
     задаёт font.family/font.sans-serif = Inter и font.monospace = JetBrains Mono; matplotlibrc сохраняет ровно
     `svg.hashsalt: env09-pilot` и `svg.fonttype: none`."""
     runner = _runner()
-    tpl = runner.SETUP_TEMPLATE
-    assert 'addfont' in tpl and 'fonts/*.ttf' in tpl, 'нет addfont для figures/fonts/*.ttf'
-    assert "plt.rcParams['font.family'] = 'Inter'" in tpl
-    assert "plt.rcParams['font.sans-serif'] = ['Inter'" in tpl
-    assert "'JetBrains Mono'" in tpl and "font.monospace" in tpl
     rc_lines = [ln.strip() for ln in (FIG / 'rc' / 'matplotlibrc').read_text(encoding='utf-8').splitlines()
                 if ln.strip() and not ln.strip().startswith('#')]
-    assert rc_lines == ['svg.hashsalt: env09-pilot', 'svg.fonttype: none'], rc_lines
+    problems = vis38_template_problems(runner.SETUP_TEMPLATE, rc_lines)
+    assert problems == [], problems
 
 
 def test_inv_vis38_setup_template_executes_addfont_and_finds_families(tmp_path):
@@ -358,16 +395,23 @@ def test_inv_vis38_setup_template_executes_addfont_and_finds_families(tmp_path):
 
 
 def test_inv_vis38_detector_foreign_family_and_no_font_settings():
-    """VIS-38, детектор: шаблон без addfont/без font.family — нарушение (проверки структурные, мутант ловится);
-    matplotlibrc без svg.fonttype: none — нарушение."""
+    """VIS-38, детектор: подменённый font.family (Arial), удалённый addfont, снятый mathtext.fallback и
+    matplotlibrc без `svg.fonttype: none` — нарушение (через vis38_template_problems, мутант ловится)."""
     runner = _runner()
-    assert 'addfont' in runner.SETUP_TEMPLATE and "font.family'] = 'Inter'" in runner.SETUP_TEMPLATE
-    mutated = runner.SETUP_TEMPLATE.replace("plt.rcParams['font.family'] = 'Inter'", "plt.rcParams['font.family'] = 'Arial'")
-    assert "font.family'] = 'Arial'" in mutated and not ("font.family'] = 'Inter'" in mutated)
+    tpl = runner.SETUP_TEMPLATE
     rc_text = (FIG / 'rc' / 'matplotlibrc').read_text(encoding='utf-8')
+    rc_lines = [ln.strip() for ln in rc_text.splitlines() if ln.strip() and not ln.strip().startswith('#')]
+    assert vis38_template_problems(tpl, rc_lines) == []
+    foreign = tpl.replace("plt.rcParams['font.family'] = 'Inter'", "plt.rcParams['font.family'] = 'Arial'")
+    assert foreign != tpl
+    assert any('font.family' in p for p in vis38_template_problems(foreign, rc_lines))
+    no_addfont = tpl.replace('addfont', 'noop')
+    assert any('addfont' in p for p in vis38_template_problems(no_addfont, rc_lines))
+    no_fallback = tpl.replace("plt.rcParams['mathtext.fallback'] = 'None'", '')
+    assert any('fallback' in p for p in vis38_template_problems(no_fallback, rc_lines))
     mutated_rc = [ln.strip() for ln in rc_text.replace('svg.fonttype: none', '# svg.fonttype: none').splitlines()
                   if ln.strip() and not ln.strip().startswith('#')]
-    assert mutated_rc != ['svg.hashsalt: env09-pilot', 'svg.fonttype: none']
+    assert any('matplotlibrc' in p for p in vis38_template_problems(tpl, mutated_rc))
 
 
 # ---------------------------------------------------------------- VIS-39: restyle* на palette.py
@@ -518,38 +562,86 @@ def test_inv_vis40_palette_in_tool_files_and_changes_tool_hash(tmp_path):
     before = copy._env_hashes(lesson)[2]
     assert before == copy._env_hashes(lesson)[2], 'хеш инструмента недетерминирован'
     assert before == build._env_hashes(build._find_lesson('l06'))[2], 'копия дерева TOOL_FILES ≠ реальному инструменту'
-    for rel in ('figures/palette.py', copy.TOOL_FILES[0], 'figures/restyle.py', 'figures/runner.py'):
+    # изменённый байт ЛЮБОГО файла TOOL_FILES (включая palette.py) меняет хеш инструмента
+    for rel in sorted(set(copy.TOOL_FILES)):
         victim = copy.ROOT / rel
+        assert victim.is_file(), rel
         data = victim.read_bytes()
         victim.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))
         assert copy._env_hashes(lesson)[2] != before, rel
         victim.write_bytes(data)
+        assert copy._env_hashes(lesson)[2] == before, rel
     # без palette.py в списке хеш другой — детектор видит именно включение файла
-    assert 'figures/palette.py' in copy.TOOL_FILES
+    saved = list(copy.TOOL_FILES)
+    copy.TOOL_FILES = [f for f in saved if f != 'figures/palette.py']
+    assert copy._env_hashes(lesson)[2] != before
+    copy.TOOL_FILES = saved
+    assert copy._env_hashes(lesson)[2] == before
 
 
 # ---------------------------------------------------------------- VIS-41: свежесть манифестов
 
+def vis41_manifest_problems(slug, m, nb_sha, req_sha, tool_sha, build, manifest_path=None):
+    """Нарушения VIS-41 у одного манифеста: slug, tool/notebook/requirements sha256 = текущим, cache_key =
+    _cache_key(хеши, docker_image_id) (docker не нужен); при manifest_path — _manifest_ok (файлы фигур/кадров
+    манифеста на месте). Пусто — свежий манифест."""
+    problems = []
+    if m.get('slug') != slug:
+        problems.append(f'{slug}: slug {m.get("slug")!r}')
+    if m.get('tool_sha256') != tool_sha:
+        problems.append(f'{slug}: tool_sha256 ≠ _env_hashes[2]')
+    if m.get('notebook_sha256') != nb_sha:
+        problems.append(f'{slug}: notebook_sha256 ≠ sha256(ноутбука)')
+    if m.get('requirements_sha256') != req_sha:
+        problems.append(f'{slug}: requirements_sha256 ≠ sha256(requirements-tests.txt)')
+    docker_id = m.get('docker_image_id')
+    if not docker_id:
+        problems.append(f'{slug}: нет docker_image_id')
+    else:
+        key = build._cache_key(nb_sha, req_sha, tool_sha, docker_id)
+        if m.get('cache_key') != key:
+            problems.append(f'{slug}: cache_key ≠ _cache_key(хеши, docker_image_id)')
+        if manifest_path is not None and not build._manifest_ok(manifest_path, key):
+            problems.append(f'{slug}: _manifest_ok — файлы фигур/кадров манифеста не на месте')
+    return problems
+
+
 def test_inv_vis41_manifests_fresh_hashes():
     """VIS-41: ровно 24 manifest.json; у каждого tool_sha256 == _env_hashes(занятие)[2] (с palette.py в
-    TOOL_FILES), notebook_sha256 == sha256(ноутбука), requirements_sha256 == sha256(requirements-tests.txt)."""
+    TOOL_FILES), notebook_sha256 == sha256(ноутбука), requirements_sha256 == sha256(requirements-tests.txt),
+    cache_key = _cache_key(хеши, docker_image_id), _manifest_ok (файлы на месте); без docker исполняется
+    остальное тело `build.py --verify` — `_verify_lesson` (тяжёлые ячейки, D4, interact-сетка и sha кадров)."""
     build = _build()
     manifests = _manifests()
     assert {p.parent.name for p, _ in manifests} == set(SLUGS)
     req_sha = _sha256(ROOT / 'tests' / 'requirements-tests.txt')
-    problems = []
+    problems, verify_problems = [], []
     for p, m in manifests:
         lesson = build._find_lesson(m['slug'])
         nb_sha, req, tool_sha = build._env_hashes(lesson)
-        if m.get('slug') != p.parent.name:
-            problems.append(f'{p.parent.name}: slug {m.get("slug")!r}')
-        if m.get('tool_sha256') != tool_sha:
-            problems.append(f'{p.parent.name}: tool_sha256 ≠ _env_hashes[2]')
-        if m.get('notebook_sha256') != nb_sha:
-            problems.append(f'{p.parent.name}: notebook_sha256 ≠ sha256(ноутбука)')
-        if m.get('requirements_sha256') != req_sha:
-            problems.append(f'{p.parent.name}: requirements_sha256 ≠ sha256(requirements-tests.txt)')
+        problems += vis41_manifest_problems(p.parent.name, m, nb_sha, req_sha, tool_sha, build, p)
+        verify_problems += [f'{p.parent.name}: {x}' for x in build._verify_lesson(m['slug'], lesson, p.parent)]
     assert problems == [], problems
+    assert verify_problems == [], verify_problems
+
+
+def test_inv_vis41_detector_tampered_manifest_is_caught():
+    """VIS-41, детектор: подмена tool_sha256 / notebook_sha256 / requirements_sha256 / cache_key / slug в
+    копии манифеста — нарушение; свежий манифест — норма."""
+    build = _build()
+    p, m = _manifests()[0]
+    lesson = build._find_lesson(m['slug'])
+    nb_sha, req_sha, tool_sha = build._env_hashes(lesson)
+    assert vis41_manifest_problems(m['slug'], m, nb_sha, req_sha, tool_sha, build, p) == []
+    for key in ('tool_sha256', 'notebook_sha256', 'requirements_sha256'):
+        bad = dict(m, **{key: '0' * 64})
+        hits = vis41_manifest_problems(m['slug'], bad, nb_sha, req_sha, tool_sha, build)
+        assert any(key in x for x in hits), (key, hits)
+    bad = dict(m, cache_key='0' * 64)
+    assert any('cache_key' in x for x in
+               vis41_manifest_problems(m['slug'], bad, nb_sha, req_sha, tool_sha, build))
+    bad = dict(m, slug='l99')
+    assert any('slug' in x for x in vis41_manifest_problems(m['slug'], bad, nb_sha, req_sha, tool_sha, build))
 
 
 def test_inv_vis41_verify_ok_without_rerun():
@@ -568,15 +660,49 @@ def test_inv_vis41_verify_ok_without_rerun():
 
 # ---------------------------------------------------------------- VIS-42: test_ENV46 читает атрибуты модуля
 
+ENV46_ENV94_TEST = 'test_env94_restyle_is_reproducible_and_uses_theme_palette'
+
+
+def env46_env94_problems(source):
+    """Нарушения сохранности ENV-94 в tests/test_ENV46.py: функции `ENV46_ENV94_TEST` нет, она помечена
+    skip/xfail/вызывает skip, или в ней пропало одно из утверждений: атрибуты DARK_BG/DARK_TEXT, сверка с
+    --bg/--text тёмной темы app.css, воспроизводимость restyle_gif(исходник) == -dark.gif, assert."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as e:
+        return [f'tests/test_ENV46.py не парсится: {e}']
+    fn = next((n for n in tree.body
+               if isinstance(n, ast.FunctionDef) and n.name == ENV46_ENV94_TEST), None)
+    if fn is None:
+        return [f'нет {ENV46_ENV94_TEST} (ENV-94)']
+    problems = []
+    for dec in fn.decorator_list:
+        text = ast.unparse(dec)
+        if 'skip' in text or 'xfail' in text:
+            problems.append(f'{ENV46_ENV94_TEST}: декоратор ослабляет тест: {text}')
+    for node in ast.walk(fn):
+        if isinstance(node, ast.Call):
+            f = node.func
+            name = f.attr if isinstance(f, ast.Attribute) else (f.id if isinstance(f, ast.Name) else '')
+            if name in ('skip', 'xfail'):
+                problems.append(f'{ENV46_ENV94_TEST}: вызов {name}() ослабляет тест')
+    seg = ast.get_source_segment(source, fn) or ''
+    for needle in ('DARK_BG', 'DARK_TEXT', '--bg', '--text', 'restyle_gif', '-dark.gif', 'assert'):
+        if needle not in seg:
+            problems.append(f'{ENV46_ENV94_TEST}: нет {needle!r}')
+    return problems
+
+
 def vis42_problems(source):
     """Нарушения VIS-42 в исходнике tests/test_ENV46.py: DARK_* читаются не через ast.literal_eval, а атрибутами
-    модуля (`DARK_BG`/`DARK_TEXT`)."""
+    модуля (`DARK_BG`/`DARK_TEXT`); функция ENV-94 сохранена и не ослаблена (skip/xfail/утверждения)."""
     problems = []
     if 'literal_eval' in source:
         problems.append('tests/test_ENV46.py использует ast.literal_eval')
     for attr in ('DARK_BG', 'DARK_TEXT'):
         if attr not in source:
             problems.append(f'tests/test_ENV46.py не упоминает {attr}')
+    problems += env46_env94_problems(source)
     return problems
 
 
@@ -612,23 +738,49 @@ def test_inv_vis42_env46_reads_attributes_and_env94_preserved():
 
 
 def test_inv_vis42_detector_literal_eval_in_source_is_caught():
-    """VIS-42, детектор: исходник с ast.literal_eval или без DARK_* — нарушение; текущий — нет."""
-    assert vis42_problems("consts = {t.id: ast.literal_eval(n.value) for ...}") 
+    """VIS-42, детектор: исходник с ast.literal_eval, без DARK_* или без функции ENV-94, с skip-декоратором
+    или ослабленным утверждением (нет -dark.gif) — нарушение; текущий tests/test_ENV46.py — норма."""
+    assert vis42_problems("consts = {t.id: ast.literal_eval(n.value) for ...}")
     assert any('literal_eval' in p for p in vis42_problems("x = ast.literal_eval(y)"))
     assert any('DARK_BG' in p for p in vis42_problems("x = 1"))
-    assert vis42_problems("rg.DARK_BG, rg.DARK_TEXT") == []
+    ok = (
+        'def test_env94_restyle_is_reproducible_and_uses_theme_palette():\n'
+        '    rg = _tool()\n'
+        '    consts = {"DARK_BG": rg.DARK_BG, "DARK_TEXT": rg.DARK_TEXT}\n'
+        '    dark_css = _dark_palette(ENV_CSS.read_text(encoding="utf-8"))\n'
+        '    assert consts == {"DARK_BG": dark_css["--bg"], "DARK_TEXT": dark_css["--text"]}\n'
+        '    assert rg.restyle_gif(src) == dark_bytes, "-dark.gif"\n')
+    assert vis42_problems(ok) == [], vis42_problems(ok)
+    src = (ROOT / 'tests' / 'test_ENV46.py').read_text(encoding='utf-8')
+    assert vis42_problems(src) == []
+    skipped = src.replace(f'def {ENV46_ENV94_TEST}',
+                          f'@pytest.mark.skip(reason="x")\ndef {ENV46_ENV94_TEST}', 1)
+    assert skipped != src
+    assert any('skip' in p for p in vis42_problems(skipped)), vis42_problems(skipped)
+    weakened = src.replace('-dark.gif', '-light.gif')
+    assert weakened != src
+    assert any('-dark.gif' in p for p in vis42_problems(weakened)), vis42_problems(weakened)
+    removed = src.replace(f'def {ENV46_ENV94_TEST}', 'def removed_env94', 1)
+    assert removed != src
+    assert any('test_env94_restyle' in p for p in vis42_problems(removed)), vis42_problems(removed)
 
 
 # ---------------------------------------------------------------- VIS-43: ENV-1 — ноутбуки не изменены
 
 def test_inv_vis43_notebooks_untouched_and_manifest_nb_sha_equal_sources():
-    """VIS-43 (ENV-1): в диффе задачи VIS-02b нет `*.ipynb`; notebook_sha256 всех 24 манифестов равны sha256
-    источников; `figures/<slug>/numbers.md` не менялись."""
+    """VIS-43 (ENV-1): в диффе задачи VIS-02b и в полном диффе `fcf9046..<закрывающий>` нет `*.ipynb`;
+    notebook_sha256 всех 24 манифестов равны sha256 источников; `figures/<slug>/numbers.md` не менялись."""
     task = _task_paths()
     if task is None:
         pytest.skip('нет git-объектов для диффа VIS-02b')
     nb_changed = [p for p in task if p.endswith('.ipynb')]
     assert nb_changed == [], f'изменены ноутбуки: {nb_changed}'
+    end = _closing_commit()
+    full = _paths(BASE, end) if end else _paths(BASE)
+    if full is None:
+        pytest.skip(f'нет git-объектов для полного диффа от базы {BASE}')
+    nb_full = [p for p in full if p.endswith('.ipynb')]
+    assert nb_full == [], f'изменены ноутбуки в диффе {BASE}..<закрывающий>: {nb_full}'
     build = _build()
     manifests = _manifests()
     problems = []
@@ -655,7 +807,9 @@ def in_forbidden(paths):
 
 def test_inv_vis44_boundary_task_diff_within_allowed_and_no_forbidden():
     """VIS-44: дифф VIS-02b (от коммита спеки d8f829e до закрывающего коммита VIS-02b; до коммита — рабочее
-    дерево) ⊆ «Разрешённые пути»; путей из «Не входит» нет."""
+    дерево) ⊆ «Разрешённые пути»; путей из «Не входит» нет. Полный дифф от базы fcf9046 = унаследованные пути
+    BASE..START (коммит спеки, INHERITED_PATHS) ∪ дифф задачи; вне унаследованных — только разрешённые, из
+    «Не входит» — ничего."""
     task = _task_paths()
     if task is None:
         pytest.skip('нет git-объектов d8f829e/закрывающего коммита (границы диффа задачи)')
@@ -664,14 +818,24 @@ def test_inv_vis44_boundary_task_diff_within_allowed_and_no_forbidden():
     assert outside == [], f'вне разрешённых путей: {outside}'
     forbidden = in_forbidden(task)
     assert forbidden == [], f'пути из «Не входит»: {forbidden}'
+    end = _closing_commit()
+    inherited = _paths(BASE, START)
+    full = _paths(BASE, end) if end else _paths(BASE)
+    if inherited is None or full is None:
+        pytest.skip(f'нет git-объектов {BASE}..{START} (унаследованные пути)')
+    assert set(inherited) == set(INHERITED_PATHS), sorted(set(inherited) ^ set(INHERITED_PATHS))
+    assert set(full) == set(inherited) | set(task), sorted(set(full) ^ (set(inherited) | set(task)))
+    beyond = [p for p in full if p not in set(inherited)]
+    assert outside_allowed(beyond) == [], f'вне разрешённых путей: {outside_allowed(beyond)}'
+    assert in_forbidden(beyond) == [], f'пути из «Не входит»: {in_forbidden(beyond)}'
 
 
 def test_inv_vis44_boundary_detectors_lists():
     """VIS-44, детектор списков: путь вне разрешённых → нарушение; запрещённые пути (ноутбуки, palette.py,
     fix_dark_svg, fonts, env/design/site, docs/decisions, test_ENV28/V8/ENV34e_b/ENV56b, numbers.md,
-    PROGRESS/бэклог) → нарушение; разрешённые пути VIS-02b — нет."""
+    PROGRESS/бэклог) → нарушение; разрешённые пути VIS-02b — нет и в «Не входит» не попадают."""
     assert outside_allowed(['README.md']) == ['README.md']
-    assert outside_allowed([
+    allowed = [
         'figures/runner.py', 'figures/rc/matplotlibrc', 'figures/style/dark.mplstyle',
         'figures/style/light.mplstyle', 'figures/restyle.py', 'figures/restyle_gif.py', 'figures/build.py',
         'figures/l06/manifest.json', 'figures/l06/b11-weekly-light.svg', 'figures/l06/b11-weekly-dark.svg',
@@ -680,7 +844,9 @@ def test_inv_vis44_boundary_detectors_lists():
         'tests/test_VIS01.py', 'tests/test_ENV46.py', 'tests/test_VIS02b.py', 'tests/README.md',
         'tests/test_ENV01.py', 'specs/VIS-02b.md', 'reports/coder-VIS-02b.md',
         'reports/cycles/VIS-02b-round-1.json',
-    ]) == []
+    ]
+    assert outside_allowed(allowed) == []
+    assert in_forbidden(allowed) == []
     banned = [
         '1. Дизайн и анализ экспериментов/06. X/lecture.ipynb', 'figures/palette.py', 'figures/fix_dark_svg.py',
         'figures/fonts/Inter-Regular.ttf', 'figures/rc/other', 'figures/heavy.json', 'figures/interact.json',
@@ -754,3 +920,24 @@ def test_inv_vis44_boundary_closing_commit_freezes_end(tmp_path):
     assert _closing_commit(cwd=repo, base=base) == task
     paths = _task_paths(cwd=repo, base=base, start=start)
     assert in_forbidden(paths) == ['figures/palette.py']
+
+
+def test_inv_vis44_boundary_inherited_spec_commit_accounted(tmp_path):
+    """VIS-44, детектор учёта унаследованных путей (урок VIS-01): пути BASE..START (коммит спеки, в т.ч. учётные
+    файлы формана из «Не входит») в дифф задачи не входят; полный дифф base..task = inherited ∪ task; мутант —
+    тот же запрещённый путь, изменённый внутри задачи (после START), — ловится."""
+    repo, (base, start, task, _) = _synthetic_repo(tmp_path / 'inherited', [
+        ('base', ['README.md']), ('spec', ['IMPROVEMENT-BACKLOG.md', 'specs/VIS-02b.md']),
+        ('task', ['figures/runner.py']), ('later', ['figures/palette.py'])])
+    inherited = _paths(base, start, cwd=repo)
+    assert inherited == ['IMPROVEMENT-BACKLOG.md', 'specs/VIS-02b.md'], inherited
+    task_paths = _paths(start, task, cwd=repo)
+    assert task_paths == ['figures/runner.py'], task_paths
+    full = _paths(base, task, cwd=repo)
+    assert set(full) == set(inherited) | set(task_paths)
+    assert [p for p in full if p not in set(inherited)] == ['figures/runner.py']
+    assert in_forbidden(inherited) == ['IMPROVEMENT-BACKLOG.md']   # для кодера — «Не входит», но это путь спеки
+    assert outside_allowed(task_paths) == [] and in_forbidden(task_paths) == []
+    mutant = _paths(start, 'HEAD', cwd=repo)
+    assert in_forbidden(mutant) == ['figures/palette.py']
+    assert 'figures/palette.py' not in full
