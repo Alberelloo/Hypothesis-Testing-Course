@@ -960,6 +960,8 @@ ALLOWED_RX = [
     r"^tests/test_VIS02b\.py$",
     r"^reports/(coder|tester|reviewer)-VIS-02b\.md$",
     r"^reports/cycles/VIS-02b-.*\.json$",
+    # VIS-05 (машинный контроль фигур: tests/test_VIZ_figures.py, конфиг, база, отчёт) — строки теста/отчёта добавит кодер VIS-05.
+    r"^specs/VIS-05\.md$",
     # ENV-68: хвост ENV-67 — число слайдов из манифеста, реестр идентификаторов источников Q29_IDENTIFIERS; тест, отчёты, циклы.
     r"^tests/test_Q29\.py$",
     r"^tests/test_ENV68\.py$",
