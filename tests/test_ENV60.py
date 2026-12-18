@@ -22,7 +22,7 @@
 - ENV-60-3 `test_env60_3_notebook_header_copy_equals_plan`: шапка ноутбука семинара (cell 0) = PLAN.md по
   часам и опорам (П5–П7 — ещё `**Тип:** семинар`, `**Статус:** ✅ готово`).
 - ENV-60-4 `test_env60_4_site_build_ok_and_header_without_readme_passport`: сайт (source) собирается rc 0
-  (`lessons: 24`, `env: lessons 24, slides 494`); шапка страницы занятия не получает паспорт из README
+  (`lessons: 24`, `env: lessons …, slides …` — число слайдов из манифеста, ENV-68); шапка страницы занятия не получает паспорт из README
   (у лекций и П1–П4 на странице нет `**Курс:**`; у П5–П7 строка — из шапки ноутбука, не из README).
 - ENV-60-5 `test_env60_5_lectoriy_hours_equal_canon`: «Лекторий» (source): `hours` 24 занятий = канон, подписи
   титульных слайдов `data/<slug>.json` — «<тип> · <часы> ч» из канона. ENV-60-fix2: `env/build.py::_plan_hours` берёт
@@ -224,7 +224,14 @@ def test_env60_3_lecture_notebooks_have_no_passport(num):
 # ---------------------------------------------------------------- ENV-60-4: сайт (source)
 def test_env60_4_site_build_ok_and_header_without_readme_passport(built_site):
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
-    assert "lessons: 24" in built_site.proc.stdout and "env: lessons 24, slides 494" in built_site.proc.stdout
+    # ENV-68 (ENV-181): число слайдов и занятий в строке «env:» — из манифеста сборки (`env/manifest.json`,
+    # `lessons[*].slides`), а не литералом: следующее добавление слайда тестов не трогает. `lessons: 24` — число
+    # занятий корпуса, проверяется отдельно и задачей не менялось.
+    assert "lessons: 24" in built_site.proc.stdout
+    manifest = json.loads((built_site.out / "env" / "manifest.json").read_text(encoding="utf-8"))
+    lessons = manifest["lessons"]
+    slides = sum(l["slides"] for l in lessons)
+    assert f"env: lessons {len(lessons)}, slides {slides}" in built_site.proc.stdout
     docs = built_site.out / "docs"
     for num in ALL_NUMS:
         cells = site_page_cells(docs / PAGE[num])

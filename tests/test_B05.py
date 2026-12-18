@@ -311,6 +311,79 @@ Q29_PARAMS = {
     },
 }
 
+# ENV-68: идентификаторы источников (DOI/arXiv/zbMATH/ACM) — десятичные фрагменты URL в markdown-ссылках. Это не величины:
+# не вычисляются и выводом не печатаются. Ключ — как в Q29_SOURCES; anchors — URL-ссылки ячейки (по одной на вхождение токена).
+Q29_IDENTIFIERS = {
+    ("l10-sources", "10.1201"):   {"kind": "doi",    "anchors": ("https://doi.org/10.1201/9780367805326",)},
+    ("l10-sources", "0543.62059"): {"kind": "zbmath", "anchors": ("https://zbmath.org/pdf/0543.62059.pdf",)},
+    ("l10-sources", "10.1007"):   {"kind": "doi",    "anchors": ("https://doi.org/10.1007/978-0-387-44970-8",
+                                                                  "https://doi.org/10.1007/978-3-319-32562-0")},
+}
+IDENT_KINDS = ("doi", "arxiv", "zbmath", "acm")
+IDENT_KIND_RX = {  # kind → хост/путь URL, которому якорь обязан соответствовать
+    "doi": r"doi\.org/10\.\d{4,9}/",
+    "arxiv": r"arxiv\.org/(?:abs|pdf)/\d{4}\.\d{4,5}",
+    "zbmath": r"zbmath\.org/",
+    "acm": r"dl\.acm\.org/doi/",
+}
+MD_URL = re.compile(r"\]\((https?://[^\s)]+)\)")
+
+
+def _md_urls(md):
+    """URL markdown-ссылок ячейки: `[текст](https?://…)`, в порядке появления."""
+    return MD_URL.findall(md)
+
+
+def q29_identifiers_errors(nb, identifiers):
+    """Все ошибки реестра Q29_IDENTIFIERS (пустой список — корректен; ENV-184). Запись (cid, raw) → {kind, anchors}:
+    cid — md-ячейка, raw — её контролируемый токен (иначе «токен не контролируемый»); якорей ровно столько, сколько
+    вхождений токена в ячейке; каждый якорь — URL markdown-ссылки этой ячейки, встречается ровно один раз и содержит
+    raw по границам числа `(?<![\\d.,])raw(?!\\d)`; kind ∈ IDENT_KINDS и хост/путь якоря соответствует ему
+    (IDENT_KIND_RX); ключ не в Q29_SOURCES и не в Q29_PARAMS (у ключа один статус). Ошибки собираются списком, не первая."""
+    errors = []
+    md_by_id = dict(_md_cells(nb))
+    for key, rec in identifiers.items():
+        where = f"{key!r}"
+        if not (isinstance(key, tuple) and len(key) == 2 and all(isinstance(p, str) for p in key)):
+            errors.append(f"{where}: ключ — не пара (id md-ячейки, raw)")
+            continue
+        cid, raw = key
+        if not isinstance(rec, dict):
+            errors.append(f"{where}: запись не dict")
+            continue
+        md = md_by_id.get(cid)
+        if md is None:
+            errors.append(f"{where}: нет markdown-ячейки {cid!r}")
+        tokens = [t[0] for t in _controlled_tokens(md)] if md is not None else []
+        if md is not None and raw not in tokens:
+            errors.append(f"{where}: токен {raw!r} не контролируемый (_controlled_tokens ячейки {cid!r} его не извлекает)")
+        anchors = rec.get("anchors")
+        if not (isinstance(anchors, tuple) and anchors and all(isinstance(a, str) and a for a in anchors)):
+            errors.append(f"{where}: anchors — не непустой кортеж непустых строк")
+            anchors = ()
+        if len(set(anchors)) != len(anchors):
+            errors.append(f"{where}: повтор якоря в anchors (по одной ссылке на вхождение токена)")
+        n_occ = tokens.count(raw)
+        if anchors and len(anchors) != n_occ:
+            errors.append(f"{where}: якорей {len(anchors)} != вхождений {n_occ}")
+        urls = _md_urls(md) if md is not None else []
+        for a in anchors:
+            n = urls.count(a)
+            if n != 1:
+                errors.append(f"{where}: якорь {a!r} — не URL-ссылка ячейки {cid!r} (в markdown-ссылках встречается {n} раз, нужно 1)")
+                continue
+            if not re.search(r"(?<![\d.,])" + re.escape(raw) + r"(?!\d)", a):
+                errors.append(f"{where}: в якоре {a!r} нет токена {raw!r} по границам числа")
+        kind = rec.get("kind")
+        if kind not in IDENT_KINDS:
+            errors.append(f"{where}: kind {kind!r} вне набора {IDENT_KINDS}")
+        else:
+            errors += [f"{where}: kind {kind!r} не соответствует якорю {a!r} (нет {IDENT_KIND_RX[kind]})"
+                       for a in anchors if not re.search(IDENT_KIND_RX[kind], a)]
+        if key in Q29_SOURCES or key in Q29_PARAMS:
+            errors.append(f"{where}: ключ уже в Q29_SOURCES/Q29_PARAMS — пересечение реестров (у ключа один статус)")
+    return errors
+
 
 def _q29_code_output_text(nb, ids):
     """Выводы code-ячеек с id из ids (тот же отбор, что в _outputs_text)."""
@@ -318,7 +391,8 @@ def _q29_code_output_text(nb, ids):
 
 
 def q29_keys(nb):
-    """Контролируемые ключи (id md-ячейки, raw) после обходного пути ALLOWED, в порядке появления."""
+    """Контролируемые ключи (id md-ячейки, raw) после обходного пути ALLOWED, в порядке появления. Ключи Q29_PARAMS и
+    Q29_IDENTIFIERS (ENV-68) входят в список наравне с ключами Q29_SOURCES — классификация в test_inv_1 и q29_check."""
     keys = []
     for cid, md in _md_cells(nb):
         for raw, x, d in _controlled_tokens(md):
@@ -329,18 +403,30 @@ def q29_keys(nb):
     return keys
 
 
+def _identifiers_accepted(nb):
+    """Ключи Q29_IDENTIFIERS, чья запись проходит q29_identifiers_errors на этом ноутбуке (ENV-68)."""
+    return {key for key, rec in Q29_IDENTIFIERS.items() if not q29_identifiers_errors(nb, {key: rec})}
+
+
 def q29_check(nb, sources, params=None):
-    """Отвергнутые ключи: токен без ключа в sources (если нет записи в params) или не подтверждённый выводами
-    названных ячеек (_matches). Порядок: обходной путь ALLOWED (в q29_keys) → Q29_PARAMS (по ключу) → Q29_SOURCES."""
+    """Отвергнутые ключи: токен без ключа в sources (если нет записи в params или проходящей записи в Q29_IDENTIFIERS)
+    или не подтверждённый выводами названных ячеек (_matches). Порядок: обходной путь ALLOWED (в q29_keys) →
+    Q29_IDENTIFIERS (ENV-68: по ключу; пропущен только когда запись проходит q29_identifiers_errors на этом ноутбуке,
+    от params не зависит) → Q29_PARAMS (по ключу) → Q29_SOURCES."""
     if params is None:
         params = Q29_PARAMS
     bad = []
+    ident_ok = _identifiers_accepted(nb)
     for cid, md in _md_cells(nb):
         for raw, x, d in _controlled_tokens(md):
             if any(abs(x - v) < 1e-12 for v in ALLOWED):
                 continue
             key = (cid, raw)
             if key in bad:
+                continue
+            if key in Q29_IDENTIFIERS:
+                if key not in ident_ok:
+                    bad.append(key)
                 continue
             if key in params and key not in sources:
                 continue
@@ -373,18 +459,20 @@ def _q29_info(nb, sources):
 
 def test_inv_1_markdown_numbers_found_in_outputs_on_head():
     """INV-1 (контентный; Q29): каждое контролируемое число markdown подтверждается выводом своей названной
-    ячейки-источника (Q29_SOURCES) или заклассифицировано в Q29_PARAMS; карта полна; неподтверждённых нет."""
+    ячейки-источника (Q29_SOURCES), заклассифицировано в Q29_PARAMS или записано в Q29_IDENTIFIERS как идентификатор
+    источника (ENV-68); карта полна; неподтверждённых нет."""
     nb = _nb()
     _q29_info(nb, Q29_SOURCES)
     keys = q29_keys(nb)
     clean = {k for k in Q29_PARAMS if k not in Q29_SOURCES}
-    have = set(Q29_SOURCES) | clean
+    have = set(Q29_SOURCES) | clean | set(Q29_IDENTIFIERS)
     missing = [k for k in keys if k not in have]
     extra = [k for k in have if k not in keys]
-    assert not missing and not extra, (f"карта Q29_SOURCES ∪ Q29_PARAMS неполна: нет ключей {missing}; "
+    assert not missing and not extra, (f"карта Q29_SOURCES ∪ Q29_PARAMS ∪ Q29_IDENTIFIERS неполна: нет ключей {missing}; "
                                        f"лишние {extra}")
     bad = q29_check(nb, Q29_SOURCES)
-    assert bad == [], f"числа текста: нет источника и нет записи в Q29_PARAMS: {sorted(set(bad))}"
+    assert bad == [], (f"числа текста: нет источника, нет записи в Q29_PARAMS и нет проходящей валидатор записи "
+                       f"в Q29_IDENTIFIERS: {sorted(set(bad))}")
 
 
 def test_inv_1_allowed_exceptions_are_minimal_and_documented():

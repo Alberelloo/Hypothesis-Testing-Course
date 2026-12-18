@@ -309,15 +309,17 @@ def q29_params_errors(name, data, sources, params):
 # ---------------------------------------------------------------- INV-1: полнота и точность карты
 @pytest.mark.parametrize("name", FILES)
 def test_inv_1_q29_keys_complete_precise_and_unconfirmed_match(name):
-    """INV-1 (контентный): множество ключей карты ∪ чистых Q29_PARAMS == T − E; значения sources — 1–2 code-ячейки;
-    q29_check с реестром по умолчанию == []; реестр Q29_PARAMS проходит q29_params_errors."""
+    """INV-1 (контентный): множество ключей карты ∪ чистых Q29_PARAMS ∪ Q29_IDENTIFIERS == T − E; значения sources — 1–2 code-ячейки;
+    q29_check с реестром по умолчанию == []; реестр Q29_PARAMS проходит q29_params_errors, реестр Q29_IDENTIFIERS
+    (ENV-68, где есть) — q29_identifiers_errors модуля."""
     m = _mod(name)
     data = _real(name)
     sources, params = m.Q29_SOURCES, m.Q29_PARAMS
+    identifiers = getattr(m, "Q29_IDENTIFIERS", {})  # ENV-68: реестр идентификаторов источников (файлы без него — пуст)
     T, E = _T_E(name, data)
     need = T - E
     clean = {k for k in params if k not in sources}
-    have = set(sources) | clean
+    have = set(sources) | clean | set(identifiers)
     assert have == need, (f"{name}: нет ключей {sorted(need - have, key=str)}; "
                           f"лишние {sorted(have - need, key=str)}")
     assert set(sources) <= need, f"{name}: ключи Q29_SOURCES вне T − E: {sorted(set(sources) - need, key=str)}"
@@ -331,8 +333,11 @@ def test_inv_1_q29_keys_complete_precise_and_unconfirmed_match(name):
     assert bad == [], f"{name}: нет источника и нет записи в Q29_PARAMS: {sorted(set(bad), key=str)}"
     perr = q29_params_errors(name, data, sources, params)
     assert perr == [], f"{name}: реестр Q29_PARAMS некорректен: {perr}"
+    if identifiers:
+        ierr = m.q29_identifiers_errors(data, identifiers)
+        assert ierr == [], f"{name}: реестр Q29_IDENTIFIERS некорректен: {ierr}"
     print(f"\n[info] Q29 INV-1 test_{name}.py: ключей Q29_SOURCES {len(sources)}, "
-          f"чистых Q29_PARAMS {len(clean)}, T−E = {len(need)}, отвергнуто = {len(bad)}")
+          f"чистых Q29_PARAMS {len(clean)}, Q29_IDENTIFIERS {len(identifiers)}, T−E = {len(need)}, отвергнуто = {len(bad)}")
 
 
 # ---------------------------------------------------------------- INV-2: детектор краснеет на подмене

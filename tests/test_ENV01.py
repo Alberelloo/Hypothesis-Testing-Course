@@ -946,6 +946,12 @@ ALLOWED_RX = [
     # VIS-09a (спека-черновик презентационного режима «Лектория», форма Б мандата 2026-12-17): спека на обсуждение с заказчиком;
     # факты по открытым вопросам ADR 0047 — reviews/visual-style/adr-0047-facts.md (покрыт строкой reviews/visual-style выше).
     r"^specs/VIS-09\.md$",
+    # ENV-68: хвост ENV-67 — число слайдов из манифеста, реестр идентификаторов источников Q29_IDENTIFIERS; тест, отчёты, циклы.
+    r"^tests/test_Q29\.py$",
+    r"^tests/test_ENV68\.py$",
+    r"^specs/ENV-68\.md$",
+    r"^reports/(coder|tester|reviewer)-ENV-68\.md$",
+    r"^reports/cycles/ENV-68-.*\.json$",
 ]
 
 

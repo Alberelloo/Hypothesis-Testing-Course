@@ -250,11 +250,13 @@ def test_inv_1_detector_absent_anchor_and_foreign_field_rejected():
 @pytest.mark.parametrize("name", FILES)
 def test_inv_2_unconfirmed_removed_and_registry_complete(name):
     """INV-2 (контентный): `Q29_UNCONFIRMED` удалён из модуля и текста файла; на реальных данных
-    `q29_check(sources)` == []; `Q29_SOURCES ∪ чистые == T − E`; `Q29_PARAMS ⊆ T − E`;
-    с `params={}` все чистые ключи отвергнуты (проходят только благодаря реестру)."""
+    `q29_check(sources)` == []; `Q29_SOURCES ∪ чистые ∪ Q29_IDENTIFIERS == T − E`; `Q29_PARAMS ⊆ T − E`;
+    с `params={}` все чистые ключи отвергнуты (проходят только благодаря реестру); ключи `Q29_IDENTIFIERS` (ENV-68,
+    где реестр есть) при `params={}` не отвергаются — у них свой реестр, и он проходит `q29_identifiers_errors`."""
     m = _mod(name)
     data = _real(name)
     sources, params = m.Q29_SOURCES, m.Q29_PARAMS
+    identifiers = getattr(m, "Q29_IDENTIFIERS", {})  # ENV-68: реестр идентификаторов источников (файлы без него — пуст)
     text = (TESTS / f"test_{name}.py").read_text(encoding="utf-8")
     assert "Q29_UNCONFIRMED" not in text, f"{name}: в тексте файла остался Q29_UNCONFIRMED"
     assert not hasattr(m, "Q29_UNCONFIRMED"), f"{name}: модуль всё ещё имеет атрибут Q29_UNCONFIRMED"
@@ -264,17 +266,21 @@ def test_inv_2_unconfirmed_removed_and_registry_complete(name):
     T, E = Q29._T_E(name, data)
     clean = {k for k in params if k not in sources}
     need = T - E
-    assert set(sources) | clean == need, (f"{name}: нет ключей {sorted(need - (set(sources) | clean), key=str)}; "
-                                          f"лишние {sorted((set(sources) | clean) - need, key=str)}")
+    have = set(sources) | clean | set(identifiers)
+    assert have == need, (f"{name}: нет ключей {sorted(need - have, key=str)}; "
+                          f"лишние {sorted(have - need, key=str)}")
     assert set(params) <= need, f"{name}: ключи Q29_PARAMS вне T − E: {sorted(set(params) - need, key=str)}"
     rejected = _check(name, data, sources, params={})
     missing = clean - set(rejected)
     assert not missing, f"{name}: без реестра (params={{}}) приняты чистые ключи {sorted(missing, key=str)}"
+    if identifiers:
+        ierr = m.q29_identifiers_errors(data, identifiers)
+        assert ierr == [], f"{name}: реестр Q29_IDENTIFIERS некорректен: {ierr}"
     if not params:
-        print(f"\n[info] Q32 {name}: Q29_PARAMS пуст")
+        print(f"\n[info] Q32 {name}: Q29_PARAMS пуст; Q29_IDENTIFIERS {len(identifiers)}")
     else:
         print(f"\n[info] Q32 INV-2 {name}: ключей Q29_SOURCES {len(sources)}, Q29_PARAMS {len(params)} "
-              f"(чистых {len(clean)}), отвергнуто с params={{}} {len(rejected)}")
+              f"(чистых {len(clean)}), Q29_IDENTIFIERS {len(identifiers)}, отвергнуто с params={{}} {len(rejected)}")
 
 
 # ---------------------------------------------------------------- INV-3: документация

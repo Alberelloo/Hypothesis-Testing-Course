@@ -10,7 +10,7 @@
 в сборку вывод или импорт останавливает export (rc 1, путь и ячейка). ENV-167 export на чистом дереве: rc 0,
 в stderr нет «ПРЕДУПРЕЖДЕНИЕ», ровно одна строка «ИНФО» о фигурах практик с «ENV-55»; устаревший манифест
 фигур лекции — по-прежнему rc 1. ENV-168 `figures/p1…p7` не тронуты: `notebook_sha256` = sha256 `practice.ipynb`
-каталога курса, файлы фигур на месте с совпавшим sha256, `interact` — список; source-сборка rc 0, slides 494.
+каталога курса, файлы фигур на месте с совпавшим sha256, `interact` — список; source-сборка rc 0, число слайдов — из манифеста (ENV-68).
 ENV-169 решение записано: ADR 0045 с триггером A2, README кита, README читки без `figures/` в строке практик.
 
 Экспорт отказывает на изменённом дереве (E6), поэтому fixture делает неглубокий клон HEAD и экспортирует в клоне
@@ -236,7 +236,12 @@ def test_env168_source_practice_figures_intact(built_site):
                 path = base / fig[side]
                 assert path.is_file() and _sha(path.read_bytes()) == fig[f"{side}_sha256"], f"{slug}/{fig[side]}"
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
-    assert "env: lessons 24, slides 494" in built_site.proc.stdout
+    # ENV-68 (ENV-181): число занятий и слайдов — из манифеста сборки (`env/manifest.json`, `lessons[*].slides`),
+    # а не литералом: следующее добавление слайда тестов не трогает; расхождение печати с манифестом — красный.
+    manifest = json.loads((built_site.out / "env" / "manifest.json").read_text(encoding="utf-8"))
+    lessons = manifest["lessons"]
+    slides = sum(l["slides"] for l in lessons)
+    assert f"env: lessons {len(lessons)}, slides {slides}" in built_site.proc.stdout
 
 
 # ---------------------------------------------------------------- ENV-169: решение записано
