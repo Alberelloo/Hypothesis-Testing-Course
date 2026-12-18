@@ -224,9 +224,11 @@ def test_inv_vis18_pilot_ratchet_not_above_baseline():
             assert isinstance(baseline['lessons'][slug][key], int), (slug, key)
     problems = pilot_ratchet_problems(report, baseline)
     assert problems == [], problems
-    # попилотная база — фактические числа отчёта (фигуры VIS-06 не менялись)
+    # попилотная база — срез отчёта (числа Ф.1; фигуры VIS-06 не менялись): 7 критериев + 4 счётчика
     for slug in PILOT_SLUGS:
-        for key in PILOT_CRITERIA_KEYS:
+        assert set(baseline['lessons'][slug]) == set(PILOT_CRITERIA_KEYS) | set(PILOT_COUNT_KEYS), \
+            (slug, sorted(baseline['lessons'][slug]))
+        for key in PILOT_CRITERIA_KEYS + PILOT_COUNT_KEYS:
             assert baseline['lessons'][slug][key] == report['lessons'][slug][key], (slug, key)
 
 
@@ -429,6 +431,10 @@ def test_inv_vis51_detector_broken_preview_caught():
     assert preview_problems(external, PREVIEW_HTML.parent, manifests)
     extra = html_text.replace('</body>', '<img src="../l01/x-light.svg"></body>', 1)
     assert preview_problems(extra, PREVIEW_HTML.parent, manifests)
+    # несуществующий локальный файл при том же числе <img> (замена src, а не лишняя картинка)
+    missing_file = html_text.replace(dark, '../l06/b11-weekly-dark-missing.svg', 1)
+    missing_problems = preview_problems(missing_file, PREVIEW_HTML.parent, manifests)
+    assert any('не существует' in p for p in missing_problems), missing_problems
     script = html_text.replace('</body>', '<script>1</script></body>', 1)
     assert preview_problems(script, PREVIEW_HTML.parent, manifests)
 
@@ -549,6 +555,9 @@ def test_inv_vis53_foreign_colors_equal_documented():
     baseline = load_baseline()
     problems = foreign_color_problems(report, baseline)
     assert problems == [], problems
+    cfg = json.loads((ROOT / 'tests' / 'viz-figures-config.json').read_text(encoding='utf-8'))
+    assert cfg.get('allowed_extra_colors') == [], \
+        'чужие цвета нельзя скрывать через allowed_extra_colors (VIS-53)'
     assert exception_cell_problems(baseline, pilot_manifests()) == []
     assert sum(1 for e in baseline['foreign_color_exceptions']) == 4
     for slug in PILOT_SLUGS:
