@@ -9,6 +9,31 @@
 `tests/test_ENV46.py` не правился и зелёный (ENV-94 сохранён). Полный быстрый набор в Docker (прогон формана, HEAD `1b4523d`):
 9 failed / 4981 passed / 89 skipped — все красные вне VIS-01 (раздел «Полный быстрый набор в Docker» ниже).
 
+## Круг 3 (исправление по ревью)
+
+**Причина** (`reports/reviewer-VIS-01.md`, вердикт FIX, п. 1 «Расходится»): docstring `figures/palette.py:4` (источник —
+`PALETTE_HEADER` в `design/build_tokens.py`; тот же перечень в docstring модуля) называл читателями констант `figures/restyle.py`,
+`figures/fix_dark_svg.py` и `figures/restyle_gif.py` — остаток круга 1, не пересмотренный после решения формана. Перевод
+`figures/restyle.py`/`figures/restyle_gif.py` на `figures/palette.py` в VIS-01 не делался — это VIS-02b (ADR 0047 D1/D7).
+
+**Что исправлено** (HEAD `53f67de`, ветка `autonomous-merged`, вне коммита; логика генератора не менялась):
+
+| Файл | Что |
+|---|---|
+| `design/build_tokens.py` | Docstring модуля (строка `figures/palette.py`) и `PALETTE_HEADER`: в VIS-01 константы читает только `figures/fix_dark_svg.py` (импорт по пути через `importlib`); `figures/restyle.py` и `figures/restyle_gif.py` держат собственные литералы, равные токенам (ENV-28/46), и перейдут на эти константы в VIS-02b. |
+| `figures/palette.py` | Перегенерирован `design/build_tokens.py`: изменился только docstring, 7 констант — те же. |
+| `docs/decisions/0047-visual-language.md` | Рекомендация ревьюера п. 2: «Контекст» — палитра живёт литералами в шести местах (источник и пять потребителей: `env/css/app.css`, `env/js/plotly-theme.js`, `figures/restyle.py`, `figures/restyle_gif.py`, `figures/style/dark.mplstyle`, `figures/fix_dark_svg.py`; `site/extra.css` копирует цвет подложки фигуры) — по grep базы `cb98712`; «Альтернативы» — «шесть мест правки (источник и пять потребителей)»; «История ревизий» — строка 4. Решения D1–D7 и статус «черновик» без изменений. |
+| `reports/coder-VIS-01.md` | Этот раздел. Строка «Без изменений относительно круга 1» ниже относится к кругу 2: в круге 3 из перечисленных в ней файлов изменены `design/build_tokens.py` и `figures/palette.py` (только docstring). |
+
+**Проверки круга 3** (числа — вывод команд):
+
+| Что | Команда | Результат |
+|---|---|---|
+| Генератор, запись | `.venv-tests\Scripts\python.exe design\build_tokens.py`, затем повторно | rc=0, записан 1 файл (`figures/palette.py`); повторный запуск — rc=0, «записано 0 (идемпотентно)» |
+| Генератор = файлы | `.venv-tests\Scripts\python.exe design\build_tokens.py --check` | rc=0, `design/tokens.json: OK` |
+| Дифф круга 3 | `git diff --stat` (от `53f67de`) | 3 файла кодера (`design/build_tokens.py`, `figures/palette.py`, `docs/decisions/0047-visual-language.md`) и этот отчёт; других путей нет |
+| Файлы хеша инструмента и манифесты | `git diff --stat cb98712 -- figures/restyle.py figures/restyle_gif.py figures/build.py figures/runner.py figures/rc figures/heavy.json figures/interact.json figures/timeouts.json tests/exec_helpers.py tests/test_ENV46.py site/build_site.py env/build.py "figures/*/manifest.json"` | пусто, rc=0 — не тронуты |
+
 ## Что сделано в круге 2 (поверх `ad343e5`)
 
 | Файл | Что |
