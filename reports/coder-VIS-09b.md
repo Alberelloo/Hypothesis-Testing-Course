@@ -194,3 +194,39 @@ course_viz OK 19                  (python -c "import course_viz", rc=0)
 **Не закрыто:** `tests/test_VIS01.py::test_inv_3_vis3_tokens_equal_fixture` — единственное известное падение
 контура (противоречие VIS-3 и Т.3, п. 11); требует решения формана/архитектора (ре-бейзлайн одной строки
 замороженного теста или пересмотр требования «section slide»), вне разрешённых путей 09b.
+
+## Круг 2 (2026-12-19) — ре-бейзлайн VIS-3 под секцию `slide`
+
+**Причина.** VIS-09b (Т.3) добавил секцию `slide` в `design/tokens.json` и `SCHEMA_KEYS += "slide"` в
+`design/build_tokens.py`. Сторож VIS-3 `tests/test_VIS01.py::test_inv_3_vis3_tokens_equal_fixture` пинил
+точный список верхнеуровневых ключей `tokens.json` из 7 имён (строка 601), поэтому краснел с
+`Left contains one more item: 'slide'` (расхождение 1, п. 11 выше). Спека 09b Т.3 и замороженный VIS-3
+были взаимоисключающи; ре-бейзлайн — по решению формана (круг 2), `tests/test_VIS01.py` теперь разрешён.
+
+**Правка.** `tests/test_VIS01.py`, `test_inv_3_vis3_tokens_equal_fixture`: в ожидаемый список ключей добавлен
+`'slide'` в конец (7 → 8, порядок = `SCHEMA_KEYS` в `design/build_tokens.py`:
+`('version', 'themes', 'color-scheme', 'system', 'figure', 'palette', 'roles', 'slide')`); docstring уточнён
+одной фразой. Проверки VIS-3 не ослаблены и не изменены: `themes.light/dark` = фикстуре (в порядке имён),
+`themes.dark` = дублю, `system = dark`, `version = 1`, шрифтовые пары Inter / JetBrains Mono; остальные
+тесты VIS-3 (байт-равенство `app.css` от `:root,`, 30/30/30 пар палитры vs `dace30a`, `light.mplstyle`,
+`palette.data` 18/18/17/16) не тронуты; VIS-22 («ревизия 8») не тронут. `design/build_tokens.py` не правился.
+
+**Логи прогонов (Docker `course-tests:latest`, `--basetemp` не задавался):**
+
+Docker, набор круга 2 (`tests/test_VIS01.py tests/test_VIS09b.py tests/test_ENV01.py tests/test_ENV27.py
+tests/test_ENV45.py -q -m "not slow" -p no:cacheprovider -rfEs`):
+```
+..........................................................sss........... [ 65%]
+...................................sss                                   [100%]
+=========================== short test summary info ============================
+SKIPPED [3] tests/test_VIS09b.py:1152: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+SKIPPED [3] tests/test_ENV26.py:371: нет headless-браузера (Chrome/Edge/Chromium): ENV-104 проверен структурно
+104 passed, 6 skipped in 202.75s (0:03:22)
+```
+Docker, `tests/test_VIS01.py -q -m "not slow" -p no:cacheprovider -rfEs`:
+```
+.................................                                        [100%]
+33 passed in 13.87s
+```
+**Итог круга 2:** `test_inv_3_vis3_tokens_equal_fixture` зелёный, набор круга 2 — `104 passed, 6 skipped`
+(пропуски — только отсутствие headless-браузера, как и в круге 1); VIS-3 не ослаблен.

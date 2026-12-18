@@ -588,7 +588,8 @@ def test_inv_3_vis3_detector_mutated_font_and_color_pairs_are_caught():
 
 def test_inv_3_vis3_tokens_equal_fixture():
     """VIS-3: themes.light/dark = фикстуре (в порядке имён), themes.dark = дублю; system = dark; шрифтовые
-    пары — новые значения (Inter / JetBrains Mono, VIS-02)."""
+    пары — новые значения (Inter / JetBrains Mono, VIS-02); верхние ключи tokens.json — ровно 8 = SCHEMA_KEYS
+    (VIS-09b круг 2: ре-бейзлайн под секцию `slide`)."""
     tokens = json.loads(TOKENS.read_text(encoding='utf-8'))
     fx = _fixture()['blocks']
     assert [list(kv) for kv in tokens['themes']['light'].items()] == fx['light']
@@ -598,7 +599,7 @@ def test_inv_3_vis3_tokens_equal_fixture():
         for name, value in FONT_PAIR_VALUES.items():
             assert tokens['themes'][theme][name] == value, (theme, name)
     assert tokens['system'] == 'dark' and tokens['version'] == 1
-    assert list(tokens) == ['version', 'themes', 'color-scheme', 'system', 'figure', 'palette', 'roles']
+    assert list(tokens) == ['version', 'themes', 'color-scheme', 'system', 'figure', 'palette', 'roles', 'slide']
 
 
 def _code(nb):
