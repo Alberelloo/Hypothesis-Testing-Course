@@ -1772,10 +1772,17 @@ SVG шрифт A (`findfont` — Inter), кегль ≥ 13 px (VIS-6) и aspect 
 правилось.
 
 ### VIS-03 · Библиотека архетипов `course_viz` (развитие B25a)
-**Статус:** spec (спека написана 2026-12-18: `specs/VIS-03.md` — пакет `course_viz/` (ядро: `setup`, `fig`, `color`, `title_takeaway`,
-`stamp_assumption`, `log_axis`, `legend_outside`, `save_pair`), 8 архетипов, демо-ноутбук `figures/viz/demo.ipynb` + 16 SVG; инварианты
-VIS-8…VIS-11, VIS-55…VIS-59; находка: `demo.ipynb` — первый некорпусный `.ipynb`, нужна точечная правка `nb_allowed` в ENV-01E) ·
-**Трудоёмкость:** M · **Зависит от** VIS-01, VIS-02 (закрыты)
+**Статус:** done (2026-12-18, ревью PASS; коммиты `c118ee1` кодер, `31b49cc` тестер, `a54c2e4` ревьюер; спека `specs/VIS-03.md`;
+инварианты VIS-8…VIS-11, VIS-55…VIS-59) · **Трудоёмкость:** M · **Зависит от** VIS-01, VIS-02 (закрыты)
+**Итог:** пакет `course_viz/` (`core.py`: `setup`, `fig`, `color`, `title_takeaway`, `stamp_assumption`, `log_axis`, `legend_outside`,
+`save_pair`; `archetypes.py`: `two_bells`, `power_curve`, `design_plane`, `aa_barometer`, `trajectory_boundary`, `forest`, `effect_ci`,
+`funnel`), без scipy/pandas/`numpy.random` (VIS-11, AST); демо: `figures/viz/build_demo.py` → 16 `demo-*.svg` (327 640 Б, 10 уникальных
+hex — все из `tokens.json` ∪ ахроматика, VIS-9; Inter, кегль 13,009…14,333 — VIS-58), `figures/viz/demo.ipynb` (377 219 Б, 20 ячеек,
+8 PNG, исполнен); `tests/test_VIS03.py` — 30 тестов (тестер усилил: VIS-10 — `d`-мультимножество вместо счёта `<path>` (нашёл
+ослабление), VIS-58 — обе темы, VIS-55 — все 9 `TOOL_FILES`, T.4 — исполненный ноутбук); `tests/test_ENV01.py` — 3 строки `ALLOWED_RX`
++ точечный `nb_allowed` (`figures/viz/demo.ipynb` — первый некорпусный ноутбук). 24 занятия/манифеста/`TOOL_FILES` не тронуты.
+Прогоны: Docker 179 passed / 5 skipped, ревьюер 140 passed / 4 skipped; нативно `build_demo` rc 0 (детерминизм), `--check` rc 0,
+сборка rc 0 (`env: lessons 24, slides 510`); импорт в образе `VIS8-OK 0.1.0` (Docker-подтест в образе — skip без docker CLI).
 1. Локальный пакет верхнего уровня (как `practice_kit`, Q05), импортируемый в `.venv-tests` и в образе `course-tests`; без новых зависимостей.
 2. Ядро: `setup()`, `fig(kind)` (типоразмеры), `color(role)` (смыслы), `title_takeaway()`, `stamp_assumption()`, `log_axis()`,
    `legend_outside()` (§6 VISUAL-AUDIT).
