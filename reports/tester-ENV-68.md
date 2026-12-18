@@ -24,6 +24,9 @@
 - Что изменено тестером: только `tests/test_ENV68.py` (новый) и этот отчёт. Файлы кодера, ноутбуки, `site/`, `env/`, `figures/` не правились;
   тесты не подгонялись — все красное, что было в ходе работы, было дефектами моих же тестов (раздел «История прогонов (a)»).
 - `specs/ENV-68.md` закоммичен вместе с тестами и отчётом как есть (в рабочем дереве лежала поправка формана к Т.2/(з), +9/−3).
+- **Круг 2** (раздел «Круг 2»): FIX ревьюера — только документация (`tests/README.md:418`, коммит кодера `5d9d26c`, 1 файл +1/−1);
+  инварианты ENV-180…ENV-184 не затронуты; контрольный прогон `-k "env18 or ENV01E or inv_3"` на `5d9d26c` — `23 passed, 62 deselected
+  in 47.21s`; вердикт **PASS**. Спека строка 174: «детекторы Т.2.2 (а)–(з)» (поправка формана, закоммичена с этим отчётом).
 
 ## ENV-180: 8 тестов карточки зелёные в `course-tests` (блок)
 - Команда (дословно, Docker, таймаут 1500 с):
@@ -420,4 +423,45 @@
   ENV-184 — **PASS** (10). **ALL_PASS.**
 - Изменено тестером: `tests/test_ENV68.py` (новый, 19 тестов), этот отчёт. Коммиты: `a792464` — `ENV-68: тесты инвариантов ENV-181…ENV-184
   и отчёт тестера` (вместе с `specs/ENV-68.md` — поправка формана, лежавшая в дереве); следующий — дополнение отчёта результатами (c) на
-  чистом дереве. Не пушено.
+  чистом дереве (`87432c6`). Не пушено.
+
+## Круг 2 (правка только `tests/README.md`)
+Ревьюер: FIX только по документации — `tests/README.md:418` (литерал «8 чистых ключей `Q29_PARAMS`»; верно — до правки 5 чистых +
+3 ещё не классифицированных идентификатора, после — ровно 5, расхождение 1 кодера и детектор (з)). Кодер: `5d9d26c`.
+- **Состав правки** (`git show --stat 5d9d26c`, дословно):
+  ```
+  5d9d26c73978ed72d6611a4a0a023f6a06829089
+  ENV-68: круг 2 — tests/README: убран литерал «8 чистых ключей», уточнён список правленных каскадных тестов
+   tests/README.md | 2 +-
+   1 file changed, 1 insertion(+), 1 deletion(-)
+  ```
+  Один файл, одна строка (`:418`, «История правок: ENV-68 …»), слово в слово: «8 чистых ключей `Q29_PARAMS`» → «все чистые ключи
+  `Q29_PARAMS`, ни одного ключа `Q29_IDENTIFIERS` (инвариант `set(rejected) == clean(Q29_PARAMS)`, ENV-184; числа — в `[info] ENV-184 (з)`
+  теста `tests/test_ENV68.py`, здесь литералом не приводятся)»; «Каскадные `test_Q29.py` (INV-1 третьего члена), `test_Q32.py::test_inv_4`,
+  `test_B13h.py` без ожиданий» → «По каскаду правлены `test_Q29.py::test_inv_1` и `test_Q32.py::test_inv_2` (третий член объединения +
+  вызов валидатора); не правились и ожиданий … остальные INV-2…INV-4 `test_Q29.py`, `test_Q32.py::test_inv_4` и обёртки `test_B13h.py`»;
+  «ENV-181…183» → «ENV-181…ENV-184». Соответствует фактам разделов ENV-184 и «Расхождения» 1 этого отчёта.
+- **Инварианты ENV-180…ENV-184 не затронуты:** изменён только текст `tests/README.md` — ни тест, ни реализация, ни ноутбук, `site/`,
+  `env/`, `figures/` не менялись. ENV-181/182/184 читают `tests/test_ENV55.py`, `test_ENV60.py`, `test_B05.py`, `test_Q29.py`, ноутбуки
+  и манифест — не README; ENV-180 — те же файлы (входы прогона (b) не менялись → **повторный блок ENV-180 не требуется**); ENV-183 —
+  путь `tests/README.md` разрешён §2 и был в диффе с коммита кодера. README читает `test_Q32.py::test_inv_3_tests_readme_section_describes_registry`
+  (раздел «Названные ячейки-источники (Q29)») — включён в прогон ниже.
+- **Прогон (Docker, HEAD `5d9d26c`; в дереве — только незакоммиченная поправка формана `specs/ENV-68.md:174` «(а)–(ж)» → «(а)–(з)»;
+  утечек `http.server 8010` нет)** — команда дословно:
+  `docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest python -m pytest
+  tests/test_ENV68.py tests/test_ENV01.py tests/test_Q32.py -q -m "not slow" -p no:cacheprovider -rfEs -k "env18 or ENV01E or inv_3"`
+  ```
+  .......................                                                  [100%]
+  23 passed, 62 deselected in 47.21s
+  ```
+  Состав 23 (`-v -s`, лог `env68-round2-info.log`): `test_ENV68.py` — все 19 (`test_env181_…` … `test_env184_…`, в т.ч. 10 детекторов);
+  `test_ENV01.py` — `test_ENV01E_diff_within_whitelist`, `test_ENV01E_build_site_functions_unchanged`; `test_Q32.py` —
+  `test_inv_3_progress_and_review_closed`, `test_inv_3_tests_readme_section_describes_registry` (читает исправленный README).
+  ENV-183 с END по умолчанию = последний коммит «ENV-68:» = `5d9d26c`:
+  `[info] ENV-183: e225d29..5d9d26c73978ed72d6611a4a0a023f6a06829089: путей 12: ['reports/coder-ENV-68.md', 'reports/reviewer-ENV-68.md',
+  'reports/tester-ENV-68.md', 'specs/ENV-68.md', 'tests/README.md', 'tests/test_B05.py', 'tests/test_ENV01.py', 'tests/test_ENV55.py',
+  'tests/test_ENV60.py', 'tests/test_ENV68.py', 'tests/test_Q29.py', 'tests/test_Q32.py']; вне списка []; запрещено []`.
+- Вердикт круга 2: **PASS** — правка документационная, ENV-181…ENV-184 зелёные на `5d9d26c`, ENV-180 не затронут (последний прогон
+  блока — `16 passed in 361.02s (0:06:01)`, раздел ENV-180). Логи: `env68-round2.log`, `env68-round2-info.log`.
+- Коммит круга 2: `reports/tester-ENV-68.md` + `specs/ENV-68.md` (поправка формана), сообщение `ENV-68: отчёт тестера — круг 2 (правка
+  только tests/README); спека — детекторы (а)–(з) в ENV-184`. Не пушено.
