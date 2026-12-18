@@ -1743,9 +1743,18 @@ D4 — один цвет + прозрачность/подпись, D5 закр�
 `font-size`); `VIS-7` aspect фигур — из списка типоразмеров (после VIS-06).
 
 ### VIS-02b · Перевыгонка фигур под шрифт A и перевод `restyle*` на токены
-**Статус:** spec (спека написана 2026-12-18: `specs/VIS-02b.md` — Т.1–Т.7, инварианты VIS-6, VIS-38…VIS-44; реализация — кодер
-`deepseek-flash`, тестер, ревьюер `deepseek-v4-pro`) · **Трудоёмкость:** L (≈3–4 ч прогонов, блоками; ADR 0047 D7) ·
+**Статус:** done (2026-12-18, 2 круга, ревью PASS; коммиты `67da2a9` кодер к1, `8536c56` тестер к1, `6915843` кодер к2,
+`4ea467d` тестер к2, `7f33c07` ревьюер; спека `specs/VIS-02b.md`; инварианты VIS-6, VIS-38…VIS-45) · **Трудоёмкость:** L ·
 **Зависит от** VIS-02 (закрыт)
+**Итог:** шрифт A в фигурах (`addfont`/`font.family` = Inter, моно — JetBrains Mono, `mathtext.fallback='None'`; `svg.fonttype: none`
+цел), правило кегля `pt ≥ 13 × viewBox_width_pt/900` + перехват `plt.figure`/`_enforce_min_font21` (45 без `figsize` + 193 с явным —
+геометрия не меняется); 200 light-SVG — 0 нарушений VIS-6, минимум 13.0004; `restyle*` → `figures/palette.py`, `TOOL_FILES += palette.py`
+(`build.py:40`), `test_ENV46` через атрибуты (ENV-94); перевыгонка 24 занятий — 50 мин 16 с, 24 манифеста свежие (`tool_sha256`,
+`notebook_sha256`, `requirements_sha256`, `--verify` 24/24 на хосте), 1240 SVG, 298 PNG, `l01/interact` 42 PNG → 42 SVG-пары;
+VIS-2/VIS-23 ре-бейзлайн (исключения `restyle*` сняты, хеши «свежие»); ноутбуки не изменены (VIS-43). Круг 2: после Inter
+`TALL_ASPECT` 1,6 → **1,65** (решение заказчика 2026-12-18, ADR 0047 рев. 8; пример заказчика 1,6341 снова tall; порог перешли 3 объекта,
+tall 39 → 54); `test_ENV58` эталон c101 обновлён; VIS-22 «ревизия 8». Прогоны: Docker 175 passed / 25 skipped (к1), 110 passed (к2),
+ревьюер 95 passed / 4 skipped.
 1. Полная перевыгонка фигур под выбранный шрифт A (Inter + JetBrains Mono): ноутбуки блоками в Docker (профиль ENV-18), манифесты
    перевыпускаются один раз; `figures/fonts/` (TTF) + `figures/runner.py` (SETUP_TEMPLATE: `addfont`, `font.family`),
    `figures/rc/matplotlibrc` (типоразмеры, если они не вошли в VIS-02).
