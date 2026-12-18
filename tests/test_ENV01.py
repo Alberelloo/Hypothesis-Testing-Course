@@ -953,6 +953,8 @@ ALLOWED_RX = [
     r"^tests/test_VIS02\.py$",
     r"^reports/(coder|tester|reviewer)-VIS-02\.md$",
     r"^reports/cycles/VIS-02-.*\.json$",
+    # VIS-02b (перевыгонка фигур под шрифт A, restyle* на palette.py): спека; тесты, отчёты и циклы — кодер/тестер VIS-02b.
+    r"^specs/VIS-02b\.md$",
     # ENV-68: хвост ENV-67 — число слайдов из манифеста, реестр идентификаторов источников Q29_IDENTIFIERS; тест, отчёты, циклы.
     r"^tests/test_Q29\.py$",
     r"^tests/test_ENV68\.py$",
