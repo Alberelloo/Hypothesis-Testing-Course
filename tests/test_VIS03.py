@@ -28,6 +28,7 @@
 Числа — только из файлов/кода; канонический детектор VIS-05 и правило VIS-6 переиспользуются.
 """
 import ast
+import base64
 import hashlib
 import importlib
 import importlib.util
@@ -42,6 +43,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.figure import Figure  # noqa: E402
 import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 
@@ -77,7 +79,8 @@ ALLOWED_ROOTS = set(sys.stdlib_module_names) | {"numpy", "matplotlib", "seaborn"
 FORBIDDEN_DEP_ROOTS = {"scipy", "statsmodels", "pandas"}
 HEX_LITERAL_RX = re.compile(r"#[0-9a-fA-F]{6}\b")
 VIEWBOX_RX = re.compile(r'viewBox="([^"]+)"')
-PATH_TAG_RX = re.compile(r"<path\b")
+PATH_TAG_RX = re.compile(r"<path\b[^>]*>", re.S)
+PATH_D_RX = re.compile(r'\bd="([^"]+)"')
 TEXT_BODY_RX = re.compile(r"<text\b[^>]*>(.*?)</text>", re.S)
 CSS_FONT_FAMILY_RX = re.compile(r'font-family:\s*([^;"]+)')
 
@@ -144,13 +147,31 @@ def _achromatic(hex_color):
     return achromatic(hex_color)
 
 
+def _norm_path_d(d):
+    """d пути без дублирующего закрывающего сегмента.
+
+    При прозрачном фоне (тёмная пара `save_pair`) matplotlib перед `z` дописывает явную линию
+    возврата в начальную точку — та же геометрия. Нормализуем, чтобы сравнивать сами пути, а не
+    только их число; прочие отличия d остаются нарушением.
+    """
+    s = re.sub(r"\s+", " ", d).strip()
+    m = re.match(r"^M ([-0-9.eE]+) ([-0-9.eE]+) L (.*) L ([-0-9.eE]+) ([-0-9.eE]+) z$", s)
+    if m and m.group(4) == m.group(1) and m.group(5) == m.group(2):
+        s = f"M {m.group(1)} {m.group(2)} L {m.group(3)} z"
+    return s
+
+
 def _svg_geometry(text):
-    """Геометрия пары по ENV-62: число <path>, наборы текстов <text> и viewBox (не стили и не цвета)."""
+    """Геометрия пары по ENV-62: viewBox, мультимножество путей (d) и наборы текстов <text>
+    (не стили и не цвета)."""
     match = VIEWBOX_RX.search(text)
     viewbox = match.group(1) if match else None
-    paths = len(PATH_TAG_RX.findall(text))
+    paths = []
+    for tag in PATH_TAG_RX.findall(text):
+        d = PATH_D_RX.search(tag)
+        paths.append(_norm_path_d(d.group(1)) if d else "")
     texts = sorted(re.sub(r"<[^>]+>", "", body).strip() for body in TEXT_BODY_RX.findall(text))
-    return viewbox, paths, texts
+    return viewbox, sorted(paths), texts
 
 
 def _tokens():
@@ -300,9 +321,17 @@ def _data_colors(text, theme, tokens):
     return colors - theme_roles
 
 
+ARCHETYPE_KINDS = {
+    "two_bells": "wide2", "power_curve": "wide2", "design_plane": "square",
+    "aa_barometer": "wide2", "trajectory_boundary": "wide2",
+    "forest": "single", "effect_ci": "single", "funnel": "single",
+}
+KIND_SIZES = {"wide3": (9.0, 3.0), "wide2": (9.0, 4.5), "single": (9.0, 5.0), "square": (5.0, 5.0)}
+
+
 def test_inv_vis10_each_archetype_saves_light_dark_pair(tmp_path):
     """VIS-10: все 8 архетипов с save=<tmp>/<имя> пишут <имя>-light.svg и -dark.svg (16 файлов);
-    геометрия (path d и текст) равна, цвета данных совпадают, роли тем различаются."""
+    геометрия (path d и текст) равна, цвета данных совпадают, роли тем различаются; D3-размер — по Т.3."""
     pkg = _viz()
     pkg.setup("light")
     tokens = _tokens()
@@ -311,7 +340,10 @@ def test_inv_vis10_each_archetype_saves_light_dark_pair(tmp_path):
     for name in ARCHETYPES:
         stem = tmp_path / name
         figure = getattr(pkg, name)(**_sample_kwargs(name), save=stem)
-        assert figure is not None
+        assert isinstance(figure, Figure), name
+        size = tuple(float(v) for v in figure.get_size_inches())
+        want = KIND_SIZES[ARCHETYPE_KINDS[name]]
+        assert all(abs(size[i] - want[i]) < 1e-6 for i in (0, 1)), (name, size, want)
         light_path = tmp_path / f"{name}-light.svg"
         dark_path = tmp_path / f"{name}-dark.svg"
         assert light_path.is_file() and dark_path.is_file(), name
@@ -344,8 +376,8 @@ def test_inv_vis10_each_archetype_saves_light_dark_pair(tmp_path):
 
 
 def test_inv_vis10_detector_geometry_data_and_role_changes_caught(tmp_path):
-    """VIS-10, детектор: подмена текста/пути ломает равенство геометрии; подмена цвета данных в dark
-    ломает равенство данных; подмена роли text в dark ловится."""
+    """VIS-10, детектор: подмена текста/пути/координаты ломает равенство геометрии (в т.ч. при том же
+    числе <path>); подмена цвета данных в dark ломает равенство данных; подмена роли text в dark ловится."""
     pkg = _viz()
     pkg.setup("light")
     tokens = _tokens()
@@ -361,6 +393,9 @@ def test_inv_vis10_detector_geometry_data_and_role_changes_caught(tmp_path):
     if dropped_path == light:
         dropped_path = re.sub(r"</path>", "", light, count=1)
     assert _svg_geometry(dropped_path) != _svg_geometry(light)
+    moved_path = re.sub(r'(\bd="M )([-0-9.]+)', lambda m: m.group(1) + "999", light, count=1)
+    assert moved_path != light
+    assert _svg_geometry(moved_path) != _svg_geometry(light)
     data_light = _data_colors(light, "light", tokens)
     data_dark = _data_colors(dark, "dark", tokens)
     assert data_light == data_dark
@@ -512,12 +547,13 @@ def test_core_fig_sizes_and_font_rule():
 
 
 def test_core_labels_log_axis_and_legend_outside():
-    """T.2: title_takeaway, stamp_assumption, log_axis (пометка в подписи), legend_outside."""
+    """T.2: title_takeaway, stamp_assumption (мелко, вне данных, цвет muted), log_axis (пометка в подписи,
+    минорные деления выключены), legend_outside; в тёмной теме роли читаемы (text/muted из токенов)."""
     pkg = _viz()
     pkg.setup("light")
     figure, ax = pkg.fig("single")
-    pkg.title_takeaway(ax, "вывод")
-    pkg.stamp_assumption(ax, "допущение")
+    title = pkg.title_takeaway(ax, "вывод")
+    stamp = pkg.stamp_assumption(ax, "допущение")
     ax.plot([0, 1], [0, 1], label="кривая")
     ax.set_xlabel("n")
     pkg.log_axis(ax, "x", ticks=[0.1, 1, 10])
@@ -527,10 +563,24 @@ def test_core_labels_log_axis_and_legend_outside():
     assert legend is not None
     figure.canvas.draw()
     assert legend.get_window_extent().x0 >= ax.bbox.x1 - 1e-6, (legend.get_window_extent(), ax.bbox)
+    assert stamp.get_fontsize() < matplotlib.rcParams["font.size"]
+    assert stamp.get_position()[1] < 0
+    assert stamp.get_color() == pkg.color("muted")
+    assert title.get_color() == pkg.color("text")
+    assert len(ax.get_xticks(minor=True)) == 0
     texts = [t.get_text() for t in ax.texts]
     assert "допущение" in texts
     assert ax.get_title(loc="left") == "вывод"
     plt.close(figure)
+    pkg.setup("dark")
+    figure, ax = pkg.fig("single")
+    title = pkg.title_takeaway(ax, "вывод")
+    stamp = pkg.stamp_assumption(ax, "допущение")
+    tokens = _tokens()
+    assert title.get_color() == pkg.color("text") == tokens["themes"]["dark"]["text"]
+    assert stamp.get_color() == pkg.color("muted") == tokens["themes"]["dark"]["muted"]
+    plt.close(figure)
+    pkg.setup("light")
 
 
 def test_core_save_pair_from_one_figure(tmp_path):
@@ -570,7 +620,10 @@ def test_archetype_two_bells_accepts_samples():
 
 
 def test_build_demo_is_deterministic(tmp_path):
-    """T.4: генератор демо детерминирован — два прогона в разные каталоги байт-равны (16 файлов)."""
+    """T.4: генератор демо детерминирован — два прогона в разные каталоги байт-равны (16 файлов); набор
+    имён совпадает с закоммиченными figures/viz/demo-*-{light,dark}.svg. Побайтовая сверка с коммитом
+    зависит от ОС (CRLF на хосте, `-0` в маркере forest между Python 3.13 хоста и 3.12 образа) и
+    проверяется нативно, а не в образе."""
     if str(VIZ) not in sys.path:
         sys.path.insert(0, str(VIZ))
     build_demo = importlib.import_module("build_demo")
@@ -585,8 +638,36 @@ def test_build_demo_is_deterministic(tmp_path):
     names = sorted(p.name for p in first.glob("*.svg"))
     assert len(names) == 16, names
     assert names == sorted(p.name for p in second.glob("*.svg"))
+    assert names == sorted(p.name for p in VIZ.glob("demo-*-*.svg"))
     for name in names:
         assert (first / name).read_bytes() == (second / name).read_bytes(), name
+
+
+def test_demo_notebook_executed_inline_with_8_png():
+    """T.4: figures/viz/demo.ipynb вне корпуса и исполнен: execution_count у всех code-ячеек, есть
+    %matplotlib inline (без него kernel берёт Agg и plt.show() не даёт outputs), 8 image/png с сигнатурой
+    PNG, вызовы всех 8 архетипов, ошибок в outputs нет."""
+    nb_path = VIZ / "demo.ipynb"
+    assert nb_path.is_file()
+    assert COURSE not in nb_path.parents
+    nb = json.loads(nb_path.read_text(encoding="utf-8"))
+    code_cells = [c for c in nb["cells"] if c["cell_type"] == "code"]
+    assert code_cells
+    sources = ["".join(c.get("source", [])) for c in code_cells]
+    assert any("%matplotlib inline" in s for s in sources), "нет %matplotlib inline"
+    assert all(c.get("execution_count") is not None for c in code_cells), "ноутбук не исполнен"
+    pngs = 0
+    for cell in code_cells:
+        for out in cell.get("outputs", []):
+            assert out.get("output_type") != "error", out
+            png_b64 = (out.get("data") or {}).get("image/png")
+            if png_b64:
+                assert base64.b64decode(png_b64).startswith(b"\x89PNG\r\n\x1a\n"), "image/png не PNG"
+                pngs += 1
+    assert pngs == len(ARCHETYPES), pngs
+    joined = "\n".join(sources)
+    for name in ARCHETYPES:
+        assert f'render("{name}"' in joined, name
 
 
 # ---------------------------------------------------------------- VIS-55: граница инструмента
@@ -644,10 +725,13 @@ def test_inv_vis55_detector_tool_byte_change_changes_hash(monkeypatch, tmp_path)
     monkeypatch.setattr(build, "ROOT", tmp_path)
     _, _, before = build._env_hashes(lesson)
     assert before == real_tool_sha
-    target = tmp_path / "figures" / "runner.py"
-    target.write_bytes(target.read_bytes() + b"\n")
-    _, _, after = build._env_hashes(lesson)
-    assert after != before, "изменённый байт TOOL_FILES не изменил tool_sha256"
+    for rel in TOOL_FILES:
+        target = tmp_path / rel
+        original = target.read_bytes()
+        target.write_bytes(original + b"\n")
+        _, _, after = build._env_hashes(lesson)
+        assert after != before, f"изменённый байт {rel} не изменил tool_sha256"
+        target.write_bytes(original)
 
 
 def test_inv_vis55_detector_tool_and_figure_paths_are_forbidden():
@@ -724,7 +808,7 @@ def test_inv_vis57_detector_viz_manifest_or_interact_caught(tmp_path):
 # ---------------------------------------------------------------- VIS-58: шрифт и кегль демо
 
 def dark_font_problems(rel, text):
-    """VIS-58: у тёмной демо-фигуры font-family содержит Inter (кегль проверяется правилом VIS-6 для light)."""
+    """VIS-58: дополнительная проверка font-family у тёмной демо-фигуры (кегль — vis6_problems для обеих тем)."""
     if "font-family" not in text:
         return [f"{rel}: нет font-family"]
     problems = []
@@ -735,14 +819,14 @@ def dark_font_problems(rel, text):
 
 
 def test_inv_vis58_demo_svgs_inter_and_min_font_size():
-    """VIS-58: demo-*-light.svg — vis6_problems == [] (Inter, max font-size × 900 / viewBox >= 13);
-    demo-*-dark.svg — font-family содержит Inter."""
+    """VIS-58: demo-*-light.svg и demo-*-dark.svg — vis6_problems == [] (Inter, max font-size × 900 /
+    viewBox >= 13) для обеих тем (критерий 6); у dark дополнительно font-family содержит Inter."""
     from test_VIS02b import vis6_problems
     light_files = sorted(VIZ.glob("demo-*-light.svg"))
     dark_files = sorted(VIZ.glob("demo-*-dark.svg"))
     assert len(light_files) == len(ARCHETYPES) == len(dark_files), (len(light_files), len(dark_files))
     problems = []
-    for path in light_files:
+    for path in light_files + dark_files:
         problems += vis6_problems(path.relative_to(ROOT).as_posix(), path.read_text(encoding="utf-8"))
     for path in dark_files:
         problems += dark_font_problems(path.relative_to(ROOT).as_posix(), path.read_text(encoding="utf-8"))
@@ -755,13 +839,16 @@ def test_inv_vis58_detector_small_font_and_foreign_family_caught():
     small = ('<svg viewBox="0 0 900 300">'
              '<text style="font-size: 12px; font-family: \'Inter\'">x</text></svg>')
     assert any("font-size" in p for p in vis6_problems("demo-x-light.svg", small))
+    assert any("font-size" in p for p in vis6_problems("demo-x-dark.svg", small))
     foreign = ('<svg viewBox="0 0 900 300">'
                '<text style="font-size: 13px; font-family: \'DejaVu Sans\'">x</text></svg>')
     assert any("font-family" in p for p in vis6_problems("demo-x-light.svg", foreign))
+    assert any("font-family" in p for p in vis6_problems("demo-x-dark.svg", foreign))
     assert dark_font_problems("demo-x-dark.svg", foreign)
     ok = ('<svg viewBox="0 0 900 300">'
           '<text style="font-size: 13.5px; font-family: \'Inter\'">x</text></svg>')
     assert vis6_problems("demo-x-light.svg", ok) == []
+    assert vis6_problems("demo-x-dark.svg", ok) == []
     assert dark_font_problems("demo-x-dark.svg", ok) == []
 
 
