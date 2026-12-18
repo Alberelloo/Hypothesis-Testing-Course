@@ -21,8 +21,9 @@ design/build_tokens.py; вид «Лектория», сайта и фигур н
                                         VIS-02b): множество файлов с литералами равно ровно ему. Детекторы: '#e8eaed'
                                         вне исключений (синтетика и копия всего корпуса) → файл, строка, литерал;
                                         третий файл-исключение (с литералами или без) → нарушение.
-  VIS-3   контентный                 палитра app.css (светлая, тёмная, дубль «как в системе») = фикстуре — разбору
-                                        `git show dace30a:env/css/app.css`: 30/30/30 пар, 0 расхождений;
+  VIS-3   контентный                 палитра app.css (светлая, тёмная, дубль «как в системе»): 30/30/30 пар,
+                                        28 цветовых пар каждого блока = базе `git show dace30a:env/css/app.css`,
+                                        2 шрифтовые (`font`, `mono`) — новые (Inter / JetBrains Mono, VIS-02);
                                         themes.light/dark = фикстуре, themes.dark = дублю; palette.data — 4 цвета
                                         в коде ноутбуков (18/18/17/16 из 24).
   VIS-22  структурный+контентный     ADR 0047 — принято (ревизия 7): статус в первых 5 строках, заголовки D1–D7,
@@ -75,6 +76,10 @@ SLUGS = 24
 PALETTE_DATA_COUNTS = {'h0': 18, 'h1': 18, 'target': 17, 'neutral': 16}      # ноутбуков из 24 с цветом в коде
 # VIS-2: закрытый список исключений-файлов — ровно два (литералы палитры до VIS-02b, specs/VIS-01.md §Границы).
 VIS2_FILE_EXCEPTIONS = frozenset({'figures/restyle.py', 'figures/restyle_gif.py'})
+# VIS-02 (типографика A, ADR 0047 D2): новые значения двух шрифтовых пар --font/--mono; 28 цветовых пар = базе dace30a.
+FONT_STACK = '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+MONO_STACK = '"JetBrains Mono", ui-monospace, SFMono-Regular, "Cascadia Mono", "Segoe UI Mono", Consolas, monospace'
+FONT_PAIR_VALUES = {'font': FONT_STACK, 'mono': MONO_STACK}
 
 # «Разрешённые пути изменений» specs/VIS-01.md (§Границы) — тело VIS-24. IMPROVEMENT-BACKLOG.md и docs/PROGRESS.md —
 # только форман (учётные файлы DoD; коммит 08d3469; поправка круга 2 — 2026-12-18).
@@ -485,36 +490,58 @@ def _fixture():
     return json.loads(FIXTURE.read_text(encoding='utf-8'))
 
 
-def test_inv_3_vis3_fixture_equals_base_parse():
-    """VIS-3: фикстура = разбору `git show dace30a:env/css/app.css` (30/30/30 пар)."""
+def _base_blocks():
+    """Разбор `git show dace30a:env/css/app.css` (база содержимого); без объекта — skip с причиной."""
     raw = _git('show', f'{BASE}:env/css/app.css')
     if raw is None:
-        pytest.skip(f'нет объекта git {BASE}:env/css/app.css (сравнить фикстуру с базей нельзя)')
-    blocks = _generator().parse_palette_blocks(raw.decode('utf-8'))
+        pytest.skip(f'нет объекта git {BASE}:env/css/app.css (сравнить с базой нельзя)')
+    return _generator().parse_palette_blocks(raw.decode('utf-8'))
+
+
+def test_inv_3_vis3_fixture_equals_base_parse():
+    """VIS-3: фикстура = разбору `git show dace30a:env/css/app.css` (30/30/30 пар) с новыми значениями
+    `font`/`mono` (VIS-02); 28 цветовых пар каждого блока совпадают с базой, изменены ровно font и mono."""
+    base = _base_blocks()
     fx = _fixture()
     assert fx['base'] == BASE and fx['source'] == APP_CSS
-    assert {b: [list(p) for p in v] for b, v in blocks.items()} == fx['blocks']
+    for block, pairs in base.items():
+        want = [[n, FONT_PAIR_VALUES.get(n, v)] for n, v in pairs]
+        assert fx['blocks'][block] == want, block
+        changed = [n for n, v in pairs if FONT_PAIR_VALUES.get(n, v) != v]
+        assert changed == ['font', 'mono'], (block, changed)
     assert [len(fx['blocks'][b]) for b in ('light', 'dark', 'system')] == [30, 30, 30]
 
 
 def test_inv_3_vis3_app_css_palette_unchanged():
-    """VIS-3: текущий app.css — те же 30/30/30 пар (имя, значение), 0 расхождений с базой dace30a."""
+    """VIS-3: текущий app.css — 30/30/30 пар: 28 цветовых пар = базе dace30a, `font`/`mono` = новым значениям
+    Inter/JetBrains Mono (VIS-02); дубль «как в системе» = тёмной теме."""
     blocks = _generator().parse_palette_blocks((ROOT / APP_CSS).read_text(encoding='utf-8'))
+    base = _base_blocks()
     fx = _fixture()['blocks']
     assert list(blocks) == ['light', 'dark', 'system']
     for block in blocks:
         assert blocks[block] == fx[block], block
         assert len(blocks[block]) == 30, block
+        assert [n for n, _ in blocks[block]] == [n for n, _ in base[block]], block
+        for (name, value), (base_name, base_value) in zip(blocks[block], base[block]):
+            if name in FONT_PAIR_VALUES:
+                assert value == FONT_PAIR_VALUES[name], (block, name)
+            else:
+                assert value == base_value, (block, name)
     assert blocks['system'] == blocks['dark'], 'дубль «как в системе» ≠ тёмной теме'
 
 
 def test_inv_3_vis3_tokens_equal_fixture():
-    """VIS-3: themes.light/dark = фикстуре (в порядке имён), themes.dark = дублю; system = dark."""
+    """VIS-3: themes.light/dark = фикстуре (в порядке имён), themes.dark = дублю; system = dark; шрифтовые
+    пары — новые значения (Inter / JetBrains Mono, VIS-02)."""
     tokens = json.loads(TOKENS.read_text(encoding='utf-8'))
     fx = _fixture()['blocks']
     assert [list(kv) for kv in tokens['themes']['light'].items()] == fx['light']
     assert [list(kv) for kv in tokens['themes']['dark'].items()] == fx['dark']
     assert [list(kv) for kv in tokens['themes']['dark'].items()] == fx['system']
+    for theme in ('light', 'dark'):
+        for name, value in FONT_PAIR_VALUES.items():
+            assert tokens['themes'][theme][name] == value, (theme, name)
     assert tokens['system'] == 'dark' and tokens['version'] == 1
     assert list(tokens) == ['version', 'themes', 'color-scheme', 'system', 'figure', 'palette', 'roles']
 
@@ -525,22 +552,56 @@ def _code(nb):
 
 
 def test_inv_3_vis3_transfer_is_byte_exact_vs_base():
-    """VIS-3 (перенос, не редизайн): app.css начиная с `:root,` байт-равен dace30a; plotly-theme.js вне региона
-    @tokens (и сам регион) байт-равен dace30a (строки 5–53); dark.mplstyle байт-равен dace30a; light.mplstyle
-    существует (файлы хеша инструмента — VIS-23, база cb98712)."""
+    """VIS-3 (перенос, не редизайн; VIS-02 — шрифтовая пара): app.css начиная с `:root,` байт-равен dace30a,
+    кроме 6 строк `--font:`/`--mono:` (три блока палитры — новые значения Inter/JetBrains Mono); plotly-theme.js
+    вне региона @tokens байт-равен dace30a, в регионе изменились только строки `font` (добавлены family/size);
+    dark.mplstyle байт-равен dace30a; light.mplstyle существует (файлы хеша инструмента — VIS-23, база cb98712)."""
     base = {rel: _git('show', f'{BASE}:{rel}') for rel in (APP_CSS, PLOTLY_JS, MPL_DARK)}
     if any(v is None for v in base.values()):
-        pytest.skip(f'нет объектов git {BASE} (сравнить с базей нельзя)')
-    # app.css: шапка-комментарий может быть переписана, всё начиная с `:root,` — байт-в-байт
-    cur, old = (ROOT / APP_CSS).read_bytes(), base[APP_CSS]
-    assert cur[cur.index(b':root,'):] == old[old.index(b':root,'):]
-    # plotly-theme.js: голова, регион и хвост — как в базе
+        pytest.skip(f'нет объектов git {BASE} (сравнить с базой нельзя)')
+    # app.css: шапка и @font-face (VIS-02) перед `:root,` могут отличаться; дальше — байт-в-байт, кроме --font/--mono
+    cur_css, old_css = (ROOT / APP_CSS).read_bytes().decode('utf-8'), base[APP_CSS].decode('utf-8')
+    cur_tail = cur_css[cur_css.index(':root,'):].splitlines(keepends=True)
+    old_tail = old_css[old_css.index(':root,'):].splitlines(keepends=True)
+    assert len(cur_tail) == len(old_tail), 'app.css от `:root,` изменил число строк'
+    changed = []
+    decl = re.compile(r'^(?P<indent>[ \t]*)--(?P<name>[A-Za-z0-9-]+):[ \t]*(?P<value>.*?);(?P<rest>.*)$')
+    for n, (new_line, old_line) in enumerate(zip(cur_tail, old_tail), 1):
+        if new_line == old_line:
+            continue
+        m_new, m_old = decl.match(new_line.rstrip('\r\n')), decl.match(old_line.rstrip('\r\n'))
+        assert m_new and m_old, (n, old_line, new_line)
+        assert m_new['name'] == m_old['name'] in FONT_PAIR_VALUES, (n, old_line, new_line)
+        assert m_new['indent'] == m_old['indent'] and m_new['rest'] == m_old['rest'], (n, old_line, new_line)
+        assert m_new['value'] == FONT_PAIR_VALUES[m_new['name']], (n, new_line)
+        changed.append(m_new['name'])
+    assert changed == ['font', 'mono'] * 3, changed
+    # plotly-theme.js: голова и хвост — как в базе; в регионе изменились только строки `font` (family/size)
     cur_js = (ROOT / PLOTLY_JS).read_bytes().decode('utf-8')
     old_lines = base[PLOTLY_JS].decode('utf-8').splitlines(keepends=True)
     head, rest = cur_js.split(REGION_BEGIN + '\n', 1)
     region, tail = rest.split(REGION_END + '\n', 1)
-    assert head == ''.join(old_lines[:4]) and region == ''.join(old_lines[4:53]), 'регион @tokens ≠ строк 5–53 базы'
+    assert head == ''.join(old_lines[:4]), 'голова plotly-theme.js ≠ базе'
     assert tail == ''.join(old_lines[53:]), 'хвост plotly-theme.js ≠ базе'
+    old_region = old_lines[4:53]
+
+    def expected_font_line(line):
+        m = re.match(r"^(\s*font: \{ color: '([^']+)')( \},)(\r?\n?)$", line)
+        if not m:
+            return None
+        return f"{m.group(1)}, family: '{FONT_STACK}', size: 13{m.group(3)}{m.group(4)}"
+
+    expected = []
+    font_lines = 0
+    for line in old_region:
+        exp = expected_font_line(line)
+        if exp is None:
+            expected.append(line)
+        else:
+            expected.append(exp)
+            font_lines += 1
+    assert font_lines == 2, font_lines
+    assert region == ''.join(expected), 'регион @tokens ≠ строк 5–53 базы с добавленными font.family/font.size'
     # dark.mplstyle — целиком как в базе; light.mplstyle — новый файл генератора
     assert (ROOT / MPL_DARK).read_bytes() == base[MPL_DARK]
     assert (ROOT / MPL_LIGHT).is_file()

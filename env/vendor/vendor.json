@@ -203,5 +203,75 @@
   "license": "BSD-3-Clause (+ MIT, ISC)",
   "url": "https://www.npmjs.com/package/@jupyter-widgets/base",
   "sha256": "fdc5c21f9fbf553e607e3fe431210acba0274874362fb96c7cd4cf58470634df"
+ },
+ {
+  "file": "fonts/Inter-latin.woff2",
+  "version": "21",
+  "license": "SIL OFL 1.1",
+  "url": "https://fonts.gstatic.com/s/inter/v21/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2",
+  "sha256": "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90"
+ },
+ {
+  "file": "fonts/Inter-latin-ext.woff2",
+  "version": "21",
+  "license": "SIL OFL 1.1",
+  "url": "https://fonts.gstatic.com/s/inter/v21/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2",
+  "sha256": "8bfb02595f5ea5b0869793008207c2b3cd9f8bebb4760c53f761c23c5d80b110"
+ },
+ {
+  "file": "fonts/Inter-cyrillic.woff2",
+  "version": "21",
+  "license": "SIL OFL 1.1",
+  "url": "https://fonts.gstatic.com/s/inter/v21/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2",
+  "sha256": "1edcfd00add24ab7d3d5615c581ebcfcb05f18490679092d25ed39551dba086c"
+ },
+ {
+  "file": "fonts/Inter-cyrillic-ext.woff2",
+  "version": "21",
+  "license": "SIL OFL 1.1",
+  "url": "https://fonts.gstatic.com/s/inter/v21/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2",
+  "sha256": "3dbdfc81234bd786067d769931f1d0906c68d28680f642b5a3f2de7b46abb0fe"
+ },
+ {
+  "file": "fonts/Inter-LICENSE.txt",
+  "version": "4.1",
+  "license": "SIL OFL 1.1",
+  "url": "https://raw.githubusercontent.com/rsms/inter/v4.1/LICENSE.txt",
+  "sha256": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a"
+ },
+ {
+  "file": "fonts/JetBrainsMono-latin.woff2",
+  "version": "24",
+  "license": "SIL OFL 1.1",
+  "url": "https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbV2o-flEEny0FZhsfKu5WU4xD7OwE.woff2",
+  "sha256": "18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e"
+ },
+ {
+  "file": "fonts/JetBrainsMono-latin-ext.woff2",
+  "version": "24",
+  "license": "SIL OFL 1.1",
+  "url": "https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbV2o-flEEny0FZhsfKu5WU4xD1OwG_TA.woff2",
+  "sha256": "79bfdab9ba467e26eea4122e6f2567e188dd8a09a8c730d501fc487c4ab99c6e"
+ },
+ {
+  "file": "fonts/JetBrainsMono-cyrillic.woff2",
+  "version": "24",
+  "license": "SIL OFL 1.1",
+  "url": "https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbV2o-flEEny0FZhsfKu5WU4xD_OwG_TA.woff2",
+  "sha256": "d274604c40757f98f07df623a8b8fb5194508a6fa4f5413a7a107f09e3b7452a"
+ },
+ {
+  "file": "fonts/JetBrainsMono-cyrillic-ext.woff2",
+  "version": "24",
+  "license": "SIL OFL 1.1",
+  "url": "https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbV2o-flEEny0FZhsfKu5WU4xD2OwG_TA.woff2",
+  "sha256": "593ccd6fe36e299e151aeae4521be9bfe83ac487d96d7cdb44f50be4a04041c7"
+ },
+ {
+  "file": "fonts/JetBrainsMono-OFL.txt",
+  "version": "2.304",
+  "license": "SIL OFL 1.1",
+  "url": "https://raw.githubusercontent.com/JetBrains/JetBrainsMono/v2.304/OFL.txt",
+  "sha256": "30f0c136e3c88e422d0791acd97238870f9054a9729bc34cf2ff0d4ed8cac4ad"
  }
 ]

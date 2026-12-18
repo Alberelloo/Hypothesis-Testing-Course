@@ -79,7 +79,10 @@ def _theme(tokens, block):
 
 
 def resolve(tokens, block, role):
-    """Значение роли: имя токена → значение; `figure.<тема>.<ключ>` → значение figure; `none`/`transparent` — как есть."""
+    """Значение роли: имя токена → значение; `figure.<тема>.<ключ>` → значение figure; `none`/`transparent` — как есть;
+    число (например, кегль `font.size` plotly в px) — как есть."""
+    if isinstance(role, (int, float)) and not isinstance(role, bool):
+        return role
     if role in RESERVED:
         return role
     if role.startswith("figure."):
@@ -121,6 +124,7 @@ def render_app_css(tokens, text):
     out, active = [], None
     for line in text.splitlines(keepends=True):
         body = line.rstrip("\r\n")
+        ending = line[len(body):]                                  # перевод строки исходной строки (LF/CRLF)
         s = body.strip()
         if active is None:
             for selector, block in PALETTE_SELECTORS:
@@ -140,7 +144,7 @@ def render_app_css(tokens, text):
             except KeyError:
                 raise TokenError(f"{APP_CSS}: в блоке {active} переменная --{m['name']} есть, токена нет") from None
             body = f"{m['indent']}--{m['name']}: {value};{m['rest']}"
-        out.append(body + line[len(body):])
+        out.append(body + ending)
     return "".join(out)
 
 
@@ -160,6 +164,8 @@ def _nest(flat):
 def _js_inline(node):
     if isinstance(node, dict):
         return "{ " + ", ".join(f"{k}: {_js_inline(v)}" for k, v in node.items()) + " }"
+    if isinstance(node, (int, float)) and not isinstance(node, bool):
+        return str(node)
     return f"'{node}'"
 
 

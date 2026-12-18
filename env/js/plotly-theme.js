@@ -6,7 +6,7 @@
 export const PLOTLY_THEME_LIGHT = {
   paper_bgcolor: 'rgba(0,0,0,0)',
   plot_bgcolor: 'rgba(0,0,0,0)',
-  font: { color: '#1a1d21' },
+  font: { color: '#1a1d21', family: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', size: 13 },
   annotationdefaults: { arrowcolor: '#5c6470' },
   hoverlabel: { bgcolor: '#ffffff', font: { color: '#1a1d21' } },
   shapedefaults: { line: { color: '#5c6470' } },
@@ -30,7 +30,7 @@ export const PLOTLY_THEME_LIGHT = {
 export const PLOTLY_THEME_DARK = {
   paper_bgcolor: 'rgba(0,0,0,0)',
   plot_bgcolor: 'rgba(0,0,0,0)',
-  font: { color: '#e8eaed' },
+  font: { color: '#e8eaed', family: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', size: 13 },
   annotationdefaults: { arrowcolor: '#9aa3af' },
   hoverlabel: { bgcolor: '#111418', font: { color: '#e8eaed' } },
   shapedefaults: { line: { color: '#9aa3af' } },

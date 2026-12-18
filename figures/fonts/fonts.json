@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "generated_by": "VIS-02 (перенос из site_out/style-preview/fonts/fonts.json, сборка стилей)",
+  "note": "Полные статические TTF (кириллица проверена по cmap). В ADR 0047 D2 указан вес woff2-сабсетов 0,24 МБ и 0,11 МБ — это другие файлы, с этими TTF их сравнивать нельзя. Веб-версия (woff2, Google Fonts: Inter v21, JetBrains Mono v24) — в env/vendor/fonts/, метаданные — env/vendor/vendor.json.",
+  "files": [
+    {
+      "file": "Inter-Regular.ttf",
+      "family": "Inter",
+      "font_manager_family_name": "Inter",
+      "weight": 400,
+      "style": "normal",
+      "format": "TrueType (static TTF, полный файл)",
+      "bytes": 411640,
+      "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82",
+      "cyrillic_ok": true,
+      "cyrillic_missing": []
+    },
+    {
+      "file": "Inter-Medium.ttf",
+      "family": "Inter",
+      "font_manager_family_name": "Inter",
+      "weight": 500,
+      "style": "normal",
+      "format": "TrueType (static TTF, полный файл)",
+      "bytes": 417300,
+      "sha256": "97ad806f526e41546d46365bb3a393145f75b7b1568913db74549ad8b8dba872",
+      "cyrillic_ok": true,
+      "cyrillic_missing": []
+    },
+    {
+      "file": "Inter-SemiBold.ttf",
+      "family": "Inter",
+      "font_manager_family_name": "Inter",
+      "weight": 600,
+      "style": "normal",
+      "format": "TrueType (static TTF, полный файл)",
+      "bytes": 419744,
+      "sha256": "78a843fade9d4612a5567302fb595b56976eb5fcebf4fea5a5912d638bafcde3",
+      "cyrillic_ok": true,
+      "cyrillic_missing": []
+    },
+    {
+      "file": "Inter-Bold.ttf",
+      "family": "Inter",
+      "font_manager_family_name": "Inter",
+      "weight": 700,
+      "style": "normal",
+      "format": "TrueType (static TTF, полный файл)",
+      "bytes": 420428,
+      "sha256": "288316099b1e0a47a4716d159098005eef7c0066921f34e3200393dbdb01947f",
+      "cyrillic_ok": true,
+      "cyrillic_missing": []
+    },
+    {
+      "file": "JetBrainsMono-Regular.ttf",
+      "family": "JetBrains Mono",
+      "font_manager_family_name": "JetBrains Mono",
+      "weight": 400,
+      "style": "normal",
+      "format": "TrueType (static TTF, полный файл)",
+      "bytes": 273900,
+      "sha256": "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f",
+      "cyrillic_ok": true,
+      "cyrillic_missing": []
+    },
+    {
+      "file": "JetBrainsMono-Bold.ttf",
+      "family": "JetBrains Mono",
+      "font_manager_family_name": "JetBrains Mono",
+      "weight": 700,
+      "style": "normal",
+      "format": "TrueType (static TTF, полный файл)",
+      "bytes": 277828,
+      "sha256": "5590990c82e097397517f275f430af4546e1c45cff408bde4255dad142479dcb",
+      "cyrillic_ok": true,
+      "cyrillic_missing": []
+    }
+  ],
+  "families": [
+    {
+      "source": "https://github.com/rsms/inter",
+      "release": "https://github.com/rsms/inter/releases/tag/v4.1",
+      "archive": "Inter-4.1.zip",
+      "version": "4.1",
+      "license": "SIL Open Font License 1.1",
+      "license_file": "Inter-LICENSE.txt",
+      "files": [
+        "Inter-Regular.ttf",
+        "Inter-Medium.ttf",
+        "Inter-SemiBold.ttf",
+        "Inter-Bold.ttf"
+      ],
+      "weights": [
+        400,
+        500,
+        600,
+        700
+      ],
+      "bytes": 1669112,
+      "license_file_sha256": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a"
+    },
+    {
+      "source": "https://github.com/JetBrains/JetBrainsMono",
+      "release": "https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304",
+      "archive": "JetBrainsMono-2.304.zip",
+      "version": "2.304",
+      "license": "SIL Open Font License 1.1",
+      "license_file": "JetBrainsMono-OFL.txt",
+      "files": [
+        "JetBrainsMono-Regular.ttf",
+        "JetBrainsMono-Bold.ttf"
+      ],
+      "weights": [
+        400,
+        700
+      ],
+      "bytes": 551728,
+      "license_file_sha256": "30f0c136e3c88e422d0791acd97238870f9054a9729bc34cf2ff0d4ed8cac4ad"
+    }
+  ],
+  "total_bytes": 2220840,
+  "total_mib": 2.1179580688476562,
+  "total_mb_decimal": 2.22084,
+  "cyrillic_all": true
+}
