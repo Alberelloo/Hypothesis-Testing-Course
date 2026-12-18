@@ -263,6 +263,53 @@ def test_inv_vis14_detector_mutants():
         claude, dsh_readme, plugin_readme.replace("visual-design", "design")))
 
 
+def _claude_h2_sections(text):
+    """CLAUDE.md: преамбула и H2-секции (заголовок → тело)."""
+    parts = re.split(r"(?m)^(## .*)$", text)
+    sections = {"__preamble__": parts[0]}
+    for i in range(1, len(parts), 2):
+        sections[parts[i].strip()] = parts[i + 1]
+    return sections
+
+
+def claude_scope_problems(before, after):
+    """VIS-14: измениться могут только §4 и §9; прочие секции и преамбула — байт-в-байт."""
+    problems = []
+    b = _claude_h2_sections(before)
+    a = _claude_h2_sections(after)
+    for heading in sorted(set(b) | set(a)):
+        if heading.startswith("## 4.") or heading.startswith("## 9."):
+            continue
+        if heading not in b or heading not in a:
+            problems.append(f"CLAUDE.md: секция «{heading}» добавлена или удалена")
+        elif b[heading] != a[heading]:
+            problems.append(f"CLAUDE.md: изменена секция вне §4/§9: «{heading}»")
+    return problems
+
+
+def test_inv_vis14_claude_diff_only_sections_4_and_9():
+    """VIS-14: в диффе BASE..<закрывающий> CLAUDE.md изменены только §4/§9 (§8 — тест Q05 — не задет);
+    детектор: правка §8 ловится, правка §4/§9 разрешена."""
+    start = _start_commit()
+    end = _closing_commit(start=start) if start else None
+    before = _git("show", f"{BASE}:CLAUDE.md")
+    after = _git("show", f"{end}:CLAUDE.md") if end else None
+    if before is None or after is None:
+        pytest.skip("нет git-объектов BASE/закрывающего коммита: объём правок CLAUDE.md не проверить")
+    before = before.decode("utf-8")
+    after = after.decode("utf-8")
+    assert claude_scope_problems(before, after) == [], claude_scope_problems(before, after)
+    assert _claude_h2_sections(before)["## 8. Тесты"] == _claude_h2_sections(after)["## 8. Тесты"]
+    broken = after.replace(
+        "- Тесты лежат в `tests/`, запускаются `pytest`.",
+        "- Тесты лежат в `tests/`, запускаются `pytest` (мутант).")
+    assert broken != after
+    assert any("## 8. Тесты" in p for p in claude_scope_problems(before, broken))
+    allowed = after.replace("визуальный дизайн фигур", "дизайн фигур")
+    assert allowed != after
+    assert claude_scope_problems(before, allowed) == []
+
+
 # ---------------------------------------------------------------- VIS-60: разделы и токены
 
 def _sections(text):
@@ -394,8 +441,13 @@ def catalog_problems(skill_text):
             seen.add(arch)
         if i in (8, 10, 12) and archs:
             problems.append(f"§3 строка {i}: архетипа v1 нет, а колонка содержит {archs}")
-        if i == 12 and "сквозной" not in arch_cell:
-            problems.append("§3 строка 12: нет пометки «сквозной»")
+        if i in (8, 10) and arch_cell.strip() != "—":
+            problems.append(f"§3 строка {i}: архетипа v1 нет, в колонке «Архетип» должно быть «—»")
+        if i == 12:
+            if "сквозной" not in arch_cell:
+                problems.append("§3 строка 12: нет пометки «сквозной»")
+            if not arch_cell.strip().startswith("—"):
+                problems.append("§3 строка 12: в колонке «Архетип» должно быть «— (сквозной)»")
         low = signs.lower()
         for arch in archs:
             for token in REQUIRED_SIGNS.get(arch, ()):
@@ -428,6 +480,9 @@ def test_inv_vis61_detector_mutants():
     assert any("colorbar" in p for p in catalog_problems(no_token))
     fake = re.sub(r"^\| 8 \| (.*?) \| — \|", r"| 8 | \1 | `fake_arch` |", good, count=1, flags=re.M)
     assert any("fake_arch" in p for p in catalog_problems(fake))
+    no_dash = re.sub(r"^(\| 8 \| [^|]* \|) — \|", r"\1 нет |", good, count=1, flags=re.M)
+    assert no_dash != good
+    assert any("строка 8" in p for p in catalog_problems(no_dash))
 
 
 # ---------------------------------------------------------------- VIS-62: API, пути, ID
