@@ -414,3 +414,121 @@ course-tests:latest python -m pytest tests/test_VIS02b.py tests/test_ENV01.py -q
 (пример заказчика `l01/Gf7CoFW24qyR-1-light.png` получил aspect 1.6341 ≥ 1.6 после перевыгонки; на базе
 1.5857). Пока по ним нет решения (ре-бейзлайн/сохранение пропорции/отдельная задача), задача VIS-02b не
 закрывает критерий 8 спеки; тесты не подгонялись.
+
+---
+
+# Круг 2 (2026-12-18) — регрессы ENV-58 и ENV-45, инвариант VIS-45
+
+**HEAD кодера круга 2:** `6915843` («VIS-02b: круг 2 — TALL_ASPECT 1,65 …»); круг 1 закрыт `8536c56`.
+**Спека:** `specs/VIS-02b.md`, раздел «Круг 2 (2026-12-18) — регрессы ENV-58 и ENV-45».
+**Факт-база:** `reviews/visual-style/env45-retint.md` (untracked, коммитит форман). **Правки тестера:**
+`tests/test_VIS02b.py` (+2 теста VIS-45, 19 → 21), этот отчёт. Реализация, ADR, спека, `tests/test_ENV45.py`,
+`tests/test_ENV58.py`, `tests/test_VIS01.py`, бэклог, PROGRESS — не правились.
+
+## VIS-45 (новый, структурный + детектор)
+
+- Тесты (`tests/test_VIS02b.py`):
+  - константы и функция `vis45_problems(js, css)` — стр. 952–990: `TALL_ASPECT` парсится из
+    `env/js/render.js` (`^const TALL_ASPECT = ([\d.]+);`, как `_threshold()` ENV-45) и сверяется с
+    утверждённым `VIS45_TALL_ASPECT = 1.65` (решение заказчика 2026-12-18, ADR 0047 ревизия 8, D3,
+    `specs/VIS-02b.md` «Круг 2»); требуется ровно одна константа и ровно 2 знака после точки; условие
+    `aspect < TALL_ASPECT ? 'tall' : 'wide'` на месте; CSS-предел 62vh берётся из `_tall_problems`
+    `tests/test_ENV45.py` (виртуальный каскад ENV-45/ENV-27, без дублирования логики);
+  - `test_inv_vis45_tall_aspect_is_1_65_and_css_cap_62vh_unchanged` (стр. 992–1005);
+  - `test_inv_vis45_detector_threshold_and_css_cap_mutations_are_caught` (стр. 1007–1038).
+- Факты (вывод кода): `env/js/render.js:331` — `const TALL_ASPECT = 1.65;`; `render.js:339` —
+  `fig.setAttribute('data-aspect', aspect < TALL_ASPECT ? 'tall' : 'wide');`. Других вхождений `TALL_ASPECT` в
+  коде нет (строка 324 — комментарий), отдельного числового порога `1.6` (не часть `1.65`) в `render.js` нет
+  (поиск `(?<![\d.])1\.6(?![\d])` — 0 строк). `env/css/app.css` в диффе круга 2 не менялся (0 строк);
+  `_tall_problems(app.css)` — `[]` (height `min(62vh, calc(100cqw / var(--figure-aspect)))`, `max-height: 62vh`,
+  `width: auto`, `container-type: inline-size`; без tall — как ENV-27).
+- Детектор (внутри теста, отрицательный контроль `problems == []` на текущих файлах):
+  - `TALL_ASPECT = 1.6` → нарушение с сообщением «TALL_ASPECT = 1.6 ≠ 1.65 — решение заказчика 2026-12-18
+    (ADR 0047 ревизия 8, specs/VIS-02b.md «Круг 2»): порог поднят 1,6 → 1,65»;
+  - `1.66` → нарушение (≠ 1.65); `1.650` → нарушение («ожидается ровно 2 знака после точки»);
+  - условие заменено на `aspect < 1.6 ? 'tall' : 'wide'` → «нет классификации …»;
+  - CSS `62vh` → `80vh` и снятие блока ENV-45 (`_without_env45`) → нарушения `_tall_problems`;
+  - мутации строятся подстановкой в распарсенный литерал (не зависят от жёстко прописанной строки константы).
+- Лог: прогон (a) — `tests/test_VIS02b.py` целиком в составе `112 passed, 4 skipped`, включая оба теста
+  VIS-45; skip — только docker-id `test_VIS02b.py:657` и 3 headless-теста ENV-45 (`test_ENV26.py:371`).
+
+## ENV-45 I3 — зелёный при 1,65
+
+- `tests/test_ENV45.py` в диффе `8536c56..6915843` **не менялся** (`git diff … -- tests/test_ENV45.py` пуст).
+  `_threshold()` (стр. 181–184) читает `TALL_ASPECT` из `render.js` динамически → 1.65.
+- `test_env45_js_classifies_by_one_threshold_and_the_customer_example_is_tall` — PASSED в прогоне (a).
+  Пример заказчика: `figures/l01/Gf7CoFW24qyR-1-light.png` — PNG 2577×1577 → aspect **1.6341 < 1.65** (вывод:
+  разбор IHDR PNG); обе категории непусты (`tall` и `wide`). Порог 1.65 возвращает пример в «квадратные»,
+  как и требует инвариант I3; headless-часть I4 — 3 skip без браузера (`test_ENV26.py:371`), структурная
+  часть (I1/I2/I3) — зелёная.
+
+## ENV-58 — эталон байтов зелёный, не ослаблен
+
+- `C101_SHA256` (`tests/test_ENV58.py:82-83`) = фактическим байтам файлов (`Get-FileHash -Algorithm SHA256`):
+  - `figures/l02/c101-light.svg` — `E575A4CA…759304` = `e575a4ca81e20a6bb6a63988a0571b4908d2a62589aad1538901c7cc87859304`;
+  - `figures/l02/c101-dark.svg` — `A822D462…C6E3AFF` = `a822d4626ea34ead1c9be028bbbb3b4f4350296a09ad35590594e37cbc6e3aff`;
+  - те же значения — в `figures/l02/manifest.json` (записи `c101-light.svg`/`c101-dark.svg`).
+- Старых sha256 (`60a1925f…`, `03d656ac…`) в отслеживаемых файлах репозитория нет (`git grep` — 0).
+- Дифф `tests/test_ENV58.py`: изменены только комментарий (77) и значения `C101_SHA256` (80–83); сравнение
+  `assert (shifted["light_sha256"], shifted["dark_sha256"]) == (C101_SHA256["light"], C101_SHA256["dark"])`
+  (стр. 216) и остальные проверки сохранены. `test_inv_58_2_manifest_matches_notebook_and_files` — PASSED в
+  прогоне (a) и в прогоне (b).
+
+## VIS-22 — ревизия 8 зелёная, проверки не ослаблены
+
+- Дифф `tests/test_VIS01.py` (8536c56..6915843): ровно 4 места «ревизия 7» → «ревизия 8» (стр. 1, 31, 691,
+  694 — шапка/докстринги/комментарий) и стр. 698 — `'ревизия 8' in head.lower()`. Статус «принято»,
+  `утвержд`, заголовки D1–D7, термины, «Решения заказчика», числа с единицами — без изменений; skip/xfail не
+  добавлено.
+- `test_inv_4_vis22_adr_is_accepted_with_decisions` — PASSED в прогоне (a). ADR 0047 — ревизия 8
+  (`docs/decisions/0047-visual-language.md:3`, история ревизий стр. 304; D3 — «TALL_ASPECT = 1,65»).
+
+## Границы круга 2
+
+- `git diff --name-only 8536c56 6915843` — 7 файлов: `docs/decisions/0047-visual-language.md`,
+  `env/js/render.js`, `reports/coder-VIS-02b.md`, `specs/VIS-02b.md`, `tests/README.md`,
+  `tests/test_ENV58.py`, `tests/test_VIS01.py`. Все ⊆ «Разрешённые пути круга 2» (круг 1 + `env/js/render.js`,
+  `tests/test_ENV58.py`, `docs/decisions/0047-*.md`, `tests/test_VIS02b.py`, `tests/README.md`,
+  `reports/*-VIS-02b.md`); путей из «Не входит» нет: ноутбуки — 0, `figures/**` — 0, `env/css/**` — 0,
+  `tests/test_ENV45.py` — 0, `tests/test_ENV01.py` — 0, `IMPROVEMENT-BACKLOG.md`/`docs/PROGRESS.md` — 0.
+- `git status`: после коммита тестера чисто (кроме untracked `reviews/visual-style/env45-retint.md` — счётный
+  документ формана); тест по-прежнему проверяет замороженный дифф `d8f829e..8536c56` (закрывающий коммит —
+  `8536c56`), правки круга 2 в него не входят, VIS-44 зелёный.
+- `tests/test_ENV27.py` и `tests/test_ENV01.py` — зелёные в прогоне (a) (подъём порога и ре-бейзлайн ничего не
+  сломали).
+- Замечание (не нарушение): комментарий ENV-45 в `env/css/app.css:308` по-прежнему говорит «ширина/высота
+  файла < 1.6» — это текст комментария, не логика; `env/css/app.css` в круг 2 не входит и не менялся. Стоит
+  поправить комментарий при следующем касании CSS.
+
+## Прогоны круга 2 (Docker, `course-tests:latest`, нативный pytest не запускался, `--basetemp` не задавался)
+
+Утечек `python -m http.server 8010` перед прогонами нет (`Get-CimInstance Win32_Process`, фильтр по
+CommandLine, исключая свой PID и оболочки).
+
+### (a) Целевой набор, дерево с правками тестера (VIS-45)
+
+Команда:
+```
+docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest python -m pytest tests/test_VIS02b.py tests/test_ENV45.py tests/test_ENV58.py tests/test_VIS01.py tests/test_ENV27.py tests/test_ENV01.py -q -m "not slow" -p no:cacheprovider -rfEs
+```
+Лог `C:\Users\Ivano\AppData\Local\Temp\vis02b-r2-a.log`; дословные последние строки:
+```
+SKIPPED [1] tests/test_VIS02b.py:657: build.py --verify сверяет id docker-образа (нужен docker)
+SKIPPED [3] tests/test_ENV26.py:371: нет headless-браузера (Chrome/Edge/Chromium): ENV-104 проверен структурно
+112 passed, 4 skipped in 248.92s (0:04:08)
+```
+
+### (b) После коммита тестера, чистое дерево
+
+Команда: `docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work
+course-tests:latest python -m pytest tests/test_VIS02b.py tests/test_ENV01.py tests/test_ENV45.py -q -m "not slow"
+-p no:cacheprovider -rfEs`; лог `C:\Users\Ivano\AppData\Local\Temp\vis02b-r2-b.log`; результат — в финальном
+сообщении тестера (отчёт закоммичен до прогона (b), чтобы дерево было чистым).
+
+## Итог круга 2
+
+**PASS.** VIS-45 — PASS (тест + детектор 1.6/1.66/1.650 и CSS 62vh); ENV-45 I3 — PASS (пример 1.6341 < 1.65,
+`tests/test_ENV45.py` не менялся); ENV-58 — PASS (эталон = текущим байтам и манифесту, не ослаблен);
+VIS-22 ревизия 8 — PASS (проверки не ослаблены); границы круга 2 — PASS (7 файлов ⊆ разрешённых путей);
+VIS-6/VIS-38…VIS-44, ENV-27, ENV-01 — регресса нет (112 passed, 4 skipped в прогоне (a)). Оба регресса
+круга 1 закрыты без подгонки тестов.

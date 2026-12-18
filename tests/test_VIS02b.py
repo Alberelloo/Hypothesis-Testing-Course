@@ -36,6 +36,11 @@
                                         путей из «Не входит» нет; полный дифф `fcf9046..<закрывающий>` =
                                         унаследованные BASE..START (коммит спеки, INHERITED_PATHS) ∪ задача;
                                         детекторы на списках и синтетической истории.
+  VIS-45  структурный + детектор        (круг 2) `env/js/render.js`: `TALL_ASPECT = 1.65` (решение заказчика
+                                        2026-12-18, ADR 0047 рев. 8; ровно 2 знака после точки), классификация
+                                        `aspect < TALL_ASPECT ? 'tall' : 'wide'`, CSS-предел 62vh для tall не изменился
+                                        (`_tall_problems` ENV-45); детектор: порог 1.6/1.66/1.650 или снятый 62vh →
+                                        красный; значение порога читается из render.js, а не литералом текста.
 
 `VIS-7` (aspect) в VIS-02b не проверяется — обоснование в specs/VIS-02b.md «Что НЕ делается».
 """
@@ -65,6 +70,7 @@ COURSE = ROOT / '1. Дизайн и анализ экспериментов'
 TOKENS = ROOT / 'design' / 'tokens.json'
 FIG = ROOT / 'figures'
 APP_CSS = ROOT / 'env' / 'css' / 'app.css'
+RENDER = ROOT / 'env' / 'js' / 'render.js'
 SLUGS = [f'l{n:02d}' for n in range(1, 18)] + [f'p{n}' for n in range(1, 8)]
 SLUG_RX = re.compile(r'^(l\d{2}|p\d)$')
 MANIFEST_SLUGS = 24
@@ -941,3 +947,92 @@ def test_inv_vis44_boundary_inherited_spec_commit_accounted(tmp_path):
     mutant = _paths(start, 'HEAD', cwd=repo)
     assert in_forbidden(mutant) == ['figures/palette.py']
     assert 'figures/palette.py' not in full
+
+
+# ---------------------------------------------------------------- VIS-45: TALL_ASPECT 1,65 и предел 62vh (круг 2)
+
+# Утверждённое значение порога — решение заказчика 2026-12-18 (ADR 0047 ревизия 8, D3; specs/VIS-02b.md,
+# «Круг 2»): TALL_ASPECT поднят 1,6 → 1,65, чтобы пример заказчика l01:Gf7CoFW24qyR-1 (1,634 по tight-bbox)
+# снова был «квадратным». Тест сверяет с этим значением число, ПРОЧИТАННОЕ из render.js (парсинг, как
+# `_threshold()` ENV-45): именно прочитанное число классифицирует фигуры, поэтому мутант 1.6 в render.js ловится.
+VIS45_TALL_ASPECT = 1.65
+VIS45_TALL_ASPECT_RX = re.compile(r"^const TALL_ASPECT = ([\d.]+);", re.M)
+VIS45_CLASSIFY_RX = re.compile(r"aspect < TALL_ASPECT \? 'tall' : 'wide'")
+
+
+def _env45_module():
+    """Модуль tests/test_ENV45.py: его `_tall_problems` — виртуальный каскад CSS ENV-45/ENV-27."""
+    import test_ENV45
+    return test_ENV45
+
+
+def vis45_problems(js, css):
+    """Нарушения VIS-45: в render.js ровно одна `const TALL_ASPECT = <число>;`, число = 1.65 (решение заказчика
+    2026-12-18, ADR 0047 рев. 8) и ровно с двумя знаками после точки; классификация
+    `aspect < TALL_ASPECT ? 'tall' : 'wide'` на месте; CSS-предел 62vh для tall не изменился (`_tall_problems`
+    ENV-45: height/max-height 62vh, ширина auto, container-type; без tall — как ENV-27)."""
+    problems = []
+    hits = VIS45_TALL_ASPECT_RX.findall(js)
+    if len(hits) != 1:
+        problems.append(f'в render.js должна быть ровно одна `const TALL_ASPECT = <число>;`: найдено {len(hits)}')
+    else:
+        raw = hits[0]
+        if not re.fullmatch(r'\d+\.\d{2}', raw):
+            problems.append(f'TALL_ASPECT = {raw}: ожидается ровно 2 знака после точки')
+        if float(raw) != VIS45_TALL_ASPECT:
+            problems.append(
+                f'TALL_ASPECT = {raw} ≠ {VIS45_TALL_ASPECT} — решение заказчика 2026-12-18 '
+                f'(ADR 0047 ревизия 8, specs/VIS-02b.md «Круг 2»): порог поднят 1,6 → 1,65')
+    if not VIS45_CLASSIFY_RX.search(js):
+        problems.append("нет классификации `aspect < TALL_ASPECT ? 'tall' : 'wide'`")
+    problems += [f'CSS ENV-45: {p}' for p in _env45_module()._tall_problems(css)]
+    return problems
+
+
+def test_inv_vis45_tall_aspect_is_1_65_and_css_cap_62vh_unchanged():
+    """VIS-45 (структурный): `TALL_ASPECT` в `env/js/render.js` = 1.65 (ровно 2 знака после точки; решение
+    заказчика 2026-12-18, ADR 0047 рев. 8), классификация `aspect < TALL_ASPECT ? 'tall' : 'wide'` на месте,
+    CSS-предел 62vh для tall не изменился (каскад ENV-45). Значение читается из render.js, не из литерала."""
+    js = RENDER.read_text(encoding='utf-8')
+    css = APP_CSS.read_text(encoding='utf-8')
+    problems = vis45_problems(js, css)
+    assert problems == [], problems
+    m = VIS45_TALL_ASPECT_RX.search(js)
+    assert m, 'в render.js нет const TALL_ASPECT'
+    value = float(m.group(1))
+    assert value == VIS45_TALL_ASPECT, (value, 'решение заказчика 2026-12-18: TALL_ASPECT = 1,65')
+    assert m.group(1) == f'{VIS45_TALL_ASPECT:.2f}', m.group(1)   # ровно 2 знака после точки
+
+
+def test_inv_vis45_detector_threshold_and_css_cap_mutations_are_caught():
+    """VIS-45, детектор: порог 1.6 / 1.66 / 1.650 (≠ 1.65 или не 2 знака) в render.js, снятая классификация
+    `aspect < TALL_ASPECT ? 'tall' : 'wide'` и CSS-предел 62vh снят/изменён → нарушение; текущие render.js и
+    app.css — норма (отрицательный контроль)."""
+    js = RENDER.read_text(encoding='utf-8')
+    css = APP_CSS.read_text(encoding='utf-8')
+    assert vis45_problems(js, css) == []
+    m = VIS45_TALL_ASPECT_RX.search(js)
+    assert m, 'в render.js нет const TALL_ASPECT'
+    for raw in ('1.6', '1.66', '1.650'):
+        mutated = js[:m.start(1)] + raw + js[m.end(1):]
+        assert mutated != js, raw
+        problems = vis45_problems(mutated, css)
+        assert problems, f'мутант TALL_ASPECT = {raw} не пойман'
+        assert any('TALL_ASPECT' in p for p in problems), (raw, problems)
+        if raw in ('1.6', '1.66'):
+            assert any('решение заказчика 2026-12-18' in p and '1.65' in p for p in problems), (raw, problems)
+        else:
+            assert any('2 знака после точки' in p for p in problems), (raw, problems)
+    condition = "aspect < TALL_ASPECT ? 'tall' : 'wide'"
+    assert condition in js
+    no_cond = js.replace(condition, "aspect < 1.6 ? 'tall' : 'wide'")
+    assert no_cond != js
+    assert any('классификации' in p for p in vis45_problems(no_cond, css)), vis45_problems(no_cond, css)
+    assert '62vh' in css
+    widened = css.replace('62vh', '80vh')
+    assert widened != css
+    assert vis45_problems(js, widened), 'изменённый предел 62vh → 80vh не пойман'
+    env45 = _env45_module()
+    stripped = env45._without_env45(css)
+    assert stripped != css
+    assert vis45_problems(js, stripped), 'снятый CSS-блок ENV-45 не пойман'
