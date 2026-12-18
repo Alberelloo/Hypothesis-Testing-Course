@@ -1718,9 +1718,16 @@ D4 — один цвет + прозрачность/подпись, D5 закр�
 темы в `env/js/*.js`, `figures/*.py`, `figures/style/*`, `site/extra.css`; `VIS-3` текущая палитра `app.css :root` (обе темы) сохранена.
 
 ### VIS-02 · Типографика: одна пара в странице, коде, SVG и plotly; типоразмеры фигур
-**Статус:** todo (разблокирован 2026-12-18: ADR 0047 утверждён заказчиком — типографика A: Inter + JetBrains Mono, 4 woff2-сабсета
-0,24 МБ; D3 подтверждён; D4 — один цвет + прозрачность/подпись; D5 закрыт; D6 «Вести» отменены) · **Трудоёмкость:** M ·
-**Зависит от** VIS-01, ADR 0047 (утверждён 2026-12-18)
+**Статус:** done (2026-12-18, ревью PASS; коммиты `8bc9d6c` кодер, `1e10722` тестер, `fcf9046` ревьюер; спека `specs/VIS-02.md`;
+инварианты VIS-4, VIS-5 + границы; фигурная часть — VIS-02b) · **Трудоёмкость:** M · **Зависит от** VIS-01, ADR 0047 (утверждён 2026-12-18)
+**Итог:** в бандле 8 woff2 (248 036 Б = 0,24 МБ) + 2 лицензии, `vendor.json` (sha256/версии); `@font-face` — 8 объявлений до `:root,`
+(Inter `100 900`, JetBrains Mono `100 800`, `font-display: swap`, `unicode-range`, относительные `url('../vendor/fonts/…')`);
+`--font`/`--mono` = Inter/JetBrains Mono + fallback; `plotly-theme.js` — `font.family` + `font.size = 13` (регион токенов);
+`figures/fonts/` — 6 TTF (2 220 840 Б) + лицензии + `fonts.json`; VIS-3 ре-бейзлайн (28 цветовых пар = базе `dace30a`, 2 шрифтовые —
+новые; детекторы мутантов); VIS-1/2/22/23/24 без изменения логики, 24 манифеста и `tool_sha256` не тронуты; `tests/test_VIS02.py` —
+12 тестов, `tests/test_VIS01.py` — 33. Прогоны: Docker 169 passed / 24 skipped (docker-id `test_ENV28`), ревьюер —
+70 passed (12 + 33 + 25); `design/build_tokens.py --check` rc 0; сборка `env: lessons 24, slides 510`, rc 0. Исправлен дефект генератора
+`render_app_css` (потеря перевода строки при росте значения токена). VIS-6 — после VIS-02b, VIS-7 — после VIS-06 (в VIS-02 не проверяются).
 1. Шрифтовая пара по ADR 0047 вендорится в `env/vendor/fonts/` с записями в `vendor.json` (версия, лицензия, sha256), `@font-face`
    в `app.css`; при выборе «системный стек» — matplotlib и plotly выравниваются на него по метрикам, без вендоринга.
 2. Та же пара в фигурах: файлы в `figures/fonts/`, регистрация в `figures/runner.py` (SETUP_TEMPLATE: `font_manager.addfont`,
@@ -1736,8 +1743,8 @@ D4 — один цвет + прозрачность/подпись, D5 закр�
 `font-size`); `VIS-7` aspect фигур — из списка типоразмеров (после VIS-06).
 
 ### VIS-02b · Перевыгонка фигур под шрифт A и перевод `restyle*` на токены
-**Статус:** todo (после VIS-02; граница «что в VIS-02, что здесь» определяется спекой `specs/VIS-02.md`) · **Трудоёмкость:** L
-(≈3–4 ч прогонов, блоками; ADR 0047 D7) · **Зависит от** VIS-02
+**Статус:** todo (следующая; VIS-02 закрыт 2026-12-18; спека VIS-02b — написать архитектору) · **Трудоёмкость:** L
+(≈3–4 ч прогонов, блоками; ADR 0047 D7) · **Зависит от** VIS-02 (закрыт)
 1. Полная перевыгонка фигур под выбранный шрифт A (Inter + JetBrains Mono): ноутбуки блоками в Docker (профиль ENV-18), манифесты
    перевыпускаются один раз; `figures/fonts/` (TTF) + `figures/runner.py` (SETUP_TEMPLATE: `addfont`, `font.family`),
    `figures/rc/matplotlibrc` (типоразмеры, если они не вошли в VIS-02).
@@ -1745,6 +1752,11 @@ D4 — один цвет + прозрачность/подпись, D5 закр�
    чтение констант инструмента атрибутами модуля вместо `ast.literal_eval` (ENV-94 сохраняется) — решение формана 2026-12-17.
 3. После прогона — хеши инструмента и 24 манифестов согласованы (свежие); VIS-6 (кегль ≥ 13 px по `viewBox`) и VIS-7 (aspect по
    типоразмерам) проверяются на перевыпущенных SVG.
+**Факты после VIS-02 (2026-12-18):** `figures/fonts/` — 6 TTF (Inter 4.1, JetBrains Mono 2.304) с кириллицей (независимая проверка
+fontTools: 6/6, `cyrillic_missing = []` — замечание ревьюера VIS-02); `TOOL_FILES` (`figures/build.py:37-46`) = `figures/runner.py`,
+`figures/restyle.py`, `figures/rc/matplotlibrc`, `figures/style/dark.mplstyle`, `figures/heavy.json`, `figures/interact.json`,
+`figures/timeouts.json`, `tests/exec_helpers.py` — их правка меняет `tool_sha256` и делает 24 манифеста STALE; `figures/fonts/`,
+`figures/palette.py`, `figures/style/light.mplstyle`, `figures/fix_dark_svg.py`, `figures/restyle_gif.py` в `TOOL_FILES` не входят.
 **Инварианты:** уточняет спека VIS-02b; обязательные — `tool_sha256`/`notebook_sha256` манифестов согласованы (24 манифеста), в новых
 SVG шрифт A (`findfont` — Inter), кегль ≥ 13 px (VIS-6) и aspect из списка типоразмеров (VIS-7), жёсткое ядро 03/07/12/15 и П1–П2 не
 правилось.
