@@ -664,7 +664,7 @@ def test_inv_vis41_verify_ok_without_rerun():
     assert bad == [], bad
 
 
-# ---------------------------------------------------------------- VIS-42: test_ENV46 читает атрибуты модуля
+# ---------------------------------------------------------------- VIS-42: tests/test_ENV46.py — атрибуты модуля
 
 ENV46_ENV94_TEST = 'test_env94_restyle_is_reproducible_and_uses_theme_palette'
 
@@ -721,7 +721,7 @@ def _gi_folders():
 
 
 def test_inv_vis42_env46_reads_attributes_and_env94_preserved():
-    """VIS-42: test_ENV46 читает DARK_BG/DARK_TEXT атрибутами модуля (не ast.literal_eval); ENV-94 сохранён:
+    """VIS-42: tests/test_ENV46.py — атрибуты DARK_BG/DARK_TEXT модуля (не ast.literal_eval); ENV-94 сохранён:
     DARK_BG/DARK_TEXT == --bg/--text тёмной темы app.css и restyle_gif(исходник) == -dark.gif для 6 GIF."""
     env46 = ROOT / 'tests' / 'test_ENV46.py'
     src = env46.read_text(encoding='utf-8')
