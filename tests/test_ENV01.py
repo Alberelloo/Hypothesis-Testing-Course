@@ -980,6 +980,9 @@ ALLOWED_RX = [
     # тест; строки теста/отчётов добавляет кодер VIS-03; точечная правка nb_allowed — в спеке (первый некорпусный .ipynb).
     r"^specs/VIS-03\.md$",
     r"^course_viz/",
+    r"^tests/test_VIS03\.py$",
+    r"^reports/(coder|tester|reviewer)-VIS-03\.md$",
+    r"^reports/cycles/VIS-03-.*\.json$",
     # ENV-68: хвост ENV-67 — число слайдов из манифеста, реестр идентификаторов источников Q29_IDENTIFIERS; тест, отчёты, циклы.
     r"^tests/test_Q29\.py$",
     r"^tests/test_ENV68\.py$",
@@ -999,9 +1002,10 @@ def test_ENV01E_diff_within_whitelist():
     # ENV-08: практика П5 меняется только метаданными practice (и переносом ключа, ENV-69).
     # ENV-09e: practice.ipynb семинаров П1–П7 перевыполнены (ADR 0036 D8): П1, П2 — ядро, ровно SEED + outputs
     # (test_AI_core_untouched, критерий 1); П3, П4 — INV-13, слой outputs по LATER_EDITS (критерий 4).
+    # VIS-03: демо-ноутбук вне корпуса figures/viz/demo.ipynb разрешён точечно (specs/VIS-03.md, Ф.2).
     nb_allowed = re.compile(
-        r"^1\. Дизайн и анализ экспериментов/"
-        r"(?:0[1-9][^/]*/lecture|1[0-7][^/]*/lecture|П[1-7][^/]*/practice)\.ipynb$")
+        r"^(?:1\. Дизайн и анализ экспериментов/"
+        r"(?:0[1-9][^/]*/lecture|1[0-7][^/]*/lecture|П[1-7][^/]*/practice)|figures/viz/demo)\.ipynb$")
     ipynb_changed = [f for f in changed if f.endswith(".ipynb")]
     assert all(nb_allowed.match(f) for f in ipynb_changed), f"изменены ноутбуки вне ENV-09/ENV-08: {ipynb_changed}"
 
