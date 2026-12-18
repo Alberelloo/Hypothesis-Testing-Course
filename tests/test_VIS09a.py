@@ -7,10 +7,12 @@
 VIS-25 (структурный + контентный): specs/VIS-09.md существует; разделы «Зачем», «Решения заказчика (2026-12-18)»,
 «Границы», «Факты разведки», «Требуемый результат» (Т.1–Т.7), «Критерии приёмки 09a», «Инварианты», «Математическая
 корректность», «План изменений (09a)», «Риски», «Что НЕ делается», «Открытые вопросы»; перечислены инварианты
-VIS-25…VIS-37; пилоты PILOTS = {'02', '16'} названы; в Т.1 у 09b–09c указана зависимость от VIS-02; «Решения
-заказчика» перечисляют пересмотр; «Вести»-функции не входят в продукт (только в отрицаниях/«Не входит»); спека
-согласована с ADR 0047 D6. Детекторы: мутанты в памяти (снять раздел / пилот / зависимость / вернуть «Вести» в
-«Входит» / испортить ADR D6) → красный.
+VIS-25…VIS-37; пилоты PILOTS = {'02', '16'} названы; в Т.1 у 09b–09c указана зависимость от VIS-02; таблица Т.1
+заполнена по колонкам «Результат/Файлы/Трудоёмкость/Зависимости/Инварианты» у 09a–09c; «Решения заказчика» перечисляют
+пересмотр (в т.ч. «без второго текста», «перевыгонка фигур принимается»); «Вести»-функции не входят в продукт (только в
+отрицаниях/«Не входит»); спека согласована с ADR 0047 D6. Детекторы: мутанты в памяти (снять раздел / пилот /
+зависимость / пустая трудоёмкость в Т.1 / снятые пункты «Решений» / вернуть «Вести» в «Входит» / испортить ADR D6) →
+красный.
 
 VIS-26 (структурный): коммиты задачи 09a — с темой «VIS-09:» / «VIS-09a:», достижимые из замороженного конца
 (первый коммит, добавивший tests/test_VIS09a.py; до его появления — последний коммит с темой задачи; переопределение
@@ -135,6 +137,7 @@ def _pilot_lines(block):
 
 def vis25_t1_problems(text):
     """VIS-25 (контентный): Т.1–Т.7; в Т.1 у 09b–09c указана зависимость от VIS-02 (и явный порядок «до VIS-02»);
+    таблица Т.1 — колонки «Результат/Файлы/Трудоёмкость/Зависимости/Инварианты» заполнены у 09a–09c (критерий 1);
     пилоты PILOTS названы в Т.1 и в «Решениях заказчика»."""
     problems = []
     t1 = _section(text, r'^###\s+Т\.1\.', level=3)
@@ -144,6 +147,32 @@ def vis25_t1_problems(text):
     row_09c = next((l for l in t1.splitlines() if re.match(r'^\|\s*\*\*09c\*\*', l)), '')
     if not row_09b or not row_09c:
         problems.append('в Т.1 нет строк таблицы для 09b/09c')
+    table = [l for l in t1.splitlines() if l.startswith('|')]
+    columns = ('Результат', 'Файлы', 'Трудоёмкость', 'Зависимости', 'Инварианты')
+    if not table:
+        problems.append('в Т.1 нет таблицы декомпозиции')
+    else:
+        header = [c.strip() for c in table[0].strip('|').split('|')]
+        for col in columns:
+            if col not in header:
+                problems.append(f'в таблице Т.1 нет колонки «{col}»')
+        if all(col in header for col in columns):
+            idx = {col: header.index(col) for col in columns}
+            rows = {}
+            for line in table[1:]:
+                cells = [c.strip() for c in line.strip().strip('|').split('|')]
+                m = re.match(r'^\*\*(09[abc])\*\*$', cells[0] if cells else '')
+                if m:
+                    rows[m.group(1)] = cells
+            for part in ('09a', '09b', '09c'):
+                cells = rows.get(part)
+                if cells is None:
+                    problems.append(f'в таблице Т.1 нет строки {part}')
+                    continue
+                for col in columns:
+                    val = cells[idx[col]] if idx[col] < len(cells) else ''
+                    if not val or val in ('—', '–', '-'):
+                        problems.append(f'в Т.1 у {part} не заполнена колонка «{col}»')
     order = [l for l in t1.splitlines() if l.startswith('Порядок:')]
     order_vis02 = [l for l in order if 'VIS-02' in l and '09b' in l and '09c' in l]
     if 'VIS-02' not in row_09b:
@@ -176,11 +205,13 @@ DECISION_CHECKS = [
     ('переход «со слайда → в чтение»', r'со слайда\s*(?:»\s*)?→\s*в чтение'),
     ('обратный переход «из чтения → на тот же слайд»', r'из чтения\s*(?:»\s*)?→\s*на тот же слайд'),
     ('переход к ячейке слайда', r'ячейке этого слайда'),
+    ('без второго текста', r'без второго текста'),
     ('код на слайдах не показывается', r'код на слайдах не показывается'),
     ('заметок ведущего нет', r'заметок ведущего нет'),
     ('печать/PDF не нужна', r'[Пп]ечать/PDF[^\n]*(?:не надо|не нужн|вне продукта)'),
     ('N = 24 px', r'\bN\s*=\s*24\s*px'),
     ('холст 16:9', r'16:9'),
+    ('перевыгонка фигур принимается', r'[Пп]еревыгонк\w*[^\n]*принимает'),
     ('presenter/audience не возвращаются', r'presenter/audience\s+не возвращаются'),
 ]
 
@@ -277,14 +308,16 @@ def test_vis25_invariants_vis25_to_vis37_listed():
 
 
 def test_vis25_t1_t7_decomposition_pilots_and_vis02_dependency():
-    """VIS-25 (контентный): Т.1–Т.7; в Т.1 у 09b–09c указана зависимость от VIS-02; пилоты PILOTS названы в Т.1 и
+    """VIS-25 (контентный): Т.1–Т.7; в Т.1 у 09b–09c указана зависимость от VIS-02; таблица Т.1 заполнена по
+    колонкам «Результат/Файлы/Трудоёмкость/Зависимости/Инварианты» у 09a–09c; пилоты PILOTS названы в Т.1 и
     «Решениях заказчика»; явно сказано: 09b–09c не начинаются до VIS-02."""
     problems = vis25_t1_problems(SPEC.read_text(encoding='utf-8'))
     assert problems == [], problems
 
 
 def test_vis25_customer_decisions_listed():
-    """VIS-25 (контентный): «Решения заказчика (2026-12-18)» перечисляют весь пересмотр продукта."""
+    """VIS-25 (контентный): «Решения заказчика (2026-12-18)» перечисляют весь пересмотр продукта, в т.ч. «без второго
+    текста» и «перевыгонка фигур после разметки принимается»."""
     problems = vis25_decisions_problems(SPEC.read_text(encoding='utf-8'))
     assert problems == [], problems
 
@@ -305,8 +338,9 @@ def test_vis25_spec_consistent_with_adr0047_d6():
 
 def test_vis25_detector_mutants_section_pilot_dependency_vesti_are_caught():
     """VIS-25, детекторы (мутанты в памяти): снят раздел → красный; удалён пункт 10 «Решения заказчика» (пилот) →
-    пилоты не названы; из Т.1 убрана зависимость VIS-02 → красный; «Вести»-функция возвращена в «Входит» и абзац без
-    отрицания → красный; исходная спека чиста."""
+    пилоты не названы; из Т.1 убрана зависимость VIS-02 → красный; в Т.1 у 09a пустая трудоёмкость → красный; из
+    «Решений заказчика» сняты «без второго текста»/«перевыгонка принимается» → красный; «Вести»-функция возвращена в
+    «Входит» и абзац без отрицания → красный; исходная спека чиста."""
     text = SPEC.read_text(encoding='utf-8')
     assert _all_vis25_problems(text) == []
     # (1) снят раздел «Математическая корректность»
@@ -326,6 +360,18 @@ def test_vis25_detector_mutants_section_pilot_dependency_vesti_are_caught():
     assert mutant_t1 != t1
     problems = vis25_t1_problems(text.replace(t1, mutant_t1))
     assert any('VIS-02' in p for p in problems), problems
+    # (3a) в таблице Т.1 у 09a пустая трудоёмкость (колонки критерия 1)
+    mutant_t1 = t1.replace('| S |', '| — |', 1)
+    assert mutant_t1 != t1
+    problems = vis25_t1_problems(text.replace(t1, mutant_t1))
+    assert any('Трудоёмкость' in p for p in problems), problems
+    # (3b) из «Решений заказчика» сняты «без второго текста» и «перевыгонка фигур принимается»
+    decisions = _section(text, DECISIONS_RX)
+    mutant_dec = decisions.replace('без второго текста; ', '').replace('принимается', 'отклоняется')
+    assert mutant_dec != decisions and 'без второго текста' not in mutant_dec
+    problems = vis25_decisions_problems(text.replace(decisions, mutant_dec))
+    assert any('без второго текста' in p for p in problems), problems
+    assert any('перевыгонка' in p for p in problems), problems
     # (4) «Вести»-функция возвращена в список «Входит»
     borders = _section(text, r'^##\s+Границы\s*$')
     mutant_borders = borders.replace('**Входит:**\n', '**Входит:**\n- таймер ведущего (вернуть «Вести»);\n', 1)
