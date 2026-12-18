@@ -946,6 +946,10 @@ ALLOWED_RX = [
     # VIS-09a (спека-черновик презентационного режима «Лектория», форма Б мандата 2026-12-17): спека на обсуждение с заказчиком;
     # факты по открытым вопросам ADR 0047 — reviews/visual-style/adr-0047-facts.md (покрыт строкой reviews/visual-style выше).
     r"^specs/VIS-09\.md$",
+    # VIS-09a (закрытие 09a: тесты VIS-25/VIS-26, README, отчёт кодера; спека specs/VIS-09.md покрыта строкой выше).
+    r"^tests/test_VIS09a\.py$",
+    r"^reports/(coder|tester|reviewer)-VIS-09a\.md$",
+    r"^reports/cycles/VIS-09a-.*\.json$",
     # VIS-02 (типографика A, ADR 0047 D2–D3): вендоринг woff2/ttf, @font-face, --font/--mono, plotly font.*,
     # типоразмеры. env/ (vendor.json, vendor/fonts/*, app.css, plotly-theme.js), figures/ (fonts/*), design/
     # (tokens.json, build_tokens.py), tests/test_VIS01.py и tests/fixtures/vis-01-*.json покрыты строками выше.
