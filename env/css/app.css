@@ -254,10 +254,6 @@ body.slides-view #btn-toc { display: none; }
   height: min(100cqh, calc(100cqw / var(--figure-aspect, 1.6)));
   margin: 0 auto;
 }
-.deck-canvas figure:not([data-aspect]) img {
-  width: 100%;
-  height: auto;
-}
 .deck-canvas[data-layout="hero"] .deck-body figure.figure-svg img,
 .deck-canvas[data-layout="hero"] .deck-body figure.figure img,
 .deck-canvas[data-layout="hero"] .deck-body figure.figure-media img {

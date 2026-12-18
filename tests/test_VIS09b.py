@@ -327,20 +327,23 @@ def _first_added(path, cwd=ROOT):
     return lines[0] if lines else None
 
 
+def _closing_commit(cwd=ROOT):
+    """Закрывающий коммит VIS-09b: первый коммит, добавивший tests/test_VIS09b.py; None до коммита."""
+    return _first_added('tests/test_VIS09b.py', cwd=cwd)
+
+
 def _start_commit(cwd=ROOT):
-    """Начало задачи VIS-09b — коммит, добавивший спеку (база границ диффа)."""
-    return _first_added('specs/VIS-09b.md', cwd=cwd)
-
-
-def _closing_commit(start, cwd=ROOT):
-    """Закрывающий коммит VIS-09b: первый коммит после START, добавивший tests/test_VIS09b.py; None до коммита."""
-    if start is None:
+    """База границ диффа VIS-70: коммит, предшествующий первому изменению по задаче, — родитель закрывающего
+    коммита (реализации). Так чужие коммиты, случившиеся между спеку-коммитом и реализацией, в дифф задачи не
+    попадают (в этой истории START = `closing^` = 54b4ff4, чужой коммит VIS-09a)."""
+    closing = _closing_commit(cwd=cwd)
+    if closing is None:
         return None
-    out = _git('log', '--format=%H', '--reverse', f'{start}..HEAD', '--', 'tests/test_VIS09b.py', cwd=cwd)
+    out = _git('rev-parse', f'{closing}^', cwd=cwd)
     if out is None:
         return None
-    lines = [ln.strip() for ln in out.decode('ascii', 'replace').splitlines() if ln.strip()]
-    return lines[0] if lines else None
+    sha = out.decode('ascii', 'replace').strip()
+    return sha or None
 
 
 ALLOWED_RX = [
@@ -397,11 +400,16 @@ def _paths(start, end=None, cwd=ROOT):
 
 
 def _task_paths(cwd=ROOT):
+    end = _closing_commit(cwd=cwd)
+    if end is None:
+        # до коммита: база — последний коммит с темой VIS-09b (спека), дифф включает рабочее дерево
+        out = _git('log', '--format=%H', '-1', '--extended-regexp', '--grep=^VIS-09b:', cwd=cwd)
+        if out is None:
+            return None
+        lines = [ln.strip() for ln in out.decode('ascii', 'replace').splitlines() if ln.strip()]
+        return _paths(lines[0], None, cwd=cwd) if lines else None
     start = _start_commit(cwd=cwd)
-    if start is None:
-        return None
-    end = _closing_commit(start, cwd=cwd)
-    return _paths(start, end, cwd=cwd) if end else _paths(start, None, cwd=cwd)
+    return _paths(start, end, cwd=cwd) if start else None
 
 
 # ---------------------------------------------------------------- VIS-27
@@ -538,7 +546,10 @@ def test_vis29_detectors_layout_in_js_and_hidden_overflow_are_caught():
                         "canvas.dataset.layout = slide.figures > 1 ? 'columns' : 'text';", 1)
     assert mutant != js
     assert _js_layout_problems(mutant)
-    assert _overflow_problems(css + '\n.deck-canvas { overflow: hidden; }', js)
+    hidden = css.replace('.deck-canvas {\n  position: relative;',
+                         '.deck-canvas {\n  position: relative;\n  overflow: hidden;', 1)
+    assert hidden != css
+    assert _overflow_problems(hidden, js)
     assert _overflow_problems(css, js.replace('deck-overflow', 'deck-silent'))
 
 
@@ -711,7 +722,7 @@ def _code_cell(outputs=None, slide_type=None):
 
 
 def _svg_output(width, height):
-    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"></svg>'
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}px" height="{height}px"></svg>'
     return [{'output_type': 'display_data', 'data': {'image/svg+xml': svg}}]
 
 
@@ -969,7 +980,7 @@ def test_vis70_detector_lists_and_synthetic_history(tmp_path):
         shas.append(sha.decode('ascii').strip())
     start, closing = shas[1], shas[2]
     assert _start_commit(cwd=repo) == start
-    assert _closing_commit(start, cwd=repo) == closing
+    assert _closing_commit(cwd=repo) == closing
     paths = _paths(start, closing, cwd=repo)
     assert paths == ['env/js/deck.js', 'tests/test_VIS09b.py'], paths
     assert outside_allowed(paths) == [] and in_forbidden(paths) == []
@@ -986,6 +997,8 @@ def test_vis70_detector_lists_and_synthetic_history(tmp_path):
     (mutant / 'env' / 'js').mkdir(parents=True)
     (mutant / 'env' / 'js' / 'deck.js').write_text('x\n', encoding='utf-8')
     (mutant / 'env' / 'js' / 'read.js').write_text('y\n', encoding='utf-8')
+    (mutant / 'tests').mkdir()
+    (mutant / 'tests' / 'test_VIS09b.py').write_text('z\n', encoding='utf-8')
     assert _git('add', '-A', cwd=mutant) is not None
     assert _git('-c', 'user.name=vis09b', '-c', 'user.email=vis09b@example.com', 'commit', '-q', '-m',
                 'VIS-09b: mutant', cwd=mutant) is not None
@@ -996,13 +1009,13 @@ def test_vis70_detector_lists_and_synthetic_history(tmp_path):
 
 # ---------------------------------------------------------------- VIS-71
 
-def _reading_data_problems(manifest, datas):
+def _reading_data_problems(manifest, datas, expected_lessons=24):
     problems = []
     if manifest.get('schema_version') != 2:
         problems.append(f'manifest.schema_version={manifest.get("schema_version")!r}')
     lessons = manifest.get('lessons') or []
-    if len(lessons) != 24:
-        problems.append(f'занятий {len(lessons)}, а не 24')
+    if len(lessons) != expected_lessons:
+        problems.append(f'занятий {len(lessons)}, а не {expected_lessons}')
     total = sum(l.get('slides', 0) for l in lessons)
     if total != READING_SLIDES:
         problems.append(f'слайдов чтения {total}, а не {READING_SLIDES}')
@@ -1043,18 +1056,18 @@ def test_vis71_detector_mutants_schema_slides_deck_slides_are_caught():
     manifest = {'schema_version': 2, 'lessons': [
         {'slug': 'l01', 'slides': READING_SLIDES, 'deck_slides': 1}]}
     datas = {'l01': {'schema_version': 2, 'deck': {'slides': [{'n': 0}]}}}
-    assert _reading_data_problems(manifest, datas) == []
+    assert _reading_data_problems(manifest, datas, expected_lessons=1) == []
     bad_schema = json.loads(json.dumps(manifest))
     bad_schema['schema_version'] = 3
-    assert _reading_data_problems(bad_schema, datas)
+    assert _reading_data_problems(bad_schema, datas, expected_lessons=1)
     bad_slides = json.loads(json.dumps(manifest))
     bad_slides['lessons'][0]['slides'] = READING_SLIDES + 1
-    assert _reading_data_problems(bad_slides, datas)
+    assert _reading_data_problems(bad_slides, datas, expected_lessons=1)
     bad_deck = json.loads(json.dumps(manifest))
     bad_deck['lessons'][0]['deck_slides'] = 2
-    assert _reading_data_problems(bad_deck, datas)
+    assert _reading_data_problems(bad_deck, datas, expected_lessons=1)
     bad_data = {'l01': {'schema_version': 3, 'deck': {'slides': [{'n': 0}]}}}
-    assert _reading_data_problems(manifest, bad_data)
+    assert _reading_data_problems(manifest, bad_data, expected_lessons=1)
 
 
 # ---------------------------------------------------------------- VIS-72

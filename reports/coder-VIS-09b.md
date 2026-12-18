@@ -3,9 +3,16 @@
 **Задача:** VIS-09b (режим «Слайды»: колода, холст 16:9, типографика, раскладка на сборке, вид и переключение
 с чтением). **Спека:** `specs/VIS-09b.md` (Т.1–Т.8), `specs/VIS-09.md` (VIS-27…30, VIS-35…37), ADR 0047 D6/D2/D3/D4/D8
 (ADR в 09b не правится — Т.7).
-**Ветка:** `autonomous-merged`. **START** (база границ диффа VIS-70): коммит, добавивший спеку, — `5d3b817`
-(`VIS-09b: спека режима «Слайды» …`); первое изменение по задаче идёт после него. Закрывающий коммит — один
-коммит `VIS-09b: режим «Слайды» …` (этот отчёт входит в него).
+**Ветка:** `autonomous-merged`. **START** (база границ диффа VIS-70): коммит, предшествующий первому изменению
+по задаче, — родитель закрывающего (реализационного) коммита. В истории между спеку-коммитом `5d3b817` (он менял
+ещё и бэклог/PROGRESS — учёт формана) и реализацией прошёл чужой коммит `54b4ff4` (`VIS-09a: тесты инвариантов
+VIS-25, VIS-26 и отчёт тестера`), поэтому START = `54b4ff4` (родитель закрывающего коммита):
+`git diff 54b4ff4..<закрывающий>` содержит только файлы 09b. Реализация — коммит `3bb9ad1` `VIS-09b: режим
+«Слайды» …`; после него в общую ветку другим агентом лёг чужой коммит `5f31ce7` (`VIS-09a: отчёт тестера …`,
+`reports/tester-VIS-09a.md`), поэтому правки после прогона (комментарий `read.html`, удаление правила CSS под
+ENV-27, тесты, этот отчёт) вынесены отдельным коммитом `4be0beb` с темой `VIS-09b:` (history не переписывалась,
+`git commit --amend` на чужой родитель не делался). Оба коммита 09b меняют только разрешённые пути; при
+закрытии форманом их можно объединить squash-ом.
 
 ## Что реализовано (Т.1–Т.8)
 
@@ -92,7 +99,7 @@
 
 ## Контур проверки
 
-Docker-прогон и нативные проверки — см. «Логи прогонов» ниже (заполнено после прогона).
+Docker-прогон и нативные проверки — см. «Логи прогонов» ниже.
 
 ## Расхождения со спекой / решения
 
@@ -128,7 +135,62 @@ Docker-прогон и нативные проверки — см. «Логи п
    (в 09b — все 24 занятия, `metadata.slideshow` = 0/24).
 10. **Браузерная часть** VIS-28/29/35/36 в `course-tests` (без Chrome) — skip с причиной; структурные тесты
     быстрые. Ручная проверка в Chrome — на хосте (по возможности формана).
+11. **Противоречие VIS-3 (test_VIS01.py) со спекой 09b (не исправлено — запрещённый путь).**
+    `tests/test_VIS01.py::test_inv_3_vis3_tokens_equal_fixture` (строка ~601) пинит точный список верхнеуровневых
+    ключей `design/tokens.json`: `['version','themes','color-scheme','system','figure','palette','roles']`.
+    Спека 09b Т.3 требует **новую секцию `slide`** в `design/tokens.json`, а `design/build_tokens.py` —
+    `SCHEMA_KEYS += "slide"`; с `slide` в списке ключей этот сторож краснеет (проверено Docker-прогоном:
+    `test_inv_3_vis3_tokens_equal_fixture` — единственное падение по VIS-01). Тест `test_VIS01.py` в 09b трогать
+    запрещено (границы), поэтому конфликт не замазан: нужно решение архитектора/формана — ре-бейзлайн VIS-3
+    (добавить `'slide'` в ожидаемый список ключей; одна строка) отдельной задачей/правкой спеки. Без этого
+    критерий 11 «test_VIS01.py зелёный без правок» недостижим: спека 09b и замороженный VIS-3 взаимоисключающи.
+12. **ENV-27: слайдовый CSS не добавляет второй пары `width: 100%; height: auto`.** Первая версия блока имела
+    `.deck-canvas figure:not([data-aspect]) img { width: 100%; height: auto; }`; это ломало замороженный
+    `test_ENV27.py` (ровно одно правило `width:100% + height:auto` в `app.css` и его мутационные детекторы).
+    Правило убрано: фигуры слайда (в т.ч. без `data-aspect`) вписываются слотом через
+    `height: min(100cqh, calc(100cqw / var(--figure-aspect, 1.6)))`, `width: auto`; ENV-27/ENV-45 зелёные.
+13. **Команда контура:** `tests/test_VIS05.py` в репозитории отсутствует (есть `test_VIS06/07`, `test_VIZ_figures.py`);
+    полный Docker-прогон выполнен без несуществующего файла. Остальные файлы команды — как в брифе.
 
 ## Логи прогонов
 
-(заполняется после Docker-прогона и нативных проверок)
+**Docker 1 (точечно: `test_VIS09b.py test_ENV01.py test_ENV26.py`, `-m "not slow"`):**
+```
+53 passed, 4 skipped in 119.53s (0:01:59)
+SKIPPED [3] tests/test_VIS09b.py:1152: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+SKIPPED [1] tests/test_ENV26.py:371: нет headless-браузера (Chrome/Edge/Chromium): ENV-104 проверен структурно
+```
+**Docker 2 (полный набор брифа без отсутствующего `test_VIS05.py`):**
+`tests/test_VIS09b.py test_ENV01.py test_VIS01.py test_VIS02b.py test_VIS06.py test_VIS07.py test_ENV10.py
+test_ENV23.py test_ENV26.py test_ENV51.py test_ENV20.py test_ENV07.py test_ENV34e_b.py test_ENV56b.py test_ENV55.py
+test_ENV60.py test_ENV45.py test_ENV27.py -q -m "not slow" -p no:cacheprovider -rfEs`
+```
+4 failed, 327 passed, 22 skipped, 2 deselected in 994.17s (0:16:34)
+FAILED tests/test_VIS01.py::test_inv_3_vis3_tokens_equal_fixture
+FAILED tests/test_ENV27.py::test_env105_all_figure_images_share_column_width_and_keep_aspect
+FAILED tests/test_ENV27.py::test_env105_mutations_are_red[  height: auto;\n-  height: 240px;\n-height: '240px']
+FAILED tests/test_ENV27.py::test_env105_mutations_are_red[  height: auto;\n-  height: auto;\n  max-height: 70vh;\n-max-height: '70vh']
+```
+Причина трёх падений ENV-27 — добавленная в слайдовый CSS пара `width: 100%; height: auto` (п. 12 выше);
+после её удаления — Docker 3:
+**Docker 3 (`test_ENV27.py test_ENV45.py test_VIS09b.py`, `-m "not slow"`):**
+```
+46 passed, 6 skipped in 77.43s (0:01:17)
+```
+**Docker 4 (повтор стражей CSS/чтения после удаления правила ENV-27):**
+`tests/test_ENV10.py tests/test_ENV23.py tests/test_ENV26.py tests/test_VIS01.py tests/test_VIS02b.py
+tests/test_ENV20.py tests/test_ENV07.py tests/test_ENV51.py -q -m "not slow" -p no:cacheprovider -rfEs`
+```
+1 failed, 81 passed, 7 skipped, 2 deselected in 324.18s (0:05:24)
+FAILED tests/test_VIS01.py::test_inv_3_vis3_tokens_equal_fixture
+```
+Единственное падение — то же противоречие VIS-3 с секцией `slide` (п. 11); прочие стражи зелёные.
+**Нативно после Docker (`.venv-tests`, `PYTHONUTF8=1`):**
+```
+design/tokens.json: OK            (design/build_tokens.py --check, rc=0)
+env: lessons 24, slides 513       (site/build_site.py, rc=0)
+course_viz OK 19                  (python -c "import course_viz", rc=0)
+```
+**Не закрыто:** `tests/test_VIS01.py::test_inv_3_vis3_tokens_equal_fixture` — единственное известное падение
+контура (противоречие VIS-3 и Т.3, п. 11); требует решения формана/архитектора (ре-бейзлайн одной строки
+замороженного теста или пересмотр требования «section slide»), вне разрешённых путей 09b.
