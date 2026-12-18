@@ -980,6 +980,8 @@ ALLOWED_RX = [
     # тест; строки теста/отчётов добавляет кодер VIS-03; точечная правка nb_allowed — в спеке (первый некорпусный .ipynb).
     r"^specs/VIS-03\.md$",
     r"^course_viz/",
+    # VIS-04 (скилл visual-design + подключение к ролям плагина course-pipeline): спека; строки скилла/теста/отчётов — кодер VIS-04.
+    r"^specs/VIS-04\.md$",
     r"^tests/test_VIS03\.py$",
     r"^reports/(coder|tester|reviewer)-VIS-03\.md$",
     r"^reports/cycles/VIS-03-.*\.json$",
