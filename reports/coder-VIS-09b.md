@@ -94,7 +94,7 @@ ENV-27, тесты, этот отчёт) вынесены отдельным к�
 
 Слайд с 3 фигурами (`l01`, слайд 20) — `layout: "columns"`, `"figures": 3`, `"layout_error": "columns_max"`
 (видимая пометка в виде «Слайды»); в колоде авторазбивки 21 такой слайд. Всего на HEAD: 513 слайдов колоды
-(== 513 слайдов чтения), из них: `title` 143, `columns` 46, `text` 202, `hero` 1; `env/manifest.json` —
+(== 513 слайдов чтения), из них: `title` 203, `columns` 48, `text` 261, `hero` 1; `env/manifest.json` —
 `deck_slides` у 24 занятий, сумма 513. `data/l16.json` ≈ 3,75 МБ (данные чтения + `deck`).
 
 ## Контур проверки
@@ -230,3 +230,94 @@ Docker, `tests/test_VIS01.py -q -m "not slow" -p no:cacheprovider -rfEs`:
 ```
 **Итог круга 2:** `test_inv_3_vis3_tokens_equal_fixture` зелёный, набор круга 2 — `104 passed, 6 skipped`
 (пропуски — только отсутствие headless-браузера, как и в круге 1); VIS-3 не ослаблен.
+
+## Круг 2 (2026-12-19) — VIS-35: сохранение слайда
+
+**Причина (FIX ревьюера, `reports/reviewer-VIS-09b.md`, блокирующее 1).** `env/js/deck.js::toggleSlides()` при
+каждом открытии «Слайдов» звал `openSlides(readingSlideIndex(), true)`: слайд пересчитывался scroll-spy'ем, а
+сохранённый `current` игнорировался. На той же позиции прокрутки (2500 px в `l06`) scroll-spy даёт слайд 2 при
+первом входе и 3 при возврате, поэтому браузерный тест
+`tests/test_VIS09b.py::test_vis35_browser_switch_scroll_theme_and_key` падал (`assert '3' == '2'`). Это нарушает
+VIS-35 «состояние (слайд, scrollY чтения) сохраняется» и решения заказчика п.3 «без потери места» / п.5 «на тот же
+слайд, где я был».
+
+**Правка (`env/js/deck.js`).**
+
+| Место | Было | Стало |
+|---|---|---|
+| строка 67 (состояние модуля) | `let opened = false;` → `let readingScroll = 0;` | добавлена `let savedSlide = null;` — слайд на момент ухода в чтение |
+| `closeSlides()`, строка 286 | `opened = false;` и сразу `removeError();` | добавлено `savedSlide = current;` — `current` сохраняется при уходе в чтение кнопкой/клавишей/переходом (`goToReadingCell` тоже идёт через `closeSlides`) |
+| `toggleSlides()`, строки 373–383 | `if (opened) closeSlides(true); else openSlides(readingSlideIndex(), true);` | возврат из чтения открывает `savedSlide`, если он валиден (`Number.isFinite(savedSlide) && 0 <= savedSlide < deck.slides.length`); иначе (первый вход, сохранённого/валидного слайда нет) — `readingSlideIndex()` (scroll-spy) |
+| шапка модуля, строки 9–10 | «scrollY чтения запоминается… и восстанавливается» | добавлено: возврат из чтения показывает сохранённый слайд (первый вход — scroll-spy; переход по URL/popstate — слайд из URL) |
+
+`openSlides()` не менялся: прямой заход и `popstate` по `?view=slides&slide=n` по-прежнему открывают слайд из URL
+(`openSlides(n, false)` в `main()`/обработчике `popstate`); смена темы перерисовывает текущий слайд и не трогает
+`current`/URL; `readingScroll` запоминается при входе в слайды и восстанавливается в `closeSlides()`; DOM чтения
+(`#app`) не разрушается; импорты/fetch/отдельный модуль не менялись.
+
+**Сценарии (headless Chrome на хосте; проверено браузерным тестом VIS-35 и разовым скриптом в `%TEMP%`).**
+
+| Сценарий | Ожидание | Факт |
+|---|---|---|
+| Первый вход из чтения (прокрутка 2500 px, `l06`) | слайд по scroll-spy | слайд `2` (`?view=slides&slide=2`) |
+| Уход в чтение кнопкой/клавишей `P` | чтение, `scrollY` восстановлен, `#app` видим | `open: false`, `y=2500`, `app: block` |
+| Возврат в «Слайды» после прокрутки чтения в 0 | сохранённый слайд `2`, не scroll-spy (он дал бы `0`) | слайд `2` |
+| Листание (→) и смена темы | слайд `3` сохраняется при перерисовке темы | `after_theme slide=3`, вид открыт |
+| Уход/возврат после листания | сохранён слайд `3` | `return_after_next slide=3` |
+| `popstate`: назад в чтение, вперёд по `?view=slides&slide=3` | чтение закрывает слой; вперёд — слайд из URL `3` | `open:false`; затем `open:true, slide=3` |
+| Прямой заход `?view=slides&slide=3#l06`; уход `P`; возврат `P` | слайд `3` из URL, затем сохранённый `3` | `direct_url slide=3`, `direct_leave_return slide=3` |
+
+**Числа раскладок (необязательное замечание 1 ревьюера).** В разделе «Что в `deck`…» исправлено на факт:
+`title` 203 / `columns` 48 / `text` 261 / `hero` 1 (сумма 513); было ошибочно 143 / 46 / 202 / 1 (сумма 392).
+Реализация и тесты не менялись — только проза отчёта.
+
+**Расхождения.** Нет: правился только `env/js/deck.js` и этот отчёт; `tests/**`, `specs/**`, `env/js/read.js` и
+прочие запрещённые пути не трогались. На момент прогонов в рабочем дереве были незакоммиченные правки тестера в
+`tests/test_VIS09b.py` (браузерный тест VIS-28/29 про распорки KaTeX, не VIS-35); в этот коммит они не входят.
+
+**Логи прогонов.**
+
+Нативный браузерный тест VIS-35 (Chrome на хосте, `.venv-tests\Scripts\python.exe`,
+`pytest tests/test_VIS09b.py -k "vis35_browser" -q -p no:cacheprovider -rfE`; лог `%TEMP%\vis09b-r2b-native.log`):
+```
+.                                                                        [100%]
+1 passed, 31 deselected in 15.84s
+```
+Структурные VIS-35/36/37 нативно (`-k "vis35_button or vis35_detectors or vis36_transitions_structural or vis37"`,
+лог `%TEMP%\vis09b-r2b-struct.log`):
+```
+.....                                                                    [100%]
+5 passed, 27 deselected in 0.80s
+```
+Docker `course-tests:latest` (команда задания: `tests/test_VIS09b.py test_ENV01.py test_VIS01.py test_ENV26.py
+test_ENV27.py test_ENV45.py test_ENV51.py -q -m "not slow" -p no:cacheprovider -rfEs`; лог
+`%TEMP%\vis09b-r2b-docker.log`):
+```
+.............................sss........................................ [ 56%]
+.....................s.....................sss....sssss                  [100%]
+=========================== short test summary info ============================
+SKIPPED [3] tests/test_VIS09b.py:1587: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+SKIPPED [4] tests/test_ENV26.py:371: нет headless-браузера (Chrome/Edge/Chromium): ENV-104 проверен структурно
+SKIPPED [4] tests/test_ENV51.py:566: нет headless-браузера (Chrome/Edge/Chromium): ENV-104 проверен структурно
+SKIPPED [1] tests/test_ENV51.py:671: нет headless-браузера (Chrome/Edge/Chromium): ENV-104 проверен структурно
+115 passed, 12 skipped in 206.88s (0:03:26)
+```
+Разовый сценарий-скрипт (временный файл в `%TEMP%`, в репозиторий не добавлялся; сборка в tmp, headless Chrome;
+лог `%TEMP%\vis09b-r2b-scenarios.log`):
+```
+build_rc 0
+first_entry {'open': True, 'slide': '2', 'view': 'slides', 'y': 0, 'title': 'Часть 1. MDE и длительность на своих данных (≈40 мин)'}
+after_leave {'y': 2500, 'app': 'block'}
+return_saved_at_top {'open': True, 'slide': '2', 'view': 'slides', 'y': 0, 'title': 'Часть 1. MDE и длительность на своих данных (≈40 мин)'}
+after_next {'open': True, 'slide': '3', 'view': 'slides', 'y': 0, 'title': 'Почему только полные недели'}
+after_theme {'open': True, 'slide': '3', 'view': 'slides', 'y': 0, 'title': 'Почему только полные недели'}
+return_after_next {'open': True, 'slide': '3', 'view': 'slides', 'y': 0, 'title': 'Почему только полные недели'}
+popstate_back_read {'open': False, 'slide': None, 'view': None, 'y': 0, 'title': 'Почему только полные недели'}
+popstate_forward_slides {'open': True, 'slide': '3', 'view': 'slides', 'y': 0, 'title': 'Почему только полные недели'}
+direct_url {'open': True, 'slide': '3', 'view': 'slides', 'y': 0, 'title': 'Почему только полные недели'}
+direct_leave_return {'open': True, 'slide': '3', 'view': 'slides', 'y': 0, 'title': 'Почему только полные недели'}
+SCENARIOS_OK
+```
+**Итог:** браузерный тест VIS-35 нативно зелёный (`1 passed`); Docker-регресс — `115 passed, 12 skipped` (0 fail;
+skip — только отсутствие headless-браузера в контейнере); сценарии «первый вход / уход / возврат / тема / URL»
+подтверждены.

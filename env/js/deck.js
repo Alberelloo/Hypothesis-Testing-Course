@@ -7,7 +7,8 @@
 //
 // Вид «Слайды» — собственный слой поверх страницы: DOM чтения (#app) не разрушается, переключение — классами
 // body.slides-view / .deck-layer.deck-open без перезагрузки. Текущий слайд — состояние модуля; scrollY чтения
-// запоминается при уходе в «Слайды» и восстанавливается при возврате. Холст 16:9 и кегли — из токенов
+// запоминается при уходе в «Слайды» и восстанавливается при возврате; возврат из чтения показывает сохранённый
+// слайд (первый вход — scroll-spy; переход по URL/popstate — слайд из URL). Холст 16:9 и кегли — из токенов
 // (CSS-переменные --slide-*), масштаб k = min(vw / w, vh / h), transform: scale(k), origin 0 0. Раскладка
 // (layout), текстовая длина и фигурные ячейки вычислены на сборке (env/build.py); модуль только читает
 // slide.layout и отдаёт его в data-layout — своей логики выбора раскладки здесь нет.
@@ -63,6 +64,7 @@ let lesson = null;
 let deck = null;
 let current = 0;
 let opened = false;
+let savedSlide = null; // слайд на момент ухода в чтение: возврат показывает его, а не новый scroll-spy (VIS-35)
 let readingScroll = 0;
 let layer = null;
 let stage = null;
@@ -281,6 +283,7 @@ function openSlides(n, push) {
 function closeSlides(push) {
   if (!layer) return;
   opened = false;
+  savedSlide = current; // VIS-35: состояние (слайд) сохраняется при уходе в чтение кнопкой/клавишей/переходом
   removeError();
   layer.classList.remove('deck-open');
   layer.setAttribute('aria-hidden', 'true');
@@ -369,8 +372,14 @@ function goToReadingCell() {
 
 function toggleSlides() {
   if (!deck || !deck.slides || !deck.slides.length) return;
-  if (opened) closeSlides(true);
-  else openSlides(readingSlideIndex(), true);
+  if (opened) {
+    closeSlides(true);
+    return;
+  }
+  // VIS-35: первый вход (сохранённого слайда ещё нет или он невалиден) — scroll-spy по чтению;
+  // возврат из чтения — сохранённый слайд, без пересчёта scroll-spy.
+  const hasSaved = Number.isFinite(savedSlide) && savedSlide >= 0 && savedSlide < deck.slides.length;
+  openSlides(hasSaved ? savedSlide : readingSlideIndex(), true);
 }
 
 function onKeyDown(ev) {
