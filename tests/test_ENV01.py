@@ -976,6 +976,10 @@ ALLOWED_RX = [
     r"^tests/fixtures/viz-figures-pilot-baseline\.json$",
     r"^reports/(coder|tester|reviewer)-VIS-06\.md$",
     r"^reports/cycles/VIS-06-.*\.json$",
+    # VIS-03 (библиотека архетипов course_viz + демо-ноутбук figures/viz/demo.ipynb): пакет верхнего уровня, спека,
+    # тест; строки теста/отчётов добавляет кодер VIS-03; точечная правка nb_allowed — в спеке (первый некорпусный .ipynb).
+    r"^specs/VIS-03\.md$",
+    r"^course_viz/",
     # ENV-68: хвост ENV-67 — число слайдов из манифеста, реестр идентификаторов источников Q29_IDENTIFIERS; тест, отчёты, циклы.
     r"^tests/test_Q29\.py$",
     r"^tests/test_ENV68\.py$",

@@ -1772,7 +1772,10 @@ SVG шрифт A (`findfont` — Inter), кегль ≥ 13 px (VIS-6) и aspect 
 правилось.
 
 ### VIS-03 · Библиотека архетипов `course_viz` (развитие B25a)
-**Статус:** todo · **Трудоёмкость:** M · **Зависит от** VIS-01, VIS-02
+**Статус:** spec (спека написана 2026-12-18: `specs/VIS-03.md` — пакет `course_viz/` (ядро: `setup`, `fig`, `color`, `title_takeaway`,
+`stamp_assumption`, `log_axis`, `legend_outside`, `save_pair`), 8 архетипов, демо-ноутбук `figures/viz/demo.ipynb` + 16 SVG; инварианты
+VIS-8…VIS-11, VIS-55…VIS-59; находка: `demo.ipynb` — первый некорпусный `.ipynb`, нужна точечная правка `nb_allowed` в ENV-01E) ·
+**Трудоёмкость:** M · **Зависит от** VIS-01, VIS-02 (закрыты)
 1. Локальный пакет верхнего уровня (как `practice_kit`, Q05), импортируемый в `.venv-tests` и в образе `course-tests`; без новых зависимостей.
 2. Ядро: `setup()`, `fig(kind)` (типоразмеры), `color(role)` (смыслы), `title_takeaway()`, `stamp_assumption()`, `log_axis()`,
    `legend_outside()` (§6 VISUAL-AUDIT).
