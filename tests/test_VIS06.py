@@ -224,7 +224,7 @@ def test_inv_vis18_pilot_ratchet_not_above_baseline():
             assert isinstance(baseline['lessons'][slug][key], int), (slug, key)
     problems = pilot_ratchet_problems(report, baseline)
     assert problems == [], problems
-    # попилотная база — срез отчёта (числа Ф.1; фигуры VIS-06 не менялись): 7 критериев + 4 счётчика
+    # попилотная база — срез отчёта (числа Ф.1; ре-бейзлайн VIS-07: новые фигуры 06/07/09): 7 критериев + 4 счётчика
     for slug in PILOT_SLUGS:
         assert set(baseline['lessons'][slug]) == set(PILOT_CRITERIA_KEYS) | set(PILOT_COUNT_KEYS), \
             (slug, sorted(baseline['lessons'][slug]))
@@ -401,10 +401,10 @@ def test_inv_vis51_preview_pairs_local_and_files_exist():
     problems = preview_problems(html_text, PREVIEW_HTML.parent, manifests)
     assert problems == [], problems
     figures = sum(len(m.get('figures') or []) for m in manifests.values())
-    assert figures == 19, figures
+    assert figures == 20, figures
     svg_figures = sum(1 for m in manifests.values() for f in (m.get('figures') or [])
                       if Path(f['light']).suffix.lower() == '.svg')
-    assert svg_figures == 18, svg_figures
+    assert svg_figures == 19, svg_figures
 
 
 def test_inv_vis51_preview_is_generated_deterministically():

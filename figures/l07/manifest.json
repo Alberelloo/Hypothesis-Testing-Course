@@ -1,7 +1,7 @@
 {
  "slug": "l07",
  "lesson": "07. Опасность малой мощности. Ошибки S и M типов",
- "notebook_sha256": "15d4d0e55c443068897e75764b188feaa5b528fa5679242211b8f20f498af5f1",
+ "notebook_sha256": "17558292f1eab99578100166f2731dd17eb602139eb943f00c0f65e6cbb5bebc",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -502,8 +502,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.4184676139998373,
-   "t_frames": 23.58285739899975,
+   "t_first": 1.3027795840000636,
+   "t_frames": 23.491830299999947,
    "params": [
     {
      "name": "uplift_pp",
@@ -990,8 +990,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.2632290319997992,
-   "t_frames": 8.92449327200029,
+   "t_first": 1.1729412610000054,
+   "t_frames": 9.109342862999938,
    "params": [
     {
      "name": "estimate_pp",
@@ -1019,7 +1019,467 @@
     }
    ],
    "default_matches_ref": true
+  },
+  {
+   "cell": "l07-s-cloud",
+   "call": 1,
+   "status": "ok",
+   "reason": null,
+   "axis": {
+    "name": "n",
+    "type": "IntSlider",
+    "default": 5000,
+    "default_index": 2,
+    "min": 1000,
+    "max": 30000,
+    "step": 1000
+   },
+   "grid": [
+    {
+     "index": 0,
+     "value": 1000,
+     "label": "1000"
+    },
+    {
+     "index": 1,
+     "value": 3000,
+     "label": "3000"
+    },
+    {
+     "index": 2,
+     "value": 5000,
+     "label": "5000"
+    },
+    {
+     "index": 3,
+     "value": 6000,
+     "label": "6000"
+    },
+    {
+     "index": 4,
+     "value": 7000,
+     "label": "7000"
+    },
+    {
+     "index": 5,
+     "value": 9000,
+     "label": "9000"
+    },
+    {
+     "index": 6,
+     "value": 10000,
+     "label": "10000"
+    },
+    {
+     "index": 7,
+     "value": 12000,
+     "label": "12000"
+    },
+    {
+     "index": 8,
+     "value": 13000,
+     "label": "13000"
+    },
+    {
+     "index": 9,
+     "value": 15000,
+     "label": "15000"
+    },
+    {
+     "index": 10,
+     "value": 16000,
+     "label": "16000"
+    },
+    {
+     "index": 11,
+     "value": 18000,
+     "label": "18000"
+    },
+    {
+     "index": 12,
+     "value": 19000,
+     "label": "19000"
+    },
+    {
+     "index": 13,
+     "value": 21000,
+     "label": "21000"
+    },
+    {
+     "index": 14,
+     "value": 22000,
+     "label": "22000"
+    },
+    {
+     "index": 15,
+     "value": 24000,
+     "label": "24000"
+    },
+    {
+     "index": 16,
+     "value": 25000,
+     "label": "25000"
+    },
+    {
+     "index": 17,
+     "value": 27000,
+     "label": "27000"
+    },
+    {
+     "index": 18,
+     "value": 28000,
+     "label": "28000"
+    },
+    {
+     "index": 19,
+     "value": 30000,
+     "label": "30000"
+    }
+   ],
+   "fixed": [],
+   "frames": [
+    {
+     "index": 0,
+     "value": 1000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 1 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 4.6%\nДоля S-ошибок среди значимых: 27.2%\nМинимальный |эффект| среди значимых: 2.60 п.п.\n",
+     "bytes": 98635,
+     "files": {
+      "light": "interact/l07-s-cloud__n__0-light.png",
+      "dark": "interact/l07-s-cloud__n__0-dark.png"
+     },
+     "sha256": {
+      "light": "2d30357dc4943216e310d63d966a6c3805d5bcdca7c8bb7abd11026a94ceb3b8",
+      "dark": "631b6c82b616faf773eaac2f644eb329da8591297bbbe99e6de9633baf5d5b41"
+     }
+    },
+    {
+     "index": 1,
+     "value": 3000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 3 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 5.1%\nДоля S-ошибок среди значимых: 21.8%\nМинимальный |эффект| среди значимых: 1.50 п.п.\n",
+     "bytes": 89587,
+     "files": {
+      "light": "interact/l07-s-cloud__n__1-light.png",
+      "dark": "interact/l07-s-cloud__n__1-dark.png"
+     },
+     "sha256": {
+      "light": "0063c7a2e1bf1e00e3c4391be8581dcc96c24d3d226e8c41cf6984390112b9f3",
+      "dark": "47cacd5a5740d0b8a4471caa12160b304a96f5d3223523711c59e828dd77939c"
+     }
+    },
+    {
+     "index": 2,
+     "value": 5000,
+     "default": true,
+     "kind": "png",
+     "text": "n = 5 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 6.5%\nДоля S-ошибок среди значимых: 20.8%\nМинимальный |эффект| среди значимых: 1.18 п.п.\n",
+     "bytes": 96495,
+     "files": {
+      "light": "interact/l07-s-cloud__n__2-light.png",
+      "dark": "interact/l07-s-cloud__n__2-dark.png"
+     },
+     "sha256": {
+      "light": "ef1e216046a6a0e9eddf862a50466a8be38509595390b32d2e3d5b94598a569c",
+      "dark": "04c4622b277657a3db7674eedffd0619cb1077619b653ac4c0b8d87bc71c60e2"
+     }
+    },
+    {
+     "index": 3,
+     "value": 6000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 6 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 6.4%\nДоля S-ошибок среди значимых: 17.2%\nМинимальный |эффект| среди значимых: 1.07 п.п.\n",
+     "bytes": 95163,
+     "files": {
+      "light": "interact/l07-s-cloud__n__3-light.png",
+      "dark": "interact/l07-s-cloud__n__3-dark.png"
+     },
+     "sha256": {
+      "light": "c4bcf472a0c7c62dd12701b17d330f3c8d035301a1f428a98a46b184046d7cd1",
+      "dark": "923c0238fe24e4d93d89766bdcfbc1e864718c450f1a6ae7fa3109b194741fe5"
+     }
+    },
+    {
+     "index": 4,
+     "value": 7000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 7 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 6.2%\nДоля S-ошибок среди значимых: 16.0%\nМинимальный |эффект| среди значимых: 0.99 п.п.\n",
+     "bytes": 91133,
+     "files": {
+      "light": "interact/l07-s-cloud__n__4-light.png",
+      "dark": "interact/l07-s-cloud__n__4-dark.png"
+     },
+     "sha256": {
+      "light": "0f20e69a66758ba4ac908651cc4e641b5a796a78adafa48989db749b1c7340ed",
+      "dark": "4551e1c24cb2c9aa16ad3dfddc108d05a92539019f519c38c788445f3a979c43"
+     }
+    },
+    {
+     "index": 5,
+     "value": 9000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 9 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 7.4%\nДоля S-ошибок среди значимых: 18.1%\nМинимальный |эффект| среди значимых: 0.88 п.п.\n",
+     "bytes": 89071,
+     "files": {
+      "light": "interact/l07-s-cloud__n__5-light.png",
+      "dark": "interact/l07-s-cloud__n__5-dark.png"
+     },
+     "sha256": {
+      "light": "0e92da0c7c8037eb8a4a67a165b7f8378eb22db58c0c1f64026b5d7e46264dd8",
+      "dark": "02c605fb3a51c4e5a5f994b211a46b7ade400e268f3c0cfdb3f6edbedfebe794"
+     }
+    },
+    {
+     "index": 6,
+     "value": 10000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 10 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 6.7%\nДоля S-ошибок среди значимых: 8.2%\nМинимальный |эффект| среди значимых: 0.83 п.п.\n",
+     "bytes": 87442,
+     "files": {
+      "light": "interact/l07-s-cloud__n__6-light.png",
+      "dark": "interact/l07-s-cloud__n__6-dark.png"
+     },
+     "sha256": {
+      "light": "e0e07533b7cd6840c7b08c90de0a5b17ecb7f95e772f5a031f419973939e5dd1",
+      "dark": "6a9d8532712f1587e418331fe455810d77f30a6937f0f6419f5a36a3856df6f2"
+     }
+    },
+    {
+     "index": 7,
+     "value": 12000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 12 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 6.8%\nДоля S-ошибок среди значимых: 8.1%\nМинимальный |эффект| среди значимых: 0.76 п.п.\n",
+     "bytes": 88550,
+     "files": {
+      "light": "interact/l07-s-cloud__n__7-light.png",
+      "dark": "interact/l07-s-cloud__n__7-dark.png"
+     },
+     "sha256": {
+      "light": "a8026c88ae4a4e94edfa2359344456311bb08b4c504b8c2719f125974907d3d4",
+      "dark": "a58b197e06f8a03ca0a4791f624d6420310fd653f79cc1e3760e9a2e388ea80f"
+     }
+    },
+    {
+     "index": 8,
+     "value": 13000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 13 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 7.6%\nДоля S-ошибок среди значимых: 9.2%\nМинимальный |эффект| среди значимых: 0.73 п.п.\n",
+     "bytes": 97611,
+     "files": {
+      "light": "interact/l07-s-cloud__n__8-light.png",
+      "dark": "interact/l07-s-cloud__n__8-dark.png"
+     },
+     "sha256": {
+      "light": "1cd7daceebb8d7b056b32a81f8f4c9a15f53fd1ba197ff4c1257401a45584632",
+      "dark": "5424f3a2fa5c4414e4b769f9c789a2ffa35fcc4099ab03a1f20539ee797505c4"
+     }
+    },
+    {
+     "index": 9,
+     "value": 15000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 15 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 9.3%\nДоля S-ошибок среди значимых: 6.5%\nМинимальный |эффект| среди значимых: 0.68 п.п.\n",
+     "bytes": 95676,
+     "files": {
+      "light": "interact/l07-s-cloud__n__9-light.png",
+      "dark": "interact/l07-s-cloud__n__9-dark.png"
+     },
+     "sha256": {
+      "light": "30f11c322e5291b08d3d81713195c7cad3382240f2fac3cc203e63799c6a52f4",
+      "dark": "c6b95d6bad013ad2262678e83569488231a4133c182af02552fbf6f461619454"
+     }
+    },
+    {
+     "index": 10,
+     "value": 16000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 16 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 8.2%\nДоля S-ошибок среди значимых: 5.5%\nМинимальный |эффект| среди значимых: 0.66 п.п.\n",
+     "bytes": 95888,
+     "files": {
+      "light": "interact/l07-s-cloud__n__10-light.png",
+      "dark": "interact/l07-s-cloud__n__10-dark.png"
+     },
+     "sha256": {
+      "light": "370bf8d4311c09af689bab1cae8b5b7daf1eb9f07b665080c25fdb8325906b4d",
+      "dark": "c7d05941033a4bfc84426a5bc2e0146f1da3d1bddd7b2d39bef79fc6f840354d"
+     }
+    },
+    {
+     "index": 11,
+     "value": 18000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 18 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 8.9%\nДоля S-ошибок среди значимых: 3.4%\nМинимальный |эффект| среди значимых: 0.62 п.п.\n",
+     "bytes": 94290,
+     "files": {
+      "light": "interact/l07-s-cloud__n__11-light.png",
+      "dark": "interact/l07-s-cloud__n__11-dark.png"
+     },
+     "sha256": {
+      "light": "573a1dd0133edecb8c637c8ee2c4de73ec4ba36dc674f2739509a99a241105a0",
+      "dark": "1859d248373220c667fb0640bbb03786d6acaed6f7f570d05cdfcd07ba83d209"
+     }
+    },
+    {
+     "index": 12,
+     "value": 19000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 19 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 8.8%\nДоля S-ошибок среди значимых: 3.4%\nМинимальный |эффект| среди значимых: 0.61 п.п.\n",
+     "bytes": 92839,
+     "files": {
+      "light": "interact/l07-s-cloud__n__12-light.png",
+      "dark": "interact/l07-s-cloud__n__12-dark.png"
+     },
+     "sha256": {
+      "light": "ab417486f73fa70f09eee3498a360cf92b3fcb2ad3c842d7eb9097185c15d15a",
+      "dark": "6dcf90a521f87c80ed81ded95002ea877f6fc5ea57c42895def47b3cf442fc80"
+     }
+    },
+    {
+     "index": 13,
+     "value": 21000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 21 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 10.0%\nДоля S-ошибок среди значимых: 5.0%\nМинимальный |эффект| среди значимых: 0.57 п.п.\n",
+     "bytes": 91926,
+     "files": {
+      "light": "interact/l07-s-cloud__n__13-light.png",
+      "dark": "interact/l07-s-cloud__n__13-dark.png"
+     },
+     "sha256": {
+      "light": "0208007d427deba9d7f432bd2ea16db5c23a24e0677e37fc8fc488c5a0b15a16",
+      "dark": "f8f493950523ea2ee851fbf04b4e98a63473a26f3c677664d5f03c3c173d7700"
+     }
+    },
+    {
+     "index": 14,
+     "value": 22000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 22 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 10.2%\nДоля S-ошибок среди значимых: 4.4%\nМинимальный |эффект| среди значимых: 0.56 п.п.\n",
+     "bytes": 97071,
+     "files": {
+      "light": "interact/l07-s-cloud__n__14-light.png",
+      "dark": "interact/l07-s-cloud__n__14-dark.png"
+     },
+     "sha256": {
+      "light": "b0a442c5528ec06468ca21488fa669fd90f770cd46608f84702172dc4a337431",
+      "dark": "387ed329a20d09c4294d4d53980152c67caeb35ee89f1b88823d03c03c241f95"
+     }
+    },
+    {
+     "index": 15,
+     "value": 24000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 24 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 10.2%\nДоля S-ошибок среди значимых: 3.9%\nМинимальный |эффект| среди значимых: 0.54 п.п.\n",
+     "bytes": 95792,
+     "files": {
+      "light": "interact/l07-s-cloud__n__15-light.png",
+      "dark": "interact/l07-s-cloud__n__15-dark.png"
+     },
+     "sha256": {
+      "light": "deb32e451d3b72385d6e9b4b24f2d1ca0c83202dd38e6a4bfd26eecca9ada56b",
+      "dark": "e35b54d5a53d2174e0c77ae51b3eaf0e27a700ed567fb4e661be55ec9ec0785e"
+     }
+    },
+    {
+     "index": 16,
+     "value": 25000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 25 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 11.3%\nДоля S-ошибок среди значимых: 4.4%\nМинимальный |эффект| среди значимых: 0.53 п.п.\n",
+     "bytes": 93105,
+     "files": {
+      "light": "interact/l07-s-cloud__n__16-light.png",
+      "dark": "interact/l07-s-cloud__n__16-dark.png"
+     },
+     "sha256": {
+      "light": "4b6c470aabacc838e6a90e4e1473eb74ff57893e009ebfbfce16ab6897a01e20",
+      "dark": "b9050614989a3d3ba36dbb35d7a60f98953af3bfa3182ee55ed3f52aba61f590"
+     }
+    },
+    {
+     "index": 17,
+     "value": 27000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 27 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 11.8%\nДоля S-ошибок среди значимых: 2.1%\nМинимальный |эффект| среди значимых: 0.51 п.п.\n",
+     "bytes": 93681,
+     "files": {
+      "light": "interact/l07-s-cloud__n__17-light.png",
+      "dark": "interact/l07-s-cloud__n__17-dark.png"
+     },
+     "sha256": {
+      "light": "b1e6172d355a6ddde887cf3993c8090ba761eb3e6d8f7eff0dc8ec67ce475b4a",
+      "dark": "1140f8135d44ce9d390267693deafcfcac71681a07c0df44983d5ab114cd02b3"
+     }
+    },
+    {
+     "index": 18,
+     "value": 28000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 28 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 11.1%\nДоля S-ошибок среди значимых: 3.2%\nМинимальный |эффект| среди значимых: 0.50 п.п.\n",
+     "bytes": 94879,
+     "files": {
+      "light": "interact/l07-s-cloud__n__18-light.png",
+      "dark": "interact/l07-s-cloud__n__18-dark.png"
+     },
+     "sha256": {
+      "light": "e3ada8604bc22a624684bc116a55dd654c6fbde0b6bb76d57035ec719193eaac",
+      "dark": "2a16ce9f3ae783c1183c6f48732c1712c7312f283f89b2679af0b47dabf8b946"
+     }
+    },
+    {
+     "index": 19,
+     "value": 30000,
+     "default": false,
+     "kind": "png",
+     "text": "n = 30 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 12.8%\nДоля S-ошибок среди значимых: 3.1%\nМинимальный |эффект| среди значимых: 0.48 п.п.\n",
+     "bytes": 92913,
+     "files": {
+      "light": "interact/l07-s-cloud__n__19-light.png",
+      "dark": "interact/l07-s-cloud__n__19-dark.png"
+     },
+     "sha256": {
+      "light": "51ccd564ea16a091723f7660b3fe9704cc61a3965cb4a65039637fdd1cf3b426",
+      "dark": "de434c36b648ce0441570e2bcd5429b312b14a042f686aa287d8de5bc16e763f"
+     }
+    }
+   ],
+   "ref": {
+    "light": "interact/l07-s-cloud__n__ref-light.png",
+    "dark": "interact/l07-s-cloud__n__ref-dark.png",
+    "sha256": {
+     "light": "ef1e216046a6a0e9eddf862a50466a8be38509595390b32d2e3d5b94598a569c",
+     "dark": "04c4622b277657a3db7674eedffd0619cb1077619b653ac4c0b8d87bc71c60e2"
+    }
+   },
+   "first_text": "n = 5 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 6.5%\nДоля S-ошибок среди значимых: 20.8%\nМинимальный |эффект| среди значимых: 1.18 п.п.\n",
+   "t_first": 2.481236957999954,
+   "t_frames": 33.70089927999993,
+   "params": [
+    {
+     "name": "n",
+     "type": "IntSlider",
+     "value": 5000,
+     "axis": true
+    }
+   ],
+   "default_matches_ref": true
   }
  ],
- "cache_key": "e02bf902498d723876b42b35dceebe5df1aa7bf1664f22923f87f2782add0131"
+ "cache_key": "a916116f5784a50c2574ed2f39f7d7c82cfeeedaf44c394ad3ced4025fffe843"
 }

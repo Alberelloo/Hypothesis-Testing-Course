@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "after": "VIS-02b",
+  "after": "VIS-07",
   "pilot_slugs": [
     "l06",
     "l07",
@@ -8,8 +8,8 @@
   ],
   "lessons": {
     "l06": {
-      "static_figures": 7,
-      "static_svg": 7,
+      "static_figures": 8,
+      "static_svg": 8,
       "interact_sets": 2,
       "interact_svg_pairs": 21,
       "kegel_violations": 0,
@@ -23,7 +23,7 @@
     "l07": {
       "static_figures": 5,
       "static_svg": 5,
-      "interact_sets": 2,
+      "interact_sets": 3,
       "interact_svg_pairs": 21,
       "kegel_violations": 0,
       "foreign_color_figures": 1,
@@ -36,8 +36,8 @@
     "l09": {
       "static_figures": 7,
       "static_svg": 6,
-      "interact_sets": 2,
-      "interact_svg_pairs": 6,
+      "interact_sets": 3,
+      "interact_svg_pairs": 11,
       "kegel_violations": 0,
       "foreign_color_figures": 1,
       "foreign_color_interact": 0,

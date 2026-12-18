@@ -998,6 +998,12 @@ ALLOWED_RX = [
     # VIS-07 (пилот объясняющих ячеек 06/07/09: новые ячейки с архетипами course_viz, слой PINNED_EDITS_VIS07,
     # перевыгонка трёх занятий, базы/превью) — строки теста/отчётов добавит кодер VIS-07.
     r"^specs/VIS-07\.md$",
+    # VIS-07 (пилот: объясняющие ячейки 06/07/09 + перевыгонка трёх занятий; ноутбуки 06/07/09 покрыты
+    # строками выше, figures/ — ^figures/, reports/viz-figures.json, обе фикстуры, test_VIS06/VIZ_figures/
+    # AI_core_untouched/README — строками выше):
+    r"^tests/test_VIS07\.py$",
+    r"^reports/(coder|tester|reviewer)-VIS-07\.md$",
+    r"^reports/cycles/VIS-07-.*\.json$",
     # ENV-68: хвост ENV-67 — число слайдов из манифеста, реестр идентификаторов источников Q29_IDENTIFIERS; тест, отчёты, циклы.
     r"^tests/test_Q29\.py$",
     r"^tests/test_ENV68\.py$",

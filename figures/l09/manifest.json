@@ -1,7 +1,7 @@
 {
  "slug": "l09",
  "lesson": "09. Последовательное тестирование",
- "notebook_sha256": "b5356667524ebcefb8f228ffa15bf3ee4ffa3a37811f7f8722b0320fe7d72298",
+ "notebook_sha256": "0cd7233b17196ae17c74a0dc9586e513650daa4307ecca222c135f2720d02726",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -512,8 +512,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.5055088020003495,
-   "t_frames": 23.681036307999875,
+   "t_first": 1.0584213460001592,
+   "t_frames": 19.194461322000052,
    "params": [
     {
      "name": "looks",
@@ -688,8 +688,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.4997839029997522,
-   "t_frames": 3.5527938259997427,
+   "t_first": 1.1882940880000206,
+   "t_frames": 3.124542116999919,
    "params": [
     {
      "name": "spending",
@@ -705,7 +705,146 @@
     }
    ],
    "default_matches_ref": true
+  },
+  {
+   "cell": "l09-boundary",
+   "call": 1,
+   "status": "ok",
+   "reason": null,
+   "axis": {
+    "name": "method",
+    "type": "Dropdown",
+    "default": "горизонталь",
+    "default_index": 0,
+    "options": [
+     [
+      "горизонталь",
+      "горизонталь"
+     ],
+     [
+      "SPRT",
+      "SPRT"
+     ],
+     [
+      "OBF",
+      "OBF"
+     ],
+     [
+      "anytime-valid",
+      "anytime-valid"
+     ]
+    ]
+   },
+   "grid": [
+    {
+     "index": 0,
+     "value": "горизонталь",
+     "label": "горизонталь"
+    },
+    {
+     "index": 1,
+     "value": "SPRT",
+     "label": "SPRT"
+    },
+    {
+     "index": 2,
+     "value": "OBF",
+     "label": "OBF"
+    },
+    {
+     "index": 3,
+     "value": "anytime-valid",
+     "label": "anytime-valid"
+    }
+   ],
+   "fixed": [],
+   "frames": [
+    {
+     "index": 0,
+     "value": "горизонталь",
+     "default": true,
+     "kind": "svg",
+     "text": "Метод: горизонталь (Подглядывание без поправки)\nПересечение границы на доле данных 0.5: экономия 50.0%\nFPR на A/A: 0.194; средний размер при MDE: 50.1% плана\n",
+     "bytes": 24326,
+     "files": {
+      "light": "interact/l09-boundary__method__0-light.svg",
+      "dark": "interact/l09-boundary__method__0-dark.svg"
+     },
+     "sha256": {
+      "light": "6bf91eabb62d9c5d6e3201de10be6b4973b2c2cc520cc8b272808f2fa4fef73c",
+      "dark": "12b5ace2a083c29a01fcad74398881641d4b9e7e3fb5e4180dae67e4a18f85a3"
+     }
+    },
+    {
+     "index": 1,
+     "value": "SPRT",
+     "default": false,
+     "kind": "svg",
+     "text": "Метод: SPRT (mSPRT)\nПересечение границы на доле данных 0.8: экономия 20.0%\nFPR на A/A: 0.008; средний размер при MDE: 83.9% плана\n",
+     "bytes": 21837,
+     "files": {
+      "light": "interact/l09-boundary__method__1-light.svg",
+      "dark": "interact/l09-boundary__method__1-dark.svg"
+     },
+     "sha256": {
+      "light": "ac349ef0a274a0a8080819ef0061ed8e9aca463a5bf5fb41c14e97f16620849a",
+      "dark": "f72c7413e0c017ddb6fc0c1641aed3c625c725be55d5684f012ee964d2547cc9"
+     }
+    },
+    {
+     "index": 2,
+     "value": "OBF",
+     "default": false,
+     "kind": "svg",
+     "text": "Метод: OBF (GST, O'Brien-Fleming)\nПересечение границы на доле данных 0.7: экономия 30.0%\nFPR на A/A: 0.049; средний размер при MDE: 75.5% плана\n",
+     "bytes": 22949,
+     "files": {
+      "light": "interact/l09-boundary__method__2-light.svg",
+      "dark": "interact/l09-boundary__method__2-dark.svg"
+     },
+     "sha256": {
+      "light": "38fa26b411efb3036a06fd30a3ff76e9faa08c78a94aa687250ea4d5a3f54f2f",
+      "dark": "b6c0f046d0a73fa6aba17c292c438bee21178074504c7fd2ca8914c0e0a1fbf3"
+     }
+    },
+    {
+     "index": 3,
+     "value": "anytime-valid",
+     "default": false,
+     "kind": "svg",
+     "text": "Метод: anytime-valid (Хёффдинг)\nПересечение границы: нет\nFPR на A/A: 0.000; средний размер при MDE: 100.0% плана\n",
+     "bytes": 20244,
+     "files": {
+      "light": "interact/l09-boundary__method__3-light.svg",
+      "dark": "interact/l09-boundary__method__3-dark.svg"
+     },
+     "sha256": {
+      "light": "ea79fa53ded8f550f2c5c6ab9e2557ff31d7fbbba3058e3a862c0fc6a95bab5f",
+      "dark": "14be231c5cf5f79e55a43c19a74f00404dcfe206e9374ba5416cbdfd870cc642"
+     }
+    }
+   ],
+   "ref": {
+    "light": "interact/l09-boundary__method__ref-light.svg",
+    "dark": "interact/l09-boundary__method__ref-dark.svg",
+    "sha256": {
+     "light": "6bf91eabb62d9c5d6e3201de10be6b4973b2c2cc520cc8b272808f2fa4fef73c",
+     "dark": "12b5ace2a083c29a01fcad74398881641d4b9e7e3fb5e4180dae67e4a18f85a3"
+    }
+   },
+   "first_text": "Метод: горизонталь (Подглядывание без поправки)\nПересечение границы на доле данных 0.5: экономия 50.0%\nFPR на A/A: 0.194; средний размер при MDE: 50.1% плана\n",
+   "t_first": 3.8609288590000688,
+   "t_frames": 4.980606335000175,
+   "params": [
+    {
+     "name": "method",
+     "type": "Dropdown",
+     "value": "горизонталь",
+     "axis": true
+    }
+   ],
+   "default_matches_ref": true
   }
  ],
- "cache_key": "bbb249e68db70ad981cb9d8306191ce0cf7bb023d5c3f085cebfe0606e8d1df1"
+ "cache_key": "0d98cd99b6a75b5594379c03a8aa48b0d7e6d1a5fd4dca100abeb769453f1838"
 }

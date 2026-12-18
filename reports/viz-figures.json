@@ -24,6 +24,13 @@
         "slug": "l07"
       },
       {
+        "best_static_cell": "23fc5d3de598",
+        "cell": "l07-s-cloud",
+        "duplicate": true,
+        "jaccard": 0.558824,
+        "slug": "l07"
+      },
+      {
         "best_static_cell": "gen005",
         "cell": "gen007",
         "duplicate": true,
@@ -66,9 +73,9 @@
         "slug": "l13"
       }
     ],
-    "duplicate_b2_above_threshold": 6
+    "duplicate_b2_above_threshold": 7
   },
-  "fingerprint": "be6a86e0695ba4767f3dea8f47b072b708baf9fcba7e8a45bea5b34b23ac210b",
+  "fingerprint": "90b7808abd055a5363f4c62125265433bc18ea95e47f78a06be696bf16528b2a",
   "lessons": {
     "l01": {
       "aspect_non_d3": 9,
@@ -449,8 +456,8 @@
       "kegel_violations": 0,
       "missing_paragraph": 0,
       "missing_paragraph_cells": [],
-      "static_figures": 7,
-      "static_svg": 7
+      "static_figures": 8,
+      "static_svg": 8
     },
     "l07": {
       "aspect_non_d3": 4,
@@ -461,7 +468,7 @@
       "foreign_colors": [
         "#dd8452"
       ],
-      "interact_sets": 2,
+      "interact_sets": 3,
       "interact_svg_pairs": 21,
       "kegel_interact": 0,
       "kegel_static": 0,
@@ -499,8 +506,8 @@
       "foreign_colors": [
         "#8172b3"
       ],
-      "interact_sets": 2,
-      "interact_svg_pairs": 6,
+      "interact_sets": 3,
+      "interact_svg_pairs": 11,
       "kegel_interact": 0,
       "kegel_static": 0,
       "kegel_violations": 0,
@@ -844,14 +851,14 @@
   },
   "schema": 1,
   "totals": {
-    "interact_frames_svg": 396,
-    "interact_ref_svg": 24,
-    "interact_sets": 33,
+    "interact_frames_svg": 400,
+    "interact_ref_svg": 25,
+    "interact_sets": 35,
     "lessons_with_figures": 23,
-    "static_figures": 206,
+    "static_figures": 207,
     "static_png_heavy": 6,
-    "static_svg": 200,
-    "svg_files": 1240
+    "static_svg": 201,
+    "svg_files": 1252
   },
   "violations": {
     "aspect_non_d3": {
