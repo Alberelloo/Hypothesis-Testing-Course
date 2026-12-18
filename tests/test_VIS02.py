@@ -28,6 +28,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -130,33 +131,63 @@ def _subset_of(filename):
 
 # ---------------------------------------------------------------- VIS-4: вендоринг и @font-face
 
+def _vendor_font_problems(vendor_dir):
+    """Нарушения VIS-4(б) в реестре шрифтов: по записи на каждый файл `fonts/*`, sha256 = файлу, поля/версии/
+    лицензия/url; осиротевших файлов нет. Пусто — норма (используется и детектором на мутантах)."""
+    problems = []
+    try:
+        data = json.loads((vendor_dir / 'vendor.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError) as e:
+        return [f'vendor.json не читается: {e}']
+    files = [e.get('file') for e in data if isinstance(e, dict)]
+    if len(files) != len(data) or len(set(files)) != len(files):
+        problems.append('в vendor.json есть не-записи или дубли file')
+    entries = {e['file']: e for e in data if isinstance(e, dict) and str(e.get('file', '')).startswith('fonts/')}
+    expected = {'fonts/' + n for names in FONT_FILES.values() for n in names} | {'fonts/' + n for n in LICENSE_FILES}
+    if set(entries) != expected:
+        problems.append(f'записи fonts/* ≠ ожидаемым: {sorted(set(entries) ^ expected)}')
+    actual = {p.relative_to(vendor_dir).as_posix() for p in (vendor_dir / 'fonts').rglob('*') if p.is_file()}
+    if actual != set(entries):
+        problems.append(f'файлы fonts/* ≠ записям vendor.json: {sorted(actual ^ set(entries))}')
+    for rel, e in entries.items():
+        missing = {'file', 'version', 'license', 'url', 'sha256'} - set(e)
+        if missing:
+            problems.append(f'{rel}: в записи нет полей {sorted(missing)}')
+            continue
+        path = vendor_dir / rel
+        if not path.is_file():
+            problems.append(f'{rel}: файла нет на диске')
+            continue
+        if e['sha256'] != _sha256(path):
+            problems.append(f'{rel}: sha256 в vendor.json ≠ фактическому файлу')
+        if e['license'] != 'SIL OFL 1.1':
+            problems.append(f'{rel}: license = {e["license"]!r} ≠ SIL OFL 1.1')
+        name = path.name
+        if name.endswith('.woff2'):
+            fam = 'Inter' if name.startswith('Inter-') else 'JetBrains Mono'
+            if name not in FONT_FILES.get(fam, []):
+                problems.append(f'{rel}: неожиданное имя woff2')
+            want_version = '21' if fam == 'Inter' else '24'
+            if e['version'] != want_version:
+                problems.append(f'{rel}: version = {e["version"]!r} ≠ {want_version}')
+            if not str(e['url']).startswith('https://fonts.gstatic.com/'):
+                problems.append(f'{rel}: url = {e["url"]!r} не gstatic')
+        else:
+            if name not in LICENSE_FILES:
+                problems.append(f'{rel}: неожиданный файл лицензии')
+            if e['version'] not in ('4.1', '2.304'):
+                problems.append(f'{rel}: version = {e["version"]!r}')
+            if not str(e['url']).startswith('https://'):
+                problems.append(f'{rel}: url = {e["url"]!r}')
+    return problems
+
+
 def test_inv_4_vis4_vendor_fonts_registered_and_hashed():
     """VIS-4 (а, б): `env/vendor/vendor.json` — по записи на каждый файл `env/vendor/fonts/*` (8 woff2 + 2 лицензии),
     sha256 = фактическому файлу, версии Google (21/24) и GitHub-лицензий (4.1/2.304), лицензия SIL OFL 1.1;
     осиротевших файлов нет; вес 8 woff2-сабсетов = 248 036 Б (0,24 МБ), Inter latin sha256 — из adr-0047-facts."""
-    data = json.loads(VENDOR_JSON.read_text(encoding='utf-8'))
-    assert len({e['file'] for e in data}) == len(data), 'дубли записей vendor.json'
-    entries = {e['file']: e for e in data if e['file'].startswith('fonts/')}
-    expected = {n for names in FONT_FILES.values() for n in names} | set(LICENSE_FILES)
-    assert set(entries) == {'fonts/' + n for n in expected}, sorted(set(entries) ^ {'fonts/' + n for n in expected})
-    actual = {p.relative_to(VENDOR_DIR).as_posix() for p in FONT_DIR.rglob('*') if p.is_file()}
-    assert actual == set(entries), sorted(actual ^ set(entries))
-    for rel, e in entries.items():
-        assert {'file', 'version', 'license', 'url', 'sha256'} <= set(e), rel
-        path = VENDOR_DIR / rel
-        assert path.is_file(), rel
-        assert e['sha256'] == _sha256(path), rel
-        assert e['license'] == 'SIL OFL 1.1', rel
-        name = path.name
-        if name.endswith('.woff2'):
-            fam = 'Inter' if name.startswith('Inter-') else 'JetBrains Mono'
-            assert name in FONT_FILES[fam], name
-            assert e['version'] == ('21' if fam == 'Inter' else '24'), rel
-            assert e['url'].startswith('https://fonts.gstatic.com/'), rel
-        else:
-            assert name in LICENSE_FILES, name
-            assert e['version'] in ('4.1', '2.304'), rel
-            assert e['url'].startswith('https://'), rel
+    problems = _vendor_font_problems(VENDOR_DIR)
+    assert problems == [], problems
     total = 0
     for name, size in WOFF2_SIZES.items():
         path = FONT_DIR / name
@@ -167,44 +198,134 @@ def test_inv_4_vis4_vendor_fonts_registered_and_hashed():
     assert _sha256(FONT_DIR / 'Inter-latin.woff2') == '7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90'
 
 
+def _font_face_problems(text, css_dir, font_dir, vendor_files=None):
+    """Нарушения VIS-4(а, в) в CSS: внешние ссылки/@import, 8 `@font-face` до `:root,`, диапазоны весов Inter
+    100 900 / JetBrains Mono 100 800, `font-display: swap`, один относительный `src: url(...)` на файл в
+    `font_dir`, unicode-range сабсета, связка с реестром (`vendor_files`). Пусто — норма."""
+    problems = []
+    if 'http://' in text or 'https://' in text:
+        problems.append('внешняя ссылка в app.css')
+    if re.search(r'url\(\s*[\'"]?(?:https?:)?//', text):
+        problems.append('внешний url() в app.css')
+    if '@import' in text:
+        problems.append('@import в app.css')
+    blocks = _font_faces(text)
+    if len(blocks) != 8:
+        problems.append(f'@font-face объявлений {len(blocks)} ≠ 8')
+    root_pos = text.find(':root,')
+    first_face = text.find('@font-face')
+    if root_pos < 0 or first_face < 0 or first_face >= root_pos:
+        problems.append('@font-face должен быть до блока :root,')
+    seen = set()
+    for block in blocks:
+        family = (_prop(block, 'font-family') or '').strip('\'"')
+        if family not in FONT_FILES:
+            problems.append(f'неизвестное семейство @font-face: {family!r}')
+            continue
+        if _prop(block, 'font-weight') != WEIGHT_RANGE[family]:
+            problems.append(f'{family}: font-weight = {_prop(block, "font-weight")!r} ≠ {WEIGHT_RANGE[family]!r}')
+        if _prop(block, 'font-display') != 'swap':
+            problems.append(f'{family}: font-display ≠ swap')
+        if _prop(block, 'font-style') != 'normal':
+            problems.append(f'{family}: font-style ≠ normal')
+        src = _prop(block, 'src') or ''
+        if "format('woff2')" not in src:
+            problems.append(f'{family}: src без format(woff2)')
+        urls = _src_urls(block)
+        if len(urls) != 1:
+            problems.append(f'{family}: src url() = {urls!r}, ожидался один')
+            continue
+        url = urls[0]
+        if re.match(r'^(?:[a-z]+:)?//', url) or url.startswith('/'):
+            problems.append(f'{family}: url() не относительный: {url!r}')
+            continue
+        target = (css_dir / url).resolve()
+        if target.parent != font_dir.resolve():
+            problems.append(f'{family}: {url!r} ведёт не в {font_dir}')
+            continue
+        if not target.is_file():
+            problems.append(f'{family}: файл {url!r} не найден')
+            continue
+        if target.name not in FONT_FILES[family]:
+            problems.append(f'{family}: {target.name} не из списка семейства')
+        else:
+            urange = _prop(block, 'unicode-range') or ''
+            pin = UNICODE_PIN[_subset_of(target.name)]
+            if pin not in urange:
+                problems.append(f'{target.name}: unicode-range без {pin!r}')
+        if target.name in seen:
+            problems.append(f'файл {target.name} объявлен дважды')
+        seen.add(target.name)
+    expected = {n for names in FONT_FILES.values() for n in names}
+    if seen != expected:
+        problems.append(f'объявлены файлы {sorted(seen)} ≠ {sorted(expected)}')
+    if vendor_files is not None:
+        for name in sorted(seen):
+            if f'fonts/{name}' not in vendor_files:
+                problems.append(f'fonts/{name}: нет записи в vendor.json')
+    return problems
+
+
 def test_inv_4_vis4_font_face_declarations_in_app_css():
     """VIS-4 (а, в): в `env/css/app.css` 8 объявлений `@font-face`: Inter 100 900 / JetBrains Mono 100 800,
     один файл на сабсет, unicode-range с нужными диапазонами, `font-display: swap`; все `src: url(...)` —
     относительные пути, ведущие в `env/vendor/fonts/` к существующим файлам; внешних http(s)-ссылок нет;
-    объявления вне трёх блоков палитры (до `:root,`)."""
+    объявления вне трёх блоков палитры (до `:root,`); связка с `vendor.json`."""
     text = APP_CSS.read_text(encoding='utf-8')
-    assert 'http://' not in text and 'https://' not in text, 'внешняя ссылка в app.css'
-    assert not re.search(r'url\(\s*[\'"]?(?:https?:)?//', text), 'внешний url() в app.css'
-    assert '@import' not in text
-    blocks = _font_faces(text)
-    assert len(blocks) == 8, len(blocks)
-    assert text.find('@font-face') < text.index(':root,'), '@font-face должен быть до блока :root,'
-    seen = set()
-    for block in blocks:
-        family = (_prop(block, 'font-family') or '').strip('\'"')
-        assert family in FONT_FILES, family
-        assert _prop(block, 'font-weight') == WEIGHT_RANGE[family], (family, _prop(block, 'font-weight'))
-        assert _prop(block, 'font-display') == 'swap', family
-        assert _prop(block, 'font-style') == 'normal', family
-        src = _prop(block, 'src') or ''
-        assert "format('woff2')" in src, src
-        urls = _src_urls(block)
-        assert len(urls) == 1, urls
-        url = urls[0]
-        assert not re.match(r'^(?:[a-z]+:)?//', url) and not url.startswith('/'), url
-        target = (APP_CSS.parent / url).resolve()
-        assert target.parent == FONT_DIR.resolve(), target
-        assert target.is_file(), target
-        assert target.name in FONT_FILES[family], (family, target.name)
-        assert target.name not in seen, f'файл {target.name} объявлен дважды'
-        seen.add(target.name)
-        urange = _prop(block, 'unicode-range') or ''
-        assert UNICODE_PIN[_subset_of(target.name)] in urange, (target.name, urange)
-    assert seen == {n for names in FONT_FILES.values() for n in names}, sorted(seen)
-    # все 8 файлов — на диске и с записью в vendor.json (связка @font-face ↔ реестр)
     vendor = {e['file'] for e in json.loads(VENDOR_JSON.read_text(encoding='utf-8'))}
-    for name in seen:
-        assert f'fonts/{name}' in vendor, name
+    problems = _font_face_problems(text, APP_CSS.parent, FONT_DIR, vendor)
+    assert problems == [], problems
+
+
+def test_inv_4_vis4_detector_mutants_vendor_and_font_face_caught(tmp_path):
+    """VIS-4, детекторы: файл без записи в vendor.json, битый sha256 (запись или файл), осиротевший файл,
+    внешний url() и url() на отсутствующий файл в @font-face — нарушение; чистая копия — норма."""
+    vendor = tmp_path / 'vendor'
+    shutil.copytree(VENDOR_DIR, vendor)
+    assert _vendor_font_problems(vendor) == []
+    vj = vendor / 'vendor.json'
+    data = json.loads(vj.read_text(encoding='utf-8'))
+
+    def write(obj):
+        vj.write_text(json.dumps(obj, ensure_ascii=False, indent=1), encoding='utf-8')
+
+    # (1) битый sha256 в записи
+    bad = json.loads(json.dumps(data))
+    next(e for e in bad if e['file'] == 'fonts/Inter-latin.woff2')['sha256'] = '0' * 64
+    write(bad)
+    problems = _vendor_font_problems(vendor)
+    assert any('Inter-latin.woff2' in p and 'sha256' in p for p in problems), problems
+    # (2) файл без записи в vendor.json
+    write([e for e in data if e['file'] != 'fonts/Inter-latin.woff2'])
+    problems = _vendor_font_problems(vendor)
+    assert any('Inter-latin.woff2' in p for p in problems), problems
+    write(data)
+    # (3) битый sha256 фактического файла
+    victim = vendor / 'fonts' / 'Inter-latin.woff2'
+    original = victim.read_bytes()
+    victim.write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
+    problems = _vendor_font_problems(vendor)
+    assert any('Inter-latin.woff2' in p and 'sha256' in p for p in problems), problems
+    victim.write_bytes(original)
+    # (4) осиротевший файл
+    orphan = vendor / 'fonts' / 'Orphan.woff2'
+    orphan.write_bytes(b'x')
+    problems = _vendor_font_problems(vendor)
+    assert any('Orphan.woff2' in p for p in problems), problems
+    orphan.unlink()
+    assert _vendor_font_problems(vendor) == []
+
+    # (5) @font-face: внешний url() и url() на отсутствующий файл
+    css = APP_CSS.read_text(encoding='utf-8')
+    vendor_files = {e['file'] for e in data}
+    src = "url('../vendor/fonts/Inter-latin.woff2')"
+    assert css.count(src) == 1
+    ext = css.replace(src, "url('https://fonts.gstatic.com/s/inter/Inter-latin.woff2')", 1)
+    problems = _font_face_problems(ext, APP_CSS.parent, FONT_DIR, vendor_files)
+    assert any('внешн' in p for p in problems), problems
+    missing = css.replace(src, "url('../vendor/fonts/Missing.woff2')", 1)
+    problems = _font_face_problems(missing, APP_CSS.parent, FONT_DIR, vendor_files)
+    assert any('Missing.woff2' in p for p in problems), problems
 
 
 def test_inv_4_vis4_typography_tokens_and_plotly_theme():
@@ -242,6 +363,8 @@ def test_inv_4_vis4_built_bundle_carries_fonts(built_site):
     env_dir = built_site.out / 'env'
     css = (env_dir / 'css' / 'app.css').read_text(encoding='utf-8')
     assert 'http://' not in css and 'https://' not in css
+    js = (env_dir / 'js' / 'plotly-theme.js').read_text(encoding='utf-8')
+    assert 'http://' not in js and 'https://' not in js
     blocks = _font_faces(css)
     assert len(blocks) == 8, len(blocks)
     bundle_fonts = (env_dir / 'vendor' / 'fonts').resolve()
@@ -354,9 +477,9 @@ def _git(*args, cwd=ROOT):
     return r.stdout if r.returncode == 0 else None
 
 
-def _closing_commit(cwd=ROOT):
+def _closing_commit(cwd=ROOT, base=BASE):
     """Закрывающий коммит VIS-02 — первый коммит после базы, добавивший `tests/test_VIS02.py`; до коммита — None."""
-    out = _git('log', '--format=%H', '--reverse', f'{BASE}..HEAD', '--', 'tests/test_VIS02.py', cwd=cwd)
+    out = _git('log', '--format=%H', '--reverse', f'{base}..HEAD', '--', 'tests/test_VIS02.py', cwd=cwd)
     if out is None:
         return None
     lines = [ln.strip() for ln in out.decode('utf-8').splitlines() if ln.strip()]
@@ -388,12 +511,12 @@ def in_forbidden(paths):
     return [p for p in paths if any(re.search(rx, p) for rx in FORBIDDEN_RX)]
 
 
-def _task_and_full_paths(cwd=ROOT):
+def _task_and_full_paths(cwd=ROOT, base=BASE, start=START):
     """(пути VIS-02, весь дифф от базы): после коммита — замороженные на закрывающем коммите (дифф от START,
     чтобы чужие коммиты BASE..START не влияли), до коммита — рабочее дерево против START/BASE."""
-    end = _closing_commit(cwd=cwd)
-    task = _paths(START, end, cwd=cwd) if end else _paths(START, cwd=cwd)
-    full = _paths(BASE, end, cwd=cwd) if end else _paths(BASE, cwd=cwd)
+    end = _closing_commit(cwd=cwd, base=base)
+    task = _paths(start, end, cwd=cwd) if end else _paths(start, cwd=cwd)
+    full = _paths(base, end, cwd=cwd) if end else _paths(base, cwd=cwd)
     return task, full
 
 
@@ -477,3 +600,26 @@ def test_inv_vis4_boundary_detector_synthetic_history(tmp_path):
     mutant = _paths(start, task, cwd=repo)
     assert in_forbidden(mutant) == ['figures/build.py']
     assert outside_allowed(['README.md']) == ['README.md']
+
+
+def test_inv_vis4_boundary_closing_commit_freezes_end(tmp_path):
+    """Границы, детектор заморозки (урок VIS-01): закрывающий коммит — первый, добавивший `tests/test_VIS02.py`;
+    правки ПОСЛЕ него (в т.ч. тестера и запрещённые пути) в дифф задачи не входят, хотя в диффе от базы до HEAD
+    они есть; мутант — запрещённый путь внутри диапазона — ловится."""
+    repo, (base, start, task, _) = _synthetic_repo(tmp_path / 'frozen', [
+        ('base', ['README.md']), ('spec', ['specs/VIS-02.md']),
+        ('task', ['tests/test_VIS02.py', 'design/tokens.json']),
+        ('later', ['tests/test_VIS02.py', 'figures/build.py'])])
+    assert _closing_commit(cwd=repo, base=base) == task
+    task_paths, full_paths = _task_and_full_paths(cwd=repo, base=base, start=start)
+    assert task_paths == ['design/tokens.json', 'tests/test_VIS02.py'], task_paths
+    assert outside_allowed(task_paths) == [] and in_forbidden(task_paths) == []
+    assert 'figures/build.py' in _paths(base, 'HEAD', cwd=repo)      # дефект с HEAD воспроизведён
+    assert 'figures/build.py' not in full_paths
+    repo, (base, start, task, _) = _synthetic_repo(tmp_path / 'mutant', [
+        ('base', ['README.md']), ('spec', ['specs/VIS-02.md']),
+        ('task', ['tests/test_VIS02.py', 'figures/build.py']),
+        ('later', ['tests/test_B05.py'])])
+    assert _closing_commit(cwd=repo, base=base) == task
+    task_paths, _ = _task_and_full_paths(cwd=repo, base=base, start=start)
+    assert in_forbidden(task_paths) == ['figures/build.py']

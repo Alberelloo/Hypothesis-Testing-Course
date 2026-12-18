@@ -512,23 +512,59 @@ def test_inv_3_vis3_fixture_equals_base_parse():
     assert [len(fx['blocks'][b]) for b in ('light', 'dark', 'system')] == [30, 30, 30]
 
 
+def vis3_blocks_problems(blocks, base, fx_blocks, font_values):
+    """Нарушения VIS-3 в трёх блоках палитры: имена/порядок = базе, 28 цветовых пар = базе dace30a,
+    `font`/`mono` = новым значениям (VIS-02), блоки = фикстуре, дубль = тёмной теме. Пусто — норма."""
+    problems = []
+    if list(blocks) != ['light', 'dark', 'system']:
+        return [f'блоки палитры: {list(blocks)}']
+    for block in blocks:
+        if blocks[block] != fx_blocks[block]:
+            problems.append(f'{block}: палитра ≠ фикстуре')
+        if len(blocks[block]) != 30:
+            problems.append(f'{block}: пар {len(blocks[block])} ≠ 30')
+        if [n for n, _ in blocks[block]] != [n for n, _ in base[block]]:
+            problems.append(f'{block}: имена/порядок пар ≠ базе {BASE}')
+        for (name, value), (base_name, base_value) in zip(blocks[block], base[block]):
+            if name in font_values:
+                if value != font_values[name]:
+                    problems.append(f'{block}: {name} = {value!r}, ожидалось {font_values[name]!r}')
+            elif value != base_value:
+                problems.append(f'{block}: {name} = {value!r} ≠ базе {base_value!r}')
+    if blocks['system'] != blocks['dark']:
+        problems.append('дубль «как в системе» ≠ тёмной теме')
+    return problems
+
+
 def test_inv_3_vis3_app_css_palette_unchanged():
     """VIS-3: текущий app.css — 30/30/30 пар: 28 цветовых пар = базе dace30a, `font`/`mono` = новым значениям
     Inter/JetBrains Mono (VIS-02); дубль «как в системе» = тёмной теме."""
     blocks = _generator().parse_palette_blocks((ROOT / APP_CSS).read_text(encoding='utf-8'))
     base = _base_blocks()
     fx = _fixture()['blocks']
-    assert list(blocks) == ['light', 'dark', 'system']
-    for block in blocks:
-        assert blocks[block] == fx[block], block
-        assert len(blocks[block]) == 30, block
-        assert [n for n, _ in blocks[block]] == [n for n, _ in base[block]], block
-        for (name, value), (base_name, base_value) in zip(blocks[block], base[block]):
-            if name in FONT_PAIR_VALUES:
-                assert value == FONT_PAIR_VALUES[name], (block, name)
-            else:
-                assert value == base_value, (block, name)
-    assert blocks['system'] == blocks['dark'], 'дубль «как в системе» ≠ тёмной теме'
+    problems = vis3_blocks_problems(blocks, base, fx, FONT_PAIR_VALUES)
+    assert problems == [], problems
+
+
+def test_inv_3_vis3_detector_mutated_font_and_color_pairs_are_caught():
+    """VIS-3, детектор (ре-бейзлайн VIS-02): мутант шрифтовой пары (`--font` светлой темы → чужой стек) и мутант
+    цветовой пары (`--bg` светлой темы) в реальном app.css, разобранном генератором, ловятся; исходный файл — нет."""
+    gen = _generator()
+    text = (ROOT / APP_CSS).read_text(encoding='utf-8')
+    base = _base_blocks()
+    fx = _fixture()['blocks']
+    assert gen.parse_palette_blocks(text) == {
+        b: [[n, v] for n, v in fx[b]] for b in ('light', 'dark', 'system')}
+    old_font = f'--font: {FONT_STACK};'
+    assert text.count(old_font) == 3
+    blocks = gen.parse_palette_blocks(text.replace(old_font, f'--font: {MONO_STACK};', 1))
+    problems = vis3_blocks_problems(blocks, base, fx, FONT_PAIR_VALUES)
+    assert problems and any('font' in p for p in problems), problems
+    old_bg = '--bg: #ffffff;'
+    assert text.count(old_bg) >= 1
+    blocks = gen.parse_palette_blocks(text.replace(old_bg, '--bg: #fffff0;', 1))
+    problems = vis3_blocks_problems(blocks, base, fx, FONT_PAIR_VALUES)
+    assert problems and any('bg' in p for p in problems), problems
 
 
 def test_inv_3_vis3_tokens_equal_fixture():
