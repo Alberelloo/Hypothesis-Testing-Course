@@ -5,8 +5,8 @@
       {
         "best_static_cell": "E2tV7JY0ibGs",
         "cell": "c34",
-        "duplicate": true,
-        "jaccard": 0.90625,
+        "duplicate": false,
+        "jaccard": 0.027027,
         "slug": "l02"
       },
       {
@@ -73,30 +73,17 @@
         "slug": "l13"
       }
     ],
-    "duplicate_b2_above_threshold": 7
+    "duplicate_b2_above_threshold": 6
   },
-  "fingerprint": "90b7808abd055a5363f4c62125265433bc18ea95e47f78a06be696bf16528b2a",
+  "fingerprint": "1f9583d96b718a89999a587c14332e1023d55ca12784efef5decefa1ac695855",
   "lessons": {
     "l01": {
       "aspect_non_d3": 9,
       "aspect_non_d3_interact": 21,
       "duplicate_static_interact": 0,
-      "foreign_color_figures": 7,
+      "foreign_color_figures": 0,
       "foreign_color_interact": 0,
-      "foreign_colors": [
-        "#0000ff",
-        "#008000",
-        "#1f77b4",
-        "#2ca02c",
-        "#3ba3ec",
-        "#4169e1",
-        "#87ceeb",
-        "#f77189",
-        "#fa8072",
-        "#ff0000",
-        "#ff7f0e",
-        "#ffa500"
-      ],
+      "foreign_colors": [],
       "interact_sets": 1,
       "interact_svg_pairs": 21,
       "kegel_interact": 0,
@@ -108,24 +95,12 @@
       "static_svg": 12
     },
     "l02": {
-      "aspect_non_d3": 17,
+      "aspect_non_d3": 16,
       "aspect_non_d3_interact": 21,
-      "duplicate_static_interact": 1,
-      "foreign_color_figures": 19,
-      "foreign_color_interact": 21,
-      "foreign_colors": [
-        "#1f77b4",
-        "#27ae60",
-        "#2980b9",
-        "#2ecc71",
-        "#3498db",
-        "#c0392b",
-        "#e67e22",
-        "#e74c3c",
-        "#f39c12",
-        "#ff0000",
-        "#ff7f0e"
-      ],
+      "duplicate_static_interact": 0,
+      "foreign_color_figures": 0,
+      "foreign_color_interact": 0,
+      "foreign_colors": [],
       "interact_sets": 2,
       "interact_svg_pairs": 21,
       "kegel_interact": 0,
@@ -133,8 +108,8 @@
       "kegel_violations": 0,
       "missing_paragraph": 0,
       "missing_paragraph_cells": [],
-      "static_figures": 19,
-      "static_svg": 19
+      "static_figures": 18,
+      "static_svg": 18
     },
     "l03": {
       "aspect_non_d3": 9,
@@ -157,21 +132,12 @@
       "static_svg": 10
     },
     "l04": {
-      "aspect_non_d3": 9,
-      "aspect_non_d3_interact": 42,
-      "duplicate_static_interact": 3,
-      "foreign_color_figures": 9,
-      "foreign_color_interact": 63,
-      "foreign_colors": [
-        "#1baf7a",
-        "#2a78d6",
-        "#52514e",
-        "#8a8a85",
-        "#c9c8c2",
-        "#e87ba4",
-        "#eb6834",
-        "#eda100"
-      ],
+      "aspect_non_d3": 6,
+      "aspect_non_d3_interact": 21,
+      "duplicate_static_interact": 0,
+      "foreign_color_figures": 0,
+      "foreign_color_interact": 0,
+      "foreign_colors": [],
       "interact_sets": 3,
       "interact_svg_pairs": 63,
       "kegel_interact": 0,
@@ -179,19 +145,16 @@
       "kegel_violations": 0,
       "missing_paragraph": 0,
       "missing_paragraph_cells": [],
-      "static_figures": 9,
-      "static_svg": 9
+      "static_figures": 6,
+      "static_svg": 6
     },
     "l05": {
       "aspect_non_d3": 8,
       "aspect_non_d3_interact": 84,
       "duplicate_static_interact": 0,
-      "foreign_color_figures": 1,
+      "foreign_color_figures": 0,
       "foreign_color_interact": 0,
-      "foreign_colors": [
-        "#3498db",
-        "#e74c3c"
-      ],
+      "foreign_colors": [],
       "interact_sets": 4,
       "interact_svg_pairs": 84,
       "kegel_interact": 0,
@@ -855,20 +818,20 @@
     "interact_ref_svg": 25,
     "interact_sets": 35,
     "lessons_with_figures": 23,
-    "static_figures": 207,
+    "static_figures": 203,
     "static_png_heavy": 6,
-    "static_svg": 201,
-    "svg_files": 1252
+    "static_svg": 197,
+    "svg_files": 1244
   },
   "violations": {
     "aspect_non_d3": {
-      "interact": 339,
-      "static": 151
+      "interact": 318,
+      "static": 147
     },
-    "duplicate_static_interact": 13,
+    "duplicate_static_interact": 9,
     "foreign_color": {
-      "interact": 126,
-      "static": 76
+      "interact": 42,
+      "static": 40
     },
     "kegel": {
       "interact": 0,

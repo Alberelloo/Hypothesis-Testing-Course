@@ -1,8 +1,9 @@
-"""figures/viz/build_preview.py — просмотровый макет пилота VIS-06 (только stdlib, без JS и сети).
+"""figures/viz/build_preview.py — просмотровый макет фигур (только stdlib, без JS и сети).
 
-Собирает `figures/viz/preview.html`: по паре `<img>` light/dark на каждую статичную фигуру пилотных
-лекций 06/07/09 (по `figures/<slug>/manifest.json`; PNG-heavy `TwqqpRb125sI` — пара PNG), с подписью
-`слаг · cell · aspect` (`aspect = viewBox_width / viewBox_height` для SVG, ширина/высота IHDR для PNG).
+Собирает `figures/viz/preview.html`: по паре `<img>` light/dark на каждую статичную фигуру пакета
+01/02/04/05 (VIS-08a) и пилотных лекций 06/07/09 (по `figures/<slug>/manifest.json`; PNG-heavy
+`TwqqpRb125sI` — пара PNG), с подписью `слаг · cell · aspect` (`aspect = viewBox_width /
+viewBox_height` для SVG, ширина/высота IHDR для PNG).
 Ссылки относительные (`../l06/<cell>-light.svg`), страница офлайн, без внешних URL и без скриптов.
 Генератор детерминирован: порядок слагов и фигур — из манифестов, время/случайность не используются.
 """
@@ -16,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FIG = ROOT / 'figures'
 OUT_DIR = FIG / 'viz'
 OUT = OUT_DIR / 'preview.html'
+PACKAGE = ('l01', 'l02', 'l04', 'l05')   # VIS-08a: пакет раскатки
 PILOT = ('l06', 'l07', 'l09')
 
 VIEWBOX_RX = re.compile(r'viewBox="([^"]+)"')
@@ -44,9 +46,9 @@ def figure_aspect(path):
 
 
 def load_pilot():
-    """[(slug, lesson, figures)] по трём пилотным манифестам в порядке PILOT и манифеста."""
+    """[(slug, lesson, figures)] по манифестам пакета (PACKAGE) и пилота (PILOT) в порядке слагов."""
     out = []
-    for slug in PILOT:
+    for slug in PACKAGE + PILOT:
         manifest = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
         out.append((slug, manifest.get('lesson') or '', manifest.get('figures') or []))
     return out
@@ -91,7 +93,7 @@ def render():
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>VIS-06 — пилот фигур 06/07/09: пары light/dark</title>
+<title>VIS-08a — фигуры 01/02/04/05 и пилота 06/07/09: пары light/dark</title>
 <style>
 body {{ font-family: system-ui, sans-serif; margin: 24px; background: #ffffff; color: #1f2328; }}
 h1 {{ font-size: 20px; }}
@@ -104,8 +106,8 @@ figcaption {{ font-size: 12px; color: #57606a; margin-top: 4px; font-family: ui-
 </style>
 </head>
 <body>
-<h1>VIS-06 — пилот фигур 06/07/09: пары light/dark</h1>
-<p class="note">Статичные фигуры пилотных лекций 06/07/09 по манифестам: {pairs} пар light/dark
+<h1>VIS-08a — фигуры 01/02/04/05 и пилота 06/07/09: пары light/dark</h1>
+<p class="note">Статичные фигуры пакета 01/02/04/05 и пилотных лекций 06/07/09 по манифестам: {pairs} пар light/dark
 ({svg_pairs} SVG-пар + {pairs - svg_pairs} PNG-пар). Файлы открываются относительно figures/viz/; страница
 офлайн, без внешних URL и без скриптов. Пересборка: <code>python figures/viz/build_preview.py</code>.</p>
 {body}

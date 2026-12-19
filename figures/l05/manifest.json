@@ -1,7 +1,7 @@
 {
  "slug": "l05",
  "lesson": "05. Методы ускорения AB тестов",
- "notebook_sha256": "e0132a40b4fa6f74c16e3292c2dd6e63f1390cad4b0bddda5574f966f9fe36fb",
+ "notebook_sha256": "53c0d0a3e07e7efef26b4c6a875addda6b7059ac423b602e08ac3612eec1dbfc",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -65,16 +65,16 @@
   {
    "cell": "b14-plot",
    "light": "b14-plot-light.svg",
-   "light_sha256": "ac2a39f63796187bca389be67f9b95b26097e9e82a522584eb60f2149aac2623",
+   "light_sha256": "d24b8c5fe483b79cae2b58b14d3935ae83fba83074c383887f9eda8a2aedfe97",
    "dark": "b14-plot-dark.svg",
-   "dark_sha256": "e27dc256a486c21255a83816ebbe4525c8e593196ca07d516cc990dbf714572b"
+   "dark_sha256": "98af07bfabf05194692dcdf51b78c48453699175d0660c4b72173fb86c88243e"
   },
   {
    "cell": "9aaf00dc248c",
    "light": "9aaf00dc248c-light.svg",
-   "light_sha256": "083a19cf4e21c23877f2240d8043130e7d76e499d4e12e05b2f65f83e8f24ac6",
+   "light_sha256": "88350d7363f5c69f6afd7c6821da8f8000cc2c2ea3fecc02d88cd2d6bfce2c2a",
    "dark": "9aaf00dc248c-dark.svg",
-   "dark_sha256": "340fe5c1626a68d07fceec23edc2dd877fead8afcdc3efb2877fd171a4e08a09"
+   "dark_sha256": "212d962c5218c2ba84a31414c2cacf6b4ac53b0699cf78afbc7558573b6512aa"
   }
  ],
  "interact": [
@@ -542,8 +542,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.6661097829996834,
-   "t_frames": 10.938269201000367,
+   "t_first": 1.5025194300000067,
+   "t_frames": 11.10117905900006,
    "params": [
     {
      "name": "mde",
@@ -1036,8 +1036,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.827300617000219,
-   "t_frames": 13.566910685000039,
+   "t_first": 1.5209921739999572,
+   "t_frames": 11.922527892000062,
    "params": [
     {
      "name": "between_gap",
@@ -1520,8 +1520,8 @@
     }
    },
    "first_text": "",
-   "t_first": 2.5896534280000196,
-   "t_frames": 12.704256732999966,
+   "t_first": 1.3470545730000367,
+   "t_frames": 10.673069628000007,
    "params": [
     {
      "name": "n_buckets",
@@ -1992,8 +1992,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.7517756389997885,
-   "t_frames": 14.431903712999883,
+   "t_first": 1.912554086,
+   "t_frames": 13.198271766000062,
    "params": [
     {
      "name": "rho",
@@ -2011,5 +2011,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "9f0b460f42ce53d1e5bd9b0b1d940c95fd54dd1bf4e3391d2e447be9de5fbeb1"
+ "cache_key": "25614479c2194d1a78008024bf39e09bef772d4a6adad2b2d712f260cc59ba7e"
 }

@@ -1077,22 +1077,25 @@ def test_inv_vis16_detector_inflated_violation_and_lowered_baseline_caught():
     report = load_report()
     baseline = load_baseline()
     assert ratchet_problems(report['violations'], baseline['violations']) == []
+    # VIS-08a: нарушения пакета упали НИЖЕ базы (foreign/duplicate/aspect) — «рост» детектор проверяет как
+    # превышение базы (max(cur, base) + 1), а заниженную базу — ниже текущего значения; смысл (рост/занижение → красный)
+    # сохранён, точные равенства остальных тестов VIS-16 не тронуты
     for key in CRITERIA:
         cur = copy.deepcopy(report['violations'])
         base = copy.deepcopy(baseline['violations'])
         if isinstance(cur[key], dict):
             sub = sorted(cur[key])[0]
-            cur[key][sub] += 1
+            cur[key][sub] = max(cur[key][sub], base[key][sub]) + 1
             assert ratchet_problems(cur, base), key
-            base[key][sub] -= 1
+            base[key][sub] = report['violations'][key][sub] - 1
             assert ratchet_problems(report['violations'], base), key
             lowered = copy.deepcopy(report['violations'])
             lowered[key][sub] -= 1
             assert ratchet_problems(lowered, baseline['violations']) == [], key
         else:
-            cur[key] += 1
+            cur[key] = max(cur[key], base[key]) + 1
             assert ratchet_problems(cur, base), key
-            base[key] -= 1
+            base[key] = report['violations'][key] - 1
             assert ratchet_problems(report['violations'], base), key
             lowered = copy.deepcopy(report['violations'])
             lowered[key] -= 1

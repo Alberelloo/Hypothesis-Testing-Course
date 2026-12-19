@@ -529,7 +529,17 @@ def test_inv_2_alt_count_and_format_on_corpus(corpus):
 POST_AUDIT = {"p5.ipynb": "П5 (B13-P5)", "p6.ipynb": "П6 (B13-P6)"}
 # VIS-07 добавила объясняющую code-ячейку л06 `l06-design-plane` с одним растровым выводом (image/png):
 # 196 = 195 (счёт корпуса аудита V1) + 1 (VIS-07 `l06-design-plane`), она не в POST_AUDIT и не в ENV58_RASTERS.
-AUDIT_TOTAL = 196
+# VIS-08a (specs/VIS-08.md, Т.3) сняла 4 статичные ячейки-дубли ENV-179 пакета 01/02/04/05; их растровые выводы
+# ушли из корпуса (число замерено кодом test_AI_core_untouched/V1: по одному PNG-выводу у каждой):
+#   02 #41 (sample_size_calculator — дубль c40), 04 wpgH-4J28ndK (дубль c16), 04 #35 (plot_thresholds — дубль c37),
+#   04 TUvTnG90daBO (allocation_demo — дубль c75). Список явный (прецедент POST_AUDIT / ENV58_RASTERS).
+VIS08A_REMOVED = {
+    ("l02.ipynb", "c41"): 1,
+    ("l04.ipynb", "wpgH-4J28ndK"): 1,
+    ("l04.ipynb", "c35"): 1,
+    ("l04.ipynb", "TUvTnG90daBO"): 1,
+}
+AUDIT_TOTAL = 196 - sum(VIS08A_REMOVED.values())
 
 # ENV-V1-fix: ENV-58a/b/c (2a9dad8, 41a896d, d8bf967) перевели графики-картинки markdown л02/л10/л16 в SVG-пары из кода:
 # 10 растровых вставок markdown (7 base64 в л02/л16 + 3 файла assets/*.png в л10) убраны — их отсутствие охраняет ENV-178
@@ -559,7 +569,7 @@ def _rasters_by_cell_id(cells):
     return out
 
 
-EXPECTED_TOTAL = 206  # весь корпус без П5/П6: 195 + 10 ENV-58 + 1 VIS-07; записан отдельно, чтобы правка ENV58_RASTERS не сдвинула его молча
+EXPECTED_TOTAL = AUDIT_TOTAL + sum(ENV58_RASTERS.values())  # весь корпус без П5/П6: аудит (196 − 4 VIS-08a) + 10 ENV-58
 
 
 def _inv2_total_problems(by_nb):
@@ -586,10 +596,11 @@ def _inv2_total_problems(by_nb):
 
 
 def test_inv_2_corpus_total_is_195(corpus):
-    """INV-2 (ожидание): растровых выводов в корпусе аудита Курса I 195, плюс VIS-07 `l06-design-plane` (+1) — 196
-    (аудит и спека; без П5/П6, созданных после аудита, — явный список POST_AUDIT, и без code-ячеек ENV-58a/b/c —
-    явный список ENV58_RASTERS); каждая ячейка ENV-58 даёт ровно записанное число выводов, весь корпус без П5/П6 —
-    ровно 195 + 10 + 1 = 206; при расхождении см. test_inv_2_alt_count."""
+    """INV-2 (ожидание): растровых выводов в корпусе аудита Курса I 195, плюс VIS-07 `l06-design-plane` (+1) — 196,
+    минус снятые VIS-08a 4 статичные дубли (VIS08A_REMOVED = 4) — 192 (аудит и спека; без П5/П6, созданных после
+    аудита, — явный список POST_AUDIT, и без code-ячеек ENV-58a/b/c — явный список ENV58_RASTERS); каждая ячейка
+    ENV-58 даёт ровно записанное число выводов, весь корпус без П5/П6 — ровно 192 + 10 = 202; при расхождении см.
+    test_inv_2_alt_count."""
     assert EXPECTED_TOTAL == AUDIT_TOTAL + sum(ENV58_RASTERS.values()), "записанные ожидания не согласованы между собой"
     by_nb = {p.name: _rasters_by_cell_id(cells) for p, cells in corpus}
     names = set(by_nb)

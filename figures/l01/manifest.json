@@ -1,7 +1,7 @@
 {
  "slug": "l01",
  "lesson": "01. Статистика в Python. Бутстрап",
- "notebook_sha256": "b610b49ee29b75aeebedd3bb8ffcdef35dcb516eb13edf4a970e303a7f2f7429",
+ "notebook_sha256": "de8d4b7378792a351becbc7acc5acb2b942d1eae55d2bd0aec55c04915bab841",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -46,65 +46,65 @@
   {
    "cell": "sMhHp7OSHyG4",
    "light": "sMhHp7OSHyG4-light.svg",
-   "light_sha256": "29c7b6a10e2892949c731a0726e62b920d0209bd4b43c38077cb0c20b9d58c90",
+   "light_sha256": "1f4c8e75c7a0b3f0f5d7d429388f0ec4088c3d912d3791b78427c563783b7828",
    "dark": "sMhHp7OSHyG4-dark.svg",
-   "dark_sha256": "7a7da9a4e2cc8f56bc3eff53ba315afa4d6408e29ddadc11891397896ddd3f06"
+   "dark_sha256": "3072b4a87e196a7d5516dcec569f45f2fa161187867e08517ac67c0314573831"
   },
   {
    "cell": "c48",
    "light": "c48-light.svg",
-   "light_sha256": "d68d1e5586a50b8c246c5c056510f3b45c800cc6d4f1ce8a12f0c39e7d25984d",
+   "light_sha256": "f582822a0e0be44f78dd98f66f88ba223027d37347e1eee579839b0ba231fce2",
    "dark": "c48-dark.svg",
-   "dark_sha256": "3aecc8e7a2b07d0a1866419e216340e1843d425781e60123242d9aa4ab773803"
+   "dark_sha256": "4c9aaadb83841cd9ecc5df414bf84b31da386c61a5ba29873d69baeb3b2d7d17"
   },
   {
    "cell": "d2IvLSrQkmOM",
    "light": "d2IvLSrQkmOM-light.svg",
-   "light_sha256": "8742c762b802e06bd819a133a0b818d3a243a0a437e28033e6db5f0fd5b3080c",
+   "light_sha256": "011ae6875578fb337e7a4ec10676871f6333883c71fb0c8ff74ce527468eec9c",
    "dark": "d2IvLSrQkmOM-dark.svg",
-   "dark_sha256": "547115ee7d5636f5e4887a1522198d1da40afdd0170b699fc3c04b690126c058"
+   "dark_sha256": "b538ab1ec52af2ef75fc2b0273a5d4335c7c611b60fb822236e09fdb0b35c5dc"
   },
   {
    "cell": "JTHQL7SAxONi",
    "light": "JTHQL7SAxONi-light.svg",
-   "light_sha256": "e88dc0d99ab31efa62bc4ecfec73906b73d509e9c25b3cd9a3bcaa026a2b9512",
+   "light_sha256": "96964e92ac080b43f4c2760a80bb154dc1922fbf7a953bbeef7e6230ef31488d",
    "dark": "JTHQL7SAxONi-dark.svg",
-   "dark_sha256": "b16fb8d5f5627b398dd501ce6957d5a94e134c3cf63346d706b778437ced2680"
+   "dark_sha256": "97c93920f06e41053be6f8454c2599dc4919962fe27bc260eacf8481528cd9dc"
   },
   {
    "cell": "rWVQEMQKDMKY",
    "light": "rWVQEMQKDMKY-1-light.svg",
-   "light_sha256": "9b8ffb83e395b19eb2bab6ed97bb2fa5506e76ba6fca03e16161861cbe844dcd",
+   "light_sha256": "5ee6e0dae7f0fb5d3b8564085e71df423bcfb06ca092fcf42c98ff5e062e1a8c",
    "dark": "rWVQEMQKDMKY-1-dark.svg",
-   "dark_sha256": "4871aa0c3762880c585a00e647e5d4a861dc79329ce234a67700739893f51278"
+   "dark_sha256": "3efee06ab8446b8b85c50c9a6c1bc99ba22f84f25645bd34133235681ed3d5df"
   },
   {
    "cell": "rWVQEMQKDMKY",
    "light": "rWVQEMQKDMKY-2-light.svg",
-   "light_sha256": "c508952966c981c1846f3e5c303c27dc148e56e89ef5a3c5a900f6ea31a2325b",
+   "light_sha256": "5ca03a3fa5fe6cdf4ee84591b1fc225880dd3fe8e04136803b5c866f47b75433",
    "dark": "rWVQEMQKDMKY-2-dark.svg",
-   "dark_sha256": "82e342b3daf27967ef83547419a2d3957bc7e4b14fea9355c275a64af54a3f6b"
+   "dark_sha256": "fece21cd14de234e39fff3fdcc9d5353aff4d57b000d53c1c43f98e78d06ea64"
   },
   {
    "cell": "1sHUYctqGG6B",
    "light": "1sHUYctqGG6B-light.svg",
-   "light_sha256": "63ef5b04416ce5d8a11f7c29ca775d060164322f2cf06eca5e5aa51097de733e",
+   "light_sha256": "03d270220b3fca69b95ae4bc1c74dd249586bd9f2b2e94003272b3a5e5d3b091",
    "dark": "1sHUYctqGG6B-dark.svg",
-   "dark_sha256": "637c2c1d5649eb69780a4863014e0941535cc7233eb76818c1b0fc74756aa508"
+   "dark_sha256": "401f4bd9d5e645908e2a9d4057366d3df5ab92a0b07e0e52cd29723ef5e0e457"
   },
   {
    "cell": "weAzxvhS7ymZ",
    "light": "weAzxvhS7ymZ-light.svg",
-   "light_sha256": "691e25edbebef6888c936cee3d12632ef6f8822f46d2ad6533432653f7b0fd60",
+   "light_sha256": "f752bdd904130523b22ea9e99781f71883e5d435dd72cd711e2d70ee3a574385",
    "dark": "weAzxvhS7ymZ-dark.svg",
-   "dark_sha256": "0f4c5218c461d672bebe3848e1ef92d438b6f9c734e653ab6e61511fd626abef"
+   "dark_sha256": "b8eeabd30a2a5cc3be053ccaefdd74b163f7ae15df1db7fce5d0bc71479af624"
   },
   {
    "cell": "M39Ha70c7zkY",
    "light": "M39Ha70c7zkY-light.svg",
-   "light_sha256": "993cb6262604a635b62bf463bd5bf143e1a8fb45aad7b623085be10b68e2393d",
+   "light_sha256": "241658c32092fdcc4c699d97cd1cc75f439cef66b4c818215200185f49862ece",
    "dark": "M39Ha70c7zkY-dark.svg",
-   "dark_sha256": "4fb81be45ab6f71a1824d1658d7dcd066e03ffcb207702f6598a89df0e690426"
+   "dark_sha256": "68459bea564d182bf0f798e6a55c58b6376154e2b1d5801cb8e85ce7a5b9a3e6"
   }
  ],
  "interact": [
@@ -244,8 +244,8 @@
       "dark": "interact/c46__n__0-dark.svg"
      },
      "sha256": {
-      "light": "b7d22da4b78df9876d3bd321c173872103e1b57ede6a1f64f1a236cdc406095c",
-      "dark": "a8359479c990bbfb3355da002c71bdc455a7f1266a14098853dcf9f26e3dc9e1"
+      "light": "3a9c762d1796d3374fe87e635c35f6999300a22f26f97c49d73d7068a3b84b68",
+      "dark": "5e5e18829a9ae5fa0adbe0d21d777340e3ba6d52864acd2be1e849bdd5aaac99"
      }
     },
     {
@@ -260,8 +260,8 @@
       "dark": "interact/c46__n__1-dark.svg"
      },
      "sha256": {
-      "light": "8dca65a65c15e4a1ef3607f3bbbc4f0a3516e495022581ab677217f0e1de6dad",
-      "dark": "eb208e1b518d54899bcd5ada83892dd3c8cd1c5cdd80485886be7280a2964278"
+      "light": "9c724e0be9f672bd4ffaf86e436397f396c16acb80104a82794f88f9cd2322e0",
+      "dark": "1adce34804c3e1ee62edc2c255d8aff698d7acaf77c889ca2726b62aa7f471f0"
      }
     },
     {
@@ -276,8 +276,8 @@
       "dark": "interact/c46__n__2-dark.svg"
      },
      "sha256": {
-      "light": "cad47653b17ab44f1f87c41ffa05381dce1d9607948e4630e24a94f9d20a8bf2",
-      "dark": "59062ff7176b5585a40be26a22d940327433a06a3b75c89e778073ee4f7ec0f5"
+      "light": "987e7697e16d80ba8c9bcaec8f1e200661ae5d6c29dc5539f2e68a624b49bbd0",
+      "dark": "ee1c7d84d99e24bf314bf5a8d5019b6be7bb50e14c414028f6f8c2799e6fa037"
      }
     },
     {
@@ -292,8 +292,8 @@
       "dark": "interact/c46__n__3-dark.svg"
      },
      "sha256": {
-      "light": "fa6289c7c1b1de9fbf903b4b7ab43d17fc4a2331dabc4ab5dfb1a7a032998889",
-      "dark": "e16389f5ce2044964c293f845d183d28495ffca46cf07417b81adc8eb6fe076d"
+      "light": "424053c61394ace11fa6728d8816da4d673ed68c8a8de563bf48d4b3df60944b",
+      "dark": "00bf76892918d5aefeb3a002da011dada59919011880d8d314173016373b7861"
      }
     },
     {
@@ -308,8 +308,8 @@
       "dark": "interact/c46__n__4-dark.svg"
      },
      "sha256": {
-      "light": "3353d07ab4235fd44a9a1ad41cf488236f8f04a5ecfbe3da69ab8e9e13ea3757",
-      "dark": "3c9767d23332db050ec3508c0989cf77448e54c3cb9f0e7e70b4e241f9a87149"
+      "light": "10c9226867224c6f15335a81a05306f90bde50db97d7d94817c611dccb178f5c",
+      "dark": "a81cbf40002dca8ad78390121e30963c71dfde203a8268478178eaa11ddc4aae"
      }
     },
     {
@@ -324,8 +324,8 @@
       "dark": "interact/c46__n__5-dark.svg"
      },
      "sha256": {
-      "light": "d2cb4bbe42f4795be7353fb2b232aac6e8c9948f7e65633113f737595cd53f67",
-      "dark": "53fc245fa17b48dde83b4394484e907fefb18b2ba3c06bd2d58c2c4e60a56544"
+      "light": "3d65a87e17c333be16b50367358cc3f4e2e205c17adc9ae4ac6310785f38476e",
+      "dark": "499a0c4f61a8276f0e309f335f4f9d1a684232aa717ff48829d998af92e1d8c3"
      }
     },
     {
@@ -340,8 +340,8 @@
       "dark": "interact/c46__n__6-dark.svg"
      },
      "sha256": {
-      "light": "1ea5097f86e9fa58c8b72e072c77cde0977eac3e09e72ceb1f2b21b259701d0a",
-      "dark": "655132f1ab214b81e37707632c9642a0c52866342385183798be1c3705ac1ef0"
+      "light": "5a2df7b34f85c9c859f7f1838c7ca8f700d74217ad92666e276cc1edaf91bda9",
+      "dark": "d1c28f6580be9bf7c4c2697c0aac5953cc89b7b02e7b27a14085a5c7cc69c92a"
      }
     },
     {
@@ -356,8 +356,8 @@
       "dark": "interact/c46__n__7-dark.svg"
      },
      "sha256": {
-      "light": "23c49205669954629f6468df2392e1b90d5c71d9a7a921d181a9017cd964c473",
-      "dark": "ccda211cf057bdbfdd29392abd75be591932f7ead50cd04b7bb4d4e84bc9e222"
+      "light": "f2486826d1377ded0716be3a05061d4cb11fd36e2e3d503d50b78f7864ec7c10",
+      "dark": "9e5117ceafe22a88906ebaa8a2e886f52c24a5c81266435e05f44bee69464b30"
      }
     },
     {
@@ -372,8 +372,8 @@
       "dark": "interact/c46__n__8-dark.svg"
      },
      "sha256": {
-      "light": "00f44eed81371c80b461a0a18b8336419eb1f085dc8de13de5478fe9b223df03",
-      "dark": "35d1352c12773f9660ec69f55dc92ba03ebb48e595ce958590e4e29e9975d113"
+      "light": "e0bff28830999d2d8a411ad9415ad9c737ff323b0f8af70c1e858422e6b79039",
+      "dark": "ad3f3a1dbe79d1a80feb4fc5bb18bd57a9f0b5810c89187f93c7000b871004de"
      }
     },
     {
@@ -388,8 +388,8 @@
       "dark": "interact/c46__n__9-dark.svg"
      },
      "sha256": {
-      "light": "fe9b59b7d6213fc7fd9b8b1aacdaae6c41fbb43a8e70331459ae4135cb99b3e6",
-      "dark": "26d747409a99b5861f8780e8405b99e281d827f4d9da1935a1eb97c847aaeb6c"
+      "light": "84b9c34c268c21a135ebd1ae233af98fc403a6f438235873b33082147cefd719",
+      "dark": "1b94af0cad60c51d4bcd50c90d8c44a74dee9c085682df65c90b7d1987950054"
      }
     },
     {
@@ -404,8 +404,8 @@
       "dark": "interact/c46__n__10-dark.svg"
      },
      "sha256": {
-      "light": "ad2f7c58304ae77ffeba25b19feb5b1530bbe484b410fcd45f8cda721cacb4c4",
-      "dark": "f31c5382f36d26dd22c67de7fe619c2959fe5d95846965e5e9b474a3b0b93f59"
+      "light": "ad9d1719dbe3d53a344421ac0b28f873aecf4518db404a0ba6471ae55e9fd656",
+      "dark": "e792508ee6dbfdc0ec3f8cf64c1e5fe45516b6aa204e05b5ab1bff6da58717d3"
      }
     },
     {
@@ -420,8 +420,8 @@
       "dark": "interact/c46__n__11-dark.svg"
      },
      "sha256": {
-      "light": "fa47bcb06283f1942aa3bf57316c1361571408af0d4933f7e56cfbb4d2da125b",
-      "dark": "e6cd553c5b05b70ba3f85d95ca21e805a4fbf60b47e42ffa9d2a6631cfbb82d2"
+      "light": "a8ecfac8abe9663f4d9a28f6535b4809ef5005bd705f4513b4c4dcdbc015dc17",
+      "dark": "51f800743d75fb1b8b9b53e2d1e70895fbaa5ba7ff7103a1caaadb46a813dfef"
      }
     },
     {
@@ -436,8 +436,8 @@
       "dark": "interact/c46__n__12-dark.svg"
      },
      "sha256": {
-      "light": "7991c0170c1ce6794b91b6667a256b83d14f574acf8a46761dd4e71c278bc10d",
-      "dark": "1e805f31d15b1cc474400477276d7e8b3af1821215be243536a1258464ad158a"
+      "light": "77492672f2797727ef0333e5d60780b1338536dda2da5544f0706faa4b4f086c",
+      "dark": "fc555da095bcb65cff369abc76aa09cbedc5b2ff264c9caf5f0db91181dfeb77"
      }
     },
     {
@@ -452,8 +452,8 @@
       "dark": "interact/c46__n__13-dark.svg"
      },
      "sha256": {
-      "light": "8e97e3159a16163157770903c2791089590b3faa22bef44047a46fa63d3dc1cb",
-      "dark": "c31603ea05656b40dc91a2e5d0861668c4fe3c7d450f7a894c15be0e9c8abde6"
+      "light": "2a087320839a3c5bd692a0bb64b213eb4cba0919663af1901bcecccc4a3d59e9",
+      "dark": "109e3a861a150db2f139f46d65b834e635b91869fb985a191ffb617ec72475bd"
      }
     },
     {
@@ -468,8 +468,8 @@
       "dark": "interact/c46__n__14-dark.svg"
      },
      "sha256": {
-      "light": "8e37adee323476073f41f3691e209cfbebc77c426b7244bb86c2338eeb3e75e7",
-      "dark": "071414d61d8b4f68fdd87df039fc8030a4a152c2cee9a101fe24128507d760ff"
+      "light": "9c1536a8790f2ef0e31b484d676f382ca4deab19db23dd0aa84647dd1912231d",
+      "dark": "21a5e8b8522abec0edabaebb37e20f5eff18f633a2d1cbf81b70bdce5a692dd0"
      }
     },
     {
@@ -484,8 +484,8 @@
       "dark": "interact/c46__n__15-dark.svg"
      },
      "sha256": {
-      "light": "48c85885c39509f215f8d41efc7c257ec49d5dd5ccfb42a248981e6bd3647a98",
-      "dark": "ff01c06d58044a9292d0c266fb8bc2a70cae0b168ce5ce352d8d769d332899ff"
+      "light": "14232b2f10ee5150f4c6ea28b3fafb36694b1c7b5c8eeb77c9abe5c5c047033b",
+      "dark": "76ce7c5c3abc9d4c2fa1aae342d3bbc1f54b168ff21dc751290b76c53283cfc7"
      }
     },
     {
@@ -500,8 +500,8 @@
       "dark": "interact/c46__n__16-dark.svg"
      },
      "sha256": {
-      "light": "15c5a0a2d052c3ed0ad6385312f0427d43a38b3622ba18132c46a2718c2e2caa",
-      "dark": "910417c5a6f80be85508ecf75ca1e88317797894f3a7126d906ad54da80c2e7f"
+      "light": "3f55a1280525e5a5b401861d18bc987efb86f9c2e154eafb279f25d98e23cb8b",
+      "dark": "cee14e0908396ab9510f2dfcb395cb41f819053cd1c30f6def3a47f426a1b88e"
      }
     },
     {
@@ -516,8 +516,8 @@
       "dark": "interact/c46__n__17-dark.svg"
      },
      "sha256": {
-      "light": "4020cf3b277b12f839377b3610c68b2c006c786decba1393be0d24b3a2f778d4",
-      "dark": "9642a9c7152f91a90ce593a5345b51ee872adc40cef7c7db3ca6cd27b163af98"
+      "light": "c59f31383fda164058028d33dd1b500a63cd6e7607bc90078dc25eb98a72f1a2",
+      "dark": "b21d836584b43388376c0850cc5ec005db2d716c599041fa7d94c4b45a84ca72"
      }
     },
     {
@@ -532,8 +532,8 @@
       "dark": "interact/c46__n__18-dark.svg"
      },
      "sha256": {
-      "light": "b8bbcc324b8a31d62bafc98fb22ecca06842b8cdcdfdcef47502a482a213c315",
-      "dark": "5bd0584093c901eb287b5bbb516bc29615349f55ebbee2fd16cb5a994cf2bb7b"
+      "light": "c1fc1e8562f303efd7827c21e3b2c87752b60a2958ed1a0726bc4d68413dcd29",
+      "dark": "c1eadfd1fa3088259963b571bc5da688bbafa5cbbe9f151130c819e826e8a892"
      }
     },
     {
@@ -548,8 +548,8 @@
       "dark": "interact/c46__n__19-dark.svg"
      },
      "sha256": {
-      "light": "029f797e3017961fe90f115df4b659ea35e3ba3cf1e9f06cc1cc114a6cdbaa92",
-      "dark": "6998efd644be0897df7d2d301d3d0ea0e97cb92395fe0e2b36399bf03554ef94"
+      "light": "4d1f8965617e9b07e6d4cd0ccaccc6abe35aa6593ef96abed8572c8d36da6167",
+      "dark": "d96211b86877daa9043fd4d1343df5474c98cfb1830a9a7a46d40f7f782b784a"
      }
     }
    ],
@@ -557,13 +557,13 @@
     "light": "interact/c46__n__ref-light.svg",
     "dark": "interact/c46__n__ref-dark.svg",
     "sha256": {
-     "light": "8dca65a65c15e4a1ef3607f3bbbc4f0a3516e495022581ab677217f0e1de6dad",
-     "dark": "eb208e1b518d54899bcd5ada83892dd3c8cd1c5cdd80485886be7280a2964278"
+     "light": "9c724e0be9f672bd4ffaf86e436397f396c16acb80104a82794f88f9cd2322e0",
+     "dark": "1adce34804c3e1ee62edc2c255d8aff698d7acaf77c889ca2726b62aa7f471f0"
     }
    },
    "first_text": "",
-   "t_first": 2.144564283999898,
-   "t_frames": 20.24961636399985,
+   "t_first": 2.3854560210000386,
+   "t_frames": 19.937142877000042,
    "params": [
     {
      "name": "n",
@@ -581,5 +581,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "8fbada56449dde2dbefee4bd261a3bc8f8850bb5efa0d9b804f117e0434f51a1"
+ "cache_key": "218ab0ff029c4db2abb512b2ba6b2a061044e2eab3b271fa659af1835fa81ea0"
 }

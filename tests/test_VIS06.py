@@ -41,6 +41,9 @@ REPORT_PATH = ROOT / 'reports' / 'viz-figures.json'
 MODULE_PATH = Path(__file__).resolve()
 
 PILOT_SLUGS = ('l06', 'l07', 'l09')
+# VIS-08a: превью расширено на пакет 01/02/04/05 (Т.8/Т.9 specs/VIS-08.md) — пары light/dark этих манифестов тоже
+# входят в preview.html; пилотная база VIS-18 по-прежнему только PILOT_SLUGS.
+PREVIEW_SLUGS = ('l01', 'l02', 'l04', 'l05') + PILOT_SLUGS
 SLUG_RX = re.compile(r'^(l\d{2}|p\d)$')
 MANIFEST_SLUGS = 24
 SCHEMA = 1
@@ -94,6 +97,15 @@ def pilot_manifests():
     """{slug: manifest | None} по трём пилотным манифестам."""
     out = {}
     for slug in PILOT_SLUGS:
+        path = FIG / slug / 'manifest.json'
+        out[slug] = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else None
+    return out
+
+
+def preview_manifests():
+    """{slug: manifest | None} для превью VIS-51: пакет 01/02/04/05 (VIS-08a) + пилот 06/07/09."""
+    out = {}
+    for slug in PREVIEW_SLUGS:
         path = FIG / slug / 'manifest.json'
         out[slug] = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else None
     return out
@@ -345,7 +357,9 @@ class _ImgCollector(HTMLParser):
 
 
 def preview_problems(html_text, preview_dir, manifests):
-    """VIS-51: пары light/dark всех фигур пилота, src относительные и ведут в существующие файлы, без URL/JS."""
+    """VIS-51: пары light/dark всех фигур переданных манифестов, src относительные и ведут в существующие файлы,
+    без URL/JS; лишние <img> — только вне пар всех манифестов `figures/*/manifest.json` (VIS-08a расширил превью
+    на 01–05 + пилот: вызов с подмножеством пилота не считает пары пакета лишними, а случайный src — по-прежнему ловит)."""
     problems = []
     preview_dir = Path(preview_dir)
     if 'http://' in html_text or 'https://' in html_text:
@@ -364,6 +378,17 @@ def preview_problems(html_text, preview_dir, manifests):
         for fig in manifest.get('figures') or []:
             expected.add((preview_dir / '..' / slug / fig['light']).resolve())
             expected.add((preview_dir / '..' / slug / fig['dark']).resolve())
+    known = set(expected)
+    for path in (Path(preview_dir) / '..').glob('*/manifest.json'):
+        if not SLUG_RX.fullmatch(path.parent.name):
+            continue
+        try:
+            manifest = json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        for fig in manifest.get('figures') or []:
+            for key in ('light', 'dark'):
+                known.add((preview_dir / '..' / path.parent.name / fig[key]).resolve())
     refs = set()
     for src in parser.srcs:
         if re.match(r'^[A-Za-z][A-Za-z0-9+.-]*:', src) or src.startswith('//') or src.startswith('/'):
@@ -374,14 +399,14 @@ def preview_problems(html_text, preview_dir, manifests):
             problems.append(f'файл не существует: {src!r}')
             continue
         refs.add(resolved)
-    if len(parser.srcs) != len(expected):
-        problems.append(f'<img> {len(parser.srcs)}, ожидалось {len(expected)} (по паре на фигуру пилота)')
+    if len(parser.srcs) != len(refs):
+        problems.append(f'повтор <img>: {len(parser.srcs)} тегов, {len(refs)} уникальных файлов')
     missing = sorted(str(p) for p in expected - refs)
-    extra = sorted(str(p) for p in refs - expected)
+    extra = sorted(str(p) for p in refs - known)
     if missing:
-        problems.append(f'нет <img> для файлов пилота: {missing}')
+        problems.append(f'нет <img> для файлов манифестов: {missing}')
     if extra:
-        problems.append(f'лишние <img> вне пилота: {extra}')
+        problems.append(f'лишние <img> вне пар манифестов: {extra}')
     for slug, manifest in manifests.items():
         if manifest is None:
             continue
@@ -394,17 +419,18 @@ def preview_problems(html_text, preview_dir, manifests):
 
 
 def test_inv_vis51_preview_pairs_local_and_files_exist():
-    """VIS-51: preview.html существует, содержит пары light/dark всех SVG-фигур пилота, src локальны и существуют."""
+    """VIS-51: preview.html существует, содержит пары light/dark всех SVG-фигур пилота и пакета 01/02/04/05
+    (VIS-08a), src локальны и существуют."""
     assert PREVIEW_HTML.is_file(), 'нет figures/viz/preview.html (VIS-51)'
-    manifests = pilot_manifests()
+    manifests = preview_manifests()
     html_text = PREVIEW_HTML.read_text(encoding='utf-8')
     problems = preview_problems(html_text, PREVIEW_HTML.parent, manifests)
     assert problems == [], problems
     figures = sum(len(m.get('figures') or []) for m in manifests.values())
-    assert figures == 20, figures
+    assert figures == 68, figures          # 48 (01–05: 14+18+6+10) + 20 (пилот 06/07/09)
     svg_figures = sum(1 for m in manifests.values() for f in (m.get('figures') or [])
                       if Path(f['light']).suffix.lower() == '.svg')
-    assert svg_figures == 19, svg_figures
+    assert svg_figures == 65, svg_figures  # 45 (01–05) + 20 (пилот, 19 SVG + PNG l09)
 
 
 def test_inv_vis51_preview_is_generated_deterministically():
@@ -418,7 +444,7 @@ def test_inv_vis51_preview_is_generated_deterministically():
 
 def test_inv_vis51_detector_broken_preview_caught():
     """VIS-51, детектор: пропавшая пара, внешний URL, лишняя картинка, <script> — нарушение."""
-    manifests = pilot_manifests()
+    manifests = preview_manifests()
     html_text = PREVIEW_HTML.read_text(encoding='utf-8')
     assert preview_problems(html_text, PREVIEW_HTML.parent, manifests) == []
     dark = '../l06/b11-weekly-dark.svg'
