@@ -1059,3 +1059,10 @@ VIS-105…107; реализация — кодер/тестер/ревьюер);
 203/1244/`l02.static_figures` 18, VIS-82 `c100`, 16 сирот `figures/l02|l04` удалены, VIS-108 — 0 сирот в 24 `figures/<slug>/`;
 коммиты `b2af1ff`, `7ca095c` (кодер), `9650691` (тестер), `6b7c50c` (ревьюер); тестер 309 passed / 10 skipped, ревьюер 241 passed /
 7 skipped; нативно rc 0. **VIS-08a — остаётся ревьюер (последний шаг).**
+
+**VIS-08a закрыт 2026-12-20 (ревью PASS, `7a6af76`):** пакет 01/02/04/05 — 5 interact→архетипы (02 c34→two_bells, c40→power_curve;
+04 c15/c35/c72→aa_barometer/aa_barometer/power_curve), сняты 4 дубля (c41; wpgH-4J28ndK, c35, TUvTnG90daBO), `E2tV7JY0ibGs` оставлена
+(VIS-99), GIF 4→кадры (12 PNG), base64 6→assets, перекраска D4 (`foreign_color` 36→0; корпус 76→40/126→42), дубли 13→9, перевыгонка
+01/02/04/05 (`--verify OK`), `preview.html` 68 пар, totals 203/1244/35, V1 192/202, слой `PINNED_EDITS_VIS08A`. Прогоны: тестер 427
+passed / 18 skipped (6 failed → VIS-13), ревьюер 397 passed / 17 skipped, нативно rc 0. **Далее:** VIS-08b (08, 10, 11, 13) / c (14,
+16, 17) / d (П1–П7) + ядро 03/12/15 + пилот-хвост (06/07/09) — todo; VIS-09d (на согласовании). Полный быстрый набор — в фоне.
