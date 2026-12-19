@@ -1048,3 +1048,8 @@ c35, TUvTnG90daBO; `E2tV7JY0ibGs` оставлен — VIS-09c), GIF→кадр�
 перевыгонка 01/02/04/05 (`--verify OK`), `preview.html` 68 пар, totals 203/1244/35, `test_VIS08a.py` (VIS-89…99), слой
 `PINNED_EDITS_VIS08A`. **Найдено:** при снятии ячеек сдвинулись позиционные id (l02 c101→c100 и др.), перекраска изменила sha → красные
 `test_ENV58` (3) и `test_VIS09c` VIS-79/82 → **VIS-13** (ре-бейзлайн без ослабления; todo).
+
+**VIS-08a — тестер ALL_PASS (`d90e035`; `tests/test_VIS08a.py` — 26 тестов; контур 427 passed / 18 skipped, 6 failed — только ENV-58 (3) и
+VIS-09c VIS-79/82 (3) → VIS-13); VIS-13 — спека готова (`specs/VIS-13.md`: ENV-178 — base64 в markdown 02 = 0 (ужесточение),
+`OLD_CELLS`/`c101→c100`, `C101→C100` sha (`89fc273c…`/`74a56d5e…`), totals 203/1244, `l02.static_figures` 18, VIS-82 → `c100`;
+VIS-105…107; реализация — кодер/тестер/ревьюер); VIS-08a — ревьюер на очереди.**

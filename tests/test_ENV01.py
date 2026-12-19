@@ -1052,6 +1052,9 @@ ALLOWED_RX = [
     r"^reports/(coder|tester|reviewer)-VIS-08a\.md$",
     r"^reports/cycles/VIS-08a-.*\.json$",
     r"^1\. Дизайн и анализ экспериментов/(01|02|04|05)[^/]*/assets/[^/]*\.(?:png|jpe?g|webp)$",
+    # VIS-13 (ре-бейзлайн стражей ENV-58 и VIS-09c после VIS-08a: позиционные id c101→c100, перекраска, totals) — спека;
+    # тест-контроль, отчёты и циклы добавит кодер VIS-13.
+    r"^specs/VIS-13\.md$",
 ]
 
 
