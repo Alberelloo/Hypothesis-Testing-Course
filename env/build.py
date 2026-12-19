@@ -493,6 +493,60 @@ def _slide_title(slide, cells):
     return f'Слайд {slide["n"] + 1}'
 
 
+# VIS-09d Т.2: окно поиска предшествующего ATX-заголовка H2–H4 для code-стартовых слайдов колоды.
+DECK_TITLE_WINDOW = 8
+
+
+def _atx_heading(source):
+    """VIS-09d Т.2: `(уровень, текст)` ATX-заголовка с первой непустой строки markdown; иначе `(None, None)`."""
+    for line in (source or '').split('\n'):
+        if not line.strip():
+            continue
+        m = re.match(r'^ {0,3}(#{1,6})\s+(.+?)\s*$', line)
+        if not m:
+            return None, None
+        return len(m.group(1)), m.group(2).rstrip('#').strip()
+    return None, None
+
+
+def _bold_lead(source):
+    """VIS-09d Т.2: текст болд-лида `**…**`/`__…__` в начале markdown (крайние пробелы и один хвостовой
+    `.:;!?` срезаны); иначе None."""
+    text = (source or '').strip()
+    m = re.match(r'^(?:\*\*|__)(.+?)(?:\*\*|__)', text, re.S)
+    if not m:
+        return None
+    lead = m.group(1).strip()
+    if lead and lead[-1] in '.:;!?':
+        lead = lead[:-1].rstrip()
+    return lead or None
+
+
+def _deck_slide_title(slide, nb_cells):
+    """VIS-09d Т.2: заголовок слайда колоды из существующего текста ноутбука (подстрока source ячейки):
+    (1) ATX relaxed по первой непустой строке markdown-ячейки слайда → (2) bold-лид первой markdown-ячейки →
+    (3) ближайший предшествующий ATX H2–H4 в окне DECK_TITLE_WINDOW ячеек → (4) «Слайд N+1»."""
+    cells = slide.get('cells') or []
+    md = [nb_cells[i] for i in cells if nb_cells[i].get('cell_type') == 'markdown']
+    for c in md:
+        _level, title = _atx_heading(''.join(c.get('source', [])))
+        if title:
+            return title
+    if md:
+        lead = _bold_lead(''.join(md[0].get('source', [])))
+        if lead:
+            return lead
+    start = cells[0] if cells else 0
+    for i in range(start - 1, max(-1, start - 1 - DECK_TITLE_WINDOW), -1):
+        c = nb_cells[i]
+        if c.get('cell_type') != 'markdown':
+            continue
+        level, title = _atx_heading(''.join(c.get('source', [])))
+        if title and level in (2, 3, 4):
+            return title
+    return f'Слайд {slide["n"] + 1}'
+
+
 def _strip_slideshow(nb):
     """VIS-09c круг 2 (VIS-32/VIS-83): копия ноутбука без меток колоды в `metadata.slideshow`.
 
@@ -760,7 +814,7 @@ def _deck_marked_slides(nb, cells_by_i):
         if not slide['cells']:
             raise BuildError('пустой слайд колоды', cell=start)
         slide['n'] = k
-        slide['title'] = _slide_title({'cells': slide['cells'], 'n': k}, nb['cells'])
+        slide['title'] = _deck_slide_title({'cells': slide['cells'], 'n': k}, nb['cells'])
         out.append(slide)
     return out
 

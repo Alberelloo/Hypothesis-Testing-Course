@@ -1346,6 +1346,7 @@ def test_vis72_deck_only_from_cells(built_site):
                    if p.is_file() and re.search(r'(?i)(slide|deck)', p.name))
     assert named == ['env/js/deck.js'], named
     problems = []
+    build = _load_env_build()
     for lesson in manifest['lessons']:
         slug = lesson['slug']
         data = datas[slug]
@@ -1356,21 +1357,18 @@ def test_vis72_deck_only_from_cells(built_site):
             problems.append(f'{slug}: ноутбук не найден')
             continue
         nb = json.loads(nb_path.read_text(encoding='utf-8'))
+        md_sources = [''.join(c.get('source', [])) for c in nb['cells'] if c.get('cell_type') == 'markdown']
         for slide in (data.get('deck') or {}).get('slides') or []:
-            expected_title = None
-            for i in slide.get('cells') or []:
-                cell = nb['cells'][i]
-                source = ''.join(cell.get('source', []))
-                if cell.get('cell_type') == 'markdown':
-                    first = source.split('\n', 1)[0]
-                    m = re.match(r'^ {0,3}#{1,6}\s+(.+?)\s*$', first)
-                    if m:
-                        expected_title = m.group(1).rstrip('#').strip()
-                        break
-            if expected_title is None:
-                expected_title = f'Слайд {slide["n"] + 1}'
+            # VIS-09d Т.4: заголовок — правило сборки `_deck_slide_title` и подстрока markdown-stripped
+            # source какой-то markdown-ячейки ноутбука (кроме fallback «Слайд N+1»).
+            expected_title = build._deck_slide_title(
+                {'cells': slide.get('cells') or [], 'n': slide['n']}, nb['cells'])
             if slide.get('title') != expected_title:
                 problems.append(f'{slug}:{slide["n"]}: title {slide.get("title")!r} != {expected_title!r}')
+            title = slide.get('title') or ''
+            if title and title != f'Слайд {slide["n"] + 1}' and not any(
+                    title in source for source in md_sources):
+                problems.append(f'{slug}:{slide["n"]}: title {title!r} не подстрока source ячейки')
             for i in slide.get('cells') or []:
                 nb_source = ''.join(nb['cells'][i].get('source', []))
                 if data['cells'][i].get('source') != nb_source:

@@ -4,7 +4,8 @@
 
 Инварианты:
   VIS-31 (контентный)          без второго текста: cells колоды — существующие ячейки ноутбука (source равен),
-                               заголовок — ATX-заголовок ячейки или «Слайд N+1»; в env/ нет файлов «текста слайдов»;
+                               заголовок — по `_deck_slide_title` и подстрока source ячейки (VIS-09d: ATX relaxed →
+                               bold-лид → предшествующий ATX H2–H4 → «Слайд N+1»); в env/ нет файлов «текста слайдов»;
                                ключевые числа слайдов (115 520; μ̂=0.01237, I²=57.4%, 0.018) подтверждены outputs.
   VIS-32 (контентный)          разметка не меняет чтение: data.cells по i/type/source/outputs и slides чтения равны
                                для ноутбука с разметкой и без metadata.slideshow (база — ноутбук без разметки);
@@ -199,14 +200,19 @@ def _outputs_text(nb):
 # ---------------------------------------------------------------- VIS-31: без второго текста
 
 def _expected_title(nb_cells, slide):
-    for i in slide.get('cells') or []:
-        c = nb_cells[i]
-        if c.get('cell_type') == 'markdown':
-            first = _src(c).split('\n', 1)[0]
-            m = ATX.match(first)
-            if m:
-                return m.group(1).rstrip('#').strip()
-    return f'Слайд {slide["n"] + 1}'
+    """VIS-09d Т.2/Т.4 (ре-бейзлайн VIS-31): заголовок — детерминированное правило сборки
+    `_deck_slide_title` (ATX relaxed → bold-лид → предшествующий ATX H2–H4 в окне 8 → «Слайд N+1»);
+    для не-«Слайд N+1» дополнительно — `title` подстрока source какой-то markdown-ячейки ноутбука
+    (усиление «title ⊆ source»), иначе None (проблема VIS-31)."""
+    build = _load_env_build()
+    expected = build._deck_slide_title({'cells': slide.get('cells') or [], 'n': slide['n']}, nb_cells)
+    fallback = f'Слайд {slide["n"] + 1}'
+    if expected != fallback:
+        title = slide.get('title')
+        sources = [_src(c) for c in nb_cells if c.get('cell_type') == 'markdown']
+        if title != expected or not any(title in source for source in sources):
+            return None
+    return expected
 
 
 def _vis31_problems(slug, data, nb, env_dir):
@@ -651,8 +657,8 @@ def _vis78_problems(slug, data, nb, fig_ids=None, int_ids=None):
             problems.append(f'{slug}:{n}: figures={slide.get("figures")!r} != {len(fig_idx)}')
         if slide.get('text_chars') != text_chars:
             problems.append(f'{slug}:{n}: text_chars={slide.get("text_chars")!r} != {text_chars}')
-        if slide.get('title') != build._slide_title({'cells': inds, 'n': n}, nb['cells']):
-            problems.append(f'{slug}:{n}: title не по _slide_title')
+        if slide.get('title') != build._deck_slide_title({'cells': inds, 'n': n}, nb['cells']):
+            problems.append(f'{slug}:{n}: title не по _deck_slide_title')
     if sorted(seen) != sorted(marked):
         problems.append(f'{slug}: колода покрывает {len(set(seen))} помеченных ячеек из {len(marked)}')
     if n_starts != sum(1 for i in marked if _slide_type(nb['cells'][i]) == 'slide'):

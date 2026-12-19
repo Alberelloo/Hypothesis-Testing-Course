@@ -1,0 +1,865 @@
+"""VIS-09d — причёсывание слайдов пилота 02/16 (specs/VIS-09d.md): (а) авто-уменьшение кегля текста при
+переполнении до N = `slide.font.min` в `env/js/deck.js`, (б) заголовки code-стартовых слайдов из существующего
+текста ноутбука в `env/build.py`; ре-бейзлайн title-проверок VIS-31/72/78 (только формула ожидания).
+
+Инварианты:
+  VIS-100 (структурный + браузерный стенд)  в deck.js есть `autoShrink()`/`contentOverflow()`; уменьшаются только
+                                `--slide-font-title/lead/body`, caption не трогается; ступени 4 px,
+                                `value = max(пол ≥ N, дефолт − 4·s)`, ни одна ступень не ниже N = slide.font.min;
+                                на слайдах с KaTeX пол заголовка 2N (скрипты `.mtight` = 0.5em от `.katex`, иначе
+                                VIS-28-browser: minSize 12 < N); уменьшение только через `style.setProperty(...)`,
+                                без новых font-size-правил в CSS, `overflow: hidden` нет; сброс через removeProperty
+                                в начале каждого рендера; (стенд) computed кегль видимого текста переполненного
+                                слайда ≥ N × k (VIS-28 не нарушен), индикатор на самом длинном текстовом слайде
+                                с формулой сохраняется.
+  VIS-101 (структурный + браузерный)  `contentOverflow()` — прежняя формула в координатах холста
+                                (`offsetTop/offsetHeight`/`scrollHeight`/`clientHeight`, не transform/scale);
+                                фигуры не масштабируются; (02/16) множество слайдов с `.deck-overflow` после (а)
+                                ⊆ PRE_OVERFLOW (Ф.9), на каждом переполненном `--slide-font-body` == N; на
+                                непереполненных — дефолт (сброс переменных работает).
+  VIS-102 (структурный + контентный)  `_deck_slide_title` с порядком ATX relaxed → bold-лид → предшествующий
+                                ATX H2–H4 (окно 8) → «Слайд N+1»; 5 слайдов таблицы Т.2 получают свои заголовки;
+                                каждый title — подстрока markdown-stripped source ячейки; уже-ATX заголовки не
+                                изменились; `_slide_title` (чтение) байт-равен базе.
+  VIS-103 (структурный + контентный)  чтение/колода не задеты: sum(slides) == 513, sum(deck_slides) == 500,
+                                02 — 20, 16 — 16; schema_version == 2; ноутбуки 02/16 байт-равны базе.
+  VIS-104 (структурный + детекторы)  дифф START..<закрывающий> ⊆ «Разрешённые пути», путей из «Не входит» нет;
+                                детекторы списков и синтетической истории (образец test_VIS07.py::test_inv_vis68_*).
+
+Браузерные проверки — headless Chrome/Edge по CDP (`test_ENV26`), без браузера — skip с причиной (как VIS-09b).
+N = `slide.font.min` и дефолты кегля читаются из `design/tokens.json` (литерал N в тестах — дефект).
+"""
+import ast
+import hashlib
+import importlib.util
+import json
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+ENV = ROOT / 'env'
+BUILD = ENV / 'build.py'
+DECK_JS = ENV / 'js' / 'deck.js'
+CSS = ENV / 'css' / 'app.css'
+TOKENS = ROOT / 'design' / 'tokens.json'
+COURSE = ROOT / '1. Дизайн и анализ экспериментов'
+
+PILOTS = {'02': 'l02', '16': 'l16'}
+PILOT_DECK = {'l02': 20, 'l16': 16}
+READING_SLIDES = 513
+DECK_SLIDES_TOTAL = 500
+SCHEMA_VERSION = 2
+
+# VIS-101: переполненные слайды 02/16 ДО (а) (specs/VIS-09d.md Ф.9, номера n колоды 0-based).
+PRE_OVERFLOW = {
+    'l02': {1, 8, 9, 11, 12, 14, 15, 16, 18, 19},
+    'l16': {13, 14},
+}
+
+# VIS-102: таблица «слайд → новый заголовок → правило» (specs/VIS-09d.md Т.2).
+EXPECTED_TITLES = {
+    ('l02', 19): ('Итоги', 'ATX relaxed'),
+    ('l16', 11): ('Визуализация и интерпретация графиков', 'предшествующий ATX H2'),
+    ('l16', 13): ('Пример: корпус A/B-тестов компании', 'предшествующий ATX H2'),
+    ('l16', 14): ('Что получилось', 'bold-лид'),
+    ('l16', 15): ('Эффект малых исследований', 'предшествующий ATX H3'),
+}
+
+# VIS-104: база разведки specs/VIS-09d.md; START — родитель первого коммита, добавившего tests/test_VIS09d.py.
+BOUNDARY_BASE = 'ad3ad99'
+ALLOWED_RX = [
+    r'^specs/VIS-09d\.md$',
+    r'^env/build\.py$',
+    r'^env/js/deck\.js$',
+    r'^env/css/app\.css$',
+    r'^env/README\.md$',
+    r'^tests/test_VIS09d\.py$',
+    r'^tests/test_VIS09b\.py$',
+    r'^tests/test_VIS09c\.py$',
+    r'^tests/test_ENV01\.py$',
+    r'^tests/README\.md$',
+    r'^reports/(coder|tester|reviewer)-VIS-09d\.md$',
+    r'^reports/cycles/VIS-09d-.*\.json$',
+]
+FORBIDDEN_RX = [
+    r'^1\. Дизайн и анализ экспериментов/.+\.ipynb$',
+    r'^figures/', r'^course_viz/', r'^design/', r'^site/',
+    r'^env/(?!build\.py$|js/deck\.js$|css/app\.css$|README\.md$)',
+    r'^docs/decisions/', r'^IMPROVEMENT-BACKLOG\.md$', r'^docs/PROGRESS\.md$',
+    r'^README\.md$',
+    r'^specs/(?!VIS-09d\.md$)',
+    r'^tests/(?!test_VIS09d\.py$|test_VIS09b\.py$|test_VIS09c\.py$|test_ENV01\.py$|README\.md$)',
+    r'^reports/(?!(coder|tester|reviewer)-VIS-09d\.md$|cycles/VIS-09d-.*\.json$)',
+]
+
+
+# ---------------------------------------------------------------- общие помощники
+
+def _tokens():
+    return json.loads(TOKENS.read_text(encoding='utf-8'))
+
+
+def _slide_tokens():
+    return _tokens()['slide']
+
+
+def _min_font():
+    """N = slide.font.min из tokens.json (литерал N в тестах — дефект)."""
+    return _slide_tokens()['font']['min']
+
+
+def _load_build():
+    spec = importlib.util.spec_from_file_location('env_build_vis09d', str(BUILD))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _git(*args, cwd=ROOT):
+    try:
+        r = subprocess.run(['git', '-c', 'core.quotepath=off', *args], cwd=cwd, capture_output=True)
+    except OSError:
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def _git_text(spec, cwd=ROOT):
+    out = _git('show', spec, cwd=cwd)
+    return out.decode('utf-8') if out is not None else None
+
+
+def _built_env(built_site):
+    assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
+    return built_site.out / 'env'
+
+
+def _manifest(env_dir):
+    return json.loads((env_dir / 'manifest.json').read_text(encoding='utf-8'))
+
+
+def _lesson_data(env_dir, manifest):
+    return {l['slug']: json.loads((env_dir / 'data' / f"{l['slug']}.json").read_text(encoding='utf-8'))
+            for l in manifest['lessons']}
+
+
+def _pilot_nb_path(num):
+    hits = [d for d in COURSE.iterdir() if d.is_dir() and d.name.split('. ', 1)[0] == num]
+    assert len(hits) == 1, (num, hits)
+    return hits[0] / 'lecture.ipynb'
+
+
+def _load_pilot_nb(slug):
+    num = [n for n, s in PILOTS.items() if s == slug][0]
+    return json.loads(_pilot_nb_path(num).read_text(encoding='utf-8'))
+
+
+def _src(cell):
+    s = cell.get('source', '')
+    return ''.join(s) if isinstance(s, list) else (s or '')
+
+
+def _title_in_sources(title, nb_cells):
+    """VIS-09d Т.4: заголовок — подстрока source какой-то markdown-ячейки ноутбука (сам заголовок
+    извлекается из source без разметки `#`/`**`/`__`); сырой source, чтобы не портить ссылки с `_`."""
+    return any(title in _src(c) for c in nb_cells if c.get('cell_type') == 'markdown')
+
+
+def _js_function_body(js, name):
+    """Тело функции JS `name` (включая фигурные скобки); None, если функции нет."""
+    m = re.search(r'function\s+' + re.escape(name) + r'\s*\([^)]*\)\s*\{', js)
+    if not m:
+        return None
+    i = m.end() - 1
+    depth, quote, escape = 0, None, False
+    while i < len(js):
+        ch = js[i]
+        if quote:
+            if escape:
+                escape = False
+            elif ch == '\\':
+                escape = True
+            elif ch == quote:
+                quote = None
+        elif ch in "'\"`":
+            quote = ch
+        elif ch == '{':
+            depth += 1
+        elif ch == '}':
+            depth -= 1
+            if depth == 0:
+                return js[m.end() - 1:i + 1]
+        i += 1
+    return None
+
+
+def _css_slide_block(css):
+    a, b = css.find('/* @slide:begin */'), css.find('/* @slide:end */')
+    block = css[a:b] if a != -1 and b != -1 else ''
+    return re.sub(r'/\*.*?\*/', '', block, flags=re.S)
+
+
+def _font_sizes(css_block):
+    return [v.strip() for v in re.findall(r'font-size\s*:\s*([^;]+);', css_block)]
+
+
+# ---------------------------------------------------------------- VIS-100: автокегль не ниже N
+
+def _vis100_problems(js, css, tokens):
+    """VIS-100: структура автокегля — только title/lead/body, ступени 4 px, max(N, дефолт − 4·s), setProperty,
+    сброс removeProperty до первого замера, caption не трогается, фигуры/раскладка не масштабируются,
+    overflow: hidden нет, CSS font-size только var(--slide-*)."""
+    n = tokens['slide']['font']['min']
+    problems = []
+    shrink = _js_function_body(js, 'autoShrink')
+    over = _js_function_body(js, 'contentOverflow')
+    render = _js_function_body(js, 'renderSlide')
+    if shrink is None:
+        problems.append('в deck.js нет функции autoShrink()')
+    if over is None:
+        problems.append('в deck.js нет функции contentOverflow()')
+    if render is None:
+        problems.append('в deck.js нет функции renderSlide()')
+    if render is not None:
+        if 'autoShrink()' not in render:
+            problems.append('renderSlide не вызывает autoShrink()')
+        if 'contentOverflow()' not in render:
+            problems.append('renderSlide не вызывает contentOverflow()')
+        if render.find('autoShrink()') > render.find('deck-overflow'):
+            problems.append('autoShrink() вызывается после пометки .deck-overflow')
+        if render.find('autoShrink()') > render.find('contentOverflow()'):
+            problems.append('autoShrink() не перед проверкой contentOverflow()')
+    shrink_vars = re.search(r'SHRINK_VARS\s*=\s*\[([^\]]*)\]', js)
+    names = re.findall(r"['\"](--[\w-]+)['\"]", shrink_vars.group(1)) if shrink_vars else []
+    expected_vars = ['--slide-font-title', '--slide-font-lead', '--slide-font-body']
+    if names != expected_vars:
+        problems.append(f'SHRINK_VARS {names!r} != {expected_vars!r}')
+    if '--slide-font-caption' in names or re.search(r"setProperty\(\s*['\"]--slide-font-caption['\"]", js):
+        problems.append('caption уменьшается (--slide-font-caption)')
+    set_vars = re.findall(r"setProperty\(\s*['\"](--[\w-]+)['\"]", js)
+    if set_vars and sorted(set(set_vars)) != sorted(expected_vars):
+        problems.append(f'setProperty по неслайд-переменным: {sorted(set(set_vars))}')
+    step = re.search(r'SHRINK_STEP\s*=\s*(\d+)', js)
+    if not step or int(step.group(1)) != 4:
+        problems.append('ступень автокегля не 4 px (SHRINK_STEP)')
+    if shrink is not None:
+        flat = re.sub(r'\s+', ' ', shrink)
+        if 'Math.max(floor, defaults[name] - SHRINK_STEP * s)' not in flat:
+            problems.append('лестница не clamp(max(пол ≥ N, дефолт − 4·s))')
+        if not re.search(r"name === '--slide-font-title' && hasKatex \? min \* 2 : min", flat):
+            problems.append('пол кегля заголовка не ≥ N (строка с KaTeX: 2N, иначе N)')
+        if 'removeProperty' not in shrink:
+            problems.append('нет сброса inline-переменных (removeProperty)')
+        elif shrink.find('removeProperty') > shrink.find('contentOverflow()'):
+            problems.append('сброс removeProperty не в начале autoShrink()')
+        for token in ("'figure'", '"figure"', "'img'", '"img"', 'stage', 'layout', '.style.height', '.style.width'):
+            if token in shrink:
+                problems.append(f'autoShrink трогает не текст: {token}')
+        if 'style.setProperty(name, value + \'px\')' not in flat:
+            problems.append('уменьшение не через style.setProperty(name, value + \'px\')')
+    if re.search(r'\bfontSize\s*[:=]', js):
+        problems.append('прямое задание fontSize в JS (нужно setProperty)')
+    for m in re.finditer(r"['\"](-?[\d.]+)px['\"]", js):
+        problems.append(f'литерал кегля в deck.js: {m.group(0)}')
+    block = _css_slide_block(css)
+    if re.search(r'overflow(?:-[xy])?\s*:\s*(?:hidden|clip)\b', block):
+        problems.append('слайдовый CSS обрезает переполнение (overflow: hidden/clip)')
+    if re.search(r'\.overflow\s*=\s*[\'"](?:hidden|clip)[\'"]', js):
+        problems.append('deck.js ставит overflow: hidden/clip')
+    for value in _font_sizes(block):
+        if not re.fullmatch(r'var\(\s*--slide-[\w-]+\s*\)', value):
+            problems.append(f'CSS font-size {value!r} не var(--slide-*)')
+    # Лестница из токенов: значение(s) = max(N, дефолт − 4·s), последняя ступень = N, ни одной < N.
+    for name in ('title', 'lead', 'body'):
+        default = tokens['slide']['font'][name]
+        values, s = [], 1
+        while True:
+            v = max(n, default - 4 * s)
+            values.append(v)
+            if v == n:
+                break
+            s += 1
+        if min(values) < n or values[-1] != n:
+            problems.append(f'ступени {name} выходят за N: {values}')
+    return problems
+
+
+def _ladder_probe_js(js, tokens):
+    """Исполняет лестницу JS-формулы в Python по константам из deck.js (для детектора/сверки с токенами)."""
+    step = int(re.search(r'SHRINK_STEP\s*=\s*(\d+)', js).group(1))
+    n = tokens['slide']['font']['min']
+    out = {}
+    for name in ('title', 'lead', 'body'):
+        default = tokens['slide']['font'][name]
+        s, values = 1, []
+        while True:
+            v = max(n, default - step * s)
+            values.append(v)
+            if v == n:
+                break
+            s += 1
+        out[name] = values
+    return out
+
+
+def test_inv_vis100_autoshrink_structure_and_floor():
+    """VIS-100: autoShrink/contentOverflow в deck.js; уменьшаются только title/lead/body через setProperty;
+    caption не трогается; ступени 4 px с max(N, …); сброс removeProperty; CSS без новых font-size; overflow нет."""
+    js = DECK_JS.read_text(encoding='utf-8')
+    css = CSS.read_text(encoding='utf-8')
+    tokens = _tokens()
+    assert _vis100_problems(js, css, tokens) == [], _vis100_problems(js, css, tokens)
+    ladder = _ladder_probe_js(js, tokens)
+    n = _min_font()
+    assert min(min(v) for v in ladder.values()) == n, ladder
+    # Таблица лестницы Т.1: title 64→…→24, lead 44→…→24, body 36→32→28→24 (дефолты — из tokens.json).
+    font = tokens['slide']['font']
+    assert ladder['title'][0] == max(n, font['title'] - 4), ladder
+    assert ladder['lead'][-1] == n and ladder['body'][-1] == n, ladder
+
+
+def test_inv_vis100_detectors_steps_caption_removeproperty_and_overflow_caught():
+    """VIS-100, детекторы: ступень ниже N, caption в списке, нет сброса, литерал кегля и overflow: hidden — красные."""
+    js = DECK_JS.read_text(encoding='utf-8')
+    css = CSS.read_text(encoding='utf-8')
+    tokens = _tokens()
+    assert _vis100_problems(js, css, tokens) == []
+    # 1) убран clamp max(пол, …) — ступень может уйти ниже N
+    no_clamp = js.replace('Math.max(floor, defaults[name] - SHRINK_STEP * s)', 'defaults[name] - SHRINK_STEP * s')
+    assert no_clamp != js
+    assert _vis100_problems(no_clamp, css, tokens), 'ступень ниже N не поймана'
+    # 1б) пол кегля на слайде с формулой снят до N — KaTeX-скрипты (0.5em) уйдут ниже N (VIS-28)
+    no_floor = js.replace("name === '--slide-font-title' && hasKatex ? min * 2 : min", 'min')
+    assert no_floor != js
+    assert _vis100_problems(no_floor, css, tokens), 'снятый пол KaTeX не пойман'
+    # 2) caption попал в уменьшаемые переменные
+    with_caption = js.replace("const SHRINK_VARS = ['--slide-font-title', '--slide-font-lead', '--slide-font-body'];",
+                              "const SHRINK_VARS = ['--slide-font-title', '--slide-font-lead', '--slide-font-body', "
+                              "'--slide-font-caption'];")
+    assert with_caption != js
+    assert _vis100_problems(with_caption, css, tokens), 'уменьшение caption не поймано'
+    # 3) нет сброса removeProperty — inline-кегль залипает между слайдами
+    no_reset = js.replace("for (const name of SHRINK_VARS) canvas.style.removeProperty(name);", '')
+    assert no_reset != js
+    assert _vis100_problems(no_reset, css, tokens), 'отсутствие сброса не поймано'
+    # 4) литерал кегля вместо токена переменной
+    literal = js.replace("canvas.style.setProperty(name, value + 'px');",
+                         "canvas.style.setProperty(name, '24px');")
+    assert literal != js
+    assert _vis100_problems(literal, css, tokens), 'литерал кегля не пойман'
+    # 5) overflow: hidden в слайдовом CSS
+    hidden = css.replace('.deck-canvas {\n  position: relative;\n  box-sizing: border-box;',
+                         '.deck-canvas {\n  position: relative;\n  overflow: hidden;\n  box-sizing: border-box;', 1)
+    assert hidden != css
+    assert _vis100_problems(js, hidden, tokens), 'overflow: hidden не пойман'
+    # 6) font-size литералом в CSS
+    lit_css = css.replace('font-size: var(--slide-font-body);', 'font-size: 18px;', 1)
+    assert lit_css != css
+    assert _vis100_problems(js, lit_css, tokens), 'font-size-литерал в CSS не пойман'
+
+
+# ---------------------------------------------------------------- VIS-101: замер и множество переполнений
+
+def _vis101_problems(js):
+    """VIS-101: contentOverflow — прежняя формула в координатах холста; фигуры не масштабируются."""
+    problems = []
+    over = _js_function_body(js, 'contentOverflow')
+    shrink = _js_function_body(js, 'autoShrink')
+    if over is None:
+        return ['в deck.js нет функции contentOverflow()']
+    flat = re.sub(r'\s+', ' ', over)
+    terms = (
+        'child.offsetTop + child.offsetHeight',
+        'contentBottom > body.clientHeight + 1',
+        'body.scrollHeight > body.clientHeight + 1',
+        'canvas.scrollHeight > canvas.clientHeight + 1',
+    )
+    for term in terms:
+        if term not in flat:
+            problems.append(f'формула contentOverflow() потеряла: {term}')
+    for token in ('transform', 'scale(', 'getBoundingClientRect'):
+        if token in over:
+            problems.append(f'contentOverflow() зависит от масштаба: {token}')
+    if shrink is not None:
+        for token in ("'figure'", '"figure"', "'img'", '"img"', 'stage', 'layout', 'scale('):
+            if token in shrink:
+                problems.append(f'autoShrink трогает фигуру/масштаб: {token}')
+        if re.search(r'style\.(?:height|width)\s*=', shrink):
+            problems.append('autoShrink меняет размеры (height/width)')
+    return problems
+
+
+def test_inv_101_content_overflow_measurement_and_figures_not_scaled():
+    """VIS-101: contentOverflow() — прежняя формула (offset*/scrollHeight/clientHeight, не transform/scale);
+    autoShrink не трогает фигуры, stage, layout и размеры."""
+    js = DECK_JS.read_text(encoding='utf-8')
+    assert _vis101_problems(js) == [], _vis101_problems(js)
+
+
+def test_inv_vis101_detectors_scale_measurement_and_figure_shrink_caught():
+    """VIS-101, детекторы: замер через transform/scale, потерянный терм формулы и масштаб фигуры — красные."""
+    js = DECK_JS.read_text(encoding='utf-8')
+    assert _vis101_problems(js) == []
+    scaled = js.replace(
+        'for (const child of body.children) contentBottom = Math.max(contentBottom, child.offsetTop + child.offsetHeight);',
+        'const box = canvas.getBoundingClientRect(); contentBottom = box.height * '
+        '(parseFloat(/scale\\(([\\d.]+)\\)/.exec(stage.style.transform)[1]) || 1);')
+    assert scaled != js
+    assert _vis101_problems(scaled), 'замер в координатах экрана не пойман'
+    dropped = js.replace(' || canvas.scrollHeight > canvas.clientHeight + 1', '')
+    assert dropped != js
+    assert _vis101_problems(dropped), 'потерянный терм формулы не пойман'
+    with_fig = js.replace('if (!contentOverflow()) return;\n  const min = cssPx',
+                          "if (!contentOverflow()) return;\n  const img = canvas.querySelector('figure img');\n"
+                          '  if (img) img.style.height = "10px";\n  const min = cssPx', 1)
+    assert with_fig != js
+    assert _vis101_problems(with_fig), 'масштабирование фигуры не поймано'
+
+
+# ---------------------------------------------------------------- VIS-102: заголовки code-стартовых слайдов
+
+def _vis102_problems(build, nb_cells, slide):
+    """VIS-102: заголовок слайда — по _deck_slide_title; для не-«Слайд N» — подстрока markdown-stripped source."""
+    problems = []
+    expected = build._deck_slide_title({'cells': slide.get('cells') or [], 'n': slide['n']}, nb_cells)
+    title = slide.get('title')
+    if title != expected:
+        problems.append(f'{slide["n"]}: title {title!r} != {expected!r}')
+    if title and title != f'Слайд {slide["n"] + 1}' and not _title_in_sources(title, nb_cells):
+        problems.append(f'{slide["n"]}: title {title!r} вне source ячеек')
+    return problems
+
+
+def test_inv_vis102_titles_from_existing_text(built_site):
+    """VIS-102: 5 code-стартовых слайдов 02/16 получают заголовки таблицы Т.2; все title — подстрока source;
+    уже-ATX заголовки не изменились; `_slide_title` (чтение) не менялся."""
+    build = _load_build()
+    env_dir = _built_env(built_site)
+    manifest = _manifest(env_dir)
+    datas = _lesson_data(env_dir, manifest)
+    # 1) `_slide_title`/`_atx_title` (чтение) не менялись относительно базы задачи.
+    base_src = _git_text(f'{_base_commit()}:env/build.py')
+    assert base_src, 'не читается env/build.py базы задачи'
+    for name in ('_slide_title', '_atx_title'):
+        assert _func_source(ast.parse(base_src), base_src, name) == \
+            _func_source(ast.parse(BUILD.read_text(encoding='utf-8')), BUILD.read_text(encoding='utf-8'), name), \
+            f'{name} изменён (чтение не должно меняться)'
+    # 2) таблица Т.2 на собранных данных
+    found = {}
+    for num, slug in PILOTS.items():
+        nb = _load_pilot_nb(slug)
+        data = datas[slug]
+        deck = (data.get('deck') or {}).get('slides') or []
+        assert len(deck) == PILOT_DECK[slug], (slug, len(deck))
+        for slide in deck:
+            assert _vis102_problems(build, nb['cells'], slide) == [], \
+                (slug, _vis102_problems(build, nb['cells'], slide))
+            old = build._slide_title({'cells': slide.get('cells') or [], 'n': slide['n']}, nb['cells'])
+            key = (slug, slide['n'])
+            if key in EXPECTED_TITLES:
+                want, _rule = EXPECTED_TITLES[key]
+                assert slide.get('title') == want, (key, slide.get('title'), want)
+                found[key] = slide.get('title')
+            if old != f'Слайд {slide["n"] + 1}':
+                assert slide.get('title') == old, (key, 'уже-ATX заголовок изменился', slide.get('title'), old)
+    assert set(found) == set(EXPECTED_TITLES), (sorted(found), sorted(EXPECTED_TITLES))
+    assert all(not t.startswith('Слайд ') for t in found.values()), found
+    # 3) правило в build.py: `_deck_marked_slides` использует `_deck_slide_title`; `_slide_title` — чтение.
+    src = BUILD.read_text(encoding='utf-8')
+    marked = src[src.find('def _deck_marked_slides'):src.find('def _build_deck')]
+    assert '_deck_slide_title(' in marked
+    assert not re.search(r'(?<![\w_])_slide_title\s*\(', marked), 'колода marked использует чтение _slide_title'
+    assert "s['title'] = _slide_title(" in src, 'чтение больше не использует _slide_title'
+
+
+def _func_source(tree, src, name):
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            return ast.get_source_segment(src, node)
+    return None
+
+
+def _synthetic_cells():
+    """Синтетические ячейки для проверки приоритета правил `_deck_slide_title`."""
+    cells = [
+        {'cell_type': 'markdown', 'source': ['# H1 в начале']},                     # 0: H1
+        {'cell_type': 'markdown', 'source': ['### Итоги\n\nтекст']},                # 1: ATX H3
+        {'cell_type': 'markdown', 'source': ['\n\n## Заголовок после пустых']},     # 2: ATX relaxed
+        {'cell_type': 'code', 'source': ['x = 1']},                                # 3: код
+        {'cell_type': 'markdown', 'source': ['**Что получилось.** Текст']},         # 4: bold-лид
+        {'cell_type': 'markdown', 'source': ['__Двойное подчёркивание:__ дальше']}, # 5: bold-лид __
+        {'cell_type': 'markdown', 'source': ['просто текст без заголовка']},        # 6
+        {'cell_type': 'markdown', 'source': ['##### H5 — не кандидат']},            # 7: H5
+        {'cell_type': 'markdown', 'source': ['#### H4 — кандидат']},                # 8: H4
+        {'cell_type': 'markdown', 'source': ['## H2 на расстоянии 8']},             # 9: H2
+        {'cell_type': 'markdown', 'source': ['## H2 на расстоянии 9']},             # 10: H2
+    ]
+    return cells
+
+
+def test_inv_vis102_detectors_rule_order_window_and_source():
+    """VIS-102, детекторы: приоритет ATX relaxed → bold-лид → предшествующий ATX H2–H4 (окно 8) → «Слайд N»;
+    заголовок вне source ловится."""
+    build = _load_build()
+    cells = _synthetic_cells()
+    # 1) ATX relaxed по первой непустой строке (пустые строки перед `##` допустимы)
+    assert build._deck_slide_title({'cells': [2], 'n': 0}, cells) == 'Заголовок после пустых'
+    assert build._deck_slide_title({'cells': [1], 'n': 0}, cells) == 'Итоги'
+    # 2) bold-лид приоритетнее предшествующего ATX; хвостовая точка снята
+    assert build._deck_slide_title({'cells': [4], 'n': 0}, cells) == 'Что получилось'
+    assert build._deck_slide_title({'cells': [5], 'n': 0}, cells) == 'Двойное подчёркивание'
+    # 3) ATX relaxed приоритетнее bold-лида: вторая markdown-ячейка даёт ATX
+    assert build._deck_slide_title({'cells': [4, 2], 'n': 0}, cells) == 'Заголовок после пустых'
+    # 4) окно 8: slide.cells[0] = 8 → окно 7..0; H2 в 0 найден; при slide.cells[0] = 9 окно 8..1, H2 в 0 — вне.
+    head = [{'cell_type': 'markdown', 'source': ['## H2 в окне']}] + \
+           [{'cell_type': 'code', 'source': ['y']} for _ in range(8)]
+    assert build._deck_slide_title({'cells': [8], 'n': 0}, head) == 'H2 в окне'
+    head2 = [{'cell_type': 'markdown', 'source': ['## H2 вне окна']}] + \
+            [{'cell_type': 'code', 'source': ['y']} for _ in range(9)]
+    assert build._deck_slide_title({'cells': [9], 'n': 0}, head2) == 'Слайд 1'
+    # 5) H1/H5 не кандидаты (только H2–H4): H5 пропускается, H4 за ним — кандидат
+    h45 = [{'cell_type': 'markdown', 'source': ['#### H4 — кандидат']},
+           {'cell_type': 'markdown', 'source': ['##### H5 — не кандидат']},
+           {'cell_type': 'code', 'source': ['x = 1']}]
+    assert build._deck_slide_title({'cells': [2], 'n': 0}, h45) == 'H4 — кандидат'
+    # fallback «Слайд N+1», когда текста-кандидата нет
+    plain = [{'cell_type': 'markdown', 'source': ['просто текст']},
+             {'cell_type': 'code', 'source': ['x = 1']},
+             {'cell_type': 'markdown', 'source': ['без заголовка']}]
+    assert build._deck_slide_title({'cells': [2], 'n': 3}, plain) == 'Слайд 4'
+    assert build._deck_slide_title({'cells': [1], 'n': 0}, plain) == 'Слайд 1'
+    # 6) «чужой» заголовок (не подстрока source) ловится VIS-102
+    fake_slide = {'n': 0, 'cells': [1], 'title': 'Чужой заголовок'}
+    assert _vis102_problems(build, cells, fake_slide), 'заголовок вне source не пойман'
+    ok_slide = {'n': 0, 'cells': [1], 'title': 'Итоги'}
+    assert _vis102_problems(build, cells, ok_slide) == []
+
+
+# ---------------------------------------------------------------- VIS-103: чтение/колода не задеты
+
+def test_inv_vis103_reading_deck_and_notebooks_untouched(built_site):
+    """VIS-103: sum(slides)=513, sum(deck_slides)=500, 02=20/16=16; schema_version=2; ноутбуки 02/16 байт-равны
+    базе; manifest/data согласованы."""
+    env_dir = _built_env(built_site)
+    manifest = _manifest(env_dir)
+    assert manifest.get('schema_version') == SCHEMA_VERSION
+    assert len(manifest['lessons']) == 24
+    total_slides = sum(l['slides'] for l in manifest['lessons'])
+    total_deck = sum(l['deck_slides'] for l in manifest['lessons'])
+    assert total_slides == READING_SLIDES, total_slides
+    assert total_deck == DECK_SLIDES_TOTAL, total_deck
+    by_slug = {l['slug']: l for l in manifest['lessons']}
+    for slug, count in PILOT_DECK.items():
+        assert by_slug[slug]['deck_slides'] == count, (slug, by_slug[slug]['deck_slides'])
+        data = json.loads((env_dir / 'data' / f'{slug}.json').read_text(encoding='utf-8'))
+        assert data.get('schema_version') == SCHEMA_VERSION
+        assert len(data['deck']['slides']) == count
+        assert by_slug[slug]['deck_slides'] == len(data['deck']['slides'])
+    # Ноутбуки 02/16 байт-равны базе задачи (metadata.slideshow не трогался).
+    base = _base_commit()
+    for num, slug in PILOTS.items():
+        rel = _pilot_nb_path(num).relative_to(ROOT).as_posix()
+        base_bytes = _git('show', f'{base}:{rel}')
+        assert base_bytes is not None, (base, rel)
+        assert hashlib.sha256(base_bytes).hexdigest() == \
+            hashlib.sha256(_pilot_nb_path(num).read_bytes()).hexdigest(), (slug, 'ноутбук изменён')
+
+
+# ---------------------------------------------------------------- VIS-104: границы 09d
+
+def _first_commit_touching(rel, cwd=ROOT):
+    out = _git('log', '--format=%H', '--reverse', '--', rel, cwd=cwd)
+    if out is None:
+        return None
+    lines = [ln.strip() for ln in out.decode('utf-8').splitlines() if ln.strip()]
+    return lines[0] if lines else None
+
+
+def _implementation_commit(cwd=ROOT):
+    """Коммит, добавивший tests/test_VIS09d.py (закрывающий коммит задачи для VIS-104)."""
+    return _first_commit_touching('tests/test_VIS09d.py', cwd=cwd)
+
+
+def _start_commit(cwd=ROOT):
+    impl = _implementation_commit(cwd)
+    if impl is None:
+        return None
+    out = _git('rev-parse', impl + '^', cwd=cwd)
+    return out.decode('ascii').strip() if out else None
+
+
+def _base_commit(cwd=ROOT):
+    """База задачи (START); пока реализация не закоммичена — HEAD (коммит спеки)."""
+    start = _start_commit(cwd)
+    if start:
+        return start
+    out = _git('rev-parse', 'HEAD', cwd=cwd)
+    return out.decode('ascii').strip() if out else None
+
+
+def _paths(base, end=None, cwd=ROOT):
+    if end is not None:
+        out = _git('diff', '--name-only', base, end, cwd=cwd)
+        if out is None:
+            return None
+        return [ln for ln in out.decode('utf-8').splitlines() if ln]
+    diff = _git('diff', '--name-only', base, cwd=cwd)
+    untracked = _git('ls-files', '--others', '--exclude-standard', cwd=cwd)
+    if diff is None or untracked is None:
+        return None
+    return sorted({ln for ln in diff.decode('utf-8').splitlines() + untracked.decode('utf-8').splitlines() if ln})
+
+
+def outside_allowed(paths):
+    return [p for p in paths if not any(re.match(rx, p) for rx in ALLOWED_RX)]
+
+
+def in_forbidden(paths):
+    return [p for p in paths if any(re.search(rx, p) for rx in FORBIDDEN_RX)]
+
+
+def test_inv_vis104_boundary_task_diff_within_allowed():
+    """VIS-104: дифф START..<закрывающий VIS-09d> ⊆ «Разрешённые пути»; путей из «Не входит» нет; тест,
+    deck.js и build.py входят в дифф."""
+    impl = _implementation_commit()
+    if impl is None:
+        pytest.skip('нет коммита реализации VIS-09d (tests/test_VIS09d.py ещё не закоммичен)')
+    start = _start_commit()
+    assert start is not None
+    subject = (_git('log', '-1', '--format=%s', impl) or b'').decode('utf-8')
+    assert subject.startswith('VIS-09d:'), subject
+    task = _paths(start, impl)
+    assert task, 'дифф VIS-09d пуст — граничный тест не проверил бы ничего'
+    for rel in ('tests/test_VIS09d.py', 'env/js/deck.js', 'env/build.py'):
+        assert rel in task, f'{rel} не вошёл в дифф VIS-09d'
+    assert outside_allowed(task) == [], f'вне разрешённых путей: {outside_allowed(task)}'
+    assert in_forbidden(task) == [], f'пути из «Не входит»: {in_forbidden(task)}'
+
+
+def test_inv_vis104_detector_lists():
+    """VIS-104, детектор списков: разрешённые пути проходят; ноутбуки, figures, env/manifest, design, site,
+    docs/decisions, backlog/PROGRESS, чужие тесты/спеки, чужие отчёты — forbidden."""
+    allowed = [
+        'specs/VIS-09d.md', 'env/build.py', 'env/js/deck.js', 'env/css/app.css', 'env/README.md',
+        'tests/test_VIS09d.py', 'tests/test_VIS09b.py', 'tests/test_VIS09c.py', 'tests/test_ENV01.py',
+        'tests/README.md', 'reports/coder-VIS-09d.md', 'reports/tester-VIS-09d.md',
+        'reports/reviewer-VIS-09d.md', 'reports/cycles/VIS-09d-round-1.json',
+    ]
+    assert outside_allowed(allowed) == []
+    assert in_forbidden(allowed) == []
+    banned = [
+        '1. Дизайн и анализ экспериментов/02. X/lecture.ipynb',
+        '1. Дизайн и анализ экспериментов/16. X/lecture.ipynb',
+        'figures/runner.py', 'figures/l16/manifest.json', 'course_viz/archetypes.py',
+        'design/tokens.json', 'site/build_site.py', 'env/manifest.json', 'env/data/l02.json',
+        'tests/test_VIS09a.py', 'tests/test_ENV68.py', 'tests/test_AI_core_untouched.py',
+        'tests/test_VIS08a.py', 'tests/test_VIS13.py', 'tests/test_VIS01.py',
+        'specs/VIS-09b.md', 'docs/decisions/0047-visual-language.md',
+        'IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md', 'README.md',
+        'reports/coder-VIS-09b.md', 'reports/cycles/VIS-09b-round-1.json',
+    ]
+    for path in banned:
+        assert in_forbidden([path]), path
+        assert outside_allowed([path]), path
+
+
+def _synthetic_repo(tmp_path, commits):
+    repo = tmp_path / 'repo'
+    repo.mkdir(parents=True)
+    if _git('init', '-q', cwd=repo) is None:
+        pytest.skip('в окружении нет git: синтетическая история для детектора невозможна')
+    shas = []
+    for msg, rels in commits:
+        for rel in rels:
+            path = repo / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(msg + '\n', encoding='utf-8')
+        ok = _git('add', '-A', cwd=repo) is not None
+        ok = ok and _git('-c', 'user.name=vis09d', '-c', 'user.email=vis09d@example.com',
+                         'commit', '-q', '-m', msg, cwd=repo) is not None
+        head = _git('rev-parse', 'HEAD', cwd=repo) if ok else None
+        sha = head.decode('ascii').strip() if head else None
+        assert sha and sha not in shas, f'синтетический коммит «{msg}» не создан'
+        shas.append(sha)
+    return repo, shas
+
+
+def test_inv_vis104_detector_synthetic_history(tmp_path):
+    """VIS-104, детектор на синтетической истории: правка после закрывающего коммита не входит в дифф задачи;
+    запрещённый путь внутри задачи ловится; путь вне списка — outside_allowed."""
+    repo, (base, spec, task, _later) = _synthetic_repo(tmp_path / 'later', [
+        ('base', ['README.md']), ('spec', ['specs/VIS-09d.md']),
+        ('task', ['tests/test_VIS09d.py', 'env/js/deck.js']),
+        ('later', ['figures/runner.py'])])
+    assert _implementation_commit(cwd=repo) == task
+    assert _start_commit(cwd=repo) == spec
+    paths = _paths(spec, task, cwd=repo)
+    assert paths == ['env/js/deck.js', 'tests/test_VIS09d.py'], paths
+    assert outside_allowed(paths) == [] and in_forbidden(paths) == []
+    assert 'figures/runner.py' in _paths(spec, 'HEAD', cwd=repo)
+    assert in_forbidden(_paths(spec, 'HEAD', cwd=repo)) == ['figures/runner.py']
+    repo, (base, spec, task, _later) = _synthetic_repo(tmp_path / 'mutant', [
+        ('base', ['README.md']), ('spec', ['specs/VIS-09d.md']),
+        ('task', ['tests/test_VIS09d.py', 'figures/runner.py']),
+        ('later', ['tests/test_B05.py'])])
+    mutant = _paths(spec, task, cwd=repo)
+    assert in_forbidden(mutant) == ['figures/runner.py']
+    assert outside_allowed(mutant) == ['figures/runner.py']
+
+
+# ---------------------------------------------------------------- браузерные проверки (headless; без браузера — skip)
+
+def _browser():
+    env26 = pytest.importorskip('test_ENV26')
+    if not env26._find_browser():
+        pytest.skip('нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена')
+    return env26
+
+
+def _open_slide(env26, cdp, origin, slug, n_slide):
+    url = f'{origin}/read.html?view=slides&slide={n_slide}#{slug}'
+    cdp.call('Page.navigate', {'url': url})
+    assert env26._wait(cdp, "document.querySelector('.deck-canvas') !== null", timeout=40), 'слайд не открылся'
+    env26._wait(cdp, "document.fonts.status === 'loaded'", timeout=20)
+    env26._wait(cdp, "document.querySelectorAll('.deck-canvas .deck-cell').length > 0", timeout=20)
+
+
+_FACTS_JS = r"""(() => {
+  const stage = document.querySelector('.deck-stage');
+  const m = /scale\(([\d.]+)\)/.exec(stage.style.transform || '');
+  const k = m ? parseFloat(m[1]) : 1;
+  const canvas = document.querySelector('.deck-canvas');
+  const cs = getComputedStyle(canvas);
+  const ZERO = /[\u200b-\u200f\u2028-\u202f\u2060\ufeff]/g;
+  const hidden = (el) => {
+    for (let a = el; a && a.nodeType === 1; a = a.parentElement) {
+      const s = getComputedStyle(a);
+      if (s.display === 'none' || s.visibility === 'hidden' || s.visibility === 'collapse') return true;
+    }
+    return false;
+  };
+  let minSize = Infinity, visibleCount = 0;
+  const walker = document.createTreeWalker(canvas, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode, el = node.parentElement;
+    if (!el) continue;
+    if (el.closest('.vlist-s, .strut')) continue;
+    if (el.closest('.katex-mathml')) continue;
+    if (!(node.nodeValue || '').replace(ZERO, '').trim()) continue;
+    if (hidden(el)) continue;
+    const size = parseFloat(getComputedStyle(el).fontSize);
+    if (Number.isFinite(size)) { minSize = Math.min(minSize, size); visibleCount += 1; }
+  }
+  const over = document.querySelector('.deck-overflow');
+  return {
+    k, minSize, visibleCount,
+    indicator: !!over && getComputedStyle(over).display !== 'none',
+    overflow: cs.overflow,
+    body: cs.getPropertyValue('--slide-font-body').trim(),
+    title: cs.getPropertyValue('--slide-font-title').trim(),
+    lead: cs.getPropertyValue('--slide-font-lead').trim(),
+    canvasOverflow: canvas.scrollHeight - canvas.clientHeight,
+    katex: canvas.querySelectorAll('.katex').length,
+    n: document.querySelectorAll('.deck-canvas .deck-cell').length,
+  };
+})()"""
+
+FORMULA_RX = re.compile(r'\$[^$\n]+\$|\$\$|\\\(|\\\[|\\begin\{')
+
+
+def _formula_text_slide(datas):
+    """Самый длинный текстовый слайд с формулой (KaTeX) — тот же выбор, что VIS-28 браузерный."""
+    best = None
+    for slug, data in datas.items():
+        cells = {c['i']: c for c in data.get('cells') or []}
+        for slide in (data.get('deck') or {}).get('slides') or []:
+            if slide.get('layout') not in ('text', 'columns') or not (slide.get('text_chars') or 0):
+                continue
+            source = ''.join((cells.get(i) or {}).get('source') or ''
+                             for i in slide.get('cells') or []
+                             if (cells.get(i) or {}).get('type') == 'markdown')
+            if not FORMULA_RX.search(source):
+                continue
+            if best is None or slide['text_chars'] > best[2]:
+                best = (slug, slide['n'], slide['text_chars'])
+    return best
+
+
+def test_inv_vis100_browser_font_floor_on_overflow_slide(built_site):
+    """VIS-100 (браузер, стенд): computed кегль видимого текста переполненного слайда с формулой ≥ N × k;
+    индикатор переполнения сохраняется, canvas не обрезает (overflow != hidden)."""
+    env26 = _browser()
+    env_dir = _built_env(built_site)
+    datas = _lesson_data(env_dir, _manifest(env_dir))
+    n = _min_font()
+    pick = _formula_text_slide(datas)
+    assert pick, 'нет текстового слайда с формулой (KaTeX) для браузерной проверки кегля'
+    slug, n_slide, _ = pick
+    with env26._static_server(env_dir) as origin:
+        with env26._headless() as cdp:
+            cdp.call('Emulation.setDeviceMetricsOverride',
+                     {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
+            _open_slide(env26, cdp, origin, slug, n_slide)
+            facts = env26._evaluate(cdp, _FACTS_JS)
+            assert facts['k'] > 0 and facts['katex'] > 0, facts
+            assert facts['visibleCount'] > 0, facts
+            assert facts['minSize'] >= n * facts['k'] - 0.5, (facts, n)
+            assert facts['overflow'] != 'hidden', facts
+            assert facts['indicator'], 'индикатор переполнения на самом длинном слайде с формулой пропал'
+
+
+def _browser_overflow_facts(env26, cdp, origin, slug, count):
+    """Замеры всех слайдов колоды slug: индикатор, computed --slide-font-* и минимальный кегль."""
+    facts = {}
+    for n_slide in range(count):
+        _open_slide(env26, cdp, origin, slug, n_slide)
+        facts[n_slide] = env26._evaluate(cdp, _FACTS_JS)
+    return facts
+
+
+def test_inv_vis101_browser_pilots_overflow_subset_and_n(built_site):
+    """VIS-101 (браузер, 02/16): множество переполненных после (а) ⊆ PRE_OVERFLOW; на каждом переполненном
+    --slide-font-body == N (лестница исчерпана); на непереполненных кегль сброшен к дефолту (removeProperty);
+    видимый текст ≥ N × k; индикатор не на «невидимых» слайдах."""
+    env26 = _browser()
+    env_dir = _built_env(built_site)
+    n = _min_font()
+    font = _slide_tokens()['font']
+    facts_out = {}
+    with env26._static_server(env_dir) as origin:
+        with env26._headless() as cdp:
+            cdp.call('Emulation.setDeviceMetricsOverride',
+                     {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
+            for slug, count in PILOT_DECK.items():
+                facts = _browser_overflow_facts(env26, cdp, origin, slug, count)
+                facts_out[slug] = facts
+                over = {k for k, v in facts.items() if v['indicator']}
+                assert over <= PRE_OVERFLOW[slug], (slug, 'новое переполнение', sorted(over - PRE_OVERFLOW[slug]))
+                for k, v in facts.items():
+                    assert v['visibleCount'] > 0, (slug, k, v)
+                    assert v['minSize'] >= n * v['k'] - 0.5, (slug, k, v, n)
+                    assert v['overflow'] != 'hidden', (slug, k, v)
+                    body = float(v['body'].replace('px', ''))
+                    title = float(v['title'].replace('px', ''))
+                    if v['indicator']:
+                        assert body == n, (slug, k, 'переполнение не при N', v['body'])
+                    elif k in PRE_OVERFLOW[slug]:
+                        # слайд сократил переполнение автокеглем и влез: тело < дефолта, но ≥ N
+                        assert n <= body <= font['body'], (slug, k, 'кегль вне [N, дефолт]', v['body'])
+                        assert title >= n, (slug, k, v['title'])
+                    else:
+                        # слайд не переполнялся вовсе: кегль сброшен к дефолту (removeProperty)
+                        assert body == font['body'], (slug, k, 'кегль не сброшен', v['body'])
+                        assert title == font['title'], (slug, k, v['title'])
+    # Факт для отчёта (site_out/ ignored): какие слайды остались переполненными и их кегли.
+    out = ROOT / 'site_out' / 'vis09d'
+    out.mkdir(parents=True, exist_ok=True)
+    summary = {s: {str(k): {'indicator': v['indicator'], 'body': v['body'], 'title': v['title'],
+                            'lead': v['lead'], 'minSize': v['minSize'], 'k': v['k']}
+                   for k, v in f.items()} for s, f in facts_out.items()}
+    (out / 'browser-overflow-facts.json').write_text(
+        json.dumps(summary, ensure_ascii=False, indent=1), encoding='utf-8')
+    print('VIS-101 overflow after:', {s: sorted(k for k, v in f.items() if v['indicator'])
+                                     for s, f in facts_out.items()})

@@ -168,6 +168,50 @@ function showLayoutError(slide) {
   layer.appendChild(errorBox);
 }
 
+// Переполнение: тело выше холста не обрезается и не масштабируется ниже N — видимый индикатор.
+// Меряем в координатах холста (offset* не зависят от transform: scale(k)).
+function contentOverflow() {
+  const body = canvas && canvas.querySelector('.deck-body');
+  if (!canvas || !body) return false;
+  let contentBottom = 0;
+  for (const child of body.children) contentBottom = Math.max(contentBottom, child.offsetTop + child.offsetHeight);
+  return contentBottom > body.clientHeight + 1 || body.scrollHeight > body.clientHeight + 1
+    || canvas.scrollHeight > canvas.clientHeight + 1;
+}
+
+// VIS-09d: авто-уменьшение кегля текста при переполнении. Уменьшаются только текстовые переменные
+// (заголовок/KaTeX, подзаголовок, тело); caption уже равен N и не трогается, фигуры не масштабируются.
+// Ступени 4 px: значение = max(N, дефолт − 4·s), N = --slide-font-min. Ни одна ступень не ниже N.
+const SHRINK_STEP = 4;
+const SHRINK_VARS = ['--slide-font-title', '--slide-font-lead', '--slide-font-body'];
+
+function autoShrink() {
+  if (!canvas) return;
+  // canvas переиспользуется между рендерами: inline-переменные прошлого слайда сбрасываем к :root.
+  for (const name of SHRINK_VARS) canvas.style.removeProperty(name);
+  if (!contentOverflow()) return;
+  const min = cssPx('--slide-font-min');
+  if (!(min > 0)) return;
+  const defaults = {};
+  let steps = 0;
+  for (const name of SHRINK_VARS) {
+    defaults[name] = cssPx(name);
+    steps = Math.max(steps, Math.ceil(Math.max(0, defaults[name] - min) / SHRINK_STEP));
+  }
+  // KaTeX рисует скрипты (`.mtight`) кеглем 0.5em от `.katex`: на слайдах с формулой пол кегля
+  // заголовка — 2N, иначе видимый текст формулы ушёл бы ниже N (VIS-28).
+  const hasKatex = !!canvas.querySelector('.katex');
+  for (let s = 1; s <= steps; s++) {
+    for (const name of SHRINK_VARS) {
+      const floor = name === '--slide-font-title' && hasKatex ? min * 2 : min;
+      const value = Math.max(floor, defaults[name] - SHRINK_STEP * s);
+      canvas.style.setProperty(name, value + 'px');
+    }
+    // Чтение offsetHeight/scrollHeight после setProperty форсирует reflow — замер актуален.
+    if (!contentOverflow()) return;
+  }
+}
+
 function renderSlide() {
   if (!deck || !deck.slides || !deck.slides.length) return;
   if (!canvas) {
@@ -220,13 +264,8 @@ function renderSlide() {
     stage.textContent = '';
     stage.appendChild(canvas);
   }
-  // Переполнение: тело выше холста не обрезается и не масштабируется ниже N — видимый индикатор.
-  // Меряем в координатах холста (offset* не зависят от transform: scale(k)).
-  let contentBottom = 0;
-  for (const child of body.children) contentBottom = Math.max(contentBottom, child.offsetTop + child.offsetHeight);
-  const overflow = contentBottom > body.clientHeight + 1 || body.scrollHeight > body.clientHeight + 1
-    || canvas.scrollHeight > canvas.clientHeight + 1;
-  if (overflow) {
+  autoShrink();
+  if (contentOverflow()) {
     const mark = document.createElement('div');
     mark.className = 'deck-overflow';
     mark.setAttribute('role', 'status');
