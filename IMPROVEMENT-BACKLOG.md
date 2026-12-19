@@ -2036,16 +2036,17 @@ ADR 0034 — D3.1; текст ADR согласован с `design/tokens.json` (
 **Урок:** тестеру задачи — включать в обязательный прогон ENV-68/ENV-181 (сканер литералов «slides N»), если задача добавляет тесты.
 
 ### VIS-13 · Ре-бейзлайн стражей ENV-58 и VIS-09c после VIS-08a (позиционные id и перекраска 02/04)
-**Статус:** spec (спека `specs/VIS-13.md`, 2026-12-19: Т.1 `test_ENV58.py` — ENV-178: **base64 в markdown 02 = 0** (ужесточение, не ослабление —
-докстринг/`specs/ENV-58.md:43-45` требуют «картинок в markdown нет»; две иллюстрации → файлы `assets/l02_evidence_pyramid.png`/
-`l02_pregnancy_test.jpeg`), `OLD_CELLS` 14→13 (−c41; c77→c76, c101→c100), `C101_SHA256`→`C100_SHA256`; Т.2 `test_VIS09c.py` — VIS-79
-`C101_*`→`C100_*` (light `89fc273c…`, dark `74a56d5e…`), totals 207→203 / 1252→1244, `l02.static_figures` 19→18, VIS-82 → `c100`;
-Т.3 `tests/test_VIS13.py` (VIS-105…107 + детекторы); Т.4 4 строки `ALLOWED_RX`; Т.5 README) · **Трудоёмкость:** S · **Найдено:** 2026-12-19, кодер VIS-08a (расхождения 1–2): в VIS-08a сняты 4 статичных
+**Статус:** done (2026-12-20, ревью PASS; коммиты `b2af1ff` кодер (ENV-58/VIS-09c/`test_VIS13`), `7ca095c` кодер круг 2 (удалены 16
+сирот `figures/l02|l04`; VIS-108; VIS-107), `9650691` тестер (13 тестов; реальная VIS-79 с подменённым `REPORT_PATH`), `6b7c50c`
+ревьюер; инварианты VIS-105…108; итог: ENV-178 — base64=0 (ужесточение; файлы-иллюстрации в assets), `OLD_CELLS` 13, `C100_SHA256`
+(`89fc273c…`/`74a56d5e…`), VIS-79 totals 203/1244/`l02.static_figures` 18, VIS-82 `c100`, 0 сирот в 24 `figures/<slug>/`; прогоны:
+тестер 309 passed / 10 skipped, ревьюер 241 passed / 7 skipped; нативно rc 0) · **Трудоёмкость:** S ·
+**Найдено:** 2026-12-19, кодер VIS-08a (расхождения 1–2): в VIS-08a сняты 4 статичных
 ячейки-дубля и перекрашены фигуры 01/02/04/05 → позиционные адреса сдвинулись (l02 `c77→c76`, `c101→c100`; l04 `c16→c15`,
 `c37→c35`, `c75→c72`, `c51→c49`, `c78→c75`), у l02 `c101` (peeking) изменился SVG (перекраска D4 → `foreign_color` 76→40).
 Красные: `tests/test_ENV58.py` — `test_inv_178_l02_markdown_has_no_base64_images`, `test_inv_178_detector_returned_picture_is_red`,
-`test_inv_58_2_manifest_matches_notebook_and_files` (ENV-178 требует base64-иллюстрации в markdown 02; `OLD_CELLS`/`c101` — байты-эталон
-и старые id); `tests/test_VIS09c.py` — VIS-79 (`c101` sha, totals 207/1252, `static_figures l02 == 19`), детектор VIS-79, VIS-82
+`test_inv_58_2_manifest_matches_notebook_and_files` (ENV-178 требует, чтобы base64 в markdown 02 не было; `OLD_CELLS`/`c101` — байты-эталон
+и старые id; спеке VIS-08a ошибочно приписано обратное — исправлено в VIS-13); `tests/test_VIS09c.py` — VIS-79 (`c101` sha, totals 207/1252, `static_figures l02 == 19`), детектор VIS-79, VIS-82
 (`cells['c101']` → KeyError после сдвига). `metadata.slideshow` не менялся (VIS-99/VIS-80/VIS-83 зелёные).
 **Что:** ре-бейзлайн без ослабления: ENV-58 — 02: base64-иллюстрации вынесены в `assets/` (VIS-08a Т.5) → ENV-178 переформулировать
 («base64 в markdown 02 нет; картинки — файлы assets/»), `OLD_CELLS`/id — по факту (`c100` вместо `c101`; сверить, что за ячейки),

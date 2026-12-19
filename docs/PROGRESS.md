@@ -1053,3 +1053,9 @@ c35, TUvTnG90daBO; `E2tV7JY0ibGs` оставлен — VIS-09c), GIF→кадр�
 VIS-09c VIS-79/82 (3) → VIS-13); VIS-13 — спека готова (`specs/VIS-13.md`: ENV-178 — base64 в markdown 02 = 0 (ужесточение),
 `OLD_CELLS`/`c101→c100`, `C101→C100` sha (`89fc273c…`/`74a56d5e…`), totals 203/1244, `l02.static_figures` 18, VIS-82 → `c100`;
 VIS-105…107; реализация — кодер/тестер/ревьюер); VIS-08a — ревьюер на очереди.**
+
+**VIS-13 закрыт 2026-12-20 (ревью PASS, `6b7c50c`):** ENV-178 — base64 в markdown 02 = 0 (ужесточение; иллюстрации — файлы
+`assets/l02_evidence_pyramid.png`/`l02_pregnancy_test.jpeg`), `OLD_CELLS` 13, `C100_SHA256` (`89fc273c…`/`74a56d5e…`), VIS-79 totals
+203/1244/`l02.static_figures` 18, VIS-82 `c100`, 16 сирот `figures/l02|l04` удалены, VIS-108 — 0 сирот в 24 `figures/<slug>/`;
+коммиты `b2af1ff`, `7ca095c` (кодер), `9650691` (тестер), `6b7c50c` (ревьюер); тестер 309 passed / 10 skipped, ревьюер 241 passed /
+7 skipped; нативно rc 0. **VIS-08a — остаётся ревьюер (последний шаг).**
