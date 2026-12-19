@@ -527,14 +527,17 @@ def test_inv_2_alt_count_and_format_on_corpus(corpus):
 # аудита V1; семинары, созданные после аудита, исключаются из него явным списком, а их растровые выводы проверяются
 # отдельно: alt по правилу V1 (figure_alts/add_alts), с детекторами. Ожидание не ослаблено.
 POST_AUDIT = {"p5.ipynb": "П5 (B13-P5)", "p6.ipynb": "П6 (B13-P6)"}
-AUDIT_TOTAL = 195
+# VIS-07 добавила объясняющую code-ячейку л06 `l06-design-plane` с одним растровым выводом (image/png):
+# 196 = 195 (счёт корпуса аудита V1) + 1 (VIS-07 `l06-design-plane`), она не в POST_AUDIT и не в ENV58_RASTERS.
+AUDIT_TOTAL = 196
 
 # ENV-V1-fix: ENV-58a/b/c (2a9dad8, 41a896d, d8bf967) перевели графики-картинки markdown л02/л10/л16 в SVG-пары из кода:
 # 10 растровых вставок markdown (7 base64 в л02/л16 + 3 файла assets/*.png в л10) убраны — их отсутствие охраняет ENV-178
 # (tests/test_ENV58.py, tests/test_ENV58b.py), — а в ноутбуках появились 7 code-ячеек с PNG-выводами (+10).
 # Выводы-картинки — предмет V1 (alt через figure_alts/add_alts), поэтому по тому же прецеденту B13-P6 прирост
 # зарегистрирован явным списком «(ноутбук сборки, id ячейки) -> растровых выводов»: корпус аудита без этих ячеек
-# по-прежнему ровно 195, каждая новая ячейка — ровно своё число, весь корпус без П5/П6 — ровно 205.
+# по-прежнему ровно 195, плюс VIS-07 `l06-design-plane` (+1) — AUDIT_TOTAL = 196; каждая новая ячейка — ровно своё
+# число, весь корпус без П5/П6 — ровно 196 + 10 = 206 (195 + 10 + 1 VIS-07).
 # Идентификатор ячейки — metadata.id: сборка переписывает id в cellNNN, исходный id сохраняет в metadata.
 ENV58_RASTERS = {
     ("l02.ipynb", "l02-peeking-pvalue"): 2,  # ENV-58a: p-value по дням, середина и конец одной траектории
@@ -556,7 +559,7 @@ def _rasters_by_cell_id(cells):
     return out
 
 
-EXPECTED_TOTAL = 205  # весь корпус без П5/П6; записан отдельно, чтобы правка ENV58_RASTERS не сдвинула его молча
+EXPECTED_TOTAL = 206  # весь корпус без П5/П6: 195 + 10 ENV-58 + 1 VIS-07; записан отдельно, чтобы правка ENV58_RASTERS не сдвинула его молча
 
 
 def _inv2_total_problems(by_nb):
@@ -583,10 +586,10 @@ def _inv2_total_problems(by_nb):
 
 
 def test_inv_2_corpus_total_is_195(corpus):
-    """INV-2 (ожидание): растровых выводов в корпусе аудита Курса I 195 (аудит и спека; без П5/П6, созданных после
-    аудита, — явный список POST_AUDIT, и без code-ячеек ENV-58a/b/c — явный список ENV58_RASTERS); каждая ячейка
-    ENV-58 даёт ровно записанное число выводов, весь корпус без П5/П6 — ровно 195 + 10 = 205; при расхождении
-    см. test_inv_2_alt_count."""
+    """INV-2 (ожидание): растровых выводов в корпусе аудита Курса I 195, плюс VIS-07 `l06-design-plane` (+1) — 196
+    (аудит и спека; без П5/П6, созданных после аудита, — явный список POST_AUDIT, и без code-ячеек ENV-58a/b/c —
+    явный список ENV58_RASTERS); каждая ячейка ENV-58 даёт ровно записанное число выводов, весь корпус без П5/П6 —
+    ровно 195 + 10 + 1 = 206; при расхождении см. test_inv_2_alt_count."""
     assert EXPECTED_TOTAL == AUDIT_TOTAL + sum(ENV58_RASTERS.values()), "записанные ожидания не согласованы между собой"
     by_nb = {p.name: _rasters_by_cell_id(cells) for p, cells in corpus}
     names = set(by_nb)
@@ -619,7 +622,7 @@ def test_inv_2_corpus_total_detector_added_or_removed_raster_is_red(corpus):
     assert (total, env58) == (AUDIT_TOTAL + 1, sum(ENV58_RASTERS.values()))
     assert probs == [f"корпус аудита без ENV-58: свой счёт {AUDIT_TOTAL + 1} != {AUDIT_TOTAL}",
                      f"весь корпус без П5/П6: {EXPECTED_TOTAL + 1} != {EXPECTED_TOTAL}"], probs
-    # (−1): у l02-peeking-pvalue (2 вывода) один PNG-вывод удалён — ровно 1, итог 204
+    # (−1): у l02-peeking-pvalue (2 вывода) один PNG-вывод удалён — ровно 1, итог 205
     l02 = next(cells for p, cells in corpus if p.name == "l02.ipynb")
     j = next(k for k, c in enumerate(l02) if c.get("metadata", {}).get("id") == "l02-peeking-pvalue")
     minus = copy.deepcopy(l02)

@@ -107,7 +107,7 @@ def test_env_32_artifact_matches_notebook():
     manifest = json.loads((FIG_DIR / "manifest.json").read_text(encoding="utf-8"))
     assert manifest.get("slug") == SLUG
     assert manifest.get("notebook_sha256") == _sha256(ROOT / NB06), "манифест не совпадает с ноутбуком"
-    assert len(manifest.get("figures", [])) == 7
+    assert len(manifest.get("figures", [])) == 8
     for f in manifest["figures"]:
         for side in ("light", "dark"):
             name = f[side]
@@ -216,7 +216,7 @@ def test_env_34_site_build_reads_artifact(built_site):
 
     data = json.loads((env_dir / "data" / f"{SLUG}.json").read_text(encoding="utf-8"))
     fig_cells = [c for c in data["cells"] if "figures" in c]
-    assert len(fig_cells) == 7
+    assert len(fig_cells) == 8
     for c in fig_cells:
         assert c["figures"]["light"].endswith("-light.svg") and c["figures"]["dark"].endswith("-dark.svg")
 

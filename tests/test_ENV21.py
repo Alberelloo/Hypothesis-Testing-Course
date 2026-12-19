@@ -8,7 +8,7 @@
 - ENV-94 (контент): число кадров = число значений сетки; кадр `default == true` ровно один и совпадает
   с эталоном живого вызова `__ref` (sha256 light и dark); `text == first_text`; значения `value=`
   в repr сохранённого widget-view равны `axis.default`/`fixed[].value`.
-- ENV-96 (покрытие, часть 21a): независимый AST-пересчёт теста по 24 ноутбукам → 33 вызова
+- ENV-96 (покрытие, часть 21a): независимый AST-пересчёт теста по 24 ноутбукам → 35 вызовов
   `interact(` с распределением из спеки; кандидаты л06 = записи манифеста, у каждого один статус;
   `numcheck.py`/`num_explained.py` не читают `figures/*/interact/`.
 - ENV-32 (кадры не меняют ноутбук, synthetic slow-тест): выводы ячеек с кадрами и без равны;
@@ -62,8 +62,8 @@ STATUSES = ("ok", "static")
 REASONS = ("manual", "decorator", "in_function", "unsupported_widget", "no_parameter",
            "unsupported_output", "no_output", "mixed_output", "slow", "timeout", "error",
            "too_heavy", "not_executed")
-# specs/ENV-21.md «Зачем»: вызовы `interact(` по лекциям на 5ba0598 (сумма 33)
-AST_DISTRIBUTION = {"01": 1, "02": 2, "04": 3, "05": 4, "06": 2, "07": 2, "08": 2, "09": 2, "10": 3,
+# specs/ENV-21.md «Зачем»: вызовы `interact(` по лекциям на 5ba0598 (сумма 33); VIS-07 добавил по +1 в л07 и л09 (сумма 35)
+AST_DISTRIBUTION = {"01": 1, "02": 2, "04": 3, "05": 4, "06": 2, "07": 3, "08": 2, "09": 3, "10": 3,
                     "11": 1, "12": 5, "13": 1, "14": 1, "15": 2, "16": 2}
 # Расширение файла кадра по типу (runner: `_frame21`, `_interact_entry`); svg/png — пара `-light`/`-dark`.
 FRAME_EXT = {"svg": "svg", "png": "png", "plotly": "plotly.json", "html": "html", "txt": "txt"}
@@ -349,7 +349,7 @@ def test_env_94_default_frame_equals_live_output():
 # ---------------------------------------------------------------- ENV-96: покрытие (часть 21a)
 
 def test_env_96_ast_recount_and_statuses():
-    """ENV-96 (часть 21a): независимый AST-пересчёт по 24 ноутбукам — 33 вызова с распределением из
+    """ENV-96 (часть 21a): независимый AST-пересчёт по 24 ноутбукам — 35 вызовов с распределением из
     спеки; кандидаты л06 (2) соответствуют записям манифеста, у каждого ровно один статус;
     `numcheck.py`/`num_explained.py` не читают `figures/*/interact/`."""
     runner = _load("figures_runner", ROOT / "figures" / "runner.py")
@@ -369,7 +369,7 @@ def test_env_96_ast_recount_and_statuses():
         if n:
             per_lesson[slug[1:]] = n
         total += n
-    assert total == 33 and per_lesson == AST_DISTRIBUTION, per_lesson
+    assert total == 35 and per_lesson == AST_DISTRIBUTION, per_lesson
 
     manifest = _manifest(SLUG)
     entries = manifest["interact"]

@@ -247,7 +247,8 @@ def _theme_blocks(css):
             continue
         decls = dict(re.findall(r"(--[\w-]+)\s*:\s*([^;]+);", m.group(2)))
         if s == ":root":
-            base.update(decls)
+            # VIS-09b: темо-независимые токены слайда не считаются переменными тем/боксов
+            base.update({k: v for k, v in decls.items() if not k.startswith("--slide-")})
         else:
             key = "dark" if s == ':root[data-theme="dark"]' else ("system" if ":not(" in s else "light")
             themes.setdefault(key, {}).update(decls)

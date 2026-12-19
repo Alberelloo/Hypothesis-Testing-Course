@@ -1023,6 +1023,10 @@ ALLOWED_RX = [
     r"^specs/ENV-68\.md$",
     r"^reports/(coder|tester|reviewer)-ENV-68\.md$",
     r"^reports/cycles/ENV-68-.*\.json$",
+    # VIS-10 (ре-бейзлайн тестов-стражей после VIS-02b/VIS-07/VIS-09b): тест-контроль, отчёты, циклы (спека — строкой выше).
+    r"^tests/test_VIS10\.py$",
+    r"^reports/(coder|tester|reviewer)-VIS-10\.md$",
+    r"^reports/cycles/VIS-10-.*\.json$",
 ]
 
 
