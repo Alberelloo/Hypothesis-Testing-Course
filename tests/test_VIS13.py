@@ -16,7 +16,8 @@
   VIS-106 (контентный+детектор)  VIS-09c (VIS-79/82) зелёный: `C100_*` == sha256 файлов c100; `REPORT_TOTALS` ==
                                  {static_figures 203, interact_sets 35, lessons_with_figures 23, svg_files 1244};
                                  `l02.static_figures` == 18; VIS-82 обращается к c100 (не c101); детекторы подмены
-                                 sha/totals красные; VIS-80/VIS-83 (и VIS-99 в test_VIS08a.py) не правятся.
+                                 sha/totals красные (включая вызов настоящей VIS-79 с подменённым отчётом);
+                                 VIS-80/VIS-83 (и VIS-99 в test_VIS08a.py) не правятся.
   VIS-107 (структурный+детекторы)  дифф START..<закрывающий VIS-13> ⊆ «Разрешённые пути», путей из «Не входит»
                                  (env/, design/, course_viz/, site/, ноутбуки, test_VIS08a.py,
                                  test_AI_core_untouched.py, test_V1.py, test_VIZ_figures.py, ADR,
@@ -294,20 +295,27 @@ def test_vis105_detector_base64_return_is_red():
 
 
 def test_vis105_detector_missing_or_renamed_illustration_is_red(tmp_path):
-    """VIS-105, детектор: удаление файла иллюстрации или переименование ссылки в ячейке — красные."""
+    """VIS-105, детектор: удаление файла иллюстрации или переименование ссылки в ячейке — красные (свой скан
+    и illustration_file_errors ENV-58 напрямую)."""
+    env58 = _env58()
     nb = _load(_notebook_path())
     nbdir = _notebook_path().parent
     assert illustration_problems(nb, nbdir) == []
+    assert env58.illustration_file_errors(nb) == []
     assets = tmp_path / 'assets'
     assets.mkdir()
     (assets / 'l02_pregnancy_test.jpeg').write_bytes((nbdir / 'assets' / 'l02_pregnancy_test.jpeg').read_bytes())
     assert illustration_problems(nb, tmp_path) == [
         '02: файл иллюстрации отсутствует: assets/l02_evidence_pyramid.png']
+    assert env58.illustration_file_errors(nb, tmp_path) == [
+        '02: файл иллюстрации ENV-178 отсутствует: assets/l02_evidence_pyramid.png']
     bad = copy.deepcopy(nb)
     cell = bad['cells'][6]
     cell['source'] = [_src(cell).replace('assets/l02_evidence_pyramid.png', 'assets/l02_evidence_pyramid_old.png')]
     assert illustration_problems(bad, nbdir) == [
         '02: markdown-ячейка #6: нет ссылки на assets/l02_evidence_pyramid.png']
+    assert env58.illustration_file_errors(bad, nbdir) == [
+        '02: markdown-ячейка #6: нет ссылки на иллюстрацию ENV-178 assets/l02_evidence_pyramid.png']
 
 
 # ---------------------------------------------------------------- VIS-106: VIS-09c зелёный по факту
@@ -412,6 +420,36 @@ def test_vis106_detector_sha_and_totals_substitution_is_red():
     src82 = _function_source('test_VIS09c.py', 'test_inv_vis82_hero_requires_svg_font_at_least_n')
     assert vis82_cell_problems(src82) == []
     assert vis82_cell_problems(src82.replace("'c100'", "'c101'", 1)), 'откат VIS-82 на c101 не пойман'
+
+
+def test_vis106_detector_vis79_guard_catches_totals_substitution(tmp_path):
+    """VIS-106, детектор: настоящая VIS-79 (`test_inv_vis79_figures_rebuilt_bytes_unchanged`, `REPORT_PATH` на
+    копию отчёта) краснеет на подмене totals отчёта, `l02.static_figures` и `l02.interact_sets`, а не только
+    локальный helper `report_totals_problems`."""
+    vis = _vis09c()
+    original = vis.REPORT_PATH
+    try:
+        vis.test_inv_vis79_figures_rebuilt_bytes_unchanged()      # факт на диске — зелёный
+        report = json.loads(Path(original).read_text(encoding='utf-8'))
+        mutants = []
+        for key in ('static_figures', 'svg_files'):
+            mutant = copy.deepcopy(report)
+            mutant['totals'][key] = REPORT_TOTALS[key] + 1
+            mutants.append((f'totals_{key}', mutant))
+        for key, value in (('static_figures', L02_STATIC_FIGURES - 1),
+                           ('static_figures', L02_STATIC_FIGURES + 1),
+                           ('interact_sets', 3)):
+            mutant = copy.deepcopy(report)
+            mutant['lessons']['l02'][key] = value
+            mutants.append((f'l02_{key}_{value}', mutant))
+        for label, mutant in mutants:
+            path = tmp_path / f'viz-figures-{label}.json'
+            path.write_text(json.dumps(mutant, ensure_ascii=False), encoding='utf-8')
+            vis.REPORT_PATH = path
+            with pytest.raises(AssertionError):
+                vis.test_inv_vis79_figures_rebuilt_bytes_unchanged()
+    finally:
+        vis.REPORT_PATH = original
 
 
 def test_vis106_vis80_vis83_not_weakened():
