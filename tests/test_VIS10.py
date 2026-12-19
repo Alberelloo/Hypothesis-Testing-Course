@@ -8,7 +8,10 @@
 - test_vis76_slide_tokens_do_not_leak_into_theme_palettes — для каждой темы из `_theme_blocks(css)` нет ключа
   с префиксом `--slide-`; база тем — только `--box-*` (len(base) == len(FAMILIES));
 - test_vis76_slide_token_mutation_does_not_change_box_contrast — подмена значения любого `--slide-*` (кегль
-  и впрыск цвета) не меняет `contrast_problems` (остаётся `[]`) и палитры `_theme_blocks`.
+  и впрыск цвета) не меняет `contrast_problems` (остаётся `[]`) и палитры `_theme_blocks`;
+- test_vis76_stray_root_variable_is_not_ignored — фильтр `_theme_blocks` исключает только `--slide-*`:
+  посторонняя переменная `:root` по-прежнему нарушает `len(base) == len(FAMILIES)`, а лишний `--slide-*`
+  палитры не меняет.
 """
 import re
 from pathlib import Path
@@ -75,3 +78,18 @@ def test_vis76_slide_token_mutation_does_not_change_box_contrast():
             assert t57.contrast_problems(mutated) == [], (name, new_value)
             assert t57._theme_blocks(mutated) == base_palettes, (name, new_value)
     assert len(seen) >= 13, sorted(seen)
+
+
+def test_vis76_stray_root_variable_is_not_ignored():
+    """VIS-75/VIS-76 (детектор границы фильтра): `_theme_blocks` исключает только `--slide-*` — посторонняя
+    переменная `:root` по-прежнему нарушает `len(base) == len(FAMILIES)`, а лишний `--slide-*` палитры не меняет."""
+    t57 = _t57()
+    css = _css()
+    assert ":root {" in css
+    stray = css.replace(":root {", ":root {\n  --stray-vis76: 1px;", 1)
+    assert stray != css
+    with pytest.raises(AssertionError):
+        t57._theme_blocks(stray)
+    extra_slide = css.replace(":root {", ":root {\n  --slide-stray-vis76: 1px;", 1)
+    assert extra_slide != css
+    assert t57._theme_blocks(extra_slide) == t57._theme_blocks(css)
