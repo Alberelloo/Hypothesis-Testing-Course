@@ -1014,6 +1014,9 @@ ALLOWED_RX = [
     r"^tests/test_VIS09b\.py$",
     r"^reports/(coder|tester|reviewer)-VIS-09b\.md$",
     r"^reports/cycles/VIS-09b-.*\.json$",
+    # VIS-10 (ре-бейзлайн 11 тестов-стражей после VIS-02b/VIS-07/VIS-09b): спека; остальные строки (тест-контроль, отчёты,
+    # циклы) и строки изменяемых тест-файлов добавит кодер VIS-10.
+    r"^specs/VIS-10\.md$",
     # ENV-68: хвост ENV-67 — число слайдов из манифеста, реестр идентификаторов источников Q29_IDENTIFIERS; тест, отчёты, циклы.
     r"^tests/test_Q29\.py$",
     r"^tests/test_ENV68\.py$",
