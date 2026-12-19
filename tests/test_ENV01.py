@@ -1038,6 +1038,10 @@ ALLOWED_RX = [
     r"^tests/test_VIS11\.py$",
     r"^reports/(coder|tester|reviewer)-VIS-11\.md$",
     r"^reports/cycles/VIS-11-.*\.json$",
+    # VIS-12 (докстринги tests/test_VIS09c.py без литерала «slides 513», ENV-181; VIS-88) — спека, отчёты, циклы.
+    r"^specs/VIS-12\.md$",
+    r"^reports/(coder|tester|reviewer)-VIS-12\.md$",
+    r"^reports/cycles/VIS-12-.*\.json$",
 ]
 
 
