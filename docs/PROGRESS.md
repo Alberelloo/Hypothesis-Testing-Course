@@ -1041,3 +1041,10 @@ VIS-08d (П1–П7), ядро — хвостами; VIS-89…99; первый п
 **Проверки:** Docker — 290 passed / 16 skipped; нативно `site/build_site.py` rc 0 (`env: lessons 24, slides 513`), `design/build_tokens.py
 --check` rc 0. **Найдено (вне VIS-11):** `test_ENV68.py::ENV-181` красный — `slides 513` в докстрингах `tests/test_VIS09c.py` (строки
 40, 1182) → **VIS-12** (todo, S; убрать литерал, прогнать `test_ENV68.py`).
+
+**VIS-08a (раскатка, пакет 01/02/04/05) — реализовано `9cd68b7`, тестер/ревьюер на проверке:** 5 `interact`→архетипы
+(02 c34→two_bells, c40→power_curve; 04 c16/c37→aa_barometer, c75→power_curve), сняты 4 статичных дубля (02 c41; 04 wpgH-4J28ndK,
+c35, TUvTnG90daBO; `E2tV7JY0ibGs` оставлен — VIS-09c), GIF→кадры (4), base64→assets (6), перекраска D4 (36 чужих фигур → 0),
+перевыгонка 01/02/04/05 (`--verify OK`), `preview.html` 68 пар, totals 203/1244/35, `test_VIS08a.py` (VIS-89…99), слой
+`PINNED_EDITS_VIS08A`. **Найдено:** при снятии ячеек сдвинулись позиционные id (l02 c101→c100 и др.), перекраска изменила sha → красные
+`test_ENV58` (3) и `test_VIS09c` VIS-79/82 → **VIS-13** (ре-бейзлайн без ослабления; todo).
