@@ -21,9 +21,9 @@
                                помеченные; layout ∈ {title, hero, columns, text} по правилам 09b Т.4 (проверка
                                пересчётом); слайды начинаются с `slide`; лесной график 16 — отдельный слайд и
                                единственная фигура своего слайда (круг 3); вводный текст и вывод — отдельные слайды.
-  VIS-79 (структурный)         перевыгонка не меняет байты: light/dark sha256 c101 (l02) и gen026 (l16) — эталоны;
+  VIS-79 (структурный)         перевыгонка не меняет байты: light/dark sha256 c100 (l02) и gen026 (l16) — эталоны;
                                все файлы фигур 02/16 = записям манифестов; tool_sha256 24 манифестов единый;
-                               reports/viz-figures.json totals неизменны (207/35/23/1252); дифф задачи не трогает
+                               reports/viz-figures.json totals неизменны (203/35/23/1244); дифф задачи не трогает
                                файлы фигур кроме manifest.json и не трогает отчёт.
   VIS-80 (структурный+детект.) AI-04 критерий 1 зелёный; PINNED_EDITS_VIS09C называет одну задачу VIS-09c и ровно
                                л02; правило допускает только аддитивный slideshow (иное metadata/source — красное;
@@ -35,7 +35,7 @@
                                проверяется по своему диффу ⊆ тех же разрешённых путей; детекторы списков,
                                синтетической истории и круга 3 (тема, файл фигуры, запрещённый путь).
   VIS-82 (контентный+детект.)  hero ⟺ 1 фигура & text_chars ≤ лимита & aspect > 1.2 & кегль SVG-фигуры в слоте
-                               ≥ N (кегль × слот_w / 900 ≥ N = 24): l08 — единственный hero; l02 c15/c18/c101 —
+                               ≥ N (кегль × слот_w / 900 ≥ N = 24): l08 — единственный hero; l02 c15/c18/c100 —
                                text (фигура остаётся); синтетика/мутанты с кеглем < N, квадратом и hero→text красные.
   VIS-83 (контентный+детект.)  чтение marked = auto: 513 слайдов (02 — 30, 16 — 19) независимо от меток; на всём
                                корпусе (24 занятия) чтение равно чтению без меток; мутант: смена/снятие меток
@@ -77,13 +77,14 @@ SLIDE_TYPES = ('slide', 'subslide', 'fragment')
 LAYOUTS = ('title', 'hero', 'columns', 'text')
 FIG_MIMES = ('image/png', 'image/svg', 'image/svg+xml', 'application/vnd.plotly.v1+json')
 TOOL_SHA = '25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa'
-C101_LIGHT = 'e575a4ca81e20a6bb6a63988a0571b4908d2a62589aad1538901c7cc87859304'
-C101_DARK = 'a822d4626ea34ead1c9be028bbbb3b4f4350296a09ad35590594e37cbc6e3aff'
+C100_LIGHT = '89fc273c3e4e0f27b67c1db99811313735ade58330e75e33464f85bfbec79966'
+C100_DARK = '74a56d5ea20219904f7c8227c92169cd8595e8be5d0e9e112805e06494c0f8dd'
 GEN026_LIGHT = '89cb587788b19953a93ecf2527d2588a36b64b42d24979ee57a75a107d44c232'
 GEN026_DARK = '9f1a26c936dce7978848bfba3b672b7b0be8513a8600965947d0b87a6e75fab2'
-REPORT_TOTALS = {'static_figures': 207, 'interact_sets': 35, 'lessons_with_figures': 23, 'svg_files': 1252}
+REPORT_TOTALS = {'static_figures': 203, 'interact_sets': 35, 'lessons_with_figures': 23, 'svg_files': 1244}
 # Ключевые числа слайдов (Т.2) и ячейка-источник их вывода (specs/VIS-09c.md «Математическая корректность»):
-# 115 520 — c41/`v3-02-sample-size` (л02); μ̂=0.01237, I²=57.4% — b10d-estimate-res-md (вывод b10d-estimate);
+# 115 520 — c40 (л02, позиционный id; после снятия дубля c41 в VIS-08a — та же ячейка вывода);
+# μ̂=0.01237, I²=57.4% — b10d-estimate-res-md (вывод b10d-estimate);
 # 0.018 — markdown `gen037` (круг 3: fragment слайда 8), подтверждено outputs ячеек 38/40/44.
 KEY_NUMBERS = {'l02': ['115520'], 'l16': ['0.01237', '57.4', '0.018']}
 
@@ -750,10 +751,10 @@ def _figure_file_problems(slug, manifest):
 
 
 def _figure_identity_problems(slug, manifest, figures_root=None):
-    """VIS-79: эталонные sha256 SVG c101 (l02) и gen026 (l16) + tool_sha256 манифеста."""
+    """VIS-79: эталонные sha256 SVG c100 (l02) и gen026 (l16) + tool_sha256 манифеста."""
     problems = []
     out = Path(figures_root) if figures_root is not None else FIG / slug
-    refs = {'l02': {'c101': (C101_LIGHT, C101_DARK)}, 'l16': {'gen026': (GEN026_LIGHT, GEN026_DARK)}}
+    refs = {'l02': {'c100': (C100_LIGHT, C100_DARK)}, 'l16': {'gen026': (GEN026_LIGHT, GEN026_DARK)}}
     for cell, (light, dark) in refs.get(slug, {}).items():
         entry = next((f for f in manifest.get('figures') or [] if f.get('cell') == cell), None)
         if entry is None:
@@ -773,7 +774,7 @@ def _figure_identity_problems(slug, manifest, figures_root=None):
 
 def test_inv_vis79_figures_rebuilt_bytes_unchanged():
     """VIS-79: notebook_sha256 02/16 = sha256 размеченных ноутбуков; tool_sha256 24 манифестов = 25a05e1e…1cfa;
-    light/dark c101 и gen026 = эталонам; все файлы = манифестам; reports/viz-figures.json totals неизменны; дифф
+    light/dark c100 и gen026 = эталонам; все файлы = манифестам; reports/viz-figures.json totals неизменны; дифф
     задачи не трогает файлы фигур кроме manifest.json и не трогает отчёт."""
     build = _load_fig_build()
     manifests = [(p, json.loads(p.read_text(encoding='utf-8')))
@@ -788,7 +789,7 @@ def test_inv_vis79_figures_rebuilt_bytes_unchanged():
     report = json.loads(REPORT_PATH.read_text(encoding='utf-8'))
     for key, want in REPORT_TOTALS.items():
         assert report['totals'].get(key) == want, (key, report['totals'].get(key))
-    assert report['lessons']['l02']['static_figures'] == 19 and report['lessons']['l02']['interact_sets'] == 2
+    assert report['lessons']['l02']['static_figures'] == 18 and report['lessons']['l02']['interact_sets'] == 2
     assert report['lessons']['l16']['static_figures'] == 11 and report['lessons']['l16']['interact_sets'] == 2
     task = _task_paths()
     if task is not None:
@@ -805,7 +806,7 @@ def test_inv_79_detector_changed_svg_or_tool_sha_caught():
         manifest = _fig_manifest(slug)
         assert _figure_identity_problems(slug, manifest) == []
         bad = copy.deepcopy(manifest)
-        cell = 'c101' if slug == 'l02' else 'gen026'
+        cell = 'c100' if slug == 'l02' else 'gen026'
         entry = next(f for f in bad['figures'] if f['cell'] == cell)
         entry['light_sha256'] = '0' * 64
         assert _figure_identity_problems(slug, bad), slug
@@ -1064,7 +1065,7 @@ def _deck_of_png(width=200, height=100):
 
 def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
     """VIS-82: hero ⟺ 1 фигура & text_chars ≤ лимита & aspect > 1.2 & кегль SVG в слоте ≥ N; l08 — единственный
-    hero, l02 c15/c18/c101 — text."""
+    hero, l02 c15/c18/c100 — text."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
@@ -1086,11 +1087,11 @@ def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
     assert all_heroes == [('l08', 18)], f'hero в корпусе должны быть ровно l08[18]: {all_heroes}'
     l08_heroes = [s for s in datas['l08']['deck']['slides'] if s['layout'] == 'hero']
     assert l08_heroes, 'l08: нет hero-слайда (кегль SVG 12.85 × 1728 / 900 = 24.672 ≥ 24)'
-    # l02: hero нет; фигуры c15/c18/c101 остаются на слайдах, но layout text
+    # l02: hero нет; фигуры c15/c18/c100 остаются на слайдах, но layout text
     assert not [s for s in datas['l02']['deck']['slides'] if s['layout'] == 'hero'], 'l02: hero не должен быть'
     cells = {c['id']: c for c in datas['l02']['cells']}
     by_i = {c['i']: c for c in datas['l02']['cells']}
-    for cid in ('c15', 'c18', 'c101'):
+    for cid in ('c15', 'c18', 'c100'):
         idx = cells[cid]['i']
         slide = next(s for s in datas['l02']['deck']['slides'] if idx in s['cells'])
         assert slide['layout'] == 'text', (cid, slide)

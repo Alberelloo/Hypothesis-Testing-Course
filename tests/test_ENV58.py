@@ -10,14 +10,17 @@ base64 из markdown удалён. Правки ноутбука зарегис�
 
 Инварианты:
 
-  ENV-178 (детектор л02)  в markdown-ячейках л02 нет растровых вставок `data:image/*;base64`; возвращение
-                          картинки в любую markdown-ячейку л02 — красный.
+  ENV-178 (детектор л02)  в markdown-ячейках л02 нет растровых вставок `data:image/*;base64` (T.5 VIS-08a:
+                          base64 → assets); две иллюстрации — файлы `assets/l02_evidence_pyramid.png` (ячейка `#6`)
+                          и `assets/l02_pregnancy_test.jpeg` (`EKCHvEqVdW_c`) — существуют и упомянуты в своих
+                          markdown-ячейках; возвращение base64 в любую markdown-ячейку л02 — красный.
   ENV-58-1  структурный   новая code-ячейка стоит сразу после `BkqrvZre9LbJ`, перед `W_q-Fxdq-JWW`; её источник —
                           seed-ированная симуляция A/A z-путей (`default_rng`, `cumsum`, `sqrt`, нормальная ФР);
                           в выводах две фигуры `image/png` и печать чисел.
   ENV-58-2  структурный   манифест `figures/l02` согласован: `notebook_sha256` равен sha256 ноутбука; обе фигуры
                           новой ячейки зарегистрированы парами light/dark, sha256 файлов совпадают с записью;
-                          прежние 14 ячеек фигур на месте.
+                          прежние 13 ячеек фигур на месте (T.3 VIS-08a сняла дубль c41, позиции сдвинулись
+                          c77→c76, c101→c100).
   ENV-58-3  themes        у каждой новой пары: текст — `<text>` (matplotlibrc), light — белый холст и без тёмного
                           текста темы, dark — цвет текста тёмной темы и без белого холста.
   ENV-58-4  модель        траектория ведёт себя как в alt-текстах прежних картинок: p-value в середине теста
@@ -73,23 +76,25 @@ FIG10 = ROOT / "figures" / "l10"
 NEW_ID = "l02-peeking-pvalue"
 ANCHOR, AFTER = "BkqrvZre9LbJ", "W_q-Fxdq-JWW"   # из этих markdown-ячеек убраны base64-картинки
 L10_NEW_ID, L10_ANCHOR, L10_AFTER = "l10-recursion-steps", "6_EN73xFVmBi", "code-019"
-# 14 ячеек / 17 SVG-пар до задачи. Ячейка таблицы FWER без id, её фигура именуется по позиции (`c<индекс>`): новая ячейка
-# ENV-58a сдвинула её со 100-й на 101-ю (до VIS-02b байты совпадали с `c100-{light,dark}.svg`; эталон — C101_SHA256).
-OLD_CELLS = {"2GdBVwDU2DAP", "Cqjv9hNrZXpa", "E2tV7JY0ibGs", "JNAjYPDtFpqr", "b14-plot", "c101", "c15", "c18",
-             "c41", "c77", "ccHNAKI-eeR2", "iGIwYXzdEJtL", "uDE0R3oOeeMP", "wSztvHafQ2z0"}
-# Ре-бейзлайн круга 2 VIS-02b (2026-12-18): перевыгонка л02 под шрифт Inter сменила tight-bbox
-# фигуры FWER-ячейки (прежние байты — c100-*.svg эпохи ENV-58a: light 60a1925f…, dark 03d656ac…).
-C101_SHA256 = {"light": "e575a4ca81e20a6bb6a63988a0571b4908d2a62589aad1538901c7cc87859304",
-               "dark": "a822d4626ea34ead1c9be028bbbb3b4f4350296a09ad35590594e37cbc6e3aff"}
+# 13 ячеек / 16 SVG-пар до задачи. Ячейка таблицы FWER без id, её фигура именуется по позиции (`c<индекс>`):
+# T.3 VIS-08a сняла статичный дубль c41 — позиции сдвинулись c77→c76, c101→c100 (FWER-ячейка перекрашена).
+OLD_CELLS = {"2GdBVwDU2DAP", "Cqjv9hNrZXpa", "E2tV7JY0ibGs", "JNAjYPDtFpqr", "b14-plot", "c100", "c15", "c18",
+             "c76", "ccHNAKI-eeR2", "iGIwYXzdEJtL", "uDE0R3oOeeMP", "wSztvHafQ2z0"}
+# T.6 VIS-08a (2026-12-19): FWER-ячейка (бывш. c101) перекрашена `#e74c3c → cv.color('h1')` — sha файлов
+# c100-{light,dark}.svg взяты из figures/l02/manifest.json (запись c100), а не набраны руками.
+C100_SHA256 = {"light": "89fc273c3e4e0f27b67c1db99811313735ade58330e75e33464f85bfbec79966",
+               "dark": "74a56d5ea20219904f7c8227c92169cd8595e8be5d0e9e112805e06494c0f8dd"}
 NEW_FIGURES = [f"{NEW_ID}-{k}{theme}.svg" for k in (1, 2) for theme in ("-light", "-dark")]
 BASE64_IMG = re.compile(r"!\[[^\]]*\]\(data:image/[a-z]+;base64,|<img\b[^>]*\bsrc=\"data:image/[a-z]+;base64,")
 BASE64_ITEM = re.compile(r"!\[[^\]]*\]\(data:image/([a-z]+);base64,([^)]+)\)|<img\b[^>]*\bsrc=\"data:image/([a-z]+);base64,([^\"]+)\"")
 DARK_TEXT = "#e8eaed"     # figures/restyle.py: DARK_TEXT (--text тёмной темы)
-# ENV-178: после ENV-58a растровые вставки в markdown л02 — ровно две иллюстрации (перечень отчёта об аудите §4.2;
-# графики строит код). Ключ ячейки — id, а без id — «#<индекс>»; в скобках — mime и sha256 payload.
-ILLUSTRATIONS = {
-    ("#6", "image/png"): "d4b31fba2962300d7377295123ff9e284089eaa80c26bc6b78fe0b67d06a84ed",          # пирамида иерархии доказательности
-    ("EKCHvEqVdW_c", "image/jpeg"): "745c03b58bd3efee96f927c3897709fee86effb36777c3ae985f3fe5d589ad5c",  # ошибки I и II рода
+# ENV-178: T.5 VIS-08a вынесла обе иллюстрации л02 из base64 в assets/ — в markdown `data:image/…;base64` нет
+# (перечень пуст: любой возврат base64 — красный). Ключ ячейки — id, а без id — «#<индекс>». GIF-кадры
+# `assets/l02_power_n.png`/`assets/l02_peeking.png` — вне ENV-178 (их держит VIS-92 в test_VIS08a.py).
+ILLUSTRATIONS = {}
+ILLUSTRATION_FILES = {
+    "#6": "assets/l02_evidence_pyramid.png",           # пирамида иерархии доказательности
+    "EKCHvEqVdW_c": "assets/l02_pregnancy_test.jpeg",  # ошибки I и II рода
 }
 
 
@@ -114,8 +119,8 @@ def _src(cell):
 
 
 def base64_image_errors(nb):
-    """ENV-178 (детектор л02): каждая растровая вставка `data:image/*;base64` в markdown обязана быть иллюстрацией
-    перечня (та же ячейка, mime и payload); любая иная — ошибка; пропавшая иллюстрация перечня — тоже."""
+    """ENV-178 (детектор л02): после T.5 VIS-08a base64 в markdown л02 нет — перечень `ILLUSTRATIONS` пуст,
+    поэтому любая растровая вставка `data:image/*;base64` в любой markdown-ячейке — ошибка."""
     seen, errs = set(), []
     for k, c in enumerate(nb["cells"]):
         if c["cell_type"] != "markdown":
@@ -131,24 +136,48 @@ def base64_image_errors(nb):
                    for key, mime in sorted(ILLUSTRATIONS.keys() - seen)]
 
 
+def illustration_file_errors(nb, base_dir=None):
+    """ENV-178 (T.5 VIS-08a: base64 → assets): две бывшие base64-иллюстрации — файлы `assets/`; каждая обязана
+    существовать и быть упомянута в своей markdown-ячейке (ключ `#<индекс>` — для ячейки без id)."""
+    base = Path(base_dir) if base_dir is not None else _notebook_path().parent
+    by_index = {f"#{k}": c for k, c in enumerate(nb["cells"])}
+    by_id = {_cid(c): c for c in nb["cells"] if _cid(c)}
+    errs = []
+    for key, rel in sorted(ILLUSTRATION_FILES.items()):
+        cell = by_id.get(key) if not key.startswith("#") else by_index.get(key)
+        if cell is None or cell.get("cell_type") != "markdown":
+            errs.append(f"02: markdown-ячейка {key} иллюстрации ENV-178 не найдена")
+            continue
+        if rel not in _src(cell):
+            errs.append(f"02: markdown-ячейка {key}: нет ссылки на иллюстрацию ENV-178 {rel}")
+        if not (base / rel).is_file():
+            errs.append(f"02: файл иллюстрации ENV-178 отсутствует: {rel}")
+    return errs
+
+
 def test_inv_178_l02_markdown_has_no_base64_images():
-    """ENV-178: в markdown л02 — ровно две иллюстрации перечня (пирамида доказательности, ошибки I/II рода), графиков-картинок
-    нет; обе бывшие ячейки (`BkqrvZre9LbJ`, `W_q-Fxdq-JWW`) — текст без вставок."""
+    """ENV-178 (T.5 VIS-08a: base64 → assets): в markdown л02 base64 нет; две иллюстрации — файлы `assets/` в своих
+    ячейках (`#6` — пирамида доказательности, `EKCHvEqVdW_c` — ошибки I/II рода); обе бывшие ячейки
+    (`BkqrvZre9LbJ`, `W_q-Fxdq-JWW`) — текст без вставок."""
     nb = _load(_notebook_path())
     assert base64_image_errors(nb) == []
+    assert illustration_file_errors(nb) == []
     by = {_cid(c): c for c in nb["cells"]}
     for cid in (ANCHOR, AFTER):
         assert by[cid]["cell_type"] == "markdown" and "base64" not in _src(by[cid]), cid
     assert "Может быть, есть смысл досрочно остановить эксперимент" in _src(by[ANCHOR])   # текст ячеек не тронут
     assert "2. Гарантии критерия рассчитаны на заранее фиксированную выборку" in _src(by[AFTER])
+    assert "assets/l02_evidence_pyramid.png" in _src(nb["cells"][6])      # ячейка #6 (без id)
+    assert "assets/l02_pregnancy_test.jpeg" in _src(by["EKCHvEqVdW_c"])
 
 
 def test_inv_178_detector_returned_picture_is_red(tmp_path):
-    """ENV-178, детектор: возвращение `![](data:image/png;base64,…)` в markdown л02 (и `<img src="data:…">`), вставка в
-    другую ячейку, подмена payload иллюстрации и удаление иллюстрации — красные; нетронутая копия — зелёная."""
+    """ENV-178, детектор: возвращение `![](data:image/png;base64,…)` в markdown л02 (и `<img src="data:…">`) в любую
+    ячейку — красное; удаление/переименование файла иллюстрации — красное; нетронутая копия — зелёная."""
     path = _notebook_path()
     nb = _load(path)
     assert base64_image_errors(nb) == []
+    assert illustration_file_errors(nb) == []
     target = next(c for c in nb["cells"] if _cid(c) == ANCHOR)
     orig = _src(target)
     outside = f"02: markdown-ячейка {ANCHOR}: растровая вставка image/png вне перечня иллюстраций ENV-178"
@@ -167,15 +196,25 @@ def test_inv_178_detector_returned_picture_is_red(tmp_path):
     other["source"] = [orig_other]
     pic = next(c for c in nb["cells"] if _cid(c) == "EKCHvEqVdW_c")
     src = _src(pic)
-    assert src.count("base64,") == 1
-    changed = "02: markdown-ячейка EKCHvEqVdW_c: растровая вставка image/jpeg вне перечня иллюстраций ENV-178"
-    gone = "02: иллюстрация перечня ENV-178 отсутствует: EKCHvEqVdW_c (image/jpeg)"
-    for bad, want in ((src.replace("base64,", "base64,R0lG"), [changed, gone]),   # подмена payload: иная вставка + пропавшая
-                      (BASE64_ITEM.sub("", src), [gone])):                         # удаление иллюстрации
-        pic["source"] = [bad]
-        copy = tmp_path / f"pic_{len(bad)}.ipynb"
-        copy.write_text(json.dumps(nb, ensure_ascii=False), encoding="utf-8")
-        assert base64_image_errors(_load(copy)) == want
+    assert "base64" not in src and "assets/l02_pregnancy_test.jpeg" in src
+    inside = "02: markdown-ячейка EKCHvEqVdW_c: растровая вставка image/jpeg вне перечня иллюстраций ENV-178"
+    pic["source"] = [src, "\n", "![x](data:image/jpeg;base64,/9j/4AAQ)"]
+    (tmp_path / "pic.ipynb").write_text(json.dumps(nb, ensure_ascii=False), encoding="utf-8")
+    assert base64_image_errors(_load(tmp_path / "pic.ipynb")) == [inside]
+    # удаление/переименование файла иллюстрации (T.5 VIS-08a: base64 → assets): копия assets без jpeg — красная
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    (assets / "l02_evidence_pyramid.png").write_bytes((path.parent / "assets" / "l02_evidence_pyramid.png").read_bytes())
+    assert illustration_file_errors(nb, tmp_path) == [
+        "02: файл иллюстрации ENV-178 отсутствует: assets/l02_pregnancy_test.jpeg"]
+    (assets / "l02_pregnancy_test.jpeg").write_bytes((path.parent / "assets" / "l02_pregnancy_test.jpeg").read_bytes())
+    assert illustration_file_errors(nb, tmp_path) == []
+    bad_pic = _load(path)
+    bad_cell = next(c for c in bad_pic["cells"] if _cid(c) == "EKCHvEqVdW_c")
+    bad_cell["source"] = [_src(bad_cell).replace("assets/l02_pregnancy_test.jpeg", "assets/l02_pregnancy_test_old.jpeg")]
+    (tmp_path / "renamed.ipynb").write_text(json.dumps(bad_pic, ensure_ascii=False), encoding="utf-8")
+    assert illustration_file_errors(_load(tmp_path / "renamed.ipynb")) == [
+        "02: markdown-ячейка EKCHvEqVdW_c: нет ссылки на иллюстрацию ENV-178 assets/l02_pregnancy_test.jpeg"]
 
 
 def test_inv_58_1_new_cell_placement_source_and_outputs():
@@ -200,7 +239,7 @@ def test_inv_58_1_new_cell_placement_source_and_outputs():
 
 def test_inv_58_2_manifest_matches_notebook_and_files():
     """ENV-58-2: манифест `figures/l02` — ключ ноутбука равен sha256 файла; фигуры новой ячейки — две пары light/dark
-    с совпадающими sha256; прежние 14 ячеек (17 пар) на месте."""
+    с совпадающими sha256; прежние 13 ячеек (16 пар) на месте; фигура FWER-ячейки — c100 с новыми sha."""
     m = _load(FIG / "manifest.json")
     assert m["notebook_sha256"] == hashlib.sha256(_notebook_path().read_bytes()).hexdigest()
     by_cell = {}
@@ -210,11 +249,11 @@ def test_inv_58_2_manifest_matches_notebook_and_files():
             data = (FIG / f[side]).read_bytes()
             assert hashlib.sha256(data).hexdigest() == f[f"{side}_sha256"], f[side]
     assert OLD_CELLS <= set(by_cell), sorted(OLD_CELLS - set(by_cell))
-    assert sum(len(v) for k, v in by_cell.items() if k in OLD_CELLS) == 17
-    shifted = by_cell["c101"][0]   # фигура FWER-ячейки: сдвиг позиции не поменял ни байта картинки
-    assert (shifted["light"], shifted["dark"]) == ("c101-light.svg", "c101-dark.svg")
-    assert (shifted["light_sha256"], shifted["dark_sha256"]) == (C101_SHA256["light"], C101_SHA256["dark"])
-    assert not list(FIG.glob("c100-*.svg")), "устаревшие c100-*.svg (та же фигура, прежняя позиция) не удалены"
+    assert sum(len(v) for k, v in by_cell.items() if k in OLD_CELLS) == 16
+    shifted = by_cell["c100"][0]   # фигура FWER-ячейки: после снятия дубля c41 позиция сдвинулась на c100
+    assert (shifted["light"], shifted["dark"]) == ("c100-light.svg", "c100-dark.svg")
+    assert (shifted["light_sha256"], shifted["dark_sha256"]) == (C100_SHA256["light"], C100_SHA256["dark"])
+    assert not list(FIG.glob("c101-*.svg")), "устаревшие c101-*.svg (та же фигура, прежняя позиция) не удалены"
     new = by_cell[NEW_ID]
     assert sorted(f["light"] for f in new) == [f"{NEW_ID}-{k}-light.svg" for k in (1, 2)]
     assert sorted(f["dark"] for f in new) == [f"{NEW_ID}-{k}-dark.svg" for k in (1, 2)]
