@@ -143,15 +143,49 @@ docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /
    в списке содержит ровно 4.
 4. `env/css/app.css` не менялся (в спеке — «изменения НЕ ожидаются»); `env/README.md` дополнен оговоркой
    про пол 2N на слайдах с формулой (следствие п. 1).
-5. **`tests/test_VIS13.py::test_vis106_vis80_vis83_not_weakened` (VIS-106) краснеет — прямое противоречие
-   спеки и границ.** Спека Т.4 требует ре-бейзлайна title-проверок `tests/test_VIS09c.py` (`_expected_title`
-   и строка VIS-78 в `_vis78_problems`), а VIS-13-страж VIS-106 (`tests/test_VIS13.py:349`) разрешает в
-   `tests/test_VIS09c.py` менять только `VIS09C_REBASELINE_FNS` (4 функции VIS-79/82), иначе
-   «функция изменена». Изменять `tests/test_VIS13.py` задача запрещает («Не входит»: `test_VIS13.py`),
-   поэтому страж не правился, а его падение — следствие требуемого Т.4 изменения, а не ослабления.
-   Минимальное решение — добавить в `VIS09C_REBASELINE_FNS` (`tests/test_VIS13.py`) имена
-   `_expected_title` и `_vis78_problems` (или отдельное разрешение VIS-09d для этих двух title-проверок);
-   это делает форман/отдельная задача. Кодер тесты-стражи не подгонял.
+5. **`tests/test_VIS13.py::test_vis106_vis80_vis83_not_weakened` (VIS-106) краснел — прямое противоречие
+   спеки и границ (снято кругом 2, см. «Круг 2»).** Спека Т.4 требует ре-бейзлайна title-проверок
+   `tests/test_VIS09c.py` (`_expected_title` и строка VIS-78 в `_vis78_problems`), а VIS-13-страж VIS-106
+   (`tests/test_VIS13.py:349`) разрешал в `tests/test_VIS09c.py` менять только `VIS09C_REBASELINE_FNS`
+   (4 функции VIS-79/82), иначе «функция изменена». В круге 1 `tests/test_VIS13.py` не правился (запрет),
+   тесты-стражи не подгонялись; уточнением формана от 2026-12-20 (Т.7) разрешено ровно allowlist
+   title-функций — круг 2 ниже.
+
+## Круг 2: `tests/test_VIS13.py` (VIS-106) — разрешённые title-функции VIS-09c (Т.7)
+
+Уточнение формана (2026-12-20) в `specs/VIS-09d.md` (раздел «Уточнение формана…», Т.7).
+
+- **Что добавлено в allowlist** (`tests/test_VIS13.py`, отдельное множество с комментарием):
+  ```python
+  VIS09C_VIS09D_FNS = {
+      '_expected_title',
+      '_vis78_problems',
+  }
+  ```
+  `vis106_unchanged_problems` пропускает функции из `VIS09C_VIS09D_FNS` наряду с `VIS09C_REBASELINE_FNS`
+  (VIS-79/82); докстринг обновлён. **VIS-80/83 и прочие стражи — по-прежнему нельзя.**
+- **Точный состав по диффу:** `git diff 68ed8f2..HEAD -- tests/test_VIS09c.py` (через
+  `_function_sources` теста VIS-13) — изменены ровно две функции: `_expected_title` (VIS-31) и
+  `_vis78_problems` (VIS-78); helper'ы не менялись, новых функций нет.
+- **Новый тест** `test_vis106_vis09d_title_fns_allowed_but_vis80_vis83_guarded`:
+  `VIS09C_VIS09D_FNS == {'_expected_title', '_vis78_problems'}`; изменённые функции `test_VIS09c.py`
+  относительно коммита спеки VIS-13 = `VIS09C_REBASELINE_FNS | VIS09C_VIS09D_FNS`; `vis106_unchanged_problems`
+  на текущем дереве == []; мутанты `_expected_title`, `_vis78_problems` (изменённое тело) — **зелёные**;
+  мутанты `test_inv_vis80_ai_core_layer`, `_vis83_reading_problems`, `test_inv_vis83_reading_marked_equals_auto`
+  — **красные** (сообщение называет функцию).
+- `tests/test_ENV01.py` — без новых строк: `^tests/test_VIS13\.py$` уже в `ALLOWED_RX`.
+- **Docker (5 файлов, до коммита):** `tests/test_VIS09d.py tests/test_VIS13.py tests/test_VIS09b.py tests/test_VIS09c.py tests/test_ENV01.py -q -m "not slow" -p no:cacheprovider -rfEs` →
+  `103 passed, 8 skipped in 201.73s (0:03:21)` (skip — headless Chrome в контейнере). Лог:
+  `%TEMP%\vis09d-docker4.log`.
+- **После коммита круга 2** Docker `tests/test_VIS13.py -q -m "not slow"` проявил вторую зависимость:
+  `test_vis107_boundary_task_diff_within_allowed` — `_closing_commit` брал **последний** коммит, меняющий
+  `tests/test_VIS13.py` (им стал коммит VIS-09d с темой `VIS-09d:`), и VIS-107 ждал тему `VIS-13:`.
+  **Вынужденное дополнение в том же файле:** `_closing_commit` теперь берёт последний коммит с темой
+  `VIS-13:` (коммиты других задач, меняющие тест, закрывающим не считаются); добавлен детектор
+  `test_vis107_detector_foreign_commit_touching_test_not_closing` (синтетическая история: коммит `VIS-09d:`
+  после закрывающего VIS-13 не меняет границы VIS-13). Остальные проверки VIS-107/108 не тронуты.
+  Повторный прогон `tests/test_VIS13.py -q -m "not slow"` в Docker после коммита на чистом дереве:
+  `15 passed in 14.47s` (лог `%TEMP%\vis09d-docker6.log`).
 
 ## Проверки на края
 

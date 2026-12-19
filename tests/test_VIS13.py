@@ -117,6 +117,14 @@ VIS09C_REBASELINE_FNS = {
     'test_inv_79_detector_changed_svg_or_tool_sha_caught',
     'test_inv_vis82_hero_requires_svg_font_at_least_n',
 }
+# VIS-09d (Т.7, уточнение формана 2026-12-20): ре-бейзлайн title-проверок VIS-09c — ровно эти две функции
+# tests/test_VIS09c.py изменены VIS-09d (дифф 68ed8f2..HEAD; helper'ы не менялись): VIS-31 `_expected_title`
+# (ATX → `_deck_slide_title` + title ⊆ source) и VIS-78 (`_slide_title` → `_deck_slide_title`). VIS-80/83 и
+# прочие стражи по-прежнему не правятся.
+VIS09C_VIS09D_FNS = {
+    '_expected_title',
+    '_vis78_problems',
+}
 
 
 # ---------------------------------------------------------------- общие помощники
@@ -347,12 +355,13 @@ def vis82_cell_problems(src):
 
 
 def vis106_unchanged_problems(base_src, cur_src):
-    """VIS-106: в tests/test_VIS09c.py относительно коммита спеки правятся только VIS-79/VIS-82 и их helper;
-    VIS-80/VIS-83 (и прочие стражи) не изменены."""
+    """VIS-106: в tests/test_VIS09c.py относительно коммита спеки правятся только VIS-79/VIS-82 и их helper,
+    а также title-функции VIS-09d (`VIS09C_VIS09D_FNS`: `_expected_title`, `_vis78_problems`); VIS-80/VIS-83
+    (и прочие стражи) не изменены."""
     problems = []
     base, cur = _function_sources(base_src), _function_sources(cur_src)
     for name in sorted(set(base) | set(cur)):
-        if name in VIS09C_REBASELINE_FNS:
+        if name in VIS09C_REBASELINE_FNS or name in VIS09C_VIS09D_FNS:
             continue
         if name not in cur:
             problems.append(f'VIS-09c: функция {name} удалена')
@@ -475,6 +484,37 @@ def test_vis106_vis80_vis83_not_weakened():
     assert any('test_inv_vis80_ai_core_layer' in p for p in vis106_unchanged_problems(base_src, mutant))
 
 
+def test_vis106_vis09d_title_fns_allowed_but_vis80_vis83_guarded():
+    """VIS-106/Т.7 VIS-09d: в tests/test_VIS09c.py VIS-09d изменил ровно `_expected_title` и `_vis78_problems`
+    (title-проверки VIS-31/VIS-78) — они разрешены; правка VIS-80/83 (`test_inv_vis80_ai_core_layer`,
+    `_vis83_reading_problems`, `test_inv_vis83_reading_marked_equals_auto`) по-прежнему красная."""
+    base = _git('show', f'{SPEC_COMMIT}:tests/test_VIS09c.py')
+    if base is None:
+        pytest.skip('нет git-объекта коммита спеки VIS-13 (1953ff6)')
+    base_src = base.decode('utf-8')
+    cur_src = (TESTS / 'test_VIS09c.py').read_text(encoding='utf-8')
+    assert VIS09C_VIS09D_FNS == {'_expected_title', '_vis78_problems'}, VIS09C_VIS09D_FNS
+    base_fns, cur_fns = _function_sources(base_src), _function_sources(cur_src)
+    changed = sorted(n for n in set(base_fns) | set(cur_fns) if base_fns.get(n) != cur_fns.get(n))
+    assert changed == sorted(VIS09C_REBASELINE_FNS | VIS09C_VIS09D_FNS), changed
+
+    def mutate(src, name):
+        fn = _function_sources(src)[name]
+        lines = fn.splitlines()
+        mutated_fn = '\n'.join([lines[0], '    # mutant', *lines[1:]])
+        mutated = src.replace(fn, mutated_fn, 1)
+        assert mutated != src, name
+        return mutated
+
+    assert vis106_unchanged_problems(base_src, cur_src) == []
+    for name in sorted(VIS09C_VIS09D_FNS):
+        assert vis106_unchanged_problems(base_src, mutate(cur_src, name)) == [], name
+    for name in ('test_inv_vis80_ai_core_layer', '_vis83_reading_problems',
+                 'test_inv_vis83_reading_marked_equals_auto'):
+        problems = vis106_unchanged_problems(base_src, mutate(cur_src, name))
+        assert any(name in p for p in problems), (name, problems)
+
+
 def test_vis106_vis99_not_weakened():
     """VIS-106: VIS-99 (test_VIS08a.py) не ослаблен — функция не правится относительно коммита спеки VIS-13."""
     base = _git('show', f'{SPEC_COMMIT}:tests/test_VIS08a.py')
@@ -529,9 +569,10 @@ def _start_commit(cwd=ROOT):
 
 
 def _closing_commit(cwd=ROOT, start=None):
-    """Закрывающий коммит VIS-13: последний коммит после specs/VIS-13.md, меняющий tests/test_VIS13.py
-    (круг 1, круг 2 и правки тестера, трогающие тест-контроль; учётные коммиты формана тест не трогают и в дифф
-    задачи не входят); до первого такого коммита — None."""
+    """Закрывающий коммит VIS-13: последний коммит после specs/VIS-13.md с темой `VIS-13:`, меняющий
+    tests/test_VIS13.py (круг 1, круг 2 и правки тестера, трогающие тест-контроль; учётные коммиты формана тест
+    не трогают и в дифф задачи не входят); до первого такого коммита — None. Коммиты других задач, меняющие тест
+    (VIS-09d круг 2 — allowlist title-функций VIS-09c, тема `VIS-09d:`), закрывающим не считаются."""
     if start is None:
         start = _start_commit(cwd=cwd)
     if start is None:
@@ -539,8 +580,14 @@ def _closing_commit(cwd=ROOT, start=None):
     out = _git('log', '--format=%H', f'{start}..HEAD', '--', 'tests/test_VIS13.py', cwd=cwd)
     if out is None:
         return None
-    lines = [ln.strip() for ln in out.decode('utf-8').splitlines() if ln.strip()]
-    return lines[0] if lines else None
+    for line in out.decode('utf-8').splitlines():
+        sha = line.strip()
+        if not sha:
+            continue
+        subject = (_git('log', '-1', '--format=%s', sha, cwd=cwd) or b'').decode('utf-8')
+        if subject.startswith('VIS-13:'):
+            return sha
+    return None
 
 
 def _task_paths(cwd=ROOT, start=None):
@@ -673,6 +720,23 @@ def _synthetic_repo(tmp_path, commits):
         assert sha and sha not in shas, f'синтетический коммит «{msg}» не создан'
         shas.append(sha)
     return repo, shas
+
+
+def test_vis107_detector_foreign_commit_touching_test_not_closing(tmp_path):
+    """VIS-107/Т.7 VIS-09d: коммит другой задачи (тема `VIS-09d:`), меняющий tests/test_VIS13.py (allowlist
+    title-функций VIS-09c), не становится закрывающим коммитом VIS-13 — дифф VIS-13 считается до своего."""
+    repo, (_base, spec, task, foreign) = _synthetic_repo(tmp_path / 'foreign', [
+        ('base', ['README.md']),
+        ('spec', ['specs/VIS-13.md']),
+        ('VIS-13: ре-бейзлайн стражей', ['tests/test_VIS13.py', 'tests/test_ENV58.py']),
+        ('VIS-09d: allowlist title-функций', ['tests/test_VIS13.py']),
+    ])
+    start = _start_commit(cwd=repo)
+    assert start == spec
+    assert _closing_commit(cwd=repo, start=start) == task
+    paths = _task_paths(cwd=repo, start=start)
+    assert paths == ['tests/test_ENV58.py', 'tests/test_VIS13.py'], paths
+    assert 'tests/test_VIS13.py' in _paths_between(start, foreign, cwd=repo)
 
 
 def test_vis107_detector_synthetic_history(tmp_path):
