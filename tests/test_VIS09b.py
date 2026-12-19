@@ -78,6 +78,8 @@ TOKENS_END = '/* @tokens:slide:end */'
 
 # Фактическое число слайдов модели чтения на HEAD задачи (в спеке 09a — 510; VIS-71 требует, чтобы оно не менялось).
 READING_SLIDES = 513
+# VIS-09c: размеченные лекции (specs/VIS-09c.md Т.4/Т.6); занятия 02/16 — слаги l02/l16 в manifest/data.
+PILOTS = {'02', '16'}
 LAYOUTS = ('title', 'hero', 'columns', 'text')
 FIG_MIMES = ('image/png', 'image/svg', 'image/svg+xml', 'application/vnd.plotly.v1+json')
 
@@ -658,18 +660,28 @@ def _layout_data_problems(datas, slide_tokens=None):
 
 
 def test_vis29_layouts_are_computed_on_build(built_site):
-    """VIS-29: layout ∈ {title, hero, columns, text} в данных всех 24 занятий; auto-колода — 1:1 чтению,
-    draft=true, deck_slides == len(deck.slides), сумма колоды == сумме слайдов чтения (513)."""
+    """VIS-29 (ре-бейзлайн VIS-09c Т.6): layout ∈ {title, hero, columns, text} в данных всех 24 занятий; пилоты
+    PILOTS (`l02`, `l16`) — marked-колода (draft=false), остальные 22 — auto-колода (draft=true, 1:1 чтению);
+    deck_slides == len(deck.slides) для всех 24, сумма deck_slides == сумме длин deck.slides (marked-колоды короче
+    чтения, поэтому общая сумма уже не 513; чтение проверяет VIS-71)."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
     assert len(datas) == 24, len(datas)
     assert _layout_data_problems(datas, _slide_tokens()) == [], _layout_data_problems(datas)[:10]
-    assert all(d['deck']['split'] == 'auto' and d['deck']['draft'] is True for d in datas.values())
-    assert sum(l.get('deck_slides', 0) for l in manifest['lessons']) == READING_SLIDES
+    pilot_slugs = {f'l{s}' for s in PILOTS}
+    for slug, d in datas.items():
+        if slug in pilot_slugs:
+            assert d['deck']['split'] == 'marked' and d['deck']['draft'] is False, \
+                (slug, d['deck']['split'], d['deck']['draft'])
+        else:
+            assert d['deck']['split'] == 'auto' and d['deck']['draft'] is True, \
+                (slug, d['deck']['split'], d['deck']['draft'])
+    assert sum(l.get('deck_slides', 0) for l in manifest['lessons']) == \
+        sum(len(d['deck']['slides']) for d in datas.values())
     for lesson in manifest['lessons']:
         data = datas[lesson['slug']]
-        assert lesson.get('deck_slides') == len(data['deck']['slides']) == len(data['slides'])
+        assert lesson.get('deck_slides') == len(data['deck']['slides'])
 
 
 def test_vis29_js_does_not_choose_layout_and_overflow_is_visible():

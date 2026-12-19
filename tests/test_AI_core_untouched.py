@@ -107,6 +107,13 @@ ENV_TEXT_EDITS (ENV-29d): к ней применяется только прав
  следующее звено, критерий 1 по П6 (защита слоя ENV-37b) принимает звено ENV-60, а живость новейшего звена держит
  `_pinned60_layer_errors` (возврат к ENV-56a, к ENV-37d, к базе, пропуск и
  любая иная правка — красные). Защита записи — `test_env60_pinned_layer_guards`, детекторы — `test_neg_env60_pinned_detectors`.
+Слой VIS-09c (запись `PINNED_EDITS_VIS09C`, specs/VIS-09c.md Т.2/Т.5): в л02 (входит в CORE_KEYS) 39 существующих ячеек
+размечены аддитивным `metadata.slideshow = {"slide_type": slide|fragment}` для колоды презентации (VIS-09b); л16 вне
+CORE_KEYS — слой ей не нужен. Правило ячейки (`_metadata_errors` с ролью): `metadata` равна базе (нетронутая копия базы
+проходит критерий 1, как прежде) либо базе с добавленным ровно `{"slideshow": {"slide_type": <роль>}}`; прочие ключи
+`metadata`, `source`, `outputs`, id, тип, счётчик — по общему правилу критерия 1. Мёртвая запись, лишняя разметка и роль
+вне `slide/subslide/fragment` — красные защите слоя `_pinned_vis09c_layer_errors`; детекторы — `test_vis09c_pinned_layer_guards`
+и `tests/test_VIS09c.py` (VIS-80).
 """
 from __future__ import annotations
 
@@ -355,45 +362,50 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
     for i, (b, h) in enumerate(zip(b_cells, h_cells)):
         cid = _cell_id(b)
         label = f"{tag}: ячейка {i}" + (f" ({cid})" if cid else "")
+        sw_rec = _pinned_vis09c_rec(key, i, cid)       # VIS-09c: зарегистрированная роль metadata.slideshow (или None)
+        sw_role = sw_rec["slideshow"]["slide_type"] if sw_rec is not None else None
         pinned = _pinned_rec(key, i, cid)
         if pinned is not None:
-            errs += _pinned_cell_errors(label, b, h, pinned)
+            errs += _pinned_cell_errors(label, b, h, pinned, slideshow=sw_role)
             continue   # ENV-42b / ENV-42a / ENV-43: source записанной ячейки сверяется с зарегистрированным sha256
         pinned37b = _pinned37b_cell_rec(key, rel, cid)
         if pinned37b is not None:
-            errs += _pinned_cell_errors(label, b, h, pinned37b, md_repr=True)
+            errs += _pinned_cell_errors(label, b, h, pinned37b, md_repr=True, slideshow=sw_role)
             continue   # ENV-37b: source записанной ячейки П6 — ровно зарегистрированный sha256
         pinned46 = _pinned46_cell_rec(key, i, cid)
         if pinned46 is not None:
-            errs += _pinned_cell_errors(label, b, h, pinned46)
+            errs += _pinned_cell_errors(label, b, h, pinned46, slideshow=sw_role)
             continue   # ENV-46: source записанной ячейки анимации — ровно зарегистрированный sha256
         pinned58a = _pinned58a_cell_rec(key, cid)
         if pinned58a is not None:
-            errs += _pinned_cell_errors(label, b, h, pinned58a)
+            errs += _pinned_cell_errors(label, b, h, pinned58a, slideshow=sw_role)
             continue   # ENV-58a: source записанной markdown-ячейки — ровно зарегистрированный sha256
         pinned67 = _pinned67_cell_rec(key, cid)
         if pinned67 is not None:
-            errs += _pinned_cell_errors(label, b, h, pinned67)
+            errs += _pinned_cell_errors(label, b, h, pinned67, slideshow=sw_role)
             continue   # ENV-67: source записанной ячейки (л03 — подзаголовок раздела «Источники») — ровно зарегистрированный sha256
         pinned37c = _pinned37c_cell_rec(key, cid) if Path(rel).name == "practice.ipynb" else None
         if pinned37c is not None:
-            errs += _pinned_cell_errors(label, b, h, pinned37c, md_repr=True)
+            errs += _pinned_cell_errors(label, b, h, pinned37c, md_repr=True, slideshow=sw_role)
             continue   # ENV-37c: source записанной ячейки П2 — ровно зарегистрированный sha256
         pinned37d = _pinned37d_cell_rec(key, cid) if Path(rel).name == "practice.ipynb" else None
         if pinned37d is not None:
-            errs += _pinned_cell_errors(label, b, h, pinned37d, exec_meta=exec_meta)
+            errs += _pinned_cell_errors(label, b, h, pinned37d, exec_meta=exec_meta, slideshow=sw_role)
             continue   # ENV-37d: source записанной ячейки П1 — ровно зарегистрированный sha256
         if (key, cid) in ENV_TEXT_EDITS and b.get("cell_type") == h.get("cell_type") == "markdown":
             errs += _text_cell_errors(label, b, h)   # ENV-29d: только source, без новых чисел; outputs — как на базе
+            if sw_role is not None:
+                errs += _metadata_errors(label, b, h, sw_role)
             continue
         errs += [f"{label}: {k} изменён" for k in sorted(set(b) | set(h))
-                 if k not in ("outputs", "source", "id") and b.get(k) != h.get(k)
+                 if k not in ("outputs", "source", "id", "metadata") and b.get(k) != h.get(k)
                  and not (k == "execution_count" and Path(rel).name == "practice.ipynb"
                           and (_pinned37c_exec_ok(key, cid, h.get("execution_count"))
-                               or _pinned37d_exec_ok(key, cid, h.get("execution_count"))))
-                 and not (k == "metadata" and exec_meta
-                          and _colab_exec_dropped(b.get("metadata"), h.get("metadata")))]
-        # ENV-37c/ENV-37d: счётчик перевыполнения — только зарегистрированный; ENV-37d: metadata — база без штампов исполнения Colab
+                               or _pinned37d_exec_ok(key, cid, h.get("execution_count"))))]
+        # ENV-37c/ENV-37d: счётчик перевыполнения — только зарегистрированный; ENV-37d: metadata — база без штампов исполнения Colab;
+        # VIS-09c: metadata записанной ячейки — база либо база + аддитивный slideshow зарегистрированной роли
+        if not (exec_meta and _colab_exec_dropped(b.get("metadata"), h.get("metadata"))):
+            errs += _metadata_errors(label, b, h, sw_role)
         if _cell_id(b) != _cell_id(h):
             errs.append(f"{label}: id изменён")
         if i in shared_cells:
@@ -854,7 +866,7 @@ PINNED_EDITS = {
 
 
 def _pinned_cell_errors(label: str, b: dict, h: dict, rec: dict, md_repr: bool = False,
-                        exec_meta: bool = False) -> list[str]:
+                        exec_meta: bool = False, slideshow: str | None = None) -> list[str]:
     """Правило записанной ячейки (PINNED_EDITS — слой ENV-42b, PINNED_EDITS_42A — слой ENV-42a, PINNED_EDITS_43 — слой ENV-43,
     PINNED_EDITS_46 — слой ENV-46, PINNED_EDITS_37B — слой ENV-37b, PINNED_EDITS_37D — слой ENV-37d) относительно базы
     (пустой список = норма):
@@ -866,10 +878,16 @@ def _pinned_cell_errors(label: str, b: dict, h: dict, rec: dict, md_repr: bool =
     md_repr — допуск представления markdown-ячейки в П6 (слой ENV-37b): перевыполнение записало в markdown пустой
     `outputs: []`, которого на базе не было; содержимого это не меняет, а `outputs` markdown-ячейки не печатаются.
     exec_meta — допуск представления слоя ENV-37d (П1): `metadata` code-ячейки равна базовой без штампов исполнения
-    Colab (`_colab_exec_dropped`); всякое иное изменение `metadata` по-прежнему красное."""
+    Colab (`_colab_exec_dropped`); всякое иное изменение `metadata` по-прежнему красное.
+    slideshow — роль VIS-09c (слой л02): `metadata` записанной ячейки — база либо база + аддитивный
+    `slideshow = {"slide_type": роль}` (`_metadata_errors`); всё прочее в metadata — красное, как прежде."""
     errs = [f"{label}: {k} изменён" for k in sorted(set(b) | set(h))
-            if k not in ("outputs", "source", "id", "cell_type") and b.get(k) != h.get(k)
-            and not (exec_meta and k == "metadata" and _colab_exec_dropped(b.get("metadata"), h.get("metadata")))]
+            if k not in ("outputs", "source", "id", "cell_type", "metadata") and b.get(k) != h.get(k)]
+    if slideshow is not None:
+        errs += _metadata_errors(label, b, h, slideshow)
+    elif not (exec_meta and _colab_exec_dropped(b.get("metadata"), h.get("metadata"))) \
+            and b.get("metadata") != h.get("metadata"):
+        errs.append(f"{label}: metadata изменён")
     if _cell_id(b) != _cell_id(h):
         errs.append(f"{label}: id изменён")
     if b.get("cell_type") != h.get("cell_type"):
@@ -2538,6 +2556,129 @@ PINNED_EDITS_VIS07 = {
 INSERTED_CELL_IDS = frozenset({cid for d in PINNED_EDITS_37D.values() for cid, rec in d["cells"].items() if "after" in rec}
                               | {cid for _, cid in PINNED_EDITS_58A_NEW} | {cid for _, cid in PINNED_EDITS_67_NEW}
                               | {cid for _, cid in PINNED_EDITS_VIS07})
+# VIS-09c: разметка `metadata.slideshow` лекции 02 (specs/VIS-09c.md Т.2/Т.5; ADR 0042 — слой ядра по решению ведущего):
+# 39 существующих ячеек получают только аддитивный `metadata.slideshow = {"slide_type": "slide"|"fragment"}` —
+# роли ровно по плану Т.2 (20 слайдов, 39 помеченных ячеек); `source`/`outputs`/`cell_type`/`id`/`execution_count`
+# и прочие ключи `metadata` — байт-равны базе, новых ячеек нет, `notes`/`skip` не используются. Формат записи:
+# (занятие, id ячейки) -> {task, slideshow}; ячейки без id записаны по позиции на базе (`#<индекс>`, как ENV-43:
+# `#0`, `#15`, `#18`, `#100`, `#102`, `#110` — это `c0`, `c15`, `c18`, `c101`, `c103`, `c111` из плана Т.2).
+# Лекция 16 вне CORE_KEYS (и CALC_KEYS/ADR_CORE) — слой ей не нужен. Защита записи — _pinned_vis09c_layer_errors,
+# детекторы — test_vis09c_pinned_layer_guards (здесь) и tests/test_VIS09c.py (VIS-80).
+VIS09C_TASK = "VIS-09c"
+VIS09C_KEYS = ["02"]
+VIS09C_SLIDE_TYPES = ("slide", "subslide", "fragment")
+PINNED_EDITS_VIS09C = {
+    ("02", "#0"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},          # 0 — титул «02. Введение…»
+    ("02", "pCN3YAobmTzY"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},  # 3 — «Идеальное тестирование»
+    ("02", "uXne4pn7mQgA"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},  # 5 — РКИ: тезис
+    ("02", "rSIMbd32tDQs"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},  # 9 — «Пайплайн тестирования гипотез»
+    ("02", "TuElxZDcuxFN"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},  # 11 — «Виды тестов»
+    ("02", "R-nEelZILGkU"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},  # 13 — «Цель тестирования»
+    ("02", "#15"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},        # 15 (c15) — ДИ Equivalence/Superiority/NI
+    ("02", "Yu17ZIC7SgiU"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},  # 16 — «Направленность альтернативной гипотезы»
+    ("02", "#18"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},        # 18 (c18) — одно-/двусторонние зоны α
+    ("02", "yrhf9Bwpp1ul"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},  # 21 — «Формализация A/B тестирования»
+    ("02", "C7EexPnndybG"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},  # 23 — «Типы метрик»
+    ("02", "q6VH4dXpdLVi"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},  # 25 — «Матрица ошибок, ошибки 1 и 2 рода»
+    ("02", "E2tV7JY0ibGs"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},  # 31 — H₀/H₁ (α/β)
+    ("02", "F5iuu1ofk41B"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},  # 32 — вывод α/β/мощность
+    ("02", "uTzY45NLdXCm"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},  # 35 — «MDE & sample size calculation»
+    ("02", "2GdBVwDU2DAP"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},  # 37 — MDE (мощность vs эффект)
+    ("02", "v3-02-sample-size"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},  # 42 — вывод 115 520
+    ("02", "H3bKpU2gdh2H"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},  # 43 — «Статистические критерии»
+    ("02", "OzbHpIzQUOvs"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},  # 46 — «z-тест»
+    ("02", "uDE0R3oOeeMP"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},  # 51 — z-тест (A/A)
+    ("02", "v3-02-ztest"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},  # 52 — вывод z-тест
+    ("02", "A-r6XjYfUTiB"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},  # 53 — «t-тест»
+    ("02", "iGIwYXzdEJtL"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},  # 58 — t-тесты
+    ("02", "v3-02-ttests"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},  # 59 — вывод t-тесты
+    ("02", "--ELfN5-UO55"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},  # 61 — «Непараметрические тесты»
+    ("02", "JzbqcXGjUnYb"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},  # 62 — «χ²-тест»
+    ("02", "JNAjYPDtFpqr"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},  # 67 — χ²
+    ("02", "v3-02-chi2"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},  # 68 — вывод χ²
+    ("02", "ctYfLI8rUO9H"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},  # 69 — «Mann–Whitney U test»
+    ("02", "wSztvHafQ2z0"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},  # 74 — U-тест
+    ("02", "v3-02-mw"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},  # 75 — вывод U-тест
+    ("02", "qyv9t7hDUztC"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},  # 79 — «Бутстреп»
+    ("02", "Cqjv9hNrZXpa"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},  # 81 — бутстреп
+    ("02", "v3-02-bootstrap"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},  # 82 — вывод бутстреп
+    ("02", "mSGKrYOpd3Qx"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},  # 93 — «Основные проблемы тестов»
+    ("02", "YDS4seyU6t9u"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},  # 95 — «Проблема подглядывания (peeking)»
+    ("02", "#100"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},       # 100 (c101) — доля ложных прокрасов
+    ("02", "#102"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "fragment"}},       # 102 (c103) — вывод «вчетверо выше»
+    ("02", "#110"): {"task": VIS09C_TASK, "slideshow": {"slide_type": "slide"}},          # 110 (c111) — «Итоги»
+}
+
+
+def _pinned_vis09c_rec(key: str, i: int, cid) -> dict | None:
+    """Запись PINNED_EDITS_VIS09C для ячейки позиции i занятия key (id, без id — «#<индекс базы>») или None."""
+    rec = PINNED_EDITS_VIS09C.get((key, cid if cid else f"#{i}"))
+    return rec if rec is not None and rec.get("task") == VIS09C_TASK and isinstance(rec.get("slideshow"), dict) else None
+
+
+def _metadata_errors(label: str, b: dict, h: dict, slideshow=None) -> list[str]:
+    """Правило `metadata` ячейки критерия 1 (пустой список = норма). Без роли (slideshow=None) — `metadata` равна базе
+    (прежнее правило ENV-09). VIS-09c (slideshow=<роль>): `metadata` либо равна базе (нетронутая копия базы проходит
+    критерий 1, как прежде, — мёртвую запись ловит защита слоя), либо равна базе с добавленным ровно
+    `{"slideshow": {"slide_type": <роль>}}`; прочие ключи `metadata` — как на базе. Иное — красное."""
+    bm, hm = b.get("metadata"), h.get("metadata")
+    if slideshow is None:
+        return [] if bm == hm else [f"{label}: metadata изменён"]
+    if bm == hm:
+        return []                                  # база/нетронутая ячейка
+    if not isinstance(bm, dict) or not isinstance(hm, dict):
+        return [f"{label}: metadata изменён"]
+    if "slideshow" in bm:
+        return [f"{label}: metadata изменён (slideshow на базе)"]
+    rest = {k: v for k, v in hm.items() if k != "slideshow"}
+    if rest != bm:
+        return [f"{label}: metadata изменён"]      # посторонний/изменённый ключ metadata — общее сообщение ENV-09
+    if hm.get("slideshow") != {"slide_type": slideshow}:
+        return [f"{label}: metadata изменён (slideshow не совпадает с зарегистрированным {VIS09C_TASK})"]
+    return []
+
+
+def _pinned_vis09c_layer_errors(base: str, head: Path = REPO) -> list[str]:
+    """Защита записи PINNED_EDITS_VIS09C (слой л02) на дереве head (пустой список = норма):
+    (1) запись называет одну задачу VIS-09c и ровно занятие 02 (в CORE_KEYS и не в ADR_CORE), роли — только
+        slide/subslide/fragment;
+    (2) каждая записанная ячейка есть на базе и на дереве; на дереве её `metadata` отличается от базы ровно
+        аддитивным `slideshow == {"slide_type": <роль>}` (мёртвая запись — отличается как база — красная);
+    (3) лишняя разметка: любая ячейка дерева с `metadata.slideshow` вне записи (или с иной ролью) — красная.
+    Прочие ключи ячеек и сам ноутбук держит критерий 1 (`_notebook_errors`)."""
+    recs = list(PINNED_EDITS_VIS09C.values())
+    if ({r.get("task") for r in recs} != {VIS09C_TASK}
+            or VIS09C_KEYS != sorted({k for k, _ in PINNED_EDITS_VIS09C})
+            or not set(VIS09C_KEYS) <= set(CORE_KEYS) or set(VIS09C_KEYS) & set(ADR_CORE)):
+        return [f"VIS-09c: запись обязана называть одну задачу {VIS09C_TASK} и ровно занятие {VIS09C_KEYS}"]
+    errs = [f"VIS-09c: роль вне {list(VIS09C_SLIDE_TYPES)}: {rid}={(r.get('slideshow') or {}).get('slide_type')!r}"
+            for (_, rid), r in sorted(PINNED_EDITS_VIS09C.items())
+            if (r.get("slideshow") or {}).get("slide_type") not in VIS09C_SLIDE_TYPES]
+    if errs:
+        return errs
+    key = VIS09C_KEYS[0]
+    rel = _env42b_rel(base, key)
+    b_nb = _base_nb(base, rel)
+    h_nb = _head_nb(head, rel) if Path(head) == Path(REPO) else _load(_lec_nb(Path(head), base, key))
+    for (_, rid), rec in sorted(PINNED_EDITS_VIS09C.items()):
+        role = rec["slideshow"]["slide_type"]
+        b, h = _pinned_cell(b_nb, rid), _pinned_cell(h_nb, rid)
+        if b is None or h is None:
+            errs.append(f"{key}: запись {rid} ({VIS09C_TASK}): ячейка на дереве или на базе не найдена")
+            continue
+        if (b.get("metadata") or {}) != (h.get("metadata") or {}):
+            errs += [f"{key}: запись {rid} ({VIS09C_TASK}): {e}" for e in _metadata_errors(f"запись {rid}", b, h, role)]
+        else:
+            errs.append(f"{key}: запись {rid} ({VIS09C_TASK}) мертва: ячейка на дереве не отличается от базы")
+    for i, cell in enumerate(_base_pos_cells(h_nb)):
+        if (cell.get("metadata") or {}).get("slideshow") is None:
+            continue
+        cid = _cell_id(cell)
+        rid = cid if cid else f"#{i}"
+        if (key, rid) not in PINNED_EDITS_VIS09C:
+            errs.append(f"{key}: незарегистрированная разметка metadata.slideshow: ячейка {i}"
+                        + (f" ({cid})" if cid else ""))
+    return errs
 
 
 def _pinned_vis07_new_cells(key: str) -> dict:
@@ -7336,3 +7477,122 @@ def test_neg_env60_pinned_detectors(base, env60_pristine, tmp_path):
     (root / readme6).unlink()
     assert core(root, ENV60_LAYER_KEYS) == [f"П6: файл удалён: {readme6}"]
     assert guard60(root) == [f"{ENV60_TASK}: запись {readme6} мертва: файла на дереве нет"]
+
+
+# ---------------------------------------------------------------- слой VIS-09c (л02: metadata.slideshow)
+
+def test_vis09c_pinned_layer_guards(base, tmp_path):
+    """VIS-09c, защита записи на настоящем дереве (критерий 1 с записью — test_inv_1_core_bytes_equal_base):
+    (0) запись называет одну задачу VIS-09c и ровно л02 (в CORE_KEYS, не в ADR_CORE); 39 записей — 20 `slide` и
+        19 `fragment`, ролей вне slide/subslide/fragment нет; на базе slideshow нет, на дереве помечены ровно
+        записанные ячейки с зарегистрированными ролями;
+    (1) защита зелёная, критерий 1 по л02 зелёный; нетронутая копия рабочего дерева л02 зелёная обоим;
+    (2) детекторы на копиях рабочего дерева л02: мёртвая запись (slideshow снят), не та роль, лишняя разметка
+        незарегистрированной ячейки, посторонний ключ metadata — красные защите и/или критерию 1; изменённый source
+        записанной ячейки — красный критерию 1 (guard держит только metadata); `notes`/`skip` — красные."""
+    key = "02"
+    rel = _env42b_rel(base, key)
+    assert VIS09C_KEYS == [key] and set(VIS09C_KEYS) <= set(CORE_KEYS) and not set(VIS09C_KEYS) & set(ADR_CORE)  # (0)
+    assert {r["task"] for r in PINNED_EDITS_VIS09C.values()} == {VIS09C_TASK}
+    assert len(PINNED_EDITS_VIS09C) == 39
+    roles = [r["slideshow"]["slide_type"] for r in PINNED_EDITS_VIS09C.values()]
+    assert roles.count("slide") == 20 and roles.count("fragment") == 19 and "subslide" not in roles
+    assert all(r in VIS09C_SLIDE_TYPES for r in roles)
+    assert {k for k, _ in PINNED_EDITS_VIS09C} == {key}
+    b_nb, h_nb = _base_nb(base, rel), _head_nb(REPO, rel)
+    assert all("slideshow" not in (c.get("metadata") or {}) for c in b_nb["cells"])
+    marked = {}
+    for i, c in enumerate(_base_pos_cells(h_nb)):
+        sw = (c.get("metadata") or {}).get("slideshow")
+        if sw is not None:
+            marked[_cell_id(c) or f"#{i}"] = sw
+    assert marked == {rid: rec["slideshow"] for (_, rid), rec in PINNED_EDITS_VIS09C.items()}
+    assert _pinned_vis09c_layer_errors(base) == []                                                       # (1)
+    assert core_files_errors(base, REPO, keys=[key]) == []
+
+    folder = next((REPO / C1).glob("02*/"))
+
+    def mutant(fn):
+        root = tmp_path / f"vis09c-{mutant.n}"
+        mutant.n += 1
+        shutil.copytree(folder, root / _folder(base, key))
+        p = _lec_nb(root, base, key)
+        nb = _load(p)
+        fn(nb)
+        _save(p, nb)
+        return root
+    mutant.n = 0
+
+    assert _pinned_vis09c_layer_errors(base, head=mutant(lambda nb: None)) == []
+    assert core_files_errors(base, mutant(lambda nb: None), keys=[key]) == []
+
+    def by_rid(nb, rid):
+        return _pinned_cell(nb, rid)
+
+    rid_md = "pCN3YAobmTzY"                                      # markdown-запись, роль slide
+    rid_code = "iGIwYXzdEJtL"                                    # code-запись, роль fragment
+    rid_pos = "#15"                                              # ячейка без id (c15), роль fragment
+    rid_plain = "L1I-ZjVVpJYB"                                   # непомеченная markdown-ячейка
+    assert rid_md in _by_cid(h_nb) and rid_code in _by_cid(h_nb) and rid_plain in _by_cid(h_nb)
+
+    def drop_sw(nb):
+        by_rid(nb, rid_md)["metadata"].pop("slideshow")
+
+    def wrong_role(nb):
+        by_rid(nb, rid_md)["metadata"]["slideshow"]["slide_type"] = "subslide"
+
+    def notes_role(nb):
+        by_rid(nb, rid_md)["metadata"]["slideshow"]["slide_type"] = "notes"
+
+    def skip_role(nb):
+        by_rid(nb, rid_pos)["metadata"]["slideshow"]["slide_type"] = "skip"
+
+    def extra_meta(nb):
+        by_rid(nb, rid_code)["metadata"]["tags"] = []
+
+    def extra_cell_sw(nb):
+        by_rid(nb, rid_plain)["metadata"]["slideshow"] = {"slide_type": "fragment"}
+
+    def changed_source(nb):
+        c = by_rid(nb, rid_md)
+        c["source"] = [c["source"][0].rstrip("\n") + " слово\n"] + list(c["source"][1:])
+
+    errs = _pinned_vis09c_layer_errors(base, head=mutant(drop_sw))                                     # (2)
+    assert len(errs) == 1 and "мертва" in errs[0] and rid_md in errs[0], errs
+    assert core_files_errors(base, mutant(drop_sw), keys=[key]) == []          # нетронутая база проходит критерий 1
+    errs = _pinned_vis09c_layer_errors(base, head=mutant(wrong_role))
+    assert len(errs) == 1 and "slideshow не совпадает" in errs[0], errs
+    errs = core_files_errors(base, mutant(wrong_role), keys=[key])
+    assert len(errs) == 1 and "slideshow не совпадает" in errs[0], errs
+    for fn in (notes_role, skip_role):
+        errs = _pinned_vis09c_layer_errors(base, head=mutant(fn))
+        assert len(errs) == 1 and "slideshow не совпадает" in errs[0], (fn, errs)
+        assert core_files_errors(base, mutant(fn), keys=[key]), fn           # notes/skip не допускаются
+    errs = _pinned_vis09c_layer_errors(base, head=mutant(extra_meta))
+    assert len(errs) == 1 and errs[0].endswith(": metadata изменён"), errs
+    errs = core_files_errors(base, mutant(extra_meta), keys=[key])
+    assert len(errs) == 1 and errs[0].endswith(": metadata изменён"), errs
+    errs = _pinned_vis09c_layer_errors(base, head=mutant(extra_cell_sw))
+    assert len(errs) == 1 and "незарегистрированная разметка metadata.slideshow" in errs[0], errs
+    errs = core_files_errors(base, mutant(extra_cell_sw), keys=[key])
+    assert len(errs) == 1 and errs[0].endswith(": metadata изменён"), errs
+    errs = core_files_errors(base, mutant(changed_source), keys=[key])
+    assert len(errs) == 1 and "source изменён" in errs[0], errs
+    assert _pinned_vis09c_layer_errors(base, head=mutant(changed_source)) == []   # source держит критерий 1
+
+    # правило metadata: база проходит (нетронутая копия), база + slideshow роли проходит, иное — красное
+    b01, h01 = b_nb["cells"][3], h_nb["cells"][3]
+    assert _metadata_errors("x", b01, h01, "slide") == [] and _metadata_errors("x", b01, b01, "slide") == []
+    assert _metadata_errors("x", b01, h01, "fragment") == ["x: metadata изменён (slideshow не совпадает с зарегистрированным VIS-09c)"]
+    assert _metadata_errors("x", b01, h01, None) == ["x: metadata изменён"]
+    bad = json.loads(json.dumps(h01))
+    bad["metadata"]["x"] = 1
+    assert _metadata_errors("x", b01, bad, "slide") == ["x: metadata изменён"]
+    bad = json.loads(json.dumps(h01))
+    bad["metadata"].pop("slideshow")
+    assert _metadata_errors("x", b01, bad, "slide") == []          # = база: нетронутая копия базы проходит критерий 1
+    errs = _pinned_vis09c_layer_errors(base, head=mutant(drop_sw))
+    assert len(errs) == 1 and "мертва" in errs[0]
+    bad = json.loads(json.dumps(h01))
+    bad["metadata"]["slideshow"] = {"slide_type": "slide", "x": 1}
+    assert _metadata_errors("x", b01, bad, "slide") == ["x: metadata изменён (slideshow не совпадает с зарегистрированным VIS-09c)"]
