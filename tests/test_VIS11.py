@@ -16,9 +16,10 @@ test_VIS09b.py. Импорт site/build_site.py не используется; �
                                     в «Истории ревизий» строка 9 (2026-12-19) с D8 и VIS-09b/09c/11; термины VIS-22
                                     (Inter, JetBrains Mono, OFL) сохранены; строка VIS-22 — «ревизия 9, D1–D8».
   VIS-86 (структурный+контентный)  D8 согласован с design/tokens.json: N = slide.font.min, canvas, pad, шрифты,
-                                    hero, layout читаются из токенов и названы в D8; --slide-* в app.css до `:root,`;
-                                    deck.js содержит k = min(vw/w, vh/h), transform: scale(k); D8 — «код … не
-                                    показывается», «печать/PDF — нет»; детекторы мутантов.
+                                    hero, layout читаются из токенов и названы в D8; --slide-* в app.css — реальные
+                                    объявления (не комментарии) со значениями токенов, все до `:root,`; deck.js
+                                    содержит k = min(vw/w, vh/h), transform: scale(k); D8 — «код … не показывается»,
+                                    «печать/PDF — нет»; детекторы мутантов.
   VIS-87 (структурный)              пины не ослаблены: test_VIS01.py — «ревизия 9», D1–D8, range(1, 9) (VIS-22);
                                     test_VIS09a.py VIS-25 и test_VIS09b.py VIS-73 — «ревизия 9»; функции VIS-1/2/3
                                     и прочие на месте; дифф test_VIS01.py от коммита спеки — только замены
@@ -148,6 +149,18 @@ def _slide_pairs(tokens):
     return out
 
 
+_CSS_PX_SECTIONS = ('canvas', 'font')
+
+
+def _css_slide_decls(css):
+    """Реальные объявления `--slide-*` в app.css (комментарии вырезаны) и текст без комментариев:
+    (clean_css, [(позиция, имя, значение), …]). Комментарий, где упомянуто имя переменной, объявлением не считается."""
+    clean = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
+    decls = [(m.start(), m.group(1), m.group(2).strip())
+             for m in re.finditer(r'(?m)^[ \t]*(--slide-[a-z0-9-]+)\s*:\s*([^;]*);', clean)]
+    return clean, decls
+
+
 def _function_source(src, name):
     tree = ast.parse(src)
     for node in tree.body:
@@ -272,8 +285,8 @@ def vis85_problems(adr47):
 
 def vis86_problems(adr47, tokens, css, deck_js, build_src):
     """VIS-86: D8 согласован с design/tokens.json (числа читаются из токенов, не литералом теста) и кодом:
-    --slide-* до `:root,`, k = min(vw/w, vh/h), transform: scale(k), отрицания «код не показывается»,
-    «печать/PDF — нет», hero-кегль ≥ N."""
+    объявления --slide-* (значения = токенам) до `:root,`, k = min(vw/w, vh/h), transform: scale(k), отрицания
+    «код не показывается», «печать/PDF — нет», hero-кегль ≥ N."""
     problems = []
     d8 = _section(adr47, r'^###\s+D8\b', level=3)
     if d8 is None:
@@ -291,21 +304,35 @@ def vis86_problems(adr47, tokens, css, deck_js, build_src):
     n = slide['font']['min']
     if not re.search(r'font\.min`?\s+' + re.escape(str(n)) + r'\b[^\n]{0,20}N\b', d8):
         problems.append(f'D8 не связывает N с slide.font.min = {n}')
-    # CSS: --slide-* из токенов, все определения до `:root,`
-    expected = {f'--slide-{path.split(".")[0]}-{path.split(".")[1].replace("_", "-")}' for path, _ in pairs}
-    defs = [(m.start(), m.group(1)) for m in re.finditer(r'(--slide-[a-z0-9-]+)\s*:', css)]
-    names = {name for _, name in defs}
-    missing = sorted(expected - names)
-    extra = sorted(names - expected)
+    # CSS: реальные объявления --slide-* из токенов (значения тоже сверяются), все до `:root,`
+    expected = {}
+    for path, value in pairs:
+        section, key = path.split('.')
+        name = f'--slide-{section}-{key.replace("_", "-")}'
+        unit = 'px' if section in _CSS_PX_SECTIONS else ''
+        expected[name] = f'{value}{unit}'
+    clean_css, defs = _css_slide_decls(css)
+    counts = {}
+    for _, name, _value in defs:
+        counts[name] = counts.get(name, 0) + 1
+    names = set(counts)
+    missing = sorted(set(expected) - names)
+    extra = sorted(names - set(expected))
     if missing:
         problems.append(f'в app.css нет --slide-* из токенов: {missing}')
     if extra:
         problems.append(f'в app.css лишние --slide-* вне токенов: {extra}')
-    root_pos = css.find(':root,')
+    dup = sorted(name for name, count in counts.items() if count != 1)
+    if dup:
+        problems.append(f'в app.css --slide-* объявлены не по одному разу: {dup}')
+    for _pos, name, value in defs:
+        if name in expected and value != expected[name]:
+            problems.append(f'в app.css {name}: {value!r}, ожидается {expected[name]!r} (design/tokens.json)')
+    root_pos = clean_css.find(':root,')
     if root_pos == -1:
         problems.append('в app.css нет строки `:root,`')
     else:
-        late = sorted({name for pos, name in defs if pos > root_pos})
+        late = sorted({name for pos, name, _value in defs if pos > root_pos})
         if late:
             problems.append(f'--slide-* объявлены после `:root,` (VIS-3): {late}')
     # D8 упоминает число переменных — из токенов
@@ -554,7 +581,8 @@ def test_vis85_detectors_mutants_are_caught():
 def test_vis86_detectors_mutants_are_caught():
     """VIS-86, детекторы (мутанты в памяти): N в D8 ≠ токену / canvas ≠ токену / убран --slide-* из CSS /
     deck.js без min или без scale / нет «код … не показывается» / нет «печать/PDF — нет» / нет k = min /
-    hero-кегль < N / неверное число переменных — красные; исходные файлы чисты."""
+    hero-кегль < N / неверное число переменных / значение --slide-* в CSS ≠ токену / объявление удалено при
+    упоминании в комментарии — красные; исходные файлы чисты."""
     adr47 = ADR47.read_text(encoding='utf-8')
     tokens = _tokens()
     css = CSS.read_text(encoding='utf-8')
@@ -615,6 +643,14 @@ def test_vis86_detectors_mutants_are_caught():
     assert mutant_d8 != d8
     assert any('переменных' in p for p in
                vis86_problems(adr47.replace(d8, mutant_d8, 1), tokens, css, deck_js, build))
+    # (11) значение --slide-* в CSS ≠ токену (N = slide.font.min)
+    mutant_css = css.replace(f'--slide-font-min: {n}px;', f'--slide-font-min: {n + 1}px;', 1)
+    assert mutant_css != css
+    assert any('font-min' in p for p in vis86_problems(adr47, tokens, mutant_css, deck_js, build))
+    # (12) объявление --slide-font-min удалено, хотя имя осталось в комментарии
+    mutant_css = css.replace(f'  --slide-font-min: {n}px;\n', '', 1)
+    assert mutant_css != css
+    assert any('font-min' in p for p in vis86_problems(adr47, tokens, mutant_css, deck_js, build))
 
 
 def test_vis87_detectors_weakening_is_caught():
