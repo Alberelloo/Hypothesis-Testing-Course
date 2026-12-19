@@ -15,12 +15,12 @@
                                sha и cache_key сходятся (нативный эквивалент `--verify`); site/build_site.py rc 0.
   VIS-77 (структурный+контент) 02/16 — marked/draft=false, остальные 22 — auto/draft=true; deck_slides ==
                                len(deck.slides) у всех 24; schema_version == 2 (manifest и data); sum(slides) ==
-                               READING_SLIDES (513), чтение 02/16 — 30/19, колода 02/16 — 20/13; строка сборки —
-                               lessons и slides из того же манифеста.
+                               READING_SLIDES (513), чтение 02/16 — 30/19, колода 02/16 — 20/16 (круг 3: слайд
+                               16-11 разбит); строка сборки — lessons и slides из того же манифеста.
   VIS-78 (контентный+структ.)  marked-колода 02/16 — только помеченные ячейки в порядке возрастания, покрывают все
                                помеченные; layout ∈ {title, hero, columns, text} по правилам 09b Т.4 (проверка
-                               пересчётом); слайды начинаются с `slide`; лесной график 16 — единственная фигура
-                               своего слайда.
+                               пересчётом); слайды начинаются с `slide`; лесной график 16 — отдельный слайд и
+                               единственная фигура своего слайда (круг 3); вводный текст и вывод — отдельные слайды.
   VIS-79 (структурный)         перевыгонка не меняет байты: light/dark sha256 c101 (l02) и gen026 (l16) — эталоны;
                                все файлы фигур 02/16 = записям манифестов; tool_sha256 24 манифестов единый;
                                reports/viz-figures.json totals неизменны (207/35/23/1252); дифф задачи не трогает
@@ -31,7 +31,9 @@
                                правилу ENV-09/ENV-43); л16 вне CORE_KEYS/CALC_KEYS/ADR_CORE; VIS-33 зелёный.
   VIS-81 (структурный)         дифф START..<закрывающий> ⊆ «Разрешённые пути» (круг 1 + круг 2, конец заморожен
                                на cd77f9e; env/build.py разрешён только правками 1–2 круга 2), путей из «Не входит»
-                               нет; детекторы списков и синтетической истории.
+                               нет; коммит круга 3 (после cd77f9e, правит figures/l16/manifest.json или ноутбук 16)
+                               проверяется по своему диффу ⊆ тех же разрешённых путей; детекторы списков и
+                               синтетической истории.
   VIS-82 (контентный+детект.)  hero ⟺ 1 фигура & text_chars ≤ лимита & aspect > 1.2 & кегль SVG-фигуры в слоте
                                ≥ N (кегль × слот_w / 900 ≥ N = 24): l08 — единственный hero; l02 c15/c18/c101 —
                                text (фигура остаётся); синтетика/мутанты с кеглем < N, квадратом и hero→text красные.
@@ -69,8 +71,8 @@ PILOT_SLUGS = ('l02', 'l16')
 ALL_LESSONS = 24
 READING_SLIDES = 513
 PILOT_READING = {'l02': 30, 'l16': 19}       # чтение marked-пилотов = auto (без разметки)
-PILOT_DECK = {'l02': 20, 'l16': 13}          # marked-колода по меткам
-DECK_SLIDES_TOTAL = 497                      # 22 auto (464) + l02 20 + l16 13; чтение — 513
+PILOT_DECK = {'l02': 20, 'l16': 16}          # marked-колода по меткам (круг 3: 16-11 разбит на три слайда)
+DECK_SLIDES_TOTAL = 500                      # 22 auto (464) + l02 20 + l16 16; чтение — 513
 SLIDE_TYPES = ('slide', 'subslide', 'fragment')
 LAYOUTS = ('title', 'hero', 'columns', 'text')
 FIG_MIMES = ('image/png', 'image/svg', 'image/svg+xml', 'application/vnd.plotly.v1+json')
@@ -669,16 +671,23 @@ def test_inv_vis78_marked_deck_only_marked_and_layout(built_site):
         int_ids = {e['cell'] for e in fm.get('interact') or []}
         problems = _vis78_problems(slug, datas[slug], nb, fig_ids, int_ids)
         assert problems == [], (slug, problems[:10])
-        assert len(datas[slug]['deck']['slides']) == {'l02': 20, 'l16': 13}[slug]
-        assert len(_marked_cells(nb)) == {'l02': 39, 'l16': 29}[slug]
-    # лесной график 16 — единственная фигура своего слайда
+        assert len(datas[slug]['deck']['slides']) == PILOT_DECK[slug]
+        assert len(_marked_cells(nb)) == {'l02': 39, 'l16': 21}[slug]
+    # круг 3: лесной график 16 — отдельный слайд и единственная фигура своего слайда;
+    # вводный текст (rZQRF3IdSodB) и вывод (b10d-estimate-res-md) — отдельные слайды, не вместе с фигурой
     nb16, data16 = _load_nb('16'), datas['l16']
     by_id = {_cell_id(c): i for i, c in enumerate(nb16['cells'])}
     forest = by_id['b10d-estimate']
     res_md = by_id['b10d-estimate-res-md']
+    intro = by_id['rZQRF3IdSodB']
     slide = next(s for s in data16['deck']['slides'] if forest in s['cells'])
-    assert res_md in slide['cells'] and 'b10d-estimate-res-md' == _cell_id(nb16['cells'][res_md])
+    assert slide['cells'] == [forest], slide['cells']
     assert slide['figures'] == 1
+    res_slide = next(s for s in data16['deck']['slides'] if res_md in s['cells'])
+    assert res_slide is not slide, 'вывод b10d-estimate-res-md не делит слайд с forest'
+    intro_slide = next(s for s in data16['deck']['slides'] if intro in s['cells'])
+    assert intro_slide is not slide and intro_slide is not res_slide, intro_slide
+    assert intro_slide['cells'] == [intro], intro_slide['cells']
     # фигурная ячейка слайда — ровно b10d-estimate
     fm = _fig_manifest('l16')
     fig_ids = {f['cell'] for f in fm.get('figures') or []}
@@ -1369,6 +1378,39 @@ def test_inv_vis81_boundary_task_diff_within_allowed():
     assert outside_allowed(task) == [], f'вне разрешённых путей: {outside_allowed(task)}'
     assert in_forbidden(task) == [], f'пути из «Не входит»: {in_forbidden(task)}'
     assert [p for p in task if re.match(r'^figures/l(02|16)/', p) and not p.endswith('manifest.json')] == []
+
+
+ROUND3_BASE = ROUND2_CLOSING
+
+
+def _round3_commits(cwd=ROOT):
+    """Коммиты круга 3 после заморозки cd77f9e, правящие figures/l16/manifest.json или ноутбук 16.
+
+    Мета-коммиты закрытия (бэклог/PROGRESS/спека) эти пути не трогают и в выборку не попадают."""
+    out = _git('log', '--format=%H', f'{ROUND3_BASE}..HEAD', '--',
+               'figures/l16/manifest.json',
+               '1. Дизайн и анализ экспериментов/16. Мета-анализ AB тестов/lecture.ipynb', cwd=cwd)
+    if out is None:
+        return []
+    return [ln.strip() for ln in out.decode('utf-8').splitlines() if ln.strip()]
+
+
+def test_inv_vis81_round3_commit_within_allowed():
+    """VIS-81, круг 3: коммит после заморозки cd77f9e, правящий figures/l16/manifest.json или ноутбук 16, меняет
+    только разрешённые пути (круг 1–3), без «Не входит»; файлы фигур 16 — только manifest.json."""
+    commits = _round3_commits()
+    if not commits:
+        pytest.skip('коммит круга 3 ещё не сделан (замороженный диапазон VIS-81 проверяется отдельно)')
+    for sha in commits:
+        subject = (_git('log', '-1', '--format=%s', sha) or b'').decode('utf-8')
+        assert subject.startswith('VIS-09c:'), (sha, subject)
+        out = _git('diff-tree', '--no-commit-id', '--name-only', '-r', sha)
+        paths = [ln for ln in (out or b'').decode('utf-8').splitlines() if ln]
+        assert paths, sha
+        assert outside_allowed(paths) == [], f'вне разрешённых путей (круг 3): {outside_allowed(paths)}'
+        assert in_forbidden(paths) == [], f'пути из «Не входит» (круг 3): {in_forbidden(paths)}'
+        assert [p for p in paths if re.match(r'^figures/', p)
+                and not p.endswith('manifest.json')] == [], paths
 
 
 def test_inv_vis81_detector_lists():

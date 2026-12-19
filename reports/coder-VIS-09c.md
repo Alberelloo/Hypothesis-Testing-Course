@@ -280,3 +280,163 @@ untracked, поэтому B13h перечислил `['reports/coder-VIS-09c.md'
   — 23 passed.
 - Целевой Docker-блок и дополнительный блок ENV31/45/09/21/V1 — зелёные; `tests/test_VIS09b.py` и
   `tests/test_ENV01.py` не правились; сборка сайта — `env: lessons 24, slides 513`, rc 0; токены — OK.
+
+---
+
+## Круг 3 (2026-12-19) — переполнение слайда 16-11 (визуальная приёмка пилота 02/16)
+
+**Задача:** VIS-09c, круг 3 (поручение формана после визуальной приёмки пилота: слайд 16-11 переполнен —
+1637 симв. текста + вывод кода + forest plot; проверить все слайды 02/16 и поправить разметку метками).
+**База:** `27bfc4a` (`autonomous-merged`). **Коммит:** отдельный коммит круга 3 с сообщением
+`VIS-09c: круг 3 — разбит переполненный слайд 16-11 (forest — отдельный слайд), перевыгонка l16; VIS-77/78/81`
+(этот отчёт включён в него amend-ом; хеш — в ответе форману). **Статус:** слайд 16-11 разбит на три слайда
+(вводный текст, forest, вывод); колода 16 — **16 слайдов / 21 помеченная ячейка**; переполнение 16: было
+8 слайдов из 13, осталось **2** (см. «Расхождения» п. 1–2); колода 02 не менялась — **10 переполненных из 20**
+остаются (см. п. 3).
+
+### Как измеряли
+
+Headless Chrome (`--headless=new`, CDP-стенд `tests/test_ENV26.py::_headless`, окно 1500×900 через
+`Emulation.setDeviceMetricsOverride`) открывает `http://127.0.0.1:8765/env/read.html?view=slides&slide=N#<slug>`
+(сервер 8765 отдаёт `site_build`, не трогал). Скрипт `site_out/vis09c-measure.py` (ignored) для каждого слайда
+считает `document.querySelectorAll('.deck-overflow').length` и тем же правилом, что `env/js/deck.js:223-235`,
+сравнивает `contentBottom` с `body.clientHeight` (`contentBottom > body.clientHeight + 1 || body.scrollHeight >
+body.clientHeight + 1 || canvas.scrollHeight > canvas.clientHeight + 1`). Тело text-слайда — 815 px (783 при
+переносе заголовка), у title-слайдов тело авто.
+
+### Переполненные слайды: до / после
+
+| Колода | До (номера `?slide=N`, 0-based) | После |
+|---|---|---|
+| 16 (было 13 слайдов) | **8 из 13:** 1 (7011 px), 3 (1504), 5 (2547), 7 (4782), 9 (1709), 10 (964), 11 (2631), 12 (3720) — порог 815 | **2 из 16:** 13 (823 — forest, 8 px), 14 (1248 — вывод `b10d-estimate-res-md`) |
+| 02 (20 слайдов) | **10 из 20:** 1 (1382), 8 (1529), 9 (1509), 11 (1393, порог 783), 12 (2214, 783), 14 (1161, 783), 15 (2343, 783), 16 (2069), 18 (1508), 19 (967) | **10 из 20 — без изменений** (разметка 02 не менялась, см. «Расхождения» п. 3) |
+
+Слайд 16-11 до: ячейки 58 (`rZQRF3IdSodB`, 508 text_chars) + 61 (`b10d-estimate`: stream-вывод + forest, высота
+ячейки 823 px) + 62 (`b10d-estimate-res-md`, 1129 text_chars, 1248 px); `text_chars = 1637`, `contentBottom = 2631`.
+
+### Новая разметка лекции 16 (16 слайдов, 21 помеченная ячейка: 16 `slide`, 5 `fragment`)
+
+| n | ячейки (i / id) | layout | text_chars / figures | заголовок |
+|---|---|---|---|---|
+| 0 | 0 `gen000` | title | 458 / 0 | 16. Мета-анализ A/B-тестов |
+| 1 | 3 `gen003` | title | 21 / 0 | Сущность мета-анализа |
+| 2 | 6 `NXglTVi6_oA4` | title | 26 / 0 | Типы и методы мета-анализа |
+| 3 | 10 `wP7bjhHZfhXx`, 15 `gen015` | text | 425 / 0 | Выбор модели |
+| 4 | 16 `FwoQ3a_ifpkI` | title | 20 / 0 | Выбор метода анализа |
+| 5 | 22 `PrS84BcYkPrJ` | title | 25 / 0 | Регрессионный мета-анализ |
+| 6 | 26 `MRCkU2FenluI` | title | 18 / 0 | Синтез значимостей |
+| 7 | 28 `zgZ5fvpw1AgY`, 36 `l16-fisher-region` | text | 66 / 1 | Метод Фишера (Fisher's method, Fisher's combined probability test) |
+| 8 | 42 `eg-6K9pm1EH4`, 45 `gen037` | text | 356 / 0 | Метод Weighted Z-score |
+| 9 | 48 `HufCiG5zFRhZ`, 51 `gen043` | text | 704 / 0 | Harmonic Mean p-value |
+| 10 | 52 `CVSyTdhDEZDp`, 56 `gen048` | text | 37 / 1 | Визуализация и интерпретация графиков |
+| 11 | 57 `gen049` | text | 563 / 0 | Слайд 12 |
+| 12 | 58 `rZQRF3IdSodB` | title | 508 / 0 | Пример: корпус A/B-тестов компании |
+| 13 | 61 `b10d-estimate` | text | 0 / 1 | Слайд 14 (forest — отдельный слайд) |
+| 14 | 62 `b10d-estimate-res-md` | text | 1129 / 0 | Слайд 15 (вывод отдельно) |
+| 15 | 68 `b10d-funnel` | text | 0 / 1 | Слайд 16 |
+
+Роли: `slide` — 0, 3, 6, 10, 16, 22, 26, 28, 42, 48, 52, 57, 58, 61, 62, 68; `fragment` — 15, 36, 45, 51, 56.
+Изменения относительно круга 1–2 (только `metadata.slideshow` существующих ячеек):
+
+- **сняты метки** с 4, 5, 14, 24, 25, 39, 50, 67, 69 — остаются в чтении: 4 (1505 px) и 5 (5482 px) не влезают даже
+  поодиночке; 14 (`gen014`, 1020 px: figure 815 + html 205), 24 (`gen026`, 1254 px: stream 391 + figure 815),
+  50 (`gen042`, 1140 px: figure 815 + html 325) — фигура с доп. выводом выше тела; 25 (1269 px), 39
+  (`fisher-md-interpretation`, 799 108 симв., 4074 px), 69 (`gen060`, 2228 px) не влезают поодиночке; 67
+  (`NC2Gv9JnmvCn`, «Эффект малых исследований») в одиночном ATX-слайде получает `layout: title` (кегль 44 px) →
+  864 px > 815 (в text-слое — 646 px).
+- **добавлена `fragment`** ячейке 45 (`gen037`) — существующая markdown-ячейка с ключевым числом `0.018`
+  (VIS-31; единственная альтернатива — снятая `fisher-md-interpretation`), слайд 8 «Метод Weighted Z-score».
+  `0.01237` и `57.4` остаются в ячейке 62.
+- **повышены до `slide`** (были `fragment`): 57 `gen049`, 61 `b10d-estimate`, 62 `b10d-estimate-res-md`,
+  68 `b10d-funnel` — разбиение слайдов 10, 11, 12 на самостоятельные слайды; `_deck_marked_slides` допускает
+  старт слайда с code-ячейки (`slide`), заголовок — «Слайд N+1» по `_slide_title`.
+- Проверено скриптом: `source`/`outputs`/`cell_type`/`id`/`execution_count`/прочие ключи `metadata` и ключи
+  ноутбука байт-в-байт как в HEAD; формат `indent=2` + `\n` сохранён.
+
+### Числа и тесты
+
+- **16:** колода **16** слайдов, помеченных ячеек **21** (16 `slide` + 5 `fragment`), чтение **19** (не зависит
+  от меток); **02:** колода 20, помеченных 39, чтение 30. `sum(deck_slides)` = **500** (22 auto 464 + l02 20 +
+  l16 16), `sum(slides)` чтения = **513**; строка сборки `env: lessons 24, slides 513`.
+- `tests/test_VIS09c.py`: `PILOT_DECK = {'l02': 20, 'l16': 16}`, `DECK_SLIDES_TOTAL = 500`; VIS-78 — помеченных
+  `{'l02': 39, 'l16': 21}`, проверка круга 3: слайд forest `cells == [forest]`, `figures == 1`, фигурная ячейка
+  ровно `b10d-estimate`, `b10d-estimate-res-md` и `rZQRF3IdSodB` — на своих отдельных слайдах (не вместе с
+  фигурой); VIS-31/32/33/82/83 — без изменений; VIS-81 — новый `test_inv_vis81_round3_commit_within_allowed`
+  (см. «Расхождения» п. 4). `tests/test_VIS09b.py`, `test_AI_core_untouched.py`, `test_ENV01.py` не менялись;
+  `tests/README.md` — строка про VIS-78/VIS-81 обновлена.
+- `figures/build.py --lesson 16` (системный python → docker `course-tests:latest`), rc 0, лог
+  `site_out/vis09c-logs/lesson-l16-r3.log`: `l16: 11 figures -> ...`; `git diff --name-only -- figures` →
+  только `figures/l16/manifest.json`: `notebook_sha256` `fccd9d92…`→`0fbbc3d4…`, `cache_key`
+  `2afc163d…`→`70b88b32…`, тайминги interact gen012/gen046 (как в круге 1); `tool_sha256` = `25a05e1e…1cfa`,
+  SVG/PNG байт-идентичны, `reports/viz-figures.json` не менялся. Л02 не перевыгонялся (метки не менялись).
+
+### Проверки (дословные логи)
+
+- Сборка сайта (нативно после перевыгонки): `$env:PYTHONUTF8='1'; .venv-tests\Scripts\python.exe site\build_site.py`
+  → последние строки: `lessons: 24` / `playbook pages: 5` / `bank pages: 9` / `env: lessons 24, slides 513`;
+  `build_rc=0` (лог `site_out/vis09c-logs/build-site-r3.log`).
+- Нативные сверки функций `tests/test_VIS09c.py` на `site_build/env` (`site_out/vis09c-checks.py`, ignored):
+  `VIS-77: []`, `VIS-78 l16 problems: [] slides: 16 marked: 21`, `VIS-31 l16 [] []`, `VIS-32 l16 []`,
+  `VIS-82: []`, `VIS-34 l02 []`, `VIS-34 l16 []`, `l16 figures identity: []`.
+- Скриншоты headless Chrome (1500×900, скрипт `site_out/vis09c-shots.py`, сырые данные
+  `site_out/vis09c-shots-check.json`): `site_out/vis09c-shots/l16-12-intro-r3.png` (вводный текст,
+  `.deck-overflow` = 0), `l16-13-forest-r3.png` (forest отдельным слайдом, `.deck-overflow` = 1 — 8 px,
+  Расхождения п. 1; график виден целиком, пометка «Переполнение…» внизу есть), `l16-14-res-md-r3.png`
+  (вывод отдельным слайдом, `.deck-overflow` = 1 — 433 px, п. 2), `l16-15-funnel-r3.png` (воронка,
+  `.deck-overflow` = 0), `l02-00-title-r3.png` и `l02-05-text-r3.png` (`.deck-overflow` = 0),
+  `l02-08-overflow-r3.png` (пример оставшегося переполнения 02, 1529 px, п. 3).
+- Docker (`-m "not slow" -p no:cacheprovider`): см. блок ниже.
+
+- Docker, целевой блок круга 3 (прогон на коммите круга 3 до amend-а этого отчёта; код и тесты amend не
+  меняет; лог `site_out/vis09c-logs/docker-r3.log`):
+  ```
+  docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest \
+    python -m pytest tests/test_VIS09c.py tests/test_VIS09b.py tests/test_VIS09a.py tests/test_AI_core_untouched.py \
+      tests/test_VIZ_figures.py tests/test_VIS07.py tests/test_VIS06.py tests/test_ENV01.py tests/test_ENV67.py \
+      -q -m "not slow" -p no:cacheprovider -rfEs
+  SKIPPED [6] tests/test_VIS09b.py:1602: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+  SKIPPED [3] tests/test_VIS07.py:444: build.py --verify сверяет id docker-образа (нужен docker)
+  SKIPPED [3] tests/test_VIS07.py:655: build.py --verify сверяет id docker-образа (нужен docker)
+  SKIPPED [3] tests/test_VIS06.py:181: build.py --verify сверяет id docker-образа (нужен docker)
+  263 passed, 15 skipped, 25 deselected in 1341.55s (0:22:21)
+  docker_exit=0
+  ```
+  (`test_inv_vis81_round3_commit_within_allowed` на этом коммите выполнен — в skipped его нет; замороженный
+  VIS-81 и VIS-77/78/82/83 зелёные. `tests/test_B13h.py` не гонялся — untracked `research/`.)
+
+### Расхождения (что не закрыто)
+
+1. **Forest-слайд 16 (новый n=13) всё ещё показывает пометку «Переполнение» — 8 px.** Ячейка `b10d-estimate`
+   одна: `pre.stream` 217 px + figure 558 px + отступы 48 = 823 px против тела 815 px. Фигура
+   `b10d-estimate-light.svg` портретная (`aspect = 0.8162 ≤ 1.2`) и с кеглем 8.0 px (`8.0 × 1728 / 900 = 15.36 < 24`),
+   поэтому `layout: hero` (там figure = 65cqh = 530 px, и 795 px влезло бы) по правилам 09b Т.4/VIS-82 не
+   срабатывает. Метками это не лечится: `stream` — `outputs` code-ячейки, фигура и CSS — вне границ (`env/**`,
+   `figures/**`, source/outputs — нельзя). Нужна отдельная задача: CSS слайдов (высота фигуры с учётом соседних
+   выводов / hero для «высоких» фигур), либо перевыгонка forest-фигуры с кеглем ≥ 12.5 и альбомной пропорцией,
+   либо перенос stream-вывода в markdown-ячейку source.
+2. **Вывод `b10d-estimate-res-md` (c62) не влезает и в одиночку — 1248 px > 815.** Снять метку нельзя: VIS-31
+   (без изменений) требует ключевые числа `0.01237` и `57.4` в markdown колоды, а они есть только в c62
+   (все markdown-ячейки 16 проверены; в `outputs` они есть в stream c61, но VIS-31 смотрит markdown колоды).
+   Оставлен отдельным слайдом n=14: видна верхняя часть (бокс «Что получилось» + первый абзац), нижний абзац
+   ниже холста. Без правки source/CSS или ослабления VIS-31 не закрывается.
+3. **Колода 02 не менялась: 10 переполненных слайдов из 20 остаются.** Метки 02 закреплены слоем
+   `PINNED_EDITS_VIS09C` (39 записей: 20 `slide` / 19 `fragment`) в `tests/test_AI_core_untouched.py`; любое
+   снятие/добавление/смена роли ломает AI-04 критерий 1 («мертва» / «незарегистрированная разметка»), а этот
+   тест в границах круга не правится. Кроме того, часть слайдов 02 нельзя починить метками даже при правке
+   слоя: одиночные ячейки несут по две фигуры/длинный текст (`c58` t-тест 1790 px, `c81` бутстреп 1516 px,
+   `c5` «Идеальное тестирование» 1382 px, `c111` «Итоги» 967 px; на слайдах 8/9/11/14/18 фигура + текст).
+   Нужна отдельная задача: слой ядра + разбиение/перенос на уровне source или правка CSS слайдов.
+4. **VIS-81 и новый коммит.** Существующий VIS-81 заморожен на `cd77f9e` (круг 2) и дифф круга 3 не покрывает;
+   сдвинуть конец на новый коммит нельзя — в диапазон попадёт мета-коммит `27bfc4a`
+   (`IMPROVEMENT-BACKLOG.md`, `docs/PROGRESS.md` — запрещённые пути `FORBIDDEN_RX`). Замороженный тест не
+   ослаблен; добавлен отдельный `test_inv_vis81_round3_commit_within_allowed`: коммиты после `cd77f9e`,
+   правящие `figures/l16/manifest.json` или ноутбук 16, обязаны иметь тему `VIS-09c:` и дифф ⊆ разрешённых
+   путей (без «Не входит», файлы фигур — только `manifest.json`). До коммита тест пропускается (skip), после —
+   выполняется.
+5. **Заголовки «Слайд 12/14/15/16».** Слайды, начинающиеся с ячеек без ATX-заголовка (`gen049`,
+   `b10d-estimate`, `b10d-estimate-res-md`, `b10d-funnel`, помечены `slide`, чтобы разбить переполнение),
+   получают заголовок «Слайд N+1» по `_slide_title`; VIS-31 это допускает (`_expected_title`), source не
+   менялся (новый текст не добавлялся). Как `c111` «Слайд 20» в круге 1 — осознанно допустимо.
+6. **Тайминги interact в `figures/l16/manifest.json`** (как в круге 1): gen012 `t_first` 0.920→0.996,
+   `t_frames` 3.930→4.258; gen046 1.603→1.418, 6.017→5.480. `tool_sha256`/`requirements_sha256` не менялись;
+   SVG/PNG байт-в-байт (эталоны c101/gen026 на месте), `reports/viz-figures.json` не менялся.
