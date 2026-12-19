@@ -134,3 +134,149 @@ untracked, поэтому B13h перечислил `['reports/coder-VIS-09c.md'
   каталог, не курс; тем же падал полный набор до задачи — `docs/PROGRESS.md`). Не трогал по указанию.
 - `tests/test_VIS09b.py::test_vis30_*` и VIS-71 — единственные красноты в целевом блоке сверх VIS-77
   (2) и B13h; остальные 421 passed / 16 skipped.
+
+---
+
+## Круг 2 (2026-12-19) — чтение и герой
+
+**Задача:** VIS-09c, круг 2 (спека `specs/VIS-09c.md`, раздел «Круг 2», строки 363–510; инварианты VIS-32/77
+уточнены, новые VIS-82/VIS-83). **База:** `bff3a06` (ветка `autonomous-merged`). **Коммит:** отдельный коммит
+круга 2 в `autonomous-merged` (хеш назван в ответе форману; отчёт включён в тот же коммит amend-ом, как в
+круге 1). **Статус:** целевой Docker-блок — **261 passed, 15 skipped, 25 deselected**
+(rc 0); дополнительный блок ENV31/ENV45/ENV09/ENV21/V1 — **80 passed, 8 skipped, 5 deselected** (rc 0);
+нативные `site/build_site.py` и `design/build_tokens.py --check` — rc 0.
+
+### Причина (факты круга 1)
+
+1. `env/build.py::_analyze` в `mode='marked'` отключал авто-разбивку чтения по ATX-заголовкам
+   (`elif mode == 'auto' and ...`), поэтому чтение размеченных л02/16 строилось по меткам:
+   **л02 30→20, л16 19→13, сумма 513→497**, строка сборки `env: lessons 24, slides 497`.
+   Вместе с тем `_analyze` обслуживает `split_slides` (ENV-3, `tests/test_ENV01.py:148-197`) — его
+   marked-поведение менять нельзя.
+2. `_deck_layout` не учитывал кегль SVG-героя: л02 c15 (12.0 → 23.04 < 24), c18 (11.648 → 22.36 < 24),
+   c101 (11.0 → 21.12 < 24) получали `layout: hero`, и `test_VIS09b.py::test_vis30_hero_conditions_on_built_data`
+   краснел (`_hero_svg_font_problems`). Кегль фигур лежит только в SVG-файлах
+   `figures/<slug>/<cell>-light.svg` (в `outputs` л02/16 — PNG), перевыгонка запрещена (VIS-79).
+
+### Правки в `env/build.py`
+
+| Что | Строки (после правок) | Суть |
+|---|---|---|
+| `import copy` | 16 | для `_strip_slideshow` |
+| `_strip_slideshow(nb)` | 496–511 | `copy.deepcopy`, у ячеек удаляются метки колоды `slide`/`subslide`/`fragment`; `notes`/`skip` — часть чтения (ENV-4), сохраняются |
+| `build_lesson_data` | 814–815 | `mode, _m_slides, _m_roles, _m_slide_of, codes, runs = _analyze(nb)` (режим + валидация C.1) и `_, slides, roles, slide_of, _c, _r = _analyze(_strip_slideshow(nb))` — чтение всегда auto, `_analyze`/`split_slides` не изменены (ENV-3 зелёный) |
+| `SLIDE_FIG_VB` | 523 | `900.0` — нормировка кегля `× slot_w / 900`, зеркало VIS-30 |
+| `SLIDE_LIMIT_DEFAULTS` + `_slide_limits` | 527–528, 540–568 | добавлены `font_min: 24`, `canvas_w: 1920`, `canvas_pad: 96` (читаются из `design/tokens.json`: `font.min`, `canvas.w`, `canvas.pad`) |
+| `_svg_min_font(text)` | 586–592 | тот же regex/min, что `tests/test_VIS09b.py:819-823`: `font-size:\s*([\d.]+)px` + `font-size="([\d.]+)"` |
+| `_cell_figure_min_font(cell, figures, interact)` | 595–626 | источники по порядку: `cell['figure_min_fonts']` → `figures[cell_id].min_font` → inline SVG в `outputs`; иначе `None` («кегль неизвестен → hero не отвергается») |
+| `_deck_layout` | 710–732 | в ветку hero добавлены `min_font`, `slot_w = canvas_w − 2×canvas_pad`, `font_ok = (min_font is None) or (min_font * slot_w / SLIDE_FIG_VB >= font_min)`; условие hero = `text_chars ≤ max` & `aspect is not None` & `aspect > min_aspect` & `font_ok` |
+| `_load_figures` | 1108–1120 | рядом с `aspect`: `entry['min_font'] = _svg_min_font(светлый SVG)` для не-`png` фигур; для `format: 'png'`/SVG без `font-size` — `None` |
+| `_build_lesson` | 1512–1517 | `c['figure_min_fonts'] = [r.pop('min_font', None) for r in recs]` до `c['figures']` — `min_font` не протекает в запись пары (ENV-31) |
+| `build_bundle`/`_build_lesson` вызов не менялся | — | `build_lesson_data(nb, lesson, practice_info, figures=figures, interact=interact)` |
+
+`_analyze` и `split_slides` не изменялись (ENV-3: `split_slides` marked/subslide/notes — как было).
+
+### `tests/test_VIS09c.py` (и `tests/README.md`)
+
+- **VIS-32**: `_vis32_reading_problems` теперь сравнивает и `slides` чтения (база — ноутбук без
+  `metadata.slideshow`), и `role` ячеек; в сборке `data.slides` (без служебного `subtitle`, добавляемого
+  `_build_lesson` уже после `build_lesson_data`) = чтению ноутбука без разметки, `role`/`slide` совпадают.
+- **VIS-77**: добавлены чтение пилотов (л02 30, л16 19), колода (20/13) и **`sum(deck_slides) == 497`**
+  (22 auto = 464 + 20 + 13), `manifest.slides == len(data.slides)`; чтение — 513.
+- **VIS-82** (новый): `_vis82_problems` — hero только при 1 фигуре, `text_chars ≤ 280`, `aspect > 1.2` и
+  кегле SVG в слоте ≥ N; фигура с малым кеглем остаётся, но layout `text`; проверка, что `min_font` не
+  просочился в `c['figures']` (ENV-31), а кегль — в `figure_min_fonts`. На сборке: l08 — hero
+  (12.85 × 1728/900 = 24.672 ≥ 24), l02 — hero нет, c15/c18/c101 — `text` с `figures == 1`.
+  Детекторы: синтетика SVG с кеглем < 12.5 → `text`, ≥ 12.5 → `hero`, SVG без `font-size` → `hero`,
+  PNG (кегль неопределим) → `hero`; мутант «l02 c15 → hero» ловится.
+- **VIS-83** (новый): чтение marked = auto: `slides` 513 (02 — 30, 16 — 19), `slides`/`role`/`slide`/`cells`
+  совпадают с ноутбуком без меток; снятие меток даёт `deck.split == 'auto'`, перестановка/добавление
+  меток чтение не меняет, добавленная `slide`-метка даёт `deck.split == 'marked'` при тех же слайдах чтения.
+  Детекторы: legacy-разбивка `split_slides` по меткам отличается от авто-чтения; подмена source ловится.
+- `tests/README.md` — строка про VIS-82/83 в описании `test_VIS09c.py`.
+
+### Было / стало (сборка `site_build/env`)
+
+| Что | Было (круг 1) | Стало (круг 2) |
+|---|---|---|
+| `data.slides` сумма (чтение) | 497 (`env: lessons 24, slides 497`) | **513** (`env: lessons 24, slides 513`); л02 **30**, л16 **19** |
+| `data.deck.slides` л02 / л16 | 20 (marked, draft false) / 13 (marked, draft false) | 20 / 13 (не изменилось) |
+| `sum(deck_slides)` | 497 | **497** (22 auto 464 + 20 + 13) |
+| l02 `l02:4` (c15) | hero | **text** (кегль SVG 12.0 → 23.04 < 24; `figures: 1`) |
+| l02 `l02:5` (c18) | hero | **text** (11.648 → 22.36 < 24) |
+| l02 `l02:18` (c101) | hero | **text** (11.0 → 21.12 < 24) |
+| l08 hero | hero | **hero** (12.85 → 24.672 ≥ 24), единственный hero в корпусе |
+| `data.cells[*].figure_min_fonts` | нет | добавлен (л02 c15: `[12.0]`); ключи `c['figures']` — только `light`/`dark` (+ `format`/`twin_*` где были) |
+
+### Проверки (дословные логи)
+
+- Утечки `http.server 8010` (перед прогонами): `Get-CimInstance Win32_Process` по CommandLine, фильтр
+  `http.server` + `8010`, исключая свой PID/оболочки — пусто; 8765 не трогал.
+- Нативно после Docker:
+  - `$env:PYTHONUTF8='1'; .venv-tests\Scripts\python.exe site\build_site.py` → последние строки:
+    `playbook pages: 5` / `bank pages: 9` / `env: lessons 24, slides 513`, `build_rc=0`.
+  - `$env:PYTHONUTF8='1'; .venv-tests\Scripts\python.exe design\build_tokens.py --check` →
+    `design/tokens.json: OK`, `tokens_rc=0`.
+- Docker, точечный прогон после исправлений (лог `site_out/vis09c-logs/docker-r2-quick.log`):
+  ```
+  docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest \
+    python -m pytest tests/test_VIS09c.py tests/test_ENV01.py::test_ENV4_synthetic_notes_via_build -q -m "not slow" -p no:cacheprovider -rfEs
+  .......................                                                  [100%]
+  23 passed in 77.30s (0:01:17)
+  docker_exit=0
+  ```
+- Docker, целевой блок (лог `site_out/vis09c-logs/docker-r2.log`):
+  ```
+  docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest \
+    python -m pytest tests/test_VIS09c.py tests/test_VIS09b.py tests/test_VIS09a.py tests/test_AI_core_untouched.py \
+      tests/test_VIZ_figures.py tests/test_VIS07.py tests/test_VIS06.py tests/test_ENV01.py tests/test_ENV67.py \
+      -q -m "not slow" -p no:cacheprovider -rfEs
+  SKIPPED [6] tests/test_VIS09b.py:1602: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+  SKIPPED [3] tests/test_VIS07.py:444: build.py --verify сверяет id docker-образа (нужен docker)
+  SKIPPED [3] tests/test_VIS07.py:655: build.py --verify сверяет id docker-образа (нужен docker)
+  SKIPPED [3] tests/test_VIS06.py:181: build.py --verify сверяет id docker-образа (нужен docker)
+  261 passed, 15 skipped, 25 deselected in 1366.93s (0:22:46)
+  docker_exit=0
+  ```
+- Docker, дополнительный блок (ENV31 — ключи пары фигур, ENV45 — `figure_aspects`, ENV09, ENV21, V1; лог
+  `site_out/vis09c-logs/docker-r2-extra.log`):
+  ```
+  SKIPPED [8] tests/test_ENV26.py:371: нет headless-браузера (Chrome/Edge/Chromium): ENV-104 проверен структурно
+  80 passed, 8 skipped, 5 deselected in 270.08s (0:04:30)
+  docker_exit=0
+  ```
+- Промежуточный полный прогон (до исправлений тестов) дал 4 красных:
+  `test_VIS09c.py::test_inv_vis32_markup_does_not_change_reading`,
+  `test_VIS09c.py::test_inv_vis82_hero_requires_svg_font_at_least_n`,
+  `test_VIS09c.py::test_inv_vis83_reading_marked_equals_auto`,
+  `test_ENV01.py::test_ENV4_synthetic_notes_via_build`; причины — сравнение `data.slides` с
+  `build_lesson_data` без служебного `subtitle` (уже добавляемого `_build_lesson`), слишком строгая
+  проверка ключей пары с учётом `twin_of`/`twin_dir` (ENV-31), и удаление `notes`/`skip` вместе с
+  `slideshow` в `_strip_slideshow` (ENV-4). Исправлено без правок `tests/test_VIS09b.py`/`test_ENV01.py`:
+  сравнение слайдов без `subtitle`; проверка «`min_font`/`aspect` не в записи фигуры»; `_strip_slideshow`
+  снимает только метки колоды (`slide`/`subslide`/`fragment`), сохраняя `notes`/`skip` как часть чтения.
+  После исправлений все 4 зелёные.
+
+### Расхождения с текстом спеки
+
+1. **`_strip_slideshow` сохраняет `notes`/`skip`.** Спека круга 2 предписывает удалить ключ
+   `metadata.slideshow` целиком; это валит `tests/test_ENV01.py::test_ENV4_synthetic_notes_via_build`
+   (notes-ячейка становится content, `source`/`outputs` остаются в `data.cells`, файл заметок пуст).
+   `tests/test_ENV01.py` править нельзя, поэтому `_strip_slideshow` снимает только метки колоды
+   `slide`/`subslide`/`fragment`; `notes`/`skip` — часть модели чтения (ENV-4) и сохраняются. На
+   ноутбуках 02/16 (notes/skip нет) чтение совпадает с «ноутбуком без `metadata.slideshow`» полностью.
+2. **В VIS-32/VIS-83 данные чтения полного бандла содержат служебный `subtitle`** (добавляет
+   `_build_lesson::_add_subtitles` после `build_lesson_data`); тесты сравнивают модель чтения без него.
+3. **`sum(deck_slides) = 497`, а не 513** — как зафиксировано в спеке круга 2 (К2.3/«Риски»): сумма
+   длин `deck.slides` (22 auto 464 + 20 + 13); 513 — сумма `slides` чтения.
+4. **`specs/VIS-09c.md`** в рабочем дереве изменён архитектором (раздел «Круг 2»); в коммит кодера не
+   включался.
+
+## Итог круга 2
+
+- `env/build.py` — правки 1 и 2 по спеке; чтение всегда auto (513), hero только при кегле SVG ≥ N
+  (l02 c15/c18/c101 → text, l08 → hero, 02/16 hero нет).
+- `tests/test_VIS09c.py` — VIS-32/77 уточнены, добавлены VIS-82/83 с детекторами; `tests/test_VIS09c.py`
+  — 23 passed.
+- Целевой Docker-блок и дополнительный блок ENV31/45/09/21/V1 — зелёные; `tests/test_VIS09b.py` и
+  `tests/test_ENV01.py` не правились; сборка сайта — `env: lessons 24, slides 513`, rc 0; токены — OK.

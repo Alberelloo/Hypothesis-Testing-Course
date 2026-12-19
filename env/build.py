@@ -13,6 +13,7 @@
 """
 import ast
 import base64
+import copy
 import hashlib
 import importlib.util
 import json
@@ -492,6 +493,21 @@ def _slide_title(slide, cells):
     return f'Слайд {slide["n"] + 1}'
 
 
+def _strip_slideshow(nb):
+    """VIS-09c круг 2 (VIS-32/VIS-83): копия ноутбука без меток колоды в `metadata.slideshow`.
+
+    Удаляются метки `slide`/`subslide`/`fragment` (разбивка чтения — как у ноутбука без разметки);
+    `notes`/`skip` — часть модели чтения (ENV-4), их метки сохраняются; прочие `metadata` (`id`,
+    `lecture`, `tags`) не трогаются."""
+    out = copy.deepcopy(nb)
+    for cell in out.get('cells') or []:
+        md = cell.get('metadata')
+        sw = md.get('slideshow') if isinstance(md, dict) else None
+        if isinstance(sw, dict) and sw.get('slide_type') in ('slide', 'subslide', 'fragment'):
+            cell['metadata'] = {k: v for k, v in md.items() if k != 'slideshow'}
+    return out
+
+
 def split_slides(nb):
     """Модель слайдов ноутбука (C): `{'split': 'auto'|'marked', 'slides': [...]}`."""
     mode, slides, _roles, _slide_of, _codes, _runs = _analyze(nb)
@@ -504,10 +520,12 @@ def split_slides(nb):
 # interact) — тоже фигурная; это решает `_cell_is_figure` по переданным словарям сборки.
 DECK_FIGURE_MIMES = ('image/png', 'image/svg', 'image/svg+xml', 'application/vnd.plotly.v1+json')
 DECK_LAYOUTS = ('title', 'hero', 'columns', 'text')
+SLIDE_FIG_VB = 900.0  # ширина viewBox фигур курса (нормировка кегля × slot_w / 900, зеркало VIS-30)
 
 # Лимиты раскладки из design/tokens.json (slide.hero.*, slide.layout.*). В режиме repo (ENV-34e-b) копия стенда
 # собирается без design/, поэтому значения по умолчанию совпадают с tokens.json; при наличии токенов читаются они.
-SLIDE_LIMIT_DEFAULTS = {'hero_max_text_chars': 280, 'hero_min_aspect': 1.2, 'columns_max': 2, 'measure_chars': 70}
+SLIDE_LIMIT_DEFAULTS = {'hero_max_text_chars': 280, 'hero_min_aspect': 1.2, 'columns_max': 2, 'measure_chars': 70,
+                        'font_min': 24, 'canvas_w': 1920, 'canvas_pad': 96}
 
 _MD_IMAGE = re.compile(r'!\[[^\]]*\]\([^)]*\)')
 _MD_HTML_IMAGE = re.compile(r'<img\b[^>]*>', re.I)
@@ -537,7 +555,10 @@ def _slide_limits():
     sources = (('hero_max_text_chars', ('hero', 'max_text_chars')),
                ('hero_min_aspect', ('hero', 'min_aspect')),
                ('columns_max', ('layout', 'columns_max')),
-               ('measure_chars', ('layout', 'measure_chars')))
+               ('measure_chars', ('layout', 'measure_chars')),
+               ('font_min', ('font', 'min')),
+               ('canvas_w', ('canvas', 'w')),
+               ('canvas_pad', ('canvas', 'pad')))
     for name, keys in sources:
         value = num(slide, *keys)
         limits[name] = value if value is not None else SLIDE_LIMIT_DEFAULTS[name]
@@ -556,6 +577,53 @@ def _text_chars(source):
     text = _MD_MATH_INLINE.sub(' ', text)
     text = _MD_MARKUP.sub('', text)
     return len(re.sub(r'\s+', ' ', text).strip())
+
+
+_SVG_FONT_CSS = re.compile(r'font-size:\s*([\d.]+)px')
+_SVG_FONT_ATTR = re.compile(r'font-size="([\d.]+)')
+
+
+def _svg_min_font(text):
+    """Минимальный кегль текста SVG (px): `font-size: Npx` и `font-size="N"`; None — не найден.
+
+    Побайтно тот же regex/min, что `tests/test_VIS09b.py::_svg_min_font` (источник VIS-30)."""
+    fonts = [float(x) for x in _SVG_FONT_CSS.findall(text)]
+    fonts += [float(x) for x in _SVG_FONT_ATTR.findall(text)]
+    return min(fonts) if fonts else None
+
+
+def _cell_figure_min_font(cell, figures, interact):
+    """VIS-09c круг 2 (VIS-30/VIS-82): минимальный кегль SVG-фигуры ячейки или None (кегль неизвестен).
+
+    Источники по порядку: `cell['figure_min_fonts']` (уже собранная ячейка — пересчёт VIS-78),
+    `figures[cell_id].min_font` (сборка), затем SVG в `outputs` (синтетика); у interact-кадров
+    SVG-кегля нет — None. None означает «кегль неизвестен»: hero не отвергается (зеркало VIS-30)."""
+    if isinstance(cell.get('figure_min_fonts'), list):
+        vals = [v for v in cell['figure_min_fonts']
+                if isinstance(v, (int, float)) and not isinstance(v, bool)]
+        return min(vals) if vals else None
+    cid = cell.get('id')
+    entry = (figures or {}).get(cid) if figures else None
+    if entry is not None:
+        items = entry if isinstance(entry, list) else ([entry] if isinstance(entry, dict) else [])
+        vals = [it.get('min_font') for it in items
+                if isinstance(it, dict) and isinstance(it.get('min_font'), (int, float))
+                and not isinstance(it.get('min_font'), bool)]
+        return min(vals) if vals else None
+    fonts = []
+    for out in cell.get('outputs') or []:
+        if not isinstance(out, dict) or out.get('output_type') not in ('execute_result', 'display_data'):
+            continue
+        data = out.get('data') or {}
+        for mime in ('image/svg', 'image/svg+xml'):
+            svg = data.get(mime)
+            if isinstance(svg, (list, tuple)):
+                svg = ''.join(str(x) for x in svg)
+            if isinstance(svg, str):
+                font = _svg_min_font(svg)
+                if font is not None:
+                    fonts.append(font)
+    return min(fonts) if fonts else None
 
 
 def _cell_is_figure(cell, figures, interact):
@@ -644,14 +712,21 @@ def _cell_figure_aspect(cell, figures, interact):
 
 
 def _deck_layout(by_i, cells, fig_idx, md_idx, text_chars, limits, figures, interact):
-    """Раскладка слайда колоды по правилам Т.4 (детерминированно, на сборке); возвращает (layout, ошибка|None)."""
+    """Раскладка слайда колоды по правилам Т.4 (детерминированно, на сборке); возвращает (layout, ошибка|None).
+
+    VIS-09c круг 2 (VIS-30/VIS-82): hero — только если кегль SVG-фигуры в слоте (кегль × slot_w / 900)
+    не меньше N = slide.font.min; иначе фигура остаётся на слайде, но layout `text`."""
     if not fig_idx and len(md_idx) == 1 and _is_atx(by_i[md_idx[0]].get('source') or ''):
         return 'title', None
     if len(fig_idx) == 1:
         aspect = _cell_figure_aspect(by_i[fig_idx[0]], figures, interact)
         if (text_chars <= limits['hero_max_text_chars'] and aspect is not None
                 and aspect > limits['hero_min_aspect']):
-            return 'hero', None
+            min_font = _cell_figure_min_font(by_i[fig_idx[0]], figures, interact)
+            slot_w = limits['canvas_w'] - 2 * limits['canvas_pad']
+            font_ok = (min_font is None) or (min_font * slot_w / SLIDE_FIG_VB >= limits['font_min'])
+            if font_ok:
+                return 'hero', None
     if len(fig_idx) >= 2:
         return 'columns', ('columns_max' if len(fig_idx) > limits['columns_max'] else None)
     return 'text', None
@@ -736,7 +811,8 @@ def build_lesson_data(nb, lesson, practice_info=None, figures=None, interact=Non
     убираются `_drop_empty_outputs` — в данных чтения их нет, как и `clean_outputs` от ноутбука (ENV-01 B).
     VIS-09b: аддитивный ключ `deck` — колода презентации (модель чтения `slides` не меняется).
     """
-    mode, slides, roles, slide_of, codes, runs = _analyze(nb)
+    mode, _m_slides, _m_roles, _m_slide_of, codes, runs = _analyze(nb)          # режим + валидация slide_type (C.1)
+    _, slides, roles, slide_of, _c, _r = _analyze(_strip_slideshow(nb))         # чтение — всегда auto (VIS-83)
     solution = _solution_flags(nb)
     groups, group_of = _compute_groups(nb, roles, slide_of, codes, solution)
     cell_phase = practice_info['cell_phase'] if practice_info else [None] * len(nb['cells'])
@@ -1032,6 +1108,16 @@ def _load_figures(lesson, nb, env_dst, figures_root=None):
         aspect = _figure_aspect(manifest_path.parent / light)  # ENV-45: пропорция файла — предел высоты в CSS
         if aspect is not None:
             entry['aspect'] = aspect
+        # VIS-09c круг 2: кегль SVG-фигуры (VIS-30) — служебное поле записи; изымается в `_build_lesson`
+        # до `c['figures']` (набор ключей пары закреплён ENV-31). PNG-карточка и SVG без font-size — None.
+        if f.get('format') != 'png' and str(light).lower().endswith('.svg'):
+            try:
+                svg_text = (manifest_path.parent / light).read_text(encoding='utf-8', errors='ignore')
+            except OSError:
+                svg_text = ''
+            entry['min_font'] = _svg_min_font(svg_text)
+        else:
+            entry['min_font'] = None
         figures.setdefault(cell, []).append(entry)
     # ENV-09b: у мульти-ячейки (`<cell>-1`, `-2`) — список пар light/dark; одну пару сворачиваем
     # в {light, dark}, чтобы формат л03/л06 и `c["figures"]["light"]` (ENV-34) не менялись.
@@ -1424,8 +1510,10 @@ def _build_lesson(lesson, nb, env_dst, block_id=None):
                 recs = figures[c['id']]
                 recs = recs if isinstance(recs, list) else [recs]
                 # ENV-45: пропорции файлов (ширина/высота) — отдельным ключом ячейки, по порядку figures.
+                # VIS-09c круг 2: кегль SVG-фигур (min_font) — тоже отдельным ключом, до c['figures'].
                 # Запись фигуры не меняется: набор её ключей закреплён тестами ENV-31.
                 c['figure_aspects'] = [r.pop('aspect', None) for r in recs]
+                c['figure_min_fonts'] = [r.pop('min_font', None) for r in recs]
                 c['figures'] = figures[c['id']]
     if interact:
         for c in data['cells']:

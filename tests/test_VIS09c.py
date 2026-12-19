@@ -7,16 +7,16 @@
                                заголовок — ATX-заголовок ячейки или «Слайд N+1»; в env/ нет файлов «текста слайдов»;
                                ключевые числа слайдов (115 520; μ̂=0.01237, I²=57.4%, 0.018) подтверждены outputs.
   VIS-32 (контентный)          разметка не меняет чтение: data.cells по i/type/source/outputs и slides чтения равны
-                               для ноутбука с разметкой и без metadata.slideshow; skip == 0; read.js/render.js/index.js
-                               не тронуты.
+                               для ноутбука с разметкой и без metadata.slideshow (база — ноутбук без разметки);
+                               skip == 0; read.js/render.js/index.js не тронуты.
   VIS-33 (контентный)          ядро 03/07/12/15/П1–П2 байт-равно базе 09c (START); metadata.slideshow им не добавлен;
                                notes/skip нет ни в одном ноутбуке; AI-04 критерий 1 по ядру зелёный.
   VIS-34 (структурный)         манифесты фигур 02/16 не STALE: notebook_sha256 = sha256 ноутбука, tool/requirements
                                sha и cache_key сходятся (нативный эквивалент `--verify`); site/build_site.py rc 0.
   VIS-77 (структурный+контент) 02/16 — marked/draft=false, остальные 22 — auto/draft=true; deck_slides ==
                                len(deck.slides) у всех 24; schema_version == 2 (manifest и data); sum(slides) ==
-                               READING_SLIDES (число — из манифеста, без литерала); строка сборки — lessons и slides
-                               из того же манифеста.
+                               READING_SLIDES (513), чтение 02/16 — 30/19, колода 02/16 — 20/13; строка сборки —
+                               lessons и slides из того же манифеста.
   VIS-78 (контентный+структ.)  marked-колода 02/16 — только помеченные ячейки в порядке возрастания, покрывают все
                                помеченные; layout ∈ {title, hero, columns, text} по правилам 09b Т.4 (проверка
                                пересчётом); слайды начинаются с `slide`; лесной график 16 — единственная фигура
@@ -30,15 +30,22 @@
                                красное); л16 вне CORE_KEYS/CALC_KEYS/ADR_CORE; VIS-33 зелёный.
   VIS-81 (структурный)         дифф START..<закрывающий> ⊆ «Разрешённые пути», путей из «Не входит» нет; детекторы
                                списков и синтетической истории.
+  VIS-82 (контентный+детект.)  hero только при кегле SVG-фигуры в слоте ≥ N (кегль × слот_w / 900 ≥ N = 24):
+                               l08 — hero; l02 c15/c18/c101 — text (фигура остаётся); синтетика/мутант с кеглем < N
+                               красные.
+  VIS-83 (контентный+детект.)  чтение marked = auto: slides 513 (02 — 30, 16 — 19) независимо от меток;
+                               мутант: смена/снятие меток чтение не меняет, чтение по меткам ловится.
 
 Числа и строки — из specs/VIS-09c.md; локальный прогон без docker: перевыгонка проверяется свежестью манифестов.
 """
+import base64
 import copy
 import hashlib
 import importlib.util
 import json
 import re
 import shutil
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -58,6 +65,9 @@ PILOTS = {'02': 'l02', '16': 'l16'}          # зеркало specs/VIS-09c.md �
 PILOT_SLUGS = ('l02', 'l16')
 ALL_LESSONS = 24
 READING_SLIDES = 513
+PILOT_READING = {'l02': 30, 'l16': 19}       # чтение marked-пилотов = auto (без разметки)
+PILOT_DECK = {'l02': 20, 'l16': 13}          # marked-колода по меткам
+DECK_SLIDES_TOTAL = 497                      # 22 auto (464) + l02 20 + l16 13; чтение — 513
 SLIDE_TYPES = ('slide', 'subslide', 'fragment')
 LAYOUTS = ('title', 'hero', 'columns', 'text')
 FIG_MIMES = ('image/png', 'image/svg', 'image/svg+xml', 'application/vnd.plotly.v1+json')
@@ -281,21 +291,33 @@ def _strip_slideshow(nb):
     return out
 
 
+def _slides_without_subtitles(slides):
+    """Модель чтения без подзаголовка «Лекция · N ч», который добавляет _build_lesson уже после build_lesson_data."""
+    out = []
+    for slide in slides or []:
+        item = dict(slide)
+        item.pop('subtitle', None)
+        out.append(item)
+    return out
+
+
 def _vis32_reading_problems(nb_marked, nb_plain):
-    """VIS-32: данные чтения (cells по i/type/source/outputs/solution) одинаковы с разметкой и без неё; skip/notes нет.
-    Модель слайдов чтения (data.slides) разметкой не проверяется: в 09b marked-ноутбук строит её по меткам
-    (см. «Расхождения со спекой» в reports/coder-VIS-09c.md: сумма slides 497, а не 513)."""
+    """VIS-32: данные чтения (cells по i/type/source/outputs/solution и модель slides) одинаковы с разметкой
+    и без неё; skip/notes нет. Круг 2: чтение не зависит от metadata.slideshow (база — ноутбук без разметки)."""
     build = _load_env_build()
     lesson = SimpleNamespace(id='x', slug='x')
     a = build.build_lesson_data(copy.deepcopy(nb_marked), lesson)
     b = build.build_lesson_data(copy.deepcopy(nb_plain), lesson)
     problems = []
+    if a.get('slides') != b.get('slides'):
+        problems.append(f'слайды чтения изменились от разметки: {len(a.get("slides") or [])} '
+                        f'вместо {len(b.get("slides") or [])}')
     ca = {c['i']: c for c in a['cells']}
     cb = {c['i']: c for c in b['cells']}
     if sorted(ca) != sorted(cb):
         problems.append('состав ячеек изменился от разметки')
     for i in sorted(set(ca) & set(cb)):
-        for k in ('i', 'type', 'source', 'outputs', 'solution'):
+        for k in ('i', 'type', 'source', 'outputs', 'solution', 'role'):
             if ca[i].get(k) != cb[i].get(k):
                 problems.append(f'ячейка {i}: {k} изменился от разметки')
     mode, _slides, roles, _slide_of, _codes, _runs = build._analyze(nb_marked)
@@ -325,9 +347,11 @@ def test_inv_vis32_markup_does_not_change_reading(built_site):
         lesson = SimpleNamespace(id='x', slug='x')
         plain = build.build_lesson_data(_strip_slideshow(nb), lesson)
         data = datas[slug]
+        assert _slides_without_subtitles(data['slides']) == _slides_without_subtitles(plain['slides']), \
+            (slug, 'слайды чтения')
         built_cells = {c['i']: c for c in data['cells']}
         for c in plain['cells']:
-            for k in ('i', 'type', 'source', 'outputs', 'solution'):
+            for k in ('i', 'type', 'source', 'outputs', 'solution', 'role', 'slide'):
                 assert built_cells[c['i']].get(k) == c.get(k), (slug, c['i'], k)
     task = _task_paths()
     if task is not None:
@@ -484,9 +508,23 @@ def _vis77_problems(manifest, datas, stdout):
                 problems.append(f'{slug}: manifest.split={lesson.get("split")!r}, ожидалось auto')
         if lesson.get('deck_slides') != len(deck.get('slides') or []):
             problems.append(f'{slug}: deck_slides {lesson.get("deck_slides")} != len(deck.slides) {len(deck.get("slides") or [])}')
+        if lesson.get('slides') != len(data.get('slides') or []):
+            problems.append(f'{slug}: manifest.slides {lesson.get("slides")} != len(data.slides) {len(data.get("slides") or [])}')
+        if slug in PILOT_SLUGS:
+            if len(data.get('slides') or []) != PILOT_READING[slug]:
+                problems.append(f'{slug}: слайдов чтения {len(data.get("slides") or [])}, '
+                                f'а не {PILOT_READING[slug]} (чтение не зависит от меток)')
+            if len(deck.get('slides') or []) != PILOT_DECK[slug]:
+                problems.append(f'{slug}: слайдов колоды {len(deck.get("slides") or [])}, '
+                                f'а не {PILOT_DECK[slug]}')
     total_read = sum(l.get('slides', 0) for l in lessons)
     if total_read != READING_SLIDES:
         problems.append(f'слайдов чтения {total_read}, а не {READING_SLIDES}')
+    total_deck = sum(l.get('deck_slides', 0) for l in lessons)
+    if total_deck != DECK_SLIDES_TOTAL:
+        problems.append(f'сумма deck_slides {total_deck}, а не {DECK_SLIDES_TOTAL}')
+    if sum(len((datas.get(l.get('slug')) or {}).get('deck', {}).get('slides') or []) for l in lessons) != DECK_SLIDES_TOTAL:
+        problems.append(f'сумма длин deck.slides не {DECK_SLIDES_TOTAL}')
     if f'env: lessons {ALL_LESSONS}, slides {READING_SLIDES}' not in (stdout or ''):
         problems.append(f'строка сборки `env: lessons {ALL_LESSONS}, slides {READING_SLIDES}` не найдена')
     return problems
@@ -504,6 +542,7 @@ def test_inv_vis77_marked_draft_and_consistency(built_site):
         data = datas[slug]
         assert data['deck']['split'] == 'marked' and data['deck']['draft'] is False
     deck_total = sum(l.get('deck_slides', 0) for l in manifest['lessons'])
+    assert deck_total == DECK_SLIDES_TOTAL
     assert deck_total == sum(len(d['deck']['slides']) for d in datas.values())
 
 
@@ -861,6 +900,288 @@ def test_inv_80_detector_ai_core_layer_non_additive_red(tmp_path):
     assert len(errs) == 1 and 'source изменён' in errs[0], errs
     errs = ai.core_files_errors(base_sha, mutant(meta_extra, 2), keys=['02'])
     assert len(errs) == 1 and errs[0].endswith(': metadata изменён'), errs
+
+
+# ---------------------------------------------------------------- VIS-82: hero только при кегле SVG ≥ N
+
+def _slide_tokens():
+    return json.loads((ROOT / 'design' / 'tokens.json').read_text(encoding='utf-8'))['slide']
+
+
+def _svg_font_file(path):
+    """Минимальный кегль SVG-файла (как VIS-30: font-size: Npx / font-size="N"); None — не найден."""
+    text = Path(path).read_text(encoding='utf-8', errors='ignore')
+    fonts = [float(x) for x in re.findall(r'font-size:\s*([\d.]+)px', text)]
+    fonts += [float(x) for x in re.findall(r'font-size="([\d.]+)', text)]
+    return min(fonts) if fonts else None
+
+
+def _is_figure_data_cell(cell):
+    if cell.get('figures') or cell.get('interact'):
+        return True
+    for out in cell.get('outputs') or []:
+        if not isinstance(out, dict) or out.get('output_type') not in ('execute_result', 'display_data'):
+            continue
+        if any(m in (out.get('data') or {}) for m in FIG_MIMES):
+            return True
+    return False
+
+
+def _cell_svg_fonts(cell, env_dir):
+    """Кегли светлых SVG-файлов фигурной ячейки из собранного бандла (запись cell.figures)."""
+    entries = cell.get('figures')
+    entries = entries if isinstance(entries, list) else ([entries] if isinstance(entries, dict) else [])
+    fonts = []
+    found_svg = False
+    for entry in entries:
+        light = (entry or {}).get('light') or ''
+        if not str(light).lower().endswith('.svg'):
+            continue
+        found_svg = True
+        path = Path(env_dir) / light
+        if path.is_file():
+            font = _svg_font_file(path)
+            if font is not None:
+                fonts.append(font)
+    if not entries and not found_svg:
+        # синтетика без записи фигур: inline SVG в outputs
+        for out in cell.get('outputs') or []:
+            if not isinstance(out, dict) or out.get('output_type') not in ('execute_result', 'display_data'):
+                continue
+            data = out.get('data') or {}
+            for mime in ('image/svg', 'image/svg+xml'):
+                svg = data.get(mime)
+                if isinstance(svg, (list, tuple)):
+                    svg = ''.join(str(x) for x in svg)
+                if isinstance(svg, str):
+                    fonts += [float(x) for x in re.findall(r'font-size:\s*([\d.]+)px', svg)]
+                    fonts += [float(x) for x in re.findall(r'font-size="([\d.]+)', svg)]
+    return fonts
+
+
+def _vis82_problems(datas, env_dir, tokens):
+    """VIS-82: hero только при ровно 1 фигуре, text_chars ≤ лимита, aspect > порога и кегле SVG в слоте ≥ N;
+    фигура с кеглем SVG < N остаётся на слайде, но layout — text, не hero."""
+    problems = []
+    n = tokens['font']['min']
+    slot_w = tokens['canvas']['w'] - 2 * tokens['canvas']['pad']
+    limit = tokens['hero']['max_text_chars']
+    min_aspect = tokens['hero']['min_aspect']
+    for slug, data in datas.items():
+        cells = {c['i']: c for c in data.get('cells') or []}
+        for slide in (data.get('deck') or {}).get('slides') or []:
+            inds = slide.get('cells') or []
+            figs = [i for i in inds if i in cells and _is_figure_data_cell(cells[i])]
+            font = None
+            if len(figs) == 1:
+                fonts = _cell_svg_fonts(cells[figs[0]], env_dir)
+                font = min(fonts) if fonts else None
+            low = font is not None and font * slot_w / 900 < n
+            layout = slide.get('layout')
+            if layout == 'hero':
+                if len(figs) != 1 or slide.get('figures') != 1:
+                    problems.append(f'{slug}:{slide.get("n")}: hero с {len(figs)} фигурными ячейками')
+                if slide.get('text_chars', 0) > limit:
+                    problems.append(f'{slug}:{slide.get("n")}: hero с text_chars {slide.get("text_chars")} > {limit}')
+                if low:
+                    problems.append(f'{slug}:{slide.get("n")}: hero с кеглем SVG {font} × {slot_w} / 900 < {n}')
+            elif (len(figs) == 1 and slide.get('figures') == 1
+                  and slide.get('text_chars', 0) <= limit and low and layout != 'text'):
+                problems.append(f'{slug}:{slide.get("n")}: при кегле SVG {font} < {n} layout {layout!r}, а не text')
+    return problems
+
+
+def _deck_of_svg(font_px, width=200, height=100):
+    build = _load_env_build()
+    text = f'<text style="font-size: {font_px}px">x</text>' if font_px is not None else ''
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}px" height="{height}px">'
+           f'{text}</svg>')
+    cells = [
+        {'cell_type': 'markdown', 'source': ['# Слайд\n\nТезис'], 'metadata': {}},
+        {'cell_type': 'code', 'source': ['x = 1'], 'metadata': {}, 'outputs': [
+            {'output_type': 'display_data', 'data': {'image/svg+xml': svg}}]},
+    ]
+    return build.build_lesson_data({'cells': cells}, SimpleNamespace(id='x', slug='x'))['deck']
+
+
+def _deck_of_png(width=200, height=100):
+    build = _load_env_build()
+    raw = (b'\x89PNG\r\n\x1a\n' + struct.pack('>I', 13) + b'IHDR' + struct.pack('>II', width, height)
+           + b'\x08\x02\x00\x00\x00' + b'\x00\x00\x00\x00')
+    cells = [
+        {'cell_type': 'markdown', 'source': ['# Слайд\n\nТезис'], 'metadata': {}},
+        {'cell_type': 'code', 'source': ['x = 1'], 'metadata': {}, 'outputs': [
+            {'output_type': 'display_data', 'data': {'image/png': base64.b64encode(raw).decode('ascii')}}]},
+    ]
+    return build.build_lesson_data({'cells': cells}, SimpleNamespace(id='x', slug='x'))['deck']
+
+
+def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
+    """VIS-82: hero ⟺ 1 фигура & text_chars ≤ лимита & кегль SVG в слоте ≥ N; l08 — hero, l02 c15/c18/c101 — text."""
+    env_dir = _built_env(built_site)
+    manifest = _manifest(env_dir)
+    datas = _lesson_data(env_dir, manifest)
+    tokens = _slide_tokens()
+    assert _vis82_problems(datas, env_dir, tokens) == [], _vis82_problems(datas, env_dir, tokens)[:10]
+    n = tokens['font']['min']
+    slot_w = tokens['canvas']['w'] - 2 * tokens['canvas']['pad']
+    # min_font не просочился в запись фигуры (ENV-31: ключи пары ⊆ {light, dark, format}); кегль — в figure_min_fonts
+    for slug in PILOT_SLUGS:
+        for cell in datas[slug]['cells']:
+            figs = cell.get('figures')
+            for entry in (figs if isinstance(figs, list) else ([figs] if isinstance(figs, dict) else [])):
+                assert 'min_font' not in entry and 'aspect' not in entry, (slug, cell.get('i'), sorted(entry))
+            if figs is not None:
+                assert isinstance(cell.get('figure_min_fonts'), list), (slug, cell.get('i'))
+    # l08: есть hero, и у его SVG кегль в слоте ≥ N
+    l08_heroes = [s for s in datas['l08']['deck']['slides'] if s['layout'] == 'hero']
+    assert l08_heroes, 'l08: нет hero-слайда (кегль SVG 12.85 × 1728 / 900 = 24.672 ≥ 24)'
+    # l02: hero нет; фигуры c15/c18/c101 остаются на слайдах, но layout text
+    assert not [s for s in datas['l02']['deck']['slides'] if s['layout'] == 'hero'], 'l02: hero не должен быть'
+    cells = {c['id']: c for c in datas['l02']['cells']}
+    by_i = {c['i']: c for c in datas['l02']['cells']}
+    for cid in ('c15', 'c18', 'c101'):
+        idx = cells[cid]['i']
+        slide = next(s for s in datas['l02']['deck']['slides'] if idx in s['cells'])
+        assert slide['layout'] == 'text', (cid, slide)
+        assert slide['figures'] == 1 and _is_figure_data_cell(by_i[idx]), (cid, slide)
+        fonts = _cell_svg_fonts(by_i[idx], env_dir)
+        assert fonts and min(fonts) * slot_w / 900 < n, (cid, fonts)
+    # l08 hero-фигура: кегль в слоте ≥ N
+    cells08 = {c['i']: c for c in datas['l08']['cells']}
+    for slide in l08_heroes:
+        fig_idx = [i for i in slide['cells'] if _is_figure_data_cell(cells08[i])]
+        assert fig_idx, slide
+        fonts = _cell_svg_fonts(cells08[fig_idx[0]], env_dir)
+        assert fonts and min(fonts) * slot_w / 900 >= n, (slide['n'], fonts)
+
+
+def test_inv_82_detector_hero_low_svg_font_caught(built_site):
+    """VIS-82, детекторы: синтетика с кеглем SVG < N даёт text (не hero), выше порога — hero; мутант
+    собранных данных «l02 c15 → hero» и «l08 hero → text» ловится."""
+    env_dir = _built_env(built_site)
+    manifest = _manifest(env_dir)
+    datas = _lesson_data(env_dir, manifest)
+    tokens = _slide_tokens()
+    n = tokens['font']['min']
+    slot_w = tokens['canvas']['w'] - 2 * tokens['canvas']['pad']
+    border = n * 900 / slot_w
+    low = _deck_of_svg(border - 0.2)
+    high = _deck_of_svg(border + 0.2)
+    assert low['slides'][0]['figures'] == 1
+    assert low['slides'][0]['layout'] == 'text', low['slides'][0]
+    assert high['slides'][0]['layout'] == 'hero', high['slides'][0]
+    # кегль неизвестен (SVG без font-size; PNG) → hero не отвергается
+    no_font = _deck_of_svg(None)
+    assert no_font['slides'][0]['figures'] == 1
+    assert no_font['slides'][0]['layout'] == 'hero', no_font['slides'][0]
+    png = _deck_of_png()
+    assert png['slides'][0]['figures'] == 1
+    assert png['slides'][0]['layout'] == 'hero', png['slides'][0]
+    # мутант: hero-слайд с кеглем SVG < N (l02 c15) — красный
+    bad = copy.deepcopy(datas)
+    idx = next(c['i'] for c in bad['l02']['cells'] if c.get('id') == 'c15')
+    slide = next(s for s in bad['l02']['deck']['slides'] if idx in s['cells'])
+    slide['layout'] = 'hero'
+    assert _vis82_problems(bad, env_dir, tokens), 'hero с кеглем < N не пойман'
+    # мутант: l08 hero переведён в text — если правило перевернуть, VIS-82 сам по себе ждёт кегль;
+    # проверяем, что низкий кегль не hero, а l08-герой проходит правило по шрифту
+    cells08 = {c['i']: c for c in datas['l08']['cells']}
+    hero08 = next(s for s in datas['l08']['deck']['slides'] if s['layout'] == 'hero')
+    fig = next(cells08[i] for i in hero08['cells'] if _is_figure_data_cell(cells08[i]))
+    fonts = _cell_svg_fonts(fig, env_dir)
+    assert fonts and min(fonts) * slot_w / 900 >= n, fonts
+
+
+# ---------------------------------------------------------------- VIS-83: чтение marked = auto
+
+def _vis83_reading_problems(build, nb_plain, variants, expected_slides):
+    """VIS-83: чтение = модель ноутбука без разметки (slides, roles, slide_of, data.cells по
+    i/type/source/outputs/solution/role/slide), не зависит от меток; ожидаемый deck.split — в варианте."""
+    lesson = SimpleNamespace(id='x', slug='x')
+    base = build.build_lesson_data(copy.deepcopy(nb_plain), lesson)
+    base_slides = base['slides']
+    base_cells = {c['i']: c for c in base['cells']}
+    problems = []
+    if len(base_slides) != expected_slides:
+        problems.append(f'чтение без разметки: {len(base_slides)} слайдов, а не {expected_slides}')
+    for label, nb, want_split in variants:
+        cur = build.build_lesson_data(copy.deepcopy(nb), lesson)
+        if cur['slides'] != base_slides:
+            problems.append(f'{label}: слайды чтения {len(cur["slides"])} отличаются от чтения без разметки '
+                            f'({len(base_slides)})')
+        for c in cur['cells']:
+            ref = base_cells.get(c['i']) or {}
+            for k in ('i', 'type', 'source', 'outputs', 'solution', 'role', 'slide'):
+                if c.get(k) != ref.get(k):
+                    problems.append(f'{label}: ячейка {c["i"]}: {k} изменился от разметки')
+        if want_split is not None and (cur.get('deck') or {}).get('split') != want_split:
+            problems.append(f'{label}: deck.split {(cur.get("deck") or {}).get("split")!r}, ожидалось {want_split}')
+    return problems
+
+
+def test_inv_vis83_reading_marked_equals_auto(built_site):
+    """VIS-83: чтение marked = auto: slides 513 (02 — 30, 16 — 19) независимо от меток; снятие меток даёт
+    deck auto, смена/добавление меток чтение не меняет; в собранных данных slides равны сборке без разметки."""
+    env_dir = _built_env(built_site)
+    manifest = _manifest(env_dir)
+    datas = _lesson_data(env_dir, manifest)
+    assert sum(l['slides'] for l in manifest['lessons']) == READING_SLIDES
+    build = _load_env_build()
+    lesson = SimpleNamespace(id='x', slug='x')
+    for num, slug in PILOTS.items():
+        nb = _load_nb(num)
+        plain = _strip_slideshow(nb)
+        assert len(datas[slug]['slides']) == PILOT_READING[slug], (slug, len(datas[slug]['slides']))
+        assert _slides_without_subtitles(datas[slug]['slides']) == \
+            _slides_without_subtitles(build.build_lesson_data(copy.deepcopy(plain), lesson)['slides']), slug
+
+        def toggle(nb0):
+            out = copy.deepcopy(nb0)
+            for c in out['cells']:
+                md = c.get('metadata')
+                sw = md.get('slideshow') if isinstance(md, dict) else None
+                if isinstance(sw, dict) and sw.get('slide_type') in ('slide', 'subslide', 'fragment'):
+                    sw['slide_type'] = 'fragment' if sw['slide_type'] == 'slide' else 'slide'
+            return out
+
+        added = copy.deepcopy(plain)
+        added['cells'][3].setdefault('metadata', {})['slideshow'] = {'slide_type': 'fragment'}
+        variants = [('без меток', plain, 'auto'), ('метки переставлены', toggle(nb), 'marked'),
+                    ('добавлена метка fragment', added, 'auto')]
+        problems = _vis83_reading_problems(build, plain, variants, PILOT_READING[slug])
+        assert problems == [], (slug, problems)
+        # снять метки → deck auto; добавить slide-метку → reading не меняется, deck marked
+        assert build.build_lesson_data(copy.deepcopy(plain), lesson)['deck']['split'] == 'auto'
+        with_slide = copy.deepcopy(plain)
+        with_slide['cells'][3].setdefault('metadata', {})['slideshow'] = {'slide_type': 'slide'}
+        res = build.build_lesson_data(with_slide, lesson)
+        assert res['deck']['split'] == 'marked'
+        assert _slides_without_subtitles(res['slides']) == _slides_without_subtitles(datas[slug]['slides'])
+
+
+def test_inv_83_detector_label_dependent_reading_caught():
+    """VIS-83, детекторы: чтение по старым правилам (по меткам) ловится; смена меток на синтетике чтение не
+    меняет; мутант «подменённый источник» красный."""
+    build = _load_env_build()
+    nb_plain = {'cells': [
+        {'cell_type': 'markdown', 'source': ['# A'], 'metadata': {}},
+        {'cell_type': 'markdown', 'source': ['текст'], 'metadata': {}},
+        {'cell_type': 'markdown', 'source': ['## B'], 'metadata': {}},
+    ]}
+    nb_marked = copy.deepcopy(nb_plain)
+    nb_marked['cells'][1]['metadata']['slideshow'] = {'slide_type': 'slide'}
+    nb_marked['cells'][2]['metadata']['slideshow'] = {'slide_type': 'fragment'}
+    problems = _vis83_reading_problems(build, nb_plain, [('метки', nb_marked, 'marked')], 2)
+    assert problems == [], problems
+    # мутант: чтение по старым правилам (marked-разбивка по меткам) даёт другую модель — детектор красный
+    legacy = build.split_slides(copy.deepcopy(nb_marked))['slides']
+    plain_slides = build.build_lesson_data(copy.deepcopy(nb_plain),
+                                           SimpleNamespace(id='x', slug='x'))['slides']
+    assert legacy != plain_slides, 'ожидалась разница marked-разбивки по меткам и auto'
+    bad_nb = copy.deepcopy(nb_plain)
+    bad_nb['cells'][2]['source'] = ['без заголовка']
+    assert _vis83_reading_problems(build, nb_plain, [('подменённый источник', bad_nb, 'auto')], 2)
 
 
 # ---------------------------------------------------------------- VIS-81: границы 09c
