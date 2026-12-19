@@ -24,13 +24,16 @@
                                     env, site, ADR, другие занятия) нет; списки и синтетическая история.
   VIS-99  структурный               metadata.slideshow во всех 24 ноутбуках байт-равен базе (ccd0c6f).
 """
+import ast
 import copy
 import hashlib
 import importlib.util
 import json
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -45,6 +48,8 @@ TESTS = ROOT / 'tests'
 REPORT_PATH = ROOT / 'reports' / 'viz-figures.json'
 PREVIEW_HTML = FIG / 'viz' / 'preview.html'
 PRE = 'ccd0c6f'                      # последний коммит до VIS-08a (спека: решение формана по 02)
+VIS08A_CLOSING = '9cd68b7'           # закрывающий коммит VIS-08a; учётные коммиты после него (9114b3f) в дифф задачи не входят
+TOOL_SHA = '25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa'
 KEYS = ('01', '02', '04', '05')
 SLUGS = {'01': 'l01', '02': 'l02', '04': 'l04', '05': 'l05'}
 TOOL_FILES = [
@@ -76,6 +81,7 @@ FORBIDDEN_RX = [
     r'^figures/rc/', r'^figures/style/', r'^figures/(heavy|interact|timeouts)\.json$',
     r'^course_viz/', r'^design/', r'^env/', r'^site/',
     r'^docs/decisions/', r'^specs/(?!VIS-08\.md$)',
+    r'^tests/exec_helpers\.py$',
     r'^tests/fixtures/viz-figures-(?:pilot-)?baseline\.json$',
     r'^tests/(test_VIS01|test_VIS02b|test_VIS03|test_VIS04|test_VIS07|test_VIS09b|test_VIS09c|test_ENV67|'
     r'test_ENV09|test_ENV68|test_ENV58|test_ENV29c|test_B13h)\.py$',
@@ -89,6 +95,20 @@ INTERACT_CELLS = {
     'l04-aa_barometer-fwer': ('04', 'interact(fwer_fdr_demo', 'aa_barometer'),
     'l04-aa_barometer-thresholds': ('04', 'interact(plot_thresholds', 'aa_barometer'),
     'l04-power_curve-alloc': ('04', 'interact(allocation_demo', 'power_curve'),
+}
+INTERACT_FUNCS = {
+    'interact(explore_power': 'explore_power',
+    'interact(sample_size_calculator': 'sample_size_calculator',
+    'interact(fwer_fdr_demo': 'fwer_fdr_demo',
+    'interact(plot_thresholds': 'plot_thresholds',
+    'interact(allocation_demo': 'allocation_demo',
+}
+INTERACT_AXES = {
+    'interact(explore_power': 'delta',
+    'interact(sample_size_calculator': 'base_rate',
+    'interact(fwer_fdr_demo': 'alpha',
+    'interact(plot_thresholds': 'm',
+    'interact(allocation_demo': 'N',
 }
 UNTOUCHED_INTERACT = {
     '01': [r'^interact\(bootstrap_demo'],
@@ -195,6 +215,25 @@ def _load_vizfig():
     return mod
 
 
+def _load_v1():
+    spec = importlib.util.spec_from_file_location('test_v1_for_vis08a', str(TESTS / 'test_V1.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _func_src(source, name):
+    """Исходник функции name из текста модуля (для проверки «страж не изменён»)."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return None
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            return ast.get_source_segment(source, node)
+    return None
+
+
 # ---------------------------------------------------------------- VIS-89
 
 def vis89_problems(cur_nb, key):
@@ -212,13 +251,20 @@ def vis89_problems(cur_nb, key):
         src = _src(cell)
         if f'cv.archetypes.{archetype}(' not in src:
             problems.append(f'{key}: {name}: нет вызова архетипа {archetype}')
+        if 'import course_viz' not in src:
+            problems.append(f'{key}: {name}: нет импорта course_viz')
         if src.count('interact(') != 1:
             problems.append(f'{key}: {name}: вызовов interact( {src.count("interact(")} (ожидался 1)')
         if 'save_pair(save=' in src or "setup('dark')" in src or 'setup("dark")' in src:
             problems.append(f'{key}: {name}: запрещённый save_pair(save=)/setup(\'dark\') в ячейке занятия')
-        axis = {'interact(explore_power': 'delta', 'interact(sample_size_calculator': 'base_rate',
-                'interact(fwer_fdr_demo': 'alpha', 'interact(plot_thresholds': 'm',
-                'interact(allocation_demo': 'N'}[marker]
+        if 'title_takeaway(' in src or 'stamp_assumption(' in src:
+            problems.append(f'{key}: {name}: title_takeaway/stamp_assumption вызваны напрямую (должны прийти из архетипа)')
+        func = INTERACT_FUNCS[marker]
+        if f'def {func}(' not in src:
+            problems.append(f'{key}: {name}: расчёт функции {func} не остался в ноутбуке')
+        if not any(tok in src for tok in ('stats.', 'np.', 'rng =', 'simulate_pvalues(')):
+            problems.append(f'{key}: {name}: в ячейке нет расчёта (библиотека только рисует, VIS-11)')
+        axis = INTERACT_AXES[marker]
         if f'{axis}=' not in src:
             problems.append(f'{key}: {name}: ось {axis} не сохранена')
     pre = _pre_nb(key)
@@ -255,6 +301,12 @@ def test_inv_vis89_detector_unconverted_or_touched_cell_caught():
     bad = copy.deepcopy(nb)
     cell2 = _cell_by_marker(nb, 'interact(sample_size_calculator')
     _cell_by_marker(bad, 'interact(sample_size_calculator')['source'] = _src(cell2).replace('base_rate=', 'bad_axis=')
+    assert vis89_problems(bad, '02')
+    bad = copy.deepcopy(nb)
+    _cell_by_marker(bad, 'interact(explore_power')['source'] = _src(cell) + "\ntitle_takeaway('x')\n"
+    assert vis89_problems(bad, '02')
+    bad = copy.deepcopy(nb)
+    _cell_by_marker(bad, 'interact(explore_power')['source'] = _src(cell).replace('def explore_power(', 'def other_name(')
     assert vis89_problems(bad, '02')
     nb01 = _load_nb(_nb_path('01'))
     bad = copy.deepcopy(nb01)
@@ -311,6 +363,35 @@ def test_inv_vis90_detector_substituted_number_caught():
     assert vis90_problems(mutated, _outputs(code))
 
 
+def _run_outputs(key):
+    """run-outputs.json занятия (в .gitignore; в чистом клоне может отсутствовать) → {cell_index: outputs}."""
+    path = FIG / SLUGS[key] / 'run-outputs.json'
+    if not path.is_file():
+        return None
+    data = json.loads(path.read_text(encoding='utf-8'))
+    return {str(e.get('cell_index')): e.get('outputs') or [] for e in data}
+
+
+def test_inv_vis90_run_outputs_agree_with_notebook_outputs():
+    """VIS-90: если run-outputs.json есть — числа тех же абзацев подтверждены и его выводом (а не только
+    сохранённым выводом ячейки); отсутствие файла (чистый клон) проверку не отменяет — основной тест выше."""
+    seen = 0
+    for key, md_marker, code_marker in RESULT_MD:
+        runs = _run_outputs(key)
+        if runs is None:
+            continue
+        nb = _load_nb(_nb_path(key))
+        md = _cell_by_marker(nb, md_marker)
+        code = _cell_by_marker(nb, code_marker)
+        idx = str(nb['cells'].index(code))
+        assert idx in runs, (key, idx, code_marker)
+        assert vis90_problems(_md_number_text(md, md_marker), {'cell_type': 'code', 'outputs': runs[idx]}) == [], \
+            (key, md_marker, idx)
+        seen += 1
+    if seen == 0:
+        pytest.skip('run-outputs.json нет (чистый клон) — проверена только сохранёнными выводами')
+
+
 # ---------------------------------------------------------------- VIS-91
 
 DELETED = {
@@ -354,8 +435,13 @@ def test_inv_vis91_duplicates_removed_four_and_b2_kept():
     assert any(_cid(c) == 'E2tV7JY0ibGs' for c in nb02['cells'])
     assert any(f['cell'] == 'E2tV7JY0ibGs' for f in manifests['l02']['figures'])
     assert not any('sample_size_calculator(base_rate=0.10, mde_relative=0.05)' in _src(c) for c in nb02['cells'])
+    nb04_ids = {_cid(c) for c in nbs['04']['cells']}
+    assert not (nb04_ids & {'wpgH-4J28ndK', 'TUvTnG90daBO'}), nb04_ids & {'wpgH-4J28ndK', 'TUvTnG90daBO'}
     report = _report()
     # B2-пары — только diagnostics (не violations); l02 c34→two_bells и E2tV7JY0ibGs остаётся в ноутбуке
+    l02_b2 = next(e for e in report['diagnostics']['duplicate_b2'] if e.get('slug') == 'l02')
+    assert l02_b2['cell'] == 'c34' and l02_b2['best_static_cell'] == 'E2tV7JY0ibGs', l02_b2
+    assert l02_b2['duplicate'] is False and 0 < l02_b2['jaccard'] < 0.5, l02_b2
     b2 = (report.get('diagnostics') or {}).get('duplicate_b2')
     assert isinstance(b2, list) and b2
 
@@ -368,6 +454,10 @@ def test_inv_vis91_detector_returned_duplicate_caught():
     bad = copy.deepcopy(nbs)
     bad['02']['cells'].insert(41, copy.deepcopy(pre02['cells'][41]))
     assert vis91_problems(bad, manifests, _report())
+    pre04 = _pre_nb('04')
+    bad = copy.deepcopy(nbs)
+    bad['04']['cells'].append(copy.deepcopy(pre04['cells'][35]))
+    assert vis91_problems(bad, manifests, _report())
     badrep = _report()
     badrep['violations']['duplicate_static_interact'] = 10
     assert vis91_problems(nbs, manifests, badrep)
@@ -378,29 +468,38 @@ def test_inv_vis91_detector_returned_duplicate_caught():
 GIF_STEMS = [('01', 'l01_bootstrap'), ('02', 'l02_power_n'), ('02', 'l02_peeking'), ('04', 'l04_bh')]
 
 
-def test_inv_vis92_gifs_replaced_by_theme_frame_pairs():
-    """VIS-92: <img src="assets/…gif"> в markdown пакета нет; у каждого GIF — кадр-пара assets/<stem>.png +
-    -light/-dark; подпись с числами подтверждена выводом."""
-    for key in KEYS:
-        nb = _load_nb(_nb_path(key))
+def vis92_gif_ref_problems(nbs):
+    """VIS-92: в markdown пакета нет ссылок на .gif (ни <img>, ни ![...])."""
+    problems = []
+    for key, nb in nbs.items():
         for c in nb['cells']:
             if c.get('cell_type') != 'markdown':
                 continue
             src = _src(c)
-            assert not re.search(r'<img\b[^>]*\bsrc="assets/[^"]*\.gif"', src), (key, _cid(c))
-            assert not re.search(r'!\[[^\]]*\]\(assets/[^)]*\.gif\)', src), (key, _cid(c))
+            if re.search(r'<img\b[^>]*\bsrc="assets/[^"]*\.gif"', src):
+                problems.append(f'{key}: {_cid(c)}: остался <img src="assets/…gif">')
+            if re.search(r'!\[[^\]]*\]\(assets/[^)]*\.gif\)', src):
+                problems.append(f'{key}: {_cid(c)}: осталась markdown-ссылка на .gif')
+    return problems
+
+
+def test_inv_vis92_gifs_replaced_by_theme_frame_pairs():
+    """VIS-92: <img src="assets/…gif"> в markdown пакета нет; у каждого GIF — кадр-пара assets/<stem>.png +
+    -light/-dark; подпись с числами подтверждена выводом."""
+    nbs = {key: _load_nb(_nb_path(key)) for key in KEYS}
+    assert vis92_gif_ref_problems(nbs) == []
     for key, stem in GIF_STEMS:
         folder = _nb_path(key).parent / 'assets'
         for name in (f'{stem}.png', f'{stem}-light.png', f'{stem}-dark.png'):
             assert (folder / name).is_file(), f'{key}: нет {name}'
-        nb = _load_nb(_nb_path(key))
+        nb = nbs[key]
         refs = [c for c in nb['cells'] if c.get('cell_type') == 'markdown'
                 and f'src="assets/{stem}.png"' in _src(c)]
         assert len(refs) == 1, (key, stem)
         alt = re.search(r'alt="([^"]*)"', _src(refs[0]))
         assert alt and alt.group(1), (key, stem)
     # числа подписей: power_n -> вывод explore_power, peeking -> вывод FWER-ячейки
-    nb02 = _load_nb(_nb_path('02'))
+    nb02 = nbs['02']
     for alt_marker, code_marker in (('Кадр анимации: с ростом выборки', 'def explore_power'),
                                     ('Кадр анимации: в A/A-тестах', 'false_positive_rate = []')):
         md = _cell_by_marker(nb02, alt_marker)
@@ -412,10 +511,12 @@ def test_inv_vis92_gifs_replaced_by_theme_frame_pairs():
 def test_inv_vis92_detector_left_gif_img_caught():
     """VIS-92, детектор: оставшийся <img src="assets/…gif"> — красный."""
     nb = _load_nb(_nb_path('01'))
-    c = _cell_by_marker(nb, 'Кадр анимации: бутстреп-выборки')
+    bad = copy.deepcopy(nb)
+    c = _cell_by_marker(bad, 'Кадр анимации: бутстреп-выборки')
     mutated = _src(c).replace('src="assets/l01_bootstrap.png"', 'src="assets/l01_bootstrap.gif"')
     assert mutated != _src(c)
-    assert re.search(r'<img\b[^>]*\bsrc="assets/[^"]*\.gif"', mutated)
+    c['source'] = mutated
+    assert vis92_gif_ref_problems({'01': bad})
 
 
 # ---------------------------------------------------------------- VIS-93
@@ -425,18 +526,27 @@ BASE64_FILES = [('02', 'assets/l02_evidence_pyramid.png'), ('02', 'assets/l02_pr
                 ('05', 'assets/l05_cupac.webp'), ('05', 'assets/l05_mlrate.png')]
 
 
+def vis93_base64_problems(nbs):
+    """VIS-93: в markdown пакета нет инлайн-base64 (data:image/…;base64)."""
+    problems = []
+    for key, nb in nbs.items():
+        for c in nb['cells']:
+            if c.get('cell_type') != 'markdown':
+                continue
+            src = _src(c)
+            if 'base64,' in src or 'data:image/' in src:
+                problems.append(f'{key}: {_cid(c)}: остался инлайн-base64')
+    return problems
+
+
 def test_inv_vis93_base64_moved_to_assets():
     """VIS-93: в markdown пакета нет data:image/…;base64; 6 файлов assets/ существуют и упомянуты; вес JSON упал."""
-    for key in KEYS:
-        nb = _load_nb(_nb_path(key))
-        for c in nb['cells']:
-            if c.get('cell_type') == 'markdown':
-                assert 'base64,' not in _src(c) and 'data:image/' not in _src(c), (key, _cid(c))
+    nbs = {key: _load_nb(_nb_path(key)) for key in KEYS}
+    assert vis93_base64_problems(nbs) == []
     for key, rel in BASE64_FILES:
         folder = _nb_path(key).parent
         assert (folder / rel).is_file(), rel
-        nb = _load_nb(_nb_path(key))
-        assert any(rel in _src(c) for c in nb['cells'] if c.get('cell_type') == 'markdown'), rel
+        assert any(rel in _src(c) for c in nbs[key]['cells'] if c.get('cell_type') == 'markdown'), rel
         pre_folder = _nb_path(key).parent.relative_to(ROOT).as_posix()
         pre_tree = (_git('ls-tree', '-r', '--name-only', PRE, pre_folder) or b'').decode('utf-8')
         assert f'{pre_folder}/{rel}' not in pre_tree, rel   # на базе такого файла не было
@@ -450,9 +560,12 @@ def test_inv_vis93_base64_moved_to_assets():
 def test_inv_vis93_detector_left_base64_caught():
     """VIS-93, детектор: оставшийся инлайн-base64 в markdown — красный."""
     nb = _load_nb(_nb_path('02'))
-    c = _cell_by_marker(nb, 'Пирамида иерархии доказательности')
+    bad = copy.deepcopy(nb)
+    c = _cell_by_marker(bad, 'Пирамида иерархии доказательности')
     mutated = _src(c).replace('assets/l02_evidence_pyramid.png', 'data:image/png;base64,iVBORw0KGgo=')
     assert 'data:image/png;base64,' in mutated
+    c['source'] = mutated
+    assert vis93_base64_problems({'02': bad})
 
 
 # ---------------------------------------------------------------- VIS-94
@@ -475,17 +588,51 @@ def vis94_problems(report, manifests, nbs, ai):
     for key in KEYS:
         for rid, rec in ai._pinned_vis08a_cells(key).items():
             cell = ai._pinned_cell(nbs[key], rid, key)
-            if cell is None:
+            if cell is None or cell.get('cell_type') != 'code':
                 continue
-            bad = _foreign_hexes(_src(cell))
+            src = _src(cell)
+            bad = _foreign_hexes(src)
             if bad:
                 problems.append(f'{key}/{rid}: хроматические hex-литералы в изменённой ячейке: {bad}')
+            if 'cv.color(' in src and not _has_second_channel(src):
+                problems.append(f'{key}/{rid}: перекрашено ролью без второго канала (штрих/маркер/подпись)')
+    return problems
+
+
+def _has_second_channel(src):
+    """Второй канал различения серий: штрих/маркер/подпись/текст/прозрачность (D4)."""
+    if any(tok in src for tok in ('linestyle', 'ls=', 'marker', 'hatch', 'label=',
+                                  'ax.text(', 'plt.text(', '.annotate(')):
+        return True
+    # палитра (цвет-роль, маркер) кортежем: METHOD_STYLE = {'Бонферрони': (cv.color('h0'), 's'), ...}
+    return bool(re.search(r"cv\.color\([^)]*\)\s*,\s*['\"][^'\"]+['\"]", src))
+
+
+def _svg_foreign_problems(viz):
+    """VIS-94: ни один SVG-файл пакета (статика и ref интерактива) не содержит чужих цветов."""
+    cfg, tokens = viz.load_config(), viz.token_colors()
+    problems = []
+    for slug in SLUGS.values():
+        manifest = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
+        files = []
+        for fig in manifest.get('figures') or []:
+            files += [fig.get('light'), fig.get('dark')]
+        for entry in manifest.get('interact') or []:
+            ref = entry.get('ref') or {}
+            files += [ref.get('light'), ref.get('dark')]
+        for rel in files:
+            if not rel or not str(rel).lower().endswith('.svg'):
+                continue
+            text = (FIG / slug / rel).read_text(encoding='utf-8')
+            found = viz.foreign_colors_in_text(text, cfg, tokens)
+            if found:
+                problems.append(f'{slug}/{rel}: {found}')
     return problems
 
 
 def test_inv_vis94_recolor_d4_no_foreign_colors():
     """VIS-94: foreign_color_figures пакета = 0 (было 36), foreign_color_interact = 0; в изменённых ячейках нет
-    хроматических hex-литералов (цвет — ролью cv.color(role))."""
+    хроматических hex-литералов (цвет — ролью cv.color(role)) и есть второй канал; SVG пакета чистые."""
     ai = _load_ai()
     report = _report()
     pre_report = json.loads(_show(PRE, 'reports/viz-figures.json').decode('utf-8'))
@@ -494,10 +641,13 @@ def test_inv_vis94_recolor_d4_no_foreign_colors():
     manifests = {SLUGS[k]: json.loads((FIG / SLUGS[k] / 'manifest.json').read_text(encoding='utf-8')) for k in KEYS}
     nbs = {k: _load_nb(_nb_path(k)) for k in KEYS}
     assert vis94_problems(report, manifests, nbs, ai) == []
+    viz = _load_vizfig()
+    assert _svg_foreign_problems(viz) == []
 
 
 def test_inv_vis94_detector_foreign_hex_caught():
-    """VIS-94, детектор: чужой hex в перекрашенной фигуре (SVG) — красный; хроматический hex в ячейке — красный."""
+    """VIS-94, детектор: чужой hex в перекрашенной фигуре (SVG) — красный; хроматический hex в ячейке — красный;
+    роль без второго канала — красная."""
     viz = _load_vizfig()
     cfg, tokens = viz.load_config(), viz.token_colors()
     text = (FIG / 'l01' / 'sMhHp7OSHyG4-light.svg').read_text(encoding='utf-8')
@@ -506,31 +656,65 @@ def test_inv_vis94_detector_foreign_hex_caught():
     assert viz.foreign_colors_in_text(bad, cfg, tokens) == ['#ff0000']
     assert _foreign_hexes("color='#ff0000'") == ['#ff0000']
     assert _foreign_hexes("color='#808080'") == []   # ахроматика — не «чужой цвет»
+    ai = _load_ai()
+    nbs = {k: _load_nb(_nb_path(k)) for k in KEYS}
+    bad_nbs = copy.deepcopy(nbs)
+    cell = ai._pinned_cell(bad_nbs['01'], 'sMhHp7OSHyG4', '01')
+    cell['source'] = "x = cv.color('h0'); c = '#ff0000'\n"
+    assert any('хроматические hex' in p for p in vis94_problems(_report(), {}, bad_nbs, ai))
+    bad_nbs = copy.deepcopy(nbs)
+    cell = ai._pinned_cell(bad_nbs['01'], 'sMhHp7OSHyG4', '01')
+    cell['source'] = "x = cv.color('h0')\n"
+    assert any('без второго канала' in p for p in vis94_problems(_report(), {}, bad_nbs, ai))
 
 
 # ---------------------------------------------------------------- VIS-95
 
 def test_inv_vis95_manifests_fresh_and_tool_sha():
-    """VIS-95: манифесты 01/02/04/05 свежие (notebook_sha256 = sha256 ноутбука, tool_sha256 = _env_hashes);
-    tool_sha256 всех 24 манифестов равен источнику; interact c34/c40 — ok, сетка 20."""
+    """VIS-95: манифесты 01/02/04/05 свежие (notebook/requirements/tool sha, cache_key, _manifest_ok);
+    tool_sha256 всех 24 манифестов = 25a05e1e…1cfa и _env_hashes; interact-наборы пакета — ok/20;
+    interact.json и TOOL_FILES не тронуты против PRE."""
     build = _load_build()
-    expected = set()
-    for slug in SLUGS.values():
-        manifest = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
-        notebook = _nb_path(slug[1:])
-        assert manifest['notebook_sha256'] == _sha_file(notebook), slug
-        expected.add(manifest['tool_sha256'])
-    for key in KEYS:
-        _, _, tool_sha = build._env_hashes(build._find_lesson(key))
-        expected.add(tool_sha)
+    req_path = TESTS / 'requirements-tests.txt'
     manifests = [json.loads(p.read_text(encoding='utf-8')) for p in sorted(FIG.glob('*/manifest.json'))
                  if re.fullmatch(r'(l\d{2}|p\d)', p.parent.name)]
     assert len(manifests) == 24
-    assert {m['tool_sha256'] for m in manifests} == expected, expected
-    m02 = json.loads((FIG / 'l02' / 'manifest.json').read_text(encoding='utf-8'))
-    for cell in ('c34', 'c40'):
-        entry = next(e for e in m02['interact'] if e['cell'] == cell)
-        assert entry['status'] == 'ok' and len(entry['grid']) == 20, cell
+    assert {m['tool_sha256'] for m in manifests} == {TOOL_SHA}
+    for m in manifests:
+        lesson = build._find_lesson(m['slug'])
+        assert m['tool_sha256'] == build._env_hashes(lesson)[2], m['slug']
+    problems = []
+    for slug in SLUGS.values():
+        path = FIG / slug / 'manifest.json'
+        manifest = json.loads(path.read_text(encoding='utf-8'))
+        lesson = build._find_lesson(slug)
+        nb_sha, req_sha, tool_sha = build._env_hashes(lesson)
+        if manifest.get('slug') != slug:
+            problems.append(f'{slug}: slug {manifest.get("slug")!r}')
+        if manifest.get('notebook_sha256') != nb_sha or manifest.get('notebook_sha256') != _sha_file(_nb_path(slug[1:])):
+            problems.append(f'{slug}: notebook_sha256 != _env_hashes/sha256(ноутбука)')
+        if manifest.get('requirements_sha256') != req_sha or manifest.get('requirements_sha256') != _sha_file(req_path):
+            problems.append(f'{slug}: requirements_sha256 != sha256(requirements-tests.txt)')
+        if manifest.get('tool_sha256') != tool_sha or tool_sha != TOOL_SHA:
+            problems.append(f'{slug}: tool_sha256 != _env_hashes (25a05e1e…1cfa)')
+        if manifest.get('cache_key') != build._cache_key(nb_sha, req_sha, tool_sha, manifest.get('docker_image_id') or ''):
+            problems.append(f'{slug}: cache_key не сходится с хешами')
+        if not build._manifest_ok(path, manifest.get('cache_key')):
+            problems.append(f'{slug}: _manifest_ok — файлы фигур/кадров не на месте')
+    assert problems == [], problems
+    expected_interact = {
+        'l01': ['c46'], 'l02': ['c34', 'c40'], 'l04': ['c15', 'c35', 'c72'],
+        'l05': ['7306ba9b0e17', '894333b71090', '658a38773c2c', '885ff11f31ac'],
+    }
+    for slug, cells in expected_interact.items():
+        manifest = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
+        got = [e['cell'] for e in manifest.get('interact') or []]
+        assert got == cells, (slug, got)
+        for entry in manifest['interact']:
+            assert entry['status'] == 'ok' and len(entry['grid']) == 20, (slug, entry['cell'])
+    assert (FIG / 'interact.json').read_bytes() == _show(PRE, 'figures/interact.json')
+    for rel in TOOL_FILES:
+        assert (ROOT / rel).read_bytes() == _show(PRE, rel), rel
 
 
 @pytest.mark.skipif(not __import__('shutil').which('docker'), reason='build.py --verify требует docker-образа')
@@ -552,8 +736,21 @@ def test_inv_vis96_report_baselines_preview():
     report = _report()
     assert viz.fingerprint_of(manifests) == report['fingerprint']
     assert viz.manifest_totals(manifests) == report['totals']
+    assert report['totals'] == {
+        'lessons_with_figures': 23, 'static_figures': 203, 'static_svg': 197, 'static_png_heavy': 6,
+        'interact_sets': 35, 'interact_frames_svg': 400, 'interact_ref_svg': 25, 'svg_files': 1244,
+    }
+    assert report['violations'] == {
+        'kegel': {'static': 0, 'interact': 0},
+        'foreign_color': {'static': 40, 'interact': 42},
+        'aspect_non_d3': {'static': 147, 'interact': 318},
+        'duplicate_static_interact': 9,
+        'missing_paragraph': 0,
+    }
     for rel in ('tests/fixtures/viz-figures-baseline.json', 'tests/fixtures/viz-figures-pilot-baseline.json'):
         assert (ROOT / rel).read_bytes() == _show(PRE, rel), rel
+    assert viz.ratchet_problems(report['violations'], viz.load_baseline()['violations']) == [], \
+        'нарушения выросли против tests/fixtures/viz-figures-baseline.json (VIS-16)'
     html_text = PREVIEW_HTML.read_text(encoding='utf-8')
     for slug in ('l01', 'l02', 'l04', 'l05', 'l06', 'l07', 'l09'):
         manifest = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
@@ -579,6 +776,42 @@ def test_inv_vis96_detector_stale_report_or_preview_caught():
     html_text = PREVIEW_HTML.read_text(encoding='utf-8')
     problems = vis06.preview_problems(html_text, PREVIEW_HTML.parent, vis06.preview_manifests())
     assert problems == []
+    # пропавшая пара превью — красный (детектор VIS-51 сохранён)
+    broken = html_text.replace('../l01/', '../missing/')
+    assert broken != html_text and vis06.preview_problems(broken, PREVIEW_HTML.parent, vis06.preview_manifests())
+
+
+def test_inv_vis96_rebaselines_exact_not_weakened():
+    """VIS-96: превью 68 пар (65 SVG) — ре-бейзлайн VIS-51 точный, VIS-52 не изменён; test_V1 — 192/202,
+    VIS08A_REMOVED = 4 (по одному растровому выводу снятых ячеек), base64→assets счёт не меняют."""
+    vis06 = _load_vis06()
+    manifests = vis06.preview_manifests()
+    assert list(manifests) == ['l01', 'l02', 'l04', 'l05', 'l06', 'l07', 'l09'], list(manifests)
+    figures = sum(len(m.get('figures') or []) for m in manifests.values())
+    svg_figures = sum(1 for m in manifests.values() for f in (m.get('figures') or [])
+                      if Path(f['light']).suffix.lower() == '.svg')
+    assert figures == 68, figures
+    assert svg_figures == 65, svg_figures
+    src06 = (TESTS / 'test_VIS06.py').read_text(encoding='utf-8')
+    assert 'assert figures == 68' in src06 and 'assert svg_figures == 65' in src06
+    pre06 = _show(PRE, 'tests/test_VIS06.py').decode('utf-8')
+    for fn in ('test_inv_vis52_viz_dir_does_not_break_manifest_glob',
+               'test_inv_vis52_detector_viz_manifest_or_interact_caught'):
+        assert _func_src(src06, fn) == _func_src(pre06, fn), fn
+    assert 'assert figures == 68' not in pre06 and 'assert figures == 20' in pre06
+    v1 = _load_v1()
+    assert v1.AUDIT_TOTAL == 192 and v1.EXPECTED_TOTAL == 202
+    assert set(v1.VIS08A_REMOVED) == {('l02.ipynb', 'c41'), ('l04.ipynb', 'wpgH-4J28ndK'),
+                                      ('l04.ipynb', 'c35'), ('l04.ipynb', 'TUvTnG90daBO')}
+    assert sum(v1.VIS08A_REMOVED.values()) == 4
+    assert v1.EXPECTED_TOTAL == v1.AUDIT_TOTAL + sum(v1.ENV58_RASTERS.values())
+    # снятые ячейки на базе давали ровно по одному растровому выводу (измерено кодом, не руками)
+    pre02 = _pre_nb('02')
+    assert v1.raster_count(pre02['cells'][41]) == 1
+    pre04 = _pre_nb('04')
+    for cid in ('wpgH-4J28ndK', 'TUvTnG90daBO'):
+        cell = next(c for c in pre04['cells'] if _cid(c) == cid)
+        assert v1.raster_count(cell) == 1, cid
 
 
 # ---------------------------------------------------------------- VIS-97
@@ -590,8 +823,16 @@ def test_inv_vis97_core_layer_and_sources():
     assert ai.VIS08A_TASK == 'VIS-08a' and ai.VIS08A_KEYS == ['01', '02', '04', '05']
     assert ai._pinned_vis08a_layer_errors(ai.resolve_base()) == []
     assert ai.core_files_errors(ai.resolve_base(), ROOT, keys=ai.VIS08A_KEYS) == []
+    assert len(ai.PINNED_EDITS_VIS08A['cells']) == 46
     assert len(ai.PINNED_EDITS_VIS08A['deleted']) == 4
     assert len(ai.PINNED_EDITS_VIS08A['files']) == 18
+    # исторические слои-стражи сцеплены (не удалены и не переименованы)
+    ai_src = (TESTS / 'test_AI_core_untouched.py').read_text(encoding='utf-8')
+    for fn in ('test_neg_env43_pinned_detectors', 'test_neg_env46_pinned_detectors',
+               'test_env42a_shared_layer_guards', 'test_env42a_pinned_layer_guards',
+               'test_env58a_pinned_layer_guards', 'test_vis09c_pinned_layer_guards',
+               'test_vis08a_pinned_layer_guards', 'test_neg_vis08a_pinned_detectors'):
+        assert f'def {fn}(' in ai_src, fn
     for key in KEYS:
         nb = _load_nb(_nb_path(key))
         pre = _pre_nb(key)
@@ -640,12 +881,46 @@ def test_inv_vis97_detector_unregistered_cell_change_caught():
 
 # ---------------------------------------------------------------- VIS-98
 
-def _task_paths():
-    head = (_git('rev-parse', 'HEAD') or b'').decode().strip()
-    if not head or head == _git('rev-parse', PRE).decode().strip():
+def _paths_between(a, b, cwd=ROOT):
+    out = _git('diff', '--name-only', f'{a}..{b}', cwd=cwd)
+    if out is None:
         return None
-    out = _git('diff', '--name-only', f'{PRE}..HEAD')
-    return sorted(ln for ln in (out or b'').decode('utf-8').splitlines() if ln)
+    return sorted(ln for ln in out.decode('utf-8').splitlines() if ln)
+
+
+def _first_commit_adding(rel, cwd=ROOT):
+    out = _git('log', '--format=%H', '--reverse', '--', rel, cwd=cwd)
+    if out is None:
+        return None
+    lines = [ln.strip() for ln in out.decode('utf-8').splitlines() if ln.strip()]
+    return lines[0] if lines else None
+
+
+def _closing_commit(cwd=ROOT, start=None):
+    """Закрывающий коммит VIS-08a. Для рабочего репозитория — замороженный VIS08A_CLOSING (реализация 9cd68b7):
+    учётные коммиты формана после него (9114b3f — бэклог/PROGRESS) в дифф задачи не входят. Для синтетической
+    истории — первый коммит после start, добавивший tests/test_VIS08a.py; до коммита — None."""
+    if Path(cwd).resolve() == ROOT.resolve():
+        return VIS08A_CLOSING
+    if start is None:
+        return None
+    out = _git('log', '--format=%H', '--reverse', f'{start}..HEAD', '--', 'tests/test_VIS08a.py', cwd=cwd)
+    if out is None:
+        return None
+    lines = [ln.strip() for ln in out.decode('utf-8').splitlines() if ln.strip()]
+    return lines[0] if lines else None
+
+
+def _task_paths(cwd=ROOT, start=None):
+    if Path(cwd).resolve() == ROOT.resolve():
+        if (_git('rev-parse', PRE) is None) or (_git('rev-parse', VIS08A_CLOSING) is None):
+            return None
+        return _paths_between(PRE, VIS08A_CLOSING, cwd=cwd)
+    start = start or _first_commit_adding('specs/VIS-08.md', cwd=cwd)
+    if start is None:
+        return None
+    closing = _closing_commit(cwd=cwd, start=start)
+    return _paths_between(start, closing, cwd=cwd) if closing else None
 
 
 def outside_allowed(paths):
@@ -657,14 +932,21 @@ def in_forbidden(paths):
 
 
 def test_inv_vis98_boundary_task_diff():
-    """VIS-98: дифф PRE..HEAD ⊆ разрешённых путей; путей из «Не входит» нет; тест VIS-08a входит."""
+    """VIS-98: дифф PRE..9cd68b7 (закрывающий VIS-08a, 485 файлов) ⊆ разрешённых путей; путей из «Не входит»
+    нет; тест VIS-08a входит; учётные коммиты формана после закрытия в дифф не входят."""
+    if _git('rev-parse', VIS08A_CLOSING) is None:
+        pytest.skip('нет коммита VIS-08a')
+    assert _closing_commit() == VIS08A_CLOSING
+    subject = _git('log', '-1', '--format=%s', VIS08A_CLOSING)
+    assert subject and subject.decode('utf-8').startswith('VIS-08a:'), subject
     paths = _task_paths()
-    if paths is None:
-        pytest.skip('коммит VIS-08a ещё не сделан (виден только PRE)')
-    assert paths, 'дифф VIS-08a пуст'
+    assert paths is not None
+    assert len(paths) == 485, len(paths)
     assert 'tests/test_VIS08a.py' in paths
     assert outside_allowed(paths) == [], outside_allowed(paths)
     assert in_forbidden(paths) == [], in_forbidden(paths)
+    # учётные коммиты формана не входят в дифф задачи
+    assert 'IMPROVEMENT-BACKLOG.md' not in paths and 'docs/PROGRESS.md' not in paths
 
 
 def test_inv_vis98_boundary_detectors_lists():
@@ -675,6 +957,8 @@ def test_inv_vis98_boundary_detectors_lists():
                            '1. Дизайн и анализ экспериментов/03. Метрики и доверие к тесту/lecture.ipynb',
                            '1. Дизайн и анализ экспериментов/06. Подбор уровня значимости и размера выборки теста/lecture.ipynb']:
         assert in_forbidden([p]) or outside_allowed([p]), p
+    for p in TOOL_FILES:
+        assert in_forbidden([p]) and outside_allowed([p]), p
     # build_preview.py разрешён спекой (Т.8) — не запрещённый, но и не вне списка
     assert outside_allowed(['figures/viz/build_preview.py']) == [] and in_forbidden(['figures/viz/build_preview.py']) == []
     for p in ('1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb',
@@ -686,8 +970,53 @@ def test_inv_vis98_boundary_detectors_lists():
         assert outside_allowed([p]) == [] and in_forbidden([p]) == [], p
 
 
-def test_inv_98_boundary_detector_synthetic_history():
-    """VIS-98, детектор синтетической истории: добавление TOOL_FILES/course_viz/чужого занятия в дифф — красное."""
+def _synthetic_repo(tmp_path, commits):
+    repo = tmp_path / 'repo'
+    repo.mkdir(parents=True)
+    if _git('init', '-q', cwd=repo) is None:
+        pytest.skip('в окружении нет git: синтетическая история для детектора невозможна')
+    shas = []
+    for msg, rels in commits:
+        for rel in rels:
+            path = repo / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(msg + '\n', encoding='utf-8')
+        ok = _git('add', '-A', cwd=repo) is not None
+        ok = ok and _git('-c', 'user.name=vis08a', '-c', 'user.email=vis08a@example.com',
+                         'commit', '-q', '-m', msg, cwd=repo) is not None
+        head = _git('rev-parse', 'HEAD', cwd=repo) if ok else None
+        sha = head.decode('ascii').strip() if head else None
+        assert sha and sha not in shas, f'синтетический коммит «{msg}» не создан'
+        shas.append(sha)
+    return repo, shas
+
+
+def test_inv_vis98_boundary_detector_synthetic_history(tmp_path):
+    """VIS-98, детектор синтетической истории: правка после закрывающего коммита в дифф задачи не входит;
+    запрещённый путь внутри задачи ловится; список запрещённых/разрешённых работает на синтетике."""
+    repo, (_base, _spec, task, _later) = _synthetic_repo(tmp_path / 'frozen', [
+        ('base', ['README.md']), ('spec', ['specs/VIS-08.md']),
+        ('task', ['tests/test_VIS08a.py', 'figures/l02/manifest.json']),
+        ('later', ['figures/palette.py', 'IMPROVEMENT-BACKLOG.md'])])
+    start = _first_commit_adding('specs/VIS-08.md', cwd=repo)
+    assert start == _spec
+    assert _closing_commit(cwd=repo, start=start) == task
+    paths = _task_paths(cwd=repo, start=start)
+    assert paths == ['figures/l02/manifest.json', 'tests/test_VIS08a.py'], paths
+    assert outside_allowed(paths) == [] and in_forbidden(paths) == []
+    head_paths = _paths_between(start, 'HEAD', cwd=repo)
+    assert 'figures/palette.py' in head_paths and in_forbidden(head_paths) == ['figures/palette.py']
+    repo, (_base, _spec, task, _later) = _synthetic_repo(tmp_path / 'mutant', [
+        ('base', ['README.md']), ('spec', ['specs/VIS-08.md']),
+        ('task', ['tests/test_VIS08a.py', 'figures/runner.py']),
+        ('later', ['tests/test_B05.py'])])
+    start = _first_commit_adding('specs/VIS-08.md', cwd=repo)
+    mutant = _task_paths(cwd=repo, start=start)
+    assert in_forbidden(mutant) == ['figures/runner.py'] and outside_allowed(mutant) == ['figures/runner.py']
+
+
+def test_inv_98_boundary_detector_synthetic_history_lists():
+    """VIS-98, детектор списков: добавление TOOL_FILES/course_viz/чужого занятия/ADR — красное."""
     assert outside_allowed(['figures/runner.py']) and in_forbidden(['figures/runner.py'])
     assert in_forbidden(['course_viz/archetypes.py'])
     assert in_forbidden(['1. Дизайн и анализ экспериментов/03. Метрики и доверие к тесту/lecture.ipynb'])
@@ -727,7 +1056,12 @@ def test_inv_vis99_slideshow_unchanged():
         pre = json.loads(pre_raw.decode('utf-8'))
         key = path.parent.name.split('.', 1)[0]
         if key in KEYS:
-            assert _slide_map(cur, key, ai) == _slide_map(pre, key, ai), rel
+            # удалённые VIS-08a ячейки стоят None на базовой позиции — сравниваем slideshow клетка-в-клетку
+            cur_proj = ai._base_pos_cells(cur, key)
+            pre_proj = ai._base_pos_cells(pre, key)
+            assert len(cur_proj) == len(pre_proj), rel
+            assert [((c or {}).get('metadata') or {}).get('slideshow') for c in cur_proj] == \
+                   [((c or {}).get('metadata') or {}).get('slideshow') for c in pre_proj], rel
         else:
             assert [(c.get('metadata') or {}).get('slideshow') for c in cur['cells']] == \
                    [(c.get('metadata') or {}).get('slideshow') for c in pre['cells']], rel
