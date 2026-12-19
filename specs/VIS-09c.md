@@ -357,3 +357,166 @@ r"^reports/cycles/VIS-09c-.*\.json$",
 - `IMPROVEMENT-BACKLOG.md` (форман): статус VIS-09c; пометка «л02 в CORE_KEYS — слой ядра»; открыта разметка остальных
   22 занятий отдельной задачей.
 - `tests/README.md` — строка `test_VIS09c.py`.
+
+---
+
+## Круг 2 (2026-12-19) — чтение и герой
+
+Уточнение круга 1 по отчёту кодера `reports/coder-VIS-09c.md` («Расхождения со спекой», п. 1–2). Спека 09b не
+меняется; границы круга 1 дополняются внизу. Две правки **только** в `env/build.py`, плюс точечные правки
+`tests/test_VIS09c.py`.
+
+### Причина (факты — из кода/вывода на HEAD круга 1)
+
+| # | Факт | Значение / источник |
+|---|---|---|
+| К2.1 | Чтение перестало быть инвариантным | `env/build.py:467` `elif mode == 'auto' and ctype == 'markdown' and _is_atx(...)`: в `mode='marked'` авто-разбивка чтения по ATX-заголовкам отключена, модель чтения строится по меткам `slide`/`fragment`. Разметка 02/16 дала **л02 30→20, л16 19→13**, сумма слайдов чтения **513 → 497**, строка сборки `env: lessons 24, slides 497`. Красные: `test_VIS09b.py::test_vis71_reading_data_and_manifest_unchanged` (ждёт `READING_SLIDES = 513`, `test_VIS09b.py:80/1262`), `tests/test_VIS09c.py` VIS-77 (2 теста, `READING_SLIDES = 513`, `:60/488`). Правка `env/build.py` не была в границах круга 1. |
+| К2.2 | VIS-30 красный на hero л02 | `test_VIS09b.py::test_vis30_hero_conditions_on_built_data` → `_hero_svg_font_problems` (`:850-858`): `slot_w = canvas.w − 2×pad = 1920 − 2×96 = 1728`, `N = font.min = 24`, порог `svg_font_px × 1728 / 900 ≥ 24`, т.е. **svg-кегль ≥ 12.5 px**. Красные (диагноз кодера): `l02:4` (c15) 12.0 → 23.04 < 24; `l02:5` (c18) 11.648 → 22.36 < 24; `l02:18` (c101) 11.0 → 21.12 < 24. Hero-правило 09b Т.4 (1 фигура + `text_chars ≤ 280` + `aspect > 1.2`) кегля SVG не учитывает; у фигур л02 кегль 11–12 pt (VIS-6 по `13 × viewBox/900` = 8.32 — ок, но для слота 1728 нужно ≥ 12.5). Перевыгнать фигуры нельзя (VIS-79 — SVG байт-идентичны; `figures/runner.py` — TOOL_FILES). |
+| К2.3 | Согласованные числа | `design/tokens.json:174-196`: `slide.canvas = {w:1920, h:1080, pad:96, min_width:1280}`, `slide.font.min = 24`, `slide.hero = {max_text_chars:280, min_aspect:1.2}`. `slot_w = 1728`, порог SVG-кегля = `24 × 900 / 1728 = 12.5`. l08 hero (12.85 → 24.67) остаётся hero. |
+| К2.4 | Кегль SVG-фигур — только в SVG-файлах | Фигурные ячейки л02/16 в ноутбуке имеют `outputs` только `image/png` (+ `text/plain`), `image/svg+xml` нет (проверено на c15/c18/c101): SVG-кегль читается из `figures/<slug>/<cell>-light.svg`, как это делает `test_VIS09b.py::_svg_min_font` (`:819-823`, regex `font-size:\s*([\d.]+)px` + `font-size="([\d.]+)"`, min). c15-light.svg: min `font-size: 12px`; l08 gen017-light.svg: min `10px` (не hero-фигура l08). |
+| К2.5 | Forest 16 — `text` | `b10d-estimate` слайд 11: `text_chars = 1637 > 280`, `layout: text`, `figures = 1` — уже допустимо (09b Т.4; спека 09c «Риски»). Не меняется. |
+
+### Решение
+
+#### Правка 1 — чтение всегда auto (не зависит от `metadata.slideshow`)
+
+Корневая причина — `env/build.py:467`, но правится **не** строка 467 и **не** `_analyze` напрямую: `_analyze`
+обслуживает ещё `split_slides(nb)` (`:495-498`) и тесты ENV-3 (`tests/test_ENV01.py:148-197` — `split_slides`
+marked/subslide/notes обязаны сохранить текущее поведение; ENV-3 входит в регресс круга 2). Правка — на
+вызове в `build_lesson_data`:
+
+- Добавить хелпер `_strip_slideshow(nb)`: `copy.deepcopy(nb)`, у каждой ячейки удалить только ключ
+  `metadata.slideshow` (прочие `metadata` — `id`, `lecture`, `tags` — не трогать).
+- `env/build.py:739` `mode, slides, roles, slide_of, codes, runs = _analyze(nb)` заменить на:
+  ```python
+  mode, _m_slides, _m_roles, _m_slide_of, codes, runs = _analyze(nb)          # режим + валидация slide_type (C.1)
+  _, slides, roles, slide_of, _c, _r = _analyze(_strip_slideshow(nb))         # чтение — всегда auto (VIS-83)
+  ```
+  (`mode`/`codes`/`runs` берутся из исходного `nb`; `mode` = `'marked' if 'slide' in slide_types else 'auto'`
+  (`:411`) ≡ `data_split(nb)` (`:1527`), можно взять `data_split(nb)` — результат тот же. `slides/roles/slide_of`
+  — из ноутбука без меток, т.е. всегда auto.)
+- `_analyze` не меняется; `split_slides`/ENV-3 не задеваются. `_build_deck(nb, cells, slides, mode, ...)`
+  (`:783`) уже берёт колоду по `mode == 'marked'` → `_deck_marked_slides` (`:660`) — отдельно от чтения.
+
+Результат (должно подтвердить сборкой): `data.slides` сумма **513** (л02 **30**, л16 **19**); `data.cells`
+по `i, type, source, outputs, solution` (и `role`, и `skip==0`) равны до/после разметки; `data.deck` 02/16 —
+`marked` (20/13, `draft: false`), 22 — `auto` (`draft: true`, 1:1 чтению); `sum(deck_slides) = 497` (не 513:
+marked-колоды короче чтения, VIS-29 ре-бейзлайн Т.6), `deck_slides == len(deck.slides)` у всех 24.
+
+#### Правка 2 — `layout: hero` только при кегле SVG-фигуры в слоте ≥ N
+
+Hero-правило 09b Т.4 дополняется проверкой кегля (той же формулой, что VIS-30), **но с ослаблением «кегль
+неизвестен — не отвергаем»** — иначе синтетика `test_VIS09b.py::test_vis30_synthetic_layout_rules` (SVG
+`<svg …></svg>` без font-size) и PNG-фигуры ломаются. Проверка зеркалит `test_VIS09b.py::_hero_svg_font_problems`
+(`:850-858`): красный только когда кегль определён и `< N` (`font is not None and font * slot_w / 900 < n`).
+
+- `env/build.py:510` `SLIDE_LIMIT_DEFAULTS` — добавить `'canvas_w': 1920, 'canvas_pad': 96, 'font_min': 24`
+  (репо-режим без `design/`).
+- `env/build.py:520-544` `_slide_limits()` — добавить в `sources` три пары `('canvas_w', ('canvas','w'))`,
+  `('canvas_pad', ('canvas','pad'))`, `('font_min', ('font','min'))`; `slot_w = limits['canvas_w'] − 2×limits['canvas_pad']`
+  (=1728), `N = limits['font_min']` (=24). Возврат `limits` аддитивный — потребитель `_deck_layout` единственный.
+- Новый хелпер `_svg_min_font(text)` — побайтно тот же regex/min, что `test_VIS09b.py::_svg_min_font`
+  (`:819-823`), иначе расхождение решения сборки с VIS-30.
+- `env/build.py:1032-1034` в `_load_figures` рядом с `aspect` вычислить `entry['min_font'] = _svg_min_font(светлый SVG)`
+  (только для не-`png`-фигур; для `format:'png'` и без font-size — `None`). Это служебное поле записи фигуры.
+- Новый хелпер `_cell_figure_min_font(cell, figures, interact)` (зеркало `_cell_figure_aspect` `:625-643`):
+  сперва `cell['figure_min_fonts']` (уже собранная ячейка — для пересчёта VIS-78), затем `figures[cell_id].min_font`,
+  затем `interact`-кадры (SVG-кегля нет → None), затем SVG в `outputs`; иначе `None`.
+- `env/build.py:646-657` `_deck_layout` — в ветку hero добавить (константа `SLIDE_FIG_VB = 900.0` — viewBox-ширина
+  фигур курса, зеркало нормировки `× slot_w / 900` в VIS-30):
+  ```python
+  min_font = _cell_figure_min_font(by_i[fig_idx[0]], figures, interact)
+  slot_w = limits['canvas_w'] - 2 * limits['canvas_pad']
+  font_ok = (min_font is None) or (min_font * slot_w / SLIDE_FIG_VB >= limits['font_min'])
+  ```
+  Условие hero: `text_chars ≤ limits['hero_max_text_chars'] and aspect is not None and aspect > limits['hero_min_aspect'] and font_ok`.
+- `env/build.py:1428` в `_build_lesson` — `min_font` изымается из записи фигуры **до** `c['figures']` (набор
+  ключей пары остаётся ⊆ `{light, dark, format}` — ENV-31, `tests/test_ENV31.py:195`): добавить
+  `c['figure_min_fonts'] = [r.pop('min_font', None) for r in recs]` (параллельно `c['figure_aspects']`). В `data.cells`
+  появляется аддитивный ключ `figure_min_fonts` (по образцу `figure_aspects`, ENV-45 `tests/test_ENV45.py:58`).
+
+Результат: л02 `l02:4/5/18` (c15/c18/c101) → `layout: text` (кегль 12.0/11.648/11.0 < 12.5); l08 hero
+(12.85 ≥ 12.5) остаётся `hero`; в 02/16 hero теперь нет (честно — фигура-герой появится после отдельной
+перевыгонки фигур с крупным кеглем, VIS-08/отдельно). `tests/test_VIS09b.py` **не меняется** — VIS-30
+(в т.ч. `test_vis30_synthetic_layout_rules` и `test_vis30_detector_hero_svg_font_below_n_is_caught`) зелёный
+за счёт «кегль неизвестен → не отвергаем».
+
+**Согласование VIS-78 (пересчёт раскладки в `tests/test_VIS09c.py:595-600`).** Сейчас пересчёт зовёт
+`build._deck_layout(..., figures=None, interact=None)`; после правки 2 он обязан получить тот же кегль, что и
+сборка, иначе `layout` в пересчёте разойдётся с `deck.slides[*].layout` (для л02 4/5/18: сборка даст `text` по
+кеглю, пересчёт без кегля — `hero`). Два допустимых пути (на выбор кодера):
+- (а) в `_vis78_problems` передать в `_deck_layout` реальные `figures`/`interact` (загрузить как в сборке), либо
+- (б) `_deck_layout` уже читает `cell['figure_min_fonts']` первым источником (см. выше) — тогда пересчёт
+  `figures=None` сам возьмёт кегль из собранной ячейки и совпадёт со сборкой.
+
+### Разрешённые пути круга 2 (дополнение к границам круга 1)
+
+```
+^env/build\.py$              # только правки 1 и 2 выше
+^tests/test_VIS09c\.py$      # VIS-77 (513; marked 02/16, 22 auto); детекторы: «hero с малым кеглем → text», «чтение marked = auto»
+^tests/README\.md$           # при необходимости
+^reports/(coder|tester|reviewer)-VIS-09c\.md$
+^reports/cycles/VIS-09c-.*\.json$
+```
+
+`tests/test_VIS09b.py`, `tests/test_ENV01.py`, `tests/test_AI_core_untouched.py`, ноутбуки, `figures/**`,
+`specs/VIS-09b.md`, `design/**`, `site/**` — **не трогать**. Бэклог/`docs/PROGRESS.md` — форман.
+
+### Инварианты круга 2
+
+- **VIS-32 (уточнён)** — разметка не меняет чтение целиком. Контентный. Для 02/16 `data.cells[*]` до/после равны
+  по `i, type, source, outputs, solution` **и `role`**; `data.slides` до/после равны (слайды чтения = auto, не по
+  меткам); `skip == 0`; `read.js`/`render.js`/`index.js` не тронуты. Детектор: метка `slide`/`fragment` не меняет
+  `data.slides` (число слайдов и границы) против ноутбука без `metadata.slideshow`.
+- **VIS-77 (уточнён)** — `sum(l.slides) == 513` (чтение, л02 30, л16 19); 02/16 `deck.split=='marked'`/`draft is False`,
+  22 `auto`/`draft: true`; `deck_slides == len(deck.slides)` у всех 24; `sum(deck_slides) == 497` (сумма длин
+  deck.slides); `schema_version == 2` (manifest и data); строка сборки `env: lessons 24, slides 513`.
+- **VIS-30** — hero с кеглем ≥ N; после правки 2 выполняется по построению (hero в корпусе — только там, где кегль
+  SVG ≥ N; л02 hero нет, l08 остаётся). `test_VIS09b.py` не меняется.
+- **VIS-82 (новый)** — hero-правило кегля. Структурный + детектор. `layout: hero` ⟺ ровно 1 фигурная ячейка &
+  `text_chars ≤ 280` & `aspect > 1.2` & (кегль SVG неопределим **или** `svg_font_px × slot_w/900 ≥ N`). Детекторы
+  (синтетика/мутант через `_deck_of`/`_deck_layout`): SVG с кеглем < 12.5 → `text`; кегль ≥ 12.5 → `hero`; SVG без
+  font-size → `hero` не отвергается; PNG (кегль неопределим) → `hero` не отвергается.
+- **VIS-83 (новый)** — чтение marked = auto. Структурный + детектор. Для произвольного ноутбука
+  `build_lesson_data(nb)` и `build_lesson_data(_strip_slideshow(nb))` дают одинаковые `slides`/`roles`/`slide_of`/
+  `data.cells` (по `i,type,source,outputs,solution,role`), а `data.deck` при наличии меток — `marked`, без меток —
+  `auto`. Детекторы: снять метки → `slides` 513 и `deck` auto; добавить `slide`-метку → `slides` не меняются,
+  `deck` marked. Проверка на всём корпусе: сумма `slides` = 513 независимо от разметки 02/16.
+
+### Тесты для тестера (точечно, нативный pytest запрещён — Docker `course-tests`)
+
+- `tests/test_VIS09c.py` — VIS-31…VIS-34, VIS-77…VIS-81 + новые VIS-82/VIS-83 (каждый — кодом + логом; VIS-77
+  теперь 513, VIS-78 — с согласованным пересчётом кегля).
+- `tests/test_VIS09b.py` — **без правок**, должны быть зелёные: `test_vis29_layouts_are_computed_on_build`
+  (ре-бейзлайн Т.6), `test_vis30_hero_conditions_on_built_data`, `test_vis30_synthetic_layout_rules`,
+  `test_vis30_detector_*`, `test_vis71_reading_data_and_manifest_unchanged` (513).
+- `tests/test_ENV01.py` (ENV-3 `split_slides` — не изменён), `tests/test_ENV31.py` (ключи пары фигур),
+  `tests/test_ENV45.py` (`figure_aspects`), `tests/test_AI_core_untouched.py`, `tests/test_VIZ_figures.py`,
+  `tests/test_VIS09a.py`, `tests/test_VIS07.py`/`06`, `tests/test_ENV67.py`, `tests/test_ENV09.py`/`ENV21.py`/
+  `test_V1.py`, `tests/test_B13h.py` (research/ — не трогать). `site/build_site.py` rc 0, строка
+  `env: lessons 24, slides 513`.
+
+### Риски и как их снять
+
+| Риск | Снятие |
+|---|---|
+| Изменить `_analyze`/`split_slides` напрямую → ENV-3 красный | Правка 1 только в `build_lesson_data`; `_analyze` не трогается; ENV-3 в регрессе |
+| «Строгий» hero-кегль (`min_font` обязателен) → синтетика VIS-30 (`_svg_output` без font-size) и PNG-фигуры ломаются | «Кегль неизвестен → не отвергаем» (зеркало `_hero_svg_font_problems`); VIS-82 формулирует именно это |
+| Пересчёт VIS-78 (`figures=None`) разойдётся со сборкой после правки 2 | `_cell_figure_min_font` читает `cell['figure_min_fonts']` первым; либо VIS-78 передаёт реальные figures; тестер гонит VIS-78 |
+| `min_font` просочится в `data.cells[*].figures` → ENV-31 (`set(pair) ⊆ {light,dark,format}`) | `_build_lesson:1428` изымает `min_font` до `c['figures']` (как `aspect`); ENV-31 в регрессе |
+| VIS-71 «заморожен на ee2d221» — не проверить 513 на HEAD | VIS-71 читает `READING_SLIDES=513` и манифест сборки (не git-HEAD); число 513 проверяется сборкой. Кодер/тестер подтверждают, что дифф `^VIS-09c:` не входит в замороженный диапазон `54b4ff4..ee2d221` (тема `^VIS-09b:`) |
+| `reports/viz-figures.json` / перевыгонка | Не меняются (SVG байт-идентичны; правки — только `env/build.py`, фигуры не перевыгоняются) |
+| `deck_slides` сумма «513» в формулировке заказчика — ошибка чтения | Корректно: `sum(deck_slides) = 497` (= сумма длин deck.slides), `sum(slides чтения) = 513`. В спеке зафиксировано 497; тест не должен ожидать 513 для deck |
+| Валидация `slide_type` в `build_lesson_data` | Сохраняется: `_analyze(nb)` (для режима/валидации) не убирается; `_deck_marked_slides` валидирует метки marked-ноутбуков через `_cell_meta` |
+
+## Уточнения после ревью (2026-12-19, форман — по замечаниям ревьюера)
+
+1. **VIS-80 / `outputs`:** `outputs` markdown-записанных ячеек равны базе (проверка добавлена тестером); `outputs` code-ячеек
+   остаются по действующему правилу ENV-09/ENV-43 (перевыполнение) — `test_neg_env43_pinned_detectors` требует этой свободы для
+   пересекающихся ячеек л02 (58/74/81/100); `source` для VIS-31/32 байт-равен. Отдельной задачи не требуется.
+2. **`_strip_slideshow`** (круг 2) снимает только `slide`/`subslide`/`fragment`, `notes`/`skip` сохраняет: буквальное удаление
+   ключа целиком валит ENV-4 (notes-ячейка становится content); у 02/16 `notes`/`skip` нет — чтение совпадает с «ноутбуком без
+   разметки».
+3. **`sum(deck_slides) = 497`** (22 auto = 464 + 02: 20 + 16: 13); сумма `slides` чтения = 513 (л02 30, л16 19).
+4. `tests/test_ENV01.py` — 3 новые строки `ALLOWED_RX` (`^specs/VIS-09c\.md$` уже была); тестер правил `tests/test_AI_core_untouched.py`
+   (усиление VIS-80: markdown-`outputs` теперь красный) — вне замороженного диффа `a6274d6..cd77f9e`, VIS-81 это не покрывает осознанно.
