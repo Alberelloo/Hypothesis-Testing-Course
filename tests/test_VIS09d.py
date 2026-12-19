@@ -33,6 +33,7 @@ import ast
 import hashlib
 import importlib.util
 import json
+import math
 import re
 import subprocess
 from pathlib import Path
@@ -250,6 +251,8 @@ def _vis100_problems(js, css, tokens):
             problems.append('лестница не clamp(max(пол ≥ N, дефолт − 4·s))')
         if not re.search(r"name === '--slide-font-title' && hasKatex \? min \* 2 : min", flat):
             problems.append('пол кегля заголовка не ≥ N (строка с KaTeX: 2N, иначе N)')
+        if "canvas.querySelector('.katex')" not in flat:
+            problems.append('пол 2N не привязан к наличию KaTeX (.katex) на слайде')
         if 'removeProperty' not in shrink:
             problems.append('нет сброса inline-переменных (removeProperty)')
         elif shrink.find('removeProperty') > shrink.find('contentOverflow()'):
@@ -304,6 +307,20 @@ def _ladder_probe_js(js, tokens):
     return out
 
 
+def _katex_ladder_js(js, tokens):
+    """Лестница на слайде с KaTeX: пол title = 2N (скрипты `.mtight` = 0.5em от `.katex`), lead/body = N;
+    шагов столько же, сколько в JS (steps от базового N); все ступени ≥ N, title ≥ 2N."""
+    step = int(re.search(r'SHRINK_STEP\s*=\s*(\d+)', js).group(1))
+    n = tokens['slide']['font']['min']
+    font = tokens['slide']['font']
+    steps = max(math.ceil(max(0, font[name] - n) / step) for name in ('title', 'lead', 'body'))
+    out = {}
+    for name in ('title', 'lead', 'body'):
+        floor = n * 2 if name == 'title' else n
+        out[name] = [max(floor, font[name] - step * s) for s in range(1, steps + 1)]
+    return out
+
+
 def test_inv_vis100_autoshrink_structure_and_floor():
     """VIS-100: autoShrink/contentOverflow в deck.js; уменьшаются только title/lead/body через setProperty;
     caption не трогается; ступени 4 px с max(N, …); сброс removeProperty; CSS без новых font-size; overflow нет."""
@@ -318,6 +335,11 @@ def test_inv_vis100_autoshrink_structure_and_floor():
     font = tokens['slide']['font']
     assert ladder['title'][0] == max(n, font['title'] - 4), ladder
     assert ladder['lead'][-1] == n and ladder['body'][-1] == n, ladder
+    # Пол 2N действует только для title и только при KaTeX; лестница при этом не выходит за ≥ N.
+    kladder = _katex_ladder_js(js, tokens)
+    assert min(min(v) for v in kladder.values()) >= n, kladder
+    assert min(kladder['title']) == 2 * n, kladder
+    assert min(kladder['lead']) == n and min(kladder['body']) == n, kladder
 
 
 def test_inv_vis100_detectors_steps_caption_removeproperty_and_overflow_caught():
@@ -334,6 +356,10 @@ def test_inv_vis100_detectors_steps_caption_removeproperty_and_overflow_caught()
     no_floor = js.replace("name === '--slide-font-title' && hasKatex ? min * 2 : min", 'min')
     assert no_floor != js
     assert _vis100_problems(no_floor, css, tokens), 'снятый пол KaTeX не пойман'
+    # 1в) пол 2N включён для всех слайдов (не привязан к наличию .katex) — красный
+    all_floor = js.replace("const hasKatex = !!canvas.querySelector('.katex');", 'const hasKatex = true;')
+    assert all_floor != js
+    assert _vis100_problems(all_floor, css, tokens), 'пол 2N для всех слайдов (не только KaTeX) не пойман'
     # 2) caption попал в уменьшаемые переменные
     with_caption = js.replace("const SHRINK_VARS = ['--slide-font-title', '--slide-font-lead', '--slide-font-body'];",
                               "const SHRINK_VARS = ['--slide-font-title', '--slide-font-lead', '--slide-font-body', "
@@ -391,7 +417,7 @@ def _vis101_problems(js):
     return problems
 
 
-def test_inv_101_content_overflow_measurement_and_figures_not_scaled():
+def test_inv_vis101_content_overflow_measurement_and_figures_not_scaled():
     """VIS-101: contentOverflow() — прежняя формула (offset*/scrollHeight/clientHeight, не transform/scale);
     autoShrink не трогает фигуры, stage, layout и размеры."""
     js = DECK_JS.read_text(encoding='utf-8')
@@ -524,6 +550,15 @@ def test_inv_vis102_detectors_rule_order_window_and_source():
            {'cell_type': 'markdown', 'source': ['##### H5 — не кандидат']},
            {'cell_type': 'code', 'source': ['x = 1']}]
     assert build._deck_slide_title({'cells': [2], 'n': 0}, h45) == 'H4 — кандидат'
+    # 5б) H1 и H6 в предшествующем ATX не кандидаты (только H2–H4) — fallback; H1 на самом слайде
+    # допустим в ATX relaxed (уровень H1–H6).
+    h1 = [{'cell_type': 'markdown', 'source': ['# H1 не кандидат для предшествующего']},
+          {'cell_type': 'code', 'source': ['x = 1']}]
+    assert build._deck_slide_title({'cells': [1], 'n': 0}, h1) == 'Слайд 1'
+    h6 = [{'cell_type': 'markdown', 'source': ['###### H6 не кандидат']},
+          {'cell_type': 'code', 'source': ['x = 1']}]
+    assert build._deck_slide_title({'cells': [1], 'n': 0}, h6) == 'Слайд 1'
+    assert build._deck_slide_title({'cells': [0], 'n': 0}, cells) == 'H1 в начале'
     # fallback «Слайд N+1», когда текста-кандидата нет
     plain = [{'cell_type': 'markdown', 'source': ['просто текст']},
              {'cell_type': 'code', 'source': ['x = 1']},
@@ -535,6 +570,17 @@ def test_inv_vis102_detectors_rule_order_window_and_source():
     assert _vis102_problems(build, cells, fake_slide), 'заголовок вне source не пойман'
     ok_slide = {'n': 0, 'cells': [1], 'title': 'Итоги'}
     assert _vis102_problems(build, cells, ok_slide) == []
+    # 7) подмена/удаление кандидата в ноутбуке — VIS-102 красный (title не совпадает с правилом / вне source)
+    cand = [{'cell_type': 'markdown', 'source': ['## Кандидат']},
+            {'cell_type': 'code', 'source': ['x = 1']}]
+    slide = {'n': 1, 'cells': [1], 'title': 'Кандидат'}
+    assert _vis102_problems(build, cand, slide) == []
+    swapped = [{'cell_type': 'markdown', 'source': ['## Подмена']},
+               {'cell_type': 'code', 'source': ['x = 1']}]
+    assert _vis102_problems(build, swapped, slide), 'подмена кандидата не поймана'
+    deleted = [{'cell_type': 'markdown', 'source': ['просто текст']},
+               {'cell_type': 'code', 'source': ['x = 1']}]
+    assert _vis102_problems(build, deleted, slide), 'удаление кандидата не поймано'
 
 
 # ---------------------------------------------------------------- VIS-103: чтение/колода не задеты
