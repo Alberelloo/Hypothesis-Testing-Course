@@ -1455,7 +1455,7 @@ def _vis73_static_problems(tokens, gen_src, vis01_src):
          'VIS-3 не сверяет system/version'),
         ("cur_css.index(':root,')", 'VIS-3 не сверяет app.css от `:root,`'),
         ("old_css.index(':root,')", 'VIS-3 не сверяет app.css от `:root,` (база)'),
-        ('ревизия 8', 'VIS-22 «ревизия 8» не найден'),
+        ('ревизия 9', 'VIS-22 «ревизия 9» не найден'),
     ]
     for needle, msg in required:
         if needle not in vis01_src:
@@ -1485,10 +1485,20 @@ def _allowed_vis3_line(line):
     return False
 
 
+def _vis11_rebase_line(old_line, new_line):
+    """VIS-11 (VIS-22): разрешённая правка tests/test_VIS01.py вне VIS3_FN — только замена номера ревизии и D8
+    («ревизия 8» → «ревизия 9», D1–D7 → D1–D8, range(1, 8) → range(1, 9)); иная правка вне VIS3_FN — нарушение."""
+    expected = old_line
+    for a, b in (('ревизия 8', 'ревизия 9'), ('D1–D7', 'D1–D8'), ('range(1, 8)', 'range(1, 9)')):
+        expected = expected.replace(a, b)
+    return expected == new_line
+
+
 def _vis01_rebase_problems(old_src, new_src):
     """VIS-73: правка tests/test_VIS01.py круга 2 — только внутри test_inv_3_vis3_tokens_equal_fixture и только
     докстринг + строка `assert list(tokens) == [...]` (ни одна проверка палитры/шрифтов/VIS-22 не снята и не
-    изменена, VIS-1/VIS-2/VIS-23/VIS-24 на месте)."""
+    изменена, VIS-1/VIS-2/VIS-23/VIS-24 на месте). VIS-11: вне VIS3_FN допускается ровно ре-бейзлайн VIS-22
+    («ревизия 8» → «ревизия 9», D1–D7 → D1–D8, range(1, 8) → range(1, 9); проверки VIS-22 не ослаблены)."""
     span_old = _function_span(old_src, VIS3_FN)
     span_new = _function_span(new_src, VIS3_FN)
     if span_old is None or span_new is None:
@@ -1498,15 +1508,20 @@ def _vis01_rebase_problems(old_src, new_src):
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, old, new).get_opcodes():
         if tag == 'equal':
             continue
-        for idx in range(i1, i2):
+        paired = tag == 'replace' and (i2 - i1) == (j2 - j1)
+        for k, idx in enumerate(range(i1, i2)):
             line = old[idx]
             if not (span_old[0] <= idx + 1 <= span_old[1]):
+                if paired and _vis11_rebase_line(line, new[j1 + k]):
+                    continue
                 problems.append(f'ре-бейзлайн VIS-3 изменил строку вне {VIS3_FN}: {line.strip()[:70]}')
             elif not _allowed_vis3_line(line):
                 problems.append(f'ре-бейзлайн VIS-3 изменил проверку VIS-3: {line.strip()[:70]}')
-        for idx in range(j1, j2):
+        for k, idx in enumerate(range(j1, j2)):
             line = new[idx]
             if not (span_new[0] <= idx + 1 <= span_new[1]):
+                if paired and _vis11_rebase_line(old[i1 + k], line):
+                    continue
                 problems.append(f'ре-бейзлайн VIS-3 добавил строку вне {VIS3_FN}: {line.strip()[:70]}')
             elif not _allowed_vis3_line(line):
                 problems.append(f'ре-бейзлайн VIS-3 добавил проверку VIS-3: {line.strip()[:70]}')

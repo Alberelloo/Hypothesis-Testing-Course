@@ -257,7 +257,7 @@ def vis25_product_problems(text):
 
 
 def vis25_adr_problems(spec_text, adr_text):
-    """VIS-25 (контентный): спека ссылается на ADR 0047 D6 и не противоречит ему — ADR 0047 «принято … ревизия 8»,
+    """VIS-25 (контентный): спека ссылается на ADR 0047 D6 и не противоречит ему — ADR 0047 «принято … ревизия 9»,
     D6: «Вести» не возвращаются, режим «Слайды», переключение «Слайды ↔ Чтение», переходы слайд ↔ ячейка,
     presenter/audience скрыты (ENV-20 п. 4, ENV-84, ENV-97); в «Истории ревизий» — строка 6 (2026-12-18, VIS-09)."""
     problems = []
@@ -268,8 +268,8 @@ def vis25_adr_problems(spec_text, adr_text):
     if not re.search(r'«Вести»\s*\**\s*отменены', spec_text):
         problems.append('в спеке не сказано «Вести» отменены')
     head = '\n'.join(adr_text.splitlines()[:5])
-    if 'принято' not in head.lower() or 'ревизия 8' not in head.lower():
-        problems.append('ADR 0047 не «принято … ревизия 8» в шапке')
+    if 'принято' not in head.lower() or 'ревизия 9' not in head.lower():
+        problems.append('ADR 0047 не «принято … ревизия 9» в шапке')
     d6 = _section(adr_text, r'^###\s+D6\b', level=3)
     if d6 is None:
         problems.append('в ADR 0047 нет раздела D6')
@@ -330,7 +330,7 @@ def test_vis25_no_vesti_product_features_are_negated():
 
 
 def test_vis25_spec_consistent_with_adr0047_d6():
-    """VIS-25 (контентный): спека ссылается на ADR 0047 D6 и согласована с ним (ревизия 8, «Вести» не возвращаются,
+    """VIS-25 (контентный): спека ссылается на ADR 0047 D6 и согласована с ним (ревизия 9, «Вести» не возвращаются,
     «Слайды» и переключение с чтением, строка 6 истории ревизий)."""
     problems = vis25_adr_problems(SPEC.read_text(encoding='utf-8'), ADR.read_text(encoding='utf-8'))
     assert problems == [], problems

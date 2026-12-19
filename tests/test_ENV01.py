@@ -1033,9 +1033,11 @@ ALLOWED_RX = [
     r"^tests/test_VIS09c\.py$",
     r"^reports/(coder|tester|reviewer)-VIS-09c\.md$",
     r"^reports/cycles/VIS-09c-.*\.json$",
-    # VIS-11 (ADR: D3.1 в ADR 0034, D8 в ADR 0047 ревизия 9, ре-бейзлайн пинов «ревизия 8»): спека; тест, отчёты и циклы
-    # добавит кодер VIS-11.
+    # VIS-11 (ADR: D3.1 в ADR 0034, D8 в ADR 0047 — ревизия 9; ре-бейзлайн пинов «ревизия 8») — спека, тест, отчёты, циклы.
     r"^specs/VIS-11\.md$",
+    r"^tests/test_VIS11\.py$",
+    r"^reports/(coder|tester|reviewer)-VIS-11\.md$",
+    r"^reports/cycles/VIS-11-.*\.json$",
 ]
 
 
