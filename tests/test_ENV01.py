@@ -1042,6 +1042,9 @@ ALLOWED_RX = [
     r"^specs/VIS-12\.md$",
     r"^reports/(coder|tester|reviewer)-VIS-12\.md$",
     r"^reports/cycles/VIS-12-.*\.json$",
+    # VIS-08 (раскатка дизайн-системы на остальные занятия; пакет a — 01, 02, 04, 05) — спека; тест, отчёты и циклы
+    # добавит кодер VIS-08a.
+    r"^specs/VIS-08\.md$",
 ]
 
 
