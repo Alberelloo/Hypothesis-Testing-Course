@@ -1936,3 +1936,25 @@ columns 48 / text 261 / hero 1 (`l08` n=18 «Обычный гейткипинг
 12 skipped; ревьюер 115 passed / 13 skipped. **Вне 09b:** ADR 0034 D3.1 и 0047 D8 (ревизия 9) — отдельной задачей (повышение
 ревизии ломает VIS-22/VIS-25 пины «ревизия 8»); разметка `metadata.slideshow` 02 и 16 + перевыгонка — 09c.
 **Ручная проверка Chrome:** форман/заказчик — `site_build/env/read.html#l08` или `?view=slides#l08` (переключение, переходы).
+
+### VIS-10 · Ре-бейзлайн тестов-стражей после VIS-02b/VIS-07/VIS-09b (полный быстрый набор)
+**Статус:** todo · **Трудоёмкость:** S · **Найдено:** 2026-12-19 (полный быстрый набор, Docker, лог `%LOCALAPPDATA%\Temp\vis07-full-final.log`:
+21 failed / 5139 passed / 98 skipped / 179 deselected; перепроверка целевым блоком на текущем HEAD — 11 failed, 10 — артефакты
+прогона во время параллельных коммитов, зелёные при перепроверке)
+**Что:** 11 регрессов-стражей не увидели тестеры задач (гоняли целевые блоки, не полный набор):
+1. `tests/test_ENV09.py::test_env_32_artifact_matches_notebook` и `test_env_34_site_build_reads_artifact` — `assert 8 == 7`: в l06 стало 8 фигур
+   (VIS-07 добавил `l06-design-plane`); сверить с ноутбуком и обновить ожидание (7→8).
+2. `tests/test_ENV21.py::test_env_96_ast_recount_and_statuses` — `35 == 33`: interact-наборов стало 35 (VIS-07: `l07-s-cloud`, `l09-boundary`).
+3. `tests/test_ENV29c.py::test_env119_figure_unchanged_and_manifest_fresh` — эталон `gen026-light` (c8c638d0… → 89cb5877…) устарел после
+   VIS-02b (шрифт Inter перевыгнал все SVG) — ре-бейзлайн эталона (как ENV-58 в VIS-02b круг 2).
+4. `tests/test_ENV57a.py::test_env175_1_css_boxes_and_contrast` — `18 == 5`: тест видит 18 `--slide-*` (VIS-09b добавил слайдовый блок до
+   `:root,`) и ждёт 5 переменных — учитывать только `:root`-блоки/игнорировать `--slide-*`, контраст/боксы не ослаблять.
+5. `tests/test_ENV66.py` — `test_env66_source` + `test_env66_detector_is_red[js/css]` — то же (18 `--slide-*` vs 5).
+6. `tests/test_ENV68.py::test_env181_no_slides_literal_in_code_of_any_test_file` — докстринг `tests/test_VIS09b.py` содержит
+   «env: lessons 24, slides 513» (ENV-181 ловит `slides \d+` вне комментариев) — переформулировать без литерала.
+7. `tests/test_V1.py::test_inv_2_corpus_total_is_195` + детектор — `196 != 195`, `206 != 205`: фигур стало +1 (`l06-design-plane`,
+   VIS-07) — обновить ожидание (со ссылкой на VIS-07).
+**Сделать:** ре-бейзлайн без ослабления (проверки сохранить: артефакт=ноутбук, AST-recount=реестр, эталон=файлу, контраст ≥ 4,5:1,
+`slides \d+` не в коде, счёт корпуса); строки `ALLOWED_RX` для изменяемых тест-файлов + `^specs/VIS-10\.md$`, `^reports/(coder|tester|reviewer)-VIS-10\.md$`,
+`^reports/cycles/VIS-10-.*\.json$`; `tests/test_VIS10.py` (контроль: ожидания = фактам; детекторы).
+**Инварианты:** `VIS-74` перечисленные 11 тестов зелёные на HEAD; `VIS-75` ре-бейзлайн не ослабил ни одну проверку (мутанты/детекторы).
