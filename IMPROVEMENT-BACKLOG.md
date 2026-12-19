@@ -2015,7 +2015,10 @@ ADR 0034 — D3.1; текст ADR согласован с `design/tokens.json` (
 не ослаблены; VIS-1/2/3 не тронуты).
 
 ### VIS-12 · `tests/test_VIS09c.py`: убрать литерал «slides 513» из докстрингов (ENV-181/ENV-68)
-**Статус:** todo · **Трудоёмкость:** S · **Найдено:** 2026-12-19, тестер VIS-11 (наблюдение 6): `tests/test_ENV68.py::test_env181_no_slides_literal_in_code_of_any_test_file`
+**Статус:** done (2026-12-19, ревью PASS; коммиты `12ed8f9` спека, `eb2b95f` кодер, `fa5d3ff` тестер, `890fc9e` ревьюер; инвариант VIS-88;
+итог: `tests/test_VIS09c.py` — 2 докстринга (`slides 513` → `513 слайдов`), код/25 тестов/165 assert'ов не тронуты; `tests/test_ENV01.py` —
+3 строки ALLOWED_RX; сканер ENV-181 — 0 находок; прогон 98 passed / 6 skipped, ревьюер 107 passed / 6 skipped; нативно rc 0;
+разрешённые пути — 5 файлов) · **Трудоёмкость:** S · **Найдено:** 2026-12-19, тестер VIS-11 (наблюдение 6): `tests/test_ENV68.py::test_env181_no_slides_literal_in_code_of_any_test_file`
 красный на текущем дереве — сканер находит `slides 513` в докстрингах `tests/test_VIS09c.py` (строки 40, 1182); предсуществующее
 (есть на `c3d9f03`), тестер VIS-09c не прогонял `test_ENV68.py`.
 **Что:** переформулировать две строки докстрингов `tests/test_VIS09c.py` без `slides <число>` (`slides N` — из манифеста; число 513 —
