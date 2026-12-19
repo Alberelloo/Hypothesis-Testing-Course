@@ -759,7 +759,10 @@ plotly-эталон (на показ не влияет); живой `FigureWidge
 
 **Остаток:** VIS-09c (разметка `metadata.slideshow` лекций 02 и 16 + перевыгонка фигур), ADR 0034 D3.1 / 0047 D8
 (отдельная задача), VIS-08 (раскатка на остальные занятия) — по бэклогу. **VIS-10 закрыт 2026-12-19 (ревью PASS)** — 11 стражей
-зелёные, полный быстрый набор перепрогоняется в фоне.
+зелёные. **Полный быстрый набор 2026-12-19 (Docker, лог `%LOCALAPPDATA%\Temp\vis10-full-final.log`, 3:04:43):** 5199 passed /
+106 skipped / 179 deselected / **1 failed** — `tests/test_B13h.py::test_inv_6_changed_paths_within_allowed_set` на untracked
+`research/` (чужой каталог `research/voice-agent/` в рабочем дереве — не курсовой, не VIS; тест ругается на untracked-пути). Курсовые
+тесты зелёные; при чистом рабочем дереве (без `research/`) набор зелёный целиком.
 
 **Полный быстрый набор после VIS-09b (2026-12-19, Docker, лог `%LOCALAPPDATA%\Temp\vis07-full-final.log`):** 21 failed / 5139 passed /
 98 skipped / 179 deselected (3:27:25). Разобрано: 10 падений — артефакты прогона во время параллельных коммитов (зелёные при
