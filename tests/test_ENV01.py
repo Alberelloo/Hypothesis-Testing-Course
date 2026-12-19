@@ -1058,6 +1058,9 @@ ALLOWED_RX = [
     r"^tests/test_VIS13\.py$",
     r"^reports/(coder|tester|reviewer)-VIS-13\.md$",
     r"^reports/cycles/VIS-13-.*\.json$",
+    # VIS-09d (пилот 02/16: (а) автокегль текста при переполнении до N, (б) заголовки code-стартовых слайдов; решение
+    # заказчика 2026-12-20) — спека; тест, отчёты и циклы добавит кодер VIS-09d.
+    r"^specs/VIS-09d\.md$",
 ]
 
 
