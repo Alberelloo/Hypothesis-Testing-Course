@@ -32,8 +32,8 @@
   VIS-81 (структурный)         дифф START..<закрывающий> ⊆ «Разрешённые пути» (круг 1 + круг 2, конец заморожен
                                на cd77f9e; env/build.py разрешён только правками 1–2 круга 2), путей из «Не входит»
                                нет; коммит круга 3 (после cd77f9e, правит figures/l16/manifest.json или ноутбук 16)
-                               проверяется по своему диффу ⊆ тех же разрешённых путей; детекторы списков и
-                               синтетической истории.
+                               проверяется по своему диффу ⊆ тех же разрешённых путей; детекторы списков,
+                               синтетической истории и круга 3 (тема, файл фигуры, запрещённый путь).
   VIS-82 (контентный+детект.)  hero ⟺ 1 фигура & text_chars ≤ лимита & aspect > 1.2 & кегль SVG-фигуры в слоте
                                ≥ N (кегль × слот_w / 900 ≥ N = 24): l08 — единственный hero; l02 c15/c18/c101 —
                                text (фигура остаётся); синтетика/мутанты с кеглем < N, квадратом и hero→text красные.
@@ -83,7 +83,8 @@ GEN026_LIGHT = '89cb587788b19953a93ecf2527d2588a36b64b42d24979ee57a75a107d44c232
 GEN026_DARK = '9f1a26c936dce7978848bfba3b672b7b0be8513a8600965947d0b87a6e75fab2'
 REPORT_TOTALS = {'static_figures': 207, 'interact_sets': 35, 'lessons_with_figures': 23, 'svg_files': 1252}
 # Ключевые числа слайдов (Т.2) и ячейка-источник их вывода (specs/VIS-09c.md «Математическая корректность»):
-# 115 520 — c41/`v3-02-sample-size` (л02); μ̂=0.01237, I²=57.4% — b10d-estimate; 0.018 — l16-fisher-region-0051.
+# 115 520 — c41/`v3-02-sample-size` (л02); μ̂=0.01237, I²=57.4% — b10d-estimate-res-md (вывод b10d-estimate);
+# 0.018 — markdown `gen037` (круг 3: fragment слайда 8), подтверждено outputs ячеек 38/40/44.
 KEY_NUMBERS = {'l02': ['115520'], 'l16': ['0.01237', '57.4', '0.018']}
 
 ATX = re.compile(r'^ {0,3}#{1,6}\s+(.+?)\s*$')
@@ -1383,16 +1384,41 @@ def test_inv_vis81_boundary_task_diff_within_allowed():
 ROUND3_BASE = ROUND2_CLOSING
 
 
-def _round3_commits(cwd=ROOT):
+ROUND3_WATCH = ('figures/l16/manifest.json',
+                '1. Дизайн и анализ экспериментов/16. Мета-анализ AB тестов/lecture.ipynb')
+
+
+def _round3_commits(cwd=ROOT, base=ROUND3_BASE):
     """Коммиты круга 3 после заморозки cd77f9e, правящие figures/l16/manifest.json или ноутбук 16.
 
     Мета-коммиты закрытия (бэклог/PROGRESS/спека) эти пути не трогают и в выборку не попадают."""
-    out = _git('log', '--format=%H', f'{ROUND3_BASE}..HEAD', '--',
-               'figures/l16/manifest.json',
-               '1. Дизайн и анализ экспериментов/16. Мета-анализ AB тестов/lecture.ipynb', cwd=cwd)
+    out = _git('log', '--format=%H', f'{base}..HEAD', '--', *ROUND3_WATCH, cwd=cwd)
     if out is None:
         return []
     return [ln.strip() for ln in out.decode('utf-8').splitlines() if ln.strip()]
+
+
+def _round3_problems(cwd=ROOT, base=ROUND3_BASE):
+    """VIS-81, круг 3: каждый коммит после заморозки, правящий manifest l16 или ноутбук 16, имеет тему
+    `VIS-09c:` и меняет только разрешённые пути (без «Не входит»; файлы фигур — только manifest.json)."""
+    problems = []
+    commits = _round3_commits(cwd=cwd, base=base)
+    for sha in commits:
+        subject = (_git('log', '-1', '--format=%s', sha, cwd=cwd) or b'').decode('utf-8')
+        if not subject.startswith('VIS-09c:'):
+            problems.append(f'{sha}: тема {subject!r} не начинается с VIS-09c:')
+        out = _git('diff-tree', '--no-commit-id', '--name-only', '-r', sha, cwd=cwd)
+        paths = [ln for ln in (out or b'').decode('utf-8').splitlines() if ln]
+        if not paths:
+            problems.append(f'{sha}: пустой дифф')
+        if outside_allowed(paths):
+            problems.append(f'{sha}: вне разрешённых путей (круг 3): {outside_allowed(paths)}')
+        if in_forbidden(paths):
+            problems.append(f'{sha}: пути из «Не входит» (круг 3): {in_forbidden(paths)}')
+        extra_fig = [p for p in paths if re.match(r'^figures/', p) and not p.endswith('manifest.json')]
+        if extra_fig:
+            problems.append(f'{sha}: файлы фигур кроме manifest.json (круг 3): {extra_fig}')
+    return problems
 
 
 def test_inv_vis81_round3_commit_within_allowed():
@@ -1401,16 +1427,34 @@ def test_inv_vis81_round3_commit_within_allowed():
     commits = _round3_commits()
     if not commits:
         pytest.skip('коммит круга 3 ещё не сделан (замороженный диапазон VIS-81 проверяется отдельно)')
-    for sha in commits:
-        subject = (_git('log', '-1', '--format=%s', sha) or b'').decode('utf-8')
-        assert subject.startswith('VIS-09c:'), (sha, subject)
-        out = _git('diff-tree', '--no-commit-id', '--name-only', '-r', sha)
-        paths = [ln for ln in (out or b'').decode('utf-8').splitlines() if ln]
-        assert paths, sha
-        assert outside_allowed(paths) == [], f'вне разрешённых путей (круг 3): {outside_allowed(paths)}'
-        assert in_forbidden(paths) == [], f'пути из «Не входит» (круг 3): {in_forbidden(paths)}'
-        assert [p for p in paths if re.match(r'^figures/', p)
-                and not p.endswith('manifest.json')] == [], paths
+    problems = _round3_problems()
+    assert problems == [], problems
+
+
+def test_inv_vis81_round3_detector_mutant_caught(tmp_path):
+    """VIS-81, круг 3, детектор: корректный коммит круга 3 проходит; тема не `VIS-09c:`, файл fig в коммите
+    (кроме manifest.json) и запрещённый путь (`env/js/deck.js`) — красные."""
+    repo, (base, good) = _synthetic_repo(tmp_path / 'good', [
+        ('base', ['README.md']),
+        ('VIS-09c: круг 3 — разбит слайд 16-11', list(ROUND3_WATCH)),
+    ])
+    assert _round3_commits(cwd=repo, base=base) == [good]
+    assert _round3_problems(cwd=repo, base=base) == []
+    repo, (base, _bad_subject) = _synthetic_repo(tmp_path / 'bad_subject', [
+        ('base', ['README.md']),
+        ('B99: чужая задача', ['figures/l16/manifest.json']),
+    ])
+    assert _round3_problems(cwd=repo, base=base), 'тема не VIS-09c: не поймана'
+    repo, (base, _svg) = _synthetic_repo(tmp_path / 'svg', [
+        ('base', ['README.md']),
+        ('VIS-09c: правка svg', ['figures/l16/manifest.json', 'figures/l16/b10d-estimate-light.svg']),
+    ])
+    assert _round3_problems(cwd=repo, base=base), 'файл фигуры (не manifest.json) не пойман'
+    repo, (base, _env) = _synthetic_repo(tmp_path / 'env', [
+        ('base', ['README.md']),
+        ('VIS-09c: правка env', [ROUND3_WATCH[1], 'env/js/deck.js']),
+    ])
+    assert _round3_problems(cwd=repo, base=base), 'запрещённый путь env/js/deck.js не пойман'
 
 
 def test_inv_vis81_detector_lists():
