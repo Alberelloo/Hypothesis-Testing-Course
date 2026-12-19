@@ -328,3 +328,15 @@ r"^reports/cycles/VIS-09d-.*\.json$",
 - `IMPROVEMENT-BACKLOG.md` (форман): статус VIS-09d; пометка о дублях n11/n13 (устраняются в (г)) и остаточном
   переполнении n13 forest (фигура; (в)/(г)).
 - `tests/README.md` — строка `test_VIS09d.py`; `env/README.md` — автокегль и правило заголовков (Т.6).
+
+## Уточнение формана (2026-12-20): `tests/test_VIS13.py` (VIS-106) — разрешённые изменения VIS-09c
+
+**Найдено (кодер VIS-09d, расхождение 4):** `test_VIS13.py::test_vis106_vis80_vis83_not_weakened` разрешает в `tests/test_VIS09c.py` менять
+только `VIS09C_REBASELINE_FNS` (VIS-79/82), а Т.4 VIS-09d требует менять title-проверки VIS-09c (`_expected_title` VIS-31 и строку VIS-78
+в `_vis78_problems`). Противоречие границ.
+**Т.7 (добавлено):** в `tests/test_VIS13.py` разрешить ровно функции `tests/test_VIS09c.py`, изменённые VIS-09d: `_expected_title`,
+`_vis78_problems` (и helper'ы, если они меняются — перечислить точно по диффу); `VIS09C_VIS09D_FNS` отдельным множеством или дополнением
+`VIS09C_REBASELINE_FNS` с комментарием; **VIS-80/83 и прочие функции — по-прежнему нельзя** (мутанты: изменить `_vis80_problems`/`_vis83_problems`
+→ красный; изменить title-функции → зелёный); `tests/test_ENV01.py` — без новых строк (`test_VIS13.py` покрыт). Границы VIS-09d:
+`tests/test_VIS13.py` (только этот allowlist). Прогоны: `tests/test_VIS09d.py tests/test_VIS13.py tests/test_VIS09b.py tests/test_VIS09c.py
+tests/test_ENV01.py` (Docker), `tests/test_VIS13.py -m "not slow"` на чистом дереве после коммита.
