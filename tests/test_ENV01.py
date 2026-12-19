@@ -1027,6 +1027,9 @@ ALLOWED_RX = [
     r"^tests/test_VIS10\.py$",
     r"^reports/(coder|tester|reviewer)-VIS-10\.md$",
     r"^reports/cycles/VIS-10-.*\.json$",
+    # VIS-09c (разметка metadata.slideshow лекций 02 и 16 + перевыгонка фигур; слой PINNED_EDITS_VIS09C) — строки
+    # теста/отчётов добавит кодер VIS-09c.
+    r"^specs/VIS-09c\.md$",
 ]
 
 
