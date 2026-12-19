@@ -18,9 +18,15 @@
                                  `l02.static_figures` == 18; VIS-82 обращается к c100 (не c101); детекторы подмены
                                  sha/totals красные; VIS-80/VIS-83 (и VIS-99 в test_VIS08a.py) не правятся.
   VIS-107 (структурный+детекторы)  дифф START..<закрывающий VIS-13> ⊆ «Разрешённые пути», путей из «Не входит»
-                                 (figures/, env/, ноутбуки, test_VIS08a.py, test_AI_core_untouched.py, test_V1.py,
-                                 test_VIZ_figures.py, reports/viz-figures.json, ADR, бэклог/PROGRESS) нет;
-                                 детекторы списков и синтетической истории.
+                                 (env/, design/, course_viz/, site/, ноутбуки, test_VIS08a.py,
+                                 test_AI_core_untouched.py, test_V1.py, test_VIZ_figures.py, ADR,
+                                 бэклог/PROGRESS, reports/viz-figures.json) нет; в figures/** разрешено только
+                                 удаление 16 осиротевших файлов figures/l02|l04 (уточнение формана, Т.6);
+                                 добавления/изменения в figures/** — красные; детекторы списков и синтетической
+                                 истории.
+  VIS-108 (структурный+детектор)  ни в одном из 24 figures/lNN|pN/ нет файлов, не упомянутых в manifest.json
+                                 (служебные manifest.json, numbers.md, run-outputs.json; кадры/ref interact —
+                                 files/plotly); детектор — подложить сироту в копию → красный.
 """
 import ast
 import copy
@@ -28,6 +34,7 @@ import hashlib
 import importlib.util
 import json
 import re
+import shutil
 import subprocess
 import sys
 from functools import lru_cache
@@ -59,7 +66,20 @@ ILLUSTRATION_FILES = {
 }
 DATA_IMAGE_BASE64 = re.compile(r'data:image/[a-z0-9.+-]+;base64,', re.I)
 
-# VIS-107: «Разрешённые пути» и «Не входит» specs/VIS-13.md.
+# VIS-13, уточнение формана (Т.6): 16 осиротевших tracked-файлов figures/l02|l04, которых нет в манифестах;
+# VIS-13 удаляет только их (git rm), манифесты/отчёт/превью не меняются.
+ORPHAN_FILES = (
+    'figures/l02/c101-light.svg', 'figures/l02/c101-dark.svg',
+    'figures/l02/c41-light.svg', 'figures/l02/c41-dark.svg',
+    'figures/l02/c77-light.svg', 'figures/l02/c77-dark.svg',
+    'figures/l04/TUvTnG90daBO-light.svg', 'figures/l04/TUvTnG90daBO-dark.svg',
+    'figures/l04/c35-light.svg', 'figures/l04/c35-dark.svg',
+    'figures/l04/c51-light.svg', 'figures/l04/c51-dark.svg',
+    'figures/l04/c78-light.svg', 'figures/l04/c78-dark.svg',
+    'figures/l04/wpgH-4J28ndK-light.svg', 'figures/l04/wpgH-4J28ndK-dark.svg',
+)
+
+# VIS-107: «Разрешённые пути» и «Не входит» specs/VIS-13.md (с уточнением Т.6 — только удаления 16 сирот figures).
 ALLOWED_RX = [
     r'^specs/VIS-13\.md$',
     r'^tests/test_VIS13\.py$',
@@ -69,6 +89,9 @@ ALLOWED_RX = [
     r'^tests/README\.md$',
     r'^reports/(coder|tester|reviewer)-VIS-13\.md$',
     r'^reports/cycles/VIS-13-.*\.json$',
+    # удаления 16 сирот figures/l02|l04 (уточнение Т.6); добавления этих путей ловит figures_change_problems
+    r'^figures/l02/(c41|c77|c101)-(light|dark)\.svg$',
+    r'^figures/l04/(TUvTnG90daBO|c35|c51|c78|wpgH-4J28ndK)-(light|dark)\.svg$',
 ]
 FORBIDDEN_RX = [
     r'^figures/',
@@ -434,11 +457,25 @@ def test_vis106_vis99_not_weakened():
 
 # ---------------------------------------------------------------- VIS-107: границы VIS-13
 
-def _paths_between(a, b, cwd=ROOT):
-    out = _git('diff', '--name-only', f'{a}..{b}', cwd=cwd)
+def _diff_status(a, b, cwd=ROOT):
+    """[(status, path)] диффа a..b; `--no-renames` — переименование видно как D + A."""
+    out = _git('diff', '--name-status', '--no-renames', f'{a}..{b}', cwd=cwd)
     if out is None:
         return None
-    return sorted(ln for ln in out.decode('utf-8').splitlines() if ln)
+    statuses = []
+    for line in out.decode('utf-8').splitlines():
+        if not line.strip():
+            continue
+        parts = line.split('\t')
+        statuses.append((parts[0][:1], parts[-1]))
+    return statuses
+
+
+def _paths_between(a, b, cwd=ROOT):
+    statuses = _diff_status(a, b, cwd=cwd)
+    if statuses is None:
+        return None
+    return sorted(p for _, p in statuses)
 
 
 def _first_commit_adding(rel, cwd=ROOT):
@@ -454,13 +491,14 @@ def _start_commit(cwd=ROOT):
 
 
 def _closing_commit(cwd=ROOT, start=None):
-    """Закрывающий коммит VIS-13: первый коммит после specs/VIS-13.md, добавивший tests/test_VIS13.py
-    (для синтетической истории — то же по её start); до коммита реализации — None."""
+    """Закрывающий коммит VIS-13: последний коммит после specs/VIS-13.md, меняющий tests/test_VIS13.py
+    (круг 1, круг 2 и правки тестера, трогающие тест-контроль; учётные коммиты формана тест не трогают и в дифф
+    задачи не входят); до первого такого коммита — None."""
     if start is None:
         start = _start_commit(cwd=cwd)
     if start is None:
         return None
-    out = _git('log', '--format=%H', '--reverse', f'{start}..HEAD', '--', 'tests/test_VIS13.py', cwd=cwd)
+    out = _git('log', '--format=%H', f'{start}..HEAD', '--', 'tests/test_VIS13.py', cwd=cwd)
     if out is None:
         return None
     lines = [ln.strip() for ln in out.decode('utf-8').splitlines() if ln.strip()]
@@ -481,13 +519,34 @@ def outside_allowed(paths):
     return [p for p in paths if not any(re.match(rx, p) for rx in ALLOWED_RX)]
 
 
-def in_forbidden(paths):
-    return [p for p in paths if any(re.search(rx, p) for rx in FORBIDDEN_RX)]
+def in_forbidden_changes(statuses):
+    """VIS-107: пути из «Не входит» в диффе; исключение — ровно удаления 16 сирот ORPHAN_FILES (уточнение Т.6)."""
+    out = []
+    for status, path in statuses:
+        if not any(re.search(rx, path) for rx in FORBIDDEN_RX):
+            continue
+        if status == 'D' and path in ORPHAN_FILES:
+            continue
+        out.append(path)
+    return out
+
+
+def figures_change_problems(statuses):
+    """VIS-107/Т.6: в figures/** VIS-13 разрешает только удаление 16 осиротевших файлов ORPHAN_FILES; любое
+    добавление/изменение или удаление иного файла figures/** — красное (шаблоны ALLOWED_RX — только для удалений)."""
+    problems = []
+    for status, path in statuses:
+        if not path.startswith('figures/'):
+            continue
+        if status == 'D' and path in ORPHAN_FILES:
+            continue
+        problems.append(f'figures: {status} {path} вне разрешённых удалений 16 сирот VIS-13')
+    return problems
 
 
 def test_vis107_boundary_task_diff_within_allowed():
     """VIS-107: дифф START..<закрывающий VIS-13> ⊆ «Разрешённые пути»; путей из «Не входит» нет; обязательные
-    правки задачи (ENV-58, VIS-09c, VIS-13, ENV01, README) входят."""
+    правки задачи (ENV-58, VIS-09c, VIS-13, ENV01, README) и удаление 16 сирот figures/l02|l04 входят."""
     start = _start_commit()
     if start is None:
         pytest.skip('нет git-коммита спеки specs/VIS-13.md')
@@ -498,26 +557,31 @@ def test_vis107_boundary_task_diff_within_allowed():
         pytest.skip('нет коммита реализации VIS-13 (tests/test_VIS13.py ещё не добавлен)')
     subject = (_git('log', '-1', '--format=%s', closing) or b'').decode('utf-8')
     assert subject.startswith('VIS-13:'), subject
-    paths = _paths_between(start, closing)
-    assert paths, 'дифф VIS-13 пуст — граничный тест не проверил бы ничего'
+    statuses = _diff_status(start, closing)
+    assert statuses, 'дифф VIS-13 пуст — граничный тест не проверил бы ничего'
+    paths = sorted(p for _, p in statuses)
     assert 'tests/test_VIS13.py' in paths
     assert outside_allowed(paths) == [], f'вне разрешённых путей: {outside_allowed(paths)}'
-    assert in_forbidden(paths) == [], f'пути из «Не входит»: {in_forbidden(paths)}'
+    assert in_forbidden_changes(statuses) == [], f'пути из «Не входит»: {in_forbidden_changes(statuses)}'
+    assert figures_change_problems(statuses) == [], figures_change_problems(statuses)
     for rel in ('tests/test_ENV58.py', 'tests/test_VIS09c.py', 'tests/test_VIS13.py',
                 'tests/test_ENV01.py', 'tests/README.md'):
         assert rel in paths, f'обязательная правка VIS-13 не входит в дифф: {rel}'
+    deleted = {p for status, p in statuses if status == 'D'}
+    assert set(ORPHAN_FILES) <= deleted, f'сироты не удалены в диффе: {sorted(set(ORPHAN_FILES) - deleted)}'
 
 
 def test_vis107_detector_lists():
-    """VIS-107, детектор списков: разрешённые пути проходят; figures/env/design/site/ADR/бэклог/PROGRESS/чужие
-    тесты/ноутбуки — forbidden."""
+    """VIS-107, детектор списков: разрешённые пути проходят; env/design/site/ADR/бэклог/PROGRESS/чужие
+    тесты/ноутбуки — forbidden; удаления 16 сирот figures/l02|l04 разрешены (уточнение Т.6), добавления —
+    по-прежнему красные."""
     allowed = [
         'specs/VIS-13.md', 'tests/test_VIS13.py', 'tests/test_ENV58.py', 'tests/test_VIS09c.py',
         'tests/test_ENV01.py', 'tests/README.md', 'reports/coder-VIS-13.md',
         'reports/tester-VIS-13.md', 'reports/reviewer-VIS-13.md', 'reports/cycles/VIS-13-round-1.json',
     ]
     assert outside_allowed(allowed) == []
-    assert in_forbidden(allowed) == []
+    assert in_forbidden_changes([('M', p) for p in allowed]) == []
     banned = [
         'figures/l02/manifest.json', 'figures/l02/c100-light.svg', 'figures/build.py', 'figures/runner.py',
         'env/build.py', 'env/js/deck.js', 'design/tokens.json', 'course_viz/archetypes.py',
@@ -533,11 +597,21 @@ def test_vis107_detector_lists():
         'specs/ENV-58.md', 'specs/VIS-08.md',
     ]
     for path in banned:
-        assert in_forbidden([path]), path
+        assert in_forbidden_changes([('M', path)]), path
         assert outside_allowed([path]), path
+    # уточнение Т.6: 16 сирот — разрешённые удаления (и только удаления)
+    assert outside_allowed(list(ORPHAN_FILES)) == []
+    assert in_forbidden_changes([('D', p) for p in ORPHAN_FILES]) == []
+    assert figures_change_problems([('D', p) for p in ORPHAN_FILES]) == []
+    for status in ('A', 'M'):
+        assert in_forbidden_changes([(status, 'figures/l02/c101-light.svg')]), status
+        assert figures_change_problems([(status, 'figures/l02/c101-light.svg')]), status
+    assert figures_change_problems([('D', 'figures/l02/manifest.json')]), 'удаление манифеста не поймано'
+    assert figures_change_problems([('D', 'figures/l02/c999-light.svg')]), 'удаление не-сироты не поймано'
 
 
 def _synthetic_repo(tmp_path, commits):
+    """Синтетическая история: [(msg, [rel, …])]; `!del:<rel>` удаляет файл (для детектора удалений сирот)."""
     repo = tmp_path / 'repo'
     repo.mkdir(parents=True)
     if _git('init', '-q', cwd=repo) is None:
@@ -545,6 +619,11 @@ def _synthetic_repo(tmp_path, commits):
     shas = []
     for msg, rels in commits:
         for rel in rels:
+            if rel.startswith('!del:'):
+                target = repo / rel[len('!del:'):]
+                assert target.is_file(), f'синтетический файл для удаления не найден: {target}'
+                target.unlink()
+                continue
             path = repo / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(msg + '\n', encoding='utf-8')
@@ -560,7 +639,7 @@ def _synthetic_repo(tmp_path, commits):
 
 def test_vis107_detector_synthetic_history(tmp_path):
     """VIS-107, детектор синтетической истории: правка после закрывающего коммита в дифф задачи не входит;
-    запрещённый путь внутри задачи ловится."""
+    запрещённый путь внутри задачи ловится; удаление сироты figures разрешено, добавление/изменение — нет."""
     repo, (_base, spec, task, _later) = _synthetic_repo(tmp_path / 'frozen', [
         ('base', ['README.md']),
         ('spec', ['specs/VIS-13.md']),
@@ -572,9 +651,11 @@ def test_vis107_detector_synthetic_history(tmp_path):
     assert _closing_commit(cwd=repo, start=start) == task
     paths = _task_paths(cwd=repo, start=start)
     assert paths == ['tests/test_ENV58.py', 'tests/test_VIS09c.py', 'tests/test_VIS13.py'], paths
-    assert outside_allowed(paths) == [] and in_forbidden(paths) == []
-    head_paths = _paths_between(start, 'HEAD', cwd=repo)
-    assert in_forbidden(head_paths) == ['IMPROVEMENT-BACKLOG.md', 'figures/l02/manifest.json'], head_paths
+    task_statuses = _diff_status(start, task, cwd=repo)
+    assert outside_allowed(paths) == [] and in_forbidden_changes(task_statuses) == []
+    assert figures_change_problems(task_statuses) == []
+    head_statuses = _diff_status(start, 'HEAD', cwd=repo)
+    assert in_forbidden_changes(head_statuses) == ['IMPROVEMENT-BACKLOG.md', 'figures/l02/manifest.json']
     repo, (_base, spec, _task, _later) = _synthetic_repo(tmp_path / 'mutant', [
         ('base', ['README.md']),
         ('spec', ['specs/VIS-13.md']),
@@ -583,5 +664,110 @@ def test_vis107_detector_synthetic_history(tmp_path):
     ])
     start = _start_commit(cwd=repo)
     mutant = _task_paths(cwd=repo, start=start)
-    assert in_forbidden(mutant) == ['figures/l02/manifest.json']
+    mutant_statuses = _diff_status(start, _closing_commit(cwd=repo, start=start), cwd=repo)
+    assert in_forbidden_changes(mutant_statuses) == ['figures/l02/manifest.json']
     assert outside_allowed(mutant) == ['figures/l02/manifest.json']
+    # удаление 16 сироты разрешено (статус D) — synthetic-фикстура с удалением
+    repo, (_base, spec, _task) = _synthetic_repo(tmp_path / 'orphan_del', [
+        ('base', ['README.md']),
+        ('spec', ['specs/VIS-13.md', 'figures/l02/c101-light.svg']),
+        ('VIS-13: ре-бейзлайн стражей', ['tests/test_VIS13.py', '!del:figures/l02/c101-light.svg']),
+    ])
+    start = _start_commit(cwd=repo)
+    statuses = _diff_status(start, _closing_commit(cwd=repo, start=start), cwd=repo)
+    assert ('D', 'figures/l02/c101-light.svg') in statuses and ('A', 'tests/test_VIS13.py') in statuses, statuses
+    assert in_forbidden_changes(statuses) == [] and figures_change_problems(statuses) == []
+    # добавление того же пути figures — по-прежнему красное
+    repo, (_base, spec, _task) = _synthetic_repo(tmp_path / 'orphan_add', [
+        ('base', ['README.md']),
+        ('spec', ['specs/VIS-13.md']),
+        ('VIS-13: ре-бейзлайн стражей', ['tests/test_VIS13.py', 'figures/l02/c101-light.svg']),
+    ])
+    start = _start_commit(cwd=repo)
+    statuses = _diff_status(start, _closing_commit(cwd=repo, start=start), cwd=repo)
+    assert in_forbidden_changes(statuses) == ['figures/l02/c101-light.svg']
+    assert figures_change_problems(statuses)
+
+
+# ---------------------------------------------------------------- VIS-108: сироты figures/lNN|pN
+
+FIGURE_AUX_FILES = {'manifest.json', 'numbers.md', 'run-outputs.json'}
+
+
+def _manifest_mentioned_files(manifest):
+    """Файлы figures/<slug>/, упомянутые в manifest.json: пары статичных фигур и кадры/ref interact-сетов
+    (`files.light/dark` или `plotly`)."""
+    names = set()
+    for f in manifest.get('figures') or []:
+        for side in ('light', 'dark'):
+            if f.get(side):
+                names.add(f[side])
+    for e in manifest.get('interact') or []:
+        for frame in e.get('frames') or []:
+            for side in ('light', 'dark'):
+                name = (frame.get('files') or {}).get(side)
+                if name:
+                    names.add(name)
+            if frame.get('plotly'):
+                names.add(frame['plotly'])
+        for side in ('light', 'dark'):
+            name = (e.get('ref') or {}).get(side)
+            if name:
+                names.add(name)
+        if (e.get('ref') or {}).get('plotly'):
+            names.add(e['ref']['plotly'])
+    return names
+
+
+def orphan_problems(figures_root):
+    """VIS-108: ни в одном из 24 figures/<slug>/ (l01…l17, p1…p7) нет файлов, не упомянутых в manifest.json;
+    исключение — служебные manifest.json, numbers.md, run-outputs.json; обход рекурсивный (включая interact/)."""
+    root = Path(figures_root)
+    problems = []
+    lessons = sorted(p for p in root.iterdir() if p.is_dir() and re.fullmatch(r'(l\d{2}|p\d)', p.name))
+    if len(lessons) != 24:
+        problems.append(f'figures/<slug>: {len(lessons)} занятий вместо 24')
+    for d in lessons:
+        manifest_path = d / 'manifest.json'
+        if not manifest_path.is_file():
+            problems.append(f'{d.name}: нет manifest.json')
+            continue
+        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+        mentioned = _manifest_mentioned_files(manifest)
+        for p in sorted(d.rglob('*')):
+            if not p.is_file():
+                continue
+            rel = p.relative_to(d).as_posix()
+            if rel in FIGURE_AUX_FILES:
+                continue
+            if rel not in mentioned:
+                problems.append(f'{d.name}: файл {rel} не упомянут в manifest.json')
+    return problems
+
+
+def test_vis108_no_orphan_figures():
+    """VIS-108: ни в одном из 24 figures/<slug>/ нет файлов, не упомянутых в manifest.json."""
+    problems = orphan_problems(FIG)
+    assert problems == [], problems
+
+
+def test_vis108_detector_orphan_in_copy_is_red(tmp_path):
+    """VIS-108, детектор: подложенная сирота в копии figures/<slug>/ — красная (статика и interact/);
+    нетронутая копия (24 манифеста) — зелёная."""
+    copy_root = tmp_path / 'figures'
+    for d in sorted(FIG.iterdir()):
+        if d.is_dir() and re.fullmatch(r'(l\d{2}|p\d)', d.name):
+            (copy_root / d.name).mkdir(parents=True)
+            shutil.copy2(d / 'manifest.json', copy_root / d.name / 'manifest.json')
+    assert orphan_problems(copy_root) == [], orphan_problems(copy_root)
+    (copy_root / 'l02' / 'c999-light.svg').write_text('<svg/>', encoding='utf-8')
+    assert orphan_problems(copy_root) == ['l02: файл c999-light.svg не упомянут в manifest.json']
+    (copy_root / 'l02' / 'c999-light.svg').unlink()
+    (copy_root / 'l02' / 'interact').mkdir()
+    (copy_root / 'l02' / 'interact' / 'orphan-frame-light.png').write_bytes(b'x')
+    assert orphan_problems(copy_root) == [
+        'l02: файл interact/orphan-frame-light.png не упомянут в manifest.json']
+    # копия без одного манифеста (24 → 23 занятия) — красная
+    (copy_root / 'l02' / 'interact' / 'orphan-frame-light.png').unlink()
+    (copy_root / 'l02' / 'manifest.json').unlink()
+    assert any('manifest.json' in p for p in orphan_problems(copy_root))

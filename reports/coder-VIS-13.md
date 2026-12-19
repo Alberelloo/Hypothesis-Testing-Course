@@ -1,11 +1,15 @@
 # Отчёт кодера — VIS-13: ре-бейзлайн стражей ENV-58 и VIS-09c после VIS-08a
 
-**Задача:** VIS-13 (спека `specs/VIS-13.md`, Т.1–Т.5; инварианты VIS-105…VIS-107). **База:** `1953ff6`
-(коммит спеки), ветка `autonomous-merged`. **Статус:** Т.1–Т.5 выполнены в границах спеки; 5 из 6 целевых
-тестов зелёные; `tests/test_ENV58.py::test_inv_58_2_manifest_matches_notebook_and_files` красный из-за
-расхождения факта со спекой (раздел «Расхождения», п. 1); `tests/test_VIS13.py` (VIS-105…VIS-107) зелёный;
-нативные сборка сайта и `design/build_tokens.py --check` — rc 0. Реализация — коммит
-`VIS-13: ре-бейзлайн ENV-58 и VIS-09c после VIS-08a (…)`; этот отчёт добавлен в него amend-ом.
+**Задача:** VIS-13 (спека `specs/VIS-13.md`, Т.1–Т.5 и уточнение формана Т.6; инварианты VIS-105…VIS-108).
+**База:** `1953ff6` (коммит спеки), ветка `autonomous-merged`. **Статус:** Т.1–Т.6 выполнены в границах спеки.
+Круг 1: ре-бейзлайн ENV-58/VIS-09c, `tests/test_VIS13.py` (VIS-105…VIS-107); 5 из 6 целевых тестов зелёные,
+`test_inv_58_2_manifest_matches_notebook_and_files` был красный из-за расхождения факта со спекой (Т.6).
+Круг 2 (уточнение формана Т.6): удалены 16 осиротевших tracked-файлов `figures/l02|l04`, ENV-58-2 зелёный
+(проверка `not glob("c101-*.svg")` сохранена), добавлен VIS-108, VIS-107 разрешает только удаления сирот;
+целевой Docker-блок круга 2 — `153 passed, 1 skipped, 25 deselected`, exit=0. Нативные сборка сайта и
+`design/build_tokens.py --check` — rc 0. Коммиты: круг 1 — `b2af1ff` (до amend с отчётом), круг 2 —
+`VIS-13: круг 2 — удалены 16 осиротевших файлов figures/l02|l04; VIS-108; VIS-107` (этот отчёт и уточнение
+спеки включены amend-ом).
 
 ## Что сделано по пунктам спеки
 
@@ -70,10 +74,9 @@
    (9cd68b7) перевыгнала л02 и обновила манифест, но осиротевшие файлы не удалила (её спек `specs/VIS-08.md`
    требовал «их фигур нет в манифестах», а не на диске). Я **не подгонял**: проверку не ослабил, файлы
    `figures/**` не удалял (вне границ VIS-13). Следствие: критерий приёмки 1 спеки по этому одному тесту не
-   выполняется, пока файлы не удалены. Нужно решение формана: (а) отдельная задача (ENV/VIS) на удаление
-   осиротевших `figures/l02/c41-*`, `c77-*`, `c101-*` (файлы — вне границ VIS-13), после чего проверка станет
-   зелёной; либо (б) ревизия спеки VIS-13 (например, проверять отсутствие `c101` в манифесте) — это меняет смысл
-   стража, не рекомендую. Промежуточный вариант — оставить тест красным как сигнал о реальном дефекте корпуса.
+   выполнялся, пока файлы не удалены. **Закрыто уточнением формана (Т.6, круг 2, 2026-12-19):** удалены все
+   16 сирот `figures/l02|l04` (`git rm`); `test_inv_58_2_manifest_matches_notebook_and_files` зелёный
+   (проверка `not glob("c101-*.svg")` сохранена); см. раздел «Круг 2».
 2. **Мелочь (исправлено в ходе работы):** в первом полном прогоне `test_vis107_boundary_task_diff_within_allowed`
    краснел из-за моей же ошибки — сравнивал короткий hash `1953ff6` с полным, который возвращает `git log`.
    Исправлено на `rev-parse`: точечный прогон — `13 passed, 1 failed` (единственный красный — п. 1).
@@ -84,3 +87,43 @@
   `reports/coder|tester|reviewer-VIS-13.md`, `reports/cycles/VIS-13-*.json` покрыты строками `ALLOWED_RX`.
 - `docs/PROGRESS.md`, статус VIS-13 в `IMPROVEMENT-BACKLOG.md` — форман после PASS.
 - Полный быстрый набор (критерий 5) — за тестером; кодер запускал только блок задания.
+
+## Круг 2 (уточнение формана, 2026-12-19): осиротевшие файлы `figures/l02|l04`
+
+**Статус:** Т.6 выполнен; VIS-107 дополнен (в `figures/**` разрешены только удаления 16 сирот), добавлен
+VIS-108; целевой Docker-блок круга 2 зелёный: `153 passed, 1 skipped, 25 deselected in 206.21s`, exit=0.
+Коммит круга 2 — `VIS-13: круг 2 — удалены 16 осиротевших файлов figures/l02|l04; VIS-108; VIS-107`
+(в него включены уточнение спеки, внесённое форманом в `specs/VIS-13.md`, запись в `tests/README.md` и этот
+отчёт — amend-ом).
+
+### Что сделано
+
+| Пункт | Файл | Что |
+|---|---|---|
+| **Т.6** | `figures/l02/*`, `figures/l04/*` | `git rm` 16 осиротевших tracked-файлов: `figures/l02/c101-{light,dark}.svg`, `c41-{light,dark}.svg`, `c77-{light,dark}.svg` (6) и `figures/l04/TUvTnG90daBO-{light,dark}.svg`, `c35-{light,dark}.svg`, `c51-{light,dark}.svg`, `c78-{light,dark}.svg`, `wpgH-4J28ndK-{light,dark}.svg` (10). Только удаление: манифесты, `reports/viz-figures.json`, `preview.html` не менялись. `test_inv_58_2_manifest_matches_notebook_and_files` зелёный (проверка `not glob("c101-*.svg")` сохранена). |
+| **VIS-107** | `tests/test_VIS13.py` | `ORPHAN_FILES` (16 путей); `ALLOWED_RX` +2 шаблона удаления `figures/l02/(c41\|c77\|c101)-(light\|dark)\.svg` и `figures/l04/(TUvTnG90daBO\|c35\|c51\|c78\|wpgH-4J28ndK)-(light\|dark)\.svg`; `_diff_status` (`git diff --name-status --no-renames`); `in_forbidden_changes`/`figures_change_problems`: удаление ровно 16 сирот разрешено, любое добавление/изменение в `figures/**` и удаление иного файла figures — красное; `_closing_commit` — последний коммит, меняющий `tests/test_VIS13.py` (круг 2 входит в дифф задачи); граничный тест требует наличия всех 16 удалений в диффе; детекторы списков и синтетической истории дополнены (D сироты — ок, A/M — красные). |
+| **VIS-108** | `tests/test_VIS13.py` | `_manifest_mentioned_files` (пары статичных фигур light/dark + кадры/ref interact: `files.light/dark` и `plotly`); `orphan_problems(FIG)`: в 24 `figures/<slug>/` (`l01…l17`, `p1…p7`) нет файлов, не упомянутых в `manifest.json` (служебные `manifest.json`, `numbers.md`, `run-outputs.json`; обход рекурсивный, включая `interact/`); тесты `test_vis108_no_orphan_figures` (факт: сирот 0) и `test_vis108_detector_orphan_in_copy_is_red` (копия 24 манифестов зелёная; сирота в корне и в `interact/` — красная; копия без манифеста — красная). |
+| **README** | `tests/README.md` | Записи VIS-13 дополнены кругом 2 (удаление 16 сирот, VIS-108, уточнение VIS-107); `specs/VIS-13.md` — уточнение формана (не правил, включил в коммит). |
+
+Numstat коммита круга 2 (до amend с отчётом): `tests/test_VIS13.py` +211/−25, `tests/README.md` +2/−2,
+`specs/VIS-13.md` +13/−0, 16 удалённых SVG — 0 добавлений / −11 568 строк (файлы удалены целиком).
+Других путей нет (`env/**`, ноутбуки, манифесты, `reports/viz-figures.json`, ADR, бэклог/PROGRESS не тронуты).
+
+### Проверки круга 2 (Docker, образ `course-tests:latest`)
+
+| Что | Команда | Результат (дословно) |
+|---|---|---|
+| Утечки `python -m http.server 8010` | `Get-CimInstance Win32_Process`, фильтр по `CommandLine` (исключены свой PID и оболочки) | пусто — процессов нет; 8765 не трогал |
+| Целевой блок круга 2 | `docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest python -m pytest tests/test_ENV58.py tests/test_VIS09c.py tests/test_VIS13.py tests/test_ENV01.py tests/test_VIS08a.py tests/test_VIS01.py tests/test_VIZ_figures.py -q -m "not slow" -p no:cacheprovider -rfEs` → `%TEMP%\vis13-round2.log` | последние строки: `SKIPPED [1] tests/test_VIS08a.py:720: build.py --verify требует docker-образа` / `153 passed, 1 skipped, 25 deselected in 206.21s (0:03:26)` / `exit=0`; `test_B13h` не гонялся |
+| VIS-107 boundary до amend | прямая проверка `test_vis107_boundary_task_diff_within_allowed` в `.venv-tests` | `PASS vis107 boundary (round 2)`; closing — коммит круга 2; в диффе задачи 23 файла, из них 16 — удаления сирот |
+| Сборка сайта (нативно, после Docker) | `$env:PYTHONUTF8='1'; .venv-tests\Scripts\python.exe site\build_site.py` | последние строки: `bank pages: 9` / `env: lessons 24, slides 513` / `build_rc=0` |
+| Токены (нативно) | `.venv-tests\Scripts\python.exe design\build_tokens.py --check` | `design/tokens.json: OK` / `tokens_rc=0` |
+
+### Расхождения круга 2
+
+- Расхождение п. 1 закрыто уточнением Т.6: все 16 сирот удалены, ENV-58-2 зелёный, проверка `not glob("c101-*.svg")`
+  не ослаблена.
+- Уточнение спеки говорит «24 `figures/lNN/`»; фактически каталогов `lNN` 17 (`l01…l17`), а с семинарами
+  `p1…p7` — 24 занятия. VIS-108 проверяет все 24 каталога `figures/<slug>/` (`l\d{2}|p\d`) — так число 24
+  сходится; это не ослабление. `plotly`-кадры `interact/` (л10) учтены как упомянутые в манифесте (иначе было
+  бы 63 ложные сироты).
