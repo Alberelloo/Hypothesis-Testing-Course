@@ -16,6 +16,8 @@ VIS-31…VIS-34 — 09c, здесь не проверяются; VIS-73 — кр
   slide.hero.min_aspect; кегль SVG-героя в слоте ≥ N; синтетика на все правила раскладки;
 - VIS-35 — кнопка «Слайды ↔ Чтение» + клавиша P (не в полях ввода/элементах управления), без location.reload,
   состояние (слайд, scrollY чтения) сохраняется, read.js остаётся статикой (ENV-98/103/104), «Вести» нет (ENV-84);
+  браузерно (круг 3): после ухода в чтение прокрутка меняется на 0, возврат открывает СОХРАНЁННЫЙ слайд A, а не
+  пересчитанный scroll-spy; детектор — копия бандла со старым `openSlides(readingSlideIndex(), true)` даёт другой слайд;
 - VIS-36 — переходы слайд ↔ чтение по data-cell/data-slide и deck.slides[*].cells; со слайда — к ячейке
   интерактива/первой ячейке; интерактив/ядро/▶ — только в чтении;
 - VIS-37 — нет таймера/заметок ведущего/синхронизации/печати (@media print, @page), новые BroadcastChannel/
@@ -39,6 +41,7 @@ import difflib
 import importlib.util
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -1591,6 +1594,128 @@ def _browser():
 def _nav(env26, cdp, url, expression, timeout=40):
     cdp.call('Page.navigate', {'url': url})
     assert env26._wait(cdp, expression, timeout=timeout), f'страница не дождалась: {expression}'
+
+
+def _vis35_return_probe(env26, cdp, origin, slug='l06', y=2500):
+    """Сценарий VIS-35 (детерминированный детектор сохранения слайда): открыть «Слайды» из чтения на позиции
+    прокрутки y (scroll-spy даёт слайд A), уйти в чтение клавишей P, СМЕНИТЬ позицию прокрутки чтения на 0
+    (scroll-spy дал бы слайд 0), вернуться в «Слайды» клавишей P. Возвращает факты для проверок:
+    first (вход — слайд A и признак отсутствия перезагрузки), left (чтение и восстановленный scrollY),
+    changed_y (прокрутка после смены), returned (возврат: открыт ли вид, URL, номер слайда)."""
+    _nav(env26, cdp, origin + f'/read.html#{slug}',
+         "document.querySelectorAll('#app .cell').length > 0 && !document.getElementById('btn-slides').disabled")
+    env26._wait(cdp, "document.fonts.status === 'loaded' && "
+                     "Array.from(document.images).every((img) => img.complete)")
+    y0 = env26._evaluate(cdp, f"(() => {{ window.scrollTo(0, {y}); window.__vis09b = 42; "
+                              f"return window.scrollY; }})()")
+    env26._wait(cdp, f"window.scrollY === {y}")
+    env26._evaluate(cdp, "document.getElementById('btn-slides').click()")
+    assert env26._wait(cdp, "document.querySelector('#deck-layer.deck-open .deck-canvas') !== null")
+    first = env26._evaluate(cdp, """(() => ({
+      marker: window.__vis09b,
+      open: !!document.querySelector('#deck-layer.deck-open'),
+      app: getComputedStyle(document.getElementById('app')).display,
+      deck: getComputedStyle(document.getElementById('deck-layer')).display,
+      search: location.search,
+      slide: (new URLSearchParams(location.search)).get('slide')
+    }))()""")
+    # Уход в чтение клавишей P: scrollY чтения восстановлен.
+    env26._evaluate(cdp, "document.body.dispatchEvent(new KeyboardEvent('keydown', "
+                         "{ key: 'p', code: 'KeyP', bubbles: true }))")
+    assert env26._wait(cdp, "!document.querySelector('#deck-layer.deck-open')")
+    left = env26._evaluate(cdp, """(() => ({
+      y: window.scrollY,
+      app: getComputedStyle(document.getElementById('app')).display,
+      open: !!document.querySelector('#deck-layer.deck-open')
+    }))()""")
+    # Смена позиции прокрутки чтения: на верху scroll-spy дал бы слайд 0, а не сохранённый A.
+    changed_y = env26._evaluate(cdp, "(() => { window.scrollTo(0, 0); return window.scrollY; })()")
+    env26._wait(cdp, "window.scrollY === 0")
+    # Возврат в «Слайды» клавишей P: должен открыться сохранённый слайд A, а не пересчитанный scroll-spy.
+    env26._evaluate(cdp, "document.body.dispatchEvent(new KeyboardEvent('keydown', "
+                         "{ key: 'p', code: 'KeyP', bubbles: true }))")
+    assert env26._wait(cdp, "!!document.querySelector('#deck-layer.deck-open')")
+    returned = env26._evaluate(cdp, """(() => ({
+      open: !!document.querySelector('#deck-layer.deck-open'),
+      app: getComputedStyle(document.getElementById('app')).display,
+      deck: getComputedStyle(document.getElementById('deck-layer')).display,
+      search: location.search,
+      slide: (new URLSearchParams(location.search)).get('slide')
+    }))()""")
+    return {'y0': y0, 'first': first, 'left': left, 'changed_y': changed_y, 'returned': returned}
+
+
+def _vis35_buggy_env_copy(env_dir, dest):
+    """Копия бандла для детектора VIS-35: нужные чтению l06 файлы; в копии deck.js — старое поведение
+    toggleSlides (`openSlides(readingSlideIndex(), true)`, баг 82a43e1). Исходный бандл/`env/js/deck.js` не меняются."""
+    dest.mkdir(parents=True, exist_ok=True)
+    for name in ('read.html', 'manifest.json'):
+        shutil.copy2(env_dir / name, dest / name)
+    for sub in ('js', 'css', 'vendor'):
+        shutil.copytree(env_dir / sub, dest / sub)
+    (dest / 'data').mkdir()
+    shutil.copy2(env_dir / 'data' / 'l06.json', dest / 'data' / 'l06.json')
+    fig = env_dir / 'figures' / 'l06'
+    if fig.is_dir():
+        shutil.copytree(fig, dest / 'figures' / 'l06')
+    path = dest / 'js' / 'deck.js'
+    js = path.read_text(encoding='utf-8')
+    current = 'openSlides(hasSaved ? savedSlide : readingSlideIndex(), true);'
+    assert current in js, 'в deck.js нет возврата сохранённого слайда (VIS-35)'
+    buggy = js.replace(current, 'openSlides(readingSlideIndex(), true);', 1)
+    assert buggy != js
+    path.write_text(buggy, encoding='utf-8')
+    return dest
+
+
+def test_vis35_browser_return_keeps_slide_after_scroll_change(built_site):
+    """VIS-35 (браузер, детерминированный детектор сохранения слайда): вход в «Слайды» из чтения на 2500 px
+    (scroll-spy → слайд A), уход в чтение, СМЕНА прокрутки чтения на 0 (scroll-spy дал бы слайд 0), возврат —
+    открывается сохранённый слайд A (URL/номер), вид открыт, перезагрузки нет, scrollY чтения восстановлен."""
+    env26 = _browser()
+    env_dir = built_site.out / 'env'
+    with env26._static_server(env_dir) as origin:
+        with env26._headless() as cdp:
+            cdp.call('Emulation.setDeviceMetricsOverride',
+                     {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
+            facts = _vis35_return_probe(env26, cdp, origin)
+            first, left, returned = facts['first'], facts['left'], facts['returned']
+            assert facts['y0'] == 2500, facts['y0']
+            assert first['marker'] == 42, 'переключение перезагрузило страницу'
+            assert first['open'] and first['app'] == 'none' and first['deck'] != 'none', first
+            assert 'view=slides' in first['search'] and first['slide'] is not None, first
+            # Не вакуумно: на 2500 px scroll-spy даёт не слайд 0 — на верху прокрутки он дал бы 0.
+            assert first['slide'] != '0', facts
+            assert left['app'] != 'none' and not left['open'], left
+            assert abs(left['y'] - facts['y0']) <= 2, (left['y'], facts['y0'])
+            assert facts['changed_y'] == 0
+            # Возврат после смены прокрутки: сохранённый слайд A, а не scroll-spy на верху (слайд 0).
+            assert returned['open'] and returned['app'] == 'none' and returned['deck'] != 'none', returned
+            assert returned['slide'] == first['slide'], (returned, first)
+            assert 'view=slides' in returned['search'], returned
+            assert f"slide={first['slide']}" in returned['search'], returned
+
+
+def test_vis35_browser_return_slide_detector_catches_bug(built_site, tmp_path):
+    """VIS-35 (браузер, детектор): на копии бандла со старым toggleSlides (`openSlides(readingSlideIndex(), true)`,
+    баг 82a43e1) тот же сценарий со сменой прокрутки даёт ДРУГОЙ слайд — проверка «возврат == сохранённый слайд»
+    красная. На текущем бандле сценарий зелёный (см. тест выше). Исходные файлы не меняются."""
+    env26 = _browser()
+    env_dir = built_site.out / 'env'
+    buggy = _vis35_buggy_env_copy(env_dir, tmp_path / 'buggy-env')
+    with env26._static_server(buggy) as origin:
+        with env26._headless() as cdp:
+            cdp.call('Emulation.setDeviceMetricsOverride',
+                     {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
+            bad = _vis35_return_probe(env26, cdp, origin)
+            first, returned = bad['first'], bad['returned']
+            assert first['open'] and first['slide'] is not None, first
+            assert first['slide'] != '0', bad     # сценарий различает A и верх прокрутки
+            assert bad['changed_y'] == 0
+            assert returned['open'], returned
+            assert returned['slide'] != first['slide'], (
+                'детектор не поймал баг: возврат после смены прокрутки дал сохранённый слайд', bad)
+            assert returned['slide'] == '0', bad  # на баге возврат пересчитывает scroll-spy на верху
 
 
 def test_vis35_browser_switch_scroll_theme_and_key(built_site):
