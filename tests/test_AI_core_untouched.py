@@ -111,9 +111,10 @@ ENV_TEXT_EDITS (ENV-29d): к ней применяется только прав
 размечены аддитивным `metadata.slideshow = {"slide_type": slide|fragment}` для колоды презентации (VIS-09b); л16 вне
 CORE_KEYS — слой ей не нужен. Правило ячейки (`_metadata_errors` с ролью): `metadata` равна базе (нетронутая копия базы
 проходит критерий 1, как прежде) либо базе с добавленным ровно `{"slideshow": {"slide_type": <роль>}}`; прочие ключи
-`metadata`, `source`, `outputs`, id, тип, счётчик — по общему правилу критерия 1. Мёртвая запись, лишняя разметка и роль
-вне `slide/subslide/fragment` — красные защите слоя `_pinned_vis09c_layer_errors`; детекторы — `test_vis09c_pinned_layer_guards`
-и `tests/test_VIS09c.py` (VIS-80).
+`metadata`, `source`, id, тип, счётчик — по общему правилу критерия 1; `outputs` markdown-записанной ячейки равны базе
+(как в прочих слоях), `outputs` code-ячейки — по общему правилу ENV-09/ENV-43 (перевыполнение). Мёртвая запись, лишняя
+разметка и роль вне `slide/subslide/fragment` — красные защите слоя `_pinned_vis09c_layer_errors`; детекторы —
+`test_vis09c_pinned_layer_guards` и `tests/test_VIS09c.py` (VIS-80).
 """
 from __future__ import annotations
 
@@ -396,6 +397,8 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
             errs += _text_cell_errors(label, b, h)   # ENV-29d: только source, без новых чисел; outputs — как на базе
             if sw_role is not None:
                 errs += _metadata_errors(label, b, h, sw_role)
+            if sw_role is not None and b.get("outputs") != h.get("outputs"):
+                errs.append(f"{label}: outputs изменён")
             continue
         errs += [f"{label}: {k} изменён" for k in sorted(set(b) | set(h))
                  if k not in ("outputs", "source", "id", "metadata") and b.get(k) != h.get(k)
@@ -406,6 +409,8 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
         # VIS-09c: metadata записанной ячейки — база либо база + аддитивный slideshow зарегистрированной роли
         if not (exec_meta and _colab_exec_dropped(b.get("metadata"), h.get("metadata"))):
             errs += _metadata_errors(label, b, h, sw_role)
+        if sw_role is not None and b.get("cell_type") != "code" and b.get("outputs") != h.get("outputs"):
+            errs.append(f"{label}: outputs изменён")   # VIS-09c: outputs markdown-записанной ячейки равны базе
         if _cell_id(b) != _cell_id(h):
             errs.append(f"{label}: id изменён")
         if i in shared_cells:

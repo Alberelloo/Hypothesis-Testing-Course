@@ -26,15 +26,18 @@
                                reports/viz-figures.json totals неизменны (207/35/23/1252); дифф задачи не трогает
                                файлы фигур кроме manifest.json и не трогает отчёт.
   VIS-80 (структурный+детект.) AI-04 критерий 1 зелёный; PINNED_EDITS_VIS09C называет одну задачу VIS-09c и ровно
-                               л02; правило допускает только аддитивный slideshow (иное metadata/source/outputs
-                               красное); л16 вне CORE_KEYS/CALC_KEYS/ADR_CORE; VIS-33 зелёный.
-  VIS-81 (структурный)         дифф START..<закрывающий> ⊆ «Разрешённые пути», путей из «Не входит» нет; детекторы
-                               списков и синтетической истории.
-  VIS-82 (контентный+детект.)  hero только при кегле SVG-фигуры в слоте ≥ N (кегль × слот_w / 900 ≥ N = 24):
-                               l08 — hero; l02 c15/c18/c101 — text (фигура остаётся); синтетика/мутант с кеглем < N
-                               красные.
-  VIS-83 (контентный+детект.)  чтение marked = auto: slides 513 (02 — 30, 16 — 19) независимо от меток;
-                               мутант: смена/снятие меток чтение не меняет, чтение по меткам ловится.
+                               л02; правило допускает только аддитивный slideshow (иное metadata/source — красное;
+                               outputs markdown-записанной ячейки — красное, outputs code-ячейки — по общему
+                               правилу ENV-09/ENV-43); л16 вне CORE_KEYS/CALC_KEYS/ADR_CORE; VIS-33 зелёный.
+  VIS-81 (структурный)         дифф START..<закрывающий> ⊆ «Разрешённые пути» (круг 1 + круг 2, конец заморожен
+                               на cd77f9e; env/build.py разрешён только правками 1–2 круга 2), путей из «Не входит»
+                               нет; детекторы списков и синтетической истории.
+  VIS-82 (контентный+детект.)  hero ⟺ 1 фигура & text_chars ≤ лимита & aspect > 1.2 & кегль SVG-фигуры в слоте
+                               ≥ N (кегль × слот_w / 900 ≥ N = 24): l08 — единственный hero; l02 c15/c18/c101 —
+                               text (фигура остаётся); синтетика/мутанты с кеглем < N, квадратом и hero→text красные.
+  VIS-83 (контентный+детект.)  чтение marked = auto: slides 513 (02 — 30, 16 — 19) независимо от меток; на всём
+                               корпусе (24 занятия) чтение равно чтению без меток; мутант: смена/снятие меток
+                               чтение не меняет, чтение по меткам ловится.
 
 Числа и строки — из specs/VIS-09c.md; локальный прогон без docker: перевыгонка проверяется свежестью манифестов.
 """
@@ -86,6 +89,9 @@ NUM_SEP = re.compile(r'(?<=\d)[,\s](?=\d)')
 
 # VIS-81: база границ — ревизия разведки specs/VIS-09c.md; START — коммит спеки (первое изменение по задаче).
 BOUNDARY_BASE = '2758875'
+# VIS-09c круг 2: конец диффа заморожен на коммите кодера (tester/reviewer-коммиты в дифф задачи не входят);
+# разрешённые пути круга 2 (env/build.py — только правки 1 и 2 спеки) дополняют круг 1.
+ROUND2_CLOSING = 'cd77f9e'
 
 
 # ---------------------------------------------------------------- общие помощники
@@ -901,6 +907,14 @@ def test_inv_80_detector_ai_core_layer_non_additive_red(tmp_path):
     errs = ai.core_files_errors(base_sha, mutant(meta_extra, 2), keys=['02'])
     assert len(errs) == 1 and errs[0].endswith(': metadata изменён'), errs
 
+    def md_outputs(nb):
+        c = next(c for c in nb['cells'] if _cell_id(c) == md_cid)
+        c['outputs'] = [{'output_type': 'stream', 'name': 'stdout', 'text': ['лишний вывод\n']}]
+
+    # outputs markdown-записанной ячейки — как в прочих слоях: красный (T.5; code-ячейки — общее правило ENV-09)
+    errs = ai.core_files_errors(base_sha, mutant(md_outputs, 3), keys=['02'])
+    assert len(errs) == 1 and errs[0].endswith(': outputs изменён'), errs
+
 
 # ---------------------------------------------------------------- VIS-82: hero только при кегле SVG ≥ N
 
@@ -959,9 +973,22 @@ def _cell_svg_fonts(cell, env_dir):
     return fonts
 
 
+def _cell_aspect_value(cell):
+    """Пропорция фигуры собранной ячейки: figure_aspects → interact-кадры → outputs (как _cell_figure_aspect сборки)."""
+    fa = cell.get('figure_aspects')
+    if isinstance(fa, list):
+        for v in fa:
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+                return float(v)
+    build = _load_env_build()
+    cid = cell.get('id')
+    interact = {cid: [cell['interact']]} if cid and isinstance(cell.get('interact'), dict) else None
+    return build._cell_figure_aspect(cell, None, interact)
+
+
 def _vis82_problems(datas, env_dir, tokens):
-    """VIS-82: hero только при ровно 1 фигуре, text_chars ≤ лимита, aspect > порога и кегле SVG в слоте ≥ N;
-    фигура с кеглем SVG < N остаётся на слайде, но layout — text, не hero."""
+    """VIS-82: hero ⟺ ровно 1 фигура & text_chars ≤ лимита & aspect > порога & (кегль SVG неизвестен или
+    кегль × слот_w / 900 ≥ N). Фигура с кеглем SVG < N остаётся на слайде, но layout — text, не hero."""
     problems = []
     n = tokens['font']['min']
     slot_w = tokens['canvas']['w'] - 2 * tokens['canvas']['pad']
@@ -973,21 +1000,30 @@ def _vis82_problems(datas, env_dir, tokens):
             inds = slide.get('cells') or []
             figs = [i for i in inds if i in cells and _is_figure_data_cell(cells[i])]
             font = None
+            aspect = None
             if len(figs) == 1:
                 fonts = _cell_svg_fonts(cells[figs[0]], env_dir)
                 font = min(fonts) if fonts else None
+                aspect = _cell_aspect_value(cells[figs[0]])
             low = font is not None and font * slot_w / 900 < n
+            ok_fig = len(figs) == 1 and slide.get('figures') == 1
+            ok_text = slide.get('text_chars', 0) <= limit
+            ok_aspect = aspect is not None and aspect > min_aspect
+            expected = 'hero' if (ok_fig and ok_text and ok_aspect and not low) else 'text'
             layout = slide.get('layout')
             if layout == 'hero':
-                if len(figs) != 1 or slide.get('figures') != 1:
+                if not ok_fig:
                     problems.append(f'{slug}:{slide.get("n")}: hero с {len(figs)} фигурными ячейками')
-                if slide.get('text_chars', 0) > limit:
+                if not ok_text:
                     problems.append(f'{slug}:{slide.get("n")}: hero с text_chars {slide.get("text_chars")} > {limit}')
+                if not ok_aspect:
+                    problems.append(f'{slug}:{slide.get("n")}: hero с aspect {aspect} ≤ {min_aspect}')
                 if low:
                     problems.append(f'{slug}:{slide.get("n")}: hero с кеглем SVG {font} × {slot_w} / 900 < {n}')
-            elif (len(figs) == 1 and slide.get('figures') == 1
-                  and slide.get('text_chars', 0) <= limit and low and layout != 'text'):
-                problems.append(f'{slug}:{slide.get("n")}: при кегле SVG {font} < {n} layout {layout!r}, а не text')
+            elif len(figs) == 1 and layout != expected:
+                problems.append(f'{slug}:{slide.get("n")}: layout {layout!r}, а по правилу hero ожидалось {expected!r} '
+                                f'(figures={slide.get("figures")}, text_chars={slide.get("text_chars")}, '
+                                f'aspect={aspect}, кегль={font})')
     return problems
 
 
@@ -1017,7 +1053,8 @@ def _deck_of_png(width=200, height=100):
 
 
 def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
-    """VIS-82: hero ⟺ 1 фигура & text_chars ≤ лимита & кегль SVG в слоте ≥ N; l08 — hero, l02 c15/c18/c101 — text."""
+    """VIS-82: hero ⟺ 1 фигура & text_chars ≤ лимита & aspect > 1.2 & кегль SVG в слоте ≥ N; l08 — единственный
+    hero, l02 c15/c18/c101 — text."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
@@ -1033,7 +1070,10 @@ def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
                 assert 'min_font' not in entry and 'aspect' not in entry, (slug, cell.get('i'), sorted(entry))
             if figs is not None:
                 assert isinstance(cell.get('figure_min_fonts'), list), (slug, cell.get('i'))
-    # l08: есть hero, и у его SVG кегль в слоте ≥ N
+    # l08: есть hero, и у его SVG кегль в слоте ≥ N; в корпусе hero ровно один — l08[18]
+    all_heroes = [(slug, s['n']) for slug, d in datas.items()
+                  for s in d['deck']['slides'] if s.get('layout') == 'hero']
+    assert all_heroes == [('l08', 18)], f'hero в корпусе должны быть ровно l08[18]: {all_heroes}'
     l08_heroes = [s for s in datas['l08']['deck']['slides'] if s['layout'] == 'hero']
     assert l08_heroes, 'l08: нет hero-слайда (кегль SVG 12.85 × 1728 / 900 = 24.672 ≥ 24)'
     # l02: hero нет; фигуры c15/c18/c101 остаются на слайдах, но layout text
@@ -1078,14 +1118,22 @@ def test_inv_82_detector_hero_low_svg_font_caught(built_site):
     png = _deck_of_png()
     assert png['slides'][0]['figures'] == 1
     assert png['slides'][0]['layout'] == 'hero', png['slides'][0]
+    # квадратная фигура (aspect 1 ≤ 1.2) — text, даже при достаточном кегле
+    square = _deck_of_svg(border + 0.2, width=100, height=100)
+    assert square['slides'][0]['figures'] == 1
+    assert square['slides'][0]['layout'] == 'text', square['slides'][0]
     # мутант: hero-слайд с кеглем SVG < N (l02 c15) — красный
     bad = copy.deepcopy(datas)
     idx = next(c['i'] for c in bad['l02']['cells'] if c.get('id') == 'c15')
     slide = next(s for s in bad['l02']['deck']['slides'] if idx in s['cells'])
     slide['layout'] = 'hero'
     assert _vis82_problems(bad, env_dir, tokens), 'hero с кеглем < N не пойман'
-    # мутант: l08 hero переведён в text — если правило перевернуть, VIS-82 сам по себе ждёт кегль;
-    # проверяем, что низкий кегль не hero, а l08-герой проходит правило по шрифту
+    # мутант: l08 hero → text (обратное направление ⟺) — красный: условия hero выполнены, а layout не hero
+    bad2 = copy.deepcopy(datas)
+    hero_bad = next(s for s in bad2['l08']['deck']['slides'] if s['layout'] == 'hero')
+    hero_bad['layout'] = 'text'
+    assert _vis82_problems(bad2, env_dir, tokens), 'l08 hero → text не пойман'
+    # l08-герой проходит правило по шрифту
     cells08 = {c['i']: c for c in datas['l08']['cells']}
     hero08 = next(s for s in datas['l08']['deck']['slides'] if s['layout'] == 'hero')
     fig = next(cells08[i] for i in hero08['cells'] if _is_figure_data_cell(cells08[i]))
@@ -1160,6 +1208,33 @@ def test_inv_vis83_reading_marked_equals_auto(built_site):
         assert _slides_without_subtitles(res['slides']) == _slides_without_subtitles(datas[slug]['slides'])
 
 
+def test_inv_vis83_corpus_reading_independent_of_labels():
+    """VIS-83: на всём корпусе (24 занятия) чтение не зависит от metadata.slideshow: build_lesson_data(nb) и
+    build_lesson_data(nb без slideshow) дают те же slides и те же cells (i/type/source/outputs/solution/role/slide);
+    deck.split — marked при наличии метки slide, иначе auto; сумма слайдов чтения = 513."""
+    build = _load_env_build()
+    lesson = SimpleNamespace(id='x', slug='x')
+    total = 0
+    seen = 0
+    for p in sorted(list(COURSE.glob('*/lecture.ipynb')) + list(COURSE.glob('*/practice.ipynb'))):
+        nb = json.loads(p.read_text(encoding='utf-8'))
+        plain = _strip_slideshow(nb)
+        base = build.build_lesson_data(copy.deepcopy(plain), lesson)
+        cur = build.build_lesson_data(copy.deepcopy(nb), lesson)
+        assert cur['slides'] == base['slides'], (p.parent.name, 'slides чтения изменились от меток')
+        ref_cells = {c['i']: c for c in base['cells']}
+        assert sorted(c['i'] for c in cur['cells']) == sorted(ref_cells), p.parent.name
+        for c in cur['cells']:
+            for k in ('i', 'type', 'source', 'outputs', 'solution', 'role', 'slide'):
+                assert c.get(k) == (ref_cells.get(c['i']) or {}).get(k), (p.parent.name, c['i'], k)
+        want_split = 'marked' if any(_slide_type(c) == 'slide' for c in nb['cells']) else 'auto'
+        assert cur['deck']['split'] == want_split, (p.parent.name, cur['deck']['split'], want_split)
+        total += len(cur['slides'])
+        seen += 1
+    assert seen == ALL_LESSONS, seen
+    assert total == READING_SLIDES, total
+
+
 def test_inv_83_detector_label_dependent_reading_caught():
     """VIS-83, детекторы: чтение по старым правилам (по меткам) ловится; смена меток на синтетике чтение не
     меняет; мутант «подменённый источник» красный."""
@@ -1200,9 +1275,10 @@ ALLOWED_RX = [
     r'^reports/(coder|tester|reviewer)-VIS-09c\.md$',
     r'^reports/cycles/VIS-09c-.*\.json$',
     r'^reports/viz-figures\.json$',
+    r'^env/build\.py$',                      # круг 2: только правки 1–2 (чтение всегда auto; hero-кегль)
 ]
 FORBIDDEN_RX = [
-    r'^env/', r'^design/', r'^site/', r'^course_viz/',
+    r'^env/(?!build\.py$)', r'^design/', r'^site/', r'^course_viz/',
     r'^figures/(runner|restyle|restyle_gif|fix_dark_svg|build|palette)\.py$',
     r'^figures/(rc|style|viz)/',
     r'^figures/(heavy|interact|timeouts)\.json$',
@@ -1241,6 +1317,11 @@ def _closing_commit(cwd=ROOT, start=None):
     start = start or _start_commit(cwd=cwd)
     if start is None:
         return None
+    # Настоящее дерево: конец заморожен (VIS-09c круг 2 — cd77f9e), иначе коммит тестера/ревьюера сдвигал бы дифф.
+    if Path(cwd).resolve() == ROOT.resolve() and ROUND2_CLOSING \
+            and _git('cat-file', '-e', f'{ROUND2_CLOSING}^{{commit}}', cwd=cwd) is not None \
+            and _git('merge-base', '--is-ancestor', start, ROUND2_CLOSING, cwd=cwd) is not None:
+        return ROUND2_CLOSING
     out = _git('log', '--format=%H', '--reverse', f'{start}..HEAD', '--', 'tests/test_VIS09c.py', cwd=cwd)
     if out is None:
         return None
@@ -1280,9 +1361,11 @@ def test_inv_vis81_boundary_task_diff_within_allowed():
         pytest.skip('нет коммита реализации VIS-09c (видна только спека)')
     subject = _git('log', '-1', '--format=%s', closing)
     assert subject and subject.decode('utf-8').startswith('VIS-09c:'), subject
+    assert closing == ROUND2_CLOSING, 'конец диффа задачи должен быть заморожен на cd77f9e (круг 2)'
     task = _paths(start, closing)
     assert task, 'дифф VIS-09c пуст — граничный тест не проверил бы ничего'
     assert 'tests/test_VIS09c.py' in task
+    assert 'env/build.py' in task, 'дифф круга 2 (env/build.py) должен входить в границы задачи'
     assert outside_allowed(task) == [], f'вне разрешённых путей: {outside_allowed(task)}'
     assert in_forbidden(task) == [], f'пути из «Не входит»: {in_forbidden(task)}'
     assert [p for p in task if re.match(r'^figures/l(02|16)/', p) and not p.endswith('manifest.json')] == []
@@ -1292,8 +1375,9 @@ def test_inv_vis81_detector_lists():
     """VIS-81, детектор списков: разрешённые пути проходят; env/design/site/course_viz, инструмент фигур,
     docs/decisions, чужие ноутбуки, чужие тесты, backlog/PROGRESS — forbidden."""
     allowed = [
-        'specs/VIS-09c.md', 'tests/test_VIS09c.py', 'tests/test_VIS09b.py', 'tests/test_AI_core_untouched.py',
-        'tests/test_ENV01.py', 'tests/README.md', 'reports/coder-VIS-09c.md', 'reports/tester-VIS-09c.md',
+        'specs/VIS-09c.md', 'env/build.py', 'tests/test_VIS09c.py', 'tests/test_VIS09b.py',
+        'tests/test_AI_core_untouched.py', 'tests/test_ENV01.py', 'tests/README.md',
+        'reports/coder-VIS-09c.md', 'reports/tester-VIS-09c.md',
         'reports/reviewer-VIS-09c.md', 'reports/cycles/VIS-09c-round-1.json', 'reports/viz-figures.json',
         '1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb',
         '1. Дизайн и анализ экспериментов/16. Мета-анализ AB тестов/lecture.ipynb',
@@ -1302,7 +1386,7 @@ def test_inv_vis81_detector_lists():
     assert outside_allowed(allowed) == []
     assert in_forbidden(allowed) == []
     banned = [
-        'env/build.py', 'env/js/deck.js', 'env/js/read.js', 'env/read.html', 'design/tokens.json',
+        'env/js/deck.js', 'env/js/read.js', 'env/read.html', 'design/tokens.json',
         'site/build_site.py', 'course_viz/archetypes.py', 'figures/build.py', 'figures/runner.py',
         'figures/restyle.py', 'figures/palette.py', 'figures/rc/matplotlibrc', 'figures/style/dark.mplstyle',
         'figures/heavy.json', 'figures/interact.json', 'figures/timeouts.json', 'figures/viz/preview.html',
@@ -1352,7 +1436,7 @@ def test_inv_vis81_detector_synthetic_history(tmp_path):
     repo, (base, spec, task, _) = _synthetic_repo(tmp_path / 'later', [
         ('base', ['README.md']),
         ('VIS-09c: спека', ['specs/VIS-09c.md']),
-        ('VIS-09c: реализация', ['tests/test_VIS09c.py', 'figures/l02/manifest.json']),
+        ('VIS-09c: реализация', ['tests/test_VIS09c.py', 'figures/l02/manifest.json', 'env/build.py']),
         ('later', ['figures/palette.py']),
     ])
     start = _start_commit(cwd=repo, after=base)
@@ -1360,18 +1444,18 @@ def test_inv_vis81_detector_synthetic_history(tmp_path):
     closing = _closing_commit(cwd=repo, start=start)
     assert closing == task
     paths = _paths(start, closing, cwd=repo)
-    assert paths == ['figures/l02/manifest.json', 'tests/test_VIS09c.py'], paths
+    assert paths == ['env/build.py', 'figures/l02/manifest.json', 'tests/test_VIS09c.py'], paths
     assert outside_allowed(paths) == [] and in_forbidden(paths) == []
     assert 'figures/palette.py' in _paths(start, 'HEAD', cwd=repo)
     assert in_forbidden(_paths(start, 'HEAD', cwd=repo)) == ['figures/palette.py']
     repo, (base, spec, task, _) = _synthetic_repo(tmp_path / 'mutant', [
         ('base', ['README.md']),
         ('VIS-09c: спека', ['specs/VIS-09c.md']),
-        ('VIS-09c: реализация', ['tests/test_VIS09c.py', 'env/build.py']),
+        ('VIS-09c: реализация', ['tests/test_VIS09c.py', 'env/js/deck.js']),
         ('later', ['tests/test_B05.py']),
     ])
     start = _start_commit(cwd=repo, after=base)
     closing = _closing_commit(cwd=repo, start=start)
     mutant = _paths(start, closing, cwd=repo)
-    assert in_forbidden(mutant) == ['env/build.py']
-    assert outside_allowed(mutant) == ['env/build.py']
+    assert in_forbidden(mutant) == ['env/js/deck.js']
+    assert outside_allowed(mutant) == ['env/js/deck.js']
