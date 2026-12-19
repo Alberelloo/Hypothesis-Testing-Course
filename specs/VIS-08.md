@@ -184,7 +184,8 @@ r"^reports/cycles/VIS-08a-.*\.json$",
   (`test_AI_core_untouched.py:143` — `["01".."08","П1","П2"]`).
 - **Ф.2 Дубли пакета** (`reports/viz-figures.json`, метод A): l02 `duplicate_static_interact` 1
   (c40↔c41, J 1.00), l04 3 (c16↔`wpgH-4J28ndK`, c37↔`c35`, c75↔`TUvTnG90daBO`, все J 1.00); l01/l05 — 0.
-  B2 (`diagnostics.duplicate_b2`): l02 c34↔`E2tV7JY0ibGs` (0.91). Итого в пакете снять 5 статичных фигур.
+  B2 (`diagnostics.duplicate_b2`): l02 c34↔`E2tV7JY0ibGs` (0.91). Итого в пакете снять 4 статичных фигуры
+(`E2tV7JY0ibGs` остаётся — размечена `metadata.slideshow` в 02, см. Т.3 и решение формана).
 - **Ф.3 GIF и base64 пакета** (grep по ноутбукам): GIF — l01 `assets/l01_bootstrap.gif`, l02
   `assets/l02_power_n.gif` + `assets/l02_peeking.gif`, l04 `assets/l04_bh.gif`; base64 — l02 ×2
   (иерархия-доказательность `data:image/png`, тест-на-беременность `data:image/jpeg`), l05 ×4
@@ -255,6 +256,11 @@ l05 ×4 **не конвертируются** (мотив вне 12, архет�
 (согласовать с форманом; `metadata.slideshow` не трогается, VIS-99); в пакете 01–05 размечена только 02 —
 проверить клетки `E2tV7JY0ibGs`/`c41` перед снятием. Итог по факту: `duplicate_static_interact` l02 1→0,
 l04 3→0; корпусный `duplicate_static_interact` 13 → 9.
+**Решение формана (2026-12-19, проверено по ноутбуку 02):** `E2tV7JY0ibGs` — ячейка 31, `metadata.slideshow =
+{'slide_type': 'fragment'}` (в колоде 02, VIS-09c: 20 слайдов/39 пометок); её снятие **откладывается** (остаётся
+байт-в-байт; `c41` не размечен). В VIS-08a снимаются **4** статичные ячейки: 02 `c41`; 04 `wpgH-4J28ndK`, `c35`,
+`TUvTnG90daBO`. `duplicate_static_interact` 13→9 (l02 1→0, l04 3→0); B2 l02 `c34↔E2tV7JY0ibGs` остаётся (diagnostics
+B2, не violations). VIS-91 — 4 снятых; VIS-99 — `metadata.slideshow` байт-равен, `test_VIS09b/c` зелёные.
 
 #### Т.4. GIF → кадры/анимация (VIS-92)
 4 GIF пакета (l01 `l01_bootstrap`, l02 `l02_power_n` + `l02_peeking`, l04 `l04_bh`) заменяются на
@@ -319,8 +325,9 @@ JSON ноутбука падает. Имена — по смыслу (`l02_evide
    вызов и ось сохранены; l01 c46 и l05 ×4 байт-в-байт; новые/переписанные ячейки чистые (0 чужих цветов).
 2. `VIS-90`: числа в markdown-абзацах переписанных/новых ячеек == выводу названной ячейки (Q11-помощник/
    `run-outputs.json`); детектор — подмена числа → красный.
-3. `VIS-91`: сняты 5 статичных дублей (Т.3); `duplicate_static_interact` l02 1→0, l04 3→0; корпусный
-   `duplicate_static_interact` 13→9 (по факту пересобранного отчёта); B2-дубль l02 c34 убран.
+3. `VIS-91`: сняты 4 статичных дубля (Т.3 + решение формана: `E2tV7JY0ibGs` остаётся — размечена в 02, VIS-09c; B2 l02
+   остаётся); `duplicate_static_interact` l02 1→0, l04 3→0; корпусный `duplicate_static_interact` 13→9 (по факту
+   пересобранного отчёта).
 4. `VIS-92`: 4 GIF пакета заменены кадрами/анимацией по ADR 0047 D5; `<img src="assets/…gif">` в чтении
    пакета нет; числа подписи — из вывода.
 5. `VIS-93`: 6 base64 пакета вынесены в `assets/`, markdown ссылается на файлы; суммарный вес JSON
@@ -348,7 +355,7 @@ JSON ноутбука падает. Имена — по смыслу (`l02_evide
 | Страж (тест, строка) | Что ломается | Ре-бейзлайн |
 |---|---|---|
 | `tests/test_ENV21.py::test_env_96_ast_recount_and_statuses` (стр. 66 `AST_DISTRIBUTION`, 372) | Конвертация Т.2 сохраняет ровно один `interact(`-вызов/ячейку ⇒ AST **не меняется** (35). | **Не ре-бейзлайнится**, если Т.2 не добавляет/удаляет `interact(`-вызовы; тестер подтверждает `total == 35` и `AST_DISTRIBUTION` прежний. |
-| `tests/test_V1.py` (стр. 532 `AUDIT_TOTAL = 196`, 562 `EXPECTED_TOTAL = 206`, 542 `ENV58_RASTERS`) | Удаление 5 статичных ячеек (Т.3) убирает их PNG-выводы из корпуса аудита ⇒ `AUDIT_TOTAL`/`EXPECTED_TOTAL` падают. | Ре-бейзлайн на факт: список снятых ячеек фиксируется явно (прецедент `ENV58_RASTERS`/`POST_AUDIT` — новый `VIS08A_REMOVED`), `AUDIT_TOTAL = 196 − Σ(png-выводов снятых ячеек)`, `EXPECTED_TOTAL = AUDIT_TOTAL + Σ(ENV58_RASTERS)`; детекторы (+1/−1/0) сохраняются, `AUDIT_TOTAL` и `EXPECTED_TOTAL` — точные равенства. |
+| `tests/test_V1.py` (стр. 532 `AUDIT_TOTAL = 196`, 562 `EXPECTED_TOTAL = 206`, 542 `ENV58_RASTERS`) | Удаление 4 статичных ячеек (Т.3) убирает их PNG-выводы из корпуса аудита ⇒ `AUDIT_TOTAL`/`EXPECTED_TOTAL` падают. | Ре-бейзлайн на факт: список снятых ячеек фиксируется явно (прецедент `ENV58_RASTERS`/`POST_AUDIT` — новый `VIS08A_REMOVED`), `AUDIT_TOTAL = 196 − Σ(png-выводов снятых ячеек)`, `EXPECTED_TOTAL = AUDIT_TOTAL + Σ(ENV58_RASTERS)`; детекторы (+1/−1/0) сохраняются, `AUDIT_TOTAL` и `EXPECTED_TOTAL` — точные равенства. |
 | `tests/test_VIZ_figures.py::test_inv_vis15_report_schema_lessons_and_totals` (стр. 1005–1016) | VIS-15 читает totals **динамически** из манифестов (`manifest_totals`, стр. 81–106) ⇒ литерала 207/1252 в тесте нет. | **Не ре-бейзлайнится**: после снятия/конвертации манифесты меняются, поэтому обязательна slow-пересборка `reports/viz-figures.json` (иначе `report.totals != manifest_totals`); равенство `report['totals'][key] == expected[key]` (стр. 613–614, 1015–1016) зелёное автоматически. |
 | `tests/test_VIS06.py::test_inv_vis51_preview_pairs_local_and_files_exist` (стр. 404 `figures == 20`, 407 `svg_figures == 19`) | Расширение `preview.html` на 01–05 добавляет пары ⇒ `figures > 20`. | Ре-бейзлайн на факт (`figures == 20 + пары 01–05`, `svg_figures == 19 + SVG-пары 01–05`); инвариант «пары всех SVG-фигур манифестов локальны и существуют» и VIS-52 (`figures/viz/` без manifest.json) сохраняются. |
 | `tests/test_ENV09.py` (стр. 110 `len(figures)==8`, 219 `fig_cells==8`) | l06 **не входит** в пакет 01–05 ⇒ **не ломается**. | Не трогается; пересмотр — в «пилот-хвосте» (l06 base64/GIF/B2-дубль). |
