@@ -1567,6 +1567,46 @@ def test_inv_vis145_layer_and_chaining(tmp_path):
     assert ai.core_files_errors(base, root, keys=['02'])
 
 
+def test_inv_vis145_layer_record_mutants_red():
+    """VIS-145, детекторы записи слоя VIS09F: недостающая/лишняя запись существующей ячейки, недостающая/лишняя
+    новая ячейка, роль вне допустимых, чужая задача (в существующей и новой записи) — красные
+    `_pinned_vis09f_layer_errors`; глобал PINNED_EDITS_VIS09F восстанавливается."""
+    import test_AI_core_untouched as ai
+    base = ai.resolve_base()
+    orig = ai.PINNED_EDITS_VIS09F
+
+    def errs(cells, new):
+        ai.PINNED_EDITS_VIS09F = {'cells': cells, 'new': new}
+        try:
+            return ai._pinned_vis09f_layer_errors(base)
+        finally:
+            ai.PINNED_EDITS_VIS09F = orig
+
+    cells, new = dict(orig['cells']), dict(orig['new'])
+    missing = dict(cells)
+    missing.pop(('02', '#39'))
+    assert errs(missing, new), 'недостающая запись существующей ячейки не поймана'
+    extra = dict(cells)
+    extra[('02', '#999')] = dict(cells[('02', '#39')])
+    assert errs(extra, new), 'лишняя запись существующей ячейки не поймана'
+    missing_new = dict(new)
+    missing_new.pop(('02', 'uXne4pn7mQgA-3'))
+    assert errs(cells, missing_new), 'недостающая новая ячейка не поймана'
+    extra_new = dict(new)
+    extra_new[('02', 'x-extra')] = dict(new[('02', 'uXne4pn7mQgA-2')])
+    assert errs(cells, extra_new), 'лишняя новая ячейка не поймана'
+    bad_role = dict(cells)
+    bad_role[('02', 'ux2SehMCKRT6')] = {**cells[('02', 'ux2SehMCKRT6')], 'slideshow': 'notes'}
+    assert errs(bad_role, new), 'роль вне допустимых не поймана'
+    bad_task = dict(cells)
+    bad_task[('02', '#39')] = {**cells[('02', '#39')], 'task': 'VIS-09c'}
+    assert errs(bad_task, new), 'чужая задача в записи существующей ячейки не поймана'
+    bad_task_new = dict(new)
+    bad_task_new[('02', 'uXne4pn7mQgA-2')] = {**new[('02', 'uXne4pn7mQgA-2')], 'task': 'VIS-09c'}
+    assert errs(cells, bad_task_new), 'чужая задача в записи новой ячейки не поймана'
+    assert ai.PINNED_EDITS_VIS09F is orig
+
+
 def _vis146_manifest_problems(slug, man, base_man):
     problems = []
     diff_keys = sorted(k for k in set(man) | set(base_man) if man.get(k) != base_man.get(k))
@@ -1655,6 +1695,14 @@ def test_inv_vis146_rebuild_only_manifests():
         bad = copy.deepcopy(man)
         bad['tool_sha256'] = '0' * 64
         assert _vis146_manifest_problems(slug, bad, base_man), f'{slug}: подмена tool_sha256 не поймана'
+        bad = copy.deepcopy(man)
+        bad['t_first'] = 0
+        assert _vis146_manifest_problems(slug, bad, base_man), f'{slug}: лишний изменённый ключ (тайминг) не пойман'
+        bad = copy.deepcopy(man)
+        bad['docker_image_id'] = 'sha256:' + '0' * 64
+        assert _vis146_manifest_problems(slug, bad, base_man), f'{slug}: подмена docker_image_id не поймана'
+        # STALE: манифест с иным cache_key не проходит _manifest_ok (свежесть держится ключом)
+        assert not figbuild._manifest_ok(FIG / slug / 'manifest.json', '0' * 64), f'{slug}: STALE не пойман'
     assert _fig_tree_problems({'figures/l02/c100-light.svg': b'mutant'}), 'подмена SVG не поймана'
     assert _fig_tree_problems({'figures/l16/extra.svg': b'x'}), 'лишний файл фигур не пойман'
 

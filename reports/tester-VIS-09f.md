@@ -325,3 +325,266 @@ VIS-28 байт-равен базе, ADR D8 рев. 10, 16-14 48/24, 02-19 60/32
 браузер w=434.91 → 6.21, детекторы); VIS-134 — PASS (границы 8ebcf37..закрывающий ⊆ разрешённых путей, замороженные
 области и счётчики, `test_ENV01` +3/-0, стражи не ослаблены, `VIS09C_VIS09F_FNS` = 6 функций точно).
 Провалов нет; единственное замечание — холодный deep link 16-14 (пре-существующее, вне границ f1).
+
+---
+
+## Круг 2 (f2, 2026-12-20): разбивка 02-1/16-14, 4 метки, 15 `metadata.id`, слой `PINNED_EDITS_VIS09F`, перевыгонка 02/16
+
+**Задача:** VIS-09f, круг 2 (f2); спека `specs/VIS-09f.md` (раздел «Круг 2 (f2, 2026-12-20)»); база `1ab6539` (f1),
+коммит спеки f2 `35bab50`, коммит кодера `24eda7b` (19 файлов, +2023/−501); дерево чистое, кроме untracked
+`research/` (не трогался). Навыки `course-pipeline`, `stats-review`, `lecture-authoring`, `visual-design` загружены.
+
+### Сводка
+
+**Вердикт: PASS по всем инвариантам f2 — VIS-128 PASS, VIS-131 PASS, VIS-134 PASS, VIS-144 PASS, VIS-145 PASS,
+VIS-146 PASS.** Тесты `tests/test_VIS09f.py` (19 тестов), каскад `test_AI_core_untouched.py`/`test_VIS09c/d/e/11/13/15/
+135/136/08a`/`test_ENV58` и `test_B04/B14a/ENV06/Q11/ENV01` — зелёные в Docker; Chrome — зелёный; сборка сайта и
+токены — rc 0. Независимо перепроверены ноутбуки против `35bab50`, манифесты/фигуры, числа корпуса и браузерные факты.
+
+### По инвариантам
+
+#### VIS-128 — разбивка 02-1 → 3, 16-14 → 2 без потери текста; чтение/колода сходятся
+
+Независимая сверка (скрипт по `git show 35bab50:<nb>` и HEAD, до/после по каждой ячейке):
+
+- 02: 116 → **118** ячеек; 16: 71 → **72**. sha файлов: 02 `659582c0…24b73c8`, 16 `d3afcf65…348306c`.
+- 02-1 `uXne4pn7mQgA` (база 5): исходный source = 5 абзацев через `\n\n` (59/450/713/441/58 знаков);
+  head — `1a` (`P0+"\n\n"+P1`, sha `f5e12c6f…02bd7`, fragment), `1b` (`P2`, sha `9acd9165…68d514`, slide),
+  `1c` (`P3+"\n\n"+P4`, sha `2f8b6d21…ed839cd1`, slide); `'\n\n'.join(частей) == исходный source` байт-в-байт.
+- 16-14 `b10d-estimate-res-md` (база 62): 493/377/363; head — `Q0` (sha `8b0f516f…9394a`, slide) и
+  `Q1+"\n\n"+Q2` (sha `5003a919…6bfe`, slide); concat == исходный source байт-в-байт.
+- Новые ячейки — markdown, `metadata == {"id", "slideshow": {"slide_type": "slide"}}`, ключи ровно
+  `{cell_type, metadata, source}` (нет outputs/счётчика); все прочие ячейки 02/16: `cell_type`/`source`/`outputs`/
+  прочие ключи равны базе (для 02 — с учётом сдвига +2 после базы 5; для 16 — +1 после базы 62).
+- 02-19 не разбит: `c110` (head 112) — source равен базе, `metadata.id="c110"`, `slideshow: slide`,
+  `text_chars` 815, титул «Итоги».
+- Заголовки (`_deck_slide_title`, факт сборки): 02-1 «Идеальное тестирование» (528), 02-2 «Ключевая идея РКИ
+  заключается в случайном распределении участников» (705), 02-3 «Идеальное тестирование» (488), 16-14 «Что
+  получилось» (426), 16-15 «Пример: корпус A/B-тестов компании» (702).
+- Чтение **513** (02 — 30, 16 — 19), колода **503** (02 — 22, 16 — 17), schema 2, 24 занятия.
+
+Тест: `test_inv_vis128_split_bytes_titles_and_counts` (плюс детекторы: изменённое число/текст, новый ATX, иной
+id/slideshow, разбивка 02-19 — красные; порядок/якоря новых ячеек держит слой VIS09F в `test_AI_core_untouched.py`).
+**PASS.**
+
+#### VIS-131 — 4 метки `fragment`, 8 пустых title-слайдов, 44/23 помеченных
+
+- Метки `slideshow: {"slide_type": "fragment"}` у 02 `ux2SehMCKRT6`, `ZM2mdk8vdkwn`, `0TbNDT6sd4LV` и 16
+  `ObB5JDRHXL_Z`; source этих 4 ячеек равен базе.
+- Помеченных ячеек: 02 **44** (slide 22 / fragment 22), 16 **23** (slide 17 / fragment 6).
+- Пустые title-слайды: 02 `{4,8,9,15}`, 16 `{1,2,5,6}` — ровно **8**; `text_chars` меток 231/860/262/100;
+  слайды `layout=text`.
+- Chrome: переполненных 02 — **∅**, 16 — **∅**; видимый текст ≥ N×k на всех 39 слайдах; 02-12 (860 знаков) —
+  title/body **52/24**, `minSize` 24, `indicator=false` (метка оставлена); `SHRUNK_OK` по VIS-101 —
+  ровно 02 `{10,12,13,17,21}`, 16 `∅` (браузерный замер test_VIS09d `-k browser`: 2 passed).
+
+Тест: `test_inv_vis131_marks_and_empty_slides`, `test_inv_vis131_browser_marks_no_overflow` + детекторы (роль `slide`
+вместо `fragment`, снятая метка, наполненный длинный раздел `mvArOYEezZwu`, удалённый пустой слайд — красные).
+**PASS.**
+
+#### VIS-144 — `metadata.id` 15 ячеек 02 аддитивно, без сдвига data-id
+
+- `metadata.id` = `c6,c15,c18,c33,c34,c39,c40,c75,c76,c77,c99,c100,c102,c107,c110` у ячеек с базовыми
+  индексами 6,15,18,33,34,39,40,75,76,77,99,100,102,107,110 (head-индексы 8,17,20,35,36,41,42,77,78,79,101,102,
+  104,109,112); source и прочие ключи metadata этих 15 ячеек равны базе.
+- Все **116** прежних data-id 02 и **71** — 16 сохранены по порядку; дублей нет; новые id `uXne4pn7mQgA-2/-3`,
+  `b10d-estimate-res-md-2`; в 16 metadata не тронута, кроме `ObB5JDRHXL_Z` (fragment, VIS-131).
+- Манифесты `figures/l02|l16` ссылаются только на существующие id (c15/c18/c76/c100 и др.); `C100_SHA256` — те же
+  (SVG байт-идентичны).
+
+Тест: `test_inv_vis144_metadata_ids_15_cells` + детекторы (удаление/подмена/дубль id, перестановка c75↔c76, смена id у
+нетронутой ячейки, смена id в 16 — красные). **PASS.**
+
+#### VIS-145 — слой `PINNED_EDITS_VIS09F`: 19 записей + 2 новые, сцепление без ослабления
+
+- `VIS09F_TASK="VIS-09f"`, `VIS09F_KEYS=["02"]`; 19 записей существующих (15 id + 3 fragment + 1 sha
+  `uXne4pn7mQgA`) и 2 новые (`uXne4pn7mQgA-2`, `uXne4pn7mQgA-3`, якоря `uXne…` → `-2`, sha по Т.1, metadata
+  `{id, slideshow: slide}`); `INSERTED_CELL_IDS` += 3 (включая `b10d-estimate-res-md-2`).
+- `PINNED_EDITS_VIS09C` — 39 записей (20 slide / 19 fragment) цел; `_pinned_vis09c_layer_errors`,
+  `_pinned_vis08a_layer_errors`, `_pinned46_layer_errors`, `core_files_errors(base, REPO, keys=['02'])` и
+  `keys=['03','07','П1','П2']` — `[]`.
+- `_metadata_errors(label,b,h,slideshow,extra_id)` и `_pinned_cell_errors(..., extra_id)` допускают ровно
+  «база + id (+ slideshow)»; посторонние ключи/чужая роль/чужой id — красные; вызовы в `_notebook_errors` передают
+  `role`/`extra_id` во все pinned-ветки.
+- `test_vis09c_pinned_layer_guards` — карта 44 (39 VIS09C + 3 fragment + 2 slide), `len(PINNED_EDITS_VIS09C)==39`.
+- Мутанты слоя (`test_vis09f_pinned_layer_guards`, `test_neg_vis09f_pinned_detectors`: удаление/подмена id c15/c100,
+  подмена source `uXne…`, удаление/перестановка/подмена metadata новых ячеек, лишний slideshow/id/ключ metadata,
+  снятие роли, роль `notes`, новая ячейка без `metadata.id`, возврат 02-1 к базе — красные; старая защита
+  VIS09C/VIS08A на своих мутантах красная). Тестером добавлен детектор записи
+  `test_inv_vis145_layer_record_mutants_red` (недостающая/лишняя запись существующей ячейки, недостающая/лишняя
+  новая ячейка, роль вне допустимых, чужая задача — красные `_pinned_vis09f_layer_errors`).
+
+Тест: `test_inv_vis145_layer_and_chaining` + новый детектор; полный набор `test_AI_core_untouched.py` зелёный.
+**PASS.**
+
+#### VIS-146 — перевыгонка 02/16: только манифесты; фигуры байт-идентичны
+
+- `figures/l02/manifest.json` и `figures/l16/manifest.json`: различаются с базой `35bab50` ровно ключами
+  `notebook_sha256`/`cache_key`; `notebook_sha256` = sha файлов ноутбуков (`659582c0…`, `d3afcf65…`);
+  `cache_key` = `_cache_key(nb_sha, req_sha, tool_sha, docker_image_id)` (пересчитано независимо);
+  `tool_sha256` = `25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa`, `requirements_sha256` и
+  `docker_image_id` прежние; `t_first`/`t_frames` байт-равны базе.
+- `_manifest_ok` True и `_verify_lesson` `[]` для l02/l16 (эквивалент `--verify`, см. расхождение 1).
+- `git diff 35bab50..24eda7b -- figures` — только два `manifest.json`; все SVG/interact/`numbers.md`,
+  `figures/viz/preview.html`, `reports/viz-figures.json` байт-равны базе; 22 чужих манифеста не тронуты.
+- Тест `test_inv_vis146_rebuild_only_manifests` (детекторы: подмена `notebook_sha256`/`tool_sha256`, лишний
+  изменённый ключ (тайминг), подмена `docker_image_id`, STALE `_manifest_ok` с чужим ключом, подмена SVG, лишний
+  файл фигур — красные). **PASS.**
+
+#### VIS-134 — границы, заморозки, стражи не ослаблены
+
+- `git diff --name-only 35bab50..24eda7b` — ровно **19 файлов** (02/16 lecture.ipynb, `figures/l02|l16/manifest.json`,
+  `docs/decisions/0034-lecture-environment.md`, `tests/README.md`, `tests/test_AI_core_untouched.py`,
+  `test_VIS08a/09c/09d/09e/09f/11/13/15/135/136.py`, `test_ENV58.py`, `reports/coder-VIS-09f.md`) — все в
+  разрешённых путях f2; запрещённых путей нет. `tests/test_ENV01.py` в диффе отсутствует (0 строк f2, байт-равен
+  `35bab50`).
+- 22 чужих ноутбука, все фигуры кроме двух манифестов, `env/**`, `design/**`, `course_viz/**`, `site/**`, ADR 0047,
+  `reports/viz-figures.json`, `preview.html`, `runner.py`/`build.py`/`interact.json` — не изменены.
+- Не ослаблено (тесты + живая сверка): 503/22/17, 44/23, 8 пустых, hero 0, 513/30/19, ENV-16 55/122 и группы 02
+  `[[85,86,87]]`, `PRE_F2='1ab6539'` для исторических стражей, `ROUND3_CLOSING='4c822f4'`, VIS-79/83/99 не тронуты,
+  `VIS09C_VIS09F2_FNS` = ровно 4 функции, `_VIS09D_F2_ALLOWED`/`_VIS09D_F2_SHRUNK_OK` точны, `test_ENV01` +19/−0 от
+  `8ebcf37`, VIS-11/VIS-84 рев. 5 (ADR 0034), VIS-15/VIS-142, VIS-135/136 (64/36, 02-21 60/32, `l11[5]`), B04/Q11/B14a/
+  ENV06/ENV58 — зелёные; мутанты стражей/allowlist/снятия проверок — красные.
+- ADR 0034: шапка «ревизия 5», D3.1 — факты 503/22/17, 513/30/19, 44/23, hero 0, `l08[18]` → text, исторический
+  факт VIS-09c сохранён; ADR 0047 не менялся.
+
+Тест: `test_inv_134_boundary_f2_paths`, `test_inv_vis134_boundary_task_diff_and_frozen_corpus`,
+`test_inv_vis134_detector_synthetic_history`, `test_inv_vis134_detector_lists`,
+`test_inv_vis134_guards_not_weakened_and_detectors`. **PASS.**
+
+### Прогоны
+
+Утечки `python -m http.server 8010` перед прогонами проверены (`Get-CimInstance Win32_Process`, фильтр по
+`CommandLine`, исключая свой PID и оболочки): процессов с портом 8010 нет; найденные `http.server` — только
+`8765` (не трогались).
+
+#### (a) Целевой блок, Docker, дерево кодера
+
+Команда:
+```
+docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest python -m pytest tests/test_VIS09f.py tests/test_AI_core_untouched.py tests/test_VIS09c.py tests/test_VIS09d.py tests/test_VIS09e.py tests/test_VIS11.py tests/test_VIS13.py tests/test_VIS15.py tests/test_VIS135.py tests/test_VIS136.py tests/test_VIS08a.py tests/test_ENV58.py tests/test_ENV01.py tests/test_B04.py tests/test_B14a.py tests/test_ENV06.py tests/test_Q11.py -q -m "not slow" -p no:cacheprovider -rfEs
+```
+Лог `%TEMP%\vis09f2-t-a.log`; дословные последние строки:
+```
+SKIPPED [4] tests/test_VIS09f.py:597: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+SKIPPED [2] tests/test_VIS09d.py:905: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+SKIPPED [1] tests/test_VIS09e.py:575: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+SKIPPED [4] tests/test_VIS09e.py:433: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+SKIPPED [1] tests/test_VIS09e.py:888: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+SKIPPED [1] tests/test_VIS09e.py:1151: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+SKIPPED [4] tests/test_VIS135.py:336: нет headless-браузера (Chrome/Edge/Chromium): браузерная проверка пропущена
+SKIPPED [6] tests/test_VIS136.py:312: нет headless-браузера (Chrome/Edge/Chromium): браузерная проверка пропущена
+SKIPPED [1] tests/test_VIS08a.py:720: build.py --verify требует docker-образа
+344 passed, 24 skipped, 5 deselected in 2068.30s (0:34:28)
+```
+(`rc=0`; B04/Q11/B14a/ENV06/ENV58/ENV01 — зелёные; 5 deselected — маркер `slow` в наборе. Прогон (a) начат
+до правок тестера в `tests/test_VIS09f.py`; правки (новый детектор VIS-145, детекторы VIS-146, `tests/README.md`)
+проверены предкоммитным Docker-прогоном `-k "vis145 or vis146"` — 3 passed, 16 deselected — и прогоном (c).)
+
+#### (b) Chrome нативно
+
+Команды:
+```
+$env:PYTHONUTF8='1'; .venv-tests\Scripts\python.exe -m pytest tests/test_VIS09f.py -k browser -q -p no:cacheprovider -rfEs
+$env:PYTHONUTF8='1'; .venv-tests\Scripts\python.exe -m pytest tests/test_VIS136.py -k browser -q -p no:cacheprovider -rfEs
+$env:PYTHONUTF8='1'; .venv-tests\Scripts\python.exe -m pytest tests/test_VIS135.py -k browser -q -p no:cacheprovider -rfEs
+```
+Логи `%TEMP%\vis09f2-t-b1.log`, `-b2.log`, `-b3.log`; дословные последние строки:
+```
+4 passed, 14 deselected in 52.24s
+6 passed, 3 deselected in 35.21s
+4 passed, 4 deselected in 32.16s
+```
+Дополнительно (для факта VIS-101 `SHRUNK_OK`): `pytest tests/test_VIS09d.py -k browser -q -p no:cacheprovider -rfEs`
+— лог `%TEMP%\vis09f2-t-b4-extra.log`:
+```
+2 passed, 10 deselected in 182.44s (0:03:02)
+```
+Факты (Chrome 1280×900, `site_out/` ignored): переполненных 02 **∅** / 16 **∅**; 16-14 — **64/36** (katex 6,
+minSize 24, indicator false), 02-21 — **60/32** (katex 4), 02-12 — **52/24** (860 знаков, indicator false);
+02-1/2/3 — 64/36; холодный 16-14: до ready 64/36, `contentBottom` 561 ≤ 815 (на fallback не переполнен), после
+ready 513 ≤ 815; холодный 02-21: 56/28 → 60/32; `l11[5]` (11227 знаков): до ready `indicator=false`
+(`contentBottom` 11856 > 832), после ready 11368 > 832, `indicator=true`; тёплый `l11[5]` (cell-17, slide 5) —
+`indicator=true`; тёплый 16-14 — 64/36, тёплый 02-21 (cell-112, slide 21) — 60/32; 02-11 без сырого
+`0.16679780437430508` и с «115 520»; чтение `#cell-39` содержит `pre.output` с сырым числом и `pre.stream`;
+16-13 — forest (SVG 455×558); `SHRUNK_OK` = 02 `{10,12,13,17,21}`, 16 `∅`.
+
+#### (c) После коммита тестера, Docker, чистое дерево
+
+Команда:
+```
+docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest python -m pytest tests/test_VIS09f.py -q -m "not slow" -k "not browser" -p no:cacheprovider -rfEs
+```
+Лог `%TEMP%\vis09f2-t-c.log`; дословные последние строки:
+```
+...............                                                          [100%]
+15 passed, 4 deselected in 386.02s (0:06:26)
+```
+(`rc=0`; дерево чистое по tracked-файлам — коммит тестера `VIS-09f: круг 2 (f2) — тесты VIS-128/131/134/144/145/146 и
+отчёт тестера`; untracked `research/` и появившиеся в ходе сессии чужие untracked `docs/design/voice-defense*` — не
+трогались и в коммит не входят.)
+
+#### (d) Нативно: сборка сайта и токены
+
+Команды:
+```
+$env:PYTHONUTF8='1'; .venv-tests\Scripts\python.exe site\build_site.py
+$env:PYTHONUTF8='1'; .venv-tests\Scripts\python.exe design\build_tokens.py --check
+```
+Дословные последние строки:
+```
+lessons: 24
+playbook pages: 5
+bank pages: 9
+env: lessons 24, slides 513
+RC_BUILD=0
+design/tokens.json: OK
+RC_TOKENS=0
+```
+
+### Изменения тестера
+
+| Файл | Изменение |
+|---|---|
+| `tests/test_VIS09f.py` | VIS-145: добавлен детектор записи слоя `test_inv_vis145_layer_record_mutants_red` (недостающая/лишняя запись существующей ячейки, недостающая/лишняя новая ячейка, роль вне допустимых, чужая задача в существующей и новой записи — красные, глобал восстанавливается); VIS-146: в `test_inv_vis146_rebuild_only_manifests` добавлены детекторы лишнего изменённого ключа (тайминг `t_first`), подмены `docker_image_id` и STALE (`_manifest_ok` с чужим ключом — False). Итог: 19 тестов (15 без браузера + 4 браузерных), ни один инвариант/детектор не ослаблен. |
+| `tests/README.md` | в строку истории VIS-09f f2 добавлена фраза о правках тестера (детекторы записи слоя VIS09F и VIS-146, 19 тестов, прогоны в отчёте). |
+| `reports/tester-VIS-09f.md` | этот раздел. |
+
+Иные файлы (реализация, ноутбуки, `figures/**`, `specs/**`, ADR, бэклог, PROGRESS, `tests/test_ENV01.py`,
+остальные тесты) — не правились; `tests/test_ENV01.py` в диффе тестера отсутствует.
+
+### Расхождения и замечания
+
+1. **`--verify` из CLI падает на `docker inspect` (окружение).** Воспроизведено: `python figures/build.py --lesson 2
+   --verify` и `--lesson 16 --verify` → rc 1, `docker inspect course-tests:latest не удался: permission denied …
+   npipe:////./pipe/dockerDesktopLinuxEngine` (Python-подпроцесс не допущен к npipe; `docker run` из PowerShell
+   работает). Кодер поступил эквивалентно: перевыгонка через `docker run … runner.py`, а проверка — теми же
+   `build._manifest_ok`/`build._verify_lesson`. Тестер независимо пересчитал `_cache_key` и вызвал
+   `_manifest_ok` (True) и `_verify_lesson` (`[]`) для l02/l16 — эквивалент `--verify` зелёный. Расхождение
+   окружения, не дефект кода.
+2. **Тайминги манифестов восстановлены из базы.** `t_first`/`t_frames` в l02/l16 байт-равны `35bab50`; манифесты
+   отличаются ровно `notebook_sha256`/`cache_key`. Оценка: это не подгонка содержимого — SVG/кадры/`numbers.md`
+   байт-идентичны, перевыгонка не изменила ни одной фигуры; тайминги не входят в `cache_key` и не проверяются
+   `--verify`, а спека/тест VIS-146 требуют изменения только двух ключей, поэтому восстановление — единственный
+   способ соблюсти дифф. Замечание: фактические тайминги нового прогона в git не сохранены (и не наблюдаемы;
+   `run-outputs.json` ignored и перезаписан раннером — сверка байтов невозможна).
+3. **16-14 в браузере — 64/36 (в f1 было 48/24).** Следствие разбивки: текст уменьшился 1129 → 426 знаков,
+   `autoShrink` не срабатывает; подтверждено Chrome в VIS-132/135/136 (title 64 ≥ 2N, body 36 ≥ N, minSize 24 ≥
+   N×k, `indicator=false`). На fallback-шрифте 16-14 больше не переполняется (`contentBottom` 561 ≤ 815), поэтому
+   эталон реального переполнения для холодного/тёплого индикатора переведён на `l11[5]` (11227 знаков) —
+   подтверждено фактами (до ready `indicator=false` при 11856 > 832; после ready 11368 > 832, `indicator=true`).
+   Не ослабление: заголовок/тело выше полов, переполнений нет.
+4. **Нормализация `\r\n`→`\n` в `_git_text` (test_VIS135/136/15/09e).** Добавлена в f2 для стабильных сравнений
+   git-снимков на Windows; байтовые сравнения идут через `_git_bytes`, семантика проверок не меняется.
+5. **`test_VIS13.py::test_vis106_vis99_not_weakened`.** Вместо байт-равенства VIS-99 (законно изменён f2: 44/23,
+   новые части) проверяет токены/детекторы; неослабление VIS-99 дополнительно держат `_vis08a_critical_problems` и
+   мутанты VIS-134 (`== 44`/`== 23` → `>= 0` — красные). Ослабления нет.
+6. **Докстринг модуля `tests/test_VIS09f.py`** описывает f1 («Инварианты (f1)»); f2-инварианты — в докстрингах
+   тестов и `tests/README.md`. Историческая справка, не дефект.
+7. **`tests/test_ENV01.py`** — 0 строк f2, байт-равен `35bab50`; блок VIS-09f 4 строки, `+19/−0` от `8ebcf37`.
+
+### Итог
+
+**ALL_PASS (VIS-128/131/134/144/145/146).** Блокировка и ослабление не обнаружены; независимые сверки ноутбуков,
+манифестов, фигур, чисел корпуса и браузерных фактов совпали с отчётом кодера и спекой; расхождения касаются только
+окружения (`--verify`/npipe), бухгалтерии таймингов и законно изменившихся фактов 16-14 (64/36) и `l11[5]`.
