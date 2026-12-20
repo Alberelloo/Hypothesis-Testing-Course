@@ -1086,6 +1086,10 @@ ALLOWED_RX = [
     # VIS-135 (слайды: пересчёт autoShrink после загрузки шрифтов; холодный deep-link 16-14) — спека; тест, отчёты и циклы
     # добавит кодер VIS-135.
     r"^specs/VIS-135\.md$",
+    # VIS-135: пути реализации — тест, отчёты ролей и циклы задачи.
+    r"^tests/test_VIS135\.py$",
+    r"^reports/(coder|tester|reviewer)-VIS-135\.md$",
+    r"^reports/cycles/VIS-135-.*\.json$",
 ]
 
 

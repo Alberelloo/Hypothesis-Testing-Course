@@ -72,6 +72,7 @@ let canvas = null;
 let narrow = null;
 let controls = null;
 let errorBox = null;
+let fontsWait = false; // VIS-135: ожидание document.fonts.ready уже установлено (подписки не копятся)
 
 function buildLayer() {
   if (layer) return;
@@ -227,6 +228,28 @@ function showLayoutError(slide) {
   layer.appendChild(errorBox);
 }
 
+// VIS-135: холодный deep-link меряет autoShrink/contentOverflow до загрузки шрифтов (font-display: swap).
+// После document.fonts.ready/loadingdone пересчитываем открытый слайд существующим renderSlide(): сброс
+// inline-переменных (removeProperty) и повторный замер; current/URL/тему/scrollY/fit не трогаем.
+function refreshSlideAfterFonts() {
+  if (!opened || !canvas || !document.fonts || document.fonts.status !== 'loaded') return;
+  renderSlide();
+}
+
+function awaitSlideFonts() {
+  if (!document.fonts || document.fonts.status === 'loaded' || fontsWait) return;
+  fontsWait = true;
+  document.fonts.ready.then(() => {
+    fontsWait = false;
+    refreshSlideAfterFonts();
+  });
+}
+
+function watchSlideFonts() {
+  if (!document.fonts || !document.fonts.addEventListener) return;
+  document.fonts.addEventListener('loadingdone', refreshSlideAfterFonts);
+}
+
 // Переполнение: тело выше холста не обрезается и не масштабируется ниже N — видимый индикатор.
 // Меряем в координатах холста (offset* не зависят от transform: scale(k)).
 function contentOverflow() {
@@ -334,6 +357,7 @@ function renderSlide() {
     mark.textContent = 'Переполнение: содержимое выше холста — не обрезано';
     canvas.appendChild(mark);
   }
+  awaitSlideFonts();
 }
 
 // Масштаб — подобие: k = min(vw / w, vh / h), transform: scale(k), origin 0 0, холст центрируется.
@@ -537,6 +561,7 @@ async function main() {
     btn.addEventListener('click', toggleSlides);
   }
   buildLayer();
+  watchSlideFonts();
   window.addEventListener('resize', () => {
     if (opened) {
       fit();
