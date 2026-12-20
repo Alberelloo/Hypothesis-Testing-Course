@@ -1090,6 +1090,7 @@ ALLOWED_RX = [
     r"^tests/test_VIS135\.py$",
     r"^reports/(coder|tester|reviewer)-VIS-135\.md$",
     r"^reports/cycles/VIS-135-.*\.json$",
+    r"^specs/VIS-136\.md$",
 ]
 
 
