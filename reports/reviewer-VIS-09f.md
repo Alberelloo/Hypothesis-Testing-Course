@@ -302,3 +302,74 @@ VIS-128, VIS-131, VIS-144, VIS-146, VIS-134 — **PASS**. **VIS-145 — FAIL** (
 контракт слоя VIS-145 не выполнен. Дополнительно — М-1 (лишний допуск VIS-102 в `_VIS09D_F2_ALLOWED`) и М-2
 (устаревшие f1-числа в строке `tests/README.md:476`). После исправления Б-1 (и желательно М-1/М-2) прогнать
 `test_AI_core_untouched.py`/`test_VIS09f.py` и повторить ревью. **Вердикт: FIX** (круг 2 f2).
+
+---
+
+## Круг 2 (f2), раунд 2 — вердикт
+
+**Повод:** FIX ревьюера (раздел выше): Б-1 (VIS-145 — мёртвые записи трёх fragment-меток не ловились), М-1 (лишний
+допуск VIS-102), М-2 (устаревшие f1-числа в `tests/README.md:476`). **HEAD:** `12e2318`; коммиты раунда:
+`0913a46` (кодер, 5 файлов +62/−4: `tests/test_AI_core_untouched.py` +25/−1, `tests/test_VIS09f.py` +12/−1,
+`tests/test_VIS09e.py` −1, `tests/README.md`, `reports/coder-VIS-09f.md`), `12e2318` (тестер:
+`reports/tester-VIS-09f.md`, `tests/README.md`; отчёт — § «Круг 2, раунд 2»). **Роль:** ревьюер; правился только
+этот отчёт. **Дата:** 2026-12-20.
+
+**Вердикт: PASS.** Б-1 снят, М-1 и М-2 исправлены; VIS-128/131/144/146/134 не тронуты; регресс зелёный.
+
+### Критерий → доказательство → статус
+
+| Критерий (замечание/инвариант) | Доказательство (моя независимая проверка) | Статус |
+|---|---|---|
+| **Б-1 (VIS-145): мёртвая запись/снятие роли VIS09F-only меток — красные; допуск базы в `_metadata_errors` и старые слои не сломаны** | Дифф `0913a46`: изменена только `_vis09f_state_errors` (плюс тесты): после `_metadata_errors` при `role is not None`, если `metadata.slideshow != {"slide_type": role}` и в ошибках `_metadata_errors` нет слова `slideshow`, добавляется «запись мертва: роль metadata.slideshow … снята или не найдена». `_metadata_errors` не менялся (допуск `bm == hm → []` для критерия 1 сохранён). Независимое репро на копиях л02 через `_pinned_vis09f_layer_errors`/`_pinned_vis09c_layer_errors`/`_pinned_vis08a_layer_errors`/`_pinned46_layer_errors`/`core_files_errors`: живое дерево — VIS09F `[]`, VIS09C `[]`, VIS08A `[]`, ENV-46 `[]`, core(02) `[]`; снятие `slideshow` у `ux2SehMCKRT6`/`ZM2mdk8vdkwn`/`0TbNDT6sd4LV` — VIS09F ровно `02: запись <cid> (VIS-09f): запись мертва: роль metadata.slideshow 'fragment' снята или не найдена`, VIS09C `[]`, VIS08A `[]`, core `[]`; снятие роли у `c15` — VIS09F `metadata изменён` + «мертва», VIS09C `metadata изменён`, core `metadata изменён` (как прежде); лишний `slideshow` у непомеченной `L1I-ZjVVpJYB` — VIS09F и core `metadata изменён`; нетронутая копия — все `[]`. Мутанты `drop_role_ux2`/`drop_role_zm2`/`drop_role_0tb` добавлены в `test_vis09f_pinned_layer_guards` (слой красный с «мертва», `core_files_errors == []`) и цикл в `test_inv_vis145_layer_and_chaining`; прежние мутанты (`#15`, новые ячейки, незарегистрированная разметка, `extra_sw/extra_id/extra_meta_key`, недостающая/лишняя запись, роль/чужая задача, source/id) сохранены; сцепление слоёв VIS09C/VIS08A/ENV-43/46/58a/67 не ослаблено (их защиты и мутанты — как прежде). Docker (4 файла): `120 passed, 11 skipped in 2545.94s (0:42:25)`, `rc=0` | PASS |
+| **М-1 (VIS-134/VIS-09d): лишний допуск VIS-102 убран; guard не ослаблен** | `fn:test_inv_vis102_titles_from_existing_text` удалён из `_VIS09D_F2_ALLOWED` (`tests/test_VIS09e.py`) и `VIS09D_F2_ALLOWED` (`tests/test_VIS09f.py`); независимая AST-сверка: оба множества равны и содержат ровно 5 имён (`var:PILOT_DECK`, `var:DECK_SLIDES_TOTAL`, `var:EXPECTED_TITLES`, `fn:test_inv_vis101_…`, `fn:test_inv_vis103_…`); `test_inv_vis102_titles_from_existing_text` в `tests/test_VIS09d.py` байт-равна `1ab6539`; правка VIS-102 теперь снова красная guard'ам VIS-127/VIS-134 — допуск не расширен, а сужен. `tests/test_VIS09d.py` относительно `3d4481e` не изменился | PASS |
+| **М-2 (документация): `tests/README.md:476` — f2-факты** | В строке 476 текущего файла есть `513/503`, `22/17`, `44/23`, `+19/-0` от `8ebcf37`, `VIS09C_VIS09F2_FNS`; устаревших `513/500`, `20/16`, `39/21`, `+3/-0` в ней нет (проверено поиском подстрок). Тестер дополнительно дописал `VIS09C_VIS09F2_FNS` в перечень allowlist — уточнение документации, инварианты не затронуты | PASS |
+| **Остальное не тронуто (VIS-128/131/144/146/134).** Дифф раунда ⊆ разрешённых путей; `test_ENV01.py` 0 строк; VIS-13/15/11/135/136/09c/09d/08a/ENV58 не правились; ноутбуки/фигуры/`env`/`design`/`course_viz`/`site`/docs не тронуты | `git diff --name-only 3d4481e..12e2318` — 7 путей (включая этот отчёт из `2e5af69`): `reports/coder|tester|reviewer-VIS-09f.md`, `tests/README.md`, `tests/test_AI_core_untouched.py`, `tests/test_VIS09e.py`, `tests/test_VIS09f.py` — все ⊆ разрешённых f2; `test_ENV01.py` — пустой дифф (0 строк); `tests/test_VIS13.py`, `test_VIS15.py`, `test_VIS11.py`, `test_VIS135.py`, `test_VIS136.py`, `test_VIS09c.py`, `test_VIS09d.py`, `test_VIS08a.py`, `test_ENV58.py`, ноутбуки, `figures/**`, `docs/**`, `env/**`, `design/**`, `course_viz/**`, `site/**` — пустой дифф. AST-характер правок: `test_AI_core_untouched.py` — только `_vis09f_state_errors` + тесты слоя; `test_VIS09e.py` — только удаление одного имени из `_VIS09D_F2_ALLOWED`; `test_VIS09f.py` — удаление имени из `VIS09D_F2_ALLOWED` + мутанты снятия трёх ролей в `test_inv_vis145_layer_and_chaining`; `tests/README.md` — строка 476. Прежние доказательства VIS-128/131/144/146/134 (раунд 1) остаются в силе; Docker-прогон раунда (`test_AI_core_untouched`, `test_VIS09f`, `test_VIS09e`, `test_VIS13`) зелёный | PASS |
+
+### Замечания
+
+1. **Не блокирующее:** докстринг `_vis09f_state_errors` не дополнен фразой о новом условии живости роли (отмечено
+   тестером); поведение и текст ошибки однозначны, инвариант проверен мутантами. Можно поправить при следующей
+   правке файла.
+2. **Наблюдение (не дефект):** при снятой роли у `c15` (VIS09C-ячейка) слой VIS09F теперь выдаёт две строки —
+   `metadata изменён` и «запись мертва»; это не ломает существующие проверки (они ждут непустой список и/или
+   конкретные старые сообщения от VIS09C/core) и подтверждено Docker-прогоном.
+3. **Принятые ранее расхождения** (npipe/`--verify`, восстановление таймингов манифестов, 16-14 64/36, чужие
+   untracked `research/` и `docs/design/voice-defense*`, `_git_text` CRLF, переписанный тест VIS-99, докстринг
+   модуля f1, 0 строк `test_ENV01.py` f2) — без изменений, не дефекты раунда 2.
+
+### Регресс — фактические логи (раунд 2)
+
+Утечки `http.server 8010` до/после прогона не обнаружены (найденные `http.server` — только порт 8765, не трогались);
+headless-Chrome не запускался.
+
+Команда:
+```
+docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest python -m pytest tests/test_AI_core_untouched.py tests/test_VIS09f.py tests/test_VIS09e.py tests/test_VIS13.py -q -m "not slow" -p no:cacheprovider -rfEs
+```
+Дословные последние строки (лог `pwsh-c4b4ba6725ca4ad3`):
+```
+SKIPPED [4] tests/test_VIS09f.py:596: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+SKIPPED [1] tests/test_VIS09e.py:575: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+SKIPPED [4] tests/test_VIS09e.py:433: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+SKIPPED [1] tests/test_VIS09e.py:888: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+SKIPPED [1] tests/test_VIS09e.py:1151: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+120 passed, 11 skipped in 2545.94s (0:42:25)
+```
+`rc=0`. Независимое репро Б-1 (мои копии л02, скрипт вне репозитория):
+```
+live: VIS09F [] | VIS09C [] | VIS08A [] | ENV46 [] | core []
+ux2SehMCKRT6 VIS09F: ["02: запись ux2SehMCKRT6 (VIS-09f): запись мертва: роль metadata.slideshow 'fragment' снята или не найдена"] | VIS09C: [] | VIS08A: [] | core: []
+ZM2mdk8vdkwn VIS09F: ["02: запись ZM2mdk8vdkwn (VIS-09f): запись мертва: роль metadata.slideshow 'fragment' снята или не найдена"] | VIS09C: [] | VIS08A: [] | core: []
+0TbNDT6sd4LV VIS09F: ["02: запись 0TbNDT6sd4LV (VIS-09f): запись мертва: роль metadata.slideshow 'fragment' снята или не найдена"] | VIS09C: [] | VIS08A: [] | core: []
+c15 drop role VIS09F: ['02: запись #15 (VIS-09f): metadata изменён', "02: запись #15 (VIS-09f): запись мертва: роль metadata.slideshow 'fragment' снята или не найдена"] | VIS09C: ['02: запись #15 (VIS-09c): запись #15: metadata изменён'] | core: ['02: lecture.ipynb: ячейка 15: metadata изменён']
+extra sw VIS09F: ['02: ячейка 4 (L1I-ZjVVpJYB): metadata изменён'] | core: ['02: lecture.ipynb: ячейка 4 (L1I-ZjVVpJYB): metadata изменён']
+clean copy VIS09F: [] | VIS09C: [] | core: []
+```
+
+### Итог
+
+Б-1 (VIS-145) — **PASS** (мёртвые записи трёх fragment-меток ловятся слоем VIS09F; допуск базы в
+`_metadata_errors` и старые защиты VIS09C/VIS08A/ENV-46 сохранены; мутанты красные); М-1 — **PASS** (лишний допуск
+VIS-102 убран, guard ужесточён); М-2 — **PASS** (README без f1-чисел, с f2-фактами). VIS-128/131/144/146/134 не
+затронуты; границы и заморозки соблюдены; Docker `120 passed, 11 skipped` (`rc=0`). **Вердикт: PASS** (круг 2 f2,
+раунд 2).
