@@ -11,7 +11,10 @@ hero/stream/KaTeX-пол), ADR 0034 D3.1 — пометка о историче�
         184 stream-слайда, 77 слайдов с execute_result text/plain (5 только text/plain), 0 слайдов без
         markdown/вывода; 02 stream-слайды {9,11,12,14,15,16,18}, 16 — {7,13,15}; браузер (Chrome): на слайдах
         02/16 нет `pre.stream`/`pre.output`, over(02) = {1}, over(16) = ∅, 02-9 без сырого числа и с «115 520»,
-        16-13 с forest, в чтении `#cell-37` есть `pre.output` с сырым числом и `pre.stream`.
+        16-13 с forest, в чтении `#cell-37` есть `pre.output` с сырым числом и `pre.stream`; HTML-таблицы
+        `execute_result` с `text/html` остаются на слайдах — 114 выводов на 73 слайдах (118 по всем data.cells —
+        расхождение спеки); детектор: бандл с identity `staticOutputs` → 02-9 снова показывает сырое число,
+        02-15/16/18 снова переполнены.
   VIS-132 (структурный + браузерный + детекторы)  KaTeX-пол сохранён: floor `title ≥ 2N` только при `.katex`,
         `.deck-canvas .katex` = кегль заголовка, `.mtight`-правила/токена нет, `_FONT_FACTS_JS` и браузерный
         VIS-28 байт-равны `8ebcf37`; ADR 0047 D8 (рев. 10) фиксирует `.mtight` 0.5em и пол 2N только при `.katex`;
@@ -29,8 +32,9 @@ hero/stream/KaTeX-пол), ADR 0034 D3.1 — пометка о историче�
         f1; обязательные пути в диффе; 24 ноутбука, `figures/**`, `design/**`, `TOOL_FILES`,
         `reports/viz-figures.json`, c100 sha, `TOOL_SHA` байт-равны `8ebcf37`; 513/500, 20/16, 39/21, schema 2;
         `test_ENV01` — блок VIS-09f ровно 4 строки, +3/-0 от `8ebcf37`; VIS-127/VIS-106 не ослаблены (точные
-        allowlist-множества, VIS-28-токены, VIS-82-кортеж `('c15','c18','c100')`, VIS-79/80/83/99 не тронуты);
-        детекторы синтетической истории, расширения allowlist и снятия проверок — красные.
+        allowlist-множества, VIS-28-токены, VIS-82-кортеж `('c15','c18','c100')`, VIS-79/80/83/99 не тронуты,
+        `_vis13_guard_problems` требует `VIS09C_VIS09F_FNS` при правке test_VIS09c и ловит правку test_VIS13
+        без правки test_VIS09c); детекторы синтетической истории, расширения allowlist и снятия проверок — красные.
 
 Браузерные проверки — headless Chrome/Edge по CDP (`test_ENV26`), без браузера — skip. Факты пишутся в
 `site_out/vis09f/` (ignored). N = `slide.font.min` и дефолты читаются из `design/tokens.json` (литерал N — дефект).
@@ -373,6 +377,7 @@ def _vis130_data_problems(datas):
     er_only_tp = []
     empty_after = []
     html_on_slides = 0
+    html_slides = set()
     for slug, data in datas.items():
         cells = {c['i']: c for c in data.get('cells') or []}
         for slide in (data.get('deck') or {}).get('slides') or []:
@@ -401,6 +406,7 @@ def _vis130_data_problems(datas):
                         er_any_tp_slides.append(slide_key)
                     if 'text/html' in d:
                         html_on_slides += 1
+                        html_slides.add(slide_key)
                 if _static_outputs_py(cell.get('outputs')):
                     out_left = True
             if has_stream and slide_key not in stream_slides:
@@ -415,6 +421,12 @@ def _vis130_data_problems(datas):
         problems.append(f'слайдов с execute_result text/plain {len(er_any_tp_slides)}, ожидалось 77')
     if len(er_only_tp) != 5:
         problems.append(f'execute_result только text/plain: {len(er_only_tp)}, ожидалось 5')
+    # не ослаблено: HTML-таблицы execute_result (text/html) остаются на слайдах — 114 выводов на 73 слайдах
+    # (118 по всем data.cells — включая ячейки вне слайдов; расхождение спеки, не дефект)
+    if html_on_slides != 114:
+        problems.append(f'HTML-выводов execute_result на слайдах {html_on_slides}, ожидалось 114')
+    if len(html_slides) != 73:
+        problems.append(f'слайдов с HTML-выводами {len(html_slides)}, ожидалось 73')
     expected_only = {('l02', 9, 37), ('l10', 2, 7), ('l10', 8, 20), ('l10', 11, 30), ('l10', 17, 56)}
     if set(er_only_tp) != expected_only:
         problems.append(f'execute_result только text/plain не там: {sorted(er_only_tp)}')
@@ -444,6 +456,7 @@ def _vis130_data_problems(datas):
         'execute_result_only_text_plain': len(er_only_tp),
         'empty_after_filter': len(empty_after),
         'html_outputs_on_slides': html_on_slides,
+        'html_slides_on': len(html_slides),
         'stream_l02': got02, 'stream_l16': got16,
     }
 
@@ -509,7 +522,9 @@ def _open_slide(env26, cdp, origin, slug, n_slide):
     cdp.call('Page.navigate', {'url': url})
     assert env26._wait(cdp, "document.querySelector('.deck-canvas') !== null", timeout=40), 'слайд не открылся'
     env26._wait(cdp, "document.fonts.status === 'loaded'", timeout=20)
-    env26._wait(cdp, "document.querySelectorAll('.deck-canvas .deck-cell').length > 0", timeout=20)
+    # .deck-title есть на любом слайде (в т.ч. title-only без .deck-cell); renderSlide синхронный — после
+    # появления заголовка тело уже отрисовано.
+    env26._wait(cdp, "document.querySelector('.deck-canvas .deck-title') !== null", timeout=20)
     # Первый рендер мог пройти до fonts.ready (autoShrink мерил fallback-шрифт): перерисовываем после загрузки.
     env26._evaluate(cdp, "window.dispatchEvent(new Event('resize')); true")
 
@@ -572,10 +587,11 @@ _SLIDE_FACTS_JS = r"""(() => {
 })()"""
 
 
-def test_inv_vis130_browser_slides_and_reading(built_site):
+def test_inv_vis130_browser_slides_and_reading(built_site, tmp_path):
     """VIS-130 (браузер, 02/16 все 36 слайдов, 1280×900): нет pre.stream/pre.output на слайдах; over(02) = {1},
     over(16) = ∅; 02-9 без 0.16679780437430508 и с «115 520»; 16-13 с forest; в чтении #cell-37 есть
-    pre.output с 0.16679780437430508 и pre.stream."""
+    pre.output с 0.16679780437430508 и pre.stream; детектор: бандл с identity staticOutputs (stream/
+    execute_result возвращены на слайды) — 02-9 снова показывает сырое число, 02-15/16/18 переполнены."""
     env26 = _browser()
     env_dir = _built_env(built_site)
     facts = {}
@@ -628,11 +644,37 @@ def test_inv_vis130_browser_slides_and_reading(built_site):
                 problems.append(f'чтение l02 #cell-37: нет pre.output с 0.16679780437430508: {read_facts}')
             if not read_facts or read_facts['streams'] < 1:
                 problems.append(f'чтение l02 #cell-37: нет pre.stream: {read_facts}')
+    # детектор VIS-130: бандл с identity staticOutputs (stream/execute_result возвращены на слайды) —
+    # 02-9 снова показывает сырое число, 02-15/16/18 снова переполнены
+    identity = _mutant_env(
+        env_dir, tmp_path, 'js/deck.js',
+        "    if (out.output_type === 'stream') return false;\n"
+        "    if (out.output_type === 'execute_result') {\n"
+        "      const keys = Object.keys(data);\n"
+        "      if (own(data, 'text/plain') && keys.every((k) => k === 'text/plain')) return false;\n"
+        "    }\n"
+        "    return true;",
+        '    return true;')
+    mut_facts = {}
+    with env26._static_server(identity) as morigin:
+        with env26._headless() as mcdp:
+            mcdp.call('Emulation.setDeviceMetricsOverride',
+                      {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
+            for k in (9, 15, 16, 18):
+                _open_slide(env26, mcdp, morigin, 'l02', k)
+                f = env26._evaluate(mcdp, _SLIDE_FACTS_JS)
+                mut_facts[f'l02[{k}]'] = {key: f[key] for key in ('stream', 'output', 'rawNum', 'indicator')}
+    if not mut_facts['l02[9]']['rawNum']:
+        problems.append('детектор VIS-130: identity staticOutputs не вернул сырое число на 02-9')
+    for k in (15, 16, 18):
+        if not mut_facts[f'l02[{k}]']['indicator']:
+            problems.append(f'детектор VIS-130: identity staticOutputs не дал переполнения 02-{k}')
     summary = {
         'over_l02': over02, 'over_l16': over16,
         'l02_9': {k: facts['l02[9]'][k] for k in ('rawNum', 'has115520', 'stream', 'output')},
         'l16_13_imgs': facts['l16[13]']['imgs'],
         'reading_cell37': read_facts,
+        'detector_identity_static_outputs': mut_facts,
     }
     _save_fact('browser-stream-facts.json', summary)
     print('VIS-130 browser facts:', summary)
@@ -1214,6 +1256,14 @@ def _guard_problems(vis09e_src, vis13_src, vis09b_src, vis09c_src, env01_src, ba
         problems.append('VIS-106: vis106_unchanged_problems не ловит правку VIS-80')
     if not mod_13.vis106_unchanged_problems(vis09c_src, vis09c_src + '\n\ndef _unexpected_helper():\n    return 1\n'):
         problems.append('VIS-106: vis106_unchanged_problems разрешает новую функцию вне allowlist')
+    # VIS-127 guard _vis13_guard_problems (test_VIS09e) не ослаблен: правка test_VIS09c без allowlist
+    # VIS09C_VIS09F_FNS и правка test_VIS13 без правки test_VIS09c — красные
+    mut_13_noallow = vis13_src.replace('VIS09C_VIS09F_FNS', 'VIS09C_OTHER_FNS')
+    if mut_13_noallow == vis13_src or not mod_e._vis13_guard_problems(
+            mut_13_noallow, vis13_src, vis09c_src + '\n# mutant', vis09c_src):
+        problems.append('VIS-127: _vis13_guard_problems не требует VIS09C_VIS09F_FNS при правке test_VIS09c')
+    if not mod_e._vis13_guard_problems(vis13_src + '\n# mutant', vis13_src, vis09c_src, vis09c_src):
+        problems.append('VIS-127: _vis13_guard_problems разрешает правку test_VIS13 без test_VIS09c')
     # test_ENV01 guard: текущее дерево чисто; мутанты — красные
     if mod_e._env01_guard_problems(env01_src, base_env01_src):
         problems.append(f'test_ENV01: {mod_e._env01_guard_problems(env01_src, base_env01_src)[:3]}')
