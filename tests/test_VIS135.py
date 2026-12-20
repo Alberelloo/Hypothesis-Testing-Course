@@ -15,7 +15,9 @@
         `?view=slides&slide=14#l16`; после `document.fonts.ready` без resize — то же; два `loadingdone`
         состояние (title/body/индикатор/URL/тему/scrollY/fit/k) не меняют. Холодный 02-19 — 60/32.
         Тёплый путь «чтение → Слайды» (16-14 — 48/24, 02-19 — 60/32), закрытое вью на `loadingdone` — no-op.
-        Детектор: в копии бандла нейтрализован пересчёт — 16-14 даёт 52/24, а не 48/24.
+        Детектор: в копии бандла нейтрализован пересчёт — 16-14 при придержанных шрифтах даёт
+        48/24 + видимый индикатор переполнения (без удержания — гонка 52/24 + 4 px), т.е. условие
+        «48/24 без переполнения и индикатора» красное.
   VIS-136 (границы + детекторы)  дифф коммитов `VIS-135:` (окно от коммита, добавившего `specs/VIS-135.md`)
         ⊆ разрешённых путей; обязательные пути в диффе; `tests/test_VIS09b/09d/09e/09f.py` байт-равны
         базе; `autoShrink`/`contentOverflow`/`fit` не изменены; `test_ENV01.py` — ровно +4/-0 строки и
@@ -449,6 +451,10 @@ def test_inv_vis135_browser_cold_deep_link_16_14(built_site):
             _eval_await(env26, cdp, 'document.fonts.ready.then(() => true)')
             _settle(env26, cdp)
             after = _measure(env26, cdp)
+            # пересчёт по шрифтам не меняет current/URL/тему/scrollY/fit(k) и текст слайда
+            for key in ('search', 'hash', 'theme', 'scrollY', 'k', 'titleText'):
+                assert after[key] == before[key], \
+                    f'{key} изменился после пересчёта по шрифтам: {before} -> {after}'
             # после fonts.ready без resize — то же самое
             after_ready = _measure(env26, cdp)
             for key in ('title', 'bodyFont', 'contentBottom', 'indicator', 'search', 'hash'):
@@ -600,7 +606,8 @@ def _mutant_env(env_dir, dest, rel, old, new):
 
 def test_inv_vis135_browser_detector_neutralized_refresh(built_site, tmp_path):
     """VIS-135, поведенческий детектор: в копии бандла нейтрализован `refreshSlideAfterFonts`; холодный
-    16-14 без пересчёта даёт 52/24 (не 48/24) — тест-условие красное."""
+    16-14 без пересчёта при придержанных шрифтах даёт 48/24 + индикатор переполнения true (гонка без
+    удержания — 52/24 + 4 px) — приёмочное условие «48/24 без переполнения» красное."""
     env26 = _browser()
     env_dir = _built_env(built_site)
     n = _min_font()
@@ -1043,6 +1050,19 @@ def test_inv_vis136_detector_allowlist_and_checks_removed():
                               '_line_diff_counts(base_env01, cur_env01) == (3, 0)', 1)
     assert mut_09f != cur_09f and _vis09f_rebaseline_problems(base_09f, mut_09f), \
         'откат ожидания VIS-134 к (3,0) не пойман'
+    # удаление строки из разрешённых extras test_VIS09e — красный
+    mut_09e = cur_09e.replace(
+        "VIS135_ENV01_EXTRAS = [\n    '    # VIS-135: пути реализации — тест, отчёты ролей и циклы задачи.',\n",
+        'VIS135_ENV01_EXTRAS = [\n', 1)
+    assert mut_09e != cur_09e and _vis09e_rebaseline_problems(base_09e, mut_09e), \
+        'удаление строки VIS135_ENV01_EXTRAS не поймано'
+    # лишняя строка внутри разрешённой функции test_VIS09f VIS-134 — красный
+    mut_09f = cur_09f.replace(
+        '    assert _line_diff_counts(base_env01, cur_env01) == (10, 0), _line_diff_counts(base_env01, cur_env01)',
+        '    assert _line_diff_counts(base_env01, cur_env01) == (10, 0), _line_diff_counts(base_env01, cur_env01)\n'
+        '    # лишняя строка', 1)
+    assert mut_09f != cur_09f and _vis09f_rebaseline_problems(base_09f, mut_09f), \
+        'лишняя строка в test_VIS09f VIS-134 не поймана'
     # 5) правка autoShrink — красный
     base_js = _git_text(f'{BASE}:env/js/deck.js')
     assert base_js
