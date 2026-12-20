@@ -588,3 +588,98 @@ RC_TOKENS=0
 **ALL_PASS (VIS-128/131/134/144/145/146).** Блокировка и ослабление не обнаружены; независимые сверки ноутбуков,
 манифестов, фигур, чисел корпуса и браузерных фактов совпали с отчётом кодера и спекой; расхождения касаются только
 окружения (`--verify`/npipe), бухгалтерии таймингов и законно изменившихся фактов 16-14 (64/36) и `l11[5]`.
+
+---
+
+## Круг 2, раунд 2 (f2, после FIX ревьюера, 2026-12-20)
+
+**Повод:** вердикт ревьюера FIX (`reports/reviewer-VIS-09f.md`, «Круг 2 (f2)»): Б-1 (VIS-145 — мёртвые записи трёх
+fragment-меток не ловились), М-1 (лишний допуск `fn:test_inv_vis102_titles_from_existing_text`), М-2 (устаревшие
+f1-числа в `tests/README.md:476`). Коммит кодера `0913a46` (5 файлов, +62/−4): `tests/test_AI_core_untouched.py`
+(+25/−1), `tests/test_VIS09f.py` (+12/−1), `tests/test_VIS09e.py` (−1), `tests/README.md`, `reports/coder-VIS-09f.md`.
+Дерево чистое по tracked-файлам; чужие untracked `research/`, `docs/design/voice-defense*` — не трогались.
+
+### Б-1 (VIS-145) — исправление и независимая проверка
+
+- Код: `_vis09f_state_errors` при роли в записи VIS09F теперь требует её наличия на дереве: если
+  `metadata.slideshow != {"slide_type": role}` и `_metadata_errors` не дал ошибки про `slideshow`, добавляется
+  «запись мертва: роль metadata.slideshow … снята или не найдена». `_metadata_errors` не менялся (допуск базы
+  `bm == hm → []` для критерия 1 сохранён); прочие слои не тронуты (`git show 0913a46` — только
+  `_vis09f_state_errors` и тесты).
+- Независимый прогон (скрипт `site_out/vis09f/tmp-r2-check.py`, ignored; копии 02 через
+  `_pinned_vis09f_layer_errors`, `_pinned_vis09c_layer_errors`, `_pinned_vis08a_layer_errors`, `_pinned46_layer_errors`,
+  `core_files_errors`):
+  - живое дерево: VIS09F `[]`, VIS09C `[]`, VIS08A `[]`, ENV-46 `[]`, core(02) `[]`;
+  - снятие `slideshow` у `ux2SehMCKRT6`, `ZM2mdk8vdkwn`, `0TbNDT6sd4LV`: VIS09F = ровно
+    `02: запись <cid> (VIS-09f): запись мертва: роль metadata.slideshow 'fragment' снята или не найдена`;
+    VIS09C = `[]`, VIS08A = `[]`, core = `[]` (живость держит именно слой VIS09F, старые защиты зелёные законно);
+  - снятие роли у `c15` (#15): VIS09F — `metadata изменён` + «запись мертва», VIS09C — `metadata изменён`, core —
+    `metadata изменён` (как и было);
+  - лишний `slideshow` у непомеченной `L1I-ZjVVpJYB`: VIS09F и core — `metadata изменён`;
+  - старые мутанты по-прежнему красные: VIS09C — снятие роли `pCN3YAobmTzY` (мертва), VIS08A — правка source `#6`
+    (sha256; ловится и VIS09F);
+  - нетронутая копия: VIS09F/VIS09C/core — `[]`.
+- Мутанты в тестах: `drop_role_ux2`/`drop_role_zm2`/`drop_role_0tb` в
+  `test_vis09f_pinned_layer_guards` (слой красный с «мертва», `core_files_errors == []`) и такой же цикл в
+  `test_inv_vis145_layer_and_chaining`; существующие мутанты (`#15`, новые ячейки, незарегистрированная разметка,
+  `extra_sw/extra_id/extra_meta_key`, недостающая/лишняя запись, чужая задача) сохранены; сцепление
+  VIS09C/VIS08A/ENV-43/46/58a/67 не ослаблено (их слои и мутанты — зелёные/красные как прежде).
+- Замечание (не блокирующее): докстринг `_vis09f_state_errors` не дополнен фразой о новом условии живости роли;
+  поведение и сообщение ошибки однозначны.
+
+### М-1 (allowlist VIS-102) — проверка
+
+- `fn:test_inv_vis102_titles_from_existing_text` удалён из `_VIS09D_F2_ALLOWED` (`tests/test_VIS09e.py`) и
+  `VIS09D_F2_ALLOWED` (`tests/test_VIS09f.py`); оба множества равны и содержат ровно 5 имён:
+  `var:PILOT_DECK`, `var:DECK_SLIDES_TOTAL`, `var:EXPECTED_TITLES`,
+  `fn:test_inv_vis101_browser_pilots_overflow_subset_and_n`, `fn:test_inv_vis103_reading_deck_and_notebooks_untouched`.
+- AST-сверка: `test_inv_vis102_titles_from_existing_text` в `tests/test_VIS09d.py` байт-равна `1ab6539` — допуск
+  убран законно; правка функции теперь будет красной (guard VIS-134/VIS-127 не ослаблен, а ужесточён).
+
+### М-2 (README) — сверка с фактами
+
+Проверено по фактам f2: 513/503, 22/17, 44/23, `over(02) = ∅`, `over(16) = ∅`, 02-11 без сырого числа и с
+«115 520» / чтение `#cell-39`, 16-14 64/36, 02-21 60/32 — все совпадают; `tests/test_ENV01.py`: +19/−0 от
+`8ebcf37`, +13/−0 от `7edd436`, +5/−0 от `aa858c0`, 0 строк f2 (пересчитано difflib); VIS-79/83 не тронуты,
+критические проверки VIS-80/99 сохранены. Дополнительно тестер дописал в перечень allowlist недостающее имя
+`VIS09C_VIS09F2_FNS` (в отчёте кодера оно указано, в строке README его не было) — уточнение документации, инварианты
+не затронуты.
+
+### Прогоны
+
+#### Docker, 4 файла (до правки README тестером)
+
+Команда:
+```
+docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest python -m pytest tests/test_AI_core_untouched.py tests/test_VIS09f.py tests/test_VIS09e.py tests/test_VIS13.py -q -m "not slow" -p no:cacheprovider -rfEs
+```
+Лог `%TEMP%\vis09f2-r2-a.log`; дословные последние строки:
+```
+SKIPPED [4] tests/test_VIS09f.py:596: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+SKIPPED [1] tests/test_VIS09e.py:575: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+SKIPPED [4] tests/test_VIS09e.py:433: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+SKIPPED [1] tests/test_VIS09e.py:888: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+SKIPPED [1] tests/test_VIS09e.py:1151: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+120 passed, 11 skipped in 2273.80s (0:37:53)
+```
+(`rc=0`; headless skip; `test_B13h` не запускался; утечек `http.server 8010` и headless-Chrome до/после нет.)
+
+#### После коммита тестера, чистое дерево
+
+Команда:
+```
+docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest python -m pytest tests/test_AI_core_untouched.py -q -m "not slow" -k "vis09f or vis145" -p no:cacheprovider -rfEs
+```
+Лог `%TEMP%\vis09f2-r2-b.log`; дословные последние строки:
+```
+..                                                                       [100%]
+2 passed, 78 deselected in 62.96s (0:01:02)
+```
+(`rc=0`; дерево чистое по tracked-файлам — коммит тестера `VIS-09f: круг 2 (f2), раунд 2 — VIS-145 после фикса и
+отчёт тестера`; untracked `research/` и `docs/design/voice-defense*` — чужие, не трогались.)
+
+### Итог
+
+**ALL_PASS: VIS-145 PASS (Б-1 снят: мёртвые записи трёх fragment-меток ловятся слоем VIS09F, мутанты красные, сцепление
+VIS09C/VIS08A/ENV-43/46/58a/67 не ослаблено), М-1 PASS (лишний допуск убран, VIS-102 байт-равна `1ab6539`),
+М-2 PASS (README сверен с фактами; дописан `VIS09C_VIS09F2_FNS`).** Остальные инварианты f2 без изменений (PASS).
