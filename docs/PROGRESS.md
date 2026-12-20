@@ -1141,3 +1141,10 @@ passed / 17 skipped, Chrome 16 passed; ревьюер 242 passed / 16 skipped; �
 Chrome 4+16 passed; ревьюер PASS; коммиты `7edd436`, `9e1e300`, `c6a2389`, `cc998ec`, `33bf9a0`; ре-бейзлайн стражей allowlist (Т.5:
 `_env01_guard_problems` база `7edd436` +4; VIS-134 `(10,0)`). Замечание ревьюера: до `fonts.ready` индикатор мигает (48/24 + true) →
 **VIS-136** (todo, S).
+
+**VIS-136 закрыт 2026-12-20 (ревью PASS, `2308173`):** `.deck-overflow` не создаётся до `document.fonts.status === 'loaded'` (`deck.js:353`);
+холодный 16-14: до ready — индикатора нет (862 > 832), после — 48/24, 803 ≤ 832, false; 02-19 — 56/28 → 60/32; 02-1 — до false (954),
+после true (921); тёплый 02-1/`l11[5]` — true; `tests/test_VIS136.py` — 9 тестов; тестер 89 passed / 28 skipped, Chrome 16 passed; ревьюер
+PASS; ре-бейзлайн стражей allowlist (+8 от `7edd436`, +14 от `8ebcf37`) и `_open_slide` в test_VIS09b (ожидание шрифтов); коммиты
+`0d84954`, `8e3fd2a`, `c4c0b21`, `2308173`. **Остаток:** VIS-09f f2 (ждёт 5 ответов заказчика), VIS-08b/c/d (раскатка, спека VIS-08b
+готова), глобальные 149/203 фигур; мелкое — комментарий `test_VIS135.py:1023`.

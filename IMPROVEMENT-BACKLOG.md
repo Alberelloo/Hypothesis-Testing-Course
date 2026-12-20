@@ -2198,7 +2198,13 @@ no-op; тестер 86 passed / 22 skipped, Chrome 4+16 passed; ревьюер 8
 `fonts.ready` без resize; тёплый путь не хуже); VIS-136 (границы; VIS-28/100…104/130/132/133 не ослаблены; детекторы).
 
 ### VIS-136 · Слайды: мигание индикатора переполнения до загрузки шрифтов (холодный deep-link)
-**Статус:** spec (спека `specs/VIS-136.md`, 2026-12-20: Т.1 `deck.js:353` — `if (contentOverflow() && (!document.fonts ||
+**Статус:** **done** (2026-12-20, ревью PASS; коммиты `0d84954` спека, `8e3fd2a` кодер, `c4c0b21` тестер, `2308173` ревьюер; VIS-137/138;
+итог: `deck.js:353` — `contentOverflow() && (!document.fonts || document.fonts.status === 'loaded')`; до `loaded` пометки нет (16-14:
+862 > 832, индикатор false), после — 48/24, 803 ≤ 832, false; 02-19 — 56/28 → 60/32; 02-1 — до false (954), после true (921); тёплый
+02-1/`l11[5]` — true; `tests/test_VIS136.py` — 9 тестов; тестер 89 passed / 28 skipped, Chrome 16 passed; ревьюер PASS (свой замер и
+`Fetch.failRequest`: ready разрешается; зависший запрос — loading и скрытый индикатор — принято); ре-бейзлайны стражей allowlist (+8 от
+`7edd436`, +14 от `8ebcf37`), `_open_slide` в test_VIS09b — ожидание шрифтов; `FROZEN_TEST_FILES` → только 09d; замечания (не блокируют):
+устаревший комментарий `test_VIS135.py:1023`; спека `specs/VIS-136.md`, 2026-12-20: Т.1 `deck.js:353` — `if (contentOverflow() && (!document.fonts ||
 document.fonts.status === 'loaded'))`; до `loaded` пометка `.deck-overflow` не создаётся, после `fonts.ready`/`loadingdone` —
 `refreshSlideAfterFonts()` → `renderSlide()`; `autoShrink`/`contentOverflow`/`fit` байт-равны; Т.2 `tests/test_VIS136.py` — холодный
 16-14 до ready: индикатора нет; после: 48/24, 0 переполнения, false; 02-19 — 60/32; 02-1/l11[5] тёплый — true; детекторы; Т.3 регресс +
