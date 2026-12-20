@@ -300,3 +300,109 @@ KaTeX — задокументированное отступление от Т.
 `test_AI_core_untouched` без слоя, VIS-13 allowlist ровно `_expected_title`/`_vis78_problems`, VIS-80/83
 защищены, `_closing_commit` не ослабляет границу); VIS-104 — PASS (дифф задачи 9 путей ⊆ разрешённых,
 `tool_sha256` 24 = `25a05e1e…1cfa`, TOOL_FILES не тронуты; оговорки по диапазону и Т.7 — выше). Провалов нет.
+
+## Круг 3 (FIX Б-1) — VERDICT
+
+**Вход:** FIX ревьюера (`reports/reviewer-VIS-09d.md`, Б-1), реализация VIS-09d — `b615f1d`, круг 2 — `5c905a8`,
+тестер (круг 2) — `6ec86c1`, отчёт ревьюера — `5e71809`, круг 3 кодера — `713c5dc` (`tests/test_VIS09d.py` и
+`reports/coder-VIS-09d.md`), уточнение спеки — `96aad72`; HEAD на входе — `8cb290a` (VIS-14, тема `VIS-14:` в окно
+VIS-104 не входит). **Дата:** 2026-12-20. **Окружение:** Docker `course-tests:latest` — прогоны (a), (b) и быстрый
+прогон VIS-104; нативно `.venv-tests` — `site/build_site.py` (c), статические/AST/git-проверки. Утечек
+`python -m http.server 8010` не было (`Get-CimInstance Win32_Process`, порт 8010 не слушается), 8765 не трогался;
+`--basetemp` не задавался; `research/` не трогалась, `test_B13h` не гонялся; ничего не устанавливалось.
+
+### Б-1: что проверено (все пункты — PASS)
+
+| Требование Б-1 | Проверка | Результат |
+|---|---|---|
+| `713c5dc` — только тест + отчёт | `git show --stat 713c5dc` | `tests/test_VIS09d.py` (+192/−17) и `reports/coder-VIS-09d.md` — иных путей нет; VIS-100…103-тесты не тронуты |
+| `ALLOWED_RX` содержит `^tests/test_VIS13\.py$`; `FORBIDDEN_RX` его не банит | импорт `tests/test_VIS09d.py` (нативно) | `r'^tests/test_VIS13\.py$' in ALLOWED_RX` — True; `outside_allowed(['tests/test_VIS13.py']) == []`, `in_forbidden(...) == []`; `env/css/app.css` — allowed; `figures/runner.py`, ноутбук 02, `env/manifest.json` — forbidden/outside |
+| Детектор списков: `tests/test_VIS13.py` в allowed, не в banned | `test_inv_vis104_detector_lists` (Docker) | PASSED; при удалении строки из `ALLOWED_RX` `outside_allowed(['tests/test_VIS13.py']) == ['tests/test_VIS13.py']` (try/finally восстанавливает список) — красный |
+| Окно = коммиты задачи (`^VIS-09d:`), учётные игнорируются | воспроизведение `_task_commits`/`_task_paths`/`_closing_commit` на репозитории | коммиты задачи: **`b615f1d`, `5c905a8`, `6ec86c1`, `5e71809`, `713c5dc`** (после этого коммита тестера — ещё и он); учётные `24470b6` (бэклог, PROGRESS, `specs/VIS-08b.md`, `specs/VIS-14.md`, `specs/VIS-09d.md`, `tests/test_ENV01.py`) и `96aad72` (только спека) — `set(paths) ⊆ ACCOUNTING_PATHS` → пропущены; `8cb290a` (VIS-14) — не тема `VIS-09d:` → не входит |
+| Учётный `24470b6` не в диффе задачи; `tests/test_VIS13.py` в диффе | `_task_paths` (12 путей) | `env/README.md`, `env/build.py`, `env/js/deck.js`, `reports/{coder,reviewer,tester}-VIS-09d.md`, `tests/README.md`, `tests/test_ENV01.py`, `tests/test_VIS09b.py`, `tests/test_VIS09c.py`, `tests/test_VIS09d.py`, `tests/test_VIS13.py`. Четырёх учётных путей `24470b6` (`IMPROVEMENT-BACKLOG.md`, `docs/PROGRESS.md`, `specs/VIS-08b.md`, `specs/VIS-14.md`) нет; `tests/test_ENV01.py` — из `b615f1d` (разрешён), `specs/VIS-09d.md` — из спеки/уточнения |
+| Закрывающий — последний коммит темы `VIS-09d:`, меняющий `tests/test_VIS09d.py` | `_closing_commit` | на входе — `713c5dc` (не `5e71809`-отчёт и не учётный); после этого коммита — коммит тестера |
+| `test_inv_vis104_boundary_task_diff_within_allowed` зелёный | прогон (a) Docker | PASSED (в составе 104 passed) |
+| Не ослаблено: мутант «коммит задачи с `figures/runner.py`» → красный | независимый прогон `_task_paths`/`in_forbidden`/`outside_allowed` на синтетической истории (`%TEMP%\vis09d-r3-mutants.py`) и `test_inv_vis104_detector_synthetic_history` (Docker) | мутант входит в `_task_commits`; `in_forbidden == ['figures/runner.py']`, `outside_allowed == ['figures/runner.py']` — красный |
+| Не ослаблено: мутант «учётный коммит, меняющий не только учётные пути» → красный | там же | коммит `VIS-09d: учёт` с `IMPROVEMENT-BACKLOG.md` + `figures/runner.py` НЕ пропущен (`acc in _task_commits` — True); `figures/runner.py` ∈ `in_forbidden` и `outside_allowed` — красный |
+| `tests/test_VIS13.py` вне allowed → красный (детектор) | прямое удаление rx из `ALLOWED_RX` + `test_inv_vis104_detector_lists` | `outside_allowed(['tests/test_VIS13.py']) == ['tests/test_VIS13.py']`; в тесте — PASSED |
+
+### Найденный и исправленный тестером дефект теста круга 3 (не ослабление)
+
+1. **Дубль определений в `tests/test_VIS09d.py`: `_synthetic_repo` (дважды) и `test_inv_vis104_detector_synthetic_history`
+   (дважды).** Кодер вставил новый блок *перед* старым, а старый не удалил: вторая (старая) функция перекрывала
+   новую, поэтому pytest выполнял старый синтетический тест, а новые кейсы (окно по теме, закрывающий, учётные
+   коммиты, мутанты) **фактически не запускались** — этим объясняется «зелёный» прогон кодера. Старые дубли
+   удалены; новый синтетический тест теперь исполняется (Docker: `tests/test_VIS09d.py -k vis104` → `3 passed,
+   9 deselected in 9.38s`).
+2. После удаления дубля новый синтетический тест упал на двух собственных слишком узких ожиданиях (они не
+   ослабляют проверку, а исправляют её под факты):
+   - полный дифф `spec..HEAD` включает и учётные пути коммита-«учёта» (они forbidden по общим спискам), поэтому
+     `in_forbidden(_paths(spec, 'HEAD')) == ['figures/runner.py']` ложно; исправлено на: `figures/runner.py`
+     в полном диффе и `set(in_forbidden(full)) - ACCOUNTING_PATHS == {'figures/runner.py'}`, а в диффе задачи
+     `figures/runner.py` отсутствует;
+   - в мутанте «учёт + `figures/runner.py`» пути содержат также `IMPROVEMENT-BACKLOG.md`, поэтому точное
+     равенство `['figures/runner.py']` ложно; исправлено на: мутант не пропущен `_task_commits` и
+     `figures/runner.py` ∈ `in_forbidden`/`outside_allowed`.
+   Окно/фильтрация коммитов, граничный тест и детектор списков не тронуты; проверки мутантов сохранены.
+3. `tests/test_VIS09d.py` после исправлений — 12 функций-тестов (10 структурных + 2 браузерных), как и в круге 2.
+
+### VIS-100…VIS-103 — не менялись (PASS)
+
+- AST-сверка `6ec86c1` → `713c5dc`: изменены/добавлены только VIS-104-функции (`_closing_commit`, `_commit_paths`,
+  `_commit_subject`, `_task_commits`, `_task_paths`, `banned_effective`, `_implementation_commit` — только docstring,
+  `test_inv_vis104_boundary_task_diff_within_allowed`, `test_inv_vis104_detector_lists`, синтетический тест);
+  `_vis100_problems`, `_vis101_problems`, `_vis102_problems`, `_ladder_probe_js`, `_katex_ladder_js` и все
+  `test_inv_vis100…103_*` (структурные, детекторные, браузерные) — **SAME** (побайтно по AST).
+- Пол 2N на KaTeX задокументирован в спеке (уточнение формана, `96aad72`, Т.1); детекторы круга 2 (`hasKatex`,
+  лестница KaTeX, мутанты) не ослаблены.
+- Детекторы тестера (`6ec86c1`) не ослаблены: правки круга 3 — только VIS-104-блок.
+
+### Прогоны (дословно)
+
+#### (a) Docker, 5 файлов, `-m "not slow"`
+
+Команда:
+```
+docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest python -m pytest tests/test_VIS09d.py tests/test_VIS13.py tests/test_ENV01.py tests/test_VIS09b.py tests/test_VIS09c.py -q -m "not slow" -p no:cacheprovider -rfEs
+```
+Лог `%TEMP%\vis09d-t3-a.log`; последние строки:
+```
+..........ss............................................................ [ 64%]
+.........ssssss.........................                                 [100%]
+=========================== short test summary info ============================
+SKIPPED [2] tests/test_VIS09d.py:898: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+SKIPPED [6] tests/test_VIS09b.py:1615: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+104 passed, 8 skipped in 204.10s (0:03:24)
+RC=0
+```
+(В составе: `test_VIS09d.py` — 10 passed, 2 skipped; `test_VIS13.py` — 15 passed; `test_ENV01.py` — passed;
+`test_VIS09b.py`, `test_VIS09c.py` — passed/skip.)
+
+#### (b) Docker, после коммита, чистое дерево
+
+Команда:
+```
+docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest python -m pytest tests/test_VIS09d.py tests/test_VIS13.py -q -m "not slow" -p no:cacheprovider -rfEs
+```
+Лог `%TEMP%\vis09d-t3-b.log`; последние строки — см. ниже (дополнено после коммита).
+
+#### (c) Нативно: сборка сайта
+
+```
+$env:PYTHONUTF8='1'; .venv-tests\Scripts\python.exe site\build_site.py
+lessons: 24
+playbook pages: 5
+bank pages: 9
+env: lessons 24, slides 513
+RC=0
+```
+Лог `%TEMP%\vis09d-t3-c.log`.
+
+### Итог круга 3
+
+**Б-1 закрыт: VIS-104 — PASS.** Окно VIS-104 считается по коммитам темы `VIS-09d:` без учётных коммитов формана
+(`24470b6`, `96aad72`), `tests/test_VIS13.py` разрешён и в списках, и в граничном тесте (круг 2 покрыт), учётные
+пути в дифф задачи не входят; мутанты «коммит задачи с `figures/runner.py`» и «учётный коммит с неучётным путём»
+красные, детектор `tests/test_VIS13.py` вне allowlist красный. Замечание ревьюеру: синтетический тест кодера был
+перекрыт дублем и не исполнялся — исправлено тестером (удалены дубли, уточнены два ожидания самого синтетического
+теста, логика окна/мутантов не изменена). VIS-100…VIS-103 — без изменений, PASS.

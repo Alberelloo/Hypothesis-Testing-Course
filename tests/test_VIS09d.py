@@ -861,8 +861,11 @@ def test_inv_vis104_detector_synthetic_history(tmp_path):
     assert outside_allowed(paths) == [] and in_forbidden(paths) == []
     for rel in ACCOUNTING_PATHS:
         assert rel not in paths, rel
+    # полный дифф START..HEAD (без фильтра коммитов задачи) видит и учётные пути, и правку после
+    # закрывающего; в диффе задачи (по коммитам темы VIS-09d:) ни тех, ни другой нет
+    head_forbidden = in_forbidden(_paths(spec, 'HEAD', cwd=repo))
     assert 'figures/runner.py' in _paths(spec, 'HEAD', cwd=repo)
-    assert in_forbidden(_paths(spec, 'HEAD', cwd=repo)) == ['figures/runner.py']
+    assert set(head_forbidden) - ACCOUNTING_PATHS == {'figures/runner.py'}, head_forbidden
     assert 'figures/runner.py' not in paths
     # коммит задачи с запрещённым путём — красный
     repo, (_base, spec, impl, _later) = _synthetic_repo(tmp_path / 'mutant', [
@@ -875,59 +878,16 @@ def test_inv_vis104_detector_synthetic_history(tmp_path):
     assert in_forbidden(mutant) == ['figures/runner.py']
     assert outside_allowed(mutant) == ['figures/runner.py']
     # «учётный» коммит с запрещённым путём (не только учётные файлы) — не игнорируется, красный
-    repo, (_base, spec, _accounting, _later) = _synthetic_repo(tmp_path / 'accounting_mutant', [
+    repo, (_base, spec, acc, _later) = _synthetic_repo(tmp_path / 'accounting_mutant', [
         ('base', ['README.md']),
         ('spec', ['specs/VIS-09d.md']),
         ('VIS-09d: учёт', ['IMPROVEMENT-BACKLOG.md', 'figures/runner.py']),
         ('после', ['tests/test_B05.py']),
     ])
+    assert acc in _task_commits(cwd=repo, start=spec), 'коммит с неучётным путём не должен игнорироваться'
     acc_paths = _task_paths(cwd=repo, start=spec)
-    assert in_forbidden(acc_paths) == ['figures/runner.py']
-    assert outside_allowed(acc_paths) == ['figures/runner.py']
-
-
-def _synthetic_repo(tmp_path, commits):
-    repo = tmp_path / 'repo'
-    repo.mkdir(parents=True)
-    if _git('init', '-q', cwd=repo) is None:
-        pytest.skip('в окружении нет git: синтетическая история для детектора невозможна')
-    shas = []
-    for msg, rels in commits:
-        for rel in rels:
-            path = repo / rel
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(msg + '\n', encoding='utf-8')
-        ok = _git('add', '-A', cwd=repo) is not None
-        ok = ok and _git('-c', 'user.name=vis09d', '-c', 'user.email=vis09d@example.com',
-                         'commit', '-q', '-m', msg, cwd=repo) is not None
-        head = _git('rev-parse', 'HEAD', cwd=repo) if ok else None
-        sha = head.decode('ascii').strip() if head else None
-        assert sha and sha not in shas, f'синтетический коммит «{msg}» не создан'
-        shas.append(sha)
-    return repo, shas
-
-
-def test_inv_vis104_detector_synthetic_history(tmp_path):
-    """VIS-104, детектор на синтетической истории: правка после закрывающего коммита не входит в дифф задачи;
-    запрещённый путь внутри задачи ловится; путь вне списка — outside_allowed."""
-    repo, (base, spec, task, _later) = _synthetic_repo(tmp_path / 'later', [
-        ('base', ['README.md']), ('spec', ['specs/VIS-09d.md']),
-        ('task', ['tests/test_VIS09d.py', 'env/js/deck.js']),
-        ('later', ['figures/runner.py'])])
-    assert _implementation_commit(cwd=repo) == task
-    assert _start_commit(cwd=repo) == spec
-    paths = _paths(spec, task, cwd=repo)
-    assert paths == ['env/js/deck.js', 'tests/test_VIS09d.py'], paths
-    assert outside_allowed(paths) == [] and in_forbidden(paths) == []
-    assert 'figures/runner.py' in _paths(spec, 'HEAD', cwd=repo)
-    assert in_forbidden(_paths(spec, 'HEAD', cwd=repo)) == ['figures/runner.py']
-    repo, (base, spec, task, _later) = _synthetic_repo(tmp_path / 'mutant', [
-        ('base', ['README.md']), ('spec', ['specs/VIS-09d.md']),
-        ('task', ['tests/test_VIS09d.py', 'figures/runner.py']),
-        ('later', ['tests/test_B05.py'])])
-    mutant = _paths(spec, task, cwd=repo)
-    assert in_forbidden(mutant) == ['figures/runner.py']
-    assert outside_allowed(mutant) == ['figures/runner.py']
+    assert 'figures/runner.py' in in_forbidden(acc_paths), acc_paths
+    assert 'figures/runner.py' in outside_allowed(acc_paths), acc_paths
 
 
 # ---------------------------------------------------------------- браузерные проверки (headless; без браузера — skip)
