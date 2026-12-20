@@ -49,9 +49,9 @@ TOKENS = ROOT / 'design' / 'tokens.json'
 COURSE = ROOT / '1. Дизайн и анализ экспериментов'
 
 PILOTS = {'02': 'l02', '16': 'l16'}
-PILOT_DECK = {'l02': 20, 'l16': 16}
+PILOT_DECK = {'l02': 22, 'l16': 17}
 READING_SLIDES = 513
-DECK_SLIDES_TOTAL = 500
+DECK_SLIDES_TOTAL = 503
 SCHEMA_VERSION = 2
 
 # VIS-101: переполненные слайды 02/16 ДО (а) (specs/VIS-09d.md Ф.9, номера n колоды 0-based).
@@ -60,13 +60,16 @@ PRE_OVERFLOW = {
     'l16': {13, 14},
 }
 
-# VIS-102: таблица «слайд → новый заголовок → правило» (specs/VIS-09d.md Т.2).
+# VIS-102: таблица «слайд → новый заголовок → правило» (specs/VIS-09d.md Т.2; f2 VIS-09f — новая нумерация).
 EXPECTED_TITLES = {
-    ('l02', 19): ('Итоги', 'ATX relaxed'),
+    ('l02', 2): ('Ключевая идея РКИ заключается в случайном распределении участников', 'bold-лид'),
+    ('l02', 3): ('Идеальное тестирование', 'предшествующий ATX H2'),
+    ('l02', 21): ('Итоги', 'ATX relaxed'),
     ('l16', 11): ('Визуализация и интерпретация графиков', 'предшествующий ATX H2'),
     ('l16', 13): ('Пример: корпус A/B-тестов компании', 'предшествующий ATX H2'),
     ('l16', 14): ('Что получилось', 'bold-лид'),
-    ('l16', 15): ('Эффект малых исследований', 'предшествующий ATX H3'),
+    ('l16', 15): ('Пример: корпус A/B-тестов компании', 'предшествующий ATX H2'),
+    ('l16', 16): ('Эффект малых исследований', 'предшествующий ATX H3'),
 }
 
 # VIS-104: база разведки specs/VIS-09d.md; START — родитель первого коммита, добавившего tests/test_VIS09d.py.
@@ -595,8 +598,8 @@ def test_inv_vis102_detectors_rule_order_window_and_source():
 # ---------------------------------------------------------------- VIS-103: чтение/колода не задеты
 
 def test_inv_vis103_reading_deck_and_notebooks_untouched(built_site):
-    """VIS-103: sum(slides)=513, sum(deck_slides)=500, 02=20/16=16; schema_version=2; ноутбуки 02/16 байт-равны
-    базе; manifest/data согласованы."""
+    """VIS-103: sum(slides)=513, sum(deck_slides)=503, 02=22/16=17; schema_version=2; ноутбуки 02/16 на снимке
+    VIS-09d (старт → закрывающий коммит VIS-09d) байт-равны (текущее f2-состояние держат VIS-134/146)."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     assert manifest.get('schema_version') == SCHEMA_VERSION
@@ -612,14 +615,18 @@ def test_inv_vis103_reading_deck_and_notebooks_untouched(built_site):
         assert data.get('schema_version') == SCHEMA_VERSION
         assert len(data['deck']['slides']) == count
         assert by_slug[slug]['deck_slides'] == len(data['deck']['slides'])
-    # Ноутбуки 02/16 байт-равны базе задачи (metadata.slideshow не трогался).
+    # Историческая проверка VIS-09d: ноутбуки 02/16 байт-равны между START VIS-09d и его закрывающим коммитом
+    # (не текущему дереву: VIS-09f f2 меняет 02/16; текущее состояние держат VIS-134/146).
     base = _base_commit()
+    closing = _closing_commit()
+    assert closing is not None and closing != base, 'нет закрывающего коммита VIS-09d'
     for num, slug in PILOTS.items():
         rel = _pilot_nb_path(num).relative_to(ROOT).as_posix()
         base_bytes = _git('show', f'{base}:{rel}')
-        assert base_bytes is not None, (base, rel)
+        close_bytes = _git('show', f'{closing}:{rel}')
+        assert base_bytes is not None and close_bytes is not None, (base, closing, rel)
         assert hashlib.sha256(base_bytes).hexdigest() == \
-            hashlib.sha256(_pilot_nb_path(num).read_bytes()).hexdigest(), (slug, 'ноутбук изменён')
+            hashlib.sha256(close_bytes).hexdigest(), (slug, 'ноутбук изменён в VIS-09d')
 
 
 # ---------------------------------------------------------------- VIS-104: границы 09d
@@ -1001,9 +1008,10 @@ def _browser_overflow_facts(env26, cdp, origin, slug, count):
 
 
 def test_inv_vis101_browser_pilots_overflow_subset_and_n(built_site):
-    """VIS-101 (браузер, 02/16): множество переполненных после (а) ⊆ PRE_OVERFLOW; на каждом переполненном
-    --slide-font-body == N (лестница исчерпана); на непереполненных кегль сброшен к дефолту (removeProperty);
-    видимый текст ≥ N × k; индикатор не на «невидимых» слайдах."""
+    """VIS-101 (браузер, 02/16, f2): переполненных нет (over=∅); SHRUNK_OK — измеренный набор слайдов без
+    переполнения с телом < дефолта (02: {10,12,13,17,21}); на них N ≤ body ≤ дефолт и title ≥ floor, на прочих
+    body/title = дефолты; видимый текст ≥ N × k; индикатор не на «невидимых» слайдах."""
+    SHRUNK_OK = {'l02': {10, 12, 13, 17, 21}, 'l16': set()}
     env26 = _browser()
     env_dir = _built_env(built_site)
     n = _min_font()
@@ -1017,16 +1025,15 @@ def test_inv_vis101_browser_pilots_overflow_subset_and_n(built_site):
                 facts = _browser_overflow_facts(env26, cdp, origin, slug, count)
                 facts_out[slug] = facts
                 over = {k for k, v in facts.items() if v['indicator']}
-                assert over <= PRE_OVERFLOW[slug], (slug, 'новое переполнение', sorted(over - PRE_OVERFLOW[slug]))
+                assert over == set(), (slug, 'переполнение после f2', sorted(over))
+                assert over <= PRE_OVERFLOW[slug], (slug, 'переполнение вне PRE_OVERFLOW')
                 for k, v in facts.items():
                     assert v['visibleCount'] > 0, (slug, k, v)
                     assert v['minSize'] >= n * v['k'] - 0.5, (slug, k, v, n)
                     assert v['overflow'] != 'hidden', (slug, k, v)
                     body = float(v['body'].replace('px', ''))
                     title = float(v['title'].replace('px', ''))
-                    if v['indicator']:
-                        assert body == n, (slug, k, 'переполнение не при N', v['body'])
-                    elif k in PRE_OVERFLOW[slug]:
+                    if k in SHRUNK_OK[slug]:
                         # слайд сократил переполнение автокеглем и влез: тело < дефолта, но ≥ N
                         assert n <= body <= font['body'], (slug, k, 'кегль вне [N, дефолт]', v['body'])
                         assert title >= n, (slug, k, v['title'])

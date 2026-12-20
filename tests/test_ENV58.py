@@ -93,7 +93,7 @@ DARK_TEXT = "#e8eaed"     # figures/restyle.py: DARK_TEXT (--text тёмной �
 # `assets/l02_power_n.png`/`assets/l02_peeking.png` — вне ENV-178 (их держит VIS-92 в test_VIS08a.py).
 ILLUSTRATIONS = {}
 ILLUSTRATION_FILES = {
-    "#6": "assets/l02_evidence_pyramid.png",           # пирамида иерархии доказательности
+    "c6": "assets/l02_evidence_pyramid.png",           # пирамида иерархии доказательности (VIS-09f f2: metadata.id=c6)
     "EKCHvEqVdW_c": "assets/l02_pregnancy_test.jpeg",  # ошибки I и II рода
 }
 
@@ -157,7 +157,7 @@ def illustration_file_errors(nb, base_dir=None):
 
 def test_inv_178_l02_markdown_has_no_base64_images():
     """ENV-178 (T.5 VIS-08a: base64 → assets): в markdown л02 base64 нет; две иллюстрации — файлы `assets/` в своих
-    ячейках (`#6` — пирамида доказательности, `EKCHvEqVdW_c` — ошибки I/II рода); обе бывшие ячейки
+    ячейках (`c6` — пирамида доказательности, `EKCHvEqVdW_c` — ошибки I/II рода); обе бывшие ячейки
     (`BkqrvZre9LbJ`, `W_q-Fxdq-JWW`) — текст без вставок."""
     nb = _load(_notebook_path())
     assert base64_image_errors(nb) == []
@@ -167,7 +167,7 @@ def test_inv_178_l02_markdown_has_no_base64_images():
         assert by[cid]["cell_type"] == "markdown" and "base64" not in _src(by[cid]), cid
     assert "Может быть, есть смысл досрочно остановить эксперимент" in _src(by[ANCHOR])   # текст ячеек не тронут
     assert "2. Гарантии критерия рассчитаны на заранее фиксированную выборку" in _src(by[AFTER])
-    assert "assets/l02_evidence_pyramid.png" in _src(nb["cells"][6])      # ячейка #6 (без id)
+    assert "assets/l02_evidence_pyramid.png" in _src(by["c6"])            # ячейка c6 (VIS-09f f2: metadata.id)
     assert "assets/l02_pregnancy_test.jpeg" in _src(by["EKCHvEqVdW_c"])
 
 

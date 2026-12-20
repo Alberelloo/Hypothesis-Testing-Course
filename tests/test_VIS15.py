@@ -42,6 +42,7 @@ TESTS = ROOT / "tests"
 COURSE = ROOT / "1. Дизайн и анализ экспериментов"
 C1 = "1. Дизайн и анализ экспериментов"
 PRE = "aa858c0"  # HEAD перед VIS-15 (база сравнения границ; спека VIS-15 добавлена в a7a71cd)
+PRE_F2 = "1ab6539"  # снимок перед VIS-09f f2 (исторические сравнения VIS-142 ведутся к нему, не к живому дереву)
 NB04 = COURSE / "04. Множественное тестирование гипотез" / "lecture.ipynb"
 PAGES = {"02": "docs/course-1/l02.ipynb", "05": "docs/course-1/l05.ipynb",
          "10": "docs/course-1/l10.ipynb", "12": "docs/course-1/l12.ipynb"}
@@ -136,7 +137,7 @@ def _git(*args, cwd=ROOT):
 
 def _git_text(spec, cwd=ROOT):
     out = _git("show", spec, cwd=cwd)
-    return out.decode("utf-8") if out is not None else None
+    return out.decode("utf-8").replace("\r\n", "\n") if out is not None else None
 
 
 def _j(x):
@@ -493,7 +494,7 @@ def test_inv_vis141_env16_counts(built_site):
     (raw_g, raw_c), groups_by, n_lessons = _raw_env_totals(env06.env)
     assert n_lessons == 24, n_lessons
     assert (raw_g, raw_c) == (55, 122), (raw_g, raw_c)
-    assert groups_by["02"] == [[83, 84, 85]], groups_by["02"]
+    assert groups_by["02"] == [[85, 86, 87]], groups_by["02"]
     assert groups_by["04"] == [[64, 65]], groups_by["04"]
     env06_src = (TESTS / "test_ENV06.py").read_text(encoding="utf-8")
     assert "assert total_groups == 55" in env06_src
@@ -537,12 +538,12 @@ def test_inv_vis141_detectors():
 
     base_pair, base_groups, _ = _raw_env_totals(env)
     assert base_pair == (55, 122)
-    assert base_groups["02"] == [[83, 84, 85]]
+    assert base_groups["02"] == [[85, 86, 87]]
 
     def drop_middle(num, nb):
         if num == "02":
             nb = copy.deepcopy(nb)
-            del nb["cells"][84]
+            del nb["cells"][86]
         return nb
 
     mut_pair, _, _ = _raw_env_totals(env, drop_middle)
@@ -599,27 +600,28 @@ def test_inv_vis142_restricted_nodes_and_frozen_areas():
     for rel, allowed in RESTRICTED_NODES.items():
         base_src = _git_text(f"{PRE}:{rel}")
         assert base_src is not None, rel
-        cur_src = (ROOT / rel).read_text(encoding="utf-8")
+        cur_src = _git_text(f"{PRE_F2}:{rel}")
+        assert cur_src is not None, (PRE_F2, rel)
         probs = _restricted_problems(base_src, cur_src, allowed)
         assert probs == [], (rel, probs[:10])
         assert all(k in _top_sources(cur_src) for k in allowed), (rel, sorted(allowed))
-    # test_Q16 не менялся
+    # test_Q16 не менялся (снимок PRE_F2; VIS-09f f2 его не трогает)
     base_q16 = _git_text(f"{PRE}:tests/test_Q16.py")
-    assert base_q16 and (ROOT / "tests" / "test_Q16.py").read_text(encoding="utf-8") == base_q16
-    # все прочие пути (включая агрегаторы B-трека) не изменены относительно PRE (учётные — отдельно)
-    changed = _git("diff", "--name-only", PRE) or b""
+    assert base_q16 and _git_text(f"{PRE_F2}:tests/test_Q16.py") == base_q16
+    # все прочие пути (включая агрегаторы B-трека) не изменены относительно PRE на снимке PRE_F2
+    changed = _git("diff", "--name-only", PRE, PRE_F2) or b""
     changed = [ln for ln in changed.decode("utf-8").splitlines() if ln]
     outside = [p for p in changed if p not in ACCOUNTING_PATHS
                and not any(re.match(rx, p) for rx in ALLOWED_RX)]
     assert outside == [], f"изменены файлы вне разрешённых путей: {outside}"
-    frozen = _git("diff", "--name-only", PRE, "--", "1. Дизайн и анализ экспериментов", "figures", "site",
+    frozen = _git("diff", "--name-only", PRE, PRE_F2, "--", "1. Дизайн и анализ экспериментов", "figures", "site",
                   "env", "design", "course_viz", "reports/viz-figures.json")
     assert frozen is not None
     assert [ln for ln in frozen.decode("utf-8").splitlines() if ln] == [], "замороженные области изменены"
-    # детектор: лишняя функция в test_VIS09e.py — красный
+    # детектор: лишняя функция в test_VIS09e.py — красный (снимок PRE_F2)
     base_09e = _git_text(f"{PRE}:tests/test_VIS09e.py")
-    cur_09e = (TESTS / "test_VIS09e.py").read_text(encoding="utf-8")
-    assert base_09e
+    cur_09e = _git_text(f"{PRE_F2}:tests/test_VIS09e.py")
+    assert base_09e and cur_09e
     assert _restricted_problems(base_09e, cur_09e + "\n\ndef _unexpected_helper():\n    return 1\n",
                                 RESTRICTED_NODES["tests/test_VIS09e.py"]), "лишний узел в test_VIS09e не пойман"
     # детектор: правка body-функции вне разрешённых — красный
@@ -636,7 +638,8 @@ def test_inv_vis142_restricted_outside_bytes_equal():
     for rel, allowed in RESTRICTED_NODES.items():
         base_src = _git_text(f"{PRE}:{rel}")
         assert base_src is not None, rel
-        cur_src = (ROOT / rel).read_text(encoding="utf-8")
+        cur_src = _git_text(f"{PRE_F2}:{rel}")
+        assert cur_src is not None, (PRE_F2, rel)
         base_out = _outside_lines(base_src, allowed)
         cur_out = _outside_lines(cur_src, allowed)
         assert base_out == cur_out, (rel, [

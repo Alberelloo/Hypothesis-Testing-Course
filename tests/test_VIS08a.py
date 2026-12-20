@@ -837,6 +837,11 @@ def test_inv_vis97_core_layer_and_sources():
         nb = _load_nb(_nb_path(key))
         pre = _pre_nb(key)
         assert _src(nb['cells'][-1]).lstrip().startswith('## Источники'), key
+        b_ai_proj = None
+        if key == '02':
+            ai_base = ai.resolve_base()
+            b_ai_proj = ai._base_pos_cells(
+                ai._base_nb(ai_base, ai._env42b_rel(ai_base, key)), key)
         # существующие ячейки вне записи — байт-в-байт (по JSON-ключам)
         cur_proj = ai._base_pos_cells(nb, key)
         pre_proj = ai._base_pos_cells(pre, key)
@@ -845,6 +850,14 @@ def test_inv_vis97_core_layer_and_sources():
             rid = ai._cell_id(p) if p else None
             rid = rid if rid else f'#{i}'
             if c is None or (key, rid) in ai.PINNED_EDITS_VIS08A['deleted']:
+                continue
+            vis09f = ai.PINNED_EDITS_VIS09F['cells'].get((key, rid)) if key == '02' else None
+            if vis09f is not None:
+                # VIS-09f f2: ячейка с записью слоя сверяется по правилу VIS09F (база AI-04 → дерево)
+                rec9c = ai.PINNED_EDITS_VIS09C.get((key, rid))
+                role = rec9c['slideshow']['slide_type'] if rec9c is not None else vis09f.get('slideshow')
+                errs = ai._vis09f_state_errors(f'{key}: {rid}', key, rid, b_ai_proj[i], c, vis09f, role)
+                assert errs == [], (key, rid, errs)
                 continue
             rec = ai._pinned_vis08a_cells(key).get(rid)
             if rec is not None and _sha(_src(c)) == rec['sha256']:
@@ -1043,8 +1056,57 @@ def _all_notebooks():
     return sorted(p for p in COURSE.glob('*/lecture.ipynb')) + sorted(p for p in COURSE.glob('*/practice.ipynb'))
 
 
+def _vis99_slideshow_problems(cur, pre, key, ai):
+    """VIS-99 (f2): metadata.slideshow не-пилотов равен PRE; 02/16 — PRE + зарегистрированные роли VIS09F
+    (02: 3 fragment + 2 новые slide = 44; 16: ObB5JDRHXL_Z fragment + новая b10d-estimate-res-md-2 slide = 23)."""
+    problems = []
+    if key in ('02', '16'):
+        cur_proj = ai._base_pos_cells(cur, key)
+        pre_proj = ai._base_pos_cells(pre, key)
+        if len(cur_proj) != len(pre_proj):
+            return [f'{key}: проекции {len(cur_proj)} != {len(pre_proj)}']
+        exp = [((c or {}).get('metadata') or {}).get('slideshow') for c in pre_proj]
+        pos = {ai._cell_id(c): i for i, c in enumerate(pre_proj) if c and ai._cell_id(c)}
+        marks = (('ux2SehMCKRT6', 'fragment'), ('ZM2mdk8vdkwn', 'fragment'), ('0TbNDT6sd4LV', 'fragment')) \
+            if key == '02' else (('ObB5JDRHXL_Z', 'fragment'),)
+        for cid, role in marks:
+            if cid not in pos:
+                problems.append(f'{key}: нет ячейки {cid} в PRE')
+            else:
+                exp[pos[cid]] = {'slide_type': role}
+        got = [((c or {}).get('metadata') or {}).get('slideshow') for c in cur_proj]
+        if got != exp:
+            problems.append(f'{key}: карта slideshow не равна PRE + VIS-09F')
+        new = ai._pinned_vis09f_new_cells(key) if key == '02' else {
+            'b10d-estimate-res-md-2': {'metadata': {'slideshow': {'slide_type': 'slide'}}}}
+        for cid, rec in new.items():
+            hits = [c for c in cur['cells'] if ai._cell_id(c) == cid]
+            if len(hits) != 1:
+                problems.append(f'{key}: новой ячейки {cid} нет/дубль')
+            elif (hits[0].get('metadata') or {}).get('slideshow') != rec['metadata']['slideshow']:
+                problems.append(f'{key}: slideshow новой ячейки {cid} не совпадает с записью')
+        marked = sum(1 for c in cur['cells'] if (c.get('metadata') or {}).get('slideshow'))
+        want = 44 if key == '02' else 23
+        if marked != want:
+            problems.append(f'{key}: помеченных ячеек {marked}, ожидалось {want}')
+        return problems
+    if key in KEYS:
+        cur_proj = ai._base_pos_cells(cur, key)
+        pre_proj = ai._base_pos_cells(pre, key)
+        if len(cur_proj) != len(pre_proj):
+            problems.append(f'{key}: проекции не равны')
+        elif [((c or {}).get('metadata') or {}).get('slideshow') for c in cur_proj] != \
+                [((c or {}).get('metadata') or {}).get('slideshow') for c in pre_proj]:
+            problems.append(f'{key}: slideshow изменён')
+    elif [(c.get('metadata') or {}).get('slideshow') for c in cur['cells']] != \
+            [(c.get('metadata') or {}).get('slideshow') for c in pre['cells']]:
+        problems.append(f'{key}: slideshow изменён')
+    return problems
+
+
 def test_inv_vis99_slideshow_unchanged():
-    """VIS-99: metadata.slideshow во всех 24 ноутбуках байт-равен состоянию до VIS-08a (PRE); 02 — 39 пометок."""
+    """VIS-99 (f2): metadata.slideshow 22 не-пилотов байт-равен PRE; 02 — PRE + роли VIS09F (3 fragment + 2 slide = 44);
+    16 — PRE + ObB5JDRHXL_Z fragment + b10d-estimate-res-md-2 slide = 23."""
     ai = _load_ai()
     notebooks = _all_notebooks()
     assert len(notebooks) == 24, len(notebooks)
@@ -1055,27 +1117,33 @@ def test_inv_vis99_slideshow_unchanged():
         assert pre_raw is not None, rel
         pre = json.loads(pre_raw.decode('utf-8'))
         key = path.parent.name.split('.', 1)[0]
-        if key in KEYS:
-            # удалённые VIS-08a ячейки стоят None на базовой позиции — сравниваем slideshow клетка-в-клетку
-            cur_proj = ai._base_pos_cells(cur, key)
-            pre_proj = ai._base_pos_cells(pre, key)
-            assert len(cur_proj) == len(pre_proj), rel
-            assert [((c or {}).get('metadata') or {}).get('slideshow') for c in cur_proj] == \
-                   [((c or {}).get('metadata') or {}).get('slideshow') for c in pre_proj], rel
-        else:
-            assert [(c.get('metadata') or {}).get('slideshow') for c in cur['cells']] == \
-                   [(c.get('metadata') or {}).get('slideshow') for c in pre['cells']], rel
+        assert _vis99_slideshow_problems(cur, pre, key, ai) == [], (key, _vis99_slideshow_problems(cur, pre, key, ai))
     nb02 = _load_nb(_nb_path('02'))
-    assert sum(1 for c in nb02['cells'] if (c.get('metadata') or {}).get('slideshow')) == 39
+    assert sum(1 for c in nb02['cells'] if (c.get('metadata') or {}).get('slideshow')) == 44
+    nb16, pre16 = _load_nb(_nb_path('16')), _pre_nb('16')
+    assert _vis99_slideshow_problems(nb16, pre16, '16', ai) == []
+    assert sum(1 for c in nb16['cells'] if (c.get('metadata') or {}).get('slideshow')) == 23
+    assert any(ai._cell_id(c) == 'uXne4pn7mQgA-2' for c in nb02['cells'])
+    assert any(ai._cell_id(c) == 'b10d-estimate-res-md-2' for c in nb16['cells'])
 
 
 def test_inv_vis99_detector_changed_slideshow_caught():
-    """VIS-99, детектор: изменённая роль slideshow в копии — расхождение карты."""
+    """VIS-99, детектор: изменённая роль slideshow (E2tV7JY0ibGs) и лишняя/подменённая метка новой ячейки — красные."""
     ai = _load_ai()
     nb = _load_nb(_nb_path('02'))
     pre = _pre_nb('02')
-    assert _slide_map(nb, '02', ai) == _slide_map(pre, '02', ai)
+    assert _vis99_slideshow_problems(nb, pre, '02', ai) == []
     bad = copy.deepcopy(nb)
     cell = next(c for c in bad['cells'] if _cid(c) == 'E2tV7JY0ibGs')
     cell['metadata']['slideshow'] = {'slide_type': 'slide'}
-    assert _slide_map(bad, '02', ai) != _slide_map(pre, '02', ai)
+    assert _vis99_slideshow_problems(bad, pre, '02', ai)
+    bad = copy.deepcopy(nb)
+    cell = next(c for c in bad['cells'] if _cid(c) == 'uXne4pn7mQgA-2')
+    cell['metadata']['slideshow'] = {'slide_type': 'fragment'}
+    assert _vis99_slideshow_problems(bad, pre, '02', ai)
+    nb16, pre16 = _load_nb(_nb_path('16')), _pre_nb('16')
+    assert _vis99_slideshow_problems(nb16, pre16, '16', ai) == []
+    bad16 = copy.deepcopy(nb16)
+    cell = next(c for c in bad16['cells'] if _cid(c) == 'b10d-estimate-res-md-2')
+    cell['metadata']['slideshow'] = {'slide_type': 'fragment'}
+    assert _vis99_slideshow_problems(bad16, pre16, '16', ai)

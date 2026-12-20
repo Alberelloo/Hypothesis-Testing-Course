@@ -189,13 +189,13 @@ def _show(rel, rev=SPEC_BASE):
 
 def vis84_problems(adr34, build_src):
     """VIS-84: ADR 0034 — D3.1 «Колода презентации» на месте (после D3, до D4; D1–D8 не перенумерованы),
-    шапка «черновик … ревизия 4», пометка «что меняется относительно ревизии 3», состав D3.1 и согласие с env/build.py."""
+    шапка «черновик … ревизия 5», пометка «что меняется относительно ревизии 3», состав D3.1 и согласие с env/build.py."""
     problems = []
     head = _head(adr34).lower()
     if 'черновик' not in head or 'утверждение' not in head:
         problems.append('шапка ADR 0034 не «черновик на утверждение заказчиком»')
-    if 'ревизия 4' not in head:
-        problems.append('шапка ADR 0034 не «ревизия 4»')
+    if 'ревизия 5' not in head:
+        problems.append('шапка ADR 0034 не «ревизия 5»')
     ids = _decision_ids(adr34)
     for n in range(1, 9):
         if ids.count(f'D{n}') != 1:
@@ -221,18 +221,21 @@ def vis84_problems(adr34, build_src):
     for term in ('draft', 'deck_slides', '_strip_slideshow', 'schema_version', 'layout_error'):
         if term not in d31:
             problems.append(f'в D3.1 нет «{term}»')
-    for num in ('513', '500'):
+    for num in ('513', '503'):
         if num not in d31:
             problems.append(f'в D3.1 нет числа корпуса «{num}»')
-    for phrase in ('02/16 marked', '22 auto'):
+    cur_facts = d31.split('Исторический факт VIS-09c', 1)[0]
+    if '500' in cur_facts:
+        problems.append('в текущих фактах D3.1 осталось устаревшее число 500')
+    for phrase in ('02/16 marked', '22 auto', '44/23', 'hero в корпусе 0'):
         if phrase not in d31:
             problems.append(f'в D3.1 нет «{phrase}»')
+    if not re.search(r'l08\[18\][^\n]*text', d31):
+        problems.append('в D3.1 нет факта l08[18] → text')
     if 'Вести' not in d31:
         problems.append('в D3.1 не сказано про «Вести»')
     if not re.search(r'ADR\s*0047\b[^\n]*\bD6\b', d31):
         problems.append('D3.1 не ссылается на ADR 0047 D6')
-    if 'l08[18]' not in d31:
-        problems.append('в D3.1 нет факта hero l08[18]')
     # согласованность с env/build.py
     for needle in ('_strip_slideshow', 'deck_slides'):
         if needle not in build_src:
@@ -494,8 +497,8 @@ def _vis01_line_change_problems(base_src, cur_src):
 # ---------------------------------------------------------------- тесты VIS-84…VIS-87
 
 def test_vis84_adr0034_deck_section_and_revision4():
-    """VIS-84: ADR 0034 — D3.1 на месте (после D3, до D4; D4–D8 не перенумерованы), шапка «ревизия 4»,
-    пометка «что меняется относительно ревизии 3», состав D3.1 и согласие с env/build.py."""
+    """VIS-84: ADR 0034 — D3.1 на месте (после D3, до D4; D4–D8 не перенумерованы), шапка «ревизия 5»,
+    пометка «что меняется относительно ревизии 3», состав D3.1 (503/22/17, 44/23, hero 0) и согласие с env/build.py."""
     problems = vis84_problems(ADR34.read_text(encoding='utf-8'), BUILD.read_text(encoding='utf-8'))
     assert problems == [], problems
 
@@ -561,18 +564,28 @@ def test_vis84_detectors_mutants_are_caught():
     mutant = adr34.replace(d31, d31.replace('marked', 'M'), 1)
     assert mutant != adr34
     assert any('marked' in p or 'M' in p for p in vis84_problems(mutant, build))
-    # (4) шапка не «ревизия 4»
-    mutant = adr34.replace('(ревизия 4 [product-architecture.md]', '(ревизия 3 [product-architecture.md]', 1)
+    # (4) шапка не «ревизия 5»
+    mutant = adr34.replace('(ревизия 5 [product-architecture.md]', '(ревизия 4 [product-architecture.md]', 1)
     assert mutant != adr34
-    assert any('ревизия 4' in p for p in vis84_problems(mutant, build))
+    assert any('ревизия 5' in p for p in vis84_problems(mutant, build))
     # (5) нет пометки «что меняется относительно ревизии 3»
     mutant = adr34.replace('8. **Что меняется относительно ревизии 3:**', '8. **Без пометки:**', 1)
     assert mutant != adr34
     assert any('Что меняется' in p for p in vis84_problems(mutant, build))
-    # (6) нет числа 500
-    mutant = adr34.replace(d31, d31.replace('500', 'пятьсот'), 1)
+    # (6) нет числа 503 / возврат устаревшего 500 в текущие факты
+    mutant = adr34.replace(d31, d31.replace('503', 'пятьсот'), 1)
+    assert mutant != adr34
+    assert any('503' in p for p in vis84_problems(mutant, build))
+    mutant = adr34.replace('`deck_slides` — 503', '`deck_slides` — 500', 1)
     assert mutant != adr34
     assert any('500' in p for p in vis84_problems(mutant, build))
+    # (6b) нет 44/23 и hero в корпусе 0
+    mutant = adr34.replace('44/23', '39/21', 1)
+    assert mutant != adr34
+    assert any('44/23' in p for p in vis84_problems(mutant, build))
+    mutant = adr34.replace('hero в корпусе 0', 'hero в корпусе 1', 1)
+    assert mutant != adr34
+    assert any('hero в корпусе 0' in p for p in vis84_problems(mutant, build))
     # (7) нет ссылки на ADR 0047 D6
     mutant = adr34.replace(d31, d31.replace('ADR 0047 D6', 'ADR 0047 D7'), 1)
     assert mutant != adr34

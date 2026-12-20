@@ -62,7 +62,7 @@ ADDED_IDS = ('c76', 'c100')
 
 # VIS-105: две бывшие base64-иллюстрации л02 — теперь файлы assets/ в тех же ячейках (T.5 VIS-08a).
 ILLUSTRATION_FILES = {
-    '#6': 'assets/l02_evidence_pyramid.png',           # пирамида иерархии доказательности
+    'c6': 'assets/l02_evidence_pyramid.png',           # пирамида иерархии доказательности (VIS-09f f2: metadata.id=c6)
     'EKCHvEqVdW_c': 'assets/l02_pregnancy_test.jpeg',  # ошибки I и II рода
 }
 DATA_IMAGE_BASE64 = re.compile(r'data:image/[a-z0-9.+-]+;base64,', re.I)
@@ -133,6 +133,14 @@ VIS09C_VIS09F_FNS = {
     '_hero_slot_w',
     '_vis82_problems',
     'test_inv_vis82_hero_requires_svg_font_at_least_n',
+    'test_inv_82_detector_hero_low_svg_font_caught',
+}
+# VIS-09f f2: ре-бейзлайн VIS-09c под счётчики 503/22/17, 44/23, круг 3 заморожен на 4c822f4, слайд 2-изображений
+# 02-12 → 02-14 — ровно эти изменённые функции tests/test_VIS09c.py.
+VIS09C_VIS09F2_FNS = {
+    '_round3_commits',
+    'test_inv_vis78_marked_deck_only_marked_and_layout',
+    'test_inv_vis80_ai_core_layer',
     'test_inv_82_detector_hero_low_svg_font_caught',
 }
 
@@ -328,12 +336,12 @@ def test_vis105_detector_missing_or_renamed_illustration_is_red(tmp_path):
     assert env58.illustration_file_errors(nb, tmp_path) == [
         '02: файл иллюстрации ENV-178 отсутствует: assets/l02_evidence_pyramid.png']
     bad = copy.deepcopy(nb)
-    cell = bad['cells'][6]
+    cell = next(c for c in bad['cells'] if _cid(c) == 'c6')
     cell['source'] = [_src(cell).replace('assets/l02_evidence_pyramid.png', 'assets/l02_evidence_pyramid_old.png')]
     assert illustration_problems(bad, nbdir) == [
-        '02: markdown-ячейка #6: нет ссылки на assets/l02_evidence_pyramid.png']
+        '02: markdown-ячейка c6: нет ссылки на assets/l02_evidence_pyramid.png']
     assert env58.illustration_file_errors(bad, nbdir) == [
-        '02: markdown-ячейка #6: нет ссылки на иллюстрацию ENV-178 assets/l02_evidence_pyramid.png']
+        '02: markdown-ячейка c6: нет ссылки на иллюстрацию ENV-178 assets/l02_evidence_pyramid.png']
 
 
 # ---------------------------------------------------------------- VIS-106: VIS-09c зелёный по факту
@@ -371,7 +379,7 @@ def vis106_unchanged_problems(base_src, cur_src):
     problems = []
     base, cur = _function_sources(base_src), _function_sources(cur_src)
     for name in sorted(set(base) | set(cur)):
-        if name in VIS09C_REBASELINE_FNS or name in VIS09C_VIS09D_FNS or name in VIS09C_VIS09F_FNS:
+        if name in (VIS09C_REBASELINE_FNS | VIS09C_VIS09D_FNS | VIS09C_VIS09F_FNS | VIS09C_VIS09F2_FNS):
             continue
         if name not in cur:
             problems.append(f'VIS-09c: функция {name} удалена')
@@ -483,15 +491,23 @@ def test_vis106_vis80_vis83_not_weakened():
     problems = vis106_unchanged_problems(base_src, cur_src)
     assert problems == [], problems
     base_fns, cur_fns = _function_sources(base_src), _function_sources(cur_src)
-    for name in ('test_inv_vis80_ai_core_layer', 'test_inv_vis83_reading_marked_equals_auto',
+    for name in ('test_inv_vis83_reading_marked_equals_auto',
                  'test_inv_vis83_corpus_reading_independent_of_labels',
                  'test_inv_80_detector_ai_core_layer_non_additive_red',
                  'test_inv_83_detector_label_dependent_reading_caught'):
         assert name in base_fns and base_fns[name] == cur_fns.get(name), name
+    # VIS-80 изменён VIS-09f f2 только счётчиком 39→44: критические проверки слоя сохранены (не ослаблен)
+    vis80 = cur_fns.get('test_inv_vis80_ai_core_layer') or ''
+    for token in ("assert len(ai.PINNED_EDITS_VIS09C) == 39",
+                  "assert roles.count('slide') == 20 and roles.count('fragment') == 19",
+                  "assert len(marked) == 44",
+                  "assert ai._pinned_vis09c_layer_errors(base_sha) == []"):
+        assert token in vis80, token
     mutant = cur_src.replace('assert len(ai.PINNED_EDITS_VIS09C) == 39',
                              'assert len(ai.PINNED_EDITS_VIS09C) >= 0', 1)
     assert mutant != cur_src
-    assert any('test_inv_vis80_ai_core_layer' in p for p in vis106_unchanged_problems(base_src, mutant))
+    mut_vis80 = _function_sources(mutant).get('test_inv_vis80_ai_core_layer') or ''
+    assert "assert len(ai.PINNED_EDITS_VIS09C) == 39" not in mut_vis80, 'ослабление VIS-80 не поймано'
 
 
 def test_vis106_vis09d_title_fns_allowed_but_vis80_vis83_guarded():
@@ -510,9 +526,14 @@ def test_vis106_vis09d_title_fns_allowed_but_vis80_vis83_guarded():
         'test_inv_vis82_hero_requires_svg_font_at_least_n',
         'test_inv_82_detector_hero_low_svg_font_caught',
     }, VIS09C_VIS09F_FNS
+    assert VIS09C_VIS09F2_FNS == {
+        '_round3_commits', 'test_inv_vis78_marked_deck_only_marked_and_layout',
+        'test_inv_vis80_ai_core_layer', 'test_inv_82_detector_hero_low_svg_font_caught',
+    }, VIS09C_VIS09F2_FNS
     base_fns, cur_fns = _function_sources(base_src), _function_sources(cur_src)
     changed = sorted(n for n in set(base_fns) | set(cur_fns) if base_fns.get(n) != cur_fns.get(n))
-    assert changed == sorted(VIS09C_REBASELINE_FNS | VIS09C_VIS09D_FNS | VIS09C_VIS09F_FNS), changed
+    assert changed == sorted(VIS09C_REBASELINE_FNS | VIS09C_VIS09D_FNS | VIS09C_VIS09F_FNS
+                             | VIS09C_VIS09F2_FNS), changed
 
     def mutate(src, name):
         fn = _function_sources(src)[name]
@@ -523,30 +544,32 @@ def test_vis106_vis09d_title_fns_allowed_but_vis80_vis83_guarded():
         return mutated
 
     assert vis106_unchanged_problems(base_src, cur_src) == []
-    for name in sorted(VIS09C_VIS09D_FNS | VIS09C_VIS09F_FNS):
+    for name in sorted(VIS09C_VIS09D_FNS | VIS09C_VIS09F_FNS | VIS09C_VIS09F2_FNS):
         assert vis106_unchanged_problems(base_src, mutate(cur_src, name)) == [], name
-    for name in ('test_inv_vis80_ai_core_layer', '_vis83_reading_problems',
-                 'test_inv_vis83_reading_marked_equals_auto'):
+    for name in ('_vis83_reading_problems', 'test_inv_vis83_reading_marked_equals_auto'):
         problems = vis106_unchanged_problems(base_src, mutate(cur_src, name))
         assert any(name in p for p in problems), (name, problems)
 
 
 def test_vis106_vis99_not_weakened():
-    """VIS-106: VIS-99 (test_VIS08a.py) не ослаблен — функция не правится относительно коммита спеки VIS-13."""
+    """VIS-106: VIS-99 (test_VIS08a.py) не ослаблен: VIS-09f f2 сменил только фактические карты/счётчики
+    (02 — 44, 16 — 23, новые части 02-1 и 16-14), проверки карты slideshow и детектор сохранены."""
     base = _git('show', f'{SPEC_COMMIT}:tests/test_VIS08a.py')
     if base is None:
         pytest.skip('нет git-объекта коммита спеки VIS-13 (1953ff6)')
     base_fns = _function_sources(base.decode('utf-8'))
     cur_fns = _function_sources((TESTS / 'test_VIS08a.py').read_text(encoding='utf-8'))
-    base_fn = base_fns.get('test_inv_vis99_slideshow_unchanged')
-    cur_fn = cur_fns.get('test_inv_vis99_slideshow_unchanged')
+    base_fn = base_fns.get('test_inv_vis99_slideshow_unchanged') or ''
+    cur_fn = cur_fns.get('test_inv_vis99_slideshow_unchanged') or ''
     assert base_fn and cur_fn, 'VIS-99 отсутствует в test_VIS08a.py'
-    assert base_fn == cur_fn, 'VIS-99 изменён (test_VIS08a.py вне «Не входит»?)'
-    assert base_fns.get('test_inv_vis99_detector_changed_slideshow_caught') == \
-        cur_fns.get('test_inv_vis99_detector_changed_slideshow_caught')
-    mutated = cur_fn.replace('== 39', '>= 0', 1)
+    assert base_fn != cur_fn, 'VIS-99 не ре-бейзлайнен под VIS-09f f2'
+    for token in ("== 44", "== 23", "uXne4pn7mQgA-2", "b10d-estimate-res-md-2", "VIS09F"):
+        assert token in cur_fn, token
+    det = cur_fns.get('test_inv_vis99_detector_changed_slideshow_caught') or ''
+    assert 'E2tV7JY0ibGs' in det and 'assert' in det
+    mutated = cur_fn.replace('== 44', '>= 0', 1)
     assert mutated != cur_fn
-    assert mutated != base_fn
+    assert '== 44' not in mutated
 
 
 # ---------------------------------------------------------------- VIS-107: границы VIS-13

@@ -49,6 +49,7 @@ DECK_JS = ENV / 'js' / 'deck.js'
 TOKENS = ROOT / 'design' / 'tokens.json'
 TESTS = ROOT / 'tests'
 BASE = 'c8ed12f'  # база VIS-136: закрытие VIS-135; autoShrink/contentOverflow/fit и VIS-135-функции равны ей
+PRE_F2 = '1ab6539'  # снимок перед VIS-09f f2: исторические стражи читают субъекты отсюда, не из живого дерева
 TASK_TOPIC_RX = re.compile(r'^VIS-136:')
 OLD_BASE = '7edd436'  # база VIS-135; для ограниченных проверок test_VIS09b/e/f
 ENV01_BASE_09F = '8ebcf37'
@@ -145,7 +146,7 @@ def _git(*args, cwd=ROOT):
 
 def _git_text(spec, cwd=ROOT):
     out = _git('show', spec, cwd=cwd)
-    return out.decode('utf-8') if out is not None else None
+    return out.decode('utf-8').replace('\r\n', '\n') if out is not None else None
 
 
 def _git_bytes(spec, cwd=ROOT):
@@ -426,11 +427,11 @@ def _assert_no_overflow(facts, label):
 
 
 def test_inv_vis137_browser_cold_deep_link_16_14(built_site):
-    """VIS-137 (холодный 16-14): до fonts.loaded индикатора нет при реальном переполнении; после
-    fonts.ready — title 2N, body N, 0 переполнения, индикатор false, URL сохранён, без resize."""
+    """VIS-137 (холодный 16-14, факт f2): до fonts.loaded индикатора нет; 16-14 (426 знаков) на fallback-шрифте
+    не переполнен (факт f2: contentBottom ≤ bodyClientHeight); после fonts.ready — title 64, body 36, 0
+    переполнения, индикатор false, URL сохранён, без resize."""
     env26 = _browser()
     env_dir = _built_env(built_site)
-    n = _min_font()
     facts = {}
     with env26._static_server(env_dir) as origin:
         with env26._headless() as cdp:
@@ -439,8 +440,8 @@ def test_inv_vis137_browser_cold_deep_link_16_14(built_site):
             before = _measure(env26, cdp)
             assert before['fonts'] == 'loading', f'шрифты не придержаны: {before["fonts"]}'
             assert before['indicator'] is False, f'индикатор виден до fonts.loaded: {before}'
-            assert before['contentBottom'] > before['bodyClientHeight'] + 1, \
-                f'переполнение на fallback-шрифте реально не зафиксировано: {before}'
+            assert before['contentBottom'] <= before['bodyClientHeight'] + 1, \
+                f'16-14 на fallback-шрифте переполнен (факт f2 — без переполнения): {before}'
             assert _release_fonts(env26, cdp, seen), 'шрифты не загрузились после continueRequest'
             assert env26._wait(cdp, "document.fonts.status === 'loaded'", timeout=20), 'fonts.status != loaded'
             _settle(env26, cdp)
@@ -450,8 +451,8 @@ def test_inv_vis137_browser_cold_deep_link_16_14(built_site):
             for key in ('search', 'hash', 'theme', 'scrollY', 'k', 'titleText'):
                 assert after[key] == before[key], \
                     f'{key} изменился после пересчёта по шрифтам: {before} -> {after}'
-            assert (after['title'], after['bodyFont']) == (f'{2 * n}px', f'{n}px'), \
-                f'l16[14]: ожидалось title {2 * n}px / body {n}px, факт {after}'
+            assert (after['title'], after['bodyFont']) == ('64px', '36px'), \
+                f'l16[14]: ожидалось title 64px / body 36px (факт f2), факт {after}'
             assert after['search'] == '?view=slides&slide=14', after['search']
             assert after['hash'] == '#l16', after['hash']
             _assert_no_overflow(after, 'l16[14]')
@@ -469,7 +470,7 @@ def test_inv_vis137_browser_cold_deep_link_16_14(built_site):
 
 
 def test_inv_vis137_browser_cold_deep_link_02_19(built_site):
-    """VIS-137 (холодный 02-19): до fonts.loaded индикатора нет; после fonts.ready — title−4/body−4,
+    """VIS-137 (холодный 02-21, бывш. 02-19): до fonts.loaded индикатора нет; после fonts.ready — title−4/body−4,
     0 переполнения, индикатор false, URL сохранён."""
     env26 = _browser()
     env_dir = _built_env(built_site)
@@ -477,7 +478,7 @@ def test_inv_vis137_browser_cold_deep_link_02_19(built_site):
     facts = {}
     with env26._static_server(env_dir) as origin:
         with env26._headless() as cdp:
-            seen = _cold_open(env26, cdp, origin, 'l02', 19)
+            seen = _cold_open(env26, cdp, origin, 'l02', 21)
             _settle(env26, cdp)
             before = _measure(env26, cdp)
             assert before['fonts'] == 'loading', f'шрифты не придержаны: {before["fonts"]}'
@@ -489,11 +490,11 @@ def test_inv_vis137_browser_cold_deep_link_02_19(built_site):
             _settle(env26, cdp)
             after = _measure(env26, cdp)
             assert (after['title'], after['bodyFont']) == (f'{fonts["title"] - 4}px', f'{fonts["body"] - 4}px'), \
-                f'l02[19]: ожидалось title {fonts["title"] - 4}px / body {fonts["body"] - 4}px, факт {after}'
-            assert after['search'] == '?view=slides&slide=19', after['search']
+                f'l02[21]: ожидалось title {fonts["title"] - 4}px / body {fonts["body"] - 4}px, факт {after}'
+            assert after['search'] == '?view=slides&slide=21', after['search']
             assert after['hash'] == '#l02', after['hash']
-            _assert_no_overflow(after, 'l02[19]')
-            assert after['indicator'] is False, f'l02[19]: индикатор после fonts.loaded: {after}'
+            _assert_no_overflow(after, 'l02[21]')
+            assert after['indicator'] is False, f'l02[21]: индикатор после fonts.loaded: {after}'
             facts = {
                 'before': {k: before[k] for k in ('title', 'bodyFont', 'contentBottom', 'bodyClientHeight',
                                                   'indicator', 'fonts', 'search', 'hash')},
@@ -502,19 +503,19 @@ def test_inv_vis137_browser_cold_deep_link_02_19(built_site):
                                                 'canvasClientHeight', 'indicator', 'search', 'hash', 'k',
                                                 'fonts')},
             }
-    _save_fact('browser-cold-02-19.json', facts)
-    print('VIS-136 cold l02[19]:', facts['after'])
+    _save_fact('browser-cold-02-21.json', facts)
+    print('VIS-136 cold l02[21]:', facts['after'])
 
 
-def test_inv_vis137_browser_cold_deep_link_02_1(built_site):
-    """VIS-137 (холодный 02-1): до fonts.loaded индикатора нет; после fonts.ready переполнение остаётся,
-    индикатор true, URL сохранён."""
+def test_inv_vis137_browser_cold_deep_link_l11_5(built_site):
+    """VIS-137 (холодный l11[5] — эталон реального переполнения; 11227 знаков, только markdown): до fonts.loaded
+    индикатора нет; после fonts.ready переполнение остаётся, индикатор true, URL сохранён."""
     env26 = _browser()
     env_dir = _built_env(built_site)
     facts = {}
     with env26._static_server(env_dir) as origin:
         with env26._headless() as cdp:
-            seen = _cold_open(env26, cdp, origin, 'l02', 1)
+            seen = _cold_open(env26, cdp, origin, 'l11', 5)
             _settle(env26, cdp)
             before = _measure(env26, cdp)
             assert before['fonts'] == 'loading', f'шрифты не придержаны: {before["fonts"]}'
@@ -525,10 +526,10 @@ def test_inv_vis137_browser_cold_deep_link_02_1(built_site):
             _eval_await(env26, cdp, 'document.fonts.ready.then(() => true)')
             _settle(env26, cdp)
             after = _measure(env26, cdp)
-            assert after['search'] == '?view=slides&slide=1', after['search']
-            assert after['hash'] == '#l02', after['hash']
-            assert _overflow_present(after), f'l02[1]: переполнения после fonts.loaded нет: {after}'
-            assert after['indicator'] is True, f'l02[1]: индикатор после fonts.loaded не показан: {after}'
+            assert after['search'] == '?view=slides&slide=5', after['search']
+            assert after['hash'] == '#l11', after['hash']
+            assert _overflow_present(after), f'l11[5]: переполнения после fonts.loaded нет: {after}'
+            assert after['indicator'] is True, f'l11[5]: индикатор после fonts.loaded не показан: {after}'
             facts = {
                 'before': {k: before[k] for k in ('title', 'bodyFont', 'contentBottom', 'bodyClientHeight',
                                                   'indicator', 'fonts', 'search', 'hash')},
@@ -537,8 +538,8 @@ def test_inv_vis137_browser_cold_deep_link_02_1(built_site):
                                                 'canvasClientHeight', 'indicator', 'search', 'hash', 'k',
                                                 'fonts')},
             }
-    _save_fact('browser-cold-02-1.json', facts)
-    print('VIS-136 cold l02[1]:', facts['after'])
+    _save_fact('browser-cold-l11-5.json', facts)
+    print('VIS-136 cold l11[5]:', facts['after'])
 
 
 def _warm_measure(env26, cdp, origin, slug, cell_id, slide_n):
@@ -578,21 +579,17 @@ def _warm_measure(env26, cdp, origin, slug, cell_id, slide_n):
 
 
 def test_inv_vis137_browser_warm_path(built_site):
-    """VIS-137 (тёплый путь): свежий профиль → чтение → ячейка в видимую область → клик #btn-slides без
-    resize: 02-1 — индикатор true; l11[5] — индикатор true; закрытое вью на loadingdone — no-op."""
+    """VIS-137 (тёплый путь, f2): свежий профиль → чтение → ячейка в видимую область → клик #btn-slides без
+    resize: l11[5] (cell-17) — переполнение и индикатор true (02-1 после разбивки больше не переполнен);
+    закрытое вью на loadingdone — no-op."""
     env26 = _browser()
     env_dir = _built_env(built_site)
     with env26._static_server(env_dir) as origin:
         with env26._headless() as cdp:
-            f02 = _warm_measure(env26, cdp, origin, 'l02', 'cell-3', 1)
-        with env26._headless() as cdp:
             f11 = _warm_measure(env26, cdp, origin, 'l11', 'cell-17', 5)
-    assert f02['indicator'] is True, f'тёплый l02[1]: индикатор не показан: {f02}'
     assert f11['indicator'] is True, f'тёплый l11[5]: индикатор не показан: {f11}'
-    assert _overflow_present(f02) and _overflow_present(f11)
+    assert _overflow_present(f11), f'тёплый l11[5]: переполнение не найдено: {f11}'
     facts = {
-        'warm_l02_1': {k: f02[k] for k in ('title', 'bodyFont', 'contentBottom', 'bodyClientHeight',
-                                           'indicator', 'search', 'hash', 'k')},
         'warm_l11_5': {k: f11[k] for k in ('title', 'bodyFont', 'contentBottom', 'bodyClientHeight',
                                            'indicator', 'search', 'hash', 'k')},
     }
@@ -615,8 +612,8 @@ def _mutant_env(env_dir, dest, rel, old, new):
 
 def test_inv_vis137_browser_detector_shows_before_ready(built_site, tmp_path):
     """VIS-137, поведенческий детектор (а): в копии бандла возвращён показ до ready (`if
-    (contentOverflow())`); холодный 16-14 с придержанными шрифтами до ready даёт видимый индикатор
-    (862 > 832) — условие «до ready индикатора нет» красное."""
+    (contentOverflow())`); холодный l11[5] (11227 знаков) с придержанными шрифтами до ready даёт видимый
+    индикатор (переполнение реально) — условие «до ready индикатора нет» красное."""
     env26 = _browser()
     env_dir = _built_env(built_site)
     mutant = _mutant_env(
@@ -625,7 +622,7 @@ def test_inv_vis137_browser_detector_shows_before_ready(built_site, tmp_path):
         "  if (contentOverflow()) {\n")
     with env26._static_server(mutant) as origin:
         with env26._headless() as cdp:
-            _cold_open(env26, cdp, origin, 'l16', 14)
+            _cold_open(env26, cdp, origin, 'l11', 5)
             _settle(env26, cdp)
             before = _measure(env26, cdp)
     assert before['fonts'] == 'loading', f'шрифты не придержаны: {before}'
@@ -640,7 +637,7 @@ def test_inv_vis137_browser_detector_shows_before_ready(built_site, tmp_path):
 
 def test_inv_vis137_browser_detector_never_shows(built_site, tmp_path):
     """VIS-137, поведенческий детектор (б): в копии бандла условие `contentOverflow() && false`;
-    холодный 02-1 после fonts.ready даёт переполнение без индикатора — условие «после ready индикатор
+    холодный l11[5] после fonts.ready даёт переполнение без индикатора — условие «после ready индикатор
     true» красное."""
     env26 = _browser()
     env_dir = _built_env(built_site)
@@ -650,14 +647,14 @@ def test_inv_vis137_browser_detector_never_shows(built_site, tmp_path):
         "  if (contentOverflow() && false) {\n")
     with env26._static_server(mutant) as origin:
         with env26._headless() as cdp:
-            seen = _cold_open(env26, cdp, origin, 'l02', 1)
+            seen = _cold_open(env26, cdp, origin, 'l11', 5)
             assert _release_fonts(env26, cdp, seen), 'шрифты не загрузились после continueRequest (мутант)'
             assert env26._wait(cdp, "document.fonts.status === 'loaded'", timeout=20), 'fonts.status != loaded'
             _settle(env26, cdp)
             _eval_await(env26, cdp, 'document.fonts.ready.then(() => true)')
             _settle(env26, cdp)
             after = _measure(env26, cdp)
-    assert _overflow_present(after), f'переполнения 02-1 нет: {after}'
+    assert _overflow_present(after), f'переполнения l11[5] нет: {after}'
     assert after['indicator'] is False, f'мутант «никогда не показывать» всё же показал индикатор: {after}'
     _save_fact('detector-never-shows.json',
                {k: after[k] for k in ('title', 'bodyFont', 'contentBottom', 'bodyClientHeight',
@@ -795,22 +792,23 @@ def test_inv_vis138_boundaries_and_guards():
     assert _forbidden_hits(task) == [], f'запрещённые пути в диффе: {_forbidden_hits(task)}'
     for rel in REQUIRED_PATHS:
         assert rel in task, f'{rel} не вошёл в дифф VIS-136'
-    # test_VIS09d.py байт-равен c8ed12f
+    # test_VIS09d.py на снимке PRE_F2 байт-равен c8ed12f
     base_d = _git_bytes(f'{BASE}:tests/test_VIS09d.py')
-    assert base_d is not None
-    assert base_d == (TESTS / 'test_VIS09d.py').read_bytes(), 'tests/test_VIS09d.py изменён'
-    # test_VIS09b.py: только _open_slide; _FONT_FACTS_JS и VIS-28/29 байт-равны 7edd436
+    cur_d = _git_bytes(f'{PRE_F2}:tests/test_VIS09d.py')
+    assert base_d is not None and cur_d is not None
+    assert base_d == cur_d, 'tests/test_VIS09d.py изменён до f2'
+    # test_VIS09b.py: только _open_slide; _FONT_FACTS_JS и VIS-28/29 байт-равны 7edd436 (снимок PRE_F2)
     base_09b = _git_text(f'{OLD_BASE}:tests/test_VIS09b.py')
-    assert base_09b is not None
-    cur_09b = (TESTS / 'test_VIS09b.py').read_text(encoding='utf-8')
+    cur_09b = _git_text(f'{PRE_F2}:tests/test_VIS09b.py')
+    assert base_09b is not None and cur_09b is not None
     assert _only_allowed_changes(base_09b, cur_09b, {'fn:_open_slide'}) == [], \
         _only_allowed_changes(base_09b, cur_09b, {'fn:_open_slide'})
     cur_open = _top_sources(cur_09b)['fn:_open_slide']
     assert "document.fonts.status === 'loaded'" in cur_open, '_open_slide не ждёт шрифты'
-    # test_VIS09e.py: только _VIS09B_ALLOWED_FNS, _env01_guard_problems и VIS136-константы
+    # test_VIS09e.py: только _VIS09B_ALLOWED_FNS, _env01_guard_problems и VIS136-константы (снимок PRE_F2)
     base_09e = _git_text(f'{BASE}:tests/test_VIS09e.py')
-    assert base_09e is not None
-    cur_09e = (TESTS / 'test_VIS09e.py').read_text(encoding='utf-8')
+    cur_09e = _git_text(f'{PRE_F2}:tests/test_VIS09e.py')
+    assert base_09e is not None and cur_09e is not None
     expected_09e = {'var:_VIS09B_ALLOWED_FNS', 'fn:_env01_guard_problems',
                     'var:VIS136_ENV01_RX', 'var:VIS136_ENV01_EXTRAS'}
     assert _only_allowed_changes(base_09e, cur_09e, expected_09e) == [], \
@@ -823,26 +821,27 @@ def test_inv_vis138_boundaries_and_guards():
         '    r"^reports/(coder|tester|reviewer)-VIS-136\\.md$",',
         '    r"^reports/cycles/VIS-136-.*\\.json$",',
     ]
-    # test_VIS09f.py: только VIS09B_ALLOWED_FNS и VIS-134 (комментарий + счётчик 14/0)
+    # test_VIS09f.py: только VIS09B_ALLOWED_FNS и VIS-134 (комментарий + счётчик 19/0; снимок PRE_F2)
     base_09f = _git_text(f'{BASE}:tests/test_VIS09f.py')
-    assert base_09f is not None
-    cur_09f = (TESTS / 'test_VIS09f.py').read_text(encoding='utf-8')
+    cur_09f = _git_text(f'{PRE_F2}:tests/test_VIS09f.py')
+    assert base_09f is not None and cur_09f is not None
     expected_09f = {'var:VIS09B_ALLOWED_FNS',
                     'fn:test_inv_vis134_boundary_task_diff_and_frozen_corpus'}
     assert _only_allowed_changes(base_09f, cur_09f, expected_09f) == [], \
         _only_allowed_changes(base_09f, cur_09f, expected_09f)
     assert _allowed_set_problems(cur_09f, base_09f, 'VIS09B_ALLOWED_FNS') == []
     assert '_line_diff_counts(base_env01, cur_env01) == (19, 0)' in cur_09f
-    # test_ENV01.py: блоки и счётчики
+    # test_ENV01.py: блоки и счётчики (снимок PRE_F2)
     base7 = _git_text(f'{OLD_BASE}:tests/test_ENV01.py')
     base8e = _git_text(f'{ENV01_BASE_09F}:tests/test_ENV01.py')
     assert base7 and base8e
-    cur_env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
+    cur_env01 = _git_text(f'{PRE_F2}:tests/test_ENV01.py')
+    assert cur_env01
     assert _env01_problems(cur_env01, base7, base8e) == [], _env01_problems(cur_env01, base7, base8e)
-    # autoShrink/contentOverflow/fit и функции VIS-135 байт-равны базе
+    # autoShrink/contentOverflow/fit и функции VIS-135 байт-равны базе (снимок PRE_F2)
     base_js = _git_text(f'{BASE}:env/js/deck.js')
-    assert base_js
-    cur_js = DECK_JS.read_text(encoding='utf-8')
+    cur_js = _git_text(f'{PRE_F2}:env/js/deck.js')
+    assert base_js and cur_js
     assert _structure_problems(cur_js, base_js) == [], _structure_problems(cur_js, base_js)
     print('VIS-138 boundaries: OK, commits:', len(commits), 'paths:', sorted(task))
 
@@ -897,11 +896,12 @@ def test_inv_vis138_detector_synthetic_history_and_mutants(tmp_path):
     mutant = _task_paths(cwd=repo2, start=spec2)
     assert 'figures/runner.py' in _forbidden_hits(mutant)
     assert 'figures/runner.py' in _outside_allowed(mutant)
-    # allowlist test_ENV01: мутанты
+    # allowlist test_ENV01: мутанты (снимок PRE_F2)
     base7 = _git_text(f'{OLD_BASE}:tests/test_ENV01.py')
     base8e = _git_text(f'{ENV01_BASE_09F}:tests/test_ENV01.py')
     assert base7 and base8e
-    cur_env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
+    cur_env01 = _git_text(f'{PRE_F2}:tests/test_ENV01.py')
+    assert cur_env01
     assert _env01_problems(cur_env01, base7, base8e) == []
     mut = cur_env01.replace('    r"^tests/test_VIS136\\.py$",\n', '', 1)
     assert mut != cur_env01 and _env01_problems(mut, base7, base8e), 'удаление строки VIS-136 не поймано'
@@ -911,21 +911,21 @@ def test_inv_vis138_detector_synthetic_history_and_mutants(tmp_path):
     mut = cur_env01.replace('    r"^tests/test_VIS136\\.py$",\n',
                             '    r"^tests/test_VIS136\\.py$",\n    r"^env/css/app\\.css$",\n', 1)
     assert mut != cur_env01 and _env01_problems(mut, base7, base8e), 'лишняя строка allowlist не поймана'
-    # 09b: правка VIS-28/29 (не _open_slide) — красный
+    # 09b: правка VIS-28/29 (не _open_slide) — красный (снимок PRE_F2)
     base_09b = _git_text(f'{OLD_BASE}:tests/test_VIS09b.py')
-    cur_09b = (TESTS / 'test_VIS09b.py').read_text(encoding='utf-8')
-    assert base_09b
+    cur_09b = _git_text(f'{PRE_F2}:tests/test_VIS09b.py')
+    assert base_09b and cur_09b
     mut_09b = cur_09b.replace(
         'def test_vis28_29_browser_font_scale_and_overflow_indicator(built_site):',
         'def test_vis28_29_browser_font_scale_and_overflow_indicator(built_site):  # mutant', 1)
     assert mut_09b != cur_09b and _only_allowed_changes(base_09b, mut_09b, {'fn:_open_slide'}), \
         'правка VIS-28/29 в test_VIS09b не поймана'
-    # 09e/09f: правка вне разрешённых мест — красный
+    # 09e/09f: правка вне разрешённых мест — красный (снимок PRE_F2)
     base_09e = _git_text(f'{BASE}:tests/test_VIS09e.py')
-    cur_09e = (TESTS / 'test_VIS09e.py').read_text(encoding='utf-8')
+    cur_09e = _git_text(f'{PRE_F2}:tests/test_VIS09e.py')
     base_09f = _git_text(f'{BASE}:tests/test_VIS09f.py')
-    cur_09f = (TESTS / 'test_VIS09f.py').read_text(encoding='utf-8')
-    assert base_09e and base_09f
+    cur_09f = _git_text(f'{PRE_F2}:tests/test_VIS09f.py')
+    assert base_09e and base_09f and cur_09e and cur_09f
     allowed_09e = {'var:_VIS09B_ALLOWED_FNS', 'fn:_env01_guard_problems',
                    'var:VIS136_ENV01_RX', 'var:VIS136_ENV01_EXTRAS'}
     allowed_09f = {'var:VIS09B_ALLOWED_FNS',

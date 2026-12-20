@@ -72,8 +72,8 @@ PILOT_SLUGS = ('l02', 'l16')
 ALL_LESSONS = 24
 READING_SLIDES = 513
 PILOT_READING = {'l02': 30, 'l16': 19}       # чтение marked-пилотов = auto (без разметки)
-PILOT_DECK = {'l02': 20, 'l16': 16}          # marked-колода по меткам (круг 3: 16-11 разбит на три слайда)
-DECK_SLIDES_TOTAL = 500                      # 22 auto (464) + l02 20 + l16 16; чтение — 513
+PILOT_DECK = {'l02': 22, 'l16': 17}          # VIS-09f f2: 02-1 → 3 слайда (+2), 16-14 → 2 (+1)
+DECK_SLIDES_TOTAL = 503                      # 22 auto (464) + l02 22 + l16 17; чтение — 513
 SLIDE_TYPES = ('slide', 'subslide', 'fragment')
 LAYOUTS = ('title', 'hero', 'columns', 'text')
 FIG_MIMES = ('image/png', 'image/svg', 'image/svg+xml', 'application/vnd.plotly.v1+json')
@@ -97,6 +97,7 @@ BOUNDARY_BASE = '2758875'
 # VIS-09c круг 2: конец диффа заморожен на коммите кодера (tester/reviewer-коммиты в дифф задачи не входят);
 # разрешённые пути круга 2 (env/build.py — только правки 1 и 2 спеки) дополняют круг 1.
 ROUND2_CLOSING = 'cd77f9e'
+ROUND3_CLOSING = '4c822f4'   # VIS-09f f2: единственный коммит VIS-09c круг 3, меняющий ноутбук 16/l16
 
 
 # ---------------------------------------------------------------- общие помощники
@@ -680,7 +681,7 @@ def test_inv_vis78_marked_deck_only_marked_and_layout(built_site):
         problems = _vis78_problems(slug, datas[slug], nb, fig_ids, int_ids)
         assert problems == [], (slug, problems[:10])
         assert len(datas[slug]['deck']['slides']) == PILOT_DECK[slug]
-        assert len(_marked_cells(nb)) == {'l02': 39, 'l16': 21}[slug]
+        assert len(_marked_cells(nb)) == {'l02': 44, 'l16': 23}[slug]
     # круг 3: лесной график 16 — отдельный слайд и единственная фигура своего слайда;
     # вводный текст (rZQRF3IdSodB) и вывод (b10d-estimate-res-md) — отдельные слайды, не вместе с фигурой
     nb16, data16 = _load_nb('16'), datas['l16']
@@ -847,7 +848,7 @@ def test_inv_vis80_ai_core_layer():
     nb = _load_nb('02')
     b_nb = ai._base_nb(base_sha, f"{ai._folder(base_sha, '02')}/lecture.ipynb")
     marked = [c for c in nb['cells'] if _slide_type(c) in SLIDE_TYPES]
-    assert len(marked) == 39
+    assert len(marked) == 44
     # пример: ячейка 3 (pCN3YAobmTzY) — slide на дереве, без slideshow на базе
     b3, h3 = b_nb['cells'][3], nb['cells'][3]
     assert _slide_type(h3) == 'slide' and 'slideshow' not in (b3.get('metadata') or {})
@@ -1166,7 +1167,7 @@ def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
 def test_inv_82_detector_hero_low_svg_font_caught(built_site):
     """VIS-82 (VIS-09f), детекторы: синтетика с кеглем SVG < N в фактическом слоте даёт text, выше порога —
     hero (200×100: порог 21,02; 400×100: порог 12,5); 2 изображения в клетке → text; мутанты собранных данных
-    «l02 c15 → hero», «l08[18] text → hero» и «02-12 (2 изображения) → hero» ловятся."""
+    «l02 c15 → hero», «l08[18] text → hero» и «02-14 (2 изображения) → hero» ловятся."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
@@ -1211,9 +1212,9 @@ def test_inv_82_detector_hero_low_svg_font_caught(built_site):
     bad2 = copy.deepcopy(datas)
     bad2['l08']['deck']['slides'][18]['layout'] = 'hero'
     assert _vis82_problems(bad2, env_dir, tokens), 'l08[18] text → hero не пойман'
-    # мутант: слайд с 2 изображениями одной клетки (02-12) → hero — красный
+    # мутант: слайд с 2 изображениями одной клетки (02-14, бывший 02-12) → hero — красный
     bad3 = copy.deepcopy(datas)
-    bad3['l02']['deck']['slides'][12]['layout'] = 'hero'
+    bad3['l02']['deck']['slides'][14]['layout'] = 'hero'
     problems3 = _vis82_problems(bad3, env_dir, tokens)
     assert any('изображени' in p for p in problems3), problems3[:5]
 
@@ -1458,8 +1459,15 @@ ROUND3_WATCH = ('figures/l16/manifest.json',
 def _round3_commits(cwd=ROOT, base=ROUND3_BASE):
     """Коммиты круга 3 после заморозки cd77f9e, правящие figures/l16/manifest.json или ноутбук 16.
 
+    Настоящее дерево: диапазон заморожен на ROUND3_CLOSING (`4c822f4`, единственный коммит круга 3);
+    f2-коммиты `VIS-09f:` в «круг 3» не входят. Синтетическая история (детекторы) — как прежде до HEAD.
     Мета-коммиты закрытия (бэклог/PROGRESS/спека) эти пути не трогают и в выборку не попадают."""
-    out = _git('log', '--format=%H', f'{base}..HEAD', '--', *ROUND3_WATCH, cwd=cwd)
+    end = 'HEAD'
+    if Path(cwd).resolve() == ROOT.resolve() and ROUND3_CLOSING \
+            and _git('cat-file', '-e', f'{ROUND3_CLOSING}^{{commit}}', cwd=cwd) is not None \
+            and _git('merge-base', '--is-ancestor', base, ROUND3_CLOSING, cwd=cwd) is not None:
+        end = ROUND3_CLOSING
+    out = _git('log', '--format=%H', f'{base}..{end}', '--', *ROUND3_WATCH, cwd=cwd)
     if out is None:
         return []
     return [ln.strip() for ln in out.decode('utf-8').splitlines() if ln.strip()]
