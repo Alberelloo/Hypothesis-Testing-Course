@@ -152,6 +152,53 @@ function stripLeadingHeading(source) {
   return lines.join('\n');
 }
 
+// VIS-09e Т.1: нормализация текста для сравнения заголовка/bold-лида с титулом слайда — пробелы
+// схлопываются, хвостовая пунктуация `.:;!?` снимается, регистр сохраняется.
+function normSlideText(text) {
+  return String(text).replace(/\s+/g, ' ').trim().replace(/[.:;!?]+$/, '').trim();
+}
+
+// VIS-09e Т.1: ведущий ATX-заголовок H1–H6 или bold-лид markdown-ячейки, совпадающий с титулом слайда
+// (после пропуска пустых строк и нормализации), в теле не повторяется — титул уже показан в .deck-title.
+function stripRepeatedTitle(source, title) {
+  const lines = String(source || '').split('\n');
+  let first = 0;
+  while (first < lines.length && !lines[first].trim()) first += 1;
+  if (first >= lines.length) return source;
+  const atx = /^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$/.exec(lines[first]);
+  if (atx && normSlideText(atx[1]) === normSlideText(title)) {
+    lines.splice(first, 1);
+    return lines.join('\n');
+  }
+  const rest = lines.slice(first).join('\n').replace(/^\s+/, '');
+  const bold = /^(\*\*|__)([\s\S]+?)\1/.exec(rest);
+  if (bold && normSlideText(bold[2]) === normSlideText(title)) {
+    return rest.slice(bold[0].length).replace(/^\s+/, '');
+  }
+  return source;
+}
+
+// VIS-09e Т.3: ровно две прямые фигуры в выводе одной code-ячейки — в сетку 2 колонок (сценарий 1 | 2):
+// левая колонка — дети до первой фигуры включительно, правая — до второй включительно, хвост остаётся после.
+function groupSlideFigures(box) {
+  const children = Array.from(box.children);
+  const figures = children.filter((child) => child.tagName === 'FIGURE');
+  if (figures.length !== 2) return;
+  const first = children.indexOf(figures[0]);
+  const second = children.indexOf(figures[1]);
+  const grid = document.createElement('div');
+  grid.className = 'deck-figure-grid';
+  const left = document.createElement('div');
+  left.className = 'deck-figure-col';
+  const right = document.createElement('div');
+  right.className = 'deck-figure-col';
+  children.slice(0, first + 1).forEach((child) => left.appendChild(child));
+  children.slice(first + 1, second + 1).forEach((child) => right.appendChild(child));
+  grid.appendChild(left);
+  grid.appendChild(right);
+  box.insertBefore(grid, box.firstChild);
+}
+
 function removeError() {
   if (errorBox && errorBox.parentNode) errorBox.parentNode.removeChild(errorBox);
   errorBox = null;
@@ -239,6 +286,7 @@ function renderSlide() {
     if (cell.type === 'markdown') {
       let source = cell.source || '';
       if (i === titleCell) source = stripLeadingHeading(source);
+      source = stripRepeatedTitle(source, slide.title);
       if (source.trim()) {
         renderMarkdown(box, source, {
           base: data.asset_base || '',
@@ -255,10 +303,12 @@ function renderSlide() {
           figureAspects: cell.figure_aspects,
           cellIndex: cell.i,
         });
+        groupSlideFigures(box);
       }
     }
     if (box.childNodes.length) body.appendChild(box);
   }
+  body.classList.toggle('deck-body-with-text', body.children.length > 1);
   canvas.appendChild(body);
   if (stage) {
     stage.textContent = '';

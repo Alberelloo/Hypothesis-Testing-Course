@@ -582,6 +582,9 @@ SLIDE_LIMIT_DEFAULTS = {'hero_max_text_chars': 280, 'hero_min_aspect': 1.2, 'col
                         'font_min': 24, 'canvas_w': 1920, 'canvas_pad': 96}
 
 _MD_IMAGE = re.compile(r'!\[[^\]]*\]\([^)]*\)')
+# VIS-09e Т.4: markdown-ссылка → её видимая метка; остаточные URL (bare/`www.`) не считаются.
+_MD_LINK = re.compile(r'\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)')
+_MD_URL = re.compile(r'https?://[^\s)\]<>]+|www\.[^\s)\]<>]+', re.I)
 _MD_HTML_IMAGE = re.compile(r'<img\b[^>]*>', re.I)
 _MD_DATA_URI = re.compile(r'data:image/[^;\s]+;base64,[A-Za-z0-9+/=]+')
 _MD_MATH_BLOCK = re.compile(r'\$\$.*?\$\$', re.S)
@@ -621,10 +624,13 @@ def _slide_limits():
 
 def _text_chars(source):
     """VIS-09b Т.4: видимая длина markdown-ячейки (приближение, не точный замер): source минус разметка
-    (`#`, `*`, `_`, `` ` ``, `|` таблиц), минус блоки формул `$$…$$`/`$…$`, минус вставки картинок/base64;
-    пробелы схлопываются до одного. Детерминированно, тестируется без браузера."""
+    (`#`, `*`, `_`, `` ` ``, `|` таблиц), минус блоки формул `$$…$$`/`$…$`, минус вставки картинок/base64,
+    ссылки — только видимая метка, URL не считается; пробелы схлопываются до одного.
+    Детерминированно, тестируется без браузера."""
     text = source or ''
     text = _MD_IMAGE.sub(' ', text)
+    text = _MD_LINK.sub(r'\1', text)
+    text = _MD_URL.sub(' ', text)
     text = _MD_HTML_IMAGE.sub(' ', text)
     text = _MD_DATA_URI.sub(' ', text)
     text = _MD_MATH_BLOCK.sub(' ', text)

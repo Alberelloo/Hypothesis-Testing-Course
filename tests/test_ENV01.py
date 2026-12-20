@@ -1074,6 +1074,9 @@ ALLOWED_RX = [
     # VIS-09e (пилот 02/16, часть 1 — код: дубль заголовка, высота фигуры в text, сетка 2 колонок, text_chars без URL) — спека;
     # тест, отчёты и циклы добавит кодер VIS-09e.
     r"^specs/VIS-09e\.md$",
+    r"^tests/test_VIS09e\.py$",
+    r"^reports/(coder|tester|reviewer)-VIS-09e\.md$",
+    r"^reports/cycles/VIS-09e-.*\.json$",
 ]
 
 

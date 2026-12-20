@@ -265,6 +265,27 @@ body.slides-view #btn-toc { display: none; }
   height: min(100cqh, calc((100cqw - var(--slide-canvas-pad)) / var(--slide-layout-columns-max)
     / var(--figure-aspect, 1.6)));
 }
+/* VIS-09e: фигура в text-слое при наличии текста (≥2 непустых .deck-cell) — не выше 30% тела. */
+.deck-canvas[data-layout="text"] .deck-body.deck-body-with-text figure.figure-svg img,
+.deck-canvas[data-layout="text"] .deck-body.deck-body-with-text figure.figure img,
+.deck-canvas[data-layout="text"] .deck-body.deck-body-with-text figure.figure-media img {
+  height: min(30cqh, calc(100cqw / var(--figure-aspect, 1.6)));
+}
+/* VIS-09e: две фигуры одной code-ячейки — сетка 2 колонок; высота картинки — от ширины колонки. */
+.deck-canvas[data-layout="text"] .deck-figure-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--slide-layout-columns-max), minmax(0, 1fr));
+  gap: calc(var(--slide-canvas-pad) / 2);
+  align-items: start;
+  width: 100%;
+}
+.deck-canvas[data-layout="text"] .deck-figure-col { min-width: 0; }
+.deck-canvas[data-layout="text"] .deck-body .deck-figure-grid figure.figure-svg img,
+.deck-canvas[data-layout="text"] .deck-body .deck-figure-grid figure.figure img,
+.deck-canvas[data-layout="text"] .deck-body .deck-figure-grid figure.figure-media img {
+  height: min(30cqh, calc((100cqw - var(--slide-canvas-pad)) / var(--slide-layout-columns-max)
+    / var(--figure-aspect, 1.6)));
+}
 .deck-overflow {
   position: absolute;
   left: var(--slide-canvas-pad);
