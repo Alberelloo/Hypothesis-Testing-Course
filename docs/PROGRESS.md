@@ -1082,3 +1082,15 @@ A/B-тестов компании», n14 «Что получилось», n15 «
 16 — 2→1 (влез n13; n14 остаётся — пол KaTeX); `tests/test_VIS09d.py` (VIS-100…104); ре-бейзлайн title-проверок VIS-72 (09b) и
 _expected_title/VIS-78 (09c); VIS-13 allowlist `_expected_title`/`_vis78_problems`. Дальше: тестер/ревьюер VIS-09d → VIS-14 (спека
 `specs/VIS-14.md` готова: ENV-46/13/31) → детальный разбор 02/16 с заказчиком → (в)/(г) → VIS-08b (спека `specs/VIS-08b.md` готова).
+
+**VIS-09d (а)+(б) закрыт 2026-12-20 (ревью PASS, `56b4753`):** `deck.js` `autoShrink()` (ступени −4 до N=24; `title` при KaTeX ≥ 2N=48 —
+VIS-28-browser; caption не трогается; фигуры не масштабируются); `build.py` `_deck_slide_title` (ATX → bold-лид → предш. ATX H2–H4
+(окно 8) → «Слайд N»): l02 n19 «Итоги»; l16 n11/n13/n14/n15 — «Визуализация и интерпретация графиков», «Пример: корпус A/B-тестов
+компании», «Что получилось», «Эффект малых исследований»; переполнение: 02 — 10→9, 16 — 2→1; тестер 236 passed / 9 skipped, Chrome
+8 passed; ревьюер 114 passed / 8 skipped; `tests/test_VIS09d.py` — 12 тестов; `tests/test_VIS13.py` — allowlist
+`_expected_title`/`_vis78_problems`, `_closing_commit` по теме `VIS-13:`; коммиты `b615f1d`, `5c905a8`, `6ec86c1`, `5e71809`,
+`713c5dc`, `96aad72`, `5882e34`, `65a931a`, `56b4753`. **Видно заказчику:** `site_build/env/read.html?view=slides#l02` и `#l16`.
+**VIS-14 закрыт 2026-12-20 (ревью PASS, `548fe26`):** ENV-46/ENV-13/ENV-31 после VIS-08a (`GIF_REFS` 3, `FRAME_REFS` 4; theme-пары 7;
+`KNOWN_TWINS` 3); `tests/test_VIS14.py` — 10 тестов; 151 passed / 6 skipped. **Дальше по плану заказчика:** детальный разбор лекций 02
+и 16 (вместе с заказчиком) → (в) перевыгонка фигур с кеглем ≥ 12,5 pt и (г) разбивка длинных markdown-ячеек 02 → раскатка VIS-08b
+(спека `specs/VIS-08b.md` готова) → c → d. Полный быстрый набор — после разбора/перед раскаткой.
