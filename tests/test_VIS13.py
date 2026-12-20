@@ -125,6 +125,16 @@ VIS09C_VIS09D_FNS = {
     '_expected_title',
     '_vis78_problems',
 }
+# VIS-09f (f1): ре-бейзлайн VIS-82 под hero по фактическому слоту и «ровно одно изображение» — ровно эти
+# изменённые/добавленные функции tests/test_VIS09c.py (включая helper'ы VIS-82); VIS-79/80/83/99 не тронуты.
+VIS09C_VIS09F_FNS = {
+    '_cell_image_count',
+    '_deck_of_svg',
+    '_hero_slot_w',
+    '_vis82_problems',
+    'test_inv_vis82_hero_requires_svg_font_at_least_n',
+    'test_inv_82_detector_hero_low_svg_font_caught',
+}
 
 
 # ---------------------------------------------------------------- общие помощники
@@ -356,12 +366,12 @@ def vis82_cell_problems(src):
 
 def vis106_unchanged_problems(base_src, cur_src):
     """VIS-106: в tests/test_VIS09c.py относительно коммита спеки правятся только VIS-79/VIS-82 и их helper,
-    а также title-функции VIS-09d (`VIS09C_VIS09D_FNS`: `_expected_title`, `_vis78_problems`); VIS-80/VIS-83
-    (и прочие стражи) не изменены."""
+    а также title-функции VIS-09d (`VIS09C_VIS09D_FNS`) и ре-бейзлайн VIS-82 VIS-09f (`VIS09C_VIS09F_FNS`);
+    VIS-80/VIS-83 (и прочие стражи) не изменены."""
     problems = []
     base, cur = _function_sources(base_src), _function_sources(cur_src)
     for name in sorted(set(base) | set(cur)):
-        if name in VIS09C_REBASELINE_FNS or name in VIS09C_VIS09D_FNS:
+        if name in VIS09C_REBASELINE_FNS or name in VIS09C_VIS09D_FNS or name in VIS09C_VIS09F_FNS:
             continue
         if name not in cur:
             problems.append(f'VIS-09c: функция {name} удалена')
@@ -485,8 +495,9 @@ def test_vis106_vis80_vis83_not_weakened():
 
 
 def test_vis106_vis09d_title_fns_allowed_but_vis80_vis83_guarded():
-    """VIS-106/Т.7 VIS-09d: в tests/test_VIS09c.py VIS-09d изменил ровно `_expected_title` и `_vis78_problems`
-    (title-проверки VIS-31/VIS-78) — они разрешены; правка VIS-80/83 (`test_inv_vis80_ai_core_layer`,
+    """VIS-106/Т.7 VIS-09d и VIS-09f: в tests/test_VIS09c.py VIS-09d изменил ровно `_expected_title` и
+    `_vis78_problems`, VIS-09f — ровно VIS-82 (`VIS09C_VIS09F_FNS`: hero по фактическому слоту и одно
+    изображение, с helper'ами) — эти имена разрешены; правка VIS-80/83 (`test_inv_vis80_ai_core_layer`,
     `_vis83_reading_problems`, `test_inv_vis83_reading_marked_equals_auto`) по-прежнему красная."""
     base = _git('show', f'{SPEC_COMMIT}:tests/test_VIS09c.py')
     if base is None:
@@ -494,9 +505,14 @@ def test_vis106_vis09d_title_fns_allowed_but_vis80_vis83_guarded():
     base_src = base.decode('utf-8')
     cur_src = (TESTS / 'test_VIS09c.py').read_text(encoding='utf-8')
     assert VIS09C_VIS09D_FNS == {'_expected_title', '_vis78_problems'}, VIS09C_VIS09D_FNS
+    assert VIS09C_VIS09F_FNS == {
+        '_cell_image_count', '_deck_of_svg', '_hero_slot_w', '_vis82_problems',
+        'test_inv_vis82_hero_requires_svg_font_at_least_n',
+        'test_inv_82_detector_hero_low_svg_font_caught',
+    }, VIS09C_VIS09F_FNS
     base_fns, cur_fns = _function_sources(base_src), _function_sources(cur_src)
     changed = sorted(n for n in set(base_fns) | set(cur_fns) if base_fns.get(n) != cur_fns.get(n))
-    assert changed == sorted(VIS09C_REBASELINE_FNS | VIS09C_VIS09D_FNS), changed
+    assert changed == sorted(VIS09C_REBASELINE_FNS | VIS09C_VIS09D_FNS | VIS09C_VIS09F_FNS), changed
 
     def mutate(src, name):
         fn = _function_sources(src)[name]
@@ -507,7 +523,7 @@ def test_vis106_vis09d_title_fns_allowed_but_vis80_vis83_guarded():
         return mutated
 
     assert vis106_unchanged_problems(base_src, cur_src) == []
-    for name in sorted(VIS09C_VIS09D_FNS):
+    for name in sorted(VIS09C_VIS09D_FNS | VIS09C_VIS09F_FNS):
         assert vis106_unchanged_problems(base_src, mutate(cur_src, name)) == [], name
     for name in ('test_inv_vis80_ai_core_layer', '_vis83_reading_problems',
                  'test_inv_vis83_reading_marked_equals_auto'):

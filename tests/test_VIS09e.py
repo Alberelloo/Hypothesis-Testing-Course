@@ -20,12 +20,13 @@
                                 (только непустые `.deck-cell`) до `autoShrink()`; класс — ровно 02-8/9/11/12/14/15/16/18,
                                 не на 02-1/4/5/19 и не на 16 (16-7/10/13/15/14); `overflow: hidden/clip`, новых
                                 `font-size`/`max-height` нет; `autoShrink`/`contentOverflow` не изменены; hero/columns/
-                                базовая высота не изменены; (стенд, 1280×900) over(02) ⊆ {1,11,15,16,18}, over(02) ⊂
-                                PRE_OVERFLOW['l02'] (VIS-09d), 1 ∈ over(02), over(16) ⊆ {14}; на переполненных
+                                базовая высота не изменены; (стенд, 1280×900) VIS-09f: over(02) = {1}, over(16) = ∅,
+                                over ⊂ PRE_OVERFLOW (VIS-09d); на переполненных
                                 `--slide-font-body == N` (title = 2N при KaTeX); видимый текст ≥ N × k; 02-1 — индикатор;
                                 высота картинки при классе ≤ 30% тела, без класса — > 30% (кап не задел 02-4/5 и
                                 16-7/10/13/15).
   VIS-125 (структурный + браузерный стенд)  `groupSlideFigures(box)` после `renderOutputs`: ровно 2 прямых `figure`
+                                (VIS-09f: 02-12/15/16 без переполнения — stream скрыт на слайдах)
                                 → `.deck-figure-grid` с двумя `.deck-figure-col` (до первой фигуры включительно / до
                                 второй включительно, хвост после сетки); вызов после `renderOutputs`; CSS-сетка в
                                 `[data-layout="text"]`, `repeat(var(--slide-layout-columns-max), minmax(0, 1fr))`, gap
@@ -38,7 +39,8 @@
                                 остаточные URL (`_MD_URL`) после картинок и до HTML-картинок/формул/разметки; source,
                                 показ, `title` не меняются; синтетика (метка, bare URL/www, картинка, формула);
                                 02-19 `text_chars == 815`, 16-14 `== 1129`, layout 02/16 не изменился; по корпусу
-                                `text_chars` совпадает с пересчётом, hero = `l08[18]`, `layout` не переехал.
+                                `text_chars` совпадает с пересчётом, hero = [] (VIS-09f: `l08[18]` → text),
+                                `layout` не переехал.
   VIS-127 (структурный + детекторы)  дифф коммитов темы `VIS-09e:` (окно от коммита спеки `specs/VIS-09e.md`
                                 до последнего коммита темы, меняющего `tests/test_VIS09e.py`; учётные коммиты формана
                                 с бэклогом/PROGRESS/спеками игнорируются) ⊆ «Разрешённые пути»; путей из «Не входит»
@@ -85,8 +87,9 @@ READING_SLIDES = 513
 DECK_SLIDES_TOTAL = 500
 SCHEMA_VERSION = 2
 
-# VIS-124: прогноз (верхняя граница) переполненных после VIS-09e (specs/VIS-09e.md Ф.12; факт — стенд).
-POST_OVERFLOW = {'l02': {1, 11, 15, 16, 18}, 'l16': {14}}
+# VIS-124: прогноз (верхняя граница) переполненных после VIS-09e; VIS-09f (f1): stream/execute_result text/plain
+# скрыты на слайдах — 02-15/16/18 влезают, 16-14 влезает; факт f1 — {1} / ∅ (specs/VIS-09f.md Т.1).
+POST_OVERFLOW = {'l02': {1}, 'l16': set()}
 PRE_OVERFLOW = vis09d.PRE_OVERFLOW  # VIS-09d: строгое подмножество (VIS-101 не ослаблен)
 EXPECTED_TITLES = vis09d.EXPECTED_TITLES  # VIS-102: заголовки 5 code-стартовых слайдов не меняются
 
@@ -1146,11 +1149,8 @@ def _grid_fact_problems(g):
 
 def test_inv_vis125_browser_figures_side_by_side(built_site, pilot_browser_facts):
     """VIS-125 (браузер, 02/16): на 02-12/15/16 есть .deck-figure-grid с 2 figure, обе видимые картинки
-    ненулевые, колонки сетки рядом (верхние края колонок ±2 px, без наложения), data-layout=text; 02-12 без
-    переполнения; на 02-15/16 — документированный остаток (stream); видимый текст ≥ N × k.
-    Примечание (расхождение спеки): верхние края КАРТИНОК 02-12/15/16 различаются на высоту строки `pre.stream`
-    (у сценария 2 текст начинается с `\\n`) — при заданной группировке «потоки + фигура» выравниваются колонки,
-    а не картинки; факт разницы фиксируется в browser-grid-facts.json."""
+    ненулевые, колонки сетки рядом (верхние края колонок ±2 px, без наложения), data-layout=text; 02-12/15/16
+    без переполнения (VIS-09f: сырой stream на слайдах скрыт); видимый текст ≥ N × k."""
     n = _min_font()
     problems = []
     grid_out = {}
@@ -1178,12 +1178,10 @@ def test_inv_vis125_browser_figures_side_by_side(built_site, pilot_browser_facts
                 'indicator': f['indicator'], 'body': f['body'], 'title': f['title'],
                 'minSize': f['minSize'],
             }
-    # 02-12 без переполнения; 02-15/16 — документированный остаток (stream), но в границе прогноза
-    if pilot_browser_facts[('l02', 12)]['fonts']['indicator']:
-        problems.append('l02[12]: 02-12 переполнен (ожидалось без переполнения)')
-    for k in (15, 16):
-        if not pilot_browser_facts[('l02', k)]['fonts']['indicator']:
-            problems.append(f'l02[{k}]: контроль — переполнение снялось (документированный остаток stream)')
+    # 02-12/15/16 без переполнения (VIS-09f: stream скрыт на слайдах, 02-15/16 влезают)
+    for k in (12, 15, 16):
+        if pilot_browser_facts[('l02', k)]['fonts']['indicator']:
+            problems.append(f'l02[{k}]: 02-{k} переполнен (ожидалось без переполнения)')
     out = ROOT / 'site_out' / 'vis09e'
     out.mkdir(parents=True, exist_ok=True)
     (out / 'browser-grid-facts.json').write_text(
@@ -1272,8 +1270,8 @@ def _vis126_text_problems(build, src):
 
 def test_inv_vis126_text_chars_without_url(built_site):
     """VIS-126: _text_chars без URL; синтетика; 02-19 == 815, 16-14 == 1129, layout 02/16 не изменился;
-    по корпусу 24 занятий text_chars совпадает с пересчётом, hero = l08[18], layout не переехал (2 перехода
-    hero-порога — title-слайды без фигур, layout не меняется)."""
+    по корпусу 24 занятий text_chars совпадает с пересчётом, hero = [] (VIS-09f: l08[18] → text по
+    фактическому слоту), layout не переехал (2 перехода hero-порога — title-слайды без фигур, layout не меняется)."""
     build = _load_build()
     src = BUILD.read_text(encoding='utf-8')
     assert _vis126_text_problems(build, src) == [], _vis126_text_problems(build, src)
@@ -1304,7 +1302,7 @@ def test_inv_vis126_text_chars_without_url(built_site):
             # пилоты: кроме 02-19, text_chars не меняется (URL только там)
             if slug in PILOT_DECK.values() and (slug, slide.get('n')) != ('l02', 19):
                 assert new == old, (slug, slide.get('n'), old, new)
-    assert heroes == [('l08', 18)], heroes
+    assert heroes == [], heroes
     assert {c[:2] for c in crossings} <= {('l01', 29), ('l14', 14)}, crossings
     assert vis09c._vis82_problems(datas, env_dir, _slide_tokens()) == [], \
         vis09c._vis82_problems(datas, env_dir, _slide_tokens())[:5]
@@ -1318,7 +1316,7 @@ def test_inv_vis126_text_chars_without_url(built_site):
 
 def test_inv_vis126_detectors_links_and_hero_caught(built_site):
     """VIS-126, детекторы: мутант _text_chars без _MD_LINK (ссылка считается целиком) и без _MD_URL (bare-URL
-    считается) — красные; переезд hero (l08[18] hero→text, текст→hero) ловится VIS-82."""
+    считается) — красные; переезд hero (l08[18] text→hero, l02[19] text→hero) ловится VIS-82."""
     build = _load_build()
     src = BUILD.read_text(encoding='utf-8')
     assert _vis126_text_problems(build, src) == []
@@ -1337,11 +1335,11 @@ def test_inv_vis126_detectors_links_and_hero_caught(built_site):
     slide = datas['l02']['deck']['slides'][19]
     md = [i for i in slide['cells'] if (cells.get(i) or {}).get('type') == 'markdown']
     assert sum(no_link._text_chars(cells[i].get('source') or '') for i in md) != 815
-    # переезд hero: l08[18] hero→text и text→hero
+    # переезд hero: l08[18] text→hero и l02[19] text→hero (VIS-09f: hero в корпусе нет)
     tokens = _slide_tokens()
     hero = copy.deepcopy(datas)
-    hero['l08']['deck']['slides'][18]['layout'] = 'text'
-    assert vis09c._vis82_problems(hero, env_dir, tokens), 'hero→text не пойман VIS-82'
+    hero['l08']['deck']['slides'][18]['layout'] = 'hero'
+    assert vis09c._vis82_problems(hero, env_dir, tokens), 'l08[18] text→hero не пойман VIS-82'
     moved = copy.deepcopy(datas)
     moved['l02']['deck']['slides'][19]['layout'] = 'hero'
     assert vis09c._vis82_problems(moved, env_dir, tokens), 'text→hero не пойман VIS-82'
@@ -1608,56 +1606,75 @@ def _vis09d_guard_problems(cur_src, base_src):
     return problems
 
 
-_VIS09B_ALLOWED_FNS = {'fn:test_vis28_29_browser_font_scale_and_overflow_indicator'}
+_VIS09B_ALLOWED_FNS = {
+    'fn:test_vis28_29_browser_font_scale_and_overflow_indicator',
+    # VIS-09f f1 (VIS-30/73/11): hero по фактическому слоту, одно изображение, ревизия 10
+    'fn:_cell_image_count', 'fn:_hero_slot_w', 'fn:_hero_data_problems', 'fn:_hero_svg_checks',
+    'fn:_hero_svg_font_problems', 'fn:_svg_output_font',
+    'fn:test_vis30_hero_conditions_on_built_data', 'fn:test_vis30_synthetic_layout_rules',
+    'fn:test_vis30_detector_mutant_hero_caught', 'fn:test_vis30_detector_hero_svg_font_below_n_is_caught',
+    'fn:_vis73_static_problems', 'fn:_vis11_rebase_line',
+}
 
 
 def _vis09b_guard_problems(cur_src, base_src):
     """VIS-127: test_VIS09b.py — VIS-28/29/30/35/36/37 и прочие узлы байт-равны базе; допустимо менять только
-    браузерную функцию VIS-28/29 при сохранении порога N×k, overflow != hidden и индикатора."""
+    имена из _VIS09B_ALLOWED_FNS (VIS-28/29 и ре-бейзлайн VIS-09f f1); новый узел вне allowlist — проблема;
+    для VIS-28/29 порог N×k, overflow != hidden и индикатор сохраняются."""
     problems = []
     cur, base = _ast_top_level(cur_src), _ast_top_level(base_src)
     for name in sorted(set(cur) | set(base)):
         if name not in cur:
             problems.append(f'test_VIS09b.py: удалено {name}')
         elif name not in base:
-            problems.append(f'test_VIS09b.py: добавлено {name} (вне разрешённого)')
+            if name not in _VIS09B_ALLOWED_FNS:
+                problems.append(f'test_VIS09b.py: добавлено {name} (вне разрешённого)')
         elif cur[name] != base[name]:
             if name in _VIS09B_ALLOWED_FNS:
                 body = cur[name] or ''
-                for token in ("assert facts['minSize'] >= n * facts['k'] - 0.5",
-                              "assert facts['indicator']",
-                              "assert facts['overflow'] != 'hidden'"):
-                    if token not in body:
-                        problems.append(f'test_VIS09b.py: {name} ослаблен — нет {token!r}')
+                if name == 'fn:test_vis28_29_browser_font_scale_and_overflow_indicator':
+                    for token in ("assert facts['minSize'] >= n * facts['k'] - 0.5",
+                                  "assert facts['indicator']",
+                                  "assert facts['overflow'] != 'hidden'"):
+                        if token not in body:
+                            problems.append(f'test_VIS09b.py: {name} ослаблен — нет {token!r}')
             else:
                 problems.append(f'test_VIS09b.py: изменено {name}')
     return problems
 
 
-_VIS09C_ALLOWED_FNS = {'fn:_vis78_problems', 'fn:_vis82_problems'}
+_VIS09C_ALLOWED_FNS = {
+    'fn:_vis78_problems', 'fn:_vis82_problems',
+    # VIS-09f f1 (VIS-82): hero по фактическому слоту, одно изображение
+    'fn:_cell_image_count', 'fn:_hero_slot_w', 'fn:_deck_of_svg',
+    'fn:test_inv_vis82_hero_requires_svg_font_at_least_n',
+    'fn:test_inv_82_detector_hero_low_svg_font_caught',
+}
 
 
 def _vis09c_guard_problems(cur_src, base_src):
-    """VIS-127: test_VIS09c.py — VIS-79/80/83/31/32/33/34/77/81 байт-равны; разрешены только
-    `_vis78_problems`/`_vis82_problems` (ожидается 0 правок)."""
+    """VIS-127: test_VIS09c.py — VIS-79/80/83/31/32/33/34/77/81 байт-равны; разрешены только имена из
+    _VIS09C_ALLOWED_FNS (VIS-78/82 и ре-бейзлайн VIS-09f f1); новый узел вне allowlist — проблема."""
     problems = []
     cur, base = _ast_top_level(cur_src), _ast_top_level(base_src)
     for name in sorted(set(cur) | set(base)):
         if name not in cur:
             problems.append(f'test_VIS09c.py: удалено {name}')
         elif name not in base:
-            problems.append(f'test_VIS09c.py: добавлено {name} (вне разрешённого)')
+            if name not in _VIS09C_ALLOWED_FNS:
+                problems.append(f'test_VIS09c.py: добавлено {name} (вне разрешённого)')
         elif cur[name] != base[name] and name not in _VIS09C_ALLOWED_FNS:
             problems.append(f'test_VIS09c.py: изменено {name}')
     return problems
 
 
 def _vis13_guard_problems(cur13, base13, cur09c, base09c):
-    """VIS-127: test_VIS13.py меняется только при изменении tests/test_VIS09c.py (тогда — allowlist VIS-106)."""
+    """VIS-127/134: test_VIS13.py меняется только при изменении tests/test_VIS09c.py (allowlist VIS-106);
+    VIS-09f: при изменении test_VIS09c и test_VIS13 требуется allowlist VIS09C_VIS09F_FNS."""
     if cur09c == base09c:
         return [] if cur13 == base13 else ['test_VIS13.py изменён без изменения tests/test_VIS09c.py']
-    return [] if 'VIS09C_VIS09E_FNS' in cur13 else \
-        ['tests/test_VIS09c.py изменён, а в test_VIS13.py нет allowlist VIS09C_VIS09E_FNS']
+    return [] if 'VIS09C_VIS09F_FNS' in cur13 else \
+        ['tests/test_VIS09c.py изменён, а в test_VIS13.py нет allowlist VIS09C_VIS09F_FNS']
 
 
 def _allowed_rx_list(src):
@@ -1680,11 +1697,20 @@ VIS09E_ENV01_EXTRAS = [
     r'^reports/(coder|tester|reviewer)-VIS-09e\.md$',
     r'^reports/cycles/VIS-09e-.*\.json$',
 ]
+# VIS-09f (f1): база test_ENV01 — коммит спеки VIS-09f (добавил specs/VIS-09f.md и 2 комментария);
+# VIS-09e-блок уже в базе и защищён; кодер добавляет ровно 3 строки блока VIS-09f (+3/-0).
+VIS09F_ENV01_BASE = '8ebcf37'
+VIS09F_ENV01_EXTRAS = [
+    r'^tests/test_VIS09f\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-09f\.md$',
+    r'^reports/cycles/VIS-09f-.*\.json$',
+]
 
 
 def _env01_guard_problems(cur_src, base_src):
-    """VIS-127: test_ENV01.py — блок VIS-09e в ALLOWED_RX ровно из 4 строк (спека/тест/отчёты/циклы; строка
-    спеки уже в коммите спеки), кодер добавляет 3 строки в конец списка; иных правок файла нет."""
+    """VIS-127/134: test_ENV01.py — база 8ebcf37 (строка specs/VIS-09f.md и 2 комментария уже в коммите спеки,
+    VIS-09e-блок 4 строки — в базе); кодер VIS-09f добавляет ровно 3 строки VIS09F_ENV01_EXTRAS в конец
+    ALLOWED_RX (diff +3/-0), иных правок файла нет; правка VIS-09e-блока ловится префиксом базы."""
     problems = []
     cur_rx, base_rx = _allowed_rx_list(cur_src), _allowed_rx_list(base_src)
     if cur_rx is None or base_rx is None:
@@ -1693,22 +1719,26 @@ def _env01_guard_problems(cur_src, base_src):
         problems.append('test_ENV01.py: ALLOWED_RX изменён не только добавлением строк в конец')
     else:
         extra = cur_rx[len(base_rx):]
-        if sorted(extra) != sorted(VIS09E_ENV01_EXTRAS):
+        if sorted(extra) != sorted(VIS09F_ENV01_EXTRAS):
             problems.append(f'test_ENV01.py: добавлены не те строки: {extra}')
     for rx in [r'^specs/VIS-09e\.md$'] + VIS09E_ENV01_EXTRAS:
-        if cur_rx.count(rx) != 1:
+        if base_rx.count(rx) != 1 or cur_rx.count(rx) != 1:
             problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-09e — 4 строки)')
+    for rx in [r'^specs/VIS-09f\.md$'] + VIS09F_ENV01_EXTRAS:
+        if cur_rx.count(rx) != 1:
+            problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-09f — 4 строки)')
     added, removed = _line_diff_counts(base_src, cur_src)
     if (added, removed) != (3, 0):
-        problems.append(f'test_ENV01.py: +{added}/-{removed} строк к базе, ожидалось +3/-0 '
-                        '(строка specs/VIS-09e.md уже в коммите спеки; блок VIS-09e — 4 строки)')
+        problems.append(f'test_ENV01.py: +{added}/-{removed} строк к базе VIS-09f, ожидалось +3/-0 '
+                        '(строка specs/VIS-09f.md уже в коммите спеки; блок VIS-09f — 4 строки)')
     return problems
 
 
 def test_inv_127_guards_not_weakened(built_site):
-    """VIS-127: test_VIS09d/b/c.py и test_VIS13.py не изменены относительно START (ре-бейзлайн не понадобился,
-    допуски Т.5 сохранены); test_ENV01.py — +3 строки (блок VIS-09e 4 строки); суммы 513/500, 02 — 20,
-    16 — 16, schema_version=2; ноутбуки/figures в рабочем дереве не изменены; детекторы мутантов стражей."""
+    """VIS-127/134: test_VIS09d.py не изменён относительно START; test_VIS09b/c/13 — только allowlist VIS-09f
+    f1 (VIS-30/82/73/11/106); test_ENV01.py — +3 строки к базе 8ebcf37 (блок VIS-09f 4 строки; блок VIS-09e
+    защищён базой); суммы 513/500, 02 — 20, 16 — 16, schema_version=2; ноутбуки/figures не изменены;
+    детекторы мутантов стражей."""
     start = _start_commit()
     if start is None:
         pytest.skip('нет коммита спеки specs/VIS-09e.md')
@@ -1716,7 +1746,7 @@ def test_inv_127_guards_not_weakened(built_site):
     base_b = _git_text(f'{start}:tests/test_VIS09b.py')
     base_c = _git_text(f'{start}:tests/test_VIS09c.py')
     base_13 = _git_text(f'{start}:tests/test_VIS13.py')
-    base_env01 = _git_text(f'{start}:tests/test_ENV01.py')
+    base_env01 = _git_text(f'{VIS09F_ENV01_BASE}:tests/test_ENV01.py')
     assert all(x is not None for x in (base_d, base_b, base_c, base_13, base_env01)), 'база START не читается'
     cur_d = (ROOT / 'tests' / 'test_VIS09d.py').read_text(encoding='utf-8')
     cur_b = (ROOT / 'tests' / 'test_VIS09b.py').read_text(encoding='utf-8')
@@ -1739,10 +1769,10 @@ def test_inv_127_guards_not_weakened(built_site):
     mut_c = cur_c.replace('def test_inv_vis80_ai_core_layer():', 'def test_inv_vis80_ai_core_layer():  # mutant', 1)
     assert mut_c != cur_c
     assert _vis09c_guard_problems(mut_c, base_c), 'правка VIS-80 не поймана'
-    mut_b = cur_b.replace('def test_vis30_hero_conditions_on_built_data(built_site):',
-                          'def test_vis30_hero_conditions_on_built_data(built_site):  # mutant', 1)
+    mut_b = cur_b.replace('def test_vis35_button_key_switch_and_static_reading():',
+                          'def test_vis35_button_key_switch_and_static_reading():  # mutant', 1)
     assert mut_b != cur_b
-    assert _vis09b_guard_problems(mut_b, base_b), 'правка VIS-30 не поймана'
+    assert _vis09b_guard_problems(mut_b, base_b), 'правка VIS-35 не поймана'
     mut_b2 = cur_b.replace("assert facts['minSize'] >= n * facts['k'] - 0.5, (facts, n)",
                            "assert facts['minSize'] >= 0, (facts, n)", 1)
     assert mut_b2 != cur_b

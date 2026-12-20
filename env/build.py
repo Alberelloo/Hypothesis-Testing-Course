@@ -575,6 +575,9 @@ def split_slides(nb):
 DECK_FIGURE_MIMES = ('image/png', 'image/svg', 'image/svg+xml', 'application/vnd.plotly.v1+json')
 DECK_LAYOUTS = ('title', 'hero', 'columns', 'text')
 SLIDE_FIG_VB = 900.0  # ширина viewBox фигур курса (нормировка кегля × slot_w / 900, зеркало VIS-30)
+# VIS-09f Т.2: hero-слот по фактической ширине: slot_w = min(canvas_w − 2·pad, 0,65·body_h·aspect).
+SLIDE_HERO_HEIGHT_FRAC = 0.65   # = 65cqh из env/css/app.css:260 (зеркало CSS)
+SLIDE_HERO_BODY_H = 790.4       # px холста: 1080 − 2·96 − 64·1.15 − 24 (tokens: canvas.h, pad, font.title, pad/4)
 
 # Лимиты раскладки из design/tokens.json (slide.hero.*, slide.layout.*). В режиме repo (ENV-34e-b) копия стенда
 # собирается без design/, поэтому значения по умолчанию совпадают с tokens.json; при наличии токенов читаются они.
@@ -771,19 +774,47 @@ def _cell_figure_aspect(cell, figures, interact):
     return _output_aspect(cell)
 
 
+def _cell_figure_count(cell, figures, interact):
+    """VIS-09f Т.2 (У.2): число изображений клетки — запись манифеста figures[cid] (dict → 1, list → len),
+    иначе собранные cell['figures'] (то же правило), иначе interact-кадр → 1, иначе число фигурных выводов."""
+    cid = cell.get('id')
+    entry = (figures or {}).get(cid) if figures else None
+    if entry is None:
+        entry = cell.get('figures')
+    if entry is not None:
+        if isinstance(entry, list):
+            return len([it for it in entry if it])
+        return 1
+    if (interact and cid in interact) or cell.get('interact'):
+        return 1
+    count = 0
+    for out in cell.get('outputs') or []:
+        if not isinstance(out, dict) or out.get('output_type') not in ('execute_result', 'display_data'):
+            continue
+        data = out.get('data') or {}
+        if any(mime in data for mime in DECK_FIGURE_MIMES):
+            count += 1
+    return count
+
+
 def _deck_layout(by_i, cells, fig_idx, md_idx, text_chars, limits, figures, interact):
     """Раскладка слайда колоды по правилам Т.4 (детерминированно, на сборке); возвращает (layout, ошибка|None).
 
     VIS-09c круг 2 (VIS-30/VIS-82): hero — только если кегль SVG-фигуры в слоте (кегль × slot_w / 900)
-    не меньше N = slide.font.min; иначе фигура остаётся на слайде, но layout `text`."""
+    не меньше N = slide.font.min; иначе фигура остаётся на слайде, но layout `text`.
+    VIS-09f Т.2 (VIS-133): слот — фактическая ширина min(canvas_w − 2·pad, 0,65·body_h·aspect) и ровно одно
+    изображение в фигурной ячейке."""
     if not fig_idx and len(md_idx) == 1 and _is_atx(by_i[md_idx[0]].get('source') or ''):
         return 'title', None
     if len(fig_idx) == 1:
-        aspect = _cell_figure_aspect(by_i[fig_idx[0]], figures, interact)
+        cell = by_i[fig_idx[0]]
+        aspect = _cell_figure_aspect(cell, figures, interact)
         if (text_chars <= limits['hero_max_text_chars'] and aspect is not None
-                and aspect > limits['hero_min_aspect']):
-            min_font = _cell_figure_min_font(by_i[fig_idx[0]], figures, interact)
-            slot_w = limits['canvas_w'] - 2 * limits['canvas_pad']
+                and aspect > limits['hero_min_aspect']
+                and _cell_figure_count(cell, figures, interact) == 1):
+            min_font = _cell_figure_min_font(cell, figures, interact)
+            slot_w = min(limits['canvas_w'] - 2 * limits['canvas_pad'],
+                         SLIDE_HERO_HEIGHT_FRAC * SLIDE_HERO_BODY_H * aspect)
             font_ok = (min_font is None) or (min_font * slot_w / SLIDE_FIG_VB >= limits['font_min'])
             if font_ok:
                 return 'hero', None

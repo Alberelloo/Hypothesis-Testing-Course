@@ -124,8 +124,20 @@ function docBody() {
 }
 
 // Статические выводы code-ячейки: виджет-заглушка (widget-view) на слайд не попадает — интерактив только в чтении.
+// VIS-09f Т.1: сырой stream и execute_result только с text/plain (число/repr) на слайд не попадают — в чтении остаются;
+// display_data, error и execute_result с text/html/изображением/plotly показываются как прежде.
 function staticOutputs(outputs) {
-  return (outputs || []).filter((out) => !(out && out.data && own(out.data, WIDGET_MIME)));
+  return (outputs || []).filter((out) => {
+    if (!out) return false;
+    const data = out.data || {};
+    if (out.data && own(data, WIDGET_MIME)) return false;
+    if (out.output_type === 'stream') return false;
+    if (out.output_type === 'execute_result') {
+      const keys = Object.keys(data);
+      if (own(data, 'text/plain') && keys.every((k) => k === 'text/plain')) return false;
+    }
+    return true;
+  });
 }
 
 // Фигуры на слайде показываются как статические пары light/dark; пометка «дубль интерактива» (twin_of) —

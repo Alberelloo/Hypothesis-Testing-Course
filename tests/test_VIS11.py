@@ -89,8 +89,10 @@ VIS01_KEEP = (
 )
 
 # VIS-87: разрешённые замены ре-бейзлайна (не ослабление — только номера ревизии и D8).
+# VIS-09f: цепочка 8 → 9 → 10 (ADR 0047 ревизия 10, D8: hero/stream/KaTeX).
 REBASE_REPLACEMENTS = (
     ('ревизия 8', 'ревизия 9'),
+    ('ревизия 9', 'ревизия 10'),
     ('D1–D7', 'D1–D8'),
     ('range(1, 8)', 'range(1, 9)'),
 )
@@ -249,12 +251,13 @@ def vis84_problems(adr34, build_src):
 # ---------------------------------------------------------------- VIS-85: ADR 0047, D8
 
 def vis85_problems(adr47):
-    """VIS-85: ADR 0047 — D8 после D7 (до «Альтернатив»), шапка «принято … утверждён … ревизия 9», строка 9
-    в «Истории ревизий» с D8 и VIS-09b/09c/11, термины VIS-22 сохранены, строка VIS-22 — «ревизия 9, D1–D8»."""
+    """VIS-85 (VIS-09f): ADR 0047 — D8 после D7 (до «Альтернатив»), шапка «принято … утверждён … ревизия 10»,
+    в «Истории ревизий» строки 9 (2026-12-19, D8, VIS-09b/09c/11) и 10 (2026-12-20, D8, VIS-09f), термины VIS-22
+    сохранены, строка VIS-22 — «принято (ревизия 10), D1–D8»."""
     problems = []
     head = _head(adr47).lower()
-    if 'принято' not in head or not re.search(r'утвержд', head) or 'ревизия 9' not in head:
-        problems.append('шапка ADR 0047 не «принято … утверждён … ревизия 9»')
+    if 'принято' not in head or not re.search(r'утвержд', head) or 'ревизия 10' not in head:
+        problems.append('шапка ADR 0047 не «принято … утверждён … ревизия 10»')
     ids = _decision_ids(adr47)
     for n in range(1, 9):
         if ids.count(f'D{n}') != 1:
@@ -272,12 +275,14 @@ def vis85_problems(adr47):
     hist = _section(adr47, r'^##\s+История ревизий\s*$', 2) or ''
     if not re.search(r'^\|\s*9\s*\|\s*2026-12-19\s*\|[^\n]*D8[^\n]*\|[^\n]*(?:VIS-09b|VIS-09c|VIS-11)', hist, re.M):
         problems.append('в «Истории ревизий» ADR 0047 нет строки 9 (2026-12-19) с D8 и VIS-09b/09c/11')
+    if not re.search(r'^\|\s*10\s*\|\s*2026-12-20\s*\|[^\n]*D8[^\n]*\|[^\n]*VIS-09f', hist, re.M):
+        problems.append('в «Истории ревизий» ADR 0047 нет строки 10 (2026-12-20) с D8 и VIS-09f')
     for term in ('Inter', 'JetBrains Mono', 'OFL'):
         if term not in adr47:
             problems.append(f'в ADR 0047 потерян термин VIS-22 «{term}»')
     inv = _section(adr47, r'^##\s+Инварианты\s*$', 2) or ''
-    if not re.search(r'VIS-22:[^\n]*принято \(ревизия 9\), D1–D8', inv):
-        problems.append('строка VIS-22 в «Инвариантах» не «принято (ревизия 9), D1–D8»')
+    if not re.search(r'VIS-22:[^\n]*принято \(ревизия 10\), D1–D8', inv):
+        problems.append('строка VIS-22 в «Инвариантах» не «принято (ревизия 10), D1–D8»')
     return problems
 
 
@@ -354,7 +359,8 @@ def vis86_problems(adr47, tokens, css, deck_js, build_src):
         problems.append('D8 не говорит «код … не показывается»')
     if not re.search(r'печать/PDF\s*[—–-]\s*нет', d8, re.I):
         problems.append('D8 не говорит «печать/PDF — нет»')
-    # hero-кегль: кегль SVG × slot_w / 900 ≥ N; slot_w = canvas.w − 2·pad (токены), 900 — SLIDE_FIG_VB (build.py)
+    # hero-кегль (VIS-09f): фактический слот min(1728, 0,65·body_h·aspect), body_h = 790,4, одно изображение;
+    # 900 — SLIDE_FIG_VB (build.py); константы и _cell_figure_count — в build.py
     slot_w = slide['canvas']['w'] - 2 * slide['canvas']['pad']
     m_vb = re.search(r'SLIDE_FIG_VB\s*=\s*(\d+(?:\.0)?)\b', build_src)
     if m_vb is None:
@@ -367,19 +373,54 @@ def vis86_problems(adr47, tokens, css, deck_js, build_src):
             problems.append(f'D8 не называет SLIDE_FIG_VB = {fig_vb}')
         if not re.search(r'кегль[^\n]{0,80}≥\s*' + re.escape(str(n)) + r'\b', d8):
             problems.append(f'D8 не называет hero-кегль ≥ N = {n}')
+    if 'slot_w = min(1728, 0,65·body_h·aspect)' not in d8:
+        problems.append('D8 не называет формулу hero-слота slot_w = min(1728, 0,65·body_h·aspect)')
+    if 'body_h = 790,4' not in d8:
+        problems.append('D8 не называет body_h = 790,4')
+    if 'ровно одно изображение' not in d8:
+        problems.append('D8 не требует ровно одно изображение')
+    if not re.search(r'SLIDE_HERO_HEIGHT_FRAC\s*=\s*0\.65\b', build_src):
+        problems.append('в env/build.py нет SLIDE_HERO_HEIGHT_FRAC = 0.65')
+    if not re.search(r'SLIDE_HERO_BODY_H\s*=\s*790\.4\b', build_src):
+        problems.append('в env/build.py нет SLIDE_HERO_BODY_H = 790.4')
+    if 'def _cell_figure_count(' not in build_src:
+        problems.append('в env/build.py нет _cell_figure_count')
+    if '_cell_figure_count' not in d8:
+        problems.append('D8 не ссылается на _cell_figure_count')
+    # stream-политика (VIS-130/VIS-09f): D8 ↔ deck.js
+    for token in ('stream', 'execute_result', 'text/plain', 'в чтении остаются', 'display_data', 'error',
+                  'text/html', 'staticOutputs'):
+        if token not in d8:
+            problems.append(f'D8 не называет stream-политику: {token}')
+    if not re.search(r"out\.output_type === 'stream'", deck_js):
+        problems.append('deck.js: нет фильтра stream в staticOutputs')
+    if not re.search(r"out\.output_type === 'execute_result'", deck_js) or "own(data, 'text/plain')" not in deck_js:
+        problems.append('deck.js: нет фильтра execute_result только с text/plain')
+    if 'function staticOutputs(' not in deck_js:
+        problems.append('deck.js: нет staticOutputs')
+    # KaTeX-пол (VIS-132/VIS-09f): D8 ↔ deck.js/app.css
+    for token in ('.katex', '2N', '.mtight', '0.5em', 'VIS-28'):
+        if token not in d8:
+            problems.append(f'D8 не называет KaTeX-пол: {token}')
+    if 'пол `title ≥ 2N` — только на слайдах с `.katex`' not in d8:
+        problems.append('D8 не фиксирует KaTeX-пол: title ≥ 2N только при .katex')
+    if "name === '--slide-font-title' && hasKatex ? min * 2 : min" not in deck_js:
+        problems.append('deck.js: нет условия KaTeX-пола (title 2N только при .katex)')
+    if '.deck-canvas .katex { font-size: var(--slide-font-title); }' not in css:
+        problems.append('app.css: нет .deck-canvas .katex с кеглем заголовка')
     return problems
 
 
 # ---------------------------------------------------------------- VIS-87: пины не ослаблены
 
 def vis87_problems(vis01, vis09a, vis09b):
-    """VIS-87: пины VIS-22/25/73 переведены на «ревизия 9» без ослабления; VIS-1/2/3 и прочие функции
-    tests/test_VIS01.py на месте; D6-термины и строка 6 истории VIS-25 не тронуты."""
+    """VIS-87 (VIS-09f): пины VIS-22/25/73 переведены на «ревизия 10» без ослабления; VIS-1/2/3 и прочие
+    функции tests/test_VIS01.py на месте; D6-термины и строка 6 истории VIS-25 не тронуты."""
     problems = []
-    if 'ревизия 8' in vis01:
-        problems.append('в tests/test_VIS01.py осталась «ревизия 8»')
-    if 'ревизия 9' not in vis01:
-        problems.append('в tests/test_VIS01.py нет «ревизия 9»')
+    if 'ревизия 9' in vis01 or 'ревизия 8' in vis01:
+        problems.append('в tests/test_VIS01.py осталась «ревизия 9»/«ревизия 8»')
+    if 'ревизия 10' not in vis01:
+        problems.append('в tests/test_VIS01.py нет «ревизия 10»')
     if 'D1–D7' in vis01 or 'D1–D8' not in vis01:
         problems.append('в tests/test_VIS01.py заголовки не D1–D8')
     if 'range(1, 9)' not in vis01:
@@ -388,8 +429,8 @@ def vis87_problems(vis01, vis09a, vis09b):
     if fn is None:
         problems.append(f'в tests/test_VIS01.py нет {VIS22_FN}')
     else:
-        if "'ревизия 9'" not in fn:
-            problems.append('VIS-22 не требует «ревизия 9»')
+        if "'ревизия 10'" not in fn:
+            problems.append('VIS-22 не требует «ревизия 10»')
         if "'принято'" not in fn or "re.search(r'утвержд'" not in fn:
             problems.append('VIS-22 не проверяет статус «принято» + «утверждён»')
         if 'range(1, 9)' not in fn:
@@ -400,10 +441,10 @@ def vis87_problems(vis01, vis09a, vis09b):
     for name in VIS01_KEEP:
         if name not in VIS01_FNS:
             problems.append(f'внутренняя ошибка списка VIS01_KEEP: {name}')
-    if 'ревизия 8' in vis09a:
-        problems.append('в tests/test_VIS09a.py осталась «ревизия 8»')
-    if 'ревизия 9' not in vis09a:
-        problems.append('в tests/test_VIS09a.py нет «ревизия 9»')
+    if 'ревизия 9' in vis09a or 'ревизия 8' in vis09a:
+        problems.append('в tests/test_VIS09a.py осталась «ревизия 9»/«ревизия 8»')
+    if 'ревизия 10' not in vis09a:
+        problems.append('в tests/test_VIS09a.py нет «ревизия 10»')
     v25 = _function_source(vis09a, 'vis25_adr_problems')
     if v25 is None:
         problems.append('в tests/test_VIS09a.py нет vis25_adr_problems')
@@ -414,10 +455,11 @@ def vis87_problems(vis01, vis09a, vis09b):
                 problems.append(f'VIS-25 потерял условие «{term}»')
         if '2026-12-18' not in v25 or 'VIS-09' not in v25:
             problems.append('VIS-25 не проверяет строку 6 истории ревизий (2026-12-18, VIS-09)')
-    if "('ревизия 8', 'VIS-22 «ревизия 8» не найден')" in vis09b:
-        problems.append('tests/test_VIS09b.py VIS-73 всё ещё требует «ревизия 8»')
-    if "('ревизия 9', 'VIS-22 «ревизия 9» не найден')" not in vis09b:
-        problems.append('VIS-73 не проверяет «ревизия 9» в tests/test_VIS01.py')
+    if "('ревизия 9', 'VIS-22 «ревизия 9» не найден')" in vis09b or \
+            "('ревизия 8', 'VIS-22 «ревизия 8» не найден')" in vis09b:
+        problems.append('tests/test_VIS09b.py VIS-73 всё ещё требует «ревизия 9»/«ревизия 8»')
+    if "('ревизия 10', 'VIS-22 «ревизия 10» не найден')" not in vis09b:
+        problems.append('VIS-73 не проверяет «ревизия 10» в tests/test_VIS01.py')
     v73 = _function_source(vis09b, '_vis73_static_problems')
     if v73 is None:
         problems.append('в tests/test_VIS09b.py нет _vis73_static_problems')
@@ -550,30 +592,35 @@ def test_vis84_detectors_mutants_are_caught():
 
 
 def test_vis85_detectors_mutants_are_caught():
-    """VIS-85, детекторы (мутанты в памяти): убран ### D8 / убрана «ревизия 9» из шапки / убрана строка 9 истории /
-    потерян термин D2 / строка VIS-22 без D1–D8 — красные; исходный ADR чист."""
+    """VIS-85, детекторы (мутанты в памяти): убран ### D8 / убрана «ревизия 10» из шапки (возврат к 9) /
+    убрана строка 9 или строка 10 истории / потерян термин D2 / строка VIS-22 на ревизии 9 — красные;
+    исходный ADR чист."""
     adr47 = ADR47.read_text(encoding='utf-8')
     assert vis85_problems(adr47) == []
     # (1) убран ### D8
     mutant = adr47.replace('### D8. Типографика слайда', '### Типографика слайда', 1)
     assert mutant != adr47
     assert any('D8' in p for p in vis85_problems(mutant))
-    # (2) убрана «ревизия 9» из шапки
+    # (2) убрана «ревизия 10» из шапки (возврат к 9)
     head = _head(adr47)
-    mutant_head = head.replace('ревизия 9', 'ревизия 8', 1)
+    mutant_head = head.replace('ревизия 10', 'ревизия 9', 1)
     assert mutant_head != head
     mutant = adr47.replace(head, mutant_head, 1)
-    assert any('ревизия 9' in p for p in vis85_problems(mutant))
+    assert any('ревизия 10' in p for p in vis85_problems(mutant))
     # (3) убрана строка 9 истории ревизий
     mutant = re.sub(r'^\|\s*9\s*\|\s*2026-12-19\s*\|.*\n', '', adr47, count=1, flags=re.M)
+    assert mutant != adr47
+    assert any('Истории ревизий' in p for p in vis85_problems(mutant))
+    # (3б) убрана строка 10 истории ревизий (VIS-09f)
+    mutant = re.sub(r'^\|\s*10\s*\|\s*2026-12-20\s*\|.*\n', '', adr47, count=1, flags=re.M)
     assert mutant != adr47
     assert any('Истории ревизий' in p for p in vis85_problems(mutant))
     # (4) потерян термин D2
     mutant = adr47.replace('Inter', 'Another')
     assert mutant != adr47
     assert any('Inter' in p for p in vis85_problems(mutant))
-    # (5) строка VIS-22 осталась на ревизии 8/D1–D7
-    mutant = adr47.replace('принято (ревизия 9), D1–D8', 'принято (ревизия 8), D1–D7', 1)
+    # (5) строка VIS-22 осталась на ревизии 9
+    mutant = adr47.replace('принято (ревизия 10), D1–D8', 'принято (ревизия 9), D1–D8', 1)
     assert mutant != adr47
     assert any('VIS-22' in p for p in vis85_problems(mutant))
 
@@ -650,20 +697,49 @@ def test_vis86_detectors_mutants_are_caught():
     # (12) объявление --slide-font-min удалено, хотя имя осталось в комментарии
     mutant_css = css.replace(f'  --slide-font-min: {n}px;\n', '', 1)
     assert mutant_css != css
-    assert any('font-min' in p for p in vis86_problems(adr47, tokens, mutant_css, deck_js, build))
+    assert any('font-min' in p for p in
+               vis86_problems(adr47, tokens, mutant_css, deck_js, build))
+    # (13) D8: формула слота «1728 без min/body_h» (VIS-09f)
+    mutant_d8 = d8.replace('slot_w = min(1728, 0,65·body_h·aspect)', 'slot_w = 1728', 1)
+    assert mutant_d8 != d8
+    assert any('slot_w' in p or 'min(1728' in p for p in
+               vis86_problems(adr47.replace(d8, mutant_d8, 1), tokens, css, deck_js, build))
+    mutant_d8 = d8.replace('body_h = 790,4', 'b = 790,4', 1)
+    assert mutant_d8 != d8
+    assert any('body_h' in p for p in
+               vis86_problems(adr47.replace(d8, mutant_d8, 1), tokens, css, deck_js, build))
+    # (14) D8 без stream-политики
+    mutant_d8 = d8.replace('в чтении остаются', 'в чтении скрываются', 1)
+    assert mutant_d8 != d8
+    assert any('stream' in p or 'в чтении остаются' in p for p in
+               vis86_problems(adr47.replace(d8, mutant_d8, 1), tokens, css, deck_js, build))
+    # (15) D8 без KaTeX-пола (пол распространён на все слайды / потерян .mtight 0.5em)
+    mutant_d8 = d8.replace('пол `title ≥ 2N` — только на слайдах с `.katex`',
+                           'пол `title ≥ 2N` — на всех слайдах', 1)
+    assert mutant_d8 != d8
+    assert any('KaTeX-пол' in p for p in
+               vis86_problems(adr47.replace(d8, mutant_d8, 1), tokens, css, deck_js, build))
+    # (16) deck.js без stream-фильтра
+    mutant_js = deck_js.replace("    if (out.output_type === 'stream') return false;\n", '', 1)
+    assert mutant_js != deck_js
+    assert any('stream' in p for p in vis86_problems(adr47, tokens, css, mutant_js, build))
+    # (17) deck.js без execute_result-фильтра text/plain
+    mutant_js = deck_js.replace("    if (out.output_type === 'execute_result') {\n", '', 1)
+    assert mutant_js != deck_js
+    assert any('execute_result' in p for p in vis86_problems(adr47, tokens, css, mutant_js, build))
 
 
 def test_vis87_detectors_weakening_is_caught():
-    """VIS-87, детекторы (мутанты в памяти): возврат «ревизия 8» в VIS-22 / range(1, 8) / D1–D7 / «ревизия 8» в
+    """VIS-87, детекторы (мутанты в памяти): возврат «ревизия 9» в VIS-22 / range(1, 8) / D1–D7 / «ревизия 9» в
     VIS-25 или VIS-73 / снятая проверка VIS-3 в VIS-73 / удалённая функция VIS-1 — красные; исходник чист."""
     vis01 = VIS01.read_text(encoding='utf-8')
     vis09a = VIS09A.read_text(encoding='utf-8')
     vis09b = VIS09B.read_text(encoding='utf-8')
     assert vis87_problems(vis01, vis09a, vis09b) == []
-    # (1) возврат «ревизия 8» в VIS-22
-    mutant = vis01.replace('ревизия 9', 'ревизия 8')
+    # (1) возврат «ревизия 9» в VIS-22
+    mutant = vis01.replace('ревизия 10', 'ревизия 9')
     assert mutant != vis01
-    assert any('ревизия 8' in p for p in vis87_problems(mutant, vis09a, vis09b))
+    assert any('ревизия 9' in p or 'ревизия 10' in p for p in vis87_problems(mutant, vis09a, vis09b))
     # (2) range(1, 8) вместо range(1, 9)
     mutant = vis01.replace('for n in range(1, 9):', 'for n in range(1, 8):', 1)
     assert mutant != vis01
@@ -672,19 +748,20 @@ def test_vis87_detectors_weakening_is_caught():
     mutant = vis01.replace('D1–D8', 'D1–D7')
     assert mutant != vis01
     assert any('D1–D8' in p for p in vis87_problems(mutant, vis09a, vis09b))
-    # (4) VIS-25: возврат «ревизия 8»
-    mutant = vis09a.replace('ревизия 9', 'ревизия 8')
+    # (4) VIS-25: возврат «ревизия 9»
+    mutant = vis09a.replace('ревизия 10', 'ревизия 9')
     assert mutant != vis09a
-    assert any('ревизия 8' in p for p in vis87_problems(vis01, mutant, vis09b))
+    assert any('ревизия 9' in p or 'ревизия 10' in p for p in vis87_problems(vis01, mutant, vis09b))
     # (5) VIS-25: потеряно условие D6 («не возвращаются»)
     mutant = vis09a.replace('не возвращаются', 'возвращаются')
     assert mutant != vis09a
     assert any('не возвращаются' in p for p in vis87_problems(vis01, mutant, vis09b))
-    # (6) VIS-73: откат needle на «ревизия 8»
-    mutant = vis09b.replace("('ревизия 9', 'VIS-22 «ревизия 9» не найден')",
-                            "('ревизия 8', 'VIS-22 «ревизия 8» не найден')", 1)
+    # (6) VIS-73: откат needle на «ревизия 9»
+    mutant = vis09b.replace("('ревизия 10', 'VIS-22 «ревизия 10» не найден')",
+                            "('ревизия 9', 'VIS-22 «ревизия 9» не найден')", 1)
     assert mutant != vis09b
-    assert any('VIS-73' in p or 'ревизия 8' in p for p in vis87_problems(vis01, vis09a, mutant))
+    assert any('VIS-73' in p or 'ревизия 9' in p or 'ревизия 10' in p
+               for p in vis87_problems(vis01, vis09a, mutant))
     # (7) VIS-73: снята проверка VIS-3 (палитра светлой темы)
     mutant = vis09b.replace("assert [list(kv) for kv in tokens['themes']['light'].items()] == fx['light']", "")
     assert mutant != vis09b
@@ -700,7 +777,7 @@ def test_vis87_detectors_weakening_is_caught():
     if base is not None:
         assert _vis01_line_change_problems(base, vis01) == []
         weakened = vis01.replace(
-            "    assert 'принято' in head.lower() and re.search(r'утвержд', head.lower()) and 'ревизия 9' in head.lower(), head\n",
+            "    assert 'принято' in head.lower() and re.search(r'утвержд', head.lower()) and 'ревизия 10' in head.lower(), head\n",
             "    assert 'принято' in head.lower(), head\n", 1)
         assert weakened != vis01
         assert _vis01_line_change_problems(base, weakened)

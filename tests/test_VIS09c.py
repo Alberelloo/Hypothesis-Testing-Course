@@ -1003,12 +1003,41 @@ def _cell_aspect_value(cell):
     return build._cell_figure_aspect(cell, None, interact)
 
 
+def _cell_image_count(cell):
+    """VIS-09f (У.2): число изображений клетки — figures (dict → 1, list → len), interact-кадр → 1,
+    иначе число фигурных выводов execute_result/display_data (FIG_MIMES)."""
+    figs = cell.get('figures')
+    if figs is not None:
+        if isinstance(figs, list):
+            return len([it for it in figs if it])
+        return 1
+    if cell.get('interact') or cell.get('interact_more'):
+        return 1
+    count = 0
+    for out in cell.get('outputs') or []:
+        if not isinstance(out, dict) or out.get('output_type') not in ('execute_result', 'display_data'):
+            continue
+        data = out.get('data') or {}
+        if any(mime in data for mime in FIG_MIMES):
+            count += 1
+    return count
+
+
+def _hero_slot_w(aspect, tokens):
+    """VIS-09f Т.2: фактическая ширина hero-слота min(canvas.w − 2·pad, 0,65·body_h·aspect);
+    body_h = canvas.h − 2·pad − font.title·1.15 − pad/4 (790,4 по токенам)."""
+    canvas = tokens['canvas']
+    pad = canvas['pad']
+    body_h = canvas['h'] - 2 * pad - tokens['font']['title'] * 1.15 - pad / 4
+    return min(canvas['w'] - 2 * pad, 0.65 * body_h * aspect)
+
+
 def _vis82_problems(datas, env_dir, tokens):
-    """VIS-82: hero ⟺ ровно 1 фигура & text_chars ≤ лимита & aspect > порога & (кегль SVG неизвестен или
-    кегль × слот_w / 900 ≥ N). Фигура с кеглем SVG < N остаётся на слайде, но layout — text, не hero."""
+    """VIS-82 (VIS-09f): hero ⟺ ровно 1 фигура & 1 изображение & text_chars ≤ лимита & aspect > порога &
+    (кегль SVG неизвестен или кегль × slot_w / 900 ≥ N), slot_w = min(1728, 0,65·790,4·aspect).
+    Фигура с кеглем SVG < N или с 2 изображениями остаётся на слайде, но layout — text, не hero."""
     problems = []
     n = tokens['font']['min']
-    slot_w = tokens['canvas']['w'] - 2 * tokens['canvas']['pad']
     limit = tokens['hero']['max_text_chars']
     min_aspect = tokens['hero']['min_aspect']
     for slug, data in datas.items():
@@ -1018,19 +1047,27 @@ def _vis82_problems(datas, env_dir, tokens):
             figs = [i for i in inds if i in cells and _is_figure_data_cell(cells[i])]
             font = None
             aspect = None
+            images = None
+            slot_w = None
             if len(figs) == 1:
                 fonts = _cell_svg_fonts(cells[figs[0]], env_dir)
                 font = min(fonts) if fonts else None
                 aspect = _cell_aspect_value(cells[figs[0]])
-            low = font is not None and font * slot_w / 900 < n
+                images = _cell_image_count(cells[figs[0]])
+                if aspect is not None:
+                    slot_w = _hero_slot_w(aspect, tokens)
+            low = font is not None and aspect is not None and font * slot_w / 900 < n
             ok_fig = len(figs) == 1 and slide.get('figures') == 1
+            ok_images = images == 1
             ok_text = slide.get('text_chars', 0) <= limit
             ok_aspect = aspect is not None and aspect > min_aspect
-            expected = 'hero' if (ok_fig and ok_text and ok_aspect and not low) else 'text'
+            expected = 'hero' if (ok_fig and ok_images and ok_text and ok_aspect and not low) else 'text'
             layout = slide.get('layout')
             if layout == 'hero':
                 if not ok_fig:
                     problems.append(f'{slug}:{slide.get("n")}: hero с {len(figs)} фигурными ячейками')
+                if not ok_images:
+                    problems.append(f'{slug}:{slide.get("n")}: hero с {images} изображениями')
                 if not ok_text:
                     problems.append(f'{slug}:{slide.get("n")}: hero с text_chars {slide.get("text_chars")} > {limit}')
                 if not ok_aspect:
@@ -1039,12 +1076,13 @@ def _vis82_problems(datas, env_dir, tokens):
                     problems.append(f'{slug}:{slide.get("n")}: hero с кеглем SVG {font} × {slot_w} / 900 < {n}')
             elif len(figs) == 1 and layout != expected:
                 problems.append(f'{slug}:{slide.get("n")}: layout {layout!r}, а по правилу hero ожидалось {expected!r} '
-                                f'(figures={slide.get("figures")}, text_chars={slide.get("text_chars")}, '
-                                f'aspect={aspect}, кегль={font})')
+                                f'(figures={slide.get("figures")}, images={images}, '
+                                f'text_chars={slide.get("text_chars")}, aspect={aspect}, кегль={font}, '
+                                f'slot_w={slot_w})')
     return problems
 
 
-def _deck_of_svg(font_px, width=200, height=100):
+def _deck_of_svg(font_px, width=200, height=100, images=1):
     build = _load_env_build()
     text = f'<text style="font-size: {font_px}px">x</text>' if font_px is not None else ''
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}px" height="{height}px">'
@@ -1052,7 +1090,7 @@ def _deck_of_svg(font_px, width=200, height=100):
     cells = [
         {'cell_type': 'markdown', 'source': ['# Слайд\n\nТезис'], 'metadata': {}},
         {'cell_type': 'code', 'source': ['x = 1'], 'metadata': {}, 'outputs': [
-            {'output_type': 'display_data', 'data': {'image/svg+xml': svg}}]},
+            {'output_type': 'display_data', 'data': {'image/svg+xml': svg}} for _ in range(images)]},
     ]
     return build.build_lesson_data({'cells': cells}, SimpleNamespace(id='x', slug='x'))['deck']
 
@@ -1070,15 +1108,15 @@ def _deck_of_png(width=200, height=100):
 
 
 def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
-    """VIS-82: hero ⟺ 1 фигура & text_chars ≤ лимита & aspect > 1.2 & кегль SVG в слоте ≥ N; l08 — единственный
-    hero, l02 c15/c18/c100 — text."""
+    """VIS-82 (VIS-09f): hero ⟺ 1 фигура & 1 изображение & text_chars ≤ лимита & aspect > 1.2 & кегль SVG в
+    фактическом слоте ≥ N; в корпусе f1 hero нет, l08[18] — text (12.85 × 913.5 / 900 = 13.05 < 24), l02
+    c15/c18/c100 — text."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
     tokens = _slide_tokens()
     assert _vis82_problems(datas, env_dir, tokens) == [], _vis82_problems(datas, env_dir, tokens)[:10]
     n = tokens['font']['min']
-    slot_w = tokens['canvas']['w'] - 2 * tokens['canvas']['pad']
     # min_font не просочился в запись фигуры (ENV-31: ключи пары ⊆ {light, dark, format}); кегль — в figure_min_fonts
     for slug in PILOT_SLUGS:
         for cell in datas[slug]['cells']:
@@ -1087,12 +1125,20 @@ def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
                 assert 'min_font' not in entry and 'aspect' not in entry, (slug, cell.get('i'), sorted(entry))
             if figs is not None:
                 assert isinstance(cell.get('figure_min_fonts'), list), (slug, cell.get('i'))
-    # l08: есть hero, и у его SVG кегль в слоте ≥ N; в корпусе hero ровно один — l08[18]
+    # в корпусе f1 hero нет: l08[18] переехал hero → text по фактическому слоту
     all_heroes = [(slug, s['n']) for slug, d in datas.items()
                   for s in d['deck']['slides'] if s.get('layout') == 'hero']
-    assert all_heroes == [('l08', 18)], f'hero в корпусе должны быть ровно l08[18]: {all_heroes}'
-    l08_heroes = [s for s in datas['l08']['deck']['slides'] if s['layout'] == 'hero']
-    assert l08_heroes, 'l08: нет hero-слайда (кегль SVG 12.85 × 1728 / 900 = 24.672 ≥ 24)'
+    assert all_heroes == [], f'в корпусе f1 hero-слайдов нет: {all_heroes}'
+    l08 = datas['l08']
+    cells08 = {c['i']: c for c in l08['cells']}
+    slide18 = l08['deck']['slides'][18]
+    assert slide18['layout'] == 'text', slide18
+    fig18 = next(cells08[i] for i in slide18['cells'] if _is_figure_data_cell(cells08[i]))
+    aspect18 = _cell_aspect_value(fig18)
+    slot18 = _hero_slot_w(aspect18, tokens)
+    fonts18 = _cell_svg_fonts(fig18, env_dir)
+    assert aspect18 is not None and abs(slot18 - 0.65 * 790.4 * 1.778) < 1.0, (aspect18, slot18)
+    assert fonts18 and min(fonts18) * slot18 / 900 < n, (fonts18, slot18, n)
     # l02: hero нет; фигуры c15/c18/c100 остаются на слайдах, но layout text
     assert not [s for s in datas['l02']['deck']['slides'] if s['layout'] == 'hero'], 'l02: hero не должен быть'
     cells = {c['id']: c for c in datas['l02']['cells']}
@@ -1102,32 +1148,44 @@ def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
         slide = next(s for s in datas['l02']['deck']['slides'] if idx in s['cells'])
         assert slide['layout'] == 'text', (cid, slide)
         assert slide['figures'] == 1 and _is_figure_data_cell(by_i[idx]), (cid, slide)
+        aspect = _cell_aspect_value(by_i[idx])
+        slot = _hero_slot_w(aspect, tokens) if aspect is not None else None
         fonts = _cell_svg_fonts(by_i[idx], env_dir)
-        assert fonts and min(fonts) * slot_w / 900 < n, (cid, fonts)
-    # l08 hero-фигура: кегль в слоте ≥ N
-    cells08 = {c['i']: c for c in datas['l08']['cells']}
+        assert fonts and slot is not None and min(fonts) * slot / 900 < n, (cid, fonts, slot)
+    # SVG-кегль hero-слайдов проверяется, только когда hero-список непуст (f2)
+    l08_heroes = [s for s in l08['deck']['slides'] if s['layout'] == 'hero']
     for slide in l08_heroes:
         fig_idx = [i for i in slide['cells'] if _is_figure_data_cell(cells08[i])]
         assert fig_idx, slide
-        fonts = _cell_svg_fonts(cells08[fig_idx[0]], env_dir)
-        assert fonts and min(fonts) * slot_w / 900 >= n, (slide['n'], fonts)
+        fig = cells08[fig_idx[0]]
+        fonts = _cell_svg_fonts(fig, env_dir)
+        slot = _hero_slot_w(_cell_aspect_value(fig), tokens)
+        assert fonts and min(fonts) * slot / 900 >= n, (slide['n'], fonts, slot)
 
 
 def test_inv_82_detector_hero_low_svg_font_caught(built_site):
-    """VIS-82, детекторы: синтетика с кеглем SVG < N даёт text (не hero), выше порога — hero; мутант
-    собранных данных «l02 c15 → hero» и «l08 hero → text» ловится."""
+    """VIS-82 (VIS-09f), детекторы: синтетика с кеглем SVG < N в фактическом слоте даёт text, выше порога —
+    hero (200×100: порог 21,02; 400×100: порог 12,5); 2 изображения в клетке → text; мутанты собранных данных
+    «l02 c15 → hero», «l08[18] text → hero» и «02-12 (2 изображения) → hero» ловятся."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
     tokens = _slide_tokens()
     n = tokens['font']['min']
-    slot_w = tokens['canvas']['w'] - 2 * tokens['canvas']['pad']
-    border = n * 900 / slot_w
+    border = n * 900 / _hero_slot_w(2.0, tokens)
+    assert abs(border - 21.02) < 0.05, border
     low = _deck_of_svg(border - 0.2)
     high = _deck_of_svg(border + 0.2)
     assert low['slides'][0]['figures'] == 1
     assert low['slides'][0]['layout'] == 'text', low['slides'][0]
     assert high['slides'][0]['layout'] == 'hero', high['slides'][0]
+    # aspect 4 (400×100): слот 1728 → порог 12,5
+    border4 = n * 900 / _hero_slot_w(4.0, tokens)
+    assert abs(border4 - 12.5) < 1e-6, border4
+    low4 = _deck_of_svg(border4 - 0.2, width=400, height=100)
+    high4 = _deck_of_svg(border4 + 0.2, width=400, height=100)
+    assert low4['slides'][0]['layout'] == 'text', low4['slides'][0]
+    assert high4['slides'][0]['layout'] == 'hero', high4['slides'][0]
     # кегль неизвестен (SVG без font-size; PNG) → hero не отвергается
     no_font = _deck_of_svg(None)
     assert no_font['slides'][0]['figures'] == 1
@@ -1135,6 +1193,10 @@ def test_inv_82_detector_hero_low_svg_font_caught(built_site):
     png = _deck_of_png()
     assert png['slides'][0]['figures'] == 1
     assert png['slides'][0]['layout'] == 'hero', png['slides'][0]
+    # 2 изображения в одной клетке → text (фигурная ячейка одна)
+    multi = _deck_of_svg(border + 0.2, images=2)
+    assert multi['slides'][0]['figures'] == 1
+    assert multi['slides'][0]['layout'] == 'text', multi['slides'][0]
     # квадратная фигура (aspect 1 ≤ 1.2) — text, даже при достаточном кегле
     square = _deck_of_svg(border + 0.2, width=100, height=100)
     assert square['slides'][0]['figures'] == 1
@@ -1145,17 +1207,15 @@ def test_inv_82_detector_hero_low_svg_font_caught(built_site):
     slide = next(s for s in bad['l02']['deck']['slides'] if idx in s['cells'])
     slide['layout'] = 'hero'
     assert _vis82_problems(bad, env_dir, tokens), 'hero с кеглем < N не пойман'
-    # мутант: l08 hero → text (обратное направление ⟺) — красный: условия hero выполнены, а layout не hero
+    # мутант: l08[18] text → hero (кегль в фактическом слоте < N) — красный
     bad2 = copy.deepcopy(datas)
-    hero_bad = next(s for s in bad2['l08']['deck']['slides'] if s['layout'] == 'hero')
-    hero_bad['layout'] = 'text'
-    assert _vis82_problems(bad2, env_dir, tokens), 'l08 hero → text не пойман'
-    # l08-герой проходит правило по шрифту
-    cells08 = {c['i']: c for c in datas['l08']['cells']}
-    hero08 = next(s for s in datas['l08']['deck']['slides'] if s['layout'] == 'hero')
-    fig = next(cells08[i] for i in hero08['cells'] if _is_figure_data_cell(cells08[i]))
-    fonts = _cell_svg_fonts(fig, env_dir)
-    assert fonts and min(fonts) * slot_w / 900 >= n, fonts
+    bad2['l08']['deck']['slides'][18]['layout'] = 'hero'
+    assert _vis82_problems(bad2, env_dir, tokens), 'l08[18] text → hero не пойман'
+    # мутант: слайд с 2 изображениями одной клетки (02-12) → hero — красный
+    bad3 = copy.deepcopy(datas)
+    bad3['l02']['deck']['slides'][12]['layout'] = 'hero'
+    problems3 = _vis82_problems(bad3, env_dir, tokens)
+    assert any('изображени' in p for p in problems3), problems3[:5]
 
 
 # ---------------------------------------------------------------- VIS-83: чтение marked = auto
