@@ -340,3 +340,18 @@ r"^reports/cycles/VIS-09d-.*\.json$",
 → красный; изменить title-функции → зелёный); `tests/test_ENV01.py` — без новых строк (`test_VIS13.py` покрыт). Границы VIS-09d:
 `tests/test_VIS13.py` (только этот allowlist). Прогоны: `tests/test_VIS09d.py tests/test_VIS13.py tests/test_VIS09b.py tests/test_VIS09c.py
 tests/test_ENV01.py` (Docker), `tests/test_VIS13.py -m "not slow"` на чистом дереве после коммита.
+
+## Уточнение формана (2026-12-20) — Т.1: пол заголовка 2N на слайдах с KaTeX; VIS-104 — круг 2
+
+1. **Т.1 (а), пол 2N:** `title` при `title < 2N` на слайдах, содержащих `.katex`, не опускается ниже 48 px (2N). Основание: браузерный VIS-28
+   (не ослаблен) требует `min font ≥ N×k`; KaTeX-скрипты (`.mtight`/`.sizing`) = 0.5em от `.katex`; при `title = 24` они дают 12 px < N×k
+   (при k = 0.6667 — 16). CSS/тесты VIS-28/29 не менялись; пол действует **только** при наличии `.katex` в слайде (не-KaTeX слайды
+   опускаются до title 24: факт l02 n1/n9/n18). Прогноз скорректирован: l16 n14 остаётся переполненным (body 24/title 48), l16 n13 влез;
+   остатки: 02 — 9, 16 — 1 (⊆ PRE_OVERFLOW).
+2. **VIS-104 (круг 2 `5c905a8`):** `tests/test_VIS13.py` разрешён Т.7 (allowlist `_expected_title`/`_vis78_problems`; `_closing_commit` по теме
+   `VIS-13:`) — включить его в `ALLOWED_RX` VIS-104 (и убрать из FORBIDDEN/banned-списков плюс поправить детектор `test_inv_vis104_detector_lists`);
+   окно VIS-104 — по коммитам задачи с темой `VIS-09d:`, **без учётных коммитов формана** (коммит, меняющий только `IMPROVEMENT-BACKLOG.md`,
+   `docs/PROGRESS.md`, `specs/VIS-08b.md`, `specs/VIS-14.md` — игнорируется при проверке границ; учётный `24470b6` также добавил 4 строки
+   `ALLOWED_RX` для VIS-14/VIS-08b — они в разрешённом `tests/test_ENV01.py`); закрывающий коммит — последний коммит темы `VIS-09d:`, меняющий
+   `tests/test_VIS09d.py` (не «HEAD» — иначе учётные пути попадут в дифф). Детекторы: подмена учётного коммита на коммит с запрещённым путём →
+   красный; `tests/test_VIS13.py` вне разрешённых → красный; синтетика. Код/реализация — не трогать.
