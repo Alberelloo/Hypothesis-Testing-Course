@@ -71,6 +71,14 @@ EXPECTED_TITLES = {
 
 # VIS-104: база разведки specs/VIS-09d.md; START — родитель первого коммита, добавившего tests/test_VIS09d.py.
 BOUNDARY_BASE = 'ad3ad99'
+# VIS-104 (Т.7 и уточнение формана, круг 2/3): коммит задачи — тема `VIS-09d:`, кроме учётных коммитов формана
+# (только бэклог/PROGRESS/спеки других задач/уточнения спеки/белый список — без кода и тестов задачи).
+TASK_TOPIC_RX = re.compile(r'^VIS-09d:')
+ACCOUNTING_PATHS = {
+    'IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md', 'specs/VIS-08b.md', 'specs/VIS-14.md',
+    # учётный 24470b6 также добавил уточнение Т.1/Т.7 в спеку VIS-09d и 4 строки белого списка VIS-14/VIS-08b
+    'specs/VIS-09d.md', 'tests/test_ENV01.py',
+}
 ALLOWED_RX = [
     r'^specs/VIS-09d\.md$',
     r'^env/build\.py$',
@@ -80,6 +88,7 @@ ALLOWED_RX = [
     r'^tests/test_VIS09d\.py$',
     r'^tests/test_VIS09b\.py$',
     r'^tests/test_VIS09c\.py$',
+    r'^tests/test_VIS13\.py$',
     r'^tests/test_ENV01\.py$',
     r'^tests/README\.md$',
     r'^reports/(coder|tester|reviewer)-VIS-09d\.md$',
@@ -92,7 +101,7 @@ FORBIDDEN_RX = [
     r'^docs/decisions/', r'^IMPROVEMENT-BACKLOG\.md$', r'^docs/PROGRESS\.md$',
     r'^README\.md$',
     r'^specs/(?!VIS-09d\.md$)',
-    r'^tests/(?!test_VIS09d\.py$|test_VIS09b\.py$|test_VIS09c\.py$|test_ENV01\.py$|README\.md$)',
+    r'^tests/(?!test_VIS09d\.py$|test_VIS09b\.py$|test_VIS09c\.py$|test_VIS13\.py$|test_ENV01\.py$|README\.md$)',
     r'^reports/(?!(coder|tester|reviewer)-VIS-09d\.md$|cycles/VIS-09d-.*\.json$)',
 ]
 
@@ -624,7 +633,7 @@ def _first_commit_touching(rel, cwd=ROOT):
 
 
 def _implementation_commit(cwd=ROOT):
-    """Коммит, добавивший tests/test_VIS09d.py (закрывающий коммит задачи для VIS-104)."""
+    """Первый коммит, добавивший tests/test_VIS09d.py (его родитель — START задачи)."""
     return _first_commit_touching('tests/test_VIS09d.py', cwd=cwd)
 
 
@@ -634,6 +643,65 @@ def _start_commit(cwd=ROOT):
         return None
     out = _git('rev-parse', impl + '^', cwd=cwd)
     return out.decode('ascii').strip() if out else None
+
+
+def _commit_subject(sha, cwd=ROOT):
+    out = _git('log', '-1', '--format=%s', sha, cwd=cwd)
+    return out.decode('utf-8').strip() if out else ''
+
+
+def _commit_paths(sha, cwd=ROOT):
+    """Пути, изменённые коммитом sha (diff-tree, без имени коммита)."""
+    out = _git('diff-tree', '--no-commit-id', '--name-only', '-r', sha, cwd=cwd)
+    if out is None:
+        return []
+    return [ln for ln in out.decode('utf-8').splitlines() if ln]
+
+
+def _closing_commit(cwd=ROOT, start=None):
+    """Закрывающий коммит VIS-09d: последний коммит темы `VIS-09d:`, меняющий tests/test_VIS09d.py
+    (не голый HEAD; учётные коммиты формана и отчёты ревьюера тест не меняют)."""
+    start = start or _start_commit(cwd)
+    if start is None:
+        return None
+    out = _git('log', '--format=%H', f'{start}..HEAD', '--', 'tests/test_VIS09d.py', cwd=cwd)
+    if out is None:
+        return None
+    for line in out.decode('utf-8').splitlines():
+        sha = line.strip()
+        if sha and TASK_TOPIC_RX.match(_commit_subject(sha, cwd)):
+            return sha
+    return None
+
+
+def _task_commits(cwd=ROOT, start=None):
+    """Коммиты задачи VIS-09d в окне START..HEAD: тема `VIS-09d:` и не только учётные пути формана
+    (ACCOUNTING_PATHS: бэклог/PROGRESS/спеки других задач/уточнение спеки/белый список). Учётный коммит
+    формана в выборку не входит; коммит темы с любым иным путём (включая запрещённый) — входит."""
+    start = start or _start_commit(cwd)
+    if start is None:
+        return []
+    out = _git('log', '--format=%H', f'{start}..HEAD', cwd=cwd)
+    if out is None:
+        return []
+    commits = []
+    for line in out.decode('utf-8').splitlines():
+        sha = line.strip()
+        if not sha or not TASK_TOPIC_RX.match(_commit_subject(sha, cwd)):
+            continue
+        paths = _commit_paths(sha, cwd)
+        if not paths or set(paths) <= ACCOUNTING_PATHS:
+            continue
+        commits.append(sha)
+    return commits
+
+
+def _task_paths(cwd=ROOT, start=None):
+    """Объединение путей коммитов задачи (каждый коммит задачи — отдельно); учётные коммиты не входят."""
+    paths = set()
+    for sha in _task_commits(cwd, start):
+        paths.update(_commit_paths(sha, cwd))
+    return sorted(paths)
 
 
 def _base_commit(cwd=ROOT):
@@ -667,30 +735,44 @@ def in_forbidden(paths):
 
 
 def test_inv_vis104_boundary_task_diff_within_allowed():
-    """VIS-104: дифф START..<закрывающий VIS-09d> ⊆ «Разрешённые пути»; путей из «Не входит» нет; тест,
-    deck.js и build.py входят в дифф."""
-    impl = _implementation_commit()
-    if impl is None:
-        pytest.skip('нет коммита реализации VIS-09d (tests/test_VIS09d.py ещё не закоммичен)')
+    """VIS-104: пути коммитов задачи (тема `VIS-09d:`, кроме учётных коммитов формана) ⊆ «Разрешённые пути»;
+    путей из «Не входит» нет; учётные пути (бэклог/PROGRESS/спеки других задач) в окно не входят; закрывающий —
+    последний коммит темы `VIS-09d:`, меняющий tests/test_VIS09d.py; круг 2 (tests/test_VIS13.py) покрыт."""
     start = _start_commit()
-    assert start is not None
-    subject = (_git('log', '-1', '--format=%s', impl) or b'').decode('utf-8')
+    if start is None:
+        pytest.skip('нет коммита реализации VIS-09d (tests/test_VIS09d.py ещё не закоммичен)')
+    closing = _closing_commit(start=start)
+    if closing is None:
+        pytest.skip('нет коммита темы VIS-09d: с tests/test_VIS09d.py')
+    subject = _commit_subject(closing)
     assert subject.startswith('VIS-09d:'), subject
-    task = _paths(start, impl)
+    commits = _task_commits(start=start)
+    assert commits, 'коммитов задачи VIS-09d нет — граничный тест не проверил бы ничего'
+    assert closing in commits, (closing, commits)
+    task = _task_paths(start=start)
     assert task, 'дифф VIS-09d пуст — граничный тест не проверил бы ничего'
-    for rel in ('tests/test_VIS09d.py', 'env/js/deck.js', 'env/build.py'):
+    for rel in ('tests/test_VIS09d.py', 'env/js/deck.js', 'env/build.py', 'tests/test_VIS13.py'):
         assert rel in task, f'{rel} не вошёл в дифф VIS-09d'
+    # учётные коммиты формана (24470b6 и подобные) в дифф задачи не входят
+    for rel in ('IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md', 'specs/VIS-08b.md', 'specs/VIS-14.md'):
+        assert rel not in task, f'учётный путь {rel} попал в дифф VIS-09d'
+    for sha in commits:
+        paths = _commit_paths(sha)
+        assert outside_allowed(paths) == [], (sha, outside_allowed(paths))
+        assert in_forbidden(paths) == [], (sha, in_forbidden(paths))
     assert outside_allowed(task) == [], f'вне разрешённых путей: {outside_allowed(task)}'
     assert in_forbidden(task) == [], f'пути из «Не входит»: {in_forbidden(task)}'
 
 
 def test_inv_vis104_detector_lists():
-    """VIS-104, детектор списков: разрешённые пути проходят; ноутбуки, figures, env/manifest, design, site,
-    docs/decisions, backlog/PROGRESS, чужие тесты/спеки, чужие отчёты — forbidden."""
+    """VIS-104, детектор списков: разрешённые пути проходят (включая tests/test_VIS13.py — Т.7 и
+    env/css/app.css — разрешённый путь из спеки); ноутбуки, figures, env/manifest, design, site,
+    docs/decisions, backlog/PROGRESS, спеки других задач, чужие тесты/отчёты — forbidden; без строки
+    `^tests/test_VIS13\\.py$` в ALLOWED_RX этот путь красный."""
     allowed = [
         'specs/VIS-09d.md', 'env/build.py', 'env/js/deck.js', 'env/css/app.css', 'env/README.md',
-        'tests/test_VIS09d.py', 'tests/test_VIS09b.py', 'tests/test_VIS09c.py', 'tests/test_ENV01.py',
-        'tests/README.md', 'reports/coder-VIS-09d.md', 'reports/tester-VIS-09d.md',
+        'tests/test_VIS09d.py', 'tests/test_VIS09b.py', 'tests/test_VIS09c.py', 'tests/test_VIS13.py',
+        'tests/test_ENV01.py', 'tests/README.md', 'reports/coder-VIS-09d.md', 'reports/tester-VIS-09d.md',
         'reports/reviewer-VIS-09d.md', 'reports/cycles/VIS-09d-round-1.json',
     ]
     assert outside_allowed(allowed) == []
@@ -701,14 +783,107 @@ def test_inv_vis104_detector_lists():
         'figures/runner.py', 'figures/l16/manifest.json', 'course_viz/archetypes.py',
         'design/tokens.json', 'site/build_site.py', 'env/manifest.json', 'env/data/l02.json',
         'tests/test_VIS09a.py', 'tests/test_ENV68.py', 'tests/test_AI_core_untouched.py',
-        'tests/test_VIS08a.py', 'tests/test_VIS13.py', 'tests/test_VIS01.py',
-        'specs/VIS-09b.md', 'docs/decisions/0047-visual-language.md',
+        'tests/test_VIS08a.py', 'tests/test_VIS01.py',
+        'specs/VIS-09b.md', 'specs/VIS-08b.md', 'specs/VIS-14.md',
+        'docs/decisions/0047-visual-language.md',
         'IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md', 'README.md',
         'reports/coder-VIS-09b.md', 'reports/cycles/VIS-09b-round-1.json',
     ]
     for path in banned:
         assert in_forbidden([path]), path
         assert outside_allowed([path]), path
+    # Т.7: tests/test_VIS13.py разрешён (круг 2) и не запрещён; env/css/app.css — разрешённый путь, не forbidden.
+    for path in ('tests/test_VIS13.py', 'env/css/app.css'):
+        assert outside_allowed([path]) == [] and in_forbidden([path]) == [], path
+    # Детектор «tests/test_VIS13.py вне разрешённых → красный»: без строки в ALLOWED_RX путь ловится.
+    rx = r'^tests/test_VIS13\.py$'
+    assert rx in ALLOWED_RX
+    ALLOWED_RX.remove(rx)
+    try:
+        assert outside_allowed(['tests/test_VIS13.py']) == ['tests/test_VIS13.py']
+        assert 'tests/test_VIS13.py' in banned_effective()
+    finally:
+        ALLOWED_RX.append(rx)
+    assert outside_allowed(['tests/test_VIS13.py']) == []
+
+
+def banned_effective(paths=('tests/test_VIS13.py',)):
+    return [p for p in paths if outside_allowed([p]) or in_forbidden([p])]
+
+
+def _synthetic_repo(tmp_path, commits):
+    repo = tmp_path / 'repo'
+    repo.mkdir(parents=True)
+    if _git('init', '-q', cwd=repo) is None:
+        pytest.skip('в окружении нет git: синтетическая история для детектора невозможна')
+    shas = []
+    for msg, rels in commits:
+        for rel in rels:
+            path = repo / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(msg + '\n', encoding='utf-8')
+        ok = _git('add', '-A', cwd=repo) is not None
+        ok = ok and _git('-c', 'user.name=vis09d', '-c', 'user.email=vis09d@example.com',
+                         'commit', '-q', '-m', msg, cwd=repo) is not None
+        head = _git('rev-parse', 'HEAD', cwd=repo) if ok else None
+        sha = head.decode('ascii').strip() if head else None
+        assert sha and sha not in shas, f'синтетический коммит «{msg}» не создан'
+        shas.append(sha)
+    return repo, shas
+
+
+def test_inv_vis104_detector_synthetic_history(tmp_path):
+    """VIS-104, детектор на синтетической истории: окно — коммиты темы `VIS-09d:` без учётных коммитов
+    формана (бэклог/PROGRESS/спеки других задач/уточнение спеки/белый список); закрывающий — последний
+    `VIS-09d:`-коммит, меняющий tests/test_VIS09d.py; правка после закрывающего не входит; коммит задачи с
+    запрещённым путём ловится; «учётный» коммит с запрещённым путём — красный."""
+    repo, (_base, spec, impl, round2, accounting, tester, reviewer, _later) = _synthetic_repo(tmp_path / 'task', [
+        ('base', ['README.md']),
+        ('spec', ['specs/VIS-09d.md']),
+        ('VIS-09d: реализация', ['tests/test_VIS09d.py', 'env/js/deck.js', 'env/build.py']),
+        ('VIS-09d: круг 2', ['tests/test_VIS13.py', 'reports/coder-VIS-09d.md']),
+        ('VIS-09d: учёт', ['IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md', 'specs/VIS-08b.md',
+                           'specs/VIS-14.md', 'specs/VIS-09d.md', 'tests/test_ENV01.py']),
+        ('VIS-09d: тесты', ['tests/test_VIS09d.py', 'tests/README.md', 'reports/tester-VIS-09d.md']),
+        ('VIS-09d: отчёт ревьюера', ['reports/reviewer-VIS-09d.md']),
+        ('после', ['figures/runner.py']),
+    ])
+    assert _implementation_commit(cwd=repo) == impl
+    assert _start_commit(cwd=repo) == spec
+    assert _closing_commit(cwd=repo, start=spec) == tester
+    commits = _task_commits(cwd=repo, start=spec)
+    assert set(commits) == {impl, round2, tester, reviewer}, commits
+    assert accounting not in commits
+    paths = _task_paths(cwd=repo, start=spec)
+    assert paths == ['env/build.py', 'env/js/deck.js', 'reports/coder-VIS-09d.md',
+                     'reports/reviewer-VIS-09d.md', 'reports/tester-VIS-09d.md', 'tests/README.md',
+                     'tests/test_VIS09d.py', 'tests/test_VIS13.py'], paths
+    assert outside_allowed(paths) == [] and in_forbidden(paths) == []
+    for rel in ACCOUNTING_PATHS:
+        assert rel not in paths, rel
+    assert 'figures/runner.py' in _paths(spec, 'HEAD', cwd=repo)
+    assert in_forbidden(_paths(spec, 'HEAD', cwd=repo)) == ['figures/runner.py']
+    assert 'figures/runner.py' not in paths
+    # коммит задачи с запрещённым путём — красный
+    repo, (_base, spec, impl, _later) = _synthetic_repo(tmp_path / 'mutant', [
+        ('base', ['README.md']),
+        ('spec', ['specs/VIS-09d.md']),
+        ('VIS-09d: реализация', ['tests/test_VIS09d.py', 'figures/runner.py']),
+        ('после', ['tests/test_B05.py']),
+    ])
+    mutant = _task_paths(cwd=repo, start=spec)
+    assert in_forbidden(mutant) == ['figures/runner.py']
+    assert outside_allowed(mutant) == ['figures/runner.py']
+    # «учётный» коммит с запрещённым путём (не только учётные файлы) — не игнорируется, красный
+    repo, (_base, spec, _accounting, _later) = _synthetic_repo(tmp_path / 'accounting_mutant', [
+        ('base', ['README.md']),
+        ('spec', ['specs/VIS-09d.md']),
+        ('VIS-09d: учёт', ['IMPROVEMENT-BACKLOG.md', 'figures/runner.py']),
+        ('после', ['tests/test_B05.py']),
+    ])
+    acc_paths = _task_paths(cwd=repo, start=spec)
+    assert in_forbidden(acc_paths) == ['figures/runner.py']
+    assert outside_allowed(acc_paths) == ['figures/runner.py']
 
 
 def _synthetic_repo(tmp_path, commits):

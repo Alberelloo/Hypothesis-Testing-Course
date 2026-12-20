@@ -195,3 +195,44 @@ docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /
   замера + детекторы + браузерные 02/16), VIS-102 (таблица Т.2 + приоритет/окно/bold/ATX relaxed +
   `_slide_title` не менялся), VIS-103 (513/500, 20/16, schema 2, ноутбуки = базе), VIS-104 (границы
   START..<закрывающий>, списки, синтетическая история).
+
+## Круг 3 (FIX ревьюера Б-1, `reports/reviewer-VIS-09d.md`): VIS-104 — круг 2 и учётные коммиты
+
+Код/реализация не трогались; изменены только `tests/test_VIS09d.py` и этот отчёт. Уточнение формана
+(2026-12-20, Т.1/VIS-104 — круг 2) в `specs/VIS-09d.md`.
+
+- **Allowlist:** в `ALLOWED_RX` добавлена строка `r'^tests/test_VIS13\.py$'` (Т.7; круг 2 `5c905a8`); из
+  `FORBIDDEN_RX` (`^tests/(?!…)`) `test_VIS13.py` исключён; в `test_inv_vis104_detector_lists`
+  `tests/test_VIS13.py` перенесён из `banned` в `allowed`; в `banned` добавлены `specs/VIS-08b.md`,
+  `specs/VIS-14.md`; проверено, что `env/css/app.css` — разрешённый путь (в `ALLOWED_RX`, не в `FORBIDDEN_RX`),
+  а `figures/**`, `env/manifest.json`, ноутбуки — forbidden. Детектор «`tests/test_VIS13.py` вне разрешённых»:
+  при удалении строки из `ALLOWED_RX` `outside_allowed(['tests/test_VIS13.py'])` непуст (проверка в try/finally
+  с восстановлением списка).
+- **Окно VIS-104 по коммитам задачи:** `TASK_TOPIC_RX = ^VIS-09d:`; `ACCOUNTING_PATHS` = учётные пути
+  (`IMPROVEMENT-BACKLOG.md`, `docs/PROGRESS.md`, `specs/VIS-08b.md`, `specs/VIS-14.md`, а также
+  `specs/VIS-09d.md` и `tests/test_ENV01.py`, которые учётный `24470b6` тоже менял: уточнение Т.1/Т.7 и
+  4 строки белого списка). `_commit_subject`/`_commit_paths` (diff-tree), `_task_commits` = коммиты темы
+  `VIS-09d:` в `START..HEAD`, пути которых не ⊆ `ACCOUNTING_PATHS`; `_task_paths` — объединение путей
+  коммитов задачи; `_closing_commit` = последний коммит темы `VIS-09d:`, меняющий `tests/test_VIS09d.py`
+  (не голый HEAD). Учётный `24470b6` в выборку не входит; `5e71809` (отчёт ревьюера, тема `VIS-09d:`) —
+  входит как коммит задачи (его путь разрешён), закрывающим не становится.
+- **`test_inv_vis104_boundary_task_diff_within_allowed`** теперь проверяет каждый коммит задачи отдельно
+  (`outside_allowed`/`in_forbidden` по путям коммита), закрывающий ∈ коммитов задачи, в диффе есть
+  `tests/test_VIS13.py` (круг 2), а учётные пути (`IMPROVEMENT-BACKLOG.md`, `docs/PROGRESS.md`,
+  `specs/VIS-08b.md`, `specs/VIS-14.md`) в дифф задачи не входят.
+- **Синтетическая история:** кейс «реализация → круг 2 (`tests/test_VIS13.py`) → учётный коммит (6 учётных
+  путей) → тестер (`tests/test_VIS09d.py`) → отчёт ревьюера → коммит после закрывающего с `figures/runner.py`»:
+  `_closing_commit` = коммит тестера (не отчёт ревьюера и не учётный), пути задачи = объединение коммитов
+  задачи (без учётных и без `figures/runner.py`), `outside_allowed`/`in_forbidden` пусты; мутант «коммит задачи
+  с `figures/runner.py`» — красный; мутант «учётный коммит с `figures/runner.py`» (не только учётные файлы) —
+  не игнорируется, красный.
+- **Docker (3 файла, до коммита):** `tests/test_VIS09d.py tests/test_VIS13.py tests/test_ENV01.py -q -m "not slow"
+  -p no:cacheprovider -rfEs` → `50 passed, 2 skipped in 121.40s (0:02:01)` (skip — headless Chrome в
+  контейнере; лог `%TEMP%\vis09d-docker8.log`). После коммита — `tests/test_VIS09d.py` на чистом дереве
+  (лог `%TEMP%\vis09d-docker9.log`), итог ниже.
+
+### Круг 3 на чистом дереве после коммита
+
+- Docker `tests/test_VIS09d.py -q -m "not slow"`: `10 passed, 2 skipped in 57.04s` (лог
+  `%TEMP%\vis09d-docker9.log`); после коммита VIS-104 прошёл на закоммиченном окне (коммиты
+  `b615f1d`, `5c905a8`, `6ec86c1`, `5e71809`; учётный `24470b6` не входит; `tests/test_VIS13.py` в диффе).
