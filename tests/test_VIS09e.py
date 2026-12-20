@@ -1699,46 +1699,97 @@ VIS09E_ENV01_EXTRAS = [
 ]
 # VIS-09f (f1): база test_ENV01 — коммит спеки VIS-09f (добавил specs/VIS-09f.md и 2 комментария);
 # VIS-09e-блок уже в базе и защищён; кодер добавляет ровно 3 строки блока VIS-09f (+3/-0).
+# VIS09F_ENV01_BASE остаётся базой VIS-134 test_VIS09f (константу проверяет test_VIS09f).
 VIS09F_ENV01_BASE = '8ebcf37'
-VIS09F_ENV01_EXTRAS = [
+VIS09F_ENV01_RX = [
     r'^tests/test_VIS09f\.py$',
     r'^reports/(coder|tester|reviewer)-VIS-09f\.md$',
     r'^reports/cycles/VIS-09f-.*\.json$',
 ]
+# VIS-135 (T.5, ре-бейзлайн по решению формана 2026-12-20): база — коммит спеки VIS-135 `7edd436`, где
+# `^specs/VIS-135\.md$` и 2 строки комментария уже есть; кодер VIS-135 добавляет ровно 4 строки блока
+# VIS-135 (+4/-0): 3 шаблона + 1 строка комментария.
+VIS135_ENV01_BASE = '7edd436'
+VIS135_ENV01_RX = [
+    r'^tests/test_VIS135\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-135\.md$',
+    r'^reports/cycles/VIS-135-.*\.json$',
+]
+VIS135_ENV01_EXTRAS = [
+    '    # VIS-135: пути реализации — тест, отчёты ролей и циклы задачи.',
+    r'    r"^tests/test_VIS135\.py$",',
+    r'    r"^reports/(coder|tester|reviewer)-VIS-135\.md$",',
+    r'    r"^reports/cycles/VIS-135-.*\.json$",',
+]
+# Строки, которые коммит спеки VIS-135 `7edd436` уже добавил к базе `8ebcf37` (для вызова из
+# замороженного test_VIS09f.py::_guard_problems, который передаёт базу 8ebcf37).
+VIS135_ENV01_SPEC_LINES = [
+    '    # VIS-135 (слайды: пересчёт autoShrink после загрузки шрифтов; холодный deep-link 16-14) — спека; тест, отчёты и циклы',
+    '    # добавит кодер VIS-135.',
+    r'    r"^specs/VIS-135\.md$",',
+]
+VIS09F_ENV01_ADDED = [
+    r'    r"^tests/test_VIS09f\.py$",',
+    r'    r"^reports/(coder|tester|reviewer)-VIS-09f\.md$",',
+    r'    r"^reports/cycles/VIS-09f-.*\.json$",',
+]
 
 
 def _env01_guard_problems(cur_src, base_src):
-    """VIS-127/134: test_ENV01.py — база 8ebcf37 (строка specs/VIS-09f.md и 2 комментария уже в коммите спеки,
-    VIS-09e-блок 4 строки — в базе); кодер VIS-09f добавляет ровно 3 строки VIS09F_ENV01_EXTRAS в конец
-    ALLOWED_RX (diff +3/-0), иных правок файла нет; правка VIS-09e-блока ловится префиксом базы."""
+    """VIS-127/134/135 (T.5): test_ENV01.py — текущая база `VIS135_ENV01_BASE` (7edd436): кодер VIS-135
+    добавляет ровно 4 строки VIS135_ENV01_EXTRAS в конец ALLOWED_RX (diff +4/-0); блоки VIS-09e (4),
+    VIS-09f (4) и VIS-135 (4) присутствуют ровно по одному разу. Для вызова из замороженного
+    test_VIS09f.py допускается база `VIS09F_ENV01_BASE` (8ebcf37): тогда требуются ровно +10/-0
+    (VIS-09f 3 + коммит спеки VIS-135 3 + VIS-135 4) с точным списком добавленных строк."""
     problems = []
     cur_rx, base_rx = _allowed_rx_list(cur_src), _allowed_rx_list(base_src)
     if cur_rx is None or base_rx is None:
         return ['test_ENV01.py: ALLOWED_RX не найден']
+    base_has_f = all(rx in base_rx for rx in [r'^specs/VIS-09f\.md$'] + VIS09F_ENV01_RX)
+    base_has_135_spec = r'^specs/VIS-135\.md$' in base_rx
+    if base_has_f and base_has_135_spec:
+        expected_lines = list(VIS135_ENV01_EXTRAS)
+        expected_rx = list(VIS135_ENV01_RX)
+        expected_diff = (4, 0)
+    elif not base_has_f and not base_has_135_spec:
+        expected_lines = VIS09F_ENV01_ADDED + VIS135_ENV01_SPEC_LINES + VIS135_ENV01_EXTRAS
+        expected_rx = VIS09F_ENV01_RX + [r'^specs/VIS-135\.md$'] + VIS135_ENV01_RX
+        expected_diff = (10, 0)
+    else:
+        return ['test_ENV01.py: неподдерживаемая база (ожидались 8ebcf37 или 7edd436)']
     if cur_rx[:len(base_rx)] != base_rx:
         problems.append('test_ENV01.py: ALLOWED_RX изменён не только добавлением строк в конец')
     else:
         extra = cur_rx[len(base_rx):]
-        if sorted(extra) != sorted(VIS09F_ENV01_EXTRAS):
+        if extra != expected_rx:
             problems.append(f'test_ENV01.py: добавлены не те строки: {extra}')
     for rx in [r'^specs/VIS-09e\.md$'] + VIS09E_ENV01_EXTRAS:
         if base_rx.count(rx) != 1 or cur_rx.count(rx) != 1:
             problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-09e — 4 строки)')
-    for rx in [r'^specs/VIS-09f\.md$'] + VIS09F_ENV01_EXTRAS:
+    for rx in [r'^specs/VIS-09f\.md$'] + VIS09F_ENV01_RX:
         if cur_rx.count(rx) != 1:
             problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-09f — 4 строки)')
-    added, removed = _line_diff_counts(base_src, cur_src)
-    if (added, removed) != (3, 0):
-        problems.append(f'test_ENV01.py: +{added}/-{removed} строк к базе VIS-09f, ожидалось +3/-0 '
-                        '(строка specs/VIS-09f.md уже в коммите спеки; блок VIS-09f — 4 строки)')
+    for rx in [r'^specs/VIS-135\.md$'] + VIS135_ENV01_RX:
+        if cur_rx.count(rx) != 1:
+            problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-135 — 4 строки)')
+    diff = list(difflib.unified_diff(base_src.splitlines(), cur_src.splitlines(), lineterm=''))
+    adds = [ln[1:] for ln in diff if ln.startswith('+') and not ln.startswith('+++')]
+    removes = [ln[1:] for ln in diff if ln.startswith('-') and not ln.startswith('---')]
+    if adds != expected_lines:
+        problems.append(f'test_ENV01.py: добавленные строки не равны ожидаемым: {adds}')
+    if removes:
+        problems.append(f'test_ENV01.py: удалены строки: {removes}')
+    if (len(adds), len(removes)) != expected_diff:
+        problems.append(f'test_ENV01.py: +{len(adds)}/-{len(removes)} строк к базе, ожидалось '
+                        f'+{expected_diff[0]}/-{expected_diff[1]}')
     return problems
 
 
 def test_inv_127_guards_not_weakened(built_site):
-    """VIS-127/134: test_VIS09d.py не изменён относительно START; test_VIS09b/c/13 — только allowlist VIS-09f
-    f1 (VIS-30/82/73/11/106); test_ENV01.py — +3 строки к базе 8ebcf37 (блок VIS-09f 4 строки; блок VIS-09e
-    защищён базой); суммы 513/500, 02 — 20, 16 — 16, schema_version=2; ноутбуки/figures не изменены;
-    детекторы мутантов стражей."""
+    """VIS-127/134/135 (T.5): test_VIS09d.py не изменён относительно START; test_VIS09b/c/13 — только allowlist
+    VIS-09f f1 (VIS-30/82/73/11/106); test_ENV01.py — +4 строки к базе 7edd436 (VIS135_ENV01_EXTRAS; блоки
+    VIS-09e и VIS-09f по-прежнему обязаны присутствовать); суммы 513/500, 02 — 20, 16 — 16,
+    schema_version=2; ноутбуки/figures не изменены; детекторы мутантов стражей."""
     start = _start_commit()
     if start is None:
         pytest.skip('нет коммита спеки specs/VIS-09e.md')
@@ -1746,7 +1797,7 @@ def test_inv_127_guards_not_weakened(built_site):
     base_b = _git_text(f'{start}:tests/test_VIS09b.py')
     base_c = _git_text(f'{start}:tests/test_VIS09c.py')
     base_13 = _git_text(f'{start}:tests/test_VIS13.py')
-    base_env01 = _git_text(f'{VIS09F_ENV01_BASE}:tests/test_ENV01.py')
+    base_env01 = _git_text(f'{VIS135_ENV01_BASE}:tests/test_ENV01.py')
     assert all(x is not None for x in (base_d, base_b, base_c, base_13, base_env01)), 'база START не читается'
     cur_d = (ROOT / 'tests' / 'test_VIS09d.py').read_text(encoding='utf-8')
     cur_b = (ROOT / 'tests' / 'test_VIS09b.py').read_text(encoding='utf-8')

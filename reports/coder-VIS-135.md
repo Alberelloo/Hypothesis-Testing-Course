@@ -102,3 +102,24 @@ python design/build_tokens.py --check → design/tokens.json: OK, rc 0
 2. **`test_ENV01.py` «ровно +4 строки».** В базе `7edd436` уже есть `^specs/VIS-135\.md$` (и 2 строки комментария), а недостающих шаблонов три. Чтобы дифф от базы был ровно `+4/-0`, добавлены три шаблона и одна строка комментария; проверка в `test_inv_vis136_task_boundaries` фиксирует ровно три новых шаблона и `+4/-0`.
 3. **Тёплый путь и `scroll-margin-top`.** В чтении `.read [id] { scroll-margin-top: 1.25rem; }` оставляет сверху 1.25rem предыдущей ячейки, и `scroll-spy` выбирает предыдущий слайд. В тесте после `scrollIntoView({block:'start'})` прокрутка доводится на `rect.top + 2`, чтобы `#cell-62`/`#cell-110` были первой видимой ячейкой; resize не шлётся. Ожидания (48/24, 60/32) не менялись.
 4. **Невыполнимое требование Т.3/Т.4 vs VIS-136 (красные 3 стража).** Т.4 требует «ровно +4 строки» в `tests/test_ENV01.py` (`ALLOWED_RX`), а VIS-136/T.3 запрещают менять `tests/test_VIS09e.py`/`tests/test_VIS09f.py` (байт-равны `7edd436`). При этом в них есть стражи, жёстко фиксирующие allowlist `test_ENV01`: `test_VIS09e.py::_env01_guard_problems` (база `8ebcf37`, `cur_rx[len(base_rx):] == VIS09F_ENV01_EXTRAS` и diff ровно `+3/-0`) и `test_VIS09f.py::test_inv_vis134_boundary_task_diff_and_frozen_corpus` (`_line_diff_counts(base_env01, cur_env01) == (3, 0)`). Любая строка VIS-135 в `ALLOWED_RX` их неизбежно красит. По границам спеки эти тесты не тронуты (байт-равны `7edd436`), их проверки не ослаблены — расхождение зафиксировано здесь; нужно решение формана (либо разрешить ре-бейзлайн этих двух стражей с обновлением баз/ожиданий, либо пересмотреть Т.4/Т.3). Три красных теста — только эти стражи; целевые проверки VIS-28/29, 100/101, 124/125, 130/132/133, VIS-135/136 и `test_ENV01E` зелёные.
+
+## Круг 2 (2026-12-20) — Т.5: ре-бейзлайн стражей allowlist
+
+Решение формана: в `specs/VIS-135.md` добавлен раздел «Уточнение формана (2026-12-20): Т.4/+4 строки и стражи allowlist в `test_VIS09e.py`/`test_VIS09f.py`» (Т.5). Блокер расхождения 1 снят.
+
+Изменено (только разрешённые T.5 места):
+- `specs/VIS-135.md`: раздел Т.5 (добавлен форманом, включён в коммит).
+- `tests/test_VIS09e.py`:
+  - `VIS135_ENV01_BASE = '7edd436'`; `VIS135_ENV01_EXTRAS` (4 строки: комментарий + 3 шаблона); `VIS135_ENV01_RX`; `VIS09F_ENV01_EXTRAS` → `VIS09F_ENV01_RX` (3 шаблона VIS-09f, нужны для проверки блока); `VIS09F_ENV01_BASE = '8ebcf37'` сохранён (его проверяет VIS-134 `test_VIS09f`); добавлены `VIS135_ENV01_SPEC_LINES`/`VIS09F_ENV01_ADDED` для точного списка строк ветки `8ebcf37`.
+  - `_env01_guard_problems`: для базы `7edd436` — diff ровно `+4/-0` (3 шаблона + 1 комментарий), добавленные строки сверяются точно; блоки VIS-09e (4), VIS-09f (4), VIS-135 (4) присутствуют ровно по одному разу; недостающие/лишние строки — красные. Для вызова из замороженного `test_VIS09f.py` (база `8ebcf37`) — ровно `+10/-0` с точным списком строк (VIS-09f 3 + коммит спеки VIS-135 3 + VIS-135 4), без ослабления.
+  - `test_inv_127_guards_not_weakened`: `base_env01` читается из `VIS135_ENV01_BASE` (`7edd436`), docstring обновлён; прочие проверки не тронуты.
+- `tests/test_VIS09f.py`: только VIS-134 `_line_diff_counts` — `(3,0)` → `(10,0)` (+ комментарий). Остальные узлы файла байт-равны `7edd436`.
+- `tests/test_VIS135.py`: VIS-136 — разрешённые пути += `tests/test_VIS09e.py`, `tests/test_VIS09f.py`; `tests/test_VIS09b/09d.py` по-прежнему байт-равны базе; `_vis09e_rebaseline_problems`/`_vis09f_rebaseline_problems` проверяют, что изменения лежат только в разрешённых T.5 местах (AST + построчные диапазоны); детекторы ре-бейзлайна: удаление строки блока (VIS-09e/VIS-09f/VIS-135), лишняя строка, правка 09e/09f вне разрешённых мест, откат `(10,0)`→`(3,0)` — красные.
+- `tests/README.md`: запись VIS-135 дополнена T.5.
+
+Расхождение по числу в T.5: указано `(3,0) → (7,0)` (VIS-09f 3 + VIS-135 4). Фактический diff `8ebcf37 → HEAD` для `tests/test_ENV01.py` — **+10/-0**: помимо 3 строк VIS-09f и 4 строк VIS-135 есть ещё 3 строки коммита спеки `7edd436` (2 комментария + `^specs/VIS-135\.md$`). Поэтому в `test_VIS09f` ожидание `(10,0)`; `(7,0)` недостижимо без удаления строк. Для базы `7edd436` в `_env01_guard_problems` — ровно `+4/-0`, как в T.5.
+
+Прогоны круг 2:
+- Docker, точечно (`tests/test_VIS135.py`, `test_VIS09e::test_inv_127_guards_not_weakened`, `test_VIS09f::test_inv_vis134_boundary_task_diff_and_frozen_corpus`, `test_VIS09f::test_inv_vis134_guards_not_weakened_and_detectors`, `-k "not browser"`): `7 passed, 4 deselected in 148.66s (0:02:28)`.
+- Docker, полный набор (`tests/test_VIS135.py tests/test_VIS09f.py tests/test_VIS09e.py tests/test_VIS09d.py tests/test_VIS09b.py tests/test_ENV01.py -q -m "not slow"`): `86 passed, 22 skipped in 173.13s (0:02:53)` — всё зелёное (headless skip).
+- Docker, чистое дерево (`tests/test_VIS09e.py tests/test_VIS09f.py tests/test_ENV01.py -q -m "not slow"`): `43 passed, 10 skipped in 198.69s (0:03:18)`.

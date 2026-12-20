@@ -53,6 +53,8 @@ ALLOWED_RX = [
     r'^env/js/deck\.js$',
     r'^tests/test_VIS135\.py$',
     r'^tests/test_ENV01\.py$',
+    r'^tests/test_VIS09e\.py$',   # T.5: только ре-бейзлайн _env01_guard_problems/констант
+    r'^tests/test_VIS09f\.py$',   # T.5: только ожидание VIS-134 _line_diff_counts
     r'^tests/README\.md$',
     r'^reports/(coder|tester|reviewer)-VIS-135\.md$',
     r'^reports/cycles/VIS-135-.*\.json$',
@@ -65,16 +67,16 @@ FROZEN_RX = [
     r'^docs/decisions/',
     r'^IMPROVEMENT-BACKLOG\.md$', r'^docs/PROGRESS\.md$',
     r'^specs/(?!VIS-135\.md$)',
-    r'^tests/(?!test_VIS135\.py$|test_ENV01\.py$|README\.md$)',
+    r'^tests/(?!test_VIS135\.py$|test_ENV01\.py$|test_VIS09e\.py$|test_VIS09f\.py$|README\.md$)',
     r'^reports/(?!(coder|tester|reviewer)-VIS-135\.md$|cycles/VIS-135-.*\.json$)',
 ]
 REQUIRED_PATHS = (
     'env/js/deck.js', 'tests/test_VIS135.py', 'tests/test_ENV01.py', 'tests/README.md',
     'reports/coder-VIS-135.md',
 )
-FROZEN_TEST_FILES = (
-    'tests/test_VIS09b.py', 'tests/test_VIS09d.py', 'tests/test_VIS09e.py', 'tests/test_VIS09f.py',
-)
+# T.5: байт-равны базе остаются 09b/09d; 09e/09f меняются только в разрешённых местах (см. ниже).
+FROZEN_TEST_FILES = ('tests/test_VIS09b.py', 'tests/test_VIS09d.py')
+RESTRICTED_TEST_FILES = ('tests/test_VIS09e.py', 'tests/test_VIS09f.py')
 ACCOUNTING_PATHS = {'IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md', 'specs/VIS-135.md'}
 VIS135_NEW_RX = {
     r'^tests/test_VIS135\.py$',
@@ -720,10 +722,164 @@ def _env01_problems(cur_src, base_src):
     return problems
 
 
+def _top_sources(src):
+    out = {}
+    for node in ast.parse(src).body:
+        if isinstance(node, ast.FunctionDef):
+            out['fn:' + node.name] = ast.get_source_segment(src, node)
+        elif isinstance(node, ast.Assign):
+            for t in node.targets:
+                if isinstance(t, ast.Name):
+                    out['var:' + t.id] = ast.get_source_segment(src, node)
+    return out
+
+
+def _const_value(src, name):
+    for node in ast.parse(src).body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name
+                                                for t in node.targets):
+            try:
+                return ast.literal_eval(node.value)
+            except (ValueError, SyntaxError):
+                return None
+    return None
+
+
+def _fn_body_dump(src, name):
+    """AST-dump тела функции без docstring (проверка «изменено только названное»)."""
+    for node in ast.parse(src).body:
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            body = node.body
+            if (body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant)
+                    and isinstance(body[0].value.value, str)):
+                body = body[1:]
+            return ast.dump(ast.Module(body=body, type_ignores=[]), annotate_fields=False,
+                            include_attributes=False)
+    return None
+
+
+def _fn_span(src, name):
+    for node in ast.parse(src).body:
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            return (node.lineno, node.end_lineno)
+    return None
+
+
+def _line_of(src, needle):
+    for i, ln in enumerate(src.splitlines(), 1):
+        if needle in ln:
+            return i
+    return None
+
+
+def _changed_outside_allowed(base_src, cur_src, allowed_base, allowed_cur):
+    """Строковые изменения base→cur должны лежать внутри разрешённых диапазонов (1-based, включительно)."""
+    def within(rng, spans):
+        return any(a <= rng[0] and rng[1] <= b for a, b in spans)
+
+    matcher = difflib.SequenceMatcher(None, base_src.splitlines(), cur_src.splitlines())
+    problems = []
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == 'equal':
+            continue
+        if i2 > i1 and not within((i1 + 1, i2), allowed_base):
+            problems.append(f'изменение вне разрешённых мест (база, строки {i1 + 1}-{i2})')
+        if j2 > j1 and not within((j1 + 1, j2), allowed_cur):
+            problems.append(f'изменение вне разрешённых мест (файл, строки {j1 + 1}-{j2})')
+    return problems
+
+
+def _vis09e_rebaseline_problems(base_src, cur_src):
+    """T.5: в test_VIS09e.py изменены только _env01_guard_problems, extras-константы и base-строка
+    test_inv_127 (база 7edd436, +4/-0); константы VIS09F_* сохранены/переименованы; иное — красное."""
+    problems = []
+    allowed_fns = {'fn:_env01_guard_problems', 'fn:test_inv_127_guards_not_weakened'}
+    added_vars = {'var:VIS09F_ENV01_RX', 'var:VIS135_ENV01_BASE', 'var:VIS135_ENV01_RX',
+                  'var:VIS135_ENV01_EXTRAS', 'var:VIS135_ENV01_SPEC_LINES', 'var:VIS09F_ENV01_ADDED'}
+    removed_vars = {'var:VIS09F_ENV01_EXTRAS'}
+    b, c = _top_sources(base_src), _top_sources(cur_src)
+    for key in set(b) | set(c):
+        if key in allowed_fns or key in added_vars or key in removed_vars:
+            continue
+        if b.get(key) != c.get(key):
+            problems.append(f'test_VIS09e: изменено вне разрешённых мест: {key}')
+    for key in allowed_fns | added_vars:
+        if key not in c:
+            problems.append(f'test_VIS09e: нет {key}')
+    if 'var:VIS09F_ENV01_EXTRAS' in c:
+        problems.append('test_VIS09e: VIS09F_ENV01_EXTRAS не переименован в VIS135_ENV01_EXTRAS')
+    base_mod = base_src.replace("f'{VIS09F_ENV01_BASE}:tests/test_ENV01.py'",
+                                "f'{VIS135_ENV01_BASE}:tests/test_ENV01.py'", 1)
+    if base_mod == base_src:
+        problems.append('test_VIS09e: в базе не найдена base-строка test_inv_127')
+    elif _fn_body_dump(base_mod, 'test_inv_127_guards_not_weakened') != \
+            _fn_body_dump(cur_src, 'test_inv_127_guards_not_weakened'):
+        problems.append('test_VIS09e: test_inv_127 изменён сверх base-строки/докстринга')
+    if _const_value(cur_src, 'VIS09F_ENV01_BASE') != '8ebcf37':
+        problems.append('test_VIS09e: VIS09F_ENV01_BASE изменён (нужен test_VIS09f)')
+    if _const_value(cur_src, 'VIS135_ENV01_BASE') != '7edd436':
+        problems.append('test_VIS09e: VIS135_ENV01_BASE != 7edd436')
+    if _const_value(cur_src, 'VIS09F_ENV01_RX') != _const_value(base_src, 'VIS09F_ENV01_EXTRAS'):
+        problems.append('test_VIS09e: VIS09F_ENV01_RX != базовым VIS-09f extras')
+    extras = _const_value(cur_src, 'VIS135_ENV01_EXTRAS')
+    if not (isinstance(extras, list) and len(extras) == 4):
+        problems.append(f'test_VIS09e: VIS135_ENV01_EXTRAS должен быть списком из 4 строк: {extras}')
+    guard = c.get('fn:_env01_guard_problems') or ''
+    for token in ('VIS135_ENV01_EXTRAS', 'VIS135_ENV01_RX', 'VIS09F_ENV01_RX'):
+        if token not in guard:
+            problems.append(f'test_VIS09e: _env01_guard_problems не использует {token}')
+    start_b = _line_of(base_src, '# VIS-09f (f1): база test_ENV01')
+    start_c = _line_of(cur_src, '# VIS-09f (f1): база test_ENV01')
+    end_b = _fn_span(base_src, '_env01_guard_problems')
+    end_c = _fn_span(cur_src, '_env01_guard_problems')
+    fn_b = _fn_span(base_src, 'test_inv_127_guards_not_weakened')
+    fn_c = _fn_span(cur_src, 'test_inv_127_guards_not_weakened')
+    if None in (start_b, start_c, end_b, end_c, fn_b, fn_c):
+        problems.append('test_VIS09e: не найдены опорные места T.5')
+    else:
+        problems.extend(_changed_outside_allowed(base_src, cur_src,
+                                                 [(start_b, end_b[1]), fn_b],
+                                                 [(start_c, end_c[1]), fn_c]))
+    return problems
+
+
+def _vis09f_rebaseline_problems(base_src, cur_src):
+    """T.5: в test_VIS09f.py изменено только ожидание VIS-134 `_line_diff_counts` (3,0)→(10,0) и
+    комментарий к нему; иное — красное."""
+    problems = []
+    b, c = _top_sources(base_src), _top_sources(cur_src)
+    allowed = {'fn:test_inv_vis134_boundary_task_diff_and_frozen_corpus'}
+    for key in set(b) | set(c):
+        if key in allowed:
+            continue
+        if b.get(key) != c.get(key):
+            problems.append(f'test_VIS09f: изменено вне VIS-134 _line_diff_counts: {key}')
+    base_fn = b.get('fn:test_inv_vis134_boundary_task_diff_and_frozen_corpus') or ''
+    cur_fn = c.get('fn:test_inv_vis134_boundary_task_diff_and_frozen_corpus') or ''
+    expected = base_fn.replace(
+        '    # test_ENV01: блок VIS-09f ровно 4 строки, +3/-0 от 8ebcf37',
+        '    # test_ENV01: блок VIS-09f ровно 4 строки; +10/-0 от 8ebcf37 (VIS-09f 3 + спека VIS-135 3 + VIS-135 4)',
+        1)
+    expected = expected.replace('_line_diff_counts(base_env01, cur_env01) == (3, 0)',
+                                '_line_diff_counts(base_env01, cur_env01) == (10, 0)', 1)
+    if expected == base_fn:
+        problems.append('test_VIS09f: в базе не найдено ожидание VIS-134 _line_diff_counts')
+    elif cur_fn != expected:
+        problems.append('test_VIS09f: VIS-134 изменён сверх ожидания _line_diff_counts (3,0)→(10,0)')
+    sb = _fn_span(base_src, 'test_inv_vis134_boundary_task_diff_and_frozen_corpus')
+    sc = _fn_span(cur_src, 'test_inv_vis134_boundary_task_diff_and_frozen_corpus')
+    if sb and sc:
+        problems.extend(_changed_outside_allowed(base_src, cur_src, [sb], [sc]))
+    else:
+        problems.append('test_VIS09f: не найдена функция VIS-134 boundary')
+    return problems
+
+
 def test_inv_vis136_task_boundaries():
-    """VIS-136: дифф коммитов VIS-135 (окно от коммита спеки) ⊆ разрешённых путей; обязательные пути в
-    диффе; test_VIS09b/09d/09e/09f байт-равны базе; autoShrink/contentOverflow/fit не изменены;
-    test_ENV01 — ровно +4/-0 и ровно три новых шаблона; замороженные области не входят в дифф."""
+    """VIS-136 (с T.5): дифф коммитов VIS-135 (окно от коммита спеки) ⊆ разрешённых путей; обязательные
+    пути в диффе; test_VIS09b/09d байт-равны базе; test_VIS09e/09f изменены только в разрешённых T.5
+    местах; autoShrink/contentOverflow/fit не изменены; test_ENV01 — ровно +4/-0 и ровно три новых
+    шаблона; замороженные области не входят в дифф."""
     start = _start_commit()
     if start is None:
         pytest.skip('нет коммита спеки specs/VIS-135.md')
@@ -742,6 +898,13 @@ def test_inv_vis136_task_boundaries():
         assert base_b is not None
         cur_b = (ROOT / rel).read_bytes()
         assert _frozen_file_problems(rel, base_b, cur_b) == [], _frozen_file_problems(rel, base_b, cur_b)
+    # T.5: test_VIS09e/09f — только разрешённый ре-бейзлайн
+    for rel in RESTRICTED_TEST_FILES:
+        base_src = _git_text(f'{BASE}:{rel}')
+        assert base_src is not None
+        cur_src = (ROOT / rel).read_text(encoding='utf-8')
+        check = _vis09e_rebaseline_problems if rel.endswith('test_VIS09e.py') else _vis09f_rebaseline_problems
+        assert check(base_src, cur_src) == [], (rel, check(base_src, cur_src))
     # autoShrink/contentOverflow/fit не изменены относительно базы
     base_js = _git_text(f'{BASE}:env/js/deck.js')
     assert base_js
@@ -843,6 +1006,43 @@ def test_inv_vis136_detector_allowlist_and_checks_removed():
         cur_b = (ROOT / rel).read_bytes()
         assert _frozen_file_problems(rel, base_b, cur_b) == []
         assert _frozen_file_problems(rel, base_b, cur_b + b'\n'), f'правка {rel} не поймана'
+    # 4b) T.5: ре-бейзлайн test_VIS09e/_env01_guard_problems и VIS-134 test_VIS09f не ослаблен
+    import test_VIS09e as vis09e
+    base_09e = _git_text(f'{BASE}:tests/test_VIS09e.py')
+    base_09f = _git_text(f'{BASE}:tests/test_VIS09f.py')
+    assert base_09e and base_09f
+    cur_09e = (TESTS / 'test_VIS09e.py').read_text(encoding='utf-8')
+    cur_09f = (TESTS / 'test_VIS09f.py').read_text(encoding='utf-8')
+    assert _vis09e_rebaseline_problems(base_09e, cur_09e) == [], _vis09e_rebaseline_problems(base_09e, cur_09e)
+    assert _vis09f_rebaseline_problems(base_09f, cur_09f) == [], _vis09f_rebaseline_problems(base_09f, cur_09f)
+    assert vis09e.VIS135_ENV01_BASE == '7edd436'
+    assert len(vis09e.VIS135_ENV01_EXTRAS) == 4
+    assert vis09e._env01_guard_problems(cur_env01, base_env01) == [], \
+        vis09e._env01_guard_problems(cur_env01, base_env01)
+    base_8e = _git_text('8ebcf37:tests/test_ENV01.py')
+    assert base_8e
+    assert vis09e._env01_guard_problems(cur_env01, base_8e) == [], \
+        vis09e._env01_guard_problems(cur_env01, base_8e)
+    for line in ('    r"^tests/test_VIS135\\.py$",\n', '    r"^tests/test_VIS09e\\.py$",\n',
+                 '    r"^tests/test_VIS09f\\.py$",\n'):
+        mut = cur_env01.replace(line, '', 1)
+        assert mut != cur_env01 and vis09e._env01_guard_problems(mut, base_env01), \
+            f'удаление строки {line.strip()!r} не поймано стражем VIS-09e'
+    mut = cur_env01.replace('    r"^reports/cycles/VIS-135-.*\\.json$",\n',
+                            '    r"^reports/cycles/VIS-135-.*\\.json$",\n    r"^tests/test_OTHER\\.py$",\n', 1)
+    assert mut != cur_env01 and vis09e._env01_guard_problems(mut, base_env01), \
+        'лишняя строка allowlist не поймана стражем VIS-09e'
+    # правка 09e/09f вне разрешённых мест — красная
+    mut_09e = cur_09e + '\n\ndef _unexpected_helper():\n    return 1\n'
+    assert mut_09e != cur_09e and _vis09e_rebaseline_problems(base_09e, mut_09e), \
+        'правка test_VIS09e вне разрешённых мест T.5 не поймана'
+    mut_09f = cur_09f + '\n\ndef _unexpected_helper():\n    return 1\n'
+    assert mut_09f != cur_09f and _vis09f_rebaseline_problems(base_09f, mut_09f), \
+        'правка test_VIS09f вне разрешённых мест T.5 не поймана'
+    mut_09f = cur_09f.replace('_line_diff_counts(base_env01, cur_env01) == (10, 0)',
+                              '_line_diff_counts(base_env01, cur_env01) == (3, 0)', 1)
+    assert mut_09f != cur_09f and _vis09f_rebaseline_problems(base_09f, mut_09f), \
+        'откат ожидания VIS-134 к (3,0) не пойман'
     # 5) правка autoShrink — красный
     base_js = _git_text(f'{BASE}:env/js/deck.js')
     assert base_js
