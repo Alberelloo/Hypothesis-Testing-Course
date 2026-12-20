@@ -459,6 +459,7 @@ def test_vis122_boundary_task_diff_within_allowed():
     foreign = _paths_between(start, 'HEAD')
     assert foreign is not None
     for rel in ('tests/test_VIS09d.py', 'reports/tester-VIS-09d.md', 'reports/reviewer-VIS-09d.md'):
+        assert rel in foreign, f'чужих коммитов VIS-09d нет в истории после старта: {rel}'
         assert rel not in paths, rel
 
 
@@ -546,3 +547,25 @@ def test_vis122_detector_synthetic_history(tmp_path):
     mutant = _task_paths(cwd=repo, start=start)
     assert in_forbidden(mutant) == ['env/build.py'], mutant
     assert outside_allowed(mutant) == ['env/build.py'], mutant
+
+
+def test_vis122_detector_accounting_commit_with_non_accounting_path_is_red(tmp_path):
+    """VIS-122, детектор: чисто учётный коммит задачи (только backlog/PROGRESS) исключается, а коммит с тем же
+    учётным путём и не-учётным (env/build.py) — нет: запрещённый путь ловится (красный)."""
+    repo, (_base, _spec, accounting, bad, task, _later) = _synthetic_repo(tmp_path / 'acc', [
+        ('base', ['README.md']),
+        ('spec', ['specs/VIS-14.md']),
+        ('VIS-14: учёт', ['IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md']),
+        ('VIS-14: учёт с лишним', ['IMPROVEMENT-BACKLOG.md', 'env/build.py']),
+        ('VIS-14: тесты', ['tests/test_VIS14.py']),
+        ('later', ['tests/test_B05.py']),
+    ])
+    start = _start_commit(cwd=repo)
+    assert start == _spec
+    assert _closing_commit(cwd=repo, start=start) == task
+    commits = _task_commits(cwd=repo, start=start)
+    assert bad in commits and task in commits and accounting not in commits, commits
+    paths = _task_paths(cwd=repo, start=start)
+    assert 'env/build.py' in paths and 'IMPROVEMENT-BACKLOG.md' in paths, paths
+    assert set(in_forbidden(paths)) == {'IMPROVEMENT-BACKLOG.md', 'env/build.py'}, paths
+    assert 'tests/test_B05.py' not in paths          # правка после закрывающего не входит
