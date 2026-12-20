@@ -17,7 +17,8 @@
         test_ENV06.py содержит точные литералы 55/122; test_ENV16_groups_synthetic зелёный.
   VIS-142 (границы/стражи)  test_ENV01.py: ALLOWED_RX +5 строк от aa858c0 (13/0 от 7edd436, 19/0 от 8ebcf37),
         шаблоны VIS-15 ровно по одному разу; test_VIS09e/09f/135/136 изменены только в разрешённых
-        allowlist-узлах; прочие тесты (включая агрегаторы B-трека и test_Q16) не изменены; ноутбуки/figures/
+        allowlist-узлах (и вне них файлы байт-равны aa858c0 — включая импорты, докстринги и декораторы);
+        прочие тесты (включая агрегаторы B-трека и test_Q16) не изменены; ноутбуки/figures/
         site/env/design/course_viz байт-равны aa858c0; границы коммитов `VIS-15:` и детекторы списков и
         синтетической истории.
 
@@ -228,6 +229,32 @@ def _restricted_problems(base_src, cur_src, allowed):
         elif b[key] != c[key]:
             problems.append(f"изменено вне разрешённых мест: {key}")
     return problems
+
+
+def _allowed_line_spans(src, allowed):
+    """Диапазоны строк (1-based, включительно) разрешённых верхнеуровневых узлов (с декораторами)."""
+    spans = []
+    for node in ast.parse(src).body:
+        key = None
+        if isinstance(node, ast.FunctionDef):
+            key = "fn:" + node.name
+        elif isinstance(node, ast.Assign):
+            names = [t.id for t in node.targets if isinstance(t, ast.Name)]
+            key = "var:" + names[0] if len(names) == 1 else None
+        if key in allowed:
+            start = node.lineno
+            for d in getattr(node, "decorator_list", []) or []:
+                start = min(start, d.lineno)
+            spans.append((start, node.end_lineno))
+    return sorted(spans)
+
+
+def _outside_lines(src, allowed):
+    """Строки файла вне разрешённых узлов (импорты, докстринг, комментарии, прочие функции/константы)."""
+    drop = set()
+    for a, b in _allowed_line_spans(src, allowed):
+        drop.update(range(a, b + 1))
+    return [ln for i, ln in enumerate(src.splitlines(), 1) if i not in drop]
 
 
 # ---------------------------------------------------------------- VIS-139 (B04/Q11/Q16)
@@ -599,6 +626,40 @@ def test_inv_vis142_restricted_nodes_and_frozen_areas():
     mut = cur_09e.replace("def test_inv_127_guards_not_weakened(built_site):",
                           "def test_inv_127_guards_not_weakened(built_site):  # mutant", 1)
     assert mut != cur_09e and _restricted_problems(base_09e, mut, RESTRICTED_NODES["tests/test_VIS09e.py"])
+
+
+def test_inv_vis142_restricted_outside_bytes_equal():
+    """VIS-142 (б), усиление тестера: вне разрешённых узлов 09e/09f/135/136 и B04/Q11/B14a/ENV06 файлы
+    байт-равны aa858c0 — включая импорты, докстринг, комментарии и декораторы (AST-срез только функций/
+    присваиваний их не видел). Детекторы: изменение импорта/докстринга и правка тела вне разрешённых — красные;
+    правка внутри разрешённого узла срез не меняет."""
+    for rel, allowed in RESTRICTED_NODES.items():
+        base_src = _git_text(f"{PRE}:{rel}")
+        assert base_src is not None, rel
+        cur_src = (ROOT / rel).read_text(encoding="utf-8")
+        base_out = _outside_lines(base_src, allowed)
+        cur_out = _outside_lines(cur_src, allowed)
+        assert base_out == cur_out, (rel, [
+            (i, a, b) for i, (a, b) in enumerate(zip(base_out, cur_out)) if a != b][:5]
+            or (len(base_out), len(cur_out)))
+        # разрешённые узлы реально вырезаются (срез не пустой и не равен файлу целиком)
+        assert _allowed_line_spans(cur_src, allowed), rel
+        assert len(_outside_lines(cur_src, allowed)) < len(cur_src.splitlines()), rel
+        # детектор: новый импорт вне разрешённых узлов — красный
+        mut = "import os\n" + cur_src
+        assert _outside_lines(mut, allowed) != base_out, f"{rel}: новый импорт не пойман"
+        # детектор: лишняя строка комментария вне узлов — красная
+        mut = "# mutant outside allowed\n" + cur_src
+        assert _outside_lines(mut, allowed) != base_out, f"{rel}: правка вне узлов не поймана"
+        # детектор: правка внутри разрешённого узла срез не ломает (она вне сравнения этого теста)
+        spans = [s for s in _allowed_line_spans(cur_src, allowed) if s[1] > s[0]]
+        if spans:
+            a, _b = spans[0]
+            lines = cur_src.splitlines()
+            lines.insert(a, "# mutant inside allowed")
+            mut = "\n".join(lines) + ("\n" if cur_src.endswith("\n") else "")
+            assert mut != cur_src
+            assert _outside_lines(mut, allowed) == base_out, f"{rel}: правка разрешённого узла попала в срез"
 
 
 def _start_commit(cwd=ROOT):
