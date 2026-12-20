@@ -1613,7 +1613,7 @@ _VIS09B_ALLOWED_FNS = {
     'fn:_hero_svg_font_problems', 'fn:_svg_output_font',
     'fn:test_vis30_hero_conditions_on_built_data', 'fn:test_vis30_synthetic_layout_rules',
     'fn:test_vis30_detector_mutant_hero_caught', 'fn:test_vis30_detector_hero_svg_font_below_n_is_caught',
-    'fn:_vis73_static_problems', 'fn:_vis11_rebase_line',
+    'fn:_vis73_static_problems', 'fn:_vis11_rebase_line', 'fn:_open_slide',
 }
 
 
@@ -1733,14 +1733,29 @@ VIS09F_ENV01_ADDED = [
     r'    r"^reports/(coder|tester|reviewer)-VIS-09f\.md$",',
     r'    r"^reports/cycles/VIS-09f-.*\.json$",',
 ]
+# VIS-136 (T.3, ре-бейзлайн по решению формана 2026-12-20): кодер VIS-136 добавляет ровно 4 строки блока
+# VIS-136 (+4/-0): шаблон спеки (уже в коммите спеки `0d84954`) и 3 шаблона путей реализации. От базы
+# 7edd436 (VIS-135) — +8/-0 (4 VIS-135 + 4 VIS-136); от базы 8ebcf37 (VIS-09f) — +14/-0.
+VIS136_ENV01_RX = [
+    r'^specs/VIS-136\.md$',
+    r'^tests/test_VIS136\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-136\.md$',
+    r'^reports/cycles/VIS-136-.*\.json$',
+]
+VIS136_ENV01_EXTRAS = [
+    r'    r"^specs/VIS-136\.md$",',
+    r'    r"^tests/test_VIS136\.py$",',
+    r'    r"^reports/(coder|tester|reviewer)-VIS-136\.md$",',
+    r'    r"^reports/cycles/VIS-136-.*\.json$",',
+]
 
 
 def _env01_guard_problems(cur_src, base_src):
-    """VIS-127/134/135 (T.5): test_ENV01.py — текущая база `VIS135_ENV01_BASE` (7edd436): кодер VIS-135
-    добавляет ровно 4 строки VIS135_ENV01_EXTRAS в конец ALLOWED_RX (diff +4/-0); блоки VIS-09e (4),
-    VIS-09f (4) и VIS-135 (4) присутствуют ровно по одному разу. Для вызова из замороженного
-    test_VIS09f.py допускается база `VIS09F_ENV01_BASE` (8ebcf37): тогда требуются ровно +10/-0
-    (VIS-09f 3 + коммит спеки VIS-135 3 + VIS-135 4) с точным списком добавленных строк."""
+    """VIS-127/134/135/136 (T.3): test_ENV01.py — текущая база `VIS135_ENV01_BASE` (7edd436): кодер VIS-135
+    добавляет 4 строки VIS135_ENV01_EXTRAS, кодер VIS-136 — 4 строки VIS136_ENV01_EXTRAS в конец ALLOWED_RX
+    (diff +8/-0); блоки VIS-09e (4), VIS-09f (4), VIS-135 (4) и VIS-136 (4) присутствуют ровно по одному разу.
+    Для вызова из замороженного test_VIS09f.py допускается база `VIS09F_ENV01_BASE` (8ebcf37): тогда требуются
+    ровно +14/-0 (VIS-09f 3 + коммит спеки VIS-135 3 + VIS-135 4 + VIS-136 4) с точным списком строк."""
     problems = []
     cur_rx, base_rx = _allowed_rx_list(cur_src), _allowed_rx_list(base_src)
     if cur_rx is None or base_rx is None:
@@ -1748,13 +1763,14 @@ def _env01_guard_problems(cur_src, base_src):
     base_has_f = all(rx in base_rx for rx in [r'^specs/VIS-09f\.md$'] + VIS09F_ENV01_RX)
     base_has_135_spec = r'^specs/VIS-135\.md$' in base_rx
     if base_has_f and base_has_135_spec:
-        expected_lines = list(VIS135_ENV01_EXTRAS)
-        expected_rx = list(VIS135_ENV01_RX)
-        expected_diff = (4, 0)
+        expected_lines = list(VIS135_ENV01_EXTRAS) + list(VIS136_ENV01_EXTRAS)
+        expected_rx = list(VIS135_ENV01_RX) + list(VIS136_ENV01_RX)
+        expected_diff = (8, 0)
     elif not base_has_f and not base_has_135_spec:
-        expected_lines = VIS09F_ENV01_ADDED + VIS135_ENV01_SPEC_LINES + VIS135_ENV01_EXTRAS
-        expected_rx = VIS09F_ENV01_RX + [r'^specs/VIS-135\.md$'] + VIS135_ENV01_RX
-        expected_diff = (10, 0)
+        expected_lines = (VIS09F_ENV01_ADDED + VIS135_ENV01_SPEC_LINES + VIS135_ENV01_EXTRAS
+                          + VIS136_ENV01_EXTRAS)
+        expected_rx = VIS09F_ENV01_RX + [r'^specs/VIS-135\.md$'] + VIS135_ENV01_RX + VIS136_ENV01_RX
+        expected_diff = (14, 0)
     else:
         return ['test_ENV01.py: неподдерживаемая база (ожидались 8ebcf37 или 7edd436)']
     if cur_rx[:len(base_rx)] != base_rx:
@@ -1772,6 +1788,9 @@ def _env01_guard_problems(cur_src, base_src):
     for rx in [r'^specs/VIS-135\.md$'] + VIS135_ENV01_RX:
         if cur_rx.count(rx) != 1:
             problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-135 — 4 строки)')
+    for rx in VIS136_ENV01_RX:
+        if cur_rx.count(rx) != 1:
+            problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-136 — 4 строки)')
     diff = list(difflib.unified_diff(base_src.splitlines(), cur_src.splitlines(), lineterm=''))
     adds = [ln[1:] for ln in diff if ln.startswith('+') and not ln.startswith('+++')]
     removes = [ln[1:] for ln in diff if ln.startswith('-') and not ln.startswith('---')]

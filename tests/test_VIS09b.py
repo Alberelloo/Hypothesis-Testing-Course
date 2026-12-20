@@ -2006,6 +2006,7 @@ def _formula_text_slide(datas):
 def _open_slide(env26, cdp, origin, slug, n_slide):
     _nav(env26, cdp, f'{origin}/read.html?view=slides&slide={n_slide}#{slug}',
          "document.querySelector('.deck-canvas') !== null")
+    env26._wait(cdp, "document.fonts.status === 'loaded'", timeout=20)
     env26._wait(cdp, "document.querySelectorAll('.deck-canvas .deck-cell').length > 0")
 
 

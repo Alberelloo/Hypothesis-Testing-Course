@@ -15,15 +15,19 @@
         `?view=slides&slide=14#l16`; после `document.fonts.ready` без resize — то же; два `loadingdone`
         состояние (title/body/индикатор/URL/тему/scrollY/fit/k) не меняют. Холодный 02-19 — 60/32.
         Тёплый путь «чтение → Слайды» (16-14 — 48/24, 02-19 — 60/32), закрытое вью на `loadingdone` — no-op.
-        Детектор: в копии бандла нейтрализован пересчёт — 16-14 при придержанных шрифтах даёт
-        48/24 + видимый индикатор переполнения (без удержания — гонка 52/24 + 4 px), т.е. условие
-        «48/24 без переполнения и индикатора» красное.
+        Детектор: в копии бандла нейтрализован пересчёт — холодный 02-19 при придержанных шрифтах
+        остаётся на fallback 56/28 вместо 60/32 (на 16-14 после VIS-136 финал совпадает с правильным;
+        без удержания — гонка), т.е. условие «title−4/body−4 без переполнения и индикатора» красное.
   VIS-136 (границы + детекторы)  дифф коммитов `VIS-135:` (окно от коммита, добавившего `specs/VIS-135.md`)
-        ⊆ разрешённых путей; обязательные пути в диффе; `tests/test_VIS09b/09d/09e/09f.py` байт-равны
-        базе; `autoShrink`/`contentOverflow`/`fit` не изменены; `test_ENV01.py` — ровно +4/-0 строки и
-        ровно три новых шаблона VIS-135; ноутбуки, `figures/**`, `design/**`, `env/**` (кроме `deck.js`),
-        ADR, бэклог/PROGRESS в дифф задачи не входят. Детекторы: синтетическая история, расширение
-        allowlist, снятие проверок — красные.
+        ⊆ разрешённых путей; обязательные пути в диффе; `tests/test_VIS09d.py` байт-равен базе;
+        `tests/test_VIS09b.py` изменён только в `_open_slide` (ожидание fonts.status === 'loaded'), а
+        `_FONT_FACTS_JS` и `test_vis28_29_browser_font_scale_and_overflow_indicator` байт-равны 7edd436;
+        `tests/test_VIS09e/09f.py` — ограниченный ре-бейзлайн (allowlist `_VIS09B_ALLOWED_FNS` + строки
+        VIS-136/счётчики 8/14, блоки VIS-09e/09f/135/136 по одному разу); `autoShrink`/`contentOverflow`/
+        `fit` не изменены; `test_ENV01.py` — ровно +8/-0 строк от 7edd436 и ровно новые шаблоны
+        VIS-135 ∪ VIS-136; ноутбуки, `figures/**`, `design/**`, `env/**` (кроме `deck.js`), ADR,
+        бэклог/PROGRESS в дифф задачи не входят. Детекторы: синтетическая история, расширение
+        allowlist, удаление строк VIS-135/VIS-136, снятие проверок — красные.
 
 Браузерные проверки — headless Chrome/Edge по CDP (`test_ENV26`), без браузера — skip. Свои helper'ы;
 `_open_slide` из `test_VIS09f.py` не используется. Факты — в `site_out/vis135/` (ignored). N и дефолты
@@ -76,8 +80,9 @@ REQUIRED_PATHS = (
     'env/js/deck.js', 'tests/test_VIS135.py', 'tests/test_ENV01.py', 'tests/README.md',
     'reports/coder-VIS-135.md',
 )
-# T.5: байт-равны базе остаются 09b/09d; 09e/09f меняются только в разрешённых местах (см. ниже).
-FROZEN_TEST_FILES = ('tests/test_VIS09b.py', 'tests/test_VIS09d.py')
+# T.5: байт-равен базе остаётся 09d; 09b изменён только в `_open_slide`; 09e/09f меняются только в
+# разрешённых местах (см. ниже).
+FROZEN_TEST_FILES = ('tests/test_VIS09d.py',)
 RESTRICTED_TEST_FILES = ('tests/test_VIS09e.py', 'tests/test_VIS09f.py')
 ACCOUNTING_PATHS = {'IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md', 'specs/VIS-135.md'}
 VIS135_NEW_RX = {
@@ -86,6 +91,27 @@ VIS135_NEW_RX = {
     r'^reports/cycles/VIS-135-.*\.json$',
 }
 VIS135_ALL_RX = {r'^specs/VIS-135\.md$'} | VIS135_NEW_RX
+# VIS-136: шаблон спеки уже в коммите спеки `0d84954`, кодер добавляет тест, отчёты ролей и циклы.
+VIS136_NEW_RX = {
+    r'^specs/VIS-136\.md$',
+    r'^tests/test_VIS136\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-136\.md$',
+    r'^reports/cycles/VIS-136-.*\.json$',
+}
+VIS136_ALL_RX = set(VIS136_NEW_RX)
+# Точные строки блока VIS-136 в ALLOWED_RX (4 строки, без комментариев).
+VIS136_ENV01_RX = [
+    r'^specs/VIS-136\.md$',
+    r'^tests/test_VIS136\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-136\.md$',
+    r'^reports/cycles/VIS-136-.*\.json$',
+]
+VIS136_ENV01_EXTRAS = [
+    r'    r"^specs/VIS-136\.md$",',
+    r'    r"^tests/test_VIS136\.py$",',
+    r'    r"^reports/(coder|tester|reviewer)-VIS-136\.md$",',
+    r'    r"^reports/cycles/VIS-136-.*\.json$",',
+]
 
 
 # ---------------------------------------------------------------- общие помощники
@@ -606,11 +632,12 @@ def _mutant_env(env_dir, dest, rel, old, new):
 
 def test_inv_vis135_browser_detector_neutralized_refresh(built_site, tmp_path):
     """VIS-135, поведенческий детектор: в копии бандла нейтрализован `refreshSlideAfterFonts`; холодный
-    16-14 без пересчёта при придержанных шрифтах даёт 48/24 + индикатор переполнения true (гонка без
-    удержания — 52/24 + 4 px) — приёмочное условие «48/24 без переполнения» красное."""
+    02-19 при придержанных шрифтах без пересчёта залипает на fallback 56/28 вместо 60/32 (на 16-14
+    после VIS-136 финал совпадает с правильным, поэтому сценарий — 02-19) — приёмочное условие
+    «title−4/body−4 без переполнения и индикатора» красное."""
     env26 = _browser()
     env_dir = _built_env(built_site)
-    n = _min_font()
+    fonts = _slide_fonts()
     mutant = _mutant_env(
         env_dir, tmp_path / 'vis135-mutant' / 'env', 'js/deck.js',
         "function refreshSlideAfterFonts() {\n"
@@ -622,7 +649,7 @@ def test_inv_vis135_browser_detector_neutralized_refresh(built_site, tmp_path):
         "}")
     with env26._static_server(mutant) as origin:
         with env26._headless() as cdp:
-            seen = _cold_open(env26, cdp, origin, 'l16', 14)
+            seen = _cold_open(env26, cdp, origin, 'l02', 19)
             assert _release_fonts(env26, cdp, seen), 'шрифты не загрузились после continueRequest (мутант)'
             assert env26._wait(cdp, "document.fonts.status === 'loaded'", timeout=20), 'fonts.status != loaded'
             _settle(env26, cdp)
@@ -634,9 +661,10 @@ def test_inv_vis135_browser_detector_neutralized_refresh(built_site, tmp_path):
                                  'indicator', 'search', 'hash', 'k', 'fonts')}
     _save_fact('browser-detector-neutralized.json', summary)
     print('VIS-135 detector (neutralized refresh):', summary)
-    # без пересчёта холодный 16-14 не удовлетворяет приёмочному условию (48/24 + нет переполнения и
-    # индикатора): fallback-замер до шрифтов залипает (индикатор переполнения виден)
-    fixed = ((f['title'], f['bodyFont']) == (f'{2 * n}px', f'{n}px') and f['indicator'] is False
+    # без пересчёта холодный 02-19 не удовлетворяет приёмочному условию (60/32 = title−4/body−4 без
+    # переполнения и индикатора): fallback-замер 56/28 залипает
+    fixed = ((f['title'], f['bodyFont']) == (f'{fonts["title"] - 4}px', f'{fonts["body"] - 4}px')
+             and f['indicator'] is False
              and f['contentBottom'] <= f['bodyClientHeight'] + 1
              and f['bodyScrollHeight'] <= f['bodyClientHeight'] + 1
              and f['canvasScrollHeight'] <= f['canvasClientHeight'] + 1)
@@ -710,22 +738,28 @@ def _frozen_file_problems(rel, base_bytes, cur_bytes):
 
 
 def _env01_problems(cur_src, base_src):
-    """VIS-136: test_ENV01 — ровно +4/-0 строки и ровно три новых шаблона VIS-135 (спека уже в базе)."""
+    """VIS-136: test_ENV01 — ровно +8/-0 строк от 7edd436 и ровно новые шаблоны VIS-135 ∪ VIS-136
+    (VIS-135: 3 шаблона + 1 комментарий; VIS-136: 4 шаблона без комментариев; спеки уже в базах)."""
     problems = []
     cur_rx = _allowed_rx_list(cur_src)
     base_rx = _allowed_rx_list(base_src)
     if cur_rx is None or base_rx is None:
         return ['test_ENV01: нет ALLOWED_RX']
-    if set(cur_rx) - set(base_rx) != VIS135_NEW_RX:
-        problems.append(f'ALLOWED_RX: новые шаблоны {sorted(set(cur_rx) - set(base_rx))} != VIS-135')
+    expected_new = VIS135_NEW_RX | VIS136_NEW_RX
+    if set(cur_rx) - set(base_rx) != expected_new:
+        problems.append(f'ALLOWED_RX: новые шаблоны {sorted(set(cur_rx) - set(base_rx))} != VIS-135 ∪ VIS-136')
     if set(base_rx) - set(cur_rx):
         problems.append(f'ALLOWED_RX: удалены шаблоны {sorted(set(base_rx) - set(cur_rx))}')
-    for item in sorted(VIS135_ALL_RX):
+    for item in sorted(VIS135_ALL_RX | VIS136_ALL_RX):
         if cur_rx.count(item) != 1:
             problems.append(f'ALLOWED_RX: {item} должен встречаться ровно один раз (есть {cur_rx.count(item)})')
     added, removed = _line_diff_counts(base_src, cur_src)
-    if (added, removed) != (4, 0):
-        problems.append(f'test_ENV01: ожидалось +4/-0 строк, факт +{added}/-{removed}')
+    if (added, removed) != (8, 0):
+        problems.append(f'test_ENV01: ожидалось +8/-0 строк, факт +{added}/-{removed}')
+    # точные строки блока VIS-136 (без комментариев) и блок ровно по одному разу
+    for line in VIS136_ENV01_EXTRAS:
+        if cur_src.count(line) != 1:
+            problems.append(f'test_ENV01: строка блока VIS-136 должна встречаться ровно 1 раз: {line!r}')
     return problems
 
 
@@ -749,6 +783,14 @@ def _const_value(src, name):
                 return ast.literal_eval(node.value)
             except (ValueError, SyntaxError):
                 return None
+    return None
+
+
+def _var_span(src, name):
+    for node in ast.parse(src).body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name
+                                                for t in node.targets):
+            return (node.lineno, node.end_lineno)
     return None
 
 
@@ -796,13 +838,43 @@ def _changed_outside_allowed(base_src, cur_src, allowed_base, allowed_cur):
     return problems
 
 
+def _vis09b_only_open_slide_problems(base_src, cur_src):
+    """VIS-136: в test_VIS09b.py изменена только `_open_slide` (ожидание fonts.status === 'loaded' до
+    замера .deck-cell); `_FONT_FACTS_JS` и VIS-28/29 байт-равны базе 7edd436; новый узел вне — красный."""
+    problems = []
+    b, c = _top_sources(base_src), _top_sources(cur_src)
+    allowed = {'fn:_open_slide'}
+    for key in sorted(set(b) | set(c)):
+        if key in allowed:
+            continue
+        if key not in c:
+            problems.append(f'test_VIS09b.py: удалено {key}')
+        elif key not in b:
+            problems.append(f'test_VIS09b.py: добавлено {key} (вне _open_slide)')
+        elif b[key] != c[key]:
+            problems.append(f'test_VIS09b.py: изменено вне _open_slide: {key}')
+    cur_fn = c.get('fn:_open_slide')
+    if not cur_fn:
+        problems.append('test_VIS09b.py: нет _open_slide')
+    else:
+        wait = "env26._wait(cdp, \"document.fonts.status === 'loaded'\""
+        cell = cur_fn.find(".deck-cell")
+        if wait not in cur_fn:
+            problems.append("test_VIS09b.py: _open_slide не ждёт document.fonts.status === 'loaded'")
+        elif cell >= 0 and cur_fn.index(wait) > cell:
+            problems.append('test_VIS09b.py: _open_slide ждёт шрифты после замера .deck-cell')
+    return problems
+
+
 def _vis09e_rebaseline_problems(base_src, cur_src):
-    """T.5: в test_VIS09e.py изменены только _env01_guard_problems, extras-константы и base-строка
-    test_inv_127 (база 7edd436, +4/-0); константы VIS09F_* сохранены/переименованы; иное — красное."""
+    """T.5/T.3: в test_VIS09e.py изменены только _env01_guard_problems, extras-константы, base-строка
+    test_inv_127 (база 7edd436, +4/-0 от VIS-135) и VIS-136-блок (+4: VIS136_ENV01_RX/EXTRAS, ветки 7edd436
+    +8/-0 и 8ebcf37 +14/-0), а также `_VIS09B_ALLOWED_FNS` (+`fn:_open_slide`); иное — красное."""
     problems = []
     allowed_fns = {'fn:_env01_guard_problems', 'fn:test_inv_127_guards_not_weakened'}
     added_vars = {'var:VIS09F_ENV01_RX', 'var:VIS135_ENV01_BASE', 'var:VIS135_ENV01_RX',
-                  'var:VIS135_ENV01_EXTRAS', 'var:VIS135_ENV01_SPEC_LINES', 'var:VIS09F_ENV01_ADDED'}
+                  'var:VIS135_ENV01_EXTRAS', 'var:VIS135_ENV01_SPEC_LINES', 'var:VIS09F_ENV01_ADDED',
+                  'var:_VIS09B_ALLOWED_FNS', 'var:VIS136_ENV01_RX', 'var:VIS136_ENV01_EXTRAS'}
     removed_vars = {'var:VIS09F_ENV01_EXTRAS'}
     b, c = _top_sources(base_src), _top_sources(cur_src)
     for key in set(b) | set(c):
@@ -815,6 +887,11 @@ def _vis09e_rebaseline_problems(base_src, cur_src):
             problems.append(f'test_VIS09e: нет {key}')
     if 'var:VIS09F_ENV01_EXTRAS' in c:
         problems.append('test_VIS09e: VIS09F_ENV01_EXTRAS не переименован в VIS135_ENV01_EXTRAS')
+    base_allowed = _const_value(base_src, '_VIS09B_ALLOWED_FNS')
+    cur_allowed = _const_value(cur_src, '_VIS09B_ALLOWED_FNS')
+    if not (isinstance(base_allowed, set) and isinstance(cur_allowed, set)
+            and cur_allowed == base_allowed | {'fn:_open_slide'}):
+        problems.append('test_VIS09e: _VIS09B_ALLOWED_FNS изменён (ожидалось +fn:_open_slide)')
     base_mod = base_src.replace("f'{VIS09F_ENV01_BASE}:tests/test_ENV01.py'",
                                 "f'{VIS135_ENV01_BASE}:tests/test_ENV01.py'", 1)
     if base_mod == base_src:
@@ -831,62 +908,82 @@ def _vis09e_rebaseline_problems(base_src, cur_src):
     extras = _const_value(cur_src, 'VIS135_ENV01_EXTRAS')
     if not (isinstance(extras, list) and len(extras) == 4):
         problems.append(f'test_VIS09e: VIS135_ENV01_EXTRAS должен быть списком из 4 строк: {extras}')
+    if _const_value(cur_src, 'VIS136_ENV01_RX') != VIS136_ENV01_RX:
+        problems.append(f'test_VIS09e: VIS136_ENV01_RX != ожидаемому: '
+                        f'{_const_value(cur_src, "VIS136_ENV01_RX")}')
+    if _const_value(cur_src, 'VIS136_ENV01_EXTRAS') != VIS136_ENV01_EXTRAS:
+        problems.append(f'test_VIS09e: VIS136_ENV01_EXTRAS != ожидаемому: '
+                        f'{_const_value(cur_src, "VIS136_ENV01_EXTRAS")}')
     guard = c.get('fn:_env01_guard_problems') or ''
-    for token in ('VIS135_ENV01_EXTRAS', 'VIS135_ENV01_RX', 'VIS09F_ENV01_RX'):
+    for token in ('VIS135_ENV01_EXTRAS', 'VIS135_ENV01_RX', 'VIS09F_ENV01_RX',
+                  'VIS136_ENV01_EXTRAS', 'VIS136_ENV01_RX'):
         if token not in guard:
             problems.append(f'test_VIS09e: _env01_guard_problems не использует {token}')
+    for token in ('(8, 0)', '(14, 0)'):
+        if token not in guard:
+            problems.append(f'test_VIS09e: _env01_guard_problems не ждёт {token}')
     start_b = _line_of(base_src, '# VIS-09f (f1): база test_ENV01')
     start_c = _line_of(cur_src, '# VIS-09f (f1): база test_ENV01')
     end_b = _fn_span(base_src, '_env01_guard_problems')
     end_c = _fn_span(cur_src, '_env01_guard_problems')
     fn_b = _fn_span(base_src, 'test_inv_127_guards_not_weakened')
     fn_c = _fn_span(cur_src, 'test_inv_127_guards_not_weakened')
-    if None in (start_b, start_c, end_b, end_c, fn_b, fn_c):
-        problems.append('test_VIS09e: не найдены опорные места T.5')
+    var_b = _var_span(base_src, '_VIS09B_ALLOWED_FNS')
+    var_c = _var_span(cur_src, '_VIS09B_ALLOWED_FNS')
+    if None in (start_b, start_c, end_b, end_c, fn_b, fn_c, var_b, var_c):
+        problems.append('test_VIS09e: не найдены опорные места T.5/T.3')
     else:
         problems.extend(_changed_outside_allowed(base_src, cur_src,
-                                                 [(start_b, end_b[1]), fn_b],
-                                                 [(start_c, end_c[1]), fn_c]))
+                                                 [(start_b, end_b[1]), fn_b, var_b],
+                                                 [(start_c, end_c[1]), fn_c, var_c]))
     return problems
 
 
 def _vis09f_rebaseline_problems(base_src, cur_src):
-    """T.5: в test_VIS09f.py изменено только ожидание VIS-134 `_line_diff_counts` (3,0)→(10,0) и
-    комментарий к нему; иное — красное."""
+    """T.5/T.3: в test_VIS09f.py изменены только ожидание VIS-134 `_line_diff_counts` (3,0)→(14,0) с
+    комментарием и `VIS09B_ALLOWED_FNS` (+`fn:_open_slide`); иное — красное."""
     problems = []
     b, c = _top_sources(base_src), _top_sources(cur_src)
-    allowed = {'fn:test_inv_vis134_boundary_task_diff_and_frozen_corpus'}
+    allowed = {'fn:test_inv_vis134_boundary_task_diff_and_frozen_corpus', 'var:VIS09B_ALLOWED_FNS'}
     for key in set(b) | set(c):
         if key in allowed:
             continue
         if b.get(key) != c.get(key):
             problems.append(f'test_VIS09f: изменено вне VIS-134 _line_diff_counts: {key}')
+    base_allowed = _const_value(base_src, 'VIS09B_ALLOWED_FNS')
+    cur_allowed = _const_value(cur_src, 'VIS09B_ALLOWED_FNS')
+    if not (isinstance(base_allowed, set) and isinstance(cur_allowed, set)
+            and cur_allowed == base_allowed | {'fn:_open_slide'}):
+        problems.append('test_VIS09f: VIS09B_ALLOWED_FNS изменён (ожидалось +fn:_open_slide)')
     base_fn = b.get('fn:test_inv_vis134_boundary_task_diff_and_frozen_corpus') or ''
     cur_fn = c.get('fn:test_inv_vis134_boundary_task_diff_and_frozen_corpus') or ''
     expected = base_fn.replace(
         '    # test_ENV01: блок VIS-09f ровно 4 строки, +3/-0 от 8ebcf37',
-        '    # test_ENV01: блок VIS-09f ровно 4 строки; +10/-0 от 8ebcf37 (VIS-09f 3 + спека VIS-135 3 + VIS-135 4)',
+        '    # test_ENV01: блок VIS-09f ровно 4 строки; +14/-0 от 8ebcf37 '
+        '(VIS-09f 3 + спека VIS-135 3 + VIS-135 4 + VIS-136 4)',
         1)
     expected = expected.replace('_line_diff_counts(base_env01, cur_env01) == (3, 0)',
-                                '_line_diff_counts(base_env01, cur_env01) == (10, 0)', 1)
+                                '_line_diff_counts(base_env01, cur_env01) == (14, 0)', 1)
     if expected == base_fn:
         problems.append('test_VIS09f: в базе не найдено ожидание VIS-134 _line_diff_counts')
     elif cur_fn != expected:
-        problems.append('test_VIS09f: VIS-134 изменён сверх ожидания _line_diff_counts (3,0)→(10,0)')
+        problems.append('test_VIS09f: VIS-134 изменён сверх ожидания _line_diff_counts (3,0)→(14,0)')
     sb = _fn_span(base_src, 'test_inv_vis134_boundary_task_diff_and_frozen_corpus')
     sc = _fn_span(cur_src, 'test_inv_vis134_boundary_task_diff_and_frozen_corpus')
-    if sb and sc:
-        problems.extend(_changed_outside_allowed(base_src, cur_src, [sb], [sc]))
+    vb = _var_span(base_src, 'VIS09B_ALLOWED_FNS')
+    vc = _var_span(cur_src, 'VIS09B_ALLOWED_FNS')
+    if sb and sc and vb and vc:
+        problems.extend(_changed_outside_allowed(base_src, cur_src, [sb, vb], [sc, vc]))
     else:
-        problems.append('test_VIS09f: не найдена функция VIS-134 boundary')
+        problems.append('test_VIS09f: не найдена функция VIS-134 boundary или VIS09B_ALLOWED_FNS')
     return problems
 
 
 def test_inv_vis136_task_boundaries():
-    """VIS-136 (с T.5): дифф коммитов VIS-135 (окно от коммита спеки) ⊆ разрешённых путей; обязательные
-    пути в диффе; test_VIS09b/09d байт-равны базе; test_VIS09e/09f изменены только в разрешённых T.5
-    местах; autoShrink/contentOverflow/fit не изменены; test_ENV01 — ровно +4/-0 и ровно три новых
-    шаблона; замороженные области не входят в дифф."""
+    """VIS-136 (с T.5/T.3): дифф коммитов VIS-135 (окно от коммита спеки) ⊆ разрешённых путей; обязательные
+    пути в диффе; test_VIS09d байт-равен базе; test_VIS09b изменён только в _open_slide; test_VIS09e/09f
+    изменены только в разрешённых местах; autoShrink/contentOverflow/fit не изменены; test_ENV01 — ровно
+    +8/-0 от 7edd436 и новые шаблоны VIS-135 ∪ VIS-136; замороженные области не входят в дифф."""
     start = _start_commit()
     if start is None:
         pytest.skip('нет коммита спеки specs/VIS-135.md')
@@ -899,12 +996,18 @@ def test_inv_vis136_task_boundaries():
     assert _frozen_hits(task) == [], f'замороженные пути в диффе: {_frozen_hits(task)}'
     for rel in REQUIRED_PATHS:
         assert rel in task, f'{rel} не вошёл в дифф VIS-135'
-    # тесты-стражи регресса байт-равны базе
+    # тесты-стражи регресса байт-равны базе (test_VIS09d.py)
     for rel in FROZEN_TEST_FILES:
         base_b = _git_bytes(f'{BASE}:{rel}')
         assert base_b is not None
         cur_b = (ROOT / rel).read_bytes()
         assert _frozen_file_problems(rel, base_b, cur_b) == [], _frozen_file_problems(rel, base_b, cur_b)
+    # VIS-136: test_VIS09b.py — изменена только _open_slide (ожидание шрифтов); VIS-28/29 байт-равны
+    base_09b = _git_text(f'{BASE}:tests/test_VIS09b.py')
+    assert base_09b is not None
+    cur_09b = (ROOT / 'tests' / 'test_VIS09b.py').read_text(encoding='utf-8')
+    assert _vis09b_only_open_slide_problems(base_09b, cur_09b) == [], \
+        _vis09b_only_open_slide_problems(base_09b, cur_09b)
     # T.5: test_VIS09e/09f — только разрешённый ре-бейзлайн
     for rel in RESTRICTED_TEST_FILES:
         base_src = _git_text(f'{BASE}:{rel}')
@@ -989,8 +1092,9 @@ def test_inv_vis136_detector_synthetic_history(tmp_path):
 
 
 def test_inv_vis136_detector_allowlist_and_checks_removed():
-    """VIS-136, детекторы ослабления: лишний шаблон в ALLOWED_RX, удаление шаблона VIS-135, правка
-    test_ENV01 не на +4/-0, правка замороженного теста или autoShrink — красные."""
+    """VIS-136, детекторы ослабления: лишний шаблон в ALLOWED_RX, удаление шаблона VIS-135/VIS-136,
+    правка test_ENV01 не на +8/-0, правка замороженного теста или autoShrink, правка 09b вне
+    `_open_slide`, откат VIS09B_ALLOWED_FNS — красные."""
     base_env01 = _git_text(f'{BASE}:tests/test_ENV01.py')
     assert base_env01
     cur_env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
@@ -1002,10 +1106,19 @@ def test_inv_vis136_detector_allowlist_and_checks_removed():
     # 2) удаление шаблона VIS-135 — красный
     mut = cur_env01.replace('    r"^reports/cycles/VIS-135-.*\\.json$",\n', '', 1)
     assert mut != cur_env01 and _env01_problems(mut, base_env01), 'удаление шаблона VIS-135 не поймано'
-    # 3) лишняя строка (не +4/-0) — красный
+    # 2b) VIS-136: удаление шаблона VIS-136 (тест/отчёт/цикл/спека) — красный
+    for line in VIS136_ENV01_EXTRAS:
+        mut = cur_env01.replace(line + '\n', '', 1)
+        assert mut != cur_env01 and _env01_problems(mut, base_env01), \
+            f'удаление строки VIS-136 {line!r} не поймано'
+    # 3) лишняя строка (не +8/-0) — красный
     mut = cur_env01.replace('    r"^tests/test_VIS135\\.py$",\n',
                             '    # комментарий-мутант\n    r"^tests/test_VIS135\\.py$",\n', 1)
     assert mut != cur_env01 and _env01_problems(mut, base_env01), 'лишняя строка test_ENV01 не поймана'
+    # 3b) комментарий в блоке VIS-136 (счёт поедет) — красный
+    mut = cur_env01.replace('    r"^tests/test_VIS136\\.py$",\n',
+                            '    # лишний комментарий VIS-136\n    r"^tests/test_VIS136\\.py$",\n', 1)
+    assert mut != cur_env01 and _env01_problems(mut, base_env01), 'комментарий в блоке VIS-136 не пойман'
     # 4) правка замороженного теста-стража — красный
     for rel in FROZEN_TEST_FILES:
         base_b = _git_bytes(f'{BASE}:{rel}')
@@ -1013,7 +1126,24 @@ def test_inv_vis136_detector_allowlist_and_checks_removed():
         cur_b = (ROOT / rel).read_bytes()
         assert _frozen_file_problems(rel, base_b, cur_b) == []
         assert _frozen_file_problems(rel, base_b, cur_b + b'\n'), f'правка {rel} не поймана'
-    # 4b) T.5: ре-бейзлайн test_VIS09e/_env01_guard_problems и VIS-134 test_VIS09f не ослаблен
+    # 4a) VIS-136: test_VIS09b.py — только _open_slide; снятие ожидания шрифтов и правка VIS-28/29 — красные
+    base_09b = _git_text(f'{BASE}:tests/test_VIS09b.py')
+    cur_09b = (TESTS / 'test_VIS09b.py').read_text(encoding='utf-8')
+    assert base_09b and _vis09b_only_open_slide_problems(base_09b, cur_09b) == [], \
+        _vis09b_only_open_slide_problems(base_09b, cur_09b)
+    assert _vis09b_only_open_slide_problems(base_09b, base_09b), 'страж 09b не ловит базу без ожидания шрифтов'
+    cur_open = _top_sources(cur_09b)['fn:_open_slide']
+    mut_open = cur_09b.replace(
+        cur_open, cur_open.replace("    env26._wait(cdp, \"document.fonts.status === 'loaded'\", timeout=20)\n",
+                                   '', 1), 1)
+    assert mut_open != cur_09b and _vis09b_only_open_slide_problems(base_09b, mut_open), \
+        'снятие ожидания шрифтов в _open_slide не поймано'
+    mut_09b = cur_09b.replace(
+        'def test_vis28_29_browser_font_scale_and_overflow_indicator(built_site):',
+        'def test_vis28_29_browser_font_scale_and_overflow_indicator(built_site):  # mutant', 1)
+    assert mut_09b != cur_09b and _vis09b_only_open_slide_problems(base_09b, mut_09b), \
+        'правка test_vis28_29 в test_VIS09b не поймана'
+    # 4b) T.5/T.3: ре-бейзлайн test_VIS09e/_env01_guard_problems и VIS-134 test_VIS09f не ослаблен
     import test_VIS09e as vis09e
     base_09e = _git_text(f'{BASE}:tests/test_VIS09e.py')
     base_09f = _git_text(f'{BASE}:tests/test_VIS09f.py')
@@ -1024,6 +1154,18 @@ def test_inv_vis136_detector_allowlist_and_checks_removed():
     assert _vis09f_rebaseline_problems(base_09f, cur_09f) == [], _vis09f_rebaseline_problems(base_09f, cur_09f)
     assert vis09e.VIS135_ENV01_BASE == '7edd436'
     assert len(vis09e.VIS135_ENV01_EXTRAS) == 4
+    assert vis09e.VIS136_ENV01_RX == VIS136_ENV01_RX
+    assert vis09e.VIS136_ENV01_EXTRAS == VIS136_ENV01_EXTRAS
+    assert vis09e._VIS09B_ALLOWED_FNS == _const_value(base_09e, '_VIS09B_ALLOWED_FNS') | {'fn:_open_slide'}
+    # снятие fn:_open_slide из allowlist 09e/09f — красный
+    mut_09e = cur_09e.replace("'fn:_vis73_static_problems', 'fn:_vis11_rebase_line', 'fn:_open_slide',",
+                              "'fn:_vis73_static_problems', 'fn:_vis11_rebase_line',", 1)
+    assert mut_09e != cur_09e and _vis09e_rebaseline_problems(base_09e, mut_09e), \
+        'возврат _VIS09B_ALLOWED_FNS test_VIS09e (без fn:_open_slide) не пойман'
+    mut_09f = cur_09f.replace("    'fn:_vis73_static_problems', 'fn:_vis11_rebase_line', 'fn:_open_slide',\n",
+                              "    'fn:_vis73_static_problems', 'fn:_vis11_rebase_line',\n", 1)
+    assert mut_09f != cur_09f and _vis09f_rebaseline_problems(base_09f, mut_09f), \
+        'возврат VIS09B_ALLOWED_FNS test_VIS09f (без fn:_open_slide) не пойман'
     assert vis09e._env01_guard_problems(cur_env01, base_env01) == [], \
         vis09e._env01_guard_problems(cur_env01, base_env01)
     base_8e = _git_text('8ebcf37:tests/test_ENV01.py')
@@ -1046,7 +1188,7 @@ def test_inv_vis136_detector_allowlist_and_checks_removed():
     mut_09f = cur_09f + '\n\ndef _unexpected_helper():\n    return 1\n'
     assert mut_09f != cur_09f and _vis09f_rebaseline_problems(base_09f, mut_09f), \
         'правка test_VIS09f вне разрешённых мест T.5 не поймана'
-    mut_09f = cur_09f.replace('_line_diff_counts(base_env01, cur_env01) == (10, 0)',
+    mut_09f = cur_09f.replace('_line_diff_counts(base_env01, cur_env01) == (14, 0)',
                               '_line_diff_counts(base_env01, cur_env01) == (3, 0)', 1)
     assert mut_09f != cur_09f and _vis09f_rebaseline_problems(base_09f, mut_09f), \
         'откат ожидания VIS-134 к (3,0) не пойман'
@@ -1058,8 +1200,8 @@ def test_inv_vis136_detector_allowlist_and_checks_removed():
         'удаление строки VIS135_ENV01_EXTRAS не поймано'
     # лишняя строка внутри разрешённой функции test_VIS09f VIS-134 — красный
     mut_09f = cur_09f.replace(
-        '    assert _line_diff_counts(base_env01, cur_env01) == (10, 0), _line_diff_counts(base_env01, cur_env01)',
-        '    assert _line_diff_counts(base_env01, cur_env01) == (10, 0), _line_diff_counts(base_env01, cur_env01)\n'
+        '    assert _line_diff_counts(base_env01, cur_env01) == (14, 0), _line_diff_counts(base_env01, cur_env01)',
+        '    assert _line_diff_counts(base_env01, cur_env01) == (14, 0), _line_diff_counts(base_env01, cur_env01)\n'
         '    # лишняя строка', 1)
     assert mut_09f != cur_09f and _vis09f_rebaseline_problems(base_09f, mut_09f), \
         'лишняя строка в test_VIS09f VIS-134 не поймана'

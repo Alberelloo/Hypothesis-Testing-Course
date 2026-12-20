@@ -350,7 +350,7 @@ function renderSlide() {
     stage.appendChild(canvas);
   }
   autoShrink();
-  if (contentOverflow()) {
+  if (contentOverflow() && (!document.fonts || document.fonts.status === 'loaded')) {
     const mark = document.createElement('div');
     mark.className = 'deck-overflow';
     mark.setAttribute('role', 'status');
