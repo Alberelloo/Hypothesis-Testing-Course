@@ -744,8 +744,8 @@ def _only_allowed_changes(base_src, cur_src, allowed):
 
 
 def _env01_problems(cur_src, base7, base8e):
-    """VIS-138: test_ENV01 — блоки VIS-09e/09f/135/136 по одному разу, ровно 4 шаблона VIS-136,
-    +8/-0 от 7edd436 и +14/-0 от 8ebcf37."""
+    """VIS-138/15: test_ENV01 — блоки VIS-09e/09f/135/136 по одному разу, ровно 4 шаблона VIS-136,
+    +13/-0 от 7edd436 и +19/-0 от 8ebcf37 (учтены 5 строк VIS-15)."""
     problems = []
     cur_rx = _allowed_rx_list(cur_src)
     if cur_rx is None:
@@ -756,11 +756,11 @@ def _env01_problems(cur_src, base7, base8e):
             if cur_rx.count(item) != 1:
                 problems.append(f'ALLOWED_RX: {item} должен встречаться ровно 1 раз '
                                 f'(блок {block_name}, есть {cur_rx.count(item)})')
-    if _line_diff_counts(base7, cur_src) != (8, 0):
-        problems.append(f'test_ENV01: от 7edd436 ожидалось +8/-0, факт '
+    if _line_diff_counts(base7, cur_src) != (13, 0):
+        problems.append(f'test_ENV01: от 7edd436 ожидалось +13/-0, факт '
                         f'{_line_diff_counts(base7, cur_src)}')
-    if _line_diff_counts(base8e, cur_src) != (14, 0):
-        problems.append(f'test_ENV01: от 8ebcf37 ожидалось +14/-0, факт '
+    if _line_diff_counts(base8e, cur_src) != (19, 0):
+        problems.append(f'test_ENV01: от 8ebcf37 ожидалось +19/-0, факт '
                         f'{_line_diff_counts(base8e, cur_src)}')
     # строки блока VIS-136 — без комментариев, ровно по одной
     for rx in VIS136_RX:
@@ -783,7 +783,7 @@ def _allowed_set_problems(cur_src, base_src, name):
 def test_inv_vis138_boundaries_and_guards():
     """VIS-138: дифф коммитов VIS-136 ⊆ разрешённых путей; обязательные пути в диффе; test_VIS09d
     байт-равен c8ed12f; test_VIS09b — только _open_slide (VIS-28/29 байт-равны 7edd436); test_VIS09e/09f —
-    только разрешённые Т.3 изменения; test_ENV01 — +8/-0 и +14/-0, блоки по одному разу."""
+    только разрешённые Т.3 изменения; test_ENV01 — +13/-0 и +19/-0 (учёт VIS-15), блоки по одному разу."""
     start = _start_commit()
     if start is None:
         pytest.skip('нет коммита спеки specs/VIS-136.md')
@@ -832,7 +832,7 @@ def test_inv_vis138_boundaries_and_guards():
     assert _only_allowed_changes(base_09f, cur_09f, expected_09f) == [], \
         _only_allowed_changes(base_09f, cur_09f, expected_09f)
     assert _allowed_set_problems(cur_09f, base_09f, 'VIS09B_ALLOWED_FNS') == []
-    assert '_line_diff_counts(base_env01, cur_env01) == (14, 0)' in cur_09f
+    assert '_line_diff_counts(base_env01, cur_env01) == (19, 0)' in cur_09f
     # test_ENV01.py: блоки и счётчики
     base7 = _git_text(f'{OLD_BASE}:tests/test_ENV01.py')
     base8e = _git_text(f'{ENV01_BASE_09F}:tests/test_ENV01.py')

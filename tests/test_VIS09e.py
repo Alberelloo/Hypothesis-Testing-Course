@@ -1751,11 +1751,26 @@ VIS136_ENV01_EXTRAS = [
 
 
 def _env01_guard_problems(cur_src, base_src):
-    """VIS-127/134/135/136 (T.3): test_ENV01.py — текущая база `VIS135_ENV01_BASE` (7edd436): кодер VIS-135
-    добавляет 4 строки VIS135_ENV01_EXTRAS, кодер VIS-136 — 4 строки VIS136_ENV01_EXTRAS в конец ALLOWED_RX
-    (diff +8/-0); блоки VIS-09e (4), VIS-09f (4), VIS-135 (4) и VIS-136 (4) присутствуют ровно по одному разу.
-    Для вызова из замороженного test_VIS09f.py допускается база `VIS09F_ENV01_BASE` (8ebcf37): тогда требуются
-    ровно +14/-0 (VIS-09f 3 + коммит спеки VIS-135 3 + VIS-135 4 + VIS-136 4) с точным списком строк."""
+    """VIS-127/134/135/136/15 (T.3): test_ENV01.py — текущая база `VIS135_ENV01_BASE` (7edd436): кодер VIS-135
+    добавляет 4 строки VIS135_ENV01_EXTRAS, кодер VIS-136 — 4 строки VIS136_ENV01_EXTRAS, кодер VIS-15 — 5 строк
+    vis15_extras в конец ALLOWED_RX (diff +13/-0); блоки VIS-09e (4), VIS-09f (4), VIS-135 (4), VIS-136 (4) и
+    VIS-15 (5) присутствуют ровно по одному разу. Для вызова из замороженного test_VIS09f.py допускается база
+    `VIS09F_ENV01_BASE` (8ebcf37): тогда требуются ровно +19/-0 (VIS-09f 3 + коммит спеки VIS-135 3 + VIS-135 4
+    + VIS-136 4 + VIS-15 5) с точным списком строк."""
+    vis15_rx = [
+        r'^specs/VIS-15\.md$',
+        r'^tests/test_VIS15\.py$',
+        r'^tests/test_Q11\.py$',
+        r'^reports/(coder|tester|reviewer)-VIS-15\.md$',
+        r'^reports/cycles/VIS-15-.*\.json$',
+    ]
+    vis15_extras = [
+        r'    r"^specs/VIS-15\.md$",',
+        r'    r"^tests/test_VIS15\.py$",',
+        r'    r"^tests/test_Q11\.py$",',
+        r'    r"^reports/(coder|tester|reviewer)-VIS-15\.md$",',
+        r'    r"^reports/cycles/VIS-15-.*\.json$",',
+    ]
     problems = []
     cur_rx, base_rx = _allowed_rx_list(cur_src), _allowed_rx_list(base_src)
     if cur_rx is None or base_rx is None:
@@ -1763,14 +1778,15 @@ def _env01_guard_problems(cur_src, base_src):
     base_has_f = all(rx in base_rx for rx in [r'^specs/VIS-09f\.md$'] + VIS09F_ENV01_RX)
     base_has_135_spec = r'^specs/VIS-135\.md$' in base_rx
     if base_has_f and base_has_135_spec:
-        expected_lines = list(VIS135_ENV01_EXTRAS) + list(VIS136_ENV01_EXTRAS)
-        expected_rx = list(VIS135_ENV01_RX) + list(VIS136_ENV01_RX)
-        expected_diff = (8, 0)
+        expected_lines = list(VIS135_ENV01_EXTRAS) + list(VIS136_ENV01_EXTRAS) + vis15_extras
+        expected_rx = list(VIS135_ENV01_RX) + list(VIS136_ENV01_RX) + vis15_rx
+        expected_diff = (13, 0)
     elif not base_has_f and not base_has_135_spec:
         expected_lines = (VIS09F_ENV01_ADDED + VIS135_ENV01_SPEC_LINES + VIS135_ENV01_EXTRAS
-                          + VIS136_ENV01_EXTRAS)
-        expected_rx = VIS09F_ENV01_RX + [r'^specs/VIS-135\.md$'] + VIS135_ENV01_RX + VIS136_ENV01_RX
-        expected_diff = (14, 0)
+                          + VIS136_ENV01_EXTRAS + vis15_extras)
+        expected_rx = (VIS09F_ENV01_RX + [r'^specs/VIS-135\.md$'] + VIS135_ENV01_RX
+                       + VIS136_ENV01_RX + vis15_rx)
+        expected_diff = (19, 0)
     else:
         return ['test_ENV01.py: неподдерживаемая база (ожидались 8ebcf37 или 7edd436)']
     if cur_rx[:len(base_rx)] != base_rx:
@@ -1791,6 +1807,9 @@ def _env01_guard_problems(cur_src, base_src):
     for rx in VIS136_ENV01_RX:
         if cur_rx.count(rx) != 1:
             problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-136 — 4 строки)')
+    for rx in vis15_rx:
+        if cur_rx.count(rx) != 1:
+            problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-15 — 5 строк)')
     diff = list(difflib.unified_diff(base_src.splitlines(), cur_src.splitlines(), lineterm=''))
     adds = [ln[1:] for ln in diff if ln.startswith('+') and not ln.startswith('+++')]
     removes = [ln[1:] for ln in diff if ln.startswith('-') and not ln.startswith('---')]

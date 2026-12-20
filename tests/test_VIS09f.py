@@ -1343,7 +1343,7 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
     for num, want in (('02', 39), ('16', 21)):
         nb = json.loads(_pilot_nb_path(num).read_text(encoding='utf-8'))
         assert len(_marked_cells(nb)) == want, (num, len(_marked_cells(nb)))
-    # test_ENV01: блок VIS-09f ровно 4 строки; +14/-0 от 8ebcf37 (VIS-09f 3 + спека VIS-135 3 + VIS-135 4 + VIS-136 4)
+    # test_ENV01: блок VIS-09f ровно 4 строки; +19/-0 от 8ebcf37 (VIS-09f 3 + спека VIS-135 3 + VIS-135 4 + VIS-136 4 + VIS-15 5)
     cur_env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     base_env01 = _git_text(f'{BASE}:tests/test_ENV01.py')
     assert base_env01
@@ -1353,7 +1353,7 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
              r'^reports/(coder|tester|reviewer)-VIS-09f\.md$', r'^reports/cycles/VIS-09f-.*\.json$']
     for item in block:
         assert rx.count(item) == 1, (item, rx.count(item))
-    assert _line_diff_counts(base_env01, cur_env01) == (14, 0), _line_diff_counts(base_env01, cur_env01)
+    assert _line_diff_counts(base_env01, cur_env01) == (19, 0), _line_diff_counts(base_env01, cur_env01)
 
 
 def test_inv_vis134_detector_synthetic_history(tmp_path):

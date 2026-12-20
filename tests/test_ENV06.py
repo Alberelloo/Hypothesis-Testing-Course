@@ -98,15 +98,15 @@ def test_ENV16_groups_consistent(built_site):
                     assert c["i"] in group_cells[c["group"]], (l["id"], c["i"])
         total_groups += len(data["groups"])
         total_cells += sum(len(g["cells"]) for g in data["groups"])
-    # ENV-09b-fix2: +1 группа и +2 ячейки к прежним 54/120. ENV-08a разбил П5 cell-027
-    # на task `cell-027` + check `cell-027b`: две подряд группируемые code-ячейки образуют
-    # новую группу g2=[27,28] (раньше cell-027 стоял один перед markdown «Задание 4»).
-    # Проверено по данным сборки: по корпусу стало 55 групп и 122 ячейки в группах.
-    # ENV-37d (П1 — синтетика генератора): в П1 за ячейкой проверки p95 добавлена ячейка сверки истины
-    # с ключом data/truth.csv → две подряд группируемые code-ячейки образуют группу g=[46, 47] (+1 группа,
-    # +2 ячейки). К ENV-57c не относится: на 3a83f0b (до ENV-57c) сборка даёт те же 56 групп и 124 ячейки.
-    assert total_groups == 56
-    assert total_cells == 124
+    # История: 54/120 → 55/122 (ENV-09b-fix2: П5 cell-027 разбит на task `cell-027` + check `cell-027b`,
+    # группа g2=[27, 28]); → 56/124 (ENV-37d: в П1 добавлена сверка истины с ключом data/truth.csv,
+    # группа g=[46, 47]; на 3a83f0b (до ENV-57c) — те же 56 групп и 124 ячейки).
+    # VIS-08a: снятие статичного дубля л02 #41 убрало группу [40, 41] (−1 группа, −2 ячейки);
+    # снятия л04 (#14 wpgH-4J28ndK, #35, #73 TUvTnG90daBO) группу [64, 65] не задели;
+    # VIS-09c/09f/135/136 состав групп не меняли → 55 групп и 122 ячейки.
+    # Проверено по данным сборки: по корпусу 55 групп и 122 ячейки в группах.
+    assert total_groups == 55
+    assert total_cells == 122
 
 
 def test_ENV16_groups_synthetic():
@@ -118,7 +118,8 @@ def test_ENV16_groups_synthetic():
     assert data["groups"][0]["cells"] == [0, 1, 2]
     assert [c["group"] for c in data["cells"]] == ["g1", "g1", "g1"]
 
-    # markdown / solution / hide-input / fragment / slide между ячейками → групп нет.
+    # markdown / solution / hide-input / fragment / slide между ячейками:
+    # markdown-не-заголовок, solution и hide-input разрывают группу (групп нет).
     nb = {"cells": [_code("a = 1"), _md("текст"), _code("c = 3")]}
     assert env.build_lesson_data(nb, lesson)["groups"] == []
 
@@ -128,16 +129,22 @@ def test_ENV16_groups_synthetic():
     nb = {"cells": [_code("a = 1"), _code("b = 2", tags=["hide-input"]), _code("c = 3")]}
     assert env.build_lesson_data(nb, lesson)["groups"] == []
 
+    # VIS-09c/VIS-83: чтение игнорирует metadata.slideshow — fragment и slide не режут ни слайд, ни группу.
     nb = {"cells": [_code("a = 1"), _code("b = 2", slideshow={"slide_type": "fragment"}), _code("c = 3")]}
-    assert env.build_lesson_data(nb, lesson)["groups"] == []
+    data = env.build_lesson_data(nb, lesson)
+    assert len(data["groups"]) == 1
+    assert data["groups"][0]["cells"] == [0, 1, 2]
 
     nb = {"cells": [_code("a = 1"), _code("b = 2", slideshow={"slide_type": "slide"}), _code("c = 3")]}
     data = env.build_lesson_data(nb, lesson)
-    # метка slide на клетке 1 начинает новый слайд → клетки 0 и 1 не группируются,
-    # а клетки 1–2 (один слайд) — группа.
     assert len(data["groups"]) == 1
-    assert data["groups"][0]["cells"] == [1, 2]
-    assert data["cells"][0]["group"] is None
+    assert data["groups"][0]["cells"] == [0, 1, 2]
+
+    # VIS-15: граница слайда auto-чтения — ATX-заголовок markdown; группа через слайд не идёт.
+    nb = {"cells": [_code("a = 1"), _md("## Заголовок"), _code("c = 3")]}
+    data = env.build_lesson_data(nb, lesson)
+    assert data["groups"] == []
+    assert data["cells"][0]["slide"] != data["cells"][2]["slide"]
 
     # неверная lecture.group → BuildError.
     with pytest.raises(env.BuildError):

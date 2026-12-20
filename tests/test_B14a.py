@@ -746,8 +746,21 @@ def test_inv_7_build_site_exit_zero(site_build_proc):
 
 @pytest.mark.parametrize("k", LECTURES)
 def test_inv_5_site_details_before_hide_input(k, site_build_proc, built_site):
-    """INV-5 (сайт): перед каждой code-ячейкой с тегом hide-input стоит md-ячейка, начинающаяся с <details>
-    и содержащая plot_effects."""
+    """INV-5 (сайт): перед каждой code-ячейкой с тегом hide-input стоит md-ячейка, начинающаяся с <details>;
+    копия кода в details = source code-ячейки, из которого удалена только ведущая строка `# @title`
+    (директива Colab, если она первая); `# @title` в другой позиции — обычный комментарий и сохраняется
+    (VIS-15, вариант (б)); plot_effects на месте."""
+    def _details_code(text):
+        m = re.search(r"```python\n(.*?)\n```", text, re.S)
+        assert m, f"в details нет блока python: {text[:80]!r}"
+        return m.group(1)
+
+    def _expected_copy(src):
+        lines = src.split("\n")
+        if lines and lines[0].lstrip().startswith("# @title"):
+            lines = lines[1:]
+        return "\n".join(lines)
+
     assert site_build_proc.returncode == 0, "build_site.py не отработал"
     page = built_site.out / SITE_PAGES[k]
     nb = json.loads(page.read_text(encoding="utf-8"))
@@ -760,7 +773,8 @@ def test_inv_5_site_details_before_hide_input(k, site_build_proc, built_site):
     text = _src(prev)
     assert text.startswith("<details>"), f"перед hide-input: {text[:40]!r}"
     assert "plot_effects" in text, "в details нет plot_effects"
-    assert "# @title" not in text, "в details осталась строка # @title"
+    assert _details_code(text).strip("\n") == _expected_copy(_src(cells[i])).strip("\n"), \
+        "details — не копия source code-ячейки (минус только ведущая строка # @title)"
 
 
 def test_inv_5_mkdocs_remove_input_tags(site_build_proc, built_site):
