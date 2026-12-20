@@ -14,8 +14,9 @@
 умолчанию, на нём ползунок стоит при открытии).
 
 Инварианты:
-- (а) в бандле помечены ровно пары независимого пересчёта по манифестам и ровно известные шесть (л02, л04 ×2,
-      л12, л15 ×2); в чтении у помеченной ячейки нет <figure>, есть пометка с направлением, печать на месте;
+- (а) в бандле помечены ровно пары независимого пересчёта по манифестам и ровно известные три (л12, л15 ×2;
+      после VIS-08a дубли л02/л04 сняты, l04 — interact, дублей 0); в чтении у помеченной ячейки нет <figure>,
+      есть пометка с направлением, печать на месте;
 - (б) у карточки есть метка «эталон»: кнопка .precalc-ref с data-ref-index == axis.default_index и риска
       .precalc-ref-tick на дорожке в том же положении (центр ползунка при k0 из n-1);
 - (в) клик по метке и Enter на ней возвращают кадр по умолчанию (пара тем, подпись и сам ползунок); риска не
@@ -40,21 +41,18 @@ from exec_helpers import ROOT
 ENV = ROOT / "env"
 FIG = ROOT / "figures"
 
-# Известные пары «статичный дубль → ячейка interact» (л02, л04, л12, л15) — якорь содержания: пересобранные
+# Известные пары «статичный дубль → ячейка interact» (л12, л15) — якорь содержания: пересобранные
 # фигуры или новый дубль меняют множество, и тест требует пересмотреть его глазами.
 KNOWN_TWINS = {
-    ("l02", "c41"): ("c40", "above"),
-    ("l04", "c35"): ("c37", "below"),            # статичный вызов → «Попробуйте сами» → интерактив
-    ("l04", "TUvTnG90daBO"): ("c75", "below"),
     ("l12", "gen017"): ("gen015", "above"),
     ("l15", "gen013"): ("gen012", "above"),
     ("l15", "gen031"): ("gen030", "above"),
 }
 # Похожие, но НЕ равные байт в байт пары: остаются на экране.
-NEAR_MISSES = [("l01", "c48"), ("l02", "E2tV7JY0ibGs"), ("l04", "wpgH-4J28ndK"), ("l12", "gen011"),
+NEAR_MISSES = [("l01", "c48"), ("l02", "E2tV7JY0ibGs"), ("l12", "gen011"),
                ("l12", "gen024"), ("l13", "gen011")]
 TWIN_LESSON, TWIN_CELL, TWIN_SOURCE = "l12", 17, 15   # «Статичная версия при ICC 0.02» == кадр gen015
-BELOW_LESSON, BELOW_CELL = "l04", 35                  # дубль ВЫШЕ интерактива: пометка «ниже»
+INTERACT_NO_TWINS = "l04"  # interact есть (в т.ч. c35 — interact, не фигура), дублей нет: контроль «ниже» не выдумывается
 CONTROL = "l06"            # interact есть, дублей нет: число фигур не меняется
 SELECT_LESSON = "l15"      # SelectionSlider — метка рядом с <select>
 PLAIN = "l03"              # ядро курса без interact: ничего не изменилось
@@ -172,7 +170,7 @@ def _expected_figures(lesson):
 
 def test_env31_bundle_marks_exactly_byte_equal_statics(built_site):
     """(а) В бандле `twin_of` стоит ровно у пар независимого пересчёта (обе темы по sha256, дубль не дальше
-    окна) — и это в точности известные шесть; (д) в занятиях без interact данные не менялись."""
+    окна) — и это в точности известные три (л12, л15 ×2); (д) в занятиях без interact данные не менялись."""
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
     env_dir = built_site.out / "env"
     marked = {}
@@ -196,16 +194,20 @@ def test_env31_bundle_marks_exactly_byte_equal_statics(built_site):
     assert marked == KNOWN_TWINS, marked
     for slug, cell in NEAR_MISSES:
         assert (slug, cell) not in marked, (slug, cell)
-    # Дубль — фигура, а не ячейка: печать и таблицы дубля остаются в данных (на них ссылаются слова занятия).
-    l02, l04, l12 = _lesson(env_dir, "l02"), _lesson(env_dir, "l04"), _lesson(env_dir, "l12")
-    by = {c["id"]: c for c in l02["cells"]}
-    stream = next(o for o in by["c41"]["outputs"] if o.get("output_type") == "stream")
-    assert "".join(stream["text"]).startswith("Нужно 115,520 пользователей")
-    assert by["c40"]["i"] < by["c41"]["i"] and "twin_of" not in json.dumps(by["c40"])
-    table = next(c for c in l04["cells"] if c["id"] == "TUvTnG90daBO")
-    assert any("text/html" in (o.get("data") or {}) for o in table["outputs"]), "таблица ячейки-дубля пропала"
+    # Дубль — фигура, а не ячейка: печать дубля остаётся в данных (на неё ссылаются слова занятия).
+    l12 = _lesson(env_dir, "l12")
     twin = next(c for c in l12["cells"] if c["id"] == "gen017")
     assert sum(1 for o in twin["outputs"] if o.get("output_type") == "stream") == 1, "печать ячейки-дубля пропала"
+    assert _twins_of(l12) == {"17": ("gen015", "above")}   # twin_of только на паре gen017
+    interact = next(c for c in l12["cells"] if c["id"] == "gen015")
+    assert (interact.get("interact") or {}).get("status") == "ok"
+    assert "twin_of" not in json.dumps(interact)           # метка не на карточке interact
+    # l04 — контроль после VIS-08a: c35 стал interact (ось m), статичных дублей не осталось.
+    l04 = _lesson(env_dir, "l04")
+    c35 = next(c for c in l04["cells"] if c["id"] == "c35")
+    assert (c35.get("interact") or {}).get("status") == "ok", "l04 c35 — interact"
+    assert not any(f.get("cell") == "c35" for f in _manifest("l04").get("figures") or []), "l04 c35 — не фигура"
+    assert _twins_of(l04) == {}
 
 
 def test_env31_mark_twin_figures_rule_on_synthetic_data():
@@ -396,7 +398,7 @@ def _enter(cdp):
                                             **({"text": "\r"} if kind == "keyDown" else {})})
 
 
-@pytest.mark.parametrize("slug", [TWIN_LESSON, BELOW_LESSON, SELECT_LESSON, CONTROL, PLAIN])
+@pytest.mark.parametrize("slug", [TWIN_LESSON, INTERACT_NO_TWINS, SELECT_LESSON, CONTROL, PLAIN])
 def test_env31_headless_reading_single_chart_reference_mark_and_reset(built_site, slug):
     """(а)–(д) в браузере: read.html#<slug> — у помеченных ячеек нет <figure> и есть пометка с направлением
     (печать на месте), у остальных ровно по <figure> на вывод image/png; метка «эталон» в положении k0 из n-1,
@@ -408,6 +410,9 @@ def test_env31_headless_reading_single_chart_reference_mark_and_reset(built_site
     lesson = _lesson(env_dir, slug)
     expected = _expected_figures(lesson)
     twins = _twins_of(lesson)
+    if slug == INTERACT_NO_TWINS:
+        # l04: interact есть (3 карточки), дублей и .dup-note нет — контроль без «ниже»-направления.
+        assert twins == {} and any((c.get("interact") or {}).get("status") == "ok" for c in lesson["cells"])
     with t26._static_server(env_dir) as origin, t26._headless() as cdp:
         cdp.call("Page.navigate", {"url": f"{origin}/read.html#{slug}"})
         assert t26._wait(cdp, "document.readyState === 'complete' && document.querySelectorAll('#app .cell').length > 0")

@@ -1064,8 +1064,11 @@ ALLOWED_RX = [
     r"^tests/test_VIS09d\.py$",
     r"^reports/(coder|tester|reviewer)-VIS-09d\.md$",
     r"^reports/cycles/VIS-09d-.*\.json$",
-    # VIS-14 (ре-бейзлайн ENV-46/ENV-13/ENV-31 после VIS-08a) — спека; тест, отчёты и циклы добавит кодер VIS-14.
+    # VIS-14 (ре-бейзлайн ENV-46/ENV-13/ENV-31 после VIS-08a): спека, тест-контроль, отчёты, циклы.
     r"^specs/VIS-14\.md$",
+    r"^tests/test_VIS14\.py$",
+    r"^reports/(coder|tester|reviewer)-VIS-14\.md$",
+    r"^reports/cycles/VIS-14-.*\.json$",
     # VIS-08b (раскатка, пакет 08/10/11/13 + ядро 12) — спека; тест, отчёты, циклы и новые assets/ — в своём блоке VIS-08b.
     r"^specs/VIS-08b\.md$",
 ]

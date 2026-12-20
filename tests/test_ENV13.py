@@ -8,9 +8,11 @@
                         файл бандла. Детектор: разрешение от корня бандла (как было до ENV-13) даёт 0 файлов.
   ENV-82  структурный  `source` ячеек не переписан (ENV-01 §B: источник дословно) — починка в рендере:
                         у каждого занятия есть `asset_base = notebooks/<slug>/`.
-  ENV-83  структурный  у каждого GIF-референса есть пара `<stem>-light.gif`/`<stem>-dark.gif`; в данных —
-                        `cell.media[ref] == {light, dark}` (пути от корня бандла), файлы в бандле байт-в-байт
-                        равны исходникам. Полупары (только одна тема) не подхватываются.
+  ENV-83  структурный  у каждого theme-кадра (GIF или PNG-кадр: 3 gif + 4 PNG-кадра = 7) есть пара
+                        `<stem>-light<ext>`/`<stem>-dark<ext>`; в данных — `cell.media[ref] == {light, dark}`
+                        (пути от корня бандла, расширение сохраняется), файлы в бандле байт-в-байт равны
+                        исходникам занятия, `-light` равен исходнику, `-dark` отличен от `-light`. У 6
+                        нетематических картинок пары нет (`pair is None`). Полупары не подхватываются.
   ENV-84  пиксельный   светлая версия — белый холст, тёмная — непрозрачный холст цвета `--bg` тёмной темы
                         app.css, без белых пикселей, той же геометрии; палитра `DARK` генератора равна
                         тёмной теме app.css (--bg, --text, --muted, --border).
@@ -43,6 +45,25 @@ WIDGET_VIEW = 'application/vnd.jupyter.widget-view+json'
 L10_ASSETS = ROOT / '1. Дизайн и анализ экспериментов' / '10. Futility-анализ' / 'assets'
 ENV_JS = ROOT / 'env' / 'js' / 'render.js'
 ENV_CSS = ROOT / 'env' / 'css' / 'app.css'
+# ENV-83: theme-кадры корпуса (3 gif + 4 PNG-кадра = 7) и нетематические картинки (6) — замороженные факты.
+THEMED_REFS = {
+    ('l06', 'assets/l06_rollout.gif'),
+    ('l14', 'assets/l14_thompson.gif'),
+    ('l10', 'assets/l10_recursion.gif'),
+    ('l01', 'assets/l01_bootstrap.png'),
+    ('l02', 'assets/l02_power_n.png'),
+    ('l02', 'assets/l02_peeking.png'),
+    ('l04', 'assets/l04_bh.png'),
+}
+PLAIN_REFS = {
+    ('l02', 'assets/l02_evidence_pyramid.png'),
+    ('l02', 'assets/l02_pregnancy_test.jpeg'),
+    ('l05', 'assets/l05_stratified.webp'),
+    ('l05', 'assets/l05_poststrat.webp'),
+    ('l05', 'assets/l05_cupac.webp'),
+    ('l05', 'assets/l05_mlrate.png'),
+}
+THEME_COUNTS = {'gif': 3, 'frame': 4, 'themed': 7, 'plain': 6}
 
 
 def _load_env_build():
@@ -142,25 +163,74 @@ def test_env82_sources_verbatim_and_asset_base(built_site):
 
 # ---------------------------------------------------------------- ENV-83: пара тем
 
-def test_env83_gif_has_light_dark_pair(built_site):
-    """ENV-83: у каждого GIF-референса — пара тем в данных и в бандле (байт-в-байт с исходником)."""
-    gifs = 0
-    for entry, data, nb in _lessons(built_site):
+def env83_problems(out, lessons, expected=None):
+    """ENV-83: чистый разбор theme-пар (GIF и PNG-кадров). `out` — корень сборки (с `env/`), `lessons` —
+    [(запись манифеста, данные)]; `expected` — множество (slug, ref), по умолчанию THEMED_REFS | PLAIN_REFS.
+    Возвращает (список проблем, счётчики {'gif','frame','themed','plain'})."""
+    out = Path(out)
+    env_dir = out / 'env'
+    expected = (THEMED_REFS | PLAIN_REFS) if expected is None else set(expected)
+    problems = []
+    counts = {'gif': 0, 'frame': 0, 'themed': 0, 'plain': 0}
+    seen = set()
+    for entry, data in lessons:
+        slug = entry['slug']
+        base = data['asset_base']
+        lesson_root = ROOT / entry['folder']
         for cell in data['cells']:
             for ref in _local_refs(cell, (IMG_MD, IMG_HTML)):
+                key = (slug, unquote(ref))
+                seen.add(key)
                 pair = (cell.get('media') or {}).get(unquote(ref))
-                if not ref.lower().endswith('.gif'):
-                    assert pair is None, (entry['slug'], ref)   # пара только у темизируемых файлов
-                    continue
-                gifs += 1
-                assert pair and set(pair) == {'light', 'dark'}, (entry['slug'], ref)
-                stem = re.sub(r'\.gif$', '', unquote(ref), flags=re.I)
-                for theme in ('light', 'dark'):
-                    assert pair[theme] == f'{data["asset_base"]}{stem}-{theme}.gif'
-                    bundled = built_site.out / 'env' / pair[theme]
-                    src = ROOT / entry['folder'] / f'{stem}-{theme}.gif'
-                    assert bundled.read_bytes() == src.read_bytes(), pair[theme]
-    assert gifs >= 1, gifs                           # в корпусе: l10_recursion.gif
+                if key in THEMED_REFS:
+                    counts['themed'] += 1
+                    counts['gif' if key[1].lower().endswith('.gif') else 'frame'] += 1
+                    if not pair or set(pair) != {'light', 'dark'}:
+                        problems.append(f'{slug}: {ref}: пара {pair!r} вместо {{light, dark}}')
+                        continue
+                    suffix = Path(ref).suffix
+                    stem = ref[:-len(suffix)] if suffix else ref
+                    for theme in ('light', 'dark'):
+                        want = f'{base}{stem}-{theme}{suffix}'
+                        if pair.get(theme) != want:
+                            problems.append(f'{slug}: {ref}: {theme} = {pair.get(theme)!r}, ожидается {want!r}')
+                            continue
+                        bundled = env_dir / want
+                        source = lesson_root / f'{stem}-{theme}{suffix}'
+                        if not bundled.is_file():
+                            problems.append(f'{slug}: {ref}: нет файла бандла {want}')
+                        elif not source.is_file():
+                            problems.append(f'{slug}: {ref}: нет файла занятия {stem}-{theme}{suffix}')
+                        elif bundled.read_bytes() != source.read_bytes():
+                            problems.append(f'{slug}: {ref}: файл бандла {theme} не равен исходнику')
+                    original = lesson_root / unquote(ref)
+                    light = lesson_root / f'{stem}-light{suffix}'
+                    dark = lesson_root / f'{stem}-dark{suffix}'
+                    if not (original.is_file() and light.is_file() and dark.is_file()):
+                        problems.append(f'{slug}: {ref}: нет исходника или пары в занятии')
+                    else:
+                        if light.read_bytes() != original.read_bytes():
+                            problems.append(f'{slug}: {ref}: -light не байт-в-байт равен исходнику')
+                        if dark.read_bytes() == light.read_bytes():
+                            problems.append(f'{slug}: {ref}: -dark совпадает с -light')
+                elif key in PLAIN_REFS:
+                    counts['plain'] += 1
+                    if pair is not None:
+                        problems.append(f'{slug}: {ref}: у нетематической картинки появилась пара {pair!r}')
+                else:
+                    problems.append(f'{slug}: {ref}: картинка вне известных theme-кадров и нетематических')
+    for item in sorted(expected - seen):
+        problems.append(f'нет markdown-ссылки из факта: {item[0]} {item[1]}')
+    return problems, counts
+
+
+def test_env83_gif_has_light_dark_pair(built_site):
+    """ENV-83: у каждого theme-кадра (GIF или PNG-кадра) — пара тем в данных и в бандле (байт-в-байт с
+    исходником); у нетематических картинок пары нет; счётчики 3 gif + 4 PNG-кадра = 7, без пары — 6."""
+    lessons = [(entry, data) for entry, data, _ in _lessons(built_site)]
+    problems, counts = env83_problems(built_site.out, lessons)
+    assert problems == [], problems
+    assert counts == THEME_COUNTS, counts
     light = (L10_ASSETS / 'l10_recursion-light.gif').read_bytes()
     assert light == (L10_ASSETS / 'l10_recursion.gif').read_bytes()   # светлая = прежний файл
 
