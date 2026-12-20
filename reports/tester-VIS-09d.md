@@ -384,7 +384,18 @@ RC=0
 ```
 docker run --rm -v "C:/Users/Ivano/Desktop/Hypothesis-Testing-Course:/work" -w /work course-tests:latest python -m pytest tests/test_VIS09d.py tests/test_VIS13.py -q -m "not slow" -p no:cacheprovider -rfEs
 ```
-Лог `%TEMP%\vis09d-t3-b.log`; последние строки — см. ниже (дополнено после коммита).
+Лог `%TEMP%\vis09d-t3-b.log`; последние строки:
+```
+..........ss...............                                              [100%]
+=========================== short test summary info ============================
+SKIPPED [2] tests/test_VIS09d.py:898: нет headless-браузера (Chrome/Edge/Chromium): проверка структурная, браузерная пропущена
+25 passed, 2 skipped in 76.79s (0:01:16)
+RC=0
+```
+(Прогон после коммита тестера `5882e34`; `test_VIS09d.py` — 10 passed, 2 skipped (VIS-104-тесты, в т.ч. синтетический,
+прошли на закоммиченном окне; закрывающий — коммит тестера), `test_VIS13.py` — 15 passed. В рабочем дереве оставался
+только посторонний незакоммиченный `tests/test_VIS14.py` параллельного тестера VIS-14 — к VIS-09d не относится,
+в команду (b) не входит; файлы VIS-09d на момент прогона закоммичены.)
 
 #### (c) Нативно: сборка сайта
 
