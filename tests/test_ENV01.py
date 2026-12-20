@@ -1077,6 +1077,9 @@ ALLOWED_RX = [
     r"^tests/test_VIS09e\.py$",
     r"^reports/(coder|tester|reviewer)-VIS-09e\.md$",
     r"^reports/cycles/VIS-09e-.*\.json$",
+    # VIS-09f (пилот 02/16, часть 2 — на согласовании: разбивка, кегли фигур, stream, пустые слайды, KaTeX, hero-порог) — спека;
+    # тест, отчёты и циклы добавит кодер VIS-09f.
+    r"^specs/VIS-09f\.md$",
 ]
 
 
