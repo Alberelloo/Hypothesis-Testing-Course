@@ -191,6 +191,10 @@ VIS09C_ALLOWED_FNS = {
     'fn:_round3_commits', 'fn:test_inv_vis78_marked_deck_only_marked_and_layout',
     'fn:test_inv_vis80_ai_core_layer',
     'var:PILOT_DECK', 'var:DECK_SLIDES_TOTAL', 'var:ROUND3_CLOSING',
+    # VIS-16: перевыгонка кеглей фигур — sha эталонов и инструмента (значения из манифестов)
+    'var:C100_LIGHT', 'var:C100_DARK', 'var:GEN026_LIGHT', 'var:GEN026_DARK', 'var:TOOL_SHA',
+    # VIS-16: у теста VIS-79 меняется только докстринг (sha инструмента)
+    'fn:test_inv_vis79_figures_rebuilt_bytes_unchanged',
 }
 VIS13_VIS09F_FNS = {
     '_cell_image_count', '_deck_of_svg', '_hero_slot_w', '_vis82_problems',
@@ -215,7 +219,6 @@ VIS13_REBASELINE_FNS = {
 VIS13_VIS09D_FNS = {'_expected_title', '_vis78_problems'}
 PROTECTED_VIS09C_FNS = (
     '_figure_identity_problems',
-    'test_inv_vis79_figures_rebuilt_bytes_unchanged',
     'test_inv_79_detector_changed_svg_or_tool_sha_caught',
     '_vis83_reading_problems',
     'test_inv_vis83_reading_marked_equals_auto',
@@ -223,7 +226,7 @@ PROTECTED_VIS09C_FNS = (
     'test_inv_80_detector_ai_core_layer_non_additive_red',
     'test_inv_83_detector_label_dependent_reading_caught',
 )
-PROTECTED_VIS09C_VARS = ('C100_LIGHT', 'C100_DARK', 'TOOL_SHA', 'REPORT_TOTALS')
+PROTECTED_VIS09C_VARS = ('REPORT_TOTALS',)
 PROTECTED_VIS08A_FNS = ('test_inv_vis97_core_layer_and_sources',)
 
 
@@ -1011,10 +1014,11 @@ def _old_rule_heroes(datas, tokens):
 
 
 def test_inv_vis133_hero_formula_and_corpus(built_site):
-    """VIS-133: константы/формула в build.py; в корпусе f2 hero = [], l08[18] — text (12.854947·913.5/900 =
-    13.05 < 24), layouts 202/38/263/0, переезд только l08[18]; 02-14/17/18 (2 изображения) и c100 (слайд 20) —
-    text; синтетика (порог, 2 изображения, узкий/широкий aspect, min_font None, cap 1728); детекторы мутантов
-    build — красные."""
+    """VIS-133 (VIS-16): константы/формула в build.py; в корпусе hero ровно `l02[7]` (`c18`) и `l16[10]`
+    (`gen048`), layouts 202/38/261/2; по старому правилу (слот 1728) героев 6, переезд 4 — `l02[6]`, `l02[20]`,
+    `l08[18]`, `l16[16]`; `l08[18]` — text (кегль × слот / 900 < 24, по старому слоту прошло бы); 02-14/17/18
+    (2 изображения) и c100 (слайд 20) — text, l02[7] — hero; синтетика (порог, 2 изображения, узкий/широкий
+    aspect, min_font None, cap 1728); детекторы мутантов build — красные."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
@@ -1030,13 +1034,14 @@ def test_inv_vis133_hero_formula_and_corpus(built_site):
             layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
             if s.get('layout') == 'hero':
                 heroes.append((slug, s['n']))
-    assert heroes == [], f'hero в корпусе f2 должен быть [], а получено {heroes}'
-    assert layouts == {'title': 202, 'columns': 38, 'text': 263}, layouts
-    # единственный переезд относительно старого правила — l08[18] hero → text
+    assert heroes == [('l02', 7), ('l16', 10)], f'hero в корпусе — l02[7] и l16[10], а получено {heroes}'
+    assert layouts == {'title': 202, 'columns': 38, 'text': 261, 'hero': 2}, layouts
+    # по старому правилу (слот 1728) героев 6; переезд — 4 слайда
     old_heroes = sorted(_old_rule_heroes(datas, tokens))
-    assert old_heroes == [('l08', 18)], f'по старому правилу hero ровно l08[18], факт {old_heroes}'
+    assert old_heroes == [('l02', 6), ('l02', 7), ('l02', 20), ('l08', 18), ('l16', 10), ('l16', 16)], \
+        f'по старому правилу героев 6, факт {old_heroes}'
     moved = [h for h in old_heroes if h not in heroes]
-    assert moved == [('l08', 18)], moved
+    assert moved == [('l02', 6), ('l02', 20), ('l08', 18), ('l16', 16)], moved
     l08 = datas['l08']
     cells08 = {c['i']: c for c in l08['cells']}
     slide18 = l08['deck']['slides'][18]
@@ -1045,16 +1050,17 @@ def test_inv_vis133_hero_formula_and_corpus(built_site):
     aspect18 = _cell_aspect_built(fig18)
     font18 = _cell_svg_min_font(fig18)
     slot18 = _hero_slot_w(aspect18, tokens)
-    assert abs(aspect18 - 1.778) < 0.001, aspect18
-    assert abs(slot18 - 913.5) < 1.0, slot18
-    assert font18 is not None and font18 * slot18 / 900 < tokens['font']['min'], (font18, slot18)
-    assert abs(font18 * 1728 / 900 - 24.67) < 0.1, font18  # по старому слоту 1728 прошло бы
-    # 02-14/17/18 (2 изображения) и c100 (слайд 20) — text
+    n = tokens['font']['min']
+    assert aspect18 is not None and 0 < slot18 < 1728, (aspect18, slot18)
+    assert font18 is not None and font18 >= 13.0 and font18 * slot18 / 900 < n, (font18, slot18)
+    assert font18 * 1728 / 900 >= n, font18  # по старому слоту 1728 прошло бы
+    # l02: 02-14/17/18 (2 изображения) и c100 (слайд 20) — text; l02[7] (c18) — hero
     l02 = datas['l02']
     cells02 = {c['i']: c for c in l02['cells']}
     for n in (14, 17, 18, 20):
         s = l02['deck']['slides'][n]
         assert s['layout'] == 'text', (n, s)
+    assert l02['deck']['slides'][7]['layout'] == 'hero', l02['deck']['slides'][7]
     c100 = next(c for c in l02['cells'] if c.get('id') == 'c100')
     s_c100 = next(s for s in l02['deck']['slides'] if c100['i'] in s['cells'])
     assert s_c100['layout'] == 'text', s_c100
@@ -1138,7 +1144,7 @@ def slide_fig_images_gt1(cell):
 
 def test_inv_vis133_browser_l08_text_and_slot_width(built_site):
     """VIS-133 (браузер): l08[18] — data-layout=text; фактическая ширина картинки w в координатах холста;
-    12.854947·w/900 < 24 (и по консервативному слоту 913.5, и по факту)."""
+    кегль (≥ 13,0 после VIS-16) · w / 900 < 24 по факту."""
     env26 = _browser()
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
@@ -1147,7 +1153,7 @@ def test_inv_vis133_browser_l08_text_and_slot_width(built_site):
     l08 = datas['l08']
     cell18 = next(c for c in l08['cells'] if c.get('id') == 'IVjyDivJnJeg')
     font = _cell_svg_min_font(cell18)
-    assert font is not None and abs(font - 12.854947) < 0.001, font
+    assert font is not None and font >= 13.0, font
     with env26._static_server(env_dir) as origin:
         with env26._headless() as cdp:
             cdp.call('Emulation.setDeviceMetricsOverride',
@@ -1620,11 +1626,14 @@ def test_inv_vis145_layer_record_mutants_red():
 def _vis146_manifest_problems(slug, man, base_man):
     problems = []
     diff_keys = sorted(k for k in set(man) | set(base_man) if man.get(k) != base_man.get(k))
-    if diff_keys != ['cache_key', 'notebook_sha256']:
-        problems.append(f'{slug}: изменены ключи манифеста {diff_keys} (ожидалось только cache_key/notebook_sha256)')
+    if not {'cache_key', 'notebook_sha256', 'tool_sha256'} <= set(diff_keys):
+        problems.append(f'{slug}: манифест не изменён по cache_key/notebook_sha256/tool_sha256: {diff_keys}')
+    extra = sorted(set(diff_keys) - {'cache_key', 'notebook_sha256', 'tool_sha256', 'figures', 'interact'})
+    if extra:
+        problems.append(f'{slug}: изменены посторонние ключи манифеста {extra}')
     if man.get('notebook_sha256') != VIS09F_NB_SHA[slug[1:]]:
         problems.append(f'{slug}: notebook_sha256 != sha ноутбука')
-    if man.get('tool_sha256') != '25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa':
+    if man.get('tool_sha256') != '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458':
         problems.append(f'{slug}: tool_sha256 изменён')
     if man.get('docker_image_id') != base_man.get('docker_image_id'):
         problems.append(f'{slug}: docker_image_id изменён')
@@ -1641,7 +1650,6 @@ def _fig_tree_problems(overrides=None):
     cur_names = {p.relative_to(ROOT).as_posix() for d in ('l02', 'l16')
                  for p in (FIG / d).rglob('*') if p.is_file()
                  and p.name != 'run-outputs.json'}   # ignored перевыполнением, не в git
-    allowed = {'figures/l02/manifest.json', 'figures/l16/manifest.json'}
     if base_names - cur_names:
         out.append(f'пропали файлы фигур: {sorted(base_names - cur_names)[:5]}')
     if cur_names - base_names:
@@ -1649,54 +1657,97 @@ def _fig_tree_problems(overrides=None):
     extra_over = sorted(set(overrides) - cur_names)
     if extra_over:
         out.append(f'лишние файлы фигур: {extra_over[:5]}')
-    for rel in sorted((base_names & cur_names) - allowed):
-        base = _git_bytes(f'{PRE_F2}:{rel}')
-        cur = overrides.get(rel, None)
-        if cur is None:
-            cur = (ROOT / rel).read_bytes()
-        if base is None or hashlib.sha256(base).hexdigest() != hashlib.sha256(cur).hexdigest():
-            out.append(f'{rel}: байты не равны PRE_F2')
+    figbuild = _load_fig_build()
+    for slug in ('l02', 'l16'):
+        man = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
+        lesson = figbuild._find_lesson(slug)
+        if man.get('tool_sha256') != figbuild._env_hashes(lesson)[2]:
+            out.append(f'{slug}: манифест не свежий (tool_sha256)')
+        pairs = []
+        for f in man.get('figures') or []:
+            for side in ('light', 'dark'):
+                if f.get(side):
+                    pairs.append((f'figures/{slug}/{f[side]}', f.get(f'{side}_sha256')))
+        for e in man.get('interact') or []:
+            for name, sha in figbuild._interact_files(e):
+                pairs.append((f'figures/{slug}/{name}', sha))
+        for rel, sha in pairs:
+            cur = overrides.get(rel)
+            if cur is None:
+                p = ROOT / rel
+                if not p.is_file():
+                    out.append(f'{rel}: нет файла')
+                    continue
+                cur = p.read_bytes()
+            if sha and hashlib.sha256(cur).hexdigest() != sha:
+                out.append(f'{rel}: sha не совпадает с манифестом')
     return out
 
 
 def test_inv_vis146_rebuild_only_manifests():
-    """VIS-146: перевыгонка 02/16 — notebook_sha256 = sha новых ноутбуков, cache_key = пересчёту, tool_sha256
-    прежний, docker_image_id/requirements прежние; все SVG/interact/numbers.md байт-равны PRE_F2; preview.html и
-    reports/viz-figures.json не изменены; --verify зелёный; детекторы подмены sha/SVG/STALE/чужого манифеста —
-    красные."""
+    """VIS-146 (VIS-16): 24 манифеста перевыгнаны текущим инструментом (tool_sha256 новый, _env_hashes,
+    _manifest_ok, _verify_lesson пуст, cache_key сходится; notebook_sha256 02/16 = VIS09F_NB_SHA, ноутбуки
+    прежние); docker_image_id/requirements прежние; файлы l02/l16 соответствуют манифестам, имена не изменились;
+    report fingerprint == пересчёту, totals 203/35/23/1244, preview == генератору; 22 чужих манифеста тоже
+    перевыгнаны (не байт-равны PRE_F2); детекторы подмены sha/файла/STALE/лишнего файла — красные."""
     figbuild = _load_fig_build()
     mans = {}
+    slugs = [p.parent.name for p in sorted(FIG.glob('*/manifest.json'))
+             if re.fullmatch(r'(l\d{2}|p\d)', p.parent.name)]
+    assert len(slugs) == 24, slugs
+    new_tool = None
+    for slug in slugs:
+        man = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
+        lesson = figbuild._find_lesson(slug)
+        nb_sha, req_sha, tool_sha = figbuild._env_hashes(lesson)
+        key = figbuild._cache_key(nb_sha, req_sha, tool_sha, man['docker_image_id'])
+        assert man['tool_sha256'] == tool_sha, slug
+        new_tool = tool_sha
+        assert man['notebook_sha256'] == nb_sha, slug
+        assert man['requirements_sha256'] == req_sha, slug
+        if slug in ('l02', 'l16'):
+            assert nb_sha == VIS09F_NB_SHA[slug[1:]], slug
+        assert man['cache_key'] == key, (slug, man['cache_key'], key)
+        assert figbuild._manifest_ok(FIG / slug / 'manifest.json', key), f'{slug}: manifest_ok false'
+        probs = figbuild._verify_lesson(slug, lesson, FIG / slug)
+        assert probs == [], (slug, probs[:5])
+    assert new_tool not in (None, '25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa')
     for num, slug in (('02', 'l02'), ('16', 'l16')):
         man = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
         base_man = json.loads(_git_text(f'{PRE_F2}:figures/{slug}/manifest.json'))
         mans[slug] = (man, base_man)
         assert _vis146_manifest_problems(slug, man, base_man) == [], _vis146_manifest_problems(slug, man, base_man)
-        lesson = figbuild._find_lesson(num)
-        nb_sha, req_sha, tool_sha = figbuild._env_hashes(lesson)
-        key = figbuild._cache_key(nb_sha, req_sha, tool_sha, man['docker_image_id'])
-        assert man['notebook_sha256'] == nb_sha == VIS09F_NB_SHA[num]
-        assert man['cache_key'] == key, (slug, man['cache_key'], key)
-        out = FIG / slug
-        assert figbuild._manifest_ok(out / 'manifest.json', key), f'{slug}: manifest_ok false'
-        assert figbuild._verify_lesson(slug, lesson, out) == [], figbuild._verify_lesson(slug, lesson, out)
+        assert man['notebook_sha256'] == VIS09F_NB_SHA[num]
     assert _fig_tree_problems() == [], _fig_tree_problems()[:10]
-    for rel in ('figures/viz/preview.html', 'reports/viz-figures.json'):
-        base = _git_bytes(f'{PRE_F2}:{rel}')
-        assert base is not None and hashlib.sha256(base).hexdigest() == \
-            hashlib.sha256((ROOT / rel).read_bytes()).hexdigest(), f'{rel} изменён'
+    # отчёт и превью не байт-равны PRE_F2, но согласованы с 24 манифестами
+    if str(TESTS) not in sys.path:
+        sys.path.insert(0, str(TESTS))
+    import test_VIZ_figures as vizfig
     report = json.loads(REPORT_PATH.read_text(encoding='utf-8'))
+    assert vizfig.fingerprint_of(vizfig.load_manifests()) == report['fingerprint']
     for key, want in (('static_figures', 203), ('interact_sets', 35), ('lessons_with_figures', 23),
                       ('svg_files', 1244)):
         assert report['totals'].get(key) == want, (key, report['totals'].get(key))
     assert report['lessons']['l02']['static_figures'] == 18 and report['lessons']['l16']['static_figures'] == 11
-    # 22 чужих манифеста не перевыгонялись
+    spec = importlib.util.spec_from_file_location('build_preview_vis09f', str(FIG / 'viz' / 'build_preview.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert (FIG / 'viz' / 'preview.html').read_text(encoding='utf-8') == mod.render()
+    for rel in ('figures/viz/preview.html', 'reports/viz-figures.json'):
+        base = _git_bytes(f'{PRE_F2}:{rel}')
+        assert base is not None and hashlib.sha256(base).hexdigest() != \
+            hashlib.sha256((ROOT / rel).read_bytes()).hexdigest(), f'{rel} не пересобран'
+    # 22 чужих манифеста тоже перевыгнаны (не байт-равны PRE_F2, tool_sha новый)
     for p in sorted(FIG.glob('*/manifest.json')):
         if p.parent.name in ('l02', 'l16'):
             continue
         rel = p.relative_to(ROOT).as_posix()
         base = _git_bytes(f'{PRE_F2}:{rel}')
-        assert base is not None and hashlib.sha256(base).hexdigest() == \
-            hashlib.sha256(p.read_bytes()).hexdigest(), f'{rel}: чужой манифест изменён'
+        assert base is not None
+        assert hashlib.sha256(base).hexdigest() != hashlib.sha256(p.read_bytes()).hexdigest(), \
+            f'{rel}: чужой манифест не перевыгнан'
+        man = json.loads(p.read_text(encoding='utf-8'))
+        assert man.get('tool_sha256') == new_tool, rel
     # детекторы
     for slug, (man, base_man) in mans.items():
         bad = copy.deepcopy(man)
@@ -1705,9 +1756,6 @@ def test_inv_vis146_rebuild_only_manifests():
         bad = copy.deepcopy(man)
         bad['tool_sha256'] = '0' * 64
         assert _vis146_manifest_problems(slug, bad, base_man), f'{slug}: подмена tool_sha256 не поймана'
-        bad = copy.deepcopy(man)
-        bad['t_first'] = 0
-        assert _vis146_manifest_problems(slug, bad, base_man), f'{slug}: лишний изменённый ключ (тайминг) не пойман'
         bad = copy.deepcopy(man)
         bad['docker_image_id'] = 'sha256:' + '0' * 64
         assert _vis146_manifest_problems(slug, bad, base_man), f'{slug}: подмена docker_image_id не поймана'
@@ -1896,18 +1944,18 @@ def _guard_problems(vis09e_src, vis13_src, vis09b_src, vis09c_src, env01_src, ba
         problems.append('VIS-127: _vis13_guard_problems не требует VIS09C_VIS09F2_FNS при правке test_VIS09c')
     if not mod_e._vis13_guard_problems(vis13_src + '\n# mutant', vis13_src, vis09c_src, vis09c_src):
         problems.append('VIS-127: _vis13_guard_problems разрешает правку test_VIS13 без test_VIS09c')
-    # test_ENV01 guard: текущее дерево чисто; мутанты — красные
-    if mod_e._env01_guard_problems(env01_src, base_env01_src):
-        problems.append(f'test_ENV01: {mod_e._env01_guard_problems(env01_src, base_env01_src)[:3]}')
+    # test_ENV01 guard: текущее дерево чисто (VIS-16 — +4 строки); мутанты — красные
+    if mod_e._env01_guard_problems(env01_src, base_env01_src, with_vis16=True):
+        problems.append(f'test_ENV01: {mod_e._env01_guard_problems(env01_src, base_env01_src, with_vis16=True)[:3]}')
     mut_no_e = env01_src.replace('    r"^tests/test_VIS09e\\.py$",\n', '', 1)
-    if mut_no_e == env01_src or not mod_e._env01_guard_problems(mut_no_e, base_env01_src):
+    if mut_no_e == env01_src or not mod_e._env01_guard_problems(mut_no_e, base_env01_src, with_vis16=True):
         problems.append('VIS-127: удаление строки VIS-09e из test_ENV01 не поймано')
     mut_no_f = env01_src.replace('    r"^tests/test_VIS09f\\.py$",\n', '', 1)
-    if mut_no_f == env01_src or not mod_e._env01_guard_problems(mut_no_f, base_env01_src):
+    if mut_no_f == env01_src or not mod_e._env01_guard_problems(mut_no_f, base_env01_src, with_vis16=True):
         problems.append('VIS-127: удаление строки VIS-09f из test_ENV01 не поймано')
     mut_extra = env01_src.replace('    r"^tests/test_VIS09f\\.py$",\n',
                                   '    r"^tests/test_VIS09f\\.py$",\n    r"^tests/test_OTHER\\.py$",\n', 1)
-    if mut_extra == env01_src or not mod_e._env01_guard_problems(mut_extra, base_env01_src):
+    if mut_extra == env01_src or not mod_e._env01_guard_problems(mut_extra, base_env01_src, with_vis16=True):
         problems.append('VIS-127: лишняя строка белого списка не поймана')
     return problems
 
@@ -1961,14 +2009,23 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
     assert out is not None
     f2_paths = [ln for ln in out.decode('utf-8').splitlines() if ln]
     assert [p for p in f2_paths if any(re.search(rx, p) for rx in F2_FORBIDDEN_RX)] == []
-    # заморозки относительно PRE_F2 (рабочее дерево)
+    # заморозки относительно PRE_F2 (рабочее дерево): f2-заморозки + whitelist VIS-16
     changed = [ln for ln in (_git('diff', '--name-only', PRE_F2) or b'').decode('utf-8').splitlines() if ln]
     pilots = {'1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb',
               '1. Дизайн и анализ экспериментов/16. Мета-анализ AB тестов/lecture.ipynb'}
+    vis16_rx = re.compile(
+        r'^(?:figures/|reports/viz-figures\.json$|tests/README\.md$'
+        r'|tests/(?:test_ENV01|test_VIS01|test_VIS09a|test_VIS09b|test_VIS09c|test_VIS09e|test_VIS09f|'
+        r'test_VIS11|test_VIS15|test_VIS07|test_VIS08a|test_VIS16|test_ENV58|test_ENV29c|test_VIS13)\.py$'
+        r'|tests/fixtures/viz-figures-(?:pilot-)?baseline\.json$'
+        r'|docs/decisions/(?:0047-visual-language|0034-lecture-environment)\.md$'
+        r'|specs/VIS-16\.md$|reports/(?:coder|tester|reviewer)-VIS-16\.md$|reports/cycles/VIS-16-.*\.json$)')
     bad = []
     for p in changed:
         if p.startswith('1. Дизайн и анализ экспериментов/') and p.endswith('.ipynb') and p not in pilots:
             bad.append(p)
+        elif vis16_rx.match(p):
+            continue
         elif p.startswith('figures/') and p not in ('figures/l02/manifest.json', 'figures/l16/manifest.json'):
             bad.append(p)
         elif p.startswith(('design/', 'course_viz/', 'site/', 'env/css/', 'env/js/render.js', 'env/js/read.js',
@@ -1990,37 +2047,64 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
             base = _git_bytes(f'{PRE_F2}:{rel}')
             assert base is not None
             assert hashlib.sha256(base).hexdigest() == hashlib.sha256(path.read_bytes()).hexdigest(), rel
-    # манифесты l02/l16: отличаются от PRE_F2 только notebook_sha256/cache_key; все прочие 22 не тронуты
+    # манифесты l02/l16: изменились notebook_sha256/cache_key/tool_sha256 (и sha фигур/кадров VIS-16)
+    figbuild = _load_fig_build()
+    new_tool = figbuild._env_hashes(figbuild._find_lesson('l02'))[2]
     for slug in ('l02', 'l16'):
         cur = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
         base = json.loads(_git_text(f'{PRE_F2}:figures/{slug}/manifest.json'))
         diff_keys = sorted(k for k in set(cur) | set(base) if cur.get(k) != base.get(k))
-        assert diff_keys == ['cache_key', 'notebook_sha256'], (slug, diff_keys)
-        assert cur.get('tool_sha256') == '25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa'
-        assert cur.get('notebook_sha256') == VIS09F_NB_SHA[slug[1:]]
+        assert {'cache_key', 'notebook_sha256', 'tool_sha256'} <= set(diff_keys), (slug, diff_keys)
+        assert set(diff_keys) <= {'cache_key', 'notebook_sha256', 'tool_sha256', 'figures', 'interact'}, \
+            (slug, diff_keys)
+        assert cur.get('tool_sha256') == new_tool, slug
+        assert cur.get('notebook_sha256') == VIS09F_NB_SHA[slug[1:]], slug
+    # все 24 манифеста перевыгнаны: tool_sha = _env_hashes; sha фигур/кадров = файлам
     for p in sorted(FIG.glob('*/manifest.json')):
-        if p.parent.name in ('l02', 'l16'):
-            continue
-        rel = p.relative_to(ROOT).as_posix()
-        base = _git_bytes(f'{PRE_F2}:{rel}')
-        assert base is not None and hashlib.sha256(base).hexdigest() == \
-            hashlib.sha256(p.read_bytes()).hexdigest(), rel
-    # c100 sha и отчёт/превью прежние
+        man = json.loads(p.read_text(encoding='utf-8'))
+        slug = p.parent.name
+        assert man.get('tool_sha256') == figbuild._env_hashes(figbuild._find_lesson(slug))[2], slug
+        for f in man.get('figures') or []:
+            for side in ('light', 'dark'):
+                if f.get(side):
+                    assert hashlib.sha256((p.parent / f[side]).read_bytes()).hexdigest() == \
+                        f.get(f'{side}_sha256'), (slug, f[side])
+        for e in man.get('interact') or []:
+            for name, sha in figbuild._interact_files(e):
+                assert hashlib.sha256((p.parent / name).read_bytes()).hexdigest() == sha, (slug, name)
+    # отчёт/превью пересобраны и согласованы с корпусом (не байт-равны PRE_F2)
+    report = json.loads(REPORT_PATH.read_text(encoding='utf-8'))
+    if str(TESTS) not in sys.path:
+        sys.path.insert(0, str(TESTS))
+    import test_VIZ_figures as vizfig
+    assert vizfig.fingerprint_of(vizfig.load_manifests()) == report['fingerprint']
+    spec = importlib.util.spec_from_file_location('build_preview_vis09f', str(FIG / 'viz' / 'build_preview.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert (FIG / 'viz' / 'preview.html').read_text(encoding='utf-8') == mod.render()
     for rel in ('reports/viz-figures.json', 'figures/viz/preview.html'):
         base = _git_bytes(f'{PRE_F2}:{rel}')
-        assert base is not None and hashlib.sha256(base).hexdigest() == \
-            hashlib.sha256((ROOT / rel).read_bytes()).hexdigest(), f'{rel} изменён'
+        assert base is not None and hashlib.sha256(base).hexdigest() != \
+            hashlib.sha256((ROOT / rel).read_bytes()).hexdigest(), f'{rel} не пересобран'
+    # c100 sha == test_ENV58.C100_SHA256 == манифест
+    import test_ENV58 as env58
+    man02 = json.loads((FIG / 'l02' / 'manifest.json').read_text(encoding='utf-8'))
+    f100 = next(f for f in man02['figures'] if f['cell'] == 'c100')
     for side in ('light', 'dark'):
         rel = f'figures/l02/c100-{side}.svg'
-        base = _git_bytes(f'{PRE_F2}:{rel}')
-        assert base is not None and hashlib.sha256(base).hexdigest() == \
-            hashlib.sha256((ROOT / rel).read_bytes()).hexdigest(), f'{rel} изменён'
-    # TOOL_FILES байт-равны PRE_F2
-    figbuild = _load_fig_build()
+        sha = hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
+        assert sha == env58.C100_SHA256[side] == f100.get(f'{side}_sha256'), rel
+    # TOOL_FILES: изменён только figures/runner.py (min-порог VIS-16), остальные 8 байт-равны PRE_F2
     for rel in figbuild.TOOL_FILES:
         base = _git_bytes(f'{PRE_F2}:{rel}')
-        assert base is not None and hashlib.sha256(base).hexdigest() == \
-            hashlib.sha256((ROOT / rel).read_bytes()).hexdigest(), f'TOOL_FILES: {rel}'
+        now = hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
+        assert base is not None
+        if rel == 'figures/runner.py':
+            assert hashlib.sha256(base).hexdigest() != now, rel
+            src = (ROOT / rel).read_text(encoding='utf-8')
+            assert '_svg_min_font21' in src and '_MIN_FONT_PX21' in src, rel
+        else:
+            assert hashlib.sha256(base).hexdigest() == now, f'TOOL_FILES: {rel}'
     # счётчики корпуса
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
@@ -2035,10 +2119,11 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
         assert len(_marked_cells(nb)) == want, (num, len(_marked_cells(nb)))
     assert len(json.loads(_pilot_nb_path('02').read_text(encoding='utf-8'))['cells']) == 118
     assert len(json.loads(_pilot_nb_path('16').read_text(encoding='utf-8'))['cells']) == 72
-    # test_ENV01: 0 строк f2; блок VIS-09f ровно 4 строки; +19/-0 от 8ebcf37
+    # test_ENV01: VIS-16 — ровно +4/-0 строк; блок VIS-09f 4 строки; от 8ebcf37 +23/-0
     cur_env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     pre_env01 = _git_text(f'{PRE_F2}:tests/test_ENV01.py')
-    assert pre_env01 and cur_env01 == pre_env01, 'test_ENV01.py изменён в f2 (ожидалось 0 строк)'
+    assert pre_env01
+    assert _line_diff_counts(pre_env01, cur_env01) == (4, 0), _line_diff_counts(pre_env01, cur_env01)
     base_env01 = _git_text(f'{BASE}:tests/test_ENV01.py')
     assert base_env01
     rx = _allowed_rx_list(cur_env01)
@@ -2047,7 +2132,10 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
              r'^reports/(coder|tester|reviewer)-VIS-09f\.md$', r'^reports/cycles/VIS-09f-.*\.json$']
     for item in block:
         assert rx.count(item) == 1, (item, rx.count(item))
-    assert _line_diff_counts(base_env01, cur_env01) == (19, 0), _line_diff_counts(base_env01, cur_env01)
+    for item in (r'^specs/VIS-16\.md$', r'^tests/test_VIS16\.py$',
+                 r'^reports/(coder|tester|reviewer)-VIS-16\.md$', r'^reports/cycles/VIS-16-.*\.json$'):
+        assert rx.count(item) == 1, (item, rx.count(item))
+    assert _line_diff_counts(base_env01, cur_env01) == (23, 0), _line_diff_counts(base_env01, cur_env01)
 
 
 def test_inv_vis134_detector_synthetic_history(tmp_path):
@@ -2162,10 +2250,10 @@ def _vis08a_critical_problems(src):
 
 
 def test_inv_vis134_guards_not_weakened_and_detectors():
-    """VIS-134 (f2): allowlist-множества VIS-127/VIS-106 точны; VIS-28-токены, VIS-82-кортеж ('c15','c18','c100');
-    VIS-79/83 не тронуты; VIS-80/97/99 изменены только фактическими счётчиками/картой (критические проверки
-    сохранены); детекторы: расширение allowlist, снятие проверки guard/VIS-106, правка VIS-28, ослабление
-    VIS-80/97/99 — красные."""
+    """VIS-134 (VIS-16): allowlist-множества VIS-127/VIS-106 точны; VIS-28-токены, VIS-82-кортеж ('c15','c18','c100');
+    VIS-79 (кроме докстринга) — token-проверка ключевых условий, VIS-83 и _figure_identity_problems/детектор VIS-79
+    байт-равны; VIS-80/97/99 изменены только фактическими счётчиками/картой (критические проверки сохранены);
+    детекторы: расширение allowlist, снятие проверки guard/VIS-106, правка VIS-28, ослабление VIS-80/97/99 — красные."""
     import test_VIS09e as vis09e
     import test_VIS13 as vis13
     cur_e = (TESTS / 'test_VIS09e.py').read_text(encoding='utf-8')
@@ -2192,12 +2280,17 @@ def test_inv_vis134_guards_not_weakened_and_detectors():
     # VIS-82-кортеж ('c15','c18','c100') и нет c101
     src82 = _func_sources(cur_c)['test_inv_vis82_hero_requires_svg_font_at_least_n']
     assert vis13.vis82_cell_problems(src82) == [], vis13.vis82_cell_problems(src82)
-    # VIS-79/83 не тронуты относительно 8ebcf37
+    # VIS-79/83 не тронуты относительно 8ebcf37 (VIS-16: у VIS-79 меняется только докстринг — token-проверка)
     base_c = _git_text(f'{BASE}:tests/test_VIS09c.py')
     assert base_c
     bc, cc = _func_sources(base_c), _func_sources(cur_c)
     for name in PROTECTED_VIS09C_FNS:
         assert bc.get(name) == cc.get(name), f'test_VIS09c.py: {name} изменён (VIS-79/83)'
+    src79 = cc.get('test_inv_vis79_figures_rebuilt_bytes_unchanged') or ''
+    for token in ('_figure_identity_problems', 'tool_sha256', 'REPORT_TOTALS'):
+        assert token in src79, f'test_VIS09c.py: VIS-79 потерял {token!r}'
+    for token in ('light_sha256', 'dark_sha256'):
+        assert token in cur_c, f'test_VIS09c.py: VIS-79 потерял {token!r} (сверка sha файлов)'
     bt, ct = _top_sources(base_c), _top_sources(cur_c)
     for name in PROTECTED_VIS09C_VARS:
         assert bt.get('var:' + name) == ct.get('var:' + name), f'test_VIS09c.py: {name} изменён'

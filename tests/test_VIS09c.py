@@ -77,11 +77,11 @@ DECK_SLIDES_TOTAL = 503                      # 22 auto (464) + l02 22 + l16 17; 
 SLIDE_TYPES = ('slide', 'subslide', 'fragment')
 LAYOUTS = ('title', 'hero', 'columns', 'text')
 FIG_MIMES = ('image/png', 'image/svg', 'image/svg+xml', 'application/vnd.plotly.v1+json')
-TOOL_SHA = '25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa'
-C100_LIGHT = '89fc273c3e4e0f27b67c1db99811313735ade58330e75e33464f85bfbec79966'
-C100_DARK = '74a56d5ea20219904f7c8227c92169cd8595e8be5d0e9e112805e06494c0f8dd'
-GEN026_LIGHT = '89cb587788b19953a93ecf2527d2588a36b64b42d24979ee57a75a107d44c232'
-GEN026_DARK = '9f1a26c936dce7978848bfba3b672b7b0be8513a8600965947d0b87a6e75fab2'
+TOOL_SHA = '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
+C100_LIGHT = '8d1c9348f0dfe500b026ad026383b3f8f0cad652d7c21d44ec9950eaecb16322'
+C100_DARK = 'bac75f2b9abd1bc9f946a228709665d8515558d291401a6c4e6d4cb7cab51ef1'
+GEN026_LIGHT = 'e6af81877b1ff897ae54498b925cba14455b14da4a8ba9c9c1e9c53125af0db8'
+GEN026_DARK = 'b8e175fa54d6709151cd5df98ca9ef99e6810f03e3626ef5b9b21321feb6ff85'
 REPORT_TOTALS = {'static_figures': 203, 'interact_sets': 35, 'lessons_with_figures': 23, 'svg_files': 1244}
 # Ключевые числа слайдов (Т.2) и ячейка-источник их вывода (specs/VIS-09c.md «Математическая корректность»):
 # 115 520 — c40 (л02, позиционный id; после снятия дубля c41 в VIS-08a — та же ячейка вывода);
@@ -780,7 +780,7 @@ def _figure_identity_problems(slug, manifest, figures_root=None):
 
 
 def test_inv_vis79_figures_rebuilt_bytes_unchanged():
-    """VIS-79: notebook_sha256 02/16 = sha256 размеченных ноутбуков; tool_sha256 24 манифестов = 25a05e1e…1cfa;
+    """VIS-79: notebook_sha256 02/16 = sha256 размеченных ноутбуков; tool_sha256 24 манифестов = 732dc7b6…1458;
     light/dark c100 и gen026 = эталонам; все файлы = манифестам; reports/viz-figures.json totals неизменны; дифф
     задачи не трогает файлы фигур кроме manifest.json и не трогает отчёт."""
     build = _load_fig_build()
@@ -1109,9 +1109,9 @@ def _deck_of_png(width=200, height=100):
 
 
 def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
-    """VIS-82 (VIS-09f): hero ⟺ 1 фигура & 1 изображение & text_chars ≤ лимита & aspect > 1.2 & кегль SVG в
-    фактическом слоте ≥ N; в корпусе f1 hero нет, l08[18] — text (12.85 × 913.5 / 900 = 13.05 < 24), l02
-    c15/c18/c100 — text."""
+    """VIS-82 (VIS-16): hero ⟺ 1 фигура & 1 изображение & text_chars ≤ лимита & aspect > 1.2 & кегль SVG в
+    фактическом слоте ≥ N; в корпусе hero ровно `l02[7]` (`c18`) и `l16[10]` (`gen048`), `l08[18]` — text
+    (фактический кегль × slot / 900 < N), l02 `c15`/`c100` — text, `c18` — hero."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
@@ -1126,10 +1126,10 @@ def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
                 assert 'min_font' not in entry and 'aspect' not in entry, (slug, cell.get('i'), sorted(entry))
             if figs is not None:
                 assert isinstance(cell.get('figure_min_fonts'), list), (slug, cell.get('i'))
-    # в корпусе f1 hero нет: l08[18] переехал hero → text по фактическому слоту
+    # после VIS-16 hero ровно l02[7] (c18) и l16[10] (gen048); прочих нет
     all_heroes = [(slug, s['n']) for slug, d in datas.items()
                   for s in d['deck']['slides'] if s.get('layout') == 'hero']
-    assert all_heroes == [], f'в корпусе f1 hero-слайдов нет: {all_heroes}'
+    assert all_heroes == [('l02', 7), ('l16', 10)], f'hero в корпусе — l02[7] и l16[10]: {all_heroes}'
     l08 = datas['l08']
     cells08 = {c['i']: c for c in l08['cells']}
     slide18 = l08['deck']['slides'][18]
@@ -1138,21 +1138,26 @@ def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
     aspect18 = _cell_aspect_value(fig18)
     slot18 = _hero_slot_w(aspect18, tokens)
     fonts18 = _cell_svg_fonts(fig18, env_dir)
-    assert aspect18 is not None and abs(slot18 - 0.65 * 790.4 * 1.778) < 1.0, (aspect18, slot18)
-    assert fonts18 and min(fonts18) * slot18 / 900 < n, (fonts18, slot18, n)
-    # l02: hero нет; фигуры c15/c18/c100 остаются на слайдах, но layout text
-    assert not [s for s in datas['l02']['deck']['slides'] if s['layout'] == 'hero'], 'l02: hero не должен быть'
+    assert aspect18 is not None and 0 < slot18 < tokens['canvas']['w'] - 2 * tokens['canvas']['pad'], (aspect18, slot18)
+    assert fonts18 and min(fonts18) >= 13.0 and min(fonts18) * slot18 / 900 < n, (fonts18, slot18, n)
+    # l02: c15/c100 — text (кегль в фактическом слоте < N), c18 — hero (кегль ≥ N); кортеж сохранён
     cells = {c['id']: c for c in datas['l02']['cells']}
     by_i = {c['i']: c for c in datas['l02']['cells']}
     for cid in ('c15', 'c18', 'c100'):
         idx = cells[cid]['i']
         slide = next(s for s in datas['l02']['deck']['slides'] if idx in s['cells'])
-        assert slide['layout'] == 'text', (cid, slide)
         assert slide['figures'] == 1 and _is_figure_data_cell(by_i[idx]), (cid, slide)
         aspect = _cell_aspect_value(by_i[idx])
         slot = _hero_slot_w(aspect, tokens) if aspect is not None else None
         fonts = _cell_svg_fonts(by_i[idx], env_dir)
-        assert fonts and slot is not None and min(fonts) * slot / 900 < n, (cid, fonts, slot)
+        assert fonts and slot is not None, (cid, fonts, slot)
+        if cid == 'c18':
+            assert slide['layout'] == 'hero', (cid, slide)
+            assert min(fonts) * slot / 900 >= n, (cid, fonts, slot)
+        else:
+            assert slide['layout'] == 'text', (cid, slide)
+            assert min(fonts) * slot / 900 < n, (cid, fonts, slot)
+    assert ('l16', 10) in all_heroes and ('l02', 7) in all_heroes
     # SVG-кегль hero-слайдов проверяется, только когда hero-список непуст (f2)
     l08_heroes = [s for s in l08['deck']['slides'] if s['layout'] == 'hero']
     for slide in l08_heroes:

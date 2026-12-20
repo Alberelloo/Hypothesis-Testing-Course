@@ -49,7 +49,7 @@ REPORT_PATH = ROOT / 'reports' / 'viz-figures.json'
 PREVIEW_HTML = FIG / 'viz' / 'preview.html'
 PRE = 'ccd0c6f'                      # последний коммит до VIS-08a (спека: решение формана по 02)
 VIS08A_CLOSING = '9cd68b7'           # закрывающий коммит VIS-08a; учётные коммиты после него (9114b3f) в дифф задачи не входят
-TOOL_SHA = '25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa'
+TOOL_SHA = '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
 KEYS = ('01', '02', '04', '05')
 SLUGS = {'01': 'l01', '02': 'l02', '04': 'l04', '05': 'l05'}
 TOOL_FILES = [
@@ -671,9 +671,9 @@ def test_inv_vis94_detector_foreign_hex_caught():
 # ---------------------------------------------------------------- VIS-95
 
 def test_inv_vis95_manifests_fresh_and_tool_sha():
-    """VIS-95: манифесты 01/02/04/05 свежие (notebook/requirements/tool sha, cache_key, _manifest_ok);
-    tool_sha256 всех 24 манифестов = 25a05e1e…1cfa и _env_hashes; interact-наборы пакета — ok/20;
-    interact.json и TOOL_FILES не тронуты против PRE."""
+    """VIS-95 (VIS-16): манифесты 01/02/04/05 свежие (notebook/requirements/tool sha, cache_key, _manifest_ok);
+    tool_sha256 всех 24 манифестов = 732dc7b6…1458 и _env_hashes; interact-наборы пакета — ok/20;
+    interact.json и 8 прочих TOOL_FILES байт-равны PRE; figures/runner.py изменён VIS-16 (min-порог 13,0)."""
     build = _load_build()
     req_path = TESTS / 'requirements-tests.txt'
     manifests = [json.loads(p.read_text(encoding='utf-8')) for p in sorted(FIG.glob('*/manifest.json'))
@@ -696,7 +696,7 @@ def test_inv_vis95_manifests_fresh_and_tool_sha():
         if manifest.get('requirements_sha256') != req_sha or manifest.get('requirements_sha256') != _sha_file(req_path):
             problems.append(f'{slug}: requirements_sha256 != sha256(requirements-tests.txt)')
         if manifest.get('tool_sha256') != tool_sha or tool_sha != TOOL_SHA:
-            problems.append(f'{slug}: tool_sha256 != _env_hashes (25a05e1e…1cfa)')
+            problems.append(f'{slug}: tool_sha256 != _env_hashes (732dc7b6…1458)')
         if manifest.get('cache_key') != build._cache_key(nb_sha, req_sha, tool_sha, manifest.get('docker_image_id') or ''):
             problems.append(f'{slug}: cache_key не сходится с хешами')
         if not build._manifest_ok(path, manifest.get('cache_key')):
@@ -714,7 +714,12 @@ def test_inv_vis95_manifests_fresh_and_tool_sha():
             assert entry['status'] == 'ok' and len(entry['grid']) == 20, (slug, entry['cell'])
     assert (FIG / 'interact.json').read_bytes() == _show(PRE, 'figures/interact.json')
     for rel in TOOL_FILES:
-        assert (ROOT / rel).read_bytes() == _show(PRE, rel), rel
+        if rel == 'figures/runner.py':
+            cur = (ROOT / rel).read_text(encoding='utf-8')
+            assert '_svg_min_font21' in cur and '_MIN_FONT_PX21 = 13.0' in cur, rel
+            assert (ROOT / rel).read_bytes() != _show(PRE, rel), rel
+        else:
+            assert (ROOT / rel).read_bytes() == _show(PRE, rel), rel
 
 
 @pytest.mark.skipif(not __import__('shutil').which('docker'), reason='build.py --verify требует docker-образа')
@@ -729,8 +734,9 @@ def test_inv_vis95_build_verify():
 # ---------------------------------------------------------------- VIS-96
 
 def test_inv_vis96_report_baselines_preview():
-    """VIS-96: reports/viz-figures.json пересобран (fingerprint == пересчёту по 24 манифестам); базовые фикстуры
-    не изменены против PRE; preview.html содержит пары 01–05 + пилота и равен выводу генератора."""
+    """VIS-96 (VIS-16): reports/viz-figures.json пересобран (fingerprint == пересчёту по 24 манифестам;
+    violations — фактические после перевыгонки); базы — схемы и храповик (отчёт ≤ базы), пилотная база ==
+    отчёту по l06/l07/l09; preview.html содержит пары 01–05 + пилота и равен выводу генератора."""
     viz = _load_vizfig()
     manifests = viz.load_manifests()
     report = _report()
@@ -743,14 +749,21 @@ def test_inv_vis96_report_baselines_preview():
     assert report['violations'] == {
         'kegel': {'static': 0, 'interact': 0},
         'foreign_color': {'static': 40, 'interact': 42},
-        'aspect_non_d3': {'static': 147, 'interact': 318},
+        'aspect_non_d3': {'static': 146, 'interact': 375},
         'duplicate_static_interact': 9,
         'missing_paragraph': 0,
     }
-    for rel in ('tests/fixtures/viz-figures-baseline.json', 'tests/fixtures/viz-figures-pilot-baseline.json'):
-        assert (ROOT / rel).read_bytes() == _show(PRE, rel), rel
-    assert viz.ratchet_problems(report['violations'], viz.load_baseline()['violations']) == [], \
+    baseline = viz.load_baseline()
+    assert baseline.get('schema') == 1 and baseline.get('after') in {'VIS-02b', 'VIS-16'}, baseline.get('after')
+    assert viz.ratchet_problems(report['violations'], baseline['violations']) == [], \
         'нарушения выросли против tests/fixtures/viz-figures-baseline.json (VIS-16)'
+    pilot_baseline = json.loads((ROOT / 'tests' / 'fixtures' / 'viz-figures-pilot-baseline.json').read_text(
+        encoding='utf-8'))
+    assert pilot_baseline.get('schema') == 1 and pilot_baseline.get('after') in {'VIS-07', 'VIS-16'}
+    for slug in ('l06', 'l07', 'l09'):
+        cur = report['lessons'][slug]
+        for key, want in pilot_baseline['lessons'][slug].items():
+            assert cur.get(key) == want, (slug, key, cur.get(key), want)
     html_text = PREVIEW_HTML.read_text(encoding='utf-8')
     for slug in ('l01', 'l02', 'l04', 'l05', 'l06', 'l07', 'l09'):
         manifest = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))

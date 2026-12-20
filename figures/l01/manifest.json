@@ -3,22 +3,22 @@
  "lesson": "01. Статистика в Python. Бутстрап",
  "notebook_sha256": "de8d4b7378792a351becbc7acc5acb2b942d1eae55d2bd0aec55c04915bab841",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa",
+ "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
    "cell": "nXpHz8_18cXK",
    "light": "nXpHz8_18cXK-light.svg",
-   "light_sha256": "589da60fd2f7ab33551ffefff1c3208666cc6d2a24289ac083bd8ef9ae20fdd9",
+   "light_sha256": "1d04f294c68280e8bf471f06668ae9aeb4b76851ea0660a8c927b7aa40e68e8c",
    "dark": "nXpHz8_18cXK-dark.svg",
-   "dark_sha256": "ef0b2e3d1f1dd1d053ef690abf627e239744243b8eec9fe625547c95d5b05a87"
+   "dark_sha256": "120d8db63b0e2806b46d70c643c9bbe509d6453d530159845c4e012d10216f5e"
   },
   {
    "cell": "-9v9yTeR8pvy",
    "light": "-9v9yTeR8pvy-1-light.svg",
-   "light_sha256": "245fb059afa674e2c4fca257519542ee073b7a7bc66257fe9274545fe0ad826c",
+   "light_sha256": "da19a0372ecc42f54a4e014037fe58bee4914c2312568e98832a0bdd89600de1",
    "dark": "-9v9yTeR8pvy-1-dark.svg",
-   "dark_sha256": "2ca5c31d958d935a4af3ebd4caac80bf1c8f2b160ea386efb40abcd5df2f5628"
+   "dark_sha256": "0497da7f5d20e357a86603bbb76e74cd41804918716fa921eab024d0149ce5cb"
   },
   {
    "cell": "-9v9yTeR8pvy",
@@ -46,37 +46,37 @@
   {
    "cell": "sMhHp7OSHyG4",
    "light": "sMhHp7OSHyG4-light.svg",
-   "light_sha256": "1f4c8e75c7a0b3f0f5d7d429388f0ec4088c3d912d3791b78427c563783b7828",
+   "light_sha256": "cd46d5e86d2582860fec6b5de79fe315350817befabb6322d30777af0e28d7d4",
    "dark": "sMhHp7OSHyG4-dark.svg",
-   "dark_sha256": "3072b4a87e196a7d5516dcec569f45f2fa161187867e08517ac67c0314573831"
+   "dark_sha256": "e603830ca88c2c3a931c360d164e30ce615c343eaa0fc38cc72da166714c54e8"
   },
   {
    "cell": "c48",
    "light": "c48-light.svg",
-   "light_sha256": "f582822a0e0be44f78dd98f66f88ba223027d37347e1eee579839b0ba231fce2",
+   "light_sha256": "2387012b3244bd6bdaf6a57ab68ca089e548ce78b98a495c243524c42842ee80",
    "dark": "c48-dark.svg",
-   "dark_sha256": "4c9aaadb83841cd9ecc5df414bf84b31da386c61a5ba29873d69baeb3b2d7d17"
+   "dark_sha256": "e1c2331636749d789934117c73cb1b434ec28181607e31648241e73e7d2aa143"
   },
   {
    "cell": "d2IvLSrQkmOM",
    "light": "d2IvLSrQkmOM-light.svg",
-   "light_sha256": "011ae6875578fb337e7a4ec10676871f6333883c71fb0c8ff74ce527468eec9c",
+   "light_sha256": "fc323a320b5b993e5e1930005eeba781c7f963595a3d959a209aed9ecb2edfd6",
    "dark": "d2IvLSrQkmOM-dark.svg",
-   "dark_sha256": "b538ab1ec52af2ef75fc2b0273a5d4335c7c611b60fb822236e09fdb0b35c5dc"
+   "dark_sha256": "d87e09275fdf22d257b44597c0c1c674d4fc33e9e4cf85473010317bef59d198"
   },
   {
    "cell": "JTHQL7SAxONi",
    "light": "JTHQL7SAxONi-light.svg",
-   "light_sha256": "96964e92ac080b43f4c2760a80bb154dc1922fbf7a953bbeef7e6230ef31488d",
+   "light_sha256": "6a30efb64ef8220bf62d0de16c6670c2c4745c9410aad499b26694150276d59b",
    "dark": "JTHQL7SAxONi-dark.svg",
-   "dark_sha256": "97c93920f06e41053be6f8454c2599dc4919962fe27bc260eacf8481528cd9dc"
+   "dark_sha256": "b0edd8c2fd534340b58887091185b06997cc567e2a7117ef900fbb8384335315"
   },
   {
    "cell": "rWVQEMQKDMKY",
    "light": "rWVQEMQKDMKY-1-light.svg",
-   "light_sha256": "5ee6e0dae7f0fb5d3b8564085e71df423bcfb06ca092fcf42c98ff5e062e1a8c",
+   "light_sha256": "cf24b4195eba777eb7b8ac882073844bfbfa7bff9aced63969bb412f2580490f",
    "dark": "rWVQEMQKDMKY-1-dark.svg",
-   "dark_sha256": "3efee06ab8446b8b85c50c9a6c1bc99ba22f84f25645bd34133235681ed3d5df"
+   "dark_sha256": "d155b3051145f9d74f61d5b70b55311bd43720f6f975cb50254ef389c13608c9"
   },
   {
    "cell": "rWVQEMQKDMKY",
@@ -88,16 +88,16 @@
   {
    "cell": "1sHUYctqGG6B",
    "light": "1sHUYctqGG6B-light.svg",
-   "light_sha256": "03d270220b3fca69b95ae4bc1c74dd249586bd9f2b2e94003272b3a5e5d3b091",
+   "light_sha256": "56be8f617ab0e10cb31176f9eaf595e9b4e12a2a4cece81be8bdfef944eb813e",
    "dark": "1sHUYctqGG6B-dark.svg",
-   "dark_sha256": "401f4bd9d5e645908e2a9d4057366d3df5ab92a0b07e0e52cd29723ef5e0e457"
+   "dark_sha256": "82d71f8a277fcacfda534a2eae094af246d05cb18782000f2604344cdd49bada"
   },
   {
    "cell": "weAzxvhS7ymZ",
    "light": "weAzxvhS7ymZ-light.svg",
-   "light_sha256": "f752bdd904130523b22ea9e99781f71883e5d435dd72cd711e2d70ee3a574385",
+   "light_sha256": "ddeeff4d08936aabd7bf4a7a968034795cd8c2344294f09044e0625e15be493d",
    "dark": "weAzxvhS7ymZ-dark.svg",
-   "dark_sha256": "b8eeabd30a2a5cc3be053ccaefdd74b163f7ae15df1db7fce5d0bc71479af624"
+   "dark_sha256": "0b75e7eef1f5df5ade0a041e7ee68fed9b103a94d0132f34bddf8990409f1f2d"
   },
   {
    "cell": "M39Ha70c7zkY",
@@ -562,8 +562,8 @@
     }
    },
    "first_text": "",
-   "t_first": 2.3854560210000386,
-   "t_frames": 19.937142877000042,
+   "t_first": 2.794859688001452,
+   "t_frames": 24.42836718699982,
    "params": [
     {
      "name": "n",
@@ -581,5 +581,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "218ab0ff029c4db2abb512b2ba6b2a061044e2eab3b271fa659af1835fa81ea0"
+ "cache_key": "ca433cf18991d44af929f2c9f52bf27aa523dbc56c56e724e19af1f48add3f78"
 }

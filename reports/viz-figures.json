@@ -75,7 +75,7 @@
     ],
     "duplicate_b2_above_threshold": 6
   },
-  "fingerprint": "1f9583d96b718a89999a587c14332e1023d55ca12784efef5decefa1ac695855",
+  "fingerprint": "863d7cf4638076fe72fa07554499d94bba9b362ef3ab2c3163e8a39b6fb6df6b",
   "lessons": {
     "l01": {
       "aspect_non_d3": 9,
@@ -96,7 +96,7 @@
     },
     "l02": {
       "aspect_non_d3": 16,
-      "aspect_non_d3_interact": 21,
+      "aspect_non_d3_interact": 20,
       "duplicate_static_interact": 0,
       "foreign_color_figures": 0,
       "foreign_color_interact": 0,
@@ -112,7 +112,7 @@
       "static_svg": 18
     },
     "l03": {
-      "aspect_non_d3": 9,
+      "aspect_non_d3": 7,
       "aspect_non_d3_interact": 0,
       "duplicate_static_interact": 0,
       "foreign_color_figures": 2,
@@ -133,7 +133,7 @@
     },
     "l04": {
       "aspect_non_d3": 6,
-      "aspect_non_d3_interact": 21,
+      "aspect_non_d3_interact": 63,
       "duplicate_static_interact": 0,
       "foreign_color_figures": 0,
       "foreign_color_interact": 0,
@@ -149,7 +149,7 @@
       "static_svg": 6
     },
     "l05": {
-      "aspect_non_d3": 8,
+      "aspect_non_d3": 9,
       "aspect_non_d3_interact": 84,
       "duplicate_static_interact": 0,
       "foreign_color_figures": 0,
@@ -166,7 +166,7 @@
       "static_svg": 10
     },
     "l06": {
-      "aspect_non_d3": 5,
+      "aspect_non_d3": 6,
       "aspect_non_d3_interact": 21,
       "duplicate_static_interact": 0,
       "foreign_color_figures": 2,
@@ -442,8 +442,8 @@
       "static_svg": 5
     },
     "l08": {
-      "aspect_non_d3": 9,
-      "aspect_non_d3_interact": 13,
+      "aspect_non_d3": 11,
+      "aspect_non_d3_interact": 6,
       "duplicate_static_interact": 1,
       "foreign_color_figures": 7,
       "foreign_color_interact": 0,
@@ -462,7 +462,7 @@
     },
     "l09": {
       "aspect_non_d3": 6,
-      "aspect_non_d3_interact": 6,
+      "aspect_non_d3_interact": 11,
       "duplicate_static_interact": 0,
       "foreign_color_figures": 1,
       "foreign_color_interact": 0,
@@ -480,7 +480,7 @@
       "static_svg": 6
     },
     "l10": {
-      "aspect_non_d3": 2,
+      "aspect_non_d3": 1,
       "aspect_non_d3_interact": 0,
       "duplicate_static_interact": 0,
       "foreign_color_figures": 3,
@@ -526,7 +526,7 @@
     },
     "l12": {
       "aspect_non_d3": 8,
-      "aspect_non_d3_interact": 45,
+      "aspect_non_d3_interact": 63,
       "duplicate_static_interact": 4,
       "foreign_color_figures": 3,
       "foreign_color_interact": 21,
@@ -545,7 +545,7 @@
       "static_svg": 13
     },
     "l13": {
-      "aspect_non_d3": 14,
+      "aspect_non_d3": 11,
       "aspect_non_d3_interact": 0,
       "duplicate_static_interact": 0,
       "foreign_color_figures": 0,
@@ -609,7 +609,7 @@
       "static_svg": 13
     },
     "l16": {
-      "aspect_non_d3": 3,
+      "aspect_non_d3": 4,
       "aspect_non_d3_interact": 24,
       "duplicate_static_interact": 1,
       "foreign_color_figures": 0,
@@ -825,8 +825,8 @@
   },
   "violations": {
     "aspect_non_d3": {
-      "interact": 318,
-      "static": 147
+      "interact": 375,
+      "static": 146
     },
     "duplicate_static_interact": 9,
     "foreign_color": {

@@ -894,15 +894,16 @@ def _hero_svg_font_problems(datas, env_dir, slide_tokens):
 
 
 def test_vis30_hero_conditions_on_built_data(built_site):
-    """VIS-30 (VIS-09f): hero — 1 фигурная ячейка, 1 изображение, text_chars ≤ лимита, aspect > порога, кегль
-    SVG в фактическом слоте ≥ N; факт f1 — hero в корпусе нет, `l08[18]` — text (кегль 12.855 × 913.5/900 < N)."""
+    """VIS-30 (VIS-16): hero — 1 фигурная ячейка, 1 изображение, text_chars ≤ лимита, aspect > порога, кегль
+    SVG в фактическом слоте ≥ N; факт после VIS-16 — hero ровно `l02[7]` (`c18`) и `l16[10]` (`gen048`),
+    `l08[18]` — text (кегль 13,0… × 913.5/900 < N)."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
     tokens = _slide_tokens()
     heroes = [(slug, s['n']) for slug, data in datas.items()
               for s in (data.get('deck') or {}).get('slides') or [] if s.get('layout') == 'hero']
-    assert heroes == [], f'в корпусе f1 hero-слайдов нет (l08[18] → text), а получено: {heroes}'
+    assert heroes == [('l02', 7), ('l16', 10)], f'hero в корпусе — l02[7] и l16[10], а получено: {heroes}'
     assert _hero_data_problems(datas, tokens) == [], _hero_data_problems(datas, tokens)[:10]
     assert _hero_svg_font_problems(datas, env_dir, tokens) == [], _hero_svg_font_problems(datas, env_dir, tokens)
     # l08[18]: фигура остаётся на слайде, layout text; кегль ниже N в фактическом слоте
@@ -1561,7 +1562,7 @@ def _vis73_static_problems(tokens, gen_src, vis01_src):
          'VIS-3 не сверяет system/version'),
         ("cur_css.index(':root,')", 'VIS-3 не сверяет app.css от `:root,`'),
         ("old_css.index(':root,')", 'VIS-3 не сверяет app.css от `:root,` (база)'),
-        ('ревизия 10', 'VIS-22 «ревизия 10» не найден'),
+        ('ревизия 11', 'VIS-22 «ревизия 11» не найден'),
     ]
     for needle, msg in required:
         if needle not in vis01_src:
@@ -1593,10 +1594,10 @@ def _allowed_vis3_line(line):
 
 def _vis11_rebase_line(old_line, new_line):
     """VIS-11 (VIS-22): разрешённая правка tests/test_VIS01.py вне VIS3_FN — только замена номера ревизии и D8
-    («ревизия 8» → «ревизия 9» → «ревизия 10» (VIS-09f), D1–D7 → D1–D8, range(1, 8) → range(1, 9));
-    иная правка вне VIS3_FN — нарушение."""
+    («ревизия 8» → «ревизия 9» → «ревизия 10» (VIS-09f) → «ревизия 11» (VIS-16), D1–D7 → D1–D8,
+    range(1, 8) → range(1, 9)); иная правка вне VIS3_FN — нарушение."""
     expected = old_line
-    for a, b in (('ревизия 8', 'ревизия 9'), ('ревизия 9', 'ревизия 10'),
+    for a, b in (('ревизия 8', 'ревизия 9'), ('ревизия 9', 'ревизия 10'), ('ревизия 10', 'ревизия 11'),
                  ('D1–D7', 'D1–D8'), ('range(1, 8)', 'range(1, 9)')):
         expected = expected.replace(a, b)
     return expected == new_line

@@ -3,7 +3,7 @@
  "lesson": "П3. Тестирование в оффлайн",
  "notebook_sha256": "c07c85b5620e122098d681dae02168d080cc1f2ef7f5dcfb53b330a23075ff9d",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa",
+ "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
@@ -17,16 +17,16 @@
   {
    "cell": "cell-020",
    "light": "cell-020-light.svg",
-   "light_sha256": "1d4ec9c0434c96221ce1c158d2c28da10cc2f98530880228b209fc2d900f34dc",
+   "light_sha256": "5bbce66018e2dfb62bdcd5ae223ed2423117742773b746acde2fc98334f9ea19",
    "dark": "cell-020-dark.svg",
-   "dark_sha256": "09f0777205c39ffe4f8369bd7f3537e2ff7534f85f2aeb169a940649cf92b385"
+   "dark_sha256": "7bba41840ced6602c7feb5f1804c34ce5bb3d51b09d458c0aa4239dfb0d207b8"
   },
   {
    "cell": "cell-028",
    "light": "cell-028-light.svg",
-   "light_sha256": "c890a28801dc589e852e0578e4d491a07d3862a0192693a500720047c83fd887",
+   "light_sha256": "9910501115006f7f804282690c095d5b39a11338f936ea47b9c2b116258ee822",
    "dark": "cell-028-dark.svg",
-   "dark_sha256": "e441cf3bcbb24636d1acaffa6e2a0cb9f53a3345df87253fa39c8672d093e62f"
+   "dark_sha256": "c3962762accebd14ee7b52c7a8b09caef3a10c765a7faa73b561454f983cdf76"
   },
   {
    "cell": "cell-038",
@@ -38,46 +38,46 @@
   {
    "cell": "cell-048",
    "light": "cell-048-light.svg",
-   "light_sha256": "18550e97df988e2525d657b49a627d43d049d20212addbf779a923c4ce7eec7e",
+   "light_sha256": "2baf74bfec53c079b59d7bb6332002292f3d44d8c19231f3f2a52aa8e8a85b34",
    "dark": "cell-048-dark.svg",
-   "dark_sha256": "034417cf86c42a20fbe42e9f884df3a6bae3a9aeeab9fadbb2adc08973dd2ed5"
+   "dark_sha256": "8504445c5fc4a4592b70d0901902a226584fe07221b2d25cf7c52b39b09bf67c"
   },
   {
    "cell": "cell-058",
    "light": "cell-058-light.svg",
-   "light_sha256": "089d6dd8d95a47b91fd95a35bb92ae85ea18a774fc2934e5c16d0daf92a2cd08",
+   "light_sha256": "cd16a98f9615a08d3acfabd8bd3dc714b53622c37f3734dc65e4f79218ec6ae7",
    "dark": "cell-058-dark.svg",
-   "dark_sha256": "5285496b3fae0453001c70032a6e2a90598357a9b25c98a8bf12f573e7237798"
+   "dark_sha256": "55f9be4251039c657f60f0a43212ed8db346b3d2a6305765669aac567ac2b65a"
   },
   {
    "cell": "cell-072",
    "light": "cell-072-light.svg",
-   "light_sha256": "d066362fd668bee068d6612a914d2fc384d5b7482dc3ef197f3bc9e5c02dbb7a",
+   "light_sha256": "f25c30002017cd69c050d66dccb93b5a348a0fb8d4124e19121592b3df88906d",
    "dark": "cell-072-dark.svg",
-   "dark_sha256": "1673e7048c85f3a04b12f7f2d6dd40b1e2d8b0239996792c35854104cb422a92"
+   "dark_sha256": "1ec86dff322b26f01fc9efd11166a1671ee718d0841453e5c7d903abab76d373"
   },
   {
    "cell": "cell-079",
    "light": "cell-079-light.svg",
-   "light_sha256": "f8daa7062d437889ddfcaf77d9863f977c7eb6627b41ce6ddacfb7982a6e55b5",
+   "light_sha256": "19a15da35af98a9f92b78a30791815aa5ddc7ccc9ee0c732c72e5b7705a0ef31",
    "dark": "cell-079-dark.svg",
-   "dark_sha256": "cd17abb711ad67093e984972371e6f20d9e0cd02f670eeb0bdf3e6360b9ca9bd"
+   "dark_sha256": "fc074e8dbc0372f4caf8d8fc248d998dd3b7ac3809a6f578cddd4b451b467c97"
   },
   {
    "cell": "cell-087",
    "light": "cell-087-light.svg",
-   "light_sha256": "0e390fcc9168f0210eb92a16f69297f21a03ef41f8ad165761276450425bb96c",
+   "light_sha256": "9bc60ae416723ef856fd419b0ff62546c9105bdcb68393f076c69576094b913e",
    "dark": "cell-087-dark.svg",
-   "dark_sha256": "d544f29f2e26779f287c85b1121d9316191c7100bcb050fe364d188b43b18961"
+   "dark_sha256": "1e42fe42d452e0f945b28900ab2d7f940952b0dbc27374973aecd86ec2c107d4"
   },
   {
    "cell": "cell-093",
    "light": "cell-093-light.svg",
-   "light_sha256": "8a46cd8b00d82b3bd0f8f3257738a6d1d73e865eb8aea61726932e0513fa3e73",
+   "light_sha256": "de429d7ffe67abc322e60e9608528a3baede7d754ea966991e85fca0e7c209f6",
    "dark": "cell-093-dark.svg",
-   "dark_sha256": "b2c0726dfa8c48cc0c15815130a9c63dfdc69c05241ed2471f64016223204bab"
+   "dark_sha256": "4443be47d45d15bd72a6f1b96c64672d4ec57811b52962e546c53e4d5b28fbd4"
   }
  ],
  "interact": [],
- "cache_key": "878d2990d93a43f96d4513c0c2a3f6f21f40099605e6ab1ef966636ff7189bd8"
+ "cache_key": "05f2b97c2b0316049bd6ec7810d6f949c23ab93dafdb82bc087d150158361a44"
 }

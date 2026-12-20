@@ -3,29 +3,29 @@
  "lesson": "04. Множественное тестирование гипотез",
  "notebook_sha256": "b2f5498968b9ac00a14df9f35233f62ba8f5259d38e4b9a7e7039ebab28f8ab1",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa",
+ "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
    "cell": "c7",
    "light": "c7-light.svg",
-   "light_sha256": "a07691aaf4d0ff0f2cdbf650d0cf3e6d197362cae7d2459dd1822189613ccdaf",
+   "light_sha256": "e91de1a216b6c8be2be74930c2fb30101c7e022ceaf77dd46e7f0e1f68f1b934",
    "dark": "c7-dark.svg",
-   "dark_sha256": "192b5fd9d0953265ede86237a94e6852e26d8ae696cc65b5bf657d1301172fe6"
+   "dark_sha256": "5fe447d69ccdb6fd70afb6710f4a46a86bbefd33292a8ec3e8a5c8ad2422edbb"
   },
   {
    "cell": "fY53dN_K1Mh5",
    "light": "fY53dN_K1Mh5-light.svg",
-   "light_sha256": "015b9449892851df8086f4dc071e87a43cf583ee3f313dec8532b5797f7e05e0",
+   "light_sha256": "b4acff0216e76039029d2415b191c9c134cbe0e4e3e728a70c7de719958473d4",
    "dark": "fY53dN_K1Mh5-dark.svg",
-   "dark_sha256": "e2ddeb0d51f05371797158c1c54c190ac31b72fd001ced96e1a520468efb82d1"
+   "dark_sha256": "e2c2607c2e9dc75c56e283698a4036c9e7bfb4276d528ff2c55870749545f01d"
   },
   {
    "cell": "rZmmydg8YCo3",
    "light": "rZmmydg8YCo3-light.svg",
-   "light_sha256": "8f211bee723fd95ed4c1a8fdaf405ffa33e35d1df23eee92558539b62c70d3ca",
+   "light_sha256": "8c5199cfe6ee829430728c86c2c773701f1eb842a296bcebb0a0d9cae8a19822",
    "dark": "rZmmydg8YCo3-dark.svg",
-   "dark_sha256": "d9b03ccdbe128f0df5092cbf7c64372f8999d33026aad715ffe79ac26ea07f4d"
+   "dark_sha256": "3f93af49cb93d0000fc3cc0bfcc0bdbdc225f218b6ef664797e32b82939a2f2c"
   },
   {
    "cell": "c49",
@@ -44,9 +44,9 @@
   {
    "cell": "c75",
    "light": "c75-light.svg",
-   "light_sha256": "ea583691fb8274bb81a2aeada6977d620628a24047e203fd3bcfb66890c04822",
+   "light_sha256": "4462e092d634443bbec18efff1e101c4e30c28dbcfc4034190235f6601ca8493",
    "dark": "c75-dark.svg",
-   "dark_sha256": "213cafcb37ff4f2644ba32845d64d4fb5aaac22718e6280f472a0468cea81744"
+   "dark_sha256": "648b483433a6b2647fa1919854cf76cbbf4f9920ff3f0aa65e0af81900b0b5b7"
   }
  ],
  "interact": [
@@ -185,14 +185,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.01, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 30.8%\nFDR без поправки: 3.7%\n",
-     "bytes": 20042,
+     "bytes": 19947,
      "files": {
       "light": "interact/c15__alpha__0-light.svg",
       "dark": "interact/c15__alpha__0-dark.svg"
      },
      "sha256": {
-      "light": "ba5e3e8f73efea584eef78c725d104355d2fae0bd24e97c01446260fd4521b35",
-      "dark": "ee90dbd5eda3048d87a068bd44a229be2d6f6bacba592c14881c3728d12686d7"
+      "light": "489c203408882a7497f59e80046028893a0c4bf584b9202b40125abb70f66f73",
+      "dark": "10aaba3e4c7bc9a2c29612298444fc17a516591ad1f43cc267aa94d807714535"
      }
     },
     {
@@ -201,14 +201,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.02, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 52.3%\nFDR без поправки: 6.3%\n",
-     "bytes": 19056,
+     "bytes": 19044,
      "files": {
       "light": "interact/c15__alpha__1-light.svg",
       "dark": "interact/c15__alpha__1-dark.svg"
      },
      "sha256": {
-      "light": "a8ee8427fe1333eb824880352228f36d9a720117752a038a8f92071e2d66a361",
-      "dark": "2c85865a6c1d8b011e244c113b03554757974d9022992a564de8fb17aa9c6ee3"
+      "light": "31b536620f9ed8279e4d20b110ced3a2baba15a43e8bf445bff0187af20737a9",
+      "dark": "82fe734370034745bca0366771fc4c202338e4977adcbeabeb9fa752d427cf18"
      }
     },
     {
@@ -217,14 +217,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.03, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 66.8%\nFDR без поправки: 8.4%\n",
-     "bytes": 20880,
+     "bytes": 20868,
      "files": {
       "light": "interact/c15__alpha__2-light.svg",
       "dark": "interact/c15__alpha__2-dark.svg"
      },
      "sha256": {
-      "light": "1ce843b05dd553ab1b16bfb016e5ac8320b6a55f551ab9fb770404ee037c2bf4",
-      "dark": "04dc1c67436debc2cebffdd801a2a4c7984f742caf7e5fac0bb986a5b87b8abb"
+      "light": "bd5d7169e857948a36cebfd06f19d183cbdc5d1bb0fc17e4e0268cb70438bd1d",
+      "dark": "e917d0dfbc3f02ae3f62d361709beb134bfa36c21f4ad7c1422c4b7fd10a3221"
      }
     },
     {
@@ -233,14 +233,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.04, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 77.5%\nFDR без поправки: 10.5%\n",
-     "bytes": 17254,
+     "bytes": 17238,
      "files": {
       "light": "interact/c15__alpha__3-light.svg",
       "dark": "interact/c15__alpha__3-dark.svg"
      },
      "sha256": {
-      "light": "67fdfd76d9cda0bca1e7c43233e7c19c9bcf5b2fceb5116eec511a65a67d1f6a",
-      "dark": "e0bf00a40c18d335d4db348a7ed4f6a7360c81b0302328008048286a3af60e50"
+      "light": "801c62b2d4f4b315fd644ba991659153386c7f002752d095a2df2450bc64c9f3",
+      "dark": "b75350b1b9ed7b3709b88614c144ce83037e9da4b90f01cf76823eeda9cdcded"
      }
     },
     {
@@ -249,14 +249,14 @@
      "default": true,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.05, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 84.2%\nFDR без поправки: 12.4%\n",
-     "bytes": 18156,
+     "bytes": 18134,
      "files": {
       "light": "interact/c15__alpha__4-light.svg",
       "dark": "interact/c15__alpha__4-dark.svg"
      },
      "sha256": {
-      "light": "d8df364011c460cf505cc68b1b879fcc139cdbef74c4513a74f1ec6d9a4781bd",
-      "dark": "a1020d2c26633e1c7ede72db747aaa32afd01e2ece65577c424d51c70f9965f4"
+      "light": "2a8fd9a26729cf2c4b5f895afe2bd471ea43b9ea66fdba1e6071c6c0db3ef4ed",
+      "dark": "d238f98ec04f59999320cdb4034af32e9553d3a3d44539ecb2f16ee5d63e81f1"
      }
     },
     {
@@ -265,14 +265,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.06, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 89.1%\nFDR без поправки: 14.1%\n",
-     "bytes": 18132,
+     "bytes": 18122,
      "files": {
       "light": "interact/c15__alpha__5-light.svg",
       "dark": "interact/c15__alpha__5-dark.svg"
      },
      "sha256": {
-      "light": "aaf3e7c6a74da29e25edfd1280df1564f5fa4fc253da0c74dd03ba507cb270e0",
-      "dark": "46078dfe8ccec75ac8128ccc449d3f9cec76bf47d5c1418e4b846ddb64678ee3"
+      "light": "cc2138dfddafdb512b9652ddb1f3bb84029f1aefb0ad3920669e77f510bc78c1",
+      "dark": "c5dbeeaf93fbd1e2eaea291845e737709ad38738af343a57040cb840754357a2"
      }
     },
     {
@@ -281,14 +281,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.07, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 92.3%\nFDR без поправки: 15.8%\n",
-     "bytes": 18164,
+     "bytes": 18150,
      "files": {
       "light": "interact/c15__alpha__6-light.svg",
       "dark": "interact/c15__alpha__6-dark.svg"
      },
      "sha256": {
-      "light": "c4e6cd1522f43127f7f8b7fda5fbf3e6eb5099c2e3edafa86f9da48e2808f401",
-      "dark": "7b428e86c1425e5a528c0dcf0618c1caf1c6840b1600dffe1a26554489f29ee6"
+      "light": "8a927fdf902ec5099364deabf7b607472c261c79803ce4681d2cf2a54a77c285",
+      "dark": "5d5bce95bcc2af327346397434782fcc194bf92960972e2dc4fecbf9d472afc0"
      }
     },
     {
@@ -297,14 +297,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.08, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 95.5%\nFDR без поправки: 17.5%\n",
-     "bytes": 18168,
+     "bytes": 18134,
      "files": {
       "light": "interact/c15__alpha__7-light.svg",
       "dark": "interact/c15__alpha__7-dark.svg"
      },
      "sha256": {
-      "light": "af971a93405ce34f1d3fe530319c1d219a9b95f0bdff258b6f2c7ce8d8561be7",
-      "dark": "dfc0fe7f5a7777107e863c8514f675cf2abaf23467dd2f81434c7721624472b3"
+      "light": "1da83da1e6aa9281367c527e9c19b1d2cd8b83f596fa294edee96c00c70fef43",
+      "dark": "568c749642b877ca679f4663b61009c6d9e2ce9e3d77087252fca24fc83e8f85"
      }
     },
     {
@@ -313,14 +313,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.09, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 96.9%\nFDR без поправки: 19.1%\n",
-     "bytes": 19070,
+     "bytes": 19054,
      "files": {
       "light": "interact/c15__alpha__8-light.svg",
       "dark": "interact/c15__alpha__8-dark.svg"
      },
      "sha256": {
-      "light": "0d80ad7b541af4f0cb0c9a4d7c0d8e3edda9ed744cb85d83d6bb7d69896b2b21",
-      "dark": "137cc750e10b2bda61d288882333313b0fa5b144aa8110d97a292ee1114216f4"
+      "light": "65e49418fbf9a08e28cb92f219b63c91d17529eafc12eab5e708d80c2c7ca5c9",
+      "dark": "7feed561450f279d9b2b1ae256af4fc959c6a999ebce6ca4b2e3b049dd455c1a"
      }
     },
     {
@@ -329,14 +329,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.1, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 97.9%\nFDR без поправки: 20.6%\n",
-     "bytes": 19066,
+     "bytes": 19050,
      "files": {
       "light": "interact/c15__alpha__9-light.svg",
       "dark": "interact/c15__alpha__9-dark.svg"
      },
      "sha256": {
-      "light": "fc31afd1fb5236699d6f66fee5fa65c17798fcbfa91d5ee2b7568f700060e0ed",
-      "dark": "b28f44bdd9a031acf23ce9fb381ac335a24eafd0a717fc9de2d4c30dc81b545b"
+      "light": "bd8783a7beb23b8c79c826417b851e131ed6761b98719f02c86c9551799e9b62",
+      "dark": "754e562f502dd028b8030a466124c18495ac62105ec29601af648831c5455eee"
      }
     },
     {
@@ -345,14 +345,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.11, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 98.5%\nFDR без поправки: 22.0%\n",
-     "bytes": 19066,
+     "bytes": 19054,
      "files": {
       "light": "interact/c15__alpha__10-light.svg",
       "dark": "interact/c15__alpha__10-dark.svg"
      },
      "sha256": {
-      "light": "56eca83838629ca58e99acbd0d578471cbd527133a1224bb9f8822d4150d2d00",
-      "dark": "51d79eb3208f2217b5dd294b4718001204e3df2d8ef20d4dae50569a8e6263d3"
+      "light": "828cc51007032fd00bae90bf4e4921bebe043720c1aee70a04cb7446eb9ce46f",
+      "dark": "6893cb6338282879dafb0feaa4a27949c99aa4211477a3322c0cc4da70165353"
      }
     },
     {
@@ -361,14 +361,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.12, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 99.1%\nFDR без поправки: 23.3%\n",
-     "bytes": 19062,
+     "bytes": 19054,
      "files": {
       "light": "interact/c15__alpha__11-light.svg",
       "dark": "interact/c15__alpha__11-dark.svg"
      },
      "sha256": {
-      "light": "ea499f79c594e96f8decf36dac0b8218ffd3c158bd7349c9629c16d650b4eef2",
-      "dark": "a5cb2bb78740aea84d4e4fddf53e8a8ebbd66020a517a588a6a7a514dfb67d74"
+      "light": "32f2d2edab282d0621eda778664a566c7786439c3884ea09c6ecc766ee95f5fc",
+      "dark": "1cc7e5a78d477509fc918ac32002c05cdf9f2245516b1048c8a842e159e8fc36"
      }
     },
     {
@@ -377,14 +377,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.13, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 99.4%\nFDR без поправки: 24.6%\n",
-     "bytes": 19062,
+     "bytes": 19046,
      "files": {
       "light": "interact/c15__alpha__12-light.svg",
       "dark": "interact/c15__alpha__12-dark.svg"
      },
      "sha256": {
-      "light": "6b623872f41af8d613c424c7336de2ebb1cd906a6a3187ac215275ef78d2085d",
-      "dark": "526ffa483145a2ec0cce93e853121cc44e32acdc70674b5aad79c11df989589f"
+      "light": "ef0c427ea989b8bde50674fc576a3789e76472b0c3da3305257b498415447e6b",
+      "dark": "a301967c19444376143b2be62535861b81849feba1dd3173f27ed0abbc70abbc"
      }
     },
     {
@@ -393,14 +393,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.14, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 99.6%\nFDR без поправки: 25.9%\n",
-     "bytes": 19058,
+     "bytes": 19050,
      "files": {
       "light": "interact/c15__alpha__13-light.svg",
       "dark": "interact/c15__alpha__13-dark.svg"
      },
      "sha256": {
-      "light": "f7acd36db4052288f0b878f1b905349b2a0bfec45a67e3c818fa36576ed4ceb5",
-      "dark": "8c12386503de2c3f57c97fbd9ec5b5ef966a8679faa637bcf9dbbef830e17b07"
+      "light": "8e373af4987db562238fec343b5ed2d4e5e618d9b27bec8d32571994f0485c49",
+      "dark": "ef53bcdb599f222e76646ba417ba11fa73a04c22a38975bda72543d0e44e5186"
      }
     },
     {
@@ -409,14 +409,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.15, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 99.7%\nFDR без поправки: 27.1%\n",
-     "bytes": 19070,
+     "bytes": 19046,
      "files": {
       "light": "interact/c15__alpha__14-light.svg",
       "dark": "interact/c15__alpha__14-dark.svg"
      },
      "sha256": {
-      "light": "94ff9a5bda091e9938e84abbd15207ffd375b43c4051e39e9d08b035786d7197",
-      "dark": "c051ed3244e3415f6dd0a061cb83b72cab1aff23b004e92ce96289c6acef7fc1"
+      "light": "ddf89a30289d81005afb1f3f26363d52d3304bed041e3b9adff06424f93b4d68",
+      "dark": "644c64b3c3b5fc24c82af35cf9b94e09b374fb83cf9ac21e32692f002f0dc89c"
      }
     },
     {
@@ -425,14 +425,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.16, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 99.7%\nFDR без поправки: 28.3%\n",
-     "bytes": 19066,
+     "bytes": 19046,
      "files": {
       "light": "interact/c15__alpha__15-light.svg",
       "dark": "interact/c15__alpha__15-dark.svg"
      },
      "sha256": {
-      "light": "0377d3b3a83daf7a06f5bebe29b18406cc7f7d8a8581cb1c7bbf43b628fcf9ba",
-      "dark": "6096869a258fb8f6f560cb9f2824b98ed98dbe6e39b582f8c36b6b92df6a2062"
+      "light": "5bc8d869999ef21fdc924c896aae5064077dca67b21d765a0f3f141e2dbba48e",
+      "dark": "ee8c3d82ea813c2d1d88d72b6263d2f0b23b9ae1125800321078ad52ec5b6382"
      }
     },
     {
@@ -441,14 +441,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.17, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 99.8%\nFDR без поправки: 29.5%\n",
-     "bytes": 19062,
+     "bytes": 19046,
      "files": {
       "light": "interact/c15__alpha__16-light.svg",
       "dark": "interact/c15__alpha__16-dark.svg"
      },
      "sha256": {
-      "light": "95eef6b52f55823fb98fe3ab6ab4b0ffb97d213539c4f990307f0a159b25e533",
-      "dark": "79fa6ad9cbcec23e261e2a1ba85d2523a43f5a19c731daddd6e83b9adfdc32c7"
+      "light": "3bb0e6793c2ac62455a09756c636bf404d80fc15c8f9150edb4499212eaae481",
+      "dark": "d5b848dcbc05884cfdc64759513750d10d341b469c579191d4732b7fb29ce0a3"
      }
     },
     {
@@ -463,8 +463,8 @@
       "dark": "interact/c15__alpha__17-dark.svg"
      },
      "sha256": {
-      "light": "fc29c330455224f5ad8e0bc2f88416ffccc9f66f9b964f7adcbafadf455ccb19",
-      "dark": "57ced8c67e4c1317c27f2880e3735a37f1ac50e267908ccc3bda5ddb03bb0d97"
+      "light": "3b350c3215fd9fa96862032f863d8de6c3397680862bd5f25b364fe4e73c9abc",
+      "dark": "c2745c440319b7c3ea57cfae4a6a629e81547eb4b49883dce3367ad62fff7ad2"
      }
     },
     {
@@ -473,14 +473,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.19, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 100.0%\nFDR без поправки: 31.7%\n",
-     "bytes": 19064,
+     "bytes": 19040,
      "files": {
       "light": "interact/c15__alpha__18-light.svg",
       "dark": "interact/c15__alpha__18-dark.svg"
      },
      "sha256": {
-      "light": "38ac1a192b766ef000cc8e3df6ad95fdd6026cea928450b762f61440c97385d2",
-      "dark": "39c1d1f0d214ee4ccabb3b40a0bfbb1d8ed5a8a77f95a6c4777dfce2d42ae1b2"
+      "light": "e80116ae6a8e3f6de6f22a0801f33d3cd1e007f6fccf5fa2411ee0f4025f4426",
+      "dark": "849b1441daef9abee0d67d3390fe50b53703d1caf6e10ac4f1172ee82a0711ef"
      }
     },
     {
@@ -489,14 +489,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 15 (30%), α = 0.2, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 100.0%\nFDR без поправки: 32.7%\n",
-     "bytes": 19056,
+     "bytes": 19044,
      "files": {
       "light": "interact/c15__alpha__19-light.svg",
       "dark": "interact/c15__alpha__19-dark.svg"
      },
      "sha256": {
-      "light": "8b81aeddceedef53b58b1e31a1eb8772ab570ff3b6a4cc4c669147837e6c2f2d",
-      "dark": "1271664163da454b16bd64c0090fd87f422ee6d6a4e8c38940c50d3da1def085"
+      "light": "8ad7585f0df046ead82769bbf6c48780ac86345d1fbdd9112fba13598440b6be",
+      "dark": "4cfa4b224aea49ef0ad8fee924e96d7dda77984f3d49fb0c68858c6f8d5f8c0c"
      }
     }
    ],
@@ -504,13 +504,13 @@
     "light": "interact/c15__alpha__ref-light.svg",
     "dark": "interact/c15__alpha__ref-dark.svg",
     "sha256": {
-     "light": "d8df364011c460cf505cc68b1b879fcc139cdbef74c4513a74f1ec6d9a4781bd",
-     "dark": "a1020d2c26633e1c7ede72db747aaa32afd01e2ece65577c424d51c70f9965f4"
+     "light": "2a8fd9a26729cf2c4b5f895afe2bd471ea43b9ea66fdba1e6071c6c0db3ef4ed",
+     "dark": "d238f98ec04f59999320cdb4034af32e9553d3a3d44539ecb2f16ee5d63e81f1"
     }
    },
    "first_text": "m = 50, реальных эффектов 15 (30%), α = 0.05, сдвиг z = 2.8, 4000 симуляций (SEED = 42)\nFWER без поправки: 84.2%\nFDR без поправки: 12.4%\n",
-   "t_first": 3.7314093310001226,
-   "t_frames": 23.884935652999957,
+   "t_first": 3.500598846003413,
+   "t_frames": 23.513746115000686,
    "params": [
     {
      "name": "alpha",
@@ -678,14 +678,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 10, реальных эффектов 2 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 1.0%, в среднем открытий 1.1\nХолм: доля ложных открытий 1.4%, в среднем открытий 1.2\nBH: доля ложных открытий 3.4%, в среднем открытий 1.3\n",
-     "bytes": 22518,
+     "bytes": 22514,
      "files": {
       "light": "interact/c35__m__0-light.svg",
       "dark": "interact/c35__m__0-dark.svg"
      },
      "sha256": {
-      "light": "1f32b23ffb1569ca0610e8c2ccb520cb5a2645a6a37048ac15cccfbb7555f9fc",
-      "dark": "ee5ad979547080beaeaf551ac99f10a67a726a16c7ff601fdd2616f6f9b5588e"
+      "light": "4bad008f0a3f9396c7cf68b18c8db80da2a659b24572683109cbdc0f22cc6bb4",
+      "dark": "b3879323711086c41401a2b8ed70ac27fd168a93119143cf08c733127ed03a5e"
      }
     },
     {
@@ -694,14 +694,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 20, реальных эффектов 4 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 0.9%, в среднем открытий 1.9\nХолм: доля ложных открытий 0.9%, в среднем открытий 2.0\nBH: доля ложных открытий 3.6%, в среднем открытий 2.7\n",
-     "bytes": 22518,
+     "bytes": 22514,
      "files": {
       "light": "interact/c35__m__1-light.svg",
       "dark": "interact/c35__m__1-dark.svg"
      },
      "sha256": {
-      "light": "25df920465236d5c64e24143a7e1763a14a52be27765c4d56969f00507ccb107",
-      "dark": "3ebbc06e7e84e5b5fd909d69ec98f5e3e45816c996eb70cc6a99453586f663df"
+      "light": "0b3cb6a885c0dc11dda0de8f3885502e67f95f6a3b7825fc1713f5b715e52860",
+      "dark": "acd5e549d65c1165d2031670dbbd2c10deb16dd82dc47ed6233d06fe123bd4bb"
      }
     },
     {
@@ -710,14 +710,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 30, реальных эффектов 6 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 0.9%, в среднем открытий 2.6\nХолм: доля ложных открытий 1.0%, в среднем открытий 2.7\nBH: доля ложных открытий 2.6%, в среднем открытий 3.9\n",
-     "bytes": 22518,
+     "bytes": 22514,
      "files": {
       "light": "interact/c35__m__2-light.svg",
       "dark": "interact/c35__m__2-dark.svg"
      },
      "sha256": {
-      "light": "064a57ee90286d96813c496d67a7d84b038be031b93c1f86a9072e8910e68351",
-      "dark": "0f0b8fc8d06f07929e2d63f273a4225528f0921028fd1ebe9fc7e21a764cbd0d"
+      "light": "3cecfa0d0e4ce5f2b04bdde8073c14df3ea1272d90033460fdbf35a5a4bb42f4",
+      "dark": "9d477ffd7f5ad79e05ae415e6b2236b63c8e53568b7895a1bbade7c5d81e87e5"
      }
     },
     {
@@ -726,14 +726,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 40, реальных эффектов 8 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 0.9%, в среднем открытий 3.3\nХолм: доля ложных открытий 1.0%, в среднем открытий 3.4\nBH: доля ложных открытий 3.2%, в среднем открытий 5.1\n",
-     "bytes": 22518,
+     "bytes": 22514,
      "files": {
       "light": "interact/c35__m__3-light.svg",
       "dark": "interact/c35__m__3-dark.svg"
      },
      "sha256": {
-      "light": "0696a71a00f98813726908153dbb2a6c69d5bc091820b7f1141f143c4e8c8773",
-      "dark": "e32a6ff9a91aa3f2e0e40a58294aa4a4f002285d6cae43e53445d1d3aca4164b"
+      "light": "f30f46692c543eea241ffb1cd8b0abe30eae7f1ff097194b332375ef6a5e8c22",
+      "dark": "e3f684da6784a6a0d72690d6cb3eee4ff6ddcd0d7403ff55b1ad9e9144a5a544"
      }
     },
     {
@@ -742,14 +742,14 @@
      "default": true,
      "kind": "svg",
      "text": "m = 50, реальных эффектов 10 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 0.7%, в среднем открытий 3.8\nХолм: доля ложных открытий 0.8%, в среднем открытий 3.9\nBH: доля ложных открытий 3.1%, в среднем открытий 6.3\n",
-     "bytes": 22518,
+     "bytes": 22514,
      "files": {
       "light": "interact/c35__m__4-light.svg",
       "dark": "interact/c35__m__4-dark.svg"
      },
      "sha256": {
-      "light": "04224de2425dbc47b384333a99e98db7636261b430b95c3548ebe629a1a687ff",
-      "dark": "ce22b7f12deee0a7e54b662e02defc2010af3851c9ad96355717c7e284bf8343"
+      "light": "bfab6e32b5644685789f44aec1032700f0eed9dd807d9d23045f9565c6d8ebbb",
+      "dark": "86873d3f6abd27d6db795bb2506f7c961cd79a10719bfc2fd6b2408ebf80d00d"
      }
     },
     {
@@ -758,14 +758,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 60, реальных эффектов 12 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 1.1%, в среднем открытий 4.4\nХолм: доля ложных открытий 1.1%, в среднем открытий 4.5\nBH: доля ложных открытий 3.8%, в среднем открытий 7.7\n",
-     "bytes": 22518,
+     "bytes": 22514,
      "files": {
       "light": "interact/c35__m__5-light.svg",
       "dark": "interact/c35__m__5-dark.svg"
      },
      "sha256": {
-      "light": "0d2095eb412ee5567ad0cea00271a636f733c2f4d8ff4b30e942b9aa416c5e55",
-      "dark": "be6b228b96c8376533a399667d8fb5bfaa85f6b51909406754a5323cf20e8304"
+      "light": "f6b06ca3c44737e457ceb78a400328ca304d34076c2a061da4246e97aac1b37b",
+      "dark": "9e1dd4774ca150763fdac34eb08fab3f51ee831be6bfb5e77689f42434794843"
      }
     },
     {
@@ -780,8 +780,8 @@
       "dark": "interact/c35__m__6-dark.svg"
      },
      "sha256": {
-      "light": "d01d3346b092d81a24854433ac258ce4d10efad0ce00428f7f72381bf8c8f448",
-      "dark": "e988e5cd98db4461e9cb758b6d63bfb3d09e44afbd534a9cb7151a08e6f0e0a4"
+      "light": "03a09cea427cd58663872728ab0ec52c8635031dcfadc7cbbadbc5fa88de9b79",
+      "dark": "6cc334f3d0c172dec3242f3c198ae6457e353e0647789e5ec3e0ce68cd109d46"
      }
     },
     {
@@ -790,14 +790,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 80, реальных эффектов 16 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 0.8%, в среднем открытий 5.4\nХолм: доля ложных открытий 0.8%, в среднем открытий 5.5\nBH: доля ложных открытий 3.3%, в среднем открытий 9.8\n",
-     "bytes": 22518,
+     "bytes": 22506,
      "files": {
       "light": "interact/c35__m__7-light.svg",
       "dark": "interact/c35__m__7-dark.svg"
      },
      "sha256": {
-      "light": "e46cda556d07048f361fc9150297c44170f88ae030e5ed85f423d138eec4ac5d",
-      "dark": "f580a139c0ba81bc44eb32fc8baece4c6286689da9f6b85a88b719a3c2e838b6"
+      "light": "f951cde646ede8ed559f620d32357897c701f2bb15d1337660b88dccbc58d1ab",
+      "dark": "ba63f45828059aee0531a8bc66db87b6d7d2e5a2ceb28baaedc913d5d33c6ea6"
      }
     },
     {
@@ -806,14 +806,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 90, реальных эффектов 18 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 0.8%, в среднем открытий 6.0\nХолм: доля ложных открытий 0.9%, в среднем открытий 6.1\nBH: доля ложных открытий 3.5%, в среднем открытий 11.6\n",
-     "bytes": 22518,
+     "bytes": 22514,
      "files": {
       "light": "interact/c35__m__8-light.svg",
       "dark": "interact/c35__m__8-dark.svg"
      },
      "sha256": {
-      "light": "0ebd806cccda7378b05f932ab738c696831b39c7699c7936cc206c9b798a1b1c",
-      "dark": "b5c58da2cff9880a1c1a5c74e2dc500875c045e304572350e312d57765455bf0"
+      "light": "3dda1c2c3f730b823e7f7c49784f50fe239efe6bb0619ac7d6bfcc62b250ebbc",
+      "dark": "07b77b98c51673bbf0f2778f61c3959ccce5680a38271ac5bcb21be7a6e6270d"
      }
     },
     {
@@ -822,14 +822,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 100, реальных эффектов 20 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 0.4%, в среднем открытий 5.9\nХолм: доля ложных открытий 0.5%, в среднем открытий 6.0\nBH: доля ложных открытий 3.9%, в среднем открытий 12.6\n",
-     "bytes": 22520,
+     "bytes": 22516,
      "files": {
       "light": "interact/c35__m__9-light.svg",
       "dark": "interact/c35__m__9-dark.svg"
      },
      "sha256": {
-      "light": "1afe4dc280504d8aa83f57d0c919db11d11b321e1954bf00beb2c82626615064",
-      "dark": "b3b94bce37670a4f9e8fd07ef114ba571d605619485f55bcd3970bc3e35eab8d"
+      "light": "d72d370df152887b782c3a5dc202793d99d01f75edb2db937813a4f8e31a3486",
+      "dark": "e3889064b817cd29145a18735d8fe8111a7d6b0e71e8c5fc6fc97c6ce6aef7b8"
      }
     },
     {
@@ -838,14 +838,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 110, реальных эффектов 22 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 0.5%, в среднем открытий 6.5\nХолм: доля ложных открытий 0.5%, в среднем открытий 6.7\nBH: доля ложных открытий 3.8%, в среднем открытий 14.1\n",
-     "bytes": 22520,
+     "bytes": 22516,
      "files": {
       "light": "interact/c35__m__10-light.svg",
       "dark": "interact/c35__m__10-dark.svg"
      },
      "sha256": {
-      "light": "d9a52bdff6af36c8ad738b6dc544039402d2ea1dccd25b863ffe0ad285b2a5b6",
-      "dark": "1b57b24ce8c53ff703b10bdb30e5da19070b0caa4910bc34661ac1164bea63e4"
+      "light": "8b81a8e2786d790fdffc9d2cf6440de223f322798cbf83d8e841a5a9a97fd975",
+      "dark": "2d85d6cadc28a9861674e0f9483e7a6e798f0d11ad6ee401e40c3cad80136193"
      }
     },
     {
@@ -854,14 +854,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 120, реальных эффектов 24 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 0.5%, в среднем открытий 7.1\nХолм: доля ложных открытий 0.6%, в среднем открытий 7.3\nBH: доля ложных открытий 3.8%, в среднем открытий 15.1\n",
-     "bytes": 22520,
+     "bytes": 22516,
      "files": {
       "light": "interact/c35__m__11-light.svg",
       "dark": "interact/c35__m__11-dark.svg"
      },
      "sha256": {
-      "light": "36f46883d240e9e7f8964d6974bb110d63e27322782012d5faba30cd9ea55ee2",
-      "dark": "9df97a09846d1d9d2d38260117a4c8dbceb9b8ad22065793007391a44d4656e8"
+      "light": "7263adec58e427a678e5539bc44c53ded3eb40723c0d54ac203e2c6b8f7f720f",
+      "dark": "4d27201dec0fb2e19c73c485819656e5e68d54162f94fac018aac0eb4167dfa1"
      }
     },
     {
@@ -870,14 +870,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 130, реальных эффектов 26 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 0.2%, в среднем открытий 7.4\nХолм: доля ложных открытий 0.3%, в среднем открытий 7.5\nBH: доля ложных открытий 3.9%, в среднем открытий 16.2\n",
-     "bytes": 22520,
+     "bytes": 22516,
      "files": {
       "light": "interact/c35__m__12-light.svg",
       "dark": "interact/c35__m__12-dark.svg"
      },
      "sha256": {
-      "light": "bea9c18993222a8642945628e00864a2a81addf9751f0bf6827f874ea5a2b773",
-      "dark": "cd099b3763cd92ed3da4ae66c6dc0126d19cade0c14e22d1f43ea5968483521e"
+      "light": "ae8cf033c9bd205751091d8ba5e4fa458116c6ec72762469435e5b3f6372dad2",
+      "dark": "60c2d64e1e09cb944629fe99ba673c304e54d93ceb024b2cfe1931f877ab2283"
      }
     },
     {
@@ -886,14 +886,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 140, реальных эффектов 28 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 0.4%, в среднем открытий 7.9\nХолм: доля ложных открытий 0.4%, в среднем открытий 8.1\nBH: доля ложных открытий 4.3%, в среднем открытий 17.9\n",
-     "bytes": 22520,
+     "bytes": 22516,
      "files": {
       "light": "interact/c35__m__13-light.svg",
       "dark": "interact/c35__m__13-dark.svg"
      },
      "sha256": {
-      "light": "bc53291f8c25f21ac985b6d9d0ce9452cd706472dd263a42a031ce0962a952f7",
-      "dark": "d9ef8e11a45dfd6d37a0eff979d14fd60ed1221fd6cc635c1e3deee990b2f9b3"
+      "light": "d3479d58510837fad749ca90c52a0c1db6eaa30a8ed428d9aac098d5f1a316a5",
+      "dark": "e73f54e04fd9b7e6264e24007f84d2dac88a9619e1a9c5f6c778a32ea01fff2b"
      }
     },
     {
@@ -902,14 +902,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 150, реальных эффектов 30 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 0.3%, в среднем открытий 8.0\nХолм: доля ложных открытий 0.3%, в среднем открытий 8.2\nBH: доля ложных открытий 4.2%, в среднем открытий 19.0\n",
-     "bytes": 22520,
+     "bytes": 22516,
      "files": {
       "light": "interact/c35__m__14-light.svg",
       "dark": "interact/c35__m__14-dark.svg"
      },
      "sha256": {
-      "light": "ae23332a26d5c5a9b106c5138f32cd6cfdbbb5ea3bc936e334bb0bbcaa8bb0bc",
-      "dark": "aabb00fef89efbe62e12213ae13aada0c2be00b917711fe77519290d22eb4404"
+      "light": "81303932558c3200929748d6f7f1bdcdbadcdd766a37962c571528b1561ee839",
+      "dark": "270e209bba61603dc9cdd6f973484d06f0560872eb95404f9218276435f96826"
      }
     },
     {
@@ -918,14 +918,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 160, реальных эффектов 32 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 0.3%, в среднем открытий 8.5\nХолм: доля ложных открытий 0.3%, в среднем открытий 8.6\nBH: доля ложных открытий 4.3%, в среднем открытий 19.9\n",
-     "bytes": 22520,
+     "bytes": 22512,
      "files": {
       "light": "interact/c35__m__15-light.svg",
       "dark": "interact/c35__m__15-dark.svg"
      },
      "sha256": {
-      "light": "a3e9c0def8b2aa0c1b28e2437b007c6fdf90545c9a5ff0e1dc18da9f55fcfa49",
-      "dark": "3546fbffaada627e39c56d4115eb3688b136a99a5b47484cf75c39667e43b8ad"
+      "light": "7c47991f9a4d75ca3a0bef79473791cba24665b92e627de72b4ba128aafbcdfd",
+      "dark": "fedde21d2aaf92a5d0e1be70486e9e432be472587f7a91fd893a4bcb78a90bf9"
      }
     },
     {
@@ -934,14 +934,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 170, реальных эффектов 34 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 0.4%, в среднем открытий 9.0\nХолм: доля ложных открытий 0.4%, в среднем открытий 9.1\nBH: доля ложных открытий 4.3%, в среднем открытий 21.6\n",
-     "bytes": 22520,
+     "bytes": 22512,
      "files": {
       "light": "interact/c35__m__16-light.svg",
       "dark": "interact/c35__m__16-dark.svg"
      },
      "sha256": {
-      "light": "a587ac01d1c5b09d1558d2fc0d27f941ed8aa118ed7f497c8597eff7e3b24fad",
-      "dark": "48a8255f5b8ed4ce6cbd10fb985eec3b71727c4159b5605eeb4718d4d1d6aa91"
+      "light": "f312c798b8826ab6450c1bc806827ca421ed74476ac05648c70b1ddaebb244ff",
+      "dark": "ac5147ecfa09a6c3ea8d224c398290ed89c1a136ae0ec4e7ad8a31e44b2004e2"
      }
     },
     {
@@ -950,14 +950,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 180, реальных эффектов 36 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 0.3%, в среднем открытий 9.2\nХолм: доля ложных открытий 0.4%, в среднем открытий 9.4\nBH: доля ложных открытий 4.0%, в среднем открытий 22.4\n",
-     "bytes": 22520,
+     "bytes": 22516,
      "files": {
       "light": "interact/c35__m__17-light.svg",
       "dark": "interact/c35__m__17-dark.svg"
      },
      "sha256": {
-      "light": "9c1e51aadc1684d113e99ad6deed654e461277ae6e87373bff506bc554294522",
-      "dark": "145f01c3d925cb356466f695b711fb318d30516f32a3d069b05f73e226acf619"
+      "light": "8aebbaab8076c654960c906fd9564bc647a89febba61d358c7fde17605004cf7",
+      "dark": "aaa63dcefb5af8c104fea3b45a3b302834684599d80d63a622bde42c8d14275b"
      }
     },
     {
@@ -966,14 +966,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 190, реальных эффектов 38 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 0.3%, в среднем открытий 9.8\nХолм: доля ложных открытий 0.3%, в среднем открытий 10.0\nBH: доля ложных открытий 4.2%, в среднем открытий 24.3\n",
-     "bytes": 22520,
+     "bytes": 22516,
      "files": {
       "light": "interact/c35__m__18-light.svg",
       "dark": "interact/c35__m__18-dark.svg"
      },
      "sha256": {
-      "light": "c693d830e7613e495f78d11ed7311a9512130e94215dd5f17972055808c57bd8",
-      "dark": "1fa2a49e27fd6707f2c28337b33905f346607054a3b7eb47a7a0d3bbbbbb19f9"
+      "light": "7a6ae12356c8084c796fcef0b26fd08c387e80c6416c3b7186a2850f14910aa8",
+      "dark": "8c87a252fa572671093b56f7dd8fa6635a657a5f6b1f3e37c0409cbe72c981d8"
      }
     },
     {
@@ -982,14 +982,14 @@
      "default": false,
      "kind": "svg",
      "text": "m = 200, реальных эффектов 40 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 0.4%, в среднем открытий 9.8\nХолм: доля ложных открытий 0.4%, в среднем открытий 10.0\nBH: доля ложных открытий 4.0%, в среднем открытий 24.7\n",
-     "bytes": 22520,
+     "bytes": 22516,
      "files": {
       "light": "interact/c35__m__19-light.svg",
       "dark": "interact/c35__m__19-dark.svg"
      },
      "sha256": {
-      "light": "c04f6a42697b04c9ad6aaef42136d4c31120cc60e316c69360b8c68780381dc5",
-      "dark": "c5c06311bb40c180643a736f368d20e9ff180e2723f5d984d5452392a01b87a5"
+      "light": "9966ca4c602bd181087cc17c5bb0d023a1ee6a5c8784e779c4b1cd1833c631c2",
+      "dark": "052aab40069db3794b1d19635f98fd51f728862c249e34160289bb4959d599db"
      }
     }
    ],
@@ -997,13 +997,13 @@
     "light": "interact/c35__m__ref-light.svg",
     "dark": "interact/c35__m__ref-dark.svg",
     "sha256": {
-     "light": "04224de2425dbc47b384333a99e98db7636261b430b95c3548ebe629a1a687ff",
-     "dark": "ce22b7f12deee0a7e54b662e02defc2010af3851c9ad96355717c7e284bf8343"
+     "light": "bfab6e32b5644685789f44aec1032700f0eed9dd807d9d23045f9565c6d8ebbb",
+     "dark": "86873d3f6abd27d6db795bb2506f7c961cd79a10719bfc2fd6b2408ebf80d00d"
     }
    },
    "first_text": "m = 50, реальных эффектов 10 (20%), α = 0.05, сдвиг z = 3, seed = 7, симуляций 200\nБонферрони: доля ложных открытий 0.7%, в среднем открытий 3.8\nХолм: доля ложных открытий 0.8%, в среднем открытий 3.9\nBH: доля ложных открытий 3.1%, в среднем открытий 6.3\n",
-   "t_first": 4.28180571300004,
-   "t_frames": 29.843020097999897,
+   "t_first": 3.8152381380023144,
+   "t_frames": 28.327856507999968,
    "params": [
     {
      "name": "m",
@@ -1178,14 +1178,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 1000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.3352; правило корня: 0.3177; выигрыш 5.2%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.2%, k = 10 — 11.6%\n",
-     "bytes": 21372,
+     "bytes": 21556,
      "files": {
       "light": "interact/c72__N__0-light.svg",
       "dark": "interact/c72__N__0-dark.svg"
      },
      "sha256": {
-      "light": "6e3d71ce45ebcb2fad66ddd172420c8b3ea58c6c554eb70fc174ab412aaf8792",
-      "dark": "aae58ac4481d04d3a20ee4514d7d57a95965854d0d55ab94aed0af7470c43690"
+      "light": "a5bb51ccbc3a4fdf91682b251b7f9c7fb3845824c41d89339dbbe723b4e3e33b",
+      "dark": "1fc4175e319ffc9eefa492a9935b21715dc457b61eb16c87196c353b35f9bad5"
      }
     },
     {
@@ -1194,14 +1194,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 6000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.1364; правило корня: 0.1294; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 22926,
+     "bytes": 23094,
      "files": {
       "light": "interact/c72__N__1-light.svg",
       "dark": "interact/c72__N__1-dark.svg"
      },
      "sha256": {
-      "light": "1b37fb077017cb7b2c7fe7ab5cf2ed12ab3f32a1166d05deb3512411a90b57ce",
-      "dark": "9bfeb38ed65a434bc86664f06e32d92ff4e5a9df4af0d6155ba09cfa6f0950d4"
+      "light": "c61ce7e998235a98a21adebd18d2574fd01e43c2a4f0abab53798f1f1c9e3c0f",
+      "dark": "161282ad59e687cac5c4813de62bf51e37ca6beb0c6423cb2ad021865a4036bf"
      }
     },
     {
@@ -1210,14 +1210,14 @@
      "default": true,
      "kind": "svg",
      "text": "N = 10000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.1056; правило корня: 0.1002; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 22928,
+     "bytes": 23118,
      "files": {
       "light": "interact/c72__N__2-light.svg",
       "dark": "interact/c72__N__2-dark.svg"
      },
      "sha256": {
-      "light": "0af63abce8c860b9ad6f874f6ffa0f433dc8a45d094a29127e12869dc1ea75f2",
-      "dark": "4e146ae4ac52f9e0891887eb7c699af3080b163d2f727c15c7ad613d58439630"
+      "light": "869b248d04ec92e2c3197edc073038b096453556f3e2a33f8ee98cb739207c78",
+      "dark": "cf44fab5a4ec26ecbfec3aa150100acc3a20aeb28de4331d33d73377d4909d4f"
      }
     },
     {
@@ -1226,14 +1226,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 17000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.0810; правило корня: 0.0768; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 22914,
+     "bytes": 23118,
      "files": {
       "light": "interact/c72__N__3-light.svg",
       "dark": "interact/c72__N__3-dark.svg"
      },
      "sha256": {
-      "light": "af14fefc20d1fbaa1cdcccc3fc2ea788e0e61177653bcaedde81f397e0721d50",
-      "dark": "8c65a09bcfd164d0ef7176b8316c04818998268a1b543586d14536f31ed51a15"
+      "light": "f4b29eefe3f036c28dafcdd1e4490e0aec5dace5f718e41672bebc2c4246e726",
+      "dark": "858d976a3a3aaba5773a026aef3fbb4e0a506f3aa9aaa8707ee1174a378cdf29"
      }
     },
     {
@@ -1242,14 +1242,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 22000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.0712; правило корня: 0.0676; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 22930,
+     "bytes": 23118,
      "files": {
       "light": "interact/c72__N__4-light.svg",
       "dark": "interact/c72__N__4-dark.svg"
      },
      "sha256": {
-      "light": "aaa66167fbfd34e4218770ecd07bbb252dfe360748d5c6a2ed143eb99424669c",
-      "dark": "ee56529bfb7624ea2758297b99b681f093fd599da9ae4d52b1e0a44332401fa4"
+      "light": "69bc7c014456c83140e2cd955fe4a3fd023da1867de094ee372b52947ad0c3b4",
+      "dark": "f80344789313b48f9755e3489785cd14b71eabd1620e154db56854f587175216"
      }
     },
     {
@@ -1258,14 +1258,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 27000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.0643; правило корня: 0.0610; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 21388,
+     "bytes": 21576,
      "files": {
       "light": "interact/c72__N__5-light.svg",
       "dark": "interact/c72__N__5-dark.svg"
      },
      "sha256": {
-      "light": "3f741a0966444c5202daa91160e5f137c730d7288b225327a06a415155f14546",
-      "dark": "cc80521a3c70554e22458bffca0d0733820d7ed2ae4c2a30060972f46103547d"
+      "light": "9b339993bffeed2b53020868ffa69203c0f92639221df5887aa8199c0ac319dc",
+      "dark": "f10e8f98a5964ef2588538b89e44848b7d1a097865e7590699fe6c645b0466b5"
      }
     },
     {
@@ -1274,14 +1274,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 32000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.0590; правило корня: 0.0560; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 21370,
+     "bytes": 21566,
      "files": {
       "light": "interact/c72__N__6-light.svg",
       "dark": "interact/c72__N__6-dark.svg"
      },
      "sha256": {
-      "light": "8d22ae01d50a7284886b7916f348bc1059701903611ada513532f5796dab8baa",
-      "dark": "bce346ac836559b96220d1d53ea7535400235b6328223005762274dc8de47f4b"
+      "light": "ffbffec0bdb83bf4dd7d389a68f45a2bb90976ae0098c447db4e361e49b0ca2b",
+      "dark": "676ca17b612c71bee9e216aa79ff5840aa79adc62924d24971f50fd83b13f0e0"
      }
     },
     {
@@ -1290,14 +1290,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 37000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.0549; правило корня: 0.0521; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 21378,
+     "bytes": 21564,
      "files": {
       "light": "interact/c72__N__7-light.svg",
       "dark": "interact/c72__N__7-dark.svg"
      },
      "sha256": {
-      "light": "07c3a006bf67668d9df95c5c699e3c37d2d7f1008d150587e6c4435132d1e2d0",
-      "dark": "0b6456ab485b8cfe63c081b3858a0aee12dcb9a0f2f19d9853aa6b7ce24dacda"
+      "light": "3325171b5bb9edca13f968db58e45c18deac28bc494237b88249080b579ea930",
+      "dark": "f6e75e9dea63b6f27933da9ec42e6a6c58822f0735992293f3837e1efce25d79"
      }
     },
     {
@@ -1306,14 +1306,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 43000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.0509; правило корня: 0.0483; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 22932,
+     "bytes": 23128,
      "files": {
       "light": "interact/c72__N__8-light.svg",
       "dark": "interact/c72__N__8-dark.svg"
      },
      "sha256": {
-      "light": "5854442222d8fbd3565e506105706a3a4cf4624afee39180b5a33ea3b8561e6f",
-      "dark": "e6543886a431c8941f28af1ecf9cc2d11c08b0ce3d42ed613fb38eaa45460949"
+      "light": "7b03f1658ca15ae3112caa5abd495a6f772bf423d4e520335216fbc6188cd517",
+      "dark": "b6ebed13c0630e8193b95d9cb2559c575ee1e0723a4ca8817f5efe7dc11a8ebf"
      }
     },
     {
@@ -1322,14 +1322,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 48000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.0482; правило корня: 0.0457; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 22926,
+     "bytes": 23118,
      "files": {
       "light": "interact/c72__N__9-light.svg",
       "dark": "interact/c72__N__9-dark.svg"
      },
      "sha256": {
-      "light": "f50e7ec89260b5ea37e6d19aa38b235cc02353a5ae96cefbca9e13edf6bd7308",
-      "dark": "e0b63b1cc1a03a59d2379ec102756e742a8fba3ff1c024c97a672c549b084685"
+      "light": "8f1e08c5785b7265547118fd1c78096bad1947207aaf92cf64755edbc5c85021",
+      "dark": "967b16699e240a3cb6273802355841db8e697908ffd7fede3ef8553bcc729994"
      }
     },
     {
@@ -1338,14 +1338,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 53000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.0459; правило корня: 0.0435; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 22928,
+     "bytes": 23128,
      "files": {
       "light": "interact/c72__N__10-light.svg",
       "dark": "interact/c72__N__10-dark.svg"
      },
      "sha256": {
-      "light": "f2076ee96cddfcd89d6f7962e2180d44fdb37a0b8ccabd1a5ec4f3f9313830c7",
-      "dark": "3bbe0312252a3f57d0311fa781d1e633da3ef8008e14698465d5074281691ba7"
+      "light": "4577466b732632f86162430f9f280bf0e28dbb679aa696a3f972a0356b1b93d9",
+      "dark": "a1cb066770c7f2d5c8f21a803889dd4fa4720d541758643d72b5db5aa983eadc"
      }
     },
     {
@@ -1354,14 +1354,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 58000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.0439; правило корня: 0.0416; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 22934,
+     "bytes": 23122,
      "files": {
       "light": "interact/c72__N__11-light.svg",
       "dark": "interact/c72__N__11-dark.svg"
      },
      "sha256": {
-      "light": "7c3b1ca0ee83143d9871dafbec9d1ca65a3a1a573795f4184970a220c1d20bc6",
-      "dark": "a3668b47be1f1ab1146c78d063b66ad87a62abff2debd33990a425c38dfe2713"
+      "light": "932c4e0fad7929e0bab3bb2a618a6e5b0dabc1ff0b95b6356e28e9b9ddc3f37e",
+      "dark": "2ac761fd5ba02f0ab81e99affdb686b091d917894a98ec849fa457c34cc49b2c"
      }
     },
     {
@@ -1370,14 +1370,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 64000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.0417; правило корня: 0.0396; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 22932,
+     "bytes": 23118,
      "files": {
       "light": "interact/c72__N__12-light.svg",
       "dark": "interact/c72__N__12-dark.svg"
      },
      "sha256": {
-      "light": "e82f30a151a0ee5c0f0529ce5fad2ea2baf2189c60beeb5f03fc55b1b807ec2e",
-      "dark": "7f5d4ac481fec75b4bf4d712f1773808fba9eba481d05b7a936b3791e0414c65"
+      "light": "49c9d5abfea6ca379189e9c027be35efdd1697219ddbd08b8eba2af237f91d82",
+      "dark": "8ba21d81946dbc9f511bb36696da60ea7e4fb3d306f1debad0162d08c94fe4e1"
      }
     },
     {
@@ -1386,14 +1386,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 69000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.0402; правило корня: 0.0381; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 22938,
+     "bytes": 23114,
      "files": {
       "light": "interact/c72__N__13-light.svg",
       "dark": "interact/c72__N__13-dark.svg"
      },
      "sha256": {
-      "light": "c048f042ed3e3c7aa631b529c0bbe71c89e72d58fdd7297fc7ab8e6e54f9dcc7",
-      "dark": "b0a5a7741b60957e5cd41b48fdde0aa649e35c54bfe25741dfd53c16a0c4d8b9"
+      "light": "e0b6dde9c27fd1be5142e20859f3582d22202e7e11810cb1dc393ce792510f52",
+      "dark": "dd9b4c168fbb36271fa850299437c9546e020ce462d62fe4bc667d5b0a713659"
      }
     },
     {
@@ -1402,14 +1402,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 74000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.0388; правило корня: 0.0368; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 22930,
+     "bytes": 23112,
      "files": {
       "light": "interact/c72__N__14-light.svg",
       "dark": "interact/c72__N__14-dark.svg"
      },
      "sha256": {
-      "light": "71048c049e76bdd9b6865d17133e28ac66e8d3a9af978df80389b5208a05a00c",
-      "dark": "bfb148a7ecfb09a0667c73c836171aac046649bdbcce00f59b71c769864d1412"
+      "light": "dff0ccd8ebc1a767e0153571278a74dd9d262569ac5fe33d542a634c40f53701",
+      "dark": "8c16ff318b9b66b824255afd40002351e65c2f97b492fa58b5a1a316ae203edd"
      }
     },
     {
@@ -1418,14 +1418,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 79000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.0376; правило корня: 0.0356; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 22926,
+     "bytes": 23118,
      "files": {
       "light": "interact/c72__N__15-light.svg",
       "dark": "interact/c72__N__15-dark.svg"
      },
      "sha256": {
-      "light": "16bcfd01266264e12192929e2086d0fae78bd9de0e7edeb8557002af5fd7e86a",
-      "dark": "b6d46534567212bda032c109142f89c9dbc79be05b91196e176c1262a5e10a45"
+      "light": "679aead38893e52ece565b0007b507769aaea4de2c822675bc16811c5f9e913e",
+      "dark": "98eb533623bccf4b48e4d421a8dfaca591a518a23613ce548f7bb2066a43e619"
      }
     },
     {
@@ -1434,14 +1434,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 84000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.0364; правило корня: 0.0346; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 22930,
+     "bytes": 23124,
      "files": {
       "light": "interact/c72__N__16-light.svg",
       "dark": "interact/c72__N__16-dark.svg"
      },
      "sha256": {
-      "light": "66b20c8ee2404d16a7bc264a2a865f66311585d21cf2029dd6f9fecbd5c02af4",
-      "dark": "79e1d2fe460e5085f472f80bb6c7640bf954be5de40106ae8c8df7cb0602fc58"
+      "light": "620da467e0a8449c970abdc922a2e3bbf90515593a8f9555e1e6d2a58fbee57e",
+      "dark": "af68fff2193fca64ba5d33047bc62a3ae7c111a79ae610bb34c4c9422af74905"
      }
     },
     {
@@ -1450,14 +1450,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 90000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.0352; правило корня: 0.0334; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 22922,
+     "bytes": 23122,
      "files": {
       "light": "interact/c72__N__17-light.svg",
       "dark": "interact/c72__N__17-dark.svg"
      },
      "sha256": {
-      "light": "6291de3c2bfa56acc4d406473dc15c79eea40b14c93e27d7be4eabe5061555ce",
-      "dark": "7cd8a37c89e9f7823035ad89b42a2d37f86ec42d326b1e2f845474ad58d48663"
+      "light": "5e5282b812b1b7e79f69c693679f7cb26e63e4ec138c1c29d535a2658acad000",
+      "dark": "1f3c5c917ec5e742fab9521a7f6edf283ca29368b068033281acdbd96cc668e1"
      }
     },
     {
@@ -1466,14 +1466,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 95000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.0343; правило корня: 0.0325; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 22934,
+     "bytes": 23132,
      "files": {
       "light": "interact/c72__N__18-light.svg",
       "dark": "interact/c72__N__18-dark.svg"
      },
      "sha256": {
-      "light": "20c5b4c3ac3a3b3433b0f2cc554c808c8fa39227e2e14903f93b19c1948aad54",
-      "dark": "b373114fadeeff61d4afaf63dca2324db9e234be6e1949e1a9fd3718bd6ee9d8"
+      "light": "e15b653719899326a4dcfaa4da5cab0f61668b5b02830ccc902f1cc6aa06114e",
+      "dark": "d6830a229faea55b23e6eb997f61cf1c907d80e4f7f02faf4a3ea277b7c4e193"
      }
     },
     {
@@ -1482,14 +1482,14 @@
      "default": false,
      "kind": "svg",
      "text": "N = 100000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.0334; правило корня: 0.0317; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-     "bytes": 22918,
+     "bytes": 23124,
      "files": {
       "light": "interact/c72__N__19-light.svg",
       "dark": "interact/c72__N__19-dark.svg"
      },
      "sha256": {
-      "light": "0145fbea4444bd9254e97424c7120911c6ed3a0a631d542fed85971b7fb72000",
-      "dark": "31c7dc0452d212c81b7b44e4d15c5435443e312adb84dde3f438f59fadffea45"
+      "light": "6361ecc34c91dc25ddb6b2ca55957a8d3225eaa968b119abf9d0bf5251d480f5",
+      "dark": "9de1f7dc8bf3cbff85809dc4816ff0f5728aa5d1ce822a17d553e4503796c548"
      }
     }
    ],
@@ -1497,13 +1497,13 @@
     "light": "interact/c72__N__ref-light.svg",
     "dark": "interact/c72__N__ref-dark.svg",
     "sha256": {
-     "light": "0af63abce8c860b9ad6f874f6ffa0f433dc8a45d094a29127e12869dc1ea75f2",
-     "dark": "4e146ae4ac52f9e0891887eb7c699af3080b163d2f727c15c7ad613d58439630"
+     "light": "869b248d04ec92e2c3197edc073038b096453556f3e2a33f8ee98cb739207c78",
+     "dark": "cf44fab5a4ec26ecbfec3aa150100acc3a20aeb28de4331d33d73377d4909d4f"
     }
    },
    "first_text": "N = 10000, k = 4 тестовых групп, α = 0.05, целевая мощность 80%\nMDE равномерного деления: 0.1056; правило корня: 0.1002; выигрыш 5.1%\nВыигрыш в MDE по k: k = 1 — 0.0%, k = 4 — 5.1%, k = 10 — 11.3%\n",
-   "t_first": 2.7015532330001406,
-   "t_frames": 20.304658496000002,
+   "t_first": 1.7176784169969324,
+   "t_frames": 16.266910305999772,
    "params": [
     {
      "name": "N",
@@ -1533,5 +1533,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "23cc919e24c5d85390188d682884d70bd9132cab37bd6014bf3e79c80b0223dc"
+ "cache_key": "ec12cbffc1041de329fb910b610046741c616226512ba78c8dad8649d7424100"
 }

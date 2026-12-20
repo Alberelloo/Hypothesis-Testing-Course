@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "after": "VIS-07",
+  "after": "VIS-16",
   "pilot_slugs": [
     "l06",
     "l07",
@@ -15,7 +15,7 @@
       "kegel_violations": 0,
       "foreign_color_figures": 2,
       "foreign_color_interact": 0,
-      "aspect_non_d3": 5,
+      "aspect_non_d3": 6,
       "aspect_non_d3_interact": 21,
       "duplicate_static_interact": 0,
       "missing_paragraph": 0
@@ -42,7 +42,7 @@
       "foreign_color_figures": 1,
       "foreign_color_interact": 0,
       "aspect_non_d3": 6,
-      "aspect_non_d3_interact": 6,
+      "aspect_non_d3_interact": 11,
       "duplicate_static_interact": 0,
       "missing_paragraph": 0
     }

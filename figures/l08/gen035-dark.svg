@@ -71,47 +71,47 @@ z
    </g>
    <g id="text_1">
     <g id="patch_6">
-     <path d="M 107.393162 93.39301 
-L 123.161912 93.39301 
-L 123.161912 82.077385 
-L 107.393162 82.077385 
+     <path d="M 105.00735 95.105064 
+L 125.547724 95.105064 
+L 125.547724 80.365331 
+L 105.00735 80.365331 
 z
 " style="fill: #181c22"/>
     </g>
-    <text style="font-size: 10px; font-family: 'Inter'; text-anchor: middle; fill: #e8eaed" x="115.277537" y="90.352385" transform="rotate(-0 115.277537 90.352385)">1/2</text>
+    <text style="font-size: 13.026px; font-family: 'Inter'; text-anchor: middle; fill: #e8eaed" x="115.277537" y="91.144346" transform="rotate(-0 115.277537 91.144346)">1/2</text>
    </g>
    <g id="text_2">
     <g id="patch_7">
-     <path d="M 209.466333 105.74164 
-L 225.235083 105.74164 
-L 225.235083 94.426015 
-L 209.466333 94.426015 
+     <path d="M 207.080521 107.453694 
+L 227.620895 107.453694 
+L 227.620895 92.713961 
+L 207.080521 92.713961 
 z
 " style="fill: #181c22"/>
     </g>
-    <text style="font-size: 10px; font-family: 'Inter'; text-anchor: middle; fill: #e8eaed" x="217.350708" y="102.701015" transform="rotate(-0 217.350708 102.701015)">1/2</text>
+    <text style="font-size: 13.026px; font-family: 'Inter'; text-anchor: middle; fill: #e8eaed" x="217.350708" y="103.492976" transform="rotate(-0 217.350708 103.492976)">1/2</text>
    </g>
    <g id="text_3">
     <g id="patch_8">
-     <path d="M 112.243944 181.802615 
-L 118.311131 181.802615 
-L 118.311131 170.48699 
-L 112.243944 170.48699 
+     <path d="M 111.325978 183.514669 
+L 119.229097 183.514669 
+L 119.229097 168.774936 
+L 111.325978 168.774936 
 z
 " style="fill: #181c22"/>
     </g>
-    <text style="font-size: 10px; font-family: 'Inter'; text-anchor: middle; fill: #e8eaed" x="115.277537" y="178.76199" transform="rotate(-0 115.277537 178.76199)">1</text>
+    <text style="font-size: 13.026px; font-family: 'Inter'; text-anchor: middle; fill: #e8eaed" x="115.277537" y="179.553951" transform="rotate(-0 115.277537 179.553951)">1</text>
    </g>
    <g id="text_4">
     <g id="patch_9">
-     <path d="M 214.317114 169.453985 
-L 220.384302 169.453985 
-L 220.384302 158.13836 
-L 214.317114 158.13836 
+     <path d="M 213.399149 171.166039 
+L 221.302267 171.166039 
+L 221.302267 156.426306 
+L 213.399149 156.426306 
 z
 " style="fill: #181c22"/>
     </g>
-    <text style="font-size: 10px; font-family: 'Inter'; text-anchor: middle; fill: #e8eaed" x="217.350708" y="166.41336" transform="rotate(-0 217.350708 166.41336)">1</text>
+    <text style="font-size: 13.026px; font-family: 'Inter'; text-anchor: middle; fill: #e8eaed" x="217.350708" y="167.205321" transform="rotate(-0 217.350708 167.205321)">1</text>
    </g>
    <g id="PathCollection_1">
     <path d="M 174.6 75.243941 
@@ -166,20 +166,20 @@ z
 " clip-path="url(#p2d98c4bd3e)" style="fill: #4c72b0"/>
    </g>
    <g id="text_5">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(168.120312 52.834087)">H1</text>
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(165.227656 64.681774)">α/5</text>
+    <text style="font-weight: 700; font-size: 14.3286px; font-family: 'Inter'; fill: #ffffff" transform="translate(166.159559 51.912689)">H1</text>
+    <text style="font-weight: 700; font-size: 14.3286px; font-family: 'Inter'; fill: #ffffff" transform="translate(162.391585 67.345487)">α/5</text>
    </g>
    <g id="text_6">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(64.954017 128.895062)">H2</text>
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(59.690345 140.74275)">2α/5</text>
+    <text style="font-weight: 700; font-size: 14.3286px; font-family: 'Inter'; fill: #ffffff" transform="translate(62.662484 127.973664)">H2</text>
+    <text style="font-weight: 700; font-size: 14.3286px; font-family: 'Inter'; fill: #ffffff" transform="translate(55.806025 143.406462)">2α/5</text>
    </g>
    <g id="text_7">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(269.014421 128.895062)">H3</text>
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(267.300827 140.74275)">α/5</text>
+    <text style="font-weight: 700; font-size: 14.3286px; font-family: 'Inter'; fill: #ffffff" transform="translate(266.696883 127.973664)">H3</text>
+    <text style="font-weight: 700; font-size: 14.3286px; font-family: 'Inter'; fill: #ffffff" transform="translate(264.464756 143.406462)">α/5</text>
    </g>
    <g id="text_8">
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(166.771953 204.956038)">H4</text>
-    <text style="font-weight: 700; font-size: 11px; font-family: 'Inter'; fill: #ffffff" transform="translate(165.227656 216.803726)">α/5</text>
+    <text style="font-weight: 700; font-size: 14.3286px; font-family: 'Inter'; fill: #ffffff" transform="translate(164.403186 204.03464)">H4</text>
+    <text style="font-weight: 700; font-size: 14.3286px; font-family: 'Inter'; fill: #ffffff" transform="translate(162.391585 219.467438)">α/5</text>
    </g>
   </g>
  </g>

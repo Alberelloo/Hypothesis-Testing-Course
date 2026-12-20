@@ -126,6 +126,9 @@ plt.rcParams['mathtext.fallback'] = 'None'
 # правило кегля pt >= 13 * width_pt / 900 (рендер в колонку 900 px даёт >= 13 px).
 _DEFAULT_FIGSIZE21 = (9.0, 5.0)
 _DEFAULT_FONT_SIZE21 = 9.5
+# VIS-16 (ADR 0047 D3, ревизия 11): порог минимального кегля сохранённой светлой SVG (единицы viewBox)
+# в дополнение к VIS-6 (max font-size × 900 / viewBox_width >= 13).
+_MIN_FONT_PX21 = 13.0
 _FONT_SIZE_KEYS21 = ('font.size', 'axes.titlesize', 'axes.labelsize', 'xtick.labelsize',
                      'ytick.labelsize', 'legend.fontsize', 'legend.title_fontsize', 'figure.titlesize')
 plt.rcParams['figure.figsize'] = list(_DEFAULT_FIGSIZE21)
@@ -214,6 +217,17 @@ def _svg_font_ratio21(path):
     return max(_sizes) * 900.0 / _width
 
 
+def _svg_min_font21(path):
+    """VIS-16: min font-size (единицы viewBox) сохранённой светлой фигуры; None — текста нет.
+
+    Те же два regex, что env/build.py::_svg_min_font (источник метрики figure_min_fonts курса)."""
+    with open(path, encoding='utf-8') as _f:
+        _text = _f.read()
+    _sizes = [float(_x) for _x in _re.findall(r'font-size:\s*([0-9.]+)px', _text)]
+    _sizes += [float(_x) for _x in _re.findall(r'font-size="([0-9.]+)"', _text)]
+    return min(_sizes) if _sizes else None
+
+
 def _save_light21(fig, lp, is_heavy):
     if is_heavy:
         fig.savefig(lp, format='png', dpi=__PNG_DPI__, bbox_inches='tight')
@@ -224,17 +238,23 @@ def _save_light21(fig, lp, is_heavy):
 
 
 def _enforce_min_font21(fig, lp):
-    """VIS-6: max font-size × 900 / viewBox_width ≥ 13 для сохранённой светлой фигуры.
+    """VIS-6: max ratio ≥ 13 и VIS-16: min font-size ≥ 13,0 (обе темы, т.к. dark — restyle той же
+    фигуры; `figure_min_fonts` = min light-SVG).
 
-    Правило D3 pt ≥ 13 × width_pt / 900 считается от фактического viewBox (bbox_inches='tight' может быть шире
-    figsize и/или текст задан явным fontsize в ноутбуке). Если после сохранения правило нарушено, все тексты
-    фигуры масштабируются (иерархия кеглей сохраняется) и снимок пересохраняется; figsize не меняется.
+    VIS-6: max font-size × 900 / viewBox_width ≥ 13; VIS-16: min font-size ≥ 13,0 (единицы viewBox).
+    Правило D3 pt ≥ 13 × width_pt / 900 считается от фактического viewBox (bbox_inches='tight' может быть
+    шире figsize и/или текст задан явным fontsize в ноутбуке). Если после сохранения нарушено любое из
+    условий, все тексты фигуры масштабируются одним множителем (иерархия кеглей сохраняется) и снимок
+    пересохраняется; figsize не меняется.
     """
+    min_raw = _svg_min_font21(lp)
     ratio = _svg_font_ratio21(lp)
     for _ in range(8):
-        if ratio is None or ratio >= 13.0:
+        if min_raw is None or ratio is None:
             return ratio
-        factor = 13.0 / ratio * 1.002
+        if min_raw >= _MIN_FONT_PX21 and ratio >= _MIN_FONT_PX21:
+            return ratio
+        factor = max(_MIN_FONT_PX21 / min_raw, _MIN_FONT_PX21 / ratio) * 1.002
         for _t in fig.findobj(_Text21):
             try:
                 _size = _t.get_fontsize()
@@ -242,9 +262,23 @@ def _enforce_min_font21(fig, lp):
                 continue
             if _size and _size > 0:
                 _t.set_fontsize(_size * factor)
-        _save_light21(fig, lp, False)
+        # Пересохраняем только SVG: PNG-копия живого interact-вызова (ENV-47, `_png_copy`) — эталон
+        # PNG-кадров, а PNG-кадры не масштабируются (VIS-16); перезапись сделала бы эталон другим.
+        fig.savefig(lp, format='svg', bbox_inches='tight', metadata={"Date": None})
+        min_raw = _svg_min_font21(lp)
         ratio = _svg_font_ratio21(lp)
     return ratio
+
+
+def _text_sizes21(fig):
+    """Снимок кеглей всех Text фигуры: возвращает PNG-эталону живого вызова исходный кегль (VIS-16)."""
+    _out = []
+    for _t in fig.findobj(_Text21):
+        try:
+            _out.append((_t, _t.get_fontsize()))
+        except Exception:
+            continue
+    return _out
 
 
 def _capture_open(after_light):
@@ -253,6 +287,7 @@ def _capture_open(after_light):
     shots = []
     is_heavy = (_cur_source[0] in _heavy_sources) or ((_cur_source[0] or '').rstrip() in _heavy_sources)
     fmt = 'png' if is_heavy else 'svg'
+    orig_sizes = {}
     for num in fignums:
         fig = plt.figure(num)
         idx = _seq[0]
@@ -263,6 +298,8 @@ def _capture_open(after_light):
         else:
             lp = _capture_dir + "/fig_%03d_light.svg" % idx
             _save_light21(fig, lp, False)
+            if _png_copy[0]:
+                orig_sizes[idx] = _text_sizes21(fig)   # PNG-эталон — в исходном кегле (VIS-16)
             _enforce_min_font21(fig, lp)
         shots.append((num, idx))
     after_light()
@@ -277,6 +314,11 @@ def _capture_open(after_light):
             fig.savefig(dp, format='svg', bbox_inches='tight', transparent=True,
                         metadata={"Date": None})
             if _png_copy[0]:
+                for _t, _s in orig_sizes.get(idx) or []:
+                    try:
+                        _t.set_fontsize(_s)   # эталон PNG-кадров не масштабируется (VIS-16)
+                    except Exception:
+                        pass
                 fig.savefig(dp[:-4] + '.png', format='png', dpi=__PNG_DPI__, bbox_inches='tight',
                             transparent=True)
         plt.close(fig)

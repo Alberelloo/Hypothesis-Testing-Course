@@ -3,7 +3,7 @@
  "lesson": "П4. Последовательное тестирование",
  "notebook_sha256": "af2133791e6f2600505506fea3126f2b171e519c3736b6b50fc268674b940b69",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
- "tool_sha256": "25a05e1ee5961279a49880c1b3e598978f7e0bab10c3c70657375ed8de571cfa",
+ "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
   {
@@ -23,23 +23,23 @@
   {
    "cell": "cell-032",
    "light": "cell-032-light.svg",
-   "light_sha256": "9d91d57a888924d9f33a199de2f0b585cdf8081fb7bb749e17e8faaa25f30a92",
+   "light_sha256": "8bd1056b90e42a8a44bc4ac5398487755cdfa15b1f98eb37a7e2ac3255a9dc2d",
    "dark": "cell-032-dark.svg",
-   "dark_sha256": "3ef88c8ec1947f67d44e73d17c39562c6c48a4170f8f1626f91313e60963aa7d"
+   "dark_sha256": "36e135fb3c6a5df2119bceb2b114d62e4f0a44896f4f469f63bf46716a2a1c16"
   },
   {
    "cell": "cell-040",
    "light": "cell-040-light.svg",
-   "light_sha256": "ad621553a636ffbc018633570fa7928d645f1965f5c0222636ae6f363e1a47e9",
+   "light_sha256": "58dbc3fcf99453dea895505ea1b64a46aa3e60488eb9dfe73621e5cae9b7f5a4",
    "dark": "cell-040-dark.svg",
-   "dark_sha256": "ce15bdbefa253ee07c33c9dd87df7fd77d808165307be1ed497ec87962ef19f0"
+   "dark_sha256": "8853b628880346260cc3f89fbcb0cc1910c6cac5f408e8fceae409b36749bb6f"
   },
   {
    "cell": "cell-057",
    "light": "cell-057-light.svg",
-   "light_sha256": "a709bb58b1ffd94a7eaccbe8dff9a023a24bcafb28a1af0363db876522f8dcaa",
+   "light_sha256": "5cfe2dec2f212c6d87e54573df4aca6045c8a9751d8f0b77146280bbf5eca5a2",
    "dark": "cell-057-dark.svg",
-   "dark_sha256": "50255ecf561b60864bb4bb806e5dce1dd06d3b7e886205a14e14346e3352eb21"
+   "dark_sha256": "0edc1df7578d316897f45454764777ddbedc3ac16c1c1cd996b2227f843238d6"
   },
   {
    "cell": "cell-063",
@@ -51,18 +51,18 @@
   {
    "cell": "cell-073",
    "light": "cell-073-light.svg",
-   "light_sha256": "12832bad4eadae5bbb46c1f61498d494f57c235ac991b47ee9e94dba144fe818",
+   "light_sha256": "b12c0632aaee2f871143a133825b0775f208b253d8a4d8526041a75ad530210a",
    "dark": "cell-073-dark.svg",
-   "dark_sha256": "4d8dfd4a2f27f34503327f4daf4111ea71a9bb1ac47b7dc03113b4e77ea8a1a9"
+   "dark_sha256": "741e1d95b3d2b7d5b5750b956a973fa6e4f18e3793041c368f455e1f44e58388"
   },
   {
    "cell": "cell-083",
    "light": "cell-083-light.svg",
-   "light_sha256": "ea90314039fd485bbb5b74eecb461f7b5e804d50c506fbb12de5498f7d2e3467",
+   "light_sha256": "17755875ffa42579a93d1c0a0b28e28b20e6bf294e816cc1f801e8fbc0783a7d",
    "dark": "cell-083-dark.svg",
-   "dark_sha256": "6e967c13fbe2d427ca4ae4f8b037d3166217db492046956038a59df4bf4f47ce"
+   "dark_sha256": "f290999e59bdcbfd28dc0ddca3cfe1ad9ff2173ce419347de27d4048466cdd41"
   }
  ],
  "interact": [],
- "cache_key": "f567c78deab34d8a2cc8767a27b44237bbbc28f8a8d2516c19c566c5dbbfd3fa"
+ "cache_key": "0537bf1b869fda7a3e5bb82ac83c25f7abda69c9b0622d1a6b0003df900a1412"
 }
