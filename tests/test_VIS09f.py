@@ -1759,6 +1759,9 @@ def test_inv_vis146_rebuild_only_manifests():
         bad = copy.deepcopy(man)
         bad['docker_image_id'] = 'sha256:' + '0' * 64
         assert _vis146_manifest_problems(slug, bad, base_man), f'{slug}: подмена docker_image_id не поймана'
+        bad = copy.deepcopy(man)
+        bad['t_first'] = 0
+        assert _vis146_manifest_problems(slug, bad, base_man), f'{slug}: посторонний ключ манифеста не пойман'
         # STALE: манифест с иным cache_key не проходит _manifest_ok (свежесть держится ключом)
         assert not figbuild._manifest_ok(FIG / slug / 'manifest.json', '0' * 64), f'{slug}: STALE не пойман'
     assert _fig_tree_problems({'figures/l02/c100-light.svg': b'mutant'}), 'подмена SVG не поймана'

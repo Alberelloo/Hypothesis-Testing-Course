@@ -14,6 +14,7 @@ import json
 import re
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -39,7 +40,8 @@ DENSE = [
     ('l16', 'l16-fisher-region'), ('l16', 'l16-fisher-region-0051'), ('l16', 'l16-fisher-swap'),
     ('l17', 'cell-035'), ('l17', 'cell-046'),
 ]
-HEAVY_CELLS = {'l01': 2, 'l09': 1, 'l12': 1, 'p1': 1, 'p3': 1}
+HEAVY_CELL_IDS = {('l01', 'Gf7CoFW24qyR'): 2, ('l09', 'TwqqpRb125sI'): 1, ('l12', 'gen038'): 1,
+                  ('p1', '6138f219'): 1, ('p3', 'cell-008'): 1}
 SHOTS_DIR = ROOT / 'site_out' / 'vis16-shots'
 REPORT_MD = ROOT / 'reports' / 'coder-VIS-16.md'
 
@@ -99,6 +101,33 @@ def _lesson_data(env_dir, manifest):
 
 def _report():
     return json.loads(REPORT_PATH.read_text(encoding='utf-8'))
+
+
+def _equal_base_bytes(rel, data):
+    """VIS-148: байты текущего файла равны его байтам в базе границ (BASE)."""
+    base = _git_bytes(BASE, rel)
+    return base is not None and _sha_bytes(base) == _sha_bytes(data)
+
+
+def _manifest_fresh_problems(m, build, lesson, path, req_sha):
+    """VIS-143: свежесть манифеста — tool/notebook/requirements sha == текущим файлам/инструменту, cache_key,
+    _manifest_ok; любой расхождение — проблема (для детекторов подмены полей)."""
+    problems = []
+    nb_sha, req, tool = build._env_hashes(lesson)
+    if tool != VIS16_TOOL_SHA:
+        problems.append(f'tool_sha {tool} != VIS16_TOOL_SHA')
+    if m.get('tool_sha256') != tool:
+        problems.append('tool_sha256 != _env_hashes')
+    if req != req_sha or m.get('requirements_sha256') != req:
+        problems.append('requirements_sha256 != sha256(requirements-tests.txt)')
+    if m.get('notebook_sha256') != nb_sha:
+        problems.append('notebook_sha256 != sha256(ноутбука)')
+    key = build._cache_key(nb_sha, req, tool, m.get('docker_image_id') or '')
+    if m.get('cache_key') != key:
+        problems.append('cache_key не сходится с хешами')
+    if not build._manifest_ok(path, key):
+        problems.append('_manifest_ok false')
+    return problems
 
 
 def _slide_tokens():
@@ -195,24 +224,37 @@ def test_inv_vis143_manifest_counts_and_svg_min_fonts():
 
 
 def test_inv_vis143_manifests_fresh_and_verify_clean():
-    """VIS-143: tool_sha256 24 манифестов == _env_hashes == VIS16_TOOL_SHA; notebook_sha256/requirements_sha256
-    текущим файлам; cache_key = _cache_key; _manifest_ok; _verify_lesson пуст для всех 24 (без docker)."""
+    """VIS-143: tool_sha256 24 манифестов == _env_hashes == VIS16_TOOL_SHA; notebook_sha256/requirements_sha256/
+    docker_image_id прежние (== базе); cache_key = _cache_key; _manifest_ok; _verify_lesson пуст для всех 24
+    (без docker); детекторы подмены полей манифеста (tool_sha256/notebook_sha256/requirements_sha256/cache_key) —
+    красные."""
     build = _load_fig_build()
     req_sha = _sha_bytes((TESTS / 'requirements-tests.txt').read_bytes())
+    checked = 0
     for slug in SLUGS:
         p = FIG / slug / 'manifest.json'
         m = json.loads(p.read_text(encoding='utf-8'))
         lesson = build._find_lesson(slug)
-        nb_sha, req, tool = build._env_hashes(lesson)
-        assert tool == VIS16_TOOL_SHA, (slug, tool)
-        assert m.get('tool_sha256') == tool, slug
-        assert req == req_sha and m.get('requirements_sha256') == req, slug
-        assert m.get('notebook_sha256') == nb_sha, slug
-        key = build._cache_key(nb_sha, req, tool, m.get('docker_image_id') or '')
-        assert m.get('cache_key') == key, (slug, m.get('cache_key'), key)
-        assert build._manifest_ok(p, key), f'{slug}: _manifest_ok false'
+        fresh = _manifest_fresh_problems(m, build, lesson, p, req_sha)
+        assert fresh == [], (slug, fresh)
         probs = build._verify_lesson(slug, lesson, FIG / slug)
         assert probs == [], (slug, probs[:5])
+        base_m = json.loads(_git_text(BASE, f'figures/{slug}/manifest.json'))
+        assert m.get('requirements_sha256') == base_m.get('requirements_sha256'), slug
+        assert m.get('docker_image_id') == base_m.get('docker_image_id'), slug
+        assert m.get('notebook_sha256') == base_m.get('notebook_sha256'), slug
+        checked += 1
+    assert checked == 24, checked
+    # детекторы: подмена поля манифеста — красный; STALE cache_key — _manifest_ok false
+    p16 = FIG / 'l16' / 'manifest.json'
+    m16 = json.loads(p16.read_text(encoding='utf-8'))
+    lesson16 = build._find_lesson('l16')
+    assert _manifest_fresh_problems(m16, build, lesson16, p16, req_sha) == []
+    for field in ('tool_sha256', 'notebook_sha256', 'requirements_sha256', 'cache_key'):
+        bad = dict(m16)
+        bad[field] = '0' * 64
+        assert _manifest_fresh_problems(bad, build, lesson16, p16, req_sha), f'подмена {field} не поймана'
+    assert not build._manifest_ok(p16, '0' * 64), 'STALE cache_key не пойман'
 
 
 def test_inv_vis143_built_data_min_fonts(built_site):
@@ -221,7 +263,7 @@ def test_inv_vis143_built_data_min_fonts(built_site):
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
-    values, nones, none_cells = [], [], {}
+    values, nones = [], {}
     for slug, data in datas.items():
         for cell in data.get('cells') or []:
             vals = cell.get('figure_min_fonts')
@@ -229,13 +271,13 @@ def test_inv_vis143_built_data_min_fonts(built_site):
                 continue
             for v in vals:
                 if v is None:
-                    nones.append((slug, cell.get('id')))
-                    none_cells[slug] = none_cells.get(slug, 0) + 1
+                    key = (slug, cell.get('id'))
+                    nones[key] = nones.get(key, 0) + 1
                 else:
                     values.append((slug, cell.get('id'), v))
     assert len(values) == 197, len(values)
-    assert len(nones) == 6, nones
-    assert none_cells == HEAVY_CELLS, none_cells
+    assert sum(nones.values()) == 6, nones
+    assert nones == HEAVY_CELL_IDS, nones
     bad = [(s, c, v) for s, c, v in values if not isinstance(v, (int, float)) or isinstance(v, bool) or v < MIN_FONT]
     assert bad == [], bad[:10]
     assert min(v for _s, _c, v in values) >= MIN_FONT
@@ -298,6 +340,14 @@ def test_inv_vis143_mechanism_and_detectors():
     # мутант: понизить порог в копии шаблона
     mut = runner_src.replace('_MIN_FONT_PX21 = 13.0', '_MIN_FONT_PX21 = 12.0', 1)
     assert mut != runner_src and _runner_mechanism_problems(mut), 'понижение порога не поймано'
+    # мутант «не масштабировать по min»: условие выхода без min и множитель без min
+    mut_nomin = runner_src.replace('min_raw >= _MIN_FONT_PX21 and ratio >= _MIN_FONT_PX21',
+                                   'ratio >= _MIN_FONT_PX21', 1)
+    assert mut_nomin != runner_src and _runner_mechanism_problems(mut_nomin), 'снятие min-условия не поймано'
+    mut_factor = runner_src.replace('max(_MIN_FONT_PX21 / min_raw, _MIN_FONT_PX21 / ratio) * 1.002',
+                                    '_MIN_FONT_PX21 / ratio * 1.002', 1)
+    assert mut_factor != runner_src and _runner_mechanism_problems(mut_factor), \
+        'множитель без min-ветки не пойман'
     # мутант: подменить font-size в копии реального SVG
     real = (FIG / 'l16' / 'l16-fisher-pairs-light.svg').read_text(encoding='utf-8')
     assert min_font_problems(real) == []
@@ -508,7 +558,9 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     assert mf18 is not None and mf18 >= MIN_FONT, mf18
     assert mf18 * slot18 / build.SLIDE_FIG_VB < tokens['font']['min'], (mf18, slot18)
     assert mf18 * (tokens['canvas']['w'] - 2 * tokens['canvas']['pad']) / build.SLIDE_FIG_VB >= tokens['font']['min']
-    # text_chars/ячейки 02 и 16: пересчёт из source совпадает (не изменились)
+    # text_chars/ячейки 02 и 16: пересчёт из source совпадает (не изменились); ячейки слайдов совпадают
+    # с пересборкой из сырых ноутбуков (ноутбуки и env/build.py байт-равны базе — VIS-148)
+    fig_build = _load_fig_build()
     for slug in ('l02', 'l16'):
         data = datas[slug]
         by_i = {c['i']: c for c in data['cells']}
@@ -516,7 +568,12 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
             md = [i for i in s['cells'] if by_i[i].get('type') == 'markdown']
             tc = sum(build._text_chars(by_i[i].get('source') or '') for i in md)
             assert s['text_chars'] == tc, (slug, s['n'])
-            assert list(s['cells']) == list(s['cells'])
+        folder = fig_build._find_lesson(slug)
+        nb = json.loads(fig_build._nb_path(folder).read_text(encoding='utf-8'))
+        lesson = types.SimpleNamespace(id=slug, slug=slug, notebook=fig_build._nb_path(folder), folder=folder)
+        fresh = build.build_lesson_data(nb, lesson, practice_info=None)
+        assert [s['cells'] for s in fresh['deck']['slides']] == [s['cells'] for s in data['deck']['slides']], slug
+        assert [c.get('source') for c in fresh['cells']] == [c.get('source') for c in data['cells']], slug
 
 
 def test_inv_vis147_detectors_hero_mutants(built_site):
@@ -554,6 +611,10 @@ def test_inv_vis147_detectors_hero_mutants(built_site):
     d4 = copy.deepcopy(datas)
     d4['l08']['deck']['slides'][18]['layout'] = 'hero'
     assert _layout_problems(d4, build, tokens), 'подмена layout l08[18] → hero не поймана'
+    # 3б) снятие hero у реального героя (layout text) — пересчёт даёт hero, проверка красная
+    d6 = copy.deepcopy(datas)
+    d6['l02']['deck']['slides'][7]['layout'] = 'text'
+    assert _layout_problems(d6, build, tokens), 'снятие hero у l02[7] не поймано'
     # 4) min_font None у героя — герой остаётся (правило прежнее)
     d5 = copy.deepcopy(datas)
     c = hero_cell(d5, 'l02', 7)
@@ -729,8 +790,7 @@ def test_inv_vis148_boundaries_and_frozen_areas():
     assert len(nbs) == 24, len(nbs)
     for path in nbs:
         rel = path.relative_to(ROOT).as_posix()
-        base = _git_bytes(BASE, rel)
-        assert base is not None and _sha_bytes(base) == _sha_bytes(path.read_bytes()), rel
+        assert _equal_base_bytes(rel, path.read_bytes()), rel
     build = _load_fig_build()
     for slug in SLUGS:
         m = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
@@ -741,11 +801,10 @@ def test_inv_vis148_boundaries_and_frozen_areas():
     frozen_prefixes = ('env/', 'design/', 'course_viz/', 'site/')
     base_files = (_git('ls-tree', '-r', '--name-only', BASE, '--', *frozen_prefixes) or b'').decode('utf-8').splitlines()
     for rel in base_files:
-        base = _git_bytes(BASE, rel)
         cur = ROOT / rel
         if rel.endswith(('.pyc',)) or '/__pycache__/' in rel:
             continue
-        assert cur.is_file() and base is not None and _sha_bytes(cur.read_bytes()) == _sha_bytes(base), rel
+        assert cur.is_file() and _equal_base_bytes(rel, cur.read_bytes()), rel
     # новых файлов в замороженных областях нет (кроме ignored)
     status = (_git('status', '--porcelain', '--', *frozen_prefixes) or b'').decode('utf-8').splitlines()
     novi = [ln for ln in status if ln and not (ln.startswith('??') and '/__pycache__/' in ln)]
@@ -758,25 +817,23 @@ def test_inv_vis148_boundaries_and_frozen_areas():
         'tests/test_VIS135.py', 'tests/test_VIS136.py', 'tests/test_VIS13.py',
     ]
     for rel in frozen_exact:
-        base = _git_bytes(BASE, rel)
-        assert base is not None and _sha_bytes((ROOT / rel).read_bytes()) == _sha_bytes(base), rel
+        assert _equal_base_bytes(rel, (ROOT / rel).read_bytes()), rel
     for slug in SLUGS:
         rel = f'figures/{slug}/numbers.md'
         if (ROOT / rel).is_file():
-            base = _git_bytes(BASE, rel)
-            assert base is not None and _sha_bytes((ROOT / rel).read_bytes()) == _sha_bytes(base), rel
+            assert _equal_base_bytes(rel, (ROOT / rel).read_bytes()), rel
     # 4) TOOL_FILES: изменён только figures/runner.py
     tool_files = ['figures/runner.py', 'figures/restyle.py', 'figures/palette.py', 'figures/rc/matplotlibrc',
                   'figures/style/dark.mplstyle', 'figures/heavy.json', 'figures/interact.json',
                   'figures/timeouts.json', 'tests/exec_helpers.py']
     assert tool_files == build.TOOL_FILES
     for rel in tool_files:
-        base = _git_bytes(BASE, rel)
         cur = (ROOT / rel).read_bytes()
         if rel == 'figures/runner.py':
+            base = _git_bytes(BASE, rel)
             assert base is not None and _sha_bytes(base) != _sha_bytes(cur), 'runner.py не изменён'
         else:
-            assert base is not None and _sha_bytes(base) == _sha_bytes(cur), rel
+            assert _equal_base_bytes(rel, cur), rel
     # 5) страж-тесты: только разрешённые узлы T.6
     for rel in GUARD_ALLOWED:
         assert _guard_change_problems(rel) == [], _guard_change_problems(rel)[:10]
@@ -790,8 +847,8 @@ def test_inv_vis148_boundaries_and_frozen_areas():
 
 
 def test_inv_vis148_detectors_paths_and_guards():
-    """VIS-148, детекторы: путь вне whitelist (env/ и др.) — красный; изменённый ноутбук/страж вне узлов —
-    красный; ослабленная проверка в разрешённом узле (снятое assert-условие) — красный."""
+    """VIS-148, детекторы: путь вне whitelist (env/ и др.) — красный; изменённый ноутбук/замороженный файл/
+    страж вне узлов — красный; ослабленная проверка в разрешённом узле (снятое assert-условие) — красный."""
     allowed = lambda p: any(re.match(rx, p) for rx in VIS16_ALLOWED_RX)
     for bad in ('env/build.py', 'site/build_site.py', 'design/tokens.json', 'course_viz/archetypes.py',
                 '1. Дизайн и анализ экспериментов/03. X/lecture.ipynb', 'tests/test_VIS06.py',
@@ -816,6 +873,18 @@ def test_inv_vis148_detectors_paths_and_guards():
     vis09a = (ROOT / 'tests' / 'test_VIS09a.py').read_text(encoding='utf-8')
     vis09b = (ROOT / 'tests' / 'test_VIS09b.py').read_text(encoding='utf-8')
     assert vis11.vis87_problems(weak01, vis09a, vis09b), 'снятие assert ревизии VIS-22 не поймано'
+    # изменённый ноутбук и изменённый замороженный файл — красные (байтовое сравнение с базой)
+    nb_rel = sorted((COURSE.glob('*/lecture.ipynb')))[0].relative_to(ROOT).as_posix()
+    nb_bytes = (ROOT / nb_rel).read_bytes()
+    assert _equal_base_bytes(nb_rel, nb_bytes), nb_rel
+    assert not _equal_base_bytes(nb_rel, nb_bytes + b'\n'), 'мутация ноутбука не поймана'
+    env_rel = 'env/build.py'
+    env_bytes = (ROOT / env_rel).read_bytes()
+    assert _equal_base_bytes(env_rel, env_bytes), env_rel
+    assert not _equal_base_bytes(env_rel, env_bytes + b'\n'), 'мутация замороженного env/build.py не поймана'
+    runner_rel = 'figures/runner.py'
+    assert not _equal_base_bytes(runner_rel, (ROOT / runner_rel).read_bytes()), \
+        'runner.py должен отличаться от базы (изменённый TOOL_FILE)'
 
 
 # ---------------------------------------------------------------- VIS-149
