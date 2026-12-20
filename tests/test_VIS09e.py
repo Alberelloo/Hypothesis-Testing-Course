@@ -10,22 +10,30 @@
                                 H1–H6 или bold-лид `**…**`/`__…__`, равный `slide.title` после пропуска пустых строк
                                 и нормализации (пробелы + хвост `.:;!?`, регистр сохраняется); `title`, build-заголовки
                                 (`EXPECTED_TITLES` VIS-102), `render.js`/source не меняются; (стенд, 02/16 все слайды)
-                                в `.deck-body` нет h1–h6 и ведущего `strong`, равных титулу; 02-19 и 16-14 без дубля.
+                                в `.deck-body` нет h1–h6 и ведущего `strong`, равных титулу; 02-19 и 16-14 без дубля;
+                                содержимое, НЕ равное титулу, не снимается: bold-лиды 02-1 и 02-9/11/12/14/15/16
+                                остаются, ведущий ATX l01[25] («Бутстреп в A/B-тесте» ≠ титул) остаётся; поведение
+                                реальных функций проверяется пробой (ATX/bold равный — снимается, не равный/регистр/
+                                не-первая строка/H7 — нет); мутанты «снимать любой ATX/bold» — красные.
   VIS-124 (структурный + браузерный стенд)  CSS-правило для `text` + `.deck-body-with-text`: `height: min(30cqh,
                                 calc(100cqw / var(--figure-aspect, 1.6)))`; класс ставится при `body.children.length > 1`
-                                (только непустые `.deck-cell`) до `autoShrink()`; `overflow: hidden/clip`, новых
+                                (только непустые `.deck-cell`) до `autoShrink()`; класс — ровно 02-8/9/11/12/14/15/16/18,
+                                не на 02-1/4/5/19 и не на 16 (16-7/10/13/15/14); `overflow: hidden/clip`, новых
                                 `font-size`/`max-height` нет; `autoShrink`/`contentOverflow` не изменены; hero/columns/
                                 базовая высота не изменены; (стенд, 1280×900) over(02) ⊆ {1,11,15,16,18}, over(02) ⊂
                                 PRE_OVERFLOW['l02'] (VIS-09d), 1 ∈ over(02), over(16) ⊆ {14}; на переполненных
-                                `--slide-font-body == N` (title = 2N при KaTeX); видимый текст ≥ N × k; 02-1 — индикатор.
+                                `--slide-font-body == N` (title = 2N при KaTeX); видимый текст ≥ N × k; 02-1 — индикатор;
+                                высота картинки при классе ≤ 30% тела, без класса — > 30% (кап не задел 02-4/5 и
+                                16-7/10/13/15).
   VIS-125 (структурный + браузерный стенд)  `groupSlideFigures(box)` после `renderOutputs`: ровно 2 прямых `figure`
                                 → `.deck-figure-grid` с двумя `.deck-figure-col` (до первой фигуры включительно / до
                                 второй включительно, хвост после сетки); вызов после `renderOutputs`; CSS-сетка в
                                 `[data-layout="text"]`, `repeat(var(--slide-layout-columns-max), minmax(0, 1fr))`, gap
                                 `calc(var(--slide-canvas-pad) / 2)`; высота картинки от ширины колонки; данные
                                 02-12/15/16: `layout=text`, `figures=1`, hero нет; (стенд) сетка с 2 фигурами, обе
-                                видимы, колонки рядом (верхние края колонок ±2 px), без наложения; 02-12 без
-                                переполнения.
+                                видимы, колонки рядом (верхние края колонок ±0.5 px), без наложения, пропорции
+                                картинок не искажены (ширина/высота = `--figure-aspect` ±2%), сетка — ровно на
+                                02-12/15/16 и ни на одном слайде 16; 02-12 без переполнения.
   VIS-126 (структурный + контентный)  `_text_chars` заменяет markdown-ссылку на метку (`_MD_LINK`) и удаляет
                                 остаточные URL (`_MD_URL`) после картинок и до HTML-картинок/формул/разметки; source,
                                 показ, `title` не меняются; синтетика (метка, bare URL/www, картинка, формула);
@@ -81,6 +89,23 @@ SCHEMA_VERSION = 2
 POST_OVERFLOW = {'l02': {1, 11, 15, 16, 18}, 'l16': {14}}
 PRE_OVERFLOW = vis09d.PRE_OVERFLOW  # VIS-09d: строгое подмножество (VIS-101 не ослаблен)
 EXPECTED_TITLES = vis09d.EXPECTED_TITLES  # VIS-102: заголовки 5 code-стартовых слайдов не меняются
+
+# VIS-123: содержимое, НЕ равное титулу, не снимается (контроль ложного срабатывания stripRepeatedTitle):
+# 02-1 — bold-лид «Рандомизированный эксперимент…»; 02-9/11/12/14/15/16 — bold-лид «Что показывает вывод.»
+# (в рендере он становится меткой бокса `.box-label` — render.js::applyBoxes).
+PRESERVED_LEADS = {
+    ('l02', 1): 'Рандомизированный эксперимент и почему ему можно верить',
+    ('l02', 9): 'Что показывает вывод',
+    ('l02', 11): 'Что показывает вывод',
+    ('l02', 12): 'Что показывает вывод',
+    ('l02', 14): 'Что показывает вывод',
+    ('l02', 15): 'Что показывает вывод',
+    ('l02', 16): 'Что показывает вывод',
+}
+# VIS-124: класс deck-body-with-text — ровно эти слайды 02/16 (>1 непустого .deck-cell); 16 — ни один.
+EXPECTED_WITH_TEXT = {'l02': {8, 9, 11, 12, 14, 15, 16, 18}, 'l16': set()}
+# VIS-125: .deck-figure-grid — ровно 02-12/15/16 (2 прямые figure в одной code-ячейке); 16 — ни одного.
+EXPECTED_GRID = {'l02': {12, 15, 16}, 'l16': set()}
 
 # VIS-127: разрешённые пути (specs/VIS-09e.md «Разрешённые пути изменений»).
 TASK_TOPIC_RX = re.compile(r'^VIS-09e:')
@@ -363,6 +388,14 @@ def test_inv_vis123_structure_and_detectors():
         '      if (i === titleCell) source = stripLeadingHeading(source);', 1)
     assert reordered != js
     assert _vis123_js_problems(reordered, base_js), 'порядок stripLeadingHeading → stripRepeatedTitle не пойман'
+    # Мутант 7: ATX снимается без сравнения с титулом (ложное снятие чужого заголовка)
+    any_atx = js.replace('if (atx && normSlideText(atx[1]) === normSlideText(title)) {', 'if (atx) {', 1)
+    assert any_atx != js
+    assert _vis123_js_problems(any_atx, base_js), 'снятие любого ATX без сравнения с титулом не поймано'
+    # Мутант 8: bold-лид снимается без сравнения с титулом (ложное снятие «Что показывает вывод.»)
+    any_bold = js.replace('if (bold && normSlideText(bold[2]) === normSlideText(title)) {', 'if (bold) {', 1)
+    assert any_bold != js
+    assert _vis123_js_problems(any_bold, base_js), 'снятие любого bold-лида без сравнения с титулом не поймано'
 
 
 def test_inv_123_titles_and_sources_unchanged(built_site):
@@ -467,19 +500,33 @@ _GRID_JS = r"""(() => {
     const r = el.getBoundingClientRect();
     return {top: r.top, left: r.left, right: r.right, bottom: r.bottom, w: r.width, h: r.height};
   };
+  const aspectOf = (img) => {
+    const fig = img ? img.closest('figure') : null;
+    return fig ? getComputedStyle(fig).getPropertyValue('--figure-aspect').trim() : '';
+  };
+  const imgFact = (img) => {
+    const r = rect(img);
+    if (!r) return {hasImg: false};
+    const a = parseFloat(aspectOf(img));
+    return Object.assign({hasImg: true, aspect: Number.isFinite(a) ? a : null,
+      ratio: r.h > 0 ? r.w / r.h : 0}, r);
+  };
   const figRects = [];
   if (grid) {
     for (const fig of grid.querySelectorAll('figure')) {
       const img = Array.from(fig.querySelectorAll('img')).find((i) => visible(i));
-      const r = rect(img);
-      figRects.push(r ? Object.assign({hasImg: true}, r) : {hasImg: false});
+      figRects.push(imgFact(img));
     }
   }
+  const body = canvas.querySelector('.deck-body');
+  const allImgs = body ? Array.from(body.querySelectorAll('figure img')).filter(visible).map(imgFact) : [];
   const colRects = grid ? Array.from(grid.querySelectorAll(':scope > .deck-figure-col')).map(rect) : [];
   return {
     k,
     withText: !!canvas.querySelector('.deck-body.deck-body-with-text'),
     layout: canvas.getAttribute('data-layout'),
+    bodyH: body ? body.getBoundingClientRect().height : 0,
+    allImgs,
     hasGrid: !!grid,
     gridCols: grid ? grid.querySelectorAll('.deck-figure-col').length : 0,
     gridFigures: grid ? grid.querySelectorAll('figure').length : 0,
@@ -544,6 +591,11 @@ def test_inv_vis123_browser_no_repeated_title(built_site, pilot_browser_facts):
         got = pilot_browser_facts[(slug, n)]['dup']['titleNorm']
         if got != _norm_text(want):
             problems.append(f'{slug}[{n}]: титул {got!r} != {_norm_text(want)!r}')
+    # Контроль ложного снятия: лид, НЕ равный титулу, остаётся в теле.
+    for (slug, n), phrase in PRESERVED_LEADS.items():
+        body = pilot_browser_facts[(slug, n)]['dup']['bodyText']
+        if phrase not in body:
+            problems.append(f'{slug}[{n}]: снят лид/блок, не равный титулу: {phrase!r}')
     # Факт для отчёта (site_out/ ignored).
     out = ROOT / 'site_out' / 'vis09e'
     out.mkdir(parents=True, exist_ok=True)
@@ -591,6 +643,88 @@ def test_inv_vis123_browser_detector_no_strip_mutant_caught(built_site, tmp_path
     assert 'Итоги' in found[('l02', 19)]['bodyText'], found[('l02', 19)]
     assert found[('l16', 14)]['dupLeads'], found[('l16', 14)]
     assert 'Что получилось' in found[('l16', 14)]['bodyText'], found[('l16', 14)]
+
+
+# VIS-123: поведенческая проба реальных normSlideText/stripRepeatedTitle (JS-выражение собирается из deck.js).
+_STRIP_PROBE_CASES = {
+    'atx_blank': "stripRepeatedTitle('\\n### Итоги\\n- пункт', 'Итоги')",
+    'atx_equal': "stripRepeatedTitle('### Итоги\\nтекст', 'Итоги')",
+    'atx_punct': "stripRepeatedTitle('### Итоги.\\nтекст', 'Итоги')",
+    'atx_other': "stripRepeatedTitle('### Другое\\nтекст', 'Итоги')",
+    'atx_case': "stripRepeatedTitle('### итоги\\nтекст', 'Итоги')",
+    'atx_after': "stripRepeatedTitle('текст\\n### Итоги', 'Итоги')",
+    'atx_h7': "stripRepeatedTitle('####### Итоги\\nтекст', 'Итоги')",
+    'bold_equal': "stripRepeatedTitle('**Что получилось.** Средний эффект', 'Что получилось')",
+    'bold_other': "stripRepeatedTitle('**Что показывает вывод.** текст', 'Бутстреп')",
+    'bold_underscore': "stripRepeatedTitle('__Итоги__ текст', 'Итоги')",
+    'bold_inside': "stripRepeatedTitle('Текст **Итоги** ещё', 'Итоги')",
+    'empty': "stripRepeatedTitle('  \\n\\n', 'Итоги')",
+    'norm': "normSlideText('  Что   получилось.:  ')",
+}
+_STRIP_PROBE_EXPECTED = {
+    'atx_blank': '\n- пункт',
+    'atx_equal': 'текст',
+    'atx_punct': 'текст',
+    'atx_other': '### Другое\nтекст',
+    'atx_case': '### итоги\nтекст',
+    'atx_after': 'текст\n### Итоги',
+    'atx_h7': '####### Итоги\nтекст',
+    'bold_equal': 'Средний эффект',
+    'bold_other': '**Что показывает вывод.** текст',
+    'bold_underscore': 'текст',
+    'bold_inside': 'Текст **Итоги** ещё',
+    'empty': '  \n\n',
+    'norm': 'Что получилось',
+}
+
+
+def _strip_probe_source(js):
+    """JS-проба: тела normSlideText/stripRepeatedTitle из js + вызовы на наборе случаев."""
+    norm = _js_function_body(js, 'normSlideText')
+    strip = _js_function_body(js, 'stripRepeatedTitle')
+    assert norm is not None and strip is not None, 'в deck.js нет normSlideText/stripRepeatedTitle'
+    calls = ',\n'.join(f'    {name}: {expr}' for name, expr in _STRIP_PROBE_CASES.items())
+    return f"""(() => {{
+function normSlideText(text) {norm}
+function stripRepeatedTitle(source, title) {strip}
+  return {{
+{calls}
+  }};
+}})()"""
+
+
+def test_inv_vis123_browser_strip_behaviour_and_no_false_positive(built_site):
+    """VIS-123 (браузер, поведение): реальные normSlideText/stripRepeatedTitle снимают только ведущий ATX H1–H6
+    или bold-лид, равный титулу (после пустых строк и нормализации, регистр сохраняется); не равный титулу/
+    не первая строка/H7/__…__ — по правилу; l01[25]: ведущий ATX «Бутстреп в A/B-тесте» ≠ титул остаётся в теле;
+    мутанты «снимать любой ATX/bold без сравнения с титулом» — красные (проба расходится с ожиданием)."""
+    env26 = _browser()
+    env_dir = _built_env(built_site)
+    js = (env_dir / 'js' / 'deck.js').read_text(encoding='utf-8')
+    with env26._static_server(env_dir) as origin:
+        with env26._headless() as cdp:
+            cdp.call('Emulation.setDeviceMetricsOverride',
+                     {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
+            _open_slide(env26, cdp, origin, 'l02', 19)
+            got = env26._evaluate(cdp, _strip_probe_source(js))
+            bad = {k: (got.get(k), v) for k, v in _STRIP_PROBE_EXPECTED.items() if got.get(k) != v}
+            assert bad == {}, bad
+            # l01[25]: ведущий ATX «Бутстреп в A/B-тесте» ≠ титул — обязан остаться в теле
+            _open_slide(env26, cdp, origin, 'l01', 25)
+            dup = env26._evaluate(cdp, _DUPLICATE_JS)
+            assert dup['titleNorm'] == _norm_text('Пуассоновский Бутстреп (Poisson Bootstrap)'), dup['titleNorm']
+            assert 'Бутстреп в A/B-тесте' in dup['bodyText'], \
+                'ложно снят ведущий ATX, не равный титулу (l01[25])'
+            # Мутанты: равенство с титулом убрано → проба обязана разойтись с ожиданием
+            for label, old, new in (
+                    ('ATX без сравнения с титулом',
+                     'if (atx && normSlideText(atx[1]) === normSlideText(title)) {', 'if (atx) {'),
+                    ('bold без сравнения с титулом',
+                     'if (bold && normSlideText(bold[2]) === normSlideText(title)) {', 'if (bold) {')):
+                assert old in js, (label, old)
+                mutated = js.replace(old, new, 1)
+                mres = env26._evaluate(cdp, _strip_probe_source(mutated))
+                assert mres != _STRIP_PROBE_EXPECTED, f'мутант «{label}» не пойман поведенческой пробой'
 
 
 # ---------------------------------------------------------------- VIS-124: высота фигуры в text при тексте
@@ -759,18 +893,52 @@ def test_inv_124_browser_overflow_bounds(built_site, pilot_browser_facts):
         facts = {k: pilot_browser_facts[(slug, k)]['fonts'] for k in range(PILOT_DECK[slug])}
         facts_out[slug] = facts
         problems += _overflow_bounds_problems(facts, slug, n)
+        # Класс deck-body-with-text — ровно при >1 непустом .deck-cell; кап 30% тела — только с классом.
+        grids = {k: pilot_browser_facts[(slug, k)]['grid'] for k in range(PILOT_DECK[slug])}
+        got_with_text = {k for k, g in grids.items() if g.get('withText')}
+        if got_with_text != EXPECTED_WITH_TEXT[slug]:
+            problems.append(f'{slug}: класс deck-body-with-text на {sorted(got_with_text)}, '
+                            f'ожидалось {sorted(EXPECTED_WITH_TEXT[slug])}')
+        for k, g in grids.items():
+            if g.get('layout') != 'text':
+                continue
+            imgs = g.get('allImgs') or []
+            if not imgs:
+                continue
+            body_h = g.get('bodyH') or 0
+            if body_h <= 0:
+                problems.append(f'{slug}:{k}: высота .deck-body не измерена')
+                continue
+            cap = 0.30 * body_h
+            if g.get('withText'):
+                for idx, im in enumerate(imgs):
+                    if not im.get('hasImg') or im.get('w', 0) <= 0 or im.get('h', 0) <= 0:
+                        problems.append(f'{slug}:{k}: фигура {idx + 1} не видима: {im}')
+                    elif im['h'] > cap + 1.0:
+                        problems.append(f'{slug}:{k}: фигура {idx + 1} выше 30% тела: '
+                                        f'{im["h"]:.1f} > {cap:.1f}')
+            elif all(im.get('h', 0) <= cap + 1.0 for im in imgs):
+                problems.append(f'{slug}:{k}: фигура ≤ 30% тела без класса — кап задел нецелевой слайд')
+                # (нецелевые: 02-4/5, 16-7/10/13/15 — базовое правило min(100cqh, 100cqw/aspect) > 30% тела)
     out = ROOT / 'site_out' / 'vis09e'
     out.mkdir(parents=True, exist_ok=True)
     summary = {s: {str(k): {'indicator': v['indicator'], 'body': v['body'], 'title': v['title'],
                             'lead': v['lead'], 'minSize': v['minSize'], 'k': v['k'], 'katex': v['katex'],
                             'withText': pilot_browser_facts[(s, k)]['grid']['withText'],
                             'layout': pilot_browser_facts[(s, k)]['grid']['layout'],
-                            'grid': pilot_browser_facts[(s, k)]['grid']['hasGrid']}
+                            'grid': pilot_browser_facts[(s, k)]['grid']['hasGrid'],
+                            'bodyH': pilot_browser_facts[(s, k)]['grid']['bodyH'],
+                            'imgs': [{key: im.get(key) for key in ('w', 'h', 'aspect', 'ratio')}
+                                     for im in (pilot_browser_facts[(s, k)]['grid']['allImgs'] or [])]}
                    for k, v in f.items()} for s, f in facts_out.items()}
     (out / 'browser-overflow-facts.json').write_text(
         json.dumps(summary, ensure_ascii=False, indent=1), encoding='utf-8')
     print('VIS-124 overflow after:', {s: sorted(k for k, v in f.items() if v['indicator'])
                                      for s, f in facts_out.items()})
+    print('VIS-124 with text:', {s: sorted(k for k, g in
+                                          ((k, pilot_browser_facts[(s, k)]['grid'])
+                                           for k in range(PILOT_DECK[s]))
+                                          if g.get('withText')) for s in PILOT_DECK})
     assert problems == [], problems[:10]
 
 
@@ -937,9 +1105,9 @@ def test_inv_vis125_structure_data_and_detectors(built_site):
 
 
 def _grid_fact_problems(g):
-    """VIS-125 (браузер): .deck-figure-grid с 2 figure и 2 .deck-figure-col; колонки рядом (верхние края ±2 px,
-    правая граница первой ≤ левой второй, без наложения); обе видимые картинки ненулевые; data-layout=text;
-    сетка не видна вне 2-фигурных ячеек."""
+    """VIS-125 (браузер): .deck-figure-grid с 2 figure и 2 .deck-figure-col; колонки рядом (верхние края ±0.5 px,
+    правая граница первой ≤ левой второй, без наложения); обе видимые картинки ненулевые, пропорции не искажены
+    (w/h = --figure-aspect ±2%); data-layout=text; сетка не видна вне 2-фигурных ячеек."""
     problems = []
     if g.get('layout') != 'text':
         problems.append(f"data-layout={g.get('layout')!r} != 'text'")
@@ -955,7 +1123,7 @@ def _grid_fact_problems(g):
         problems.append(f'колонки не измерены: {cols}')
     else:
         a, b = cols
-        if abs(a['top'] - b['top']) > 2:
+        if abs(a['top'] - b['top']) > 0.5:
             problems.append(f"колонки не в одну строку: top {a['top']:.1f} vs {b['top']:.1f}")
         if a['right'] > b['left'] + 0.5:
             problems.append('колонки налагаются/не рядом')
@@ -967,6 +1135,10 @@ def _grid_fact_problems(g):
         for idx, r in enumerate((a, b)):
             if not r.get('hasImg') or not (r.get('w', 0) > 0 and r.get('h', 0) > 0):
                 problems.append(f'фигура {idx + 1} не видима/нулевой размер: {r}')
+            elif r.get('aspect') and r.get('ratio'):
+                if abs(r['ratio'] - r['aspect']) / r['aspect'] > 0.02:
+                    problems.append(f'фигура {idx + 1}: пропорции искажены: ratio {r["ratio"]:.3f} '
+                                    f'vs aspect {r["aspect"]:.3f}')
         if a.get('hasImg') and b.get('hasImg') and a['right'] > b['left'] + 0.5:
             problems.append('фигуры налагаются/не рядом')
     return problems
@@ -982,6 +1154,11 @@ def test_inv_vis125_browser_figures_side_by_side(built_site, pilot_browser_facts
     n = _min_font()
     problems = []
     grid_out = {}
+    # Сетка ровно на 02-12/15/16 (2 прямые figure в одной code-ячейке) и ни на одном слайде 16.
+    for slug in PILOT_DECK:
+        got = {k for k in range(PILOT_DECK[slug]) if pilot_browser_facts[(slug, k)]['grid'].get('hasGrid')}
+        if got != EXPECTED_GRID[slug]:
+            problems.append(f'{slug}: .deck-figure-grid на {sorted(got)}, ожидалось {sorted(EXPECTED_GRID[slug])}')
     for slug, ns in (('l02', (12, 15, 16)),):
         for k in ns:
             g = pilot_browser_facts[(slug, k)]['grid']
@@ -995,6 +1172,7 @@ def test_inv_vis125_browser_figures_side_by_side(built_site, pilot_browser_facts
             grid_out[f'{slug}[{k}]'] = {
                 'k': g.get('k'), 'layout': g.get('layout'), 'cols': g.get('gridCols'),
                 'figures': g.get('gridFigures'), 'colRects': g.get('colRects'), 'figRects': figs,
+                'bodyH': g.get('bodyH'),
                 'figTopDiff': (abs(figs[0]['top'] - figs[1]['top'])
                                if len(figs) == 2 and figs[0].get('hasImg') and figs[1].get('hasImg') else None),
                 'indicator': f['indicator'], 'body': f['body'], 'title': f['title'],
@@ -1130,6 +1308,11 @@ def test_inv_vis126_text_chars_without_url(built_site):
     assert {c[:2] for c in crossings} <= {('l01', 29), ('l14', 14)}, crossings
     assert vis09c._vis82_problems(datas, env_dir, _slide_tokens()) == [], \
         vis09c._vis82_problems(datas, env_dir, _slide_tokens())[:5]
+    out = ROOT / 'site_out' / 'vis09e'
+    out.mkdir(parents=True, exist_ok=True)
+    (out / 'text-chars-facts.json').write_text(json.dumps({
+        'changed_slides': changed, 'heroes': heroes, 'hero_threshold_crossings': crossings,
+    }, ensure_ascii=False, indent=1), encoding='utf-8')
     print('VIS-126 text_chars changed slides:', changed, '| hero-threshold crossings:', crossings)
 
 
