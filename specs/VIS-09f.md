@@ -331,3 +331,197 @@ hero ⟺ ровно одна фигурная ячейка
 - `env/README.md`: раздел «Режим презентации „Слайды“» — stream-политика, hero-формула/одно изображение, KaTeX-пол, (г) разбивка/метки пустых (f2).
 - `tests/README.md`: строка `tests/test_VIS09f.py` (VIS-128…134 + детекторы) после блока VIS-09e; история правок стражей (VIS-30/82/77/78/79/80/101/102/103/123…127/11/22/25/73/84…87/105/106, ENV-58) — с числами/новыми sha/ревизией 10.
 - `docs/PROGRESS.md`, `IMPROVEMENT-BACKLOG.md` — форман после закрытия (статус VIS-09f: на согласовании → этапы f1/f2 → done; итоговые числа; что осталось: глобальные 149/203, VIS-08b/c/d, Fisher/forest, выводы ≤280, 02-19).
+
+---
+
+## Круг 1 (f1, 2026-12-20): код/вид — stream, hero по фактическому слоту, ADR рев. 10
+
+**Статус:** f1 выполняется до ответа заказчика на вопросы (в)/(г) — он не зависит от редакторских решений и перевыгонки; f2 (ноутбуки 02/16, 11 фигур ≥ 13,0, 4 метки, разбивка) — после ответов. Пайплайн: кодер (flash) → тестер (flash) → ревьюер (pro). База: `autonomous-merged`, HEAD `8ebcf37` (коммит спеки VIS-09f; дерево чистое, кроме untracked `research/` — не трогать). Коммит — кодер, тема `VIS-09f:`; перевыгонка и `site/build_site.py` в f1 не запускаются; ноутбуки, `figures/**`, `design/**`, `course_viz/**`, `TOOL_FILES`, `docs/PROGRESS.md`, `IMPROVEMENT-BACKLOG.md` не трогаются.
+
+### Уточнения к предложению (проверено по коду/данным на `8ebcf37`)
+
+- **У.1 (stream).** В корпусе (24 колоды, 500 слайдов, `site_build/env/data/*.json`): **184** слайда с `stream`, **77** — с `execute_result` и `text/plain`. Из них **5** `execute_result` только с `text/plain` на 5 слайдах — `l02[9]` (`0.16679780437430508`, клетка `2GdBVwDU2DAP`), `l10[2]`, `l10[8]`, `l10[11]`, `l10[17]`; **118** `execute_result` `text/html`+`text/plain` (таблицы DataFrame) на 73 слайдах; `pickMime` (`env/js/render.js:564-573`) выбирает `text/html` раньше `text/plain`, т.е. таблицы и сейчас рисуются как HTML. **Правило Т.1 предложения («execute_result с text/plain и без image/plotly») сужается:** `execute_result` отбрасывается, только если `data` ⊆ `{text/plain}`; HTML-таблицы остаются. `display_data` не фильтруется (в корпусе: `image/png`+`text/plain` — 203, plotly — 10, widget-view+`text/plain` — 33; widget-view уже отбрасывается в `staticOutputs`), `error` остаётся.
+- **У.2 («одно изображение»).** `slide.figures` — число **фигурных ячеек** (не меняется). Изображений в клетке: `figures[cid]` — запись `{light, dark}` (dict = 1) или список записей (list = N); у синтетики без манифеста — число выводов `display_data`/`execute_result` с `image/png|image/svg|image/svg+xml|plotly`; interact-кадр = 1 (как прежде). В корпусе 0 клеток, где число записей манифеста ≠ числу image-выводов: 182 клетки ×1, 9 ×2, 1 ×3, 35 interact-only. `02-12/15/16` — `slide.figures = 1`, но по **2** изображения (`iGIwYXzdEJtL`, `wSztvHafQ2z0`, `Cqjv9hNrZXpa`).
+- **У.3 (`body_h`).** `790.4 = 1080 − 2·96 − 64·1.15 − 24` (`slide.canvas.h`, `canvas.pad`, `font.title`, `canvas.pad/4` из `design/tokens.json`). Замер Chrome при title 64: `bodyH` 543.604 px экрана при k = 0.666667 → **815.4 px холста** (`site_out/vis09e/browser-overflow-facts.json`); 790.4 строже на ~3%. Слот 1728 при `aspect ≥ 1728/(0.65·790.4) = 3.363`.
+- **У.4 (ADR 0034).** D3.1 (`docs/decisions/0034-lecture-environment.md:87-88`) содержит датированный факт «Факты корпуса (VIS-09c, круг 3): … hero в корпусе один — `l08[18]` (кегль SVG 24,68 ≥ 24)». Это историческая запись, а не текущее утверждение. **Решение: ревизию 0034 в f1 не поднимать** (шапка остаётся «черновик … ревизия 4»); в D3.1 сразу после факта добавить пометку: «— исторический факт на момент VIS-09c; после VIS-09f — hero по фактическому слоту (ADR 0047 D8, ревизия 10), hero в корпусе 0 до перевыгонки (в)». Остальной текст D3.1, шапка и история не меняются; `VIS-84` в f1 не правится (он проверяет наличие `l08[18]` в D3.1 — оно сохраняется, — а не текущее правило hero). Обоснование: новые факты корпуса (503/22/17, hero 2) появятся только в f2 — ревизия 5 один раз в f2 вместе с ними (Т.8 предложения); пометка снимает риск устаревшего факта.
+- **У.5 (страж VIS-127 в HEAD уже красный).** Коммит спеки `8ebcf37` добавил в `tests/test_ENV01.py` строку `r"^specs/VIS-09f\.md$"` и 2 комментария; `tests/test_VIS09e.py::_env01_guard_problems` (`:1685-1705`) ждёт относительно START VIS-09e (`d33c2b8`) ровно +3/-0 (`VIS09E_ENV01_EXTRAS`), факт — **+6/-0** (проверено вызовом функции: «добавлены не те строки», «+6/-0»). f1 обязан починить страж: база проверки `test_ENV01` — коммит, добавивший `specs/VIS-09f.md` (`8ebcf37`), ожидание — ровно `VIS09F_ENV01_EXTRAS` (3 строки) и diff `+3/-0`; VIS-09e-блок остаётся в базе и защищён (любая его правка даёт не (3,0)). Ослабления нет: «иных правок файла нет» сохраняется.
+
+### Т.1. Stream-фильтр на слайдах (`env/js/deck.js`, VIS-130)
+
+**Где:** `env/js/deck.js:126-129` — `staticOutputs(outputs)` (вызывается в `renderSlide()`, строка 298). `render.js`/`read.js`/CSS не меняются.
+
+```js
+// env/js/deck.js:127-129 — было: return (outputs || []).filter((out) => !(out && out.data && own(out.data, WIDGET_MIME)));
+function staticOutputs(outputs) {
+  return (outputs || []).filter((out) => {
+    if (!out) return false;
+    const data = out.data || {};
+    if (out.data && own(data, WIDGET_MIME)) return false;          // как прежде: widget-view на слайд не идёт
+    if (out.output_type === 'stream') return false;                // сырой поток stdout/stderr
+    if (out.output_type === 'execute_result') {                     // только text/plain (числа/repr)
+      const keys = Object.keys(data);
+      if (own(data, 'text/plain') && keys.every((k) => k === 'text/plain')) return false;
+    }
+    return true;
+  });
+}
+```
+
+- **Остаётся:** `display_data` (изображения, plotly, widget-view — widget-view отбрасывается как прежде), `error`, `execute_result` с `text/html` (таблицы) / изображением / plotly. `execute_result` `text/html`+`text/plain` показывается как HTML (`pickMime`, `render.js:565`); `text/plain`-дубль не рисуется.
+- **Чтение не тронуто:** outputs остаются в `data.cells[*].outputs`; в чтении `renderOutputs` (`render.js:778-843`) рисует `stream` → `pre.stream` (`:794-808`), `text/plain` → `pre.output` (`:755-761`, `:823-838`).
+- **Эффект (прогноз → факт браузерного замера):** 02 теряет stream на 7 слайдах (9, 11, 12, 14, 15, 16, 18) и `execute_result` на 02-9; 16 — stream на 7, 13, 15. `02-9` (клетка `2GdBVwDU2DAP`): на слайде нет `pre.stream` и `0.16679780437430508`; остаются markdown (клетки 35, 41 — «115 520» в 41) и рисунок (на нём MDE ≈ 0.167), `text_chars` 447; в чтении оба вывода остаются. `16-13`: остаётся только forest-фигура. `02-15/16/18` влезают; переполнение 02 — **`{1}`** (02-1 до (г)), 16 — **∅**; 0 слайдов корпуса без markdown/фигуры/вывода после фильтра (проверено). Видимый текст ≥ N×k на всех слайдах. Браузерный VIS-28 остаётся на `l11[5]` (11227 знаков, только markdown, stream в слайде нет) — не задет.
+- **Тесты:** новый VIS-130 (`tests/test_VIS09f.py`); `tests/test_VIS09e.py::POST_OVERFLOW` (`:89`) → `{'l02': {1}, 'l16': set()}` (сузить до факта f1; `_overflow_bounds_problems` требует `over ⊂ PRE_OVERFLOW` и `1 ∈ over(02)` — выполняется); `test_inv_vis125_browser_figures_side_by_side` (`:1147-1193`) — docstring/комментарии про «остаток stream» и проверки `:1181-1186` заменить на «02-12/15/16 без переполнения» (`indicator` false); grid-проверки 02-12/15/16 не меняются; `EXPECTED_WITH_TEXT` (`:106`) и `EXPECTED_GRID` (`:108`) по факту не меняются. `tests/test_VIS09d.py` **не меняется**: `PRE_OVERFLOW` — датированный факт «до (а)» (`{1,8,9,11,12,14,15,16,18,19}` / `{13,14}`), после f1 `over(02) = {1} ⊂ PRE_OVERFLOW['l02']`, `over(16) = ∅ ⊂ PRE_OVERFLOW['l16']` — VIS-101 зелёный; VIS-127 держит байт-равенство test_VIS09d.
+
+### Т.2. Hero по фактическому слоту и «ровно одно изображение» (`env/build.py`, VIS-133)
+
+**Константы** рядом с `SLIDE_FIG_VB = 900.0` (`env/build.py:577`):
+
+```python
+SLIDE_HERO_HEIGHT_FRAC = 0.65   # = 65cqh, зеркало env/css/app.css:260
+SLIDE_HERO_BODY_H = 790.4       # 1080 − 2·96 − 64·1.15 − 24 (slide.canvas.h/pad, font.title из tokens)
+```
+
+VIS-133 пинит: `SLIDE_HERO_BODY_H == canvas.h − 2·pad − font.title·1.15 − pad/4 == 790.4` и `SLIDE_HERO_HEIGHT_FRAC == 0.65` (из `design/tokens.json`, без литералов-сирот).
+
+**Хелпер** (рядом с `_cell_figure_aspect`, `:753-771`): `_cell_figure_count(cell, figures, interact)` — число изображений клетки (У.2): запись манифеста `figures[cid]` (dict → 1, list → len), иначе `cell.get('figures')` (собранные данные), иначе interact (`interact[cid]` или `cell.get('interact')`) → 1, иначе число выводов `display_data`/`execute_result` с `DECK_FIGURE_MIMES` (`:575`).
+
+**`_deck_layout`** (`:774-792`), ветка `len(fig_idx) == 1` (`:781-789`):
+
+```python
+if len(fig_idx) == 1:
+    aspect = _cell_figure_aspect(by_i[fig_idx[0]], figures, interact)
+    if (text_chars <= limits['hero_max_text_chars'] and aspect is not None
+            and aspect > limits['hero_min_aspect']
+            and _cell_figure_count(by_i[fig_idx[0]], figures, interact) == 1):
+        min_font = _cell_figure_min_font(by_i[fig_idx[0]], figures, interact)
+        slot_w = min(limits['canvas_w'] - 2 * limits['canvas_pad'],
+                     SLIDE_HERO_HEIGHT_FRAC * SLIDE_HERO_BODY_H * aspect)
+        font_ok = (min_font is None) or (min_font * slot_w / SLIDE_FIG_VB >= limits['font_min'])
+        if font_ok:
+            return 'hero', None
+```
+
+- `slide['figures']` (`:851`) остаётся числом фигурных ячеек; `SLIDE_FIG_VB = 900`, `title`/`columns`/`layout_error`, CSS и токены не меняются; `min_font is None` — как прежде (hero не отвергается). При `aspect < 3.363` слот пропорционален `aspect` (`l08[18]`: 0.65·790.4·1.778 = **913.5** px; по замеру 815.4 → 942.4).
+- **Пересчёт всех 500 слайдов:** единственный переезд — `l08[18]` `hero → text` (1 фигурная клетка `IVjyDivJnJeg`, 1 изображение, tc 147, aspect 1.778, `min_font` 12.854947: 12.854947·913.5/900 = **13.05 < 24**; по замеру 13.46 < 24). Layouts: было title 206 / columns 38 / text 255 / hero 1 → станет title 206 / columns 38 / text 256 / **hero 0**. Больше никто не переезжает. После (в) f2 (не в f1): hero — `02` новый 7 `c18` (в f1 — слайд 5; aspect 3.8173, 13,0·1728/900 = 24.96, tc 38) и `16[10]` `gen048` (aspect 3.9021, 24.96, tc 37); `02-12/15/16` (2 изображения) hero не становятся; `02[20]` `c100` (tc 277, 17.12) — `text`.
+- **Тесты:** VIS-133 (новый); `test_VIS09b.py` VIS-30 и `test_VIS09c.py` VIS-82 — по таблице Т.4; `test_VIS11.py` VIS-86 (D8 ↔ код).
+
+### Т.3. ADR 0047 ревизия 10 (D8: hero, stream, KaTeX), ADR 0034, `env/README.md`
+
+- **KaTeX-пол (VIS-132) — код не меняется:** `env/css/app.css:216` `.deck-canvas .katex { font-size: var(--slide-font-title); }`; `env/js/deck.js:248-259`, строка 253 `const floor = name === '--slide-font-title' && hasKatex ? min * 2 : min;` (пол title 2N только при `.katex`; `autoShrink` не меняется — VIS-124); `.mtight` 0.5em из VIS-28 не исключается (`_FONT_FACTS_JS` `tests/test_VIS09b.py:1841-1873` и `test_vis28_29_browser_font_scale_and_overflow_indicator` не правятся); отдельных токенов/правил `.mtight` нет. 16-14 (9 `.katex`, body 24, title 48 = 2N) и 02-19 (4 `.katex`, body 32, title 60) без переполнения (факты `site_out/vis09e/browser-overflow-facts.json`).
+- **`docs/decisions/0047-visual-language.md`:**
+  - шапка (строка 3): «принято (утверждён заказчиком 2026-12-18, ревизия 9)» → «ревизия 10» (статус/дату утверждения не менять);
+  - D8 (`:177-201`): hero-абзац (`:192-195`) — новая формула `slot_w = min(1728, 0,65·body_h·aspect)`, `body_h = 790,4` (`canvas.h − 2·canvas.pad − font.title·1.15 − canvas.pad/4`; замер Chrome 815,4 при однострочном title 64 — консервативно), «ровно одно изображение», `кегль × slot_w / 900 ≥ 24`; **добавить в D8** stream-политику («сырой `stream` и `execute_result` только с `text/plain` на слайдах не показываются (`deck.js::staticOutputs`); в чтении остаются; `display_data`, `error`, `execute_result` с `text/html`/изображением — показываются») и KaTeX-пол («инлайн-формулы — кегль заголовка; пол title ≥ 2N только на слайдах с `.katex`, т.к. `.mtight` 0.5em; исключение `.mtight` из VIS-28 — отдельное продуктовое решение, не VIS-09f»); сохранить все 13 имён/значений `--slide-*` из токенов (`canvas.w 1920` … `layout.measure_chars 70`), `SLIDE_FIG_VB = 900`, `k = min(vw/w, vh/h)`, «код … не показывается», «печать/PDF — нет» (VIS-86);
+  - «Инварианты» (`:238`): `VIS-22: ADR — принято (ревизия 10), D1–D8, …`; в список инвариантов D8 (`:199-201`) добавить VIS-130/132/133;
+  - «История ревизий» (`:319-331`): добавить строку `| 10 | 2026-12-20 | D8 уточнён: hero по фактическому слоту slot_w = min(1728, 0,65·body_h·aspect), body_h = 790,4, ровно одно изображение; stream и execute_result text/plain на слайдах не показываются (в чтении — остаются); KaTeX-пол title ≥ 2N только при .katex (.mtight 0.5em); l08[18] → text, hero в корпусе 0 до перевыгонки (в) | VIS-09f (спека specs/VIS-09f.md, круг 1 f1) |`; строки 1–9 не менять.
+- **`docs/decisions/0034-lecture-environment.md`:** только пометка в D3.1 (У.4); шапка «ревизия 4», остальной текст и `VIS-84` не меняются.
+- **`env/README.md`** (раздел «Режим презентации „Слайды“», `:45-96`): добавить пункты — stream/`execute_result`-политика; hero по фактическому слоту + ровно одно изображение; KaTeX-пол (2N только при `.katex`); ссылка на ADR 0047 D8 рев. 10.
+
+### Т.4. Новый `tests/test_VIS09f.py` (VIS-130/132/133/134) и ре-бейзлайн стражей
+
+**`tests/test_VIS09f.py`** (новый, один тест минимум на инвариант + детекторы; браузерные — через `test_ENV26._static_server/_headless`, без браузера skip; факты пишутся в `site_out/vis09f/`):
+
+- **VIS-130 (stream/execute_result; структурный + контентный + браузерный + детекторы):**
+  - JS-условие: `staticOutputs` отбрасывает `stream` и `execute_result` с `data ⊆ {text/plain}`, не отбрасывает `display_data`/`error`/`execute_result` с `text/html`/изображением; `render.js`/`read.js` байт-равны `8ebcf37` (чтение не тронуто);
+  - данные: в `data.cells` 02/16 outputs сохранены (у `2GdBVwDU2DAP` есть `stream` и `execute_result`); реплика фильтра на Python по 24 колодам: 184 stream-слайда, 77 execute_result-text/plain-слайдов, 5 text-only outputs (У.1), **0** слайдов без markdown/фигуры/вывода; 02 stream-слайды `{9,11,12,14,15,16,18}`, 16 — `{7,13,15}`;
+  - браузер (Chrome): на всех слайдах 02/16 `.deck-canvas pre.stream == 0`, `pre.output == 0`; `over(02) = {1}`, `over(16) = ∅`; 02-9: в `.deck-canvas` нет `0.16679780437430508`, есть `115 520`; 16-13: forest-фигура видима; чтение `read.html#l02`: `#cell-37 pre.output` содержит `0.16679780437430508`, `pre.stream` есть;
+  - детекторы: JS без stream/execute_result-фильтра → `_vis130_js_problems` красный, а в копии бандла с identity `staticOutputs` 02-9 снова показывает число и 02-15/16/18 снова переполнены; фильтр, отбрасывающий `display_data`/`error`/HTML-execute_result → красный.
+- **VIS-132 (KaTeX-пол; структурный + браузерный + детекторы):** JS-условие floor (`:253`), `.katex` в CSS (`:216`), нет `.mtight`-правила/токена, `_FONT_FACTS_JS` и VIS-28 байт-равны базе; ADR D8 фиксирует решение (.mtight 0.5em, пол 2N только при `.katex`); браузер: 16-14 — `--slide-font-title` 48 = 2N, body 24, видимый текст ≥ N×k, `.katex` есть; детекторы: снять floor (`? min * 2 : min` → `: min`) в копии бандла → видимый кегль < N×k (красный); ввести `.mtight`-исключение/изменить `_FONT_FACTS_JS` → красный.
+- **VIS-133 (hero; структурный + контентный + синтетика + браузерный + детекторы):** константы и формула в `env/build.py` (Т.2), `_cell_figure_count`; данные: `hero == []`, `l08[18]` — `text` (font·913.5/900 = 13.05 < 24), 02/16 выбранные слайды `text`; синтетика: порог по фактическому слоту (aspect 2: 21.02; aspect 4: 12.5; aspect 1.778: 23.65 — ниже/выше порога), 2 изображения в одной клетке → `text`, узкий/широкий aspect, `min_font None` → hero, cap 1728 (aspect 3.9, font 12.4 → text; без `min` → 27.6 → hero); детекторы: мутант build с 1728-слотом → `l08[18]` hero (красный); без условия «одно изображение» → 2-изображенческая синтетика hero (красный); без `min(1728, …)` → красный; браузер: `l08[18]` `data-layout="text"`, фактическая ширина картинки w в координатах холста, `12.854947·w/900 < 24`.
+- **VIS-134 (границы/стражи; структурный + детекторы):** git-окно `START` = коммит, добавивший `specs/VIS-09f.md` (`8ebcf37`) .. закрывающий (`VIS-09f:` коммит, меняющий `tests/test_VIS09f.py`); коммиты задачи — `VIS-09f:` вне учётных (`IMPROVEMENT-BACKLOG.md`, `docs/PROGRESS.md`, `specs/VIS-09f.md`); пути ⊆ ALLOWED_RX ниже, путей из «Не входит» нет; обязательные пути в диффе; 24 ноутбука, `figures/**`, `design/**`, `TOOL_FILES`, `reports/viz-figures.json`, sha `c100`, `TOOL_SHA` байт-равны `8ebcf37`; счётчики 513/500/20/16/39/21, schema 2; `test_ENV01` — блок VIS-09f ровно 4 строки, diff `+3/-0` от `8ebcf37`; стражи VIS-127/VIS-106 не ослаблены (точные allowlist-множества `_VIS09B_ALLOWED_FNS`/`_VIS09C_ALLOWED_FNS` и `VIS09C_VIS09F_FNS`; VIS-28-токены; VIS-82-кортеж `('c15','c18','c100')`; VIS-79/80/83/99 не тронуты); детекторы на синтетической истории: запрещённый путь в коммите задачи, учётный коммит с запрещённым путём (не игнорируется), расширение allowlist/снятие проверки в VIS-127/VIS-106 → красные.
+
+**Каскад ре-бейзлайнов f1 (файл / функция / строка → правка; ничего не ослаблять):**
+
+| Файл | Функция / строка | Правка |
+|---|---|---|
+| `tests/test_VIS09b.py` | `_hero_data_problems` (`:796-816`) | + проверка «ровно одно изображение» (`_cell_image_count`), сообщение «hero с N изображениями»; остальные условия/сообщения как были |
+| | `_hero_svg_checks` (`:826-847`), `_hero_svg_font_problems` (`:850-858`) | слот по `aspect` клетки: `slot_w = min(1728, 0.65·790.4·aspect)`; `font·slot_w/900 ≥ N`; SVG-кегль ищется как прежде; новый helper `_hero_slot_w` |
+| | `test_vis30_hero_conditions_on_built_data` (`:861-874`) | не требовать непустой `heroes`: факт f1 — `heroes == []`, `l08[18]` `text`; проверить правило по данным (`_hero_data_problems == []`), `l08[18]` font·913.5/900 < N; SVG-кегль hero — только при непустом списке (f2) |
+| | `test_vis30_synthetic_layout_rules` (`:910-964`) | сохранить title/columns/text/plotly/PNG и прочие случаи; + 2 изображения в одной клетке → `text`; + порог по фактическому слоту (aspect 1.778: font 13 → text; aspect 3.9: font 12.6 → hero); cap 1728 |
+| | `test_vis30_detector_mutant_hero_caught` (`:967-994`) | + мутант «hero с 2 изображениями одной клетки» → красный; порог слота — по новой формуле |
+| | `test_vis30_detector_hero_svg_font_below_n_is_caught` (`:997-1021`) | порог — по фактическому слоту выбранного aspect (1728 → 12.5; 1.778 → 23.65); клетке задать `figure_aspects` |
+| | `_vis73_static_problems` (`:1456`) | needle `('ревизия 9', 'VIS-22 «ревизия 9» не найден')` → `('ревизия 10', 'VIS-22 «ревизия 10» не найден')` |
+| | `_vis11_rebase_line` (`:1486-1492`) | в цепочку замен добавить `('ревизия 9', 'ревизия 10')` (база `4d855ab` — «ревизия 8»; цепочка 8→9→10) |
+| `tests/test_VIS09c.py` | `_vis82_problems` (`:1006-1044`) | слот по фактическому `aspect`; + `images == 1`; expected hero ⟺ fig=1 & images=1 & tc ≤ 280 & aspect > 1.2 & (font None или font·slot/900 ≥ N); новые helper'ы вроде `_cell_image_count` |
+| | `test_inv_vis82_hero_requires_svg_font_at_least_n` (`:1072-1113`) | `all_heroes == []`; `l08[18]` — `text`, `figures=1`, font·913.5/900 = 13.05 < 24; `l02` c15/c18/c100 — `text` (сохранить кортеж `('c15', 'c18', 'c100')` в исходнике функции — `test_VIS13.vis82_cell_problems`, и не упоминать `c101`); проверка SVG-кегля hero — только при непустом списке |
+| | `test_inv_82_detector_hero_low_svg_font_caught` (`:1116-1158`) | синтетика: порог `N·900/slot(aspect)` (200×100, aspect 2 → 21.02; 400×100 → 12.5); + 2 изображения → `text`; мутанты: `l08[18]` → hero и `l02 c15` → hero ловятся; без font/PNG → hero; квадрат → text |
+| `tests/test_VIS09d.py` | — | **не меняется** (`PRE_OVERFLOW`, тесты и `test_vis101` байт-равны; VIS-101 зелёный) |
+| `tests/test_VIS09e.py` | `POST_OVERFLOW` (`:89`) | `{'l02': {1}, 'l16': set()}` |
+| | `test_inv_vis125_browser_figures_side_by_side` (`:1147-1193`) | docstring/комментарии и проверки `:1181-1186` — «остаток stream» убрать: 02-12/15/16 без переполнения; grid-проверки не менять |
+| | `_VIS09B_ALLOWED_FNS` (`:1611`) | + `fn:_hero_data_problems`, `fn:_hero_svg_checks`, `fn:_hero_svg_font_problems`, `fn:_hero_slot_w`, `fn:_cell_image_count`, 4 `fn:test_vis30_*`, `fn:_vis73_static_problems`, `fn:_vis11_rebase_line` (точные имена — по диффу; VIS-134 пинит множество) |
+| | `_VIS09C_ALLOWED_FNS` (`:1637`) | + `fn:_vis82_problems`, `fn:test_inv_vis82_hero_requires_svg_font_at_least_n`, `fn:test_inv_82_detector_hero_low_svg_font_caught`, новые helper'ы VIS-82; не добавлять `test_inv_vis80_*`, `_vis83_*`, `_vis79_*` |
+| | `_vis09b_guard_problems` (`:1614-1634`), `_vis09c_guard_problems` (`:1640-1652`) | ветка «добавлено»: разрешать только имена из соответствующего allowlist (иначе — проблема); проверка VIS-28-токенов сохраняется |
+| | `_env01_guard_problems` (`:1685-1705`), `test_inv_127_guards_not_weakened` (`:1708-1732`) | база `test_ENV01` — коммит, добавивший `specs/VIS-09f.md` (`8ebcf37`); ожидать `VIS09F_ENV01_EXTRAS` (3 строки) и diff `+3/-0`; VIS-09e-блок остаётся в базе (его правка ловится) |
+| `tests/test_VIS11.py` | `vis85_problems` (`:251-281`), детекторы (`:552-578`) | шапка/строка VIS-22 — «ревизия 10»; историю: проверку строки 9 сохранить + добавить строку 10 (2026-12-20, D8, VIS-09f); детекторы: убрать rev 10/строку 10, вернуть rev 9 → красные |
+| | `vis86_problems` (`:286-370`), детекторы (`:581-653`) | D8 ↔ токены/код: формула `slot_w = min(1728, 0.65·body_h·aspect)`, `body_h = 790.4`, `SLIDE_HERO_HEIGHT_FRAC`/`SLIDE_HERO_BODY_H` и `_cell_figure_count` в `build.py`; D8 называет stream-политику («в чтении остаются») и KaTeX-пол (`2N` только при `.katex`, `.mtight` 0.5em); сохранить все 13 `--slide-*`, отрицания, `k`, `SLIDE_FIG_VB = 900`; + детекторы: D8 с формулой «1728 без min/body_h», D8 без stream/KaTeX, `deck.js` без фильтра → красные |
+| | `vis87_problems` (`:375-431`), `REBASE_REPLACEMENTS` (`:92-96`), детекторы (`:656-706`) | «ревизия 9» → «ревизия 10» в пинах VIS-22/25/73 (VIS-22: D1–D8 и `range(1, 9)` не меняются); в `REBASE_REPLACEMENTS` + `('ревизия 9', 'ревизия 10')` (цепочка 8→9→10, дифф test_VIS01 от `c3d9f03`); детекторы: возврат rev 9 → красный |
+| `tests/test_VIS01.py` | строки 1, 31, 692, 695, 699 | «ревизия 9» → «ревизия 10» (5 вхождений; D1–D8, `range(1, 9)`, термины и условия VIS-22 не менять) |
+| `tests/test_VIS09a.py` | `vis25_adr_problems` (`:260, 271, 272`), докстринг (`:333`) | «ревизия 9» → «ревизия 10»; условия D6/строки 6 истории/«Вести» не менять |
+| `tests/test_VIS13.py` | новый `VIS09C_VIS09F_FNS`; `vis106_unchanged_problems` (`:357-372`); `test_vis106_vis09d_title_fns_allowed_but_vis80_vis83_guarded` (`:487-515`) | allowlist = ровно изменённые/добавленные функции VIS-82 (все имена, включая helper'ы); пропускать `VIS09C_VIS09F_FNS` и в ветке «добавлено»; ожидаемое множество изменённых = `VIS09C_REBASELINE_FNS ∪ VIS09C_VIS09D_FNS ∪ VIS09C_VIS09F_FNS`; `VIS09C_REBASELINE_FNS`/`VIS09C_VIS09D_FNS` не расширять; VIS-79/80/83/99 не трогать; `test_vis106_vis09c_guard_matches_fact` остаётся зелёным (c100, 203/35/23/1244, l02 static 18) |
+| `tests/test_ENV01.py` | `ALLOWED_RX` после `:1082` | +3 строки (Т.5); иных правок нет |
+| `tests/README.md` | `:170, 180, 468` | «ревизия 9» → «ревизия 10» в описаниях текущих проверок (+ формула hero/stream/KaTeX у VIS-11); новая строка `tests/test_VIS09f.py`; новая запись истории; исторические записи (`:470` и др.) не переписывать |
+| `env/README.md` | `:45-96` | + пункты stream/hero/KaTeX |
+
+### Т.5. `tests/test_ENV01.py`
+
+В конец `ALLOWED_RX` после `r"^specs/VIS-09f\.md$"` (`:1082`) добавить ровно 3 строки (блок VIS-09f — 4 строки, строка спеки уже в коммите спеки):
+
+```
+r"^tests/test_VIS09f\.py$",
+r"^reports/(coder|tester|reviewer)-VIS-09f\.md$",
+r"^reports/cycles/VIS-09f-.*\.json$",
+```
+
+`^env/`, `^tests/README\.md$`, `^docs/decisions/0034-.*\.md$`, `^docs/decisions/0047-.*\.md$` уже покрыты (проверено). `_env01_guard_problems` требует от `8ebcf37` ровно `+3/-0` (У.5).
+
+### Т.6. `tests/README.md`
+
+- Новая строка `tests/test_VIS09f.py` после строки `test_VIS09e.py` (`:475`): VIS-130/132/133/134 и детекторы, со ссылкой на `specs/VIS-09f.md` (круг 1 f1).
+- В описаниях текущих проверок `test_VIS01.py` (`:170`), `test_VIS09a.py` (`:180`), `test_VIS11.py` (`:468`) — «ревизия 9» → «ревизия 10»; в VIS-11 — формула hero/stream/KaTeX и строка 10 истории; в исторических записях (`:470` и др.) ревизию 9 не переписывать; добавить запись истории правок VIS-09f (ре-бейзлайн пинов, VIS-127 allowlist, ENV01 +3).
+
+### Инварианты f1 (уточняют VIS-130/132/133/134; VIS-128/129/131 — f2)
+
+- **VIS-130 — stream и `execute_result` только с `text/plain` не показываются на слайдах; чтение сохранено; переполнение 02 `{1}`, 16 ∅.** `deck.js::staticOutputs` отбрасывает `stream` и `execute_result` с `data ⊆ {text/plain}`; `display_data`/`error`/`execute_result` с `text/html`/изображением остаются; `render.js`/`read.js` не изменены; в `data.cells` 02/16 outputs сохранены; в DOM слайдов 02/16 нет `pre.stream`/`pre.output`; 02-9 без `0.16679780437430508` на слайде и с ним в чтении; 16-13 с forest; 0 слайдов без содержимого после фильтра; браузер: `over(02) = {1}`, `over(16) = ∅`, видимый текст ≥ N×k; детекторы: вернуть stream/execute_result → снова переполнение/сырое число (красный); отбросить display_data/error/HTML → красный. Нарушение: сырой вывод на слайде, пропажа вывода в чтении, новый переполненный слайд.
+- **VIS-132 — KaTeX-пол сохранён; исключения `.mtight` нет.** Условие floor `name === '--slide-font-title' && hasKatex ? min * 2 : min`, `.katex` = `var(--slide-font-title)`, отдельного токена/правила `.mtight` нет, VIS-28 (`_FONT_FACTS_JS` + браузерная функция) байт-равен `8ebcf37`; ADR 0047 D8 (рев. 10) фиксирует решение и причину; 16-14 (48/24) и 02-19 (60/32) без переполнения, формулы на месте; детекторы: снять floor → видимый кегль < N×k (красный); `.mtight`-исключение/изменение VIS-28 → красный.
+- **VIS-133 — hero по фактическому слоту; ровно одно изображение; `l08[18]` → text; hero = ∅.** `env/build.py` содержит `SLIDE_HERO_HEIGHT_FRAC = 0.65`, `SLIDE_HERO_BODY_H = 790.4` (= формула токенов), `_cell_figure_count`, `slot_w = min(canvas_w − 2·pad, frac·body_h·aspect)`, `min_font·slot_w/900 ≥ N` и условие «одно изображение»; hero ⟺ 1 фигурная ячейка & 1 изображение & tc ≤ 280 & aspect > 1.2 & font_ok; `min_font None` — hero не отвергается; в корпусе hero `[]` (f1), `l08[18]` — `text` (913.5 → 13.05 < 24; замер 942.4 → 13.46), 02-12/15/16 и `c100` — `text`; переезд только `l08[18]` (title 206/columns 38/text 256/hero 0); синтетика (порог, 2 изображения, узкий/широкий aspect, cap 1728) и детекторы (1728-слот, без «одного изображения», без `min(1728,…)`) красные; браузер: `l08[18]` `data-layout="text"`, `12.854947·w/900 < 24` (w — фактическая ширина в координатах холста).
+- **VIS-134 — границы и стражи f1.** Дифф коммитов `VIS-09f:` (окно от коммита, добавившего `specs/VIS-09f.md` — `8ebcf37`, до закрывающего, меняющего `tests/test_VIS09f.py`; учётные — только `IMPROVEMENT-BACKLOG.md`, `docs/PROGRESS.md`, `specs/VIS-09f.md`) ⊆ ALLOWED_RX; запрещённых путей нет; обязательные пути в диффе; 24 ноутбука, `figures/**`, `design/**`, `TOOL_FILES`, `reports/viz-figures.json`, `c100` sha, `TOOL_SHA` байт-равны `8ebcf37`; 513/500, 20/16, 39/21, schema 2 не изменились; `test_ENV01` — блок VIS-09f ровно 4 строки, `+3/-0` от `8ebcf37`; VIS-127/VIS-106 не ослаблены (точные allowlist-множества, VIS-28-токены, VIS-82-кортеж `('c15','c18','c100')`, VIS-79/80/83/99 не тронуты); детекторы: синтетика с запрещённым путём (коммит задачи / учётный коммит с не-учётным путём), расширение allowlist, снятие проверки → красные.
+
+### Разрешённые пути f1 (тело VIS-134)
+
+```
+^specs/VIS-09f\.md$
+^env/js/deck\.js$
+^env/build\.py$
+^env/README\.md$
+^docs/decisions/0047-visual-language\.md$
+^docs/decisions/0034-lecture-environment\.md$
+^tests/test_VIS09f\.py$
+^tests/test_VIS09b\.py$
+^tests/test_VIS09c\.py$
+^tests/test_VIS09d\.py$
+^tests/test_VIS09e\.py$
+^tests/test_VIS11\.py$
+^tests/test_VIS01\.py$
+^tests/test_VIS09a\.py$
+^tests/test_VIS13\.py$
+^tests/test_ENV01\.py$
+^tests/README\.md$
+^reports/(coder|tester|reviewer)-VIS-09f\.md$
+^reports/cycles/VIS-09f-.*\.json$
+```
+
+`tests/test_VIS09d.py` фактически не меняется (см. Т.1); `tests/test_AI_core_untouched.py`, `tests/test_ENV58.py`, `tests/test_ENV68.py`, `tests/test_VIS08a.py`, ноутбуки, `figures/**`, `design/**`, `course_viz/**`, `TOOL_FILES`, `env/css/app.css`, `env/js/render.js`, `env/js/read.js`, `docs/PROGRESS.md`, `IMPROVEMENT-BACKLOG.md` — вне разрешённых путей (не трогать).
+
+### План круга 1 и риски
+
+**Прогоны тестера (Docker `course-tests`, нативный pytest не запускать; перед браузерными — проверить утечки `python -m http.server 8010` через `Get-CimInstance Win32_Process`; порт 8765 не трогать):** `tests/test_VIS09f.py`, `test_VIS09b.py`, `test_VIS09c.py`, `test_VIS09d.py`, `test_VIS09e.py`, `test_VIS11.py`, `test_VIS01.py`, `test_VIS09a.py`, `test_VIS13.py`, `test_ENV01.py`, `test_AI_core_untouched.py`, `test_ENV68.py`, `test_VIS08a.py`; Chrome `-k browser` для `test_VIS09b.py`, `test_VIS09e.py`, `test_VIS09f.py`; `python site/build_site.py`; `python design/build_tokens.py --check`. Факты браузера — в `site_out/vis09f/` (не коммитить).
+
+| Риск | Снятие |
+|---|---|
+| VIS-127 в HEAD красный (`_env01_guard_problems`, У.5) | База проверки `test_ENV01` — `8ebcf37`; ожидание `VIS09F_ENV01_EXTRAS` (3 строки), `+3/-0`; VIS-09e-блок в базе защищён; детекторы мутантов сохранить |
+| VIS-124/125 ждут «остатка stream» на 02-15/16 | `POST_OVERFLOW` → `{'l02': {1}, 'l16': set()}`; VIS-125 — 02-15/16 без переполнения; grid не трогать; `EXPECTED_WITH_TEXT`/`EXPECTED_GRID` не меняются (пересчитано по данным) |
+| Каскад ревизии: VIS-22/25/73/85/86/87, цепочка 8→9→10 | Таблица Т.4; в `REBASE_REPLACEMENTS`/`_vis11_rebase_line` добавить `('ревизия 9','ревизия 10')`; строки 1–9 истории ADR 0047 не менять |
+| `tests/test_VIS13.py` VIS-106 пинит точное множество изменённых функций VIS-09c | Новый `VIS09C_VIS09F_FNS` = ровно изменённые/добавленные функции VIS-82; `vis82_cell_problems` (c15/c18/c100, без c101) и VIS-79/80/83/99 сохранить |
+| Stream-фильтр меняет 184/77 слайдов корпуса (5 text-only outputs на l02-9, l10-2/8/11/17; 118 HTML-таблиц остаются) | 0 слайдов без содержимого (проверено); VIS-27/29/35/36/37, l11[5] (VIS-28) не задеты; браузерный замер 02/16 |
+| Hero: переезд кого-то ещё / «figures» vs «изображения» | Пересчитаны все 500 слайдов — переезд только `l08[18]`; `_cell_figure_count` (манифест/выводы/interact); VIS-30/82/133 синтетика с 2 изображениями |
+| ADR 0034 / VIS-84 | Только пометка в D3.1; шапка «ревизия 4», VIS-84 не меняется; ревизия 5 и факты — в f2 (Т.8) |
+| Утечки/процессы браузера | `test_ENV26._static_server/_headless`, один headless-сеанс на файл; перед прогонами проверить 8010; 8765 не трогать; фоновые прогоны не дублировать |
