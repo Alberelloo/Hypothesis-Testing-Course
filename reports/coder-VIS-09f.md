@@ -166,3 +166,29 @@
   перечислены allowlist'ами и пиннятся фактическими значениями; исторические стражи VIS-135/136/15 читают
   снимок `PRE_F2` через `git show`.
 - `tests/test_ENV01.py` не менялся (0 строк f2).
+
+
+### Круг 2, круг 2 (исправление FIX-ревью, 2026-12-20)
+
+Ревьюер: **FIX** (`reports/reviewer-VIS-09f.md`, «Круг 2 (f2)»). Исправлено ровно названное:
+
+1. **Б-1 (VIS-145, блокирующее).** `_vis09f_state_errors` теперь при роли в записи VIS09F требует её наличия
+   на дереве: если `metadata.slideshow != {"slide_type": role}` и `_metadata_errors` не дал ошибки про
+   `slideshow`, добавляется ошибка «запись мертва: роль metadata.slideshow … снята или не найдена». Допуск базы
+   в `_metadata_errors` (`bm == hm → []`) не менялся; критерий 1 и слой VIS-09c на снятие роли у трёх
+   VIS09F-only записей остаются зелёными (копия выглядит как база), ловит именно слой VIS-09F. Добавлены
+   мутанты снятия роли для `ux2SehMCKRT6`, `ZM2mdk8vdkwn`, `0TbNDT6sd4LV` в
+   `tests/test_AI_core_untouched.py::test_vis09f_pinned_layer_guards` и в `tests/test_VIS09f.py::test_inv_vis145_layer_and_chaining`;
+   существующие мутанты (`#15`, VIS09C-слой, новые ячейки) сохранены. Репро Б-1 (снятие `slideshow` в копии л02):
+   - `ux2SehMCKRT6`: `_pinned_vis09f_layer_errors` = 1 (`02: запись ux2SehMCKRT6 (VIS-09f): запись мертва: роль metadata.slideshow 'fragment' снята или не найдена`), VIS09C = 0, `core_files_errors` = 0;
+   - `ZM2mdk8vdkwn`: VIS09F = 1 (`… запись ZM2mdk8vdkwn (VIS-09f): запись мертва …`), VIS09C = 0, core = 0;
+   - `0TbNDT6sd4LV`: VIS09F = 1 (`… запись 0TbNDT6sd4LV (VIS-09f): запись мертва …`), VIS09C = 0, core = 0.
+2. **М-1.** `fn:test_inv_vis102_titles_from_existing_text` убран из `_VIS09D_F2_ALLOWED` (`tests/test_VIS09e.py`) и
+   из `VIS09D_F2_ALLOWED` (`tests/test_VIS09f.py`): функция в f2 не менялась и байт-равна `1ab6539`.
+3. **М-2.** `tests/README.md`, строка `tests/test_VIS09f.py`: остатки f1-чисел заменены на f2-факты — 513/503,
+   22/17, 44/23, `test_ENV01` +19/-0 от `8ebcf37` (+13/-0 от `7edd436`, +5/-0 от `aa858c0`; 0 строк f2),
+   `over(02)=∅`/`over(16)=∅`, 02-11/`#cell-39`, 16-14 64/36, 02-21 60/32, allowlist `VIS09C_VIS09F2_FNS`,
+   критические проверки VIS-80/99 сохранены.
+
+Остальное (VIS-128/131/144/146/134) не трогалось. Прогон после исправлений (Docker, `tests/test_AI_core_untouched.py
+tests/test_VIS09f.py tests/test_VIS09e.py -q -m "not slow" -p no:cacheprovider -rfEs`) — в финальном ответе кодера.

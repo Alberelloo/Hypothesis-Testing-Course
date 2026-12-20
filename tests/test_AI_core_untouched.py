@@ -2892,7 +2892,14 @@ def _vis09f_state_errors(label: str, key: str, rid: str, b: dict, h: dict, rec: 
     базовый/старшего слоя; прочие ключи, тип и markdown-outputs равны базе (code-outputs свободны)."""
     errs: list[str] = []
     extra_id = rec.get("id")
-    errs += _metadata_errors(label, b, h, role, extra_id)
+    meta_errs = _metadata_errors(label, b, h, role, extra_id)
+    errs += meta_errs
+    if role is not None:
+        h_sw = (h.get("metadata") or {}).get("slideshow")
+        if h_sw != {"slide_type": role} and not any("slideshow" in e for e in meta_errs):
+            # VIS-09f: запись с ролью жива только при наличии роли на дереве; снятие роли у VIS09F-only записи без
+            # id/sha иначе даёт metadata == база (допуск базы в _metadata_errors не ломаем)
+            errs.append(f"{label}: запись мертва: роль metadata.slideshow {role!r} снята или не найдена")
     bid, hid = _cell_id(b), _cell_id(h)
     if extra_id is not None:
         if bid is not None:
@@ -8336,12 +8343,28 @@ def test_vis09f_pinned_layer_guards(base, tmp_path):
     def drop_new_slide(nb):
         by_cid(nb, "uXne4pn7mQgA-2")["metadata"]["slideshow"] = {"slide_type": "notes"}
 
+    def drop_role_ux2(nb):
+        by_cid(nb, "ux2SehMCKRT6")["metadata"].pop("slideshow")
+
+    def drop_role_zm2(nb):
+        by_cid(nb, "ZM2mdk8vdkwn")["metadata"].pop("slideshow")
+
+    def drop_role_0tb(nb):
+        by_cid(nb, "0TbNDT6sd4LV")["metadata"].pop("slideshow")
+
     for fn in (drop_id, wrong_id, drop_id_100, change_source, drop_new, swap_new, new_bad_meta, new_no_id,
                new_changed_src, new_outputs, extra_sw, extra_id, extra_meta_key, drop_role, drop_new_slide):
         root = mutant(fn)
         errs = _pinned_vis09f_layer_errors(base, head=root)
         assert errs, f"VIS-09f: мутант {fn.__name__} не пойман защитой слоя"
         assert core_files_errors(base, root, keys=[key]), f"VIS-09f: мутант {fn.__name__} не пойман критерием 1"
+    # VIS-09f: снятие роли у трёх VIS09F-only записей без id/sha (metadata == база) — красное защите слоя;
+    # критерий 1 при этом видит нетронутую копию базы и зелёный (допуск базы в _metadata_errors не ломаем)
+    for fn in (drop_role_ux2, drop_role_zm2, drop_role_0tb):
+        root = mutant(fn)
+        errs = _pinned_vis09f_layer_errors(base, head=root)
+        assert errs and any("мертва" in e for e in errs), (fn.__name__, errs)
+        assert core_files_errors(base, root, keys=[key]) == [], fn.__name__
     # старая защита VIS09C/VIS08A/ENV-46 на своих мутантах по-прежнему красная
     root = mutant(lambda nb: by_rid(nb, "pCN3YAobmTzY")["metadata"].pop("slideshow"))
     assert _pinned_vis09c_layer_errors(base, head=root)

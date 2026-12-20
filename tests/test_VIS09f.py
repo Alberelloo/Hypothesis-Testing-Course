@@ -205,7 +205,6 @@ VIS09D_F2_ALLOWED = {
     'var:PILOT_DECK', 'var:DECK_SLIDES_TOTAL', 'var:EXPECTED_TITLES',
     'fn:test_inv_vis101_browser_pilots_overflow_subset_and_n',
     'fn:test_inv_vis103_reading_deck_and_notebooks_untouched',
-    'fn:test_inv_vis102_titles_from_existing_text',
 }
 VIS09D_F2_SHRUNK_OK = {'l02': {10, 12, 13, 17, 21}, 'l16': set()}
 VIS13_REBASELINE_FNS = {
@@ -1565,6 +1564,17 @@ def test_inv_vis145_layer_and_chaining(tmp_path):
     errs = ai._pinned_vis09f_layer_errors(base, head=root)
     assert errs and any('c15' in e or '#15' in e for e in errs), errs
     assert ai.core_files_errors(base, root, keys=['02'])
+    # VIS-145/Б-1: снятие роли у каждой из трёх VIS09F-only fragment-записей без id/sha — слой красный («мертва»)
+    for cid in ('ux2SehMCKRT6', 'ZM2mdk8vdkwn', '0TbNDT6sd4LV'):
+        root = tmp_path / f'vis145-{cid}'
+        _sh.copytree(folder, root / ai._folder(base, '02'))
+        p = ai._lec_nb(root, base, '02')
+        nb = ai._load(p)
+        _cell_by_id(nb, cid)['metadata'].pop('slideshow')
+        ai._save(p, nb)
+        errs = ai._pinned_vis09f_layer_errors(base, head=root)
+        assert errs and any('мертва' in e for e in errs), (cid, errs)
+        assert ai.core_files_errors(base, root, keys=['02']) == [], cid
 
 
 def test_inv_vis145_layer_record_mutants_red():

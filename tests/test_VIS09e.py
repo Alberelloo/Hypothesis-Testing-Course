@@ -1588,7 +1588,6 @@ _VIS09D_F2_ALLOWED = {
     'var:PILOT_DECK', 'var:DECK_SLIDES_TOTAL', 'var:EXPECTED_TITLES',
     'fn:test_inv_vis101_browser_pilots_overflow_subset_and_n',
     'fn:test_inv_vis103_reading_deck_and_notebooks_untouched',
-    'fn:test_inv_vis102_titles_from_existing_text',
 }
 _VIS09D_F2_TITLES = {
     ('l02', 2): ('Ключевая идея РКИ заключается в случайном распределении участников', 'bold-лид'),
