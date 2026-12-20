@@ -2172,7 +2172,14 @@ text); stream/execute_result text/plain скрыть на слайдах (в ч�
 **Инварианты:** VIS-128… — по факту выбранного объёма.
 
 ### VIS-135 · Слайды: пересчёт `autoShrink` после загрузки шрифтов (холодный deep-link 16-14 — 4 px)
-**Статус:** spec (спека `specs/VIS-135.md`, 2026-12-20: Т.1 `deck.js` `refreshSlideAfterFonts`/`awaitSlideFonts`/`watchSlideFonts` —
+**Статус:** **done** (2026-12-20, 2 круга, ревью PASS; коммиты `7edd436` спека, `9e1e300` кодер, `c6a2389` кодер круг 2 (ре-бейзлайн
+стражей allowlist Т.5), `cc998ec` тестер (8 тестов `tests/test_VIS135.py`), `33bf9a0` ревьюер; VIS-135/136; итог: `deck.js` +
+`refreshSlideAfterFonts`/`awaitSlideFonts`/`watchSlideFonts` (`document.fonts.ready`/`loadingdone`), `autoShrink`/`contentOverflow`/`fit`
+байт-равны; **холодный deep-link 16-14 — 48/24, 803 ≤ 832, индикатор false; 02-19 — 60/32**; тёплый путь — 48/24 и 60/32; закрытое вью —
+no-op; тестер 86 passed / 22 skipped, Chrome 4+16 passed; ревьюер 86 passed / 22 skipped; нативно rc 0; **замечание: до `fonts.ready`
+индикатор переполнения мигает (48/24 + true, после — false; raced профиль — 52/24)** → **VIS-136** (todo, S); (10,0) вместо (7,0) Т.5 —
+корректно: 3 VIS-09f + 3 строки спеки `7edd436` + 4 VIS-135; в `test_VIS135.py:21-26` докстринг «09b/09d/09e/09f байт-равны» —
+неточность после Т.5 (верно для 09b/09d)); спека `specs/VIS-135.md`, 2026-12-20: Т.1 `deck.js` `refreshSlideAfterFonts`/`awaitSlideFonts`/`watchSlideFonts` —
 `document.fonts.ready` + `loadingdone` после `renderSlide`/в `main()`; Т.2 `tests/test_VIS135.py` — холодный deep-link через CDP
 (свежий профиль, cache off, без resize): 16-14 — 48/24, 0 переполнения, индикатор false; 02-19 — 60/32; тёплый путь; структурный страж
 и детектор; Т.3 регресс VIS-28/29/100/101/124/125/130/132/133 не ослабить; Т.4 `ALLOWED_RX` +4, README; VIS-135/136; реализация —
@@ -2189,3 +2196,18 @@ text); stream/execute_result text/plain скрыть на слайдах (в ч�
 `^reports/cycles/VIS-135-.*\.json$`; `tests/README.md`.
 **Инварианты:** VIS-135 (пересчёт по `fonts.ready`: холодный deep-link 16-14 — 48/24, 0 переполнения, индикатор корректен; после
 `fonts.ready` без resize; тёплый путь не хуже); VIS-136 (границы; VIS-28/100…104/130/132/133 не ослаблены; детекторы).
+
+### VIS-136 · Слайды: мигание индикатора переполнения до загрузки шрифтов (холодный deep-link)
+**Статус:** todo · **Трудоёмкость:** S · **Найдено:** 2026-12-20, ревьюер VIS-135 (замечание к PASS): при холодном deep-link
+(`?view=slides&slide=14#l16`, шрифты придержаны) до `document.fonts.status === 'loaded'` слайд даёт 48/24 + видимую пометку
+переполнения (`bottom 862 > 832`), после `ready` — 48/24/803/false; без удержания — гонка: 52/24 + 836 > 832 без индикатора (профиль 1)
+или уже 48/24/false (профили 2–3). Т.е. до фикса был залипший дефект (52/24 + 4 px без индикатора), теперь — кратковременное мигание
+пометки во время загрузки шрифтов.
+**Что:** не показывать `.deck-overflow` (или не считать переполнение окончательным) до `document.fonts.status === 'loaded'` на холодном
+пути; после загрузки — пересчёт (`refreshSlideAfterFonts` уже есть) и корректная пометка; браузерный тест холодного deep-link с
+придержанными шрифтами: до `ready` индикатор **не** true; после `ready` — 48/24, 0 переполнения, индикатор false; детектор (вернуть
+мигание → красный); не ослабить VIS-135/136/100/101/124/125/130/132/133; `tests/test_ENV01.py` — строки `^specs/VIS-136\.md$`,
+`^tests/test_VIS136\.py$`, `^reports/(coder|tester|reviewer)-VIS-136\.md$`, `^reports/cycles/VIS-136-.*\.json$`; `tests/README.md`.
+**Инварианты:** VIS-137 (холодный deep-link до `fonts.ready`: без индикатора; после `ready`: 48/24, 0 переполнения, индикатор false;
+тёплый путь не хуже; детектор); VIS-138 (границы; VIS-135/136/100…104/124/125/130/132/133 не ослаблены; `autoShrink`/`contentOverflow`/
+`fit` не менять сверх необходимого — если нужно, описать).

@@ -1134,3 +1134,10 @@ passed / 17 skipped, Chrome 16 passed; ревьюер 242 passed / 16 skipped; �
 **Найдено:** холодный deep-link 16-14 (свежий профиль) — первый рендер 52/24, +4 px без индикатора до resize (`font-display: swap`,
 нет перерисовки по `document.fonts.ready`) — пре-существующее → **VIS-135** (todo, S). **VIS-09f f2** ((г) 02-1→3, 16-14→2; (в) 11 фигур
 ≥13,0; 4 метки; 15 `metadata.id` + слой `PINNED_EDITS_VIS09F`) — ждёт ответов заказчика на 5 вопросов.
+
+**VIS-135 закрыт 2026-12-20 (ревью PASS, `33bf9a0`):** `deck.js` — пересчёт `autoShrink`/`contentOverflow` после `document.fonts.ready`
++ `loadingdone` (`refreshSlideAfterFonts`/`awaitSlideFonts`/`watchSlideFonts`); **холодный deep-link 16-14 — 48/24, 0 переполнения,
+индикатор false** (было 52/24 + 4 px без индикатора); 02-19 — 60/32; тёплый путь, закрытое вью no-op; тестер 86 passed / 22 skipped,
+Chrome 4+16 passed; ревьюер PASS; коммиты `7edd436`, `9e1e300`, `c6a2389`, `cc998ec`, `33bf9a0`; ре-бейзлайн стражей allowlist (Т.5:
+`_env01_guard_problems` база `7edd436` +4; VIS-134 `(10,0)`). Замечание ревьюера: до `fonts.ready` индикатор мигает (48/24 + true) →
+**VIS-136** (todo, S).
