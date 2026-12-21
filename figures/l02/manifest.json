@@ -1,11 +1,46 @@
 {
  "slug": "l02",
  "lesson": "02. Введение в тестирование гипотез и дизайн AB",
- "notebook_sha256": "5f9530926c76d982a1593ee9aae02b644d2553230393f7afc6ca217e8df3162c",
+ "notebook_sha256": "6a819fe0e86ea10e3d32661f325a898a406c7fed63a293ab9186000ee254a307",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
  "figures": [
+  {
+   "cell": "vis25-02-fig-ab",
+   "light": "vis25-02-fig-ab-light.svg",
+   "light_sha256": "1f6b41c8e494c6211d2b1b25b9d9ac4a38bf7d8f00322ee01f2e72e7f5b64f09",
+   "dark": "vis25-02-fig-ab-dark.svg",
+   "dark_sha256": "82fe7ea9a033444a8ead8fccf9190737d371cb2ed9174e9dfd3fef709108648b"
+  },
+  {
+   "cell": "vis25-02-fig-universes",
+   "light": "vis25-02-fig-universes-light.svg",
+   "light_sha256": "4207de023557de19f38a26df2c9055ecf05cb24f0fae683e2b8b62bf1c0e73e0",
+   "dark": "vis25-02-fig-universes-dark.svg",
+   "dark_sha256": "2d0228271691d39167fe5e81b279dc752ddb39c70082dae977cf64d7b8669166"
+  },
+  {
+   "cell": "vis25-02-fig-pyramid",
+   "light": "vis25-02-fig-pyramid-light.svg",
+   "light_sha256": "4bfa43feb2ef9d3a4f567fdfd0113a69993754a5516a3da13779c4e8e10bacc6",
+   "dark": "vis25-02-fig-pyramid-dark.svg",
+   "dark_sha256": "8657d3c08af873759a9ceda849e957557a779ff4d3ba0d4274f0562f005b51a1"
+  },
+  {
+   "cell": "vis25-02-fig-randomization",
+   "light": "vis25-02-fig-randomization-light.svg",
+   "light_sha256": "df3126155df63c61bfba79de3a28f881e29cbf971c53b00bc09a4dc8bd68918f",
+   "dark": "vis25-02-fig-randomization-dark.svg",
+   "dark_sha256": "c975dde2a544c95e851e541c99810e847afd39e6a14e1c676650e82b02ec0384"
+  },
+  {
+   "cell": "vis25-02-fig-why-random",
+   "light": "vis25-02-fig-why-random-light.svg",
+   "light_sha256": "8a3991c31cf3aa3c3e98275947a8bc172a388686d4204318552237bab4c760b6",
+   "dark": "vis25-02-fig-why-random-dark.svg",
+   "dark_sha256": "186f2cf18ff976c50e3ce337d6eaf8c2112e53d1c52b0d20200e98e8f8d08bc6"
+  },
   {
    "cell": "c15",
    "light": "c15-light.svg",
@@ -33,6 +68,13 @@
    "light_sha256": "5544b4d6829e8f37cb4ddc35bf281bec7781349644d1417b423dc910adaed783",
    "dark": "2GdBVwDU2DAP-dark.svg",
    "dark_sha256": "a0d99749a6dd82b892cc2c261c34244d78846719251e9423c1fd5f38855eaa31"
+  },
+  {
+   "cell": "vis25-02-fig-criterion",
+   "light": "vis25-02-fig-criterion-light.svg",
+   "light_sha256": "bfade6c0d775323f1cc56a8a8199f5b83d28ae1086f5e92bfdfde36e38fe1fb2",
+   "dark": "vis25-02-fig-criterion-dark.svg",
+   "dark_sha256": "bbc82f92d2d486f28080973ef59411cfe6237f8ffe11433d42eba59679cba059"
   },
   {
    "cell": "uDE0R3oOeeMP",
@@ -598,8 +640,8 @@
     }
    },
    "first_text": "δ = 1, σ = 5, n = 500, α = 0.05 | Стандартная ошибка: 0.316 | мощность: 93.5% | MDE при мощности 80%: 0.786\n",
-   "t_first": 3.886081884999953,
-   "t_frames": 59.80872992600007,
+   "t_first": 2.582049593999983,
+   "t_frames": 35.61038489699999,
    "params": [
     {
      "name": "delta",
@@ -1102,8 +1144,8 @@
     }
    },
    "first_text": "Конверсия 10%, относительный MDE 5%, α = 0.05, мощность 80%\nНужно 115 520 пользователей: 57 760 в контроле и 57 760 в тесте.\nПри 10 000 пользователей в день это 12 дн.\n",
-   "t_first": 2.8674974279999788,
-   "t_frames": 24.689144200999976,
+   "t_first": 2.0413776810000286,
+   "t_frames": 15.98163146799999,
    "params": [
     {
      "name": "base_rate",
@@ -1145,5 +1187,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "382015cfc5dc95801c0f767a1018c92dab6606cf5e3a6d947225ac8474b7223d"
+ "cache_key": "10b6cf355f1a3d6d9f29fd14493c9420425848994d59421da3177007449f7134"
 }

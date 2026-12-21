@@ -1,5 +1,5 @@
 {
-  "after": "VIS-22",
+  "after": "VIS-25",
   "schema": 1,
   "violations": {
     "aspect_non_d3": {
