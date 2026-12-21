@@ -1107,6 +1107,11 @@ def test_inv_vis150_env01_allowlist_exact():
     import test_VIS15 as vis15
     aa = _git_text('aa858c0', 'tests/test_ENV01.py')
     assert aa is not None and vis15._env01_allowlist_problems(cur_src, aa) == []
+    # VIS-19: test_VIS135/136 — ре-бейзлайн каскада (разрешённые узлы — GUARD_ALLOWED; проверка в test_inv_vis148)
+    for rel in ('tests/test_VIS135.py', 'tests/test_VIS136.py'):
+        base = _git_bytes(BASE, rel)
+        assert base is not None and _sha_bytes(base) != _sha_bytes((ROOT / rel).read_bytes()), \
+            f'{rel}: VIS-19 должен был его ре-бейзлайнить'
     # tests/README.md обновлён (есть строка test_VIS16 и история VIS-16)
     readme = (TESTS / 'README.md').read_text(encoding='utf-8')
     assert 'tests/test_VIS16.py' in readme and 'VIS-16' in readme

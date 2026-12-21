@@ -1,7 +1,28 @@
 # Кодер VIS-18 — удешевить контур проверок (реестр allowlist, `_facts`, агрегаторы вне контура, лёгкий контур)
 
-**Задача:** VIS-18 (`specs/VIS-18.md`), ветка `autonomous-merged`. **Коммит:** `79ae154` (реализация; отчёт — следующим коммитом `VIS-18:`).
+**Задача:** VIS-18 (`specs/VIS-18.md`), ветка `autonomous-merged`. **Коммиты:** `79ae154` (реализация), `e7daf2a` (отчёт), круг 2 — возврат блока VIS-150 по FIX ревьюера.
 **Лёгкий контур** (решение заказчика): полный набор и агрегаторы не запускались; Chrome/Docker-браузер не использовались.
+
+## Круг 2 — FIX ревьюера (вердикт `reports/reviewer-VIS-18.md`, коммит `066851b`)
+
+- `tests/test_VIS16.py::test_inv_vis150_env01_allowlist_exact`: **возвращён блок «VIS-135/136 ≠ d9d7f07»**
+  (база `f4a19f6`, строки 1128–1132) после `assert aa is not None and vis15._env01_allowlist_problems(cur_src, aa) == []`
+  и перед проверкой README — байт-в-байт из базы:
+  ```python
+      # VIS-19: test_VIS135/136 — ре-бейзлайн каскада (разрешённые узлы — GUARD_ALLOWED; проверка в test_inv_vis148)
+      for rel in ('tests/test_VIS135.py', 'tests/test_VIS136.py'):
+          base = _git_bytes(BASE, rel)
+          assert base is not None and _sha_bytes(base) != _sha_bytes((ROOT / rel).read_bytes()), \
+              f'{rel}: VIS-19 должен был его ре-бейзлайн'
+  ```
+  При переводе VIS-150 на реестр этот assert-блок был снят по ошибке (не входил в перечень снимаемых счётчиков
+  §4 Т.2.2 спеки); условия `registry_problems(cur_src) == []` и `block_problems(cur_src, 'VIS-16') == []` сохранены.
+  Блок проходит на текущем дереве: `tests/test_VIS135.py` и `tests/test_VIS136.py` отличаются от `d9d7f07`.
+- Прогоны круга 2 (логи `site_out/vis18/tmp/vis18-round2-*.log`, нативно — TEMP/TMP/TMPDIR=`site_out/vis18/tmp`):
+  - `tests/test_VIS16.py -k "vis150"` → `3 passed, 10 deselected in 2.14s` rc=0
+  - `tests/test_VIS18.py -m "not slow and not aggregator"` → `24 passed in 15.99s` rc=0
+  - Docker `tests/test_VIS16.py -m "not slow and not aggregator" -k "vis150"` → `3 passed, 10 deselected in 5.07s` rc=0
+  - в корне нет `tmp*`; `git status` — только untracked `specs/VIS-17.md` (параллельная спека, не включалась).
 
 ## Что сделано (Т.1–Т.6)
 
