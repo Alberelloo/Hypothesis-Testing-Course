@@ -184,8 +184,10 @@
 - `test_VIS16`: VIS-143 — для l02/l16 `notebook_sha256` сверяется с текущим файлом (не с base VIS-16);
   VIS-148 — `GUARD_ALLOWED` дополнен узлами `test_VIS09e` (`test_inv_123_titles_and_sources_unchanged`,
   `test_inv_vis123_browser_detector_no_strip_mutant_caught`), `test_VIS09f` (`_vis130_data_problems`), детектор
-  «ослабление ревизии VIS-22» ждёт `ревизия 13`; артефактные untracked `tmp*`-каталоги тестового прогона в корне
-  игнорируются (не файлы задачи).
+  «ослабление ревизии VIS-22» ждёт `ревизия 13`. Пропуск untracked `tmp*` в VIS-148, добавленный в круге 1,
+  в круге 2 убран (F2): из untracked снова пропускаются только `research/` и `docs/design/voice-defense*`; нативные
+  прогоны в этой среде выполняются с перенаправленным `TEMP/TMP/TMPDIR` в `site_out/vis20/tmp` (в `.venv-tests`
+  `tempfile.gettempdir()` иначе падает в корень репозитория), в Docker temp — `/tmp`.
 - `test_VIS08a`: VIS-97 пропускает ячейки, чей текущий sha равен записи VIS-20 (проверяются слоем VIS-20);
   VIS-99 для 16 исключает 13 новых VIS-20-ячеек из проекции PRE (они вне `INSERTED_CELL_IDS`, т.к. 16 вне ядра).
 - `test_VIS19`: VIS-162 — grid-ячейка ищется по `grid` (02-14/17/18 теперь имеют лид-ячейку перед фигурой);
@@ -193,3 +195,56 @@
 - `test_VIS09f`: VIS-134 — при снятии критического токена `== 53`/`== 36` мутация делается внутри функции
   `test_inv_vis99_slideshow_unchanged` (первое вхождение в файле — другой тест).
 - `test_VIS135`/`136`: warm-path — `cell-74` (16-14) и `cell-121` (02-21) — новые raw-индексы ячеек.
+
+## Круг 2 (FIX ревьюера `fea018f`, §9)
+
+**Коммиты:** `eb7d32c` — `VIS-20: круг 2 — 02-9 «Зачастую» (условие применимости), пересчёт sha/манифеста l02;
+test_VIS16 без пропуска tmp*`; отдельный коммит `VIS-20: круг 2 — отчёт кодера` (HEAD на момент сдачи).
+
+### F1 — 02-9 `vis20-02-metrics-plan`
+
+Последний пункт списка заменён на:
+`- **Зачастую тип метрики** определяется типом гипотезы: success — superiority, guardrail — non-inferiority,
+deterioration — inferiority. Подробнее о границах — занятие 04, раздел «Позиция курса по guardrail-метрикам».`
+(оговорка «Зачастую» и ссылка на раздел занятия 04, как в базовом чтении 26 `gM_Ap0KwRdda`, восстановлены;
+остальной текст ячейки не менялся).
+
+Пересчёт:
+- sha256 source `("02","vis20-02-metrics-plan")`: `df7a86a0a7f8aee349271b4b017b65be66445a3fe6e744dcbc7e012dfc86af71`
+  (обновлена запись `PINNED_EDITS_VIS20['new']` в `tests/test_AI_core_untouched.py`);
+- sha256 ноутбука 02: `2670290ba8995fb2fa9bcf9c4c099e57af139fd259117a735b8e8e189e933785`
+  (`VIS09F_NB_SHA['02']` в `tests/test_VIS09f.py`; `VIS09F_SOURCES` не затронут — ячейка не входит в части
+  разбивки VIS-09f);
+- перевыгонка l02 выполнена эквивалентом `docker run … figures/runner.py --lesson l02 --nb-sha 2670290b… --req-sha … --tool-sha … --docker-id … --out /work/figures/l02`
+  (rc 0: `figures: 18 light + 18 dark`, `interact: ok 2 (40 кадров)`); манифест `figures/l02/manifest.json`:
+  `notebook_sha256 = 2670290b…`, `cache_key = 2c87c3ef1f70…`; относительно `7df027d` отличаются только эти два ключа;
+  `l16` не изменился (`e8c9d3e4…` / `c51816c7c5e3…`). SVG/отчёт/preview — байт-равны `7df027d` (проверено VIS-171/173).
+
+Факты после правки (сборка и Chrome, `site_out/vis20/browser.json`, 1280×900):
+- 02-9: layout **text**, fill **0,877** (было 0,826), bodyVar 32px, over/indicator = **False**, `withText` False,
+  text_chars **829** (литералом в тестах не закреплён), figures 0;
+- 02: 22 слайда, layouts 1/0/19/2; 16: 16 слайдов, layouts 2/0/12/2; всего чтение **512** (30/18), колода **502** (22/16);
+- `over` = ∅; `SHRUNK_OK` = {'l02': {13}, 'l16': ∅}; min fill 0,727 / 0,765; герои `l02[6]`, `l02[7]`, `l16[10]`,
+  `l16[15]` — без изменений.
+
+### F2 — `tests/test_VIS16.py` (VIS-148)
+
+Удалён добавленный в круге 1 пропуск untracked `tmp*` (5 строк); снова пропускаются только `research/` и
+`docs/design/voice-defense*` (как в базе). В корне `tmp*` нет; нативный прогон VIS-148 выполнен с `TEMP/TMP/TMPDIR`,
+перенаправленными в `site_out/vis20/tmp` (вне отслеживаемого дерева; иначе `.venv-tests`-`tempfile` из-за
+недоступного на запись `%TEMP%` кладёт temp в корень), Docker — temp в `/tmp`.
+
+### Прогоны круга 2 (логи `site_out/vis20/`)
+
+- Chrome нативно `tests/test_VIS20.py -m "not slow"` (включая браузер 02/16): «8 passed in 113.22s (0:01:53)».
+- Docker `tests/test_VIS20.py -q -m "not slow"`: «5 passed, 3 skipped in 340.38s (0:05:40)» (скипы — браузер: в
+  контейнере нет Chrome).
+- Нативно `test_AI_core_untouched.py test_VIS09f.py test_VIS16.py -k "vis20 or vis128 or vis131 or vis144 or vis145 or
+  vis146 or vis134 or vis143_manifests or vis148"`: «16 passed, 98 deselected in 68.76s (0:01:08)».
+- Docker `tests/test_VIS16.py -k vis148`: «2 passed, 11 deselected in 144.40s (0:02:24)»; нативно с перенаправленным
+  TEMP: «2 passed, 11 deselected in 10.50s».
+- `site/build_site.py`: «env: lessons 24, slides 512» (rc 0); `design/build_tokens.py --check`: OK.
+
+**Не ослаблено:** правки ровно F1 (текст 02-9 + пересчёт sha/манифеста) и F2 (снятие лишнего исключения VIS-148);
+детекторы и критические проверки VIS-1…173 не менялись и не снимались; новые тесты/guard-записи VIS-20 не
+ослаблены.
