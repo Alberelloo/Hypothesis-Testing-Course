@@ -2710,7 +2710,7 @@ PINNED_EDITS_VIS20 = {
                                                  "metadata": {"id": "vis20-02-formalization-plan",
                                                               "slideshow": {"slide_type": "fragment"}}},
         ("02", "vis20-02-metrics-plan"): {"task": VIS20_TASK, "after": "C7EexPnndybG", "cell_type": "markdown",
-                                           "sha256": "ad648ce6ac935303918641da464d90f9f3eb9d2cbf86a2f5c923c1cd5dd535e5",
+                                           "sha256": "df7a86a0a7f8aee349271b4b017b65be66445a3fe6e744dcbc7e012dfc86af71",
                                            "metadata": {"id": "vis20-02-metrics-plan",
                                                         "slideshow": {"slide_type": "fragment"}}},
         ("02", "vis20-02-nonparam-plan"): {"task": VIS20_TASK, "after": "--ELfN5-UO55", "cell_type": "markdown",

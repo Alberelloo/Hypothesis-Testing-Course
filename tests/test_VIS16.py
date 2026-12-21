@@ -839,8 +839,6 @@ def test_inv_vis148_boundaries_and_frozen_areas():
     for p in untracked:
         if p.startswith(('research/', 'docs/design/voice-defense')):
             continue   # файлы заказчика (untracked) — не трогаются
-        if re.match(r'^tmp[a-z0-9_]+/?$', p):
-            continue   # временные файлы/каталоги тестового прогона в корне (артефакт, не файл задачи)
         changed.add(p)
     outside = sorted(p for p in changed if not any(re.match(rx, p) for rx in VIS16_ALLOWED_RX))
     assert outside == [], f'дифф VIS-16 вне разрешённых путей: {outside}'
