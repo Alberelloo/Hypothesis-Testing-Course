@@ -259,8 +259,7 @@ docker run --rm -v "<repo>:/work" course-tests:latest python /work/figures/runne
 
 ### Тесты — нативные прогоны (Windows, Chrome headless; TEMP=site_out/vis22/tmp)
 - `tests/test_VIS22.py` (7 тестов: VIS-177…182, включая Chrome-замер 38 слайдов и 1280×720/1920×1080):
-  `6 passed` + после правки белого списка `test_vis182_cascade_boundaries_adr` — `1 passed` (см. финальный лог
-  `site_out/vis22/tmp/pytest-vis22-*.log`).
+  **`7 passed in 98.81s`** (финальный лог `site_out/vis22/tmp/pytest-vis22-final2.log`).
 - `tests/test_VIS19.py`: static `9 passed` (+ `test_vis167_cascade_and_light_contour` — `1 passed in 72.11s`);
   browser `6 passed, 10 deselected in 89.73s`.
 - `tests/test_VIS20.py` static (non-browser): после ре-бейзлайна констант `LAYOUTS_TOTAL=194/38/265/5`,
@@ -278,7 +277,11 @@ docker run --rm -v "<repo>:/work" course-tests:latest python /work/figures/runne
 - `tests/test_VIS07.py` / `tests/test_VIS08a.py`: нативно падают только тесты, зовущие `docker inspect` из
   Python-субпроцесса (`test_inv_vis21_*`, `test_inv_vis65_*`, `test_inv_vis95_build_verify`) — ограничение
   окружения DSH (npipe permission denied); VIS-93/96/97 после ре-бейзлайна — `3 passed`.
-- `tests/test_AI_core_untouched.py`: `test_vis22_pinned_layer_guards` — `1 passed`; полный прогон — в Docker-блоке.
+- `tests/test_AI_core_untouched.py`: `test_vis22_pinned_layer_guards` — `1 passed`; `test_env43_pinned_layer_guards`
+  после допуска source слоя VIS-22 — `1 passed in 3.79s`; полный нативный прогон — `71 passed, 13 failed`, из них
+  после правки ENV-43 остаются только окруженческие Windows-артефакты (shutil.Error копирования каталогов занятий
+  в TEMP, cp1251 stderr в `test_neg_8_p3_stub...`, сверка CSV генератора П4 в окружении) — в Docker эти же тесты
+  идут в Linux-окружении (см. Docker-блок).
 - Docker-блок (команда ведущего, `course-tests:latest`, без Chrome — браузерные тесты skip): см. финальный лог
   `site_out/vis22/tmp/docker-vis22-final.log` (итог — в сообщении родителю).
 
