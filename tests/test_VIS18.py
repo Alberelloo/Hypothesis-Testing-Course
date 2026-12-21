@@ -744,6 +744,9 @@ def _vis18_changed_paths():
         if not x or x.startswith(('research/', 'docs/design/voice-defense')) or x == 'specs/VIS-17.md':
             continue
         changed.add(x)
+    # specs/VIS-17.md добавлена закрывающим коммитом формана 8389bc5 (тема «VIS-18: …; VIS-17: спека в репозитории»),
+    # к реализации VIS-18 не относится (параллельная спека VIS-17; спека §T.7 — «VIS-18 последний/458»).
+    changed.discard('specs/VIS-17.md')
     return changed
 
 
