@@ -77,10 +77,11 @@ PILOT_DECK = __import__('_facts').corpus()['pilot_deck']   # VIS-18: из мод
 READING_SLIDES = __import__('_facts').corpus()['reading_slides']
 DECK_SLIDES_TOTAL = __import__('_facts').corpus()['deck_slides_total']
 SCHEMA_VERSION = 2
-# f2: sha256 файлов ноутбуков 02/16 после разбивки/меток/metadata.id (замер после правки, 2026-12-20)
+# f2: sha256 файлов ноутбуков 02/16 после разбивки/меток/metadata.id (замер после правки, 2026-12-20);
+# VIS-17: ноутбук 16 перевыполнен в ячейке b10d-estimate (figsize 13×11, легенда снаружи) — sha обновлён.
 VIS09F_NB_SHA = {
     '02': '2670290ba8995fb2fa9bcf9c4c099e57af139fd259117a735b8e8e189e933785',
-    '16': 'e8c9d3e48674b02ef0b05f11cbde0a1ae5ba79c6d4de1f63ab00a932813d68b5',
+    '16': 'b87d1fb72b6beeac60c029524771f508c93cfc622cb0e634583f49648b7bdf8f',
 }
 # f2: sha256 source частей разбивки (Т.1 specs/VIS-09f.md, круг 2)
 VIS09F_SOURCES = {
@@ -105,6 +106,7 @@ VIS20_16_SOURCES = {
     'b10d-estimate-res-md': '97e423396240816488ca66ea72fb663c60bb849dc6438a79a33efb7f38b9e66f',
     'b10d-estimate-res-md-2': 'fd8603bcf4cf3d2a95f4c81d5f14b6a0df72b68802128ebc5a0041a1c9c5b990',
     'NC2Gv9JnmvCn': '9d4c8d23a132ebb772cbd74028d1dbe4547aa0c93b629bbd872a487f9839b463',
+    'b10d-estimate': '164e3771ceaef28916ce4d3d001a284275c7b91803ca4bb343d23a89049576fa',  # VIS-17: source ячейки
 }
 def _vis20_02_sha(cid):
     """sha256 source VIS-20 записи 02 (из слоя test_AI_core_untouched) или None."""
@@ -2185,6 +2187,13 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
     changed = [ln for ln in (_git('diff', '--name-only', PRE_F2) or b'').decode('utf-8').splitlines() if ln]
     pilots = {'1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb',
               '1. Дизайн и анализ экспериментов/16. Мета-анализ AB тестов/lecture.ipynb'}
+    # VIS-17: ноутбуки 06/10/17 изменены ячейками VIS-17 (состояние и границы держит tests/test_VIS17.py VIS-154)
+    vis17_pilots = {next(COURSE.glob(k + '*/lecture.ipynb')).relative_to(ROOT).as_posix() for k in ('06', '10', '17')}
+    # VIS-17: пути, не покрытые белыми списками VIS-16/19/20
+    vis17_rx = re.compile(
+        r'^(?:specs/VIS-17\.md$|tests/test_VIS17\.py$|tests/test_VIS18\.py$|tests/test_VIS19\.py$'
+        r'|tests/allowlist_registry\.py$'
+        r'|reports/(?:coder|tester|reviewer)-VIS-17\.md$|reports/cycles/VIS-17-.*\.json$)')
     vis16_rx = re.compile(
         r'^(?:figures/|reports/viz-figures\.json$|tests/README\.md$'
         r'|tests/(?:test_ENV01|test_VIS01|test_VIS09a|test_VIS09b|test_VIS09c|test_VIS09e|test_VIS09f|'
@@ -2211,13 +2220,16 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
         r'|specs/VIS-20\.md$)')
     bad = []
     for p in changed:
-        if p.startswith('1. Дизайн и анализ экспериментов/') and p.endswith('.ipynb') and p not in pilots:
+        if p.startswith('1. Дизайн и анализ экспериментов/') and p.endswith('.ipynb') \
+                and p not in pilots | vis17_pilots:
             bad.append(p)
         elif vis19_rx.match(p):
             continue
         elif vis16_rx.match(p):
             continue
         elif vis20_rx.match(p):
+            continue
+        elif vis17_rx.match(p):
             continue
         elif p.startswith('figures/') and p not in ('figures/l02/manifest.json', 'figures/l16/manifest.json'):
             bad.append(p)
@@ -2238,6 +2250,12 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
             assert _vis20_subset_problems(key, rel, closing) == [], _vis20_subset_problems(key, rel, closing)[:5]
             cb = _git_bytes(f'{closing}:{rel}')
             assert cb is not None and hashlib.sha256(cb).hexdigest() != sha, (key, 'VIS-20 не изменил ноутбук')
+        elif key in ('06', '10', '17'):
+            # VIS-17: ноутбуки 06/10/17 изменены разрешёнными ячейками VIS-17 (VIS-154) — не равны PRE_F2
+            base = _git_bytes(f'{PRE_F2}:{rel}')
+            assert base is not None
+            assert hashlib.sha256(base).hexdigest() != hashlib.sha256(path.read_bytes()).hexdigest(), \
+                (key, 'VIS-17 не изменил ноутбук')
         else:
             base = _git_bytes(f'{PRE_F2}:{rel}')
             assert base is not None

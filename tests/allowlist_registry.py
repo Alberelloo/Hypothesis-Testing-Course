@@ -2,8 +2,8 @@
 
 `BLOCKS` — упорядоченная неизменяемая структура `tuple[(name, tuple[rx, ...]), ...]`:
 историческая часть (дедупликация `ALLOWED_RX` коммита `f4a19f6`, 439 шаблонов, порядок первого
-вхождения) разбита на именованные блоки по комментариям-заголовкам; последний блок — `VIS-18` (15 строк).
-`flatten(BLOCKS)` по порядку и составу равен литералу `ALLOWED_RX` в `tests/test_ENV01.py`.
+вхождения) разбита на именованные блоки по комментариям-заголовкам; блок `VIS-17` (4 строки) вставлен перед
+`VIS-18` (15 строк, последний). `flatten(BLOCKS)` по порядку и составу равен литералу `ALLOWED_RX` в `tests/test_ENV01.py`.
 
 Новая задача добавляет блок `('VIS-XX', (...))` в конец `BLOCKS` и те же строки — в конец литерала
 `ALLOWED_RX`; чужие стражи не правятся (они проверяют реестр, а не точные счётчики строк).
@@ -532,6 +532,12 @@ BLOCKS = (
         '^reports/(coder|tester|reviewer)-VIS-20\\.md$',
         '^reports/cycles/VIS-20-.*\\.json$',
     )),
+    ('VIS-17', (
+        '^specs/VIS-17\\.md$',
+        '^tests/test_VIS17\\.py$',
+        '^reports/(coder|tester|reviewer)-VIS-17\\.md$',
+        '^reports/cycles/VIS-17-.*\\.json$',
+    )),
     ('VIS-18', (
         '^specs/VIS-18\\.md$',
         '^tests/allowlist_registry\\.py$',
@@ -666,8 +672,9 @@ BLOCK_COMMENTS = {
     ),
 }
 
-# Исторические блоки (всё, кроме последнего блока VIS-18) — снимок дедупликации ALLOWED_RX @ f4a19f6.
-FROZEN = tuple((name, rxs) for name, rxs in BLOCKS if name != 'VIS-18')
+# Исторические блоки (всё, кроме добавляемых задач: VIS-17 и последнего VIS-18) — снимок дедупликации
+# ALLOWED_RX @ f4a19f6. Блок VIS-17 вставлен перед VIS-18 (VIS-18 остаётся последним).
+FROZEN = tuple((name, rxs) for name, rxs in BLOCKS if name not in ('VIS-17', 'VIS-18'))
 
 def allowed_rx_of(src):
     """Литеральный список `ALLOWED_RX` из исходника test_ENV01.py (AST верхнего уровня).

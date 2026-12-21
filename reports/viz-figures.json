@@ -41,7 +41,7 @@
         "best_static_cell": "l10-recursion-steps",
         "cell": "8b4ToC1BUr4u",
         "duplicate": false,
-        "jaccard": 0.057971,
+        "jaccard": 0.058824,
         "slug": "l10"
       },
       {
@@ -75,7 +75,7 @@
     ],
     "duplicate_b2_above_threshold": 6
   },
-  "fingerprint": "863d7cf4638076fe72fa07554499d94bba9b362ef3ab2c3163e8a39b6fb6df6b",
+  "fingerprint": "21297b0d1d93f5ef0c68840f3f2c80ae8bab274fa60f6a4dd08abf90e5acb633",
   "lessons": {
     "l01": {
       "aspect_non_d3": 9,
@@ -166,7 +166,7 @@
       "static_svg": 10
     },
     "l06": {
-      "aspect_non_d3": 6,
+      "aspect_non_d3": 5,
       "aspect_non_d3_interact": 21,
       "duplicate_static_interact": 0,
       "foreign_color_figures": 2,
@@ -826,7 +826,7 @@
   "violations": {
     "aspect_non_d3": {
       "interact": 375,
-      "static": 146
+      "static": 145
     },
     "duplicate_static_interact": 9,
     "foreign_color": {

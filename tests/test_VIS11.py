@@ -96,9 +96,10 @@ REBASE_REPLACEMENTS = (
     ('ревизия 10', 'ревизия 11'),
     ('ревизия 11', 'ревизия 12'),
     ('ревизия 12', 'ревизия 13'),
-    # VIS-18: пин ревизии ADR 0047 в VIS-22 читается из _facts.adr_revision(47), а не литералом
-    ("'ревизия 13' in head.lower()", "f'ревизия {__import__(\"_facts\").adr_revision(47)}' in head.lower()"),
-    ('2026-12-18, ревизия 13)', '2026-12-18, ревизия ADR: _facts.adr_revision(47))'),
+    ('ревизия 13', 'ревизия 14'),
+    # VIS-18: пин ревизии ADR 0047 в VIS-22 читается из _facts.adr_revision(47), а не литералом (VIS-17: 14)
+    ("'ревизия 14' in head.lower()", "f'ревизия {__import__(\"_facts\").adr_revision(47)}' in head.lower()"),
+    ('2026-12-18, ревизия 14)', '2026-12-18, ревизия ADR: _facts.adr_revision(47))'),
     ('D1–D7', 'D1–D8'),
     ('range(1, 8)', 'range(1, 9)'),
 )
@@ -271,7 +272,8 @@ def vis85_problems(adr47):
     """VIS-85 (VIS-19) + VIS-18: ADR 0047 — D8 после D7 (до «Альтернатив»), шапка «принято … утверждён … ревизия»
     = _facts.adr_revision(47), в «Истории ревизий» строки 9 (2026-12-19, D8, VIS-09b/09c/11), 10 (2026-12-20, D8,
     VIS-09f), 11 (2026-12-20, D3, VIS-16), 12 (2026-12-21, D8, VIS-19) и 13 (2026-12-21, D8, VIS-20), термины
-    VIS-22 сохранены, строка VIS-22 — «принято (ревизия {rev47}), D1–D8»."""
+    VIS-22 сохранены, строка VIS-22 — «принято (ревизия {rev47}), D1–D8»; VIS-17: строка 14 (D3/D4, VIS-17)
+    обязательна."""
     import _facts
     rev47 = _facts.adr_revision(47)
     problems = []
@@ -303,6 +305,8 @@ def vis85_problems(adr47):
         problems.append('в «Истории ревизий» ADR 0047 нет строки 12 (2026-12-21) с D8 и VIS-19')
     if not re.search(r'^\|\s*13\s*\|\s*2026-12-21\s*\|[^\n]*D8[^\n]*\|[^\n]*VIS-20', hist, re.M):
         problems.append('в «Истории ревизий» ADR 0047 нет строки 13 (2026-12-21) с D8 и VIS-20')
+    if not re.search(r'^\|\s*14\s*\|\s*2026-12-21\s*\|[^\n]*D3/D4[^\n]*\|[^\n]*VIS-17', hist, re.M):
+        problems.append('в «Истории ревизий» ADR 0047 нет строки 14 (2026-12-21) с D3/D4 и VIS-17')
     for term in ('Inter', 'JetBrains Mono', 'OFL'):
         if term not in adr47:
             problems.append(f'в ADR 0047 потерян термин VIS-22 «{term}»')
@@ -460,7 +464,7 @@ def vis87_problems(vis01, vis09a, vis09b):
     adr47 = ADR47.read_text(encoding='utf-8')
     if f'ревизия {rev47}' not in _head(adr47).lower():
         problems.append('ADR 0047: шапка не совпадает с _facts.adr_revision(47)')
-    old_literals = tuple(f'ревизия {n}' for n in range(8, 14))
+    old_literals = tuple(f'ревизия {n}' for n in range(8, 15))
     fn = _function_source(vis01, VIS22_FN)
     if fn is None:
         problems.append(f'в tests/test_VIS01.py нет {VIS22_FN}')
@@ -659,12 +663,12 @@ def test_vis85_detectors_mutants_are_caught():
     mutant = adr47.replace('### D8. Типографика слайда', '### Типографика слайда', 1)
     assert mutant != adr47
     assert any('D8' in p for p in vis85_problems(mutant))
-    # (2) убрана «ревизия 12» из шапки (возврат к 11)
+    # (2) убрана «ревизия 14» из шапки (возврат к 13)
     head = _head(adr47)
-    mutant_head = head.replace('ревизия 13', 'ревизия 12', 1)
+    mutant_head = head.replace('ревизия 14', 'ревизия 13', 1)
     assert mutant_head != head
     mutant = adr47.replace(head, mutant_head, 1)
-    assert any('ревизия 13' in p for p in vis85_problems(mutant))
+    assert any('ревизия 14' in p for p in vis85_problems(mutant))
     # (3) убрана строка 9 истории ревизий
     mutant = re.sub(r'^\|\s*9\s*\|\s*2026-12-19\s*\|.*\n', '', adr47, count=1, flags=re.M)
     assert mutant != adr47
@@ -685,12 +689,16 @@ def test_vis85_detectors_mutants_are_caught():
     mutant = re.sub(r'^\|\s*13\s*\|\s*2026-12-21\s*\|.*\n', '', adr47, count=1, flags=re.M)
     assert mutant != adr47
     assert any('Истории ревизий' in p for p in vis85_problems(mutant))
+    # (3е) убрана строка 14 истории ревизий (VIS-17)
+    mutant = re.sub(r'^\|\s*14\s*\|\s*2026-12-21\s*\|.*\n', '', adr47, count=1, flags=re.M)
+    assert mutant != adr47
+    assert any('Истории ревизий' in p for p in vis85_problems(mutant))
     # (4) потерян термин D2
     mutant = adr47.replace('Inter', 'Another')
     assert mutant != adr47
     assert any('Inter' in p for p in vis85_problems(mutant))
-    # (5) строка VIS-22 осталась на ревизии 11
-    mutant = adr47.replace('принято (ревизия 13), D1–D8', 'принято (ревизия 12), D1–D8', 1)
+    # (5) строка VIS-22 осталась на ревизии 13
+    mutant = adr47.replace('принято (ревизия 14), D1–D8', 'принято (ревизия 13), D1–D8', 1)
     assert mutant != adr47
     assert any('VIS-22' in p for p in vis85_problems(mutant))
 

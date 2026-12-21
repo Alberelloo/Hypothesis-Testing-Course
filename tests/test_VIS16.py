@@ -38,11 +38,10 @@ DENSE = [
     ('l10', 'l10-recursion-steps-1'), ('l10', 'l10-recursion-steps-2'), ('l10', 'l10-recursion-steps-3'),
     ('l16', 'b10d-estimate'), ('l16', 'l16-fisher-cloud'), ('l16', 'l16-fisher-pairs'),
     ('l16', 'l16-fisher-region'), ('l16', 'l16-fisher-region-0051'), ('l16', 'l16-fisher-swap'),
-    ('l17', 'cell-035'), ('l17', 'cell-046'),
+    ('l17', 'cell-021'), ('l17', 'cell-033'), ('l17', 'cell-035'), ('l17', 'cell-041'), ('l17', 'cell-046'),
 ]
 HEAVY_CELL_IDS = {('l01', 'Gf7CoFW24qyR'): 2, ('l09', 'TwqqpRb125sI'): 1, ('l12', 'gen038'): 1,
                   ('p1', '6138f219'): 1, ('p3', 'cell-008'): 1}
-SHOTS_DIR = ROOT / 'site_out' / 'vis16-shots'
 REPORT_MD = ROOT / 'reports' / 'coder-VIS-16.md'
 
 
@@ -242,8 +241,9 @@ def test_inv_vis143_manifests_fresh_and_verify_clean():
         base_m = json.loads(_git_text(BASE, f'figures/{slug}/manifest.json'))
         assert m.get('requirements_sha256') == base_m.get('requirements_sha256'), slug
         assert m.get('docker_image_id') == base_m.get('docker_image_id'), slug
-        if slug not in ('l02', 'l16'):
-            # VIS-20: ноутбуки 02/16 переделаны — notebook_sha256 сверяется с текущим файлом (_manifest_fresh_problems)
+        if slug not in ('l02', 'l16', 'l06', 'l10', 'l17'):
+            # VIS-20: ноутбуки 02/16 переделаны; VIS-17: 06/10/17 — notebook_sha256 сверяется с текущим файлом
+            # (_manifest_fresh_problems)
             assert m.get('notebook_sha256') == base_m.get('notebook_sha256'), slug
         checked += 1
     assert checked == 24, checked
@@ -853,9 +853,12 @@ def test_inv_vis148_boundaries_and_frozen_areas():
         key = path.parent.name.split('.', 1)[0]
         if key in ('02', '16'):
             continue   # VIS-20: переделка колод 02/16 (состояние — слой VIS20 и VIS09F_NB_SHA)
+        if key in ('06', '10', '17'):
+            continue   # VIS-17: правка ячеек 06/10/17 (состояние — tests/test_VIS17.py VIS-154)
         assert _equal_base_bytes(rel, path.read_bytes()), rel
     import test_AI_core_untouched as _ai
     assert _ai._pinned_vis20_layer_errors(_ai.resolve_base()) == []
+    assert _ai._pinned_vis17_layer_errors(_ai.resolve_base()) == []
     import test_VIS09f as _vis09f
     for key, slug in (('02', 'l02'), ('16', 'l16')):
         path = next(COURSE.glob(key + '*/lecture.ipynb'))
@@ -919,7 +922,9 @@ def test_inv_vis148_boundaries_and_frozen_areas():
     base_sha = ai.resolve_base()
     assert ai._pinned_vis09f_layer_errors(base_sha) == []
     assert ai._pinned_vis09c_layer_errors(base_sha) == []
+    assert ai._pinned_vis17_layer_errors(base_sha) == []
     assert ai.core_files_errors(base_sha, ROOT, keys=['02']) == []
+    assert ai.core_files_errors(base_sha, ROOT, keys=ai.VIS17_KEYS) == []
 
 
 def test_inv_vis148_detectors_paths_and_guards():
@@ -968,7 +973,9 @@ def test_inv_vis148_detectors_paths_and_guards():
 def test_inv_vis149_dense_figures_and_artifacts(built_site):
     """VIS-149: плотные фигуры (было < 8) достигли min ≥ 13,0 в обеих темах, не потеряны/не переименованы
     (имена файлов 24 манифестов = базе), figure_aspects есть; превью содержит пары для фигур preview-пакета;
-    раздел «Визуальная проверка плотных фигур» в отчёте и снимки обеих тем в site_out/vis16-shots/."""
+    раздел «Визуальная проверка плотных фигур» в отчёте VIS-16. VIS-17: ignored-снимки site_out/vis16-shots/
+    больше не проверяются — вместо них committed-отчёт reports/coder-VIS-17.md (раздел «Визуальная проверка»)
+    и машинные инварианты VIS-151/VIS-152 в tests/test_VIS17.py; DENSE дополнен cell-021/033/041 (l17)."""
     for slug, cell in DENSE:
         for side in ('light', 'dark'):
             p = FIG / slug / f'{cell}-{side}.svg'
@@ -1020,13 +1027,17 @@ def test_inv_vis149_dense_figures_and_artifacts(built_site):
     html_text = PREVIEW_HTML.read_text(encoding='utf-8')
     for side in ('light', 'dark'):
         assert f'../l06/l06-design-plane-{side}.svg' in html_text
-    # отчёт: раздел и снимки
+    # отчёт: раздел визуальной проверки; VIS-17: без зависимости от ignored-снимков — committed-отчёт и машинные тесты
     assert REPORT_MD.is_file(), 'нет reports/coder-VIS-16.md'
     rep = REPORT_MD.read_text(encoding='utf-8')
     assert 'Визуальная проверка' in rep and 'плотных фигур' in rep.lower(), 'в отчёте нет раздела визуальной проверки'
-    for slug, cell in DENSE:
-        if not (SHOTS_DIR / f'{cell}-light.png').is_file() or not (SHOTS_DIR / f'{cell}-dark.png').is_file():
-            raise AssertionError(f'нет снимков обеих тем для {slug}/{cell} в {SHOTS_DIR}')
+    rep17 = ROOT / 'reports' / 'coder-VIS-17.md'
+    assert rep17.is_file(), 'нет reports/coder-VIS-17.md'
+    text17 = rep17.read_text(encoding='utf-8')
+    assert 'Визуальная проверка' in text17 and '|' in text17.split('Визуальная проверка', 1)[1], \
+        'в отчёте VIS-17 нет раздела «Визуальная проверка» с таблицей'
+    t17 = (TESTS / 'test_VIS17.py').read_text(encoding='utf-8')
+    assert 'VIS-151' in t17 and 'VIS-152' in t17, 'машинные VIS-151/152 не найдены в tests/test_VIS17.py'
 
 
 # ---------------------------------------------------------------- VIS-150
@@ -1181,8 +1192,8 @@ def test_inv_vis150_adr_pins_and_detectors():
     assert 'hero в корпусе 4' in adr34
     fn22 = _top_sources(vis01).get('fn:test_inv_4_vis22_adr_is_accepted_with_decisions') or ''
     fn25 = _top_sources(a09).get('fn:vis25_adr_problems') or ''
-    assert 'adr_revision(47)' in fn22 and 'ревизия 13' not in fn22 and 'ревизия 12' not in fn22
-    assert 'adr_revision(47)' in fn25 and 'ревизия 13' not in fn25 and 'ревизия 12' not in fn25
+    assert 'adr_revision(47)' in fn22 and all(f'ревизия {n}' not in fn22 for n in (12, 13, 14))
+    assert 'adr_revision(47)' in fn25 and all(f'ревизия {n}' not in fn25 for n in (12, 13, 14))
     # мутанты
     assert vis11.vis85_problems(adr47.replace(f'ревизия {rev47}', f'ревизия {rev47 - 1}', 1)), \
         'возврат к предыдущей ревизии в ADR 0047 не пойман'

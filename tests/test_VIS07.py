@@ -774,7 +774,7 @@ def vis67_report_problems(report, pilot_baseline, preview_text, preview_dir, man
 
 
 def test_inv_vis67_report_baselines_preview_consistent():
-    """VIS-67: отчёт пересобран, база нарушений — схема/ключи, храповик отчёта ≤ базы (after ∈ VIS-02b/VIS-16),
+    """VIS-67: отчёт пересобран, база нарушений — схема/ключи, храповик отчёта ≤ базы (after ∈ VIS-02b/VIS-16/VIS-17),
     пилотная база == отчёту, превью — пары всех фигур пилота, test_VIS06 логически зелёный."""
     report = _load_json(REPORT_PATH)
     pilot_baseline = _load_json(PILOT_BASELINE_PATH)
@@ -782,10 +782,10 @@ def test_inv_vis67_report_baselines_preview_consistent():
     assert baseline.get('schema') == 1
     assert set(baseline.get('violations') or {}) == {
         'kegel', 'foreign_color', 'aspect_non_d3', 'duplicate_static_interact', 'missing_paragraph'}
-    assert baseline.get('after') in {'VIS-02b', 'VIS-16'}, baseline.get('after')
+    assert baseline.get('after') in {'VIS-02b', 'VIS-16', 'VIS-17'}, baseline.get('after')
     import test_VIZ_figures as vizbase
     assert vizbase.ratchet_problems(report['violations'], baseline['violations']) == [], \
-        'нарушения выросли против tests/fixtures/viz-figures-baseline.json (VIS-16)'
+        'нарушения выросли против tests/fixtures/viz-figures-baseline.json (VIS-17)'
     assert pilot_baseline['pilot_slugs'] == list(PILOT_SLUGS)
     assert len(pilot_baseline['foreign_color_exceptions']) == 4
     manifests_dict = {p.parent.name: _load_json(p) for p in FIG.glob('*/manifest.json')

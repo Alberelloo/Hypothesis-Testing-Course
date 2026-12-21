@@ -748,12 +748,12 @@ def test_inv_vis96_report_baselines_preview():
     assert set(report['violations']) == {'kegel', 'foreign_color', 'aspect_non_d3',
                                          'duplicate_static_interact', 'missing_paragraph'}
     baseline = viz.load_baseline()
-    assert baseline.get('schema') == 1 and baseline.get('after') in {'VIS-02b', 'VIS-16'}, baseline.get('after')
+    assert baseline.get('schema') == 1 and baseline.get('after') in {'VIS-02b', 'VIS-16', 'VIS-17'}, baseline.get('after')
     assert viz.ratchet_problems(report['violations'], baseline['violations']) == [], \
-        'нарушения выросли против tests/fixtures/viz-figures-baseline.json (VIS-16)'
+        'нарушения выросли против tests/fixtures/viz-figures-baseline.json (VIS-17)'
     pilot_baseline = json.loads((ROOT / 'tests' / 'fixtures' / 'viz-figures-pilot-baseline.json').read_text(
         encoding='utf-8'))
-    assert pilot_baseline.get('schema') == 1 and pilot_baseline.get('after') in {'VIS-07', 'VIS-16'}
+    assert pilot_baseline.get('schema') == 1 and pilot_baseline.get('after') in {'VIS-07', 'VIS-16', 'VIS-17'}
     for slug in ('l06', 'l07', 'l09'):
         cur = report['lessons'][slug]
         for key, want in pilot_baseline['lessons'][slug].items():

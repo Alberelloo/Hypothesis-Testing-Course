@@ -2,7 +2,8 @@
 
 Инварианты VIS-155…VIS-158 (`specs/VIS-18.md`):
   VIS-155  allowlist автонакопление: `tests/allowlist_registry.py::BLOCKS` == литерал `ALLOWED_RX`
-           (454 уникальных = 439 исторических из f4a19f6 + блок VIS-18 из 15), новая задача VIS-99
+           (458 уникальных = 439 исторических из f4a19f6 + VIS-17 из 4 + блок VIS-18 из 15; VIS-17 перед
+           VIS-18, VIS-18 последний), новая задача VIS-99
            проходит без правки чужих стражей, детекторы (лишняя/дубль/удаление/комментарий/перестановка/
            не-литерал) красные, в live-стражах нет точных счётчиков строк.
   VIS-156  факты из источников: `tests/_facts.py` (tool_sha, figure_sha, report_totals/report_fingerprint,
@@ -85,7 +86,7 @@ STALE_FILES = (
     'tests/test_VIS11.py', 'tests/test_VIS16.py', 'tests/test_VIS19.py', 'tests/test_VIS20.py',
     'tests/test_VIS15.py',
 )
-OLD_REV_RX = re.compile(r"""['"]ревизия (?:8|9|10|11|12|13)['"]""")
+OLD_REV_RX = re.compile(r"""['"]ревизия (?:8|9|10|11|12|13|14)['"]""")
 PIN_FNS = (
     ('tests/test_VIS01.py', 'test_inv_4_vis22_adr_is_accepted_with_decisions', 'adr_revision(47)'),
     ('tests/test_VIS09a.py', 'vis25_adr_problems', 'adr_revision(47)'),
@@ -159,13 +160,14 @@ def _line_of(rx):
 # ---------------------------------------------------------------- VIS-155
 
 def test_vis155_registry_equals_live_allowed_rx():
-    """VIS-155.1: реестр валиден, ALLOWED_RX == flatten(BLOCKS) по порядку, 454 уникальные строки."""
+    """VIS-155.1: реестр валиден, ALLOWED_RX == flatten(BLOCKS) по порядку, 458 уникальных строк (VIS-17 — 4
+    строки перед VIS-18; VIS-18 (15) — последний)."""
     live = _read('tests/test_ENV01.py')
     assert reg.registry_problems(live) == [], reg.registry_problems(live)[:5]
     allowed = reg.allowed_rx_of(live)
     assert allowed is not None
     assert allowed == reg.flatten()
-    assert len(allowed) == 454 and len(set(allowed)) == 454
+    assert len(allowed) == 458 and len(set(allowed)) == 458
     assert reg.flatten(reg.BLOCKS) == allowed
     names = reg.block_names()
     assert len(names) == len(set(names)) and all(names)
@@ -187,7 +189,8 @@ def test_vis155_frozen_is_dedup_of_baseline():
     frozen = reg.flatten(reg.FROZEN)
     assert frozen == dedup
     assert len(frozen) == 439
-    assert tuple(n for n, _ in reg.FROZEN) == tuple(n for n in reg.block_names() if n != 'VIS-18')
+    assert tuple(n for n, _ in reg.FROZEN) == tuple(n for n in reg.block_names()
+                                                   if n not in ('VIS-17', 'VIS-18'))
     for rev in HISTORICAL_BASES:
         src = _git_text(rev, 'tests/test_ENV01.py')
         assert src is not None, rev
@@ -198,9 +201,12 @@ def test_vis155_frozen_is_dedup_of_baseline():
 
 
 def test_vis155_vis18_block_and_own_blocks():
-    """VIS-155.3: блок VIS-18 = ровно 15 строк §2.3, последний, каждая по одному разу; свои блоки на месте."""
+    """VIS-155.3: VIS-17 (4 строки) перед VIS-18; блок VIS-18 = ровно 15 строк §2.3, последний, каждая по одному
+    разу; свои блоки на месте."""
     live = _read('tests/test_ENV01.py')
     assert reg.block_names()[-1] == 'VIS-18'
+    assert reg.block_names()[-2] == 'VIS-17' and len(reg.block_rx('VIS-17')) == 4
+    assert reg.block_problems(live, 'VIS-17') == []
     assert tuple(reg.block_rx('VIS-18')) == VIS18_BLOCK_RX
     assert len(VIS18_BLOCK_RX) == 15
     for rx in VIS18_BLOCK_RX:
@@ -421,13 +427,13 @@ def test_vis156_violation_limits_from_pilot_baseline():
 
 
 def test_vis156_adr_revision_from_header_and_pins():
-    """VIS-156.4: adr_revision(47/34) читает шапку ADR (13/8 на текущем дереве), пины VIS-22/25/73/84/85/87
+    """VIS-156.4: adr_revision(47/34) читает шапку ADR (14/8 на текущем дереве, VIS-17), пины VIS-22/25/73/84/85/87
     идут через _facts.adr_revision; мутанты шапки и подмена вызова на adr_revision(34) — красные."""
     adr47 = _read('docs/decisions/0047-visual-language.md')
     adr34 = _read('docs/decisions/0034-lecture-environment.md')
     adr48 = _read('docs/decisions/0048-slide-rules.md')
     rev47, rev34 = _facts.adr_revision(47), _facts.adr_revision(34)
-    assert rev47 == 13 and rev34 == 8
+    assert rev47 == 14 and rev34 == 8
     assert rev47 == _facts.adr_revision_of('\n'.join(adr47.splitlines()[:5]))
     assert rev34 == _facts.adr_revision_of('\n'.join(adr34.splitlines()[:5]))
     # шапка, последняя строка истории ревизий, строка VIS-22 и перекрёстные ссылки ADR 0048 — согласованы
@@ -435,10 +441,12 @@ def test_vis156_adr_revision_from_header_and_pins():
     assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
     hist = adr47.split('## История ревизий', 1)[1]
     rows = [ln for ln in hist.splitlines() if re.match(r'^\|\s*\d+\s*\|', ln)]
-    assert rows and re.match(rf'^\|\s*{rev47}\s*\|', rows[-1]) and 'VIS-20' in rows[-1]
+    assert rows and re.match(rf'^\|\s*{rev47}\s*\|', rows[-1]) and 'VIS-17' in rows[-1]
+    assert any(re.match(r'^\|\s*13\s*\|', ln) and 'VIS-20' in ln for ln in rows)
     inv = adr47.split('## Инварианты', 1)[1]
     assert re.search(rf'VIS-22:[^\n]*принято \(ревизия {rev47}\), D1–D8', inv)
-    assert f'(ревизия {rev47})' in adr48 and f'(ревизия {rev34})' in adr48
+    # ADR 0048 в VIS-17 не менялся (спека §T.6) и ссылается на ADR 0047 D8 (ревизия 13) и ADR 0034 (ревизия 8)
+    assert '(ревизия 13)' in adr48 and f'(ревизия {rev34})' in adr48
     for fn, name, token in PIN_FNS:
         body = _fn_source(_read(fn), name)
         assert body is not None and token in body and 'adr_revision' in body, (fn, name)
@@ -511,7 +519,7 @@ def test_vis156_corpus_counts_and_consumers():
 
 def test_vis156_no_stale_literals_in_live_files():
     """VIS-156.6: в live-файлах нет старых 64-hex литералов и литеральных присваиваний фактов; в пин-функциях
-    VIS-22/25/73/84/85/87 нет литералов «ревизия 8…13», есть вызов adr_revision(47|34)."""
+    VIS-22/25/73/84/85/87 нет литералов «ревизия 8…14», есть вызов adr_revision(47|34)."""
     for rel in STALE_FILES:
         src = _read(rel)
         for hexval in OLD_HEX:

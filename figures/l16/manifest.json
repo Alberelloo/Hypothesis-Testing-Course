@@ -1,7 +1,7 @@
 {
  "slug": "l16",
  "lesson": "16. Мета-анализ AB тестов",
- "notebook_sha256": "e8c9d3e48674b02ef0b05f11cbde0a1ae5ba79c6d4de1f63ab00a932813d68b5",
+ "notebook_sha256": "b87d1fb72b6beeac60c029524771f508c93cfc622cb0e634583f49648b7bdf8f",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -72,9 +72,9 @@
   {
    "cell": "b10d-estimate",
    "light": "b10d-estimate-light.svg",
-   "light_sha256": "f46c57f4cd2a964887746e0122ed7fb0680b53ebacea2bcadb35f681086edd65",
+   "light_sha256": "57df2764a2983b17a484175d02725ae60955bd26f2e085d565901244485c89fc",
    "dark": "b10d-estimate-dark.svg",
-   "dark_sha256": "dd71e4bd4c66c028eae0fdb887ce644f8fc78ef77f415e0bce7c71f045fd1ef3"
+   "dark_sha256": "ed310c78e2684b55c80c01550ad28ef4680cd329c265cc87ea0381cec8e45228"
   },
   {
    "cell": "b10d-funnel",
@@ -344,8 +344,8 @@
     }
    },
    "first_text": "          Фиксированные  Случайные (DL)  Случайные (HK)\nПокрытие          0.787           0.916           0.935\nШирина            0.410           0.571           0.647\n",
-   "t_first": 1.375289891999273,
-   "t_frames": 6.061732687998301,
+   "t_first": 2.5574081009999645,
+   "t_frames": 17.141413534000094,
    "params": [
     {
      "name": "tau",
@@ -615,8 +615,8 @@
     }
    },
    "first_text": "",
-   "t_first": 2.078379049002251,
-   "t_frames": 9.906960135998816,
+   "t_first": 4.848009400999672,
+   "t_frames": 22.201664358000016,
    "params": [
     {
      "name": "publish_rate",
@@ -628,5 +628,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "c51816c7c5e32fcac2e1c6df0920cb51e446c137dd055821bc923a3a1db28078"
+ "cache_key": "5efb6fce2f6507f50bc0971726f4f43fa4fe47706580e75630d99b35a8ae3bd6"
 }

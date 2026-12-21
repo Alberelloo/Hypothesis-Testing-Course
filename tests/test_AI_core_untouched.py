@@ -395,6 +395,10 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
                 continue
             errs.append(f"{label}: ячейка удалена записью VIS-08a, но на дереве присутствует с иным содержимым")
             continue
+        vis17 = _pinned_vis17_cell_rec(key, i, cid)
+        if vis17 is not None and _sha256(_src(h).encode("utf-8")) == vis17["sha256"]:
+            errs += _pinned_cell_errors(label, b, h, vis17, slideshow=role, extra_id=extra_id)
+            continue   # VIS-17: записанная ячейка ядра — ровно sha256 состояния VIS-17
         vis20 = _pinned_vis20_cell_rec(key, i, cid)
         if vis20 is not None and _sha256(_src(h).encode("utf-8")) == vis20["sha256"]:
             errs += _pinned_cell_errors(label, b, h, vis20, slideshow=role, extra_id=extra_id)
@@ -2731,6 +2735,16 @@ PINNED_EDITS_VIS20 = {
                                                           "slideshow": {"slide_type": "fragment"}}},
     },
 }
+# VIS-17 (specs/VIS-17.md, Т.7): правка единственной ячейки ядра — `l06-design-plane` (л06): figsize 9×5 через
+# `ax=` из ячейки + tight_layout. Занятия 10/16/17 вне CORE_KEYS — их границы держит tests/test_VIS17.py (VIS-154).
+# Формат: (занятие, id) -> {task, sha256 `source`}. Слой поверх VIS-07 (новая ячейка l06-design-plane): VIS-07
+# принимает sha VIS-17 для этой ячейки (`_vis17_cell_sha`), правило ячейки — `_pinned_cell_errors`/`_pinned_vis17_layer_errors`.
+VIS17_TASK = "VIS-17"
+VIS17_KEYS = ["06"]
+PINNED_EDITS_VIS17 = {
+    ("06", "l06-design-plane"): {"task": VIS17_TASK,
+                                 "sha256": "11cd953ddb972ce1969d8c3d2a397017d102dde127f43da232fcf9c3fb09b87f"},
+}
 # Новые ячейки записей слоёв (ENV-37d — П1/П3, с якорем `after`; ENV-58a — л02; ENV-67 — л01, 02, 04–08; VIS-07 —
 # л06/л07; VIS-09f — л02): на дереве они сдвигают позиции следующих ячеек, поэтому позиционные ключи «#i» (ENV-43: #41,
 # #100; ENV-46: #99) разрешаются в проекции без них (_base_pos_cells).
@@ -3184,6 +3198,77 @@ def _pinned_vis20_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
     return errs
 
 
+def _vis17_cell_rec(key: str, rid: str) -> dict | None:
+    """Запись PINNED_EDITS_VIS17 для ячейки занятия key по id или None."""
+    rec = PINNED_EDITS_VIS17.get((key, rid))
+    return rec if rec is not None and rec.get("task") == VIS17_TASK else None
+
+
+def _vis17_cell_sha(key: str, rid: str) -> str | None:
+    """sha256 source VIS-17 для ячейки (допуск старшим слоям) или None."""
+    rec = _vis17_cell_rec(key, rid)
+    return rec.get("sha256") if rec is not None else None
+
+
+def _pinned_vis17_cell_rec(key: str, i: int, cid):
+    """Запись PINNED_EDITS_VIS17 для ячейки занятия key (id; без id — «#<позиция>») или None (крюк _notebook_errors)."""
+    for rid in ((cid,) if cid else ()) + (f"#{i}",):
+        rec = _vis17_cell_rec(key, rid)
+        if rec is not None:
+            return rec
+    return None
+
+
+def _pinned_vis17_layer_errors(base: str, head: Path = REPO, late_nb: dict | None = None) -> list[str]:
+    """Защита записи PINNED_EDITS_VIS17 (слой ядра л06) на дереве head (пустой список = норма):
+    (1) запись называет одну задачу VIS-17, ровно занятие 06 (CORE_KEYS, не ADR_CORE), одну ячейку; счётчики
+        прежних слоёв не изменились (VIS07 8, VIS09C 39, VIS09F 19+2, VIS08A 46+4+18, VIS20 14+9);
+    (2) ячейка l06-design-plane есть на дереве (ровно одна), её source == sha256 записи и отличается от состояния
+        VIS-07; тип/id/metadata/execution_count — как у записи VIS-07 (code, id = metadata.id = l06-design-plane,
+        metadata {"id"}, exec None)."""
+    recs = list(PINNED_EDITS_VIS17.values())
+    if ({r.get("task") for r in recs} != {VIS17_TASK}
+            or VIS17_KEYS != ["06"]
+            or {k for k, _ in PINNED_EDITS_VIS17} != set(VIS17_KEYS)
+            or len(PINNED_EDITS_VIS17) != 1
+            or not set(VIS17_KEYS) <= set(CORE_KEYS) or set(VIS17_KEYS) & set(ADR_CORE)):
+        return [f"VIS-17: запись обязана называть одну задачу {VIS17_TASK}, занятие {VIS17_KEYS}, 1 ячейку"]
+    if (len(PINNED_EDITS_VIS07) != 8 or len(PINNED_EDITS_VIS09C) != 39
+            or len(PINNED_EDITS_VIS09F["cells"]) != 19 or len(PINNED_EDITS_VIS09F["new"]) != 2
+            or len(PINNED_EDITS_VIS08A["cells"]) != 46 or len(PINNED_EDITS_VIS08A["deleted"]) != 4
+            or len(PINNED_EDITS_VIS08A["files"]) != 18
+            or len(PINNED_EDITS_VIS20["cells"]) != 14 or len(PINNED_EDITS_VIS20["new"]) != 9):
+        return ["VIS-17: записи прежних слоёв (VIS07 8, VIS09C 39, VIS09F 19+2, VIS08A 46+4+18, VIS20 14+9) "
+                "обязаны остаться прежними"]
+    key = VIS17_KEYS[0]
+    rel = _env42b_rel(base, key)
+    h_nb = late_nb if late_nb is not None else (
+        _head_nb(head, rel) if Path(head) == Path(REPO) else _load(_lec_nb(Path(head), base, key)))
+    errs: list[str] = []
+    for (_, rid), rec in sorted(PINNED_EDITS_VIS17.items()):
+        hits = [c for c in h_nb["cells"] if _cell_id(c) == rid]
+        if len(hits) != 1:
+            errs.append(f"{key}: запись {rid} ({VIS17_TASK}): ячейка на дереве не найдена/не одна")
+            continue
+        h = hits[0]
+        sha_h = _sha256(_src(h).encode("utf-8"))
+        if sha_h != rec["sha256"]:
+            errs.append(f"{key}: запись {rid} ({VIS17_TASK}): source не совпадает с зарегистрированным (sha256)")
+        rec07 = PINNED_EDITS_VIS07.get((key, rid))
+        if rec07 is not None:
+            if sha_h == rec07["sha256"]:
+                errs.append(f"{key}: запись {rid} ({VIS17_TASK}) мертва: source равен состоянию VIS-07")
+            if h.get("cell_type") != rec07["cell_type"]:
+                errs.append(f"{key}: запись {rid} ({VIS17_TASK}): cell_type изменён")
+            if h.get("id") != rid or (h.get("metadata") or {}).get("id") != rid:
+                errs.append(f"{key}: запись {rid} ({VIS17_TASK}): id/metadata.id изменены")
+            if h.get("metadata") != {"id": rid}:
+                errs.append(f"{key}: запись {rid} ({VIS17_TASK}): metadata изменён")
+            if h.get("execution_count") != rec07.get("exec"):
+                errs.append(f"{key}: запись {rid} ({VIS17_TASK}): execution_count изменён")
+    return errs
+
+
 def _pinned_vis07_new_cells(key: str) -> dict:
     """{id новой ячейки: запись} занятия key (запись с якорем `after`)."""
     return {cid: rec for (k, cid), rec in PINNED_EDITS_VIS07.items() if k == key}
@@ -3218,7 +3303,8 @@ def _pinned_vis07_new_cell_errors(tag: str, key: str, h_nb: dict, new: dict) -> 
             errs.append(f"{label}: execution_count изменён — не совпадает с зарегистрированным {VIS07_TASK}")
         if rec["cell_type"] == "markdown" and h.get("outputs") is not None:
             errs.append(f"{label}: outputs не совпадает с зарегистрированным {VIS07_TASK}")
-        if _sha256(_src(h).encode("utf-8")) != rec["sha256"]:
+        sha_h = _sha256(_src(h).encode("utf-8"))
+        if sha_h != rec["sha256"] and sha_h != _vis17_cell_sha(key, cid):
             errs.append(f"{label}: source не совпадает с зарегистрированным {VIS07_TASK} (sha256)")
     return errs
 
@@ -3277,7 +3363,8 @@ def _pinned_vis07_key_errors(base: str, key: str, head: Path, later_from: str, l
         h = _pinned_cell(h_nb, cid)
         if h is None:
             errs.append(f"запись {cid}: новой ячейки нет на дереве")
-        elif _sha256(_src(h).encode("utf-8")) != rec["sha256"]:
+        elif _sha256(_src(h).encode("utf-8")) != rec["sha256"] \
+                and _sha256(_src(h).encode("utf-8")) != _vis17_cell_sha(key, cid):
             errs.append(f"запись {cid}: source на дереве не совпадает с зарегистрированным {VIS07_TASK} (sha256)")
     return errs
 
@@ -6717,7 +6804,9 @@ def test_vis07_pinned_layer_guards(base, vis07_pristine, tmp_path):
             assert ids.count(cid) == 1 and _at_anchor(ids, cid, rec["after"]), (key, cid)
             assert h["cell_type"] == rec["cell_type"] and h["metadata"] == {"id": cid}, (key, cid)
             assert (h.get("id") == cid) if key == "06" else ("id" not in h), (key, cid)
-            assert hashlib.sha256(_src(h).encode("utf-8")).hexdigest() == rec["sha256"], (key, cid)
+            # VIS-17: запись VIS-07 принимает sha VIS-17 для l06-design-plane
+            assert hashlib.sha256(_src(h).encode("utf-8")).hexdigest() in (rec["sha256"], _vis17_cell_sha(key, cid)), \
+                (key, cid)
         assert _pinned_vis07_new_cell_errors(f"{key}: lecture.ipynb", key, h_nb, new) == []
         # «## Источники» последняя и на якоре ENV-67 (л06 — сразу после gen056)
         assert ids[-1] == f"l{key}-sources"
@@ -8736,6 +8825,59 @@ def _load_module_copy():
     mod = _ilu.module_from_spec(sp)
     sp.loader.exec_module(mod)
     return mod
+
+
+# ---------------------------------------------------------------- слой VIS-17 (л06: плотная фигура при кегле 13,0)
+
+def test_vis17_pinned_layer_guards(base):
+    """VIS-17 (specs/VIS-17.md, Т.7): запись PINNED_EDITS_VIS17 — одна ячейка ядра 06 (l06-design-plane, sha нового
+    source); слой VIS-07 принимает sha VIS-17 для этой ячейки; критерий 1 по 06 зелёный; детекторы: подмена sha
+    записи, возврат/подмена source, лишняя ячейка, подмена execution_count, снятие записи VIS-17 — красные."""
+    import copy
+    assert VIS17_TASK == "VIS-17" and VIS17_KEYS == ["06"]
+    assert len(PINNED_EDITS_VIS17) == 1 and ("06", "l06-design-plane") in PINNED_EDITS_VIS17
+    rec = PINNED_EDITS_VIS17[("06", "l06-design-plane")]
+    assert rec["task"] == VIS17_TASK and len(rec["sha256"]) == 64
+    assert "06" in CORE_KEYS and "06" not in ADR_CORE
+    assert _pinned_vis17_layer_errors(base) == []
+    assert _pinned_vis07_layer_errors(base) == []
+    assert core_files_errors(base, REPO, keys=VIS17_KEYS) == []
+    rel = f"{_folder(base, '06')}/lecture.ipynb"
+    h_nb = _head_nb(REPO, rel)
+    # возврат/подмена source — красный
+    mut = copy.deepcopy(h_nb)
+    c = next(c for c in mut["cells"] if _cell_id(c) == "l06-design-plane")
+    c["source"] = ["print('старое')\n"]
+    assert _pinned_vis17_layer_errors(base, late_nb=mut), "подмена source не поймана"
+    # источник равен состоянию VIS-07 — запись мертва
+    mut = copy.deepcopy(h_nb)
+    c = next(c for c in mut["cells"] if _cell_id(c) == "l06-design-plane")
+    rec07 = PINNED_EDITS_VIS07[("06", "l06-design-plane")]
+    c["source"] = ["x = 1  # мутант\n"]
+    ai_mut = _load_module_copy()
+    ai_mut.PINNED_EDITS_VIS07[("06", "l06-design-plane")]["sha256"] = ai_mut._sha256(
+        _src(c).encode("utf-8"))
+    assert ai_mut._pinned_vis17_layer_errors(base, late_nb=mut), "равенство source состоянию VIS-07 не поймано"
+    assert rec07["sha256"] != rec["sha256"]
+    # лишняя (вторая) ячейка с тем же id — красный
+    mut = copy.deepcopy(h_nb)
+    dup = copy.deepcopy(next(c for c in mut["cells"] if _cell_id(c) == "l06-design-plane"))
+    mut["cells"].append(dup)
+    assert _pinned_vis17_layer_errors(base, late_nb=mut), "лишняя ячейка не поймана"
+    # подмена execution_count — красный
+    mut = copy.deepcopy(h_nb)
+    c = next(c for c in mut["cells"] if _cell_id(c) == "l06-design-plane")
+    c["execution_count"] = 7
+    assert _pinned_vis17_layer_errors(base, late_nb=mut), "подмена execution_count не поймана"
+    # подмена sha записи — красный
+    ai2 = _load_module_copy()
+    ai2.PINNED_EDITS_VIS17[("06", "l06-design-plane")]["sha256"] = "0" * 64
+    assert ai2._pinned_vis17_layer_errors(base), "подмена sha записи не поймана"
+    # снятие записи VIS-17: слой VIS-07 больше не принимает sha VIS-17
+    ai3 = _load_module_copy()
+    ai3.PINNED_EDITS_VIS17.pop(("06", "l06-design-plane"))
+    assert ai3._pinned_vis17_layer_errors(base), "снятие записи VIS-17 не поймано"
+    assert ai3._pinned_vis07_layer_errors(base), "VIS-07 без VIS-17 не должен принимать новый source"
 
 
 # ---------------------------------------------------------------- слой VIS-20 (л02: переделка колоды)

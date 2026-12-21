@@ -2043,6 +2043,8 @@ def _adr47_problems(text):
         problems.append('ADR 0047: нет строки 12 истории (D8, VIS-19)')
     if not re.search(r'^\|\s*13\s*\|\s*2026-12-21\s*\|[^\n]*D8[^\n]*VIS-20', hist, re.M):
         problems.append('ADR 0047: нет строки 13 истории (D8, VIS-20)')
+    if not re.search(r'^\|\s*14\s*\|\s*2026-12-21\s*\|[^\n]*D3/D4[^\n]*VIS-17', hist, re.M):
+        problems.append('ADR 0047: нет строки 14 истории (D3/D4, VIS-17)')
     inv = text.split('## Инварианты', 1)[1] if '## Инварианты' in text else ''
     if not re.search(rf'VIS-22:[^\n]*принято \(ревизия {rev47}\), D1–D8', inv):
         problems.append(f'ADR 0047: строка VIS-22 не на ревизии {rev47}')
@@ -2078,10 +2080,10 @@ def _pin_problems(sources):
                                     ('test_VIS01.py', 'test_VIS09a.py', 'test_VIS09b.py', 'test_VIS11.py'))
     # VIS-18: пины VIS-22/25/73 читают ревизию через _facts.adr_revision(47); старые литералы-пины — проблема
     fn22 = _top_sources(vis01).get('fn:test_inv_4_vis22_adr_is_accepted_with_decisions') or ''
-    if 'adr_revision(47)' not in fn22 or any(f'ревизия {n}' in fn22 for n in (12, 13)):
+    if 'adr_revision(47)' not in fn22 or any(f'ревизия {n}' in fn22 for n in (12, 13, 14)):
         problems.append('test_VIS01: пин VIS-22 не через adr_revision(47) / старый литерал')
     fn25 = _top_sources(vis09a).get('fn:vis25_adr_problems') or ''
-    if 'adr_revision(47)' not in fn25 or any(f'ревизия {n}' in fn25 for n in (12, 13)):
+    if 'adr_revision(47)' not in fn25 or any(f'ревизия {n}' in fn25 for n in (12, 13, 14)):
         problems.append('test_VIS09a: пин VIS-25 не через adr_revision(47) / старый литерал')
     if 'adr_revision(47)' not in vis09b:
         problems.append('test_VIS09b: VIS-73 не требует adr_revision(47)')
@@ -2186,6 +2188,8 @@ def test_vis166_adr_and_pins_and_boundaries():
     rev47, rev34 = _facts.adr_revision(47), _facts.adr_revision(34)
     mut = adr47.replace(f'ревизия {rev47}', f'ревизия {rev47 - 1}', 1)
     assert mut != adr47 and _adr47_problems(mut), 'предыдущая ревизия в ADR 0047 не поймана'
+    mut = re.sub(r'^\|\s*14\s*\|\s*2026-12-21\s*\|.*\n', '', adr47, count=1, flags=re.M)
+    assert mut != adr47 and _adr47_problems(mut), 'строка 14 истории ADR 0047 (VIS-17) не поймана'
     mut = adr47.replace('slot_w = min(1824, 0,65·body_h·aspect)', 'slot_w = min(1728, 0,65·body_h·aspect)', 1)
     assert mut != adr47 and _adr47_problems(mut), 'старый слот 1728 как текущий не пойман'
     mut = adr47.replace('`font.title` 56', '`font.title` 64', 1)
@@ -2242,15 +2246,15 @@ _CASCADE_MARKERS = {
                              'with_vis19', 'with_vis20', 'heroes == [(\'l02\', 6), (\'l02\', 7), (\'l16\', 10), (\'l16\', 15)]'],
     'tests/test_VIS09f.py': ["KATEX_RULE = '.deck-canvas .katex { font-size: var(--slide-font-body); }'",
                              '851.6', '1824', 'def _vis132_static_problems', 'vis19_rx',
-                             "test_inv_vis132_browser_katex_floor_and_detector"],
+                             "test_inv_vis132_browser_katex_floor_and_detector", 'vis17_rx', 'VIS-17'],
     'tests/test_VIS135.py': ['contentOverflow', 'fit', 'if (!contentOverflow()) return;',
                              "origin, 'l02', 13", "f'{fonts[\"title\"]}px'"],
     'tests/test_VIS136.py': ['autoShrink', "f'{n + 8}px'", "f'{n + 4}px'", 'fonts["title"]'],
     'tests/test_VIS15.py': ['VIS19_ENV01_RX', 'VIS19_ENV01_EXTRAS', 'VIS20_ENV01_RX', 'allowlist_registry'],
     'tests/test_VIS16.py': ["'text': 266, 'hero': 4", 'hero в корпусе 4', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX', 'with_vis19',
-                            'GUARD_ALLOWED', 'vis19_frozen'],
+                            'GUARD_ALLOWED', 'vis19_frozen', 'VIS-17', 'VIS17_KEYS'],
     'tests/test_VIS11.py': ['adr_revision(47)', 'adr_revision(34)', '1824', '851,6', 'var(--slide-font-body)', '_CSS_PX_SECTIONS',
-                            "'footer'", 'var(--slide-font-title)'],
+                            "'footer'", 'var(--slide-font-title)', "('ревизия 13', 'ревизия 14')", 'VIS-17'],
     'tests/test_VIS01.py': ['adr_revision(47)'],
     'tests/test_VIS09a.py': ['adr_revision(47)'],
 }

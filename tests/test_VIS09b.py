@@ -1623,16 +1623,16 @@ def _vis11_rebase_line(old_line, new_line):
     range(1, 8) → range(1, 9)); иная правка вне VIS3_FN — нарушение."""
     expected = old_line
     for a, b in (('ревизия 8', 'ревизия 9'), ('ревизия 9', 'ревизия 10'), ('ревизия 10', 'ревизия 11'),
-                 ('ревизия 11', 'ревизия 12'), ('ревизия 12', 'ревизия 13'),
+                 ('ревизия 11', 'ревизия 12'), ('ревизия 12', 'ревизия 13'), ('ревизия 13', 'ревизия 14'),
                  ('D1–D7', 'D1–D8'), ('range(1, 8)', 'range(1, 9)')):
         expected = expected.replace(a, b)
     if expected == new_line:
         return True
     # VIS-18: пин ревизии ADR 0047 в VIS-22 читается из _facts.adr_revision(47); историческая цепочка выше
-    # (включая финальную пару «ревизия 12»→«ревизия 13») сохранена, но литерал в проверке не пинится
-    expected = expected.replace("'ревизия 13' in head.lower()",
+    # (включая финальные пары «ревизия 12»→«ревизия 13»→«ревизия 14») сохранена, но литерал в проверке не пинится
+    expected = expected.replace("'ревизия 14' in head.lower()",
                                 "f'ревизия {__import__(\"_facts\").adr_revision(47)}' in head.lower()")
-    expected = expected.replace('2026-12-18, ревизия 13)', '2026-12-18, ревизия ADR: _facts.adr_revision(47))')
+    expected = expected.replace('2026-12-18, ревизия 14)', '2026-12-18, ревизия ADR: _facts.adr_revision(47))')
     return expected == new_line
 
 
