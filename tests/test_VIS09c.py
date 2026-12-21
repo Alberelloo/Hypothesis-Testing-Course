@@ -1161,7 +1161,7 @@ def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
         else:
             assert slide['layout'] == 'text', (cid, slide)
             assert min(fonts) * slot / 900 < n, (cid, fonts, slot)
-    assert ('l16', 10) in all_heroes and ('l16', 16) in all_heroes and ('l02', 6) in all_heroes
+    assert ('l16', 10) in all_heroes and ('l16', 15) in all_heroes and ('l02', 6) in all_heroes
     # SVG-кегль hero-слайдов проверяется, только когда hero-список непуст (f2)
     l08_heroes = [s for s in l08['deck']['slides'] if s['layout'] == 'hero']
     for slide in l08_heroes:

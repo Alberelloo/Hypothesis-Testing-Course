@@ -872,6 +872,9 @@ def test_inv_vis97_core_layer_and_sources():
                 errs = ai._vis09f_state_errors(f'{key}: {rid}', key, rid, b_ai_proj[i], c, vis09f, role)
                 assert errs == [], (key, rid, errs)
                 continue
+            v20sha = ai._vis20_cell_sha(key, rid)
+            if v20sha is not None and _sha(_src(c)) == v20sha:
+                continue   # VIS-20: ячейка не из записи VIS-08a, состояние проверяет слой VIS-20
             rec = ai._pinned_vis08a_cells(key).get(rid)
             if rec is not None and _sha(_src(c)) in (rec['sha256'], ai._vis20_cell_sha(key, rid)):
                 out = {k for k in set(p) | set(c) if k not in ('outputs', 'source') and p.get(k) != c.get(k)}
@@ -1086,7 +1089,13 @@ def _vis99_slideshow_problems(cur, pre, key, ai):
     # VIS-20: помеченных ячеек — 02: 53, 16: 36 (контроль счётчиков VIS-99)
     problems = []
     if key in ('02', '16'):
-        cur_proj = ai._base_pos_cells(cur, key)
+        if key == '16':
+            # VIS-20: 13 новых ячеек 16 вне ядра (не в INSERTED_CELL_IDS) — из проекции их исключаем отдельно
+            skip16 = set(_vis20_new_16(ai))
+            cur_cells = [c for c in cur['cells'] if ai._cell_id(c) not in skip16]
+            cur_proj = ai._base_pos_cells({**cur, 'cells': cur_cells}, key)
+        else:
+            cur_proj = ai._base_pos_cells(cur, key)
         pre_proj = ai._base_pos_cells(pre, key)
         if len(cur_proj) != len(pre_proj):
             return [f'{key}: проекции {len(cur_proj)} != {len(pre_proj)}']

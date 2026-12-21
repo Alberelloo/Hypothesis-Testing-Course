@@ -1955,11 +1955,12 @@ def test_vis165_layouts_and_registries(built_site):
     assert _layout_registry_problems(mut, tokens), 'новый layout plan не пойман'
     assert _registry_problems({**title_only, 'l02': title_only['l02'] | {1}}, TITLE_ONLY_BASELINE, 'title-only'), \
         'новый пустой title-слайд не пойман'
-    assert _registry_problems({**title_only, 'l02': title_only['l02'] - {4}}, TITLE_ONLY_BASELINE, 'title-only'), \
+    # VIS-20: реестр пуст — «пропавший» слайд проверяется на синтетической непустой базе (иначе ∅−{4} = ∅)
+    assert _registry_problems({'l02': set(), 'l16': set()}, {'l02': {4}, 'l16': set()}, 'title-only'), \
         'пропавший title-слайд не пойман'
     assert _registry_problems({**image_only, 'l16': image_only['l16'] | {1}}, IMAGE_ONLY_BASELINE, 'image-only'), \
         'новый image-only не пойман'
-    assert _registry_problems({**image_only, 'l02': image_only['l02'] - {6}}, IMAGE_ONLY_BASELINE, 'image-only'), \
+    assert _registry_problems({'l02': set(), 'l16': set()}, {'l02': {6}, 'l16': set()}, 'image-only'), \
         'пропавший image-only не пойман'
     mut_js = DECK_JS.read_text(encoding='utf-8').replace('canvas.dataset.layout = slide.layout;',
                                                          "canvas.dataset.layout = slide.figures > 1 ? 'columns' : 'text';", 1)

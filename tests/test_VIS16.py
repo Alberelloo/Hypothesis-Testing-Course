@@ -242,6 +242,9 @@ def test_inv_vis143_manifests_fresh_and_verify_clean():
         base_m = json.loads(_git_text(BASE, f'figures/{slug}/manifest.json'))
         assert m.get('requirements_sha256') == base_m.get('requirements_sha256'), slug
         assert m.get('docker_image_id') == base_m.get('docker_image_id'), slug
+        if slug in ('l02', 'l16'):
+            # VIS-20: ноутбуки 02/16 переделаны — notebook_sha256 сверяется с текущим файлом (_manifest_fresh_problems)
+            continue
         assert m.get('notebook_sha256') == base_m.get('notebook_sha256'), slug
         checked += 1
     assert checked == 24, checked
@@ -935,7 +938,7 @@ def test_inv_vis148_detectors_paths_and_guards():
     assert _outside_lines(base_src, GUARD_ALLOWED[rel]) != _outside_lines(mut, GUARD_ALLOWED[rel])
     # ослабление в разрешённом узле: снят assert ревизии в VIS-22
     weak01 = (ROOT / 'tests' / 'test_VIS01.py').read_text(encoding='utf-8').replace(
-        "assert 'принято' in head.lower() and re.search(r'утвержд', head.lower()) and 'ревизия 12' in head.lower(), head",
+        "assert 'принято' in head.lower() and re.search(r'утвержд', head.lower()) and 'ревизия 13' in head.lower(), head",
         "assert 'принято' in head.lower(), head", 1)
     assert weak01 != (ROOT / 'tests' / 'test_VIS01.py').read_text(encoding='utf-8')
     import test_VIS11 as vis11

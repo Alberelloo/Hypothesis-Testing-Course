@@ -531,7 +531,7 @@ def _vis130_data_problems(datas):
         problems.append(f'HTML-выводов execute_result на слайдах {html_on_slides}, ожидалось 114')
     if len(html_slides) != 73:
         problems.append(f'слайдов с HTML-выводами {len(html_slides)}, ожидалось 73')
-    expected_only = {('l02', 11, 39), ('l10', 2, 7), ('l10', 8, 20), ('l10', 11, 30), ('l10', 17, 56)}
+    expected_only = {('l02', 11, 44), ('l10', 2, 7), ('l10', 8, 20), ('l10', 11, 30), ('l10', 17, 56)}
     if set(er_only_tp) != expected_only:
         problems.append(f'execute_result только text/plain не там: {sorted(er_only_tp)}')
     if empty_after:
@@ -540,8 +540,8 @@ def _vis130_data_problems(datas):
     got16 = sorted(n for s, n in stream_slides if s == 'l16')
     if got02 != [11, 13, 14, 16, 17, 18, 20]:
         problems.append(f'02 stream-слайды {got02} != [11,13,14,16,17,18,20]')
-    if got16 != [7, 13, 16]:
-        problems.append(f'16 stream-слайды {got16} != [7,13,16]')
+    if got16 != [7, 13, 15]:
+        problems.append(f'16 stream-слайды {got16} != [7,13,15]')
     # outputs данных 02/16 сохранены (2GdBVwDU2DAP: stream + execute_result text/plain)
     cell37 = next((c for c in datas['l02']['cells'] if c.get('id') == '2GdBVwDU2DAP'), None)
     if cell37 is None:
@@ -1106,9 +1106,9 @@ def _old_rule_heroes(datas, tokens):
 
 def test_inv_vis133_hero_formula_and_corpus(built_site):
     """VIS-133 (VIS-19): константы/формула в build.py (body_h=851,6, слот ≤ 1824); в корпусе героев 4:
-    `l02[6]` (`c15`), `l02[7]` (`c18`), `l16[10]` (`gen048`), `l16[16]` (`b10d-funnel`), layouts 202/38/259/4;
+    `l02[6]` (`c15`), `l02[7]` (`c18`), `l16[10]` (`gen048`), `l16[15]` (`b10d-funnel`), layouts 194/38/266/4;
     по замороженному правилу PRE-VIS19 (N=24, pad=96, title=64, body_h=790,4, слот 1728) героев 2 —
-    `l02[7]`, `l16[10]`; переезд 2 — `l02[6]`, `l16[16]`; `l08[18]` — text (кегль × слот / 900 < 20);
+    `l02[7]`, `l16[10]`; переезд 2 — `l02[6]`, `l16[15]`; `l08[18]` — text (кегль × слот / 900 < 20);
     `l02[20]` c100 и 02-14/17/18 (2 изображения) — text; синтетика (порог, 2 изображения, узкий/широкий
     aspect, min_font None, cap 1824); детекторы мутантов build — красные."""
     env_dir = _built_env(built_site)
@@ -1126,14 +1126,14 @@ def test_inv_vis133_hero_formula_and_corpus(built_site):
             layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
             if s.get('layout') == 'hero':
                 heroes.append((slug, s['n']))
-    assert heroes == [('l02', 6), ('l02', 7), ('l16', 10), ('l16', 16)], \
-        f'hero в корпусе — l02[6], l02[7], l16[10], l16[16], а получено {heroes}'
-    assert layouts == {'title': 202, 'columns': 38, 'text': 259, 'hero': 4}, layouts
+    assert heroes == [('l02', 6), ('l02', 7), ('l16', 10), ('l16', 15)], \
+        f'hero в корпусе — l02[6], l02[7], l16[10], l16[15], а получено {heroes}'
+    assert layouts == {'title': 194, 'columns': 38, 'text': 266, 'hero': 4}, layouts
     # по замороженному правилу PRE-VIS19 героев 2; переезд — 2 слайда
     old_heroes = sorted(_old_rule_heroes(datas, tokens))
     assert old_heroes == [('l02', 7), ('l16', 10)], f'по правилу PRE-VIS19 героев 2, факт {old_heroes}'
     moved = [h for h in heroes if h not in old_heroes]
-    assert moved == [('l02', 6), ('l16', 16)], moved
+    assert moved == [('l02', 6), ('l16', 15)], moved
     l08 = datas['l08']
     cells08 = {c['i']: c for c in l08['cells']}
     slide18 = l08['deck']['slides'][18]

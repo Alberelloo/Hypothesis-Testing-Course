@@ -402,8 +402,9 @@ def test_inv_vis123_structure_and_detectors():
 
 
 def test_inv_123_titles_and_sources_unchanged(built_site):
-    """VIS-123: заголовки из EXPECTED_TITLES (VIS-102) не изменились; build-заголовки и source/чтение не задеты
-    (колода 02/16: title = _deck_slide_title, текст 02-19/16-14 в source не изменён)."""
+    """VIS-123 (VIS-20): заголовки из EXPECTED_TITLES не изменились; build-заголовки совпадают; 02-21 c110 — ATX
+    `### Итоги` (slide), 16-14 b10d-estimate-res-md — ATX `### Что получилось` (slide) + `-2` (fragment), 16-15 —
+    hero «Эффект малых исследований»."""
     build = _load_build()
     env_dir = _built_env(built_site)
     datas = _lesson_data(env_dir, _manifest(env_dir))
@@ -414,16 +415,17 @@ def test_inv_123_titles_and_sources_unchanged(built_site):
             assert slide['title'] == expected, (slug, slide['n'], slide['title'], expected)
     for (slug, n), (want, _rule) in EXPECTED_TITLES.items():
         assert datas[slug]['deck']['slides'][n]['title'] == want, (slug, n)
-    # source 02-21 (бывш. 19) и 16-14 не менялся: ATX на 2-й строке и bold-лид на месте (снимает рендер, не данные)
-    cells02 = {c['i']: c for c in datas['l02']['cells']}
-    cells16 = {c['i']: c for c in datas['l16']['cells']}
-    assert cells02[112]['source'].lstrip('\n').startswith('### Итоги')
-    assert cells16[62]['source'].startswith('**Что получилось.**')
+    # VIS-20: 02-21 c110 и 16-14 b10d-estimate-res-md — ATX H3 (титул снимает рендер, не данные);
+    # 16-14 вторая часть b10d-estimate-res-md-2 — fragment-список тезисов; 16-15 — hero «Эффект малых исследований»
+    cells02 = {c['id']: c for c in datas['l02']['cells']}
+    cells16 = {c['id']: c for c in datas['l16']['cells']}
+    assert cells02['c110']['source'].lstrip('\n').startswith('### Итоги')
+    assert cells16['b10d-estimate-res-md']['source'].lstrip('\n').startswith('### Что получилось')
     assert datas['l02']['deck']['slides'][21]['title'] == 'Итоги'
     assert datas['l16']['deck']['slides'][14]['title'] == 'Что получилось'
-    # 16-15 (новая часть 16-14): Q1+Q2 без bold-лида, титул — предшествующий ATX H2
-    assert cells16[63]['source'].startswith('Интервал предсказания')
-    assert datas['l16']['deck']['slides'][15]['title'] == 'Пример: корпус A/B-тестов компании'
+    assert cells16['b10d-estimate-res-md-2']['source'].startswith('- ')
+    assert datas['l16']['deck']['slides'][15]['title'] == 'Эффект малых исследований'
+    assert datas['l16']['deck']['slides'][15]['layout'] == 'hero'
 
 
 # --- браузер (headless; без браузера — skip)
@@ -1096,7 +1098,7 @@ def test_inv_vis125_structure_data_and_detectors(built_site):
         assert slide['figures'] == 1, (n, slide['figures'])
     heroes = [(slug, s['n']) for slug in PILOT_DECK for s in datas[slug]['deck']['slides']
               if s['layout'] == 'hero']
-    assert heroes == [('l02', 6), ('l02', 7), ('l16', 10), ('l16', 16)], heroes
+    assert heroes == [('l02', 6), ('l02', 7), ('l16', 10), ('l16', 15)], heroes
     # 2-изображенческие l02[14/17/18] — text (остаётся)
     assert vis09c._vis82_problems(datas, env_dir, _slide_tokens()) == [], \
         vis09c._vis82_problems(datas, env_dir, _slide_tokens())
@@ -1304,7 +1306,7 @@ def test_inv_vis126_text_chars_without_url(built_site):
     s21, s14, s15 = l02['deck']['slides'][21], l16['deck']['slides'][14], l16['deck']['slides'][15]
     assert (s21['text_chars'], s21['layout']) == (809, 'text'), (s21['text_chars'], s21['layout'])
     assert (s14['text_chars'], s14['layout']) == (841, 'text'), (s14['text_chars'], s14['layout'])
-    assert (s15['text_chars'], s15['layout']) == (212, 'text'), (s15['text_chars'], s15['layout'])
+    assert (s15['text_chars'], s15['layout']) == (212, 'hero'), (s15['text_chars'], s15['layout'])
     for n, want in ((1, 757), (2, 872), (3, 819)):
         s = l02['deck']['slides'][n]
         assert s['text_chars'] == want, (n, s['text_chars'], want)
