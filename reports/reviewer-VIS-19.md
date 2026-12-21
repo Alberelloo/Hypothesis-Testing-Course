@@ -1,7 +1,7 @@
 # VIS-19 — отчёт ревьюера: правила слайдов (каркас/стиль)
 
-**Вердикт: FIX** — один блокирующий дефект правила 15 / VIS-163 (формула не равна окружающему тексту
-вне обычного `body`); остальные критерии приёмки — PASS с замечаниями.
+**Вердикт:** раунд 1 (на `88a5713`) — **FIX** (дефект B1: формула не равна окружающему тексту вне обычного
+`body`); **раунд 2 (на `e4730c1`, после `d36128b`) — PASS** — B1 закрыт, см. § «Раунд 2 — вердикт».
 
 **Спека:** `specs/VIS-19.md` (`3595b99`) · **Код:** `0812e46` (круг 1), `1410ed3` (круг 2) ·
 **Тесты:** `88a5713` · **Ветка:** `autonomous-merged` · **Дата:** 2026-12-21 ·
@@ -150,3 +150,97 @@ M точек, номер N / M), `body_h = 851,6`, фигура 55% тела с 
 Исправить B1 (CSS + VIS-163 static/browser + ADR/README + проверка каскада), перезамерить 02/16 и
 обновить отчёты. После этого — повторный лёгкий круг ревью (точечный замер `l02[0]`, `l16[12]`, `l16[14]`,
 `l02[1]` и 39 слайдов через VIS-163/167). Остальные критерии VIS-19 закрыты.
+
+## Раунд 2 — вердикт
+
+**PASS.** Раунд 1 на `88a5713` — FIX (B1); кодер `d36128b` (9 файлов, +381/−92), тестер `e4730c1`
+(отчёт). B1 закрыт, VIS-163 стал строже, остальные инварианты и каскад не пострадали, границы §2 соблюдены.
+Лёгкий контур: свой CDP-замер + 2 точечных прогона pytest; широкие Docker/Chrome-серии не запускались
+(приняты по отчёту тестера: Docker 34 passed / 7 skipped, Chrome 6 + 1 passed).
+
+### B1 закрыт — доказательства
+
+- **Код (`env/css/app.css:281–291`, `:329`):** база `.deck-canvas .katex { font-size: var(--slide-font-body); }`
+  сохранена; добавлены `.deck-canvas[data-layout="title"] .deck-body .katex` → lead (`:285`),
+  `.deck-canvas .deck-body h1/h2/h3 .katex` → title (`:286–288`),
+  `.deck-canvas .deck-body h4/h5/h6 .katex` → lead (`:289–291`); `.deck-title .katex` → title (`:329`);
+  все значения — `var(--slide-*)`; правила `.mtight` нет; `hasKatex`/`min * 2` в `deck.js` нет.
+- **Свой мини-замер** (`%TEMP%\vis19-review-r2-probe.py`, Chrome CDP 1280×900, свежая сборка `build_site` rc 0,
+  24 колоды/503 слайда; лог `%TEMP%\vis19-review-r2-probe.log`):
+
+  | Слайд | layout | переменные title/lead/body | `.katex` = контекст | контекст | `.mtight` |
+  |---|---|---|---|---|---|
+  | `l02[0]` | title | 56/40/32 | **40 = 40** (3 формулы) | lead | 0,7·base |
+  | `l16[12]` | title | 56/40/32 | **40 = 40** (3 формулы) | lead | 0,7·base |
+  | `l16[14]` | text | 56/40/32 | **32 = 32** (6 формул) | body | 0,7·base |
+  | `l02[13]` сжат | text | 52/36/28 | 52 (заголовок), 28 (тело) = контексту | title/body | 0,7·base |
+  | `l02[10]` сжат | text | 48/32/24 | 24 = 24 (9 формул) | body | 0,7·base |
+  | `l05[18]` сжат | text | 28/24/20 | H4 **24 = 24**, тело 20 = 20 (12 формул) | h4-6/body | 0,7·base |
+
+  На всех шести слайдах `katexOK = true`; после autoShrink формула следует переменным (52/28, 48/24, 28/24/20),
+  а не дефолтам. Для `l05[18]` ранее было 20 при тексте 24 — теперь 24.
+- **Тест VIS-163 (`tests/test_VIS19.py`):**
+  - `_PAGE_JS` (в `katexList`) добавляет `ctx` (`title`/`lead`/`h1-3`/`h4-6`/`body`) и `ctxSize` (computed
+    кегль ближайшего текстового контекста: `.deck-title`, `h1–h6` тела, `p/li/td/th`/`.markdown`);
+  - `_math_page_problems` (`:1425`) сверяет `.katex` с **computed `ctxSize`** и сам контекст — со своей
+    CSS-переменной; прежние проверки (`.mtight` ≥ 0,5·base и < base, видимый текст ≥ N·k) сохранены;
+  - static `_math_static_problems` (`:1390`) требует базу body + все 8 scoped-селекторов `KATEX_CONTEXT_RULES`
+    (`:1378`), проверяет порядок (title-layout-правило раньше h1–h3), запрет `.mtight`/`.deck-canvas .katex` =
+    title/`hasKatex`/`min * 2`; мутанты — удаление title-layout-правила, сброс на body, потеря h3, h4–h6 → title,
+    неверный порядок, `.deck-title .katex` → body — красные, позитив зелёный;
+  - browser (`:1586`): контексты `title`/`lead`/`body` на 02/16 не вакуумны; синтетика h3/h4/p на l02[1] (56/40/32);
+    реальные заголовки с формулами `l04[25]`, `l10[21]`, `p4[14]` (H3) и `l05[18]` (H4) на сжатых слайдах
+    (28=28, 24=24); детекторы title-layout 32 при 40, h3 32 при 56, `.mtight` < 0,5·base, `.katex` ≠ контексту —
+    красные; позитивные пары (40, 56, 24) — зелёные. Проверка **строже** прежней (добавлены computed-контекст и
+    сверка контекста с переменной; старые проверки не сняты).
+- **Тесты:** собрано **16** тестов; хунки диффа `tests/test_VIS19.py` — только `_PAGE_JS` (поля `ctx`/`ctxSize`,
+  прочие метрики не тронуты) и регион VIS-163; VIS-159/160/161/162/164/165/166/167 не изменены.
+
+### Каскад, доки, границы
+
+- `tests/test_VIS09f.py` (`_vis132_static_problems`) и `tests/test_VIS11.py` (`vis86_problems`): изменены только
+  токены/докстроки — «0.5em» → факт «0,7·base» + контроль «0,5·base»; проверки `.deck-canvas .katex =
+  var(--slide-font-body)`, запрет old-title-правила/`.mtight`/2N/`hasKatex`, `_FONT_FACTS_JS` (`.mtight`,
+  `katexBase`, `mtightMin`) и детекторы на месте — **не ослаблены**.
+- Доки: ADR 0048 и ADR 0047 D8 (+ строка 12 истории) описывают формулу = computed-кеглю контекста (title 56,
+  title-раскладка 40, h1–h3 56, h4–h6 40, тело 32) и факт min `.mtight` = 0,7·base; `env/README.md` — то же,
+  плюс явно `FIGURE_TEXT_DEBT = {'l02': {14, 17, 18}}` (принятый реестр-долг VIS-20) и 16-13 = 558 px / 62vh
+  (`figure[data-aspect="tall"]`), «не 100cqh-ветка»; `tests/README.md` — VIS-163 по computed-контексту.
+  Факт 0,7 подтверждён вендорным CSS: `.katex .sizing.reset-size6.size3{font-size:.7em}` (правила `.mtight`
+  в `katex.min.css` нет) — прежняя запись «0.5em из katex.min.css» исправлена.
+- Границы: `d36128b` — 9 файлов (`docs/decisions/0047`, `0048`, `env/README.md`, `env/css/app.css`,
+  `reports/coder-VIS-19.md`, `tests/README.md`, `tests/test_VIS09f.py`, `tests/test_VIS11.py`,
+  `tests/test_VIS19.py`), все ⊆ §2; `88a5713..d36128b` — 10 файлов (+ мой отчёт `edba36e`), запрещённых 0;
+  `tests/test_ENV01.py` с `1410ed3` не менялся; счётчики `14/22/28/9` (от `aa858c0/7edd436/8ebcf37/d9d7f07`) и
+  +4 от `3595b99` не изменились.
+
+### Статус недоблокирующих замечаний раунда 1
+
+- **Закрыто:** формула = computed-контекст (B1); «0,5em» в ADR/0047/0048/env README/tests README → «замер min
+  0,7·base (вендорного правила `.mtight` нет)»; `FIGURE_TEXT_DEBT` и 16-13 62vh явно описаны в `env/README.md`
+  (реестр-долг VIS-20) и ADR 0048.
+- **Принято без изменений (не блокирует):** ENV01 +5 (14/22/28/9, строка ADR 0048 обязательна); `SHRUNK_OK
+  = {l02:{10,13}, l16:∅}`; `IMAGE_ONLY_BASELINE` 6 (включая `l16[7]`); перебазирование детектора VIS-130 на
+  02-11/20 (не вакуумен); сужение детектора снятия капа в `test_VIS09e` до «over непусто» (рекомендация
+  закрепить точный набор — на усмотрение VIS-20/тестера, не препятствие).
+- **Для закрытия (форман/бэклог):** в `docs/PROGRESS.md` и в закрытии VIS-19 честно перечислить реестры долга
+  (`FILL_BASELINE`, `TITLE_ONLY_BASELINE`, `IMAGE_ONLY_BASELINE`, `FIGURE_TEXT_DEBT`, `SHRUNK_OK`) и что
+  `16-13` — 62vh-факт, а не 100cqh-норма; бэклог→VIS-20 обнуляет реестры.
+
+### Логи раунда 2
+
+- `python %TEMP%\vis19-review-r2-probe.py` — свежая сборка rc 0, 24 колоды/503 слайда; 6 слайдов, `katexOK`
+  true, `.mtight` = 0,7·base (лог `%TEMP%\vis19-review-r2-probe.log`).
+- `python -m pytest tests/test_VIS19.py -q -m "not slow" -p no:cacheprovider -k "vis159_scale or vis159_autoshrink or vis163_math_equals_text_static"` →
+  `3 passed, 13 deselected in 0.91s`.
+- `python -m pytest tests/test_VIS09f.py::test_inv_vis132_katex_floor_static_and_detectors tests/test_VIS11.py::test_vis86_d8_consistent_with_tokens_and_code tests/test_VIS11.py::test_vis86_detectors_mutants_are_caught -q -p no:cacheprovider` →
+  `3 passed in 4.45s`.
+- `python -m pytest tests/test_VIS19.py --collect-only -q` → `16 tests collected`.
+- `git diff --numstat` от баз до HEAD по `tests/test_ENV01.py`: `14/22/28/9` и `+4` от `3595b99`;
+  `tests/test_ENV01.py` с `1410ed3` — 0 изменений.
+- Не запускались (лёгкий режим): Docker-блоки и полный Chrome-набор VIS-19; по отчёту тестера `e4730c1`:
+  Docker `34 passed, 7 skipped`, Chrome `6 passed` + `test_vis167` `1 passed`; свой замер покрывает
+  вычисленные значения `.katex`/контекста и `.mtight`.
+
+**Итоговый вердикт VIS-19: PASS** (раунд 2; задача готова к закрытию форманом при обновлении
+`docs/PROGRESS.md`/бэклога и перечне реестров долга).
