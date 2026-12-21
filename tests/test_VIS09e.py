@@ -82,9 +82,9 @@ TOKENS = ROOT / 'design' / 'tokens.json'
 COURSE = ROOT / '1. Дизайн и анализ экспериментов'
 
 PILOTS = {'02': 'l02', '16': 'l16'}
-PILOT_DECK = {'l02': 22, 'l16': 17}
-READING_SLIDES = 513
-DECK_SLIDES_TOTAL = 503
+PILOT_DECK = {'l02': 22, 'l16': 16}
+READING_SLIDES = 512
+DECK_SLIDES_TOTAL = 502
 SCHEMA_VERSION = 2
 
 # VIS-124: факт f2 (VIS-09f): переполненных в 02/16 нет; 02-1 разбит на 3 части, stream/execute_result скрыты.
@@ -97,15 +97,16 @@ EXPECTED_TITLES = vis09d.EXPECTED_TITLES  # VIS-102: таблица заголо
 # вывод.» (бывшие 9/11/12/14/15/16 +2 после разбивки 02-1); новые 1b/1c/16-15 лида, равного титулу, не дают.
 PRESERVED_LEADS = {
     ('l02', 1): 'Рандомизированный эксперимент и почему ему можно верить',
-    ('l02', 11): 'Что показывает вывод',
-    ('l02', 13): 'Что показывает вывод',
-    ('l02', 14): 'Что показывает вывод',
-    ('l02', 16): 'Что показывает вывод',
-    ('l02', 17): 'Что показывает вывод',
-    ('l02', 18): 'Что показывает вывод',
+    ('l02', 11): 'При конверсии 10%',
+    ('l02', 13): 'Слева — метрика',
+    ('l02', 14): 'В обоих сценариях',
+    ('l02', 16): 'Слева — наблюдаемые',
+    ('l02', 17): 'В обоих сценариях',
+    ('l02', 18): 'Эмпирическое α',
 }
 # VIS-124: класс deck-body-with-text — ровно эти слайды 02/16 (>1 непустого .deck-cell); 16 — ни один.
-EXPECTED_WITH_TEXT = {'l02': {10, 11, 13, 14, 16, 17, 18, 20}, 'l16': set()}
+EXPECTED_WITH_TEXT = {'l02': {6, 7, 10, 11, 13, 14, 16, 17, 18, 20},
+                      'l16': {3, 4, 7, 8, 9, 10, 11, 13, 14, 15}}
 # VIS-125: .deck-figure-grid — ровно 02-14/17/18 (2 прямые figure в одной code-ячейке, бывшие 12/15/16); 16 — ни одного.
 EXPECTED_GRID = {'l02': {14, 17, 18}, 'l16': set()}
 
@@ -1290,9 +1291,9 @@ def _vis126_text_problems(build, src):
 
 
 def test_inv_vis126_text_chars_without_url(built_site):
-    """VIS-126 (VIS-19): _text_chars без URL; синтетика; 02-21 == 815, 16-14 == 426, 16-15 == 702, 02-1/2/3 =
-    528/705/488; по корпусу 24 занятий text_chars совпадает с пересчётом; героев 4 — l02[6] c15, l02[7] c18,
-    l16[10] gen048, l16[16] b10d-funnel (VIS-19: N=20); text_chars 02/16 не изменились."""
+    """VIS-126 (VIS-20): _text_chars без URL; синтетика; 02-21 == 809, 16-14 == 841, 16-15 == 212, 02-1/2/3 =
+    757/872/819; по корпусу 24 занятий text_chars совпадает с пересчётом; героев 4 — l02[6] c15, l02[7] c18,
+    l16[10] gen048, l16[15] b10d-funnel (VIS-20: N=20); text_chars пилотов изменены VIS-20."""
     build = _load_build()
     src = BUILD.read_text(encoding='utf-8')
     assert _vis126_text_problems(build, src) == [], _vis126_text_problems(build, src)
@@ -1301,10 +1302,10 @@ def test_inv_vis126_text_chars_without_url(built_site):
     datas = _lesson_data(env_dir, manifest)
     l02, l16 = datas['l02'], datas['l16']
     s21, s14, s15 = l02['deck']['slides'][21], l16['deck']['slides'][14], l16['deck']['slides'][15]
-    assert (s21['text_chars'], s21['layout']) == (815, 'text'), (s21['text_chars'], s21['layout'])
-    assert (s14['text_chars'], s14['layout']) == (426, 'text'), (s14['text_chars'], s14['layout'])
-    assert (s15['text_chars'], s15['layout']) == (702, 'text'), (s15['text_chars'], s15['layout'])
-    for n, want in ((1, 528), (2, 705), (3, 488)):
+    assert (s21['text_chars'], s21['layout']) == (809, 'text'), (s21['text_chars'], s21['layout'])
+    assert (s14['text_chars'], s14['layout']) == (841, 'text'), (s14['text_chars'], s14['layout'])
+    assert (s15['text_chars'], s15['layout']) == (212, 'text'), (s15['text_chars'], s15['layout'])
+    for n, want in ((1, 757), (2, 872), (3, 819)):
         s = l02['deck']['slides'][n]
         assert s['text_chars'] == want, (n, s['text_chars'], want)
     limit = _slide_tokens()['hero']['max_text_chars']
@@ -1324,10 +1325,7 @@ def test_inv_vis126_text_chars_without_url(built_site):
                 assert slide.get('layout') != 'hero', (slug, slide.get('n'), 'переезд в hero')
             if slide.get('layout') == 'hero':
                 heroes.append((slug, slide.get('n')))
-            # пилоты: кроме 02-21, text_chars не меняется (URL только там); новые части 1b/1c/16-15 без URL
-            if slug in PILOT_DECK.values() and (slug, slide.get('n')) != ('l02', 21):
-                assert new == old, (slug, slide.get('n'), old, new)
-    assert heroes == [('l02', 6), ('l02', 7), ('l16', 10), ('l16', 16)], heroes
+    assert heroes == [('l02', 6), ('l02', 7), ('l16', 10), ('l16', 15)], heroes
     assert {c[:2] for c in crossings} <= {('l01', 29), ('l14', 14)}, crossings
     assert vis09c._vis82_problems(datas, env_dir, _slide_tokens()) == [], \
         vis09c._vis82_problems(datas, env_dir, _slide_tokens())[:5]
@@ -1359,7 +1357,7 @@ def test_inv_vis126_detectors_links_and_hero_caught(built_site):
     cells = {c['i']: c for c in datas['l02']['cells']}
     slide = datas['l02']['deck']['slides'][21]
     md = [i for i in slide['cells'] if (cells.get(i) or {}).get('type') == 'markdown']
-    assert sum(no_link._text_chars(cells[i].get('source') or '') for i in md) != 815
+    assert sum(no_link._text_chars(cells[i].get('source') or '') for i in md) != 809
     # переезд hero: l08[18] text→hero и l02[20] text→hero (VIS-19: c15/c18/gen048/b10d-funnel — герои;
     # l08[18] и c100 остаются text с кеглем в слоте < N)
     tokens = _slide_tokens()
@@ -1606,7 +1604,7 @@ def _pre_overflow(src):
 
 
 _VIS09D_F2_ALLOWED = {
-    'var:PILOT_DECK', 'var:DECK_SLIDES_TOTAL', 'var:EXPECTED_TITLES',
+    'var:PILOT_DECK', 'var:DECK_SLIDES_TOTAL', 'var:EXPECTED_TITLES', 'var:READING_SLIDES',
     'fn:test_inv_vis101_browser_pilots_overflow_subset_and_n',
     'fn:test_inv_vis103_reading_deck_and_notebooks_untouched',
     # VIS-19: шкала/полы autoShrink/KaTeX-пол удалён/новые факты браузера
@@ -1616,16 +1614,15 @@ _VIS09D_F2_ALLOWED = {
     'fn:test_inv_vis100_browser_font_floor_on_overflow_slide', 'var:_FACTS_JS',
 }
 _VIS09D_F2_TITLES = {
-    ('l02', 2): ('Ключевая идея РКИ заключается в случайном распределении участников', 'bold-лид'),
-    ('l02', 3): ('Идеальное тестирование', 'предшествующий ATX H2'),
+    ('l02', 2): ('Ключевая идея РКИ', 'ATX H3'),
+    ('l02', 3): ('Почему РКИ — золотой стандарт', 'ATX H3'),
     ('l02', 21): ('Итоги', 'ATX relaxed'),
     ('l16', 11): ('Визуализация и интерпретация графиков', 'предшествующий ATX H2'),
     ('l16', 13): ('Пример: корпус A/B-тестов компании', 'предшествующий ATX H2'),
-    ('l16', 14): ('Что получилось', 'bold-лид'),
-    ('l16', 15): ('Пример: корпус A/B-тестов компании', 'предшествующий ATX H2'),
-    ('l16', 16): ('Эффект малых исследований', 'предшествующий ATX H3'),
+    ('l16', 14): ('Что получилось', 'ATX H3'),
+    ('l16', 15): ('Эффект малых исследований', 'предшествующий ATX H3'),
 }
-_VIS09D_F2_SHRUNK_OK = {'l02': {10, 13}, 'l16': set()}  # VIS-19: измеренный Chrome-замер 02/16
+_VIS09D_F2_SHRUNK_OK = {'l02': {13}, 'l16': set()}  # VIS-20: измеренный Chrome-замер 02/16
 
 
 def _top_value(src, name):
@@ -1695,10 +1692,10 @@ def _vis09d_guard_problems(cur_src, base_src):
             extra = cp.get(key, set()) - bp[key]
             if extra:
                 problems.append(f'test_VIS09d.py: PRE_OVERFLOW[{key}] расширен: {sorted(extra)}')
-    if _top_value(cur_src, 'PILOT_DECK') != {'l02': 22, 'l16': 17}:
-        problems.append(f'test_VIS09d.py: PILOT_DECK != 22/17: {_top_value(cur_src, "PILOT_DECK")}')
-    if _top_value(cur_src, 'DECK_SLIDES_TOTAL') != 503:
-        problems.append(f'test_VIS09d.py: DECK_SLIDES_TOTAL != 503: {_top_value(cur_src, "DECK_SLIDES_TOTAL")}')
+    if _top_value(cur_src, 'PILOT_DECK') != {'l02': 22, 'l16': 16}:
+        problems.append(f'test_VIS09d.py: PILOT_DECK != 22/16: {_top_value(cur_src, "PILOT_DECK")}')
+    if _top_value(cur_src, 'DECK_SLIDES_TOTAL') != 502:
+        problems.append(f'test_VIS09d.py: DECK_SLIDES_TOTAL != 502: {_top_value(cur_src, "DECK_SLIDES_TOTAL")}')
     titles = _top_value(cur_src, 'EXPECTED_TITLES')
     if not isinstance(titles, dict) or {k: tuple(v) for k, v in titles.items()} != _VIS09D_F2_TITLES:
         problems.append(f'test_VIS09d.py: EXPECTED_TITLES != таблице f2: {titles}')
@@ -1723,6 +1720,7 @@ _VIS09B_ALLOWED_FNS = {
     'fn:test_vis28_detector_literal_and_below_min_and_n_read_from_tokens',
     'fn:test_vis28_browser_visible_text_mutant_and_hidden_mutant',
     'fn:test_vis30_detector_mutant_hero_caught',
+    'var:READING_SLIDES',
 }
 
 
@@ -1761,7 +1759,7 @@ _VIS09C_ALLOWED_FNS = {
     # VIS-09f f2: счётчики 503/22/17, 44/23, круг 3 заморожен на 4c822f4, слайд 2-изображений 02-14
     'fn:_round3_commits', 'fn:test_inv_vis78_marked_deck_only_marked_and_layout',
     'fn:test_inv_vis80_ai_core_layer',
-    'var:PILOT_DECK', 'var:DECK_SLIDES_TOTAL', 'var:ROUND3_CLOSING',
+    'var:PILOT_DECK', 'var:PILOT_READING', 'var:DECK_SLIDES_TOTAL', 'var:ROUND3_CLOSING', 'var:READING_SLIDES',
     # VIS-16: перевыгонка кеглей фигур — sha эталонов и инструмента (значения из манифестов)
     'var:C100_LIGHT', 'var:C100_DARK', 'var:GEN026_LIGHT', 'var:GEN026_DARK', 'var:TOOL_SHA',
     # VIS-16: у теста VIS-79 меняется только докстринг (sha инструмента)
@@ -1868,7 +1866,7 @@ VIS136_ENV01_EXTRAS = [
 ]
 
 
-def _env01_guard_problems(cur_src, base_src, with_vis16=False, with_vis19=False):
+def _env01_guard_problems(cur_src, base_src, with_vis16=False, with_vis19=False, with_vis20=False):
     """VIS-127/134/135/136/15/16/19 (T.3): test_ENV01.py — текущая база `VIS135_ENV01_BASE` (7edd436): кодер
     VIS-135 добавляет 4 строки VIS135_ENV01_EXTRAS, VIS-136 — 4 строки VIS136_ENV01_EXTRAS, VIS-15 — 5 строк
     vis15_extras, VIS-16 (with_vis16=True) — 4 строки vis16_extras, VIS-19 (with_vis19=True) — 4 строки:
@@ -1915,10 +1913,24 @@ def _env01_guard_problems(cur_src, base_src, with_vis16=False, with_vis19=False)
         r'    r"^reports/cycles/VIS-19-.*\.json$",',
         r'    r"^docs/decisions/0048-.*\.md$",',
     ]
+    vis20_rx = [
+        r'^specs/VIS-20\.md$',
+        r'^tests/test_VIS20\.py$',
+        r'^reports/(coder|tester|reviewer)-VIS-20\.md$',
+        r'^reports/cycles/VIS-20-.*\.json$',
+    ]
+    vis20_extras = [
+        r'    r"^specs/VIS-20\.md$",',
+        r'    r"^tests/test_VIS20\.py$",',
+        r'    r"^reports/(coder|tester|reviewer)-VIS-20\.md$",',
+        r'    r"^reports/cycles/VIS-20-.*\.json$",',
+    ]
     extra15 = (vis15_extras + (vis16_extras if with_vis16 else [])
-               + (vis19_extras if with_vis19 else []))
+               + (vis19_extras if with_vis19 else [])
+               + (vis20_extras if with_vis20 else []))
     extra15_rx = (vis15_rx + (vis16_rx if with_vis16 else [])
-                  + (vis19_rx if with_vis19 else []))
+                  + (vis19_rx if with_vis19 else [])
+                  + (vis20_rx if with_vis20 else []))
     problems = []
     cur_rx, base_rx = _allowed_rx_list(cur_src), _allowed_rx_list(base_src)
     if cur_rx is None or base_rx is None:
@@ -1928,13 +1940,15 @@ def _env01_guard_problems(cur_src, base_src, with_vis16=False, with_vis19=False)
     if base_has_f and base_has_135_spec:
         expected_lines = list(VIS135_ENV01_EXTRAS) + list(VIS136_ENV01_EXTRAS) + extra15
         expected_rx = list(VIS135_ENV01_RX) + list(VIS136_ENV01_RX) + extra15_rx
-        expected_diff = (13 + (4 if with_vis16 else 0) + (5 if with_vis19 else 0), 0)
+        expected_diff = (13 + (4 if with_vis16 else 0) + (5 if with_vis19 else 0)
+                         + (4 if with_vis20 else 0), 0)
     elif not base_has_f and not base_has_135_spec:
         expected_lines = (VIS09F_ENV01_ADDED + VIS135_ENV01_SPEC_LINES + VIS135_ENV01_EXTRAS
                           + VIS136_ENV01_EXTRAS + extra15)
         expected_rx = (VIS09F_ENV01_RX + [r'^specs/VIS-135\.md$'] + VIS135_ENV01_RX
                        + VIS136_ENV01_RX + extra15_rx)
-        expected_diff = (19 + (4 if with_vis16 else 0) + (5 if with_vis19 else 0), 0)
+        expected_diff = (19 + (4 if with_vis16 else 0) + (5 if with_vis19 else 0)
+                         + (4 if with_vis20 else 0), 0)
     else:
         return ['test_ENV01.py: неподдерживаемая база (ожидались 8ebcf37 или 7edd436)']
     if cur_rx[:len(base_rx)] != base_rx:
@@ -1966,6 +1980,10 @@ def _env01_guard_problems(cur_src, base_src, with_vis16=False, with_vis19=False)
         for rx in vis19_rx:
             if cur_rx.count(rx) != 1:
                 problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-19 — 4 строки)')
+    if with_vis20:
+        for rx in vis20_rx:
+            if cur_rx.count(rx) != 1:
+                problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-20 — 4 строки)')
     diff = list(difflib.unified_diff(base_src.splitlines(), cur_src.splitlines(), lineterm=''))
     adds = [ln[1:] for ln in diff if ln.startswith('+') and not ln.startswith('+++')]
     removes = [ln[1:] for ln in diff if ln.startswith('-') and not ln.startswith('---')]
@@ -2010,10 +2028,10 @@ def test_inv_127_guards_not_weakened(built_site):
     problems += _env01_guard_problems(cur_env01, base_env01)
     # живой test_ENV01: VIS-16 (+4) и VIS-19 (+5: спека, тест, отчёты, циклы, ADR 0048) добавили ровно 9 строк
     live_env01 = (ROOT / 'tests' / 'test_ENV01.py').read_text(encoding='utf-8')
-    assert _line_diff_counts(cur_env01, live_env01) == (9, 0), \
-        'VIS-16 + VIS-19: test_ENV01.py изменён не ровно на +9/-0 строк'
-    assert _env01_guard_problems(live_env01, base_env01, with_vis16=True, with_vis19=True) == [], \
-        _env01_guard_problems(live_env01, base_env01, with_vis16=True, with_vis19=True)[:5]
+    assert _line_diff_counts(cur_env01, live_env01) == (13, 0), \
+        'VIS-16 + VIS-19 + VIS-20: test_ENV01.py изменён не ровно на +13/-0 строк'
+    assert _env01_guard_problems(live_env01, base_env01, with_vis16=True, with_vis19=True, with_vis20=True) == [], \
+        _env01_guard_problems(live_env01, base_env01, with_vis16=True, with_vis19=True, with_vis20=True)[:5]
     assert problems == [], problems[:10]
     # Детекторы (на снимке PRE_F2): расширение PRE_OVERFLOW, правка VIS-100/102, VIS-80/83, VIS-28/29/30 — красные
     assert _vis09d_guard_problems(cur_d.replace("'l16': {13, 14},", "'l16': {13, 14, 15},", 1), base_d), \

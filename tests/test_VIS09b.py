@@ -77,7 +77,7 @@ TOKENS_BEGIN = '/* @tokens:slide:begin */'
 TOKENS_END = '/* @tokens:slide:end */'
 
 # Фактическое число слайдов модели чтения на HEAD задачи (в спеке 09a — 510; VIS-71 требует, чтобы оно не менялось).
-READING_SLIDES = 513
+READING_SLIDES = 512
 # VIS-09c: размеченные лекции (specs/VIS-09c.md Т.4/Т.6); занятия 02/16 — слаги l02/l16 в manifest/data.
 PILOTS = {'02', '16'}
 LAYOUTS = ('title', 'hero', 'columns', 'text')
@@ -909,15 +909,15 @@ def _hero_svg_font_problems(datas, env_dir, slide_tokens):
 def test_vis30_hero_conditions_on_built_data(built_site):
     """VIS-30 (VIS-19): hero — 1 фигурная ячейка, 1 изображение, text_chars ≤ лимита, aspect > порога, кегль
     SVG в фактическом слоте ≥ N; факт после VIS-19 (N=20) — героев 4: `l02[6]` (`c15`), `l02[7]` (`c18`),
-    `l16[10]` (`gen048`), `l16[16]` (`b10d-funnel`); `l08[18]` — text (кегль × slot_w / 900 < 20)."""
+    `l16[10]` (`gen048`), `l16[15]` (`b10d-funnel`); `l08[18]` — text (кегль × slot_w / 900 < 20)."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
     tokens = _slide_tokens()
     heroes = [(slug, s['n']) for slug, data in datas.items()
               for s in (data.get('deck') or {}).get('slides') or [] if s.get('layout') == 'hero']
-    assert heroes == [('l02', 6), ('l02', 7), ('l16', 10), ('l16', 16)], \
-        f'hero в корпусе — l02[6], l02[7], l16[10], l16[16], а получено: {heroes}'
+    assert heroes == [('l02', 6), ('l02', 7), ('l16', 10), ('l16', 15)], \
+        f'hero в корпусе — l02[6], l02[7], l16[10], l16[15], а получено: {heroes}'
     assert _hero_data_problems(datas, tokens) == [], _hero_data_problems(datas, tokens)[:10]
     assert _hero_svg_font_problems(datas, env_dir, tokens) == [], _hero_svg_font_problems(datas, env_dir, tokens)
     # l08[18]: фигура остаётся на слайде, layout text; кегль ниже N в фактическом слоте
@@ -1540,7 +1540,7 @@ def _schema_keys(gen_src):
 def _vis73_static_problems(tokens, gen_src, vis01_src):
     """VIS-73: tokens.json — 8 верхних ключей = SCHEMA_KEYS (порядок, slide на месте); VIS-3 в test_VIS01.py
     ожидает те же 8 и не ослаблен (палитра/шрифты/version/`:root,` и стражи VIS-1/VIS-2/VIS-22/VIS-23/VIS-24).
-    VIS-19: VIS-22 — «ревизия 12»."""
+    VIS-20: VIS-22 — «ревизия 13»."""
     problems = []
     schema = _schema_keys(gen_src)
     if schema is None:
@@ -1577,7 +1577,7 @@ def _vis73_static_problems(tokens, gen_src, vis01_src):
          'VIS-3 не сверяет system/version'),
         ("cur_css.index(':root,')", 'VIS-3 не сверяет app.css от `:root,`'),
         ("old_css.index(':root,')", 'VIS-3 не сверяет app.css от `:root,` (база)'),
-        ('ревизия 12', 'VIS-22 «ревизия 12» не найден'),
+        ('ревизия 13', 'VIS-22 «ревизия 13» не найден'),
     ]
     for needle, msg in required:
         if needle not in vis01_src:
@@ -1613,7 +1613,7 @@ def _vis11_rebase_line(old_line, new_line):
     range(1, 8) → range(1, 9)); иная правка вне VIS3_FN — нарушение."""
     expected = old_line
     for a, b in (('ревизия 8', 'ревизия 9'), ('ревизия 9', 'ревизия 10'), ('ревизия 10', 'ревизия 11'),
-                 ('ревизия 11', 'ревизия 12'),
+                 ('ревизия 11', 'ревизия 12'), ('ревизия 12', 'ревизия 13'),
                  ('D1–D7', 'D1–D8'), ('range(1, 8)', 'range(1, 9)')):
         expected = expected.replace(a, b)
     return expected == new_line

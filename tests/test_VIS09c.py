@@ -70,10 +70,10 @@ REPORT_PATH = ROOT / 'reports' / 'viz-figures.json'
 PILOTS = {'02': 'l02', '16': 'l16'}          # зеркало specs/VIS-09c.md Т.2/Т.4
 PILOT_SLUGS = ('l02', 'l16')
 ALL_LESSONS = 24
-READING_SLIDES = 513
-PILOT_READING = {'l02': 30, 'l16': 19}       # чтение marked-пилотов = auto (без разметки)
-PILOT_DECK = {'l02': 22, 'l16': 17}          # VIS-09f f2: 02-1 → 3 слайда (+2), 16-14 → 2 (+1)
-DECK_SLIDES_TOTAL = 503                      # 22 auto (464) + l02 22 + l16 17; чтение — 513
+READING_SLIDES = 512
+PILOT_READING = {'l02': 30, 'l16': 18}       # чтение marked-пилотов = auto (без разметки)
+PILOT_DECK = {'l02': 22, 'l16': 16}          # VIS-09f f2: 02-1 → 3 слайда (+2), 16-14 → 2 (+1)
+DECK_SLIDES_TOTAL = 502                      # 22 auto (464) + l02 22 + l16 17; чтение — 513
 SLIDE_TYPES = ('slide', 'subslide', 'fragment')
 LAYOUTS = ('title', 'hero', 'columns', 'text')
 FIG_MIMES = ('image/png', 'image/svg', 'image/svg+xml', 'application/vnd.plotly.v1+json')
@@ -681,16 +681,17 @@ def test_inv_vis78_marked_deck_only_marked_and_layout(built_site):
         problems = _vis78_problems(slug, datas[slug], nb, fig_ids, int_ids)
         assert problems == [], (slug, problems[:10])
         assert len(datas[slug]['deck']['slides']) == PILOT_DECK[slug]
-        assert len(_marked_cells(nb)) == {'l02': 44, 'l16': 23}[slug]
+        assert len(_marked_cells(nb)) == {'l02': 53, 'l16': 36}[slug]
     # круг 3: лесной график 16 — отдельный слайд и единственная фигура своего слайда;
     # вводный текст (rZQRF3IdSodB) и вывод (b10d-estimate-res-md) — отдельные слайды, не вместе с фигурой
     nb16, data16 = _load_nb('16'), datas['l16']
     by_id = {_cell_id(c): i for i, c in enumerate(nb16['cells'])}
     forest = by_id['b10d-estimate']
+    forest_md = by_id['vis20-16-forest-thesis']
     res_md = by_id['b10d-estimate-res-md']
     intro = by_id['rZQRF3IdSodB']
     slide = next(s for s in data16['deck']['slides'] if forest in s['cells'])
-    assert slide['cells'] == [forest], slide['cells']
+    assert slide['cells'] == [forest, forest_md], slide['cells']
     assert slide['figures'] == 1
     res_slide = next(s for s in data16['deck']['slides'] if res_md in s['cells'])
     assert res_slide is not slide, 'вывод b10d-estimate-res-md не делит слайд с forest'
@@ -848,7 +849,7 @@ def test_inv_vis80_ai_core_layer():
     nb = _load_nb('02')
     b_nb = ai._base_nb(base_sha, f"{ai._folder(base_sha, '02')}/lecture.ipynb")
     marked = [c for c in nb['cells'] if _slide_type(c) in SLIDE_TYPES]
-    assert len(marked) == 44
+    assert len(marked) == 53
     # пример: ячейка 3 (pCN3YAobmTzY) — slide на дереве, без slideshow на базе
     b3, h3 = b_nb['cells'][3], nb['cells'][3]
     assert _slide_type(h3) == 'slide' and 'slideshow' not in (b3.get('metadata') or {})
@@ -1113,7 +1114,7 @@ def _deck_of_png(width=200, height=100):
 def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
     """VIS-82 (VIS-19): hero ⟺ 1 фигура & 1 изображение & text_chars ≤ лимита & aspect > 1.2 & кегль SVG в
     фактическом слоте ≥ N; в корпусе героев 4: `l02[6]` (`c15`), `l02[7]` (`c18`), `l16[10]` (`gen048`),
-    `l16[16]` (`b10d-funnel`); `l08[18]` — text (кегль × slot / 900 < 20), l02 `c100` — text, `c15`/`c18` — hero."""
+    `l16[15]` (`b10d-funnel`); `l08[18]` — text (кегль × slot / 900 < 20), l02 `c100` — text, `c15`/`c18` — hero."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
@@ -1128,11 +1129,11 @@ def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
                 assert 'min_font' not in entry and 'aspect' not in entry, (slug, cell.get('i'), sorted(entry))
             if figs is not None:
                 assert isinstance(cell.get('figure_min_fonts'), list), (slug, cell.get('i'))
-    # после VIS-19 героев 4: l02[6] (c15), l02[7] (c18), l16[10] (gen048), l16[16] (b10d-funnel)
+    # после VIS-20 героев 4: l02[6] (c15), l02[7] (c18), l16[10] (gen048), l16[15] (b10d-funnel)
     all_heroes = [(slug, s['n']) for slug, d in datas.items()
                   for s in d['deck']['slides'] if s.get('layout') == 'hero']
-    assert all_heroes == [('l02', 6), ('l02', 7), ('l16', 10), ('l16', 16)], \
-        f'hero в корпусе — l02[6], l02[7], l16[10], l16[16]: {all_heroes}'
+    assert all_heroes == [('l02', 6), ('l02', 7), ('l16', 10), ('l16', 15)], \
+        f'hero в корпусе — l02[6], l02[7], l16[10], l16[15]: {all_heroes}'
     l08 = datas['l08']
     cells08 = {c['i']: c for c in l08['cells']}
     slide18 = l08['deck']['slides'][18]

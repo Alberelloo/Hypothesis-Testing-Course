@@ -131,6 +131,19 @@ VIS19_ENV01_EXTRAS = [
     r'    r"^reports/cycles/VIS-19-.*\.json$",',
     r'    r"^docs/decisions/0048-.*\.md$",',
 ]
+# VIS-20: строки блока VIS-20 в test_ENV01 (спека, тест, отчёты, циклы); от aa858c0 — +4 строки (18 всего)
+VIS20_ENV01_RX = [
+    r'^specs/VIS-20\.md$',
+    r'^tests/test_VIS20\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-20\.md$',
+    r'^reports/cycles/VIS-20-.*\.json$',
+]
+VIS20_ENV01_EXTRAS = [
+    r'    r"^specs/VIS-20\.md$",',
+    r'    r"^tests/test_VIS20\.py$",',
+    r'    r"^reports/(coder|tester|reviewer)-VIS-20\.md$",',
+    r'    r"^reports/cycles/VIS-20-.*\.json$",',
+]
 ENV01_KEEP_RX = [
     r"^tests/test_ENV06\.py$", r"^tests/test_B04\.py$", r"^tests/test_Q16\.py$",
     r"^tests/test_B14a\.py$", r"^tests/test_ENV01\.py$", r"^tests/README\.md$",
@@ -521,7 +534,7 @@ def test_inv_vis141_env16_counts(built_site):
     (raw_g, raw_c), groups_by, n_lessons = _raw_env_totals(env06.env)
     assert n_lessons == 24, n_lessons
     assert (raw_g, raw_c) == (55, 122), (raw_g, raw_c)
-    assert groups_by["02"] == [[85, 86, 87]], groups_by["02"]
+    assert groups_by["02"] == [[94, 95, 96]], groups_by["02"]
     assert groups_by["04"] == [[64, 65]], groups_by["04"]
     env06_src = (TESTS / "test_ENV06.py").read_text(encoding="utf-8")
     assert "assert total_groups == 55" in env06_src
@@ -565,12 +578,12 @@ def test_inv_vis141_detectors():
 
     base_pair, base_groups, _ = _raw_env_totals(env)
     assert base_pair == (55, 122)
-    assert base_groups["02"] == [[85, 86, 87]]
+    assert base_groups["02"] == [[94, 95, 96]]
 
     def drop_middle(num, nb):
         if num == "02":
             nb = copy.deepcopy(nb)
-            del nb["cells"][86]
+            del nb["cells"][95]
         return nb
 
     mut_pair, _, _ = _raw_env_totals(env, drop_middle)
@@ -587,13 +600,13 @@ def _env01_allowlist_problems(cur_src, pre_src):
         return ["test_ENV01: нет ALLOWED_RX"]
     if cur_rx[:len(pre_rx)] != pre_rx:
         problems.append("ALLOWED_RX изменён не только добавлением строк в конец")
-    if cur_rx[len(pre_rx):] != VIS15_ENV01_RX + VIS16_ENV01_RX + VIS19_ENV01_RX:
+    if cur_rx[len(pre_rx):] != VIS15_ENV01_RX + VIS16_ENV01_RX + VIS19_ENV01_RX + VIS20_ENV01_RX:
         problems.append(f"добавлены не те строки: {cur_rx[len(pre_rx):]}")
-    for rx in VIS15_ENV01_RX + VIS16_ENV01_RX + VIS19_ENV01_RX + ENV01_KEEP_RX:
+    for rx in VIS15_ENV01_RX + VIS16_ENV01_RX + VIS19_ENV01_RX + VIS20_ENV01_RX + ENV01_KEEP_RX:
         if cur_rx.count(rx) != 1:
             problems.append(f"{rx}: встречается {cur_rx.count(rx)} раз, ожидался 1")
     added, removed = _line_diff_counts(pre_src, cur_src)
-    if added != VIS15_ENV01_EXTRAS + VIS16_ENV01_EXTRAS + VIS19_ENV01_EXTRAS or removed:
+    if added != VIS15_ENV01_EXTRAS + VIS16_ENV01_EXTRAS + VIS19_ENV01_EXTRAS + VIS20_ENV01_EXTRAS or removed:
         problems.append(f"строки диффа: +{added} / -{removed}")
     return problems
 
@@ -608,12 +621,12 @@ def test_inv_vis142_env01_allowlist():
     assert pre_src and base7 and base8e
     assert _env01_allowlist_problems(cur_src, pre_src) == [], _env01_allowlist_problems(cur_src, pre_src)
     assert _line_diff_counts(pre_src, cur_src) == (
-        VIS15_ENV01_EXTRAS + VIS16_ENV01_EXTRAS + VIS19_ENV01_EXTRAS, []), \
+        VIS15_ENV01_EXTRAS + VIS16_ENV01_EXTRAS + VIS19_ENV01_EXTRAS + VIS20_ENV01_EXTRAS, []), \
         _line_diff_counts(pre_src, cur_src)
-    assert len(_line_diff_counts(base7, cur_src)[0]) == 22 and _line_diff_counts(base7, cur_src)[1] == []
-    assert len(_line_diff_counts(base8e, cur_src)[0]) == 28 and _line_diff_counts(base8e, cur_src)[1] == []
+    assert len(_line_diff_counts(base7, cur_src)[0]) == 26 and _line_diff_counts(base7, cur_src)[1] == []
+    assert len(_line_diff_counts(base8e, cur_src)[0]) == 32 and _line_diff_counts(base8e, cur_src)[1] == []
     # детекторы: удаление/дубликат/лишняя строка/снятие проверки — красные (VIS-15, VIS-16 и VIS-19)
-    for line in VIS15_ENV01_EXTRAS + VIS16_ENV01_EXTRAS + VIS19_ENV01_EXTRAS:
+    for line in VIS15_ENV01_EXTRAS + VIS16_ENV01_EXTRAS + VIS19_ENV01_EXTRAS + VIS20_ENV01_EXTRAS:
         mut = cur_src.replace(line + "\n", "", 1)
         assert mut != cur_src and _env01_allowlist_problems(mut, pre_src), f"удаление {line!r} не поймано"
     mut = cur_src.replace(VIS15_ENV01_EXTRAS[1] + "\n", VIS15_ENV01_EXTRAS[1] + "\n" + VIS15_ENV01_EXTRAS[1] + "\n", 1)
@@ -628,6 +641,10 @@ def test_inv_vis142_env01_allowlist():
     assert mut != cur_src and _env01_allowlist_problems(mut, pre_src), "лишняя строка VIS-16 не поймана"
     mut = cur_src.replace(VIS19_ENV01_EXTRAS[1] + "\n", VIS19_ENV01_EXTRAS[1] + "\n    r\"^env/css/app\\.css$\",\n", 1)
     assert mut != cur_src and _env01_allowlist_problems(mut, pre_src), "лишняя строка VIS-19 не поймана"
+    mut = cur_src.replace(VIS20_ENV01_EXTRAS[1] + "\n", VIS20_ENV01_EXTRAS[1] + "\n" + VIS20_ENV01_EXTRAS[1] + "\n", 1)
+    assert mut != cur_src and _env01_allowlist_problems(mut, pre_src), "дубликат строки VIS-20 не пойман"
+    mut = cur_src.replace(VIS20_ENV01_EXTRAS[1] + "\n", VIS20_ENV01_EXTRAS[1] + "\n    r\"^env/css/app\\.css$\",\n", 1)
+    assert mut != cur_src and _env01_allowlist_problems(mut, pre_src), "лишняя строка VIS-20 не поймана"
     mut = cur_src.replace("ALLOWED_RX = [", "ALLOWED_RX = [  # mutant\n", 1)
     assert mut != cur_src and _env01_allowlist_problems(mut, pre_src), "снятие проверки ALLOWED_RX не поймано"
 

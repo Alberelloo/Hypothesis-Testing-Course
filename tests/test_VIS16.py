@@ -515,25 +515,25 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     datas = _lesson_data(env_dir, manifest)
     build = _load_env_build()
     tokens = _slide_tokens()
-    assert sum(l['slides'] for l in manifest['lessons']) == 513
-    assert sum(l['deck_slides'] for l in manifest['lessons']) == 503
+    assert sum(l['slides'] for l in manifest['lessons']) == 512
+    assert sum(l['deck_slides'] for l in manifest['lessons']) == 502
     by_slug = {l['slug']: l for l in manifest['lessons']}
-    assert by_slug['l02']['deck_slides'] == 22 and by_slug['l16']['deck_slides'] == 17
-    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 503
+    assert by_slug['l02']['deck_slides'] == 22 and by_slug['l16']['deck_slides'] == 16
+    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 502
     assert _layout_problems(datas, build, tokens) == [], _layout_problems(datas, build, tokens)[:10]
     layouts = {}
     for s in (s for d in datas.values() for s in (d.get('deck') or {}).get('slides') or []):
         layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
-    assert layouts == {'title': 202, 'columns': 38, 'text': 259, 'hero': 4}, layouts
-    assert sum(layouts.values()) == 503
+    assert layouts == {'title': 194, 'columns': 38, 'text': 266, 'hero': 4}, layouts
+    assert sum(layouts.values()) == 502
     heroes = _hero_list(datas, build)
     assert heroes == [('l02', 6, 'c15'), ('l02', 7, 'c18'), ('l16', 10, 'gen048'),
-                      ('l16', 16, 'b10d-funnel')], heroes
+                      ('l16', 15, 'b10d-funnel')], heroes
     # явно названные text-слайды
     for slug, n in (('l02', 20), ('l08', 18), ('l02', 14), ('l02', 17), ('l02', 18)):
         s = datas[slug]['deck']['slides'][n]
         assert s.get('layout') == 'text', (slug, n, s.get('layout'))
-    for slug, n in (('l02', 6), ('l16', 16)):
+    for slug, n in (('l02', 6), ('l16', 15)):
         assert datas[slug]['deck']['slides'][n].get('layout') == 'hero', (slug, n)
     # l02[20] c100 — text при кегле в фактическом слоте < N
     for slug, n, cid in (('l02', 20, 'c100'),):
@@ -821,7 +821,16 @@ def test_inv_vis148_boundaries_and_frozen_areas():
     assert len(nbs) == 24, len(nbs)
     for path in nbs:
         rel = path.relative_to(ROOT).as_posix()
+        key = path.parent.name.split('.', 1)[0]
+        if key in ('02', '16'):
+            continue   # VIS-20: переделка колод 02/16 (состояние — слой VIS20 и VIS09F_NB_SHA)
         assert _equal_base_bytes(rel, path.read_bytes()), rel
+    import test_AI_core_untouched as _ai
+    assert _ai._pinned_vis20_layer_errors(_ai.resolve_base()) == []
+    import test_VIS09f as _vis09f
+    for key, slug in (('02', 'l02'), ('16', 'l16')):
+        path = next(COURSE.glob(key + '*/lecture.ipynb'))
+        assert _sha_bytes(path.read_bytes()) == _vis09f.VIS09F_NB_SHA[key], key
     build = _load_fig_build()
     for slug in SLUGS:
         m = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
@@ -850,8 +859,9 @@ def test_inv_vis148_boundaries_and_frozen_areas():
         'figures/build.py', 'figures/palette.py', 'figures/restyle.py', 'figures/restyle_gif.py',
         'figures/fix_dark_svg.py', 'figures/rc/matplotlibrc', 'figures/style/dark.mplstyle',
         'figures/heavy.json', 'figures/interact.json', 'figures/timeouts.json',
-        'tests/exec_helpers.py', 'figures/viz/build_preview.py', 'tests/test_AI_core_untouched.py',
-        'tests/test_VIS13.py',
+        'tests/exec_helpers.py', 'figures/viz/build_preview.py',
+        # VIS-20: слой ядра и VIS-99-ре-бейзлайн разрешены (остальные заморожены байт-равно BASE)
+        
     ]
     for rel in frozen_exact:
         assert _equal_base_bytes(rel, (ROOT / rel).read_bytes()), rel
@@ -1022,6 +1032,20 @@ VIS19_ENV01_EXTRAS = [
 ]
 
 
+# VIS-20: 4 строки блока VIS-20 в test_ENV01 (спека, тест, отчёты, циклы); от BASE d9d7f07 — +13/-0
+VIS20_ENV01_RX = [
+    r'^specs/VIS-20\.md$',
+    r'^tests/test_VIS20\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-20\.md$',
+    r'^reports/cycles/VIS-20-.*\.json$',
+]
+VIS20_ENV01_EXTRAS = [
+    r'    r"^specs/VIS-20\.md$",',
+    r'    r"^tests/test_VIS20\.py$",',
+    r'    r"^reports/(coder|tester|reviewer)-VIS-20\.md$",',
+    r'    r"^reports/cycles/VIS-20-.*\.json$",',
+]
+
 def _allowed_rx(src):
     for node in ast.parse(src).body:
         if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'ALLOWED_RX'
@@ -1046,26 +1070,26 @@ def test_inv_vis150_env01_allowlist_exact():
     assert base_src is not None
     cur_rx, base_rx = _allowed_rx(cur_src), _allowed_rx(base_src)
     assert cur_rx[:len(base_rx)] == base_rx, 'прежние шаблоны изменены/переставлены'
-    assert cur_rx[len(base_rx):] == VIS16_ENV01_RX + VIS19_ENV01_RX, cur_rx[len(base_rx):]
-    for rx in VIS16_ENV01_RX + VIS19_ENV01_RX:
+    assert cur_rx[len(base_rx):] == VIS16_ENV01_RX + VIS19_ENV01_RX + VIS20_ENV01_RX, cur_rx[len(base_rx):]
+    for rx in VIS16_ENV01_RX + VIS19_ENV01_RX + VIS20_ENV01_RX:
         assert cur_rx.count(rx) == 1, rx
     adds = [ln for ln in difflib.unified_diff(base_src.splitlines(), cur_src.splitlines(), lineterm='')
             if ln.startswith('+') and not ln.startswith('+++')]
-    assert [ln[1:] for ln in adds] == VIS16_ENV01_EXTRAS + VIS19_ENV01_EXTRAS, adds
-    assert _diff_counts(base_src, cur_src) == (9, 0), _diff_counts(base_src, cur_src)
+    assert [ln[1:] for ln in adds] == VIS16_ENV01_EXTRAS + VIS19_ENV01_EXTRAS + VIS20_ENV01_EXTRAS, adds
+    assert _diff_counts(base_src, cur_src) == (13, 0), _diff_counts(base_src, cur_src)
     # счётчики в test_VIS15 и test_VIS09e
     live = cur_src
-    for rev, want in (('7edd436', (22, 0)), ('8ebcf37', (28, 0))):
+    for rev, want in (('7edd436', (26, 0)), ('8ebcf37', (32, 0))):
         base = _git_text(rev, 'tests/test_ENV01.py')
         assert base is not None and _diff_counts(base, live) == want, (rev, _diff_counts(base, live))
     aa = _git_text('aa858c0', 'tests/test_ENV01.py')
-    assert aa is not None and _diff_counts(aa, live) == (14, 0), _diff_counts(aa, live)
+    assert aa is not None and _diff_counts(aa, live) == (18, 0), _diff_counts(aa, live)
     # _env01_guard_problems: with_vis16/19=True (live) чисто; исторический PRE_F2 — прежние 13/19
     import test_VIS09e as vis09e
     assert vis09e._env01_guard_problems(live, _git_text('7edd436', 'tests/test_ENV01.py'),
-                                        with_vis16=True, with_vis19=True) == []
+                                        with_vis16=True, with_vis19=True, with_vis20=True) == []
     assert vis09e._env01_guard_problems(live, _git_text('8ebcf37', 'tests/test_ENV01.py'),
-                                        with_vis16=True, with_vis19=True) == []
+                                        with_vis16=True, with_vis19=True, with_vis20=True) == []
     pre_f2 = _git_text(PRE_F2, 'tests/test_ENV01.py')
     assert pre_f2 is not None
     assert _diff_counts(_git_text('7edd436', 'tests/test_ENV01.py'), pre_f2) == (13, 0)
@@ -1094,25 +1118,29 @@ def test_inv_vis150_detectors_allowlist_blocks():
     base7 = _git_text('7edd436', 'tests/test_ENV01.py')
     aa = _git_text('aa858c0', 'tests/test_ENV01.py')
     assert base7 and aa
-    for line in VIS16_ENV01_EXTRAS + VIS19_ENV01_EXTRAS:
+    for line in VIS16_ENV01_EXTRAS + VIS19_ENV01_EXTRAS + VIS20_ENV01_EXTRAS:
         mut = live.replace(line + '\n', '', 1)
         assert mut != live
-        assert vis09e._env01_guard_problems(mut, base7, with_vis16=True, with_vis19=True), \
+        assert vis09e._env01_guard_problems(mut, base7, with_vis16=True, with_vis19=True, with_vis20=True), \
             f'удаление {line!r} не поймано'
         assert vis15._env01_allowlist_problems(mut, aa), f'удаление {line!r} не поймано (VIS-15)'
     dup = live.replace(VIS16_ENV01_EXTRAS[1] + '\n', VIS16_ENV01_EXTRAS[1] + '\n' + VIS16_ENV01_EXTRAS[1] + '\n', 1)
-    assert dup != live and vis09e._env01_guard_problems(dup, base7, with_vis16=True, with_vis19=True)
+    assert dup != live and vis09e._env01_guard_problems(dup, base7, with_vis16=True, with_vis19=True, with_vis20=True)
     dup19 = live.replace(VIS19_ENV01_EXTRAS[1] + '\n', VIS19_ENV01_EXTRAS[1] + '\n' + VIS19_ENV01_EXTRAS[1] + '\n', 1)
-    assert dup19 != live and vis09e._env01_guard_problems(dup19, base7, with_vis16=True, with_vis19=True)
+    assert dup19 != live and vis09e._env01_guard_problems(dup19, base7, with_vis16=True, with_vis19=True, with_vis20=True)
     extra = live.replace(VIS16_ENV01_EXTRAS[1] + '\n',
                          VIS16_ENV01_EXTRAS[1] + '\n    r"^tests/test_OTHER\\.py$",\n', 1)
-    assert extra != live and vis09e._env01_guard_problems(extra, base7, with_vis16=True, with_vis19=True)
+    assert extra != live and vis09e._env01_guard_problems(extra, base7, with_vis16=True, with_vis19=True, with_vis20=True)
     comment = live.replace(VIS16_ENV01_EXTRAS[0] + '\n',
                            '    # VIS-16\n' + VIS16_ENV01_EXTRAS[0] + '\n', 1)
-    assert comment != live and vis09e._env01_guard_problems(comment, base7, with_vis16=True, with_vis19=True)
+    assert comment != live and vis09e._env01_guard_problems(comment, base7, with_vis16=True, with_vis19=True, with_vis20=True)
     comment19 = live.replace(VIS19_ENV01_EXTRAS[0] + '\n',
                              '    # VIS-19\n' + VIS19_ENV01_EXTRAS[0] + '\n', 1)
-    assert comment19 != live and vis09e._env01_guard_problems(comment19, base7, with_vis16=True, with_vis19=True)
+    assert comment19 != live and vis09e._env01_guard_problems(comment19, base7, with_vis16=True, with_vis19=True, with_vis20=True)
+    dup20 = live.replace(VIS20_ENV01_EXTRAS[1] + '\n', VIS20_ENV01_EXTRAS[1] + '\n' + VIS20_ENV01_EXTRAS[1] + '\n', 1)
+    assert dup20 != live and vis09e._env01_guard_problems(dup20, base7, with_vis16=True, with_vis19=True, with_vis20=True)
+    comment20 = live.replace(VIS20_ENV01_EXTRAS[0] + '\n', '    # VIS-20\n' + VIS20_ENV01_EXTRAS[0] + '\n', 1)
+    assert comment20 != live and vis09e._env01_guard_problems(comment20, base7, with_vis16=True, with_vis19=True, with_vis20=True)
     # новый файл нарушает ENV-181 (литерал «slides <число>» в коде) — сканер test_ENV68
     import test_ENV68 as env68
     bad = 'def test_x():\n    assert "env: lessons 2, slides' + ' 7" in out\n'
@@ -1137,28 +1165,28 @@ def test_inv_vis150_adr_pins_and_detectors():
     assert vis11.vis85_problems(adr47) == []
     assert vis11.vis87_problems(vis01, a09, b09) == []
     # видимые пины
-    assert 'ревизия 12' in adr47.splitlines()[2] or 'ревизия 12' in adr47.splitlines()[0]
-    assert 'ревизия 7' in '\n'.join(adr34.splitlines()[:5])
+    assert 'ревизия 13' in adr47.splitlines()[2] or 'ревизия 13' in adr47.splitlines()[0]
+    assert 'ревизия 8' in '\n'.join(adr34.splitlines()[:5])
     assert 'hero в корпусе 4' in adr34
-    assert 'ревизия 12' in vis01 and 'ревизия 11' not in vis01
-    assert 'ревизия 12' in a09 and 'ревизия 11' not in a09
+    assert 'ревизия 13' in vis01 and 'ревизия 12' not in vis01
+    assert 'ревизия 13' in a09 and 'ревизия 12' not in a09
     # мутанты
-    assert vis11.vis85_problems(adr47.replace('ревизия 12', 'ревизия 11', 1)), 'возврат 11 в ADR 0047 не пойман'
-    assert vis11.vis84_problems(adr34.replace('ревизия 7', 'ревизия 6', 1), build), \
-        'возврат 6 в ADR 0034 не пойман'
+    assert vis11.vis85_problems(adr47.replace('ревизия 13', 'ревизия 12', 1)), 'возврат 12 в ADR 0047 не пойман'
+    assert vis11.vis84_problems(adr34.replace('ревизия 8', 'ревизия 7', 1), build), \
+        'возврат 7 в ADR 0034 не пойман'
     assert vis11.vis84_problems(adr34.replace('hero в корпусе 4', 'hero в корпусе 3'), build), \
         'hero 3 в D3.1 не пойман'
-    assert vis11.vis87_problems(vis01.replace('ревизия 12', 'ревизия 11'), a09, b09), \
-        'ревизия 11 в test_VIS01 не поймана'
-    assert vis11.vis87_problems(vis01, a09.replace('ревизия 12', 'ревизия 11'), b09), \
-        'ревизия 11 в test_VIS09a не поймана'
+    assert vis11.vis87_problems(vis01.replace('ревизия 13', 'ревизия 12'), a09, b09), \
+        'ревизия 12 в test_VIS01 не поймана'
+    assert vis11.vis87_problems(vis01, a09.replace('ревизия 13', 'ревизия 12'), b09), \
+        'ревизия 12 в test_VIS09a не поймана'
     tokens = json.loads((ROOT / 'design' / 'tokens.json').read_text(encoding='utf-8'))
     gen = (ROOT / 'design' / 'build_tokens.py').read_text(encoding='utf-8')
     assert vis09b._vis73_static_problems(tokens, gen, vis01) == []
-    assert vis09b._vis73_static_problems(tokens, gen, vis01.replace('ревизия 12', 'ревизия 11')), \
-        'VIS-73 не ловит ревизию 11 в test_VIS01'
+    assert vis09b._vis73_static_problems(tokens, gen, vis01.replace('ревизия 13', 'ревизия 12')), \
+        'VIS-73 не ловит ревизию 12 в test_VIS01'
     # VIS-25 (ADR 0047 ревизия 12) и мутант
     spec09 = (ROOT / 'specs' / 'VIS-09.md').read_text(encoding='utf-8')
     assert vis09a.vis25_adr_problems(spec09, adr47) == []
-    assert vis09a.vis25_adr_problems(spec09, adr47.replace('ревизия 12', 'ревизия 11', 1)), \
-        'VIS-25 не ловит ревизию 11 в ADR 0047'
+    assert vis09a.vis25_adr_problems(spec09, adr47.replace('ревизия 13', 'ревизия 12', 1)), \
+        'VIS-25 не ловит ревизию 12 в ADR 0047'
