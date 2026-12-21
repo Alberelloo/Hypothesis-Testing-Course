@@ -282,8 +282,16 @@ docker run --rm -v "<repo>:/work" course-tests:latest python /work/figures/runne
   после правки ENV-43 остаются только окруженческие Windows-артефакты (shutil.Error копирования каталогов занятий
   в TEMP, cp1251 stderr в `test_neg_8_p3_stub...`, сверка CSV генератора П4 в окружении) — в Docker эти же тесты
   идут в Linux-окружении (см. Docker-блок).
-- Docker-блок (команда ведущего, `course-tests:latest`, без Chrome — браузерные тесты skip): см. финальный лог
-  `site_out/vis22/tmp/docker-vis22-final.log` (итог — в сообщении родителю).
+- Docker-блок (команда ведущего, `course-tests:latest`, без Chrome — 51 браузерный skip):
+  `site_out/vis22/tmp/docker-vis22-final.log` → `5 failed, 359 passed, 51 skipped in 3249.65s (0:54:09)`.
+  Все 5 падений — артефакт гонки правок во время прогона: в момент дифф-проверок VIS-16/17/18
+  `reports/coder-VIS-22.md` был ещё не закоммичен → 3 теста (`test_vis153_report_baselines_preview`,
+  `test_vis154_boundaries_and_cells`, `test_vis158_diff_within_spec_and_required_paths`) упали с
+  «дифф VIS-* вне разрешённых путей: ['reports/coder-VIS-22.md']»; ещё 2 модуля (`test_AI_core_untouched`,
+  `test_VIS20`) были импортированы до коммитов fdeda44/153649c → `test_env43_pinned_layer_guards` (старый sha без
+  допуска слоя VIS-22, 27) и `test_vis171_reading_deck_cells_layer_manifests` (старые ожидания манифеста l02).
+  Контрольный Docker-прогон этих 5 тестов на финальном чистом дереве: **`5 passed in 436.60s (0:07:16)`**
+  (`site_out/vis22/tmp/docker-vis22-verify5.log`). Итог на финальном дереве: **364 passed, 51 skipped, 0 failed**.
 
 ## 5. Ре-бейзлайны сверх перечня §4/§6 (честно; решение — за ревьюером)
 
