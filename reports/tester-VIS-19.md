@@ -127,3 +127,65 @@
 
 `python -m http.server 8010` — не запускался и не найден (чужие процессы `8765` не трогались). Временные файлы
 Chrome/сборки — только в `%TEMP%` и ignored `site_out/vis19*`; рабочее дерево после коммита чистое.
+
+## Раунд 2 — после FIX ревьюера (код `d36128b`, отчёт ревьюера `edba36e`)
+
+**Вердикт: ALL_PASS.** VIS-163 после фикса — PASS; VIS-159/160/161/162/164/165/166/167 не пострадали
+(проверка по диффу `88a5713..d36128b` + прогоны лёгкого контура). Тесты VIS-163 стали строже, не ослаблены.
+
+### Дифф и границы
+
+- Коммит кодера `d36128b` — **9 файлов** (`docs/decisions/0047`, `0048`, `env/README.md`, `env/css/app.css`,
+  `reports/coder-VIS-19.md`, `tests/README.md`, `tests/test_VIS09f.py`, `tests/test_VIS11.py`,
+  `tests/test_VIS19.py`), +381/−92; диапазон `88a5713..d36128b` — 10 файлов (плюс `reports/reviewer-VIS-19.md`
+  из `edba36e`). Все пути ⊆ §2 спеки; запрещённых нет.
+- `tests/test_ENV01.py` относительно `1410ed3` — **0 изменений**; счётчики 14/22/28/9 не менялись.
+- В `tests/test_VIS19.py` изменены только `_PAGE_JS` (в `katexList` добавлены `ctx`/`ctxSize`; остальные
+  метрики — футер/fill/фигуры/выравнивание/кегли — не тронуты) и регион VIS-163 (новые хелперы
+  `_heading_katex_problems`, `_synth_problems`, `_find_katex`). Тесты VIS-159/160/161/162/164/165/166/167
+  по коду не изменены; число тестов — **16**.
+- `env/css/app.css`: база `.deck-canvas .katex` = body; scoped-правила `[data-layout="title"] .deck-body .katex`
+  → lead, `.deck-body h1–h3 .katex` → title, `.deck-body h4–h6 .katex` → lead, `.deck-title .katex` → title;
+  правила `.mtight` нет; `hasKatex`/`min * 2` в `deck.js` нет.
+
+### VIS-163 — что проверено независимо (свой мини-замер, CDP 1280×900)
+
+`%TEMP%\vis19-probe2.py`, лог `%TEMP%\vis19-t-r2-probe.log`; A/B до/после CSS (`%TEMP%\vis19-probe3.py`,
+лог `%TEMP%\vis19-t-r2-ab.log`; «до» = CSS из `88a5713` в копии собранного `env/`, дерево не менялось).
+
+- **title-раскладка:** `l02[0]` — 3 формулы `.katex` = **40**, текст контекста = **40** (vars 56/40/32);
+  `l16[12]` — 3 формулы `.katex` = **40**, контекст = **40**. Индикатора переполнения нет (до/после).
+- **реальные заголовки тела:** `l04[25]` (autoShrink до полов 28/24/20) — H3 28 / `.katex` 28 (до фикса 20);
+  `l05[18]` — H4 24 / `.katex` 24 (до 20); `l10[21]` — H3 28 / `.katex` 28 (3 формулы, до 20); `p4[14]` —
+  H3 28 / `.katex` 28 (до 20). На сжатых слайдах формулы следуют переменным (28/24/20), а не дефолтам.
+- **`.mtight`:** везде, где есть текст скриптов, min = **0,7·base** (≥ 0,5·base и < base). В вендорном
+  `env/vendor/katex/katex.min.css` правил `.mtight` нет (0 вхождений; 0,7em даёт класс KaTeX `.sizing…{font-size:.7em}`) —
+  формулировка ADR/README соответствует факту.
+- **A/B переполнения:** на длинных `l04[25]`/`l05[18]`/`l10[21]`/`p4[14]` индикатор `deck-overflow` был видим
+  **до и после** фикса (переполнение этих слайдов пре-существовало; не VIS-163 и не 02/16); `body.scrollHeight`
+  вырос незначительно (3770→3774, 1665→1667, 3858→3869, 1640→1787). На 02/16 `over` = ∅ (раунд 1).
+- **VIS-163 static/browser строже, не ослаблен:** `_math_page_problems` теперь сверяет `.katex` с
+  **computed-кеглем контекста** и сам контекст — со своей CSS-переменной (`title`/`lead`/`h1-3`/`h4-6`/`body`);
+  старые проверки (title `= titleVar`, body, `.mtight` ≥ 0,5·base, видимый текст ≥ N·k) сохранены; static
+  проверяет базу body, все 8 scoped-селекторов, отсутствие `.mtight`/`hasKatex`/2N, порядок; браузер добавлены
+  синтетика h3/h4/p на 02-1 и реальные `l04[25]`/`l10[21]`/`p4[14]` (H3), `l05[18]` (H4); мутанты
+  (title-layout `.katex` 32 при 40, h3 `.katex` 32 при 56, размер в заголовке ≠ тексту, `.mtight` < 0,5·base,
+  удаление/сброс scoped-правил, неверный порядок) — красные; позитивные пары (40/56/24) — зелёные.
+- **Стражи VIS-132/86 не ослаблены:** `test_VIS09f::_vis132_static_problems` по-прежнему требует
+  `.deck-canvas .katex = var(--slide-font-body)`, запрещает old title-правило, `.mtight`-правила, 2N/`hasKatex`,
+  проверяет `_FONT_FACTS_JS` (`.mtight`, `katexBase`, `mtightMin`) и VIS-28-браузер; в D8-токенах `0.5em`
+  заменён на факт `0,7·base` + контроль `0,5·base` (не удаление контроля: `≥ 0,5·base и < base` остаётся в
+  VIS-28-браузере и VIS-163). `test_VIS11::vis86_problems` — те же токены D8 + прежние детекторы; мутант
+  «D8 без математика = текст» сохранён.
+
+### Прогоны раунда 2 (лёгкий контур)
+
+- Docker `tests/test_VIS19.py tests/test_ENV01.py -q -m "not slow" -p no:cacheprovider -rfEs`:
+  `34 passed, 7 skipped in 192.18s (0:03:12)` (rc 0; skip — 7 браузерных тестов VIS-19 в контейнере без
+  headless-браузера; `%TEMP%\vis19-t-r2-docker.log`).
+- Chrome нативно `tests/test_VIS19.py -k browser -q -p no:cacheprovider -rfE`:
+  `6 passed, 10 deselected in 113.07s (0:01:53)` (rc 0; `%TEMP%\vis19-t-r2-chrome.log`).
+- Chrome нативно дополнительно `tests/test_VIS19.py::test_vis167_cascade_and_light_contour`:
+  `1 passed in 56.92s` (rc 0; `%TEMP%\vis19-t-r2-vis167.log`).
+- Свой мини-замер: см. выше (`%TEMP%\vis19-t-r2-probe.log`, `%TEMP%\vis19-t-r2-ab.log`, rc 0).
+- Утечки: `http.server 8010` не запускался; чужие `8765` не трогались.
