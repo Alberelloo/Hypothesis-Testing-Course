@@ -576,13 +576,16 @@ DECK_FIGURE_MIMES = ('image/png', 'image/svg', 'image/svg+xml', 'application/vnd
 DECK_LAYOUTS = ('title', 'hero', 'columns', 'text')
 SLIDE_FIG_VB = 900.0  # ширина viewBox фигур курса (нормировка кегля × slot_w / 900, зеркало VIS-30)
 # VIS-09f Т.2: hero-слот по фактической ширине: slot_w = min(canvas_w − 2·pad, 0,65·body_h·aspect).
-SLIDE_HERO_HEIGHT_FRAC = 0.65   # = 65cqh из env/css/app.css:260 (зеркало CSS)
-SLIDE_HERO_BODY_H = 790.4       # px холста: 1080 − 2·96 − 64·1.15 − 24 (tokens: canvas.h, pad, font.title, pad/4)
+# VIS-19: body_h = 1080 − 2·48 − 56·1.15 − 12 − 44 − 12 = 851.6 (canvas.h − 2·pad − title·1.15 − pad/4 − footer.h − footer.gap)
+SLIDE_HERO_HEIGHT_FRAC = 0.65   # = 65cqh из env/css/app.css (зеркало CSS)
+SLIDE_HERO_BODY_H = 851.6       # px холста: 1080 − 2·48 − 56·1.15 − 12 − 44 − 12 (токены VIS-19)
 
-# Лимиты раскладки из design/tokens.json (slide.hero.*, slide.layout.*). В режиме repo (ENV-34e-b) копия стенда
-# собирается без design/, поэтому значения по умолчанию совпадают с tokens.json; при наличии токенов читаются они.
+# Лимиты раскладки из design/tokens.json (slide.hero.*, slide.layout.*, slide.footer.*, slide.font.*). В режиме repo
+# (ENV-34e-b) копия стенда собирается без design/, поэтому значения по умолчанию совпадают с tokens.json; при наличии
+# токенов читаются они.
 SLIDE_LIMIT_DEFAULTS = {'hero_max_text_chars': 280, 'hero_min_aspect': 1.2, 'columns_max': 2, 'measure_chars': 70,
-                        'font_min': 24, 'canvas_w': 1920, 'canvas_pad': 96}
+                        'font_min': 20, 'canvas_w': 1920, 'canvas_h': 1080, 'title_font': 56,
+                        'canvas_pad': 48, 'footer_h': 44, 'footer_gap': 12}
 
 _MD_IMAGE = re.compile(r'!\[[^\]]*\]\([^)]*\)')
 # VIS-09e Т.4: markdown-ссылка → её видимая метка; остаточные URL (bare/`www.`) не считаются.
@@ -618,7 +621,11 @@ def _slide_limits():
                ('measure_chars', ('layout', 'measure_chars')),
                ('font_min', ('font', 'min')),
                ('canvas_w', ('canvas', 'w')),
-               ('canvas_pad', ('canvas', 'pad')))
+               ('canvas_h', ('canvas', 'h')),
+               ('title_font', ('font', 'title')),
+               ('canvas_pad', ('canvas', 'pad')),
+               ('footer_h', ('footer', 'height')),
+               ('footer_gap', ('footer', 'gap')))
     for name, keys in sources:
         value = num(slide, *keys)
         limits[name] = value if value is not None else SLIDE_LIMIT_DEFAULTS[name]
@@ -823,6 +830,31 @@ def _deck_layout(by_i, cells, fig_idx, md_idx, text_chars, limits, figures, inte
     return 'text', None
 
 
+def _deck_section(nb_cells, deck_cells, slide):
+    """VIS-19: блок-подпись слайда (`section`) из существующего текста ноутбука (подстрока source/title):
+    ближайший ATX H2 среди markdown-ячеек колоды с индексом ≤ первой ячейки слайда (собственный H2 слайда
+    считается), иначе ближайший H1 там же, иначе `title` слайда. H3–H6 — заголовки слайдов/подпунктов, блоком
+    не являются; H2/H1 из ячеек вне колоды (notes/skip/непомеченные) игнорируются."""
+    cells = slide.get('cells') or []
+    first = cells[0] if cells else -1
+    deck = set(deck_cells or ())
+    best = {1: None, 2: None}
+    for i in sorted(deck):
+        if i < 0 or i > first or i >= len(nb_cells):
+            continue
+        cell = nb_cells[i]
+        if cell.get('cell_type') != 'markdown':
+            continue
+        level, text = _atx_heading(''.join(cell.get('source', [])))
+        if level in (1, 2) and text:
+            best[level] = text
+    if best[2]:
+        return best[2]
+    if best[1]:
+        return best[1]
+    return slide.get('title') or ''
+
+
 def _deck_marked_slides(nb, cells_by_i):
     """Слайды колоды marked-ноутбука (VIS-09b Т.2): только помеченные ячейки (slide/subslide/fragment);
     непомеченные остаются чтению, skip/notes в колоду не входят."""
@@ -868,6 +900,7 @@ def _build_deck(nb, cells, slides, mode, figures=None, interact=None):
         base = [{'n': k, 'cells': list(s['cells']), 'title': s['title'], 'fragments': 0}
                 for k, s in enumerate(slides)]
     out = []
+    deck_cells = sorted({i for slide in base for i in (slide.get('cells') or [])})
     for k, slide in enumerate(base):
         indices = [i for i in slide['cells'] if i in by_i]
         fig_idx = [i for i in indices if _cell_is_figure(by_i[i], figures, interact)]
@@ -879,6 +912,7 @@ def _build_deck(nb, cells, slides, mode, figures=None, interact=None):
             'layout': layout,
             'cells': indices,
             'title': slide['title'],
+            'section': _deck_section(nb.get('cells') or [], deck_cells, slide),
             'figures': len(fig_idx),
             'text_chars': text_chars,
             'fragments': 0 if mode == 'auto' else slide.get('fragments', 0),

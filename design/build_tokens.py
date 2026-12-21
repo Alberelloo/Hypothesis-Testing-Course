@@ -61,6 +61,10 @@ SLIDE_VARS = (
     (("hero", "min_aspect"), "hero-min-aspect", ""),
     (("layout", "columns_max"), "layout-columns-max", ""),
     (("layout", "measure_chars"), "layout-measure-chars", ""),
+    (("footer", "height"), "footer-height", "px"),
+    (("footer", "gap"), "footer-gap", "px"),
+    (("figure", "text_height"), "figure-text-height", ""),
+    (("fill", "min_ratio"), "fill-min-ratio", ""),
 )
 
 # Объявление палитры: `--имя: значение;` + остаток строки (комментарий ENV-32/44/66 остаётся на месте).

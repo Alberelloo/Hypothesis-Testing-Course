@@ -221,9 +221,10 @@ def _font_sizes(css_block):
 # ---------------------------------------------------------------- VIS-100: автокегль не ниже N
 
 def _vis100_problems(js, css, tokens):
-    """VIS-100: структура автокегля — только title/lead/body, ступени 4 px, max(N, дефолт − 4·s), setProperty,
-    сброс removeProperty до первого замера, caption не трогается, фигуры/раскладка не масштабируются,
-    overflow: hidden нет, CSS font-size только var(--slide-*)."""
+    """VIS-100 (VIS-19): структура автокегля — только title/lead/body, ступени 4 px, setProperty, сброс
+    removeProperty до первого замера, caption не трогается, фигуры/раскладка не масштабируются, overflow: hidden
+    нет (кроме ellipsis .deck-block), CSS font-size только var(--slide-*). Полы VIS-19: title N+2·4, lead N+4,
+    body N; KaTeX-пола 2N и hasKatex нет."""
     n = tokens['slide']['font']['min']
     problems = []
     shrink = _js_function_body(js, 'autoShrink')
@@ -260,11 +261,17 @@ def _vis100_problems(js, css, tokens):
     if shrink is not None:
         flat = re.sub(r'\s+', ' ', shrink)
         if 'Math.max(floor, defaults[name] - SHRINK_STEP * s)' not in flat:
-            problems.append('лестница не clamp(max(пол ≥ N, дефолт − 4·s))')
-        if not re.search(r"name === '--slide-font-title' && hasKatex \? min \* 2 : min", flat):
-            problems.append('пол кегля заголовка не ≥ N (строка с KaTeX: 2N, иначе N)')
-        if "canvas.querySelector('.katex')" not in flat:
-            problems.append('пол 2N не привязан к наличию KaTeX (.katex) на слайде')
+            problems.append('лестница не clamp(max(пол, дефолт − 4·s))')
+        # полы — в обеих точках (расчёт steps и присвоение value): по два вхождения каждого
+        for pat, label in (("name === '--slide-font-title' ? min + 2 * SHRINK_STEP", 'пол заголовка не N+2·4 (VIS-19)'),
+                           ("name === '--slide-font-lead' ? min + SHRINK_STEP", 'пол подзаголовка не N+4 (VIS-19)'),
+                           ('? min + SHRINK_STEP : min', 'пол тела не N (VIS-19)')):
+            if flat.count(pat) < 2:
+                problems.append(label)
+        if 'hasKatex' in js or re.search(r'min \* 2\b', js):
+            problems.append('в deck.js остался KaTeX-пол (hasKatex/min * 2) — VIS-19 удаляет его')
+        if shrink.count('if (!contentOverflow()) return;') < 2:
+            problems.append('autoShrink без раннего выхода при отсутствии переполнения')
         if 'removeProperty' not in shrink:
             problems.append('нет сброса inline-переменных (removeProperty)')
         elif shrink.find('removeProperty') > shrink.find('contentOverflow()'):
@@ -279,40 +286,51 @@ def _vis100_problems(js, css, tokens):
     for m in re.finditer(r"['\"](-?[\d.]+)px['\"]", js):
         problems.append(f'литерал кегля в deck.js: {m.group(0)}')
     block = _css_slide_block(css)
-    if re.search(r'overflow(?:-[xy])?\s*:\s*(?:hidden|clip)\b', block):
+    if re.search(r'overflow(?:-[xy])?\s*:\s*(?:hidden|clip)\b',
+                 re.sub(r'[^{}]*\.deck-block[^{}]*\{[^{}]*\}', '', block)):
         problems.append('слайдовый CSS обрезает переполнение (overflow: hidden/clip)')
     if re.search(r'\.overflow\s*=\s*[\'"](?:hidden|clip)[\'"]', js):
         problems.append('deck.js ставит overflow: hidden/clip')
     for value in _font_sizes(block):
         if not re.fullmatch(r'var\(\s*--slide-[\w-]+\s*\)', value):
             problems.append(f'CSS font-size {value!r} не var(--slide-*)')
-    # Лестница из токенов: значение(s) = max(N, дефолт − 4·s), последняя ступень = N, ни одной < N.
+    # Лестница VIS-19 из токенов: полы title N+8, lead N+4, body N; ступень 4; ни одной < пола.
+    floors = {'title': n + 8, 'lead': n + 4, 'body': n}
     for name in ('title', 'lead', 'body'):
         default = tokens['slide']['font'][name]
         values, s = [], 1
         while True:
-            v = max(n, default - 4 * s)
+            v = max(floors[name], default - 4 * s)
             values.append(v)
-            if v == n:
+            if v == floors[name]:
                 break
             s += 1
-        if min(values) < n or values[-1] != n:
-            problems.append(f'ступени {name} выходят за N: {values}')
+        if min(values) < floors[name] or values[-1] != floors[name]:
+            problems.append(f'ступени {name} выходят за пол {floors[name]}: {values}')
+    steps = max(math.ceil(max(0, tokens['slide']['font'][name] - floors[name]) / 4)
+                for name in ('title', 'lead', 'body'))
+    for s in range(1, steps + 1):
+        vals = {name: max(floors[name], tokens['slide']['font'][name] - 4 * s) for name in floors}
+        if not (vals['title'] > vals['body'] and vals['title'] >= vals['lead'] >= vals['body']
+                >= tokens['slide']['font']['caption'] >= n):
+            problems.append(f'иерархия нарушена на шаге {s}: {vals}')
     return problems
 
 
 def _ladder_probe_js(js, tokens):
-    """Исполняет лестницу JS-формулы в Python по константам из deck.js (для детектора/сверки с токенами)."""
+    """VIS-19: исполняет лестницу JS-формулы в Python по константам из deck.js (полы title N+8, lead N+4,
+    body N) — для детектора/сверки с токенами."""
     step = int(re.search(r'SHRINK_STEP\s*=\s*(\d+)', js).group(1))
     n = tokens['slide']['font']['min']
+    floors = {'title': n + 2 * step, 'lead': n + step, 'body': n}
     out = {}
     for name in ('title', 'lead', 'body'):
         default = tokens['slide']['font'][name]
         s, values = 1, []
         while True:
-            v = max(n, default - step * s)
+            v = max(floors[name], default - step * s)
             values.append(v)
-            if v == n:
+            if v == floors[name]:
                 break
             s += 1
         out[name] = values
@@ -320,22 +338,24 @@ def _ladder_probe_js(js, tokens):
 
 
 def _katex_ladder_js(js, tokens):
-    """Лестница на слайде с KaTeX: пол title = 2N (скрипты `.mtight` = 0.5em от `.katex`), lead/body = N;
-    шагов столько же, сколько в JS (steps от базового N); все ступени ≥ N, title ≥ 2N."""
+    """VIS-19: лестница autoShrink без KaTeX-пола: полы title N+2·4, lead N+4, body N; шагов столько же,
+    сколько в JS (steps по максимальному числу ступеней); каждая ступень ≥ своего пола, title > body и
+    title ≥ lead ≥ body ≥ caption ≥ N."""
     step = int(re.search(r'SHRINK_STEP\s*=\s*(\d+)', js).group(1))
     n = tokens['slide']['font']['min']
     font = tokens['slide']['font']
-    steps = max(math.ceil(max(0, font[name] - n) / step) for name in ('title', 'lead', 'body'))
+    floors = {'title': n + 2 * step, 'lead': n + step, 'body': n}
+    steps = max(math.ceil(max(0, font[name] - floors[name]) / step) for name in floors)
     out = {}
     for name in ('title', 'lead', 'body'):
-        floor = n * 2 if name == 'title' else n
-        out[name] = [max(floor, font[name] - step * s) for s in range(1, steps + 1)]
+        out[name] = [max(floors[name], font[name] - step * s) for s in range(1, steps + 1)]
     return out
 
 
 def test_inv_vis100_autoshrink_structure_and_floor():
-    """VIS-100: autoShrink/contentOverflow в deck.js; уменьшаются только title/lead/body через setProperty;
-    caption не трогается; ступени 4 px с max(N, …); сброс removeProperty; CSS без новых font-size; overflow нет."""
+    """VIS-100 (VIS-19): autoShrink/contentOverflow в deck.js; уменьшаются только title/lead/body через
+    setProperty; caption не трогается; ступени 4 px, полы title N+8/lead N+4/body N; сброс removeProperty;
+    CSS без новых font-size; overflow нет (кроме .deck-block); KaTeX-пола 2N нет."""
     js = DECK_JS.read_text(encoding='utf-8')
     css = CSS.read_text(encoding='utf-8')
     tokens = _tokens()
@@ -343,35 +363,49 @@ def test_inv_vis100_autoshrink_structure_and_floor():
     ladder = _ladder_probe_js(js, tokens)
     n = _min_font()
     assert min(min(v) for v in ladder.values()) == n, ladder
-    # Таблица лестницы Т.1: title 64→…→24, lead 44→…→24, body 36→32→28→24 (дефолты — из tokens.json).
+    # Таблица лестницы VIS-19: title 56→…→28, lead 40→…→24, body 32→…→20 (дефолты — из tokens.json).
     font = tokens['slide']['font']
     assert ladder['title'][0] == max(n, font['title'] - 4), ladder
-    assert ladder['lead'][-1] == n and ladder['body'][-1] == n, ladder
-    # Пол 2N действует только для title и только при KaTeX; лестница при этом не выходит за ≥ N.
+    assert ladder['title'][-1] == n + 8 and ladder['lead'][-1] == n + 4 and ladder['body'][-1] == n, ladder
     kladder = _katex_ladder_js(js, tokens)
     assert min(min(v) for v in kladder.values()) >= n, kladder
-    assert min(kladder['title']) == 2 * n, kladder
-    assert min(kladder['lead']) == n and min(kladder['body']) == n, kladder
+    assert min(kladder['title']) == n + 8, kladder
+    assert min(kladder['lead']) == n + 4 and min(kladder['body']) == n, kladder
+    for s in range(len(kladder['title'])):
+        t, l, b = kladder['title'][s], kladder['lead'][s], kladder['body'][s]
+        assert t > b and t >= l >= b >= font['caption'] >= n, (s, t, l, b, font['caption'])
+    assert 'hasKatex' not in js and 'min * 2' not in js
 
 
 def test_inv_vis100_detectors_steps_caption_removeproperty_and_overflow_caught():
-    """VIS-100, детекторы: ступень ниже N, caption в списке, нет сброса, литерал кегля и overflow: hidden — красные."""
+    """VIS-100, детекторы: ступень ниже N, снятый/неверный пол (KaTeX 2N, пол title/lead ниже N), caption в
+    списке, нет сброса, нет раннего выхода, литерал кегля и overflow: hidden — красные."""
     js = DECK_JS.read_text(encoding='utf-8')
     css = CSS.read_text(encoding='utf-8')
     tokens = _tokens()
     assert _vis100_problems(js, css, tokens) == []
-    # 1) убран clamp max(пол, …) — ступень может уйти ниже N
+    # 1) убран clamp max(пол, …) — ступень может уйти ниже пола
     no_clamp = js.replace('Math.max(floor, defaults[name] - SHRINK_STEP * s)', 'defaults[name] - SHRINK_STEP * s')
     assert no_clamp != js
-    assert _vis100_problems(no_clamp, css, tokens), 'ступень ниже N не поймана'
-    # 1б) пол кегля на слайде с формулой снят до N — KaTeX-скрипты (0.5em) уйдут ниже N (VIS-28)
-    no_floor = js.replace("name === '--slide-font-title' && hasKatex ? min * 2 : min", 'min')
+    assert _vis100_problems(no_clamp, css, tokens), 'ступень ниже пола не поймана'
+    # 1б) пол заголовка снят до N — ломает иерархию (title = body на последней ступени)
+    no_floor = js.replace('min + 2 * SHRINK_STEP', 'min', 1)
     assert no_floor != js
-    assert _vis100_problems(no_floor, css, tokens), 'снятый пол KaTeX не пойман'
-    # 1в) пол 2N включён для всех слайдов (не привязан к наличию .katex) — красный
-    all_floor = js.replace("const hasKatex = !!canvas.querySelector('.katex');", 'const hasKatex = true;')
-    assert all_floor != js
-    assert _vis100_problems(all_floor, css, tokens), 'пол 2N для всех слайдов (не только KaTeX) не пойман'
+    assert _vis100_problems(no_floor, css, tokens), 'снятый пол title N+8 не пойман'
+    # 1в) пол подзаголовка снят до N — ломает lead ≥ body
+    no_lead = js.replace('min + SHRINK_STEP', 'min', 1)
+    assert no_lead != js
+    assert _vis100_problems(no_lead, css, tokens), 'снятый пол lead N+4 не пойман'
+    # 1г) KaTeX-пол 2N возвращён (hasKatex/min * 2) — красный
+    back = js.replace('const floor = name === \'--slide-font-title\' ? min + 2 * SHRINK_STEP',
+                      "const hasKatex = !!canvas.querySelector('.katex');\n"
+                      "    const floor = name === '--slide-font-title' && hasKatex ? min * 2 : min", 1)
+    if back == js:
+        back = js.replace("const floor = name === '--slide-font-title' ? min + 2 * SHRINK_STEP",
+                          "const hasKatex = !!canvas.querySelector('.katex');\n"
+                          "    const floor = name === '--slide-font-title' && hasKatex ? min * 2 : min")
+    assert back != js
+    assert _vis100_problems(back, css, tokens), 'возврат KaTeX-пола 2N не пойман'
     # 2) caption попал в уменьшаемые переменные
     with_caption = js.replace("const SHRINK_VARS = ['--slide-font-title', '--slide-font-lead', '--slide-font-body'];",
                               "const SHRINK_VARS = ['--slide-font-title', '--slide-font-lead', '--slide-font-body', "
@@ -382,6 +416,10 @@ def test_inv_vis100_detectors_steps_caption_removeproperty_and_overflow_caught()
     no_reset = js.replace("for (const name of SHRINK_VARS) canvas.style.removeProperty(name);", '')
     assert no_reset != js
     assert _vis100_problems(no_reset, css, tokens), 'отсутствие сброса не поймано'
+    # 3б) нет раннего выхода при отсутствии переполнения
+    no_early = js.replace('  if (!contentOverflow()) return;\n  const min = cssPx', '  const min = cssPx', 1)
+    assert no_early != js
+    assert _vis100_problems(no_early, css, tokens), 'правка autoShrink (нет раннего выхода) не поймана'
     # 4) литерал кегля вместо токена переменной
     literal = js.replace("canvas.style.setProperty(name, value + 'px');",
                          "canvas.style.setProperty(name, '24px');")
@@ -928,7 +966,7 @@ _FACTS_JS = r"""(() => {
     }
     return false;
   };
-  let minSize = Infinity, visibleCount = 0;
+  let minSize = Infinity, mtightMin = Infinity, visibleCount = 0;
   const walker = document.createTreeWalker(canvas, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const node = walker.currentNode, el = node.parentElement;
@@ -938,11 +976,16 @@ _FACTS_JS = r"""(() => {
     if (!(node.nodeValue || '').replace(ZERO, '').trim()) continue;
     if (hidden(el)) continue;
     const size = parseFloat(getComputedStyle(el).fontSize);
+    // VIS-19: скрипты KaTeX (.mtight) в минимум видимого текста не входят (проверяются отдельно)
+    if (el.closest('.mtight')) { if (Number.isFinite(size)) mtightMin = Math.min(mtightMin, size); continue; }
     if (Number.isFinite(size)) { minSize = Math.min(minSize, size); visibleCount += 1; }
   }
   const over = document.querySelector('.deck-overflow');
+  const katexEl = canvas.querySelector('.katex');
   return {
     k, minSize, visibleCount,
+    katexBase: katexEl ? parseFloat(getComputedStyle(katexEl).fontSize) : null,
+    mtightMin: Number.isFinite(mtightMin) ? mtightMin : null,
     indicator: !!over && getComputedStyle(over).display !== 'none',
     overflow: cs.overflow,
     body: cs.getPropertyValue('--slide-font-body').trim(),
@@ -950,7 +993,7 @@ _FACTS_JS = r"""(() => {
     lead: cs.getPropertyValue('--slide-font-lead').trim(),
     canvasOverflow: canvas.scrollHeight - canvas.clientHeight,
     katex: canvas.querySelectorAll('.katex').length,
-    n: document.querySelectorAll('.deck-canvas .deck-cell').length,
+    n: document.querySelectorAll('.deck-canvas .deck-cell, .deck-canvas .deck-footer').length,
   };
 })()"""
 
@@ -976,8 +1019,9 @@ def _formula_text_slide(datas):
 
 
 def test_inv_vis100_browser_font_floor_on_overflow_slide(built_site):
-    """VIS-100 (браузер, стенд): computed кегль видимого текста переполненного слайда с формулой ≥ N × k;
-    индикатор переполнения сохраняется, canvas не обрезает (overflow != hidden)."""
+    """VIS-100 (браузер, VIS-19): computed кегль видимого текста (вне скриптов) переполненного слайда с
+    формулой ≥ N × k; .katex = computed body; скрипты .mtight ≥ 0.5·base и < base; индикатор сохраняется,
+    canvas не обрезает (overflow != hidden)."""
     env26 = _browser()
     env_dir = _built_env(built_site)
     datas = _lesson_data(env_dir, _manifest(env_dir))
@@ -994,6 +1038,10 @@ def test_inv_vis100_browser_font_floor_on_overflow_slide(built_site):
             assert facts['k'] > 0 and facts['katex'] > 0, facts
             assert facts['visibleCount'] > 0, facts
             assert facts['minSize'] >= n * facts['k'] - 0.5, (facts, n)
+            assert facts['katexBase'] is not None, facts
+            assert abs(facts['katexBase'] - float(facts['body'].replace('px', ''))) < 0.51, facts
+            if facts['mtightMin'] is not None:
+                assert 0.5 * facts['katexBase'] - 0.1 <= facts['mtightMin'] < facts['katexBase'], facts
             assert facts['overflow'] != 'hidden', facts
             assert facts['indicator'], 'индикатор переполнения на самом длинном слайде с формулой пропал'
 
@@ -1008,10 +1056,10 @@ def _browser_overflow_facts(env26, cdp, origin, slug, count):
 
 
 def test_inv_vis101_browser_pilots_overflow_subset_and_n(built_site):
-    """VIS-101 (браузер, 02/16, f2): переполненных нет (over=∅); SHRUNK_OK — измеренный набор слайдов без
-    переполнения с телом < дефолта (02: {10,12,13,17,21}); на них N ≤ body ≤ дефолт и title ≥ floor, на прочих
-    body/title = дефолты; видимый текст ≥ N × k; индикатор не на «невидимых» слайдах."""
-    SHRUNK_OK = {'l02': {10, 12, 13, 17, 21}, 'l16': set()}
+    """VIS-101 (браузер, 02/16, VIS-19): переполненных нет (over=∅); SHRUNK_OK — измеренный набор слайдов без
+    переполнения с телом < дефолта (02: {10,13}); на них полы N ≤ body, N+4 ≤ lead, N+8 ≤ title, дефолты не
+    превышены; на прочих body/title = дефолты; видимый текст ≥ N × k; индикатор не на «невидимых» слайдах."""
+    SHRUNK_OK = {'l02': {10, 13}, 'l16': set()}
     env26 = _browser()
     env_dir = _built_env(built_site)
     n = _min_font()
@@ -1034,9 +1082,11 @@ def test_inv_vis101_browser_pilots_overflow_subset_and_n(built_site):
                     body = float(v['body'].replace('px', ''))
                     title = float(v['title'].replace('px', ''))
                     if k in SHRUNK_OK[slug]:
-                        # слайд сократил переполнение автокеглем и влез: тело < дефолта, но ≥ N
+                        # слайд сократил переполнение автокеглем и влез: тело < дефолта, но ≥ N (VIS-19)
+                        lead = float(v['lead'].replace('px', ''))
                         assert n <= body <= font['body'], (slug, k, 'кегль вне [N, дефолт]', v['body'])
-                        assert title >= n, (slug, k, v['title'])
+                        assert n + 4 <= lead <= font['lead'], (slug, k, v['lead'])
+                        assert n + 8 <= title <= font['title'], (slug, k, v['title'])
                     else:
                         # слайд не переполнялся вовсе: кегль сброшен к дефолту (removeProperty)
                         assert body == font['body'], (slug, k, 'кегль не сброшен', v['body'])

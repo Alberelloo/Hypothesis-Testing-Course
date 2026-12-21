@@ -98,6 +98,11 @@ SLIDE_VAR_MAP = {
     'hero-min-aspect': (('hero', 'min_aspect'), ''),
     'layout-columns-max': (('layout', 'columns_max'), ''),
     'layout-measure-chars': (('layout', 'measure_chars'), ''),
+    # VIS-19: футер (44/12), фигура с текстом 55% тела, порог заполненности 0.70
+    'footer-height': (('footer', 'height'), 'px'),
+    'footer-gap': (('footer', 'gap'), 'px'),
+    'figure-text-height': (('figure', 'text_height'), ''),
+    'fill-min-ratio': (('fill', 'min_ratio'), ''),
 }
 ALLOWED_VARS = {'--bg', '--text', '--border', '--muted', '--font', '--figure-aspect'}
 
@@ -180,12 +185,16 @@ def _canvas_problems(tokens, css):
         problems.append(f'холст не 16:9: {canvas["w"]}/{canvas["h"]}')
     if canvas['w'] != 1920 or canvas['h'] != 1080:
         problems.append(f'канонический холст 1920×1080 изменён: {canvas["w"]}×{canvas["h"]}')
-    if (font['title'], font['lead'], font['body']) != (64, 44, 36):
-        problems.append(f'шкала кеглей не 64/44/36: {font["title"]}/{font["lead"]}/{font["body"]}')
+    if (font['title'], font['lead'], font['body']) != (56, 40, 32):
+        problems.append(f'шкала кеглей не 56/40/32: {font["title"]}/{font["lead"]}/{font["body"]}')
+    if (font['caption'], font['min']) != (20, 20):
+        problems.append(f'N/caption не 20/20: {font["min"]}/{font["caption"]} (VIS-19)')
     if font['min'] > min(font[k] for k in ('title', 'lead', 'body', 'caption', 'min')):
         problems.append('slide.font.min больше другого кегля шкалы')
     if font['min'] != font['caption']:
         problems.append(f'N = slide.font.min ({font["min"]}) != caption ({font["caption"]})')
+    if canvas['pad'] != 48:
+        problems.append(f'поле холста не 48: {canvas["pad"]} (VIS-19)')
     if font['min'] <= 0 or canvas['pad'] < 0:
         problems.append('кегль/поле не положительны')
     got = _css_slide_vars(css)
@@ -281,10 +290,12 @@ def _js_layout_problems(js):
 
 
 def _overflow_problems(css, js):
-    """VIS-29: переполнение не обрезается (нет overflow: hidden/clip) и есть видимый индикатор."""
+    """VIS-29: переполнение не обрезается (нет overflow: hidden/clip) и есть видимый индикатор.
+    VIS-19: overflow: hidden допускается только у .deck-block (ellipsis футера)."""
     problems = []
     block = _strip_comments(_region(css, SLIDE_BEGIN, SLIDE_END))
-    if re.search(r'overflow(?:-[xy])?\s*:\s*(?:hidden|clip)\b', block):
+    without_block = re.sub(r'[^{}]*\.deck-block[^{}]*\{[^{}]*\}', '', block)
+    if re.search(r'overflow(?:-[xy])?\s*:\s*(?:hidden|clip)\b', without_block):
         problems.append('слайдовый CSS обрезает переполнение (overflow: hidden/clip)')
     for token in ('scrollHeight', 'deck-overflow', 'Переполнение'):
         if token not in js:
@@ -583,7 +594,7 @@ def test_vis28_detector_literal_and_below_min_and_n_read_from_tokens():
     raised = json.loads(json.dumps(tokens))
     raised['slide']['font']['min'] = raised['slide']['font']['title'] + 1
     assert _font_problems(css, raised), 'N не читается из tokens.json'
-    low = css.replace('--slide-font-body: 36px;', '--slide-font-body: 10px;', 1)
+    low = css.replace('--slide-font-body: 32px;', '--slide-font-body: 10px;', 1)
     assert low != css
     assert any('< N=' in p for p in _font_problems(low, tokens))
 
@@ -812,11 +823,13 @@ def _cell_image_count(cell):
 
 
 def _hero_slot_w(aspect, slide_tokens):
-    """VIS-09f Т.2: фактическая ширина hero-слота min(canvas.w − 2·pad, 0,65·body_h·aspect);
-    body_h = canvas.h − 2·pad − font.title·1.15 − pad/4 (790,4 по токенам)."""
+    """VIS-19: фактическая ширина hero-слота min(canvas.w − 2·pad, 0,65·body_h·aspect);
+    body_h = canvas.h − 2·pad − font.title·1.15 − pad/4 − footer.height − footer.gap (851,6 по токенам)."""
     canvas = slide_tokens['canvas']
     pad = canvas['pad']
-    body_h = canvas['h'] - 2 * pad - slide_tokens['font']['title'] * 1.15 - pad / 4
+    footer = slide_tokens.get('footer') or {}
+    body_h = (canvas['h'] - 2 * pad - slide_tokens['font']['title'] * 1.15 - pad / 4
+              - footer.get('height', 44) - footer.get('gap', 12))
     return min(canvas['w'] - 2 * pad, 0.65 * body_h * aspect)
 
 
@@ -894,16 +907,17 @@ def _hero_svg_font_problems(datas, env_dir, slide_tokens):
 
 
 def test_vis30_hero_conditions_on_built_data(built_site):
-    """VIS-30 (VIS-16): hero — 1 фигурная ячейка, 1 изображение, text_chars ≤ лимита, aspect > порога, кегль
-    SVG в фактическом слоте ≥ N; факт после VIS-16 — hero ровно `l02[7]` (`c18`) и `l16[10]` (`gen048`),
-    `l08[18]` — text (кегль 13,0… × 913.5/900 < N)."""
+    """VIS-30 (VIS-19): hero — 1 фигурная ячейка, 1 изображение, text_chars ≤ лимита, aspect > порога, кегль
+    SVG в фактическом слоте ≥ N; факт после VIS-19 (N=20) — героев 4: `l02[6]` (`c15`), `l02[7]` (`c18`),
+    `l16[10]` (`gen048`), `l16[16]` (`b10d-funnel`); `l08[18]` — text (кегль × slot_w / 900 < 20)."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
     tokens = _slide_tokens()
     heroes = [(slug, s['n']) for slug, data in datas.items()
               for s in (data.get('deck') or {}).get('slides') or [] if s.get('layout') == 'hero']
-    assert heroes == [('l02', 7), ('l16', 10)], f'hero в корпусе — l02[7] и l16[10], а получено: {heroes}'
+    assert heroes == [('l02', 6), ('l02', 7), ('l16', 10), ('l16', 16)], \
+        f'hero в корпусе — l02[6], l02[7], l16[10], l16[16], а получено: {heroes}'
     assert _hero_data_problems(datas, tokens) == [], _hero_data_problems(datas, tokens)[:10]
     assert _hero_svg_font_problems(datas, env_dir, tokens) == [], _hero_svg_font_problems(datas, env_dir, tokens)
     # l08[18]: фигура остаётся на слайде, layout text; кегль ниже N в фактическом слоте
@@ -1012,16 +1026,16 @@ def test_vis30_synthetic_layout_rules():
     assert unknown['slides'][0]['figures'] == 1
     assert unknown['slides'][0]['layout'] != 'hero', unknown['slides'][0]
     assert unknown['slides'][0]['layout'] == 'text', unknown['slides'][0]
-    # VIS-09f: порог кегля — по фактическому слоту min(1728, 0,65·790,4·aspect)
+    # VIS-19: порог кегля — по фактическому слоту min(1824, 0,65·851,6·aspect), N = 20
     n = tokens['font']['min']
-    border2 = n * 900 / _hero_slot_w(2.0, tokens)  # aspect 2 → 21,02
+    border2 = n * 900 / _hero_slot_w(2.0, tokens)  # aspect 2 → 16,26
     low = _deck_of([_md_cell('# Слайд\n\nТезис'),
                     _code_cell(_svg_output_font(200, 100, round(border2 - 0.1, 3)))])
     assert low['slides'][0]['layout'] == 'text', low['slides'][0]
     high = _deck_of([_md_cell('# Слайд\n\nТезис'),
                      _code_cell(_svg_output_font(200, 100, round(border2 + 0.1, 3)))])
     assert high['slides'][0]['layout'] == 'hero', high['slides'][0]
-    # aspect 1.778: font 13 → text (нужно ≥ 23,65); aspect 3.9: font 12.6 → hero (слот 1728)
+    # aspect 1.778: font 13 → text (нужно ≥ 18,28); aspect 3.9: font 12.6 → hero (слот 1824)
     narrow = _deck_of([_md_cell('# Слайд\n\nТезис'),
                        _code_cell(_svg_output_font(320, 180, 13))])
     assert abs(320 / 180 - 1.778) < 0.001
@@ -1030,9 +1044,9 @@ def test_vis30_synthetic_layout_rules():
                      _code_cell(_svg_output_font(390, 100, 12.6))])  # aspect 3.9
     assert abs(390 / 100 - 3.9) < 1e-9
     assert wide['slides'][0]['layout'] == 'hero', wide['slides'][0]
-    # cap 1728: aspect 3.9, font 12.4 → text (без min - 12.4 × 2003,6/900 = 27,6 → hero)
+    # cap 1824: aspect 3.9, font 9.8 → text (порог 9,87; без min слот 2158,7 дал бы 23,5 ≥ 20 → hero)
     capped = _deck_of([_md_cell('# Слайд\n\nТезис'),
-                       _code_cell(_svg_output_font(390, 100, 12.4))])
+                       _code_cell(_svg_output_font(390, 100, 9.8))])
     assert capped['slides'][0]['layout'] == 'text', capped['slides'][0]
     # 2 изображения в одной клетке → text (фигурная ячейка одна)
     multi = _deck_of([_md_cell('# Слайд\n\nТезис'),
@@ -1086,7 +1100,7 @@ def test_vis30_detector_mutant_hero_caught():
                        'deck': {'slides': [{'n': 0, 'layout': 'hero', 'cells': [0], 'figures': 1,
                                             'text_chars': limit + 1}]}}}
     assert _hero_data_problems(long_text, tokens)
-    # кегль SVG-героя: порог слота = N × 900 / slot_w(aspect 2), а не по 1728
+    # кегль SVG-героя: порог слота = N × 900 / slot_w(aspect 2), а не по полной ширине 1824
     slot_w = _hero_slot_w(2.0, tokens)
     old_slot = tokens['canvas']['w'] - 2 * tokens['canvas']['pad']
     n = tokens['font']['min']
@@ -1094,12 +1108,12 @@ def test_vis30_detector_mutant_hero_caught():
     assert slot_w < old_slot
     assert border * slot_w / 900 >= n
     assert (border - 0.01) * slot_w / 900 < n
-    assert (border - 0.01) * old_slot / 900 >= n  # по старому слоту 1728 кегль бы прошёл
+    assert (border - 0.01) * old_slot / 900 >= n  # по полному слоту 1824 кегль бы прошёл
 
 
 def test_vis30_detector_hero_svg_font_below_n_is_caught(tmp_path):
     """VIS-30, детектор: SVG-герой с кеглем в фактическом слоте < N — красный; чуть выше порога — чисто.
-    Порог: aspect 4 (слот 1728) — 12,5; aspect 1.778 (слот 913,5) — 23,65."""
+    VIS-19: N=20, body_h=851,6, слот ≤ 1824: aspect 4 — 9,87; aspect 1.778 — 18,28."""
     tokens = _slide_tokens()
     env_dir = tmp_path / 'env'
     svg_dir = env_dir / 'figures' / 'x'
@@ -1113,7 +1127,7 @@ def test_vis30_detector_hero_svg_font_below_n_is_caught(tmp_path):
                       'deck': {'slides': [{'n': 0, 'layout': 'hero', 'cells': [0], 'figures': 1,
                                            'text_chars': 0}]}}}
 
-    for aspect, tag in ((4.0, 'slot1728'), (1.778, 'slot913')):
+    for aspect, tag in ((4.0, 'slot1824'), (1.778, 'slot984')):
         slot_w = _hero_slot_w(aspect, tokens)
         border = n * 900 / slot_w
         low_px, ok_px = border - 0.5, border + 0.5
@@ -1125,9 +1139,9 @@ def test_vis30_detector_hero_svg_font_below_n_is_caught(tmp_path):
             encoding='utf-8')
         assert _hero_svg_font_problems(data_for(f'low-{tag}.svg', aspect), env_dir, tokens)
         assert _hero_svg_font_problems(data_for(f'ok-{tag}.svg', aspect), env_dir, tokens) == []
-    # фактические пороги: 1728 → 12,5; 1.778 → 23,65 (не 12,5)
-    assert abs(n * 900 / _hero_slot_w(4.0, tokens) - 12.5) < 1e-6
-    assert abs(n * 900 / _hero_slot_w(1.778, tokens) - 23.65) < 0.01
+    # фактические пороги VIS-19: 1824 → 9,87; 1.778 → 18,29 (не 9,87)
+    assert abs(n * 900 / _hero_slot_w(4.0, tokens) - 9.8684210526) < 1e-6
+    assert abs(n * 900 / _hero_slot_w(1.778, tokens) - 18.289) < 0.01
 
 
 # ---------------------------------------------------------------- VIS-35
@@ -1525,7 +1539,8 @@ def _schema_keys(gen_src):
 
 def _vis73_static_problems(tokens, gen_src, vis01_src):
     """VIS-73: tokens.json — 8 верхних ключей = SCHEMA_KEYS (порядок, slide на месте); VIS-3 в test_VIS01.py
-    ожидает те же 8 и не ослаблен (палитра/шрифты/version/`:root,` и стражи VIS-1/VIS-2/VIS-22/VIS-23/VIS-24)."""
+    ожидает те же 8 и не ослаблен (палитра/шрифты/version/`:root,` и стражи VIS-1/VIS-2/VIS-22/VIS-23/VIS-24).
+    VIS-19: VIS-22 — «ревизия 12»."""
     problems = []
     schema = _schema_keys(gen_src)
     if schema is None:
@@ -1562,7 +1577,7 @@ def _vis73_static_problems(tokens, gen_src, vis01_src):
          'VIS-3 не сверяет system/version'),
         ("cur_css.index(':root,')", 'VIS-3 не сверяет app.css от `:root,`'),
         ("old_css.index(':root,')", 'VIS-3 не сверяет app.css от `:root,` (база)'),
-        ('ревизия 11', 'VIS-22 «ревизия 11» не найден'),
+        ('ревизия 12', 'VIS-22 «ревизия 12» не найден'),
     ]
     for needle, msg in required:
         if needle not in vis01_src:
@@ -1598,6 +1613,7 @@ def _vis11_rebase_line(old_line, new_line):
     range(1, 8) → range(1, 9)); иная правка вне VIS3_FN — нарушение."""
     expected = old_line
     for a, b in (('ревизия 8', 'ревизия 9'), ('ревизия 9', 'ревизия 10'), ('ревизия 10', 'ревизия 11'),
+                 ('ревизия 11', 'ревизия 12'),
                  ('D1–D7', 'D1–D8'), ('range(1, 8)', 'range(1, 9)')):
         expected = expected.replace(a, b)
     return expected == new_line
@@ -1963,6 +1979,7 @@ _FONT_FACTS_JS = r"""(() => {
     return false;
   };
   let minSize = Infinity;
+  let mtightMin = Infinity;
   let visibleCount = 0;
   let struts = 0;
   const walker = document.createTreeWalker(canvas, NodeFilter.SHOW_TEXT);
@@ -1975,10 +1992,17 @@ _FONT_FACTS_JS = r"""(() => {
     if (!(node.nodeValue || '').replace(ZERO, '').trim()) continue;
     if (hidden(el)) continue;
     const size = parseFloat(getComputedStyle(el).fontSize);
+    // VIS-19: скрипты KaTeX (.mtight) — исключение по природе: в минимум видимого текста не входят,
+    // а проверяются отдельно (>= 0.5 × .katex и < .katex).
+    if (el.closest('.mtight')) { if (Number.isFinite(size)) mtightMin = Math.min(mtightMin, size); continue; }
     if (Number.isFinite(size)) { minSize = Math.min(minSize, size); visibleCount += 1; }
   }
   const over = document.querySelector('.deck-overflow');
+  const katexEl = canvas.querySelector('.katex');
   return { k, minSize, visibleCount, struts, katex: canvas.querySelectorAll('.katex').length,
+           katexBase: katexEl ? parseFloat(getComputedStyle(katexEl).fontSize) : null,
+           mtightMin: Number.isFinite(mtightMin) ? mtightMin : null,
+           bodyVar: getComputedStyle(canvas).getPropertyValue('--slide-font-body').trim(),
            overflow: getComputedStyle(canvas).overflow,
            indicator: !!over && getComputedStyle(over).display !== 'none' };
 })()"""
@@ -2032,13 +2056,19 @@ def test_vis28_29_browser_font_scale_and_overflow_indicator(built_site):
             assert facts['katex'] > 0 and facts['struts'] > 0, facts  # слайд действительно с формулой и распорками
             assert facts['visibleCount'] > 0, facts
             assert facts['minSize'] >= n * facts['k'] - 0.5, (facts, n)
+            # VIS-19: .katex = computed body (в т.ч. после autoShrink); скрипты .mtight >= 0.5·base и < base
+            assert facts['katexBase'] is not None and facts['bodyVar'], facts
+            assert abs(facts['katexBase'] - float(facts['bodyVar'].replace('px', ''))) < 0.51, facts
+            if facts['mtightMin'] is not None:
+                assert 0.5 * facts['katexBase'] - 0.1 <= facts['mtightMin'] < facts['katexBase'], facts
             assert facts['overflow'] != 'hidden', facts
             assert facts['indicator'], 'переполнение не показано индикатором'
 
 
 def test_vis28_browser_visible_text_mutant_and_hidden_mutant(built_site):
     """VIS-28 (браузер, детекторы): видимый мелкий текст 10 px ловит (минимум падает ниже N × k); тот же текст
-    с display:none и видимый узел из нулевого пробела (\\u200b) не считаются."""
+    с display:none и видимый узел из нулевого пробела (\\u200b) не считаются. VIS-19: .katex == body,
+    видимый мелкий текст вне .mtight ловится; .mtight в минимум не входит."""
     env26 = _browser()
     env_dir = built_site.out / 'env'
     manifest = _manifest(env_dir)

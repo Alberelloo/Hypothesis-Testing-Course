@@ -208,15 +208,21 @@ def _allowed_rx_list(src):
 # ---------------------------------------------------------------- VIS-135: структурный страж
 
 def _auto_functions_unchanged(base_js, cur_js):
-    """VIS-135: autoShrink/contentOverflow/fit байт-равны стартовому коммиту спеки."""
+    """VIS-19: contentOverflow/fit байт-равны базе; autoShrink разрешено менять (полы VIS-19, проверка — VIS-100);
+    autoShrink обязан существовать и иметь ранний выход при отсутствии переполнения."""
     problems = []
-    for name in ('autoShrink', 'contentOverflow', 'fit'):
+    for name in ('contentOverflow', 'fit'):
         base_body = _js_function_body(base_js, name)
         cur_body = _js_function_body(cur_js, name)
         if base_body is None:
             problems.append(f'в базе {BASE} нет функции {name}()')
         elif cur_body != base_body:
             problems.append(f'{name}() изменена относительно {BASE}')
+    shrink = _js_function_body(cur_js, 'autoShrink')
+    if shrink is None:
+        problems.append(f'в {BASE} нет функции autoShrink()')
+    elif shrink.count('if (!contentOverflow()) return;') < 2:
+        problems.append('autoShrink() потерял ранний выход при отсутствии переполнения')
     return problems
 
 
@@ -446,10 +452,11 @@ def _assert_no_overflow(facts, label):
 
 
 def test_inv_vis135_browser_cold_deep_link_16_14(built_site):
-    """VIS-135 (холодный 16-14, факт f2): свежий профиль, cache off, метрики 1280×900 до навигации, без resize;
+    """VIS-135 (холодный 16-14, VIS-19): свежий профиль, cache off, метрики 1280×900 до навигации, без resize;
     шрифты придержаны до .deck-title. До загрузки шрифтов `loadingdone` ничего не меняет; после fonts.loaded
-    title 64, body 36 (замер f2; 16-14 после разбивки — 426 знаков, сжатия нет), переполнения нет, индикатор false,
-    URL сохранён; после fonts.ready без resize — те же значения; два loadingdone не меняют состояние."""
+    title/body — дефолты из tokens.json (56/32; 16-14 — 426 знаков, сжатия нет), переполнения нет, индикатор
+    false, URL сохранён; после fonts.ready без resize — те же значения; два loadingdone не меняют состояние."""
+    fonts = _slide_fonts()
     env26 = _browser()
     env_dir = _built_env(built_site)
     n = _min_font()
@@ -486,8 +493,8 @@ def test_inv_vis135_browser_cold_deep_link_16_14(built_site):
             after_ready = _measure(env26, cdp)
             for key in ('title', 'bodyFont', 'contentBottom', 'indicator', 'search', 'hash'):
                 assert after_ready[key] == after[key], f'{key} изменился после fonts.ready: {after} -> {after_ready}'
-            assert (after['title'], after['bodyFont']) == ('64px', '36px'), \
-                f'l16[14]: ожидалось title 64px / body 36px (факт f2), факт {after}'
+            assert (after['title'], after['bodyFont']) == (f'{fonts["title"]}px', f'{fonts["body"]}px'), \
+                f'l16[14]: ожидалось title/body {fonts["title"]}/{fonts["body"]}px (VIS-19), факт {after}'
             assert after['k'] > 0
             assert after['search'] == '?view=slides&slide=14', after['search']
             assert after['hash'] == '#l16', after['hash']
@@ -500,7 +507,7 @@ def test_inv_vis135_browser_cold_deep_link_16_14(built_site):
             for key in ('title', 'bodyFont', 'contentBottom', 'indicator', 'search', 'hash',
                         'k', 'theme', 'scrollY', 'titleText'):
                 assert idem[key] == after[key], f'{key} изменился после повторных loadingdone: {after} -> {idem}'
-            assert (idem['title'], idem['bodyFont']) == ('64px', '36px'), idem
+            assert (idem['title'], idem['bodyFont']) == (f'{fonts["title"]}px', f'{fonts["body"]}px'), idem
             facts = {
                 'held_before': {k: before[k] for k in ('title', 'bodyFont', 'indicator', 'fonts', 'search', 'hash')},
                 'loadingdone_while_loading': {k: loading_done[k] for k in
@@ -519,9 +526,9 @@ def test_inv_vis135_browser_cold_deep_link_16_14(built_site):
 
 
 def test_inv_vis135_browser_cold_deep_link_02_19(built_site):
-    """VIS-135 (холодный 02-21, бывш. 02-19): отдельный свежий профиль, прямой deep-link
-    `?view=slides&slide=21#l02`, cache off, метрики до навигации, без resize — title 60, body 32,
-    переполнения и индикатора нет."""
+    """VIS-135 (холодный 02-21, бывш. 02-19, VIS-19): отдельный свежий профиль, прямой deep-link
+    `?view=slides&slide=21#l02`, cache off, метрики до навигации, без resize — дефолтные title/body из токенов
+    (56/32: при N=20 и теле 32 слайд влезает без сжатия), переполнения и индикатора нет."""
     env26 = _browser()
     env_dir = _built_env(built_site)
     fonts = _slide_fonts()
@@ -534,8 +541,8 @@ def test_inv_vis135_browser_cold_deep_link_02_19(built_site):
             _eval_await(env26, cdp, 'document.fonts.ready.then(() => true)')
             _settle(env26, cdp)
             f = _measure(env26, cdp)
-    expected_title = f'{fonts["title"] - 4}px'  # ступень 4 px: 64 - 4 = 60
-    expected_body = f'{fonts["body"] - 4}px'    # 36 - 4 = 32
+    expected_title = f'{fonts["title"]}px'  # VIS-19: 02-21 влезает без autoShrink (56/32)
+    expected_body = f'{fonts["body"]}px'
     assert (f['title'], f['bodyFont']) == (expected_title, expected_body), \
         f'l02[21]: ожидалось title {expected_title} / body {expected_body}, факт {f}'
     assert f['search'] == '?view=slides&slide=21', f['search']
@@ -592,8 +599,9 @@ def _warm_measure(env26, cdp, origin, slug, cell_id, slide_n):
 
 
 def test_inv_vis135_browser_warm_path(built_site):
-    """VIS-135 (тёплый путь, факт f2): свежий профиль → чтение → ячейка в видимую область → клик #btn-slides без
-    resize: 16-14 (cell-62) — 64/36, 02-21 (cell-112) — 60/32; закрытое вью на loadingdone — no-op."""
+    """VIS-135 (тёплый путь, VIS-19): свежий профиль → чтение → ячейка в видимую область → клик #btn-slides без
+    resize: 16-14 (cell-62) и 02-21 (cell-112) — дефолтные title/body из токенов (56/32); закрытое вью на
+    loadingdone — no-op."""
     env26 = _browser()
     env_dir = _built_env(built_site)
     fonts = _slide_fonts()
@@ -603,9 +611,9 @@ def test_inv_vis135_browser_warm_path(built_site):
             f16 = _warm_measure(env26, cdp, origin, 'l16', 'cell-62', 14)
         with env26._headless() as cdp:
             f02 = _warm_measure(env26, cdp, origin, 'l02', 'cell-112', 21)
-    assert (f16['title'], f16['bodyFont']) == ('64px', '36px'), \
-        f'тёплый l16[14]: ожидалось 64/36 (факт f2), факт {f16}'
-    assert (f02['title'], f02['bodyFont']) == (f'{fonts["title"] - 4}px', f'{fonts["body"] - 4}px'), \
+    assert (f16['title'], f16['bodyFont']) == (f'{fonts["title"]}px', f'{fonts["body"]}px'), \
+        f'тёплый l16[14]: ожидалось {fonts["title"]}/{fonts["body"]}px, факт {f16}'
+    assert (f02['title'], f02['bodyFont']) == (f'{fonts["title"]}px', f'{fonts["body"]}px'), \
         f'тёплый l02[21]: факт {f02}'
     assert f16['indicator'] is False and f02['indicator'] is False
     facts = {
@@ -632,9 +640,9 @@ def _mutant_env(env_dir, dest, rel, old, new):
 
 
 def test_inv_vis135_browser_detector_neutralized_refresh(built_site, tmp_path):
-    """VIS-135, поведенческий детектор: в копии бандла нейтрализован `refreshSlideAfterFonts`; холодный
-    02-21 (бывш. 02-19) при придержанных шрифтах без пересчёта залипает на fallback вместо 60/32 (на 16-14
-    после VIS-136 финал совпадает с правильным, поэтому сценарий — 02-21) — приёмочное условие
+    """VIS-135 (VIS-19), поведенческий детектор: в копии бандла нейтрализован `refreshSlideAfterFonts`;
+    холодный 02-13 при придержанных шрифтах без пересчёта залипает на fallback-кегле (48/24) вместо
+    измеренного 52/28 (title−4/body−4; 16-14 и 02-21 после VIS-19 влезают без сжатия) — приёмочное условие
     «title−4/body−4 без переполнения и индикатора» красное."""
     env26 = _browser()
     env_dir = _built_env(built_site)
@@ -650,7 +658,7 @@ def test_inv_vis135_browser_detector_neutralized_refresh(built_site, tmp_path):
         "}")
     with env26._static_server(mutant) as origin:
         with env26._headless() as cdp:
-            seen = _cold_open(env26, cdp, origin, 'l02', 21)
+            seen = _cold_open(env26, cdp, origin, 'l02', 13)
             assert _release_fonts(env26, cdp, seen), 'шрифты не загрузились после continueRequest (мутант)'
             assert env26._wait(cdp, "document.fonts.status === 'loaded'", timeout=20), 'fonts.status != loaded'
             _settle(env26, cdp)
@@ -662,8 +670,8 @@ def test_inv_vis135_browser_detector_neutralized_refresh(built_site, tmp_path):
                                  'indicator', 'search', 'hash', 'k', 'fonts')}
     _save_fact('browser-detector-neutralized.json', summary)
     print('VIS-135 detector (neutralized refresh):', summary)
-    # без пересчёта холодный 02-21 не удовлетворяет приёмочному условию (60/32 = title−4/body−4 без
-    # переполнения и индикатора): fallback-замер залипает
+    # без пересчёта холодный 02-13 не удовлетворяет приёмочному условию (52/28 = title−4/body−4 без
+    # переполнения и индикатора): fallback-замер залипает на 48/24
     fixed = ((f['title'], f['bodyFont']) == (f'{fonts["title"] - 4}px', f'{fonts["body"] - 4}px')
              and f['indicator'] is False
              and f['contentBottom'] <= f['bodyClientHeight'] + 1

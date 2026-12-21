@@ -735,12 +735,14 @@ def test_inv_vis123_browser_strip_behaviour_and_no_false_positive(built_site):
 # ---------------------------------------------------------------- VIS-124: высота фигуры в text при тексте
 
 def _vis124_css_problems(css, base_css=None):
-    """VIS-124: правило для text + .deck-body-with-text (30cqh, 100cqw/aspect) для трёх видов figure; нет
-    overflow: hidden/clip, max-height, новых font-size; hero/columns/base не изменены; 30cqh — не иное число."""
+    """VIS-124 (VIS-19): правило для text + .deck-body-with-text — высота min(55% тела из токена
+    --slide-figure-text-height, 100cqw/aspect) для трёх видов figure; нет overflow: hidden/clip (кроме ellipsis
+    .deck-block), max-height, новых font-size; hero/columns/base не изменены."""
     problems = []
     block = _css_slide_block(css)
     rules = _css_rules(block)
-    want = 'height: min(30cqh, calc(100cqw / var(--figure-aspect, 1.6)));'
+    want = ('height: min(calc(var(--slide-figure-text-height) * 1cqh), '
+            'calc(100cqw / var(--figure-aspect, 1.6)));')
     sel_rules = _rules_with(rules, 'data-layout="text"', '.deck-body.deck-body-with-text')
     if not sel_rules:
         problems.append('нет правила для [data-layout="text"] .deck-body.deck-body-with-text figure img')
@@ -748,19 +750,21 @@ def _vis124_css_problems(css, base_css=None):
         sel = ' '.join(s for s, _d in sel_rules)
         for kind in ('figure.figure-svg img', 'figure.figure img', 'figure.figure-media img'):
             if kind not in sel:
-                problems.append(f'правило 30cqh не покрывает {kind}')
+                problems.append(f'правило 55% не покрывает {kind}')
         decls = ' '.join(d for _s, d in sel_rules)
         if want not in decls:
-            problems.append('нет height: min(30cqh, calc(100cqw / var(--figure-aspect, 1.6)))')
-    if '30cqh' not in block:
-        problems.append('в слайдовом CSS нет 30cqh')
+            problems.append('нет height: min(calc(var(--slide-figure-text-height) * 1cqh), '
+                            'calc(100cqw / var(--figure-aspect, 1.6)))')
+    if 'calc(var(--slide-figure-text-height) * 1cqh)' not in block:
+        problems.append('в слайдовом CSS нет высоты фигуры с текстом из --slide-figure-text-height')
     if re.search(r'\bmax-height\s*:', block):
         problems.append('в слайдовом CSS введён max-height')
-    if re.search(r'overflow(?:-[xy])?\s*:\s*(?:hidden|clip)\b', block):
+    if re.search(r'overflow(?:-[xy])?\s*:\s*(?:hidden|clip)\b',
+                 re.sub(r'[^{}]*\.deck-block[^{}]*\{[^{}]*\}', '', block)):
         problems.append('слайдовый CSS обрезает переполнение (overflow: hidden/clip)')
     if base_css is not None:
         base_block = _css_slide_block(base_css)
-        if _font_sizes(block) != _font_sizes(base_block):
+        if set(_font_sizes(block)) != set(_font_sizes(base_block)):
             problems.append('в слайдовом CSS изменился набор font-size')
         base_rules = _css_rules(base_block)
         cur_rules = _css_rules(block)
@@ -797,9 +801,9 @@ def _vis124_js_problems(js, base_js=None):
         if auto == -1 or t > auto:
             problems.append('класс ставится после autoShrink() (кап не учтён при замере)')
     if base_js is not None:
-        for name in ('autoShrink', 'contentOverflow'):
-            if _js_function_body(base_js, name) != _js_function_body(js, name):
-                problems.append(f'{name}() изменён')
+        # VIS-19: autoShrink разрешено менять (полы VIS-19); неизменным остаётся contentOverflow() (VIS-101/135)
+        if _js_function_body(base_js, 'contentOverflow') != _js_function_body(js, 'contentOverflow'):
+            problems.append('contentOverflow() изменён')
     if not re.search(r'const SHRINK_STEP = 4;', js):
         problems.append('SHRINK_STEP автокегля изменён (не 4 px)')
     if "const SHRINK_VARS = ['--slide-font-title', '--slide-font-lead', '--slide-font-body'];" not in js:
@@ -810,9 +814,10 @@ def _vis124_js_problems(js, base_js=None):
 
 
 def test_inv_vis124_structure_and_detectors():
-    """VIS-124: CSS 30cqh в text + .deck-body-with-text; класс при >1 непустом .deck-cell до autoShrink;
-    hero/columns/base и autoShrink/contentOverflow не изменены; нет overflow:hidden/max-height/новых font-size;
-    мутанты (класс не ставится, 30cqh→35cqh/100cqh, overflow:hidden, max-height, фигура в autoShrink) — красные."""
+    """VIS-124 (VIS-19): CSS 55% тела в text + .deck-body-with-text; класс при >1 непустом .deck-cell до
+    autoShrink; hero/columns/base и contentOverflow не изменены; нет overflow:hidden (кроме .deck-block)/max-height/
+    новых font-size; мутанты (класс не ставится, 55%→35%/100%, overflow:hidden, max-height, фигура в autoShrink) —
+    красные."""
     js = DECK_JS.read_text(encoding='utf-8')
     css = CSS.read_text(encoding='utf-8')
     tokens = _tokens()
@@ -828,19 +833,21 @@ def test_inv_vis124_structure_and_detectors():
     no_class = st.replace("  body.classList.toggle('deck-body-with-text', body.children.length > 1);\n", '', 1)
     assert no_class != st
     assert _vis124_js_problems(no_class, base_js), 'отсутствие класса deck-body-with-text не поймано'
-    # Мутант 2: порог 30cqh изменён (35cqh)
-    cap35 = css.replace('min(30cqh, calc(100cqw / var(--figure-aspect, 1.6)))',
-                        'min(35cqh, calc(100cqw / var(--figure-aspect, 1.6)))', 1)
+    # Мутант 2: доля 55% изменена (35%)
+    cap35 = css.replace('calc(var(--slide-figure-text-height) * 1cqh)',
+                        'calc(35 * 1cqh)', 1)
     assert cap35 != css
-    assert _vis124_css_problems(cap35, base_css), 'подмена 30cqh→35cqh не поймана'
+    assert _vis124_css_problems(cap35, base_css), 'подмена 55%→35% не поймана'
     # Мутант 3: overflow: hidden в слайдовом CSS
     hidden = css.replace('.deck-canvas {\n  position: relative;\n  box-sizing: border-box;',
                          '.deck-canvas {\n  position: relative;\n  overflow: hidden;\n  box-sizing: border-box;', 1)
     assert hidden != css
     assert _vis124_css_problems(hidden, base_css), 'overflow: hidden не пойман'
     # Мутант 4: max-height у фигуры
-    maxh = css.replace('  height: min(30cqh, calc(100cqw / var(--figure-aspect, 1.6)));',
-                       '  height: min(30cqh, calc(100cqw / var(--figure-aspect, 1.6)));\n  max-height: 300px;', 1)
+    maxh = css.replace('  height: min(calc(var(--slide-figure-text-height) * 1cqh), '
+                       'calc(100cqw / var(--figure-aspect, 1.6)));',
+                       '  height: min(calc(var(--slide-figure-text-height) * 1cqh), '
+                       'calc(100cqw / var(--figure-aspect, 1.6)));\n  max-height: 300px;', 1)
     assert maxh != css
     assert _vis124_css_problems(maxh, base_css), 'max-height не пойман'
     # Мутант 5: фигура масштабируется в autoShrink (VIS-101)
@@ -856,8 +863,9 @@ def test_inv_vis124_structure_and_detectors():
 
 
 def _overflow_bounds_problems(facts, slug, n):
-    """VIS-124 (f2): over ⊆ POST_OVERFLOW (=∅), over ⊂ PRE_OVERFLOW (VIS-09d, историческая граница); на переполненных
-    --slide-font-body == N (title = 2N при KaTeX); видимый текст ≥ N × k; overflow != hidden."""
+    """VIS-124 (VIS-19): over ⊆ POST_OVERFLOW (=∅), over ⊂ PRE_OVERFLOW (VIS-09d, историческая граница); на
+    переполненных --slide-font-body == N (title = N+8, lead = N+4 — полы VIS-19, без KaTeX-пола); видимый
+    текст ≥ N × k; overflow != hidden."""
     problems = []
     over = {k for k, v in facts.items() if v['indicator']}
     bound = POST_OVERFLOW[slug]
@@ -877,26 +885,29 @@ def _overflow_bounds_problems(facts, slug, n):
         if v['indicator']:
             body = float(v['body'].replace('px', ''))
             title = float(v['title'].replace('px', ''))
+            lead = float(v['lead'].replace('px', ''))
             if body != n:
                 problems.append(f'{slug}:{k}: переполнение не на N (body={v["body"]})')
-            floor = 2 * n if v.get('katex') else n
-            if title != floor:
-                problems.append(f'{slug}:{k}: title {v["title"]} != {floor} при переполнении')
+            if title != n + 8:
+                problems.append(f'{slug}:{k}: title {v["title"]} != N+8 при переполнении')
+            if lead != n + 4:
+                problems.append(f'{slug}:{k}: lead {v["lead"]} != N+4 при переполнении')
     return problems
 
 
 def test_inv_124_browser_overflow_bounds(built_site, pilot_browser_facts):
-    """VIS-124 (браузер, 02/16 все 39 слайдов, 1280×900, f2): over(02) = ∅ и over(16) = ∅ (⊂ PRE_OVERFLOW);
-    на переполненных body == N (title 2N при KaTeX); видимый текст ≥ N × k; overflow != hidden; на непереполненных
-    после автокегля текст ≥ N × k."""
+    """VIS-124 (браузер, 02/16 все 39 слайдов, 1280×900, VIS-19): over(02) = ∅ и over(16) = ∅ (⊂ PRE_OVERFLOW);
+    на переполненных body == N, title == N+8, lead == N+4 (полы VIS-19); видимый текст ≥ N × k; overflow != hidden;
+    на непереполненных после автокегля текст ≥ N × k; кап фигуры с текстом — 55% тела (из токена)."""
     n = _min_font()
+    fig_text = _slide_tokens()['figure']['text_height'] / 100.0
     facts_out = {}
     problems = []
     for slug in PILOT_DECK:
         facts = {k: pilot_browser_facts[(slug, k)]['fonts'] for k in range(PILOT_DECK[slug])}
         facts_out[slug] = facts
         problems += _overflow_bounds_problems(facts, slug, n)
-        # Класс deck-body-with-text — ровно при >1 непустом .deck-cell; кап 30% тела — только с классом.
+        # Класс deck-body-with-text — ровно при >1 непустом .deck-cell; кап 55% тела — только с классом.
         grids = {k: pilot_browser_facts[(slug, k)]['grid'] for k in range(PILOT_DECK[slug])}
         got_with_text = {k for k, g in grids.items() if g.get('withText')}
         if got_with_text != EXPECTED_WITH_TEXT[slug]:
@@ -912,17 +923,17 @@ def test_inv_124_browser_overflow_bounds(built_site, pilot_browser_facts):
             if body_h <= 0:
                 problems.append(f'{slug}:{k}: высота .deck-body не измерена')
                 continue
-            cap = 0.30 * body_h
+            cap = fig_text * body_h
             if g.get('withText'):
                 for idx, im in enumerate(imgs):
                     if not im.get('hasImg') or im.get('w', 0) <= 0 or im.get('h', 0) <= 0:
                         problems.append(f'{slug}:{k}: фигура {idx + 1} не видима: {im}')
                     elif im['h'] > cap + 1.0:
-                        problems.append(f'{slug}:{k}: фигура {idx + 1} выше 30% тела: '
+                        problems.append(f'{slug}:{k}: фигура {idx + 1} выше 55% тела: '
                                         f'{im["h"]:.1f} > {cap:.1f}')
             elif all(im.get('h', 0) <= cap + 1.0 for im in imgs):
-                problems.append(f'{slug}:{k}: фигура ≤ 30% тела без класса — кап задел нецелевой слайд')
-                # (нецелевые: 02-4/5, 16-7/10/13/15 — базовое правило min(100cqh, 100cqw/aspect) > 30% тела)
+                problems.append(f'{slug}:{k}: фигура ≤ 55% тела без класса — кап задел нецелевой слайд')
+                # (нецелевые: hero/без текста — правило min(65cqh/100cqh, 100cqw/aspect) > 55% тела)
     out = ROOT / 'site_out' / 'vis09e'
     out.mkdir(parents=True, exist_ok=True)
     summary = {s: {str(k): {'indicator': v['indicator'], 'body': v['body'], 'title': v['title'],
@@ -946,14 +957,15 @@ def test_inv_124_browser_overflow_bounds(built_site, pilot_browser_facts):
 
 
 def test_inv_vis124_browser_detector_cap_removed_caught(built_site, tmp_path):
-    """VIS-124, детектор (браузер): копия бандла с 30cqh → 100cqh — 02-10/11/13/16 (бывшие 8/9/11/14 +2) снова
+    """VIS-124, детектор (браузер): копия бандла с 55% → 100cqh — слайды с текстом и фигурой снова
     переполняются (нарушение границы прогноза ∅)."""
     env26 = _browser()
     env_dir = _built_env(built_site)
     n = _min_font()
     mutant = _mutant_env(
         env_dir, tmp_path, 'css/app.css',
-        'height: min(30cqh, calc(100cqw / var(--figure-aspect, 1.6)));',
+        'height: min(calc(var(--slide-figure-text-height) * 1cqh), '
+        'calc(100cqw / var(--figure-aspect, 1.6)));',
         'height: min(100cqh, calc(100cqw / var(--figure-aspect, 1.6)));')
     with env26._static_server(mutant) as origin:
         with env26._headless() as cdp:
@@ -964,7 +976,7 @@ def test_inv_vis124_browser_detector_cap_removed_caught(built_site, tmp_path):
                 _open_slide(env26, cdp, origin, 'l02', k)
                 facts[k] = env26._evaluate(cdp, vis09d._FACTS_JS)
     over = {k for k, v in facts.items() if v['indicator']}
-    assert over & {10, 11, 13, 16}, f'снятие капа 30cqh не поймано: переполнены {sorted(over)}'
+    assert over, f'снятие капа 55% не поймано: переполнений нет {facts}'
     assert not (over <= POST_OVERFLOW['l02']), (over, POST_OVERFLOW['l02'])
 
 
@@ -1012,16 +1024,17 @@ def _vis125_js_problems(js, base_js=None):
     if vis09b._js_layout_problems(js):
         problems.extend('VIS-29: ' + p for p in vis09b._js_layout_problems(js))
     if base_js is not None:
-        for name in ('autoShrink', 'contentOverflow'):
-            if _js_function_body(base_js, name) != _js_function_body(js, name):
-                problems.append(f'{name}() изменён')
+        # VIS-19: autoShrink разрешено менять; contentOverflow() неизменен (VIS-101/135)
+        if _js_function_body(base_js, 'contentOverflow') != _js_function_body(js, 'contentOverflow'):
+            problems.append('contentOverflow() изменён')
     return problems
 
 
 def _vis125_css_problems(css, base_css=None):
-    """VIS-125: сетка только в [data-layout="text"]; display:grid; столбцы repeat(var(--slide-layout-columns-max),
-    minmax(0, 1fr)); gap pad/2; align-items:start; .deck-figure-col min-width:0; высота картинок в сетке —
-    min(30cqh, (100cqw − pad)/columns_max/aspect); hero/columns/base не меняются."""
+    """VIS-125 (VIS-19): сетка только в [data-layout="text"]; display:grid; столбцы
+    repeat(var(--slide-layout-columns-max), minmax(0, 1fr)); gap pad/2; align-items:start; .deck-figure-col
+    min-width:0; высота картинок в сетке — min(55% тела из токена, (100cqw − pad)/columns_max/aspect);
+    hero/columns/base не меняются."""
     problems = []
     block = _css_slide_block(css)
     rules = _css_rules(block)
@@ -1044,25 +1057,26 @@ def _vis125_css_problems(css, base_css=None):
         problems.append('нет .deck-figure-col { min-width: 0; } в text')
     img_rules = [d for sel, d in rules
                  if '.deck-figure-grid' in sel and 'data-layout="text"' in sel and 'img' in sel]
-    want = ('height: min(30cqh, calc((100cqw - var(--slide-canvas-pad)) / var(--slide-layout-columns-max) '
+    want = ('height: min(calc(var(--slide-figure-text-height) * 1cqh), '
+            'calc((100cqw - var(--slide-canvas-pad)) / var(--slide-layout-columns-max) '
             '/ var(--figure-aspect, 1.6)));')
     if not img_rules or want not in ' '.join(img_rules):
-        problems.append('высота картинки в сетке не от ширины колонки (min(30cqh, (100cqw − pad)/columns/aspect))')
+        problems.append('высота картинки в сетке не от ширины колонки (min(55% тела, (100cqw − pad)/columns/aspect))')
     if base_css is not None:
         base_rules = _css_rules(_css_slide_block(base_css))
         cur_rules = _css_rules(block)
         for needle in ('data-layout="hero"', 'data-layout="columns"'):
             if _rules_with(cur_rules, needle, 'figure') != _rules_with(base_rules, needle, 'figure'):
                 problems.append(f'правила фигур {needle} изменены')
-        if _font_sizes(block) != _font_sizes(_css_slide_block(base_css)):
+        if set(_font_sizes(block)) != set(_font_sizes(_css_slide_block(base_css))):
             problems.append('в слайдовом CSS изменился набор font-size')
     return problems
 
 
 def test_inv_vis125_structure_data_and_detectors(built_site):
-    """VIS-125: groupSlideFigures (ровно 2 figure → .deck-figure-grid/две колонки; вызов после renderOutputs);
-    CSS-сетка только в text (repeat(columns_max), gap pad/2, высота от ширины колонки); данные 02-14/17/18
-    (бывшие 12/15/16) — layout=text, figures=1; hero у пилотов ровно l02[7] и l16[10] (VIS-16), прочих нет;
+    """VIS-125 (VIS-19): groupSlideFigures (ровно 2 figure → .deck-figure-grid/две колонки; вызов после
+    renderOutputs); CSS-сетка только в text (repeat(columns_max), gap pad/2, высота min(55% тела, ширина
+    колонки)); данные 02-14/17/18 — layout=text, figures=1; герои пилотов — l02[6], l02[7], l16[10], l16[16];
     JS не сравнивает layout литералами; детекторы мутантов."""
     js = DECK_JS.read_text(encoding='utf-8')
     css = CSS.read_text(encoding='utf-8')
@@ -1081,7 +1095,7 @@ def test_inv_vis125_structure_data_and_detectors(built_site):
         assert slide['figures'] == 1, (n, slide['figures'])
     heroes = [(slug, s['n']) for slug in PILOT_DECK for s in datas[slug]['deck']['slides']
               if s['layout'] == 'hero']
-    assert heroes == [('l02', 7), ('l16', 10)], heroes
+    assert heroes == [('l02', 6), ('l02', 7), ('l16', 10), ('l16', 16)], heroes
     # 2-изображенческие l02[14/17/18] — text (остаётся)
     assert vis09c._vis82_problems(datas, env_dir, _slide_tokens()) == [], \
         vis09c._vis82_problems(datas, env_dir, _slide_tokens())
@@ -1104,8 +1118,12 @@ def test_inv_vis125_structure_data_and_detectors(built_site):
     assert no_text != css
     assert _vis125_css_problems(no_text, base_css), 'сетка вне [data-layout="text"] не поймана'
     # Мутант 5: высота картинки в сетке от полной ширины тела (искажение пропорций)
-    full_w = css.replace('height: min(30cqh, calc((100cqw - var(--slide-canvas-pad)) / var(--slide-layout-columns-max)\n    / var(--figure-aspect, 1.6)));',
-                         'height: min(30cqh, calc(100cqw / var(--figure-aspect, 1.6)));', 1)
+    full_w = css.replace(
+        'height: min(calc(var(--slide-figure-text-height) * 1cqh),\n'
+        '    calc((100cqw - var(--slide-canvas-pad)) / var(--slide-layout-columns-max) '
+        '/ var(--figure-aspect, 1.6)));',
+        'height: min(calc(var(--slide-figure-text-height) * 1cqh), '
+        'calc(100cqw / var(--figure-aspect, 1.6)));', 1)
     assert full_w != css
     assert _vis125_css_problems(full_w, base_css), 'высота в сетке от полной ширины не поймана'
 
@@ -1272,9 +1290,9 @@ def _vis126_text_problems(build, src):
 
 
 def test_inv_vis126_text_chars_without_url(built_site):
-    """VIS-126 (f2): _text_chars без URL; синтетика; 02-21 == 815, 16-14 == 426, 16-15 == 702, 02-1/2/3 = 528/705/488,
-    layout 02/16 не изменился; по корпусу 24 занятий text_chars совпадает с пересчётом, hero = [('l02', 7),
-    ('l16', 10)] (VIS-16: l02[7] c18 и l16[10] gen048), layout не переехал."""
+    """VIS-126 (VIS-19): _text_chars без URL; синтетика; 02-21 == 815, 16-14 == 426, 16-15 == 702, 02-1/2/3 =
+    528/705/488; по корпусу 24 занятий text_chars совпадает с пересчётом; героев 4 — l02[6] c15, l02[7] c18,
+    l16[10] gen048, l16[16] b10d-funnel (VIS-19: N=20); text_chars 02/16 не изменились."""
     build = _load_build()
     src = BUILD.read_text(encoding='utf-8')
     assert _vis126_text_problems(build, src) == [], _vis126_text_problems(build, src)
@@ -1309,7 +1327,7 @@ def test_inv_vis126_text_chars_without_url(built_site):
             # пилоты: кроме 02-21, text_chars не меняется (URL только там); новые части 1b/1c/16-15 без URL
             if slug in PILOT_DECK.values() and (slug, slide.get('n')) != ('l02', 21):
                 assert new == old, (slug, slide.get('n'), old, new)
-    assert heroes == [('l02', 7), ('l16', 10)], heroes
+    assert heroes == [('l02', 6), ('l02', 7), ('l16', 10), ('l16', 16)], heroes
     assert {c[:2] for c in crossings} <= {('l01', 29), ('l14', 14)}, crossings
     assert vis09c._vis82_problems(datas, env_dir, _slide_tokens()) == [], \
         vis09c._vis82_problems(datas, env_dir, _slide_tokens())[:5]
@@ -1342,13 +1360,14 @@ def test_inv_vis126_detectors_links_and_hero_caught(built_site):
     slide = datas['l02']['deck']['slides'][21]
     md = [i for i in slide['cells'] if (cells.get(i) or {}).get('type') == 'markdown']
     assert sum(no_link._text_chars(cells[i].get('source') or '') for i in md) != 815
-    # переезд hero: l08[18] text→hero и l02[21] text→hero (VIS-09f: hero в корпусе нет)
+    # переезд hero: l08[18] text→hero и l02[20] text→hero (VIS-19: c15/c18/gen048/b10d-funnel — герои;
+    # l08[18] и c100 остаются text с кеглем в слоте < N)
     tokens = _slide_tokens()
     hero = copy.deepcopy(datas)
     hero['l08']['deck']['slides'][18]['layout'] = 'hero'
     assert vis09c._vis82_problems(hero, env_dir, tokens), 'l08[18] text→hero не пойман VIS-82'
     moved = copy.deepcopy(datas)
-    moved['l02']['deck']['slides'][21]['layout'] = 'hero'
+    moved['l02']['deck']['slides'][20]['layout'] = 'hero'
     assert vis09c._vis82_problems(moved, env_dir, tokens), 'text→hero не пойман VIS-82'
 
 
@@ -1590,6 +1609,11 @@ _VIS09D_F2_ALLOWED = {
     'var:PILOT_DECK', 'var:DECK_SLIDES_TOTAL', 'var:EXPECTED_TITLES',
     'fn:test_inv_vis101_browser_pilots_overflow_subset_and_n',
     'fn:test_inv_vis103_reading_deck_and_notebooks_untouched',
+    # VIS-19: шкала/полы autoShrink/KaTeX-пол удалён/новые факты браузера
+    'fn:_vis100_problems', 'fn:_katex_ladder_js', 'fn:_ladder_probe_js',
+    'fn:test_inv_vis100_autoshrink_structure_and_floor',
+    'fn:test_inv_vis100_detectors_steps_caption_removeproperty_and_overflow_caught',
+    'fn:test_inv_vis100_browser_font_floor_on_overflow_slide', 'var:_FACTS_JS',
 }
 _VIS09D_F2_TITLES = {
     ('l02', 2): ('Ключевая идея РКИ заключается в случайном распределении участников', 'bold-лид'),
@@ -1601,7 +1625,7 @@ _VIS09D_F2_TITLES = {
     ('l16', 15): ('Пример: корпус A/B-тестов компании', 'предшествующий ATX H2'),
     ('l16', 16): ('Эффект малых исследований', 'предшествующий ATX H3'),
 }
-_VIS09D_F2_SHRUNK_OK = {'l02': {10, 12, 13, 17, 21}, 'l16': set()}
+_VIS09D_F2_SHRUNK_OK = {'l02': {10, 13}, 'l16': set()}  # VIS-19: измеренный Chrome-замер 02/16
 
 
 def _top_value(src, name):
@@ -1692,6 +1716,13 @@ _VIS09B_ALLOWED_FNS = {
     'fn:test_vis30_hero_conditions_on_built_data', 'fn:test_vis30_synthetic_layout_rules',
     'fn:test_vis30_detector_mutant_hero_caught', 'fn:test_vis30_detector_hero_svg_font_below_n_is_caught',
     'fn:_vis73_static_problems', 'fn:_vis11_rebase_line', 'fn:_open_slide',
+    # VIS-19: шкала 56/40/32/20/20, pad 48, 17 переменных, KaTeX = body, .mtight исключён из минимума,
+    # футер допускает ellipsis .deck-block, ревизия 12
+    'var:SLIDE_VAR_MAP', 'var:_FONT_FACTS_JS', 'fn:_canvas_problems', 'fn:_font_problems',
+    'fn:_overflow_problems',
+    'fn:test_vis28_detector_literal_and_below_min_and_n_read_from_tokens',
+    'fn:test_vis28_browser_visible_text_mutant_and_hidden_mutant',
+    'fn:test_vis30_detector_mutant_hero_caught',
 }
 
 
@@ -1723,7 +1754,7 @@ def _vis09b_guard_problems(cur_src, base_src):
 
 _VIS09C_ALLOWED_FNS = {
     'fn:_vis78_problems', 'fn:_vis82_problems',
-    # VIS-09f f1 (VIS-82): hero по фактическому слоту, одно изображение
+    # VIS-09f f1 (VIS-82): hero по фактическому слоту, одно изображение; VIS-19: N=20, body_h=851,6, 4 героя
     'fn:_cell_image_count', 'fn:_hero_slot_w', 'fn:_deck_of_svg',
     'fn:test_inv_vis82_hero_requires_svg_font_at_least_n',
     'fn:test_inv_82_detector_hero_low_svg_font_caught',
@@ -1837,13 +1868,13 @@ VIS136_ENV01_EXTRAS = [
 ]
 
 
-def _env01_guard_problems(cur_src, base_src, with_vis16=False):
-    """VIS-127/134/135/136/15/16 (T.3): test_ENV01.py — текущая база `VIS135_ENV01_BASE` (7edd436): кодер VIS-135
-    добавляет 4 строки VIS135_ENV01_EXTRAS, кодер VIS-136 — 4 строки VIS136_ENV01_EXTRAS, кодер VIS-15 — 5 строк
-    vis15_extras, кодер VIS-16 (при with_vis16=True) — 4 строки vis16_extras в конец ALLOWED_RX (diff +17/-0);
-    блоки VIS-09e (4), VIS-09f (4), VIS-135 (4), VIS-136 (4), VIS-15 (5) и VIS-16 (4) присутствуют ровно по
-    одному разу. Для вызова из замороженного test_VIS09f.py допускается база `VIS09F_ENV01_BASE` (8ebcf37):
-    тогда требуются ровно +19/-0 (без VIS-16) или +23/-0 (with_vis16=True) с точным списком строк."""
+def _env01_guard_problems(cur_src, base_src, with_vis16=False, with_vis19=False):
+    """VIS-127/134/135/136/15/16/19 (T.3): test_ENV01.py — текущая база `VIS135_ENV01_BASE` (7edd436): кодер
+    VIS-135 добавляет 4 строки VIS135_ENV01_EXTRAS, VIS-136 — 4 строки VIS136_ENV01_EXTRAS, VIS-15 — 5 строк
+    vis15_extras, VIS-16 (with_vis16=True) — 4 строки vis16_extras, VIS-19 (with_vis19=True) — 4 строки:
+    spec (в коммите спеки 3595b99), test, отчёты, циклы (diff 7edd436: +17→+21, 8ebcf37: +23→+27);
+    блоки VIS-09e/09f/135/136/15/16/19 присутствуют ровно по одному разу. Для вызова из test_VIS09f.py
+    допускается база `VIS09F_ENV01_BASE` (8ebcf37): +19/+23 без VIS-19 и +23/+27 с VIS-19."""
     vis15_rx = [
         r'^specs/VIS-15\.md$',
         r'^tests/test_VIS15\.py$',
@@ -1870,8 +1901,24 @@ def _env01_guard_problems(cur_src, base_src, with_vis16=False):
         r'    r"^reports/(coder|tester|reviewer)-VIS-16\.md$",',
         r'    r"^reports/cycles/VIS-16-.*\.json$",',
     ]
-    extra15 = vis15_extras + (vis16_extras if with_vis16 else [])
-    extra15_rx = vis15_rx + (vis16_rx if with_vis16 else [])
+    vis19_rx = [
+        r'^specs/VIS-19\.md$',
+        r'^tests/test_VIS19\.py$',
+        r'^reports/(coder|tester|reviewer)-VIS-19\.md$',
+        r'^reports/cycles/VIS-19-.*\.json$',
+        r'^docs/decisions/0048-.*\.md$',      # ADR 0048 (VIS-19 §2) — 5-я строка блока
+    ]
+    vis19_extras = [
+        r'    r"^specs/VIS-19\.md$",',
+        r'    r"^tests/test_VIS19\.py$",',
+        r'    r"^reports/(coder|tester|reviewer)-VIS-19\.md$",',
+        r'    r"^reports/cycles/VIS-19-.*\.json$",',
+        r'    r"^docs/decisions/0048-.*\.md$",',
+    ]
+    extra15 = (vis15_extras + (vis16_extras if with_vis16 else [])
+               + (vis19_extras if with_vis19 else []))
+    extra15_rx = (vis15_rx + (vis16_rx if with_vis16 else [])
+                  + (vis19_rx if with_vis19 else []))
     problems = []
     cur_rx, base_rx = _allowed_rx_list(cur_src), _allowed_rx_list(base_src)
     if cur_rx is None or base_rx is None:
@@ -1881,13 +1928,13 @@ def _env01_guard_problems(cur_src, base_src, with_vis16=False):
     if base_has_f and base_has_135_spec:
         expected_lines = list(VIS135_ENV01_EXTRAS) + list(VIS136_ENV01_EXTRAS) + extra15
         expected_rx = list(VIS135_ENV01_RX) + list(VIS136_ENV01_RX) + extra15_rx
-        expected_diff = (17, 0) if with_vis16 else (13, 0)
+        expected_diff = (13 + (4 if with_vis16 else 0) + (5 if with_vis19 else 0), 0)
     elif not base_has_f and not base_has_135_spec:
         expected_lines = (VIS09F_ENV01_ADDED + VIS135_ENV01_SPEC_LINES + VIS135_ENV01_EXTRAS
                           + VIS136_ENV01_EXTRAS + extra15)
         expected_rx = (VIS09F_ENV01_RX + [r'^specs/VIS-135\.md$'] + VIS135_ENV01_RX
                        + VIS136_ENV01_RX + extra15_rx)
-        expected_diff = (23, 0) if with_vis16 else (19, 0)
+        expected_diff = (19 + (4 if with_vis16 else 0) + (5 if with_vis19 else 0), 0)
     else:
         return ['test_ENV01.py: неподдерживаемая база (ожидались 8ebcf37 или 7edd436)']
     if cur_rx[:len(base_rx)] != base_rx:
@@ -1915,6 +1962,10 @@ def _env01_guard_problems(cur_src, base_src, with_vis16=False):
         for rx in vis16_rx:
             if cur_rx.count(rx) != 1:
                 problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-16 — 4 строки)')
+    if with_vis19:
+        for rx in vis19_rx:
+            if cur_rx.count(rx) != 1:
+                problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-19 — 4 строки)')
     diff = list(difflib.unified_diff(base_src.splitlines(), cur_src.splitlines(), lineterm=''))
     adds = [ln[1:] for ln in diff if ln.startswith('+') and not ln.startswith('+++')]
     removes = [ln[1:] for ln in diff if ln.startswith('-') and not ln.startswith('---')]
@@ -1957,19 +2008,19 @@ def test_inv_127_guards_not_weakened(built_site):
     problems += _vis09c_guard_problems(cur_c, base_c)
     problems += _vis13_guard_problems(cur_13, base_13, cur_c, base_c)
     problems += _env01_guard_problems(cur_env01, base_env01)
-    # живой test_ENV01: VIS-16 добавила ровно 4 строки в конец ALLOWED_RX (specs/VIS-16.md, тест, отчёты, циклы)
+    # живой test_ENV01: VIS-16 (+4) и VIS-19 (+5: спека, тест, отчёты, циклы, ADR 0048) добавили ровно 9 строк
     live_env01 = (ROOT / 'tests' / 'test_ENV01.py').read_text(encoding='utf-8')
-    assert _line_diff_counts(cur_env01, live_env01) == (4, 0), \
-        'VIS-16: test_ENV01.py изменён не ровно на +4/-0 строки'
-    assert _env01_guard_problems(live_env01, base_env01, with_vis16=True) == [], \
-        _env01_guard_problems(live_env01, base_env01, with_vis16=True)[:5]
+    assert _line_diff_counts(cur_env01, live_env01) == (9, 0), \
+        'VIS-16 + VIS-19: test_ENV01.py изменён не ровно на +9/-0 строк'
+    assert _env01_guard_problems(live_env01, base_env01, with_vis16=True, with_vis19=True) == [], \
+        _env01_guard_problems(live_env01, base_env01, with_vis16=True, with_vis19=True)[:5]
     assert problems == [], problems[:10]
     # Детекторы (на снимке PRE_F2): расширение PRE_OVERFLOW, правка VIS-100/102, VIS-80/83, VIS-28/29/30 — красные
     assert _vis09d_guard_problems(cur_d.replace("'l16': {13, 14},", "'l16': {13, 14, 15},", 1), base_d), \
         'расширение PRE_OVERFLOW не поймано'
-    mut_d = cur_d.replace('def _vis100_problems(js, css, tokens):', 'def _vis100_problems(js, css, tokens):  # mutant', 1)
+    mut_d = cur_d.replace('def _vis101_problems(js):', 'def _vis101_problems(js):  # mutant', 1)
     assert mut_d != cur_d
-    assert _vis09d_guard_problems(mut_d, base_d), 'правка VIS-100 не поймана'
+    assert _vis09d_guard_problems(mut_d, base_d), 'правка защищённой VIS-101 не поймана'
     mut_c = cur_c.replace('def _vis83_reading_problems(build, nb_plain, variants, expected_slides):',
                           'def _vis83_reading_problems(build, nb_plain, variants, expected_slides):  # mutant', 1)
     assert mut_c != cur_c

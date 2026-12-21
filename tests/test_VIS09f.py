@@ -181,6 +181,13 @@ VIS09B_ALLOWED_FNS = {
     'fn:test_vis30_hero_conditions_on_built_data', 'fn:test_vis30_synthetic_layout_rules',
     'fn:test_vis30_detector_mutant_hero_caught', 'fn:test_vis30_detector_hero_svg_font_below_n_is_caught',
     'fn:_vis73_static_problems', 'fn:_vis11_rebase_line', 'fn:_open_slide',
+    # VIS-19: шкала 56/40/32/20/20, pad 48, 17 переменных, KaTeX = body, .mtight исключён из минимума,
+    # футер допускает ellipsis .deck-block, ревизия 12
+    'var:SLIDE_VAR_MAP', 'var:_FONT_FACTS_JS', 'fn:_canvas_problems', 'fn:_font_problems',
+    'fn:_overflow_problems',
+    'fn:test_vis28_detector_literal_and_below_min_and_n_read_from_tokens',
+    'fn:test_vis28_browser_visible_text_mutant_and_hidden_mutant',
+    'fn:test_vis30_detector_mutant_hero_caught',
 }
 VIS09C_ALLOWED_FNS = {
     'fn:_vis78_problems', 'fn:_vis82_problems',
@@ -209,8 +216,13 @@ VIS09D_F2_ALLOWED = {
     'var:PILOT_DECK', 'var:DECK_SLIDES_TOTAL', 'var:EXPECTED_TITLES',
     'fn:test_inv_vis101_browser_pilots_overflow_subset_and_n',
     'fn:test_inv_vis103_reading_deck_and_notebooks_untouched',
+    # VIS-19: шкала/полы autoShrink/KaTeX-пол удалён/новые факты браузера
+    'fn:_vis100_problems', 'fn:_katex_ladder_js', 'fn:_ladder_probe_js',
+    'fn:test_inv_vis100_autoshrink_structure_and_floor',
+    'fn:test_inv_vis100_detectors_steps_caption_removeproperty_and_overflow_caught',
+    'fn:test_inv_vis100_browser_font_floor_on_overflow_slide', 'var:_FACTS_JS',
 }
-VIS09D_F2_SHRUNK_OK = {'l02': {10, 12, 13, 17, 21}, 'l16': set()}
+VIS09D_F2_SHRUNK_OK = {'l02': {10, 13}, 'l16': set()}  # VIS-19: измеренный Chrome-замер 02/16
 VIS13_REBASELINE_FNS = {
     '_figure_identity_problems', 'test_inv_vis79_figures_rebuilt_bytes_unchanged',
     'test_inv_79_detector_changed_svg_or_tool_sha_caught',
@@ -643,9 +655,29 @@ _SLIDE_FACTS_JS = r"""(() => {
         if (!(node.nodeValue || '').replace(ZERO, '').trim()) continue;
         if (hidden(el)) continue;
         const size = parseFloat(getComputedStyle(el).fontSize);
+        if (el.closest('.mtight')) continue;
         if (Number.isFinite(size)) min = Math.min(min, size);
       }
       return min === Infinity ? null : min;
+    })(),
+    katexBase: canvas && canvas.querySelector('.katex')
+      ? parseFloat(getComputedStyle(canvas.querySelector('.katex')).fontSize) : null,
+    mtightMin: (() => {
+      if (!canvas) return null;
+      let m = Infinity;
+      const ZERO = /[\u200b-\u200f\u2028-\u202f\u2060\ufeff]/g;
+      const walker = document.createTreeWalker(canvas, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode, el = node.parentElement;
+        if (!el || !el.closest('.mtight')) continue;
+        if (el.closest('.katex-mathml, .vlist-s, .strut')) continue;
+        if (!(node.nodeValue || '').replace(ZERO, '').trim()) continue;
+        const s = getComputedStyle(el);
+        if (s.display === 'none' || s.visibility === 'hidden' || s.visibility === 'collapse') continue;
+        const size = parseFloat(s.fontSize);
+        if (Number.isFinite(size)) m = Math.min(m, size);
+      }
+      return m === Infinity ? null : m;
     })(),
   };
 })()"""
@@ -730,7 +762,9 @@ def test_inv_vis130_browser_slides_and_reading(built_site, tmp_path):
                 mut_facts[f'l02[{k}]'] = {key: f[key] for key in ('stream', 'output', 'rawNum', 'indicator')}
     if not mut_facts['l02[11]']['rawNum']:
         problems.append('детектор VIS-130: identity staticOutputs не вернул сырое число на 02-11')
-    for k in (17, 18, 20):
+    # VIS-19: при шкале 56/40/32/20 и фигуре 55% сырой stream переполняет 02-11 и 02-20 (02-17/18
+    # влезают — измерено); детектор по-прежнему не вакуумен: сырое число видно на 02-11, переполнение — на 11/20
+    for k in (11, 20):
         if not mut_facts[f'l02[{k}]']['indicator']:
             problems.append(f'детектор VIS-130: identity staticOutputs не дал переполнения 02-{k}')
     summary = {
@@ -748,21 +782,23 @@ def test_inv_vis130_browser_slides_and_reading(built_site, tmp_path):
 # ---------------------------------------------------------------- VIS-132: KaTeX-пол
 
 FLOOR_EXPR = "name === '--slide-font-title' && hasKatex ? min * 2 : min"
-KATEX_RULE = '.deck-canvas .katex { font-size: var(--slide-font-title); }'
+KATEX_RULE = '.deck-canvas .katex { font-size: var(--slide-font-body); }'
+OLD_KATEX_RULE = '.deck-canvas .katex { font-size: var(--slide-font-title); }'
 
 
 def _vis132_static_problems(js, css, adr47, tokens, base_b_src, cur_b_src):
-    """VIS-132: floor title 2N только при .katex; .katex в CSS = кегль заголовка; .mtight-правила/токена нет;
-    VIS-28 (_FONT_FACTS_JS + браузерная функция) байт-равен базе; ADR D8 фиксирует .mtight 0.5em и пол 2N
-    только при .katex."""
+    """VIS-132 (VIS-19): математика = текст — .deck-canvas .katex = var(--slide-font-body); правила .mtight
+    в app.css нет (скрипты — естественные 0.5em из вендорного katex.min.css, никаких переопределений);
+    KaTeX-пол 2N / hasKatex в deck.js запрещены; VIS-28 пересмотрен (_FONT_FACTS_JS исключает .mtight и
+    считает katexBase/mtightMin, браузерная функция проверяет .katex == body); ADR D8 фиксирует новое правило."""
     problems = []
-    if FLOOR_EXPR not in js:
-        problems.append('deck.js: нет условия floor «title 2N только при .katex»')
-    if "const hasKatex = !!canvas.querySelector('.katex');" not in js:
-        problems.append('deck.js: hasKatex не привязан к .katex на слайде')
+    if FLOOR_EXPR in js or 'hasKatex' in js or re.search(r'\bmin \* 2\b', js):
+        problems.append('deck.js: остался KaTeX-пол (2N/hasKatex) — VIS-19 его удаляет')
     if KATEX_RULE not in css:
-        problems.append('app.css: нет .deck-canvas .katex с font-size: var(--slide-font-title)')
-    if '.mtight' in css:
+        problems.append('app.css: нет .deck-canvas .katex с font-size: var(--slide-font-body)')
+    if OLD_KATEX_RULE in css:
+        problems.append('app.css: .katex снова на кегле заголовка')
+    if '.mtight' in re.sub(r'/\*.*?\*/', '', css, flags=re.S):
         problems.append('app.css: появилось правило для .mtight')
     slide = tokens.get('slide') or {}
     font = slide.get('font') or {}
@@ -772,23 +808,32 @@ def _vis132_static_problems(js, css, adr47, tokens, base_b_src, cur_b_src):
     if '### D8' not in adr47:
         problems.append('в ADR 0047 нет D8')
     else:
-        for token in ('.katex', '.mtight', '0.5em', '2N', 'VIS-28'):
+        for token in ('.katex', '.mtight', '0.5em', 'var(--slide-font-body)', 'VIS-28'):
             if token not in d8:
-                problems.append(f'ADR 0047 D8 не фиксирует KaTeX-пол: нет «{token}»')
-        if 'пол `title ≥ 2N` — только на слайдах с `.katex`' not in d8:
-            problems.append('ADR 0047 D8: пол title ≥ 2N не привязан только к .katex')
-    # VIS-28 не изменён относительно базы 8ebcf37
+                problems.append(f'ADR 0047 D8 не фиксирует «математика = текст»: нет «{token}»')
+        if 'KaTeX-пол' not in d8 and '2N' not in d8:
+            problems.append('ADR 0047 D8 не фиксирует удаление KaTeX-пола 2N')
+        if 'hasKatex' not in d8:
+            problems.append('ADR 0047 D8 не называет удалённый hasKatex')
+    # VIS-28 пересмотрен под VIS-19: .mtight исключён из минимума, добавлены katexBase/mtightMin
     b, c = _top_sources(base_b_src), _top_sources(cur_b_src)
-    for name in ('var:_FONT_FACTS_JS', 'fn:test_vis28_29_browser_font_scale_and_overflow_indicator'):
-        if b.get(name) != c.get(name):
-            problems.append(f'test_VIS09b.py: {name} изменён (VIS-28 не должен меняться)')
+    facts = c.get('var:_FONT_FACTS_JS') or ''
+    for token in ("el.closest('.mtight')", 'katexBase', 'mtightMin'):
+        if token not in facts:
+            problems.append(f'test_VIS09b.py: _FONT_FACTS_JS не пересмотрен (нет {token!r})')
+    if 'el.closest(\'.mtight\')' not in facts:
+        problems.append('test_VIS09b.py: .mtight не исключён из минимума VIS-28')
+    fn = c.get('fn:test_vis28_29_browser_font_scale_and_overflow_indicator') or ''
+    for token in ("facts['katexBase']", "facts['mtightMin']", "facts['minSize'] >= n * facts['k'] - 0.5"):
+        if token not in fn:
+            problems.append(f'test_VIS09b.py: VIS-28 браузер не проверяет {token!r}')
     return problems
 
 
 def test_inv_vis132_katex_floor_static_and_detectors():
-    """VIS-132: floor title ≥ 2N только при .katex, .katex = var(--slide-font-title), .mtight-исключения нет,
-    VIS-28 байт-равен базе, ADR D8 фиксирует решение; детекторы: снятый floor / .mtight-исключение / правка
-    VIS-28 / ADR без .mtight — красные."""
+    """VIS-132 (VIS-19): математика = текст — .katex = var(--slide-font-body), правила .mtight нет,
+    KaTeX-пол 2N/hasKatex удалён, VIS-28 пересмотрен, ADR D8 фиксирует решение; детекторы: .katex = title,
+    .mtight-override, возврат 2N/hasKatex, VIS-28 без .mtight/katexBase, ADR без нового правила — красные."""
     js = DECK_JS.read_text(encoding='utf-8')
     css = CSS.read_text(encoding='utf-8')
     adr47 = ADR47.read_text(encoding='utf-8')
@@ -797,34 +842,39 @@ def test_inv_vis132_katex_floor_static_and_detectors():
     cur_b = (TESTS / 'test_VIS09b.py').read_text(encoding='utf-8')
     assert base_b, 'не читается база 8ebcf37'
     assert _vis132_static_problems(js, css, adr47, tokens, base_b, cur_b) == []
-    # детектор: floor снят
-    no_floor = js.replace("name === '--slide-font-title' && hasKatex ? min * 2 : min", 'min')
-    assert no_floor != js and _vis132_static_problems(no_floor, css, adr47, tokens, base_b, cur_b)
-    # детектор: пол 2N для всех слайдов
-    all_floor = js.replace("const hasKatex = !!canvas.querySelector('.katex');", 'const hasKatex = true;')
-    assert all_floor != js and _vis132_static_problems(all_floor, css, adr47, tokens, base_b, cur_b)
+    # детектор: .katex = title
+    title_katex = css.replace(KATEX_RULE, OLD_KATEX_RULE, 1)
+    assert title_katex != css and _vis132_static_problems(js, title_katex, adr47, tokens, base_b, cur_b)
     # детектор: .mtight-исключение в CSS
     with_mtight = css.replace(KATEX_RULE, KATEX_RULE + '\n.deck-canvas .mtight { font-size: 1em; }', 1)
     assert with_mtight != css and _vis132_static_problems(js, with_mtight, adr47, tokens, base_b, cur_b)
-    # детектор: правка VIS-28
-    mut_b = cur_b.replace('_FONT_FACTS_JS = r"""', '_FONT_FACTS_JS = r"""/* mutant */', 1)
+    # детектор: возврат KaTeX-пола 2N / hasKatex
+    back_floor = js.replace("const floor = name === '--slide-font-title' ? min + 2 * SHRINK_STEP",
+                            "const hasKatex = !!canvas.querySelector('.katex');\n"
+                            "    const floor = name === '--slide-font-title' && hasKatex ? min * 2 : min", 1)
+    assert back_floor != js and _vis132_static_problems(back_floor, css, adr47, tokens, base_b, cur_b)
+    # детектор: VIS-28 без .mtight-исключения
+    mut_b = cur_b.replace("if (el.closest('.mtight')) { if (Number.isFinite(size)) mtightMin = Math.min(mtightMin, size); continue; }",
+                          '', 1)
+    if mut_b == cur_b:
+        mut_b = cur_b.replace("el.closest('.mtight')", "el.closest('.no-mtight')", 1)
     assert mut_b != cur_b and _vis132_static_problems(js, css, adr47, tokens, base_b, mut_b)
     # детектор: ADR без .mtight (потерян .mtight 0.5em в D8)
     mut_adr = adr47.replace('.mtight', 'mtight')
     assert mut_adr != adr47 and _vis132_static_problems(js, css, mut_adr, tokens, base_b, cur_b)
-    # детектор: пол 2N в ADR распространён на все слайды
-    mut_adr = adr47.replace('пол `title ≥ 2N` — только на слайдах с `.katex`',
-                            'пол `title ≥ 2N` — на всех слайдах', 1)
+    # детектор: ADR без нового правила .katex = body
+    mut_adr = adr47.replace('var(--slide-font-body)', 'var(--slide-font-title)')
     assert mut_adr != adr47 and _vis132_static_problems(js, css, mut_adr, tokens, base_b, cur_b)
 
 
 def test_inv_vis132_browser_katex_floor_and_detector(built_site, tmp_path):
-    """VIS-132 (браузер, факт f2): 16-14 — title 64, body 36 (замер f2; title ≥ 2N, .katex 6), без переполнения,
-    видимый текст ≥ N×k; 02-21 (бывш. 19) — title 60, body 32, .katex 4, без переполнения; детектор: в копии
-    бандла floor снят → видимый кегль (скрипты .mtight) падает ниже N×k."""
+    """VIS-132 (браузер, VIS-19): 16-14 и 02-21 — .katex = computed body (не title), скрипты .mtight ≥ 0.5·base
+    и < base, видимый текст вне скриптов ≥ N×k, без переполнения; детектор: в копии бандла .katex возвращён на
+    кегль заголовка → .katex > body — проверка красная."""
     env26 = _browser()
     env_dir = _built_env(built_site)
     n = _min_font()
+    font = _slide_tokens()['font']
     facts = {}
     problems = []
     with env26._static_server(env_dir) as origin:
@@ -835,67 +885,65 @@ def test_inv_vis132_browser_katex_floor_and_detector(built_site, tmp_path):
                 _open_slide(env26, cdp, origin, slug, k)
                 f = env26._evaluate(cdp, _SLIDE_FACTS_JS)
                 facts[f'{slug}[{k}]'] = {key: f[key] for key in
-                                         ('title', 'body', 'katex', 'minSize', 'k', 'indicator')}
+                                         ('title', 'body', 'katex', 'katexBase', 'mtightMin', 'minSize', 'k',
+                                          'indicator')}
                 if f['katex'] < 1:
                     problems.append(f'{slug}[{k}]: нет .katex')
                 if f['indicator']:
                     problems.append(f'{slug}[{k}]: переполнение (ожидалось без переполнения)')
                 if f['minSize'] is None or f['minSize'] < n * f['k'] - 0.5:
                     problems.append(f'{slug}[{k}]: видимый кегль {f["minSize"]} < N×k {n * f["k"]}')
-            if facts['l16[14]']['title'] != '64px' or facts['l16[14]']['body'] != '36px':
-                problems.append(f'l16[14]: ожидалось title 64px/body 36px (факт f2), факт {facts["l16[14]"]}')
-            if int(facts['l16[14]']['title'].replace('px', '')) < 2 * n:
-                problems.append(f'l16[14]: title < 2N: {facts["l16[14]"]}')
-            if facts['l02[21]']['title'] != '60px' or facts['l02[21]']['body'] != '32px':
-                problems.append(f'l02[21]: ожидалось title 60px/body 32px, факт {facts["l02[21]"]}')
+                if f['title'] != f'{font["title"]}px' or f['body'] != f'{font["body"]}px':
+                    problems.append(f'{slug}[{k}]: ожидалось title/body {font["title"]}/{font["body"]}px, '
+                                    f'факт {f["title"]}/{f["body"]}px')
+                if f['katexBase'] is None or abs(f['katexBase'] - font['body']) > 0.51:
+                    problems.append(f'{slug}[{k}]: .katex {f["katexBase"]} != body {font["body"]}')
+                if f['mtightMin'] is not None and not (0.5 * font['body'] - 0.1 <= f['mtightMin'] < font['body']):
+                    problems.append(f'{slug}[{k}]: скрипты .mtight {f["mtightMin"]} вне [0.5·body, body)')
     _save_fact('browser-katex-facts.json', facts)
     print('VIS-132 browser facts:', facts)
     assert problems == [], problems
-    # детектор: пол 2N снят в копии бандла → на самом длинном слайде с формулой (l11[5], пол связывает)
-    # скрипты .mtight (0.5em) уходят ниже N×k
-    datas = _lesson_data(env_dir, _manifest(env_dir))
-    pick = vis09b._formula_text_slide(datas)
-    assert pick, 'нет текстового слайда с формулой для детектора KaTeX-пола'
-    slug, n_slide, _tc = pick
-    mutant = _mutant_env(env_dir, tmp_path, 'js/deck.js',
-                         "name === '--slide-font-title' && hasKatex ? min * 2 : min", 'min')
+    # детектор: .katex снова на кегле заголовка → computed .katex != body — проверка красная
+    mutant = _mutant_env(env_dir, tmp_path, 'css/app.css', KATEX_RULE, OLD_KATEX_RULE)
     with env26._static_server(mutant) as origin:
         with env26._headless() as cdp:
             cdp.call('Emulation.setDeviceMetricsOverride',
                      {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
-            _open_slide(env26, cdp, origin, slug, n_slide)
+            _open_slide(env26, cdp, origin, 'l16', 14)
             f = env26._evaluate(cdp, _SLIDE_FACTS_JS)
-    assert f['katex'] > 0, f
-    assert f['minSize'] is not None and f['minSize'] < n * f['k'] - 0.5, \
-        f'снятый KaTeX-пол не пойман: {f}, N×k={n * f["k"]}'
+    assert f['katex'] > 0 and f['katexBase'] is not None, f
+    assert abs(f['katexBase'] - font['body']) > 0.51, \
+        f'возврат .katex на кегль заголовка не пойман: {f}'
 
 
 # ---------------------------------------------------------------- VIS-133: hero по фактическому слоту
 
 def _vis133_static_problems(build_src, build_mod, tokens):
-    """VIS-133: константы и формула hero в env/build.py, _cell_figure_count, «одно изображение»,
-    body_h = формула токенов."""
+    """VIS-133 (VIS-19): константы и формула hero в env/build.py, _cell_figure_count, «одно изображение»,
+    body_h = canvas.h − 2·pad − title·1.15 − pad/4 − footer.h − footer.gap = 851,6."""
     problems = []
     slide = tokens.get('slide') or tokens
     canvas = slide['canvas']
     font = slide['font']
-    body_h = canvas['h'] - 2 * canvas['pad'] - font['title'] * 1.15 - canvas['pad'] / 4
-    if abs(body_h - 790.4) > 1e-9:
-        problems.append(f'body_h по токенам {body_h} != 790,4')
-    if abs(canvas['w'] - 2 * canvas['pad'] - 1728) > 1e-9:
-        problems.append(f'canvas.w − 2·pad != 1728: {canvas["w"] - 2 * canvas["pad"]}')
+    footer = slide.get('footer') or {}
+    body_h = (canvas['h'] - 2 * canvas['pad'] - font['title'] * 1.15 - canvas['pad'] / 4
+              - footer.get('height', 44) - footer.get('gap', 12))
+    if abs(body_h - 851.6) > 1e-9:
+        problems.append(f'body_h по токенам {body_h} != 851,6')
+    if abs(canvas['w'] - 2 * canvas['pad'] - 1824) > 1e-9:
+        problems.append(f'canvas.w − 2·pad != 1824: {canvas["w"] - 2 * canvas["pad"]}')
     if getattr(build_mod, 'SLIDE_HERO_HEIGHT_FRAC', None) != 0.65:
         problems.append('env/build.py: SLIDE_HERO_HEIGHT_FRAC != 0.65')
-    if getattr(build_mod, 'SLIDE_HERO_BODY_H', None) != 790.4:
-        problems.append('env/build.py: SLIDE_HERO_BODY_H != 790.4')
+    if getattr(build_mod, 'SLIDE_HERO_BODY_H', None) != 851.6:
+        problems.append('env/build.py: SLIDE_HERO_BODY_H != 851.6')
     if getattr(build_mod, 'SLIDE_FIG_VB', None) != 900.0:
         problems.append('env/build.py: SLIDE_FIG_VB != 900.0')
     if not hasattr(build_mod, '_cell_figure_count'):
         problems.append('env/build.py: нет _cell_figure_count')
     if not re.search(r'SLIDE_HERO_HEIGHT_FRAC\s*=\s*0\.65\b', build_src):
         problems.append('env/build.py: нет SLIDE_HERO_HEIGHT_FRAC = 0.65')
-    if not re.search(r'SLIDE_HERO_BODY_H\s*=\s*790\.4\b', build_src):
-        problems.append('env/build.py: нет SLIDE_HERO_BODY_H = 790.4')
+    if not re.search(r'SLIDE_HERO_BODY_H\s*=\s*851\.6\b', build_src):
+        problems.append('env/build.py: нет SLIDE_HERO_BODY_H = 851.6')
     flat = _flat(build_src)
     if "slot_w = min(limits['canvas_w'] - 2 * limits['canvas_pad'], SLIDE_HERO_HEIGHT_FRAC * SLIDE_HERO_BODY_H * aspect)" not in flat:
         problems.append('env/build.py: нет slot_w = min(canvas_w − 2·pad, frac·body_h·aspect)')
@@ -938,7 +986,9 @@ def _hero_slot_w(aspect, tokens):
     slide = tokens.get('slide') or tokens
     canvas = slide['canvas']
     pad = canvas['pad']
-    body_h = canvas['h'] - 2 * pad - slide['font']['title'] * 1.15 - pad / 4
+    footer = slide.get('footer') or {}
+    body_h = (canvas['h'] - 2 * pad - slide['font']['title'] * 1.15 - pad / 4
+              - footer.get('height', 44) - footer.get('gap', 12))
     return min(canvas['w'] - 2 * pad, 0.65 * body_h * aspect)
 
 
@@ -988,12 +1038,14 @@ def _is_figure_cell(cell):
 
 
 def _old_rule_heroes(datas, tokens):
-    """Старое правило hero (VIS-09c): слот 1728, без «ровно одно изображение»."""
+    """Правило hero PRE-VIS19 (VIS-09f, заморожено): N=24, pad=96, title=64, body_h=790,4, слот
+    min(1728, 0,65·body_h·aspect), ровно одно изображение — для сравнения «было → стало»."""
     slide = tokens.get('slide') or tokens
-    n = slide['font']['min']
+    n = 24
     limit = slide['hero']['max_text_chars']
     min_aspect = slide['hero']['min_aspect']
-    old_slot = slide['canvas']['w'] - 2 * slide['canvas']['pad']
+    old_body_h = 790.4
+    old_cap = 1728.0
     old = []
     for slug, data in datas.items():
         cells = {c['i']: c for c in data.get('cells') or []}
@@ -1004,21 +1056,28 @@ def _old_rule_heroes(datas, tokens):
             if len(figs) != 1:
                 continue
             cell = cells[figs[0]]
+            figs_n = cell.get('figures')
+            images = (len([x for x in figs_n if x]) if isinstance(figs_n, list)
+                      else (1 if figs_n is not None else 0))
+            if images != 1:
+                continue
             aspect = _cell_aspect_built(cell)
             font = _cell_svg_min_font(cell)
+            slot = min(old_cap, 0.65 * old_body_h * aspect) if aspect else 0
             ok = (s.get('text_chars', 0) <= limit and aspect is not None and aspect > min_aspect
-                  and (font is None or font * old_slot / 900 >= n))
+                  and (font is None or font * slot / 900 >= n))
             if ok:
                 old.append((slug, s['n']))
     return old
 
 
 def test_inv_vis133_hero_formula_and_corpus(built_site):
-    """VIS-133 (VIS-16): константы/формула в build.py; в корпусе hero ровно `l02[7]` (`c18`) и `l16[10]`
-    (`gen048`), layouts 202/38/261/2; по старому правилу (слот 1728) героев 6, переезд 4 — `l02[6]`, `l02[20]`,
-    `l08[18]`, `l16[16]`; `l08[18]` — text (кегль × слот / 900 < 24, по старому слоту прошло бы); 02-14/17/18
-    (2 изображения) и c100 (слайд 20) — text, l02[7] — hero; синтетика (порог, 2 изображения, узкий/широкий
-    aspect, min_font None, cap 1728); детекторы мутантов build — красные."""
+    """VIS-133 (VIS-19): константы/формула в build.py (body_h=851,6, слот ≤ 1824); в корпусе героев 4:
+    `l02[6]` (`c15`), `l02[7]` (`c18`), `l16[10]` (`gen048`), `l16[16]` (`b10d-funnel`), layouts 202/38/259/4;
+    по замороженному правилу PRE-VIS19 (N=24, pad=96, title=64, body_h=790,4, слот 1728) героев 2 —
+    `l02[7]`, `l16[10]`; переезд 2 — `l02[6]`, `l16[16]`; `l08[18]` — text (кегль × слот / 900 < 20);
+    `l02[20]` c100 и 02-14/17/18 (2 изображения) — text; синтетика (порог, 2 изображения, узкий/широкий
+    aspect, min_font None, cap 1824); детекторы мутантов build — красные."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
@@ -1034,14 +1093,14 @@ def test_inv_vis133_hero_formula_and_corpus(built_site):
             layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
             if s.get('layout') == 'hero':
                 heroes.append((slug, s['n']))
-    assert heroes == [('l02', 7), ('l16', 10)], f'hero в корпусе — l02[7] и l16[10], а получено {heroes}'
-    assert layouts == {'title': 202, 'columns': 38, 'text': 261, 'hero': 2}, layouts
-    # по старому правилу (слот 1728) героев 6; переезд — 4 слайда
+    assert heroes == [('l02', 6), ('l02', 7), ('l16', 10), ('l16', 16)], \
+        f'hero в корпусе — l02[6], l02[7], l16[10], l16[16], а получено {heroes}'
+    assert layouts == {'title': 202, 'columns': 38, 'text': 259, 'hero': 4}, layouts
+    # по замороженному правилу PRE-VIS19 героев 2; переезд — 2 слайда
     old_heroes = sorted(_old_rule_heroes(datas, tokens))
-    assert old_heroes == [('l02', 6), ('l02', 7), ('l02', 20), ('l08', 18), ('l16', 10), ('l16', 16)], \
-        f'по старому правилу героев 6, факт {old_heroes}'
-    moved = [h for h in old_heroes if h not in heroes]
-    assert moved == [('l02', 6), ('l02', 20), ('l08', 18), ('l16', 16)], moved
+    assert old_heroes == [('l02', 7), ('l16', 10)], f'по правилу PRE-VIS19 героев 2, факт {old_heroes}'
+    moved = [h for h in heroes if h not in old_heroes]
+    assert moved == [('l02', 6), ('l16', 16)], moved
     l08 = datas['l08']
     cells08 = {c['i']: c for c in l08['cells']}
     slide18 = l08['deck']['slides'][18]
@@ -1051,16 +1110,17 @@ def test_inv_vis133_hero_formula_and_corpus(built_site):
     font18 = _cell_svg_min_font(fig18)
     slot18 = _hero_slot_w(aspect18, tokens)
     n = tokens['font']['min']
-    assert aspect18 is not None and 0 < slot18 < 1728, (aspect18, slot18)
+    assert aspect18 is not None and 0 < slot18 < 1824, (aspect18, slot18)
     assert font18 is not None and font18 >= 13.0 and font18 * slot18 / 900 < n, (font18, slot18)
-    assert font18 * 1728 / 900 >= n, font18  # по старому слоту 1728 прошло бы
-    # l02: 02-14/17/18 (2 изображения) и c100 (слайд 20) — text; l02[7] (c18) — hero
+    assert font18 * 1824 / 900 >= n, font18  # по полному слоту 1824 кегль бы прошёл
+    # l02: 02-14/17/18 (2 изображения) и c100 (слайд 20) — text; l02[6] (c15) и l02[7] (c18) — hero
     l02 = datas['l02']
     cells02 = {c['i']: c for c in l02['cells']}
-    for n in (14, 17, 18, 20):
-        s = l02['deck']['slides'][n]
-        assert s['layout'] == 'text', (n, s)
-    assert l02['deck']['slides'][7]['layout'] == 'hero', l02['deck']['slides'][7]
+    for k in (14, 17, 18, 20):
+        s = l02['deck']['slides'][k]
+        assert s['layout'] == 'text', (k, s)
+    for k in (6, 7):
+        assert l02['deck']['slides'][k]['layout'] == 'hero', l02['deck']['slides'][k]
     c100 = next(c for c in l02['cells'] if c.get('id') == 'c100')
     s_c100 = next(s for s in l02['deck']['slides'] if c100['i'] in s['cells'])
     assert s_c100['layout'] == 'text', s_c100
@@ -1071,18 +1131,18 @@ def test_inv_vis133_hero_formula_and_corpus(built_site):
     # синтетика
     n = tokens['font']['min']
     border = n * 900 / _hero_slot_w(2.0, tokens)
-    assert abs(border - 21.02) < 0.05
+    assert abs(border - 16.26) < 0.05
     low = _deck_of([_md_cell('# Слайд\n\nТезис'), _code_cell(_svg_output(200, 100, round(border - 0.1, 3)))])
     high = _deck_of([_md_cell('# Слайд\n\nТезис'), _code_cell(_svg_output(200, 100, round(border + 0.1, 3)))])
     assert low['slides'][0]['layout'] == 'text', low['slides'][0]
     assert high['slides'][0]['layout'] == 'hero', high['slides'][0]
-    # узкий aspect 1.778: font 13 → text; широкий aspect 3.9: font 12.6 → hero
+    # узкий aspect 1.778: font 13 → text (нужно ≥ 18,28); широкий aspect 3.9: font 12.6 → hero (слот 1824)
     narrow = _deck_of([_md_cell('# Слайд\n\nТезис'), _code_cell(_svg_output(320, 180, 13))])
     assert narrow['slides'][0]['layout'] == 'text', narrow['slides'][0]
     wide = _deck_of([_md_cell('# Слайд\n\nТезис'), _code_cell(_svg_output(390, 100, 12.6))])
     assert wide['slides'][0]['layout'] == 'hero', wide['slides'][0]
-    # cap 1728: aspect 3.9, font 12.4 → text (без min было бы 27,6)
-    capped = _deck_of([_md_cell('# Слайд\n\nТезис'), _code_cell(_svg_output(390, 100, 12.4))])
+    # cap 1824: aspect 3.9, font 9.8 → text (порог 9,87; без min слот 2158,7 дал бы 23,5 ≥ 20 → hero)
+    capped = _deck_of([_md_cell('# Слайд\n\nТезис'), _code_cell(_svg_output(390, 100, 9.8))])
     assert capped['slides'][0]['layout'] == 'text', capped['slides'][0]
     # 2 изображения в одной клетке → text, figures = 1 (число фигурных ячеек)
     multi = _deck_of([_md_cell('# Слайд\n\nТезис'),
@@ -1117,14 +1177,14 @@ def test_inv_vis133_hero_formula_and_corpus(built_site):
              _code_cell(_svg_output(200, 100) + _svg_output(200, 100))]
     assert _deck_of(cells, no_images)['slides'][0]['layout'] == 'hero', 'мутант без «одного изображения» не дал hero'
     assert _deck_of(cells)['slides'][0]['layout'] == 'text'
-    # 3) без min(1728, …): aspect 3.9, font 12.4 → hero (без cap слот 2003,6 → 27,6 ≥ 24)
+    # 3) без min(1824, …): aspect 3.9, font 9.8 → hero (без cap слот 2158,7 → 23,5 ≥ 20)
     no_cap = _mutant_build((
         "slot_w = min(limits['canvas_w'] - 2 * limits['canvas_pad'],\n"
         "                         SLIDE_HERO_HEIGHT_FRAC * SLIDE_HERO_BODY_H * aspect)",
         "slot_w = SLIDE_HERO_HEIGHT_FRAC * SLIDE_HERO_BODY_H * aspect",
     ))
-    cells = [_md_cell('# Слайд\n\nТезис'), _code_cell(_svg_output(390, 100, 12.4))]
-    assert _deck_of(cells, no_cap)['slides'][0]['layout'] == 'hero', 'мутант без min(1728, …) не дал hero'
+    cells = [_md_cell('# Слайд\n\nТезис'), _code_cell(_svg_output(390, 100, 9.8))]
+    assert _deck_of(cells, no_cap)['slides'][0]['layout'] == 'hero', 'мутант без min(1824, …) не дал hero'
     assert _deck_of(cells)['slides'][0]['layout'] == 'text'
 
 
@@ -1923,9 +1983,10 @@ def _guard_problems(vis09e_src, vis13_src, vis09b_src, vis09c_src, env01_src, ba
                                'def test_vis35_button_key_switch_and_static_reading():  # mutant', 1)
     if mut35 == vis09b_src or not mod_e._vis09b_guard_problems(mut35, vis09b_src):
         problems.append('VIS-127: _vis09b_guard_problems не ловит правку VIS-35')
-    mut_vis28 = vis09b_src.replace('_FONT_FACTS_JS = r"""', '_FONT_FACTS_JS = r"""/* mutant */', 1)
+    mut_vis28 = vis09b_src.replace('def test_vis27_tokens_canvas_16_9_and_css_vars():',
+                                    'def test_vis27_tokens_canvas_16_9_and_css_vars():  # mutant', 1)
     if mut_vis28 == vis09b_src or not mod_e._vis09b_guard_problems(mut_vis28, vis09b_src):
-        problems.append('VIS-127: _vis09b_guard_problems не ловит правку VIS-28 (_FONT_FACTS_JS)')
+        problems.append('VIS-127: _vis09b_guard_problems не ловит правку защищённой VIS-27')
     if not mod_e._vis09c_guard_problems(vis09c_src + '\n\ndef _unexpected_helper():\n    return 1\n', vis09c_src):
         problems.append('VIS-127: _vis09c_guard_problems разрешает новую функцию вне allowlist')
     if not mod_e._vis09b_guard_problems(vis09b_src + '\n\ndef _unexpected_helper():\n    return 1\n', vis09b_src):
@@ -1947,18 +2008,21 @@ def _guard_problems(vis09e_src, vis13_src, vis09b_src, vis09c_src, env01_src, ba
         problems.append('VIS-127: _vis13_guard_problems не требует VIS09C_VIS09F2_FNS при правке test_VIS09c')
     if not mod_e._vis13_guard_problems(vis13_src + '\n# mutant', vis13_src, vis09c_src, vis09c_src):
         problems.append('VIS-127: _vis13_guard_problems разрешает правку test_VIS13 без test_VIS09c')
-    # test_ENV01 guard: текущее дерево чисто (VIS-16 — +4 строки); мутанты — красные
-    if mod_e._env01_guard_problems(env01_src, base_env01_src, with_vis16=True):
-        problems.append(f'test_ENV01: {mod_e._env01_guard_problems(env01_src, base_env01_src, with_vis16=True)[:3]}')
+    # test_ENV01 guard: текущее дерево чисто (VIS-16 + VIS-19); мутанты — красные
+    if mod_e._env01_guard_problems(env01_src, base_env01_src, with_vis16=True, with_vis19=True):
+        problems.append(f'test_ENV01: {mod_e._env01_guard_problems(env01_src, base_env01_src, with_vis16=True, with_vis19=True)[:3]}')
     mut_no_e = env01_src.replace('    r"^tests/test_VIS09e\\.py$",\n', '', 1)
-    if mut_no_e == env01_src or not mod_e._env01_guard_problems(mut_no_e, base_env01_src, with_vis16=True):
+    if mut_no_e == env01_src or not mod_e._env01_guard_problems(mut_no_e, base_env01_src, with_vis16=True, with_vis19=True):
         problems.append('VIS-127: удаление строки VIS-09e из test_ENV01 не поймано')
     mut_no_f = env01_src.replace('    r"^tests/test_VIS09f\\.py$",\n', '', 1)
-    if mut_no_f == env01_src or not mod_e._env01_guard_problems(mut_no_f, base_env01_src, with_vis16=True):
+    if mut_no_f == env01_src or not mod_e._env01_guard_problems(mut_no_f, base_env01_src, with_vis16=True, with_vis19=True):
         problems.append('VIS-127: удаление строки VIS-09f из test_ENV01 не поймано')
+    mut_no_19 = env01_src.replace('    r"^tests/test_VIS19\\.py$",\n', '', 1)
+    if mut_no_19 == env01_src or not mod_e._env01_guard_problems(mut_no_19, base_env01_src, with_vis16=True, with_vis19=True):
+        problems.append('VIS-19: удаление строки VIS-19 (тест) из test_ENV01 не поймано')
     mut_extra = env01_src.replace('    r"^tests/test_VIS09f\\.py$",\n',
                                   '    r"^tests/test_VIS09f\\.py$",\n    r"^tests/test_OTHER\\.py$",\n', 1)
-    if mut_extra == env01_src or not mod_e._env01_guard_problems(mut_extra, base_env01_src, with_vis16=True):
+    if mut_extra == env01_src or not mod_e._env01_guard_problems(mut_extra, base_env01_src, with_vis16=True, with_vis19=True):
         problems.append('VIS-127: лишняя строка белого списка не поймана')
     return problems
 
@@ -2023,10 +2087,20 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
         r'|tests/fixtures/viz-figures-(?:pilot-)?baseline\.json$'
         r'|docs/decisions/(?:0047-visual-language|0034-lecture-environment)\.md$'
         r'|specs/VIS-16\.md$|reports/(?:coder|tester|reviewer)-VIS-16\.md$|reports/cycles/VIS-16-.*\.json$)')
+    # VIS-19 (§2 спеки): токены/генератор, слайд-часть env, ADR 0048, новый тест и ре-бейзлайн §9
+    vis19_rx = re.compile(
+        r'^(?:design/(?:tokens\.json|build_tokens\.py)$'
+        r'|env/(?:build\.py|js/deck\.js|css/app\.css|README\.md)$'
+        r'|docs/decisions/0048-slide-rules\.md$'
+        r'|specs/VIS-19\.md$|tests/test_VIS19\.py$'
+        r'|tests/(?:test_VIS09d|test_VIS135|test_VIS136)\.py$'
+        r'|reports/(?:coder|tester|reviewer)-VIS-19\.md$|reports/cycles/VIS-19-.*\.json$)')
     bad = []
     for p in changed:
         if p.startswith('1. Дизайн и анализ экспериментов/') and p.endswith('.ipynb') and p not in pilots:
             bad.append(p)
+        elif vis19_rx.match(p):
+            continue
         elif vis16_rx.match(p):
             continue
         elif p.startswith('figures/') and p not in ('figures/l02/manifest.json', 'figures/l16/manifest.json'):
@@ -2122,11 +2196,12 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
         assert len(_marked_cells(nb)) == want, (num, len(_marked_cells(nb)))
     assert len(json.loads(_pilot_nb_path('02').read_text(encoding='utf-8'))['cells']) == 118
     assert len(json.loads(_pilot_nb_path('16').read_text(encoding='utf-8'))['cells']) == 72
-    # test_ENV01: VIS-16 — ровно +4/-0 строк; блок VIS-09f 4 строки; от 8ebcf37 +23/-0
+    # test_ENV01: VIS-16 (+4) и VIS-19 (+5: спека, тест, отчёты, циклы, ADR 0048) — ровно +9/-0 от PRE_F2;
+    # блоки VIS-09f/VIS-16/VIS-19 по одному разу; от 8ebcf37 +28/-0
     cur_env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     pre_env01 = _git_text(f'{PRE_F2}:tests/test_ENV01.py')
     assert pre_env01
-    assert _line_diff_counts(pre_env01, cur_env01) == (4, 0), _line_diff_counts(pre_env01, cur_env01)
+    assert _line_diff_counts(pre_env01, cur_env01) == (9, 0), _line_diff_counts(pre_env01, cur_env01)
     base_env01 = _git_text(f'{BASE}:tests/test_ENV01.py')
     assert base_env01
     rx = _allowed_rx_list(cur_env01)
@@ -2138,7 +2213,11 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
     for item in (r'^specs/VIS-16\.md$', r'^tests/test_VIS16\.py$',
                  r'^reports/(coder|tester|reviewer)-VIS-16\.md$', r'^reports/cycles/VIS-16-.*\.json$'):
         assert rx.count(item) == 1, (item, rx.count(item))
-    assert _line_diff_counts(base_env01, cur_env01) == (23, 0), _line_diff_counts(base_env01, cur_env01)
+    for item in (r'^specs/VIS-19\.md$', r'^tests/test_VIS19\.py$',
+                 r'^reports/(coder|tester|reviewer)-VIS-19\.md$', r'^reports/cycles/VIS-19-.*\.json$',
+                 r'^docs/decisions/0048-.*\.md$'):
+        assert rx.count(item) == 1, (item, rx.count(item))
+    assert _line_diff_counts(base_env01, cur_env01) == (28, 0), _line_diff_counts(base_env01, cur_env01)
 
 
 def test_inv_vis134_detector_synthetic_history(tmp_path):
@@ -2274,12 +2353,18 @@ def test_inv_vis134_guards_not_weakened_and_detectors():
     assert vis09e._VIS09D_F2_SHRUNK_OK == VIS09D_F2_SHRUNK_OK
     assert vis13.VIS09C_VIS09F_FNS == VIS13_VIS09F_FNS
     assert vis13.VIS09C_VIS09F2_FNS == VIS13_VIS09F2_FNS
-    # VIS-28-токены байт-равны базе
+    # VIS-28 пересмотрен под VIS-19: .mtight исключён из минимума, .katex == body, скрипты проверяются отдельно
     base_b = _git_text(f'{BASE}:tests/test_VIS09b.py')
     assert base_b
     b, c = _top_sources(base_b), _top_sources(cur_b)
-    for name in ('var:_FONT_FACTS_JS', 'fn:test_vis28_29_browser_font_scale_and_overflow_indicator'):
-        assert b.get(name) == c.get(name), f'{name} изменён'
+    facts = c.get('var:_FONT_FACTS_JS') or ''
+    for token in ("el.closest('.mtight')", 'katexBase', 'mtightMin'):
+        assert token in facts, f'_FONT_FACTS_JS не пересмотрен: нет {token!r}'
+    fn28 = c.get('fn:test_vis28_29_browser_font_scale_and_overflow_indicator') or ''
+    for token in ("facts['minSize'] >= n * facts['k'] - 0.5", "facts['katexBase']", "facts['mtightMin']",
+                  "facts['indicator']", "facts['overflow'] != 'hidden'"):
+        assert token in fn28, f'VIS-28 браузер потерял {token!r}'
+    assert b.get('var:_FONT_FACTS_JS') != facts, 'VIS-28 должен быть пересмотрен (не байт-равен базе)'
     # VIS-82-кортеж ('c15','c18','c100') и нет c101
     src82 = _func_sources(cur_c)['test_inv_vis82_hero_requires_svg_font_at_least_n']
     assert vis13.vis82_cell_problems(src82) == [], vis13.vis82_cell_problems(src82)
@@ -2320,8 +2405,8 @@ def test_inv_vis134_guards_not_weakened_and_detectors():
     mut_e = cur_e.replace("_VIS09D_F2_ALLOWED = {", "_VIS09D_F2_ALLOWED = {'fn:test_inv_vis100_x', ", 1)
     assert mut_e != cur_e
     assert _guard_problems(mut_e, cur_13, cur_b, cur_c, cur_env01, base_env01)
-    mut_e = cur_e.replace("_VIS09D_F2_SHRUNK_OK = {'l02': {10, 12, 13, 17, 21}, 'l16': set()}",
-                          "_VIS09D_F2_SHRUNK_OK = {'l02': {10, 12, 13, 17, 21, 22}, 'l16': set()}", 1)
+    mut_e = cur_e.replace("_VIS09D_F2_SHRUNK_OK = {'l02': {10, 13}, 'l16': set()}",
+                          "_VIS09D_F2_SHRUNK_OK = {'l02': {10, 13, 22}, 'l16': set()}", 1)
     assert mut_e != cur_e
     assert _guard_problems(mut_e, cur_13, cur_b, cur_c, cur_env01, base_env01)
     # 3) снятие проверки в _vis09c_guard_problems (return [] в начале)
@@ -2334,10 +2419,11 @@ def test_inv_vis134_guards_not_weakened_and_detectors():
     mut_13 = cur_13.replace(old_def13, old_def13 + '    return []\n', 1)
     assert mut_13 != cur_13
     assert _guard_problems(cur_e, mut_13, cur_b, cur_c, cur_env01, base_env01)
-    # 5) правка VIS-28 (_FONT_FACTS_JS)
-    mut_b = cur_b.replace('_FONT_FACTS_JS = r"""', '_FONT_FACTS_JS = r"""/* mutant */', 1)
+    # 5) правка защищённого узла VIS-35 (не из allowlist) — красная; VIS-28-токены пересмотрены отдельно
+    mut_b = cur_b.replace('def test_vis35_button_key_switch_and_static_reading():',
+                          'def test_vis35_button_key_switch_and_static_reading():  # mutant', 1)
     assert mut_b != cur_b
-    assert vis09e._vis09b_guard_problems(mut_b, cur_b), 'правка VIS-28-токенов не поймана'
+    assert vis09e._vis09b_guard_problems(mut_b, cur_b), 'правка VIS-35 не поймана'
     # 6) ослабление VIS-80 (снято равенство 39) — красный guard'у VIS-134
     mut_c = cur_c.replace('assert len(ai.PINNED_EDITS_VIS09C) == 39',
                           'assert len(ai.PINNED_EDITS_VIS09C) >= 0', 1)

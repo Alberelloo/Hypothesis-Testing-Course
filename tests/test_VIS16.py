@@ -506,9 +506,9 @@ def _hero_list(datas, build):
 
 
 def test_inv_vis147_layouts_heroes_and_fact(built_site):
-    """VIS-147: чтение 513, колода 503, l02 22, l16 17; пересчёт _deck_layout по 24 колодам даёт
-    {'title':202,'columns':38,'text':261,'hero':2}; герои ровно l02[7] c18 и l16[10] gen048; прочие text;
-    l02[6] c15, l02[20] c100, l08[18], l16[16] b10d-funnel, l02[14/17/18] — text; ячейки/text_chars не
+    """VIS-147 (VIS-19): чтение 513, колода 503, l02 22, l16 17; пересчёт _deck_layout по 24 колодам даёт
+    {'title':202,'columns':38,'text':259,'hero':4}; герои ровно l02[6] c15, l02[7] c18, l16[10] gen048,
+    l16[16] b10d-funnel; прочие text; l02[20] c100, l08[18], l02[14/17/18] — text; ячейки/text_chars не
     изменились (пересчёт совпадает; ноутбуки байт-равны базе — VIS-148)."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
@@ -524,16 +524,19 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     layouts = {}
     for s in (s for d in datas.values() for s in (d.get('deck') or {}).get('slides') or []):
         layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
-    assert layouts == {'title': 202, 'columns': 38, 'text': 261, 'hero': 2}, layouts
+    assert layouts == {'title': 202, 'columns': 38, 'text': 259, 'hero': 4}, layouts
     assert sum(layouts.values()) == 503
     heroes = _hero_list(datas, build)
-    assert heroes == [('l02', 7, 'c18'), ('l16', 10, 'gen048')], heroes
+    assert heroes == [('l02', 6, 'c15'), ('l02', 7, 'c18'), ('l16', 10, 'gen048'),
+                      ('l16', 16, 'b10d-funnel')], heroes
     # явно названные text-слайды
-    for slug, n in (('l02', 6), ('l02', 20), ('l08', 18), ('l16', 16), ('l02', 14), ('l02', 17), ('l02', 18)):
+    for slug, n in (('l02', 20), ('l08', 18), ('l02', 14), ('l02', 17), ('l02', 18)):
         s = datas[slug]['deck']['slides'][n]
         assert s.get('layout') == 'text', (slug, n, s.get('layout'))
-    # l02[6] c15, l02[20] c100, l16[16] b10d-funnel — text при кегле в фактическом слоте < N
-    for slug, n, cid in (('l02', 6, 'c15'), ('l02', 20, 'c100'), ('l16', 16, 'b10d-funnel')):
+    for slug, n in (('l02', 6), ('l16', 16)):
+        assert datas[slug]['deck']['slides'][n].get('layout') == 'hero', (slug, n)
+    # l02[20] c100 — text при кегле в фактическом слоте < N
+    for slug, n, cid in (('l02', 20, 'c100'),):
         cells = {c['i']: c for c in datas[slug]['cells']}
         rec = _recompute_layouts(datas[slug], build)
         fig_i = rec[n]['fig_idx'][0]
@@ -592,10 +595,10 @@ def test_inv_vis147_detectors_hero_mutants(built_site):
         rec = _recompute_layouts(d[slug], build)
         return cells[rec[n]['fig_idx'][0]]
 
-    # 1) min_font героя 12,0 → text
+    # 1) min_font героя 9,8 (ниже порога 9,87 для 02-7, слот 1824) → text
     d1 = copy.deepcopy(datas)
     c = hero_cell(d1, 'l02', 7)
-    c['figure_min_fonts'] = [12.0]
+    c['figure_min_fonts'] = [9.8]
     r = _recompute_layouts(d1['l02'], build)[7]
     assert r['layout'] == 'text', r
     # 2) aspect героя 1,1 → text
@@ -604,10 +607,10 @@ def test_inv_vis147_detectors_hero_mutants(built_site):
     c['figure_aspects'] = [1.1]
     r = _recompute_layouts(d2['l16'], build)[10]
     assert r['layout'] == 'text', r
-    # 3) подмена layout на hero у l02[6] и l08[18] — проверка красная
+    # 3) подмена layout на hero у l02[20] (c100, text) и l08[18] — проверка красная
     d3 = copy.deepcopy(datas)
-    d3['l02']['deck']['slides'][6]['layout'] = 'hero'
-    assert _layout_problems(d3, build, tokens), 'подмена layout l02[6] → hero не поймана'
+    d3['l02']['deck']['slides'][20]['layout'] = 'hero'
+    assert _layout_problems(d3, build, tokens), 'подмена layout l02[20] → hero не поймана'
     d4 = copy.deepcopy(datas)
     d4['l08']['deck']['slides'][18]['layout'] = 'hero'
     assert _layout_problems(d4, build, tokens), 'подмена layout l08[18] → hero не поймана'
@@ -659,30 +662,58 @@ GUARD_ALLOWED = {
     'tests/test_VIS01.py': {'fn:test_inv_4_vis22_adr_is_accepted_with_decisions', 'doc:module'},
     'tests/test_VIS09a.py': {'fn:vis25_adr_problems', 'fn:test_vis25_spec_consistent_with_adr0047_d6'},
     'tests/test_VIS09b.py': {'fn:test_vis30_hero_conditions_on_built_data', 'fn:_vis73_static_problems',
-                             'fn:_vis11_rebase_line'},
+                             'fn:_vis11_rebase_line',
+                             # VIS-19: шкала/pad/17 переменных/KaTeX = body/ellipsis .deck-block/ревизия 12
+                             'var:SLIDE_VAR_MAP', 'var:_FONT_FACTS_JS', 'fn:_canvas_problems',
+                             'fn:_font_problems', 'fn:_overflow_problems',
+                             'fn:_hero_slot_w', 'fn:test_vis28_29_browser_font_scale_and_overflow_indicator',
+                             'fn:test_vis28_detector_literal_and_below_min_and_n_read_from_tokens',
+                             'fn:test_vis28_browser_visible_text_mutant_and_hidden_mutant',
+                             'fn:test_vis30_synthetic_layout_rules',
+                             'fn:test_vis30_detector_mutant_hero_caught',
+                             'fn:test_vis30_detector_hero_svg_font_below_n_is_caught'},
     'tests/test_VIS11.py': {
-        'var:REBASE_REPLACEMENTS', 'fn:vis84_problems', 'fn:test_vis84_adr0034_deck_section_and_revision4',
-        'fn:vis85_problems', 'fn:test_vis85_adr0047_d8_section_and_revision9', 'fn:vis87_problems',
+        'var:REBASE_REPLACEMENTS', 'var:_CSS_PX_SECTIONS', 'fn:vis84_problems',
+        'fn:test_vis84_adr0034_deck_section_and_revision4', 'fn:vis85_problems',
+        'fn:test_vis85_adr0047_d8_section_and_revision9', 'fn:vis86_problems',
+        'fn:test_vis86_d8_consistent_with_tokens_and_code', 'fn:vis87_problems',
         'fn:test_vis87_pins_rebased_not_weakened', 'fn:test_vis84_detectors_mutants_are_caught',
-        'fn:test_vis85_detectors_mutants_are_caught', 'fn:test_vis87_detectors_weakening_is_caught'},
+        'fn:test_vis85_detectors_mutants_are_caught', 'fn:test_vis86_detectors_mutants_are_caught',
+        'fn:test_vis87_detectors_weakening_is_caught'},
     'tests/test_VIS07.py': {'var:VIOLATION_LIMITS', 'fn:test_inv_vis67_report_baselines_preview_consistent'},
     'tests/test_VIS08a.py': {'var:TOOL_SHA', 'fn:test_inv_vis95_manifests_fresh_and_tool_sha',
                              'fn:test_inv_vis96_report_baselines_preview'},
     'tests/test_VIS09c.py': {'var:TOOL_SHA', 'var:C100_LIGHT', 'var:C100_DARK', 'var:GEN026_LIGHT',
                              'var:GEN026_DARK', 'fn:test_inv_vis82_hero_requires_svg_font_at_least_n',
-                             'fn:test_inv_vis79_figures_rebuilt_bytes_unchanged'},
-    'tests/test_VIS09e.py': {'var:_VIS09C_ALLOWED_FNS', 'fn:_env01_guard_problems',
+                             'fn:test_inv_vis79_figures_rebuilt_bytes_unchanged',
+                             'fn:_hero_slot_w', 'fn:test_inv_82_detector_hero_low_svg_font_caught'},
+    'tests/test_VIS09e.py': {'var:_VIS09C_ALLOWED_FNS', 'var:_VIS09D_F2_ALLOWED', 'var:_VIS09D_F2_SHRUNK_OK',
+                             'var:_VIS09B_ALLOWED_FNS', 'fn:_env01_guard_problems',
                              'fn:test_inv_127_guards_not_weakened',
+                             'fn:_vis124_css_problems', 'fn:_vis124_js_problems',
+                             'fn:test_inv_vis124_structure_and_detectors',
+                             'fn:_overflow_bounds_problems', 'fn:test_inv_124_browser_overflow_bounds',
+                             'fn:test_inv_vis124_browser_detector_cap_removed_caught',
+                             'fn:_vis125_js_problems', 'fn:_vis125_css_problems',
                              'fn:test_inv_vis125_structure_data_and_detectors',
-                             'fn:test_inv_vis126_text_chars_without_url'},
+                             'fn:test_inv_vis126_text_chars_without_url',
+                             'fn:test_inv_vis126_detectors_links_and_hero_caught'},
     'tests/test_VIS09f.py': {
-        'var:VIS09C_ALLOWED_FNS', 'var:PROTECTED_VIS09C_FNS', 'var:PROTECTED_VIS09C_VARS',
+        'var:VIS09C_ALLOWED_FNS', 'var:VIS09B_ALLOWED_FNS', 'var:VIS09D_F2_ALLOWED', 'var:VIS09D_F2_SHRUNK_OK',
+        'var:PROTECTED_VIS09C_FNS', 'var:PROTECTED_VIS09C_VARS', 'var:_SLIDE_FACTS_JS',
+        'var:KATEX_RULE', 'var:OLD_KATEX_RULE',
         'fn:_guard_problems', 'fn:_vis146_manifest_problems', 'fn:_fig_tree_problems',
-        'fn:test_inv_vis146_rebuild_only_manifests', 'fn:test_inv_vis133_hero_formula_and_corpus',
+        'fn:test_inv_vis146_rebuild_only_manifests',
+        'fn:test_inv_vis130_browser_slides_and_reading',
+        'fn:_vis132_static_problems', 'fn:test_inv_vis132_katex_floor_static_and_detectors',
+        'fn:test_inv_vis132_browser_katex_floor_and_detector',
+        'fn:_vis133_static_problems', 'fn:_hero_slot_w', 'fn:_old_rule_heroes',
+        'fn:test_inv_vis133_hero_formula_and_corpus',
         'fn:test_inv_vis133_browser_l08_text_and_slot_width',
         'fn:test_inv_vis134_boundary_task_diff_and_frozen_corpus',
         'fn:test_inv_vis134_guards_not_weakened_and_detectors'},
     'tests/test_VIS15.py': {'var:VIS16_ENV01_RX', 'var:VIS16_ENV01_EXTRAS',
+                            'var:VIS19_ENV01_RX', 'var:VIS19_ENV01_EXTRAS',
                             'fn:_env01_allowlist_problems', 'fn:test_inv_vis142_env01_allowlist'},
     'tests/test_ENV58.py': {'var:C100_SHA256'},
     'tests/test_ENV29c.py': {'var:GEN026_SHA'},
@@ -797,24 +828,30 @@ def test_inv_vis148_boundaries_and_frozen_areas():
         lesson = build._find_lesson(slug)
         nb_sha = _sha_bytes(build._nb_path(lesson).read_bytes())
         assert m.get('notebook_sha256') == nb_sha, slug
-    # 3) замороженные области байт-равны базе
+    # 3) замороженные области байт-равны базе (кроме ровно путей VIS-19 §2: токены/генератор и слайд-часть env)
+    vis19_frozen = {'env/build.py', 'env/css/app.css', 'env/js/deck.js', 'env/README.md',
+                    'design/tokens.json', 'design/build_tokens.py'}
     frozen_prefixes = ('env/', 'design/', 'course_viz/', 'site/')
     base_files = (_git('ls-tree', '-r', '--name-only', BASE, '--', *frozen_prefixes) or b'').decode('utf-8').splitlines()
     for rel in base_files:
         cur = ROOT / rel
         if rel.endswith(('.pyc',)) or '/__pycache__/' in rel:
             continue
+        if rel in vis19_frozen:
+            continue
         assert cur.is_file() and _equal_base_bytes(rel, cur.read_bytes()), rel
-    # новых файлов в замороженных областях нет (кроме ignored)
+    # новых файлов в замороженных областях нет (кроме ignored и путей VIS-19)
     status = (_git('status', '--porcelain', '--', *frozen_prefixes) or b'').decode('utf-8').splitlines()
-    novi = [ln for ln in status if ln and not (ln.startswith('??') and '/__pycache__/' in ln)]
+    novi = [ln for ln in status
+            if ln and not (ln.startswith('??') and '/__pycache__/' in ln)
+            and (ln[3:] if len(ln) > 3 else ln) not in vis19_frozen]
     assert novi == [], f'изменения в замороженных областях: {novi[:5]}'
     frozen_exact = [
         'figures/build.py', 'figures/palette.py', 'figures/restyle.py', 'figures/restyle_gif.py',
         'figures/fix_dark_svg.py', 'figures/rc/matplotlibrc', 'figures/style/dark.mplstyle',
         'figures/heavy.json', 'figures/interact.json', 'figures/timeouts.json',
         'tests/exec_helpers.py', 'figures/viz/build_preview.py', 'tests/test_AI_core_untouched.py',
-        'tests/test_VIS135.py', 'tests/test_VIS136.py', 'tests/test_VIS13.py',
+        'tests/test_VIS13.py',
     ]
     for rel in frozen_exact:
         assert _equal_base_bytes(rel, (ROOT / rel).read_bytes()), rel
@@ -866,7 +903,7 @@ def test_inv_vis148_detectors_paths_and_guards():
     assert _outside_lines(base_src, GUARD_ALLOWED[rel]) != _outside_lines(mut, GUARD_ALLOWED[rel])
     # ослабление в разрешённом узле: снят assert ревизии в VIS-22
     weak01 = (ROOT / 'tests' / 'test_VIS01.py').read_text(encoding='utf-8').replace(
-        "assert 'принято' in head.lower() and re.search(r'утвержд', head.lower()) and 'ревизия 11' in head.lower(), head",
+        "assert 'принято' in head.lower() and re.search(r'утвержд', head.lower()) and 'ревизия 12' in head.lower(), head",
         "assert 'принято' in head.lower(), head", 1)
     assert weak01 != (ROOT / 'tests' / 'test_VIS01.py').read_text(encoding='utf-8')
     import test_VIS11 as vis11
@@ -878,10 +915,10 @@ def test_inv_vis148_detectors_paths_and_guards():
     nb_bytes = (ROOT / nb_rel).read_bytes()
     assert _equal_base_bytes(nb_rel, nb_bytes), nb_rel
     assert not _equal_base_bytes(nb_rel, nb_bytes + b'\n'), 'мутация ноутбука не поймана'
-    env_rel = 'env/build.py'
+    env_rel = 'env/serve.py'
     env_bytes = (ROOT / env_rel).read_bytes()
     assert _equal_base_bytes(env_rel, env_bytes), env_rel
-    assert not _equal_base_bytes(env_rel, env_bytes + b'\n'), 'мутация замороженного env/build.py не поймана'
+    assert not _equal_base_bytes(env_rel, env_bytes + b'\n'), 'мутация замороженного env/serve.py не поймана'
     runner_rel = 'figures/runner.py'
     assert not _equal_base_bytes(runner_rel, (ROOT / runner_rel).read_bytes()), \
         'runner.py должен отличаться от базы (изменённый TOOL_FILE)'
@@ -967,6 +1004,22 @@ VIS16_ENV01_EXTRAS = [
     r'    r"^reports/(coder|tester|reviewer)-VIS-16\.md$",',
     r'    r"^reports/cycles/VIS-16-.*\.json$",',
 ]
+# VIS-19: 4 строки блока VIS-19 в test_ENV01 (спека — в коммите 3595b99; тест, отчёты, циклы — кодер),
+# от BASE d9d7f07 — +8/-0 (VIS-16 ∪ VIS-19), от 7edd436 21/0, от 8ebcf37 27/0, от aa858c0 13/0.
+VIS19_ENV01_RX = [
+    r'^specs/VIS-19\.md$',
+    r'^tests/test_VIS19\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-19\.md$',
+    r'^reports/cycles/VIS-19-.*\.json$',
+    r'^docs/decisions/0048-.*\.md$',
+]
+VIS19_ENV01_EXTRAS = [
+    r'    r"^specs/VIS-19\.md$",',
+    r'    r"^tests/test_VIS19\.py$",',
+    r'    r"^reports/(coder|tester|reviewer)-VIS-19\.md$",',
+    r'    r"^reports/cycles/VIS-19-.*\.json$",',
+    r'    r"^docs/decisions/0048-.*\.md$",',
+]
 
 
 def _allowed_rx(src):
@@ -985,71 +1038,81 @@ def _diff_counts(base_src, cur_src):
 
 
 def test_inv_vis150_env01_allowlist_exact():
-    """VIS-150: ALLOWED_RX отличается от базы ровно +4/-0 строками VIS-16 в конце без комментариев; каждый
-    шаблон ровно 1 раз; прежние шаблоны не удалены и не переставлены; счётчики 17/23/9 в стражей."""
+    """VIS-150 (VIS-19): ALLOWED_RX отличается от базы d9d7f07 ровно +9/-0 строками (VIS-16 + VIS-19: спека,
+    тест, отчёты, циклы, ADR 0048) в конце без комментариев; каждый шаблон ровно 1 раз; прежние шаблоны не
+    удалены и не переставлены; счётчики 22/28/14; исторический PRE_F2 — 13/19."""
     cur_src = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     base_src = _git_text(BASE, 'tests/test_ENV01.py')
     assert base_src is not None
     cur_rx, base_rx = _allowed_rx(cur_src), _allowed_rx(base_src)
     assert cur_rx[:len(base_rx)] == base_rx, 'прежние шаблоны изменены/переставлены'
-    assert cur_rx[len(base_rx):] == VIS16_ENV01_RX, cur_rx[len(base_rx):]
-    for rx in VIS16_ENV01_RX:
+    assert cur_rx[len(base_rx):] == VIS16_ENV01_RX + VIS19_ENV01_RX, cur_rx[len(base_rx):]
+    for rx in VIS16_ENV01_RX + VIS19_ENV01_RX:
         assert cur_rx.count(rx) == 1, rx
     adds = [ln for ln in difflib.unified_diff(base_src.splitlines(), cur_src.splitlines(), lineterm='')
             if ln.startswith('+') and not ln.startswith('+++')]
-    assert [ln[1:] for ln in adds] == VIS16_ENV01_EXTRAS, adds
-    assert _diff_counts(base_src, cur_src) == (4, 0), _diff_counts(base_src, cur_src)
+    assert [ln[1:] for ln in adds] == VIS16_ENV01_EXTRAS + VIS19_ENV01_EXTRAS, adds
+    assert _diff_counts(base_src, cur_src) == (9, 0), _diff_counts(base_src, cur_src)
     # счётчики в test_VIS15 и test_VIS09e
     live = cur_src
-    for rev, want in (('7edd436', (17, 0)), ('8ebcf37', (23, 0))):
+    for rev, want in (('7edd436', (22, 0)), ('8ebcf37', (28, 0))):
         base = _git_text(rev, 'tests/test_ENV01.py')
         assert base is not None and _diff_counts(base, live) == want, (rev, _diff_counts(base, live))
     aa = _git_text('aa858c0', 'tests/test_ENV01.py')
-    assert aa is not None and _diff_counts(aa, live) == (9, 0), _diff_counts(aa, live)
-    # _env01_guard_problems: with_vis16=True (live) чисто; исторический PRE_F2 — прежние 13/19
+    assert aa is not None and _diff_counts(aa, live) == (14, 0), _diff_counts(aa, live)
+    # _env01_guard_problems: with_vis16/19=True (live) чисто; исторический PRE_F2 — прежние 13/19
     import test_VIS09e as vis09e
-    assert vis09e._env01_guard_problems(live, _git_text('7edd436', 'tests/test_ENV01.py'), with_vis16=True) == []
-    assert vis09e._env01_guard_problems(live, _git_text('8ebcf37', 'tests/test_ENV01.py'), with_vis16=True) == []
+    assert vis09e._env01_guard_problems(live, _git_text('7edd436', 'tests/test_ENV01.py'),
+                                        with_vis16=True, with_vis19=True) == []
+    assert vis09e._env01_guard_problems(live, _git_text('8ebcf37', 'tests/test_ENV01.py'),
+                                        with_vis16=True, with_vis19=True) == []
     pre_f2 = _git_text(PRE_F2, 'tests/test_ENV01.py')
     assert pre_f2 is not None
     assert _diff_counts(_git_text('7edd436', 'tests/test_ENV01.py'), pre_f2) == (13, 0)
     assert _diff_counts(_git_text('8ebcf37', 'tests/test_ENV01.py'), pre_f2) == (19, 0)
     assert vis09e._env01_guard_problems(pre_f2, _git_text('7edd436', 'tests/test_ENV01.py')) == []
     assert vis09e._env01_guard_problems(pre_f2, _git_text('8ebcf37', 'tests/test_ENV01.py')) == []
-    # test_VIS15: allowlist с блоками VIS-15 + VIS-16 (9 строк от aa858c0)
+    # test_VIS15: allowlist с блоками VIS-15 + VIS-16 + VIS-19 (13 строк от aa858c0)
     import test_VIS15 as vis15
     assert vis15._env01_allowlist_problems(live, aa) == []
-    # VIS-135/136 не изменены
+    # VIS-19: test_VIS135/136 — ре-бейзлайн каскада (разрешённые узлы — GUARD_ALLOWED; проверка в test_inv_vis148)
     for rel in ('tests/test_VIS135.py', 'tests/test_VIS136.py'):
         base = _git_bytes(BASE, rel)
-        assert base is not None and _sha_bytes(base) == _sha_bytes((ROOT / rel).read_bytes()), rel
+        assert base is not None and _sha_bytes(base) != _sha_bytes((ROOT / rel).read_bytes()), \
+            f'{rel}: VIS-19 должен был его ре-бейзлайнить'
     # tests/README.md обновлён (есть строка test_VIS16 и история VIS-16)
     readme = (TESTS / 'README.md').read_text(encoding='utf-8')
     assert 'tests/test_VIS16.py' in readme and 'VIS-16' in readme
 
 
 def test_inv_vis150_detectors_allowlist_blocks():
-    """VIS-150, детекторы: удаление/дубль/лишняя строка/комментарий в блоке VIS-16 — красные
-    (_env01_guard_problems with_vis16=True и _env01_allowlist_problems test_VIS15)."""
+    """VIS-150 (VIS-19), детекторы: удаление/дубль/лишняя строка/комментарий в блоках VIS-16 и VIS-19 — красные
+    (_env01_guard_problems with_vis16/19=True и _env01_allowlist_problems test_VIS15)."""
     import test_VIS09e as vis09e
     import test_VIS15 as vis15
     live = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     base7 = _git_text('7edd436', 'tests/test_ENV01.py')
     aa = _git_text('aa858c0', 'tests/test_ENV01.py')
     assert base7 and aa
-    for line in VIS16_ENV01_EXTRAS:
+    for line in VIS16_ENV01_EXTRAS + VIS19_ENV01_EXTRAS:
         mut = live.replace(line + '\n', '', 1)
         assert mut != live
-        assert vis09e._env01_guard_problems(mut, base7, with_vis16=True), f'удаление {line!r} не поймано'
+        assert vis09e._env01_guard_problems(mut, base7, with_vis16=True, with_vis19=True), \
+            f'удаление {line!r} не поймано'
         assert vis15._env01_allowlist_problems(mut, aa), f'удаление {line!r} не поймано (VIS-15)'
     dup = live.replace(VIS16_ENV01_EXTRAS[1] + '\n', VIS16_ENV01_EXTRAS[1] + '\n' + VIS16_ENV01_EXTRAS[1] + '\n', 1)
-    assert dup != live and vis09e._env01_guard_problems(dup, base7, with_vis16=True)
+    assert dup != live and vis09e._env01_guard_problems(dup, base7, with_vis16=True, with_vis19=True)
+    dup19 = live.replace(VIS19_ENV01_EXTRAS[1] + '\n', VIS19_ENV01_EXTRAS[1] + '\n' + VIS19_ENV01_EXTRAS[1] + '\n', 1)
+    assert dup19 != live and vis09e._env01_guard_problems(dup19, base7, with_vis16=True, with_vis19=True)
     extra = live.replace(VIS16_ENV01_EXTRAS[1] + '\n',
                          VIS16_ENV01_EXTRAS[1] + '\n    r"^tests/test_OTHER\\.py$",\n', 1)
-    assert extra != live and vis09e._env01_guard_problems(extra, base7, with_vis16=True)
+    assert extra != live and vis09e._env01_guard_problems(extra, base7, with_vis16=True, with_vis19=True)
     comment = live.replace(VIS16_ENV01_EXTRAS[0] + '\n',
                            '    # VIS-16\n' + VIS16_ENV01_EXTRAS[0] + '\n', 1)
-    assert comment != live and vis09e._env01_guard_problems(comment, base7, with_vis16=True)
+    assert comment != live and vis09e._env01_guard_problems(comment, base7, with_vis16=True, with_vis19=True)
+    comment19 = live.replace(VIS19_ENV01_EXTRAS[0] + '\n',
+                             '    # VIS-19\n' + VIS19_ENV01_EXTRAS[0] + '\n', 1)
+    assert comment19 != live and vis09e._env01_guard_problems(comment19, base7, with_vis16=True, with_vis19=True)
     # новый файл нарушает ENV-181 (литерал «slides <число>» в коде) — сканер test_ENV68
     import test_ENV68 as env68
     bad = 'def test_x():\n    assert "env: lessons 2, slides' + ' 7" in out\n'
@@ -1058,8 +1121,8 @@ def test_inv_vis150_detectors_allowlist_blocks():
 
 
 def test_inv_vis150_adr_pins_and_detectors():
-    """VIS-150: пины ревизий ADR (VIS-22/25/73/84/85/86/87) — 11/6 без ослабления; мутанты «ревизия 10» в
-    ADR 0047, «ревизия 5» в ADR 0034, «hero в корпусе 0» в D3.1, «ревизия 10» в tests/test_VIS01.py/09a —
+    """VIS-150 (VIS-19): пины ревизий ADR (VIS-22/25/73/84/85/86/87) — 12/7 без ослабления; мутанты «ревизия 13» в
+    ADR 0047, «ревизия 6» в ADR 0034, «hero в корпусе 3» в D3.1, «ревизия 11» в tests/test_VIS01.py/09a —
     красные (стражи VIS-11/09b/09a сами ловят)."""
     import test_VIS11 as vis11
     import test_VIS09b as vis09b
@@ -1074,28 +1137,28 @@ def test_inv_vis150_adr_pins_and_detectors():
     assert vis11.vis85_problems(adr47) == []
     assert vis11.vis87_problems(vis01, a09, b09) == []
     # видимые пины
-    assert 'ревизия 11' in adr47.splitlines()[2] or 'ревизия 11' in adr47.splitlines()[0]
-    assert 'ревизия 6' in '\n'.join(adr34.splitlines()[:5])
-    assert 'hero в корпусе 2' in adr34
-    assert 'ревизия 11' in vis01 and 'ревизия 10' not in vis01
-    assert 'ревизия 11' in a09 and 'ревизия 10' not in a09
+    assert 'ревизия 12' in adr47.splitlines()[2] or 'ревизия 12' in adr47.splitlines()[0]
+    assert 'ревизия 7' in '\n'.join(adr34.splitlines()[:5])
+    assert 'hero в корпусе 4' in adr34
+    assert 'ревизия 12' in vis01 and 'ревизия 11' not in vis01
+    assert 'ревизия 12' in a09 and 'ревизия 11' not in a09
     # мутанты
-    assert vis11.vis85_problems(adr47.replace('ревизия 11', 'ревизия 10', 1)), 'возврат 10 в ADR 0047 не пойман'
-    assert vis11.vis84_problems(adr34.replace('ревизия 6', 'ревизия 5', 1), build), \
-        'возврат 5 в ADR 0034 не пойман'
-    assert vis11.vis84_problems(adr34.replace('hero в корпусе 2', 'hero в корпусе 0'), build), \
-        'hero 0 в D3.1 не пойман'
-    assert vis11.vis87_problems(vis01.replace('ревизия 11', 'ревизия 10'), a09, b09), \
-        'ревизия 10 в test_VIS01 не поймана'
-    assert vis11.vis87_problems(vis01, a09.replace('ревизия 11', 'ревизия 10'), b09), \
-        'ревизия 10 в test_VIS09a не поймана'
+    assert vis11.vis85_problems(adr47.replace('ревизия 12', 'ревизия 11', 1)), 'возврат 11 в ADR 0047 не пойман'
+    assert vis11.vis84_problems(adr34.replace('ревизия 7', 'ревизия 6', 1), build), \
+        'возврат 6 в ADR 0034 не пойман'
+    assert vis11.vis84_problems(adr34.replace('hero в корпусе 4', 'hero в корпусе 3'), build), \
+        'hero 3 в D3.1 не пойман'
+    assert vis11.vis87_problems(vis01.replace('ревизия 12', 'ревизия 11'), a09, b09), \
+        'ревизия 11 в test_VIS01 не поймана'
+    assert vis11.vis87_problems(vis01, a09.replace('ревизия 12', 'ревизия 11'), b09), \
+        'ревизия 11 в test_VIS09a не поймана'
     tokens = json.loads((ROOT / 'design' / 'tokens.json').read_text(encoding='utf-8'))
     gen = (ROOT / 'design' / 'build_tokens.py').read_text(encoding='utf-8')
     assert vis09b._vis73_static_problems(tokens, gen, vis01) == []
-    assert vis09b._vis73_static_problems(tokens, gen, vis01.replace('ревизия 11', 'ревизия 10')), \
-        'VIS-73 не ловит ревизию 10 в test_VIS01'
-    # VIS-25 (ADR 0047 ревизия 11) и мутант
+    assert vis09b._vis73_static_problems(tokens, gen, vis01.replace('ревизия 12', 'ревизия 11')), \
+        'VIS-73 не ловит ревизию 11 в test_VIS01'
+    # VIS-25 (ADR 0047 ревизия 12) и мутант
     spec09 = (ROOT / 'specs' / 'VIS-09.md').read_text(encoding='utf-8')
     assert vis09a.vis25_adr_problems(spec09, adr47) == []
-    assert vis09a.vis25_adr_problems(spec09, adr47.replace('ревизия 11', 'ревизия 10', 1)), \
-        'VIS-25 не ловит ревизию 10 в ADR 0047'
+    assert vis09a.vis25_adr_problems(spec09, adr47.replace('ревизия 12', 'ревизия 11', 1)), \
+        'VIS-25 не ловит ревизию 11 в ADR 0047'

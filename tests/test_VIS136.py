@@ -228,10 +228,10 @@ def _const_value(src, name):
 # ---------------------------------------------------------------- VIS-137: структурный страж
 
 def _structure_problems(js, base_js):
-    """VIS-137: условие шрифтов в renderSlide до .deck-overflow и awaitSlideFonts(); байт-равенство
-    autoShrink/contentOverflow/fit и трёх функций VIS-135 базе c8ed12f."""
+    """VIS-137 (VIS-19): условие шрифтов в renderSlide до .deck-overflow и awaitSlideFonts(); байт-равенство
+    contentOverflow/fit и трёх функций VIS-135 базе c8ed12f; autoShrink разрешено менять (полы VIS-19)."""
     problems = []
-    for name in ('autoShrink', 'contentOverflow', 'fit',
+    for name in ('contentOverflow', 'fit',
                  'refreshSlideAfterFonts', 'awaitSlideFonts', 'watchSlideFonts'):
         base_body = _js_function_body(base_js, name)
         cur_body = _js_function_body(js, name)
@@ -239,6 +239,8 @@ def _structure_problems(js, base_js):
             problems.append(f'в базе {BASE} нет функции {name}()')
         elif cur_body != base_body:
             problems.append(f'{name}() изменена относительно {BASE}')
+    if _js_function_body(js, 'autoShrink') is None:
+        problems.append('deck.js: нет autoShrink()')
     render = _js_function_body(js, 'renderSlide') or ''
     if CONDITION not in render:
         problems.append('renderSlide: нет условия contentOverflow() && '
@@ -288,9 +290,9 @@ def test_inv_vis137_structure_and_mutants():
     mut = js.replace(CONDITION,
                      "if (contentOverflow() && (!document.fonts || document.fonts.status === 'loading')) {", 1)
     assert mut != js and _structure_problems(mut, base_js), 'подмена status === loaded не поймана'
-    # мутант 5: правка autoShrink — красный
-    mut = js.replace('    if (!contentOverflow()) return;\n', '', 1)
-    assert mut != js and _structure_problems(mut, base_js), 'правка autoShrink не поймана'
+    # мутант 5: правка защищённой функции fit (autoShrink с VIS-19 разрешено менять — проверка VIS-100) — красный
+    mut = js.replace('  const k = Math.min(vw / width, vh / height);', '  const k = vw / width;', 1)
+    assert mut != js and _structure_problems(mut, base_js), 'правка fit не поймана'
     # мутант 6: правка функции VIS-135 — красный
     refresh = _js_function_body(js, 'refreshSlideAfterFonts')
     assert refresh and '  renderSlide();\n' in refresh
@@ -347,6 +349,7 @@ _MEASURE_JS = r"""(() => {
   const titleEl = canvas.querySelector('.deck-title');
   return {
     title: cs.getPropertyValue('--slide-font-title').trim(),
+    lead: cs.getPropertyValue('--slide-font-lead').trim(),
     bodyFont: cs.getPropertyValue('--slide-font-body').trim(),
     contentBottom,
     bodyClientHeight: body ? body.clientHeight : null,
@@ -427,11 +430,12 @@ def _assert_no_overflow(facts, label):
 
 
 def test_inv_vis137_browser_cold_deep_link_16_14(built_site):
-    """VIS-137 (холодный 16-14, факт f2): до fonts.loaded индикатора нет; 16-14 (426 знаков) на fallback-шрифте
-    не переполнен (факт f2: contentBottom ≤ bodyClientHeight); после fonts.ready — title 64, body 36, 0
-    переполнения, индикатор false, URL сохранён, без resize."""
+    """VIS-137 (холодный 16-14, VIS-19): до fonts.loaded индикатора нет; 16-14 (426 знаков) на fallback-шрифте
+    не переполнен (contentBottom ≤ bodyClientHeight); после fonts.ready — дефолтные title/body из токенов
+    (56/32), 0 переполнения, индикатор false, URL сохранён, без resize."""
     env26 = _browser()
     env_dir = _built_env(built_site)
+    fonts = _slide_fonts()
     facts = {}
     with env26._static_server(env_dir) as origin:
         with env26._headless() as cdp:
@@ -451,8 +455,8 @@ def test_inv_vis137_browser_cold_deep_link_16_14(built_site):
             for key in ('search', 'hash', 'theme', 'scrollY', 'k', 'titleText'):
                 assert after[key] == before[key], \
                     f'{key} изменился после пересчёта по шрифтам: {before} -> {after}'
-            assert (after['title'], after['bodyFont']) == ('64px', '36px'), \
-                f'l16[14]: ожидалось title 64px / body 36px (факт f2), факт {after}'
+            assert (after['title'], after['bodyFont']) == (f'{fonts["title"]}px', f'{fonts["body"]}px'), \
+                f'l16[14]: ожидалось title/body {fonts["title"]}/{fonts["body"]}px (VIS-19), факт {after}'
             assert after['search'] == '?view=slides&slide=14', after['search']
             assert after['hash'] == '#l16', after['hash']
             _assert_no_overflow(after, 'l16[14]')
@@ -470,8 +474,9 @@ def test_inv_vis137_browser_cold_deep_link_16_14(built_site):
 
 
 def test_inv_vis137_browser_cold_deep_link_02_19(built_site):
-    """VIS-137 (холодный 02-21, бывш. 02-19): до fonts.loaded индикатора нет; после fonts.ready — title−4/body−4,
-    0 переполнения, индикатор false, URL сохранён."""
+    """VIS-137 (холодный 02-21, бывш. 02-19, VIS-19): до fonts.loaded индикатора нет; после fonts.ready —
+    дефолтные title/body из токенов (56/32: слайд влезает без autoShrink), 0 переполнения, индикатор false,
+    URL сохранён."""
     env26 = _browser()
     env_dir = _built_env(built_site)
     fonts = _slide_fonts()
@@ -489,8 +494,8 @@ def test_inv_vis137_browser_cold_deep_link_02_19(built_site):
             _eval_await(env26, cdp, 'document.fonts.ready.then(() => true)')
             _settle(env26, cdp)
             after = _measure(env26, cdp)
-            assert (after['title'], after['bodyFont']) == (f'{fonts["title"] - 4}px', f'{fonts["body"] - 4}px'), \
-                f'l02[21]: ожидалось title {fonts["title"] - 4}px / body {fonts["body"] - 4}px, факт {after}'
+            assert (after['title'], after['bodyFont']) == (f'{fonts["title"]}px', f'{fonts["body"]}px'), \
+                f'l02[21]: ожидалось title {fonts["title"]}px / body {fonts["body"]}px, факт {after}'
             assert after['search'] == '?view=slides&slide=21', after['search']
             assert after['hash'] == '#l02', after['hash']
             _assert_no_overflow(after, 'l02[21]')
@@ -512,6 +517,7 @@ def test_inv_vis137_browser_cold_deep_link_l11_5(built_site):
     индикатора нет; после fonts.ready переполнение остаётся, индикатор true, URL сохранён."""
     env26 = _browser()
     env_dir = _built_env(built_site)
+    n = _min_font()
     facts = {}
     with env26._static_server(env_dir) as origin:
         with env26._headless() as cdp:
@@ -530,6 +536,8 @@ def test_inv_vis137_browser_cold_deep_link_l11_5(built_site):
             assert after['hash'] == '#l11', after['hash']
             assert _overflow_present(after), f'l11[5]: переполнения после fonts.loaded нет: {after}'
             assert after['indicator'] is True, f'l11[5]: индикатор после fonts.loaded не показан: {after}'
+            assert (after['title'], after['lead'], after['bodyFont']) == (
+                f'{n + 8}px', f'{n + 4}px', f'{n}px'), f'l11[5]: полы VIS-19 не достигнуты: {after}'
             facts = {
                 'before': {k: before[k] for k in ('title', 'bodyFont', 'contentBottom', 'bodyClientHeight',
                                                   'indicator', 'fonts', 'search', 'hash')},
@@ -579,16 +587,19 @@ def _warm_measure(env26, cdp, origin, slug, cell_id, slide_n):
 
 
 def test_inv_vis137_browser_warm_path(built_site):
-    """VIS-137 (тёплый путь, f2): свежий профиль → чтение → ячейка в видимую область → клик #btn-slides без
-    resize: l11[5] (cell-17) — переполнение и индикатор true (02-1 после разбивки больше не переполнен);
-    закрытое вью на loadingdone — no-op."""
+    """VIS-137 (тёплый путь, VIS-19): свежий профиль → чтение → ячейка в видимую область → клик #btn-slides без
+    resize: l11[5] (cell-17) — переполнение, индикатор true, полы autoShrink N+8/N+4/N; закрытое вью на
+    loadingdone — no-op."""
     env26 = _browser()
     env_dir = _built_env(built_site)
+    n = _min_font()
     with env26._static_server(env_dir) as origin:
         with env26._headless() as cdp:
             f11 = _warm_measure(env26, cdp, origin, 'l11', 'cell-17', 5)
     assert f11['indicator'] is True, f'тёплый l11[5]: индикатор не показан: {f11}'
     assert _overflow_present(f11), f'тёплый l11[5]: переполнение не найдено: {f11}'
+    assert (f11['title'], f11['lead'], f11['bodyFont']) == (
+        f'{n + 8}px', f'{n + 4}px', f'{n}px'), f'тёплый l11[5]: полы VIS-19 не достигнуты: {f11}'
     facts = {
         'warm_l11_5': {k: f11[k] for k in ('title', 'bodyFont', 'contentBottom', 'bodyClientHeight',
                                            'indicator', 'search', 'hash', 'k')},

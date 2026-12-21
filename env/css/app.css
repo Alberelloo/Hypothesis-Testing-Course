@@ -85,17 +85,21 @@
 :root {
   --slide-canvas-w: 1920px;
   --slide-canvas-h: 1080px;
-  --slide-canvas-pad: 96px;
+  --slide-canvas-pad: 48px;
   --slide-canvas-min-width: 1280px;
-  --slide-font-title: 64px;
-  --slide-font-lead: 44px;
-  --slide-font-body: 36px;
-  --slide-font-caption: 24px;
-  --slide-font-min: 24px;
+  --slide-font-title: 56px;
+  --slide-font-lead: 40px;
+  --slide-font-body: 32px;
+  --slide-font-caption: 20px;
+  --slide-font-min: 20px;
   --slide-hero-max-text-chars: 280;
   --slide-hero-min-aspect: 1.2;
   --slide-layout-columns-max: 2;
   --slide-layout-measure-chars: 70;
+  --slide-footer-height: 44px;
+  --slide-footer-gap: 12px;
+  --slide-figure-text-height: 55;
+  --slide-fill-min-ratio: 0.7;
 }
 /* @tokens:slide:end */
 
@@ -105,7 +109,9 @@
    страницы отдельным контейнером; DOM чтения не разрушается (переключение видов без перезагрузки). Кегль
    любого текста слайда ≥ N = --slide-font-min: все правила font-size слайдового блока — var(--slide-*).
    Печати/PDF нет (VIS-37). max-height у фигур нет (ENV-27): фигуру вписывает слот-контейнер.
-   Переполнение не обрезается (overflow не hidden) и не масштабируется ниже N — его показывает .deck-overflow. */
+   Переполнение тела не обрезается (overflow не hidden) и не масштабируется ниже N — его показывает .deck-overflow.
+   VIS-19 (ADR 0048): шкала 56/40/32/20/20, pad 48, футер block-label/dots/номер (44 + gap 12), фигура 55% тела
+   с текстом, .katex = body (скрипты — естественные 0.5em), left-align по умолчанию, вложенные списки. */
 #btn-slides {
   position: fixed;
   right: 3.4rem;
@@ -175,13 +181,69 @@ body.slides-view #btn-toc { display: none; }
   flex-direction: column;
   gap: calc(var(--slide-canvas-pad) / 4);
   container-type: size;
+  text-align: left;
 }
 .deck-cell { margin: 0; min-width: 0; }
+/* VIS-19: оксфордский футер — блок-подпись слева, точки и номер по центру, правая колонка пустая
+   (фиксированные .deck-controls справа-снизу не перекрывают номер). Вне .deck-body: в замер переполнения
+   не входит, высота и отступ зарезервированы flex-ом. */
+.deck-footer {
+  flex: none;
+  align-self: stretch;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: var(--slide-footer-height);
+  margin-top: var(--slide-footer-gap);
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: var(--slide-font-caption);
+  line-height: 1;
+  text-align: left;
+  min-width: 0;
+}
+.deck-block {
+  grid-column: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.deck-progress {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  min-width: 0;
+  white-space: nowrap;
+}
+.deck-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+}
+.deck-dot {
+  display: inline-block;
+  width: 0.4em;
+  height: 0.4em;
+  border-radius: 50%;
+  background: var(--border);
+}
+.deck-dot-current { background: var(--text); }
+.deck-num {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 .deck-canvas .markdown {
   color: var(--text);
   font-family: var(--font);
   font-size: var(--slide-font-body);
   line-height: 1.35;
+  text-align: left;
 }
 .deck-canvas p,
 .deck-canvas li,
@@ -213,17 +275,35 @@ body.slides-view #btn-toc { display: none; }
 .deck-canvas .error {
   font-size: var(--slide-font-caption);
 }
-.deck-canvas .katex { font-size: var(--slide-font-title); }
+/* VIS-19: математика = текст (правило 15): база формулы как body, скрипты KaTeX — естественные 0.5em
+   из вендорного katex.min.css; правила для скриптов здесь не добавляются (никаких переопределений). */
+.deck-canvas .katex { font-size: var(--slide-font-body); }
+/* VIS-19: вложенные списки markdown-it (правило 7): отступ и зазор, маркер — muted. */
+.deck-canvas .markdown ul,
+.deck-canvas .markdown ol {
+  margin: 0.35em 0;
+  padding-left: 1.4em;
+}
+.deck-canvas .markdown li + li { margin-top: 0.25em; }
+.deck-canvas .markdown li > ul,
+.deck-canvas .markdown li > ol { margin: 0.2em 0 0; padding-left: 1.3em; }
+.deck-canvas .markdown li::marker { color: var(--muted); }
+/* VIS-19: центрирование — только явная раскладка title; футер остаётся внизу (margin auto у title/body). */
 .deck-canvas[data-layout="title"] {
-  justify-content: center;
   align-items: center;
   text-align: center;
 }
+.deck-canvas[data-layout="title"] .deck-title { margin-top: auto; }
 .deck-canvas[data-layout="title"] .deck-body {
   flex: 0 1 auto;
   align-items: center;
+  margin-bottom: auto;
   container-type: normal;
+  text-align: center;
 }
+.deck-canvas[data-layout="title"] .markdown,
+.deck-canvas[data-layout="title"] .deck-title { text-align: center; }
+.deck-canvas[data-layout="title"] .deck-footer { text-align: left; }
 .deck-canvas[data-layout="title"] p,
 .deck-canvas[data-layout="title"] li { font-size: var(--slide-font-lead); }
 .deck-canvas[data-layout="text"] .deck-body .markdown {
@@ -265,11 +345,12 @@ body.slides-view #btn-toc { display: none; }
   height: min(100cqh, calc((100cqw - var(--slide-canvas-pad)) / var(--slide-layout-columns-max)
     / var(--figure-aspect, 1.6)));
 }
-/* VIS-09e: фигура в text-слое при наличии текста (≥2 непустых .deck-cell) — не выше 30% тела. */
+/* VIS-19: фигура в text-слое при наличии текста (≥2 непустых .deck-cell) — до 55% тела (--slide-figure-text-height),
+   но не шире тела по пропорции; без max-height и обрезки. */
 .deck-canvas[data-layout="text"] .deck-body.deck-body-with-text figure.figure-svg img,
 .deck-canvas[data-layout="text"] .deck-body.deck-body-with-text figure.figure img,
 .deck-canvas[data-layout="text"] .deck-body.deck-body-with-text figure.figure-media img {
-  height: min(30cqh, calc(100cqw / var(--figure-aspect, 1.6)));
+  height: min(calc(var(--slide-figure-text-height) * 1cqh), calc(100cqw / var(--figure-aspect, 1.6)));
 }
 /* VIS-09e: две фигуры одной code-ячейки — сетка 2 колонок; высота картинки — от ширины колонки. */
 .deck-canvas[data-layout="text"] .deck-figure-grid {
@@ -283,8 +364,8 @@ body.slides-view #btn-toc { display: none; }
 .deck-canvas[data-layout="text"] .deck-body .deck-figure-grid figure.figure-svg img,
 .deck-canvas[data-layout="text"] .deck-body .deck-figure-grid figure.figure img,
 .deck-canvas[data-layout="text"] .deck-body .deck-figure-grid figure.figure-media img {
-  height: min(30cqh, calc((100cqw - var(--slide-canvas-pad)) / var(--slide-layout-columns-max)
-    / var(--figure-aspect, 1.6)));
+  height: min(calc(var(--slide-figure-text-height) * 1cqh),
+    calc((100cqw - var(--slide-canvas-pad)) / var(--slide-layout-columns-max) / var(--figure-aspect, 1.6)));
 }
 .deck-overflow {
   position: absolute;
@@ -353,7 +434,7 @@ body.slides-view #btn-toc { display: none; }
   color: var(--text);
   font-family: var(--font);
   font-size: var(--slide-font-lead);
-  text-align: center;
+  text-align: left;
 }
 .deck-layer.deck-too-narrow .deck-narrow { display: flex; }
 .deck-layer.deck-too-narrow .deck-stage { display: none; }

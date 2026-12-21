@@ -262,8 +262,9 @@ function contentOverflow() {
 }
 
 // VIS-09d: авто-уменьшение кегля текста при переполнении. Уменьшаются только текстовые переменные
-// (заголовок/KaTeX, подзаголовок, тело); caption уже равен N и не трогается, фигуры не масштабируются.
-// Ступени 4 px: значение = max(N, дефолт − 4·s), N = --slide-font-min. Ни одна ступень не ниже N.
+// (заголовок, подзаголовок, тело); caption уже равен N и не трогается, фигуры не масштабируются.
+// VIS-19 (ADR 0048): ступени 4 px, полы — title N + 2·4, lead N + 4, body N; на каждом шаге title > body
+// и title ≥ lead ≥ body ≥ caption ≥ N. KaTeX-пола title ≥ 2N нет: .katex = body, скрипты — естественные 0.5em.
 const SHRINK_STEP = 4;
 const SHRINK_VARS = ['--slide-font-title', '--slide-font-lead', '--slide-font-body'];
 
@@ -278,14 +279,14 @@ function autoShrink() {
   let steps = 0;
   for (const name of SHRINK_VARS) {
     defaults[name] = cssPx(name);
-    steps = Math.max(steps, Math.ceil(Math.max(0, defaults[name] - min) / SHRINK_STEP));
+    const floor = name === '--slide-font-title' ? min + 2 * SHRINK_STEP
+      : name === '--slide-font-lead' ? min + SHRINK_STEP : min;
+    steps = Math.max(steps, Math.ceil(Math.max(0, defaults[name] - floor) / SHRINK_STEP));
   }
-  // KaTeX рисует скрипты (`.mtight`) кеглем 0.5em от `.katex`: на слайдах с формулой пол кегля
-  // заголовка — 2N, иначе видимый текст формулы ушёл бы ниже N (VIS-28).
-  const hasKatex = !!canvas.querySelector('.katex');
   for (let s = 1; s <= steps; s++) {
     for (const name of SHRINK_VARS) {
-      const floor = name === '--slide-font-title' && hasKatex ? min * 2 : min;
+      const floor = name === '--slide-font-title' ? min + 2 * SHRINK_STEP
+        : name === '--slide-font-lead' ? min + SHRINK_STEP : min;
       const value = Math.max(floor, defaults[name] - SHRINK_STEP * s);
       canvas.style.setProperty(name, value + 'px');
     }
@@ -345,6 +346,32 @@ function renderSlide() {
   }
   body.classList.toggle('deck-body-with-text', body.children.length > 1);
   canvas.appendChild(body);
+  // VIS-19: футер (ADR 0048) — block-label, точки по числу слайдов колоды и номер N / M; вне .deck-body,
+  // пересобирается на каждом рендере; savedSlide/переходы/URL не трогает.
+  const footer = document.createElement('div');
+  footer.className = 'deck-footer';
+  const block = document.createElement('div');
+  block.className = 'deck-block';
+  block.textContent = slide.section || '';
+  footer.appendChild(block);
+  const progress = document.createElement('div');
+  progress.className = 'deck-progress';
+  const dots = document.createElement('div');
+  dots.className = 'deck-dots';
+  const total = deck.slides.length;
+  for (let i = 0; i < total; i++) {
+    const dot = document.createElement('span');
+    dot.className = 'deck-dot' + (i === current ? ' deck-dot-current' : '');
+    if (i === current) dot.setAttribute('aria-current', 'step');
+    dots.appendChild(dot);
+  }
+  progress.appendChild(dots);
+  const num = document.createElement('div');
+  num.className = 'deck-num';
+  num.textContent = (current + 1) + ' / ' + total;
+  progress.appendChild(num);
+  footer.appendChild(progress);
+  canvas.appendChild(footer);
   if (stage) {
     stage.textContent = '';
     stage.appendChild(canvas);
