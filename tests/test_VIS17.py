@@ -53,6 +53,10 @@ ADR48 = ROOT / 'docs' / 'decisions' / '0048-slide-rules.md'
 CODER_MD = ROOT / 'reports' / 'coder-VIS-17.md'
 BASE = 'f4a19f6'      # база фактов VIS-17 (закрытие VIS-20)
 START17 = '8389bc5'   # HEAD на старте реализации VIS-17
+# Закрывающий коммит VIS-17 (отчёт тестера): лог-скан диффа VIS-17 ограничен START17..END17. Закрывающий коммит
+# формана d12eec4 («VIS-17: закрытие …; VIS-22: спека + белый список …») добавляет specs/VIS-22.md — это учёт VIS-22,
+# а не дифф VIS-17 (в whitelist VIS-17 specs/VIS-22.md не входит и не должен).
+END17 = 'c673451'
 OLD = '8389bc5'       # старые SVG (до перевыгонки VIS-17)
 MIN_FONT = 13.0
 TOOL_SHA = '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
@@ -1043,10 +1047,12 @@ ACCOUNTING_PATHS = ('IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md')   # тольк
 
 
 def _changed_paths():
-    """Пути диффа VIS-17: коммиты `VIS-17:` после START17 + рабочее дерево (dirty/untracked); учётные пути
-    формана (бэклог/PROGRESS) в дифф кода не входят (как accounting в VIS-20)."""
+    """Пути диффа VIS-17: коммиты `VIS-17:` в диапазоне START17..END17 (закрывающий коммит VIS-17 — отчёт тестера;
+    более поздние коммиты формана с темой «VIS-17:», например d12eec4 с specs/VIS-22.md, диффу VIS-17 не
+    приписываются) + рабочее дерево (dirty/untracked); учётные пути формана (бэклог/PROGRESS) в дифф кода не
+    входят (как accounting в VIS-20)."""
     changed = set()
-    log = _git('log', '--format=%H%x00%s', f'{START17}..HEAD') or b''
+    log = _git('log', '--format=%H%x00%s', f'{START17}..{END17}') or b''
     for ln in log.decode('utf-8', 'replace').splitlines():
         if not ln:
             continue
