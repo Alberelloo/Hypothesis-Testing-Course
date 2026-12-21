@@ -2,7 +2,9 @@
 
 **Спека:** `specs/VIS-20.md` · **База:** `7df027d` (закрытие VIS-19) · **Спека-коммит:** `aadbfe4` ·
 **Коммиты реализации (тема `VIS-20:`):** `963b215` (часть 1: ноутбуки, ADR, манифесты, слой, ре-бейзлайн §9),
-`1e9c386` (часть 2: `tests/test_VIS20.py`, завершение ре-бейзлайна), финальный коммит с этим отчётом — см. `git log`.
+`1e9c386` (часть 2: `tests/test_VIS20.py`, завершение ре-бейзлайна), `647cffc` (часть 3: финальные тесты,
+браузерные ре-бейзлайны, отчёт), `0c71624` (часть 4: VIS-130/133/143/148, слои VIS-97/99),
+`314416b` (часть 5: чистка ре-бейзлайна VIS-97/99/130/148).
 
 ## Что сделано (по §4–§5 спеки)
 
@@ -148,4 +150,36 @@
   **27 passed, 42 deselected** (последние строки — `log-browser-affected3.txt`).
 - `design/build_tokens.py --check`: `design/tokens.json: OK`, rc=0.
 - `site/build_site.py` нативно: `env: lessons 24, slides 512`, rc=0.
-- Docker (задетые файлы, `-m "not slow"`): см. `site_out/vis20/log-docker-full.txt` (итог — в финальном сообщении).
+- Нативно, полный контур задетых файлов (`test_VIS09f`, `135`, `136`, `15`, `16`, `11`, `01`, `09a`, `13`, `08a`,
+  `ENV01`, `ENV58`, `ENV29c`, `B04`, `Q11`, `Q16`, `ENV06`, `VIS20`, `VIS19`, `VIS09b`, `09c`, `09d`, `09e`;
+  `-m "not slow"`): **375 passed, 3 deselected**; единственное падение — `test_inv_vis95_build_verify`:
+  `docker inspect` из Python в этой среде запрещён (`permission denied … dockerDesktopLinuxEngine`); в Docker-контейнере
+  этот тест **skip** (в контейнере нет docker CLI) — среда не позволяет подтвердить его ни нативно, ни в Docker.
+- Docker, блок 1 (`test_VIS20.py test_VIS19.py test_ENV01.py test_VIS11.py test_VIS09a.py`, `-m "not slow"`):
+  `58 passed, 10 skipped in 361.56s` (скипы — браузерные тесты, в контейнере нет Chrome).
+- Docker, блок 2 (core targeted, VIS-08a VIS-97/99, `ENV58/ENV29c/B04/Q11/Q16/ENV06`): см.
+  `site_out/vis20/log-docker-block2-*.txt`.
+- Примечание: полный Docker-прогон всех 24 файлов был начат, но за 26 минут прошёл только 15% (медленное
+  монтирование Windows-диска в контейнер), поэтому заменён блочным контуром; нативный полный контур по тем же файлам
+  (включая Chrome) — 375 passed (см. выше).
+
+### Дополнительные ре-бейзлайны, найденные полным нативным прогоном (части 4–5)
+
+- `test_VIS09c`: герой `('l16', 15)`; `test_VIS09e`: VIS-123 — 16-14 теперь ATX H3 (дубль в `dupHeadings`, не
+  `dupLeads`), source-проверки по id (`c110`, `b10d-estimate-res-md`, `b10d-estimate-res-md-2` — fragment-список),
+  16-15 hero; VIS-125 — герой l16[15]; VIS-126 — 16-15 (212, hero).
+- `test_VIS09f`: VIS-130 — слайд 02-11: `2GdBVwDU2DAP` теперь i=44 (execute_result text/plain), stream-слайды 16
+  [7,13,15]; VIS-133 — герой l16[15], layouts 194/38/266/4, переезды (`l02[6]`, `l16[15]`); VIS-123/VIS-130
+  браузерные — см. выше (`#cell-44`, identity-детектор 02-20).
+- `test_VIS16`: VIS-143 — для l02/l16 `notebook_sha256` сверяется с текущим файлом (не с base VIS-16);
+  VIS-148 — `GUARD_ALLOWED` дополнен узлами `test_VIS09e` (`test_inv_123_titles_and_sources_unchanged`,
+  `test_inv_vis123_browser_detector_no_strip_mutant_caught`), `test_VIS09f` (`_vis130_data_problems`), детектор
+  «ослабление ревизии VIS-22» ждёт `ревизия 13`; артефактные untracked `tmp*`-каталоги тестового прогона в корне
+  игнорируются (не файлы задачи).
+- `test_VIS08a`: VIS-97 пропускает ячейки, чей текущий sha равен записи VIS-20 (проверяются слоем VIS-20);
+  VIS-99 для 16 исключает 13 новых VIS-20-ячеек из проекции PRE (они вне `INSERTED_CELL_IDS`, т.к. 16 вне ядра).
+- `test_VIS19`: VIS-162 — grid-ячейка ищется по `grid` (02-14/17/18 теперь имеют лид-ячейку перед фигурой);
+  VIS-165 — детекторы «пропавший слайд» проверяются на синтетической непустой базе (реестры пусты).
+- `test_VIS09f`: VIS-134 — при снятии критического токена `== 53`/`== 36` мутация делается внутри функции
+  `test_inv_vis99_slideshow_unchanged` (первое вхождение в файле — другой тест).
+- `test_VIS135`/`136`: warm-path — `cell-74` (16-14) и `cell-121` (02-21) — новые raw-индексы ячеек.
