@@ -1108,6 +1108,7 @@ ALLOWED_RX = [
     r"^reports/(coder|tester|reviewer)-VIS-19\.md$",
     r"^reports/cycles/VIS-19-.*\.json$",
     r"^docs/decisions/0048-.*\.md$",
+    r"^specs/VIS-20\.md$",
 ]
 
 
