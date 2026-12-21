@@ -601,10 +601,24 @@ def _vis17_figures_changed_problems(slug, man, base_man, allowed_cells):
     return problems
 
 
+def _strip_timings(obj):
+    """Манифест без полей времени прогона (t_first/t_frames): при перевыгонке VIS-17 меняются только они."""
+    if isinstance(obj, dict):
+        return {k: _strip_timings(v) for k, v in obj.items() if k not in ('t_first', 't_frames')}
+    if isinstance(obj, list):
+        return [_strip_timings(v) for v in obj]
+    return obj
+
+
 def _manifest_problems(slug, man, base_man, nb_sha, fignorm, figures_changed=()):
     problems = []
     diff = sorted(k for k in set(man) | set(base_man) if man.get(k) != base_man.get(k))
+    interact_changed = man.get('interact') != base_man.get('interact')
+    interact_ok = _strip_timings(man.get('interact')) == _strip_timings(base_man.get('interact'))
     allowed_diff = ['cache_key', 'notebook_sha256'] + (['figures'] if figures_changed else [])
+    if interact_changed and interact_ok and figures_changed:
+        allowed_diff.append('interact')   # VIS-17: перевыгонка меняет только тайминги interact
+    allowed_diff = sorted(allowed_diff)
     if diff != allowed_diff:
         problems.append(f'{slug}: изменены ключи манифеста {diff} (ожидались только cache_key/notebook_sha256)')
     if man.get('notebook_sha256') != nb_sha:
@@ -615,8 +629,10 @@ def _manifest_problems(slug, man, base_man, nb_sha, fignorm, figures_changed=())
         problems.append(f'{slug}: requirements_sha256 изменён')
     if man.get('docker_image_id') != base_man.get('docker_image_id'):
         problems.append(f'{slug}: docker_image_id изменён')
-    if man.get('interact') != base_man.get('interact'):
+    if interact_changed and not (interact_ok and figures_changed):
         problems.append(f'{slug}: записи interact изменены')
+    elif interact_changed and not interact_ok:
+        problems.append(f'{slug}: записи interact изменены (не только тайминги)')
     if man.get('figures') != base_man.get('figures'):
         if not figures_changed:
             problems.append(f'{slug}: записи figures изменены')
@@ -1156,6 +1172,8 @@ def test_vis173_boundaries_and_not_weakened(built_site):
         if rel.startswith('figures/') and rel.endswith('/manifest.json') and \
                 rel.split('/')[1] in ('l02', 'l16', 'l06', 'l10', 'l17'):
             continue
+        if rel == 'figures/viz/preview.html':
+            continue   # VIS-17: превью пересобрано (согласованность с генератором — VIS-171)
         if rel in vis17_changed_files:
             _, slug, name = rel.split('/', 2)
             man = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
