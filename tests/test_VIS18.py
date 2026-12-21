@@ -2,8 +2,8 @@
 
 Инварианты VIS-155…VIS-158 (`specs/VIS-18.md`):
   VIS-155  allowlist автонакопление: `tests/allowlist_registry.py::BLOCKS` == литерал `ALLOWED_RX`
-           (458 уникальных = 439 исторических из f4a19f6 + VIS-17 из 4 + блок VIS-18 из 15; VIS-17 перед
-           VIS-18, VIS-18 последний), новая задача VIS-99
+           (462 уникальных = 439 исторических из f4a19f6 + VIS-17 из 4 + VIS-22 из 4 + блок VIS-18 из 15;
+           VIS-17, VIS-22 перед VIS-18, VIS-18 последний), новая задача VIS-99
            проходит без правки чужих стражей, детекторы (лишняя/дубль/удаление/комментарий/перестановка/
            не-литерал) красные, в live-стражах нет точных счётчиков строк.
   VIS-156  факты из источников: `tests/_facts.py` (tool_sha, figure_sha, report_totals/report_fingerprint,
@@ -160,14 +160,14 @@ def _line_of(rx):
 # ---------------------------------------------------------------- VIS-155
 
 def test_vis155_registry_equals_live_allowed_rx():
-    """VIS-155.1: реестр валиден, ALLOWED_RX == flatten(BLOCKS) по порядку, 458 уникальных строк (VIS-17 — 4
+    """VIS-155.1: реестр валиден, ALLOWED_RX == flatten(BLOCKS) по порядку, 462 уникальные строки (VIS-17 — 4, VIS-22 — 4
     строки перед VIS-18; VIS-18 (15) — последний)."""
     live = _read('tests/test_ENV01.py')
     assert reg.registry_problems(live) == [], reg.registry_problems(live)[:5]
     allowed = reg.allowed_rx_of(live)
     assert allowed is not None
     assert allowed == reg.flatten()
-    assert len(allowed) == 458 and len(set(allowed)) == 458
+    assert len(allowed) == 462 and len(set(allowed)) == 462
     assert reg.flatten(reg.BLOCKS) == allowed
     names = reg.block_names()
     assert len(names) == len(set(names)) and all(names)
@@ -190,7 +190,7 @@ def test_vis155_frozen_is_dedup_of_baseline():
     assert frozen == dedup
     assert len(frozen) == 439
     assert tuple(n for n, _ in reg.FROZEN) == tuple(n for n in reg.block_names()
-                                                   if n not in ('VIS-17', 'VIS-18'))
+                                                   if n not in ('VIS-17', 'VIS-22', 'VIS-18'))
     for rev in HISTORICAL_BASES:
         src = _git_text(rev, 'tests/test_ENV01.py')
         assert src is not None, rev
@@ -205,8 +205,10 @@ def test_vis155_vis18_block_and_own_blocks():
     разу; свои блоки на месте."""
     live = _read('tests/test_ENV01.py')
     assert reg.block_names()[-1] == 'VIS-18'
-    assert reg.block_names()[-2] == 'VIS-17' and len(reg.block_rx('VIS-17')) == 4
+    assert reg.block_names()[-3] == 'VIS-17' and len(reg.block_rx('VIS-17')) == 4
+    assert reg.block_names()[-2] == 'VIS-22' and len(reg.block_rx('VIS-22')) == 4
     assert reg.block_problems(live, 'VIS-17') == []
+    assert reg.block_problems(live, 'VIS-22') == []
     assert tuple(reg.block_rx('VIS-18')) == VIS18_BLOCK_RX
     assert len(VIS18_BLOCK_RX) == 15
     for rx in VIS18_BLOCK_RX:
