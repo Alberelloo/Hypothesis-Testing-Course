@@ -257,8 +257,64 @@ docker run --rm -v "<repo>:/work" course-tests:latest python /work/figures/runne
   `1280x720 k 0.666667 max_delta 0 btn_min 28.67 bad 0 []`;
   `1920x1080 k 1 max_delta 0 btn_min 43 bad 0 []`.
 
-### Тесты (в процессе заполнения — итог в финальном сообщении родителю)
-- Нативный `pytest tests/test_VIS22.py -q`: после правок — см. ниже.
-- Docker-блок (команда ведущего) и нативные Chrome-прогоны — см. ниже.
+### Тесты — нативные прогоны (Windows, Chrome headless; TEMP=site_out/vis22/tmp)
+- `tests/test_VIS22.py` (7 тестов: VIS-177…182, включая Chrome-замер 38 слайдов и 1280×720/1920×1080):
+  `6 passed` + после правки белого списка `test_vis182_cascade_boundaries_adr` — `1 passed` (см. финальный лог
+  `site_out/vis22/tmp/pytest-vis22-*.log`).
+- `tests/test_VIS19.py`: static `9 passed` (+ `test_vis167_cascade_and_light_contour` — `1 passed in 72.11s`);
+  browser `6 passed, 10 deselected in 89.73s`.
+- `tests/test_VIS20.py` static (non-browser): после ре-бейзлайна констант `LAYOUTS_TOTAL=194/38/265/5`,
+  `LAYOUTS_PILOT['l02'] text 18/hero 3`, `HEROES` 5 — см. финальный лог.
+- `tests/test_VIS09b/c/d/e.py` static: `72 passed` + 2 исправленных (`_vis125_css_problems` набор font-size,
+  детектор `text→hero` на `l02[21]`) → `4 passed` в целевом прогоне.
+- `tests/test_VIS09f.py` static: `15 passed, 4 deselected`; browser `4 passed, 15 deselected in 85.96s`.
+- `tests/test_VIS135.py`: static `3 passed`; browser `4 passed, 4 deselected in 32.05s`.
+- `tests/test_VIS136.py`: static `3 passed`; browser `6 passed, 3 deselected in 38.82s`.
+- `tests/test_VIS16.py` static: `13 passed in 42.94s`.
+- `tests/test_VIS17.py`: после ре-бейзлайна (VIS-153 манифесты l02/l16, VIS-154 ячейки/счёт) — зелёный
+  (в сводном прогоне 207 passed до этих правок; целевые 3 теста `3 passed in 40.47s`).
+- `tests/test_VIS11.py` — `9 passed`; `tests/test_VIS18.py` — зелёный (в сводном прогоне);
+  `test_VIS15/VIS01/VIS09a/ENV01/VIS13/ENV58/ENV29c` — зелёные в сводном прогоне (`207 passed`).
+- `tests/test_VIS07.py` / `tests/test_VIS08a.py`: нативно падают только тесты, зовущие `docker inspect` из
+  Python-субпроцесса (`test_inv_vis21_*`, `test_inv_vis65_*`, `test_inv_vis95_build_verify`) — ограничение
+  окружения DSH (npipe permission denied); VIS-93/96/97 после ре-бейзлайна — `3 passed`.
+- `tests/test_AI_core_untouched.py`: `test_vis22_pinned_layer_guards` — `1 passed`; полный прогон — в Docker-блоке.
+- Docker-блок (команда ведущего, `course-tests:latest`, без Chrome — браузерные тесты skip): см. финальный лог
+  `site_out/vis22/tmp/docker-vis22-final.log` (итог — в сообщении родителю).
+
+## 5. Ре-бейзлайны сверх перечня §4/§6 (честно; решение — за ревьюером)
+
+1. **`tests/test_VIS08a.py`** (не назван в §4): (а) VIS-93 — «вес JSON упал после извлечения base64» больше не
+   выполняется на текущем дереве: outputs фигурных ячеек 02 перевыполнены, PNG стали выше/тяжелее (ноутбук 02:
+   2 395 669 → 3 086 467 байт; outputs 2,06 → 2,69 МБ); падение веса проверяется на закрывающем коммите VIS-08a
+   (`VIS08A_CLOSING`), а на текущем дереве — отсутствие inline-base64 (`vis93_base64_problems`), наличие assets и
+   ссылок; (б) VIS-96 — `after` ∈ {…, 'VIS-22'}; (в) VIS-97 — допуск sha слоя VIS-22 и outputs-only изменений
+   фигурных ячеек; в `test_VIS16.GUARD_ALLOWED` добавлен `fn:test_inv_vis93_base64_moved_to_assets`.
+2. **`tests/test_VIS07.py`** (не назван в §4): одна строка — `after` ∈ {…, 'VIS-22'} в храповике отчёта
+   (фикстура `viz-figures-baseline.json` теперь `after = VIS-22`, иначе литерал не сходится).
+3. **`tests/test_VIS18.py`**: пины 458→462 уже применены форманом; нами — ревизии 15/9, строка 15 истории,
+   ADR 0048 ссылается на ревизии 15/9, `OLD_REV_RX` +15.
+4. **Ячейка 16-65 `gen048`** добавлена в слой VIS-22 (12 ячеек, не 11 из §4): без переноса легенд gen048 после
+   `tight_layout` `aspect` 4,35 → hero-фигура 48,7 % тела < 55 % → падение VIS-162 («не ослаблять»); после
+   переноса aspect 3,3367, фигура 63,5 %. ADR 0048/0047/0034, слой ядра, тесты и отчёт обновлены.
+5. **`tests/test_VIS09e.py`**: `_vis125_css_problems` — набор font-size слайдов теперь
+   {title, body, caption} (было 5 значений шкалы); детектор `text→hero` перенесён с `l02[20]` (c100 теперь hero)
+   на `l02[21]`.
+6. **`tests/test_VIS09f.py`**: VIS-144 — `source` c100 допускает sha слоя VIS-22 (metadata.id c100 из VIS-09f
+   остаётся); `_vis20_subset_problems` — допуск слоя VIS-22 и outputs-only; VIS-134 — пути VIS-22 в белом списке.
+7. **`tests/test_VIS17.py`**: VIS-153 — манифесты/фигуры l02/l16 больше не byte-equal BASE (их состояние держат
+   VIS-153 fresh + test_VIS22); VIS-154 — ячейки слоя VIS-22 (12) + outputs фигурных + снято байт-равенство
+   ADR 0034/0048 (заменено ревизиями 9 и дополнением VIS-22); VIS-151 — layouts 194/38/265/5, героев 5; VIS-153
+   отчёт — static 141.
+8. **`tests/test_VIS20.py`**: `LAYOUTS_TOTAL`, `LAYOUTS_PILOT['l02']`, `HEROES` (5), `SHRUNK_OK=∅`, fill-мутанты
+   (0,45/0,49), допуск VIS-22 в byte-equality фигур (sha = манифесту), снято байт-равенство 5 слайдовых файлов
+   каркаса к BASE (их состояние — test_VIS22).
+9. **`tests/test_AI_core_untouched.py`**: слой `PINNED_EDITS_VIS22` (12 записей), приоритет над
+   VIS09C/VIS08A/VIS09F/VIS20, допуск sha VIS-22 в старших слоях, `test_vis22_pinned_layer_guards` (+8 детекторов).
+10. Прочее: `tests/README.md` (test_VIS22, лёгкий контур, история), `tests/fixtures/viz-figures-baseline.json`
+    (`after=VIS-22`, violations 141/375), `docs/decisions/*` (ревизии 15/9, ревизия 15 истории, дополнение
+    VIS-22), `env/README.md`. Спека `specs/VIS-22.md`, `allowlist_registry.py`, `test_ENV01.py` — не менялись нами
+    (блок VIS-22 из 4 строк и 462 — от формана). Отчёт/планы/ADR: `последний fingerprint` —
+    `7b164b18b6df6b0cefae96637243515b5183d24ace1212e77ad6930041eca1d0`.
 
 
