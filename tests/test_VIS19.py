@@ -759,6 +759,7 @@ _PAGE_JS = r"""(() => {
     if (el.closest('.mtight')) { if (Number.isFinite(size)) minMtight = Math.min(minMtight, size); continue; }
     if (Number.isFinite(size)) { minNonScript = Math.min(minNonScript, size); visibleCount += 1; }
   }
+  const layoutName = canvas.getAttribute('data-layout');
   const katexEls = Array.from(canvas.querySelectorAll('.katex'));
   const katexList = katexEls.map((el) => {
     let mt = Infinity;
@@ -772,8 +773,20 @@ _PAGE_JS = r"""(() => {
       const s = parseFloat(getComputedStyle(p).fontSize);
       if (Number.isFinite(s)) mt = Math.min(mt, s);
     }
-    return {size: parseFloat(getComputedStyle(el).fontSize),
-            inTitle: !!el.closest('.deck-title'),
+    const inTitle = !!el.closest('.deck-title');
+    const inBody = !!el.closest('.deck-body');
+    const head = el.closest('h1, h2, h3, h4, h5, h6');
+    let ctx = 'body';
+    if (inTitle) ctx = 'title';
+    else if (head && inBody) ctx = ['H1', 'H2', 'H3'].includes(head.tagName) ? 'h1-3' : 'h4-6';
+    else if (layoutName === 'title') ctx = 'lead';
+    let ctxEl = null;
+    if (inTitle) ctxEl = el.closest('.deck-title').querySelector('.markdown, p, li, h1, h2, h3');
+    else if (head && inBody) ctxEl = head;
+    else ctxEl = el.closest('p, li, td, th') || el.closest('.markdown') || el.closest('.deck-body');
+    const ctxSize = ctxEl ? parseFloat(getComputedStyle(ctxEl).fontSize) : null;
+    return {size: parseFloat(getComputedStyle(el).fontSize), inTitle, ctx,
+            ctxSize: Number.isFinite(ctxSize) ? ctxSize : null,
             mtightMin: Number.isFinite(mt) ? mt : null};
   });
   const bodyProbe = body ? body.querySelector('.markdown p, .markdown li') : null;
@@ -1362,13 +1375,42 @@ def test_vis162_browser_figures_all_slides(built_site, page_facts):
 
 # ---------------------------------------------------------------- VIS-163: математика = текст
 
+KATEX_CONTEXT_RULES = (
+    ('.deck-canvas[data-layout="title"] .deck-body .katex', 'var(--slide-font-lead)', 'lead'),
+    ('.deck-canvas .deck-body h1 .katex', 'var(--slide-font-title)', 'title'),
+    ('.deck-canvas .deck-body h2 .katex', 'var(--slide-font-title)', 'title'),
+    ('.deck-canvas .deck-body h3 .katex', 'var(--slide-font-title)', 'title'),
+    ('.deck-canvas .deck-body h4 .katex', 'var(--slide-font-lead)', 'lead'),
+    ('.deck-canvas .deck-body h5 .katex', 'var(--slide-font-lead)', 'lead'),
+    ('.deck-canvas .deck-body h6 .katex', 'var(--slide-font-lead)', 'lead'),
+    ('.deck-canvas .deck-title .katex', 'var(--slide-font-title)', 'title'),
+)
+
+
 def _math_static_problems(js, css):
+    """VIS-163 (круг 3): база .deck-canvas .katex = body (обычное тело) + scoped-правила под кегль
+    окружающего текста: title-раскладка .deck-body → lead, заголовки тела h1–h3 → title, h4–h6 → lead,
+    .deck-title → title; только var(--slide-*); порядок: title-layout правило раньше h1–h3 (равная
+    специфичность 0,3,1); правила .mtight нет; KaTeX-пол в deck.js удалён."""
     problems = []
     block = _css_slide_block(css)
-    if '.deck-canvas .katex { font-size: var(--slide-font-body); }' not in block:
-        problems.append('нет .deck-canvas .katex { font-size: var(--slide-font-body) }')
+    rules = _css_rules(block)
+    base = next((d for s, d in rules if s == '.deck-canvas .katex'), '')
+    if 'font-size: var(--slide-font-body);' not in base:
+        problems.append('нет .deck-canvas .katex { font-size: var(--slide-font-body); } (обычное тело)')
+    idx = {}
+    for sel, var, _ctx in KATEX_CONTEXT_RULES:
+        decl = next((d for s, d in rules if s == sel), '')
+        if f'font-size: {var};' not in decl:
+            problems.append(f'нет {sel} → font-size: {var}')
+        idx[sel] = next((i for i, (s, d) in enumerate(rules)
+                         if s == sel and f'font-size: {var};' in d), None)
+    tl = idx.get('.deck-canvas[data-layout="title"] .deck-body .katex')
+    h13 = [idx.get(f'.deck-canvas .deck-body h{i} .katex') for i in (1, 2, 3)]
+    if tl is not None and any(h is not None and tl > h for h in h13):
+        problems.append('title-layout .katex после h1–h3: h1–h3 в title-раскладке получит lead')
     if '.deck-canvas .katex { font-size: var(--slide-font-title); }' in block:
-        problems.append('.katex снова на кегле заголовка')
+        problems.append('.katex снова на кегле заголовка (база)')
     if re.search(r'\.mtight\b', block.replace(' ', '')) or '.mtight' in re.sub(r'/\*.*?\*/', '', css, flags=re.S):
         problems.append('появилось правило для .mtight')
     if 'hasKatex' in js or re.search(r'\bmin \* 2\b', js):
@@ -1376,32 +1418,114 @@ def _math_static_problems(js, css):
     return problems
 
 
+_CONTEXT_VAR_KEYS = {'title': 'titleVar', 'lead': 'leadVar', 'body': 'bodyVar',
+                     'h1-3': 'titleVar', 'h4-6': 'leadVar'}
+
+
 def _math_page_problems(facts, tokens):
-    """VIS-163 (круг 2): в теле .katex == body, в заголовке .katex == title-size (математика в заголовке —
-    кегль заголовка); скрипты .mtight внутри своей формулы ≥ 0.5·base и < base; видимый текст вне скриптов ≥ N·k."""
+    """VIS-163 (круг 3): computed .katex == computed-кеглю ближайшего текстового контекста (в title-раскладке —
+    текст/лид тела 40, в h1–h3 — title, в h4–h6 — lead, в обычном теле — body, в .deck-title — title), и сам
+    контекст == своей CSS-переменной; скрипты .mtight внутри формулы ≥ 0.5·base и < base; видимый текст вне
+    скриптов ≥ N·k."""
     problems = []
     n = tokens['slide']['font']['min']
     for slug, d in facts.items():
         for k, f in d.items():
-            body_px = float(f['bodyVar'].replace('px', ''))
-            title_px = float(f['titleVar'].replace('px', ''))
             for kx in f.get('katexList') or []:
-                expected = title_px if kx.get('inTitle') else body_px
-                if kx.get('size') is None or abs(kx['size'] - expected) > 0.51:
-                    problems.append(f'{slug}[{k}]: .katex {kx.get("size")} != '
-                                    f'{"title" if kx.get("inTitle") else "body"} {expected}')
+                ctx = kx.get('ctx')
+                ctx_size = kx.get('ctxSize')
+                size = kx.get('size')
+                key = _CONTEXT_VAR_KEYS.get(ctx)
+                if key is None:
+                    problems.append(f'{slug}[{k}]: неизвестный контекст .katex {ctx!r}')
+                    continue
+                var_px = float(f[key].replace('px', ''))
+                if ctx_size is None or abs(ctx_size - var_px) > 0.51:
+                    problems.append(f'{slug}[{k}]: контекст {ctx} {ctx_size} != {f[key]}')
+                if size is None or ctx_size is None or abs(size - ctx_size) > 0.51:
+                    problems.append(f'{slug}[{k}]: .katex {size} != {ctx} {ctx_size}')
                 mt = kx.get('mtightMin')
-                if mt is not None and not (0.5 * kx['size'] - 0.1 <= mt < kx['size']):
+                if mt is not None and not (0.5 * size - 0.1 <= mt < size):
                     problems.append(f'{slug}[{k}]: .mtight {mt} вне [0.5·base, base)')
             if f['minNonScript'] is not None and f['minNonScript'] < n * f['k'] - 0.5:
                 problems.append(f'{slug}[{k}]: видимый текст {f["minNonScript"]} < N×k')
     return problems
 
 
+_SYNTH_HEADING_JS = r"""(() => {
+  const body = document.querySelector('.deck-body');
+  const mk = (tag) => { const h = document.createElement(tag); const k = document.createElement('span');
+    k.className = 'katex'; k.textContent = 'x'; h.appendChild(k); return h; };
+  const wrap = document.createElement('div');
+  wrap.className = 'markdown'; wrap.id = 'vis19-synth';
+  const h3 = mk('h3'), h4 = mk('h4'), p = mk('p');
+  h3.id = 'vis19-synth-h3'; h4.id = 'vis19-synth-h4'; p.id = 'vis19-synth-p';
+  wrap.append(h3, h4, p);
+  body.appendChild(wrap);
+  const size = (sel) => { const el = document.querySelector(sel);
+    return el ? parseFloat(getComputedStyle(el).fontSize) : null; };
+  const out = {h3: size('#vis19-synth-h3'), h3k: size('#vis19-synth-h3 .katex'),
+               h4: size('#vis19-synth-h4'), h4k: size('#vis19-synth-h4 .katex'),
+               p: size('#vis19-synth-p'), pk: size('#vis19-synth-p .katex')};
+  wrap.remove();
+  return out;
+})()"""
+
+
+_HEADING_KATEX_JS = r"""(() => {
+  const canvas = document.querySelector('.deck-canvas');
+  const cs = getComputedStyle(canvas);
+  const out = [];
+  for (const el of canvas.querySelectorAll('.deck-body h1 .katex, .deck-body h2 .katex, .deck-body h3 .katex, .deck-body h4 .katex, .deck-body h5 .katex, .deck-body h6 .katex')) {
+    const h = el.closest('h1,h2,h3,h4,h5,h6');
+    out.push({tag: h.tagName, hSize: parseFloat(getComputedStyle(h).fontSize),
+              kSize: parseFloat(getComputedStyle(el).fontSize),
+              titleVar: cs.getPropertyValue('--slide-font-title').trim(),
+              leadVar: cs.getPropertyValue('--slide-font-lead').trim(),
+              bodyVar: cs.getPropertyValue('--slide-font-body').trim()});
+  }
+  return out;
+})()"""
+
+
+def _heading_katex_problems(rows):
+    """VIS-163 (круг 3): .katex внутри h1–h3 тела == computed-кеглю заголовка (title-переменная), в h4–h6 —
+    lead-переменной; сам заголовок == своей переменной (включая сжатые слайды: 28/24)."""
+    problems = []
+    for r in rows:
+        tag = r.get('tag') or ''
+        key = 'titleVar' if tag in ('H1', 'H2', 'H3') else 'leadVar' if tag in ('H4', 'H5', 'H6') else None
+        if key is None:
+            problems.append(f'{r.get("slide")}: неизвестный заголовок {tag!r}')
+            continue
+        want = float(str(r[key]).replace('px', ''))
+        if r.get('hSize') is None or abs(r['hSize'] - want) > 0.51:
+            problems.append(f'{r.get("slide")}: {tag} текст {r.get("hSize")} != {r[key]}')
+        if r.get('kSize') is None or abs(r['kSize'] - r['hSize']) > 0.51:
+            problems.append(f'{r.get("slide")}: {tag} .katex {r.get("kSize")} != текст {r.get("hSize")}')
+    return problems
+
+
+def _synth_problems(synth, tokens):
+    """VIS-163 (круг 3): синтетические заголовки тела h3/h4 + p с .katex на text-слайде: текст и формула
+    совпадают по computed (h3 — title, h4 — lead, p — body)."""
+    font = tokens['slide']['font']
+    want = {'h3': font['title'], 'h4': font['lead'], 'p': font['body']}
+    problems = []
+    for tag, value in want.items():
+        if synth.get(tag) != value:
+            problems.append(f'{tag}: текст {synth.get(tag)} != {value}')
+        if synth.get(tag + 'k') != value:
+            problems.append(f'{tag}: .katex {synth.get(tag + "k")} != {value}')
+    return problems
+
+
 def test_vis163_math_equals_text_static_and_detectors():
-    """VIS-163 (а, в): .deck-canvas .katex = var(--slide-font-body); правила .mtight в app.css нет; в deck.js
-    нет hasKatex/min*2/KaTeX-пола; VIS-28/132 пересмотрены (main-тесты содержат katexBase/mtightMin/.mtight).
-    Детекторы: .katex = title, override .mtight, 2N-пол/hasKatex → красные."""
+    """VIS-163 (а, в, круг 3): .deck-canvas .katex = var(--slide-font-body) для обычного тела + scoped-правила
+    под окружающий текст: title-раскладка .deck-body → lead, h1–h3 → title, h4–h6 → lead, .deck-title → title;
+    правила .mtight в app.css нет; в deck.js нет hasKatex/min*2/KaTeX-пола; VIS-28/132 пересмотрены (main-тесты
+    содержат katexBase/mtightMin/.mtight). Детекторы: удаление scoped-правила, сброс на body, .katex = title,
+    override .mtight, 2N-пол/hasKatex, неверный порядок → красные."""
     css = CSS.read_text(encoding='utf-8')
     js = DECK_JS.read_text(encoding='utf-8')
     assert _math_static_problems(js, css) == [], _math_static_problems(js, css)
@@ -1424,66 +1548,135 @@ def test_vis163_math_equals_text_static_and_detectors():
                      "const hasKatex = !!canvas.querySelector('.katex');\n"
                      "    const floor = name === '--slide-font-title' && hasKatex ? min * 2 : min", 1)
     assert mut != js and _math_static_problems(mut, css), 'возврат 2N/hasKatex не пойман'
+    # круг 3: scoped-правила
+    tl_rule = '.deck-canvas[data-layout="title"] .deck-body .katex { font-size: var(--slide-font-lead); }\n'
+    h13_rule = ('.deck-canvas .deck-body h1 .katex,\n.deck-canvas .deck-body h2 .katex,\n'
+                '.deck-canvas .deck-body h3 .katex { font-size: var(--slide-font-title); }\n')
+    h46_rule = ('.deck-canvas .deck-body h4 .katex,\n.deck-canvas .deck-body h5 .katex,\n'
+                '.deck-canvas .deck-body h6 .katex { font-size: var(--slide-font-lead); }\n')
+    assert tl_rule in css and h13_rule in css and h46_rule in css
+    mut = css.replace(tl_rule, '', 1)
+    assert mut != css and _math_static_problems(js, mut), 'удаление title-layout .katex → lead не поймано'
+    mut = css.replace(tl_rule, '.deck-canvas[data-layout="title"] .deck-body .katex '
+                                '{ font-size: var(--slide-font-body); }\n', 1)
+    assert mut != css and _math_static_problems(js, mut), 'title-layout .katex сброшен на body не пойман'
+    mut = css.replace(h13_rule, h13_rule.replace('var(--slide-font-title)', 'var(--slide-font-body)'), 1)
+    assert mut != css and _math_static_problems(js, mut), 'h1–h3 .katex сброшен на body не пойман'
+    mut = css.replace(h13_rule, h13_rule.replace('.deck-canvas .deck-body h3 .katex',
+                                                 '.deck-canvas .deck-body h3 .nokatex'), 1)
+    assert mut != css and _math_static_problems(js, mut), 'потеря правила h3 .katex не поймана'
+    mut = css.replace(h46_rule, h46_rule.replace('var(--slide-font-lead)', 'var(--slide-font-title)'), 1)
+    assert mut != css and _math_static_problems(js, mut), 'h4–h6 .katex на title не поймано'
+    mut = css.replace(tl_rule, '', 1).replace(h13_rule, h13_rule + tl_rule, 1)
+    assert mut != css and _math_static_problems(js, mut), 'title-layout .katex после h1–h3 не поймано'
+    mut = css.replace('.deck-canvas .deck-title .katex { font-size: var(--slide-font-title); }',
+                      '.deck-canvas .deck-title .katex { font-size: var(--slide-font-body); }', 1)
+    assert mut != css and _math_static_problems(js, mut), '.deck-title .katex сброшен на body не пойман'
 
 
-def test_vis163_browser_math_on_formula_slides(page_facts):
-    """VIS-163 (б): браузер 02/16 на слайдах с .katex: computed .katex == computed body (включая autoShrink);
-    min computed .mtight ≥ 0.5·base и < base; видимый текст вне скриптов ≥ N·k; детекторы: скрипты < 0.5·base,
-    .katex > body → красные."""
+def _find_katex(mut, pred):
+    for d in mut.values():
+        for f in d.values():
+            for kx in f.get('katexList') or []:
+                if pred(kx, f):
+                    return kx, f
+    return None, None
+
+
+def test_vis163_browser_math_on_formula_slides(built_site, page_facts):
+    """VIS-163 (б, круг 3): браузер 02/16: computed .katex == computed-кеглю своего контекста и сам контекст ==
+    своей переменной (title 56/лид 40; h1–h3 56; h4–h6 40; обычное тело 32; title-раскладка — 40; сжатые
+    l02[10]/[13] — 48/32/24 и 52/36/28); min .mtight ≥ 0.5·base и < base; видимый текст ≥ N·k. Синтетика
+    h3/h4/p на text-слайде 02-1: .katex == тексту (56/40/32). Детекторы: title-раскладка .katex 32 при 40,
+    h3 .katex 32 при 56, .mtight < 0.5·base → красные; title-layout .katex = 40 и h3 .katex = 56 — зелёные."""
     tokens = _tokens()
     facts = page_facts['facts']
     assert _math_page_problems(facts, tokens) == [], _math_page_problems(facts, tokens)[:10]
     with_katex = [(slug, int(k)) for slug, d in facts.items() for k, f in d.items() if f['katexCount']]
     assert len(with_katex) >= 2, with_katex
-    assert any(kx.get('inTitle') for d in facts.values() for f in d.values()
-               for kx in (f.get('katexList') or [])), 'нет .katex в заголовке (проверка title-size не вакуумна)'
+    contexts = {kx.get('ctx') for d in facts.values() for f in d.values() for kx in (f.get('katexList') or [])}
+    assert {'title', 'lead', 'body'} <= contexts, contexts   # .deck-title, title-раскладка (02-0/16-12), тело
     _save_fact('math-facts.json', {slug: {k: {'katexList': f['katexList'], 'bodyVar': f['bodyVar'],
-                                              'titleVar': f['titleVar'], 'katexCount': f['katexCount']}
+                                              'titleVar': f['titleVar'], 'leadVar': f['leadVar'],
+                                              'katexCount': f['katexCount']}
                                         for k, f in d.items() if f['katexCount']}
                                    for slug, d in facts.items()})
+    # --- синтетика h1–h3 / h4–h6 / p на text-слайде (02-1): формулы равны computed-тексту
+    env26 = _browser()
+    env_dir = _built_env(built_site)
+    with env26._static_server(env_dir) as origin:
+        with env26._headless() as cdp:
+            cdp.call('Emulation.setDeviceMetricsOverride',
+                     {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
+            _open_slide(env26, cdp, origin, 'l02', 1)
+            synth = env26._evaluate(cdp, _SYNTH_HEADING_JS)
+    _save_fact('heading-katex-facts.json', synth)
+    assert _synth_problems(synth, tokens) == [], _synth_problems(synth, tokens)
+    mut_s = dict(synth)
+    mut_s['h3k'] = 32
+    assert _synth_problems(mut_s, tokens), 'h3 .katex 32 при тексте 56 не пойман'
+    mut_s = dict(synth)
+    mut_s['h3k'] = 56
+    assert _synth_problems(mut_s, tokens) == [], 'h3 .katex = 56 (title) должен быть зелёным'
+    # --- реальные заголовки тела с формулами (l04[25]/l10[21]/p4[14] — h3, l05[18] — h4): .katex == телу
+    # заголовка; slide 04-25/l10-21 сжаты (title 28) — формулы следуют переменной; h4 (lead 24) = 24
+    real_head = {}
+    with env26._static_server(env_dir) as origin:
+        with env26._headless() as cdp:
+            cdp.call('Emulation.setDeviceMetricsOverride',
+                     {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
+            for slug, n in (('l04', 25), ('l05', 18), ('l10', 21), ('p4', 14)):
+                _open_slide(env26, cdp, origin, slug, n)
+                real_head[f'{slug}[{n}]'] = env26._evaluate(cdp, _HEADING_KATEX_JS)
+    _save_fact('heading-katex-red-heads.json', real_head)
+    rows = [dict(row, slide=key) for key, vals in real_head.items() for row in (vals or [])]
+    assert rows and any(r['tag'] in ('H1', 'H2', 'H3') for r in rows), rows
+    assert any(r['tag'] in ('H4', 'H5', 'H6') for r in rows), rows
+    assert _heading_katex_problems(rows) == [], _heading_katex_problems(rows)
+    assert any(float(r['titleVar'].replace('px', '')) < 56 for r in rows), \
+        'нет сжатого слайда с заголовком (проверка следования переменной не вакуумна)'
+    mut_rows = [dict(r) for r in rows]
+    mut_rows[0]['kSize'] = float(mut_rows[0]['bodyVar'].replace('px', ''))
+    if abs(mut_rows[0]['kSize'] - mut_rows[0]['hSize']) > 0.51:
+        assert _heading_katex_problems(mut_rows), 'заголовок тела: .katex = body не пойман'
+    mut_rows = [dict(r, kSize=r['hSize']) for r in rows]
+    assert _heading_katex_problems(mut_rows) == [], 'заголовок тела: .katex == тексту — зелёный'
+    # --- детекторы по реальным фактам
     mut = copy.deepcopy(facts)
-    done = False
+    kx, _f = _find_katex(mut, lambda kx, f: kx.get('ctx') == 'title')
+    assert kx is not None
+    kx['size'] = 32
+    assert _math_page_problems(mut, tokens), '.katex в заголовке = body (не title) не пойман'
+    mut = copy.deepcopy(facts)
+    kx, _f = _find_katex(mut, lambda kx, f: kx.get('ctx') == 'title')
+    kx['size'] = 40
+    assert _math_page_problems(mut, tokens), '.katex в заголовке = lead (не title) не пойман'
+    mut = copy.deepcopy(facts)
+    kx, _f = _find_katex(mut, lambda kx, f: kx.get('mtightMin') is not None)
+    assert kx is not None
+    kx['mtightMin'] = 0.4 * kx['size']
+    assert _math_page_problems(mut, tokens), 'скрипты < 0.5·base не пойманы'
+    mut = copy.deepcopy(facts)
+    kx, _f = _find_katex(mut, lambda kx, f: kx.get('ctx') == 'body')
+    assert kx is not None
+    kx['size'] = float(_f['bodyVar'].replace('px', '')) + 8
+    assert _math_page_problems(mut, tokens), '.katex > body не пойман'
+    # title-раскладка: .katex 32 при тексте 40 — красный; 40 — зелёный
+    mut = copy.deepcopy(facts)
+    kx, _f = _find_katex(mut, lambda kx, f: kx.get('ctx') == 'lead')
+    assert kx is not None, 'нет .katex в title-раскладке (lead) в 02/16'
+    lead_px = float(_f['leadVar'].replace('px', ''))
+    kx['size'] = lead_px - 8
+    assert _math_page_problems(mut, tokens), 'title-раскладка: .katex 32 при тексте 40 не пойман'
+    mut = copy.deepcopy(facts)
     for d in mut.values():
         for f in d.values():
-            for kx in f.get('katexList') or []:
-                if kx.get('mtightMin') is not None:
-                    kx['mtightMin'] = 0.4 * kx['size']
-                    done = True
-                    break
-            if done:
-                break
-        if done:
-            break
-    assert done and _math_page_problems(mut, tokens), 'скрипты < 0.5·base не пойманы'
-    mut = copy.deepcopy(facts)
-    done = False
-    for d in mut.values():
-        for f in d.values():
-            b = float(f['bodyVar'].replace('px', ''))
-            for kx in f.get('katexList') or []:
-                if not kx.get('inTitle'):
-                    kx['size'] = b + 8
-                    done = True
-                    break
-            if done:
-                break
-        if done:
-            break
-    assert done and _math_page_problems(mut, tokens), '.katex > body не пойман'
-    mut = copy.deepcopy(facts)
-    done = False
-    for d in mut.values():
-        for f in d.values():
-            for kx in f.get('katexList') or []:
-                if kx.get('inTitle'):
-                    kx['size'] = float(f['bodyVar'].replace('px', ''))
-                    done = True
-                    break
-            if done:
-                break
-        if done:
-            break
-    assert done and _math_page_problems(mut, tokens), '.katex в заголовке = body (не title) не пойман'
+            for item in f.get('katexList') or []:
+                if item.get('ctx') == 'lead':
+                    item['size'] = item.get('ctxSize')
+    assert _math_page_problems(mut, tokens) == [], 'title-раскладка: .katex = 40 (lead) должен быть зелёным'
+    # h1–h3 / h4–h6 — ниже, реальные h3/h4 (l04[25], l05[18], l10[21], p4[14]) и синтетика 02-1
+
 
 
 # ---------------------------------------------------------------- VIS-164: left-align и вложенные списки

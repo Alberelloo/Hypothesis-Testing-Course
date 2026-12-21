@@ -197,6 +197,73 @@
   - Логи: `%TEMP%\vis19-round2-measure2.log`, `%TEMP%\vis19-round2-vis19.log`,
     `%TEMP%\vis19-round2-chrome.log`, `%TEMP%\vis19-round2-docker.log`.
 
+## Круг 3 — `.katex` = computed-кегль контекста (B1 ревьюера, правило 15 / VIS-163)
+
+**Причина (B1, `reports/reviewer-VIS-19.md`):** `.deck-canvas .katex { font-size: var(--slide-font-body) }`
+жёстко привязывал формулу к body (32), а окружающий текст бывал другим: `title`-раскладка — lead 40
+(обложки 02-0/16-12, 60 слайдов с `$` в теле), заголовки тела h1–h3 — title 56, h4–h6 — lead 40 (4 слайда
+с `$` в заголовках). `_math_page_problems` сверял `.katex` с CSS-переменной `bodyVar`, а не с вычисленным
+кеглем контекста, и дефект пропускал.
+
+**CSS (`env/css/app.css`, слайдовый блок):** после базы `.deck-canvas .katex = body` добавлены scoped-правила
+(только `var(--slide-*)`, поэтому автоуменьшение тянет формулы; порядок — title-layout раньше h1–h3 при равной
+специфичности 0,3,1):
+
+- `.deck-canvas[data-layout="title"] .deck-body .katex` → `var(--slide-font-lead)`;
+- `.deck-canvas .deck-body h1/h2/h3 .katex` → `var(--slide-font-title)`;
+- `.deck-canvas .deck-body h4/h5/h6 .katex` → `var(--slide-font-lead)`;
+- `.deck-canvas .deck-title .katex` → `var(--slide-font-title)` (как в круге 2); база — тело.
+
+**Тесты (`tests/test_VIS19.py`):**
+
+- `_PAGE_JS` для каждого `.katex` отдаёт `ctx` (title / lead / h1-3 / h4-6 / body) и `ctxSize` — computed
+  ближайшего текстового контекста (`p/li/td/th`, `h1–h6`, `.deck-title .markdown`).
+- `_math_page_problems` сверяет `.katex` с **computed `ctxSize`** и сам контекст — со своей переменной
+  (title/lead/body); `.mtight` внутри формулы — [0.5·base, base); видимый текст ≥ N·k.
+- VIS-163 static: требует все scoped-правила, порядок, отсутствие `.mtight`-правил; детекторы — удаление
+  title-layout правила, сброс на body, потеря h3, h4–h6 на title, неверный порядок, `.deck-title .katex` = body,
+  `.katex` = title (база), override `.mtight`, 2N/hasKatex.
+- VIS-163 browser: 02/16 — контексты `title`/`lead`/`body` (реальные `l02[0]`, `l16[12]`, `l02[13]`, `l16[14]`);
+  синтетика на 02-1 — `h3`/`h4`/`p` с `.katex` (56/40/32); реальные заголовки с формулами — `l04[25]`/`l10[21]`/
+  `p4[14]` (H3) и `l05[18]` (H4) на сжатых слайдах. Детекторы: `.katex` в title-раскладке 32 при 40 → красный,
+  40 → зелёный; `.katex` в заголовке 32 при 56 → красный, 56 → зелёный; title/body-мутанты и `.mtight` < 0.5·base.
+- `tests/test_VIS09f.py::_vis132_static_problems` и `tests/test_VIS11.py::vis86_problems`: вместо устаревшего
+  «0.5em» в ADR D8 проверяется факт «0,7·base» (и контроль «0,5·base»); формулировки в разрешённых узлах
+  обновлены. Каскад не потребовал ре-бейзлайна: VIS-28/100/132 по-прежнему проверяют `l11[5]` (text, формула
+  в теле = 32/28/20) и 16-14/02-21 (text, формула в теле = 32) — `.katex` там равен body-контексту.
+- Документы: ADR 0048 «Математика = текст» (scoped-правила, computed-контекст, факт min `.mtight` 0,7·base,
+  правило в вендорном CSS отсутствует), ADR 0047 D8 и строка 12 истории (то же; «0.5em» убрано), `env/README.md`
+  (формула = окружающий текст; `.mtight` 0,7·base; явно отмечены `FIGURE_TEXT_DEBT = {'l02': {14,17,18}}` —
+  принятый реестр-долг VIS-20 — и 16-13 = 558 px / 62vh tall, не 100cqh), `tests/README.md` (VIS-163).
+  Исторические строки истории ADR (ревизия 10) не переписаны.
+
+**Перезамер Chrome 1280×900 (02/16, 39 слайдов + 4 слайда с заголовками;
+`site_out/vis19/browser-facts-round3.json`, `heading-katex-round3.json`, ignored):**
+
+- `l02[0]` (title): заголовок 56, текст тела 40, **`.katex` 40** (3 формулы, `.mtight` 28 = 0,7·40);
+  `l16[12]` (title): заголовок 56, текст 40, **`.katex` 40** (3 формулы, `.mtight` 28).
+- `l16[14]` (text): 56/32, `.katex` 32, `.mtight` 22,4 = 0,7·32.
+- `l02[13]` (text, сжат): 52/36/28, `.katex` в заголовке 52, в теле 28, `.mtight` 19,6 = 0,7·28;
+  `l02[10]` (text, сжат): 48/32/24, `.katex` в теле 24, `.mtight` 16,8 = 0,7·24.
+- реальные заголовки тела: `l04[25]` H3 28 = `.katex` 28 (сжат, titleVar 28), `l10[21]` H3 28 = 28,
+  `p4[14]` H3 28 = 28, `l05[18]` H4 24 = 24 (сжат, leadVar 24); синтетика 02-1: h3 56/56, h4 40/40, p 32/32.
+- `over` = ∅, `contentBottom ≤ body+1` (39/39), горизонтального скролла нет; `FILL_BASELINE` и `SHRUNK_OK`
+  не изменились (круг 2); `body_h` = 852; hero 4; 16-13 = 558 px (65,5% тела).
+- **Логи круга 3:**
+  - Chrome нативно `tests/test_VIS19.py -k "browser or test_vis167"` → `7 passed, 9 deselected in 64.61s (0:01:04)`.
+  - Chrome нативно точечно каскад `test_VIS09b/09d/09f -k "katex or vis163 or vis132 or vis28 or vis100"` →
+    `9 passed, 57 deselected in 29.47s`.
+  - Docker `tests/test_VIS19.py tests/test_ENV01.py -q -m "not slow"` → `34 passed, 7 skipped in 167.82s (0:02:47)`
+    (skip — нет headless-браузера).
+  - Docker точечно `tests/test_VIS09b.py tests/test_VIS09d.py tests/test_VIS09f.py -k "katex or vis163 or vis132
+    or vis28 or vis100"` → `5 passed, 4 skipped, 57 deselected in 48.45s`.
+  - Нативно: `design/tokens.json: OK` (rc 0); `site/build_site.py` → `env: lessons 24, slides 513` (rc 0).
+  - Утечки: слушателей на `127.0.0.1:8010` нет.
+  - Прогон Docker — на коммите `4755017`; финальный коммит отличается только этим отчётом.
+  - Логи: `%TEMP%\vis19-round3-measure.log`, `%TEMP%\vis19-round3-vis19.log`,
+    `%TEMP%\vis19-round3-chrome.log`, `%TEMP%\vis19-round3-cascade.log`, `%TEMP%\vis19-round3-docker-vis19.log`,
+    `%TEMP%\vis19-round3-docker-cascade.log`.
+
 ## Границы
 
 Дифф задачи ⊆ §2 спеки (design/tokens.json + build_tokens.py, env/css/app.css, env/js/deck.js, env/build.py,

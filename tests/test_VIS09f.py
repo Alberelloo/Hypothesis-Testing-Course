@@ -787,8 +787,9 @@ OLD_KATEX_RULE = '.deck-canvas .katex { font-size: var(--slide-font-title); }'
 
 
 def _vis132_static_problems(js, css, adr47, tokens, base_b_src, cur_b_src):
-    """VIS-132 (VIS-19): математика = текст — .deck-canvas .katex = var(--slide-font-body); правила .mtight
-    в app.css нет (скрипты — естественные 0.5em из вендорного katex.min.css, никаких переопределений);
+    """VIS-132 (VIS-19): математика = текст — .deck-canvas .katex = var(--slide-font-body); scoped-правила под
+    окружающий текст (VIS-163, круг 3) и D8 это фиксирует; правила .mtight в app.css нет (в вендорном
+    katex.min.css правила .mtight нет; замер min = 0,7·base — факт, контроль ≥ 0,5·base, никаких переопределений);
     KaTeX-пол 2N / hasKatex в deck.js запрещены; VIS-28 пересмотрен (_FONT_FACTS_JS исключает .mtight и
     считает katexBase/mtightMin, браузерная функция проверяет .katex == body); ADR D8 фиксирует новое правило."""
     problems = []
@@ -808,7 +809,7 @@ def _vis132_static_problems(js, css, adr47, tokens, base_b_src, cur_b_src):
     if '### D8' not in adr47:
         problems.append('в ADR 0047 нет D8')
     else:
-        for token in ('.katex', '.mtight', '0.5em', 'var(--slide-font-body)', 'VIS-28'):
+        for token in ('.katex', '.mtight', '0,7·base', '0,5·base', 'var(--slide-font-body)', 'VIS-28'):
             if token not in d8:
                 problems.append(f'ADR 0047 D8 не фиксирует «математика = текст»: нет «{token}»')
         if 'KaTeX-пол' not in d8 and '2N' not in d8:
@@ -831,8 +832,9 @@ def _vis132_static_problems(js, css, adr47, tokens, base_b_src, cur_b_src):
 
 
 def test_inv_vis132_katex_floor_static_and_detectors():
-    """VIS-132 (VIS-19): математика = текст — .katex = var(--slide-font-body), правила .mtight нет,
-    KaTeX-пол 2N/hasKatex удалён, VIS-28 пересмотрен, ADR D8 фиксирует решение; детекторы: .katex = title,
+    """VIS-132 (VIS-19, круг 3): математика = текст — .katex = var(--slide-font-body) + scoped-правила под
+    окружающий текст (title-раскладка lead, h1–h3 title, h4–h6 lead), правила .mtight нет, KaTeX-пол 2N/hasKatex
+    удалён, VIS-28 пересмотрен, ADR D8 фиксирует решение и факт min .mtight = 0,7·base; детекторы: .katex = title,
     .mtight-override, возврат 2N/hasKatex, VIS-28 без .mtight/katexBase, ADR без нового правила — красные."""
     js = DECK_JS.read_text(encoding='utf-8')
     css = CSS.read_text(encoding='utf-8')

@@ -230,11 +230,14 @@ ADR 0036 D8).
 - **Выводы на слайде (VIS-130):** сырой `stream` и `execute_result` только с `text/plain` (число/repr) на слайдах
   не показываются (`env/js/deck.js::staticOutputs`); в чтении остаются. `display_data`, `error`, `execute_result`
   с `text/html` (таблицы DataFrame) или изображением/plotly — показываются.
-- **Математика = текст (VIS-163, VIS-132):** `.deck-canvas .katex { font-size: var(--slide-font-body) }`: база
-  формулы равна обычному тексту (body); скрипты KaTeX (`.mtight`) — естественно меньше, 0.5em от `.katex`
-  (вендорный `katex.min.css`), правило для `.mtight` в `env/css/app.css` не добавляется; KaTeX-пол
+- **Математика = текст (VIS-163, VIS-132):** `.deck-canvas .katex { font-size: var(--slide-font-body) }` — обычное
+  тело; scoped-правила под окружающий текст: `[data-layout="title"] .deck-body .katex` → lead, `.deck-body
+  h1/h2/h3 .katex` → title, `.deck-body h4/h5/h6 .katex` → lead, `.deck-title .katex` → title (только
+  `var(--slide-*)`); computed `.katex` == computed-кеглю текста контекста (title 56, title-раскладка 40, h1–h3 56,
+  h4–h6 40, тело 32). Скрипты KaTeX (`.mtight`) — естественно меньше: правила `.mtight` в вендорном `katex.min.css`
+  нет, замер min = 0,7·base (22,4/32); правило для `.mtight` в `env/css/app.css` не добавляется. KaTeX-пол
   `title ≥ 2N` и `hasKatex` удалены. VIS-28 пересмотрен: минимальный видимый кегль вне математических скриптов
-  ≥ N·k, скрипты проверяются отдельно (≥ 0.5·base и < base); это осознанное исключение для скриптов.
+  ≥ N·k, скрипты проверяются отдельно (контроль ≥ 0,5·base и < base); это осознанное исключение для скриптов.
 - **Отрицания:** код на слайде не показывается (code-ячейки в колоду входят, но рендер слайда выводит только их
   статический вывод; `env/js/deck.js`); заметок ведущего (`notes`) нет; печать/PDF — нет (`@media print`/`@page`
   отсутствуют; VIS-37). «Вести» не возвращаются (D6).
@@ -376,4 +379,4 @@ ADR 0036 D8).
 | 9 | 2026-12-19 | D8 «Типографика слайда» (токены slide.*, N = slide.font.min, k = min(vw/w,vh/h), hero-правило с кеглем SVG ≥ N); D1–D7 без изменений | VIS-11 (спека specs/VIS-11.md; основание — VIS-09b/09c, решение заказчика 2026-12-18) |
 | 10 | 2026-12-20 | D8 уточнён: hero по фактическому слоту slot_w = min(1728, 0,65·body_h·aspect), body_h = 790,4, ровно одно изображение; stream и execute_result text/plain на слайдах не показываются (в чтении — остаются); KaTeX-пол title ≥ 2N только при .katex (.mtight 0.5em); l08[18] → text, hero в корпусе 0 до перевыгонки (в) | VIS-09f (спека specs/VIS-09f.md, круг 1 f1) |
 | 11 | 2026-12-20 | D3: минимальный кегль фигур ≥ 13,0 (VIS-16) | VIS-16 (спека specs/VIS-16.md) |
-| 12 | 2026-12-21 | D8 (VIS-19): 17 переменных `--slide-*`; шкала 56/40/32/20/20, pad 48; футер `footer.height` 44 + `footer.gap` 12 (`.deck-block`/dots/номер, `section`); `figure.text_height` 55% тела; `fill.min_ratio` 0.7; hero `slot_w = min(1824, 0,65·body_h·aspect)`, `body_h = 851,6`, N=20, героев 4; `.katex` = body, KaTeX-пол 2N/`hasKatex` удалены (скрипты 0.5em); полы autoShrink 28/24/20; left-align и вложенные списки; ADR 0048; D1–D7 без изменений | VIS-19 (спека specs/VIS-19.md, ADR 0048, тесты VIS-159…VIS-167) |
+| 12 | 2026-12-21 | D8 (VIS-19): 17 переменных `--slide-*`; шкала 56/40/32/20/20, pad 48; футер `footer.height` 44 + `footer.gap` 12 (`.deck-block`/dots/номер, `section`); `figure.text_height` 55% тела; `fill.min_ratio` 0.7; hero `slot_w = min(1824, 0,65·body_h·aspect)`, `body_h = 851,6`, N=20, героев 4; `.katex` = computed-кегль контекста (body/title/lead), KaTeX-пол 2N/`hasKatex` удалены (скрипты: min 0,7·base, контроль ≥ 0,5·base); полы autoShrink 28/24/20; left-align и вложенные списки; ADR 0048; D1–D7 без изменений | VIS-19 (спека specs/VIS-19.md, ADR 0048, тесты VIS-159…VIS-167) |

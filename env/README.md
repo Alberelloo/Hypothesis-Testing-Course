@@ -69,10 +69,14 @@ python env/serve.py --root site_build/env   # ядро + раздача банд
   слайде, layout — `text`. В корпусе при N=20 героев 4: `l02[6]` (`c15`), `l02[7]` (`c18`), `l16[10]`
   (`gen048`), `l16[16]` (`b10d-funnel`); `l08[18]` — `text` (VIS-82/133).
 - **Математика = текст (VIS-19, VIS-163):** `.deck-canvas .katex` набран кеглем тела (`var(--slide-font-body)`,
-  32 px); в заголовке `.deck-title .katex` — кегль заголовка (`var(--slide-font-title)`); скрипты KaTeX
-  (`.mtight`) — естественные 0,5em от `.katex` (вендорный `katex.min.css`), правило для `.mtight` в `app.css` не
-  добавляется; KaTeX-пол `title ≥ 2N` и `hasKatex` удалены. VIS-28 пересмотрен: видимый текст вне скриптов ≥ N·k,
-  скрипты проверяются отдельно.
+  32 px) — обычное тело; scoped-правила под кегль окружающего текста (круг 3): `[data-layout="title"] .deck-body
+  .katex` → `--slide-font-lead` (40), `.deck-body h1/h2/h3 .katex` → `--slide-font-title` (56), `.deck-body
+  h4/h5/h6 .katex` → `--slide-font-lead` (40), `.deck-title .katex` → `--slide-font-title` (56); только
+  `var(--slide-*)`, поэтому автоуменьшение тянет формулы. Computed `.katex` == computed текста контекста
+  (body 32, lead 40, title 56; сжатые `l02[10]` — 48/32/24, `l02[13]` — 52/36/28). Скрипты KaTeX (`.mtight`) —
+  естественно меньше: правила `.mtight` в вендорном `katex.min.css` нет, замер min = **0,7·base** (22,4/32);
+  правило для `.mtight` в `app.css` не добавляется, контроль ≥ 0,5·base и < base. KaTeX-пол `title ≥ 2N` и
+  `hasKatex` удалены. VIS-28 пересмотрен: видимый текст вне скриптов ≥ N·k, скрипты проверяются отдельно.
 - **Видимый заголовок (VIS-19, круг 2, правило 1):** `.deck-title` рендерится кеглем заголовка во всех раскладках:
   `.deck-canvas .deck-title .markdown/p/li/h1–h3` → `font-size: var(--slide-font-title)` и `line-height: 1.15`,
   `.deck-title .katex` → тот же кегль (иначе `.deck-canvas .markdown` перебивает заголовок кеглем тела);
@@ -109,7 +113,10 @@ python env/serve.py --root site_build/env   # ядро + раздача банд
   `.deck-figure-col`, `repeat(var(--slide-layout-columns-max), minmax(0, 1fr))`) — тот же кап и ширина
   колонки; hero — 65cqh; без текста — 100cqh; `max-height` и обрезки фигур нет. Текст по умолчанию —
   `text-align: left`; `center` только у `[data-layout="title"]`. Вложенные списки markdown-it (`li > ul/ol`,
-  `li + li`, `li::marker` muted) отображаются; `render.js` не менялся.
+  `li + li`, `li::marker` muted) отображаются; `render.js` не менялся. Долг VIS-20 (принятый реестр):
+  `FIGURE_TEXT_DEBT = {'l02': {14, 17, 18}}` — у сеток 2 фигур текст выше блока фигуры (346/346/276 против
+  355/443/443); 16-13 — 558 px = 62vh (глобальное `figure[data-aspect="tall"]`), 65,5% тела — факт, не
+  100cqh-ветка.
 - **Колода (`deck`):** для всех занятий `deck` лежит в `data/<slug>.json` рядом с моделью чтения `slides`
   (модель чтения не меняется), поле `deck_slides` — в `env/manifest.json::lessons[*]`. Для авторазбивки
   (`split: "auto"`, пока все 24 занятия) колода — черновая 1:1 проекция слайдов чтения: в виде «Слайды»

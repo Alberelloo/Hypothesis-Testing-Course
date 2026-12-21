@@ -414,9 +414,10 @@ def vis86_problems(adr47, tokens, css, deck_js, build_src):
         problems.append('deck.js: нет фильтра execute_result только с text/plain')
     if 'function staticOutputs(' not in deck_js:
         problems.append('deck.js: нет staticOutputs')
-    # KaTeX (VIS-19, VIS-132): математика = текст — .katex = var(--slide-font-body); KaTeX-пол 2N/hasKatex удалены;
-    # скрипты .mtight — естественные 0.5em из вендорного katex.min.css; правило .mtight в app.css не добавляется
-    for token in ('.katex', 'var(--slide-font-body)', '.mtight', '0.5em', 'VIS-28', 'hasKatex'):
+    # KaTeX (VIS-19, VIS-132): математика = текст — .katex = var(--slide-font-body) + scoped-правила под
+    # окружающий текст (круг 3); KaTeX-пол 2N/hasKatex удалены; скрипты .mtight — в вендорном katex.min.css
+    # правила .mtight нет, замер min = 0,7·base; правило .mtight в app.css не добавляется
+    for token in ('.katex', 'var(--slide-font-body)', '.mtight', '0,7·base', '0,5·base', 'VIS-28', 'hasKatex'):
         if token not in d8:
             problems.append(f'D8 не называет математику = текст: {token}')
     if 'KaTeX-пол' not in d8 or '2N' not in d8:
@@ -760,7 +761,7 @@ def test_vis86_detectors_mutants_are_caught():
     assert mutant_d8 != d8
     assert any('stream' in p or 'в чтении остаются' in p for p in
                vis86_problems(adr47.replace(d8, mutant_d8, 1), tokens, css, deck_js, build))
-    # (15) D8 без «математика = текст» (.katex снова на кегле заголовка / потерян .mtight 0.5em)
+    # (15) D8 без «математика = текст» (.katex снова на кегле заголовка / потерян факт .mtight 0,7·base)
     mutant_d8 = d8.replace('var(--slide-font-body)', 'var(--slide-font-title)')
     assert mutant_d8 != d8
     assert any('математик' in p or 'var(--slide-font-body)' in p for p in

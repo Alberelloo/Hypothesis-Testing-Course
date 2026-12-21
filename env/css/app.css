@@ -275,9 +275,20 @@ body.slides-view #btn-toc { display: none; }
 .deck-canvas .error {
   font-size: var(--slide-font-caption);
 }
-/* VIS-19: математика = текст (правило 15): база формулы как body, скрипты KaTeX — естественные 0.5em
-   из вендорного katex.min.css; правила для скриптов здесь не добавляются (никаких переопределений). */
+/* VIS-19: математика = текст (правило 15): база формулы как body; скрипты KaTeX естественно меньше
+   (замер min .mtight = 0,7·base, 22,4/32; правила .mtight в вендорном katex.min.css нет) — здесь правила
+   для скриптов не добавляются (контроль ≥ 0,5·base и < base). */
 .deck-canvas .katex { font-size: var(--slide-font-body); }
+/* VIS-19 круг 3 (правило 15): формула = кегль окружающего текста (computed): title-раскладка — lead,
+   заголовки тела h1–h3 — title, h4–h6 — lead, обычное тело — body; .deck-title .katex — title (ниже).
+   Только var(--slide-*), поэтому автоуменьшение кеглей тянет формулы за собой. */
+.deck-canvas[data-layout="title"] .deck-body .katex { font-size: var(--slide-font-lead); }
+.deck-canvas .deck-body h1 .katex,
+.deck-canvas .deck-body h2 .katex,
+.deck-canvas .deck-body h3 .katex { font-size: var(--slide-font-title); }
+.deck-canvas .deck-body h4 .katex,
+.deck-canvas .deck-body h5 .katex,
+.deck-canvas .deck-body h6 .katex { font-size: var(--slide-font-lead); }
 /* VIS-19: вложенные списки markdown-it (правило 7): отступ и зазор, маркер — muted. */
 .deck-canvas .markdown ul,
 .deck-canvas .markdown ol {
