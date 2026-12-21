@@ -267,3 +267,61 @@ ADR 0047/0034 как исторические; текущие числа — т�
 - Перерисовка фигур, темы, палитра, Docker-образ, зависимости; `figures/**`, `runner.py`, `site/**`,
   `course_viz/**`, `render.js`/`read.js` — не меняются.
 - Печать/PDF, заметки ведущего, «Вести» — по-прежнему нет (VIS-37, ADR 0047 D6).
+
+### VIS-25 (2026-12-22): колода 02 по плану заказчика
+
+Дополнение к правилам VIS-19/20/22 (ревизия 1; правила те же). Колода 02 переписана по плану заказчика:
+**28 слайдов, 6 H2-секций (S1–S6), 149 ячеек, 64 метки**, layouts **194/38/266/10**, героев **10**:
+`l02[1]` `vis25-02-fig-ab`, `l02[2]` `vis25-02-fig-universes`, `l02[3]` `vis25-02-fig-pyramid`,
+`l02[4]` `vis25-02-fig-randomization`, `l02[8]` `c15`, `l02[9]` `c18`, `l02[14]` `2GdBVwDU2DAP`, `l02[24]` `c100`,
+`l16[10]` `gen048`, `l16[15]` `b10d-funnel`; deck 508 (02=28), чтение 512, `text_chars` 02-0 = 287.
+
+| n | заголовок | layout | ячейки (по порядку) |
+|---:|---|---|---|
+| 0 | 02. Введение в тестирование гипотез и дизайн A/B | title | `#0` slide |
+| 1 | Зачем нужны эксперименты и рандомизация | hero | `pCN3YAobmTzY` slide → `vis25-02-fig-ab` → `vis25-02-intro` |
+| 2 | Идеальный эксперимент: две параллельные вселенные | hero | `vis25-02-fig-universes` slide → `vis25-02-ideal` |
+| 3 | Уровни уверенности доказательства | hero | `vis25-02-evidence` slide → `vis25-02-fig-pyramid` |
+| 4 | Рандомизация как решение проблемы сравнения | hero | `vis25-02-fig-randomization` slide → `uXne4pn7mQgA-2` |
+| 5 | Почему рандомизация работает и что может пойти не так | text | `vis25-02-fig-why-random` slide → `uXne4pn7mQgA-3` |
+| 6 | Полный цикл и задачи тестирования | text | `rSIMbd32tDQs` slide → `vis20-02-pipeline-plan` |
+| 7 | Разные задачи статистического тестирования | text | `TuElxZDcuxFN` slide → `ux2SehMCKRT6` |
+| 8 | Проверка различий, эквивалентности и non-inferiority | hero | `R-nEelZILGkU` slide → `vis25-02-goals` → `c15` |
+| 9 | Односторонние и двусторонние гипотезы | hero | `Yu17ZIC7SgiU` slide → `vis25-02-sides` → `c18` |
+| 10 | Fixed Horizon, Sequential Testing, Adaptive Designs | text | `mrFtwesiSkdM` slide → `vis25-02-designs` |
+| 11 | Формализация и дизайн эксперимента | text | `yrhf9Bwpp1ul` slide → `vis20-02-formalization-plan` |
+| 12 | Метрики и единицы измерения эффекта | text | `C7EexPnndybG` slide → `vis20-02-metrics-plan` |
+| 13 | Ошибки первого и второго рода | text | `q6VH4dXpdLVi` slide → `vis25-02-errors` → `E2tV7JY0ibGs` |
+| 14 | MDE — минимально обнаруживаемый эффект | hero | `uTzY45NLdXCm` slide → `vis25-02-mde` → `2GdBVwDU2DAP` |
+| 15 | Расчёт размера выборки | text | `vis25-02-sample-size` slide |
+| 16 | Выбор и применение статистического критерия | text | `H3bKpU2gdh2H` slide → `ZM2mdk8vdkwn` → `vis25-02-fig-criterion` |
+| 17 | $z$-тест | text | `OzbHpIzQUOvs` slide → `vis25-02-ztest` → `uDE0R3oOeeMP` |
+| 18 | $t$-тест | text | `A-r6XjYfUTiB` slide → `vis25-02-ttest` → `iGIwYXzdEJtL` |
+| 19 | $\chi^2$-тест | text | `JzbqcXGjUnYb` slide → `vis25-02-chi2` → `JNAjYPDtFpqr` |
+| 20 | Mann–Whitney $U$ test | text | `ctYfLI8rUO9H` slide → `vis25-02-mw` → `wSztvHafQ2z0` |
+| 21 | Бутстреп | text | `qyv9t7hDUztC` slide → `vis25-02-bootstrap` → `Cqjv9hNrZXpa` |
+| 22 | Проверка корректности анализа | text | `UgEBVPWRdk0F` slide → `4qCsn_nmdoaq` → `ccHNAKI-eeR2` |
+| 23 | Практические проблемы эксперимента | text | `mSGKrYOpd3Qx` slide → `0TbNDT6sd4LV` |
+| 24 | Проблема подглядывания (peeking problem) | hero | `YDS4seyU6t9u` slide → `c100` → `c102` |
+| 25 | Нарушение гомогенности | text | `vis25-02-homogeneity` slide |
+| 26 | Нарушения рандомизации | text | `vis25-02-randomization-violations` slide |
+| 27 | Итоги: от бизнес-гипотезы к обоснованному решению | text | `c110` slide |
+
+6 новых схем — концептуальные иллюстрации в code-ячейках 02 (matplotlib, не архетипы `course_viz`): figsize (15, 5),
+полнополотный `ax = fig.add_axes([0, 0, 1, 1])` + `axis('off')` → viewBox 1094,4×374,4, **aspect 2,9231** ∈ D3 (3,0 ± 0,1),
+min_font ≥ 13,0, цвета — только `cv.color(...)` + `'black'` (restyle в тёмную тему), русские подписи, без осей, тиков,
+легенд и чисел; после каждой фигуры — абзац ≥ 40 знаков (`missing_paragraph` 0). Схемы статистику не считают.
+
+**Соответствие VIS-25: правило → механизм → инвариант → тест:**
+
+| Правило VIS-25 | Механизм | Инвариант | Тест |
+|---|---|---|---|
+| колода 02 = 28 слайдов по §3.1 | ячейки/метки/anchors, `_recompute_layouts` | VIS-187 | `tests/test_VIS25.py::VIS-187` |
+| тексты §3.2 дословно, числа из выводов | 24 source + 16 md, сверка VIS-170-подобная | VIS-188 | `tests/test_VIS25.py::VIS-188` |
+| 149 ячеек, 64 метки, слой VIS-25 | `PINNED_EDITS_VIS25` 24/21/22, INSERTED_CELL_IDS +22 | VIS-189 | `tests/test_VIS25.py::VIS-189` |
+| 6 схем: aspect 2,9231, min_font ≥ 13,0, темы, без легенд | matplotlib + restyle, манифест/отчёт/превью | VIS-190 | `tests/test_VIS25.py::VIS-190` |
+| перевыгонка l02, Chrome 28 слайдов, свежесть | runner, `tool_sha`, fill/SHRUNK_OK/over | VIS-191 | `tests/test_VIS25.py::VIS-191` |
+| границы §4, реестр, ADR 16/10/1, каскад | allowlist 466, ADR, тесты без ослабления | VIS-192 | `tests/test_VIS25.py::VIS-192` |
+
+Исторические факты VIS-19/20/22 сохранены выше как исторические; текущие числа — только в этом дополнении и
+ADR 0047 D8 (ревизия 16) / ADR 0034 D3.1 (ревизия 10).

@@ -501,7 +501,7 @@ def test_vis106_vis80_vis83_not_weakened():
     vis80 = cur_fns.get('test_inv_vis80_ai_core_layer') or ''
     for token in ("assert len(ai.PINNED_EDITS_VIS09C) == 39",
                   "assert roles.count('slide') == 20 and roles.count('fragment') == 19",
-                  "assert len(marked) == 53",
+                  "assert len(marked) == 64",
                   "assert ai._pinned_vis09c_layer_errors(base_sha) == []"):
         assert token in vis80, token
     mutant = cur_src.replace('assert len(ai.PINNED_EDITS_VIS09C) == 39',
@@ -564,13 +564,13 @@ def test_vis106_vis99_not_weakened():
     cur_fn = cur_fns.get('test_inv_vis99_slideshow_unchanged') or ''
     assert base_fn and cur_fn, 'VIS-99 отсутствует в test_VIS08a.py'
     assert base_fn != cur_fn, 'VIS-99 не ре-бейзлайнен под VIS-09f f2'
-    for token in ("== 53", "== 36", "uXne4pn7mQgA-2", "b10d-estimate-res-md-2", "VIS09F"):
+    for token in ("== 64", "== 36", "uXne4pn7mQgA-2", "b10d-estimate-res-md-2", "VIS09F"):
         assert token in cur_fn, token
     det = cur_fns.get('test_inv_vis99_detector_changed_slideshow_caught') or ''
     assert 'E2tV7JY0ibGs' in det and 'assert' in det
-    mutated = cur_fn.replace('== 53', '>= 0', 1)
+    mutated = cur_fn.replace('== 64', '>= 0', 1)
     assert mutated != cur_fn
-    assert '== 53' not in mutated
+    assert '== 64' not in mutated
 
 
 # ---------------------------------------------------------------- VIS-107: границы VIS-13

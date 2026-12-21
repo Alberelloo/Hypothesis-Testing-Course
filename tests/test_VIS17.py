@@ -115,7 +115,13 @@ ALLOWED_RX = [
     r'^figures/l06/', r'^figures/l10/', r'^figures/l16/', r'^figures/l17/',
     r'^figures/viz/preview\.html$', r'^reports/viz-figures\.json$',
     r'^docs/decisions/0047-visual-language\.md$',
+    r'^docs/decisions/0034-lecture-environment\.md$',
+    r'^docs/decisions/0048-slide-rules\.md$',
     r'^tests/test_VIS17\.py$', r'^tests/test_ENV01\.py$', r'^tests/allowlist_registry\.py$',
+    r'^specs/VIS-25\.md$', r'^1\. Дизайн и анализ экспериментов/02\.[^/]+/lecture\.ipynb$',
+    r'^figures/l02/', r'^tests/test_VIS25\.py$', r'^tests/test_VIS22\.py$', r'^tests/test_VIS09d\.py$',
+    r'^tests/test_VIS13\.py$', r'^tests/test_VIS09c\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-25\.md$', r'^reports/cycles/VIS-25-.*\.json$',
     r'^tests/test_VIS18\.py$', r'^tests/test_VIS16\.py$', r'^tests/test_VIS19\.py$',
     r'^tests/test_VIS20\.py$', r'^tests/test_VIS09a\.py$', r'^tests/test_VIS09b\.py$',
     r'^tests/test_VIS09e\.py$', r'^tests/test_VIS09f\.py$', r'^tests/test_VIS15\.py$',
@@ -133,7 +139,7 @@ FORBIDDEN_PATHS = [
     'figures/viz/build_preview.py', 'figures/rc/matplotlibrc', 'figures/style/dark.mplstyle',
     'figures/heavy.json', 'figures/interact.json', 'figures/timeouts.json', 'tests/exec_helpers.py',
     'env/build.py', 'design/tokens.json', 'design/build_tokens.py', 'site/build_site.py',
-    'docs/decisions/0034-lecture-environment.md', 'docs/decisions/0048-slide-rules.md',
+    # VIS-25: ADR 0034 (рев. 10) и 0048 (дополнение VIS-25) изменены задачей — не запрещены
     'docs/PROGRESS.md', 'IMPROVEMENT-BACKLOG.md', 'README.md', 'tests/_facts.py',
     'figures/l06/numbers.md',
 ]
@@ -513,11 +519,13 @@ def test_vis151_layouts_heroes_and_report(built_site):
     for d in datas.values():
         for s in (d.get('deck') or {}).get('slides') or []:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 194, 'columns': 38, 'text': 265, 'hero': 5}, layouts
-    assert sum(layouts.values()) == 502
+    assert layouts == {'title': 194, 'columns': 38, 'text': 266, 'hero': 10}, layouts
+    assert sum(layouts.values()) == 508
     heroes = v16._hero_list(datas, build)
-    assert heroes == [('l02', 6, 'c15'), ('l02', 7, 'c18'), ('l02', 20, 'c100'), ('l16', 10, 'gen048'),
-                      ('l16', 15, 'b10d-funnel')], heroes
+    assert heroes == [('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
+                      ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
+                      ('l02', 8, 'c15'), ('l02', 9, 'c18'), ('l02', 14, '2GdBVwDU2DAP'), ('l02', 24, 'c100'),
+                      ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')], heroes
     # названные слайды: layout как прежде (факты VIS-19/20/22: 06-26 text, l10-13 columns, l16-13 text, l02[20] c100 hero)
     for slug, n, want in (('l06', 26, 'text'), ('l10', 13, 'columns'), ('l16', 13, 'text')):
         s = datas[slug]['deck']['slides'][n]
@@ -986,8 +994,8 @@ def test_vis153_report_baselines_preview(built_site, monkeypatch):
     report = _report()
     assert report['fingerprint'] == viz.fingerprint_of(manifests) == _facts.report_fingerprint()
     assert report['totals'] == _facts.report_totals() == {
-        'lessons_with_figures': 23, 'static_figures': 203, 'static_svg': 197, 'static_png_heavy': 6,
-        'interact_sets': 35, 'interact_frames_svg': 400, 'interact_ref_svg': 25, 'svg_files': 1244,
+        'lessons_with_figures': 23, 'static_figures': 209, 'static_svg': 203, 'static_png_heavy': 6,
+        'interact_sets': 35, 'interact_frames_svg': 400, 'interact_ref_svg': 25, 'svg_files': 1256,
     }, report['totals']
     v = report['violations']
     assert v == {
@@ -1000,7 +1008,7 @@ def test_vis153_report_baselines_preview(built_site, monkeypatch):
     assert v['aspect_non_d3']['static'] == 141, v['aspect_non_d3']
     assert v['duplicate_static_interact'] == 9, v['duplicate_static_interact']
     baseline = json.loads((TESTS / 'fixtures' / 'viz-figures-baseline.json').read_text(encoding='utf-8'))
-    assert baseline.get('after') == 'VIS-22', baseline.get('after')
+    assert baseline.get('after') == 'VIS-25', baseline.get('after')
     assert baseline['violations'] == v, (baseline['violations'], v)
     assert viz.ratchet_problems(v, baseline['violations']) == []
     pilot = json.loads((TESTS / 'fixtures' / 'viz-figures-pilot-baseline.json').read_text(encoding='utf-8'))
@@ -1021,7 +1029,7 @@ def test_vis153_report_baselines_preview(built_site, monkeypatch):
     figures = sum(len(m.get('figures') or []) for m in pm.values())
     svg_figures = sum(1 for m in pm.values() for f in m.get('figures') or []
                       if Path(f['light']).suffix.lower() == '.svg')
-    assert figures == 68 and svg_figures == 65, (figures, svg_figures)
+    assert figures == 74 and svg_figures == 71, (figures, svg_figures)
     # VIS-143/147/148/150 зелёные (обновлены только перечисленные факты T.7; вызовы тестов VIS-16)
     import test_VIS16 as v16
     v16.test_inv_vis143_built_data_min_fonts(built_site)
@@ -1174,6 +1182,8 @@ def _vis17_notebooks_problems():
         base_bytes = _git_bytes(START17, rel)
         assert base_bytes is not None
         cur_bytes = path.read_bytes()
+        if key == '02':
+            continue   # VIS-25: состояние 02 держат слои VIS-22/VIS-25 (tests/test_VIS22.py, tests/test_VIS25.py)
         if key in ('02', '06', '10', '16', '17'):
             base_nb = json.loads(base_bytes.decode('utf-8'))
             cur_nb = json.loads(cur_bytes.decode('utf-8'))
@@ -1219,10 +1229,12 @@ def test_vis154_boundaries_and_cells():
     assert f'ревизия {rev47}' in '\n'.join(adr47.splitlines()[:5])
     assert re.search(r'^\|\s*14\s*\|\s*2026-12-21\s*\|[^\n]*D3/D4[^\n]*VIS-17', adr47, re.M)
     assert re.search(r'^\|\s*15\s*\|\s*2026-12-21\s*\|[^\n]*D8[^\n]*VIS-22', adr47, re.M)
-    assert f'VIS-22: ADR — принято (ревизия {rev47})' in adr47
+    assert re.search(r'^\|\s*16\s*\|\s*2026-12-22\s*\|[^\n]*D8[^\n]*VIS-25', adr47, re.M)
+    assert f'VIS-25: ADR — принято (ревизия {rev47})' in adr47
     assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
-    assert rev47 == 15 and rev34 == 9
+    assert rev47 == 16 and rev34 == 10
     assert '### VIS-22' in adr48 and 'VIS-177' in adr48 and 'VIS-182' in adr48
+    assert '### VIS-25' in adr48 and 'VIS-187' in adr48 and 'VIS-192' in adr48
     assert _sha_bytes(ADR34.read_bytes()) != _sha_bytes(_git_bytes(START17, 'docs/decisions/0034-lecture-environment.md'))
     assert _sha_bytes(ADR48.read_bytes()) != _sha_bytes(_git_bytes(START17, 'docs/decisions/0048-slide-rules.md'))
     # tests/README.md обновлён

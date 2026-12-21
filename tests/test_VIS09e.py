@@ -96,19 +96,19 @@ EXPECTED_TITLES = vis09d.EXPECTED_TITLES  # VIS-102: таблица заголо
 # 02-1 — bold-лид «Рандомизированный эксперимент…» (часть 1a); 02-11/13/14/16/17/18 — bold-лид «Что показывает
 # вывод.» (бывшие 9/11/12/14/15/16 +2 после разбивки 02-1); новые 1b/1c/16-15 лида, равного титулу, не дают.
 PRESERVED_LEADS = {
-    ('l02', 1): 'Рандомизированный эксперимент и почему ему можно верить',
-    ('l02', 11): 'При конверсии 10%',
-    ('l02', 13): 'Слева — метрика',
-    ('l02', 14): 'В обоих сценариях',
-    ('l02', 16): 'Слева — наблюдаемые',
-    ('l02', 17): 'В обоих сценариях',
-    ('l02', 18): 'Эмпирическое α',
+    ('l02', 1): 'A/B-тест',
+    ('l02', 5): 'Что даёт',
+    ('l02', 11): 'Гипотезы',
+    ('l02', 13): 'Ошибка I рода',
+    ('l02', 16): 'p-value',
+    ('l02', 21): 'Идея',
+    ('l02', 27): 'Гипотеза',
 }
 # VIS-124: класс deck-body-with-text — ровно эти слайды 02/16 (>1 непустого .deck-cell); 16 — ни один.
-EXPECTED_WITH_TEXT = {'l02': {6, 7, 10, 11, 13, 14, 16, 17, 18, 20},
+EXPECTED_WITH_TEXT = {'l02': {1, 2, 3, 4, 5, 8, 9, 13, 14, 16, 17, 18, 19, 20, 21, 22, 24},
                       'l16': {3, 4, 7, 8, 9, 10, 11, 13, 14, 15}}
 # VIS-125: .deck-figure-grid — ровно 02-14/17/18 (2 прямые figure в одной code-ячейке, бывшие 12/15/16); 16 — ни одного.
-EXPECTED_GRID = {'l02': {14, 17, 18}, 'l16': set()}
+EXPECTED_GRID = {'l02': {18, 20, 21}, 'l16': set()}
 
 # VIS-127: разрешённые пути (specs/VIS-09e.md «Разрешённые пути изменений»).
 TASK_TOPIC_RX = re.compile(r'^VIS-09e:')
@@ -419,9 +419,9 @@ def test_inv_123_titles_and_sources_unchanged(built_site):
     # 16-14 вторая часть b10d-estimate-res-md-2 — fragment-список тезисов; 16-15 — hero «Эффект малых исследований»
     cells02 = {c['id']: c for c in datas['l02']['cells']}
     cells16 = {c['id']: c for c in datas['l16']['cells']}
-    assert cells02['c110']['source'].lstrip('\n').startswith('### Итоги')
+    assert cells02['c110']['source'].lstrip('\n').startswith('### Итоги: от бизнес-гипотезы к обоснованному решению')
     assert cells16['b10d-estimate-res-md']['source'].lstrip('\n').startswith('### Что получилось')
-    assert datas['l02']['deck']['slides'][21]['title'] == 'Итоги'
+    assert datas['l02']['deck']['slides'][27]['title'] == 'Итоги: от бизнес-гипотезы к обоснованному решению'
     assert datas['l16']['deck']['slides'][14]['title'] == 'Что получилось'
     assert cells16['b10d-estimate-res-md-2']['source'].startswith('- ')
     assert datas['l16']['deck']['slides'][15]['title'] == 'Эффект малых исследований'
@@ -583,11 +583,12 @@ def test_inv_vis123_browser_no_repeated_title(built_site, pilot_browser_facts):
     for (slug, n), item in pilot_browser_facts.items():
         dup = item['dup']
         problems += [f'{slug}[{n}]: {p}' for p in _dup_problems(dup)]
-    d0219 = pilot_browser_facts[('l02', 21)]['dup']
-    if d0219['titleNorm'] != 'Итоги':
-        problems.append(f"l02[21]: титул {d0219['titleNorm']!r} != 'Итоги'")
-    if 'Итоги' in d0219['bodyText']:
-        problems.append('l02[21]: «Итоги» осталось в теле')
+    d0219 = pilot_browser_facts[('l02', 27)]['dup']
+    itog = 'Итоги: от бизнес-гипотезы к обоснованному решению'
+    if d0219['titleNorm'] != _norm_text(itog):
+        problems.append(f"l02[27]: титул {d0219['titleNorm']!r} != {itog!r}")
+    if 'Итоги: от бизнес-гипотезы к обоснованному решению' in d0219['bodyText']:
+        problems.append('l02[27]: «Итоги» осталось в теле')
     d1614 = pilot_browser_facts[('l16', 14)]['dup']
     if d1614['titleNorm'] != 'Что получилось':
         problems.append(f"l16[14]: титул {d1614['titleNorm']!r} != 'Что получилось'")
@@ -643,12 +644,12 @@ def test_inv_vis123_browser_detector_no_strip_mutant_caught(built_site, tmp_path
             cdp.call('Emulation.setDeviceMetricsOverride',
                      {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
             found = {}
-            for slug, n in (('l02', 21), ('l16', 14)):
+            for slug, n in (('l02', 27), ('l16', 14)):
                 _open_slide(env26, cdp, origin, slug, n)
                 found[(slug, n)] = env26._evaluate(cdp, _DUPLICATE_JS)
-    assert _dup_problems(found[('l02', 21)]), 'мутант 02-21 не пойман (дубль h3 «Итоги» в теле)'
+    assert _dup_problems(found[('l02', 27)]), 'мутант 02-27 не пойман (дубль h3 «Итоги» в теле)'
     assert _dup_problems(found[('l16', 14)]), 'мутант 16-14 не пойман (дубль bold-лида в теле)'
-    assert 'Итоги' in found[('l02', 21)]['bodyText'], found[('l02', 21)]
+    assert 'Итоги' in found[('l02', 27)]['bodyText'], found[('l02', 27)]
     assert any('Что получилось' in h for h in found[('l16', 14)]['dupHeadings']), found[('l16', 14)]
     assert 'Что получилось' in found[('l16', 14)]['bodyText'], found[('l16', 14)]
 
@@ -1092,13 +1093,13 @@ def test_inv_vis125_structure_data_and_detectors(built_site):
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
-    for n in (14, 17, 18):
+    for n in (18, 20, 21):
         slide = datas['l02']['deck']['slides'][n]
         assert slide['layout'] == 'text', (n, slide['layout'])
         assert slide['figures'] == 1, (n, slide['figures'])
     heroes = [(slug, s['n']) for slug in PILOT_DECK for s in datas[slug]['deck']['slides']
               if s['layout'] == 'hero']
-    assert heroes == [('l02', 6), ('l02', 7), ('l02', 20), ('l16', 10), ('l16', 15)], heroes
+    assert heroes == [('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l16', 10), ('l16', 15)], heroes
     # 2-изображенческие l02[14/17/18] — text (остаётся)
     assert vis09c._vis82_problems(datas, env_dir, _slide_tokens()) == [], \
         vis09c._vis82_problems(datas, env_dir, _slide_tokens())
@@ -1183,7 +1184,7 @@ def test_inv_vis125_browser_figures_side_by_side(built_site, pilot_browser_facts
         got = {k for k in range(PILOT_DECK[slug]) if pilot_browser_facts[(slug, k)]['grid'].get('hasGrid')}
         if got != EXPECTED_GRID[slug]:
             problems.append(f'{slug}: .deck-figure-grid на {sorted(got)}, ожидалось {sorted(EXPECTED_GRID[slug])}')
-    for slug, ns in (('l02', (14, 17, 18)),):
+    for slug, ns in (('l02', (18, 20, 21)),):
         for k in ns:
             g = pilot_browser_facts[(slug, k)]['grid']
             f = pilot_browser_facts[(slug, k)]['fonts']
@@ -1203,7 +1204,7 @@ def test_inv_vis125_browser_figures_side_by_side(built_site, pilot_browser_facts
                 'minSize': f['minSize'],
             }
     # 02-14/17/18 без переполнения (VIS-09f: stream скрыт на слайдах; f2 — без переполнения вовсе)
-    for k in (14, 17, 18):
+    for k in (18, 20, 21):
         if pilot_browser_facts[('l02', k)]['fonts']['indicator']:
             problems.append(f'l02[{k}]: 02-{k} переполнен (ожидалось без переполнения)')
     out = ROOT / 'site_out' / 'vis09e'
@@ -1303,11 +1304,11 @@ def test_inv_vis126_text_chars_without_url(built_site):
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
     l02, l16 = datas['l02'], datas['l16']
-    s21, s14, s15 = l02['deck']['slides'][21], l16['deck']['slides'][14], l16['deck']['slides'][15]
-    assert (s21['text_chars'], s21['layout']) == (809, 'text'), (s21['text_chars'], s21['layout'])
+    s21, s14, s15 = l02['deck']['slides'][27], l16['deck']['slides'][14], l16['deck']['slides'][15]
+    assert (s21['text_chars'], s21['layout']) == (744, 'text'), (s21['text_chars'], s21['layout'])
     assert (s14['text_chars'], s14['layout']) == (841, 'text'), (s14['text_chars'], s14['layout'])
     assert (s15['text_chars'], s15['layout']) == (212, 'hero'), (s15['text_chars'], s15['layout'])
-    for n, want in ((1, 757), (2, 872), (3, 819)):
+    for n, want in ((1, 240), (2, 265), (3, 272)):
         s = l02['deck']['slides'][n]
         assert s['text_chars'] == want, (n, s['text_chars'], want)
     limit = _slide_tokens()['hero']['max_text_chars']
@@ -1327,7 +1328,7 @@ def test_inv_vis126_text_chars_without_url(built_site):
                 assert slide.get('layout') != 'hero', (slug, slide.get('n'), 'переезд в hero')
             if slide.get('layout') == 'hero':
                 heroes.append((slug, slide.get('n')))
-    assert heroes == [('l02', 6), ('l02', 7), ('l02', 20), ('l16', 10), ('l16', 15)], heroes
+    assert heroes == [('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l16', 10), ('l16', 15)], heroes
     assert {c[:2] for c in crossings} <= {('l01', 29), ('l14', 14)}, crossings
     assert vis09c._vis82_problems(datas, env_dir, _slide_tokens()) == [], \
         vis09c._vis82_problems(datas, env_dir, _slide_tokens())[:5]
@@ -1353,21 +1354,22 @@ def test_inv_vis126_detectors_links_and_hero_caught(built_site):
     probs = _vis126_text_problems(no_url, no_url_src)
     assert probs, 'мутант без _MD_URL не пойман'
     assert no_url._text_chars('https://example.com/' + 'a' * 100) > 0
-    # 02-21 у мутанта без _MD_LINK не равен 815
+    # мутант без _MD_LINK на реальном markdown ноутбука 02 (в колоде VIS-25 ссылок нет — берём чтение)
+    nb02 = json.loads(_pilot_nb_path('02').read_text(encoding='utf-8'))
+    linked = next(c for c in nb02['cells'] if c.get('cell_type') == 'markdown'
+                  and '](http' in ''.join(c.get('source') or []))
+    linked_src = ''.join(linked.get('source') or [])
+    assert no_link._text_chars(linked_src) != build._text_chars(linked_src)
     env_dir = _built_env(built_site)
     datas = _lesson_data(env_dir, _manifest(env_dir))
-    cells = {c['i']: c for c in datas['l02']['cells']}
-    slide = datas['l02']['deck']['slides'][21]
-    md = [i for i in slide['cells'] if (cells.get(i) or {}).get('type') == 'markdown']
-    assert sum(no_link._text_chars(cells[i].get('source') or '') for i in md) != 809
-    # переезд hero: l08[18] text→hero и l02[21] text→hero (VIS-22: c100 — уже hero; l02[21] «Итоги» — text
+    # переезд hero: l08[18] text→hero и l02[27] text→hero (VIS-25: «Итоги» — слайд 27, text
     # без фигуры, принудительный hero ловится VIS-82)
     tokens = _slide_tokens()
     hero = copy.deepcopy(datas)
     hero['l08']['deck']['slides'][18]['layout'] = 'hero'
     assert vis09c._vis82_problems(hero, env_dir, tokens), 'l08[18] text→hero не пойман VIS-82'
     moved = copy.deepcopy(datas)
-    moved['l02']['deck']['slides'][21]['layout'] = 'hero'
+    moved['l02']['deck']['slides'][27]['layout'] = 'hero'
     assert vis09c._vis82_problems(moved, env_dir, tokens), 'text→hero не пойман VIS-82'
 
 
@@ -1616,15 +1618,15 @@ _VIS09D_F2_ALLOWED = {
     'fn:test_inv_vis100_browser_font_floor_on_overflow_slide', 'var:_FACTS_JS',
 }
 _VIS09D_F2_TITLES = {
-    ('l02', 2): ('Ключевая идея РКИ', 'ATX H3'),
-    ('l02', 3): ('Почему РКИ — золотой стандарт', 'ATX H3'),
-    ('l02', 21): ('Итоги', 'ATX relaxed'),
+    ('l02', 2): ('Идеальный эксперимент: две параллельные вселенные', 'bold-лид'),
+    ('l02', 3): ('Уровни уверенности доказательства', 'bold-лид'),
+    ('l02', 27): ('Итоги: от бизнес-гипотезы к обоснованному решению', 'ATX relaxed'),
     ('l16', 11): ('Визуализация и интерпретация графиков', 'предшествующий ATX H2'),
     ('l16', 13): ('Пример: корпус A/B-тестов компании', 'предшествующий ATX H2'),
     ('l16', 14): ('Что получилось', 'ATX H3'),
     ('l16', 15): ('Эффект малых исследований', 'предшествующий ATX H3'),
 }
-_VIS09D_F2_SHRUNK_OK = {'l02': set(), 'l16': set()}  # VIS-22: измеренный Chrome-замер 02/16 (сжатия нет)
+_VIS09D_F2_SHRUNK_OK = {'l02': {16}, 'l16': set()}  # VIS-22: измеренный Chrome-замер 02/16 (сжатия нет)
 
 
 def _top_value(src, name):
@@ -1766,6 +1768,7 @@ _VIS09C_ALLOWED_FNS = {
     # VIS-09f f2: счётчики 503/22/17, 44/23, круг 3 заморожен на 4c822f4, слайд 2-изображений 02-14
     'fn:_round3_commits', 'fn:test_inv_vis78_marked_deck_only_marked_and_layout',
     'fn:test_inv_vis80_ai_core_layer',
+    'fn:test_inv_80_detector_ai_core_layer_non_additive_red',
     'var:PILOT_DECK', 'var:PILOT_READING', 'var:DECK_SLIDES_TOTAL', 'var:ROUND3_CLOSING', 'var:READING_SLIDES',
     # VIS-16: перевыгонка кеглей фигур — sha эталонов и инструмента (значения из манифестов)
     'var:C100_LIGHT', 'var:C100_DARK', 'var:GEN026_LIGHT', 'var:GEN026_DARK', 'var:TOOL_SHA',

@@ -187,8 +187,8 @@ def test_inv_vis143_manifest_counts_and_svg_min_fonts():
     svg_total = sum(1 for m in manifests.values() for f in m.get('figures') or [] if f.get('format') != 'png')
     png_total = sum(1 for m in manifests.values() for f in m.get('figures') or [] if f.get('format') == 'png')
     lessons_with = sum(1 for m in manifests.values() if m.get('figures'))
-    assert static_total == 203, static_total
-    assert svg_total == 197, svg_total
+    assert static_total == 209, static_total
+    assert svg_total == 203, svg_total
     assert png_total == 6, png_total
     assert lessons_with == 23, lessons_with
     problems = []
@@ -208,7 +208,7 @@ def test_inv_vis143_manifest_counts_and_svg_min_fonts():
                 checked_svg += 1
                 problems += [f'{slug}/{name}: {p}' for p in min_font_problems(text)]
                 problems += [f'{slug}/{name}: VIS-6 {p}' for p in vis6_problems(text)]
-    assert checked_svg == 394, checked_svg
+    assert checked_svg == 406, checked_svg
     assert problems == [], problems[:10]
     assert png_cells == {'Gf7CoFW24qyR': 2, 'TwqqpRb125sI': 1, 'gen038': 1, '6138f219': 1, 'cell-008': 1}, png_cells
     # interact SVG (850, включая __ref): если есть font-size — min ≥ 13,0
@@ -277,7 +277,7 @@ def test_inv_vis143_built_data_min_fonts(built_site):
                     nones[key] = nones.get(key, 0) + 1
                 else:
                     values.append((slug, cell.get('id'), v))
-    assert len(values) == 197, len(values)
+    assert len(values) == 203, len(values)
     assert sum(nones.values()) == 6, nones
     assert nones == HEAVY_CELL_IDS, nones
     bad = [(s, c, v) for s, c, v in values if not isinstance(v, (int, float)) or isinstance(v, bool) or v < MIN_FONT]
@@ -368,8 +368,8 @@ def test_inv_vis143_report_and_preview_consistent(built_site):
     manifests = viz.load_manifests()
     assert viz.fingerprint_of(manifests) == report['fingerprint']
     assert report['totals'] == {
-        'lessons_with_figures': 23, 'static_figures': 203, 'static_svg': 197, 'static_png_heavy': 6,
-        'interact_sets': 35, 'interact_frames_svg': 400, 'interact_ref_svg': 25, 'svg_files': 1244,
+        'lessons_with_figures': 23, 'static_figures': 209, 'static_svg': 203, 'static_png_heavy': 6,
+        'interact_sets': 35, 'interact_frames_svg': 400, 'interact_ref_svg': 25, 'svg_files': 1256,
     }, report['totals']
     mod = _load_module('build_preview_vis16', FIG / 'viz' / 'build_preview.py')
     html_text = PREVIEW_HTML.read_text(encoding='utf-8')
@@ -380,7 +380,7 @@ def test_inv_vis143_report_and_preview_consistent(built_site):
     figures = sum(len(m.get('figures') or []) for m in pm.values())
     svg_figures = sum(1 for m in pm.values() for f in m.get('figures') or []
                       if Path(f['light']).suffix.lower() == '.svg')
-    assert figures == 68 and svg_figures == 65, (figures, svg_figures)
+    assert figures == 74 and svg_figures == 71, (figures, svg_figures)
     # c18 и gen048: файлы ≥ 13,0 и данные figure_min_fonts ≥ 13,0
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
@@ -518,27 +518,29 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     build = _load_env_build()
     tokens = _slide_tokens()
     assert sum(l['slides'] for l in manifest['lessons']) == 512
-    assert sum(l['deck_slides'] for l in manifest['lessons']) == 502
+    assert sum(l['deck_slides'] for l in manifest['lessons']) == 508
     by_slug = {l['slug']: l for l in manifest['lessons']}
-    assert by_slug['l02']['deck_slides'] == 22 and by_slug['l16']['deck_slides'] == 16
-    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 502
+    assert by_slug['l02']['deck_slides'] == 28 and by_slug['l16']['deck_slides'] == 16
+    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 508
     assert _layout_problems(datas, build, tokens) == [], _layout_problems(datas, build, tokens)[:10]
     layouts = {}
     for s in (s for d in datas.values() for s in (d.get('deck') or {}).get('slides') or []):
         layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
-    assert layouts == {'title': 194, 'columns': 38, 'text': 265, 'hero': 5}, layouts
-    assert sum(layouts.values()) == 502
+    assert layouts == {'title': 194, 'columns': 38, 'text': 266, 'hero': 10}, layouts
+    assert sum(layouts.values()) == 508
     heroes = _hero_list(datas, build)
-    assert heroes == [('l02', 6, 'c15'), ('l02', 7, 'c18'), ('l02', 20, 'c100'), ('l16', 10, 'gen048'),
-                      ('l16', 15, 'b10d-funnel')], heroes
+    assert heroes == [('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
+                      ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
+                      ('l02', 8, 'c15'), ('l02', 9, 'c18'), ('l02', 14, '2GdBVwDU2DAP'), ('l02', 24, 'c100'),
+                      ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')], heroes
     # явно названные text-слайды (VIS-22: c100 переехал в hero)
-    for slug, n in (('l02', 13), ('l08', 18), ('l02', 14), ('l02', 17), ('l02', 18)):
+    for slug, n in (('l02', 13), ('l08', 18), ('l02', 17), ('l02', 18), ('l02', 20), ('l02', 21)):
         s = datas[slug]['deck']['slides'][n]
         assert s.get('layout') == 'text', (slug, n, s.get('layout'))
-    for slug, n in (('l02', 6), ('l02', 20), ('l16', 15)):
+    for slug, n in (('l02', 1), ('l02', 8), ('l02', 24), ('l16', 15)):
         assert datas[slug]['deck']['slides'][n].get('layout') == 'hero', (slug, n)
     # l02[20] c100 — hero (VIS-22): aspect 2,7015 > 2,4697 (порог кегля 13,026), tc 277 ≤ 280, кегль в слоте ≥ N
-    for slug, n, cid in (('l02', 20, 'c100'),):
+    for slug, n, cid in (('l02', 24, 'c100'),):
         cells = {c['i']: c for c in datas[slug]['cells']}
         rec = _recompute_layouts(datas[slug], build)
         fig_i = rec[n]['fig_idx'][0]
@@ -600,9 +602,9 @@ def test_inv_vis147_detectors_hero_mutants(built_site):
 
     # 1) min_font героя 9,8 (ниже порога 9,87 для 02-7, слот 1824) → text
     d1 = copy.deepcopy(datas)
-    c = hero_cell(d1, 'l02', 7)
+    c = hero_cell(d1, 'l02', 8)
     c['figure_min_fonts'] = [9.8]
-    r = _recompute_layouts(d1['l02'], build)[7]
+    r = _recompute_layouts(d1['l02'], build)[8]
     assert r['layout'] == 'text', r
     # 2) aspect героя 1,1 → text
     d2 = copy.deepcopy(datas)
@@ -619,13 +621,13 @@ def test_inv_vis147_detectors_hero_mutants(built_site):
     assert _layout_problems(d4, build, tokens), 'подмена layout l08[18] → hero не поймана'
     # 3б) снятие hero у реального героя (layout text) — пересчёт даёт hero, проверка красная
     d6 = copy.deepcopy(datas)
-    d6['l02']['deck']['slides'][7]['layout'] = 'text'
-    assert _layout_problems(d6, build, tokens), 'снятие hero у l02[7] не поймано'
+    d6['l02']['deck']['slides'][8]['layout'] = 'text'
+    assert _layout_problems(d6, build, tokens), 'снятие hero у l02[8] не поймано'
     # 4) min_font None у героя — герой остаётся (правило прежнее)
     d5 = copy.deepcopy(datas)
-    c = hero_cell(d5, 'l02', 7)
+    c = hero_cell(d5, 'l02', 8)
     c['figure_min_fonts'] = [None]
-    r = _recompute_layouts(d5['l02'], build)[7]
+    r = _recompute_layouts(d5['l02'], build)[8]
     assert r['layout'] == 'hero', r
 
 
@@ -639,12 +641,19 @@ VIS16_ALLOWED_RX = [
     r'^reports/viz-figures\.json$',
     r'^docs/decisions/0047-visual-language\.md$',
     r'^docs/decisions/0034-lecture-environment\.md$',
+    r'^docs/decisions/0048-slide-rules\.md$', r'^tests/test_AI_core_untouched\.py$',
     r'^tests/test_VIS16\.py$',
     r'^tests/test_ENV01\.py$',
     r'^tests/test_VIS01\.py$',
     r'^tests/test_VIS09a\.py$',
     r'^tests/test_VIS09b\.py$',
     r'^tests/test_VIS11\.py$',
+    # VIS-25: каскад ре-бейзлайнов и новые пути задачи
+    r'^tests/test_VIS13\.py$', r'^tests/test_VIS17\.py$', r'^tests/test_VIS19\.py$', r'^tests/test_VIS20\.py$',
+    r'^tests/test_VIS22\.py$', r'^tests/test_VIS25\.py$', r'^tests/allowlist_registry\.py$',
+    r'^tests/test_VIS18\.py$', r'^tests/test_VIS09d\.py$', r'^specs/VIS-25\.md$', r'^figures/l02/',
+    r'^reports/viz-figures\.json$', r'^1\. Дизайн и анализ экспериментов/02\.[^/]+/lecture\.ipynb$',
+    r'^reports/(?:coder|tester|reviewer)-VIS-25\.md$', r'^reports/cycles/VIS-25-.*\.json$',
     r'^tests/test_VIS07\.py$',
     r'^tests/test_VIS08a\.py$',
     r'^tests/test_VIS09c\.py$',
@@ -993,7 +1002,14 @@ def test_inv_vis149_dense_figures_and_artifacts(built_site):
             for f in m.get('figures') or []:
                 out.append((f.get('cell'), f.get('format', 'svg'), f.get('light'), f.get('dark')))
             return sorted(out)
-        assert names(cur) == names(base), slug
+        if slug == 'l02':
+            # VIS-25: +6 новых схем в l02; старые имена сохранены
+            vis25_new = {'vis25-02-fig-ab', 'vis25-02-fig-universes', 'vis25-02-fig-pyramid',
+                         'vis25-02-fig-randomization', 'vis25-02-fig-why-random', 'vis25-02-fig-criterion'}
+            want_extra = {(cid, 'svg', cid + '-light.svg', cid + '-dark.svg') for cid in vis25_new}
+            assert set(names(base)) <= set(names(cur)) and set(names(cur)) - set(names(base)) == want_extra, slug
+        else:
+            assert names(cur) == names(base), slug
         # interact-файлы не потеряны/не переименованы
         def inames(m):
             out = []

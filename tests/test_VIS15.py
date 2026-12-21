@@ -530,15 +530,15 @@ def test_inv_vis141_env16_counts(built_site):
         assert data["groups"] == l["groups"], l["id"]
         total_g += len(data["groups"])
         total_c += sum(len(g["cells"]) for g in data["groups"])
-    assert (total_g, total_c) == (55, 122), (total_g, total_c)
+    assert (total_g, total_c) == (56, 124), (total_g, total_c)
     (raw_g, raw_c), groups_by, n_lessons = _raw_env_totals(env06.env)
     assert n_lessons == 24, n_lessons
-    assert (raw_g, raw_c) == (55, 122), (raw_g, raw_c)
-    assert groups_by["02"] == [[94, 95, 96]], groups_by["02"]
+    assert (raw_g, raw_c) == (56, 124), (raw_g, raw_c)
+    assert groups_by["02"] == [[11, 12], [114, 115, 116]], groups_by["02"]
     assert groups_by["04"] == [[64, 65]], groups_by["04"]
     env06_src = (TESTS / "test_ENV06.py").read_text(encoding="utf-8")
-    assert "assert total_groups == 55" in env06_src
-    assert "assert total_cells == 122" in env06_src
+    assert "assert total_groups == 56" in env06_src
+    assert "assert total_cells == 124" in env06_src
     env06.test_ENV16_groups_synthetic()
 
 
@@ -577,17 +577,17 @@ def test_inv_vis141_detectors():
     assert d_with["groups"][0]["cells"] == [0, 1, 2]
 
     base_pair, base_groups, _ = _raw_env_totals(env)
-    assert base_pair == (55, 122)
-    assert base_groups["02"] == [[94, 95, 96]]
+    assert base_pair == (56, 124)
+    assert base_groups["02"] == [[11, 12], [114, 115, 116]]
 
     def drop_middle(num, nb):
         if num == "02":
             nb = copy.deepcopy(nb)
-            del nb["cells"][95]
+            del nb["cells"][115]
         return nb
 
     mut_pair, _, _ = _raw_env_totals(env, drop_middle)
-    assert mut_pair != base_pair and mut_pair != (55, 122), mut_pair
+    assert mut_pair != base_pair and mut_pair != (56, 124), mut_pair
 
 
 # ---------------------------------------------------------------- VIS-142 (границы и стражи)

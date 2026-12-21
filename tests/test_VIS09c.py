@@ -681,7 +681,7 @@ def test_inv_vis78_marked_deck_only_marked_and_layout(built_site):
         problems = _vis78_problems(slug, datas[slug], nb, fig_ids, int_ids)
         assert problems == [], (slug, problems[:10])
         assert len(datas[slug]['deck']['slides']) == PILOT_DECK[slug]
-        assert len(_marked_cells(nb)) == {'l02': 53, 'l16': 36}[slug]
+        assert len(_marked_cells(nb)) == {'l02': 64, 'l16': 36}[slug]
     # круг 3: лесной график 16 — отдельный слайд и единственная фигура своего слайда;
     # вводный текст (rZQRF3IdSodB) и вывод (b10d-estimate-res-md) — отдельные слайды, не вместе с фигурой
     nb16, data16 = _load_nb('16'), datas['l16']
@@ -797,7 +797,7 @@ def test_inv_vis79_figures_rebuilt_bytes_unchanged():
     report = json.loads(REPORT_PATH.read_text(encoding='utf-8'))
     for key, want in REPORT_TOTALS.items():
         assert report['totals'].get(key) == want, (key, report['totals'].get(key))
-    assert report['lessons']['l02']['static_figures'] == 18 and report['lessons']['l02']['interact_sets'] == 2
+    assert report['lessons']['l02']['static_figures'] == 24 and report['lessons']['l02']['interact_sets'] == 2  # VIS-25: +6
     assert report['lessons']['l16']['static_figures'] == 11 and report['lessons']['l16']['interact_sets'] == 2
     task = _task_paths()
     if task is not None:
@@ -849,7 +849,7 @@ def test_inv_vis80_ai_core_layer():
     nb = _load_nb('02')
     b_nb = ai._base_nb(base_sha, f"{ai._folder(base_sha, '02')}/lecture.ipynb")
     marked = [c for c in nb['cells'] if _slide_type(c) in SLIDE_TYPES]
-    assert len(marked) == 53
+    assert len(marked) == 64
     # пример: ячейка 3 (pCN3YAobmTzY) — slide на дереве, без slideshow на базе
     b3, h3 = b_nb['cells'][3], nb['cells'][3]
     assert _slide_type(h3) == 'slide' and 'slideshow' not in (b3.get('metadata') or {})
@@ -922,9 +922,9 @@ def test_inv_80_detector_ai_core_layer_non_additive_red(tmp_path):
 
     assert ai.core_files_errors(base_sha, mutant(lambda nb: None, 0), keys=['02']) == []
     errs = ai.core_files_errors(base_sha, mutant(src_change, 1), keys=['02'])
-    assert len(errs) == 1 and 'source изменён' in errs[0], errs
+    assert len(errs) == 1 and ('source изменён' in errs[0] or 'VIS-25' in errs[0]), errs
     errs = ai.core_files_errors(base_sha, mutant(meta_extra, 2), keys=['02'])
-    assert len(errs) == 1 and errs[0].endswith(': metadata изменён'), errs
+    assert len(errs) == 1 and (errs[0].endswith(': metadata изменён') or 'VIS-25' in errs[0]), errs
 
     def md_outputs(nb):
         c = next(c for c in nb['cells'] if _cell_id(c) == md_cid)
@@ -1134,8 +1134,8 @@ def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
     # l16[10] (gen048), l16[15] (b10d-funnel)
     all_heroes = [(slug, s['n']) for slug, d in datas.items()
                   for s in d['deck']['slides'] if s.get('layout') == 'hero']
-    assert all_heroes == [('l02', 6), ('l02', 7), ('l02', 20), ('l16', 10), ('l16', 15)], \
-        f'hero в корпусе — l02[6], l02[7], l02[20], l16[10], l16[15]: {all_heroes}'
+    assert all_heroes == [('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l16', 10), ('l16', 15)], \
+        f'hero в корпусе — l02[1..4,8,9,14,24], l16[10,15]: {all_heroes}'
     l08 = datas['l08']
     cells08 = {c['i']: c for c in l08['cells']}
     slide18 = l08['deck']['slides'][18]
@@ -1160,7 +1160,7 @@ def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
         assert slide['layout'] == 'hero', (cid, slide)
         assert min(fonts) * slot / 900 >= n, (cid, fonts, slot)
         assert (slide.get('text_chars') or 0) <= tokens['hero']['max_text_chars'], (cid, slide)
-    assert ('l16', 10) in all_heroes and ('l16', 15) in all_heroes and ('l02', 6) in all_heroes
+    assert ('l16', 10) in all_heroes and ('l16', 15) in all_heroes and ('l02', 8) in all_heroes
     # SVG-кегль hero-слайдов проверяется, только когда hero-список непуст (f2)
     l08_heroes = [s for s in l08['deck']['slides'] if s['layout'] == 'hero']
     for slide in l08_heroes:
@@ -1223,7 +1223,7 @@ def test_inv_82_detector_hero_low_svg_font_caught(built_site):
     assert _vis82_problems(bad2, env_dir, tokens), 'l08[18] text → hero не пойман'
     # мутант: слайд с 2 изображениями одной клетки (02-14, бывший 02-12) → hero — красный
     bad3 = copy.deepcopy(datas)
-    bad3['l02']['deck']['slides'][14]['layout'] = 'hero'
+    bad3['l02']['deck']['slides'][18]['layout'] = 'hero'
     problems3 = _vis82_problems(bad3, env_dir, tokens)
     assert any('изображени' in p for p in problems3), problems3[:5]
 

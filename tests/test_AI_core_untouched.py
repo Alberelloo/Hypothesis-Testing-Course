@@ -359,6 +359,10 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
     if new_vis20:
         errs += _pinned_vis20_new_cell_errors(tag, key, h_nb, new_vis20)
         h_cells = [c for c in h_cells if _cell_id(c) not in new_vis20]   # VIS-20: новые fragment-ячейки 02
+    new_vis25 = _pinned_vis25_new_cells(key)
+    if new_vis25:
+        errs += _pinned_vis25_new_cell_errors(tag, key, h_nb, new_vis25)
+        h_cells = [c for c in h_cells if _cell_id(c) not in new_vis25]   # VIS-25: 22 новые ячейки колоды 02
     deleted_vis08a = _pinned_vis08a_deleted(key)
     if deleted_vis08a:
         errs += _pinned_vis08a_deleted_errors(tag, key, b_nb, h_nb, rel)
@@ -395,6 +399,15 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
                 continue
             errs.append(f"{label}: ячейка удалена записью VIS-08a, но на дереве присутствует с иным содержимым")
             continue
+        vis25 = _pinned_vis25_cell_rec(key, i, cid)
+        if vis25 is not None:
+            base_like = (_src(h) == _src(b) and (h.get("metadata") or {}) == (b.get("metadata") or {})
+                         and h.get("cell_type") == b.get("cell_type")
+                         and all(b.get(k) == h.get(k) for k in set(b) | set(h)
+                                 if k not in ("source", "metadata")))
+            if not base_like:   # нетронутая копия базы проходит критерий 1, как прежде
+                errs += _vis25_state_errors(label, key, rid, b, h, vis25, role, extra_id)
+                continue   # VIS-25: приоритет над VIS09C/VIS09F/VIS08A/VIS20/VIS22/ENV-43
         vis17 = _pinned_vis17_cell_rec(key, i, cid)
         if vis17 is not None and _sha256(_src(h).encode("utf-8")) == vis17["sha256"]:
             errs += _pinned_cell_errors(label, b, h, vis17, slideshow=role, extra_id=extra_id)
@@ -2775,11 +2788,352 @@ PINNED_EDITS_VIS22 = {
     },
     "new": {},
 }
+# VIS-25 (specs/VIS-25.md, Т.4/§3.4): колода 02 по плану заказчика — 24 переписанных markdown-ячейки (source),
+# 21 метка metadata.slideshow (2 slide, 4 fragment, 15 снятых) и 22 новых ячейки (16 markdown + 6 code-схем).
+# Слой имеет приоритет над VIS09C/VIS09F/VIS08A/VIS20/VIS22/ENV-43 для перечисленных ячеек; счётчики
+# старших слоёв не меняются; новые id входят в INSERTED_CELL_IDS (проекция позиционных ключей #i).
+VIS25_TASK = "VIS-25"
+VIS25_KEYS = ["02"]
+PINNED_EDITS_VIS25 = {
+    "cells": {
+        ("02", "#0"): {"task": VIS25_TASK, "sha256": "6cb16f4b611e8074d3de542a680ee2acde1c35d4c4f41513d3968081b292700b"},
+        ("02", "pCN3YAobmTzY"): {"task": VIS25_TASK, "sha256": "5e2d2ae74e09c1ad6923b5f53215a3da682cfc666bbb6e90639177ea54493ade"},
+        ("02", "uXne4pn7mQgA-2"): {"task": VIS25_TASK, "sha256": "b156b071e8582766e1e389b4fefc7680ee40da2dd70bcd0c3449a5a6a382d9ba"},
+        ("02", "uXne4pn7mQgA-3"): {"task": VIS25_TASK, "sha256": "be4e56ea0911aedefbc075198858e6e50dc7dbb1c9fa480d5c02b8319a1e9373"},
+        ("02", "rSIMbd32tDQs"): {"task": VIS25_TASK, "sha256": "823bad82c1abe9250b85cd260cd2aacdbc5918ee036f492dbceafaa3b0513255"},
+        ("02", "TuElxZDcuxFN"): {"task": VIS25_TASK, "sha256": "65cd9fd0477adf20714339425862b5a74b6233a50284dfb3dcbeb0f7cdb7fc69"},
+        ("02", "R-nEelZILGkU"): {"task": VIS25_TASK, "sha256": "211598f73337f848cfd45b73db1b37faf9ce2f94603da2ae046ef103596fec62"},
+        ("02", "Yu17ZIC7SgiU"): {"task": VIS25_TASK, "sha256": "dc538511202696766ab36f0fcaebfac1cd68c4a0a4ca7007aee245889e70d097"},
+        ("02", "mrFtwesiSkdM"): {"task": VIS25_TASK, "sha256": "3dad124b543e785ffdc5dcec4a566a68859a4d07f8f803fcfab1becd63bc1f95"},
+        ("02", "yrhf9Bwpp1ul"): {"task": VIS25_TASK, "sha256": "552d8ea82d51004e4a6a28ca9c88b269107278fd4e19deb156ac30f8afa1c451"},
+        ("02", "vis20-02-formalization-plan"): {"task": VIS25_TASK, "sha256": "22fc11b47f2ffcb5eaaaa354a34d01809f6f56d6d46339fb68161b2f8934e558"},
+        ("02", "C7EexPnndybG"): {"task": VIS25_TASK, "sha256": "17d9d4b7e6d5daedad0f034e0ffaa0a7d422eae8614b9dd64ca51e7d3b8e5e22"},
+        ("02", "vis20-02-metrics-plan"): {"task": VIS25_TASK, "sha256": "5dd0fd429f154ab2d797cc6e4b6fff296ddb7c5eb58d1fd54189370fefdbc7c1"},
+        ("02", "q6VH4dXpdLVi"): {"task": VIS25_TASK, "sha256": "ea8d736db26c2b1a6cd65e53e52a26d9e5aee99ac85330b9b99c9c24ccdbe36e"},
+        ("02", "uTzY45NLdXCm"): {"task": VIS25_TASK, "sha256": "980f1bcf68232e798d7dbbaceff47b37137b9afdc066a991b75a4ab701bb7bab"},
+        ("02", "H3bKpU2gdh2H"): {"task": VIS25_TASK, "sha256": "f64df928211521095b0edc85219b997a77825abb02d504dfa371901d195f92ee"},
+        ("02", "ZM2mdk8vdkwn"): {"task": VIS25_TASK, "sha256": "f9afab578872c09519db4de8c41dc5c93571b5e523224c89eef3cd64caa76b32"},
+        ("02", "--d4eWgNUL7o"): {"task": VIS25_TASK, "sha256": "e0919bc1300a166f1fa1b5c4897de30503bbbb8a7c4d98e77fd2928dff835ab3"},
+        ("02", "UgEBVPWRdk0F"): {"task": VIS25_TASK, "sha256": "3cf8da572b15a859c69b4417230bdf50fde52715424ac1343111a899455837cf"},
+        ("02", "4qCsn_nmdoaq"): {"task": VIS25_TASK, "sha256": "48e5bf0fed2a9847a8248bf52d9b3f61959497aa413dd1cb371c898376a9d0b4"},
+        ("02", "mSGKrYOpd3Qx"): {"task": VIS25_TASK, "sha256": "0229d952df1765b9bf171f11dc020880cf0e5af644da02120706471d863adc81"},
+        ("02", "0TbNDT6sd4LV"): {"task": VIS25_TASK, "sha256": "17e824800b06d80bed9d41c59bde7deb49dc02c303479333b9ea99cb7c8a788d"},
+        ("02", "c102"): {"task": VIS25_TASK, "sha256": "b6ea7ceb69e525d32b6c53852c2cc6c1932e32ac5a481fbdd6626443b7a8ca3f"},
+        ("02", "c110"): {"task": VIS25_TASK, "sha256": "a7a8394289377c66d2fe4647cbd1d381b2a5804dc57a13592cb5270ccccaec25"},
+    },
+    "marks": {
+        ("02", "mrFtwesiSkdM"): {"task": VIS25_TASK, "slideshow": {"slide_type": "slide"}},
+        ("02", "UgEBVPWRdk0F"): {"task": VIS25_TASK, "slideshow": {"slide_type": "slide"}},
+        ("02", "uXne4pn7mQgA-2"): {"task": VIS25_TASK, "slideshow": {"slide_type": "fragment"}},
+        ("02", "uXne4pn7mQgA-3"): {"task": VIS25_TASK, "slideshow": {"slide_type": "fragment"}},
+        ("02", "4qCsn_nmdoaq"): {"task": VIS25_TASK, "slideshow": {"slide_type": "fragment"}},
+        ("02", "ccHNAKI-eeR2"): {"task": VIS25_TASK, "slideshow": {"slide_type": "fragment"}},
+        ("02", "uXne4pn7mQgA"): {"task": VIS25_TASK, "slideshow": None},
+        ("02", "vis20-02-test-goals"): {"task": VIS25_TASK, "slideshow": None},
+        ("02", "vis20-02-test-direction"): {"task": VIS25_TASK, "slideshow": None},
+        ("02", "F5iuu1ofk41B"): {"task": VIS25_TASK, "slideshow": None},
+        ("02", "v3-02-sample-size"): {"task": VIS25_TASK, "slideshow": None},
+        ("02", "v3-02-ztest"): {"task": VIS25_TASK, "slideshow": None},
+        ("02", "vis20-02-ttest-lead"): {"task": VIS25_TASK, "slideshow": None},
+        ("02", "v3-02-ttests"): {"task": VIS25_TASK, "slideshow": None},
+        ("02", "--ELfN5-UO55"): {"task": VIS25_TASK, "slideshow": None},
+        ("02", "vis20-02-nonparam-plan"): {"task": VIS25_TASK, "slideshow": None},
+        ("02", "v3-02-chi2"): {"task": VIS25_TASK, "slideshow": None},
+        ("02", "vis20-02-mw-lead"): {"task": VIS25_TASK, "slideshow": None},
+        ("02", "v3-02-mw"): {"task": VIS25_TASK, "slideshow": None},
+        ("02", "vis20-02-bootstrap-lead"): {"task": VIS25_TASK, "slideshow": None},
+        ("02", "v3-02-bootstrap"): {"task": VIS25_TASK, "slideshow": None},
+    },
+    "new": {
+        ("02", "vis25-02-fig-ab"): {"task": VIS25_TASK, "after": "pCN3YAobmTzY", "cell_type": "code",
+                               "sha256": "89a21f6f4f6d07b454409bc42764bd9e70e4fd84fabbc64567199d301292382f",
+                               "metadata": {"id": "vis25-02-fig-ab", "slideshow": {"slide_type": "fragment"}}},
+        ("02", "vis25-02-intro"): {"task": VIS25_TASK, "after": "vis25-02-fig-ab", "cell_type": "markdown",
+                               "sha256": "9cefb4a2c7b7ff92fb6b5744d3da9035988459fec664d2828bd33697da5a4017",
+                               "metadata": {"id": "vis25-02-intro", "slideshow": {"slide_type": "fragment"}}},
+        ("02", "vis25-02-fig-universes"): {"task": VIS25_TASK, "after": "uXne4pn7mQgA", "cell_type": "code",
+                               "sha256": "aa3e1feda41e54f53d6cf51e1385bcd080f2266b5fcf5884e33669753ffebf20",
+                               "metadata": {"id": "vis25-02-fig-universes", "slideshow": {"slide_type": "slide"}}},
+        ("02", "vis25-02-ideal"): {"task": VIS25_TASK, "after": "vis25-02-fig-universes", "cell_type": "markdown",
+                               "sha256": "33377542df475113e706d62df97a8023e6d21a56e56572927ee335ae0dc8addb",
+                               "metadata": {"id": "vis25-02-ideal", "slideshow": {"slide_type": "fragment"}}},
+        ("02", "vis25-02-evidence"): {"task": VIS25_TASK, "after": "vis25-02-ideal", "cell_type": "markdown",
+                               "sha256": "3f7fec9bcf676c87a981a2b5a36f82bbdd6c34380bfba3c2b6021eae6bf00773",
+                               "metadata": {"id": "vis25-02-evidence", "slideshow": {"slide_type": "slide"}}},
+        ("02", "vis25-02-fig-pyramid"): {"task": VIS25_TASK, "after": "vis25-02-evidence", "cell_type": "code",
+                               "sha256": "de1e7204e38dc3d4c76c50499c1d26c4541f4775dc1d2286d359f8fc38509ea9",
+                               "metadata": {"id": "vis25-02-fig-pyramid", "slideshow": {"slide_type": "fragment"}}},
+        ("02", "vis25-02-fig-randomization"): {"task": VIS25_TASK, "after": "vis25-02-fig-pyramid", "cell_type": "code",
+                               "sha256": "230e8bf93a9ab1bae90db523791c3b8e45a380b95e4b3e7fc0699f74391a33d3",
+                               "metadata": {"id": "vis25-02-fig-randomization", "slideshow": {"slide_type": "slide"}}},
+        ("02", "vis25-02-fig-why-random"): {"task": VIS25_TASK, "after": "uXne4pn7mQgA-2", "cell_type": "code",
+                               "sha256": "616e1a9ef5b883859402fd30d12a4cf5dc4db56108f5d9338e53e6c94bbdc852",
+                               "metadata": {"id": "vis25-02-fig-why-random", "slideshow": {"slide_type": "slide"}}},
+        ("02", "vis25-02-goals"): {"task": VIS25_TASK, "after": "R-nEelZILGkU", "cell_type": "markdown",
+                               "sha256": "b54c4463c8c8fcbc4856b7b71c37c565f629efb369750989522d9ea2e3fa2dd7",
+                               "metadata": {"id": "vis25-02-goals", "slideshow": {"slide_type": "fragment"}}},
+        ("02", "vis25-02-sides"): {"task": VIS25_TASK, "after": "Yu17ZIC7SgiU", "cell_type": "markdown",
+                               "sha256": "25092c1636a4a3581e9c1db2014d617ff1c804a06057ee44f3cfe36ce1c79b5c",
+                               "metadata": {"id": "vis25-02-sides", "slideshow": {"slide_type": "fragment"}}},
+        ("02", "vis25-02-designs"): {"task": VIS25_TASK, "after": "mrFtwesiSkdM", "cell_type": "markdown",
+                               "sha256": "847c86ab13057917ab642f17b6d9ebc4ea3d3c4d6f6451273abeb0ddfa277661",
+                               "metadata": {"id": "vis25-02-designs", "slideshow": {"slide_type": "fragment"}}},
+        ("02", "vis25-02-errors"): {"task": VIS25_TASK, "after": "EZ_d373QgZyL", "cell_type": "markdown",
+                               "sha256": "f4dbbbd86a98b24c989837fb414898cd278112fc37a7605442d026337e200051",
+                               "metadata": {"id": "vis25-02-errors", "slideshow": {"slide_type": "fragment"}}},
+        ("02", "vis25-02-mde"): {"task": VIS25_TASK, "after": "uTzY45NLdXCm", "cell_type": "markdown",
+                               "sha256": "3e0144d53c2043c307daf3b487f6995d63e34989bfaa408cce2b87feb758db9f",
+                               "metadata": {"id": "vis25-02-mde", "slideshow": {"slide_type": "fragment"}}},
+        ("02", "vis25-02-sample-size"): {"task": VIS25_TASK, "after": "v3-02-sample-size", "cell_type": "markdown",
+                               "sha256": "e0a3ccba1340450b0db3ec34235c709809bc57635178c1d35aaeae26351df4ef",
+                               "metadata": {"id": "vis25-02-sample-size", "slideshow": {"slide_type": "slide"}}},
+        ("02", "vis25-02-fig-criterion"): {"task": VIS25_TASK, "after": "ZM2mdk8vdkwn", "cell_type": "code",
+                               "sha256": "e209d3718bb8ef34b9739de58c37a80895b994c68abfaa410f8791489cdad3fc",
+                               "metadata": {"id": "vis25-02-fig-criterion", "slideshow": {"slide_type": "fragment"}}},
+        ("02", "vis25-02-ztest"): {"task": VIS25_TASK, "after": "OzbHpIzQUOvs", "cell_type": "markdown",
+                               "sha256": "59bf2fb25fe2b05a9981c10d5b0c63f4f1c59707f9809d5daa39712296424119",
+                               "metadata": {"id": "vis25-02-ztest", "slideshow": {"slide_type": "fragment"}}},
+        ("02", "vis25-02-ttest"): {"task": VIS25_TASK, "after": "A-r6XjYfUTiB", "cell_type": "markdown",
+                               "sha256": "680c8b45434c6b255497d93749b5b1b6f5019733f0e9cb9fb8da9ee81753751f",
+                               "metadata": {"id": "vis25-02-ttest", "slideshow": {"slide_type": "fragment"}}},
+        ("02", "vis25-02-chi2"): {"task": VIS25_TASK, "after": "JzbqcXGjUnYb", "cell_type": "markdown",
+                               "sha256": "8f6b63fa87b8a71e3dca22251b39fc26b64025feab6e02b8573107d1be94b617",
+                               "metadata": {"id": "vis25-02-chi2", "slideshow": {"slide_type": "fragment"}}},
+        ("02", "vis25-02-mw"): {"task": VIS25_TASK, "after": "ctYfLI8rUO9H", "cell_type": "markdown",
+                               "sha256": "b7882ee743c5f5104f061052c081854662061ab77b5522a3aa7de4ccb78b2355",
+                               "metadata": {"id": "vis25-02-mw", "slideshow": {"slide_type": "fragment"}}},
+        ("02", "vis25-02-bootstrap"): {"task": VIS25_TASK, "after": "qyv9t7hDUztC", "cell_type": "markdown",
+                               "sha256": "2b34b95d31b4ad5421ffbc9ed57eccf8dd69dbddd2ce5c754c8b29958094c8c0",
+                               "metadata": {"id": "vis25-02-bootstrap", "slideshow": {"slide_type": "fragment"}}},
+        ("02", "vis25-02-homogeneity"): {"task": VIS25_TASK, "after": "MGErWemOD2kU", "cell_type": "markdown",
+                               "sha256": "cad1f09351df72c892e4e245be636aeab3b17588e0b1ce8de856cbb3b7681acd",
+                               "metadata": {"id": "vis25-02-homogeneity", "slideshow": {"slide_type": "slide"}}},
+        ("02", "vis25-02-randomization-violations"): {"task": VIS25_TASK, "after": "vis25-02-homogeneity", "cell_type": "markdown",
+                               "sha256": "8cf87f4b5c13069be19b8a3fbe06232035e86c06a1ea349cf9bd6f8913529b38",
+                               "metadata": {"id": "vis25-02-randomization-violations", "slideshow": {"slide_type": "slide"}}},
+    },
+}
+
+def _vis25_cell_rec(key: str, rid: str) -> dict | None:
+    """Запись PINNED_EDITS_VIS25['cells'] для ячейки занятия key по id или None."""
+    rec = PINNED_EDITS_VIS25["cells"].get((key, rid))
+    return rec if rec is not None and rec.get("task") == VIS25_TASK else None
+
+
+def _vis25_cell_sha(key: str, rid: str) -> str | None:
+    """sha256 source VIS-25 для пересекающейся ячейки (допуск старшим слоям) или None; ключ «#100» — запись c100."""
+    rec = _vis25_cell_rec(key, rid)
+    if rec is None and rid.startswith("#"):
+        rec = _vis25_cell_rec(key, "c" + rid[1:])
+    return rec.get("sha256") if rec is not None else None
+
+
+def _at_anchor_through_vis25(ids: list, cid, after) -> bool:
+    """Якорь с учётом вставок VIS-25: перед cid могут стоять только новые ячейки VIS-25."""
+    if ids.count(cid) != 1:
+        return False
+    j = ids.index(cid) - 1
+    v25_new = {c for _, c in PINNED_EDITS_VIS25["new"]}
+    while j >= 0 and ids[j] in v25_new:
+        j -= 1
+    return j >= 0 and ids[j] == after
+
+
+def _pinned_vis25_cell_rec(key: str, i: int, cid) -> dict | None:
+    """Запись слоя VIS-25 (cells и/или marks) для ячейки позиции i занятия key или None (крюк _notebook_errors).
+    Возвращает {"sha256"?, "has_mark"?, "slideshow"?}."""
+    for rid in ((cid,) if cid else ()) + (f"#{i}", f"c{i}"):
+        cell = PINNED_EDITS_VIS25["cells"].get((key, rid))
+        mark = PINNED_EDITS_VIS25["marks"].get((key, rid))
+        out = {}
+        if cell is not None and cell.get("task") == VIS25_TASK:
+            out["sha256"] = cell["sha256"]
+        if mark is not None and mark.get("task") == VIS25_TASK:
+            out["has_mark"] = True
+            sw = mark.get("slideshow")
+            out["slideshow"] = sw.get("slide_type") if isinstance(sw, dict) else None
+        if out:
+            return out
+    return None
+
+
+def _pinned_vis25_new_cells(key: str) -> dict:
+    """{id новой ячейки: запись} занятия key (запись с якорем after)."""
+    return {cid: rec for (k, cid), rec in PINNED_EDITS_VIS25["new"].items()
+            if k == key and rec.get("task") == VIS25_TASK}
+
+
+def _vis25_expected_meta(key: str, rid: str, b: dict, role, extra_id, vis25_rec: dict | None) -> dict:
+    """Ожидаемый metadata ячейки после VIS-25: metadata базы + аддитивный id VIS09F + slideshow (VIS-25 marks
+    перекрывает роль старших слоёв; None в marks — slideshow снят)."""
+    bm = dict((b.get("metadata") or {}))
+    if extra_id is not None and "id" not in bm:
+        bm["id"] = extra_id
+    if vis25_rec is not None and "has_mark" in vis25_rec:
+        if vis25_rec.get("slideshow") is not None:
+            bm["slideshow"] = {"slide_type": vis25_rec["slideshow"]}
+        else:
+            bm.pop("slideshow", None)
+    elif role is not None and "slideshow" not in bm:
+        bm["slideshow"] = {"slide_type": role}
+    return bm
+
+
+def _vis25_state_errors(label: str, key: str, rid: str, b: dict, h: dict, vis25_rec: dict,
+                        role=None, extra_id=None) -> list[str]:
+    """Правило состояния записанной ячейки VIS-25 (пустой список = норма): source — ровно sha256 записи, если она
+    есть, иначе базовый; metadata — база + id VIS09F + slideshow по VIS-25/старшему слою; прочие ключи, тип и id
+    равны базе (outputs markdown равны базе)."""
+    errs: list[str] = []
+    if (h.get("metadata") or {}) != _vis25_expected_meta(key, rid, b, role, extra_id, vis25_rec):
+        errs.append(f"{label}: metadata не совпадает с зарегистрированным {VIS25_TASK}")
+    if vis25_rec.get("sha256"):
+        if _sha256(_src(h).encode("utf-8")) != vis25_rec["sha256"]:
+            errs.append(f"{label}: source не совпадает с зарегистрированным {VIS25_TASK} (sha256)")
+    elif not _vis09f_source_ok(key, rid, b, h):
+        errs.append(f"{label}: source изменён")
+    if b.get("cell_type") != h.get("cell_type"):
+        errs.append(f"{label}: тип изменён")
+    bid, hid = _cell_id(b), _cell_id(h)
+    if extra_id is not None:
+        if bid is not None:
+            errs.append(f"{label}: id на базе уже есть")
+        elif hid != extra_id:
+            errs.append(f"{label}: id изменён")
+    elif bid != hid:
+        errs.append(f"{label}: id изменён")
+    errs += [f"{label}: {k} изменён" for k in sorted(set(b) | set(h))
+             if k not in ("outputs", "source", "id", "cell_type", "metadata") and b.get(k) != h.get(k)]
+    if b.get("cell_type") != "code" and b.get("outputs") != h.get("outputs"):
+        errs.append(f"{label}: outputs изменён")
+    return errs
+
+
+def _pinned_vis25_new_cell_errors(tag: str, key: str, h_nb: dict, new: dict) -> list[str]:
+    """Записанные новые ячейки VIS-25 (16 markdown + 6 code): ровно одна, сразу после якоря; cell_type/metadata по
+    записи; без top-level id; markdown — ключи {cell_type, metadata, source}; code — плюс outputs/execution_count;
+    source — ровно sha256 записи."""
+    errs: list[str] = []
+    ids = [_cell_id(c) for c in h_nb["cells"]]
+    for cid, rec in sorted(new.items()):
+        if cid not in ids:
+            continue   # нетронутая копия базы проходит критерий 1; пропажу ловит _pinned_vis25_layer_errors
+        hits = [c for c in h_nb["cells"] if _cell_id(c) == cid]
+        if len(hits) != 1:
+            errs.append(f"{tag}: запись {cid}: новая ячейка встречается {len(hits)} раз(а)")
+            continue
+        h = hits[0]
+        if not _at_anchor(ids, cid, rec["after"]):
+            errs.append(f"{tag}: запись {cid}: новая ячейка стоит не после {rec['after']}")
+        for k, want in (("cell_type", rec.get("cell_type")), ("metadata", rec["metadata"])):
+            if h.get(k) != want:
+                errs.append(f"{tag}: запись {cid}: {k} не совпадает с зарегистрированным {VIS25_TASK}")
+        if "id" in h:
+            errs.append(f"{tag}: запись {cid}: top-level id у новой ячейки")
+        if rec.get("cell_type") == "markdown":
+            if set(h) != {"cell_type", "metadata", "source"}:
+                errs.append(f"{tag}: запись {cid}: ключи новой markdown-ячейки {sorted(set(h))}")
+        else:
+            if set(h) != {"cell_type", "execution_count", "metadata", "outputs", "source"}:
+                errs.append(f"{tag}: запись {cid}: ключи новой code-ячейки {sorted(set(h))}")
+            if not isinstance(h.get("execution_count"), int):
+                errs.append(f"{tag}: запись {cid}: execution_count новой code-ячейки не целый")
+            if not isinstance(h.get("outputs"), list) or not h.get("outputs"):
+                errs.append(f"{tag}: запись {cid}: у новой code-ячейки нет outputs")
+        if _sha256(_src(h).encode("utf-8")) != rec["sha256"]:
+            errs.append(f"{tag}: запись {cid}: source не совпадает с зарегистрированным {VIS25_TASK} (sha256)")
+    return errs
+
+
+def _pinned_vis25_layer_errors(base: str, head: Path = REPO, late_nb: dict | None = None) -> list[str]:
+    """Защита записи PINNED_EDITS_VIS25 (колода 02 по плану заказчика) на дереве head (пустой список = норма):
+    (1) одна задача VIS-25, занятие 02, 24 source-ячейки, 21 метка (2 slide, 4 fragment, 15 None), 22 новых;
+    (2) счётчики старших слоёв прежние (VIS07 8, VIS09C 39, VIS09F 19+2, VIS08A 46+4+18, VIS20 14+9, VIS22 12,
+        VIS17 1), все новые id в INSERTED_CELL_IDS;
+    (3) каждая записанная ячейка на дереве с зарегистрированным sha256/slideshow; новые — после якорей, с
+        зарегистрированными cell_type/metadata/sha256; пропавшая запись — «мертва»."""
+    recs = [*PINNED_EDITS_VIS25["cells"].values(), *PINNED_EDITS_VIS25["marks"].values(),
+            *PINNED_EDITS_VIS25["new"].values()]
+    if ({r.get("task") for r in recs} != {VIS25_TASK}
+            or VIS25_KEYS != ["02"]
+            or {k for k, _ in PINNED_EDITS_VIS25["cells"]} != set(VIS25_KEYS)
+            or {k for k, _ in PINNED_EDITS_VIS25["marks"]} != set(VIS25_KEYS)
+            or {k for k, _ in PINNED_EDITS_VIS25["new"]} != set(VIS25_KEYS)
+            or len(PINNED_EDITS_VIS25["cells"]) != 24 or len(PINNED_EDITS_VIS25["marks"]) != 21
+            or len(PINNED_EDITS_VIS25["new"]) != 22
+            or not set(VIS25_KEYS) <= set(CORE_KEYS) or set(VIS25_KEYS) & set(ADR_CORE)):
+        return [f"VIS-25: запись обязана называть одну задачу {VIS25_TASK}, занятие {VIS25_KEYS}, "
+                f"24 существующих, 21 метку и 22 новые ячейки"]
+    if (len(PINNED_EDITS_VIS07) != 8 or len(PINNED_EDITS_VIS09C) != 39
+            or len(PINNED_EDITS_VIS09F["cells"]) != 19 or len(PINNED_EDITS_VIS09F["new"]) != 2
+            or len(PINNED_EDITS_VIS08A["cells"]) != 46 or len(PINNED_EDITS_VIS08A["deleted"]) != 4
+            or len(PINNED_EDITS_VIS08A["files"]) != 18
+            or len(PINNED_EDITS_VIS20["cells"]) != 14 or len(PINNED_EDITS_VIS20["new"]) != 9
+            or len(PINNED_EDITS_VIS22["cells"]) != 12 or len(PINNED_EDITS_VIS17) != 1):
+        return ["VIS-25: счётчики старших слоёв (VIS07 8, VIS09C 39, VIS09F 19+2, VIS08A 46+4+18, "
+                "VIS20 14+9, VIS22 12, VIS17 1) обязаны остаться прежними"]
+    errs: list[str] = []
+    missing_ins = sorted(cid for _, cid in PINNED_EDITS_VIS25["new"] if cid not in INSERTED_CELL_IDS)
+    if missing_ins:
+        errs.append(f"VIS-25: новые id вне INSERTED_CELL_IDS: {missing_ins}")
+    key = "02"
+    rel = _env42b_rel(base, key)
+    b_nb = _base_nb(base, rel)
+    if late_nb is not None:
+        h_nb = late_nb
+        if isinstance(h_nb, dict) and "cells" not in h_nb and "02" in h_nb:
+            h_nb = h_nb["02"]
+    else:
+        h_nb = _head_nb(head, rel) if Path(head) == Path(REPO) else _load(_lec_nb(Path(head), base, key))
+    for (_, rid), rec in sorted(PINNED_EDITS_VIS25["cells"].items()):
+        h = _pinned_cell(h_nb, rid, key)
+        if h is None:
+            errs.append(f"{key}: запись {rid} ({VIS25_TASK}): ячейки на дереве нет")
+            continue
+        if _sha256(_src(h).encode("utf-8")) != rec["sha256"]:
+            errs.append(f"{key}: запись {rid} ({VIS25_TASK}): source не совпадает с зарегистрированным (sha256)")
+    for (_, rid), rec in sorted(PINNED_EDITS_VIS25["marks"].items()):
+        h = _pinned_cell(h_nb, rid, key)
+        if h is None:
+            errs.append(f"{key}: запись {rid} ({VIS25_TASK}): ячейки на дереве нет")
+            continue
+        sw = (h.get("metadata") or {}).get("slideshow")
+        if sw != rec.get("slideshow"):
+            errs.append(f"{key}: запись {rid} ({VIS25_TASK}): slideshow {sw!r} != {rec.get('slideshow')!r}")
+    pos_by_obj = {id(c): k for k, c in enumerate(h_nb["cells"])}
+    order = []
+    for (_, rid) in PINNED_EDITS_VIS25["cells"]:
+        h = _pinned_cell(h_nb, rid, key)
+        if h is not None:
+            order.append(pos_by_obj.get(id(h), -1))
+    if order != sorted(order) or any(x < 0 for x in order):
+        errs.append(f"{key}: порядок записанных ячеек {VIS25_TASK} изменён")
+    ids = [_cell_id(c) for c in h_nb["cells"]]
+    for cid, rec in sorted(_pinned_vis25_new_cells(key).items()):
+        if cid not in ids:
+            errs.append(f"{key}: запись {cid} ({VIS25_TASK}) мертва: ячейки на дереве нет")
+            continue
+        hits = [c for c in h_nb["cells"] if _cell_id(c) == cid]
+        if len(hits) != 1:
+            errs.append(f"{key}: запись {cid}: новая ячейка встречается {len(hits)} раз(а)")
+            continue
+        h = hits[0]
+        if not _at_anchor(ids, cid, rec["after"]):
+            errs.append(f"{key}: запись {cid}: новая ячейка стоит не после {rec['after']}")
+        for k, want in (("cell_type", rec["cell_type"]), ("metadata", rec["metadata"])):
+            if h.get(k) != want:
+                errs.append(f"{key}: запись {cid} ({VIS25_TASK}): {k} не совпадает с зарегистрированным")
+        if _sha256(_src(h).encode("utf-8")) != rec["sha256"]:
+            errs.append(f"{key}: запись {cid} ({VIS25_TASK}): source не совпадает с зарегистрированным (sha256)")
+    return errs
+
+
 INSERTED_CELL_IDS = frozenset({cid for d in PINNED_EDITS_37D.values() for cid, rec in d["cells"].items() if "after" in rec}
                               | {cid for _, cid in PINNED_EDITS_58A_NEW} | {cid for _, cid in PINNED_EDITS_67_NEW}
                               | {cid for _, cid in PINNED_EDITS_VIS07}
                               | {cid for _, cid in PINNED_EDITS_VIS09F["new"]}
                               | {cid for _, cid in PINNED_EDITS_VIS20["new"]}
+                              | {cid for _, cid in PINNED_EDITS_VIS25["new"]}
                               | {"b10d-estimate-res-md-2"})   # новая часть 16-14 (VIS-09f): проекция VIS-99/_base_pos_cells
 # VIS-09c: разметка `metadata.slideshow` лекции 02 (specs/VIS-09c.md Т.2/Т.5; ADR 0042 — слой ядра по решению ведущего):
 # 39 существующих ячеек получают только аддитивный `metadata.slideshow = {"slide_type": "slide"|"fragment"}` —
@@ -2901,6 +3255,8 @@ def _pinned_vis09c_layer_errors(base: str, head: Path = REPO) -> list[str]:
     b_nb = _base_nb(base, rel)
     h_nb = _head_nb(head, rel) if Path(head) == Path(REPO) else _load(_lec_nb(Path(head), base, key))
     for (_, rid), rec in sorted(PINNED_EDITS_VIS09C.items()):
+        if (key, rid) in PINNED_EDITS_VIS25["marks"]:
+            continue   # VIS-25: роль изменена/снята — валидирует слой VIS-25
         role = rec["slideshow"]["slide_type"]
         f_rec = PINNED_EDITS_VIS09F["cells"].get((key, rid))
         extra_id = f_rec.get("id") if f_rec is not None and f_rec.get("task") == VIS09F_TASK else None
@@ -2919,6 +3275,8 @@ def _pinned_vis09c_layer_errors(base: str, head: Path = REPO) -> list[str]:
         cid = _cell_id(cell)
         rid = cid if cid else f"#{i}"
         sw = (cell.get("metadata") or {}).get("slideshow", {}).get("slide_type")
+        if (key, rid) in PINNED_EDITS_VIS25["marks"]:
+            continue   # VIS-25: роль/снятие роли перерегистрированы слоем VIS-25
         if (key, rid) in PINNED_EDITS_VIS09C:
             continue
         pos_rec = PINNED_EDITS_VIS09C.get((key, f"#{i}"))
@@ -2957,6 +3315,20 @@ def _pinned_vis09f_new_cell_errors(tag: str, key: str, h_nb: dict, new: dict) ->
             continue   # нетронутая копия базы/до задачи проходит критерий 1; пропажу ловит защита слоя
         hits = [c for c in h_nb["cells"] if _cell_id(c) == cid]
         label = f"{tag}: запись {cid}"
+        if (key, cid) in PINNED_EDITS_VIS25["cells"] or (key, cid) in PINNED_EDITS_VIS25["marks"]:
+            h = hits[0] if len(hits) == 1 else None
+            v25c = _vis25_cell_rec(key, cid)
+            v25m = PINNED_EDITS_VIS25["marks"].get((key, cid))
+            sw25 = v25m.get("slideshow") if v25m else None
+            want_meta = {"id": cid}
+            if sw25 is not None:
+                want_meta["slideshow"] = {"slide_type": sw25["slide_type"]}
+            if h is None or not _at_anchor_through_vis25(ids, cid, rec["after"]) \
+                    or v25c is None or _sha256(_src(h).encode("utf-8")) != v25c["sha256"] \
+                    or h.get("metadata") != want_meta or h.get("cell_type") != "markdown" \
+                    or set(h) != {"cell_type", "metadata", "source"}:
+                errs.append(f"{label}: состояние новой ячейки VIS-09F не совпадает с зарегистрированным VIS-25")
+            continue   # VIS-25: новая ячейка VIS-09F перерегистрирована слоем VIS-25
         if len(hits) != 1:
             errs.append(f"{label}: новая ячейка встречается {len(hits)} раз(а)")
             continue
@@ -3002,6 +3374,7 @@ def _vis09f_source_ok(key: str, rid: str, b: dict, h: dict) -> bool:
         candidates.append(rec67.get("sha256"))
     candidates.append(_vis20_cell_sha(key, rid))
     candidates.append(_vis22_cell_sha(key, rid))
+    candidates.append(_vis25_cell_sha(key, rid))
     return sha in [c for c in candidates if c]
 
 
@@ -3037,7 +3410,8 @@ def _vis09f_state_errors(label: str, key: str, rid: str, b: dict, h: dict, rec: 
     if rec.get("sha256"):
         if _sha256(_src(h).encode("utf-8")) != rec["sha256"] \
                 and _sha256(_src(h).encode("utf-8")) != _vis20_cell_sha(key, rid) \
-                and _sha256(_src(h).encode("utf-8")) != _vis22_cell_sha(key, rid):
+                and _sha256(_src(h).encode("utf-8")) != _vis22_cell_sha(key, rid) \
+                and _sha256(_src(h).encode("utf-8")) != _vis25_cell_sha(key, rid):
             errs.append(f"{label}: source не совпадает с зарегистрированным {VIS09F_TASK} (sha256)")
     elif not _vis09f_source_ok(key, rid, b, h):
         errs.append(f"{label}: source изменён")
@@ -3087,6 +3461,9 @@ def _pinned_vis09f_layer_errors(base: str, head: Path = REPO) -> list[str]:
         if role9c is not None and f_role is not None and role9c != f_role:
             errs.append(f"{key}: запись {rid} ({VIS09F_TASK}): роль не совпадает с VIS-09c ({role9c!r} != {f_role!r})")
         role = role9c if role9c is not None else f_role
+        if (key, rid) in PINNED_EDITS_VIS25["marks"]:
+            sw25 = PINNED_EDITS_VIS25["marks"][(key, rid)].get("slideshow")
+            role = sw25["slide_type"] if sw25 else None   # VIS-25: роль/снятие роли перекрывают старший слой
         errs += _vis09f_state_errors(f"{key}: запись {rid} ({VIS09F_TASK})", key, rid, b, h, rec, role)
     new = _pinned_vis09f_new_cells(key)
     errs += _pinned_vis09f_new_cell_errors(f"{key}: lecture.ipynb", key, h_nb, new)
@@ -3103,6 +3480,8 @@ def _pinned_vis09f_layer_errors(base: str, head: Path = REPO) -> list[str]:
             cid = _cell_id(b)
             rid = cid if cid else f"#{i}"
             label = f"{key}: ячейка {i}" + (f" ({cid})" if cid else "")
+            if (key, rid) in PINNED_EDITS_VIS25["cells"] or (key, rid) in PINNED_EDITS_VIS25["marks"]:
+                continue   # VIS-25: состояние/metadata перерегистрированы слоем VIS-25
             if (key, rid) in PINNED_EDITS_VIS09F["cells"]:
                 continue
             rec9c = PINNED_EDITS_VIS09C.get((key, rid))
@@ -3159,17 +3538,26 @@ def _pinned_vis20_new_cell_errors(tag: str, key: str, h_nb: dict, new: dict) -> 
             errs.append(f"{label}: новая ячейка встречается {len(hits)} раз(а)")
             continue
         h = hits[0]
-        if not _at_anchor(ids, cid, rec["after"]):
+        if not _at_anchor_through_vis25(ids, cid, rec["after"]):
             errs.append(f"{label}: новая ячейка стоит не после {rec['after']}")
-        for k, want in (("cell_type", rec.get("cell_type", "markdown")), ("metadata", rec["metadata"])):
+        v25m = PINNED_EDITS_VIS25["marks"].get((key, cid))
+        want_meta = rec["metadata"]
+        if v25m is not None and v25m.get("task") == VIS25_TASK:
+            want_meta = {"id": cid}
+            if v25m.get("slideshow") is not None:
+                want_meta["slideshow"] = {"slide_type": v25m["slideshow"]["slide_type"]}
+        for k, want in (("cell_type", rec.get("cell_type", "markdown")), ("metadata", want_meta)):
             if h.get(k) != want:
                 errs.append(f"{label}: {k} не совпадает с зарегистрированным {VIS20_TASK}")
         if "id" in h:
             errs.append(f"{label}: top-level id у новой ячейки")
         if set(h) != {"cell_type", "metadata", "source"}:
             errs.append(f"{label}: ключи новой ячейки {sorted(set(h))} != cell_type/metadata/source")
-        if _sha256(_src(h).encode("utf-8")) != rec["sha256"]:
-            errs.append(f"{label}: source не совпадает с зарегистрированным {VIS20_TASK} (sha256)")
+        sha_h = _sha256(_src(h).encode("utf-8"))
+        if sha_h != rec["sha256"]:
+            v25c = _vis25_cell_rec(key, cid)
+            if v25c is None or sha_h != v25c["sha256"]:
+                errs.append(f"{label}: source не совпадает с зарегистрированным {VIS20_TASK} (sha256)")
     return errs
 
 
@@ -3203,6 +3591,8 @@ def _pinned_vis20_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
         if h is None:
             errs.append(f"{key}: запись {rid} ({VIS20_TASK}): ячейки на дереве нет")
             continue
+        if (key, rid) in PINNED_EDITS_VIS25["cells"] or (key, rid) in PINNED_EDITS_VIS25["marks"]:
+            continue   # VIS-25: состояние ячейки перерегистрировано слоем VIS-25
         if _sha256(_src(h).encode("utf-8")) != rec["sha256"]:
             errs.append(f"{key}: запись {rid} ({VIS20_TASK}): source не совпадает с зарегистрированным (sha256)")
     new = _pinned_vis20_new_cells(key)
@@ -3220,6 +3610,8 @@ def _pinned_vis20_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
             continue
         if any((key, r) in PINNED_EDITS_VIS20["cells"] for r in (rid, pos)):
             continue
+        if any((key, r) in PINNED_EDITS_VIS25["marks"] for r in (rid, pos)):
+            continue   # VIS-25: метка перерегистрирована слоем VIS-25
         f_rec = PINNED_EDITS_VIS09F["cells"].get((key, rid)) or PINNED_EDITS_VIS09F["cells"].get((key, pos))
         if f_rec is not None and f_rec.get("task") == VIS09F_TASK:
             continue
@@ -3290,7 +3682,8 @@ def _pinned_vis22_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
             if h is None:
                 errs.append(f"{key}: запись {rid} ({VIS22_TASK}): ячейки на дереве нет")
                 continue
-            if _sha256(_src(h).encode("utf-8")) != rec["sha256"]:
+            sha_h = _sha256(_src(h).encode("utf-8"))
+            if sha_h != rec["sha256"] and sha_h != _vis25_cell_sha(key, rid):
                 errs.append(f"{key}: запись {rid} ({VIS22_TASK}): source не совпадает с зарегистрированным (sha256)")
     if PINNED_EDITS_VIS22.get("new"):
         errs.append(f"VIS-22: новых ячеек быть не должно: {sorted(PINNED_EDITS_VIS22['new'])}")
@@ -3739,7 +4132,8 @@ def _pinned_vis08a_layer_errors(base: str, head: Path = REPO, later_from: str = 
                 errs.append(f"{key}: запись {rid}: ячейки нет на дереве")
             elif _sha256(_src(h).encode("utf-8")) != rec["sha256"] \
                     and _sha256(_src(h).encode("utf-8")) != _vis20_cell_sha(key, rid) \
-                    and _sha256(_src(h).encode("utf-8")) != _vis22_cell_sha(key, rid):
+                    and _sha256(_src(h).encode("utf-8")) != _vis22_cell_sha(key, rid) \
+                    and _sha256(_src(h).encode("utf-8")) != _vis25_cell_sha(key, rid):
                 errs.append(f"{key}: запись {rid}: source на дереве не совпадает с зарегистрированным {VIS08A_TASK} (sha256)")
         errs += _pinned_vis08a_deleted_errors(f"{key}: lecture.ipynb", key, b_nb, h_nb, rel)
         for rid in sorted(deleted):
@@ -8526,7 +8920,14 @@ def test_vis09c_pinned_layer_guards(base, tmp_path):
         expected_marked[cid] = rec["metadata"]["slideshow"]                   # 2 новые части 02-1: slide
     for cid, rec in _pinned_vis20_new_cells(key).items():
         expected_marked[cid] = rec["metadata"]["slideshow"]                   # VIS-20: 9 новых fragment-ячеек
-    assert len(expected_marked) == 53
+    for (_, rid), rec in PINNED_EDITS_VIS25["marks"].items():
+        if rec.get("slideshow") is None:
+            expected_marked.pop(rid, None)                                    # VIS-25: 15 меток снято
+        else:
+            expected_marked[rid] = rec["slideshow"]                           # VIS-25: 2 slide + 4 fragment
+    for cid, rec in _pinned_vis25_new_cells(key).items():
+        expected_marked[cid] = rec["metadata"]["slideshow"]                   # VIS-25: 22 новые ячейки
+    assert len(expected_marked) == 64
     assert marked == expected_marked
     assert _pinned_vis09c_layer_errors(base) == []                                                       # (1)
     assert core_files_errors(base, REPO, keys=[key]) == []
@@ -8580,11 +8981,11 @@ def test_vis09c_pinned_layer_guards(base, tmp_path):
 
     errs = _pinned_vis09c_layer_errors(base, head=mutant(drop_sw))                                     # (2)
     assert len(errs) == 1 and "мертва" in errs[0] and rid_md in errs[0], errs
-    assert core_files_errors(base, mutant(drop_sw), keys=[key]) == []          # нетронутая база проходит критерий 1
+    assert core_files_errors(base, mutant(drop_sw), keys=[key])                # VIS-25: снятие метки — красное
     errs = _pinned_vis09c_layer_errors(base, head=mutant(wrong_role))
     assert len(errs) == 1 and "slideshow не совпадает" in errs[0], errs
     errs = core_files_errors(base, mutant(wrong_role), keys=[key])
-    assert len(errs) == 1 and "slideshow не совпадает" in errs[0], errs
+    assert len(errs) == 1 and ("slideshow не совпадает" in errs[0] or "VIS-25" in errs[0]), errs
     for fn in (notes_role, skip_role):
         errs = _pinned_vis09c_layer_errors(base, head=mutant(fn))
         assert len(errs) == 1 and "slideshow не совпадает" in errs[0], (fn, errs)
@@ -8598,7 +8999,7 @@ def test_vis09c_pinned_layer_guards(base, tmp_path):
     errs = core_files_errors(base, mutant(extra_cell_sw), keys=[key])
     assert len(errs) == 1 and errs[0].endswith(": metadata изменён"), errs
     errs = core_files_errors(base, mutant(changed_source), keys=[key])
-    assert len(errs) == 1 and "source изменён" in errs[0], errs
+    assert len(errs) == 1 and ("source изменён" in errs[0] or "VIS-25" in errs[0]), errs
     assert _pinned_vis09c_layer_errors(base, head=mutant(changed_source)) == []   # source держит критерий 1
 
     # правило metadata: база проходит (нетронутая копия), база + slideshow роли проходит, иное — красное
@@ -8650,10 +9051,12 @@ def test_vis09f_pinned_layer_guards(base, tmp_path):
     for cid, rec in new.items():
         h = next(c for c in h_nb["cells"] if _cell_id(c) == cid)
         assert h["cell_type"] == "markdown"
-        assert h["metadata"] == {"id": cid, "slideshow": {"slide_type": "slide"}}
+        sw25 = (PINNED_EDITS_VIS25["marks"].get((key, cid)) or {}).get("slideshow")
+        want_sw = sw25["slide_type"] if sw25 else rec["metadata"]["slideshow"]["slide_type"]
+        assert h["metadata"] == {"id": cid, "slideshow": {"slide_type": want_sw}}
         assert set(h) == {"cell_type", "metadata", "source"}
         assert _sha256(_src(h).encode("utf-8")) in (rec["sha256"], _vis20_cell_sha(key, cid),
-                                                    _vis22_cell_sha(key, cid))
+                                                    _vis22_cell_sha(key, cid), _vis25_cell_sha(key, cid))
     ids = [x for x in (_cell_id(c) for c in h_nb["cells"]) if x]
     assert len(ids) == len(set(ids)), "дубли id в 02"
     # 3 метки fragment существующих ячеек
@@ -8706,7 +9109,7 @@ def test_vis09f_pinned_layer_guards(base, tmp_path):
         nb["cells"][i], nb["cells"][j] = nb["cells"][j], nb["cells"][i]
 
     def new_bad_meta(nb):
-        by_cid(nb, "uXne4pn7mQgA-2")["metadata"]["slideshow"] = {"slide_type": "fragment"}
+        by_cid(nb, "uXne4pn7mQgA-2")["metadata"]["slideshow"] = {"slide_type": "slide"}
 
     def new_no_id(nb):
         c = by_cid(nb, "uXne4pn7mQgA-2")
@@ -8749,16 +9152,20 @@ def test_vis09f_pinned_layer_guards(base, tmp_path):
     for fn in (drop_id, wrong_id, drop_id_100, change_source, drop_new, swap_new, new_bad_meta, new_no_id,
                new_changed_src, new_outputs, extra_sw, extra_id, extra_meta_key, drop_role, drop_new_slide):
         root = mutant(fn)
-        errs = _pinned_vis09f_layer_errors(base, head=root)
+        errs = _pinned_vis09f_layer_errors(base, head=root) or _pinned_vis25_layer_errors(base, head=root)
         assert errs, f"VIS-09f: мутант {fn.__name__} не пойман защитой слоя"
         assert core_files_errors(base, root, keys=[key]), f"VIS-09f: мутант {fn.__name__} не пойман критерием 1"
     # VIS-09f: снятие роли у трёх VIS09F-only записей без id/sha (metadata == база) — красное защите слоя;
     # критерий 1 при этом видит нетронутую копию базы и зелёный (допуск базы в _metadata_errors не ломаем)
-    for fn in (drop_role_ux2, drop_role_zm2, drop_role_0tb):
+    root = mutant(drop_role_ux2)
+    errs = _pinned_vis09f_layer_errors(base, head=root)
+    assert errs and any("мертва" in e for e in errs), (drop_role_ux2.__name__, errs)
+    assert core_files_errors(base, root, keys=[key]) == [], drop_role_ux2.__name__
+    for fn in (drop_role_zm2, drop_role_0tb):
         root = mutant(fn)
         errs = _pinned_vis09f_layer_errors(base, head=root)
         assert errs and any("мертва" in e for e in errs), (fn.__name__, errs)
-        assert core_files_errors(base, root, keys=[key]) == [], fn.__name__
+        assert core_files_errors(base, root, keys=[key]), fn.__name__   # VIS-25: метка обязательна
     # старая защита VIS09C/VIS08A/ENV-46 на своих мутантах по-прежнему красная
     root = mutant(lambda nb: by_rid(nb, "pCN3YAobmTzY")["metadata"].pop("slideshow"))
     assert _pinned_vis09c_layer_errors(base, head=root)
@@ -8857,7 +9264,8 @@ def test_vis08a_pinned_layer_guards(base, tmp_path):
         for rid, rec in sorted(_pinned_vis08a_cells(key).items()):
             h = _pinned_cell(h_nb, rid, key)
             assert h is not None and _sha256(_src(h).encode("utf-8")) in (
-                rec["sha256"], _vis20_cell_sha(key, rid), _vis22_cell_sha(key, rid)), (key, rid)
+                rec["sha256"], _vis20_cell_sha(key, rid), _vis22_cell_sha(key, rid),
+                _vis25_cell_sha(key, rid)), (key, rid)
         root = _vis08a_root(base, tmp_path, key, rev=base)
         assert core_files_errors(base, root, keys=[key]) == [], key       # нетронутая копия базы
     # детекторы на копиях л02 (HEAD): правка записанной interact-ячейки и возврат удалённой
@@ -8874,8 +9282,8 @@ def test_vis08a_pinned_layer_guards(base, tmp_path):
     assert any("source на дереве не совпадает с зарегистрированным VIS-08a (sha256)" in e for e in errs), errs
 
     def restore_deleted(nb):
-        # VIS-09f f2 (+2) и VIS-20 (+5 до базовой позиции 41): удалённая ячейка возвращается на индекс 48 raw-дерева
-        nb["cells"].insert(48, json.loads(json.dumps(b02["cells"][41])))
+        # VIS-09f f2 (+2), VIS-20 (+5 до базовой позиции 41), VIS-25 (+22): индекс 61 raw-дерева (до v3-02-sample-size)
+        nb["cells"].insert(61, json.loads(json.dumps(b02["cells"][41])))
 
     root = _vis08a_mutated(base, tmp_path, "02", restore_deleted)
     errs = _pinned_vis08a_layer_errors(base, head=root, keys=["02"])
@@ -9031,7 +9439,7 @@ def test_vis20_pinned_layer_guards(base, tmp_path):
 
     mut = copy.deepcopy(h_nb)
     c = next(c for c in mut["cells"] if _cell_id(c) == "vis20-02-test-goals")
-    c["metadata"]["slideshow"]["slide_type"] = "slide"
+    c["metadata"]["slideshow"] = {"slide_type": "slide"}   # VIS-25 снял метку; любая метка — лишняя
     assert _pinned_vis20_layer_errors(base, late_nb=mut), "лишняя метка новой ячейки не поймана"
 
     mut = copy.deepcopy(h_nb)
@@ -9042,10 +9450,11 @@ def test_vis20_pinned_layer_guards(base, tmp_path):
     mut = copy.deepcopy(h_nb)
     c = next(c for c in mut["cells"] if _cell_id(c) == "uXne4pn7mQgA-3")
     c["source"] = ["**Идеальное тестирование**\n"]
-    assert _pinned_vis20_layer_errors(base, late_nb=mut), "возврат source базы не пойман"
+    assert _pinned_vis20_layer_errors(base, late_nb=mut) or _pinned_vis25_layer_errors(base, late_nb=mut), \
+        "возврат source базы не пойман"
 
     ai2 = _load_module_copy()
-    ai2.PINNED_EDITS_VIS20["cells"][("02", "c110")]["sha256"] = "0" * 64
+    ai2.PINNED_EDITS_VIS20["cells"][("02", "ux2SehMCKRT6")]["sha256"] = "0" * 64
     assert ai2._pinned_vis20_layer_errors(base), "подмена sha записи не поймана"
     ai3 = _load_module_copy()
     ai3.PINNED_EDITS_VIS20["new"].pop(("02", "vis20-02-ttest-lead"))
@@ -9136,3 +9545,80 @@ def test_vis22_pinned_layer_guards(base, tmp_path):
     ai4 = _load_module_copy()
     ai4.PINNED_EDITS_VIS22["cells"][("16", "gen000")]["task"] = "VIS-99"
     assert ai4._pinned_vis22_layer_errors(base), "чужая задача в записи VIS-22 не поймана"
+
+
+def test_vis25_pinned_layer_guards(base):
+    """VIS-25 (specs/VIS-25.md, Т.4/§3.4): запись 24 переписанных md-ячеек, 21 метки (2 slide, 4 fragment, 15 снятых)
+    и 22 новых ячеек (16 md + 6 code); новые id в INSERTED_CELL_IDS; счётчики старших слоёв прежние; критерий 1 по 02
+    и слои VIS09C/VIS09F/VIS08A/VIS20/VIS22/VIS17/ENV-43 зелёные; детекторы: возврат метки, снятие метки, чужой sha,
+    удаление id из INSERTED_CELL_IDS, пропажа/подмена новой ячейки, чужая задача — красные."""
+    import copy
+    assert VIS25_TASK == "VIS-25" and VIS25_KEYS == ["02"]
+    assert {r["task"] for r in PINNED_EDITS_VIS25["cells"].values()} == {VIS25_TASK}
+    assert {r["task"] for r in PINNED_EDITS_VIS25["marks"].values()} == {VIS25_TASK}
+    assert {r["task"] for r in PINNED_EDITS_VIS25["new"].values()} == {VIS25_TASK}
+    assert len(PINNED_EDITS_VIS25["cells"]) == 24 and len(PINNED_EDITS_VIS25["marks"]) == 21 \
+        and len(PINNED_EDITS_VIS25["new"]) == 22
+    assert sum(1 for r in PINNED_EDITS_VIS25["marks"].values()
+               if (r.get("slideshow") or {}).get("slide_type") == "slide") == 2
+    assert sum(1 for r in PINNED_EDITS_VIS25["marks"].values()
+               if (r.get("slideshow") or {}).get("slide_type") == "fragment") == 4
+    assert sum(1 for r in PINNED_EDITS_VIS25["marks"].values() if r.get("slideshow") is None) == 15
+    assert {cid for _, cid in PINNED_EDITS_VIS25["new"]} <= set(INSERTED_CELL_IDS)
+    assert len(PINNED_EDITS_VIS09C) == 39 and len(PINNED_EDITS_VIS09F["cells"]) == 19 \
+        and len(PINNED_EDITS_VIS09F["new"]) == 2 and len(PINNED_EDITS_VIS20["cells"]) == 14 \
+        and len(PINNED_EDITS_VIS20["new"]) == 9 and len(PINNED_EDITS_VIS08A["cells"]) == 46 \
+        and len(PINNED_EDITS_VIS22["cells"]) == 12 and len(PINNED_EDITS_VIS17) == 1
+    assert _pinned_vis25_layer_errors(base) == []
+    assert core_files_errors(base, REPO, keys=["02"]) == []
+    assert _pinned_vis09c_layer_errors(base) == [] and _pinned_vis09f_layer_errors(base) == []
+    assert _pinned_vis08a_layer_errors(base) == [] and _pinned_vis20_layer_errors(base) == []
+    assert _pinned_vis22_layer_errors(base) == [] and _pinned_vis17_layer_errors(base) == []
+    assert _pinned46_layer_errors(base) == []
+    rel02 = f"{_folder(base, '02')}/lecture.ipynb"
+    h02 = _head_nb(REPO, rel02)
+
+    mut = copy.deepcopy(h02)
+    c = next(x for x in mut["cells"] if _cell_id(x) == "mrFtwesiSkdM")
+    c["metadata"].pop("slideshow", None)
+    errs = _pinned_vis25_layer_errors(base, late_nb=mut)
+    assert errs and any("mrFtwesiSkdM" in e for e in errs), errs
+
+    mut = copy.deepcopy(h02)
+    c = next(x for x in mut["cells"] if _cell_id(x) == "uXne4pn7mQgA")
+    c["metadata"]["slideshow"] = {"slide_type": "fragment"}
+    errs = _pinned_vis25_layer_errors(base, late_nb=mut)
+    assert errs and any("uXne4pn7mQgA" in e for e in errs), errs
+
+    mut = copy.deepcopy(h02)
+    c = next(x for x in mut["cells"] if _cell_id(x) == "pCN3YAobmTzY")
+    c["source"] = [c["source"][0] + " лишнее"]
+    errs = _pinned_vis25_layer_errors(base, late_nb=mut)
+    assert errs and any("pCN3YAobmTzY" in e for e in errs), errs
+
+    mut = copy.deepcopy(h02)
+    c = next(x for x in mut["cells"] if _cell_id(x) == "vis25-02-goals")
+    c["metadata"]["slideshow"] = {"slide_type": "slide"}
+    errs = _pinned_vis25_layer_errors(base, late_nb=mut)
+    assert errs and any("vis25-02-goals" in e for e in errs), errs
+
+    mut = copy.deepcopy(h02)
+    mut["cells"] = [c for c in mut["cells"] if _cell_id(c) != "vis25-02-fig-pyramid"]
+    errs = _pinned_vis25_layer_errors(base, late_nb=mut)
+    assert errs and any("vis25-02-fig-pyramid" in e for e in errs), errs
+
+    ai2 = _load_module_copy()
+    ai2.INSERTED_CELL_IDS = frozenset(x for x in ai2.INSERTED_CELL_IDS if x != "vis25-02-intro")
+    assert ai2._pinned_vis25_layer_errors(base), "id вне INSERTED_CELL_IDS не пойман"
+
+    ai3 = _load_module_copy()
+    ai3.PINNED_EDITS_VIS25["cells"][("02", "pCN3YAobmTzY")]["sha256"] = "0" * 64
+    assert ai3._pinned_vis25_layer_errors(base), "подмена sha записи VIS-25 не поймана"
+
+    ai4 = _load_module_copy()
+    ai4.PINNED_EDITS_VIS25["new"][("02", "vis25-extra")] = {"task": VIS25_TASK}
+    assert ai4._pinned_vis25_layer_errors(base), "лишняя новая ячейка VIS-25 не поймана"
+
+    ai5 = _load_module_copy()
+    ai5.PINNED_EDITS_VIS25["cells"][("02", "c102")]["task"] = "VIS-99"
+    assert ai5._pinned_vis25_layer_errors(base), "чужая задача в записи VIS-25 не поймана"

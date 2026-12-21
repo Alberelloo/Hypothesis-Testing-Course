@@ -427,10 +427,10 @@ def test_inv_vis51_preview_pairs_local_and_files_exist():
     problems = preview_problems(html_text, PREVIEW_HTML.parent, manifests)
     assert problems == [], problems
     figures = sum(len(m.get('figures') or []) for m in manifests.values())
-    assert figures == 68, figures          # 48 (01–05: 14+18+6+10) + 20 (пилот 06/07/09)
+    assert figures == 74, figures          # 48 (01–05: 14+18+6+10) + 20 (пилот 06/07/09)
     svg_figures = sum(1 for m in manifests.values() for f in (m.get('figures') or [])
                       if Path(f['light']).suffix.lower() == '.svg')
-    assert svg_figures == 65, svg_figures  # 45 (01–05) + 20 (пилот, 19 SVG + PNG l09)
+    assert svg_figures == 71, svg_figures  # 45 (01–05) + 20 (пилот, 19 SVG + PNG l09)
 
 
 def test_inv_vis51_preview_is_generated_deterministically():

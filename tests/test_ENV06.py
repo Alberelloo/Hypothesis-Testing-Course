@@ -105,8 +105,9 @@ def test_ENV16_groups_consistent(built_site):
     # снятия л04 (#14 wpgH-4J28ndK, #35, #73 TUvTnG90daBO) группу [64, 65] не задели;
     # VIS-09c/09f/135/136 состав групп не меняли → 55 групп и 122 ячейки.
     # Проверено по данным сборки: по корпусу 55 групп и 122 ячейки в группах.
-    assert total_groups == 55
-    assert total_cells == 122
+    # VIS-25: в l02 две соседние code-схемы (fig-pyramid, fig-randomization) дали группу [11, 12] → 56/124.
+    assert total_groups == 56
+    assert total_cells == 124
 
 
 def test_ENV16_groups_synthetic():

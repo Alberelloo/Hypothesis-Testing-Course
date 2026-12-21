@@ -509,3 +509,69 @@ B10c/B10d — `_unsupported_numbers` по выводам и source, обход �
 - История правок: VIS-18 (удешевить контур проверок; спека `specs/VIS-18.md`; отчёт — `reports/coder-VIS-18.md`) — `tests/allowlist_registry.py` (BLOCKS: историческая часть — дедупликация `ALLOWED_RX` коммита f4a19f6, 439 шаблонов, + блок VIS-18 из 15 = 454; `ALLOWED_RX == flatten(BLOCKS)`, −21 дубль), `tests/_facts.py` (факты из источников: `tool_sha`, `figure_sha`, `report_totals`/`report_fingerprint`, `adr_revision`, `lesson_counts`, `violation_limits`, `corpus`), live-стражи allowlist (test_VIS09e/09f/15/16/19/20/135) — через реестр без точных счётчиков, 7 агрегаторов — `pytestmark = pytest.mark.aggregator` (маркер зарегистрирован в `tests/conftest.py`), новый `tests/test_VIS18.py` (VIS-155…VIS-158); полный набор — по команде.
 - История правок: VIS-17 (плотные фигуры при кегле 13,0 — l06-design-plane, l10-recursion-steps ×3, l16 b10d-estimate; чернила аннотаций тепловых карт l17 по WCAG; спека `specs/VIS-17.md`; отчёт — `reports/coder-VIS-17.md`) — **ожидания не ослаблены; детекторы сохранены**. Ячейки: 06 `l06-design-plane` (figsize 9×5, `ax=` из ячейки, `tight_layout`; outputs перевыполнены, `execution_count` остаётся None — запись VIS-07), 10 `l10-recursion-steps` (только source: 9×5,6 / 12×4,5 / 11,5×9,0; легенды наружу; аннотации; `tight_layout(rect=…)`; `execution_count` None), 16 `b10d-estimate` (13×11, без явных fontsize=8/9, легенда снаружи справа), 17 `cell-021/033/035/041/046` (`_wcag_contrast`/`_cell_ink`/`_annot_ink` в cell-021; `#1a1a1a`/`#ffffff` по WCAG; 83 пары ×2 темы; min 4,89). Перевыгонка только l06/l10/l16/l17 (Docker runner.py; `cache_key` дописан; `_verify_lesson` пуст; D4 l06 0,828); `tool_sha256` у 24 = 732dc7b6…1458 (TOOL_FILES, `course_viz`, env/design/site не тронуты); aspect l06 1,8408, l10 2,0511/2,7005/1,7425, l16 1,1809 (l10-2 остался вне D3 — факт); layouts 194/38/266/4, герои 4, `l16[13]` — text; отчёт пересобран (`aspect_non_d3.static` 145, interact 375, foreign_color 40/42, duplicate 9, храповик), превью == render() (68/65), базы `after=VIS-17`. ADR 0047 ревизия 14 (D3/D4-аддендумы, строка 14 истории, VIS-22 — 14); ADR 0034/0048 без изменений. Ре-бейзлайны (только факты, без удаления проверок/детекторов): `tests/test_ENV01.py` +4 строки VIS-17 перед блоком VIS-18, `tests/allowlist_registry.py` (блок VIS-17 из 4 перед VIS-18, FROZEN без VIS-17/VIS-18, 458), `tests/test_VIS18.py` (454 → 458, VIS-17 перед VIS-18/последний VIS-18, rev47 14, ADR 0048 ссылается на рев. 13, `OLD_REV_RX` 8…14), `tests/test_VIS16.py` (VIS-143 06/10/17; VIS-148 skip 06/10/17 + слои VIS-17; VIS-149 без ignored `SHOTS_DIR` — committed-отчёт VIS-17 и VIS-151/152, DENSE + cell-021/033/041; VIS-150 литералы 12/13/14), `tests/test_VIS07.py` (`after` + VIS-17), `tests/test_VIS08a.py` (`after` + VIS-17 обе базы), `tests/test_VIS19.py` (строка 14 истории, `_pin_problems` 12/13/14, `_CASCADE_MARKERS` VIS-16/11/09f — VIS-17/vis17_rx/цепочка 13→14, детектор строки 14), `tests/test_VIS20.py` (VIS-17-фигуры l16 sha = манифесту, отчёт/превью согласованы, ноутбуки 06/10/17 skip, `_adr_problems` строка 14), `tests/test_VIS09f.py` (`VIS09F_NB_SHA['16']` новый, `b10d-estimate` в VIS20_16_SOURCES, whitelist VIS-17 в VIS-134), `tests/test_VIS11.py` (`REBASE_REPLACEMENTS` +13→14, VIS-85 строка 14, VIS-87 ставит 14, детекторы 14/13), `tests/test_VIS01.py`/`tests/test_VIS09a.py`/`tests/test_VIS09b.py` (тексты — 14; `_vis11_rebase_line` цепочка +13→14 и f-string-пины), `tests/test_B10d.py` — исторический REV, не задет; `tests/test_AI_core_untouched.py` (слой VIS-17: `VIS17_TASK`, `VIS17_KEYS=['06']`, `PINNED_EDITS_VIS17` — sha нового source `l06-design-plane`, `_vis17_cell_sha`, `_pinned_vis17_cell_rec`, `_pinned_vis17_layer_errors`, крючок в `_notebook_errors`, приём sha VIS-17 в `_pinned_vis07_new_cell_errors`/`_pinned_vis07_key_errors`/тесте VIS-07, `test_vis17_pinned_layer_guards`; счётчики слоёв прежние: VIS07 8, VIS09C 39, VIS09F 19+2, VIS08A 46+4+18, VIS20 14+9). Новый `tests/test_VIS17.py`: VIS-151…VIS-154 + детекторы; ENV-181 чист. `tests/test_ENV58/ENV29c/VIS09c/VIS13` — без правок (GEN026/C100 byte-equal, tool sha прежний).
 - История правок: VIS-22 (слайды, круг 2 — футер в строку навигации, единый кегль текста 32, заголовок 48, полная ширина строк, title слева, план 02-0/16-0 без «расписок», легенды фигур 02/16 наружу; спека `specs/VIS-22.md`; отчёт — `reports/coder-VIS-22.md`) — **ожидания не ослаблены: изменены фактические числа/слой/фикстура, детекторы сохранены**. Токены: `slide.font` {title 48, body 32, caption 20, min 20} (lead удалён), `layout.columns_max` 2 (measure_chars удалён), `fill.min_ratio` 0,5; 15 переменных `--slide-*`; `env/build.py`: `SLIDE_HERO_BODY_H = 860.8`, `SLIDE_LIMIT_DEFAULTS`/`_slide_limits` без measure, title_font 48. CSS/JS: единый кегль тела 32 (h1–h6/pre/code/.katex = body, scoped-правила KaTeX удалены), хром = caption 20, `.deck-title` 48; футер = строка навигации (`.deck-controls` — колонка 3 сетки `.deck-footer`, не fixed; `footer.appendChild(controls)` в `renderSlide`, `buildLayer` не кладёт в layer); полная ширина строк (max-width/ch удалены); title-раскладка слева (center запрещён везде); `SHRINK_VARS` = title/body, полы 28/20. Ноутбуки 02/16: план (ячейки 0: 6/7 пунктов, `_text_chars` 282/300) + размещение легенд (02: 34/57/65/75/83/91/111; 16: 63/81; c100 — под оси, b10d-funnel — справа), outputs фигурных ячеек перевыполнены; перевыгонка только l02/l16 (tool_sha 732dc7b6…1458 прежний); аспекты: c100 2,2863→2,7015 → **hero** (факт, решение заказчика — вариант A), layouts 194/38/265/5, героев 5 (l02[6] c15, l02[7] c18, l02[20] c100, l16[10] gen048, l16[15] b10d-funnel); отчёт: fingerprint 7b164b18…, aspect_non_d3 static 141 / interact 375, totals 203/197/6/35/400/25/1244/23; база `after=VIS-22`. Chrome-замер 02/16: body 32, title 48, SHRUNK_OK ∅, FILL_BASELINE ∅ (min 0,528), over ∅, центры строки навигации Δ=0, кнопка 28,67 CSS px на 1280×720. ADR 0048 — дополнение VIS-22; ADR 0047 рев. 15; ADR 0034 рев. 9. Ре-бейзлайн: `test_VIS19`, `test_VIS20`, `test_VIS09b/c/d/e/f`, `test_VIS135/136`, `test_VIS15/16/11/17`, `test_AI_core_untouched` (слой VIS-22, 12 ячеек — включая `gen048`, приоритет над VIS09C/VIS08A/VIS09F/VIS20), `test_VIS01`/`test_VIS09a` (ревизия 15), `test_VIS07` (after +VIS-22), `test_VIS08a` (VIS-93 — вес JSON на закрывающем коммите VIS-08a, VIS-96/97 — слой VIS-22 и outputs фигурных), `test_VIS16.GUARD_ALLOWED` (+`test_inv_vis93_base64_moved_to_assets`), фикстура viz-figures-baseline; `allowlist_registry`/`test_ENV01`/`test_VIS18` — 462/порядок VIS-17→VIS-22→VIS-18 (форман). Тестер VIS-22: мутанты `tests/test_VIS22.py` доведены до реальных детекторов — возврат lead-scoped правила проверяется безусловно (`_vis177_static_problems`), удаление легенды и смена подписи — `_vis181_legend_problems` (число групп `legend_*` и подписи == эталону); ожидания не ослаблены, тестов 7.
+
+### VIS-25 — колода 02 по плану заказчика (28 слайдов, 16 тезисов, 6 схем, 149 ячеек, 64 метки)
+
+`tests/test_VIS25.py` — инварианты **VIS-187…VIS-192** (лёгкий контур VIS-25: `test_VIS25.py`, `test_VIS19.py`,
+`test_VIS20.py`, `test_VIS22.py`, `test_VIS16.py`, `test_VIS17.py`, `test_VIS09c.py`/`09e.py`/`09f.py` без Docker,
+`test_VIS11.py`, `test_VIS15.py`, `test_VIS18.py`, `test_ENV01.py`, `test_AI_core_untouched.py` (лёгкие слои),
+`test_VIS13.py`/`135`/`136` при затронутом сценарии + `python site/build_site.py`; браузерные — `-k browser`).
+
+- **VIS-187:** колода 02 — 28 слайдов §3.1 (заголовки/layout/ячейки/секции S1–S6/герои), layouts корпуса
+  194/38/266/10 (sum 508), героев 10 (4 новых схемы на слайдах 1–4, c15/8, c18/9, 2GdBVwDU2DAP/14, c100/24,
+  l16[10], l16[15]), `text_chars` героев 240/265/272/270/205/262/181/233, 02-0 = 287, пересчёт `_text_chars`.
+  Контрольная сумма `_recompute_layouts`/`_deck_layout` и данные сборки согласованы.
+- **VIS-188:** source 24 переписанных + 22 новых ячеек == эталонам §3.2 (sha256 слоя `PINNED_EDITS_VIS25`);
+  ключевые формулировки (superiority/NI/equivalence+TOST, «незначимый тест на различие не доказывает
+  эквивалентность», односторонние/двусторонние, Fixed Horizon/Sequential/Adaptive, MDE-формула одностороннего
+  z-теста, ошибки I/II рода, p-value ≠ P(H0), z/t/χ²/MW/бутстреп, «MW не про средние», `E_i ≥ 5`, Йейтс 2×2,
+  SRM/A/A/B, гомогенность+оговорка о смещении отбора); числа подтверждены выводами/кодом; пустая первая
+  строка у 6/7/121 сохранена.
+- **VIS-189:** 149 ячеек, 64 помеченных; точная карта `metadata.slideshow` (15 снятых, 6/7 fragment, 24/99/100/101
+  новые метки, 22 новых ячейки); слой `PINNED_EDITS_VIS25` — 24 source, 21 метка, 22 новых (16 md + 6 code);
+  `INSERTED_CELL_IDS` +22; приоритет VIS-25 над VIS09C/VIS09F/VIS08A/VIS20/VIS22/ENV-43; счётчики старших слоёв
+  прежние; ENV-16 группа 02 = `[[11, 12], [114, 115, 116]]` (две соседние code-схемы дали группу; корпус 56/124);
+  ENV-58 соседство `BkqrvZre9LbJ` — `l02-peeking-pvalue` — `W_q-Fxdq-JWW` сохранено.
+- **VIS-190:** 6 новых схем (`vis25-02-fig-ab`, `fig-universes`, `fig-pyramid`, `fig-randomization`,
+  `fig-why-random`, `fig-criterion`): записи манифеста l02, файлы light/dark, sha == манифесту, aspect 2,9231
+  (∈ [2,9; 3,1]), min_font ≥ 13,0 (факт 15,0/15,84/15,2), обе темы (dark `#e8eaed`, без белых заливок),
+  без легенд/осей/чисел; `missing_paragraph` 0; отчёт `reports/viz-figures.json` totals
+  209/203/6/35/400/25/1256/23, violations aspect_non_d3 141/375, foreign_color 40/42, duplicate 9, kegel 0/0;
+  `fingerprint` == пересчёту; `preview.html == render()` (74 пары / 71 SVG); `runner.py`/`course_viz` не менялись.
+- **VIS-191:** `tool_sha256 == 732dc7b6…1458`; манифест l02 свежий (`_verify_lesson('l02') == []`,
+  `notebook_sha256 == sha` ноутбука 02); прочие 23 манифеста и старые SVG `figures/l02` byte-equal 65f83cd;
+  Chrome 02 (28 слайдов, 1280×900): `fill` min 0,447 — **FILL_BASELINE = {'l02': {10}}** (факт; порог 0,5 не
+  понижен), **SHRUNK_OK = {'l02': {16}}** (body 28px, факт), `FIGURE_TEXT_DEBT = {'l02': {18, 20, 21}}` (2-фигурные
+  сетки: текст выше блока фигуры — факт), over = ∅, minNonScript 20, body.clientWidth 1824, точек 28, «N / 28»,
+  block-label = section (S1–S6), футер-строка, центры Δ ≤ 1 px; скриншоты `site_out/vis25-shots/` (0 light; 1–5,
+  16, 8, 9, 14, 24 — light+dark); `python site/build_site.py` — `env: lessons 24, slides 512`, rc 0.
+- **VIS-192:** дифф VIS-25 ⊆ §4; реестр `allowlist_registry` — блок VIS-25 из 4 строк перед VIS-18 (итого 466;
+  `FROZEN` без VIS-25), `test_ENV01.ALLOWED_RX` — те же 4 строки; `test_VIS18.py` — 466 и порядок VIS-17 →
+  VIS-22 → VIS-25 → VIS-18; ADR 0047 рев. 16, ADR 0034 рев. 10, ADR 0048 — дополнение VIS-25 (таблица
+  правило → механизм → инвариант → тест VIS-187…192); `tests/README.md` обновлён; в `test_VIS25.py` нет
+  литерала «slides N».
+
+Ре-бейзлайн VIS-25 (без снятия проверок и детекторов; только фактические числа/слои/маркеры):
+`test_AI_core_untouched.py` (слой `PINNED_EDITS_VIS25` 24/21/22, `INSERTED_CELL_IDS` +22, приоритет над
+VIS09C/VIS09F/VIS08A/VIS20/VIS22/ENV-43; старые счётчики 39, 19+2, 46+4+18, 14+9, 12, 1), `test_VIS19.py`
+(HEROES 10, layouts 194/38/266/10, 508, l02 28, want02 7 групп, GRID {18,20,21}, FILL_BASELINE {10},
+SHRUNK_OK {16}, FIGURE_TEXT_DEBT {18,20,21}, ADR-пины), `test_VIS20.py` (PILOT_DECK 28, DECK_TOTAL 508, CELLS
+149, MARKED 64, layouts 194/38/266/10, HEROES, GRID {18,20,21}, `_vis168_data_problems`/`_vis170_problems`/
+`_summary_problems`/`_manifest_problems`/`_vis17_figures_changed_problems`/`_adr_problems` под колоду VIS-25),
+`test_VIS22.py` (LAYOUTS_TOTAL, HEROES, facts22 на 44, план 02-0 §3.2 / 287, ADR 16/10/1, блок проверки
+ноутбука относительно 65f83cd), `test_VIS16.py` (512/508/28·16, layouts 194/38/266/10, heroes 10, 209/203/1256,
+pairs 74/71, VIS-147/149, GUARD_ALLOWED/whitelist VIS-25), `test_VIS17.py` (layouts/heroes 10, totals
+209/203/1256, `after=VIS-25`, ревизии 16/10, allowlist VIS-25, 02 вне VIS-17-диффа), `test_VIS11.py`
+(`vis84_problems` 508/512/64/36/194/38/266/10/hero 10/l02[24]; `vis85_problems` рев. 16, VIS-25, схемы;
+мутанты 502→508 и т.д.), `test_VIS09c.py` (64, l02 static_figures 24, герои 10, детекторы VIS-25), `test_VIS09d.py`
+(SHRUNK_OK {16}, `EXPECTED_TITLES` слайдов 2/3/27), `test_VIS09e.py` (text_chars 744 и 240/265/272, heroes 10,
+EXPECTED_TITLES/PRESERVED_LEADS/EXPECTED_WITH_TEXT/EXPECTED_GRID, SHRUNK_OK {16}, `_VIS09C_ALLOWED_FNS` + 1 fn),
+`test_VIS09f.py` (VIS09F_NB_SHA['02'] = 6a819fe0…, 149/28, stream-слайды 185 и 02-набор [14,17,18,19,20,21,22,24],
+герои 10, `_vis128_problems`/`_vis131_problems`/`_vis144_problems`/`_vis20_subset_problems`/`_fig_tree_problems`
+под VIS-25, totals 209/203/1256, l02 24), `test_VIS135/136.py` (SHRUNK_OK/сценарии — по замеру),
+`test_VIS13.py` (64), `test_VIS15.py` + `test_ENV06.py` (ENV-16 56/124, группы 02 = [[11,12],[114,115,116]]),
+`test_VIS08a.py` (64, `_vis99_slideshow_problems` с VIS-25 marks/new, VIS-97), `test_VIS06.py` (pairs 74/71),
+`test_VIS09b.py` (heroes 10), `test_VIS18.py` (24, 508, 28/16, ревизии 16/10, строка 16), `test_VIS25.py`.
+`tests/fixtures/viz-figures-baseline.json` — `after = VIS-25`. `_facts.py`, `test_ENV58.py`, `test_ENV29c.py` —
+без правок.
+

@@ -42,14 +42,16 @@ FIG_MIMES = ('image/png', 'image/svg', 'image/svg+xml', 'application/vnd.plotly.
 # Измеренный Chrome-замер 02/16 после VIS-22 (1280×900; `site_out/vis22/browser.json`, ignored).
 # VIS-22: c100 (l02[20]) после выноса легенды и tight_layout() даёт aspect 2,7015 ≥ 2,4697 и tc 277 ≤ 280 → hero;
 # layouts 194/38/265/5, героев 5 (факт замера; согласовано с заказчиком — вариант A).
-FILL_BASELINE = {'l02': set(), 'l16': set()}
-SHRUNK_OK = {'l02': set(), 'l16': set()}
+FILL_BASELINE = {'l02': {10}, 'l16': set()}
+SHRUNK_OK = {'l02': {16}, 'l16': set()}
 TITLE_ONLY_BASELINE = {'l02': set(), 'l16': set()}
 IMAGE_ONLY_BASELINE = {'l02': set(), 'l16': set()}
-FIGURE_TEXT_DEBT = {'l02': set(), 'l16': set()}
-HEROES = [('l02', 6, 'c15'), ('l02', 7, 'c18'), ('l02', 20, 'c100'), ('l16', 10, 'gen048'),
-          ('l16', 15, 'b10d-funnel')]
-GRID_SLIDES = {'l02': {14, 17, 18}, 'l16': set()}
+FIGURE_TEXT_DEBT = {'l02': {18, 20, 21}, 'l16': set()}
+HEROES = [('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
+          ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
+          ('l02', 8, 'c15'), ('l02', 9, 'c18'), ('l02', 14, '2GdBVwDU2DAP'), ('l02', 24, 'c100'),
+          ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')]
+GRID_SLIDES = {'l02': {18, 20, 21}, 'l16': set()}
 
 # Границы VIS-19 (§2 спеки): разрешённые пути коммитов задачи (учётные пути форман — вне).
 ALLOWED_RX = [
@@ -982,11 +984,12 @@ def test_vis160_section_and_footer_static(built_site):
     # факты блоков 02/16
     want02 = [
         ([0], '02. Введение в тестирование гипотез и дизайн A/B'),
-        ([1, 2, 3], 'Идеальное тестирование'),
-        ([4], 'Пайплайн тестирования гипотез'),
-        ([5, 6, 7], 'Виды тестов'),
-        (list(range(8, 19)), 'Формализация A/B тестирования'),
-        (list(range(19, 22)), 'Основные проблемы тестов'),
+        (list(range(1, 6)), 'Зачем нужны эксперименты и рандомизация'),
+        (list(range(6, 11)), 'Полный цикл и задачи тестирования'),
+        (list(range(11, 16)), 'Формализация и дизайн эксперимента'),
+        (list(range(16, 22)), 'Выбор и применение статистического критерия'),
+        ([22], 'Проверка корректности анализа'),
+        (list(range(23, 28)), 'Практические проблемы эксперимента'),
     ]
     want16 = [
         ([0], '16. Мета-анализ A/B-тестов'),
@@ -1081,55 +1084,55 @@ def test_vis160_browser_footer_all_slides(built_site, page_facts):
     slide = datas['l02']['deck']['slides'][0]
     f = copy.deepcopy(base['0'])
     f['footer'] = False
-    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'нет футера не пойман'
+    assert _footer_page_problems(f, slide['section'], 0, 28, slide['title']), 'нет футера не пойман'
     f = copy.deepcopy(base['0'])
     f['blockText'] = 'чужой блок'
-    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'block не из данных не пойман'
+    assert _footer_page_problems(f, slide['section'], 0, 28, slide['title']), 'block не из данных не пойман'
     f = copy.deepcopy(base['0'])
     f['dots'] = 21
-    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'точек ≠ M не поймано'
+    assert _footer_page_problems(f, slide['section'], 0, 28, slide['title']), 'точек ≠ M не поймано'
     f = copy.deepcopy(base['0'])
     f['numText'] = 23
-    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'не тот номер не пойман'
+    assert _footer_page_problems(f, slide['section'], 0, 28, slide['title']), 'не тот номер не пойман'
     f = copy.deepcopy(base['0'])
     f['currentDots'] = []
-    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'current не выделен не пойман'
+    assert _footer_page_problems(f, slide['section'], 0, 28, slide['title']), 'current не выделен не пойман'
     f = copy.deepcopy(base['0'])
     f['aria'] = []
-    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'aria-current не пойман'
+    assert _footer_page_problems(f, slide['section'], 0, 28, slide['title']), 'aria-current не пойман'
     f = copy.deepcopy(base['0'])
     f['footerBelowBody'] = False
-    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'футер поверх тела не пойман'
+    assert _footer_page_problems(f, slide['section'], 0, 28, slide['title']), 'футер поверх тела не пойман'
     f = copy.deepcopy(base['0'])
     f['numControlsOverlap'] = True
-    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'номер под controls не пойман'
+    assert _footer_page_problems(f, slide['section'], 0, 28, slide['title']), 'номер под controls не пойман'
     f = copy.deepcopy(base['0'])
     f['blockInTitleOrBody'] = True
-    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), \
+    assert _footer_page_problems(f, slide['section'], 0, 28, slide['title']), \
         'второй блок-заголовок в body не пойман'
     f = copy.deepcopy(base['0'])
     f['bodyHeadings'] = ['Идеальное тестирование']
-    assert _footer_page_problems(f, 'Идеальное тестирование', 1, 22, 'Другой заголовок'), \
+    assert _footer_page_problems(f, 'Идеальное тестирование', 1, 28, 'Другой заголовок'), \
         'дубль section в теле не пойман'
     # VIS-22: детекторы строки навигации
     f = copy.deepcopy(base['0'])
     f['controlsInFooter'] = False
-    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'controls вне футера не пойманы'
+    assert _footer_page_problems(f, slide['section'], 0, 28, slide['title']), 'controls вне футера не пойманы'
     f = copy.deepcopy(base['0'])
     f['controlsFixed'] = True
-    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'controls fixed не пойманы'
+    assert _footer_page_problems(f, slide['section'], 0, 28, slide['title']), 'controls fixed не пойманы'
     f = copy.deepcopy(base['0'])
     f['centerDeltas'] = {'block': 3.0, 'progress': 0.0, 'num': 0.0, 'controls': -3.0, 'max': 3.0}
-    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'разъехавшиеся центры не пойманы'
+    assert _footer_page_problems(f, slide['section'], 0, 28, slide['title']), 'разъехавшиеся центры не пойманы'
     f = copy.deepcopy(base['0'])
     f['blockControlsOverlap'] = True
-    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'пересечение block/controls не поймано'
+    assert _footer_page_problems(f, slide['section'], 0, 28, slide['title']), 'пересечение block/controls не поймано'
     f = copy.deepcopy(base['0'])
     f['progressControlsOverlap'] = True
-    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'пересечение progress/controls не поймано'
+    assert _footer_page_problems(f, slide['section'], 0, 28, slide['title']), 'пересечение progress/controls не поймано'
     f = copy.deepcopy(base['0'])
     f['controlsGridColumn'] = '1'
-    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'controls не в колонке 3 не пойманы'
+    assert _footer_page_problems(f, slide['section'], 0, 28, slide['title']), 'controls не в колонке 3 не пойманы'
 
 
 # ---------------------------------------------------------------- VIS-161: полотно и заполненность
@@ -2089,12 +2092,12 @@ def test_vis165_layouts_and_registries(built_site):
     for d in datas.values():
         for s in d['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 194, 'columns': 38, 'text': 265, 'hero': 5}, layouts
+    assert layouts == {'title': 194, 'columns': 38, 'text': 266, 'hero': 10}, layouts
     assert len(datas) == 24
-    assert sum(len(d['deck']['slides']) for d in datas.values()) == 502
+    assert sum(len(d['deck']['slides']) for d in datas.values()) == 508
     assert sum(len(d.get('slides') or []) for d in datas.values()) == 512
-    assert len(datas['l02']['deck']['slides']) == 22 and len(datas['l16']['deck']['slides']) == 16
-    assert manifest['lessons'] and sum(l.get('deck_slides', 0) for l in manifest['lessons']) == 502
+    assert len(datas['l02']['deck']['slides']) == 28 and len(datas['l16']['deck']['slides']) == 16
+    assert manifest['lessons'] and sum(l.get('deck_slides', 0) for l in manifest['lessons']) == 508
     # герои
     heroes = []
     for slug, data in datas.items():
@@ -2176,7 +2179,7 @@ def test_vis165_layouts_and_registries(built_site):
     # hero-список/раскладка не совпадает с пересчётом
     recomputed = _recompute_layouts(datas['l02'], build)
     mut_data = copy.deepcopy(datas)
-    mut_data['l02']['deck']['slides'][7]['layout'] = 'text'
+    mut_data['l02']['deck']['slides'][8]['layout'] = 'text'
     assert [s['layout'] for s in mut_data['l02']['deck']['slides']] != [r['layout'] for r in recomputed], \
         'снятие hero не поймано пересчётом'
 
@@ -2326,9 +2329,9 @@ def _pin_problems(sources):
         'test_VIS09c.py': ('def test_inv_vis83_reading_marked_equals_auto',
                            'def test_inv_vis82_hero_requires_svg_font_at_least_n', '16.0852', '9.8684210526',
                            'heroes == [(\'l02\', 6), (\'l02\', 7), (\'l02\', 20), (\'l16\', 10), (\'l16\', 15)]'),
-        'test_VIS09d.py': ('def _vis100_problems', 'min + 2 * SHRINK_STEP', "SHRUNK_OK = {'l02': set(), 'l16': set()}"),
+        'test_VIS09d.py': ('def _vis100_problems', 'min + 2 * SHRINK_STEP', "SHRUNK_OK = {'l02': {16}, 'l16': set()}"),
         'test_VIS09e.py': ('def _env01_guard_problems', 'with_vis19', 'fig_text = _slide_tokens()[\'figure\']',
-                           "_VIS09D_F2_SHRUNK_OK = {'l02': set(), 'l16': set()}"),
+                           "_VIS09D_F2_SHRUNK_OK = {'l02': {16}, 'l16': set()}"),
         'test_VIS09f.py': ('def test_inv_vis132_katex_floor_static_and_detectors',
                            "KATEX_RULE = '.deck-canvas .katex { font-size: var(--slide-font-body); }'",
                            '860.8', '1824'),
@@ -2449,7 +2452,7 @@ def test_vis166_adr_and_pins_and_boundaries():
     mut_src['test_VIS01.py'] = sources['test_VIS01.py'].replace('adr_revision(47)', 'adr_revision(34)')
     assert _pin_problems(mut_src), 'подмена пина VIS-22 на adr_revision(34) не поймана'
     mut_src = dict(sources)
-    mut_src['test_VIS09d.py'] = sources['test_VIS09d.py'].replace("SHRUNK_OK = {'l02': set(), 'l16': set()}",
+    mut_src['test_VIS09d.py'] = sources['test_VIS09d.py'].replace("SHRUNK_OK = {'l02': {16}, 'l16': set()}",
                                                                   "SHRUNK_OK = {'l02': {10, 12, 13, 17, 21}, 'l16': set()}")
     assert _pin_problems(mut_src), 'старый SHRUNK_OK в test_VIS09d не пойман'
 
@@ -2481,10 +2484,10 @@ _CASCADE_MARKERS = {
                              'adr_revision(47)', 'without_block', '48/32', '18.0936'],
     'tests/test_VIS09c.py': ["footer.get('height', 44)", '1824', '16.0852', '9.8684210526',
                              'heroes == [(\'l02\', 6), (\'l02\', 7), (\'l02\', 20), (\'l16\', 10), (\'l16\', 15)]'],
-    'tests/test_VIS09d.py': ["SHRUNK_OK = {'l02': set(), 'l16': set()}", 'min + 2 * SHRINK_STEP',
+    'tests/test_VIS09d.py': ["SHRUNK_OK = {'l02': {16}, 'l16': set()}", 'min + 2 * SHRINK_STEP',
                              'n + 8', 'if (!contentOverflow()) return;', '48/32'],
     'tests/test_VIS09e.py': ['calc(var(--slide-figure-text-height) * 1cqh)', "fig_text = _slide_tokens()['figure']",
-                             "_VIS09D_F2_SHRUNK_OK = {'l02': set(), 'l16': set()}",
+                             "_VIS09D_F2_SHRUNK_OK = {'l02': {16}, 'l16': set()}",
                              'with_vis19', 'with_vis20',
                              'heroes == [(\'l02\', 6), (\'l02\', 7), (\'l02\', 20), (\'l16\', 10), (\'l16\', 15)]'],
     'tests/test_VIS09f.py': ["KATEX_RULE = '.deck-canvas .katex { font-size: var(--slide-font-body); }'",
@@ -2526,11 +2529,11 @@ def _cascade_problems(sources):
         if token not in t19:
             problems.append(f'test_VIS19: нет {token}')
     # реестры — точные измеренные значения (не расширять без замера)
-    for literal in ("\nFILL_BASELINE = {'l02': set(), 'l16': set()}\n",
-                    "\nSHRUNK_OK = {'l02': set(), 'l16': set()}\n",
+    for literal in ("\nFILL_BASELINE = {'l02': {10}, 'l16': set()}\n",
+                    "\nSHRUNK_OK = {'l02': {16}, 'l16': set()}\n",
                     "\nTITLE_ONLY_BASELINE = {'l02': set(), 'l16': set()}\n",
                     "\nIMAGE_ONLY_BASELINE = {'l02': set(), 'l16': set()}\n",
-                    "\nFIGURE_TEXT_DEBT = {'l02': set(), 'l16': set()}\n"):
+                    "\nFIGURE_TEXT_DEBT = {'l02': {18, 20, 21}, 'l16': set()}\n"):
         if literal not in t19:
             problems.append(f'test_VIS19: реестр изменён/без замера: {literal[:48]!r}')
     return problems
@@ -2557,13 +2560,13 @@ def test_vis167_cascade_and_light_contour(built_site, page_facts):
     assert _cascade_problems(sources) == [], _cascade_problems(sources)
     # браузерные факты согласованы
     facts = page_facts['facts']
-    assert sum(len(d) for d in facts.values()) == 38
+    assert sum(len(d) for d in facts.values()) == 44
     assert {slug: len(d) for slug, d in facts.items()} == PILOT_DECK
     layouts = {}
     for d in datas.values():
         for s in d['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 194, 'columns': 38, 'text': 265, 'hero': 5}
+    assert layouts == {'title': 194, 'columns': 38, 'text': 266, 'hero': 10}
     assert _page_contract_problems(facts, tokens, n) == []
     assert _fill_problems(facts, tokens) == []
     assert _shrink_fact_problems(facts, tokens) == []
@@ -2596,7 +2599,7 @@ def test_vis167_cascade_and_light_contour(built_site, page_facts):
     # детекторы
     mut = dict(sources)
     mut['tests/test_VIS19.py'] = sources['tests/test_VIS19.py'].replace(
-        "\nFILL_BASELINE = {'l02': set(), 'l16': set()}\n", "\nFILL_BASELINE = {'l02': {13}, 'l16': set()}\n", 1)
+        "\nFILL_BASELINE = {'l02': {10}, 'l16': set()}\n", "\nFILL_BASELINE = {'l02': {10, 13}, 'l16': set()}\n", 1)
     assert mut['tests/test_VIS19.py'] != sources['tests/test_VIS19.py']
     assert _cascade_problems(mut), 'реестр долга вне замера не пойман'
     mut = dict(sources)

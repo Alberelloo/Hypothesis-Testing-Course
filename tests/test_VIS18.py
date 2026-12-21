@@ -389,7 +389,7 @@ def test_vis156_report_totals_fingerprint_and_lesson_counts(monkeypatch):
     rep = _facts.report()
     assert totals == viz.manifest_totals(manifests) == rep['totals']
     assert fp == viz.fingerprint_of(manifests) == rep['fingerprint']
-    assert _facts.lesson_counts('l02') == {'static_figures': 18, 'interact_sets': 2}
+    assert _facts.lesson_counts('l02') == {'static_figures': 24, 'interact_sets': 2}
     man02 = _facts.manifest('l02')
     assert _facts.lesson_counts('l02') == {'static_figures': len(man02.get('figures') or []),
                                            'interact_sets': len(man02.get('interact') or [])}
@@ -437,7 +437,7 @@ def test_vis156_adr_revision_from_header_and_pins():
     adr34 = _read('docs/decisions/0034-lecture-environment.md')
     adr48 = _read('docs/decisions/0048-slide-rules.md')
     rev47, rev34 = _facts.adr_revision(47), _facts.adr_revision(34)
-    assert rev47 == 15 and rev34 == 9
+    assert rev47 == 16 and rev34 == 10
     assert rev47 == _facts.adr_revision_of('\n'.join(adr47.splitlines()[:5]))
     assert rev34 == _facts.adr_revision_of('\n'.join(adr34.splitlines()[:5]))
     # шапка, последняя строка истории ревизий, строка VIS-22 и перекрёстные ссылки ADR 0048 — согласованы
@@ -445,8 +445,9 @@ def test_vis156_adr_revision_from_header_and_pins():
     assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
     hist = adr47.split('## История ревизий', 1)[1]
     rows = [ln for ln in hist.splitlines() if re.match(r'^\|\s*\d+\s*\|', ln)]
-    assert rows and re.match(rf'^\|\s*{rev47}\s*\|', rows[-1]) and 'VIS-22' in rows[-1]
-    assert re.match(r'^\|\s*14\s*\|', rows[-2]) and 'VIS-17' in rows[-2]
+    assert rows and re.match(rf'^\|\s*{rev47}\s*\|', rows[-1]) and 'VIS-25' in rows[-1]
+    assert re.match(r'^\|\s*15\s*\|', rows[-2]) and 'VIS-22' in rows[-2]
+    assert re.match(r'^\|\s*14\s*\|', rows[-3]) and 'VIS-17' in rows[-3]
     assert any(re.match(r'^\|\s*13\s*\|', ln) and 'VIS-20' in ln for ln in rows)
     inv = adr47.split('## Инварианты', 1)[1]
     assert re.search(rf'VIS-22:[^\n]*принято \(ревизия {rev47}\), D1–D8', inv)
@@ -495,8 +496,8 @@ def test_vis156_corpus_counts_and_consumers():
     c = _facts.corpus()
     assert c['lessons'] == 24
     assert c['reading_slides'] == 512
-    assert c['deck_slides_total'] == 502
-    assert c['pilot_deck'] == {'l02': 22, 'l16': 16}
+    assert c['deck_slides_total'] == 508
+    assert c['pilot_deck'] == {'l02': 28, 'l16': 16}
     assert c['pilot_reading'] == {'l02': 30, 'l16': 18}
     mods = [importlib.import_module(name) for name in
             ('test_VIS09b', 'test_VIS09c', 'test_VIS09d', 'test_VIS09e', 'test_VIS09f', 'test_VIS19')]
@@ -518,8 +519,8 @@ def test_vis156_corpus_counts_and_consumers():
         for token in STALE_LITERALS[2:6]:
             assert token not in src, (rel, token)
     import test_VIS20 as v20
-    assert v20.PILOT_DECK == {'l02': 22, 'l16': 16}
-    assert "PILOT_DECK = {'l02': 22, 'l16': 16}" in _read('tests/test_VIS20.py')
+    assert v20.PILOT_DECK == {'l02': 28, 'l16': 16}
+    assert "PILOT_DECK = {'l02': 28, 'l16': 16}" in _read('tests/test_VIS20.py')
 
 
 def test_vis156_no_stale_literals_in_live_files():
