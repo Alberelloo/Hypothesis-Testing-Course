@@ -80,7 +80,7 @@ SCHEMA_VERSION = 2
 # f2: sha256 файлов ноутбуков 02/16 после разбивки/меток/metadata.id (замер после правки, 2026-12-20)
 VIS09F_NB_SHA = {
     '02': '58e717ae6c410a50896e16f1468e91d740424a9be76dac1a38ecbae8fe1fe4d4',
-    '16': 'dd0dee3012ae21819abf1310be9522c418dfe761e384139647049109fbdaae4c',
+    '16': 'e8c9d3e48674b02ef0b05f11cbde0a1ae5ba79c6d4de1f63ab00a932813d68b5',
 }
 # f2: sha256 source частей разбивки (Т.1 specs/VIS-09f.md, круг 2)
 VIS09F_SOURCES = {
