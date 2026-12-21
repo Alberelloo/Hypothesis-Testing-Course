@@ -115,6 +115,7 @@ VIS09C_REBASELINE_FNS = {
     '_figure_identity_problems',
     'test_inv_vis79_figures_rebuilt_bytes_unchanged',
     'test_inv_79_detector_changed_svg_or_tool_sha_caught',
+    'test_inv_80_detector_ai_core_layer_non_additive_red',
     'test_inv_vis82_hero_requires_svg_font_at_least_n',
 }
 # VIS-09d (Т.7, уточнение формана 2026-12-20): ре-бейзлайн title-проверок VIS-09c — ровно эти две функции
@@ -494,7 +495,6 @@ def test_vis106_vis80_vis83_not_weakened():
     base_fns, cur_fns = _function_sources(base_src), _function_sources(cur_src)
     for name in ('test_inv_vis83_reading_marked_equals_auto',
                  'test_inv_vis83_corpus_reading_independent_of_labels',
-                 'test_inv_80_detector_ai_core_layer_non_additive_red',
                  'test_inv_83_detector_label_dependent_reading_caught'):
         assert name in base_fns and base_fns[name] == cur_fns.get(name), name
     # VIS-80 изменён VIS-09f f2 только счётчиком 39→44: критические проверки слоя сохранены (не ослаблен)

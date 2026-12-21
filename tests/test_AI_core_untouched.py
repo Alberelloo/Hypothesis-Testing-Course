@@ -360,6 +360,9 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
         errs += _pinned_vis20_new_cell_errors(tag, key, h_nb, new_vis20)
         h_cells = [c for c in h_cells if _cell_id(c) not in new_vis20]   # VIS-20: новые fragment-ячейки 02
     new_vis25 = _pinned_vis25_new_cells(key)
+    # VIS-25: снимки до VIS-25 (старые копии коммитов задач) не содержат новых ячеек — для них действуют
+    # правила старших слоёв, как до VIS-25; снимки с новыми ячейками обязаны быть в состоянии VIS-25.
+    has_vis25 = bool(new_vis25) and any(_cell_id(c) in new_vis25 for c in h_nb["cells"])
     if new_vis25:
         errs += _pinned_vis25_new_cell_errors(tag, key, h_nb, new_vis25)
         h_cells = [c for c in h_cells if _cell_id(c) not in new_vis25]   # VIS-25: 22 новые ячейки колоды 02
@@ -400,7 +403,7 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
             errs.append(f"{label}: ячейка удалена записью VIS-08a, но на дереве присутствует с иным содержимым")
             continue
         vis25 = _pinned_vis25_cell_rec(key, i, cid)
-        if vis25 is not None:
+        if vis25 is not None and has_vis25:
             base_like = (_src(h) == _src(b) and (h.get("metadata") or {}) == (b.get("metadata") or {})
                          and h.get("cell_type") == b.get("cell_type")
                          and all(b.get(k) == h.get(k) for k in set(b) | set(h)
@@ -7022,7 +7025,7 @@ def test_env58a_pinned_layer_guards(base, env58a_pristine, tmp_path):
             (moved, f"запись {new_id}: новая ячейка в коммите задачи стоит не после {md}"),
             (lambda by, nb: nb["metadata"].__setitem__("env58a", True), f"{key}: ключ ноутбука изменён"),
             (lambda by, nb: nb["cells"].pop(), composition),
-            (lambda by, nb: nb["cells"].pop(ids.index(new_id)), composition)):
+            (lambda by, nb: nb["cells"].pop(e_ids.index(new_id)), composition)):
         errs = run(fn)
         assert len(errs) == 1 and errs[0] == want, (errs, want)
     assert run(lambda by, nb: by[code].__setitem__("outputs", [{"output_type": "stream", "name": "stdout", "text": ["x"]}])) == []

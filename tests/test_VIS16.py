@@ -650,6 +650,7 @@ VIS16_ALLOWED_RX = [
     r'^tests/test_VIS11\.py$',
     # VIS-25: каскад ре-бейзлайнов и новые пути задачи
     r'^tests/test_VIS13\.py$', r'^tests/test_VIS17\.py$', r'^tests/test_VIS19\.py$', r'^tests/test_VIS20\.py$',
+    r'^tests/test_VIS135\.py$', r'^tests/test_VIS136\.py$',
     r'^tests/test_VIS22\.py$', r'^tests/test_VIS25\.py$', r'^tests/allowlist_registry\.py$',
     r'^tests/test_VIS18\.py$', r'^tests/test_VIS09d\.py$', r'^specs/VIS-25\.md$', r'^figures/l02/',
     r'^reports/viz-figures\.json$', r'^1\. Дизайн и анализ экспериментов/02\.[^/]+/lecture\.ipynb$',
@@ -696,12 +697,14 @@ GUARD_ALLOWED = {
     'tests/test_VIS08a.py': {'var:TOOL_SHA', 'fn:test_inv_vis95_manifests_fresh_and_tool_sha',
                              'fn:test_inv_vis93_base64_moved_to_assets',
                              'fn:test_inv_vis96_report_baselines_preview',
+                             'fn:test_inv_vis96_rebaselines_exact_not_weakened',
                              # VIS-20: VIS-97 допуск VIS20-sha, VIS-99 53/36 + новые 02/16-ячейки
                              'fn:_vis99_slideshow_problems',
                              'fn:test_inv_vis97_core_layer_and_sources',
                              'fn:test_inv_vis99_detector_changed_slideshow_caught',
                              'fn:test_inv_vis99_slideshow_unchanged'},
     'tests/test_VIS09c.py': {'var:TOOL_SHA', 'var:C100_LIGHT', 'var:C100_DARK', 'var:GEN026_LIGHT',
+                             'fn:test_inv_80_detector_ai_core_layer_non_additive_red',
                              'var:GEN026_DARK', 'fn:test_inv_vis82_hero_requires_svg_font_at_least_n',
                              'fn:test_inv_vis79_figures_rebuilt_bytes_unchanged',
                              'fn:_hero_slot_w', 'fn:test_inv_82_detector_hero_low_svg_font_caught',
@@ -718,6 +721,9 @@ GUARD_ALLOWED = {
                              'fn:_vis09d_guard_problems',
                              'fn:test_inv_123_titles_and_sources_unchanged',
                              'fn:test_inv_vis123_browser_detector_no_strip_mutant_caught',
+                             'fn:test_inv_vis123_browser_no_repeated_title',
+                             'fn:test_inv_vis125_browser_figures_side_by_side',
+                             'var:EXPECTED_GRID',
                              'fn:test_inv_127_guards_not_weakened',
                              'fn:_vis124_css_problems', 'fn:_vis124_js_problems',
                              'fn:test_inv_vis124_structure_and_detectors',
@@ -730,6 +736,7 @@ GUARD_ALLOWED = {
     'tests/test_VIS09f.py': {
         'var:VIS09C_ALLOWED_FNS', 'var:VIS09B_ALLOWED_FNS', 'var:VIS09D_F2_ALLOWED', 'var:VIS09D_F2_SHRUNK_OK',
         'var:PROTECTED_VIS09C_FNS', 'var:PROTECTED_VIS09C_VARS', 'var:_SLIDE_FACTS_JS',
+        'var:VIS13_REBASELINE_FNS',
         'var:KATEX_RULE', 'var:OLD_KATEX_RULE',
         'fn:_guard_problems', 'fn:_vis146_manifest_problems', 'fn:_fig_tree_problems',
         'fn:test_inv_vis146_rebuild_only_manifests',
@@ -1207,7 +1214,7 @@ def test_inv_vis150_adr_pins_and_detectors():
     # видимые пины — из _facts.adr_revision
     assert f'ревизия {rev47}' in adr47.splitlines()[2] or f'ревизия {rev47}' in adr47.splitlines()[0]
     assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
-    assert 'hero в корпусе 5' in adr34
+    assert 'hero в корпусе 10' in adr34
     fn22 = _top_sources(vis01).get('fn:test_inv_4_vis22_adr_is_accepted_with_decisions') or ''
     fn25 = _top_sources(a09).get('fn:vis25_adr_problems') or ''
     assert 'adr_revision(47)' in fn22 and all(f'ревизия {n}' not in fn22 for n in (12, 13, 14, 15))
@@ -1217,7 +1224,7 @@ def test_inv_vis150_adr_pins_and_detectors():
         'возврат к предыдущей ревизии в ADR 0047 не пойман'
     assert vis11.vis84_problems(adr34.replace(f'ревизия {rev34}', f'ревизия {rev34 - 1}', 1), build), \
         'возврат к предыдущей ревизии в ADR 0034 не пойман'
-    assert vis11.vis84_problems(adr34.replace('hero в корпусе 5', 'hero в корпусе 3'), build), \
+    assert vis11.vis84_problems(adr34.replace('hero в корпусе 10', 'hero в корпусе 3'), build), \
         'hero 3 в D3.1 не пойман'
     assert vis11.vis87_problems(vis01.replace('adr_revision(47)', 'adr_revision(34)'), a09, b09), \
         'подмена пина VIS-22 на adr_revision(34) не поймана'

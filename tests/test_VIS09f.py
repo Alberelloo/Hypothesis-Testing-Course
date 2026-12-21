@@ -255,6 +255,7 @@ VIS13_REBASELINE_FNS = {
     '_figure_identity_problems', 'test_inv_vis79_figures_rebuilt_bytes_unchanged',
     'test_inv_79_detector_changed_svg_or_tool_sha_caught',
     'test_inv_vis82_hero_requires_svg_font_at_least_n',
+    'test_inv_80_detector_ai_core_layer_non_additive_red',
 }
 VIS13_VIS09D_FNS = {'_expected_title', '_vis78_problems'}
 PROTECTED_VIS09C_FNS = (
@@ -2176,10 +2177,24 @@ def _vis20_subset_problems(key, rel, closing):
     else:
         for i, (b, h) in enumerate(zip(base_nb['cells'], cur_rest)):
             cid = cid_of(b)
+            rid = cid or f'#{i}'
+            if b == h:
+                continue
+            diff = {k for k in set(b) | set(h) if b.get(k) != h.get(k)}
+            if diff <= {'outputs', 'execution_count'}:
+                continue
+            rec22 = ai.PINNED_EDITS_VIS22['cells'].get((key, rid))
+            if rec22 is not None and _sha_src(h) == rec22['sha256'] and diff <= {'source', 'outputs', 'execution_count'}:
+                continue
             if cid in changed:
                 if _sha_src(h) != changed[cid]:
                     problems.append(f'{key}: {cid}: source не совпадает с VIS-20')
-            elif b != h:
+                allowed_keys = {'source', 'outputs', 'execution_count'}
+                if cid == 'b10d-estimate-res-md-2':
+                    allowed_keys.add('metadata')   # VIS-09f f2: slideshow fragment у второй части
+                if not diff <= allowed_keys:
+                    problems.append(f'{key}: {cid}: ключи вне VIS-20: {sorted(diff)}')
+            else:
                 problems.append(f'{key}: {cid or i}: изменение вне VIS-20')
     return problems
 

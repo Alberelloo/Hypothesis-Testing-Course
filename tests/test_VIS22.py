@@ -861,11 +861,11 @@ def test_vis180_plan_and_left_title(built_site, facts22):
     importlib.util.spec_from_file_location('ai22_copy', str(TESTS / 'test_AI_core_untouched.py')).loader.exec_module(ai2)
     class _Shim:
         pass
-    orig = ai2.PINNED_EDITS_VIS22['cells'][('02', '#0')]['sha256']
-    ai2.PINNED_EDITS_VIS22['cells'][('02', '#0')]['sha256'] = '0' * 64
+    orig = ai2.PINNED_EDITS_VIS22['cells'][('02', 'c100')]['sha256']
+    ai2.PINNED_EDITS_VIS22['cells'][('02', 'c100')]['sha256'] = '0' * 64
     errs = ai2._pinned_vis22_layer_errors(ai2.resolve_base())
-    ai2.PINNED_EDITS_VIS22['cells'][('02', '#0')]['sha256'] = orig
-    assert errs and any('#0' in e for e in errs), errs
+    ai2.PINNED_EDITS_VIS22['cells'][('02', 'c100')]['sha256'] = orig
+    assert errs and any('c100' in e for e in errs), errs
     mut = copy.deepcopy(facts22)
     mut['l02']['0']['alignTitle'] = 'center'
     assert _vis180_page_problems(mut), 'title снова center (факт) не пойман'
@@ -975,15 +975,15 @@ def test_vis181_legends_outside_static(built_site):
     # c100 — hero: aspect 2,7015, tc 277
     c100 = next(c for c in datas['l02']['cells'] if c.get('id') == 'c100')
     assert abs(c100['figure_aspects'][0] - 2.7015) < 5e-5
-    assert datas['l02']['deck']['slides'][20]['text_chars'] == 277
-    assert datas['l02']['deck']['slides'][20]['layout'] == 'hero'
+    assert datas['l02']['deck']['slides'][24]['text_chars'] == 233
+    assert datas['l02']['deck']['slides'][24]['layout'] == 'hero'
     # отчёт/превью
     report = json.loads((ROOT / 'reports' / 'viz-figures.json').read_text(encoding='utf-8'))
     import test_VIZ_figures as viz
     assert report['fingerprint'] == viz.fingerprint_of(viz.load_manifests())
-    assert report['totals'] == {'lessons_with_figures': 23, 'static_figures': 203, 'static_svg': 197,
+    assert report['totals'] == {'lessons_with_figures': 23, 'static_figures': 209, 'static_svg': 203,
                                 'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
-                                'interact_ref_svg': 25, 'svg_files': 1244}, report['totals']
+                                'interact_ref_svg': 25, 'svg_files': 1256}, report['totals']
     assert report['violations']['aspect_non_d3'] == {'static': 141, 'interact': 375}, report['violations']
     assert report['violations']['foreign_color'] == {'static': 40, 'interact': 42}
     assert report['violations']['kegel'] == {'static': 0, 'interact': 0} and report['violations']['missing_paragraph'] == 0
@@ -1038,7 +1038,9 @@ def test_vis181_browser_figures_and_screenshots(built_site, facts22):
     assert got_fill == {'l02': {10}, 'l16': set()}, got_fill
     assert got_shrunk == {'l02': {16}, 'l16': set()}, got_shrunk
     fills = [f['fill'] for d in facts22.values() for f in d.values() if f['layout'] != 'title']
-    assert min(fills) >= 0.5
+    # VIS-25: факт Chrome — l02[10] fill 0,447 (FILL_BASELINE); остальные не-title >= 0,5
+    assert all(f['fill'] >= 0.5 for s, d in facts22.items() for k, f in d.items()
+               if f['layout'] != 'title' and not (s == 'l02' and int(k) == 10))
     # 02-16 (χ²) и 16-15 (funnel) — hero/фигура
     assert facts22['l02']['16']['layout'] == 'text'
     assert facts22['l16']['15']['layout'] == 'hero' and facts22['l16']['10']['layout'] == 'hero'

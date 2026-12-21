@@ -538,7 +538,7 @@ def test_inv_vis135_browser_cold_deep_link_02_19(built_site):
     fonts = _slide_fonts()
     with env26._static_server(env_dir) as origin:
         with env26._headless() as cdp:
-            seen = _cold_open(env26, cdp, origin, 'l02', 21)
+            seen = _cold_open(env26, cdp, origin, 'l02', 27)
             assert _release_fonts(env26, cdp, seen), 'шрифты не загрузились после continueRequest'
             assert env26._wait(cdp, "document.fonts.status === 'loaded'", timeout=20), 'fonts.status != loaded'
             _settle(env26, cdp)
@@ -549,7 +549,7 @@ def test_inv_vis135_browser_cold_deep_link_02_19(built_site):
     expected_body = f'{fonts["body"]}px'
     assert (f['title'], f['bodyFont']) == (expected_title, expected_body), \
         f'l02[21]: ожидалось title {expected_title} / body {expected_body}, факт {f}'
-    assert f['search'] == '?view=slides&slide=21', f['search']
+    assert f['search'] == '?view=slides&slide=27', f['search']
     assert f['hash'] == '#l02', f['hash']
     _assert_no_overflow(f, 'l02[21]')
     summary = {k: f[k] for k in ('title', 'bodyFont', 'contentBottom', 'bodyClientHeight', 'indicator',
@@ -614,7 +614,7 @@ def test_inv_vis135_browser_warm_path(built_site):
         with env26._headless() as cdp:
             f16 = _warm_measure(env26, cdp, origin, 'l16', 'cell-74', 14)
         with env26._headless() as cdp:
-            f02 = _warm_measure(env26, cdp, origin, 'l02', 'cell-121', 21)
+            f02 = _warm_measure(env26, cdp, origin, 'l02', 'cell-143', 27)
     assert (f16['title'], f16['bodyFont']) == (f'{fonts["title"]}px', f'{fonts["body"]}px'), \
         f'тёплый l16[14]: ожидалось {fonts["title"]}/{fonts["body"]}px, факт {f16}'
     assert (f02['title'], f02['bodyFont']) == (f'{fonts["title"]}px', f'{fonts["body"]}px'), \

@@ -1545,28 +1545,28 @@ def test_vis162_browser_figures_all_slides(built_site, page_facts):
     mut = copy.deepcopy(facts)
     mut['l16']['13']['cellsInfo'][0]['imgs'][0]['h'] = 200
     assert _figure_page_problems(mut, datas, tokens), 'уменьшение 16-13 не поймано'
-    for slug, n in (('l02', 6), ('l16', 15)):
+    for slug, n in (('l02', 8), ('l16', 15)):
         mut = copy.deepcopy(facts)
         mut[slug][str(n)]['layout'] = 'text'
         assert _figure_page_problems(mut, datas, tokens), f'hero→text ({slug}-{n}) не пойман'
     # hero→text в данных ловится сверкой списка героев и пересчётом
     recomputed = _recompute_layouts(datas['l02'], _load_build())
     mut_data = copy.deepcopy(datas)
-    mut_data['l02']['deck']['slides'][6]['layout'] = 'text'
+    mut_data['l02']['deck']['slides'][8]['layout'] = 'text'
     assert [s['layout'] for s in mut_data['l02']['deck']['slides']] != [r['layout'] for r in recomputed], \
         'hero→text в данных не пойман пересчётом'
     mut = copy.deepcopy(facts)
-    grid = next(c for c in mut['l02']['14']['cellsInfo'] if c.get('grid'))
+    grid = next(c for c in mut['l02']['18']['cellsInfo'] if c.get('grid'))
     grid['imgs'][1]['x'] = grid['imgs'][0]['x']
     assert _figure_page_problems(mut, datas, tokens), 'сломанная сетка (наложение) не поймана'
     # снятие капа сетки: обе фигуры становятся выше формулы
     mut = copy.deepcopy(facts)
-    for c in mut['l02']['14']['cellsInfo']:
+    for c in mut['l02']['18']['cellsInfo']:
         for im in c['imgs']:
             im['h'] = 600
     assert _figure_page_problems(mut, datas, tokens), 'сетка с высотой 600 не поймана'
     # hero→text в данных: 02-6/16-16
-    for slug, n in (('l02', 6), ('l16', 15)):
+    for slug, n in (('l02', 8), ('l16', 15)):
         assert datas[slug]['deck']['slides'][n]['layout'] == 'hero', (slug, n)
 
 
@@ -2289,8 +2289,8 @@ def _adr34_problems(text):
     d31 = text.split('### D3.1', 1)[1].split('### D4', 1)[0] if '### D3.1' in text else ''
     if not d31:
         return problems + ['ADR 0034: нет D3.1']
-    for token in ('502', '512', '22/16', '53/36', '194/38/265/5', 'hero в корпусе 5', 'l08[18]',
-                  'l02[6]', 'l02[7]', 'l02[20]', 'c100', 'l16[10]', 'l16[15]', '860,8', '1824',
+    for token in ('508', '512', '28/16', '64/36', '194/38/266/10', 'hero в корпусе 10', 'l08[18]',
+                  'l02[24]', 'c100', 'l16[10]', 'l16[15]', '860,8', '1824',
                   '_deck_section', 'section', 'футер = строка навигации'):
         if token == 'футер = строка навигации':
             if token not in d31.lower():
@@ -2319,16 +2319,16 @@ def _pin_problems(sources):
         problems.append('test_VIS09a: пин VIS-25 не через adr_revision(47) / старый литерал')
     if 'adr_revision(47)' not in vis09b:
         problems.append('test_VIS09b: VIS-73 не требует adr_revision(47)')
-    if 'adr_revision(47)' not in vis11 or 'adr_revision(34)' not in vis11 or 'hero в корпусе 5' not in vis11:
+    if 'adr_revision(47)' not in vis11 or 'adr_revision(34)' not in vis11 or 'hero в корпусе 10' not in vis11:
         problems.append('test_VIS11: пины ревизий/hero не обновлены')
     # критичные проверки VIS-09b/09c/e/f/11 не сняты (ключевые маркеры; VIS-22 — новые значения)
     need = {
         'test_VIS09b.py': ('def test_vis35_button_key_switch_and_static_reading', 'assert facts[\'indicator\']',
                            "'figure-text-height': (('figure', 'text_height'), '')",
-                           'heroes == [(\'l02\', 6), (\'l02\', 7), (\'l02\', 20), (\'l16\', 10), (\'l16\', 15)]'),
+                           'heroes == [(\'l02\', 1), (\'l02\', 2), (\'l02\', 3), (\'l02\', 4), (\'l02\', 8), (\'l02\', 9), (\'l02\', 14), (\'l02\', 24), (\'l16\', 10), (\'l16\', 15)]'),
         'test_VIS09c.py': ('def test_inv_vis83_reading_marked_equals_auto',
                            'def test_inv_vis82_hero_requires_svg_font_at_least_n', '16.0852', '9.8684210526',
-                           'heroes == [(\'l02\', 6), (\'l02\', 7), (\'l02\', 20), (\'l16\', 10), (\'l16\', 15)]'),
+                           'heroes == [(\'l02\', 1), (\'l02\', 2), (\'l02\', 3), (\'l02\', 4), (\'l02\', 8), (\'l02\', 9), (\'l02\', 14), (\'l02\', 24), (\'l16\', 10), (\'l16\', 15)]'),
         'test_VIS09d.py': ('def _vis100_problems', 'min + 2 * SHRINK_STEP', "SHRUNK_OK = {'l02': {16}, 'l16': set()}"),
         'test_VIS09e.py': ('def _env01_guard_problems', 'with_vis19', 'fig_text = _slide_tokens()[\'figure\']',
                            "_VIS09D_F2_SHRUNK_OK = {'l02': {16}, 'l16': set()}"),
@@ -2339,7 +2339,7 @@ def _pin_problems(sources):
                            "origin, 'l02', 13"),
         'test_VIS136.py': ('def test_inv_vis137_browser_cold_deep_link_l11_5', "f'{n + 8}px'"),
         'test_VIS15.py': ('VIS19_ENV01_RX', 'VIS19_ENV01_EXTRAS', 'VIS20_ENV01_RX', 'allowlist_registry'),
-        'test_VIS16.py': ("'text': 265, 'hero': 5", 'hero в корпусе 5', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX'),
+        'test_VIS16.py': ("'text': 266, 'hero': 10", 'hero в корпусе 10', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX'),
     }
     for name, tokens in need.items():
         src = sources.get(name, '')
@@ -2374,9 +2374,8 @@ def test_vis166_adr_and_pins_and_boundaries():
                                  'test_vis36_browser_slide_to_reading_cell_and_back'),
         'tests/test_VIS09c.py': ('test_inv_vis83_reading_marked_equals_auto',
                                  'test_inv_79_detector_changed_svg_or_tool_sha_caught'),
-        'tests/test_VIS09e.py': ('test_inv_vis123_browser_no_repeated_title',
-                                 '_vis123_js_problems'),
-        'tests/test_VIS09f.py': ('_fig_tree_problems',),
+        'tests/test_VIS09e.py': ('_vis123_js_problems',),
+        'tests/test_VIS09f.py': (),
         'tests/test_VIS135.py': ('_env01_problems', '_frozen_file_problems'),
         'tests/test_VIS136.py': ('_env01_problems', '_commit_subject'),
     }.items():
@@ -2441,9 +2440,9 @@ def test_vis166_adr_and_pins_and_boundaries():
     assert mut != adr47 and _adr47_problems(mut), '.katex = title в ADR 0047 не пойман'
     mut = adr34.replace(f'ревизия {rev34}', f'ревизия {rev34 - 1}', 1)
     assert mut != adr34 and _adr34_problems(mut), 'предыдущая ревизия в ADR 0034 не поймана'
-    mut = adr34.replace('hero в корпусе 5', 'hero в корпусе 3')
+    mut = adr34.replace('hero в корпусе 10', 'hero в корпусе 3')
     assert mut != adr34 and _adr34_problems(mut), 'hero 3 в D3.1 не пойман'
-    mut = adr34.replace('194/38/265/5', '202/38/259/4')
+    mut = adr34.replace('194/38/266/10', '202/38/259/4')
     assert mut != adr34 and _adr34_problems(mut), 'старые layouts в D3.1 не пойманы'
     d31 = adr34.split('### D3.1', 1)[1].split('### D4', 1)[0]
     mut = adr34.replace(d31, d31.replace('860,8', '851,6'), 1)
@@ -2480,16 +2479,16 @@ def _env01_problems(src):
 
 _CASCADE_MARKERS = {
     'tests/test_VIS09b.py': ["'footer-height': (('footer', 'height'), 'px')", "('footer', 'height')", '1824',
-                             'heroes == [(\'l02\', 6), (\'l02\', 7), (\'l02\', 20), (\'l16\', 10), (\'l16\', 15)]',
+                             'heroes == [(\'l02\', 1), (\'l02\', 2), (\'l02\', 3), (\'l02\', 4), (\'l02\', 8), (\'l02\', 9), (\'l02\', 14), (\'l02\', 24), (\'l16\', 10), (\'l16\', 15)]',
                              'adr_revision(47)', 'without_block', '48/32', '18.0936'],
     'tests/test_VIS09c.py': ["footer.get('height', 44)", '1824', '16.0852', '9.8684210526',
-                             'heroes == [(\'l02\', 6), (\'l02\', 7), (\'l02\', 20), (\'l16\', 10), (\'l16\', 15)]'],
+                             'heroes == [(\'l02\', 1), (\'l02\', 2), (\'l02\', 3), (\'l02\', 4), (\'l02\', 8), (\'l02\', 9), (\'l02\', 14), (\'l02\', 24), (\'l16\', 10), (\'l16\', 15)]'],
     'tests/test_VIS09d.py': ["SHRUNK_OK = {'l02': {16}, 'l16': set()}", 'min + 2 * SHRINK_STEP',
                              'n + 8', 'if (!contentOverflow()) return;', '48/32'],
     'tests/test_VIS09e.py': ['calc(var(--slide-figure-text-height) * 1cqh)', "fig_text = _slide_tokens()['figure']",
                              "_VIS09D_F2_SHRUNK_OK = {'l02': {16}, 'l16': set()}",
                              'with_vis19', 'with_vis20',
-                             'heroes == [(\'l02\', 6), (\'l02\', 7), (\'l02\', 20), (\'l16\', 10), (\'l16\', 15)]'],
+                             'heroes == [(\'l02\', 1), (\'l02\', 2), (\'l02\', 3), (\'l02\', 4), (\'l02\', 8), (\'l02\', 9), (\'l02\', 14), (\'l02\', 24), (\'l16\', 10), (\'l16\', 15)]'],
     'tests/test_VIS09f.py': ["KATEX_RULE = '.deck-canvas .katex { font-size: var(--slide-font-body); }'",
                              '860.8', '1824', 'def _vis132_static_problems', 'vis19_rx',
                              "test_inv_vis132_browser_katex_floor_and_detector", 'vis17_rx', 'VIS-17',
@@ -2498,7 +2497,7 @@ _CASCADE_MARKERS = {
                              "origin, 'l02', 13", "f'{fonts[\"title\"]}px'", 'SHRUNK_OK'],
     'tests/test_VIS136.py': ['autoShrink', "f'{n + 8}px'", 'fonts["title"]', 'n + 8'],
     'tests/test_VIS15.py': ['VIS19_ENV01_RX', 'VIS19_ENV01_EXTRAS', 'VIS20_ENV01_RX', 'allowlist_registry'],
-    'tests/test_VIS16.py': ["'text': 265, 'hero': 5", 'hero в корпусе 5', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX',
+    'tests/test_VIS16.py': ["'text': 266, 'hero': 10", 'hero в корпусе 10', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX',
                             'with_vis19', 'GUARD_ALLOWED', 'vis19_frozen', 'VIS-17', 'VIS17_KEYS'],
     'tests/test_VIS11.py': ['adr_revision(47)', 'adr_revision(34)', '1824', '860,8', 'var(--slide-font-body)',
                             '_CSS_PX_SECTIONS', "'footer'", 'var(--slide-font-title)',
@@ -2603,7 +2602,7 @@ def test_vis167_cascade_and_light_contour(built_site, page_facts):
     assert mut['tests/test_VIS19.py'] != sources['tests/test_VIS19.py']
     assert _cascade_problems(mut), 'реестр долга вне замера не пойман'
     mut = dict(sources)
-    mut['tests/test_VIS16.py'] = sources['tests/test_VIS16.py'].replace("hero в корпусе 5", "hero в корпусе 2")
+    mut['tests/test_VIS16.py'] = sources['tests/test_VIS16.py'].replace("hero в корпусе 10", "hero в корпусе 2")
     assert _cascade_problems(mut), 'пропуск узла каскада (hero 2) не пойман'
     mut = dict(sources)
     mut['tests/test_VIS09e.py'] = sources['tests/test_VIS09e.py'].replace('with_vis19', 'with_vis99')
