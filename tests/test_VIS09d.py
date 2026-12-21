@@ -49,9 +49,9 @@ TOKENS = ROOT / 'design' / 'tokens.json'
 COURSE = ROOT / '1. Дизайн и анализ экспериментов'
 
 PILOTS = {'02': 'l02', '16': 'l16'}
-PILOT_DECK = {'l02': 22, 'l16': 16}
-READING_SLIDES = 512
-DECK_SLIDES_TOTAL = 502
+PILOT_DECK = __import__('_facts').corpus()['pilot_deck']
+READING_SLIDES = __import__('_facts').corpus()['reading_slides']
+DECK_SLIDES_TOTAL = __import__('_facts').corpus()['deck_slides_total']
 SCHEMA_VERSION = 2
 
 # VIS-101: переполненные слайды 02/16 ДО (а) (specs/VIS-09d.md Ф.9, номера n колоды 0-based).

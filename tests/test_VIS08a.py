@@ -49,7 +49,7 @@ REPORT_PATH = ROOT / 'reports' / 'viz-figures.json'
 PREVIEW_HTML = FIG / 'viz' / 'preview.html'
 PRE = 'ccd0c6f'                      # последний коммит до VIS-08a (спека: решение формана по 02)
 VIS08A_CLOSING = '9cd68b7'           # закрывающий коммит VIS-08a; учётные коммиты после него (9114b3f) в дифф задачи не входят
-TOOL_SHA = '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
+TOOL_SHA = __import__('_facts').tool_sha()   # VIS-18: figures/build.py::TOOL_FILES + sha файлов
 KEYS = ('01', '02', '04', '05')
 SLUGS = {'01': 'l01', '02': 'l02', '04': 'l04', '05': 'l05'}
 TOOL_FILES = [
@@ -742,17 +742,11 @@ def test_inv_vis96_report_baselines_preview():
     report = _report()
     assert viz.fingerprint_of(manifests) == report['fingerprint']
     assert viz.manifest_totals(manifests) == report['totals']
-    assert report['totals'] == {
-        'lessons_with_figures': 23, 'static_figures': 203, 'static_svg': 197, 'static_png_heavy': 6,
-        'interact_sets': 35, 'interact_frames_svg': 400, 'interact_ref_svg': 25, 'svg_files': 1244,
-    }
-    assert report['violations'] == {
-        'kegel': {'static': 0, 'interact': 0},
-        'foreign_color': {'static': 40, 'interact': 42},
-        'aspect_non_d3': {'static': 146, 'interact': 375},
-        'duplicate_static_interact': 9,
-        'missing_paragraph': 0,
-    }
+    # VIS-18: итоги — из _facts (пересчёт по 24 манифестам); значения нарушений — не литералом:
+    # ключи отчёта + храповик против базы (viz.ratchet_problems ниже)
+    assert report['totals'] == __import__('_facts').report_totals()
+    assert set(report['violations']) == {'kegel', 'foreign_color', 'aspect_non_d3',
+                                         'duplicate_static_interact', 'missing_paragraph'}
     baseline = viz.load_baseline()
     assert baseline.get('schema') == 1 and baseline.get('after') in {'VIS-02b', 'VIS-16'}, baseline.get('after')
     assert viz.ratchet_problems(report['violations'], baseline['violations']) == [], \

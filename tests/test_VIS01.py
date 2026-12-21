@@ -692,11 +692,11 @@ def test_inv_3_vis3_palette_data_in_notebooks():
 # ---------------------------------------------------------------- VIS-22: ADR 0047 — принято (ревизия 13)
 
 def test_inv_4_vis22_adr_is_accepted_with_decisions():
-    """VIS-22: ADR 0047 — принято (утверждён заказчиком 2026-12-18, ревизия 13): статус в первых 5 строках,
+    """VIS-22: ADR 0047 — принято (утверждён заказчиком 2026-12-18, ревизия ADR: _facts.adr_revision(47)): статус в первых 5 строках,
     заголовки D1–D8, оговорённые термины (раздел «Решения заказчика»)."""
     text = ADR.read_text(encoding='utf-8')
     head = '\n'.join(text.split('\n')[:5])
-    assert 'принято' in head.lower() and re.search(r'утвержд', head.lower()) and 'ревизия 13' in head.lower(), head
+    assert 'принято' in head.lower() and re.search(r'утвержд', head.lower()) and f'ревизия {__import__("_facts").adr_revision(47)}' in head.lower(), head
     for n in range(1, 9):
         assert re.search(rf'^#{{1,6}} .*D{n}\b', text, re.M), f'нет заголовка D{n}'
     for term in ('tokens.json', 'Inter', 'JetBrains Mono', 'OFL', 'системн', 'рекомендац', '1×3', '1×2', 'квадрат',

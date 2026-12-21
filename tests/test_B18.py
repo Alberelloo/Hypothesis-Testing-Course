@@ -17,6 +17,7 @@ import sys
 from pathlib import Path, PurePosixPath
 
 import pytest
+pytestmark = pytest.mark.aggregator
 
 ROOT = Path(__file__).resolve().parents[1]
 C1 = "1. Дизайн и анализ экспериментов"

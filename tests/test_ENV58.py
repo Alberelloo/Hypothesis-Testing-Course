@@ -83,8 +83,7 @@ OLD_CELLS = {"2GdBVwDU2DAP", "Cqjv9hNrZXpa", "E2tV7JY0ibGs", "JNAjYPDtFpqr", "b1
 # T.6 VIS-08a (2026-12-19): FWER-ячейка (бывш. c101) перекрашена `#e74c3c → cv.color('h1')` — sha файлов
 # c100-{light,dark}.svg взяты из figures/l02/manifest.json (запись c100), а не набраны руками.
 # VIS-16 (перевыгонка кеглей ≥ 13,0): sha обновлены из figures/l02/manifest.json.
-C100_SHA256 = {"light": "8d1c9348f0dfe500b026ad026383b3f8f0cad652d7c21d44ec9950eaecb16322",
-               "dark": "bac75f2b9abd1bc9f946a228709665d8515558d291401a6c4e6d4cb7cab51ef1"}
+C100_SHA256 = __import__('_facts').figure_sha('l02', 'c100')   # VIS-18: манифест + сверка файлов
 NEW_FIGURES = [f"{NEW_ID}-{k}{theme}.svg" for k in (1, 2) for theme in ("-light", "-dark")]
 BASE64_IMG = re.compile(r"!\[[^\]]*\]\(data:image/[a-z]+;base64,|<img\b[^>]*\bsrc=\"data:image/[a-z]+;base64,")
 BASE64_ITEM = re.compile(r"!\[[^\]]*\]\(data:image/([a-z]+);base64,([^)]+)\)|<img\b[^>]*\bsrc=\"data:image/([a-z]+);base64,([^\"]+)\"")

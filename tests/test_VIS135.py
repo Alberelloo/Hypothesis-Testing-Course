@@ -1199,21 +1199,26 @@ def test_inv_vis136_detector_allowlist_and_checks_removed():
                               "    'fn:_vis73_static_problems', 'fn:_vis11_rebase_line',\n", 1)
     assert mut_09f != cur_09f and _vis09f_rebaseline_problems(base_09f, mut_09f), \
         'возврат VIS09B_ALLOWED_FNS test_VIS09f (без fn:_open_slide) не пойман'
-    assert vis09e._env01_guard_problems(cur_env01, base_env01) == [], \
-        vis09e._env01_guard_problems(cur_env01, base_env01)
+    # 4c) VIS-18: live-страж ALLOWED_RX — через единый реестр allowlist_registry (без точных счётчиков и без
+    # вызовов guard на снимке PRE_F2; снимковые проверки выше — замороженный свидетель и не меняются)
+    import allowlist_registry as reg
+    live_env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
+    assert reg.registry_problems(live_env01) == [], reg.registry_problems(live_env01)[:5]
+    base_7e = _git_text(f'{BASE}:tests/test_ENV01.py')
+    assert base_7e
     base_8e = _git_text('8ebcf37:tests/test_ENV01.py')
     assert base_8e
-    assert vis09e._env01_guard_problems(cur_env01, base_8e) == [], \
-        vis09e._env01_guard_problems(cur_env01, base_8e)
+    for base_src in (base_7e, base_8e):
+        assert reg.extension_problems(live_env01, base_src) == [], reg.extension_problems(live_env01, base_src)[:5]
     for line in ('    r"^tests/test_VIS135\\.py$",\n', '    r"^tests/test_VIS09e\\.py$",\n',
                  '    r"^tests/test_VIS09f\\.py$",\n'):
-        mut = cur_env01.replace(line, '', 1)
-        assert mut != cur_env01 and vis09e._env01_guard_problems(mut, base_env01), \
-            f'удаление строки {line.strip()!r} не поймано стражем VIS-09e'
-    mut = cur_env01.replace('    r"^reports/cycles/VIS-135-.*\\.json$",\n',
-                            '    r"^reports/cycles/VIS-135-.*\\.json$",\n    r"^tests/test_OTHER\\.py$",\n', 1)
-    assert mut != cur_env01 and vis09e._env01_guard_problems(mut, base_env01), \
-        'лишняя строка allowlist не поймана стражем VIS-09e'
+        mut = live_env01.replace(line, '', 1)
+        assert mut != live_env01 and reg.registry_problems(mut), \
+            f'удаление строки {line.strip()!r} не поймано реестром allowlist'
+    mut = live_env01.replace('    r"^reports/cycles/VIS-135-.*\\.json$",\n',
+                             '    r"^reports/cycles/VIS-135-.*\\.json$",\n    r"^tests/test_OTHER\\.py$",\n', 1)
+    assert mut != live_env01 and reg.registry_problems(mut), \
+        'лишняя строка allowlist не поймана реестром allowlist'
     # правка 09e/09f вне разрешённых мест — красная
     mut_09e = cur_09e + '\n\ndef _unexpected_helper():\n    return 1\n'
     assert mut_09e != cur_09e and _vis09e_rebaseline_problems(base_09e, mut_09e), \

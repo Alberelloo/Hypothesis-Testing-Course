@@ -1056,41 +1056,50 @@ def test_vis173_boundaries_and_not_weakened(built_site):
     не изменены; VIS-1…167 не ослаблены (счётчики/маркеры/детекторы); ENV01 +4 (18/26/32/13); ADR 13/8; ENV-181;
     сборка зелёная; детекторы."""
     import test_AI_core_untouched as ai
-    # 1) дифф коммитов VIS-20 после спеки
+    # 1) дифф коммитов VIS-20 после спеки (VIS-18: окно заморожено на последнем коммите задачи с неучётными
+    # путями — живой HEAD и учётные коммиты формана больше не ломают страж; учётные пути исключены)
     out = _git('log', '--format=%H%x00%s', f'{SPEC}..HEAD')
-    commits = [ln.split('\x00')[0] for ln in (out or b'').decode('utf-8').splitlines()
-               if ln.split('\x00')[1].startswith('VIS-20:')]
+    accounting = ('IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md')
+
+    def _commit_paths(sha):
+        p = _git('diff-tree', '--no-commit-id', '--name-only', '-r', sha)
+        return [ln for ln in (p or b'').decode('utf-8').splitlines() if ln]
+
+    vis20 = [ln.split('\x00') for ln in (out or b'').decode('utf-8').splitlines()]
+    commits = [sha for sha, subj in vis20 if subj.startswith('VIS-20:')
+               and set(_commit_paths(sha)) - set(accounting)]
+    assert commits, 'коммитов VIS-20 с изменениями нет'
+    vis20_end = commits[0]   # git log: новые сверху — последний коммит задачи с неучётными путями
     paths = set()
     for sha in commits:
-        p = _git('diff-tree', '--no-commit-id', '--name-only', '-r', sha)
-        if p:
-            paths.update(p.decode('utf-8').splitlines())
+        paths.update(p for p in _commit_paths(sha) if p not in accounting)
     assert paths, 'коммитов VIS-20 с изменениями нет'
     outside = sorted(p for p in paths if not any(re.match(rx, p) for rx in ALLOWED_RX))
     assert outside == [], f'дифф VIS-20 вне §2: {outside}'
     forbidden = sorted(p for p in paths if any(re.search(rx, p) for rx in FORBIDDEN_RX))
     assert forbidden == [], f'запрещённые пути в диффе VIS-20: {forbidden}'
-    # 1а) полный диапазон 7df027d..HEAD: вне §2 — только учётная строка статуса бэклога в коммите спеки
+    # 1а) полный диапазон 7df027d..vis20_end: вне §2 — только учётная строка статуса бэклога в коммите спеки
     # (архитектор: todo→spec, как в VIS-19 3595b99); реализация бэклог/PROGRESS не трогает.
-    full_paths = set((_git('diff', '--name-only', BASE, 'HEAD') or b'').decode('utf-8').splitlines())
+    full_paths = set((_git('diff', '--name-only', BASE, vis20_end) or b'').decode('utf-8').splitlines())
     full_outside = sorted(p for p in full_paths if not any(re.match(rx, p) for rx in ALLOWED_RX))
-    assert full_outside == ['IMPROVEMENT-BACKLOG.md'], f'дифф BASE..HEAD вне §2: {full_outside}'
-    bl = (_git('diff', '-U0', BASE, 'HEAD', '--', 'IMPROVEMENT-BACKLOG.md') or b'').decode('utf-8').splitlines()
+    assert full_outside == ['IMPROVEMENT-BACKLOG.md'], f'дифф BASE..vis20_end вне §2: {full_outside}'
+    bl = (_git('diff', '-U0', BASE, vis20_end, '--', 'IMPROVEMENT-BACKLOG.md') or b'').decode('utf-8').splitlines()
     bl_add = [ln for ln in bl if ln.startswith('+') and not ln.startswith('+++')]
     bl_del = [ln for ln in bl if ln.startswith('-') and not ln.startswith('---')]
     assert len(bl_del) == 1 and bl_del[0].startswith('-**Статус:** todo'), bl_del
     assert len(bl_add) == 2 and bl_add[0].startswith('+**Статус:** spec') \
         and bl_add[1].startswith('+**Было:** todo'), bl_add
-    assert (_git('diff', '--name-only', SPEC, 'HEAD', '--', 'IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md') or b'') == b'', \
+    assert (_git('diff', '--name-only', SPEC, vis20_end, '--', 'IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md') or b'') == b'', \
         'реализация VIS-20 тронула бэклог/PROGRESS'
     # 2) байт-равенства
     for rel in sorted((_git('ls-tree', '-r', '--name-only', BASE, '--', 'figures') or b'').decode('utf-8').splitlines()):
         if rel in ('figures/l02/manifest.json', 'figures/l16/manifest.json'):
             continue
         assert (ROOT / rel).read_bytes() == _git('show', f'{BASE}:{rel}'), f'фигура изменена: {rel}'
+    # VIS-18: tests/test_ENV58.py переведён на _facts.figure_sha (C100_SHA256) — больше не байт-равен базе VIS-20
     for rel in ('specs/VIS-19.md', 'reports/viz-figures.json', 'figures/viz/preview.html', 'figures/runner.py',
                 'tests/exec_helpers.py', 'figures/build.py', 'tests/test_B04.py', 'tests/test_Q11.py',
-                'tests/test_Q16.py', 'tests/test_ENV06.py', 'tests/test_ENV58.py', 'tests/test_ENV58b.py'):
+                'tests/test_Q16.py', 'tests/test_ENV06.py', 'tests/test_ENV58b.py'):
         cur = (ROOT / rel).read_bytes()
         assert cur == _git('show', f'{BASE}:{rel}'), f'замороженный путь изменён: {rel}'
     figbuild = _fig_build()
@@ -1111,23 +1120,17 @@ def test_vis173_boundaries_and_not_weakened(built_site):
         and len(ai.PINNED_EDITS_VIS08A['files']) == 18
     assert ai.VIS20_TASK == 'VIS-20' and len(ai.PINNED_EDITS_VIS20['cells']) == 14 \
         and len(ai.PINNED_EDITS_VIS20['new']) == 9
-    # 4) ENV01 +4 строки и счётчики 18/26/32/13
+    # 4) ENV01 — через единый реестр allowlist_registry (VIS-18): блок VIS-20 ровно по одному разу, без счётчиков
     src = ENV01.read_text(encoding='utf-8')
-    for rx in (r'^specs/VIS-20\.md$', r'^tests/test_VIS20\.py$',
-               r'^reports/(coder|tester|reviewer)-VIS-20\.md$', r'^reports/cycles/VIS-20-.*\.json$'):
-        assert src.count('r"' + rx + '"') == 1, rx
-    for rev, want in (('aa858c0', 18), ('7edd436', 26), ('8ebcf37', 32), ('1ab6539', 13)):
-        base_src = _git_text(rev, 'tests/test_ENV01.py')
-        if base_src is None:
-            continue
-        diff = list(difflib.unified_diff(base_src.splitlines(), src.splitlines(), lineterm=''))
-        adds = [ln for ln in diff if ln.startswith('+') and not ln.startswith('+++')]
-        rems = [ln for ln in diff if ln.startswith('-') and not ln.startswith('---')]
-        assert len(adds) == want and not rems, (rev, len(adds), len(rems))
+    import allowlist_registry as reg
+    assert reg.registry_problems(src) == [], reg.registry_problems(src)[:5]
+    assert reg.block_problems(src, 'VIS-20') == [], reg.block_problems(src, 'VIS-20')[:5]
     # 5) ADR-ревизии 13/8 и дополнение 0048
     adr47 = ADR47.read_text(encoding='utf-8')
     adr34 = ADR34.read_text(encoding='utf-8')
     adr48 = ADR48.read_text(encoding='utf-8')
+    import _facts
+    rev47, rev34 = _facts.adr_revision(47), _facts.adr_revision(34)
     assert _adr_problems(adr47, adr34, adr48) == [], _adr_problems(adr47, adr34, adr48)
     # 6) ENV-181 и README
     import test_ENV68 as env68
@@ -1141,8 +1144,10 @@ def test_vis173_boundaries_and_not_weakened(built_site):
     assert [p for p in bad if not any(re.match(rx, p) for rx in ALLOWED_RX)], 'лишний путь не пойман'
     assert [p for p in (paths | {'figures/l16/gen048-light.svg'}) if any(re.search(rx, p) for rx in FORBIDDEN_RX)], \
         'запрещённый путь не пойман'
-    assert _adr_problems(adr47.replace('ревизия 13', 'ревизия 12', 1), adr34, adr48), 'ревизия 12 в ADR 0047 не поймана'
-    assert _adr_problems(adr47, adr34.replace('ревизия 8', 'ревизия 7', 1), adr48), 'ревизия 7 в ADR 0034 не поймана'
+    assert _adr_problems(adr47.replace(f'ревизия {rev47}', f'ревизия {rev47 - 1}', 1), adr34, adr48), \
+        'предыдущая ревизия в ADR 0047 не поймана'
+    assert _adr_problems(adr47, adr34.replace(f'ревизия {rev34}', f'ревизия {rev34 - 1}', 1), adr48), \
+        'предыдущая ревизия в ADR 0034 не поймана'
     mut = src.replace('    r"^tests/test_VIS20\\.py$",\n', '', 1)
     assert _env01_vis20_problems(mut) != []
     mut = src.replace('    r"^tests/test_VIS20\\.py$",\n',
@@ -1166,19 +1171,21 @@ def _load_core_copy():
 
 
 def _adr_problems(adr47, adr34, adr48):
+    import _facts
+    rev47, rev34 = _facts.adr_revision(47), _facts.adr_revision(34)
     problems = []
-    if 'ревизия 13' not in '\n'.join(adr47.splitlines()[:5]):
-        problems.append('ADR 0047: шапка не «ревизия 13»')
-    if 'ревизия 8' not in '\n'.join(adr34.splitlines()[:5]):
-        problems.append('ADR 0034: шапка не «ревизия 8»')
+    if f'ревизия {rev47}' not in '\n'.join(adr47.splitlines()[:5]):
+        problems.append(f'ADR 0047: шапка не «ревизия {rev47}» (ADR: _facts.adr_revision(47))')
+    if f'ревизия {rev34}' not in '\n'.join(adr34.splitlines()[:5]):
+        problems.append(f'ADR 0034: шапка не «ревизия {rev34}» (ADR: _facts.adr_revision(34))')
     d8 = adr47.split('### D8', 1)[1].split('## Альтернативы', 1)[0] if '### D8' in adr47 else ''
     if 'VIS-20' not in d8 or 'l16[15]' not in d8:
         problems.append('ADR 0047 D8: нет факта VIS-20 / l16[15]')
     hist = adr47.split('## История ревизий', 1)[1] if '## История ревизий' in adr47 else ''
     if not re.search(r'^\|\s*13\s*\|\s*2026-12-21\s*\|[^\n]*D8[^\n]*VIS-20', hist, re.M):
         problems.append('ADR 0047: нет строки 13 истории (D8, VIS-20)')
-    if 'VIS-22: ADR — принято (ревизия 13)' not in adr47:
-        problems.append('ADR 0047: VIS-22 не на ревизии 13')
+    if f'VIS-22: ADR — принято (ревизия {rev47})' not in adr47:
+        problems.append(f'ADR 0047: VIS-22 не на ревизии {rev47}')
     d31 = adr34.split('### D3.1', 1)[1].split('### D4', 1)[0] if '### D3.1' in adr34 else ''
     for tok in ('502', '512', '22/16', '53/36', '194/38/266/4', 'l16[15]', 'hero в корпусе 4'):
         if tok not in d31:
@@ -1189,19 +1196,10 @@ def _adr_problems(adr47, adr34, adr48):
 
 
 def _env01_vis20_problems(src):
-    problems = []
-    rxs = [r'^specs/VIS-20\.md$', r'^tests/test_VIS20\.py$',
-           r'^reports/(coder|tester|reviewer)-VIS-20\.md$', r'^reports/cycles/VIS-20-.*\.json$']
-    for rx in rxs:
-        if src.count('r"' + rx + '"') != 1:
-            problems.append(f'VIS-20: шаблон {rx} не ровно 1 раз')
-    lines = re.findall(r'^\s+r"\^[^"]+",\s*$', src, re.M)
-    if not lines:
-        problems.append('ALLOWED_RX не найден')
-    # лишняя/пропавшая строка после блока VIS-20
-    if re.search(r'\"\^tests/test_VIS20\\\.py\$\",\n\s+r"\^tests/test_(?!VIS20)', src):
-        problems.append('лишняя строка после блока VIS-20')
-    return problems
+    """VIS-173 → VIS-18: live-страж ALLOWED_RX через единый реестр allowlist_registry: registry_problems
+    (литерал == flatten(BLOCKS), формат, без дублей/лишних) + собственный блок VIS-20 (ровно по одному разу)."""
+    import allowlist_registry as reg
+    return reg.block_problems(src, 'VIS-20')
 
 
 _GUARD_DETECTORS = {

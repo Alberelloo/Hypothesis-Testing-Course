@@ -77,7 +77,7 @@ TOKENS_BEGIN = '/* @tokens:slide:begin */'
 TOKENS_END = '/* @tokens:slide:end */'
 
 # Фактическое число слайдов модели чтения на HEAD задачи (в спеке 09a — 510; VIS-71 требует, чтобы оно не менялось).
-READING_SLIDES = 512
+READING_SLIDES = __import__('_facts').corpus()['reading_slides']
 # VIS-09c: размеченные лекции (specs/VIS-09c.md Т.4/Т.6); занятия 02/16 — слаги l02/l16 в manifest/data.
 PILOTS = {'02', '16'}
 LAYOUTS = ('title', 'hero', 'columns', 'text')
@@ -1540,7 +1540,8 @@ def _schema_keys(gen_src):
 def _vis73_static_problems(tokens, gen_src, vis01_src):
     """VIS-73: tokens.json — 8 верхних ключей = SCHEMA_KEYS (порядок, slide на месте); VIS-3 в test_VIS01.py
     ожидает те же 8 и не ослаблен (палитра/шрифты/version/`:root,` и стражи VIS-1/VIS-2/VIS-22/VIS-23/VIS-24).
-    VIS-20: VIS-22 — «ревизия 13»."""
+    VIS-18: VIS-22 читает ревизию через _facts.adr_revision(47); шапка ADR 0047 и строка VIS-22
+    сверяются с текущим номером ревизии."""
     problems = []
     schema = _schema_keys(gen_src)
     if schema is None:
@@ -1577,11 +1578,20 @@ def _vis73_static_problems(tokens, gen_src, vis01_src):
          'VIS-3 не сверяет system/version'),
         ("cur_css.index(':root,')", 'VIS-3 не сверяет app.css от `:root,`'),
         ("old_css.index(':root,')", 'VIS-3 не сверяет app.css от `:root,` (база)'),
-        ('ревизия 13', 'VIS-22 «ревизия 13» не найден'),
+        ('adr_revision(47)', 'VIS-22 не читает ревизию через _facts.adr_revision(47)'),
     ]
     for needle, msg in required:
         if needle not in vis01_src:
             problems.append(msg)
+    import _facts
+    rev47 = _facts.adr_revision(47)
+    adr_text = (ROOT / 'docs' / 'decisions' / '0047-visual-language.md').read_text(encoding='utf-8')
+    head_adr = '\n'.join(adr_text.splitlines()[:5])
+    if f'ревизия {rev47}' not in head_adr:
+        problems.append('ADR 0047: шапка не совпадает с _facts.adr_revision(47)')
+    inv = adr_text.split('## Инварианты', 1)[1] if '## Инварианты' in adr_text else ''
+    if not re.search(rf'VIS-22:[^\n]*принято \(ревизия {rev47}\), D1–D8', inv):
+        problems.append(f'ADR 0047: строка VIS-22 не «принято (ревизия {rev47}), D1–D8»')
     for fn_name in VIS01_KEEP_FNS:
         if f'def {fn_name}(' not in vis01_src:
             problems.append(f'в tests/test_VIS01.py нет {fn_name}')
@@ -1616,6 +1626,13 @@ def _vis11_rebase_line(old_line, new_line):
                  ('ревизия 11', 'ревизия 12'), ('ревизия 12', 'ревизия 13'),
                  ('D1–D7', 'D1–D8'), ('range(1, 8)', 'range(1, 9)')):
         expected = expected.replace(a, b)
+    if expected == new_line:
+        return True
+    # VIS-18: пин ревизии ADR 0047 в VIS-22 читается из _facts.adr_revision(47); историческая цепочка выше
+    # (включая финальную пару «ревизия 12»→«ревизия 13») сохранена, но литерал в проверке не пинится
+    expected = expected.replace("'ревизия 13' in head.lower()",
+                                "f'ревизия {__import__(\"_facts\").adr_revision(47)}' in head.lower()")
+    expected = expected.replace('2026-12-18, ревизия 13)', '2026-12-18, ревизия ADR: _facts.adr_revision(47))')
     return expected == new_line
 
 

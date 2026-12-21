@@ -27,6 +27,7 @@ from urllib.parse import unquote
 import pytest
 
 from exec_helpers import build_site
+pytestmark = pytest.mark.aggregator
 
 ROOT = Path(__file__).resolve().parents[1]
 TASK = "B30:"

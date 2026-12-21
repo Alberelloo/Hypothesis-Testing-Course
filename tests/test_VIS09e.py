@@ -82,9 +82,9 @@ TOKENS = ROOT / 'design' / 'tokens.json'
 COURSE = ROOT / '1. Дизайн и анализ экспериментов'
 
 PILOTS = {'02': 'l02', '16': 'l16'}
-PILOT_DECK = {'l02': 22, 'l16': 16}
-READING_SLIDES = 512
-DECK_SLIDES_TOTAL = 502
+PILOT_DECK = __import__('_facts').corpus()['pilot_deck']
+READING_SLIDES = __import__('_facts').corpus()['reading_slides']
+DECK_SLIDES_TOTAL = __import__('_facts').corpus()['deck_slides_total']
 SCHEMA_VERSION = 2
 
 # VIS-124: факт f2 (VIS-09f): переполненных в 02/16 нет; 02-1 разбит на 3 части, stream/execute_result скрыты.
@@ -1694,10 +1694,15 @@ def _vis09d_guard_problems(cur_src, base_src):
             extra = cp.get(key, set()) - bp[key]
             if extra:
                 problems.append(f'test_VIS09d.py: PRE_OVERFLOW[{key}] расширен: {sorted(extra)}')
-    if _top_value(cur_src, 'PILOT_DECK') != {'l02': 22, 'l16': 16}:
-        problems.append(f'test_VIS09d.py: PILOT_DECK != 22/16: {_top_value(cur_src, "PILOT_DECK")}')
-    if _top_value(cur_src, 'DECK_SLIDES_TOTAL') != 502:
-        problems.append(f'test_VIS09d.py: DECK_SLIDES_TOTAL != 502: {_top_value(cur_src, "DECK_SLIDES_TOTAL")}')
+    # VIS-18: PILOT_DECK/DECK_SLIDES_TOTAL читаются из _facts.corpus() (литерал тоже допустим, если равен модели)
+    import _facts
+    counts = _facts.corpus()
+    if (_top_value(cur_src, 'PILOT_DECK') != counts['pilot_deck']
+            and "__import__('_facts').corpus()['pilot_deck']" not in cur_src):
+        problems.append(f'test_VIS09d.py: PILOT_DECK != corpus(): {_top_value(cur_src, "PILOT_DECK")}')
+    if (_top_value(cur_src, 'DECK_SLIDES_TOTAL') != counts['deck_slides_total']
+            and "__import__('_facts').corpus()['deck_slides_total']" not in cur_src):
+        problems.append(f'test_VIS09d.py: DECK_SLIDES_TOTAL != corpus(): {_top_value(cur_src, "DECK_SLIDES_TOTAL")}')
     titles = _top_value(cur_src, 'EXPECTED_TITLES')
     if not isinstance(titles, dict) or {k: tuple(v) for k, v in titles.items()} != _VIS09D_F2_TITLES:
         problems.append(f'test_VIS09d.py: EXPECTED_TITLES != таблице f2: {titles}')
@@ -1764,6 +1769,7 @@ _VIS09C_ALLOWED_FNS = {
     'var:PILOT_DECK', 'var:PILOT_READING', 'var:DECK_SLIDES_TOTAL', 'var:ROUND3_CLOSING', 'var:READING_SLIDES',
     # VIS-16: перевыгонка кеглей фигур — sha эталонов и инструмента (значения из манифестов)
     'var:C100_LIGHT', 'var:C100_DARK', 'var:GEN026_LIGHT', 'var:GEN026_DARK', 'var:TOOL_SHA',
+    'var:REPORT_TOTALS',   # VIS-18: REPORT_TOTALS — из _facts.report_totals()
     # VIS-16: у теста VIS-79 меняется только докстринг (sha инструмента)
     'fn:test_inv_vis79_figures_rebuilt_bytes_unchanged',
 }
@@ -1868,135 +1874,16 @@ VIS136_ENV01_EXTRAS = [
 ]
 
 
-def _env01_guard_problems(cur_src, base_src, with_vis16=False, with_vis19=False, with_vis20=False):
-    """VIS-127/134/135/136/15/16/19 (T.3): test_ENV01.py — текущая база `VIS135_ENV01_BASE` (7edd436): кодер
-    VIS-135 добавляет 4 строки VIS135_ENV01_EXTRAS, VIS-136 — 4 строки VIS136_ENV01_EXTRAS, VIS-15 — 5 строк
-    vis15_extras, VIS-16 (with_vis16=True) — 4 строки vis16_extras, VIS-19 (with_vis19=True) — 4 строки:
-    spec (в коммите спеки 3595b99), test, отчёты, циклы (diff 7edd436: +17→+21, 8ebcf37: +23→+27);
-    блоки VIS-09e/09f/135/136/15/16/19 присутствуют ровно по одному разу. Для вызова из test_VIS09f.py
-    допускается база `VIS09F_ENV01_BASE` (8ebcf37): +19/+23 без VIS-19 и +23/+27 с VIS-19."""
-    vis15_rx = [
-        r'^specs/VIS-15\.md$',
-        r'^tests/test_VIS15\.py$',
-        r'^tests/test_Q11\.py$',
-        r'^reports/(coder|tester|reviewer)-VIS-15\.md$',
-        r'^reports/cycles/VIS-15-.*\.json$',
-    ]
-    vis15_extras = [
-        r'    r"^specs/VIS-15\.md$",',
-        r'    r"^tests/test_VIS15\.py$",',
-        r'    r"^tests/test_Q11\.py$",',
-        r'    r"^reports/(coder|tester|reviewer)-VIS-15\.md$",',
-        r'    r"^reports/cycles/VIS-15-.*\.json$",',
-    ]
-    vis16_rx = [
-        r'^specs/VIS-16\.md$',
-        r'^tests/test_VIS16\.py$',
-        r'^reports/(coder|tester|reviewer)-VIS-16\.md$',
-        r'^reports/cycles/VIS-16-.*\.json$',
-    ]
-    vis16_extras = [
-        r'    r"^specs/VIS-16\.md$",',
-        r'    r"^tests/test_VIS16\.py$",',
-        r'    r"^reports/(coder|tester|reviewer)-VIS-16\.md$",',
-        r'    r"^reports/cycles/VIS-16-.*\.json$",',
-    ]
-    vis19_rx = [
-        r'^specs/VIS-19\.md$',
-        r'^tests/test_VIS19\.py$',
-        r'^reports/(coder|tester|reviewer)-VIS-19\.md$',
-        r'^reports/cycles/VIS-19-.*\.json$',
-        r'^docs/decisions/0048-.*\.md$',      # ADR 0048 (VIS-19 §2) — 5-я строка блока
-    ]
-    vis19_extras = [
-        r'    r"^specs/VIS-19\.md$",',
-        r'    r"^tests/test_VIS19\.py$",',
-        r'    r"^reports/(coder|tester|reviewer)-VIS-19\.md$",',
-        r'    r"^reports/cycles/VIS-19-.*\.json$",',
-        r'    r"^docs/decisions/0048-.*\.md$",',
-    ]
-    vis20_rx = [
-        r'^specs/VIS-20\.md$',
-        r'^tests/test_VIS20\.py$',
-        r'^reports/(coder|tester|reviewer)-VIS-20\.md$',
-        r'^reports/cycles/VIS-20-.*\.json$',
-    ]
-    vis20_extras = [
-        r'    r"^specs/VIS-20\.md$",',
-        r'    r"^tests/test_VIS20\.py$",',
-        r'    r"^reports/(coder|tester|reviewer)-VIS-20\.md$",',
-        r'    r"^reports/cycles/VIS-20-.*\.json$",',
-    ]
-    extra15 = (vis15_extras + (vis16_extras if with_vis16 else [])
-               + (vis19_extras if with_vis19 else [])
-               + (vis20_extras if with_vis20 else []))
-    extra15_rx = (vis15_rx + (vis16_rx if with_vis16 else [])
-                  + (vis19_rx if with_vis19 else [])
-                  + (vis20_rx if with_vis20 else []))
-    problems = []
-    cur_rx, base_rx = _allowed_rx_list(cur_src), _allowed_rx_list(base_src)
-    if cur_rx is None or base_rx is None:
-        return ['test_ENV01.py: ALLOWED_RX не найден']
-    base_has_f = all(rx in base_rx for rx in [r'^specs/VIS-09f\.md$'] + VIS09F_ENV01_RX)
-    base_has_135_spec = r'^specs/VIS-135\.md$' in base_rx
-    if base_has_f and base_has_135_spec:
-        expected_lines = list(VIS135_ENV01_EXTRAS) + list(VIS136_ENV01_EXTRAS) + extra15
-        expected_rx = list(VIS135_ENV01_RX) + list(VIS136_ENV01_RX) + extra15_rx
-        expected_diff = (13 + (4 if with_vis16 else 0) + (5 if with_vis19 else 0)
-                         + (4 if with_vis20 else 0), 0)
-    elif not base_has_f and not base_has_135_spec:
-        expected_lines = (VIS09F_ENV01_ADDED + VIS135_ENV01_SPEC_LINES + VIS135_ENV01_EXTRAS
-                          + VIS136_ENV01_EXTRAS + extra15)
-        expected_rx = (VIS09F_ENV01_RX + [r'^specs/VIS-135\.md$'] + VIS135_ENV01_RX
-                       + VIS136_ENV01_RX + extra15_rx)
-        expected_diff = (19 + (4 if with_vis16 else 0) + (5 if with_vis19 else 0)
-                         + (4 if with_vis20 else 0), 0)
-    else:
-        return ['test_ENV01.py: неподдерживаемая база (ожидались 8ebcf37 или 7edd436)']
-    if cur_rx[:len(base_rx)] != base_rx:
-        problems.append('test_ENV01.py: ALLOWED_RX изменён не только добавлением строк в конец')
-    else:
-        extra = cur_rx[len(base_rx):]
-        if extra != expected_rx:
-            problems.append(f'test_ENV01.py: добавлены не те строки: {extra}')
-    for rx in [r'^specs/VIS-09e\.md$'] + VIS09E_ENV01_EXTRAS:
-        if base_rx.count(rx) != 1 or cur_rx.count(rx) != 1:
-            problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-09e — 4 строки)')
-    for rx in [r'^specs/VIS-09f\.md$'] + VIS09F_ENV01_RX:
-        if cur_rx.count(rx) != 1:
-            problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-09f — 4 строки)')
-    for rx in [r'^specs/VIS-135\.md$'] + VIS135_ENV01_RX:
-        if cur_rx.count(rx) != 1:
-            problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-135 — 4 строки)')
-    for rx in VIS136_ENV01_RX:
-        if cur_rx.count(rx) != 1:
-            problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-136 — 4 строки)')
-    for rx in vis15_rx:
-        if cur_rx.count(rx) != 1:
-            problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-15 — 5 строк)')
-    if with_vis16:
-        for rx in vis16_rx:
-            if cur_rx.count(rx) != 1:
-                problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-16 — 4 строки)')
-    if with_vis19:
-        for rx in vis19_rx:
-            if cur_rx.count(rx) != 1:
-                problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-19 — 4 строки)')
-    if with_vis20:
-        for rx in vis20_rx:
-            if cur_rx.count(rx) != 1:
-                problems.append(f'test_ENV01.py: {rx} должно встречаться ровно 1 раз (блок VIS-20 — 4 строки)')
-    diff = list(difflib.unified_diff(base_src.splitlines(), cur_src.splitlines(), lineterm=''))
-    adds = [ln[1:] for ln in diff if ln.startswith('+') and not ln.startswith('+++')]
-    removes = [ln[1:] for ln in diff if ln.startswith('-') and not ln.startswith('---')]
-    if adds != expected_lines:
-        problems.append(f'test_ENV01.py: добавленные строки не равны ожидаемым: {adds}')
-    if removes:
-        problems.append(f'test_ENV01.py: удалены строки: {removes}')
-    if (len(adds), len(removes)) != expected_diff:
-        problems.append(f'test_ENV01.py: +{len(adds)}/-{len(removes)} строк к базе, ожидалось '
-                        f'+{expected_diff[0]}/-{expected_diff[1]}')
-    return problems
+def _env01_guard_problems(cur_src, base_src, with_vis16=False, with_vis19=False, with_vis20=False, blocks=None):
+    """VIS-127/134/135/136/15/16/19 → VIS-18: live-страж ALLOWED_RX через единый реестр allowlist_registry.
+
+    Возвращает extension_problems(cur, base, blocks): литерал == flatten(blocks) по порядку и составу,
+    реестр валиден (уникальные имена/непустые блоки/без дублей), формат литерала (ALLOWED_RX = [, строки
+    «    r"<rx>",», комментарии только вне тела блока), шаблоны базы ⊆ реестра, исторические шаблоны базы
+    не удалены (по множеству; дубли базы допустимы). Исторические kwargs with_vis16/with_vis19/with_vis20
+    принимаются и игнорируются: блоки VIS-15/16/19/20 уже в реестре. Точные счётчики строк диффа сняты (VIS-18)."""
+    import allowlist_registry as reg
+    return reg.extension_problems(cur_src, base_src, blocks=blocks or reg.BLOCKS)
 
 
 def test_inv_127_guards_not_weakened(built_site):
@@ -2020,18 +1907,14 @@ def test_inv_127_guards_not_weakened(built_site):
     cur_b = (ROOT / 'tests' / 'test_VIS09b.py').read_text(encoding='utf-8')
     cur_c = (ROOT / 'tests' / 'test_VIS09c.py').read_text(encoding='utf-8')
     cur_13 = (ROOT / 'tests' / 'test_VIS13.py').read_text(encoding='utf-8')
-    cur_env01 = _git_text(f'{PRE_F2}:tests/test_ENV01.py')
-    assert all(x is not None for x in (cur_d, cur_b, cur_c, cur_13, cur_env01)), 'снимок PRE_F2 не читается'
+    assert all(x is not None for x in (cur_d, cur_b, cur_c, cur_13)), 'снимок PRE_F2 не читается'
     problems = []
     problems += _vis09d_guard_problems(cur_d, base_d)
     problems += _vis09b_guard_problems(cur_b, base_b)
     problems += _vis09c_guard_problems(cur_c, base_c)
     problems += _vis13_guard_problems(cur_13, base_13, cur_c, base_c)
-    problems += _env01_guard_problems(cur_env01, base_env01)
-    # живой test_ENV01: VIS-16 (+4) и VIS-19 (+5: спека, тест, отчёты, циклы, ADR 0048) добавили ровно 9 строк
+    # VIS-18: live-страж ALLOWED_RX — через реестр (extension_problems), без точных счётчиков и вызовов на снимке
     live_env01 = (ROOT / 'tests' / 'test_ENV01.py').read_text(encoding='utf-8')
-    assert _line_diff_counts(cur_env01, live_env01) == (13, 0), \
-        'VIS-16 + VIS-19 + VIS-20: test_ENV01.py изменён не ровно на +13/-0 строк'
     assert _env01_guard_problems(live_env01, base_env01, with_vis16=True, with_vis19=True, with_vis20=True) == [], \
         _env01_guard_problems(live_env01, base_env01, with_vis16=True, with_vis19=True, with_vis20=True)[:5]
     assert problems == [], problems[:10]
@@ -2053,12 +1936,12 @@ def test_inv_127_guards_not_weakened(built_site):
                            "assert facts['minSize'] >= 0, (facts, n)", 1)
     assert mut_b2 != cur_b
     assert _vis09b_guard_problems(mut_b2, base_b), 'ослабление порога N×k в VIS-28 не поймано'
-    mut_e = cur_env01.replace('    r"^tests/test_VIS09e\\.py$",\n', '', 1)
-    assert mut_e != cur_env01
+    mut_e = live_env01.replace('    r"^tests/test_VIS09e\\.py$",\n', '', 1)
+    assert mut_e != live_env01
     assert _env01_guard_problems(mut_e, base_env01), 'удаление строки белого списка VIS-09e не поймано'
-    extra_e = cur_env01.replace('    r"^specs/VIS-09e\\.md$",\n',
-                                '    r"^specs/VIS-09e\\.md$",\n    r"^tests/test_OTHER\\.py$",\n', 1)
-    assert extra_e != cur_env01
+    extra_e = live_env01.replace('    r"^specs/VIS-09e\\.md$",\n',
+                                 '    r"^specs/VIS-09e\\.md$",\n    r"^tests/test_OTHER\\.py$",\n', 1)
+    assert extra_e != live_env01
     assert _env01_guard_problems(extra_e, base_env01), 'лишняя строка белого списка не поймана'
     # Счётчики корпуса (живые)
     env_dir = _built_env(built_site)

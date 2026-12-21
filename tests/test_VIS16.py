@@ -30,7 +30,7 @@ ADR47 = ROOT / 'docs' / 'decisions' / '0047-visual-language.md'
 ADR34 = ROOT / 'docs' / 'decisions' / '0034-lecture-environment.md'
 BASE = 'd9d7f07'          # база границ и фактов VIS-16
 PRE_F2 = '1ab6539'        # снимок перед VIS-09f f2 (исторические стражи)
-VIS16_TOOL_SHA = '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
+VIS16_TOOL_SHA = __import__('_facts').tool_sha()   # VIS-18: из figures/build.py::TOOL_FILES + sha файлов
 MIN_FONT = 13.0
 SLUGS = [f'l{i:02d}' for i in range(1, 18)] + [f'p{i}' for i in range(1, 8)]
 DENSE = [
@@ -696,7 +696,8 @@ GUARD_ALLOWED = {
                              'fn:_hero_slot_w', 'fn:test_inv_82_detector_hero_low_svg_font_caught',
                              # VIS-20: счётчики 512/502/22-16/53-36, герой l16[15]
                              'var:READING_SLIDES', 'var:PILOT_READING', 'var:PILOT_DECK',
-                             'var:DECK_SLIDES_TOTAL', 'fn:test_inv_vis78_marked_deck_only_marked_and_layout',
+                             'var:DECK_SLIDES_TOTAL', 'var:REPORT_TOTALS',
+                             'fn:test_inv_vis78_marked_deck_only_marked_and_layout',
                              'fn:test_inv_vis80_ai_core_layer'},
     'tests/test_VIS09e.py': {'var:_VIS09C_ALLOWED_FNS', 'var:_VIS09D_F2_ALLOWED', 'var:_VIS09D_F2_SHRUNK_OK',
                              'var:_VIS09B_ALLOWED_FNS', 'fn:_env01_guard_problems',
@@ -839,6 +840,8 @@ def test_inv_vis148_boundaries_and_frozen_areas():
     for p in untracked:
         if p.startswith(('research/', 'docs/design/voice-defense')):
             continue   # файлы заказчика (untracked) — не трогаются
+        if p == 'specs/VIS-17.md':
+            continue   # VIS-18: параллельная спека архитектора VIS-17 — в коммит VIS-18 не входит
         changed.add(p)
     outside = sorted(p for p in changed if not any(re.match(rx, p) for rx in VIS16_ALLOWED_RX))
     assert outside == [], f'дифф VIS-16 вне разрешённых путей: {outside}'
@@ -938,10 +941,10 @@ def test_inv_vis148_detectors_paths_and_guards():
     assert 'fn:_extra' not in _top_sources(base_src) and 'fn:_extra' in _top_sources(mut)
     assert _outside_lines(base_src, GUARD_ALLOWED[rel]) != _outside_lines(mut, GUARD_ALLOWED[rel])
     # ослабление в разрешённом узле: снят assert ревизии в VIS-22
-    weak01 = (ROOT / 'tests' / 'test_VIS01.py').read_text(encoding='utf-8').replace(
-        "assert 'принято' in head.lower() and re.search(r'утвержд', head.lower()) and 'ревизия 13' in head.lower(), head",
-        "assert 'принято' in head.lower(), head", 1)
-    assert weak01 != (ROOT / 'tests' / 'test_VIS01.py').read_text(encoding='utf-8')
+    src01 = (ROOT / 'tests' / 'test_VIS01.py').read_text(encoding='utf-8')
+    old_pin = "    assert 'принято' in head.lower() and re.search(r'утвержд', head.lower()) and f'ревизия {__import__(\"_facts\").adr_revision(47)}' in head.lower(), head\n"
+    weak01 = src01.replace(old_pin, "    assert 'принято' in head.lower(), head\n", 1)
+    assert weak01 != src01
     import test_VIS11 as vis11
     vis09a = (ROOT / 'tests' / 'test_VIS09a.py').read_text(encoding='utf-8')
     vis09b = (ROOT / 'tests' / 'test_VIS09b.py').read_text(encoding='utf-8')
@@ -1088,48 +1091,22 @@ def _diff_counts(base_src, cur_src):
 
 
 def test_inv_vis150_env01_allowlist_exact():
-    """VIS-150 (VIS-19): ALLOWED_RX отличается от базы d9d7f07 ровно +9/-0 строками (VIS-16 + VIS-19: спека,
-    тест, отчёты, циклы, ADR 0048) в конце без комментариев; каждый шаблон ровно 1 раз; прежние шаблоны не
-    удалены и не переставлены; счётчики 22/28/14; исторический PRE_F2 — 13/19."""
+    """VIS-150 (VIS-19) + VIS-18: ALLOWED_RX — через единый реестр allowlist_registry: registry_problems(live) пуст
+    (литерал == flatten(BLOCKS), формат, без дублей/лишних), свой блок VIS-16 — каждый шаблон ровно 1 раз;
+    исторические базы (d9d7f07/7edd436/8ebcf37/aa858c0/1ab6539) сравниваются множеством через extension_problems.
+    Точные счётчики строк диффа и вызовы guard на снимке PRE_F2 сняты (историю держат снимковые test_VIS135/136)."""
     cur_src = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
-    base_src = _git_text(BASE, 'tests/test_ENV01.py')
-    assert base_src is not None
-    cur_rx, base_rx = _allowed_rx(cur_src), _allowed_rx(base_src)
-    assert cur_rx[:len(base_rx)] == base_rx, 'прежние шаблоны изменены/переставлены'
-    assert cur_rx[len(base_rx):] == VIS16_ENV01_RX + VIS19_ENV01_RX + VIS20_ENV01_RX, cur_rx[len(base_rx):]
-    for rx in VIS16_ENV01_RX + VIS19_ENV01_RX + VIS20_ENV01_RX:
-        assert cur_rx.count(rx) == 1, rx
-    adds = [ln for ln in difflib.unified_diff(base_src.splitlines(), cur_src.splitlines(), lineterm='')
-            if ln.startswith('+') and not ln.startswith('+++')]
-    assert [ln[1:] for ln in adds] == VIS16_ENV01_EXTRAS + VIS19_ENV01_EXTRAS + VIS20_ENV01_EXTRAS, adds
-    assert _diff_counts(base_src, cur_src) == (13, 0), _diff_counts(base_src, cur_src)
-    # счётчики в test_VIS15 и test_VIS09e
-    live = cur_src
-    for rev, want in (('7edd436', (26, 0)), ('8ebcf37', (32, 0))):
+    import allowlist_registry as reg
+    assert reg.registry_problems(cur_src) == [], reg.registry_problems(cur_src)[:5]
+    assert reg.block_problems(cur_src, 'VIS-16') == [], reg.block_problems(cur_src, 'VIS-16')[:5]
+    for rev in ('d9d7f07', '7edd436', '8ebcf37', 'aa858c0', '1ab6539'):
         base = _git_text(rev, 'tests/test_ENV01.py')
-        assert base is not None and _diff_counts(base, live) == want, (rev, _diff_counts(base, live))
-    aa = _git_text('aa858c0', 'tests/test_ENV01.py')
-    assert aa is not None and _diff_counts(aa, live) == (18, 0), _diff_counts(aa, live)
-    # _env01_guard_problems: with_vis16/19=True (live) чисто; исторический PRE_F2 — прежние 13/19
-    import test_VIS09e as vis09e
-    assert vis09e._env01_guard_problems(live, _git_text('7edd436', 'tests/test_ENV01.py'),
-                                        with_vis16=True, with_vis19=True, with_vis20=True) == []
-    assert vis09e._env01_guard_problems(live, _git_text('8ebcf37', 'tests/test_ENV01.py'),
-                                        with_vis16=True, with_vis19=True, with_vis20=True) == []
-    pre_f2 = _git_text(PRE_F2, 'tests/test_ENV01.py')
-    assert pre_f2 is not None
-    assert _diff_counts(_git_text('7edd436', 'tests/test_ENV01.py'), pre_f2) == (13, 0)
-    assert _diff_counts(_git_text('8ebcf37', 'tests/test_ENV01.py'), pre_f2) == (19, 0)
-    assert vis09e._env01_guard_problems(pre_f2, _git_text('7edd436', 'tests/test_ENV01.py')) == []
-    assert vis09e._env01_guard_problems(pre_f2, _git_text('8ebcf37', 'tests/test_ENV01.py')) == []
-    # test_VIS15: allowlist с блоками VIS-15 + VIS-16 + VIS-19 (13 строк от aa858c0)
+        assert base is not None, rev
+        assert reg.extension_problems(cur_src, base) == [], (rev, reg.extension_problems(cur_src, base)[:5])
+    # test_VIS15: live-страж allowlist (реестр + блок VIS-15) на живом дереве чист
     import test_VIS15 as vis15
-    assert vis15._env01_allowlist_problems(live, aa) == []
-    # VIS-19: test_VIS135/136 — ре-бейзлайн каскада (разрешённые узлы — GUARD_ALLOWED; проверка в test_inv_vis148)
-    for rel in ('tests/test_VIS135.py', 'tests/test_VIS136.py'):
-        base = _git_bytes(BASE, rel)
-        assert base is not None and _sha_bytes(base) != _sha_bytes((ROOT / rel).read_bytes()), \
-            f'{rel}: VIS-19 должен был его ре-бейзлайнить'
+    aa = _git_text('aa858c0', 'tests/test_ENV01.py')
+    assert aa is not None and vis15._env01_allowlist_problems(cur_src, aa) == []
     # tests/README.md обновлён (есть строка test_VIS16 и история VIS-16)
     readme = (TESTS / 'README.md').read_text(encoding='utf-8')
     assert 'tests/test_VIS16.py' in readme and 'VIS-16' in readme
@@ -1175,9 +1152,11 @@ def test_inv_vis150_detectors_allowlist_blocks():
 
 
 def test_inv_vis150_adr_pins_and_detectors():
-    """VIS-150 (VIS-19): пины ревизий ADR (VIS-22/25/73/84/85/86/87) — 12/7 без ослабления; мутанты «ревизия 13» в
-    ADR 0047, «ревизия 6» в ADR 0034, «hero в корпусе 3» в D3.1, «ревизия 11» в tests/test_VIS01.py/09a —
-    красные (стражи VIS-11/09b/09a сами ловят)."""
+    """VIS-150 (VIS-19) + VIS-18: пины ревизий ADR (VIS-22/25/73/84/85/86/87) читают _facts.adr_revision(47|34):
+    шапки ADR, история ревизий и строка VIS-22 сверяются с текущим номером; мутанты — подмена ревизии в шапке
+    ADR 0047/0034, «hero в корпусе 3» в D3.1, подмена вызова adr_revision(47) на adr_revision(34) в
+    test_VIS01/test_VIS09a (пин VIS-22/VIS-25), подмена в VIS-73 — красные."""
+    import _facts
     import test_VIS11 as vis11
     import test_VIS09b as vis09b
     import test_VIS09a as vis09a
@@ -1187,32 +1166,36 @@ def test_inv_vis150_adr_pins_and_detectors():
     vis01 = (TESTS / 'test_VIS01.py').read_text(encoding='utf-8')
     a09 = (TESTS / 'test_VIS09a.py').read_text(encoding='utf-8')
     b09 = (TESTS / 'test_VIS09b.py').read_text(encoding='utf-8')
+    rev47, rev34 = _facts.adr_revision(47), _facts.adr_revision(34)
     assert vis11.vis84_problems(adr34, build) == []
     assert vis11.vis85_problems(adr47) == []
     assert vis11.vis87_problems(vis01, a09, b09) == []
-    # видимые пины
-    assert 'ревизия 13' in adr47.splitlines()[2] or 'ревизия 13' in adr47.splitlines()[0]
-    assert 'ревизия 8' in '\n'.join(adr34.splitlines()[:5])
+    # видимые пины — из _facts.adr_revision
+    assert f'ревизия {rev47}' in adr47.splitlines()[2] or f'ревизия {rev47}' in adr47.splitlines()[0]
+    assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
     assert 'hero в корпусе 4' in adr34
-    assert 'ревизия 13' in vis01 and 'ревизия 12' not in vis01
-    assert 'ревизия 13' in a09 and 'ревизия 12' not in a09
+    fn22 = _top_sources(vis01).get('fn:test_inv_4_vis22_adr_is_accepted_with_decisions') or ''
+    fn25 = _top_sources(a09).get('fn:vis25_adr_problems') or ''
+    assert 'adr_revision(47)' in fn22 and 'ревизия 13' not in fn22 and 'ревизия 12' not in fn22
+    assert 'adr_revision(47)' in fn25 and 'ревизия 13' not in fn25 and 'ревизия 12' not in fn25
     # мутанты
-    assert vis11.vis85_problems(adr47.replace('ревизия 13', 'ревизия 12', 1)), 'возврат 12 в ADR 0047 не пойман'
-    assert vis11.vis84_problems(adr34.replace('ревизия 8', 'ревизия 7', 1), build), \
-        'возврат 7 в ADR 0034 не пойман'
+    assert vis11.vis85_problems(adr47.replace(f'ревизия {rev47}', f'ревизия {rev47 - 1}', 1)), \
+        'возврат к предыдущей ревизии в ADR 0047 не пойман'
+    assert vis11.vis84_problems(adr34.replace(f'ревизия {rev34}', f'ревизия {rev34 - 1}', 1), build), \
+        'возврат к предыдущей ревизии в ADR 0034 не пойман'
     assert vis11.vis84_problems(adr34.replace('hero в корпусе 4', 'hero в корпусе 3'), build), \
         'hero 3 в D3.1 не пойман'
-    assert vis11.vis87_problems(vis01.replace('ревизия 13', 'ревизия 12'), a09, b09), \
-        'ревизия 12 в test_VIS01 не поймана'
-    assert vis11.vis87_problems(vis01, a09.replace('ревизия 13', 'ревизия 12'), b09), \
-        'ревизия 12 в test_VIS09a не поймана'
+    assert vis11.vis87_problems(vis01.replace('adr_revision(47)', 'adr_revision(34)'), a09, b09), \
+        'подмена пина VIS-22 на adr_revision(34) не поймана'
+    assert vis11.vis87_problems(vis01, a09.replace('adr_revision(47)', 'adr_revision(34)'), b09), \
+        'подмена пина VIS-25 на adr_revision(34) не поймана'
     tokens = json.loads((ROOT / 'design' / 'tokens.json').read_text(encoding='utf-8'))
     gen = (ROOT / 'design' / 'build_tokens.py').read_text(encoding='utf-8')
     assert vis09b._vis73_static_problems(tokens, gen, vis01) == []
-    assert vis09b._vis73_static_problems(tokens, gen, vis01.replace('ревизия 13', 'ревизия 12')), \
-        'VIS-73 не ловит ревизию 12 в test_VIS01'
-    # VIS-25 (ADR 0047 ревизия 12) и мутант
+    assert vis09b._vis73_static_problems(tokens, gen, vis01.replace('adr_revision(47)', 'adr_revision(34)')), \
+        'VIS-73 не ловит подмену пина VIS-22 на adr_revision(34)'
+    # VIS-25 (ADR 0047 — ревизия из _facts) и мутант шапки
     spec09 = (ROOT / 'specs' / 'VIS-09.md').read_text(encoding='utf-8')
     assert vis09a.vis25_adr_problems(spec09, adr47) == []
-    assert vis09a.vis25_adr_problems(spec09, adr47.replace('ревизия 13', 'ревизия 12', 1)), \
-        'VIS-25 не ловит ревизию 12 в ADR 0047'
+    assert vis09a.vis25_adr_problems(spec09, adr47.replace(f'ревизия {rev47}', f'ревизия {rev47 - 1}', 1)), \
+        'VIS-25 не ловит подмену ревизии в ADR 0047'

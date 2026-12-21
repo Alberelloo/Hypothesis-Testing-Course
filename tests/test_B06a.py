@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 
 from exec_helpers import execute_notebook
+pytestmark = pytest.mark.aggregator
 
 ROOT = Path(__file__).resolve().parents[1]
 C1 = "1. Дизайн и анализ экспериментов"

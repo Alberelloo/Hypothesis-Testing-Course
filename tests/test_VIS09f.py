@@ -73,9 +73,9 @@ REPORT_PATH = ROOT / 'reports' / 'viz-figures.json'
 FIG = ROOT / 'figures'
 
 BASE = '8ebcf37'  # коммит, добавивший specs/VIS-09f.md (база f1)
-PILOT_DECK = {'l02': 22, 'l16': 16}   # VIS-20: 16-14+15 сведены; 02 — 9 новых fragment-ячеек
-READING_SLIDES = 512
-DECK_SLIDES_TOTAL = 502
+PILOT_DECK = __import__('_facts').corpus()['pilot_deck']   # VIS-18: из модели сборки (было снимком VIS-20)
+READING_SLIDES = __import__('_facts').corpus()['reading_slides']
+DECK_SLIDES_TOTAL = __import__('_facts').corpus()['deck_slides_total']
 SCHEMA_VERSION = 2
 # f2: sha256 файлов ноутбуков 02/16 после разбивки/меток/metadata.id (замер после правки, 2026-12-20)
 VIS09F_NB_SHA = {
@@ -224,6 +224,7 @@ VIS09C_ALLOWED_FNS = {
     'var:PILOT_READING', 'var:READING_SLIDES',   # VIS-20: чтение 02/16 — 30/18
     # VIS-16: перевыгонка кеглей фигур — sha эталонов и инструмента (значения из манифестов)
     'var:C100_LIGHT', 'var:C100_DARK', 'var:GEN026_LIGHT', 'var:GEN026_DARK', 'var:TOOL_SHA',
+    'var:REPORT_TOTALS',   # VIS-18: REPORT_TOTALS — из _facts.report_totals()
     # VIS-16: у теста VIS-79 меняется только докстринг (sha инструмента)
     'fn:test_inv_vis79_figures_rebuilt_bytes_unchanged',
 }
@@ -262,7 +263,7 @@ PROTECTED_VIS09C_FNS = (
     'test_inv_80_detector_ai_core_layer_non_additive_red',
     'test_inv_83_detector_label_dependent_reading_caught',
 )
-PROTECTED_VIS09C_VARS = ('REPORT_TOTALS',)
+PROTECTED_VIS09C_VARS = ()   # VIS-18: REPORT_TOTALS — из _facts, не литерал
 PROTECTED_VIS08A_FNS = ('test_inv_vis97_core_layer_and_sources',)
 
 
@@ -1744,7 +1745,7 @@ def _vis146_manifest_problems(slug, man, base_man):
         problems.append(f'{slug}: изменены посторонние ключи манифеста {extra}')
     if man.get('notebook_sha256') != VIS09F_NB_SHA[slug[1:]]:
         problems.append(f'{slug}: notebook_sha256 != sha ноутбука')
-    if man.get('tool_sha256') != '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458':
+    if man.get('tool_sha256') != __import__('_facts').tool_sha():
         problems.append(f'{slug}: tool_sha256 изменён')
     if man.get('docker_image_id') != base_man.get('docker_image_id'):
         problems.append(f'{slug}: docker_image_id изменён')
@@ -2299,45 +2300,27 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
             assert '_svg_min_font21' in src and '_MIN_FONT_PX21' in src, rel
         else:
             assert hashlib.sha256(base).hexdigest() == now, f'TOOL_FILES: {rel}'
-    # счётчики корпуса
+    # счётчики корпуса — моделью сборки _facts.corpus() (VIS-18); 53/36 и 127/85 — снимок VIS-20 (проверяет test_VIS20)
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     assert manifest.get('schema_version') == SCHEMA_VERSION
-    assert len(manifest['lessons']) == 24
-    assert sum(l['slides'] for l in manifest['lessons']) == READING_SLIDES
-    assert sum(l['deck_slides'] for l in manifest['lessons']) == DECK_SLIDES_TOTAL
+    counts = __import__('_facts').corpus()
+    assert len(manifest['lessons']) == counts['lessons']
+    assert sum(l['slides'] for l in manifest['lessons']) == counts['reading_slides']
+    assert sum(l['deck_slides'] for l in manifest['lessons']) == counts['deck_slides_total']
     by_slug = {l['slug']: l for l in manifest['lessons']}
-    assert by_slug['l02']['deck_slides'] == 22 and by_slug['l16']['deck_slides'] == 16
-    for num, want in (('02', 53), ('16', 36)):
-        nb = json.loads(_pilot_nb_path(num).read_text(encoding='utf-8'))
-        assert len(_marked_cells(nb)) == want, (num, len(_marked_cells(nb)))
-    assert len(json.loads(_pilot_nb_path('02').read_text(encoding='utf-8'))['cells']) == 127
-    assert len(json.loads(_pilot_nb_path('16').read_text(encoding='utf-8'))['cells']) == 85
-    # test_ENV01: VIS-16 (+4) и VIS-19 (+5: спека, тест, отчёты, циклы, ADR 0048) — ровно +9/-0 от PRE_F2;
-    # блоки VIS-09f/VIS-16/VIS-19 по одному разу; от 8ebcf37 +28/-0
+    for slug, want in counts['pilot_deck'].items():
+        assert by_slug[slug]['deck_slides'] == want, (slug, by_slug[slug]['deck_slides'])
+    for slug, want in counts['pilot_reading'].items():
+        assert by_slug[slug]['slides'] == want, (slug, by_slug[slug]['slides'])
+    # test_ENV01 — через единый реестр allowlist_registry (VIS-18): без точных счётчиков строк диффа
     cur_env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
-    pre_env01 = _git_text(f'{PRE_F2}:tests/test_ENV01.py')
-    assert pre_env01
-    assert _line_diff_counts(pre_env01, cur_env01) == (13, 0), _line_diff_counts(pre_env01, cur_env01)
+    reg = __import__('allowlist_registry')
+    assert reg.registry_problems(cur_env01) == [], reg.registry_problems(cur_env01)[:5]
+    assert reg.block_problems(cur_env01, 'VIS-09f') == [], reg.block_problems(cur_env01, 'VIS-09f')[:5]
     base_env01 = _git_text(f'{BASE}:tests/test_ENV01.py')
     assert base_env01
-    rx = _allowed_rx_list(cur_env01)
-    assert rx is not None
-    block = [r'^specs/VIS-09f\.md$', r'^tests/test_VIS09f\.py$',
-             r'^reports/(coder|tester|reviewer)-VIS-09f\.md$', r'^reports/cycles/VIS-09f-.*\.json$']
-    for item in block:
-        assert rx.count(item) == 1, (item, rx.count(item))
-    for item in (r'^specs/VIS-16\.md$', r'^tests/test_VIS16\.py$',
-                 r'^reports/(coder|tester|reviewer)-VIS-16\.md$', r'^reports/cycles/VIS-16-.*\.json$'):
-        assert rx.count(item) == 1, (item, rx.count(item))
-    for item in (r'^specs/VIS-19\.md$', r'^tests/test_VIS19\.py$',
-                 r'^reports/(coder|tester|reviewer)-VIS-19\.md$', r'^reports/cycles/VIS-19-.*\.json$',
-                 r'^docs/decisions/0048-.*\.md$'):
-        assert rx.count(item) == 1, (item, rx.count(item))
-    for item in (r'^specs/VIS-20\.md$', r'^tests/test_VIS20\.py$',
-                 r'^reports/(coder|tester|reviewer)-VIS-20\.md$', r'^reports/cycles/VIS-20-.*\.json$'):
-        assert rx.count(item) == 1, (item, rx.count(item))
-    assert _line_diff_counts(base_env01, cur_env01) == (32, 0), _line_diff_counts(base_env01, cur_env01)
+    assert reg.extension_problems(cur_env01, base_env01) == [], reg.extension_problems(cur_env01, base_env01)[:5]
 
 def test_inv_vis134_detector_synthetic_history(tmp_path):
     """VIS-134, детектор на синтетической истории: окно `VIS-09f:` без учётных коммитов; коммит задачи с
@@ -2496,6 +2479,8 @@ def test_inv_vis134_guards_not_weakened_and_detectors():
     src79 = cc.get('test_inv_vis79_figures_rebuilt_bytes_unchanged') or ''
     for token in ('_figure_identity_problems', 'tool_sha256', 'REPORT_TOTALS'):
         assert token in src79, f'test_VIS09c.py: VIS-79 потерял {token!r}'
+    for token in ('REPORT_TOTALS', 'report_totals'):
+        assert token in cur_c, f'test_VIS09c.py: нет {token!r} (факты — через _facts, VIS-18)'
     for token in ('light_sha256', 'dark_sha256'):
         assert token in cur_c, f'test_VIS09c.py: VIS-79 потерял {token!r} (сверка sha файлов)'
     bt, ct = _top_sources(base_c), _top_sources(cur_c)

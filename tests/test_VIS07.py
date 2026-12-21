@@ -742,17 +742,7 @@ def vis67_counter_problems(report, pilot_baseline):
     return problems
 
 
-VIOLATION_LIMITS = {
-    'l06': {'foreign_color_figures': 2, 'foreign_color_interact': 0, 'aspect_non_d3': 6,
-            'aspect_non_d3_interact': 21, 'kegel_violations': 0, 'duplicate_static_interact': 0,
-            'missing_paragraph': 0},
-    'l07': {'foreign_color_figures': 1, 'foreign_color_interact': 0, 'aspect_non_d3': 4,
-            'aspect_non_d3_interact': 21, 'kegel_violations': 0, 'duplicate_static_interact': 0,
-            'missing_paragraph': 0},
-    'l09': {'foreign_color_figures': 1, 'foreign_color_interact': 0, 'aspect_non_d3': 6,
-            'aspect_non_d3_interact': 11, 'kegel_violations': 0, 'duplicate_static_interact': 0,
-            'missing_paragraph': 0},
-}
+VIOLATION_LIMITS = __import__('_facts').violation_limits()   # VIS-18: пилотная база, 7 ключей на slug
 
 
 def vis67_report_problems(report, pilot_baseline, preview_text, preview_dir, manifests_dict):

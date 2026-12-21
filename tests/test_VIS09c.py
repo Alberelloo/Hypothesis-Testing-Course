@@ -70,19 +70,19 @@ REPORT_PATH = ROOT / 'reports' / 'viz-figures.json'
 PILOTS = {'02': 'l02', '16': 'l16'}          # зеркало specs/VIS-09c.md Т.2/Т.4
 PILOT_SLUGS = ('l02', 'l16')
 ALL_LESSONS = 24
-READING_SLIDES = 512
-PILOT_READING = {'l02': 30, 'l16': 18}       # чтение marked-пилотов = auto (без разметки)
-PILOT_DECK = {'l02': 22, 'l16': 16}          # VIS-09f f2: 02-1 → 3 слайда (+2), 16-14 → 2 (+1)
-DECK_SLIDES_TOTAL = 502                      # 22 auto (464) + l02 22 + l16 17; чтение — 513
+READING_SLIDES = __import__('_facts').corpus()['reading_slides']   # VIS-18: модель сборки, не литерал
+PILOT_READING = __import__('_facts').corpus()['pilot_reading']
+PILOT_DECK = __import__('_facts').corpus()['pilot_deck']
+DECK_SLIDES_TOTAL = __import__('_facts').corpus()['deck_slides_total']
 SLIDE_TYPES = ('slide', 'subslide', 'fragment')
 LAYOUTS = ('title', 'hero', 'columns', 'text')
 FIG_MIMES = ('image/png', 'image/svg', 'image/svg+xml', 'application/vnd.plotly.v1+json')
-TOOL_SHA = '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
-C100_LIGHT = '8d1c9348f0dfe500b026ad026383b3f8f0cad652d7c21d44ec9950eaecb16322'
-C100_DARK = 'bac75f2b9abd1bc9f946a228709665d8515558d291401a6c4e6d4cb7cab51ef1'
-GEN026_LIGHT = 'e6af81877b1ff897ae54498b925cba14455b14da4a8ba9c9c1e9c53125af0db8'
-GEN026_DARK = 'b8e175fa54d6709151cd5df98ca9ef99e6810f03e3626ef5b9b21321feb6ff85'
-REPORT_TOTALS = {'static_figures': 203, 'interact_sets': 35, 'lessons_with_figures': 23, 'svg_files': 1244}
+TOOL_SHA = __import__('_facts').tool_sha()
+C100_LIGHT = __import__('_facts').figure_sha('l02', 'c100')['light']
+C100_DARK = __import__('_facts').figure_sha('l02', 'c100')['dark']
+GEN026_LIGHT = __import__('_facts').figure_sha('l16', 'gen026')['light']
+GEN026_DARK = __import__('_facts').figure_sha('l16', 'gen026')['dark']
+REPORT_TOTALS = __import__('_facts').report_totals()
 # Ключевые числа слайдов (Т.2) и ячейка-источник их вывода (specs/VIS-09c.md «Математическая корректность»):
 # 115 520 — c40 (л02, позиционный id; после снятия дубля c41 в VIS-08a — та же ячейка вывода);
 # μ̂=0.01237, I²=57.4% — b10d-estimate-res-md (вывод b10d-estimate);

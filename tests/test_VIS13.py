@@ -53,8 +53,8 @@ if str(TESTS) not in sys.path:
     sys.path.insert(0, str(TESTS))
 
 SPEC_COMMIT = '1953ff6'          # коммит спеки specs/VIS-13.md (первое изменение по задаче)
-REPORT_TOTALS = {'static_figures': 203, 'interact_sets': 35, 'lessons_with_figures': 23, 'svg_files': 1244}
-L02_STATIC_FIGURES = 18
+REPORT_TOTALS = __import__('_facts').report_totals()
+L02_STATIC_FIGURES = __import__('_facts').lesson_counts('l02')['static_figures']
 OLD_CELLS_COUNT = 13
 OLD_PAIRS = 16
 REMOVED_IDS = ('c41', 'c77', 'c101')
@@ -411,7 +411,8 @@ def test_vis106_vis09c_guard_matches_fact():
     report = json.loads(REPORT_PATH.read_text(encoding='utf-8'))
     assert report_totals_problems(report) == [], report_totals_problems(report)
     assert l02_static_problems(report) == [], l02_static_problems(report)
-    assert report['lessons']['l02']['interact_sets'] == 2
+    assert report['lessons']['l02']['interact_sets'] == \
+        __import__('_facts').lesson_counts('l02')['interact_sets']
     src82 = _function_source('test_VIS09c.py', 'test_inv_vis82_hero_requires_svg_font_at_least_n')
     assert src82 is not None
     assert vis82_cell_problems(src82) == [], vis82_cell_problems(src82)

@@ -13,6 +13,10 @@ def pytest_configure(config):
         "markers",
         "slow: медленный тест (например, исполнение ячеек ноутбука); не пропускается, а помечен",
     )
+    config.addinivalue_line(
+        "markers",
+        "aggregator: тяжёлый агрегатор — запускает вложенные pytest-прогоны; вне быстрого и целевого контура; запуск: pytest -m aggregator",
+    )
 
 
 @pytest.fixture(scope="session")

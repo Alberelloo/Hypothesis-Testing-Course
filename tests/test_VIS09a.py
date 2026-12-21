@@ -257,9 +257,11 @@ def vis25_product_problems(text):
 
 
 def vis25_adr_problems(spec_text, adr_text):
-    """VIS-25 (контентный): спека ссылается на ADR 0047 D6 и не противоречит ему — ADR 0047 «принято … ревизия 13»,
+    """VIS-25 (контентный): спека ссылается на ADR 0047 D6 и не противоречит ему — ADR 0047 «принято … ревизия ADR: _facts.adr_revision(47)»,
     D6: «Вести» не возвращаются, режим «Слайды», переключение «Слайды ↔ Чтение», переходы слайд ↔ ячейка,
     presenter/audience скрыты (ENV-20 п. 4, ENV-84, ENV-97); в «Истории ревизий» — строка 6 (2026-12-18, VIS-09)."""
+    import _facts
+    rev47 = _facts.adr_revision(47)
     problems = []
     if not re.search(r'ADR\s*0047', spec_text):
         problems.append('в спеке нет ссылки на ADR 0047')
@@ -268,8 +270,8 @@ def vis25_adr_problems(spec_text, adr_text):
     if not re.search(r'«Вести»\s*\**\s*отменены', spec_text):
         problems.append('в спеке не сказано «Вести» отменены')
     head = '\n'.join(adr_text.splitlines()[:5])
-    if 'принято' not in head.lower() or 'ревизия 13' not in head.lower():
-        problems.append('ADR 0047 не «принято … ревизия 13» в шапке')
+    if 'принято' not in head.lower() or f'ревизия {rev47}' not in head.lower():
+        problems.append(f'ADR 0047 не «принято … ревизия {rev47}» в шапке (ADR: _facts.adr_revision(47))')
     d6 = _section(adr_text, r'^###\s+D6\b', level=3)
     if d6 is None:
         problems.append('в ADR 0047 нет раздела D6')

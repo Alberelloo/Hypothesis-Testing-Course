@@ -485,7 +485,6 @@ ALLOWED_RX = [
     r"^env/scripts/",
     r"^env/requirements-kernel\.txt$",
     r"^reports/.*ENV-02c.*\.md$",
-    r"^tests/test_ENV02c\.py$",
     r"^specs/ENV-09\.md$",
     r"^specs/ENV-21\.md$",
     # ENV-21 (предрасчитанная интерактивность): тест и отчёты кода/тестера; figures/ и specs/ покрыты выше.
@@ -508,13 +507,10 @@ ALLOWED_RX = [
     r"^tests/test_ENV07\.py$",
     r"^reports/.*ENV-07.*\.md$",
     r"^reports/cycles/ENV-07-.*\.json$",
-    r"^tests/test_ENV11\.py$",
-    r"^reports/.*ENV-11.*\.md$",
     r"^docs/PROGRESS\.md$",
     r"^IMPROVEMENT-BACKLOG\.md$",
     r"^docs/decisions/0034-.*\.md$",
     r"^docs/decisions/0035-.*\.md$",
-    r"^docs/decisions/0036-.*\.md$",
     r"^docs/decisions/0037-.*\.md$",
     r"^docs/decisions/0041-.*\.md$",
     r"^docs/decisions/0042-.*\.md$",
@@ -579,17 +575,13 @@ ALLOWED_RX = [
     r"^tests/test_AI_core_untouched\.py$",
     # ENV-22 (ADR 0040): anywidget для FigureWidget л10 — ADR, отчёт; пины, runner, кадры л10 и манифесты
     # (переклейка ключей) покрыты строками `^tests/requirements-tests\.txt$` и `^figures/` выше.
-    r"^docs/decisions/0040-.*\.md$",
     r"^reports/.*ENV-22.*\.md$",
     # ENV-23 (plotly не теряется при AMD/require.js): тест и отчёты; правки env/ покрыты строкой `^env/`.
-    r"^tests/test_ENV23\.py$",
-    r"^reports/.*ENV-23.*\.md$",
     # ENV-26 (чтение без запуска ячеек — решение заказчика 2026-12-11): тест и отчёты; правки env/ покрыты
     # строкой `^env/` выше.
     r"^tests/test_ENV26\.py$",
     r"^reports/.*ENV-26.*\.md$",
     r"^reports/.*ENV-27.*\.md$",
-    r"^tests/test_ENV45\.py$",
     r"^reports/.*ENV-45.*\.md$",
     r"^reports/.*ENV-28.*\.md$",
     r"^reports/tester-ENV-25-28\.md$",
@@ -631,15 +623,12 @@ ALLOWED_RX = [
     r"^tests/test_ENV29c\.py$",
     # ENV-32 (главная «Лектория»: боковое оглавление вместо списка блоков, оформление палитрой): тест и отчёты;
     # env/ покрыт строками выше.
-    r"^tests/test_ENV32\.py$",
     r"^reports/.*ENV-32.*\.md$",
     # ENV-33 (фильтр технического шума в выводах «Лектория»): тест и отчёты; env/ и tests/test_ENV06.py
     # (счётчик ENV-19 по происхождению) покрыты строками выше.
-    r"^tests/test_ENV33\.py$",
     r"^reports/.*ENV-33.*\.md$",
     # ENV-31 (один интерактивный график вместо пары «статичный + интерактивный», метка «эталон» на ползунке):
     # тест и отчёты задачи; env/ покрыт строками выше.
-    r"^tests/test_ENV31\.py$",
     r"^reports/.*ENV-31.*\.md$",
     # ENV-35 (тексты ноутбуков без обещаний скрытой ENV-31 статичной версии): отчёт кодера; ноутбук л12
     # и figures/l12/manifest.json (только notebook_sha256/cache_key) покрыты строками выше.
@@ -650,9 +639,6 @@ ALLOWED_RX = [
     # tests/test_ENV06.py (правило уровней ENV-18) — строкой в начале списка.
     r"^tests/test_ENV40\.py$",
     r"^tests/test_B05\.py$",
-    r"^tests/test_V5\.py$",
-    r"^tests/test_B07c\.py$",
-    r"^tests/test_ENV17\.py$",
     r"^tests/test_ENV34a\.py$",
     r"^tests/test_ENV41\.py$",
     r"^reports/.*ENV-40.*\.md$",
@@ -662,7 +648,6 @@ ALLOWED_RX = [
     # practice_kit/ (каталог practice-kit/ не импортируется из-за дефиса), каркасы, тест и отчёт кодера.
     r"^practice-kit/",
     r"^practice_kit/",
-    r"^tests/test_ENV34a\.py$",
     r"^reports/.*ENV-34a.*\.md$",
     # ENV-34b (DGP, сборщик комплекта из каркаса и кейса, LLM-стадия text): кейс, домен и код kit-а покрыты
     # строками `^practice-kit/` и `^practice_kit/` выше; сборка лежит в practice-kit/out/ и в git не попадает
@@ -708,7 +693,6 @@ ALLOWED_RX = [
     r"^reports/coder-ENV-34e-a\.md$",
     # ENV-41 (боковое оглавление главной шире и целиком в кадре без внутренней прокрутки): тест и отчёты;
     # env/ покрыт строкой `^env/` выше.
-    r"^tests/test_ENV41\.py$",
     r"^reports/.*ENV-41.*\.md$",
     # ENV-42c (дефекты 10, 11, 12 отчёта course-walkthrough-verify: binding-границы л10, термины и σ̂²_U л11,
     # н/д и мощность по методам л12): отчёт кодера; ноутбуки лекций и figures/ покрыты строками выше,
@@ -735,20 +719,15 @@ ALLOWED_RX = [
     r"^reports/coder-ENV-43-layer\.md$",
     # ENV-44 (выделение текста — палитрой темы, в тёмной теме не белым): тест и отчёт кодера; env/ (app.css)
     # и tests/test_ENV01.py (этот список) покрыты строками в начале списка.
-    r"^tests/test_ENV44\.py$",
-    r"^reports/coder-ENV-44\.md$",
     # ENV-46 (GIF-анимации лекций в теме, не на белом холсте): тест и отчёт кодера; инструмент перекраски палитры
     # figures/restyle_gif.py и артефакты figures/<slug>/ покрыты строкой `^figures/` выше, ноутбуки л01, л02, л04,
     # л06, л14 — строками выше; tests/test_ENV01.py (этот список) — строкой в начале списка.
-    r"^tests/test_ENV46\.py$",
     r"^reports/.*ENV-46.*\.md$",
     r"^1\. Дизайн и анализ экспериментов/(?:0[1246]|14)[^/]*/assets/[^/]*\.gif$",
     # ENV-47 (сетка интерактива в 20 равномерных точках вместо 9; вызовы с SVG-кадрами тяжелее 1,5 МиБ
     # пересняты PNG-парами): тест и отчёт кодера; figures/interact.json, figures/runner.py, figures/build.py,
     # figures/<slug>/** и tests/test_ENV21.py (сетка 9 → конфиг) покрыты строками выше, tests/test_ENV01.py
     # (этот список) — строкой в начале списка.
-    r"^tests/test_ENV47\.py$",
-    r"^reports/coder-ENV-47\.md$",
     # ENV-48 (л10 §3.1: статичный график сравнения методов убран из ноутбука, остался интерактив): тест и отчёт
     # кодера; ноутбук л10, figures/l10/** и tests/test_ENV01.py (этот список) покрыты строками выше.
     r"^tests/test_ENV48\.py$",
@@ -1113,6 +1092,20 @@ ALLOWED_RX = [
     r"^reports/(coder|tester|reviewer)-VIS-20\.md$",
     r"^reports/cycles/VIS-20-.*\.json$",
     r"^specs/VIS-18\.md$",
+    r"^tests/allowlist_registry\.py$",
+    r"^tests/_facts\.py$",
+    r"^tests/test_VIS18\.py$",
+    r"^reports/(coder|tester|reviewer)-VIS-18\.md$",
+    r"^reports/cycles/VIS-18-.*\.json$",
+    r"^docs/PIPELINE\.md$",
+    r"^tests/conftest\.py$",
+    r"^tests/test_B17a\.py$",
+    r"^tests/test_B17b\.py$",
+    r"^tests/test_B17site\.py$",
+    r"^tests/test_B18\.py$",
+    r"^tests/test_B30\.py$",
+    r"^tests/test_B06a\.py$",
+    r"^tests/test_Q07\.py$",
 ]
 
 
