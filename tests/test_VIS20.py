@@ -68,6 +68,12 @@ VIS17_FIGURES_CHANGED = {
     'l16': ('b10d-estimate',),
     'l17': ('cell-021', 'cell-033', 'cell-035', 'cell-041', 'cell-046'),
 }
+# VIS-22: фигуры 02/16, у которых после перевыгонки (легенды наружу) изменились sha (light/dark).
+VIS22_FIGURES_CHANGED = {
+    'l02': ('E2tV7JY0ibGs', '2GdBVwDU2DAP', 'uDE0R3oOeeMP', 'iGIwYXzdEJtL', 'iGIwYXzdEJtL', 'JNAjYPDtFpqr',
+            'wSztvHafQ2z0', 'wSztvHafQ2z0', 'Cqjv9hNrZXpa', 'Cqjv9hNrZXpa', 'c100', 'ccHNAKI-eeR2'),
+    'l16': ('gen048', 'b10d-funnel'),
+}
 
 ALLOWED_RX = [
     r'^1\. Дизайн и анализ экспериментов/02\. .+/lecture\.ipynb$',
@@ -587,7 +593,7 @@ def _vis17_figures_changed_problems(slug, man, base_man, allowed_cells):
         if f == b:
             continue
         if f.get('cell') not in allowed_cells:
-            problems.append(f'{slug}: изменена запись figures {f.get("cell")!r} вне VIS-17')
+            problems.append(f'{slug}: изменена запись figures {f.get("cell")!r} вне VIS-17/VIS-22')
             continue
         changed.append(f['cell'])
         for side in ('light', 'dark'):
@@ -611,14 +617,15 @@ def _strip_timings(obj):
     return obj
 
 
-def _manifest_problems(slug, man, base_man, nb_sha, fignorm, figures_changed=()):
+def _manifest_problems(slug, man, base_man, nb_sha, fignorm, figures_changed=(), interact_rebuilt=False):
     problems = []
     diff = sorted(k for k in set(man) | set(base_man) if man.get(k) != base_man.get(k))
     interact_changed = man.get('interact') != base_man.get('interact')
     interact_ok = _strip_timings(man.get('interact')) == _strip_timings(base_man.get('interact'))
     allowed_diff = ['cache_key', 'notebook_sha256'] + (['figures'] if figures_changed else [])
-    if interact_changed and interact_ok and figures_changed:
-        allowed_diff.append('interact')   # VIS-17: перевыгонка меняет только тайминги interact
+    if interact_changed and (interact_ok or interact_rebuilt) and figures_changed:
+        # VIS-17: перевыгонка меняет только тайминги interact; VIS-22 (l16): кадры gen046 перевыгнаны
+        allowed_diff.append('interact')
     allowed_diff = sorted(allowed_diff)
     if diff != allowed_diff:
         problems.append(f'{slug}: изменены ключи манифеста {diff} (ожидались только cache_key/notebook_sha256)')
@@ -630,9 +637,9 @@ def _manifest_problems(slug, man, base_man, nb_sha, fignorm, figures_changed=())
         problems.append(f'{slug}: requirements_sha256 изменён')
     if man.get('docker_image_id') != base_man.get('docker_image_id'):
         problems.append(f'{slug}: docker_image_id изменён')
-    if interact_changed and not (interact_ok and figures_changed):
+    if interact_changed and not ((interact_ok or interact_rebuilt) and figures_changed):
         problems.append(f'{slug}: записи interact изменены')
-    elif interact_changed and not interact_ok:
+    elif interact_changed and not interact_ok and not interact_rebuilt:
         problems.append(f'{slug}: записи interact изменены (не только тайминги)')
     if man.get('figures') != base_man.get('figures'):
         if not figures_changed:
@@ -966,10 +973,11 @@ def test_vis171_reading_deck_cells_layer_manifests(built_site):
         man = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
         base_man = json.loads(_git_text(BASE, f'figures/{slug}/manifest.json'))
         nb_sha = hashlib.sha256(_nb_path(num).read_bytes()).hexdigest()
-        assert _manifest_problems(slug, man, base_man, nb_sha, fignorm,
-                                  figures_changed=VIS17_FIGURES_CHANGED.get(slug, ())) == [], \
-            _manifest_problems(slug, man, base_man, nb_sha, fignorm,
-                               figures_changed=VIS17_FIGURES_CHANGED.get(slug, ()))
+        fc = VIS17_FIGURES_CHANGED.get(slug, ()) + VIS22_FIGURES_CHANGED.get(slug, ())
+        irb = slug == 'l16'   # VIS-22: кадры gen046__publish_rate__* перевыгнаны (легенда под осями)
+        assert _manifest_problems(slug, man, base_man, nb_sha, fignorm, figures_changed=fc,
+                                  interact_rebuilt=irb) == [], \
+            _manifest_problems(slug, man, base_man, nb_sha, fignorm, figures_changed=fc, interact_rebuilt=irb)
         lesson = figbuild._find_lesson(slug)
         key = figbuild._cache_key(nb_sha, man['requirements_sha256'], man['tool_sha256'],
                                   man['docker_image_id'])
@@ -990,6 +998,22 @@ def test_vis171_reading_deck_cells_layer_manifests(built_site):
                 entry = next(f for f in man['figures'] if f['cell'] == 'b10d-estimate')
                 assert hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() == entry[f'{side}_sha256'], rel
                 continue
+            # VIS-22: перевыгнанные фигуры/кадры l02/l16 — sha = манифесту (light/dark и interact)
+            if slug in ('l02', 'l16'):
+                relname = rel[len(f'figures/{slug}/'):]
+                e_fig = next((f for f in man['figures'] if relname in (f['light'], f['dark'])), None)
+                if e_fig is not None:
+                    side = 'light' if e_fig['light'] == relname else 'dark'
+                    b_man = json.loads(_git_text(BASE, f'figures/{slug}/manifest.json'))
+                    b_fig = next((f for f in b_man['figures'] if f['cell'] == e_fig['cell']), None)
+                    if b_fig is None or b_fig.get(f'{side}_sha256') != e_fig.get(f'{side}_sha256'):
+                        assert hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() == \
+                            e_fig[f'{side}_sha256'], rel
+                        continue
+                intmap = {name: sha for e in man.get('interact') or [] for name, sha in figbuild._interact_files(e)}
+                if relname in intmap:
+                    assert hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() == intmap[relname], rel
+                    continue
             assert hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() == \
                 hashlib.sha256(_git('show', f'{BASE}:{rel}')).hexdigest(), rel
     # VIS-17: отчёт и превью пересобраны (не байт-равны BASE), но согласованы с манифестами/генератором
