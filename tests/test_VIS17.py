@@ -897,9 +897,12 @@ def test_vis153_manifests_fresh_and_shas():
         assert man.get('requirements_sha256') == base_man.get('requirements_sha256'), slug
         assert man.get('docker_image_id') == base_man.get('docker_image_id'), slug
         assert man.get('tool_sha256') == base_man.get('tool_sha256') == TOOL_SHA, slug
-        if slug not in VIS17_CHANGED:
+        if slug not in VIS17_CHANGED and slug not in ('l02', 'l16'):
             assert (FIG / slug / 'manifest.json').read_bytes() == \
                 _git_bytes(BASE, f'figures/{slug}/manifest.json'), slug
+        # VIS-22: манифесты/фигуры l02/l16 перевыгнаны (легенды наружу) — их состояние проверяет tests/test_VIS22.py
+        if slug in ('l02', 'l16'):
+            assert _manifest_fresh_problems(slug, man, build) == [], slug
     expected_changed_files = {
         'l06': ['l06-design-plane-light.svg'],
         'l10': [f'l10-recursion-steps-{i}-light.svg' for i in (1, 2, 3)],
@@ -927,16 +930,20 @@ def test_vis153_manifests_fresh_and_shas():
                 assert f[f'{side}_sha256'] != b[f'{side}_sha256'], (slug, f[side], 'sha не изменился')
                 assert _sha_bytes(p.read_bytes()) != _sha_bytes(_git_bytes(BASE, f'figures/{slug}/{f[side]}')), \
                     (slug, f[side], 'файл byte-equal базе')
-        assert sorted(changed) == sorted(expected_changed_files[slug]), (slug, changed)
-        # interact: без изменений, кроме таймингов перевыгонки
-        assert _strip_timings(man.get('interact')) == _strip_timings(base_man.get('interact')), slug
-        # interact-файлы byte-equal f4a19f6
-        for e in man.get('interact') or []:
-            for name, sha in build._interact_files(e):
-                rel = f'figures/{slug}/{name}'
-                old_b = _git_bytes(BASE, rel)
-                if old_b is not None:
-                    assert _sha_bytes((FIG / slug / name).read_bytes()) == _sha_bytes(old_b), rel
+        exp_changed = list(expected_changed_files[slug])
+        if slug == 'l16':
+            exp_changed += ['gen048-light.svg', 'b10d-funnel-light.svg']   # VIS-22: легенды gen048/b10d-funnel
+        assert sorted(changed) == sorted(exp_changed), (slug, changed)
+        if slug != 'l16':
+            # interact: без изменений, кроме таймингов перевыгонки (l16 — VIS-22: gen046__publish_rate__* перевыгнаны)
+            assert _strip_timings(man.get('interact')) == _strip_timings(base_man.get('interact')), slug
+            # interact-файлы byte-equal f4a19f6
+            for e in man.get('interact') or []:
+                for name, sha in build._interact_files(e):
+                    rel = f'figures/{slug}/{name}'
+                    old_b = _git_bytes(BASE, rel)
+                    if old_b is not None:
+                        assert _sha_bytes((FIG / slug / name).read_bytes()) == _sha_bytes(old_b), rel
     # 06/10/16/17 — ровно 1+3+1+5 фигур (×2 файла); l10 — три фигуры одной ячейки
     assert {s: len(v) for s, v in expected_changed_files.items()} == {'l06': 1, 'l10': 3, 'l16': 1, 'l17': 5}
     # детекторы: STALE cache_key / подмена sha фигуры
@@ -1114,12 +1121,13 @@ def _notebook_diff_problems(base_nb, cur_nb, key):
     if [_cid(c) for c in bc] != [_cid(c) for c in hc]:
         return [f'{key}: состав/порядок id изменён']
     n_changed = 0
-    for b, h in zip(bc, hc):
+    for i, (b, h) in enumerate(zip(bc, hc)):
         if b == h:
             continue
         cid = _cid(h)
-        rk = (key, cid)
-        rec22 = _vis22_cell_rec(key, cid) if key in ('02', '16') else None
+        rid = cid if cid is not None else f'#{i}'
+        rk = (key, rid)
+        rec22 = _vis22_cell_rec(key, rid) if key in ('02', '16') else None
         diff = {k for k in set(b) | set(h) if b.get(k) != h.get(k)}
         if key in ('02', '16') and rk not in VIS17_CELL_SHA and rec22 is None \
                 and diff <= {'outputs', 'execution_count'}:

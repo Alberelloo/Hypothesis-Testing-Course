@@ -685,6 +685,7 @@ GUARD_ALLOWED = {
         'fn:test_vis87_detectors_weakening_is_caught'},
     'tests/test_VIS07.py': {'var:VIOLATION_LIMITS', 'fn:test_inv_vis67_report_baselines_preview_consistent'},
     'tests/test_VIS08a.py': {'var:TOOL_SHA', 'fn:test_inv_vis95_manifests_fresh_and_tool_sha',
+                             'fn:test_inv_vis93_base64_moved_to_assets',
                              'fn:test_inv_vis96_report_baselines_preview',
                              # VIS-20: VIS-97 допуск VIS20-sha, VIS-99 53/36 + новые 02/16-ячейки
                              'fn:_vis99_slideshow_problems',

@@ -553,8 +553,12 @@ def test_inv_vis93_base64_moved_to_assets():
     size_now = {k: _nb_path(k).stat().st_size for k in KEYS}
     size_pre = {k: len(_show(PRE, _nb_rel(k))) for k in ('02', '05')}
     extracted = sum((_nb_path(k).parent / rel).stat().st_size for k, rel in BASE64_FILES)
-    assert size_pre['02'] - size_now['02'] + size_pre['05'] - size_now['05'] >= int(0.8 * extracted), \
-        (size_pre, size_now, extracted)
+    # VIS-22: outputs фигурных ячеек 02 перевыполнены (легенды наружу → выше холст PNG), вес JSON 02 вырос;
+    # эффект извлечения base64 («вес JSON упал») — исторический факт закрывающего коммита VIS-08a; на текущем
+    # дереве — отсутствие inline-base64 (vis93_base64_problems), наличие assets/ и ссылок в markdown (выше).
+    size_closing = {k: len(_show(VIS08A_CLOSING, _nb_rel(k))) for k in ('02', '05')}
+    assert size_pre['02'] - size_closing['02'] + size_pre['05'] - size_closing['05'] >= int(0.8 * extracted), \
+        (size_pre, size_closing, extracted)
 
 
 def test_inv_vis93_detector_left_base64_caught():
@@ -748,7 +752,7 @@ def test_inv_vis96_report_baselines_preview():
     assert set(report['violations']) == {'kegel', 'foreign_color', 'aspect_non_d3',
                                          'duplicate_static_interact', 'missing_paragraph'}
     baseline = viz.load_baseline()
-    assert baseline.get('schema') == 1 and baseline.get('after') in {'VIS-02b', 'VIS-16', 'VIS-17'}, baseline.get('after')
+    assert baseline.get('schema') == 1 and baseline.get('after') in {'VIS-02b', 'VIS-16', 'VIS-17', 'VIS-22'}, baseline.get('after')
     assert viz.ratchet_problems(report['violations'], baseline['violations']) == [], \
         'нарушения выросли против tests/fixtures/viz-figures-baseline.json (VIS-17)'
     pilot_baseline = json.loads((ROOT / 'tests' / 'fixtures' / 'viz-figures-pilot-baseline.json').read_text(
@@ -869,13 +873,22 @@ def test_inv_vis97_core_layer_and_sources():
             v20sha = ai._vis20_cell_sha(key, rid)
             if v20sha is not None and _sha(_src(c)) == v20sha:
                 continue   # VIS-20: ячейка не из записи VIS-08a, состояние проверяет слой VIS-20
+            v22sha = ai._vis22_cell_sha(key, rid)
+            if v22sha is not None and _sha(_src(c)) == v22sha:
+                out22 = {k for k in set(p) | set(c) if k not in ('outputs', 'source', 'execution_count')
+                         and p.get(k) != c.get(k)}
+                assert not out22, (key, rid, out22)   # VIS-22: состояние ячейки проверяет слой VIS-22
+                continue
             rec = ai._pinned_vis08a_cells(key).get(rid)
-            if rec is not None and _sha(_src(c)) in (rec['sha256'], ai._vis20_cell_sha(key, rid)):
+            if rec is not None and _sha(_src(c)) in (rec['sha256'], ai._vis20_cell_sha(key, rid),
+                                                      ai._vis22_cell_sha(key, rid)):
                 out = {k for k in set(p) | set(c) if k not in ('outputs', 'source') and p.get(k) != c.get(k)}
                 assert not out, (key, rid, out)
                 if p.get('cell_type') != 'code':
                     assert p.get('outputs') == c.get('outputs') or 'outputs' not in p, (key, rid)
                 continue
+            if {k for k in set(p) | set(c) if p.get(k) != c.get(k)} <= {'outputs', 'execution_count'}:
+                continue   # VIS-22: outputs фигурных ячеек перевыполнены (source не менялся)
             assert p == c, (key, i, rid)
     # ровно 5 interact-ячеек слоя (Т.2)
     interact_ids = {('02', '#34'), ('02', '#40'), ('04', '#16'), ('04', '#37'), ('04', '#75')}
