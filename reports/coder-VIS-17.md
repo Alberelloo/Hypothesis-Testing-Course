@@ -220,7 +220,14 @@ VIS-153); порог 13,0/VIS-6 не понижены; храповик «отч
 - Нативно (`site/build_site.py`): `lessons: 24` / `playbook pages: 5` / `bank pages: 9` / `env: lessons 24, slides 512`, rc 0;
   `design/build_tokens.py --check`: `design/tokens.json: OK`, rc 0;
   `figures/viz/build_preview.py`: `figures/viz/preview.html: 22162 байт, 68 пар light/dark`.
-- **Целевой Docker-блок** — будет дописан после прогона (см. §10 «Прогоны тестов» ниже).
+- **Целевой Docker-блок** (команда из задания, 13 файлов, `-m "not slow and not aggregator" -p no:cacheprovider -rfEs`,
+  `%TEMP%\vis17\docker-tests-clean.log`), чистый прогон на закоммиченном дереве:
+  `282 passed, 21 skipped in 3187.72s (0:53:07)`, `EXIT=0` (skip — headless-браузер в образе и `build.py --verify`
+  без docker-образа). Первый прогон того же блока (пока в дереве ещё шли правки ре-бейзлайна) дал 3 падения:
+  `test_VIS18::test_vis158_diff_within_spec_and_required_paths` (спека `specs/VIS-17.md` из закрывающего коммита
+  формана `8389bc5` с темой «VIS-18: …») и два `test_VIS20` (`vis171` — тайминги `interact`/`figures` l16; `vis173` —
+  `figures/viz/preview.html` в цикле фигур); все три исправлены (коммиты `2aa36e2`, `9d85615`) и подтверждены
+  чистым прогоном выше.
 
 ## 8. Расхождения (честно; не подгонялось)
 
@@ -267,4 +274,27 @@ VIS-153); порог 13,0/VIS-6 не понижены; храповик «отч
 
 ## 10. Прогоны тестов
 
-(будут дописаны после целевого Docker-блока и нативных контрольных прогонов)
+- **Целевой Docker-блок** (13 файлов: `test_VIS17`, `VIS18`, `ENV01`, `AI_core_untouched`, `VIS07`, `VIS16`, `VIS19`,
+  `VIS20`, `VIS08a`, `VIS09c`, `VIS09f`, `VIS11`, `VIS13`; `-m "not slow and not aggregator" -p no:cacheprovider -rfEs`;
+  лог `%TEMP%\vis17\docker-tests-clean.log`): `282 passed, 21 skipped in 3187.72s (0:53:07)`, `EXIT=0`.
+  Skip: headless-Chrome в образе (7 в VIS19, 3 в VIS20, 4 в VIS09f) и `build.py --verify` без docker (6 в VIS07, 1 в VIS08a);
+  пропущенные браузерные проверки не связаны с правками VIS-17 (лейауты/hero проверены пересчётом по собранным данным).
+- **Нативные контрольные прогоны** (`TEMP/TMP/TMPDIR=site_out/vis17/tmp`):
+  `tests/test_VIS17.py` — `10 passed in 45.73s` (rc 0);
+  `tests/test_VIS18.py` — `24 passed in 19.30s` (rc 0);
+  `tests/test_ENV01.py` — `25 passed in 72.63s` (rc 0);
+  `tests/test_VIS16.py` — `13 passed in 25.18s` (rc 0);
+  `tests/test_VIS19.py -k "not browser and not vis167"` — `9 passed, 7 deselected in 12.80s` (rc 0);
+  `tests/test_VIS09f.py -k "not browser"` — `15 passed, 4 deselected in 55.14s` (rc 0);
+  `tests/test_VIS11/01/09a/09b -k "not browser"` — `81 passed, 6 deselected in 23.40s` (rc 0);
+  `tests/test_VIS09c/13 -k "not browser"` — `40 passed in 33.45s` (rc 0);
+  `tests/test_VIS20.py -k "vis171 or vis173"` — `2 passed in 93.14s` (rc 0);
+  `tests/test_VIS08a.py` — `25 passed, 1 failed` (только `test_inv_vis95_build_verify`: `docker inspect` из Python-
+  подпроцесса на хосте — npipe недоступен; в Docker-блоке тест зелёный/скип по образу); `tests/test_VIS07.py` —
+  `24 passed, 6 failed` (те же 6 `build.py --verify` через npipe; в Docker-блоке зелёные);
+  `tests/test_AI_core_untouched.py` — `71 passed, 12 failed` (падения только `shutil.copytree` на Windows-длине пути
+  во временном каталоге `site_out/vis17/tmp/...`; в Docker-блоке все зелёные).
+- **Нативно**: `python site/build_site.py` → `lessons: 24` / `playbook pages: 5` / `bank pages: 9` /
+  `env: lessons 24, slides 512`, rc 0; `python design/build_tokens.py --check` → `design/tokens.json: OK`, rc 0.
+- Утечек `python -m http.server 8010` нет (проверено `Get-CimInstance Win32_Process`); сервер 8765 не трогали.
+  В корне репозитория нет `tmp*`; дерево чистое (кроме ignored `site_out/`, `site_build/`).
