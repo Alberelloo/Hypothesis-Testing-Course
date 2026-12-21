@@ -1336,9 +1336,10 @@ def test_vis162_browser_figures_all_slides(built_site, page_facts):
     mut = copy.deepcopy(facts)
     mut['l16']['13']['cellsInfo'][0]['imgs'][0]['h'] = 200
     assert _figure_page_problems(mut, datas, tokens), 'уменьшение 16-13 не поймано'
-    mut = copy.deepcopy(facts)
-    mut['l02']['6']['layout'] = 'text'
-    assert facts['l02']['6']['layout'] == 'hero'
+    for slug, n in (('l02', 6), ('l16', 16)):
+        mut = copy.deepcopy(facts)
+        mut[slug][str(n)]['layout'] = 'text'
+        assert _figure_page_problems(mut, datas, tokens), f'hero→text ({slug}-{n}) не пойман'
     # hero→text в данных ловится сверкой списка героев и пересчётом
     recomputed = _recompute_layouts(datas['l02'], _load_build())
     mut_data = copy.deepcopy(datas)
@@ -1610,6 +1611,18 @@ def _recompute_layouts(data, build):
     return out
 
 
+def _grid_scope_problems(css):
+    """VIS-165: все правила .deck-figure-grid (контейнер и img) — только под [data-layout="text"]."""
+    problems = []
+    grid = [(sel, decls) for sel, decls in _css_rules(_css_slide_block(css)) if '.deck-figure-grid' in sel]
+    if not any('display: grid;' in d for _s, d in grid):
+        problems.append('нет правила .deck-figure-grid с display: grid')
+    for sel, _decls in grid:
+        if 'data-layout="text"' not in sel:
+            problems.append(f'сетка вне text: {sel}')
+    return problems
+
+
 def _layout_js_problems(js):
     problems = []
     if 'slide.layout' not in js:
@@ -1763,9 +1776,13 @@ def test_vis165_layouts_and_registries(built_site):
                                                          "canvas.dataset.layout = slide.figures > 1 ? 'columns' : 'text';", 1)
     assert _layout_js_problems(mut_js), 'литерал layout в JS не пойман'
     # сетка вне text: CSS без [data-layout="text"]
+    assert _grid_scope_problems(css) == [], _grid_scope_problems(css)
     bad_css = css.replace('.deck-canvas[data-layout="text"] .deck-figure-grid {',
                           '.deck-canvas .deck-figure-grid {', 1)
-    assert bad_css != css
+    assert bad_css != css and _grid_scope_problems(bad_css), 'сетка вне text не поймана'
+    bad_css = css.replace('.deck-canvas[data-layout="text"] .deck-body .deck-figure-grid figure.figure-svg img',
+                          '.deck-canvas .deck-body .deck-figure-grid figure.figure-svg img', 1)
+    assert bad_css != css and _grid_scope_problems(bad_css), 'img-правило сетки вне text не поймано'
     # columns_max изменён
     bad_tokens = json.loads(json.dumps(tokens))
     bad_tokens['slide']['layout']['columns_max'] = 3
