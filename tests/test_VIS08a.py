@@ -1072,26 +1072,21 @@ def _all_notebooks():
     return sorted(p for p in COURSE.glob('*/lecture.ipynb')) + sorted(p for p in COURSE.glob('*/practice.ipynb'))
 
 
-
-
-def _vis20_new_16(ai):
-    """id 13 новых fragment-ячеек VIS-20 в 16 (список из specs/VIS-20.md §5.4)."""
-    import importlib.util as _ilu
-    sp = _ilu.spec_from_file_location('vis09f_for_vis08a', str(TESTS / 'test_VIS09f.py'))
-    mod = _ilu.module_from_spec(sp)
-    sp.loader.exec_module(mod)
-    return list(mod.VIS20_NEW_16)
-
 def _vis99_slideshow_problems(cur, pre, key, ai):
     """VIS-99 (VIS-20): metadata.slideshow не-пилотов равен PRE; 02/16 — PRE + роли VIS09F + роли VIS-20
     (02: 3 fragment + 2 slide VIS09F + 9 fragment VIS-20 = 53; 16: ObB5JDRHXL_Z fragment, 13 VIS-20 fragment,
     b10d-estimate-res-md-2 — fragment = 36)."""
     # VIS-20: помеченных ячеек — 02: 53, 16: 36 (контроль счётчиков VIS-99)
+    import importlib.util as _ilu
+    _sp = _ilu.spec_from_file_location('vis09f_for_vis08a', str(TESTS / 'test_VIS09f.py'))
+    _mod = _ilu.module_from_spec(_sp)
+    _sp.loader.exec_module(_mod)
+    new16 = list(_mod.VIS20_NEW_16)
     problems = []
     if key in ('02', '16'):
         if key == '16':
             # VIS-20: 13 новых ячеек 16 вне ядра (не в INSERTED_CELL_IDS) — из проекции их исключаем отдельно
-            skip16 = set(_vis20_new_16(ai))
+            skip16 = set(new16)
             cur_cells = [c for c in cur['cells'] if ai._cell_id(c) not in skip16]
             cur_proj = ai._base_pos_cells({**cur, 'cells': cur_cells}, key)
         else:
@@ -1117,9 +1112,7 @@ def _vis99_slideshow_problems(cur, pre, key, ai):
         else:
             new = {'b10d-estimate-res-md-2': {'metadata': {'slideshow': {'slide_type': 'fragment'}}}}
             new.update({cid: {'metadata': {'slideshow': {'slide_type': 'fragment'}}}
-                        for (k, cid), rec in ai.PINNED_EDITS_VIS20['new'].items() if k == '02'})
-            new.update({cid: {'metadata': {'slideshow': {'slide_type': 'fragment'}}}
-                        for cid in _vis20_new_16(ai)})
+                        for cid in new16})
         for cid, rec in new.items():
             hits = [c for c in cur['cells'] if ai._cell_id(c) == cid]
             if len(hits) != 1:

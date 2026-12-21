@@ -90,7 +90,6 @@ VIS09F_SOURCES = {
     '16_14': '97e423396240816488ca66ea72fb663c60bb849dc6438a79a33efb7f38b9e66f',
     '16_15': 'fd8603bcf4cf3d2a95f4c81d5f14b6a0df72b68802128ebc5a0041a1c9c5b990',
 }
-
 # VIS-20: 13 новых fragment-ячеек 16 и изменённые существующие (source) — слой ядра только для 02, здесь 16.
 VIS20_NEW_16 = (
     'vis20-16-essence', 'vis20-16-types-plan', 'vis20-16-model-defs', 'vis20-16-method-analysis',
@@ -107,14 +106,11 @@ VIS20_16_SOURCES = {
     'b10d-estimate-res-md-2': 'fd8603bcf4cf3d2a95f4c81d5f14b6a0df72b68802128ebc5a0041a1c9c5b990',
     'NC2Gv9JnmvCn': '9d4c8d23a132ebb772cbd74028d1dbe4547aa0c93b629bbd872a487f9839b463',
 }
-
-
 def _vis20_02_sha(cid):
     """sha256 source VIS-20 записи 02 (из слоя test_AI_core_untouched) или None."""
     import test_AI_core_untouched as ai
     rec = ai.PINNED_EDITS_VIS20['cells'].get(('02', cid))
     return rec.get('sha256') if rec is not None else None
-
 VIS09F_142_IDS = {'ux2SehMCKRT6', 'ZM2mdk8vdkwn', '0TbNDT6sd4LV', 'ObB5JDRHXL_Z'}
 FIG_MIMES = ('image/png', 'image/svg', 'image/svg+xml', 'application/vnd.plotly.v1+json')
 WIDGET_MIME = 'application/vnd.jupyter.widget-view+json'
@@ -2101,8 +2097,6 @@ def test_inv_134_boundary_f2_paths():
     assert [p for p in paths if any(re.search(rx, p) for rx in F2_FORBIDDEN_RX)] == [], \
         f'f2 запрещённые пути: {[p for p in paths if any(re.search(rx, p) for rx in F2_FORBIDDEN_RX)]}'
 
-
-
 def _vis20_subset_problems(key, rel, closing):
     """VIS-20: изменения ноутбука 02/16 относительно снимка закрывающего VIS-09f лежат ровно в записях VIS-20
     (source изменённых ячеек = зарегистрированный sha256; новый состав = прежний + новые ячейки VIS-20)."""
@@ -2344,7 +2338,6 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
                  r'^reports/(coder|tester|reviewer)-VIS-20\.md$', r'^reports/cycles/VIS-20-.*\.json$'):
         assert rx.count(item) == 1, (item, rx.count(item))
     assert _line_diff_counts(base_env01, cur_env01) == (32, 0), _line_diff_counts(base_env01, cur_env01)
-
 
 def test_inv_vis134_detector_synthetic_history(tmp_path):
     """VIS-134, детектор на синтетической истории: окно `VIS-09f:` без учётных коммитов; коммит задачи с

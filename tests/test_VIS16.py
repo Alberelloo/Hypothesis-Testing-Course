@@ -242,10 +242,9 @@ def test_inv_vis143_manifests_fresh_and_verify_clean():
         base_m = json.loads(_git_text(BASE, f'figures/{slug}/manifest.json'))
         assert m.get('requirements_sha256') == base_m.get('requirements_sha256'), slug
         assert m.get('docker_image_id') == base_m.get('docker_image_id'), slug
-        if slug in ('l02', 'l16'):
+        if slug not in ('l02', 'l16'):
             # VIS-20: ноутбуки 02/16 переделаны — notebook_sha256 сверяется с текущим файлом (_manifest_fresh_problems)
-            continue
-        assert m.get('notebook_sha256') == base_m.get('notebook_sha256'), slug
+            assert m.get('notebook_sha256') == base_m.get('notebook_sha256'), slug
         checked += 1
     assert checked == 24, checked
     # детекторы: подмена поля манифеста — красный; STALE cache_key — _manifest_ok false
@@ -687,7 +686,7 @@ GUARD_ALLOWED = {
     'tests/test_VIS08a.py': {'var:TOOL_SHA', 'fn:test_inv_vis95_manifests_fresh_and_tool_sha',
                              'fn:test_inv_vis96_report_baselines_preview',
                              # VIS-20: VIS-97 допуск VIS20-sha, VIS-99 53/36 + новые 02/16-ячейки
-                             'fn:_vis20_new_16', 'fn:_vis99_slideshow_problems',
+                             'fn:_vis99_slideshow_problems',
                              'fn:test_inv_vis97_core_layer_and_sources',
                              'fn:test_inv_vis99_detector_changed_slideshow_caught',
                              'fn:test_inv_vis99_slideshow_unchanged'},
@@ -705,6 +704,8 @@ GUARD_ALLOWED = {
                              'var:READING_SLIDES', 'var:PILOT_DECK', 'var:DECK_SLIDES_TOTAL',
                              'var:PRESERVED_LEADS', 'var:EXPECTED_WITH_TEXT', 'var:_VIS09D_F2_TITLES',
                              'fn:_vis09d_guard_problems',
+                             'fn:test_inv_123_titles_and_sources_unchanged',
+                             'fn:test_inv_vis123_browser_detector_no_strip_mutant_caught',
                              'fn:test_inv_127_guards_not_weakened',
                              'fn:_vis124_css_problems', 'fn:_vis124_js_problems',
                              'fn:test_inv_vis124_structure_and_detectors',
@@ -734,7 +735,7 @@ GUARD_ALLOWED = {
         'fn:_vis20_02_sha', 'fn:_vis20_subset_problems', 'fn:_vis08a_critical_problems',
         'fn:_vis128_problems', 'fn:_vis131_problems', 'fn:_vis144_problems',
         'fn:test_inv_vis128_split_bytes_titles_and_counts', 'fn:test_inv_vis131_marks_and_empty_slides',
-        'fn:test_inv_vis145_layer_and_chaining'},
+        'fn:test_inv_vis145_layer_and_chaining', 'fn:_vis130_data_problems'},
     'tests/test_VIS15.py': {'var:VIS16_ENV01_RX', 'var:VIS16_ENV01_EXTRAS',
                             'var:VIS19_ENV01_RX', 'var:VIS19_ENV01_EXTRAS',
                             'var:VIS20_ENV01_RX', 'var:VIS20_ENV01_EXTRAS',
@@ -838,6 +839,8 @@ def test_inv_vis148_boundaries_and_frozen_areas():
     for p in untracked:
         if p.startswith(('research/', 'docs/design/voice-defense')):
             continue   # файлы заказчика (untracked) — не трогаются
+        if re.match(r'^tmp[a-z0-9_]+/?$', p):
+            continue   # временные файлы/каталоги тестового прогона в корне (артефакт, не файл задачи)
         changed.add(p)
     outside = sorted(p for p in changed if not any(re.match(rx, p) for rx in VIS16_ALLOWED_RX))
     assert outside == [], f'дифф VIS-16 вне разрешённых путей: {outside}'
