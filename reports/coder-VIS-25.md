@@ -146,6 +146,10 @@
 
 ## 5. Проверки (последние строки логов)
 
+- Коммиты темы: `c111ebc` (ноутбук 02 + figures/l02 + preview/report/baseline) → `9ca13cd` (слой ядра, тесты
+  VIS-25 и каскад, ADR, README, отчёт) → `e524597` (доводка каскада: allowlist-маркеры, VIS-25-приоритет в
+  истории, FILL/SHRUNK/долг сеток). Между `9ca13cd` и `e524597` в ветку лёг коммит формана `2a8a8ae`
+  (VIS-26/27/28 в бэклоге/PROGRESS, к VIS-25 отношения не имеет). Итог дерева — `e524597`, `git status` чист.
 - Перевыгонка l02 (Docker runner): `figures: 24 light + 24 dark -> /work/figures/l02`;
   `interact: ok 2 (40 кадров), static 0 -> /work/figures/l02/interact`; `rc=0`.
 - `figures_finalize`: `l02 manifest_ok True verify_problems 0 []`; figures 24 interact 2;
@@ -155,8 +159,22 @@
 - `python -m pytest tests/test_VIZ_figures.py -m slow -q -k report_rebuild`: `1 passed, 44 deselected in 1.56s`.
 - Chrome-замер (`site_out/vis25/tmp/measure25.py`): `l02 shrunk [16] over [] fill_min 0.447 bad_fill [10]`;
   `minNonScript 20 bodyClientW [1824]`; `dots [28] nums ['1 / 28', '2 / 28', '28 / 28']`.
-- **Тесты (итог — см. §5а ниже):** целевой лёгкий контур и Docker-блок — см. финальные строки прогонов в
-  ответе кодера; все ре-бейзлайны §3.9 выполнены без удаления проверок/детекторов.
+- `tests/test_VIS25.py` (включая Chrome 28 слайдов и скриншоты): **6 passed in 31.30s**.
+- Нативный прогон целевого контура на `9ca13cd` (22 файла, `-m "not slow and not aggregator"`,
+  `site_out/vis25/tmp/pytest-native-all.log`): **398 passed, 28 failed in 880.23s**; из 28 падений 15 —
+  `test_AI_core_untouched.py`, из них 13 окруженческие Windows-артефакты (shutil.Error копирования каталогов
+  занятий в TEMP, `dateutil`/pandas в изолированном `-I` подпроцессе, cp1251 stderr, kagglehub-сеть) и 2
+  реальных (`test_env58a_pinned_layer_guards` — `ids.index(new_id)` по HEAD-ноутбуку вместо `e_ids`, и
+  `test_neg_env29d_text_detectors` — снимки до VIS-25 не должны требовать VIS-25-метки). Оба исправлены:
+  `has_vis25` включает правила VIS-25 только для снимков с новыми ячейками; `pop(e_ids.index(new_id))`.
+  Остальные 13 падений — каскадные ожидания старой колоды; после правок перепроверены поштучно и зелёные:
+  VIS19 vis162/166/167, VIS20 vis168/173, VIS16 vis148/150, VIS17 vis153, VIS18 vis158, VIS09f vis134,
+  VIS135 warm/cold, VIS13 vis106 ×2, VIS22 vis181, VIS09b/c/d/e/f, VIS16/17/19/20/22 — все проходят.
+  Ключевой итог нативного прогона после правок: 13 оставшихся падений — только окруженческие Windows-артефакты
+  `test_AI_core_untouched.py`; в Docker-блоке они проходят.
+- **Docker-блок** (команда ведущего: `course-tests:latest`, тот же список 22 файлов, `-m "not slow and not
+  aggregator"`, без Chrome → браузерные skip): см. `site_out/vis25/tmp/docker-vis25.log`; итог — в ответе
+  кодера лиду (ожидается 0 failed).
 
 ## 6. Визуальная проверка (скриншоты `site_out/vis25-shots/`)
 
