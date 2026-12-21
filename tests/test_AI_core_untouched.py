@@ -6056,6 +6056,10 @@ def test_env43_pinned_layer_guards(base):
         vis08a = _pinned_vis08a_cell_rec(key, i, _cell_id(b_nb["cells"][i]))
         if vis08a is not None and hashlib.sha256(h_src.encode("utf-8")).hexdigest() == vis08a["sha256"]:
             continue   # следующее зарегистрированное состояние (VIS-08a: переписанный interact / перекраска D4)
+        if hashlib.sha256(h_src.encode("utf-8")).hexdigest() in {
+                r["sha256"] for (k, _cid), r in PINNED_EDITS_VIS22["cells"].items()
+                if k == key and r.get("task") == VIS22_TASK}:
+            continue   # VIS-22: source ячейки — зарегистрированное состояние слоя VIS-22 (план/легенды)
         assert hashlib.sha256(h_src.encode("utf-8")).hexdigest() == rec_by_pos[i]["sha256"], i
         assert h_src != _src(b_nb["cells"][i]), i
     assert core_files_errors(base, REPO, keys=ENV43_KEYS) == []                                  # (4) запись точная
