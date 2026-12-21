@@ -544,6 +544,12 @@ BLOCKS = (
         '^reports/(coder|tester|reviewer)-VIS-22\\.md$',
         '^reports/cycles/VIS-22-.*\\.json$',
     )),
+    ('VIS-25', (
+        '^specs/VIS-25\\.md$',
+        '^tests/test_VIS25\\.py$',
+        '^reports/(coder|tester|reviewer)-VIS-25\\.md$',
+        '^reports/cycles/VIS-25-.*\\.json$',
+    )),
     ('VIS-18', (
         '^specs/VIS-18\\.md$',
         '^tests/allowlist_registry\\.py$',
@@ -680,7 +686,7 @@ BLOCK_COMMENTS = {
 
 # Исторические блоки (всё, кроме добавляемых задач: VIS-17 и последнего VIS-18) — снимок дедупликации
 # ALLOWED_RX @ f4a19f6. Блок VIS-17 вставлен перед VIS-18 (VIS-18 остаётся последним).
-FROZEN = tuple((name, rxs) for name, rxs in BLOCKS if name not in ('VIS-17', 'VIS-22', 'VIS-18'))
+FROZEN = tuple((name, rxs) for name, rxs in BLOCKS if name not in ('VIS-17', 'VIS-22', 'VIS-25', 'VIS-18'))
 
 def allowed_rx_of(src):
     """Литеральный список `ALLOWED_RX` из исходника test_ENV01.py (AST верхнего уровня).
