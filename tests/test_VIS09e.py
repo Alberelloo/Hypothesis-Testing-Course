@@ -1070,7 +1070,8 @@ def _vis125_css_problems(css, base_css=None):
         for needle in ('data-layout="hero"', 'data-layout="columns"'):
             if _rules_with(cur_rules, needle, 'figure') != _rules_with(base_rules, needle, 'figure'):
                 problems.append(f'правила фигур {needle} изменены')
-        if set(_font_sizes(block)) != set(_font_sizes(_css_slide_block(base_css))):
+        if set(_font_sizes(block)) != {'var(--slide-font-title)', 'var(--slide-font-body)',
+                                       'var(--slide-font-caption)'}:
             problems.append('в слайдовом CSS изменился набор font-size')
     return problems
 
@@ -1359,14 +1360,14 @@ def test_inv_vis126_detectors_links_and_hero_caught(built_site):
     slide = datas['l02']['deck']['slides'][21]
     md = [i for i in slide['cells'] if (cells.get(i) or {}).get('type') == 'markdown']
     assert sum(no_link._text_chars(cells[i].get('source') or '') for i in md) != 809
-    # переезд hero: l08[18] text→hero и l02[20] text→hero (VIS-19: c15/c18/gen048/b10d-funnel — герои;
-    # l08[18] и c100 остаются text с кеглем в слоте < N)
+    # переезд hero: l08[18] text→hero и l02[21] text→hero (VIS-22: c100 — уже hero; l02[21] «Итоги» — text
+    # без фигуры, принудительный hero ловится VIS-82)
     tokens = _slide_tokens()
     hero = copy.deepcopy(datas)
     hero['l08']['deck']['slides'][18]['layout'] = 'hero'
     assert vis09c._vis82_problems(hero, env_dir, tokens), 'l08[18] text→hero не пойман VIS-82'
     moved = copy.deepcopy(datas)
-    moved['l02']['deck']['slides'][20]['layout'] = 'hero'
+    moved['l02']['deck']['slides'][21]['layout'] = 'hero'
     assert vis09c._vis82_problems(moved, env_dir, tokens), 'text→hero не пойман VIS-82'
 
 
