@@ -223,6 +223,13 @@ def _legend_count(labels):
     return len(labels)
 
 
+def _vis181_legend_problems(svg_text, want):
+    """VIS-181 (анти-чит): число групп `legend_*` и наборы подписей (html.unescape) == эталону; [] — сохранены."""
+    labels = _legend_labels(svg_text)
+    got = [labels[g] for g in sorted(labels)]
+    return [] if got == want else [f'легенды изменены: {got!r} != {want!r}']
+
+
 def _aspect_svg(text):
     m = re.search(r'viewBox="0 0 ([0-9.]+) ([0-9.]+)"', text)
     return float(m.group(1)) / float(m.group(2)) if m else None
@@ -416,11 +423,10 @@ def test_vis177_uniform_body_font_static_and_browser(facts22):
     assert mut != css and _vis177_static_problems(tokens, mut, js), '.katex h3 = 48 при 32 не пойман'
     mut = css.replace('font-size: var(--slide-font-body);', 'font-size: 18px;', 1)
     assert mut != css and _vis177_static_problems(tokens, mut, js), 'литерал font-size 18px не пойман'
-    mut = css.replace('.deck-canvas[data-layout="title"] .deck-body {\n  flex: 0 1 auto;',
-                      '.deck-canvas[data-layout="title"] .deck-body {\n  flex: 0 1 auto;\n'
-                      '  font-size: var(--slide-font-lead);', 1) if 'var(--slide-font-lead)' in css else ''
-    if mut:
-        assert mut != css and _vis177_static_problems(tokens, mut, js), 'возврат lead-scoped правила не пойман'
+    anchor = '.deck-canvas[data-layout="title"] .deck-body {\n  flex: 0 1 auto;'
+    assert anchor in css, 'нет anchor для мутанта lead-scoped правила'
+    mut = css.replace(anchor, anchor + '\n  font-size: var(--slide-font-lead);', 1)
+    assert mut != css and _vis177_static_problems(tokens, mut, js), 'возврат lead-scoped правила не пойман'
     mut = js.replace("const SHRINK_VARS = ['--slide-font-title', '--slide-font-body'];",
                      "const SHRINK_VARS = ['--slide-font-title', '--slide-font-caption', '--slide-font-body'];", 1)
     assert mut != js and _vis177_static_problems(tokens, css, mut), 'caption в SHRINK_VARS не пойман'
@@ -924,9 +930,8 @@ def test_vis181_legends_outside_static(built_site):
         slug = 'l16' if stem in ('gen048', 'b10d-estimate', 'b10d-funnel') else 'l02'
         for side in ('light', 'dark'):
             text = _svg_text(slug, f'{stem}-{side}.svg')
-            labels = _legend_labels(text)
-            got = [labels[g] for g in sorted(labels)]
-            assert got == want, (slug, stem, side, got)
+            probs_leg = _vis181_legend_problems(text, want)
+            assert probs_leg == [], (slug, stem, side, probs_leg)
     # манифесты/sha/min_font/aspect
     for slug in ('l02', 'l16'):
         man = _fig_manifest(slug)
@@ -991,11 +996,13 @@ def test_vis181_legends_outside_static(built_site):
     t17w = t17
     narrow = t17w._narrow_viewbox(new, factor=0.6)
     assert _vis181_svg_problems('l02', 'mu', narrow), 'суженный viewBox не пойман'
+    want_chi = WANT_LEGENDS['JNAjYPDtFpqr']
+    assert _vis181_legend_problems(new, want_chi) == []
     no_leg = new.replace('<g id="legend_1">', '<g id="notlegend_1">', 1)
-    assert _all_legend_groups(no_leg) != _all_legend_groups(new), 'удаление легенды не распознано'
-    labels = _legend_labels(new)
-    labels['legend_1'] = labels['legend_1'][:-1]
-    assert labels != _legend_labels(new), 'смена подписи не распознана'
+    assert no_leg != new and _vis181_legend_problems(no_leg, want_chi), 'удаление легенды не поймано'
+    bad_caption = new.replace('Ожидание (контроль)', 'Ожидание (контр.)', 1)
+    assert bad_caption != new and _vis181_legend_problems(bad_caption, want_chi), \
+        'смена подписи легенды не поймана'
     new_c100 = _svg_text('l02', 'c100-light.svg')
     assert not _vis181_svg_problems('l02', 'c100-light.svg', new_c100)
     # _deck_layout-мутант: aspect funnel ниже 2,4697 → hero теряется
