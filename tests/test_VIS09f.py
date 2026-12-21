@@ -79,8 +79,8 @@ DECK_SLIDES_TOTAL = 502
 SCHEMA_VERSION = 2
 # f2: sha256 файлов ноутбуков 02/16 после разбивки/меток/metadata.id (замер после правки, 2026-12-20)
 VIS09F_NB_SHA = {
-    '02': '620a1aa0be63061351f8d330d4f44dd02b211dece0c43ebc280fbe45a6b8caae',
-    '16': 'a69667e15340d9c69005df300b08d383461793462edd99a1f7844715cbcaae03',
+    '02': 'c89c2aba7d467a4a96e36c1e5f51962a210600061ddcefcd2f98acb1b643bc06',
+    '16': 'dd0dee3012ae21819abf1310be9522c418dfe761e384139647049109fbdaae4c',
 }
 # f2: sha256 source частей разбивки (Т.1 specs/VIS-09f.md, круг 2)
 VIS09F_SOURCES = {

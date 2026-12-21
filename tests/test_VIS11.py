@@ -605,7 +605,7 @@ def test_vis84_detectors_mutants_are_caught():
     assert any('502' in p for p in vis84_problems(mutant, build))
     mutant = adr34.replace(d31, d31.replace('`deck_slides` — 502', '`deck_slides` — 500', 1), 1)
     assert mutant != adr34
-    assert any('500' in p for p in vis84_problems(mutant, build))
+    assert any('устаревшие' in p or '500' in p for p in vis84_problems(mutant, build))
     # (6b) нет 44/23 и hero в корпусе 4/раскладок/слота
     mutant = adr34.replace(d31, d31.replace('53/36', '44/23', 1), 1)
     assert mutant != adr34

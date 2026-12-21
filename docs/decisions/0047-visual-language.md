@@ -226,7 +226,7 @@ ADR 0036 D8).
   1824. `env/build.py`: `_deck_layout`, `_cell_figure_count`, `_deck_section`, `SLIDE_HERO_HEIGHT_FRAC = 0.65`,
   `SLIDE_HERO_BODY_H = 851.6`; иначе фигура остаётся на слайде, а layout — `text` (VIS-82/133). При N = 20 в
   корпусе 4 героя: `l02[6]` (`c15`), `l02[7]` (`c18`), `l16[10]` (`gen048`), `l16[15]` (`b10d-funnel`; до VIS-20 —
-  `l16[16]`, исторический факт VIS-19).
+  `l16[16]`, исторический факт VIS-19) — hero в корпусе 4.
 - **Автокегль (`autoShrink`, VIS-100, VIS-19):** при переполнении уменьшаются только `--slide-font-title/lead/body`
   ступенями 4 px; полы: title `N + 2·4` = 28, lead `N + 4` = 24, body `N` = 20; caption (20) не уменьшается. На каждом
   шаге `title > body` и `title ≥ lead ≥ body ≥ caption ≥ N`. KaTeX-пол `title ≥ 2N` и `hasKatex` **удалены**.

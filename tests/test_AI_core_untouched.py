@@ -2706,7 +2706,7 @@ PINNED_EDITS_VIS20 = {
                                              "metadata": {"id": "vis20-02-test-direction",
                                                           "slideshow": {"slide_type": "fragment"}}},
         ("02", "vis20-02-formalization-plan"): {"task": VIS20_TASK, "after": "yrhf9Bwpp1ul", "cell_type": "markdown",
-                                                 "sha256": "a9d3e52da03680be5a0eb17afa378e01b414b7ca0f9b3244119ffa255e798c72",
+                                                 "sha256": "0ffa8dcdde1f2e815b496b546a8c305821e75d42bf97d75faf089e8482dbf094",
                                                  "metadata": {"id": "vis20-02-formalization-plan",
                                                               "slideshow": {"slide_type": "fragment"}}},
         ("02", "vis20-02-metrics-plan"): {"task": VIS20_TASK, "after": "C7EexPnndybG", "cell_type": "markdown",
@@ -8676,8 +8676,8 @@ def test_vis08a_pinned_layer_guards(base, tmp_path):
     assert any("source на дереве не совпадает с зарегистрированным VIS-08a (sha256)" in e for e in errs), errs
 
     def restore_deleted(nb):
-        # VIS-09f f2: в raw-дереве 02 перед базовой позицией 41 вставлены 2 новые ячейки (позиции 6,7) → индекс 43
-        nb["cells"].insert(43, json.loads(json.dumps(b02["cells"][41])))
+        # VIS-09f f2 (+2) и VIS-20 (+8 до базовой позиции 41): удалённая ячейка возвращается на индекс 49 raw-дерева
+        nb["cells"].insert(49, json.loads(json.dumps(b02["cells"][41])))
 
     root = _vis08a_mutated(base, tmp_path, "02", restore_deleted)
     errs = _pinned_vis08a_layer_errors(base, head=root, keys=["02"])

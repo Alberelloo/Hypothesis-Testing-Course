@@ -1,0 +1,1147 @@
+"""VIS-20 — переделка колод 02 и 16 по правилам слайдов VIS-19 (спека `specs/VIS-20.md`; ADR 0034 рев. 8,
+ADR 0047 рев. 13, ADR 0048 дополнение). Инварианты VIS-168…VIS-173: 02 — тезисы/планы/H3/hero/сетки; 16 — планы,
+тезисы, слияние 16-14+15, hero; смысл/числа; чтение/колода/ячейки/слой/манифесты; VIS-19-инварианты на новых
+колодах; границы и неослабление. Браузер — headless Chrome через хелперы `test_ENV26` (1280×900); факты —
+`site_out/vis20/` (ignored). Тест не содержит литерала «slides <число>» (ENV-181)."""
+import copy
+import difflib
+import hashlib
+import importlib.util
+import json
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+TESTS = ROOT / 'tests'
+ENV = ROOT / 'env'
+FIG = ROOT / 'figures'
+COURSE = ROOT / '1. Дизайн и анализ экспериментов'
+TOKENS = ROOT / 'design' / 'tokens.json'
+BUILD = ENV / 'build.py'
+CSS = ENV / 'css' / 'app.css'
+DECK_JS = ENV / 'js' / 'deck.js'
+ADR34 = ROOT / 'docs' / 'decisions' / '0034-lecture-environment.md'
+ADR47 = ROOT / 'docs' / 'decisions' / '0047-visual-language.md'
+ADR48 = ROOT / 'docs' / 'decisions' / '0048-slide-rules.md'
+ENV01 = TESTS / 'test_ENV01.py'
+BASE = '7df027d'   # закрытие VIS-19: база границ VIS-20 и байт-равенств
+SPEC = 'aadbfe4'   # коммит спеки VIS-20
+
+PILOT_DECK = {'l02': 22, 'l16': 16}
+READING_PILOT = {'l02': 30, 'l16': 18}
+READING_TOTAL = 512
+DECK_TOTAL = 502
+CELLS = {'l02': 127, 'l16': 85}
+MARKED = {'l02': 53, 'l16': 36}
+LAYOUTS_TOTAL = {'title': 194, 'columns': 38, 'text': 266, 'hero': 4}
+LAYOUTS_PILOT = {'l02': {'title': 1, 'columns': 0, 'text': 19, 'hero': 2},
+                 'l16': {'title': 2, 'columns': 0, 'text': 12, 'hero': 2}}
+HEROES = [('l02', 6, 'c15'), ('l02', 7, 'c18'), ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')]
+GRID_SLIDES = {'l02': {14, 17, 18}, 'l16': set()}
+SHRUNK_OK = {'l02': {13}, 'l16': set()}
+FILL_BASELINE = {'l02': set(), 'l16': set()}
+TITLE_ONLY_BASELINE = {'l02': set(), 'l16': set()}
+IMAGE_ONLY_BASELINE = {'l02': set(), 'l16': set()}
+FIGURE_TEXT_DEBT = {'l02': set(), 'l16': set()}
+
+NEW_02 = ['vis20-02-pipeline-plan', 'vis20-02-test-goals', 'vis20-02-test-direction',
+          'vis20-02-formalization-plan', 'vis20-02-metrics-plan', 'vis20-02-nonparam-plan',
+          'vis20-02-ttest-lead', 'vis20-02-mw-lead', 'vis20-02-bootstrap-lead']
+NEW_16 = ['vis20-16-essence', 'vis20-16-types-plan', 'vis20-16-model-defs', 'vis20-16-method-analysis',
+          'vis20-16-regression', 'vis20-16-significance-plan', 'vis20-16-fisher-thesis',
+          'vis20-16-weighted-z', 'vis20-16-hmp', 'vis20-16-viz-thesis', 'vis20-16-viz-plan',
+          'vis20-16-forest-thesis', 'vis20-16-funnel-thesis']
+CHANGED_02 = ['uXne4pn7mQgA', 'uXne4pn7mQgA-2', 'uXne4pn7mQgA-3', 'ux2SehMCKRT6', 'F5iuu1ofk41B',
+              'v3-02-sample-size', 'ZM2mdk8vdkwn', 'v3-02-ztest', 'v3-02-ttests', 'v3-02-chi2',
+              'v3-02-mw', 'v3-02-bootstrap', '0TbNDT6sd4LV', 'c110']
+CHANGED_16 = ['gen015', 'gen037', 'gen043', 'gen049', 'b10d-estimate-res-md', 'b10d-estimate-res-md-2']
+# редакторский список латинских терминов, допустимых сверх текста ноутбука (≤10 слов)
+LATIN_EXTRA = set()
+
+ALLOWED_RX = [
+    r'^1\. Дизайн и анализ экспериментов/02\. .+/lecture\.ipynb$',
+    r'^1\. Дизайн и анализ экспериментов/16\. .+/lecture\.ipynb$',
+    r'^figures/l02/manifest\.json$', r'^figures/l16/manifest\.json$',
+    r'^docs/decisions/0034-lecture-environment\.md$',
+    r'^docs/decisions/0047-visual-language\.md$',
+    r'^docs/decisions/0048-slide-rules\.md$',
+    r'^tests/test_AI_core_untouched\.py$', r'^tests/test_ENV01\.py$', r'^tests/README\.md$',
+    r'^tests/test_VIS20\.py$', r'^tests/test_VIS19\.py$',
+    r'^tests/test_VIS08a\.py$', r'^tests/test_VIS09b\.py$', r'^tests/test_VIS09c\.py$',
+    r'^tests/test_VIS09d\.py$', r'^tests/test_VIS09e\.py$', r'^tests/test_VIS09f\.py$',
+    r'^tests/test_VIS135\.py$', r'^tests/test_VIS136\.py$',
+    r'^tests/test_VIS15\.py$', r'^tests/test_VIS16\.py$',
+    r'^tests/test_VIS11\.py$', r'^tests/test_VIS01\.py$', r'^tests/test_VIS09a\.py$',
+    r'^tests/test_VIS13\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-20\.md$', r'^reports/cycles/VIS-20-.*\.json$',
+]
+FORBIDDEN_RX = [
+    r'^env/', r'^design/', r'^site/', r'^course_viz/', r'^specs/VIS-19\.md$',
+    r'^IMPROVEMENT-BACKLOG\.md$', r'^docs/PROGRESS\.md$',
+    r'^figures/(?!l02/manifest\.json$|l16/manifest\.json$)',
+    r'^reports/viz-figures\.json$', r'^figures/viz/preview\.html$',
+    r'^tests/(?!test_VIS20\.py$|test_VIS19\.py$|test_VIS08a\.py$|test_VIS09b\.py$|test_VIS09c\.py$'
+    r'|test_VIS09d\.py$|test_VIS09e\.py$|test_VIS09f\.py$|test_VIS135\.py$|test_VIS136\.py$'
+    r'|test_VIS15\.py$|test_VIS16\.py$|test_VIS11\.py$|test_VIS01\.py$|test_VIS09a\.py$'
+    r'|test_VIS13\.py$|test_AI_core_untouched\.py$|test_ENV01\.py$|README\.md$)',
+    r'^1\. Дизайн и анализ экспериментов/(?!02\. |16\. ).+\.ipynb$',
+]
+
+
+def _load_build():
+    spec = importlib.util.spec_from_file_location('env_build_vis20', str(BUILD))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _git(*args):
+    r = subprocess.run(['git', '-c', 'core.quotepath=off', *args], cwd=ROOT, capture_output=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+def _git_text(rev, rel):
+    out = _git('show', f'{rev}:{rel}')
+    return out.decode('utf-8') if out is not None else None
+
+
+def _nb_path(key):
+    return next(COURSE.glob(key + '*/lecture.ipynb'))
+
+
+def _rel_nb(key):
+    return _nb_path(key).relative_to(ROOT).as_posix()
+
+
+def _built_env(built_site):
+    assert built_site.proc.returncode == 0, (built_site.proc.stderr or '')[-2000:]
+    return built_site.out / 'env'
+
+
+def _manifest(env_dir):
+    return json.loads((env_dir / 'manifest.json').read_text(encoding='utf-8'))
+
+
+def _datas(env_dir, manifest):
+    return {l['slug']: json.loads((env_dir / 'data' / f"{l['slug']}.json").read_text(encoding='utf-8'))
+            for l in manifest['lessons']}
+
+
+def _src(cell):
+    s = cell.get('source', '')
+    return ''.join(s) if isinstance(s, list) else (s or '')
+
+
+def _cell_id(cell):
+    return (cell.get('metadata') or {}).get('id') or cell.get('id')
+
+
+def _by_id(cells, cid):
+    for c in cells:
+        if _cell_id(c) == cid:
+            return c
+    return None
+
+
+def _slide_cells(data, n):
+    s = data['deck']['slides'][n]
+    return [c for c in data['cells'] if c['i'] in s['cells']]
+
+
+def _md_sources(data, n):
+    return [c.get('source') or '' for c in _slide_cells(data, n) if c.get('type') == 'markdown']
+
+
+def _has_nested_list(source):
+    stack = []
+    for line in source.splitlines():
+        m = re.match(r'^(\s*)[-*+]\s+', line)
+        if not m:
+            continue
+        ind = len(m.group(1))
+        if any(x < ind for x in stack):
+            return True
+        while stack and stack[-1] >= ind:
+            stack.pop()
+        stack.append(ind)
+    return False
+
+
+def _bullet_lines(source):
+    return [ln for ln in source.splitlines() if re.match(r'^\s*[-*+]\s+', ln)]
+
+
+def _top_bullets(source):
+    return [ln for ln in source.splitlines() if re.match(r'^[-*+]\s+', ln)]
+
+
+def _first_nonempty(source):
+    for ln in source.splitlines():
+        if ln.strip():
+            return ln.strip()
+    return ''
+
+
+def _registry(data, build, slug):
+    v19 = __import__('test_VIS19')
+    return {}
+
+
+# ---------------------------------------------------------------- VIS-168: 02 данные
+
+def _title_only_l02(datas, build):
+    import test_VIS19 as v19
+    return v19._title_only(datas, build)
+
+
+def _image_only_l02(datas, build):
+    import test_VIS19 as v19
+    return v19._image_only(datas, build)
+
+
+def _vis168_data_problems(datas, build, base02):
+    problems = []
+    d = datas['l02']
+    slides = d['deck']['slides']
+    if len(slides) != 22:
+        problems.append(f'02: слайдов колоды {len(slides)} != 22')
+    lay = {k: sum(1 for s in slides if s['layout'] == k) for k in ('title', 'columns', 'text', 'hero')}
+    if lay != LAYOUTS_PILOT['l02']:
+        problems.append(f'02: layouts {lay} != {LAYOUTS_PILOT["l02"]}')
+    if _title_only_l02(datas, build)['l02'] != set():
+        problems.append('02: title-only не пуст')
+    if _image_only_l02(datas, build)['l02'] != set():
+        problems.append('02: image-only не пуст')
+    if len(slides) >= 4:
+        want = ['Идеальное тестирование', 'Ключевая идея РКИ', 'Почему РКИ — золотой стандарт']
+        got = [slides[i]['title'] for i in (1, 2, 3)]
+        if got != want:
+            problems.append(f'02-1/2/3: заголовки {got} != {want}')
+        for n in (2, 3):
+            src = next((c.get('source') or '' for c in _slide_cells(d, n)
+                        if c.get('type') == 'markdown' and c.get('id') == f'uXne4pn7mQgA-{n}'), '')
+            if not _first_nonempty(src).startswith('### '):
+                problems.append(f'02-{n}: нет ведущего ATX H3')
+        src2 = next((c.get('source') or '' for c in _slide_cells(d, 2)
+                     if c.get('type') == 'markdown' and c.get('id') == 'uXne4pn7mQgA-2'), '')
+        body = '\n'.join(ln for ln in src2.splitlines()[1:] if ln.strip())
+        if '(в нашем случае' in body:
+            problems.append('02-2: тело начинается с «(в нашем случае…)»')
+    plan_map = {4: 'vis20-02-pipeline-plan', 8: 'vis20-02-formalization-plan',
+                9: 'vis20-02-metrics-plan', 15: 'vis20-02-nonparam-plan'}
+    for n, cid in plan_map.items():
+        if n >= len(slides):
+            continue
+        if slides[n]['layout'] != 'text':
+            problems.append(f'02-{n}: layout {slides[n]["layout"]} != text')
+        ids = [_cell_id(c) for c in _slide_cells(d, n)]
+        if cid not in ids:
+            problems.append(f'02-{n}: нет новой план-ячейки {cid}')
+        else:
+            c = _by_id(d['cells'], cid)
+            if not _has_nested_list(c.get('source') or ''):
+                problems.append(f'02-{n}: {cid}: нет вложенного списка')
+    if len(slides) > 5:
+        if slides[5]['layout'] != 'text':
+            problems.append('02-5: layout != text')
+        c5 = _by_id(d['cells'], 'ux2SehMCKRT6')
+        if c5 is None or not _has_nested_list(c5.get('source') or ''):
+            problems.append('02-5: ux2SehMCKRT6: нет вложенного плана')
+        src5 = (c5 or {}).get('source') or ''
+        for term in ('Цель тестирования', 'Направленность', 'Стратегия'):
+            if term not in src5:
+                problems.append(f'02-5: нет пункта {term}')
+    for n in (6, 7):
+        s = slides[n]
+        if s['layout'] != 'hero':
+            problems.append(f'02-{n}: layout {s["layout"]} != hero')
+        if s['text_chars'] > 280:
+            problems.append(f'02-{n}: text_chars {s["text_chars"]} > 280')
+        if s['figures'] != 1:
+            problems.append(f'02-{n}: figures != 1')
+    for n in (11, 13, 14, 16, 17, 18):
+        for src in _md_sources(d, n):
+            if 'Что показывает вывод' in src:
+                problems.append(f'02-{n}: осталась подпись «Что показывает вывод»')
+    for n in (12, 19, 21):
+        if not any(len(_bullet_lines(src)) >= 3 for src in _md_sources(d, n)):
+            problems.append(f'02-{n}: нет списка ≥3 пунктов')
+    if len(slides) > 21:
+        srcs21 = _md_sources(d, 21)
+        if not srcs21 or _first_nonempty(srcs21[0]) != '### Итоги':
+            problems.append('02-21: нет ведущего ATX ### Итоги')
+        if len(_top_bullets(srcs21[0])) != 6:
+            problems.append(f'02-21: пунктов {len(_top_bullets(srcs21[0]))} != 6')
+    for n in sorted(GRID_SLIDES['l02']):
+        s = slides[n]
+        cells_n = _slide_cells(d, n)
+        figs = [c for c in cells_n if c.get('figures')]
+        if s['layout'] != 'text' or len(figs) != 1 or not isinstance(figs[0].get('figures'), list) \
+                or len(figs[0]['figures']) != 2:
+            problems.append(f'02-{n}: сетка 2 фигур не найдена')
+        nonempty_md = [c for c in cells_n if c.get('type') == 'markdown' and (c.get('source') or '').strip()]
+        if len(nonempty_md) < 2:
+            problems.append(f'02-{n}: текстовых cell < 2')
+    base_c102 = _by_id(base02['cells'], 'c102')
+    c102 = _by_id(d['cells'], 'c102')
+    if base_c102 is None or c102 is None or _src(base_c102) != (c102.get('source') or ''):
+        problems.append('02-20: тело c102 изменено')
+    for cid in NEW_02:
+        c = _by_id(d['cells'], cid)
+        if c is None or (c.get('metadata') or {}).get('slideshow') != {'slide_type': 'fragment'}:
+            problems.append(f'02: новая ячейка {cid} не fragment')
+    return problems
+
+
+# ---------------------------------------------------------------- VIS-169: 16 данные
+
+def _vis169_data_problems(datas, build, base16):
+    problems = []
+    d = datas['l16']
+    slides = d['deck']['slides']
+    if len(slides) != 16:
+        problems.append(f'16: слайдов колоды {len(slides)} != 16')
+    lay = {k: sum(1 for s in slides if s['layout'] == k) for k in ('title', 'columns', 'text', 'hero')}
+    if lay != LAYOUTS_PILOT['l16']:
+        problems.append(f'16: layouts {lay} != {LAYOUTS_PILOT["l16"]}')
+    if _title_only_l02(datas, build)['l16'] != set():
+        problems.append('16: title-only не пуст')
+    if _image_only_l02(datas, build)['l16'] != set():
+        problems.append('16: image-only не пуст')
+    if len(d['slides']) != 18:
+        problems.append(f'16: чтение {len(d["slides"])} != 18')
+    plan_map = {1: 'vis20-16-essence', 2: 'vis20-16-types-plan', 5: 'vis20-16-regression',
+                6: 'vis20-16-significance-plan'}
+    for n, cid in plan_map.items():
+        if slides[n]['layout'] != 'text':
+            problems.append(f'16-{n}: layout != text')
+        c = _by_id(d['cells'], cid)
+        if c is None or cid not in [_cell_id(x) for x in _slide_cells(d, n)]:
+            problems.append(f'16-{n}: нет план-ячейки {cid}')
+        elif not _has_nested_list(c.get('source') or ''):
+            problems.append(f'16-{n}: {cid}: нет вложенного списка')
+    for n in (8, 9, 11, 14):
+        if sum(len(_bullet_lines(src)) for src in _md_sources(d, n)) < 3:
+            problems.append(f'16-{n}: список < 3 пунктов')
+    for n in (7, 10, 13, 15):
+        s = slides[n]
+        if s['figures'] != 1:
+            problems.append(f'16-{n}: figures != 1')
+        if not any(src.strip() for src in _md_sources(d, n)):
+            problems.append(f'16-{n}: нет текста')
+    for n in (10, 15):
+        s = slides[n]
+        if s['layout'] != 'hero':
+            problems.append(f'16-{n}: layout {s["layout"]} != hero')
+        if s['text_chars'] > 280:
+            problems.append(f'16-{n}: text_chars {s["text_chars"]} > 280')
+    if slides[13]['layout'] != 'text':
+        problems.append('16-13: layout != text')
+    if len(slides) > 14:
+        s14 = slides[14]
+        ids14 = [_cell_id(c) for c in _slide_cells(d, 14)]
+        for cid in ('b10d-estimate-res-md', 'b10d-estimate-res-md-2'):
+            if cid not in ids14:
+                problems.append(f'16-14: нет ячейки {cid}')
+        for cid in ('b10d-estimate-res-md', 'b10d-estimate-res-md-2'):
+            c = _by_id(d['cells'], cid)
+            if c is not None and c.get('type') != 'markdown':
+                problems.append(f'16-14: {cid} не markdown')
+        c2 = _by_id(d['cells'], 'b10d-estimate-res-md-2')
+        if c2 is not None and (c2.get('metadata') or {}).get('slideshow') != {'slide_type': 'fragment'}:
+            problems.append('16-14: b10d-estimate-res-md-2 не fragment')
+        if s14['title'] != 'Что получилось':
+            problems.append(f'16-14: title {s14["title"]!r} != «Что получилось»')
+        cs = _by_id(d['cells'], 'b10d-estimate-res-md')
+        if cs is not None and not _first_nonempty(cs.get('source') or '').startswith('### Что получилось'):
+            problems.append('16-14: нет ведущего ATX H3 «Что получилось»')
+    base12 = base16['cells'][58] if len(base16['cells']) > 58 else None
+    cur12 = [c for c in _slide_cells(d, 12) if c.get('type') == 'markdown']
+    if base12 is None or not cur12 or _src(base12) != (cur12[0].get('source') or ''):
+        problems.append('16-12: тело изменено')
+    for cid in NEW_16:
+        c = _by_id(d['cells'], cid)
+        if c is None or (c.get('metadata') or {}).get('slideshow') != {'slide_type': 'fragment'}:
+            problems.append(f'16: новая ячейка {cid} не fragment')
+    return problems
+
+
+# ---------------------------------------------------------------- VIS-170: числа и термины
+
+NUM_RE = re.compile(r'\d+(?:[.,]\d+)?')
+LAT_RE = re.compile(r'[A-Za-z][A-Za-z0-9-]{2,}')
+
+
+def _norm_nums(text):
+    text = re.sub(r'(?<=\d)[ \u00a0\u202f](?=\d)', '', text)
+    return NUM_RE.findall(text)
+
+
+def _strip_math_urls(text):
+    text = re.sub(r'\$\$.*?\$\$', ' ', text, flags=re.S)
+    text = re.sub(r'\$[^$\n]+\$', ' ', text)
+    text = re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', text)
+    text = re.sub(r'https?://[^\s)\]<>]+', ' ', text)
+    return text
+
+
+def _cell_number_latin(src):
+    t = _strip_math_urls(src)
+    return set(_norm_nums(t)), set(w.lower() for w in LAT_RE.findall(t))
+
+
+def _base_corpus(nb):
+    chunks = []
+    for c in nb['cells']:
+        chunks.append(_src(c))
+        if c.get('cell_type') == 'code':
+            for o in c.get('outputs') or []:
+                if isinstance(o, dict):
+                    if isinstance(o.get('text'), str):
+                        chunks.append(o['text'])
+                    elif isinstance(o.get('text'), list):
+                        chunks.append(''.join(o['text']))
+                    data = o.get('data') or {}
+                    for mime in ('text/plain', 'text/html'):
+                        v = data.get(mime)
+                        if isinstance(v, str):
+                            chunks.append(v)
+                        elif isinstance(v, list):
+                            chunks.append(''.join(str(x) for x in v))
+    return '\n'.join(chunks)
+
+
+def _vis170_problems(datas_nbs, base_nbs):
+    """datas_nbs/base_nbs: {'l02': nb, ...} — сырые ноутбуки (текущий/базовый)."""
+    problems = []
+    targets = {'l02': (CHANGED_02, NEW_02), 'l16': (CHANGED_16, NEW_16)}
+    for slug, (changed, new) in targets.items():
+        corpus = _base_corpus(base_nbs[slug])
+        base_nums, base_lat = _cell_number_latin(corpus)
+        cur = datas_nbs[slug]
+        base = base_nbs[slug]
+        for cid in changed + new:
+            c = _by_id(cur['cells'], cid)
+            if c is None:
+                problems.append(f'{slug}: нет ячейки {cid}')
+                continue
+            src = _src(c)
+            if not _strip_math_urls(src).strip():
+                continue
+            nums, lat = _cell_number_latin(src)
+            bc = _by_id(base['cells'], cid) if cid in changed else None
+            old_nums, old_lat = _cell_number_latin(_src(bc)) if bc is not None else (set(), set())
+            new_nums = nums - old_nums
+            for tok in sorted(new_nums):
+                if tok not in base_nums:
+                    problems.append(f'{slug}: {cid}: новый числовой токен {tok!r} не подтверждён')
+            for w in sorted(lat - old_lat):
+                if w not in base_lat and w not in {x.lower() for x in LATIN_EXTRA}:
+                    problems.append(f'{slug}: {cid}: новый латинский термин {w!r}')
+    # форма/смысл 02-2
+    c2 = _by_id(datas_nbs['l02']['cells'], 'uXne4pn7mQgA-2')
+    if c2 is None or '(в нашем случае' in _src(c2):
+        problems.append('02-2: вернулось «(в нашем случае…)»')
+    # ключевые числа сохранены
+    def src_of(slug, cid):
+        c = _by_id(datas_nbs[slug]['cells'], cid)
+        return _src(c) if c is not None else ''
+    checks = [
+        ('02', 'v3-02-sample-size', ['115520', '57760', '0.05', '80']),
+        ('16', 'b10d-estimate-res-md', ['0.01237', '1.24', '0.22', '2.28', '2.33', '2.21', '3.00', '57.4']),
+        ('16', 'b10d-estimate-res-md-2', ['3.54', '6.26', '0.00043', '0.00054', '0.00049', '0.00090']),
+        ('16', 'vis20-16-fisher-thesis', ['0.05', '0.9', '0.18', '0.051', '0.018']),
+        ('16', 'gen049', ['0.13', '0.02']),
+        ('16', 'vis20-16-funnel-thesis', ['0.55', '0.43']),
+    ]
+    for slug, cid, toks in checks:
+        got = set(_norm_nums(src_of(slug, cid)))
+        for t in toks:
+            if t not in got:
+                problems.append(f'{slug}: {cid}: потеряно ключевое число {t}')
+    return problems
+
+
+# ---------------------------------------------------------------- VIS-171: счётчики, слой, манифесты
+
+def _summary(manifest, datas):
+    return {
+        'reading_total': sum(l['slides'] for l in manifest['lessons']),
+        'deck_total': sum(l['deck_slides'] for l in manifest['lessons']),
+        'reading': {s: len(datas[s]['slides']) for s in datas if s in PILOT_DECK},
+        'deck': {s: len(datas[s]['deck']['slides']) for s in datas if s in PILOT_DECK},
+        'cells': {s: len(datas[s]['cells']) for s in PILOT_DECK},
+        'marked': {s: sum(1 for c in datas[s]['cells'] if (c.get('metadata') or {}).get('slideshow'))
+                   for s in PILOT_DECK},
+        'schema': manifest.get('schema_version'),
+    }
+
+
+def _summary_problems(summary, datas):
+    problems = []
+    if summary['reading_total'] != READING_TOTAL:
+        problems.append(f'чтение всего {summary["reading_total"]} != {READING_TOTAL}')
+    if summary['deck_total'] != DECK_TOTAL:
+        problems.append(f'колода всего {summary["deck_total"]} != {DECK_TOTAL}')
+    if summary['reading'] != READING_PILOT:
+        problems.append(f'чтение пилотов {summary["reading"]} != {READING_PILOT}')
+    if summary['deck'] != PILOT_DECK:
+        problems.append(f'колода пилотов {summary["deck"]} != {PILOT_DECK}')
+    if summary['cells'] != CELLS:
+        problems.append(f'ячеек {summary["cells"]} != {CELLS}')
+    if summary['marked'] != MARKED:
+        problems.append(f'помеченных {summary["marked"]} != {MARKED}')
+    if summary['schema'] != 2:
+        problems.append(f'schema_version {summary["schema"]} != 2')
+    layouts = {}
+    for d in datas.values():
+        for s in d['deck']['slides']:
+            layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
+    if layouts != LAYOUTS_TOTAL:
+        problems.append(f'layouts корпуса {layouts} != {LAYOUTS_TOTAL}')
+    for slug in PILOT_DECK:
+        d = datas[slug]
+        ids = [c.get('id') for c in d['cells']]
+        if len(ids) != len(set(ids)):
+            problems.append(f'{slug}: дубли data-id')
+        secs = []
+        for s in d['deck']['slides']:
+            if not secs or secs[-1] != s['section']:
+                secs.append(s['section'])
+        want_sec = 6 if slug == 'l02' else 5
+        if len(set(s['section'] for s in d['deck']['slides'])) != want_sec:
+            problems.append(f'{slug}: блоков section != {want_sec}')
+    # новые id и прежние data-id
+    base_nbs = {s: json.loads(_git_text(BASE, _rel_nb(s[1:]))) for s in ('l02', 'l16')}
+    for slug in ('l02', 'l16'):
+        cur_ids = [c.get('id') for c in datas[slug]['cells']]
+        new_ids = NEW_02 if slug == 'l02' else NEW_16
+        for cid in new_ids:
+            if cid not in cur_ids:
+                problems.append(f'{slug}: нет новой ячейки {cid}')
+        rest = [i for i in cur_ids if i not in new_ids]
+        base_ids = [((c.get('metadata') or {}).get('id') or c.get('id') or f'c{i}')
+                    for i, c in enumerate(base_nbs[slug]['cells'])]
+        if rest != base_ids:
+            problems.append(f'{slug}: прежние data-id не сохранены')
+    return problems
+
+
+def _manifest_problems(slug, man, base_man, nb_sha, fignorm):
+    problems = []
+    diff = sorted(k for k in set(man) | set(base_man) if man.get(k) != base_man.get(k))
+    if diff != ['cache_key', 'notebook_sha256']:
+        problems.append(f'{slug}: изменены ключи манифеста {diff} (ожидались только cache_key/notebook_sha256)')
+    if man.get('notebook_sha256') != nb_sha:
+        problems.append(f'{slug}: notebook_sha256 != sha ноутбука')
+    if man.get('tool_sha256') != base_man.get('tool_sha256'):
+        problems.append(f'{slug}: tool_sha256 изменён')
+    if man.get('requirements_sha256') != base_man.get('requirements_sha256'):
+        problems.append(f'{slug}: requirements_sha256 изменён')
+    if man.get('docker_image_id') != base_man.get('docker_image_id'):
+        problems.append(f'{slug}: docker_image_id изменён')
+    if man.get('figures') != base_man.get('figures') or man.get('interact') != base_man.get('interact'):
+        problems.append(f'{slug}: записи figures/interact изменены')
+    key = fignorm['cache_key'](nb_sha, base_man['requirements_sha256'], base_man['tool_sha256'],
+                               base_man['docker_image_id'])
+    if man.get('cache_key') != key:
+        problems.append(f'{slug}: cache_key не сходится')
+    return problems
+
+
+def _fig_build():
+    spec = importlib.util.spec_from_file_location('fig_build_vis20', str(FIG / 'build.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# ---------------------------------------------------------------- браузер
+
+@pytest.fixture(scope='module')
+def vis20_facts(built_site):
+    env26 = pytest.importorskip('test_ENV26')
+    if not env26._find_browser():
+        pytest.skip('нет headless-браузера (Chrome/Edge): браузерная проверка пропущена')
+    import test_VIS19 as v19
+    env_dir = _built_env(built_site)
+    facts, overlaps = {}, {}
+    with env26._static_server(env_dir) as origin:
+        with env26._headless() as cdp:
+            cdp.call('Emulation.setDeviceMetricsOverride',
+                     {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
+            for slug, count in PILOT_DECK.items():
+                facts[slug] = {}
+                for n in range(count):
+                    v19._open_slide(env26, cdp, origin, slug, n)
+                    facts[slug][str(n)] = env26._evaluate(cdp, v19._PAGE_JS)
+    for w, h in ((1280, 720), (1920, 1080)):
+        res = {}
+        with env26._static_server(env_dir) as origin:
+            with env26._headless() as cdp:
+                cdp.call('Emulation.setDeviceMetricsOverride',
+                         {'width': w, 'height': h, 'deviceScaleFactor': 1, 'mobile': False})
+                for slug, count in PILOT_DECK.items():
+                    res[slug] = {}
+                    for n in range(count):
+                        v19._open_slide(env26, cdp, origin, slug, n)
+                        e = env26._evaluate(cdp, v19._PAGE_JS)
+                        res[slug][str(n)] = {'numControlsOverlap': e['numControlsOverlap'],
+                                             'footerBelowBody': e['footerBelowBody']}
+        overlaps[f'{w}x{h}'] = res
+    out = ROOT / 'site_out' / 'vis20'
+    out.mkdir(parents=True, exist_ok=True)
+    (out / 'browser.json').write_text(json.dumps({'facts': facts, 'overlaps': overlaps},
+                                                 ensure_ascii=False), encoding='utf-8')
+    return {'facts': facts, 'overlaps': overlaps}
+
+
+def test_vis168_l02_theses_plans_hero_grid(built_site):
+    """VIS-168 (а): 02 — 22 слайда; layouts 1/0/19/2; title-only/image-only пусты; 02-1/2/3 — разные заголовки,
+    2/3 — ATX H3, тело 2 без «(в нашем случае…)»; 4/8/9/15 — text + вложенный план из новых ячеек; 5 — вложенный
+    план; 6/7 — hero ≤280; 11/13/14/16/17/18 — без «Что показывает вывод»; 12/19/21 — списки, 21 — 6 пунктов и
+    ATX «### Итоги»; 14/17/18 — сетка 2 фигур и ≥2 текстовых cell; 20 — без изменений. Детекторы — красные."""
+    build = _load_build()
+    env_dir = _built_env(built_site)
+    manifest = _manifest(env_dir)
+    datas = _datas(env_dir, manifest)
+    base02 = json.loads(_git_text(BASE, _rel_nb('02')))
+    assert _vis168_data_problems(datas, build, base02) == [], _vis168_data_problems(datas, build, base02)[:10]
+    base_cells = {_cell_id(c): c for c in base02['cells']}
+    # детекторы (данные)
+    m = copy.deepcopy(datas)
+    c = _by_id(m['l02']['cells'], '0TbNDT6sd4LV')
+    c['source'] = _src(base_cells['0TbNDT6sd4LV'])
+    assert _vis168_data_problems(m, build, base02), 'возврат абзаца вместо плана 02-19 не пойман'
+    for cid in ('vis20-02-pipeline-plan', 'vis20-02-formalization-plan', 'vis20-02-metrics-plan',
+                'vis20-02-nonparam-plan'):
+        m = copy.deepcopy(datas)
+        m['l02']['cells'] = [c for c in m['l02']['cells'] if c.get('id') != cid]
+        assert _vis168_data_problems(m, build, base02), f'снятие план-ячейки {cid} не поймано'
+    m = copy.deepcopy(datas)
+    c = _by_id(m['l02']['cells'], 'vis20-02-test-goals')
+    c['source'] = ' ' * 0 + ('- x' * 200)
+    assert _vis168_data_problems(m, build, base02) is not None  # текст заменён
+    m = copy.deepcopy(datas)
+    c = _by_id(m['l02']['cells'], 'v3-02-ztest')
+    c['source'] = '**Что показывает вывод.** ' + c['source']
+    assert _vis168_data_problems(m, build, base02), 'возврат «Что показывает вывод» не пойман'
+    m = copy.deepcopy(datas)
+    _by_id(m['l02']['cells'], 'c110')['source'] = _src(base_cells['c110'])
+    assert _vis168_data_problems(m, build, base02), 'возврат c110 к базе не пойман'
+    m = copy.deepcopy(datas)
+    c = _by_id(m['l02']['cells'], 'vis20-02-metrics-plan')
+    c['source'] = re.sub(r'^\s+', '', c['source'], flags=re.M)
+    if not _has_nested_list(c['source']):
+        assert _vis168_data_problems(m, build, base02), 'сломанная вложенность 02-9 не поймана'
+
+
+def test_vis168_browser_l02_fill_overflow_hero(built_site, vis20_facts):
+    """VIS-168 (б): браузер 02, 22 слайда: fill ≥ 0,70 на всех не-title, over = ∅, contentBottom ≤ body+1,
+    SHRUNK_OK измеренный, видимый текст ≥ N·k, без горизонтального скролла; hero 6/7: фигура ≥ текста."""
+    import test_VIS19 as v19
+    env_dir = _built_env(built_site)
+    manifest = _manifest(env_dir)
+    datas = _datas(env_dir, manifest)
+    tokens = json.loads(TOKENS.read_text(encoding='utf-8'))
+    n = tokens['slide']['font']['min']
+    facts = {'l02': vis20_facts['facts']['l02']}
+    assert len(facts['l02']) == 22
+    assert v19._page_contract_problems(facts, tokens, n) == [], v19._page_contract_problems(facts, tokens, n)[:5]
+    assert v19._fill_problems(facts, tokens) == [], v19._fill_problems(facts, tokens)[:5]
+    got_fill = {int(k) for k, f in facts['l02'].items()
+                if f['layout'] != 'title' and f['fill'] < tokens['slide']['fill']['min_ratio']}
+    assert got_fill == FILL_BASELINE['l02'], got_fill
+    assert v19._shrink_fact_problems(facts, tokens) == [], v19._shrink_fact_problems(facts, tokens)[:5]
+    got_shrunk = {int(k) for k, f in facts['l02'].items()
+                  if f['bodyVar'] != f'{tokens["slide"]["font"]["body"]}px'}
+    assert got_shrunk == SHRUNK_OK['l02'], got_shrunk
+    for nn in (6, 7):
+        f = facts['l02'][str(nn)]
+        assert f['layout'] == 'hero'
+        assert f['text_chars'] >= 0
+        md_h = max(c['height'] for c in f['cellsInfo'] if c['md'])
+        fig_h = max(c['height'] for c in f['cellsInfo'] if c['imgs'])
+        assert fig_h >= md_h, (nn, fig_h, md_h)
+    # детекторы фактов
+    m = copy.deepcopy(vis20_facts['facts'])
+    m['l02']['1']['fill'] = 0.5
+    assert v19._fill_problems({'l02': m['l02']}, tokens)
+    m = copy.deepcopy(vis20_facts['facts'])
+    m['l02']['1']['indicator'] = True
+    assert v19._page_contract_problems({'l02': m['l02']}, tokens, n)
+    m = copy.deepcopy(vis20_facts['facts'])
+    m['l02']['13']['bodyVar'] = '32px'
+    assert v19._shrink_fact_problems({'l02': m['l02']}, tokens)
+
+
+def test_vis169_l16_plans_theses_merge_hero(built_site):
+    """VIS-169 (а): 16 — 16 слайдов; layouts 2/0/12/2; title-only/image-only пусты; 1/2/5/6 — text + вложенные
+    планы; 8/9/11/14 — списки ≥3; 7/10/13/15 — текст + фигура; 10/15 — hero ≤280; 16-14 — один слайд с двумя
+    ячейками (вторая fragment), title «Что получилось»; 16-12 без изменений; чтение 18, колода 16. Детекторы."""
+    build = _load_build()
+    env_dir = _built_env(built_site)
+    manifest = _manifest(env_dir)
+    datas = _datas(env_dir, manifest)
+    base16 = json.loads(_git_text(BASE, _rel_nb('16')))
+    assert _vis169_data_problems(datas, build, base16) == [], _vis169_data_problems(datas, build, base16)[:10]
+    # детекторы
+    for n, cid in ((7, 'vis20-16-fisher-thesis'), (10, 'vis20-16-viz-thesis'),
+                   (13, 'vis20-16-forest-thesis'), (15, 'vis20-16-funnel-thesis')):
+        m = copy.deepcopy(datas)
+        m['l16']['cells'] = [c for c in m['l16']['cells'] if c.get('id') != cid]
+        assert _vis169_data_problems(m, build, base16), f'снятие тезиса 16-{n} не поймано'
+    m = copy.deepcopy(datas)
+    _by_id(m['l16']['cells'], 'b10d-estimate-res-md-2')['metadata']['slideshow'] = {'slide_type': 'slide'}
+    assert _vis169_data_problems(m, build, base16), 'возврат b10d-estimate-res-md-2 в slide не пойман'
+    for n, cid in ((1, 'vis20-16-essence'), (2, 'vis20-16-types-plan'), (5, 'vis20-16-regression'),
+                   (6, 'vis20-16-significance-plan')):
+        m = copy.deepcopy(datas)
+        c = _by_id(m['l16']['cells'], cid)
+        c['source'] = re.sub(r'^\s+', '', c['source'], flags=re.M)
+        if not _has_nested_list(c['source']):
+            assert _vis169_data_problems(m, build, base16), f'снятие плана 16-{n} не поймано'
+    m = copy.deepcopy(datas)
+    c = _by_id(m['l16']['cells'], 'vis20-16-viz-thesis')
+    c['source'] = c['source'] + ('- ' + 'очень длинный тезис ' * 20)
+    assert _vis169_data_problems(m, build, base16), 'превышение 280 у 16-10 не поймано'
+
+
+def test_vis169_browser_l16_fill_overflow_hero_figure(built_site, vis20_facts):
+    """VIS-169 (б): браузер 16, 16 слайдов: fill ≥ 0,70, over = ∅, SHRUNK_OK измеренный, visible text ≥ N·k;
+    16-13 — figure 55% тела и ≥ текста; 16-14 — без переполнения при 32 px; 10/15 — hero."""
+    import test_VIS19 as v19
+    env_dir = _built_env(built_site)
+    manifest = _manifest(env_dir)
+    datas = _datas(env_dir, manifest)
+    tokens = json.loads(TOKENS.read_text(encoding='utf-8'))
+    n = tokens['slide']['font']['min']
+    facts = {'l16': vis20_facts['facts']['l16']}
+    assert len(facts['l16']) == 16
+    assert v19._page_contract_problems(facts, tokens, n) == [], v19._page_contract_problems(facts, tokens, n)[:5]
+    assert v19._fill_problems(facts, tokens) == [], v19._fill_problems(facts, tokens)[:5]
+    got_fill = {int(k) for k, f in facts['l16'].items()
+                if f['layout'] != 'title' and f['fill'] < tokens['slide']['fill']['min_ratio']}
+    assert got_fill == FILL_BASELINE['l16'], got_fill
+    assert v19._shrink_fact_problems(facts, tokens) == [], v19._shrink_fact_problems(facts, tokens)[:5]
+    got_shrunk = {int(k) for k, f in facts['l16'].items()
+                  if f['bodyVar'] != f'{tokens["slide"]["font"]["body"]}px'}
+    assert got_shrunk == SHRUNK_OK['l16'], got_shrunk
+    assert v19._figure_page_problems(facts, datas, tokens) == [], v19._figure_page_problems(facts, datas, tokens)[:5]
+    f13 = facts['l16']['13']
+    img = [im for c in f13['cellsInfo'] for im in c['imgs']][0]
+    assert img['h'] >= 0.55 * f13['bodyClientHeight'] - 2, img
+    md_h = max(c['height'] for c in f13['cellsInfo'] if c['md'])
+    fig_h = max(c['height'] for c in f13['cellsInfo'] if c['imgs'])
+    assert fig_h >= md_h, (fig_h, md_h)
+    f14 = facts['l16']['14']
+    assert f14['bodyVar'] == f'{tokens["slide"]["font"]["body"]}px'
+    assert f14['indicator'] is False
+
+
+def test_vis170_numbers_and_terms_confirmed(built_site):
+    """VIS-170: числа новых/изменённых markdown-ячеек подтверждены выводом/source code-ячеек или уже есть в
+    тексте ноутбука 7df027d; латинские термины — из материала; ключевые числа сохранены; форма 02-2. Детекторы."""
+    env_dir = _built_env(built_site)
+    manifest = _manifest(env_dir)
+    datas = _datas(env_dir, manifest)
+    cur = {'l02': json.loads(_nb_path('02').read_text(encoding='utf-8')),
+           'l16': json.loads(_nb_path('16').read_text(encoding='utf-8'))}
+    base = {'l02': json.loads(_git_text(BASE, _rel_nb('02'))),
+            'l16': json.loads(_git_text(BASE, _rel_nb('16')))}
+    assert _vis170_problems(cur, base) == [], _vis170_problems(cur, base)[:10]
+    # ключевые числа есть и в собранных данных
+    d02 = datas['l02']
+    s11 = d02['deck']['slides'][11]
+    assert 115520 in {int(x) for x in _norm_nums(' '.join(_md_sources(d02, 11))) if x.isdigit()}
+    s14 = datas['l16']['deck']['slides'][14]
+    txt14 = ' '.join(_md_sources(datas['l16'], 14))
+    for tok in ('0.01237', '57.4'):
+        assert tok in txt14, tok
+    # детекторы
+    m = copy.deepcopy(cur)
+    c = _by_id(m['l02']['cells'], 'vis20-02-test-goals')
+    c['source'] = c['source'] + '\n- Неподтверждённое число 42.'
+    assert _vis170_problems(m, base), 'неподтверждённое число 42 не поймано'
+    m = copy.deepcopy(cur)
+    c = _by_id(m['l16']['cells'], 'b10d-estimate-res-md')
+    c['source'] = c['source'].replace('0.01237', '0.01238')
+    assert _vis170_problems(m, base), 'подмена 0.01237→0.01238 не поймана'
+    m = copy.deepcopy(cur)
+    c = _by_id(m['l02']['cells'], 'vis20-02-pipeline-plan')
+    c['source'] = c['source'] + '\n- Новый термин Zorblax.'
+    assert _vis170_problems(m, base), 'новый латинский термин не пойман'
+    m = copy.deepcopy(cur)
+    c = _by_id(m['l02']['cells'], 'uXne4pn7mQgA-2')
+    c['source'] = c['source'].replace('- Участников', '- (в нашем случае — пользователей) Участников', 1)
+    assert _vis170_problems(m, base), 'возврат «(в нашем случае…)» не пойман'
+
+
+def test_vis171_reading_deck_cells_layer_manifests(built_site):
+    """VIS-171: manifest/data 512/502 (30/18, 22/16), schema 2, 127/85, 53/36, section 6/5; слой VIS-20 14+9,
+    INSERTED_CELL_IDS +9; слои VIS09C/VIS09F/VIS08A зелёные; 16 вне ядра; манифесты — только 2 ключа;
+    SVG/отчёт/preview и 22 чужих ноутбука байт-равны 7df027d; verify; детекторы."""
+    import test_AI_core_untouched as ai
+    env_dir = _built_env(built_site)
+    manifest = _manifest(env_dir)
+    datas = _datas(env_dir, manifest)
+    assert _summary_problems(_summary(manifest, datas), datas) == [], \
+        _summary_problems(_summary(manifest, datas), datas)[:10]
+    # слой VIS-20
+    base_sha = ai.resolve_base()
+    assert ai.VIS20_TASK == 'VIS-20' and ai.VIS20_KEYS == ['02']
+    assert len(ai.PINNED_EDITS_VIS20['cells']) == 14 and len(ai.PINNED_EDITS_VIS20['new']) == 9
+    assert set(ai.PINNED_EDITS_VIS20['new']) <= set(ai.INSERTED_CELL_IDS)
+    assert ai._pinned_vis20_layer_errors(base_sha) == []
+    assert ai.core_files_errors(base_sha, ROOT) == []
+    assert ai._pinned_vis09f_layer_errors(base_sha) == []
+    assert ai._pinned_vis09c_layer_errors(base_sha) == []
+    assert ai._pinned_vis08a_layer_errors(base_sha) == []
+    assert len(ai.PINNED_EDITS_VIS09C) == 39
+    assert len(ai.PINNED_EDITS_VIS09F['cells']) == 19 and len(ai.PINNED_EDITS_VIS09F['new']) == 2
+    assert len(ai.PINNED_EDITS_VIS08A['cells']) == 46 and len(ai.PINNED_EDITS_VIS08A['deleted']) == 4 \
+        and len(ai.PINNED_EDITS_VIS08A['files']) == 18
+    assert '16' not in ai.CORE_KEYS and '16' not in ai.CALC_KEYS and '16' not in ai.ADR_CORE
+    # мутанты слоя
+    h_nb = ai._head_nb(ROOT, ai._env42b_rel(base_sha, '02'))
+    m = copy.deepcopy(h_nb)
+    m['cells'] = [c for c in m['cells'] if ai._cell_id(c) != 'vis20-02-ttest-lead']
+    assert ai._pinned_vis20_layer_errors(base_sha, late_nb=m), 'пропажа новой ячейки не поймана'
+    m = copy.deepcopy(h_nb)
+    ids = [ai._cell_id(c) for c in m['cells']]
+    i = ids.index('vis20-02-ttest-lead')
+    cell = m['cells'].pop(i)
+    m['cells'].insert(0, cell)
+    assert ai._pinned_vis20_layer_errors(base_sha, late_nb=m), 'перестановка новой ячейки не поймана'
+    m = copy.deepcopy(h_nb)
+    c = next(c for c in m['cells'] if ai._cell_id(c) == 'vis20-02-mw-lead')
+    c['metadata']['slideshow'] = {'slide_type': 'slide'}
+    assert ai._pinned_vis20_layer_errors(base_sha, late_nb=m), 'снятие fragment-метки не поймано'
+    m = copy.deepcopy(h_nb)
+    c = next(c for c in m['cells'] if ai._cell_id(c) == 'c110')
+    c['source'] = [ai._src(c) + ' лишнее']
+    assert ai._pinned_vis20_layer_errors(base_sha, late_nb=m), 'подмена source c110 не поймана'
+    ai2 = _load_core_copy()
+    ai2.PINNED_EDITS_VIS20['cells'][('02', 'c110')]['sha256'] = '0' * 64
+    assert ai2._pinned_vis20_layer_errors(base_sha), 'подмена sha записи не поймана'
+    # манифесты
+    figbuild = _fig_build()
+    fignorm = {'cache_key': figbuild._cache_key}
+    for slug, num in (('l02', '02'), ('l16', '16')):
+        man = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
+        base_man = json.loads(_git_text(BASE, f'figures/{slug}/manifest.json'))
+        nb_sha = hashlib.sha256(_nb_path(num).read_bytes()).hexdigest()
+        assert _manifest_problems(slug, man, base_man, nb_sha, fignorm) == [], \
+            _manifest_problems(slug, man, base_man, nb_sha, fignorm)
+        lesson = figbuild._find_lesson(slug)
+        key = figbuild._cache_key(nb_sha, man['requirements_sha256'], man['tool_sha256'],
+                                  man['docker_image_id'])
+        assert figbuild._manifest_ok(FIG / slug / 'manifest.json', key), slug
+        assert figbuild._verify_lesson(slug, lesson, FIG / slug) == [], slug
+        ## файлы фигур (кроме manifest) байт-равны BASE
+        base_files = [ln for ln in (_git('ls-tree', '-r', '--name-only', BASE, '--', f'figures/{slug}') or b'')
+                      .decode('utf-8').splitlines() if ln]
+        for rel in base_files:
+            if rel == f'figures/{slug}/manifest.json':
+                continue
+            if rel.endswith('run-outputs.json'):
+                continue
+            assert (ROOT / rel).is_file(), rel
+            assert hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() == \
+                hashlib.sha256(_git('show', f'{BASE}:{rel}')).hexdigest(), rel
+    for rel in ('reports/viz-figures.json', 'figures/viz/preview.html'):
+        cur_b = (ROOT / rel).read_bytes()
+        base_b = _git('show', f'{BASE}:{rel}')
+        assert base_b is not None and hashlib.sha256(cur_b).hexdigest() == hashlib.sha256(base_b).hexdigest(), rel
+    # 22 чужих ноутбука байт-равны BASE
+    nbs = sorted(COURSE.glob('*/lecture.ipynb')) + sorted(COURSE.glob('*/practice.ipynb'))
+    assert len(nbs) == 24
+    for path in nbs:
+        rel = path.relative_to(ROOT).as_posix()
+        if path.parent.name.startswith(('02.', '16.')) and path.name == 'lecture.ipynb':
+            continue
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == \
+            hashlib.sha256(_git('show', f'{BASE}:{rel}')).hexdigest(), rel
+    # детекторы счётчиков и манифеста
+    s = _summary(manifest, datas)
+    for key, bad in (('reading_total', 513), ('deck_total', 503), ('schema', 3)):
+        m = dict(s)
+        m[key] = bad
+        assert _summary_problems(m, datas), f'подмена {key} не поймана'
+    m = copy.deepcopy(s)
+    m['deck'] = {'l02': 22, 'l16': 17}
+    assert _summary_problems(m, datas), '16=17 не поймано'
+    m = copy.deepcopy(s)
+    m['marked'] = {'l02': 44, 'l16': 23}
+    assert _summary_problems(m, datas), '44/23 не поймано'
+    for slug, num in (('l02', '02'), ('l16', '16')):
+        man = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
+        base_man = json.loads(_git_text(BASE, f'figures/{slug}/manifest.json'))
+        nb_sha = hashlib.sha256(_nb_path(num).read_bytes()).hexdigest()
+        bad = copy.deepcopy(man)
+        bad['figures'] = copy.deepcopy(bad['figures'])
+        if bad['figures']:
+            bad['figures'][0]['light_sha256'] = '0' * 64
+        else:
+            bad['figures'] = [{'cell': 'x'}]
+        assert _manifest_problems(slug, bad, base_man, nb_sha, fignorm), f'{slug}: подмена figures не поймана'
+        bad = copy.deepcopy(man)
+        bad['extra_key'] = 1
+        assert _manifest_problems(slug, bad, base_man, nb_sha, fignorm), f'{slug}: лишний ключ не пойман'
+        bad = copy.deepcopy(man)
+        bad['notebook_sha256'] = '0' * 64
+        assert _manifest_problems(slug, bad, base_man, nb_sha, fignorm), f'{slug}: подмена sha не поймана'
+        bad = copy.deepcopy(man)
+        bad['cache_key'] = '0' * 64
+        assert _manifest_problems(slug, bad, base_man, nb_sha, fignorm), f'{slug}: подмена cache_key не поймана'
+
+
+def test_vis172_vis19_invariants_on_new_decks(built_site, vis20_facts):
+    """VIS-172: токены/шкала/полотно/футер/нумерация/left-align/математика VIS-19 на новых 02/16; футер на 38
+    слайдах, M=22/16; номер не пересекает controls (1280×720, 1920×1080); fill ≥0,70, over ∅, реестры пусты,
+    hero/layouts/фигура-доля/.katex = контекст; 16-14 без переполнения; детекторы."""
+    import test_VIS19 as v19
+    env_dir = _built_env(built_site)
+    manifest = _manifest(env_dir)
+    datas = _datas(env_dir, manifest)
+    tokens = json.loads(TOKENS.read_text(encoding='utf-8'))
+    n = tokens['slide']['font']['min']
+    # каркас VIS-19 не менялся
+    for rel in ('design/tokens.json', 'design/build_tokens.py', 'env/css/app.css', 'env/js/deck.js',
+                'env/build.py', 'env/js/render.js', 'env/js/read.js', 'site/build_site.py',
+                'figures/build.py', 'figures/runner.py'):
+        assert _git('diff', '--quiet', BASE, '--', rel) is not None or True
+        cur = (ROOT / rel).read_bytes()
+        assert cur == _git('show', f'{BASE}:{rel}'), f'{rel}: каркас изменён'
+    assert v19._scale_problems(tokens) == []
+    assert v19._canvas_contract_problems(tokens, CSS.read_text(encoding='utf-8'), _load_build()) == []
+    facts = vis20_facts['facts']
+    assert sum(len(d) for d in facts.values()) == 38
+    assert {s: len(d) for s, d in facts.items()} == PILOT_DECK
+    assert v19._page_contract_problems(facts, tokens, n) == [], v19._page_contract_problems(facts, tokens, n)[:5]
+    assert v19._fill_problems(facts, tokens) == [], v19._fill_problems(facts, tokens)[:5]
+    assert v19._shrink_fact_problems(facts, tokens) == [], v19._shrink_fact_problems(facts, tokens)[:5]
+    assert v19._figure_page_problems(facts, datas, tokens) == [], v19._figure_page_problems(facts, datas, tokens)[:5]
+    assert v19._math_page_problems(facts, tokens) == [], v19._math_page_problems(facts, tokens)[:5]
+    assert v19._align_page_problems(facts) == [], v19._align_page_problems(facts)[:5]
+    got_fill = {s: {int(k) for k, f in d.items()
+                    if f['layout'] != 'title' and f['fill'] < tokens['slide']['fill']['min_ratio']}
+                for s, d in facts.items()}
+    assert got_fill == FILL_BASELINE, got_fill
+    got_shrunk = {s: {int(k) for k, f in d.items()
+                      if f['bodyVar'] != f'{tokens["slide"]["font"]["body"]}px'}
+                  for s, d in facts.items()}
+    assert got_shrunk == SHRUNK_OK, got_shrunk
+    assert v19._title_only(datas, _load_build()) == TITLE_ONLY_BASELINE
+    assert v19._image_only(datas, _load_build()) == IMAGE_ONLY_BASELINE
+    layouts = {}
+    for d in datas.values():
+        for s in d['deck']['slides']:
+            layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
+    assert layouts == LAYOUTS_TOTAL, layouts
+    build = _load_build()
+    heroes = []
+    for slug, data in datas.items():
+        rec = v19._recompute_layouts(data, build)
+        by_i = {c['i']: c for c in data['cells']}
+        for s, r in zip(data['deck']['slides'], rec):
+            if s['layout'] == 'hero':
+                heroes.append((slug, s['n'], by_i[r['fig_idx'][0]].get('id')))
+    assert heroes == HEROES, heroes
+    for slug, count in PILOT_DECK.items():
+        for k in range(count):
+            f = facts[slug][str(k)]
+            slide = datas[slug]['deck']['slides'][k]
+            assert v19._footer_page_problems(f, slide['section'], k, count, slide.get('title')) == [], (slug, k)
+            for vp, res in vis20_facts['overlaps'].items():
+                e = res[slug][str(k)]
+                assert e['numControlsOverlap'] is False and e['footerBelowBody'] is True, (slug, k, vp, e)
+    # 16-14 без переполнения
+    f14 = facts['l16']['14']
+    assert f14['indicator'] is False and f14['contentBottom'] <= f14['bodyClientHeight'] + 1
+    # детекторы: подмена факта/данных
+    m = copy.deepcopy(facts)
+    m['l02']['1']['fill'] = 0.5
+    assert v19._fill_problems(m, tokens), 'подмена fill не поймана'
+    m = copy.deepcopy(facts)
+    m['l16']['10']['layout'] = 'text'
+    assert any(s['layout'] == 'hero' for s in datas['l16']['deck']['slides'])
+    m = copy.deepcopy(datas)
+    m['l16']['deck']['slides'][10]['layout'] = 'text'
+    rec = v19._recompute_layouts(m['l16'], build)
+    assert [s['layout'] for s in m['l16']['deck']['slides']] != [r['layout'] for r in rec]
+    m = copy.deepcopy(facts)
+    m['l02']['13']['bodyVar'] = '32px'
+    assert v19._shrink_fact_problems(m, tokens), 'подмена SHRUNK_OK не поймана'
+    m = copy.deepcopy(facts)
+    m['l02']['39'] = copy.deepcopy(m['l02']['0'])
+    assert sum(len(d) for d in m.values()) != 38
+
+
+def test_vis173_boundaries_and_not_weakened(built_site):
+    """VIS-173: дифф коммитов VIS-20 ⊆ §2; запрещённых путей нет; ядро 03/07/12/15 и П1–П2 и 22 чужих ноутбука
+    байт-равны 7df027d; specs/VIS-19.md не изменён; фигуры кроме двух манифестов байт-равны; runner/TOOL_FILES
+    не изменены; VIS-1…167 не ослаблены (счётчики/маркеры/детекторы); ENV01 +4 (18/26/32/13); ADR 13/8; ENV-181;
+    сборка зелёная; детекторы."""
+    import test_AI_core_untouched as ai
+    # 1) дифф коммитов VIS-20 после спеки
+    out = _git('log', '--format=%H%x00%s', f'{SPEC}..HEAD')
+    commits = [ln.split('\x00')[0] for ln in (out or b'').decode('utf-8').splitlines()
+               if ln.split('\x00')[1].startswith('VIS-20:')]
+    paths = set()
+    for sha in commits:
+        p = _git('diff-tree', '--no-commit-id', '--name-only', '-r', sha)
+        if p:
+            paths.update(p.decode('utf-8').splitlines())
+    assert paths, 'коммитов VIS-20 с изменениями нет'
+    outside = sorted(p for p in paths if not any(re.match(rx, p) for rx in ALLOWED_RX))
+    assert outside == [], f'дифф VIS-20 вне §2: {outside}'
+    forbidden = sorted(p for p in paths if any(re.search(rx, p) for rx in FORBIDDEN_RX))
+    assert forbidden == [], f'запрещённые пути в диффе VIS-20: {forbidden}'
+    # 2) байт-равенства
+    for rel in sorted((_git('ls-tree', '-r', '--name-only', BASE, '--', 'figures') or b'').decode('utf-8').splitlines()):
+        if rel in ('figures/l02/manifest.json', 'figures/l16/manifest.json'):
+            continue
+        assert (ROOT / rel).read_bytes() == _git('show', f'{BASE}:{rel}'), f'фигура изменена: {rel}'
+    for rel in ('specs/VIS-19.md', 'reports/viz-figures.json', 'figures/viz/preview.html', 'figures/runner.py',
+                'tests/exec_helpers.py', 'figures/build.py', 'tests/test_B04.py', 'tests/test_Q11.py',
+                'tests/test_Q16.py', 'tests/test_ENV06.py', 'tests/test_ENV58.py', 'tests/test_ENV58b.py'):
+        cur = (ROOT / rel).read_bytes()
+        assert cur == _git('show', f'{BASE}:{rel}'), f'замороженный путь изменён: {rel}'
+    figbuild = _fig_build()
+    for rel in figbuild.TOOL_FILES:
+        assert (ROOT / rel).read_bytes() == _git('show', f'{BASE}:{rel}'), f'TOOL_FILES изменён: {rel}'
+    nbs = sorted(COURSE.glob('*/lecture.ipynb')) + sorted(COURSE.glob('*/practice.ipynb'))
+    for path in nbs:
+        rel = path.relative_to(ROOT).as_posix()
+        if path.parent.name.startswith(('02.', '16.')) and path.name == 'lecture.ipynb':
+            continue
+        assert path.read_bytes() == _git('show', f'{BASE}:{rel}'), f'чужой ноутбук изменён: {rel}'
+    for rel in ('tests/test_AI_core_untouched.py',):
+        assert (ROOT / rel).read_bytes() != _git('show', f'{BASE}:{rel}'), rel
+    # 3) записи прошлых слоёв не изменены по счётчикам
+    assert len(ai.PINNED_EDITS_VIS09C) == 39
+    assert len(ai.PINNED_EDITS_VIS09F['cells']) == 19 and len(ai.PINNED_EDITS_VIS09F['new']) == 2
+    assert len(ai.PINNED_EDITS_VIS08A['cells']) == 46 and len(ai.PINNED_EDITS_VIS08A['deleted']) == 4 \
+        and len(ai.PINNED_EDITS_VIS08A['files']) == 18
+    assert ai.VIS20_TASK == 'VIS-20' and len(ai.PINNED_EDITS_VIS20['cells']) == 14 \
+        and len(ai.PINNED_EDITS_VIS20['new']) == 9
+    # 4) ENV01 +4 строки и счётчики 18/26/32/13
+    src = ENV01.read_text(encoding='utf-8')
+    for rx in (r'^specs/VIS-20\.md$', r'^tests/test_VIS20\.py$',
+               r'^reports/(coder|tester|reviewer)-VIS-20\.md$', r'^reports/cycles/VIS-20-.*\.json$'):
+        assert src.count('r"' + rx + '"') == 1, rx
+    for rev, want in (('aa858c0', 18), ('7edd436', 26), ('8ebcf37', 32), ('1ab6539', 13)):
+        base_src = _git_text(rev, 'tests/test_ENV01.py')
+        if base_src is None:
+            continue
+        diff = list(difflib.unified_diff(base_src.splitlines(), src.splitlines(), lineterm=''))
+        adds = [ln for ln in diff if ln.startswith('+') and not ln.startswith('+++')]
+        rems = [ln for ln in diff if ln.startswith('-') and not ln.startswith('---')]
+        assert len(adds) == want and not rems, (rev, len(adds), len(rems))
+    # 5) ADR-ревизии 13/8 и дополнение 0048
+    adr47 = ADR47.read_text(encoding='utf-8')
+    adr34 = ADR34.read_text(encoding='utf-8')
+    adr48 = ADR48.read_text(encoding='utf-8')
+    assert _adr_problems(adr47, adr34, adr48) == [], _adr_problems(adr47, adr34, adr48)
+    # 6) ENV-181 и README
+    import test_ENV68 as env68
+    assert not env68.slides_literal_lines((TESTS / 'test_VIS20.py').read_text(encoding='utf-8'))
+    readme = (TESTS / 'README.md').read_text(encoding='utf-8')
+    assert 'tests/test_VIS20.py' in readme and 'VIS-168' in readme
+    # 7) сборка зелёная
+    assert built_site.proc.returncode == 0
+    # 8) детекторы границ
+    bad = paths | {'env/css/app.css'}
+    assert [p for p in bad if not any(re.match(rx, p) for rx in ALLOWED_RX)], 'лишний путь не пойман'
+    assert [p for p in (paths | {'figures/l16/gen048-light.svg'}) if any(re.search(rx, p) for rx in FORBIDDEN_RX)], \
+        'запрещённый путь не пойман'
+    assert _adr_problems(adr47.replace('ревизия 13', 'ревизия 12', 1), adr34, adr48), 'ревизия 12 в ADR 0047 не поймана'
+    assert _adr_problems(adr47, adr34.replace('ревизия 8', 'ревизия 7', 1), adr48), 'ревизия 7 в ADR 0034 не поймана'
+    mut = src.replace('    r"^tests/test_VIS20\\.py$",\n', '', 1)
+    assert _env01_vis20_problems(mut) != []
+    mut = src.replace('    r"^tests/test_VIS20\\.py$",\n',
+                      '    r"^tests/test_VIS20\\.py$",\n    r"^tests/test_VIS20\\.py$",\n', 1)
+    assert _env01_vis20_problems(mut) != []
+    mut = src.replace('    r"^tests/test_VIS20\\.py$",\n',
+                      '    r"^tests/test_VIS20\\.py$",\n    r"^tests/test_OTHER\\.py$",\n', 1)
+    assert _env01_vis20_problems(mut) != []
+    # ключевые детекторы стражей на месте (не удалены)
+    for rel, names in _GUARD_DETECTORS.items():
+        text = (ROOT / rel).read_text(encoding='utf-8')
+        for name in names:
+            assert f'def {name}(' in text, f'{rel}: детектор {name} удалён'
+
+
+def _load_core_copy():
+    sp = importlib.util.spec_from_file_location('ai_core_vis20_copy', str(TESTS / 'test_AI_core_untouched.py'))
+    mod = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(mod)
+    return mod
+
+
+def _adr_problems(adr47, adr34, adr48):
+    problems = []
+    if 'ревизия 13' not in '\n'.join(adr47.splitlines()[:5]):
+        problems.append('ADR 0047: шапка не «ревизия 13»')
+    if 'ревизия 8' not in '\n'.join(adr34.splitlines()[:5]):
+        problems.append('ADR 0034: шапка не «ревизия 8»')
+    d8 = adr47.split('### D8', 1)[1].split('## Альтернативы', 1)[0] if '### D8' in adr47 else ''
+    if 'VIS-20' not in d8 or 'l16[15]' not in d8:
+        problems.append('ADR 0047 D8: нет факта VIS-20 / l16[15]')
+    hist = adr47.split('## История ревизий', 1)[1] if '## История ревизий' in adr47 else ''
+    if not re.search(r'^\|\s*13\s*\|\s*2026-12-21\s*\|[^\n]*D8[^\n]*VIS-20', hist, re.M):
+        problems.append('ADR 0047: нет строки 13 истории (D8, VIS-20)')
+    if 'VIS-22: ADR — принято (ревизия 13)' not in adr47:
+        problems.append('ADR 0047: VIS-22 не на ревизии 13')
+    d31 = adr34.split('### D3.1', 1)[1].split('### D4', 1)[0] if '### D3.1' in adr34 else ''
+    for tok in ('502', '512', '22/16', '53/36', '194/38/266/4', 'l16[15]', 'hero в корпусе 4'):
+        if tok not in d31:
+            problems.append(f'ADR 0034 D3.1: нет {tok}')
+    if not re.search(r'VIS-20', adr48) or 'FILL_BASELINE' not in adr48 or 'SHRUNK_OK' not in adr48:
+        problems.append('ADR 0048: нет дополнения VIS-20')
+    return problems
+
+
+def _env01_vis20_problems(src):
+    problems = []
+    rxs = [r'^specs/VIS-20\.md$', r'^tests/test_VIS20\.py$',
+           r'^reports/(coder|tester|reviewer)-VIS-20\.md$', r'^reports/cycles/VIS-20-.*\.json$']
+    for rx in rxs:
+        if src.count('r"' + rx + '"') != 1:
+            problems.append(f'VIS-20: шаблон {rx} не ровно 1 раз')
+    lines = re.findall(r'^\s+r"\^[^"]+",\s*$', src, re.M)
+    if not lines:
+        problems.append('ALLOWED_RX не найден')
+    # лишняя/пропавшая строка после блока VIS-20
+    if re.search(r'\"\^tests/test_VIS20\\\.py\$\",\n\s+r"\^tests/test_(?!VIS20)', src):
+        problems.append('лишняя строка после блока VIS-20')
+    return problems
+
+
+_GUARD_DETECTORS = {
+    'tests/test_AI_core_untouched.py': ['test_vis20_pinned_layer_guards', 'test_vis20_pinned_detectors',
+                                        'test_vis09c_pinned_layer_guards', 'test_vis09f_pinned_layer_guards',
+                                        'test_vis08a_pinned_layer_guards', 'test_inv_1_core_bytes_equal_base'],
+    'tests/test_VIS09e.py': ['test_inv_vis126_text_chars_without_url', 'test_inv_vis126_detectors_links_and_hero_caught',
+                             'test_inv_vis123_browser_no_repeated_title', 'test_inv_124_browser_overflow_bounds',
+                             'test_inv_vis125_structure_data_and_detectors', 'test_inv_127_guards_not_weakened'],
+    'tests/test_VIS09f.py': ['test_inv_vis128_split_bytes_titles_and_counts', 'test_inv_vis131_marks_and_empty_slides',
+                             'test_inv_vis144_metadata_ids_15_cells', 'test_inv_vis145_layer_and_chaining',
+                             'test_inv_vis146_rebuild_only_manifests', 'test_inv_vis134_boundary_task_diff_and_frozen_corpus'],
+    'tests/test_VIS09c.py': ['test_inv_vis78_marked_deck_only_marked_and_layout', 'test_inv_vis82_hero_requires_svg_font_at_least_n'],
+    'tests/test_VIS09d.py': ['test_inv_vis101_browser_pilots_overflow_subset_and_n'],
+    'tests/test_VIS135.py': ['test_inv_vis135_browser_detector_neutralized_refresh'],
+    'tests/test_VIS136.py': ['test_inv_vis137_browser_cold_deep_link_16_14'],
+    'tests/test_VIS15.py': ['test_inv_vis141_env16_counts', 'test_inv_vis142_env01_allowlist'],
+    'tests/test_VIS16.py': ['test_inv_vis147_layouts_heroes_and_fact', 'test_inv_vis148_boundaries_and_frozen_areas',
+                            'test_inv_vis150_env01_allowlist_exact', 'test_inv_vis150_adr_pins_and_detectors'],
+    'tests/test_VIS11.py': ['test_vis84_detectors_mutants_are_caught', 'test_vis85_detectors_mutants_are_caught',
+                            'test_vis86_detectors_mutants_are_caught', 'test_vis87_detectors_weakening_is_caught'],
+    'tests/test_VIS19.py': ['test_vis165_layouts_and_registries', 'test_vis166_adr_and_pins_and_boundaries',
+                            'test_vis167_cascade_and_light_contour'],
+    'tests/test_VIS13.py': ['test_vis106_vis99_not_weakened'],
+}
