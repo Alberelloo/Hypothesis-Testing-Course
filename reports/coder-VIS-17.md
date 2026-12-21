@@ -298,3 +298,36 @@ VIS-153); порог 13,0/VIS-6 не понижены; храповик «отч
   `env: lessons 24, slides 512`, rc 0; `python design/build_tokens.py --check` → `design/tokens.json: OK`, rc 0.
 - Утечек `python -m http.server 8010` нет (проверено `Get-CimInstance Win32_Process`); сервер 8765 не трогали.
   В корне репозитория нет `tmp*`; дерево чистое (кроме ignored `site_out/`, `site_build/`).
+
+## 11. Круг 2 — FIX ревьюера (блокер VIS-154 на HEAD `d12eec4`)
+
+**HEAD при ревью:** `d12eec4` (закрытие формана: добавил `specs/VIS-22.md`), `e58e765` — отчёт ревьюера (FIX);
+**коммит фикса:** `698ff6c` (HEAD при прогоне ниже); отчёт дописан отдельным коммитом после прогона.
+
+**Б-1 (блокер).** `tests/test_VIS17.py::_changed_paths()` брал пути всех коммитов с префиксом `VIS-17:` после
+`8389bc5`, включая закрывающий коммит формана `d12eec4` («VIS-17: закрытие …; VIS-22: спека + белый список …»),
+который добавил `specs/VIS-22.md` → `test_vis154_boundaries_and_cells` падал:
+`дифф VIS-17 вне разрешённых путей: ['specs/VIS-22.md']`.
+
+**Что изменено (коммит `698ff6c`):**
+- `tests/test_VIS17.py`: добавлена константа `END17 = 'c673451'` (закрывающий коммит VIS-17 — отчёт тестера);
+  лог-скан `_changed_paths()` ограничен диапазоном `f'{START17}..{END17}'`; dirty/untracked-проверки сохранены;
+  `ACCOUNTING_PATHS` (бэклог/PROGRESS) по-прежнему исключены. Коммиты формана после `c673451` (в т. ч. `d12eec4`
+  с `specs/VIS-22.md`) диффу VIS-17 не приписываются. **`specs/VIS-22.md` в `ALLOWED_RX` VIS-17 не добавлялся** —
+  граница не ослаблена.
+- `specs/VIS-17.md`: в конец добавлено «Уточнение формана (2026-12-21): VIS-151 — факт `aspect_non_d3.static = 145`
+  принят (l10-2 2,7005 вне D3; тесты/базы/ADR фиксируют 145); критерий «≤144» пересмотрен; долг l10-2 → VIS-23».
+- Иных изменений кода/тестов/отчётов нет; `reports/tester-VIS-17.md` (отчёт тестера) не редактировался.
+
+**Прогон на HEAD `698ff6c`** (нативно, `TEMP/TMP/TMPDIR=site_out/vis17/tmp`, лог
+`site_out/vis17/tmp/native-round2.log`, команда:
+`.venv-tests\Scripts\python.exe -m pytest tests/test_VIS17.py tests/test_VIS18.py -q -m "not slow and not aggregator" -p no:cacheprovider -rfEs`):
+
+```
+..................................                                       [100%]
+34 passed in 57.86s
+EXIT=0
+```
+
+(34 = 10 VIS-17 + 24 VIS-18; до фикса на `d12eec4` было `1 failed, 33 passed` — падал только
+`test_vis154_boundaries_and_cells` из-за `specs/VIS-22.md`.)
