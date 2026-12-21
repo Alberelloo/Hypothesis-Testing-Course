@@ -67,7 +67,9 @@
 `figures/build.py --lesson`, т.к. запуск docker из Python в этой среде блокируется npipe-политикой; запуск из pwsh —
 разрешён и использован). Итог: относительно `7df027d` изменены **только** `notebook_sha256` и `cache_key`:
 - `l02`: notebook_sha256 `58e717ae6c410a50896e16f1468e91d740424a9be76dac1a38ecbae8fe1fe4d4`, cache_key `847bead270d5…`;
-- `l16`: notebook_sha256 `dd0dee3012ae21819abf1310be9522c418dfe761e384139647049109fbdaae4c`, cache_key `f787d5cd1a05…`.
+- `l16`: notebook_sha256 `e8c9d3e48674b02ef0b05f11cbde0a1ae5ba79c6d4de1f63ab00a932813d68b5`, cache_key `c51816c7c5e3…`
+  (после восстановления форматирования ноутбука 16 `indent=2`, как в базе; перевыгонка не требуется — меняется только
+  sha ноутбука, фигуры/состав данных те же, манифест пересчитан `cache_key`).
   `tool_sha256`/`requirements_sha256`/`docker_image_id`/`figures`/`interact` — как в `7df027d`;
   SVG/кадры, `reports/viz-figures.json`, `figures/viz/preview.html` — байт-равны `7df027d`; 22 чужих ноутбука — байт-равны.
 
@@ -157,8 +159,16 @@
   этот тест **skip** (в контейнере нет docker CLI) — среда не позволяет подтвердить его ни нативно, ни в Docker.
 - Docker, блок 1 (`test_VIS20.py test_VIS19.py test_ENV01.py test_VIS11.py test_VIS09a.py`, `-m "not slow"`):
   `58 passed, 10 skipped in 361.56s` (скипы — браузерные тесты, в контейнере нет Chrome).
-- Docker, блок 2 (core targeted, VIS-08a VIS-97/99, `ENV58/ENV29c/B04/Q11/Q16/ENV06`): см.
-  `site_out/vis20/log-docker-block2-*.txt`.
+- Docker, блок 2: core targeted (`-k "vis20 or inv_1_core_bytes_equal_base or env58a_pinned_layer_guards or
+  env67_pinned_layer_guards or vis09c_pinned_layer_guards or vis09f_pinned_layer_guards or vis08a_pinned_layer_guards or
+  env42a_shared_layer_guards or env42a_pinned_layer_guards"`) — `10 passed, 72 deselected in 264.88s`;
+  VIS-08a (`-k "vis97 or vis99"`) — `4 passed, 22 deselected in 44.86s`;
+  `ENV58/ENV29c/B04/Q11/Q16/ENV06` — `82 passed, 3 deselected in 408.39s`.
+- Docker, `test_inv_vis95_build_verify` — `1 skipped, 25 deselected in 1.34s` (в контейнере нет docker CLI).
+- Санити после нормализации переводов строк и форматирования 16 (`VIS171/VIS173/VIS128/VIS131/VIS144/VIS145/VIS146/
+  VIS143 manifests/VIS148 boundaries`) — `9 passed, 31 deselected in 101.22s`.
+- Второй и последующие коммиты (части 4–6 и косметика): `0c71624`, `314416b`, `cd68581` (отчёт), `5d1361f`
+  (переводы строк), `f17750a` (notebook 16 `indent=2`, sha/манифест), `04e1bea` (LF для VIS09f).
 - Примечание: полный Docker-прогон всех 24 файлов был начат, но за 26 минут прошёл только 15% (медленное
   монтирование Windows-диска в контейнер), поэтому заменён блочным контуром; нативный полный контур по тем же файлам
   (включая Chrome) — 375 passed (см. выше).
