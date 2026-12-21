@@ -1577,7 +1577,8 @@ def _vis144_problems(nb02, nb16, pre02, pre16, fig_manifests):
             continue
         if (cur_c.get('metadata') or {}).get('id') != cid:
             problems.append(f'02: metadata.id {cid} не найден')
-        if _src_text(cur_c) != _src_text(pre_c) and _sha_src(cur_c) != _vis20_02_sha(cid):
+        if _src_text(cur_c) != _src_text(pre_c) and _sha_src(cur_c) != _vis20_02_sha(cid) \
+                and _sha_src(cur_c) != __import__('test_AI_core_untouched')._vis22_cell_sha('02', cid):
             problems.append(f'02: source ячейки {cid} изменён')
         m_pre = dict(pre_c.get('metadata') or {})
         m_cur = dict(cur_c.get('metadata') or {})
