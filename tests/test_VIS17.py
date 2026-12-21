@@ -1039,8 +1039,12 @@ def _whitelist_problems(paths, allowed_rx=ALLOWED_RX):
     return [p for p in sorted(paths) if not any(re.match(rx, p) for rx in allowed_rx)]
 
 
+ACCOUNTING_PATHS = ('IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md')   # только форман (VIS-20: учётные пути)
+
+
 def _changed_paths():
-    """Пути диффа VIS-17: коммиты `VIS-17:` после START17 + рабочее дерево (dirty/untracked)."""
+    """Пути диффа VIS-17: коммиты `VIS-17:` после START17 + рабочее дерево (dirty/untracked); учётные пути
+    формана (бэклог/PROGRESS) в дифф кода не входят (как accounting в VIS-20)."""
     changed = set()
     log = _git('log', '--format=%H%x00%s', f'{START17}..HEAD') or b''
     for ln in log.decode('utf-8', 'replace').splitlines():
@@ -1051,12 +1055,12 @@ def _changed_paths():
             continue
         out = _git('diff-tree', '--no-commit-id', '--name-only', '-r', sha)
         if out:
-            changed.update(x for x in out.decode('utf-8').splitlines() if x)
+            changed.update(x for x in out.decode('utf-8').splitlines() if x and x not in ACCOUNTING_PATHS)
     dirty = _git('diff', '--name-only') or b''
-    changed.update(x for x in dirty.decode('utf-8').splitlines() if x)
+    changed.update(x for x in dirty.decode('utf-8').splitlines() if x and x not in ACCOUNTING_PATHS)
     untracked = _git('ls-files', '--others', '--exclude-standard') or b''
     for x in untracked.decode('utf-8').splitlines():
-        if not x or x.startswith(('research/', 'docs/design/voice-defense')):
+        if not x or x.startswith(('research/', 'docs/design/voice-defense')) or x in ACCOUNTING_PATHS:
             continue
         changed.add(x)
     return changed
