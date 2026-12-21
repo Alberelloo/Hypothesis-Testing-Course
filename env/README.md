@@ -69,9 +69,14 @@ python env/serve.py --root site_build/env   # ядро + раздача банд
   слайде, layout — `text`. В корпусе при N=20 героев 4: `l02[6]` (`c15`), `l02[7]` (`c18`), `l16[10]`
   (`gen048`), `l16[16]` (`b10d-funnel`); `l08[18]` — `text` (VIS-82/133).
 - **Математика = текст (VIS-19, VIS-163):** `.deck-canvas .katex` набран кеглем тела (`var(--slide-font-body)`,
-  32 px); скрипты KaTeX (`.mtight`) — естественные 0,5em от `.katex` (вендорный `katex.min.css`), правило для
-  `.mtight` в `app.css` не добавляется; KaTeX-пол `title ≥ 2N` и `hasKatex` удалены. VIS-28 пересмотрен:
-  видимый текст вне скриптов ≥ N·k, скрипты проверяются отдельно.
+  32 px); в заголовке `.deck-title .katex` — кегль заголовка (`var(--slide-font-title)`); скрипты KaTeX
+  (`.mtight`) — естественные 0,5em от `.katex` (вендорный `katex.min.css`), правило для `.mtight` в `app.css` не
+  добавляется; KaTeX-пол `title ≥ 2N` и `hasKatex` удалены. VIS-28 пересмотрен: видимый текст вне скриптов ≥ N·k,
+  скрипты проверяются отдельно.
+- **Видимый заголовок (VIS-19, круг 2, правило 1):** `.deck-title` рендерится кеглем заголовка во всех раскладках:
+  `.deck-canvas .deck-title .markdown/p/li/h1–h3` → `font-size: var(--slide-font-title)` и `line-height: 1.15`,
+  `.deck-title .katex` → тот же кегль (иначе `.deck-canvas .markdown` перебивает заголовок кеглем тела);
+  вычисленный заголовок 56 px против тела 32; `body_h` замер = 852 ≈ 851,6.
 - **Холст и типографика (VIS-19):** фиксированный холст 1920×1080 (16:9) из токенов `slide.*`
   (`design/tokens.json` → 17 переменных `--slide-*` в `env/css/app.css`); масштаб
   `k = min(ширина окна / w, высота окна / h)`, `transform: scale(k)`, кегли заданы в px холста: заголовок 56,

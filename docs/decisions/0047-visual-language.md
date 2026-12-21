@@ -200,7 +200,10 @@ ADR 0036 D8).
   `.deck-title` 56, line-height 1.15, margin-bottom 12; `.deck-body` flex:1 (`body_h = 1080 − 2·48 − 56·1.15 −
   12 − 44 − 12 = 851,6` — зеркало CSS для hero-слота); `.deck-footer` flex:none, height 44, margin-top 12,
   border-top; `text-align: left` по умолчанию (центр — только `[data-layout="title"]`); вложенные списки
-  markdown-it (`li > ul/ol`, `li + li`, `li::marker` muted). **Футер (DOM каждого слайда, включая `title`):**
+  markdown-it (`li > ul/ol`, `li + li`, `li::marker` muted). **Видимый заголовок (круг 2, правило 1):**
+  `.deck-canvas .deck-title .markdown/p/li/h1–h3` → `var(--slide-font-title)` и `line-height: 1.15`
+  (scoped-правила после `.deck-canvas .markdown`), `.deck-title .katex` — кегль заголовка; вычисленный
+  заголовок 56 px (52/48 на сжатых) против тела 32 (28/24). **Футер (DOM каждого слайда, включая `title`):**
   `.deck-footer` grid `1fr auto 1fr` → `.deck-block` (= `section` слайда из данных: ближайший ATX H2 колоды с
   индексом ≤ первой ячейки слайда, иначе H1 там же, иначе `title`; `_deck_section`), `.deck-progress` →
   `.deck-dots` (ровно M `.deck-dot`, текущая `.deck-dot-current` + `aria-current="step"`) и `.deck-num`

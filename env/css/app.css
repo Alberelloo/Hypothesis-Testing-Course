@@ -306,6 +306,24 @@ body.slides-view #btn-toc { display: none; }
 .deck-canvas[data-layout="title"] .deck-footer { text-align: left; }
 .deck-canvas[data-layout="title"] p,
 .deck-canvas[data-layout="title"] li { font-size: var(--slide-font-lead); }
+/* VIS-19 круг 2 (правило 1 — видимая иерархия): заголовок рендерится кеглем заголовка во всех раскладках
+   (title/text/columns/hero). .deck-title оборачивает .markdown, иначе его перебивает
+   .deck-canvas .markdown { font-size: body }. Математика в заголовке — кегль заголовка; в теле — body. */
+.deck-canvas .deck-title .markdown,
+.deck-canvas .deck-title p,
+.deck-canvas .deck-title li,
+.deck-canvas .deck-title h1,
+.deck-canvas .deck-title h2,
+.deck-canvas .deck-title h3,
+.deck-canvas .deck-title .katex { font-size: var(--slide-font-title); }
+/* line-height заголовка — 1.15 (как .deck-title), иначе .markdown приносит 1.35 и заголовок «толще»:
+   body_h = 1080 − 2·48 − 56·1.15 − 12 − 44 − 12 = 851,6 сходится с формулой hero-слота. */
+.deck-canvas .deck-title .markdown,
+.deck-canvas .deck-title p,
+.deck-canvas .deck-title li,
+.deck-canvas .deck-title h1,
+.deck-canvas .deck-title h2,
+.deck-canvas .deck-title h3 { line-height: 1.15; }
 .deck-canvas[data-layout="text"] .deck-body .markdown {
   max-width: calc(var(--slide-layout-measure-chars) * 1ch);
 }

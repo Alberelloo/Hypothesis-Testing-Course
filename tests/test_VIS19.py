@@ -42,7 +42,7 @@ FIG_MIMES = ('image/png', 'image/svg', 'image/svg+xml', 'application/vnd.plotly.
 # Измеренный Chrome-замер 02/16 (1280×900; `site_out/vis19/browser-facts.json`, ignored).
 FILL_BASELINE = {
     'l02': {1, 2, 3, 5, 6, 7, 19},
-    'l16': {3, 4, 7, 8, 9, 10, 11, 13, 14, 15, 16},
+    'l16': {3, 4, 8, 9, 10, 11, 13, 14, 15, 16},   # круг 2: l16[7] 0.709 ≥ 0.70 (заголовок 56 px)
 }
 SHRUNK_OK = {'l02': {10, 13}, 'l16': set()}
 TITLE_ONLY_BASELINE = {'l02': {4, 8, 9, 15}, 'l16': {1, 2, 5, 6}}
@@ -376,15 +376,88 @@ def _ladder_problems(js, tokens):
     return problems
 
 
+_TITLE_SELECTORS = ('.deck-canvas .deck-title .markdown', '.deck-canvas .deck-title p',
+                    '.deck-canvas .deck-title li', '.deck-canvas .deck-title h1',
+                    '.deck-canvas .deck-title h2', '.deck-canvas .deck-title h3',
+                    '.deck-canvas .deck-title .katex')
+
+
+def _title_css_problems(css):
+    """VIS-159 (круг 2, правило 1): видимый заголовок — кегль заголовка; .deck-title-scoped правила
+    (markdown/p/li/h1–h3/katex) → var(--slide-font-title) и позже базовых правил равной специфичности
+    (.deck-canvas .markdown, title-layout p/li), иначе перебиваются."""
+    problems = []
+    rules = _css_rules(_css_slide_block(css))
+    want = 'font-size: var(--slide-font-title);'
+    idxs = {}
+    for i, (sel, decls) in enumerate(rules):
+        if sel in _TITLE_SELECTORS and want in decls:
+            idxs[sel] = i
+    for sel in _TITLE_SELECTORS:
+        if sel not in idxs:
+            problems.append(f'нет {sel} → {want}')
+    base_md = [i for i, (sel, _d) in enumerate(rules) if sel == '.deck-canvas .markdown']
+    base_title_p = [i for i, (sel, _d) in enumerate(rules)
+                    if sel in ('.deck-canvas[data-layout="title"] p', '.deck-canvas[data-layout="title"] li')]
+    for sel, i in idxs.items():
+        if base_md and i < max(base_md):
+            problems.append(f'{sel} раньше .deck-canvas .markdown (перебивается)')
+        if base_title_p and i < max(base_title_p):
+            problems.append(f'{sel} раньше title-layout p/li (перебивается)')
+    title_md = [decls for sel, decls in rules if sel == '.deck-canvas .deck-title .markdown']
+    if not any('line-height: 1.15;' in d for d in title_md):
+        problems.append('нет line-height: 1.15 у .deck-title .markdown (body_h ≠ 851,6)')
+    return problems
+
+
+def _hierarchy_page_problems(facts):
+    """VIS-159/160 (круг 2): computed font-size видимого текста заголовка = title-size и ≥/ > body
+    (не только CSS-переменные). title-layout: тело — lead (или пусто), заголовок всё равно больше."""
+    problems = []
+    for slug, d in facts.items():
+        for k, f in d.items():
+            tv = float(f['titleVar'].replace('px', ''))
+            ts = f.get('titleTextSize')
+            if ts is None or abs(ts - tv) > 0.51:
+                problems.append(f'{slug}[{k}]: computed заголовок {ts} != {tv}')
+            bs = f.get('bodySize')
+            if ts is not None and bs is not None:
+                if ts < bs - 0.01:
+                    problems.append(f'{slug}[{k}]: заголовок {ts} < тела {bs}')
+                if f['layout'] != 'title' and not ts > bs:
+                    problems.append(f'{slug}[{k}]: заголовок {ts} не больше тела {bs}')
+    return problems
+
+
 def test_vis159_scale_tokens_css_build():
     """VIS-159 (а): slide.font = 56/40/32/20/20 (title > lead > body ≥ caption ≥ min, title > body), pad 48,
     17 переменных --slide-* = токенам, каждое font-size слайдового блока — var(--slide-*) и ≥ N; build читает
-    font_min/canvas/footer и дефолты равны токенам."""
+    font_min/canvas/footer и дефолты равны токенам; круг 2 — .deck-title-scoped правила дают заголовку
+    title-size (видимая иерархия), детекторы перебивания."""
     tokens = _tokens()
     css = CSS.read_text(encoding='utf-8')
     build = _load_build()
     assert _scale_problems(tokens) == [], _scale_problems(tokens)
     assert _css_var_problems(tokens, css) == [], _css_var_problems(tokens, css)
+    assert _title_css_problems(css) == [], _title_css_problems(css)
+    mut = css.replace('.deck-canvas .deck-title .markdown,', '.deck-canvas .deck-title .nomarkdown,', 1)
+    assert mut != css and _title_css_problems(mut), 'удаление .deck-title .markdown → title-size не поймано'
+    mut = css.replace('  .deck-canvas .deck-title h3 { line-height: 1.15; }', '', 1)
+    if mut == css:
+        mut = css.replace('.deck-canvas .deck-title h3 { line-height: 1.15; }', '', 1)
+    assert mut != css and _title_css_problems(mut), 'удаление line-height 1.15 заголовка не поймано'
+    mut = css.replace("  .deck-canvas .deck-title .katex { font-size: var(--slide-font-title); }", '', 1)
+    if mut == css:
+        mut = css.replace('.deck-canvas .deck-title .katex { font-size: var(--slide-font-title); }', '', 1)
+    assert mut != css and _title_css_problems(mut), 'удаление .deck-title .katex → title-size не поймано'
+    # перебивание: перенести scoped-правило до .deck-canvas .markdown
+    scoped = ('.deck-canvas .deck-title .markdown,\n.deck-canvas .deck-title p,\n.deck-canvas .deck-title li,\n'
+              '.deck-canvas .deck-title h1,\n.deck-canvas .deck-title h2,\n.deck-canvas .deck-title h3,\n'
+              '.deck-canvas .deck-title .katex { font-size: var(--slide-font-title); }\n')
+    assert scoped in css
+    early = css.replace(scoped, '', 1)
+    early = early.replace('.deck-canvas .markdown {', scoped + '.deck-canvas .markdown {', 1)
+    assert _title_css_problems(early), 'scoped-правило до базового (перебивание) не поймано'
     limits = build._slide_limits()
     assert _limits_problems(limits, build.SLIDE_LIMIT_DEFAULTS, tokens) == [], \
         _limits_problems(limits, build.SLIDE_LIMIT_DEFAULTS, tokens)
@@ -436,6 +509,28 @@ def test_vis159_autoshrink_ladder_and_detectors():
     mut = js.replace("canvas.style.setProperty(name, value + 'px');",
                      "canvas.style.setProperty(name, '24px');", 1)
     assert mut != js and _ladder_problems(mut, tokens), 'литерал кегля не пойман'
+
+
+def test_vis159_browser_title_computed(page_facts):
+    """VIS-159 (круг 2, правило 1, браузер 02/16 все 39): computed font-size видимого текста заголовка =
+    title-size (56; 52/48 на сжатых) и ≥/ > computed тела; title-layout — тоже title-size; детекторы:
+    заголовок = body, тело > заголовка → красные."""
+    facts = page_facts['facts']
+    assert _hierarchy_page_problems(facts) == [], _hierarchy_page_problems(facts)[:10]
+    assert all(f['titleTextSize'] is not None for d in facts.values() for f in d.values())
+    _save_fact('title-hierarchy-facts.json', {slug: {k: {'layout': f['layout'], 'titleTextSize': f['titleTextSize'],
+                                                         'bodySize': f['bodySize'], 'titleVar': f['titleVar'],
+                                                         'bodyVar': f['bodyVar']}
+                                                    for k, f in d.items()} for slug, d in facts.items()})
+    mut = copy.deepcopy(facts)
+    mut['l02']['1']['titleTextSize'] = mut['l02']['1']['bodySize']
+    assert _hierarchy_page_problems(mut), 'заголовок = body не пойман'
+    mut = copy.deepcopy(facts)
+    mut['l02']['1']['bodySize'] = mut['l02']['1']['titleTextSize'] + 4
+    assert _hierarchy_page_problems(mut), 'тело больше заголовка не поймано'
+    mut = copy.deepcopy(facts)
+    mut['l02']['0']['titleTextSize'] = 40
+    assert _hierarchy_page_problems(mut), 'title-layout с заголовком 40 не пойман'
 
 
 # ---------------------------------------------------------------- VIS-160: футер/нумерация/section
@@ -665,9 +760,24 @@ _PAGE_JS = r"""(() => {
     if (Number.isFinite(size)) { minNonScript = Math.min(minNonScript, size); visibleCount += 1; }
   }
   const katexEls = Array.from(canvas.querySelectorAll('.katex'));
-  const katexSizes = katexEls.map((el) => parseFloat(getComputedStyle(el).fontSize));
+  const katexList = katexEls.map((el) => {
+    let mt = Infinity;
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) {
+      const n = w.currentNode, p = n.parentElement;
+      if (!p || !p.closest('.mtight')) continue;
+      if (p.closest('.katex-mathml, .vlist-s, .strut')) continue;
+      if (!(n.nodeValue || '').replace(ZERO, '').trim()) continue;
+      if (hidden(p)) continue;
+      const s = parseFloat(getComputedStyle(p).fontSize);
+      if (Number.isFinite(s)) mt = Math.min(mt, s);
+    }
+    return {size: parseFloat(getComputedStyle(el).fontSize),
+            inTitle: !!el.closest('.deck-title'),
+            mtightMin: Number.isFinite(mt) ? mt : null};
+  });
   const bodyProbe = body ? body.querySelector('.markdown p, .markdown li') : null;
-  const titleProbe = titleEl ? titleEl.querySelector('.markdown') : null;
+  const titleProbe = titleEl ? titleEl.querySelector('.markdown, p, li, h1, h2, h3') : null;
   const alignOf = (el) => el ? getComputedStyle(el).textAlign : null;
   const mdEl = body ? body.querySelector('.markdown') : null;
   return {
@@ -679,9 +789,7 @@ _PAGE_JS = r"""(() => {
     minVar: cs.getPropertyValue('--slide-font-min').trim(),
     bodySize: bodyProbe ? parseFloat(getComputedStyle(bodyProbe).fontSize) : null,
     titleTextSize: titleProbe ? parseFloat(getComputedStyle(titleProbe).fontSize) : null,
-    katexCount: katexEls.length, katexSizes,
-    katexBase: katexEls.length ? parseFloat(getComputedStyle(katexEls[0]).fontSize) : null,
-    minMtight: Number.isFinite(minMtight) ? minMtight : null,
+    katexCount: katexEls.length, katexList,
     minNonScript: Number.isFinite(minNonScript) ? minNonScript : null, visibleCount,
     footer: !!footer, footerVisible: footer ? getComputedStyle(footer).display !== 'none' : false,
     blockText: block ? block.textContent : null, dots: total, currentDots, aria,
@@ -819,6 +927,8 @@ def test_vis160_browser_footer_all_slides(built_site, page_facts):
                 if e['numControlsOverlap'] or e['footerBelowBody'] is not True:
                     problems.append(f'{slug}[{n}] {vp}: {e}')
     assert problems == [], problems[:10]
+    assert _hierarchy_page_problems(page_facts['facts']) == [], \
+        _hierarchy_page_problems(page_facts['facts'])[:10]
     # запись фактов для отчёта
     _save_fact('footer-facts.json', {slug: {str(n): {
         k: page_facts['facts'][slug][str(n)][k]
@@ -1266,20 +1376,22 @@ def _math_static_problems(js, css):
 
 
 def _math_page_problems(facts, tokens):
+    """VIS-163 (круг 2): в теле .katex == body, в заголовке .katex == title-size (математика в заголовке —
+    кегль заголовка); скрипты .mtight внутри своей формулы ≥ 0.5·base и < base; видимый текст вне скриптов ≥ N·k."""
     problems = []
     n = tokens['slide']['font']['min']
     for slug, d in facts.items():
         for k, f in d.items():
             body_px = float(f['bodyVar'].replace('px', ''))
-            if f['katexCount']:
-                if f['katexBase'] is None or abs(f['katexBase'] - body_px) > 0.51:
-                    problems.append(f'{slug}[{k}]: .katex {f["katexBase"]} != body {body_px}')
-                for size in f['katexSizes']:
-                    if abs(size - body_px) > 0.51:
-                        problems.append(f'{slug}[{k}]: .katex {size} != body {body_px}')
-                if f['minMtight'] is not None:
-                    if not (0.5 * body_px - 0.1 <= f['minMtight'] < body_px):
-                        problems.append(f'{slug}[{k}]: .mtight {f["minMtight"]} вне [0.5·body, body)')
+            title_px = float(f['titleVar'].replace('px', ''))
+            for kx in f.get('katexList') or []:
+                expected = title_px if kx.get('inTitle') else body_px
+                if kx.get('size') is None or abs(kx['size'] - expected) > 0.51:
+                    problems.append(f'{slug}[{k}]: .katex {kx.get("size")} != '
+                                    f'{"title" if kx.get("inTitle") else "body"} {expected}')
+                mt = kx.get('mtightMin')
+                if mt is not None and not (0.5 * kx['size'] - 0.1 <= mt < kx['size']):
+                    problems.append(f'{slug}[{k}]: .mtight {mt} вне [0.5·base, base)')
             if f['minNonScript'] is not None and f['minNonScript'] < n * f['k'] - 0.5:
                 problems.append(f'{slug}[{k}]: видимый текст {f["minNonScript"]} < N×k')
     return problems
@@ -1322,17 +1434,55 @@ def test_vis163_browser_math_on_formula_slides(page_facts):
     assert _math_page_problems(facts, tokens) == [], _math_page_problems(facts, tokens)[:10]
     with_katex = [(slug, int(k)) for slug, d in facts.items() for k, f in d.items() if f['katexCount']]
     assert len(with_katex) >= 2, with_katex
-    _save_fact('math-facts.json', {slug: {k: {'katexBase': f['katexBase'], 'bodyVar': f['bodyVar'],
-                                              'mtightMin': f['minMtight'], 'katexCount': f['katexCount']}
+    assert any(kx.get('inTitle') for d in facts.values() for f in d.values()
+               for kx in (f.get('katexList') or [])), 'нет .katex в заголовке (проверка title-size не вакуумна)'
+    _save_fact('math-facts.json', {slug: {k: {'katexList': f['katexList'], 'bodyVar': f['bodyVar'],
+                                              'titleVar': f['titleVar'], 'katexCount': f['katexCount']}
                                         for k, f in d.items() if f['katexCount']}
                                    for slug, d in facts.items()})
     mut = copy.deepcopy(facts)
-    mut['l02']['12']['minMtight'] = 0.4 * float(mut['l02']['12']['bodyVar'].replace('px', ''))
-    assert _math_page_problems(mut, tokens), 'скрипты < 0.5·body не пойманы'
+    done = False
+    for d in mut.values():
+        for f in d.values():
+            for kx in f.get('katexList') or []:
+                if kx.get('mtightMin') is not None:
+                    kx['mtightMin'] = 0.4 * kx['size']
+                    done = True
+                    break
+            if done:
+                break
+        if done:
+            break
+    assert done and _math_page_problems(mut, tokens), 'скрипты < 0.5·base не пойманы'
     mut = copy.deepcopy(facts)
-    mut['l02']['12']['katexBase'] = float(mut['l02']['12']['bodyVar'].replace('px', '')) + 8
-    mut['l02']['12']['katexSizes'] = [mut['l02']['12']['katexBase']]
-    assert _math_page_problems(mut, tokens), '.katex > body не пойман'
+    done = False
+    for d in mut.values():
+        for f in d.values():
+            b = float(f['bodyVar'].replace('px', ''))
+            for kx in f.get('katexList') or []:
+                if not kx.get('inTitle'):
+                    kx['size'] = b + 8
+                    done = True
+                    break
+            if done:
+                break
+        if done:
+            break
+    assert done and _math_page_problems(mut, tokens), '.katex > body не пойман'
+    mut = copy.deepcopy(facts)
+    done = False
+    for d in mut.values():
+        for f in d.values():
+            for kx in f.get('katexList') or []:
+                if kx.get('inTitle'):
+                    kx['size'] = float(f['bodyVar'].replace('px', ''))
+                    done = True
+                    break
+            if done:
+                break
+        if done:
+            break
+    assert done and _math_page_problems(mut, tokens), '.katex в заголовке = body (не title) не пойман'
 
 
 # ---------------------------------------------------------------- VIS-164: left-align и вложенные списки
@@ -1875,7 +2025,7 @@ _CASCADE_MARKERS = {
                              "_VIS09D_F2_SHRUNK_OK = {'l02': {10, 13}, 'l16': set()}",
                              'with_vis19', 'heroes == [(\'l02\', 6), (\'l02\', 7), (\'l16\', 10), (\'l16\', 16)]'],
     'tests/test_VIS09f.py': ["KATEX_RULE = '.deck-canvas .katex { font-size: var(--slide-font-body); }'",
-                             '851.6', '1824', 'without_block', 'vis19_rx',
+                             '851.6', '1824', 'def _vis132_static_problems', 'vis19_rx',
                              "test_inv_vis132_browser_katex_floor_and_detector"],
     'tests/test_VIS135.py': ['contentOverflow', 'fit', 'if (!contentOverflow()) return;',
                              "origin, 'l02', 13", "f'{fonts[\"title\"]}px'"],
@@ -1912,7 +2062,7 @@ def _cascade_problems(sources):
             problems.append(f'test_VIS19: нет {token}')
     # реестры — точные измеренные значения (не расширять без замера)
     for literal in ("FILL_BASELINE = {\n    'l02': {1, 2, 3, 5, 6, 7, 19},",
-                    "'l16': {3, 4, 7, 8, 9, 10, 11, 13, 14, 15, 16},",
+                    "'l16': {3, 4, 8, 9, 10, 11, 13, 14, 15, 16},",
                     "\nSHRUNK_OK = {'l02': {10, 13}, 'l16': set()}\n",
                     "\nTITLE_ONLY_BASELINE = {'l02': {4, 8, 9, 15}, 'l16': {1, 2, 5, 6}}\n",
                     "\nIMAGE_ONLY_BASELINE = {'l02': {6, 7}, 'l16': {7, 10, 13, 16}}\n"):
