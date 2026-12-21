@@ -2328,7 +2328,19 @@ VIS-153 (перевыгонка задетых; sha/эталоны/храпов�
 (`site_out/vis16-shots/`), тест VIS-149 от них зависит (замечание ревьюера) — в VIS-17 снимки/метрики контраста — в коммит или в вычисляемый тест.
 
 ### VIS-18 · Удешевить контур проверок (по решению заказчика 2026-12-21: «проверяем только то, что делаем»)
-**Статус:** todo · **Трудоёмкость:** S–M · **Зачем:** каждая задача сейчас добавляет 4 строки в `ALLOWED_RX` и ломает 5 стражей,
+**Статус:** **done** (2026-12-21, 2 раунда: FIX→PASS; коммиты `c53950a` спека, `79ae154` кодер (32 файла), `e7daf2a` отчёт, `1867032` тестер (24 теста
+`tests/test_VIS18.py`), `066851b` ревьюер FIX, `4006e22` кодер круг 2 (возврат блока VIS-150 «VIS-135/136 ≠ d9d7f07»), `3fda3f2` ревьюер PASS;
+**итог:** `tests/allowlist_registry.py` (`BLOCKS` 35: 34 исторических + VIS-18; `FROZEN` 439 == дедуп `f4a19f6`; `ALLOWED_RX == flatten(BLOCKS)` —
+**454/454** уникальных, −21 дубль; `registry_problems`/`extension_problems`/`block_problems`), `tests/_facts.py` (`tool_sha`, `figure_sha`, `report_totals`,
+`report_fingerprint`, `adr_revision`, `lesson_counts`, `violation_limits`, `corpus`), живые стражи 09e/09f/15/16/19/20/135 без точных счётчиков
+(«новая задача VIS-99 → зелёный у всех обёрток», лишняя/дубль/удаление → красный), факты (TOOL_SHA, C100/GEN026, REPORT_TOTALS, VIOLATION_LIMITS,
+READING/DECK/PILOT, ревизии ADR) — из источников; 7 агрегаторов — `pytestmark = pytest.mark.aggregator` (+1 строка; НЕ slow), маркер в `tests/conftest.py`,
+команда `-m "not slow and not aggregator"` (collect 5260/5717; `-m aggregator` 290/5717; всего 5717); лёгкий контур + TEMP-правило — `tests/README.md`,
+`docs/PIPELINE.md`; тестер Docker 24 passed (2:29), ENV01 25 passed, точечные 11 passed (8:20), нативно 24 passed (16 с); ревьюер PASS (лёгкий, нативно 24 passed,
+`vis150` 3 passed); сборка `env: lessons 24, slides 512`, tokens OK; **неблокирующие:** исключение untracked `specs/VIS-17.md` в VIS-148 (временное — снять после
+коммита VIS-17), слабый `or`-ассерт в `test_vis156_facts_sources_are_clean` (дыры нет), упомянуть `BLOCK_COMMENTS` в README; нативные падения VIS07×6/
+`VIS08a::vis95` — docker inspect из дочернего процесса (среда; в Docker SKIP);
+**было:** todo · **Трудоёмкость:** S–M · **Зачем:** каждая задача сейчас добавляет 4 строки в `ALLOWED_RX` и ломает 5 стражей,
 пинящих точные счётчики (`test_VIS09e`/`09f`/`135`/`136`/`15`), плюс sha/итоги/ревизии — правка 15–20 чужих тестов на задачу и
 широкие прогоны (23 файла, 25–35 мин × 3 роли; агрегаторы B17a/b/B18/B30/B06a/Q07 — 57 мин); полный набор — 3 ч (5304 теста).
 **Статус:** spec (спека `specs/VIS-18.md`, 2026-12-21: `tests/allowlist_registry.py` (BLOCKS — реестр; `ALLOWED_RX == flatten(BLOCKS)`, 439 уникальных + VIS-18 15 строк = 454 записи; 21 дубль в ENV-префиксе удаляется; `extension_problems`/`block_problems`/`registry_problems` — живые стражи без точных счётчиков), `tests/_facts.py` (`tool_sha`, `figure_sha`, `report_totals`/`fingerprint`, `adr_revision`, `lesson_counts`, `violation_limits`, `corpus`), 7 агрегаторов — `pytestmark = pytest.mark.aggregator` (НЕ slow: мета-тесты ждут rc 0; быстрая команда `-m "not slow and not aggregator"`), `tests/test_VIS18.py` VIS-155…158; ре-бейзлайн стражей: 09e/09f/135/136/15/16/19/20 + факты (VIS08a/09c/11/16/13/07/19/20) — на `_facts`; frozen-снимки 135/136 не трогать; `FROZEN` = дедуп `f4a19f6`; 15 строк ALLOWED_RX (spec, registry, _facts, test_VIS18, reports, cycles, PIPELINE, conftest, 7 агрегаторов); тестер/ревьюер — лёгкий контур; полный набор не гонять) · **Что (одна задача, без изменения содержания курса):** (1) allowlist-стражи — автонакопление: вместо точных счётчиков (8/13/17/19/23…)

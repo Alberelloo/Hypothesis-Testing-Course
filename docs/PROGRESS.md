@@ -1242,3 +1242,17 @@ VIS-18 (удешевить контур проверок), мелкие небл
 `{l01×2 heavy, l15 gen027 (ядро — по разрешению), p3 cell-038, l08 gen105 interact}` → **VIS-21** (todo); VIS-149 в test_VIS16 — без ignored-снимков).
 **Осталось после VIS-17/18:** VIS-21 (тёмная тема — корпусной остаток), неблокирующие формулировки VIS-20; ручной набор слайдов по лекциям (заказчик);
 раскатка VIS-08b/c/d.
+
+**VIS-18 закрыт 2026-12-21 (2 раунда: FIX→PASS, `3fda3f2`):** удешевление контура проверок. `tests/allowlist_registry.py` (реестр `BLOCKS` 35; `FROZEN` 439 == дедуп
+`f4a19f6`; `ALLOWED_RX == flatten(BLOCKS)` — **454/454** уникальных, −21 дубль из ENV-префикса), `tests/_facts.py` (факты из источников: `tool_sha`, `figure_sha`,
+`report_totals`/`fingerprint`, `adr_revision`, `lesson_counts`, `violation_limits`, `corpus`), живые стражи 09e/09f/15/16/19/20/135 — без точных счётчиков
+(новая задача VIS-99 → зелёный у всех обёрток; лишняя/дубль/удаление/комментарий → красный; `extension_problems(live, base) == []` для 6 баз), литералы
+TOOL_SHA/C100/GEN026/REPORT_TOTALS/VIOLATION_LIMITS/READING/DECK/PILOT/ревизий ADR заменены на `_facts` (64-hex в `_facts.py` нет); 7 агрегаторов
+(B17a/B17b/B17site/B18/B30/B06a/Q07) — `pytestmark = pytest.mark.aggregator` (+1 строка; НЕ slow — мета-тесты ждут rc 0), маркер в `tests/conftest.py`,
+быстрая команда `-m "not slow and not aggregator"` (collect 5260/5717; `-m aggregator` 290/5717; всего 5717); лёгкий контур и TEMP-правило — `tests/README.md`,
+`docs/PIPELINE.md`; `tests/test_VIS18.py` — 24 теста (VIS-155…158); тестер Docker 24 passed / ENV01 25 passed / точечные 11 passed (8:20) / фактовые 207 passed
+19 skipped, нативно 24 passed (16 с); ревьюер PASS (лёгкий; нативно 24 passed, vis150 3 passed); сборка `env: lessons 24, slides 512`, tokens OK;
+коммиты `c53950a`, `79ae154`, `e7daf2a`, `1867032`, `066851b`, `4006e22`, `3fda3f2`. Замечания (не блокируют): снять временное исключение untracked
+`specs/VIS-17.md` в VIS-148 после коммита VIS-17; слабый `or`-ассерт в `test_vis156_facts_sources_are_clean`; `BLOCK_COMMENTS` — упомянуть в README;
+нативные падения VIS07×6/VIS08a::vis95 — docker inspect из дочернего процесса (среда). **Дальше — VIS-17** (плотные фигуры + тёмная тема; спека
+`specs/VIS-17.md`).
