@@ -295,3 +295,83 @@ Win32_Process`, в списке только оболочки самого за�
 Инварианты VIS-168…VIS-173 подтверждены кодом теста и логами; факты §6 спеки совпадают с измерением; числа и смысл
 02/16 сохранены (с двумя косметическими замечаниями по формулировкам, §3); лёгкий контур и сборка зелёные.
 Задача готова к ревью; учётные действия (бэклог/PROGRESS) — за форманом после PASS.
+
+
+## 8. Раунд 2 — после FIX ревьюера (`fea018f`)
+
+**Коммиты:** `fea018f` — отчёт ревьюера (FIX, 1 файл: `reports/reviewer-VIS-20.md`); `eb7d32c` (F1/F2 + пересчёт
+sha/манифеста) и `1ac924e` (отчёт кодера) — 6 файлов. `tests/test_VIS20.py` в раунде 2 **не менялся** (не ослаблен).
+**Дифф `2702ee9..1ac924e` (7 путей):** ноутбук 02, `figures/l02/manifest.json`, `reports/coder-VIS-20.md`,
+`reports/reviewer-VIS-20.md` (коммит `fea018f`), `tests/test_AI_core_untouched.py`, `tests/test_VIS09f.py`,
+`tests/test_VIS16.py`. Вне разрешённых §2/отчётов — 0; `figures/l16/manifest.json`, ADR, бэклог, PROGRESS,
+`specs/**`, `tests/test_VIS20.py` — не тронуты. Дифф `eb7d32c` — 5 файлов, `1ac924e` — только отчёт кодера.
+
+### F1 — 02-9 `vis20-02-metrics-plan` — закрыт
+- Текст ячейки (последний пункт): «- **Зачастую тип метрики** определяется типом гипотезы: success — superiority,
+  guardrail — non-inferiority, deterioration — inferiority. Подробнее о границах — занятие 04, раздел «Позиция курса
+  по guardrail-метрикам».» — **«Зачастую» на месте**, отсылка к занятию 04 и разделу о guardrail-метриках есть;
+  остальной текст ячейки не менялся (дифф ноутбука 02 — ровно 1 строка source).
+- sha256 source ячейки = `df7a86a0a7f8aee349271b4b017b65be66445a3fe6e744dcbc7e012dfc86af71` = запись
+  `PINNED_EDITS_VIS20['new'][('02','vis20-02-metrics-plan')]['sha256']` = `_sha256(joined source)` (сверено своим
+  скриптом). `_pinned_vis20_layer_errors(base)=[]`, `core_files_errors(base, ROOT)=[]`.
+- sha256 ноутбука 02 = `2670290ba8995fb2fa9bcf9c4c099e57af139fd259117a735b8e8e189e933785` = `VIS09F_NB_SHA['02']`
+  (`tests/test_VIS09f.py`) = `figures/l02/manifest.json['notebook_sha256']`; `cache_key` =
+  `2c87c3ef1f70c1042261b0d8059095e10f9fd3965435868f2ed67f5f75b77e21` = `figbuild._cache_key(...)` (сходится);
+  diff манифеста l02 с `7df027d` — только `cache_key`, `notebook_sha256`; `_manifest_ok` = True,
+  `_verify_lesson('l02') = []`. l16: sha `e8c9d3e4…`, манифест байт-идентичен `2702ee9` (в раунде 2 не менялся),
+  `_verify_lesson('l16') = []`. `VIS09F_SOURCES`/`VIS20_16_SOURCES` не тронуты (ячейка не входит в части разбивки
+  VIS-09f); `_pinned_vis09f_layer_errors=[]`, `_pinned_vis09c_layer_errors=[]`, `_pinned_vis08a_layer_errors=[]`.
+- SVG/кадры/`reports/viz-figures.json`/`figures/viz/preview.html` — байт-равны `7df027d` (свой скрипт: нарушений 0);
+  22 чужих ноутбука (24 файла всего) — байт-равны.
+- Сборка: `site/build_site.py` rc=0 (`env: lessons 24, slides 512`); `design/build_tokens.py --check` rc=0
+  (`design/tokens.json: OK`).
+- Собранные данные (`site_build/env/data/l02.json`): 02-9 — layout `text`, `text_chars` **829**, figures 0,
+  fragments 1, title «Типы метрик»; 02/16 — чтение 30/18, колода 22/16, ячейки 127/85, layouts 1/0/19/2 и
+  2/0/12/2, герои те же (`l02[6]`, `l02[7]`, `l16[10]`, `l16[15]`); корпус — 512/502, layouts 194/38/266/4.
+- Chrome-замер (1280×900, `site_out/vis20/browser.json` перегенерирован тестером): 02-9 `fill` **0,877**
+  (0,87676), `bodyVar 32px` (не сжат), `indicator False`, `contentBottom 747 ≤ 852`; 02 — 22 слайда, `over = ∅`,
+  min fill 0,727 (02-15), сжат только 02-13 (`24px`); 16 — 16 слайдов, `over = ∅`, min fill 0,765 (16-8),
+  сжатий нет; overlaps 1280×720/1920×1080 — 0 нарушений; 16-14 — 32 px, fill 0,887, contentBottom 756/852.
+  `text_chars 829` в тестах литералом не закреплён (мой тест 02-9 не пинит — только вложенность/форма).
+
+### F2 — VIS-148 (`tests/test_VIS16.py`) — закрыт
+- Пропуска `tmp*` нет: в теле `test_inv_vis148_boundaries_and_frozen_areas` остался только фильтр
+  `research/` и `docs/design/voice-defense`; дифф `eb7d32c^..eb7d32c` в `test_VIS16.py` — удалены 2 строки
+  (`if re.match(r'^tmp…` + `continue` с комментарием). После прогонов в корне untracked нет
+  (`git ls-files --others --exclude-standard` пуст, `git status --short --untracked-files=all` пуст).
+- Docker `tests/test_VIS16.py -q -m "not slow" -k "vis148"`: **2 passed, 11 deselected in 135.12s (0:02:15)** rc=0.
+- **Наблюдение среды (не дефект кода):** первый нативный прогон целевых стражей шёл параллельно с браузерным
+  прогоном `-k browser` без перенаправления TEMP и VIS-148 упал (`1 failed, 14 passed, 99 deselected in 69.42s`):
+  `AssertionError: дифф VIS-16 вне разрешённых путей: ['tmpiis0jvwa', 'tmpn4i5rk5d']` — в этой среде Python
+  `.venv-tests` не может писать в `%TEMP%`, `tempfile`/Chrome-профиль падают в текущий каталог (корень репозитория),
+  и на время прогона там появляются untracked `tmp*`, которые после завершения удаляются (после прогона дерево
+  чистое). Это ровно то поведение, которого требует F2: без пропуска такие каталоги краснят VIS-148. Повтор с
+  `TEMP/TMP/TMPDIR = site_out/vis20/tmp` (ignored, вне отслеживаемого дерева), как у кодера: **15 passed,
+  99 deselected in 66.39s** rc=0. Docker-прогоны не затронуты (temp в `/tmp`). Рекомендация: нативные прогоны в
+  этой среде запускать с перенаправленным TEMP (в ignored-каталог) или по одному, не возвращая пропуск `tmp*`.
+- Мелочь в отчёте кодера: написано «удалён пропуск … (5 строк)», фактически удалены 2 строки; на код/тесты не
+  влияет.
+
+### Прогоны раунда 2 (логи `%TEMP%\vis20-t-r2-*.log`)
+- Docker `tests/test_VIS20.py -q -m "not slow" -p no:cacheprovider -rfEs`: `5 passed, 3 skipped in 359.92s (0:05:59)`
+  rc=0 (skip — 3 браузерных: в контейнере нет Chrome/Edge).
+- Chrome нативно `tests/test_VIS20.py` (полный файл, включая браузер 02/16): `8 passed in 124.99s (0:02:04)` rc=0;
+  отдельно `tests/test_VIS20.py -k browser`: `2 passed, 6 deselected in 40.84s` rc=0.
+- Нативно целевые стражи (`test_AI_core_untouched.py test_VIS09f.py test_VIS16.py -m "not slow" -k "vis20 or vis128
+  or vis131 or vis144 or vis145 or vis146 or vis134 or vis148"`, TEMP → `site_out/vis20/tmp`): `15 passed,
+  99 deselected in 66.39s` rc=0 (у кодера 16 — в его `-k` дополнительно `vis143_manifests`).
+- Docker `tests/test_VIS16.py -q -m "not slow" -k "vis148"`: `2 passed, 11 deselected in 135.12s (0:02:15)` rc=0.
+- `site/build_site.py`: rc=0, `env: lessons 24, slides 512`; `design/build_tokens.py --check`: rc=0,
+  `design/tokens.json: OK`.
+- Свой мини-скрипт F1/F2 (нативно, ~30 с): «Зачастую» + «занятие 04» + «Позиция курса по guardrail-метрикам» — есть;
+  pinned sha = sha source; VIS09F_NB_SHA = sha файла = manifest notebook_sha256; cache_key = расчёт; verify l02/l16 = [];
+  layer-errors = []; figures/viz/22 ноутбука — байт-равны; VIS-148 — без `tmp*`; diff `2702ee9..1ac924e` — 7 путей.
+
+### Вердикт раунда 2: **ALL_PASS**
+F1 закрыт (оговорка «Зачастую» и отсылка к занятию 04/разделу о guardrail-метриках возвращены; sha/слой/манифест
+сходятся; сборка 512; 02-9 fill 0,877, over ∅, не сжат, `text_chars` 829). F2 закрыт (пропуск `tmp*` снят, VIS-148
+зелёный в Docker и нативно с перенаправленным TEMP). `tests/test_VIS20.py` не менялся и не ослаблен; VIS-168…VIS-173
+по-прежнему **PASS** (8 passed нативно с Chrome, 5 passed / 3 skipped в Docker). Факты §4 и расхождения §6 раунда 1
+не изменились (кроме актуальных sha l02: `2670290b…` / `cache_key 2c87c3ef…`; sha l16 `e8c9d3e4…` без изменений).
+Неблокирующие замечания ревьюера §8 (16-9 `gen043`, 02-3, 16-2, докстринг `test_VIS136`, 02-6 δ>0, 02-14
+гомогенность) в FIX не входили и не исправлялись — на усмотрение формана/следующего круга.
