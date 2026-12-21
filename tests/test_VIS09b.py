@@ -90,15 +90,13 @@ SLIDE_VAR_MAP = {
     'canvas-pad': (('canvas', 'pad'), 'px'),
     'canvas-min-width': (('canvas', 'min_width'), 'px'),
     'font-title': (('font', 'title'), 'px'),
-    'font-lead': (('font', 'lead'), 'px'),
     'font-body': (('font', 'body'), 'px'),
     'font-caption': (('font', 'caption'), 'px'),
     'font-min': (('font', 'min'), 'px'),
     'hero-max-text-chars': (('hero', 'max_text_chars'), ''),
     'hero-min-aspect': (('hero', 'min_aspect'), ''),
     'layout-columns-max': (('layout', 'columns_max'), ''),
-    'layout-measure-chars': (('layout', 'measure_chars'), ''),
-    # VIS-19: футер (44/12), фигура с текстом 55% тела, порог заполненности 0.70
+    # VIS-19/22: футер (44/12), фигура с текстом 55% тела, порог заполненности 0.50; lead и measure_chars удалены (VIS-22)
     'footer-height': (('footer', 'height'), 'px'),
     'footer-gap': (('footer', 'gap'), 'px'),
     'figure-text-height': (('figure', 'text_height'), ''),
@@ -170,26 +168,30 @@ def _canvas_problems(tokens, css):
     for key in ('w', 'h', 'pad', 'min_width'):
         if not isinstance(canvas.get(key), (int, float)) or isinstance(canvas.get(key), bool):
             problems.append(f'slide.canvas.{key} нет/не число')
-    for key in ('title', 'lead', 'body', 'caption', 'min'):
+    for key in ('title', 'body', 'caption', 'min'):
         if not isinstance(font.get(key), (int, float)) or isinstance(font.get(key), bool):
             problems.append(f'slide.font.{key} нет/не число')
+    if 'lead' in font:
+        problems.append('slide.font.lead не удалён (VIS-22: отдельного токена lead нет)')
     for section, keys in (('hero', ('max_text_chars', 'min_aspect')),
-                          ('layout', ('columns_max', 'measure_chars'))):
+                          ('layout', ('columns_max',))):
         for key in keys:
             value = (slide.get(section) or {}).get(key)
             if not isinstance(value, (int, float)) or isinstance(value, bool):
                 problems.append(f'slide.{section}.{key} нет/не число')
+    if 'measure_chars' in (slide.get('layout') or {}):
+        problems.append('slide.layout.measure_chars не удалён (VIS-22: полная ширина строк)')
     if problems:
         return problems
     if abs(canvas['w'] / canvas['h'] - 16 / 9) > 1e-9:
         problems.append(f'холст не 16:9: {canvas["w"]}/{canvas["h"]}')
     if canvas['w'] != 1920 or canvas['h'] != 1080:
         problems.append(f'канонический холст 1920×1080 изменён: {canvas["w"]}×{canvas["h"]}')
-    if (font['title'], font['lead'], font['body']) != (56, 40, 32):
-        problems.append(f'шкала кеглей не 56/40/32: {font["title"]}/{font["lead"]}/{font["body"]}')
+    if (font['title'], font['body']) != (48, 32):
+        problems.append(f'шкала кеглей не 48/32: {font["title"]}/{font["body"]}')
     if (font['caption'], font['min']) != (20, 20):
-        problems.append(f'N/caption не 20/20: {font["min"]}/{font["caption"]} (VIS-19)')
-    if font['min'] > min(font[k] for k in ('title', 'lead', 'body', 'caption', 'min')):
+        problems.append(f'N/caption не 20/20: {font["min"]}/{font["caption"]} (VIS-19/22)')
+    if font['min'] > min(font[k] for k in ('title', 'body', 'caption', 'min')):
         problems.append('slide.font.min больше другого кегля шкалы')
     if font['min'] != font['caption']:
         problems.append(f'N = slide.font.min ({font["min"]}) != caption ({font["caption"]})')
@@ -250,7 +252,7 @@ def _font_problems(css, tokens):
     n = tokens['slide']['font']['min']
     values = _css_slide_vars(css)
     problems = []
-    for name in ('font-title', 'font-lead', 'font-body', 'font-caption', 'font-min'):
+    for name in ('font-title', 'font-body', 'font-caption', 'font-min'):
         px = _px(values.get(name))
         if px is None:
             problems.append(f'--slide-{name} не в px')
@@ -823,8 +825,8 @@ def _cell_image_count(cell):
 
 
 def _hero_slot_w(aspect, slide_tokens):
-    """VIS-19: фактическая ширина hero-слота min(canvas.w − 2·pad, 0,65·body_h·aspect);
-    body_h = canvas.h − 2·pad − font.title·1.15 − pad/4 − footer.height − footer.gap (851,6 по токенам)."""
+    """VIS-19/22: фактическая ширина hero-слота min(canvas.w − 2·pad, 0,65·body_h·aspect);
+    body_h = canvas.h − 2·pad − font.title·1.15 − pad/4 − footer.height − footer.gap (860,8 по токенам VIS-22)."""
     canvas = slide_tokens['canvas']
     pad = canvas['pad']
     footer = slide_tokens.get('footer') or {}
@@ -907,17 +909,18 @@ def _hero_svg_font_problems(datas, env_dir, slide_tokens):
 
 
 def test_vis30_hero_conditions_on_built_data(built_site):
-    """VIS-30 (VIS-19): hero — 1 фигурная ячейка, 1 изображение, text_chars ≤ лимита, aspect > порога, кегль
-    SVG в фактическом слоте ≥ N; факт после VIS-19 (N=20) — героев 4: `l02[6]` (`c15`), `l02[7]` (`c18`),
-    `l16[10]` (`gen048`), `l16[15]` (`b10d-funnel`); `l08[18]` — text (кегль × slot_w / 900 < 20)."""
+    """VIS-30 (VIS-19/22): hero — 1 фигурная ячейка, 1 изображение, text_chars ≤ лимита, aspect > порога, кегль
+    SVG в фактическом слоте ≥ N; факт VIS-22 (N=20): героев 5 — `l02[6]` (`c15`), `l02[7]` (`c18`), `l02[20]`
+    (`c100`; aspect 2,7015 после выноса легенды, tc 277 ≤ 280), `l16[10]` (`gen048`), `l16[15]` (`b10d-funnel`);
+    `l08[18]` — text (кегль × slot_w / 900 < 20)."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
     tokens = _slide_tokens()
     heroes = [(slug, s['n']) for slug, data in datas.items()
               for s in (data.get('deck') or {}).get('slides') or [] if s.get('layout') == 'hero']
-    assert heroes == [('l02', 6), ('l02', 7), ('l16', 10), ('l16', 15)], \
-        f'hero в корпусе — l02[6], l02[7], l16[10], l16[15], а получено: {heroes}'
+    assert heroes == [('l02', 6), ('l02', 7), ('l02', 20), ('l16', 10), ('l16', 15)], \
+        f'hero в корпусе — l02[6], l02[7], l02[20], l16[10], l16[15], а получено: {heroes}'
     assert _hero_data_problems(datas, tokens) == [], _hero_data_problems(datas, tokens)[:10]
     assert _hero_svg_font_problems(datas, env_dir, tokens) == [], _hero_svg_font_problems(datas, env_dir, tokens)
     # l08[18]: фигура остаётся на слайде, layout text; кегль ниже N в фактическом слоте
@@ -1026,16 +1029,16 @@ def test_vis30_synthetic_layout_rules():
     assert unknown['slides'][0]['figures'] == 1
     assert unknown['slides'][0]['layout'] != 'hero', unknown['slides'][0]
     assert unknown['slides'][0]['layout'] == 'text', unknown['slides'][0]
-    # VIS-19: порог кегля — по фактическому слоту min(1824, 0,65·851,6·aspect), N = 20
+    # VIS-19/22: порог кегля — по фактическому слоту min(1824, 0,65·860,8·aspect), N = 20
     n = tokens['font']['min']
-    border2 = n * 900 / _hero_slot_w(2.0, tokens)  # aspect 2 → 16,26
+    border2 = n * 900 / _hero_slot_w(2.0, tokens)  # aspect 2 → 16,09
     low = _deck_of([_md_cell('# Слайд\n\nТезис'),
                     _code_cell(_svg_output_font(200, 100, round(border2 - 0.1, 3)))])
     assert low['slides'][0]['layout'] == 'text', low['slides'][0]
     high = _deck_of([_md_cell('# Слайд\n\nТезис'),
                      _code_cell(_svg_output_font(200, 100, round(border2 + 0.1, 3)))])
     assert high['slides'][0]['layout'] == 'hero', high['slides'][0]
-    # aspect 1.778: font 13 → text (нужно ≥ 18,28); aspect 3.9: font 12.6 → hero (слот 1824)
+    # aspect 1.778: font 13 → text (нужно ≥ 18,09); aspect 3.9: font 12.6 → hero (слот 1824)
     narrow = _deck_of([_md_cell('# Слайд\n\nТезис'),
                        _code_cell(_svg_output_font(320, 180, 13))])
     assert abs(320 / 180 - 1.778) < 0.001
@@ -1113,7 +1116,7 @@ def test_vis30_detector_mutant_hero_caught():
 
 def test_vis30_detector_hero_svg_font_below_n_is_caught(tmp_path):
     """VIS-30, детектор: SVG-герой с кеглем в фактическом слоте < N — красный; чуть выше порога — чисто.
-    VIS-19: N=20, body_h=851,6, слот ≤ 1824: aspect 4 — 9,87; aspect 1.778 — 18,28."""
+    VIS-19/22: N=20, body_h=860,8, слот ≤ 1824: aspect 4 — 9,87; aspect 1.778 — 18,09."""
     tokens = _slide_tokens()
     env_dir = tmp_path / 'env'
     svg_dir = env_dir / 'figures' / 'x'
@@ -1139,9 +1142,9 @@ def test_vis30_detector_hero_svg_font_below_n_is_caught(tmp_path):
             encoding='utf-8')
         assert _hero_svg_font_problems(data_for(f'low-{tag}.svg', aspect), env_dir, tokens)
         assert _hero_svg_font_problems(data_for(f'ok-{tag}.svg', aspect), env_dir, tokens) == []
-    # фактические пороги VIS-19: 1824 → 9,87; 1.778 → 18,29 (не 9,87)
+    # фактические пороги VIS-19/22: 1824 → 9,87; 1.778 → 18,09 (не 9,87)
     assert abs(n * 900 / _hero_slot_w(4.0, tokens) - 9.8684210526) < 1e-6
-    assert abs(n * 900 / _hero_slot_w(1.778, tokens) - 18.289) < 0.01
+    assert abs(n * 900 / _hero_slot_w(1.778, tokens) - 18.0936) < 0.01
 
 
 # ---------------------------------------------------------------- VIS-35
@@ -1624,15 +1627,17 @@ def _vis11_rebase_line(old_line, new_line):
     expected = old_line
     for a, b in (('ревизия 8', 'ревизия 9'), ('ревизия 9', 'ревизия 10'), ('ревизия 10', 'ревизия 11'),
                  ('ревизия 11', 'ревизия 12'), ('ревизия 12', 'ревизия 13'), ('ревизия 13', 'ревизия 14'),
+                 ('ревизия 14', 'ревизия 15'),
                  ('D1–D7', 'D1–D8'), ('range(1, 8)', 'range(1, 9)')):
         expected = expected.replace(a, b)
     if expected == new_line:
         return True
-    # VIS-18: пин ревизии ADR 0047 в VIS-22 читается из _facts.adr_revision(47); историческая цепочка выше
-    # (включая финальные пары «ревизия 12»→«ревизия 13»→«ревизия 14») сохранена, но литерал в проверке не пинится
-    expected = expected.replace("'ревизия 14' in head.lower()",
-                                "f'ревизия {__import__(\"_facts\").adr_revision(47)}' in head.lower()")
-    expected = expected.replace('2026-12-18, ревизия 14)', '2026-12-18, ревизия ADR: _facts.adr_revision(47))')
+    # VIS-18/22: пин ревизии ADR 0047 в VIS-22 читается из _facts.adr_revision(47); историческая цепочка выше
+    # (включая финальные пары «ревизия 12»→…→«ревизия 15») сохранена, но литерал в проверке не пинится
+    for n in (14, 15):
+        expected = expected.replace(f"'ревизия {n}' in head.lower()",
+                                    "f'ревизия {__import__(\"_facts\").adr_revision(47)}' in head.lower()")
+        expected = expected.replace(f'2026-12-18, ревизия {n})', '2026-12-18, ревизия ADR: _facts.adr_revision(47))')
     return expected == new_line
 
 

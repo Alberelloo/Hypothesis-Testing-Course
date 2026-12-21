@@ -576,15 +576,15 @@ DECK_FIGURE_MIMES = ('image/png', 'image/svg', 'image/svg+xml', 'application/vnd
 DECK_LAYOUTS = ('title', 'hero', 'columns', 'text')
 SLIDE_FIG_VB = 900.0  # ширина viewBox фигур курса (нормировка кегля × slot_w / 900, зеркало VIS-30)
 # VIS-09f Т.2: hero-слот по фактической ширине: slot_w = min(canvas_w − 2·pad, 0,65·body_h·aspect).
-# VIS-19: body_h = 1080 − 2·48 − 56·1.15 − 12 − 44 − 12 = 851.6 (canvas.h − 2·pad − title·1.15 − pad/4 − footer.h − footer.gap)
+# VIS-22: body_h = 1080 − 2·48 − 48·1.15 − 12 − 44 − 12 = 860.8 (canvas.h − 2·pad − title·1.15 − pad/4 − footer.h − footer.gap)
 SLIDE_HERO_HEIGHT_FRAC = 0.65   # = 65cqh из env/css/app.css (зеркало CSS)
-SLIDE_HERO_BODY_H = 851.6       # px холста: 1080 − 2·48 − 56·1.15 − 12 − 44 − 12 (токены VIS-19)
+SLIDE_HERO_BODY_H = 860.8       # px холста: 1080 − 2·48 − 48·1.15 − 12 − 44 − 12 (токены VIS-22: title 48)
 
 # Лимиты раскладки из design/tokens.json (slide.hero.*, slide.layout.*, slide.footer.*, slide.font.*). В режиме repo
 # (ENV-34e-b) копия стенда собирается без design/, поэтому значения по умолчанию совпадают с tokens.json; при наличии
-# токенов читаются они.
-SLIDE_LIMIT_DEFAULTS = {'hero_max_text_chars': 280, 'hero_min_aspect': 1.2, 'columns_max': 2, 'measure_chars': 70,
-                        'font_min': 20, 'canvas_w': 1920, 'canvas_h': 1080, 'title_font': 56,
+# токенов читаются они. VIS-22: measure_chars удалён, title_font 48.
+SLIDE_LIMIT_DEFAULTS = {'hero_max_text_chars': 280, 'hero_min_aspect': 1.2, 'columns_max': 2,
+                        'font_min': 20, 'canvas_w': 1920, 'canvas_h': 1080, 'title_font': 48,
                         'canvas_pad': 48, 'footer_h': 44, 'footer_gap': 12}
 
 _MD_IMAGE = re.compile(r'!\[[^\]]*\]\([^)]*\)')
@@ -618,7 +618,6 @@ def _slide_limits():
     sources = (('hero_max_text_chars', ('hero', 'max_text_chars')),
                ('hero_min_aspect', ('hero', 'min_aspect')),
                ('columns_max', ('layout', 'columns_max')),
-               ('measure_chars', ('layout', 'measure_chars')),
                ('font_min', ('font', 'min')),
                ('canvas_w', ('canvas', 'w')),
                ('canvas_h', ('canvas', 'h')),

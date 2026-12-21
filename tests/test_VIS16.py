@@ -508,10 +508,10 @@ def _hero_list(datas, build):
 
 
 def test_inv_vis147_layouts_heroes_and_fact(built_site):
-    """VIS-147 (VIS-19): чтение 513, колода 503, l02 22, l16 17; пересчёт _deck_layout по 24 колодам даёт
-    {'title':202,'columns':38,'text':259,'hero':4}; герои ровно l02[6] c15, l02[7] c18, l16[10] gen048,
-    l16[16] b10d-funnel; прочие text; l02[20] c100, l08[18], l02[14/17/18] — text; ячейки/text_chars не
-    изменились (пересчёт совпадает; ноутбуки байт-равны базе — VIS-148)."""
+    """VIS-147 (VIS-19/22): чтение 512, колода 502, l02 22, l16 16; пересчёт _deck_layout по 24 колодам даёт
+    {'title':194,'columns':38,'text':265,'hero':5}; герои ровно l02[6] c15, l02[7] c18, l02[20] c100 (VIS-22:
+    aspect 2,7015 после выноса легенды, tc 277 ≤ 280), l16[10] gen048, l16[15] b10d-funnel; прочие text;
+    l08[18], l02[13], l02[14/17/18] — text; ячейки/text_chars не изменились (пересчёт совпадает)."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
@@ -526,18 +526,18 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     layouts = {}
     for s in (s for d in datas.values() for s in (d.get('deck') or {}).get('slides') or []):
         layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
-    assert layouts == {'title': 194, 'columns': 38, 'text': 266, 'hero': 4}, layouts
+    assert layouts == {'title': 194, 'columns': 38, 'text': 265, 'hero': 5}, layouts
     assert sum(layouts.values()) == 502
     heroes = _hero_list(datas, build)
-    assert heroes == [('l02', 6, 'c15'), ('l02', 7, 'c18'), ('l16', 10, 'gen048'),
+    assert heroes == [('l02', 6, 'c15'), ('l02', 7, 'c18'), ('l02', 20, 'c100'), ('l16', 10, 'gen048'),
                       ('l16', 15, 'b10d-funnel')], heroes
-    # явно названные text-слайды
-    for slug, n in (('l02', 20), ('l08', 18), ('l02', 14), ('l02', 17), ('l02', 18)):
+    # явно названные text-слайды (VIS-22: c100 переехал в hero)
+    for slug, n in (('l02', 13), ('l08', 18), ('l02', 14), ('l02', 17), ('l02', 18)):
         s = datas[slug]['deck']['slides'][n]
         assert s.get('layout') == 'text', (slug, n, s.get('layout'))
-    for slug, n in (('l02', 6), ('l16', 15)):
+    for slug, n in (('l02', 6), ('l02', 20), ('l16', 15)):
         assert datas[slug]['deck']['slides'][n].get('layout') == 'hero', (slug, n)
-    # l02[20] c100 — text при кегле в фактическом слоте < N
+    # l02[20] c100 — hero (VIS-22): aspect 2,7015 > 2,4697 (порог кегля 13,026), tc 277 ≤ 280, кегль в слоте ≥ N
     for slug, n, cid in (('l02', 20, 'c100'),):
         cells = {c['i']: c for c in datas[slug]['cells']}
         rec = _recompute_layouts(datas[slug], build)
@@ -548,8 +548,9 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
         mf = (cell.get('figure_min_fonts') or [None])[0]
         slot = min(tokens['canvas']['w'] - 2 * tokens['canvas']['pad'],
                    build.SLIDE_HERO_HEIGHT_FRAC * build.SLIDE_HERO_BODY_H * asp)
-        assert mf is not None and mf >= MIN_FONT and mf * slot / build.SLIDE_FIG_VB < tokens['font']['min'], \
+        assert mf is not None and mf >= MIN_FONT and mf * slot / build.SLIDE_FIG_VB >= tokens['font']['min'], \
             (slug, n, cid, mf, asp, slot)
+        assert (datas[slug]['deck']['slides'][n].get('text_chars') or 0) <= tokens['hero']['max_text_chars']
     # l08[18]: text при фактическом кегле/слоте; факты — из данных, не литерал
     l08 = datas['l08']
     cells08 = {c['i']: c for c in l08['cells']}
@@ -609,10 +610,10 @@ def test_inv_vis147_detectors_hero_mutants(built_site):
     c['figure_aspects'] = [1.1]
     r = _recompute_layouts(d2['l16'], build)[10]
     assert r['layout'] == 'text', r
-    # 3) подмена layout на hero у l02[20] (c100, text) и l08[18] — проверка красная
+    # 3) подмена layout на hero у l02[13] (text) и l08[18] — проверка красная (VIS-22: l02[20] c100 — уже hero)
     d3 = copy.deepcopy(datas)
-    d3['l02']['deck']['slides'][20]['layout'] = 'hero'
-    assert _layout_problems(d3, build, tokens), 'подмена layout l02[20] → hero не поймана'
+    d3['l02']['deck']['slides'][13]['layout'] = 'hero'
+    assert _layout_problems(d3, build, tokens), 'подмена layout l02[13] → hero не поймана'
     d4 = copy.deepcopy(datas)
     d4['l08']['deck']['slides'][18]['layout'] = 'hero'
     assert _layout_problems(d4, build, tokens), 'подмена layout l08[18] → hero не поймана'
@@ -1189,17 +1190,17 @@ def test_inv_vis150_adr_pins_and_detectors():
     # видимые пины — из _facts.adr_revision
     assert f'ревизия {rev47}' in adr47.splitlines()[2] or f'ревизия {rev47}' in adr47.splitlines()[0]
     assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
-    assert 'hero в корпусе 4' in adr34
+    assert 'hero в корпусе 5' in adr34
     fn22 = _top_sources(vis01).get('fn:test_inv_4_vis22_adr_is_accepted_with_decisions') or ''
     fn25 = _top_sources(a09).get('fn:vis25_adr_problems') or ''
-    assert 'adr_revision(47)' in fn22 and all(f'ревизия {n}' not in fn22 for n in (12, 13, 14))
-    assert 'adr_revision(47)' in fn25 and all(f'ревизия {n}' not in fn25 for n in (12, 13, 14))
+    assert 'adr_revision(47)' in fn22 and all(f'ревизия {n}' not in fn22 for n in (12, 13, 14, 15))
+    assert 'adr_revision(47)' in fn25 and all(f'ревизия {n}' not in fn25 for n in (12, 13, 14, 15))
     # мутанты
     assert vis11.vis85_problems(adr47.replace(f'ревизия {rev47}', f'ревизия {rev47 - 1}', 1)), \
         'возврат к предыдущей ревизии в ADR 0047 не пойман'
     assert vis11.vis84_problems(adr34.replace(f'ревизия {rev34}', f'ревизия {rev34 - 1}', 1), build), \
         'возврат к предыдущей ревизии в ADR 0034 не пойман'
-    assert vis11.vis84_problems(adr34.replace('hero в корпусе 4', 'hero в корпусе 3'), build), \
+    assert vis11.vis84_problems(adr34.replace('hero в корпусе 5', 'hero в корпусе 3'), build), \
         'hero 3 в D3.1 не пойман'
     assert vis11.vis87_problems(vis01.replace('adr_revision(47)', 'adr_revision(34)'), a09, b09), \
         'подмена пина VIS-22 на adr_revision(34) не поймана'

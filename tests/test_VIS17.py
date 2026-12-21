@@ -330,9 +330,30 @@ def svg_geometry(svg_text):
         gid = g.get('id') or ''
         if not gid.startswith('legend'):
             continue
-        boxes = [_path_bbox(p.get('d')) for p in g.iter(_NS + 'path')]
-        boxes += [(b['x0'], b['y0'], b['x1'], b['y1']) for b in
-                  (_text_box(t) for t in g.iter(_NS + 'text')) if b]
+        boxes = []
+
+        def collect(el, in_defs=False):
+            tag = el.tag.split('}')[1] if '}' in el.tag else el.tag
+            if tag == 'defs':
+                return   # VIS-22: маркеры scatter в <defs> имеют локальные координаты — не bbox легенды
+            if tag == 'path':
+                b = _path_bbox(el.get('d'))
+                if b:
+                    boxes.append(b)
+            elif tag == 'text':
+                b = _text_box(el)
+                if b:
+                    boxes.append((b['x0'], b['y0'], b['x1'], b['y1']))
+            elif tag == 'use':
+                try:
+                    ux, uy = float(el.get('x') or 0), float(el.get('y') or 0)
+                except ValueError:
+                    ux = uy = 0.0
+                boxes.append((ux - 3.0, uy - 3.0, ux + 3.0, uy + 3.0))
+            for ch in list(el):
+                collect(ch, in_defs)
+
+        collect(g)
         boxes = [b for b in boxes if b]
         if boxes:
             legends[gid] = (min(b[0] for b in boxes), min(b[1] for b in boxes),
@@ -492,11 +513,12 @@ def test_vis151_layouts_heroes_and_report(built_site):
     for d in datas.values():
         for s in (d.get('deck') or {}).get('slides') or []:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 194, 'columns': 38, 'text': 266, 'hero': 4}, layouts
+    assert layouts == {'title': 194, 'columns': 38, 'text': 265, 'hero': 5}, layouts
     assert sum(layouts.values()) == 502
     heroes = v16._hero_list(datas, build)
-    assert heroes == [('l02', 6, 'c15'), ('l02', 7, 'c18'), ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')], heroes
-    # названные слайды: layout как прежде (факты VIS-19/20: 06-26 text, l10-13 columns, l16-13 text)
+    assert heroes == [('l02', 6, 'c15'), ('l02', 7, 'c18'), ('l02', 20, 'c100'), ('l16', 10, 'gen048'),
+                      ('l16', 15, 'b10d-funnel')], heroes
+    # названные слайды: layout как прежде (факты VIS-19/20/22: 06-26 text, l10-13 columns, l16-13 text, l02[20] c100 hero)
     for slug, n, want in (('l06', 26, 'text'), ('l10', 13, 'columns'), ('l16', 13, 'text')):
         s = datas[slug]['deck']['slides'][n]
         assert s.get('layout') == want, (slug, n, s.get('layout'))
@@ -516,7 +538,7 @@ def test_vis151_layouts_heroes_and_report(built_site):
         assert lo <= a <= hi, (slug, cell, a)
     # отчёт по корпусу: static aspect_non_d3 == 145 (факт; см. §Расхождения отчёта кодера: l10-2 2,7005 остался вне D3)
     report = _report()
-    assert report['violations']['aspect_non_d3']['static'] == 145, report['violations']['aspect_non_d3']
+    assert report['violations']['aspect_non_d3']['static'] == 141, report['violations']['aspect_non_d3']
     # committed-отчёт: раздел «Визуальная проверка» с таблицей
     assert CODER_MD.is_file(), 'нет reports/coder-VIS-17.md'
     text = CODER_MD.read_text(encoding='utf-8')
@@ -964,14 +986,14 @@ def test_vis153_report_baselines_preview(built_site, monkeypatch):
     assert v == {
         'kegel': {'static': 0, 'interact': 0},
         'foreign_color': {'static': 40, 'interact': 42},
-        'aspect_non_d3': {'static': 145, 'interact': 375},
+        'aspect_non_d3': {'static': 141, 'interact': 375},
         'duplicate_static_interact': v['duplicate_static_interact'],
         'missing_paragraph': 0,
     }, v
-    assert v['aspect_non_d3']['static'] == 145, v['aspect_non_d3']
+    assert v['aspect_non_d3']['static'] == 141, v['aspect_non_d3']
     assert v['duplicate_static_interact'] == 9, v['duplicate_static_interact']
     baseline = json.loads((TESTS / 'fixtures' / 'viz-figures-baseline.json').read_text(encoding='utf-8'))
-    assert baseline.get('after') == 'VIS-17', baseline.get('after')
+    assert baseline.get('after') == 'VIS-22', baseline.get('after')
     assert baseline['violations'] == v, (baseline['violations'], v)
     assert viz.ratchet_problems(v, baseline['violations']) == []
     pilot = json.loads((TESTS / 'fixtures' / 'viz-figures-pilot-baseline.json').read_text(encoding='utf-8'))
@@ -1017,7 +1039,7 @@ def test_vis153_report_baselines_preview(built_site, monkeypatch):
     assert _test_funcs((ROOT / 'tests/test_VIS18.py').read_text(encoding='utf-8'))
     # детекторы: отчёт сверх базы → ratchet_problems; подмена fingerprint → fingerprint не == пересчёту
     bad_v = copy.deepcopy(v)
-    bad_v['aspect_non_d3']['static'] = 146
+    bad_v['aspect_non_d3']['static'] = 142
     assert viz.ratchet_problems(bad_v, baseline['violations']), 'превышение базы не поймано'
     bad_v2 = copy.deepcopy(v)
     bad_v2['foreign_color']['static'] = 41
@@ -1072,9 +1094,17 @@ def _changed_paths():
     return changed
 
 
+def _vis22_cell_rec(key, cid):
+    """VIS-22 (слой test_AI_core_untouched::PINNED_EDITS_VIS22): запись ячейки или None."""
+    import test_AI_core_untouched as ai
+    rec = ai.PINNED_EDITS_VIS22['cells'].get((key, cid))
+    return rec if rec is not None and rec.get('task') == ai.VIS22_TASK else None
+
+
 def _notebook_diff_problems(base_nb, cur_nb, key):
-    """VIS-154: в ноутбуке key изменены только разрешённые ячейки (VIS17_CELL_SHA) — source sha256; прочие ключи
-    ячейки только из CELL_CHANGED_KEYS; остальные ячейки byte-equal; состав/порядок/id/тип/metadata равны."""
+    """VIS-154/182: в ноутбуке key изменены только разрешённые ячейки (VIS17_CELL_SHA; для 02/16 также слой
+    VIS-22 — source sha256 PINNED_EDITS_VIS22 + outputs/execution_count фигурных ячеек); прочие ключи ячейки только
+    из CELL_CHANGED_KEYS; остальные ячейки byte-equal; состав/порядок/id/тип/metadata равны."""
     probs = []
     bc, hc = base_nb.get('cells') or [], cur_nb.get('cells') or []
     if len(bc) != len(hc):
@@ -1089,11 +1119,25 @@ def _notebook_diff_problems(base_nb, cur_nb, key):
             continue
         cid = _cid(h)
         rk = (key, cid)
-        if rk not in VIS17_CELL_SHA:
-            probs.append(f'{key}: изменена ячейка вне списка VIS-17: {cid}')
+        rec22 = _vis22_cell_rec(key, cid) if key in ('02', '16') else None
+        diff = {k for k in set(b) | set(h) if b.get(k) != h.get(k)}
+        if key in ('02', '16') and rk not in VIS17_CELL_SHA and rec22 is None \
+                and diff <= {'outputs', 'execution_count'}:
+            continue   # VIS-22: outputs фигурных ячеек перевыполнены (source не менялся)
+        if rk not in VIS17_CELL_SHA and rec22 is None:
+            probs.append(f'{key}: изменена ячейка вне списка VIS-17/VIS-22: {cid}')
             continue
         n_changed += 1
-        diff = {k for k in set(b) | set(h) if b.get(k) != h.get(k)}
+        if rec22 is not None:
+            allowed22 = {'source', 'outputs', 'execution_count'}
+            extra22 = diff - allowed22
+            if extra22:
+                probs.append(f'{key}: {cid}: (VIS-22) изменены ключи вне {sorted(allowed22)}: {sorted(extra22)}')
+            if _sha_bytes(_src(h).encode('utf-8')) != rec22['sha256']:
+                probs.append(f'{key}: {cid}: source sha256 не совпадает с VIS-22')
+            if b.get('id') != h.get('id') or b.get('metadata') != h.get('metadata') or b.get('cell_type') != h.get('cell_type'):
+                probs.append(f'{key}: {cid}: id/metadata/тип изменены (VIS-22)')
+            continue
         allowed = CELL_CHANGED_KEYS.get(rk, {'source'})
         if key == '10':
             allowed = {'source'}
@@ -1106,8 +1150,10 @@ def _notebook_diff_problems(base_nb, cur_nb, key):
             probs.append(f'{key}: {cid}: id/metadata/тип изменены')
         if key == '06' and h.get('execution_count') is not None:
             probs.append(f'{key}: {cid}: execution_count изменён (запись VIS-07: exec None)')
-    return probs + ([] if n_changed == sum(1 for rk in VIS17_CELL_SHA if rk[0] == key)
-                    else [f'{key}: изменено {n_changed} ячеек, ожидалось {sum(1 for rk in VIS17_CELL_SHA if rk[0] == key)}'])
+    import test_AI_core_untouched as _ai
+    vis22_n = sum(1 for (k, cid) in _ai.PINNED_EDITS_VIS22['cells'] if k == key)
+    want_n = sum(1 for rk in VIS17_CELL_SHA if rk[0] == key) + vis22_n
+    return probs + ([] if n_changed == want_n else [f'{key}: изменено {n_changed} ячеек, ожидалось {want_n}'])
 
 
 def _vis17_notebooks_problems():
@@ -1120,7 +1166,7 @@ def _vis17_notebooks_problems():
         base_bytes = _git_bytes(START17, rel)
         assert base_bytes is not None
         cur_bytes = path.read_bytes()
-        if key in ('06', '10', '16', '17'):
+        if key in ('02', '06', '10', '16', '17'):
             base_nb = json.loads(base_bytes.decode('utf-8'))
             cur_nb = json.loads(cur_bytes.decode('utf-8'))
             probs += _notebook_diff_problems(base_nb, cur_nb, key)
@@ -1155,14 +1201,22 @@ def test_vis154_boundaries_and_cells():
     # замороженные области: их нет в диффе (и tool_sha прежний)
     import _facts
     assert _facts.tool_sha() == TOOL_SHA
-    # ADR 0047 ревизия 14; 0034/0048 без изменений
+    # ADR 0047/0034 — видимые ревизии через _facts (VIS-22: 15/9); 0048 — дополнение VIS-22; байт-равенство
+    # ADR 0034/0048 к START17 снято (их меняет VIS-22), заменено проверкой ревизий/дополнения
+    import _facts
+    rev47, rev34 = _facts.adr_revision(47), _facts.adr_revision(34)
     adr47 = ADR47.read_text(encoding='utf-8')
-    assert 'ревизия 14' in '\n'.join(adr47.splitlines()[:5])
+    adr34 = ADR34.read_text(encoding='utf-8')
+    adr48 = ADR48.read_text(encoding='utf-8')
+    assert f'ревизия {rev47}' in '\n'.join(adr47.splitlines()[:5])
     assert re.search(r'^\|\s*14\s*\|\s*2026-12-21\s*\|[^\n]*D3/D4[^\n]*VIS-17', adr47, re.M)
-    assert 'VIS-22: ADR — принято (ревизия 14)' in adr47
-    assert not (changed & {'docs/decisions/0034-lecture-environment.md', 'docs/decisions/0048-slide-rules.md'})
-    assert _sha_bytes(ADR34.read_bytes()) == _sha_bytes(_git_bytes(START17, 'docs/decisions/0034-lecture-environment.md'))
-    assert _sha_bytes(ADR48.read_bytes()) == _sha_bytes(_git_bytes(START17, 'docs/decisions/0048-slide-rules.md'))
+    assert re.search(r'^\|\s*15\s*\|\s*2026-12-21\s*\|[^\n]*D8[^\n]*VIS-22', adr47, re.M)
+    assert f'VIS-22: ADR — принято (ревизия {rev47})' in adr47
+    assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
+    assert rev47 == 15 and rev34 == 9
+    assert '### VIS-22' in adr48 and 'VIS-177' in adr48 and 'VIS-182' in adr48
+    assert _sha_bytes(ADR34.read_bytes()) != _sha_bytes(_git_bytes(START17, 'docs/decisions/0034-lecture-environment.md'))
+    assert _sha_bytes(ADR48.read_bytes()) != _sha_bytes(_git_bytes(START17, 'docs/decisions/0048-slide-rules.md'))
     # tests/README.md обновлён
     readme = (TESTS / 'README.md').read_text(encoding='utf-8')
     assert 'tests/test_VIS17.py' in readme and 'VIS-151' in readme

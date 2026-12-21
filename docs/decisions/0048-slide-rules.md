@@ -133,7 +133,7 @@
 | 14 висячие разделители | `TITLE_ONLY_BASELINE` (долг) | VIS-165 | `test_VIS19.py::VIS-165` |
 | 15 математика = текст | `.katex` = computed-кегль контекста (body/title/title-layout lead/h1–h3 title/h4–h6 lead), `.mtight` min 0,7·base (контроль ≥ 0,5·base), KaTeX-пол удалён | VIS-163 | `test_VIS19.py::VIS-163` |
 
-### Связь с ADR 0047 D8 (ревизия 13) и ADR 0034 D3.1 (ревизия 8)
+### Связь с ADR 0047 D8 (ревизия 15) и ADR 0034 D3.1 (ревизия 9)
 
 ADR 0047 D8 — типографика/компоновка слайда (шкала, 17 переменных, полотно, футер, фигура, fill, hero-слот,
 математика = текст, полы autoShrink, left-align); ADR 0034 D3.1 — колода/данные (поле `section`, `_deck_section`,
@@ -177,6 +177,88 @@ ADR в той же ревизии согласованы с этой запис�
 - Факты VIS-19 (2026-12-21) — исторические: 02/16 — 22/17, 503/513, 44/23, layouts 202/38/259/4, hero `l16[16]`.
 - Каркас VIS-19 (CSS/JS/токены/сборщик) не менялся; спека VIS-20 — `specs/VIS-20.md`; инварианты VIS-168…VIS-173 —
   `tests/test_VIS20.py`.
+
+### VIS-22 (2026-12-21): слайды, круг 2 — единый кегль, заголовок 48, футер = строка навигации, полная ширина, title слева, легенды наружу
+
+Заказчик после просмотра колод 02/16 (2026-12-21) дал 6 замечаний; `specs/VIS-22.md`, инварианты VIS-177…VIS-182
+(`tests/test_VIS22.py`). Исторические факты VIS-19/20 выше сохранены как исторические.
+
+**Числа (после VIS-22, единственный источник — `design/tokens.json::slide.*`):**
+
+| Токен | VIS-19/20 (историч.) | VIS-22 |
+|---|---:|---:|
+| `slide.font.title` | 56 | **48** |
+| `slide.font.lead` | 40 | **удалён** (отдельного токена нет) |
+| `slide.font.body` | 32 | **32** |
+| `slide.font.caption` | 20 | **20** (= N хрома: футер/кнопки/overflow/draft/error) |
+| `slide.font.min` (N) | 20 | **20** |
+| `slide.layout.measure_chars` | 70 | **удалён** |
+| `slide.fill.min_ratio` | 0,7 | **0,5** |
+| `slide.footer.height/gap` | 44/12 | 44/12 (роль — строка навигации) |
+| `slide.figure.text_height` | 55 | 55 |
+
+- **Шкала 48/32/20/20 (шапка — 48, тело — 32, caption/min — 20), единый кегль тела 32:** всё содержание
+  `.deck-canvas` — `var(--slide-font-body)`: `p, li, td, th, strong, em`,
+  `h1–h6` в теле, `pre, code` (включая inline), `.stream, .output, .error`, `.katex`; `.deck-title …` → 48
+  (`line-height: 1.15`), `.deck-title .katex` → 48. Scoped-правила KaTeX «title-раскладка → lead», «h1–h3 → title»,
+  «h4–h6 → lead» удалены; `.mtight` — без правок (min 0,7·base, контроль ≥ 0,5·base). Кеглей содержания два:
+  заголовок `--slide-font-title` и тело `--slide-font-body`; иерархия только «заголовок слайда > текст».
+- **15 переменных `--slide-*`** (было 17): удалены `--slide-font-lead` и `--slide-layout-measure-chars`.
+  `design/build_tokens.py::SLIDE_VARS` — 15 строк; `python design/build_tokens.py --check` чист.
+- **autoShrink:** `SHRINK_STEP = 4`; `SHRINK_VARS = ['--slide-font-title', '--slide-font-body']`; полы title
+  `N + 2·4` = **28**, body `N` = **20**; caption (20) не уменьшается. Лестница: 48/32 → 44/28 → 40/24 → 36/20 →
+  32/20 → 28/20; на каждом шаге `title > body` строго, `title ≥ N+8`, `body ≥ N`.
+- **Полотно:** `body_h = 1080 − 2·48 − 48·1.15 − 12 − 44 − 12 = 860,8` (`env/build.py::SLIDE_HERO_BODY_H = 860.8`);
+  hero-слот `slot_w = min(1824, 0,65·body_h·aspect)` = `min(1824, 559,52·aspect)`; cap 1824 при aspect ≥ 3,2599;
+  порог hero-кегля при `min_font = 13,026` — aspect ≥ 2,4697 (при 13,52 — 2,3795).
+- **Футер = строка навигации:** `.deck-footer` (grid `1fr auto 1fr`, 44, margin-top 12, border-top) — одна строка
+  внутри `.deck-canvas`: `.deck-block` (section) слева, dots+номер по центру, `.deck-controls` справа (колонка 3,
+  `justify-self: end`, height 100 %, не `position: fixed`; `renderSlide()` кладёт тот же узел в футер
+  `footer.appendChild(controls)`, `buildLayer()` — не в `layer`). Кнопки: `font-size: var(--slide-font-caption)`
+  (20 = N), `height: 100%`, `white-space: nowrap`, `padding: 0 .7em`. На `deck-too-narrow` кнопки скрыты вместе с
+  холстом (переключение в чтение — `#btn-slides`).
+- **Полная ширина строк:** правило `[data-layout="text"] .deck-body .markdown { max-width: calc(... * 1ch) }`
+  удалено; `measure_chars` нет в токенах, `SLIDE_LIMIT_DEFAULTS`, `_slide_limits()`; `.markdown` тянется на всю
+  ширину `.deck-cell` (в `text` — 1824 = `body.clientWidth`).
+- **`title`-раскладка слева:** `.deck-canvas[data-layout="title"] { text-align: left }`; вертикальное
+  центрирование остаётся (`margin-top: auto` у title, `margin-bottom: auto` у body), `align-items: center` и
+  `text-align: center` убраны; `center` запрещён во всём блоке `@slide` (включая title).
+- **План 02-0 / 16-0 (ячейки 0):** пункты — короткие названия тем без пояснительных хвостов; 02 — 6 пунктов,
+  16 — 7 пунктов (точные списки — `specs/VIS-22.md` §3.5); `_text_chars` 02-0 = **282** (было 504), 16-0 = **300**
+  (было 458). H1, `**План занятия**`, нумерация, порядок сохранены; слой ядра `PINNED_EDITS_VIS22` (12 ячеек:
+  02 `#0`, `6Ef-yx3Tjbls`, `uDE0R3oOeeMP`, `iGIwYXzdEJtL`, `JNAjYPDtFpqr`, `wSztvHafQ2z0`, `Cqjv9hNrZXpa`, `c100`;
+  16 `gen000`, `gen048`, `gen046`, `b10d-funnel`) имеет приоритет над VIS09C/VIS08A/VIS09F/VIS20.
+- **Легенды фигур 02/16 наружу:** изменены только размещение легенд (`loc`/`bbox_to_anchor`/`ncol`/`frameon`,
+  `tight_layout`) в ячейках 02: 34 (`plot_error_distributions`, `calculate_and_plot_mde`, `plot_pvalue_cdf`), 57, 65,
+  75, 83, 91, 111 (`c100` — под оси), 16: 63 (`plot_funnel` — под оси), 65 (`gen048`: три легенды снимаются перед
+  `tight_layout` и пересоздаются после него), 81 (`b10d-funnel` — справа); перевыгонка
+  только 02/16; метки, handles, цвета, числа и данные не менялись; `tool_sha256 = 732dc7b6…1458` прежний.
+  В яч. 91 (`Cqjv9hNrZXpa`) и 65 (`gen048`) легенды создаются после `tight_layout` (иначе `tight_layout` сжимает
+  оси под внешние легенды: у Cqjv ось 113,9 px, aspect 4,07 и налезание на подписи x; у gen048 aspect 4,35 →
+  hero-фигура < 55 % тела — VIS-162); после переноса — Cqjv aspect 2,7504/2,7430, gen048 — см. факты ниже.
+  Замер после перевыгонки: `c100` (l02[20], tc 277 ≤ 280) дал aspect 2,2863 → **2,7015** ≥ 2,4697 → **hero**
+  (факт, решение заказчика 2026-12-21 — вариант A: фигура крупнее, правило 4/13); `b10d-funnel` — `hero`
+  (легенда справа aspect не уменьшает: 2,5351 → 2,5841). Итог: layouts **194/38/265/5**, героев **5** —
+  `l02[6]` (`c15`), `l02[7]` (`c18`), `l02[20]` (`c100`), `l16[10]` (`gen048`), `l16[15]` (`b10d-funnel`).
+- **fill 0,5:** после снятия `70ch` строки стали длиннее, высотная заполненность текстовых слайдов упала
+  (оценка 0,55–0,70); порог 0,70 калиброван под колонку 70ch и перестал означать «наполовину пустой». Правило 3
+  заказчика («не наполовину пустые») → порог **0,5**; метрика `fill` не меняется; `FILL_BASELINE` — измеренный
+  реестр долга (ожидается ∅; минимум замера — в отчёте кодера и тестере); это калибровка компоновки, не статистика.
+
+**Соответствие VIS-22: правило → механизм → инвариант → тест:**
+
+| Правило VIS-22 | Токен/механизм | Инвариант | Тест |
+|---|---|---|---|
+| 1 футер = строка навигации | `.deck-footer` grid, `.deck-controls` колонка 3, `footer.appendChild(controls)` | VIS-178 | `tests/test_VIS22.py::VIS-178` |
+| 2 единый кегль тела | `font.body` 32, `h1–h6/pre/code/.katex` = body, `.deck-title` 48 | VIS-177 | `tests/test_VIS22.py::VIS-177` |
+| 3 легенды наружу (02/16) | `loc`/`bbox_to_anchor`/`ncol`/`frameon`, `tight_layout` | VIS-181 | `tests/test_VIS22.py::VIS-181` |
+| 4 полная ширина строк | нет `measure_chars`/`max-width`/`ch` | VIS-179 | `tests/test_VIS22.py::VIS-179` |
+| 5 заголовок 48 | `font.title` 48, полы 28/20 | VIS-177 | `tests/test_VIS22.py::VIS-177` |
+| 6 план слева без «расписок» | title-раскладка left; тексты ячеек 0; слой VIS-22 | VIS-180 | `tests/test_VIS22.py::VIS-180` |
+| каскад/границы/ADR | ре-бейзлайн §6, `tool_sha`, TOOL_FILES, VIS-1…176 | VIS-182 | `tests/test_VIS22.py::VIS-182` |
+
+Исторические факты VIS-19 (56/40/32/20/20, 17 переменных, 851,6, 0,7 и т.п.) сохранены в разделах выше и в
+ADR 0047/0034 как исторические; текущие числа — только в этом дополнении и D8 (ревизия 15) / D3.1 (ревизия 9).
 
 ## Что НЕ решается этим ADR
 

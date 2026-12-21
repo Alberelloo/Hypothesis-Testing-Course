@@ -116,7 +116,8 @@ function buildLayer() {
   controls.appendChild(prev);
   controls.appendChild(next);
   controls.appendChild(toRead);
-  layer.appendChild(controls);
+  // VIS-22: .deck-controls живёт не в layer, а в строке навигации (.deck-footer, колонка 3) — renderSlide()
+  // добавляет тот же узел в футер каждого слайда; на deck-too-narrow он скрыт вместе с холстом.
   docBody().appendChild(layer);
 }
 
@@ -261,12 +262,13 @@ function contentOverflow() {
     || canvas.scrollHeight > canvas.clientHeight + 1;
 }
 
-// VIS-09d: авто-уменьшение кегля текста при переполнении. Уменьшаются только текстовые переменные
-// (заголовок, подзаголовок, тело); caption уже равен N и не трогается, фигуры не масштабируются.
-// VIS-19 (ADR 0048): ступени 4 px, полы — title N + 2·4, lead N + 4, body N; на каждом шаге title > body
-// и title ≥ lead ≥ body ≥ caption ≥ N. KaTeX-пола title ≥ 2N нет: .katex = body, скрипты — естественные 0.5em.
+// VIS-09d/22: авто-уменьшение кегля текста при переполнении. Уменьшаются только текстовые переменные
+// (заголовок и тело — VIS-22: lead удалён); caption уже равен N и не трогается, фигуры не масштабируются.
+// VIS-22 (ADR 0048): ступени 4 px, полы — title N + 2·4 = 28, body N = 20; лестница 48/32 → 44/28 → 40/24 →
+// 36/20 → 32/20 → 28/20; на каждом шаге title > body строго. KaTeX-пола title ≥ 2N нет: .katex = body, скрипты —
+// естественные 0.5em.
 const SHRINK_STEP = 4;
-const SHRINK_VARS = ['--slide-font-title', '--slide-font-lead', '--slide-font-body'];
+const SHRINK_VARS = ['--slide-font-title', '--slide-font-body'];
 
 function autoShrink() {
   if (!canvas) return;
@@ -279,14 +281,12 @@ function autoShrink() {
   let steps = 0;
   for (const name of SHRINK_VARS) {
     defaults[name] = cssPx(name);
-    const floor = name === '--slide-font-title' ? min + 2 * SHRINK_STEP
-      : name === '--slide-font-lead' ? min + SHRINK_STEP : min;
+    const floor = name === '--slide-font-title' ? min + 2 * SHRINK_STEP : min;
     steps = Math.max(steps, Math.ceil(Math.max(0, defaults[name] - floor) / SHRINK_STEP));
   }
   for (let s = 1; s <= steps; s++) {
     for (const name of SHRINK_VARS) {
-      const floor = name === '--slide-font-title' ? min + 2 * SHRINK_STEP
-        : name === '--slide-font-lead' ? min + SHRINK_STEP : min;
+      const floor = name === '--slide-font-title' ? min + 2 * SHRINK_STEP : min;
       const value = Math.max(floor, defaults[name] - SHRINK_STEP * s);
       canvas.style.setProperty(name, value + 'px');
     }
@@ -371,6 +371,8 @@ function renderSlide() {
   num.textContent = (current + 1) + ' / ' + total;
   progress.appendChild(num);
   footer.appendChild(progress);
+  // VIS-22: строка навигации — стрелки (.deck-controls, тот же узел из buildLayer) в колонке 3 футера.
+  if (controls) footer.appendChild(controls);
   canvas.appendChild(footer);
   if (stage) {
     stage.textContent = '';

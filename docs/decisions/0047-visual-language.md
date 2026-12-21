@@ -1,6 +1,6 @@
 # ADR 0047 · Визуальный язык курса: токены, типографика, типоразмеры, палитра, каналы рендера
 
-**Статус:** принято (утверждён заказчиком 2026-12-18, ревизия 14) · **Дата:** 2026-12-17 · **Задача:** VIS-01 (спека `specs/VIS-01.md`,
+**Статус:** принято (утверждён заказчиком 2026-12-18, ревизия 15) · **Дата:** 2026-12-17 · **Задача:** VIS-01 (спека `specs/VIS-01.md`,
 инварианты VIS-1…VIS-3, VIS-22…VIS-24; бэклог — трек VIS, `IMPROVEMENT-BACKLOG.md`) ·
 **Связанные решения:** [ADR 0036](0036-course-refresh-figures.md) (D2: свет и тьма из одного прогона),
 [ADR 0040](0040-anywidget-dependency.md) (plotly-кадры), [ADR 0034](0034-lecture-environment.md) (офлайн, ENV-4),
@@ -201,70 +201,86 @@ ADR 0036 D8).
 
 Решение заказчика 2026-12-18 (VIS-09); реализовано в VIS-09b/09c. Слайдовый слой — отдельный слой «Лектория»
 поверх чтения (D6); палитра — D1, шрифты — D2. **Ревизия 12 (VIS-19, 2026-12-21): правила слайдов — единый каркас
-для всех 24 занятий**, ADR 0048; числа ниже — из `design/tokens.json` (`slide.*`). **Ревизия 13 (VIS-20, 2026-12-21):
-факт героя — `l16[15]` (`b10d-funnel`), героев в корпусе 4; механика VIS-19 (шкала, слот, fill, `.katex`, футер) не
-меняется**; переделка колод 02/16 — контент, ADR 0034 D3.1 ревизия 8.
+для всех 24 занятий**, ADR 0048; **ревизия 13 (VIS-20):** факт героя — `l16[15]` (`b10d-funnel`), героев в корпусе 4;
+**ревизия 15 (VIS-22, 2026-12-21): слайды, круг 2** — заголовок 48, единый кегль тела 32 (lead удалён), caption 20 = N,
+15 переменных, `measure_chars` удалён, футер = строка навигации, полная ширина строк, `title`-раскладка слева,
+`body_h = 860,8`, `fill.min_ratio` 0,5, легенды фигур 02/16 наружу. Числа ниже — из `design/tokens.json` (`slide.*`).
 
 - **Токены `slide.*`** (`design/tokens.json`): холст `canvas.w` 1920 × `canvas.h` 1080, поля `canvas.pad` 48 и
-  `canvas.min_width` 1280; шкала кегля `font.title` 56 / `font.lead` 40 / `font.body` 32 / `font.caption` 20 /
-  `font.min` 20 (= N); `hero.max_text_chars` 280, `hero.min_aspect` 1.2; `layout.columns_max` 2,
-  `layout.measure_chars` 70; `footer.height` 44, `footer.gap` 12; `figure.text_height` 55 (доля cqh);
-  `fill.min_ratio` 0.7. `title > lead > body ≥ caption ≥ min`, `title > body` строго; N = caption = min = 20
-  (на экране 1280×720 — 13,3 px). Значения — `design/tokens.json`; CSS-переменные — в px (`env/css/app.css`).
-- **CSS:** 17 переменных `--slide-*` в `env/css/app.css` стоят в блоке `@tokens:slide` **до** первого `:root,`;
-  слайдовые `font-size` — только `var(--slide-*)`; байт-равенство палитры от `:root,` (VIS-3) сохраняется;
+  `canvas.min_width` 1280; шкала кегля `font.title` 48 / `font.body` 32 / `font.caption` 20 / `font.min` 20 (= N),
+  отдельного токена lead нет; `hero.max_text_chars` 280, `hero.min_aspect` 1.2; `layout.columns_max` 2 (без
+  `measure_chars`); `footer.height` 44, `footer.gap` 12; `figure.text_height` 55 (доля cqh); `fill.min_ratio` 0.5.
+  `title > body ≥ caption ≥ min`, `title > body` строго; N = caption = min = 20 (на экране 1280×720 — 13,3 px).
+  Значения — `design/tokens.json`; CSS-переменные — в px (`env/css/app.css`). **15 переменных `--slide-*`**
+  (было 17 в VIS-19: удалены `--slide-font-lead` и `--slide-layout-measure-chars`).
+- **CSS:** 15 переменных `--slide-*` в `env/css/app.css` стоят в блоке `@tokens:slide` **до** первого `:root,`;
+  слайдовые `font-size` — только `var(--slide-*)` и ≥ N; байт-равенство палитры от `:root,` (VIS-3) сохраняется;
   генератор — `design/build_tokens.py` (VIS-27, VIS-28). Полотно: `.deck-canvas` flex column, padding 48;
-  `.deck-title` 56, line-height 1.15, margin-bottom 12; `.deck-body` flex:1 (`body_h = 1080 − 2·48 − 56·1.15 −
-  12 − 44 − 12 = 851,6` — зеркало CSS для hero-слота); `.deck-footer` flex:none, height 44, margin-top 12,
-  border-top; `text-align: left` по умолчанию (центр — только `[data-layout="title"]`); вложенные списки
-  markdown-it (`li > ul/ol`, `li + li`, `li::marker` muted). **Видимый заголовок (круг 2, правило 1):**
-  `.deck-canvas .deck-title .markdown/p/li/h1–h3` → `var(--slide-font-title)` и `line-height: 1.15`
-  (scoped-правила после `.deck-canvas .markdown`), `.deck-title .katex` — кегль заголовка; вычисленный
-  заголовок 56 px (52/48 на сжатых) против тела 32 (28/24). **Футер (DOM каждого слайда, включая `title`):**
-  `.deck-footer` grid `1fr auto 1fr` → `.deck-block` (= `section` слайда из данных: ближайший ATX H2 колоды с
-  индексом ≤ первой ячейки слайда, иначе H1 там же, иначе `title`; `_deck_section`), `.deck-progress` →
-  `.deck-dots` (ровно M `.deck-dot`, текущая `.deck-dot-current` + `aria-current="step"`) и `.deck-num`
-  «N / M»; футер вне `.deck-body` и в замер переполнения не входит. Кап фигуры в `text`-слайде с текстом —
-  `min(calc(var(--slide-figure-text-height) * 1cqh), calc(100cqw / var(--figure-aspect, 1.6)))` = 55% тела
+  `.deck-title` 48, line-height 1.15, margin-bottom 12; `.deck-body` flex:1; `.deck-title`-scoped правила дают
+  заголовку `var(--slide-font-title)` и line-height 1.15. `body_h = 1080 − 2·48 − 48·1.15 − 12 − 44 − 12 = 860,8` —
+  зеркало CSS для hero-слота; `.deck-footer` flex:none, height 44, margin-top 12, border-top; `text-align: left`
+  по умолчанию, **`center` запрещён везде**, в том числе у `[data-layout="title"]` (title-раскладка — левый край,
+  вертикальное центрирование остаётся); вложенные списки markdown-it (`li > ul/ol`, `li + li`, `li::marker` muted).
+- **Единый кегль тела (VIS-22):** всё содержание `.deck-canvas` — `var(--slide-font-body)`: `p, li, td, th, strong,
+  em`, `h1–h6` в теле, `pre, code` (включая inline), `.stream, .output, .error`, `.katex`; .deck-title … →
+  `var(--slide-font-title)`; хром (`.deck-footer`, кнопки `.deck-controls`, overflow/draft/error) —
+  `var(--slide-font-caption)` (20 = N). Кеглей содержания два: заголовок и тело; иерархия — «заголовок > текст».
+- **Футер — строка навигации (VIS-22):** `.deck-footer` grid `1fr auto 1fr` (height 44, margin-top 12, border-top) →
+  `.deck-block` (= `section` слайда: ближайший ATX H2 колоды с индексом ≤ первой ячейки слайда, иначе H1 там же,
+  иначе `title`; `_deck_section`) слева, `.deck-progress` → `.deck-dots` (ровно M `.deck-dot`, текущая
+  `.deck-dot-current` + `aria-current="step"`) и `.deck-num` «N / M» по центру, `.deck-controls` (кнопки
+  `.deck-prev`, `.deck-next`, `#deck-to-read`) справа — колонка 3, `justify-self: end`, height 100 %, **не**
+  `position: fixed`; `renderSlide()` кладёт тот же узел в футер (`footer.appendChild(controls)`), `buildLayer()` —
+  не в `layer`. Кнопки: `font-size: var(--slide-font-caption)`, `height: 100%`, `white-space: nowrap`,
+  `padding: 0 .7em`. Футер вне `.deck-body` и в замер переполнения не входит. Кап фигуры в `text`-слайде с
+  текстом — `min(calc(var(--slide-figure-text-height) * 1cqh), calc(100cqw / var(--figure-aspect, 1.6)))` = 55% тела
   (сетка двух фигур — тот же кап и ширина колонки); hero — 65cqh; без текста — 100cqh; без `max-height`.
-  Заполненность: `fill = extent/body.clientHeight` (не-title) ≥ `fill.min_ratio` 0,7 при браузерных замерах
-  02/16 (FILL_BASELINE — измеренный реестр долга до VIS-20).
+  Заполненность: `fill = extent/body.clientHeight` (не-title) ≥ `fill.min_ratio` 0,5 при браузерных замерах 02/16
+  (порог перекалиброван VIS-22 под полную ширину строк; `FILL_BASELINE` — измеренный реестр долга, ∅).
+- **Полная ширина строк (VIS-22):** ограничение `max-width: calc(var(--slide-layout-measure-chars) * 1ch)` удалено,
+  `measure_chars` нет в токенах и `env/build.py`; `.markdown` тянется на всю ширину `.deck-cell` (в `text` — на
+  всю ширину тела 1824 = `canvas.w − 2·canvas.pad`).
 - **Масштаб:** `env/js/deck.js` — `k = min(vw/w, vh/h)` (`k = Math.min(vw / width, vh / height)`),
   `transform: scale(k)`, `transform-origin: 0 0`, холст центрируется по окну; масштаб — подобие, поэтому кегли
   в px холста 1920×1080 и пропорции слайда не зависят от размера окна (`design/tokens.json`, VIS-27).
 - **Hero:** `layout == 'hero'` ⟺ ровно одна фигурная ячейка **и** ровно одно изображение **и** `text_chars ≤ 280` **и**
   `aspect > 1.2` **и** кегль текста SVG-фигуры в фактическом слоте ≥ N: `кегль × slot_w / 900 ≥ 20`, где
-  `slot_w = min(1824, 0,65·body_h·aspect)` — ширина слота по фактической высоте тела: `body_h = 851,6`
+  `slot_w = min(1824, 0,65·body_h·aspect)` — ширина слота по фактической высоте тела: `body_h = 860,8`
   (`canvas.h − 2·canvas.pad − font.title·1.15 − canvas.pad/4 − footer.height − footer.gap`; `pad/4` = 12 —
   margin-bottom заголовка, `footer` = 44 + 12), `0,65` — `65cqh` из `env/css/app.css`, `SLIDE_FIG_VB = 900`
-  (ширина viewBox фигур курса, VIS-30); `1824 = canvas.w − 2·canvas.pad`, при `aspect ≥ 3,296` слот равен
-  1824. `env/build.py`: `_deck_layout`, `_cell_figure_count`, `_deck_section`, `SLIDE_HERO_HEIGHT_FRAC = 0.65`,
-  `SLIDE_HERO_BODY_H = 851.6`; иначе фигура остаётся на слайде, а layout — `text` (VIS-82/133). При N = 20 в
-  корпусе 4 героя: `l02[6]` (`c15`), `l02[7]` (`c18`), `l16[10]` (`gen048`), `l16[15]` (`b10d-funnel`; до VIS-20 —
-  `l16[16]`, исторический факт VIS-19) — hero в корпусе 4.
-- **Автокегль (`autoShrink`, VIS-100, VIS-19):** при переполнении уменьшаются только `--slide-font-title/lead/body`
-  ступенями 4 px; полы: title `N + 2·4` = 28, lead `N + 4` = 24, body `N` = 20; caption (20) не уменьшается. На каждом
-  шаге `title > body` и `title ≥ lead ≥ body ≥ caption ≥ N`. KaTeX-пол `title ≥ 2N` и `hasKatex` **удалены**.
+  (ширина viewBox фигур курса, VIS-30); `1824 = canvas.w − 2·canvas.pad`, cap 1824 при aspect ≥ 3,2599; порог
+  hero-кегля при `min_font` 13,026 — aspect ≥ 2,4697. `env/build.py`: `_deck_layout`, `_cell_figure_count`,
+  `_deck_section`, `SLIDE_HERO_HEIGHT_FRAC = 0.65`, `SLIDE_HERO_BODY_H = 860.8`; иначе фигура остаётся на слайде,
+  а layout — `text` (VIS-82/133). При N = 20 в корпусе **5 героев** (VIS-22): `l02[6]` (`c15`), `l02[7]` (`c18`),
+  `l02[20]` (`c100` — aspect 2,7015 после выноса легенды под оси и `tight_layout()`, tc 277 ≤ 280; факт, решение
+  заказчика 2026-12-21), `l16[10]` (`gen048`), `l16[15]` (`b10d-funnel`; до VIS-20 — `l16[16]`, исторический факт
+  VIS-19); `l08[18]` — `text`. Исторический факт VIS-20: hero в корпусе 4 — `l02[6]`, `l02[7]`, `l16[10]`,
+  `l16[15]`; layouts 194/38/265/5 (VIS-22) против 194/38/266/4 (VIS-20, исторический).
+- **Автокегль (`autoShrink`, VIS-100, VIS-19/22):** при переполнении уменьшаются только
+  `--slide-font-title` и `--slide-font-body` ступенями 4 px; полы: title `N + 2·4` = 28, body `N` = 20; caption (20)
+  не уменьшается. Лестница 48/32 → 44/28 → 40/24 → 36/20 → 32/20 → 28/20; на каждом шаге `title > body` строго и
+  `title ≥ N+8`, `body ≥ N`. KaTeX-пол `title ≥ 2N` и `hasKatex` **удалены**.
 - **Выводы на слайде (VIS-130):** сырой `stream` и `execute_result` только с `text/plain` (число/repr) на слайдах
   не показываются (`env/js/deck.js::staticOutputs`); в чтении остаются. `display_data`, `error`, `execute_result`
   с `text/html` (таблицы DataFrame) или изображением/plotly — показываются.
-- **Математика = текст (VIS-163, VIS-132):** `.deck-canvas .katex { font-size: var(--slide-font-body) }` — обычное
-  тело; scoped-правила под окружающий текст: `[data-layout="title"] .deck-body .katex` → lead, `.deck-body
-  h1/h2/h3 .katex` → title, `.deck-body h4/h5/h6 .katex` → lead, `.deck-title .katex` → title (только
-  `var(--slide-*)`); computed `.katex` == computed-кеглю текста контекста (title 56, title-раскладка 40, h1–h3 56,
-  h4–h6 40, тело 32). Скрипты KaTeX (`.mtight`) — естественно меньше: правила `.mtight` в вендорном `katex.min.css`
-  нет, замер min = 0,7·base (22,4/32); правило для `.mtight` в `env/css/app.css` не добавляется. KaTeX-пол
+- **Математика = текст (VIS-163, VIS-132/22):** `.deck-canvas .katex { font-size: var(--slide-font-body) }` — база
+  и всё тело (в т.ч. h1–h6 и title-раскладка); `.deck-title .katex` → `var(--slide-font-title)`. Scoped-правила
+  «title-раскладка → lead», «h1–h3 → title», «h4–h6 → lead» удалены (VIS-22); только `var(--slide-*)`; computed
+  `.katex` == computed-кеглю текста контекста (title 48, тело 32; сжатые — из переменных). Скрипты KaTeX
+  (`.mtight`) — естественно меньше: правила `.mtight` в вендорном `katex.min.css` нет, замер min = 0,7·base;
+  правило для `.mtight` в `env/css/app.css` не добавляется (контроль ≥ 0,5·base и < base). KaTeX-пол
   `title ≥ 2N` и `hasKatex` удалены. VIS-28 пересмотрен: минимальный видимый кегль вне математических скриптов
-  ≥ N·k, скрипты проверяются отдельно (контроль ≥ 0,5·base и < base); это осознанное исключение для скриптов.
+  ≥ N·k, скрипты проверяются отдельно; это осознанное исключение для скриптов.
 - **Отрицания:** код на слайде не показывается (code-ячейки в колоду входят, но рендер слайда выводит только их
   статический вывод; `env/js/deck.js`); заметок ведущего (`notes`) нет; печать/PDF — нет (`@media print`/`@page`
   отсутствуют; VIS-37). «Вести» не возвращаются (D6).
 - **Инварианты:** VIS-27…VIS-30 (холст, кегль, масштаб, hero), VIS-35…VIS-37 (переключение, переходы, отрицания),
   VIS-70…VIS-73 (границы, чтение, токены), VIS-82 (hero-кегль ≥ N), VIS-130 (stream/`execute_result` на слайдах),
   VIS-132/163 (математика = текст), VIS-133 (hero по фактическому слоту, одно изображение), VIS-159…VIS-167
-  (правила слайдов VIS-19: шкала, футер, полотно, фигура, математика, выравнивание, раскладки, ADR, каскад) —
-  реализованы в VIS-09b/09c/09e/09f/19 и проверяются `tests/test_VIS09b.py`, `tests/test_VIS09c.py`,
-  `tests/test_VIS09f.py`, `tests/test_VIS11.py`, `tests/test_VIS19.py`.
+  (правила слайдов VIS-19), VIS-177…VIS-182 (VIS-22: единый кегль, футер-строка, полная ширина, план слева,
+  легенды наружу, каскад) — реализованы в VIS-09b/09c/09e/09f/19/22 и проверяются `tests/test_VIS09b.py`,
+  `tests/test_VIS09c.py`, `tests/test_VIS09f.py`, `tests/test_VIS11.py`, `tests/test_VIS19.py`,
+  `tests/test_VIS22.py`.
 
 ## Альтернативы
 
@@ -301,7 +317,7 @@ ADR 0036 D8).
   `figures/restyle_gif.py` — до VIS-02b; множество файлов с литералами равно ровно этим двум).
 - VIS-3: текущая палитра `app.css :root` (обе темы и дубль) сохранена — разбор `git show dace30a:env/css/app.css`
   против фикстуры `tests/fixtures/vis-01-app-css-baseline.json`: 30/30/30 пар, 0 расхождений.
-- VIS-22: ADR — принято (ревизия 14), D1–D8, числа с единицами — только со ссылкой-источником или пометкой «оценка»;
+- VIS-22: ADR — принято (ревизия 15), D1–D8, числа с единицами — только со ссылкой-источником или пометкой «оценка»;
   добавленные в ревизии 8 числа (1,634 / 1,65) — со ссылкой на `reviews/visual-style/env45-retint.md`.
 - VIS-23: пайплайн фигур не затронут (без docker) — 24 манифеста и `figures/build.py` байт-равны `cb98712`,
   `tool_sha256` манифестов равен `_env_hashes(занятие)[2]` (хеш файлов `TOOL_FILES`), `palette.py` не в `TOOL_FILES`,
@@ -400,3 +416,4 @@ ADR 0036 D8).
 | 12 | 2026-12-21 | D8 (VIS-19): 17 переменных `--slide-*`; шкала 56/40/32/20/20, pad 48; футер `footer.height` 44 + `footer.gap` 12 (`.deck-block`/dots/номер, `section`); `figure.text_height` 55% тела; `fill.min_ratio` 0.7; hero `slot_w = min(1824, 0,65·body_h·aspect)`, `body_h = 851,6`, N=20, героев 4; `.katex` = computed-кегль контекста (body/title/lead), KaTeX-пол 2N/`hasKatex` удалены (скрипты: min 0,7·base, контроль ≥ 0,5·base); полы autoShrink 28/24/20; left-align и вложенные списки; ADR 0048; D1–D7 без изменений | VIS-19 (спека specs/VIS-19.md, ADR 0048, тесты VIS-159…VIS-167) |
 | 13 | 2026-12-21 | D8 (VIS-20): факт героя — `l16[15]` (`b10d-funnel`), героев в корпусе 4; механика VIS-19 (шкала, слот `min(1824, 0,65·body_h·aspect)`, `body_h = 851,6`, N=20, fill, `.katex`, футер) не меняется; переделка колод 02/16 — контент (ADR 0034 D3.1 ревизия 8); D1–D7 без изменений | VIS-20 (спека specs/VIS-20.md, тесты VIS-168…VIS-173) |
 | 14 | 2026-12-21 | D3/D4: плотные фигуры и чернила аннотаций на плашках (VIS-17) | VIS-17 (specs/VIS-17.md) |
+| 15 | 2026-12-21 | D8 (VIS-22): слайды, круг 2 — шкала `font.title` 48 / `font.body` 32 / `font.caption` 20 / `font.min` 20, lead и `measure_chars` удалены (15 переменных `--slide-*`), хром = caption 20; единый кегль тела 32 (h1–h6/pre/code/.katex = body, scoped-правила KaTeX удалены); футер = строка навигации (`.deck-controls` — колонка 3 `.deck-footer`, не fixed); полная ширина строк; `title`-раскладка слева; `body_h = 860,8`, слот `min(1824, 0,65·body_h·aspect)`; полы autoShrink 28/20; `fill.min_ratio` 0,5; легенды фигур 02/16 наружу; D1–D7 без изменений | VIS-22 (specs/VIS-22.md, ADR 0048, тесты VIS-177…VIS-182) |

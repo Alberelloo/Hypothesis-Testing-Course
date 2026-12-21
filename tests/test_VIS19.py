@@ -39,13 +39,16 @@ PILOT_DECK = __import__('_facts').corpus()['pilot_deck']   # VIS-18: модел�
 LAYOUTS = ('title', 'hero', 'columns', 'text')
 FIG_MIMES = ('image/png', 'image/svg', 'image/svg+xml', 'application/vnd.plotly.v1+json')
 
-# Измеренный Chrome-замер 02/16 после VIS-20 (1280×900; `site_out/vis20/browser.json`, ignored).
+# Измеренный Chrome-замер 02/16 после VIS-22 (1280×900; `site_out/vis22/browser.json`, ignored).
+# VIS-22: c100 (l02[20]) после выноса легенды и tight_layout() даёт aspect 2,7015 ≥ 2,4697 и tc 277 ≤ 280 → hero;
+# layouts 194/38/265/5, героев 5 (факт замера; согласовано с заказчиком — вариант A).
 FILL_BASELINE = {'l02': set(), 'l16': set()}
-SHRUNK_OK = {'l02': {13}, 'l16': set()}
+SHRUNK_OK = {'l02': set(), 'l16': set()}
 TITLE_ONLY_BASELINE = {'l02': set(), 'l16': set()}
 IMAGE_ONLY_BASELINE = {'l02': set(), 'l16': set()}
 FIGURE_TEXT_DEBT = {'l02': set(), 'l16': set()}
-HEROES = [('l02', 6, 'c15'), ('l02', 7, 'c18'), ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')]
+HEROES = [('l02', 6, 'c15'), ('l02', 7, 'c18'), ('l02', 20, 'c100'), ('l16', 10, 'gen048'),
+          ('l16', 15, 'b10d-funnel')]
 GRID_SLIDES = {'l02': {14, 17, 18}, 'l16': set()}
 
 # Границы VIS-19 (§2 спеки): разрешённые пути коммитов задачи (учётные пути форман — вне).
@@ -220,11 +223,10 @@ def _save_fact(name, payload):
 SLIDE_VAR_MAP = {
     'canvas-w': (('canvas', 'w'), 'px'), 'canvas-h': (('canvas', 'h'), 'px'),
     'canvas-pad': (('canvas', 'pad'), 'px'), 'canvas-min-width': (('canvas', 'min_width'), 'px'),
-    'font-title': (('font', 'title'), 'px'), 'font-lead': (('font', 'lead'), 'px'),
-    'font-body': (('font', 'body'), 'px'), 'font-caption': (('font', 'caption'), 'px'),
-    'font-min': (('font', 'min'), 'px'), 'hero-max-text-chars': (('hero', 'max_text_chars'), ''),
-    'hero-min-aspect': (('hero', 'min_aspect'), ''), 'layout-columns-max': (('layout', 'columns_max'), ''),
-    'layout-measure-chars': (('layout', 'measure_chars'), ''),
+    'font-title': (('font', 'title'), 'px'), 'font-body': (('font', 'body'), 'px'),
+    'font-caption': (('font', 'caption'), 'px'), 'font-min': (('font', 'min'), 'px'),
+    'hero-max-text-chars': (('hero', 'max_text_chars'), ''), 'hero-min-aspect': (('hero', 'min_aspect'), ''),
+    'layout-columns-max': (('layout', 'columns_max'), ''),
     'footer-height': (('footer', 'height'), 'px'), 'footer-gap': (('footer', 'gap'), 'px'),
     'figure-text-height': (('figure', 'text_height'), ''), 'fill-min-ratio': (('fill', 'min_ratio'), ''),
 }
@@ -234,13 +236,15 @@ def _scale_problems(tokens):
     problems = []
     slide = tokens.get('slide') or {}
     font = slide.get('font') or {}
-    if font != {'title': 56, 'lead': 40, 'body': 32, 'caption': 20, 'min': 20}:
-        problems.append(f'slide.font != 56/40/32/20/20: {font}')
+    if font != {'title': 48, 'body': 32, 'caption': 20, 'min': 20}:
+        problems.append(f'slide.font != 48/32/20/20 (lead удалён VIS-22): {font}')
     else:
-        if not (font['title'] > font['lead'] > font['body'] >= font['caption'] >= font['min']):
-            problems.append('иерархия шкалы нарушена')
-        if not font['title'] > font['body']:
-            problems.append('title не больше body')
+        if not (font['title'] > font['body'] >= font['caption'] >= font['min']):
+            problems.append('иерархия шкалы нарушена (title > body ≥ caption ≥ min)')
+    if 'lead' in font:
+        problems.append('slide.font.lead не удалён (VIS-22)')
+    if 'measure_chars' in (slide.get('layout') or {}):
+        problems.append('slide.layout.measure_chars не удалён (VIS-22: полная ширина строк)')
     canvas = slide.get('canvas') or {}
     if canvas.get('w') != 1920 or canvas.get('h') != 1080 or canvas.get('pad') != 48 \
             or canvas.get('min_width') != 1280:
@@ -250,8 +254,8 @@ def _scale_problems(tokens):
         problems.append(f'footer != 44/12: {footer}')
     if (slide.get('figure') or {}).get('text_height') != 55:
         problems.append(f'figure.text_height != 55: {slide.get("figure")}')
-    if (slide.get('fill') or {}).get('min_ratio') != 0.7:
-        problems.append(f'fill.min_ratio != 0.7: {slide.get("fill")}')
+    if (slide.get('fill') or {}).get('min_ratio') != 0.5:
+        problems.append(f'fill.min_ratio != 0.5: {slide.get("fill")}')
     return problems
 
 
@@ -270,8 +274,11 @@ def _css_var_problems(tokens, css):
         want = f'{value}{unit}'
         if got.get(name) != want:
             problems.append(f'--slide-{name}: {got.get(name)!r} != {want!r}')
-    if len(got) != 17:
-        problems.append(f'--slide-* переменных {len(got)}, а не 17')
+    if len(got) != 15:
+        problems.append(f'--slide-* переменных {len(got)}, а не 15 (VIS-22)')
+    for gone in ('font-lead', 'layout-measure-chars'):
+        if gone in got:
+            problems.append(f'--slide-{gone} не удалена (VIS-22)')
     block = _css_slide_block(css)
     n = (slide.get('font') or {}).get('min')
     values = {f'--slide-{name}': float(str(val).replace('px', '')) for name, val in got.items()
@@ -325,6 +332,8 @@ def _limits_problems(limits, defaults, tokens):
             problems.append(f'_slide_limits[{key}] = {limits.get(key)!r} != {value}')
         if defaults.get(key) != value:
             problems.append(f'SLIDE_LIMIT_DEFAULTS[{key}] = {defaults.get(key)!r} != {value}')
+    if 'measure_chars' in limits or 'measure_chars' in defaults:
+        problems.append('measure_chars не удалён из _slide_limits/SLIDE_LIMIT_DEFAULTS (VIS-22)')
     return problems
 
 
@@ -340,33 +349,33 @@ def _ladder_problems(js, tokens):
     flat = _flat(shrink)
     vars_m = re.search(r'SHRINK_VARS\s*=\s*\[([^\]]*)\]', js)
     names = re.findall(r"['\"](--[\w-]+)['\"]", vars_m.group(1)) if vars_m else []
-    if names != ['--slide-font-title', '--slide-font-lead', '--slide-font-body']:
-        problems.append(f'SHRINK_VARS {names}')
+    if names != ['--slide-font-title', '--slide-font-body']:
+        problems.append(f'SHRINK_VARS {names} (VIS-22: только title и body)')
     if 'caption' in flat or '--slide-font-caption' in shrink:
         problems.append('caption уменьшается')
+    if '--slide-font-lead' in js:
+        problems.append('lead-ветка вернулась в deck.js (VIS-22: lead удалён)')
     if 'hasKatex' in js or re.search(r'\bmin \* 2\b', js):
         problems.append('KaTeX-пол (hasKatex/min*2) вернулся')
     # полы заданы в обеих точках (расчёт steps и присвоение value): по два вхождения каждого
-    for pat, label in (("name === '--slide-font-title' ? min + 2 * SHRINK_STEP", 'пол title не N+2·4'),
-                       ("name === '--slide-font-lead' ? min + SHRINK_STEP", 'пол lead не N+4'),
-                       ('? min + SHRINK_STEP : min', 'пол body не N')):
-        if flat.count(pat) < 2:
-            problems.append(label)
+    if flat.count("const floor = name === '--slide-font-title' ? min + 2 * SHRINK_STEP : min;") < 2:
+        problems.append('пол title не N+2·4 или пол body не N (обе точки)')
     if shrink.count('if (!contentOverflow()) return;') < 2:
         problems.append('нет раннего выхода autoShrink')
     if 'style.setProperty(name, value + \'px\')' not in flat:
         problems.append('setProperty не найден')
     if 'removeProperty' not in shrink:
         problems.append('нет сброса removeProperty')
-    floors = {'title': n + 2 * step, 'lead': n + step, 'body': n}
+    floors = {'title': n + 2 * step, 'body': n}
     steps = max(-(-max(0, font[name] - floors[name]) // step) for name in floors)
     for s in range(1, steps + 1):
         vals = {name: max(floors[name], font[name] - step * s) for name in floors}
-        if not (vals['title'] > vals['body'] and vals['title'] >= vals['lead'] >= vals['body']
-                >= font['caption'] >= n):
+        if not (vals['title'] > vals['body'] >= font['caption'] >= n):
             problems.append(f'шаг {s}: иерархия нарушена {vals}')
-    if floors != {'title': 28, 'lead': 24, 'body': 20}:
+    if floors != {'title': 28, 'body': 20}:
         problems.append(f'полы {floors}')
+    if steps != 5:
+        problems.append(f'шагов лестницы {steps}, а не 5 (48/32 → … → 28/20)')
     return problems
 
 
@@ -391,22 +400,21 @@ def _title_css_problems(css):
         if sel not in idxs:
             problems.append(f'нет {sel} → {want}')
     base_md = [i for i, (sel, _d) in enumerate(rules) if sel == '.deck-canvas .markdown']
-    base_title_p = [i for i, (sel, _d) in enumerate(rules)
-                    if sel in ('.deck-canvas[data-layout="title"] p', '.deck-canvas[data-layout="title"] li')]
     for sel, i in idxs.items():
         if base_md and i < max(base_md):
             problems.append(f'{sel} раньше .deck-canvas .markdown (перебивается)')
-        if base_title_p and i < max(base_title_p):
-            problems.append(f'{sel} раньше title-layout p/li (перебивается)')
     title_md = [decls for sel, decls in rules if sel == '.deck-canvas .deck-title .markdown']
     if not any('line-height: 1.15;' in d for d in title_md):
-        problems.append('нет line-height: 1.15 у .deck-title .markdown (body_h ≠ 851,6)')
+        problems.append('нет line-height: 1.15 у .deck-title .markdown (body_h ≠ 860,8)')
+    if any('font-size: var(--slide-font-body);' in decls for sel, decls in rules
+           if sel == '.deck-canvas .deck-title .markdown'):
+        problems.append('.deck-title .markdown снова на кегле body')
     return problems
 
 
 def _hierarchy_page_problems(facts):
-    """VIS-159/160 (круг 2): computed font-size видимого текста заголовка = title-size и ≥/ > body
-    (не только CSS-переменные). title-layout: тело — lead (или пусто), заголовок всё равно больше."""
+    """VIS-159/160/177 (VIS-22): computed font-size видимого текста заголовка = title-size и строго > body
+    во всех раскладках, включая title; тело (bodySize — p/li) ≥ N·k."""
     problems = []
     for slug, d in facts.items():
         for k, f in d.items():
@@ -416,18 +424,20 @@ def _hierarchy_page_problems(facts):
                 problems.append(f'{slug}[{k}]: computed заголовок {ts} != {tv}')
             bs = f.get('bodySize')
             if ts is not None and bs is not None:
-                if ts < bs - 0.01:
-                    problems.append(f'{slug}[{k}]: заголовок {ts} < тела {bs}')
-                if f['layout'] != 'title' and not ts > bs:
+                if not ts > bs:
                     problems.append(f'{slug}[{k}]: заголовок {ts} не больше тела {bs}')
+            if f.get('titleTextSizes'):
+                for sz in f['titleTextSizes']:
+                    if abs(sz - tv) > 0.51:
+                        problems.append(f'{slug}[{k}]: заголовок-текст {sz} != {tv}')
     return problems
 
 
 def test_vis159_scale_tokens_css_build():
-    """VIS-159 (а): slide.font = 56/40/32/20/20 (title > lead > body ≥ caption ≥ min, title > body), pad 48,
-    17 переменных --slide-* = токенам, каждое font-size слайдового блока — var(--slide-*) и ≥ N; build читает
-    font_min/canvas/footer и дефолты равны токенам; круг 2 — .deck-title-scoped правила дают заголовку
-    title-size (видимая иерархия), детекторы перебивания."""
+    """VIS-159/177 (VIS-22): slide.font = 48/32/20/20 (title > body ≥ caption ≥ min, lead удалён), pad 48,
+    15 переменных --slide-* = токенам, каждое font-size слайдового блока — var(--slide-*) и ≥ N; build читает
+    font_min/canvas/footer и дефолты равны токенам; .deck-title-scoped правила дают заголовку title-size
+    (видимая иерархия), детекторы перебивания; нет lead/measure_chars."""
     tokens = _tokens()
     css = CSS.read_text(encoding='utf-8')
     build = _load_build()
@@ -477,25 +487,38 @@ def test_vis159_scale_tokens_css_build():
     bad_def = dict(build.SLIDE_LIMIT_DEFAULTS)
     bad_def['canvas_pad'] = 96
     assert _limits_problems(limits, bad_def, tokens), 'дефолт pad в build не пойман'
+    # VIS-22: возврат lead/measure и лишней --slide-* переменной — красные
+    bad = json.loads(json.dumps(tokens))
+    bad['slide']['font']['lead'] = 40
+    assert _scale_problems(bad), 'возврат lead в токенах не пойман'
+    bad = json.loads(json.dumps(tokens))
+    bad['slide']['layout']['measure_chars'] = 70
+    assert _scale_problems(bad), 'возврат measure_chars в токенах не пойман'
+    bad_css = css.replace('  --slide-font-body: 32px;', '  --slide-font-lead: 40px;\n  --slide-font-body: 32px;', 1)
+    assert bad_css != css and _css_var_problems(tokens, bad_css), 'лишняя --slide-* переменная не поймана'
+    bad_def = dict(build.SLIDE_LIMIT_DEFAULTS)
+    bad_def['measure_chars'] = 70
+    assert _limits_problems(limits, bad_def, tokens), 'measure_chars в дефолтах build не пойман'
 
 
 def test_vis159_autoshrink_ladder_and_detectors():
-    """VIS-159 (б): лестница autoShrink — ступень 4, полы title N+8 / lead N+4 / body N; caption не трогается;
-    на каждом шаге title > body и title ≥ lead ≥ body ≥ caption ≥ N; hasKatex/min·2 нет. Детекторы: пол ниже
-    N, пол ломает иерархию, caption в списке, KaTeX-пол → красные."""
+    """VIS-159/177 (VIS-22): лестница autoShrink — ступень 4, полы title N+8 / body N (lead удалён); caption не
+    трогается; на каждом шаге title > body ≥ caption ≥ N; hasKatex/min·2 нет. Детекторы: пол ниже N, пол ломает
+    иерархию, caption в списке, возврат lead, KaTeX-пол → красные."""
     js = DECK_JS.read_text(encoding='utf-8')
     tokens = _tokens()
     assert _ladder_problems(js, tokens) == [], _ladder_problems(js, tokens)
     # детекторы
     mut = js.replace('min + 2 * SHRINK_STEP', 'min', 1)
     assert mut != js and _ladder_problems(mut, tokens), 'пол title ниже пола не пойман'
-    mut = js.replace('min + SHRINK_STEP : min', 'min : min', 1)
-    assert mut != js and _ladder_problems(mut, tokens), 'пол lead ниже пола не пойман'
-    mut = js.replace("const SHRINK_VARS = ['--slide-font-title', '--slide-font-lead', '--slide-font-body'];",
-                     "const SHRINK_VARS = ['--slide-font-title', '--slide-font-lead', '--slide-font-body', "
-                     "'--slide-font-caption'];")
+    mut = js.replace('min + 2 * SHRINK_STEP : min;', 'min + 2 * SHRINK_STEP : min - 4;')
+    assert mut != js and _ladder_problems(mut, tokens), 'пол body ниже N не пойман'
+    mut = js.replace("const SHRINK_VARS = ['--slide-font-title', '--slide-font-body'];",
+                     "const SHRINK_VARS = ['--slide-font-title', '--slide-font-body', '--slide-font-caption'];")
     assert mut != js and _ladder_problems(mut, tokens), 'уменьшение caption не поймано'
-    mut = js.replace('const steps = 0;', 'const steps = 0;', 1)
+    mut = js.replace("const SHRINK_VARS = ['--slide-font-title', '--slide-font-body'];",
+                     "const SHRINK_VARS = ['--slide-font-title', '--slide-font-lead', '--slide-font-body'];")
+    assert mut != js and _ladder_problems(mut, tokens), 'возврат lead в SHRINK_VARS не пойман'
     back = js.replace("const floor = name === '--slide-font-title' ? min + 2 * SHRINK_STEP",
                       "const hasKatex = !!canvas.querySelector('.katex');\n"
                       "    const floor = name === '--slide-font-title' && hasKatex ? min * 2 : min", 1)
@@ -506,8 +529,8 @@ def test_vis159_autoshrink_ladder_and_detectors():
 
 
 def test_vis159_browser_title_computed(page_facts):
-    """VIS-159 (круг 2, правило 1, браузер 02/16 все 39): computed font-size видимого текста заголовка =
-    title-size (56; 52/48 на сжатых) и ≥/ > computed тела; title-layout — тоже title-size; детекторы:
+    """VIS-159/177 (браузер 02/16 все 39): computed font-size видимого текста заголовка = title-size (48; на
+    сжатых — из переменной) и строго > computed тела во всех раскладках, включая title-layout; детекторы:
     заголовок = body, тело > заголовка → красные."""
     facts = page_facts['facts']
     assert _hierarchy_page_problems(facts) == [], _hierarchy_page_problems(facts)[:10]
@@ -636,6 +659,14 @@ def _footer_js_problems(js):
         problems.append('футер собран до тела')
     if 'body.appendChild(footer)' in render:
         problems.append('футер внутри .deck-body')
+    # VIS-22: строка навигации — .deck-controls в футере (тот же узел из buildLayer), не в layer
+    if 'footer.appendChild(controls)' not in render:
+        problems.append('renderSlide не кладёт .deck-controls в футер (VIS-22)')
+    if 'canvas.appendChild(controls)' in render or 'layer.appendChild(controls)' in render:
+        problems.append('.deck-controls добавляется в canvas/layer вместо футера')
+    build = _js_function_body(js, 'buildLayer') or ''
+    if 'layer.appendChild(controls)' in build or 'docBody().appendChild(controls)' in build:
+        problems.append('buildLayer кладёт controls в layer (VIS-22: только в футер)')
     if 'const total = deck.slides.length;' not in render:
         problems.append('M ≠ deck.slides.length')
     if "aria-current" not in render or "'step'" not in render:
@@ -672,6 +703,28 @@ def _footer_page_problems(facts, section, n, total, title):
         problems.append('футер не ниже тела (перекрывает)')
     if facts.get('numControlsOverlap'):
         problems.append('номер пересекается с .deck-controls')
+    # VIS-22: футер = строка навигации (controls в футере, центры на одной оси, без пересечений)
+    if facts.get('controlsInFooter') is not True:
+        problems.append('.deck-controls не внутри .deck-footer (VIS-22)')
+    if facts.get('controlsFixed'):
+        problems.append('.deck-controls снова position: fixed (VIS-22)')
+    deltas = facts.get('centerDeltas')
+    if not isinstance(deltas, dict) or deltas.get('max') is None or deltas['max'] > 1.0:
+        problems.append(f'центры block/progress/num/controls не на одной оси: {deltas}')
+    if facts.get('blockControlsOverlap') or facts.get('progressControlsOverlap') or facts.get('blockProgressOverlap'):
+        problems.append('пересечение block/progress/controls в строке навигации')
+    if facts.get('controlsGridColumn') not in ('3', 3):
+        problems.append(f'.deck-controls не в колонке 3 футера: {facts.get("controlsGridColumn")!r}')
+    if facts.get('btnCount') != 3:
+        problems.append(f'кнопок в .deck-controls {facts.get("btnCount")} != 3')
+    if facts.get('footerBottomInCanvas') is not None and facts['footerBottomInCanvas'] > 1080 - 48 + 1:
+        problems.append(f'низ футера {facts["footerBottomInCanvas"]} вне полей холста')
+    br = facts.get('blockRect')
+    if br is not None and abs(br['left'] - 48.0) > 1.0:
+        problems.append(f'block не у левого поля холста: {br["left"]:.1f}')
+    cr = facts.get('controlsRectK')
+    if cr is not None and abs(cr['right'] - (1920 - 48)) > 1.0:
+        problems.append(f'controls не у правого поля холста: {cr["right"]:.1f}')
     if facts.get('blockInTitleOrBody'):
         problems.append('блок-подпись продублирована в .deck-title/.deck-body')
     for h in facts.get('bodyHeadings') or []:
@@ -690,12 +743,13 @@ _PAGE_JS = r"""(() => {
   const titleEl = canvas.querySelector('.deck-title');
   const footer = canvas.querySelector('.deck-footer');
   const block = canvas.querySelector('.deck-block');
+  const progress = canvas.querySelector('.deck-progress');
   const dots = Array.from(canvas.querySelectorAll('.deck-dots .deck-dot'));
   const total = dots.length;
   const currentDots = dots.map((d, i) => d.classList.contains('deck-dot-current') ? i : -1).filter((i) => i >= 0);
   const aria = dots.map((d, i) => d.getAttribute('aria-current') === 'step' ? i : -1).filter((i) => i >= 0);
   const num = canvas.querySelector('.deck-num');
-  const controls = document.querySelector('.deck-controls');
+  const controls = canvas.querySelector('.deck-controls');
   const over = canvas.querySelector('.deck-overflow');
   const rect = (el) => { if (!el) return null; const r = el.getBoundingClientRect();
     return {top: r.top, left: r.left, right: r.right, bottom: r.bottom, width: r.width, height: r.height}; };
@@ -703,6 +757,16 @@ _PAGE_JS = r"""(() => {
     if (!a || !b) return false;
     return !(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5);
   };
+  const xOverlap = (a, b) => {
+    if (!a || !b) return false;
+    return !(a.right <= b.left + 0.5 || b.right <= a.left + 0.5);
+  };
+  const vcenter = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+  const cr = canvas.getBoundingClientRect();
+  const cx = (r) => r ? (r.right - cr.left) / k : null;
+  const crx = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return {left: (r.left - cr.left) / k,
+    right: (r.right - cr.left) / k, top: (r.top - cr.top) / k, bottom: (r.bottom - cr.top) / k,
+    width: r.width / k, height: r.height / k, cy: ((r.top + r.bottom) / 2 - cr.top) / k}; };
   let minTop = Infinity, maxBottom = 0, cells = 0;
   const cellsInfo = [];
   if (body) {
@@ -713,7 +777,6 @@ _PAGE_JS = r"""(() => {
       minTop = Math.min(minTop, ch.offsetTop);
       maxBottom = Math.max(maxBottom, ch.offsetTop + ch.offsetHeight);
       const imgs = Array.from(ch.querySelectorAll('figure img')).filter((i) => getComputedStyle(i).display !== 'none');
-      const cr = canvas.getBoundingClientRect();
       const mdEls = Array.from(ch.querySelectorAll('.markdown'));
       const hasText = mdEls.some((md) => (md.textContent || '').replace(/\s+/g, '').length > 0);
       const aspectEl = imgs.length ? imgs[0].closest('figure') : null;
@@ -742,6 +805,7 @@ _PAGE_JS = r"""(() => {
     return false;
   };
   let minNonScript = Infinity, minMtight = Infinity, visibleCount = 0;
+  const bodySizes = [], titleSizes = [];
   const walker = document.createTreeWalker(canvas, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const node = walker.currentNode, el = node.parentElement;
@@ -752,7 +816,17 @@ _PAGE_JS = r"""(() => {
     const size = parseFloat(getComputedStyle(el).fontSize);
     if (el.closest('.mtight')) { if (Number.isFinite(size)) minMtight = Math.min(minMtight, size); continue; }
     if (Number.isFinite(size)) { minNonScript = Math.min(minNonScript, size); visibleCount += 1; }
+    if (Number.isFinite(size) && body && body.contains(el) && el.closest('.deck-cell')) {
+      bodySizes.push(Math.round(size * 100) / 100);
+    }
+    if (Number.isFinite(size) && titleEl && titleEl.contains(el)) titleSizes.push(Math.round(size * 100) / 100);
   }
+  const uniq = (arr) => Array.from(new Set(arr)).sort((a, b) => a - b);
+  const bodySizesU = uniq(bodySizes);
+  const bodyVarPx = parseFloat(cs.getPropertyValue('--slide-font-body'));
+  const bodyUniform = bodySizes.length > 0 && bodySizesU.every((v) => Math.abs(v - bodyVarPx) <= 0.01);
+  const titleVarPx = parseFloat(cs.getPropertyValue('--slide-font-title'));
+  const titleUniform = titleSizes.length > 0 && uniq(titleSizes).every((v) => Math.abs(v - titleVarPx) <= 0.01);
   const layoutName = canvas.getAttribute('data-layout');
   const katexEls = Array.from(canvas.querySelectorAll('.katex'));
   const katexList = katexEls.map((el) => {
@@ -769,16 +843,13 @@ _PAGE_JS = r"""(() => {
     }
     const inTitle = !!el.closest('.deck-title');
     const inBody = !!el.closest('.deck-body');
-    const head = el.closest('h1, h2, h3, h4, h5, h6');
-    let ctx = 'body';
-    if (inTitle) ctx = 'title';
-    else if (head && inBody) ctx = ['H1', 'H2', 'H3'].includes(head.tagName) ? 'h1-3' : 'h4-6';
-    else if (layoutName === 'title') ctx = 'lead';
+    const ctx = inTitle ? 'title' : (inBody ? 'body' : 'other');
     let ctxEl = null;
     if (inTitle) ctxEl = el.closest('.deck-title').querySelector('.markdown, p, li, h1, h2, h3');
-    else if (head && inBody) ctxEl = head;
-    else ctxEl = el.closest('p, li, td, th') || el.closest('.markdown') || el.closest('.deck-body');
-    const ctxSize = ctxEl ? parseFloat(getComputedStyle(ctxEl).fontSize) : null;
+    else if (inBody) ctxEl = el.closest('h1, h2, h3, h4, h5, h6') || el.closest('p, li, td, th')
+      || el.closest('.markdown') || el.closest('.deck-body');
+    const ctxStyle = ctxEl ? getComputedStyle(ctxEl) : null;
+    const ctxSize = ctxStyle ? parseFloat(ctxStyle.fontSize) : null;
     return {size: parseFloat(getComputedStyle(el).fontSize), inTitle, ctx,
             ctxSize: Number.isFinite(ctxSize) ? ctxSize : null,
             mtightMin: Number.isFinite(mt) ? mt : null};
@@ -787,22 +858,52 @@ _PAGE_JS = r"""(() => {
   const titleProbe = titleEl ? titleEl.querySelector('.markdown, p, li, h1, h2, h3') : null;
   const alignOf = (el) => el ? getComputedStyle(el).textAlign : null;
   const mdEl = body ? body.querySelector('.markdown') : null;
+  const mdCell = mdEl ? mdEl.closest('.deck-cell') : null;
+  const alignEls = Array.from(canvas.querySelectorAll(
+    '.deck-canvas, .deck-title, .deck-body, .deck-body .markdown, .deck-body p, .deck-body li, '
+    + '.deck-body h1, .deck-body h2, .deck-body h3, .deck-body h4, .deck-body h5, .deck-body h6'));
+  const textAligns = Array.from(new Set(alignEls.map((el) => getComputedStyle(el).textAlign)));
+  const pProbe = body ? body.querySelector('.markdown p') : null;
+  const liProbe = body ? body.querySelector('.markdown li') : null;
+  const controlsStyle = controls ? getComputedStyle(controls) : null;
+  const btns = controls ? Array.from(controls.querySelectorAll('button')) : [];
+  const centers = {block: vcenter(block), progress: vcenter(progress), num: vcenter(num), controls: vcenter(controls)};
+  let centerDeltas = null;
+  if (controls && block && progress && num) {
+    const vals = [centers.block, centers.progress, centers.num, centers.controls];
+    const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+    centerDeltas = {block: centers.block - mean, progress: centers.progress - mean, num: centers.num - mean,
+                    controls: centers.controls - mean, max: Math.max(...vals.map((x) => Math.abs(x - mean)))};
+  }
+  const footerR = crx(footer), blockR = crx(block), progressR = crx(progress), numR = crx(num), controlsR = crx(controls);
   return {
     k, layout: canvas.getAttribute('data-layout'),
     titleVar: cs.getPropertyValue('--slide-font-title').trim(),
-    leadVar: cs.getPropertyValue('--slide-font-lead').trim(),
     bodyVar: cs.getPropertyValue('--slide-font-body').trim(),
     captionVar: cs.getPropertyValue('--slide-font-caption').trim(),
     minVar: cs.getPropertyValue('--slide-font-min').trim(),
     bodySize: bodyProbe ? parseFloat(getComputedStyle(bodyProbe).fontSize) : null,
     titleTextSize: titleProbe ? parseFloat(getComputedStyle(titleProbe).fontSize) : null,
+    titleTextSizes: uniq(titleSizes), titleUniform, bodySizes: bodySizesU, bodyUniform,
     katexCount: katexEls.length, katexList,
     minNonScript: Number.isFinite(minNonScript) ? minNonScript : null, visibleCount,
     footer: !!footer, footerVisible: footer ? getComputedStyle(footer).display !== 'none' : false,
     blockText: block ? block.textContent : null, dots: total, currentDots, aria,
     numText: num ? num.textContent : null,
     numRect: rect(num), controlsRect: rect(controls), numControlsOverlap: overlap(rect(num), rect(controls)),
+    blockControlsOverlap: xOverlap(rect(block), rect(controls)),
+    progressControlsOverlap: xOverlap(rect(progress), rect(controls)),
+    blockProgressOverlap: overlap(rect(block), rect(progress)),
+    controlsInFooter: !!(controls && footer && footer.contains(controls)),
+    controlsFixed: controlsStyle ? controlsStyle.position === 'fixed' : null,
+    controlsGridColumn: controlsStyle ? controlsStyle.gridColumnStart : null,
+    controlsJustifySelf: controlsStyle ? controlsStyle.justifySelf : null,
+    controlsPosition: controlsStyle ? controlsStyle.position : null,
+    centerDeltas, btnMinHeight: btns.length ? Math.min(...btns.map((b) => b.getBoundingClientRect().height))
+      : null, btnCount: btns.length,
+    footerRect: footerR, blockRect: blockR, progressRect: progressR, numRectK: numR, controlsRectK: controlsR,
     footerBelowBody: body && footer ? (footer.offsetTop >= body.offsetTop + body.offsetHeight - 1) : null,
+    footerBottomInCanvas: footerR ? footerR.bottom : null,
     blockInTitleOrBody: !!canvas.querySelector('.deck-title .deck-block, .deck-body .deck-block'),
     bodyHeadings: body ? Array.from(body.querySelectorAll('h1, h2, h3, h4, h5, h6'))
       .map((h) => h.textContent.replace(/\s+/g, ' ').trim()) : [],
@@ -815,6 +916,10 @@ _PAGE_JS = r"""(() => {
     canvasScrollWidth: canvas.scrollWidth, canvasClientWidth: canvas.clientWidth,
     indicator: !!over && getComputedStyle(over).display !== 'none',
     alignCanvas: alignOf(canvas), alignBody: alignOf(body), alignMd: alignOf(mdEl), alignTitle: alignOf(titleEl),
+    alignP: alignOf(pProbe), alignLi: alignOf(liProbe), textAligns,
+    mdMaxWidth: mdEl ? getComputedStyle(mdEl).maxWidth : null,
+    mdRect: mdEl ? crx(mdEl) : null, mdCellRect: mdCell ? crx(mdCell) : null,
+    bodyRect: body ? crx(body) : null,
     withText: !!body && body.classList.contains('deck-body-with-text'),
     titleText: titleEl ? titleEl.textContent.replace(/\s+/g, ' ').trim() : '',
   };
@@ -849,8 +954,16 @@ def page_facts(built_site):
                     for n in range(count):
                         _open_slide(env26, cdp, origin, slug, n)
                         e = env26._evaluate(cdp, _PAGE_JS)
-                        res[slug][str(n)] = {'numControlsOverlap': e['numControlsOverlap'],
-                                             'footerBelowBody': e['footerBelowBody'], 'k': e['k']}
+                        res[slug][str(n)] = {
+                            'numControlsOverlap': e['numControlsOverlap'], 'footerBelowBody': e['footerBelowBody'],
+                            'k': e['k'], 'controlsInFooter': e['controlsInFooter'],
+                            'centerDeltas': e['centerDeltas'], 'btnMinHeight': e['btnMinHeight'],
+                            'blockControlsOverlap': e['blockControlsOverlap'],
+                            'progressControlsOverlap': e['progressControlsOverlap'],
+                            'controlsFixed': e['controlsFixed'],
+                            'footerBottomInCanvas': e['footerBottomInCanvas'],
+                            'blockRect': e['blockRect'], 'progressRect': e['progressRect'],
+                            'controlsRect': e['controlsRect'], 'numRectK': e['numRectK']}
         overlaps[f'{w}x{h}'] = res
     _save_fact('browser-facts.json', facts)
     _save_fact('browser-overlaps.json', overlaps)
@@ -912,6 +1025,15 @@ def test_vis160_section_and_footer_static(built_site):
     mut = js.replace('openSlides(hasSaved ? savedSlide : readingSlideIndex(), true);',
                      'openSlides(readingSlideIndex(), true);', 1)
     assert mut != js and _footer_js_problems(mut), 'сломанный savedSlide не пойман'
+    # VIS-22: controls снова вне футера / в layer / fixed — красные
+    mut = js.replace('  if (controls) footer.appendChild(controls);\n', '', 1)
+    assert mut != js and _footer_js_problems(mut), 'controls вне футера не пойманы'
+    mut = js.replace('  docBody().appendChild(layer);', '  layer.appendChild(controls);\n  docBody().appendChild(layer);', 1)
+    assert mut != js and _footer_js_problems(mut), 'controls в layer не пойманы'
+    bad_css = CSS.read_text(encoding='utf-8').replace(
+        '.deck-controls {\n  grid-column: 3;', '.deck-controls {\n  position: fixed;\n  grid-column: 3;', 1)
+    assert bad_css != CSS.read_text(encoding='utf-8')
+    assert _canvas_contract_problems(_tokens(), bad_css, _load_build()), 'position: fixed у controls не пойман'
 
 
 def test_vis160_browser_footer_all_slides(built_site, page_facts):
@@ -933,6 +1055,18 @@ def test_vis160_browser_footer_all_slides(built_site, page_facts):
                 e = res[slug][str(n)]
                 if e['numControlsOverlap'] or e['footerBelowBody'] is not True:
                     problems.append(f'{slug}[{n}] {vp}: {e}')
+                # VIS-22: строка навигации на 1280×720 и 1920×1080 — та же ось, без пересечений, кнопка ≥ 24 CSS px
+                if e.get('controlsInFooter') is not True or e.get('controlsFixed'):
+                    problems.append(f'{slug}[{n}] {vp}: controls не в футере/fixed: {e}')
+                cd = e.get('centerDeltas') or {}
+                if cd.get('max') is None or cd['max'] > 1.0:
+                    problems.append(f'{slug}[{n}] {vp}: центры строки навигации разошлись: {cd}')
+                if e.get('blockControlsOverlap') or e.get('progressControlsOverlap'):
+                    problems.append(f'{slug}[{n}] {vp}: пересечение block/progress/controls')
+                if e.get('btnMinHeight') is None or e['btnMinHeight'] < 24:
+                    problems.append(f'{slug}[{n}] {vp}: кнопка {e.get("btnMinHeight")} < 24 CSS px')
+                if e.get('footerBottomInCanvas') is not None and e['footerBottomInCanvas'] > 1080 - 48 + 1:
+                    problems.append(f'{slug}[{n}] {vp}: футер ниже полей холста')
     assert problems == [], problems[:10]
     assert _hierarchy_page_problems(page_facts['facts']) == [], \
         _hierarchy_page_problems(page_facts['facts'])[:10]
@@ -977,6 +1111,25 @@ def test_vis160_browser_footer_all_slides(built_site, page_facts):
     f['bodyHeadings'] = ['Идеальное тестирование']
     assert _footer_page_problems(f, 'Идеальное тестирование', 1, 22, 'Другой заголовок'), \
         'дубль section в теле не пойман'
+    # VIS-22: детекторы строки навигации
+    f = copy.deepcopy(base['0'])
+    f['controlsInFooter'] = False
+    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'controls вне футера не пойманы'
+    f = copy.deepcopy(base['0'])
+    f['controlsFixed'] = True
+    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'controls fixed не пойманы'
+    f = copy.deepcopy(base['0'])
+    f['centerDeltas'] = {'block': 3.0, 'progress': 0.0, 'num': 0.0, 'controls': -3.0, 'max': 3.0}
+    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'разъехавшиеся центры не пойманы'
+    f = copy.deepcopy(base['0'])
+    f['blockControlsOverlap'] = True
+    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'пересечение block/controls не поймано'
+    f = copy.deepcopy(base['0'])
+    f['progressControlsOverlap'] = True
+    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'пересечение progress/controls не поймано'
+    f = copy.deepcopy(base['0'])
+    f['controlsGridColumn'] = '1'
+    assert _footer_page_problems(f, slide['section'], 0, 22, slide['title']), 'controls не в колонке 3 не пойманы'
 
 
 # ---------------------------------------------------------------- VIS-161: полотно и заполненность
@@ -999,10 +1152,10 @@ def _canvas_contract_problems(tokens, css, build):
     if (slide['footer']['height'], slide['footer']['gap']) != (44, 12):
         problems.append('footer != 44/12')
     body_h = _body_h(tokens)
-    if abs(body_h - 851.6) > 1e-9:
-        problems.append(f'body_h по токенам {body_h} != 851,6')
-    if abs(getattr(build, 'SLIDE_HERO_BODY_H', None) - 851.6) > 1e-9:
-        problems.append('SLIDE_HERO_BODY_H != 851.6')
+    if abs(body_h - 860.8) > 1e-9:
+        problems.append(f'body_h по токенам {body_h} != 860,8')
+    if abs(getattr(build, 'SLIDE_HERO_BODY_H', None) - 860.8) > 1e-9:
+        problems.append('SLIDE_HERO_BODY_H != 860.8')
     block = _css_slide_block(css)
     rules = _css_rules(block)
     canvas = _rules_with(rules, '.deck-canvas')
@@ -1018,6 +1171,18 @@ def _canvas_contract_problems(tokens, css, build):
     body_rule = next((d for sel, d in rules if sel == '.deck-body'), '')
     if 'flex: 1 1 0;' not in body_rule and 'flex: 1;' not in body_rule:
         problems.append('.deck-body не flex:1')
+    # VIS-22: .deck-controls — колонка 3 футера (не fixed), кнопки caption/height 100%/nowrap
+    controls_rule = next((d for sel, d in rules if sel == '.deck-controls'), '')
+    if 'position: fixed' in controls_rule:
+        problems.append('.deck-controls снова position: fixed (VIS-22)')
+    for tok in ('grid-column: 3;', 'justify-self: end;', 'height: 100%;', 'display: flex;', 'align-items: center;'):
+        if tok not in controls_rule:
+            problems.append(f'.deck-controls потерял {tok}')
+    btn_rule = next((d for sel, d in rules if sel == '.deck-controls button'), '')
+    for tok in ('font-size: var(--slide-font-caption);', 'height: 100%;', 'white-space: nowrap;',
+                'box-sizing: border-box;', 'line-height: 1;'):
+        if tok not in btn_rule:
+            problems.append(f'.deck-controls button потерял {tok}')
     return problems
 
 
@@ -1064,13 +1229,19 @@ def _shrink_fact_problems(facts, tokens):
             if not shrunk and int(k) in SHRUNK_OK[slug]:
                 problems.append(f'{slug}[{k}]: SHRUNK_OK без сжатия')
             body = float(f['bodyVar'].replace('px', ''))
-            lead = float(f['leadVar'].replace('px', ''))
             title = float(f['titleVar'].replace('px', ''))
-            if not (n <= body <= font['body'] and n + 4 <= lead <= font['lead']
-                    and n + 8 <= title <= font['title']):
-                problems.append(f'{slug}[{k}]: кегли вне полов/дефолтов: {title}/{lead}/{body}')
-            if not (title > body and title >= lead >= body >= font['caption'] >= n):
+            if not (n <= body <= font['body'] and n + 8 <= title <= font['title']):
+                problems.append(f'{slug}[{k}]: кегли вне полов/дефолтов: {title}/{body}')
+            if not (title > body and body >= font['caption'] >= n):
                 problems.append(f'{slug}[{k}]: иерархия кеглей нарушена')
+            if f.get('bodyUniform') is not True:
+                problems.append(f'{slug}[{k}]: кегль текста тела не единый: {f.get("bodySizes")}')
+            if not (f.get('titleUniform') is True):
+                problems.append(f'{slug}[{k}]: кегль заголовка не единый: {f.get("titleTextSizes")}')
+            if abs(float(f.get('bodySize') or 0) - body) > 0.51:
+                problems.append(f'{slug}[{k}]: computed bodySize {f.get("bodySize")} != {f["bodyVar"]}')
+            if abs(float(f.get('titleTextSize') or 0) - title) > 0.51:
+                problems.append(f'{slug}[{k}]: computed заголовок {f.get("titleTextSize")} != {f["titleVar"]}')
     return problems
 
 
@@ -1096,9 +1267,10 @@ def test_vis161_canvas_contract_static(built_site):
 
 
 def test_vis161_browser_fill_overflow_shrunk(built_site, page_facts):
-    """VIS-161 (б): браузер 02/16, все 39: over = ∅, contentBottom ≤ body.clientHeight+1, нет горизонтального
-    скролла; fill ≥ 0,7 для всех не-title, кроме измеренного FILL_BASELINE (равенство); SHRUNK_OK — измеренный
-    (l02 {10,13}, l16 ∅); видимый текст ≥ N·k; детекторы."""
+    """VIS-161/177/179 (б, VIS-22): браузер 02/16, все 39: over = ∅, contentBottom ≤ body.clientHeight+1, нет
+    горизонтального скролла; fill ≥ 0,5 для всех не-title, кроме измеренного FILL_BASELINE (равенство);
+    SHRUNK_OK — измеренный (VIS-22: сжатия нет); видимый текст ≥ N·k; единый кегль тела (bodySizes == bodyVar);
+    ширина .markdown == ширине тела (1824); детекторы."""
     tokens = _tokens()
     n = tokens['slide']['font']['min']
     facts = page_facts['facts']
@@ -1113,6 +1285,25 @@ def test_vis161_browser_fill_overflow_shrunk(built_site, page_facts):
                          if f['bodyVar'] != f'{tokens["slide"]["font"]["body"]}px'}
                   for slug, d in facts.items()}
     assert got_shrunk == SHRUNK_OK, got_shrunk
+    # VIS-179 (браузер): max-width markdown == none; ширина markdown == ширине .deck-cell (±1), в text == body 1824
+    for slug, d in facts.items():
+        for k, f in d.items():
+            if f.get('mdMaxWidth') not in (None, 'none'):
+                raise AssertionError(f'{slug}[{k}]: markdown max-width {f["mdMaxWidth"]}')
+            if f.get('mdRect') and f.get('mdCellRect'):
+                if abs(f['mdRect']['width'] - f['mdCellRect']['width']) > 1.0:
+                    raise AssertionError(f'{slug}[{k}]: markdown {f["mdRect"]["width"]:.1f} != cell '
+                                         f'{f["mdCellRect"]["width"]:.1f}')
+                if f['layout'] == 'text' and abs(f['mdRect']['width'] - f['bodyClientWidth']) > 0.01 * f['bodyClientWidth']:
+                    raise AssertionError(f'{slug}[{k}]: markdown {f["mdRect"]["width"]:.1f} != body '
+                                         f'{f["bodyClientWidth"]}')
+    # VIS-177 (браузер): единый кегль текста тела на каждом слайде
+    for slug, d in facts.items():
+        for k, f in d.items():
+            if f.get('bodyUniform') is not True:
+                raise AssertionError(f'{slug}[{k}]: bodySizes {f.get("bodySizes")} != {f.get("bodyVar")}')
+            if f.get('titleUniform') is not True:
+                raise AssertionError(f'{slug}[{k}]: titleTextSizes {f.get("titleTextSizes")} != {f.get("titleVar")}')
     # сводка фактов для отчёта
     _save_fact('fill-shrunk-facts.json', {
         'fill_baseline': {s: sorted(v) for s, v in got_fill.items()},
@@ -1123,12 +1314,19 @@ def test_vis161_browser_fill_overflow_shrunk(built_site, page_facts):
     })
     # детекторы (мутанты фактов/токенов)
     mut = copy.deepcopy(facts)
-    mut['l02']['12']['fill'] = 0.5   # 12 — не в FILL_BASELINE
+    mut['l02']['12']['fill'] = 0.45   # 12 — не в FILL_BASELINE
     assert _fill_problems(mut, tokens), 'новый слайд ниже порога не пойман'
     th = json.loads(json.dumps(tokens))
-    th['slide']['fill']['min_ratio'] = 0.5
-    # заниженный порог ловится статической проверкой токена
-    assert _scale_problems(th), 'заниженный fill.min_ratio не пойман'
+    th['slide']['fill']['min_ratio'] = 0.7
+    # завышенный порог ловится статической проверкой токена (VIS-22: 0,5)
+    assert _scale_problems(th), 'порог fill.min_ratio != 0,5 не пойман'
+    mut = copy.deepcopy(facts)
+    mut['l02']['12']['bodySizes'] = [32, 24]
+    mut['l02']['12']['bodyUniform'] = False
+    assert _shrink_fact_problems(mut, tokens), 'разные кегли текста тела не пойманы'
+    mut = copy.deepcopy(facts)
+    mut['l02']['12']['mdMaxWidth'] = '70ch'
+    assert mut['l02']['12']['mdMaxWidth'] != 'none'
     mut = copy.deepcopy(facts)
     mut['l02']['0']['indicator'] = True
     assert _page_contract_problems(mut, tokens, n), 'индикатор переполнения на 02/16 не пойман'
@@ -1371,40 +1569,32 @@ def test_vis162_browser_figures_all_slides(built_site, page_facts):
 
 # ---------------------------------------------------------------- VIS-163: математика = текст
 
-KATEX_CONTEXT_RULES = (
-    ('.deck-canvas[data-layout="title"] .deck-body .katex', 'var(--slide-font-lead)', 'lead'),
-    ('.deck-canvas .deck-body h1 .katex', 'var(--slide-font-title)', 'title'),
-    ('.deck-canvas .deck-body h2 .katex', 'var(--slide-font-title)', 'title'),
-    ('.deck-canvas .deck-body h3 .katex', 'var(--slide-font-title)', 'title'),
-    ('.deck-canvas .deck-body h4 .katex', 'var(--slide-font-lead)', 'lead'),
-    ('.deck-canvas .deck-body h5 .katex', 'var(--slide-font-lead)', 'lead'),
-    ('.deck-canvas .deck-body h6 .katex', 'var(--slide-font-lead)', 'lead'),
-    ('.deck-canvas .deck-title .katex', 'var(--slide-font-title)', 'title'),
+# VIS-22: scoped-правила KaTeX «title-раскладка → lead», «h1–h3 → title», «h4–h6 → lead» удалены;
+# в теле (в т.ч. h1–h6 и title-раскладке) .katex = body, .deck-title .katex = title.
+KATEX_REMOVED_RULES = (
+    '.deck-canvas[data-layout="title"] .deck-body .katex',
+    '.deck-canvas .deck-body h1 .katex', '.deck-canvas .deck-body h2 .katex',
+    '.deck-canvas .deck-body h3 .katex', '.deck-canvas .deck-body h4 .katex',
+    '.deck-canvas .deck-body h5 .katex', '.deck-canvas .deck-body h6 .katex',
 )
 
 
 def _math_static_problems(js, css):
-    """VIS-163 (круг 3): база .deck-canvas .katex = body (обычное тело) + scoped-правила под кегль
-    окружающего текста: title-раскладка .deck-body → lead, заголовки тела h1–h3 → title, h4–h6 → lead,
-    .deck-title → title; только var(--slide-*); порядок: title-layout правило раньше h1–h3 (равная
-    специфичность 0,3,1); правила .mtight нет; KaTeX-пол в deck.js удалён."""
+    """VIS-163/177 (VIS-22): база .deck-canvas .katex = body (всё тело, в т.ч. h1–h6 и title-раскладка);
+    scoped-правила «title-раскладка → lead», «h1–h3 → title», «h4–h6 → lead» удалены (детектор — их возврат);
+    .deck-title .katex → title; только var(--slide-*); правила .mtight нет; KaTeX-пол в deck.js удалён."""
     problems = []
     block = _css_slide_block(css)
     rules = _css_rules(block)
     base = next((d for s, d in rules if s == '.deck-canvas .katex'), '')
     if 'font-size: var(--slide-font-body);' not in base:
-        problems.append('нет .deck-canvas .katex { font-size: var(--slide-font-body); } (обычное тело)')
-    idx = {}
-    for sel, var, _ctx in KATEX_CONTEXT_RULES:
-        decl = next((d for s, d in rules if s == sel), '')
-        if f'font-size: {var};' not in decl:
-            problems.append(f'нет {sel} → font-size: {var}')
-        idx[sel] = next((i for i, (s, d) in enumerate(rules)
-                         if s == sel and f'font-size: {var};' in d), None)
-    tl = idx.get('.deck-canvas[data-layout="title"] .deck-body .katex')
-    h13 = [idx.get(f'.deck-canvas .deck-body h{i} .katex') for i in (1, 2, 3)]
-    if tl is not None and any(h is not None and tl > h for h in h13):
-        problems.append('title-layout .katex после h1–h3: h1–h3 в title-раскладке получит lead')
+        problems.append('нет .deck-canvas .katex { font-size: var(--slide-font-body); } (всё тело)')
+    for sel in KATEX_REMOVED_RULES:
+        if any(s == sel for s, _d in rules):
+            problems.append(f'scoped-правило KaTeX вернулось (VIS-22 удаляет): {sel}')
+    title_k = next((d for s, d in rules if s == '.deck-canvas .deck-title .katex'), '')
+    if 'font-size: var(--slide-font-title);' not in title_k:
+        problems.append('нет .deck-canvas .deck-title .katex → font-size: var(--slide-font-title)')
     if '.deck-canvas .katex { font-size: var(--slide-font-title); }' in block:
         problems.append('.katex снова на кегле заголовка (база)')
     if re.search(r'\.mtight\b', block.replace(' ', '')) or '.mtight' in re.sub(r'/\*.*?\*/', '', css, flags=re.S):
@@ -1414,8 +1604,7 @@ def _math_static_problems(js, css):
     return problems
 
 
-_CONTEXT_VAR_KEYS = {'title': 'titleVar', 'lead': 'leadVar', 'body': 'bodyVar',
-                     'h1-3': 'titleVar', 'h4-6': 'leadVar'}
+_CONTEXT_VAR_KEYS = {'title': 'titleVar', 'body': 'bodyVar'}
 
 
 def _math_page_problems(facts, tokens):
@@ -1477,7 +1666,6 @@ _HEADING_KATEX_JS = r"""(() => {
     out.push({tag: h.tagName, hSize: parseFloat(getComputedStyle(h).fontSize),
               kSize: parseFloat(getComputedStyle(el).fontSize),
               titleVar: cs.getPropertyValue('--slide-font-title').trim(),
-              leadVar: cs.getPropertyValue('--slide-font-lead').trim(),
               bodyVar: cs.getPropertyValue('--slide-font-body').trim()});
   }
   return out;
@@ -1485,28 +1673,27 @@ _HEADING_KATEX_JS = r"""(() => {
 
 
 def _heading_katex_problems(rows):
-    """VIS-163 (круг 3): .katex внутри h1–h3 тела == computed-кеглю заголовка (title-переменная), в h4–h6 —
-    lead-переменной; сам заголовок == своей переменной (включая сжатые слайды: 28/24)."""
+    """VIS-163/177 (VIS-22): .katex внутри h1–h6 тела == computed-кеглю текста заголовка тела (body-переменная);
+    сам заголовок тела == body-переменной (сжатые — из переменной)."""
     problems = []
     for r in rows:
         tag = r.get('tag') or ''
-        key = 'titleVar' if tag in ('H1', 'H2', 'H3') else 'leadVar' if tag in ('H4', 'H5', 'H6') else None
-        if key is None:
+        if tag not in ('H1', 'H2', 'H3', 'H4', 'H5', 'H6'):
             problems.append(f'{r.get("slide")}: неизвестный заголовок {tag!r}')
             continue
-        want = float(str(r[key]).replace('px', ''))
+        want = float(str(r['bodyVar']).replace('px', ''))
         if r.get('hSize') is None or abs(r['hSize'] - want) > 0.51:
-            problems.append(f'{r.get("slide")}: {tag} текст {r.get("hSize")} != {r[key]}')
+            problems.append(f'{r.get("slide")}: {tag} текст {r.get("hSize")} != {r["bodyVar"]}')
         if r.get('kSize') is None or abs(r['kSize'] - r['hSize']) > 0.51:
             problems.append(f'{r.get("slide")}: {tag} .katex {r.get("kSize")} != текст {r.get("hSize")}')
     return problems
 
 
 def _synth_problems(synth, tokens):
-    """VIS-163 (круг 3): синтетические заголовки тела h3/h4 + p с .katex на text-слайде: текст и формула
-    совпадают по computed (h3 — title, h4 — lead, p — body)."""
+    """VIS-163/177 (VIS-22): синтетические заголовки тела h3/h4 + p с .katex на text-слайде: текст и формула
+    совпадают по computed и все равны body (единый кегль тела)."""
     font = tokens['slide']['font']
-    want = {'h3': font['title'], 'h4': font['lead'], 'p': font['body']}
+    want = {'h3': font['body'], 'h4': font['body'], 'p': font['body']}
     problems = []
     for tag, value in want.items():
         if synth.get(tag) != value:
@@ -1517,11 +1704,11 @@ def _synth_problems(synth, tokens):
 
 
 def test_vis163_math_equals_text_static_and_detectors():
-    """VIS-163 (а, в, круг 3): .deck-canvas .katex = var(--slide-font-body) для обычного тела + scoped-правила
-    под окружающий текст: title-раскладка .deck-body → lead, h1–h3 → title, h4–h6 → lead, .deck-title → title;
-    правила .mtight в app.css нет; в deck.js нет hasKatex/min*2/KaTeX-пола; VIS-28/132 пересмотрены (main-тесты
-    содержат katexBase/mtightMin/.mtight). Детекторы: удаление scoped-правила, сброс на body, .katex = title,
-    override .mtight, 2N-пол/hasKatex, неверный порядок → красные."""
+    """VIS-163/177 (VIS-22): .deck-canvas .katex = var(--slide-font-body) — база и всё тело (в т.ч. h1–h6 и
+    title-раскладка); scoped-правила «title-раскладка → lead», «h1–h3 → title», «h4–h6 → lead» удалены;
+    .deck-title .katex → title; правила .mtight в app.css нет; в deck.js нет hasKatex/min*2/KaTeX-пола;
+    VIS-28/132 пересмотрены. Детекторы: возврат scoped-правила, .katex = title, override .mtight,
+    2N-пол/hasKatex, .deck-title .katex = body → красные."""
     css = CSS.read_text(encoding='utf-8')
     js = DECK_JS.read_text(encoding='utf-8')
     assert _math_static_problems(js, css) == [], _math_static_problems(js, css)
@@ -1544,27 +1731,18 @@ def test_vis163_math_equals_text_static_and_detectors():
                      "const hasKatex = !!canvas.querySelector('.katex');\n"
                      "    const floor = name === '--slide-font-title' && hasKatex ? min * 2 : min", 1)
     assert mut != js and _math_static_problems(mut, css), 'возврат 2N/hasKatex не пойман'
-    # круг 3: scoped-правила
-    tl_rule = '.deck-canvas[data-layout="title"] .deck-body .katex { font-size: var(--slide-font-lead); }\n'
-    h13_rule = ('.deck-canvas .deck-body h1 .katex,\n.deck-canvas .deck-body h2 .katex,\n'
-                '.deck-canvas .deck-body h3 .katex { font-size: var(--slide-font-title); }\n')
-    h46_rule = ('.deck-canvas .deck-body h4 .katex,\n.deck-canvas .deck-body h5 .katex,\n'
-                '.deck-canvas .deck-body h6 .katex { font-size: var(--slide-font-lead); }\n')
-    assert tl_rule in css and h13_rule in css and h46_rule in css
-    mut = css.replace(tl_rule, '', 1)
-    assert mut != css and _math_static_problems(js, mut), 'удаление title-layout .katex → lead не поймано'
-    mut = css.replace(tl_rule, '.deck-canvas[data-layout="title"] .deck-body .katex '
-                                '{ font-size: var(--slide-font-body); }\n', 1)
-    assert mut != css and _math_static_problems(js, mut), 'title-layout .katex сброшен на body не пойман'
-    mut = css.replace(h13_rule, h13_rule.replace('var(--slide-font-title)', 'var(--slide-font-body)'), 1)
-    assert mut != css and _math_static_problems(js, mut), 'h1–h3 .katex сброшен на body не пойман'
-    mut = css.replace(h13_rule, h13_rule.replace('.deck-canvas .deck-body h3 .katex',
-                                                 '.deck-canvas .deck-body h3 .nokatex'), 1)
-    assert mut != css and _math_static_problems(js, mut), 'потеря правила h3 .katex не поймана'
-    mut = css.replace(h46_rule, h46_rule.replace('var(--slide-font-lead)', 'var(--slide-font-title)'), 1)
-    assert mut != css and _math_static_problems(js, mut), 'h4–h6 .katex на title не поймано'
-    mut = css.replace(tl_rule, '', 1).replace(h13_rule, h13_rule + tl_rule, 1)
-    assert mut != css and _math_static_problems(js, mut), 'title-layout .katex после h1–h3 не поймано'
+    # VIS-22: возврат scoped-правила «h3 → title» / «title-раскладка → lead» — красный
+    anchor = '.deck-canvas .katex { font-size: var(--slide-font-body); }\n'
+    assert anchor in css
+    mut = css.replace(anchor, anchor + '.deck-canvas .deck-body h3 .katex '
+                                       '{ font-size: var(--slide-font-title); }\n', 1)
+    assert mut != css and _math_static_problems(js, mut), 'возврат h3 .katex → title не пойман'
+    mut = css.replace(anchor, anchor + '.deck-canvas[data-layout="title"] .deck-body .katex '
+                                       '{ font-size: var(--slide-font-lead); }\n', 1)
+    assert mut != css and _math_static_problems(js, mut), 'возврат title-раскладки .katex → lead не пойман'
+    mut = css.replace(anchor, anchor + '.deck-canvas .deck-body h4 .katex '
+                                       '{ font-size: var(--slide-font-lead); }\n', 1)
+    assert mut != css and _math_static_problems(js, mut), 'возврат h4 .katex → lead не пойман'
     mut = css.replace('.deck-canvas .deck-title .katex { font-size: var(--slide-font-title); }',
                       '.deck-canvas .deck-title .katex { font-size: var(--slide-font-body); }', 1)
     assert mut != css and _math_static_problems(js, mut), '.deck-title .katex сброшен на body не пойман'
@@ -1580,24 +1758,23 @@ def _find_katex(mut, pred):
 
 
 def test_vis163_browser_math_on_formula_slides(built_site, page_facts):
-    """VIS-163 (б, круг 3): браузер 02/16: computed .katex == computed-кеглю своего контекста и сам контекст ==
-    своей переменной (title 56/лид 40; h1–h3 56; h4–h6 40; обычное тело 32; title-раскладка — 40; сжатые
-    l02[10]/[13] — 48/32/24 и 52/36/28); min .mtight ≥ 0.5·base и < base; видимый текст ≥ N·k. Синтетика
-    h3/h4/p на text-слайде 02-1: .katex == тексту (56/40/32). Детекторы: title-раскладка .katex 32 при 40,
-    h3 .katex 32 при 56, .mtight < 0.5·base → красные; title-layout .katex = 40 и h3 .katex = 56 — зелёные."""
+    """VIS-163/177 (VIS-22): браузер 02/16: computed .katex == computed-кеглю своего контекста и сам контекст ==
+    своей переменной (title 48; тело 32 — в т.ч. h1–h6 тела и title-раскладка; сжатые — из переменных);
+    min .mtight ≥ 0.5·base и < base; видимый текст ≥ N·k. Синтетика h3/h4/p на text-слайде 02-1: .katex ==
+    тексту == body (32). Детекторы: .katex заголовка = body (не title), .katex тела + 8, .mtight < 0.5·base,
+    синтетика h3k/title → красные."""
     tokens = _tokens()
+    font = tokens['slide']['font']
     facts = page_facts['facts']
     assert _math_page_problems(facts, tokens) == [], _math_page_problems(facts, tokens)[:10]
     with_katex = [(slug, int(k)) for slug, d in facts.items() for k, f in d.items() if f['katexCount']]
     assert len(with_katex) >= 2, with_katex
     contexts = {kx.get('ctx') for d in facts.values() for f in d.values() for kx in (f.get('katexList') or [])}
-    assert {'title', 'lead', 'body'} <= contexts, contexts   # .deck-title, title-раскладка (02-0/16-12), тело
+    assert {'title', 'body'} <= contexts, contexts   # .deck-title и тело (в т.ч. title-раскладка)
     _save_fact('math-facts.json', {slug: {k: {'katexList': f['katexList'], 'bodyVar': f['bodyVar'],
-                                              'titleVar': f['titleVar'], 'leadVar': f['leadVar'],
-                                              'katexCount': f['katexCount']}
+                                              'titleVar': f['titleVar'], 'katexCount': f['katexCount']}
                                         for k, f in d.items() if f['katexCount']}
                                    for slug, d in facts.items()})
-    # --- синтетика h1–h3 / h4–h6 / p на text-слайде (02-1): формулы равны computed-тексту
     env26 = _browser()
     env_dir = _built_env(built_site)
     with env26._static_server(env_dir) as origin:
@@ -1609,13 +1786,14 @@ def test_vis163_browser_math_on_formula_slides(built_site, page_facts):
     _save_fact('heading-katex-facts.json', synth)
     assert _synth_problems(synth, tokens) == [], _synth_problems(synth, tokens)
     mut_s = dict(synth)
-    mut_s['h3k'] = 32
-    assert _synth_problems(mut_s, tokens), 'h3 .katex 32 при тексте 56 не пойман'
+    mut_s['h3k'] = font['title']
+    assert _synth_problems(mut_s, tokens), 'h3 .katex 48 при тексте 32 не пойман'
     mut_s = dict(synth)
-    mut_s['h3k'] = 56
-    assert _synth_problems(mut_s, tokens) == [], 'h3 .katex = 56 (title) должен быть зелёным'
-    # --- реальные заголовки тела с формулами (l04[25]/l10[21]/p4[14] — h3, l05[18] — h4): .katex == телу
-    # заголовка; slide 04-25/l10-21 сжаты (title 28) — формулы следуют переменной; h4 (lead 24) = 24
+    mut_s['h4'] = font['title']
+    assert _synth_problems(mut_s, tokens), 'h4 текст 48 при body 32 не пойман'
+    mut_s = dict(synth)
+    mut_s['h3k'] = font['body']
+    assert _synth_problems(mut_s, tokens) == [], 'h3 .katex = body (32) — зелёный'
     real_head = {}
     with env26._static_server(env_dir) as origin:
         with env26._headless() as cdp:
@@ -1629,24 +1807,22 @@ def test_vis163_browser_math_on_formula_slides(built_site, page_facts):
     assert rows and any(r['tag'] in ('H1', 'H2', 'H3') for r in rows), rows
     assert any(r['tag'] in ('H4', 'H5', 'H6') for r in rows), rows
     assert _heading_katex_problems(rows) == [], _heading_katex_problems(rows)
-    assert any(float(r['titleVar'].replace('px', '')) < 56 for r in rows), \
-        'нет сжатого слайда с заголовком (проверка следования переменной не вакуумна)'
     mut_rows = [dict(r) for r in rows]
-    mut_rows[0]['kSize'] = float(mut_rows[0]['bodyVar'].replace('px', ''))
+    mut_rows[0]['kSize'] = float(mut_rows[0]['titleVar'].replace('px', ''))
     if abs(mut_rows[0]['kSize'] - mut_rows[0]['hSize']) > 0.51:
-        assert _heading_katex_problems(mut_rows), 'заголовок тела: .katex = body не пойман'
+        assert _heading_katex_problems(mut_rows), 'заголовок тела: .katex = title не пойман'
     mut_rows = [dict(r, kSize=r['hSize']) for r in rows]
     assert _heading_katex_problems(mut_rows) == [], 'заголовок тела: .katex == тексту — зелёный'
     # --- детекторы по реальным фактам
     mut = copy.deepcopy(facts)
     kx, _f = _find_katex(mut, lambda kx, f: kx.get('ctx') == 'title')
     assert kx is not None
-    kx['size'] = 32
+    kx['size'] = font['body']
     assert _math_page_problems(mut, tokens), '.katex в заголовке = body (не title) не пойман'
     mut = copy.deepcopy(facts)
     kx, _f = _find_katex(mut, lambda kx, f: kx.get('ctx') == 'title')
-    kx['size'] = 40
-    assert _math_page_problems(mut, tokens), '.katex в заголовке = lead (не title) не пойман'
+    kx['size'] = font['body'] + 8
+    assert _math_page_problems(mut, tokens), '.katex в заголовке != title не пойман'
     mut = copy.deepcopy(facts)
     kx, _f = _find_katex(mut, lambda kx, f: kx.get('mtightMin') is not None)
     assert kx is not None
@@ -1657,22 +1833,6 @@ def test_vis163_browser_math_on_formula_slides(built_site, page_facts):
     assert kx is not None
     kx['size'] = float(_f['bodyVar'].replace('px', '')) + 8
     assert _math_page_problems(mut, tokens), '.katex > body не пойман'
-    # title-раскладка: .katex 32 при тексте 40 — красный; 40 — зелёный
-    mut = copy.deepcopy(facts)
-    kx, _f = _find_katex(mut, lambda kx, f: kx.get('ctx') == 'lead')
-    assert kx is not None, 'нет .katex в title-раскладке (lead) в 02/16'
-    lead_px = float(_f['leadVar'].replace('px', ''))
-    kx['size'] = lead_px - 8
-    assert _math_page_problems(mut, tokens), 'title-раскладка: .katex 32 при тексте 40 не пойман'
-    mut = copy.deepcopy(facts)
-    for d in mut.values():
-        for f in d.values():
-            for item in f.get('katexList') or []:
-                if item.get('ctx') == 'lead':
-                    item['size'] = item.get('ctxSize')
-    assert _math_page_problems(mut, tokens) == [], 'title-раскладка: .katex = 40 (lead) должен быть зелёным'
-    # h1–h3 / h4–h6 — ниже, реальные h3/h4 (l04[25], l05[18], l10[21], p4[14]) и синтетика 02-1
-
 
 
 # ---------------------------------------------------------------- VIS-164: left-align и вложенные списки
@@ -1692,8 +1852,17 @@ def _align_css_problems(css):
         problems.append('.markdown не left')
     for sel, decls in rules:
         if re.search(r'text-align\s*:\s*(center|right)', decls):
-            if 'data-layout="title"' not in sel:
-                problems.append(f'center/right вне title: {sel}')
+            problems.append(f'center/right в слайдовом CSS (VIS-22 запрещает везде): {sel}')
+    title_rule = next((d for sel, d in rules if sel == '.deck-canvas[data-layout="title"]'), '')
+    if 'text-align: left;' not in title_rule:
+        problems.append('.deck-canvas[data-layout="title"] не left (VIS-22)')
+    if 'align-items: center' in title_rule:
+        problems.append('.deck-canvas[data-layout="title"] снова align-items: center (VIS-22)')
+    title_body = next((d for sel, d in rules if sel == '.deck-canvas[data-layout="title"] .deck-body'), '')
+    if 'align-items: center' in title_body or 'text-align: left;' not in title_body:
+        problems.append('title .deck-body: не left/align-items center (VIS-22)')
+    if re.search(r'data-layout="title"\]\s+(?:p|li)[^{]*\{[^}]*font-size:\s*var\(--slide-font-lead\)', block):
+        problems.append('title-раскладка снова на lead (VIS-22 удаляет)')
     footer = next((d for sel, d in rules if sel == '.deck-footer'), '')
     if 'text-align: left;' not in footer:
         problems.append('.deck-footer не left')
@@ -1710,21 +1879,27 @@ def _align_page_problems(facts):
     problems = []
     for slug, d in facts.items():
         for k, f in d.items():
+            for key in ('alignCanvas', 'alignBody', 'alignMd', 'alignTitle', 'alignP', 'alignLi'):
+                val = f.get(key)
+                if val is not None and val not in ('left', 'start'):
+                    problems.append(f'{slug}[{k}]: {key} = {val} (VIS-22: только left/start)')
+            for val in f.get('textAligns') or []:
+                if val not in ('left', 'start', 'none', 'inherit'):
+                    problems.append(f'{slug}[{k}]: text-align {val} у текстового элемента (VIS-22)')
             if f['layout'] == 'title':
-                if f['alignBody'] != 'center' or f['alignCanvas'] != 'center':
-                    problems.append(f'{slug}[{k}]: title не center: {f["alignBody"]}/{f["alignCanvas"]}')
-            else:
-                if f['alignBody'] not in ('left', 'start'):
-                    problems.append(f'{slug}[{k}]: тело не left: {f["alignBody"]}')
-                if f['alignMd'] not in ('left', 'start', None):
-                    problems.append(f'{slug}[{k}]: markdown не left: {f["alignMd"]}')
+                if f.get('alignTitle') not in ('left', 'start') or f.get('alignBody') not in ('left', 'start'):
+                    problems.append(f'{slug}[{k}]: title не left: {f.get("alignTitle")}/{f.get("alignBody")}')
+                md_rect = f.get('mdRect') or f.get('bodyRect')
+                if md_rect and abs(md_rect['left'] - 48.0) > 1.0:
+                    problems.append(f'{slug}[{k}]: title левый край {md_rect["left"]:.1f} != 48')
     return problems
 
 
 def test_vis164_left_align_and_nested_lists():
-    """VIS-164 (а, в): в блоке @slide text-align:left у .deck-canvas/.deck-body/.markdown и футера; center только
-    у [data-layout="title"]; вложенные списки (li > ul/ol, li + li, li::marker muted); render.js не менялся,
-    deck.js не сплющивает списки. Детекторы: center вне title, удалённые CSS-правила, JS flatten → красные."""
+    """VIS-164/180 (а, в, VIS-22): в блоке @slide text-align:left у .deck-canvas/.deck-body/.markdown и футера;
+    center запрещён везде (включая [data-layout="title"]); вложенные списки (li > ul/ol, li + li, li::marker muted);
+    render.js не менялся, deck.js не сплющивает списки. Детекторы: center (вне/в title), удалённые CSS-правила,
+    JS flatten → красные."""
     css = CSS.read_text(encoding='utf-8')
     js = DECK_JS.read_text(encoding='utf-8')
     assert _align_css_problems(css) == [], _align_css_problems(css)
@@ -1744,11 +1919,22 @@ def test_vis164_left_align_and_nested_lists():
     assert mut != css and _align_css_problems(mut), 'удаление вложенных CSS-правил не поймано'
     mut_js = js + "\ndocument.querySelectorAll('ul, ol').forEach((u) => { u.innerHTML = u.textContent; });\n"
     assert re.search(r"querySelector(?:All)?\(\s*['\"][^'\"]*\b(?:ul|ol)\b", mut_js), 'JS flatten-мутант не распознан'
+    # VIS-22: title снова center / align-items:center — красные
+    title_rule = '.deck-canvas[data-layout="title"] { text-align: left; }'
+    assert title_rule in css
+    mut = css.replace(title_rule, '.deck-canvas[data-layout="title"] { align-items: center; text-align: center; }', 1)
+    assert mut != css and _align_css_problems(mut), 'title снова center не пойман'
+    mut = css.replace(title_rule, '.deck-canvas[data-layout="title"] { align-items: center; text-align: left; }', 1)
+    assert mut != css and _align_css_problems(mut), 'title align-items:center не пойман'
+    lead_rule = '.deck-canvas[data-layout="title"] p, .deck-canvas[data-layout="title"] li { font-size: var(--slide-font-lead); }\n'
+    mut = css.replace(title_rule, title_rule + '\n' + lead_rule, 1)
+    assert mut != css and _align_css_problems(mut), 'title p/li → lead не пойман'
 
 
 def test_vis164_browser_left_align(page_facts):
-    """VIS-164 (б): браузер 02/16: все не-title слайды — computed text-align тела/markdown = left/start;
-    title-слайды — center; детектор: body-centered мутант фактов → красный."""
+    """VIS-164/180 (б, VIS-22): браузер 02/16: все слайды (и title) — computed text-align тела/markdown/заголовка =
+    left/start; на title левый край заголовка == левому полю холста (48 ± 1); детекторы: center у body/title
+    мутант фактов → красный."""
     facts = page_facts['facts']
     assert _align_page_problems(facts) == [], _align_page_problems(facts)[:10]
     assert any(f['layout'] == 'title' for d in facts.values() for f in d.values())
@@ -1757,8 +1943,18 @@ def test_vis164_browser_left_align(page_facts):
     mut['l02']['1']['alignBody'] = 'center'
     assert _align_page_problems(mut), 'body-centered не пойман'
     mut = copy.deepcopy(facts)
-    mut['l02']['0']['alignBody'] = 'left'
-    assert _align_page_problems(mut), 'title не center не пойман'
+    mut['l02']['0']['alignBody'] = 'center'
+    assert _align_page_problems(mut), 'title-centered не пойман'
+    mut = copy.deepcopy(facts)
+    mut['l02']['0']['alignTitle'] = 'center'
+    assert _align_page_problems(mut), 'title alignTitle center не пойман'
+    mut = copy.deepcopy(facts)
+    mut['l02']['1']['textAligns'] = ['left', 'center']
+    assert _align_page_problems(mut), 'center у текстового элемента не пойман'
+    mut = copy.deepcopy(facts)
+    if mut['l02']['0'].get('mdRect'):
+        mut['l02']['0']['mdRect']['left'] = 120.0
+        assert _align_page_problems(mut), 'title не у левого поля холста не пойман'
 
 
 # ---------------------------------------------------------------- VIS-165: раскладки и реестры
@@ -1877,12 +2073,12 @@ def _image_only(datas, build):
 
 
 def test_vis165_layouts_and_registries(built_site):
-    """VIS-165: layout ∈ {title, hero, columns, text} (нового нет); 02/16 layouts 202/38/259/4, герои 4;
-    title-only = TITLE_ONLY_BASELINE (точное равенство), image-only = IMAGE_ONLY_BASELINE (измеренный реестр),
-    columns — grid 2 колонок, сетка 2 фигур только в text; ключи данных {n, layout, cells, title, section,
-    figures, text_chars, fragments}; _deck_layout-пересчёт совпадает; 02-14/17/18 — text + grid; JS не выбирает
-    layout. Детекторы: layout вне набора/plan, title-only/image-only новый, columns_max/сетка вне text,
-    литералы layout в JS, hero-список/раскладка ≠ пересчёту → красные."""
+    """VIS-165/181 (VIS-22): layout ∈ {title, hero, columns, text} (нового нет); layouts 194/38/265/5 (VIS-22:
+    c100 → hero), героев 5; title-only = TITLE_ONLY_BASELINE (точное равенство), image-only = IMAGE_ONLY_BASELINE
+    (измеренный реестр); columns — grid 2 колонок, сетка 2 фигур только в text; ключи данных {n, layout, cells,
+    title, section, figures, text_chars, fragments}; _deck_layout-пересчёт совпадает; 02-14/17/18 — text + grid;
+    JS не выбирает layout. Детекторы: layout вне набора/plan, title-only/image-only новый, columns_max/сетка вне
+    text, литералы layout в JS, hero-список/раскладка ≠ пересчёту → красные."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
@@ -1893,7 +2089,7 @@ def test_vis165_layouts_and_registries(built_site):
     for d in datas.values():
         for s in d['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 194, 'columns': 38, 'text': 266, 'hero': 4}, layouts
+    assert layouts == {'title': 194, 'columns': 38, 'text': 265, 'hero': 5}, layouts
     assert len(datas) == 24
     assert sum(len(d['deck']['slides']) for d in datas.values()) == 502
     assert sum(len(d.get('slides') or []) for d in datas.values()) == 512
@@ -1998,11 +2194,18 @@ def _adr48_problems(text):
     nums = [int(m.group(1)) for m in re.finditer(r'(?m)^(\d+)\.\s+', text)]
     if not all(n in nums for n in range(1, 16)):
         problems.append(f'ADR 0048: не все 15 правил пронумерованы: {sorted(set(nums))}')
-    for token in ('56', '40', '32', '20', '48', '44', '12', '55', '0,7', '851,6', '1824', '17'):
+    # VIS-22: новые числа — как текущие; старые — только как исторические (в тексте допустимы)
+    for token in ('48', '32', '20', '44', '12', '55', '0,5', '860,8', '1824', '15 переменных',
+                  '48/32/20/20'):
         if token not in text:
-            problems.append(f'ADR 0048: нет числа {token}')
+            problems.append(f'ADR 0048: нет числа VIS-22 {token}')
+    for token in ('56', '40', '0,7', '851,6', '17'):
+        if token not in text:
+            problems.append(f'ADR 0048: нет исторического числа {token}')
     for token in ('VIS-159', 'VIS-160', 'VIS-161', 'VIS-162', 'VIS-163', 'VIS-164', 'VIS-165',
-                  'tests/test_VIS19.py', 'ADR 0047', 'D8', 'ADR 0034', 'D3.1', 'VIS-20'):
+                  'VIS-177', 'VIS-178', 'VIS-179', 'VIS-180', 'VIS-181', 'VIS-182',
+                  'tests/test_VIS19.py', 'tests/test_VIS22.py', 'ADR 0047', 'D8', 'ADR 0034', 'D3.1',
+                  'VIS-20', 'VIS-22'):
         if token not in text:
             problems.append(f'ADR 0048: нет ссылки/строки {token}')
     if '| Правило' not in text or '| 15 ' not in text:
@@ -2012,9 +2215,20 @@ def _adr48_problems(text):
             problems.append(f'ADR 0048: нет реестра {token}')
     if 'Альтернативы' not in text:
         problems.append('ADR 0048: нет раздела «Альтернативы»')
+    # VIS-20-факты — исторические (остаются в тексте); VIS-22-факты — новые
     for token in ('VIS-168…VIS-173', '502', '512', '22/16', '53/36', '194/38/266/4', 'l16[15]', 'SHRUNK_OK'):
         if token not in text:
             problems.append(f'ADR 0048: нет факта VIS-20 {token}')
+    for token in ('194/38/265/5', 'l02[20]', 'c100', '282', '300'):
+        if token not in text:
+            problems.append(f'ADR 0048: нет факта VIS-22 {token}')
+    addendum = text.split('### VIS-22', 1)[1] if '### VIS-22' in text else ''
+    if not addendum:
+        problems.append('ADR 0048: нет дополнения VIS-22')
+    else:
+        for old in ('`c100` остаётся `text`', 'c100 — под оси'):
+            if old in addendum:
+                problems.append(f'ADR 0048: устаревший факт c100 как текущий: {old!r}')
     return problems
 
 
@@ -2028,16 +2242,23 @@ def _adr47_problems(text):
     d8 = text.split('### D8', 1)[1].split('## Альтернативы', 1)[0] if '### D8' in text else ''
     if not d8:
         return problems + ['ADR 0047: нет D8']
-    for token in ('17 переменных', '56', '40', '32', '20', '48', '44', '12', '55', '0,7', '851,6', '1824',
-                  'slot_w = min(1824, 0,65·body_h·aspect)', 'body_h = 851,6', 'var(--slide-font-body)',
-                  'KaTeX-пол', 'hasKatex', '2N', '.katex', '.deck-footer', 'section', 'fill', 'autoShrink',
-                  'text-align: left', 'l16[15]', 'hero в корпусе 4'):
+    for token in ('15 переменных', '48', '32', '20', '44', '12', '55', '0,5', '860,8', '1824',
+                  'slot_w = min(1824, 0,65·body_h·aspect)', 'body_h = 860,8', 'var(--slide-font-body)',
+                  'KaTeX-пол', 'hasKatex', '2N', '.katex', '.mtight', '0,7·base', '0,5·base', 'VIS-28',
+                  '.deck-footer', 'section', 'fill', 'autoShrink', 'text-align: left', 'l16[15]',
+                  '5 героев', 'VIS-177', 'VIS-182', 'c100', 'lead'):
         if token not in d8:
             problems.append(f'ADR 0047 D8: нет «{token}»')
     for old in ('`font.title` 64', '`font.lead` 44', '`font.body` 36', '`font.caption` 24', '`font.min` 24',
-                '`canvas.pad` 96', '790,4', '1728', '30cqh', '--slide-font-title) }'):
+                '`canvas.pad` 96', '790,4', '1728', '30cqh', '--slide-font-title) }',
+                '`font.title` 56', '`font.lead` 40', '17 переменных', 'body_h = 851,6', 'fill.min_ratio` 0,7'):
         if old in d8:
             problems.append(f'ADR 0047 D8: старое значение {old!r} как текущее')
+    no_base = d8.replace('0,7·base', '')
+    if '851,6' in no_base or re.search(r'(?<![\d,])0,7(?![\d])', no_base):
+        problems.append('ADR 0047 D8: старые 851,6/0,7 как текущие')
+    if '17 переменных' in d8 or '17 переменных' in text.split('## История ревизий', 1)[0].split('### D8', 1)[1]:
+        pass
     hist = text.split('## История ревизий', 1)[1] if '## История ревизий' in text else ''
     if not re.search(r'^\|\s*12\s*\|\s*2026-12-21\s*\|[^\n]*D8[^\n]*VIS-19', hist, re.M):
         problems.append('ADR 0047: нет строки 12 истории (D8, VIS-19)')
@@ -2045,6 +2266,8 @@ def _adr47_problems(text):
         problems.append('ADR 0047: нет строки 13 истории (D8, VIS-20)')
     if not re.search(r'^\|\s*14\s*\|\s*2026-12-21\s*\|[^\n]*D3/D4[^\n]*VIS-17', hist, re.M):
         problems.append('ADR 0047: нет строки 14 истории (D3/D4, VIS-17)')
+    if not re.search(r'^\|\s*15\s*\|\s*2026-12-21\s*\|[^\n]*D8[^\n]*VIS-22', hist, re.M):
+        problems.append('ADR 0047: нет строки 15 истории (D8, VIS-22)')
     inv = text.split('## Инварианты', 1)[1] if '## Инварианты' in text else ''
     if not re.search(rf'VIS-22:[^\n]*принято \(ревизия {rev47}\), D1–D8', inv):
         problems.append(f'ADR 0047: строка VIS-22 не на ревизии {rev47}')
@@ -2063,14 +2286,20 @@ def _adr34_problems(text):
     d31 = text.split('### D3.1', 1)[1].split('### D4', 1)[0] if '### D3.1' in text else ''
     if not d31:
         return problems + ['ADR 0034: нет D3.1']
-    for token in ('502', '512', '22/16', '53/36', '194/38/266/4', 'hero в корпусе 4', 'l08[18]',
-                  'l02[6]', 'l02[7]', 'l16[10]', 'l16[15]', '851,6', '1824', '_deck_section', 'section'):
-        if token not in d31:
+    for token in ('502', '512', '22/16', '53/36', '194/38/265/5', 'hero в корпусе 5', 'l08[18]',
+                  'l02[6]', 'l02[7]', 'l02[20]', 'c100', 'l16[10]', 'l16[15]', '860,8', '1824',
+                  '_deck_section', 'section', 'футер = строка навигации'):
+        if token == 'футер = строка навигации':
+            if token not in d31.lower():
+                problems.append(f'ADR 0034 D3.1: нет «{token}»')
+        elif token not in d31:
             problems.append(f'ADR 0034 D3.1: нет «{token}»')
-    if '202/38/261/2' in d31.split('Исторический факт VIS-16', 1)[0]:
-        problems.append('ADR 0034 D3.1: старые layouts 202/38/261/2 как текущие')
-    if '202/38/259/4' in d31.split('Исторический факт VIS-19', 1)[0] or '44/23' in d31.split('Исторический факт VIS-19', 1)[0]:
-        problems.append('ADR 0034 D3.1: старые факты VIS-19 как текущие')
+    cur = d31.split('Исторический факт VIS-20', 1)[0]
+    if '851,6' in cur or '202/38/259/4' in cur or '202/38/261/2' in cur or '44/23' in cur:
+        problems.append('ADR 0034 D3.1: старые факты VIS-16/19/20 как текущие')
+    hist = d31.split('Исторический факт VIS-20', 1)[1] if 'Исторический факт VIS-20' in d31 else ''
+    if '194/38/266/4' not in hist or 'hero в корпусе 4' not in hist or '851,6' not in hist:
+        problems.append('ADR 0034 D3.1: исторические факты VIS-20 потеряны')
     return problems
 
 
@@ -2080,31 +2309,34 @@ def _pin_problems(sources):
                                     ('test_VIS01.py', 'test_VIS09a.py', 'test_VIS09b.py', 'test_VIS11.py'))
     # VIS-18: пины VIS-22/25/73 читают ревизию через _facts.adr_revision(47); старые литералы-пины — проблема
     fn22 = _top_sources(vis01).get('fn:test_inv_4_vis22_adr_is_accepted_with_decisions') or ''
-    if 'adr_revision(47)' not in fn22 or any(f'ревизия {n}' in fn22 for n in (12, 13, 14)):
+    if 'adr_revision(47)' not in fn22 or any(f'ревизия {n}' in fn22 for n in (12, 13, 14, 15)):
         problems.append('test_VIS01: пин VIS-22 не через adr_revision(47) / старый литерал')
     fn25 = _top_sources(vis09a).get('fn:vis25_adr_problems') or ''
-    if 'adr_revision(47)' not in fn25 or any(f'ревизия {n}' in fn25 for n in (12, 13, 14)):
+    if 'adr_revision(47)' not in fn25 or any(f'ревизия {n}' in fn25 for n in (12, 13, 14, 15)):
         problems.append('test_VIS09a: пин VIS-25 не через adr_revision(47) / старый литерал')
     if 'adr_revision(47)' not in vis09b:
         problems.append('test_VIS09b: VIS-73 не требует adr_revision(47)')
-    if 'adr_revision(47)' not in vis11 or 'adr_revision(34)' not in vis11 or 'hero в корпусе 4' not in vis11:
+    if 'adr_revision(47)' not in vis11 or 'adr_revision(34)' not in vis11 or 'hero в корпусе 5' not in vis11:
         problems.append('test_VIS11: пины ревизий/hero не обновлены')
-    # критичные проверки VIS-09b/09c/e/f/11 не сняты (ключевые маркеры)
+    # критичные проверки VIS-09b/09c/e/f/11 не сняты (ключевые маркеры; VIS-22 — новые значения)
     need = {
         'test_VIS09b.py': ('def test_vis35_button_key_switch_and_static_reading', 'assert facts[\'indicator\']',
-                           "'figure-text-height': (('figure', 'text_height'), '')"),
+                           "'figure-text-height': (('figure', 'text_height'), '')",
+                           'heroes == [(\'l02\', 6), (\'l02\', 7), (\'l02\', 20), (\'l16\', 10), (\'l16\', 15)]'),
         'test_VIS09c.py': ('def test_inv_vis83_reading_marked_equals_auto',
-                           'def test_inv_vis82_hero_requires_svg_font_at_least_n', '16.26', '9.8684210526'),
-        'test_VIS09d.py': ('def _vis100_problems', 'min + 2 * SHRINK_STEP', "SHRUNK_OK = {'l02': {13}, 'l16': set()}"),
-        'test_VIS09e.py': ('def _env01_guard_problems', 'with_vis19', 'fig_text = _slide_tokens()[\'figure\']'),
+                           'def test_inv_vis82_hero_requires_svg_font_at_least_n', '16.0852', '9.8684210526',
+                           'heroes == [(\'l02\', 6), (\'l02\', 7), (\'l02\', 20), (\'l16\', 10), (\'l16\', 15)]'),
+        'test_VIS09d.py': ('def _vis100_problems', 'min + 2 * SHRINK_STEP', "SHRUNK_OK = {'l02': set(), 'l16': set()}"),
+        'test_VIS09e.py': ('def _env01_guard_problems', 'with_vis19', 'fig_text = _slide_tokens()[\'figure\']',
+                           "_VIS09D_F2_SHRUNK_OK = {'l02': set(), 'l16': set()}"),
         'test_VIS09f.py': ('def test_inv_vis132_katex_floor_static_and_detectors',
                            "KATEX_RULE = '.deck-canvas .katex { font-size: var(--slide-font-body); }'",
-                           '851.6', '1824'),
+                           '860.8', '1824'),
         'test_VIS135.py': ('def test_inv_vis135_browser_detector_neutralized_refresh',
                            "origin, 'l02', 13"),
         'test_VIS136.py': ('def test_inv_vis137_browser_cold_deep_link_l11_5', "f'{n + 8}px'"),
         'test_VIS15.py': ('VIS19_ENV01_RX', 'VIS19_ENV01_EXTRAS', 'VIS20_ENV01_RX', 'allowlist_registry'),
-        'test_VIS16.py': ("'text': 266, 'hero': 4", 'hero в корпусе 4', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX'),
+        'test_VIS16.py': ("'text': 265, 'hero': 5", 'hero в корпусе 5', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX'),
     }
     for name, tokens in need.items():
         src = sources.get(name, '')
@@ -2180,34 +2412,45 @@ def test_vis166_adr_and_pins_and_boundaries():
     # детекторы
     mut = adr48.replace('15. Математические символы', 'Математические символы', 1)
     assert mut != adr48 and _adr48_problems(mut), 'ADR 0048 без правила 15 не пойман'
-    mut = adr48.replace('851,6', '790,4')
-    assert mut != adr48 and _adr48_problems(mut), 'ADR 0048 без числа 851,6 не пойман'
-    mut = adr48.replace('| Правило', '| Правила', 1)
+    mut = adr48.replace('860,8', '790,4')
+    assert mut != adr48 and _adr48_problems(mut), 'ADR 0048 без числа 860,8 не пойман'
+    mut = adr48.replace('| Правило', '| Правила')
     assert mut != adr48 and _adr48_problems(mut), 'ADR 0048 без таблицы не пойман'
+    mut = adr48.replace('VIS-182', 'VIS-000')
+    assert mut != adr48 and _adr48_problems(mut), 'ADR 0048 без VIS-182 не пойман'
     import _facts
     rev47, rev34 = _facts.adr_revision(47), _facts.adr_revision(34)
     mut = adr47.replace(f'ревизия {rev47}', f'ревизия {rev47 - 1}', 1)
     assert mut != adr47 and _adr47_problems(mut), 'предыдущая ревизия в ADR 0047 не поймана'
     mut = re.sub(r'^\|\s*14\s*\|\s*2026-12-21\s*\|.*\n', '', adr47, count=1, flags=re.M)
     assert mut != adr47 and _adr47_problems(mut), 'строка 14 истории ADR 0047 (VIS-17) не поймана'
+    mut = re.sub(r'^\|\s*15\s*\|\s*2026-12-21\s*\|.*\n', '', adr47, count=1, flags=re.M)
+    assert mut != adr47 and _adr47_problems(mut), 'строка 15 истории ADR 0047 (VIS-22) не поймана'
     mut = adr47.replace('slot_w = min(1824, 0,65·body_h·aspect)', 'slot_w = min(1728, 0,65·body_h·aspect)', 1)
     assert mut != adr47 and _adr47_problems(mut), 'старый слот 1728 как текущий не пойман'
-    mut = adr47.replace('`font.title` 56', '`font.title` 64', 1)
-    assert mut != adr47 and _adr47_problems(mut), 'старая шкала как текущая не поймана'
+    mut = adr47.replace('body_h = 860,8', 'body_h = 851,6', 1)
+    assert mut != adr47 and _adr47_problems(mut), 'старый body_h 851,6 как текущий не пойман'
+    mut = adr47.replace('15 переменных', '17 переменных', 1)
+    assert mut != adr47 and _adr47_problems(mut), 'старые 17 переменных как текущие не пойманы'
+    mut = adr47.replace('`font.title` 48', '`font.title` 56', 1)
+    assert mut != adr47 and _adr47_problems(mut), 'старая шкала 56 как текущая не поймана'
     mut = adr47.replace('var(--slide-font-body)', 'var(--slide-font-title)')
     assert mut != adr47 and _adr47_problems(mut), '.katex = title в ADR 0047 не пойман'
     mut = adr34.replace(f'ревизия {rev34}', f'ревизия {rev34 - 1}', 1)
     assert mut != adr34 and _adr34_problems(mut), 'предыдущая ревизия в ADR 0034 не поймана'
-    mut = adr34.replace('hero в корпусе 4', 'hero в корпусе 3')
-    assert mut != adr34 and _adr34_problems(mut), 'hero 2 в D3.1 не пойман'
-    mut = adr34.replace('194/38/266/4', '202/38/259/4')
+    mut = adr34.replace('hero в корпусе 5', 'hero в корпусе 3')
+    assert mut != adr34 and _adr34_problems(mut), 'hero 3 в D3.1 не пойман'
+    mut = adr34.replace('194/38/265/5', '202/38/259/4')
     assert mut != adr34 and _adr34_problems(mut), 'старые layouts в D3.1 не пойманы'
+    d31 = adr34.split('### D3.1', 1)[1].split('### D4', 1)[0]
+    mut = adr34.replace(d31, d31.replace('860,8', '851,6'), 1)
+    assert mut != adr34 and _adr34_problems(mut), 'старый body_h 851,6 в D3.1 как текущий не пойман'
     mut_src = dict(sources)
     mut_src['test_VIS01.py'] = sources['test_VIS01.py'].replace('adr_revision(47)', 'adr_revision(34)')
     assert _pin_problems(mut_src), 'подмена пина VIS-22 на adr_revision(34) не поймана'
     mut_src = dict(sources)
-    mut_src['test_VIS09d.py'] = sources['test_VIS09d.py'].replace("SHRUNK_OK = {'l02': {13}",
-                                                                  "SHRUNK_OK = {'l02': {10, 12, 13, 17, 21}")
+    mut_src['test_VIS09d.py'] = sources['test_VIS09d.py'].replace("SHRUNK_OK = {'l02': set(), 'l16': set()}",
+                                                                  "SHRUNK_OK = {'l02': {10, 12, 13, 17, 21}, 'l16': set()}")
     assert _pin_problems(mut_src), 'старый SHRUNK_OK в test_VIS09d не пойман'
 
 
@@ -2234,27 +2477,29 @@ def _env01_problems(src):
 
 _CASCADE_MARKERS = {
     'tests/test_VIS09b.py': ["'footer-height': (('footer', 'height'), 'px')", "('footer', 'height')", '1824',
-                             'heroes == [(\'l02\', 6), (\'l02\', 7), (\'l16\', 10), (\'l16\', 15)]',
-                             'adr_revision(47)',
-                             'without_block'],
-    'tests/test_VIS09c.py': ["footer.get('height', 44)", '1824', '16.26', '9.8684210526',
-                             'heroes == [(\'l02\', 6), (\'l02\', 7), (\'l16\', 10), (\'l16\', 15)]'],
-    'tests/test_VIS09d.py': ["SHRUNK_OK = {'l02': {13}, 'l16': set()}", 'min + 2 * SHRINK_STEP',
-                             'n + 8', 'n + 4', 'if (!contentOverflow()) return;'],
+                             'heroes == [(\'l02\', 6), (\'l02\', 7), (\'l02\', 20), (\'l16\', 10), (\'l16\', 15)]',
+                             'adr_revision(47)', 'without_block', '48/32', '18.0936'],
+    'tests/test_VIS09c.py': ["footer.get('height', 44)", '1824', '16.0852', '9.8684210526',
+                             'heroes == [(\'l02\', 6), (\'l02\', 7), (\'l02\', 20), (\'l16\', 10), (\'l16\', 15)]'],
+    'tests/test_VIS09d.py': ["SHRUNK_OK = {'l02': set(), 'l16': set()}", 'min + 2 * SHRINK_STEP',
+                             'n + 8', 'if (!contentOverflow()) return;', '48/32'],
     'tests/test_VIS09e.py': ['calc(var(--slide-figure-text-height) * 1cqh)', "fig_text = _slide_tokens()['figure']",
-                             "_VIS09D_F2_SHRUNK_OK = {'l02': {13}, 'l16': set()}",
-                             'with_vis19', 'with_vis20', 'heroes == [(\'l02\', 6), (\'l02\', 7), (\'l16\', 10), (\'l16\', 15)]'],
+                             "_VIS09D_F2_SHRUNK_OK = {'l02': set(), 'l16': set()}",
+                             'with_vis19', 'with_vis20',
+                             'heroes == [(\'l02\', 6), (\'l02\', 7), (\'l02\', 20), (\'l16\', 10), (\'l16\', 15)]'],
     'tests/test_VIS09f.py': ["KATEX_RULE = '.deck-canvas .katex { font-size: var(--slide-font-body); }'",
-                             '851.6', '1824', 'def _vis132_static_problems', 'vis19_rx',
-                             "test_inv_vis132_browser_katex_floor_and_detector", 'vis17_rx', 'VIS-17'],
+                             '860.8', '1824', 'def _vis132_static_problems', 'vis19_rx',
+                             "test_inv_vis132_browser_katex_floor_and_detector", 'vis17_rx', 'VIS-17',
+                             'VIS09F_NB_SHA', 'aspect'],
     'tests/test_VIS135.py': ['contentOverflow', 'fit', 'if (!contentOverflow()) return;',
-                             "origin, 'l02', 13", "f'{fonts[\"title\"]}px'"],
-    'tests/test_VIS136.py': ['autoShrink', "f'{n + 8}px'", "f'{n + 4}px'", 'fonts["title"]'],
+                             "origin, 'l02', 13", "f'{fonts[\"title\"]}px'", 'SHRUNK_OK'],
+    'tests/test_VIS136.py': ['autoShrink', "f'{n + 8}px'", 'fonts["title"]', 'n + 8'],
     'tests/test_VIS15.py': ['VIS19_ENV01_RX', 'VIS19_ENV01_EXTRAS', 'VIS20_ENV01_RX', 'allowlist_registry'],
-    'tests/test_VIS16.py': ["'text': 266, 'hero': 4", 'hero в корпусе 4', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX', 'with_vis19',
-                            'GUARD_ALLOWED', 'vis19_frozen', 'VIS-17', 'VIS17_KEYS'],
-    'tests/test_VIS11.py': ['adr_revision(47)', 'adr_revision(34)', '1824', '851,6', 'var(--slide-font-body)', '_CSS_PX_SECTIONS',
-                            "'footer'", 'var(--slide-font-title)', "('ревизия 13', 'ревизия 14')", 'VIS-17'],
+    'tests/test_VIS16.py': ["'text': 265, 'hero': 5", 'hero в корпусе 5', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX',
+                            'with_vis19', 'GUARD_ALLOWED', 'vis19_frozen', 'VIS-17', 'VIS17_KEYS'],
+    'tests/test_VIS11.py': ['adr_revision(47)', 'adr_revision(34)', '1824', '860,8', 'var(--slide-font-body)',
+                            '_CSS_PX_SECTIONS', "'footer'", 'var(--slide-font-title)',
+                            "('ревизия 14', 'ревизия 15')", 'VIS-17', '15 переменных'],
     'tests/test_VIS01.py': ['adr_revision(47)'],
     'tests/test_VIS09a.py': ['adr_revision(47)'],
 }
@@ -2282,7 +2527,7 @@ def _cascade_problems(sources):
             problems.append(f'test_VIS19: нет {token}')
     # реестры — точные измеренные значения (не расширять без замера)
     for literal in ("\nFILL_BASELINE = {'l02': set(), 'l16': set()}\n",
-                    "\nSHRUNK_OK = {'l02': {13}, 'l16': set()}\n",
+                    "\nSHRUNK_OK = {'l02': set(), 'l16': set()}\n",
                     "\nTITLE_ONLY_BASELINE = {'l02': set(), 'l16': set()}\n",
                     "\nIMAGE_ONLY_BASELINE = {'l02': set(), 'l16': set()}\n",
                     "\nFIGURE_TEXT_DEBT = {'l02': set(), 'l16': set()}\n"):
@@ -2292,10 +2537,11 @@ def _cascade_problems(sources):
 
 
 def test_vis167_cascade_and_light_contour(built_site, page_facts):
-    """VIS-167: каскад §9 выполнен точно (перечисленные файлы/маркеры изменены, прежние инварианты сохранены);
-    браузер 02/16: факты VIS-160…165 сходятся (39/39, M = 22/17, 4 героя, layouts 202/38/259/4, реестры,
-    fill/SHRUNK_OK/over, .katex = body, фигура-доля, left-align, футер); README обновлены; лёгкий контур описан;
-    детекторы: ослабление/пропуск узла, реестр без замера, подмена браузерного факта → красные."""
+    """VIS-167/182 (VIS-22): каскад §6 выполнен точно (перечисленные файлы/маркеры изменены, прежние инварианты
+    сохранены); браузер 02/16: факты VIS-160…165/177…181 сходятся (38/38, M = 22/16, 5 героев, layouts
+    194/38/265/5, реестры, fill/SHRUNK_OK/over, .katex = body, фигура-доля, left-align, футер-строка); README
+    обновлены; лёгкий контур описан; детекторы: ослабление/пропуск узла, реестр без замера, подмена
+    браузерного факта → красные."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
@@ -2317,7 +2563,7 @@ def test_vis167_cascade_and_light_contour(built_site, page_facts):
     for d in datas.values():
         for s in d['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 194, 'columns': 38, 'text': 266, 'hero': 4}
+    assert layouts == {'title': 194, 'columns': 38, 'text': 265, 'hero': 5}
     assert _page_contract_problems(facts, tokens, n) == []
     assert _fill_problems(facts, tokens) == []
     assert _shrink_fact_problems(facts, tokens) == []
@@ -2342,9 +2588,10 @@ def test_vis167_cascade_and_light_contour(built_site, page_facts):
     # README обновлены
     env_readme = (ENV / 'README.md').read_text(encoding='utf-8')
     tests_readme = (TESTS / 'README.md').read_text(encoding='utf-8')
-    for token in ('VIS-19', 'deck-footer', 'section', 'fill', '17 переменных', '55%'):
-        assert token in env_readme, f'env/README.md: нет {token!r}'
-    for token in ('tests/test_VIS19.py', 'Лёгкий контур', 'VIS-159'):
+    for token in ('VIS-19', 'deck-footer', 'section', 'fill', '15 переменных', '55%', 'VIS-22',
+                  '860,8', '48', 'title', 'легенды'):
+        assert token.lower() in env_readme.lower(), f'env/README.md: нет {token!r}'
+    for token in ('tests/test_VIS19.py', 'Лёгкий контур', 'VIS-159', 'tests/test_VIS22.py', 'VIS-177'):
         assert token in tests_readme, f'tests/README.md: нет {token!r}'
     # детекторы
     mut = dict(sources)
@@ -2353,7 +2600,7 @@ def test_vis167_cascade_and_light_contour(built_site, page_facts):
     assert mut['tests/test_VIS19.py'] != sources['tests/test_VIS19.py']
     assert _cascade_problems(mut), 'реестр долга вне замера не пойман'
     mut = dict(sources)
-    mut['tests/test_VIS16.py'] = sources['tests/test_VIS16.py'].replace("hero в корпусе 4", "hero в корпусе 2")
+    mut['tests/test_VIS16.py'] = sources['tests/test_VIS16.py'].replace("hero в корпусе 5", "hero в корпусе 2")
     assert _cascade_problems(mut), 'пропуск узла каскада (hero 2) не пойман'
     mut = dict(sources)
     mut['tests/test_VIS09e.py'] = sources['tests/test_VIS09e.py'].replace('with_vis19', 'with_vis99')
@@ -2363,6 +2610,6 @@ def test_vis167_cascade_and_light_contour(built_site, page_facts):
     assert _cascade_problems(mut), 'удаление SHRUNK_OK из test_VIS19 не поймано'
     # подмена браузерного факта: SHRUNK_OK не совпадает с замером
     fake = copy.deepcopy(facts)
-    fake['l02']['13']['bodyVar'] = '32px'
+    fake['l02']['12']['bodyVar'] = '30px'   # VIS-22: SHRUNK_OK пуст — подменяем факт сжатием вне реестра
     assert {s: {int(k) for k, f in d.items()
                 if f['bodyVar'] != f'{tokens["slide"]["font"]["body"]}px'} for s, d in fake.items()} != SHRUNK_OK

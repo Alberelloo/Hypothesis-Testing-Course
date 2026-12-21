@@ -36,12 +36,13 @@ READING_TOTAL = 512
 DECK_TOTAL = 502
 CELLS = {'l02': 127, 'l16': 85}
 MARKED = {'l02': 53, 'l16': 36}
-LAYOUTS_TOTAL = {'title': 194, 'columns': 38, 'text': 266, 'hero': 4}
-LAYOUTS_PILOT = {'l02': {'title': 1, 'columns': 0, 'text': 19, 'hero': 2},
+LAYOUTS_TOTAL = {'title': 194, 'columns': 38, 'text': 265, 'hero': 5}   # VIS-22: c100 → hero
+LAYOUTS_PILOT = {'l02': {'title': 1, 'columns': 0, 'text': 18, 'hero': 3},   # VIS-22: +hero l02[20] c100
                  'l16': {'title': 2, 'columns': 0, 'text': 12, 'hero': 2}}
-HEROES = [('l02', 6, 'c15'), ('l02', 7, 'c18'), ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')]
+HEROES = [('l02', 6, 'c15'), ('l02', 7, 'c18'), ('l02', 20, 'c100'), ('l16', 10, 'gen048'),
+          ('l16', 15, 'b10d-funnel')]   # VIS-22: 5 героев
 GRID_SLIDES = {'l02': {14, 17, 18}, 'l16': set()}
-SHRUNK_OK = {'l02': {13}, 'l16': set()}
+SHRUNK_OK = {'l02': set(), 'l16': set()}  # VIS-22: Chrome-замер — сжатия нет
 FILL_BASELINE = {'l02': set(), 'l16': set()}
 TITLE_ONLY_BASELINE = {'l02': set(), 'l16': set()}
 IMAGE_ONLY_BASELINE = {'l02': set(), 'l16': set()}
@@ -1056,13 +1057,16 @@ def test_vis172_vis19_invariants_on_new_decks(built_site, vis20_facts):
     datas = _datas(env_dir, manifest)
     tokens = json.loads(TOKENS.read_text(encoding='utf-8'))
     n = tokens['slide']['font']['min']
-    # каркас VIS-19 не менялся
-    for rel in ('design/tokens.json', 'design/build_tokens.py', 'env/css/app.css', 'env/js/deck.js',
-                'env/build.py', 'env/js/render.js', 'env/js/read.js', 'site/build_site.py',
+    # каркас VIS-19 не менялся (VIS-22 меняет слайдовую часть: токены/генератор/CSS/deck.js/build.py — по спеке
+    # VIS-22; VIS-22-инварианты — tests/test_VIS22.py); здесь байт-равны BASE только не-слайдовые части каркаса.
+    for rel in ('env/js/render.js', 'env/js/read.js', 'site/build_site.py',
                 'figures/build.py', 'figures/runner.py'):
         assert _git('diff', '--name-only', BASE, 'HEAD', '--', rel) == b'', f'{rel}: коммиты VIS-20 тронули каркас'
         cur = (ROOT / rel).read_bytes()
         assert cur == _git('show', f'{BASE}:{rel}'), f'{rel}: каркас изменён'
+    # VIS-22: изменённые VIS-22 слайдовые файлы — не байт-равны BASE (их состояние проверяет test_VIS22)
+    for rel in ('design/tokens.json', 'design/build_tokens.py', 'env/css/app.css', 'env/js/deck.js', 'env/build.py'):
+        assert (ROOT / rel).read_bytes() != _git('show', f'{BASE}:{rel}'), f'{rel}: VIS-22 не применил изменение'
     assert v19._scale_problems(tokens) == []
     assert v19._canvas_contract_problems(tokens, CSS.read_text(encoding='utf-8'), _load_build()) == []
     facts = vis20_facts['facts']
@@ -1100,10 +1104,10 @@ def test_vis172_vis19_invariants_on_new_decks(built_site, vis20_facts):
     assert f14['indicator'] is False and f14['contentBottom'] <= f14['bodyClientHeight'] + 1
     # детекторы: подмена факта/данных (fill / layout / hero / SHRUNK_OK / реестры / счёт слайдов)
     m = copy.deepcopy(facts)
-    m['l02']['1']['fill'] = 0.5
+    m['l02']['1']['fill'] = 0.45   # VIS-22: порог 0,5
     assert v19._fill_problems(m, tokens), 'подмена fill не поймана'
     m = copy.deepcopy(facts)
-    m['l02']['1']['fill'] = 0.69
+    m['l02']['1']['fill'] = 0.49
     m_got = {s: {int(k) for k, f in d.items()
                  if f['layout'] != 'title' and f['fill'] < tokens['slide']['fill']['min_ratio']}
              for s, d in m.items()}
@@ -1116,7 +1120,7 @@ def test_vis172_vis19_invariants_on_new_decks(built_site, vis20_facts):
     m['l16']['deck']['slides'][15]['n'] = 14
     assert _heroes(m, build) != HEROES, 'сдвиг номера героя l16[15] не пойман'
     m = copy.deepcopy(facts)
-    m['l02']['13']['bodyVar'] = '32px'
+    m['l02']['12']['bodyVar'] = '30px'   # 12 — не в SHRUNK_OK (VIS-22: SHRUNK_OK пуст)
     assert v19._shrink_fact_problems(m, tokens), 'подмена SHRUNK_OK не поймана'
     m = copy.deepcopy(facts)
     m['l02']['39'] = copy.deepcopy(m['l02']['0'])
@@ -1164,7 +1168,9 @@ def test_vis173_boundaries_and_not_weakened(built_site):
         and bl_add[1].startswith('+**Было:** todo'), bl_add
     assert (_git('diff', '--name-only', SPEC, vis20_end, '--', 'IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md') or b'') == b'', \
         'реализация VIS-20 тронула бэклог/PROGRESS'
-    # 2) байт-равенства (VIS-17: фигуры 06/10/16/17 и их манифесты перевыгнаны — sha = манифесту)
+    # 2) байт-равенства (VIS-17: фигуры 06/10/16/17 и их манифесты перевыгнаны — sha = манифесту;
+    # VIS-22: фигуры 02/16 перевыгнаны — допуск по sha = манифесту)
+    figbuild = _fig_build()
     vis17_changed_files = {f'figures/{slug}/{cell}-{side}.svg'
                            for slug, cells in VIS17_FIGURES_CHANGED.items()
                            for cell in cells for side in ('light', 'dark')}
@@ -1181,6 +1187,24 @@ def test_vis173_boundaries_and_not_weakened(built_site):
             side = 'light' if entry['light'] == name else 'dark'
             assert hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() == entry[f'{side}_sha256'], rel
             continue
+        if rel.startswith(('figures/l02/', 'figures/l16/')) and not rel.endswith('/manifest.json'):
+            cur_b = (ROOT / rel).read_bytes()
+            if cur_b == _git('show', f'{BASE}:{rel}'):
+                continue
+            _, slug, name = rel.split('/', 2)
+            man = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
+            sha = None
+            for f in man.get('figures') or []:
+                if f.get('light') == name:
+                    sha = f.get('light_sha256')
+                elif f.get('dark') == name:
+                    sha = f.get('dark_sha256')
+            for e in man.get('interact') or []:
+                for n, sh in figbuild._interact_files(e):
+                    if n == name:
+                        sha = sh
+            assert sha is not None and hashlib.sha256(cur_b).hexdigest() == sha, f'VIS-22: {rel} не по манифесту'
+            continue
         assert (ROOT / rel).read_bytes() == _git('show', f'{BASE}:{rel}'), f'фигура изменена: {rel}'
     # VIS-18: tests/test_ENV58.py переведён на _facts.figure_sha (C100_SHA256) — больше не байт-равен базе VIS-20;
     # VIS-17: отчёт и превью пересобраны — согласованность проверяет VIS-171 (fingerprint/render)
@@ -1189,7 +1213,6 @@ def test_vis173_boundaries_and_not_weakened(built_site):
                 'tests/test_Q16.py', 'tests/test_ENV06.py', 'tests/test_ENV58b.py'):
         cur = (ROOT / rel).read_bytes()
         assert cur == _git('show', f'{BASE}:{rel}'), f'замороженный путь изменён: {rel}'
-    figbuild = _fig_build()
     for rel in figbuild.TOOL_FILES:
         assert (ROOT / rel).read_bytes() == _git('show', f'{BASE}:{rel}'), f'TOOL_FILES изменён: {rel}'
     nbs = sorted(COURSE.glob('*/lecture.ipynb')) + sorted(COURSE.glob('*/practice.ipynb'))

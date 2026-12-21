@@ -399,6 +399,10 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
         if vis17 is not None and _sha256(_src(h).encode("utf-8")) == vis17["sha256"]:
             errs += _pinned_cell_errors(label, b, h, vis17, slideshow=role, extra_id=extra_id)
             continue   # VIS-17: записанная ячейка ядра — ровно sha256 состояния VIS-17
+        vis22 = _pinned_vis22_cell_rec(key, i, cid)
+        if vis22 is not None and _sha256(_src(h).encode("utf-8")) == vis22["sha256"]:
+            errs += _pinned_cell_errors(label, b, h, vis22, slideshow=role, extra_id=extra_id)
+            continue   # VIS-22: переписанная ячейка 02 (план/легенды) — source ровно зарегистрированный sha256
         vis20 = _pinned_vis20_cell_rec(key, i, cid)
         if vis20 is not None and _sha256(_src(h).encode("utf-8")) == vis20["sha256"]:
             errs += _pinned_cell_errors(label, b, h, vis20, slideshow=role, extra_id=extra_id)
@@ -2748,6 +2752,29 @@ PINNED_EDITS_VIS17 = {
 # Новые ячейки записей слоёв (ENV-37d — П1/П3, с якорем `after`; ENV-58a — л02; ENV-67 — л01, 02, 04–08; VIS-07 —
 # л06/л07; VIS-09f — л02): на дереве они сдвигают позиции следующих ячеек, поэтому позиционные ключи «#i» (ENV-43: #41,
 # #100; ENV-46: #99) разрешаются в проекции без них (_base_pos_cells).
+# VIS-22 (specs/VIS-22.md, Т.4/Т.5/§6): правка source ячеек 02/16 — план занятия (ячейки 0) и размещение легенд
+# фигур (bbox_to_anchor/loc/ncol/frameon/tight_layout); новые ячейки не добавляются (new: {}). Слой имеет приоритет
+# над VIS09C/VIS08A/VIS09F/VIS20 для перечисленных ячеек (02 — в CORE_KEYS, 16 — вне, границы держат
+# tests/test_VIS22.py и _pinned_vis22_layer_errors). Счётчики старших слоёв не меняются.
+VIS22_TASK = "VIS-22"
+VIS22_KEYS = ["02", "16"]
+PINNED_EDITS_VIS22 = {
+    "cells": {
+        ("02", "#0"): {"task": VIS22_TASK, "sha256": "de86173ce4dc8002d5f8e7e51a394ce22001f7e2d8e586e6a17218ae56b2090f"},
+        ("02", "6Ef-yx3Tjbls"): {"task": VIS22_TASK, "sha256": "21c7e84eb6ffe14887b628f22839f00220fe9be4de98f6186fffa540757af921"},
+        ("02", "uDE0R3oOeeMP"): {"task": VIS22_TASK, "sha256": "343efa3979d3fbba6ded1e00dd641c68edaef746bf1b3dbf9891cf3b02cfd134"},
+        ("02", "iGIwYXzdEJtL"): {"task": VIS22_TASK, "sha256": "b574e1271bb48eeb393f0bfb1aca72b1c00d881f0d811eb519d2b90d52e66a8b"},
+        ("02", "JNAjYPDtFpqr"): {"task": VIS22_TASK, "sha256": "5e39ed8e3897837e9d08f2dc71264e6de6773f196a49694f84fd0ea09051eab0"},
+        ("02", "wSztvHafQ2z0"): {"task": VIS22_TASK, "sha256": "a8495f4b3f8299b3a00ad6e11e4be67628c30bc22b907d5169548a7618d3c34d"},
+        ("02", "Cqjv9hNrZXpa"): {"task": VIS22_TASK, "sha256": "b51056df504e2e6de465fd52f193e21b998de683e678a86e1bfae1c73905f714"},
+        ("02", "c100"): {"task": VIS22_TASK, "sha256": "4b5ccdeab6f8672aa53926170a2b85235c3823918e869f4c8e0319320591456e"},
+        ("16", "gen000"): {"task": VIS22_TASK, "sha256": "71d80dddf2c8113333642d70555c78c09c0cda5f305d64236a6fc6c2e3755323"},
+        ("16", "gen048"): {"task": VIS22_TASK, "sha256": "a941dd3defa4207ef01af9d750a12022988f87603acfd5ab28d1d701c2070207"},
+        ("16", "gen046"): {"task": VIS22_TASK, "sha256": "43c44b25e9f20746db17dd8c6cd86cf78ee3e694e624e079b05ab06beb479599"},
+        ("16", "b10d-funnel"): {"task": VIS22_TASK, "sha256": "e158fb7760e05559557612d89ef1a90429582fa9a1f8a19f11ac5a2c2d0f378d"},
+    },
+    "new": {},
+}
 INSERTED_CELL_IDS = frozenset({cid for d in PINNED_EDITS_37D.values() for cid, rec in d["cells"].items() if "after" in rec}
                               | {cid for _, cid in PINNED_EDITS_58A_NEW} | {cid for _, cid in PINNED_EDITS_67_NEW}
                               | {cid for _, cid in PINNED_EDITS_VIS07}
@@ -2945,7 +2972,8 @@ def _pinned_vis09f_new_cell_errors(tag: str, key: str, h_nb: dict, new: dict) ->
             errs.append(f"{label}: ключи новой ячейки {sorted(set(h))} != cell_type/metadata/source "
                         f"(outputs/счётчик запрещены)")
         if _sha256(_src(h).encode("utf-8")) != rec["sha256"] \
-                and _sha256(_src(h).encode("utf-8")) != _vis20_cell_sha(key, cid):
+                and _sha256(_src(h).encode("utf-8")) != _vis20_cell_sha(key, cid) \
+                and _sha256(_src(h).encode("utf-8")) != _vis22_cell_sha(key, cid):
             errs.append(f"{label}: source не совпадает с зарегистрированным {VIS09F_TASK} (sha256)")
     return errs
 
@@ -2973,6 +3001,7 @@ def _vis09f_source_ok(key: str, rid: str, b: dict, h: dict) -> bool:
     if rec67 is not None:
         candidates.append(rec67.get("sha256"))
     candidates.append(_vis20_cell_sha(key, rid))
+    candidates.append(_vis22_cell_sha(key, rid))
     return sha in [c for c in candidates if c]
 
 
@@ -3007,7 +3036,8 @@ def _vis09f_state_errors(label: str, key: str, rid: str, b: dict, h: dict, rec: 
         errs.append(f"{label}: outputs изменён")
     if rec.get("sha256"):
         if _sha256(_src(h).encode("utf-8")) != rec["sha256"] \
-                and _sha256(_src(h).encode("utf-8")) != _vis20_cell_sha(key, rid):
+                and _sha256(_src(h).encode("utf-8")) != _vis20_cell_sha(key, rid) \
+                and _sha256(_src(h).encode("utf-8")) != _vis22_cell_sha(key, rid):
             errs.append(f"{label}: source не совпадает с зарегистрированным {VIS09F_TASK} (sha256)")
     elif not _vis09f_source_ok(key, rid, b, h):
         errs.append(f"{label}: source изменён")
@@ -3195,6 +3225,78 @@ def _pinned_vis20_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
             continue
         errs.append(f"{key}: незарегистрированная разметка metadata.slideshow: ячейка {i}"
                     + (f" ({cid})" if cid else ""))
+    return errs
+
+
+def _vis22_cell_rec(key: str, rid: str) -> dict | None:
+    """Запись PINNED_EDITS_VIS22['cells'] для ячейки занятия key по id или None."""
+    rec = PINNED_EDITS_VIS22["cells"].get((key, rid))
+    return rec if rec is not None and rec.get("task") == VIS22_TASK else None
+
+
+def _vis22_cell_sha(key: str, rid: str) -> str | None:
+    """sha256 source VIS-22 для пересекающейся ячейки (допуск старшим слоям VIS09F/VIS08A) или None; ключ «#100»
+    находит запись c100 (как VIS20)."""
+    rec = _vis22_cell_rec(key, rid)
+    if rec is None and rid.startswith("#"):
+        rec = _vis22_cell_rec(key, "c" + rid[1:])
+    return rec.get("sha256") if rec is not None else None
+
+
+def _pinned_vis22_cell_rec(key: str, i: int, cid):
+    """Запись PINNED_EDITS_VIS22['cells'] для ячейки позиции i занятия key или None (крюк _notebook_errors):
+    ключ — id, для ячейки без id — «#<позиция>»."""
+    for rid in ((cid,) if cid else ()) + (f"#{i}", f"c{i}"):
+        rec = PINNED_EDITS_VIS22["cells"].get((key, rid))
+        if rec is not None and rec.get("task") == VIS22_TASK:
+            return rec
+    return None
+
+
+def _pinned_vis22_layer_errors(base: str, head: Path = REPO, late_nb: dict | None = None) -> list[str]:
+    """Защита записи PINNED_EDITS_VIS22 (слой 02/16: план занятия и размещение легенд фигур) на дереве head
+    (пустой список = норма):
+    (1) одна задача VIS-22, занятия ['02', '16'], ровно 11 существующих ячеек, новых нет; счётчики старших слоёв
+        (VIS07 8, VIS09C 39, VIS09F 19+2, VIS08A 46+4+18, VIS20 14+9, VIS17 1) не изменились;
+    (2) каждая записанная ячейка есть на дереве и её source == sha256 записи (иначе — «мертва»/не совпадает);
+    (3) новых ячеек нет (new == {}); INSERTED_CELL_IDS не пополнен.
+    """
+    recs = list(PINNED_EDITS_VIS22["cells"].values())
+    if ({r.get("task") for r in recs} != {VIS22_TASK}
+            or VIS22_KEYS != ["02", "16"]
+            or {k for k, _ in PINNED_EDITS_VIS22["cells"]} != set(VIS22_KEYS)
+            or len(PINNED_EDITS_VIS22["cells"]) != 12
+            or len(PINNED_EDITS_VIS22.get("new") or {}) != 0):
+        return [f"VIS-22: запись обязана называть одну задачу {VIS22_TASK}, занятия {VIS22_KEYS}, "
+                f"12 существующих ячеек и 0 новых"]
+    if len(PINNED_EDITS_VIS09C) != 39 or len(PINNED_EDITS_VIS09F["cells"]) != 19 \
+            or len(PINNED_EDITS_VIS09F["new"]) != 2 or len(PINNED_EDITS_VIS20["cells"]) != 14 \
+            or len(PINNED_EDITS_VIS20["new"]) != 9 or len(PINNED_EDITS_VIS08A["cells"]) != 46:
+        return ["VIS-22: счётчики старших слоёв (VIS09C 39, VIS09F 19+2, VIS08A 46, VIS20 14+9) обязаны остаться прежними"]
+    errs: list[str] = []
+    for key in VIS22_KEYS:
+        rel = _env42b_rel(base, key)
+        h_nb = (late_nb or {}).get(key)
+        if h_nb is None:
+            h_nb = _head_nb(head, rel) if Path(head) == Path(REPO) else _load(_lec_nb(Path(head), base, key))
+        by_id = {}
+        for i, c in enumerate(h_nb["cells"]):
+            cid = _cell_id(c) or f"#{i}"
+            by_id[cid] = c
+        for (k, rid), rec in sorted(PINNED_EDITS_VIS22["cells"].items()):
+            if k != key:
+                continue
+            h = by_id.get(rid)
+            if h is None:
+                errs.append(f"{key}: запись {rid} ({VIS22_TASK}): ячейки на дереве нет")
+                continue
+            if _sha256(_src(h).encode("utf-8")) != rec["sha256"]:
+                errs.append(f"{key}: запись {rid} ({VIS22_TASK}): source не совпадает с зарегистрированным (sha256)")
+    if PINNED_EDITS_VIS22.get("new"):
+        errs.append(f"VIS-22: новых ячеек быть не должно: {sorted(PINNED_EDITS_VIS22['new'])}")
+    for (k, cid), rec in PINNED_EDITS_VIS22.get("new", {}).items():
+        if cid in INSERTED_CELL_IDS:
+            errs.append(f"VIS-22: новая ячейка {cid} в INSERTED_CELL_IDS")
     return errs
 
 
@@ -3636,7 +3738,8 @@ def _pinned_vis08a_layer_errors(base: str, head: Path = REPO, later_from: str = 
             if h is None:
                 errs.append(f"{key}: запись {rid}: ячейки нет на дереве")
             elif _sha256(_src(h).encode("utf-8")) != rec["sha256"] \
-                    and _sha256(_src(h).encode("utf-8")) != _vis20_cell_sha(key, rid):
+                    and _sha256(_src(h).encode("utf-8")) != _vis20_cell_sha(key, rid) \
+                    and _sha256(_src(h).encode("utf-8")) != _vis22_cell_sha(key, rid):
                 errs.append(f"{key}: запись {rid}: source на дереве не совпадает с зарегистрированным {VIS08A_TASK} (sha256)")
         errs += _pinned_vis08a_deleted_errors(f"{key}: lecture.ipynb", key, b_nb, h_nb, rel)
         for rid in sorted(deleted):
@@ -8545,7 +8648,8 @@ def test_vis09f_pinned_layer_guards(base, tmp_path):
         assert h["cell_type"] == "markdown"
         assert h["metadata"] == {"id": cid, "slideshow": {"slide_type": "slide"}}
         assert set(h) == {"cell_type", "metadata", "source"}
-        assert _sha256(_src(h).encode("utf-8")) in (rec["sha256"], _vis20_cell_sha(key, cid))
+        assert _sha256(_src(h).encode("utf-8")) in (rec["sha256"], _vis20_cell_sha(key, cid),
+                                                    _vis22_cell_sha(key, cid))
     ids = [x for x in (_cell_id(c) for c in h_nb["cells"]) if x]
     assert len(ids) == len(set(ids)), "дубли id в 02"
     # 3 метки fragment существующих ячеек
@@ -8749,7 +8853,7 @@ def test_vis08a_pinned_layer_guards(base, tmp_path):
         for rid, rec in sorted(_pinned_vis08a_cells(key).items()):
             h = _pinned_cell(h_nb, rid, key)
             assert h is not None and _sha256(_src(h).encode("utf-8")) in (
-                rec["sha256"], _vis20_cell_sha(key, rid)), (key, rid)
+                rec["sha256"], _vis20_cell_sha(key, rid), _vis22_cell_sha(key, rid)), (key, rid)
         root = _vis08a_root(base, tmp_path, key, rev=base)
         assert core_files_errors(base, root, keys=[key]) == [], key       # нетронутая копия базы
     # детекторы на копиях л02 (HEAD): правка записанной interact-ячейки и возврат удалённой
@@ -8963,3 +9067,68 @@ def test_vis20_pinned_detectors(base):
     ai3.PINNED_EDITS_VIS20["new"][("02", "vis20-02-metrics-plan")]["metadata"]["slideshow"] = {"slide_type": "slide"}
     assert ai3._pinned_vis20_layer_errors(base), "подмена metadata записи не поймана"
 
+
+
+
+def test_vis22_pinned_layer_guards(base, tmp_path):
+    """VIS-22 (specs/VIS-22.md, Т.4/§5 VIS-182): запись 11 изменённых ячеек 02/16 (план 02-0/16-0 и размещение легенд
+    02: 34/57/65/75/83/91/111, 16: 63/81), новых ячеек нет; счётчики VIS09C/VIS09F/VIS08A/VIS20/VIS17 прежние; слои
+    VIS09C/VIS09F/VIS08A/VIS20/VIS17/VIS22 и критерий 1 по 02 зелёные; детекторы: возврат source плана/легенд, пропажа
+    ячейки, подмена sha, лишняя новая ячейка, смена задачи — красные."""
+    import copy
+    assert VIS22_TASK == "VIS-22" and VIS22_KEYS == ["02", "16"]
+    recs = list(PINNED_EDITS_VIS22["cells"].values())
+    assert {r["task"] for r in recs} == {VIS22_TASK}
+    assert len(PINNED_EDITS_VIS22["cells"]) == 12 and not PINNED_EDITS_VIS22["new"]
+    assert ("02", "#0") in PINNED_EDITS_VIS22["cells"] and ("16", "gen000") in PINNED_EDITS_VIS22["cells"]
+    assert {"6Ef-yx3Tjbls", "uDE0R3oOeeMP", "iGIwYXzdEJtL", "JNAjYPDtFpqr", "wSztvHafQ2z0", "Cqjv9hNrZXpa",
+            "c100"} <= {cid for (k, cid) in PINNED_EDITS_VIS22["cells"] if k == "02"}
+    assert {"gen000", "gen048", "gen046", "b10d-funnel"} <= {cid for (k, cid) in PINNED_EDITS_VIS22["cells"] if k == "16"}
+    assert len(PINNED_EDITS_VIS09C) == 39 and len(PINNED_EDITS_VIS09F["cells"]) == 19 \
+        and len(PINNED_EDITS_VIS09F["new"]) == 2
+    assert len(PINNED_EDITS_VIS20["cells"]) == 14 and len(PINNED_EDITS_VIS20["new"]) == 9
+    assert len(PINNED_EDITS_VIS08A["cells"]) == 46 and len(PINNED_EDITS_VIS17) == 1
+    assert "02" in CORE_KEYS and "16" not in CORE_KEYS and "16" not in ADR_CORE
+    assert _pinned_vis22_layer_errors(base) == []
+    assert _pinned_vis20_layer_errors(base) == [] and _pinned_vis17_layer_errors(base) == []
+    assert _pinned_vis09c_layer_errors(base) == [] and _pinned_vis09f_layer_errors(base) == []
+    assert _pinned_vis08a_layer_errors(base) == [] and _pinned46_layer_errors(base) == []
+    assert core_files_errors(base, REPO, keys=["02"]) == []
+    # --- детекторы (мутанты в памяти)
+    rel02 = f"{_folder(base, '02')}/lecture.ipynb"
+    h02 = _head_nb(REPO, rel02)
+    rel16 = f"{_folder(base, '16')}/lecture.ipynb"
+    h16 = _head_nb(REPO, rel16)
+
+    mut = copy.deepcopy(h02)
+    mut["cells"][0]["source"] = ["# 02. Введение в тестирование гипотез и дизайн A/B\n",
+                                 "\n", "1. Идеальное тестирование.\n"]
+    errs = _pinned_vis22_layer_errors(base, late_nb={"02": mut})
+    assert errs and any("#0" in e for e in errs), errs
+
+    mut = copy.deepcopy(h02)
+    c = next(x for x in mut["cells"] if _cell_id(x) == "JNAjYPDtFpqr")
+    c["source"] = [ln.replace("bbox_to_anchor=(0.5, -0.82)", "bbox_to_anchor=(0.5, 0.98)") for ln in c["source"]]
+    errs = _pinned_vis22_layer_errors(base, late_nb={"02": mut})
+    assert errs and any("JNAjYPDtFpqr" in e for e in errs), errs
+
+    mut = copy.deepcopy(h16)
+    c = next(x for x in mut["cells"] if _cell_id(x) == "gen046")
+    c["source"] = [ln.replace("bbox_to_anchor=(0.5, -0.36)", "bbox_to_anchor=(0.5, 0.98)") for ln in c["source"]]
+    errs = _pinned_vis22_layer_errors(base, late_nb={"16": mut})
+    assert errs and any("gen046" in e for e in errs), errs
+
+    mut = copy.deepcopy(h02)
+    mut["cells"] = [c for c in mut["cells"] if _cell_id(c) != "Cqjv9hNrZXpa"]
+    errs = _pinned_vis22_layer_errors(base, late_nb={"02": mut})
+    assert errs and any("Cqjv9hNrZXpa" in e for e in errs), errs
+
+    ai2 = _load_module_copy()
+    ai2.PINNED_EDITS_VIS22["cells"][("02", "c100")]["sha256"] = "0" * 64
+    assert ai2._pinned_vis22_layer_errors(base), "подмена sha записи VIS-22 не поймана"
+    ai3 = _load_module_copy()
+    ai3.PINNED_EDITS_VIS22["new"][("02", "vis22-extra")] = {"task": VIS22_TASK}
+    assert ai3._pinned_vis22_layer_errors(base), "лишняя новая ячейка VIS-22 не поймана"
+    ai4 = _load_module_copy()
+    ai4.PINNED_EDITS_VIS22["cells"][("16", "gen000")]["task"] = "VIS-99"
+    assert ai4._pinned_vis22_layer_errors(base), "чужая задача в записи VIS-22 не поймана"

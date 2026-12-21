@@ -767,8 +767,10 @@ def _vis124_css_problems(css, base_css=None):
         problems.append('слайдовый CSS обрезает переполнение (overflow: hidden/clip)')
     if base_css is not None:
         base_block = _css_slide_block(base_css)
-        if set(_font_sizes(block)) != set(_font_sizes(base_block)):
-            problems.append('в слайдовом CSS изменился набор font-size')
+        # VIS-22: кеглей содержания два (title/body) + хром caption; lead удалён — набор font-size не растёт
+        allowed_fonts = {'var(--slide-font-title)', 'var(--slide-font-body)', 'var(--slide-font-caption)'}
+        if not set(_font_sizes(block)) <= allowed_fonts:
+            problems.append(f'в слайдовом CSS новые значения font-size: {sorted(set(_font_sizes(block)) - allowed_fonts)}')
         base_rules = _css_rules(base_block)
         cur_rules = _css_rules(block)
         for needle in ('data-layout="hero"', 'data-layout="columns"'):
@@ -809,7 +811,7 @@ def _vis124_js_problems(js, base_js=None):
             problems.append('contentOverflow() изменён')
     if not re.search(r'const SHRINK_STEP = 4;', js):
         problems.append('SHRINK_STEP автокегля изменён (не 4 px)')
-    if "const SHRINK_VARS = ['--slide-font-title', '--slide-font-lead', '--slide-font-body'];" not in js:
+    if "const SHRINK_VARS = ['--slide-font-title', '--slide-font-body'];" not in js:
         problems.append('SHRINK_VARS автокегля изменены')
     if vis09d._vis101_problems(js):
         problems.extend('VIS-101: ' + p for p in vis09d._vis101_problems(js))
@@ -866,8 +868,8 @@ def test_inv_vis124_structure_and_detectors():
 
 
 def _overflow_bounds_problems(facts, slug, n):
-    """VIS-124 (VIS-19): over ⊆ POST_OVERFLOW (=∅), over ⊂ PRE_OVERFLOW (VIS-09d, историческая граница); на
-    переполненных --slide-font-body == N (title = N+8, lead = N+4 — полы VIS-19, без KaTeX-пола); видимый
+    """VIS-124 (VIS-19/22): over ⊆ POST_OVERFLOW (=∅), over ⊂ PRE_OVERFLOW (VIS-09d, историческая граница); на
+    переполненных --slide-font-body == N (title = N+8 — полы VIS-22, lead удалён, без KaTeX-пола); видимый
     текст ≥ N × k; overflow != hidden."""
     problems = []
     over = {k for k, v in facts.items() if v['indicator']}
@@ -888,19 +890,16 @@ def _overflow_bounds_problems(facts, slug, n):
         if v['indicator']:
             body = float(v['body'].replace('px', ''))
             title = float(v['title'].replace('px', ''))
-            lead = float(v['lead'].replace('px', ''))
             if body != n:
                 problems.append(f'{slug}:{k}: переполнение не на N (body={v["body"]})')
             if title != n + 8:
                 problems.append(f'{slug}:{k}: title {v["title"]} != N+8 при переполнении')
-            if lead != n + 4:
-                problems.append(f'{slug}:{k}: lead {v["lead"]} != N+4 при переполнении')
     return problems
 
 
 def test_inv_124_browser_overflow_bounds(built_site, pilot_browser_facts):
     """VIS-124 (браузер, 02/16 все 39 слайдов, 1280×900, VIS-19): over(02) = ∅ и over(16) = ∅ (⊂ PRE_OVERFLOW);
-    на переполненных body == N, title == N+8, lead == N+4 (полы VIS-19); видимый текст ≥ N × k; overflow != hidden;
+    на переполненных body == N, title == N+8 (полы VIS-22, lead удалён); видимый текст ≥ N × k; overflow != hidden;
     на непереполненных после автокегля текст ≥ N × k; кап фигуры с текстом — 55% тела (из токена)."""
     n = _min_font()
     fig_text = _slide_tokens()['figure']['text_height'] / 100.0
@@ -940,7 +939,7 @@ def test_inv_124_browser_overflow_bounds(built_site, pilot_browser_facts):
     out = ROOT / 'site_out' / 'vis09e'
     out.mkdir(parents=True, exist_ok=True)
     summary = {s: {str(k): {'indicator': v['indicator'], 'body': v['body'], 'title': v['title'],
-                            'lead': v['lead'], 'minSize': v['minSize'], 'k': v['k'], 'katex': v['katex'],
+                            'minSize': v['minSize'], 'k': v['k'], 'katex': v['katex'],
                             'withText': pilot_browser_facts[(s, k)]['grid']['withText'],
                             'layout': pilot_browser_facts[(s, k)]['grid']['layout'],
                             'grid': pilot_browser_facts[(s, k)]['grid']['hasGrid'],
@@ -1098,7 +1097,7 @@ def test_inv_vis125_structure_data_and_detectors(built_site):
         assert slide['figures'] == 1, (n, slide['figures'])
     heroes = [(slug, s['n']) for slug in PILOT_DECK for s in datas[slug]['deck']['slides']
               if s['layout'] == 'hero']
-    assert heroes == [('l02', 6), ('l02', 7), ('l16', 10), ('l16', 15)], heroes
+    assert heroes == [('l02', 6), ('l02', 7), ('l02', 20), ('l16', 10), ('l16', 15)], heroes
     # 2-изображенческие l02[14/17/18] — text (остаётся)
     assert vis09c._vis82_problems(datas, env_dir, _slide_tokens()) == [], \
         vis09c._vis82_problems(datas, env_dir, _slide_tokens())
@@ -1327,7 +1326,7 @@ def test_inv_vis126_text_chars_without_url(built_site):
                 assert slide.get('layout') != 'hero', (slug, slide.get('n'), 'переезд в hero')
             if slide.get('layout') == 'hero':
                 heroes.append((slug, slide.get('n')))
-    assert heroes == [('l02', 6), ('l02', 7), ('l16', 10), ('l16', 15)], heroes
+    assert heroes == [('l02', 6), ('l02', 7), ('l02', 20), ('l16', 10), ('l16', 15)], heroes
     assert {c[:2] for c in crossings} <= {('l01', 29), ('l14', 14)}, crossings
     assert vis09c._vis82_problems(datas, env_dir, _slide_tokens()) == [], \
         vis09c._vis82_problems(datas, env_dir, _slide_tokens())[:5]
@@ -1624,7 +1623,7 @@ _VIS09D_F2_TITLES = {
     ('l16', 14): ('Что получилось', 'ATX H3'),
     ('l16', 15): ('Эффект малых исследований', 'предшествующий ATX H3'),
 }
-_VIS09D_F2_SHRUNK_OK = {'l02': {13}, 'l16': set()}  # VIS-20: измеренный Chrome-замер 02/16
+_VIS09D_F2_SHRUNK_OK = {'l02': set(), 'l16': set()}  # VIS-22: измеренный Chrome-замер 02/16 (сжатия нет)
 
 
 def _top_value(src, name):

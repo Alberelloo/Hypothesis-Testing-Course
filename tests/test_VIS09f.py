@@ -80,8 +80,9 @@ SCHEMA_VERSION = 2
 # f2: sha256 файлов ноутбуков 02/16 после разбивки/меток/metadata.id (замер после правки, 2026-12-20);
 # VIS-17: ноутбук 16 перевыполнен в ячейке b10d-estimate (figsize 13×11, легенда снаружи) — sha обновлён.
 VIS09F_NB_SHA = {
-    '02': '2670290ba8995fb2fa9bcf9c4c099e57af139fd259117a735b8e8e189e933785',
-    '16': 'b87d1fb72b6beeac60c029524771f508c93cfc622cb0e634583f49648b7bdf8f',
+    # VIS-22: ноутбуки 02/16 перевыполнены (легенды фигур наружу, outputs фигурных ячеек, тюнинг offset'ов)
+    '02': '5f9530926c76d982a1593ee9aae02b644d2553230393f7afc6ca217e8df3162c',
+    '16': 'f149786d471c251630cea7793497ec31fe49e3558974fb387790aa5bb81e2115',
 }
 # f2: sha256 source частей разбивки (Т.1 specs/VIS-09f.md, круг 2)
 VIS09F_SOURCES = {
@@ -249,7 +250,7 @@ VIS09D_F2_ALLOWED = {
     'fn:test_inv_vis100_detectors_steps_caption_removeproperty_and_overflow_caught',
     'fn:test_inv_vis100_browser_font_floor_on_overflow_slide', 'var:_FACTS_JS',
 }
-VIS09D_F2_SHRUNK_OK = {'l02': {13}, 'l16': set()}  # VIS-20: измеренный Chrome-замер 02/16
+VIS09D_F2_SHRUNK_OK = {'l02': set(), 'l16': set()}  # VIS-22: измеренный Chrome-замер 02/16 (сжатия нет)
 VIS13_REBASELINE_FNS = {
     '_figure_identity_problems', 'test_inv_vis79_figures_rebuilt_bytes_unchanged',
     'test_inv_79_detector_changed_svg_or_tool_sha_caught',
@@ -833,7 +834,7 @@ def _vis132_static_problems(js, css, adr47, tokens, base_b_src, cur_b_src):
         problems.append('app.css: появилось правило для .mtight')
     slide = tokens.get('slide') or {}
     font = slide.get('font') or {}
-    if set(font) != {'title', 'lead', 'body', 'caption', 'min'}:
+    if set(font) != {'title', 'body', 'caption', 'min'}:
         problems.append(f'design/tokens.json: slide.font изменён (новый токен?): {sorted(font)}')
     d8 = adr47.split('### D8', 1)[1].split('## Альтернативы', 1)[0] if '### D8' in adr47 else ''
     if '### D8' not in adr47:
@@ -951,8 +952,8 @@ def test_inv_vis132_browser_katex_floor_and_detector(built_site, tmp_path):
 # ---------------------------------------------------------------- VIS-133: hero по фактическому слоту
 
 def _vis133_static_problems(build_src, build_mod, tokens):
-    """VIS-133 (VIS-19): константы и формула hero в env/build.py, _cell_figure_count, «одно изображение»,
-    body_h = canvas.h − 2·pad − title·1.15 − pad/4 − footer.h − footer.gap = 851,6."""
+    """VIS-133 (VIS-19/22): константы и формула hero в env/build.py, _cell_figure_count, «одно изображение»,
+    body_h = canvas.h − 2·pad − title·1.15 − pad/4 − footer.h − footer.gap = 860,8 (VIS-22: title 48)."""
     problems = []
     slide = tokens.get('slide') or tokens
     canvas = slide['canvas']
@@ -960,22 +961,22 @@ def _vis133_static_problems(build_src, build_mod, tokens):
     footer = slide.get('footer') or {}
     body_h = (canvas['h'] - 2 * canvas['pad'] - font['title'] * 1.15 - canvas['pad'] / 4
               - footer.get('height', 44) - footer.get('gap', 12))
-    if abs(body_h - 851.6) > 1e-9:
-        problems.append(f'body_h по токенам {body_h} != 851,6')
+    if abs(body_h - 860.8) > 1e-9:
+        problems.append(f'body_h по токенам {body_h} != 860,8')
     if abs(canvas['w'] - 2 * canvas['pad'] - 1824) > 1e-9:
         problems.append(f'canvas.w − 2·pad != 1824: {canvas["w"] - 2 * canvas["pad"]}')
     if getattr(build_mod, 'SLIDE_HERO_HEIGHT_FRAC', None) != 0.65:
         problems.append('env/build.py: SLIDE_HERO_HEIGHT_FRAC != 0.65')
-    if getattr(build_mod, 'SLIDE_HERO_BODY_H', None) != 851.6:
-        problems.append('env/build.py: SLIDE_HERO_BODY_H != 851.6')
+    if getattr(build_mod, 'SLIDE_HERO_BODY_H', None) != 860.8:
+        problems.append('env/build.py: SLIDE_HERO_BODY_H != 860.8')
     if getattr(build_mod, 'SLIDE_FIG_VB', None) != 900.0:
         problems.append('env/build.py: SLIDE_FIG_VB != 900.0')
     if not hasattr(build_mod, '_cell_figure_count'):
         problems.append('env/build.py: нет _cell_figure_count')
     if not re.search(r'SLIDE_HERO_HEIGHT_FRAC\s*=\s*0\.65\b', build_src):
         problems.append('env/build.py: нет SLIDE_HERO_HEIGHT_FRAC = 0.65')
-    if not re.search(r'SLIDE_HERO_BODY_H\s*=\s*851\.6\b', build_src):
-        problems.append('env/build.py: нет SLIDE_HERO_BODY_H = 851.6')
+    if not re.search(r'SLIDE_HERO_BODY_H\s*=\s*860\.8\b', build_src):
+        problems.append('env/build.py: нет SLIDE_HERO_BODY_H = 860.8')
     flat = _flat(build_src)
     if "slot_w = min(limits['canvas_w'] - 2 * limits['canvas_pad'], SLIDE_HERO_HEIGHT_FRAC * SLIDE_HERO_BODY_H * aspect)" not in flat:
         problems.append('env/build.py: нет slot_w = min(canvas_w − 2·pad, frac·body_h·aspect)')
@@ -1104,12 +1105,13 @@ def _old_rule_heroes(datas, tokens):
 
 
 def test_inv_vis133_hero_formula_and_corpus(built_site):
-    """VIS-133 (VIS-19): константы/формула в build.py (body_h=851,6, слот ≤ 1824); в корпусе героев 4:
-    `l02[6]` (`c15`), `l02[7]` (`c18`), `l16[10]` (`gen048`), `l16[15]` (`b10d-funnel`), layouts 194/38/266/4;
-    по замороженному правилу PRE-VIS19 (N=24, pad=96, title=64, body_h=790,4, слот 1728) героев 2 —
-    `l02[7]`, `l16[10]`; переезд 2 — `l02[6]`, `l16[15]`; `l08[18]` — text (кегль × слот / 900 < 20);
-    `l02[20]` c100 и 02-14/17/18 (2 изображения) — text; синтетика (порог, 2 изображения, узкий/широкий
-    aspect, min_font None, cap 1824); детекторы мутантов build — красные."""
+    """VIS-133 (VIS-19/22): константы/формула в build.py (body_h=860,8, слот ≤ 1824); в корпусе героев 5:
+    `l02[6]` (`c15`), `l02[7]` (`c18`), `l02[20]` (`c100`; aspect 2,7015 после выноса легенды, tc 277 ≤ 280),
+    `l16[10]` (`gen048`), `l16[15]` (`b10d-funnel`), layouts 194/38/265/5; по замороженному правилу PRE-VIS19
+    (N=24, pad=96, title=64, body_h=790,4, слот 1728) героев 2 — `l02[7]`, `l16[10]`; переезд 3 — `l02[6]`,
+    `l02[20]`, `l16[15]`; `l08[18]` — text (кегль × слот / 900 < 20); 02-14/17/18 (2 изображения) — text;
+    синтетика (порог, 2 изображения, узкий/широкий aspect, min_font None, cap 1824); детекторы мутантов build —
+    красные."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
@@ -1125,14 +1127,14 @@ def test_inv_vis133_hero_formula_and_corpus(built_site):
             layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
             if s.get('layout') == 'hero':
                 heroes.append((slug, s['n']))
-    assert heroes == [('l02', 6), ('l02', 7), ('l16', 10), ('l16', 15)], \
-        f'hero в корпусе — l02[6], l02[7], l16[10], l16[15], а получено {heroes}'
-    assert layouts == {'title': 194, 'columns': 38, 'text': 266, 'hero': 4}, layouts
-    # по замороженному правилу PRE-VIS19 героев 2; переезд — 2 слайда
+    assert heroes == [('l02', 6), ('l02', 7), ('l02', 20), ('l16', 10), ('l16', 15)], \
+        f'hero в корпусе — l02[6], l02[7], l02[20], l16[10], l16[15], а получено {heroes}'
+    assert layouts == {'title': 194, 'columns': 38, 'text': 265, 'hero': 5}, layouts
+    # по замороженному правилу PRE-VIS19 героев 2; переезд — 3 слайда (VIS-22 добавил c100)
     old_heroes = sorted(_old_rule_heroes(datas, tokens))
     assert old_heroes == [('l02', 7), ('l16', 10)], f'по правилу PRE-VIS19 героев 2, факт {old_heroes}'
     moved = [h for h in heroes if h not in old_heroes]
-    assert moved == [('l02', 6), ('l16', 15)], moved
+    assert moved == [('l02', 6), ('l02', 20), ('l16', 15)], moved
     l08 = datas['l08']
     cells08 = {c['i']: c for c in l08['cells']}
     slide18 = l08['deck']['slides'][18]
@@ -1145,17 +1147,17 @@ def test_inv_vis133_hero_formula_and_corpus(built_site):
     assert aspect18 is not None and 0 < slot18 < 1824, (aspect18, slot18)
     assert font18 is not None and font18 >= 13.0 and font18 * slot18 / 900 < n, (font18, slot18)
     assert font18 * 1824 / 900 >= n, font18  # по полному слоту 1824 кегль бы прошёл
-    # l02: 02-14/17/18 (2 изображения) и c100 (слайд 20) — text; l02[6] (c15) и l02[7] (c18) — hero
+    # l02: 02-14/17/18 (2 изображения) — text; l02[6] (c15), l02[7] (c18) и l02[20] (c100 — VIS-22) — hero
     l02 = datas['l02']
     cells02 = {c['i']: c for c in l02['cells']}
-    for k in (14, 17, 18, 20):
+    for k in (14, 17, 18):
         s = l02['deck']['slides'][k]
         assert s['layout'] == 'text', (k, s)
-    for k in (6, 7):
+    for k in (6, 7, 20):
         assert l02['deck']['slides'][k]['layout'] == 'hero', l02['deck']['slides'][k]
     c100 = next(c for c in l02['cells'] if c.get('id') == 'c100')
     s_c100 = next(s for s in l02['deck']['slides'] if c100['i'] in s['cells'])
-    assert s_c100['layout'] == 'text', s_c100
+    assert s_c100['layout'] == 'hero', s_c100
     for n in (14, 17, 18):
         s = l02['deck']['slides'][n]
         fig_i = next(i for i in s['cells'] if _is_figure_cell(cells02[i]))
@@ -1163,12 +1165,12 @@ def test_inv_vis133_hero_formula_and_corpus(built_site):
     # синтетика
     n = tokens['font']['min']
     border = n * 900 / _hero_slot_w(2.0, tokens)
-    assert abs(border - 16.26) < 0.05
+    assert abs(border - 16.09) < 0.05
     low = _deck_of([_md_cell('# Слайд\n\nТезис'), _code_cell(_svg_output(200, 100, round(border - 0.1, 3)))])
     high = _deck_of([_md_cell('# Слайд\n\nТезис'), _code_cell(_svg_output(200, 100, round(border + 0.1, 3)))])
     assert low['slides'][0]['layout'] == 'text', low['slides'][0]
     assert high['slides'][0]['layout'] == 'hero', high['slides'][0]
-    # узкий aspect 1.778: font 13 → text (нужно ≥ 18,28); широкий aspect 3.9: font 12.6 → hero (слот 1824)
+    # узкий aspect 1.778: font 13 → text (нужно ≥ 18,09); широкий aspect 3.9: font 12.6 → hero (слот 1824)
     narrow = _deck_of([_md_cell('# Слайд\n\nТезис'), _code_cell(_svg_output(320, 180, 13))])
     assert narrow['slides'][0]['layout'] == 'text', narrow['slides'][0]
     wide = _deck_of([_md_cell('# Слайд\n\nТезис'), _code_cell(_svg_output(390, 100, 12.6))])
@@ -2123,8 +2125,15 @@ def _vis20_subset_problems(key, rel, closing):
     if [cid_of(c) for c in cur_rest] != [cid_of(c) for c in base_nb['cells']]:
         problems.append(f'{key}: состав/порядок ячеек вне новых VIS-20')
     else:
-        for b, h in zip(base_nb['cells'], cur_rest):
+        for i, (b, h) in enumerate(zip(base_nb['cells'], cur_rest)):
             cid = cid_of(b)
+            rid = cid if cid else f'#{i}'
+            rec22 = ai.PINNED_EDITS_VIS22['cells'].get((key, rid))
+            if rec22 is not None and _sha_src(h) == rec22['sha256']:
+                # VIS-22: source ровно sha слоя; metadata/id равны базе; outputs/execution_count свободны
+                if (b.get('metadata') or {}) != (h.get('metadata') or {}) or b.get('id') != h.get('id'):
+                    problems.append(f'{key}: {rid}: metadata/id изменены сверх VIS-22')
+                continue
             if cid in changed:
                 if _sha_src(h) != changed[cid]:
                     problems.append(f'{key}: {cid}: source не совпадает с VIS-20')
@@ -2140,6 +2149,9 @@ def _vis20_subset_problems(key, rel, closing):
                     if b.get(k) != h.get(k):
                         problems.append(f'{key}: {cid}: {k} изменён сверх VIS-20')
             elif b != h:
+                diff = {k for k in set(b) | set(h) if b.get(k) != h.get(k)}
+                if diff <= {'outputs', 'execution_count'}:
+                    continue   # VIS-22: outputs фигурных ячеек перевыполнены
                 problems.append(f'{key}: {cid}: ячейка изменена сверх VIS-20')
     new_cells = [c for c in cur_nb['cells'] if cid_of(c) in new_ids]
     if {cid_of(c) for c in new_cells} != new_ids:
@@ -2218,11 +2230,18 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
         r'|docs/decisions/(?:0034-lecture-environment|0047-visual-language|0048-slide-rules)\.md$'
         r'|reports/(?:coder|tester|reviewer)-VIS-20\.md$|reports/cycles/VIS-20-.*\.json$'
         r'|specs/VIS-20\.md$)')
+    # VIS-22: спека/тест/отчёты/фикстура задачи — не «замороженные» файлы VIS-09f
+    vis22_rx = re.compile(
+        r'^(?:specs/VIS-22\.md$|tests/test_VIS22\.py$'
+        r'|reports/(?:coder|tester|reviewer)-VIS-22\.md$|reports/cycles/VIS-22-.*\.json$'
+        r'|tests/fixtures/viz-figures-baseline\.json$)')
     bad = []
     for p in changed:
         if p.startswith('1. Дизайн и анализ экспериментов/') and p.endswith('.ipynb') \
                 and p not in pilots | vis17_pilots:
             bad.append(p)
+        elif vis22_rx.match(p):
+            continue
         elif vis19_rx.match(p):
             continue
         elif vis16_rx.match(p):
@@ -2527,7 +2546,7 @@ def test_inv_vis134_guards_not_weakened_and_detectors():
     mut_e = cur_e.replace("_VIS09D_F2_ALLOWED = {", "_VIS09D_F2_ALLOWED = {'fn:test_inv_vis100_x', ", 1)
     assert mut_e != cur_e
     assert _guard_problems(mut_e, cur_13, cur_b, cur_c, cur_env01, base_env01)
-    mut_e = cur_e.replace("_VIS09D_F2_SHRUNK_OK = {'l02': {13}, 'l16': set()}",
+    mut_e = cur_e.replace("_VIS09D_F2_SHRUNK_OK = {'l02': set(), 'l16': set()}",
                           "_VIS09D_F2_SHRUNK_OK = {'l02': {13, 22}, 'l16': set()}", 1)
     assert mut_e != cur_e
     assert _guard_problems(mut_e, cur_13, cur_b, cur_c, cur_env01, base_env01)

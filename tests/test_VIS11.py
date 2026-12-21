@@ -97,9 +97,12 @@ REBASE_REPLACEMENTS = (
     ('ревизия 11', 'ревизия 12'),
     ('ревизия 12', 'ревизия 13'),
     ('ревизия 13', 'ревизия 14'),
-    # VIS-18: пин ревизии ADR 0047 в VIS-22 читается из _facts.adr_revision(47), а не литералом (VIS-17: 14)
+    ('ревизия 14', 'ревизия 15'),
+    # VIS-18: пин ревизии ADR 0047 в VIS-22 читается из _facts.adr_revision(47), а не литералом (VIS-17/22: 14/15)
     ("'ревизия 14' in head.lower()", "f'ревизия {__import__(\"_facts\").adr_revision(47)}' in head.lower()"),
+    ("'ревизия 15' in head.lower()", "f'ревизия {__import__(\"_facts\").adr_revision(47)}' in head.lower()"),
     ('2026-12-18, ревизия 14)', '2026-12-18, ревизия ADR: _facts.adr_revision(47))'),
+    ('2026-12-18, ревизия 15)', '2026-12-18, ревизия ADR: _facts.adr_revision(47))'),
     ('D1–D7', 'D1–D8'),
     ('range(1, 8)', 'range(1, 9)'),
 )
@@ -195,9 +198,10 @@ def _show(rel, rev=SPEC_BASE):
 # ---------------------------------------------------------------- VIS-84: ADR 0034, D3.1
 
 def vis84_problems(adr34, build_src):
-    """VIS-84 (VIS-19): ADR 0034 — D3.1 «Колода презентации» на месте (после D3, до D4; D1–D8 не перенумерованы),
-    шапка «черновик … ревизия 7», пометка «что меняется относительно ревизии 3», состав D3.1 (503/513, 22/17,
-    44/23, layouts 202/38/259/4, hero в корпусе 4, l08[18] text, слот 1824/body_h 851,6) и согласие с env/build.py."""
+    """VIS-84 (VIS-19/22): ADR 0034 — D3.1 «Колода презентации» на месте (после D3, до D4; D1–D8 не перенумерованы),
+    шапка «черновик … ревизия 9», пометка «что меняется относительно ревизии 3», состав D3.1 (VIS-22: 502/512,
+    22/16, 53/36, layouts 194/38/265/5, hero в корпусе 5 — c100/l02[20] hero, l08[18] text, слот 1824/body_h 860,8,
+    футер = строка навигации; старые факты — исторические) и согласие с env/build.py."""
     import _facts
     rev34 = _facts.adr_revision(34)
     problems = []
@@ -234,13 +238,17 @@ def vis84_problems(adr34, build_src):
     for num in ('512', '502'):
         if num not in d31:
             problems.append(f'в D3.1 нет числа корпуса «{num}»')
-    cur_facts = d31.split('Исторический факт VIS-19', 1)[0]
+    cur_facts = d31.split('Исторический факт VIS-20', 1)[0]
     if '500' in cur_facts or '22/17' in cur_facts or '44/23' in cur_facts or '259/4' in cur_facts:
         problems.append('в текущих фактах D3.1 остались устаревшие числа VIS-19')
-    for phrase in ('02/16 marked', '22 auto', '53/36', 'hero в корпусе 4', '194/38/266/4', '1824', '851,6',
-                   '502', '512', '22/16', 'l16[15]'):
+    if '851,6' in cur_facts or '194/38/266/4' in cur_facts or 'hero в корпусе 4' in cur_facts:
+        problems.append('в текущих фактах D3.1 остались устаревшие числа VIS-20')
+    for phrase in ('02/16 marked', '22 auto', '53/36', 'hero в корпусе 5', '194/38/265/5', '1824', '860,8',
+                   '502', '512', '22/16', 'l16[15]', 'l02[20]', 'c100'):
         if phrase not in d31:
             problems.append(f'в D3.1 нет «{phrase}»')
+    if 'футер = строка навигации' not in d31.lower():
+        problems.append('D3.1 не называет футер = строка навигации (VIS-22)')
     if not re.search(r'l08\[18\][^\n]*text', d31):
         problems.append('в D3.1 нет факта l08[18] → text')
     if 'Вести' not in d31:
@@ -261,8 +269,8 @@ def vis84_problems(adr34, build_src):
         problems.append('в env/build.py нет data_split → marked')
     if '_deck_section' not in build_src:
         problems.append('в env/build.py нет _deck_section')
-    if not re.search(r'SLIDE_HERO_BODY_H\s*=\s*851\.6\b', build_src):
-        problems.append('в env/build.py нет SLIDE_HERO_BODY_H = 851.6')
+    if not re.search(r'SLIDE_HERO_BODY_H\s*=\s*860\.8\b', build_src):
+        problems.append('в env/build.py нет SLIDE_HERO_BODY_H = 860.8')
     return problems
 
 
@@ -295,6 +303,10 @@ def vis85_problems(adr47):
         elif not (m_d7.start() < m_d8.start() < m_alt.start()):
             problems.append('D8 не после D7 и не перед «Альтернативами»')
     hist = _section(adr47, r'^##\s+История ревизий\s*$', 2) or ''
+    if not re.search(r'^\|\s*15\s*\|\s*2026-12-21\s*\|[^\n]*D8[^\n]*\|[^\n]*VIS-22', hist, re.M):
+        problems.append('в «Истории ревизий» ADR 0047 нет строки 15 (2026-12-21) с D8 и VIS-22')
+    if not re.search(r'^\|\s*14\s*\|\s*2026-12-21\s*\|[^\n]*D3/D4[^\n]*\|[^\n]*VIS-17', hist, re.M):
+        problems.append('в «Истории ревизий» ADR 0047 нет строки 14 (2026-12-21) с D3/D4 и VIS-17')
     if not re.search(r'^\|\s*9\s*\|\s*2026-12-19\s*\|[^\n]*D8[^\n]*\|[^\n]*(?:VIS-09b|VIS-09c|VIS-11)', hist, re.M):
         problems.append('в «Истории ревизий» ADR 0047 нет строки 9 (2026-12-19) с D8 и VIS-09b/09c/11')
     if not re.search(r'^\|\s*10\s*\|\s*2026-12-20\s*\|[^\n]*D8[^\n]*\|[^\n]*VIS-09f', hist, re.M):
@@ -311,9 +323,9 @@ def vis85_problems(adr47):
         if term not in adr47:
             problems.append(f'в ADR 0047 потерян термин VIS-22 «{term}»')
     d8 = _section(adr47, r'^###\s+D8\b', level=3) or ''
-    for term in ('l16[15]', 'hero в корпусе 4'):
+    for term in ('l16[15]', '5 героев', 'c100', 'VIS-177', 'VIS-182'):
         if term not in d8:
-            problems.append(f'в D8 нет факта VIS-20 «{term}»')
+            problems.append(f'в D8 нет факта VIS-22 «{term}»')
     inv = _section(adr47, r'^##\s+Инварианты\s*$', 2) or ''
     if not re.search(rf'VIS-22:[^\n]*принято \(ревизия {rev47}\), D1–D8', inv):
         problems.append(f'строка VIS-22 в «Инвариантах» не «принято (ревизия {rev47}), D1–D8»')
@@ -323,10 +335,10 @@ def vis85_problems(adr47):
 # ---------------------------------------------------------------- VIS-86: D8 ↔ токены и код
 
 def vis86_problems(adr47, tokens, css, deck_js, build_src):
-    """VIS-86 (VIS-19): D8 согласован с design/tokens.json (числа читаются из токенов, не литералом теста) и
-    кодом: 17 объявлений --slide-* (значения = токенам) до `:root,`, k = min(vw/w, vh/h), transform: scale(k),
-    отрицания «код не показывается», «печать/PDF — нет», hero-слот min(1824, 0,65·body_h·aspect) / body_h 851,6 /
-    кегль ≥ N, «математика = текст»: .katex = var(--slide-font-body), KaTeX-пол 2N/hasKatex удалены."""
+    """VIS-86 (VIS-19/22): D8 согласован с design/tokens.json (числа читаются из токенов, не литералом теста) и
+    кодом: 15 объявлений --slide-* (значения = токенам) до `:root,`, k = min(vw/w, vh/h), transform: scale(k),
+    отрицания «код не показывается», «печать/PDF — нет», hero-слот min(1824, 0,65·body_h·aspect) / body_h 860,8 /
+    кегль ≥ N, «математика = текст»: .katex = var(--slide-font-body), KaTeX-пол 2N/hasKatex удалены. (VIS-22: 15 переменных --slide-*)."""
     problems = []
     d8 = _section(adr47, r'^###\s+D8\b', level=3)
     if d8 is None:
@@ -410,14 +422,14 @@ def vis86_problems(adr47, tokens, css, deck_js, build_src):
             problems.append(f'D8 не называет hero-кегль ≥ N = {n}')
     if 'slot_w = min(1824, 0,65·body_h·aspect)' not in d8:
         problems.append('D8 не называет формулу hero-слота slot_w = min(1824, 0,65·body_h·aspect)')
-    if 'body_h = 851,6' not in d8:
-        problems.append('D8 не называет body_h = 851,6')
+    if 'body_h = 860,8' not in d8:
+        problems.append('D8 не называет body_h = 860,8')
     if 'ровно одно изображение' not in d8:
         problems.append('D8 не требует ровно одно изображение')
     if not re.search(r'SLIDE_HERO_HEIGHT_FRAC\s*=\s*0\.65\b', build_src):
         problems.append('в env/build.py нет SLIDE_HERO_HEIGHT_FRAC = 0.65')
-    if not re.search(r'SLIDE_HERO_BODY_H\s*=\s*851\.6\b', build_src):
-        problems.append('в env/build.py нет SLIDE_HERO_BODY_H = 851.6')
+    if not re.search(r'SLIDE_HERO_BODY_H\s*=\s*860\.8\b', build_src):
+        problems.append('в env/build.py нет SLIDE_HERO_BODY_H = 860.8')
     if 'def _cell_figure_count(' not in build_src:
         problems.append('в env/build.py нет _cell_figure_count')
     if '_cell_figure_count' not in d8:
@@ -464,7 +476,7 @@ def vis87_problems(vis01, vis09a, vis09b):
     adr47 = ADR47.read_text(encoding='utf-8')
     if f'ревизия {rev47}' not in _head(adr47).lower():
         problems.append('ADR 0047: шапка не совпадает с _facts.adr_revision(47)')
-    old_literals = tuple(f'ревизия {n}' for n in range(8, 15))
+    old_literals = tuple(f'ревизия {n}' for n in range(8, 16))
     fn = _function_source(vis01, VIS22_FN)
     if fn is None:
         problems.append(f'в tests/test_VIS01.py нет {VIS22_FN}')
@@ -608,9 +620,9 @@ def test_vis84_detectors_mutants_are_caught():
     assert mutant != adr34
     assert any('marked' in p or 'M' in p for p in vis84_problems(mutant, build))
     # (4) шапка не «ревизия 7» (возврат к 6)
-    mutant = adr34.replace('(ревизия 8 [product-architecture.md]', '(ревизия 7 [product-architecture.md]', 1)
+    mutant = adr34.replace('(ревизия 9 [product-architecture.md]', '(ревизия 8 [product-architecture.md]', 1)
     assert mutant != adr34
-    assert any('ревизия 8' in p for p in vis84_problems(mutant, build))
+    assert any('ревизия 9' in p for p in vis84_problems(mutant, build))
     # (5) нет пометки «что меняется относительно ревизии 3»
     mutant = adr34.replace('8. **Что меняется относительно ревизии 3:**', '8. **Без пометки:**', 1)
     assert mutant != adr34
@@ -623,18 +635,18 @@ def test_vis84_detectors_mutants_are_caught():
     assert mutant != adr34
     assert any('устаревшие' in p or '500' in p for p in vis84_problems(mutant, build))
     # (6b) нет 44/23 и hero в корпусе 4/раскладок/слота
-    mutant = adr34.replace(d31, d31.replace('53/36', '44/23', 1), 1)
+    mutant = adr34.replace(d31, d31.replace('53/36', '44/23'), 1)
     assert mutant != adr34
-    assert any('53/36' in p for p in vis84_problems(mutant, build))
-    mutant = adr34.replace(d31, d31.replace('hero в корпусе 4', 'hero в корпусе 3'), 1)
+    assert any('53/36' in p or 'устаревшие' in p for p in vis84_problems(mutant, build))
+    mutant = adr34.replace(d31, d31.replace('hero в корпусе 5', 'hero в корпусе 3'), 1)
     assert mutant != adr34
-    assert any('hero в корпусе 4' in p for p in vis84_problems(mutant, build))
-    mutant = adr34.replace(d31, d31.replace('194/38/266/4', '202/38/259/4'), 1)
+    assert any('hero в корпусе 5' in p for p in vis84_problems(mutant, build))
+    mutant = adr34.replace(d31, d31.replace('194/38/265/5', '202/38/259/4'), 1)
     assert mutant != adr34
-    assert any('194/38/266/4' in p for p in vis84_problems(mutant, build))
-    mutant = adr34.replace(d31, d31.replace('851,6', '790,4'), 1)
+    assert any('194/38/265/5' in p or 'устаревшие' in p for p in vis84_problems(mutant, build))
+    mutant = adr34.replace(d31, d31.replace('860,8', '790,4'), 1)
     assert mutant != adr34
-    assert any('851,6' in p for p in vis84_problems(mutant, build))
+    assert any('860,8' in p or 'устаревшие' in p for p in vis84_problems(mutant, build))
     # (7) нет ссылки на ADR 0047 D6
     mutant = adr34.replace(d31, d31.replace('ADR 0047 D6', 'ADR 0047 D7'), 1)
     assert mutant != adr34
@@ -663,12 +675,13 @@ def test_vis85_detectors_mutants_are_caught():
     mutant = adr47.replace('### D8. Типографика слайда', '### Типографика слайда', 1)
     assert mutant != adr47
     assert any('D8' in p for p in vis85_problems(mutant))
-    # (2) убрана «ревизия 14» из шапки (возврат к 13)
+    # (2) убрана текущая ревизия из шапки (возврат к предыдущей)
+    rev = __import__('_facts').adr_revision(47)
     head = _head(adr47)
-    mutant_head = head.replace('ревизия 14', 'ревизия 13', 1)
+    mutant_head = head.replace(f'ревизия {rev}', f'ревизия {rev - 1}', 1)
     assert mutant_head != head
     mutant = adr47.replace(head, mutant_head, 1)
-    assert any('ревизия 14' in p for p in vis85_problems(mutant))
+    assert any(f'ревизия {rev}' in p for p in vis85_problems(mutant))
     # (3) убрана строка 9 истории ревизий
     mutant = re.sub(r'^\|\s*9\s*\|\s*2026-12-19\s*\|.*\n', '', adr47, count=1, flags=re.M)
     assert mutant != adr47
@@ -693,12 +706,16 @@ def test_vis85_detectors_mutants_are_caught():
     mutant = re.sub(r'^\|\s*14\s*\|\s*2026-12-21\s*\|.*\n', '', adr47, count=1, flags=re.M)
     assert mutant != adr47
     assert any('Истории ревизий' in p for p in vis85_problems(mutant))
+    # (3ж) убрана строка 15 истории ревизий (VIS-22)
+    mutant = re.sub(r'^\|\s*15\s*\|\s*2026-12-21\s*\|.*\n', '', adr47, count=1, flags=re.M)
+    assert mutant != adr47
+    assert any('Истории ревизий' in p for p in vis85_problems(mutant))
     # (4) потерян термин D2
     mutant = adr47.replace('Inter', 'Another')
     assert mutant != adr47
     assert any('Inter' in p for p in vis85_problems(mutant))
-    # (5) строка VIS-22 осталась на ревизии 13
-    mutant = adr47.replace('принято (ревизия 14), D1–D8', 'принято (ревизия 13), D1–D8', 1)
+    # (5) строка VIS-22 осталась на предыдущей ревизии
+    mutant = adr47.replace(f'принято (ревизия {rev}), D1–D8', f'принято (ревизия {rev - 2}), D1–D8', 1)
     assert mutant != adr47
     assert any('VIS-22' in p for p in vis85_problems(mutant))
 
@@ -764,7 +781,7 @@ def test_vis86_detectors_mutants_are_caught():
     # (10) D8: неверное число переменных --slide-*
     nvars = len({f'--slide-{path.split(".")[0]}-{path.split(".")[1].replace("_", "-")}'
                  for path, _ in _slide_pairs(tokens)})
-    mutant_d8 = d8.replace(f'{nvars} переменных', f'{nvars - 1} переменных', 1)
+    mutant_d8 = d8.replace(f'{nvars} переменных', f'{nvars - 1} переменных')
     assert mutant_d8 != d8
     assert any('переменных' in p for p in
                vis86_problems(adr47.replace(d8, mutant_d8, 1), tokens, css, deck_js, build))
@@ -782,7 +799,7 @@ def test_vis86_detectors_mutants_are_caught():
     assert mutant_d8 != d8
     assert any('slot_w' in p or 'min(1824' in p for p in
                vis86_problems(adr47.replace(d8, mutant_d8, 1), tokens, css, deck_js, build))
-    mutant_d8 = d8.replace('body_h = 851,6', 'b = 851,6', 1)
+    mutant_d8 = d8.replace('body_h = 860,8', 'b = 860,8')
     assert mutant_d8 != d8
     assert any('body_h' in p for p in
                vis86_problems(adr47.replace(d8, mutant_d8, 1), tokens, css, deck_js, build))

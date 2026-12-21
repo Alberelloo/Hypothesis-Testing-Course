@@ -86,7 +86,7 @@ STALE_FILES = (
     'tests/test_VIS11.py', 'tests/test_VIS16.py', 'tests/test_VIS19.py', 'tests/test_VIS20.py',
     'tests/test_VIS15.py',
 )
-OLD_REV_RX = re.compile(r"""['"]ревизия (?:8|9|10|11|12|13|14)['"]""")
+OLD_REV_RX = re.compile(r"""['"]ревизия (?:8|9|10|11|12|13|14|15)['"]""")
 PIN_FNS = (
     ('tests/test_VIS01.py', 'test_inv_4_vis22_adr_is_accepted_with_decisions', 'adr_revision(47)'),
     ('tests/test_VIS09a.py', 'vis25_adr_problems', 'adr_revision(47)'),
@@ -435,7 +435,7 @@ def test_vis156_adr_revision_from_header_and_pins():
     adr34 = _read('docs/decisions/0034-lecture-environment.md')
     adr48 = _read('docs/decisions/0048-slide-rules.md')
     rev47, rev34 = _facts.adr_revision(47), _facts.adr_revision(34)
-    assert rev47 == 14 and rev34 == 8
+    assert rev47 == 15 and rev34 == 9
     assert rev47 == _facts.adr_revision_of('\n'.join(adr47.splitlines()[:5]))
     assert rev34 == _facts.adr_revision_of('\n'.join(adr34.splitlines()[:5]))
     # шапка, последняя строка истории ревизий, строка VIS-22 и перекрёстные ссылки ADR 0048 — согласованы
@@ -443,12 +443,13 @@ def test_vis156_adr_revision_from_header_and_pins():
     assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
     hist = adr47.split('## История ревизий', 1)[1]
     rows = [ln for ln in hist.splitlines() if re.match(r'^\|\s*\d+\s*\|', ln)]
-    assert rows and re.match(rf'^\|\s*{rev47}\s*\|', rows[-1]) and 'VIS-17' in rows[-1]
+    assert rows and re.match(rf'^\|\s*{rev47}\s*\|', rows[-1]) and 'VIS-22' in rows[-1]
+    assert re.match(r'^\|\s*14\s*\|', rows[-2]) and 'VIS-17' in rows[-2]
     assert any(re.match(r'^\|\s*13\s*\|', ln) and 'VIS-20' in ln for ln in rows)
     inv = adr47.split('## Инварианты', 1)[1]
     assert re.search(rf'VIS-22:[^\n]*принято \(ревизия {rev47}\), D1–D8', inv)
-    # ADR 0048 в VIS-17 не менялся (спека §T.6) и ссылается на ADR 0047 D8 (ревизия 13) и ADR 0034 (ревизия 8)
-    assert '(ревизия 13)' in adr48 and f'(ревизия {rev34})' in adr48
+    # VIS-22: ADR 0048 — дополнение VIS-22 и ссылается на ADR 0047 D8 (ревизия 15) и ADR 0034 (ревизия 9)
+    assert '### VIS-22' in adr48 and f'(ревизия {rev47})' in adr48 and f'(ревизия {rev34})' in adr48
     for fn, name, token in PIN_FNS:
         body = _fn_source(_read(fn), name)
         assert body is not None and token in body and 'adr_revision' in body, (fn, name)

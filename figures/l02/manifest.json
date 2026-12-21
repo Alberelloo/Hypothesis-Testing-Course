@@ -1,7 +1,7 @@
 {
  "slug": "l02",
  "lesson": "02. Введение в тестирование гипотез и дизайн AB",
- "notebook_sha256": "2670290ba8995fb2fa9bcf9c4c099e57af139fd259117a735b8e8e189e933785",
+ "notebook_sha256": "5f9530926c76d982a1593ee9aae02b644d2553230393f7afc6ca217e8df3162c",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -23,58 +23,58 @@
   {
    "cell": "E2tV7JY0ibGs",
    "light": "E2tV7JY0ibGs-light.svg",
-   "light_sha256": "4bb534c113159d4dc5b24d6c05477de11af85b4c7ee52f83025a5733156a8226",
+   "light_sha256": "bbe925bd06cec836f8e244cc134b434873804acd78606416831253cb0d0183b8",
    "dark": "E2tV7JY0ibGs-dark.svg",
-   "dark_sha256": "6d75653e2665ae3abb75028f65d18a2aed11a9b4f17023877d20d4f7dc654094"
+   "dark_sha256": "38a25b20900b64f01d19a2b3b1ba36fba493485f7cf69e817b91c8a7943aa1fb"
   },
   {
    "cell": "2GdBVwDU2DAP",
    "light": "2GdBVwDU2DAP-light.svg",
-   "light_sha256": "b0a18ddd5949f02ddf2eb9fa6cac8b08e871eb070a4c96496409a6a68d09ff19",
+   "light_sha256": "5544b4d6829e8f37cb4ddc35bf281bec7781349644d1417b423dc910adaed783",
    "dark": "2GdBVwDU2DAP-dark.svg",
-   "dark_sha256": "34618e2e00499cb802825ea8dee6b63a58334dee976d4e70e08170d3766c75fc"
+   "dark_sha256": "a0d99749a6dd82b892cc2c261c34244d78846719251e9423c1fd5f38855eaa31"
   },
   {
    "cell": "uDE0R3oOeeMP",
    "light": "uDE0R3oOeeMP-light.svg",
-   "light_sha256": "c5fcd9872d71a719e778fc47ab9d0e5b458b0a834a6461bab8216ce22a12d8df",
+   "light_sha256": "dc898686a94927d4a748923503b2fa5017474651e9e17ce9aa95eaab303d6f7a",
    "dark": "uDE0R3oOeeMP-dark.svg",
-   "dark_sha256": "2516b70e5ba207d278ee7499f4929181e8efd17a8db6ee131af35c2e845828e5"
+   "dark_sha256": "3bec5881071d5190bb413cec8ca957088f7f211d53cc420c4ab069cb0061df02"
   },
   {
    "cell": "iGIwYXzdEJtL",
    "light": "iGIwYXzdEJtL-1-light.svg",
-   "light_sha256": "e39f8e36631e0cf4642d858cf4937cf4467f38e2a879cc1e73328d470db3d188",
+   "light_sha256": "2f64428e4c75108e670e8b070bacded6b3e271ee2d5dcc9a084b0be8052dbeb6",
    "dark": "iGIwYXzdEJtL-1-dark.svg",
-   "dark_sha256": "84fdc6f29ebcc29a4950c53e4f5fc926d7b082f24e8dcd478203ce2d22cc9aa2"
+   "dark_sha256": "c247c53f0df87fcc30d9804e4aa9ef73e37ea93557fd9018aeae826e517508dc"
   },
   {
    "cell": "iGIwYXzdEJtL",
    "light": "iGIwYXzdEJtL-2-light.svg",
-   "light_sha256": "36b7481e60be104ad4cf06c76e4e3a24bd8758d03445190dc0fa7976929fc01e",
+   "light_sha256": "f037cb303921e0d7e080926cbe4aad8f545d58ffd9098dd7c862d2f050254e2e",
    "dark": "iGIwYXzdEJtL-2-dark.svg",
-   "dark_sha256": "6baa1b3f070b058abcc1ecf05c67ca1353ca52bc7f6fb27fdd7e207b7ebea1a9"
+   "dark_sha256": "4c695cbc99fe92451ce95d4cbc11ac0088ba286c4f8fc1281b50699dacd0fe17"
   },
   {
    "cell": "JNAjYPDtFpqr",
    "light": "JNAjYPDtFpqr-light.svg",
-   "light_sha256": "4e86deb9b63558ae021d0ffbaa6abc99897af2c8e147bc06a03e9f666ad439f1",
+   "light_sha256": "5a5fbdf451697c81cf29860a35176d93938e66f3d61ed40c42cd1958f5f08b1a",
    "dark": "JNAjYPDtFpqr-dark.svg",
-   "dark_sha256": "c66b77dcb708ee5e4f250386c3deb8575bda1632574300dbfdcc45750cf8bdbc"
+   "dark_sha256": "080ac9c3b6e4c338b73205253bb5515e3dc1a6af005e01be1256bcc25eefb295"
   },
   {
    "cell": "wSztvHafQ2z0",
    "light": "wSztvHafQ2z0-1-light.svg",
-   "light_sha256": "1fd66c876b12085c2bcac3f9b67062e13855e2290c731085f16246a054a359a7",
+   "light_sha256": "0f2739fab66150b7dda1d494688cf95fb152807b3e987aa27aa684fce7f4a504",
    "dark": "wSztvHafQ2z0-1-dark.svg",
-   "dark_sha256": "5ea215d699f0ffd863e795763ba52ce965c4ec6fbd252ab9fe699bf9dc59b0fa"
+   "dark_sha256": "0fe8377f9a1f5c5b1a714116806cea543f62eca6f0360c60fe0c03e87ee07128"
   },
   {
    "cell": "wSztvHafQ2z0",
    "light": "wSztvHafQ2z0-2-light.svg",
-   "light_sha256": "a79a5c07f2783b04b8932ca05559ad5046c743645d3050e3cc290591df33e0b7",
+   "light_sha256": "3ea4f673f98d9c7cf8900fa3b8f04cec4e94663974e8dba5060934f5663c9604",
    "dark": "wSztvHafQ2z0-2-dark.svg",
-   "dark_sha256": "a28184894472e3ae005e65e4d5510928b8fabc3bfd9cad3d550dadd0cbee3dba"
+   "dark_sha256": "72ba423d096ec89660d5b13156c35ca567da7e30ac59f160bd60b919a9a69ce8"
   },
   {
    "cell": "c76",
@@ -86,16 +86,16 @@
   {
    "cell": "Cqjv9hNrZXpa",
    "light": "Cqjv9hNrZXpa-1-light.svg",
-   "light_sha256": "bc2d7d9a06f620077de7172301b508834b13c692099575daa24a0d18eb145a22",
+   "light_sha256": "fc212c79261df937a83d5d89200b90e32defb93c267f9ee90d1c7f143974246b",
    "dark": "Cqjv9hNrZXpa-1-dark.svg",
-   "dark_sha256": "022b91c7170c9800d517dab07bce59033c8b5b97d4b719d2ea1212d92be5ace9"
+   "dark_sha256": "845d8e1cb95bdfa9aaeac7c409c50014e724cb2b68f890e3f9f1c8b917af17c5"
   },
   {
    "cell": "Cqjv9hNrZXpa",
    "light": "Cqjv9hNrZXpa-2-light.svg",
-   "light_sha256": "d086a065a58977f249c054f2074a60d9942417c0a3b72937bfed46fc0f264ae8",
+   "light_sha256": "4f246bd31143541c577e7042bdb58fa1a97b21fee26b4b56af3a495446196199",
    "dark": "Cqjv9hNrZXpa-2-dark.svg",
-   "dark_sha256": "a3c593d502631e762cb4cac75f1cfe352164e0fafb9765a3fc090cd89a770043"
+   "dark_sha256": "a0ad3233428cd1c104f5736ea68fe62fbd51303ac1a747ce9849fec72edf10ce"
   },
   {
    "cell": "b14-plot",
@@ -107,9 +107,9 @@
   {
    "cell": "ccHNAKI-eeR2",
    "light": "ccHNAKI-eeR2-light.svg",
-   "light_sha256": "918254e3cdec09ff9b2ae4c77fd0f770556dae66d81bdb399508b5202bdb1c5e",
+   "light_sha256": "7e5ddf05418212bd4d118884d9d977b7fdfcca170d5ca8e49c41d12acdc01232",
    "dark": "ccHNAKI-eeR2-dark.svg",
-   "dark_sha256": "4ef125a62e86d41b5a0cf17233bd097d612d220f55b3bf1856b47dca5973199d"
+   "dark_sha256": "3624c2a0cd559b863a7bab2c8cf57dc6fb926d6c5b61d34b82177b48e134760b"
   },
   {
    "cell": "l02-peeking-pvalue",
@@ -128,9 +128,9 @@
   {
    "cell": "c100",
    "light": "c100-light.svg",
-   "light_sha256": "8d1c9348f0dfe500b026ad026383b3f8f0cad652d7c21d44ec9950eaecb16322",
+   "light_sha256": "dedd118654f5589f8c35aa64937d4495de1008df04823b51e242a5872bbc19d6",
    "dark": "c100-dark.svg",
-   "dark_sha256": "bac75f2b9abd1bc9f946a228709665d8515558d291401a6c4e6d4cb7cab51ef1"
+   "dark_sha256": "cd776bbd4e28a7a63758c07a0fd06e50212fae6335f1980d7da22dfb87fd005a"
   }
  ],
  "interact": [
@@ -598,8 +598,8 @@
     }
    },
    "first_text": "δ = 1, σ = 5, n = 500, α = 0.05 | Стандартная ошибка: 0.316 | мощность: 93.5% | MDE при мощности 80%: 0.786\n",
-   "t_first": 2.899779026000033,
-   "t_frames": 44.25589124800172,
+   "t_first": 3.886081884999953,
+   "t_frames": 59.80872992600007,
    "params": [
     {
      "name": "delta",
@@ -1102,8 +1102,8 @@
     }
    },
    "first_text": "Конверсия 10%, относительный MDE 5%, α = 0.05, мощность 80%\nНужно 115 520 пользователей: 57 760 в контроле и 57 760 в тесте.\nПри 10 000 пользователей в день это 12 дн.\n",
-   "t_first": 2.6663649049987725,
-   "t_frames": 20.745845633999124,
+   "t_first": 2.8674974279999788,
+   "t_frames": 24.689144200999976,
    "params": [
     {
      "name": "base_rate",
@@ -1145,5 +1145,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "2c87c3ef1f70c1042261b0d8059095e10f9fd3965435868f2ed67f5f75b77e21"
+ "cache_key": "382015cfc5dc95801c0f767a1018c92dab6606cf5e3a6d947225ac8474b7223d"
 }

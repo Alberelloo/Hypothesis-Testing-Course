@@ -62,46 +62,55 @@ python env/serve.py --root site_build/env   # ядро + раздача банд
 - **Выводы на слайдах (VIS-09f):** сырой `stream` и `execute_result` только с `text/plain` (число/repr) на
   слайдах не показываются (`deck.js::staticOutputs`); в чтении остаются. `display_data`, `error`,
   `execute_result` с `text/html` (таблицы) или изображением/plotly — показываются.
-- **Hero (VIS-09f, VIS-19):** `layout = hero` — ровно одна фигурная ячейка, ровно одно изображение,
+- **Hero (VIS-09f, VIS-19/22):** `layout = hero` — ровно одна фигурная ячейка, ровно одно изображение,
   `text_chars ≤ 280`, `aspect > 1.2` и кегль SVG в фактическом слоте не меньше N: `slot_w = min(1824,
-  0,65·body_h·aspect)` (`body_h = 851,6` px по токенам: 1080 − 2·48 − 56·1.15 − 12 − 44 − 12),
+  0,65·body_h·aspect)` (`body_h = 860,8` px по токенам: 1080 − 2·48 − 48·1.15 − 12 − 44 − 12),
   `кегль × slot_w / 900 ≥ 20`; если кегль неизвестен, условие кегля не отвергается; иначе фигура остаётся на
   слайде, layout — `text`. В корпусе при N=20 героев 4: `l02[6]` (`c15`), `l02[7]` (`c18`), `l16[10]`
-  (`gen048`), `l16[16]` (`b10d-funnel`); `l08[18]` — `text` (VIS-82/133).
-- **Математика = текст (VIS-19, VIS-163):** `.deck-canvas .katex` набран кеглем тела (`var(--slide-font-body)`,
-  32 px) — обычное тело; scoped-правила под кегль окружающего текста (круг 3): `[data-layout="title"] .deck-body
-  .katex` → `--slide-font-lead` (40), `.deck-body h1/h2/h3 .katex` → `--slide-font-title` (56), `.deck-body
-  h4/h5/h6 .katex` → `--slide-font-lead` (40), `.deck-title .katex` → `--slide-font-title` (56); только
-  `var(--slide-*)`, поэтому автоуменьшение тянет формулы. Computed `.katex` == computed текста контекста
-  (body 32, lead 40, title 56; сжатые `l02[10]` — 48/32/24, `l02[13]` — 52/36/28). Скрипты KaTeX (`.mtight`) —
-  естественно меньше: правила `.mtight` в вендорном `katex.min.css` нет, замер min = **0,7·base** (22,4/32);
-  правило для `.mtight` в `app.css` не добавляется, контроль ≥ 0,5·base и < base. KaTeX-пол `title ≥ 2N` и
-  `hasKatex` удалены. VIS-28 пересмотрен: видимый текст вне скриптов ≥ N·k, скрипты проверяются отдельно.
-- **Видимый заголовок (VIS-19, круг 2, правило 1):** `.deck-title` рендерится кеглем заголовка во всех раскладках:
+  (`gen048`), `l16[15]` (`b10d-funnel`); `l08[18]` — `text` (VIS-82/133).
+- **Математика = текст (VIS-19, VIS-163/22):** `.deck-canvas .katex` набран кеглем тела (`var(--slide-font-body)`,
+  32 px) — база и всё тело, в т.ч. h1–h6 и title-раскладка; scoped-правила «title-раскладка → lead», «h1–h3 →
+  title», «h4–h6 → lead» удалены (VIS-22); остаётся `.deck-title .katex` → `var(--slide-font-title)` (48).
+  Только `var(--slide-*)`, поэтому автоуменьшение тянет формулы. Computed `.katex` == computed текста контекста
+  (тело 32, заголовок 48; сжатые — из переменных). Скрипты KaTeX (`.mtight`) — естественно меньше: правила
+  `.mtight` в вендорном `katex.min.css` нет, замер min = **0,7·base**; правило для `.mtight` в `app.css` не
+  добавляется, контроль ≥ 0,5·base и < base. KaTeX-пол `title ≥ 2N` и `hasKatex` удалены. VIS-28 пересмотрен:
+  видимый текст вне скриптов ≥ N·k, скрипты проверяются отдельно.
+- **Видимый заголовок (VIS-19/22):** `.deck-title` рендерится кеглем заголовка во всех раскладках:
   `.deck-canvas .deck-title .markdown/p/li/h1–h3` → `font-size: var(--slide-font-title)` и `line-height: 1.15`,
-  `.deck-title .katex` → тот же кегль (иначе `.deck-canvas .markdown` перебивает заголовок кеглем тела);
-  вычисленный заголовок 56 px против тела 32; `body_h` замер = 852 ≈ 851,6.
-- **Холст и типографика (VIS-19):** фиксированный холст 1920×1080 (16:9) из токенов `slide.*`
-  (`design/tokens.json` → 17 переменных `--slide-*` в `env/css/app.css`); масштаб
-  `k = min(ширина окна / w, высота окна / h)`, `transform: scale(k)`, кегли заданы в px холста: заголовок 56,
-  подзаголовок 40, тело 32, подписи 20; минимальный кегль N = `slide.font.min` = 20 (= caption); поля 48;
-  футер `footer.height` 44 + `footer.gap` 12; `body_h = 851,6`. В окне уже `slide.canvas.min_width` —
-  сообщение «Нужен экран шире». Обе темы — общие с чтением (тот же `theme.js`).
-- **Футер (VIS-19, оксфордский):** на каждом слайде (включая `title`) после `.deck-body` строится `.deck-footer`
-  (grid `1fr auto 1fr`): `.deck-block` — поле `section` слайда из `data/<slug>.json` (ближайший ATX H2 среди
-  ячеек колоды с индексом ≤ первой ячейки слайда, иначе H1 там же, иначе `title`; `env/build.py::_deck_section`),
-  `.deck-progress` — `.deck-dots` (ровно столько `.deck-dot`, сколько слайдов в колоде; текущая
-  `.deck-dot-current` + `aria-current="step"`) и `.deck-num` «N / M». Футер вне `.deck-body` (в замер
-  переполнения и autoShrink не входит), номер не перекрывается `.deck-controls`.
-- **Автокегль при переполнении (VIS-09d, VIS-19):** если содержимое не влезает в холст, `deck.js` уменьшает
-  кегль текста ступенями по 4 px; полы: title `N + 2·4` = 28, lead `N + 4` = 24, body `N` = 20, caption (20)
-  не уменьшается, фигуры не масштабируются; на каждом шаге title > body и title ≥ lead ≥ body ≥ caption ≥ N.
+  `.deck-title .katex` → тот же кегль; вычисленный заголовок 48 px (сжатые — 44/40/36/32/28) против тела 32
+  (сжатые — 28/24/20); `title > body` строго. Единый кегль тела (VIS-22): `p, li, td, th, strong, em`, `h1–h6`
+  в теле, `pre, code` (включая inline), `.stream, .output, .error`, `.katex` — `var(--slide-font-body)`; хром
+  (футер, кнопки, overflow/draft/error) — `var(--slide-font-caption)` (20 = N).
+- **Холст и типографика (VIS-19/22):** фиксированный холст 1920×1080 (16:9) из токенов `slide.*`
+  (`design/tokens.json` → **15 переменных** `--slide-*` в `env/css/app.css`; `font-lead` и `layout-measure-chars`
+  удалены); масштаб `k = min(ширина окна / w, высота окна / h)`, `transform: scale(k)`, кегли заданы в px
+  холста: заголовок 48, тело 32, подписи 20; минимальный кегль N = `slide.font.min` = 20 (= caption); поля 48;
+  футер `footer.height` 44 + `footer.gap` 12; `body_h = 860,8`. В окне уже `slide.canvas.min_width` —
+  сообщение «Нужен экран шире». Обе темы — общие с чтением (тот же `theme.js`). Полная ширина строк (VIS-22):
+  `max-width`/`ch`-ограничения у текста нет (правило `measure_chars` удалено), `.markdown` тянется на всю
+  ширину `.deck-cell` (в `text` — 1824 = `body.clientWidth`). `title`-раскладка — левый край: `center` запрещён
+  везде, включая `[data-layout="title"]`; вертикальное центрирование остаётся.
+- **Футер = строка навигации (VIS-19/22):** на каждом слайде (включая `title`) после `.deck-body` строится
+  `.deck-footer` (grid `1fr auto 1fr`, height 44, margin-top 12, border-top): `.deck-block` — поле `section`
+  слайда из `data/<slug>.json` (ближайший ATX H2 среди ячеек колоды с индексом ≤ первой ячейки слайда, иначе H1
+  там же, иначе `title`; `env/build.py::_deck_section`), `.deck-progress` — `.deck-dots` (ровно столько
+  `.deck-dot`, сколько слайдов в колоде; текущая `.deck-dot-current` + `aria-current="step"`) и `.deck-num`
+  «N / M» по центру, `.deck-controls` (кнопки `.deck-prev`, `.deck-next`, `#deck-to-read`) — колонка 3 справа,
+  не `position: fixed`; `renderSlide()` кладёт тот же узел в футер (`footer.appendChild(controls)`), `buildLayer()`
+  — не в `layer`; кнопки `var(--slide-font-caption)` (20 = N), height 100 %, nowrap. Футер вне `.deck-body` (в
+  замер переполнения и autoShrink не входит); block-label, dots+номер и стрелки — одна строка, без пересечений.
+  На `deck-too-narrow` кнопки скрыты вместе с холстом (переключение в чтение — `#btn-slides`).
+- **Автокегль при переполнении (VIS-09d, VIS-19/22):** если содержимое не влезает в холст, `deck.js` уменьшает
+  кегль текста ступенями по 4 px; уменьшаются `--slide-font-title` и `--slide-font-body`; полы: title `N + 2·4`
+  = 28, body `N` = 20, caption (20) не уменьшается, фигуры не масштабируются; лестница 48/32 → 44/28 → 40/24 →
+  36/20 → 32/20 → 28/20, на каждом шаге title > body строго и body ≥ caption ≥ N.
   Кегль сбрасывается к дефолту на каждом рендере слайда (смена темы/ресайз пересчитывают заново). Пометка
   `.deck-overflow` «Переполнение…» остаётся только если содержимое не влезло и при исчерпании лестницы.
-- **Заполненность (VIS-19, VIS-161):** браузерная метрика
+- **Заполненность (VIS-19/22, VIS-161):** браузерная метрика
   `fill = (max_i(child.offsetTop + child.offsetHeight) − min_i(child.offsetTop)) / body.clientHeight` по
-  непустым `.deck-cell`; порог `slide.fill.min_ratio` 0,7; `title` в fill не входит. Измеренный
-  `FILL_BASELINE` 02/16 — реестр долга VIS-20 (тест `tests/test_VIS19.py`).
+  непустым `.deck-cell`; порог `slide.fill.min_ratio` 0,5 (VIS-22: перекалиброван под полную ширину строк);
+  `title` в fill не входит. Измеренный `FILL_BASELINE` 02/16 — ∅ (тест `tests/test_VIS19.py`).
 - **Повтор заголовка (VIS-09e):** ведущий ATX-заголовок H1–H6 или bold-лид (`**…**`/`__…__`) markdown-ячейки,
   совпадающий с титулом слайда (после пропуска пустых строк и нормализации: пробелы схлопнуты, хвостовая
   пунктуация `.:;!?` снята, регистр сохранён), в теле слайда не повторяется — титул показан один раз в
@@ -112,11 +121,14 @@ python env/serve.py --root site_build/env   # ядро + раздача банд
   var(--figure-aspect, 1.6)))` = до 55% тела; сетка 2 фигур одной code-ячейки (`.deck-figure-grid`/
   `.deck-figure-col`, `repeat(var(--slide-layout-columns-max), minmax(0, 1fr))`) — тот же кап и ширина
   колонки; hero — 65cqh; без текста — 100cqh; `max-height` и обрезки фигур нет. Текст по умолчанию —
-  `text-align: left`; `center` только у `[data-layout="title"]`. Вложенные списки markdown-it (`li > ul/ol`,
+  `text-align: left`; `center` запрещён везде (VIS-22, включая `[data-layout="title"]`). Вложенные списки markdown-it (`li > ul/ol`,
   `li + li`, `li::marker` muted) отображаются; `render.js` не менялся. Долг VIS-20 (принятый реестр):
   `FIGURE_TEXT_DEBT = {'l02': {14, 17, 18}}` — у сеток 2 фигур текст выше блока фигуры (346/346/276 против
   355/443/443); 16-13 — 558 px = 62vh (глобальное `figure[data-aspect="tall"]`), 65,5% тела — факт, не
   100cqh-ветка.
+- **Легенды фигур 02/16 наружу (VIS-22):** у фигур слайдов 02/16 все группы `legend_*` вынесены за оси
+  (под оси/справа, `tight_layout`), метки, handles, цвета и числа не менялись; перевыгонка только 02 и 16,
+  `tool_sha256` прежний. Инварианты VIS-177…VIS-182 — `tests/test_VIS22.py`.
 - **Колода (`deck`):** для всех занятий `deck` лежит в `data/<slug>.json` рядом с моделью чтения `slides`
   (модель чтения не меняется), поле `deck_slides` — в `env/manifest.json::lessons[*]`. Для авторазбивки
   (`split: "auto"`, пока все 24 занятия) колода — черновая 1:1 проекция слайдов чтения: в виде «Слайды»

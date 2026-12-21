@@ -349,7 +349,6 @@ _MEASURE_JS = r"""(() => {
   const titleEl = canvas.querySelector('.deck-title');
   return {
     title: cs.getPropertyValue('--slide-font-title').trim(),
-    lead: cs.getPropertyValue('--slide-font-lead').trim(),
     bodyFont: cs.getPropertyValue('--slide-font-body').trim(),
     contentBottom,
     bodyClientHeight: body ? body.clientHeight : null,
@@ -536,8 +535,8 @@ def test_inv_vis137_browser_cold_deep_link_l11_5(built_site):
             assert after['hash'] == '#l11', after['hash']
             assert _overflow_present(after), f'l11[5]: переполнения после fonts.loaded нет: {after}'
             assert after['indicator'] is True, f'l11[5]: индикатор после fonts.loaded не показан: {after}'
-            assert (after['title'], after['lead'], after['bodyFont']) == (
-                f'{n + 8}px', f'{n + 4}px', f'{n}px'), f'l11[5]: полы VIS-19 не достигнуты: {after}'
+            assert (after['title'], after['bodyFont']) == (
+                f'{n + 8}px', f'{n}px'), f'l11[5]: полы VIS-22 (title N+8, body N) не достигнуты: {after}'
             facts = {
                 'before': {k: before[k] for k in ('title', 'bodyFont', 'contentBottom', 'bodyClientHeight',
                                                   'indicator', 'fonts', 'search', 'hash')},
@@ -598,8 +597,8 @@ def test_inv_vis137_browser_warm_path(built_site):
             f11 = _warm_measure(env26, cdp, origin, 'l11', 'cell-17', 5)
     assert f11['indicator'] is True, f'тёплый l11[5]: индикатор не показан: {f11}'
     assert _overflow_present(f11), f'тёплый l11[5]: переполнение не найдено: {f11}'
-    assert (f11['title'], f11['lead'], f11['bodyFont']) == (
-        f'{n + 8}px', f'{n + 4}px', f'{n}px'), f'тёплый l11[5]: полы VIS-19 не достигнуты: {f11}'
+    assert (f11['title'], f11['bodyFont']) == (
+        f'{n + 8}px', f'{n}px'), f'тёплый l11[5]: полы VIS-22 (title N+8, body N) не достигнуты: {f11}'
     facts = {
         'warm_l11_5': {k: f11[k] for k in ('title', 'bodyFont', 'contentBottom', 'bodyClientHeight',
                                            'indicator', 'search', 'hash', 'k')},

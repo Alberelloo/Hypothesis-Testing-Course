@@ -332,7 +332,7 @@ def test_vis25_no_vesti_product_features_are_negated():
 
 
 def test_vis25_spec_consistent_with_adr0047_d6():
-    """VIS-25 (контентный): спека ссылается на ADR 0047 D6 и согласована с ним (ревизия 14, «Вести» не возвращаются,
+    """VIS-25 (контентный): спека ссылается на ADR 0047 D6 и согласована с ним (ревизия 15, «Вести» не возвращаются,
     «Слайды» и переключение с чтением, строка 6 истории ревизий)."""
     problems = vis25_adr_problems(SPEC.read_text(encoding='utf-8'), ADR.read_text(encoding='utf-8'))
     assert problems == [], problems

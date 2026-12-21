@@ -87,19 +87,17 @@
   --slide-canvas-h: 1080px;
   --slide-canvas-pad: 48px;
   --slide-canvas-min-width: 1280px;
-  --slide-font-title: 56px;
-  --slide-font-lead: 40px;
+  --slide-font-title: 48px;
   --slide-font-body: 32px;
   --slide-font-caption: 20px;
   --slide-font-min: 20px;
   --slide-hero-max-text-chars: 280;
   --slide-hero-min-aspect: 1.2;
   --slide-layout-columns-max: 2;
-  --slide-layout-measure-chars: 70;
   --slide-footer-height: 44px;
   --slide-footer-gap: 12px;
   --slide-figure-text-height: 55;
-  --slide-fill-min-ratio: 0.7;
+  --slide-fill-min-ratio: 0.5;
 }
 /* @tokens:slide:end */
 
@@ -111,7 +109,11 @@
    Печати/PDF нет (VIS-37). max-height у фигур нет (ENV-27): фигуру вписывает слот-контейнер.
    Переполнение тела не обрезается (overflow не hidden) и не масштабируется ниже N — его показывает .deck-overflow.
    VIS-19 (ADR 0048): шкала 56/40/32/20/20, pad 48, футер block-label/dots/номер (44 + gap 12), фигура 55% тела
-   с текстом, .katex = body (скрипты — естественные 0.5em), left-align по умолчанию, вложенные списки. */
+   с текстом, .katex = body (скрипты — естественные 0.5em), left-align по умолчанию, вложенные списки.
+   VIS-22 (ADR 0048, дополнение): шкала 48/32/20/20 без lead, единый кегль тела 32 (h1–h6/pre/code/.katex в теле —
+   body), заголовок 48, хром (футер/кнопки/overflow/draft/error) — caption 20; футер = строка навигации
+   (.deck-controls — колонка 3 сетки футера, не fixed); полная ширина строк (нет measure_chars/max-width/ch);
+   title-раскладка — левый край (вертикальное центрирование остаётся). */
 #btn-slides {
   position: fixed;
   right: 3.4rem;
@@ -184,9 +186,9 @@ body.slides-view #btn-toc { display: none; }
   text-align: left;
 }
 .deck-cell { margin: 0; min-width: 0; }
-/* VIS-19: оксфордский футер — блок-подпись слева, точки и номер по центру, правая колонка пустая
-   (фиксированные .deck-controls справа-снизу не перекрывают номер). Вне .deck-body: в замер переполнения
-   не входит, высота и отступ зарезервированы flex-ом. */
+/* VIS-19/22: футер — строка навигации: блок-подпись слева (колонка 1), точки и номер по центру (колонка 2),
+   стрелки (.deck-controls) справа (колонка 3) в той же строке внутри холста. Вне .deck-body: в замер
+   переполнения не входит, высота и отступ зарезервированы flex-ом. */
 .deck-footer {
   flex: none;
   align-self: stretch;
@@ -248,23 +250,22 @@ body.slides-view #btn-toc { display: none; }
 .deck-canvas p,
 .deck-canvas li,
 .deck-canvas td,
-.deck-canvas th {
+.deck-canvas th,
+.deck-canvas strong,
+.deck-canvas em {
   font-family: var(--font);
   font-size: var(--slide-font-body);
 }
+/* VIS-22 (правило 2 заказчика): единый кегль тела — заголовки h1–h6 внутри тела равны body (иерархия только
+   «заголовок слайда > текст»); pre/code (включая inline)/.stream/.output/.error — тоже body. */
 .deck-canvas h1,
 .deck-canvas h2,
-.deck-canvas h3 {
-  font-family: var(--font);
-  font-size: var(--slide-font-title);
-  line-height: 1.15;
-  margin: 0.2em 0 0.3em;
-}
+.deck-canvas h3,
 .deck-canvas h4,
 .deck-canvas h5,
 .deck-canvas h6 {
   font-family: var(--font);
-  font-size: var(--slide-font-lead);
+  font-size: var(--slide-font-body);
   line-height: 1.2;
   margin: 0.2em 0 0.3em;
 }
@@ -273,22 +274,13 @@ body.slides-view #btn-toc { display: none; }
 .deck-canvas .stream,
 .deck-canvas .output,
 .deck-canvas .error {
-  font-size: var(--slide-font-caption);
+  font-size: var(--slide-font-body);
 }
-/* VIS-19: математика = текст (правило 15): база формулы как body; скрипты KaTeX естественно меньше
-   (замер min .mtight = 0,7·base, 22,4/32; правила .mtight в вендорном katex.min.css нет) — здесь правила
-   для скриптов не добавляются (контроль ≥ 0,5·base и < base). */
+/* VIS-19/22: математика = текст (правило 15): база формулы как body (в теле — везде, в т.ч. в h1–h6 и
+   title-раскладке); скрипты KaTeX естественно меньше (замер min .mtight = 0,7·base, 22,4/32; правила .mtight
+   в вендорном katex.min.css нет) — здесь правила для скриптов не добавляются (контроль ≥ 0,5·base и < base).
+   Scoped-правила «title-раскладка → lead», «h1–h3 → title», «h4–h6 → lead» удалены (VIS-22). */
 .deck-canvas .katex { font-size: var(--slide-font-body); }
-/* VIS-19 круг 3 (правило 15): формула = кегль окружающего текста (computed): title-раскладка — lead,
-   заголовки тела h1–h3 — title, h4–h6 — lead, обычное тело — body; .deck-title .katex — title (ниже).
-   Только var(--slide-*), поэтому автоуменьшение кеглей тянет формулы за собой. */
-.deck-canvas[data-layout="title"] .deck-body .katex { font-size: var(--slide-font-lead); }
-.deck-canvas .deck-body h1 .katex,
-.deck-canvas .deck-body h2 .katex,
-.deck-canvas .deck-body h3 .katex { font-size: var(--slide-font-title); }
-.deck-canvas .deck-body h4 .katex,
-.deck-canvas .deck-body h5 .katex,
-.deck-canvas .deck-body h6 .katex { font-size: var(--slide-font-lead); }
 /* VIS-19: вложенные списки markdown-it (правило 7): отступ и зазор, маркер — muted. */
 .deck-canvas .markdown ul,
 .deck-canvas .markdown ol {
@@ -299,24 +291,17 @@ body.slides-view #btn-toc { display: none; }
 .deck-canvas .markdown li > ul,
 .deck-canvas .markdown li > ol { margin: 0.2em 0 0; padding-left: 1.3em; }
 .deck-canvas .markdown li::marker { color: var(--muted); }
-/* VIS-19: центрирование — только явная раскладка title; футер остаётся внизу (margin auto у title/body). */
-.deck-canvas[data-layout="title"] {
-  align-items: center;
-  text-align: center;
-}
+/* VIS-19/22: title-раскладка — левый край (правило 12 заказчика), вертикальное центрирование остаётся
+   (margin auto у title/body); без align-items:center — title/body тянутся на всю ширину тела. */
+.deck-canvas[data-layout="title"] { text-align: left; }
 .deck-canvas[data-layout="title"] .deck-title { margin-top: auto; }
 .deck-canvas[data-layout="title"] .deck-body {
   flex: 0 1 auto;
-  align-items: center;
   margin-bottom: auto;
   container-type: normal;
-  text-align: center;
+  text-align: left;
 }
-.deck-canvas[data-layout="title"] .markdown,
-.deck-canvas[data-layout="title"] .deck-title { text-align: center; }
 .deck-canvas[data-layout="title"] .deck-footer { text-align: left; }
-.deck-canvas[data-layout="title"] p,
-.deck-canvas[data-layout="title"] li { font-size: var(--slide-font-lead); }
 /* VIS-19 круг 2 (правило 1 — видимая иерархия): заголовок рендерится кеглем заголовка во всех раскладках
    (title/text/columns/hero). .deck-title оборачивает .markdown, иначе его перебивает
    .deck-canvas .markdown { font-size: body }. Математика в заголовке — кегль заголовка; в теле — body. */
@@ -328,16 +313,15 @@ body.slides-view #btn-toc { display: none; }
 .deck-canvas .deck-title h3,
 .deck-canvas .deck-title .katex { font-size: var(--slide-font-title); }
 /* line-height заголовка — 1.15 (как .deck-title), иначе .markdown приносит 1.35 и заголовок «толще»:
-   body_h = 1080 − 2·48 − 56·1.15 − 12 − 44 − 12 = 851,6 сходится с формулой hero-слота. */
+   body_h = 1080 − 2·48 − 48·1.15 − 12 − 44 − 12 = 860,8 сходится с формулой hero-слота (VIS-22). */
 .deck-canvas .deck-title .markdown,
 .deck-canvas .deck-title p,
 .deck-canvas .deck-title li,
 .deck-canvas .deck-title h1,
 .deck-canvas .deck-title h2,
 .deck-canvas .deck-title h3 { line-height: 1.15; }
-.deck-canvas[data-layout="text"] .deck-body .markdown {
-  max-width: calc(var(--slide-layout-measure-chars) * 1ch);
-}
+/* VIS-22 (правило 4 заказчика): полная ширина строк — ограничение measure_chars/max-width/ch удалено,
+   .markdown тянется на всю ширину .deck-cell (в text — на всю ширину тела 1824). */
 .deck-canvas[data-layout="columns"] .deck-body {
   display: grid;
   grid-template-columns: repeat(var(--slide-layout-columns-max), minmax(0, 1fr));
@@ -435,22 +419,30 @@ body.slides-view #btn-toc { display: none; }
   font-family: var(--font);
   font-size: var(--slide-font-caption);
 }
+/* VIS-22: .deck-controls — не fixed, а колонка 3 сетки .deck-footer (строка навигации внутри холста):
+   кнопки справа на одной вертикальной оси с block-label и dots+номером; кегль кнопок — caption (20 = N),
+   высота 100% строки (44 холста = 29,3 CSS px на 1280×720 ≥ 24 px цели нажатия), nowrap. */
 .deck-controls {
-  position: fixed;
-  right: 1rem;
-  bottom: 1rem;
-  z-index: 55;
+  grid-column: 3;
+  justify-self: end;
   display: flex;
-  gap: 0.5rem;
+  align-items: center;
+  gap: 0.5em;
+  height: 100%;
 }
 .deck-controls button {
   font: inherit;
+  font-size: var(--slide-font-caption);
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 0.3rem 0.7rem;
+  padding: 0 0.7em;
+  height: 100%;
+  box-sizing: border-box;
+  line-height: 1;
   cursor: pointer;
+  white-space: nowrap;
 }
 .deck-controls button:hover { border-color: var(--muted); }
 .deck-narrow {
@@ -462,7 +454,7 @@ body.slides-view #btn-toc { display: none; }
   padding: var(--slide-canvas-pad);
   color: var(--text);
   font-family: var(--font);
-  font-size: var(--slide-font-lead);
+  font-size: var(--slide-font-body);
   text-align: left;
 }
 .deck-layer.deck-too-narrow .deck-narrow { display: flex; }

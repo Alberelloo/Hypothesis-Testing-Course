@@ -75,7 +75,7 @@
     ],
     "duplicate_b2_above_threshold": 6
   },
-  "fingerprint": "21297b0d1d93f5ef0c68840f3f2c80ae8bab274fa60f6a4dd08abf90e5acb633",
+  "fingerprint": "7b164b18b6df6b0cefae96637243515b5183d24ace1212e77ad6930041eca1d0",
   "lessons": {
     "l01": {
       "aspect_non_d3": 9,
@@ -95,7 +95,7 @@
       "static_svg": 12
     },
     "l02": {
-      "aspect_non_d3": 16,
+      "aspect_non_d3": 12,
       "aspect_non_d3_interact": 20,
       "duplicate_static_interact": 0,
       "foreign_color_figures": 0,
@@ -826,7 +826,7 @@
   "violations": {
     "aspect_non_d3": {
       "interact": 375,
-      "static": 145
+      "static": 141
     },
     "duplicate_static_interact": 9,
     "foreign_color": {
