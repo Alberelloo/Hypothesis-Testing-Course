@@ -79,7 +79,7 @@ DECK_SLIDES_TOTAL = 502
 SCHEMA_VERSION = 2
 # f2: sha256 файлов ноутбуков 02/16 после разбивки/меток/metadata.id (замер после правки, 2026-12-20)
 VIS09F_NB_SHA = {
-    '02': 'c89c2aba7d467a4a96e36c1e5f51962a210600061ddcefcd2f98acb1b643bc06',
+    '02': '58e717ae6c410a50896e16f1468e91d740424a9be76dac1a38ecbae8fe1fe4d4',
     '16': 'dd0dee3012ae21819abf1310be9522c418dfe761e384139647049109fbdaae4c',
 }
 # f2: sha256 source частей разбивки (Т.1 specs/VIS-09f.md, круг 2)
@@ -713,7 +713,7 @@ _SLIDE_FACTS_JS = r"""(() => {
 
 def test_inv_vis130_browser_slides_and_reading(built_site, tmp_path):
     """VIS-130 (браузер, 02/16 все 39 слайдов, 1280×900, f2): нет pre.stream/pre.output на слайдах; over(02) = ∅,
-    over(16) = ∅; 02-11 без 0.16679780437430508 и с «115 520»; 16-13 с forest; в чтении #cell-39 есть
+    over(16) = ∅; 02-11 без 0.16679780437430508 и с «115 520»; 16-13 с forest; в чтении #cell-44 есть
     pre.output с 0.16679780437430508 и pre.stream; детектор: бандл с identity staticOutputs (stream/
     execute_result возвращены на слайды) — 02-11 снова показывает сырое число, 02-17/18/20 переполнены."""
     env26 = _browser()
@@ -752,10 +752,10 @@ def test_inv_vis130_browser_slides_and_reading(built_site, tmp_path):
                 problems.append(f'l16[13]: forest-фигура не видна: {s1613["imgs"]}')
             # чтение: outputs остаются в DOM
             cdp.call('Page.navigate', {'url': f'{origin}/read.html#l02'})
-            assert env26._wait(cdp, "document.querySelector('#cell-39') !== null", timeout=40), 'чтение l02 не открылось'
+            assert env26._wait(cdp, "document.querySelector('#cell-44') !== null", timeout=40), 'чтение l02 не открылось'
             env26._wait(cdp, "document.fonts.status === 'loaded'", timeout=20)
             read_facts = env26._evaluate(cdp, r"""(() => {
-              const cell = document.querySelector('#cell-39');
+              const cell = document.querySelector('#cell-44');
               if (!cell) return null;
               const outs = Array.from(cell.querySelectorAll('pre.output')).map((p) => p.textContent);
               return {
@@ -765,9 +765,9 @@ def test_inv_vis130_browser_slides_and_reading(built_site, tmp_path):
               };
             })()""")
             if not read_facts or not read_facts['hasRaw']:
-                problems.append(f'чтение l02 #cell-39: нет pre.output с 0.16679780437430508: {read_facts}')
+                problems.append(f'чтение l02 #cell-44: нет pre.output с 0.16679780437430508: {read_facts}')
             if not read_facts or read_facts['streams'] < 1:
-                problems.append(f'чтение l02 #cell-39: нет pre.stream: {read_facts}')
+                problems.append(f'чтение l02 #cell-44: нет pre.stream: {read_facts}')
     # детектор VIS-130: бандл с identity staticOutputs (stream/execute_result возвращены на слайды) —
     # 02-11 снова показывает сырое число, 02-17/18/20 снова переполнены
     identity = _mutant_env(
@@ -792,9 +792,12 @@ def test_inv_vis130_browser_slides_and_reading(built_site, tmp_path):
         problems.append('детектор VIS-130: identity staticOutputs не вернул сырое число на 02-11')
     # VIS-19: при шкале 56/40/32/20 и фигуре 55% сырой stream переполняет 02-11 и 02-20 (02-17/18
     # влезают — измерено); детектор по-прежнему не вакуумен: сырое число видно на 02-11, переполнение — на 11/20
-    for k in (11, 20):
-        if not mut_facts[f'l02[{k}]']['indicator']:
-            problems.append(f'детектор VIS-130: identity staticOutputs не дал переполнения 02-{k}')
+    # VIS-20: измерено — identity staticOutputs даёт переполнение на 02-20 (02-11/17/18 влезают);
+    # не-вакуумность держится сырым числом на 02-11 и переполнением 02-20
+    if not mut_facts['l02[20]']['indicator']:
+        problems.append('детектор VIS-130: identity staticOutputs не дал переполнения 02-20')
+    if not any(mut_facts[f'l02[{k}]']['indicator'] for k in (11, 17, 18, 20)):
+        problems.append('детектор VIS-130: identity staticOutputs не дал переполнения ни на одном слайде')
     summary = {
         'over_l02': over02, 'over_l16': over16,
         'l02_11': {k: facts['l02[11]'][k] for k in ('rawNum', 'has115520', 'stream', 'output')},
@@ -2554,7 +2557,11 @@ def test_inv_vis134_guards_not_weakened_and_detectors():
     assert _guard_problems(cur_e, cur_13, cur_b, mut_c, cur_env01, base_env01), 'ослабление VIS-80 не поймано'
     # 7) ослабление VIS-97/VIS-99 — красные собственным критическим проверкам
     for token, repl in (('assert len(ai.PINNED_EDITS_VIS08A[\'cells\']) == 46', 'assert True'),
-                        ('== 44', '>= 0'), ('== 23', '>= 0')):
-        mut_08a = cur_08a.replace(token, repl, 1)
+                        ('== 53', '>= 0'), ('== 36', '>= 0')):
+        if token.startswith('=='):
+            fn99 = _func_sources(cur_08a)['test_inv_vis99_slideshow_unchanged']
+            mut_08a = cur_08a.replace(fn99, fn99.replace(token, repl, 1), 1)
+        else:
+            mut_08a = cur_08a.replace(token, repl, 1)
         assert mut_08a != cur_08a
         assert _vis08a_critical_problems(mut_08a), f'ослабление {token!r} в test_VIS08a не поймано'

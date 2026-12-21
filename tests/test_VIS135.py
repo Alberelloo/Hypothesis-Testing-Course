@@ -600,7 +600,7 @@ def _warm_measure(env26, cdp, origin, slug, cell_id, slide_n):
 
 def test_inv_vis135_browser_warm_path(built_site):
     """VIS-135 (тёплый путь, VIS-19): свежий профиль → чтение → ячейка в видимую область → клик #btn-slides без
-    resize: 16-14 (cell-62) и 02-21 (cell-112) — дефолтные title/body из токенов (56/32); закрытое вью на
+    resize: 16-14 (cell-74) и 02-21 (cell-121) — дефолтные title/body из токенов (56/32); закрытое вью на
     loadingdone — no-op."""
     env26 = _browser()
     env_dir = _built_env(built_site)
@@ -608,9 +608,9 @@ def test_inv_vis135_browser_warm_path(built_site):
     facts = {}
     with env26._static_server(env_dir) as origin:
         with env26._headless() as cdp:
-            f16 = _warm_measure(env26, cdp, origin, 'l16', 'cell-62', 14)
+            f16 = _warm_measure(env26, cdp, origin, 'l16', 'cell-74', 14)
         with env26._headless() as cdp:
-            f02 = _warm_measure(env26, cdp, origin, 'l02', 'cell-112', 21)
+            f02 = _warm_measure(env26, cdp, origin, 'l02', 'cell-121', 21)
     assert (f16['title'], f16['bodyFont']) == (f'{fonts["title"]}px', f'{fonts["body"]}px'), \
         f'тёплый l16[14]: ожидалось {fonts["title"]}/{fonts["body"]}px, факт {f16}'
     assert (f02['title'], f02['bodyFont']) == (f'{fonts["title"]}px', f'{fonts["body"]}px'), \

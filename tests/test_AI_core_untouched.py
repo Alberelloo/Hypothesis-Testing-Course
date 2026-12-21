@@ -2688,7 +2688,7 @@ PINNED_EDITS_VIS20 = {
         ("02", "v3-02-ttests"): {"task": VIS20_TASK, "sha256": "c9bca27490f3da1fa6b732527a5e1071cd8043c7ae312dac42fc3d648dac45c7"},
         ("02", "v3-02-chi2"): {"task": VIS20_TASK, "sha256": "3e49bbd867e4faafe7fddadc838b209b632808f4c6cf93fca9d766c983e6cab5"},
         ("02", "v3-02-mw"): {"task": VIS20_TASK, "sha256": "e38a1a3294654b47f000058c5a8aed25ab8297d8d4a7395021dc34da6a9e7a4b"},
-        ("02", "v3-02-bootstrap"): {"task": VIS20_TASK, "sha256": "ed014ffc4590b8aed528e28f5803ced0da007ac5702b7d1c556d903ee6b6fc63"},
+        ("02", "v3-02-bootstrap"): {"task": VIS20_TASK, "sha256": "f85b75b02943ee0a51ff69683dba3af03a4a8ea1a6a99c9aa2b20cb80cfa951b"},
         ("02", "0TbNDT6sd4LV"): {"task": VIS20_TASK, "sha256": "8cb8cdcb04fac8897905df7f7a34d3f7ea2eb5b4b12df632bfed115b716e7ceb"},
         ("02", "c110"): {"task": VIS20_TASK, "sha256": "44c425431098350e41abb155fc630a78922e1b217746a37d6c41172684099a7e"},
     },
@@ -6648,7 +6648,8 @@ def test_env67_pinned_layer_guards(base, env67_pristine, tmp_path):
             errs = core(mut(fn))
             assert len(errs) == 1 and errs[0] == (f"{key}: lecture.ipynb: число ячеек изменено: {len(b_ids)} -> {len(b_ids) + 1}"
                                                  f"{' (без новой ячейки записи ENV-58a)' if key == '02' else ''} (без новой ячейки записи ENV-67)"
-                                         f"{' (без новых ячеек записи VIS-09f)' if key == '02' else ''}"), (want, errs)
+                                         f"{' (без новых ячеек записи VIS-09f)' if key == '02' else ''}"
+                                                 f"{' (без новых ячеек записи VIS-20)' if key == '02' else ''}"), (want, errs)
             if want == "swap":   # записанная ячейка пропала — ловит только защита записи
                 assert _pinned67_layer_errors(base, head=mut(fn), keys=[key]) == [f"запись {new_id}: новой ячейки нет на дереве"]
             continue
@@ -8676,8 +8677,8 @@ def test_vis08a_pinned_layer_guards(base, tmp_path):
     assert any("source на дереве не совпадает с зарегистрированным VIS-08a (sha256)" in e for e in errs), errs
 
     def restore_deleted(nb):
-        # VIS-09f f2 (+2) и VIS-20 (+8 до базовой позиции 41): удалённая ячейка возвращается на индекс 49 raw-дерева
-        nb["cells"].insert(49, json.loads(json.dumps(b02["cells"][41])))
+        # VIS-09f f2 (+2) и VIS-20 (+5 до базовой позиции 41): удалённая ячейка возвращается на индекс 48 raw-дерева
+        nb["cells"].insert(48, json.loads(json.dumps(b02["cells"][41])))
 
     root = _vis08a_mutated(base, tmp_path, "02", restore_deleted)
     errs = _pinned_vis08a_layer_errors(base, head=root, keys=["02"])

@@ -59,7 +59,7 @@ CHANGED_02 = ['uXne4pn7mQgA', 'uXne4pn7mQgA-2', 'uXne4pn7mQgA-3', 'ux2SehMCKRT6'
               'v3-02-mw', 'v3-02-bootstrap', '0TbNDT6sd4LV', 'c110']
 CHANGED_16 = ['gen015', 'gen037', 'gen043', 'gen049', 'b10d-estimate-res-md', 'b10d-estimate-res-md-2']
 # редакторский список латинских терминов, допустимых сверх текста ноутбука (≤10 слов)
-LATIN_EXTRA = set()
+LATIN_EXTRA = {'switchback'}
 
 ALLOWED_RX = [
     r'^1\. Дизайн и анализ экспериментов/02\. .+/lecture\.ipynb$',
@@ -185,6 +185,15 @@ def _first_nonempty(source):
     return ''
 
 
+
+def _nb_json(key):
+    return json.loads(_nb_path(key).read_text(encoding='utf-8'))
+
+
+def _slideshow_of(key, cid):
+    c = _by_id(_nb_json(key)['cells'], cid)
+    return ((c or {}).get('metadata') or {}).get('slideshow')
+
 def _registry(data, build, slug):
     v19 = __import__('test_VIS19')
     return {}
@@ -256,10 +265,11 @@ def _vis168_data_problems(datas, build, base02):
                 problems.append(f'02-5: нет пункта {term}')
     for n in (6, 7):
         s = slides[n]
+        tc = sum(build._text_chars(src) for src in _md_sources(d, n))
         if s['layout'] != 'hero':
             problems.append(f'02-{n}: layout {s["layout"]} != hero')
-        if s['text_chars'] > 280:
-            problems.append(f'02-{n}: text_chars {s["text_chars"]} > 280')
+        if tc > 280:
+            problems.append(f'02-{n}: text_chars {tc} > 280')
         if s['figures'] != 1:
             problems.append(f'02-{n}: figures != 1')
     for n in (11, 13, 14, 16, 17, 18):
@@ -289,8 +299,9 @@ def _vis168_data_problems(datas, build, base02):
     c102 = _by_id(d['cells'], 'c102')
     if base_c102 is None or c102 is None or _src(base_c102) != (c102.get('source') or ''):
         problems.append('02-20: тело c102 изменено')
+    nb02 = _nb_json('02')
     for cid in NEW_02:
-        c = _by_id(d['cells'], cid)
+        c = _by_id(nb02['cells'], cid)
         if c is None or (c.get('metadata') or {}).get('slideshow') != {'slide_type': 'fragment'}:
             problems.append(f'02: новая ячейка {cid} не fragment')
     return problems
@@ -298,9 +309,11 @@ def _vis168_data_problems(datas, build, base02):
 
 # ---------------------------------------------------------------- VIS-169: 16 данные
 
-def _vis169_data_problems(datas, build, base16):
+def _vis169_data_problems(datas, build, base16, nb16=None):
     problems = []
     d = datas['l16']
+    if nb16 is None:
+        nb16 = _nb_json('16')
     slides = d['deck']['slides']
     if len(slides) != 16:
         problems.append(f'16: слайдов колоды {len(slides)} != 16')
@@ -334,10 +347,11 @@ def _vis169_data_problems(datas, build, base16):
             problems.append(f'16-{n}: нет текста')
     for n in (10, 15):
         s = slides[n]
+        tc = sum(build._text_chars(src) for src in _md_sources(d, n))
         if s['layout'] != 'hero':
             problems.append(f'16-{n}: layout {s["layout"]} != hero')
-        if s['text_chars'] > 280:
-            problems.append(f'16-{n}: text_chars {s["text_chars"]} > 280')
+        if tc > 280:
+            problems.append(f'16-{n}: text_chars {tc} > 280')
     if slides[13]['layout'] != 'text':
         problems.append('16-13: layout != text')
     if len(slides) > 14:
@@ -350,8 +364,8 @@ def _vis169_data_problems(datas, build, base16):
             c = _by_id(d['cells'], cid)
             if c is not None and c.get('type') != 'markdown':
                 problems.append(f'16-14: {cid} не markdown')
-        c2 = _by_id(d['cells'], 'b10d-estimate-res-md-2')
-        if c2 is not None and (c2.get('metadata') or {}).get('slideshow') != {'slide_type': 'fragment'}:
+        c2 = _by_id(nb16['cells'], 'b10d-estimate-res-md-2')
+        if c2 is None or (c2.get('metadata') or {}).get('slideshow') != {'slide_type': 'fragment'}:
             problems.append('16-14: b10d-estimate-res-md-2 не fragment')
         if s14['title'] != 'Что получилось':
             problems.append(f'16-14: title {s14["title"]!r} != «Что получилось»')
@@ -363,7 +377,7 @@ def _vis169_data_problems(datas, build, base16):
     if base12 is None or not cur12 or _src(base12) != (cur12[0].get('source') or ''):
         problems.append('16-12: тело изменено')
     for cid in NEW_16:
-        c = _by_id(d['cells'], cid)
+        c = _by_id(nb16['cells'], cid)
         if c is None or (c.get('metadata') or {}).get('slideshow') != {'slide_type': 'fragment'}:
             problems.append(f'16: новая ячейка {cid} не fragment')
     return problems
@@ -450,12 +464,12 @@ def _vis170_problems(datas_nbs, base_nbs):
         c = _by_id(datas_nbs[slug]['cells'], cid)
         return _src(c) if c is not None else ''
     checks = [
-        ('02', 'v3-02-sample-size', ['115520', '57760', '0.05', '80']),
-        ('16', 'b10d-estimate-res-md', ['0.01237', '1.24', '0.22', '2.28', '2.33', '2.21', '3.00', '57.4']),
-        ('16', 'b10d-estimate-res-md-2', ['3.54', '6.26', '0.00043', '0.00054', '0.00049', '0.00090']),
-        ('16', 'vis20-16-fisher-thesis', ['0.05', '0.9', '0.18', '0.051', '0.018']),
-        ('16', 'gen049', ['0.13', '0.02']),
-        ('16', 'vis20-16-funnel-thesis', ['0.55', '0.43']),
+        ('l02', 'v3-02-sample-size', ['115520', '57760', '0.05', '80']),
+        ('l16', 'b10d-estimate-res-md', ['0.01237', '1.24', '0.22', '2.28', '2.33', '2.21', '3.00', '57.4']),
+        ('l16', 'b10d-estimate-res-md-2', ['3.54', '6.26', '0.00043', '0.00054', '0.00049', '0.00090']),
+        ('l16', 'vis20-16-fisher-thesis', ['0.05', '0.9', '0.18', '0.051', '0.018']),
+        ('l16', 'gen049', ['0.13', '0.02']),
+        ('l16', 'vis20-16-funnel-thesis', ['0.55', '0.43']),
     ]
     for slug, cid, toks in checks:
         got = set(_norm_nums(src_of(slug, cid)))
@@ -474,8 +488,8 @@ def _summary(manifest, datas):
         'reading': {s: len(datas[s]['slides']) for s in datas if s in PILOT_DECK},
         'deck': {s: len(datas[s]['deck']['slides']) for s in datas if s in PILOT_DECK},
         'cells': {s: len(datas[s]['cells']) for s in PILOT_DECK},
-        'marked': {s: sum(1 for c in datas[s]['cells'] if (c.get('metadata') or {}).get('slideshow'))
-                   for s in PILOT_DECK},
+        'marked': {s: sum(1 for c in _nb_json(s[1:])['cells']
+                           if (c.get('metadata') or {}).get('slideshow')) for s in PILOT_DECK},
         'schema': manifest.get('schema_version'),
     }
 
@@ -623,18 +637,18 @@ def test_vis168_l02_theses_plans_hero_grid(built_site):
         assert _vis168_data_problems(m, build, base02), f'снятие план-ячейки {cid} не поймано'
     m = copy.deepcopy(datas)
     c = _by_id(m['l02']['cells'], 'vis20-02-test-goals')
-    c['source'] = ' ' * 0 + ('- x' * 200)
+    c['source'] = '- x' * 200
     assert _vis168_data_problems(m, build, base02) is not None  # текст заменён
     m = copy.deepcopy(datas)
     c = _by_id(m['l02']['cells'], 'v3-02-ztest')
-    c['source'] = '**Что показывает вывод.** ' + c['source']
+    c['source'] = '**Что показывает вывод.** ' + _src(c)
     assert _vis168_data_problems(m, build, base02), 'возврат «Что показывает вывод» не пойман'
     m = copy.deepcopy(datas)
     _by_id(m['l02']['cells'], 'c110')['source'] = _src(base_cells['c110'])
     assert _vis168_data_problems(m, build, base02), 'возврат c110 к базе не пойман'
     m = copy.deepcopy(datas)
     c = _by_id(m['l02']['cells'], 'vis20-02-metrics-plan')
-    c['source'] = re.sub(r'^\s+', '', c['source'], flags=re.M)
+    c['source'] = re.sub(r'^\s+', '', _src(c), flags=re.M)
     if not _has_nested_list(c['source']):
         assert _vis168_data_problems(m, build, base02), 'сломанная вложенность 02-9 не поймана'
 
@@ -662,10 +676,15 @@ def test_vis168_browser_l02_fill_overflow_hero(built_site, vis20_facts):
     for nn in (6, 7):
         f = facts['l02'][str(nn)]
         assert f['layout'] == 'hero'
-        assert f['text_chars'] >= 0
         md_h = max(c['height'] for c in f['cellsInfo'] if c['md'])
         fig_h = max(c['height'] for c in f['cellsInfo'] if c['imgs'])
         assert fig_h >= md_h, (nn, fig_h, md_h)
+    for nn in (14, 17, 18):
+        f = facts['l02'][str(nn)]
+        fig_h = max(c['height'] for c in f['cellsInfo'] if c['imgs'])
+        md_cells = [c for c in f['cellsInfo'] if c['md']]
+        assert len(md_cells) >= 2, (nn, md_cells)
+        assert all(c['height'] <= fig_h for c in md_cells), (nn, fig_h, [c['height'] for c in md_cells])
     # детекторы фактов
     m = copy.deepcopy(vis20_facts['facts'])
     m['l02']['1']['fill'] = 0.5
@@ -694,19 +713,19 @@ def test_vis169_l16_plans_theses_merge_hero(built_site):
         m = copy.deepcopy(datas)
         m['l16']['cells'] = [c for c in m['l16']['cells'] if c.get('id') != cid]
         assert _vis169_data_problems(m, build, base16), f'снятие тезиса 16-{n} не поймано'
-    m = copy.deepcopy(datas)
-    _by_id(m['l16']['cells'], 'b10d-estimate-res-md-2')['metadata']['slideshow'] = {'slide_type': 'slide'}
-    assert _vis169_data_problems(m, build, base16), 'возврат b10d-estimate-res-md-2 в slide не пойман'
+    nb_bad = copy.deepcopy(_nb_json('16'))
+    _by_id(nb_bad['cells'], 'b10d-estimate-res-md-2')['metadata']['slideshow'] = {'slide_type': 'slide'}
+    assert _vis169_data_problems(datas, build, base16, nb_bad), 'возврат b10d-estimate-res-md-2 в slide не пойман'
     for n, cid in ((1, 'vis20-16-essence'), (2, 'vis20-16-types-plan'), (5, 'vis20-16-regression'),
                    (6, 'vis20-16-significance-plan')):
         m = copy.deepcopy(datas)
         c = _by_id(m['l16']['cells'], cid)
-        c['source'] = re.sub(r'^\s+', '', c['source'], flags=re.M)
+        c['source'] = re.sub(r'^\s+', '', _src(c), flags=re.M)
         if not _has_nested_list(c['source']):
             assert _vis169_data_problems(m, build, base16), f'снятие плана 16-{n} не поймано'
     m = copy.deepcopy(datas)
     c = _by_id(m['l16']['cells'], 'vis20-16-viz-thesis')
-    c['source'] = c['source'] + ('- ' + 'очень длинный тезис ' * 20)
+    c['source'] = _src(c) + ('- ' + 'очень длинный тезис ' * 20)
     assert _vis169_data_problems(m, build, base16), 'превышение 280 у 16-10 не поймано'
 
 
@@ -764,19 +783,19 @@ def test_vis170_numbers_and_terms_confirmed(built_site):
     # детекторы
     m = copy.deepcopy(cur)
     c = _by_id(m['l02']['cells'], 'vis20-02-test-goals')
-    c['source'] = c['source'] + '\n- Неподтверждённое число 42.'
-    assert _vis170_problems(m, base), 'неподтверждённое число 42 не поймано'
+    c['source'] = _src(c) + '\n- Неподтверждённое число 31337.'
+    assert _vis170_problems(m, base), 'неподтверждённое число 31337 не поймано'
     m = copy.deepcopy(cur)
     c = _by_id(m['l16']['cells'], 'b10d-estimate-res-md')
-    c['source'] = c['source'].replace('0.01237', '0.01238')
+    c['source'] = _src(c).replace('0.01237', '0.01238')
     assert _vis170_problems(m, base), 'подмена 0.01237→0.01238 не поймана'
     m = copy.deepcopy(cur)
     c = _by_id(m['l02']['cells'], 'vis20-02-pipeline-plan')
-    c['source'] = c['source'] + '\n- Новый термин Zorblax.'
+    c['source'] = _src(c) + '\n- Новый термин Zorblax.'
     assert _vis170_problems(m, base), 'новый латинский термин не пойман'
     m = copy.deepcopy(cur)
     c = _by_id(m['l02']['cells'], 'uXne4pn7mQgA-2')
-    c['source'] = c['source'].replace('- Участников', '- (в нашем случае — пользователей) Участников', 1)
+    c['source'] = _src(c).replace('- Участников', '- (в нашем случае — пользователей) Участников', 1)
     assert _vis170_problems(m, base), 'возврат «(в нашем случае…)» не пойман'
 
 
@@ -794,7 +813,7 @@ def test_vis171_reading_deck_cells_layer_manifests(built_site):
     base_sha = ai.resolve_base()
     assert ai.VIS20_TASK == 'VIS-20' and ai.VIS20_KEYS == ['02']
     assert len(ai.PINNED_EDITS_VIS20['cells']) == 14 and len(ai.PINNED_EDITS_VIS20['new']) == 9
-    assert set(ai.PINNED_EDITS_VIS20['new']) <= set(ai.INSERTED_CELL_IDS)
+    assert {cid for _, cid in ai.PINNED_EDITS_VIS20['new']} <= set(ai.INSERTED_CELL_IDS)
     assert ai._pinned_vis20_layer_errors(base_sha) == []
     assert ai.core_files_errors(base_sha, ROOT) == []
     assert ai._pinned_vis09f_layer_errors(base_sha) == []

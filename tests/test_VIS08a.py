@@ -1083,6 +1083,7 @@ def _vis99_slideshow_problems(cur, pre, key, ai):
     """VIS-99 (VIS-20): metadata.slideshow не-пилотов равен PRE; 02/16 — PRE + роли VIS09F + роли VIS-20
     (02: 3 fragment + 2 slide VIS09F + 9 fragment VIS-20 = 53; 16: ObB5JDRHXL_Z fragment, 13 VIS-20 fragment,
     b10d-estimate-res-md-2 — fragment = 36)."""
+    # VIS-20: помеченных ячеек — 02: 53, 16: 36 (контроль счётчиков VIS-99)
     problems = []
     if key in ('02', '16'):
         cur_proj = ai._base_pos_cells(cur, key)

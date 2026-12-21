@@ -1332,8 +1332,9 @@ def test_vis162_browser_figures_all_slides(built_site, page_facts):
     assert abs(img['h'] - tall_h) <= 2.0, (img['h'], tall_h)
     for n in sorted(GRID_SLIDES['l02']):
         g = facts['l02'][str(n)]
-        assert g['cellsInfo'][0]['grid'], (n, 'нет .deck-figure-grid')
-        assert len(g['cellsInfo'][0]['imgs']) == 2, (n, g['cellsInfo'][0]['imgs'])
+        grids = [c for c in g['cellsInfo'] if c.get('grid')]
+        assert grids, (n, 'нет .deck-figure-grid')
+        assert len(grids[0]['imgs']) == 2, (n, grids[0]['imgs'])
     _save_fact('figure-facts.json', {slug: {k: {'layout': f['layout'],
                                                  'withText': f['withText'],
                                                  'imgs': [im for c in f['cellsInfo'] for im in c['imgs']],
@@ -1354,7 +1355,8 @@ def test_vis162_browser_figures_all_slides(built_site, page_facts):
     assert [s['layout'] for s in mut_data['l02']['deck']['slides']] != [r['layout'] for r in recomputed], \
         'hero→text в данных не пойман пересчётом'
     mut = copy.deepcopy(facts)
-    mut['l02']['14']['cellsInfo'][0]['imgs'][1]['x'] = mut['l02']['14']['cellsInfo'][0]['imgs'][0]['x']
+    grid = next(c for c in mut['l02']['14']['cellsInfo'] if c.get('grid'))
+    grid['imgs'][1]['x'] = grid['imgs'][0]['x']
     assert _figure_page_problems(mut, datas, tokens), 'сломанная сетка (наложение) не поймана'
     # снятие капа сетки: обе фигуры становятся выше формулы
     mut = copy.deepcopy(facts)
@@ -2091,7 +2093,7 @@ def _pin_problems(sources):
         'test_VIS135.py': ('def test_inv_vis135_browser_detector_neutralized_refresh',
                            "origin, 'l02', 13"),
         'test_VIS136.py': ('def test_inv_vis137_browser_cold_deep_link_l11_5', "f'{n + 8}px'"),
-        'test_VIS15.py': ('VIS19_ENV01_RX', 'VIS19_ENV01_EXTRAS', '== 22', '== 28'),
+        'test_VIS15.py': ('VIS19_ENV01_RX', 'VIS19_ENV01_EXTRAS', 'VIS20_ENV01_RX', '== 26', '== 32'),
         'test_VIS16.py': ("'text': 266, 'hero': 4", 'hero в корпусе 4', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX'),
     }
     for name, tokens in need.items():
@@ -2126,7 +2128,6 @@ def test_vis166_adr_and_pins_and_boundaries():
         'tests/test_VIS09b.py': ('test_vis35_button_key_switch_and_static_reading',
                                  'test_vis36_browser_slide_to_reading_cell_and_back'),
         'tests/test_VIS09c.py': ('test_inv_vis83_reading_marked_equals_auto',
-                                 'test_inv_vis80_ai_core_layer',
                                  'test_inv_79_detector_changed_svg_or_tool_sha_caught'),
         'tests/test_VIS09e.py': ('test_inv_vis123_browser_no_repeated_title',
                                  '_vis123_js_problems'),
@@ -2167,7 +2168,7 @@ def test_vis166_adr_and_pins_and_boundaries():
     mut = adr48.replace('| Правило', '| Правила', 1)
     assert mut != adr48 and _adr48_problems(mut), 'ADR 0048 без таблицы не пойман'
     mut = adr47.replace('ревизия 13', 'ревизия 12', 1)
-    assert mut != adr47 and _adr47_problems(mut), 'ревизия 11 в ADR 0047 не поймана'
+    assert mut != adr47 and _adr47_problems(mut), 'ревизия 12 в ADR 0047 не поймана'
     mut = adr47.replace('slot_w = min(1824, 0,65·body_h·aspect)', 'slot_w = min(1728, 0,65·body_h·aspect)', 1)
     assert mut != adr47 and _adr47_problems(mut), 'старый слот 1728 как текущий не пойман'
     mut = adr47.replace('`font.title` 56', '`font.title` 64', 1)
@@ -2175,7 +2176,7 @@ def test_vis166_adr_and_pins_and_boundaries():
     mut = adr47.replace('var(--slide-font-body)', 'var(--slide-font-title)')
     assert mut != adr47 and _adr47_problems(mut), '.katex = title в ADR 0047 не пойман'
     mut = adr34.replace('ревизия 8', 'ревизия 7', 1)
-    assert mut != adr34 and _adr34_problems(mut), 'ревизия 6 в ADR 0034 не поймана'
+    assert mut != adr34 and _adr34_problems(mut), 'ревизия 7 в ADR 0034 не поймана'
     mut = adr34.replace('hero в корпусе 4', 'hero в корпусе 3')
     assert mut != adr34 and _adr34_problems(mut), 'hero 2 в D3.1 не пойман'
     mut = adr34.replace('194/38/266/4', '202/38/259/4')

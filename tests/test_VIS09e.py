@@ -647,7 +647,7 @@ def test_inv_vis123_browser_detector_no_strip_mutant_caught(built_site, tmp_path
     assert _dup_problems(found[('l02', 21)]), 'мутант 02-21 не пойман (дубль h3 «Итоги» в теле)'
     assert _dup_problems(found[('l16', 14)]), 'мутант 16-14 не пойман (дубль bold-лида в теле)'
     assert 'Итоги' in found[('l02', 21)]['bodyText'], found[('l02', 21)]
-    assert found[('l16', 14)]['dupLeads'], found[('l16', 14)]
+    assert any('Что получилось' in h for h in found[('l16', 14)]['dupHeadings']), found[('l16', 14)]
     assert 'Что получилось' in found[('l16', 14)]['bodyText'], found[('l16', 14)]
 
 
