@@ -162,3 +162,40 @@ Git-проверки: `git diff --name-status c53950a..1867032` (37 путей �
 обновить `reports/coder-VIS-18.md`, прогнать `tests/test_VIS16.py -k "vis150"` и `tests/test_VIS18.py`
 (TEMP-правило), закоммитить `VIS-18: …`. Тестер — подтвердить прогонами круга 2. Ревьюер — сверить дифф круга 2
 (ожидается только `tests/test_VIS16.py` + отчёты) и вынести PASS.
+
+## Раунд 2 — вердикт: **PASS**
+
+**Что сделано кодером (`4006e22`).** Коммит `4006e22` меняет ровно 2 файла:
+`tests/test_VIS16.py` (+5/−0) и `reports/coder-VIS-18.md` (добавлен раздел «Круг 2 — FIX ревьюера»).
+Дифф `1867032..4006e22` (3 файла) кроме них содержит только `reports/reviewer-VIS-18.md` — это мой отчёт
+коммита `066851b`; иных путей в диапазоне нет, `git status` — только untracked `specs/VIS-17.md`.
+
+**Возврат блока — дословно.** В `tests/test_VIS16.py::test_inv_vis150_env01_allowlist_exact` после
+`assert aa is not None and vis15._env01_allowlist_problems(cur_src, aa) == []` (строка 1109) вставлены
+5 строк (текущие строки 1110–1114), байт-в-байт равные `f4a19f6:tests/test_VIS16.py` строкам 1128–1132
+(сверено Python: `HEAD[1109:1114] == f4a19f6[1127:1132]` → `True`): комментарий
+`# VIS-19: test_VIS135/136 — ре-бейзлайн каскада …`, `for rel in ('tests/test_VIS135.py', 'tests/test_VIS136.py'):`,
+`base = _git_bytes(BASE, rel)`, `assert base is not None and _sha_bytes(base) != _sha_bytes((ROOT / rel).read_bytes()), \`,
+`f'{rel}: VIS-19 должен был его ре-бейзлайнить'`.
+
+**Условия VIS-150 целы.** В теле функции на месте: `reg.registry_problems(cur_src) == []`,
+`reg.block_problems(cur_src, 'VIS-16') == []`, `reg.extension_problems(cur_src, base) == []` по пяти базам
+(`d9d7f07/7edd436/8ebcf37/aa858c0/1ab6539`), `vis15._env01_allowlist_problems(cur_src, aa) == []`, проверка README.
+Других правок в тестах нет (+5 строк, из них 0 удалений).
+
+**Прогоны раунда 2** (нативно, `.venv-tests`, `TEMP/TMP/TMPDIR=site_out/vis18/tmp`, `-p no:cacheprovider`):
+
+| Команда | Результат | Время |
+|---|---|---|
+| `python -m pytest -q tests/test_VIS16.py -k "vis150"` | `3 passed, 10 deselected` | 2.06 с (2.6 с) |
+| `python -m pytest -q tests/test_VIS18.py -m "not slow and not aggregator"` | `24 passed` | 16.11 с (16.6 с) |
+
+Логи кодера (из отчёта и сообщения): нативно `test_VIS16 -k vis150` → 3 passed (2.14 с), `test_VIS18.py` →
+24 passed (15.99 с); Docker `test_VIS16 -k vis150` → 3 passed (5.07 с); после коммита targeted → 3 passed.
+Полный набор, агрегаторы (исполнение), Chrome, перевыгонка — не запускались (лёгкий режим).
+
+**Итог.** Единственный пункт FIX круга 1 закрыт; VIS-155, VIS-156, VIS-157 подтверждены, VIS-158 подтверждён
+полностью (VIS-158.4 больше не нарушен). Замечания круга 1 (временное исключение `specs/VIS-17.md` в VIS-148 —
+снять после коммита VIS-17; слабая дизъюнкция в `test_vis156_facts_sources_are_clean`; упоминание
+`BLOCK_COMMENTS` в README и пр.) остаются неблокирующими. **Вердикт раунда 2: PASS** — задача VIS-18 может
+закрываться (форман: `docs/PROGRESS.md`, статус в `IMPROVEMENT-BACKLOG.md`, отдельный коммит).
