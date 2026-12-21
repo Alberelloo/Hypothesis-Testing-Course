@@ -27,6 +27,7 @@ import json
 import re
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -222,9 +223,10 @@ NEW_TASK_RX = (
 )
 
 
-def test_vis155_new_task_passes_without_foreign_guard_edits():
+def test_vis155_new_task_passes_without_foreign_guard_edits(monkeypatch):
     """VIS-155.4: синтетический блок VIS-99 в копии BLOCKS + строки в конец литерала → реестр и обёртки
-    test_VIS09e/test_VIS15 с новым blocks дают [] (новая задача не правит чужие стражи)."""
+    test_VIS09e/test_VIS15 с новым blocks, а также test_VIS16/19/20 (читают реестр модуля при вызове —
+    копия модуля с дописанным блоком через sys.modules) дают [] (новая задача не правит чужие стражи)."""
     live = _read('tests/test_ENV01.py')
     new_blocks = tuple(reg.BLOCKS) + ((NEW_TASK, NEW_TASK_RX),)
     new_src = _with_block(live, NEW_TASK_RX)
@@ -245,6 +247,28 @@ def test_vis155_new_task_passes_without_foreign_guard_edits():
     # контроль: без новой записи в реестре тот же литерал — красный (реестр — единственный источник истины)
     assert reg.extension_problems(new_src, base7)
     assert vis09e._env01_guard_problems(live, base7, with_vis16=True, with_vis19=True, with_vis20=True) == []
+    # VIS-18: та же новая задача для стражей без параметра blocks (test_VIS16/19/20): они берут BLOCKS модуля
+    # allowlist_registry при вызове, поэтому новая задача обязана добавить блок в BLOCKS (allowlist_registry.py);
+    # проверяем копию модуля с дописанным блоком (sys.modules подменяется только на время вызова).
+    reg_src = _read('tests/allowlist_registry.py')
+    marker = '\n# Канонические комментарии-заголовки блоков'
+    assert reg_src.count(marker) == 1
+    add = '\nBLOCKS = tuple(BLOCKS) + ((%r, %r),)\n' % (NEW_TASK, NEW_TASK_RX)
+    reg2 = types.ModuleType('allowlist_registry')
+    exec(compile(reg_src.replace(marker, add + marker, 1), 'allowlist_registry_vis99', 'exec'), reg2.__dict__)
+    assert reg2.block_names()[-1] == NEW_TASK and len(reg2.BLOCKS) == len(reg.BLOCKS) + 1
+    assert reg2.registry_problems(new_src) == [], reg2.registry_problems(new_src)[:5]
+    assert reg2.block_problems(new_src, 'VIS-16') == []
+    assert reg2.extension_problems(new_src, base7) == []
+    import test_VIS19 as vis19
+    import test_VIS20 as vis20
+    with monkeypatch.context() as mp:
+        mp.setitem(sys.modules, 'allowlist_registry', reg2)
+        assert vis19._env01_problems(new_src) == [], vis19._env01_problems(new_src)[:5]
+        assert vis20._env01_vis20_problems(new_src) == [], vis20._env01_vis20_problems(new_src)[:5]
+    # контроль: без новой записи в реестре (исходный модуль) тот же литерал для VIS-19/20 — красный
+    assert vis19._env01_problems(new_src)
+    assert vis20._env01_vis20_problems(new_src)
 
 
 def test_vis155_detectors_registry_red_on_mutants():
