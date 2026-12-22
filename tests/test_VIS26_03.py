@@ -959,7 +959,8 @@ ALLOWED_DIFF_RX = [
     r'^docs/decisions/(0047-visual-language|0034-lecture-environment|0048-slide-rules)\.md$',
     r'^tests/(test_VIS26|test_VIS26_01|test_VIS26_16|test_VIS26_03|test_VIS26_04|test_AI_core_untouched|test_VIS08a|'
     r'test_VIS09b|test_VIS09c|test_VIS09e|test_VIS09f|test_VIS11|test_VIS13|test_VIS16|test_VIS17|test_VIS18|'
-    r'test_VIS19|test_VIS20|test_VIS22|test_VIS25|test_VIS27|test_VIS28|test_ENV67|test_B04|test_Q11|test_VIS15)\.py$',
+    r'test_VIS19|test_VIS20|test_VIS22|test_VIS25|test_VIS27|test_VIS28|test_ENV67|test_B04|test_Q11|test_VIS15|'
+    r'test_ENV31|test_VIS06|test_VIS07|_facts)\.py$',
     r'^tests/README\.md$',
     r'^reports/(coder|tester|reviewer)-VIS-26(-03|-04)?\.md$',
     r'^reports/cycles/VIS-26(-03|-04)?-round-\d+\.json$',

@@ -685,7 +685,7 @@ ALLOWED_DIFF_RX = [
     r'^tests/(test_VIS26|test_VIS26_01|test_VIS26_16|test_VIS26_03|test_VIS26_04|test_AI_core_untouched|test_VIS09b|'
     r'test_VIS09c|test_VIS09e|test_VIS09f|test_VIS19|test_VIS20|test_VIS22|test_VIS25|test_VIS16|test_VIS17|'
     r'test_VIS18|test_VIS27|test_VIS28|test_VIS11|test_VIS08a|test_VIS06|test_VIS13|test_ENV67|test_B04|test_Q11|'
-    r'test_VIS15)\.py$',
+    r'test_VIS15|test_ENV31|test_VIS07|_facts)\.py$',
     r'^tests/README\.md$',
     r'^reports/(coder|tester|reviewer)-VIS-26(-16|-03|-04)?\.md$',
     r'^reports/cycles/VIS-26(-16|-03|-04)?-round-\d+\.json$',

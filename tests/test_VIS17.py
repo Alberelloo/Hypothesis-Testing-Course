@@ -139,9 +139,9 @@ ALLOWED_RX = [
     # VIS-26 (пакеты 1–4): рабочие пути темы — ноутбуки 01/03/04, манифесты l01/l03/l04, тесты/спеки/отчёты VIS-26
     r'^1\. Дизайн и анализ экспериментов/(?:01|03|04)\.[^/]+/lecture\.ipynb$',
     r'^figures/l0[134]/', r'^tests/test_VIS26(?:_01|_16|_03|_04)?\.py$',
-    r'^specs/VIS-26(?:_16|_03|_04)?\.md$',
-    r'^reports/(coder|tester|reviewer)-VIS-26(?:_16|_03|_04)?\.md$',
-    r'^reports/cycles/VIS-26(?:_16|_03|_04)?-.*\.json$',
+    r'^specs/VIS-26(?:-16|-03|-04)?\.md$',
+    r'^reports/(coder|tester|reviewer)-VIS-26(?:-16|-03|-04)?\.md$',
+    r'^reports/cycles/VIS-26(?:-16|-03|-04)?-.*\.json$',
     r'^tests/test_B04\.py$', r'^tests/test_Q11\.py$',
     r'^tests/test_VIS27\.py$', r'^tests/test_VIS28\.py$',
 ]
