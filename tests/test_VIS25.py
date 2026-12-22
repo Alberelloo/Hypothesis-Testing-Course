@@ -759,13 +759,30 @@ def test_vis191_freshness_and_browser(built_site, facts25):
     assert man['cache_key'] == key
     assert figbuild._manifest_ok(FIG / 'l02' / 'manifest.json', key)
     assert figbuild._verify_lesson('l02', lesson, FIG / 'l02') == []
-    # прочие 23 манифеста байт-равны базе VIS-25
+    # прочие 23 манифеста байт-равны базе VIS-25; VIS-27 (outputs-only чистка l10) меняет в figures/l10/manifest.json
+    # только notebook_sha256 и cache_key — они согласованы с файлом l10 и формулой _cache_key, прочие поля равны базе.
+    l10_nb = next(COURSE.glob('10*/lecture.ipynb'))
     for p in sorted(FIG.glob('*/manifest.json')):
         if p.parent.name == 'l02':
             continue
         rel = p.relative_to(ROOT).as_posix()
         base = subprocess.run(['git', 'show', f'{VIS25_BASE}:{rel}'], cwd=ROOT, capture_output=True).stdout
-        assert base and p.read_bytes() == base, rel
+        assert base, rel
+        if p.parent.name == 'l10':
+            cur = json.loads(p.read_text(encoding='utf-8'))
+            old = json.loads(base.decode('utf-8'))
+            diff = sorted(k for k in set(cur) | set(old) if cur.get(k) != old.get(k))
+            assert diff == ['cache_key', 'notebook_sha256'], (rel, diff)
+            nb_sha = hashlib.sha256(l10_nb.read_bytes()).hexdigest()
+            assert cur['notebook_sha256'] == nb_sha, rel
+            assert cur['cache_key'] == figbuild._cache_key(nb_sha, cur['requirements_sha256'], cur['tool_sha256'],
+                                                          cur['docker_image_id']), rel
+            assert cur['tool_sha256'] == old['tool_sha256'] == _facts.tool_sha(), rel
+            assert cur['requirements_sha256'] == old['requirements_sha256'], rel
+            assert cur['docker_image_id'] == old['docker_image_id'], rel
+            assert cur['figures'] == old['figures'] and cur['interact'] == old['interact'], rel
+            continue
+        assert p.read_bytes() == base, rel
     # Chrome факты
     v19 = _mod('vis19_for_vis25_191', TESTS / 'test_VIS19.py')
     tokens = TOKENS

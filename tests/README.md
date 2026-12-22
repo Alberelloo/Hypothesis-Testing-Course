@@ -656,21 +656,35 @@ EXPECTED_TITLES/PRESERVED_LEADS/EXPECTED_WITH_TEXT/EXPECTED_GRID, SHRUNK_OK {16}
 
 **История правок VIS-27 (факты, ре-бейзлайны; без ослабления).** Ноутбуки: l02 — outputs [82] 91→6, [93] 3→2,
 [102] 403→6, [111] 623→6, [121] 90→2; l10 — [20] 2→1, [30] 2→1, [56] 2→1, [61] 4→2, [64] 4→2; сериализация
-сохранена (l02 CRLF+`\r\n`, l10 LF+`\n`). Манифесты: l02 `notebook_sha256` → f6d6eb47…e8ca, `cache_key` →
-27842006…668e; l10 `notebook_sha256` → 73092c58…5dd1, `cache_key` → d12bf4fa…134c. `test_VIS09f.py`:
-`VIS09F_NB_SHA['02']` → f6d6eb47…e8ca; `_vis130_data_problems` 77/5 → 75/2, `expected_only` без трёх l10-авто-repr;
+сохранена (l02 CRLF+`\r\n`, l10 LF+`\n`). Дополнительно (решение формана): outputs фигурной ячейки l10
+`l10-recursion-steps` (index 33) синхронизированы из `figures/l10/run-outputs.json` (VIS-17 перевыполнил source,
+а outputs ноутбука несли старые `Figure size` 900x450/1200x460/1000x720 вместо 900x560/1200x450/1150x900; PNG и
+text/plain обновлены, stdout/источник/metadata/execution_count не тронуты) — ENV-151 зелёный, других реальных
+расхождений фигурных ячеек l10 с run-outputs нет (только авто-repr `<function …>` в [20]/[30]/[56] — сервисные).
+Манифесты: l02 `notebook_sha256` → f6d6eb47…e8ca, `cache_key` → 27842006…668e; l10 (финальный)
+`notebook_sha256` → 88ed807a…9052, `cache_key` → b124248c…f675. `test_VIS09f.py`: `VIS09F_NB_SHA['02']` →
+f6d6eb47…e8ca; `_vis130_data_problems` 77/5 → 75/2, `expected_only` без трёх l10-авто-repr;
 `test_inv_134_boundary_task_diff_and_frozen_corpus` — узкий допуск `env/js/render.js` как изменённого VIS-28
-(14e31fa) при равенстве снимку `END28=76423b4` (прочие f2-заморозки байт-равны, проверка не удалена).
-`test_VIS17.py`: `VIS27_L10_OUTPUT_CELLS` (5 ячеек) — `diff == {'outputs'}` при неизменном source; `want_n/n_changed`
+(14e31fa) при равенстве снимку `END28=76423b4` (прочие f2-заморозки байт-равны, проверка не удалена);
+VIS-130 статический — `render.js` сверяется со снимком `END28` (read.js — с `8ebcf37`), мутанты красные;
+VIS-130 браузерный — после VIS-27 identity staticOutputs больше не переполняет 02-20 (tqdm-потоки l02[82,102,111]
+вычищены), замер: сырое число на 02-14, pre.stream на 18/20/21, переполнение 02-22/02-24 — детектор не вакуумен.
+`test_VIS17.py`: `VIS27_L10_OUTPUT_CELLS` (5 ячеек) — `diff == {'outputs'}` при неизменном source; у
+`l10-recursion-steps` allowed = {source, outputs} (source по-прежнему == `VIS17_CELL_SHA`); `want_n/n_changed`
 учитывают +5 для key='10'. `test_ENV06.py`: `removed["tqdm"] == []`, `removed["empty"] == []`, warnings 2,
 meaningful/mixed пусты, hidden 0; синтетика фильтра не тронута. `test_ENV57c.py`: корпусная часть —
 `legacy_empty == []`; детектор пустых выводов проверяется на синтетике (`test_env177_detector_is_red`),
 `_legacy_clean`/`empty_outputs` байт-равны базе. `test_ENV17.py`: удалены 2 мёртвых параметра l10-log;
-9 кейсов на месте. `test_ENV50.py`: `_service_function_repr` — `rich()` пропускает авто-repr `interact`.
+9 кейсов на месте; в `test_env_80_detector_parent_commit_is_red` l10-пары обновлены по факту (tqdm-строки
+`code-heatmap` вычищены; старый numcheck красный на авто-repr виджетов 8b4ToC1BUr4u/Av2rA3xrM_tL/code-035).
+`test_ENV50.py`: `_service_function_repr` — `rich()` пропускает авто-repr `interact` (ровно по спеке).
 Хвосты после VIS-28: `test_VIS22.py::test_vis182` — total 466 → **474**, порядок с VIS-28/VIS-27, FROZEN без них,
 допуск outputs-only 5 ячеек l02 в слое VIS-25 (у `ccHNAKI-eeR2` — вместе с меткой VIS-25 slideshow), frozen
 `env/js/render.js` == снимок `END28`; `test_VIS25.py::test_vis192` — total 474, порядок, FROZEN, `_changed`
 «1. Дизайн…» = {l02, l10}, frozen env — только `env/css/app.css` и `env/js/render.js` (оба == `END28`);
-`test_VIS28.py::test_vis200_scope_diff_and_frozen_bytes` — диапазон `BASE..END28` (24 ноутбука в диапазоне
-не тронуты, render.js/app.css текущие == снимку `END28`, test_ENV66 — 4 строки диффа в диапазоне).
-Детали и логи — `reports/coder-VIS-27.md`.
+`test_VIS25.py::test_vis191` — узкий допуск: в `figures/l10/manifest.json` изменены только `notebook_sha256` и
+`cache_key` (l02-манифест проверяется как прежде); `test_VIS28.py::test_vis200_scope_diff_and_frozen_bytes` —
+диапазон `BASE..END28` (24 ноутбука в диапазоне не тронуты, render.js/app.css текущие == снимку `END28`,
+test_ENV66 — 4 строки диффа в диапазоне); `test_VIS16.py::test_inv_vis148_boundaries_and_frozen_areas` — узкий
+допуск VIS-27: `env/js/render.js` == снимок `END28` (изменён VIS-28), прочие замороженные пути байт-равны BASE
+(`test_VIS17.py::test_vis153` через него зелёный). Детали и логи — `reports/coder-VIS-27.md`.

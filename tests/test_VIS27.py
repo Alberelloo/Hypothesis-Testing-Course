@@ -1,5 +1,8 @@
 """VIS-27 — сервисные выводы: outputs-only чистка 10 ячеек l02/l10 (tqdm-чанки, \\r-затирания, warning
 Tight layout, авто-repr функций) + каскад (манифесты sha/cache, ре-бейзлайн тестов, хвосты пинов после VIS-28).
+Дополнительно (решение формана): outputs фигурной ячейки l10-recursion-steps (index 33) синхронизированы из
+figures/l10/run-outputs.json (VIS-17 перевыполнил source, а outputs ноутбука остались старыми Figure-size) — source/
+metadata/execution_count не тронуты; ENV-151 после этого зелёный.
 
 Спека `specs/VIS-27.md` (вариант A: чистятся только `outputs` ноутбуков; `source`/`metadata`/`id`/
 `execution_count`/`cell_type` не меняются). Инварианты:
@@ -81,6 +84,8 @@ TARGETS = {
     },
 }
 TOTAL_REMOVED = 1195
+L10_FIG_OUTPUT_INDEX = 33     # l10-recursion-steps: outputs синхронизированы из figures/l10/run-outputs.json (форман)
+L10_FIG_OUTPUT_ID = 'l10-recursion-steps'
 TOOL_SHA = '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
 REQ_SHA = 'cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008'
 DOCKER_ID = 'sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905'
@@ -208,6 +213,12 @@ def _all_notebooks():
     return {_slug_of_dir(p.parent.name): p for p in paths}
 
 
+def _l10_run_outputs():
+    """figures/l10/run-outputs.json → {cell_index: outputs} (ignored-артефакт прогона; только чтение)."""
+    data = json.loads((FIG / 'l10' / 'run-outputs.json').read_text(encoding='utf-8'))
+    return {c['cell_index']: c.get('outputs') or [] for c in data}
+
+
 def _target_noise(o, slug, i):
     """Правило удаления VIS-27 для конкретной целевой ячейки (outputs-only, точное совпадение)."""
     if slug == 'l02' and i in (82, 102, 111, 121):
@@ -327,6 +338,11 @@ def test_vis197_reading_data_clean_and_summaries_kept(built_site):
     assert len(datas['l02']['cells']) == 149 and len(datas['l10']['cells']) == 72
     marked = sum(1 for c in nb02['cells'] if (c.get('metadata') or {}).get('slideshow'))
     assert marked == 64, marked
+    # VIS-27 (форман): outputs l10-recursion-steps обновлены из run-outputs.json — в чтении они равны ноутбуку
+    by33 = next(c for c in datas['l10']['cells'] if c['i'] == L10_FIG_OUTPUT_INDEX)
+    assert by33.get('id') == L10_FIG_OUTPUT_ID
+    assert (by33.get('outputs') or []) == (nb10['cells'][L10_FIG_OUTPUT_INDEX].get('outputs') or [])
+    assert any('900x560' in _text((o.get('data') or {}).get('text/plain', '')) for o in by33['outputs'])
     # outputs целевых ячеек в чтении: счётчики/типы и дословное равенство выводам ноутбуков
     for slug, idxs in TARGETS.items():
         nb = nb02 if slug == 'l02' else nb10
@@ -369,7 +385,9 @@ def test_vis197_reading_data_clean_and_summaries_kept(built_site):
 def test_vis198_projection_only_outputs_ten_cells():
     """VIS-198.1: проекция — в l02/l10 изменены только outputs ровно 10 ячеек (удалены ровно поименованные
     элементы, остальные outputs поэлементно равны базе); source/metadata/id/cell_type/execution_count равны;
-    22 других ноутбука (в т.ч. ядро 03/07/12/15/П1/П2) байт-равны 7cf69d9."""
+    дополнительно (решение формана) outputs l10-recursion-steps (index 33) синхронизированы из
+    figures/l10/run-outputs.json (source/metadata/execution_count не тронуты); 22 других ноутбука (в т.ч. ядро
+    03/07/12/15/П1/П2) байт-равны 7cf69d9."""
     total_removed = 0
     for slug, rel in NB_REL.items():
         base = json.loads(_git_bytes('show', f'{BASE_PRE}:{rel}').decode('utf-8'))
@@ -378,8 +396,19 @@ def test_vis198_projection_only_outputs_ten_cells():
             {k: v for k, v in cur.items() if k != 'cells'}, (slug, 'ключи ноутбука')
         assert len(base['cells']) == len(cur['cells']), (slug, len(base['cells']), len(cur['cells']))
         idxs = set(TARGETS[slug])
+        extra = {L10_FIG_OUTPUT_INDEX} if slug == 'l10' else set()
+        run_outs = _l10_run_outputs() if slug == 'l10' else {}
         for i, (b, h) in enumerate(zip(base['cells'], cur['cells'])):
             assert b.get('cell_type') == h.get('cell_type'), (slug, i)
+            if i in extra:
+                # VIS-27 (форман): outputs фигурной ячейки l10-recursion-steps из figures/l10/run-outputs.json;
+                # source/metadata/id/cell_type/execution_count равны базе.
+                assert _cid(h) == L10_FIG_OUTPUT_ID, (slug, i, _cid(h))
+                assert {k: v for k, v in b.items() if k != 'outputs'} == \
+                    {k: v for k, v in h.items() if k != 'outputs'}, (slug, i, 'не-outputs ключи изменились')
+                assert h.get('outputs') == run_outs[i], (slug, i, 'outputs != run-outputs.json')
+                assert h.get('outputs') != b.get('outputs')
+                continue
             if i not in idxs:
                 assert b == h, (slug, i, 'ячейка вне 10 изменилась')
                 continue
@@ -396,8 +425,14 @@ def test_vis198_projection_only_outputs_ten_cells():
             assert all(output_noise_kind(o) is not None for o in dropped), (slug, i, 'удалён содержательный вывод')
             total_removed += removed
         changed = [i for i, (b, h) in enumerate(zip(base['cells'], cur['cells'])) if b != h]
-        assert changed == sorted(idxs), (slug, changed)
+        assert changed == sorted(idxs | extra), (slug, changed)
     assert total_removed == TOTAL_REMOVED == 1195
+    # ENV-151: run-outputs.json ↔ outputs l10 сходятся после синхронизации (авто-repr <function …> не сравниваются);
+    # других расхождений фигурных ячеек l10 нет.
+    import test_ENV50 as env50
+    cur10 = json.loads((ROOT / L10_REL).read_text(encoding='utf-8'))
+    run = {i: {'outputs': outs} for i, outs in _l10_run_outputs().items()}
+    assert env50.compare_run_to_notebook(cur10, run) == [], 'ENV-151: run-outputs и outputs l10 расходятся'
     # 22 других ноутбука байт-равны базе; ядро — среди них
     nbs = _all_notebooks()
     assert len(nbs) == 24

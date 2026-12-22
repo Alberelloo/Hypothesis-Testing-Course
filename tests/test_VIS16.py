@@ -29,6 +29,7 @@ PREVIEW_HTML = FIG / 'viz' / 'preview.html'
 ADR47 = ROOT / 'docs' / 'decisions' / '0047-visual-language.md'
 ADR34 = ROOT / 'docs' / 'decisions' / '0034-lecture-environment.md'
 BASE = 'd9d7f07'          # база границ и фактов VIS-16
+END28 = '76423b4'         # VIS-28: закрытие тестов; env/js/render.js законно изменён VIS-28 (14e31fa), с тех пор заморожен
 PRE_F2 = '1ab6539'        # снимок перед VIS-09f f2 (исторические стражи)
 VIS16_TOOL_SHA = __import__('_facts').tool_sha()   # VIS-18: из figures/build.py::TOOL_FILES + sha файлов
 MIN_FONT = 13.0
@@ -897,6 +898,12 @@ def test_inv_vis148_boundaries_and_frozen_areas():
         if rel.endswith(('.pyc',)) or '/__pycache__/' in rel:
             continue
         if rel in vis19_frozen:
+            continue
+        if rel == 'env/js/render.js':
+            # VIS-28 (14e31fa) законно изменил render.js (правило пункта-заголовка в боксе чтения); узкий допуск
+            # VIS-27: файл обязан быть равен снимку закрытия тестов VIS-28 (END28=76423b4), любая правка сверх — красная.
+            end28 = _git('show', f'{END28}:{rel}')
+            assert end28 is not None and cur.is_file() and cur.read_bytes() == end28, rel
             continue
         assert cur.is_file() and _equal_base_bytes(rel, cur.read_bytes()), rel
     # новых файлов в замороженных областях нет (кроме ignored и путей VIS-19)

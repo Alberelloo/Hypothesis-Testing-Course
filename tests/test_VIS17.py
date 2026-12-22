@@ -95,7 +95,8 @@ VIS17_CELL_SHA = {
     ('17', 'cell-041'): '8e31839b77de297e12ec1b75642127942b4edbad432ff9c3b85d3b2aabe471e3',
     ('17', 'cell-046'): '3ae218e7ec9a54d0be1f446e32c1617076017e62df7a48657e342d6759400cc9',
 }
-# VIS-17: прочие изменённые ключи ячеек: 06/16/17 — outputs/execution_count (перевыполнение), 10 — только source
+# VIS-17: прочие изменённые ключи ячеек: 06/16/17 — outputs/execution_count (перевыполнение), 10 — source
+# (VIS-27: у l10-recursion-steps добавлен outputs — синхронизация с figures/l10/run-outputs.json, см. ниже)
 CELL_CHANGED_KEYS = {
     ('06', 'l06-design-plane'): {'source', 'outputs'},
     ('16', 'b10d-estimate'): {'source', 'outputs', 'execution_count'},
@@ -1166,6 +1167,11 @@ def _notebook_diff_problems(base_nb, cur_nb, key):
         allowed = CELL_CHANGED_KEYS.get(rk, {'source'})
         if key == '10':
             allowed = {'source'}
+            if rid == 'l10-recursion-steps':
+                # VIS-27 (решение формана): outputs фигурной ячейки l10-recursion-steps синхронизированы из
+                # figures/l10/run-outputs.json (VIS-17 перевыполнил source, outputs в ноутбуке были старые);
+                # source по-прежнему обязан совпадать с VIS17_CELL_SHA, прочие ключи не меняются.
+                allowed = {'source', 'outputs'}
         extra = diff - allowed
         if extra:
             probs.append(f'{key}: {cid}: изменены ключи вне {sorted(allowed)}: {sorted(extra)}')
@@ -1205,8 +1211,9 @@ def _vis17_notebooks_problems():
 
 def test_vis154_boundaries_and_cells():
     """VIS-154: дифф VIS-17 ⊆ разрешённых путей §5; в 24 ноутбуках изменены ровно 8 ячеек (06: l06-design-plane;
-    10: l10-recursion-steps — только source; 16: b10d-estimate; 17: cell-021/033/035/041/046), прочие ячейки
-    byte-equal, прочие 20 ноутбуков byte-equal; замороженные области byte-equal; слои test_AI_core_untouched зелёные;
+    10: l10-recursion-steps — source, а с VIS-27 ещё и outputs из run-outputs.json; 16: b10d-estimate;
+    17: cell-021/033/035/041/046), прочие ячейки byte-equal, прочие 20 ноутбуков byte-equal; замороженные
+    области byte-equal; слои test_AI_core_untouched зелёные;
     ADR 0047 ревизия 14 (D3/D4-аддендумы, история, VIS-22); ADR 0034/0048 byte-equal; README tests обновлён;
     детекторы: путь вне whitelist / чужая ячейка / подмена sha слоя VIS-17 → красный; ENV-181."""
     changed = _changed_paths()
@@ -1217,7 +1224,7 @@ def test_vis154_boundaries_and_cells():
     assert probs == [], probs[:8]
     assert len(VIS17_CELL_SHA) == 8
     assert {k[0] for k in VIS17_CELL_SHA} == {'06', '10', '16', '17'}
-    # outputs перевыполнены у 06/16/17 (image/png), l10 — только source (execution_count None)
+    # outputs перевыполнены у 06/16/17 (image/png); l10 — source (+ outputs VIS-27 из run-outputs), execution_count None
     for key, cid in (('06', 'l06-design-plane'), ('16', 'b10d-estimate')) + tuple(('17', c) for c in L17_FIGURES):
         nb = json.loads(_nb_path(key).read_text(encoding='utf-8'))
         cell = next(c for c in nb['cells'] if _cid(c) == cid)

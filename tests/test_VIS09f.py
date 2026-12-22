@@ -573,14 +573,18 @@ def _vis130_data_problems(datas):
 
 def test_inv_vis130_static_js_and_reading_unchanged():
     """VIS-130: staticOutputs — stream и execute_result только с text/plain отбрасываются, display_data/error/
-    execute_result с text/html/изображением остаются; render.js/read.js байт-равны 8ebcf37; ADR D8 описывает
+    execute_result с text/html/изображением остаются; чтение не тронуто VIS-09f: read.js байт-равен 8ebcf37;
+    VIS-28 (14e31fa) законно изменил render.js (правило пункта-заголовка в боксе), с тех пор он заморожен —
+    эталон render.js для этой исторической проверки = снимок закрытия тестов VIS-28 (END28); ADR D8 описывает
     политику; детекторы мутантов — красные."""
     js = DECK_JS.read_text(encoding='utf-8')
     render_js = RENDER_JS.read_text(encoding='utf-8')
     read_js = READ_JS.read_text(encoding='utf-8')
-    base_render = _git_text(f'{BASE}:env/js/render.js')
     base_read = _git_text(f'{BASE}:env/js/read.js')
-    assert base_render and base_read, 'не читается база 8ebcf37: render.js/read.js'
+    assert base_read, 'не читается база 8ebcf37: read.js'
+    # VIS-28 tail: render.js изменён VIS-28 и заморожен на снимке END28; любая правка сверх VIS-28 — красная.
+    base_render = _git_text(f'{END28}:env/js/render.js')
+    assert base_render, 'не читается снимок END28: render.js'
     problems = _vis130_js_problems(js, render_js, read_js, base_render, base_read)
     assert problems == [], problems
     # чтение сохраняет stream и execute_result text/plain (render.js рисует pre.stream/pre.output)
@@ -719,9 +723,10 @@ _SLIDE_FACTS_JS = r"""(() => {
 
 def test_inv_vis130_browser_slides_and_reading(built_site, tmp_path):
     """VIS-130 (браузер, 02/16 все 39 слайдов, 1280×900, f2): нет pre.stream/pre.output на слайдах; over(02) = ∅,
-    over(16) = ∅; 02-11 без 0.16679780437430508 и с «115 520»; 16-13 с forest; в чтении #cell-44 есть
+    over(16) = ∅; 02-14 без 0.16679780437430508 и 02-15 с «115 520»; 16-13 с forest; в чтении #cell-57 есть
     pre.output с 0.16679780437430508 и pre.stream; детектор: бандл с identity staticOutputs (stream/
-    execute_result возвращены на слайды) — 02-11 снова показывает сырое число, 02-17/18/20 переполнены."""
+    execute_result возвращены на слайды) — 02-14 снова показывает сырое число, 02-22/02-24 переполнены
+    (VIS-27: tqdm-потоки l02[82,102,111] вычищены — переполнение 02-20 сменилось на 02-22/02-24, замер)."""
     env26 = _browser()
     env_dir = _built_env(built_site)
     facts = {}
@@ -775,7 +780,7 @@ def test_inv_vis130_browser_slides_and_reading(built_site, tmp_path):
             if not read_facts or read_facts['streams'] < 1:
                 problems.append(f'чтение l02 #cell-57: нет pre.stream: {read_facts}')
     # детектор VIS-130: бандл с identity staticOutputs (stream/execute_result возвращены на слайды) —
-    # 02-11 снова показывает сырое число, 02-17/18/20 снова переполнены
+    # 02-14 снова показывает сырое число, 02-22/02-24 снова переполнены
     identity = _mutant_env(
         env_dir, tmp_path, 'js/deck.js',
         "    if (out.output_type === 'stream') return false;\n"
@@ -790,20 +795,22 @@ def test_inv_vis130_browser_slides_and_reading(built_site, tmp_path):
         with env26._headless() as mcdp:
             mcdp.call('Emulation.setDeviceMetricsOverride',
                       {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
-            for k in (14, 18, 20, 21):
+            for k in (14, 18, 20, 21, 22, 24):
                 _open_slide(env26, mcdp, morigin, 'l02', k)
                 f = env26._evaluate(mcdp, _SLIDE_FACTS_JS)
                 mut_facts[f'l02[{k}]'] = {key: f[key] for key in ('stream', 'output', 'rawNum', 'indicator')}
     if not mut_facts['l02[14]']['rawNum']:
         problems.append('детектор VIS-130: identity staticOutputs не вернул сырое число на 02-14')
-    # VIS-19: при шкале 56/40/32/20 и фигуре 55% сырой stream переполняет 02-11 и 02-20 (02-17/18
-    # влезают — измерено); детектор по-прежнему не вакуумен: сырое число видно на 02-11, переполнение — на 11/20
-    # VIS-20: измерено — identity staticOutputs даёт переполнение на 02-20 (02-11/17/18 влезают);
-    # не-вакуумность держится сырым числом на 02-11 и переполнением 02-20
-    if not mut_facts['l02[20]']['indicator']:
-        problems.append('детектор VIS-130: identity staticOutputs не дал переполнения 02-20')
-    if not any(mut_facts[f'l02[{k}]']['indicator'] for k in (14, 18, 20, 21)):
-        problems.append('детектор VIS-130: identity staticOutputs не дал переполнения ни на одном слайде')
+    # VIS-27: tqdm-потоки вычищены из outputs l02[82,102,111] (слайды 18/20/21) — identity staticOutputs больше
+    # не переполняет 02-20; не-вакуумность детектора держится сырым числом на 02-14, появившимися pre.stream на
+    # 18/20/21 и переполнением 02-22 (stdout-сводка 121) / 02-24 (hero c100) — замер после VIS-27.
+    if not any(mut_facts[f'l02[{k}]']['indicator'] for k in (22, 24)):
+        problems.append('детектор VIS-130: identity staticOutputs не дал переполнения 02-22/02-24')
+    if mut_facts['l02[20]']['indicator'] or mut_facts['l02[21]']['indicator']:
+        problems.append('детектор VIS-130: после VIS-27 identity staticOutputs не должен переполнять 02-20/02-21')
+    if not (mut_facts['l02[18]']['stream'] > 0 and mut_facts['l02[20]']['stream'] > 0
+            and mut_facts['l02[21]']['stream'] > 0):
+        problems.append('детектор VIS-130: identity staticOutputs не вернул pre.stream на 18/20/21')
     summary = {
         'over_l02': over02, 'over_l16': over16,
         'l02_14': {k: facts['l02[14]'][k] for k in ('rawNum', 'has115520', 'stream', 'output')},
