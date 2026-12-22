@@ -441,10 +441,11 @@ def test_inv_4_prereq_key_row_has_all_numbers(key, nums):
             assert word.casefold() in line.casefold(), f"в строке «{key}» нет «{word}»: {line!r}"
 
 
-def test_inv_4_root_readme_names_audience_and_prereqs():
-    """README-PR: корневой README называет целевую аудиторию и три требования презентации («Что нужно заранее»:
-    статистика — меры тенденции, распределения, критерии; Python; основы высшей математики с интегралами) и не
-    называет «Курс I» и байес как требование."""
+def test_inv_4_root_readme_names_regression_and_bayes():
+    """README-PR (имя теста сохранено — B29/Q32 следят за неизменностью node-id): корневой README называет
+    целевую аудиторию и три требования презентации («Что нужно заранее»: статистика — меры тенденции,
+    распределения, критерии; Python; основы высшей математики с интегралами) и не называет «Курс I» и байес
+    как требование."""
     text = read(ROOT_README)
     a_start = text.index("## Целевая аудитория")
     aud = text[a_start:text.index("\n## ", a_start)]
