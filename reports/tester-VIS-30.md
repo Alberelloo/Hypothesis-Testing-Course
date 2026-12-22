@@ -4,11 +4,12 @@
 `b189c01`; HEAD на момент проверки `b189c01`. Спека `specs/VIS-30.md`, отчёт кодера `reports/coder-VIS-30.md`.
 Проверялись инварианты **VIS-205…VIS-208** лёгкого контура (Docker/перевыгонка не запускались).
 
-**Вердикт тестера: VIS-205 — PASS, VIS-206 — PASS, VIS-207 — PASS, VIS-208 — FAIL.**
-Реализация механизма и данные всех семи лекций корректны; провал VIS-208 — незакрытый каскад тестов после VIS-30
-(2 падения в `test_AI_core_untouched.py` по вине VIS-30-перекрытия + 1 падение `test_VIS27.py`), а не дефект
-`env/build.py`, ноутбуков или колод. Ничего не подгонялось: тесты `test_AI_core_untouched.py` и `test_VIS27.py`
-тестером не правились (вне разрешённой границы), воспроизведение — §5. Последний PASS/FAIL — за ревьюером.
+**Вердикт тестера: VIS-205 — PASS, VIS-206 — PASS, VIS-207 — PASS, VIS-208 — PASS (круг 2, после FIX `d5fe06a`;
+в круге 1 было FAIL — см. §9).** Реализация механизма и данные всех семи лекций корректны; в круге 1 провал VIS-208
+был незакрытым каскадом тестов после VIS-30 (2 падения в `test_AI_core_untouched.py` по вине VIS-30-перекрытия +
+1 падение `test_VIS27.py`), а не дефектом `env/build.py`, ноутбуков или колод. В круге 2 кодер пере-бейзлайнил эти
+3 теста (+ предсуществовавшее пересечение VIS-26/ENV-42b), ничего не ослабив; повторная проверка — зелёная (§9).
+Последний PASS/FAIL — за ревьюером.
 
 Окружение: нативно, Windows, `.venv-tests\Scripts\python.exe` (Python 3.13.3), pytest 9.2.0, `PYTHONUTF8=1`;
 `TEMP`/`TMP`/`TMPDIR` = `site_out/v30t` (полный AI_core перепрогнан ещё раз с коротким `C:\v30t` — см. §5).
@@ -42,7 +43,7 @@ Docker, полный набор, перевыгонка фигур не запу
 | **VIS-205** чтение 7 лекций == git-базам | `test_vis205_reading_restored`; `verify.py` (git show vs ноутбук); Chrome | **PASS**: digest чтения = §2.2 для всех 7; видимых 127/91/85/71/85/82/86; слайдов чтения 30/30/18/25/29/27/32; прямая сверка последовательности `(тип, source)` видимых ячеек с базой — равна; построенные data совпадают с pure-моделью ноутбука; only не в `data.slides`/TOC; корпус 512 |
 | **VIS-206** колоды 1:1 | `test_vis206_decks_preserved`; `verify.py` (проекция deck vs `dd16765`) | **PASS**: deck marked/draft=false, 28/26/18/40/23/26/27 (509), канонические deck-digest совпали с `dd16765` для всех 7; заголовки/секции/тексты/figures/fragments-проекция равна `dd16765`; layouts по лекциям и корпус 161/297/32/19, героев 19; 168 only в колоде, не solution |
 | **VIS-207** механизм slides-only | `test_vis207_mechanism_synthetic`, `test_vis207_validation_only`, `test_vis207_data_and_filters` | **PASS**: синтетика slide/fragment/subslide/code — чтение skip/slide=None, колода видит, layout/text_chars по ним; валидация не-bool/false/без slide_type/notes/skip/raw/auto (fragment и subslide) → BuildError; 168 only (45/28/2/25/22/21/25) role=skip + slides_only + source/outputs; обычные skip/notes без source/outputs; content/fragment без ключа; только 7 ноутбуков; только-наличие: 0 в слайдах чтения, 0 в groups, 0 solution; `read.js`/`render.js`/CSS байт-равны `dd16765`, `deck.js` — только условие `slides_only`; env-дифф ⊆ `env/build.py`+`env/js/deck.js` |
-| **VIS-208** каскад, слои, границы, неослабление | `test_vis208_cascade_layers_boundaries`, `test_vis208_pin_items`; прогоны | **FAIL**: полный `test_AI_core_untouched.py` не зелёный (2 падения из-за VIS-30-перекрытия + 1 ранее существовавшее пересечение VIS-26/ENV-42b + 2 env), `test_VIS27.py -q` — 1 failed (сдвинутые TARGETS в проекционном тесте). Остальные проверки каскада/границ/слоёв/реестра прошли — см. §5–§6 |
+| **VIS-208** каскад, слои, границы, неослабление | `test_vis208_cascade_layers_boundaries`, `test_vis208_pin_items`; прогоны | **PASS (круг 2)**: после FIX `d5fe06a` целевые 5 passed, `test_VIS27.py` 8 passed, `test_VIS30.py` 7 passed; полный `test_AI_core_untouched.py` 85 passed / 2 failed — оба только среда (генератор П4; cp1251-вывод `python -I`), к VIS-30 не относятся. В круге 1 было FAIL — см. §5 и §9 |
 
 ### VIS-205: 02 — текст чтения равен оригиналу базы
 
@@ -280,3 +281,43 @@ VIS-30). `tests/fixtures/viz-figures-baseline.json` не менялся. Оце�
   на байт-равенство HEAD и `preview_problems == []`).
 - `site_build/` не пересобирался (его раздаёт 8765); сборка проверена в `site_out/vis30-tester-build` (rc 0).
 - Человеческая приёмка визуала заказчиком (скриншоты — приложение к отчёту; машинные факты — §3).
+
+## 9. Круг 2 — VIS-208 после FIX (`d5fe06a`)
+
+FIX кодера `d5fe06a`: 3 файла (+89/−7) — `tests/test_AI_core_untouched.py`, `tests/test_VIS27.py`,
+`reports/coder-VIS-30.md`; `env/`, ноутбуки, фигуры, манифесты, ADR между `e29f645` и `d5fe06a` не менялись
+(`git diff --name-only e29f645 d5fe06a -- env figures "1. Дизайн и анализ экспериментов" design site course_viz` пуст).
+Дифф просмотрен: assert в `test_AI_core_untouched.py` 1059 → **1060**, `test_VIS27.py` 159 → 159; число `def test_`
+не изменилось (87 и 8); ослаблений/пропусков нет.
+
+- **test_vis08a_pinned_layer_guards:** мутант `restore_deleted` теперь вставляет удалённую `#41` на её **базовую
+  позицию 41** (`kept[41]` после изъятия `INSERTED_CELL_IDS`), а не по raw-индексу 61, сдвинутому 23 клонами.
+  **Уточнение диагноза круга 1:** сама защита `_pinned_vis08a_layer_errors(base)` была зелёной; падал этот же guard-тест
+  на мутанте (вставка не на базовую позицию → список ошибок был про `#100/#33/#99` вместо ожидаемого «удалена
+  записью VIS-08a…»). Проверки мутантов и сообщений в тесте не ослаблены (требуются те же хвосты).
+- **test_neg_env43_pinned_detectors:** выбор `md`/`code` «вне записи» исключает id клонов VIS-30 (`v30_new`);
+  мутация не-клона снова проверяет общий хвост `(cid): source изменён вне чисел`; поведение VIS-30-слоя на клонах
+  по-прежнему держат `test_AI_core_untouched` VIS-30-детекторы и `test_VIS30.py`.
+- **test_vis198_projection_only_outputs_ten_cells (test_VIS27):** в этой проверке (zip с `7cf69d9` после изъятия
+  клонов) для l02 берутся старые ключи `82/93/102/111/121`, значения — из сдвинутых `TARGETS` (в остальных VIS27-узлах
+  остаются новые `99/110/119/128/140`); `changed`-сверка исключает VIS-25-new (`only:true`) и VIS-30-оригиналы, при этом
+  для VIS-25-new внутри цикла сохранены явные assert'ы: source == база, `metadata.slideshow.only is True`, metadata
+  после снятия `only` == база, прочие ключи == база; для v30-оригиналов — source sha VIS-30 и `slideshow is None`.
+  Итого «изменения вне 10» по-прежнему ровно `idxs | extra`.
+- **test_neg_env42b_pinned_detectors:** для предсуществующего пересечения VIS-26-метки 05/78 (`c82d5e19276f`) с записью
+  ENV-42b ожидания приведены к фактическим хвостам ветки VIS-26 (по одному на мутацию), при этом по-прежнему требуется
+  ровно одна ошибка с указанным хвостом; ветка VIS-26 не менялась. Это не VIS-30-регрессия (падало и на `dd16765`).
+
+**Повторные прогоны (нативно, `.venv-tests`, `TEMP=site_out/v30t` для целевых; для полного AI_core — `C:\v30t`,
+как в круге 1; логи `site_out/vis30-logs/tester-r2-*.log`):**
+
+| Команда | Дословные последние строки | Итог |
+|---|---|---|
+| `tests/test_AI_core_untouched.py -q -k "vis08a_pinned_layer_guards or env43_pinned or env42b_pinned or vis30"` | `.....`<br>`5 passed, 82 deselected in 47.71s` | все 4 причины круга 1 зелёные |
+| `tests/test_VIS27.py -q` | `........`<br>`8 passed in 10.14s` | зелёный |
+| `tests/test_VIS30.py -q` | `.......`<br>`7 passed in 12.24s` | зелёный |
+| `tests/test_AI_core_untouched.py -q` (полный, TEMP `C:\v30t`) | `FAILED tests/test_AI_core_untouched.py::test_inv_4_generator_run_p4`<br>`FAILED tests/test_AI_core_untouched.py::test_neg_8_p3_stub_and_socket_block_network`<br>`2 failed, 85 passed in 241.59s (0:04:01)` | **85 passed / 2 failed — только среда** (генератор П4 не воспроизводит CSV в окружении; cp1251-вывод `python -I` vs UTF-8 ожидание), к VIS-30 не относятся; VIS-30-перекрытых падений нет |
+
+**Вердикт круга 2: VIS-208 — PASS** (VIS-205/206/207 — PASS без изменений: реализация/ноутбуки/данные между
+`b189c01` и `d5fe06a` не менялись; повторный `test_VIS30.py` — 7 passed). Оставшиеся 2 падения полного AI_core —
+известные средовые (зафиксированы ещё в круге 1), не инварианты VIS-30. Итоговый PASS/FAIL — за ревьюером.
