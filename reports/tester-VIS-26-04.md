@@ -112,3 +112,45 @@ layouts `{'title': 1, 'text': 22}`; over = ∅ (`_page_contract_problems == []`,
 - Реализация, ноутбук, манифест, ADR, README, бэклог, PROGRESS — не правились. Тесты не правились (все инварианты и так отражены; подгонять/ослаблять не стал).
 - Осталось на решение формана: легализация 4 файлов вне §8 (уточнение спеки) и задача на пересборку `preview.html` со снятием нормализации; UX-нюанс footer у 3 слайдов — при желании отдельной задачей.
 - Коммит: `VIS-26: пакет 4 — тесты VIS-193.04…196.04 и отчёт тестера` (только `reports/tester-VIS-26-04.md`; не пушилось).
+
+---
+
+## Круг 2 — после FIX
+
+**Дата:** 2026-12-22 · **Роль:** тестер (круг 2, лёгкий контур)
+**Вход:** уточнения формана №2/№3 в `specs/VIS-26-04.md` (`4eac348`, `52329f4`); коммиты кодера круга 2: `04aa565` (preview/report пересобраны, нормализация `_facts` откачена, ENV31 ратифицирован), `e812ff7` (VIS08a fingerprint-строки возвращены к базе, отчёт кодера), `7c086ae` (логи), `0e5798e` (`test_VIS07` after-набор по факту), `5195726` (логи после уточнения №3); **HEAD `5195726`**. База пакета по-прежнему `PKG_BASE = 92979cb`.
+**Правки тестов тестером:** не требовались. Изменён только этот отчёт.
+
+### Вердикт круга 2
+
+| Инвариант | Вердикт | Коротко |
+|---|---|---|
+| **VIS-193.04** | **PASS** | без изменений относительно круга 1: 23 слайда (1/22/0/0), 8 секций, TOC 22, покрытие 17/17, `_vis26_problems == []`, детекторы красные. |
+| **VIS-194.04** | **PASS** | 107/35/22 md, 98 токенов, 0 фигур в колоде; **raw** `preview_problems == 0` (ссылки на фактические c8/c60/c97, старых c7-ссылок нет); report/preview пересобраны штатно и закреплены sha/fingerprint; Chrome-замер — без изменений (23 слайда, over = ∅, `SHRUNK_OK_04 = {}`, `FILL_DEBT_04` 19 слайдов, min 0.186 на 14). |
+| **VIS-195.04** | **PASS** (строго, оговорка круга 1 снята) | Слой VIS-26: keys `['01','16','03','04']`, cells `{}`, marks 58, new 77, INSERTED +22; `_pinned_vis26_layer_errors == []`, `core_files_errors(keys=['04']) == []`; манифест l04: `notebook_sha256 7ac02f7d…8327`, `cache_key e66127f5…3c9b`, `_verify_lesson == []`; 12 static SVG + 126 interact + ref — sha содержимого == базе при новых именах (c8/c60/c97; c18/c42/c88), `numbers.md` и baseline байт-в-байт `92979cb`; отчёт: fingerprint `8b878a4b…caa8` (строгий пересчёт по 24 манифестам без нормализации), totals 212/206/6/35/400/25/1262, aspect 141/375; preview sha `d19993bc…829d`; ADR 20/14/0048; allowlist 478; README. |
+| **VIS-196.04** | **PASS** | `git diff --name-only 92979cb` = **168** файлов; вне ратифицированного набора §8 (уточнения №2/№3) — **0**. В диффе нет `tests/_facts.py` и `tests/test_VIS06.py` (байт-в-байт `92979cb`). Единственные ратифицированные расширения §8: `tests/test_ENV31.py` (переякоривание interact c35→c42 по варианту A) и `tests/test_VIS07.py` (только after-набор `VIS-25`/`VIS-26` — латентный гвард: baseline `after=VIS-26` уже на базе); плюс факт круга 2 — `figures/viz/preview.html`, `reports/viz-figures.json`. 132 R100-переименования `figures/l04/**` + manifest; прочие ноутбуки/практики равны базе; 85 существующих ячеек byte-equal; g1=[80,81]; `course_viz/env/design/site/data` не тронуты; `research/`, `docs/design/voice-defense*`, `test_B13h` не тронуты; assert'ы ре-бейзлайн-узлов не уменьшены. |
+
+**Итог круга 2: VIS-193.04…VIS-196.04 — все PASS.** Вердикт круга 1 (VIS-196.04 FAIL по букве §8 и оговорка к VIS-195.04 о нормализации) снят: замечания тестера круга 1 закрыты — preview/report пересобраны штатно по новому манифесту, нормализация `_facts.py`/`test_VIS06.py` откачена, сырой preview-инвариант снова строгий; `_facts.py` и `test_VIS06.py` совпадают с `92979cb` (не входят в `git diff`). §0–§7 выше — исторический отчёт круга 1.
+
+### Проверено в круге 2 (независимые пробы и тесты)
+
+- **`reports/viz-figures.json`:** sha256 = `cbbe2ed3de0a388f8e7a4c10b9810e915d3e1b9445799ba3c4b091e072e4e36b`; `fingerprint = 8b878a4b34bb915c6fcba4195a62123940be30bb9ae958aab417dd226e66caa8`; totals `{'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206, 'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400, 'interact_ref_svg': 25, 'svg_files': 1262}`; `aspect_non_d3 = {'static': 141, 'interact': 375}`. Отличается от `92979cb` только fingerprint (одна строка).
+- **`figures/viz/preview.html`:** 25232 байта, sha256 = `d19993bcdfb74d4e0a1f10a78f35600e6da8dbea44c5bbd1500ae7d07adb829d`; 154 `<img>` (77 пар); ссылки `../l04/c8-*` ×2, `c60-*` ×2, `c97-*` ×2, старых `../l04/c7-*` — **0**; сырой `test_VIS06.preview_problems(...)` по текущему тексту и текущим манифестам — **0** (было 14 в круге 1).
+- **`tests/_facts.py`, `tests/test_VIS06.py`:** идентичны `92979cb` (в `git diff --name-only 92979cb` отсутствуют); `report_fingerprint()` снова строгий пересчёт по 24 манифестам без нормализации; `preview_text_normalized`/`preview_render_normalized`/`_l04_base_manifest` в `_facts.py` нет.
+- **`tests/test_VIS07.py`:** единственное отличие от базы — `baseline.get('after') in {…, 'VIS-25', 'VIS-26'}` (строгая проверка множеством фактических значений; `'*'`/любого значения нет); `baseline['after'] == 'VIS-26'` уже в `92979cb`.
+- **`_norm_l04_for_fp` в `tests/test_VIS26.py`:** остался как helper для сверки *содержимого* манифеста l04 с базой (unshift имён → сравнение `figures`/`interact` без таймингов) в VIS17/VIS25/VIS26_01/VIS27; fingerprint и preview им не пользуются — `_viz_fp` строгий (`viz.fingerprint_of(viz.load_manifests())`), сырой preview проверяется напрямую. Это не ослабление fingerprint/preview.
+- **Границы:** `git diff --name-only 92979cb` = 168 путей; автоматическая проверка против §8 + ратифицированные `tests/test_ENV31.py`, `tests/test_VIS07.py`, `figures/viz/preview.html`, `reports/viz-figures.json` → **0 путей вне**. `git diff --stat 92979cb`: `168 files changed, 3988 insertions(+), 561 deletions(-)`; 132 R100-переименования `figures/l04/**` + `manifest.json`.
+
+### Прогоны круга 2 (нативно, Python 3.13.3, `TEMP=TMP=TMPDIR=C:\v26t`, `PYTHONUTF8=1`)
+
+| Прогон | Команда (сокращённо) | Последние строки |
+|---|---|---|
+| Основной пакет | `pytest tests/test_VIS26.py tests/test_VIS26_04.py tests/test_VIS26_01.py tests/test_VIS26_16.py tests/test_VIS26_03.py -q -m "not slow and not aggregator"` | `........................ [100%]` / **`24 passed in 81.07s (0:01:21)`** |
+| VIS07 | `pytest tests/test_VIS07.py -q -m "not slow and not aggregator"` | **`30 passed in 11.35s`** |
+| VIS06 | `pytest tests/test_VIS06.py -q` | **`22 passed in 6.29s`** |
+| VIS27/28 | `pytest tests/test_VIS27.py tests/test_VIS28.py -q` | **`20 passed in 55.36s`** |
+| VIS18/ENV01 | `pytest tests/test_VIS18.py tests/test_ENV01.py -q -k "vis155 or vis158 or ENV01E"` | **`13 passed, 36 deselected in 14.46s`** |
+| VIS09c | `pytest tests/test_VIS09c.py -q` | **`25 passed in 22.97s`** |
+
+Логи — `site_out/vis26-04-shots/tester-logs/round2-*.txt` (ignored). `test_VIZ_figures -m slow` тестером не запускался (пересборку выполнял кодер); Docker/полный набор — нет. Утечек нет: `http.server 8010` не запущен, в корне `tmp*` нет, `git status --short` до правки этого отчёта пуст.
+**Коммит круга 2:** `VIS-26: пакет 4, круг 2 — тестер: VIS-196.04 PASS (дифф 0 вне §8+ENV31/VIS07/report/preview; raw preview 0; fingerprint 8b878a4b…caa8; 24/30/22/20/13/25 passed)` — только `reports/tester-VIS-26-04.md`; не пушилось.
