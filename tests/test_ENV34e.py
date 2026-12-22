@@ -369,7 +369,8 @@ def test_env164_composition_matches_source(exported):
     assert "паспорт" not in readme and "курса I" not in readme and "Курс I" not in readme
     assert "## Целевая аудитория" in readme and "## Что нужно заранее" in readme
     for phrase in ("начинающие аналитики и data scientists", "практикующие специалисты",
-                   "мер тенденции, распределений и статистических критериев", "основы высшей математики"):
+                   "мер тенденции, распределений и статистических критериев", "высшей математики",
+                   "местами встречаются математические выводы через интегралы и другой аппарат"):
         assert phrase in readme, phrase
     assert "| № | Материал | Вид | Время |" not in readme and "## Состав" not in readme
     assert "### Лекции" in readme and "| № | Лекция | Цель и умения | Термины |" in readme
