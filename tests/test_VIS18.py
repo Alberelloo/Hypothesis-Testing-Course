@@ -443,7 +443,7 @@ def test_vis156_adr_revision_from_header_and_pins():
     adr34 = _read('docs/decisions/0034-lecture-environment.md')
     adr48 = _read('docs/decisions/0048-slide-rules.md')
     rev47, rev34 = _facts.adr_revision(47), _facts.adr_revision(34)
-    assert rev47 == 18 and rev34 == 12
+    assert rev47 == 19 and rev34 == 13
     assert rev47 == _facts.adr_revision_of('\n'.join(adr47.splitlines()[:5]))
     assert rev34 == _facts.adr_revision_of('\n'.join(adr34.splitlines()[:5]))
     # шапка, последняя строка истории ревизий, строка VIS-22 и перекрёстные ссылки ADR 0048 — согласованы
@@ -453,9 +453,10 @@ def test_vis156_adr_revision_from_header_and_pins():
     rows = [ln for ln in hist.splitlines() if re.match(r'^\|\s*\d+\s*\|', ln)]
     assert rows and re.match(rf'^\|\s*{rev47}\s*\|', rows[-1]) and 'VIS-26' in rows[-1]
     assert re.match(rf'^\|\s*{rev47 - 1}\s*\|', rows[-2]) and 'VIS-26' in rows[-2]
-    assert re.match(r'^\|\s*16\s*\|', rows[-3]) and 'VIS-25' in rows[-3]
-    assert re.match(r'^\|\s*15\s*\|', rows[-4]) and 'VIS-22' in rows[-4]
-    assert re.match(r'^\|\s*14\s*\|', rows[-5]) and 'VIS-17' in rows[-5]
+    assert re.match(rf'^\|\s*{rev47 - 2}\s*\|', rows[-3]) and 'VIS-26' in rows[-3]   # пакет 1 — лекция 01
+    assert re.match(r'^\|\s*16\s*\|', rows[-4]) and 'VIS-25' in rows[-4]
+    assert re.match(r'^\|\s*15\s*\|', rows[-5]) and 'VIS-22' in rows[-5]
+    assert re.match(r'^\|\s*14\s*\|', rows[-6]) and 'VIS-17' in rows[-6]
     assert any(re.match(r'^\|\s*13\s*\|', ln) and 'VIS-20' in ln for ln in rows)
     inv = adr47.split('## Инварианты', 1)[1]
     assert re.search(rf'VIS-22:[^\n]*принято \(ревизия {rev47}\), D1–D8', inv)
@@ -504,7 +505,7 @@ def test_vis156_corpus_counts_and_consumers():
     c = _facts.corpus()
     assert c['lessons'] == 24
     assert c['reading_slides'] == 512
-    assert c['deck_slides_total'] == 506
+    assert c['deck_slides_total'] == 521
     assert c['pilot_deck'] == {'l02': 28, 'l16': 18}
     assert c['pilot_reading'] == {'l02': 30, 'l16': 18}
     mods = [importlib.import_module(name) for name in

@@ -8,7 +8,7 @@ hero/stream/KaTeX-пол), ADR 0034 D3.1 — пометка о историче�
         `execute_result` только с `text/plain` (data ⊆ {text/plain}), оставляет `display_data`, `error`,
         `execute_result` с `text/html`/изображением/plotly; widget-view — как прежде; `render.js`/`read.js`
         байт-равны `8ebcf37` (чтение не тронуто); в данных 02/16 outputs сохранены; реплика фильтра по 24 колодам:
-        176 stream-слайдов, 74 слайдов с execute_result text/plain (2 только text/plain; VIS-27: 77/5 → 75/2 —
+        163 stream-слайда (VIS-26 пакет 3: l03 marked → −13; было 176), 74 слайда с execute_result text/plain (2 только text/plain; VIS-27: 77/5 → 75/2 —
         3 авто-repr `<function __main__.>` l10[20,30,56] убраны из outputs), 0 слайдов без
         markdown/вывода; 02 stream-слайды {9,11,12,14,15,16,18}, 16 — {7,13,15}; браузер (Chrome): на слайдах
         02/16 нет `pre.stream`/`pre.output`, over(02) = {1}, over(16) = ∅, 02-9 без сырого числа и с «115 520»,
@@ -234,6 +234,8 @@ VIS09C_ALLOWED_FNS = {
     # VIS-26: l01 тоже marked (пакет 1), l16 36→38 меток — VIS-77/VIS-82 переякорены на факт
     'fn:_vis77_problems', 'fn:test_inv_77_detector_mutants_marked_draft_schema_caught',
     'fn:test_inv_vis80_ai_core_layer', 'fn:test_inv_80_detector_ai_core_layer_non_additive_red',
+    # VIS-26, пакет 3 (лекция 03, ядро): VIS-33 допускает состояние VIS-26 для 03 (строгий ADR_CORE)
+    'fn:_core_bytes_problems', 'fn:test_inv_vis33_adr_core_untouched',
     'var:PILOT_DECK', 'var:DECK_SLIDES_TOTAL', 'var:ROUND3_CLOSING',
     'var:PILOT_READING', 'var:READING_SLIDES',   # VIS-20: чтение 02/16 — 30/18
     # VIS-16: перевыгонка кеглей фигур — sha эталонов и инструмента (значения из манифестов)
@@ -484,7 +486,8 @@ def _static_outputs_py(outputs):
 
 
 def _vis130_data_problems(datas):
-    """VIS-130: данные 02/16 сохраняют outputs; реплика фильтра по 24 колодам: 176 stream-слайдов, 74 слайдов с
+    """VIS-130: данные 02/16 сохраняют outputs; реплика фильтра по 24 колодам: 163 stream-слайдов (VIS-26 пакет 3:
+    l03 стал marked-колодой — code-ячейки с stream вне помеченных в колоду не входят; было 176), 74 слайдов с
     execute_result text/plain, 2 только text/plain (VIS-27: было 77/5 — убраны 3 авто-repr `<function __main__.>`
     l10[20,30,56]), 0 слайдов без markdown/вывода; 02/16 — наборы слайдов."""
     problems = []
@@ -531,8 +534,8 @@ def _vis130_data_problems(datas):
                 empty_after.append(slide_key)
     stream_slides = sorted(set(stream_slides))
     er_any_tp_slides = sorted(set(er_any_tp_slides))
-    if len(stream_slides) != 176:
-        problems.append(f'stream-слайдов по корпусу {len(stream_slides)}, ожидалось 176')
+    if len(stream_slides) != 163:
+        problems.append(f'stream-слайдов по корпусу {len(stream_slides)}, ожидалось 163')
     if len(er_any_tp_slides) != 74:
         problems.append(f'слайдов с execute_result text/plain {len(er_any_tp_slides)}, ожидалось 74')
     if len(er_only_tp) != 2:
@@ -555,6 +558,10 @@ def _vis130_data_problems(datas):
         problems.append(f'02 stream-слайды {got02} != [14,17,18,19,20,21,22,24]')
     if got16 != [7, 13, 15]:
         problems.append(f'16 stream-слайды {got16} != [7,13,15]')
+    # VIS-26 пакет 3: у l03 (marked-колода) stream-слайдов нет — code-ячейки с stream не помечены и в колоду не входят
+    got03 = sorted(n for s, n in stream_slides if s == 'l03')
+    if got03 != []:
+        problems.append(f'03 stream-слайды {got03} != [] (marked-колода)')
     # outputs данных 02/16 сохранены (2GdBVwDU2DAP: stream + execute_result text/plain)
     cell37 = next((c for c in datas['l02']['cells'] if c.get('id') == '2GdBVwDU2DAP'), None)
     if cell37 is None:
@@ -574,7 +581,7 @@ def _vis130_data_problems(datas):
         'empty_after_filter': len(empty_after),
         'html_outputs_on_slides': html_on_slides,
         'html_slides_on': len(html_slides),
-        'stream_l02': got02, 'stream_l16': got16,
+        'stream_l02': got02, 'stream_l16': got16, 'stream_l03': got03,
     }
 
 
@@ -626,9 +633,10 @@ def test_inv_vis130_static_js_and_reading_unchanged():
 
 
 def test_inv_vis130_corpus_filter_facts(built_site):
-    """VIS-130 (данные): в 24 колодах 176 stream-слайдов, 74 слайдов с execute_result text/plain, 2 только
-    text/plain (l02[14], l10[2] — VIS-27: убраны авто-repr l10[8/11/17]), 0 слайдов без markdown/вывода после
-    фильтра; 02/16 stream-слайды; outputs в data.cells 02/16 сохранены (чтение не тронуто)."""
+    """VIS-130 (данные): в 24 колодах 163 stream-слайда (VIS-26 пакет 3: l03 marked → 0 stream-слайдов, было 176),
+    74 слайда с execute_result text/plain, 2 только text/plain (l02[14], l10[2] — VIS-27: убраны авто-repr
+    l10[8/11/17]), 0 слайдов без markdown/вывода после фильтра; 02/16 stream-слайды; outputs в data.cells 02/16
+    сохранены (чтение не тронуто)."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
@@ -1125,11 +1133,10 @@ def _old_rule_heroes(datas, tokens):
 
 
 def test_inv_vis133_hero_formula_and_corpus(built_site):
-    """VIS-133 (VIS-19/22): константы/формула в build.py (body_h=860,8, слот ≤ 1824); в корпусе героев 5:
-    `l02[6]` (`c15`), `l02[7]` (`c18`), `l02[20]` (`c100`; aspect 2,7015 после выноса легенды, tc 277 ≤ 280),
-    `l16[10]` (`gen048`), `l16[15]` (`b10d-funnel`), layouts 194/38/265/5; по замороженному правилу PRE-VIS19
-    (N=24, pad=96, title=64, body_h=790,4, слот 1728) героев 2 — `l02[7]`, `l16[10]`; переезд 3 — `l02[6]`,
-    `l02[20]`, `l16[15]`; `l08[18]` — text (кегль × слот / 900 < 20); 02-14/17/18 (2 изображения) — text;
+    """VIS-133 (VIS-19/22): константы/формула в build.py (body_h=860,8, слот ≤ 1824); в корпусе героев 18 (VIS-26:
+    l01[9,11,15], l02[1..4,8,9,14,24], l03[7,16,23,29,33], l16[10,15]), layouts 185/36/282/18; по замороженному правилу
+    PRE-VIS19 (N=24, pad=96, title=64, body_h=790,4, слот 1728) героев 7 (без изм.); переезд 11 — l01[9,11],
+    l02[8,14,24], l03[7,16,23,29,33], l16[15]; `l08[18]` — text (кегль × слот / 900 < 20); 02-14/17/18 (2 изображения) — text;
     синтетика (порог, 2 изображения, узкий/широкий aspect, min_font None, cap 1824); детекторы мутантов build —
     красные."""
     env_dir = _built_env(built_site)
@@ -1147,15 +1154,15 @@ def test_inv_vis133_hero_formula_and_corpus(built_site):
             layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
             if s.get('layout') == 'hero':
                 heroes.append((slug, s['n']))
-    assert heroes == [('l01', 9), ('l01', 11), ('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l16', 10), ('l16', 15)], \
-        f'hero в корпусе — VIS-26 13 героев, а получено {heroes}'
-    assert layouts == {'title': 181, 'columns': 36, 'text': 276, 'hero': 13}, layouts
+    assert heroes == [('l01', 9), ('l01', 11), ('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l03', 7), ('l03', 16), ('l03', 23), ('l03', 29), ('l03', 33), ('l16', 10), ('l16', 15)], \
+        f'hero в корпусе — VIS-26 18 героев, а получено {heroes}'
+    assert layouts == {'title': 185, 'columns': 36, 'text': 282, 'hero': 18}, layouts
     # по замороженному правилу PRE-VIS19 героев 7 (VIS-26: l01[15] c новой схемой); переезд — 6 слайдов
     old_heroes = sorted(_old_rule_heroes(datas, tokens))
     assert old_heroes == [('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 9), ('l16', 10)], \
         f'по правилу PRE-VIS19 героев 7 (VIS-26: l01[15]), факт {old_heroes}'
     moved = [h for h in heroes if h not in old_heroes]
-    assert moved == [('l01', 9), ('l01', 11), ('l02', 8), ('l02', 14), ('l02', 24), ('l16', 15)], moved
+    assert moved == [('l01', 9), ('l01', 11), ('l02', 8), ('l02', 14), ('l02', 24), ('l03', 7), ('l03', 16), ('l03', 23), ('l03', 29), ('l03', 33), ('l16', 15)], moved
     l08 = datas['l08']
     cells08 = {c['i']: c for c in l08['cells']}
     slide18 = l08['deck']['slides'][18]
@@ -2260,7 +2267,7 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
     # VIS-17: ноутбуки 06/10/17 изменены ячейками VIS-17 (состояние и границы держит tests/test_VIS17.py VIS-154)
     vis17_pilots = {next(COURSE.glob(k + '*/lecture.ipynb')).relative_to(ROOT).as_posix() for k in ('06', '10', '17')}
     vis26_pilots = {next(COURSE.glob(k + '*/lecture.ipynb')).relative_to(ROOT).as_posix()
-                    for k in ('01', '16')}   # VIS-26: пакет 1 — 01, пакет 2 — 16
+                    for k in ('01', '16', '03')}   # VIS-26: пакет 1 — 01, пакет 2 — 16, пакет 3 — 03 (ядро)
     # VIS-17: пути, не покрытые белыми списками VIS-16/19/20
     vis17_rx = re.compile(
         r'^(?:specs/VIS-17\.md$|tests/test_VIS17\.py$|tests/test_VIS18\.py$|tests/test_VIS19\.py$'
@@ -2322,7 +2329,8 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
             continue
         elif vis17_rx.match(p):
             continue
-        elif p.startswith('figures/') and p not in ('figures/l02/manifest.json', 'figures/l16/manifest.json'):
+        elif p.startswith('figures/') and p not in ('figures/l02/manifest.json', 'figures/l16/manifest.json',
+                                                     'figures/l03/manifest.json'):
             bad.append(p)
         elif p == 'env/js/render.js':
             # VIS-28 (14e31fa): правило пункта-заголовка в боксе — законное изменение f2-замороженного render.js;
@@ -2353,8 +2361,8 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
             assert base is not None
             assert hashlib.sha256(base).hexdigest() != hashlib.sha256(path.read_bytes()).hexdigest(), \
                 (key, 'VIS-17 не изменил ноутбук')
-        elif key == '01':
-            # VIS-26 (пакет 1): ноутбук 01 изменён слоем PINNED_EDITS_VIS26 — не равен PRE_F2
+        elif key in ('01', '03'):
+            # VIS-26 (пакет 1 — 01, пакет 3 — 03): ноутбук изменён слоем PINNED_EDITS_VIS26 — не равен PRE_F2
             base = _git_bytes(f'{PRE_F2}:{rel}')
             assert base is not None
             assert hashlib.sha256(base).hexdigest() != hashlib.sha256(path.read_bytes()).hexdigest(), \

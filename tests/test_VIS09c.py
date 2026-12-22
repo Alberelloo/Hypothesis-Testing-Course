@@ -398,7 +398,12 @@ def test_inv_32_detector_reading_change_and_skip_caught():
 # ---------------------------------------------------------------- VIS-33: ядро не задето
 
 def _core_bytes_problems(ai, start):
-    """VIS-33: ноутбуки ядра ADR (03/07/12/15/П1/П2) байт-равны базе 09c (START); разметки/notes в них нет."""
+    """VIS-33: ноутбуки ядра ADR (03/07/12/15/П1/П2) байт-равны базе 09c (START); разметки/notes в них нет.
+    VIS-26 (пакет 3): для ядра 03 допускается ровно зарегистрированное состояние слоя VIS-26 — существующие 71
+    ячейка: cell_type/id/execution_count/не-code outputs равны базе AI-04, source байт-в-байт состоянию до VIS-26
+    (база или зарегистрированные старшие слои; строгий ADR_CORE-режим `ai._vis26_source_ok`), metadata = база +
+    ровно 21 метка VIS-26; 25 новых md — по записи `PINNED_EDITS_VIS26['new']`; прочих меток/notes/skip нет.
+    Остальные ядра (07/12/15/П1/П2) — прежняя строгость байт-равенства START."""
     problems = []
     for key in ai.ADR_CORE:
         folder = next(p for p in COURSE.iterdir() if p.is_dir() and p.name.split('. ', 1)[0] == key)
@@ -407,6 +412,36 @@ def _core_bytes_problems(ai, start):
         base_bytes = _git('show', f'{start}:{rel}')
         if base_bytes is None:
             problems.append(f'{rel}: нет в базе {start}')
+            continue
+        if key == '03':
+            nb = json.loads(nb_path.read_text(encoding='utf-8'))
+            new = ai._pinned_vis26_new_cells('03')
+            b_nb = ai._base_nb(ai.resolve_base(), rel)
+            h_cells = [c for c in nb['cells'] if ai._cell_id(c) not in new]
+            if len(h_cells) != len(b_nb['cells']):
+                problems.append(f'{rel}: базовая часть {len(h_cells)} ячеек != {len(b_nb["cells"])}')
+            else:
+                for i, (b, h) in enumerate(zip(b_nb['cells'], h_cells)):
+                    cid = ai._cell_id(b)
+                    rid = cid if cid else f'#{i}'
+                    rec = ai._pinned_vis26_cell_rec('03', i, cid)
+                    if not ai._vis26_source_ok('03', rid, b, h, True):
+                        problems.append(f'{rel}: ячейка {i} ({cid}): source ядра 03 не байт-в-байт состоянию до VIS-26')
+                    if (h.get('metadata') or {}) != ai._vis26_expected_meta(b, rec):
+                        problems.append(f'{rel}: ячейка {i} ({cid}): metadata не база + зарегистрированная метка VIS-26')
+                    for k in ('cell_type', 'id', 'execution_count'):
+                        if b.get(k) != h.get(k):
+                            problems.append(f'{rel}: ячейка {i} ({cid}): {k} изменён')
+                    if b.get('cell_type') != 'code' and b.get('outputs') != h.get('outputs'):
+                        problems.append(f'{rel}: ячейка {i} ({cid}): outputs markdown изменён')
+            problems += ai._pinned_vis26_new_cell_errors(rel, '03', nb, new)
+            for i, c in enumerate(nb['cells']):
+                sw = (c.get('metadata') or {}).get('slideshow')
+                if sw is not None and sw.get('slide_type') not in ('slide', 'fragment'):
+                    problems.append(f'{rel}: ячейка {i}: metadata.slideshow {sw!r} в ядре')
+                tags = (c.get('metadata') or {}).get('tags') or []
+                if 'notes' in tags:
+                    problems.append(f'{rel}: ячейка {i}: notes')
             continue
         if nb_path.read_bytes() != base_bytes:
             problems.append(f'{rel}: байты отличаются от базы 09c')
@@ -422,7 +457,8 @@ def _core_bytes_problems(ai, start):
 
 
 def test_inv_vis33_adr_core_untouched():
-    """VIS-33: 03/07/12/15/П1–П2 байт-равны базе 09c; metadata.slideshow им не добавляется; notes/skip нет;
+    """VIS-33: 07/12/15/П1–П2 байт-равны базе 09c; 03 — ровно состояние слоя VIS-26 (source 71 ячейки байт-в-байт
+    состоянию до VIS-26, metadata = база + 21 метка, 25 новых md; прочих меток нет); notes/skip нет;
     AI-04 критерий 1 по ядру зелёный."""
     ai = _load_test_module('test_AI_core_untouched')
     start = _start_commit()
@@ -509,7 +545,7 @@ def _vis77_problems(manifest, datas, stdout):
         if data.get('schema_version') != 2:
             problems.append(f'{slug}: data.schema_version={data.get("schema_version")!r}')
         deck = data.get('deck') or {}
-        if slug in PILOT_SLUGS or slug == 'l01':   # VIS-26 (пакет 1): l01 тоже marked-колода
+        if slug in PILOT_SLUGS or slug in ('l01', 'l03'):   # VIS-26: l01 (пакет 1) и l03 (пакет 3) — marked-колоды
             if deck.get('split') != 'marked':
                 problems.append(f'{slug}: split={deck.get("split")!r}, ожидалось marked')
             if deck.get('draft') is not False:
@@ -576,8 +612,8 @@ def test_inv_77_detector_mutants_marked_draft_schema_caught(built_site):
     bad['l02']['deck']['draft'] = True
     assert _vis77_problems(manifest, bad, stdout)
     bad = copy.deepcopy(datas)
-    bad['l03']['deck']['split'] = 'marked'
-    bad['l03']['deck']['draft'] = False
+    bad['l04']['deck']['split'] = 'marked'      # l04 — заведомо auto-лекция (l03 стал marked в пакете 3)
+    bad['l04']['deck']['draft'] = False
     assert _vis77_problems(manifest, bad, stdout)
     bad_m = copy.deepcopy(manifest)
     bad_m['schema_version'] = 3
@@ -682,6 +718,8 @@ def test_inv_vis78_marked_deck_only_marked_and_layout(built_site):
         assert problems == [], (slug, problems[:10])
         assert len(datas[slug]['deck']['slides']) == PILOT_DECK[slug]
         assert len(_marked_cells(nb)) == {'l02': 64, 'l16': 38}[slug]
+    # VIS-26 пакет 3: 03 — 46 меток (40 slide + 6 fragment)
+    assert len(_marked_cells(_load_nb('03'))) == 46
     # круг 3: лесной график 16 — отдельный слайд и единственная фигура своего слайда;
     # вводный текст (rZQRF3IdSodB) и вывод (b10d-estimate-res-md) — отдельные слайды, не вместе с фигурой
     nb16, data16 = _load_nb('16'), datas['l16']
@@ -1134,8 +1172,8 @@ def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
     # l16[10] (gen048), l16[15] (b10d-funnel)
     all_heroes = [(slug, s['n']) for slug, d in datas.items()
                   for s in d['deck']['slides'] if s.get('layout') == 'hero']
-    assert all_heroes == [('l01', 9), ('l01', 11), ('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l16', 10), ('l16', 15)], \
-        f'hero в корпусе — l01[9,11,15], l02[1..4,8,9,14,24], l16[10,15]: {all_heroes}'
+    assert all_heroes == [('l01', 9), ('l01', 11), ('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l03', 7), ('l03', 16), ('l03', 23), ('l03', 29), ('l03', 33), ('l16', 10), ('l16', 15)], \
+        f'hero в корпусе 18 — l01[9,11,15], l02[1..4,8,9,14,24], l03[7,16,23,29,33], l16[10,15]: {all_heroes}'
     l08 = datas['l08']
     cells08 = {c['i']: c for c in l08['cells']}
     slide18 = l08['deck']['slides'][18]

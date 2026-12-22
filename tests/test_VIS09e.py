@@ -1296,8 +1296,8 @@ def _vis126_text_problems(build, src):
 
 def test_inv_vis126_text_chars_without_url(built_site):
     """VIS-126 (VIS-20): _text_chars без URL; синтетика; 02-21 == 809, 16-14 == 841, 16-15 == 212, 02-1/2/3 =
-    757/872/819; по корпусу 24 занятий text_chars совпадает с пересчётом; героев 4 — l02[6] c15, l02[7] c18,
-    l16[10] gen048, l16[15] b10d-funnel (VIS-20: N=20); text_chars пилотов изменены VIS-20."""
+    757/872/819; по корпусу 24 занятий text_chars совпадает с пересчётом; героев 18 (VIS-26: l01[9,11,15],
+    l02[1..4,8,9,14,24], l03[7,16,23,29,33], l16[10] gen048, l16[15] b10d-funnel); text_chars пилотов изменены VIS-20."""
     build = _load_build()
     src = BUILD.read_text(encoding='utf-8')
     assert _vis126_text_problems(build, src) == [], _vis126_text_problems(build, src)
@@ -1329,7 +1329,7 @@ def test_inv_vis126_text_chars_without_url(built_site):
                 assert slide.get('layout') != 'hero', (slug, slide.get('n'), 'переезд в hero')
             if slide.get('layout') == 'hero':
                 heroes.append((slug, slide.get('n')))
-    assert heroes == [('l01', 9), ('l01', 11), ('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l16', 10), ('l16', 15)], heroes
+    assert heroes == [('l01', 9), ('l01', 11), ('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l03', 7), ('l03', 16), ('l03', 23), ('l03', 29), ('l03', 33), ('l16', 10), ('l16', 15)], heroes
     assert {c[:2] for c in crossings} <= {('l01', 29), ('l14', 14)}, crossings
     assert vis09c._vis82_problems(datas, env_dir, _slide_tokens()) == [], \
         vis09c._vis82_problems(datas, env_dir, _slide_tokens())[:5]
@@ -1773,6 +1773,11 @@ _VIS09C_ALLOWED_FNS = {
     # VIS-26: l01 тоже marked (пакет 1), l16 36→38 меток — VIS-77/VIS-82 переякорены на факт
     'fn:_vis77_problems', 'fn:test_inv_77_detector_mutants_marked_draft_schema_caught',
     'fn:test_inv_80_detector_ai_core_layer_non_additive_red',
+    # VIS-26, пакет 3 (лекция 03, ядро): VIS-33 допускает состояние VIS-26 для 03; VIS-78 — 46 меток l03;
+    # VIS-82 — героев 18 (+l03[7,16,23,29,33])
+    'fn:_core_bytes_problems',
+    'fn:test_inv_vis33_adr_core_untouched',
+    'fn:test_inv_vis82_hero_requires_svg_font_at_least_n',
     'var:PILOT_DECK', 'var:PILOT_READING', 'var:DECK_SLIDES_TOTAL', 'var:ROUND3_CLOSING', 'var:READING_SLIDES',
     # VIS-16: перевыгонка кеглей фигур — sha эталонов и инструмента (значения из манифестов)
     'var:C100_LIGHT', 'var:C100_DARK', 'var:GEN026_LIGHT', 'var:GEN026_DARK', 'var:TOOL_SHA',

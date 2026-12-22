@@ -144,10 +144,13 @@ VIS09C_VIS09F2_FNS = {
     'test_inv_vis80_ai_core_layer',
     'test_inv_82_detector_hero_low_svg_font_caught',
 }
-# VIS-26 (пакеты 1–2): ре-бейзлайн VIS-09c на факт — l01 тоже marked (VIS-77), l16 36→38 меток; VIS-82 — 13 героев.
+# VIS-26 (пакеты 1–3): ре-бейзлайн VIS-09c на факт — l01/l03 marked (VIS-77), l16 36→38 меток, l03 46 меток;
+# VIS-82 — 18 героев; VIS-33 (03, ядро) — допуск состояния слоя VIS-26 только для 03 (строгий ADR_CORE).
 VIS09C_VIS26_FNS = {
     '_vis77_problems',
     'test_inv_77_detector_mutants_marked_draft_schema_caught',
+    '_core_bytes_problems',
+    'test_inv_vis33_adr_core_untouched',
 }
 
 
