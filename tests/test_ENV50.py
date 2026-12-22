@@ -24,6 +24,7 @@ import ast
 import base64
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -276,10 +277,27 @@ def _figures(outputs):
     return out
 
 
+FUNCTION_REPR_RE = re.compile(r"^<function __main__\.")
+
+
+def _service_function_repr(o):
+    """VIS-27: авто-repr `interact(...)` — `execute_result` с единственным `text/plain` вида `<function __main__.…>`.
+
+    Такой вывод — сервисный шум (удалён VIS-27 из сохранённых outputs l10[20,30,56]); `run-outputs.json`
+    (ignored, перевыгонка не нужна) его по-прежнему содержит, поэтому сравнение rich() его пропускает — и в
+    stored, и в fresh. Остальные `execute_result`/`display_data` (text/html, text/plain, plotly) сравниваются как прежде.
+    """
+    data = o.get("data") or {}
+    return (o.get("output_type") == "execute_result" and set(data) == {"text/plain"}
+            and bool(FUNCTION_REPR_RE.match(_text(data["text/plain"]))))
+
+
 def compare_run_to_notebook(nb, run):
     """`run-outputs.json` ↔ сохранённые выводы ноутбука по каждой code-ячейке прогона: массивы фигур
     (побитно), stdout, text/html и text/plain результатов. stderr не сравнивается (tqdm печатает время),
-    widget-view — тоже (model_id случаен). Возвращает список расхождений с числами."""
+    widget-view — тоже (model_id случаен). VIS-27: авто-repr `interact` (`execute_result` с единственным
+    `text/plain` вида `<function __main__.…>`) не сравнивается ни в stored, ни в fresh. Возвращает список
+    расхождений с числами."""
     problems = []
     for i, c in enumerate(nb["cells"]):
         if i not in run or c["cell_type"] != "code":
@@ -311,6 +329,7 @@ def compare_run_to_notebook(nb, run):
         def rich(outputs):
             return [(o.get("output_type"), k, _text(v)) for o in outputs or []
                     if o.get("output_type") in ("execute_result", "display_data")
+                    and not _service_function_repr(o)
                     for k, v in (o.get("data") or {}).items() if k in ("text/html", "text/plain", "text/markdown")
                     and "widget-view" not in (o.get("data") or {})]
         if rich(stored) != rich(fresh):

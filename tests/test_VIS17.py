@@ -102,6 +102,9 @@ CELL_CHANGED_KEYS = {
 }
 for _cid in L17_FIGURES:
     CELL_CHANGED_KEYS[('17', _cid)] = {'source', 'outputs'}
+# VIS-27: outputs-only чистка 5 ячеек l10 (tqdm-строки/пустой \n в code-heatmap/code-powerloss-heatmap, авто-repr
+# `<function __main__.>` в Av2rA3xrM_tL/8b4ToC1BUr4u/code-035); source/metadata/id/execution_count не тронуты.
+VIS27_L10_OUTPUT_CELLS = {'Av2rA3xrM_tL', '8b4ToC1BUr4u', 'code-035', 'code-heatmap', 'code-powerloss-heatmap'}
 # VIS-152: реестр долга контраста вне 06/10/16/17 (min WCAG по обеим темам; VIS-21)
 DEBT = {('l15', 'gen027'): 1.138, ('p3', 'cell-038'): 1.023}
 L17_ASPECT = {'cell-035': 1.1767, 'cell-046': 1.2569}   # не меняются (факт после правки — из сборки/SVG)
@@ -1119,7 +1122,9 @@ def _vis22_cell_rec(key, cid):
 def _notebook_diff_problems(base_nb, cur_nb, key):
     """VIS-154/182: в ноутбуке key изменены только разрешённые ячейки (VIS17_CELL_SHA; для 02/16 также слой
     VIS-22 — source sha256 PINNED_EDITS_VIS22 + outputs/execution_count фигурных ячеек); прочие ключи ячейки только
-    из CELL_CHANGED_KEYS; остальные ячейки byte-equal; состав/порядок/id/тип/metadata равны."""
+    из CELL_CHANGED_KEYS; остальные ячейки byte-equal; состав/порядок/id/тип/metadata равны.
+    VIS-27: для key='10' узкое исключение — 5 ячеек VIS27_L10_OUTPUT_CELLS с diff == {'outputs'} и неизменным
+    source (чистка tqdm/пустых stderr и авто-repr функций); любые другие ключи/ячейки — красные."""
     probs = []
     bc, hc = base_nb.get('cells') or [], cur_nb.get('cells') or []
     if len(bc) != len(hc):
@@ -1137,6 +1142,10 @@ def _notebook_diff_problems(base_nb, cur_nb, key):
         rk = (key, rid)
         rec22 = _vis22_cell_rec(key, rid) if key in ('02', '16') else None
         diff = {k for k in set(b) | set(h) if b.get(k) != h.get(k)}
+        if key == '10' and rid in VIS27_L10_OUTPUT_CELLS \
+                and diff == {'outputs'} and b.get('source') == h.get('source'):
+            n_changed += 1
+            continue   # VIS-27: outputs-only чистка (source/metadata/id/execution_count не тронуты)
         if key in ('02', '16') and rk not in VIS17_CELL_SHA and rec22 is None \
                 and diff <= {'outputs', 'execution_count'}:
             continue   # VIS-22: outputs фигурных ячеек перевыполнены (source не менялся)
@@ -1168,7 +1177,8 @@ def _notebook_diff_problems(base_nb, cur_nb, key):
             probs.append(f'{key}: {cid}: execution_count изменён (запись VIS-07: exec None)')
     import test_AI_core_untouched as _ai
     vis22_n = sum(1 for (k, cid) in _ai.PINNED_EDITS_VIS22['cells'] if k == key)
-    want_n = sum(1 for rk in VIS17_CELL_SHA if rk[0] == key) + vis22_n
+    vis27_n = len(VIS27_L10_OUTPUT_CELLS) if key == '10' else 0   # VIS-27: 5 outputs-only ячеек l10
+    want_n = sum(1 for rk in VIS17_CELL_SHA if rk[0] == key) + vis22_n + vis27_n
     return probs + ([] if n_changed == want_n else [f'{key}: изменено {n_changed} ячеек, ожидалось {want_n}'])
 
 

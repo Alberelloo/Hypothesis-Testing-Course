@@ -293,6 +293,9 @@ def test_ENV19_two_streams_removed(built_site):
     механизм — технический шум по закрытому списку `NOISE_LINE`, — и общее число 4 смешивало бы две разные
     причины. Теперь каждый класс считается отдельно; третий класс шума даст красный, пока не описан с задачей.
     Четвёртый класс — пустой (пробельный) поток — описан задачей ENV-57c: такие потоки отбрасываются при сборке.
+    VIS-27: outputs l10[61,64] (tqdm-строка и `\\n`) и tqdm-чанки l02 вычищены из самих ноутбуков → в корпусе
+    на входе сборки сырых tqdm/пустых потоков нет: `removed["tqdm"] == []`, `removed["empty"] == []`; классификатор
+    и фильтр чистки проверяются синтетикой (`test_ENV19_clean_outputs_synthetic`) и остаются боевыми.
     """
     env_dir = _env_dir(built_site)
     removed = {"tqdm": [], "warnings": [], "meaningful": [], "mixed": [], "empty": []}
@@ -317,12 +320,9 @@ def test_ENV19_two_streams_removed(built_site):
                 else:
                     removed[_stream_origin(o)].append((l["slug"], c["i"]))
             assert j == len(dst), (l["slug"], c["i"])  # в данных нет потока, которого не было в ноутбуке
-    # ENV-06: прогресс-бары tqdm — ровно 2 потока в двух разных ячейках л10, где tqdm вызывается в коде (прежний
-    # смысл `removed == 2`). Индексы ячеек не закрепляются: сдвиг нумерации занятия (ENV-58c — новая ячейка в л10)
-    # смысл не меняет, ячейка опознаётся по занятию и источнику.
-    assert len(removed["tqdm"]) == len(set(removed["tqdm"])) == 2, removed["tqdm"]
-    assert {slug for slug, _ in removed["tqdm"]} == {"l10"}, removed["tqdm"]
-    assert all("tqdm" in source_of[c] for c in removed["tqdm"]), removed["tqdm"]
+    # VIS-27: в корпусе нет сырых tqdm-строк (l02-чанки и l10 `71it [...]` вычищены из ноутбуков) — сборка не
+    # удаляет ни одного tqdm-потока (было 2 в l10). Индексы/ячейки не закрепляются; фильтр жив (синтетика ENV-19).
+    assert removed["tqdm"] == [], removed["tqdm"]
     # ENV-33: технический шум — ровно 2 потока (g++ и FutureWarning preliz), обе в одной ячейке импортов л13.
     assert len(removed["warnings"]) == 2, removed["warnings"]
     noise_cells = set(removed["warnings"])
@@ -332,9 +332,9 @@ def test_ENV19_two_streams_removed(built_site):
     # Ни один смысловой поток не удалён; смешанных (tqdm и шум в одном потоке) — 0.
     assert removed["meaningful"] == [], removed["meaningful"]
     assert removed["mixed"] == [], removed
-    # ENV-57c: пробельный поток (перевод строки после tqdm) — ровно в тех же ячейках, что и tqdm, по одному на
-    # ячейку (поток стоит следом за строкой прогресса); описан с задачей ENV-57c.
-    assert sorted(removed["empty"]) == sorted(removed["tqdm"]), removed["empty"]
+    # ENV-57c: пробельных потоков в ноутбуках тоже не осталось (VIS-27 убрал `\n` l10[61,64] и затирания l02):
+    # сборка не отбрасывает ни одного пустого потока (было 2 в l10); правило ENV-57c живо — см. test_ENV57c.
+    assert removed["empty"] == [], removed["empty"]
     assert hidden == 0, "stream-выводы в notes/skip-ячейках: чистка тут ни при чём (ENV-4)"
 
 

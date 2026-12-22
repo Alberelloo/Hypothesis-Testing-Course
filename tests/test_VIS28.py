@@ -58,6 +58,7 @@ ENV = ROOT / "env"
 TESTS = Path(__file__).resolve().parent
 SLUGS = [f"l{n:02d}" for n in range(1, 18)] + [f"p{n}" for n in range(1, 8)]
 BASE = "d58cd1e"  # база VIS-28: белый список применён (d58cd1e), дальше спека/уточнения + реализация
+END28 = "76423b4"  # закрытие тестов VIS-28 (отчёт тестера); диапазон проверки VIS-200 — BASE..END28
 BOXES_BY_SLUG = {  # §2.3 спеки (факт корпуса после VIS-25; VIS-28 число боксов не меняет)
     "l01": 16, "l02": 18, "l03": 7, "l04": 20, "l05": 7, "l06": 7, "l07": 4, "l08": 17, "l09": 5,
     "l10": 1, "l11": 2, "l12": 1, "l13": 3, "l14": 1, "l15": 1, "l16": 1, "l17": 3,
@@ -508,29 +509,37 @@ def test_vis200_source_guards_intact():
 
 
 def test_vis200_scope_diff_and_frozen_bytes():
-    """VIS-200.1: дифф задачи от d58cd1e ⊆ разрешённых путей; замороженные зоны байт-равны базе;
-    render.js изменён только в разделе боксов; app.css — только правило Т.2; test_ENV66.py — 2 пина."""
-    paths = set(x for x in _git("diff", "--name-only", BASE).splitlines() if x)
-    paths |= set(x for x in _git("ls-files", "--others", "--exclude-standard", "--", "specs", "tests", "reports",
-                                 "env").splitlines() if x)
+    """VIS-200.1: дифф VIS-28 (BASE..END28='76423b4', закрытие тестов задачи) ⊆ разрешённых путей; замороженные
+    зоны байт-равны базе; render.js изменён только в разделе боксов; app.css — только правило Т.2; test_ENV66.py —
+    2 пина. Диапазон ограничен концом VIS-28: поздняя VIS-27 меняет outputs ноутбуков 02/10 (это её предмет), но
+    env/js/render.js и env/css/app.css после END28 заморожены — текущие файлы равны снимку END28."""
+    rng = f"{BASE}..{END28}"
+    paths = set(x for x in _git("diff", "--name-only", rng).splitlines() if x)
     paths -= {"IMPROVEMENT-BACKLOG.md", "docs/PROGRESS.md"}  # закрытие задачи — форман (DoD)
     outside = sorted(x for x in paths if not any(re.match(rx, x) for rx in ALLOWED_RX))
     assert outside == [], f"дифф VIS-28 вне §7: {outside}"
     assert paths, "дифф пуст — не найден ни один файл задачи"
-    assert _git("diff", "--name-only", BASE, "--", *FROZEN_PATHS).splitlines() == []
-    r = subprocess.run(["git", "diff", "--quiet", BASE, "--", "figures"], cwd=ROOT, capture_output=True)
+    assert _git("diff", "--name-only", rng, "--", *FROZEN_PATHS).splitlines() == []
+    r = subprocess.run(["git", "diff", "--quiet", rng, "--", "figures"], cwd=ROOT, capture_output=True)
     assert r.returncode == 0, "figures/** изменены"
+    # 24 ноутбука в диапазоне VIS-28 не тронуты: снимок END28 равен BASE по каждому
+    assert _git("diff", "--name-only", rng, "--", "1. Дизайн и анализ экспериментов").splitlines() == []
     nbs = sorted((ROOT / "1. Дизайн и анализ экспериментов").glob("*/*.ipynb"))
     assert len(nbs) == 24
     for p in nbs:
         rel = p.relative_to(ROOT).as_posix()
         base = subprocess.run(["git", "show", f"{BASE}:{rel}"], cwd=ROOT, capture_output=True, check=True).stdout
-        assert hashlib.sha256(p.read_bytes()).hexdigest() == hashlib.sha256(base).hexdigest(), rel
+        at_end = subprocess.run(["git", "show", f"{END28}:{rel}"], cwd=ROOT, capture_output=True, check=True).stdout
+        assert hashlib.sha256(at_end).hexdigest() == hashlib.sha256(base).hexdigest(), rel
 
-    # render.js: изменения только между continuesBox(...) и renderMarkdown(...); защищённые функции байт-равны
+    # render.js: изменения VIS-28 только между continuesBox(...) и renderMarkdown(...); защищённые функции
+    # байт-равны базе; после END28 файл заморожен — текущий файл равен снимку END28.
     base_r = subprocess.run(["git", "show", f"{BASE}:env/js/render.js"], cwd=ROOT, capture_output=True,
                             check=True).stdout.decode("utf-8")
-    cur_r = (ENV / "js" / "render.js").read_text(encoding="utf-8")
+    end_r_bytes = subprocess.run(["git", "show", f"{END28}:env/js/render.js"], cwd=ROOT, capture_output=True,
+                                 check=True).stdout
+    assert (ENV / "js" / "render.js").read_bytes() == end_r_bytes, "env/js/render.js изменён после VIS-28"
+    cur_r = end_r_bytes.decode("utf-8")
     a, z = "function continuesBox(", "export function renderMarkdown("
     assert cur_r[:cur_r.index(a)] == base_r[:base_r.index(a)]
     assert cur_r[cur_r.index(z):] == base_r[base_r.index(z):]
@@ -541,10 +550,14 @@ def test_vis200_scope_diff_and_frozen_bytes():
         base_r[base_r.index(bt):base_r.index("export function boxType(")]
     assert t57._fn_body(cur_r, "applyBoxes").count("continuesBox(") == 2
 
-    # app.css: к базе добавлен ровно один блок — комментарий VIS-28 и правило Т.2 (вне @media)
+    # app.css: к базе добавлен ровно один блок — комментарий VIS-28 и правило Т.2 (вне @media);
+    # после END28 файл заморожен — текущий файл равен снимку END28.
     base_c = subprocess.run(["git", "show", f"{BASE}:env/css/app.css"], cwd=ROOT, capture_output=True,
                             check=True).stdout.decode("utf-8")
-    cur_c = (ENV / "css" / "app.css").read_text(encoding="utf-8")
+    end_c_bytes = subprocess.run(["git", "show", f"{END28}:env/css/app.css"], cwd=ROOT, capture_output=True,
+                                 check=True).stdout
+    assert (ENV / "css" / "app.css").read_bytes() == end_c_bytes, "env/css/app.css изменён после VIS-28"
+    cur_c = end_c_bytes.decode("utf-8")
     assert base_c.count(CSS_RULE) == 0 and cur_c.count(CSS_RULE) == 1
     i = base_c.index(CSS_ANCHOR) + len(CSS_ANCHOR)
     j = cur_c.index(CSS_ANCHOR) + len(CSS_ANCHOR)
@@ -554,8 +567,8 @@ def test_vis200_scope_diff_and_frozen_bytes():
     assert ins.strip().startswith("/* VIS-28") and ins.strip().endswith(CSS_RULE)
     assert "\n@media" not in ins
 
-    # test_ENV66.py: только две строки-пина (+ комментарии) — 4 строки диффа
-    diff = _git("diff", "--unified=0", BASE, "--", "tests/test_ENV66.py").splitlines()
+    # test_ENV66.py: только две строки-пина (+ комментарии) — 4 строки диффа (в диапазоне VIS-28)
+    diff = _git("diff", "--unified=0", rng, "--", "tests/test_ENV66.py").splitlines()
     changed = [ln for ln in diff if ln[:1] in "+-" and not ln.startswith(("+++", "---"))]
     assert len(changed) <= 4, changed
     minus = [ln for ln in changed if ln.startswith("-")]

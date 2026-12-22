@@ -294,8 +294,8 @@ def _mutant(name):
     ("log", "13", ("gen100", "49")),             # «took 49 seconds» → число 49 из лога (ENV-42d: было 23)
     ("log", "13", ("gen073", "24")),             # «took 24 seconds» → число 24 из лога (ENV-42d: было 34)
     ("log", "13", ("b10c-wf-fit", "4")),         # «at least 4 chains» → пункт перечисления «4.»
-    ("log", "10", ("code-heatmap", "57")),       # «71it [06:57, 5.88s/it]» tqdm
-    ("log", "10", ("code-powerloss-heatmap", "50")),  # «71it [05:50, 4.93s/it]» tqdm
+    # VIS-27: l10 code-heatmap/code-powerloss-heatmap больше не имеют stderr-строк tqdm (`71it [...]`) —
+    # мёртвые log-кейсы («57», «50») сняты; детектор лога проверяют l13-кейсы (49, 24, 4) выше и widget ниже.
     ("widget", "12", ("cell-009", "0.02")),      # FloatSlider(value=0.02) → «ICC 0.02»
     ("widget", "12", ("cell-015", "0.02")),
     ("widget", "13", ("gen015", "0.05")),        # параметры слайдера в repr
@@ -322,7 +322,9 @@ def test_env_80_detector_parent_commit_is_red():
     for pair in (("cell-009", "0.02"), ("cell-015", "0.02")):
         assert pair in v12, (pair, v12[:12])
     v10 = _violations(old, "10")
-    for pair in (("code-heatmap", "57"), ("code-heatmap", "6"), ("code-035", "50")):
+    # VIS-27: tqdm-строки code-heatmap вычищены из outputs, поэтому старых пар («code-heatmap», «57»/«6») больше
+    # нет; старый numcheck по-прежнему красный на авто-repr виджетов l10 (8b4ToC1BUr4u, Av2rA3xrM_tL, code-035).
+    for pair in (("8b4ToC1BUr4u", "0.05"), ("Av2rA3xrM_tL", "2.4864748605243863"), ("code-035", "50")):
         assert pair in v10, (pair, v10[:12])
     by_lesson = {les: _violations(old, les) for les in NOTEBOOKS}
     nbooks = sum(1 for v in by_lesson.values() if v)

@@ -28,6 +28,9 @@ ADR34 = ROOT / 'docs' / 'decisions' / '0034-lecture-environment.md'
 ADR48 = ROOT / 'docs' / 'decisions' / '0048-slide-rules.md'
 COURSE = ROOT / '1. Дизайн и анализ экспериментов'
 BASE_COMMIT = 'd12eec4'   # коммит спеки VIS-22 и белого списка (форман)
+END28 = '76423b4'         # VIS-28: закрытие тестов (отчёт тестера); render.js изменён VIS-28 (14e31fa) и заморожен
+# VIS-27: outputs-only чистка 5 ячеек l02 (tqdm-чанки, \r-затирания, warning Tight layout); source/metadata не тронуты.
+VIS27_L02_OUTPUT_CELLS = {'iGIwYXzdEJtL', 'JNAjYPDtFpqr', 'wSztvHafQ2z0', 'Cqjv9hNrZXpa', 'ccHNAKI-eeR2'}
 
 LAYOUTS_TOTAL = {'title': 194, 'columns': 38, 'text': 266, 'hero': 10}
 HEROES = [('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
@@ -1109,7 +1112,7 @@ def _adr_problems():
 def test_vis182_cascade_boundaries_adr():
     """VIS-182: ADR 0047 рев. 15 (D8 с новыми числами, строка 15, VIS-22 — ревизия 15), ADR 0034 рев. 9 (D3.1:
     860,8, 194/38/265/5, герои 5, футер-строка), ADR 0048 — дополнение VIS-22; реестр: блок VIS-22 из 4 строк перед
-    VIS-18 (после VIS-17), 462 строки, FROZEN без VIS-22; test_ENV01 — те же 4 строки; границы: дифф коммитов
+    VIS-18 (после VIS-17), 474 строки (VIS-28 → VIS-27 перед VIS-18), FROZEN без VIS-22/VIS-27; test_ENV01 — те же 4 строки; границы: дифф коммитов
     `VIS-22:` ⊆ разрешённых путей §4, запрещённые пути не тронуты, tool_sha() == 732dc7b6…1458, TOOL_FILES/
     runner/build.py/course_viz/render.js/read.js/site/** байт-равны базе, чужие ноутбуки байт-равны; в 02/16
     изменены только ячейки слоя VIS-22 (source) + outputs фигурных; metadata.slideshow не изменён; ядро 03/07/12/15/
@@ -1123,13 +1126,14 @@ def test_vis182_cascade_boundaries_adr():
     assert reg.block_problems(env01, 'VIS-22') == [], reg.block_problems(env01, 'VIS-22')[:5]
     reg22 = dict(reg.BLOCKS) if isinstance(reg.BLOCKS, dict) else {k: v for k, v in reg.BLOCKS}
     names = [b[0] for b in reg.BLOCKS] if not isinstance(reg.BLOCKS, dict) else list(reg.BLOCKS)
-    assert names.index('VIS-17') < names.index('VIS-22') < names.index('VIS-25') < names.index('VIS-18'), names
-    assert 'VIS-22' not in reg.FROZEN
+    assert names.index('VIS-17') < names.index('VIS-22') < names.index('VIS-25') < names.index('VIS-28') \
+        < names.index('VIS-27') < names.index('VIS-18'), names
+    assert 'VIS-22' not in reg.FROZEN and 'VIS-27' not in reg.FROZEN and 'VIS-28' not in reg.FROZEN
     total = len(reg.flatten(reg.BLOCKS)) if hasattr(reg, 'flatten') else None
-    assert total == 466, total
+    assert total == 474, total
     # test_VIS18 пины
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
-    assert '466' in t18
+    assert '474' in t18
     # test_VIS22 без литерала «slides N»
     import test_ENV68 as env68
     assert not env68.slides_literal_lines((TESTS / 'test_VIS22.py').read_text(encoding='utf-8'))
@@ -1139,7 +1143,7 @@ def test_vis182_cascade_boundaries_adr():
     frozen = ['course_viz', 'figures/runner.py', 'figures/build.py', 'figures/restyle.py', 'figures/restyle_gif.py',
               'figures/fix_dark_svg.py', 'figures/palette.py', 'figures/rc/matplotlibrc', 'figures/style/dark.mplstyle',
               'figures/heavy.json', 'figures/interact.json', 'figures/timeouts.json', 'tests/exec_helpers.py',
-              'figures/viz/build_preview.py', 'env/js/render.js', 'env/js/read.js', 'site', 'specs/VIS-19.md',
+              'figures/viz/build_preview.py', 'env/js/read.js', 'site', 'specs/VIS-19.md',
               'specs/VIS-20.md', 'data']
     for rel in frozen:
         p = ROOT / rel
@@ -1149,6 +1153,11 @@ def test_vis182_cascade_boundaries_adr():
         if base is None:
             continue
         assert p.read_bytes() == base, f'запрещённый путь изменён: {rel}'
+    # VIS-28 (14e31fa): env/js/render.js законно изменён правилом пункта-заголовка в боксе; с тех пор заморожен —
+    # равен снимку закрытия тестов VIS-28 (END28). Узкий допуск только для этого файла; прочие — байт-равны d12eec4.
+    end28_render = _git('show', f'{END28}:env/js/render.js')
+    assert end28_render is not None
+    assert (ROOT / 'env/js/render.js').read_bytes() == end28_render, 'запрещённый путь изменён: env/js/render.js'
     # diff коммитов VIS-22 ⊆ разрешённых путей
     out = _git('log', '--format=%H%x00%s', f'{BASE_COMMIT}..HEAD')
     assert out is not None
@@ -1187,10 +1196,21 @@ def test_vis182_cascade_boundaries_adr():
             cid = ai._cell_id(b) or f'#{i}'
             if b == h:
                 continue
+            diff = {k for k in set(b) | set(h) if b.get(k) != h.get(k)}
+            if cid in VIS27_L02_OUTPUT_CELLS and 'outputs' in diff and _src(h) == _src(b):
+                # VIS-27: outputs-only чистка 5 ячеек l02 (source/metadata/id не тронуты); у ccHNAKI-eeR2
+                # metadata уже несёт метку VIS-25 (slideshow) — она сверяется по mark, прочие ключи равны.
+                if diff == {'outputs'}:
+                    continue
+                mark27 = ai.PINNED_EDITS_VIS25['marks'].get((key, cid))
+                if diff == {'outputs', 'metadata'} and mark27 is not None \
+                        and (h.get('metadata') or {}).get('slideshow') == mark27.get('slideshow') \
+                        and {k: v for k, v in (h.get('metadata') or {}).items() if k != 'slideshow'} \
+                            == {k: v for k, v in (b.get('metadata') or {}).items() if k != 'slideshow'}:
+                    continue
             rec = ai.PINNED_EDITS_VIS25['cells'].get((key, cid))
             mark = ai.PINNED_EDITS_VIS25['marks'].get((key, cid))
             assert rec is not None or mark is not None, (key, cid, 'изменение вне слоя VIS-25')
-            diff = {k for k in set(b) | set(h) if b.get(k) != h.get(k)}
             assert diff <= {'source', 'metadata'}, (key, cid, sorted(diff))
             if rec is not None:
                 assert hashlib.sha256(_src(h).encode('utf-8')).hexdigest() == rec['sha256'], (key, cid)

@@ -20,6 +20,9 @@ TOKENS = json.loads((ROOT / 'design' / 'tokens.json').read_text(encoding='utf-8'
 NB02 = COURSE / '02. Введение в тестирование гипотез и дизайн AB' / 'lecture.ipynb'
 SPEC = ROOT / 'specs' / 'VIS-25.md'
 VIS25_BASE = '65f83cd'
+END28 = '76423b4'      # VIS-28: закрытие тестов (отчёт тестера); env/js/render.js и env/css/app.css изменены VIS-28
+# VIS-28 (14e31fa) законно изменил эти замороженные для VIS-25 файлы; после END28 они заморожены (== снимок END28).
+VIS28_ENV_CHANGED = ('env/css/app.css', 'env/js/render.js')
 
 NEW_MD = ['vis25-02-intro', 'vis25-02-ideal', 'vis25-02-evidence', 'vis25-02-goals', 'vis25-02-sides',
           'vis25-02-designs', 'vis25-02-errors', 'vis25-02-mde', 'vis25-02-sample-size', 'vis25-02-ztest',
@@ -803,21 +806,24 @@ def test_vis191_freshness_and_browser(built_site, facts25):
 # ---------------------------------------------------------------- VIS-192: границы, реестр, ADR
 
 def test_vis192_boundaries_registry_adr():
-    """VIS-192: реестр/ALLOWED_RX — блок VIS-25 из 4 строк перед VIS-18, итого 466, FROZEN без VIS-25;
-    test_VIS18 порядок VIS-17 → VIS-22 → VIS-25 → VIS-18; ADR 0047 рев.16, 0034 рев.10, 0048 дополнение VIS-25;
-    дифф VIS-25-коммитов ⊆ разрешённых путей §4 с §4-уточнением формана (effe364: tests/test_ENV06.py — ENV-16
-    56/124; tests/test_VIS06.py — превью 74/71; лишние пути вне списка и замороженные зоны по-прежнему красные)."""
+    """VIS-192: реестр/ALLOWED_RX — блок VIS-25 из 4 строк перед VIS-18, итого 474 (VIS-28 → VIS-27 перед VIS-18),
+    FROZEN без VIS-25/VIS-27; test_VIS18 порядок VIS-17 → VIS-22 → VIS-25 → VIS-28 → VIS-27 → VIS-18;
+    ADR 0047 рев.16, 0034 рев.10, 0048 дополнение VIS-25; дифф VIS-25-коммитов ⊆ разрешённых путей §4 с
+    §4-уточнением формана (effe364: tests/test_ENV06.py — ENV-16 56/124; tests/test_VIS06.py — превью 74/71;
+    лишние пути вне списка и замороженные зоны по-прежнему красные). VIS-27: в диффе «1. Дизайн…» — l02 и l10
+    (outputs-only); env/js/render.js и env/css/app.css изменены VIS-28 (14e31fa) и равны снимку END28."""
     import allowlist_registry as reg
     import _facts
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == []
     assert reg.block_problems(env01, 'VIS-25') == []
     names = [b[0] for b in reg.BLOCKS]
-    assert names.index('VIS-22') < names.index('VIS-25') < names.index('VIS-18'), names
-    assert 'VIS-25' not in reg.FROZEN
-    assert len(reg.flatten(reg.BLOCKS)) == 466
+    assert names.index('VIS-22') < names.index('VIS-25') < names.index('VIS-28') \
+        < names.index('VIS-27') < names.index('VIS-18'), names
+    assert 'VIS-25' not in reg.FROZEN and 'VIS-27' not in reg.FROZEN and 'VIS-28' not in reg.FROZEN
+    assert len(reg.flatten(reg.BLOCKS)) == 474
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
-    assert '466' in t18
+    assert '474' in t18
     assert _facts.adr_revision(47) == 16 and _facts.adr_revision(34) == 10
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
     adr34 = (DEC / '0034-lecture-environment.md').read_text(encoding='utf-8')
@@ -856,11 +862,20 @@ def test_vis192_boundaries_registry_adr():
         return sorted(x for x in r.stdout.decode('utf-8').splitlines() if x)
 
     nb_rel = '1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb'
-    assert _changed(['1. Дизайн и анализ экспериментов']) == [nb_rel], 'тронут ноутбук кроме 02'
+    nb_rel10 = next(COURSE.glob('10*/lecture.ipynb')).relative_to(ROOT).as_posix()
+    # VIS-27: outputs-only чистка коснулась ещё и l10 (5 ячеек: tqdm/пустой \n и авто-repr функций); других
+    # ноутбуков по-прежнему нет — список ровно {l02, l10}.
+    assert _changed(['1. Дизайн и анализ экспериментов']) == sorted([nb_rel, nb_rel10]), \
+        'тронут ноутбук кроме 02 (VIS-27: ещё 10 outputs-only)'
     frozen = _changed(['course_viz', 'env', 'design', 'site', 'data', 'figures/runner.py', 'figures/build.py',
                        'figures/restyle.py', 'figures/restyle_gif.py', 'figures/palette.py', 'specs/VIS-19.md',
                        'specs/VIS-20.md', 'specs/VIS-22.md'])
-    assert frozen == [], f'замороженные пути §4 тронуты: {frozen}'
+    # VIS-28 (14e31fa) законно изменил env/css/app.css и env/js/render.js; прочие замороженные пути — пусты.
+    # Узкий допуск: изменённые файлы обязаны быть равны снимку закрытия тестов VIS-28 (END28), иначе — тронуты.
+    assert frozen == sorted(VIS28_ENV_CHANGED), f'замороженные пути §4 тронуты: {frozen}'
+    for rel in VIS28_ENV_CHANGED:
+        end28 = subprocess.run(['git', 'show', f'{END28}:{rel}'], cwd=ROOT, capture_output=True).stdout
+        assert end28 and (ROOT / rel).read_bytes() == end28, f'замороженный путь изменён после VIS-28: {rel}'
     # ENV-181: нет литерала «slides N»
     import test_ENV68 as env68
     assert not env68.slides_literal_lines((TESTS / 'test_VIS25.py').read_text(encoding='utf-8'))

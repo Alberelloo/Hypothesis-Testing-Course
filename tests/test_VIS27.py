@@ -1,0 +1,648 @@
+"""VIS-27 — сервисные выводы: outputs-only чистка 10 ячеек l02/l10 (tqdm-чанки, \\r-затирания, warning
+Tight layout, авто-repr функций) + каскад (манифесты sha/cache, ре-бейзлайн тестов, хвосты пинов после VIS-28).
+
+Спека `specs/VIS-27.md` (вариант A: чистятся только `outputs` ноутбуков; `source`/`metadata`/`id`/
+`execution_count`/`cell_type` не меняются). Инварианты:
+  VIS-197  test_vis197_no_service_noise_in_all_notebooks — по всем 24 ноутбукам (1793 ячейки) детектор шума
+           (закрытый список: прогресс-бар/темп `\\d+%\\|…\\| n/N [`, `it/s`, `s/it`, `\\d+it [`, `\\r` в stream,
+           whitespace-only stream, `<tqdm`/`ProgressBar`/`<generator object`/`IterableDataset`/`object at 0x…`,
+           `<function __main__.`, `UserWarning: Tight layout not applied`) даёт 0; 0 вхождений
+           «Симуляции t-теста/U-теста/бутстрепа», «A/A и A/B симуляции» в outputs;
+           test_vis197_detector_red_on_base_and_mutants — на базе 7cf69d9 детектор находит ровно 1195 нарушений
+           в 10 ячейках (1163 прогресс/темп + 28 пробельных/`\\r`-затираний + 1 warning + 3 function-repr);
+           мутанты (tqdm-строка, `\\r`-затирание, `<function __main__.plot_x()>`, warning) — красные;
+           очищенные копии — зелёные;
+           test_vis197_reading_data_clean_and_summaries_kept — сборка rc 0, чтение 512 / колода 508, l02 30/28,
+           l10 25/25, ячеек 149/72, меток l02 64; в данных чтения шума нет; outputs целевых ячеек в чтении
+           дословно равны выводам ноутбуков: l02 [82,102,111,121] — 6/6/6/2 (4 stdout + 2 PNG; 1 stdout + 1 PNG),
+           [93] — 2; l10 [20,30,56] — 1 (widget-view display_data), [61,64] — 2 (stdout + plotly); сводки и
+           ключевые токены на месте (0.045/0.05/0.792, 0.050/0.830, 0.052/0.941/0.780, 0.854/0.670/0.037,
+           2.3%/5.0%, 1.1/24.5 п.п.).
+  VIS-198  test_vis198_projection_only_outputs_ten_cells — в l02/l10 изменены только outputs ровно 10 ячеек;
+           удалено 85/1/397/617/88 и 1/1/1/2/2 (сумма 1195); оставшиеся outputs поэлементно равны базовым
+           (удаление без переписывания), source/metadata/id/type/execution_count равны; 22 других ноутбука
+           байт-равны 7cf69d9 (ядро 03/07/12/15/П1/П2 не тронуто);
+           test_vis198_figures_report_manifests — figures/** кроме 2 manifest.json байт-равны; в манифестах
+           l02/l10 изменены только notebook_sha256 и cache_key = sha256 файла и _cache_key(...); tool_sha
+           732dc7…1458 у всех 24; _manifest_ok/_verify_lesson пусты; reports/viz-figures.json и baseline
+           байт-равны; fingerprint == пересчёту; totals 203/197/6/35/400/25/1256/23;
+           test_vis198_rebaseline_by_fact — VIS09F_NB_SHA['02'] == sha l02; VIS-130 факты 185/75/2,
+           expected_only {('l02',14,57),('l10',2,7)}, stream_l02/stream_l16, html 114/73; ENV06: нет tqdm/
+           empty-потоков; ENV57c: legacy_empty == [] и данные == clean_outputs; ENV17: нет 2 мёртвых l10-log
+           кейсов, l13/виджет на месте; ENV50: авто-repr функций не сравнивается, остальное сравнивается;
+           VIS17: 5 outputs-only l10 принимаются, source/metadata-мутанты красные.
+  VIS-202  test_vis202_rebaseline_kept_tests_and_detectors — AST: в 9 ре-бейзлайн-тестах число `def test_` не
+           уменьшилось; детекторы (ENV06 _stream_origin и синтетика, ENV57c output_empty/empty_outputs/
+           _legacy_clean, l13/widget-кейсы ENV17, сравнения stdout/plotly/HTML ENV50, staticOutputs/185/114/73
+           и 2GdBVwDU2DAP VIS09f, 8 VIS17_CELL_SHA) целы;
+           test_vis202_registry_block_and_total — блок VIS-27 из 4 строк, порядок VIS-17 → VIS-22 → VIS-25 →
+           VIS-28 → VIS-27 → VIS-18, FROZEN без VIS-27, registry_problems == [], total 474.
+"""
+import ast
+import copy
+import hashlib
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+TESTS = ROOT / 'tests'
+COURSE = ROOT / '1. Дизайн и анализ экспериментов'
+FIG = ROOT / 'figures'
+REPORT_PATH = ROOT / 'reports' / 'viz-figures.json'
+BASELINE_PATH = TESTS / 'fixtures' / 'viz-figures-baseline.json'
+BASE_PRE = '7cf69d9'      # база VIS-27 (после VIS-25/VIS-28, до outputs-only чистки): детектор VIS-197 красный
+SPEC_COMMIT = '1d0c90c'   # спека VIS-27 + белый список формана (реестр 474)
+
+L02_REL = '1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb'
+L10_REL = '1. Дизайн и анализ экспериментов/10. Futility-анализ/lecture.ipynb'
+NB_REL = {'l02': L02_REL, 'l10': L10_REL}
+
+# index -> (metadata.id, outputs было, outputs стало, удалено) — specs/VIS-27.md §1.1 (аудит на 7cf69d9)
+TARGETS = {
+    'l02': {
+        82: ('iGIwYXzdEJtL', 91, 6, 85),
+        93: ('JNAjYPDtFpqr', 3, 2, 1),
+        102: ('wSztvHafQ2z0', 403, 6, 397),
+        111: ('Cqjv9hNrZXpa', 623, 6, 617),
+        121: ('ccHNAKI-eeR2', 90, 2, 88),
+    },
+    'l10': {
+        20: ('Av2rA3xrM_tL', 2, 1, 1),
+        30: ('8b4ToC1BUr4u', 2, 1, 1),
+        56: ('code-035', 2, 1, 1),
+        61: ('code-heatmap', 4, 2, 2),
+        64: ('code-powerloss-heatmap', 4, 2, 2),
+    },
+}
+TOTAL_REMOVED = 1195
+TOOL_SHA = '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
+REQ_SHA = 'cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008'
+DOCKER_ID = 'sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905'
+NOISE_MARKERS = ('Симуляции t-теста', 'Симуляции U-теста', 'Симуляции бутстрепа', 'A/A и A/B симуляции')
+KEY_TOKENS = ('0.045', '0.05', '0.792', '0.050', '0.830', '0.052', '0.941', '0.780', '0.854', '0.670',
+              '0.037', '2.3%', '5.0%', '1.1 п.п.', '24.5 п.п.')
+CORE_NB_PREFIXES = ('03.', '07.', '12.', '15.', 'П1.', 'П2.')
+
+# ---------------------------------------------------------------- закрытый детектор VIS-197
+
+PROGRESS_RX = (
+    re.compile(r'\d+(?:\.\d+)?%\|[^\r\n]*\|\s*\d+/\d+\s*\['),
+    re.compile(r'\b\d+(?:\.\d+)?(?:it/s|s/it)\b'),
+    re.compile(r'\b\d+it\s*\['),
+)
+SERVICE_REPR_RX = (
+    re.compile(r'<tqdm'),
+    re.compile(r'ProgressBar'),
+    re.compile(r'<generator object'),
+    re.compile(r'IterableDataset'),
+    re.compile(r'object at 0x[0-9a-fA-F]+'),
+)
+WARNING_TEXT = 'UserWarning: Tight layout not applied'
+FUNCTION_REPR_RX = re.compile(r'^<function __main__\.')
+
+
+def _text(v):
+    """Строка/список строк nbformat → строка."""
+    if isinstance(v, list):
+        return ''.join(x for x in v if isinstance(x, str))
+    return v if isinstance(v, str) else ''
+
+
+def output_noise_kind(o):
+    """VIS-197: вид сервисного шума output-элемента по закрытому списку или None (чисто).
+
+    Один output — одна категория (без двойного счёта): пробельный stream → progress/tempo → warning →
+    `\\r` → service-repr; у execute_result/display_data — auto-repr функции (`<function __main__.…>`),
+    service-repr/warning в text/plain. `error` и содержательные выводы — не шум VIS-27.
+    """
+    if not isinstance(o, dict):
+        return None
+    ot = o.get('output_type')
+    if ot == 'stream':
+        s = _text(o.get('text', ''))
+        if s.strip() == '':
+            return 'whitespace-stream'
+        if any(rx.search(s) for rx in PROGRESS_RX):
+            return 'progress'
+        if WARNING_TEXT in s:
+            return 'warning'
+        if '\r' in s:
+            return 'carriage-return'
+        if any(rx.search(s) for rx in SERVICE_REPR_RX):
+            return 'service-repr'
+        return None
+    if ot in ('execute_result', 'display_data'):
+        data = o.get('data') or {}
+        tp = _text(data.get('text/plain', ''))
+        if FUNCTION_REPR_RX.match(tp):
+            return 'function-repr'
+        if any(rx.search(tp) for rx in SERVICE_REPR_RX):
+            return 'service-repr'
+        if WARNING_TEXT in tp:
+            return 'warning'
+        return None
+    return None
+
+
+def notebook_noise_problems(nb, slug):
+    """Все выходы ноутбука (или чтения) по детектору VIS-197: (slug, index, output_index, kind)."""
+    hits = []
+    for i, c in enumerate(nb.get('cells') or []):
+        if not isinstance(c, dict):
+            continue
+        for k, o in enumerate(c.get('outputs') or []):
+            kind = output_noise_kind(o)
+            if kind is not None:
+                hits.append((slug, i, k, kind))
+    return hits
+
+
+def desc_noise_problems(nb, slug):
+    """Вхождения служебных desc-префиксов tqdm (`Симуляции t-теста` и пр.) в outputs."""
+    hits = []
+    for i, c in enumerate(nb.get('cells') or []):
+        for k, o in enumerate(c.get('outputs') or []):
+            blob = json.dumps(o, ensure_ascii=False)
+            for m in NOISE_MARKERS:
+                if m in blob:
+                    hits.append((slug, i, k, m))
+    return hits
+
+
+# ---------------------------------------------------------------- общие помощники
+
+def _git_bytes(*args):
+    r = subprocess.run(['git', '-c', 'core.quotepath=off', *args], cwd=ROOT, capture_output=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+def _git_text(rev, rel):
+    b = _git_bytes('show', f'{rev}:{rel}')
+    return b.decode('utf-8', 'replace') if b is not None else None
+
+
+def _sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def _cid(c):
+    return c.get('id') or (c.get('metadata') or {}).get('id')
+
+
+def _slug_of_dir(name):
+    head = name.split('.', 1)[0]
+    if head.startswith('П'):
+        return 'p' + head[1:]
+    return 'l' + head
+
+
+def _all_notebooks():
+    """24 ноутбука курса: slug → path (лекции l01…l17 и семинары p1…p7)."""
+    paths = sorted(COURSE.glob('*/lecture.ipynb')) + sorted(COURSE.glob('*/practice.ipynb'))
+    return {_slug_of_dir(p.parent.name): p for p in paths}
+
+
+def _target_noise(o, slug, i):
+    """Правило удаления VIS-27 для конкретной целевой ячейки (outputs-only, точное совпадение)."""
+    if slug == 'l02' and i in (82, 102, 111, 121):
+        return o.get('output_type') == 'stream' and o.get('name') == 'stderr'
+    if slug == 'l02' and i == 93:
+        return (o.get('output_type') == 'stream' and o.get('name') == 'stderr'
+                and WARNING_TEXT in _text(o.get('text', '')))
+    if slug == 'l10' and i in (61, 64):
+        return o.get('output_type') == 'stream' and o.get('name') == 'stderr'
+    if slug == 'l10' and i in (20, 30, 56):
+        return o.get('output_type') == 'execute_result' and output_noise_kind(o) == 'function-repr'
+    return False
+
+
+def _load_fig_build():
+    spec = importlib.util.spec_from_file_location('fig_build_vis27', str(FIG / 'build.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _built_manifest(built_site):
+    assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
+    env_dir = built_site.out / 'env'
+    return json.loads((env_dir / 'manifest.json').read_text(encoding='utf-8')), env_dir
+
+
+def _lesson_datas(env_dir, manifest):
+    return {l['slug']: json.loads((env_dir / 'data' / f"{l['slug']}.json").read_text(encoding='utf-8'))
+            for l in manifest['lessons']}
+
+
+# ---------------------------------------------------------------- VIS-197: шума нет, смысл сохранён, детектор красный
+
+def test_vis197_no_service_noise_in_all_notebooks():
+    """VIS-197.1: детектор по всем 24 ноутбукам (1793 ячейки) — 0 нарушений; desc-префиксов tqdm в outputs нет."""
+    nbs = _all_notebooks()
+    assert len(nbs) == 24, sorted(nbs)
+    total_cells = 0
+    hits, desc = [], []
+    for slug, path in nbs.items():
+        nb = json.loads(path.read_text(encoding='utf-8'))
+        total_cells += len(nb.get('cells') or [])
+        hits += notebook_noise_problems(nb, slug)
+        desc += desc_noise_problems(nb, slug)
+    assert total_cells == 1793, total_cells
+    assert hits == [], hits[:10]
+    assert desc == [], desc[:10]
+
+
+def test_vis197_detector_red_on_base_and_mutants():
+    """VIS-197.3: на базе 7cf69d9 детектор находит ровно 1195 нарушений в 10 названных ячейках; мутанты красные,
+    очищенные копии зелёные."""
+    per_cell = {}
+    for slug, rel in NB_REL.items():
+        base_bytes = _git_bytes('show', f'{BASE_PRE}:{rel}')
+        assert base_bytes is not None
+        base = json.loads(base_bytes.decode('utf-8'))
+        for _, i, _, kind in notebook_noise_problems(base, slug):
+            per_cell.setdefault((slug, i), []).append(kind)
+    assert set(per_cell) == {(slug, i) for slug, idxs in TARGETS.items() for i in idxs}
+    assert len(per_cell) == 10
+    assert sum(len(v) for v in per_cell.values()) == TOTAL_REMOVED == 1195
+    for (slug, i), kinds in per_cell.items():
+        assert len(kinds) == TARGETS[slug][i][3], ((slug, i), len(kinds))
+    kinds = [k for v in per_cell.values() for k in v]
+    assert kinds.count('progress') == 1163, kinds.count('progress')
+    assert kinds.count('whitespace-stream') == 28, kinds.count('whitespace-stream')
+    assert kinds.count('warning') == 1 and kinds.count('function-repr') == 3
+    # очищенные копии — зелёные (текущие ноутбуки, 0 нарушений)
+    cur02 = json.loads((ROOT / L02_REL).read_text(encoding='utf-8'))
+    assert notebook_noise_problems(cur02, 'l02') == []
+    # мутанты: tqdm-строка, \r-затирание, function repr, warning
+    cell = copy.deepcopy(cur02['cells'][82])
+    clean_outs = copy.deepcopy(cell['outputs'])
+    assert len(clean_outs) == 6
+    mutants = [
+        ('progress', {'output_type': 'stream', 'name': 'stderr',
+                      'text': 'Симуляции:  38%|███▊      | 188/500 [00:01<00:02, 61.2it/s]'}),
+        ('whitespace-stream', {'output_type': 'stream', 'name': 'stderr', 'text': '\r         '}),
+        ('carriage-return', {'output_type': 'stream', 'name': 'stdout', 'text': 'вывод\r'}),
+        ('warning', {'output_type': 'stream', 'name': 'stderr',
+                     'text': 'UserWarning: Tight layout not applied. The bottom and top margins cannot be made large enough.'}),
+        ('function-repr', {'output_type': 'execute_result', 'metadata': {}, 'execution_count': 1,
+                           'data': {'text/plain': '<function __main__.plot_x()>'}}),
+    ]
+    for kind, mut in mutants:
+        c = copy.deepcopy(cell)
+        c['outputs'] = clean_outs + [mut]
+        h = notebook_noise_problems({'cells': [c]}, 'x')
+        assert len(h) == 1 and h[0][2] == len(clean_outs) and h[0][3] == kind, (kind, h)
+    # положительный контроль: сама ячейка с очищенными outputs — зелёная
+    assert notebook_noise_problems({'cells': [cell]}, 'x') == []
+
+
+def test_vis197_reading_data_clean_and_summaries_kept(built_site):
+    """VIS-197.2: сборка rc 0; чтение 512 / колода 508 (l02 30/28, l10 25/25; ячеек 149/72; меток l02 64);
+    в данных чтения шума нет; outputs целевых ячеек в чтении равны выводам ноутбуков дословно; сводки и
+    ключевые токены на месте; PNG/plotly/widget-view сохранены."""
+    manifest, env_dir = _built_manifest(built_site)
+    lessons = manifest['lessons']
+    assert len(lessons) == 24
+    assert sum(l['slides'] for l in lessons) == 512
+    assert sum(l['deck_slides'] for l in lessons) == 508
+    by = {l['slug']: l for l in lessons}
+    assert (by['l02']['slides'], by['l02']['deck_slides']) == (30, 28)
+    assert (by['l10']['slides'], by['l10']['deck_slides']) == (25, 25)
+    datas = _lesson_datas(env_dir, manifest)
+    # в чтении по всем 24 занятиям — 0 шума VIS-197
+    hits = []
+    for slug, data in datas.items():
+        hits += notebook_noise_problems(data, slug)
+    assert hits == [], hits[:10]
+    nb02 = json.loads((ROOT / L02_REL).read_text(encoding='utf-8'))
+    nb10 = json.loads((ROOT / L10_REL).read_text(encoding='utf-8'))
+    assert len(nb02['cells']) == 149 and len(nb10['cells']) == 72
+    assert len(datas['l02']['cells']) == 149 and len(datas['l10']['cells']) == 72
+    marked = sum(1 for c in nb02['cells'] if (c.get('metadata') or {}).get('slideshow'))
+    assert marked == 64, marked
+    # outputs целевых ячеек в чтении: счётчики/типы и дословное равенство выводам ноутбуков
+    for slug, idxs in TARGETS.items():
+        nb = nb02 if slug == 'l02' else nb10
+        by_i = {c['i']: c for c in datas[slug]['cells']}
+        for i, (cid, before, after, removed) in idxs.items():
+            cell = by_i[i]
+            outs = cell.get('outputs') or []
+            assert cell.get('id') == cid, (slug, i, cell.get('id'), cid)
+            assert len(outs) == after, (slug, i, len(outs), after)
+            assert outs == (nb['cells'][i].get('outputs') or []), (slug, i, 'чтение != ноутбук')
+            types = [(o.get('output_type'), o.get('name')) for o in outs]
+            data_mimes = [sorted((o.get('data') or {}).keys()) for o in outs if o.get('output_type') in ('display_data', 'execute_result')]
+            if slug == 'l02' and i in (82, 102, 111):
+                assert types.count(('stream', 'stdout')) == 4 and len(outs) == 6
+                assert all('image/png' in m for m in data_mimes) and len(data_mimes) == 2
+            elif slug == 'l02' and i in (93, 121):
+                assert types == [('stream', 'stdout'), ('display_data', None)]
+                assert len(data_mimes) == 1 and 'image/png' in data_mimes[0]
+            elif slug == 'l10' and i in (20, 30, 56):
+                assert len(outs) == 1 and outs[0].get('output_type') == 'display_data'
+                assert 'application/vnd.jupyter.widget-view+json' in (outs[0].get('data') or {})
+            elif slug == 'l10' and i in (61, 64):
+                assert types == [('stream', 'stdout'), ('display_data', None)]
+                assert len(data_mimes) == 1 and 'application/vnd.plotly.v1+json' in data_mimes[0]
+    # сводки и ключевые токены на месте дословно
+    text_all = ''
+    for slug in ('l02', 'l10'):
+        by_i = {c['i']: c for c in datas[slug]['cells']}
+        for i in TARGETS[slug]:
+            for o in by_i[i].get('outputs') or []:
+                text_all += _text(o.get('text', '')) + _text((o.get('data') or {}).get('text/plain', ''))
+    for tok in KEY_TOKENS:
+        assert tok in text_all, tok
+    for marker in NOISE_MARKERS:
+        assert marker not in text_all, marker
+
+
+# ---------------------------------------------------------------- VIS-198: границы, каскад, факты
+
+def test_vis198_projection_only_outputs_ten_cells():
+    """VIS-198.1: проекция — в l02/l10 изменены только outputs ровно 10 ячеек (удалены ровно поименованные
+    элементы, остальные outputs поэлементно равны базе); source/metadata/id/cell_type/execution_count равны;
+    22 других ноутбука (в т.ч. ядро 03/07/12/15/П1/П2) байт-равны 7cf69d9."""
+    total_removed = 0
+    for slug, rel in NB_REL.items():
+        base = json.loads(_git_bytes('show', f'{BASE_PRE}:{rel}').decode('utf-8'))
+        cur = json.loads((ROOT / rel).read_text(encoding='utf-8'))
+        assert {k: v for k, v in base.items() if k != 'cells'} == \
+            {k: v for k, v in cur.items() if k != 'cells'}, (slug, 'ключи ноутбука')
+        assert len(base['cells']) == len(cur['cells']), (slug, len(base['cells']), len(cur['cells']))
+        idxs = set(TARGETS[slug])
+        for i, (b, h) in enumerate(zip(base['cells'], cur['cells'])):
+            assert b.get('cell_type') == h.get('cell_type'), (slug, i)
+            if i not in idxs:
+                assert b == h, (slug, i, 'ячейка вне 10 изменилась')
+                continue
+            cid, before, after, removed = TARGETS[slug][i]
+            assert _cid(h) == cid, (slug, i, _cid(h), cid)
+            # source/metadata/id/cell_type/execution_count (и любые прочие ключи, кроме outputs) равны базе
+            assert {k: v for k, v in b.items() if k != 'outputs'} == \
+                {k: v for k, v in h.items() if k != 'outputs'}, (slug, i, 'не-outputs ключи изменились')
+            bo, ho = b.get('outputs') or [], h.get('outputs') or []
+            assert len(bo) == before and len(ho) == after, (slug, i, len(bo), len(ho))
+            assert len(bo) - len(ho) == removed
+            assert ho == [o for o in bo if not _target_noise(o, slug, i)], (slug, i, 'остались не те outputs')
+            dropped = [o for o in bo if _target_noise(o, slug, i)]
+            assert all(output_noise_kind(o) is not None for o in dropped), (slug, i, 'удалён содержательный вывод')
+            total_removed += removed
+        changed = [i for i, (b, h) in enumerate(zip(base['cells'], cur['cells'])) if b != h]
+        assert changed == sorted(idxs), (slug, changed)
+    assert total_removed == TOTAL_REMOVED == 1195
+    # 22 других ноутбука байт-равны базе; ядро — среди них
+    nbs = _all_notebooks()
+    assert len(nbs) == 24
+    core = []
+    for slug, path in nbs.items():
+        if slug in NB_REL:
+            continue
+        rel = path.relative_to(ROOT).as_posix()
+        assert path.read_bytes() == _git_bytes('show', f'{BASE_PRE}:{rel}'), (slug, 'ноутбук вне VIS-27 изменён')
+        if path.parent.name.startswith(CORE_NB_PREFIXES):
+            core.append(slug)
+    assert set(core) == {'l03', 'l07', 'l12', 'l15', 'p1', 'p2'}, core
+
+
+def test_vis198_figures_report_manifests():
+    """VIS-198.2: figures/** кроме двух manifest.json байт-равны 7cf69d9; в них изменены только notebook_sha256
+    и cache_key (= sha256 файла и _cache_key(...)); tool_sha 732dc7…1458 у всех 24; _manifest_ok/_verify_lesson
+    пусты; reports/viz-figures.json и baseline байт-равны; fingerprint == пересчёту; totals прежние."""
+    diff = _git_bytes('diff', '--name-only', BASE_PRE, '--', 'figures')
+    assert diff is not None
+    changed_fig = sorted(x for x in diff.decode('utf-8').splitlines() if x)
+    assert changed_fig == ['figures/l02/manifest.json', 'figures/l10/manifest.json'], changed_fig
+    figbuild = _load_fig_build()
+    for slug in ('l02', 'l10'):
+        mp = FIG / slug / 'manifest.json'
+        cur = json.loads(mp.read_text(encoding='utf-8'))
+        base = json.loads(_git_text(BASE_PRE, f'figures/{slug}/manifest.json'))
+        diff_keys = sorted(k for k in set(cur) | set(base) if cur.get(k) != base.get(k))
+        assert diff_keys == ['cache_key', 'notebook_sha256'], (slug, diff_keys)
+        nb_sha, req_sha, tool_sha = figbuild._env_hashes(figbuild._find_lesson(slug))
+        assert cur['notebook_sha256'] == nb_sha == _sha((ROOT / NB_REL[slug]).read_bytes()), slug
+        assert cur['cache_key'] == figbuild._cache_key(nb_sha, req_sha, tool_sha, cur['docker_image_id']), slug
+        assert cur['docker_image_id'] == base['docker_image_id'] == DOCKER_ID, slug
+        assert cur['requirements_sha256'] == base['requirements_sha256'] == req_sha == REQ_SHA, slug
+        assert cur['tool_sha256'] == base['tool_sha256'] == tool_sha == TOOL_SHA, slug
+        assert figbuild._manifest_ok(mp, cur['cache_key']) is True, slug
+        assert figbuild._verify_lesson(slug, figbuild._find_lesson(slug), mp.parent) == [], slug
+    # все 24 манифеста согласованы с файлами и окружением (tool_sha прежний)
+    for p in sorted(FIG.glob('*/manifest.json')):
+        man = json.loads(p.read_text(encoding='utf-8'))
+        slug = p.parent.name
+        nb_sha, req_sha, tool_sha = figbuild._env_hashes(figbuild._find_lesson(slug))
+        assert man.get('tool_sha256') == tool_sha == TOOL_SHA, slug
+        assert man.get('notebook_sha256') == nb_sha, slug
+        assert man.get('cache_key') == figbuild._cache_key(nb_sha, req_sha, tool_sha, man['docker_image_id']), slug
+    for rel in ('reports/viz-figures.json', 'tests/fixtures/viz-figures-baseline.json'):
+        assert (ROOT / rel).read_bytes() == _git_bytes('show', f'{BASE_PRE}:{rel}'), rel
+    sys.path.insert(0, str(TESTS))
+    import test_VIZ_figures as viz
+    rep = json.loads(REPORT_PATH.read_text(encoding='utf-8'))
+    assert viz.fingerprint_of(viz.load_manifests()) == rep['fingerprint']
+    assert rep['totals'] == {'lessons_with_figures': 23, 'static_figures': 209, 'static_svg': 203,
+                             'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
+                             'interact_ref_svg': 25, 'svg_files': 1256}, rep['totals']
+
+
+def test_vis198_rebaseline_by_fact(built_site):
+    """VIS-198.4: ре-бейзлайн по факту без ослабления — VIS09f sha/факты 185/75/2, ENV06 (0 tqdm/empty),
+    ENV57c (0 пустых), ENV17 (нет 2 мёртвых l10-log кейсов), ENV50 (авто-repr не сравнивается, остальное —
+    сравнивается), VIS17 (5 outputs-only l10 приняты, мутанты source/metadata — красные)."""
+    manifest, env_dir = _built_manifest(built_site)
+    datas = _lesson_datas(env_dir, manifest)
+    # VIS09f: sha l02 и факты VIS-130
+    import test_VIS09f as vis09f
+    assert vis09f.VIS09F_NB_SHA['02'] == _sha((ROOT / L02_REL).read_bytes())
+    problems, facts = vis09f._vis130_data_problems(datas)
+    assert problems == [], problems[:5]
+    assert (facts['stream_slides'], facts['execute_result_text_plain_slides'],
+            facts['execute_result_only_text_plain']) == (185, 75, 2), facts
+    assert (facts['html_outputs_on_slides'], facts['html_slides_on']) == (114, 73), facts
+    assert facts['stream_l02'] == [14, 17, 18, 19, 20, 21, 22, 24], facts['stream_l02']
+    assert facts['stream_l16'] == [7, 13, 15], facts['stream_l16']
+    # ENV06: в корпусе нечему удаляться (0 tqdm/empty/mixed потоков) — классификатор жив
+    import test_ENV06 as env06
+    bad_origin = []
+    for l in manifest['lessons']:
+        nb = json.loads((ROOT / l['folder'] / l['notebook']['name']).read_text(encoding='utf-8'))
+        for c in nb['cells']:
+            for o in c.get('outputs') or []:
+                if isinstance(o, dict) and o.get('output_type') == 'stream':
+                    origin = env06._stream_origin(o)
+                    if origin in ('tqdm', 'empty', 'mixed'):
+                        bad_origin.append((l['slug'], origin))
+    assert bad_origin == [], bad_origin[:10]
+    # ENV57c: пустых после прежней чистки и в данных нет; данные == clean_outputs
+    import test_ENV57c as env57
+    legacy_n = empty_n = mism = 0
+    for l in manifest['lessons']:
+        nb = json.loads((ROOT / l['folder'] / l['notebook']['name']).read_text(encoding='utf-8'))
+        for c in datas[l['slug']]['cells']:
+            if c['role'] in ('notes', 'skip'):
+                continue
+            raw = nb['cells'][c['i']].get('outputs', [])
+            legacy_n += len(env57.empty_outputs(env57._legacy_clean(raw)))
+            empty_n += len(env57.empty_outputs(c.get('outputs')))
+            if c.get('outputs') != env57.env.clean_outputs(raw):
+                mism += 1
+    assert (legacy_n, empty_n, mism) == (0, 0, 0), (legacy_n, empty_n, mism)
+    # ENV17: мёртвых l10-log кейсов нет; l13-log и widget-кейсы на месте
+    src17 = (TESTS / 'test_ENV17.py').read_text(encoding='utf-8')
+    for dead in ('("log", "10", ("code-heatmap", "57"))', '("log", "10", ("code-powerloss-heatmap", "50"))'):
+        assert dead not in src17, dead
+    for alive in ('("log", "13", ("gen100", "49"))', '("log", "13", ("gen073", "24"))',
+                  '("log", "13", ("b10c-wf-fit", "4"))', '("widget", "12", ("cell-009", "0.02"))',
+                  '("widget", "12", ("cell-015", "0.02"))', '("widget", "13", ("gen015", "0.05"))',
+                  '("widget", "10", ("code-035", "50"))'):
+        assert alive in src17, alive
+    # ENV50: авто-repr interact не сравнивается ни в stored, ни в fresh; stdout/HTML/обычный text/plain — сравниваются
+    import test_ENV50 as env50
+    fn = {'output_type': 'execute_result', 'metadata': {}, 'execution_count': 1,
+          'data': {'text/plain': '<function __main__.plot_x()>'}}
+    assert env50._service_function_repr(fn) is True
+    assert env50._service_function_repr({'output_type': 'execute_result', 'data': {'text/plain': '42'}}) is False
+    assert env50._service_function_repr({'output_type': 'execute_result',
+                                         'data': {'text/html': '<b>x</b>', 'text/plain': '<function __main__.f()>'}}) is False
+    assert env50._service_function_repr({'output_type': 'display_data',
+                                         'data': {'text/plain': '<function __main__.f()>'}}) is False
+    html = {'output_type': 'display_data', 'data': {'text/html': '<table>1</table>', 'text/plain': '<table>1</table>'}}
+    stdout = {'output_type': 'stream', 'name': 'stdout', 'text': 'ok\n'}
+    nb = {'cells': [{'cell_type': 'code', 'metadata': {'id': 'c'}, 'outputs': [fn, stdout, html]}]}
+    run = {0: {'outputs': [copy.deepcopy(fn), copy.deepcopy(stdout), copy.deepcopy(html)]}}
+    assert env50.compare_run_to_notebook(nb, run) == []
+    run_html = copy.deepcopy(run)
+    run_html[0]['outputs'][2]['data']['text/html'] = '<table>2</table>'
+    assert env50.compare_run_to_notebook(nb, run_html), 'подмена HTML не поймана'
+    run_out = copy.deepcopy(run)
+    run_out[0]['outputs'][1]['text'] = 'changed\n'
+    assert env50.compare_run_to_notebook(nb, run_out), 'подмена stdout не поймана'
+    # VIS17: 5 outputs-only l10 принимаются; source/metadata-мутанты красные
+    import test_VIS17 as v17
+    assert len(v17.VIS17_CELL_SHA) == 8 and ('10', 'l10-recursion-steps') in v17.VIS17_CELL_SHA
+    base10 = json.loads(_git_text(v17.START17, L10_REL))
+    cur10 = json.loads((ROOT / L10_REL).read_text(encoding='utf-8'))
+    assert v17._notebook_diff_problems(base10, cur10, '10') == []
+    mut = copy.deepcopy(cur10)
+    c = next(c for c in mut['cells'] if _cid(c) == 'code-heatmap')
+    c['source'] = c['source'] + ['\n# mutant']
+    assert v17._notebook_diff_problems(base10, mut, '10'), 'подмена source в VIS-27-ячейке l10 не поймана'
+    mut2 = copy.deepcopy(cur10)
+    c = next(c for c in mut2['cells'] if _cid(c) == 'code-heatmap')
+    c['metadata'] = dict(c.get('metadata') or {}, mutant=True)
+    assert v17._notebook_diff_problems(base10, mut2, '10'), 'metadata в VIS-27-ячейке l10 не поймана'
+
+
+# ---------------------------------------------------------------- VIS-202: ре-бейзлайн не ослабил стражи
+
+REBASED_TESTS = (
+    'tests/test_VIS09f.py', 'tests/test_VIS17.py', 'tests/test_ENV06.py', 'tests/test_ENV57c.py',
+    'tests/test_ENV17.py', 'tests/test_ENV50.py', 'tests/test_VIS22.py', 'tests/test_VIS25.py',
+    'tests/test_VIS28.py',
+)
+
+
+def _test_funcs(src):
+    return [n.name for n in ast.parse(src).body
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name.startswith('test_')]
+
+
+def _func_src(src, name):
+    src = src.replace('\r\n', '\n').replace('\r', '\n')
+    tree = ast.parse(src)
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == name:
+            seg = ast.get_source_segment(src, n)
+            return seg.replace('\r\n', '\n').replace('\r', '\n') if seg else seg
+    return None
+
+
+def test_vis202_rebaseline_kept_tests_and_detectors():
+    """VIS-202: в 9 ре-бейзлайн-тестах число test-функций не уменьшилось; синтетика/детекторы и проверки
+    VIS09f/VIS17/ENV06/ENV57c/ENV17/ENV50 на месте."""
+    for rel in REBASED_TESTS:
+        cur = (ROOT / rel).read_text(encoding='utf-8')
+        base = _git_text(BASE_PRE, rel)
+        assert base is not None, rel
+        cur_f, base_f = _test_funcs(cur), _test_funcs(base)
+        missing = set(base_f) - set(cur_f)
+        assert missing == set(), (rel, sorted(missing))
+        assert len(cur_f) >= len(base_f), (rel, len(base_f), len(cur_f))
+    # ENV06: синтетический фильтр tqdm и классификатор не переписаны
+    src06 = (ROOT / 'tests/test_ENV06.py').read_text(encoding='utf-8')
+    base06 = _git_text(BASE_PRE, 'tests/test_ENV06.py')
+    assert 'def test_ENV19_clean_outputs_synthetic' in src06
+    assert _func_src(src06, 'test_ENV19_clean_outputs_synthetic') == \
+        _func_src(base06, 'test_ENV19_clean_outputs_synthetic')
+    assert _func_src(src06, '_stream_origin') == _func_src(base06, '_stream_origin')
+    # ENV57c: детекторы пустых выводов целы (исходник равен базе), синтетика сборки на месте
+    src57 = (ROOT / 'tests/test_ENV57c.py').read_text(encoding='utf-8')
+    base57 = _git_text(BASE_PRE, 'tests/test_ENV57c.py')
+    assert 'def test_env177_build_drops_empty_outputs' in src57
+    assert 'def test_env177_detector_is_red' in src57
+    for fn in ('output_empty', 'empty_outputs', '_legacy_clean'):
+        assert _func_src(src57, fn) == _func_src(base57, fn), fn
+    # ENV17: l13-log и widget-кейсы на месте; мёртвых l10-log ровно 2 снято; детекторы не тронуты
+    src17 = (ROOT / 'tests/test_ENV17.py').read_text(encoding='utf-8')
+    base17 = _git_text(BASE_PRE, 'tests/test_ENV17.py')
+    for token in ('("log", "13", ("gen100", "49"))', '("log", "13", ("gen073", "24"))',
+                  '("log", "13", ("b10c-wf-fit", "4"))', '("widget", "12", ("cell-009", "0.02"))',
+                  '("widget", "12", ("cell-015", "0.02"))', '("widget", "13", ("gen015", "0.05"))',
+                  '("widget", "10", ("code-035", "50"))', '("filter", "13", ("gen100", "49"))',
+                  '("filter", "12", ("cell-009", "0.02"))'):
+        assert token in src17, token
+    for dead in ('("log", "10", ("code-heatmap", "57"))', '("log", "10", ("code-powerloss-heatmap", "50"))'):
+        assert dead not in src17, dead
+        assert dead in base17, dead
+    assert 'def test_env_80_detector_parent_commit_is_red' in src17
+    # ENV50: сравнения stdout/plotly/HTML/обычного text/plain остались, добавлен только service-repr фильтр
+    src50 = (ROOT / 'tests/test_ENV50.py').read_text(encoding='utf-8')
+    for token in ('различаются массивы фигуры', 'stdout различается',
+                  'различаются text/html или text/plain результатов', 'def _service_function_repr',
+                  'FUNCTION_REPR_RE'):
+        assert token in src50, token
+    # VIS09f: staticOutputs, 185 stream-слайдов, stream_l02/stream_l16, 2GdBVwDU2DAP, HTML 114/73
+    src09 = (ROOT / 'tests/test_VIS09f.py').read_text(encoding='utf-8')
+    for token in ('staticOutputs', "'stream_slides': len(stream_slides)", 'stream_l02', 'stream_l16',
+                  '2GdBVwDU2DAP', '!= 185', '!= 75', '!= 2', '!= 114', '!= 73',
+                  'def test_inv_vis130_static_js_and_reading_unchanged',
+                  'def test_inv_vis130_corpus_filter_facts'):
+        assert token in src09, token
+    # VIS17: 8 VIS17_CELL_SHA и l10-recursion-steps на месте
+    import test_VIS17 as v17
+    assert len(v17.VIS17_CELL_SHA) == 8
+    assert ('10', 'l10-recursion-steps') in v17.VIS17_CELL_SHA
+    assert {k[0] for k in v17.VIS17_CELL_SHA} == {'06', '10', '16', '17'}
+    # собственный детектор VIS-197 в этом файле
+    own = Path(__file__).read_text(encoding='utf-8')
+    assert 'def output_noise_kind' in own and 'PROGRESS_RX' in own and 'SERVICE_REPR_RX' in own
+
+
+def test_vis202_registry_block_and_total():
+    """VIS-202: реестр — блок VIS-27 из 4 строк перед VIS-18 (порядок VIS-17 → VIS-22 → VIS-25 → VIS-28 →
+    VIS-27 → VIS-18), FROZEN без VIS-27, registry_problems == [], total 474; test_VIS18 пинит 474."""
+    sys.path.insert(0, str(TESTS))
+    import allowlist_registry as reg
+    env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
+    assert reg.registry_problems(env01) == [], reg.registry_problems(env01)[:5]
+    assert reg.block_problems(env01, 'VIS-27') == [], reg.block_problems(env01, 'VIS-27')[:5]
+    names = [b[0] for b in reg.BLOCKS]
+    assert names.index('VIS-17') < names.index('VIS-22') < names.index('VIS-25') < names.index('VIS-28') \
+        < names.index('VIS-27') < names.index('VIS-18'), names
+    assert 'VIS-27' not in reg.FROZEN
+    blocks = dict(reg.BLOCKS)
+    assert len(blocks['VIS-27']) == 4, blocks['VIS-27']
+    assert len(reg.flatten(reg.BLOCKS)) == 474, len(reg.flatten(reg.BLOCKS))
+    t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
+    assert '474' in t18
+    env01_lines = [ln for ln in env01.splitlines() if 'VIS-27' in ln or 'test_VIS27' in ln]
+    assert len(env01_lines) >= 4, env01_lines

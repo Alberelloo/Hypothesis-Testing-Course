@@ -8,7 +8,8 @@ hero/stream/KaTeX-пол), ADR 0034 D3.1 — пометка о историче�
         `execute_result` только с `text/plain` (data ⊆ {text/plain}), оставляет `display_data`, `error`,
         `execute_result` с `text/html`/изображением/plotly; widget-view — как прежде; `render.js`/`read.js`
         байт-равны `8ebcf37` (чтение не тронуто); в данных 02/16 outputs сохранены; реплика фильтра по 24 колодам:
-        184 stream-слайда, 77 слайдов с execute_result text/plain (5 только text/plain), 0 слайдов без
+        185 stream-слайдов, 75 слайдов с execute_result text/plain (2 только text/plain; VIS-27: 77/5 → 75/2 —
+        3 авто-repr `<function __main__.>` l10[20,30,56] убраны из outputs), 0 слайдов без
         markdown/вывода; 02 stream-слайды {9,11,12,14,15,16,18}, 16 — {7,13,15}; браузер (Chrome): на слайдах
         02/16 нет `pre.stream`/`pre.output`, over(02) = {1}, over(16) = ∅, 02-9 без сырого числа и с «115 520»,
         16-13 с forest, в чтении `#cell-37` есть `pre.output` с сырым числом и `pre.stream`; HTML-таблицы
@@ -81,7 +82,8 @@ SCHEMA_VERSION = 2
 # VIS-17: ноутбук 16 перевыполнен в ячейке b10d-estimate (figsize 13×11, легенда снаружи) — sha обновлён.
 VIS09F_NB_SHA = {
     # VIS-22: ноутбуки 02/16 перевыполнены (легенды фигур наружу, outputs фигурных ячеек, тюнинг offset'ов)
-    '02': '6a819fe0e86ea10e3d32661f325a898a406c7fed63a293ab9186000ee254a307',
+    # VIS-27: outputs-clearing ноутбука 02 (tqdm-чанки, \r-затирания, warning Tight layout; source не тронут)
+    '02': 'f6d6eb474290857d357ea04b2d84ef016f7dceddee3322074ea2b7904c56e8ca',
     '16': 'f149786d471c251630cea7793497ec31fe49e3558974fb387790aa5bb81e2115',
 }
 # f2: sha256 source частей разбивки (Т.1 specs/VIS-09f.md, круг 2)
@@ -174,6 +176,8 @@ F2_FORBIDDEN_RX = [
 TASK_TOPIC_RX = re.compile(r'^VIS-09f:')
 ACCOUNTING_PATHS = {'IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md', 'specs/VIS-09f.md'}
 PRE_F2 = '1ab6539'   # снимок перед f2 (f1 закоммичен): база заморозок/исторических проверок VIS-134 f2
+END28 = '76423b4'    # VIS-28: закрытие тестов (отчёт тестера). VIS-28 (14e31fa) законно изменил env/js/render.js
+#                      (правило пункта-заголовка в боксе) и env/css/app.css; после END28 render.js заморожен.
 REQUIRED_PATHS = (
     'env/js/deck.js', 'env/build.py', 'env/README.md',
     'docs/decisions/0047-visual-language.md', 'docs/decisions/0034-lecture-environment.md',
@@ -473,8 +477,9 @@ def _static_outputs_py(outputs):
 
 
 def _vis130_data_problems(datas):
-    """VIS-130: данные 02/16 сохраняют outputs; реплика фильтра по 24 колодам: 184 stream-слайда, 77 слайдов с
-    execute_result text/plain, 5 только text/plain, 0 слайдов без markdown/вывода; 02/16 — наборы слайдов."""
+    """VIS-130: данные 02/16 сохраняют outputs; реплика фильтра по 24 колодам: 185 stream-слайдов, 75 слайдов с
+    execute_result text/plain, 2 только text/plain (VIS-27: было 77/5 — убраны 3 авто-repr `<function __main__.>`
+    l10[20,30,56]), 0 слайдов без markdown/вывода; 02/16 — наборы слайдов."""
     problems = []
     stream_slides = []
     er_any_tp_slides = []
@@ -521,17 +526,18 @@ def _vis130_data_problems(datas):
     er_any_tp_slides = sorted(set(er_any_tp_slides))
     if len(stream_slides) != 185:
         problems.append(f'stream-слайдов по корпусу {len(stream_slides)}, ожидалось 185')
-    if len(er_any_tp_slides) != 77:
-        problems.append(f'слайдов с execute_result text/plain {len(er_any_tp_slides)}, ожидалось 77')
-    if len(er_only_tp) != 5:
-        problems.append(f'execute_result только text/plain: {len(er_only_tp)}, ожидалось 5')
+    if len(er_any_tp_slides) != 75:
+        problems.append(f'слайдов с execute_result text/plain {len(er_any_tp_slides)}, ожидалось 75')
+    if len(er_only_tp) != 2:
+        problems.append(f'execute_result только text/plain: {len(er_only_tp)}, ожидалось 2')
     # не ослаблено: HTML-таблицы execute_result (text/html) остаются на слайдах — 114 выводов на 73 слайдах
     # (118 по всем data.cells — включая ячейки вне слайдов; расхождение спеки, не дефект)
     if html_on_slides != 114:
         problems.append(f'HTML-выводов execute_result на слайдах {html_on_slides}, ожидалось 114')
     if len(html_slides) != 73:
         problems.append(f'слайдов с HTML-выводами {len(html_slides)}, ожидалось 73')
-    expected_only = {('l02', 14, 57), ('l10', 2, 7), ('l10', 8, 20), ('l10', 11, 30), ('l10', 17, 56)}
+    # VIS-27: из l10 ушли авто-repr функций ('l10', 8, 20), ('l10', 11, 30), ('l10', 17, 56) — остались 2
+    expected_only = {('l02', 14, 57), ('l10', 2, 7)}
     if set(er_only_tp) != expected_only:
         problems.append(f'execute_result только text/plain не там: {sorted(er_only_tp)}')
     if empty_after:
@@ -609,9 +615,9 @@ def test_inv_vis130_static_js_and_reading_unchanged():
 
 
 def test_inv_vis130_corpus_filter_facts(built_site):
-    """VIS-130 (данные): в 24 колодах 184 stream-слайда, 77 слайдов с execute_result text/plain, 5 только
-    text/plain (l02[9], l10[2/8/11/17]), 0 слайдов без markdown/вывода после фильтра; 02/16 stream-слайды;
-    outputs в data.cells 02/16 сохранены (чтение не тронуто)."""
+    """VIS-130 (данные): в 24 колодах 185 stream-слайдов, 75 слайдов с execute_result text/plain, 2 только
+    text/plain (l02[14], l10[2] — VIS-27: убраны авто-repr l10[8/11/17]), 0 слайдов без markdown/вывода после
+    фильтра; 02/16 stream-слайды; outputs в data.cells 02/16 сохранены (чтение не тронуто)."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
@@ -2291,7 +2297,13 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
             continue
         elif p.startswith('figures/') and p not in ('figures/l02/manifest.json', 'figures/l16/manifest.json'):
             bad.append(p)
-        elif p.startswith(('design/', 'course_viz/', 'site/', 'env/css/', 'env/js/render.js', 'env/js/read.js',
+        elif p == 'env/js/render.js':
+            # VIS-28 (14e31fa): правило пункта-заголовка в боксе — законное изменение f2-замороженного render.js;
+            # узкий допуск: файл обязан быть равен снимку закрытия VIS-28 (END28), иначе — замороженный путь тронут.
+            end28 = _git_bytes(f'{END28}:{p}')
+            if end28 is None or (ROOT / p).read_bytes() != end28:
+                bad.append(p)
+        elif p.startswith(('design/', 'course_viz/', 'site/', 'env/css/', 'env/js/read.js',
                            'env/build.py', 'env/js/deck.js', 'env/README.md')) or p in FROZEN_EXACT:
             bad.append(p)
     assert bad == [], f'изменены замороженные f2 пути: {bad}'

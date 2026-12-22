@@ -610,3 +610,67 @@ EXPECTED_TITLES/PRESERVED_LEADS/EXPECTED_WITH_TEXT/EXPECTED_GRID, SHRUNK_OK {16}
 - **VIS-201:** правило `.read .markdown li:has(.katex):not(:has(.katex-display)) { overflow-x: auto; overflow-y: hidden; }`
   вне `@media` + мутанты; l02@390 (light/dark) — без горизонтального скролла (`over == []`), l02@1400 — без переполнения,
   l08@390 — только известный `precalc-slider-inline`, l01/l04/p2@390 — без регресса; пины ENV-66 18/20 сверены с DOM.
+
+### VIS-27 — сервисные выводы: outputs-only чистка 10 ячеек l02/l10 (tqdm, `\r`-затирания, warning, авто-repr функций)
+
+`tests/test_VIS27.py` — инварианты **VIS-197 / VIS-198 / VIS-202** (лёгкий контур; сборка сайта — в `built_site`,
+без Docker/перевыгонки). Вариант A спеки `specs/VIS-27.md`: правятся только `outputs` двух ноутбуков; `source`,
+`metadata`, `id`, `cell_type`, `execution_count` не меняются; все stdout-сводки, PNG, plotly и widget-view сохранены
+дословно.
+
+- **VIS-197 (шума нет, смысл сохранён, детектор красный):** закрытый детектор (`output_noise_kind`): прогресс-бар/темп
+  (`\d+(?:\.\d+)?%\|…\|\s*\d+/\d+\s*\[`, `\b\d+(?:\.\d+)?(?:it/s|s/it)\b`, `\b\d+it\s*\[`), `\r` в stream,
+  whitespace-only stream, сервисные repr (`<tqdm`, `ProgressBar`, `<generator object`, `IterableDataset`,
+  `object at 0x…`), `<function __main__.` в text/plain, `UserWarning: Tight layout not applied`.
+  По 24 ноутбукам (1793 ячейки) — 0 нарушений и 0 вхождений desc-префиксов «Симуляции t-теста/U-теста/бутстрепа»,
+  «A/A и A/B симуляции»; на базе `7cf69d9` детектор находит ровно **1195** нарушений в **10** ячейках
+  (1163 прогресс/темп + 28 пробельных/`\r`-затираний + 1 warning + 3 function-repr), мутанты (tqdm-строка,
+  `\r`-затирание, `<function __main__.plot_x()>`, warning) — красные, очищенные копии — зелёные.
+  В чтении (`built_site`): rc 0, чтение **512** / колода **508** (l02 30/28, l10 25/25), ячеек l02 149 / l10 72,
+  меток l02 64; шума нет; outputs целевых ячеек в чтении равны выводам ноутбуков: l02 [82,102,111] — 6 (4 stdout +
+  2 PNG), [93] и [121] — 2 (1 stdout + 1 PNG), l10 [20,30,56] — 1 (widget-view), [61,64] — 2 (stdout + plotly);
+  сводки и токены `0.045/0.05/0.792`, `0.050/0.830`, `0.052/0.941/0.780`, `0.854/0.670/0.037`, `2.3%/5.0%`,
+  `1.1/24.5 п.п.` на месте.
+- **VIS-198 (границы и каскад):** в l02/l10 изменены только outputs ровно 10 ячеек; удалено 85/1/397/617/88 (l02)
+  и 1/1/1/2/2 (l10), всего 1195; оставшиеся outputs поэлементно равны базе (удаление без переписывания), прочие
+  ключи ячеек (`source`/`metadata`/`id`/`cell_type`/`execution_count`) равны; 22 других ноутбука (включая ядро
+  03/07/12/15/П1/П2) байт-равны `7cf69d9`. `figures/**` кроме `figures/l02/manifest.json` и
+  `figures/l10/manifest.json` байт-равны; в этих манифестах изменены только `notebook_sha256` и `cache_key`
+  (= sha256 файла и `_cache_key(...)`), `tool_sha256` 732dc7…1458 у всех 24, `_manifest_ok`/`_verify_lesson` пусты;
+  `reports/viz-figures.json` и `tests/fixtures/viz-figures-baseline.json` байт-равны; `fingerprint_of` == отчёту;
+  totals 203/197/6/35/400/25/1256/23. Ре-бейзлайн по факту: `VIS09F_NB_SHA['02']` == sha файла; VIS-130 факты
+  **185/75/2**, `expected_only = {('l02',14,57),('l10',2,7)}`, `stream_l02`/`stream_l16`, HTML 114/73;
+  ENV06 — 0 tqdm/empty/mixed потоков в корпусе (warnings 2 — l13); ENV57c — `legacy_empty == []`,
+  `empty_in_data == []`, `mismatches == []`; ENV17 — сняты 2 мёртвых l10-log кейса (`code-heatmap` 57,
+  `code-powerloss-heatmap` 50), l13-log (49/24/4) и widget (0.02/0.05/50) на месте; ENV50 — `execute_result`
+  с единственным `text/plain` вида `<function __main__.…>` не сравнивается ни в stored, ни в fresh (stdout,
+  plotly-массивы, HTML и обычный text/plain сравниваются); VIS-17 — 5 outputs-only ячеек l10 допускаются при
+  неизменном source, мутанты source/metadata — красные, `VIS17_CELL_SHA` (8) и `l10-recursion-steps` на месте.
+- **VIS-202 (стражи не ослаблены):** AST — в 9 ре-бейзлайн-тестах число `def test_` не уменьшилось; детекторы
+  `test_ENV19_clean_outputs_synthetic`/`_stream_origin` (ENV06), `output_empty`/`empty_outputs`/`_legacy_clean`
+  (ENV57c) байт-равны базе; `test_env177_build_drops_empty_outputs`/`test_env177_detector_is_red` на месте;
+  l13/widget-кейсы ENV17 и `test_env_80_detector_parent_commit_is_red`; сравнения stdout/plotly/HTML ENV50;
+  `staticOutputs`, 185, `stream_l02`/`stream_l16`, `2GdBVwDU2DAP`, HTML 114/73 в VIS09f; 8 `VIS17_CELL_SHA`;
+  реестр: блок VIS-27 из 4 строк, порядок VIS-17 → VIS-22 → VIS-25 → VIS-28 → VIS-27 → VIS-18, FROZEN без
+  VIS-27, `registry_problems == []`, total **474** (пин в `test_VIS18.py`).
+
+**История правок VIS-27 (факты, ре-бейзлайны; без ослабления).** Ноутбуки: l02 — outputs [82] 91→6, [93] 3→2,
+[102] 403→6, [111] 623→6, [121] 90→2; l10 — [20] 2→1, [30] 2→1, [56] 2→1, [61] 4→2, [64] 4→2; сериализация
+сохранена (l02 CRLF+`\r\n`, l10 LF+`\n`). Манифесты: l02 `notebook_sha256` → f6d6eb47…e8ca, `cache_key` →
+27842006…668e; l10 `notebook_sha256` → 73092c58…5dd1, `cache_key` → d12bf4fa…134c. `test_VIS09f.py`:
+`VIS09F_NB_SHA['02']` → f6d6eb47…e8ca; `_vis130_data_problems` 77/5 → 75/2, `expected_only` без трёх l10-авто-repr;
+`test_inv_134_boundary_task_diff_and_frozen_corpus` — узкий допуск `env/js/render.js` как изменённого VIS-28
+(14e31fa) при равенстве снимку `END28=76423b4` (прочие f2-заморозки байт-равны, проверка не удалена).
+`test_VIS17.py`: `VIS27_L10_OUTPUT_CELLS` (5 ячеек) — `diff == {'outputs'}` при неизменном source; `want_n/n_changed`
+учитывают +5 для key='10'. `test_ENV06.py`: `removed["tqdm"] == []`, `removed["empty"] == []`, warnings 2,
+meaningful/mixed пусты, hidden 0; синтетика фильтра не тронута. `test_ENV57c.py`: корпусная часть —
+`legacy_empty == []`; детектор пустых выводов проверяется на синтетике (`test_env177_detector_is_red`),
+`_legacy_clean`/`empty_outputs` байт-равны базе. `test_ENV17.py`: удалены 2 мёртвых параметра l10-log;
+9 кейсов на месте. `test_ENV50.py`: `_service_function_repr` — `rich()` пропускает авто-repr `interact`.
+Хвосты после VIS-28: `test_VIS22.py::test_vis182` — total 466 → **474**, порядок с VIS-28/VIS-27, FROZEN без них,
+допуск outputs-only 5 ячеек l02 в слое VIS-25 (у `ccHNAKI-eeR2` — вместе с меткой VIS-25 slideshow), frozen
+`env/js/render.js` == снимок `END28`; `test_VIS25.py::test_vis192` — total 474, порядок, FROZEN, `_changed`
+«1. Дизайн…» = {l02, l10}, frozen env — только `env/css/app.css` и `env/js/render.js` (оба == `END28`);
+`test_VIS28.py::test_vis200_scope_diff_and_frozen_bytes` — диапазон `BASE..END28` (24 ноутбука в диапазоне
+не тронуты, render.js/app.css текущие == снимку `END28`, test_ENV66 — 4 строки диффа в диапазоне).
+Детали и логи — `reports/coder-VIS-27.md`.

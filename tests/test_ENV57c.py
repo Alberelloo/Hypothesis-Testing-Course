@@ -8,15 +8,13 @@ _clean_streams` отбрасывает пробельный поток (пере
 `renderOutputs`/`renderRich` не создают `pre`/`iframe` с пустым телом — у них есть рамка.
 
 Инварианты:
-  ENV-177   test_env177_no_empty_outputs_in_data      — в 24 data/*.json 0 пустых выводов; предусловие: в ноутбуках
-            после прежней чистки (tqdm + шум, без отбраковки пробельных) остаётся ≥ 1 пустой поток, и все они
-            в данных отсутствуют; данные == clean_outputs(ноутбука) (ENV-01 B на корпусе); ячейки с такими
-            потоками опознаются по данным (пробельный stream в ячейке со строкой tqdm), а не по индексам —
-            сдвиг нумерации занятия (ENV-58c: новая ячейка в л10) тест не роняет;
+  ENV-177   test_env177_no_empty_outputs_in_data      — в 24 data/*.json 0 пустых выводов; VIS-27: outputs 10 ячеек
+            l02/l10 вычищены, поэтому после прежней чистки (tqdm + шум, без отбраковки пробельных) в корпусе
+            пустых потоков нет (legacy_empty == []); данные == clean_outputs(ноутбука) (ENV-01 B на корпусе);
             test_env177_build_drops_empty_outputs      — unit чистки и сборки данных на синтетике;
-            test_env177_detector_is_red                — подсадка `stream '\\n'`, пустой display_data и пустой error
-            в копию данных (ячейка — по факту, первая с пустым после прежней чистки) → детектор находит
-            ровно их, непустые не находит;
+            test_env177_detector_is_red                — VIS-27: корпус чист (legacy_empty == []), а детектор
+            проверяется на синтетике: `stream '\\n'` после tqdm, пустой display_data и пустой error → детектор
+            находит ровно их, непустые не находит;
             test_env177_render_skips_empty_stream_js   — статически: в ветках stream/error/text рендера пропуск
             пустого текста стоит до создания `pre`/`iframe`.
   ENV-177.1 test_env177_no_empty_output_dom            — headless Chrome: emptyOutputBlocks(document) == 0 на 24
@@ -169,19 +167,12 @@ def test_env177_no_empty_outputs_in_data(corpus_scan):
     assert scan.lessons == 24
     assert scan.empty_in_data == [], scan.empty_in_data
     assert scan.mismatches == [], scan.mismatches
-    # Предусловие смысла: в ноутбуках есть пробельные потоки, которые прежняя чистка пропускала в данные,
-    # и все они в данных отсутствуют (первый ассерт). Ячейки не закрепляются за индексами: сдвиг нумерации
-    # занятия (ENV-58c добавил ячейку в л10 — было 60/63, стало 61/64) смысл не меняет, предмет опознаётся
-    # по данным корпуса: пустой после прежней чистки — пробельный stream в ячейке со строкой прогресса tqdm
-    # (перевод строки, который tqdm печатает после своей строки). Пропали такие потоки — тест потерял предмет,
-    # пересмотреть.
-    assert scan.legacy_empty, "в ноутбуках больше нет пустых после чистки потоков — тест потерял предмет"
-    for slug, i, k in scan.legacy_empty:
-        raw = scan.raw[(slug, i)]
-        o = _legacy_clean(raw)[k]
-        assert o["output_type"] == "stream" and _text(o["text"]).strip() == "", (slug, i, k, o)
-        assert _has_progress_line(raw), (slug, i, k, "предмет ENV-57c — перевод строки после tqdm; в ячейке "
-                                                           "нет строки прогресса — другой источник, пересмотреть")
+    # VIS-27: tqdm-чанки l02, tqdm-строки/пустые `\n` l10 вычищены из самих ноутбуков (outputs-only), поэтому
+    # прежняя чистка больше не оставляет в корпусе пустых после чистки потоков: legacy_empty == [] (факт).
+    # Правило ENV-57c не снято — его детектор проверяется на синтетике в test_env177_detector_is_red и
+    # test_env177_build_drops_empty_outputs; здесь корпусная часть: пустых в данных нет и данные == clean_outputs.
+    assert scan.legacy_empty == [], scan.legacy_empty
+    assert scan.raw == {}, sorted(scan.raw)[:5]
 
 
 def test_env177_build_drops_empty_outputs():
@@ -212,26 +203,31 @@ def test_env177_build_drops_empty_outputs():
 
 
 def test_env177_detector_is_red(built_site, corpus_scan):
-    # ячейка — по факту, не по индексу: первая, чей реальный вывод прежняя чистка оставила пустым
-    # (сдвиг нумерации занятия — ENV-58c — тест не затрагивает)
-    assert corpus_scan.legacy_empty, "в корпусе нет пустого после прежней чистки потока — тест потерял предмет"
-    slug, i, k = corpus_scan.legacy_empty[0]
-    l = next(x for x in _manifest(built_site) if x["slug"] == slug)
-    data = _data(built_site, l)
-    cell = copy.deepcopy(next(c for c in data["cells"] if c["i"] == i))
-    assert empty_outputs(cell["outputs"]) == []  # чисто
-    planted = [
-        {"output_type": "stream", "name": "stderr", "text": "\n"},
+    # VIS-27: корпус чист — пустых после прежней чистки потоков нет (было: l02-затирания и l10-`\n`).
+    assert corpus_scan.legacy_empty == []
+    assert corpus_scan.empty_in_data == []
+    # Детектор остаётся боевым: проверяем на синтетических выводах (tqdm + его перевод строки, пустой
+    # display_data, пустой error, непустые контроли). _legacy_clean — прежняя чистка (ENV-06 + ENV-33).
+    raw = [
+        _stream("71it [00:01, 1.00s/it]\n"),                              # строка прогресса — чистка снимает
+        _stream("\n"),                                                    # перевод строки после tqdm — предмет ENV-57c
+        _stream("a\n\n", "stdout"),
+        _stream("\nb\n", "stdout"),
         {"output_type": "display_data", "data": {"text/plain": ["\n"]}},
-        {"output_type": "error", "ename": "", "evalue": "", "traceback": []},
-        {"output_type": "stream", "name": "stdout", "text": "не пусто\n"},  # контроль: не находится
         {"output_type": "display_data", "data": {"image/png": "AAA", "text/plain": ["\n"]}},  # не-текст — содержательный
+        {"output_type": "error", "ename": "", "evalue": "", "traceback": []},
+        {"output_type": "error", "ename": "ValueError", "evalue": "boom", "traceback": ["x"]},
     ]
-    cell["outputs"] = planted
-    assert empty_outputs(cell["outputs"]) == [0, 1, 2]
-    # детектор находит и то, что прежняя чистка пропускала в данные: реальный вывод этой же ячейки из ноутбука
-    legacy = _legacy_clean(corpus_scan.raw[(slug, i)])
-    assert empty_outputs(legacy) == [k] and _text(legacy[k]["text"]).strip() == "", legacy
+    legacy = _legacy_clean(raw)
+    # raw[0] снят как tqdm; raw[1] (`\n`) остался пустым потоком — его и находит детектор; пустые
+    # display_data/error — тоже; непустые и не-текстовые выводы не находятся.
+    assert empty_outputs(raw) == [1, 4, 6]
+    assert empty_outputs(legacy) == [0, 3, 5], legacy
+    assert _text(legacy[0]["text"]).strip() == ""
+    assert _text(legacy[1]["text"]) == "a\n\n" and _text(legacy[2]["text"]) == "\nb\n"
+    # контрольные мутанты: непустой поток и картинка с пустым text/plain не считаются пустыми выводами
+    assert output_empty({"output_type": "stream", "name": "stdout", "text": "не пусто\n"}) is False
+    assert output_empty({"output_type": "display_data", "data": {"image/png": "AAA", "text/plain": ["\n"]}}) is False
 
 
 def test_env177_render_skips_empty_stream_js():
