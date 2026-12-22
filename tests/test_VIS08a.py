@@ -273,11 +273,12 @@ def vis89_problems(cur_nb, key):
         new = [c for c in cur_nb['cells'] if re.search(pattern, _src(c), re.M)]
         if len(old) != 1 or len(new) != 1 or old[0] != new[0]:
             problems.append(f'{key}: неконвертируемая interact-ячейка {pattern} изменена')
-    # неконвертируемая l01 c46 — как до VIS-08a
+    # неконвертируемая l01 c46 — как до VIS-08a; VIS-26 (пакет 1) вставил 12 ячеек перед ней (позиционный id c58) —
+    # сверяем по source: содержимое/метаданные должны остаться байт-в-байт (любая правка — красная)
     if key == '01':
         old = pre['cells'][46]
-        new = cur_nb['cells'][46]
-        if old != new:
+        new = next((c for c in cur_nb['cells'] if _src(c) == _src(old)), None)
+        if new is None or new != old:
             problems.append('01: interact-ячейка c46 изменена (мотив вне 12 — байт-в-байт)')
     return problems
 
@@ -310,7 +311,9 @@ def test_inv_vis89_detector_unconverted_or_touched_cell_caught():
     assert vis89_problems(bad, '02')
     nb01 = _load_nb(_nb_path('01'))
     bad = copy.deepcopy(nb01)
-    bad['cells'][46]['source'] = _src(bad['cells'][46]) + '\n# правка\n'
+    old_src = _src(_pre_nb('01')['cells'][46])
+    k = next(i for i, c in enumerate(bad['cells']) if _src(c) == old_src)
+    bad['cells'][k]['source'] = _src(bad['cells'][k]) + '\n# правка\n'
     assert vis89_problems(bad, '01')
     nb05 = _load_nb(_nb_path('05'))
     bad = copy.deepcopy(nb05)
@@ -707,7 +710,7 @@ def test_inv_vis95_manifests_fresh_and_tool_sha():
             problems.append(f'{slug}: _manifest_ok — файлы фигур/кадров не на месте')
     assert problems == [], problems
     expected_interact = {
-        'l01': ['c46'], 'l02': ['c34', 'c40'], 'l04': ['c15', 'c35', 'c72'],
+        'l01': ['c58'], 'l02': ['c34', 'c40'], 'l04': ['c15', 'c35', 'c72'],   # VIS-26: l01 c46 → c58 (12 вставок)
         'l05': ['7306ba9b0e17', '894333b71090', '658a38773c2c', '885ff11f31ac'],
     }
     for slug, cells in expected_interact.items():
@@ -752,7 +755,7 @@ def test_inv_vis96_report_baselines_preview():
     assert set(report['violations']) == {'kegel', 'foreign_color', 'aspect_non_d3',
                                          'duplicate_static_interact', 'missing_paragraph'}
     baseline = viz.load_baseline()
-    assert baseline.get('schema') == 1 and baseline.get('after') in {'VIS-02b', 'VIS-16', 'VIS-17', 'VIS-22', 'VIS-25'}, baseline.get('after')
+    assert baseline.get('schema') == 1 and baseline.get('after') in {'VIS-02b', 'VIS-16', 'VIS-17', 'VIS-22', 'VIS-25', 'VIS-26'}, baseline.get('after')
     assert viz.ratchet_problems(report['violations'], baseline['violations']) == [], \
         'нарушения выросли против tests/fixtures/viz-figures-baseline.json (VIS-17)'
     pilot_baseline = json.loads((ROOT / 'tests' / 'fixtures' / 'viz-figures-pilot-baseline.json').read_text(
@@ -801,10 +804,10 @@ def test_inv_vis96_rebaselines_exact_not_weakened():
     figures = sum(len(m.get('figures') or []) for m in manifests.values())
     svg_figures = sum(1 for m in manifests.values() for f in (m.get('figures') or [])
                       if Path(f['light']).suffix.lower() == '.svg')
-    assert figures == 74, figures
-    assert svg_figures == 71, svg_figures
+    assert figures == 77, figures   # VIS-26 (пакет 1): l01 +3 схемы
+    assert svg_figures == 74, svg_figures
     src06 = (TESTS / 'test_VIS06.py').read_text(encoding='utf-8')
-    assert 'assert figures == 74' in src06 and 'assert svg_figures == 71' in src06
+    assert 'assert figures == 77' in src06 and 'assert svg_figures == 74' in src06
     pre06 = _show(PRE, 'tests/test_VIS06.py').decode('utf-8')
     for fn in ('test_inv_vis52_viz_dir_does_not_break_manifest_glob',
                'test_inv_vis52_detector_viz_manifest_or_interact_caught'):
@@ -864,6 +867,12 @@ def test_inv_vis97_core_layer_and_sources():
                 continue
             if ai._pinned_vis25_cell_rec(key, i, ai._cell_id(p)) is not None:
                 continue   # VIS-25: состояние/метку проверяет слой VIS-25 (tests/test_VIS25.py)
+            vis26 = ai._pinned_vis26_cell_rec(key, i, ai._cell_id(p))
+            if vis26 is not None:
+                # VIS-26 (пакет 1): 24 метки metadata.slideshow l01; source/прочее — правило слоя VIS-26
+                errs = ai._vis26_state_errors(f'{key}: {rid}', key, rid, p, c, vis26)
+                assert errs == [], (key, rid, errs)
+                continue
             vis09f = ai.PINNED_EDITS_VIS09F['cells'].get((key, rid)) if key == '02' else None
             if vis09f is not None:
                 # VIS-09f f2: ячейка с записью слоя сверяется по правилу VIS09F (база AI-04 → дерево)
@@ -1084,8 +1093,8 @@ def _all_notebooks():
 def _vis99_slideshow_problems(cur, pre, key, ai):
     """VIS-99 (VIS-20): metadata.slideshow не-пилотов равен PRE; 02/16 — PRE + роли VIS09F + роли VIS-20
     (02: 3 fragment + 2 slide VIS09F + 9 fragment VIS-20 = 53; 16: ObB5JDRHXL_Z fragment, 13 VIS-20 fragment,
-    b10d-estimate-res-md-2 — fragment = 36)."""
-    # VIS-20: помеченных ячеек — 02: 53, 16: 36 (контроль счётчиков VIS-99)
+    b10d-estimate-res-md-2 — fragment, +2 slide VIS-26 = 38)."""
+    # VIS-20: помеченных ячеек — 02: 53, 16: 36 (контроль счётчиков VIS-99); VIS-26: 16 — 38
     import importlib.util as _ilu
     _sp = _ilu.spec_from_file_location('vis09f_for_vis08a', str(TESTS / 'test_VIS09f.py'))
     _mod = _ilu.module_from_spec(_sp)
@@ -1138,6 +1147,8 @@ def _vis99_slideshow_problems(cur, pre, key, ai):
             new = {'b10d-estimate-res-md-2': {'metadata': {'slideshow': {'slide_type': 'fragment'}}}}
             new.update({cid: {'metadata': {'slideshow': {'slide_type': 'fragment'}}}
                         for cid in new16})
+            for cid, rec in ai._pinned_vis26_new_cells(key).items():
+                new[cid] = {'metadata': {'slideshow': rec['metadata']['slideshow']}}
         for cid, rec in new.items():
             hits = [c for c in cur['cells'] if ai._cell_id(c) == cid]
             if len(hits) != 1:
@@ -1145,9 +1156,25 @@ def _vis99_slideshow_problems(cur, pre, key, ai):
             elif (hits[0].get('metadata') or {}).get('slideshow') != rec['metadata']['slideshow']:
                 problems.append(f'{key}: slideshow новой ячейки {cid} не совпадает с записью')
         marked = sum(1 for c in cur['cells'] if (c.get('metadata') or {}).get('slideshow'))
-        want = 64 if key == '02' else 36
+        want = 64 if key == '02' else 38
         if marked != want:
             problems.append(f'{key}: помеченных ячеек {marked}, ожидалось {want}')
+        return problems
+    if key == '01':
+        # VIS-26 (пакет 1): 24 метки metadata.slideshow существующих ячеек l01 (см. PINNED_EDITS_VIS26['marks'])
+        cur_proj = ai._base_pos_cells(cur, key)
+        pre_proj = ai._base_pos_cells(pre, key)
+        if len(cur_proj) != len(pre_proj):
+            return [f'{key}: проекции {len(cur_proj)} != {len(pre_proj)}']
+        exp = [((c or {}).get('metadata') or {}).get('slideshow') for c in pre_proj]
+        for i, p in enumerate(pre_proj):
+            rid = ai._cell_id(p) if p and ai._cell_id(p) else f'#{i}'
+            rec = ai.PINNED_EDITS_VIS26['marks'].get((key, rid))
+            if rec is not None:
+                exp[i] = rec.get('slideshow')
+        got = [((c or {}).get('metadata') or {}).get('slideshow') for c in cur_proj]
+        if got != exp:
+            problems.append(f'{key}: карта slideshow не равна PRE + VIS-26')
         return problems
     if key in KEYS:
         cur_proj = ai._base_pos_cells(cur, key)
@@ -1177,11 +1204,14 @@ def test_inv_vis99_slideshow_unchanged():
         pre = json.loads(pre_raw.decode('utf-8'))
         key = path.parent.name.split('.', 1)[0]
         assert _vis99_slideshow_problems(cur, pre, key, ai) == [], (key, _vis99_slideshow_problems(cur, pre, key, ai))
+    nb01 = _load_nb(_nb_path('01'))
+    assert _vis99_slideshow_problems(nb01, _pre_nb('01'), '01', ai) == []
+    assert sum(1 for c in nb01['cells'] if (c.get('metadata') or {}).get('slideshow')) == 52   # VIS-26: 24 старых + 28 новых
     nb02 = _load_nb(_nb_path('02'))
     assert sum(1 for c in nb02['cells'] if (c.get('metadata') or {}).get('slideshow')) == 64
     nb16, pre16 = _load_nb(_nb_path('16')), _pre_nb('16')
     assert _vis99_slideshow_problems(nb16, pre16, '16', ai) == []
-    assert sum(1 for c in nb16['cells'] if (c.get('metadata') or {}).get('slideshow')) == 36
+    assert sum(1 for c in nb16['cells'] if (c.get('metadata') or {}).get('slideshow')) == 38
     assert any(ai._cell_id(c) == 'uXne4pn7mQgA-2' for c in nb02['cells'])
     assert any(ai._cell_id(c) == 'b10d-estimate-res-md-2' for c in nb16['cells'])
 

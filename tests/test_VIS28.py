@@ -28,7 +28,7 @@ start нового `<ol>` — продолжение внешней нумера
            и figures/** байт-равны базе; render.js изменён только в разделе боксов (continuesBox/boxLead/
            boxBody/isSubhead/boxElement/BOX_TYPES/boxType/renderMarkdown — без изменений); app.css — только
            добавление правила Т.2; test_ENV66.py — ровно 2 строки-пина (4 строки диффа);
-           test_vis200_counters — счётчики сборки: 24 занятия, slides 512, deck_slides 504 (VIS-26), 24 data-json.
+           test_vis200_counters — счётчики сборки: 24 занятия, slides 512, deck_slides 506 (VIS-26), 24 data-json.
   VIS-201  test_vis201_env66_pins_match_dom — пины ENV-66 (18/20) совпадают с фактическим DOM l02/l04,
            старых 24/16 в этих assert нет;
            test_vis201_css_rule_and_mutants — правило li:has(.katex) вне @media с overflow-x auto/overflow-y
@@ -579,13 +579,13 @@ def test_vis200_scope_diff_and_frozen_bytes():
 
 
 def test_vis200_counters(built_site):
-    """VIS-200.4: счётчики сборки — 24 занятия, slides 512, deck_slides 504 (VIS-26: 508−30+26), 24 data-json."""
+    """VIS-200.4: счётчики сборки — 24 занятия, slides 512, deck_slides 506 (VIS-26: пакет 1 +26, пакет 2 +2), 24 data-json."""
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
     env_dir = built_site.out / "env"
     man = json.loads((env_dir / "manifest.json").read_text(encoding="utf-8"))
     assert len(man["lessons"]) == 24
     assert sum(l["slides"] for l in man["lessons"]) == 512
-    assert sum(l["deck_slides"] for l in man["lessons"]) == 504
+    assert sum(l["deck_slides"] for l in man["lessons"]) == 506
     assert len(list((env_dir / "data").glob("*.json"))) == 24
     assert len(SLUGS) == 24
 

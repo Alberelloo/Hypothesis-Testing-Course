@@ -30,15 +30,15 @@ ENV01 = TESTS / 'test_ENV01.py'
 BASE = '7df027d'   # закрытие VIS-19: база границ VIS-20 и байт-равенств
 SPEC = 'aadbfe4'   # коммит спеки VIS-20
 
-PILOT_DECK = {'l02': 28, 'l16': 16}   # VIS-25: колода 02 по плану заказчика
+PILOT_DECK = {'l02': 28, 'l16': 18}   # VIS-25: колода 02 по плану заказчика; VIS-26 (пакет 2): l16 18
 READING_PILOT = {'l02': 30, 'l16': 18}
 READING_TOTAL = 512
-DECK_TOTAL = 504
-CELLS = {'l02': 149, 'l16': 85}
-MARKED = {'l02': 64, 'l16': 36}
-LAYOUTS_TOTAL = {'title': 181, 'columns': 36, 'text': 274, 'hero': 13}
+DECK_TOTAL = 506
+CELLS = {'l02': 149, 'l16': 87}
+MARKED = {'l02': 64, 'l16': 38}
+LAYOUTS_TOTAL = {'title': 181, 'columns': 36, 'text': 276, 'hero': 13}
 LAYOUTS_PILOT = {'l02': {'title': 1, 'columns': 0, 'text': 19, 'hero': 8},
-                 'l16': {'title': 2, 'columns': 0, 'text': 12, 'hero': 2}}
+                 'l16': {'title': 2, 'columns': 0, 'text': 14, 'hero': 2}}
 HEROES = [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
           ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
           ('l02', 8, 'c15'), ('l02', 9, 'c18'), ('l02', 14, '2GdBVwDU2DAP'), ('l02', 24, 'c100'),
@@ -64,6 +64,8 @@ NEW_16 = ['vis20-16-essence', 'vis20-16-types-plan', 'vis20-16-model-defs', 'vis
           'vis20-16-regression', 'vis20-16-significance-plan', 'vis20-16-fisher-thesis',
           'vis20-16-weighted-z', 'vis20-16-hmp', 'vis20-16-viz-thesis', 'vis20-16-viz-plan',
           'vis20-16-forest-thesis', 'vis20-16-funnel-thesis']
+# VIS-26 (пакет 2, specs/VIS-26-16.md §4): 2 новых markdown-слайда 16 (slide, не fragment — не в NEW_16).
+NEW_16_VIS26 = ['vis26-16-quantitative', 'vis26-16-conclusion']
 CHANGED_02 = ['#0', 'pCN3YAobmTzY', 'uXne4pn7mQgA-2', 'uXne4pn7mQgA-3', 'rSIMbd32tDQs', 'TuElxZDcuxFN',
               'R-nEelZILGkU', 'Yu17ZIC7SgiU', 'mrFtwesiSkdM', 'yrhf9Bwpp1ul', 'vis20-02-formalization-plan',
               'C7EexPnndybG', 'vis20-02-metrics-plan', 'q6VH4dXpdLVi', 'uTzY45NLdXCm', 'H3bKpU2gdh2H',
@@ -362,8 +364,8 @@ def _vis169_data_problems(datas, build, base16, nb16=None):
     if nb16 is None:
         nb16 = _nb_json('16')
     slides = d['deck']['slides']
-    if len(slides) != 16:
-        problems.append(f'16: слайдов колоды {len(slides)} != 16')
+    if len(slides) != 18:
+        problems.append(f'16: слайдов колоды {len(slides)} != 18')
     lay = {k: sum(1 for s in slides if s['layout'] == k) for k in ('title', 'columns', 'text', 'hero')}
     if lay != LAYOUTS_PILOT['l16']:
         problems.append(f'16: layouts {lay} != {LAYOUTS_PILOT["l16"]}')
@@ -478,7 +480,7 @@ def _base_corpus(nb):
 def _vis170_problems(datas_nbs, base_nbs):
     """datas_nbs/base_nbs: {'l02': nb, ...} — сырые ноутбуки (текущий/базовый)."""
     problems = []
-    targets = {'l02': (CHANGED_02, NEW_02), 'l16': (CHANGED_16, NEW_16)}
+    targets = {'l02': (CHANGED_02, NEW_02), 'l16': (CHANGED_16, NEW_16 + NEW_16_VIS26)}
     for slug, (changed, new) in targets.items():
         corpus = _base_corpus(base_nbs[slug])
         base_nums, base_lat = _cell_number_latin(corpus)
@@ -594,7 +596,7 @@ def _summary_problems(summary, datas):
     base_nbs = {s: json.loads(_git_text(BASE, _rel_nb(s[1:]))) for s in ('l02', 'l16')}
     for slug in ('l02', 'l16'):
         cur_ids = [c.get('id') for c in datas[slug]['cells']]
-        new_ids = NEW_02_ALL if slug == 'l02' else NEW_16
+        new_ids = NEW_02_ALL if slug == 'l02' else NEW_16 + NEW_16_VIS26
         for cid in new_ids:
             if cid not in cur_ids:
                 problems.append(f'{slug}: нет новой ячейки {cid}')
@@ -876,7 +878,7 @@ def test_vis169_l16_plans_theses_merge_hero(built_site):
 
 
 def test_vis169_browser_l16_fill_overflow_hero_figure(built_site, vis20_facts):
-    """VIS-169 (б): браузер 16, 16 слайдов: fill ≥ 0,70, over = ∅, SHRUNK_OK измеренный, visible text ≥ N·k;
+    """VIS-169 (б): браузер 16, 18 слайдов: fill ≥ 0,70, over = ∅, SHRUNK_OK измеренный, visible text ≥ N·k;
     16-13 — figure 55% тела и ≥ текста; 16-14 — без переполнения при 32 px; 10/15 — hero."""
     import test_VIS19 as v19
     env_dir = _built_env(built_site)
@@ -885,7 +887,7 @@ def test_vis169_browser_l16_fill_overflow_hero_figure(built_site, vis20_facts):
     tokens = json.loads(TOKENS.read_text(encoding='utf-8'))
     n = tokens['slide']['font']['min']
     facts = {'l16': vis20_facts['facts']['l16']}
-    assert len(facts['l16']) == 16
+    assert len(facts['l16']) == 18
     assert v19._page_contract_problems(facts, tokens, n) == [], v19._page_contract_problems(facts, tokens, n)[:5]
     assert v19._fill_problems(facts, tokens) == [], v19._fill_problems(facts, tokens)[:5]
     got_fill = {int(k) for k, f in facts['l16'].items()
@@ -1103,8 +1105,8 @@ def test_vis171_reading_deck_cells_layer_manifests(built_site):
 
 
 def test_vis172_vis19_invariants_on_new_decks(built_site, vis20_facts):
-    """VIS-172: токены/шкала/полотно/футер/нумерация/left-align/математика VIS-19 на новых 02/16; футер на 38
-    слайдах, M=22/16; номер не пересекает controls (1280×720, 1920×1080); fill ≥0,70, over ∅, реестры пусты,
+    """VIS-172: токены/шкала/полотно/футер/нумерация/left-align/математика VIS-19 на новых 02/16; футер на 46
+    слайдах, M=28/18; номер не пересекает controls (1280×720, 1920×1080); fill ≥0,70, over ∅, реестры пусты,
     hero/layouts/фигура-доля/.katex = контекст; 16-14 без переполнения; детекторы."""
     import test_VIS19 as v19
     env_dir = _built_env(built_site)
@@ -1129,7 +1131,7 @@ def test_vis172_vis19_invariants_on_new_decks(built_site, vis20_facts):
     assert v19._scale_problems(tokens) == []
     assert v19._canvas_contract_problems(tokens, CSS.read_text(encoding='utf-8'), _load_build()) == []
     facts = vis20_facts['facts']
-    assert sum(len(d) for d in facts.values()) == 44
+    assert sum(len(d) for d in facts.values()) == 46
     assert {s: len(d) for s, d in facts.items()} == PILOT_DECK
     assert v19._page_contract_problems(facts, tokens, n) == [], v19._page_contract_problems(facts, tokens, n)[:5]
     assert v19._fill_problems(facts, tokens) == [], v19._fill_problems(facts, tokens)[:5]
@@ -1183,7 +1185,7 @@ def test_vis172_vis19_invariants_on_new_decks(built_site, vis20_facts):
     assert v19._shrink_fact_problems(m, tokens), 'подмена SHRUNK_OK не поймана'
     m = copy.deepcopy(facts)
     m['l02']['39'] = copy.deepcopy(m['l02']['0'])
-    assert {s: len(d) for s, d in m.items()} != PILOT_DECK, '39 вместо 38 в браузерном сборе не пойман'
+    assert {s: len(d) for s, d in m.items()} != PILOT_DECK, '47 вместо 46 в браузерном сборе не пойман'
 
 
 def test_vis173_boundaries_and_not_weakened(built_site):

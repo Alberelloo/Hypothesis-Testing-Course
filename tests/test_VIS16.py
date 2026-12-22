@@ -509,8 +509,8 @@ def _hero_list(datas, build):
 
 
 def test_inv_vis147_layouts_heroes_and_fact(built_site):
-    """VIS-147 (VIS-19/22): чтение 512, колода 504, l02 28, l16 16; пересчёт _deck_layout по 24 колодам даёт
-    {'title':181,'columns':36,'text':274,'hero':13}; герои — 3 у l01 (VIS-26) и 10 прежних (l02…, l16…); (VIS-22:
+    """VIS-147 (VIS-19/22/26): чтение 512, колода 506, l02 28, l16 18; пересчёт _deck_layout по 24 колодам даёт
+    {'title':181,'columns':36,'text':276,'hero':13}; герои — 3 у l01 (VIS-26) и 10 прежних (l02…, l16…); (VIS-22:
     aspect 2,7015 после выноса легенды, tc 277 ≤ 280), l16[10] gen048, l16[15] b10d-funnel; прочие text;
     l08[18], l02[13], l02[14/17/18] — text; ячейки/text_chars не изменились (пересчёт совпадает)."""
     env_dir = _built_env(built_site)
@@ -519,16 +519,16 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     build = _load_env_build()
     tokens = _slide_tokens()
     assert sum(l['slides'] for l in manifest['lessons']) == 512
-    assert sum(l['deck_slides'] for l in manifest['lessons']) == 504
+    assert sum(l['deck_slides'] for l in manifest['lessons']) == 506
     by_slug = {l['slug']: l for l in manifest['lessons']}
-    assert by_slug['l02']['deck_slides'] == 28 and by_slug['l16']['deck_slides'] == 16
-    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 504
+    assert by_slug['l02']['deck_slides'] == 28 and by_slug['l16']['deck_slides'] == 18
+    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 506
     assert _layout_problems(datas, build, tokens) == [], _layout_problems(datas, build, tokens)[:10]
     layouts = {}
     for s in (s for d in datas.values() for s in (d.get('deck') or {}).get('slides') or []):
         layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
-    assert layouts == {'title': 181, 'columns': 36, 'text': 274, 'hero': 13}, layouts
-    assert sum(layouts.values()) == 504
+    assert layouts == {'title': 181, 'columns': 36, 'text': 276, 'hero': 13}, layouts
+    assert sum(layouts.values()) == 506
     heroes = _hero_list(datas, build)
     assert heroes == [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
                       ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
@@ -684,6 +684,7 @@ GUARD_ALLOWED = {
                              'fn:test_vis28_detector_literal_and_below_min_and_n_read_from_tokens',
                              'fn:test_vis28_browser_visible_text_mutant_and_hidden_mutant',
                              'fn:test_vis30_synthetic_layout_rules',
+                             'fn:test_vis29_layouts_are_computed_on_build',   # VIS-26: l01 тоже marked (пакет 1)
                              'fn:test_vis30_detector_mutant_hero_caught',
                              'fn:test_vis30_detector_hero_svg_font_below_n_is_caught'},
     'tests/test_VIS11.py': {
@@ -703,9 +704,13 @@ GUARD_ALLOWED = {
                              'fn:_vis99_slideshow_problems',
                              'fn:test_inv_vis97_core_layer_and_sources',
                              'fn:test_inv_vis99_detector_changed_slideshow_caught',
-                             'fn:test_inv_vis99_slideshow_unchanged'},
+                             'fn:test_inv_vis99_slideshow_unchanged',
+                             # VIS-26: l01 тоже marked (пакет 1) — VIS-89 (c46→c58) и VIS-97/VIS-99 переякорены на факт
+                             'fn:vis89_problems', 'fn:test_inv_vis89_detector_unconverted_or_touched_cell_caught'},
     'tests/test_VIS09c.py': {'var:TOOL_SHA', 'var:C100_LIGHT', 'var:C100_DARK', 'var:GEN026_LIGHT',
                              'fn:test_inv_80_detector_ai_core_layer_non_additive_red',
+                             # VIS-26: VIS-77/VIS-82 (l01 marked, l16 38 меток) переякорены на факт
+                             'fn:test_inv_77_detector_mutants_marked_draft_schema_caught',
                              'var:GEN026_DARK', 'fn:test_inv_vis82_hero_requires_svg_font_at_least_n',
                              'fn:test_inv_vis79_figures_rebuilt_bytes_unchanged',
                              'fn:_hero_slot_w', 'fn:test_inv_82_detector_hero_low_svg_font_caught',
@@ -721,6 +726,7 @@ GUARD_ALLOWED = {
                              # VIS-20: счётчики 512/502/22-16, PRESERVED_LEADS/EXPECTED_WITH_TEXT, with_vis20
                              'var:READING_SLIDES', 'var:PILOT_DECK', 'var:DECK_SLIDES_TOTAL',
                              'var:PRESERVED_LEADS', 'var:EXPECTED_WITH_TEXT', 'var:_VIS09D_F2_TITLES',
+                             'fn:test_inv_127_guards_not_weakened',   # VIS-26 (пакет 2): якорь 16 VIS26_16_NB_SHA
                              'fn:_vis09d_guard_problems',
                              'fn:test_inv_123_titles_and_sources_unchanged',
                              'fn:test_inv_vis123_browser_detector_no_strip_mutant_caught',
@@ -754,6 +760,7 @@ GUARD_ALLOWED = {
         # VIS-20: счётчики 512/502/22-16, слияние 16-14, VIS20-записи и слой
         'var:READING_SLIDES', 'var:PILOT_DECK', 'var:DECK_SLIDES_TOTAL', 'var:VIS09F_NB_SHA',
         'var:VIS09F_SOURCES', 'var:VIS20_16_SOURCES', 'var:VIS20_NEW_16',
+        'var:VIS26_16_NB_SHA',   # VIS-26 (пакет 2): якорь post-VIS-26 ноутбука 16
         'fn:_vis20_02_sha', 'fn:_vis20_subset_problems', 'fn:_vis08a_critical_problems',
         'fn:_vis128_problems', 'fn:_vis131_problems', 'fn:_vis144_problems',
         'fn:test_inv_vis128_split_bytes_titles_and_counts', 'fn:test_inv_vis131_marks_and_empty_slides',
@@ -889,7 +896,9 @@ def test_inv_vis148_boundaries_and_frozen_areas():
     import test_VIS09f as _vis09f
     for key, slug in (('02', 'l02'), ('16', 'l16')):
         path = next(COURSE.glob(key + '*/lecture.ipynb'))
-        assert _sha_bytes(path.read_bytes()) == _vis09f.VIS09F_NB_SHA[key], key
+        # VIS-26 (пакет 2): ноутбук 16 изменён (2 новых md-слайда) → якорь post-VIS-26; 02 — снимок VIS-09f.
+        anchor = _vis09f.VIS26_16_NB_SHA if key == '16' else _vis09f.VIS09F_NB_SHA[key]
+        assert _sha_bytes(path.read_bytes()) == anchor, key
     build = _load_fig_build()
     for slug in SLUGS:
         m = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))

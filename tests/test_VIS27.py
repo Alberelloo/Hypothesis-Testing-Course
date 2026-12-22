@@ -255,7 +255,7 @@ def _lesson_datas(env_dir, manifest):
 # ---------------------------------------------------------------- VIS-197: шума нет, смысл сохранён, детектор красный
 
 def test_vis197_no_service_noise_in_all_notebooks():
-    """VIS-197.1: детектор по всем 24 ноутбукам (1793 ячейки) — 0 нарушений; desc-префиксов tqdm в outputs нет."""
+    """VIS-197.1: детектор по всем 24 ноутбукам (1823 ячейки; VIS-26: l01 +28, l16 +2) — 0 нарушений; desc-префиксов tqdm в outputs нет."""
     nbs = _all_notebooks()
     assert len(nbs) == 24, sorted(nbs)
     total_cells = 0
@@ -265,7 +265,7 @@ def test_vis197_no_service_noise_in_all_notebooks():
         total_cells += len(nb.get('cells') or [])
         hits += notebook_noise_problems(nb, slug)
         desc += desc_noise_problems(nb, slug)
-    assert total_cells == 1821, total_cells   # VIS-26: l01 91→119 ячеек
+    assert total_cells == 1823, total_cells   # VIS-26: l01 91→119 (+28), l16 85→87 (+2 md-слайда)
     assert hits == [], hits[:10]
     assert desc == [], desc[:10]
 
@@ -316,14 +316,14 @@ def test_vis197_detector_red_on_base_and_mutants():
 
 
 def test_vis197_reading_data_clean_and_summaries_kept(built_site):
-    """VIS-197.2: сборка rc 0; чтение 512 / колода 504 (l02 30/28, l10 25/25; ячеек 149/72; меток l02 64);
+    """VIS-197.2: сборка rc 0; чтение 512 / колода 506 (l02 30/28, l10 25/25; ячеек 149/72; меток l02 64);
     в данных чтения шума нет; outputs целевых ячеек в чтении равны выводам ноутбуков дословно; сводки и
     ключевые токены на месте; PNG/plotly/widget-view сохранены."""
     manifest, env_dir = _built_manifest(built_site)
     lessons = manifest['lessons']
     assert len(lessons) == 24
     assert sum(l['slides'] for l in lessons) == 512
-    assert sum(l['deck_slides'] for l in lessons) == 504
+    assert sum(l['deck_slides'] for l in lessons) == 506
     by = {l['slug']: l for l in lessons}
     assert (by['l02']['slides'], by['l02']['deck_slides']) == (30, 28)
     assert (by['l10']['slides'], by['l10']['deck_slides']) == (25, 25)
@@ -439,8 +439,8 @@ def test_vis198_projection_only_outputs_ten_cells():
     assert len(nbs) == 24
     core = []
     for slug, path in nbs.items():
-        if slug in NB_REL or slug == 'l01':
-            continue   # l01 изменён VIS-26 (пакет 1), не VIS-27
+        if slug in NB_REL or slug in ('l01', 'l16'):
+            continue   # l01/l16 изменены VIS-26 (пакеты 1 и 2), не VIS-27
         rel = path.relative_to(ROOT).as_posix()
         assert path.read_bytes() == _git_bytes('show', f'{BASE_PRE}:{rel}'), (slug, 'ноутбук вне VIS-27 изменён')
         if path.parent.name.startswith(CORE_NB_PREFIXES):
@@ -463,7 +463,14 @@ def test_vis198_figures_report_manifests():
                   for n in ('resample', 'ci', 'tboot') for side in ('light', 'dark')]
     vis26_l01 += [f'figures/l01/interact/c58__n__{k}-{side}.svg' for k in range(20) for side in ('light', 'dark')]
     assert changed_fig == sorted(['figures/l02/manifest.json', 'figures/l10/manifest.json',
+                                  'figures/l16/manifest.json',
                                   'figures/viz/preview.html'] + vis26_l01), changed_fig
+    # VIS-26 (пакет 2): manifest l16 перевыгнан штатно — только notebook_sha256/cache_key/тайминги interact
+    m16 = json.loads((FIG / 'l16' / 'manifest.json').read_text(encoding='utf-8'))
+    b16 = json.loads(_git_text(BASE_PRE, 'figures/l16/manifest.json'))
+    dk16 = sorted(k for k in set(m16) | set(b16) if m16.get(k) != b16.get(k))
+    assert {'notebook_sha256', 'cache_key'} <= set(dk16) and set(dk16) <= {'notebook_sha256', 'cache_key', 'interact'}, dk16
+    assert m16['figures'] == b16['figures'] and m16['tool_sha256'] == b16['tool_sha256']
     figbuild = _load_fig_build()
     for slug in ('l02', 'l10'):
         mp = FIG / slug / 'manifest.json'

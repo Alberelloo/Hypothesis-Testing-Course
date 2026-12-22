@@ -115,11 +115,14 @@ CORE_KEYS — слой ей не нужен. Правило ячейки (`_meta
 (как в прочих слоях), `outputs` code-ячейки — по общему правилу ENV-09/ENV-43 (перевыполнение). Мёртвая запись, лишняя
 разметка и роль вне `slide/subslide/fragment` — красные защите слоя `_pinned_vis09c_layer_errors`; детекторы —
 `test_vis09c_pinned_layer_guards` и `tests/test_VIS09c.py` (VIS-80).
-Слой VIS-26 (запись `PINNED_EDITS_VIS26`, specs/VIS-26.md §5.6): пакет 1 — лекция 01: 24 существующие ячейки
-получают только аддитивный `metadata.slideshow` (15 slide + 9 fragment), вставляются 28 новых ячеек
-(25 markdown-тезисов + 3 code-схемы); `source`/`outputs`/`id` существующих не меняются, `cells: {}`.
-Слой имеет приоритет над VIS-25/VIS-22/VIS-20/VIS-17/VIS-08a/VIS-09f/VIS-09c/ENV-43; счётчики старших
-слоёв не меняются; новые id входят в `INSERTED_CELL_IDS`; `has_vis26` — по наличию новых id.
+Слой VIS-26 (запись `PINNED_EDITS_VIS26`, specs/VIS-26.md §5.6, specs/VIS-26-16.md §5): пакет 1 — лекция 01:
+24 существующие ячейки получают только аддитивный `metadata.slideshow` (15 slide + 9 fragment), вставляются
+28 новых ячеек (25 markdown-тезисов + 3 code-схемы); `source`/`outputs`/`id` существующих не меняются, `cells: {}`.
+Пакет 2 — лекция 16 (вне `CORE_KEYS`, допуск `CORE_KEYS | {'16'}`): 2 новых markdown-слайда
+(`vis26-16-quantitative`, `vis26-16-conclusion`), меток существующих не добавляется (marks — только 01),
+существующие 85 ячеек не меняются. `VIS26_KEYS = ['01', '16']`, marks 24, new 30 (27 markdown + 3 code);
+marks ⊆ ключи, new == ключи. Слой имеет приоритет над VIS-25/VIS-22/VIS-20/VIS-17/VIS-08a/VIS-09f/VIS-09c/ENV-43;
+счётчики старших слоёв не меняются; новые id входят в `INSERTED_CELL_IDS`; `has_vis26` — по наличию новых id.
 Защита записи — `_pinned_vis26_layer_errors`, тесты — `test_vis26_pinned_layer_guards` и
 `test_neg_vis26_pinned_detectors`.
 """
@@ -3154,12 +3157,15 @@ def _pinned_vis25_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
             errs.append(f"{key}: запись {cid} ({VIS25_TASK}): source не совпадает с зарегистрированным (sha256)")
     return errs
 
-# VIS-26 (specs/VIS-26.md, §5.6): пакет 1 — лекция 01 «Статистика в Python. Бутстреп»: 24 метки
-# metadata.slideshow (15 slide + 9 fragment), 28 новых ячеек (25 markdown-тезисов + 3 code-схемы),
-# source существующих ячеек не меняется (cells: {}). Слой имеет приоритет над VIS-25/VIS-22/VIS-20/
-# VIS-17/VIS-08a/VIS-09f/VIS-09c/ENV-43; счётчики старших слоёв не меняются; новые id в INSERTED_CELL_IDS.
+# VIS-26 (specs/VIS-26.md, §5.6; specs/VIS-26-16.md, §5): пакет 1 — лекция 01 «Статистика в Python. Бутстреп»:
+# 24 метки metadata.slideshow (15 slide + 9 fragment), 28 новых ячеек (25 markdown-тезисов + 3 code-схемы);
+# пакет 2 — лекция 16 «Мета-анализ A/B-тестов»: 2 новых markdown-слайда (vis26-16-quantitative, vis26-16-conclusion),
+# меток существующих 16 нет (marks — только 01), существующие 85 ячеек не меняются (cells: {}).
+# VIS26_KEYS = ['01', '16'] (16 вне CORE_KEYS — допуск CORE_KEYS | {'16'}); marks только у ключей с метками,
+# new — у всех ключей. Слой имеет приоритет над VIS-25/VIS-22/VIS-20/VIS-17/VIS-08a/VIS-09f/VIS-09c/ENV-43;
+# счётчики старших слоёв не меняются; новые id в INSERTED_CELL_IDS.
 VIS26_TASK = "VIS-26"
-VIS26_KEYS = ["01"]
+VIS26_KEYS = ["01", "16"]
 PINNED_EDITS_VIS26 = {
     "cells": {},
     "marks": {
@@ -3273,6 +3279,12 @@ PINNED_EDITS_VIS26 = {
         ("01", "vis26-01-conclusion"): {"task": VIS26_TASK, "after": "vis26-01-which", "cell_type": "markdown",
                                "sha256": "8272e777a76c607ae51dd6c4fe14274fd3dc194bfb66278827848b848d2e8b13",
                                "metadata": {"id": "vis26-01-conclusion", "slideshow": {"slide_type": "slide"}}},
+        ("16", "vis26-16-quantitative"): {"task": VIS26_TASK, "after": "gen060", "cell_type": "markdown",
+                               "sha256": "8e0a713f8a180351d40be962da2adb816ab4ab75cd0a01517960c6f858f8e805",
+                               "metadata": {"id": "vis26-16-quantitative", "slideshow": {"slide_type": "slide"}}},
+        ("16", "vis26-16-conclusion"): {"task": VIS26_TASK, "after": "vis26-16-quantitative", "cell_type": "markdown",
+                               "sha256": "3423773aa09f1f4cb8ce056e9d3dc4221d76a43aee9f4d4b0eaf39b352158365",
+                               "metadata": {"id": "vis26-16-conclusion", "slideshow": {"slide_type": "slide"}}},
     },
 }
 
@@ -3384,20 +3396,22 @@ def _pinned_vis26_new_cell_errors(tag: str, key: str, h_nb: dict, new: dict) -> 
 
 
 def _pinned_vis26_layer_errors(base: str, head: Path = REPO, late_nb: dict | None = None) -> list[str]:
-    """Защита записи PINNED_EDITS_VIS26 (пакет 1 — лекция 01) на дереве head (пустой список = норма):
-    (1) одна задача VIS-26, занятие 01, cells пусты, 24 метки (15 slide, 9 fragment), 28 новых (25 md + 3 code);
+    """Защита записи PINNED_EDITS_VIS26 (пакет 1 — лекция 01; пакет 2 — лекция 16) на дереве head (пустой список = норма):
+    (1) одна задача VIS-26, занятия VIS26_KEYS ['01', '16'], cells пусты, 24 метки (15 slide, 9 fragment — только 01),
+    30 новых (27 markdown + 3 code: 28 у 01 и 2 md-слайда у 16); marks только у ключей из VIS26_KEYS;
     (2) счётчики старших слоёв прежние (включая VIS-25 24/21/22), все новые id в INSERTED_CELL_IDS;
     (3) каждая метка жива и совпадает с записью; новые ячейки — после якорей, с зарегистрированными
-    cell_type/metadata/sha256; пропавшая запись — «мертва»."""
+    cell_type/metadata/sha256; пропавшая запись — «мертва». late_nb: одиночный ноутбук (для 01, как в пакете 1)
+    или словарь {key: ноутбук} (например, {'16': nb})."""
     recs = [*PINNED_EDITS_VIS26['marks'].values(), *PINNED_EDITS_VIS26['new'].values()]
     if ({r.get('task') for r in recs} != {VIS26_TASK}
-            or VIS26_KEYS != ['01']
+            or VIS26_KEYS != ['01', '16']
             or PINNED_EDITS_VIS26['cells'] != {}
-            or {k for k, _ in PINNED_EDITS_VIS26['marks']} != set(VIS26_KEYS)
+            or not {k for k, _ in PINNED_EDITS_VIS26['marks']} <= set(VIS26_KEYS)
             or {k for k, _ in PINNED_EDITS_VIS26['new']} != set(VIS26_KEYS)
-            or len(PINNED_EDITS_VIS26['marks']) != 24 or len(PINNED_EDITS_VIS26['new']) != 28
-            or not set(VIS26_KEYS) <= set(CORE_KEYS) or set(VIS26_KEYS) & set(ADR_CORE)):
-        return [f'VIS-26: запись обязана называть одну задачу {VIS26_TASK}, занятие {VIS26_KEYS}, 24 метки и 28 новых ячеек']
+            or len(PINNED_EDITS_VIS26['marks']) != 24 or len(PINNED_EDITS_VIS26['new']) != 30
+            or not set(VIS26_KEYS) <= set(CORE_KEYS) | {'16'} or set(VIS26_KEYS) & set(ADR_CORE)):
+        return [f'VIS-26: запись обязана называть одну задачу {VIS26_TASK}, занятия {VIS26_KEYS}, 24 метки и 30 новых ячеек']
     if (len(PINNED_EDITS_VIS07) != 8 or len(PINNED_EDITS_VIS09C) != 39
             or len(PINNED_EDITS_VIS09F['cells']) != 19 or len(PINNED_EDITS_VIS09F['new']) != 2
             or len(PINNED_EDITS_VIS08A['cells']) != 46 or len(PINNED_EDITS_VIS08A['deleted']) != 4
@@ -3412,41 +3426,45 @@ def _pinned_vis26_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
     missing_ins = sorted(cid for _, cid in PINNED_EDITS_VIS26['new'] if cid not in INSERTED_CELL_IDS)
     if missing_ins:
         errs.append(f'VIS-26: новые id вне INSERTED_CELL_IDS: {missing_ins}')
-    key = '01'
-    rel = _env42b_rel(base, key)
-    if late_nb is not None:
-        h_nb = late_nb
-        if isinstance(h_nb, dict) and 'cells' not in h_nb and '01' in h_nb:
-            h_nb = h_nb['01']
-    else:
-        h_nb = _head_nb(head, rel) if Path(head) == Path(REPO) else _load(_lec_nb(Path(head), base, key))
-    for (_, rid), rec in sorted(PINNED_EDITS_VIS26['marks'].items()):
-        h = _pinned_cell(h_nb, rid, key)
-        if h is None:
-            errs.append(f'{key}: запись {rid} ({VIS26_TASK}): ячейки на дереве нет')
-            continue
-        sw = (h.get('metadata') or {}).get('slideshow')
-        if sw != rec.get('slideshow'):
-            errs.append(f'{key}: запись {rid} ({VIS26_TASK}): slideshow {sw!r} != {rec.get("slideshow")!r}')
-    ids = [_cell_id(c) for c in h_nb['cells']]
-    for cid, rec in sorted(_pinned_vis26_new_cells(key).items()):
-        if cid not in ids:
-            errs.append(f'{key}: запись {cid} ({VIS26_TASK}) мертва: ячейки на дереве нет')
-            continue
-        hits = [c for c in h_nb['cells'] if _cell_id(c) == cid]
-        if len(hits) != 1:
-            errs.append(f'{key}: запись {cid}: новая ячейка встречается {len(hits)} раз(а)')
-            continue
-        h = hits[0]
-        if not _at_anchor(ids, cid, rec['after']):
-            errs.append(f'{key}: запись {cid}: новая ячейка стоит не после {rec["after"]}')
-        for k, want in (('cell_type', rec['cell_type']), ('metadata', rec['metadata'])):
-            if h.get(k) != want:
-                errs.append(f'{key}: запись {cid} ({VIS26_TASK}): {k} не совпадает с зарегистрированным')
-        if _sha256(_src(h).encode('utf-8')) != rec['sha256']:
-            errs.append(f'{key}: запись {cid} ({VIS26_TASK}): source не совпадает с зарегистрированным (sha256)')
+    for key in VIS26_KEYS:
+        rel = _env42b_rel(base, key)
+        h_nb = None
+        if late_nb is not None:
+            if isinstance(late_nb, dict) and 'cells' in late_nb:
+                if key == '01':
+                    h_nb = late_nb
+            elif isinstance(late_nb, dict) and key in late_nb:
+                h_nb = late_nb[key]
+        if h_nb is None:
+            h_nb = _head_nb(head, rel) if Path(head) == Path(REPO) else _load(_lec_nb(Path(head), base, key))
+        for (k, rid), rec in sorted(PINNED_EDITS_VIS26['marks'].items()):
+            if k != key:
+                continue
+            h = _pinned_cell(h_nb, rid, key)
+            if h is None:
+                errs.append(f'{key}: запись {rid} ({VIS26_TASK}): ячейки на дереве нет')
+                continue
+            sw = (h.get('metadata') or {}).get('slideshow')
+            if sw != rec.get('slideshow'):
+                errs.append(f'{key}: запись {rid} ({VIS26_TASK}): slideshow {sw!r} != {rec.get("slideshow")!r}')
+        ids = [_cell_id(c) for c in h_nb['cells']]
+        for cid, rec in sorted(_pinned_vis26_new_cells(key).items()):
+            if cid not in ids:
+                errs.append(f'{key}: запись {cid} ({VIS26_TASK}) мертва: ячейки на дереве нет')
+                continue
+            hits = [c for c in h_nb['cells'] if _cell_id(c) == cid]
+            if len(hits) != 1:
+                errs.append(f'{key}: запись {cid}: новая ячейка встречается {len(hits)} раз(а)')
+                continue
+            h = hits[0]
+            if not _at_anchor(ids, cid, rec['after']):
+                errs.append(f'{key}: запись {cid}: новая ячейка стоит не после {rec["after"]}')
+            for k2, want in (('cell_type', rec['cell_type']), ('metadata', rec['metadata'])):
+                if h.get(k2) != want:
+                    errs.append(f'{key}: запись {cid} ({VIS26_TASK}): {k2} не совпадает с зарегистрированным')
+            if _sha256(_src(h).encode('utf-8')) != rec['sha256']:
+                errs.append(f'{key}: запись {cid} ({VIS26_TASK}): source не совпадает с зарегистрированным (sha256)')
     return errs
-
 
 
 INSERTED_CELL_IDS = frozenset({cid for d in PINNED_EDITS_37D.values() for cid, rec in d["cells"].items() if "after" in rec}
@@ -9954,22 +9972,25 @@ def test_vis25_pinned_layer_guards(base):
 
 
 
-# ---------------------------------------------------------------- VIS-26: слой лекции 01
+# ---------------------------------------------------------------- VIS-26: слой лекций 01 и 16
 
 def test_vis26_pinned_layer_guards(base):
-    """VIS-26 (specs/VIS-26.md §5.6): запись 24 меток slideshow (15 slide + 9 fragment) и 28 новых ячеек (25 markdown +
-    3 code); cells пуст; новые id в INSERTED_CELL_IDS; счётчики старших слоёв прежние; критерий 1 по 01 и слои
-    VIS08A/VIS09C/VIS09F/VIS20/VIS22/VIS17/ENV-46/VIS-25 зелёные."""
-    assert VIS26_TASK == "VIS-26" and VIS26_KEYS == ["01"]
+    """VIS-26 (specs/VIS-26.md §5.6; specs/VIS-26-16.md §5): запись 24 меток slideshow (15 slide + 9 fragment, только 01)
+    и 30 новых ячеек (27 markdown + 3 code: 28 у 01, 2 md-слайда у 16); VIS26_KEYS == ['01', '16']; cells пуст;
+    новые id в INSERTED_CELL_IDS; счётчики старших слоёв прежние; критерий 1 по 01 и слои VIS08A/VIS09C/VIS09F/VIS20/
+    VIS22/VIS17/ENV-46/VIS-25 зелёные; слой VIS-26 по 01 и 16 зелёный (16 вне CORE_KEYS — допуск CORE_KEYS | {'16'})."""
+    assert VIS26_TASK == "VIS-26" and VIS26_KEYS == ["01", "16"]
     assert PINNED_EDITS_VIS26["cells"] == {}
     assert {r["task"] for r in PINNED_EDITS_VIS26["marks"].values()} == {VIS26_TASK}
     assert {r["task"] for r in PINNED_EDITS_VIS26["new"].values()} == {VIS26_TASK}
-    assert len(PINNED_EDITS_VIS26["marks"]) == 24 and len(PINNED_EDITS_VIS26["new"]) == 28
+    assert len(PINNED_EDITS_VIS26["marks"]) == 24 and len(PINNED_EDITS_VIS26["new"]) == 30
+    assert {k for k, _ in PINNED_EDITS_VIS26["marks"]} == {"01"}
+    assert {k for k, _ in PINNED_EDITS_VIS26["new"]} == {"01", "16"}
     assert sum(1 for r in PINNED_EDITS_VIS26["marks"].values()
                if (r.get("slideshow") or {}).get("slide_type") == "slide") == 15
     assert sum(1 for r in PINNED_EDITS_VIS26["marks"].values()
                if (r.get("slideshow") or {}).get("slide_type") == "fragment") == 9
-    assert sum(1 for r in PINNED_EDITS_VIS26["new"].values() if r.get("cell_type") == "markdown") == 25
+    assert sum(1 for r in PINNED_EDITS_VIS26["new"].values() if r.get("cell_type") == "markdown") == 27
     assert sum(1 for r in PINNED_EDITS_VIS26["new"].values() if r.get("cell_type") == "code") == 3
     assert {cid for _, cid in PINNED_EDITS_VIS26["new"]} <= set(INSERTED_CELL_IDS)
     assert len(PINNED_EDITS_VIS09C) == 39 and len(PINNED_EDITS_VIS09F["cells"]) == 19 \
@@ -9982,11 +10003,13 @@ def test_vis26_pinned_layer_guards(base):
     assert core_files_errors(base, REPO, keys=["01"]) == []
     assert _pinned_vis08a_layer_errors(base) == [] and _pinned46_layer_errors(base) == []
     assert _pinned_vis25_layer_errors(base) == []
+    assert "16" not in CORE_KEYS and "16" not in ADR_CORE
 
 
 def test_neg_vis26_pinned_detectors(base):
     """VIS-26, детекторы: чужой sha, пропажа метки, удаление id из INSERTED_CELL_IDS, сдвиг новой ячейки, чужая
-    задача — красные."""
+    задача — красные; пакет 2 (16): снятие slide-метки, подмена source/sha, сдвиг vis26-16-conclusion, удаление id
+    из INSERTED_CELL_IDS, лишняя новая ячейка — красные."""
     import copy
     rel01 = f"{_folder(base, '01')}/lecture.ipynb"
     h01 = _head_nb(REPO, rel01)
@@ -10028,3 +10051,36 @@ def test_neg_vis26_pinned_detectors(base):
     ai5 = _load_module_copy()
     ai5.PINNED_EDITS_VIS26["marks"][("01", "V_4R2YA10pzJ")]["task"] = "VIS-99"
     assert ai5._pinned_vis26_layer_errors(base), "чужая задача в записи VIS-26 не поймана"
+
+    # --- пакет 2: лекция 16
+    rel16 = f"{_folder(base, '16')}/lecture.ipynb"
+    h16 = _head_nb(REPO, rel16)
+
+    mut = copy.deepcopy(h16)
+    next(x for x in mut["cells"] if _cell_id(x) == "vis26-16-quantitative")["metadata"].pop("slideshow", None)
+    errs = _pinned_vis26_layer_errors(base, late_nb={"16": mut})
+    assert errs and any("vis26-16-quantitative" in e for e in errs), errs
+
+    mut = copy.deepcopy(h16)
+    next(x for x in mut["cells"] if _cell_id(x) == "vis26-16-quantitative")["source"] = ["чужой текст"]
+    errs = _pinned_vis26_layer_errors(base, late_nb={"16": mut})
+    assert errs and any("vis26-16-quantitative" in e for e in errs), errs
+
+    mut = copy.deepcopy(h16)
+    cs = mut["cells"]
+    i = next(k for k, c in enumerate(cs) if _cell_id(c) == "vis26-16-conclusion")
+    cs[i], cs[i - 1] = cs[i - 1], cs[i]
+    errs = _pinned_vis26_layer_errors(base, late_nb={"16": mut})
+    assert errs and any("vis26-16-conclusion" in e or "vis26-16-quantitative" in e for e in errs), errs
+
+    ai6 = _load_module_copy()
+    ai6.INSERTED_CELL_IDS = frozenset(x for x in ai6.INSERTED_CELL_IDS if x != "vis26-16-conclusion")
+    assert ai6._pinned_vis26_layer_errors(base), "id 16 вне INSERTED_CELL_IDS не пойман"
+
+    ai7 = _load_module_copy()
+    ai7.PINNED_EDITS_VIS26["new"][("16", "vis26-16-quantitative")]["sha256"] = "0" * 64
+    assert ai7._pinned_vis26_layer_errors(base), "подмена sha нового тезиса 16 не поймана"
+
+    ai8 = _load_module_copy()
+    ai8.PINNED_EDITS_VIS26["new"][("16", "vis26-extra")] = {"task": VIS26_TASK}
+    assert ai8._pinned_vis26_layer_errors(base), "лишняя новая ячейка 16 не поймана"

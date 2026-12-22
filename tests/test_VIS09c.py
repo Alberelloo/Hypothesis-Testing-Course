@@ -509,7 +509,7 @@ def _vis77_problems(manifest, datas, stdout):
         if data.get('schema_version') != 2:
             problems.append(f'{slug}: data.schema_version={data.get("schema_version")!r}')
         deck = data.get('deck') or {}
-        if slug in PILOT_SLUGS:
+        if slug in PILOT_SLUGS or slug == 'l01':   # VIS-26 (пакет 1): l01 тоже marked-колода
             if deck.get('split') != 'marked':
                 problems.append(f'{slug}: split={deck.get("split")!r}, ожидалось marked')
             if deck.get('draft') is not False:
@@ -576,8 +576,8 @@ def test_inv_77_detector_mutants_marked_draft_schema_caught(built_site):
     bad['l02']['deck']['draft'] = True
     assert _vis77_problems(manifest, bad, stdout)
     bad = copy.deepcopy(datas)
-    bad['l01']['deck']['split'] = 'marked'
-    bad['l01']['deck']['draft'] = False
+    bad['l03']['deck']['split'] = 'marked'
+    bad['l03']['deck']['draft'] = False
     assert _vis77_problems(manifest, bad, stdout)
     bad_m = copy.deepcopy(manifest)
     bad_m['schema_version'] = 3
@@ -681,7 +681,7 @@ def test_inv_vis78_marked_deck_only_marked_and_layout(built_site):
         problems = _vis78_problems(slug, datas[slug], nb, fig_ids, int_ids)
         assert problems == [], (slug, problems[:10])
         assert len(datas[slug]['deck']['slides']) == PILOT_DECK[slug]
-        assert len(_marked_cells(nb)) == {'l02': 64, 'l16': 36}[slug]
+        assert len(_marked_cells(nb)) == {'l02': 64, 'l16': 38}[slug]
     # круг 3: лесной график 16 — отдельный слайд и единственная фигура своего слайда;
     # вводный текст (rZQRF3IdSodB) и вывод (b10d-estimate-res-md) — отдельные слайды, не вместе с фигурой
     nb16, data16 = _load_nb('16'), datas['l16']
@@ -1134,8 +1134,8 @@ def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
     # l16[10] (gen048), l16[15] (b10d-funnel)
     all_heroes = [(slug, s['n']) for slug, d in datas.items()
                   for s in d['deck']['slides'] if s.get('layout') == 'hero']
-    assert all_heroes == [('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l16', 10), ('l16', 15)], \
-        f'hero в корпусе — l02[1..4,8,9,14,24], l16[10,15]: {all_heroes}'
+    assert all_heroes == [('l01', 9), ('l01', 11), ('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l16', 10), ('l16', 15)], \
+        f'hero в корпусе — l01[9,11,15], l02[1..4,8,9,14,24], l16[10,15]: {all_heroes}'
     l08 = datas['l08']
     cells08 = {c['i']: c for c in l08['cells']}
     slide18 = l08['deck']['slides'][18]

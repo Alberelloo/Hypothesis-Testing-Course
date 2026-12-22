@@ -1721,6 +1721,7 @@ _VIS09B_ALLOWED_FNS = {
     'fn:_cell_image_count', 'fn:_hero_slot_w', 'fn:_hero_data_problems', 'fn:_hero_svg_checks',
     'fn:_hero_svg_font_problems', 'fn:_svg_output_font',
     'fn:test_vis30_hero_conditions_on_built_data', 'fn:test_vis30_synthetic_layout_rules',
+    'fn:test_vis29_layouts_are_computed_on_build',   # VIS-26: l01 тоже marked (пакет 1)
     'fn:test_vis30_detector_mutant_hero_caught', 'fn:test_vis30_detector_hero_svg_font_below_n_is_caught',
     'fn:_vis73_static_problems', 'fn:_vis11_rebase_line', 'fn:_open_slide',
     # VIS-19: шкала 56/40/32/20/20, pad 48, 17 переменных, KaTeX = body, .mtight исключён из минимума,
@@ -1769,6 +1770,8 @@ _VIS09C_ALLOWED_FNS = {
     # VIS-09f f2: счётчики 503/22/17, 44/23, круг 3 заморожен на 4c822f4, слайд 2-изображений 02-14
     'fn:_round3_commits', 'fn:test_inv_vis78_marked_deck_only_marked_and_layout',
     'fn:test_inv_vis80_ai_core_layer',
+    # VIS-26: l01 тоже marked (пакет 1), l16 36→38 меток — VIS-77/VIS-82 переякорены на факт
+    'fn:test_inv_77_detector_mutants_marked_draft_schema_caught',
     'fn:test_inv_80_detector_ai_core_layer_non_additive_red',
     'var:PILOT_DECK', 'var:PILOT_READING', 'var:DECK_SLIDES_TOTAL', 'var:ROUND3_CLOSING', 'var:READING_SLIDES',
     # VIS-16: перевыгонка кеглей фигур — sha эталонов и инструмента (значения из манифестов)
@@ -1894,7 +1897,7 @@ def test_inv_127_guards_not_weakened(built_site):
     """VIS-127/134/135/15 (T.5, f2): исторические стражи test_VIS09b/c/d/13 и test_ENV01 сверяются со снимком
     PRE_F2='1ab6539' (а не с живым деревом, которое меняет VIS-09f f2); test_ENV01 — без строк f2 (+19/-0 от
     8ebcf37); живая часть: 513/503, 02 — 22, 16 — 17, schema_version=2; 02 — через слой VIS09F и критерий 1,
-    16 — через sha снимка VIS09F_NB_SHA['16']; детекторы мутантов стражей."""
+    16 — через sha снимка VIS26_16_NB_SHA (VIS-26 пакет 2; VIS09F_NB_SHA — исторический снимок VIS-09f); детекторы мутантов стражей."""
     start = _start_commit()
     if start is None:
         pytest.skip('нет коммита спеки specs/VIS-09e.md')
@@ -1978,7 +1981,7 @@ def test_inv_127_guards_not_weakened(built_site):
     base_sha = ai.resolve_base()
     assert ai._pinned_vis09f_layer_errors(base_sha) == []
     assert ai.core_files_errors(base_sha, ROOT, keys=['02']) == []
-    assert hashlib.sha256(_pilot_nb_path('16').read_bytes()).hexdigest() == vis09f.VIS09F_NB_SHA['16'], \
-        'ноутбук 16 не равен состоянию VIS09F'
+    assert hashlib.sha256(_pilot_nb_path('16').read_bytes()).hexdigest() == vis09f.VIS26_16_NB_SHA, \
+        'ноутбук 16 не равен состоянию VIS-26 (пакет 2)'
     assert hashlib.sha256(_pilot_nb_path('02').read_bytes()).hexdigest() == vis09f.VIS09F_NB_SHA['02'], \
         'ноутбук 02 не равен состоянию VIS09F'

@@ -144,6 +144,11 @@ VIS09C_VIS09F2_FNS = {
     'test_inv_vis80_ai_core_layer',
     'test_inv_82_detector_hero_low_svg_font_caught',
 }
+# VIS-26 (пакеты 1–2): ре-бейзлайн VIS-09c на факт — l01 тоже marked (VIS-77), l16 36→38 меток; VIS-82 — 13 героев.
+VIS09C_VIS26_FNS = {
+    '_vis77_problems',
+    'test_inv_77_detector_mutants_marked_draft_schema_caught',
+}
 
 
 # ---------------------------------------------------------------- общие помощники
@@ -380,7 +385,8 @@ def vis106_unchanged_problems(base_src, cur_src):
     problems = []
     base, cur = _function_sources(base_src), _function_sources(cur_src)
     for name in sorted(set(base) | set(cur)):
-        if name in (VIS09C_REBASELINE_FNS | VIS09C_VIS09D_FNS | VIS09C_VIS09F_FNS | VIS09C_VIS09F2_FNS):
+        if name in (VIS09C_REBASELINE_FNS | VIS09C_VIS09D_FNS | VIS09C_VIS09F_FNS | VIS09C_VIS09F2_FNS
+                    | VIS09C_VIS26_FNS):
             continue
         if name not in cur:
             problems.append(f'VIS-09c: функция {name} удалена')
@@ -534,7 +540,7 @@ def test_vis106_vis09d_title_fns_allowed_but_vis80_vis83_guarded():
     base_fns, cur_fns = _function_sources(base_src), _function_sources(cur_src)
     changed = sorted(n for n in set(base_fns) | set(cur_fns) if base_fns.get(n) != cur_fns.get(n))
     assert changed == sorted(VIS09C_REBASELINE_FNS | VIS09C_VIS09D_FNS | VIS09C_VIS09F_FNS
-                             | VIS09C_VIS09F2_FNS), changed
+                             | VIS09C_VIS09F2_FNS | VIS09C_VIS26_FNS), changed
 
     def mutate(src, name):
         fn = _function_sources(src)[name]
@@ -545,7 +551,7 @@ def test_vis106_vis09d_title_fns_allowed_but_vis80_vis83_guarded():
         return mutated
 
     assert vis106_unchanged_problems(base_src, cur_src) == []
-    for name in sorted(VIS09C_VIS09D_FNS | VIS09C_VIS09F_FNS | VIS09C_VIS09F2_FNS):
+    for name in sorted(VIS09C_VIS09D_FNS | VIS09C_VIS09F_FNS | VIS09C_VIS09F2_FNS | VIS09C_VIS26_FNS):
         assert vis106_unchanged_problems(base_src, mutate(cur_src, name)) == [], name
     for name in ('_vis83_reading_problems', 'test_inv_vis83_reading_marked_equals_auto'):
         problems = vis106_unchanged_problems(base_src, mutate(cur_src, name))
@@ -564,7 +570,7 @@ def test_vis106_vis99_not_weakened():
     cur_fn = cur_fns.get('test_inv_vis99_slideshow_unchanged') or ''
     assert base_fn and cur_fn, 'VIS-99 отсутствует в test_VIS08a.py'
     assert base_fn != cur_fn, 'VIS-99 не ре-бейзлайнен под VIS-09f f2'
-    for token in ("== 64", "== 36", "uXne4pn7mQgA-2", "b10d-estimate-res-md-2", "VIS09F"):
+    for token in ("== 64", "== 38", "uXne4pn7mQgA-2", "b10d-estimate-res-md-2", "VIS09F"):
         assert token in cur_fn, token
     det = cur_fns.get('test_inv_vis99_detector_changed_slideshow_caught') or ''
     assert 'E2tV7JY0ibGs' in det and 'assert' in det

@@ -198,10 +198,10 @@ def _vis187_problems(datas, manifest, build):
     for dd in datas.values():
         for s in dd['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    if layouts != {'title': 181, 'columns': 36, 'text': 274, 'hero': 13}:
+    if layouts != {'title': 181, 'columns': 36, 'text': 276, 'hero': 13}:
         problems.append(f'layouts корпуса {layouts}')
-    if sum(len(dd['deck']['slides']) for dd in datas.values()) != 504:
-        problems.append('deck_total != 504')
+    if sum(len(dd['deck']['slides']) for dd in datas.values()) != 506:
+        problems.append('deck_total != 506')
     heroes = []
     for slug, dd in datas.items():
         by_i = {c['i']: c for c in dd['cells']}
@@ -255,8 +255,8 @@ def _vis187_problems(datas, manifest, build):
 
 
 def test_vis187_deck_composition(built_site):
-    """VIS-187: колода 02 — 28 слайдов §3.1 (заголовки/layout/ячейки/секции/герои), layouts 194/38/266/10,
-    героев 10, text_chars героев и 02-0=287, пересчёт text_chars. Детекторы."""
+    """VIS-187: колода 02 — 28 слайдов §3.1 (заголовки/layout/ячейки/секции/герои), layouts корпуса 181/36/276/13
+    (VIS-26), героев 13, колода 506; text_chars героев и 02-0=287, пересчёт text_chars. Детекторы."""
     build = _mod('env_build_vis25', ROOT / 'env' / 'build.py')
     _, manifest, datas = _env(built_site)
     assert _vis187_problems(datas, manifest, build) == [], _vis187_problems(datas, manifest, build)[:8]
@@ -788,6 +788,31 @@ def test_vis191_freshness_and_browser(built_site, facts25):
             assert cur['docker_image_id'] == old['docker_image_id'], rel
             assert cur['figures'] == old['figures'] and cur['interact'] == old['interact'], rel
             continue
+        if p.parent.name == 'l16':
+            # VIS-26 (пакет 2): manifest l16 перевыгнан штатно после правки ноутбука 16 (2 новых md-слайда);
+            # меняются notebook_sha256, cache_key и тайминги interact (t_first/t_frames), фигуры — байт-в-байт.
+            cur = json.loads(p.read_text(encoding='utf-8'))
+            old = json.loads(base.decode('utf-8'))
+            diff = sorted(k for k in set(cur) | set(old) if cur.get(k) != old.get(k))
+            assert {'cache_key', 'notebook_sha256'} <= set(diff) and set(diff) <= {'cache_key', 'notebook_sha256', 'interact'}, \
+                (rel, diff)
+            nb16 = next(COURSE.glob('16*/lecture.ipynb'))
+            nb_sha = hashlib.sha256(nb16.read_bytes()).hexdigest()
+            assert cur['notebook_sha256'] == nb_sha, rel
+            assert cur['cache_key'] == figbuild._cache_key(nb_sha, cur['requirements_sha256'], cur['tool_sha256'],
+                                                          cur['docker_image_id']), rel
+            assert cur['tool_sha256'] == old['tool_sha256'] == _facts.tool_sha(), rel
+            assert cur['requirements_sha256'] == old['requirements_sha256'], rel
+            assert cur['docker_image_id'] == old['docker_image_id'], rel
+            assert cur['figures'] == old['figures'], rel
+            def _strip_t(o):
+                if isinstance(o, dict):
+                    return {k: _strip_t(v) for k, v in o.items() if k not in ('t_first', 't_frames')}
+                if isinstance(o, list):
+                    return [_strip_t(v) for v in o]
+                return o
+            assert _strip_t(cur.get('interact')) == _strip_t(old.get('interact')), rel
+            continue
         assert p.read_bytes() == base, rel
     # Chrome факты
     v19 = _mod('vis19_for_vis25_191', TESTS / 'test_VIS19.py')
@@ -848,11 +873,11 @@ def test_vis192_boundaries_registry_adr():
     assert len(reg.flatten(reg.BLOCKS)) == 478
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
     assert '478' in t18
-    assert _facts.adr_revision(47) == 17 and _facts.adr_revision(34) == 11
+    assert _facts.adr_revision(47) == 18 and _facts.adr_revision(34) == 12
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
     adr34 = (DEC / '0034-lecture-environment.md').read_text(encoding='utf-8')
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
-    assert re.search(r'VIS-25:[^\n]*принято \(ревизия 17\), D1–D8', adr47.split('## Инварианты', 1)[1])
+    assert re.search(r'VIS-25:[^\n]*принято \(ревизия 18\), D1–D8', adr47.split('## Инварианты', 1)[1])
     assert '### VIS-25' in adr48 and 'VIS-187' in adr48 and 'VIS-192' in adr48
     assert 'VIS-25' in adr34 and '28/16' in adr34
     allow_rx = [
@@ -890,9 +915,10 @@ def test_vis192_boundaries_registry_adr():
     # VIS-27: outputs-only чистка коснулась ещё и l10 (5 ячеек: tqdm/пустой \n и авто-repr функций); других
     # ноутбуков по-прежнему нет — список ровно {l02, l10}.
     nb_rel01 = next(COURSE.glob('01*/lecture.ipynb')).relative_to(ROOT).as_posix()
-    # VIS-26 (пакет 1) добавил l01; VIS-27 — l10; прочих ноутбуков нет.
-    assert _changed(['1. Дизайн и анализ экспериментов']) == sorted([nb_rel, nb_rel10, nb_rel01]), \
-        'тронут ноутбук кроме 02/l10/l01 (VIS-27 outputs-only, VIS-26 пакет 1)'
+    nb_rel16 = next(COURSE.glob('16*/lecture.ipynb')).relative_to(ROOT).as_posix()
+    # VIS-26 (пакет 1) добавил l01; VIS-26 (пакет 2) — l16; VIS-27 — l10; прочих ноутбуков нет.
+    assert _changed(['1. Дизайн и анализ экспериментов']) == sorted([nb_rel, nb_rel10, nb_rel01, nb_rel16]), \
+        'тронут ноутбук кроме 02/l10/l01/l16 (VIS-27 outputs-only, VIS-26 пакеты 1–2)'
     frozen = _changed(['course_viz', 'env', 'design', 'site', 'data', 'figures/runner.py', 'figures/build.py',
                        'figures/restyle.py', 'figures/restyle_gif.py', 'figures/palette.py', 'specs/VIS-19.md',
                        'specs/VIS-20.md', 'specs/VIS-22.md'])
