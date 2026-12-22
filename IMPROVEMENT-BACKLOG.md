@@ -2626,7 +2626,7 @@ ENV-66 расширить (напр. OL-item, начинающийся с `**…
 
 
 ### VIS-29 · Техдолг VIS-27: `test_VIS27` зависит от ignored `figures/l10/run-outputs.json`; `env/build.py::PROGRESS_LINE` не ловит tqdm с desc-префиксом; warnings P4/l13
-**Статус:** todo · **Трудоёмкость:** S · **Найдено:** 2026-12-22, ревьюер VIS-27 (не блокирует PASS)
+**Статус:** **done** (2026-12-23; коммиты `6d9c1ab` код/тесты/реестр, `1f24a74` отчёт; VIS-203/204/205: test_VIS27 читает ignored run-outputs только при наличии + статический оракул outputs[33]/sha256 PNG/Figure size; PROGRESS_LINE ловит desc-префиксные tqdm (`.*?`); реестр 494, блок VIS-29 3 rx перед VIS-18; 42 passed VIS27+ENV33+ENV57c+VIS29, VIS18 24 passed, ENV01E 2 passed; P4 Pandas4Warning и l13 warnings — описаны, outputs не тронуты) · было: todo · **Трудоёмкость:** S · **Найдено:** 2026-12-22, ревьюер VIS-27 (не блокирует PASS)
 **Что:** (1) `tests/test_VIS27.py::test_vis198_projection_only_outputs_ten_cells` безусловно читает ignored `figures/l10/run-outputs.json` → в чистом клоне FileNotFoundError:
 сделать skip-страж (как ENV-50) и/или статический оракул для закоммиченных outputs [33] (sha256 PNG + строки Figure size 900x560/1200x450/1150x900); (2) `env/build.py::PROGRESS_LINE`
 якорится на `^\s*\d+%\|` — tqdm с префиксом `desc` («Симуляции t-теста: …%|») проходит в чтение, если outputs снова сохранят с tqdm (сейчас outputs вычищены; VIS-197 ловит
