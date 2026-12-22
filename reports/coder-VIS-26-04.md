@@ -385,4 +385,14 @@ dots {23} ind {False}
 
 ### Логи
 
-<!--R3-LOG-->
+- Нативный набор (venv, `TEMP=TMP=TMPDIR=site_out/v26t`, `PYTHONUTF8=1`, `-m "not slow and not aggregator"`,
+  без Docker-verify узлов): `tests/test_VIS07.py`, `tests/test_VIS26_04.py`, `tests/test_VIS18.py`,
+  `tests/test_VIS16.py`, `tests/test_VIS17.py`, `tests/test_VIS27.py`, `tests/test_VIS28.py`, `tests/test_VIS06.py` →
+  `115 passed, 9 deselected in 165.90s (0:02:45)` (rc 0). В том числе `test_VIS07::test_inv_vis67_report_baselines_preview_consistent`
+  — passed; VIS-196.04 (whitelist с `tests/test_VIS07.py`), VIS-16/17/18 границы — passed.
+- Docker-verify узлы (системный Python 3.13 + `PYTHONPATH=.venv-tests/Lib/site-packages`, TEMP=site_out/v26t):
+  `tests/test_VIS06.py::test_inv_vis17_verify_ok_without_rerun` (3 параметра),
+  `tests/test_VIS07.py::test_inv_vis21_verify_interact_budgets` (3), `tests/test_VIS07.py::test_inv_vis65_verify_manifest_ok` (3) →
+  `9 passed in 2.13s` (rc 0). Итого `tests/test_VIS07.py` целиком (non-slow + verify) — зелёный.
+- `git diff --stat 92979cb -- tests/_facts.py tests/test_VIS06.py` — пусто; `tests/test_VIS07.py` от базовой версии
+  отличается только гвардом `after` (набор из 6 фактических значений) и комментарием в той же функции.
