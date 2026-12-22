@@ -914,7 +914,8 @@ auto-режиме (BuildError). ENV-4: `role in ("notes","skip") and not slides_
 чтение 127 видимых / 30 слайдов, TOC 23/18 (18 алиасов `VIS26_ALIASES['02']`), колода 28 1:1; 24 md-оригинала
 восстановлены к базе `65f83cd`, 23 клона-тезиса, у `--d4eWgNUL7o` клона нет. 01/16/03/04/05/06 — только
 `only: true` у 123 VIS-26 new. Корпус: чтение 512, колода 509, ячеек 1939, меток 318, only 168, layouts
-161/297/32/19, героев 19. ENV-16: группы 02 = `[{"id":"g1","kind":"code","cells":[131,132,133]}]`, по корпусу 56/124.
+161/297/32/19, героев 19. ENV-16: группы 02 = `[{"id":"g1","kind":"code","cells":[131,132,133]}]`, по корпусу **54/120**
+(после VIS-30; история 56/124 — до VIS-30).
 
 **Слои `tests/test_AI_core_untouched.py`:** `PINNED_EDITS_VIS25` — 0/16/22, `PINNED_EDITS_VIS26` — 0/95/123,
 `PINNED_EDITS_VIS30` — 24/24/23, `INSERTED_CELL_IDS` +23 (197); приоритет VIS-30 над VIS-25/26 и старшими слоями
@@ -927,5 +928,14 @@ auto-режиме (BuildError). ENV-4: `role in ("notes","skip") and not slides_
 (+ тайминги `interact`), фигуры/кадры byte-equal; ADR 0047 рев. 23, 0034 рев. 17, новый ADR 0049, 0048 — дополнение.
 Ре-бейзлайн-карта: test_VIS25 (172/45/only), test_VIS26* (only 123, алиасы 02, sha манифестов), test_VIS09c
 (`_strip_slideshow` only→skip, VIS-78), test_VIS09f (172, VIS-128 клоны, VIS-145/146), test_VIS20/27/11/13/16/17/18/19/22,
-test_VIS08a, test_ENV01 (ENV-4), test_ENV06 (ENV-16 56/124), test_ENV40, _facts, тесты VIS26-пакетов. Отчёт —
-`reports/coder-VIS-30.md`.
+test_VIS08a, test_ENV01 (ENV-4), test_ENV06 (ENV-16 54/120), test_ENV40, _facts, тесты VIS26-пакетов. Отчёт —
+`reports/coder-VIS-30.md`; отчёт тестера — `reports/tester-VIS-30.md`.
+
+**Усиление VIS-30 тестером (`tests/test_VIS30.py`, число тестов 7 не изменилось):** VIS-205 — прямая сверка видимого чтения
+с git-базами (`BASES` = 65f83cd/09611a2/8a783ff/da80e9c/65ee7be/651e1b7/b1e20cc, pure-модель чтения, а не только digest);
+VIS-207 — валидация `only` на raw-ячейке и `only` в auto-режиме для `subslide`, only не в `groups` чтения по всему корпусу,
+обычные `skip/notes` без `source/outputs` по всему корпусу, метки 318 (64/52/38/46/35/40/43), совпадение множества
+`only`-индексов ноутбука и `slides_only` в data; VIS-208 — реестр 491/блок VIS-30 13 rx/порядок VIS-26 → VIS-30 → VIS-18,
+`render.js` байт-равен `dd16765`, отчёт/превью sha (`cbbe2ed3…e36b`/`d19993bc…829d`), fingerprint `8b878a4b…caa8`,
+`preview_problems == []`, ратификация исключения `vis25-02-fig-criterion` в `tests/viz-figures-config.json`.
+Детекторы исходных тестов сохранены; Chrome-факты — в отчёте тестера.

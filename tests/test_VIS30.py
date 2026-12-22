@@ -71,6 +71,13 @@ TOC_REQ = {'02': 18, '01': 17, '16': 9, '03': 15, '04': 17, '05': 15, '06': 25}
 CORPUS = {'reading': 512, 'deck': 509, 'cells': 1939, 'marks': 318, 'only': 168,
           'layouts': {'title': 161, 'text': 297, 'columns': 32, 'hero': 19}, 'heroes': 19}
 VIS30_ENV = ['env/build.py', 'env/js/deck.js']
+# Истинные базы (specs/VIS-30.md §2.2): родители реализаций, к которым откатан текст чтения.
+BASES = {'02': '65f83cd', '01': '09611a2', '16': '8a783ff', '03': 'da80e9c',
+         '04': '65ee7be', '05': '651e1b7', '06': 'b1e20cc'}
+MARKS = {'02': 64, '01': 52, '16': 38, '03': 46, '04': 35, '05': 40, '06': 43}
+REPORT_SHA = 'cbbe2ed3de0a388f8e7a4c10b9810e915d3e1b9445799ba3c4b091e072e4e36b'
+PREVIEW_SHA = 'd19993bcdfb74d4e0a1f10a78f35600e6da8dbea44c5bbd1500ae7d07adb829d'
+REPORT_FP = '8b878a4b34bb915c6fcba4195a62123940be30bb9ae958aab417dd226e66caa8'
 
 
 def _mod(name, path):
@@ -109,6 +116,18 @@ def _by_id(cells, cid):
 def _git(*args):
     r = subprocess.run(['git', *args], cwd=ROOT, capture_output=True)
     return r.stdout.decode('utf-8', 'replace')
+
+
+def _pure_reading(nb):
+    """Чистая модель чтения по ноутбуку (независимо от env/build.py): only → skip; notes/skip/raw исключены."""
+    out = []
+    for c in nb['cells']:
+        sw = (c.get('metadata') or {}).get('slideshow') or {}
+        st = sw.get('slide_type') if isinstance(sw, dict) else None
+        if c.get('cell_type') == 'raw' or sw.get('only') is True or st in ('notes', 'skip'):
+            continue
+        out.append((c.get('cell_type'), _src(c)))
+    return out
 
 
 def _ai():
@@ -162,6 +181,16 @@ def _vis205_problems(datas):
     for num in LECTURES:
         data = datas['l' + num]
         dg, nvis = _reading_digest(data)
+        # независимая сверка с git-базой: последовательность (тип, source) видимых ячеек чтения
+        rel = next(COURSE.glob(num + '.*/lecture.ipynb')).relative_to(ROOT).as_posix()
+        base_nb = json.loads(_git('show', f'{BASES[num]}:{rel}'))
+        base_rows = _pure_reading(base_nb)
+        cur_rows = [(c['type'], c.get('source', '')) for c in data['cells']
+                    if c['role'] not in ('notes', 'skip') and c['type'] != 'raw']
+        if cur_rows != base_rows:
+            problems.append(f'{num}: видимое чтение != git-базе {BASES[num]}')
+        if len(base_rows) != VISIBLE[num]:
+            problems.append(f'{num}: видимых в базе {len(base_rows)} != {VISIBLE[num]}')
         if dg != READ_DIGEST[num]:
             problems.append(f'{num}: digest чтения {dg[:16]}… != базе')
         if nvis != VISIBLE[num]:
@@ -212,7 +241,8 @@ def _vis205_problems(datas):
 
 def test_vis205_reading_restored(built_env):
     """VIS-205: чтение 02/01/16/03/04/05/06 = базы (digest §2.2, видимые 127/91/85/71/85/82/86, слайды
-    30/30/18/25/29/27/32, TOC required digest), only невидимы чтению и не в data.slides, корпус 512. Детекторы."""
+    30/30/18/25/29/27/32, TOC required digest), прямая сверка с git-базой (pure-модель чтения), only невидимы чтению
+    и не в data.slides, корпус 512. Детекторы."""
     _, _, datas = built_env
     problems = _vis205_problems(datas)
     assert problems == [], problems[:12]
@@ -367,6 +397,12 @@ def test_vis207_mechanism_synthetic():
     for cid in ('t', 'f', 'cfg'):
         assert by_id[cid]['role'] == 'skip' and by_id[cid]['slides_only'] is True and by_id[cid]['slide'] is None
     assert by_id['cfg']['code'] and by_id['cfg']['run'] == 'auto' and 'group' in by_id['cfg'] and 'exec_blocked' in by_id['cfg']
+    # only-ячейки не попадают в группы чтения и в digest чтения (их source не читается)
+    for cid in ('t', 'f', 'cfg'):
+        assert not any(by_id[cid]['i'] in g['cells'] for g in data['groups']), cid
+    read_rows = [(c['type'], c.get('source', '')) for c in data['cells']
+                 if c['role'] not in ('notes', 'skip') and c['type'] != 'raw']
+    assert ('markdown', '- тезис') not in read_rows and ('markdown', '- фрагмент') not in read_rows
     # колода: клоны/only в слайдах, layout/text_chars по ним рассчитаны
     deck_slides = data['deck']['slides']
     assert [i for i in deck_slides[1]['cells']] == [t['i'], by_id['f']['i'], by_id['cfg']['i']]
@@ -381,7 +417,7 @@ def test_vis207_mechanism_synthetic():
 
 
 def test_vis207_validation_only():
-    """VIS-207.2: only не bool, only без slide_type, only у notes/skip, только в auto-режиме → BuildError."""
+    """VIS-207.2: only не bool, only без slide_type, only у notes/skip/raw, только в auto-режиме (fragment/subslide) → BuildError."""
     build = _build()
     lesson = SimpleNamespace(id='x', slug='x')
     good = _md(['# A'], {'slide_type': 'slide'}, 'a')
@@ -397,10 +433,17 @@ def test_vis207_validation_only():
     for i, nb in enumerate(bad_cases[:-1]):
         with pytest.raises(build.BuildError, match=r'only|slideshow'):
             build.build_lesson_data(copy.deepcopy(nb), lesson)
-    # auto-режим: нет ни одной slide-метки, only запрещён
+    # только markdown/code: only на raw-ячейке → BuildError
+    raw_only = {'cell_type': 'raw', 'metadata': {'slideshow': {'slide_type': 'slide', 'only': True}}, 'source': ['raw']}
+    with pytest.raises(build.BuildError, match=r'only|slideshow'):
+        build.build_lesson_data({'cells': [good, raw_only]}, lesson)
+    # auto-режим: нет ни одной slide-метки, only запрещён (fragment и subslide)
     with pytest.raises(build.BuildError, match='auto'):
         build.build_lesson_data({'cells': [_md(['# A'], None, 'a'),
                                            _md(['t'], {'slide_type': 'fragment', 'only': True}, 't')]}, lesson)
+    with pytest.raises(build.BuildError, match='auto'):
+        build.build_lesson_data({'cells': [_md(['# A'], None, 'a'),
+                                           _md(['t'], {'slide_type': 'subslide', 'only': True}, 't')]}, lesson)
     with pytest.raises(build.BuildError):
         build.split_slides({'cells': [_md(['# A'], None, 'a'),
                                      _md(['t'], {'slide_type': 'fragment', 'only': True}, 't')]})
@@ -412,17 +455,26 @@ def test_vis207_validation_only():
 def test_vis207_data_and_filters(built_env):
     """VIS-207.3–7: 168 only (45/28/2/25/22/21/25), role=skip + slides_only + source/outputs; обычные skip/notes —
     без source/outputs; content/fragment без slides_only; read.js фильтры не изменены, deck.js условие slides_only;
-    группы 02 = g1 [131,132,133]; TOC чтения не содержит only; в остальных 17 ноутбуках only нет. Детекторы."""
+    метки 318 (64/52/38/46/35/40/43); группы 02 = g1 [131,132,133], only нет в группах чтения по всему корпусу;
+    TOC чтения не содержит only; в остальных 17 ноутбуках only нет. Детекторы."""
     _, manifest, datas = built_env
     build = _build()
     total_only = 0
+    total_marks = 0
     for num in LECTURES:
         nb = _nb(num)
         metas = [c for c in nb['cells'] if ((c.get('metadata') or {}).get('slideshow') or {}).get('only') is True]
         if len(metas) != ONLY[num]:
             assert False, f'{num}: metadata only {len(metas)} != {ONLY[num]}'
         total_only += len(metas)
+        marks = [c for c in nb['cells']
+                 if ((c.get('metadata') or {}).get('slideshow') or {}).get('slide_type') in ('slide', 'subslide', 'fragment')]
+        assert len(marks) == MARKS[num], (num, len(marks))
+        total_marks += len(marks)
         data = datas['l' + num]
+        only_idx_nb = {i for i, c in enumerate(nb['cells'])
+                       if ((c.get('metadata') or {}).get('slideshow') or {}).get('only') is True}
+        assert only_idx_nb == {c['i'] for c in data['cells'] if c.get('slides_only')}, num
         for c in data['cells']:
             if c.get('slides_only'):
                 assert c['role'] == 'skip' and 'source' in c and 'outputs' in c, (num, c['i'])
@@ -432,6 +484,7 @@ def test_vis207_data_and_filters(built_env):
             else:
                 assert 'slides_only' not in c, (num, c['i'])
     assert total_only == CORPUS['only'] == 168
+    assert total_marks == CORPUS['marks'] == 318
     # остальные 17 ноутбуков: only нет
     for p in sorted(list(COURSE.glob('*/lecture.ipynb')) + list(COURSE.glob('*/practice.ipynb'))):
         num = p.parent.name.split('. ', 1)[0]
@@ -448,6 +501,13 @@ def test_vis207_data_and_filters(built_env):
     assert datas['l02']['groups'] == [{'id': 'g1', 'kind': 'code', 'cells': [131, 132, 133]}]
     only_code = {c['i'] for c in datas['l02']['cells'] if c.get('slides_only') and c['type'] == 'code'}
     assert not any(i in only_code for g in datas['l02']['groups'] for i in g['cells'])
+    # по всему корпусу: only-ячейки (включая code-схемы) не входят в группы чтения; обычные skip/notes без source/outputs
+    for slug, data in datas.items():
+        only_idx = {c['i'] for c in data['cells'] if c.get('slides_only')}
+        assert not any(i in only_idx for g in data['groups'] for i in g['cells']), slug
+        for c in data['cells']:
+            if not c.get('slides_only') and c['role'] in ('notes', 'skip'):
+                assert 'source' not in c and 'outputs' not in c, (slug, c['i'])
     # TOC чтения не содержит only-ячеек (пункты TOC строятся только по видимым ячейкам)
     env40 = _env40()
     for num in LECTURES:
@@ -477,7 +537,8 @@ def test_vis207_data_and_filters(built_env):
 def test_vis208_cascade_layers_boundaries(built_env):
     """VIS-208: VIS26_DONE/DEBT прежние, _vis26_problems пуст (18/18 алиасов 02), слои VIS-25 0/16/22,
     VIS-26 0/95/123, VIS-30 24/24/23, INSERTED_CELL_IDS +23; 7 ноутбуков изменены, 17 прочих нет; ядра не тронуты;
-    манифесты — только sha/cache/тайминги, фигуры byte-equal; ADR 47 рев.23, 34 рев.17, 0049 есть; неослабление."""
+    манифесты — только sha/cache/тайминги, фигуры byte-equal; ADR 47 рев.23, 34 рев.17, 0049 есть; реестр 491/блок
+    VIS-30 13 rx; отчёт/превью sha и fingerprint, preview_problems == []; ратификация viz-figures-config; неослабление."""
     _, manifest, datas = built_env
     v = _v26()
     ai = _ai()
@@ -549,9 +610,12 @@ def test_vis208_cascade_layers_boundaries(built_env):
     env_changed = sorted(x for x in _git('diff', '--name-only', 'dd16765', '--', 'env').splitlines() if x)
     # допускаются только механизм/обвязка уже принятых задач: build.py + deck.js (VIS-30), css/render (VIS-28)
     assert set(env_changed) <= {'env/build.py', 'env/js/deck.js', 'env/css/app.css', 'env/js/render.js'}, env_changed
-    # VIS-30: read.js/render.js/CSS не тронуты VIS-30 — read.js обязан совпадать с dd16765
+    # VIS-30: read.js/render.js/CSS не тронуты VIS-30 — обязаны совпадать с dd16765
     assert _git('diff', '--name-only', 'dd16765', '--', 'env/js/read.js') == ''
+    assert _git('diff', '--name-only', 'dd16765', '--', 'env/js/render.js') == ''
     assert _git('diff', '--name-only', 'dd16765', '--', 'env/css/app.css') == ''
+    assert _git('diff', '--name-only', 'dd16765', '--', 'env/js/deck.js') != '' and \
+        sorted(x for x in _git('diff', '--name-only', 'dd16765', '--', 'env').splitlines() if x) == VIS30_ENV
     # манифесты: только sha/cache (+ тайминги interact), фигуры/интеракт byte-equal
     figbuild = _mod('figbuild_vis30', FIG / 'build.py')
     for num in LECTURES:
@@ -572,6 +636,23 @@ def test_vis208_cascade_layers_boundaries(built_env):
     # ADR и документация
     import _facts
     assert _facts.adr_revision(47) == 23 and _facts.adr_revision(34) == 17
+    # реестр белого списка: блок VIS-30 — 13 rx, реестр 491, порядок VIS-26 → VIS-30 → VIS-18
+    import allowlist_registry as reg
+    assert len(reg.flatten()) == 491
+    assert len(reg.block_rx('VIS-30')) == 13
+    assert reg.block_names()[-3:] == ('VIS-26', 'VIS-30', 'VIS-18'), reg.block_names()[-3:]
+    # ратификация (b189c01): узкое исключение paragraph_exceptions для vis25-02-fig-criterion (l02)
+    cfg = json.loads((TESTS / 'viz-figures-config.json').read_text(encoding='utf-8'))
+    exc = [e for e in cfg.get('paragraph_exceptions', []) if e.get('cell') == 'vis25-02-fig-criterion']
+    assert len(exc) == 1 and exc[0].get('slug') == 'l02' and exc[0].get('reason')
+    # отчёт/превью: штатная пересборка, байт-равны HEAD, fingerprint и сырой preview_problems == []
+    assert hashlib.sha256((ROOT / 'reports' / 'viz-figures.json').read_bytes()).hexdigest() == REPORT_SHA
+    assert hashlib.sha256((FIG / 'viz' / 'preview.html').read_bytes()).hexdigest() == PREVIEW_SHA
+    assert _facts.report_fingerprint() == REPORT_FP
+    assert _facts.report().get('fingerprint') == REPORT_FP
+    vis06 = _mod('vis06_for_vis30', TESTS / 'test_VIS06.py')
+    preview_text = (FIG / 'viz' / 'preview.html').read_text(encoding='utf-8')
+    assert vis06.preview_problems(preview_text, FIG / 'viz', vis06.preview_manifests()) == []
     assert (DEC / '0049-slides-only-layer.md').is_file()
     adr49 = (DEC / '0049-slides-only-layer.md').read_text(encoding='utf-8')
     for needle in ('slides-only', 'only', 'VIS-30', '168', '23'):
