@@ -591,3 +591,22 @@ EXPECTED_TITLES/PRESERVED_LEADS/EXPECTED_WITH_TEXT/EXPECTED_GRID, SHRUNK_OK {16}
 `tests/fixtures/viz-figures-baseline.json` — `after = VIS-25`. `_facts.py`, `test_ENV58.py`, `test_ENV29c.py` —
 без правок.
 
+
+
+### VIS-28 — баг бокса «Примеры»: пункт-заголовок следующего раздела вне бокса; хвосты VIS-25
+
+`tests/test_VIS28.py` — инварианты **VIS-199…VIS-201** (лёгкий контур: `test_VIS28.py`, `test_ENV66.py`,
+`test_ENV57a.py`, `test_ENV40.py`, `test_ENV61.py -k "css_rules or detector"`, `test_VIS18.py`/`test_ENV01.py -k "vis155 or vis158 or ENV01E"`;
+браузерные — headless Chrome через fixture `browser` ENV-57a и `built_site`).
+
+- **VIS-199:** скан 24 страниц (реальный `render.js`): 0 пунктов-заголовков в боксах; l02-36: три бокса «Примеры» по 3 li,
+  «Последовательные Тесты (Sequential Designs)» — `ol[start="2"]` после бокса 1, «Адаптивные Тесты (Adaptive Designs)» —
+  `ol[start="3"]` после бокса 2, оба вне `.box`, за каждым — `p` «Что это: …»; мутант «старый рендер» — 2 нарушения;
+  unit-синтетика (разрез при k≥1, start из внешней нумерации/позиции, продолжение ENV-66, закрытие бокса,
+  легитимные пункты и k=0 — в боксе).
+- **VIS-200:** `source_problems` ENV-57a/66/61 пусты, мутанты ENV-66 ловятся; дифф задачи от `d58cd1e` ⊆ §7;
+  24 ноутбука/`figures/**` байт-равны базе; `render.js` изменён только в разделе боксов; `app.css` — только правило Т.2;
+  `test_ENV66.py` — 2 пина; счётчики 512/508/132/18/20.
+- **VIS-201:** правило `.read .markdown li:has(.katex):not(:has(.katex-display)) { overflow-x: auto; overflow-y: hidden; }`
+  вне `@media` + мутанты; l02@390 (light/dark) — без горизонтального скролла (`over == []`), l02@1400 — без переполнения,
+  l08@390 — только известный `precalc-slider-inline`, l01/l04/p2@390 — без регресса; пины ENV-66 18/20 сверены с DOM.

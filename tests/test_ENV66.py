@@ -239,13 +239,13 @@ def test_env66_l02_l04_dom(browser, built_site):
     with t26._static_server(built_site.out / "env") as origin:
         t57._open(t26, browser, origin, "l02", "light")
         r = t26._evaluate(browser, DOM_JS)
-        assert len(r["l02"]) == 3 and r["boxes"] == 24, r  # пересчёт ENV-175: число боксов л02 не изменилось
+        assert len(r["l02"]) == 3 and r["boxes"] == 18, r  # VIS-28: пересчёт после VIS-25 (переписать 02); до VIS-25 было 24
         for row, start in zip(r["l02"], ("2", "3", "4")):
             assert row["start"] == start and "Tests" in row["text"], row
             assert (row["inBox"], row["prevBox"], row["prevLabel"], row["prevInner"], row["olInBox"]) == (False, True, "Примеры", "p,ul", 0), row  # p — подпись бокса
         t57._open(t26, browser, origin, "l04", "light")
         r = t26._evaluate(browser, DOM_JS)
-        assert r["l04"] == {"type": "takeaway", "ols": [1, 2, 3, 4], "katex": 7, "next": "p"} and r["boxes"] == 16, r
+        assert r["l04"] == {"type": "takeaway", "ols": [1, 2, 3, 4], "katex": 7, "next": "p"} and r["boxes"] == 20, r  # VIS-28: пересчёт после VIS-25; было 16
 
 
 SCROLL_JS = r"""

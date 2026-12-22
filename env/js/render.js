@@ -484,6 +484,29 @@ function isSubhead(p) {  // весь абзац — один <strong> (плюс 
   if (!s || s.tagName !== 'STRONG' || s.nextElementSibling) return false;
   return !Array.from(p.childNodes).filter((n) => n !== s).map((n) => n.nodeValue || '').join('').replace(/[\s.:;!?]/g, '');
 }
+// VIS-28: пункт-заголовок — <li> состоит только из абзаца-подзаголовка (один <strong> без словарной вводной):
+// «2. **Последовательные Тесты…**» после примеров — заголовок следующего раздела, а не пункт примеров.
+function boxHeadingItem(li) {
+  return li.tagName === 'LI' && li.children.length === 1 && li.firstElementChild.tagName === 'P'
+    && isSubhead(li.firstElementChild) && !boxLead(li.firstElementChild);
+}
+// VIS-28: разрез <ol> бокса на первом пункте-заголовке, если он не первый в списке (k ≥ 1): li[k…] переносятся
+// в новый <ol> сразу после бокса; start — продолжение внешней нумерации (ближайший предшествующий сиблинг-ol) или
+// позиция в этом списке. Список, начинающийся с пункта-заголовка (k = 0), не режется (бокс не остаётся пустым).
+function cutBoxHeadings(aside, list) {
+  const items = Array.from(list.children);
+  let k = 0;
+  while (k < items.length && !boxHeadingItem(items[k])) k += 1;
+  if (k === 0 || k >= items.length) return null;
+  const moved = document.createElement('ol');
+  let start = null;
+  for (let prev = aside.previousElementSibling; prev; prev = prev.previousElementSibling) {
+    if (prev.tagName === 'OL') { start = parseInt(prev.getAttribute('start') || '1', 10) + prev.children.length; break; }
+  }
+  moved.start = start === null ? parseInt(list.getAttribute('start') || '1', 10) + k : start;
+  for (const li of items.slice(k)) moved.appendChild(li);
+  return moved;
+}
 
 export function applyBoxes(root) {  // вызывается из renderMarkdown после формул и подсветки
   for (const det of root.querySelectorAll('details')) {  // типовая подпись → data-box; подпись остаётся как есть
@@ -527,7 +550,13 @@ export function applyBoxes(root) {  // вызывается из renderMarkdown 
       if (body) aside.appendChild(body);
       while (tail && continuesBox(aside, tail)) {
         const n = tail.nextElementSibling;
+        const cut = tail.tagName === 'OL' ? cutBoxHeadings(aside, tail) : null;  // VIS-28: пункт-заголовок — за пределы бокса
         aside.appendChild(tail);
+        if (cut) {  // VIS-28: бокс закрыт; продолжатели после заголовка в него не забираются
+          aside.after(cut);
+          tail = n;
+          break;
+        }
         tail = n;
       }
       el = tail;

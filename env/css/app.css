@@ -922,6 +922,10 @@ iframe.html-output {
 .read .katex { position: relative; }
 .read .markdown :is(p, li, td, th) code { overflow-wrap: anywhere; }
 .read .markdown p:has(.katex):not(:has(.katex-display)) { overflow-x: auto; overflow-y: hidden; }
+/* VIS-28: строковая формула KaTeX в tight-списке (li без <p>, li > span.katex) — l02 яч. 62/96 на 390 px
+   вылезала за колонку на 34 px (ENV-51/61); правило для абзаца выше её не ловит, li становится прокручиваемым
+   контейнером, как абзац p:has(.katex). Блочная формула (.katex-display) не затронута. */
+.read .markdown li:has(.katex):not(:has(.katex-display)) { overflow-x: auto; overflow-y: hidden; }
 /* ENV-66: номер уравнения (KaTeX \begin{equation} / \tag) — <span class="tag"> прижат к правому краю формулы,
    а его .vlist-t2 несёт margin-right: -2px (компенсация 2px-распорки KaTeX) и вылезает на 2px за край
    → scrollWidth 1050 > clientWidth 1048 → горизонтальная полоса под каждой такой формулой при любой ширине
