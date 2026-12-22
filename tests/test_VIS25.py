@@ -21,6 +21,7 @@ NB02 = COURSE / '02. Введение в тестирование гипотез
 SPEC = ROOT / 'specs' / 'VIS-25.md'
 VIS25_BASE = '65f83cd'
 END28 = '76423b4'      # VIS-28: закрытие тестов (отчёт тестера); env/js/render.js и env/css/app.css изменены VIS-28
+VIS26_POST = 'edf731e83b8788c92284276145a610b297e8b545'   # VIS-26 пакет 1: перевыгонка l01, отчёт/baseline
 # VIS-28 (14e31fa) законно изменил эти замороженные для VIS-25 файлы; после END28 они заморожены (== снимок END28).
 VIS28_ENV_CHANGED = ('env/css/app.css', 'env/js/render.js')
 
@@ -60,7 +61,7 @@ EXPECTED_TC = {0: 287, 1: 240, 2: 265, 3: 272, 4: 270, 5: 472, 6: 791, 7: 733, 8
                21: 604, 22: 517, 23: 893, 24: 233, 25: 716, 26: 1030, 27: 744}
 FRAGMENTS = {0: 0, 1: 2, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 2, 9: 2, 10: 1, 11: 1, 12: 1, 13: 2, 14: 2,
              15: 0, 16: 2, 17: 2, 18: 2, 19: 2, 20: 2, 21: 2, 22: 2, 23: 1, 24: 2, 25: 0, 26: 0, 27: 0}
-HEROES = [('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
+HEROES = [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
           ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
           ('l02', 8, 'c15'), ('l02', 9, 'c18'), ('l02', 14, '2GdBVwDU2DAP'), ('l02', 24, 'c100'),
           ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')]
@@ -197,10 +198,10 @@ def _vis187_problems(datas, manifest, build):
     for dd in datas.values():
         for s in dd['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    if layouts != {'title': 194, 'columns': 38, 'text': 266, 'hero': 10}:
+    if layouts != {'title': 181, 'columns': 36, 'text': 274, 'hero': 13}:
         problems.append(f'layouts корпуса {layouts}')
-    if sum(len(dd['deck']['slides']) for dd in datas.values()) != 508:
-        problems.append('deck_total != 508')
+    if sum(len(dd['deck']['slides']) for dd in datas.values()) != 504:
+        problems.append('deck_total != 504')
     heroes = []
     for slug, dd in datas.items():
         by_i = {c['i']: c for c in dd['cells']}
@@ -646,9 +647,9 @@ def _vis190_problems(man, report, preview_text):
         if (cid, 'light') in texts and (cid, 'dark') in texts \
                 and texts[(cid, 'light')] != texts[(cid, 'dark')]:
             problems.append(f'{cid}: light/dark — разные подписи/геометрия')
-    if report['totals'] != {'lessons_with_figures': 23, 'static_figures': 209, 'static_svg': 203,
+    if report['totals'] != {'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206,
                             'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
-                            'interact_ref_svg': 25, 'svg_files': 1256}:
+                            'interact_ref_svg': 25, 'svg_files': 1262}:
         problems.append(f'totals {report["totals"]}')
     if report['violations']['aspect_non_d3'] != {'static': 141, 'interact': 375}:
         problems.append(f'aspect_non_d3 {report["violations"]["aspect_non_d3"]}')
@@ -768,6 +769,11 @@ def test_vis191_freshness_and_browser(built_site, facts25):
         rel = p.relative_to(ROOT).as_posix()
         base = subprocess.run(['git', 'show', f'{VIS25_BASE}:{rel}'], cwd=ROOT, capture_output=True).stdout
         assert base, rel
+        if p.parent.name == 'l01':
+            # VIS-26 (пакет 1): manifest l01 перевыгнан штатно; равен снимку VIS26_POST
+            assert p.read_bytes() == subprocess.run(
+                ['git', 'show', f'VIS26_POST:{rel}'], cwd=ROOT, capture_output=True).stdout, rel
+            continue
         if p.parent.name == 'l10':
             cur = json.loads(p.read_text(encoding='utf-8'))
             old = json.loads(base.decode('utf-8'))
@@ -823,9 +829,9 @@ def test_vis191_freshness_and_browser(built_site, facts25):
 # ---------------------------------------------------------------- VIS-192: границы, реестр, ADR
 
 def test_vis192_boundaries_registry_adr():
-    """VIS-192: реестр/ALLOWED_RX — блок VIS-25 из 4 строк перед VIS-18, итого 474 (VIS-28 → VIS-27 перед VIS-18),
-    FROZEN без VIS-25/VIS-27; test_VIS18 порядок VIS-17 → VIS-22 → VIS-25 → VIS-28 → VIS-27 → VIS-18;
-    ADR 0047 рев.16, 0034 рев.10, 0048 дополнение VIS-25; дифф VIS-25-коммитов ⊆ разрешённых путей §4 с
+    """VIS-192: реестр/ALLOWED_RX — блок VIS-25 из 4 строк, итого 478 (VIS-26 добавил свой блок перед VIS-18:
+    VIS-28 → VIS-27 → VIS-26 → VIS-18), FROZEN без VIS-25/VIS-27/VIS-26; ADR 0047 рев.17, 0034 рев.11,
+    0048 дополнение VIS-25; дифф VIS-25-коммитов ⊆ разрешённых путей §4 с
     §4-уточнением формана (effe364: tests/test_ENV06.py — ENV-16 56/124; tests/test_VIS06.py — превью 74/71;
     лишние пути вне списка и замороженные зоны по-прежнему красные). VIS-27: в диффе «1. Дизайн…» — l02 и l10
     (outputs-only); env/js/render.js и env/css/app.css изменены VIS-28 (14e31fa) и равны снимку END28."""
@@ -836,16 +842,17 @@ def test_vis192_boundaries_registry_adr():
     assert reg.block_problems(env01, 'VIS-25') == []
     names = [b[0] for b in reg.BLOCKS]
     assert names.index('VIS-22') < names.index('VIS-25') < names.index('VIS-28') \
-        < names.index('VIS-27') < names.index('VIS-18'), names
+        < names.index('VIS-27') < names.index('VIS-26') < names.index('VIS-18'), names
     assert 'VIS-25' not in reg.FROZEN and 'VIS-27' not in reg.FROZEN and 'VIS-28' not in reg.FROZEN
-    assert len(reg.flatten(reg.BLOCKS)) == 474
+    assert 'VIS-26' not in reg.FROZEN
+    assert len(reg.flatten(reg.BLOCKS)) == 478
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
-    assert '474' in t18
-    assert _facts.adr_revision(47) == 16 and _facts.adr_revision(34) == 10
+    assert '478' in t18
+    assert _facts.adr_revision(47) == 17 and _facts.adr_revision(34) == 11
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
     adr34 = (DEC / '0034-lecture-environment.md').read_text(encoding='utf-8')
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
-    assert re.search(r'VIS-25:[^\n]*принято \(ревизия 16\), D1–D8', adr47.split('## Инварианты', 1)[1])
+    assert re.search(r'VIS-25:[^\n]*принято \(ревизия 17\), D1–D8', adr47.split('## Инварианты', 1)[1])
     assert '### VIS-25' in adr48 and 'VIS-187' in adr48 and 'VIS-192' in adr48
     assert 'VIS-25' in adr34 and '28/16' in adr34
     allow_rx = [
@@ -882,8 +889,10 @@ def test_vis192_boundaries_registry_adr():
     nb_rel10 = next(COURSE.glob('10*/lecture.ipynb')).relative_to(ROOT).as_posix()
     # VIS-27: outputs-only чистка коснулась ещё и l10 (5 ячеек: tqdm/пустой \n и авто-repr функций); других
     # ноутбуков по-прежнему нет — список ровно {l02, l10}.
-    assert _changed(['1. Дизайн и анализ экспериментов']) == sorted([nb_rel, nb_rel10]), \
-        'тронут ноутбук кроме 02 (VIS-27: ещё 10 outputs-only)'
+    nb_rel01 = next(COURSE.glob('01*/lecture.ipynb')).relative_to(ROOT).as_posix()
+    # VIS-26 (пакет 1) добавил l01; VIS-27 — l10; прочих ноутбуков нет.
+    assert _changed(['1. Дизайн и анализ экспериментов']) == sorted([nb_rel, nb_rel10, nb_rel01]), \
+        'тронут ноутбук кроме 02/l10/l01 (VIS-27 outputs-only, VIS-26 пакет 1)'
     frozen = _changed(['course_viz', 'env', 'design', 'site', 'data', 'figures/runner.py', 'figures/build.py',
                        'figures/restyle.py', 'figures/restyle_gif.py', 'figures/palette.py', 'specs/VIS-19.md',
                        'specs/VIS-20.md', 'specs/VIS-22.md'])

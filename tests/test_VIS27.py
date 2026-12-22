@@ -39,7 +39,7 @@ metadata/execution_count не тронуты; ENV-151 после этого зе
            ENV57c output_empty/empty_outputs/_legacy_clean, l13/widget-кейсы ENV17, сравнения stdout/plotly/HTML
            ENV50, staticOutputs/185/114/73 и 2GdBVwDU2DAP VIS09f, 8 VIS17_CELL_SHA) целы;
            test_vis202_registry_block_and_total — блок VIS-27 из 4 строк, порядок VIS-17 → VIS-22 → VIS-25 →
-           VIS-28 → VIS-27 → VIS-18, FROZEN без VIS-27, registry_problems == [], total 474.
+           VIS-28 → VIS-27 → VIS-26 → VIS-18, FROZEN без VIS-26/VIS-27, registry_problems == [], total 478 (VIS-26).
 """
 import ast
 import copy
@@ -60,6 +60,7 @@ FIG = ROOT / 'figures'
 REPORT_PATH = ROOT / 'reports' / 'viz-figures.json'
 BASELINE_PATH = TESTS / 'fixtures' / 'viz-figures-baseline.json'
 BASE_PRE = '7cf69d9'      # база VIS-27 (после VIS-25/VIS-28, до outputs-only чистки): детектор VIS-197 красный
+VIS26_POST = 'edf731e83b8788c92284276145a610b297e8b545'   # VIS-26 пакет 1: отчёт и baseline пересобраны
 SPEC_COMMIT = '1d0c90c'   # спека VIS-27 + белый список формана (реестр 474)
 
 L02_REL = '1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb'
@@ -315,14 +316,14 @@ def test_vis197_detector_red_on_base_and_mutants():
 
 
 def test_vis197_reading_data_clean_and_summaries_kept(built_site):
-    """VIS-197.2: сборка rc 0; чтение 512 / колода 508 (l02 30/28, l10 25/25; ячеек 149/72; меток l02 64);
+    """VIS-197.2: сборка rc 0; чтение 512 / колода 504 (l02 30/28, l10 25/25; ячеек 149/72; меток l02 64);
     в данных чтения шума нет; outputs целевых ячеек в чтении равны выводам ноутбуков дословно; сводки и
     ключевые токены на месте; PNG/plotly/widget-view сохранены."""
     manifest, env_dir = _built_manifest(built_site)
     lessons = manifest['lessons']
     assert len(lessons) == 24
     assert sum(l['slides'] for l in lessons) == 512
-    assert sum(l['deck_slides'] for l in lessons) == 508
+    assert sum(l['deck_slides'] for l in lessons) == 504
     by = {l['slug']: l for l in lessons}
     assert (by['l02']['slides'], by['l02']['deck_slides']) == (30, 28)
     assert (by['l10']['slides'], by['l10']['deck_slides']) == (25, 25)
@@ -438,8 +439,8 @@ def test_vis198_projection_only_outputs_ten_cells():
     assert len(nbs) == 24
     core = []
     for slug, path in nbs.items():
-        if slug in NB_REL:
-            continue
+        if slug in NB_REL or slug == 'l01':
+            continue   # l01 изменён VIS-26 (пакет 1), не VIS-27
         rel = path.relative_to(ROOT).as_posix()
         assert path.read_bytes() == _git_bytes('show', f'{BASE_PRE}:{rel}'), (slug, 'ноутбук вне VIS-27 изменён')
         if path.parent.name.startswith(CORE_NB_PREFIXES):
@@ -450,11 +451,19 @@ def test_vis198_projection_only_outputs_ten_cells():
 def test_vis198_figures_report_manifests():
     """VIS-198.2: figures/** кроме двух manifest.json байт-равны 7cf69d9; в них изменены только notebook_sha256
     и cache_key (= sha256 файла и _cache_key(...)); tool_sha 732dc7…1458 у всех 24; _manifest_ok/_verify_lesson
-    пусты; reports/viz-figures.json и baseline байт-равны; fingerprint == пересчёту; totals прежние."""
+    пусты; reports/viz-figures.json и baseline байт-равны состоянию после VIS-26 (VIS26_POST); fingerprint ==
+    пересчёту; totals 212/206/…/1262. VIS-26 (пакет 1) изменил figures/l01 (перевыгонка: c48→c60, c46→c58,
+    +6 SVG новых схем, manifest, preview) — это законные пути VIS-26, не VIS-27."""
     diff = _git_bytes('diff', '--name-only', BASE_PRE, '--', 'figures')
     assert diff is not None
     changed_fig = sorted(x for x in diff.decode('utf-8').splitlines() if x)
-    assert changed_fig == ['figures/l02/manifest.json', 'figures/l10/manifest.json'], changed_fig
+    vis26_l01 = ['figures/l01/manifest.json', 'figures/l01/c60-light.svg', 'figures/l01/c60-dark.svg',
+                 'figures/l01/interact/c58__n__ref-light.svg', 'figures/l01/interact/c58__n__ref-dark.svg']
+    vis26_l01 += [f'figures/l01/vis26-01-fig-{n}-{side}.svg'
+                  for n in ('resample', 'ci', 'tboot') for side in ('light', 'dark')]
+    vis26_l01 += [f'figures/l01/interact/c58__n__{k}-{side}.svg' for k in range(20) for side in ('light', 'dark')]
+    assert changed_fig == sorted(['figures/l02/manifest.json', 'figures/l10/manifest.json',
+                                  'figures/viz/preview.html'] + vis26_l01), changed_fig
     figbuild = _load_fig_build()
     for slug in ('l02', 'l10'):
         mp = FIG / slug / 'manifest.json'
@@ -479,14 +488,15 @@ def test_vis198_figures_report_manifests():
         assert man.get('notebook_sha256') == nb_sha, slug
         assert man.get('cache_key') == figbuild._cache_key(nb_sha, req_sha, tool_sha, man['docker_image_id']), slug
     for rel in ('reports/viz-figures.json', 'tests/fixtures/viz-figures-baseline.json'):
-        assert (ROOT / rel).read_bytes() == _git_bytes('show', f'{BASE_PRE}:{rel}'), rel
+        # VIS-26: отчёт и baseline пересобраны штатно и зафиксированы в VIS26_POST (подмена — красная)
+        assert (ROOT / rel).read_bytes() == _git_bytes('show', f'{VIS26_POST}:{rel}'), rel
     sys.path.insert(0, str(TESTS))
     import test_VIZ_figures as viz
     rep = json.loads(REPORT_PATH.read_text(encoding='utf-8'))
     assert viz.fingerprint_of(viz.load_manifests()) == rep['fingerprint']
-    assert rep['totals'] == {'lessons_with_figures': 23, 'static_figures': 209, 'static_svg': 203,
+    assert rep['totals'] == {'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206,
                              'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
-                             'interact_ref_svg': 25, 'svg_files': 1256}, rep['totals']
+                             'interact_ref_svg': 25, 'svg_files': 1262}, rep['totals']
 
 
 def test_vis198_rebaseline_by_fact(built_site):
@@ -670,7 +680,7 @@ def test_vis202_rebaseline_kept_tests_and_detectors():
 
 def test_vis202_registry_block_and_total():
     """VIS-202: реестр — блок VIS-27 из 4 строк перед VIS-18 (порядок VIS-17 → VIS-22 → VIS-25 → VIS-28 →
-    VIS-27 → VIS-18), FROZEN без VIS-27, registry_problems == [], total 474; test_VIS18 пинит 474."""
+    VIS-27 → VIS-26 → VIS-18), FROZEN без VIS-26/VIS-27, registry_problems == [], total 478; test_VIS18 пинит 478."""
     sys.path.insert(0, str(TESTS))
     import allowlist_registry as reg
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
@@ -678,12 +688,13 @@ def test_vis202_registry_block_and_total():
     assert reg.block_problems(env01, 'VIS-27') == [], reg.block_problems(env01, 'VIS-27')[:5]
     names = [b[0] for b in reg.BLOCKS]
     assert names.index('VIS-17') < names.index('VIS-22') < names.index('VIS-25') < names.index('VIS-28') \
-        < names.index('VIS-27') < names.index('VIS-18'), names
-    assert 'VIS-27' not in reg.FROZEN
+        < names.index('VIS-27') < names.index('VIS-26') < names.index('VIS-18'), names
+    assert 'VIS-27' not in reg.FROZEN and 'VIS-26' not in reg.FROZEN
     blocks = dict(reg.BLOCKS)
     assert len(blocks['VIS-27']) == 4, blocks['VIS-27']
-    assert len(reg.flatten(reg.BLOCKS)) == 474, len(reg.flatten(reg.BLOCKS))
+    assert len(blocks['VIS-26']) == 4, blocks['VIS-26']
+    assert len(reg.flatten(reg.BLOCKS)) == 478, len(reg.flatten(reg.BLOCKS))
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
-    assert '474' in t18
+    assert '478' in t18
     env01_lines = [ln for ln in env01.splitlines() if 'VIS-27' in ln or 'test_VIS27' in ln]
     assert len(env01_lines) >= 4, env01_lines

@@ -47,7 +47,7 @@ SHRUNK_OK = {'l02': {16}, 'l16': set()}
 TITLE_ONLY_BASELINE = {'l02': set(), 'l16': set()}
 IMAGE_ONLY_BASELINE = {'l02': set(), 'l16': set()}
 FIGURE_TEXT_DEBT = {'l02': {18, 20, 21}, 'l16': set()}
-HEROES = [('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
+HEROES = [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
           ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
           ('l02', 8, 'c15'), ('l02', 9, 'c18'), ('l02', 14, '2GdBVwDU2DAP'), ('l02', 24, 'c100'),
           ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')]
@@ -2092,12 +2092,12 @@ def test_vis165_layouts_and_registries(built_site):
     for d in datas.values():
         for s in d['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 194, 'columns': 38, 'text': 266, 'hero': 10}, layouts
+    assert layouts == {'title': 181, 'columns': 36, 'text': 274, 'hero': 13}, layouts
     assert len(datas) == 24
-    assert sum(len(d['deck']['slides']) for d in datas.values()) == 508
+    assert sum(len(d['deck']['slides']) for d in datas.values()) == 504
     assert sum(len(d.get('slides') or []) for d in datas.values()) == 512
     assert len(datas['l02']['deck']['slides']) == 28 and len(datas['l16']['deck']['slides']) == 16
-    assert manifest['lessons'] and sum(l.get('deck_slides', 0) for l in manifest['lessons']) == 508
+    assert manifest['lessons'] and sum(l.get('deck_slides', 0) for l in manifest['lessons']) == 504
     # герои
     heroes = []
     for slug, data in datas.items():
@@ -2565,7 +2565,7 @@ def test_vis167_cascade_and_light_contour(built_site, page_facts):
     for d in datas.values():
         for s in d['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 194, 'columns': 38, 'text': 266, 'hero': 10}
+    assert layouts == {'title': 181, 'columns': 36, 'text': 274, 'hero': 13}
     assert _page_contract_problems(facts, tokens, n) == []
     assert _fill_problems(facts, tokens) == []
     assert _shrink_fact_problems(facts, tokens) == []

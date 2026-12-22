@@ -176,8 +176,8 @@ def vis6_problems(svg_text):
 # ---------------------------------------------------------------- VIS-143
 
 def test_inv_vis143_manifest_counts_and_svg_min_fonts():
-    """VIS-143: 24 манифеста — 203/197/6/23; min(font-size) ≥ 13,0 у всех 197 light+dark SVG (394 файла) и
-    у всех 850 SVG interact-кадров/эталонов (где есть текст); 6 PNG-записей — ровно 5 тяжёлых ячеек; VIS-6
+    """VIS-143: 24 манифеста — 212/206/6/23 (факт после VIS-26); min(font-size) ≥ 13,0 у всех 206 light+dark SVG и
+    у всех 850 SVG interact-кадров/эталонов (где есть текст; 412 light+dark static после VIS-26); 6 PNG-записей — ровно 5 тяжёлых ячеек; VIS-6
     (max × 900 / viewBox ≥ 13) сохранён; plotly/PNG-кадры не измеряются."""
     manifests = {}
     for slug in SLUGS:
@@ -188,8 +188,8 @@ def test_inv_vis143_manifest_counts_and_svg_min_fonts():
     svg_total = sum(1 for m in manifests.values() for f in m.get('figures') or [] if f.get('format') != 'png')
     png_total = sum(1 for m in manifests.values() for f in m.get('figures') or [] if f.get('format') == 'png')
     lessons_with = sum(1 for m in manifests.values() if m.get('figures'))
-    assert static_total == 209, static_total
-    assert svg_total == 203, svg_total
+    assert static_total == 212, static_total
+    assert svg_total == 206, svg_total
     assert png_total == 6, png_total
     assert lessons_with == 23, lessons_with
     problems = []
@@ -209,7 +209,7 @@ def test_inv_vis143_manifest_counts_and_svg_min_fonts():
                 checked_svg += 1
                 problems += [f'{slug}/{name}: {p}' for p in min_font_problems(text)]
                 problems += [f'{slug}/{name}: VIS-6 {p}' for p in vis6_problems(text)]
-    assert checked_svg == 406, checked_svg
+    assert checked_svg == 412, checked_svg
     assert problems == [], problems[:10]
     assert png_cells == {'Gf7CoFW24qyR': 2, 'TwqqpRb125sI': 1, 'gen038': 1, '6138f219': 1, 'cell-008': 1}, png_cells
     # interact SVG (850, включая __ref): если есть font-size — min ≥ 13,0
@@ -242,8 +242,8 @@ def test_inv_vis143_manifests_fresh_and_verify_clean():
         base_m = json.loads(_git_text(BASE, f'figures/{slug}/manifest.json'))
         assert m.get('requirements_sha256') == base_m.get('requirements_sha256'), slug
         assert m.get('docker_image_id') == base_m.get('docker_image_id'), slug
-        if slug not in ('l02', 'l16', 'l06', 'l10', 'l17'):
-            # VIS-20: ноутбуки 02/16 переделаны; VIS-17: 06/10/17 — notebook_sha256 сверяется с текущим файлом
+        if slug not in ('l01', 'l02', 'l16', 'l06', 'l10', 'l17'):
+            # VIS-20: ноутбуки 02/16 переделаны; VIS-17: 06/10/17; VIS-26: 01 — notebook_sha256 сверяется с текущим файлом
             # (_manifest_fresh_problems)
             assert m.get('notebook_sha256') == base_m.get('notebook_sha256'), slug
         checked += 1
@@ -278,7 +278,7 @@ def test_inv_vis143_built_data_min_fonts(built_site):
                     nones[key] = nones.get(key, 0) + 1
                 else:
                     values.append((slug, cell.get('id'), v))
-    assert len(values) == 203, len(values)
+    assert len(values) == 206, len(values)
     assert sum(nones.values()) == 6, nones
     assert nones == HEAVY_CELL_IDS, nones
     bad = [(s, c, v) for s, c, v in values if not isinstance(v, (int, float)) or isinstance(v, bool) or v < MIN_FONT]
@@ -362,15 +362,15 @@ def test_inv_vis143_mechanism_and_detectors():
 
 
 def test_inv_vis143_report_and_preview_consistent(built_site):
-    """VIS-143: fingerprint отчёта == пересчёту по 24 манифестам; totals 203/197/6/35/400/25/1244/23;
-    preview.html == build_preview.render(); пары 68/65; l02 c18 и l16 gen048 ≥ 13,0 (файлы и данные)."""
+    """VIS-143: fingerprint отчёта == пересчёту по 24 манифестам; totals 212/206/6/35/400/25/1262/23;
+    preview.html == build_preview.render(); 7 занятий превью — 77 записей/74 SVG (VIS-26: l01 +3); l02 c18 и l16 gen048 ≥ 13,0 (файлы и данные)."""
     viz = _load_module('viz_figures_vis16', TESTS / 'test_VIZ_figures.py')
     report = _report()
     manifests = viz.load_manifests()
     assert viz.fingerprint_of(manifests) == report['fingerprint']
     assert report['totals'] == {
-        'lessons_with_figures': 23, 'static_figures': 209, 'static_svg': 203, 'static_png_heavy': 6,
-        'interact_sets': 35, 'interact_frames_svg': 400, 'interact_ref_svg': 25, 'svg_files': 1256,
+        'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206, 'static_png_heavy': 6,
+        'interact_sets': 35, 'interact_frames_svg': 400, 'interact_ref_svg': 25, 'svg_files': 1262,
     }, report['totals']
     mod = _load_module('build_preview_vis16', FIG / 'viz' / 'build_preview.py')
     html_text = PREVIEW_HTML.read_text(encoding='utf-8')
@@ -381,7 +381,7 @@ def test_inv_vis143_report_and_preview_consistent(built_site):
     figures = sum(len(m.get('figures') or []) for m in pm.values())
     svg_figures = sum(1 for m in pm.values() for f in m.get('figures') or []
                       if Path(f['light']).suffix.lower() == '.svg')
-    assert figures == 74 and svg_figures == 71, (figures, svg_figures)
+    assert figures == 77 and svg_figures == 74, (figures, svg_figures)   # VIS-26: l01 +3 схемы
     # c18 и gen048: файлы ≥ 13,0 и данные figure_min_fonts ≥ 13,0
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
@@ -509,8 +509,8 @@ def _hero_list(datas, build):
 
 
 def test_inv_vis147_layouts_heroes_and_fact(built_site):
-    """VIS-147 (VIS-19/22): чтение 512, колода 502, l02 22, l16 16; пересчёт _deck_layout по 24 колодам даёт
-    {'title':194,'columns':38,'text':265,'hero':5}; герои ровно l02[6] c15, l02[7] c18, l02[20] c100 (VIS-22:
+    """VIS-147 (VIS-19/22): чтение 512, колода 504, l02 28, l16 16; пересчёт _deck_layout по 24 колодам даёт
+    {'title':181,'columns':36,'text':274,'hero':13}; герои — 3 у l01 (VIS-26) и 10 прежних (l02…, l16…); (VIS-22:
     aspect 2,7015 после выноса легенды, tc 277 ≤ 280), l16[10] gen048, l16[15] b10d-funnel; прочие text;
     l08[18], l02[13], l02[14/17/18] — text; ячейки/text_chars не изменились (пересчёт совпадает)."""
     env_dir = _built_env(built_site)
@@ -519,18 +519,18 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     build = _load_env_build()
     tokens = _slide_tokens()
     assert sum(l['slides'] for l in manifest['lessons']) == 512
-    assert sum(l['deck_slides'] for l in manifest['lessons']) == 508
+    assert sum(l['deck_slides'] for l in manifest['lessons']) == 504
     by_slug = {l['slug']: l for l in manifest['lessons']}
     assert by_slug['l02']['deck_slides'] == 28 and by_slug['l16']['deck_slides'] == 16
-    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 508
+    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 504
     assert _layout_problems(datas, build, tokens) == [], _layout_problems(datas, build, tokens)[:10]
     layouts = {}
     for s in (s for d in datas.values() for s in (d.get('deck') or {}).get('slides') or []):
         layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
-    assert layouts == {'title': 194, 'columns': 38, 'text': 266, 'hero': 10}, layouts
-    assert sum(layouts.values()) == 508
+    assert layouts == {'title': 181, 'columns': 36, 'text': 274, 'hero': 13}, layouts
+    assert sum(layouts.values()) == 504
     heroes = _hero_list(datas, build)
-    assert heroes == [('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
+    assert heroes == [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
                       ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
                       ('l02', 8, 'c15'), ('l02', 9, 'c18'), ('l02', 14, '2GdBVwDU2DAP'), ('l02', 24, 'c100'),
                       ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')], heroes

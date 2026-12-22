@@ -1141,9 +1141,9 @@ def test_inv_vis133_hero_formula_and_corpus(built_site):
             layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
             if s.get('layout') == 'hero':
                 heroes.append((slug, s['n']))
-    assert heroes == [('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l16', 10), ('l16', 15)], \
-        f'hero в корпусе — VIS-25 10 героев, а получено {heroes}'
-    assert layouts == {'title': 194, 'columns': 38, 'text': 266, 'hero': 10}, layouts
+    assert heroes == [('l01', 9), ('l01', 11), ('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l16', 10), ('l16', 15)], \
+        f'hero в корпусе — VIS-26 13 героев, а получено {heroes}'
+    assert layouts == {'title': 181, 'columns': 36, 'text': 274, 'hero': 13}, layouts
     # по замороженному правилу PRE-VIS19 героев 2; переезд — 3 слайда (VIS-22 добавил c100)
     old_heroes = sorted(_old_rule_heroes(datas, tokens))
     assert old_heroes == [('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 9), ('l16', 10)], \
@@ -1871,8 +1871,8 @@ def test_inv_vis146_rebuild_only_manifests():
     import test_VIZ_figures as vizfig
     report = json.loads(REPORT_PATH.read_text(encoding='utf-8'))
     assert vizfig.fingerprint_of(vizfig.load_manifests()) == report['fingerprint']
-    for key, want in (('static_figures', 209), ('interact_sets', 35), ('lessons_with_figures', 23),
-                      ('svg_files', 1256)):
+    for key, want in (('static_figures', 212), ('interact_sets', 35), ('lessons_with_figures', 23),
+                      ('svg_files', 1262)):
         assert report['totals'].get(key) == want, (key, report['totals'].get(key))
     assert report['lessons']['l02']['static_figures'] == 24 and report['lessons']['l16']['static_figures'] == 11
     spec = importlib.util.spec_from_file_location('build_preview_vis09f', str(FIG / 'viz' / 'build_preview.py'))

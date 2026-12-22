@@ -523,10 +523,10 @@ def test_vis151_layouts_heroes_and_report(built_site):
     for d in datas.values():
         for s in (d.get('deck') or {}).get('slides') or []:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 194, 'columns': 38, 'text': 266, 'hero': 10}, layouts
-    assert sum(layouts.values()) == 508
+    assert layouts == {'title': 181, 'columns': 36, 'text': 274, 'hero': 13}, layouts
+    assert sum(layouts.values()) == 504
     heroes = v16._hero_list(datas, build)
-    assert heroes == [('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
+    assert heroes == [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
                       ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
                       ('l02', 8, 'c15'), ('l02', 9, 'c18'), ('l02', 14, '2GdBVwDU2DAP'), ('l02', 24, 'c100'),
                       ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')], heroes
@@ -998,8 +998,8 @@ def test_vis153_report_baselines_preview(built_site, monkeypatch):
     report = _report()
     assert report['fingerprint'] == viz.fingerprint_of(manifests) == _facts.report_fingerprint()
     assert report['totals'] == _facts.report_totals() == {
-        'lessons_with_figures': 23, 'static_figures': 209, 'static_svg': 203, 'static_png_heavy': 6,
-        'interact_sets': 35, 'interact_frames_svg': 400, 'interact_ref_svg': 25, 'svg_files': 1256,
+        'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206, 'static_png_heavy': 6,
+        'interact_sets': 35, 'interact_frames_svg': 400, 'interact_ref_svg': 25, 'svg_files': 1262,
     }, report['totals']
     v = report['violations']
     assert v == {

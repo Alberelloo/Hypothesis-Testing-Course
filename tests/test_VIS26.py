@@ -1,0 +1,787 @@
+"""VIS-26 — раскатка колод презентаций по лекциям 01–17: мастер-храповик покрытия блоков оглавления.
+
+Инварианты VIS-193…VIS-196 (specs/VIS-26.md §2, §5.9). Мастер-тест один на всю программу; таблицы состояния
+`VIS26_DONE` / `VIS26_DEBT` / `VIS26_ALIASES` ведёт каждый пакет: пакет 1 закрыл лекцию 01 (VIS-26), эталон 02 —
+VIS-25. Тест не содержит литерала «slides N» (ENV-181).
+"""
+import copy
+import hashlib
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+TESTS = ROOT / 'tests'
+FIG = ROOT / 'figures'
+COURSE = ROOT / '1. Дизайн и анализ экспериментов'
+DEC = ROOT / 'docs' / 'decisions'
+VIS26_BASE = '09611a2'   # мастер-спека + белый список VIS-26 (форман); пакет 1 стартует после неё
+LECTURES = [f'{n:02d}' for n in range(1, 18)]
+SLUGS = ['l' + k for k in LECTURES]
+
+# --- таблицы состояния (ведутся пакетами: только вычёркивание своей лекции) -------------------------------
+VIS26_DONE = {'02': 'VIS-25', '01': 'VIS-26'}
+VIS26_DEBT = {
+    '03': frozenset({
+        'Ratio-метрики: числитель и знаменатель по отдельности',
+        'Горизонт теста и долгосрочные эффекты',
+        'Закон Гудхарта: что бывает, если оптимизировать одну метрику',
+        'Закон Твайман',
+        'Итоги',
+        'Как проверить метрику: чувствительность и согласие с целью',
+        'Метрика-SRM: когда меняется набор наблюдений',
+        'Неполные воронки',
+        'Парадокс Симпсона: меняющиеся доли',
+        'Потеря телеметрии',
+        'Прокси и суррогаты: одной корреляции мало',
+        'Сегменты: скрытая множественность и сегмент, зависящий от воздействия',
+        'Сквозной кейс и роли метрик',
+        'Триггеринг и разбавление эффекта',
+        'Чек-лист доверия к тесту',
+    }),
+    '04': frozenset({
+        '6. Множественность и гейткипинг',
+        'FDR',
+        'FWER',
+        'Задачка',
+        'Заключение',
+        'Критические последствия',
+        'Методы контроля ошибок',
+        'На какую метрику смотреть?',
+        'Позиция курса по guardrail-метрикам',
+        'Проверка ручных реализаций',
+        'Сетап эксперимента',
+        'Симуляция',
+        'Скорректированные p-value',
+        'Учёт поправок при дизайне эксперимента',
+        'Формальное обоснование',
+        'Фундаментальная проблема множественного тестирования',
+        'Что в итоге использовать?',
+    }),
+    '05': frozenset({
+        '[CUPAC](https://careersatdoordash.com/blog/improving-experimental-power-through-control-using-predictions-as-covariate-cupac/)',
+        '[CUPED](https://habr.com/ru/companies/X5Tech/articles/780270/)',
+        '[MLRATE](https://arxiv.org/pdf/2106.07263)',
+        '[Predictive CUPED](https://www.youtube.com/watch?v=2ZhSNahXCl8)',
+        '[Variance-Weighted Estimator](https://www.youtube.com/watch?v=jZNXthVqbrc)',
+        '[Бакетизация](https://habr.com/ru/articles/815331/)',
+        '[Линеаризация](https://www.researchgate.net/publication/322969314_Consistent_Transformation_of_Ratio_Metrics_for_Efficient_Online_Controlled_Experiments)',
+        '[Очистка данных от выбросов](https://habr.com/ru/companies/avito/articles/571094/#:~:text=%D0%9C%D0%B5%D1%82%D0%BE%D0%B4%D1%8B%20%D0%B1%D0%BE%D1%80%D1%8C%D0%B1%D1%8B%20%D1%81%20%D0%B2%D1%8B%D0%B1%D1%80%D0%BE%D1%81%D0%B0%D0%BC%D0%B8%20%D0%B2%20%D0%B4%D0%B0%D0%BD%D0%BD%D1%8B%D1%85)',
+        '[Стратификация](https://habr.com/ru/companies/X5Tech/articles/596279/)',
+        'Заключение',
+        'Зачем ускорять A/B-тесты',
+        'Какой метод выбрать',
+        'Методы уменьшения дисперсии',
+        'Сравнение методов с ML',
+        'Что можно изменить в дизайне теста',
+    }),
+    '06': frozenset({
+        'CUPED в плане: дисперсия умножается на $1-\\rho^2$',
+        'Асимметрия вероятности внедрения',
+        'Дизайн-плоскость n × MDE: где живёт ваш дизайн',
+        'Заключение',
+        'Затраты и выгоды с поправкой на риск',
+        'Затраты, выгоды, риски и вознаграждения',
+        'Кратко',
+        'Ограничения модели',
+        'Определение «успеха» для бизнес-эксперимента',
+        'Отношение выгоды к риску',
+        'Параметры теста и их связь с затратами и выгодами',
+        'Поиск оптимальных $\\alpha$ и $n$',
+        'Пользователи возвращаются: $U(T)$ растёт медленнее $T$',
+        'Почему только полные недели',
+        'Приложение (факультатив): а что, если α = 0.5?',
+        'Проведение тестирования при $\\alpha = 0.5$?',
+        'Провокационный вопрос',
+        'Развёрнуто',
+        'Распределение ожидаемых эффектов',
+        'Расчёт отношения выгоды к риску',
+        'Точка безубыточности',
+        'Три метрики на пользователя; средний чек — ratio и дельта-метод',
+        'Часть 1. MDE и длительность на своих данных (≈40 мин)',
+        'Часть 2. ROI-оптимальный дизайн (≈50 мин)',
+        'Что получилось на этом логе и что делать, если трафика не хватает',
+    }),
+    '07': frozenset({
+        '1. Классическая постановка A/B-теста',
+        '2. Ошибки Type S и Type M',
+        '2.1. Type S error (Sign)',
+        '2.2. Type M error (Magnitude)',
+        '2.3. Почему эти ошибки особенно важны в A/B-тестах',
+        '2.4. Как посчитать',
+        '3. Почему одного Power Analysis недостаточно. Design Analysis',
+        '3.2. Почему нужен правдоподобный эффект, а не наблюдённый',
+        '4. Симуляции',
+        '5. Как это использовать в реальном A/B-тесте',
+        '6. Примеры из статьи Gelman & Carlin',
+        '7. Что делать на практике',
+        '7.2. Не верить значимой оценке как есть: сжатие и репликация',
+        '7.3. Чего делать не стоит',
+        '8. Выводы',
+        'Облако оценок и ошибка знака (S): что отбирает значимость',
+        'Почему одной мощности недостаточно',
+        'Симуляция №2: как величина истинного эффекта влияет на качество вывода',
+        'Симуляция №3: фильтр значимости и проклятие победителя',
+        'Что показывают оба кейса',
+    }),
+    '08': frozenset({
+        'Алгоритм последовательного тестирования',
+        'Введение и напоминание базовых концепций',
+        'Взвешенные параметрические тесты',
+        'Гейткипинг для двух семейств',
+        'Граф как математическая модель семейства гипотез',
+        'Групповые последовательные дизайны',
+        'Детальный разбор ключевых примеров',
+        'Запутанные графы (entangled graphs)',
+        'Исследование ATMOSPHERE',
+        'Исследование Pre-RELAX-AHF',
+        'Когда выбирать графический подход',
+        'Контроль FDP и асимптотический контроль FDR',
+        'Контроль k-FWER',
+        'Краткое напоминание: FWER, FDR и классические поправки',
+        'Мотивация: от одного теста к сложному A/B-эксперименту',
+        'Подводные камни и направления развития',
+        'Поправка Бонферрони как вырожденный граф',
+        'Приложение',
+        'Приложение А. Расширения для обобщённых метрик ошибок',
+        'Приложение Б. Методологические расширения графического подхода',
+        'Приложение В. Примеры применения графических процедур в клинических исследованиях',
+        'Процедура Холма как граф',
+        'Связь с замкнутой процедурой тестирования',
+        'Симуляция для A/B-теста',
+        'Сравнительный анализ и практические рекомендации',
+        'Фармакодинамическое исследование',
+        'Фиксированная последовательность',
+        'Формальный аппарат графического подхода',
+    }),
+    '09': frozenset({
+        'Always Valid Inference',
+        'Group Sequential Testing',
+        'Mixture Sequential Probability Ratio Test',
+        'Sequential Probability Ratio Test',
+        'Заключение',
+        'Запас выборки и отчёт после остановки',
+        'Проблема подглядывания',
+        'Сравнение подходов',
+        'Траектория статистики и граница остановки: одна выборка, разные правила',
+        'Что отчитывать после остановки',
+    }),
+    '10': frozenset({
+        '0. Постановка задачи',
+        '1. Математическая разработка подхода',
+        '1.1. $Z$ и $B$ значения',
+        '1.2. Conditional Power (CP)',
+        '1.3. Predictive Power (PPoS)',
+        '1.4. $\\beta$-spending',
+        '2. Влияние futility на ошибки I и II рода',
+        '3. Сравнение всех методов',
+        '3.2. Насколько страшно ошибиться с $\\theta$: карта экономии ASN',
+        '3.3. Цена ошибки: падение мощности',
+        '4. Практические рекомендации',
+        '4.1 Когда смотреть',
+        '5. Итоги',
+        'План занятия',
+        'Что мы прошли',
+    }),
+    '11': frozenset({
+        'Заключение',
+        'Концепция switchback-тестирования',
+        'Критика классического A/B-тестирования',
+        'Методология switchback',
+        'Реализация switchback',
+        'Эффективность теста',
+    }),
+    '12': frozenset({
+        'Единица рандомизации и единица анализа',
+        'Зачем назначать воздействие группам',
+        'Как анализировать',
+        'Как рандомизировать',
+        'Кейс Avito',
+        'Мощность: число кластеров важнее их размера',
+        'Проверка остаточной интерференции',
+        'Проверка: плацебо по датам',
+        'Сценарий: геоэксперименты',
+        'Сценарий: готовые группы',
+        'Сценарий: интерференция и кластеры на графе',
+        'Цена кластеризации: ICC и эффект дизайна',
+        'Что будет, если не заметить кластеры',
+    }),
+    '13': frozenset({
+        'Байесовская статистика',
+        'Байесовская статистика в PyMC',
+        'Байесовский A/B на выручке',
+        'Байесовский A/B на конверсиях',
+        'Байесовский A/B-тест',
+        'Байесовский A/B/C на конверсиях',
+        'Байесовский и частотный подходы',
+        'Заключение',
+        'Сравнение байесовского и частотного A/B-тестирования',
+        'Теоретическая справка',
+    }),
+    '14': frozenset({
+        'Softmax',
+        'Thompson Sampling',
+        'Upper Confidence Bounds (UCB)',
+        'ε-greedy',
+        'А можно ли по-другому?',
+        'Бандит или A/B-тест?',
+        'Заключение',
+        'Основные стратегии',
+        'Реализация',
+        'Традиционное A/B-тестирование',
+        'Формализация задачи MAB',
+    }),
+    '15': frozenset({
+        'Заключение',
+        'Как проверить, что interleaving работает',
+        'Как смешивать выдачи',
+        'Модель кликов',
+        'Насколько interleaving чувствительнее A/B-теста',
+        'Ограничения',
+        'От кликов к решению',
+        'Почему A/B-тест дорог для сравнения ранжировщиков',
+        'Развитие метода и кейсы',
+    }),
+    '16': frozenset({
+        'Заключение',
+        'Количественный синтез',
+    }),
+    '17': frozenset({
+        'Аддитивность',
+        'Деление пользователей на группы',
+        'Дизайн-документ: новая выдача в каталоге',
+        'Если результат «серый»',
+        'Если сработал SRM',
+        'Если тестов 5–10 в квартал',
+        'Задание после занятия',
+        'Заключение',
+        'Зачем компании нужна платформа',
+        'Изолировать или пересекать',
+        'Итог ревью',
+        'Качество хеша',
+        'Кейсы компаний',
+        'Когда тест пошёл не так: SRM и «серый» результат',
+        'Культура и процесс',
+        'Надёжность платформы',
+        'Параллельность тестов',
+        'Пересечения тестов',
+        'Проверять все пары?',
+        'Процесс эксперимента: от гипотезы до решения',
+        'Роли',
+        'Устройство платформы',
+        'Что значит взаимодействие для решения',
+        'Эксперимент-ревью: найдите шесть ошибок',
+    }),
+}
+# Семантические алиасы (§2.4): norm(блок) -> (n слайда, якоря — буквально в source markdown-ячеек слайда).
+VIS26_ALIASES = {
+    '02': {
+        'Несоблюдение требований RCT': (26, ('SRM', 'A/A/B-тест')),
+    },
+}
+# Служебные заголовки (§2.2): точные (norm) и префиксы; VIS26_SERVICE_EXTRA — пакетные расширения (пока нет).
+VIS26_SERVICE = frozenset({'Проверьте себя', 'Задание', 'Источники', 'Конец первой пары', 'Ответы'})
+VIS26_SERVICE_PREFIXES = ('Библиотеки', 'Функция:')
+VIS26_SERVICE_EXTRA: dict = {}
+
+NEW_FIG_PREFIXES = ('vis25-02-fig-', 'vis26-01-fig-')
+
+
+def _src(c):
+    s = c.get('source', '')
+    return ''.join(s) if isinstance(s, list) else (s or '')
+
+
+def _norm(s):
+    return ' '.join((s or '').split())
+
+
+def _mod(name, path):
+    spec = importlib.util.spec_from_file_location(name, str(path))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+_ENV40 = {}
+
+
+def _env40():
+    if 'm' not in _ENV40:
+        if str(TESTS) not in sys.path:
+            sys.path.insert(0, str(TESTS))
+        _ENV40['m'] = _mod('env40_master_vis26', TESTS / 'test_ENV40.py')
+    return _ENV40['m']
+
+
+def _env(built_site):
+    assert built_site.proc.returncode == 0, (built_site.proc.stderr or '')[-1500:]
+    env_dir = built_site.out / 'env'
+    manifest = json.loads((env_dir / 'manifest.json').read_text(encoding='utf-8'))
+    datas = {l['slug']: json.loads((env_dir / 'data' / f"{l['slug']}.json").read_text(encoding='utf-8'))
+             for l in manifest['lessons']}
+    return env_dir, manifest, datas
+
+
+# ---------------------------------------------------------------- VIS-193: полнота по корпусу
+
+def _blocks(data):
+    """Пункты оглавления чтения уровня H2/H3 (как buildToc: toc_entries test_ENV40)."""
+    out = []
+    for e in _env40().toc_entries(data, False):
+        if e['level'] in (2, 3):
+            out.append({'i': e['i'], 'text': _norm(e['text']), 'level': e['level']})
+    return out
+
+
+def _is_service(text, slug=None):
+    t = _norm(text)
+    if t in VIS26_SERVICE:
+        return True
+    if any(t.startswith(p) for p in VIS26_SERVICE_PREFIXES):
+        return True
+    return t in (VIS26_SERVICE_EXTRA.get(slug) or frozenset())
+
+
+def _required(data, slug):
+    """Требуемые блоки: [(i ячейки, norm-текст)] — все H2/H3 минус служебные."""
+    return [(b['i'], b['text']) for b in _blocks(data) if not _is_service(b['text'], slug)]
+
+
+def _curated(data):
+    d = data.get('deck') or {}
+    return d.get('split') == 'marked' and d.get('draft') is False
+
+
+def _slide_md_source(data, slide):
+    by_i = {c['i']: c for c in data['cells']}
+    parts = []
+    for i in slide.get('cells') or []:
+        c = by_i.get(i)
+        if c is not None and c.get('type') == 'markdown':
+            parts.append(_src(c))
+    return '\n'.join(parts)
+
+
+def _covered_map(data, slug, aliases=None):
+    """{norm(блок): n слайда | None} по §2.4. Некурированная (auto) колода покрытием не считается — долг = все."""
+    req = _required(data, slug)
+    if not _curated(data):
+        return {t: None for _, t in req}
+    slides = (data.get('deck') or {}).get('slides') or []
+    alias = (aliases or {}).get(slug, {})
+    out = {}
+    for i, t in req:
+        hit = None
+        for s in slides:
+            if _norm(s.get('section')) == t or _norm(s.get('title')) == t or i in (s.get('cells') or []):
+                hit = s['n']
+                break
+        if hit is None and t in alias:
+            n, anchors = alias[t]
+            if isinstance(n, int) and 0 <= n < len(slides) and anchors:
+                text = _slide_md_source(data, slides[n])
+                if all(a in text for a in anchors):
+                    hit = n
+        out[t] = hit
+    return out
+
+
+def _vis26_problems(datas, manifest, done=None, debt=None, aliases=None):
+    done = VIS26_DONE if done is None else done
+    debt = VIS26_DEBT if debt is None else debt
+    aliases = VIS26_ALIASES if aliases is None else aliases
+    problems = []
+    if set(done) & set(debt):
+        problems.append(f'лекция в DONE и DEBT одновременно: {sorted(set(done) & set(debt))}')
+    known = LECTURES
+    if (set(done) | set(debt)) != set(known):
+        problems.append(f'DONE∪DEBT != 01…17: нет {sorted(set(known) - set(done) - set(debt))}, '
+                        f'лишние {sorted((set(done) | set(debt)) - set(known))}')
+    if '02' not in done:
+        problems.append('эталон 02 обязан быть в DONE')
+    for slug in sorted(set(done) & set(LECTURES)):
+        data = datas['l' + slug]
+        if not _curated(data):
+            problems.append(f'{slug}: колода DONE обязана быть marked/draft=false')
+        cov = _covered_map(data, 'l' + slug, aliases)
+        un = sorted(t for t, n in cov.items() if n is None)
+        if un:
+            problems.append(f'{slug}: DONE с непокрытыми блоками: {un}')
+    for slug in sorted(set(debt) & set(LECTURES)):
+        data = datas['l' + slug]
+        cov = _covered_map(data, 'l' + slug, aliases)
+        un = {t for t, n in cov.items() if n is None}
+        if un != set(debt[slug]):
+            problems.append(f'{slug}: долг != required\\covered: лишние {sorted(un - set(debt[slug]))}, '
+                            f'не закрыты {sorted(set(debt[slug]) - un)}')
+    for slug, amap in (aliases or {}).items():
+        if slug not in ('l' + k for k in LECTURES):
+            problems.append(f'алиас для неизвестной лекции {slug}')
+            continue
+        data = datas[slug]
+        slides = (data.get('deck') or {}).get('slides') or []
+        req_texts = {t for _, t in _required(data, slug)}
+        for t, pair in amap.items():
+            n, anchors = pair
+            if not anchors:
+                problems.append(f'{slug}: алиас {t!r} без якорей')
+                continue
+            if not isinstance(n, int) or not (0 <= n < len(slides)):
+                problems.append(f'{slug}: алиас {t!r}: слайда {n!r} нет')
+                continue
+            src = _slide_md_source(data, slides[n])
+            miss = [a for a in anchors if a not in src]
+            if miss:
+                problems.append(f'{slug}: алиас {t!r}: якорей {miss} нет в markdown слайда {n}')
+            if t not in req_texts:
+                problems.append(f'{slug}: алиас {t!r} не находит требуемого блока')
+    return problems
+
+
+def test_vis193_master_coverage(built_site):
+    """VIS-193: полнота по корпусу — для DONE (02 VIS-25, 01 VIS-26) колода marked/draft=false и 0 непокрытых;
+    DEBT (15 лекций, 220 блоков) == required\\covered точно; таблицы согласованы; алиас 02 с якорями. Детекторы."""
+    _, manifest, datas = _env(built_site)
+    assert set(VIS26_DONE) | set(VIS26_DEBT) == set(LECTURES)
+    assert not (set(VIS26_DONE) & set(VIS26_DEBT))
+    assert VIS26_DONE.get('02') == 'VIS-25' and VIS26_DONE.get('01') == 'VIS-26'
+    assert sum(len(v) for v in VIS26_DEBT.values()) == 220
+    got = _vis26_problems(datas, manifest)
+    assert got == [], got[:12]
+    assert len(_blocks(datas['l01'])) == 21
+    assert len(_required(datas['l01'], 'l01')) == 17
+
+    # --- детекторы-мутанты (копии данных)
+    mut = copy.deepcopy(datas)
+    mut['l01']['deck']['slides'].pop(9)                    # убрали слайд ЭФР
+    assert _vis26_problems(mut, manifest), 'пропажа слайда 9 у DONE не поймана'
+    mut = copy.deepcopy(datas)
+    s = mut['l01']['deck']['slides'][21]
+    s['title'] = 'чужой титул'
+    s['section'] = 'чужой блок'
+    assert _vis26_problems(mut, manifest), 'переименование титула/секции у DONE не поймано'
+    mut = copy.deepcopy(datas)
+    for k in range(1, 8):
+        mut['l01']['deck']['slides'][k]['section'] = 'чужая секция'
+    assert _vis26_problems(mut, manifest), 'потеря H2-секции не поймана'
+    debt = copy.deepcopy(VIS26_DEBT)
+    debt['03'] = frozenset(sorted(debt['03'])[1:])
+    assert _vis26_problems(datas, manifest, debt=debt), 'убрали блок из DEBT без слайда — не поймано'
+    mut = copy.deepcopy(datas)
+    mut['l01']['cells'].append({'i': 99999, 'type': 'markdown', 'role': None, 'source': '### Новый блок'})
+    assert _vis26_problems(mut, manifest), 'новый H3 без слайда у DONE не пойман'
+    bad_alias = {'02': {'Несоблюдение требований RCT': (26, ())}}
+    assert _vis26_problems(datas, manifest, aliases=bad_alias), 'алиас без якорей не пойман'
+    bad_alias = {'02': {'Несоблюдение требований RCT': (26, ('НЕТ-ТАКОГО-ЯКОРЯ',))}}
+    assert _vis26_problems(datas, manifest, aliases=bad_alias), 'алиас с отсутствующим якорем не пойман'
+    debt = copy.deepcopy(VIS26_DEBT)
+    debt['01'] = frozenset()
+    assert _vis26_problems(datas, manifest, debt=debt), 'лекция в DONE и DEBT не поймана'
+    mut = copy.deepcopy(datas)
+    mut['l01']['deck']['split'] = 'auto'
+    mut['l01']['deck']['draft'] = True
+    assert _vis26_problems(mut, manifest), 'DONE с auto/draft не пойман'
+    mut = copy.deepcopy(datas)
+    mut['l01']['deck']['slides'].pop(24)                   # «Какой бутстреп применяnь» (bold-лид title)
+    mut['l01']['deck']['slides'][23]['title'] = 'не тот'
+    assert _vis26_problems(mut, manifest), 'пропажа слайда-продолжения 24 не поймана'
+
+
+# ---------------------------------------------------------------- VIS-194: стандарт слайда
+
+def _allowed_hexes():
+    t = json.loads((ROOT / 'design' / 'tokens.json').read_text(encoding='utf-8'))
+    allowed = {str(v).lower() for v in t['palette']['data'].values()}
+    for side in ('light', 'dark'):
+        for key in ('bg', 'text', 'muted'):
+            v = str(t['themes'][side].get(key, '')).lower()
+            if v.startswith('#'):
+                allowed.add(v)
+    allowed |= {'#000000', '#ffffff'}
+    return allowed
+
+
+def _min_font(svg):
+    fonts = [float(x) for x in re.findall(r'font-size:\s*([0-9.]+)px', svg)]
+    fonts += [float(x) for x in re.findall(r'font-size="([0-9.]+)"', svg)]
+    return min(fonts) if fonts else None
+
+
+def _svg_aspect(svg):
+    m = re.search(r'viewBox="0 ([0-9.]+) ([0-9.]+)"', svg)
+    return float(m.group(1)) / float(m.group(2)) if m else 0.0
+
+
+def _figset_problems(figpath, cid, figbuild, allowed):
+    """Новая схема VIS-25/26: записи манифеста, обе темы, sha, min_font ≥ 13, aspect ≈ 2,9231, токены."""
+    problems = []
+    man = json.loads((figpath / 'manifest.json').read_text(encoding='utf-8'))
+    entries = [f for f in man.get('figures') or [] if f.get('cell') == cid]
+    if len(entries) != 1:
+        return [f'{cid}: записей манифеста {len(entries)} != 1']
+    e = entries[0]
+    for side in ('light', 'dark'):
+        p = figpath / e.get(side, '')
+        if not p.is_file():
+            problems.append(f'{cid}: нет файла {side}')
+            continue
+        data = p.read_bytes()
+        if hashlib.sha256(data).hexdigest() != e.get(f'{side}_sha256'):
+            problems.append(f'{cid}: sha {side} != манифесту')
+        svg = data.decode('utf-8')
+        aspect = _svg_aspect(svg)
+        if not (2.9 <= aspect <= 3.1) or round(aspect, 4) != 2.9231:
+            problems.append(f'{cid}/{side}: aspect {aspect} != 2.9231')
+        mf = _min_font(svg)
+        if mf is None or mf < 13.0:
+            problems.append(f'{cid}/{side}: min_font {mf} < 13.0')
+        if 'legend' in svg.lower():
+            problems.append(f'{cid}/{side}: легенда в схеме')
+        if not re.search(r'[А-Яа-яЁё]', svg):
+            problems.append(f'{cid}/{side}: нет кириллицы')
+        foreign = sorted({h.lower() for h in re.findall(r'#[0-9a-fA-F]{3,8}\b', svg)} - allowed)
+        if foreign:
+            problems.append(f'{cid}/{side}: цвета вне токенов {foreign}')
+        if side == 'dark':
+            if '#e8eaed' not in svg:
+                problems.append(f'{cid}/dark: без #e8eaed')
+            if re.search(r'(?:fill|stroke)(?::\s*|=")\s*#ffffff', svg, re.I) or re.search(r'\bwhite\b', svg):
+                problems.append(f'{cid}/dark: белая заливка/контур')
+        elif '#e8eaed' in svg:
+            problems.append(f'{cid}/light: тёмный текст')
+    return problems
+
+
+def _vis194_problems(datas, manifest, build, figdrawer=None):
+    problems = []
+    allowed = _allowed_hexes()
+    for slug, _task in VIS26_DONE.items():
+        data = datas['l' + slug]
+        by_i = {c['i']: c for c in data['cells']}
+        limits = build._slide_limits()
+        slides = (data.get('deck') or {}).get('slides') or []
+        if not slides:
+            problems.append(f'{slug}: пустая колода')
+        for s in slides:
+            if not (s.get('title') or '').strip():
+                problems.append(f'{slug}[{s["n"]}]: пустой заголовок')
+            md = [_src(c) for c in data['cells'] if c['i'] in s['cells'] and c.get('type') == 'markdown']
+            if sum(build._text_chars(x) for x in md) != s['text_chars']:
+                problems.append(f'{slug}[{s["n"]}]: text_chars != пересчёту')
+            if s.get('layout_error'):
+                problems.append(f'{slug}[{s["n"]}]: layout_error {s.get("layout_error")}')
+            if s.get('layout') == 'hero':
+                figcells = [by_i[i] for i in s['cells'] if i in by_i and by_i[i].get('figures')]
+                if len(figcells) != 1:
+                    problems.append(f'{slug}[{s["n"]}]: hero-фигурных ячеек {len(figcells)} != 1')
+                    continue
+                cell = figcells[0]
+                aspect = (cell.get('figure_aspects') or [None])[0]
+                min_font = build._cell_figure_min_font(cell, None, None)
+                count = build._cell_figure_count(cell, None, None)
+                slot_w = (min(limits['canvas_w'] - 2 * limits['canvas_pad'],
+                              build.SLIDE_HERO_HEIGHT_FRAC * build.SLIDE_HERO_BODY_H * aspect)
+                          if aspect else None)
+                font_ok = min_font is None or (slot_w is not None
+                                               and min_font * slot_w / build.SLIDE_FIG_VB >= limits['font_min'])
+                if (s['text_chars'] > limits['hero_max_text_chars'] or aspect is None
+                        or aspect <= limits['hero_min_aspect'] or count != 1 or not font_ok):
+                    problems.append(f'{slug}[{s["n"]}]: hero-условия не выполнены '
+                                    f'(tc={s["text_chars"]}, aspect={aspect}, count={count}, min_font={min_font})')
+    for slug in sorted(VIS26_DONE):
+        m = json.loads((FIG / ('l' + slug) / 'manifest.json').read_text(encoding='utf-8'))
+        for f in m.get('figures') or []:
+            cid = f.get('cell') or ''
+            if cid.startswith(NEW_FIG_PREFIXES):
+                problems += [f'{slug}: {p}' for p in _figset_problems(FIG / ('l' + slug), cid, None, allowed)]
+    return problems
+
+
+def test_vis194_master_slide_standard(built_site):
+    """VIS-194: общие правила слайда для DONE (герои 02/01, hero-условия по данным сборки, text_chars == пересчёту,
+    непустые заголовки, нет columns_max) и новые схемы VIS-25/26 (обе темы, min_font ≥ 13, aspect 2,9231, токены)."""
+    _, manifest, datas = _env(built_site)
+    build = _mod('env_build_vis26_194', ROOT / 'env' / 'build.py')
+    got = _vis194_problems(datas, manifest, build)
+    assert got == [], got[:12]
+    # hero-условия DONE: 02 — 8 героев, 01 — 3 (факт: l01[9], l01[11], l01[15])
+    heroes = {}
+    for slug in VIS26_DONE:
+        heroes[slug] = [(s['n'], next((datas['l' + slug]['cells'][j].get('id') for j in range(len(datas['l' + slug]['cells']))
+                                      if datas['l' + slug]['cells'][j]['i'] in s['cells']
+                                      and datas['l' + slug]['cells'][j].get('figures')), None))
+                        for s in datas['l' + slug]['deck']['slides'] if s['layout'] == 'hero']
+    assert len(heroes['02']) == 8 and len(heroes['01']) == 3
+    # детекторы
+    mut = copy.deepcopy(datas)
+    mut['l01']['deck']['slides'][5]['text_chars'] += 1
+    assert _vis194_problems(mut, manifest, build), 'text_chars != пересчёту не поймано'
+    mut = copy.deepcopy(datas)
+    mut['l01']['deck']['slides'][0]['title'] = ''
+    assert _vis194_problems(mut, manifest, build), 'пустой заголовок не пойман'
+    mut = copy.deepcopy(datas)
+    mut['l01']['deck']['slides'][15]['text_chars'] = 400
+    assert _vis194_problems(mut, manifest, build), 'hero > 280 не пойман'
+    mut = copy.deepcopy(datas)
+    mut['l01']['deck']['slides'][15]['layout_error'] = 'columns_max'
+    assert _vis194_problems(mut, manifest, build), 'columns_max у DONE не пойман'
+
+
+# ---------------------------------------------------------------- VIS-195: производство
+
+def _freshness_problems(slug, figbuild, facts):
+    problems = []
+    path = FIG / slug / 'manifest.json'
+    man = json.loads(path.read_text(encoding='utf-8'))
+    nb_dir = next(COURSE.glob(slug[1:] + '.*'))
+    nb_path = nb_dir / 'lecture.ipynb'
+    nb_sha = hashlib.sha256(nb_path.read_bytes()).hexdigest()
+    if man.get('notebook_sha256') != nb_sha:
+        problems.append(f'{slug}: notebook_sha256 != sha ноутбука')
+    if man.get('tool_sha256') != facts.tool_sha():
+        problems.append(f'{slug}: tool_sha256 != sha инструмента')
+    key = figbuild._cache_key(man.get('notebook_sha256', ''), man.get('requirements_sha256', ''),
+                              man.get('tool_sha256', ''), man.get('docker_image_id', ''))
+    if man.get('cache_key') != key:
+        problems.append(f'{slug}: cache_key != _cache_key(...)')
+    if not figbuild._manifest_ok(path, key):
+        problems.append(f'{slug}: _manifest_ok == False (STALE)')
+    lesson = figbuild._find_lesson(slug)
+    problems += [f'{slug}: {p}' for p in figbuild._verify_lesson(slug, lesson, FIG / slug)]
+    for f in man.get('figures') or []:
+        for side in ('light', 'dark'):
+            p = FIG / slug / f.get(side, '')
+            if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != f.get(f'{side}_sha256'):
+                problems.append(f'{slug}: {f.get("cell")}/{side}: файл/sha не совпадает с манифестом')
+    return problems
+
+
+def _vis195_problems(figbuild, facts, report, viz):
+    problems = []
+    for slug in VIS26_DONE:
+        problems += _freshness_problems(slug, figbuild, facts)
+    if report.get('totals') != {'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206,
+                                'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
+                                'interact_ref_svg': 25, 'svg_files': 1262}:
+        problems.append(f'отчёт totals: {report.get("totals")}')
+    if (report.get('violations') or {}).get('aspect_non_d3') != {'static': 141, 'interact': 375}:
+        problems.append(f'отчёт aspect_non_d3: {(report.get("violations") or {}).get("aspect_non_d3")}')
+    if report.get('fingerprint') != viz.fingerprint_of(viz.load_manifests()):
+        problems.append('fingerprint отчёта != пересчёту')
+    return problems
+
+
+def test_vis195_master_production(built_site):
+    """VIS-195: свежесть манифестов DONE (01, 02), tool_sha256 прежний, слой VIS-26 жив и покрывает изменения,
+    ADR 0047 рев.17 / 0034 рев.11 / 0048 + VIS-26, allowlist VIS-26 (478 строк), отчёт 212/206/…/1262, aspect 144."""
+    import _facts
+    import allowlist_registry as reg
+    figbuild = _mod('fig_build_vis26_195', FIG / 'build.py')
+    viz = _mod('viz_vis26_195', TESTS / 'test_VIZ_figures.py')
+    ai = _mod('ai_vis26_195', TESTS / 'test_AI_core_untouched.py')
+    report = json.loads((ROOT / 'reports' / 'viz-figures.json').read_text(encoding='utf-8'))
+    got = _vis195_problems(figbuild, _facts, report, viz)
+    assert got == [], got[:12]
+    assert _facts.tool_sha() == '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
+    assert _facts.adr_revision(47) == 17 and _facts.adr_revision(34) == 11
+    adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
+    assert '### VIS-26' in adr48 and 'VIS-193' in adr48 and 'VIS-196' in adr48
+    adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
+    assert 'ревизия 17' in adr47.split('\n', 5)[0] or re.search(r'ревизия\s+17', '\n'.join(adr47.splitlines()[:5]))
+    assert ai.VIS26_TASK == 'VIS-26' and ai.VIS26_KEYS == ['01']
+    assert len(ai.PINNED_EDITS_VIS26['marks']) == 24 and len(ai.PINNED_EDITS_VIS26['new']) == 28
+    assert {cid for _, cid in ai.PINNED_EDITS_VIS26['new']} <= set(ai.INSERTED_CELL_IDS)
+    assert ai._pinned_vis26_layer_errors(ai.resolve_base()) == []
+    assert ai.core_files_errors(ai.resolve_base(), ROOT, keys=['01']) == []
+    env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
+    assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
+    assert len(reg.flatten(reg.BLOCKS)) == 478
+    # детекторы: подмена манифеста, отчёта, ревизии
+    man = json.loads((FIG / 'l01' / 'manifest.json').read_text(encoding='utf-8'))
+    bad = copy.deepcopy(man)
+    bad['notebook_sha256'] = '0' * 64
+    tmp = ROOT / 'site_out' / 'vis26-test-tmp'
+    tmp.mkdir(parents=True, exist_ok=True)
+    p = tmp / 'manifest-bad.json'
+    p.write_text(json.dumps(bad), encoding='utf-8')
+    assert not figbuild._manifest_ok(p, bad.get('cache_key') or ''), 'подмена notebook_sha256 манифеста не поймана'
+    bad = copy.deepcopy(report)
+    bad['totals']['static_figures'] = 211
+    assert _vis195_problems(figbuild, _facts, bad, viz), 'подмена totals отчёта не поймана'
+    bad = copy.deepcopy(report)
+    bad['fingerprint'] = '0' * 64
+    assert _vis195_problems(figbuild, _facts, bad, viz), 'подмена fingerprint не поймана'
+    assert _facts.adr_revision_of('x\n**Ревизия:** ревизия 16\n') == 16, 'детектор ревизии ADR не работает'
+
+
+# ---------------------------------------------------------------- VIS-196: границы
+
+FROZEN = ['course_viz', 'env', 'design', 'site', 'data', 'figures/runner.py', 'figures/build.py',
+          'figures/restyle.py', 'figures/restyle_gif.py', 'figures/palette.py',
+          'specs/VIS-19.md', 'specs/VIS-20.md', 'specs/VIS-22.md', 'specs/VIS-25.md',
+          'specs/VIS-27.md', 'specs/VIS-28.md', 'tests/test_B13h.py']
+REBASE_NODES = [
+    'tests/test_AI_core_untouched.py', 'tests/test_ENV40.py', 'tests/_facts.py', 'tests/test_VIS18.py',
+    'tests/test_VIS28.py', 'tests/test_VIS27.py', 'tests/test_VIS16.py', 'tests/test_VIS17.py',
+    'tests/test_VIS09f.py', 'tests/test_VIS22.py', 'tests/test_VIS25.py', 'tests/test_VIS19.py',
+    'tests/test_VIS20.py', 'tests/test_VIS09d.py', 'tests/test_VIS09e.py', 'tests/test_VIS09e.py',
+    'tests/test_VIS19.py', 'tests/test_VIS11.py', 'tests/test_VIS08a.py', 'tests/test_ENV31.py',
+    'tests/test_VIS06.py', 'tests/test_VIS07.py', 'tests/test_VIS136.py', 'tests/test_VIS13.py',
+    'tests/test_VIS15.py', 'tests/README.md', 'tests/fixtures/viz-figures-baseline.json',
+    'tests/test_VIZ_figures.py',
+]
+
+
+def _git(*args):
+    r = subprocess.run(['git', *args], cwd=ROOT, capture_output=True)
+    return r.stdout.decode('utf-8', 'replace')
+
+
+def _changed(pathspec):
+    return sorted(x for x in _git('diff', '--name-only', VIS26_BASE, '--', *pathspec).splitlines() if x)
+
+
+def test_vis196_master_boundaries(built_site):
+    """VIS-196: пакет 1 тронул только lecture.ipynb 01 (и фигуры/манифесты/тесты/ADR/спеки/отчёты из allowlist);
+    замороженные course_viz/env/design/site/data/тулчейн/specs VIS-* не тронуты; test_B13h, research/** — не тронуты;
+    assert'ы ре-бейзлайн-узлов не уменьшены; тест VIS-26 не ослаблен (мутант ловится)."""
+    changed_lec = _changed(['1. Дизайн и анализ экспериментов'])
+    l01_rel = next(COURSE.glob('01*/lecture.ipynb')).relative_to(ROOT).as_posix()
+    assert changed_lec == [l01_rel], f'тронуты другие занятия: {changed_lec}'
+    assert not any('practice.ipynb' in x for x in changed_lec)
+    frozen = _changed(FROZEN)
+    assert frozen == [], f'замороженные пути тронуты: {frozen}'
+    assert _changed(['research']) == [], 'research/** тронут'
+    # ре-бейзлайн-узлы: assert'ы не удалены (число вхождений assert не уменьшилось к базе)
+    for rel in sorted(set(REBASE_NODES)):
+        cur = (ROOT / rel).read_text(encoding='utf-8', errors='replace') if (ROOT / rel).is_file() else ''
+        base = _git('show', f'{VIS26_BASE}:{rel}')
+        if base:
+            assert len(re.findall(r'\bassert\b', cur)) >= len(re.findall(r'\bassert\b', base)), rel
+    # изменения тестов — только узлы §5.8 и файлы VIS-26
+    tests_changed = _changed(['tests'])
+    allowed_tests = {
+        'tests/test_VIS26.py', 'tests/test_VIS26_01.py', 'tests/test_AI_core_untouched.py', 'tests/test_ENV40.py',
+        'tests/_facts.py', 'tests/test_VIS18.py', 'tests/test_VIS28.py', 'tests/test_VIS27.py',
+        'tests/test_VIS16.py', 'tests/test_VIS17.py', 'tests/test_VIS09f.py', 'tests/test_VIS22.py',
+        'tests/test_VIS25.py', 'tests/test_VIS19.py', 'tests/test_VIS20.py', 'tests/test_VIS09d.py',
+        'tests/test_VIS09e.py', 'tests/test_VIS11.py', 'tests/test_VIS08a.py', 'tests/test_ENV31.py',
+        'tests/test_VIS07.py', 'tests/test_VIS06.py', 'tests/test_VIS136.py', 'tests/test_VIS13.py',
+        'tests/test_VIS15.py', 'tests/README.md', 'tests/fixtures/viz-figures-baseline.json',
+        'tests/test_VIZ_figures.py',
+    }
+    outside = sorted(x for x in tests_changed if x not in allowed_tests)
+    assert outside == [], f'изменены тесты вне §5.8/§5.9: {outside}'
+    # неизменность фактов чтения: 512 / 30 / TOC 21
+    _, manifest, datas = _env(built_site)
+    assert sum(l['slides'] for l in manifest['lessons']) == 512
+    assert len(datas['l01']['slides']) == 30
+    assert len(_blocks(datas['l01'])) == 21
+    # пакетный тест тоже на месте
+    assert (TESTS / 'test_VIS26_01.py').is_file()

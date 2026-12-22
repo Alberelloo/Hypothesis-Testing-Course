@@ -325,3 +325,56 @@ min_font ≥ 13,0, цвета — только `cv.color(...)` + `'black'` (rest
 
 Исторические факты VIS-19/20/22 сохранены выше как исторические; текущие числа — только в этом дополнении и
 ADR 0047 D8 (ревизия 16) / ADR 0034 D3.1 (ревизия 10).
+
+### VIS-26 (2026-12-22): раскатка колод — лекция 01
+
+Пакет 1 программы VIS-26 (`specs/VIS-26.md` §5): колода 01 «Статистика в Python. Бутстреп» — **26 слайдов**
+(1 title + 22 text + 3 hero), **119 ячеек**, **52 метки** `metadata.slideshow` (26 slide + 26 fragment), 25 новых
+markdown-тезисов (§5.4 дословно) и 3 новые code-схемы matplotlib (`vis26-01-fig-resample`, `vis26-01-fig-ci`,
+`vis26-01-fig-tboot`). Чтение 01 — 30 слайдов, TOC 01 — 21 блок (17 требуемых + 4 служебных), непокрытых 0.
+Корпус после пакета 1: чтение **512**, колода **504**, layouts **181/36/274/13**, героев **13** (3 у l01:
+`l01[9]` `sMhHp7OSHyG4`, `l01[11]` `c60`, `l01[15]` `vis26-01-fig-tboot` + прежние 10).
+
+Факт перевыгонки: позиционный id id-less ячеек после 12 вставок перед ними — `c48` → `c60` (фигура), `c46` → `c58`
+(interact); файлы байт-в-байт (git видит R100), манифест l01 — 17 записей, interact 1 набор / 21 кадр.
+
+| n | Титул | layout | Ячейки |
+|---:|---|---|---|
+| 0 | 01. Статистика в Python. Бутстреп | title | `#0` md H1 |
+| 1 | Вводная (необязательная) часть: Статистика в Python | text | `V_4R2YA10pzJ` slide → `vis26-01-intro` |
+| 2 | Создаём датафрейм | text | `bdXlcecncjKP` slide → `vis26-01-frame` |
+| 3 | Дискретные и Непрерывные переменные | text | `IAFEk_LnGOL2` slide → `vis26-01-vars` → `nXpHz8_18cXK` |
+| 4 | Возраст и доход: два типа распределения | text | `vis26-01-vars-plot` slide → `-9v9yTeR8pvy` |
+| 5 | Метрики | text | `fhVWK53A9CRr` slide → `vis26-01-metrics` |
+| 6 | Визуализации | text | `fUhlHgHh4qoH` slide → `vis26-01-viz` → `Gf7CoFW24qyR` |
+| 7 | Задачки | text | `OdOF0MnQ1JC6` slide → `vis26-01-puzzles` |
+| 8 | Основная часть: Бутстреп (Bootstrap) | text | `5Zc-DEqr0dMS` slide → `vis26-01-boot-idea` → `vis26-01-fig-resample` |
+| 9 | Эмпирическая Функция Распределения (ЭФР) | hero | `0dofwq8UmFaN` slide → `vis26-01-ecdf` → `sMhHp7OSHyG4` |
+| 10 | Наивный Бутстреп | text | `TP8g1455mBgE` slide → `vis26-01-naive` |
+| 11 | B и n: что на что влияет | hero | `vis26-01-bn` slide → `c60` |
+| 12 | Три способа построить 95% ДИ | text | `vis26-01-ci-types` slide → `vis26-01-fig-ci` |
+| 13 | Покрытие: доверяй, но проверяй | text | `vis26-01-ci-coverage` slide |
+| 14 | Когда наивный бутстреп не работает | text | `vis26-01-naive-breaks` slide |
+| 15 | Бутстреп t-статистики | hero | `dL1uS1m6lRPu` slide → `vis26-01-tboot` → `vis26-01-fig-tboot` |
+| 16 | Бутстреп в бутстрепе | text | `iu3BvJosDBxp` slide → `vis26-01-double` → `rWVQEMQKDMKY` |
+| 17 | Парный Бутстреп (Paired Bootstrap) | text | `NGPHA_yo05aD` slide → `vis26-01-paired` → `1sHUYctqGG6B` |
+| 18 | Дикий Бутстреп (Wild Bootstrap) | text | `jxH5cMfF7wrh` slide → `vis26-01-wild` → `weAzxvhS7ymZ` |
+| 19 | Гетероскедастичность: покрытие 95% ДИ | text | `vis26-01-cov-reg` slide |
+| 20 | Пуассоновский Бутстреп (Poisson Bootstrap) | text | `z5V72edZ78ei` slide → `vis26-01-poisson` → `M39Ha70c7zkY` |
+| 21 | Бутстреп в A/B-тесте | text | `vis26-01-ab` slide |
+| 22 | Бутстреп против Уэлча: что показал пример | text | `vis26-01-ab-results` slide |
+| 23 | A/A-проверка бутстрепа | text | `vis26-01-aa` slide |
+| 24 | Какой бутстреп когда применять | text | `vis26-01-which` slide |
+| 25 | Заключение | text | `vis26-01-conclusion` slide |
+
+3 новые схемы — figsize (15, 5), полнополотный bbox (aspect 2,9231 ∈ D3), min_font 15,0 ≥ 13,0, цвета — токены
+`cv.color(...)` + `'black'`, русские подписи, без легенд-боксов; F2/F3 берут числа из переменных c52/c60 лекции.
+
+**Соответствие VIS-26 (пакет 1): правило → механизм → инвариант → тест:**
+
+| Правило VIS-26 | Механизм | Инвариант | Тест |
+|---|---|---|---|
+| полнота блоков оглавления, DONE/DEBT | `tests/test_VIS26.py` (VIS26_DONE/DEBT/ALIASES) | VIS-193 | `tests/test_VIS26.py::VIS-193` |
+| стандарт слайда, 3 схемы, NUMBER-карта | 25 md + 3 code, NUM_SOURCES | VIS-194 | `tests/test_VIS26_01.py::VIS-194.01` |
+| 119 ячеек, 95 id, 52 метки, слой VIS-26 | `PINNED_EDITS_VIS26` 0/24/28, INSERTED_CELL_IDS +28 | VIS-195 | `tests/test_VIS26_01.py::VIS-195.01` |
+| границы, реестр, ADR 17/11 | allowlist VIS-26, frozen bytes | VIS-196 | `tests/test_VIS26_01.py::VIS-196.01` |

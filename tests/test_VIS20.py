@@ -33,13 +33,13 @@ SPEC = 'aadbfe4'   # коммит спеки VIS-20
 PILOT_DECK = {'l02': 28, 'l16': 16}   # VIS-25: колода 02 по плану заказчика
 READING_PILOT = {'l02': 30, 'l16': 18}
 READING_TOTAL = 512
-DECK_TOTAL = 508
+DECK_TOTAL = 504
 CELLS = {'l02': 149, 'l16': 85}
 MARKED = {'l02': 64, 'l16': 36}
-LAYOUTS_TOTAL = {'title': 194, 'columns': 38, 'text': 266, 'hero': 10}
+LAYOUTS_TOTAL = {'title': 181, 'columns': 36, 'text': 274, 'hero': 13}
 LAYOUTS_PILOT = {'l02': {'title': 1, 'columns': 0, 'text': 19, 'hero': 8},
                  'l16': {'title': 2, 'columns': 0, 'text': 12, 'hero': 2}}
-HEROES = [('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
+HEROES = [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
           ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
           ('l02', 8, 'c15'), ('l02', 9, 'c18'), ('l02', 14, '2GdBVwDU2DAP'), ('l02', 24, 'c100'),
           ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')]   # VIS-25: 10 героев

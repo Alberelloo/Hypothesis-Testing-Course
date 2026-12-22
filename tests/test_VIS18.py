@@ -502,7 +502,7 @@ def test_vis156_corpus_counts_and_consumers():
     c = _facts.corpus()
     assert c['lessons'] == 24
     assert c['reading_slides'] == 512
-    assert c['deck_slides_total'] == 508
+    assert c['deck_slides_total'] == 504
     assert c['pilot_deck'] == {'l02': 28, 'l16': 16}
     assert c['pilot_reading'] == {'l02': 30, 'l16': 18}
     mods = [importlib.import_module(name) for name in

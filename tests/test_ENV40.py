@@ -2,7 +2,7 @@
 
 Дефекты (IMPROVEMENT-BACKLOG.md, блок «ENV-40/41 · Оглавление: структура и ширина»): (1) `headingOf` в
 env/js/read.js смотрел только первую строку markdown-ячейки — заголовок после пустой строки или абзаца терялся
-из оглавления (л01, ячейка 80 «Бутстреп в A/B-тесте»); (2) глубина пункта считалась по абсолютному уровню
+из оглавления (л01, ячейка 80 «Бутстреп в A/B-тесте» на базе ENV-40; после VIS-26 — 106); (2) глубина пункта считалась по абсолютному уровню
 заголовка (`min(level, 4) - 1`) — без h1 всё оглавление уходило на уровень вправо, а h4 под h3 стоял глубже
 независимо от структуры.
 
@@ -12,9 +12,9 @@ env/js/read.js смотрел только первую строку markdown-я
  B. Глубина пунктов — относительно структуры занятия: заголовок без предка — 0; заголовок глубже родителя —
     ровно на один уровень ниже, даже если уровень разметки пропущен (h2 → h4: 0 → 1); показ — не глубже
     третьего уровня (0..2), глубже — на уровне 2 с пометкой.
- C. л01 после правки ячейки 62 (`####` → `###`): «Бутстреп в бутстрепе» и «Бутстреп t-статистики» — один
+ C. л01 после правки ячейки 62 (`####` → `###`; после VIS-26 — ячейка 80): «Бутстреп в бутстрепе» и «Бутстреп t-статистики» — один
     уровень в данных занятия и в оглавлении страницы.
-  D. Правка ENV-40 в ноутбуке л01 — ровно одна: ячейка 62, `#### Бутстреп в бутстрепе` → `### …`. В том же ноутбуке
+  D. Правка ENV-40 в ноутбуке л01 — ровно одна: ячейка 62 (база ENV-40; после VIS-26 — 80), `#### Бутстреп в бутстрепе` → `### …`. В том же ноутбуке
      правится соседняя задача ENV-42a, поэтому коммит ENV-40 собран скриптом (HEAD + одна строка) и после коммита
      проверяется сам коммит: он меняет ноутбук относительно родителя только в source ячейки 62. Манифест figures/l01
      согласован с ноутбуком и в рабочем дереве, и в коммите; ключ кэша — по функциям figures/build.py.
@@ -44,7 +44,8 @@ from test_ENV26 import _evaluate, _headless, _settle, _static_server, _wait
 L01_REL = "1. Дизайн и анализ экспериментов/01. Статистика в Python. Бутстрап/lecture.ipynb"
 L01_NB = ROOT / L01_REL
 L01_MANIFEST = ROOT / "figures" / "l01" / "manifest.json"
-L01_CELL = 62
+L01_CELL = 80           # текущий индекс ячейки «Бутстреп в бутстрепе» после вставок VIS-26 (на базе ENV-40 — 62)
+ENV40_CELL = 62         # индекс той же ячейки в историческом коммите ENV-40
 SOLUTION_ROLES = ("solution", "check", "discussion")  # PRACTICE_SOLUTION_ROLES в render.js
 MAX_DEPTH = 2
 
@@ -135,13 +136,14 @@ def _load(rel):
 # ---------------------------------------------------------------- A: заголовок ищется по всей ячейке
 
 def test_a_heading_beyond_first_line_is_in_toc(built_site):
-    """(а) Заголовок не в первой строке ячейки попадает в оглавление (синтетика + реальная л01, ячейка 80)."""
+    """(а) Заголовок не в первой строке ячейки попадает в оглавление (синтетика + реальная л01; ячейка 106
+    после вставок VIS-26, на базе ENV-40 — 80)."""
     assert heading_of("\n\n### Второй строкой\n\nТекст.")["text"] == "Второй строкой"
     assert heading_of("Абзац.\n\n## После абзаца")["level"] == 2
     assert heading_first_line("\n\n### Второй строкой") is None  # прежнее правило его теряло
     item, data = next((it, d) for it, d in _lessons(built_site) if it["slug"] == "l01")
     entry = [e for e in toc_entries(data, item.get("practice")) if e["text"] == "Бутстреп в A/B-тесте"]
-    assert len(entry) == 1 and entry[0]["i"] == 80 and entry[0]["line"] > 0
+    assert len(entry) == 1 and entry[0]["i"] == 106 and entry[0]["line"] > 0
 
 
 def test_a_headings_inside_code_and_math_are_skipped():
@@ -233,10 +235,10 @@ def test_d_l01_edit_is_only_cell62_heading():
             if line.split("\t", 1)[1].startswith("ENV-40")]
     was_nb = _nb_at(mine[0] + "^" if mine else "HEAD")
     commit_nb = _nb_at(mine[0]) if mine else cur
-    assert _src(commit_nb["cells"][L01_CELL]) == now, "в коммите ENV-40 ячейка 62 — `### Бутстреп в бутстрепе`"
-    assert _src(was_nb["cells"][L01_CELL]) == "#### " + now[4:], "в ячейке 62 меняется только уровень заголовка"
+    assert _src(commit_nb["cells"][ENV40_CELL]) == now, "в коммите ENV-40 ячейка 62 — `### Бутстреп в бутстрепе`"
+    assert _src(was_nb["cells"][ENV40_CELL]) == "#### " + now[4:], "в ячейке 62 меняется только уровень заголовка"
     if mine:
-        assert _changed_cells(was_nb, commit_nb) == [(L01_CELL, "source")], "коммит ENV-40 меняет и другое"
+        assert _changed_cells(was_nb, commit_nb) == [(ENV40_CELL, "source")], "коммит ENV-40 меняет и другое"
 
 
 def test_d_l01_manifest_matches_notebook(tmp_path):
@@ -399,7 +401,7 @@ def _link(i, entry):
 
 
 def test_headless_l01_toc(browser, built_site):
-    """Страница read.html#l01: в оглавлении есть «Бутстреп в A/B-тесте», и ссылка ведёт на сам заголовок (head-80);
+    """Страница read.html#l01: в оглавлении есть «Бутстреп в A/B-тесте», и ссылка ведёт на сам заголовок (head-106);
     «Бутстреп в бутстрепе» и «Бутстреп t-статистики» — один уровень (toc-l2, без пометки «глубже»); весь список —
     как в данных занятия: заголовок не в начале ячейки ведёт на элемент заголовка в своей ячейке, в начале — на
     обёртку ячейки (титульная ячейка л01 содержит план занятия и показывается в теле); мёртвых ссылок нет."""
@@ -411,9 +413,9 @@ def test_headless_l01_toc(browser, built_site):
         facts = _evaluate(browser, TOC_FACTS)
         targets = _evaluate(browser, TOC_TARGETS)
     by_text = {text: (href, cls, deep, alive) for href, cls, text, deep, alive in facts}
-    assert by_text["Бутстреп в A/B-тесте"][0] == "#head-80" and by_text["Бутстреп в A/B-тесте"][3]
+    assert by_text["Бутстреп в A/B-тесте"][0] == "#head-106" and by_text["Бутстреп в A/B-тесте"][3]
     a, b = by_text["Бутстреп в бутстрепе"], by_text["Бутстреп t-статистики"]
-    assert a[0] == "#cell-62" and a[1] == b[1] == "toc-l2" and a[2] is None and b[2] is None
+    assert a[0] == "#cell-80" and a[1] == b[1] == "toc-l2" and a[2] is None and b[2] is None
     assert [f[0] for f in facts] == [_link(e["i"], e) for e in entries]
     # каждая цель — в своей ячейке; заголовок не в начале ячейки — элемент H1–H6 с тем же текстом, что пункт
     assert [t[2] for t in targets] == [e["i"] for e in entries]

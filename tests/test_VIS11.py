@@ -243,8 +243,12 @@ def vis84_problems(adr34, build_src):
         problems.append('в текущих фактах D3.1 остались устаревшие числа VIS-19')
     if '851,6' in cur_facts or '194/38/266/4' in cur_facts or 'hero в корпусе 4' in cur_facts:
         problems.append('в текущих фактах D3.1 остались устаревшие числа VIS-20')
-    for phrase in ('02/16 marked', '28/16', '64/36', 'hero в корпусе 10', '194/38/266/10', '1824', '860,8',
-                   '508', '512', '149/85', 'l16[15]', 'l02[24]', 'c100', 'section'):
+    if ('194/38/266/10' in cur_facts or 'hero в корпусе 10' in cur_facts
+            or '`deck_slides` — 508' in cur_facts):
+        problems.append('в текущих фактах D3.1 остались устаревшие числа VIS-25')
+    for phrase in ('02/16 marked', '28/16', '64/36', 'hero в корпусе 13', '181/36/274/13', '1824', '860,8',
+                   '504', '512', '119', '52', 'l01[11]', 'c60', 'l01[15]', 'vis26-01-fig-tboot',
+                   'PINNED_EDITS_VIS26', 'section'):
         if phrase not in d31:
             problems.append(f'в D3.1 нет «{phrase}»')
     if 'футер = строка навигации' not in d31.lower():
@@ -627,30 +631,30 @@ def test_vis84_detectors_mutants_are_caught():
     assert mutant != adr34
     assert any('marked' in p or 'M' in p for p in vis84_problems(mutant, build))
     # (4) шапка не «ревизия 7» (возврат к 6)
-    mutant = adr34.replace('(ревизия 10 [product-architecture.md]', '(ревизия 9 [product-architecture.md]', 1)
+    mutant = adr34.replace('(ревизия 11 [product-architecture.md]', '(ревизия 10 [product-architecture.md]', 1)
     assert mutant != adr34
-    assert any('ревизия 10' in p for p in vis84_problems(mutant, build))
+    assert any('ревизия 11' in p for p in vis84_problems(mutant, build))
     # (5) нет пометки «что меняется относительно ревизии 3»
     mutant = adr34.replace('8. **Что меняется относительно ревизии 3:**', '8. **Без пометки:**', 1)
     assert mutant != adr34
     assert any('Что меняется' in p for p in vis84_problems(mutant, build))
     # (6) нет числа 503 / возврат устаревшего 500 в текущие факты
-    mutant = adr34.replace(d31, d31.replace('508', 'пятьсот'), 1)
+    mutant = adr34.replace(d31, d31.replace('504', 'пятьсот', 1), 1)
     assert mutant != adr34
-    assert any('508' in p for p in vis84_problems(mutant, build))
-    mutant = adr34.replace(d31, d31.replace('`deck_slides` — 508', '`deck_slides` — 500', 1), 1)
+    assert any('504' in p for p in vis84_problems(mutant, build))
+    mutant = adr34.replace(d31, d31.replace('`deck_slides` — 504', '`deck_slides` — 500', 1), 1)
     assert mutant != adr34
     assert any('устаревшие' in p or '500' in p for p in vis84_problems(mutant, build))
     # (6b) нет 44/23 и hero в корпусе 4/раскладок/слота
     mutant = adr34.replace(d31, d31.replace('64/36', '44/23'), 1)
     assert mutant != adr34
     assert any('64/36' in p or 'устаревшие' in p for p in vis84_problems(mutant, build))
-    mutant = adr34.replace(d31, d31.replace('hero в корпусе 10', 'hero в корпусе 3'), 1)
+    mutant = adr34.replace(d31, d31.replace('hero в корпусе 13', 'hero в корпусе 3', 1), 1)
     assert mutant != adr34
-    assert any('hero в корпусе 10' in p for p in vis84_problems(mutant, build))
-    mutant = adr34.replace(d31, d31.replace('194/38/266/10', '202/38/259/4'), 1)
+    assert any('hero в корпусе 13' in p or 'устаревшие' in p for p in vis84_problems(mutant, build))
+    mutant = adr34.replace(d31, d31.replace('181/36/274/13', '202/38/259/4', 1), 1)
     assert mutant != adr34
-    assert any('194/38/266/10' in p or 'устаревшие' in p for p in vis84_problems(mutant, build))
+    assert any('181/36/274/13' in p or 'устаревшие' in p for p in vis84_problems(mutant, build))
     mutant = adr34.replace(d31, d31.replace('860,8', '790,4'), 1)
     assert mutant != adr34
     assert any('860,8' in p or 'устаревшие' in p for p in vis84_problems(mutant, build))

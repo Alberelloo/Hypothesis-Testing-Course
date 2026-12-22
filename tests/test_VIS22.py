@@ -32,8 +32,8 @@ END28 = '76423b4'         # VIS-28: закрытие тестов (отчёт т
 # VIS-27: outputs-only чистка 5 ячеек l02 (tqdm-чанки, \r-затирания, warning Tight layout); source/metadata не тронуты.
 VIS27_L02_OUTPUT_CELLS = {'iGIwYXzdEJtL', 'JNAjYPDtFpqr', 'wSztvHafQ2z0', 'Cqjv9hNrZXpa', 'ccHNAKI-eeR2'}
 
-LAYOUTS_TOTAL = {'title': 194, 'columns': 38, 'text': 266, 'hero': 10}
-HEROES = [('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
+LAYOUTS_TOTAL = {'title': 181, 'columns': 36, 'text': 274, 'hero': 13}
+HEROES = [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
           ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
           ('l02', 8, 'c15'), ('l02', 9, 'c18'), ('l02', 14, '2GdBVwDU2DAP'), ('l02', 24, 'c100'),
           ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')]
@@ -911,7 +911,7 @@ def test_vis181_legends_outside_static(built_site):
     viewBox, не накрывает текст, однострочные тексты не налезают; c15/c18/l16-fisher-region — легенд нет; число
     легенд и наборы подписей (html.unescape) равны эталонным; sha SVG == манифесту, min_font ≥ 13,0, aspect == SVG;
     _recompute_layouts по 24 == данные, layouts 194/38/265/5, герои 5, c100 hero, l16[13] text; отчёт свежий
-    (aspect_non_d3.static 141, totals 203/197/6/35/400/25/1244/23, fingerprint == пересчёту), preview == render().
+    (aspect_non_d3.static 141, totals 212/206/6/35/400/25/1262/23, fingerprint == пересчёту), preview == render().
     Детекторы: старый χ² (HEAD) — красный, мутанты нового SVG — красные, _deck_layout-мутант funnel — ловится."""
     t17 = _t17()
     build = _load_build()
@@ -984,9 +984,9 @@ def test_vis181_legends_outside_static(built_site):
     report = json.loads((ROOT / 'reports' / 'viz-figures.json').read_text(encoding='utf-8'))
     import test_VIZ_figures as viz
     assert report['fingerprint'] == viz.fingerprint_of(viz.load_manifests())
-    assert report['totals'] == {'lessons_with_figures': 23, 'static_figures': 209, 'static_svg': 203,
+    assert report['totals'] == {'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206,
                                 'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
-                                'interact_ref_svg': 25, 'svg_files': 1256}, report['totals']
+                                'interact_ref_svg': 25, 'svg_files': 1262}, report['totals']
     assert report['violations']['aspect_non_d3'] == {'static': 141, 'interact': 375}, report['violations']
     assert report['violations']['foreign_color'] == {'static': 40, 'interact': 42}
     assert report['violations']['kegel'] == {'static': 0, 'interact': 0} and report['violations']['missing_paragraph'] == 0
@@ -1062,20 +1062,21 @@ def _adr_problems():
     import _facts
     problems = []
     rev47, rev34 = _facts.adr_revision(47), _facts.adr_revision(34)
-    if rev47 != 16:
-        problems.append(f'adr_revision(47) = {rev47} != 16')
-    if rev34 != 10:
-        problems.append(f'adr_revision(34) = {rev34} != 10')
+    if rev47 != 17:
+        problems.append(f'adr_revision(47) = {rev47} != 17')
+    if rev34 != 11:
+        problems.append(f'adr_revision(34) = {rev34} != 11')
     adr47 = ADR47.read_text(encoding='utf-8')
     adr34 = ADR34.read_text(encoding='utf-8')
     adr48 = ADR48.read_text(encoding='utf-8')
     head47 = '\n'.join(adr47.splitlines()[:5])
-    if 'ревизия 16' not in head47:
-        problems.append('ADR 0047: шапка не ревизия 16')
+    if 'ревизия 17' not in head47:
+        problems.append('ADR 0047: шапка не ревизия 17')
     d8 = adr47.split('### D8', 1)[1].split('## Альтернативы', 1)[0] if '### D8' in adr47 else ''
     for tok in ('15 переменных', '48', '32', '20', '0,5', '860,8', 'slot_w = min(1824, 0,65·body_h·aspect)',
                 'полы', '28', 'lead', 'measure_chars', 'var(--slide-font-body)', 'футер', 'строка навигации',
-                'fill.min_ratio', 'VIS-177', 'VIS-182', 'VIS-25', 'c100', '194/38/266/10', 'героев 10'):
+                'fill.min_ratio', 'VIS-177', 'VIS-182', 'VIS-25', 'c100', '194/38/266/10', 'героев 10',
+                'VIS-26', '181/36/274/13', 'героев 13', 'PINNED_EDITS_VIS26', '119 ячеек', '52 метки'):
         if tok not in d8:
             problems.append(f'ADR 0047 D8: нет «{tok}»')
     for old in ('17 переменных', 'body_h = 851,6', '`font.title` 56', '`font.lead` 40'):
@@ -1086,13 +1087,15 @@ def _adr_problems():
         problems.append('ADR 0047: нет строки 15 истории (D8, VIS-22)')
     if not re.search(r'^\|\s*16\s*\|\s*2026-12-22\s*\|[^\n]*D8[^\n]*VIS-25', hist, re.M):
         problems.append('ADR 0047: нет строки 16 истории (D8, VIS-25)')
-    if not re.search(r'VIS-25:[^\n]*принято \(ревизия 16\), D1–D8', adr47.split('## Инварианты', 1)[1]):
-        problems.append('ADR 0047: строка VIS-25 не на ревизии 16')
-    if 'ревизия 10' not in '\n'.join(adr34.splitlines()[:5]):
-        problems.append('ADR 0034: шапка не ревизия 10')
+    if not re.search(r'^\|\s*17\s*\|\s*2026-12-22\s*\|[^\n]*D8[^\n]*VIS-26', hist, re.M):
+        problems.append('ADR 0047: нет строки 17 истории (D8, VIS-26)')
+    if not re.search(r'VIS-25:[^\n]*принято \(ревизия 17\), D1–D8', adr47.split('## Инварианты', 1)[1]):
+        problems.append('ADR 0047: строка VIS-25 не на ревизии 17')
+    if 'ревизия 11' not in '\n'.join(adr34.splitlines()[:5]):
+        problems.append('ADR 0034: шапка не ревизия 11')
     d31 = adr34.split('### D3.1', 1)[1].split('### D4', 1)[0] if '### D3.1' in adr34 else ''
-    for tok in ('860,8', '194/38/266/10', 'hero в корпусе 10', 'l02[24]', 'c100', 'футер = строка навигации',
-                '508', '512', '149/85', '64/36', '28/16'):
+    for tok in ('860,8', '181/36/274/13', 'hero в корпусе 13', 'l01[11]', 'c60', 'l01[15]', 'vis26-01-fig-tboot',
+                'футер = строка навигации', '504', '512', '119 ячеек', '52 метки', '64/36', '28/16'):
         if tok == 'футер = строка навигации':
             if tok not in d31.lower():
                 problems.append(f'ADR 0034 D3.1: нет «{tok}»')
@@ -1110,9 +1113,9 @@ def _adr_problems():
 
 
 def test_vis182_cascade_boundaries_adr():
-    """VIS-182: ADR 0047 рев. 15 (D8 с новыми числами, строка 15, VIS-22 — ревизия 15), ADR 0034 рев. 9 (D3.1:
-    860,8, 194/38/265/5, герои 5, футер-строка), ADR 0048 — дополнение VIS-22; реестр: блок VIS-22 из 4 строк перед
-    VIS-18 (после VIS-17), 474 строки (VIS-28 → VIS-27 перед VIS-18), FROZEN без VIS-22/VIS-27; test_ENV01 — те же 4 строки; границы: дифф коммитов
+    """VIS-182: ADR 0047 рев. 17 (D8: VIS-25/VIS-26), ADR 0034 рев. 11 (D3.1: 860,8, 181/36/274/13, герои 13,
+    футер-строка), ADR 0048 — дополнения VIS-22/VIS-25/VIS-26; реестр: 478 строк (VIS-26 → перед VIS-18;
+    VIS-28 → VIS-27 → VIS-26 → VIS-18), FROZEN без VIS-22/VIS-26/VIS-27; test_ENV01 — те же 4 строки; границы: дифф коммитов
     `VIS-22:` ⊆ разрешённых путей §4, запрещённые пути не тронуты, tool_sha() == 732dc7b6…1458, TOOL_FILES/
     runner/build.py/course_viz/render.js/read.js/site/** байт-равны базе, чужие ноутбуки байт-равны; в 02/16
     изменены только ячейки слоя VIS-22 (source) + outputs фигурных; metadata.slideshow не изменён; ядро 03/07/12/15/
@@ -1127,13 +1130,14 @@ def test_vis182_cascade_boundaries_adr():
     reg22 = dict(reg.BLOCKS) if isinstance(reg.BLOCKS, dict) else {k: v for k, v in reg.BLOCKS}
     names = [b[0] for b in reg.BLOCKS] if not isinstance(reg.BLOCKS, dict) else list(reg.BLOCKS)
     assert names.index('VIS-17') < names.index('VIS-22') < names.index('VIS-25') < names.index('VIS-28') \
-        < names.index('VIS-27') < names.index('VIS-18'), names
+        < names.index('VIS-27') < names.index('VIS-26') < names.index('VIS-18'), names
     assert 'VIS-22' not in reg.FROZEN and 'VIS-27' not in reg.FROZEN and 'VIS-28' not in reg.FROZEN
+    assert 'VIS-26' not in reg.FROZEN
     total = len(reg.flatten(reg.BLOCKS)) if hasattr(reg, 'flatten') else None
-    assert total == 474, total
+    assert total == 478, total
     # test_VIS18 пины
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
-    assert '474' in t18
+    assert '478' in t18
     # test_VIS22 без литерала «slides N»
     import test_ENV68 as env68
     assert not env68.slides_literal_lines((TESTS / 'test_VIS22.py').read_text(encoding='utf-8'))
@@ -1229,9 +1233,9 @@ def test_vis182_cascade_boundaries_adr():
     adr47 = ADR47.read_text(encoding='utf-8')
     adr34 = ADR34.read_text(encoding='utf-8')
     adr48 = ADR48.read_text(encoding='utf-8')
-    assert _adr_problems_with(adr47.replace('ревизия 16', 'ревизия 15', 1), adr34, adr48), \
+    assert _adr_problems_with(adr47.replace('ревизия 17', 'ревизия 16', 1), adr34, adr48), \
         'предыдущая ревизия ADR 0047 не поймана'
-    assert _adr_problems_with(adr47, adr34.replace('ревизия 10', 'ревизия 9', 1), adr48), \
+    assert _adr_problems_with(adr47, adr34.replace('ревизия 11', 'ревизия 10', 1), adr48), \
         'предыдущая ревизия ADR 0034 не поймана'
     mut = env01.replace('    r"^tests/test_VIS22\\.py$",\n', '', 1)
     assert mut != env01 and reg.block_problems(mut, 'VIS-22'), 'удаление строки VIS-22 не поймано'
@@ -1245,9 +1249,9 @@ def _adr_problems_with(adr47, adr34, adr48):
     problems = []
     rev47, rev34 = _facts.adr_revision(47), _facts.adr_revision(34)
     head47 = '\n'.join(adr47.splitlines()[:5])
-    if 'ревизия 16' not in head47 or rev47 != 16:
+    if 'ревизия 17' not in head47 or rev47 != 17:
         problems.append('ADR 0047: шапка/ревизия')
-    if 'ревизия 10' not in '\n'.join(adr34.splitlines()[:5]) or rev34 != 10:
+    if 'ревизия 11' not in '\n'.join(adr34.splitlines()[:5]) or rev34 != 11:
         problems.append('ADR 0034: шапка/ревизия')
     if '### VIS-22' not in adr48:
         problems.append('ADR 0048: нет VIS-22')
