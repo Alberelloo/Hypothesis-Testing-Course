@@ -282,8 +282,14 @@ tests/test_ENV13.py tests/test_ENV21.py tests/test_ENV09.py tests/test_ENV51.py 
   падает `NotebookTimeout: ячейка 2, id=fw: таймаут ячейки (cell). лимит 5 с` (`Timeout waiting for execute reply (5s)`):
   тест исполняет собственный синтетический ноутбук (`fw`) с лимитом 5 с на ячейку; медленный старт ядра на этой
   машине, к l06 отношения не имеет (файл не менялся).
-- Группа D (не-мета-тесты; из неё исключены 6 тяжёлых тестов, запускающих полный `pytest -m "not slow"` как
-  подпроцесс — `test_inv_5_full_non_slow_suite_exit_zero`, `test_inv_5_consumer_tests_pass`,
-  `test_inv_5_not_slow_suite_has_no_named_reds`, `test_r2_inv_3_q08_mechanism_and_detector`,
-  `test_r2_inv_7_inv5_timeout_5400`, `test_inv_6_site_builds_and_b01_b05_suites_green`; полный быстрый прогон
-  требует часов и Docker/сети) — итог см. в финальной строке отчёта после завершения.
+- Группа D (`test_B04/Q11/Q16/Q08/Q17/V15/B06a/B06b/VIS14/ENV01/VIZ_figures`) с `-m "not slow"`:
+  **`8 failed, 231 passed, 38 deselected, 2 warnings in 322.44s`**. Красные — вне диффа пакета 6 / среда:
+  `test_Q08.py` (3: закреплённый Python в `.venv-tests` — 3.13 вместо 3.12; `UnicodeDecodeError` подпроцесса на Windows),
+  `test_Q17.py` (2: `UnicodeDecodeError`/subprocess-среда), `test_B06a::test_inv_6_site_builds_and_b01_b05_suites_green`
+  (мета-тест полной сборки/под-наборов), `test_B06b::test_inv_1_conditional[16-…]` (предсуществующее: ячейка 47
+  ноутбука 16 без «глобальн», ноутбук 16 не трогали), `test_VIS14::test_vis122_env31_guard_matches_fact`
+  (предсуществующее: ENV31 `NEAR_MISSES` содержит `('l01','c60')` после R100-переименования VIS-26 пакета 1, а
+  тест ждёт `('l01','c48')`; l06 не участвует). 38 `slow` (исполнение ноутбуков/сетевые) не запускались — вне
+  лёгкого контура; полный `pytest -m "not slow"`-подпроцесс из мета-тестов Q11/Q16/Q17/B06a не доводился (часы).
+  Ранее без `-m "not slow"` тот же набор уходил в долгие kernel-тесты и был остановлен по таймауту среды (не из-за
+  ошибок пакета).
