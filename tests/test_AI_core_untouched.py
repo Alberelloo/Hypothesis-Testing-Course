@@ -3214,7 +3214,7 @@ PINNED_EDITS_VIS26 = {
                                "sha256": "3f38d61794558c224fccdcc8129865c4b62ac0e7dbb1c623d20509d655e20d5b",
                                "metadata": {"id": "vis26-01-boot-idea", "slideshow": {"slide_type": "fragment"}}},
         ("01", "vis26-01-fig-resample"): {"task": VIS26_TASK, "after": "vis26-01-boot-idea", "cell_type": "code",
-                               "sha256": "a834527a14c6e88d93b62cc6e11bba93a5f03c7ff9c223629bae1d577feeb4d3",
+                               "sha256": "4c38389401bf93f2812b95864bcdee2f9dcba1cdf8bc2afb2728428ece829833",
                                "metadata": {"id": "vis26-01-fig-resample", "slideshow": {"slide_type": "fragment"}}},
         ("01", "vis26-01-ecdf"): {"task": VIS26_TASK, "after": "0dofwq8UmFaN", "cell_type": "markdown",
                                "sha256": "3db0b7de3a7107101a7ef2c74fd40cc707aa73af48dd85efb31e3aa2555fb242",
