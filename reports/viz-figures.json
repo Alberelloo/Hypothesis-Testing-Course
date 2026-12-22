@@ -75,7 +75,7 @@
     ],
     "duplicate_b2_above_threshold": 6
   },
-  "fingerprint": "3690626f8e7c1b0fd262c8a3f0ced976578a257700819db638b9251f0115dca3",
+  "fingerprint": "1d42f03d7134e2ee66385ad0d4a3ed089a3ff0f45cee1b1d4ee8fa61d3bf710d",
   "lessons": {
     "l01": {
       "aspect_non_d3": 9,
@@ -91,8 +91,8 @@
       "kegel_violations": 0,
       "missing_paragraph": 0,
       "missing_paragraph_cells": [],
-      "static_figures": 14,
-      "static_svg": 12
+      "static_figures": 17,
+      "static_svg": 15
     },
     "l02": {
       "aspect_non_d3": 12,
@@ -818,10 +818,10 @@
     "interact_ref_svg": 25,
     "interact_sets": 35,
     "lessons_with_figures": 23,
-    "static_figures": 209,
+    "static_figures": 212,
     "static_png_heavy": 6,
-    "static_svg": 203,
-    "svg_files": 1256
+    "static_svg": 206,
+    "svg_files": 1262
   },
   "violations": {
     "aspect_non_d3": {
