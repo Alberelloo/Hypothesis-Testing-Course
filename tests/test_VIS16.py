@@ -755,7 +755,11 @@ GUARD_ALLOWED = {
         'fn:_vis20_02_sha', 'fn:_vis20_subset_problems', 'fn:_vis08a_critical_problems',
         'fn:_vis128_problems', 'fn:_vis131_problems', 'fn:_vis144_problems',
         'fn:test_inv_vis128_split_bytes_titles_and_counts', 'fn:test_inv_vis131_marks_and_empty_slides',
-        'fn:test_inv_vis145_layer_and_chaining', 'fn:_vis130_data_problems'},
+        'fn:test_inv_vis145_layer_and_chaining', 'fn:_vis130_data_problems',
+        # VIS-27: факты VIS-130 (75/2, expected_only), VIS-28-хвост render.js (END28) в статическом/браузерном
+        # VIS-130; модульный докстринг (185/75/2) и var:END28 — узкие разрешённые узлы этой же задачи.
+        'fn:test_inv_vis130_corpus_filter_facts', 'fn:test_inv_vis130_static_js_and_reading_unchanged',
+        'var:END28', 'doc:module'},
     'tests/test_VIS15.py': {'var:VIS16_ENV01_RX', 'var:VIS16_ENV01_EXTRAS',
                             'var:VIS19_ENV01_RX', 'var:VIS19_ENV01_EXTRAS',
                             'var:VIS20_ENV01_RX', 'var:VIS20_ENV01_EXTRAS',

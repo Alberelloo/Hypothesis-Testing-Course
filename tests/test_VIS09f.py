@@ -176,8 +176,9 @@ F2_FORBIDDEN_RX = [
 TASK_TOPIC_RX = re.compile(r'^VIS-09f:')
 ACCOUNTING_PATHS = {'IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md', 'specs/VIS-09f.md'}
 PRE_F2 = '1ab6539'   # снимок перед f2 (f1 закоммичен): база заморозок/исторических проверок VIS-134 f2
-END28 = '76423b4'    # VIS-28: закрытие тестов (отчёт тестера). VIS-28 (14e31fa) законно изменил env/js/render.js
-#                      (правило пункта-заголовка в боксе) и env/css/app.css; после END28 render.js заморожен.
+# VIS-28: закрытие тестов (отчёт тестера). VIS-28 (14e31fa) законно изменил env/js/render.js (правило пункта-заголовка
+# в боксе) и env/css/app.css; после END28 render.js заморожен (== снимку END28).
+END28 = '76423b4'
 REQUIRED_PATHS = (
     'env/js/deck.js', 'env/build.py', 'env/README.md',
     'docs/decisions/0047-visual-language.md', 'docs/decisions/0034-lecture-environment.md',
