@@ -21,7 +21,7 @@ NB02 = COURSE / '02. Введение в тестирование гипотез
 SPEC = ROOT / 'specs' / 'VIS-25.md'
 VIS25_BASE = '65f83cd'
 END28 = '76423b4'      # VIS-28: закрытие тестов (отчёт тестера); env/js/render.js и env/css/app.css изменены VIS-28
-VIS26_POST = 'edf731e83b8788c92284276145a610b297e8b545'   # VIS-26 пакет 1: перевыгонка l01, отчёт/baseline
+VIS26_POST = 'd40d527cea8cb8498cc117157b2e09879031c2b7'   # VIS-26 пакет 1: перевыгонка l01, отчёт/baseline
 # VIS-28 (14e31fa) законно изменил эти замороженные для VIS-25 файлы; после END28 они заморожены (== снимок END28).
 VIS28_ENV_CHANGED = ('env/css/app.css', 'env/js/render.js')
 

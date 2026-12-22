@@ -60,7 +60,7 @@ FIG = ROOT / 'figures'
 REPORT_PATH = ROOT / 'reports' / 'viz-figures.json'
 BASELINE_PATH = TESTS / 'fixtures' / 'viz-figures-baseline.json'
 BASE_PRE = '7cf69d9'      # база VIS-27 (после VIS-25/VIS-28, до outputs-only чистки): детектор VIS-197 красный
-VIS26_POST = 'edf731e83b8788c92284276145a610b297e8b545'   # VIS-26 пакет 1: отчёт и baseline пересобраны
+VIS26_POST = 'd40d527cea8cb8498cc117157b2e09879031c2b7'   # VIS-26 пакет 1: отчёт и baseline пересобраны
 SPEC_COMMIT = '1d0c90c'   # спека VIS-27 + белый список формана (реестр 474)
 
 L02_REL = '1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb'
