@@ -51,7 +51,7 @@ HEROES = [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-
           ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
           ('l02', 8, 'c15'), ('l02', 9, 'c18'), ('l02', 14, '2GdBVwDU2DAP'), ('l02', 24, 'c100'),
           ('l03', 7, 'gen012'), ('l03', 16, 'gen029'), ('l03', 23, 'gen039'), ('l03', 29, 'gen054'),
-          ('l03', 33, 'gen059'), ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')]
+          ('l03', 33, 'gen059'), ('l05', 18, 'b14-plot'), ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')]
 GRID_SLIDES = {'l02': {18, 20, 21}, 'l16': set()}
 
 # Границы VIS-19 (§2 спеки): разрешённые пути коммитов задачи (учётные пути форман — вне).
@@ -1805,7 +1805,7 @@ def test_vis163_browser_math_on_formula_slides(built_site, page_facts):
         with env26._headless() as cdp:
             cdp.call('Emulation.setDeviceMetricsOverride',
                      {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
-            for slug, n in (('l04', 25), ('l05', 18), ('l10', 21), ('p4', 14)):
+            for slug, n in (('l04', 25), ('l05', 17), ('l10', 21), ('p4', 14)):
                 _open_slide(env26, cdp, origin, slug, n)
                 real_head[f'{slug}[{n}]'] = env26._evaluate(cdp, _HEADING_KATEX_JS)
     _save_fact('heading-katex-red-heads.json', real_head)
@@ -2096,12 +2096,12 @@ def test_vis165_layouts_and_registries(built_site):
     for d in datas.values():
         for s in d['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 176, 'columns': 35, 'text': 286, 'hero': 18}, layouts
+    assert layouts == {'title': 173, 'columns': 33, 'text': 289, 'hero': 19}, layouts
     assert len(datas) == 24
-    assert sum(len(d['deck']['slides']) for d in datas.values()) == 515
+    assert sum(len(d['deck']['slides']) for d in datas.values()) == 514
     assert sum(len(d.get('slides') or []) for d in datas.values()) == 512
     assert len(datas['l02']['deck']['slides']) == 28 and len(datas['l16']['deck']['slides']) == 18
-    assert manifest['lessons'] and sum(l.get('deck_slides', 0) for l in manifest['lessons']) == 515
+    assert manifest['lessons'] and sum(l.get('deck_slides', 0) for l in manifest['lessons']) == 514
     # герои
     heroes = []
     for slug, data in datas.items():
@@ -2257,7 +2257,9 @@ def _adr47_problems(text):
                   'VIS-26, пакет 2', '87 ячеек', '38 меток', '181/36/276/13', '506',
                   'VIS-26, пакет 3', '40 слайдов', '15 title', '20 text', '5 hero', '96 ячеек', '46 меток',
                   '25 новых md', '185/36/282/18', '521', 'героев 18',
-                  'VIS-26, пакет 4', '23 слайда', '107 ячеек', '35 меток', '22 новых md', '176/286/35/18', '515'):
+                  'VIS-26, пакет 4', '23 слайда', '107 ячеек', '35 меток', '22 новых md', '176/286/35/18', '515',
+                  'VIS-26, пакет 5', '26 слайдов', '103 ячейки', '40 меток', '21 новый md', '173/289/33/19',
+                  'героев 19', '514', 'VIS-26 marks 77 / new 98', 'l05[18]', 'b14-plot'):
         if token not in d8:
             problems.append(f'ADR 0047 D8: нет «{token}»')
     for old in ('`font.title` 64', '`font.lead` 44', '`font.body` 36', '`font.caption` 24', '`font.min` 24',
@@ -2287,6 +2289,8 @@ def _adr47_problems(text):
         problems.append('ADR 0047: нет строки 19 истории (D8, VIS-26, пакет 3)')
     if not re.search(r'^\|\s*20\s*\|\s*2026-12-22\s*\|[^\n]*D8[^\n]*VIS-26', hist, re.M):
         problems.append('ADR 0047: нет строки 20 истории (D8, VIS-26, пакет 4)')
+    if not re.search(r'^\|\s*21\s*\|\s*2026-12-22\s*\|[^\n]*D8[^\n]*VIS-26', hist, re.M):
+        problems.append('ADR 0047: нет строки 21 истории (D8, VIS-26, пакет 5)')
     inv = text.split('## Инварианты', 1)[1] if '## Инварианты' in text else ''
     if not re.search(rf'VIS-22:[^\n]*принято \(ревизия {rev47}\), D1–D8', inv):
         problems.append(f'ADR 0047: строка VIS-22 не на ревизии {rev47}')
@@ -2311,7 +2315,9 @@ def _adr34_problems(text):
                   'hero в корпусе 18', 'l03[7]', 'gen012', 'l03[16]', 'gen029', 'l03[23]', 'gen039', 'l03[29]',
                   'gen054', 'l03[33]', 'gen059', 'l08[18]', 'l02[24]', 'c100', 'l16[10]', 'l16[15]', '860,8', '1824',
                   '_deck_section', 'section', 'футер = строка навигации',
-                  'VIS-26, пакет 4', '515', '176/286/35/18', '107 ячеек', '35 меток', '22 новых md'):
+                  'VIS-26, пакет 4', '515', '176/286/35/18', '107 ячеек', '35 меток', '22 новых md',
+                  'VIS-26, пакет 5', '514', '173/289/33/19', '103 ячейки', '40 меток', '21 новый md',
+                  'hero в корпусе 19', '6 блоков'):
         if token == 'футер = строка навигации':
             if token not in d31.lower():
                 problems.append(f'ADR 0034 D3.1: нет «{token}»')
@@ -2328,6 +2334,8 @@ def _adr34_problems(text):
         problems.append('ADR 0034 D3.1: старые факты VIS-26 (пакет 2) как текущие')
     if '`deck_slides` — **521**' in cur or '185/36/282/18' in cur or 'прочие 20 auto' in cur:
         problems.append('ADR 0034 D3.1: старые факты VIS-26 (пакет 3) как текущие')
+    if '`deck_slides` — **515**' in cur or '176/286/35/18' in cur or 'hero в корпусе 18' in cur:
+        problems.append('ADR 0034 D3.1: старые факты VIS-26 (пакет 4) как текущие')
     hist = d31.split('Исторический факт VIS-20', 1)[1] if 'Исторический факт VIS-20' in d31 else ''
     if '194/38/266/4' not in hist or 'hero в корпусе 4' not in hist or '851,6' not in hist:
         problems.append('ADR 0034 D3.1: исторические факты VIS-20 потеряны')
@@ -2347,16 +2355,16 @@ def _pin_problems(sources):
         problems.append('test_VIS09a: пин VIS-25 не через adr_revision(47) / старый литерал')
     if 'adr_revision(47)' not in vis09b:
         problems.append('test_VIS09b: VIS-73 не требует adr_revision(47)')
-    if 'adr_revision(47)' not in vis11 or 'adr_revision(34)' not in vis11 or 'hero в корпусе 18' not in vis11:
+    if 'adr_revision(47)' not in vis11 or 'adr_revision(34)' not in vis11 or 'hero в корпусе 19' not in vis11:
         problems.append('test_VIS11: пины ревизий/hero не обновлены')
     # критичные проверки VIS-09b/09c/e/f/11 не сняты (ключевые маркеры; VIS-22 — новые значения)
     need = {
         'test_VIS09b.py': ('def test_vis35_button_key_switch_and_static_reading', 'assert facts[\'indicator\']',
                            "'figure-text-height': (('figure', 'text_height'), '')",
-                           'heroes == [(\'l01\', 9), (\'l01\', 11), (\'l01\', 15), (\'l02\', 1), (\'l02\', 2), (\'l02\', 3), (\'l02\', 4), (\'l02\', 8), (\'l02\', 9), (\'l02\', 14), (\'l02\', 24), (\'l03\', 7), (\'l03\', 16), (\'l03\', 23), (\'l03\', 29), (\'l03\', 33), (\'l16\', 10), (\'l16\', 15)]'),
+                           'heroes == [(\'l01\', 9), (\'l01\', 11), (\'l01\', 15), (\'l02\', 1), (\'l02\', 2), (\'l02\', 3), (\'l02\', 4), (\'l02\', 8), (\'l02\', 9), (\'l02\', 14), (\'l02\', 24), (\'l03\', 7), (\'l03\', 16), (\'l03\', 23), (\'l03\', 29), (\'l03\', 33), (\'l05\', 18), (\'l16\', 10), (\'l16\', 15)]'),
         'test_VIS09c.py': ('def test_inv_vis83_reading_marked_equals_auto',
                            'def test_inv_vis82_hero_requires_svg_font_at_least_n', '16.0852', '9.8684210526',
-                           'heroes == [(\'l01\', 9), (\'l01\', 11), (\'l01\', 15), (\'l02\', 1), (\'l02\', 2), (\'l02\', 3), (\'l02\', 4), (\'l02\', 8), (\'l02\', 9), (\'l02\', 14), (\'l02\', 24), (\'l03\', 7), (\'l03\', 16), (\'l03\', 23), (\'l03\', 29), (\'l03\', 33), (\'l16\', 10), (\'l16\', 15)]'),
+                           'heroes == [(\'l01\', 9), (\'l01\', 11), (\'l01\', 15), (\'l02\', 1), (\'l02\', 2), (\'l02\', 3), (\'l02\', 4), (\'l02\', 8), (\'l02\', 9), (\'l02\', 14), (\'l02\', 24), (\'l03\', 7), (\'l03\', 16), (\'l03\', 23), (\'l03\', 29), (\'l03\', 33), (\'l05\', 18), (\'l16\', 10), (\'l16\', 15)]'),
         'test_VIS09d.py': ('def _vis100_problems', 'min + 2 * SHRINK_STEP', "SHRUNK_OK = {'l02': {16}, 'l16': set()}"),
         'test_VIS09e.py': ('def _env01_guard_problems', 'with_vis19', 'fig_text = _slide_tokens()[\'figure\']',
                            "_VIS09D_F2_SHRUNK_OK = {'l02': {16}, 'l16': set()}"),
@@ -2367,7 +2375,7 @@ def _pin_problems(sources):
                            "origin, 'l02', 13"),
         'test_VIS136.py': ('def test_inv_vis137_browser_cold_deep_link_l11_5', "f'{n + 8}px'"),
         'test_VIS15.py': ('VIS19_ENV01_RX', 'VIS19_ENV01_EXTRAS', 'VIS20_ENV01_RX', 'allowlist_registry'),
-        'test_VIS16.py': ("'text': 286, 'hero': 18", 'hero в корпусе 18', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX'),
+        'test_VIS16.py': ("'text': 289, 'hero': 19", 'hero в корпусе 19', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX'),
     }
     for name, tokens in need.items():
         src = sources.get(name, '')
@@ -2468,12 +2476,12 @@ def test_vis166_adr_and_pins_and_boundaries():
     assert mut != adr47 and _adr47_problems(mut), '.katex = title в ADR 0047 не пойман'
     mut = adr34.replace(f'ревизия {rev34}', f'ревизия {rev34 - 1}', 1)
     assert mut != adr34 and _adr34_problems(mut), 'предыдущая ревизия в ADR 0034 не поймана'
-    mut = adr34.replace('hero в корпусе 18', 'hero в корпусе 3')
+    mut = adr34.replace('hero в корпусе 19', 'hero в корпусе 3')
     assert mut != adr34 and _adr34_problems(mut), 'hero 3 в D3.1 не пойман'
-    mut = adr34.replace('176/286/35/18', '202/38/259/4')
+    mut = adr34.replace('173/289/33/19', '202/38/259/4')
     assert mut != adr34 and _adr34_problems(mut), 'старые layouts в D3.1 не пойманы'
     d31 = adr34.split('### D3.1', 1)[1].split('### D4', 1)[0]
-    mut = adr34.replace(d31, d31.replace('515', '506', 1), 1)
+    mut = adr34.replace(d31, d31.replace('**514**', '**506**', 1), 1)
     assert mut != adr34 and _adr34_problems(mut), 'старые 506 в текущих фактах D3.1 не пойманы'
     mut = re.sub(r'^\|\s*18\s*\|\s*2026-12-22\s*\|.*\n', '', adr47, count=1, flags=re.M)
     assert mut != adr47 and _adr47_problems(mut), 'строка 18 истории ADR 0047 (VIS-26 пакет 2) не поймана'
@@ -2481,6 +2489,8 @@ def test_vis166_adr_and_pins_and_boundaries():
     assert mut != adr47 and _adr47_problems(mut), 'строка 19 истории ADR 0047 (VIS-26 пакет 3) не поймана'
     mut = re.sub(r'^\|\s*20\s*\|\s*2026-12-22\s*\|.*\n', '', adr47, count=1, flags=re.M)
     assert mut != adr47 and _adr47_problems(mut), 'строка 20 истории ADR 0047 (VIS-26 пакет 4) не поймана'
+    mut = re.sub(r'^\|\s*21\s*\|\s*2026-12-22\s*\|.*\n', '', adr47, count=1, flags=re.M)
+    assert mut != adr47 and _adr47_problems(mut), 'строка 21 истории ADR 0047 (VIS-26 пакет 5) не поймана'
     d31 = adr34.split('### D3.1', 1)[1].split('### D4', 1)[0]
     mut = adr34.replace(d31, d31.replace('860,8', '851,6'), 1)
     assert mut != adr34 and _adr34_problems(mut), 'старый body_h 851,6 в D3.1 как текущий не пойман'
@@ -2516,16 +2526,16 @@ def _env01_problems(src):
 
 _CASCADE_MARKERS = {
     'tests/test_VIS09b.py': ["'footer-height': (('footer', 'height'), 'px')", "('footer', 'height')", '1824',
-                             'heroes == [(\'l01\', 9), (\'l01\', 11), (\'l01\', 15), (\'l02\', 1), (\'l02\', 2), (\'l02\', 3), (\'l02\', 4), (\'l02\', 8), (\'l02\', 9), (\'l02\', 14), (\'l02\', 24), (\'l03\', 7), (\'l03\', 16), (\'l03\', 23), (\'l03\', 29), (\'l03\', 33), (\'l16\', 10), (\'l16\', 15)]',
+                             'heroes == [(\'l01\', 9), (\'l01\', 11), (\'l01\', 15), (\'l02\', 1), (\'l02\', 2), (\'l02\', 3), (\'l02\', 4), (\'l02\', 8), (\'l02\', 9), (\'l02\', 14), (\'l02\', 24), (\'l03\', 7), (\'l03\', 16), (\'l03\', 23), (\'l03\', 29), (\'l03\', 33), (\'l05\', 18), (\'l16\', 10), (\'l16\', 15)]',
                              'adr_revision(47)', 'without_block', '48/32', '18.0936'],
     'tests/test_VIS09c.py': ["footer.get('height', 44)", '1824', '16.0852', '9.8684210526',
-                             'heroes == [(\'l01\', 9), (\'l01\', 11), (\'l01\', 15), (\'l02\', 1), (\'l02\', 2), (\'l02\', 3), (\'l02\', 4), (\'l02\', 8), (\'l02\', 9), (\'l02\', 14), (\'l02\', 24), (\'l03\', 7), (\'l03\', 16), (\'l03\', 23), (\'l03\', 29), (\'l03\', 33), (\'l16\', 10), (\'l16\', 15)]'],
+                             'heroes == [(\'l01\', 9), (\'l01\', 11), (\'l01\', 15), (\'l02\', 1), (\'l02\', 2), (\'l02\', 3), (\'l02\', 4), (\'l02\', 8), (\'l02\', 9), (\'l02\', 14), (\'l02\', 24), (\'l03\', 7), (\'l03\', 16), (\'l03\', 23), (\'l03\', 29), (\'l03\', 33), (\'l05\', 18), (\'l16\', 10), (\'l16\', 15)]'],
     'tests/test_VIS09d.py': ["SHRUNK_OK = {'l02': {16}, 'l16': set()}", 'min + 2 * SHRINK_STEP',
                              'n + 8', 'if (!contentOverflow()) return;', '48/32'],
     'tests/test_VIS09e.py': ['calc(var(--slide-figure-text-height) * 1cqh)', "fig_text = _slide_tokens()['figure']",
                              "_VIS09D_F2_SHRUNK_OK = {'l02': {16}, 'l16': set()}",
                              'with_vis19', 'with_vis20',
-                             'heroes == [(\'l01\', 9), (\'l01\', 11), (\'l01\', 15), (\'l02\', 1), (\'l02\', 2), (\'l02\', 3), (\'l02\', 4), (\'l02\', 8), (\'l02\', 9), (\'l02\', 14), (\'l02\', 24), (\'l03\', 7), (\'l03\', 16), (\'l03\', 23), (\'l03\', 29), (\'l03\', 33), (\'l16\', 10), (\'l16\', 15)]'],
+                             'heroes == [(\'l01\', 9), (\'l01\', 11), (\'l01\', 15), (\'l02\', 1), (\'l02\', 2), (\'l02\', 3), (\'l02\', 4), (\'l02\', 8), (\'l02\', 9), (\'l02\', 14), (\'l02\', 24), (\'l03\', 7), (\'l03\', 16), (\'l03\', 23), (\'l03\', 29), (\'l03\', 33), (\'l05\', 18), (\'l16\', 10), (\'l16\', 15)]'],
     'tests/test_VIS09f.py': ["KATEX_RULE = '.deck-canvas .katex { font-size: var(--slide-font-body); }'",
                              '860.8', '1824', 'def _vis132_static_problems', 'vis19_rx',
                              "test_inv_vis132_browser_katex_floor_and_detector", 'vis17_rx', 'VIS-17',
@@ -2534,7 +2544,7 @@ _CASCADE_MARKERS = {
                              "origin, 'l02', 13", "f'{fonts[\"title\"]}px'", 'SHRUNK_OK'],
     'tests/test_VIS136.py': ['autoShrink', "f'{n + 8}px'", 'fonts["title"]', 'n + 8'],
     'tests/test_VIS15.py': ['VIS19_ENV01_RX', 'VIS19_ENV01_EXTRAS', 'VIS20_ENV01_RX', 'allowlist_registry'],
-    'tests/test_VIS16.py': ["'text': 286, 'hero': 18", 'hero в корпусе 18', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX',
+    'tests/test_VIS16.py': ["'text': 289, 'hero': 19", 'hero в корпусе 19', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX',
                             'with_vis19', 'GUARD_ALLOWED', 'vis19_frozen', 'VIS-17', 'VIS17_KEYS'],
     'tests/test_VIS11.py': ['adr_revision(47)', 'adr_revision(34)', '1824', '860,8', 'var(--slide-font-body)',
                             '_CSS_PX_SECTIONS', "'footer'", 'var(--slide-font-title)',
@@ -2602,7 +2612,7 @@ def test_vis167_cascade_and_light_contour(built_site, page_facts):
     for d in datas.values():
         for s in d['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 176, 'columns': 35, 'text': 286, 'hero': 18}
+    assert layouts == {'title': 173, 'columns': 33, 'text': 289, 'hero': 19}
     assert _page_contract_problems(facts, tokens, n) == []
     assert _fill_problems(facts, tokens) == []
     assert _shrink_fact_problems(facts, tokens) == []
@@ -2639,7 +2649,7 @@ def test_vis167_cascade_and_light_contour(built_site, page_facts):
     assert mut['tests/test_VIS19.py'] != sources['tests/test_VIS19.py']
     assert _cascade_problems(mut), 'реестр долга вне замера не пойман'
     mut = dict(sources)
-    mut['tests/test_VIS16.py'] = sources['tests/test_VIS16.py'].replace("hero в корпусе 18", "hero в корпусе 2")
+    mut['tests/test_VIS16.py'] = sources['tests/test_VIS16.py'].replace("hero в корпусе 19", "hero в корпусе 2")
     assert _cascade_problems(mut), 'пропуск узла каскада (hero 2) не пойман'
     mut = dict(sources)
     mut['tests/test_VIS09e.py'] = sources['tests/test_VIS09e.py'].replace('with_vis19', 'with_vis99')

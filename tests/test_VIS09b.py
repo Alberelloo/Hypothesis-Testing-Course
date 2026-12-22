@@ -674,8 +674,8 @@ def _layout_data_problems(datas, slide_tokens=None):
 
 def test_vis29_layouts_are_computed_on_build(built_site):
     """VIS-29 (ре-бейзлайн VIS-09c Т.6; VIS-26): layout ∈ {title, hero, columns, text} в данных всех 24 занятий; пилоты
-    PILOTS (`l02`, `l16`), l01 (VIS-26, пакет 1), l03 (VIS-26, пакет 3) и l04 (VIS-26, пакет 4) — marked-колода
-    (draft=false), остальные 19 — auto (draft=true);
+    PILOTS (`l02`, `l16`), l01 (VIS-26, пакет 1), l03 (VIS-26, пакет 3), l04 (VIS-26, пакет 4) и l05 (VIS-26, пакет 5) —
+    marked-колода (draft=false), остальные 18 — auto (draft=true);
     deck_slides == len(deck.slides) для всех 24, сумма deck_slides == сумме длин deck.slides (marked-колоды короче
     чтения, поэтому общая сумма уже не 513; чтение проверяет VIS-71)."""
     env_dir = _built_env(built_site)
@@ -683,7 +683,7 @@ def test_vis29_layouts_are_computed_on_build(built_site):
     datas = _lesson_data(env_dir, manifest)
     assert len(datas) == 24, len(datas)
     assert _layout_data_problems(datas, _slide_tokens()) == [], _layout_data_problems(datas)[:10]
-    pilot_slugs = {f'l{s}' for s in PILOTS} | {'l01', 'l03', 'l04'}   # VIS-26: l01, l03, l04 — marked-колоды
+    pilot_slugs = {f'l{s}' for s in PILOTS} | {'l01', 'l03', 'l04', 'l05'}   # VIS-26: l01, l03, l04, l05 — marked-колоды
     for slug, d in datas.items():
         if slug in pilot_slugs:
             assert d['deck']['split'] == 'marked' and d['deck']['draft'] is False, \
@@ -920,8 +920,8 @@ def test_vis30_hero_conditions_on_built_data(built_site):
     tokens = _slide_tokens()
     heroes = [(slug, s['n']) for slug, data in datas.items()
               for s in (data.get('deck') or {}).get('slides') or [] if s.get('layout') == 'hero']
-    assert heroes == [('l01', 9), ('l01', 11), ('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l03', 7), ('l03', 16), ('l03', 23), ('l03', 29), ('l03', 33), ('l16', 10), ('l16', 15)], \
-        f'hero в корпусе 18 (VIS-26: l01[9,11,15], l02[1..4,8,9,14,24], l03[7,16,23,29,33], l16[10,15]), а получено: {heroes}'
+    assert heroes == [('l01', 9), ('l01', 11), ('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l03', 7), ('l03', 16), ('l03', 23), ('l03', 29), ('l03', 33), ('l05', 18), ('l16', 10), ('l16', 15)], \
+        f'hero в корпусе 19 (VIS-26: l01[9,11,15], l02[1..4,8,9,14,24], l03[7,16,23,29,33], l05[18], l16[10,15]), а получено: {heroes}'
     assert _hero_data_problems(datas, tokens) == [], _hero_data_problems(datas, tokens)[:10]
     assert _hero_svg_font_problems(datas, env_dir, tokens) == [], _hero_svg_font_problems(datas, env_dir, tokens)
     # l08[18]: фигура остаётся на слайде, layout text; кегль ниже N в фактическом слоте

@@ -68,11 +68,12 @@ def test_inv_1_q15_keys_resolve_once_to_interact_code_cells_at_head():
 
 
 def test_inv_1_head_hard_index_05_7_is_stale_so_key_is_needed():
-    """INV-1 (обоснование): на HEAD cells[7] в 05 — не диагностированная ячейка; ключ 7306ba9b0e17 → индекс 8."""
+    """INV-1 (обоснование): на HEAD cells[7] в 05 — не диагностированная ячейка (f4abfde3cf1b; пакет 5 VIS-26 добавил
+    две ячейки до c8); ключ 7306ba9b0e17 → индекс 10."""
     cells = Q15M.lesson_cells("HEAD", "05")
-    assert Q15M._cell_id(cells[7]) != "7306ba9b0e17"
-    assert Q15M.resolve(cells, ("id", "7306ba9b0e17")) == 8
-    print(f"\nHEAD 05: cells[7] id={Q15M._cell_id(cells[7])!r} type={cells[7]['cell_type']}; ключ → 8")
+    assert Q15M._cell_id(cells[7]) != "7306ba9b0e17" and Q15M._cell_id(cells[7]) == "f4abfde3cf1b"
+    assert Q15M.resolve(cells, ("id", "7306ba9b0e17")) == 10
+    print(f"\nHEAD 05: cells[7] id={Q15M._cell_id(cells[7])!r} type={cells[7]['cell_type']}; ключ → 10")
 
 
 def test_inv_1_mutant_interact_removed_from_05_is_red():

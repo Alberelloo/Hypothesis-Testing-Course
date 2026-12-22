@@ -242,7 +242,7 @@ def test_inv_vis143_manifests_fresh_and_verify_clean():
         base_m = json.loads(_git_text(BASE, f'figures/{slug}/manifest.json'))
         assert m.get('requirements_sha256') == base_m.get('requirements_sha256'), slug
         assert m.get('docker_image_id') == base_m.get('docker_image_id'), slug
-        if slug not in ('l01', 'l02', 'l16', 'l03', 'l04', 'l06', 'l10', 'l17'):
+        if slug not in ('l01', 'l02', 'l16', 'l03', 'l04', 'l05', 'l06', 'l10', 'l17'):
             # VIS-20: ноутбуки 02/16 переделаны; VIS-17: 06/10/17; VIS-26: 01 (пакет 1), 03 (пакет 3), 04 (пакет 4) —
             # notebook_sha256 сверяется с текущим файлом (_manifest_fresh_problems)
             # (_manifest_fresh_problems)
@@ -514,9 +514,9 @@ def _hero_list(datas, build):
 
 
 def test_inv_vis147_layouts_heroes_and_fact(built_site):
-    """VIS-147 (VIS-19/22/26): чтение 512, колода 515, l02 28, l16 18, l03 40, l04 23; пересчёт _deck_layout по 24
-    колодам даёт {'title':176,'columns':35,'text':286,'hero':18}; герои — 3 у l01 (VIS-26), 8 у l02, 5 у l03
-    (VIS-26, пакет 3: 7 gen012, 16 gen029, 23 gen039, 29 gen054, 33 gen059), 2 у l16 (gen048, b10d-funnel);
+    """VIS-147 (VIS-19/22/26): чтение 512, колода 514, l02 28, l16 18, l03 40, l04 23, l05 26; пересчёт _deck_layout по 24
+    колодам даёт {'title':173,'columns':33,'text':289,'hero':19}; герои — 3 у l01 (VIS-26), 8 у l02, 5 у l03
+    (VIS-26, пакет 3: 7 gen012, 16 gen029, 23 gen039, 29 gen054, 33 gen059), 1 у l05 (l05[18] b14-plot), 2 у l16 (gen048, b10d-funnel);
     (VIS-22: aspect 2,7015 после выноса легенды, tc 277 ≤ 280); прочие text; l08[18], l02[13], l02[14/17/18] — text;
     ячейки/text_chars не изменились (пересчёт совпадает)."""
     env_dir = _built_env(built_site)
@@ -525,23 +525,24 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     build = _load_env_build()
     tokens = _slide_tokens()
     assert sum(l['slides'] for l in manifest['lessons']) == 512
-    assert sum(l['deck_slides'] for l in manifest['lessons']) == 515
+    assert sum(l['deck_slides'] for l in manifest['lessons']) == 514
     by_slug = {l['slug']: l for l in manifest['lessons']}
     assert by_slug['l02']['deck_slides'] == 28 and by_slug['l16']['deck_slides'] == 18
     assert by_slug['l03']['deck_slides'] == 40 and by_slug['l04']['deck_slides'] == 23
-    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 515
+    assert by_slug['l05']['deck_slides'] == 20 + 6
+    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 514
     assert _layout_problems(datas, build, tokens) == [], _layout_problems(datas, build, tokens)[:10]
     layouts = {}
     for s in (s for d in datas.values() for s in (d.get('deck') or {}).get('slides') or []):
         layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
-    assert layouts == {'title': 176, 'columns': 35, 'text': 286, 'hero': 18}, layouts
-    assert sum(layouts.values()) == 515
+    assert layouts == {'title': 173, 'columns': 33, 'text': 289, 'hero': 19}, layouts
+    assert sum(layouts.values()) == 514
     heroes = _hero_list(datas, build)
     assert heroes == [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
                       ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
                       ('l02', 8, 'c15'), ('l02', 9, 'c18'), ('l02', 14, '2GdBVwDU2DAP'), ('l02', 24, 'c100'),
                       ('l03', 7, 'gen012'), ('l03', 16, 'gen029'), ('l03', 23, 'gen039'), ('l03', 29, 'gen054'),
-                      ('l03', 33, 'gen059'), ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')], heroes
+                      ('l03', 33, 'gen059'), ('l05', 18, 'b14-plot'), ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')], heroes
     # явно названные text-слайды (VIS-22: c100 переехал в hero)
     for slug, n in (('l02', 13), ('l08', 18), ('l02', 17), ('l02', 18), ('l02', 20), ('l02', 21)):
         s = datas[slug]['deck']['slides'][n]
@@ -678,13 +679,14 @@ VIS16_ALLOWED_RX = [
     r'^reports/cycles/VIS-16-.*\.json$',
     r'^IMPROVEMENT-BACKLOG\.md$',
     r'^docs/PROGRESS\.md$',
-    # VIS-26 (пакеты 1–4): ноутбуки 01/03/04, манифесты l01/l03/l04, тесты/отчёты/спеки VIS-26
-    r'^1\. Дизайн и анализ экспериментов/(?:01|03|04)\.[^/]+/lecture\.ipynb$',
-    r'^tests/test_VIS26(?:_01|_16|_03|_04)?\.py$',
-    r'^specs/VIS-26(?:-16|-03|-04)?\.md$',
-    r'^reports/(?:coder|tester|reviewer)-VIS-26(?:-16|-03|-04)?\.md$',
-    r'^reports/cycles/VIS-26(?:-16|-03|-04)?-.*\.json$',
+    # VIS-26 (пакеты 1–5): ноутбуки 01/03/04/05, манифесты l01/l03/l04/l05, тесты/отчёты/спеки VIS-26
+    r'^1\. Дизайн и анализ экспериментов/(?:01|03|04|05)\.[^/]+/lecture\.ipynb$',
+    r'^tests/test_VIS26(?:_01|_16|_03|_04|_05)?\.py$',
+    r'^specs/VIS-26(?:-16|-03|-04|-05)?\.md$',
+    r'^reports/(?:coder|tester|reviewer)-VIS-26(?:-16|-03|-04|-05)?\.md$',
+    r'^reports/cycles/VIS-26(?:-16|-03|-04|-05)?-.*\.json$',
     r'^tests/test_B04\.py$', r'^tests/test_Q11\.py$',
+    r'^tests/test_VIS27\.py$', r'^tests/test_VIS28\.py$', r'^tests/test_V15\.py$',
 ]
 GUARD_ALLOWED = {
     'tests/test_ENV01.py': {'var:ALLOWED_RX'},
@@ -914,6 +916,8 @@ def test_inv_vis148_boundaries_and_frozen_areas():
             continue   # VIS-26 (пакет 3, ядро): ноутбук 03 — метки/новые md, слой PINNED_EDITS_VIS26
         if key == '04':
             continue   # VIS-26 (пакет 4): ноутбук 04 — метки/22 новых md, слой PINNED_EDITS_VIS26
+        if key == '05':
+            continue   # VIS-26 (пакет 5): ноутбук 05 — метки/21 новых md, слой PINNED_EDITS_VIS26
         assert _equal_base_bytes(rel, path.read_bytes()), rel
     import test_AI_core_untouched as _ai
     assert _ai._pinned_vis20_layer_errors(_ai.resolve_base()) == []
@@ -1022,8 +1026,8 @@ def test_inv_vis148_detectors_paths_and_guards():
     vis09b = (ROOT / 'tests' / 'test_VIS09b.py').read_text(encoding='utf-8')
     assert vis11.vis87_problems(weak01, vis09a, vis09b), 'снятие assert ревизии VIS-22 не поймано'
     # изменённый ноутбук и изменённый замороженный файл — красные (байтовое сравнение с базой)
-    # VIS-26: l01 изменён (пакет 1), l03 — пакет 3, l04 — пакет 4 — для детектора берём байт-равный BASE ноутбук 05
-    nb_rel = next(p for p in sorted(COURSE.glob('*/lecture.ipynb')) if p.parent.name.startswith('05.')).relative_to(ROOT).as_posix()
+    # VIS-26: l01/l03/l04/l05 изменены (пакеты 1/3/4/5) — для детектора берём байт-равный BASE ноутбук 07 (ядро)
+    nb_rel = next(p for p in sorted(COURSE.glob('*/lecture.ipynb')) if p.parent.name.startswith('07.')).relative_to(ROOT).as_posix()
     nb_bytes = (ROOT / nb_rel).read_bytes()
     assert _equal_base_bytes(nb_rel, nb_bytes), nb_rel
     assert not _equal_base_bytes(nb_rel, nb_bytes + b'\n'), 'мутация ноутбука не поймана'
@@ -1287,7 +1291,7 @@ def test_inv_vis150_adr_pins_and_detectors():
     # видимые пины — из _facts.adr_revision
     assert f'ревизия {rev47}' in adr47.splitlines()[2] or f'ревизия {rev47}' in adr47.splitlines()[0]
     assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
-    assert 'hero в корпусе 18' in adr34
+    assert 'hero в корпусе 19' in adr34
     fn22 = _top_sources(vis01).get('fn:test_inv_4_vis22_adr_is_accepted_with_decisions') or ''
     fn25 = _top_sources(a09).get('fn:vis25_adr_problems') or ''
     assert 'adr_revision(47)' in fn22 and all(f'ревизия {n}' not in fn22 for n in (12, 13, 14, 15))
@@ -1297,7 +1301,7 @@ def test_inv_vis150_adr_pins_and_detectors():
         'возврат к предыдущей ревизии в ADR 0047 не пойман'
     assert vis11.vis84_problems(adr34.replace(f'ревизия {rev34}', f'ревизия {rev34 - 1}', 1), build), \
         'возврат к предыдущей ревизии в ADR 0034 не пойман'
-    assert vis11.vis84_problems(adr34.replace('hero в корпусе 18', 'hero в корпусе 3'), build), \
+    assert vis11.vis84_problems(adr34.replace('hero в корпусе 19', 'hero в корпусе 3'), build), \
         'hero 3 в D3.1 не пойман'
     assert vis11.vis87_problems(vis01.replace('adr_revision(47)', 'adr_revision(34)'), a09, b09), \
         'подмена пина VIS-22 на adr_revision(34) не поймана'

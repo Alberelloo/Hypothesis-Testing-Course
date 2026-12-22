@@ -262,7 +262,7 @@ def _lesson_datas(env_dir, manifest):
 # ---------------------------------------------------------------- VIS-197: шума нет, смысл сохранён, детектор красный
 
 def test_vis197_no_service_noise_in_all_notebooks():
-    """VIS-197.1: детектор по всем 24 ноутбукам (1870 ячеек; VIS-26: l01 +28, l16 +2, l03 +25, l04 +22) — 0 нарушений; desc-префиксов tqdm в outputs нет."""
+    """VIS-197.1: детектор по всем 24 ноутбукам (1891 ячейка; VIS-26: l01 +28, l16 +2, l03 +25, l04 +22, l05 +21) — 0 нарушений; desc-префиксов tqdm в outputs нет."""
     nbs = _all_notebooks()
     assert len(nbs) == 24, sorted(nbs)
     total_cells = 0
@@ -272,7 +272,7 @@ def test_vis197_no_service_noise_in_all_notebooks():
         total_cells += len(nb.get('cells') or [])
         hits += notebook_noise_problems(nb, slug)
         desc += desc_noise_problems(nb, slug)
-    assert total_cells == 1870, total_cells   # VIS-26: l01 91→119 (+28), l16 85→87 (+2 md), l03 71→96 (+25 md), l04 85→107 (+22 md)
+    assert total_cells == 1891, total_cells   # VIS-26: l01 91→119 (+28), l16 85→87 (+2 md), l03 71→96 (+25 md), l04 85→107 (+22 md), l05 82→103 (+21 md)
     assert hits == [], hits[:10]
     assert desc == [], desc[:10]
 
@@ -323,14 +323,14 @@ def test_vis197_detector_red_on_base_and_mutants():
 
 
 def test_vis197_reading_data_clean_and_summaries_kept(built_site):
-    """VIS-197.2: сборка rc 0; чтение 512 / колода 515 (VIS-26 пакет 4; l02 30/28, l10 25/25; ячеек 149/72; меток l02 64);
+    """VIS-197.2: сборка rc 0; чтение 512 / колода 514 (VIS-26 пакет 5; l02 30/28, l10 25/25; ячеек 149/72; меток l02 64);
     в данных чтения шума нет; outputs целевых ячеек в чтении равны выводам ноутбуков дословно; сводки и
     ключевые токены на месте; PNG/plotly/widget-view сохранены."""
     manifest, env_dir = _built_manifest(built_site)
     lessons = manifest['lessons']
     assert len(lessons) == 24
     assert sum(l['slides'] for l in lessons) == 512
-    assert sum(l['deck_slides'] for l in lessons) == 515
+    assert sum(l['deck_slides'] for l in lessons) == 514
     by = {l['slug']: l for l in lessons}
     assert (by['l02']['slides'], by['l02']['deck_slides']) == (30, 28)
     assert (by['l10']['slides'], by['l10']['deck_slides']) == (25, 25)
@@ -446,8 +446,8 @@ def test_vis198_projection_only_outputs_ten_cells():
     assert len(nbs) == 24
     core = []
     for slug, path in nbs.items():
-        if slug in NB_REL or slug in ('l01', 'l16', 'l03', 'l04'):
-            continue   # l01/l16/l03/l04 изменены VIS-26 (пакеты 1–4), не VIS-27
+        if slug in NB_REL or slug in ('l01', 'l16', 'l03', 'l04', 'l05'):
+            continue   # l01/l16/l03/l04/l05 изменены VIS-26 (пакеты 1–5), не VIS-27
         rel = path.relative_to(ROOT).as_posix()
         assert path.read_bytes() == _git_bytes('show', f'{BASE_PRE}:{rel}'), (slug, 'ноутбук вне VIS-27 изменён')
         if path.parent.name.startswith(CORE_NB_PREFIXES):
@@ -483,6 +483,7 @@ def test_vis198_figures_report_manifests():
         vis26_l04 += [f'figures/l04/{e["ref"][k]}' for k in ('light', 'dark')]
     assert changed_fig == sorted(['figures/l02/manifest.json', 'figures/l10/manifest.json',
                                   'figures/l16/manifest.json', 'figures/l03/manifest.json',
+                                  'figures/l05/manifest.json',
                                   'figures/viz/preview.html'] + vis26_l01 + vis26_l04), changed_fig
     # VIS-26 (пакет 3): manifest l03 перевыгнан штатно после правки ноутбука 03 — только notebook_sha256/cache_key
     m03 = json.loads((FIG / 'l03' / 'manifest.json').read_text(encoding='utf-8'))
@@ -497,6 +498,14 @@ def test_vis198_figures_report_manifests():
     dk16 = sorted(k for k in set(m16) | set(b16) if m16.get(k) != b16.get(k))
     assert {'notebook_sha256', 'cache_key'} <= set(dk16) and set(dk16) <= {'notebook_sha256', 'cache_key', 'interact'}, dk16
     assert m16['figures'] == b16['figures'] and m16['tool_sha256'] == b16['tool_sha256']
+    # VIS-26 (пакет 5): manifest l05 перевыгнан штатно — только notebook_sha256/cache_key/тайминги interact
+    m05 = json.loads((FIG / 'l05' / 'manifest.json').read_text(encoding='utf-8'))
+    b05 = json.loads(_git_text(BASE_PRE, 'figures/l05/manifest.json'))
+    dk05 = sorted(k for k in set(m05) | set(b05) if m05.get(k) != b05.get(k))
+    assert {'notebook_sha256', 'cache_key'} <= set(dk05) and set(dk05) <= {'notebook_sha256', 'cache_key', 'interact'}, dk05
+    assert m05['figures'] == b05['figures'] and m05['tool_sha256'] == b05['tool_sha256']
+    m26b = _load_mod('vis26_master_for_27b', TESTS / 'test_VIS26.py')
+    assert m26b._strip_t(m05.get('interact')) == m26b._strip_t(b05.get('interact')), 'l05: interact != базе'
     # VIS-26 (пакет 4): manifest l04 перевыгнан штатно — sha/cache + переименование позиционных id фигур + тайминги
     m26 = _load_mod('vis26_master_for_27', TESTS / 'test_VIS26.py')
     b04 = json.loads(_git_text(BASE_PRE, 'figures/l04/manifest.json'))
@@ -557,12 +566,13 @@ def test_vis198_rebaseline_by_fact(built_site):
     problems, facts = vis09f._vis130_data_problems(datas)
     assert problems == [], problems[:5]
     assert (facts['stream_slides'], facts['execute_result_text_plain_slides'],
-            facts['execute_result_only_text_plain']) == (152, 71, 2), facts
+            facts['execute_result_only_text_plain']) == (143, 71, 2), facts
     assert (facts['html_outputs_on_slides'], facts['html_slides_on']) == (108, 69), facts
     assert facts['stream_l02'] == [14, 17, 18, 19, 20, 21, 22, 24], facts['stream_l02']
     assert facts['stream_l16'] == [7, 13, 15], facts['stream_l16']
     assert facts['stream_l03'] == [], facts['stream_l03']   # VIS-26 пакет 3: l03 marked — stream-слайдов нет
     assert facts['stream_l04'] == [], facts['stream_l04']   # VIS-26 пакет 4: l04 marked — code-ячеек в колоде нет
+    assert facts['stream_l05'] == [], facts['stream_l05']   # VIS-26 пакет 5: l05 marked — code-ячеек в колоде нет
     # ENV06: в корпусе нечему удаляться (0 tqdm/empty/mixed потоков) — классификатор жив
     import test_ENV06 as env06
     bad_origin = []
@@ -706,7 +716,7 @@ def test_vis202_rebaseline_kept_tests_and_detectors():
     # VIS09f: staticOutputs, 163 stream-слайда (VIS-26: 176; пакет 3 — l03 marked → −13), stream_l02/stream_l16, 2GdBVwDU2DAP, HTML 113/72
     src09 = (ROOT / 'tests/test_VIS09f.py').read_text(encoding='utf-8')
     for token in ('staticOutputs', "'stream_slides': len(stream_slides)", 'stream_l02', 'stream_l16',
-                  '2GdBVwDU2DAP', '!= 152', '!= 71', '!= 2', '!= 108', '!= 69',
+                  '2GdBVwDU2DAP', '!= 143', '!= 71', '!= 2', '!= 108', '!= 69', 'stream_l05',
                   'def test_inv_vis130_static_js_and_reading_unchanged',
                   'def test_inv_vis130_corpus_filter_facts'):
         assert token in src09, token

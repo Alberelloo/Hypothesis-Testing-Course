@@ -545,7 +545,7 @@ def _vis77_problems(manifest, datas, stdout):
         if data.get('schema_version') != 2:
             problems.append(f'{slug}: data.schema_version={data.get("schema_version")!r}')
         deck = data.get('deck') or {}
-        if slug in PILOT_SLUGS or slug in ('l01', 'l03', 'l04'):   # VIS-26: l01 (пакет 1), l03 (пакет 3), l04 (пакет 4) — marked-колоды
+        if slug in PILOT_SLUGS or slug in ('l01', 'l03', 'l04', 'l05'):   # VIS-26: l01 (пакет 1), l03 (пакет 3), l04 (пакет 4), l05 (пакет 5) — marked-колоды
             if deck.get('split') != 'marked':
                 problems.append(f'{slug}: split={deck.get("split")!r}, ожидалось marked')
             if deck.get('draft') is not False:
@@ -612,8 +612,8 @@ def test_inv_77_detector_mutants_marked_draft_schema_caught(built_site):
     bad['l02']['deck']['draft'] = True
     assert _vis77_problems(manifest, bad, stdout)
     bad = copy.deepcopy(datas)
-    bad['l05']['deck']['split'] = 'marked'      # l05 — заведомо auto-лекция (l04 стал marked в пакете 4)
-    bad['l05']['deck']['draft'] = False
+    bad['l06']['deck']['split'] = 'marked'      # l06 — заведомо auto-лекция (l05 стал marked в пакете 5)
+    bad['l06']['deck']['draft'] = False
     assert _vis77_problems(manifest, bad, stdout)
     bad_m = copy.deepcopy(manifest)
     bad_m['schema_version'] = 3
@@ -721,6 +721,12 @@ def test_inv_vis78_marked_deck_only_marked_and_layout(built_site):
     # VIS-26 пакет 3: 03 — 46 меток (40 slide + 6 fragment); пакет 4: 04 — 35 меток (23 slide + 12 fragment)
     assert len(_marked_cells(_load_nb('03'))) == 46
     assert len(_marked_cells(_load_nb('04'))) == 35
+    # пакет 5: 05 — 40 меток (26 slide + 14 fragment)
+    nb05 = _load_nb('05')
+    assert len(_marked_cells(nb05)) == 40
+    assert sum(1 for i in _marked_cells(nb05) if _slide_type(nb05['cells'][i]) == 'slide') == 26
+    assert sum(1 for i in _marked_cells(nb05) if _slide_type(nb05['cells'][i]) == 'fragment') == 14
+    assert any(_cell_id(c).startswith('vis26-05-') for c in nb05['cells'])
     # круг 3: лесной график 16 — отдельный слайд и единственная фигура своего слайда;
     # вводный текст (rZQRF3IdSodB) и вывод (b10d-estimate-res-md) — отдельные слайды, не вместе с фигурой
     nb16, data16 = _load_nb('16'), datas['l16']
@@ -874,6 +880,12 @@ def test_inv_vis80_ai_core_layer():
     assert len(ai.PINNED_EDITS_VIS09C) == 39
     roles = [r['slideshow']['slide_type'] for r in ai.PINNED_EDITS_VIS09C.values()]
     assert roles.count('slide') == 20 and roles.count('fragment') == 19
+    # VIS-26: слой жив (пакеты 1–5), 05 — не ADR_CORE (CORE_KEY)
+    assert ai.VIS26_KEYS == ['01', '16', '03', '04', '05']
+    assert len(ai.PINNED_EDITS_VIS26['marks']) == 77 and len(ai.PINNED_EDITS_VIS26['new']) == 98
+    assert '05' in ai.CORE_KEYS and '05' not in ai.ADR_CORE
+    assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '05') == 19
+    assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '05') == 21
     assert '16' not in ai.CORE_KEYS and '16' not in ai.CALC_KEYS and '16' not in ai.ADR_CORE
     assert '02' in ai.CORE_KEYS and '02' not in ai.ADR_CORE
     base_sha = ai.resolve_base()
@@ -1173,8 +1185,8 @@ def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
     # l16[10] (gen048), l16[15] (b10d-funnel)
     all_heroes = [(slug, s['n']) for slug, d in datas.items()
                   for s in d['deck']['slides'] if s.get('layout') == 'hero']
-    assert all_heroes == [('l01', 9), ('l01', 11), ('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l03', 7), ('l03', 16), ('l03', 23), ('l03', 29), ('l03', 33), ('l16', 10), ('l16', 15)], \
-        f'hero в корпусе 18 — l01[9,11,15], l02[1..4,8,9,14,24], l03[7,16,23,29,33], l16[10,15]: {all_heroes}'
+    assert all_heroes == [('l01', 9), ('l01', 11), ('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l03', 7), ('l03', 16), ('l03', 23), ('l03', 29), ('l03', 33), ('l05', 18), ('l16', 10), ('l16', 15)], \
+        f'hero в корпусе 19 — l01[9,11,15], l02[1..4,8,9,14,24], l03[7,16,23,29,33], l05[18], l16[10,15]: {all_heroes}'
     l08 = datas['l08']
     cells08 = {c['i']: c for c in l08['cells']}
     slide18 = l08['deck']['slides'][18]
