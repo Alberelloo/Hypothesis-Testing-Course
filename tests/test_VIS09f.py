@@ -2252,6 +2252,7 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
               '1. Дизайн и анализ экспериментов/16. Мета-анализ AB тестов/lecture.ipynb'}
     # VIS-17: ноутбуки 06/10/17 изменены ячейками VIS-17 (состояние и границы держит tests/test_VIS17.py VIS-154)
     vis17_pilots = {next(COURSE.glob(k + '*/lecture.ipynb')).relative_to(ROOT).as_posix() for k in ('06', '10', '17')}
+    vis26_pilots = {next(COURSE.glob('01*/lecture.ipynb')).relative_to(ROOT).as_posix()}   # VIS-26 (пакет 1)
     # VIS-17: пути, не покрытые белыми списками VIS-16/19/20
     vis17_rx = re.compile(
         r'^(?:specs/VIS-17\.md$|tests/test_VIS17\.py$|tests/test_VIS18\.py$|tests/test_VIS19\.py$'
@@ -2299,7 +2300,7 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
     bad = []
     for p in changed:
         if p.startswith('1. Дизайн и анализ экспериментов/') and p.endswith('.ipynb') \
-                and p not in pilots | vis17_pilots:
+                and p not in pilots | vis17_pilots | vis26_pilots:
             bad.append(p)
         elif vis22_rx.match(p) or vis26_rx.match(p):
             continue
