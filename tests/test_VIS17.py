@@ -909,7 +909,7 @@ def test_vis153_manifests_fresh_and_shas():
         assert man.get('requirements_sha256') == base_man.get('requirements_sha256'), slug
         assert man.get('docker_image_id') == base_man.get('docker_image_id'), slug
         assert man.get('tool_sha256') == base_man.get('tool_sha256') == TOOL_SHA, slug
-        if slug not in VIS17_CHANGED and slug not in ('l02', 'l16'):
+        if slug not in VIS17_CHANGED and slug not in ('l02', 'l16', 'l01'):
             assert (FIG / slug / 'manifest.json').read_bytes() == \
                 _git_bytes(BASE, f'figures/{slug}/manifest.json'), slug
         # VIS-22: манифесты/фигуры l02/l16 перевыгнаны (легенды наружу) — их состояние проверяет tests/test_VIS22.py
@@ -1012,7 +1012,7 @@ def test_vis153_report_baselines_preview(built_site, monkeypatch):
     assert v['aspect_non_d3']['static'] == 141, v['aspect_non_d3']
     assert v['duplicate_static_interact'] == 9, v['duplicate_static_interact']
     baseline = json.loads((TESTS / 'fixtures' / 'viz-figures-baseline.json').read_text(encoding='utf-8'))
-    assert baseline.get('after') == 'VIS-25', baseline.get('after')
+    assert baseline.get('after') == 'VIS-26', baseline.get('after')
     assert baseline['violations'] == v, (baseline['violations'], v)
     assert viz.ratchet_problems(v, baseline['violations']) == []
     pilot = json.loads((TESTS / 'fixtures' / 'viz-figures-pilot-baseline.json').read_text(encoding='utf-8'))
@@ -1033,7 +1033,7 @@ def test_vis153_report_baselines_preview(built_site, monkeypatch):
     figures = sum(len(m.get('figures') or []) for m in pm.values())
     svg_figures = sum(1 for m in pm.values() for f in m.get('figures') or []
                       if Path(f['light']).suffix.lower() == '.svg')
-    assert figures == 74 and svg_figures == 71, (figures, svg_figures)
+    assert figures == 77 and svg_figures == 74, (figures, svg_figures)   # VIS-26: l01 +3 схемы
     # VIS-143/147/148/150 зелёные (обновлены только перечисленные факты T.7; вызовы тестов VIS-16)
     import test_VIS16 as v16
     v16.test_inv_vis143_built_data_min_fonts(built_site)
@@ -1200,6 +1200,8 @@ def _vis17_notebooks_problems():
         cur_bytes = path.read_bytes()
         if key == '02':
             continue   # VIS-25: состояние 02 держат слои VIS-22/VIS-25 (tests/test_VIS22.py, tests/test_VIS25.py)
+        if key == '01':
+            continue   # VIS-26 (пакет 1): состояние 01 держат VIS-26 (test_AI_core_untouched, tests/test_VIS26*.py)
         if key in ('02', '06', '10', '16', '17'):
             base_nb = json.loads(base_bytes.decode('utf-8'))
             cur_nb = json.loads(cur_bytes.decode('utf-8'))
@@ -1249,7 +1251,7 @@ def test_vis154_boundaries_and_cells():
     assert re.search(r'^\|\s*16\s*\|\s*2026-12-22\s*\|[^\n]*D8[^\n]*VIS-25', adr47, re.M)
     assert f'VIS-25: ADR — принято (ревизия {rev47})' in adr47
     assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
-    assert rev47 == 16 and rev34 == 10
+    assert rev47 == 17 and rev34 == 11
     assert '### VIS-22' in adr48 and 'VIS-177' in adr48 and 'VIS-182' in adr48
     assert '### VIS-25' in adr48 and 'VIS-187' in adr48 and 'VIS-192' in adr48
     assert _sha_bytes(ADR34.read_bytes()) != _sha_bytes(_git_bytes(START17, 'docs/decisions/0034-lecture-environment.md'))
