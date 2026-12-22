@@ -715,6 +715,8 @@ GUARD_ALLOWED = {
                              'fn:test_inv_vis78_marked_deck_only_marked_and_layout',
                              'fn:test_inv_vis80_ai_core_layer'},
     'tests/test_VIS09e.py': {'var:_VIS09C_ALLOWED_FNS', 'var:_VIS09D_F2_ALLOWED', 'var:_VIS09D_F2_SHRUNK_OK',
+                             # VIS-26: интеграционная проба снятия дубля на l01[1] новой marked-колоды
+                             'fn:test_inv_vis123_browser_strip_behaviour_and_no_false_positive',
                              'var:_VIS09B_ALLOWED_FNS', 'fn:_env01_guard_problems',
                              # VIS-20: счётчики 512/502/22-16, PRESERVED_LEADS/EXPECTED_WITH_TEXT, with_vis20
                              'var:READING_SLIDES', 'var:PILOT_DECK', 'var:DECK_SLIDES_TOTAL',
