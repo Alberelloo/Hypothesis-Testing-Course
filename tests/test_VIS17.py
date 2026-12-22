@@ -1257,6 +1257,8 @@ def _vis17_notebooks_problems():
             continue   # VIS-26 (пакет 2): состояние 16 держат VIS-26-16 (test_AI_core_untouched, tests/test_VIS26_16.py)
         if key == '03':
             continue   # VIS-26 (пакет 3): состояние 03 держат VIS-26-03 (test_AI_core_untouched, tests/test_VIS26_03.py)
+        if key == '04':
+            continue   # VIS-26 (пакет 4): состояние 04 держат VIS-26-04 (test_AI_core_untouched, tests/test_VIS26_04.py)
         if key in ('02', '06', '10', '16', '17'):
             base_nb = json.loads(base_bytes.decode('utf-8'))
             cur_nb = json.loads(cur_bytes.decode('utf-8'))

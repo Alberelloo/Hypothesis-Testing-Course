@@ -733,11 +733,15 @@ GUARD_ALLOWED = {
         'fn:test_vis87_pins_rebased_not_weakened', 'fn:test_vis84_detectors_mutants_are_caught',
         'fn:test_vis85_detectors_mutants_are_caught', 'fn:test_vis86_detectors_mutants_are_caught',
         'fn:test_vis87_detectors_weakening_is_caught'},
-    'tests/test_VIS07.py': {'var:VIOLATION_LIMITS', 'fn:test_inv_vis67_report_baselines_preview_consistent'},
+    'tests/test_VIS07.py': {'var:VIOLATION_LIMITS', 'fn:test_inv_vis67_report_baselines_preview_consistent',
+                            # VIS-26 (пакет 4): fingerprint через _facts.report_fingerprint() — нормализация имён l04
+                            'fn:vis67_report_problems'},
     'tests/test_VIS08a.py': {'var:TOOL_SHA', 'fn:test_inv_vis95_manifests_fresh_and_tool_sha',
                              'fn:test_inv_vis93_base64_moved_to_assets',
                              'fn:test_inv_vis96_report_baselines_preview',
                              'fn:test_inv_vis96_rebaselines_exact_not_weakened',
+                             # VIS-26 (пакет 4): детектор VIS-96 — fingerprint через _facts, превью l04 нормализовано
+                             'fn:test_inv_vis96_detector_stale_report_or_preview_caught',
                              # VIS-20: VIS-97 допуск VIS20-sha, VIS-99 53/36 + новые 02/16-ячейки
                              'fn:_vis99_slideshow_problems',
                              'fn:test_inv_vis97_core_layer_and_sources',

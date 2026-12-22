@@ -202,11 +202,12 @@ def test_env31_bundle_marks_exactly_byte_equal_statics(built_site):
     interact = next(c for c in l12["cells"] if c["id"] == "gen015")
     assert (interact.get("interact") or {}).get("status") == "ok"
     assert "twin_of" not in json.dumps(interact)           # метка не на карточке interact
-    # l04 — контроль после VIS-08a: c35 стал interact (ось m), статичных дублей не осталось.
+    # l04 — контроль после VIS-08a: interact с осью m (было c35 после VIS-08a; VIS-26 пакет 4 сдвинул позиционный
+    # id → c42), статичных дублей не осталось.
     l04 = _lesson(env_dir, "l04")
-    c35 = next(c for c in l04["cells"] if c["id"] == "c35")
-    assert (c35.get("interact") or {}).get("status") == "ok", "l04 c35 — interact"
-    assert not any(f.get("cell") == "c35" for f in _manifest("l04").get("figures") or []), "l04 c35 — не фигура"
+    c42 = next(c for c in l04["cells"] if c["id"] == "c42")
+    assert (c42.get("interact") or {}).get("status") == "ok", "l04 c42 — interact"
+    assert not any(f.get("cell") == "c42" for f in _manifest("l04").get("figures") or []), "l04 c42 — не фигура"
     assert _twins_of(l04) == {}
 
 

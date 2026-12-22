@@ -6804,8 +6804,9 @@ def test_env42a_pinned_layer_guards(base):
     # VIS-08a снял 3 ячейки l04 до позиций 64/65 (14, 35, 73) — индексы на дереве сдвинулись на 2 (64→62, 65→63);
     # ячейки ENV-42a по id и содержимому не менялись (строки решения — как прежде)
     # VIS-26 (пакет 3, л03): 25 новых md-ячеек сдвигают позиции записанных ENV-42a по индексу (8→11, 30→41; id те же)
+    # VIS-26 (пакет 4, л04): 22 новых md-ячейки (после c38/c43/c45/c51/c53/c73) сдвигают записанные 04 (62→78, 63→79)
     assert {key: [i for i, c in enumerate(_head_nb(REPO, _env42b_rel(base, key))["cells"]) if _cell_id(c) in ENV42A_IDS[key]]
-            for key in ENV42A_KEYS} == {"03": [2, 11, 41], "04": [62, 63]}
+            for key in ENV42A_KEYS} == {"03": [2, 11, 41], "04": [78, 79]}
     assert ENV42A_ADR_LINE in (REPO / ENV42A_ADR).read_text(encoding="utf-8"), \
         "допуск для ядра не назван в ADR 0042 строкой решения"
     assert not set(PINNED_EDITS) & set(PINNED_EDITS_42A) \
