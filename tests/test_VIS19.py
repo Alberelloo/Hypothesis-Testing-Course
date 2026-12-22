@@ -1521,6 +1521,8 @@ def test_vis162_browser_figures_all_slides(built_site, page_facts):
         _figure_page_problems(facts, datas, tokens)[:10]
     # герои и 16-13
     for slug, n, _cid in HEROES:
+        if slug not in facts:
+            continue   # VIS-26: браузерные факты этого теста — только 02/16 (PILOT_DECK); l01 — тесты VIS-26
         assert facts[slug][str(n)]['layout'] == 'hero', (slug, n)
         assert datas[slug]['deck']['slides'][n]['layout'] == 'hero'
     assert facts['l16']['13']['layout'] == 'text'
@@ -1906,9 +1908,10 @@ def test_vis164_left_align_and_nested_lists():
     css = CSS.read_text(encoding='utf-8')
     js = DECK_JS.read_text(encoding='utf-8')
     assert _align_css_problems(css) == [], _align_css_problems(css)
-    base_render = _git_text(SPEC_COMMIT, 'env/js/render.js')
+    # VIS-28 (14e31fa) законно изменил render.js (бокс-заголовок); с тех пор файл заморожен — равен снимку END28.
+    base_render = _git_text('76423b4', 'env/js/render.js')
     assert base_render is not None and base_render == RENDER_JS.read_text(encoding='utf-8'), \
-        'render.js изменён (VIS-19 его не трогает)'
+        'render.js изменён после VIS-28 (VIS-19/VIS-26 его не трогают)'
     if re.search(r"querySelector(?:All)?\(\s*['\"][^'\"]*\b(?:ul|ol)\b", js) or "innerHTML = ''" in js:
         assert False, 'deck.js сплющивает списки'
     # детекторы
@@ -2289,8 +2292,8 @@ def _adr34_problems(text):
     d31 = text.split('### D3.1', 1)[1].split('### D4', 1)[0] if '### D3.1' in text else ''
     if not d31:
         return problems + ['ADR 0034: нет D3.1']
-    for token in ('508', '512', '28/16', '64/36', '194/38/266/10', 'hero в корпусе 10', 'l08[18]',
-                  'l02[24]', 'c100', 'l16[10]', 'l16[15]', '860,8', '1824',
+    for token in ('504', '512', '28/16', '64/36', '181/36/274/13', 'hero в корпусе 13', 'l01[11]', 'c60',
+                  'l01[15]', 'vis26-01-fig-tboot', 'l08[18]', 'l02[24]', 'c100', 'l16[10]', 'l16[15]', '860,8', '1824',
                   '_deck_section', 'section', 'футер = строка навигации'):
         if token == 'футер = строка навигации':
             if token not in d31.lower():
@@ -2300,6 +2303,8 @@ def _adr34_problems(text):
     cur = d31.split('Исторический факт VIS-20', 1)[0]
     if '851,6' in cur or '202/38/259/4' in cur or '202/38/261/2' in cur or '44/23' in cur:
         problems.append('ADR 0034 D3.1: старые факты VIS-16/19/20 как текущие')
+    if '194/38/266/10' in cur or 'hero в корпусе 10' in cur or '`deck_slides` — 508' in cur:
+        problems.append('ADR 0034 D3.1: старые факты VIS-25 как текущие')
     hist = d31.split('Исторический факт VIS-20', 1)[1] if 'Исторический факт VIS-20' in d31 else ''
     if '194/38/266/4' not in hist or 'hero в корпусе 4' not in hist or '851,6' not in hist:
         problems.append('ADR 0034 D3.1: исторические факты VIS-20 потеряны')
@@ -2319,7 +2324,7 @@ def _pin_problems(sources):
         problems.append('test_VIS09a: пин VIS-25 не через adr_revision(47) / старый литерал')
     if 'adr_revision(47)' not in vis09b:
         problems.append('test_VIS09b: VIS-73 не требует adr_revision(47)')
-    if 'adr_revision(47)' not in vis11 or 'adr_revision(34)' not in vis11 or 'hero в корпусе 10' not in vis11:
+    if 'adr_revision(47)' not in vis11 or 'adr_revision(34)' not in vis11 or 'hero в корпусе 13' not in vis11:
         problems.append('test_VIS11: пины ревизий/hero не обновлены')
     # критичные проверки VIS-09b/09c/e/f/11 не сняты (ключевые маркеры; VIS-22 — новые значения)
     need = {
@@ -2339,7 +2344,7 @@ def _pin_problems(sources):
                            "origin, 'l02', 13"),
         'test_VIS136.py': ('def test_inv_vis137_browser_cold_deep_link_l11_5', "f'{n + 8}px'"),
         'test_VIS15.py': ('VIS19_ENV01_RX', 'VIS19_ENV01_EXTRAS', 'VIS20_ENV01_RX', 'allowlist_registry'),
-        'test_VIS16.py': ("'text': 266, 'hero': 10", 'hero в корпусе 10', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX'),
+        'test_VIS16.py': ("'text': 274, 'hero': 13", 'hero в корпусе 13', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX'),
     }
     for name, tokens in need.items():
         src = sources.get(name, '')
@@ -2440,9 +2445,9 @@ def test_vis166_adr_and_pins_and_boundaries():
     assert mut != adr47 and _adr47_problems(mut), '.katex = title в ADR 0047 не пойман'
     mut = adr34.replace(f'ревизия {rev34}', f'ревизия {rev34 - 1}', 1)
     assert mut != adr34 and _adr34_problems(mut), 'предыдущая ревизия в ADR 0034 не поймана'
-    mut = adr34.replace('hero в корпусе 10', 'hero в корпусе 3')
+    mut = adr34.replace('hero в корпусе 13', 'hero в корпусе 3')
     assert mut != adr34 and _adr34_problems(mut), 'hero 3 в D3.1 не пойман'
-    mut = adr34.replace('194/38/266/10', '202/38/259/4')
+    mut = adr34.replace('181/36/274/13', '202/38/259/4')
     assert mut != adr34 and _adr34_problems(mut), 'старые layouts в D3.1 не пойманы'
     d31 = adr34.split('### D3.1', 1)[1].split('### D4', 1)[0]
     mut = adr34.replace(d31, d31.replace('860,8', '851,6'), 1)
@@ -2497,7 +2502,7 @@ _CASCADE_MARKERS = {
                              "origin, 'l02', 13", "f'{fonts[\"title\"]}px'", 'SHRUNK_OK'],
     'tests/test_VIS136.py': ['autoShrink', "f'{n + 8}px'", 'fonts["title"]', 'n + 8'],
     'tests/test_VIS15.py': ['VIS19_ENV01_RX', 'VIS19_ENV01_EXTRAS', 'VIS20_ENV01_RX', 'allowlist_registry'],
-    'tests/test_VIS16.py': ["'text': 266, 'hero': 10", 'hero в корпусе 10', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX',
+    'tests/test_VIS16.py': ["'text': 274, 'hero': 13", 'hero в корпусе 13', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX',
                             'with_vis19', 'GUARD_ALLOWED', 'vis19_frozen', 'VIS-17', 'VIS17_KEYS'],
     'tests/test_VIS11.py': ['adr_revision(47)', 'adr_revision(34)', '1824', '860,8', 'var(--slide-font-body)',
                             '_CSS_PX_SECTIONS', "'footer'", 'var(--slide-font-title)',
@@ -2602,7 +2607,7 @@ def test_vis167_cascade_and_light_contour(built_site, page_facts):
     assert mut['tests/test_VIS19.py'] != sources['tests/test_VIS19.py']
     assert _cascade_problems(mut), 'реестр долга вне замера не пойман'
     mut = dict(sources)
-    mut['tests/test_VIS16.py'] = sources['tests/test_VIS16.py'].replace("hero в корпусе 10", "hero в корпусе 2")
+    mut['tests/test_VIS16.py'] = sources['tests/test_VIS16.py'].replace("hero в корпусе 13", "hero в корпусе 2")
     assert _cascade_problems(mut), 'пропуск узла каскада (hero 2) не пойман'
     mut = dict(sources)
     mut['tests/test_VIS09e.py'] = sources['tests/test_VIS09e.py'].replace('with_vis19', 'with_vis99')

@@ -29,15 +29,15 @@ metadata/execution_count не тронуты; ENV-151 после этого зе
            l02/l10 изменены только notebook_sha256 и cache_key = sha256 файла и _cache_key(...); tool_sha
            732dc7…1458 у всех 24; _manifest_ok/_verify_lesson пусты; reports/viz-figures.json и baseline
            байт-равны; fingerprint == пересчёту; totals 203/197/6/35/400/25/1256/23;
-           test_vis198_rebaseline_by_fact — VIS09F_NB_SHA['02'] == sha l02; VIS-130 факты 185/75/2,
-           expected_only {('l02',14,57),('l10',2,7)}, stream_l02/stream_l16, html 114/73; ENV06: нет tqdm/
+           test_vis198_rebaseline_by_fact — VIS09F_NB_SHA['02'] == sha l02; VIS-130 факты 176/74/2 (VIS-26: l01 marked-колода 26 слайдов),
+           expected_only {('l02',14,57),('l10',2,7)}, stream_l02/stream_l16, html 113/72; ENV06: нет tqdm/
            empty-потоков; ENV57c: legacy_empty == [] и данные == clean_outputs; ENV17: нет 2 мёртвых l10-log
            кейсов, l13/виджет на месте; ENV50: авто-repr функций не сравнивается, остальное сравнивается;
            VIS17: 5 outputs-only l10 принимаются, source/metadata-мутанты красные.
   VIS-202  test_vis202_rebaseline_kept_tests_and_detectors — AST: в 10 ре-бейзлайн-тестах (включая test_VIS16.py:
            пин render.js == END28) число `def test_` не уменьшилось; детекторы (ENV06 _stream_origin и синтетика,
            ENV57c output_empty/empty_outputs/_legacy_clean, l13/widget-кейсы ENV17, сравнения stdout/plotly/HTML
-           ENV50, staticOutputs/185/114/73 и 2GdBVwDU2DAP VIS09f, 8 VIS17_CELL_SHA) целы;
+           ENV50, staticOutputs/176/113/72 и 2GdBVwDU2DAP VIS09f, 8 VIS17_CELL_SHA) целы;
            test_vis202_registry_block_and_total — блок VIS-27 из 4 строк, порядок VIS-17 → VIS-22 → VIS-25 →
            VIS-28 → VIS-27 → VIS-26 → VIS-18, FROZEN без VIS-26/VIS-27, registry_problems == [], total 478 (VIS-26).
 """
@@ -265,7 +265,7 @@ def test_vis197_no_service_noise_in_all_notebooks():
         total_cells += len(nb.get('cells') or [])
         hits += notebook_noise_problems(nb, slug)
         desc += desc_noise_problems(nb, slug)
-    assert total_cells == 1793, total_cells
+    assert total_cells == 1821, total_cells   # VIS-26: l01 91→119 ячеек
     assert hits == [], hits[:10]
     assert desc == [], desc[:10]
 
@@ -500,7 +500,7 @@ def test_vis198_figures_report_manifests():
 
 
 def test_vis198_rebaseline_by_fact(built_site):
-    """VIS-198.4: ре-бейзлайн по факту без ослабления — VIS09f sha/факты 185/75/2, ENV06 (0 tqdm/empty),
+    """VIS-198.4: ре-бейзлайн по факту без ослабления — VIS09f sha/факты 176/74/2, ENV06 (0 tqdm/empty),
     ENV57c (0 пустых), ENV17 (нет 2 мёртвых l10-log кейсов), ENV50 (авто-repr не сравнивается, остальное —
     сравнивается), VIS17 (5 outputs-only l10 приняты, мутанты source/metadata — красные)."""
     manifest, env_dir = _built_manifest(built_site)
@@ -511,8 +511,8 @@ def test_vis198_rebaseline_by_fact(built_site):
     problems, facts = vis09f._vis130_data_problems(datas)
     assert problems == [], problems[:5]
     assert (facts['stream_slides'], facts['execute_result_text_plain_slides'],
-            facts['execute_result_only_text_plain']) == (185, 75, 2), facts
-    assert (facts['html_outputs_on_slides'], facts['html_slides_on']) == (114, 73), facts
+            facts['execute_result_only_text_plain']) == (176, 74, 2), facts
+    assert (facts['html_outputs_on_slides'], facts['html_slides_on']) == (113, 72), facts
     assert facts['stream_l02'] == [14, 17, 18, 19, 20, 21, 22, 24], facts['stream_l02']
     assert facts['stream_l16'] == [7, 13, 15], facts['stream_l16']
     # ENV06: в корпусе нечему удаляться (0 tqdm/empty/mixed потоков) — классификатор жив
@@ -655,10 +655,10 @@ def test_vis202_rebaseline_kept_tests_and_detectors():
                   'различаются text/html или text/plain результатов', 'def _service_function_repr',
                   'FUNCTION_REPR_RE'):
         assert token in src50, token
-    # VIS09f: staticOutputs, 185 stream-слайдов, stream_l02/stream_l16, 2GdBVwDU2DAP, HTML 114/73
+    # VIS09f: staticOutputs, 176 stream-слайдов (VIS-26), stream_l02/stream_l16, 2GdBVwDU2DAP, HTML 113/72
     src09 = (ROOT / 'tests/test_VIS09f.py').read_text(encoding='utf-8')
     for token in ('staticOutputs', "'stream_slides': len(stream_slides)", 'stream_l02', 'stream_l16',
-                  '2GdBVwDU2DAP', '!= 185', '!= 75', '!= 2', '!= 114', '!= 73',
+                  '2GdBVwDU2DAP', '!= 176', '!= 74', '!= 2', '!= 113', '!= 72',
                   'def test_inv_vis130_static_js_and_reading_unchanged',
                   'def test_inv_vis130_corpus_filter_facts'):
         assert token in src09, token

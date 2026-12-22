@@ -1063,8 +1063,8 @@ def test_vis171_reading_deck_cells_layer_manifests(built_site):
     assert len(nbs) == 24
     for path in nbs:
         rel = path.relative_to(ROOT).as_posix()
-        if path.parent.name.startswith(('02.', '16.', '06.', '10.', '17.')) and path.name == 'lecture.ipynb':
-            continue
+        if path.parent.name.startswith(('01.', '02.', '16.', '06.', '10.', '17.')) and path.name == 'lecture.ipynb':
+            continue   # VIS-26 (пакет 1) — 01
         assert hashlib.sha256(path.read_bytes()).hexdigest() == \
             hashlib.sha256(_git('show', f'{BASE}:{rel}')).hexdigest(), rel
     # детекторы счётчиков и манифеста
@@ -1116,6 +1116,10 @@ def test_vis172_vis19_invariants_on_new_decks(built_site, vis20_facts):
     # VIS-22; VIS-22-инварианты — tests/test_VIS22.py); здесь байт-равны BASE только не-слайдовые части каркаса.
     for rel in ('env/js/render.js', 'env/js/read.js', 'site/build_site.py',
                 'figures/build.py', 'figures/runner.py'):
+        if rel == 'env/js/render.js':
+            # VIS-28 (14e31fa) законно изменил render.js (бокс-заголовок); с тех пор файл заморожен — равен END28
+            assert (ROOT / rel).read_bytes() == _git('show', f'76423b4:{rel}'), f'{rel}: каркас изменён после VIS-28'
+            continue
         assert _git('diff', '--name-only', BASE, 'HEAD', '--', rel) == b'', f'{rel}: коммиты VIS-20 тронули каркас'
         cur = (ROOT / rel).read_bytes()
         assert cur == _git('show', f'{BASE}:{rel}'), f'{rel}: каркас изменён'
@@ -1231,8 +1235,10 @@ def test_vis173_boundaries_and_not_weakened(built_site):
                            for cell in cells for side in ('light', 'dark')}
     for rel in sorted((_git('ls-tree', '-r', '--name-only', BASE, '--', 'figures') or b'').decode('utf-8').splitlines()):
         if rel.startswith('figures/') and rel.endswith('/manifest.json') and \
-                rel.split('/')[1] in ('l02', 'l16', 'l06', 'l10', 'l17'):
+                rel.split('/')[1] in ('l01', 'l02', 'l16', 'l06', 'l10', 'l17'):
             continue
+        if rel.startswith('figures/l01/') and ('/c48-' in rel or '/interact/c46__' in rel):
+            continue   # VIS-26: R100-переименование c48→c60 и c46→c58 (те же байты)
         if rel == 'figures/viz/preview.html':
             continue   # VIS-17: превью пересобрано (согласованность с генератором — VIS-171)
         if rel in vis17_changed_files:
@@ -1273,8 +1279,8 @@ def test_vis173_boundaries_and_not_weakened(built_site):
     nbs = sorted(COURSE.glob('*/lecture.ipynb')) + sorted(COURSE.glob('*/practice.ipynb'))
     for path in nbs:
         rel = path.relative_to(ROOT).as_posix()
-        if path.parent.name.startswith(('02.', '16.', '06.', '10.', '17.')) and path.name == 'lecture.ipynb':
-            continue
+        if path.parent.name.startswith(('01.', '02.', '16.', '06.', '10.', '17.')) and path.name == 'lecture.ipynb':
+            continue   # VIS-26 (пакет 1) — 01
         assert path.read_bytes() == _git('show', f'{BASE}:{rel}'), f'чужой ноутбук изменён: {rel}'
     for rel in ('tests/test_AI_core_untouched.py',):
         assert (ROOT / rel).read_bytes() != _git('show', f'{BASE}:{rel}'), rel

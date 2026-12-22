@@ -8,12 +8,12 @@ hero/stream/KaTeX-пол), ADR 0034 D3.1 — пометка о историче�
         `execute_result` только с `text/plain` (data ⊆ {text/plain}), оставляет `display_data`, `error`,
         `execute_result` с `text/html`/изображением/plotly; widget-view — как прежде; `render.js`/`read.js`
         байт-равны `8ebcf37` (чтение не тронуто); в данных 02/16 outputs сохранены; реплика фильтра по 24 колодам:
-        185 stream-слайдов, 75 слайдов с execute_result text/plain (2 только text/plain; VIS-27: 77/5 → 75/2 —
+        176 stream-слайдов, 74 слайдов с execute_result text/plain (2 только text/plain; VIS-27: 77/5 → 75/2 —
         3 авто-repr `<function __main__.>` l10[20,30,56] убраны из outputs), 0 слайдов без
         markdown/вывода; 02 stream-слайды {9,11,12,14,15,16,18}, 16 — {7,13,15}; браузер (Chrome): на слайдах
         02/16 нет `pre.stream`/`pre.output`, over(02) = {1}, over(16) = ∅, 02-9 без сырого числа и с «115 520»,
         16-13 с forest, в чтении `#cell-37` есть `pre.output` с сырым числом и `pre.stream`; HTML-таблицы
-        `execute_result` с `text/html` остаются на слайдах — 114 выводов на 73 слайдах (118 по всем data.cells —
+        `execute_result` с `text/html` остаются на слайдах — 113 выводов на 72 слайдах (118 по всем data.cells —
         расхождение спеки); детектор: бандл с identity `staticOutputs` → 02-9 снова показывает сырое число,
         02-15/16/18 снова переполнены.
   VIS-132 (структурный + браузерный + детекторы)  KaTeX-пол сохранён: floor `title ≥ 2N` только при `.katex`,
@@ -478,7 +478,7 @@ def _static_outputs_py(outputs):
 
 
 def _vis130_data_problems(datas):
-    """VIS-130: данные 02/16 сохраняют outputs; реплика фильтра по 24 колодам: 185 stream-слайдов, 75 слайдов с
+    """VIS-130: данные 02/16 сохраняют outputs; реплика фильтра по 24 колодам: 176 stream-слайдов, 74 слайдов с
     execute_result text/plain, 2 только text/plain (VIS-27: было 77/5 — убраны 3 авто-repr `<function __main__.>`
     l10[20,30,56]), 0 слайдов без markdown/вывода; 02/16 — наборы слайдов."""
     problems = []
@@ -525,18 +525,18 @@ def _vis130_data_problems(datas):
                 empty_after.append(slide_key)
     stream_slides = sorted(set(stream_slides))
     er_any_tp_slides = sorted(set(er_any_tp_slides))
-    if len(stream_slides) != 185:
-        problems.append(f'stream-слайдов по корпусу {len(stream_slides)}, ожидалось 185')
-    if len(er_any_tp_slides) != 75:
-        problems.append(f'слайдов с execute_result text/plain {len(er_any_tp_slides)}, ожидалось 75')
+    if len(stream_slides) != 176:
+        problems.append(f'stream-слайдов по корпусу {len(stream_slides)}, ожидалось 176')
+    if len(er_any_tp_slides) != 74:
+        problems.append(f'слайдов с execute_result text/plain {len(er_any_tp_slides)}, ожидалось 74')
     if len(er_only_tp) != 2:
         problems.append(f'execute_result только text/plain: {len(er_only_tp)}, ожидалось 2')
-    # не ослаблено: HTML-таблицы execute_result (text/html) остаются на слайдах — 114 выводов на 73 слайдах
+    # не ослаблено: HTML-таблицы execute_result (text/html) остаются на слайдах — 113 выводов на 72 слайдах
     # (118 по всем data.cells — включая ячейки вне слайдов; расхождение спеки, не дефект)
-    if html_on_slides != 114:
-        problems.append(f'HTML-выводов execute_result на слайдах {html_on_slides}, ожидалось 114')
-    if len(html_slides) != 73:
-        problems.append(f'слайдов с HTML-выводами {len(html_slides)}, ожидалось 73')
+    if html_on_slides != 113:
+        problems.append(f'HTML-выводов execute_result на слайдах {html_on_slides}, ожидалось 113')
+    if len(html_slides) != 72:
+        problems.append(f'слайдов с HTML-выводами {len(html_slides)}, ожидалось 72')
     # VIS-27: из l10 ушли авто-repr функций ('l10', 8, 20), ('l10', 11, 30), ('l10', 17, 56) — остались 2
     expected_only = {('l02', 14, 57), ('l10', 2, 7)}
     if set(er_only_tp) != expected_only:
@@ -620,7 +620,7 @@ def test_inv_vis130_static_js_and_reading_unchanged():
 
 
 def test_inv_vis130_corpus_filter_facts(built_site):
-    """VIS-130 (данные): в 24 колодах 185 stream-слайдов, 75 слайдов с execute_result text/plain, 2 только
+    """VIS-130 (данные): в 24 колодах 176 stream-слайдов, 74 слайдов с execute_result text/plain, 2 только
     text/plain (l02[14], l10[2] — VIS-27: убраны авто-repr l10[8/11/17]), 0 слайдов без markdown/вывода после
     фильтра; 02/16 stream-слайды; outputs в data.cells 02/16 сохранены (чтение не тронуто)."""
     env_dir = _built_env(built_site)
@@ -1144,12 +1144,12 @@ def test_inv_vis133_hero_formula_and_corpus(built_site):
     assert heroes == [('l01', 9), ('l01', 11), ('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l16', 10), ('l16', 15)], \
         f'hero в корпусе — VIS-26 13 героев, а получено {heroes}'
     assert layouts == {'title': 181, 'columns': 36, 'text': 274, 'hero': 13}, layouts
-    # по замороженному правилу PRE-VIS19 героев 2; переезд — 3 слайда (VIS-22 добавил c100)
+    # по замороженному правилу PRE-VIS19 героев 7 (VIS-26: l01[15] c новой схемой); переезд — 6 слайдов
     old_heroes = sorted(_old_rule_heroes(datas, tokens))
-    assert old_heroes == [('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 9), ('l16', 10)], \
-        f'по правилу PRE-VIS19 героев 6, факт {old_heroes}'
+    assert old_heroes == [('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 9), ('l16', 10)], \
+        f'по правилу PRE-VIS19 героев 7 (VIS-26: l01[15]), факт {old_heroes}'
     moved = [h for h in heroes if h not in old_heroes]
-    assert moved == [('l02', 8), ('l02', 14), ('l02', 24), ('l16', 15)], moved
+    assert moved == [('l01', 9), ('l01', 11), ('l02', 8), ('l02', 14), ('l02', 24), ('l16', 15)], moved
     l08 = datas['l08']
     cells08 = {c['i']: c for c in l08['cells']}
     slide18 = l08['deck']['slides'][18]
@@ -2281,6 +2281,16 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
         r'|docs/decisions/(?:0034-lecture-environment|0047-visual-language|0048-slide-rules)\.md$'
         r'|reports/(?:coder|tester|reviewer)-VIS-20\.md$|reports/cycles/VIS-20-.*\.json$'
         r'|specs/VIS-20\.md$)')
+    # VIS-26 (пакет 1): пути задачи — спека/тесты/отчёты, ноутбук 01, фигуры l01, отчёт/база/превью, ADR, ре-бейзлайн-узлы
+    vis26_rx = re.compile(
+        r'^(?:specs/VIS-26.*\.md$|tests/test_VIS26.*\.py$'
+        r'|reports/(?:coder|tester|reviewer)-VIS-26.*\.md$|reports/cycles/VIS-26.*\.json$'
+        r'|1\. Дизайн и анализ экспериментов/01\.[^/]+/lecture\.ipynb$'
+        r'|figures/l01/|figures/viz/preview\.html$|reports/viz-figures\.json$'
+        r'|tests/fixtures/viz-figures-baseline\.json$'
+        r'|docs/decisions/(?:0047-visual-language|0034-lecture-environment|0048-slide-rules)\.md$'
+        r'|tests/(?:test_AI_core_untouched|test_ENV40|test_VIS09d|test_VIS09e|test_VIS09f|test_VIS11|test_VIS16|test_VIS17|test_VIS18|test_VIS19|test_VIS20|test_VIS22|test_VIS25|test_VIS27|test_VIS28|test_VIS06|test_VIS07|test_VIS136|test_VIS13|test_VIS15|test_VIS08a|test_ENV31|test_VIZ_figures|allowlist_registry|_facts)\.py$'
+        r'|tests/README\.md$|tests/test_ENV06\.py$)')
     # VIS-22: спека/тест/отчёты/фикстура задачи — не «замороженные» файлы VIS-09f
     vis22_rx = re.compile(
         r'^(?:specs/VIS-22\.md$|tests/test_VIS22\.py$'
@@ -2291,7 +2301,7 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
         if p.startswith('1. Дизайн и анализ экспериментов/') and p.endswith('.ipynb') \
                 and p not in pilots | vis17_pilots:
             bad.append(p)
-        elif vis22_rx.match(p):
+        elif vis22_rx.match(p) or vis26_rx.match(p):
             continue
         elif p == 'tests/test_ENV06.py':
             continue   # VIS-25: ENV-16 группы 56/124 (группа [11,12] в l02)
@@ -2334,6 +2344,12 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
             assert base is not None
             assert hashlib.sha256(base).hexdigest() != hashlib.sha256(path.read_bytes()).hexdigest(), \
                 (key, 'VIS-17 не изменил ноутбук')
+        elif key == '01':
+            # VIS-26 (пакет 1): ноутбук 01 изменён слоем PINNED_EDITS_VIS26 — не равен PRE_F2
+            base = _git_bytes(f'{PRE_F2}:{rel}')
+            assert base is not None
+            assert hashlib.sha256(base).hexdigest() != hashlib.sha256(path.read_bytes()).hexdigest(), \
+                (key, 'VIS-26 не изменил ноутбук')
         else:
             base = _git_bytes(f'{PRE_F2}:{rel}')
             assert base is not None
