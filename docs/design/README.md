@@ -21,7 +21,7 @@
 | [`REVIEW.md`](REVIEW.md) | Чек-лист заказчику: проверка контента до реализации | черновик на проверку заказчику |
 | [`vkr-fit.md`](vkr-fit.md) | Соответствие критериям ВКР (трек Education) | черновик на проверку заказчику |
 | [`external-references.md`](external-references.md) | Разбор Designed to Scale и LearnHarness | черновик на проверку заказчику |
-| [`voice-defense-service.md`](voice-defense-service.md) | Мини-сервис устной голосовой защиты: спека, дизайн, MVP-раскройка и интеграция в AITH-2027 | ветка `voice-defense`; сервис реализован; карта сдач — [`voice-defense/course-integration.md`](voice-defense/course-integration.md) |
+| [`voice-defense-service.md`](voice-defense-service.md) | Мини-сервис устной голосовой защиты: спека, дизайн, MVP-раскройка и интеграция в AITH-2027 | **внутреннее, не для студентов** (в читку/сайт не экспортируется; см. [`voice-defense/README.md`](voice-defense/README.md)); перенесено из ветки `voice-defense` (коммиты `0dc4058`, `95c5ded`); сервис реализован; карта сдач — [`voice-defense/course-integration.md`](voice-defense/course-integration.md) |
 
 ## Архив (перенесено из-вне git 2026-12-07, текст без правок)
 
