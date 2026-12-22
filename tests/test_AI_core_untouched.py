@@ -7335,6 +7335,21 @@ def test_neg_env42b_pinned_detectors(base, env42b_pristine, tmp_path):
             else:
                 assert run(key, lambda nb, cid=cid: _by_cid(nb)[cid].__setitem__(
                     "outputs", [{"output_type": "stream", "name": "stdout", "text": ["перевыполнение"]}])) == [], (key, cid)
+            if (key, cid) in PINNED_EDITS_VIS26["marks"]:
+                # Предсуществующее пересечение (не VIS-30): ENV-42b-запись 05/78 (c82d5e19276f) одновременно
+                # markdown-тезис VIS-26; _notebook_errors перехватывает её веткой VIS-26 раньше ENV-42b и даёт
+                # сообщения VIS-26. Проверяем ровно один красный ответ с фактическим хвостом (не ослабляя: мутация
+                # по-прежнему красная, ровно одна ошибка).
+                v26_tails = {"source не совпадает с зарегистрированным ENV-42b (sha256)": "source изменён вне чисел",
+                             "metadata изменён": "metadata изменён",
+                             "тип изменён": "cell_type изменён",
+                             "outputs изменён": "outputs изменён"}
+                new_cases = []
+                for fn, want in cases:
+                    tail = next((v for k, v in v26_tails.items() if want.endswith(k)), None)
+                    assert tail is not None, want
+                    new_cases.append((fn, f"({cid}): {tail}"))
+                cases = new_cases
             for fn, want in cases:
                 errs = run(key, fn)
                 assert len(errs) == 1 and errs[0].endswith(want), (key, want, errs)
@@ -7677,12 +7692,14 @@ def test_neg_env43_pinned_detectors(base, env43_pristine, tmp_path):
 
     rids_set = set(rids)
     rid_by_pos = dict(zip(ENV43_CELLS, _env43_rids(base_nb)))
+    v30_new = {cid for (k, cid) in PINNED_EDITS_VIS30['new'] if k == key}   # VIS-30: клоны-тезисы — не «вне записи»
     md = next(_cell_id(c) for c in head_nb["cells"] if c["cell_type"] == "markdown" and _cell_id(c)
+              and _cell_id(c) not in v30_new
               and (key, _cell_id(c)) not in ENV_TEXT_EDITS and _src(c).strip())
     base_ids = {_cell_id(c) for c in base_nb["cells"] if _cell_id(c)}
     code = next(_cell_id(c) for c in head_nb["cells"]
                 if c["cell_type"] == "code" and _cell_id(c) and _cell_id(c) in base_ids
-                and _cell_id(c) not in rids_set)
+                and _cell_id(c) not in rids_set and _cell_id(c) not in v30_new)
     env29d = _later_commit(rel, "ENV-29d", LATER_FROM)
     assert env29d is not None
     old_src = _by_cid(_base_nb(env29d, rel))[ENV43_MD]["source"]      # состояние л02/24 до ENV-43 (коммит ENV-29d)
@@ -10461,8 +10478,10 @@ def test_vis08a_pinned_layer_guards(base, tmp_path):
     assert any("source на дереве не совпадает с зарегистрированным VIS-08a (sha256)" in e for e in errs), errs
 
     def restore_deleted(nb):
-        # VIS-09f f2 (+2), VIS-20 (+5 до базовой позиции 41), VIS-25 (+22): индекс 61 raw-дерева (до v3-02-sample-size)
-        nb["cells"].insert(61, json.loads(json.dumps(b02["cells"][41])))
+        # VIS-30: клоны сдвинули raw-индекс; восстанавливаем удалённую #41 на её базовое место — перед ячейкой,
+        # стоящей сейчас на базовой позиции 41 после изъятия INSERTED_CELL_IDS (раньше это был raw-индекс 61)
+        kept = [i for i, c in enumerate(nb["cells"]) if _cell_id(c) not in INSERTED_CELL_IDS]
+        nb["cells"].insert(kept[41], json.loads(json.dumps(b02["cells"][41])))
 
     root = _vis08a_mutated(base, tmp_path, "02", restore_deleted)
     errs = _pinned_vis08a_layer_errors(base, head=root, keys=["02"])

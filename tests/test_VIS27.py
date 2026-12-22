@@ -403,6 +403,11 @@ def test_vis198_projection_only_outputs_ten_cells():
     figures/l10/run-outputs.json (source/metadata/execution_count не тронуты); 22 других ноутбука (в т.ч. ядро
     03/07/12/15/П1/П2) байт-равны 7cf69d9."""
     total_removed = 0
+    # VIS-30: здесь индексы — позиции в проекции после изъятия клонов (как в базе 7cf69d9), поэтому для l02
+    # берём СТАРЫЕ ключи TARGETS (82/93/102/111/121), а не сдвинутые +15 из чтения ноутбука напрямую
+    targets = {'l10': TARGETS['l10'],
+               'l02': {old: TARGETS['l02'][new]
+                       for old, new in {82: 99, 93: 110, 102: 119, 111: 128, 121: 140}.items()}}
     import test_AI_core_untouched as ai
     for slug, rel in NB_REL.items():
         base = json.loads(_git_bytes('show', f'{BASE_PRE}:{rel}').decode('utf-8'))
@@ -415,7 +420,7 @@ def test_vis198_projection_only_outputs_ten_cells():
                      if slug == 'l02' else {})
         cur = {**cur, 'cells': [c for c in cur['cells'] if _cid(c) not in v30_new]}
         assert len(base['cells']) == len(cur['cells']), (slug, len(base['cells']), len(cur['cells']))
-        idxs = set(TARGETS[slug])
+        idxs = set(targets[slug])
         extra = {L10_FIG_OUTPUT_INDEX} if slug == 'l10' else set()
         run_outs = _l10_run_outputs() if slug == 'l10' else {}
         for i, (b, h) in enumerate(zip(base['cells'], cur['cells'])):
@@ -449,7 +454,7 @@ def test_vis198_projection_only_outputs_ten_cells():
                     continue
                 assert b == h, (slug, i, 'ячейка вне 10 изменилась')
                 continue
-            cid, before, after, removed = TARGETS[slug][i]
+            cid, before, after, removed = targets[slug][i]
             assert _cid(h) == cid, (slug, i, _cid(h), cid)
             # source/metadata/id/cell_type/execution_count (и любые прочие ключи, кроме outputs) равны базе
             assert {k: v for k, v in b.items() if k != 'outputs'} == \
@@ -461,8 +466,10 @@ def test_vis198_projection_only_outputs_ten_cells():
             dropped = [o for o in bo if _target_noise(o, slug, i)]
             assert all(output_noise_kind(o) is not None for o in dropped), (slug, i, 'удалён содержательный вывод')
             total_removed += removed
+        # VIS-30: оригиналы (v30_cells) и VIS-25-new с добавленным only: true — не «изменения вне 10»
+        v25_new = {c for (k, c) in ai.PINNED_EDITS_VIS25['new'] if k == '02'}
         changed = [i for i, (b, h) in enumerate(zip(base['cells'], cur['cells'])) if b != h
-                   and not (slug == 'l02' and (_cid(h) or f'#{i}') in v30_cells)]
+                   and not (slug == 'l02' and ((_cid(h) or f'#{i}') in v30_cells or _cid(h) in v25_new))]
         assert changed == sorted(idxs | extra), (slug, changed)
     assert total_removed == TOTAL_REMOVED == 1195
     # ENV-151: run-outputs.json ↔ outputs l10 сходятся после синхронизации (авто-repr <function …> не сравниваются);

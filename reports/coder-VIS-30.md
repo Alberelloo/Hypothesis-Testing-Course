@@ -117,7 +117,7 @@ byte-equal. Логи: `site_out/vis30-logs/build-{02,01,16,03,04,05,06}.log`.
 
 ## 4. Статус прогонов (честно)
 
-Коммит `2398840` (+ amend с VIS-18/08a). На хосте (`.venv-tests`, `-p no:cacheprovider`):
+Коммит `ae65ba3` (круг 1; после amend с VIS-18/08a). На хосте (`.venv-tests`, `-p no:cacheprovider`):
 - После коммита: `tests/test_VIS30.py test_VIS25.py test_VIS26.py test_VIS26_01.py test_VIS26_16.py test_VIS26_03.py
   test_VIS26_04.py test_VIS26_05.py test_VIS26_06.py` → **47 passed** (`site_out/vis30-logs/post3.log`).
 - `test_VIS18.py` + boundary-тесты VIS-16/17 → **28 passed** (`post2.log`), но только в отдельной сессии:
@@ -139,3 +139,59 @@ Chrome-скриншоты VIS-30 (данные/дайджесты провере
 
 - Перевыгонка: `site_out/vis30-logs/build-*.log`; `report-rebuild.log`; сборка сайта: `site_out/vis30-build.log`.
 - Нативные прогоны: `site_out/vis30-logs/{main-vis,ai-layers,vis18-11,batch2..batch7}.log`.
+
+
+## 6. Круг 2 (FIX по отчёту тестера `e29f645`, `reports/tester-VIS-30.md`): VIS-205/206/207 PASS, VIS-208 FAIL
+
+Коммит круга 2: `VIS-30: круг 2 — каскад AI_core/VIS-27 (VIS-08a overlap, env43 выбор, vis198 TARGETS)` (3 файла, +89/−7; line endings `tests/test_AI_core_untouched.py` сохранены CRLF; hash — в `git log -1`).
+
+### 6.1. Что поправлено
+
+1. **`tests/test_AI_core_untouched.py::test_vis08a_pinned_layer_guards`** — причина не в самой защите VIS-08a:
+   `_pinned_vis08a_layer_errors(base)` (без мутанта) на дереве зелёный (24 оригинала 02 совпадают по sha256 с
+   записями VIS-08a; #33/#99/#100 — не VIS-30-ячейки). Падал **мутант** `restore_deleted`: он вставлял копию
+   удалённой записи VIS-08a `#41` по жёсткому raw-индексу `61`; после VIS-30 (+23 клона в raw-дереве 02) эта
+   позиция стала другой, лишняя ячейка в `_base_pos_cells` сдвинула позиционные ключи `#100/#33/#99` (отсюда три
+   ложных «source не совпадает…»), а «мертва: ячейка на дереве присутствует» не срабатывала. Фикс: мутант
+   вставляет копию на её **базовую позицию 41** — перед ячейкой, стоящей сейчас на базовой позиции 41 после
+   изъятия `INSERTED_CELL_IDS` (`kept[41]`), а не по raw-константе. Защита/детекторы VIS-08a не ослаблены.
+2. **`tests/test_AI_core_untouched.py::test_neg_env43_pinned_detectors`** — выбор md-ячейки «вне записи» (`md`)
+   и code-ячейки (`code`) исключает id клонов VIS-30 (`PINNED_EDITS_VIS30['new']` для key). Теперь `md` —
+   существующая markdown-ячейка вне записи, мутация даёт ожидаемый общий хвост `(cid): source изменён вне чисел`.
+3. **`tests/test_VIS27.py::test_vis198_projection_only_outputs_ten_cells`** — этот тест сам изымает 23 клона
+   VIS-30 из `cur` и zipper-сравнивает с базой `7cf69d9`, поэтому в нём (и только в нём) TARGETS для l02 —
+   **старые** ключи 82/93/102/111/121 (локальный `targets` = отображение old→new на записи TARGETS;
+   остальные VIS-27-узлы читают ноутбук напрямую и используют новые 99/110/119/128/140). Дополнительно из
+   `changed` (сверка «изменены ровно 10+extra») исключены VIS-25-new ячейки, у которых единственное отличие —
+   `only: true` (они проверены в цикле выше), и VIS-30-оригиналы (тоже проверены). Не ослаблено: их состояние
+   по-прежнему проверяется явными assert'ами в этом же цикле.
+4. **`tests/test_AI_core_untouched.py::test_neg_env42b_pinned_detectors`** — **предсуществующее** пересечение
+   (не VIS-30; падало уже на `dd16765`): ENV-42b-запись `05/78` (`c82d5e19276f`) одновременно markdown-тезис
+   VIS-26 (`PINNED_EDITS_VIS26['marks']`); `_notebook_errors` перехватывает её веткой VIS-26 раньше ENV-42b и даёт
+   сообщения VIS-26 (`source изменён вне чисел`, `metadata изменён`, `cell_type изменён`, `outputs изменён`).
+   Узкий фикс по факту: для этого cid тест ожидает фактический хвост VIS-26 (ровно одна красная ошибка на мутацию —
+   как и прежде); для остальных ENV-42b-ячеек ожидания прежние. Ветка `_notebook_errors`/VIS-26 не менялась.
+
+### 6.2. Прогоны круга 2 (нативные, `.venv-tests`, `-p no:cacheprovider`)
+
+- `tests/test_AI_core_untouched.py -q` (полный, `TEMP=C:\v30t`, `PYTHONUTF8=1`): **85 passed, 2 failed** —
+  только среда: `test_inv_4_generator_run_p4` (базовый генератор П4 не воспроизводит CSV в окружении) и
+  `test_neg_8_p3_stub_and_socket_block_network` (дочерний `python -I` не читает `PYTHONUTF8`, kagglehub офлайн) —
+  те же два env-падения, что и у тестера в отчёте круга 1. `test_vis08a_pinned_layer_guards`,
+  `test_neg_env43_pinned_detectors`, `test_neg_env42b_pinned_detectors` — зелёные. Лог: `r2-ai-full2.log`.
+- `tests/test_VIS27.py tests/test_VIS30.py -q`: **15 passed**. Лог: `r2-vis30-27.log`.
+- `tests/test_VIS25.py tests/test_VIS26.py test_VIS26_01/16/03/04/05/06.py -q -m "not slow and not aggregator"`
+  (`TEMP=C:\v30t`): **40 passed** (2:12). Лог: `r2-vis25-26.log`.
+- `tests/test_VIS18.py -q -m "not slow and not aggregator"`: **24 passed** (18.5 c), но только на чистом дереве
+  (после коммита круга 2) и с TEMP=`site_out\v30t`: при `TEMP=C:\v30t` `tempfile.gettempdir()` на этом хосте
+  откатывается в корень репозитория (как и у тестера в §5.2), pytest-фикстуры создают там `tmpXXXX`, и untracked-фильтр
+  VIS-18 даёт «дифф VIS-18 вне §2.1: ['tmp…']». Это среда/инфраструктура тестов, не VIS-30. Лог: `r2-vis18b.log`
+  (первый прогон до коммита — `r2-vis18.log`: в дифф попали ещё не закоммиченные файлы круга 2 и те же tmp).
+- `tests/test_VIS16.py tests/test_VIS17.py -q -m "not slow and not aggregator"` (TEMP=`site_out\v30t`, отдельная
+  сессия, чистое дерево): **23 passed** (1:08). Лог: `r2-vis16-17.log`.
+- Точечно после CRLF-восстановления и коммита: `test_vis08a_pinned_layer_guards`, `test_neg_env43_pinned_detectors`,
+  `test_neg_env42b_pinned_detectors`, `test_vis198_projection_only_outputs_ten_cells` → **4 passed** (`r2-targeted-final.log`).
+
+Примечание: при `TEMP=C:\v30t` `tempfile.gettempdir()` на этом хосте откатывается в корень репозитория
+(как и у тестера в §5.2); для boundary-тестов, которые смотрят `git ls-files --others`, запускал их отдельными
+сессиями с TEMP=`site_out\v30t` (рабочий gettempdir); AI_core/VIS25/VIS26/VIS27/VIS30 — с TEMP=`C:\v30t`.
