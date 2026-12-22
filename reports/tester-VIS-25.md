@@ -434,3 +434,26 @@ SKIPPED [1] tests/test_VIS25.py:740: нет headless-браузера
 6 passed in 21.60s
 ```
 (лог `site_out/vis25/tester/test-vis25-round2-pre.log`; пост-коммит прогон и Docker — в дополнении ниже.)
+
+
+**После коммита `ea7bfe8` (чистое дерево):**
+
+Нативно `tests/test_VIS25.py -q -m "not slow and not aggregator"` (Chrome, 28 слайдов):
+```
+......                                                                   [100%]
+6 passed in 23.67s
+```
+(лог `site_out/vis25/tester/test-vis25-round2-post.log`.)
+
+Docker `course-tests:latest tests/test_VIS25.py tests/test_VIS18.py tests/test_ENV01.py -q -m "not slow and not aggregator"`:
+```
+....s..................................................                  [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_VIS25.py:740: нет headless-браузера
+54 passed, 1 skipped in 211.70s (0:03:31)
+```
+rc=0; единственный skip — `test_vis191` без headless-браузера в контейнере (Chrome-часть подтверждена
+нативным прогоном выше). `test_VIS18.py` и `test_ENV01.py` зелёные. Лог
+`site_out/vis25/tester/docker-vis25-vis18-env01-round2.log`.
+
+**Раунд 2 закрыт: VIS-192 — PASS; VIS-187…VIS-192 — PASS; 6/6 тестов `tests/test_VIS25.py` зелёные.**
