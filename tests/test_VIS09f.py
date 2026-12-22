@@ -232,7 +232,7 @@ VIS09C_ALLOWED_FNS = {
     # f2: счётчики 503/22/17, 44/23, круг 3 заморожен на 4c822f4
     'fn:_round3_commits', 'fn:test_inv_vis78_marked_deck_only_marked_and_layout',
     # VIS-26: l01 тоже marked (пакет 1), l16 36→38 меток — VIS-77/VIS-82 переякорены на факт
-    'fn:test_inv_77_detector_mutants_marked_draft_schema_caught',
+    'fn:_vis77_problems', 'fn:test_inv_77_detector_mutants_marked_draft_schema_caught',
     'fn:test_inv_vis80_ai_core_layer', 'fn:test_inv_80_detector_ai_core_layer_non_additive_red',
     'var:PILOT_DECK', 'var:DECK_SLIDES_TOTAL', 'var:ROUND3_CLOSING',
     'var:PILOT_READING', 'var:READING_SLIDES',   # VIS-20: чтение 02/16 — 30/18

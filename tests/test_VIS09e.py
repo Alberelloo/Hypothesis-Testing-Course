@@ -1771,7 +1771,7 @@ _VIS09C_ALLOWED_FNS = {
     'fn:_round3_commits', 'fn:test_inv_vis78_marked_deck_only_marked_and_layout',
     'fn:test_inv_vis80_ai_core_layer',
     # VIS-26: l01 тоже marked (пакет 1), l16 36→38 меток — VIS-77/VIS-82 переякорены на факт
-    'fn:test_inv_77_detector_mutants_marked_draft_schema_caught',
+    'fn:_vis77_problems', 'fn:test_inv_77_detector_mutants_marked_draft_schema_caught',
     'fn:test_inv_80_detector_ai_core_layer_non_additive_red',
     'var:PILOT_DECK', 'var:PILOT_READING', 'var:DECK_SLIDES_TOTAL', 'var:ROUND3_CLOSING', 'var:READING_SLIDES',
     # VIS-16: перевыгонка кеглей фигур — sha эталонов и инструмента (значения из манифестов)

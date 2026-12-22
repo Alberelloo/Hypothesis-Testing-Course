@@ -1202,6 +1202,8 @@ def _vis17_notebooks_problems():
             continue   # VIS-25: состояние 02 держат слои VIS-22/VIS-25 (tests/test_VIS22.py, tests/test_VIS25.py)
         if key == '01':
             continue   # VIS-26 (пакет 1): состояние 01 держат VIS-26 (test_AI_core_untouched, tests/test_VIS26*.py)
+        if key == '16':
+            continue   # VIS-26 (пакет 2): состояние 16 держат VIS-26-16 (test_AI_core_untouched, tests/test_VIS26_16.py)
         if key in ('02', '06', '10', '16', '17'):
             base_nb = json.loads(base_bytes.decode('utf-8'))
             cur_nb = json.loads(cur_bytes.decode('utf-8'))
@@ -1251,7 +1253,7 @@ def test_vis154_boundaries_and_cells():
     assert re.search(r'^\|\s*16\s*\|\s*2026-12-22\s*\|[^\n]*D8[^\n]*VIS-25', adr47, re.M)
     assert f'VIS-25: ADR — принято (ревизия {rev47})' in adr47
     assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
-    assert rev47 == 17 and rev34 == 11
+    assert rev47 == 18 and rev34 == 12
     assert '### VIS-22' in adr48 and 'VIS-177' in adr48 and 'VIS-182' in adr48
     assert '### VIS-25' in adr48 and 'VIS-187' in adr48 and 'VIS-192' in adr48
     assert _sha_bytes(ADR34.read_bytes()) != _sha_bytes(_git_bytes(START17, 'docs/decisions/0034-lecture-environment.md'))

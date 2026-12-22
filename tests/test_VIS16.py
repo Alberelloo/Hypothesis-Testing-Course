@@ -710,7 +710,7 @@ GUARD_ALLOWED = {
     'tests/test_VIS09c.py': {'var:TOOL_SHA', 'var:C100_LIGHT', 'var:C100_DARK', 'var:GEN026_LIGHT',
                              'fn:test_inv_80_detector_ai_core_layer_non_additive_red',
                              # VIS-26: VIS-77/VIS-82 (l01 marked, l16 38 меток) переякорены на факт
-                             'fn:test_inv_77_detector_mutants_marked_draft_schema_caught',
+                             'fn:_vis77_problems', 'fn:test_inv_77_detector_mutants_marked_draft_schema_caught',
                              'var:GEN026_DARK', 'fn:test_inv_vis82_hero_requires_svg_font_at_least_n',
                              'fn:test_inv_vis79_figures_rebuilt_bytes_unchanged',
                              'fn:_hero_slot_w', 'fn:test_inv_82_detector_hero_low_svg_font_caught',
@@ -773,7 +773,9 @@ GUARD_ALLOWED = {
                             'var:VIS19_ENV01_RX', 'var:VIS19_ENV01_EXTRAS',
                             'var:VIS20_ENV01_RX', 'var:VIS20_ENV01_EXTRAS',
                             'fn:_env01_allowlist_problems', 'fn:test_inv_vis142_env01_allowlist',
-                            'fn:test_inv_vis141_env16_counts', 'fn:test_inv_vis141_detectors'},
+                            'fn:test_inv_vis141_env16_counts', 'fn:test_inv_vis141_detectors',
+                            # VIS-26 (пакет 1): докстринг 57/126 и заголовок VIS-141 над _raw_env_totals
+                            'doc:module', 'fn:_raw_env_totals'},
     'tests/test_ENV58.py': {'var:C100_SHA256'},
     'tests/test_ENV29c.py': {'var:GEN026_SHA'},
 }
