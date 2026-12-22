@@ -5712,10 +5712,12 @@ def test_neg_env09_markdown_only_numbers(base, lec_pristine, tmp_path):
     VIS-26: новые markdown-ячейки л01 (PINNED_EDITS_VIS26["new"]) — sha256; их проверяет слой VIS-26."""
     for key in ENV09_LECTURES:
         def md_cells(nb):
+            # VIS-26: позиционный ключ «#i» старших слоёв — базовая позиция (_base_pos_cells), не сырой индекс HEAD
+            base_pos = {id(c): j for j, c in enumerate(_base_pos_cells(nb, key)) if c is not None}
             return [c for i, c in enumerate(nb["cells"])
                     if c["cell_type"] == "markdown" and re.search(r"\d", _src(c))
                     and (key, _cell_id(c)) not in PINNED_ALL
-                    and (key, _cell_id(c) or f"#{i}") not in PINNED_EDITS_46["cells"]
+                    and (key, _cell_id(c) or f"#{base_pos.get(id(c), i)}") not in PINNED_EDITS_46["cells"]
                     and (key, _cell_id(c)) not in PINNED_EDITS_67 and (key, _cell_id(c)) not in PINNED_EDITS_67_NEW
                     and _cell_id(c) not in {cid for _, cid in PINNED_EDITS_VIS26["new"]}]   # VIS-26: новые md — sha256
 
@@ -5998,24 +6000,27 @@ def test_neg_env42a_shared_detectors(base, lec_pristine, tmp_path):
         return core_files_errors(base, _mutated(base, lec_pristine, tmp_path, rev, key, fn), keys=[key], **kw)
 
     head_nb = _load(_lec_nb(lec_pristine[("HEAD", key)], base, key))
-    md_i = next(i for i in rec if head_nb["cells"][i]["cell_type"] == "markdown")
-    code_i = next(i for i in rec if head_nb["cells"][i]["cell_type"] == "code")
+    # VIS-26: в HEAD л01 вставлены 28 ячеек — запись адресует базовые позиции rec (проекция _base_pos_cells)
+    head_base = _base_pos_cells(head_nb, key)
+    md_i = next(i for i in rec if head_base[i]["cell_type"] == "markdown")
+    code_i = next(i for i in rec if head_base[i]["cell_type"] == "code")
     for i in rec:
-        errs = run(lambda nb, i=i: _with_lines(nb["cells"][i], "правка\n"))
+        errs = run(lambda nb, i=i: _with_lines(_base_pos_cells(nb, key)[i], "правка\n"))
         assert errs == [], (i, errs)
-    outputs = head_nb["cells"][code_i].get("outputs")
-    errs = run(lambda nb: nb["cells"][code_i].__setitem__(
+    outputs = head_base[code_i].get("outputs")
+    errs = run(lambda nb: _base_pos_cells(nb, key)[code_i].__setitem__(
         "outputs", [] if outputs else [{"output_type": "stream", "name": "stdout", "text": ["x\n"]}]))
     assert errs == [], errs
     stream = [{"output_type": "stream", "name": "stdout", "text": ["x\n"]}]
-    errs = run(lambda nb: nb["cells"][md_i].__setitem__("outputs", stream))
+    errs = run(lambda nb: _base_pos_cells(nb, key)[md_i].__setitem__("outputs", stream))
     assert len(errs) == 1 and f"ячейка {md_i}" in errs[0] and "outputs" in errs[0], errs
-    errs = run(lambda nb: nb["cells"][md_i].__setitem__("metadata", {**nb["cells"][md_i].get("metadata", {}), "x": 1}))
+    errs = run(lambda nb: _base_pos_cells(nb, key)[md_i].__setitem__(
+        "metadata", {**_base_pos_cells(nb, key)[md_i].get("metadata", {}), "x": 1}))
     assert len(errs) == 1 and f"ячейка {md_i}" in errs[0], errs
-    outside = next(i for i, c in enumerate(head_nb["cells"]) if c["cell_type"] == "markdown" and i not in rec
+    outside = next(i for i, c in enumerate(head_base) if c is not None and c["cell_type"] == "markdown" and i not in rec
                    and _cell_id(c) not in [cid for (k, cid) in HEADING_EDITS if k == key]
                    and _cell_id(c) not in [cid for (k, cid) in INDENT_EDITS if k == key] and _src(c).strip())
-    errs = run(lambda nb: _with_lines(nb["cells"][outside], "лишняя строка\n"))
+    errs = run(lambda nb: _with_lines(_base_pos_cells(nb, key)[outside], "лишняя строка\n"))
     assert len(errs) == 1 and errs[0].endswith("source изменён вне чисел"), errs
     assert run(lambda nb: None) == []
     assert run(lambda nb: None, base) == []
