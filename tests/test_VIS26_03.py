@@ -729,7 +729,7 @@ def test_vis194_03_browser_fill_overflow(built_site, facts26_03):
     assert set(v19.FIGURE_TEXT_DEBT) == {'l02', 'l16'}
     # детекторы: рост долга (fill < 0,5 вне FILL_DEBT_03), новое сжатие, переполнение, сдвиг hero — красные
     mut = copy.deepcopy(facts)
-    mut['4']['fill'] = 0.49
+    mut['2']['fill'] = 0.49       # слайд 2 (text) вне FILL_DEBT_03 — рост долга
     grown = {int(k) for k, f in mut.items()
              if f['layout'] != 'title' and f['fill'] < tokens['slide']['fill']['min_ratio']}
     assert grown != set(FILL_DEBT_03), 'рост fill-долга вне FILL_DEBT_03 не пойман'
@@ -933,7 +933,7 @@ REBASE_NODES_03 = [
     'tests/test_VIS09f.py', 'tests/test_VIS11.py', 'tests/test_VIS13.py', 'tests/test_VIS16.py',
     'tests/test_VIS17.py', 'tests/test_VIS18.py', 'tests/test_VIS19.py', 'tests/test_VIS20.py',
     'tests/test_VIS22.py', 'tests/test_VIS25.py', 'tests/test_VIS27.py', 'tests/test_VIS28.py',
-    'tests/test_VIS08a.py', 'tests/README.md',
+    'tests/test_VIS08a.py', 'tests/test_ENV67.py', 'tests/README.md',
 ]
 ALLOWED_DIFF_RX = [
     r'^1\. Дизайн и анализ экспериментов/03\. [^/]+/lecture\.ipynb$',
@@ -942,7 +942,7 @@ ALLOWED_DIFF_RX = [
     r'^docs/decisions/(0047-visual-language|0034-lecture-environment|0048-slide-rules)\.md$',
     r'^tests/(test_VIS26|test_VIS26_01|test_VIS26_16|test_VIS26_03|test_AI_core_untouched|test_VIS08a|test_VIS09b|'
     r'test_VIS09c|test_VIS09e|test_VIS09f|test_VIS11|test_VIS13|test_VIS16|test_VIS17|test_VIS18|test_VIS19|'
-    r'test_VIS20|test_VIS22|test_VIS25|test_VIS27|test_VIS28)\.py$',
+    r'test_VIS20|test_VIS22|test_VIS25|test_VIS27|test_VIS28|test_ENV67)\.py$',
     r'^tests/README\.md$',
     r'^reports/(coder|tester|reviewer)-VIS-26(-03)?\.md$',
     r'^reports/cycles/VIS-26(-03)?-round-\d+\.json$',

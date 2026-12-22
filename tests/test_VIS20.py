@@ -33,16 +33,17 @@ SPEC = 'aadbfe4'   # коммит спеки VIS-20
 PILOT_DECK = {'l02': 28, 'l16': 18}   # VIS-25: колода 02 по плану заказчика; VIS-26 (пакет 2): l16 18
 READING_PILOT = {'l02': 30, 'l16': 18}
 READING_TOTAL = 512
-DECK_TOTAL = 506
+DECK_TOTAL = 521
 CELLS = {'l02': 149, 'l16': 87}
 MARKED = {'l02': 64, 'l16': 38}
-LAYOUTS_TOTAL = {'title': 181, 'columns': 36, 'text': 276, 'hero': 13}
+LAYOUTS_TOTAL = {'title': 185, 'columns': 36, 'text': 282, 'hero': 18}
 LAYOUTS_PILOT = {'l02': {'title': 1, 'columns': 0, 'text': 19, 'hero': 8},
                  'l16': {'title': 2, 'columns': 0, 'text': 14, 'hero': 2}}
 HEROES = [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
           ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
           ('l02', 8, 'c15'), ('l02', 9, 'c18'), ('l02', 14, '2GdBVwDU2DAP'), ('l02', 24, 'c100'),
-          ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')]   # VIS-25: 10 героев
+          ('l03', 7, 'gen012'), ('l03', 16, 'gen029'), ('l03', 23, 'gen039'), ('l03', 29, 'gen054'),
+          ('l03', 33, 'gen059'), ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')]   # VIS-26: 18 героев (l03 +5)
 GRID_SLIDES = {'l02': {18, 20, 21}, 'l16': set()}
 SHRUNK_OK = {'l02': {16}, 'l16': set()}   # VIS-25: Chrome-замер — l02[16] body 28px (факт)
 FILL_BASELINE = {'l02': {10}, 'l16': set()}   # VIS-25: Chrome-замер — l02[10] fill 0,447 < 0,5 (факт)
@@ -1065,8 +1066,8 @@ def test_vis171_reading_deck_cells_layer_manifests(built_site):
     assert len(nbs) == 24
     for path in nbs:
         rel = path.relative_to(ROOT).as_posix()
-        if path.parent.name.startswith(('01.', '02.', '16.', '06.', '10.', '17.')) and path.name == 'lecture.ipynb':
-            continue   # VIS-26 (пакет 1) — 01
+        if path.parent.name.startswith(('01.', '02.', '16.', '03.', '06.', '10.', '17.')) and path.name == 'lecture.ipynb':
+            continue   # VIS-26: пакет 1 — 01; пакет 3 — 03
         assert hashlib.sha256(path.read_bytes()).hexdigest() == \
             hashlib.sha256(_git('show', f'{BASE}:{rel}')).hexdigest(), rel
     # детекторы счётчиков и манифеста
@@ -1237,7 +1238,7 @@ def test_vis173_boundaries_and_not_weakened(built_site):
                            for cell in cells for side in ('light', 'dark')}
     for rel in sorted((_git('ls-tree', '-r', '--name-only', BASE, '--', 'figures') or b'').decode('utf-8').splitlines()):
         if rel.startswith('figures/') and rel.endswith('/manifest.json') and \
-                rel.split('/')[1] in ('l01', 'l02', 'l16', 'l06', 'l10', 'l17'):
+                rel.split('/')[1] in ('l01', 'l02', 'l16', 'l03', 'l06', 'l10', 'l17'):
             continue
         if rel.startswith('figures/l01/') and ('/c48-' in rel or '/interact/c46__' in rel):
             continue   # VIS-26: R100-переименование c48→c60 и c46→c58 (те же байты)
@@ -1281,8 +1282,8 @@ def test_vis173_boundaries_and_not_weakened(built_site):
     nbs = sorted(COURSE.glob('*/lecture.ipynb')) + sorted(COURSE.glob('*/practice.ipynb'))
     for path in nbs:
         rel = path.relative_to(ROOT).as_posix()
-        if path.parent.name.startswith(('01.', '02.', '16.', '06.', '10.', '17.')) and path.name == 'lecture.ipynb':
-            continue   # VIS-26 (пакет 1) — 01
+        if path.parent.name.startswith(('01.', '02.', '16.', '03.', '06.', '10.', '17.')) and path.name == 'lecture.ipynb':
+            continue   # VIS-26: пакет 1 — 01; пакет 3 — 03
         assert path.read_bytes() == _git('show', f'{BASE}:{rel}'), f'чужой ноутбук изменён: {rel}'
     for rel in ('tests/test_AI_core_untouched.py',):
         assert (ROOT / rel).read_bytes() != _git('show', f'{BASE}:{rel}'), rel

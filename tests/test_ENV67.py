@@ -63,9 +63,35 @@ def readme_sources(text: str) -> list:
     return subs
 
 
+_VIS26_NEW_IDS = None
+
+
+def _vis26_new_ids() -> set:
+    """id новых ячеек зарегистрированного слоя VIS-26 (PINNED_EDITS_VIS26['new']) — хвост после «Источники» (03)."""
+    global _VIS26_NEW_IDS
+    if _VIS26_NEW_IDS is None:
+        import importlib.util
+        sp = importlib.util.spec_from_file_location(
+            'ai_env67_for_vis26', str(Path(__file__).resolve().parent / 'test_AI_core_untouched.py'))
+        mod = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(mod)
+        _VIS26_NEW_IDS = {cid for _, cid in mod.PINNED_EDITS_VIS26['new']}
+    return _VIS26_NEW_IDS
+
+
 def sources_cell(notebook: dict) -> dict | None:
-    """Ячейка раздела «## Источники» — последняя ячейка ноутбука с этим заголовком в первой строке (иначе None)."""
-    last = notebook["cells"][-1]
+    """Ячейка раздела «## Источники» — последняя ячейка ноутбука с этим заголовком в первой строке (иначе None).
+    VIS-26 (пакет 3, лекция 03): после «## Источники» (gen067) стоит зарегистрированная новая md-ячейка слоя
+    VIS-26 `vis26-03-takeaways`; хвост из зарегистрированных new-id слоя VIS-26 не отменяет «последнюю»
+    для раздела базового состава (решение Р1/§5 спеки specs/VIS-26-03.md; test_B12a требует takeaways после gen067)."""
+    cells = notebook["cells"]
+    tail = 0
+    ids = _vis26_new_ids()
+    while tail < len(cells) and cell_id(cells[-1 - tail]) in ids:
+        tail += 1
+    if tail >= len(cells):
+        return None
+    last = cells[-1 - tail]
     if last["cell_type"] == "markdown" and src(last).lstrip().startswith("## Источники"):
         return last
     return None

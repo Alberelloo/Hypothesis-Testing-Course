@@ -5823,6 +5823,14 @@ def test_neg_env09_cells_and_metadata(base, lec_pristine, tmp_path):
             assert run(pop) == [] and _pinned67_layer_errors(
                 base, head=_mutated(base, lec_pristine, tmp_path, "HEAD", key, pop), keys=[key]) == \
                 [f"запись {gone}: новой ячейки нет на дереве"], key
+        elif key == "03":
+            # VIS-26 (пакет 3): последняя ячейка 03 — зарегистрированная новая vis26-03-takeaways; её пропажу
+            # критерий 1 не видит (после изъятия new-ячеек h_cells == база), ловит защита записи слоя VIS-26.
+            root = _mutated(base, lec_pristine, tmp_path, "HEAD", key, pop)
+            assert core_files_errors(base, root, keys=[key]) == [], key
+            gone_nb = _load(_lec_nb(root, base, key))
+            errs = _pinned_vis26_layer_errors(base, late_nb={"03": gone_nb})
+            assert errs and any("vis26-03-takeaways" in e for e in errs), errs
         else:
             errs = run(pop)
             assert len(errs) == 1 and "число ячеек изменено" in errs[0], (key, errs)
@@ -5849,7 +5857,9 @@ def test_neg_env09_markdown_only_numbers(base, lec_pristine, tmp_path):
                     and (key, _cell_id(c)) not in PINNED_ALL
                     and (key, _cell_id(c) or f"#{base_pos.get(id(c), i)}") not in PINNED_EDITS_46["cells"]
                     and (key, _cell_id(c)) not in PINNED_EDITS_67 and (key, _cell_id(c)) not in PINNED_EDITS_67_NEW
-                    and _cell_id(c) not in {cid for _, cid in PINNED_EDITS_VIS26["new"]}]   # VIS-26: новые md — sha256
+                    and _cell_id(c) not in {cid for _, cid in PINNED_EDITS_VIS26["new"]}
+                    and not (key == "03" and (key, _cell_id(c)) in PINNED_EDITS_VIS26["marks"])]
+                    # VIS-26 (пакет 3): 21 размеченная md-ячейка 03 — строгий ADR_CORE (числа менять нельзя, как PINNED_ALL)
 
         def nums(nb):
             for c in md_cells(nb):
@@ -6625,7 +6635,9 @@ def test_neg_env42b_pinned_detectors(base, env42b_pristine, tmp_path):
         by = _by_cid(_load(_lec_nb(env42b_pristine[("HEAD", key)], base, key)))
         base_by = _by_cid(_base_nb(base, _env42b_rel(base, key)))
         md = next(_cell_id(c) for c in by.values()
-                  if c["cell_type"] == "markdown" and _cell_id(c) and _cell_id(c) not in ids and _src(c).strip())
+                  if c["cell_type"] == "markdown" and _cell_id(c) and _cell_id(c) not in ids
+                  and not (key == "03" and (key, _cell_id(c)) in PINNED_EDITS_VIS26["marks"])
+                  and _src(c).strip())
         code = next(_cell_id(c) for c in by.values()
                     if c["cell_type"] == "code" and _cell_id(c) and _cell_id(c) not in ids)
         assert run(key, lambda nb: None) == [] and dead(key, lambda nb: None) == [], key
@@ -6786,7 +6798,9 @@ def test_neg_env42a_pinned_detectors(base, env42a_pristine, tmp_path):
         by = _by_cid(head_nb)
         base_by = _by_cid(_base_nb(base, _env42b_rel(base, key)))
         md = next(_cell_id(c) for c in by.values()
-                  if c["cell_type"] == "markdown" and _cell_id(c) and _cell_id(c) not in ids and _src(c).strip())
+                  if c["cell_type"] == "markdown" and _cell_id(c) and _cell_id(c) not in ids
+                  and not (key == "03" and (key, _cell_id(c)) in PINNED_EDITS_VIS26["marks"])
+                  and _src(c).strip())
         code = next(_cell_id(c) for c in by.values()
                     if c["cell_type"] == "code" and _cell_id(c) and _cell_id(c) not in ids)
         assert run(key, lambda nb: None) == [] and dead(key, lambda nb: None) == [], key
