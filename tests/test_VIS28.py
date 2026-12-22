@@ -22,7 +22,7 @@ start нового `<ol>` — продолжение внешней нумера
            test_vis199_unit_synthetic — синтетика: разрез при k≥1, start из внешней нумерации и позиции,
            идущая нумерация продолжений (ENV-66: l04), закрытие бокса (продолжатель после заголовка не
            забирается), легитимные пункты (текст, два абзаца, словарный жирный, k=0 all-bold) — в боксе.
-  VIS-200  test_vis200_source_guards_intact — ENV-57a/ENV-66/ENV-61 source_problems пусты; мутанты ENV-66
+  VIS-200  test_vis200_source_guards_intact — ENV-57a/ENV-66/ENV-61 source_problems пусты; мутанты ENV-57a/66/61
            (JS/CSS) по-прежнему ловятся (0 ослаблений);
            test_vis200_scope_diff_and_frozen_bytes — дифф задачи от d58cd1e ⊆ разрешённых путей; 24 ноутбука
            и figures/** байт-равны базе; render.js изменён только в разделе боксов (continuesBox/boxLead/
@@ -477,7 +477,7 @@ def _fn_src(src, name):
 
 
 def test_vis200_source_guards_intact():
-    """VIS-200.1–200.3: ENV-57a/66/61 source-детекторы чисты на новых файлах; мутанты ENV-66 (JS/CSS) ловятся."""
+    """VIS-200.1–200.3: ENV-57a/66/61 source-детекторы чисты на новых файлах; мутанты ENV-57a/66/61 (JS/CSS) ловятся."""
     render_js = (ENV / "js" / "render.js").read_text(encoding="utf-8")
     css = (ENV / "css" / "app.css").read_text(encoding="utf-8")
     assert t57.source_problems(render_js, css) == []
@@ -485,6 +485,14 @@ def test_vis200_source_guards_intact():
     assert t61.scroll_problems(css) == []
     assert vis28_source_problems(render_js) == []
     assert vis28_css_problems(css) == []
+    for old, new, expect in t57.MUTATIONS_JS:  # ENV-57a: мутанты JS по-прежнему ловятся (0 ослаблений)
+        assert old in render_js, old
+        probs = t57.source_problems(render_js.replace(old, new, 1), css)
+        assert any(p.startswith(expect) for p in probs), (expect, probs)
+    for old, new, expect in t57.MUTATIONS_CSS:
+        assert old in css, old
+        probs = t57.source_problems(render_js, css.replace(old, new, 1))
+        assert any(p.startswith(expect) for p in probs), (expect, probs)
     for old, new, expect in t66.MUTATIONS_JS:
         assert old in render_js, old
         probs = t66.source_problems(render_js.replace(old, new, 1), css)

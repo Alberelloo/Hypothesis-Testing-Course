@@ -604,7 +604,7 @@ EXPECTED_TITLES/PRESERVED_LEADS/EXPECTED_WITH_TEXT/EXPECTED_GRID, SHRUNK_OK {16}
   `ol[start="3"]` после бокса 2, оба вне `.box`, за каждым — `p` «Что это: …»; мутант «старый рендер» — 2 нарушения;
   unit-синтетика (разрез при k≥1, start из внешней нумерации/позиции, продолжение ENV-66, закрытие бокса,
   легитимные пункты и k=0 — в боксе).
-- **VIS-200:** `source_problems` ENV-57a/66/61 пусты, мутанты ENV-66 ловятся; дифф задачи от `d58cd1e` ⊆ §7;
+- **VIS-200:** `source_problems` ENV-57a/66/61 пусты, мутанты ENV-57a/66/61 ловятся; дифф задачи от `d58cd1e` ⊆ §7;
   24 ноутбука/`figures/**` байт-равны базе; `render.js` изменён только в разделе боксов; `app.css` — только правило Т.2;
   `test_ENV66.py` — 2 пина; счётчики 512/508/132/18/20.
 - **VIS-201:** правило `.read .markdown li:has(.katex):not(:has(.katex-display)) { overflow-x: auto; overflow-y: hidden; }`
