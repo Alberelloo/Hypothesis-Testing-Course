@@ -303,8 +303,14 @@ def test_vis204_env_detectors_see_desc_prefix():
 # ---------------------------------------------------------------- VIS-205: границы и неослабление
 
 def test_vis205_boundaries_and_nonweakening():
-    """VIS-205: дифф только в файлах задачи; ноутбуки/фигуры/env-js/css/site/docs не тронуты; стражи не ослаблены; реестр 494."""
-    changed = sorted(x for x in _git_bytes('diff', '--name-only', BASE29).decode('utf-8').splitlines() if x)
+    """VIS-205: дифф только в файлах задачи; ноутбуки/фигуры/env-js/css/site/docs не тронуты; стражи не ослаблены; реестр 494.
+
+    Учётные файлы закрытия задачи по DoD (`IMPROVEMENT-BACKLOG.md`, `docs/PROGRESS.md` — коммиты формана после
+    коммитов VIS-29) в границы кода не входят и из диффа исключены (как ACCOUNTING_PATHS в VIS-22/25).
+    """
+    accounting = {'IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md'}
+    changed = sorted(x for x in _git_bytes('diff', '--name-only', BASE29).decode('utf-8').splitlines()
+                     if x and x not in accounting)
     forbidden_prefixes = ('1. Дизайн и анализ экспериментов/', 'figures/', 'env/js/', 'env/css/', 'site/',
                           'docs/', 'course_viz/', 'research/')
     assert [p for p in changed if p.startswith(forbidden_prefixes) or p.endswith('.ipynb')
