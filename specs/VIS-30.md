@@ -649,3 +649,12 @@ presenter для них не является предметом приёмки 
   `preview_problems == []`; фигуры всех 24 lessons byte-equal (кроме разрешённых manifest sha/cache); ядра и прочие занятия не тронуты.
 
 **Конец спеки.**
+
+## Уточнение формана (2026-12-22): `tests/viz-figures-config.json` — ратификация исключения `vis25-02-fig-criterion`
+
+Кодер VIS-30 (`ae65ba3`) добавил в `tests/viz-figures-config.json` (уже покрыт белым списком — блок VIS-05) `paragraph_exceptions` для
+`{slug: l02, cell: vis25-02-fig-criterion}`: после VIS-30 следующий markdown за code-схемой — восстановленный оригинал `--d4eWgNUL7o`
+(«#### Параметрические тесты»), тезисы-абзацы живут в клонах колоды (VIS-25) → `missing_paragraph` становился 1; с исключением отчёт снова
+байт-равен HEAD (fingerprint `8b878a4b…caa8`, report sha `cbbe2ed3…e36b`, preview `d19993bc…829d`), baseline не менялся. **Ратифицируется:**
+исключение узкое (один cell), причина зафиксирована; ослаблением не считать (правило missing_paragraph действует для остальных). Дополнительных
+расширений белого списка не требуется (`tests/viz-figures-config.json` уже в реестре).
