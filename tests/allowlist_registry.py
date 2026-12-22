@@ -564,7 +564,7 @@ BLOCKS = (
     )),
     ('VIS-26', (
         '^specs/VIS-26.*\\.md$',
-        '^tests/test_VIS26.*\\.py$',
+        '^tests/(test_VIS26.*|test_V15)\\.py$',
         '^reports/(coder|tester|reviewer)-VIS-26.*\\.md$',
         '^reports/cycles/VIS-26.*\\.json$',
     )),
