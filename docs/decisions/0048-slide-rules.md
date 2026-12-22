@@ -378,3 +378,5 @@ markdown-тезисов (§5.4 дословно) и 3 новые code-схемы
 | стандарт слайда, 3 схемы, NUMBER-карта | 25 md + 3 code, NUM_SOURCES | VIS-194 | `tests/test_VIS26_01.py::VIS-194.01` |
 | 119 ячеек, 95 id, 52 метки, слой VIS-26 | `PINNED_EDITS_VIS26` 0/24/28, INSERTED_CELL_IDS +28 | VIS-195 | `tests/test_VIS26_01.py::VIS-195.01` |
 | границы, реестр, ADR 17/11 | allowlist VIS-26, frozen bytes | VIS-196 | `tests/test_VIS26_01.py::VIS-196.01` |
+
+Текущие числа VIS-26 — в этом дополнении и ADR 0047 D8 (ревизия 17) / ADR 0034 D3.1 (ревизия 11).
