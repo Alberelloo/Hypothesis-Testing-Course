@@ -1,5 +1,6 @@
 """VIS-25 — колода 02 по плану заказчика: 28 слайдов, 16 тезисов, 6 новых концептуальных схем, 24 переписанных
-md-ячейки, 149 ячеек, 64 метки. Инварианты VIS-187…VIS-192 (specs/VIS-25.md §3.1–3.9, §5). Тест не содержит
+md-ячейки (VIS-30: их тексты живут в 23 клонах slides-only слоя, оригиналы восстановлены к базе), 172 ячейки,
+64 метки. Инварианты VIS-187…VIS-192 (specs/VIS-25.md §3.1–3.9, §5). Тест не содержит
 литерала «slides N» (ENV-181)."""
 import copy
 import hashlib
@@ -67,24 +68,25 @@ HEROES = [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-
           ('l03', 7, 'gen012'), ('l03', 16, 'gen029'), ('l03', 23, 'gen039'), ('l03', 29, 'gen054'),
           ('l03', 33, 'gen059'), ('l05', 18, 'b14-plot'), ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')]
 CARDS = {
-    0: ['c0'], 1: ['pCN3YAobmTzY', 'vis25-02-fig-ab', 'vis25-02-intro'],
+    0: ['vis30-02-t-c0'], 1: ['vis30-02-t-pCN3YAobmTzY', 'vis25-02-fig-ab', 'vis25-02-intro'],
     2: ['vis25-02-fig-universes', 'vis25-02-ideal'], 3: ['vis25-02-evidence', 'vis25-02-fig-pyramid'],
-    4: ['vis25-02-fig-randomization', 'uXne4pn7mQgA-2'], 5: ['vis25-02-fig-why-random', 'uXne4pn7mQgA-3'],
-    6: ['rSIMbd32tDQs', 'vis20-02-pipeline-plan'], 7: ['TuElxZDcuxFN', 'ux2SehMCKRT6'],
-    8: ['R-nEelZILGkU', 'vis25-02-goals', 'c15'], 9: ['Yu17ZIC7SgiU', 'vis25-02-sides', 'c18'],
-    10: ['mrFtwesiSkdM', 'vis25-02-designs'], 11: ['yrhf9Bwpp1ul', 'vis20-02-formalization-plan'],
-    12: ['C7EexPnndybG', 'vis20-02-metrics-plan'], 13: ['q6VH4dXpdLVi', 'vis25-02-errors', 'E2tV7JY0ibGs'],
-    14: ['uTzY45NLdXCm', 'vis25-02-mde', '2GdBVwDU2DAP'], 15: ['vis25-02-sample-size'],
-    16: ['H3bKpU2gdh2H', 'ZM2mdk8vdkwn', 'vis25-02-fig-criterion'],
+    4: ['vis25-02-fig-randomization', 'vis30-02-t-uXne4pn7mQgA-2'], 5: ['vis25-02-fig-why-random', 'vis30-02-t-uXne4pn7mQgA-3'],
+    6: ['vis30-02-t-rSIMbd32tDQs', 'vis20-02-pipeline-plan'], 7: ['vis30-02-t-TuElxZDcuxFN', 'ux2SehMCKRT6'],
+    8: ['vis30-02-t-R-nEelZILGkU', 'vis25-02-goals', 'c15'], 9: ['vis30-02-t-Yu17ZIC7SgiU', 'vis25-02-sides', 'c18'],
+    10: ['vis30-02-t-mrFtwesiSkdM', 'vis25-02-designs'], 11: ['vis30-02-t-yrhf9Bwpp1ul', 'vis30-02-t-vis20-02-formalization-plan'],
+    12: ['vis30-02-t-C7EexPnndybG', 'vis30-02-t-vis20-02-metrics-plan'], 13: ['vis30-02-t-q6VH4dXpdLVi', 'vis25-02-errors', 'E2tV7JY0ibGs'],
+    14: ['vis30-02-t-uTzY45NLdXCm', 'vis25-02-mde', '2GdBVwDU2DAP'], 15: ['vis25-02-sample-size'],
+    16: ['vis30-02-t-H3bKpU2gdh2H', 'vis30-02-t-ZM2mdk8vdkwn', 'vis25-02-fig-criterion'],
     17: ['OzbHpIzQUOvs', 'vis25-02-ztest', 'uDE0R3oOeeMP'],
     18: ['A-r6XjYfUTiB', 'vis25-02-ttest', 'iGIwYXzdEJtL'],
     19: ['JzbqcXGjUnYb', 'vis25-02-chi2', 'JNAjYPDtFpqr'],
     20: ['ctYfLI8rUO9H', 'vis25-02-mw', 'wSztvHafQ2z0'],
     21: ['qyv9t7hDUztC', 'vis25-02-bootstrap', 'Cqjv9hNrZXpa'],
-    22: ['UgEBVPWRdk0F', '4qCsn_nmdoaq', 'ccHNAKI-eeR2'],
-    23: ['mSGKrYOpd3Qx', '0TbNDT6sd4LV'], 24: ['YDS4seyU6t9u', 'c100', 'c102'],
-    25: ['vis25-02-homogeneity'], 26: ['vis25-02-randomization-violations'], 27: ['c110'],
+    22: ['vis30-02-t-UgEBVPWRdk0F', 'vis30-02-t-4qCsn_nmdoaq', 'ccHNAKI-eeR2'],
+    23: ['vis30-02-t-mSGKrYOpd3Qx', 'vis30-02-t-0TbNDT6sd4LV'], 24: ['YDS4seyU6t9u', 'c100', 'vis30-02-t-c102'],
+    25: ['vis25-02-homogeneity'], 26: ['vis25-02-randomization-violations'], 27: ['vis30-02-t-c110'],
 }
+
 FIG_IDS = NEW_CODE + ['c15', 'c18', 'E2tV7JY0ibGs', '2GdBVwDU2DAP', 'uDE0R3oOeeMP', 'iGIwYXzdEJtL',
                       'JNAjYPDtFpqr', 'wSztvHafQ2z0', 'Cqjv9hNrZXpa', 'ccHNAKI-eeR2', 'c100']
 FILL_DEBT = {'l02': {10}, 'l16': set()}
@@ -348,22 +350,36 @@ def _spec_sources():
     return _SPEC_SRC['s']
 
 
+def _verbatim_cell(cells, cid):
+    """Ячейка-носитель тезиса VIS-25: после VIS-30 текст переписанных md живёт в клоне vis30-02-t-<id>,
+    оригиналы восстановлены к базе; у `--d4eWgNUL7o` клона нет (тезис удалён из чтения)."""
+    if cid == '--d4eWgNUL7o':
+        return None
+    clone = _by_id(cells, 'vis30-02-t-c0' if cid == '#0' else 'vis30-02-t-' + cid)
+    if clone is not None:
+        return clone
+    return cells[0] if cid == '#0' else _by_id(cells, cid)
+
+
 def _vis188_problems(nb, build):
     problems = []
     cells = nb['cells']
-    if len(cells) != 149:
-        problems.append(f'ячеек {len(cells)} != 149')
-    # source 40 md-ячеек == эталонам §3.2 дословно (не по sha слоя — независимая сверка со спекой)
+    if len(cells) != 172:
+        problems.append(f'ячеек {len(cells)} != 172')
+    # source 40 md-ячеек == эталонам §3.2 дословно (не по sha слоя — независимая сверка со спекой);
+    # после VIS-30 23 переписанных тезиса живут в клонах, тезис `--d4eWgNUL7o` удалён из чтения.
     spec_src = _spec_sources()
     if len(spec_src) != 40:
         problems.append(f'эталон §3.2 распознан не полностью: {len(spec_src)} != 40')
     for cid, want in spec_src.items():
-        c = cells[0] if cid == '#0' else _by_id(cells, cid)
+        if cid == '--d4eWgNUL7o':
+            continue   # VIS-30: клона нет, тезис не нужен ни чтению, ни слайдам
+        c = _verbatim_cell(cells, cid)
         got = _src(c) if c is not None else None
         if got != want:
             problems.append(f'{cid}: source != эталону §3.2 (дословно)')
     for cid, phrases in KEY_PHRASES.items():
-        c = cells[0] if cid == '#0' else _by_id(cells, cid)
+        c = _verbatim_cell(cells, cid)
         if c is None:
             problems.append(f'нет ячейки {cid}')
             continue
@@ -372,26 +388,26 @@ def _vis188_problems(nb, build):
             if ph not in src:
                 problems.append(f'{cid}: нет формулировки {ph!r}')
     for cid, toks in NUM_TOKENS.items():
-        c = _by_id(cells, cid)
+        c = _verbatim_cell(cells, cid)
         src = _src(c) if c is not None else ''
         for t in toks:
             if t not in src:
                 problems.append(f'{cid}: нет числа {t!r}')
-    # эталонные тексты — по sha слоя VIS-25 (24 переписанных + 22 новых)
+    # эталонные тексты — по sha слоёв VIS-25 (22 новых) и VIS-30 (23 клона-тезиса)
     ai = _ai()
-    for (k, rid), rec in ai.PINNED_EDITS_VIS25['cells'].items():
-        c = cells[0] if rid == '#0' else _by_id(cells, rid)
-        if c is None or hashlib.sha256(_src(c).encode('utf-8')).hexdigest() != rec['sha256']:
-            problems.append(f'{rid}: source != эталону §3.2 (sha VIS-25)')
     for (k, cid), rec in ai.PINNED_EDITS_VIS25['new'].items():
         c = _by_id(cells, cid)
         if c is None or hashlib.sha256(_src(c).encode('utf-8')).hexdigest() != rec['sha256']:
             problems.append(f'{cid}: source != эталону §3.2 (sha VIS-25)')
-    # пустая первая строка у 6, 7, 121
-    for cid in ('uXne4pn7mQgA-2', 'uXne4pn7mQgA-3', 'c110'):
+    for (k, cid), rec in ai.PINNED_EDITS_VIS30['new'].items():
         c = _by_id(cells, cid)
+        if c is None or hashlib.sha256(_src(c).encode('utf-8')).hexdigest() != rec['sha256']:
+            problems.append(f'{cid}: source != эталону §3.2 (sha VIS-30 клона)')
+    # пустая первая строка у 6, 7, 121 — в клонах VIS-30
+    for cid in ('uXne4pn7mQgA-2', 'uXne4pn7mQgA-3', 'c110'):
+        c = _by_id(cells, 'vis30-02-t-' + cid)
         if c is None or not _src(c).startswith('\n'):
-            problems.append(f'{cid}: потеряна пустая первая строка')
+            problems.append(f'vis30-02-t-{cid}: потеряна пустая первая строка')
     # числа на слайдах подтверждены выводами ячеек ноутбука (текст выводов)
     out_text = []
     for c in cells:
@@ -431,7 +447,7 @@ def test_vis188_texts_and_numbers():
                              'незначимо = эквивалентно') for x in c['source']]
     assert _vis188_problems(mut, build), 'возврат «незначимо = эквивалентно» не пойман'
     mut = copy.deepcopy(nb)
-    c = _by_id(mut['cells'], 'ZM2mdk8vdkwn')
+    c = _by_id(mut['cells'], 'vis30-02-t-ZM2mdk8vdkwn')
     c['source'] = [x.replace('это не вероятность того, что $H_0$ верна', 'это вероятность $H_0$') for x in c['source']]
     assert _vis188_problems(mut, build), 'возврат «p-value — вероятность H0» не пойман'
     mut = copy.deepcopy(nb)
@@ -443,7 +459,7 @@ def test_vis188_texts_and_numbers():
     c['source'] = [x.replace('$E_i \\ge 5$', '$E_i \\ge 1$') for x in c['source']]
     assert _vis188_problems(mut, build), 'снятие E_i >= 5 не поймано'
     mut = copy.deepcopy(nb)
-    c = _by_id(mut['cells'], 'c110')
+    c = _by_id(mut['cells'], 'vis30-02-t-c110')
     c['source'] = list(c['source'][1:])   # без пустой первой строки
     assert _vis188_problems(mut, build), 'потеря пустой первой строки c110 не поймана'
 
@@ -453,8 +469,8 @@ def test_vis188_texts_and_numbers():
 def _vis189_problems(nb, ai):
     problems = []
     cells = nb['cells']
-    if len(cells) != 149:
-        problems.append(f'ячеек {len(cells)} != 149')
+    if len(cells) != 172:
+        problems.append(f'ячеек {len(cells)} != 172')
     marked = [c for c in cells if (c.get('metadata') or {}).get('slideshow')]
     if len(marked) != 64:
         problems.append(f'помеченных {len(marked)} != 64')
@@ -464,37 +480,63 @@ def _vis189_problems(nb, ai):
     for cid in NEW_ALL:
         if _by_id(cells, cid) is None:
             problems.append(f'нет новой ячейки {cid}')
+    # VIS-30: 24 оригинала восстановлены к базе (sha VIS-30), slideshow снят; 23 клона несут тезисы VIS-25
     for rid in REWRITTEN:
         c = cells[0] if rid == '#0' else _by_id(cells, rid)
-        rec = ai.PINNED_EDITS_VIS25['cells'].get(('02', rid))
+        rec = ai.PINNED_EDITS_VIS30['cells'].get(('02', rid))
         if c is None or rec is None or hashlib.sha256(_src(c).encode('utf-8')).hexdigest() != rec['sha256']:
-            problems.append(f'{rid}: source != VIS-25')
+            problems.append(f'{rid}: оригинал source != базе VIS-30')
+        if c is not None and (c.get('metadata') or {}).get('slideshow') is not None:
+            problems.append(f'{rid}: slideshow оригинала не снят')
+        if rid == '--d4eWgNUL7o':
+            continue
+        clone = _by_id(cells, 'vis30-02-t-c0' if rid == '#0' else 'vis30-02-t-' + rid)
+        crec = ai.PINNED_EDITS_VIS30['new'].get(('02', 'vis30-02-t-c0' if rid == '#0' else 'vis30-02-t-' + rid))
+        if clone is None or crec is None \
+                or hashlib.sha256(_src(clone).encode('utf-8')).hexdigest() != crec['sha256']:
+            problems.append(f'{rid}: нет клона-тезиса VIS-30 / source не совпал')
+        elif clone.get('metadata') != crec['metadata']:
+            problems.append(f'{rid}: metadata клона VIS-30 не совпал')
     for rid in MARK_REMOVED:
         c = _by_id(cells, rid)
         if c is not None and (c.get('metadata') or {}).get('slideshow') is not None:
             problems.append(f'{rid}: метка не снята')
-    for cid in ('mrFtwesiSkdM', 'UgEBVPWRdk0F'):
+    for cid in ('vis30-02-t-mrFtwesiSkdM', 'vis30-02-t-UgEBVPWRdk0F'):
         c = _by_id(cells, cid)
-        if c is None or (c.get('metadata') or {}).get('slideshow') != {'slide_type': 'slide'}:
-            problems.append(f'{cid}: нет метки slide')
-    for cid in ('4qCsn_nmdoaq', 'ccHNAKI-eeR2', 'uXne4pn7mQgA-2', 'uXne4pn7mQgA-3'):
+        if c is None or (c.get('metadata') or {}).get('slideshow') != {'slide_type': 'slide', 'only': True}:
+            problems.append(f'{cid}: нет метки slide + only')
+    for cid in ('vis30-02-t-4qCsn_nmdoaq', 'ccHNAKI-eeR2', 'vis30-02-t-uXne4pn7mQgA-2',
+                'vis30-02-t-uXne4pn7mQgA-3'):
         c = _by_id(cells, cid)
-        if c is None or (c.get('metadata') or {}).get('slideshow') != {'slide_type': 'fragment'}:
+        want = {'slide_type': 'fragment'} if cid == 'ccHNAKI-eeR2' else {'slide_type': 'fragment', 'only': True}
+        if c is None or (c.get('metadata') or {}).get('slideshow') != want:
             problems.append(f'{cid}: нет метки fragment')
-    if len(ai.PINNED_EDITS_VIS25['cells']) != 24 or len(ai.PINNED_EDITS_VIS25['marks']) != 21 \
+    for cid in NEW_ALL:
+        c = _by_id(cells, cid)
+        if c is None or ((c.get('metadata') or {}).get('slideshow') or {}).get('only') is not True:
+            problems.append(f'{cid}: нет only: true')
+    if ai.PINNED_EDITS_VIS25['cells'] != {} or len(ai.PINNED_EDITS_VIS25['marks']) != 16 \
             or len(ai.PINNED_EDITS_VIS25['new']) != 22:
-        problems.append('слой VIS-25 не 24/21/22')
+        problems.append('слой VIS-25 не 0/16/22')
+    if len(ai.PINNED_EDITS_VIS30['cells']) != 24 or len(ai.PINNED_EDITS_VIS30['marks']) != 24 \
+            or len(ai.PINNED_EDITS_VIS30['new']) != 23:
+        problems.append('слой VIS-30 не 24/24/23')
     if not set(NEW_ALL) <= set(ai.INSERTED_CELL_IDS):
         problems.append('новые id не в INSERTED_CELL_IDS')
+    if not {cid for _, cid in ai.PINNED_EDITS_VIS30['new']} <= set(ai.INSERTED_CELL_IDS):
+        problems.append('id клонов VIS-30 не в INSERTED_CELL_IDS')
     if ai._pinned_vis25_layer_errors(ai.resolve_base()) != []:
         problems.append('слой VIS-25 не зелёный')
-    # ENV-16: группа 02 = [[11,12],[114,115,116]] (VIS-25 добавляет группу из двух схем)
+    if ai._pinned_vis30_layer_errors(ai.resolve_base()) != []:
+        problems.append('слой VIS-30 не зелёный')
+    # ENV-16: после VIS-30 группы 02 = [{'id':'g1','kind':'code','cells':[131,132,133]}]
+    # (группа из двух code-схем [11,12] ушла из чтения, бывшая g2 сдвинулась на +17 клонов)
     env_build = _mod('env_build_vis25_189', ROOT / 'env' / 'build.py')
     from types import SimpleNamespace
     data = env_build.build_lesson_data(copy.deepcopy(nb), SimpleNamespace(id='02', slug='l02'))
-    groups = [g['cells'] for g in data['groups']]
-    if groups != [[11, 12], [114, 115, 116]]:
-        problems.append(f'ENV-16 группы 02 {groups} != [[11,12],[114,115,116]]')
+    groups = data['groups']
+    if groups != [{'id': 'g1', 'kind': 'code', 'cells': [131, 132, 133]}]:
+        problems.append(f'ENV-16 группы 02 {groups} != [g1 [131,132,133]]')
     # ENV-58: соседство l02-peeking-pvalue между BkqrvZre9LbJ и W_q-Fxdq-JWW
     id_list = [_cell_id(c) for c in cells]
     i = id_list.index('l02-peeking-pvalue')
@@ -511,26 +553,29 @@ def test_vis189_cells_marks_layer():
     assert _vis189_problems(nb, ai) == [], _vis189_problems(nb, ai)[:10]
     assert ai.core_files_errors(ai.resolve_base(), ROOT, keys=['02']) == []
     mut = copy.deepcopy(nb)
-    _by_id(mut['cells'], 'mrFtwesiSkdM')['metadata'].pop('slideshow')
-    assert _vis189_problems(mut, ai), 'снятие метки slide не поймано'
+    _by_id(mut['cells'], 'vis30-02-t-mrFtwesiSkdM')['metadata'].pop('slideshow')
+    assert _vis189_problems(mut, ai), 'снятие метки slide у клона не поймано'
     mut = copy.deepcopy(nb)
     _by_id(mut['cells'], 'F5iuu1ofk41B')['metadata']['slideshow'] = {'slide_type': 'fragment'}
     assert _vis189_problems(mut, ai), 'возврат снятой метки не пойман'
     mut = copy.deepcopy(nb)
     _by_id(mut['cells'], 'c102')['source'] = ['чужой текст']
-    assert _vis189_problems(mut, ai), 'подмена source c102 не поймана'
+    assert _vis189_problems(mut, ai), 'подмена source оригинала c102 не поймана'
+    mut = copy.deepcopy(nb)
+    _by_id(mut['cells'], 'vis30-02-t-c102')['source'] = ['чужой текст']
+    assert _vis189_problems(mut, ai), 'подмена source клона c102 не поймана'
     # мутант слоя: чужой sha, удаление id из INSERTED_CELL_IDS
     ai2 = _ai()
-    ai2.PINNED_EDITS_VIS25['cells'][('02', 'pCN3YAobmTzY')]['sha256'] = '0' * 64
+    ai2.PINNED_EDITS_VIS25['new'][('02', 'vis25-02-intro')]['sha256'] = '0' * 64
     assert ai2._pinned_vis25_layer_errors(ai2.resolve_base()), 'чужой sha VIS-25 не пойман'
     ai3 = _ai()
     ai3.INSERTED_CELL_IDS = frozenset(x for x in ai3.INSERTED_CELL_IDS if x != 'vis25-02-intro')
     assert ai3._pinned_vis25_layer_errors(ai3.resolve_base()), 'удаление id из INSERTED_CELL_IDS не поймано'
-    # приоритет VIS-25 над старыми слоями в критерии 1
+    # приоритет VIS-25 над старыми слоями: подмена source новой ячейки VIS-25 ловится слоем
     ai4 = _ai()
     nb4 = _nb()
-    _by_id(nb4['cells'], 'ZM2mdk8vdkwn')['source'] = ['чужое']
-    assert ai4._pinned_vis25_layer_errors(ai4.resolve_base(), late_nb=nb4), 'подмена source ZM2mdk8vdkwn не поймана'
+    _by_id(nb4['cells'], 'vis25-02-ztest')['source'] = ['чужое']
+    assert ai4._pinned_vis25_layer_errors(ai4.resolve_base(), late_nb=nb4), 'подмена source vis25-02-ztest не поймана'
 
 
 # ---------------------------------------------------------------- VIS-190: новые схемы
@@ -763,8 +808,11 @@ def test_vis191_freshness_and_browser(built_site, facts25):
     assert man['cache_key'] == key
     assert figbuild._manifest_ok(FIG / 'l02' / 'manifest.json', key)
     assert figbuild._verify_lesson('l02', lesson, FIG / 'l02') == []
-    # прочие 23 манифеста байт-равны базе VIS-25; VIS-27 (outputs-only чистка l10) меняет в figures/l10/manifest.json
-    # только notebook_sha256 и cache_key — они согласованы с файлом l10 и формулой _cache_key, прочие поля равны базе.
+    # VIS-30 (2026-12-22): манифесты 7 лекций (02/01/16/03/04/05/06) перевыгнаны штатно после правки ноутбуков.
+    # Каждый из шести (01/16/03/04/05/06) равен dd16765 по всему, кроме notebook_sha256/cache_key (+ тайминги interact);
+    # VIS-27 (outputs-only чистка l10) меняет в figures/l10/manifest.json только notebook_sha256/cache_key.
+    prev = subprocess.run(['git', 'show', 'dd16765:figures/l02/manifest.json'], cwd=ROOT, capture_output=True).stdout
+    assert prev, 'dd16765 недоступен'
     l10_nb = next(COURSE.glob('10*/lecture.ipynb'))
     for p in sorted(FIG.glob('*/manifest.json')):
         if p.parent.name == 'l02':
@@ -772,10 +820,28 @@ def test_vis191_freshness_and_browser(built_site, facts25):
         rel = p.relative_to(ROOT).as_posix()
         base = subprocess.run(['git', 'show', f'{VIS25_BASE}:{rel}'], cwd=ROOT, capture_output=True).stdout
         assert base, rel
-        if p.parent.name == 'l01':
-            # VIS-26 (пакет 1): manifest l01 перевыгнан штатно; равен снимку VIS26_POST
-            assert p.read_bytes() == subprocess.run(
-                ['git', 'show', f'{VIS26_POST}:{rel}'], cwd=ROOT, capture_output=True).stdout, rel
+        if p.parent.name in ('l01', 'l16', 'l03', 'l04', 'l05', 'l06'):
+            cur = json.loads(p.read_text(encoding='utf-8'))
+            old = json.loads(subprocess.run(['git', 'show', f'dd16765:{rel}'], cwd=ROOT, capture_output=True).stdout)
+            diff = sorted(k for k in set(cur) | set(old) if cur.get(k) != old.get(k))
+            assert {'cache_key', 'notebook_sha256'} <= set(diff) <= {'cache_key', 'notebook_sha256', 'interact'}, (rel, diff)
+            nb_cur = {'l01': next(COURSE.glob('01*/lecture.ipynb')), 'l16': next(COURSE.glob('16*/lecture.ipynb')),
+                      'l03': next(COURSE.glob('03*/lecture.ipynb')), 'l04': next(COURSE.glob('04*/lecture.ipynb')),
+                      'l05': next(COURSE.glob('05*/lecture.ipynb')), 'l06': next(COURSE.glob('06*/lecture.ipynb'))}[p.parent.name]
+            nb_sha = hashlib.sha256(nb_cur.read_bytes()).hexdigest()
+            assert cur['notebook_sha256'] == nb_sha, rel
+            assert cur['cache_key'] == figbuild._cache_key(nb_sha, cur['requirements_sha256'], cur['tool_sha256'],
+                                                          cur['docker_image_id']), rel
+            for k in ('tool_sha256', 'requirements_sha256', 'docker_image_id'):
+                assert cur[k] == old[k], (rel, k)
+            assert cur.get('figures') == old.get('figures'), rel
+            def _strip_t(o):
+                if isinstance(o, dict):
+                    return {k: _strip_t(v) for k, v in o.items() if k not in ('t_first', 't_frames')}
+                if isinstance(o, list):
+                    return [_strip_t(v) for v in o]
+                return o
+            assert _strip_t(cur.get('interact')) == _strip_t(old.get('interact')), rel
             continue
         if p.parent.name == 'l10':
             cur = json.loads(p.read_text(encoding='utf-8'))
@@ -786,96 +852,46 @@ def test_vis191_freshness_and_browser(built_site, facts25):
             assert cur['notebook_sha256'] == nb_sha, rel
             assert cur['cache_key'] == figbuild._cache_key(nb_sha, cur['requirements_sha256'], cur['tool_sha256'],
                                                           cur['docker_image_id']), rel
-            assert cur['tool_sha256'] == old['tool_sha256'] == _facts.tool_sha(), rel
-            assert cur['requirements_sha256'] == old['requirements_sha256'], rel
-            assert cur['docker_image_id'] == old['docker_image_id'], rel
+            for k in ('tool_sha256', 'requirements_sha256', 'docker_image_id'):
+                assert cur[k] == old[k] == (old[k] if k != 'tool_sha256' else _facts.tool_sha()), (rel, k)
             assert cur['figures'] == old['figures'] and cur['interact'] == old['interact'], rel
             continue
-        if p.parent.name == 'l03':
-            # VIS-26 (пакет 3, лекция 03): manifest l03 перевыгнан штатно после правки ноутбука 03 (метки + 25 md);
-            # изменились только notebook_sha256 и cache_key (interact нет), 20 SVG — байт-в-байт.
-            cur = json.loads(p.read_text(encoding='utf-8'))
-            old = json.loads(base.decode('utf-8'))
-            diff = sorted(k for k in set(cur) | set(old) if cur.get(k) != old.get(k))
-            assert diff == ['cache_key', 'notebook_sha256'], (rel, diff)
-            nb03 = next(COURSE.glob('03*/lecture.ipynb'))
-            nb_sha = hashlib.sha256(nb03.read_bytes()).hexdigest()
-            assert cur['notebook_sha256'] == nb_sha, rel
-            assert cur['cache_key'] == figbuild._cache_key(nb_sha, cur['requirements_sha256'], cur['tool_sha256'],
-                                                          cur['docker_image_id']), rel
-            assert cur['tool_sha256'] == old['tool_sha256'] == _facts.tool_sha(), rel
-            assert cur['requirements_sha256'] == old['requirements_sha256'], rel
-            assert cur['docker_image_id'] == old['docker_image_id'], rel
-            assert cur['figures'] == old['figures'] and cur['interact'] == old['interact'] == [], rel
-            continue
-        if p.parent.name == 'l04':
-            # VIS-26 (пакет 4): manifest l04 перевыгнан штатно после правки ноутбука 04 (13 меток + 22 md);
-            # позиционные id фигур сдвинулись (c7→c8, c49→c60, c75→c97; interact c15→c18, c35→c42, c72→c88),
-            # контент байт-в-байт; изменились notebook_sha256, cache_key, имена и тайминги interact.
-            cur = json.loads(p.read_text(encoding='utf-8'))
-            old = json.loads(base.decode('utf-8'))
-            diff = sorted(k for k in set(cur) | set(old) if cur.get(k) != old.get(k))
-            assert {'cache_key', 'notebook_sha256'} <= set(diff) <= \
-                {'cache_key', 'notebook_sha256', 'figures', 'interact'}, (rel, diff)
-            nb04 = next(COURSE.glob('04*/lecture.ipynb'))
-            nb_sha = hashlib.sha256(nb04.read_bytes()).hexdigest()
-            assert cur['notebook_sha256'] == nb_sha, rel
-            assert cur['cache_key'] == figbuild._cache_key(nb_sha, cur['requirements_sha256'], cur['tool_sha256'],
-                                                          cur['docker_image_id']), rel
-            assert cur['tool_sha256'] == old['tool_sha256'] == _facts.tool_sha(), rel
-            assert cur['requirements_sha256'] == old['requirements_sha256'], rel
-            assert cur['docker_image_id'] == old['docker_image_id'], rel
-            m26 = _mod('vis26_master_for_25', TESTS / 'test_VIS26.py')
-            norm = m26._norm_l04_for_fp(cur)
-            assert norm['figures'] == old['figures'], rel
-            assert m26._strip_t(norm.get('interact')) == m26._strip_t(old.get('interact')), rel
-            continue
-        if p.parent.name in ('l05', 'l06'):
-            # VIS-26 (пакет 5 — 05, пакет 6 — 06): manifest перевыгнан штатно после правки ноутбука (метки + md);
-            # меняются notebook_sha256, cache_key и тайминги interact, фигуры — байт-в-байт, переименований нет.
-            cur = json.loads(p.read_text(encoding='utf-8'))
-            old = json.loads(base.decode('utf-8'))
-            diff = sorted(k for k in set(cur) | set(old) if cur.get(k) != old.get(k))
-            assert {'cache_key', 'notebook_sha256'} <= set(diff) and set(diff) <= {'cache_key', 'notebook_sha256', 'interact'}, \
-                (rel, diff)
-            nb_cur = next(COURSE.glob(p.parent.name[1:] + '*/lecture.ipynb'))
-            nb_sha = hashlib.sha256(nb_cur.read_bytes()).hexdigest()
-            assert cur['notebook_sha256'] == nb_sha, rel
-            assert cur['cache_key'] == figbuild._cache_key(nb_sha, cur['requirements_sha256'], cur['tool_sha256'],
-                                                          cur['docker_image_id']), rel
-            assert cur['tool_sha256'] == old['tool_sha256'] == _facts.tool_sha(), rel
-            assert cur['requirements_sha256'] == old['requirements_sha256'], rel
-            assert cur['docker_image_id'] == old['docker_image_id'], rel
-            assert cur['figures'] == old['figures'], rel
-            m26b = _mod('vis26_master_for_25b', TESTS / 'test_VIS26.py')
-            assert m26b._strip_t(cur.get('interact')) == m26b._strip_t(old.get('interact')), rel
-            continue
-        if p.parent.name == 'l16':
-            # VIS-26 (пакет 2): manifest l16 перевыгнан штатно после правки ноутбука 16 (2 новых md-слайда);
-            # меняются notebook_sha256, cache_key и тайминги interact (t_first/t_frames), фигуры — байт-в-байт.
-            cur = json.loads(p.read_text(encoding='utf-8'))
-            old = json.loads(base.decode('utf-8'))
-            diff = sorted(k for k in set(cur) | set(old) if cur.get(k) != old.get(k))
-            assert {'cache_key', 'notebook_sha256'} <= set(diff) and set(diff) <= {'cache_key', 'notebook_sha256', 'interact'}, \
-                (rel, diff)
-            nb16 = next(COURSE.glob('16*/lecture.ipynb'))
-            nb_sha = hashlib.sha256(nb16.read_bytes()).hexdigest()
-            assert cur['notebook_sha256'] == nb_sha, rel
-            assert cur['cache_key'] == figbuild._cache_key(nb_sha, cur['requirements_sha256'], cur['tool_sha256'],
-                                                          cur['docker_image_id']), rel
-            assert cur['tool_sha256'] == old['tool_sha256'] == _facts.tool_sha(), rel
-            assert cur['requirements_sha256'] == old['requirements_sha256'], rel
-            assert cur['docker_image_id'] == old['docker_image_id'], rel
-            assert cur['figures'] == old['figures'], rel
-            def _strip_t(o):
-                if isinstance(o, dict):
-                    return {k: _strip_t(v) for k, v in o.items() if k not in ('t_first', 't_frames')}
-                if isinstance(o, list):
-                    return [_strip_t(v) for v in o]
-                return o
-            assert _strip_t(cur.get('interact')) == _strip_t(old.get('interact')), rel
-            continue
         assert p.read_bytes() == base, rel
+    # VIS-30: точечные проверки шести перевыгнанных манифестов против dd16765 (смысл веток сохранён)
+    for slug6 in ('l01', 'l16', 'l03', 'l04', 'l05', 'l06'):
+        cur6 = json.loads((FIG / slug6 / 'manifest.json').read_text(encoding='utf-8'))
+        old6 = json.loads(subprocess.run(['git', 'show', f'dd16765:figures/{slug6}/manifest.json'], cwd=ROOT, capture_output=True).stdout)
+        nb6 = next(COURSE.glob(slug6[1:] + '*/lecture.ipynb'))
+        assert cur6['notebook_sha256'] == hashlib.sha256(nb6.read_bytes()).hexdigest(), slug6
+        assert cur6['cache_key'] == figbuild._cache_key(cur6['notebook_sha256'], cur6['requirements_sha256'], cur6['tool_sha256'], cur6['docker_image_id']), slug6
+        assert cur6['tool_sha256'] == old6['tool_sha256'], slug6
+        assert cur6['requirements_sha256'] == old6['requirements_sha256'], slug6
+        assert cur6['docker_image_id'] == old6['docker_image_id'], slug6
+        assert cur6['figures'] == old6['figures'], slug6
+        assert [f['cell'] for f in cur6['figures']] == [f['cell'] for f in old6['figures']], slug6
+        assert [e['cell'] for e in cur6.get('interact') or []] == [e['cell'] for e in old6.get('interact') or []], slug6
+        assert figbuild._verify_lesson(slug6, figbuild._find_lesson(slug6), FIG / slug6) == [], slug6
+    _, manifest, datas = _env(built_site)
+    # VIS-30: 7 целевых лекций — чтение/колода/only/layouts/итоги корпуса (числа — факт VIS-30)
+    _D30 = {'02': (30, 28), '01': (30, 26), '16': (18, 18), '03': (25, 40), '04': (29, 23), '05': (27, 26), '06': (32, 27)}
+    for num6, (rs, ds) in _D30.items():
+        assert len(datas['l' + num6]['slides']) == rs, num6
+        assert len(datas['l' + num6]['deck']['slides']) == ds, num6
+        assert datas['l' + num6]['deck']['split'] == 'marked', num6
+        assert datas['l' + num6]['deck']['draft'] is False, num6
+        assert sum(1 for c in datas['l' + num6]['cells'] if c.get('slides_only')) == {'02': 45, '01': 28, '16': 2, '03': 25, '04': 22, '05': 21, '06': 25}[num6], num6
+        assert sum(1 for c in datas['l' + num6]['cells'] if c.get('slides_only') and c['role'] != 'skip') == 0, num6
+    assert {k: sum(1 for s in datas['l02']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 1, 'text': 19, 'columns': 0, 'hero': 8}
+    assert {k: sum(1 for s in datas['l01']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 1, 'text': 22, 'columns': 0, 'hero': 3}
+    assert {k: sum(1 for s in datas['l16']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 2, 'text': 14, 'columns': 0, 'hero': 2}
+    assert {k: sum(1 for s in datas['l03']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 15, 'text': 20, 'columns': 0, 'hero': 5}
+    assert {k: sum(1 for s in datas['l04']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 1, 'text': 22, 'columns': 0, 'hero': 0}
+    assert {k: sum(1 for s in datas['l05']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 4, 'text': 21, 'columns': 0, 'hero': 1}
+    assert {k: sum(1 for s in datas['l06']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 2, 'text': 25, 'columns': 0, 'hero': 0}
+    assert len(datas['l02']['cells']) == 172
+    assert sum(len(d['cells']) for d in datas.values()) == 1939
+    assert sum(1 for d in datas.values() for c in d['cells'] if c.get('slides_only')) == 168
+    assert sum(len(d['deck']['slides']) for d in datas.values()) == 509
     # Chrome факты
     v19 = _mod('vis19_for_vis25_191', TESTS / 'test_VIS19.py')
     tokens = TOKENS
@@ -929,17 +945,19 @@ def test_vis192_boundaries_registry_adr():
     assert reg.block_problems(env01, 'VIS-25') == []
     names = [b[0] for b in reg.BLOCKS]
     assert names.index('VIS-22') < names.index('VIS-25') < names.index('VIS-28') \
-        < names.index('VIS-27') < names.index('VIS-26') < names.index('VIS-18'), names
+        < names.index('VIS-27') < names.index('VIS-26') < names.index('VIS-30') \
+        < names.index('VIS-18'), names
     assert 'VIS-25' not in reg.FROZEN and 'VIS-27' not in reg.FROZEN and 'VIS-28' not in reg.FROZEN
-    assert 'VIS-26' not in reg.FROZEN
-    assert len(reg.flatten(reg.BLOCKS)) == 478
+    assert 'VIS-26' not in reg.FROZEN and 'VIS-30' not in reg.FROZEN
+    assert len(reg.flatten(reg.BLOCKS)) == 491
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
-    assert '478' in t18
-    assert _facts.adr_revision(47) == 22 and _facts.adr_revision(34) == 16
+    assert '491' in t18
+    assert _facts.adr_revision(47) == 23 and _facts.adr_revision(34) == 17
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
     adr34 = (DEC / '0034-lecture-environment.md').read_text(encoding='utf-8')
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
-    assert re.search(r'VIS-25:[^\n]*принято \(ревизия 22\), D1–D8', adr47.split('## Инварианты', 1)[1])
+    assert re.search(rf'VIS-25:[^\n]*принято \(ревизия {_facts.adr_revision(47)}\), D1–D8',
+                     adr47.split('## Инварианты', 1)[1])
     assert '### VIS-25' in adr48 and 'VIS-187' in adr48 and 'VIS-192' in adr48
     assert 'VIS-25' in adr34 and '28/16' in adr34
     allow_rx = [
@@ -989,9 +1007,12 @@ def test_vis192_boundaries_registry_adr():
     frozen = _changed(['course_viz', 'env', 'design', 'site', 'data', 'figures/runner.py', 'figures/build.py',
                        'figures/restyle.py', 'figures/restyle_gif.py', 'figures/palette.py', 'specs/VIS-19.md',
                        'specs/VIS-20.md', 'specs/VIS-22.md'])
-    # VIS-28 (14e31fa) законно изменил env/css/app.css и env/js/render.js; прочие замороженные пути — пусты.
-    # Узкий допуск: изменённые файлы обязаны быть равны снимку закрытия тестов VIS-28 (END28), иначе — тронуты.
-    assert frozen == sorted(VIS28_ENV_CHANGED), f'замороженные пути §4 тронуты: {frozen}'
+    # VIS-28 (14e31fa) законно изменил env/css/app.css и env/js/render.js; VIS-30 — механизм only в env/build.py и
+    # env/js/deck.js (одно условие :318); прочие замороженные пути — пусты.
+    # Узкий допуск: изменённые VIS-28 файлы обязаны быть равны снимку закрытия тестов VIS-28 (END28), иначе — тронуты.
+    VIS30_ENV_CHANGED = ['env/build.py', 'env/js/deck.js']
+    assert frozen == sorted(list(VIS28_ENV_CHANGED) + VIS30_ENV_CHANGED), \
+        f'замороженные пути §4 тронуты: {frozen}'
     for rel in VIS28_ENV_CHANGED:
         end28 = subprocess.run(['git', 'show', f'{END28}:{rel}'], cwd=ROOT, capture_output=True).stdout
         assert end28 and (ROOT / rel).read_bytes() == end28, f'замороженный путь изменён после VIS-28: {rel}'

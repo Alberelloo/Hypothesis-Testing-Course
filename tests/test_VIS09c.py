@@ -300,10 +300,15 @@ def test_inv_vis31_detector_source_title_and_number_caught(built_site, tmp_path)
 # ---------------------------------------------------------------- VIS-32: разметка не меняет чтение
 
 def _strip_slideshow(nb):
+    """Зеркало env/build.py::_strip_slideshow после VIS-30: slide/subslide/fragment снимаются, notes/skip
+    сохраняются, а slides-only (`only: true`) для чтения становится `skip` (slides-only слой невидим чтению)."""
     out = copy.deepcopy(nb)
     for c in out['cells']:
         md = c.get('metadata')
-        if isinstance(md, dict) and 'slideshow' in md:
+        sw = md.get('slideshow') if isinstance(md, dict) else None
+        if isinstance(sw, dict) and sw.get('only') is not None:
+            c['metadata'] = {**md, 'slideshow': {'slide_type': 'skip'}}
+        elif isinstance(md, dict) and 'slideshow' in md:
             c['metadata'] = {k: v for k, v in md.items() if k != 'slideshow'}
     return out
 
@@ -334,7 +339,10 @@ def _vis32_reading_problems(nb_marked, nb_plain):
     if sorted(ca) != sorted(cb):
         problems.append('состав ячеек изменился от разметки')
     for i in sorted(set(ca) & set(cb)):
-        for k in ('i', 'type', 'source', 'outputs', 'solution', 'role'):
+        # VIS-30: slides-only ячейка в чтении — skip; её source/outputs принадлежат колоде, не чтению
+        skip_like = ca[i].get('role') in ('skip', 'notes') or cb[i].get('role') in ('skip', 'notes')
+        keys = ('i', 'type', 'solution', 'role') if skip_like else ('i', 'type', 'source', 'outputs', 'solution', 'role')
+        for k in keys:
             if ca[i].get(k) != cb[i].get(k):
                 problems.append(f'ячейка {i}: {k} изменился от разметки')
     mode, _slides, roles, _slide_of, _codes, _runs = build._analyze(nb_marked)
@@ -368,7 +376,10 @@ def test_inv_vis32_markup_does_not_change_reading(built_site):
             (slug, 'слайды чтения')
         built_cells = {c['i']: c for c in data['cells']}
         for c in plain['cells']:
-            for k in ('i', 'type', 'source', 'outputs', 'solution', 'role', 'slide'):
+            # VIS-30: у skip-ячеек (slides-only в собранных данных) source/outputs принадлежат колоде, не чтению
+            keys = (('i', 'type', 'solution', 'role', 'slide') if c.get('role') in ('skip', 'notes')
+                    else ('i', 'type', 'source', 'outputs', 'solution', 'role', 'slide'))
+            for k in keys:
                 assert built_cells[c['i']].get(k) == c.get(k), (slug, c['i'], k)
     task = _task_paths()
     if task is not None:
@@ -387,8 +398,10 @@ def test_inv_32_detector_reading_change_and_skip_caught():
     bad['cells'][1]['metadata'] = {**(bad['cells'][1].get('metadata') or {}),
                                    'slideshow': {'slide_type': 'skip'}}
     assert _vis32_reading_problems(bad, plain), 'skip не пойман'
+    # VIS-30: первая ячейка 02 — восстановленный оригинал без метки (c0); notes до первого слайда запрещены,
+    # поэтому берём непомеченную markdown-ячейку в середине (после первого slide-клона).
     md_unmarked = next(i for i, c in enumerate(nb['cells'])
-                       if c.get('cell_type') == 'markdown' and _slide_type(c) is None)
+                       if i > 1 and c.get('cell_type') == 'markdown' and _slide_type(c) is None)
     bad = copy.deepcopy(nb)
     bad['cells'][md_unmarked]['metadata'] = {**(bad['cells'][md_unmarked].get('metadata') or {}),
                                              'slideshow': {'slide_type': 'notes'}}
@@ -911,7 +924,8 @@ def test_inv_vis80_ai_core_layer():
     marked = [c for c in nb['cells'] if _slide_type(c) in SLIDE_TYPES]
     assert len(marked) == 64
     # пример: ячейка 3 (pCN3YAobmTzY) — slide на дереве, без slideshow на базе
-    b3, h3 = b_nb['cells'][3], nb['cells'][3]
+    # VIS-30: pCN3YAobmTzY — оригинал (slideshow снят, VIS-30); правило metadata проверяем на не перекрытой ячейке
+    b3, h3 = ai._by_cid(b_nb)['YDS4seyU6t9u'], ai._by_cid(nb)['YDS4seyU6t9u']
     assert _slide_type(h3) == 'slide' and 'slideshow' not in (b3.get('metadata') or {})
     assert ai._metadata_errors('x', b3, h3, 'slide') == []
     assert ai._metadata_errors('x', b3, b3, 'slide') == []
@@ -982,9 +996,9 @@ def test_inv_80_detector_ai_core_layer_non_additive_red(tmp_path):
 
     assert ai.core_files_errors(base_sha, mutant(lambda nb: None, 0), keys=['02']) == []
     errs = ai.core_files_errors(base_sha, mutant(src_change, 1), keys=['02'])
-    assert len(errs) == 1 and ('source изменён' in errs[0] or 'VIS-25' in errs[0]), errs
+    assert len(errs) == 1 and ('source изменён' in errs[0] or 'VIS-25' in errs[0] or 'VIS-30' in errs[0]), errs
     errs = ai.core_files_errors(base_sha, mutant(meta_extra, 2), keys=['02'])
-    assert len(errs) == 1 and (errs[0].endswith(': metadata изменён') or 'VIS-25' in errs[0]), errs
+    assert len(errs) == 1 and (errs[0].endswith(': metadata изменён') or 'VIS-25' in errs[0] or 'VIS-30' in errs[0]), errs
 
     def md_outputs(nb):
         c = next(c for c in nb['cells'] if _cell_id(c) == md_cid)
@@ -1307,7 +1321,9 @@ def _vis83_reading_problems(build, nb_plain, variants, expected_slides):
                             f'({len(base_slides)})')
         for c in cur['cells']:
             ref = base_cells.get(c['i']) or {}
-            for k in ('i', 'type', 'source', 'outputs', 'solution', 'role', 'slide'):
+            keys = (('i', 'type', 'solution', 'role', 'slide') if c.get('role') in ('skip', 'notes')
+                    else ('i', 'type', 'source', 'outputs', 'solution', 'role', 'slide'))
+            for k in keys:
                 if c.get(k) != ref.get(k):
                     problems.append(f'{label}: ячейка {c["i"]}: {k} изменился от разметки')
         if want_split is not None and (cur.get('deck') or {}).get('split') != want_split:
@@ -1372,7 +1388,9 @@ def test_inv_vis83_corpus_reading_independent_of_labels():
         ref_cells = {c['i']: c for c in base['cells']}
         assert sorted(c['i'] for c in cur['cells']) == sorted(ref_cells), p.parent.name
         for c in cur['cells']:
-            for k in ('i', 'type', 'source', 'outputs', 'solution', 'role', 'slide'):
+            keys = (('i', 'type', 'solution', 'role', 'slide') if c.get('role') in ('skip', 'notes')
+                    else ('i', 'type', 'source', 'outputs', 'solution', 'role', 'slide'))
+            for k in keys:
                 assert c.get(k) == (ref_cells.get(c['i']) or {}).get(k), (p.parent.name, c['i'], k)
         want_split = 'marked' if any(_slide_type(c) == 'slide' for c in nb['cells']) else 'auto'
         assert cur['deck']['split'] == want_split, (p.parent.name, cur['deck']['split'], want_split)

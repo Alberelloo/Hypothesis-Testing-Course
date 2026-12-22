@@ -677,16 +677,19 @@ def test_vis84_detectors_mutants_are_caught():
     mutant = adr34.replace(d31, d31.replace('marked', 'M'), 1)
     assert mutant != adr34
     assert any('marked' in p or 'M' in p for p in vis84_problems(mutant, build))
-    # (4) шапка не «ревизия 16» (возврат к 15)
-    mutant = adr34.replace('(ревизия 16 [product-architecture.md]', '(ревизия 15 [product-architecture.md]', 1)
+    # (4) шапка не «ревизия {rev34}» (возврат к предыдущей ревизии); VIS-30: 17 → 16
+    rev34 = __import__('_facts').adr_revision(34)
+    mutant = adr34.replace(f'(ревизия {rev34} [product-architecture.md]',
+                           f'(ревизия {rev34 - 1} [product-architecture.md]', 1)
     assert mutant != adr34
-    assert any('ревизия 16' in p for p in vis84_problems(mutant, build))
+    assert any(f'ревизия {rev34}' in p for p in vis84_problems(mutant, build))
     # (5) нет пометки «что меняется относительно ревизии 3»
     mutant = adr34.replace('8. **Что меняется относительно ревизии 3:**', '8. **Без пометки:**', 1)
     assert mutant != adr34
     assert any('Что меняется' in p for p in vis84_problems(mutant, build))
     # (6) нет числа 509 / возврат устаревшего 500 в текущие факты
-    mutant = adr34.replace(d31, d31.replace('**509**', '**пятьсот**', 1), 1)
+    # VIS-30: 509 встречается и в новом блоке фактов — убираем все вхождения
+    mutant = adr34.replace(d31, d31.replace('509', 'пятьсот'), 1)
     assert mutant != adr34
     assert any('509' in p for p in vis84_problems(mutant, build))
     mutant = adr34.replace(d31, d31.replace('`deck_slides` — **509**', '`deck_slides` — 500', 1), 1)

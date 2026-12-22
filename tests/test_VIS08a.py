@@ -868,6 +868,12 @@ def test_inv_vis97_core_layer_and_sources():
                 continue
             if ai._pinned_vis25_cell_rec(key, i, ai._cell_id(p)) is not None:
                 continue   # VIS-25: состояние/метку проверяет слой VIS-25 (tests/test_VIS25.py)
+            v30rec = ai._pinned_vis30_cell_rec(key, i, ai._cell_id(p))
+            if v30rec is not None and v30rec.get('sha256'):
+                # VIS-30: 24 оригинала 02 восстановлены к базе — состояние проверяет правило VIS-30
+                errs = ai._vis30_state_errors(f'{key}: {rid}', key, rid, p, c, v30rec)
+                assert errs == [], (key, rid, errs)
+                continue
             vis26 = ai._pinned_vis26_cell_rec(key, i, ai._cell_id(p))
             if vis26 is not None:
                 # VIS-26 (пакет 1): 24 метки metadata.slideshow l01; source/прочее — правило слоя VIS-26
@@ -1136,6 +1142,18 @@ def _vis99_slideshow_problems(cur, pre, key, ai):
                     problems.append(f'{key}: нет ячейки {rid} в PRE')
                 else:
                     exp[pos[rid]] = rec.get('slideshow')   # VIS-25: 2 slide, 4 fragment, 15 снятых
+            # VIS-30: slideshow снят с 24 восстановленных оригиналов (их метки переехали в клоны vis30-02-t-*)
+            v30rids = {rid for (k, rid) in ai.PINNED_EDITS_VIS30['cells'] if k == key}
+            for i, p in enumerate(pre_proj):
+                rid_i = ai._cell_id(p) if p and ai._cell_id(p) else None
+                if rid_i is None:
+                    # ячейка без id в PRE: ключи VIS-30 — c102/c110 (VIS-09F дал metadata.id) или #i
+                    for cand in (f'c{i}', f'#{i}'):
+                        if cand in v30rids:
+                            rid_i = cand
+                            break
+                if rid_i in v30rids:
+                    exp[i] = None
         got = [((c or {}).get('metadata') or {}).get('slideshow') for c in cur_proj]
         if got != exp:
             problems.append(f'{key}: карта slideshow не равна PRE + VIS-09F + VIS-20 + VIS-25')
@@ -1159,6 +1177,12 @@ def _vis99_slideshow_problems(cur, pre, key, ai):
             if len(hits) != 1:
                 problems.append(f'{key}: новой ячейки {cid} нет/дубль')
             elif (hits[0].get('metadata') or {}).get('slideshow') != rec['metadata']['slideshow']:
+                cl = [c for c in cur['cells'] if ai._cell_id(c) == 'vis30-02-t-' + cid] if key == '02' else []
+                want_cl = (ai.PINNED_EDITS_VIS30['new'].get((key, 'vis30-02-t-' + cid)) or {}).get('metadata', {}) \
+                    .get('slideshow') or {**rec['metadata']['slideshow'], 'only': True}
+                if cl and (hits[0].get('metadata') or {}).get('slideshow') is None \
+                        and (cl[0].get('metadata') or {}).get('slideshow') == want_cl:
+                    continue   # VIS-30: тезис переехал в клон (роль + only), оригинал восстановлен к базе
                 problems.append(f'{key}: slideshow новой ячейки {cid} не совпадает с записью')
         marked = sum(1 for c in cur['cells'] if (c.get('metadata') or {}).get('slideshow'))
         want = 64 if key == '02' else 38

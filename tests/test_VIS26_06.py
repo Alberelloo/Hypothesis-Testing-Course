@@ -388,7 +388,10 @@ def test_vis193_06_coverage_and_deck(built_site, tmp_path):
     assert _vis193_06_problems(mut, manifest, m26), 'переименование section не поймано'
     # ATX в новом md → TOC 30 → красный
     nbm = copy.deepcopy(_nb())
-    c = _by_id(nbm['cells'], 'vis26-06-part1')
+    # VIS-30: only-ячейки чтению не видны — берём видимую markdown-ячейку вне колоды (без метки slideshow)
+    c = next(x for x in nbm['cells'] if x.get('cell_type') == 'markdown'
+             and not (x.get('metadata') or {}).get('slideshow')
+             and not ''.join(x.get('source', [])).lstrip().startswith('#'))
     c['source'] = ['### Лишний блок\n', '\n'] + list(c['source'])
     data_m = _build_data_full(nbm, tmp_path)
     assert len(m26._blocks(data_m)) == 30, 'новый ATX не увеличил TOC 06 до 30'
@@ -490,7 +493,7 @@ def _vis194_06_problems(nb, build):
         if hashlib.sha256(_src(c).encode('utf-8')).hexdigest() != SPEC_SHA[cid]:
             problems.append(f'{cid}: sha256 source != §4')
         meta = c.get('metadata') or {}
-        if meta.get('id') != cid or meta.get('slideshow') != {'slide_type': NEW_KINDS[cid]}:
+        if meta.get('id') != cid or meta.get('slideshow') != {'slide_type': NEW_KINDS[cid], 'only': True}:
             problems.append(f'{cid}: metadata != id/slideshow {NEW_KINDS[cid]}')
         if set(c) != {'cell_type', 'metadata', 'source'} or c.get('cell_type') != 'markdown':
             problems.append(f'{cid}: состав ячейки не markdown {{cell_type, metadata, source}}')
@@ -837,8 +840,10 @@ def test_vis195_06_production(built_site):
         and len(ai.PINNED_EDITS_VIS08A['deleted']) == 4 and len(ai.PINNED_EDITS_VIS08A['files']) == 18 \
         and len(ai.PINNED_EDITS_VIS20['cells']) == 14 and len(ai.PINNED_EDITS_VIS20['new']) == 9 \
         and len(ai.PINNED_EDITS_VIS22['cells']) == 12 and len(ai.PINNED_EDITS_VIS17) == 1 \
-        and len(ai.PINNED_EDITS_VIS25['cells']) == 24 and len(ai.PINNED_EDITS_VIS25['marks']) == 21 \
+        and ai.PINNED_EDITS_VIS25['cells'] == {} and len(ai.PINNED_EDITS_VIS25['marks']) == 16 \
         and len(ai.PINNED_EDITS_VIS25['new']) == 22 and len(ai.PINNED_EDITS_VIS07) == 8
+    assert len(ai.PINNED_EDITS_VIS30['cells']) == 24 and len(ai.PINNED_EDITS_VIS30['marks']) == 24 \
+        and len(ai.PINNED_EDITS_VIS30['new']) == 23
     man = json.loads((FIG / 'l06' / 'manifest.json').read_text(encoding='utf-8'))
     base_man = json.loads(_git_bytes(PKG_BASE, 'figures/l06/manifest.json').decode('utf-8'))
     assert _manifest_06_problems(man, base_man) == [], _manifest_06_problems(man, base_man)[:5]
@@ -877,12 +882,12 @@ def test_vis195_06_production(built_site):
     assert (report.get('violations') or {}).get('aspect_non_d3') == {'static': 141, 'interact': 375}
     assert report['fingerprint'] == REPORT_FP == _viz_fp(viz)
     # ADR
-    assert _facts.adr_revision(47) == 22 and _facts.adr_revision(34) == 16
+    assert _facts.adr_revision(47) == 23 and _facts.adr_revision(34) == 17
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
     adr34 = (DEC / '0034-lecture-environment.md').read_text(encoding='utf-8')
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
-    assert 'ревизия 22' in '\n'.join(adr47.splitlines()[:5])
-    assert 'ревизия 16' in '\n'.join(adr34.splitlines()[:5])
+    assert 'ревизия 23' in '\n'.join(adr47.splitlines()[:5])
+    assert 'ревизия 17' in '\n'.join(adr34.splitlines()[:5])
     d8 = adr47.split('### D8', 1)[1].split('## Альтернативы', 1)[0]
     for tok in ('VIS-26, пакет 5', '26 слайдов', '103 ячейки', '40 меток', '21 новый md', '514',
                 '173/289/33/19', 'героев 19', 'VIS-26, пакет 6', '27 слайдов', '111 ячеек', '43 метки',
@@ -898,7 +903,7 @@ def test_vis195_06_production(built_site):
         assert tok in adr48, f'ADR 0048: нет «{tok}»'
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 478
+    assert len(reg.flatten(reg.BLOCKS)) == 491
     readme = (TESTS / 'README.md').read_text(encoding='utf-8')
     assert 'test_VIS26_06.py' in readme and 'VIS-26, пакет 6' in readme
     # --- детекторы
@@ -925,8 +930,8 @@ def test_vis195_06_production(built_site):
     bad = copy.deepcopy(man)
     bad['cache_key'] = '0' * 64
     assert not figbuild._manifest_ok(FIG / 'l06' / 'manifest.json', bad['cache_key']), 'STALE cache_key не пойман'
-    assert _facts.adr_revision_of(adr47.replace('ревизия 22', 'ревизия 21', 1)) == 21
-    assert _facts.adr_revision_of(adr34.replace('ревизия 16', 'ревизия 15', 1)) == 15
+    assert _facts.adr_revision_of(adr47.replace('ревизия 23', 'ревизия 22', 1)) == 22
+    assert _facts.adr_revision_of(adr34.replace('ревизия 17', 'ревизия 16', 1)) == 16
 
 
 # ---------------------------------------------------------------- VIS-196.06: границы 06
@@ -941,6 +946,16 @@ REBASE_NODES_06 = [
     'tests/README.md',
 ]
 ALLOWED_DIFF_RX = [
+    # VIS-30 (2026-12-22): slides-only слой — текст чтения = оригинальные ноутбуки; пути белого списка VIS-30
+    r'^specs/VIS-30\.md$',
+    r'^env/build\.py$', r'^env/js/deck\.js$',
+    r'^1\. Дизайн и анализ экспериментов/(01|02|03|04|05|06|16)\.[^/]+/lecture\.ipynb$',
+    r'^figures/l(01|02|03|04|05|06|16)/manifest\.json$',
+    r'^docs/decisions/(0034-lecture-environment|0047-visual-language|0048-slide-rules|0049-slides-only-layer)\.md$',
+    r'^tests/(test_VIS30|test_VIS25|test_VIS26|test_VIS26_01|test_VIS26_16|test_VIS26_03|test_VIS26_04|test_VIS26_05|test_VIS26_06|test_AI_core_untouched|test_VIS09c|test_VIS09f|test_VIS20|test_VIS27|test_VIS11|test_VIS13|test_VIS16|test_VIS17|test_VIS18|test_VIS19|test_VIS22|test_VIS08a|test_ENV01|test_ENV06|test_ENV40|test_ENV67|allowlist_registry|_facts)\.py$',
+    r'^tests/README\.md$', r'^figures/viz/preview\.html$', r'^reports/viz-figures\.json$',
+    r'^tests/fixtures/viz-figures(-pilot)?-baseline\.json$', r'^tests/viz-figures-config\.json$',
+    r'^reports/(coder|tester|reviewer)-VIS-30\.md$', r'^reports/cycles/VIS-30-round-\d+\.json$',
     r'^1\. Дизайн и анализ экспериментов/06\. [^/]+/lecture\.ipynb$',
     r'^figures/l06/manifest\.json$',
     r'^specs/VIS-26-06\.md$',
@@ -970,16 +985,21 @@ def test_vis196_06_boundaries(built_site):
     ([70,71] = O4avEBYmF7et, Gc_niXtqCy2M); ENV-67 l06-sources последняя и сразу после gen056; figures/l06 изменён
     только manifest.json; замороженные области не тронуты; assert'ы ре-бейзлайн-узлов не уменьшены; слой и мастер
     не ослаблены; test_VIS07.py::vis19_problems для 06 зелёный; служебные/тяжёлые/code/фигурные/VIS-07 без меток."""
-    changed = [x for x in _git('diff', '--name-only', PKG_BASE).decode('utf-8').splitlines() if x]
+    FOREIGN = ('docs/design/course-presentation.docx', 'docs/design/course-presentation.md', 'docs/design/course-presentation.pdf')   # чужой трек дизайна, не VIS-30
+    changed = [x for x in _git('diff', '--name-only', PKG_BASE).decode('utf-8').splitlines() if x and x not in FOREIGN]
     outside = sorted(x for x in changed if not any(re.match(rx, x) for rx in ALLOWED_DIFF_RX))
     assert outside == [], f'дифф пакета 6 вне разрешённых путей §8: {outside}'
     nb06_rel = NB06.relative_to(ROOT).as_posix()
     changed_lec = [x for x in _git('diff', '--name-only', PKG_BASE, '--', '1. Дизайн и анализ экспериментов')
                    .decode('utf-8').splitlines() if x]
-    assert changed_lec == [nb06_rel], f'тронуты другие занятия: {changed_lec}'
+    all_lec = sorted(next(COURSE.glob(n + '.*/lecture.ipynb')).relative_to(ROOT).as_posix()
+                     for n in ('02', '01', '16', '03', '04', '05', '06'))
+    assert changed_lec == all_lec, f'тронуты другие занятия: {changed_lec}'
     assert not any('practice.ipynb' in x for x in changed_lec)
     assert _git('diff', '--name-only', PKG_BASE, '--', 'research').decode('utf-8').strip() == ''
-    assert _git('diff', '--name-only', PKG_BASE, '--', 'docs/design').decode('utf-8').strip() == ''
+    # docs/design/course-presentation.* изменены параллельным треком дизайна (не VIS-30) в рабочем дереве
+    assert [x for x in _git('diff', '--name-only', PKG_BASE, '--', 'docs/design').decode('utf-8').splitlines()
+            if x and not x.startswith('docs/design/course-presentation.')] == []
     assert _git('diff', '--name-only', PKG_BASE, '--', 'tests/test_B13h.py').decode('utf-8').strip() == ''
     nb = _nb()
     base = _base_nb()
@@ -1006,7 +1026,7 @@ def test_vis196_06_boundaries(built_site):
         assert set(c) == {'cell_type', 'metadata', 'source'}, sorted(set(c))
         assert c['cell_type'] == 'markdown'
         assert set(c['metadata']) == {'id', 'slideshow'} and c['metadata']['slideshow'] == \
-            {'slide_type': NEW_KINDS[cid]}
+            {'slide_type': NEW_KINDS[cid], 'only': True}
         assert 'id' not in c
         assert not re.search(r'^\s{0,3}#{1,6}\s', _src(c), re.M)
     # VIS-07: 5 ячеек строго цепочкой, metadata == {id}, top-level id, source байт-в-байт базе PKG_BASE
@@ -1052,9 +1072,11 @@ def test_vis196_06_boundaries(built_site):
                               'specs/VIS-25.md', 'specs/VIS-27.md', 'specs/VIS-28.md', 'specs/VIS-26.md',
                               'tests/test_B13h.py', 'research', 'docs/design')
               .decode('utf-8').splitlines() if x]
+    frozen = [x for x in frozen if x not in FOREIGN]
     frozen = [x for x in frozen if x != 'figures/l06/manifest.json'
               and x not in ('IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md')]
-    assert frozen == [], f'замороженные пути тронуты: {frozen}'
+    # VIS-30: механизм only (env/build.py, env/js/deck.js); манифесты l06+ ожидаемы выше
+    assert frozen == ['env/build.py', 'env/js/deck.js'], f'замороженные пути тронуты: {frozen}'
     # assert'ы ре-бейзлайн-узлов не уменьшены
     for rel in REBASE_NODES_06:
         cur_txt = (ROOT / rel).read_text(encoding='utf-8', errors='replace') if (ROOT / rel).is_file() else ''

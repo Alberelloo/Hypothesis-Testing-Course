@@ -644,6 +644,15 @@ def test_inv_vis147_detectors_hero_mutants(built_site):
 # ---------------------------------------------------------------- VIS-148
 
 VIS16_ALLOWED_RX = [
+    # VIS-30 (specs/VIS-30.md §10.3): slides-only слой; пути белого списка VIS-30
+    r'^specs/VIS-30\.md$', r'^env/build\.py$', r'^env/js/deck\.js$',
+    r'^1\. Дизайн и анализ экспериментов/(?:01|02|03|04|05|06|16)\.[^/]+/lecture\.ipynb$',
+    r'^figures/l(?:01|02|03|04|05|06|16)/manifest\.json$',
+    r'^docs/decisions/0049-slides-only-layer\.md$',
+    r'^tests/(?:test_VIS30|test_VIS25|test_VIS26|test_VIS26_01|test_VIS26_16|test_VIS26_03|test_VIS26_04|test_VIS26_05|test_VIS26_06|test_AI_core_untouched|test_VIS09c|test_VIS09f|test_VIS20|test_VIS27|test_VIS11|test_VIS13|test_VIS16|test_VIS17|test_VIS18|test_VIS19|test_VIS22|test_VIS08a|test_ENV01|test_ENV06|test_ENV40|test_ENV67|allowlist_registry|_facts)\.py$',
+    r'^tests/README\.md$', r'^tests/viz-figures-config\.json$',
+    r'^docs/design/course-presentation\.(?:docx|md|pdf)$',   # чужая правка параллельного трека дизайна (не VIS-30)
+    r'^reports/(?:coder|tester|reviewer)-VIS-30\.md$', r'^reports/cycles/VIS-30-.*\.json$',
     r'^specs/VIS-16\.md$',
     r'^figures/runner\.py$',
     r'^figures/(?:l\d{2}|p\d)/',
@@ -689,7 +698,7 @@ VIS16_ALLOWED_RX = [
     r'^tests/test_VIS27\.py$', r'^tests/test_VIS28\.py$', r'^tests/test_V15\.py$',
 ]
 GUARD_ALLOWED = {
-    'tests/test_ENV01.py': {'var:ALLOWED_RX'},
+    'tests/test_ENV01.py': {'var:ALLOWED_RX', 'fn:test_ENV4_notes_skip_have_no_source'},   # VIS-30: skip+slides_only не в чтении
     'tests/test_VIS01.py': {'fn:test_inv_4_vis22_adr_is_accepted_with_decisions', 'doc:module'},
     'tests/test_VIS09a.py': {'fn:vis25_adr_problems', 'fn:test_vis25_spec_consistent_with_adr0047_d6'},
     'tests/test_VIS09b.py': {'fn:test_vis30_hero_conditions_on_built_data', 'fn:_vis73_static_problems',
@@ -739,7 +748,12 @@ GUARD_ALLOWED = {
                              'fn:test_inv_vis78_marked_deck_only_marked_and_layout',
                              'fn:test_inv_vis80_ai_core_layer',
                              # VIS-26 (пакет 3, лекция 03, ядро): VIS-33 допускает состояние VIS-26 только для 03
-                             'fn:_core_bytes_problems', 'fn:test_inv_vis33_adr_core_untouched'},
+                             'fn:_core_bytes_problems', 'fn:test_inv_vis33_adr_core_untouched',
+                             # VIS-30: чтение игнорирует only-ячейки (slides-only слой) — VIS-32/83/80 пере-бейзлайнены
+                             'fn:_strip_slideshow', 'fn:_vis32_reading_problems', 'fn:_vis83_reading_problems',
+                             'fn:test_inv_32_detector_reading_change_and_skip_caught',
+                             'fn:test_inv_vis32_markup_does_not_change_reading',
+                             'fn:test_inv_vis83_corpus_reading_independent_of_labels'},
     'tests/test_VIS09e.py': {'var:_VIS09C_ALLOWED_FNS', 'var:_VIS09D_F2_ALLOWED', 'var:_VIS09D_F2_SHRUNK_OK',
                              # VIS-26: интеграционная проба снятия дубля на l01[1] новой marked-колоды
                              'fn:test_inv_vis123_browser_strip_behaviour_and_no_false_positive',
@@ -1004,7 +1018,8 @@ def test_inv_vis148_detectors_paths_and_guards():
     """VIS-148, детекторы: путь вне whitelist (env/ и др.) — красный; изменённый ноутбук/замороженный файл/
     страж вне узлов — красный; ослабленная проверка в разрешённом узле (снятое assert-условие) — красный."""
     allowed = lambda p: any(re.match(rx, p) for rx in VIS16_ALLOWED_RX)
-    for bad in ('env/build.py', 'site/build_site.py', 'design/tokens.json', 'course_viz/archetypes.py',
+    # VIS-30: env/build.py — механизм only (slides-only) разрешён белым списком VIS-30, не «вне whitelist»
+    for bad in ('site/build_site.py', 'design/tokens.json', 'course_viz/archetypes.py',
                 '1. Дизайн и анализ экспериментов/04. X/practice.ipynb', 'tests/test_VIS06.py',
                 'figures/build.py', 'tests/exec_helpers.py', 'docs/decisions/0046-x.md'):
         assert not allowed(bad.strip()), bad

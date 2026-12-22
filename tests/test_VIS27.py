@@ -70,11 +70,12 @@ NB_REL = {'l02': L02_REL, 'l10': L10_REL}
 # index -> (metadata.id, outputs было, outputs стало, удалено) — specs/VIS-27.md §1.1 (аудит на 7cf69d9)
 TARGETS = {
     'l02': {
-        82: ('iGIwYXzdEJtL', 91, 6, 85),
-        93: ('JNAjYPDtFpqr', 3, 2, 1),
-        102: ('wSztvHafQ2z0', 403, 6, 397),
-        111: ('Cqjv9hNrZXpa', 623, 6, 617),
-        121: ('ccHNAKI-eeR2', 90, 2, 88),
+        # VIS-30: индексы сдвинуты +15 (вставки 23 клонов-тезисов; cell id те же)
+        99: ('iGIwYXzdEJtL', 91, 6, 85),
+        110: ('JNAjYPDtFpqr', 3, 2, 1),
+        119: ('wSztvHafQ2z0', 403, 6, 397),
+        128: ('Cqjv9hNrZXpa', 623, 6, 617),
+        140: ('ccHNAKI-eeR2', 90, 2, 88),
     },
     'l10': {
         20: ('Av2rA3xrM_tL', 2, 1, 1),
@@ -272,7 +273,7 @@ def test_vis197_no_service_noise_in_all_notebooks():
         total_cells += len(nb.get('cells') or [])
         hits += notebook_noise_problems(nb, slug)
         desc += desc_noise_problems(nb, slug)
-    assert total_cells == 1916, total_cells   # VIS-26: l01 91→119 (+28), l16 85→87 (+2 md), l03 71→96 (+25 md), l04 85→107 (+22 md), l05 82→103 (+21 md), l06 86→111 (+25 md)
+    assert total_cells == 1939, total_cells   # VIS-26: l01 91→119 (+28), l16 85→87 (+2 md), l03 71→96 (+25 md), l04 85→107 (+22 md), l05 82→103 (+21 md), l06 86→111 (+25 md)
     assert hits == [], hits[:10]
     assert desc == [], desc[:10]
 
@@ -287,11 +288,16 @@ def test_vis197_detector_red_on_base_and_mutants():
         base = json.loads(base_bytes.decode('utf-8'))
         for _, i, _, kind in notebook_noise_problems(base, slug):
             per_cell.setdefault((slug, i), []).append(kind)
-    assert set(per_cell) == {(slug, i) for slug, idxs in TARGETS.items() for i in idxs}
+    # VIS-30: индексы l02 в базе 7cf69d9 — старые (82/93/102/111/121); в TARGETS — новые (+15)
+    # VIS-30: индексы l02 в базе 7cf69d9 — старые (82/93/102/111/121); в TARGETS — новые (+15)
+    exp_base = {(s, i) for s, idxs in TARGETS.items() for i in idxs}
+    exp_base = {(s, ({99: 82, 110: 93, 119: 102, 128: 111, 140: 121}[i] if s == 'l02' else i)) for s, i in exp_base}
+    assert set(per_cell) == exp_base
     assert len(per_cell) == 10
     assert sum(len(v) for v in per_cell.values()) == TOTAL_REMOVED == 1195
     for (slug, i), kinds in per_cell.items():
-        assert len(kinds) == TARGETS[slug][i][3], ((slug, i), len(kinds))
+        ii = {82: 99, 93: 110, 102: 119, 111: 128, 121: 140}.get(i, i) if slug == 'l02' else i
+        assert len(kinds) == TARGETS[slug][ii][3], ((slug, i), len(kinds))
     kinds = [k for v in per_cell.values() for k in v]
     assert kinds.count('progress') == 1163, kinds.count('progress')
     assert kinds.count('whitespace-stream') == 28, kinds.count('whitespace-stream')
@@ -300,7 +306,7 @@ def test_vis197_detector_red_on_base_and_mutants():
     cur02 = json.loads((ROOT / L02_REL).read_text(encoding='utf-8'))
     assert notebook_noise_problems(cur02, 'l02') == []
     # мутанты: tqdm-строка, \r-затирание, function repr, warning
-    cell = copy.deepcopy(cur02['cells'][82])
+    cell = copy.deepcopy(cur02['cells'][99])   # VIS-30: индекс iGIwYXzdEJtL сдвинут +15
     clean_outs = copy.deepcopy(cell['outputs'])
     assert len(clean_outs) == 6
     mutants = [
@@ -342,8 +348,8 @@ def test_vis197_reading_data_clean_and_summaries_kept(built_site):
     assert hits == [], hits[:10]
     nb02 = json.loads((ROOT / L02_REL).read_text(encoding='utf-8'))
     nb10 = json.loads((ROOT / L10_REL).read_text(encoding='utf-8'))
-    assert len(nb02['cells']) == 149 and len(nb10['cells']) == 72
-    assert len(datas['l02']['cells']) == 149 and len(datas['l10']['cells']) == 72
+    assert len(nb02['cells']) == 172 and len(nb10['cells']) == 72
+    assert len(datas['l02']['cells']) == 172 and len(datas['l10']['cells']) == 72
     marked = sum(1 for c in nb02['cells'] if (c.get('metadata') or {}).get('slideshow'))
     assert marked == 64, marked
     # VIS-27 (форман): outputs l10-recursion-steps обновлены из run-outputs.json — в чтении они равны ноутбуку
@@ -363,10 +369,10 @@ def test_vis197_reading_data_clean_and_summaries_kept(built_site):
             assert outs == (nb['cells'][i].get('outputs') or []), (slug, i, 'чтение != ноутбук')
             types = [(o.get('output_type'), o.get('name')) for o in outs]
             data_mimes = [sorted((o.get('data') or {}).keys()) for o in outs if o.get('output_type') in ('display_data', 'execute_result')]
-            if slug == 'l02' and i in (82, 102, 111):
+            if slug == 'l02' and i in (99, 119, 128):
                 assert types.count(('stream', 'stdout')) == 4 and len(outs) == 6
                 assert all('image/png' in m for m in data_mimes) and len(data_mimes) == 2
-            elif slug == 'l02' and i in (93, 121):
+            elif slug == 'l02' and i in (110, 140):
                 assert types == [('stream', 'stdout'), ('display_data', None)]
                 assert len(data_mimes) == 1 and 'image/png' in data_mimes[0]
             elif slug == 'l10' and i in (20, 30, 56):
@@ -397,11 +403,17 @@ def test_vis198_projection_only_outputs_ten_cells():
     figures/l10/run-outputs.json (source/metadata/execution_count не тронуты); 22 других ноутбука (в т.ч. ядро
     03/07/12/15/П1/П2) байт-равны 7cf69d9."""
     total_removed = 0
+    import test_AI_core_untouched as ai
     for slug, rel in NB_REL.items():
         base = json.loads(_git_bytes('show', f'{BASE_PRE}:{rel}').decode('utf-8'))
         cur = json.loads((ROOT / rel).read_text(encoding='utf-8'))
         assert {k: v for k, v in base.items() if k != 'cells'} == \
             {k: v for k, v in cur.items() if k != 'cells'}, (slug, 'ключи ноутбука')
+        # VIS-30: у l02 из сравнения с базой 7cf69d9 изымаются 23 клона-тезиса, 24 оригинала — состояние VIS-30
+        v30_new = ({cid for (k, cid) in ai.PINNED_EDITS_VIS30['new'] if k == '02'} if slug == 'l02' else set())
+        v30_cells = ({cid: rec for (k, cid), rec in ai.PINNED_EDITS_VIS30['cells'].items() if k == '02'}
+                     if slug == 'l02' else {})
+        cur = {**cur, 'cells': [c for c in cur['cells'] if _cid(c) not in v30_new]}
         assert len(base['cells']) == len(cur['cells']), (slug, len(base['cells']), len(cur['cells']))
         idxs = set(TARGETS[slug])
         extra = {L10_FIG_OUTPUT_INDEX} if slug == 'l10' else set()
@@ -418,6 +430,23 @@ def test_vis198_projection_only_outputs_ten_cells():
                 assert h.get('outputs') != b.get('outputs')
                 continue
             if i not in idxs:
+                rid_h = _cid(h) or f'#{i}'
+                if slug == 'l02' and rid_h in {c for (k, c) in ai.PINNED_EDITS_VIS25['new'] if k == '02'}:
+                    # VIS-30: VIS-25 new получили only: true в metadata; source/outputs/прочее равны базе
+                    assert b.get('source') == h.get('source'), (slug, i)
+                    mb = dict(b.get('metadata') or {}); mh = dict(h.get('metadata') or {})
+                    assert (mh.get('slideshow') or {}).get('only') is True, (slug, i)
+                    mh['slideshow'] = {k: v for k, v in mh.get('slideshow', {}).items() if k != 'only'}
+                    assert mb == mh, (slug, i)
+                    assert {k: v for k, v in b.items() if k != 'metadata'} == \
+                        {k: v for k, v in h.items() if k != 'metadata'}, (slug, i)
+                    continue
+                if slug == 'l02' and rid_h in v30_cells:
+                    # VIS-30: оригинал восстановлен к базе (source = sha VIS-30, metadata без slideshow)
+                    assert hashlib.sha256(''.join(h.get('source') or []).encode('utf-8')).hexdigest() == \
+                        v30_cells[rid_h]['sha256'], (slug, i)
+                    assert (h.get('metadata') or {}).get('slideshow') is None, (slug, i)
+                    continue
                 assert b == h, (slug, i, 'ячейка вне 10 изменилась')
                 continue
             cid, before, after, removed = TARGETS[slug][i]
@@ -432,7 +461,8 @@ def test_vis198_projection_only_outputs_ten_cells():
             dropped = [o for o in bo if _target_noise(o, slug, i)]
             assert all(output_noise_kind(o) is not None for o in dropped), (slug, i, 'удалён содержательный вывод')
             total_removed += removed
-        changed = [i for i, (b, h) in enumerate(zip(base['cells'], cur['cells'])) if b != h]
+        changed = [i for i, (b, h) in enumerate(zip(base['cells'], cur['cells'])) if b != h
+                   and not (slug == 'l02' and (_cid(h) or f'#{i}') in v30_cells)]
         assert changed == sorted(idxs | extra), (slug, changed)
     assert total_removed == TOTAL_REMOVED == 1195
     # ENV-151: run-outputs.json ↔ outputs l10 сходятся после синхронизации (авто-repr <function …> не сравниваются);
@@ -528,7 +558,13 @@ def test_vis198_figures_report_manifests():
         cur = json.loads(mp.read_text(encoding='utf-8'))
         base = json.loads(_git_text(BASE_PRE, f'figures/{slug}/manifest.json'))
         diff_keys = sorted(k for k in set(cur) | set(base) if cur.get(k) != base.get(k))
-        assert diff_keys == ['cache_key', 'notebook_sha256'], (slug, diff_keys)
+        if slug == 'l10':
+            assert diff_keys == ['cache_key', 'notebook_sha256'], (slug, diff_keys)
+        else:
+            # VIS-30: l02 перевыгнан (172 ячейки, 45 only) — ещё тайминги interact; figures byte-equal
+            assert {'cache_key', 'notebook_sha256'} <= set(diff_keys) <= {'cache_key', 'notebook_sha256', 'interact'}, (slug, diff_keys)
+            assert cur.get('figures') == base.get('figures'), slug
+            assert m26b._strip_t(cur.get('interact')) == m26b._strip_t(base.get('interact')), slug
         nb_sha, req_sha, tool_sha = figbuild._env_hashes(figbuild._find_lesson(slug))
         assert cur['notebook_sha256'] == nb_sha == _sha((ROOT / NB_REL[slug]).read_bytes()), slug
         assert cur['cache_key'] == figbuild._cache_key(nb_sha, req_sha, tool_sha, cur['docker_image_id']), slug
@@ -759,8 +795,8 @@ def test_vis202_registry_block_and_total():
     blocks = dict(reg.BLOCKS)
     assert len(blocks['VIS-27']) == 4, blocks['VIS-27']
     assert len(blocks['VIS-26']) == 4, blocks['VIS-26']
-    assert len(reg.flatten(reg.BLOCKS)) == 478, len(reg.flatten(reg.BLOCKS))
+    assert len(reg.flatten(reg.BLOCKS)) == 491, len(reg.flatten(reg.BLOCKS))
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
-    assert '478' in t18
+    assert '491' in t18
     env01_lines = [ln for ln in env01.splitlines() if 'VIS-27' in ln or 'test_VIS27' in ln]
     assert len(env01_lines) >= 4, env01_lines

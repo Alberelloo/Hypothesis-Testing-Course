@@ -204,7 +204,9 @@ def test_ENV4_notes_skip_have_no_source(built_site):
     for l in _all_lessons(built_site):
         data = json.loads((env_dir / l["data"]["path"]).read_text(encoding="utf-8"))
         for c in data["cells"]:
-            if c["role"] in ("notes", "skip"):
+            if c["role"] in ("notes", "skip") and not c.get("slides_only"):
+                # VIS-30: slides-only skip (role=skip + slides_only=true) несёт source/outputs для колоды;
+                # обычные notes/skip — без source/outputs, как прежде (ENV-4).
                 assert "source" not in c, (l["id"], c["i"])
                 assert "outputs" not in c, (l["id"], c["i"])
 

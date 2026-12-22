@@ -152,6 +152,18 @@ VIS09C_VIS26_FNS = {
     '_core_bytes_problems',
     'test_inv_vis33_adr_core_untouched',
 }
+# VIS-30 (specs/VIS-30.md §7.2): ре-бейзлайн VIS-32/83/80 в tests/test_VIS09c.py — чтение ignores only-ячейки
+# (slides-only слой), VIS-78/80 проверяют колоду с slides_only; прочие стражи VIS-80/83 не тронуты.
+VIS09C_VIS30_FNS = {
+    '_strip_slideshow',
+    '_vis32_reading_problems',
+    'test_inv_32_detector_reading_change_and_skip_caught',
+    'test_inv_vis32_markup_does_not_change_reading',
+    '_vis83_reading_problems',
+    'test_inv_vis83_corpus_reading_independent_of_labels',
+    'test_inv_vis80_ai_core_layer',
+    'test_inv_80_detector_ai_core_layer_non_additive_red',
+}
 
 
 # ---------------------------------------------------------------- общие помощники
@@ -389,7 +401,7 @@ def vis106_unchanged_problems(base_src, cur_src):
     base, cur = _function_sources(base_src), _function_sources(cur_src)
     for name in sorted(set(base) | set(cur)):
         if name in (VIS09C_REBASELINE_FNS | VIS09C_VIS09D_FNS | VIS09C_VIS09F_FNS | VIS09C_VIS09F2_FNS
-                    | VIS09C_VIS26_FNS):
+                    | VIS09C_VIS26_FNS | VIS09C_VIS30_FNS):
             continue
         if name not in cur:
             problems.append(f'VIS-09c: функция {name} удалена')
@@ -503,9 +515,10 @@ def test_vis106_vis80_vis83_not_weakened():
     assert problems == [], problems
     base_fns, cur_fns = _function_sources(base_src), _function_sources(cur_src)
     for name in ('test_inv_vis83_reading_marked_equals_auto',
-                 'test_inv_vis83_corpus_reading_independent_of_labels',
                  'test_inv_83_detector_label_dependent_reading_caught'):
         assert name in base_fns and base_fns[name] == cur_fns.get(name), name
+    # VIS-30: test_inv_vis83_corpus_reading_independent_of_labels пере-бейзлайнен (only-ячейки невидимы чтению);
+    # проверка «не ослаблен» — через VIS09C_VIS30_FNS выше и VIS-83 guard-мутацию ниже
     # VIS-80 изменён VIS-09f f2 только счётчиком 39→44: критические проверки слоя сохранены (не ослаблен)
     vis80 = cur_fns.get('test_inv_vis80_ai_core_layer') or ''
     for token in ("assert len(ai.PINNED_EDITS_VIS09C) == 39",
@@ -542,8 +555,14 @@ def test_vis106_vis09d_title_fns_allowed_but_vis80_vis83_guarded():
     }, VIS09C_VIS09F2_FNS
     base_fns, cur_fns = _function_sources(base_src), _function_sources(cur_src)
     changed = sorted(n for n in set(base_fns) | set(cur_fns) if base_fns.get(n) != cur_fns.get(n))
+    assert VIS09C_VIS30_FNS == {
+        '_strip_slideshow', '_vis32_reading_problems', 'test_inv_32_detector_reading_change_and_skip_caught',
+        'test_inv_vis32_markup_does_not_change_reading', '_vis83_reading_problems',
+        'test_inv_vis83_corpus_reading_independent_of_labels', 'test_inv_vis80_ai_core_layer',
+        'test_inv_80_detector_ai_core_layer_non_additive_red',
+    }, VIS09C_VIS30_FNS
     assert changed == sorted(VIS09C_REBASELINE_FNS | VIS09C_VIS09D_FNS | VIS09C_VIS09F_FNS
-                             | VIS09C_VIS09F2_FNS | VIS09C_VIS26_FNS), changed
+                             | VIS09C_VIS09F2_FNS | VIS09C_VIS26_FNS | VIS09C_VIS30_FNS), changed
 
     def mutate(src, name):
         fn = _function_sources(src)[name]
@@ -556,7 +575,8 @@ def test_vis106_vis09d_title_fns_allowed_but_vis80_vis83_guarded():
     assert vis106_unchanged_problems(base_src, cur_src) == []
     for name in sorted(VIS09C_VIS09D_FNS | VIS09C_VIS09F_FNS | VIS09C_VIS09F2_FNS | VIS09C_VIS26_FNS):
         assert vis106_unchanged_problems(base_src, mutate(cur_src, name)) == [], name
-    for name in ('_vis83_reading_problems', 'test_inv_vis83_reading_marked_equals_auto'):
+    # VIS-30: _vis83_reading_problems разрешён (чтение игнорирует only-ячейки); защищённая мутация — сам VIS-83 тест
+    for name in ('test_inv_vis83_reading_marked_equals_auto',):
         problems = vis106_unchanged_problems(base_src, mutate(cur_src, name))
         assert any(name in p for p in problems), (name, problems)
 

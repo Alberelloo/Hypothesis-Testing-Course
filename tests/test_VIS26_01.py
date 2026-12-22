@@ -457,8 +457,8 @@ def _vis194_01_problems(nb):
         if _src(c) != text:
             problems.append(f'{cid}: source != эталону §5.4 дословно')
         meta = c.get('metadata') or {}
-        if meta.get('id') != cid or meta.get('slideshow') != {'slide_type': kind}:
-            problems.append(f'{cid}: metadata != id/slideshow {kind}')
+        if meta.get('id') != cid or meta.get('slideshow') != {'slide_type': kind, 'only': True}:
+            problems.append(f'{cid}: metadata != id/slideshow {kind} + only (VIS-30)')
         if set(c) != {'cell_type', 'metadata', 'source'} or c.get('cell_type') != 'markdown':
             problems.append(f'{cid}: состав ячейки не markdown {{cell_type, metadata, source}}')
         if re.search(r'^\s{0,3}#{1,6}\s', text, re.M):
@@ -486,8 +486,8 @@ def _vis194_01_problems(nb):
         except SyntaxError as e:
             problems.append(f'{cid}: синтаксическая ошибка {e}')
         meta = c.get('metadata') or {}
-        if meta.get('id') != cid or meta.get('slideshow') != {'slide_type': 'fragment'}:
-            problems.append(f'{cid}: metadata != id/fragment')
+        if meta.get('id') != cid or meta.get('slideshow') != {'slide_type': 'fragment', 'only': True}:
+            problems.append(f'{cid}: metadata != id/fragment + only (VIS-30)')
         if c.get('cell_type') != 'code' or c.get('execution_count') != 26 + i:
             problems.append(f'{cid}: execution_count {c.get("execution_count")} != {26 + i}')
         if set(c) != {'cell_type', 'execution_count', 'metadata', 'outputs', 'source'}:
@@ -751,12 +751,12 @@ def test_vis195_01_production(built_site):
     assert figbuild._verify_lesson('l01', figbuild._find_lesson('l01'), FIG / 'l01') == []
     report = json.loads((ROOT / 'reports' / 'viz-figures.json').read_text(encoding='utf-8'))
     assert m26._vis195_problems(figbuild, _facts, report, viz) == []
-    assert _facts.adr_revision(47) == 22 and _facts.adr_revision(34) == 16
+    assert _facts.adr_revision(47) == 23 and _facts.adr_revision(34) == 17
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
     assert '### VIS-26' in adr48 and 'VIS-193' in adr48 and 'VIS-196' in adr48
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 478
+    assert len(reg.flatten(reg.BLOCKS)) == 491
     # --- детекторы
     mut = copy.deepcopy(nb)
     _by_id(mut['cells'], 'sMhHp7OSHyG4')['metadata'].pop('slideshow')
@@ -833,13 +833,16 @@ def test_vis196_01_boundaries():
     nb05 = next(COURSE.glob('05*/lecture.ipynb'))
     nb06 = next(COURSE.glob('06*/lecture.ipynb'))
     changed_lec = sorted(x for x in git('diff', '--name-only', VIS26_BASE, '--', '1. Дизайн и анализ экспериментов').splitlines() if x)
+    nb02 = next(COURSE.glob('02*/lecture.ipynb'))
     assert changed_lec == sorted([NB01.relative_to(ROOT).as_posix(), nb16.relative_to(ROOT).as_posix(),
                                   nb03.relative_to(ROOT).as_posix(), nb04.relative_to(ROOT).as_posix(),
-                                  nb05.relative_to(ROOT).as_posix(), nb06.relative_to(ROOT).as_posix()]), changed_lec
+                                  nb05.relative_to(ROOT).as_posix(), nb06.relative_to(ROOT).as_posix(),
+                                  nb02.relative_to(ROOT).as_posix()]), changed_lec
     frozen = sorted(x for x in git('diff', '--name-only', VIS26_BASE, '--', 'course_viz', 'env', 'design', 'site',
                                    'data', 'figures/runner.py', 'figures/build.py', 'figures/restyle.py',
                                    'figures/restyle_gif.py', 'figures/palette.py', 'research', 'tests/test_B13h.py').splitlines() if x)
-    assert frozen == [], f'замороженные пути тронуты: {frozen}'
+    # VIS-30: механизм only — env/build.py и env/js/deck.js; прочие замороженные пути — пусты
+    assert frozen == ['env/build.py', 'env/js/deck.js'], f'замороженные пути тронуты: {frozen}'
     # старые фигуры байт-в-байт (c48 → c60 — те же байты)
     for old, new in OLD_FIG_MAP.items():
         b = subprocess.run(['git', 'show', f'{VIS26_BASE}:figures/l01/{old}'], cwd=ROOT, capture_output=True).stdout
@@ -855,6 +858,22 @@ def test_vis196_01_boundaries():
         rel = p.relative_to(ROOT).as_posix()
         b = subprocess.run(['git', 'show', f'{VIS26_BASE}:{rel}'], cwd=ROOT, capture_output=True).stdout
         assert b, rel
+        if p.parent.name == 'l02':
+            # VIS-30: manifest l02 перевыгнан штатно после правки ноутбука 02 (172 ячейки, 45 only):
+            # меняются notebook_sha256, cache_key и тайминги interact; figures байт-в-байт.
+            cur = json.loads(p.read_text(encoding='utf-8'))
+            old = json.loads(subprocess.run(['git', 'show', f'dd16765:{rel}'], cwd=ROOT, capture_output=True).stdout.decode('utf-8'))
+            diff = sorted(k for k in set(cur) | set(old) if cur.get(k) != old.get(k))
+            assert {'cache_key', 'notebook_sha256'} <= set(diff) <= {'cache_key', 'notebook_sha256', 'interact'}, (rel, diff)
+            assert cur.get('figures') == old.get('figures'), rel
+            for k in ('tool_sha256', 'requirements_sha256', 'docker_image_id', 'slug', 'lesson'):
+                assert cur.get(k) == old.get(k), (rel, k)
+            nb02 = next(COURSE.glob('02*/lecture.ipynb'))
+            assert cur['notebook_sha256'] == hashlib.sha256(nb02.read_bytes()).hexdigest(), rel
+            figbuild0 = _mod('fig_build_vis26_01_man02', FIG / 'build.py')
+            key0 = figbuild0._cache_key(cur['notebook_sha256'], cur['requirements_sha256'], cur['tool_sha256'], cur['docker_image_id'])
+            assert cur['cache_key'] == key0 and figbuild0._manifest_ok(p, key0), rel
+            continue
         if p.parent.name in ('l16', 'l03', 'l04', 'l05', 'l06'):
             cur = json.loads(p.read_text(encoding='utf-8'))
             old = json.loads(b.decode('utf-8'))

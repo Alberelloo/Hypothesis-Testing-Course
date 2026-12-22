@@ -109,8 +109,11 @@ def test_ENV16_groups_consistent(built_site):
     # VIS-26 (пакет 1): две новые code-схемы l01 стоят вплотную после code-ячеек — группы
     # g1 [65, 66] = [d2IvLSrQkmOM, vis26-01-fig-ci] и g2 [77, 78] = [JTHQL7SAxONi, vis26-01-fig-tboot]
     # (+2 группы, +4 ячейки) → 57 групп / 126 ячеек.
-    assert total_groups == 57
-    assert total_cells == 126
+    # VIS-30: схемы fig-pyramid/fig-randomization 02 и 2 code-схемы 01 (vis26-01-fig-ci/tboot) стали slides-only
+    # (role skip) и ушли из чтения — группы [11,12] (02) и g1/g2 (01) исчезли, бывшая g2 02 сдвинулась на +17
+    # клонов → g1 [131,132,133]. Групп 54 / ячеек 120 (57−3 / 126−6).
+    assert total_groups == 54
+    assert total_cells == 120
 
 
 def test_ENV16_groups_synthetic():

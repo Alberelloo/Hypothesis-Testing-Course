@@ -197,9 +197,28 @@ VIS26_DEBT = {
     }),
 }
 # Семантические алиасы (§2.4): norm(блок) -> (n слайда, якоря — буквально в source markdown-ячеек слайда).
+# VIS-30: после возврата текста чтения 02 к базе TOC 02 = 18 базовых требуемых блоков; колода 28 слайдов 1:1
+# не покрывает их title/section/индексом — 18 семантических алиасов (specs/VIS-30.md §5.3).
 VIS26_ALIASES = {
     '02': {
+        'Идеальное тестирование': (2, ('Идеальный эксперимент', 'Потенциальные исходы')),
+        'Ключевая идея РКИ': (4, ('две случайные группы', 'из одной популяции')),
+        'Почему РКИ — золотой стандарт': (3, ('РКИ', 'риск систематической ошибки')),
+        'Пайплайн тестирования гипотез': (6, ('Полный цикл', 'Сбор данных')),
+        'Виды тестов': (7, ('Тесты делятся', 'Non-inferiority')),
+        'Цель тестирования': (7, ('Цель тестирования', 'Non-inferiority')),
+        'Направленность альтернативной гипотезы': (9, ('Односторонние и двусторонние', 'Двусторонний тест')),
+        'Стратегия проведения': (10, ('Fixed Horizon', 'Sequential Testing')),
+        'Формализация A/B тестирования': (11, ('Гипотезы:', 'Метрика и единица анализа')),
+        'Типы метрик': (12, ('Продуктовая точка зрения', 'Уровень прокраса')),
+        'Матрица ошибок (Confusion matrix), ошибки 1 и 2 рода': (13, ('Ошибка I рода', 'Ошибка II рода')),
+        'MDE & sample size calculation': (15, ('Расчёт размера выборки', 'MDE')),
+        'Статистические критерии': (16, ('Выбор и применение статистического критерия', 'Параметрические')),
+        'Проверка корректности критерия': (22, ('Проверка корректности анализа', 'Ошибка I рода')),
+        'Основные проблемы тестов': (23, ('Практические проблемы эксперимента', 'Нарушение предположений критерия')),
+        'Проблема подглядывания (peeking problem)': (24, ('Каждый взгляд', 'последовательные методы')),
         'Несоблюдение требований RCT': (26, ('SRM', 'A/A/B-тест')),
+        'Итоги': (27, ('Итоги:', 'обоснованному решению')),
     },
 }
 # Служебные заголовки (§2.2): точные (norm) и префиксы; VIS26_SERVICE_EXTRA — пакетные расширения (пока нет).
@@ -708,11 +727,11 @@ def test_vis195_master_production(built_site):
     got = _vis195_problems(figbuild, _facts, report, viz)
     assert got == [], got[:12]
     assert _facts.tool_sha() == '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
-    assert _facts.adr_revision(47) == 22 and _facts.adr_revision(34) == 16
+    assert _facts.adr_revision(47) == 23 and _facts.adr_revision(34) == 17
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
     assert '### VIS-26' in adr48 and 'VIS-193' in adr48 and 'VIS-196' in adr48
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
-    assert 'ревизия 22' in adr47.split('\n', 5)[0] or re.search(r'ревизия\s+22', '\n'.join(adr47.splitlines()[:5]))
+    assert 'ревизия 23' in adr47.split('\n', 5)[0] or re.search(r'ревизия\s+23', '\n'.join(adr47.splitlines()[:5]))
     assert ai.VIS26_TASK == 'VIS-26' and ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06']
     assert len(ai.PINNED_EDITS_VIS26['marks']) == 95 and len(ai.PINNED_EDITS_VIS26['new']) == 123
     assert {cid for _, cid in ai.PINNED_EDITS_VIS26['new']} <= set(ai.INSERTED_CELL_IDS)
@@ -724,7 +743,7 @@ def test_vis195_master_production(built_site):
     assert ai.core_files_errors(ai.resolve_base(), ROOT, keys=['06']) == []
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 478
+    assert len(reg.flatten(reg.BLOCKS)) == 491
     # детекторы: подмена манифеста, отчёта, ревизии
     man = json.loads((FIG / 'l01' / 'manifest.json').read_text(encoding='utf-8'))
     bad = copy.deepcopy(man)
@@ -789,10 +808,12 @@ def test_vis196_master_boundaries(built_site):
     l04_rel = next(COURSE.glob('04*/lecture.ipynb')).relative_to(ROOT).as_posix()
     l05_rel = next(COURSE.glob('05*/lecture.ipynb')).relative_to(ROOT).as_posix()
     l06_rel = next(COURSE.glob('06*/lecture.ipynb')).relative_to(ROOT).as_posix()
-    assert changed_lec == sorted([l01_rel, l16_rel, l03_rel, l04_rel, l05_rel, l06_rel]), f'тронуты другие занятия: {changed_lec}'
+    l02_rel = next(COURSE.glob('02*/lecture.ipynb')).relative_to(ROOT).as_posix()
+    assert changed_lec == sorted([l01_rel, l16_rel, l03_rel, l04_rel, l05_rel, l06_rel, l02_rel]), f'тронуты другие занятия: {changed_lec}'
     assert not any('practice.ipynb' in x for x in changed_lec)
     frozen = _changed(FROZEN)
-    assert frozen == [], f'замороженные пути тронуты: {frozen}'
+    # VIS-30: механизм only — env/build.py и env/js/deck.js (одно условие :318); прочие замороженные пути — пусты
+    assert frozen == ['env/build.py', 'env/js/deck.js'], f'замороженные пути тронуты: {frozen}'
     assert _changed(['research']) == [], 'research/** тронут'
     # ре-бейзлайн-узлы: assert'ы не удалены (число вхождений assert не уменьшилось к базе)
     for rel in sorted(set(REBASE_NODES)):
@@ -817,6 +838,8 @@ def test_vis196_master_boundaries(built_site):
         # VIS-26, пакет 5: узкая правка белого списка форманом 8d42770 (test_V15 в блоке VIS-26)
         'tests/allowlist_registry.py', 'tests/test_ENV01.py',
         'tests/test_VIZ_figures.py', 'tests/test_ENV06.py', 'tests/test_ENV67.py',
+        # VIS-30 (specs/VIS-30.md §10.3): новый тест, viz-конфиг (абзац после slides-only схемы), прочие узлы — ниже
+        'tests/test_VIS30.py', 'tests/viz-figures-config.json',
     }
     outside = sorted(x for x in tests_changed if x not in allowed_tests)
     assert outside == [], f'изменены тесты вне §5.8/§5.9: {outside}'

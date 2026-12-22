@@ -34,7 +34,7 @@ PILOT_DECK = {'l02': 28, 'l16': 18}   # VIS-25: колода 02 по плану 
 READING_PILOT = {'l02': 30, 'l16': 18}
 READING_TOTAL = 512
 DECK_TOTAL = 509
-CELLS = {'l02': 149, 'l16': 87}
+CELLS = {'l02': 172, 'l16': 87}
 MARKED = {'l02': 64, 'l16': 38}
 LAYOUTS_TOTAL = {'title': 161, 'columns': 32, 'text': 297, 'hero': 19}
 LAYOUTS_PILOT = {'l02': {'title': 1, 'columns': 0, 'text': 19, 'hero': 8},
@@ -60,7 +60,14 @@ NEW_02_VIS25 = ['vis25-02-fig-ab', 'vis25-02-intro', 'vis25-02-fig-universes', '
                 'vis25-02-errors', 'vis25-02-mde', 'vis25-02-sample-size', 'vis25-02-fig-criterion',
                 'vis25-02-ztest', 'vis25-02-ttest', 'vis25-02-chi2', 'vis25-02-mw', 'vis25-02-bootstrap',
                 'vis25-02-homogeneity', 'vis25-02-randomization-violations']
-NEW_02_ALL = NEW_02_VIS20 + NEW_02_VIS25
+NEW_02_VIS30 = ['vis30-02-t-c0', 'vis30-02-t-pCN3YAobmTzY', 'vis30-02-t-uXne4pn7mQgA-2', 'vis30-02-t-uXne4pn7mQgA-3',
+                'vis30-02-t-rSIMbd32tDQs', 'vis30-02-t-TuElxZDcuxFN', 'vis30-02-t-R-nEelZILGkU', 'vis30-02-t-Yu17ZIC7SgiU',
+                'vis30-02-t-mrFtwesiSkdM', 'vis30-02-t-yrhf9Bwpp1ul', 'vis30-02-t-vis20-02-formalization-plan',
+                'vis30-02-t-C7EexPnndybG', 'vis30-02-t-vis20-02-metrics-plan', 'vis30-02-t-q6VH4dXpdLVi',
+                'vis30-02-t-uTzY45NLdXCm', 'vis30-02-t-H3bKpU2gdh2H', 'vis30-02-t-ZM2mdk8vdkwn', 'vis30-02-t-UgEBVPWRdk0F',
+                'vis30-02-t-4qCsn_nmdoaq', 'vis30-02-t-mSGKrYOpd3Qx', 'vis30-02-t-0TbNDT6sd4LV', 'vis30-02-t-c102',
+                'vis30-02-t-c110']
+NEW_02_ALL = NEW_02_VIS20 + NEW_02_VIS25 + NEW_02_VIS30
 NEW_16 = ['vis20-16-essence', 'vis20-16-types-plan', 'vis20-16-model-defs', 'vis20-16-method-analysis',
           'vis20-16-regression', 'vis20-16-significance-plan', 'vis20-16-fisher-thesis',
           'vis20-16-weighted-z', 'vis20-16-hmp', 'vis20-16-viz-thesis', 'vis20-16-viz-plan',
@@ -275,34 +282,35 @@ VIS25_SECTIONS = (['02. Введение в тестирование гипот�
                   + ['Практические проблемы эксперимента'] * 5)
 VIS25_HERO_TC = {1: 240, 2: 265, 3: 272, 4: 270, 8: 205, 9: 262, 14: 181, 24: 233}
 VIS25_IDS = {
-    0: ['c0'], 1: ['pCN3YAobmTzY', 'vis25-02-fig-ab', 'vis25-02-intro'],
+    0: ['vis30-02-t-c0'], 1: ['vis30-02-t-pCN3YAobmTzY', 'vis25-02-fig-ab', 'vis25-02-intro'],
     2: ['vis25-02-fig-universes', 'vis25-02-ideal'],
     3: ['vis25-02-evidence', 'vis25-02-fig-pyramid'],
-    4: ['vis25-02-fig-randomization', 'uXne4pn7mQgA-2'],
-    5: ['vis25-02-fig-why-random', 'uXne4pn7mQgA-3'],
-    6: ['rSIMbd32tDQs', 'vis20-02-pipeline-plan'],
-    7: ['TuElxZDcuxFN', 'ux2SehMCKRT6'],
-    8: ['R-nEelZILGkU', 'vis25-02-goals', 'c15'],
-    9: ['Yu17ZIC7SgiU', 'vis25-02-sides', 'c18'],
-    10: ['mrFtwesiSkdM', 'vis25-02-designs'],
-    11: ['yrhf9Bwpp1ul', 'vis20-02-formalization-plan'],
-    12: ['C7EexPnndybG', 'vis20-02-metrics-plan'],
-    13: ['q6VH4dXpdLVi', 'vis25-02-errors', 'E2tV7JY0ibGs'],
-    14: ['uTzY45NLdXCm', 'vis25-02-mde', '2GdBVwDU2DAP'],
+    4: ['vis25-02-fig-randomization', 'vis30-02-t-uXne4pn7mQgA-2'],
+    5: ['vis25-02-fig-why-random', 'vis30-02-t-uXne4pn7mQgA-3'],
+    6: ['vis30-02-t-rSIMbd32tDQs', 'vis20-02-pipeline-plan'],
+    7: ['vis30-02-t-TuElxZDcuxFN', 'ux2SehMCKRT6'],
+    8: ['vis30-02-t-R-nEelZILGkU', 'vis25-02-goals', 'c15'],
+    9: ['vis30-02-t-Yu17ZIC7SgiU', 'vis25-02-sides', 'c18'],
+    10: ['vis30-02-t-mrFtwesiSkdM', 'vis25-02-designs'],
+    11: ['vis30-02-t-yrhf9Bwpp1ul', 'vis30-02-t-vis20-02-formalization-plan'],
+    12: ['vis30-02-t-C7EexPnndybG', 'vis30-02-t-vis20-02-metrics-plan'],
+    13: ['vis30-02-t-q6VH4dXpdLVi', 'vis25-02-errors', 'E2tV7JY0ibGs'],
+    14: ['vis30-02-t-uTzY45NLdXCm', 'vis25-02-mde', '2GdBVwDU2DAP'],
     15: ['vis25-02-sample-size'],
-    16: ['H3bKpU2gdh2H', 'ZM2mdk8vdkwn', 'vis25-02-fig-criterion'],
+    16: ['vis30-02-t-H3bKpU2gdh2H', 'vis30-02-t-ZM2mdk8vdkwn', 'vis25-02-fig-criterion'],
     17: ['OzbHpIzQUOvs', 'vis25-02-ztest', 'uDE0R3oOeeMP'],
     18: ['A-r6XjYfUTiB', 'vis25-02-ttest', 'iGIwYXzdEJtL'],
     19: ['JzbqcXGjUnYb', 'vis25-02-chi2', 'JNAjYPDtFpqr'],
     20: ['ctYfLI8rUO9H', 'vis25-02-mw', 'wSztvHafQ2z0'],
     21: ['qyv9t7hDUztC', 'vis25-02-bootstrap', 'Cqjv9hNrZXpa'],
-    22: ['UgEBVPWRdk0F', '4qCsn_nmdoaq', 'ccHNAKI-eeR2'],
-    23: ['mSGKrYOpd3Qx', '0TbNDT6sd4LV'],
-    24: ['YDS4seyU6t9u', 'c100', 'c102'],
+    22: ['vis30-02-t-UgEBVPWRdk0F', 'vis30-02-t-4qCsn_nmdoaq', 'ccHNAKI-eeR2'],
+    23: ['vis30-02-t-mSGKrYOpd3Qx', 'vis30-02-t-0TbNDT6sd4LV'],
+    24: ['YDS4seyU6t9u', 'c100', 'vis30-02-t-c102'],
     25: ['vis25-02-homogeneity'],
     26: ['vis25-02-randomization-violations'],
-    27: ['c110'],
+    27: ['vis30-02-t-c110'],
 }
+
 
 
 def _vis168_data_problems(datas, build, base02):
@@ -351,7 +359,8 @@ def _vis168_data_problems(datas, build, base02):
         if s['figures'] != 1:
             problems.append(f'02-{n}: figures != 1')
     base_c102 = _by_id(base02['cells'], 'c102')
-    c102 = _by_id(d['cells'], 'c102')
+    # VIS-30: текст-тезис c102 в клоне vis30-02-t-c102 (оригинал восстановлен к базе)
+    c102 = _by_id(d['cells'], 'vis30-02-t-c102')
     if base_c102 is None or c102 is None or _src(base_c102) == (c102.get('source') or ''):
         problems.append('02-24: тело c102 не изменено')
     return problems
@@ -489,6 +498,11 @@ def _vis170_problems(datas_nbs, base_nbs):
         base = base_nbs[slug]
         for cid in changed + new:
             c = cur['cells'][0] if cid == '#0' else _by_id(cur['cells'], cid)
+            if slug == 'l02':
+                # VIS-30: тезисы переписанных/новых ячеек 02 живут в клонах vis30-02-t-*; сверяем их текст
+                cl = _by_id(cur['cells'], 'vis30-02-t-c0' if cid == '#0' else 'vis30-02-t-' + cid)
+                if cl is not None:
+                    c = cl
             if c is None:
                 problems.append(f'{slug}: нет ячейки {cid}')
                 continue
@@ -508,7 +522,7 @@ def _vis170_problems(datas_nbs, base_nbs):
                 if w not in base_lat and w not in {x.lower() for x in LATIN_EXTRA}:
                     problems.append(f'{slug}: {cid}: новый латинский термин {w!r}')
     # форма/смысл 02-2
-    c2 = _by_id(datas_nbs['l02']['cells'], 'uXne4pn7mQgA-2')
+    c2 = _by_id(datas_nbs['l02']['cells'], 'vis30-02-t-uXne4pn7mQgA-2')
     if c2 is None or '(в нашем случае' in _src(c2):
         problems.append('02-2: вернулось «(в нашем случае…)»')
     # ключевые числа сохранены
@@ -604,6 +618,9 @@ def _summary_problems(summary, datas):
         rest = [i for i in cur_ids if i not in new_ids]
         base_ids = [((c.get('metadata') or {}).get('id') or c.get('id') or f'c{i}')
                     for i, c in enumerate(base_nbs[slug]['cells'])]
+        if slug == 'l02':
+            # VIS-30: вставка клона после c0 сдвинула fallback позиционной ячейки без id: c1 → c2
+            base_ids = ['c2' if x == 'c1' else x for x in base_ids]
         if rest != base_ids:
             problems.append(f'{slug}: прежние data-id не сохранены')
     return problems
@@ -943,7 +960,7 @@ def test_vis170_numbers_and_terms_confirmed(built_site):
     c['source'] = _src(c) + '\n- Новый термин Zorblax.'
     assert _vis170_problems(m, base), 'новый латинский термин не пойман'
     m = copy.deepcopy(cur)
-    c = _by_id(m['l02']['cells'], 'uXne4pn7mQgA-2')
+    c = _by_id(m['l02']['cells'], 'vis30-02-t-uXne4pn7mQgA-2')
     c['source'] = _src(c).replace('- Вместо', '- (в нашем случае — пользователей) Вместо', 1)
     assert _vis170_problems(m, base), 'возврат «(в нашем случае…)» не пойман'
 
@@ -965,10 +982,14 @@ def test_vis171_reading_deck_cells_layer_manifests(built_site):
     assert {cid for _, cid in ai.PINNED_EDITS_VIS20['new']} <= set(ai.INSERTED_CELL_IDS)
     assert ai._pinned_vis20_layer_errors(base_sha) == []
     assert ai.VIS25_TASK == 'VIS-25' and ai.VIS25_KEYS == ['02']
-    assert len(ai.PINNED_EDITS_VIS25['cells']) == 24 and len(ai.PINNED_EDITS_VIS25['marks']) == 21 \
+    # VIS-30 ре-бейзлайн: VIS-25 = 0/16/22; слой VIS-30 = 24/24/23
+    assert ai.PINNED_EDITS_VIS25['cells'] == {} and len(ai.PINNED_EDITS_VIS25['marks']) == 16 \
         and len(ai.PINNED_EDITS_VIS25['new']) == 22
+    assert len(ai.PINNED_EDITS_VIS30['cells']) == 24 and len(ai.PINNED_EDITS_VIS30['marks']) == 24 \
+        and len(ai.PINNED_EDITS_VIS30['new']) == 23
     assert {cid for _, cid in ai.PINNED_EDITS_VIS25['new']} <= set(ai.INSERTED_CELL_IDS)
     assert ai._pinned_vis25_layer_errors(base_sha) == []
+    assert ai._pinned_vis30_layer_errors(base_sha) == []
     assert ai.core_files_errors(base_sha, ROOT) == []
     assert ai._pinned_vis09f_layer_errors(base_sha) == []
     assert ai._pinned_vis09c_layer_errors(base_sha) == []

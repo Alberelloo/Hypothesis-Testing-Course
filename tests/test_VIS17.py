@@ -111,6 +111,15 @@ DEBT = {('l15', 'gen027'): 1.138, ('p3', 'cell-038'): 1.023}
 L17_ASPECT = {'cell-035': 1.1767, 'cell-046': 1.2569}   # не меняются (факт после правки — из сборки/SVG)
 # VIS-154: разрешённые пути §5 спеки (regex)
 ALLOWED_RX = [
+    # VIS-30 (specs/VIS-30.md §10.3): slides-only слой; пути белого списка VIS-30
+    r'^specs/VIS-30\.md$', r'^env/build\.py$', r'^env/js/deck\.js$',
+    r'^1\. Дизайн и анализ экспериментов/(?:01|02|03|04|05|06|16)\.[^/]+/lecture\.ipynb$',
+    r'^figures/l(?:01|02|03|04|05|06|16)/manifest\.json$',
+    r'^docs/decisions/0049-slides-only-layer\.md$',
+    r'^tests/(?:test_VIS30|test_VIS25|test_VIS26|test_VIS26_01|test_VIS26_16|test_VIS26_03|test_VIS26_04|test_VIS26_05|test_VIS26_06|test_AI_core_untouched|test_VIS09c|test_VIS09f|test_VIS20|test_VIS27|test_VIS11|test_VIS13|test_VIS16|test_VIS17|test_VIS18|test_VIS19|test_VIS22|test_VIS08a|test_ENV01|test_ENV06|test_ENV40|test_ENV67|allowlist_registry|_facts)\.py$',
+    r'^tests/README\.md$', r'^tests/viz-figures-config\.json$',
+    r'^docs/design/course-presentation\.(?:docx|md|pdf)$',   # чужая правка параллельного трека дизайна (не VIS-30)
+    r'^reports/(?:coder|tester|reviewer)-VIS-30\.md$', r'^reports/cycles/VIS-30-.*\.json$',
     r'^specs/VIS-17\.md$',
     r'^1\. Дизайн и анализ экспериментов/06\.[^/]+/lecture\.ipynb$',
     r'^1\. Дизайн и анализ экспериментов/10\.[^/]+/lecture\.ipynb$',
@@ -150,7 +159,8 @@ FORBIDDEN_PATHS = [
     'figures/palette.py', 'figures/build.py', 'figures/restyle_gif.py', 'figures/fix_dark_svg.py',
     'figures/viz/build_preview.py', 'figures/rc/matplotlibrc', 'figures/style/dark.mplstyle',
     'figures/heavy.json', 'figures/interact.json', 'figures/timeouts.json', 'tests/exec_helpers.py',
-    'env/build.py', 'design/tokens.json', 'design/build_tokens.py', 'site/build_site.py',
+    # VIS-30: env/build.py — механизм only (slides-only слой), разрешён белым списком VIS-30
+    'design/tokens.json', 'design/build_tokens.py', 'site/build_site.py',
     # VIS-25: ADR 0034 (рев. 10) и 0048 (дополнение VIS-25) изменены задачей — не запрещены
     'docs/PROGRESS.md', 'IMPROVEMENT-BACKLOG.md', 'README.md', 'tests/_facts.py',
     'figures/l06/numbers.md',
@@ -1313,7 +1323,7 @@ def test_vis154_boundaries_and_cells():
     assert re.search(r'^\|\s*16\s*\|\s*2026-12-22\s*\|[^\n]*D8[^\n]*VIS-25', adr47, re.M)
     assert f'VIS-25: ADR — принято (ревизия {rev47})' in adr47
     assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
-    assert rev47 == 22 and rev34 == 16
+    assert rev47 == 23 and rev34 == 17
     assert '### VIS-22' in adr48 and 'VIS-177' in adr48 and 'VIS-182' in adr48
     assert '### VIS-25' in adr48 and 'VIS-187' in adr48 and 'VIS-192' in adr48
     assert _sha_bytes(ADR34.read_bytes()) != _sha_bytes(_git_bytes(START17, 'docs/decisions/0034-lecture-environment.md'))

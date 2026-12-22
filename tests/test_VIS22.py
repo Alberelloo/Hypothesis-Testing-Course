@@ -40,6 +40,14 @@ HEROES = [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-
           ('l03', 33, 'gen059'), ('l05', 18, 'b14-plot'), ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')]
 ACCOUNTING_PATHS = {'IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md'}
 ALLOWED_RX = [
+    # VIS-30 (specs/VIS-30.md §10.3): slides-only слой; пути белого списка VIS-30
+    r'^specs/VIS-30\.md$', r'^env/build\.py$', r'^env/js/deck\.js$',
+    r'^1\. Дизайн и анализ экспериментов/(?:01|02|03|04|05|06|16)\.[^/]+/lecture\.ipynb$',
+    r'^figures/l(?:01|02|03|04|05|06|16)/manifest\.json$',
+    r'^docs/decisions/0049-slides-only-layer\.md$',
+    r'^tests/(?:test_VIS30|test_VIS25|test_VIS26|test_VIS26_01|test_VIS26_16|test_VIS26_03|test_VIS26_04|test_VIS26_05|test_VIS26_06|test_AI_core_untouched|test_VIS09c|test_VIS09f|test_VIS20|test_VIS27|test_VIS11|test_VIS13|test_VIS16|test_VIS17|test_VIS18|test_VIS19|test_VIS22|test_VIS08a|test_ENV01|test_ENV06|test_ENV40|test_ENV67|allowlist_registry|_facts)\.py$',
+    r'^tests/README\.md$', r'^tests/viz-figures-config\.json$',
+    r'^docs/design/course-presentation\.(?:docx|md|pdf)$',   # чужая правка параллельного трека дизайна (не VIS-30)
     r'^specs/VIS-22\.md$',
     r'^design/tokens\.json$', r'^design/build_tokens\.py$',
     r'^env/css/app\.css$', r'^env/js/deck\.js$', r'^env/build\.py$', r'^env/README\.md$',
@@ -710,7 +718,8 @@ def _nb_path(key):
 
 def _cell_at(nb, key):
     if key == '02':
-        return nb['cells'][0]
+        # VIS-30: план-тезис 02-0 живёт в клоне vis30-02-t-c0 (оригинал c0 восстановлен к базе)
+        return next((c for c in nb['cells'] if (c.get('metadata') or {}).get('id') == 'vis30-02-t-c0'), nb['cells'][0])
     return next(c for c in nb['cells'] if (c.get('metadata') or {}).get('id') == 'gen000')
 
 
@@ -748,7 +757,8 @@ def _plan_problems(key, nb):
             problems.append(f'{key}-0: двоеточие в пункте: {body!r}')
     if '**План занятия**' not in src:
         problems.append(f'{key}-0: нет **План занятия**')
-    if (cell.get('metadata') or {}).get('slideshow') != {'slide_type': 'slide'}:
+    want_meta = {'slide_type': 'slide', 'only': True} if key == '02' else {'slide_type': 'slide'}
+    if (cell.get('metadata') or {}).get('slideshow') != want_meta:
         problems.append(f'{key}-0: metadata.slideshow изменён')
     if src.splitlines()[0] != (H1_02 if key == '02' else H1_16):
         problems.append(f'{key}-0: H1-строка изменена')
@@ -831,11 +841,15 @@ def test_vis180_plan_and_left_title(built_site, facts22):
         import hashlib
         cur_sha = hashlib.sha256(_src(_cell_at(nb[key], key)).encode('utf-8')).hexdigest()
         rec25 = ai.PINNED_EDITS_VIS25['cells'].get((key, rid)) if key == '02' else None
-        assert cur_sha in {rec['sha256'], (rec25 or {}).get('sha256')}, (key, rid)
+        rec30 = (ai.PINNED_EDITS_VIS30['new'].get(('02', 'vis30-02-t-c0')) or {}).get('sha256') if key == '02' else None
+        assert cur_sha in {rec['sha256'], (rec25 or {}).get('sha256'), rec30}, (key, rid)
     assert len(ai.PINNED_EDITS_VIS09C) == 39 and len(ai.PINNED_EDITS_VIS09F['cells']) == 19 \
         and len(ai.PINNED_EDITS_VIS09F['new']) == 2 and len(ai.PINNED_EDITS_VIS20['cells']) == 14 \
-        and len(ai.PINNED_EDITS_VIS20['new']) == 9 and len(ai.PINNED_EDITS_VIS25['cells']) == 24 \
-        and len(ai.PINNED_EDITS_VIS25['marks']) == 21 and len(ai.PINNED_EDITS_VIS25['new']) == 22
+        and len(ai.PINNED_EDITS_VIS20['new']) == 9 \
+        and len(ai.PINNED_EDITS_VIS25['cells']) == 0 and len(ai.PINNED_EDITS_VIS25['marks']) == 16 \
+        and len(ai.PINNED_EDITS_VIS25['new']) == 22 \
+        and len(ai.PINNED_EDITS_VIS30['cells']) == 24 and len(ai.PINNED_EDITS_VIS30['marks']) == 24 \
+        and len(ai.PINNED_EDITS_VIS30['new']) == 23
     # CSS
     css = CSS.read_text(encoding='utf-8')
     assert _vis180_css_problems(css) == [], _vis180_css_problems(css)
@@ -1067,16 +1081,16 @@ def _adr_problems():
     import _facts
     problems = []
     rev47, rev34 = _facts.adr_revision(47), _facts.adr_revision(34)
-    if rev47 != 22:
-        problems.append(f'adr_revision(47) = {rev47} != 22')
-    if rev34 != 16:
-        problems.append(f'adr_revision(34) = {rev34} != 16')
+    if rev47 != 23:
+        problems.append(f'adr_revision(47) = {rev47} != 23')
+    if rev34 != 17:
+        problems.append(f'adr_revision(34) = {rev34} != 17')
     adr47 = ADR47.read_text(encoding='utf-8')
     adr34 = ADR34.read_text(encoding='utf-8')
     adr48 = ADR48.read_text(encoding='utf-8')
     head47 = '\n'.join(adr47.splitlines()[:5])
-    if 'ревизия 22' not in head47:
-        problems.append('ADR 0047: шапка не ревизия 22')
+    if 'ревизия 23' not in head47:
+        problems.append('ADR 0047: шапка не ревизия 23')
     d8 = adr47.split('### D8', 1)[1].split('## Альтернативы', 1)[0] if '### D8' in adr47 else ''
     for tok in ('15 переменных', '48', '32', '20', '0,5', '860,8', 'slot_w = min(1824, 0,65·body_h·aspect)',
                 'полы', '28', 'lead', 'measure_chars', 'var(--slide-font-body)', 'футер', 'строка навигации',
@@ -1112,12 +1126,12 @@ def _adr_problems():
         problems.append('ADR 0047: нет строки 21 истории (D8, VIS-26, пакет 5)')
     if not re.search(r'^\|\s*22\s*\|\s*2026-12-22\s*\|[^\n]*D8[^\n]*VIS-26', hist, re.M):
         problems.append('ADR 0047: нет строки 22 истории (D8, VIS-26, пакет 6)')
-    if not re.search(r'VIS-25:[^\n]*принято \(ревизия 22\), D1–D8', adr47.split('## Инварианты', 1)[1]):
-        problems.append('ADR 0047: строка VIS-25 не на ревизии 22')
-    if not re.search(r'VIS-26:[^\n]*принято \(ревизия 22\), D1–D8', adr47.split('## Инварианты', 1)[1]):
-        problems.append('ADR 0047: строка VIS-26 не на ревизии 22')
-    if 'ревизия 16' not in '\n'.join(adr34.splitlines()[:5]):
-        problems.append('ADR 0034: шапка не ревизия 16')
+    if not re.search(r'VIS-25:[^\n]*принято \(ревизия 23\), D1–D8', adr47.split('## Инварианты', 1)[1]):
+        problems.append('ADR 0047: строка VIS-25 не на ревизии 23')
+    if not re.search(r'VIS-26:[^\n]*принято \(ревизия 23\), D1–D8', adr47.split('## Инварианты', 1)[1]):
+        problems.append('ADR 0047: строка VIS-26 не на ревизии 23')
+    if 'ревизия 17' not in '\n'.join(adr34.splitlines()[:5]):
+        problems.append('ADR 0034: шапка не ревизия 17')
     d31 = adr34.split('### D3.1', 1)[1].split('### D4', 1)[0] if '### D3.1' in adr34 else ''
     for tok in ('860,8', '185/36/282/18', 'hero в корпусе 18', 'l03[7]', 'gen012', 'l03[16]', 'gen029',
                 'футер = строка навигации', '521', '512', '119 ячеек', '52 метки', '28/18',
@@ -1166,10 +1180,10 @@ def test_vis182_cascade_boundaries_adr():
     assert 'VIS-22' not in reg.FROZEN and 'VIS-27' not in reg.FROZEN and 'VIS-28' not in reg.FROZEN
     assert 'VIS-26' not in reg.FROZEN
     total = len(reg.flatten(reg.BLOCKS)) if hasattr(reg, 'flatten') else None
-    assert total == 478, total
+    assert total == 491, total
     # test_VIS18 пины
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
-    assert '478' in t18
+    assert '491' in t18
     # test_VIS22 без литерала «slides N»
     import test_ENV68 as env68
     assert not env68.slides_literal_lines((TESTS / 'test_VIS22.py').read_text(encoding='utf-8'))
@@ -1225,7 +1239,8 @@ def test_vis182_cascade_boundaries_adr():
         rel = _nb_path(key).relative_to(ROOT).as_posix()
         base = json.loads(_git_text('65f83cd', rel))
         cur = json.loads((ROOT / rel).read_text(encoding='utf-8'))
-        new_ids = {cid for (k, cid) in ai.PINNED_EDITS_VIS25['new'] if k == key}
+        new_ids = ({cid for (k, cid) in ai.PINNED_EDITS_VIS25['new'] if k == key}
+                   | {cid for (k, cid) in ai.PINNED_EDITS_VIS30['new'] if k == key})   # VIS-30: 23 клона-тезиса
         cur_rest = [c for c in cur['cells'] if ai._cell_id(c) not in new_ids]
         assert len(cur_rest) == len(base['cells'])
         for i, (b, h) in enumerate(zip(base['cells'], cur_rest)):
@@ -1244,6 +1259,13 @@ def test_vis182_cascade_boundaries_adr():
                         and {k: v for k, v in (h.get('metadata') or {}).items() if k != 'slideshow'} \
                             == {k: v for k, v in (b.get('metadata') or {}).items() if k != 'slideshow'}:
                     continue
+            rec30 = ai.PINNED_EDITS_VIS30['cells'].get((key, cid))
+            if rec30 is not None:
+                # VIS-30: оригинал восстановлен к базе (source = sha VIS-30, metadata без slideshow)
+                assert diff <= {'source', 'metadata'}, (key, cid, sorted(diff))
+                assert hashlib.sha256(_src(h).encode('utf-8')).hexdigest() == rec30['sha256'], (key, cid)
+                assert (h.get('metadata') or {}).get('slideshow') is None, (key, cid)
+                continue
             rec = ai.PINNED_EDITS_VIS25['cells'].get((key, cid))
             mark = ai.PINNED_EDITS_VIS25['marks'].get((key, cid))
             assert rec is not None or mark is not None, (key, cid, 'изменение вне слоя VIS-25')
@@ -1265,9 +1287,9 @@ def test_vis182_cascade_boundaries_adr():
     adr47 = ADR47.read_text(encoding='utf-8')
     adr34 = ADR34.read_text(encoding='utf-8')
     adr48 = ADR48.read_text(encoding='utf-8')
-    assert _adr_problems_with(adr47.replace('ревизия 22', 'ревизия 21', 1), adr34, adr48), \
+    assert _adr_problems_with(adr47.replace('ревизия 23', 'ревизия 22', 1), adr34, adr48), \
         'предыдущая ревизия ADR 0047 не поймана'
-    assert _adr_problems_with(adr47, adr34.replace('ревизия 16', 'ревизия 15', 1), adr48), \
+    assert _adr_problems_with(adr47, adr34.replace('ревизия 17', 'ревизия 16', 1), adr48), \
         'предыдущая ревизия ADR 0034 не поймана'
     mut = env01.replace('    r"^tests/test_VIS22\\.py$",\n', '', 1)
     assert mut != env01 and reg.block_problems(mut, 'VIS-22'), 'удаление строки VIS-22 не поймано'
@@ -1281,9 +1303,9 @@ def _adr_problems_with(adr47, adr34, adr48):
     problems = []
     rev47, rev34 = _facts.adr_revision(47), _facts.adr_revision(34)
     head47 = '\n'.join(adr47.splitlines()[:5])
-    if 'ревизия 22' not in head47 or rev47 != 22:
+    if 'ревизия 23' not in head47 or rev47 != 23:
         problems.append('ADR 0047: шапка/ревизия')
-    if 'ревизия 16' not in '\n'.join(adr34.splitlines()[:5]) or rev34 != 16:
+    if 'ревизия 17' not in '\n'.join(adr34.splitlines()[:5]) or rev34 != 17:
         problems.append('ADR 0034: шапка/ревизия')
     if '### VIS-22' not in adr48:
         problems.append('ADR 0048: нет VIS-22')

@@ -899,3 +899,33 @@ HEAD — 0; лёгкий контур зелёный (8 тестов `test_VIS27
   `test_VIS11/16/17/18/19/20/22/25/27/28/08a` (ADR 22/16, токены 509/161/297/32/19/1916, l06-исключения manifest,
   VIS-17 skip 06, VIS-99 ветка 06/43 метки, `'text': 297, 'hero': 19`), `tests/README.md`.
 - ADR: 0047 рев. 22, 0034 рев. 16, 0048 — подраздел «VIS-26, пакет 6 — лекция 06». Allowlist 478 без изменений.
+
+
+## VIS-30 — текст чтения = оригинальные ноутбуки; тезисы слайдов = slides-only слой
+
+**Механизм (вариант A, ADR 0049):** у ячейки-тезиса `metadata.slideshow = {"slide_type": ..., "only": true}`.
+`env/build.py::_strip_slideshow` для чтения заменяет метку на `{"slide_type": "skip"}`; `build_lesson_data` даёт в
+`data.cells` `role: "skip"`, `slides_only: true`, `source`, `outputs`; `_deck_marked_slides` включает такие ячейки в
+колоду marked; `env/js/deck.js` рисует `skip` только при `slides_only === true`. `read.js`/`render.js`/CSS не менялись.
+Валидация: `only` — строго `true`, только с `slide`/`subslide`/`fragment` у markdown/code, не в `notes`/`skip`, не в
+auto-режиме (BuildError). ENV-4: `role in ("notes","skip") and not slides_only` — без source/outputs.
+
+**Факты (замер):** 02 — 172 ячейки (143 md + 29 code), 64 метки, 45 only (22 VIS-25 new + 23 клона `vis30-02-t-*`),
+чтение 127 видимых / 30 слайдов, TOC 23/18 (18 алиасов `VIS26_ALIASES['02']`), колода 28 1:1; 24 md-оригинала
+восстановлены к базе `65f83cd`, 23 клона-тезиса, у `--d4eWgNUL7o` клона нет. 01/16/03/04/05/06 — только
+`only: true` у 123 VIS-26 new. Корпус: чтение 512, колода 509, ячеек 1939, меток 318, only 168, layouts
+161/297/32/19, героев 19. ENV-16: группы 02 = `[{"id":"g1","kind":"code","cells":[131,132,133]}]`, по корпусу 56/124.
+
+**Слои `tests/test_AI_core_untouched.py`:** `PINNED_EDITS_VIS25` — 0/16/22, `PINNED_EDITS_VIS26` — 0/95/123,
+`PINNED_EDITS_VIS30` — 24/24/23, `INSERTED_CELL_IDS` +23 (197); приоритет VIS-30 над VIS-25/26 и старшими слоями
+(VIS-09c/09f/20/22 уступают перекрытым записям). Детекторы сохранены.
+
+**Команды:** перевыгонка — `python figures/build.py --lesson NN` (Docker `course-tests`) + `--verify` для 7 лекций
+(02/01/16/03/04/05/06); отчёт/превью — `python -m pytest tests/test_VIZ_figures.py -m slow -q -k report_rebuild` и
+`python figures/viz/build_preview.py`; сборка — `SITE_BUILD_DIR=site_out/vis30-build python site/build_site.py`;
+инварианты — `tests/test_VIS30.py` (VIS-205…VIS-208). Манифесты 7 лекций: только `notebook_sha256`/`cache_key`
+(+ тайминги `interact`), фигуры/кадры byte-equal; ADR 0047 рев. 23, 0034 рев. 17, новый ADR 0049, 0048 — дополнение.
+Ре-бейзлайн-карта: test_VIS25 (172/45/only), test_VIS26* (only 123, алиасы 02, sha манифестов), test_VIS09c
+(`_strip_slideshow` only→skip, VIS-78), test_VIS09f (172, VIS-128 клоны, VIS-145/146), test_VIS20/27/11/13/16/17/18/19/22,
+test_VIS08a, test_ENV01 (ENV-4), test_ENV06 (ENV-16 56/124), test_ENV40, _facts, тесты VIS26-пакетов. Отчёт —
+`reports/coder-VIS-30.md`.

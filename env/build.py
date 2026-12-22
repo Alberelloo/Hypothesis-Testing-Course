@@ -156,6 +156,27 @@ def _atx_title(source):
     return m.group(1).rstrip('#').strip()
 
 
+def _slides_only(cell, i=None):
+    """VIS-30: валидация `metadata.slideshow.only`; True только для строгого JSON true с marked-меткой.
+
+    `only` — булев флаг slides-only слоя: ячейка видна колоде (marked), но не чтению. Допустим только
+    у markdown/code-ячеек и только вместе со `slide_type` из `slide`/`subslide`/`fragment`; `only: false`,
+    не-булево, без `slide_type`, у `notes`/`skip`/`raw` — BuildError."""
+    md = cell.get('metadata')
+    sw = md.get('slideshow') if isinstance(md, dict) else None
+    if not isinstance(sw, dict) or 'only' not in sw:
+        return False
+    only = sw.get('only')
+    if only is not True:
+        raise BuildError(f'metadata.slideshow.only должно быть true, получено {only!r}', cell=i)
+    st = sw.get('slide_type')
+    if st not in ('slide', 'subslide', 'fragment'):
+        raise BuildError(f'slideshow.only допустимо только со slide/subslide/fragment, получено {st!r}', cell=i)
+    if cell.get('cell_type') not in ('markdown', 'code'):
+        raise BuildError(f'slideshow.only на ячейке типа {cell.get("cell_type")}', cell=i)
+    return True
+
+
 def _cell_meta(cell, i):
     """Валидация metadata.slideshow / metadata.lecture (C.1); возвращает (slide_type, code, run)."""
     md = cell.get('metadata') or {}
@@ -168,6 +189,7 @@ def _cell_meta(cell, i):
             st = sw['slide_type']
             if st not in SLIDE_TYPES:
                 raise BuildError(f'slide_type {st!r} вне {list(SLIDE_TYPES)}', cell=i)
+    _slides_only(cell, i)  # VIS-30: валидация флага only (тип, метка, тип ячейки)
     lec = md.get('lecture')
     code = run = None
     if lec is not None:
@@ -410,6 +432,10 @@ def _analyze(nb):
         codes.append(code)
         runs.append(run)
     mode = 'marked' if 'slide' in slide_types else 'auto'
+    if mode == 'auto':
+        for i, cell in enumerate(cells):
+            if _slides_only(cell, i):
+                raise BuildError('slideshow.only запрещено в auto-режиме (нужна marked-модель)', cell=i)
 
     slides = []
     roles = ['skip'] * len(cells)
@@ -552,11 +578,20 @@ def _strip_slideshow(nb):
 
     Удаляются метки `slide`/`subslide`/`fragment` (разбивка чтения — как у ноутбука без разметки);
     `notes`/`skip` — часть модели чтения (ENV-4), их метки сохраняются; прочие `metadata` (`id`,
-    `lecture`, `tags`) не трогаются."""
+    `lecture`, `tags`) не трогаются.
+
+    VIS-30: ячейка с `metadata.slideshow.only is True` (slides-only слой) для чтения — `skip`:
+    метка заменяется на `{"slide_type": "skip"}` в копии, чтобы `_analyze` не видел её ни в
+    `slides`, ни в группах, ни в TOC."""
     out = copy.deepcopy(nb)
-    for cell in out.get('cells') or []:
+    for i, cell in enumerate(out.get('cells') or []):
         md = cell.get('metadata')
         sw = md.get('slideshow') if isinstance(md, dict) else None
+        if isinstance(sw, dict) and sw.get('only') is not None:
+            _slides_only(cell, i)
+            cell['metadata'] = dict(md)
+            cell['metadata']['slideshow'] = {'slide_type': 'skip'}
+            continue
         if isinstance(sw, dict) and sw.get('slide_type') in ('slide', 'subslide', 'fragment'):
             cell['metadata'] = {k: v for k, v in md.items() if k != 'slideshow'}
     return out
@@ -872,7 +907,7 @@ def _deck_marked_slides(nb, cells_by_i):
         else:
             continue
         data_cell = cells_by_i.get(i)
-        if not data_cell or data_cell.get('role') not in ('content', 'fragment'):
+        if not data_cell or not (data_cell.get('role') in ('content', 'fragment') or data_cell.get('slides_only')):
             continue
         cur['cells'].append(i)
         if st == 'fragment':
@@ -947,6 +982,7 @@ def build_lesson_data(nb, lesson, practice_info=None, figures=None, interact=Non
     for i, cell in enumerate(nb['cells']):
         tags = (cell.get('metadata') or {}).get('tags') or []
         role = roles[i]
+        is_only = _slides_only(cell, i)
         d = {
             'i': i,
             'id': _cell_id(cell, i),
@@ -970,7 +1006,10 @@ def build_lesson_data(nb, lesson, practice_info=None, figures=None, interact=Non
             d['interactive'] = any(
                 o.get('output_type') in ('execute_result', 'display_data')
                 and WIDGET_VIEW in (o.get('data') or {}) for o in outputs[i])
-        if role not in ('notes', 'skip'):
+        if is_only:
+            # VIS-30: slides-only ячейка имеет role='skip' (невидима чтению), но колоде нужен source/outputs.
+            d['slides_only'] = True
+        if role not in ('notes', 'skip') or is_only:
             d['source'] = ''.join(cell.get('source', []))
             d['outputs'] = outputs[i]
             if cleaned[i][1]:

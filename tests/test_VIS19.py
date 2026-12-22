@@ -56,6 +56,14 @@ GRID_SLIDES = {'l02': {18, 20, 21}, 'l16': set()}
 
 # Границы VIS-19 (§2 спеки): разрешённые пути коммитов задачи (учётные пути форман — вне).
 ALLOWED_RX = [
+    # VIS-30 (specs/VIS-30.md §10.3): slides-only слой; пути белого списка VIS-30
+    r'^specs/VIS-30\.md$', r'^env/build\.py$', r'^env/js/deck\.js$',
+    r'^1\. Дизайн и анализ экспериментов/(?:01|02|03|04|05|06|16)\.[^/]+/lecture\.ipynb$',
+    r'^figures/l(?:01|02|03|04|05|06|16)/manifest\.json$',
+    r'^docs/decisions/0049-slides-only-layer\.md$',
+    r'^tests/(?:test_VIS30|test_VIS25|test_VIS26|test_VIS26_01|test_VIS26_16|test_VIS26_03|test_VIS26_04|test_VIS26_05|test_VIS26_06|test_AI_core_untouched|test_VIS09c|test_VIS09f|test_VIS20|test_VIS27|test_VIS11|test_VIS13|test_VIS16|test_VIS17|test_VIS18|test_VIS19|test_VIS22|test_VIS08a|test_ENV01|test_ENV06|test_ENV40|test_ENV67|allowlist_registry|_facts)\.py$',
+    r'^tests/README\.md$', r'^tests/viz-figures-config\.json$',
+    r'^docs/design/course-presentation\.(?:docx|md|pdf)$',   # чужая правка параллельного трека дизайна (не VIS-30)
     r'^specs/VIS-19\.md$',
     r'^design/tokens\.json$', r'^design/build_tokens\.py$',
     r'^env/css/app\.css$', r'^env/js/deck\.js$', r'^env/build\.py$', r'^env/README\.md$',
@@ -2489,7 +2497,8 @@ def test_vis166_adr_and_pins_and_boundaries():
     mut = adr34.replace('161/297/32/19', '202/38/259/4')
     assert mut != adr34 and _adr34_problems(mut), 'старые layouts в D3.1 не пойманы'
     d31 = adr34.split('### D3.1', 1)[1].split('### D4', 1)[0]
-    mut = adr34.replace(d31, d31.replace('**509**', '**506**', 1), 1)
+    # VIS-30: 509 встречается и в новом блоке фактов — убираем все вхождения
+    mut = adr34.replace(d31, d31.replace('509', '506'), 1)
     assert mut != adr34 and _adr34_problems(mut), 'старые 506 в текущих фактах D3.1 не пойманы'
     mut = re.sub(r'^\|\s*18\s*\|\s*2026-12-22\s*\|.*\n', '', adr47, count=1, flags=re.M)
     assert mut != adr47 and _adr47_problems(mut), 'строка 18 истории ADR 0047 (VIS-26 пакет 2) не поймана'

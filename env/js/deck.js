@@ -315,7 +315,7 @@ function renderSlide() {
   const titleCell = firstTitleCell(data, slide);
   for (const i of slide.cells || []) {
     const cell = data.cells[i];
-    if (!cell || cell.role === 'notes' || cell.role === 'skip' || cell.solution) continue;
+    if (!cell || cell.role === 'notes' || (cell.role === 'skip' && cell.slides_only !== true) || cell.solution) continue;
     const box = document.createElement('div');
     box.className = 'deck-cell';
     box.setAttribute(CELL_ATTR, String(i));

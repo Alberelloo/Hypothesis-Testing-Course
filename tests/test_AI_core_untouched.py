@@ -395,7 +395,27 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
     has_vis26 = bool(new_vis26) and any(_cell_id(c) in new_vis26 for c in h_nb["cells"])
     if new_vis26:
         errs += _pinned_vis26_new_cell_errors(tag, key, h_nb, new_vis26)
-        h_cells = [c for c in h_cells if _cell_id(c) not in new_vis26]   # VIS-26: 28 новых ячеек л01
+        h_cells = [c for c in h_cells if _cell_id(c) not in new_vis26]   # VIS-26: 123 новые ячейки л01/16/03/04/05/06
+    new_vis30 = _pinned_vis30_new_cells(key)
+    has_vis30 = bool(new_vis30) and any(_cell_id(c) in new_vis30 for c in h_nb["cells"])
+    if new_vis30:
+        errs += _pinned_vis30_new_cell_errors(tag, key, h_nb, new_vis30)
+        h_cells = [c for c in h_cells if _cell_id(c) not in new_vis30]   # VIS-30: 23 клона slides-only л02
+    if has_vis30:
+        # VIS-30: 4 оригинала 02 (uXne4pn7mQgA-2/-3, vis20-02-formalization-plan, vis20-02-metrics-plan) — «новые»
+        # ячейки старших слоёв VIS-09f/VIS-20: в базе AI-04 их нет, из zip-сравнения они изъяты — проверяем точечно.
+        h_ids_all = {_cell_id(c) for c in h_nb["cells"]}
+        for (k, rid), rec in sorted(PINNED_EDITS_VIS30["cells"].items()):
+            if k != key or rid not in h_ids_all:
+                continue
+            hc = _by_cid(h_nb).get(rid)
+            if hc is None or any(x is hc for x in h_cells):
+                continue   # присутствующие в базе AI-04 оригиналы проверяются в zip-цикле как VIS-30
+            if _sha256(_src(hc).encode("utf-8")) != rec["sha256"]:
+                errs.append(f"{tag}: запись {rid} ({VIS30_TASK}): source не совпадает с зарегистрированным (sha256)")
+            if (hc.get("metadata") or {}) != {"id": rid} or hc.get("cell_type") != "markdown" \
+                    or set(hc) != {"cell_type", "metadata", "source"}:
+                errs.append(f"{tag}: запись {rid} ({VIS30_TASK}): состояние ячейки вне базы AI-04 не совпадает")
     deleted_vis08a = _pinned_vis08a_deleted(key)
     if deleted_vis08a:
         errs += _pinned_vis08a_deleted_errors(tag, key, b_nb, h_nb, rel)
@@ -432,6 +452,10 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
                 continue
             errs.append(f"{label}: ячейка удалена записью VIS-08a, но на дереве присутствует с иным содержимым")
             continue
+        vis30 = _pinned_vis30_cell_rec(key, i, cid)
+        if vis30 is not None and has_vis30:
+            errs += _vis30_state_errors(label, key, rid, b, h, vis30)
+            continue   # VIS-30: приоритет над VIS-25/VIS-26/VIS-22/VIS-20/VIS-17/VIS-08a/VIS-09f/VIS-09c/ENV-43
         vis26 = _pinned_vis26_cell_rec(key, i, cid)
         if vis26 is not None and has_vis26:
             base_like = (_src(h) == _src(b) and (h.get("metadata") or {}) == (b.get("metadata") or {})
@@ -2838,38 +2862,8 @@ PINNED_EDITS_VIS22 = {
 VIS25_TASK = "VIS-25"
 VIS25_KEYS = ["02"]
 PINNED_EDITS_VIS25 = {
-    "cells": {
-        ("02", "#0"): {"task": VIS25_TASK, "sha256": "6cb16f4b611e8074d3de542a680ee2acde1c35d4c4f41513d3968081b292700b"},
-        ("02", "pCN3YAobmTzY"): {"task": VIS25_TASK, "sha256": "5e2d2ae74e09c1ad6923b5f53215a3da682cfc666bbb6e90639177ea54493ade"},
-        ("02", "uXne4pn7mQgA-2"): {"task": VIS25_TASK, "sha256": "b156b071e8582766e1e389b4fefc7680ee40da2dd70bcd0c3449a5a6a382d9ba"},
-        ("02", "uXne4pn7mQgA-3"): {"task": VIS25_TASK, "sha256": "be4e56ea0911aedefbc075198858e6e50dc7dbb1c9fa480d5c02b8319a1e9373"},
-        ("02", "rSIMbd32tDQs"): {"task": VIS25_TASK, "sha256": "823bad82c1abe9250b85cd260cd2aacdbc5918ee036f492dbceafaa3b0513255"},
-        ("02", "TuElxZDcuxFN"): {"task": VIS25_TASK, "sha256": "65cd9fd0477adf20714339425862b5a74b6233a50284dfb3dcbeb0f7cdb7fc69"},
-        ("02", "R-nEelZILGkU"): {"task": VIS25_TASK, "sha256": "211598f73337f848cfd45b73db1b37faf9ce2f94603da2ae046ef103596fec62"},
-        ("02", "Yu17ZIC7SgiU"): {"task": VIS25_TASK, "sha256": "dc538511202696766ab36f0fcaebfac1cd68c4a0a4ca7007aee245889e70d097"},
-        ("02", "mrFtwesiSkdM"): {"task": VIS25_TASK, "sha256": "3dad124b543e785ffdc5dcec4a566a68859a4d07f8f803fcfab1becd63bc1f95"},
-        ("02", "yrhf9Bwpp1ul"): {"task": VIS25_TASK, "sha256": "552d8ea82d51004e4a6a28ca9c88b269107278fd4e19deb156ac30f8afa1c451"},
-        ("02", "vis20-02-formalization-plan"): {"task": VIS25_TASK, "sha256": "22fc11b47f2ffcb5eaaaa354a34d01809f6f56d6d46339fb68161b2f8934e558"},
-        ("02", "C7EexPnndybG"): {"task": VIS25_TASK, "sha256": "17d9d4b7e6d5daedad0f034e0ffaa0a7d422eae8614b9dd64ca51e7d3b8e5e22"},
-        ("02", "vis20-02-metrics-plan"): {"task": VIS25_TASK, "sha256": "5dd0fd429f154ab2d797cc6e4b6fff296ddb7c5eb58d1fd54189370fefdbc7c1"},
-        ("02", "q6VH4dXpdLVi"): {"task": VIS25_TASK, "sha256": "ea8d736db26c2b1a6cd65e53e52a26d9e5aee99ac85330b9b99c9c24ccdbe36e"},
-        ("02", "uTzY45NLdXCm"): {"task": VIS25_TASK, "sha256": "980f1bcf68232e798d7dbbaceff47b37137b9afdc066a991b75a4ab701bb7bab"},
-        ("02", "H3bKpU2gdh2H"): {"task": VIS25_TASK, "sha256": "f64df928211521095b0edc85219b997a77825abb02d504dfa371901d195f92ee"},
-        ("02", "ZM2mdk8vdkwn"): {"task": VIS25_TASK, "sha256": "f9afab578872c09519db4de8c41dc5c93571b5e523224c89eef3cd64caa76b32"},
-        ("02", "--d4eWgNUL7o"): {"task": VIS25_TASK, "sha256": "e0919bc1300a166f1fa1b5c4897de30503bbbb8a7c4d98e77fd2928dff835ab3"},
-        ("02", "UgEBVPWRdk0F"): {"task": VIS25_TASK, "sha256": "3cf8da572b15a859c69b4417230bdf50fde52715424ac1343111a899455837cf"},
-        ("02", "4qCsn_nmdoaq"): {"task": VIS25_TASK, "sha256": "48e5bf0fed2a9847a8248bf52d9b3f61959497aa413dd1cb371c898376a9d0b4"},
-        ("02", "mSGKrYOpd3Qx"): {"task": VIS25_TASK, "sha256": "0229d952df1765b9bf171f11dc020880cf0e5af644da02120706471d863adc81"},
-        ("02", "0TbNDT6sd4LV"): {"task": VIS25_TASK, "sha256": "17e824800b06d80bed9d41c59bde7deb49dc02c303479333b9ea99cb7c8a788d"},
-        ("02", "c102"): {"task": VIS25_TASK, "sha256": "b6ea7ceb69e525d32b6c53852c2cc6c1932e32ac5a481fbdd6626443b7a8ca3f"},
-        ("02", "c110"): {"task": VIS25_TASK, "sha256": "a7a8394289377c66d2fe4647cbd1d381b2a5804dc57a13592cb5270ccccaec25"},
-    },
+    "cells": {},
     "marks": {
-        ("02", "mrFtwesiSkdM"): {"task": VIS25_TASK, "slideshow": {"slide_type": "slide"}},
-        ("02", "UgEBVPWRdk0F"): {"task": VIS25_TASK, "slideshow": {"slide_type": "slide"}},
-        ("02", "uXne4pn7mQgA-2"): {"task": VIS25_TASK, "slideshow": {"slide_type": "fragment"}},
-        ("02", "uXne4pn7mQgA-3"): {"task": VIS25_TASK, "slideshow": {"slide_type": "fragment"}},
-        ("02", "4qCsn_nmdoaq"): {"task": VIS25_TASK, "slideshow": {"slide_type": "fragment"}},
         ("02", "ccHNAKI-eeR2"): {"task": VIS25_TASK, "slideshow": {"slide_type": "fragment"}},
         ("02", "uXne4pn7mQgA"): {"task": VIS25_TASK, "slideshow": None},
         ("02", "vis20-02-test-goals"): {"task": VIS25_TASK, "slideshow": None},
@@ -2890,70 +2884,70 @@ PINNED_EDITS_VIS25 = {
     "new": {
         ("02", "vis25-02-fig-ab"): {"task": VIS25_TASK, "after": "pCN3YAobmTzY", "cell_type": "code",
                                "sha256": "89a21f6f4f6d07b454409bc42764bd9e70e4fd84fabbc64567199d301292382f",
-                               "metadata": {"id": "vis25-02-fig-ab", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis25-02-fig-ab", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("02", "vis25-02-intro"): {"task": VIS25_TASK, "after": "vis25-02-fig-ab", "cell_type": "markdown",
                                "sha256": "9cefb4a2c7b7ff92fb6b5744d3da9035988459fec664d2828bd33697da5a4017",
-                               "metadata": {"id": "vis25-02-intro", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis25-02-intro", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("02", "vis25-02-fig-universes"): {"task": VIS25_TASK, "after": "uXne4pn7mQgA", "cell_type": "code",
                                "sha256": "aa3e1feda41e54f53d6cf51e1385bcd080f2266b5fcf5884e33669753ffebf20",
-                               "metadata": {"id": "vis25-02-fig-universes", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis25-02-fig-universes", "slideshow": {"slide_type": "slide", "only": True}}},
         ("02", "vis25-02-ideal"): {"task": VIS25_TASK, "after": "vis25-02-fig-universes", "cell_type": "markdown",
                                "sha256": "33377542df475113e706d62df97a8023e6d21a56e56572927ee335ae0dc8addb",
-                               "metadata": {"id": "vis25-02-ideal", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis25-02-ideal", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("02", "vis25-02-evidence"): {"task": VIS25_TASK, "after": "vis25-02-ideal", "cell_type": "markdown",
                                "sha256": "3f7fec9bcf676c87a981a2b5a36f82bbdd6c34380bfba3c2b6021eae6bf00773",
-                               "metadata": {"id": "vis25-02-evidence", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis25-02-evidence", "slideshow": {"slide_type": "slide", "only": True}}},
         ("02", "vis25-02-fig-pyramid"): {"task": VIS25_TASK, "after": "vis25-02-evidence", "cell_type": "code",
                                "sha256": "de1e7204e38dc3d4c76c50499c1d26c4541f4775dc1d2286d359f8fc38509ea9",
-                               "metadata": {"id": "vis25-02-fig-pyramid", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis25-02-fig-pyramid", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("02", "vis25-02-fig-randomization"): {"task": VIS25_TASK, "after": "vis25-02-fig-pyramid", "cell_type": "code",
                                "sha256": "230e8bf93a9ab1bae90db523791c3b8e45a380b95e4b3e7fc0699f74391a33d3",
-                               "metadata": {"id": "vis25-02-fig-randomization", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis25-02-fig-randomization", "slideshow": {"slide_type": "slide", "only": True}}},
         ("02", "vis25-02-fig-why-random"): {"task": VIS25_TASK, "after": "uXne4pn7mQgA-2", "cell_type": "code",
                                "sha256": "616e1a9ef5b883859402fd30d12a4cf5dc4db56108f5d9338e53e6c94bbdc852",
-                               "metadata": {"id": "vis25-02-fig-why-random", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis25-02-fig-why-random", "slideshow": {"slide_type": "slide", "only": True}}},
         ("02", "vis25-02-goals"): {"task": VIS25_TASK, "after": "R-nEelZILGkU", "cell_type": "markdown",
                                "sha256": "b54c4463c8c8fcbc4856b7b71c37c565f629efb369750989522d9ea2e3fa2dd7",
-                               "metadata": {"id": "vis25-02-goals", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis25-02-goals", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("02", "vis25-02-sides"): {"task": VIS25_TASK, "after": "Yu17ZIC7SgiU", "cell_type": "markdown",
                                "sha256": "25092c1636a4a3581e9c1db2014d617ff1c804a06057ee44f3cfe36ce1c79b5c",
-                               "metadata": {"id": "vis25-02-sides", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis25-02-sides", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("02", "vis25-02-designs"): {"task": VIS25_TASK, "after": "mrFtwesiSkdM", "cell_type": "markdown",
                                "sha256": "847c86ab13057917ab642f17b6d9ebc4ea3d3c4d6f6451273abeb0ddfa277661",
-                               "metadata": {"id": "vis25-02-designs", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis25-02-designs", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("02", "vis25-02-errors"): {"task": VIS25_TASK, "after": "EZ_d373QgZyL", "cell_type": "markdown",
                                "sha256": "f4dbbbd86a98b24c989837fb414898cd278112fc37a7605442d026337e200051",
-                               "metadata": {"id": "vis25-02-errors", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis25-02-errors", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("02", "vis25-02-mde"): {"task": VIS25_TASK, "after": "uTzY45NLdXCm", "cell_type": "markdown",
                                "sha256": "3e0144d53c2043c307daf3b487f6995d63e34989bfaa408cce2b87feb758db9f",
-                               "metadata": {"id": "vis25-02-mde", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis25-02-mde", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("02", "vis25-02-sample-size"): {"task": VIS25_TASK, "after": "v3-02-sample-size", "cell_type": "markdown",
                                "sha256": "e0a3ccba1340450b0db3ec34235c709809bc57635178c1d35aaeae26351df4ef",
-                               "metadata": {"id": "vis25-02-sample-size", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis25-02-sample-size", "slideshow": {"slide_type": "slide", "only": True}}},
         ("02", "vis25-02-fig-criterion"): {"task": VIS25_TASK, "after": "ZM2mdk8vdkwn", "cell_type": "code",
                                "sha256": "e209d3718bb8ef34b9739de58c37a80895b994c68abfaa410f8791489cdad3fc",
-                               "metadata": {"id": "vis25-02-fig-criterion", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis25-02-fig-criterion", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("02", "vis25-02-ztest"): {"task": VIS25_TASK, "after": "OzbHpIzQUOvs", "cell_type": "markdown",
                                "sha256": "59bf2fb25fe2b05a9981c10d5b0c63f4f1c59707f9809d5daa39712296424119",
-                               "metadata": {"id": "vis25-02-ztest", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis25-02-ztest", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("02", "vis25-02-ttest"): {"task": VIS25_TASK, "after": "A-r6XjYfUTiB", "cell_type": "markdown",
                                "sha256": "680c8b45434c6b255497d93749b5b1b6f5019733f0e9cb9fb8da9ee81753751f",
-                               "metadata": {"id": "vis25-02-ttest", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis25-02-ttest", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("02", "vis25-02-chi2"): {"task": VIS25_TASK, "after": "JzbqcXGjUnYb", "cell_type": "markdown",
                                "sha256": "8f6b63fa87b8a71e3dca22251b39fc26b64025feab6e02b8573107d1be94b617",
-                               "metadata": {"id": "vis25-02-chi2", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis25-02-chi2", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("02", "vis25-02-mw"): {"task": VIS25_TASK, "after": "ctYfLI8rUO9H", "cell_type": "markdown",
                                "sha256": "b7882ee743c5f5104f061052c081854662061ab77b5522a3aa7de4ccb78b2355",
-                               "metadata": {"id": "vis25-02-mw", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis25-02-mw", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("02", "vis25-02-bootstrap"): {"task": VIS25_TASK, "after": "qyv9t7hDUztC", "cell_type": "markdown",
                                "sha256": "2b34b95d31b4ad5421ffbc9ed57eccf8dd69dbddd2ce5c754c8b29958094c8c0",
-                               "metadata": {"id": "vis25-02-bootstrap", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis25-02-bootstrap", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("02", "vis25-02-homogeneity"): {"task": VIS25_TASK, "after": "MGErWemOD2kU", "cell_type": "markdown",
                                "sha256": "cad1f09351df72c892e4e245be636aeab3b17588e0b1ce8de856cbb3b7681acd",
-                               "metadata": {"id": "vis25-02-homogeneity", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis25-02-homogeneity", "slideshow": {"slide_type": "slide", "only": True}}},
         ("02", "vis25-02-randomization-violations"): {"task": VIS25_TASK, "after": "vis25-02-homogeneity", "cell_type": "markdown",
                                "sha256": "8cf87f4b5c13069be19b8a3fbe06232035e86c06a1ea349cf9bd6f8913529b38",
-                               "metadata": {"id": "vis25-02-randomization-violations", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis25-02-randomization-violations", "slideshow": {"slide_type": "slide", "only": True}}},
     },
 }
 
@@ -2972,11 +2966,11 @@ def _vis25_cell_sha(key: str, rid: str) -> str | None:
 
 
 def _at_anchor_through_vis25(ids: list, cid, after) -> bool:
-    """Якорь с учётом вставок VIS-25: перед cid могут стоять только новые ячейки VIS-25."""
+    """Якорь с учётом вставок VIS-25 и VIS-30: перед cid могут стоять только новые ячейки VIS-25/VIS-30."""
     if ids.count(cid) != 1:
         return False
     j = ids.index(cid) - 1
-    v25_new = {c for _, c in PINNED_EDITS_VIS25["new"]}
+    v25_new = {c for _, c in PINNED_EDITS_VIS25["new"]} | {c for _, c in PINNED_EDITS_VIS30["new"]}
     while j >= 0 and ids[j] in v25_new:
         j -= 1
     return j >= 0 and ids[j] == after
@@ -3052,6 +3046,17 @@ def _vis25_state_errors(label: str, key: str, rid: str, b: dict, h: dict, vis25_
     return errs
 
 
+def _at_anchor_skip_vis30(ids: list, cid, after) -> bool:
+    """Якорь с учётом вставок VIS-30: между якорем и cid могут стоять только клоны slides-only слоя."""
+    if ids.count(cid) != 1:
+        return False
+    j = ids.index(cid) - 1
+    v30_new = {c for _, c in PINNED_EDITS_VIS30["new"]}
+    while j >= 0 and ids[j] in v30_new:
+        j -= 1
+    return j >= 0 and ids[j] == after
+
+
 def _pinned_vis25_new_cell_errors(tag: str, key: str, h_nb: dict, new: dict) -> list[str]:
     """Записанные новые ячейки VIS-25 (16 markdown + 6 code): ровно одна, сразу после якоря; cell_type/metadata по
     записи; без top-level id; markdown — ключи {cell_type, metadata, source}; code — плюс outputs/execution_count;
@@ -3066,7 +3071,7 @@ def _pinned_vis25_new_cell_errors(tag: str, key: str, h_nb: dict, new: dict) -> 
             errs.append(f"{tag}: запись {cid}: новая ячейка встречается {len(hits)} раз(а)")
             continue
         h = hits[0]
-        if not _at_anchor(ids, cid, rec["after"]):
+        if not _at_anchor_skip_vis30(ids, cid, rec["after"]):
             errs.append(f"{tag}: запись {cid}: новая ячейка стоит не после {rec['after']}")
         for k, want in (("cell_type", rec.get("cell_type")), ("metadata", rec["metadata"])):
             if h.get(k) != want:
@@ -3099,14 +3104,14 @@ def _pinned_vis25_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
             *PINNED_EDITS_VIS25["new"].values()]
     if ({r.get("task") for r in recs} != {VIS25_TASK}
             or VIS25_KEYS != ["02"]
-            or {k for k, _ in PINNED_EDITS_VIS25["cells"]} != set(VIS25_KEYS)
+            or not ({k for k, _ in PINNED_EDITS_VIS25["cells"]} <= set(VIS25_KEYS))
             or {k for k, _ in PINNED_EDITS_VIS25["marks"]} != set(VIS25_KEYS)
             or {k for k, _ in PINNED_EDITS_VIS25["new"]} != set(VIS25_KEYS)
-            or len(PINNED_EDITS_VIS25["cells"]) != 24 or len(PINNED_EDITS_VIS25["marks"]) != 21
+            or PINNED_EDITS_VIS25["cells"] != {} or len(PINNED_EDITS_VIS25["marks"]) != 16
             or len(PINNED_EDITS_VIS25["new"]) != 22
             or not set(VIS25_KEYS) <= set(CORE_KEYS) or set(VIS25_KEYS) & set(ADR_CORE)):
         return [f"VIS-25: запись обязана называть одну задачу {VIS25_TASK}, занятие {VIS25_KEYS}, "
-                f"24 существующих, 21 метку и 22 новые ячейки"]
+                f"0 существующих, 16 меток и 22 новые ячейки"]
     if (len(PINNED_EDITS_VIS07) != 8 or len(PINNED_EDITS_VIS09C) != 39
             or len(PINNED_EDITS_VIS09F["cells"]) != 19 or len(PINNED_EDITS_VIS09F["new"]) != 2
             or len(PINNED_EDITS_VIS08A["cells"]) != 46 or len(PINNED_EDITS_VIS08A["deleted"]) != 4
@@ -3161,7 +3166,7 @@ def _pinned_vis25_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
             errs.append(f"{key}: запись {cid}: новая ячейка встречается {len(hits)} раз(а)")
             continue
         h = hits[0]
-        if not _at_anchor(ids, cid, rec["after"]):
+        if not _at_anchor_skip_vis30(ids, cid, rec["after"]):
             errs.append(f"{key}: запись {cid}: новая ячейка стоит не после {rec['after']}")
         for k, want in (("cell_type", rec["cell_type"]), ("metadata", rec["metadata"])):
             if h.get(k) != want:
@@ -3283,372 +3288,372 @@ PINNED_EDITS_VIS26 = {
     "new": {
         ("01", "vis26-01-intro"): {"task": VIS26_TASK, "after": "V_4R2YA10pzJ", "cell_type": "markdown",
                                "sha256": "984dafb65b7501551b149609da8d65bfac532a2860d6f12713ac409c388aef8d",
-                               "metadata": {"id": "vis26-01-intro", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-01-intro", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("01", "vis26-01-frame"): {"task": VIS26_TASK, "after": "bdXlcecncjKP", "cell_type": "markdown",
                                "sha256": "926693137a4cbb34e6528dfec6987f8d692d0b3891e9433723d834dab0636cae",
-                               "metadata": {"id": "vis26-01-frame", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-01-frame", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("01", "vis26-01-vars"): {"task": VIS26_TASK, "after": "IAFEk_LnGOL2", "cell_type": "markdown",
                                "sha256": "ce628d1ebdff33a3ea8b990674b0399fb3cda3cae1ae8da368a8616a8089d6f6",
-                               "metadata": {"id": "vis26-01-vars", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-01-vars", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("01", "vis26-01-vars-plot"): {"task": VIS26_TASK, "after": "nXpHz8_18cXK", "cell_type": "markdown",
                                "sha256": "bd19f515506bf564bf080af255514c7354adc92de27d0c331a7c1fa169c2d297",
-                               "metadata": {"id": "vis26-01-vars-plot", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-01-vars-plot", "slideshow": {"slide_type": "slide", "only": True}}},
         ("01", "vis26-01-metrics"): {"task": VIS26_TASK, "after": "fhVWK53A9CRr", "cell_type": "markdown",
                                "sha256": "8d4fe5bf64463296487bf7fe034d8235843c7597bcf8f5359861dd988a8d7e6b",
-                               "metadata": {"id": "vis26-01-metrics", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-01-metrics", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("01", "vis26-01-viz"): {"task": VIS26_TASK, "after": "fUhlHgHh4qoH", "cell_type": "markdown",
                                "sha256": "7f91f1f9c93216f274353b05e4553ea5b3e24cf4540363dc45049a4b0656df86",
-                               "metadata": {"id": "vis26-01-viz", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-01-viz", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("01", "vis26-01-puzzles"): {"task": VIS26_TASK, "after": "OdOF0MnQ1JC6", "cell_type": "markdown",
                                "sha256": "b8a931d54cc86882cb338844234c214a69ba61f97255c42a2e4f5bd1fb2396d3",
-                               "metadata": {"id": "vis26-01-puzzles", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-01-puzzles", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("01", "vis26-01-boot-idea"): {"task": VIS26_TASK, "after": "5Zc-DEqr0dMS", "cell_type": "markdown",
                                "sha256": "3f38d61794558c224fccdcc8129865c4b62ac0e7dbb1c623d20509d655e20d5b",
-                               "metadata": {"id": "vis26-01-boot-idea", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-01-boot-idea", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("01", "vis26-01-fig-resample"): {"task": VIS26_TASK, "after": "vis26-01-boot-idea", "cell_type": "code",
                                "sha256": "4c38389401bf93f2812b95864bcdee2f9dcba1cdf8bc2afb2728428ece829833",
-                               "metadata": {"id": "vis26-01-fig-resample", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-01-fig-resample", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("01", "vis26-01-ecdf"): {"task": VIS26_TASK, "after": "0dofwq8UmFaN", "cell_type": "markdown",
                                "sha256": "3db0b7de3a7107101a7ef2c74fd40cc707aa73af48dd85efb31e3aa2555fb242",
-                               "metadata": {"id": "vis26-01-ecdf", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-01-ecdf", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("01", "vis26-01-naive"): {"task": VIS26_TASK, "after": "TP8g1455mBgE", "cell_type": "markdown",
                                "sha256": "b8d742a7465af79c9d0eab392cc8de86d5ed9e836cc02ad7a973edc571d5555d",
-                               "metadata": {"id": "vis26-01-naive", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-01-naive", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("01", "vis26-01-bn"): {"task": VIS26_TASK, "after": "gbDI_C77vCrr", "cell_type": "markdown",
                                "sha256": "f49ba39229066d52de0fc1c438f006be84f203a36bdb590e25900e31b085c5f3",
-                               "metadata": {"id": "vis26-01-bn", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-01-bn", "slideshow": {"slide_type": "slide", "only": True}}},
         ("01", "vis26-01-ci-types"): {"task": VIS26_TASK, "after": "v5-01-se-loglog", "cell_type": "markdown",
                                "sha256": "a111fd4f06d8b5f9da5850efd5d928b7251eb727d19dd7e3f9938a591ffc02e1",
-                               "metadata": {"id": "vis26-01-ci-types", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-01-ci-types", "slideshow": {"slide_type": "slide", "only": True}}},
         ("01", "vis26-01-fig-ci"): {"task": VIS26_TASK, "after": "d2IvLSrQkmOM", "cell_type": "code",
                                "sha256": "e10a88e463560672624072b8b5605eec4e5bf5bcb6f733be3c73ce95f897c437",
-                               "metadata": {"id": "vis26-01-fig-ci", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-01-fig-ci", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("01", "vis26-01-ci-coverage"): {"task": VIS26_TASK, "after": "vis26-01-fig-ci", "cell_type": "markdown",
                                "sha256": "64b4d8974f54b1695225c7eb294fd3264817f669a440aa9be226bce62173c6a0",
-                               "metadata": {"id": "vis26-01-ci-coverage", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-01-ci-coverage", "slideshow": {"slide_type": "slide", "only": True}}},
         ("01", "vis26-01-naive-breaks"): {"task": VIS26_TASK, "after": "vis26-01-ci-coverage", "cell_type": "markdown",
                                "sha256": "f8a79b49e99d89dafbb4d79b8ccca3201d1eb7ea0e08eabbeae530fa4b5e235b",
-                               "metadata": {"id": "vis26-01-naive-breaks", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-01-naive-breaks", "slideshow": {"slide_type": "slide", "only": True}}},
         ("01", "vis26-01-tboot"): {"task": VIS26_TASK, "after": "dL1uS1m6lRPu", "cell_type": "markdown",
                                "sha256": "f5a1f3198a89bf69c5ef9906c76e46ef57159d844881017160c86f93ddb1d7aa",
-                               "metadata": {"id": "vis26-01-tboot", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-01-tboot", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("01", "vis26-01-fig-tboot"): {"task": VIS26_TASK, "after": "JTHQL7SAxONi", "cell_type": "code",
                                "sha256": "9b72b723ddafc0a77216ff914e1cdc2ad397ace7444eae6288a57a509ae88708",
-                               "metadata": {"id": "vis26-01-fig-tboot", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-01-fig-tboot", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("01", "vis26-01-double"): {"task": VIS26_TASK, "after": "iu3BvJosDBxp", "cell_type": "markdown",
                                "sha256": "20e4841540955d603c7df8d06694160911fc23011e78847adbf9438cd00b24f6",
-                               "metadata": {"id": "vis26-01-double", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-01-double", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("01", "vis26-01-paired"): {"task": VIS26_TASK, "after": "NGPHA_yo05aD", "cell_type": "markdown",
                                "sha256": "72724cb8a7ca6d1f70c4d167bba6198e1d9dd0807d20c45cd2312befdea802f2",
-                               "metadata": {"id": "vis26-01-paired", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-01-paired", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("01", "vis26-01-wild"): {"task": VIS26_TASK, "after": "jxH5cMfF7wrh", "cell_type": "markdown",
                                "sha256": "a5c94596ff5719fd2715774231afb3bbdb97a3c16ca5ed097e0200d44f442ecf",
-                               "metadata": {"id": "vis26-01-wild", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-01-wild", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("01", "vis26-01-cov-reg"): {"task": VIS26_TASK, "after": "weAzxvhS7ymZ", "cell_type": "markdown",
                                "sha256": "1c89fd29fdd4ab0fd7a0935dd8ae4a778ff12459a1365d7db23fc50d074eae95",
-                               "metadata": {"id": "vis26-01-cov-reg", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-01-cov-reg", "slideshow": {"slide_type": "slide", "only": True}}},
         ("01", "vis26-01-poisson"): {"task": VIS26_TASK, "after": "z5V72edZ78ei", "cell_type": "markdown",
                                "sha256": "f6d61919e433c13b9a9140002534fda01a90be7583fe10ca8ad8d372678a8c03",
-                               "metadata": {"id": "vis26-01-poisson", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-01-poisson", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("01", "vis26-01-ab"): {"task": VIS26_TASK, "after": "M39Ha70c7zkY", "cell_type": "markdown",
                                "sha256": "bf45ea57f9b3175c653176475735aac04cf727743d42f7a055584c110ab7b335",
-                               "metadata": {"id": "vis26-01-ab", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-01-ab", "slideshow": {"slide_type": "slide", "only": True}}},
         ("01", "vis26-01-ab-results"): {"task": VIS26_TASK, "after": "vis26-01-ab", "cell_type": "markdown",
                                "sha256": "cf37968bdb1b5c8dd736a63bbcd7c43633d6bebcffbd84e10e22502dca2f9b0f",
-                               "metadata": {"id": "vis26-01-ab-results", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-01-ab-results", "slideshow": {"slide_type": "slide", "only": True}}},
         ("01", "vis26-01-aa"): {"task": VIS26_TASK, "after": "vis26-01-ab-results", "cell_type": "markdown",
                                "sha256": "51c45b434e3923405798422b9d9b524f0238d349108317fb871a4be30c119508",
-                               "metadata": {"id": "vis26-01-aa", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-01-aa", "slideshow": {"slide_type": "slide", "only": True}}},
         ("01", "vis26-01-which"): {"task": VIS26_TASK, "after": "C6rd9g1HTV8a", "cell_type": "markdown",
                                "sha256": "cea1d32549c454aa9191650608b853292b9ce3200fe7bd4bc433a906eb6e3d63",
-                               "metadata": {"id": "vis26-01-which", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-01-which", "slideshow": {"slide_type": "slide", "only": True}}},
         ("01", "vis26-01-conclusion"): {"task": VIS26_TASK, "after": "vis26-01-which", "cell_type": "markdown",
                                "sha256": "8272e777a76c607ae51dd6c4fe14274fd3dc194bfb66278827848b848d2e8b13",
-                               "metadata": {"id": "vis26-01-conclusion", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-01-conclusion", "slideshow": {"slide_type": "slide", "only": True}}},
         ("16", "vis26-16-quantitative"): {"task": VIS26_TASK, "after": "gen060", "cell_type": "markdown",
                                "sha256": "8e0a713f8a180351d40be962da2adb816ab4ab75cd0a01517960c6f858f8e805",
-                               "metadata": {"id": "vis26-16-quantitative", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-16-quantitative", "slideshow": {"slide_type": "slide", "only": True}}},
         ("16", "vis26-16-conclusion"): {"task": VIS26_TASK, "after": "vis26-16-quantitative", "cell_type": "markdown",
                                "sha256": "3423773aa09f1f4cb8ce056e9d3dc4221d76a43aee9f4d4b0eaf39b352158365",
-                               "metadata": {"id": "vis26-16-conclusion", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-16-conclusion", "slideshow": {"slide_type": "slide", "only": True}}},
          ("03", "vis26-03-roles"): {"task": VIS26_TASK, "after": "gen003", "cell_type": "markdown",
                                "sha256": "fc807958c6567d57767a6194f166e80f996c677c3ba698552f02635abcb23d3c",
-                               "metadata": {"id": "vis26-03-roles", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-roles", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-goodhart"): {"task": VIS26_TASK, "after": "gen005", "cell_type": "markdown",
                                "sha256": "557f5396a4390b55f798120b08c2930dfafb5d96b6951b28a2bf8e6fe891aa84",
-                               "metadata": {"id": "vis26-03-goodhart", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-goodhart", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-goodhart-rule"): {"task": VIS26_TASK, "after": "gen007", "cell_type": "markdown",
                                "sha256": "1b60c0af8412bd0008a77a88092e74b4339e8978e0d9608bdec5403efe3eeeb8",
-                               "metadata": {"id": "vis26-03-goodhart-rule", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-goodhart-rule", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-oec"): {"task": VIS26_TASK, "after": "gen010", "cell_type": "markdown",
                                "sha256": "da775534dad9e32a84be8676aac6ea04cf5fe41ecdabac588866c64652b3b4b2",
-                               "metadata": {"id": "vis26-03-oec", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-oec", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-oec-lesson"): {"task": VIS26_TASK, "after": "gen013", "cell_type": "markdown",
                                "sha256": "61fae09f99a9a3c0e8271e49987bbd6e3a87fd26ce253697b0a6559d53f925b6",
-                               "metadata": {"id": "vis26-03-oec-lesson", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-oec-lesson", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-proxy"): {"task": VIS26_TASK, "after": "gen017", "cell_type": "markdown",
                                "sha256": "bd490157fac5f0061cc4bb5788f2f7ed356c20727be7a2a2920f25785f500049",
-                               "metadata": {"id": "vis26-03-proxy", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-proxy", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-proxy-rules"): {"task": VIS26_TASK, "after": "gen019", "cell_type": "markdown",
                                "sha256": "8f09aa37de6452deceeb3729be61684f8543586b27a08183a289f126b43c4cb8",
-                               "metadata": {"id": "vis26-03-proxy-rules", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-proxy-rules", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-horizon"): {"task": VIS26_TASK, "after": "gen022", "cell_type": "markdown",
                                "sha256": "fdd336b10d9a8dd814ee629856115ea59dc13035fbe19217891e51abce881bc3",
-                               "metadata": {"id": "vis26-03-horizon", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-horizon", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-horizon-fixes"): {"task": VIS26_TASK, "after": "gen024", "cell_type": "markdown",
                                "sha256": "eeec94ecd24438e51ec5afc6088b55bb9bb88bb93ed4f6e1ac637f20b06fc93c",
-                               "metadata": {"id": "vis26-03-horizon-fixes", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-horizon-fixes", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-metric-srm"): {"task": VIS26_TASK, "after": "gen027", "cell_type": "markdown",
                                "sha256": "d693eefc4818e64a8d35f46467828c2ef3a832251651a79909baafcb3ab042d9",
-                               "metadata": {"id": "vis26-03-metric-srm", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-metric-srm", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-metric-srm-checks"): {"task": VIS26_TASK, "after": "gen029", "cell_type": "markdown",
                                "sha256": "c83ec43eade87c08e5e22b304e5f0f712b2a851259334a7687729534c1e3d860",
-                               "metadata": {"id": "vis26-03-metric-srm-checks", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-metric-srm-checks", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-ratio"): {"task": VIS26_TASK, "after": "gen032", "cell_type": "markdown",
                                "sha256": "2188dc3d7af8df5b56c67c3e70114c6f4d85ec45c85c26472e50f1cf31f81409",
-                               "metadata": {"id": "vis26-03-ratio", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-ratio", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-telemetry"): {"task": VIS26_TASK, "after": "gen035", "cell_type": "markdown",
                                "sha256": "fd91a2e250739d18ec4452f1bfa8e91d0f8ef54d4706a7ebd7533e06050bd730",
-                               "metadata": {"id": "vis26-03-telemetry", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-telemetry", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-trigger"): {"task": VIS26_TASK, "after": "gen037", "cell_type": "markdown",
                                "sha256": "afe723e24674eda709e6b521705d34b6c1167ddcb6f90c9c59b82eed49000171",
-                               "metadata": {"id": "vis26-03-trigger", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-trigger", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-trigger-rule"): {"task": VIS26_TASK, "after": "gen039", "cell_type": "markdown",
                                "sha256": "42307a4ad739bca9b2041b9a06f8a65a9f21e77e20903eac53ddd8340aef6530",
-                               "metadata": {"id": "vis26-03-trigger-rule", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-trigger-rule", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-simpson"): {"task": VIS26_TASK, "after": "gen044", "cell_type": "markdown",
                                "sha256": "c14761dcab5c2be514d220b9912f2c2ad88b87418ccc4a2f03b1816f29d6a4aa",
-                               "metadata": {"id": "vis26-03-simpson", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-simpson", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-simpson-rules"): {"task": VIS26_TASK, "after": "gen046", "cell_type": "markdown",
                                "sha256": "82630be3cbbf4ef5239ad9fbfec67dd71a2cfb8af7a9fc8a0341e8ccda146938",
-                               "metadata": {"id": "vis26-03-simpson-rules", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-simpson-rules", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-segments"): {"task": VIS26_TASK, "after": "gen052", "cell_type": "markdown",
                                "sha256": "012b454782f49cc56234563c60b9cd327bc47ffc47d87ecf540f4a47c96775ee",
-                               "metadata": {"id": "vis26-03-segments", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-segments", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-segments-multiplicity"): {"task": VIS26_TASK, "after": "gen054", "cell_type": "markdown",
                                "sha256": "446ea8d8b0065423507009128ce55ae3cda2b1ece46fba477013fc0d2177c9d0",
-                               "metadata": {"id": "vis26-03-segments-multiplicity", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-segments-multiplicity", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-segments-post"): {"task": VIS26_TASK, "after": "vis26-03-segments-multiplicity", "cell_type": "markdown",
                                "sha256": "27d592754822a1e2806be1d803484e2f72929475245a95edeec5eb22bd8ac066",
-                               "metadata": {"id": "vis26-03-segments-post", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-segments-post", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-funnel"): {"task": VIS26_TASK, "after": "gen057", "cell_type": "markdown",
                                "sha256": "856e01f7aa316a384eeec1692712a9dc5a7d434a6dca954a94a4eae5a7b86778",
-                               "metadata": {"id": "vis26-03-funnel", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-funnel", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-funnel-rules"): {"task": VIS26_TASK, "after": "gen059", "cell_type": "markdown",
                                "sha256": "2c30382aa0e241be549c00cd542d44d5b1e4f152a74aa5769fa3114e8d872c12",
-                               "metadata": {"id": "vis26-03-funnel-rules", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-funnel-rules", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-twyman"): {"task": VIS26_TASK, "after": "gen062", "cell_type": "markdown",
                                "sha256": "da875481c053976fb70d7bb22c56f1a87080fc33e12750061a0b77d0820b810f",
-                               "metadata": {"id": "vis26-03-twyman", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-twyman", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-checklist"): {"task": VIS26_TASK, "after": "gen065", "cell_type": "markdown",
                                "sha256": "c6586165a482a89447f1f73c88d16ade90644749692fdd301e3f707ef02aa14f",
-                               "metadata": {"id": "vis26-03-checklist", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-checklist", "slideshow": {"slide_type": "slide", "only": True}}},
         ("03", "vis26-03-takeaways"): {"task": VIS26_TASK, "after": "gen067", "cell_type": "markdown",
                                "sha256": "62fe6773679c217f88ad34ac3c8a70f5cc6ed429e6e9ad62e709d8ca420818c5",
-                               "metadata": {"id": "vis26-03-takeaways", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-03-takeaways", "slideshow": {"slide_type": "slide", "only": True}}},
         ("04", "vis26-04-task"): {"task": VIS26_TASK, "after": "zBbI-EN60bQ-", "cell_type": "markdown",
                                "sha256": "f23a4faff9ee61e144d8f9d32ff99acbad14ced9b3e425c8fb5fc33d94684163",
-                               "metadata": {"id": "vis26-04-task", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-04-task", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("04", "vis26-04-multiple"): {"task": VIS26_TASK, "after": "LDNN4C1Hz-RS", "cell_type": "markdown",
                                "sha256": "38bab83a09ce50ed963e1535ac419e85d0c278fca1c15a2ddf0d8f55ed38dbb1",
-                               "metadata": {"id": "vis26-04-multiple", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-04-multiple", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("04", "vis26-04-formal"): {"task": VIS26_TASK, "after": "O03f0OHK8YEL", "cell_type": "markdown",
                                "sha256": "ad3b9adada0b3bcc64fb997b43e9d84e08d78023dcbfe9b5bc1bc8dc92b81094",
-                               "metadata": {"id": "vis26-04-formal", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-04-formal", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("04", "vis26-04-consequences"): {"task": VIS26_TASK, "after": "BuNlSBnTetoD", "cell_type": "markdown",
                                "sha256": "a7d067df1a5e37c04d9247e3076d67ebba8b9935cb7dde5f63734737145b72b0",
-                               "metadata": {"id": "vis26-04-consequences", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-04-consequences", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("04", "vis26-04-methods"): {"task": VIS26_TASK, "after": "GMV63YfHe5m7", "cell_type": "markdown",
                                "sha256": "676a66507a1a203d8a616e1aec17a0d2cabd66a97ab1b76d1d36ed5f544b3d2c",
-                               "metadata": {"id": "vis26-04-methods", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-04-methods", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("04", "vis26-04-fwer"): {"task": VIS26_TASK, "after": "H1a9UtpDiI9w", "cell_type": "markdown",
                                "sha256": "7837b8c2b7588849c419a6bd901bd4ecd8fd24b6a114c326e9f61942772d7f5b",
-                               "metadata": {"id": "vis26-04-fwer", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-04-fwer", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("04", "vis26-04-fdr"): {"task": VIS26_TASK, "after": "4lg1gJCxiMNW", "cell_type": "markdown",
                                "sha256": "29d10833cd578692db9173a345556379a96eafc6ea06698a7a53347460cf7f6b",
-                               "metadata": {"id": "vis26-04-fdr", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-04-fdr", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("04", "vis26-04-check"): {"task": VIS26_TASK, "after": "IkxoemTltwgi", "cell_type": "markdown",
                                "sha256": "262c8bbcea534a805946c998225d65e7fdba0c616ec293ba7417379bea985e35",
-                               "metadata": {"id": "vis26-04-check", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-04-check", "slideshow": {"slide_type": "slide", "only": True}}},
         ("04", "vis26-04-adjusted"): {"task": VIS26_TASK, "after": "vis26-04-check", "cell_type": "markdown",
                                "sha256": "77aced75dc0ccffc9253c26faf1154bbf556a5a720daf591777a5cd9bc90a99b",
-                               "metadata": {"id": "vis26-04-adjusted", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-04-adjusted", "slideshow": {"slide_type": "slide", "only": True}}},
         ("04", "vis26-04-choose"): {"task": VIS26_TASK, "after": "iQLkPXCoa9bS", "cell_type": "markdown",
                                "sha256": "56e60ec2d7f91603e0d24d7a7f94617e949581c77419777d36dc221bcfc10c8b",
-                               "metadata": {"id": "vis26-04-choose", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-04-choose", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("04", "vis26-04-sim"): {"task": VIS26_TASK, "after": "tCBhB1nPX9_u", "cell_type": "markdown",
                                "sha256": "05d015a62eb540145af3e562fefa776ac19acb0020aaf56f2154591aa9003a6e",
-                               "metadata": {"id": "vis26-04-sim", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-04-sim", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("04", "vis26-04-design"): {"task": VIS26_TASK, "after": "AInscqj1cv5r", "cell_type": "markdown",
                                "sha256": "fd6a38befe29d90407c87cd89a81426f1f72c404d9ed41887eb1e4b9740ad056",
-                               "metadata": {"id": "vis26-04-design", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-04-design", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("04", "vis26-04-setup"): {"task": VIS26_TASK, "after": "1TPgCEcma3jn", "cell_type": "markdown",
                                "sha256": "77474a3ce379f453858591927612d0ad01c2409331276899e224d0eaeff13ed5",
-                               "metadata": {"id": "vis26-04-setup", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-04-setup", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("04", "vis26-04-setup-errors"): {"task": VIS26_TASK, "after": "vis26-04-setup", "cell_type": "markdown",
                                "sha256": "0d55cfb4c9feebc3796596fca699893d507e0d57d5e7109f47d3a3d104063d14",
-                               "metadata": {"id": "vis26-04-setup-errors", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-04-setup-errors", "slideshow": {"slide_type": "slide", "only": True}}},
         ("04", "vis26-04-sample-size"): {"task": VIS26_TASK, "after": "vis26-04-setup-errors", "cell_type": "markdown",
                                "sha256": "d6f22c38eb973dbd53d4271a863f91efd28d5ebffb83120fa29c785fef3571a4",
-                               "metadata": {"id": "vis26-04-sample-size", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-04-sample-size", "slideshow": {"slide_type": "slide", "only": True}}},
         ("04", "vis26-04-allocation"): {"task": VIS26_TASK, "after": "vis26-04-sample-size", "cell_type": "markdown",
                                "sha256": "69e74e805500144e6477f3f67ffd9525901923e304b8ec91ead38a33d2416a45",
-                               "metadata": {"id": "vis26-04-allocation", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-04-allocation", "slideshow": {"slide_type": "slide", "only": True}}},
         ("04", "vis26-04-metrics"): {"task": VIS26_TASK, "after": "oQd4CR9i3TiX", "cell_type": "markdown",
                                "sha256": "45ffb8f7958f01b741676b075862291ebd8c236c597ed2e59610f9cdc18a2f91",
-                               "metadata": {"id": "vis26-04-metrics", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-04-metrics", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("04", "vis26-04-guardrail"): {"task": VIS26_TASK, "after": "vis26-04-metrics", "cell_type": "markdown",
                                "sha256": "821651969bdece8f16d5846c1bbdb5b36d31a861a1293e5fb53ef1b04a433815",
-                               "metadata": {"id": "vis26-04-guardrail", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-04-guardrail", "slideshow": {"slide_type": "slide", "only": True}}},
         ("04", "vis26-04-guardrail-power"): {"task": VIS26_TASK, "after": "vis26-04-guardrail", "cell_type": "markdown",
                                "sha256": "a16589adc3d6ec70fe9e068ba581742c8e989e1e8bda04bd1e7c054f26b83195",
-                               "metadata": {"id": "vis26-04-guardrail-power", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-04-guardrail-power", "slideshow": {"slide_type": "slide", "only": True}}},
         ("04", "vis26-04-iut"): {"task": VIS26_TASK, "after": "vis26-04-guardrail-power", "cell_type": "markdown",
                                "sha256": "d4d75af64b0968ac1184e683b0ea5b564682a072304c1b816f4f527dcfb724b3",
-                               "metadata": {"id": "vis26-04-iut", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-04-iut", "slideshow": {"slide_type": "slide", "only": True}}},
         ("04", "vis26-04-spotify-full"): {"task": VIS26_TASK, "after": "vis26-04-iut", "cell_type": "markdown",
                                "sha256": "132d9c4d7648144526c6ee4396fd607d6375803f40626cd46ee784d59d69d312",
-                               "metadata": {"id": "vis26-04-spotify-full", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-04-spotify-full", "slideshow": {"slide_type": "slide", "only": True}}},
         ("04", "vis26-04-conclusion"): {"task": VIS26_TASK, "after": "vis26-04-spotify-full", "cell_type": "markdown",
                                "sha256": "ddad98647ec16f042af9e49ab2650091a19f7cfed86a383d82e4ab514a6edb62",
-                               "metadata": {"id": "vis26-04-conclusion", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-04-conclusion", "slideshow": {"slide_type": "slide", "only": True}}},
         ("05", "vis26-05-why"): {"task": VIS26_TASK, "after": "0d2a3c77e025", "cell_type": "markdown",
                                "sha256": "1829842283330c19bad8ab062271b2abd38dfe962f0f775b05a9df834323c4c6",
-                               "metadata": {"id": "vis26-05-why", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-05-why", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("05", "vis26-05-design"): {"task": VIS26_TASK, "after": "4c9a0b31ac46", "cell_type": "markdown",
                                "sha256": "d0cb35af6b49d417a11691ab6fa625462da88a20b699c8fe0284ec0582921f7c",
-                               "metadata": {"id": "vis26-05-design", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-05-design", "slideshow": {"slide_type": "slide", "only": True}}},
         ("05", "vis26-05-outliers"): {"task": VIS26_TASK, "after": "dfcb2ab176a9", "cell_type": "markdown",
                                "sha256": "a2641e825f05bd3afe6c2916cabfccc90c43e524c059385df8a6cda75f090f88",
-                               "metadata": {"id": "vis26-05-outliers", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-05-outliers", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("05", "vis26-05-outliers-results"): {"task": VIS26_TASK, "after": "vis26-05-outliers", "cell_type": "markdown",
                                "sha256": "c83e7b3249210553f74ada4a64d8e3ec2863febff6c3da9dbbd8175185ea83bf",
-                               "metadata": {"id": "vis26-05-outliers-results", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-05-outliers-results", "slideshow": {"slide_type": "slide", "only": True}}},
         ("05", "vis26-05-strat"): {"task": VIS26_TASK, "after": "383ea063dc7a", "cell_type": "markdown",
                                "sha256": "2b444cee80dcbafa1c21775d9fcfeb83fa3d65b683b2c8cd352a738232c475e1",
-                               "metadata": {"id": "vis26-05-strat", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-05-strat", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("05", "vis26-05-strat-results"): {"task": VIS26_TASK, "after": "vis26-05-strat", "cell_type": "markdown",
                                "sha256": "5a5d472906b3a06ef17b1996ac6eb14f9f378a4ce825abb38ff3895a27b1557a",
-                               "metadata": {"id": "vis26-05-strat-results", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-05-strat-results", "slideshow": {"slide_type": "slide", "only": True}}},
         ("05", "vis26-05-buckets"): {"task": VIS26_TASK, "after": "90f565b64836", "cell_type": "markdown",
                                "sha256": "2bb724743000f7029401443b5d6593efd6e4c88797f4e9a9fae4279daa06e1ec",
-                               "metadata": {"id": "vis26-05-buckets", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-05-buckets", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("05", "vis26-05-lin"): {"task": VIS26_TASK, "after": "4df681b15d45", "cell_type": "markdown",
                                "sha256": "3f3dbe5dfa16d428c5ebf1bd492029bbc38fd4983d684b5bf61e1c1a5481ef58",
-                               "metadata": {"id": "vis26-05-lin", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-05-lin", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("05", "vis26-05-lin-results"): {"task": VIS26_TASK, "after": "vis26-05-lin", "cell_type": "markdown",
                                "sha256": "c9f4a3c4e284e1fdecd562df9967af322b9355f4d1cd554daab6ab926a029c02",
-                               "metadata": {"id": "vis26-05-lin-results", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-05-lin-results", "slideshow": {"slide_type": "slide", "only": True}}},
         ("05", "vis26-05-vwe"): {"task": VIS26_TASK, "after": "20d75d102b0a", "cell_type": "markdown",
                                "sha256": "b74ca8ecb92413c38836f6acb2f46438aeb30de58ad444050cb65287e2dab9f0",
-                               "metadata": {"id": "vis26-05-vwe", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-05-vwe", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("05", "vis26-05-vwe-results"): {"task": VIS26_TASK, "after": "vis26-05-vwe", "cell_type": "markdown",
                                "sha256": "b1f6f358968bf7475c1e05ec0a9e021623ca36ba7a6074f068f093ee9ca2a3de",
-                               "metadata": {"id": "vis26-05-vwe-results", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-05-vwe-results", "slideshow": {"slide_type": "slide", "only": True}}},
         ("05", "vis26-05-cuped"): {"task": VIS26_TASK, "after": "68f358a26479", "cell_type": "markdown",
                                "sha256": "60b005d253578e120cfd7ea6039261c7053329b8598028a0d3d1b33ba2bc0755",
-                               "metadata": {"id": "vis26-05-cuped", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-05-cuped", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("05", "vis26-05-cuped-rho2"): {"task": VIS26_TASK, "after": "85d7949fdeea", "cell_type": "markdown",
                                "sha256": "7ac739351da6a8edc908e3037f17d25f1e9f8bc057896ed38de5fc43acbf560f",
-                               "metadata": {"id": "vis26-05-cuped-rho2", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-05-cuped-rho2", "slideshow": {"slide_type": "slide", "only": True}}},
         ("05", "vis26-05-cuped-covariate"): {"task": VIS26_TASK, "after": "2a8fee136f48", "cell_type": "markdown",
                                "sha256": "786e839b33df79f6bc85088bd9952b38052d69f08c503abeb3950a120d4445e0",
-                               "metadata": {"id": "vis26-05-cuped-covariate", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-05-cuped-covariate", "slideshow": {"slide_type": "slide", "only": True}}},
         ("05", "vis26-05-cuped-log"): {"task": VIS26_TASK, "after": "b14-check", "cell_type": "markdown",
                                "sha256": "e04d72a32b4651b8fdfaf2ac0c345f07283b412ab23248547957c4ce1f2bfd1a",
-                               "metadata": {"id": "vis26-05-cuped-log", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-05-cuped-log", "slideshow": {"slide_type": "slide", "only": True}}},
         ("05", "vis26-05-pcuped"): {"task": VIS26_TASK, "after": "94e3733e1e0c", "cell_type": "markdown",
                                "sha256": "bc73cdca302c26491dad2f0be4eb5e4a2c2ecba5f0d96aea23cfeb948d57ee01",
-                               "metadata": {"id": "vis26-05-pcuped", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-05-pcuped", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("05", "vis26-05-cupac"): {"task": VIS26_TASK, "after": "1731be20e923", "cell_type": "markdown",
                                "sha256": "5eff5110c9b3f24b261deb07e4c436528e026b624ab1acfa05f6f83dce91cd7c",
-                               "metadata": {"id": "vis26-05-cupac", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-05-cupac", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("05", "vis26-05-mlrate"): {"task": VIS26_TASK, "after": "815046af395d", "cell_type": "markdown",
                                "sha256": "d8c822acbcc88c888601790946db0df80c68a1c11a26799da7bffc71522e3204",
-                               "metadata": {"id": "vis26-05-mlrate", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-05-mlrate", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("05", "vis26-05-ml-compare"): {"task": VIS26_TASK, "after": "1181d641ff9b", "cell_type": "markdown",
                                "sha256": "ad80122574b5e4f66da9433cf7ec71d946dbe5831b5fda546926abc321460a41",
-                               "metadata": {"id": "vis26-05-ml-compare", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-05-ml-compare", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("05", "vis26-05-ml-results"): {"task": VIS26_TASK, "after": "vis26-05-ml-compare", "cell_type": "markdown",
                                "sha256": "e62f11f9487c47d02740a6f998f8591ec66812584edb009890416f61bfbc8652",
-                               "metadata": {"id": "vis26-05-ml-results", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-05-ml-results", "slideshow": {"slide_type": "slide", "only": True}}},
         ("05", "vis26-05-conclusion"): {"task": VIS26_TASK, "after": "d1270c895a6c", "cell_type": "markdown",
                                "sha256": "b4a7b5f2337c07fe557fd9920e7bdbf05bf843a759b6c7d93a6951714df2a4bf",
-                               "metadata": {"id": "vis26-05-conclusion", "slideshow": {"slide_type": "fragment"}}},        ("06", "vis26-06-part1"): {"task": VIS26_TASK, "after": "b11-intro", "cell_type": "markdown",
+                               "metadata": {"id": "vis26-05-conclusion", "slideshow": {"slide_type": "fragment", "only": True}}},        ("06", "vis26-06-part1"): {"task": VIS26_TASK, "after": "b11-intro", "cell_type": "markdown",
                                "sha256": "fc7bcbf9d62d66ad0d1b69c1ee5168f07610dacad1b9869502ac00b98d13a7c0",
-                               "metadata": {"id": "vis26-06-part1", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-06-part1", "slideshow": {"slide_type": "slide", "only": True}}},
         ("06", "vis26-06-weeks"): {"task": VIS26_TASK, "after": "b11-weekly-md", "cell_type": "markdown",
                                "sha256": "7b8a768227ed9af4852af16bf1f50c2e9d25ab8de970262ac91873a38d6e4539",
-                               "metadata": {"id": "vis26-06-weeks", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-06-weeks", "slideshow": {"slide_type": "slide", "only": True}}},
         ("06", "vis26-06-users"): {"task": VIS26_TASK, "after": "b11-returning-md", "cell_type": "markdown",
                                "sha256": "19616b9040a3cf637fc1dc965c86bf2e412b96551ada9555e835dc5cd04bcf3d",
-                               "metadata": {"id": "vis26-06-users", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-06-users", "slideshow": {"slide_type": "slide", "only": True}}},
         ("06", "vis26-06-ratio"): {"task": VIS26_TASK, "after": "b11-ratio-md", "cell_type": "markdown",
                                "sha256": "5fc50b4febe1bc41beaf3a3fe383d4d6feff81e672a47f425fbf97f3065f4f06",
-                               "metadata": {"id": "vis26-06-ratio", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-06-ratio", "slideshow": {"slide_type": "slide", "only": True}}},
         ("06", "vis26-06-cuped"): {"task": VIS26_TASK, "after": "b11-cuped-md", "cell_type": "markdown",
                                "sha256": "188ee18400663ec6a341c71e6eba11a8a670ee97535235ff24ca9a1ee6d43aa6",
-                               "metadata": {"id": "vis26-06-cuped", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-06-cuped", "slideshow": {"slide_type": "slide", "only": True}}},
         ("06", "vis26-06-duration"): {"task": VIS26_TASK, "after": "b11-summary", "cell_type": "markdown",
                                "sha256": "d7a1bdc770f46281aea1237534e8e7a9564dafca19bfc5c9c4cf5ca1f48c6d17",
-                               "metadata": {"id": "vis26-06-duration", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-06-duration", "slideshow": {"slide_type": "slide", "only": True}}},
         ("06", "vis26-06-part2"): {"task": VIS26_TASK, "after": "b11-part2", "cell_type": "markdown",
                                "sha256": "8667b0217e23c2558308d9700bd7e422818a4f4bae10449732b903571b130ae2",
-                               "metadata": {"id": "vis26-06-part2", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-06-part2", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("06", "vis26-06-success"): {"task": VIS26_TASK, "after": "6NxS5E8WOF5F", "cell_type": "markdown",
                                "sha256": "3b626f1ad8f0e85014ccd7284d7f33da249121016c81464c6ec26fb02acbc463",
-                               "metadata": {"id": "vis26-06-success", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-06-success", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("06", "vis26-06-costs"): {"task": VIS26_TASK, "after": "vPy_J0wCQcUm", "cell_type": "markdown",
                                "sha256": "cdbd916c9f58407eb6bf23b3a1c9bf2c9128d5a5fbdfa4958dac9e0ed1e9948d",
-                               "metadata": {"id": "vis26-06-costs", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-06-costs", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("06", "vis26-06-params"): {"task": VIS26_TASK, "after": "Uj9g5QWK-ogW", "cell_type": "markdown",
                                "sha256": "0e9ffb8e9e95fa1cc237f9a0a8eba1a63beb7a515ac313c16b1642d46b910d1a",
-                               "metadata": {"id": "vis26-06-params", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-06-params", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("06", "vis26-06-prior"): {"task": VIS26_TASK, "after": "H415x6tE-xNY", "cell_type": "markdown",
                                "sha256": "1e8381e50744a326ba32aebcd67d39869448bb490bc30db975356828db58332f",
-                               "metadata": {"id": "vis26-06-prior", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-06-prior", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("06", "vis26-06-prior-scenarios"): {"task": VIS26_TASK, "after": "9n27pq9XJC62", "cell_type": "markdown",
                                "sha256": "73707d7d506138b61ccf6962c1a63c40786288be3f463cab3cd210112cc8d191",
-                               "metadata": {"id": "vis26-06-prior-scenarios", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-06-prior-scenarios", "slideshow": {"slide_type": "slide", "only": True}}},
         ("06", "vis26-06-risk"): {"task": VIS26_TASK, "after": "nFyzNAZn--_V", "cell_type": "markdown",
                                "sha256": "621a8fef889a028e5349edcf642e2db2009799216cdeefcf3140924013ae6c68",
-                               "metadata": {"id": "vis26-06-risk", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-06-risk", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("06", "vis26-06-breakeven"): {"task": VIS26_TASK, "after": "biwGvLYrjENE", "cell_type": "markdown",
                                "sha256": "461480867b0bf3da6d95f1f047efe565027bfa166a6b37f04fc5d66816a5963c",
-                               "metadata": {"id": "vis26-06-breakeven", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-06-breakeven", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("06", "vis26-06-risk-adjusted"): {"task": VIS26_TASK, "after": "BpBv0b7WXOgX", "cell_type": "markdown",
                                "sha256": "9d218ae1429147626b05585ad722b5f95adea954beee64a76ec09ad2ebd06208",
-                               "metadata": {"id": "vis26-06-risk-adjusted", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-06-risk-adjusted", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("06", "vis26-06-rr-results"): {"task": VIS26_TASK, "after": "risk_reward_core", "cell_type": "markdown",
                                "sha256": "3e66db3b2525978dd905bf45f3d6ff20398f57fbf7e031d92e2d07037f6c8bb3",
-                               "metadata": {"id": "vis26-06-rr-results", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-06-rr-results", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("06", "vis26-06-search"): {"task": VIS26_TASK, "after": "KcBAScD7_CiB", "cell_type": "markdown",
                                "sha256": "892a4aa5fa007009b0db4cf8f386bde20eff7230b70c98518da3ac25414d0715",
-                               "metadata": {"id": "vis26-06-search", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-06-search", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("06", "vis26-06-limits"): {"task": VIS26_TASK, "after": "TkKnehtx_S_R", "cell_type": "markdown",
                                "sha256": "69f30393e27a30b672af7b9f26d050ec38a79d992eb007c1dc1ff1e12dd00730",
-                               "metadata": {"id": "vis26-06-limits", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-06-limits", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("06", "vis26-06-limits-short"): {"task": VIS26_TASK, "after": "UWBNCTN5SHLu", "cell_type": "markdown",
                                "sha256": "143e2e32a252232fa9020dab4d07219b8733699a19f09a2e362d26ac3f51b8d5",
-                               "metadata": {"id": "vis26-06-limits-short", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-06-limits-short", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("06", "vis26-06-limits-long"): {"task": VIS26_TASK, "after": "b1J0m-X2SKeh", "cell_type": "markdown",
                                "sha256": "980fbf0904e493afe8c99c71da11d38bb7a155d4f05d3b45cb73b3a33467c891",
-                               "metadata": {"id": "vis26-06-limits-long", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-06-limits-long", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("06", "vis26-06-conclusion"): {"task": VIS26_TASK, "after": "l06-roi-result", "cell_type": "markdown",
                                "sha256": "469066a1bc25fd0fae98aa13c86fcece9152d10bcdc6860b208fe5f2988080cd",
-                               "metadata": {"id": "vis26-06-conclusion", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-06-conclusion", "slideshow": {"slide_type": "slide", "only": True}}},
         ("06", "vis26-06-design-plane"): {"task": VIS26_TASK, "after": "vis26-06-conclusion", "cell_type": "markdown",
                                "sha256": "eb39d618e343380c0cd2e48bd1f77f80e7b61582d5e855aae4a41db7075b5d7b",
-                               "metadata": {"id": "vis26-06-design-plane", "slideshow": {"slide_type": "slide"}}},
+                               "metadata": {"id": "vis26-06-design-plane", "slideshow": {"slide_type": "slide", "only": True}}},
         ("06", "vis26-06-alpha-half"): {"task": VIS26_TASK, "after": "alpha_half", "cell_type": "markdown",
                                "sha256": "1c16cd9794466e085bf537300e45db5277ea0722356808838e5eaa45c317bb3c",
-                               "metadata": {"id": "vis26-06-alpha-half", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-06-alpha-half", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("06", "vis26-06-provocation"): {"task": VIS26_TASK, "after": "9H4avXL1IlTQ", "cell_type": "markdown",
                                "sha256": "d99e74f739531df692b24d2b609d93405c055f230af84686dc94bce7fbe3d069",
-                               "metadata": {"id": "vis26-06-provocation", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-06-provocation", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("06", "vis26-06-asymmetry"): {"task": VIS26_TASK, "after": "sZkaUkXFI9HZ", "cell_type": "markdown",
                                "sha256": "68e2e8209fe95cbfa32ef1a56d0f7e98401bc51d750c097c658feb438f12fea7",
-                               "metadata": {"id": "vis26-06-asymmetry", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-06-asymmetry", "slideshow": {"slide_type": "fragment", "only": True}}},
     },
 }
 
@@ -3743,7 +3748,7 @@ def _pinned_vis26_new_cell_errors(tag: str, key: str, h_nb: dict, new: dict) -> 
             errs.append(f'{tag}: запись {cid}: новая ячейка встречается {len(hits)} раз(а)')
             continue
         h = hits[0]
-        if not _at_anchor(ids, cid, rec['after']):
+        if not _at_anchor_skip_vis30(ids, cid, rec['after']):
             errs.append(f'{tag}: запись {cid}: новая ячейка стоит не после {rec["after"]}')
         for k, want in (('cell_type', rec.get('cell_type')), ('metadata', rec['metadata'])):
             if h.get(k) != want:
@@ -3796,10 +3801,10 @@ def _pinned_vis26_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
             or len(PINNED_EDITS_VIS08A['files']) != 18
             or len(PINNED_EDITS_VIS20['cells']) != 14 or len(PINNED_EDITS_VIS20['new']) != 9
             or len(PINNED_EDITS_VIS22['cells']) != 12 or len(PINNED_EDITS_VIS17) != 1
-            or len(PINNED_EDITS_VIS25['cells']) != 24 or len(PINNED_EDITS_VIS25['marks']) != 21
+            or PINNED_EDITS_VIS25['cells'] != {} or len(PINNED_EDITS_VIS25['marks']) != 16
             or len(PINNED_EDITS_VIS25['new']) != 22):
         return ['VIS-26: счётчики старших слоёв (VIS07 8, VIS09C 39, VIS09F 19+2, VIS08A 46+4+18, VIS20 14+9, '
-                'VIS22 12, VIS17 1, VIS25 24+21+22) обязаны остаться прежними']
+                'VIS22 12, VIS17 1, VIS25 0+16+22, VIS30 24+24+23) обязаны остаться прежними']
     errs: list[str] = []
     missing_ins = sorted(cid for _, cid in PINNED_EDITS_VIS26['new'] if cid not in INSERTED_CELL_IDS)
     if missing_ins:
@@ -3845,6 +3850,399 @@ def _pinned_vis26_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
     return errs
 
 
+def _pinned_vis30_cell_rec(key: str, i: int, cid) -> dict | None:
+    """Запись слоя VIS-30 (cells и/или marks) для ячейки позиции i занятия key или None (крюк _notebook_errors).
+    Возвращает {"sha256"?, "has_mark"?, "slideshow"?}."""
+    for rid in ((cid,) if cid else ()) + (f"#{i}", f"c{i}"):
+        cell = PINNED_EDITS_VIS30["cells"].get((key, rid))
+        mark = PINNED_EDITS_VIS30["marks"].get((key, rid))
+        out = {}
+        if cell is not None and cell.get("task") == VIS30_TASK:
+            out['sha256'] = cell['sha256']
+        if mark is not None and mark.get('task') == VIS30_TASK:
+            out['has_mark'] = True
+            out['slideshow'] = mark.get('slideshow')
+        if out:
+            return out
+    return None
+
+
+def _pinned_vis30_new_cells(key: str) -> dict:
+    """{id клона-тезиса VIS-30: запись} занятия key."""
+    return {cid: rec for (k, cid), rec in PINNED_EDITS_VIS30['new'].items()
+            if k == key and rec.get('task') == VIS30_TASK}
+
+
+def _vis30_expected_meta(b: dict, key: str | None = None, rid: str | None = None) -> dict:
+    """Ожидаемый metadata оригинала после VIS-30: metadata базы без `slideshow` (метка снята, клон несёт тезис) +
+    аддитивный metadata.id слоя VIS-09f для ячеек, у которых id на базе не было (c102, c110)."""
+    bm = dict(b.get('metadata') or {})
+    bm.pop('slideshow', None)
+    if key is not None and rid is not None:
+        cands = [rid]
+        if rid.startswith('#') and rid[1:].isdigit():
+            cands.append('c' + rid[1:])
+        if rid.startswith('c') and rid[1:].isdigit():
+            cands.append('#' + rid[1:])
+        for rr in cands:
+            f = PINNED_EDITS_VIS09F['cells'].get((key, rr))
+            if f is not None and f.get('task') == VIS09F_TASK and f.get('id'):
+                bm['id'] = f['id']
+                break
+    return bm
+
+
+def _vis30_state_errors(label: str, key: str, rid: str, b: dict, h: dict, rec: dict) -> list[str]:
+    """Правило состояния записанной ячейки VIS-30 (пустой список = норма): source равен базовому sha записи,
+    metadata = база без slideshow (+ id VIS-09f, где его не было на базе), прочие ключи/тип/id равны базе."""
+    errs: list[str] = []
+    exp_meta = _vis30_expected_meta(b, key, rid)
+    if (h.get('metadata') or {}) != exp_meta:
+        errs.append(f'{label}: metadata не совпадает с зарегистрированным {VIS30_TASK}')
+    if _sha256(_src(h).encode('utf-8')) != rec['sha256']:
+        errs.append(f'{label}: source не совпадает с зарегистрированным {VIS30_TASK} (sha256)')
+    if b.get('cell_type') != h.get('cell_type'):
+        errs.append(f'{label}: тип изменён')
+    if _cell_id(b) != _cell_id(h) and not (_cell_id(b) is None and exp_meta.get('id') == _cell_id(h)):
+        errs.append(f'{label}: id изменён')
+    errs += [f'{label}: {k} изменён' for k in sorted(set(b) | set(h))
+             if k not in ('outputs', 'source', 'id', 'cell_type', 'metadata') and b.get(k) != h.get(k)]
+    if b.get('cell_type') != 'code' and b.get('outputs') != h.get('outputs'):
+        errs.append(f'{label}: outputs изменён')
+    return errs
+
+
+def _vis30_anchor_ok(h_nb: dict, key: str, clone_id: str, after: str) -> bool:
+    """Клон VIS-30 стоит ровно после своего оригинала: after — id ячейки или «#0» (позиционный ключ первого оригинала)."""
+    ids = [_cell_id(c) for c in h_nb['cells']]
+    if ids.count(clone_id) != 1:
+        return False
+    pos = {id(c): k for k, c in enumerate(h_nb['cells'])}
+    if after.startswith('#'):
+        cells = _base_pos_cells(h_nb, key)
+        idx = int(after[1:])
+        anchor = cells[idx] if idx < len(cells) else None
+    else:
+        anchor = _by_cid(h_nb).get(after)
+    clone = _by_cid(h_nb).get(clone_id)
+    return (anchor is not None and clone is not None
+            and pos.get(id(clone)) == pos.get(id(anchor), -2) + 1)
+
+
+def _pinned_vis30_new_cell_errors(tag: str, key: str, h_nb: dict, new: dict) -> list[str]:
+    """Записанные клоны-тезисы VIS-30: ровно одна markdown-ячейка сразу после своего оригинала; ключи
+    {cell_type, metadata, source}; metadata и sha256 source — по записи."""
+    errs: list[str] = []
+    ids = [_cell_id(c) for c in h_nb['cells']]
+    for cid, rec in sorted(new.items()):
+        if cid not in ids:
+            continue   # пропажу ловит _pinned_vis30_layer_errors
+        hits = [c for c in h_nb['cells'] if _cell_id(c) == cid]
+        if len(hits) != 1:
+            errs.append(f'{tag}: запись {cid}: клон встречается {len(hits)} раз(а)')
+            continue
+        h = hits[0]
+        if not _vis30_anchor_ok(h_nb, key, cid, rec['after']):
+            errs.append(f'{tag}: запись {cid}: клон стоит не после {rec["after"]}')
+        for k, want in (('cell_type', rec.get('cell_type')), ('metadata', rec['metadata'])):
+            if h.get(k) != want:
+                errs.append(f'{tag}: запись {cid}: {k} не совпадает с зарегистрированным {VIS30_TASK}')
+        if 'id' in h:
+            errs.append(f'{tag}: запись {cid}: top-level id у клона')
+        if set(h) != {'cell_type', 'metadata', 'source'}:
+            errs.append(f'{tag}: запись {cid}: ключи клона {sorted(set(h))}')
+        if _sha256(_src(h).encode('utf-8')) != rec['sha256']:
+            errs.append(f'{tag}: запись {cid}: source не совпадает с зарегистрированным {VIS30_TASK} (sha256)')
+    return errs
+
+
+def _pinned_vis30_layer_errors(base: str, head: Path = REPO, late_nb: dict | None = None) -> list[str]:
+    """Защита записи PINNED_EDITS_VIS30 (slides-only слой 02, specs/VIS-30.md §7.1) на дереве head (пустой список =
+    норма): (1) одна задача VIS-30, занятие 02, 24 восстановленных оригинала (cells), 24 снятых метки (marks: slideshow
+    None), 23 клона-тезиса (new); (2) счётчики старших слоёв прежние (VIS25 0/16/22, VIS26 0/95/123), все id клонов в
+    INSERTED_CELL_IDS; (3) оригиналы: source = зарегистрированный базовый sha, metadata = база без slideshow, slideshow
+    отсутствует; клоны: ровно после своих оригиналов, metadata/sha по записи; пропавший клон — «мертва»."""
+    recs = [*PINNED_EDITS_VIS30['cells'].values(), *PINNED_EDITS_VIS30['marks'].values(),
+            *PINNED_EDITS_VIS30['new'].values()]
+    if ({r.get('task') for r in recs} != {VIS30_TASK}
+            or VIS30_KEYS != ['02']
+            or {k for k, _ in PINNED_EDITS_VIS30['cells']} != set(VIS30_KEYS)
+            or {k for k, _ in PINNED_EDITS_VIS30['marks']} != set(VIS30_KEYS)
+            or {k for k, _ in PINNED_EDITS_VIS30['new']} != set(VIS30_KEYS)
+            or len(PINNED_EDITS_VIS30['cells']) != 24 or len(PINNED_EDITS_VIS30['marks']) != 24
+            or len(PINNED_EDITS_VIS30['new']) != 23
+            or set(PINNED_EDITS_VIS30['cells']) != set(PINNED_EDITS_VIS30['marks'])
+            or not set(VIS30_KEYS) <= set(CORE_KEYS) or set(VIS30_KEYS) & set(ADR_CORE)):
+        return ['VIS-30: запись обязана называть одну задачу VIS-30, занятие 02, 24 оригинала, 24 метки и 23 клона']
+    if (len(PINNED_EDITS_VIS07) != 8 or len(PINNED_EDITS_VIS09C) != 39
+            or len(PINNED_EDITS_VIS09F['cells']) != 19 or len(PINNED_EDITS_VIS09F['new']) != 2
+            or len(PINNED_EDITS_VIS08A['cells']) != 46 or len(PINNED_EDITS_VIS08A['deleted']) != 4
+            or len(PINNED_EDITS_VIS08A['files']) != 18
+            or len(PINNED_EDITS_VIS20['cells']) != 14 or len(PINNED_EDITS_VIS20['new']) != 9
+            or len(PINNED_EDITS_VIS22['cells']) != 12 or len(PINNED_EDITS_VIS17) != 1
+            or PINNED_EDITS_VIS25['cells'] != {} or len(PINNED_EDITS_VIS25['marks']) != 16
+            or len(PINNED_EDITS_VIS25['new']) != 22
+            or PINNED_EDITS_VIS26['cells'] != {} or len(PINNED_EDITS_VIS26['marks']) != 95
+            or len(PINNED_EDITS_VIS26['new']) != 123):
+        return ['VIS-30: счётчики старших слоёв (VIS25 0+16+22, VIS26 0+95+123) обязаны остаться прежними']
+    errs: list[str] = []
+    missing_ins = sorted(cid for _, cid in PINNED_EDITS_VIS30['new'] if cid not in INSERTED_CELL_IDS)
+    if missing_ins:
+        errs.append(f'VIS-30: новые id вне INSERTED_CELL_IDS: {missing_ins}')
+    key = '02'
+    rel = _env42b_rel(base, key)
+    b_nb = _base_nb(base, rel)
+    if late_nb is not None:
+        h_nb = late_nb
+        if isinstance(h_nb, dict) and 'cells' not in h_nb and '02' in h_nb:
+            h_nb = h_nb['02']
+    else:
+        h_nb = _head_nb(head, rel) if Path(head) == Path(REPO) else _load(_lec_nb(Path(head), base, key))
+    h_proj = _base_pos_cells(h_nb, key)
+    b_proj = _base_pos_cells(b_nb, key)
+    pos_of = {id(c): k for k, c in enumerate(h_proj) if c is not None}
+    for (_, rid), rec in sorted(PINNED_EDITS_VIS30['cells'].items()):
+        h = _pinned_cell(h_nb, rid, key)
+        b = _pinned_cell(b_nb, rid, key)
+        if h is not None and b is None:
+            # у c102/c110 на базе AI-04 не было metadata.id — берём базовую ячейку той же базы-позиции
+            k = pos_of.get(id(h))
+            if k is not None and k < len(b_proj):
+                b = b_proj[k]
+        if h is None:
+            errs.append(f'{key}: запись {rid} ({VIS30_TASK}): ячейки на дереве нет')
+            continue
+        if b is None:
+            # ячейка добавлена слоями VIS-09f/VIS-20 после базы AI-04 (uXne4pn7mQgA-2/-3,
+            # vis20-02-formalization-plan, vis20-02-metrics-plan): в базе AI-04 её нет. Состояние VIS-30:
+            # source = sha записи, metadata ровно {id}, markdown без outputs/лишних ключей.
+            if _sha256(_src(h).encode('utf-8')) != rec['sha256']:
+                errs.append(f'{key}: запись {rid} ({VIS30_TASK}): source не совпадает с зарегистрированным (sha256)')
+            if (h.get('metadata') or {}) != {'id': rid} or h.get('cell_type') != 'markdown' \
+                    or set(h) != {'cell_type', 'metadata', 'source'}:
+                errs.append(f'{key}: запись {rid} ({VIS30_TASK}): состояние ячейки вне базы AI-04 не совпадает')
+            continue
+        errs += _vis30_state_errors(f'{key}: ячейка {rid}', key, rid, b, h, rec)
+    for (_, rid), rec in sorted(PINNED_EDITS_VIS30['marks'].items()):
+        h = _pinned_cell(h_nb, rid, key)
+        if h is None:
+            errs.append(f'{key}: запись {rid} ({VIS30_TASK}): ячейки на дереве нет')
+            continue
+        sw = (h.get('metadata') or {}).get('slideshow')
+        if sw != rec.get('slideshow'):
+            errs.append(f'{key}: запись {rid} ({VIS30_TASK}): slideshow {sw!r} != {rec.get("slideshow")!r}')
+    ids = [_cell_id(c) for c in h_nb['cells']]
+    for cid, rec in sorted(_pinned_vis30_new_cells(key).items()):
+        if cid not in ids:
+            errs.append(f'{key}: запись {cid} ({VIS30_TASK}) мертва: клона на дереве нет')
+            continue
+        hits = [c for c in h_nb['cells'] if _cell_id(c) == cid]
+        if len(hits) != 1:
+            errs.append(f'{key}: запись {cid}: клон встречается {len(hits)} раз(а)')
+            continue
+        h = hits[0]
+        if not _vis30_anchor_ok(h_nb, key, cid, rec['after']):
+            errs.append(f'{key}: запись {cid}: клон стоит не после {rec["after"]}')
+        for k, want in (('cell_type', rec['cell_type']), ('metadata', rec['metadata'])):
+            if h.get(k) != want:
+                errs.append(f'{key}: запись {cid} ({VIS30_TASK}): {k} не совпадает с зарегистрированным')
+        if _sha256(_src(h).encode('utf-8')) != rec['sha256']:
+            errs.append(f'{key}: запись {cid} ({VIS30_TASK}): source не совпадает с зарегистрированным (sha256)')
+    return errs
+
+
+def _vis30_overlap(key: str, rid: str, h_nb: dict | None = None) -> bool:
+    """Ячейка перекрыта записью VIS-30 (оригинал 02 восстановлен к базе, slideshow снят): старшие слои уступают
+    VIS-30. rid — id ячейки или позиционный ключ «#i» (позиция базы; для него нужен h_nb)."""
+    if key != '02':
+        return False
+    if (key, rid) in PINNED_EDITS_VIS30['cells']:
+        return True
+    if rid.startswith('#') and h_nb is not None:
+        idx = int(rid[1:])
+        proj = _base_pos_cells(h_nb, key)
+        if 0 <= idx < len(proj) and proj[idx] is not None:
+            cid = _cell_id(proj[idx])
+            if cid is not None and (key, cid) in PINNED_EDITS_VIS30['cells']:
+                return True
+    return False
+
+
+# VIS-30 (specs/VIS-30.md §4.1.1/§7.1): slides-only слой — 24 оригинала 02 восстановлены к базе 65f83cd
+# (source = база, slideshow снят → None), 23 клона-тезиса (`vis30-02-t-*`, markdown, only: true) стоят сразу после
+# своих оригиналов; для `--d4eWgNUL7o` клона нет (её тезис не в колоде). Слой имеет приоритет над VIS-25/VIS-26 для
+# этих 24+23 ячеек; VIS-25 (0 cells / 16 marks / 22 new с only), VIS-26 (0/95/123 с only) записи перекрытых ячеек
+# не содержат. Счётчики: 24/24/23; новые id в INSERTED_CELL_IDS.
+VIS30_TASK = "VIS-30"
+VIS30_KEYS = ["02"]
+PINNED_EDITS_VIS30 = {"cells": {("02", "#0"): {"task": "VIS-30", "sha256": "de86173ce4dc8002d5f8e7e51a394ce22001f7e2d8e586e6a17218ae56b2090f"},
+           ("02", "pCN3YAobmTzY"): {"task": "VIS-30", "sha256": "25779b86cdf7b5aec6329ffc7c1f99994d2be0210cebbd5d4d945a9f4ccda004"},
+           ("02", "uXne4pn7mQgA-2"): {"task": "VIS-30", "sha256": "cb5d28f84287cfe2d14361fd13cfab3701e5bbe4a5122a56cc4a97938fce5941"},
+           ("02", "uXne4pn7mQgA-3"): {"task": "VIS-30", "sha256": "7478debbe8fd0f4918f45d23aeb144ba83a5207c3a7ec42a01a141ac7dd68f89"},
+           ("02", "rSIMbd32tDQs"): {"task": "VIS-30", "sha256": "dba481f9b44cf6b2df9a5c9532a74e9579bac65034a50df8ac18ba29da6ef726"},
+           ("02", "TuElxZDcuxFN"): {"task": "VIS-30", "sha256": "30e2ac2f8d92e2d548d6cf1f0002c9074fb8eb80805d9881be18fb56db32c1e4"},
+           ("02", "R-nEelZILGkU"): {"task": "VIS-30", "sha256": "3baff1252f5f92acd5ea2f16514bf80ba8677ef676034acf0c4164c8da220c24"},
+           ("02", "Yu17ZIC7SgiU"): {"task": "VIS-30", "sha256": "d6d9726b13199ed24ed31df31c780786f79ac464808c608045855148a4a4c0f8"},
+           ("02", "mrFtwesiSkdM"): {"task": "VIS-30", "sha256": "e5379149ae43748682170f8c9db908e4405bb02ff5f259e04f1c668ca3937c19"},
+           ("02", "yrhf9Bwpp1ul"): {"task": "VIS-30", "sha256": "f442eb9ab4672016086886e8a74ec4dee9b0ec3d54d64b7acd80da6cec060882"},
+           ("02", "vis20-02-formalization-plan"): {"task": "VIS-30", "sha256": "0ffa8dcdde1f2e815b496b546a8c305821e75d42bf97d75faf089e8482dbf094"},
+           ("02", "C7EexPnndybG"): {"task": "VIS-30", "sha256": "0be36ba5c5830c434492f4755e70f5b1ca44e1473ecf5f6ab5d658ea623e4d37"},
+           ("02", "vis20-02-metrics-plan"): {"task": "VIS-30", "sha256": "df7a86a0a7f8aee349271b4b017b65be66445a3fe6e744dcbc7e012dfc86af71"},
+           ("02", "q6VH4dXpdLVi"): {"task": "VIS-30", "sha256": "83f866e4eac2dff90cb414488d278535eec42ebc1f5456323e6858216c859b20"},
+           ("02", "uTzY45NLdXCm"): {"task": "VIS-30", "sha256": "6ab403e9f0fa87f523d091445dd68ef6488664f4fa8c703bf5210e74583e817a"},
+           ("02", "H3bKpU2gdh2H"): {"task": "VIS-30", "sha256": "23a62bc6bc37fa735680ffa9c41537a3bfedc85c93e75ed1a811ed6eb7ad3907"},
+           ("02", "ZM2mdk8vdkwn"): {"task": "VIS-30", "sha256": "8f5f31967cecc86aa61c51150984d72093f48d4c612474d5c4bcad4fd23566bf"},
+           ("02", "--d4eWgNUL7o"): {"task": "VIS-30", "sha256": "17f0ae78040c78b9c015dd5aaa7b550458fd4b452bcdb55a8b5c14cf838122f0"},
+           ("02", "UgEBVPWRdk0F"): {"task": "VIS-30", "sha256": "6cb6625065ead9553307858dbb675a408f3121979f71f99e46b3257c160de4c8"},
+           ("02", "4qCsn_nmdoaq"): {"task": "VIS-30", "sha256": "8490920bb2c11046e6e5138d1f4d9b37f36dddbeab811ca75bcbf2febba409ea"},
+           ("02", "mSGKrYOpd3Qx"): {"task": "VIS-30", "sha256": "f0ce9d4312002da8080556b827c3a3e6cf86d89618d45c1e6fc51d65ccdce4dd"},
+           ("02", "0TbNDT6sd4LV"): {"task": "VIS-30", "sha256": "8cb8cdcb04fac8897905df7f7a34d3f7ea2eb5b4b12df632bfed115b716e7ceb"},
+           ("02", "c102"): {"task": "VIS-30", "sha256": "d5cca2e90019674463d0cce63da4a35c036a2bda413ede843695df16f26fee73"},
+           ("02", "c110"): {"task": "VIS-30", "sha256": "44c425431098350e41abb155fc630a78922e1b217746a37d6c41172684099a7e"}},
+ "marks": {("02", "#0"): {"task": "VIS-30", "slideshow": None},
+           ("02", "pCN3YAobmTzY"): {"task": "VIS-30", "slideshow": None},
+           ("02", "uXne4pn7mQgA-2"): {"task": "VIS-30", "slideshow": None},
+           ("02", "uXne4pn7mQgA-3"): {"task": "VIS-30", "slideshow": None},
+           ("02", "rSIMbd32tDQs"): {"task": "VIS-30", "slideshow": None},
+           ("02", "TuElxZDcuxFN"): {"task": "VIS-30", "slideshow": None},
+           ("02", "R-nEelZILGkU"): {"task": "VIS-30", "slideshow": None},
+           ("02", "Yu17ZIC7SgiU"): {"task": "VIS-30", "slideshow": None},
+           ("02", "mrFtwesiSkdM"): {"task": "VIS-30", "slideshow": None},
+           ("02", "yrhf9Bwpp1ul"): {"task": "VIS-30", "slideshow": None},
+           ("02", "vis20-02-formalization-plan"): {"task": "VIS-30", "slideshow": None},
+           ("02", "C7EexPnndybG"): {"task": "VIS-30", "slideshow": None},
+           ("02", "vis20-02-metrics-plan"): {"task": "VIS-30", "slideshow": None},
+           ("02", "q6VH4dXpdLVi"): {"task": "VIS-30", "slideshow": None},
+           ("02", "uTzY45NLdXCm"): {"task": "VIS-30", "slideshow": None},
+           ("02", "H3bKpU2gdh2H"): {"task": "VIS-30", "slideshow": None},
+           ("02", "ZM2mdk8vdkwn"): {"task": "VIS-30", "slideshow": None},
+           ("02", "--d4eWgNUL7o"): {"task": "VIS-30", "slideshow": None},
+           ("02", "UgEBVPWRdk0F"): {"task": "VIS-30", "slideshow": None},
+           ("02", "4qCsn_nmdoaq"): {"task": "VIS-30", "slideshow": None},
+           ("02", "mSGKrYOpd3Qx"): {"task": "VIS-30", "slideshow": None},
+           ("02", "0TbNDT6sd4LV"): {"task": "VIS-30", "slideshow": None},
+           ("02", "c102"): {"task": "VIS-30", "slideshow": None},
+           ("02", "c110"): {"task": "VIS-30", "slideshow": None}},
+ "new": {("02", "vis30-02-t-c0"): {"task": "VIS-30",
+                                   "after": "#0",
+                                   "cell_type": "markdown",
+                                   "sha256": "6cb16f4b611e8074d3de542a680ee2acde1c35d4c4f41513d3968081b292700b",
+                                   "metadata": {"id": "vis30-02-t-c0", "slideshow": {"slide_type": "slide", "only": True}}},
+         ("02", "vis30-02-t-pCN3YAobmTzY"): {"task": "VIS-30",
+                                             "after": "pCN3YAobmTzY",
+                                             "cell_type": "markdown",
+                                             "sha256": "5e2d2ae74e09c1ad6923b5f53215a3da682cfc666bbb6e90639177ea54493ade",
+                                             "metadata": {"id": "vis30-02-t-pCN3YAobmTzY", "slideshow": {"slide_type": "slide", "only": True}}},
+         ("02", "vis30-02-t-uXne4pn7mQgA-2"): {"task": "VIS-30",
+                                               "after": "uXne4pn7mQgA-2",
+                                               "cell_type": "markdown",
+                                               "sha256": "b156b071e8582766e1e389b4fefc7680ee40da2dd70bcd0c3449a5a6a382d9ba",
+                                               "metadata": {"id": "vis30-02-t-uXne4pn7mQgA-2",
+                                                            "slideshow": {"slide_type": "fragment", "only": True}}},
+         ("02", "vis30-02-t-uXne4pn7mQgA-3"): {"task": "VIS-30",
+                                               "after": "uXne4pn7mQgA-3",
+                                               "cell_type": "markdown",
+                                               "sha256": "be4e56ea0911aedefbc075198858e6e50dc7dbb1c9fa480d5c02b8319a1e9373",
+                                               "metadata": {"id": "vis30-02-t-uXne4pn7mQgA-3",
+                                                            "slideshow": {"slide_type": "fragment", "only": True}}},
+         ("02", "vis30-02-t-rSIMbd32tDQs"): {"task": "VIS-30",
+                                             "after": "rSIMbd32tDQs",
+                                             "cell_type": "markdown",
+                                             "sha256": "823bad82c1abe9250b85cd260cd2aacdbc5918ee036f492dbceafaa3b0513255",
+                                             "metadata": {"id": "vis30-02-t-rSIMbd32tDQs", "slideshow": {"slide_type": "slide", "only": True}}},
+         ("02", "vis30-02-t-TuElxZDcuxFN"): {"task": "VIS-30",
+                                             "after": "TuElxZDcuxFN",
+                                             "cell_type": "markdown",
+                                             "sha256": "65cd9fd0477adf20714339425862b5a74b6233a50284dfb3dcbeb0f7cdb7fc69",
+                                             "metadata": {"id": "vis30-02-t-TuElxZDcuxFN", "slideshow": {"slide_type": "slide", "only": True}}},
+         ("02", "vis30-02-t-R-nEelZILGkU"): {"task": "VIS-30",
+                                             "after": "R-nEelZILGkU",
+                                             "cell_type": "markdown",
+                                             "sha256": "211598f73337f848cfd45b73db1b37faf9ce2f94603da2ae046ef103596fec62",
+                                             "metadata": {"id": "vis30-02-t-R-nEelZILGkU", "slideshow": {"slide_type": "slide", "only": True}}},
+         ("02", "vis30-02-t-Yu17ZIC7SgiU"): {"task": "VIS-30",
+                                             "after": "Yu17ZIC7SgiU",
+                                             "cell_type": "markdown",
+                                             "sha256": "dc538511202696766ab36f0fcaebfac1cd68c4a0a4ca7007aee245889e70d097",
+                                             "metadata": {"id": "vis30-02-t-Yu17ZIC7SgiU", "slideshow": {"slide_type": "slide", "only": True}}},
+         ("02", "vis30-02-t-mrFtwesiSkdM"): {"task": "VIS-30",
+                                             "after": "mrFtwesiSkdM",
+                                             "cell_type": "markdown",
+                                             "sha256": "3dad124b543e785ffdc5dcec4a566a68859a4d07f8f803fcfab1becd63bc1f95",
+                                             "metadata": {"id": "vis30-02-t-mrFtwesiSkdM", "slideshow": {"slide_type": "slide", "only": True}}},
+         ("02", "vis30-02-t-yrhf9Bwpp1ul"): {"task": "VIS-30",
+                                             "after": "yrhf9Bwpp1ul",
+                                             "cell_type": "markdown",
+                                             "sha256": "552d8ea82d51004e4a6a28ca9c88b269107278fd4e19deb156ac30f8afa1c451",
+                                             "metadata": {"id": "vis30-02-t-yrhf9Bwpp1ul", "slideshow": {"slide_type": "slide", "only": True}}},
+         ("02", "vis30-02-t-vis20-02-formalization-plan"): {"task": "VIS-30",
+                                                            "after": "vis20-02-formalization-plan",
+                                                            "cell_type": "markdown",
+                                                            "sha256": "22fc11b47f2ffcb5eaaaa354a34d01809f6f56d6d46339fb68161b2f8934e558",
+                                                            "metadata": {"id": "vis30-02-t-vis20-02-formalization-plan",
+                                                                         "slideshow": {"slide_type": "fragment", "only": True}}},
+         ("02", "vis30-02-t-C7EexPnndybG"): {"task": "VIS-30",
+                                             "after": "C7EexPnndybG",
+                                             "cell_type": "markdown",
+                                             "sha256": "17d9d4b7e6d5daedad0f034e0ffaa0a7d422eae8614b9dd64ca51e7d3b8e5e22",
+                                             "metadata": {"id": "vis30-02-t-C7EexPnndybG", "slideshow": {"slide_type": "slide", "only": True}}},
+         ("02", "vis30-02-t-vis20-02-metrics-plan"): {"task": "VIS-30",
+                                                      "after": "vis20-02-metrics-plan",
+                                                      "cell_type": "markdown",
+                                                      "sha256": "5dd0fd429f154ab2d797cc6e4b6fff296ddb7c5eb58d1fd54189370fefdbc7c1",
+                                                      "metadata": {"id": "vis30-02-t-vis20-02-metrics-plan",
+                                                                   "slideshow": {"slide_type": "fragment", "only": True}}},
+         ("02", "vis30-02-t-q6VH4dXpdLVi"): {"task": "VIS-30",
+                                             "after": "q6VH4dXpdLVi",
+                                             "cell_type": "markdown",
+                                             "sha256": "ea8d736db26c2b1a6cd65e53e52a26d9e5aee99ac85330b9b99c9c24ccdbe36e",
+                                             "metadata": {"id": "vis30-02-t-q6VH4dXpdLVi", "slideshow": {"slide_type": "slide", "only": True}}},
+         ("02", "vis30-02-t-uTzY45NLdXCm"): {"task": "VIS-30",
+                                             "after": "uTzY45NLdXCm",
+                                             "cell_type": "markdown",
+                                             "sha256": "980f1bcf68232e798d7dbbaceff47b37137b9afdc066a991b75a4ab701bb7bab",
+                                             "metadata": {"id": "vis30-02-t-uTzY45NLdXCm", "slideshow": {"slide_type": "slide", "only": True}}},
+         ("02", "vis30-02-t-H3bKpU2gdh2H"): {"task": "VIS-30",
+                                             "after": "H3bKpU2gdh2H",
+                                             "cell_type": "markdown",
+                                             "sha256": "f64df928211521095b0edc85219b997a77825abb02d504dfa371901d195f92ee",
+                                             "metadata": {"id": "vis30-02-t-H3bKpU2gdh2H", "slideshow": {"slide_type": "slide", "only": True}}},
+         ("02", "vis30-02-t-ZM2mdk8vdkwn"): {"task": "VIS-30",
+                                             "after": "ZM2mdk8vdkwn",
+                                             "cell_type": "markdown",
+                                             "sha256": "f9afab578872c09519db4de8c41dc5c93571b5e523224c89eef3cd64caa76b32",
+                                             "metadata": {"id": "vis30-02-t-ZM2mdk8vdkwn", "slideshow": {"slide_type": "fragment", "only": True}}},
+         ("02", "vis30-02-t-UgEBVPWRdk0F"): {"task": "VIS-30",
+                                             "after": "UgEBVPWRdk0F",
+                                             "cell_type": "markdown",
+                                             "sha256": "3cf8da572b15a859c69b4417230bdf50fde52715424ac1343111a899455837cf",
+                                             "metadata": {"id": "vis30-02-t-UgEBVPWRdk0F", "slideshow": {"slide_type": "slide", "only": True}}},
+         ("02", "vis30-02-t-4qCsn_nmdoaq"): {"task": "VIS-30",
+                                             "after": "4qCsn_nmdoaq",
+                                             "cell_type": "markdown",
+                                             "sha256": "48e5bf0fed2a9847a8248bf52d9b3f61959497aa413dd1cb371c898376a9d0b4",
+                                             "metadata": {"id": "vis30-02-t-4qCsn_nmdoaq", "slideshow": {"slide_type": "fragment", "only": True}}},
+         ("02", "vis30-02-t-mSGKrYOpd3Qx"): {"task": "VIS-30",
+                                             "after": "mSGKrYOpd3Qx",
+                                             "cell_type": "markdown",
+                                             "sha256": "0229d952df1765b9bf171f11dc020880cf0e5af644da02120706471d863adc81",
+                                             "metadata": {"id": "vis30-02-t-mSGKrYOpd3Qx", "slideshow": {"slide_type": "slide", "only": True}}},
+         ("02", "vis30-02-t-0TbNDT6sd4LV"): {"task": "VIS-30",
+                                             "after": "0TbNDT6sd4LV",
+                                             "cell_type": "markdown",
+                                             "sha256": "17e824800b06d80bed9d41c59bde7deb49dc02c303479333b9ea99cb7c8a788d",
+                                             "metadata": {"id": "vis30-02-t-0TbNDT6sd4LV", "slideshow": {"slide_type": "fragment", "only": True}}},
+         ("02", "vis30-02-t-c102"): {"task": "VIS-30",
+                                     "after": "c102",
+                                     "cell_type": "markdown",
+                                     "sha256": "b6ea7ceb69e525d32b6c53852c2cc6c1932e32ac5a481fbdd6626443b7a8ca3f",
+                                     "metadata": {"id": "vis30-02-t-c102", "slideshow": {"slide_type": "fragment", "only": True}}},
+         ("02", "vis30-02-t-c110"): {"task": "VIS-30",
+                                     "after": "c110",
+                                     "cell_type": "markdown",
+                                     "sha256": "a7a8394289377c66d2fe4647cbd1d381b2a5804dc57a13592cb5270ccccaec25",
+                                     "metadata": {"id": "vis30-02-t-c110", "slideshow": {"slide_type": "slide", "only": True}}}}}
+
 INSERTED_CELL_IDS = frozenset({cid for d in PINNED_EDITS_37D.values() for cid, rec in d["cells"].items() if "after" in rec}
                               | {cid for _, cid in PINNED_EDITS_58A_NEW} | {cid for _, cid in PINNED_EDITS_67_NEW}
                               | {cid for _, cid in PINNED_EDITS_VIS07}
@@ -3852,6 +4250,7 @@ INSERTED_CELL_IDS = frozenset({cid for d in PINNED_EDITS_37D.values() for cid, r
                               | {cid for _, cid in PINNED_EDITS_VIS20["new"]}
                               | {cid for _, cid in PINNED_EDITS_VIS25["new"]}
                               | {cid for _, cid in PINNED_EDITS_VIS26["new"]}
+                              | {cid for _, cid in PINNED_EDITS_VIS30["new"]}
                               | {"b10d-estimate-res-md-2"})   # новая часть 16-14 (VIS-09f): проекция VIS-99/_base_pos_cells
 # VIS-09c: разметка `metadata.slideshow` лекции 02 (specs/VIS-09c.md Т.2/Т.5; ADR 0042 — слой ядра по решению ведущего):
 # 39 существующих ячеек получают только аддитивный `metadata.slideshow = {"slide_type": "slide"|"fragment"}` —
@@ -3975,6 +4374,8 @@ def _pinned_vis09c_layer_errors(base: str, head: Path = REPO) -> list[str]:
     for (_, rid), rec in sorted(PINNED_EDITS_VIS09C.items()):
         if (key, rid) in PINNED_EDITS_VIS25["marks"]:
             continue   # VIS-25: роль изменена/снята — валидирует слой VIS-25
+        if _vis30_overlap(key, rid, h_nb):
+            continue   # VIS-30: оригинал восстановлен, slideshow снят — валидирует слой VIS-30
         role = rec["slideshow"]["slide_type"]
         f_rec = PINNED_EDITS_VIS09F["cells"].get((key, rid))
         extra_id = f_rec.get("id") if f_rec is not None and f_rec.get("task") == VIS09F_TASK else None
@@ -4031,6 +4432,8 @@ def _pinned_vis09f_new_cell_errors(tag: str, key: str, h_nb: dict, new: dict) ->
     for cid, rec in sorted(new.items()):
         if cid not in ids:
             continue   # нетронутая копия базы/до задачи проходит критерий 1; пропажу ловит защита слоя
+        if _vis30_overlap(key, cid, h_nb):
+            continue   # VIS-30: ячейка восстановлена как оригинал — валидирует слой VIS-30
         hits = [c for c in h_nb["cells"] if _cell_id(c) == cid]
         label = f"{tag}: запись {cid}"
         if (key, cid) in PINNED_EDITS_VIS25["cells"] or (key, cid) in PINNED_EDITS_VIS25["marks"]:
@@ -4169,6 +4572,8 @@ def _pinned_vis09f_layer_errors(base: str, head: Path = REPO) -> list[str]:
     for (k, rid), rec in sorted(PINNED_EDITS_VIS09F["cells"].items()):
         if k != key:
             continue
+        if _vis30_overlap(key, rid, h_nb):
+            continue   # VIS-30: оригинал восстановлен, slideshow снят — валидирует слой VIS-30
         b, h = _pinned_cell(b_nb, rid, key), _pinned_cell(h_nb, rid, key)
         if b is None or h is None:
             errs.append(f"{key}: запись {rid} ({VIS09F_TASK}): ячейка на дереве или на базе не найдена")
@@ -4200,6 +4605,8 @@ def _pinned_vis09f_layer_errors(base: str, head: Path = REPO) -> list[str]:
             label = f"{key}: ячейка {i}" + (f" ({cid})" if cid else "")
             if (key, rid) in PINNED_EDITS_VIS25["cells"] or (key, rid) in PINNED_EDITS_VIS25["marks"]:
                 continue   # VIS-25: состояние/metadata перерегистрированы слоем VIS-25
+            if _vis30_overlap(key, rid, h_nb):
+                continue   # VIS-30: оригинал восстановлен, slideshow снят — валидирует слой VIS-30
             if (key, rid) in PINNED_EDITS_VIS09F["cells"]:
                 continue
             rec9c = PINNED_EDITS_VIS09C.get((key, rid))
@@ -4250,6 +4657,8 @@ def _pinned_vis20_new_cell_errors(tag: str, key: str, h_nb: dict, new: dict) -> 
     for cid, rec in sorted(new.items()):
         if cid not in ids:
             continue
+        if _vis30_overlap(key, cid, h_nb):
+            continue   # VIS-30: ячейка восстановлена как оригинал — валидирует слой VIS-30
         hits = [c for c in h_nb["cells"] if _cell_id(c) == cid]
         label = f"{tag}: запись {cid}"
         if len(hits) != 1:
@@ -4311,6 +4720,8 @@ def _pinned_vis20_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
             continue
         if (key, rid) in PINNED_EDITS_VIS25["cells"] or (key, rid) in PINNED_EDITS_VIS25["marks"]:
             continue   # VIS-25: состояние ячейки перерегистрировано слоем VIS-25
+        if _vis30_overlap(key, rid, h_nb):
+            continue   # VIS-30: оригинал восстановлен — валидирует слой VIS-30
         if _sha256(_src(h).encode("utf-8")) != rec["sha256"]:
             errs.append(f"{key}: запись {rid} ({VIS20_TASK}): source не совпадает с зарегистрированным (sha256)")
     new = _pinned_vis20_new_cells(key)
@@ -4396,6 +4807,8 @@ def _pinned_vis22_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
         for (k, rid), rec in sorted(PINNED_EDITS_VIS22["cells"].items()):
             if k != key:
                 continue
+            if _vis30_overlap(key, rid, h_nb):
+                continue   # VIS-30: оригинал восстановлен — валидирует слой VIS-30
             h = by_id.get(rid)
             if h is None:
                 errs.append(f"{key}: запись {rid} ({VIS22_TASK}): ячейки на дереве нет")
@@ -9676,6 +10089,13 @@ def test_vis09c_pinned_layer_guards(base, tmp_path):
             expected_marked[rid] = rec["slideshow"]                           # VIS-25: 2 slide + 4 fragment
     for cid, rec in _pinned_vis25_new_cells(key).items():
         expected_marked[cid] = rec["metadata"]["slideshow"]                   # VIS-25: 22 новые ячейки
+    # VIS-30: 24 оригинала восстановлены (slideshow снят), метки переехали на 23 клона vis30-02-t-*
+    v30_orig = {rid for (_, rid) in PINNED_EDITS_VIS30["cells"]}
+    for k in list(expected_marked):
+        if k in v30_orig or (k.startswith('#') and ('c' + k[1:]) in v30_orig):
+            expected_marked.pop(k, None)
+    for cid, rec in _pinned_vis30_new_cells(key).items():
+        expected_marked[cid] = rec["metadata"]["slideshow"]
     assert len(expected_marked) == 64
     assert marked == expected_marked
     assert _pinned_vis09c_layer_errors(base) == []                                                       # (1)
@@ -9700,7 +10120,7 @@ def test_vis09c_pinned_layer_guards(base, tmp_path):
     def by_rid(nb, rid):
         return _pinned_cell(nb, rid)
 
-    rid_md = "pCN3YAobmTzY"                                      # markdown-запись, роль slide
+    rid_md = "YDS4seyU6t9u"                                      # markdown-запись, роль slide (не VIS-30)
     rid_code = "iGIwYXzdEJtL"                                    # code-запись, роль fragment
     rid_pos = "#15"                                              # ячейка без id (c15), роль fragment
     rid_plain = "L1I-ZjVVpJYB"                                   # непомеченная markdown-ячейка
@@ -9730,7 +10150,9 @@ def test_vis09c_pinned_layer_guards(base, tmp_path):
 
     errs = _pinned_vis09c_layer_errors(base, head=mutant(drop_sw))                                     # (2)
     assert len(errs) == 1 and "мертва" in errs[0] and rid_md in errs[0], errs
-    assert core_files_errors(base, mutant(drop_sw), keys=[key])                # VIS-25: снятие метки — красное
+    # VIS-30: rid_md не перекрыт VIS-30/VIS-25 — снятие метки даёт состояние базы, критерий 1 его допускает
+    # (запись VIS-09c ловит «мертва» строкой выше)
+    assert core_files_errors(base, mutant(drop_sw), keys=[key]) == []
     errs = _pinned_vis09c_layer_errors(base, head=mutant(wrong_role))
     assert len(errs) == 1 and "slideshow не совпадает" in errs[0], errs
     errs = core_files_errors(base, mutant(wrong_role), keys=[key])
@@ -9751,8 +10173,9 @@ def test_vis09c_pinned_layer_guards(base, tmp_path):
     assert len(errs) == 1 and ("source изменён" in errs[0] or "VIS-25" in errs[0]), errs
     assert _pinned_vis09c_layer_errors(base, head=mutant(changed_source)) == []   # source держит критерий 1
 
-    # правило metadata: база проходит (нетронутая копия), база + slideshow роли проходит, иное — красное
-    b01, h01 = b_nb["cells"][3], h_nb["cells"][3]
+    # правило metadata: база проходит (нетронутая копия), база + slideshow роли проходит, иное — красное.
+    # VIS-30: берём запись VIS-09c, не перекрытую VIS-30 (YDS4seyU6t9u — slide; база AI-04 и дерево)
+    b01, h01 = _by_cid(b_nb)["YDS4seyU6t9u"], _by_cid(h_nb)["YDS4seyU6t9u"]
     assert _metadata_errors("x", b01, h01, "slide") == [] and _metadata_errors("x", b01, b01, "slide") == []
     assert _metadata_errors("x", b01, h01, "fragment") == ["x: metadata изменён (slideshow не совпадает с зарегистрированным VIS-09c)"]
     assert _metadata_errors("x", b01, h01, None) == ["x: metadata изменён"]
@@ -9797,21 +10220,26 @@ def test_vis09f_pinned_layer_guards(base, tmp_path):
     b_nb, h_nb = _base_nb(base, rel), _head_nb(REPO, rel)
     new = _pinned_vis09f_new_cells(key)
     assert set(new) == {"uXne4pn7mQgA-2", "uXne4pn7mQgA-3"}
+    # VIS-30: uXne4pn7mQgA-2/-3 — восстановленные оригиналы (metadata {id}, slideshow снят), тезисы — в клонах
     for cid, rec in new.items():
         h = next(c for c in h_nb["cells"] if _cell_id(c) == cid)
         assert h["cell_type"] == "markdown"
-        sw25 = (PINNED_EDITS_VIS25["marks"].get((key, cid)) or {}).get("slideshow")
-        want_sw = sw25["slide_type"] if sw25 else rec["metadata"]["slideshow"]["slide_type"]
-        assert h["metadata"] == {"id": cid, "slideshow": {"slide_type": want_sw}}
+        assert h["metadata"] == {"id": cid}
         assert set(h) == {"cell_type", "metadata", "source"}
-        assert _sha256(_src(h).encode("utf-8")) in (rec["sha256"], _vis20_cell_sha(key, cid),
-                                                    _vis22_cell_sha(key, cid), _vis25_cell_sha(key, cid))
+        assert _sha256(_src(h).encode("utf-8")) == PINNED_EDITS_VIS30["cells"][(key, cid)]["sha256"]
+        clone = next(c for c in h_nb["cells"] if _cell_id(c) == "vis30-02-t-" + cid)
+        assert clone["metadata"]["slideshow"].get("only") is True
+        assert _sha256(_src(clone).encode("utf-8")) in (rec["sha256"], _vis20_cell_sha(key, cid),
+                                                        _vis22_cell_sha(key, cid), _vis25_cell_sha(key, cid),
+                                                        PINNED_EDITS_VIS30["new"][(key, "vis30-02-t-" + cid)]["sha256"])
     ids = [x for x in (_cell_id(c) for c in h_nb["cells"]) if x]
     assert len(ids) == len(set(ids)), "дубли id в 02"
-    # 3 метки fragment существующих ячеек
-    for cid in ("ux2SehMCKRT6", "ZM2mdk8vdkwn", "0TbNDT6sd4LV"):
-        c = next(x for x in h_nb["cells"] if _cell_id(x) == cid)
-        assert (c.get("metadata") or {}).get("slideshow") == {"slide_type": "fragment"}, cid
+    # 3 метки fragment существующих ячеек: ux2SehMCKRT6 — на месте; ZM2mdk8vdkwn/0TbNDT6sd4LV — VIS-30: на клонах
+    c = next(x for x in h_nb["cells"] if _cell_id(x) == "ux2SehMCKRT6")
+    assert (c.get("metadata") or {}).get("slideshow") == {"slide_type": "fragment"}
+    for cid in ("ZM2mdk8vdkwn", "0TbNDT6sd4LV"):
+        clone = next(x for x in h_nb["cells"] if _cell_id(x) == "vis30-02-t-" + cid)
+        assert (clone.get("metadata") or {}).get("slideshow") == {"slide_type": "fragment", "only": True}, cid
 
     folder = next((REPO / C1).glob("02*/"))
 
@@ -9892,16 +10320,18 @@ def test_vis09f_pinned_layer_guards(base, tmp_path):
     def drop_role_ux2(nb):
         by_cid(nb, "ux2SehMCKRT6")["metadata"].pop("slideshow")
 
+    # VIS-30: метки ZM2mdk8vdkwn/0TbNDT6sd4LV переехали на клоны vis30-02-t-*; снятие роли клона ловит слой VIS-30
     def drop_role_zm2(nb):
-        by_cid(nb, "ZM2mdk8vdkwn")["metadata"].pop("slideshow")
+        by_cid(nb, "vis30-02-t-ZM2mdk8vdkwn")["metadata"].pop("slideshow")
 
     def drop_role_0tb(nb):
-        by_cid(nb, "0TbNDT6sd4LV")["metadata"].pop("slideshow")
+        by_cid(nb, "vis30-02-t-0TbNDT6sd4LV")["metadata"].pop("slideshow")
 
     for fn in (drop_id, wrong_id, drop_id_100, change_source, drop_new, swap_new, new_bad_meta, new_no_id,
                new_changed_src, new_outputs, extra_sw, extra_id, extra_meta_key, drop_role, drop_new_slide):
         root = mutant(fn)
-        errs = _pinned_vis09f_layer_errors(base, head=root) or _pinned_vis25_layer_errors(base, head=root)
+        errs = (_pinned_vis09f_layer_errors(base, head=root) or _pinned_vis25_layer_errors(base, head=root)
+                or _pinned_vis30_layer_errors(base, head=root))
         assert errs, f"VIS-09f: мутант {fn.__name__} не пойман защитой слоя"
         assert core_files_errors(base, root, keys=[key]), f"VIS-09f: мутант {fn.__name__} не пойман критерием 1"
     # VIS-09f: снятие роли у трёх VIS09F-only записей без id/sha (metadata == база) — красное защите слоя;
@@ -9912,11 +10342,11 @@ def test_vis09f_pinned_layer_guards(base, tmp_path):
     assert core_files_errors(base, root, keys=[key]) == [], drop_role_ux2.__name__
     for fn in (drop_role_zm2, drop_role_0tb):
         root = mutant(fn)
-        errs = _pinned_vis09f_layer_errors(base, head=root)
-        assert errs and any("мертва" in e for e in errs), (fn.__name__, errs)
-        assert core_files_errors(base, root, keys=[key]), fn.__name__   # VIS-25: метка обязательна
-    # старая защита VIS09C/VIS08A/ENV-46 на своих мутантах по-прежнему красная
-    root = mutant(lambda nb: by_rid(nb, "pCN3YAobmTzY")["metadata"].pop("slideshow"))
+        errs = _pinned_vis30_layer_errors(base, head=root)
+        assert errs, (fn.__name__, errs)
+        assert core_files_errors(base, root, keys=[key]), fn.__name__
+    # старая защита VIS09C/VIS08A/ENV-46 на своих мутантах по-прежнему красная (не перекрытые VIS-30 ячейки)
+    root = mutant(lambda nb: by_rid(nb, "iGIwYXzdEJtL")["metadata"].pop("slideshow"))
     assert _pinned_vis09c_layer_errors(base, head=root)
     root = mutant(lambda nb: by_rid(nb, "#6").update(
         source=[by_rid(nb, "#6")["source"][0].rstrip("\n") + " слово\n"] + list(by_rid(nb, "#6")["source"][1:])))
@@ -10199,8 +10629,8 @@ def test_vis20_pinned_layer_guards(base, tmp_path):
     mut = copy.deepcopy(h_nb)
     c = next(c for c in mut["cells"] if _cell_id(c) == "uXne4pn7mQgA-3")
     c["source"] = ["**Идеальное тестирование**\n"]
-    assert _pinned_vis20_layer_errors(base, late_nb=mut) or _pinned_vis25_layer_errors(base, late_nb=mut), \
-        "возврат source базы не пойман"
+    assert (_pinned_vis20_layer_errors(base, late_nb=mut) or _pinned_vis25_layer_errors(base, late_nb=mut)
+            or _pinned_vis30_layer_errors(base, late_nb=mut)), "возврат source базы не пойман"
 
     ai2 = _load_module_copy()
     ai2.PINNED_EDITS_VIS20["cells"][("02", "ux2SehMCKRT6")]["sha256"] = "0" * 64
@@ -10226,7 +10656,9 @@ def test_vis20_pinned_detectors(base):
     ai2.PINNED_EDITS_VIS20["new"][("02", "vis20-02-pipeline-plan")]["after"] = "mvArOYEezZwu"
     assert ai2._pinned_vis20_layer_errors(base), "подмена якоря записи не поймана"
     ai3 = _load_module_copy()
-    ai3.PINNED_EDITS_VIS20["new"][("02", "vis20-02-metrics-plan")]["metadata"]["slideshow"] = {"slide_type": "slide"}
+    # VIS-30: vis20-02-metrics-plan — оригинал, его запись уступает VIS-30; берём не перекрытую новую ячейку VIS-20
+    # VIS-25 снял метки у части VIS-20-new (want_meta там = {id}); берём vis20-02-pipeline-plan без записи VIS-25 marks
+    ai3.PINNED_EDITS_VIS20["new"][("02", "vis20-02-pipeline-plan")]["metadata"]["slideshow"] = {"slide_type": "slide"}
     assert ai3._pinned_vis20_layer_errors(base), "подмена metadata записи не поймана"
 
 
@@ -10262,11 +10694,17 @@ def test_vis22_pinned_layer_guards(base, tmp_path):
     rel16 = f"{_folder(base, '16')}/lecture.ipynb"
     h16 = _head_nb(REPO, rel16)
 
+    # VIS-30: #0 (c0) перекрыт VIS-30 (оригинал восстановлен к базе — валидирует слой VIS-30); для детектора
+    # слоя VIS-22 берём не перекрытую записанную ячейку uDE0R3oOeeMP
+    mut = copy.deepcopy(h02)
+    c = next(x for x in mut["cells"] if _cell_id(x) == "uDE0R3oOeeMP")
+    c["source"] = [c["source"][0] + " # мутант\n"] + list(c["source"][1:])
+    errs = _pinned_vis22_layer_errors(base, late_nb={"02": mut})
+    assert errs and any("uDE0R3oOeeMP" in e for e in errs), errs
     mut = copy.deepcopy(h02)
     mut["cells"][0]["source"] = ["# 02. Введение в тестирование гипотез и дизайн A/B\n",
                                  "\n", "1. Идеальное тестирование.\n"]
-    errs = _pinned_vis22_layer_errors(base, late_nb={"02": mut})
-    assert errs and any("#0" in e for e in errs), errs
+    assert _pinned_vis30_layer_errors(base, late_nb={"02": mut}), "подмена source #0 не поймана VIS-30"
 
     mut = copy.deepcopy(h02)
     c = next(x for x in mut["cells"] if _cell_id(x) == "JNAjYPDtFpqr")
@@ -10303,16 +10741,19 @@ def test_vis25_pinned_layer_guards(base):
     удаление id из INSERTED_CELL_IDS, пропажа/подмена новой ячейки, чужая задача — красные."""
     import copy
     assert VIS25_TASK == "VIS-25" and VIS25_KEYS == ["02"]
-    assert {r["task"] for r in PINNED_EDITS_VIS25["cells"].values()} == {VIS25_TASK}
+    # VIS-30 ре-бейзлайн: 24 переписанных оригинала вернулись к базе (их пинит слой VIS-30), 5 меток сняты;
+    # слой VIS-25 = 0 cells / 16 marks (1 fragment + 15 None) / 22 new (only: true).
+    assert PINNED_EDITS_VIS25["cells"] == {}
     assert {r["task"] for r in PINNED_EDITS_VIS25["marks"].values()} == {VIS25_TASK}
     assert {r["task"] for r in PINNED_EDITS_VIS25["new"].values()} == {VIS25_TASK}
-    assert len(PINNED_EDITS_VIS25["cells"]) == 24 and len(PINNED_EDITS_VIS25["marks"]) == 21 \
+    assert len(PINNED_EDITS_VIS25["cells"]) == 0 and len(PINNED_EDITS_VIS25["marks"]) == 16 \
         and len(PINNED_EDITS_VIS25["new"]) == 22
     assert sum(1 for r in PINNED_EDITS_VIS25["marks"].values()
-               if (r.get("slideshow") or {}).get("slide_type") == "slide") == 2
+               if (r.get("slideshow") or {}).get("slide_type") == "slide") == 0
     assert sum(1 for r in PINNED_EDITS_VIS25["marks"].values()
-               if (r.get("slideshow") or {}).get("slide_type") == "fragment") == 4
+               if (r.get("slideshow") or {}).get("slide_type") == "fragment") == 1
     assert sum(1 for r in PINNED_EDITS_VIS25["marks"].values() if r.get("slideshow") is None) == 15
+    assert all(r["metadata"]["slideshow"].get("only") is True for r in PINNED_EDITS_VIS25["new"].values())
     assert {cid for _, cid in PINNED_EDITS_VIS25["new"]} <= set(INSERTED_CELL_IDS)
     assert len(PINNED_EDITS_VIS09C) == 39 and len(PINNED_EDITS_VIS09F["cells"]) == 19 \
         and len(PINNED_EDITS_VIS09F["new"]) == 2 and len(PINNED_EDITS_VIS20["cells"]) == 14 \
@@ -10328,10 +10769,10 @@ def test_vis25_pinned_layer_guards(base):
     h02 = _head_nb(REPO, rel02)
 
     mut = copy.deepcopy(h02)
-    c = next(x for x in mut["cells"] if _cell_id(x) == "mrFtwesiSkdM")
+    c = next(x for x in mut["cells"] if _cell_id(x) == "ccHNAKI-eeR2")
     c["metadata"].pop("slideshow", None)
     errs = _pinned_vis25_layer_errors(base, late_nb=mut)
-    assert errs and any("mrFtwesiSkdM" in e for e in errs), errs
+    assert errs and any("ccHNAKI-eeR2" in e for e in errs), errs
 
     mut = copy.deepcopy(h02)
     c = next(x for x in mut["cells"] if _cell_id(x) == "uXne4pn7mQgA")
@@ -10340,16 +10781,22 @@ def test_vis25_pinned_layer_guards(base):
     assert errs and any("uXne4pn7mQgA" in e for e in errs), errs
 
     mut = copy.deepcopy(h02)
-    c = next(x for x in mut["cells"] if _cell_id(x) == "pCN3YAobmTzY")
+    c = next(x for x in mut["cells"] if _cell_id(x) == "vis25-02-ideal")
     c["source"] = [c["source"][0] + " лишнее"]
     errs = _pinned_vis25_layer_errors(base, late_nb=mut)
-    assert errs and any("pCN3YAobmTzY" in e for e in errs), errs
+    assert errs and any("vis25-02-ideal" in e for e in errs), errs
 
     mut = copy.deepcopy(h02)
     c = next(x for x in mut["cells"] if _cell_id(x) == "vis25-02-goals")
-    c["metadata"]["slideshow"] = {"slide_type": "slide"}
+    c["metadata"]["slideshow"] = {"slide_type": "slide", "only": True}
     errs = _pinned_vis25_layer_errors(base, late_nb=mut)
     assert errs and any("vis25-02-goals" in e for e in errs), errs
+
+    mut = copy.deepcopy(h02)
+    c = next(x for x in mut["cells"] if _cell_id(x) == "vis25-02-goals")
+    c["metadata"]["slideshow"] = {"slide_type": "fragment"}
+    errs = _pinned_vis25_layer_errors(base, late_nb=mut)
+    assert errs and any("vis25-02-goals" in e for e in errs), (errs, "пропажа only в новой ячейке VIS-25 не поймана")
 
     mut = copy.deepcopy(h02)
     mut["cells"] = [c for c in mut["cells"] if _cell_id(c) != "vis25-02-fig-pyramid"]
@@ -10361,7 +10808,7 @@ def test_vis25_pinned_layer_guards(base):
     assert ai2._pinned_vis25_layer_errors(base), "id вне INSERTED_CELL_IDS не пойман"
 
     ai3 = _load_module_copy()
-    ai3.PINNED_EDITS_VIS25["cells"][("02", "pCN3YAobmTzY")]["sha256"] = "0" * 64
+    ai3.PINNED_EDITS_VIS25["new"][("02", "vis25-02-ideal")]["sha256"] = "0" * 64
     assert ai3._pinned_vis25_layer_errors(base), "подмена sha записи VIS-25 не поймана"
 
     ai4 = _load_module_copy()
@@ -10369,7 +10816,7 @@ def test_vis25_pinned_layer_guards(base):
     assert ai4._pinned_vis25_layer_errors(base), "лишняя новая ячейка VIS-25 не поймана"
 
     ai5 = _load_module_copy()
-    ai5.PINNED_EDITS_VIS25["cells"][("02", "c102")]["task"] = "VIS-99"
+    ai5.PINNED_EDITS_VIS25["marks"][("02", "ccHNAKI-eeR2")]["task"] = "VIS-99"
     assert ai5._pinned_vis25_layer_errors(base), "чужая задача в записи VIS-25 не поймана"
 
 
@@ -10406,14 +10853,18 @@ def test_vis26_pinned_layer_guards(base):
     assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["new"].items() if k == "06") == 25
     assert sum(1 for r in PINNED_EDITS_VIS26["new"].values() if r.get("cell_type") == "markdown") == 120
     assert sum(1 for r in PINNED_EDITS_VIS26["new"].values() if r.get("cell_type") == "code") == 3
+    assert all(r["metadata"]["slideshow"].get("only") is True for r in PINNED_EDITS_VIS26["new"].values())
     assert {cid for _, cid in PINNED_EDITS_VIS26["new"]} <= set(INSERTED_CELL_IDS)
     assert set(VIS26_KEYS) & set(ADR_CORE) == {"03"}
     assert len(PINNED_EDITS_VIS09C) == 39 and len(PINNED_EDITS_VIS09F["cells"]) == 19 \
         and len(PINNED_EDITS_VIS09F["new"]) == 2 and len(PINNED_EDITS_VIS20["cells"]) == 14 \
         and len(PINNED_EDITS_VIS20["new"]) == 9 and len(PINNED_EDITS_VIS08A["cells"]) == 46 \
         and len(PINNED_EDITS_VIS22["cells"]) == 12 and len(PINNED_EDITS_VIS17) == 1
-    assert len(PINNED_EDITS_VIS25["cells"]) == 24 and len(PINNED_EDITS_VIS25["marks"]) == 21 \
+    # VIS-30 ре-бейзлайн: VIS-25 = 0/16/22; новый слой VIS-30 = 24/24/23.
+    assert PINNED_EDITS_VIS25["cells"] == {} and len(PINNED_EDITS_VIS25["marks"]) == 16 \
         and len(PINNED_EDITS_VIS25["new"]) == 22
+    assert len(PINNED_EDITS_VIS30["cells"]) == 24 and len(PINNED_EDITS_VIS30["marks"]) == 24 \
+        and len(PINNED_EDITS_VIS30["new"]) == 23
     assert _pinned_vis26_layer_errors(base) == []
     assert core_files_errors(base, REPO, keys=["01"]) == []
     assert core_files_errors(base, REPO, keys=["03"]) == []

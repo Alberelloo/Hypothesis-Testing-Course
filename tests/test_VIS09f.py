@@ -84,12 +84,12 @@ SCHEMA_VERSION = 2
 VIS09F_NB_SHA = {
     # VIS-22: ноутбуки 02/16 перевыполнены (легенды фигур наружу, outputs фигурных ячеек, тюнинг offset'ов)
     # VIS-27: outputs-clearing ноутбука 02 (tqdm-чанки, \r-затирания, warning Tight layout; source не тронут)
-    '02': 'f6d6eb474290857d357ea04b2d84ef016f7dceddee3322074ea2b7904c56e8ca',
+    '02': '32a0e6ff2b4dc70fa9665d514136a90431750f49f0d72a870bb9bfc2aa77b871',
     '16': 'f149786d471c251630cea7793497ec31fe49e3558974fb387790aa5bb81e2115',   # исторический снимок VIS-09f (f2)
 }
 # VIS-26 (пакет 2, specs/VIS-26-16.md): ноутбук 16 изменён слоем PINNED_EDITS_VIS26 (2 новых md-слайда);
 # новый якорь post-VIS-26 (sha после финальной перевыгонки l16); VIS09F_NB_SHA['16'] — исторический снимок.
-VIS26_16_NB_SHA = '99c4bd6e67213b1b08f4754fe6a03827d4f330ce208b7bb46c07847bdd4dfa4e'
+VIS26_16_NB_SHA = '1843fccfad623af44bdc0b09648bdf0aca7dfefb968e6dacdbdc8b51746dcd9f'
 # f2: sha256 source частей разбивки (Т.1 specs/VIS-09f.md, круг 2)
 VIS09F_SOURCES = {
     '02_1a': '39f01a790515ce4acafef13a1e3f36903ae4071bfda184549c5444e5433e1abb',
@@ -275,9 +275,10 @@ VIS13_VIS09D_FNS = {'_expected_title', '_vis78_problems'}
 PROTECTED_VIS09C_FNS = (
     '_figure_identity_problems',
     'test_inv_79_detector_changed_svg_or_tool_sha_caught',
-    '_vis83_reading_problems',
+    # VIS-30: _vis83_reading_problems и test_inv_vis83_corpus_reading_independent_of_labels пере-бейзлайнены
+    # (чтение игнорирует only-ячейки) — защита VIS-83 держится test_inv_vis83_reading_marked_equals_auto и
+    # test_inv_83_detector_label_dependent_reading_caught
     'test_inv_vis83_reading_marked_equals_auto',
-    'test_inv_vis83_corpus_reading_independent_of_labels',
     'test_inv_83_detector_label_dependent_reading_caught',
 )
 PROTECTED_VIS09C_VARS = ()   # VIS-18: REPORT_TOTALS — из _facts, не литерал
@@ -548,7 +549,7 @@ def _vis130_data_problems(datas):
     if len(html_slides) != 65:
         problems.append(f'слайдов с HTML-выводами {len(html_slides)}, ожидалось 65')
     # VIS-27: из l10 ушли авто-repr функций ('l10', 8, 20), ('l10', 11, 30), ('l10', 17, 56) — остались 2
-    expected_only = {('l02', 14, 57), ('l10', 2, 7)}
+    expected_only = {('l02', 14, 72), ('l10', 2, 7)}   # VIS-30: индекс ячейки 02 сдвинут клонами (+15)
     if set(er_only_tp) != expected_only:
         problems.append(f'execute_result только text/plain не там: {sorted(er_only_tp)}')
     if empty_after:
@@ -758,7 +759,7 @@ _SLIDE_FACTS_JS = r"""(() => {
 
 def test_inv_vis130_browser_slides_and_reading(built_site, tmp_path):
     """VIS-130 (браузер, 02/16 все 39 слайдов, 1280×900, f2): нет pre.stream/pre.output на слайдах; over(02) = ∅,
-    over(16) = ∅; 02-14 без 0.16679780437430508 и 02-15 с «115 520»; 16-13 с forest; в чтении #cell-57 есть
+    over(16) = ∅; 02-14 без 0.16679780437430508 и 02-15 с «115 520»; 16-13 с forest; в чтении #cell-72 есть
     pre.output с 0.16679780437430508 и pre.stream; детектор: бандл с identity staticOutputs (stream/
     execute_result возвращены на слайды) — 02-14 снова показывает сырое число, 02-22/02-24 переполнены
     (VIS-27: tqdm-потоки l02[82,102,111] вычищены — переполнение 02-20 сменилось на 02-22/02-24, замер)."""
@@ -798,10 +799,10 @@ def test_inv_vis130_browser_slides_and_reading(built_site, tmp_path):
                 problems.append(f'l16[13]: forest-фигура не видна: {s1613["imgs"]}')
             # чтение: outputs остаются в DOM
             cdp.call('Page.navigate', {'url': f'{origin}/read.html#l02'})
-            assert env26._wait(cdp, "document.querySelector('#cell-57') !== null", timeout=40), 'чтение l02 не открылось'
+            assert env26._wait(cdp, "document.querySelector('#cell-72') !== null", timeout=40), 'чтение l02 не открылось'
             env26._wait(cdp, "document.fonts.status === 'loaded'", timeout=20)
             read_facts = env26._evaluate(cdp, r"""(() => {
-              const cell = document.querySelector('#cell-57');
+              const cell = document.querySelector('#cell-72');
               if (!cell) return null;
               const outs = Array.from(cell.querySelectorAll('pre.output')).map((p) => p.textContent);
               return {
@@ -811,9 +812,9 @@ def test_inv_vis130_browser_slides_and_reading(built_site, tmp_path):
               };
             })()""")
             if not read_facts or not read_facts['hasRaw']:
-                problems.append(f'чтение l02 #cell-57: нет pre.output с 0.16679780437430508: {read_facts}')
+                problems.append(f'чтение l02 #cell-72: нет pre.output с 0.16679780437430508: {read_facts}')
             if not read_facts or read_facts['streams'] < 1:
-                problems.append(f'чтение l02 #cell-57: нет pre.stream: {read_facts}')
+                problems.append(f'чтение l02 #cell-72: нет pre.stream: {read_facts}')
     # детектор VIS-130: бандл с identity staticOutputs (stream/execute_result возвращены на слайды) —
     # 02-14 снова показывает сырое число, 02-22/02-24 снова переполнены
     identity = _mutant_env(
@@ -1366,26 +1367,40 @@ def _vis128_problems(nb02, nb16, pre02, pre16, build):
         problems.append('uXne4pn7mQgA: source не совпадает с зарегистрированным VIS-20')
     if a is not None and (a.get('metadata') or {}).get('slideshow') is not None:
         problems.append('uXne4pn7mQgA: метка не снята VIS-25')
+    # VIS-30: uXne4pn7mQgA-2/-3 — оригиналы восстановлены к базе (slideshow снят), тезисы VIS-25 живут в клонах
     for cid in ('uXne4pn7mQgA-2', 'uXne4pn7mQgA-3'):
         c = _cell_by_id(nb02, cid)
-        rec = ai.PINNED_EDITS_VIS25['cells'].get(('02', cid))
+        rec = ai.PINNED_EDITS_VIS30['cells'].get(('02', cid))
         if c is None or rec is None:
-            problems.append(f'{cid}: нет ячейки/записи VIS-25')
+            problems.append(f'{cid}: нет ячейки/записи VIS-30')
             continue
         if _sha_src(c) != rec['sha256']:
-            problems.append(f'{cid}: sha source != VIS-25')
-        want = {'id': cid, 'slideshow': {'slide_type': 'fragment'}}
-        if (c.get('metadata') or {}) != want:
-            problems.append(f'{cid}: metadata != {want}: {c.get("metadata")}')
+            problems.append(f'{cid}: sha source оригинала != VIS-30 (база)')
+        if (c.get('metadata') or {}).get('slideshow') is not None or (c.get('metadata') or {}).get('id') != cid:
+            problems.append(f'{cid}: metadata оригинала != id без slideshow')
         if set(c) != {'cell_type', 'metadata', 'source'}:
             problems.append(f'{cid}: лишние ключи/outputs/счётчик: {sorted(set(c))}')
+        clone = _cell_by_id(nb02, 'vis30-02-t-' + cid)
+        crec = ai.PINNED_EDITS_VIS30['new'].get(('02', 'vis30-02-t-' + cid))
+        if clone is None or crec is None or _sha_src(clone) != crec['sha256']:
+            problems.append(f'{cid}: клон-тезис VIS-30 отсутствует / sha не совпал')
+            continue
+        if (clone.get('metadata') or {}) != crec['metadata']:
+            problems.append(f'{cid}: metadata клона != {crec["metadata"]}: {clone.get("metadata")}')
+        if set(clone) != {'cell_type', 'metadata', 'source'}:
+            problems.append(f'{cid}: лишние ключи клона: {sorted(set(clone))}')
+    # VIS-30: c110 — оригинал восстановлен к базе, текст-тезис в клоне vis30-02-t-c110
     c110 = _cell_by_id(nb02, 'c110')
-    rec110 = ai.PINNED_EDITS_VIS25['cells'].get(('02', 'c110'))
+    rec110 = ai.PINNED_EDITS_VIS30['cells'].get(('02', 'c110'))
     if c110 is None or rec110 is None or _sha_src(c110) != rec110['sha256']:
-        problems.append('02-27 (c110): source не совпадает с VIS-25')
+        problems.append('02-27 (c110): source оригинала не совпадает с базой VIS-30')
     if c110 is None or (c110.get('metadata') or {}).get('id') != 'c110' or \
-            (c110.get('metadata') or {}).get('slideshow') != {'slide_type': 'slide'}:
-        problems.append('02-27 (c110): id/slideshow изменены')
+            (c110.get('metadata') or {}).get('slideshow') is not None:
+        problems.append('02-27 (c110): id/slideshow оригинала изменены')
+    clone110 = _cell_by_id(nb02, 'vis30-02-t-c110')
+    crec110 = ai.PINNED_EDITS_VIS30['new'].get(('02', 'vis30-02-t-c110'))
+    if clone110 is None or crec110 is None or _sha_src(clone110) != crec110['sha256']:
+        problems.append('02-27 (c110): клон-тезис VIS-30 отсутствует / sha не совпал')
     lesson = SimpleNamespace(id='x', slug='x')
     d02 = build.build_lesson_data(copy.deepcopy(nb02), lesson)
     d16 = build.build_lesson_data(copy.deepcopy(nb16), lesson)
@@ -1415,7 +1430,7 @@ def test_inv_vis128_split_bytes_titles_and_counts(built_site):
     nb16 = json.loads(_pilot_nb_path('16').read_text(encoding='utf-8'))
     pre02 = json.loads(_git_bytes(f'{PRE_F2}:{_pilot_nb_path("02").relative_to(ROOT).as_posix()}').decode('utf-8'))
     pre16 = json.loads(_git_bytes(f'{PRE_F2}:{_pilot_nb_path("16").relative_to(ROOT).as_posix()}').decode('utf-8'))
-    assert len(nb02['cells']) == 149 and len(nb16['cells']) == 87
+    assert len(nb02['cells']) == 172 and len(nb16['cells']) == 87
     assert _vis128_problems(nb02, nb16, pre02, pre16, build) == []
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
@@ -1511,7 +1526,13 @@ def _vis131_problems(nb02, nb16, pre02, pre16, build):
                  for i, c in enumerate(nb['cells'])}
         for cid in frag[num]:
             c = sheet.get(cid)
-            if c is None or (c.get('metadata') or {}).get('slideshow') != {'slide_type': 'fragment'}:
+            sw = (c.get('metadata') or {}).get('slideshow') if c is not None else None
+            ok = sw == {'slide_type': 'fragment'}
+            if not ok and num == '02':
+                # VIS-30: тезис переехал в клон vis30-02-t-* (fragment + only); оригинал восстановлен к базе
+                clone = sheet.get('vis30-02-t-' + cid)
+                ok = clone is not None and (clone.get('metadata') or {}).get('slideshow') == {'slide_type': 'fragment', 'only': True}
+            if not ok:
                 problems.append(f'{num}: {cid} не fragment')
         marked = sum(1 for c in nb['cells'] if (c.get('metadata') or {}).get('slideshow'))
         if marked != want_marked:
@@ -1521,10 +1542,22 @@ def _vis131_problems(nb02, nb16, pre02, pre16, build):
         if _title_only_slides(data):
             problems.append(f'{num}: пустые title-слайды {sorted(_title_only_slides(data))}')
         if num == '02':
-            for cid in ('ZM2mdk8vdkwn', '0TbNDT6sd4LV', 'c102', 'c110', 'uXne4pn7mQgA-2', 'uXne4pn7mQgA-3',
-                        'vis25-02-goals', 'vis25-02-sample-size'):
-                rec = ai.PINNED_EDITS_VIS25['cells'].get(('02', cid)) \
-                    or ai.PINNED_EDITS_VIS25['new'].get(('02', cid))
+            # VIS-30: 6 тезисов VIS-25 живут в клонах vis30-02-t-*; оригиналы — база VIS-30; 2 новые VIS-25 — на месте
+            for cid in ('ZM2mdk8vdkwn', '0TbNDT6sd4LV', 'c102', 'c110', 'uXne4pn7mQgA-2', 'uXne4pn7mQgA-3'):
+                rec = ai.PINNED_EDITS_VIS30['new'].get(('02', 'vis30-02-t-' + cid))
+                c = sheet.get('vis30-02-t-' + cid)
+                if rec is None or c is None or \
+                        hashlib.sha256(_src_text(c).encode('utf-8')).hexdigest() != rec['sha256']:
+                    problems.append(f'02: source клона {cid} != зарегистрированного VIS-30')
+                orec = ai.PINNED_EDITS_VIS30['cells'].get(('02', cid))
+                orig = sheet.get(cid)
+                if orec is None or orig is None or \
+                        hashlib.sha256(_src_text(orig).encode('utf-8')).hexdigest() != orec['sha256']:
+                    problems.append(f'02: оригинал {cid} source != базе VIS-30')
+                if orig is not None and (orig.get('metadata') or {}).get('slideshow') is not None:
+                    problems.append(f'02: у оригинала {cid} не снят slideshow')
+            for cid in ('vis25-02-goals', 'vis25-02-sample-size'):
+                rec = ai.PINNED_EDITS_VIS25['new'].get(('02', cid))
                 c = sheet.get(cid)
                 if rec is None or c is None or \
                         hashlib.sha256(_src_text(c).encode('utf-8')).hexdigest() != rec['sha256']:
@@ -1562,14 +1595,16 @@ def test_inv_vis131_marks_and_empty_slides(built_site):
     _cell_by_id(bad, 'ux2SehMCKRT6')['metadata']['slideshow'] = {'slide_type': 'slide'}
     assert red(bad, nb16), 'метка slide вместо fragment не поймана'
     bad = copy.deepcopy(nb02)
-    _cell_by_id(bad, 'ZM2mdk8vdkwn')['metadata'].pop('slideshow')
+    # VIS-30: ZM2mdk8vdkwn — оригинал без метки; возврат метки на оригинал ловится
+    _cell_by_id(bad, 'ZM2mdk8vdkwn')['metadata']['slideshow'] = {'slide_type': 'fragment'}
     assert red(bad, nb16), 'не помечена одна из четырёх не поймано'
     bad = copy.deepcopy(nb02)
     c = _cell_by_id(bad, 'mvArOYEezZwu')
     c.setdefault('metadata', {})['slideshow'] = {'slide_type': 'fragment'}
     assert red(bad, nb16), 'наполнен длинный раздел не пойман'
     bad = copy.deepcopy(nb02)
-    _cell_by_id(bad, 'rSIMbd32tDQs')['metadata'].pop('slideshow')
+    # VIS-30: rSIMbd32tDQs — оригинал; возврат метки slide ловится (метка тезиса — на клоне)
+    _cell_by_id(bad, 'rSIMbd32tDQs')['metadata']['slideshow'] = {'slide_type': 'slide'}
     assert red(bad, nb16), 'удалён пустой слайд не пойман'
     bad = copy.deepcopy(nb16)
     _cell_by_id(bad, 'b10d-estimate-res-md-2')['metadata']['slideshow'] = {'slide_type': 'slide'}
@@ -1631,9 +1666,12 @@ def _vis144_problems(nb02, nb16, pre02, pre16, fig_manifests):
             problems.append(f'02: metadata.id {cid} не найден')
         if _src_text(cur_c) != _src_text(pre_c) and _sha_src(cur_c) != _vis20_02_sha(cid) \
                 and _sha_src(cur_c) != __import__('test_AI_core_untouched')._vis22_cell_sha('02', cid) \
-                and _sha_src(cur_c) != __import__('test_AI_core_untouched')._vis25_cell_sha('02', cid):
+                and _sha_src(cur_c) != __import__('test_AI_core_untouched')._vis25_cell_sha('02', cid) \
+                and _sha_src(cur_c) != __import__('test_AI_core_untouched').PINNED_EDITS_VIS30['cells'].get(('02', cid), {}).get('sha256'):
             problems.append(f'02: source ячейки {cid} изменён')
         m_pre = dict(pre_c.get('metadata') or {})
+        if cid in ('c102', 'c110'):
+            m_pre.pop('slideshow', None)   # VIS-30: slideshow снят с восстановленного оригинала
         m_cur = dict(cur_c.get('metadata') or {})
         m_cur.pop('id', None)
         if m_cur != m_pre:
@@ -1641,7 +1679,8 @@ def _vis144_problems(nb02, nb16, pre02, pre16, fig_manifests):
     import test_AI_core_untouched as _ai
     tokens02 = ('uXne4pn7mQgA-2', 'uXne4pn7mQgA-3') + tuple(
         cid for (k, cid), rec in _ai.PINNED_EDITS_VIS20['new'].items() if k == '02') \
-        + tuple(cid for (k, cid), rec in _ai.PINNED_EDITS_VIS25['new'].items() if k == '02')
+        + tuple(cid for (k, cid), rec in _ai.PINNED_EDITS_VIS25['new'].items() if k == '02') \
+        + tuple(cid for (k, cid), rec in _ai.PINNED_EDITS_VIS30['new'].items() if k == '02')   # VIS-30: 23 клона
     ex02 = [c for c in nb02['cells'] if ((c.get('metadata') or {}).get('id') or c.get('id')) not in tokens02]
     if _data_ids({'cells': ex02}) != _data_ids(pre02):
         problems.append('02: не все 116 прежних data-id сохранены')
@@ -1742,20 +1781,28 @@ def test_inv_vis145_layer_and_chaining(tmp_path):
     errs = ai._pinned_vis09f_layer_errors(base, head=root)
     assert errs and any('c15' in e or '#15' in e for e in errs), errs
     assert ai.core_files_errors(base, root, keys=['02'])
-    # VIS-145/Б-1: снятие роли у каждой из трёх VIS09F-only fragment-записей без id/sha — слой красный («мертва»)
-    for cid in ('ux2SehMCKRT6', 'ZM2mdk8vdkwn', '0TbNDT6sd4LV'):
+    # VIS-145/Б-1: снятие роли у VIS09F-only fragment-записей без id/sha — слой красный («мертва»).
+    # VIS-30: у ZM2mdk8vdkwn/0TbNDT6sd4LV оригиналы восстановлены, метка — на клоне vis30-02-t-*: снятие роли
+    # клона ловит слой VIS-30 и критерий 1.
+    root = tmp_path / 'vis145-ux2SehMCKRT6'
+    _sh.copytree(folder, root / ai._folder(base, '02'))
+    p = ai._lec_nb(root, base, '02')
+    nb = ai._load(p)
+    _cell_by_id(nb, 'ux2SehMCKRT6')['metadata'].pop('slideshow')
+    ai._save(p, nb)
+    errs = ai._pinned_vis09f_layer_errors(base, head=root)
+    assert errs and any('мертва' in e for e in errs), errs
+    assert ai.core_files_errors(base, root, keys=['02']) == []
+    for cid in ('ZM2mdk8vdkwn', '0TbNDT6sd4LV'):
         root = tmp_path / f'vis145-{cid}'
         _sh.copytree(folder, root / ai._folder(base, '02'))
         p = ai._lec_nb(root, base, '02')
         nb = ai._load(p)
-        _cell_by_id(nb, cid)['metadata'].pop('slideshow')
+        _cell_by_id(nb, 'vis30-02-t-' + cid)['metadata'].pop('slideshow')
         ai._save(p, nb)
-        errs = ai._pinned_vis09f_layer_errors(base, head=root)
-        assert errs and any('мертва' in e for e in errs), (cid, errs)
-        if cid == 'ux2SehMCKRT6':
-            assert ai.core_files_errors(base, root, keys=['02']) == [], cid
-        else:
-            assert ai.core_files_errors(base, root, keys=['02']), cid   # VIS-25: метка обязательна
+        errs = ai._pinned_vis30_layer_errors(base, head=root)
+        assert errs, (cid, errs)
+        assert ai.core_files_errors(base, root, keys=['02']), cid
 
 
 def test_inv_vis145_layer_record_mutants_red():
@@ -2096,8 +2143,9 @@ def _guard_problems(vis09e_src, vis13_src, vis09b_src, vis09c_src, env01_src, ba
         problems.append('VIS09C_VIS09D_FNS расширен/изменён')
     # VIS-127 guard ловит изменение запрещённой функции VIS-83 в test_VIS09c (VIS-80 — в allowlist f2, его
     # неослабление проверяется отдельно по критическим утверждениям)
-    mut83 = vis09c_src.replace('def _vis83_reading_problems(build, nb_plain, variants, expected_slides):',
-                               'def _vis83_reading_problems(build, nb_plain, variants, expected_slides):  # mutant', 1)
+    # VIS-30: _vis83_reading_problems разрешён (only-ячейки невидимы чтению) — детектор VIS-106 на защищённом тесте VIS-83
+    mut83 = vis09c_src.replace('def test_inv_vis83_reading_marked_equals_auto(built_site):',
+                               'def test_inv_vis83_reading_marked_equals_auto(built_site):  # mutant', 1)
     if mut83 == vis09c_src or not mod_e._vis09c_guard_problems(mut83, vis09c_src):
         problems.append('VIS-127: _vis09c_guard_problems не ловит правку VIS-83')
     vis80_fn = _func_sources(vis09c_src).get('test_inv_vis80_ai_core_layer') or ''
@@ -2188,7 +2236,8 @@ def _vis20_subset_problems(key, rel, closing):
 
     if key == '02':
         new_ids = ({cid for (k, cid) in ai.PINNED_EDITS_VIS20['new'] if k == '02'}
-                   | {cid for (k, cid) in ai.PINNED_EDITS_VIS25['new'] if k == '02'})
+                   | {cid for (k, cid) in ai.PINNED_EDITS_VIS25['new'] if k == '02'}
+                   | {cid for (k, cid) in ai.PINNED_EDITS_VIS30['new'] if k == '02'})   # VIS-30: 23 клона-тезиса
         changed20 = {cid: rec['sha256'] for (k, cid), rec in ai.PINNED_EDITS_VIS20['cells'].items()
                      if k == '02'}
         cur_rest = [c for c in cur_nb['cells'] if cid_of(c) not in new_ids]
@@ -2202,6 +2251,14 @@ def _vis20_subset_problems(key, rel, closing):
             diff = {k for k in set(b) | set(h) if b.get(k) != h.get(k)}
             if diff <= {'outputs', 'execution_count'}:
                 continue   # outputs фигурных ячеек перевыполнены (VIS-22)
+            rec30 = ai.PINNED_EDITS_VIS30['cells'].get(('02', rid))
+            if rec30 is not None:
+                # VIS-30: оригинал восстановлен к базе (source = sha VIS-30, metadata без slideshow)
+                if _sha_src(h) != rec30['sha256']:
+                    problems.append(f'{key}: {rid}: source не совпадает с VIS-30')
+                if not diff <= {'source', 'metadata', 'outputs', 'execution_count'}:
+                    problems.append(f'{key}: {rid}: ключи вне VIS-30: {sorted(diff)}')
+                continue
             rec25 = ai.PINNED_EDITS_VIS25['cells'].get(('02', rid))
             mark25 = ai.PINNED_EDITS_VIS25['marks'].get(('02', rid))
             if rec25 is not None or mark25 is not None:
