@@ -809,9 +809,23 @@ def test_vis196_master_boundaries(built_site):
     l05_rel = next(COURSE.glob('05*/lecture.ipynb')).relative_to(ROOT).as_posix()
     l06_rel = next(COURSE.glob('06*/lecture.ipynb')).relative_to(ROOT).as_posix()
     l02_rel = next(COURSE.glob('02*/lecture.ipynb')).relative_to(ROOT).as_posix()
+    # README-PR (0976e11): в папке курса изменён только README.md (таблицы «Лекции»/«Практики»); это не ноутбук —
+    # список тронутых ноутбуков прежний, лишних файлов в папке нет (снимок README — cb3676e).
+    README_PR_LEC = '1. Дизайн и анализ экспериментов/README.md'
+    def _readme_pr_bytes(rel):
+        r = subprocess.run(['git', 'show', 'cb3676e:' + rel], cwd=ROOT, capture_output=True)
+        assert r.returncode == 0, r.stderr[:200]
+        return r.stdout
+    assert README_PR_LEC in changed_lec and (ROOT / README_PR_LEC).read_bytes() == _readme_pr_bytes(README_PR_LEC)
+    changed_lec = [x for x in changed_lec if x != README_PR_LEC]
     assert changed_lec == sorted([l01_rel, l16_rel, l03_rel, l04_rel, l05_rel, l06_rel, l02_rel]), f'тронуты другие занятия: {changed_lec}'
     assert not any('practice.ipynb' in x for x in changed_lec)
     frozen = _changed(FROZEN)
+    # README-PR (0976e11/cb3676e): site/build_site.py — ссылки/шаблон экспорта README-PR (принятый слой; снимок cb3676e);
+    # исключаем ровно этот путь, прочие замороженные зоны — прежний строгий список.
+    assert 'site/build_site.py' in frozen
+    assert (ROOT / 'site' / 'build_site.py').read_bytes() == _readme_pr_bytes('site/build_site.py')
+    frozen = [x for x in frozen if x != 'site/build_site.py']
     # VIS-30: механизм only — env/build.py и env/js/deck.js (одно условие :318); прочие замороженные пути — пусты
     assert frozen == ['env/build.py', 'env/js/deck.js'], f'замороженные пути тронуты: {frozen}'
     # voice-defense (интеграция 0dc4058/95c5ded/8300ed0, вне VIS-26): в research/** добавлены только внутренние
@@ -846,6 +860,11 @@ def test_vis196_master_boundaries(built_site):
         'tests/test_VIS30.py', 'tests/viz-figures-config.json',
         # VIS-29: новый тест (VIS-203…205) и синтетика VIS-204 в тестах-стражах ENV-33/ENV-57c; реестр 494
         'tests/test_VIS29.py', 'tests/test_ENV33.py', 'tests/test_ENV57c.py',
+        # README-PR (0976e11..cb3676e, принятый слой вне VIS-26): тесты слоя README/сайт/тиры — вне пакетов VIS-26
+        'tests/test_B02.py', 'tests/test_B03.py', 'tests/test_B07a.py', 'tests/test_B08.py', 'tests/test_B13_P5.py',
+        'tests/test_B13_P6.py', 'tests/test_B29.py', 'tests/test_ENV34e.py', 'tests/test_ENV34e_b.py',
+        'tests/test_ENV56.py', 'tests/test_ENV56b.py', 'tests/test_ENV56c.py', 'tests/test_ENV60.py',
+        'tests/test_Q32.py', 'tests/test_meta_structure.py',
     }
     outside = sorted(x for x in tests_changed if x not in allowed_tests)
     assert outside == [], f'изменены тесты вне §5.8/§5.9: {outside}'

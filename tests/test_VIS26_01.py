@@ -833,6 +833,13 @@ def test_vis196_01_boundaries():
     nb05 = next(COURSE.glob('05*/lecture.ipynb'))
     nb06 = next(COURSE.glob('06*/lecture.ipynb'))
     changed_lec = sorted(x for x in git('diff', '--name-only', VIS26_BASE, '--', '1. Дизайн и анализ экспериментов').splitlines() if x)
+    # README-PR (0976e11): в папке курса изменён только README.md (таблицы «Лекции»/«Практики»); это не ноутбук —
+    # список тронутых ноутбуков прежний, лишних файлов в папке нет (снимок README — cb3676e).
+    README_PR_LEC = '1. Дизайн и анализ экспериментов/README.md'
+    assert README_PR_LEC in changed_lec
+    assert (ROOT / README_PR_LEC).read_bytes() == subprocess.run(
+        ['git', 'show', 'cb3676e:' + README_PR_LEC], cwd=ROOT, capture_output=True).stdout
+    changed_lec = [x for x in changed_lec if x != README_PR_LEC]
     nb02 = next(COURSE.glob('02*/lecture.ipynb'))
     assert changed_lec == sorted([NB01.relative_to(ROOT).as_posix(), nb16.relative_to(ROOT).as_posix(),
                                   nb03.relative_to(ROOT).as_posix(), nb04.relative_to(ROOT).as_posix(),
@@ -845,6 +852,12 @@ def test_vis196_01_boundaries():
     # материалы research/voice-agent/** (узкий список; прочие пути research остаются замороженными)
     assert all(x.startswith('research/voice-agent/') for x in frozen if x.startswith('research/')), frozen
     frozen = [x for x in frozen if not x.startswith('research/voice-agent/')]
+    # README-PR (0976e11/cb3676e): site/build_site.py — ссылки/шаблон экспорта README-PR (принятый слой; снимок cb3676e);
+    # исключаем ровно этот путь, прочие замороженные зоны — прежний строгий список.
+    assert 'site/build_site.py' in frozen
+    assert (ROOT / 'site' / 'build_site.py').read_bytes() == subprocess.run(
+        ['git', 'show', 'cb3676e:site/build_site.py'], cwd=ROOT, capture_output=True).stdout
+    frozen = [x for x in frozen if x != 'site/build_site.py']
     # VIS-30: механизм only — env/build.py и env/js/deck.js; прочие замороженные пути — пусты
     assert frozen == ['env/build.py', 'env/js/deck.js'], f'замороженные пути тронуты: {frozen}'
     # старые фигуры байт-в-байт (c48 → c60 — те же байты)

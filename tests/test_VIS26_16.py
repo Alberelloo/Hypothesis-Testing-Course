@@ -690,6 +690,11 @@ REBASE_NODES_16 = [
     'tests/test_VIS26_05.py', 'tests/test_VIS26_06.py',
 ]
 ALLOWED_DIFF_RX = [
+    # README-PR (0976e11..cb3676e, принятый слой вне VIS-26): README курса/занятий, site/build_site.py,
+    # practice-kit/kit/export.py, тесты слоя — дифф от PKG_BASE после пакетов; пути вне списка по-прежнему красные.
+    r'^README\.md$', r'^1\. Дизайн и анализ экспериментов/README\.md$',
+    r'^practice-kit/kit/export\.py$', r'^site/build_site\.py$',
+    r'^tests/(test_B02|test_B03|test_B07a|test_B08|test_B13_P5|test_B13_P6|test_B29|test_ENV34e|test_ENV34e_b|test_ENV56|test_ENV56b|test_ENV56c|test_ENV60|test_Q32|test_meta_structure)\.py$',
     # VIS-29 (2026-12-23): белый список VIS-29 (spec, test_VIS29, отчёт кодера); test_ENV33/test_ENV57c — синтетика VIS-204
     r'^specs/VIS-29\.md$', r'^tests/test_VIS29\.py$', r'^tests/test_ENV33\.py$', r'^tests/test_ENV57c\.py$',
     r'^reports/coder-VIS-29\.md$',
@@ -785,6 +790,11 @@ def test_vis196_16_boundaries():
                    .decode('utf-8').splitlines() if x]
     all_lec = sorted(next(COURSE.glob(n + '.*/lecture.ipynb')).relative_to(ROOT).as_posix()
                      for n in ('02', '01', '16', '03', '04', '05', '06'))
+    # README-PR (0976e11): в папке курса изменён только README.md (таблицы «Лекции»/«Практики»); это не ноутбук —
+    # список тронутых ноутбуков прежний, лишних файлов в папке нет (снимок README — cb3676e).
+    README_PR_LEC = '1. Дизайн и анализ экспериментов/README.md'
+    assert README_PR_LEC in changed_lec and (ROOT / README_PR_LEC).read_bytes() == _git_bytes('cb3676e', README_PR_LEC)
+    changed_lec = [x for x in changed_lec if x != README_PR_LEC]
     assert changed_lec == all_lec, f'тронуты другие занятия: {changed_lec}'
     assert not any('practice.ipynb' in x for x in changed_lec)
     # замороженные области
@@ -811,6 +821,11 @@ def test_vis196_16_boundaries():
     assert hashlib.sha256((ROOT / 'figures/viz/preview.html').read_bytes()).hexdigest() == \
         'd19993bcdfb74d4e0a1f10a78f35600e6da8dbea44c5bbd1500ae7d07adb829d'
     frozen = [x for x in frozen if x != 'figures/viz/preview.html']
+    # README-PR (0976e11/cb3676e): site/build_site.py — ссылки/шаблон экспорта README-PR (принятый слой; снимок cb3676e);
+    # исключаем ровно этот путь, прочие замороженные зоны — прежний строгий список.
+    assert 'site/build_site.py' in frozen
+    assert (ROOT / 'site' / 'build_site.py').read_bytes() == _git_bytes('cb3676e', 'site/build_site.py')
+    frozen = [x for x in frozen if x != 'site/build_site.py']
     # VIS-30: механизм only (env/build.py, env/js/deck.js) + перевыгнанные манифесты 7 лекций (только sha/cache/тайминги)
     assert frozen == ['env/build.py', 'env/js/deck.js', 'figures/l01/manifest.json', 'figures/l02/manifest.json',
                       'figures/l03/manifest.json', 'figures/l04/manifest.json', 'figures/l05/manifest.json',

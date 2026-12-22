@@ -600,6 +600,12 @@ def test_vis208_cascade_layers_boundaries(built_env):
     # границы: git diff от dd16765
     changed_lec = [x for x in _git('diff', '--name-only', 'dd16765', '--', '1. Дизайн и анализ экспериментов').splitlines() if x]
     want_lec = sorted(next(COURSE.glob(n + '.*/lecture.ipynb')).relative_to(ROOT).as_posix() for n in LECTURES)
+    # README-PR (0976e11): в папке курса изменён только README.md (таблицы «Лекции»/«Практики»); это не ноутбук —
+    # список тронутых ноутбуков прежний (снимок README — cb3676e).
+    README_PR_LEC = '1. Дизайн и анализ экспериментов/README.md'
+    assert README_PR_LEC in changed_lec and (ROOT / README_PR_LEC).read_bytes() == subprocess.run(
+        ['git', 'show', 'cb3676e:' + README_PR_LEC], cwd=ROOT, capture_output=True).stdout
+    changed_lec = [x for x in changed_lec if x != README_PR_LEC]
     assert sorted(changed_lec) == want_lec, changed_lec
     assert not any('practice.ipynb' in x for x in changed_lec)
     frozen = [x for x in _git('diff', '--name-only', 'dd16765', '--', 'course_viz', 'design', 'site',
@@ -611,6 +617,12 @@ def test_vis208_cascade_layers_boundaries(built_env):
     # всё прочее в замороженных путях — по-прежнему красное
     VD_INTERNAL = ('IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md')
     frozen = [x for x in frozen if x not in VD_INTERNAL and not x.startswith('research/voice-agent/')]
+    # README-PR (0976e11/cb3676e): site/build_site.py — ссылки/шаблон экспорта README-PR (принятый слой, снимок cb3676e);
+    # исключаем ровно этот путь, остальные замороженные пути — по-прежнему пустые.
+    assert 'site/build_site.py' in frozen
+    assert (ROOT / 'site' / 'build_site.py').read_bytes() == subprocess.run(
+        ['git', 'show', 'cb3676e:site/build_site.py'], cwd=ROOT, capture_output=True).stdout
+    frozen = [x for x in frozen if x != 'site/build_site.py']
     assert frozen == [], f'замороженные пути тронуты: {frozen[:10]}'
     env_changed = sorted(x for x in _git('diff', '--name-only', 'dd16765', '--', 'env').splitlines() if x)
     # допускаются только механизм/обвязка уже принятых задач: build.py + deck.js (VIS-30), css/render (VIS-28)

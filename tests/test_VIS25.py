@@ -1001,14 +1001,30 @@ def test_vis192_boundaries_registry_adr():
     nb_rel05 = next(COURSE.glob('05*/lecture.ipynb')).relative_to(ROOT).as_posix()
     nb_rel06 = next(COURSE.glob('06*/lecture.ipynb')).relative_to(ROOT).as_posix()
     # VIS-26 (пакет 1) добавил l01; пакет 2 — l16; пакет 3 (ядро) — l03; пакет 4 — l04; пакет 5 — l05; пакет 6 — l06; VIS-27 — l10.
-    assert _changed(['1. Дизайн и анализ экспериментов']) == sorted([nb_rel, nb_rel10, nb_rel01, nb_rel16, nb_rel03,
-                                                                       nb_rel04, nb_rel05, nb_rel06]), \
+    # README-PR (0976e11): в папке курса изменён только README.md (таблицы «Лекции»/«Практики»); это не ноутбук —
+    # список тронутых .ipynb прежний (снимок README — cb3676e, лишних файлов в папке нет).
+    README_PR_LEC = '1. Дизайн и анализ экспериментов/README.md'
+    changed_lec = _changed(['1. Дизайн и анализ экспериментов'])
+    assert README_PR_LEC in changed_lec and \
+        (ROOT / README_PR_LEC).read_bytes() == subprocess.run(
+            ['git', 'show', 'cb3676e:' + README_PR_LEC], cwd=ROOT, capture_output=True).stdout
+    assert sorted(x for x in changed_lec if x.endswith('.ipynb')) == sorted(
+        [nb_rel, nb_rel10, nb_rel01, nb_rel16, nb_rel03, nb_rel04, nb_rel05, nb_rel06]), \
         'тронут ноутбук кроме 02/l10/l01/l16/l03/l04/l05/l06 (VIS-27 outputs-only, VIS-26 пакеты 1–6)'
+    assert set(changed_lec) - {x for x in changed_lec if x.endswith('.ipynb')} == {README_PR_LEC}, \
+        f'в папке курса тронуто вне README-PR/ноутбуков: {changed_lec}'
     frozen = _changed(['course_viz', 'env', 'design', 'site', 'data', 'figures/runner.py', 'figures/build.py',
                        'figures/restyle.py', 'figures/restyle_gif.py', 'figures/palette.py', 'specs/VIS-19.md',
                        'specs/VIS-20.md', 'specs/VIS-22.md'])
     # VIS-28 (14e31fa) законно изменил env/css/app.css и env/js/render.js; VIS-30 — механизм only в env/build.py и
     # env/js/deck.js (одно условие :318); прочие замороженные пути — пусты.
+    # README-PR (0976e11/cb3676e): site/build_site.py — ссылки/шаблон экспорта README-PR (принятый слой, снимок cb3676e);
+    # это единственный разрешённый не-env файл в замороженных зонах, остальное site/** — по-прежнему красное.
+    README_PR_SITE = ['site/build_site.py']
+    assert _changed(['site']) == README_PR_SITE, f'site/** тронут вне README-PR: {_changed(["site"])}'
+    assert (ROOT / 'site' / 'build_site.py').read_bytes() == subprocess.run(
+        ['git', 'show', 'cb3676e:site/build_site.py'], cwd=ROOT, capture_output=True).stdout
+    frozen = [x for x in frozen if x not in README_PR_SITE]
     # Узкий допуск: изменённые VIS-28 файлы обязаны быть равны снимку закрытия тестов VIS-28 (END28), иначе — тронуты.
     VIS30_ENV_CHANGED = ['env/build.py', 'env/js/deck.js']
     assert frozen == sorted(list(VIS28_ENV_CHANGED) + VIS30_ENV_CHANGED), \
