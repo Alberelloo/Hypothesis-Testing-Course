@@ -1389,3 +1389,19 @@ VIS13 15 passed, ENV67 36 passed, AI_core -k 8–9 passed, VIS09f 19 passed, VIS
 слайд 33 «+20.4%» у рамки; футер слайда 37 «Закон Твайман»; докстринги «21»; предложение сверять code-outputs и в ветке VIS-33; `test_ENV67.py` — узкое исключение (takeaways после gen067);
 `test_B12a` (11) и широкий AI_core `-k core` (9) — среда Windows (cp1251/python -I, MAX_PATH) — те же на неизменённых лекциях. **Остаток VIS-26:** пакеты 04, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 17
 (13 лекций / 203 блока долга; порядок по мастер-спеке). Прочее в бэклоге: VIS-21, VIS-23, VIS-24, VIS-29.
+
+**VIS-26, пакет 4 (лекция 04) закрыт 2026-12-22 (ревью PASS `8d4164f`):** 04 — 29 auto → **23 marked** (1 title / 22 text / 0 columns / 0 hero; 8 секций; 3 блока по title; 0 фигур/героев
+в колоде), 22 новых md + 13 меток = 35 меток (23 slide + 12 fragment), 107 ячеек, 85 существующих byte-equal; TOC 22, чтение 29, покрытие 17/17; новых фигур нет;
+**переименования (вариант A, `65ee7be`):** static c7→c8, c49→c60, c75→c97; interact c15→c18, c35→c42, c72→c88 (контент byte-equal, sha те же; git R100); манифест l04: notebook_sha256
+`7ac02f7d…8327`, cache_key `e66127f5…3c9b`; **круг 1 (тестер `cd77bd2`): VIS-196.04 FAIL** — 4 файла вне §8 (`_facts.py`, ENV31, VIS06, VIS07) + `ALLOWED_DIFF_RX` расширен на них же,
+и **реальный дефект**: preview.html со старыми ссылками `../l04/c7-*` (сырой preview_problems 14; нормализация `_facts` маскировала); **круг 2 (`4eac348`/`52329f4`):** preview/report пересобраны штатно
+(`report_rebuild`; fingerprint `c771bf7d…` → **`8b878a4b…caa8`**, sha `cbbe2ed3…e36b`, diff — одна строка; totals 212/206/6/35/400/25/1262, aspect 141/375; preview 25232 Б, 77 пар,
+ссылки c8/c60/c97, старых c7/c49/c75 нет, **сырой preview_problems == 0**), `tests/_facts.py` и `test_VIS06.py` откачены к базе `92979cb` (нормализации нет; проверки строгие),
+`test_VIS07.py` — только after-набор += 'VIS-25','VIS-26' (фактические значения; латентный красный гвард), `test_ENV31.py` c42 — ратифицированы (единственные расширения §8);
+`tests/test_VIS26_04.py` — 5 тестов (193 assert) VIS-193.04…196.04 PASS; логи: 24 passed (76–81 с), VIS07 30/24 passed (+verify 6 системным Python), VIS06 22/19 passed, VIS27+28 20 passed,
+VIS18+ENV01 -k 13 passed, VIS09c 25 passed, VIS09f 19 passed, VIS19/20/22/25 37 passed, VIS15 14 passed, B04 20 passed, Q11 — 12 passed + 1 env-fail (websocket), verify 9 passed,
+AI_core -k vis26 2 passed; корпус: чтение 512, колода **515**, layouts **176/286/35/18**, героев 18, ячеек 1870; `VIS26_DONE {02,01,16,03,04}`, `DEBT 12/186`; слой VIS-26: marks 58, new 77, INSERTED +22;
+ADR 0047 рев. 20, 0034 рев. 14; T2_ABS_CELL04 78→100, VIS-141 g1 [64,65]→[80,81], ENV-42a 78/79, ENV31 c42; VIS-130 152/71/2/108/69, stream_l04=[], total_cells 1870; Chrome: 23 слайда,
+over=∅, SHRUNK_OK_04={}, **FILL_DEBT_04** 19 не-title слайдов (min 0,186 на 14; порог 0,5 не ниже), minNonScript 20, dots 23; **долги:** FILL_DEBT_04 19, 5 static-фигур с легендами в осях
+остаются в чтении; **замечания:** слайды 18/20/22 — section-футер «На какую метрику смотреть?» (Р1); Q11 slow/B12a/AI-core env — среда; **урок:** при переименовании фигур preview/report
+обязаны пересобираться штатно, нормализация `_facts` запрещена. **Остаток VIS-26:** 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 15, 17 (12 лекций / 186 блоков).
