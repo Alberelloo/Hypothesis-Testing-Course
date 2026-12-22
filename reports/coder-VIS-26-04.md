@@ -335,7 +335,26 @@ dots {23} ind {False}
 - Пересборка превью: `figures/viz/preview.html: 25232 байт, 77 пар light/dark` (rc 0).
 - Сырой preview: `raw preview_problems: 0 []`.
 - Дифф артефактов от `92979cb`: `figures/viz/preview.html | 18 +++++++++---------`, `reports/viz-figures.json | 2 +-`; `git diff --stat 92979cb -- tests/_facts.py tests/test_VIS06.py tests/test_VIS07.py` — пусто.
-<!--R2-LOG-->
+- Нативный набор круга 2 (venv, `TEMP=TMP=TMPDIR=site_out/v26t` (записываемый), `PYTHONUTF8=1`,
+  `-m "not slow and not aggregator"`, без Docker-verify узлов): `test_VIS26/04/01/16/03`, `test_VIS06`,
+  `test_VIS07`, `test_VIS27`, `test_VIS28`, `test_VIS18`, `test_VIS08a`, `test_VIS25`, `test_VIS20`,
+  `test_VIS16`, `test_VIS17`, `test_VIS09f` →
+  `2 failed, 190 passed, 10 deselected in 447.91s (0:07:27)`; падения: (1) `test_VIS18::test_vis158` —
+  в момент прогона `reports/coder-VIS-26-04.md` был ещё untracked (этот раздел дописывался); после коммита
+  отчёта `tests/test_VIS18.py::test_vis158_diff_within_spec_and_required_paths` → `1 passed` (совместный
+  прогон с VIS-07: `1 failed, 1 passed in 0.80s`); (2) `test_VIS07::test_inv_vis67_report_baselines_preview_consistent`
+  — см. «Расхождения». Граничные VIS-16/17/18/26_03/26_16/26_04 после отката VIS08a: `2 passed in 35.35s`
+  (VIS16 148 + VIS17 153) и `5 passed` в наборе семи граничных.
+- `tests/test_VIS06.py` превью-узлы (VIS-51): в общем наборе — passed (сырой preview, строгий `render()`).
+- Docker-verify узлы (системный Python 3.13 + `PYTHONPATH=.venv-tests/Lib/site-packages`, TEMP=site_out/v26t):
+  `test_VIS06.py` целиком + VIS-07 verify ×6 + VIS-08a `test_inv_vis95_build_verify` → `29 passed in 8.63s`.
+- `tests/test_ENV01.py -m "not slow and not aggregator"`: `25 passed in 74.34s (0:01:14)`.
+- `tests/test_AI_core_untouched.py -k vis26`: `2 passed, 85 deselected in 9.40s`.
+- `tests/test_VIS08a.py -k "(vis95 or vis96 or vis99) and not build_verify"`: `6 passed, 20 deselected in 3.57s`.
+- `tests/test_VIS25.py`, `tests/test_VIS20.py` — passed в общем наборе (fingerprint/preview строгие).
+- `tests/test_VIS26_04.py` (включая Chrome-факты 04 и VIS-196.04) — passed в общем наборе (190 passed).
+- `tests/test_VIZ_figures.py -m slow` запускался только `-k report_rebuild`; полный slow не гонялся.
+- `git diff --stat 92979cb -- tests/_facts.py tests/test_VIS06.py tests/test_VIS07.py` — пусто (откат полный).
 
 ### Расхождения / что осталось
 
