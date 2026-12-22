@@ -529,13 +529,17 @@ def test_vis198_figures_report_manifests():
         assert man.get('tool_sha256') == tool_sha == TOOL_SHA, slug
         assert man.get('notebook_sha256') == nb_sha, slug
         assert man.get('cache_key') == figbuild._cache_key(nb_sha, req_sha, tool_sha, man['docker_image_id']), slug
-    for rel in ('reports/viz-figures.json', 'tests/fixtures/viz-figures-baseline.json'):
-        # VIS-26: отчёт и baseline пересобраны штатно и зафиксированы в VIS26_POST (подмена — красная)
-        assert (ROOT / rel).read_bytes() == _git_bytes('show', f'{VIS26_POST}:{rel}'), rel
+    # baseline — байт-в-байт VIS26_POST; отчёт VIS-26 пакет 4, круг 2 пересобран штатно по новому манифесту l04
+    # (уточнение №2: новые ссылки c8/c60/c97, fingerprint 8b878a4b…caa8, подмена — красная)
+    assert (ROOT / 'tests/fixtures/viz-figures-baseline.json').read_bytes() == \
+        _git_bytes('show', f'{VIS26_POST}:tests/fixtures/viz-figures-baseline.json')
+    assert hashlib.sha256(REPORT_PATH.read_bytes()).hexdigest() == \
+        'cbbe2ed3de0a388f8e7a4c10b9810e915d3e1b9445799ba3c4b091e072e4e36b'
     sys.path.insert(0, str(TESTS))
     import test_VIZ_figures as viz
     rep = json.loads(REPORT_PATH.read_text(encoding='utf-8'))
-    assert m26._viz_fp(viz) == rep['fingerprint']
+    assert m26._viz_fp(viz) == rep['fingerprint'] == \
+        '8b878a4b34bb915c6fcba4195a62123940be30bb9ae958aab417dd226e66caa8'
     assert rep['totals'] == {'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206,
                              'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
                              'interact_ref_svg': 25, 'svg_files': 1262}, rep['totals']

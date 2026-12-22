@@ -1889,8 +1889,8 @@ def test_inv_vis146_rebuild_only_manifests():
         sys.path.insert(0, str(TESTS))
     import test_VIZ_figures as vizfig
     report = json.loads(REPORT_PATH.read_text(encoding='utf-8'))
-    # отчёт/fingerprint и preview — байт-в-байт базе; пакет 4 переименовал позиционные id фигур l04
-    # (c7→c8, c49→c60, c75→c97; interact c15→c18, c35→c42, c72→c88) — сверяем через имена базы
+    # VIS-26 пакет 4, круг 2: отчёт и preview пересобраны штатно по новому манифесту l04 — сверка строгая,
+    # без нормализации имён (fingerprint 8b878a4b…caa8; preview содержит ссылки c8/c60/c97)
     _sp26 = importlib.util.spec_from_file_location('vis26_master_for_09f', str(TESTS / 'test_VIS26.py'))
     _m26 = importlib.util.module_from_spec(_sp26)
     _sp26.loader.exec_module(_m26)
@@ -1902,30 +1902,7 @@ def test_inv_vis146_rebuild_only_manifests():
     spec = importlib.util.spec_from_file_location('build_preview_vis09f', str(FIG / 'viz' / 'build_preview.py'))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    _orig_aspect = mod.figure_aspect
-
-    def _pilot_base():
-        out = []
-        for slug in list(mod.PACKAGE) + list(mod.PILOT):
-            if slug == 'l04':
-                mm = json.loads(_git_text(f'{PRE_F2}:figures/l04/manifest.json'))
-            else:
-                mm = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
-            out.append((slug, mm.get('lesson') or '', mm.get('figures') or []))
-        return out
-
-    def _aspect_norm(p):
-        p = Path(p)
-        if p.parent.name == 'l04' and not p.is_file():
-            name = p.name
-            for old, new in (('c7', 'c8'), ('c49', 'c60'), ('c75', 'c97')):
-                if name.startswith(old + '-'):
-                    name = new + name[len(old):]
-            p = p.parent / name
-        return _orig_aspect(p)
-
-    mod.load_pilot = _pilot_base
-    mod.figure_aspect = _aspect_norm
+    # VIS-26 пакет 4, круг 2 (уточнение №2): preview.html пересобран штатно по новому манифесту l04 — строгая сверка
     assert (FIG / 'viz' / 'preview.html').read_text(encoding='utf-8') == mod.render()
     for rel in ('figures/viz/preview.html', 'reports/viz-figures.json'):
         base = _git_bytes(f'{PRE_F2}:{rel}')
@@ -2445,7 +2422,7 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
     spec = importlib.util.spec_from_file_location('build_preview_vis09f', str(FIG / 'viz' / 'build_preview.py'))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    assert (FIG / 'viz' / 'preview.html').read_text(encoding='utf-8') == facts.preview_render_normalized(mod)
+    assert (FIG / 'viz' / 'preview.html').read_text(encoding='utf-8') == mod.render()
     for rel in ('reports/viz-figures.json', 'figures/viz/preview.html'):
         base = _git_bytes(f'{PRE_F2}:{rel}')
         assert base is not None and hashlib.sha256(base).hexdigest() != \

@@ -672,8 +672,8 @@ def test_vis190_new_figures(built_site):
     report = json.loads((ROOT / 'reports' / 'viz-figures.json').read_text(encoding='utf-8'))
     preview = (FIG / 'viz' / 'preview.html').read_text(encoding='utf-8')
     prev_mod = _mod('bp_vis25', FIG / 'viz' / 'build_preview.py')
-    # preview.html байт-в-байт базе; manifest l04 после пакета 4 переименовал позиционные id фигур — render с именами базы
-    assert preview == __import__('_facts').preview_render_normalized(prev_mod), 'preview.html != render()'
+    # VIS-26 пакет 4, круг 2: preview пересобран штатно — строгая сверка без нормализации
+    assert preview == prev_mod.render(), 'preview.html != render()'
     assert _vis190_problems(man, report, preview) == [], _vis190_problems(man, report, preview)[:10]
     # отпечаток отчёта == пересчёту
     viz = _mod('viz_vis25', TESTS / 'test_VIZ_figures.py')

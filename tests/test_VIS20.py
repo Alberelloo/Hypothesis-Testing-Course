@@ -1061,7 +1061,8 @@ def test_vis171_reading_deck_cells_layer_manifests(built_site):
     prev = importlib.util.spec_from_file_location('bp_vis20_rebase', str(FIG / 'viz' / 'build_preview.py'))
     prevmod = importlib.util.module_from_spec(prev)
     prev.loader.exec_module(prevmod)
-    assert (FIG / 'viz' / 'preview.html').read_text(encoding='utf-8') == facts20.preview_render_normalized(prevmod)
+    # VIS-26 пакет 4, круг 2: preview пересобран штатно — строгая сверка без нормализации
+    assert (FIG / 'viz' / 'preview.html').read_text(encoding='utf-8') == prevmod.render()
     # чужие ноутбуки (кроме 02/16 — VIS-20 и 06/10/17 — VIS-17) байт-равны BASE
     nbs = sorted(COURSE.glob('*/lecture.ipynb')) + sorted(COURSE.glob('*/practice.ipynb'))
     assert len(nbs) == 24

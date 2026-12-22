@@ -143,7 +143,6 @@ ALLOWED_RX = [
     r'^reports/(coder|tester|reviewer)-VIS-26(?:-16|-03|-04)?\.md$',
     r'^reports/cycles/VIS-26(?:-16|-03|-04)?-.*\.json$',
     r'^tests/test_B04\.py$', r'^tests/test_Q11\.py$',
-    r'^tests/test_VIS27\.py$', r'^tests/test_VIS28\.py$',
 ]
 FORBIDDEN_PATHS = [
     'course_viz/core.py', 'course_viz/archetypes.py', 'figures/runner.py', 'figures/restyle.py',
@@ -1051,32 +1050,9 @@ def test_vis153_report_baselines_preview(built_site, monkeypatch):
         for key, want in pilot['lessons'][slug].items():
             assert cur.get(key) == want, (slug, key, cur.get(key), want)
     assert pilot['lessons']['l06']['aspect_non_d3'] == 5
-    # превью == render(), 68/65; manifest l04 после пакета 4 переименовал позиционные id фигур — render с базовыми именами
+    # превью == render(), 68/65 (VIS-26 пакет 4, круг 2: preview пересобран штатно — строгая сверка без нормализации)
     mod = _load_mod('build_preview_vis17', FIG / 'viz' / 'build_preview.py')
     html_text = PREVIEW_HTML.read_text(encoding='utf-8')
-    _orig_aspect = mod.figure_aspect
-
-    def _pilot_base():
-        out = []
-        for slug in list(mod.PACKAGE) + list(mod.PILOT):
-            mm = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
-            if slug == 'l04':
-                mm = m26._norm_l04_for_fp(mm)
-            out.append((slug, mm.get('lesson') or '', mm.get('figures') or []))
-        return out
-
-    def _aspect_norm(p):
-        p = Path(p)
-        if p.parent.name == 'l04' and not p.is_file():
-            name = p.name
-            for old, new in (('c7', 'c8'), ('c49', 'c60'), ('c75', 'c97')):
-                if name.startswith(old + '-'):
-                    name = new + name[len(old):]
-            p = p.parent / name
-        return _orig_aspect(p)
-
-    mod.load_pilot = _pilot_base
-    mod.figure_aspect = _aspect_norm
     assert html_text == mod.render(), 'preview.html != render()'
     vis06 = _load_mod('vis06_vis17', TESTS / 'test_VIS06.py')
     pm = vis06.preview_manifests()

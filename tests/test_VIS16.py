@@ -378,29 +378,7 @@ def test_inv_vis143_report_and_preview_consistent(built_site):
     }, report['totals']
     mod = _load_module('build_preview_vis16', FIG / 'viz' / 'build_preview.py')
     html_text = PREVIEW_HTML.read_text(encoding='utf-8')
-    _orig_aspect = mod.figure_aspect
-
-    def _pilot_base():
-        out = []
-        for slug in list(mod.PACKAGE) + list(mod.PILOT):
-            mm = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
-            if slug == 'l04':
-                mm = m26._norm_l04_for_fp(mm)
-            out.append((slug, mm.get('lesson') or '', mm.get('figures') or []))
-        return out
-
-    def _aspect_norm(p):
-        p = Path(p)
-        if p.parent.name == 'l04' and not p.is_file():
-            name = p.name
-            for old, new in (('c7', 'c8'), ('c49', 'c60'), ('c75', 'c97')):
-                if name.startswith(old + '-'):
-                    name = new + name[len(old):]
-            p = p.parent / name
-        return _orig_aspect(p)
-
-    mod.load_pilot = _pilot_base
-    mod.figure_aspect = _aspect_norm
+    # VIS-26 пакет 4, круг 2 (уточнение №2): preview.html пересобран штатно; сверка строгая, без нормализации имён
     assert html_text == mod.render()
     vis06 = _load_module('vis06_vis16', TESTS / 'test_VIS06.py')
     pm = vis06.preview_manifests()
@@ -707,7 +685,6 @@ VIS16_ALLOWED_RX = [
     r'^reports/(?:coder|tester|reviewer)-VIS-26(?:-16|-03|-04)?\.md$',
     r'^reports/cycles/VIS-26(?:-16|-03|-04)?-.*\.json$',
     r'^tests/test_B04\.py$', r'^tests/test_Q11\.py$',
-    r'^tests/test_VIS27\.py$', r'^tests/test_VIS28\.py$',
 ]
 GUARD_ALLOWED = {
     'tests/test_ENV01.py': {'var:ALLOWED_RX'},
@@ -733,15 +710,11 @@ GUARD_ALLOWED = {
         'fn:test_vis87_pins_rebased_not_weakened', 'fn:test_vis84_detectors_mutants_are_caught',
         'fn:test_vis85_detectors_mutants_are_caught', 'fn:test_vis86_detectors_mutants_are_caught',
         'fn:test_vis87_detectors_weakening_is_caught'},
-    'tests/test_VIS07.py': {'var:VIOLATION_LIMITS', 'fn:test_inv_vis67_report_baselines_preview_consistent',
-                            # VIS-26 (пакет 4): fingerprint через _facts.report_fingerprint() — нормализация имён l04
-                            'fn:vis67_report_problems'},
+    'tests/test_VIS07.py': {'var:VIOLATION_LIMITS', 'fn:test_inv_vis67_report_baselines_preview_consistent'},
     'tests/test_VIS08a.py': {'var:TOOL_SHA', 'fn:test_inv_vis95_manifests_fresh_and_tool_sha',
                              'fn:test_inv_vis93_base64_moved_to_assets',
                              'fn:test_inv_vis96_report_baselines_preview',
                              'fn:test_inv_vis96_rebaselines_exact_not_weakened',
-                             # VIS-26 (пакет 4): детектор VIS-96 — fingerprint через _facts, превью l04 нормализовано
-                             'fn:test_inv_vis96_detector_stale_report_or_preview_caught',
                              # VIS-20: VIS-97 допуск VIS20-sha, VIS-99 53/36 + новые 02/16-ячейки
                              'fn:_vis99_slideshow_problems',
                              'fn:test_inv_vis97_core_layer_and_sources',

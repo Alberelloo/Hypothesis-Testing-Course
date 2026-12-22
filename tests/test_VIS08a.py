@@ -747,7 +747,7 @@ def test_inv_vis96_report_baselines_preview():
     viz = _load_vizfig()
     manifests = viz.load_manifests()
     report = _report()
-    # отчёт/fingerprint байт-в-байт базе; manifest l04 переименовал позиционные id фигур (пакет 4) — _facts нормализует
+    # VIS-26 пакет 4, круг 2: отчёт пересобран штатно по новому манифесту l04 — fingerprint строго по факту
     assert __import__('_facts').report_fingerprint() == report['fingerprint']
     assert viz.manifest_totals(manifests) == report['totals']
     # VIS-18: итоги — из _facts (пересчёт по 24 манифестам); значения нарушений — не литералом:
@@ -767,19 +767,18 @@ def test_inv_vis96_report_baselines_preview():
         for key, want in pilot_baseline['lessons'][slug].items():
             assert cur.get(key) == want, (slug, key, cur.get(key), want)
     html_text = PREVIEW_HTML.read_text(encoding='utf-8')
-    facts = __import__('_facts')
-    html_norm = facts.preview_text_normalized(html_text)
+    # VIS-26 пакет 4, круг 2 (уточнение №2): preview пересобран штатно — строгие проверки без нормализации имён
     for slug in ('l01', 'l02', 'l04', 'l05', 'l06', 'l07', 'l09'):
         manifest = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
         for fig in manifest.get('figures') or []:
             for side in ('light', 'dark'):
-                assert f'../{slug}/{fig[side]}' in html_norm, (slug, fig['cell'], side)
+                assert f'../{slug}/{fig[side]}' in html_text, (slug, fig['cell'], side)
     vis06 = _load_vis06()
     spec = importlib.util.spec_from_file_location('build_preview_vis08a', str(FIG / 'viz' / 'build_preview.py'))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    assert html_text == facts.preview_render_normalized(mod)
-    assert vis06.preview_problems(html_norm, PREVIEW_HTML.parent, vis06.preview_manifests()) == []
+    assert html_text == mod.render()
+    assert vis06.preview_problems(html_text, PREVIEW_HTML.parent, vis06.preview_manifests()) == []
 
 
 def test_inv_vis96_detector_stale_report_or_preview_caught():
@@ -790,7 +789,7 @@ def test_inv_vis96_detector_stale_report_or_preview_caught():
     bad['fingerprint'] = '0' * 64
     assert __import__('_facts').report_fingerprint() != bad['fingerprint']
     vis06 = _load_vis06()
-    html_text = __import__('_facts').preview_text_normalized(PREVIEW_HTML.read_text(encoding='utf-8'))
+    html_text = PREVIEW_HTML.read_text(encoding='utf-8')
     problems = vis06.preview_problems(html_text, PREVIEW_HTML.parent, vis06.preview_manifests())
     assert problems == []
     # пропавшая пара превью — красный (детектор VIS-51 сохранён)

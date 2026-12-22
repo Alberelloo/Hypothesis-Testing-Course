@@ -895,35 +895,8 @@ def test_vis196_01_boundaries():
         assert bf.split('/')[-1].replace('c46__', 'c58__') == nf.split('/')[-1], (bf, nf)
         b = subprocess.run(['git', 'show', f'{VIS26_BASE}:{bf}'], cwd=ROOT, capture_output=True).stdout
         assert (ROOT / nf).read_bytes() == b, f'{bf} -> {nf} не байт-в-байт'
-    # превью == генератору (превью байт-в-байт PKG_BASE; пакет 4 переименовал позиционные id фигур l04
-    # c7→c8, c49→c60, c75→c97 — рендер сверяем по манифесту l04 с именами базы и новыми файлами)
+    # превью == генератору (VIS-26 пакет 4, круг 2: preview пересобран штатно по новому манифесту l04 — строгая сверка)
     prev_mod = _mod('bp_vis26_01', FIG / 'viz' / 'build_preview.py')
-    orig_aspect = prev_mod.figure_aspect
-
-    def _norm_pilot():
-        out = []
-        for slug in list(prev_mod.PACKAGE) + list(prev_mod.PILOT):
-            if slug == 'l04':
-                raw_l04 = subprocess.run(['git', 'show', f'{VIS26_BASE}:figures/l04/manifest.json'],
-                                         cwd=ROOT, capture_output=True).stdout
-                mm = json.loads(raw_l04.decode('utf-8'))
-            else:
-                mm = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
-            out.append((slug, mm.get('lesson') or '', mm.get('figures') or []))
-        return out
-
-    def _norm_aspect(p):
-        p = Path(p)
-        if p.parent.name == 'l04' and not p.is_file():
-            name = p.name
-            for old, new in (('c7', 'c8'), ('c49', 'c60'), ('c75', 'c97')):
-                if name.startswith(old + '-'):
-                    name = new + name[len(old):]
-            p = p.parent / name
-        return orig_aspect(p)
-
-    prev_mod.load_pilot = _norm_pilot
-    prev_mod.figure_aspect = _norm_aspect
     assert (FIG / 'viz' / 'preview.html').read_text(encoding='utf-8') == prev_mod.render()
     # assert'ы ре-бейзлайн-узлов не уменьшены
     m26 = _m26()

@@ -997,9 +997,8 @@ def test_vis181_legends_outside_static(built_site):
     assert report['violations']['duplicate_static_interact'] == 9
     mod = importlib.util.module_from_spec(importlib.util.spec_from_file_location('bp22', str(FIG / 'viz' / 'build_preview.py')))
     importlib.util.spec_from_file_location('bp22', str(FIG / 'viz' / 'build_preview.py')).loader.exec_module(mod)
-    # preview байт-в-байт базе: render с манифестом l04, возвращённым к базовым именам фигур
-    assert (FIG / 'viz' / 'preview.html').read_text(encoding='utf-8') == \
-        __import__('_facts').preview_render_normalized(mod)
+    # VIS-26 пакет 4, круг 2: preview пересобран штатно — строгая сверка без нормализации
+    assert (FIG / 'viz' / 'preview.html').read_text(encoding='utf-8') == mod.render()
     # --- детекторы: старый SVG χ² (HEAD до VIS-22) — красный
     old = _git_text('c57cdd0', 'figures/l02/JNAjYPDtFpqr-light.svg')
     assert old is not None

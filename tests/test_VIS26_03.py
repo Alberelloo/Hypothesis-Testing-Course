@@ -873,17 +873,21 @@ def test_vis195_03_production(built_site):
             cur_b = (ROOT / rel).read_bytes()
             assert hashlib.sha256(cur_b).hexdigest() == f[f'{side_key}_sha256'], rel
             assert cur_b == _git_bytes(PKG_BASE, rel), f'{rel}: не байт-в-байт PKG_BASE'
-    for rel in ('reports/viz-figures.json', 'figures/viz/preview.html',
-                'tests/fixtures/viz-figures-baseline.json'):
+    for rel in ('tests/fixtures/viz-figures-baseline.json',):
         assert (ROOT / rel).read_bytes() == _git_bytes(PKG_BASE, rel), f'{rel}: не байт-в-байт PKG_BASE'
+    # VIS-26 пакет 4, круг 2 (уточнение №2): отчёт и preview пересобраны штатно по новому манифесту l04;
+    # fingerprint считается строго по фактическим манифестам (без нормализации имён)
     report = json.loads((ROOT / 'reports' / 'viz-figures.json').read_text(encoding='utf-8'))
+    assert hashlib.sha256((ROOT / 'reports' / 'viz-figures.json').read_bytes()).hexdigest() == \
+        'cbbe2ed3de0a388f8e7a4c10b9810e915d3e1b9445799ba3c4b091e072e4e36b'
+    assert hashlib.sha256((ROOT / 'figures' / 'viz' / 'preview.html').read_bytes()).hexdigest() == \
+        'd19993bcdfb74d4e0a1f10a78f35600e6da8dbea44c5bbd1500ae7d07adb829d'
     assert report['totals'] == {'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206,
                                 'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
                                 'interact_ref_svg': 25, 'svg_files': 1262}, report['totals']
     assert (report.get('violations') or {}).get('aspect_non_d3') == {'static': 141, 'interact': 375}
-    # fingerprint отчёта байт-в-байт PKG_BASE; манифест l04 переименован пакетом 4 (позиционные id фигур) —
-    # сверяем через нормализованные имена (m26._norm_l04_for_fp)
-    assert report['fingerprint'] == _m26()._viz_fp(viz)
+    assert report['fingerprint'] == _m26()._viz_fp(viz) == \
+        '8b878a4b34bb915c6fcba4195a62123940be30bb9ae958aab417dd226e66caa8'
     # ADR
     assert _facts.adr_revision(47) == 20 and _facts.adr_revision(34) == 14
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
@@ -960,7 +964,9 @@ ALLOWED_DIFF_RX = [
     r'^tests/(test_VIS26|test_VIS26_01|test_VIS26_16|test_VIS26_03|test_VIS26_04|test_AI_core_untouched|test_VIS08a|'
     r'test_VIS09b|test_VIS09c|test_VIS09e|test_VIS09f|test_VIS11|test_VIS13|test_VIS16|test_VIS17|test_VIS18|'
     r'test_VIS19|test_VIS20|test_VIS22|test_VIS25|test_VIS27|test_VIS28|test_ENV67|test_B04|test_Q11|test_VIS15|'
-    r'test_ENV31|test_VIS06|test_VIS07|_facts)\.py$',
+    r'test_ENV31)\.py$',
+    # VIS-26 пакет 4, круг 2 (уточнение №2): reports/viz-figures.json и figures/viz/preview.html пересобраны штатно
+    r'^reports/viz-figures\.json$', r'^figures/viz/preview\.html$',
     r'^tests/README\.md$',
     r'^reports/(coder|tester|reviewer)-VIS-26(-03|-04)?\.md$',
     r'^reports/cycles/VIS-26(-03|-04)?-round-\d+\.json$',
@@ -1050,6 +1056,11 @@ def test_vis196_03_boundaries():
         [x for x in frozen if x.startswith('figures/l04/') and x != 'figures/l04/manifest.json'
          and not _l04_rename(x)]
     frozen = [x for x in frozen if not _l04_rename(x)]
+    # VIS-26 пакет 4, круг 2 (уточнение №2): figures/viz/preview.html пересобран штатно по новому манифесту l04
+    assert 'figures/viz/preview.html' in frozen
+    assert hashlib.sha256((ROOT / 'figures/viz/preview.html').read_bytes()).hexdigest() == \
+        'd19993bcdfb74d4e0a1f10a78f35600e6da8dbea44c5bbd1500ae7d07adb829d'
+    frozen = [x for x in frozen if x != 'figures/viz/preview.html']
     assert frozen == ['figures/l03/manifest.json', 'figures/l04/manifest.json'], \
         f'замороженные пути тронуты: {frozen}'
     # манифест l03: изменились только notebook_sha256/cache_key

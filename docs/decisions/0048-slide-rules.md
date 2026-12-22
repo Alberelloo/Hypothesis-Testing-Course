@@ -545,7 +545,13 @@ INSERTED_CELL_IDS +22; 04 — не ядро (`CORE_KEYS`, но не `ADR_CORE`).
 (`figures/build.py --lesson 04`, Docker `course-tests`): 6 figures / 3 interact; изменились `notebook_sha256`,
 `cache_key`, переименование позиционных id фигур (static c7→c8, c49→c60, c75→c97; interact c15→c18, c35→c42,
 c72→c88 — контент байт-в-байт, уточнение формана 65ee7be) и тайминги `interact[*].t_first/t_frames`;
-`numbers.md`, `reports/viz-figures.json`, baseline, preview, `tool_sha256` (`732dc7b6…1458`) — байт-в-байт `92979cb`.
+`numbers.md`, baseline, `tool_sha256` (`732dc7b6…1458`) — байт-в-байт `92979cb`. **Круг 2 (уточнение формана №2):**
+`reports/viz-figures.json` и `figures/viz/preview.html` пересобраны штатно по новому манифесту l04 (slow
+`report_rebuild` + `build_preview.py`): preview ссылается на фактические `c8`/`c60`/`c97` (сырой
+`preview_problems == []`), report sha `cbbe2ed3…e36b`, preview sha `d19993bc…829d`, fingerprint `8b878a4b…caa8`
+(totals 212/206/6/35/400/25/1262 и aspect 141/375 не изменились). Нормализация имён l04 в `tests/_facts.py`
+и правки `tests/test_VIS06.py`/`test_VIS07.py` откачены; из §8-whitelist VIS-196.04 ратифицирован только
+`tests/test_ENV31.py` (пин l04 interact c42).
 
 **Решения.** Р1: `c76` (tc 2787), `c78` (H3 не с первой строки; tc 2140) и `c79` (H2 не с первой строки) в
 колоду не входят — иначе overflow; три блока покрыты по `title` новыми md-слайдами, `section` наследует

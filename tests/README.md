@@ -815,9 +815,14 @@ HEAD — 0; лёгкий контур зелёный (8 тестов `test_VIS27
 - Манифест l04 перевыгнан штатно (`figures/build.py --lesson 04`, Docker `course-tests`, TEMP `site_out/v26t`):
   6 figures / 3 interact; **факт (уточнение формана 65ee7be, вариант A)**: у фигурных ячеек 04 нет `metadata.id` →
   runner именует их позиционно, вставка 22 md сдвинула id: static c7→c8, c49→c60, c75→c97; interact c15→c18,
-  c35→c42, c72→c88. Содержимое 12 static SVG + 126 файлов interact + ref + `numbers.md` + `reports/viz-figures.json` +
-  baseline + preview — байт-в-байт `PKG_BASE='92979cb'` (все sha те же); изменились `notebook_sha256`
-  (`7ac02f7d…8327`), `cache_key` (`e66127f5…c9b`), имена файлов/`cell` и тайминги interact; `tool_sha256` прежний.
+  c35→c42, c72→c88. Содержимое 12 static SVG + 126 файлов interact + ref + `numbers.md` + baseline — байт-в-байт
+  `PKG_BASE='92979cb'` (все sha те же); изменились `notebook_sha256` (`7ac02f7d…8327`), `cache_key` (`e66127f5…c9b`),
+  имена файлов/`cell` и тайминги interact; `tool_sha256` прежний. **Круг 2 (уточнение формана №2):**
+  `reports/viz-figures.json` и `figures/viz/preview.html` пересобраны штатно по новому манифесту l04 (preview —
+  ссылки на фактические `c8`/`c60`/`c97`, сырой `preview_problems == []`; report sha `cbbe2ed3…e36b`, preview sha
+  `d19993bc…829d`, fingerprint `8b878a4b…caa8`; totals 212/206/6/35/400/25/1262 и aspect 141/375 не изменились;
+  baseline не менялся). Нормализация имён l04 в `_facts.py`/`test_VIS06.py`/`test_VIS07.py` откачена; из §8-whitelist
+  VIS-196.04 ратифицирован только `tests/test_ENV31.py` (пин l04 interact c42).
 - Chrome-замер 04 (1280×900): 23 слайда, layouts 1/22/0/0, over = ∅, `SHRUNK_OK_04 = {}` (все body 32px / title
   48px), `FILL_DEBT_04` — 19 не-title слайдов `{1,2,3,5,6,7,8,9,10,11,12,13,14,15,16,18,19,20,21}`, минимум 0.186
   на слайде 14, `minNonScript = 20`, `bodyClientWidth = 1824`, dots 23, «N / 23», block-label == section; пилотные

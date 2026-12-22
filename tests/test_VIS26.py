@@ -682,7 +682,8 @@ def _unshift04_name(s):
 
 def _norm_l04_for_fp(m):
     """Манифест l04: позиционные id фигур переименованы пакетом 4 (c7→c8, c49→c60, c75→c97; c15→c18, c35→c42,
-    c72→c88), а отчёт viz-figures.json (и его fingerprint) — байт-в-байт PKG_BASE. Возвращает копию с именами базы."""
+    c72→c88). Возвращает копию с именами базы — только для сравнения содержимого с базовым манифестом
+    (fingerprint/preview считаются строго по фактическим именам; круг 2)."""
     out = copy.deepcopy(m)
     for f in out.get('figures') or []:
         f['cell'] = _UNSHIFT04.get(f.get('cell'), f.get('cell'))
@@ -699,8 +700,8 @@ def _norm_l04_for_fp(m):
 
 
 def _viz_fp(viz):
-    return viz.fingerprint_of([(s, d, (_norm_l04_for_fp(m) if s == 'l04' else m))
-                               for s, d, m in viz.load_manifests()])
+    """Fingerprint отчёта по 24 манифестам (строго, без нормализации имён; VIS-26 пакет 4, круг 2)."""
+    return viz.fingerprint_of(viz.load_manifests())
 
 
 def _strip_t(o):

@@ -316,27 +316,15 @@ def _unshift_str(s):
     return re.sub(r'(?<![0-9A-Za-z])c8(?![0-9])', 'c7', s)
 
 
-def _norm_l04_for_fp(m):
-    """Копия манифеста l04 с именами позиционных id фигур, возвращёнными к PKG_BASE (для fingerprint отчёта:
-    отчёт байт-в-байт PKG_BASE, а его fingerprint считается по cell/именам файлов/sha)."""
-    out = copy.deepcopy(m)
-    for f in out.get('figures') or []:
-        f['cell'] = _UNSHIFT_CELL.get(f.get('cell'), f.get('cell'))
-        f['light'] = _unshift_str(f.get('light', ''))
-        f['dark'] = _unshift_str(f.get('dark', ''))
-    for e in out.get('interact') or []:
-        e['cell'] = _UNSHIFT_CELL.get(e.get('cell'), e.get('cell'))
-        for fr in e.get('frames') or []:
-            fr['files'] = {k: _unshift_str(v) for k, v in (fr.get('files') or {}).items()}
-        if e.get('ref'):
-            e['ref']['light'] = _unshift_str(e['ref'].get('light', ''))
-            e['ref']['dark'] = _unshift_str(e['ref'].get('dark', ''))
-    return out
+# Круг 2 (уточнение формана №2): отчёт и preview пересобраны штатно по новому манифесту l04
+# (fingerprint 8b878a4b…caa8; ссылки preview — на фактические c8/c60/c97). Проверки строгие, без нормализации имён.
+REPORT_SHA = 'cbbe2ed3de0a388f8e7a4c10b9810e915d3e1b9445799ba3c4b091e072e4e36b'
+PREVIEW_SHA = 'd19993bcdfb74d4e0a1f10a78f35600e6da8dbea44c5bbd1500ae7d07adb829d'
+REPORT_FP = '8b878a4b34bb915c6fcba4195a62123940be30bb9ae958aab417dd226e66caa8'
 
 
 def _viz_fp(viz):
-    ms = [(s, d, (_norm_l04_for_fp(m) if s == 'l04' else m)) for s, d, m in viz.load_manifests()]
-    return viz.fingerprint_of(ms)
+    return viz.fingerprint_of(viz.load_manifests())
 
 
 def _strip_t(o):
@@ -626,9 +614,12 @@ def test_vis194_04_texts_composition_figures(built_site):
     (sha/tc/bold-лид/без ATX/пункты 2–5/якорь after); NUM_SOURCES 98 токенов подтверждены source/outputs базовых
     ячеек, лишних нет; новых фигур нет (манифест l04: 6 figures / 3 interact, содержимое figures/interact == PKG_BASE
     после обратного переименования позиционных id c7→c8, c49→c60, c75→c97, c15→c18, c35→c42, c72→c88; sha те же);
-    числа/отчёты/baseline/preview — байт-в-байт. Детекторы: подмена числа/тезиса, удаление пункта, 6 пунктов, ATX,
-    лишняя/снятая метка, сдвинутый якорь, чужая sha — красные."""
+    числа/отчёты/baseline/preview — байт-в-байт. Круг 2: reports/viz-figures.json и preview.html пересобраны штатно
+    (REPORT_SHA/PREVIEW_SHA, fingerprint 8b878a4b…caa8, ссылки preview на c8/c60/c97; numbers.md и baseline байт-в-байт
+    PKG_BASE). Детекторы: подмена числа/тезиса, удаление пункта, 6 пунктов, ATX, лишняя/снятая метка, сдвинутый
+    якорь, чужая sha — красные."""
     m26 = _m26()
+    viz = _mod('viz_vis26_04_194', TESTS / 'test_VIZ_figures.py')
     _, _manifest, datas = m26._env(built_site)
     d = datas['l04']
     slides = d['deck']['slides']
@@ -674,10 +665,20 @@ def test_vis194_04_texts_composition_figures(built_site):
             assert hashlib.sha256(cur_b).hexdigest() == sha, rel
             old_rel = f'figures/l04/{_unshift_str(name)}'
             assert cur_b == _git_bytes(PKG_BASE, old_rel), f'{rel}: не байт-в-байт {old_rel}'
-    for rel in ('figures/l04/numbers.md', 'reports/viz-figures.json', 'figures/viz/preview.html',
-                'tests/fixtures/viz-figures-baseline.json'):
+    for rel in ('figures/l04/numbers.md', 'tests/fixtures/viz-figures-baseline.json'):
         assert (ROOT / rel).read_bytes() == _git_bytes(PKG_BASE, rel), f'{rel}: не байт-в-байт PKG_BASE'
+    # отчёт и preview пересобраны штатно (круг 2): новые sha; сырой preview_problems == [] (ссылки на c8/c60/c97)
+    assert hashlib.sha256((ROOT / 'reports' / 'viz-figures.json').read_bytes()).hexdigest() == REPORT_SHA
+    assert hashlib.sha256((ROOT / 'figures' / 'viz' / 'preview.html').read_bytes()).hexdigest() == PREVIEW_SHA
+    prev_text = (ROOT / 'figures' / 'viz' / 'preview.html').read_text(encoding='utf-8')
+    assert '../l04/c8-light.svg' in prev_text and '../l04/c8-dark.svg' in prev_text
+    assert '../l04/c7-light.svg' not in prev_text and '../l04/c7-dark.svg' not in prev_text
+    assert '../l04/c60-light.svg' in prev_text and '../l04/c97-light.svg' in prev_text
+    vis06 = _mod('vis06_vis26_04_194', TESTS / 'test_VIS06.py')
+    assert vis06.preview_problems(prev_text, FIG / 'viz', vis06.preview_manifests()) == [], \
+        'сырой preview_problems != [] (ссылки preview на фактические файлы l04)'
     report = json.loads((ROOT / 'reports' / 'viz-figures.json').read_text(encoding='utf-8'))
+    assert report['fingerprint'] == REPORT_FP == _viz_fp(viz)
     assert report['totals'] == {'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206,
                                 'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
                                 'interact_ref_svg': 25, 'svg_files': 1262}, report['totals']
@@ -923,15 +924,21 @@ def test_vis195_04_production(built_site):
             assert hashlib.sha256(cur_b).hexdigest() == sha, rel
             old_rel = f'figures/l04/{_unshift_str(name)}'
             assert cur_b == _git_bytes(PKG_BASE, old_rel), f'{rel}: не байт-в-байт {old_rel}'
-    for rel in ('figures/l04/numbers.md', 'reports/viz-figures.json', 'figures/viz/preview.html',
-                'tests/fixtures/viz-figures-baseline.json'):
+    for rel in ('figures/l04/numbers.md', 'tests/fixtures/viz-figures-baseline.json'):
         assert (ROOT / rel).read_bytes() == _git_bytes(PKG_BASE, rel), f'{rel}: не байт-в-байт PKG_BASE'
+    # отчёт и preview пересобраны штатно (круг 2, уточнение №2): новые sha/fingerprint, ссылки l04 — на c8/c60/c97
+    assert hashlib.sha256((ROOT / 'reports' / 'viz-figures.json').read_bytes()).hexdigest() == REPORT_SHA
+    assert hashlib.sha256((ROOT / 'figures' / 'viz' / 'preview.html').read_bytes()).hexdigest() == PREVIEW_SHA
+    prev_text = (ROOT / 'figures' / 'viz' / 'preview.html').read_text(encoding='utf-8')
+    assert '../l04/c8-light.svg' in prev_text and '../l04/c8-dark.svg' in prev_text
+    assert '../l04/c7-light.svg' not in prev_text and '../l04/c7-dark.svg' not in prev_text
+    assert '../l04/c60-light.svg' in prev_text and '../l04/c97-light.svg' in prev_text
     report = json.loads((ROOT / 'reports' / 'viz-figures.json').read_text(encoding='utf-8'))
     assert report['totals'] == {'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206,
                                 'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
                                 'interact_ref_svg': 25, 'svg_files': 1262}, report['totals']
     assert (report.get('violations') or {}).get('aspect_non_d3') == {'static': 141, 'interact': 375}
-    assert report['fingerprint'] == _viz_fp(viz)
+    assert report['fingerprint'] == REPORT_FP == _viz_fp(viz)
     # ADR
     assert _facts.adr_revision(47) == 20 and _facts.adr_revision(34) == 14
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
@@ -1001,8 +1008,9 @@ ALLOWED_DIFF_RX = [
     r'^docs/decisions/(0047-visual-language|0034-lecture-environment|0048-slide-rules)\.md$',
     r'^tests/(test_VIS26(_01|_16|_03|_04)?|test_AI_core_untouched|test_VIS09b|test_VIS09c|test_VIS09d|test_VIS09e|'
     r'test_VIS09f|test_VIS11|test_VIS13|test_VIS16|test_VIS17|test_VIS18|test_VIS19|test_VIS20|test_VIS22|'
-    r'test_VIS25|test_VIS27|test_VIS28|test_VIS08a|test_B04|test_Q11|test_VIS15|test_ENV31|test_VIS06|test_VIS07|'
-    r'_facts)\.py$',
+    r'test_VIS25|test_VIS27|test_VIS28|test_VIS08a|test_B04|test_Q11|test_VIS15|test_ENV31)\.py$',
+    # VIS-26 пакет 4, круг 2: reports/viz-figures.json и figures/viz/preview.html пересобраны штатно (уточнение №2)
+    r'^reports/viz-figures\.json$', r'^figures/viz/preview\.html$',
     r'^tests/README\.md$',
     r'^reports/(coder|tester|reviewer)-VIS-26-04\.md$',
     r'^reports/cycles/VIS-26-04-round-\d+\.json$',
@@ -1104,6 +1112,10 @@ def test_vis196_04_boundaries():
     assert all(x in expected_changed for x in l04_changed), \
         [x for x in l04_changed if x not in expected_changed][:10]
     frozen = [x for x in frozen if x not in expected_changed]
+    # круг 2 (уточнение №2): preview.html пересобран штатно по новому манифесту l04 — разрешён факт со sha
+    assert 'figures/viz/preview.html' in frozen
+    assert hashlib.sha256((ROOT / 'figures/viz/preview.html').read_bytes()).hexdigest() == PREVIEW_SHA
+    frozen = [x for x in frozen if x != 'figures/viz/preview.html']
     assert frozen == [], f'замороженные пути тронуты: {frozen}'
     # assert'ы ре-бейзлайн-узлов не уменьшены
     for rel in REBASE_NODES_04:

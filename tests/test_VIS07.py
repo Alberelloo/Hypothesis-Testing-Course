@@ -751,8 +751,7 @@ def vis67_report_problems(report, pilot_baseline, preview_text, preview_dir, man
     problems = []
     import test_VIZ_figures as viz
     manifests = viz.load_manifests()
-    # отчёт/fingerprint байт-в-байт базе; manifest l04 переименовал позиционные id фигур (пакет 4) — _facts нормализует
-    if report.get('fingerprint') != __import__('_facts').report_fingerprint():
+    if report.get('fingerprint') != viz.fingerprint_of(manifests):
         problems.append('reports/viz-figures.json: fingerprint != пересчёту по 24 манифестам')
     problems += [f'отчёт: {p}' for p in viz.report_problems(report, manifests)]
     problems += vis67_counter_problems(report, pilot_baseline)
@@ -763,9 +762,7 @@ def vis67_report_problems(report, pilot_baseline, preview_text, preview_dir, man
                 problems.append(f'{slug}.{key}: {cur.get(key)} > предела {limit}')
     pilot = {s: manifests_dict.get(s) for s in PILOT_SLUGS}
     import test_VIS06 as vis06
-    import _facts as _facts07
-    problems += [f'превью: {p}' for p in vis06.preview_problems(
-        _facts07.preview_text_normalized(preview_text), preview_dir, pilot)]
+    problems += [f'превью: {p}' for p in vis06.preview_problems(preview_text, preview_dir, pilot)]
     for slug in PILOT_SLUGS:
         manifest = manifests_dict.get(slug) or {}
         for fig in manifest.get('figures') or []:
@@ -785,8 +782,7 @@ def test_inv_vis67_report_baselines_preview_consistent():
     assert baseline.get('schema') == 1
     assert set(baseline.get('violations') or {}) == {
         'kegel', 'foreign_color', 'aspect_non_d3', 'duplicate_static_interact', 'missing_paragraph'}
-    assert baseline.get('after') in {'VIS-02b', 'VIS-16', 'VIS-17', 'VIS-22', 'VIS-25', 'VIS-26'}, \
-        baseline.get('after')
+    assert baseline.get('after') in {'VIS-02b', 'VIS-16', 'VIS-17', 'VIS-22'}, baseline.get('after')
     import test_VIZ_figures as vizbase
     assert vizbase.ratchet_problems(report['violations'], baseline['violations']) == [], \
         'нарушения выросли против tests/fixtures/viz-figures-baseline.json (VIS-17)'
