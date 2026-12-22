@@ -646,7 +646,8 @@ EXPECTED_TITLES/PRESERVED_LEADS/EXPECTED_WITH_TEXT/EXPECTED_GRID, SHRUNK_OK {16}
   с единственным `text/plain` вида `<function __main__.…>` не сравнивается ни в stored, ни в fresh (stdout,
   plotly-массивы, HTML и обычный text/plain сравниваются); VIS-17 — 5 outputs-only ячеек l10 допускаются при
   неизменном source, мутанты source/metadata — красные, `VIS17_CELL_SHA` (8) и `l10-recursion-steps` на месте.
-- **VIS-202 (стражи не ослаблены):** AST — в 9 ре-бейзлайн-тестах число `def test_` не уменьшилось; детекторы
+- **VIS-202 (стражи не ослаблены):** AST — в 10 ре-бейзлайн-тестах (включая `test_VIS16.py`: пин `render.js` ==
+  `END28='76423b4'`, прочие замороженные пути строгие) число `def test_` не уменьшилось; детекторы
   `test_ENV19_clean_outputs_synthetic`/`_stream_origin` (ENV06), `output_empty`/`empty_outputs`/`_legacy_clean`
   (ENV57c) байт-равны базе; `test_env177_build_drops_empty_outputs`/`test_env177_detector_is_red` на месте;
   l13/widget-кейсы ENV17 и `test_env_80_detector_parent_commit_is_red`; сравнения stdout/plotly/HTML ENV50;
@@ -688,3 +689,6 @@ meaningful/mixed пусты, hidden 0; синтетика фильтра не т
 test_ENV66 — 4 строки диффа в диапазоне); `test_VIS16.py::test_inv_vis148_boundaries_and_frozen_areas` — узкий
 допуск VIS-27: `env/js/render.js` == снимок `END28` (изменён VIS-28), прочие замороженные пути байт-равны BASE
 (`test_VIS17.py::test_vis153` через него зелёный). Детали и логи — `reports/coder-VIS-27.md`.
+**Тестер VIS-27:** AST-проверка VIS-202 расширена на `tests/test_VIS16.py` (10 ре-бейзлайн-тестов, все — без
+уменьшения числа `def test_`) + пин `render.js == END28`; независимый детектор на базе — 1195 в 10 ячейках, на
+HEAD — 0; лёгкий контур зелёный (8 тестов `test_VIS27.py` + целевые); отчёт и логи — `reports/tester-VIS-27.md`.

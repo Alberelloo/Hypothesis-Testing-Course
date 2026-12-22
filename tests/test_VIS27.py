@@ -34,10 +34,10 @@ metadata/execution_count не тронуты; ENV-151 после этого зе
            empty-потоков; ENV57c: legacy_empty == [] и данные == clean_outputs; ENV17: нет 2 мёртвых l10-log
            кейсов, l13/виджет на месте; ENV50: авто-repr функций не сравнивается, остальное сравнивается;
            VIS17: 5 outputs-only l10 принимаются, source/metadata-мутанты красные.
-  VIS-202  test_vis202_rebaseline_kept_tests_and_detectors — AST: в 9 ре-бейзлайн-тестах число `def test_` не
-           уменьшилось; детекторы (ENV06 _stream_origin и синтетика, ENV57c output_empty/empty_outputs/
-           _legacy_clean, l13/widget-кейсы ENV17, сравнения stdout/plotly/HTML ENV50, staticOutputs/185/114/73
-           и 2GdBVwDU2DAP VIS09f, 8 VIS17_CELL_SHA) целы;
+  VIS-202  test_vis202_rebaseline_kept_tests_and_detectors — AST: в 10 ре-бейзлайн-тестах (включая test_VIS16.py:
+           пин render.js == END28) число `def test_` не уменьшилось; детекторы (ENV06 _stream_origin и синтетика,
+           ENV57c output_empty/empty_outputs/_legacy_clean, l13/widget-кейсы ENV17, сравнения stdout/plotly/HTML
+           ENV50, staticOutputs/185/114/73 и 2GdBVwDU2DAP VIS09f, 8 VIS17_CELL_SHA) целы;
            test_vis202_registry_block_and_total — блок VIS-27 из 4 строк, порядок VIS-17 → VIS-22 → VIS-25 →
            VIS-28 → VIS-27 → VIS-18, FROZEN без VIS-27, registry_problems == [], total 474.
 """
@@ -582,7 +582,7 @@ def test_vis198_rebaseline_by_fact(built_site):
 REBASED_TESTS = (
     'tests/test_VIS09f.py', 'tests/test_VIS17.py', 'tests/test_ENV06.py', 'tests/test_ENV57c.py',
     'tests/test_ENV17.py', 'tests/test_ENV50.py', 'tests/test_VIS22.py', 'tests/test_VIS25.py',
-    'tests/test_VIS28.py',
+    'tests/test_VIS28.py', 'tests/test_VIS16.py',
 )
 
 
@@ -602,8 +602,8 @@ def _func_src(src, name):
 
 
 def test_vis202_rebaseline_kept_tests_and_detectors():
-    """VIS-202: в 9 ре-бейзлайн-тестах число test-функций не уменьшилось; синтетика/детекторы и проверки
-    VIS09f/VIS17/ENV06/ENV57c/ENV17/ENV50 на месте."""
+    """VIS-202: в 10 ре-бейзлайн-тестах (включая test_VIS16.py) число test-функций не уменьшилось; синтетика,
+    детекторы и проверки VIS09f/VIS17/ENV06/ENV57c/ENV17/ENV50 на месте; пин render.js в VIS16 — END28."""
     for rel in REBASED_TESTS:
         cur = (ROOT / rel).read_text(encoding='utf-8')
         base = _git_text(BASE_PRE, rel)
@@ -660,6 +660,12 @@ def test_vis202_rebaseline_kept_tests_and_detectors():
     # собственный детектор VIS-197 в этом файле
     own = Path(__file__).read_text(encoding='utf-8')
     assert 'def output_noise_kind' in own and 'PROGRESS_RX' in own and 'SERVICE_REPR_RX' in own
+    # VIS-16/VIS-28-хвост: пин test_VIS16 узкий — render.js обязан быть равен снимку END28 ('76423b4');
+    # прочие замороженные пути остаются строгими (проверяются самим test_VIS16::test_inv_vis148_*).
+    src16 = (ROOT / 'tests/test_VIS16.py').read_text(encoding='utf-8')
+    assert "END28 = '76423b4'" in src16
+    assert (ROOT / 'env/js/render.js').read_bytes() == _git_bytes('show', '76423b4:env/js/render.js')
+    assert 'tests/test_VIS16.py' in REBASED_TESTS
 
 
 def test_vis202_registry_block_and_total():
