@@ -1334,3 +1334,16 @@ VIS-26 (раскатка колод по всем лекциям 01–17, пол
 **0 пунктов-заголовков в боксах** (132 бокса); мутант старого рендера — 2 нарушения. Хвосты VIS-25: `test_ENV66` пины 24→18 (l02), 16→20 (l04); `app.css` +4 — `li:has(.katex):not(:has(.katex-display))`
 overflow-x — l02@390 375/375 over=[] (light+dark), l08@390 только known. `tests/test_VIS28.py` 12 тестов (VIS-199…201), логи: 23 passed / 39 passed / 14 passed / 13 passed; ревьюер PASS.
 Ограничение k=0-в-продолжении — приемлемо (0 в корпусе; VIS-199.1-скан ловит). Белый список `d58cd1e` (470; VIS-28 перед VIS-18). **Дальше:** VIS-27 (tqdm-выводы), затем VIS-26 (раскатка колод).
+
+**VIS-27 закрыт 2026-12-22 (ревью PASS `ca0d6fc`):** outputs-only чистка 10 ячеек: l02 [82] 91→6, [93] 3→2, [102] 403→6, [111] 623→6, [121] 90→2; l10 [20]/[30]/[56] 2→1,
+[61]/[64] 4→2; **1195** элементов шума (1161 tqdm-чанк + 26 CR/затираний + 2 пустых + 2 темпа + 1 warning `Tight layout` + 3 function-repr); source/metadata/id/execution_count
+не тронуты; сводки/PNG/plotly/widget сохранены (0.0454/0.7918/0.792; 0.050/0.830; PNG l02 == базе); **+ outputs `l10-recursion-steps` [33] из `run-outputs.json`** (Figure size
+900x560/1200x450/1150x900; PNG; ENV-151) по решению формана; манифесты: l02 `f6d6eb47…e8ca`/`27842006…668e`, l10 `88ed807a…9052`/`b124248c…f675`; `_manifest_ok=True`,
+`_verify_lesson=[]`; report/baseline byte-equal; чтение 512/508, l02 30/28, l10 25/25, ячеек 149/72, меток 64; `tests/test_VIS27.py` — 8 тестов (VIS-197/198/202 PASS);
+логи: VIS27 8 passed, VIS09f 19 passed, VIS28 12 passed, ENV50 -k 4 passed, VIS17 -k 3 passed, ENV57c 6 passed, VIS22/25 -k 2 passed, ENV06 -k 3 passed, VIS18+ENV01 13 passed,
+AI_core -k vis25 1 passed, ENV17 -k 50 passed, VIS16 -k vis148 2 passed; **хвосты VIS-28 закрыты:** total 474; VIS09f f2/VIS-130 (render.js==END28; identity staticOutputs
+02-22/02-24); VIS28 BASE..END28=76423b4; VIS16 render.js==END28; VIS25::vis191; ENV17::parent_commit_is_red; AST: 10 ре-бейзлайн-тестов без уменьшения; **новый техдолг → VIS-29:**
+test_VIS27 читает ignored `figures/l10/run-outputs.json` (в чистом клоне FileNotFoundError — skip/оракул); `env/build.py::PROGRESS_LINE` не ловит tqdm с desc-префиксом; P4/l13 warnings;
+**замечания:** tqdm в source 27 ячеек остаётся (выбор A; защита VIS-197); l10-скрины кодера невалидны (показывали l02 — тестер переснял); §1.4 спеки (видимость `<function>` в
+чтении l10) не подтверждён — шум был в данных, DOM не менялся. **Остаток бэклога:** VIS-26 (раскатка колод 01–17), VIS-21 (тёмная тема), VIS-23 (l10-2 aspect), VIS-24 (χ² 02-16),
+VIS-29 (техдолг VIS-27).
