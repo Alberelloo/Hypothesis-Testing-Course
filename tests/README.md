@@ -714,6 +714,10 @@ HEAD — 0; лёгкий контур зелёный (8 тестов `test_VIS27
   `aspect_non_d3.static` остаётся 141 (2,9231 ∈ D3 3,0 ± 0,1 — не нарушение); tc слайда 0 — 415 (не 33);
   VIS-130 после marked-колоды l01: 176 stream-слайдов, 74 execute_result text/plain (2 только text/plain),
   113 HTML-выводов на 72 слайдах.
+- Chrome-замер 01 (VIS-194.01, 1280×900, `test_vis194_01_browser_fill_debt`): долг fill < 0,5 зарегистрирован
+  в `FILL_DEBT_01` — 13 слайдов `{1, 2, 5, 7, 10, 13, 14, 19, 21, 22, 23, 24, 25}`, минимум 0.186 (слайд 1);
+  `bodyVar = 32px` у всех (SHRUNK = ∅), переполнений нет (over = ∅), `minNonScript = 20`, dots 26, «N / 26»,
+  block-label == section; порог `fill.min_ratio = 0,5` не понижен. Пилотные реестры 02/16 не расширяются.
 - Ре-бейзлайн: `test_AI_core_untouched.py` (слой VIS-26; ENV-09/ENV-42a-детекторы адресуют базовые позиции через
   `_base_pos_cells`; shared-ячейки ENV-42a по-прежнему принимают source-правку), `test_ENV40.py` (L01_CELL 62→80,
   TOC-пункт 80→106, #head-106, #cell-80, ENV40_CELL=62 для исторического коммита), `_facts`/VIS-18 (deck 504),

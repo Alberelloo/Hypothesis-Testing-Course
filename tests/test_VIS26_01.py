@@ -2,6 +2,8 @@
 25 новых markdown-тезисов, 3 новых code-схемы, 24 метки существующих, 119 ячеек, 52 метки.
 
 Инварианты VIS-193.01…VIS-196.01 (specs/VIS-26.md §5.1–§5.10). Тест не содержит литерала «slides N» (ENV-181).
+Chrome-замер 01 (VIS-194.01, 1280×900): долг fill < 0,5 зарегистрирован как `FILL_DEBT_01` (13 слайдов, минимум 0.186);
+переполнений/ужатий нет; пилотные реестры FILL_BASELINE/SHRUNK_OK/FIGURE_TEXT_DEBT 02/16 не расширяются.
 Факты перевыгонки (расходятся с прогнозом §5.7 — записан факт): id-less ячейка-фигура c48 на базе после 12 вставок
 перед ней получает позиционный id `c60` (fallback figures/runner.py `c<индекс>`), её файлы c60-*.svg байт-в-байт
 равны бывшим c48-*.svg; interact-ячейка c46 → `c58` (кадры байт-в-байт). Старые имена файлов удалены, манифест
@@ -272,6 +274,11 @@ NUM_SOURCES = {
 }
 EXCLUDED_TOKENS = {'0', '1', '2', '3', '4', '5', '6', '0,1'}
 TOKEN_RX = re.compile(r'(?<![\w.,])[−+-]?\d+(?:[ \u00a0]\d{3})*(?:[.,]\d+)?%?')
+# Chrome-замер 01 (1280×900, витрина site_out/vis26/browser-facts.json): fill < 0,5 у 13 слайдов — зарегистрированный
+# долг стиля VIS-26 пакета 1 (пилотные реестры FILL_BASELINE/SHRUNK_OK/FIGURE_TEXT_DEBT 02/16 НЕ расширяются).
+# Минимум fill — слайд 1 (0.186). Переполнений/ужатий нет (over = [], SHRUNK = []).
+FILL_DEBT_01 = frozenset({1, 2, 5, 7, 10, 13, 14, 19, 21, 22, 23, 24, 25})
+FILL_MIN_01 = (1, 0.186)
 
 
 def _src(c):
@@ -569,6 +576,76 @@ def test_vis194_01_texts_numbers_figures():
     c['source'][-1] = c['source'][-1].rstrip('\n') + '\nnp.random.seed(1)\n'
     assert _vis194_01_problems(mut), 'RNG в схеме не пойман'
     assert cell('vis26-01-vars-plot') is not None
+
+
+# ---------------------------------------------------------------- VIS-194.01 (Chrome): долг fill
+
+@pytest.fixture(scope='module')
+def facts26_01(built_site):
+    """Chrome-замер 01 (26 слайдов, 1280×900): факты страницы `_PAGE_JS` test_VIS19 (как facts25 VIS-25)."""
+    v19 = _mod('vis19_for_vis26_01', TESTS / 'test_VIS19.py')
+    env26 = pytest.importorskip('test_ENV26')
+    if not env26._find_browser():
+        pytest.skip('нет headless-браузера')
+    env_dir, _manifest, _datas = _env_m(built_site)
+    facts = {}
+    with env26._static_server(env_dir) as origin:
+        with env26._headless() as cdp:
+            cdp.call('Emulation.setDeviceMetricsOverride',
+                     {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
+            for n in range(26):
+                v19._open_slide(env26, cdp, origin, 'l01', n)
+                facts[str(n)] = env26._evaluate(cdp, v19._PAGE_JS)
+    out = ROOT / 'site_out' / 'vis26'
+    out.mkdir(parents=True, exist_ok=True)
+    (out / 'tester-browser-facts.json').write_text(json.dumps(facts, ensure_ascii=False), encoding='utf-8')
+    return facts
+
+
+def _env_m(built_site):
+    m26 = _m26()
+    return m26._env(built_site)
+
+
+def test_vis194_01_browser_fill_debt(built_site, facts26_01):
+    """VIS-194.01 (Chrome 26 слайдов, 1280×900): порог fill.min_ratio = 0,5 не понижен; долг fill < 0,5 —
+    ровно FILL_DEBT_01 (13 слайдов, минимум 0,186 на слайде 1); переполнений/горизонтального скролла нет;
+    сжатия нет (bodyVar = 32px у всех); видимый текст ≥ N·k (minNonScript = 20); точки 26, «N / 26»,
+    block-label == section. Детекторы: рост долга / ужатие / переполнение — красные."""
+    tokens = json.loads((ROOT / 'design' / 'tokens.json').read_text(encoding='utf-8'))
+    assert tokens['slide']['fill']['min_ratio'] == 0.5, 'порог fill.min_ratio понижен'
+    v19 = _mod('vis19_for_vis26_01_det', TESTS / 'test_VIS19.py')
+    facts = facts26_01
+    assert len(facts) == 26, len(facts)
+    assert Counter(f['layout'] for f in facts.values()) == {'title': 1, 'text': 22, 'hero': 3}
+    assert v19._page_contract_problems({'l01': facts}, tokens, tokens['slide']['font']['min']) == []
+    got_fill = {int(k) for k, f in facts.items()
+                if f['layout'] != 'title' and f['fill'] < tokens['slide']['fill']['min_ratio']}
+    assert got_fill == set(FILL_DEBT_01), sorted(got_fill)
+    fills = {int(k): f['fill'] for k, f in facts.items() if f['layout'] != 'title'}
+    min_k = min(fills, key=fills.get)
+    assert (min_k, round(fills[min_k], 3)) == FILL_MIN_01, (min_k, fills[min_k])
+    assert {f['bodyVar'] for f in facts.values()} == {'32px'}, 'ужатие текста в колоде 01'
+    assert min(f['minNonScript'] for f in facts.values()) == 20
+    assert {f['bodyClientWidth'] for f in facts.values()} == {1824}
+    _env_dir, _manifest, datas = _env_m(built_site)
+    for n in range(26):
+        f = facts[str(n)]
+        assert f['dots'] == 26 and f['numText'] == f'{n + 1} / 26', (n, f.get('dots'), f.get('numText'))
+        assert f['blockText'] == datas['l01']['deck']['slides'][n]['section'], n
+    # детекторы: рост долга (fill < 0,5 вне реестра), ужатие, переполнение — красные
+    mut = copy.deepcopy(facts)
+    mut['3']['fill'] = 0.49
+    grown = {int(k) for k, f in mut.items()
+             if f['layout'] != 'title' and f['fill'] < tokens['slide']['fill']['min_ratio']}
+    assert grown != set(FILL_DEBT_01), 'рост fill-долга вне FILL_DEBT_01 не пойман'
+    mut = copy.deepcopy(facts)
+    mut['3']['bodyVar'] = '28px'
+    assert {f['bodyVar'] for f in mut.values()} != {'32px'}, 'ужатие текста не поймано'
+    mut = copy.deepcopy(facts)
+    mut['3']['indicator'] = True
+    assert v19._page_contract_problems({'l01': mut}, tokens, tokens['slide']['font']['min']), \
+        'переполнение слайда не поймано'
 
 
 # ---------------------------------------------------------------- VIS-195.01: производство 01
