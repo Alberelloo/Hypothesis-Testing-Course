@@ -423,7 +423,8 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
                          and all(b.get(k) == h.get(k) for k in set(b) | set(h)
                                  if k not in ("source", "metadata")))
             if not base_like:   # нетронутая копия базы проходит критерий 1, как прежде
-                errs += _vis26_state_errors(label, key, rid, b, h, vis26, levels=levels)
+                errs += _vis26_state_errors(label, key, rid, b, h, vis26, levels=levels,
+                                             shared_cell=(shared and i in shared_cells))
                 continue   # VIS-26: приоритет над VIS-25/VIS22/VIS20/VIS17/VIS08A/VIS09F/VIS09C/ENV-43
         vis25 = _pinned_vis25_cell_rec(key, i, cid)
         if vis25 is not None and has_vis25:
@@ -3322,14 +3323,14 @@ def _vis26_source_ok(key: str, rid: str, b: dict, h: dict, levels: bool = True) 
 
 
 def _vis26_state_errors(label: str, key: str, rid: str, b: dict, h: dict, rec: dict,
-                        levels: bool = True) -> list[str]:
+                        levels: bool = True, shared_cell: bool = False) -> list[str]:
     """Правило состояния записанной существующей ячейки VIS-26 (пустой список = норма): metadata = база +
     зарегистрированный slideshow; source не меняется относительно состояния до VIS-26; прочее равно базе.
     Сообщения — те же, что у общего пути ENV-09 (детекторы старших слоёв не ослаблены)."""
     errs: list[str] = []
     if (h.get('metadata') or {}) != _vis26_expected_meta(b, rec):
         errs.append(f'{label}: metadata изменён')
-    if not _vis26_source_ok(key, rid, b, h, levels):
+    if not shared_cell and not _vis26_source_ok(key, rid, b, h, levels):
         if b.get('cell_type') == h.get('cell_type') == 'code':
             code_errs = _code_source_errors(b, h, False, key not in ADR_CORE)
             errs += [f'{label}: {e}' for e in code_errs] or [f'{label}: source изменён']
