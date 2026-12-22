@@ -172,9 +172,14 @@
   VIS135 warm/cold, VIS13 vis106 ×2, VIS22 vis181, VIS09b/c/d/e/f, VIS16/17/19/20/22 — все проходят.
   Ключевой итог нативного прогона после правок: 13 оставшихся падений — только окруженческие Windows-артефакты
   `test_AI_core_untouched.py`; в Docker-блоке они проходят.
-- **Docker-блок** (команда ведущего: `course-tests:latest`, тот же список 22 файлов, `-m "not slow and not
-  aggregator"`, без Chrome → браузерные skip): см. `site_out/vis25/tmp/docker-vis25.log`; итог — в ответе
-  кодера лиду (ожидается 0 failed).
+- **Docker-блок** (`course-tests:latest`, тот же список 22 файлов, `-m "not slow and not aggregator"`, без
+  Chrome → браузерные skip, чистый коммит `ee296c7`, лог `site_out/vis25/tmp/docker-vis25.log`):
+  **rc=0, `380 passed, 46 skipped in 2765.74s (0:46:05)`, 0 failed, 0 errors**; skips — 4 VIS09f, 4 VIS135,
+  6 VIS136 (нет headless-браузера) и 1 VIS08a (`build.py --verify` требует docker-образа), остальные —
+  slow/aggregator и браузерные модули вне контура. Т.е. все окруженческие Windows-падения AI-core в Linux
+  проходят, реальных падений нет.
+- Итог нативного контура на финальном дереве: все не-AI-модули целевого списка зелёные (каскад исправлен),
+  `tests/test_VIS25.py` — 6 passed (Chrome 28 слайдов, 21 скриншот).
 
 ## 6. Визуальная проверка (скриншоты `site_out/vis25-shots/`)
 
