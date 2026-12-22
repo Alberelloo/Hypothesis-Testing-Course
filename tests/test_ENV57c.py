@@ -247,6 +247,44 @@ def test_env177_render_skips_empty_stream_js():
     assert "function isBlank(value) {" in r and ".trim() === ''" in r
 
 
+# ---------------------------------------------------------------- VIS-204: desc-префикс tqdm
+
+def test_vis204_desc_prefixed_tqdm_legacy_clean_and_detector():
+    """VIS-29/VIS-204: desc-префиксный tqdm («Симуляции t-теста:  38%|…| 188/500 [00:01<00:02, 61.2it/s]»)
+    снимается прежней чисткой `_legacy_clean` (через `env.PROGRESS_LINE`) — поток без смысловых строк
+    становится пустым и отбрасывается; детектор `empty_outputs` по-прежнему красный на пустом потоке
+    (\"\\n\" после tqdm); смысловые строки рядом сохраняются; голые бары — как прежде."""
+    desc = [
+        "Симуляции t-теста:  38%|███▊      | 188/500 [00:01<00:02, 61.2it/s]",
+        "Симуляции U-теста: 100%|██████████| 1000/1000 [00:10<00:00, 99.9it/s]",
+        "Симуляции бутстрепа: 3%|▎         | 15/500 [00:00<00:11, 42.1it/s]",
+        "A/A и A/B симуляции: 100%|██████████| 500/500 [00:05<00:00, 95.00it/s]",
+        "Epoch 1: 5%|#         | 5/100 [00:00<00:02, 2.00s/it]",
+        "Симуляции: 500it [00:01, 61.2it/s]",
+        "Симуляции: 10/20 [00:01<00:02, 5.00it/s]",
+    ]
+    for s in desc:
+        assert env.PROGRESS_LINE.match(s), s
+        assert _has_progress_line([_stream(s + "\n")]) is True, s
+        assert _legacy_clean([_stream(s + "\n")]) == [], s
+        assert env.clean_outputs([_stream(s + "\n")]) == [], s
+    # смысловая строка рядом сохраняется, tqdm снят
+    raw = [_stream("итог: 0.05\n" + desc[0] + "\n")]
+    legacy = _legacy_clean(raw)
+    assert [o["text"] for o in legacy] == ["итог: 0.05\n"], legacy
+    # детектор пустых выводов боевой: после прежней чистки голый перевод строки после tqdm остаётся пустым
+    raw = [_stream(desc[0] + "\n"), _stream("\n")]
+    legacy = _legacy_clean(raw)
+    assert [o["text"] for o in legacy] == ["\n"], legacy
+    assert empty_outputs(legacy) == [0], legacy
+    assert env.clean_outputs(raw) == []
+    # голые бары ловятся по-прежнему
+    for s in (" 38%|███▊      | 188/500 [00:01<00:02, 61.2it/s]", "71it [00:01, 1.00s/it]",
+              "10/20 [00:01<00:02, 5.00it/s]"):
+        assert _has_progress_line([_stream(s + "\n")]) is True, s
+        assert _legacy_clean([_stream(s + "\n")]) == [], s
+
+
 # ---------------------------------------------------------------- ENV-177.1: DOM чтения
 
 EMPTY_OUTPUT_BLOCKS_JS = r"""(() => {

@@ -468,3 +468,39 @@ def test_ENV33_E_closed_list_is_explicit_and_justified():
         assert pattern.rx.match(negative) is None, negative
         for blank in ("", " ", "\t"):
             assert pattern.rx.match(blank) is None
+
+
+# ---------------------------------------------------------------- VIS-204: desc-префикс tqdm — тоже tqdm (не warning)
+
+def test_vis204_desc_prefixed_progress_is_tqdm_noise():
+    """VIS-29/VIS-204: tqdm с `desc` («Симуляции t-теста:  38%|…| 188/500 [00:01<00:02, 61.2it/s]») — строка
+    прогресса, а не технический шум NOISE_LINE и не смысловой вывод. Детектор `_removed_origins` (независимый
+    проход по `env.PROGRESS_LINE`), `env.noise_line` и `env.clean_outputs` видят desc-префиксные строки;
+    голые бары ловятся по-прежнему; содержательные строки рядом сохраняются."""
+    desc = [
+        "Симуляции t-теста:  38%|███▊      | 188/500 [00:01<00:02, 61.2it/s]",
+        "Симуляции U-теста: 100%|██████████| 1000/1000 [00:10<00:00, 99.9it/s]",
+        "Симуляции бутстрепа: 3%|▎         | 15/500 [00:00<00:11, 42.1it/s]",
+        "A/A и A/B симуляции: 100%|██████████| 500/500 [00:05<00:00, 95.00it/s]",
+        "Epoch 1: 5%|#         | 5/100 [00:00<00:02, 2.00s/it]",
+        "Симуляции: 500it [00:01, 61.2it/s]",
+        "Симуляции: 10/20 [00:01<00:02, 5.00it/s]",
+    ]
+    bare = [" 38%|███▊      | 188/500 [00:01<00:02, 61.2it/s]", "71it [00:01, 1.00s/it]",
+            "10/20 [00:01<00:02, 5.00it/s]"]
+    for s in desc + bare:
+        assert env.PROGRESS_LINE.match(s), s
+        assert env.noise_line(s) is None, s
+        assert _removed_origins([s]) == {"tqdm"}, s
+    for s in ("Симуляции t-теста завершены: 500/500 наблюдений", "Точность 92% — не бар",
+              "скорость 61.2it/s", "500it прошло", "Симуляции t-теста: 3.5s/it"):
+        assert not env.PROGRESS_LINE.match(s), s
+        assert env.noise_line(s) is None, s
+        assert _removed_origins([s]) == {"meaningful"}, s
+    outputs = [_stream("\n".join(desc) + "\n"), _stream("\n".join(bare) + "\n"),
+               _stream("итог: p = 0.05\n" + desc[0] + "\n", "stdout")]
+    cleaned, kinds = env._clean_streams(outputs)
+    assert [o["text"] for o in cleaned] == ["итог: p = 0.05\n"], cleaned
+    assert kinds == []
+    # фильтр NOISE_LINE (технический шум окружения) desc-строки не помечает: kinds пусты
+    assert env.noise_line(desc[0]) is None and env.noise_line(desc[-1]) is None

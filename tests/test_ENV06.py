@@ -284,6 +284,46 @@ def _stream_origin(o):
     return next(iter(kinds)) if len(kinds) == 1 else "mixed"
 
 
+def test_vis204_desc_prefixed_progress_cleaned_and_classified():
+    """VIS-29/VIS-204: tqdm с префиксом `desc` — тоже прогресс-бар. `_stream_origin` (видит
+    `env.PROGRESS_LINE`) классифицирует desc-префиксный поток как `tqdm`; `env.clean_outputs`
+    снимает его и сохраняет смысловые строки; голые бары ловятся по-прежнему. Синтетика: в корпусе
+    tqdm нет (VIS-27), детектор проверяется здесь и в test_VIS29."""
+    desc = [
+        "Симуляции t-теста:  38%|███▊      | 188/500 [00:01<00:02, 61.2it/s]",
+        "Симуляции U-теста: 100%|██████████| 1000/1000 [00:10<00:00, 99.9it/s]",
+        "Симуляции бутстрепа: 3%|▎         | 15/500 [00:00<00:11, 42.1it/s]",
+        "A/A и A/B симуляции: 100%|██████████| 500/500 [00:05<00:00, 95.00it/s]",
+        "Epoch 1: 5%|#         | 5/100 [00:00<00:02, 2.00s/it]",
+        "Симуляции: 500it [00:01, 61.2it/s]",
+        "Симуляции: 10/20 [00:01<00:02, 5.00it/s]",
+    ]
+    # защита от «зелёного впустую»: синтетика — однострочные desc-префиксные бары, а не голые
+    assert all("\r" not in s and "\n" not in s for s in desc)
+    assert all(":" in s.split("%|")[0].rsplit("[", 1)[0] for s in desc)
+    for s in desc:
+        stream = {"output_type": "stream", "name": "stderr", "text": s + "\n"}
+        assert env.PROGRESS_LINE.match(s), s
+        assert _stream_origin(stream) == "tqdm", (s, _stream_origin(stream))
+    bare = [" 38%|███▊      | 188/500 [00:01<00:02, 61.2it/s]", "71it [00:01, 1.00s/it]",
+            "10/20 [00:01<00:02, 5.00it/s]"]
+    for s in bare:
+        assert _stream_origin({"output_type": "stream", "name": "stderr", "text": s + "\n"}) == "tqdm", s
+    outputs = [
+        {"output_type": "stream", "name": "stderr", "text": "\n".join(desc) + "\n"},
+        {"output_type": "stream", "name": "stderr", "text": "\n".join(bare) + "\n"},
+        {"output_type": "stream", "name": "stdout", "text": "итог: 0.05\n" + desc[0] + "\n"},
+        {"output_type": "display_data", "data": {"text/plain": "x"}},
+    ]
+    cleaned = env.clean_outputs(outputs)
+    texts = [o.get("text") for o in cleaned if o.get("output_type") == "stream"]
+    assert texts == ["итог: 0.05\n"], texts
+    assert cleaned[-1]["output_type"] == "display_data"
+    # содержательные строки не классифицируются как tqdm
+    for s in ("Симуляции t-теста завершены: 500/500 наблюдений", "скорость 61.2it/s", "500it прошло"):
+        assert _stream_origin({"output_type": "stream", "name": "stdout", "text": s + "\n"}) == "meaningful", s
+
+
 def _is_projection(dst, src):
     """`dst` — тот же поток, что `src` (то же имя), возможно с вырезанными строками: строки `dst` идут в порядке `src`."""
     if dst.get("name") != src.get("name"):

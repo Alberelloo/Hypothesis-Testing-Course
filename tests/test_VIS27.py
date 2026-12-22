@@ -40,8 +40,13 @@ metadata/execution_count не тронуты; ENV-151 после этого зе
            ENV50, staticOutputs/176/113/72 и 2GdBVwDU2DAP VIS09f, 8 VIS17_CELL_SHA) целы;
            test_vis202_registry_block_and_total — блок VIS-27 из 4 строк, порядок VIS-17 → VIS-22 → VIS-25 →
            VIS-28 → VIS-27 → VIS-26 → VIS-18, FROZEN без VIS-26/VIS-27, registry_problems == [], total 478 (VIS-26).
+  VIS-203  (VIS-29) test_vis198_projection_only_outputs_ten_cells — ignored figures/l10/run-outputs.json читается
+           только при наличии; закоммиченные outputs[33] l10-recursion-steps всегда сверяются статическим
+           оракулом l10_fig_output_problems (sha256 трёх PNG + строки Figure size 900x560/1200x450/1150x900);
+           в чистом клоне тест зелёный. Реестр VIS-29: total 494, порядок … VIS-30 → VIS-29 → VIS-18.
 """
 import ast
+import base64
 import copy
 import hashlib
 import importlib.util
@@ -88,6 +93,19 @@ TARGETS = {
 TOTAL_REMOVED = 1195
 L10_FIG_OUTPUT_INDEX = 33     # l10-recursion-steps: outputs синхронизированы из figures/l10/run-outputs.json (форман)
 L10_FIG_OUTPUT_ID = 'l10-recursion-steps'
+# VIS-29 (VIS-203): статический оракул ЗАКОММИЧЕННЫХ outputs[33] l10 — не зависит от ignored run-outputs.json.
+# sha256 декодированных PNG (base64 → bytes) в порядке display_data-выводов и строки Figure size (text/plain).
+L10_FIG_PNG_SHA256 = (
+    '6d3b5e92d897d1f5600b545f2264234aeb711c11ff92933ffa7282f8338c9f41',
+    'b1d34f523fc31478de66db152a6f9090d7121e9baab7254b51edf0505cebec7d',
+    'f6f362ed54a63b67915acf3402554c7253861c191c84f970171f06ccfca15bc0',
+)
+L10_FIG_SIZE_LINES = (
+    '<Figure size 900x560 with 1 Axes>',
+    '<Figure size 1200x450 with 2 Axes>',
+    '<Figure size 1150x900 with 2 Axes>',
+)
+RUN_OUTPUTS = FIG / 'l10' / 'run-outputs.json'   # ignored артефакт прогона фигур (VIS-29: читается только при наличии)
 TOOL_SHA = '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
 REQ_SHA = 'cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008'
 DOCKER_ID = 'sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905'
@@ -216,9 +234,55 @@ def _all_notebooks():
 
 
 def _l10_run_outputs():
-    """figures/l10/run-outputs.json → {cell_index: outputs} (ignored-артефакт прогона; только чтение)."""
-    data = json.loads((FIG / 'l10' / 'run-outputs.json').read_text(encoding='utf-8'))
+    """figures/l10/run-outputs.json → {cell_index: outputs} или None (VIS-29/VIS-203).
+
+    Файл — ignored-артефакт прогона фигур (`.gitignore: figures/*/run-outputs.json`), в чистом клоне его нет.
+    Поэтому читаем только при наличии; без него тест-страж проекции живёт на статическом оракуле
+    `l10_fig_output_problems` (закоммиченные outputs[33] l10).
+    """
+    if not RUN_OUTPUTS.is_file():
+        return None
+    data = json.loads(RUN_OUTPUTS.read_text(encoding='utf-8'))
     return {c['cell_index']: c.get('outputs') or [] for c in data}
+
+
+def l10_fig_output_problems(outputs):
+    """VIS-29 (VIS-203): статический оракул закоммиченных outputs l10-recursion-steps → список расхождений.
+
+    Ожидается 4 вывода: stream/stdout (текст печати) и три display_data с `image/png` + `text/plain`.
+    Сверяются: строки Figure size по порядку (`L10_FIG_SIZE_LINES`) и sha256 декодированных PNG
+    (`L10_FIG_PNG_SHA256`). `run-outputs.json` не читается — оракул работает в чистом клоне.
+    """
+    problems = []
+    outs = outputs or []
+    if len(outs) != 4:
+        return [f'ожидалось 4 outputs (stdout + 3 PNG), получено {len(outs)}']
+    first = outs[0]
+    if not (isinstance(first, dict) and first.get('output_type') == 'stream' and first.get('name') == 'stdout'
+            and _text(first.get('text', '')).strip()):
+        problems.append('первый output не непустой stream/stdout с печатью')
+    sizes, png_sha = [], []
+    for k, o in enumerate(outs[1:], 1):
+        if not isinstance(o, dict) or o.get('output_type') != 'display_data':
+            problems.append(f'output {k}: не display_data')
+            continue
+        data = o.get('data') or {}
+        sizes.append(_text(data.get('text/plain', '')))
+        raw = data.get('image/png')
+        if raw is None:
+            problems.append(f'output {k}: нет image/png')
+            continue
+        if isinstance(raw, list):
+            raw = ''.join(raw)
+        try:
+            png_sha.append(hashlib.sha256(base64.b64decode(raw)).hexdigest())
+        except Exception as exc:  # noqa: BLE001 — любой сбой декодирования = расхождение оракула
+            problems.append(f'output {k}: image/png не декодируется base64: {exc}')
+    if tuple(sizes) != L10_FIG_SIZE_LINES:
+        problems.append(f'Figure size: {sizes} != {list(L10_FIG_SIZE_LINES)}')
+    if tuple(png_sha) != L10_FIG_PNG_SHA256:
+        problems.append(f'PNG sha256: {png_sha} != {list(L10_FIG_PNG_SHA256)}')
+    return problems
 
 
 def _target_noise(o, slug, i):
@@ -401,7 +465,9 @@ def test_vis198_projection_only_outputs_ten_cells():
     элементы, остальные outputs поэлементно равны базе); source/metadata/id/cell_type/execution_count равны;
     дополнительно (решение формана) outputs l10-recursion-steps (index 33) синхронизированы из
     figures/l10/run-outputs.json (source/metadata/execution_count не тронуты); 22 других ноутбука (в т.ч. ядро
-    03/07/12/15/П1/П2) байт-равны 7cf69d9."""
+    03/07/12/15/П1/П2) байт-равны 7cf69d9.
+    VIS-29 (VIS-203): ignored run-outputs.json читается только при наличии; закоммиченные outputs[33] всегда
+    проверяются статическим оракулом (sha256 PNG + строки Figure size) — в чистом клоне тест зелёный."""
     total_removed = 0
     # VIS-30: здесь индексы — позиции в проекции после изъятия клонов (как в базе 7cf69d9), поэтому для l02
     # берём СТАРЫЕ ключи TARGETS (82/93/102/111/121), а не сдвинутые +15 из чтения ноутбука напрямую
@@ -422,16 +488,22 @@ def test_vis198_projection_only_outputs_ten_cells():
         assert len(base['cells']) == len(cur['cells']), (slug, len(base['cells']), len(cur['cells']))
         idxs = set(targets[slug])
         extra = {L10_FIG_OUTPUT_INDEX} if slug == 'l10' else set()
+        # VIS-29 (VIS-203): None, если ignored-артефакта прогона нет (чистый клон) — не безусловное чтение
         run_outs = _l10_run_outputs() if slug == 'l10' else {}
         for i, (b, h) in enumerate(zip(base['cells'], cur['cells'])):
             assert b.get('cell_type') == h.get('cell_type'), (slug, i)
             if i in extra:
                 # VIS-27 (форман): outputs фигурной ячейки l10-recursion-steps из figures/l10/run-outputs.json;
                 # source/metadata/id/cell_type/execution_count равны базе.
+                # VIS-29 (VIS-203): закоммиченные outputs всегда сверяются со статическим оракулом; сравнение
+                # с самим run-outputs.json — только когда ignored-артефакт есть.
                 assert _cid(h) == L10_FIG_OUTPUT_ID, (slug, i, _cid(h))
                 assert {k: v for k, v in b.items() if k != 'outputs'} == \
                     {k: v for k, v in h.items() if k != 'outputs'}, (slug, i, 'не-outputs ключи изменились')
-                assert h.get('outputs') == run_outs[i], (slug, i, 'outputs != run-outputs.json')
+                problems = l10_fig_output_problems(h.get('outputs'))
+                assert problems == [], (slug, i, problems)
+                if run_outs is not None:
+                    assert h.get('outputs') == run_outs[i], (slug, i, 'outputs != run-outputs.json')
                 assert h.get('outputs') != b.get('outputs')
                 continue
             if i not in idxs:
@@ -473,11 +545,14 @@ def test_vis198_projection_only_outputs_ten_cells():
         assert changed == sorted(idxs | extra), (slug, changed)
     assert total_removed == TOTAL_REMOVED == 1195
     # ENV-151: run-outputs.json ↔ outputs l10 сходятся после синхронизации (авто-repr <function …> не сравниваются);
-    # других расхождений фигурных ячеек l10 нет.
+    # других расхождений фигурных ячеек l10 нет. VIS-29 (VIS-203): без ignored-артефакта (чистый клон) сверка
+    # с прогоном недоступна — её держит ENV-50 (skip-страж), а закоммиченные outputs[33] уже проверены оракулом.
     import test_ENV50 as env50
     cur10 = json.loads((ROOT / L10_REL).read_text(encoding='utf-8'))
-    run = {i: {'outputs': outs} for i, outs in _l10_run_outputs().items()}
-    assert env50.compare_run_to_notebook(cur10, run) == [], 'ENV-151: run-outputs и outputs l10 расходятся'
+    artifact_outs = _l10_run_outputs()
+    if artifact_outs is not None:
+        run = {i: {'outputs': outs} for i, outs in artifact_outs.items()}
+        assert env50.compare_run_to_notebook(cur10, run) == [], 'ENV-151: run-outputs и outputs l10 расходятся'
     # 22 других ноутбука байт-равны базе; ядро — среди них
     nbs = _all_notebooks()
     assert len(nbs) == 24
@@ -789,7 +864,8 @@ def test_vis202_rebaseline_kept_tests_and_detectors():
 
 def test_vis202_registry_block_and_total():
     """VIS-202: реестр — блок VIS-27 из 4 строк перед VIS-18 (порядок VIS-17 → VIS-22 → VIS-25 → VIS-28 →
-    VIS-27 → VIS-26 → VIS-18), FROZEN без VIS-26/VIS-27, registry_problems == [], total 478; test_VIS18 пинит 478."""
+    VIS-27 → VIS-26 → VIS-18), FROZEN без VIS-26/VIS-27, registry_problems == [], total 478; test_VIS18 пинит 478.
+    VIS-29: реестр 494 (блок VIS-29 из 3 строк после VIS-30, перед VIS-18); total пинит test_VIS18."""
     sys.path.insert(0, str(TESTS))
     import allowlist_registry as reg
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
@@ -802,8 +878,8 @@ def test_vis202_registry_block_and_total():
     blocks = dict(reg.BLOCKS)
     assert len(blocks['VIS-27']) == 4, blocks['VIS-27']
     assert len(blocks['VIS-26']) == 4, blocks['VIS-26']
-    assert len(reg.flatten(reg.BLOCKS)) == 491, len(reg.flatten(reg.BLOCKS))
+    assert len(reg.flatten(reg.BLOCKS)) == 494, len(reg.flatten(reg.BLOCKS))   # VIS-29: +3 rx
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
-    assert '491' in t18
+    assert '494' in t18
     env01_lines = [ln for ln in env01.splitlines() if 'VIS-27' in ln or 'test_VIS27' in ln]
     assert len(env01_lines) >= 4, env01_lines

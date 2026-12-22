@@ -939,3 +939,54 @@ VIS-207 — валидация `only` на raw-ячейке и `only` в auto-р
 `render.js` байт-равен `dd16765`, отчёт/превью sha (`cbbe2ed3…e36b`/`d19993bc…829d`), fingerprint `8b878a4b…caa8`,
 `preview_problems == []`, ратификация исключения `vis25-02-fig-criterion` в `tests/viz-figures-config.json`.
 Детекторы исходных тестов сохранены; Chrome-факты — в отчёте тестера.
+
+## VIS-29 — техдолг VIS-27: `test_VIS27` без ignored `run-outputs.json`; `PROGRESS_LINE` и desc-префикс tqdm
+
+**Спека:** `specs/VIS-29.md`. **Отчёт:** `reports/coder-VIS-29.md`. **База задачи:** `cb3676e`.
+
+**Что сделано.**
+- `tests/test_VIS27.py`: `_l10_run_outputs()` читает ignored `figures/l10/run-outputs.json` **только при наличии**
+  (`RUN_OUTPUTS.is_file()`; иначе `None`). Закоммиченные outputs ячейки `l10-recursion-steps` (index 33) всегда
+  проверяются статическим оракулом `l10_fig_output_problems`: 4 вывода (stdout + 3 `display_data` `image/png`),
+  sha256 **декодированных** PNG (`L10_FIG_PNG_SHA256`: `6d3b5e92…c9f41`, `b1d34f52…cec7d`, `f6f362ed…15bc0`) и
+  строки `L10_FIG_SIZE_LINES`: `<Figure size 900x560 with 1 Axes>`, `<Figure size 1200x450 with 2 Axes>`,
+  `<Figure size 1150x900 with 2 Axes>`. Сверка с `run-outputs.json` (outputs[33] и ENV-151-сравнение всей l10)
+  выполняется только когда артефакт есть; без него страж проекции зелёный (в чистом клоне — не skip всего
+  теста: проверка против git-базы `7cf69d9` и 22 ноутбуков остаётся).
+- `env/build.py::PROGRESS_LINE`: перед тремя прежними формами бара допускается префикс `desc` (`.*?`):
+  `^\s*(?:.*?\d+%\|[^|\r\n]*\|\s*\d+/\d+\s*\[[^\]\r\n]*\][^\r\n]*|.*?\d+it\s+\[[^\]\r\n]*\]|.*?\d+/\d+\s+\[[^\]\r\n]*\])\s*$`.
+  Голые бары ловятся по-прежнему; `_clean_streams`/`noise_line`/`clean_outputs`/`_drop_empty_outputs` не менялись
+  (остаток файла байт-в-байт базе). В корпусе outputs новых совпадений 0 (скан по 24 ноутбукам), сборка
+  чтения не изменилась.
+- Синтетика VIS-204: `tests/test_ENV33.py::test_vis204_desc_prefixed_progress_is_tqdm_noise`,
+  `tests/test_ENV06.py::test_vis204_desc_prefixed_progress_cleaned_and_classified`,
+  `tests/test_ENV57c.py::test_vis204_desc_prefixed_tqdm_legacy_clean_and_detector`. Замороженные VIS-202
+  функции (`test_ENV19_clean_outputs_synthetic`, `_stream_origin`; `output_empty`, `empty_outputs`,
+  `_legacy_clean`) не изменены (исходник равен базе).
+- `tests/test_VIS29.py` — 6 тестов: VIS-203 (страж зелёный без артефакта — monkeypatch `RUN_OUTPUTS` на
+  отсутствующий путь; статический оракул + мутанты PNG/Figure size/вывод/PNG/stdout),
+  VIS-204 (матрица desc-префиксных и голых баров + 7 смысловых контролей; `clean_outputs` на синтетике;
+  детекторы ENV-33/ENV-06/ENV-57c видят desc-строку), VIS-205 (границы/неослабление/реестр).
+- Реестр: блок `VIS-29` из 3 rx (`^specs/VIS-29\.md$`, `^tests/test_VIS29\.py$`,
+  `^reports/coder-VIS-29\.md$`) после `VIS-30`, перед `VIS-18`; `ALLOWED_RX` синхронизирован;
+  `FROZEN` — те же 439 исторических rx (VIS-29 в исключении). Реестр **494** уникальных rx;
+  `block_names()[-1]=='VIS-18'`, `[-2]=='VIS-29'` (3), `[-3]=='VIS-30'` (13), `[-4]=='VIS-26'` (4).
+  Пины обновлены по факту: `test_VIS18` (494, индексы, FROZEN-исключение), `test_VIS22`/`test_VIS25`/
+  `test_VIS27` (total 494, `'494' in t18`), `test_VIS26*.py` (total 494), `test_VIS30.py`
+  (`block_names()[-4:] == ('VIS-26','VIS-30','VIS-29','VIS-18')`). Старые граничные whitelist-листы
+  `test_VIS26_16/03/04/05/06` (ALLOWED_DIFF_RX) и `test_VIS26.allowed_tests` дополнены путями VIS-29
+  (spec, test_VIS29, reports/coder-VIS-29, test_ENV33, test_ENV57c) — аддитивно, без снятия прежних.
+- P4 `Pandas4Warning` и l13 `FutureWarning` **не трогались**: P4 outputs заморожены INV-13 (причина —
+  `.dayofweek` в базовой строке `generate`/`simulate_rules` П4 cell-076; лечится только перевыполнением П4),
+  l13-warnings видны в ноутбуке и штатно удаляются сборкой по ENV-33 (`NOISE_LINE`, `warnings=2` в ENV-06).
+
+**Команды** (Windows, из корня; TEMP/TMP/TMPDIR=`site_out\v29t`, PYTHONUTF8=1):
+
+```
+.venv-tests\Scripts\python.exe -m pytest tests/test_VIS27.py tests/test_ENV33.py tests/test_ENV57c.py tests/test_VIS29.py -q -p no:cacheprovider
+.venv-tests\Scripts\python.exe -m pytest tests/test_ENV06.py -q -k "ENV16 or ENV19" -p no:cacheprovider
+.venv-tests\Scripts\python.exe -m pytest tests/test_VIS18.py -q -m "not slow and not aggregator" -p no:cacheprovider
+.venv-tests\Scripts\python.exe -m pytest tests/test_ENV01.py -q -k ENV01E -p no:cacheprovider
+```
+
+Логи и факты прогонов — в `reports/coder-VIS-29.md`.

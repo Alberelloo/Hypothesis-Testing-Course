@@ -949,9 +949,9 @@ def test_vis192_boundaries_registry_adr():
         < names.index('VIS-18'), names
     assert 'VIS-25' not in reg.FROZEN and 'VIS-27' not in reg.FROZEN and 'VIS-28' not in reg.FROZEN
     assert 'VIS-26' not in reg.FROZEN and 'VIS-30' not in reg.FROZEN
-    assert len(reg.flatten(reg.BLOCKS)) == 491
+    assert len(reg.flatten(reg.BLOCKS)) == 494   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
-    assert '491' in t18
+    assert '494' in t18
     assert _facts.adr_revision(47) == 23 and _facts.adr_revision(34) == 17
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
     adr34 = (DEC / '0034-lecture-environment.md').read_text(encoding='utf-8')

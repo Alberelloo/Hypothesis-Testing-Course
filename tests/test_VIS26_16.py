@@ -647,7 +647,7 @@ def test_vis195_16_production(built_site):
     # allowlist 478; README
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 491
+    assert len(reg.flatten(reg.BLOCKS)) == 494   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
     readme = (TESTS / 'README.md').read_text(encoding='utf-8')
     assert 'test_VIS26_16.py' in readme and 'VIS-26, пакет 2' in readme
     # --- детекторы
@@ -690,6 +690,9 @@ REBASE_NODES_16 = [
     'tests/test_VIS26_05.py', 'tests/test_VIS26_06.py',
 ]
 ALLOWED_DIFF_RX = [
+    # VIS-29 (2026-12-23): белый список VIS-29 (spec, test_VIS29, отчёт кодера); test_ENV33/test_ENV57c — синтетика VIS-204
+    r'^specs/VIS-29\.md$', r'^tests/test_VIS29\.py$', r'^tests/test_ENV33\.py$', r'^tests/test_ENV57c\.py$',
+    r'^reports/coder-VIS-29\.md$',
     # VIS-30 (2026-12-22): slides-only слой — текст чтения = оригинальные ноутбуки; пути белого списка VIS-30
     r'^specs/VIS-30\.md$',
     r'^env/build\.py$', r'^env/js/deck\.js$',

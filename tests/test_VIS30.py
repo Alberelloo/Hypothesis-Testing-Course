@@ -537,7 +537,7 @@ def test_vis207_data_and_filters(built_env):
 def test_vis208_cascade_layers_boundaries(built_env):
     """VIS-208: VIS26_DONE/DEBT прежние, _vis26_problems пуст (18/18 алиасов 02), слои VIS-25 0/16/22,
     VIS-26 0/95/123, VIS-30 24/24/23, INSERTED_CELL_IDS +23; 7 ноутбуков изменены, 17 прочих нет; ядра не тронуты;
-    манифесты — только sha/cache/тайминги, фигуры byte-equal; ADR 47 рев.23, 34 рев.17, 0049 есть; реестр 491/блок
+    манифесты — только sha/cache/тайминги, фигуры byte-equal; ADR 47 рев.23, 34 рев.17, 0049 есть; реестр 494 (VIS-29: +3 rx)/блок
     VIS-30 13 rx; отчёт/превью sha и fingerprint, preview_problems == []; ратификация viz-figures-config; неослабление."""
     _, manifest, datas = built_env
     v = _v26()
@@ -641,11 +641,11 @@ def test_vis208_cascade_layers_boundaries(built_env):
     # ADR и документация
     import _facts
     assert _facts.adr_revision(47) == 23 and _facts.adr_revision(34) == 17
-    # реестр белого списка: блок VIS-30 — 13 rx, реестр 491, порядок VIS-26 → VIS-30 → VIS-18
+    # реестр белого списка: блок VIS-30 — 13 rx, реестр 494 (VIS-29: +3 rx), порядок VIS-26 → VIS-30 → VIS-29 → VIS-18
     import allowlist_registry as reg
-    assert len(reg.flatten()) == 491
+    assert len(reg.flatten()) == 494
     assert len(reg.block_rx('VIS-30')) == 13
-    assert reg.block_names()[-3:] == ('VIS-26', 'VIS-30', 'VIS-18'), reg.block_names()[-3:]
+    assert reg.block_names()[-4:] == ('VIS-26', 'VIS-30', 'VIS-29', 'VIS-18'), reg.block_names()[-4:]
     # ратификация (b189c01): узкое исключение paragraph_exceptions для vis25-02-fig-criterion (l02)
     cfg = json.loads((TESTS / 'viz-figures-config.json').read_text(encoding='utf-8'))
     exc = [e for e in cfg.get('paragraph_exceptions', []) if e.get('cell') == 'vis25-02-fig-criterion']

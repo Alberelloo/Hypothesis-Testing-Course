@@ -743,7 +743,7 @@ def test_vis195_master_production(built_site):
     assert ai.core_files_errors(ai.resolve_base(), ROOT, keys=['06']) == []
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 491
+    assert len(reg.flatten(reg.BLOCKS)) == 494   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
     # детекторы: подмена манифеста, отчёта, ревизии
     man = json.loads((FIG / 'l01' / 'manifest.json').read_text(encoding='utf-8'))
     bad = copy.deepcopy(man)
@@ -844,6 +844,8 @@ def test_vis196_master_boundaries(built_site):
         'tests/test_VIZ_figures.py', 'tests/test_ENV06.py', 'tests/test_ENV67.py',
         # VIS-30 (specs/VIS-30.md §10.3): новый тест, viz-конфиг (абзац после slides-only схемы), прочие узлы — ниже
         'tests/test_VIS30.py', 'tests/viz-figures-config.json',
+        # VIS-29: новый тест (VIS-203…205) и синтетика VIS-204 в тестах-стражах ENV-33/ENV-57c; реестр 494
+        'tests/test_VIS29.py', 'tests/test_ENV33.py', 'tests/test_ENV57c.py',
     }
     outside = sorted(x for x in tests_changed if x not in allowed_tests)
     assert outside == [], f'изменены тесты вне §5.8/§5.9: {outside}'
