@@ -772,7 +772,7 @@ def test_vis191_freshness_and_browser(built_site, facts25):
         if p.parent.name == 'l01':
             # VIS-26 (пакет 1): manifest l01 перевыгнан штатно; равен снимку VIS26_POST
             assert p.read_bytes() == subprocess.run(
-                ['git', 'show', f'VIS26_POST:{rel}'], cwd=ROOT, capture_output=True).stdout, rel
+                ['git', 'show', f'{VIS26_POST}:{rel}'], cwd=ROOT, capture_output=True).stdout, rel
             continue
         if p.parent.name == 'l10':
             cur = json.loads(p.read_text(encoding='utf-8'))
