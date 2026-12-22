@@ -841,6 +841,10 @@ def test_vis196_01_boundaries():
     frozen = sorted(x for x in git('diff', '--name-only', VIS26_BASE, '--', 'course_viz', 'env', 'design', 'site',
                                    'data', 'figures/runner.py', 'figures/build.py', 'figures/restyle.py',
                                    'figures/restyle_gif.py', 'figures/palette.py', 'research', 'tests/test_B13h.py').splitlines() if x)
+    # voice-defense (интеграция 0dc4058/95c5ded/8300ed0, вне VIS-26): в research/** — только внутренние
+    # материалы research/voice-agent/** (узкий список; прочие пути research остаются замороженными)
+    assert all(x.startswith('research/voice-agent/') for x in frozen if x.startswith('research/')), frozen
+    frozen = [x for x in frozen if not x.startswith('research/voice-agent/')]
     # VIS-30: механизм only — env/build.py и env/js/deck.js; прочие замороженные пути — пусты
     assert frozen == ['env/build.py', 'env/js/deck.js'], f'замороженные пути тронуты: {frozen}'
     # старые фигуры байт-в-байт (c48 → c60 — те же байты)

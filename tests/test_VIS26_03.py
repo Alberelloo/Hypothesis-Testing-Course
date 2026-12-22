@@ -1065,8 +1065,12 @@ def test_vis196_03_boundaries():
     assert len(data.get('groups') or []) == 9
     assert sum(len(g.get('cells') or []) for g in (data.get('groups') or [])) == 19
     # дифф от PKG_BASE
-    FOREIGN = ('docs/design/course-presentation.docx', 'docs/design/course-presentation.md', 'docs/design/course-presentation.pdf')   # чужой трек дизайна, не VIS-30
-    changed = [x for x in _git('diff', '--name-only', PKG_BASE).decode('utf-8').splitlines() if x and x not in FOREIGN]
+    FOREIGN = ('docs/design/course-presentation.docx', 'docs/design/course-presentation.md', 'docs/design/course-presentation.pdf')   # трек дизайна (закоммичен 1042db1), не VIS-26/VIS-30
+    # voice-defense (интеграция 0dc4058/95c5ded/8300ed0, вне VIS-26/VIS-30): внутренние материалы, в читку/сайт не экспортируются
+    VOICE_FOREIGN = ('docs/design/README.md', 'docs/design/voice-defense-service.md')
+    def _voice_foreign(p):
+        return p.startswith('docs/design/voice-defense/') or p.startswith('research/voice-agent/') or p in VOICE_FOREIGN
+    changed = [x for x in _git('diff', '--name-only', PKG_BASE).decode('utf-8').splitlines() if x and x not in FOREIGN and not _voice_foreign(x)]
     outside = sorted(x for x in changed if not any(re.match(rx, x) for rx in ALLOWED_DIFF_RX))
     assert outside == [], f'дифф пакета 3 вне разрешённых путей §8: {outside}'
     nb03_rel = NB03.relative_to(ROOT).as_posix()
@@ -1084,7 +1088,7 @@ def test_vis196_03_boundaries():
                               'figures', 'specs/VIS-19.md', 'specs/VIS-20.md', 'specs/VIS-22.md', 'specs/VIS-25.md',
                               'specs/VIS-27.md', 'specs/VIS-28.md', 'specs/VIS-26.md', 'specs/VIS-26-16.md',
                               'tests/test_B13h.py', 'research', 'docs/design').decode('utf-8').splitlines() if x]
-    frozen = [x for x in frozen if x not in FOREIGN]
+    frozen = [x for x in frozen if x not in FOREIGN and not _voice_foreign(x)]
     # пакет 4 (VIS-26-04): переименования позиционных id фигур l04 разрешены уточнением формана (вариант A)
     l04_shifts = ('c7', 'c8', 'c49', 'c60', 'c75', 'c97', 'c15', 'c18', 'c35', 'c42', 'c72', 'c88')
 

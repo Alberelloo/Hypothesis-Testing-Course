@@ -814,7 +814,11 @@ def test_vis196_master_boundaries(built_site):
     frozen = _changed(FROZEN)
     # VIS-30: механизм only — env/build.py и env/js/deck.js (одно условие :318); прочие замороженные пути — пусты
     assert frozen == ['env/build.py', 'env/js/deck.js'], f'замороженные пути тронуты: {frozen}'
-    assert _changed(['research']) == [], 'research/** тронут'
+    # voice-defense (интеграция 0dc4058/95c5ded/8300ed0, вне VIS-26): в research/** добавлены только внутренние
+    # материалы research/voice-agent/** (в читку/сайт не экспортируются); прочее в research — по-прежнему тронуто = красное
+    research_changed = _changed(['research'])
+    research_outside = [x for x in research_changed if not x.startswith('research/voice-agent/')]
+    assert research_outside == [], f'research/** тронут вне research/voice-agent/**: {research_outside}'
     # ре-бейзлайн-узлы: assert'ы не удалены (число вхождений assert не уменьшилось к базе)
     for rel in sorted(set(REBASE_NODES)):
         cur = (ROOT / rel).read_text(encoding='utf-8', errors='replace') if (ROOT / rel).is_file() else ''

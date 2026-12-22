@@ -985,8 +985,12 @@ def test_vis196_06_boundaries(built_site):
     ([70,71] = O4avEBYmF7et, Gc_niXtqCy2M); ENV-67 l06-sources последняя и сразу после gen056; figures/l06 изменён
     только manifest.json; замороженные области не тронуты; assert'ы ре-бейзлайн-узлов не уменьшены; слой и мастер
     не ослаблены; test_VIS07.py::vis19_problems для 06 зелёный; служебные/тяжёлые/code/фигурные/VIS-07 без меток."""
-    FOREIGN = ('docs/design/course-presentation.docx', 'docs/design/course-presentation.md', 'docs/design/course-presentation.pdf')   # чужой трек дизайна, не VIS-30
-    changed = [x for x in _git('diff', '--name-only', PKG_BASE).decode('utf-8').splitlines() if x and x not in FOREIGN]
+    FOREIGN = ('docs/design/course-presentation.docx', 'docs/design/course-presentation.md', 'docs/design/course-presentation.pdf')   # трек дизайна (закоммичен 1042db1), не VIS-26/VIS-30
+    # voice-defense (интеграция 0dc4058/95c5ded/8300ed0, вне VIS-26/VIS-30): внутренние материалы, в читку/сайт не экспортируются
+    VOICE_FOREIGN = ('docs/design/README.md', 'docs/design/voice-defense-service.md')
+    def _voice_foreign(p):
+        return p.startswith('docs/design/voice-defense/') or p.startswith('research/voice-agent/') or p in VOICE_FOREIGN
+    changed = [x for x in _git('diff', '--name-only', PKG_BASE).decode('utf-8').splitlines() if x and x not in FOREIGN and not _voice_foreign(x)]
     outside = sorted(x for x in changed if not any(re.match(rx, x) for rx in ALLOWED_DIFF_RX))
     assert outside == [], f'дифф пакета 6 вне разрешённых путей §8: {outside}'
     nb06_rel = NB06.relative_to(ROOT).as_posix()
@@ -996,10 +1000,13 @@ def test_vis196_06_boundaries(built_site):
                      for n in ('02', '01', '16', '03', '04', '05', '06'))
     assert changed_lec == all_lec, f'тронуты другие занятия: {changed_lec}'
     assert not any('practice.ipynb' in x for x in changed_lec)
-    assert _git('diff', '--name-only', PKG_BASE, '--', 'research').decode('utf-8').strip() == ''
-    # docs/design/course-presentation.* изменены параллельным треком дизайна (не VIS-30) в рабочем дереве
+    # voice-defense (интеграция, вне VIS-26/VIS-30): в research/** — только внутренние research/voice-agent/**
+    assert [x for x in _git('diff', '--name-only', PKG_BASE, '--', 'research').decode('utf-8').splitlines()
+            if x and not x.startswith('research/voice-agent/')] == []
+    # docs/design: course-presentation.* (трек дизайна) + внутренние voice-defense (каталог, service.md, README.md)
     assert [x for x in _git('diff', '--name-only', PKG_BASE, '--', 'docs/design').decode('utf-8').splitlines()
-            if x and not x.startswith('docs/design/course-presentation.')] == []
+            if x and not x.startswith('docs/design/course-presentation.')
+            and not _voice_foreign(x)] == []
     assert _git('diff', '--name-only', PKG_BASE, '--', 'tests/test_B13h.py').decode('utf-8').strip() == ''
     nb = _nb()
     base = _base_nb()
@@ -1072,7 +1079,7 @@ def test_vis196_06_boundaries(built_site):
                               'specs/VIS-25.md', 'specs/VIS-27.md', 'specs/VIS-28.md', 'specs/VIS-26.md',
                               'tests/test_B13h.py', 'research', 'docs/design')
               .decode('utf-8').splitlines() if x]
-    frozen = [x for x in frozen if x not in FOREIGN]
+    frozen = [x for x in frozen if x not in FOREIGN and not _voice_foreign(x)]
     frozen = [x for x in frozen if x != 'figures/l06/manifest.json'
               and x not in ('IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md')]
     # VIS-30: механизм only (env/build.py, env/js/deck.js); манифесты l06+ ожидаемы выше

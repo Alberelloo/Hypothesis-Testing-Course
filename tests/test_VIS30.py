@@ -606,6 +606,11 @@ def test_vis208_cascade_layers_boundaries(built_env):
                               'figures/runner.py', 'figures/build.py', 'specs/VIS-19.md', 'specs/VIS-20.md',
                               'specs/VIS-22.md', 'specs/VIS-25.md', 'specs/VIS-26.md', 'research',
                               'docs/PROGRESS.md', 'IMPROVEMENT-BACKLOG.md').splitlines() if x]
+    # voice-defense (интеграция 0dc4058/95c5ded/8300ed0 + bookkeeping 17d1d12, вне VIS-30): узкий список-исключение —
+    # учётные IMPROVEMENT-BACKLOG.md/docs/PROGRESS.md и внутренние материалы research/voice-agent/** (не читка/сайт);
+    # всё прочее в замороженных путях — по-прежнему красное
+    VD_INTERNAL = ('IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md')
+    frozen = [x for x in frozen if x not in VD_INTERNAL and not x.startswith('research/voice-agent/')]
     assert frozen == [], f'замороженные пути тронуты: {frozen[:10]}'
     env_changed = sorted(x for x in _git('diff', '--name-only', 'dd16765', '--', 'env').splitlines() if x)
     # допускаются только механизм/обвязка уже принятых задач: build.py + deck.js (VIS-30), css/render (VIS-28)

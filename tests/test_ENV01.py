@@ -1152,8 +1152,12 @@ def test_ENV01E_diff_within_whitelist():
     base = _env_base()
     rev = _git("rev-parse", "HEAD")
     changed = _git("diff", "--name-only", base, rev).splitlines()
+    # voice-defense (интеграция 0dc4058/95c5ded/8300ed0, вне VIS-*): внутренние материалы research/voice-agent/** —
+    # в читку/сайт не экспортируются, в блоки белого списка VIS-* не входят (docs/design/voice-defense* уже покрыт
+    # общим rx docs/design/.*). Узкое исключение только для этого каталога; прочее — как прежде.
     for f in changed:
-        assert any(re.match(rx, f) for rx in ALLOWED_RX), f"файл вне белого списка: {f}"
+        assert any(re.match(rx, f) for rx in ALLOWED_RX) or f.startswith("research/voice-agent/"), \
+            f"файл вне белого списка: {f}"
     # ENV-09: ноутбуки меняет только блок перевыполнения — точный путь л06 (ADR 0036 D8).
     # ENV-08: практика П5 меняется только метаданными practice (и переносом ключа, ENV-69).
     # ENV-09e: practice.ipynb семинаров П1–П7 перевыполнены (ADR 0036 D8): П1, П2 — ядро, ровно SEED + outputs

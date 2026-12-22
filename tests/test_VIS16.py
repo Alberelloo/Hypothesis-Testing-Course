@@ -698,7 +698,9 @@ VIS16_ALLOWED_RX = [
     r'^tests/test_VIS27\.py$', r'^tests/test_VIS28\.py$', r'^tests/test_V15\.py$',
 ]
 GUARD_ALLOWED = {
-    'tests/test_ENV01.py': {'var:ALLOWED_RX', 'fn:test_ENV4_notes_skip_have_no_source'},   # VIS-30: skip+slides_only не в чтении
+    'tests/test_ENV01.py': {'var:ALLOWED_RX', 'fn:test_ENV4_notes_skip_have_no_source',   # VIS-30: skip+slides_only не в чтении
+                            # voice-defense (интеграция): узкое исключение research/voice-agent/** в ENV01E (ALLOWED_RX/реестр не тронуты)
+                            'fn:test_ENV01E_diff_within_whitelist'},
     'tests/test_VIS01.py': {'fn:test_inv_4_vis22_adr_is_accepted_with_decisions', 'doc:module'},
     'tests/test_VIS09a.py': {'fn:vis25_adr_problems', 'fn:test_vis25_spec_consistent_with_adr0047_d6'},
     'tests/test_VIS09b.py': {'fn:test_vis30_hero_conditions_on_built_data', 'fn:_vis73_static_problems',
