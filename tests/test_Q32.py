@@ -381,10 +381,14 @@ def test_inv_4_frozen_sources_equal_base_or_registered_layers():
 HOURS_CANON, COURSE_README, L10_README, L16_README = FROZEN[0], FROZEN[2], FROZEN[3], FROZEN[4]
 ENV56A_COMMIT = "d9bf1d465c8bbedd1195986c7264ec31c235a83e"
 ENV60_COMMIT = "8a5bc40c3f658c1dac0c1fd7fe09e219a36d7ec3"
+# README-PR (заказчик, презентация курса): README курса — ЦА, требования и таблицы «Лекции»/«Практики» со стр. 2;
+# замороженный файл меняется зарегистрированным слоем (тема коммита «README:», ровно этот файл из FROZEN).
+README_PR_COMMIT = "0976e116a644b74e962cb1b5fca451a3e1a2cc00"
 FROZEN_LAYERS = {  # файл -> [(задача, коммит, sha256 содержимого после коммита)], от старого слоя к новому
     HOURS_CANON: [("ENV-56a", ENV56A_COMMIT, "8c64034d6f0ee3245d3be935aac3a689e85d93e2cd8237942402bf4d4e359ec2"),
                   ("ENV-60", ENV60_COMMIT, "d97e134be7f11246f51fde7e0ed66b9423a2ca95d0ea4c2759546cac0cb119cb")],
-    COURSE_README: [("ENV-56a", ENV56A_COMMIT, "ba38bdb78edec539a09893351f7827e11596ef2a9b739d79988fded4973ca632")],
+    COURSE_README: [("ENV-56a", ENV56A_COMMIT, "ba38bdb78edec539a09893351f7827e11596ef2a9b739d79988fded4973ca632"),
+                    ("README", README_PR_COMMIT, "ea7dcb729181f4ae61bdb523b9e838961f3c9f8c5723209b74c1ae31ccecc8bf")],
     L10_README: [("ENV-60", ENV60_COMMIT, "d4648bdcf2359353769f48bf45b38b8f6e1c7c8af66ed819f577ef120f57ccb7")],
     L16_README: [("ENV-60", ENV60_COMMIT, "de34333c7041ddf02e9c1c048f2a49c4c363635a90befd677fb71935d4e7ca1c")],
 }
@@ -484,7 +488,9 @@ def test_inv_4_frozen_detectors():
     assert len(errs) == 1 and errs[0].startswith("8a5bc40c3: тронул") and "PLAN.md" in errs[0], errs
     swapped = {rel: [("ENV-56a", ENV56A_COMMIT, sha) for _, _, sha in recs] for rel, recs in FROZEN_LAYERS.items()}
     errs = frozen_history_errors(_frozen_touching_commits(), swapped)
-    assert len(errs) == 2, errs
+    # README-PR: слоёв стало больше — при подмене задач и коммитов на ENV-56a не зарегистрированы и ENV-60,
+    # и коммит слоя README-PR (7f1ca6729)
+    assert len(errs) == 3, errs
     assert any(e.startswith(f"{ENV60_COMMIT[:9]}: незарегистрированный коммит тронул") for e in errs), errs
     hit = next(e for e in errs if e.startswith(f"{ENV56A_COMMIT[:9]}: тронул"))
     assert f"зарегистрировано {sorted(FROZEN_LAYERS)}" in hit and L10_README not in hit.split("зарегистрировано")[0], hit
