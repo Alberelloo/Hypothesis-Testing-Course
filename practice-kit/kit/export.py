@@ -810,6 +810,11 @@ def _readme(cfg, commit, rows, audience=None, prereqs=None, detail=None):
         "курса («Лекторий»), и GitHub. Исходников здесь нет: генераторы данных, эталоны, студенческие версии и",
         "внутренние документы в этот репозиторий не попадают.",
         "",
+        "## Сайт курса",
+        "",
+        "- [Сайт-справочник](https://alberelloo.github.io/Design_and_Analysis_of_Experiments-AITH-2027/)",
+        "- [«Лекторий»: чтение и слайды](https://alberelloo.github.io/Design_and_Analysis_of_Experiments-AITH-2027/env/read.html)",
+        "",
     ]
     if audience:
         out += ["## Целевая аудитория", "", f"- **Для кого:** {audience}", ""]
