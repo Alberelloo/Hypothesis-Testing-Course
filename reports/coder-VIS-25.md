@@ -173,7 +173,8 @@
   Ключевой итог нативного прогона после правок: 13 оставшихся падений — только окруженческие Windows-артефакты
   `test_AI_core_untouched.py`; в Docker-блоке они проходят.
 - **Docker-блок** (`course-tests:latest`, тот же список 22 файлов, `-m "not slow and not aggregator"`, без
-  Chrome → браузерные skip, чистый коммит `ee296c7`, лог `site_out/vis25/tmp/docker-vis25.log`):
+  Chrome → браузерные skip; старт на чистом дереве `e524597`, во время прогона менялся только отчёт — разрешённый
+  путь; лог `site_out/vis25/tmp/docker-vis25.log`):
   **rc=0, `380 passed, 46 skipped in 2765.74s (0:46:05)`, 0 failed, 0 errors**; skips — 4 VIS09f, 4 VIS135,
   6 VIS136 (нет headless-браузера) и 1 VIS08a (`build.py --verify` требует docker-образа), остальные —
   slow/aggregator и браузерные модули вне контура. Т.е. все окруженческие Windows-падения AI-core в Linux
