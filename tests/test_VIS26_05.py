@@ -18,6 +18,7 @@ import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -160,6 +161,30 @@ def _build_data(nb):
     return build.build_lesson_data(nb, type('L', (), {'id': 'x', 'slug': 'x'})())
 
 
+def _build_data_full(nb, tmp_path):
+    """In-memory модель сборки l05 с фигурами и interact из манифеста (как `_build_lesson`): hero-раскладка и
+    фигурные ячейки те же, что в собранном сайте. Без этого `_build_data` без манифеста даёт 2 hero и пустой
+    список фигур — пакетная проверка красная на неизменённом ноутбуке, и детекторы были бы вакуумными.
+    Используется только в детекторах VIS-193.05: на неизменённом ноутбуке `_vis193_05_problems` обязан быть []."""
+    build = _mod('env_build_vis26_05_src', ROOT / 'env' / 'build.py')
+    lesson = SimpleNamespace(id='x', slug='l05', number='05', notebook=NB05)
+    env_dst = tmp_path / 'figs'
+    figs = build._load_figures(lesson, nb, env_dst)
+    inter = build._load_interact(lesson, env_dst)
+    data = build.build_lesson_data(copy.deepcopy(nb), lesson, figures=figs, interact=inter)
+    for c in data['cells']:
+        cid = c.get('id')
+        if cid in figs:
+            recs = figs[cid]
+            recs = recs if isinstance(recs, list) else [recs]
+            c['figure_aspects'] = [r.pop('aspect', None) for r in recs]
+            c['figure_min_fonts'] = [r.pop('min_font', None) for r in recs]
+            c['figures'] = figs[cid]
+        if cid in inter and c.get('type') == 'code':
+            c['interact'] = inter[cid][0]
+    return data
+
+
 def _viz_fp(viz):
     return viz.fingerprint_of(viz.load_manifests())
 
@@ -231,11 +256,12 @@ def _vis193_05_problems(datas, manifest, m26):
     return problems
 
 
-def test_vis193_05_coverage_and_deck(built_site):
+def test_vis193_05_coverage_and_deck(built_site, tmp_path):
     """VIS-193.05: 05 — колода marked/draft=false, 26 слайдов §3 (4 title + 21 text + 0 columns + 1 hero), 6 секций,
     титул 0 == H1; TOC 19 (15 требуемых + 4 служ.: i=1, 44, 60, 81), покрытие 15/15; слайд 17 = ['c312a7f75562'],
     title «Какую ковариату выбрать»; служебные c1/c44/c60/c81 и подпункты c55 и др. не в колоде; фигурные ячейки в
-    колоде ровно 4a3212496143 (слайд 15) и b14-plot (слайд 18); `_vis26_problems` пуст. Детекторы: пропажа слайдов
+    колоде ровно 4a3212496143 (слайд 15) и b14-plot (слайд 18); `_vis26_problems` пуст. Детекторы (in-memory
+    пересборка с фигурами/кадрами манифеста — на неизменённом ноутбуке `_vis193_05_problems` == []): пропажа слайдов
     5/18/24, переименование title/секции, ATX в новом md (TOC 20), метка служебной c44/c81 или c55, снятие метки c57
     → красные."""
     m26 = _m26()
@@ -288,7 +314,13 @@ def test_vis193_05_coverage_and_deck(built_site):
         ids = [by_i[i].get('id') for i in slides[n]['cells'] if by_i[i].get('figures')]
         assert ids == [cid], (n, ids)
     assert slides[15]['layout'] == 'text' and slides[18]['layout'] == 'hero'
-    # --- детекторы
+    # --- детекторы (in-memory пересборка с фигурами/кадрами; базовый прогон обязан быть зелёным)
+    base_full = _build_data_full(_nb(), tmp_path)
+    mut0 = copy.deepcopy(datas)
+    mut0['l05'] = base_full
+    assert _vis193_05_problems(mut0, manifest, m26) == [], \
+        'in-memory модель с фигурами/кадрами не совпадает с собранной колодой 05 — детекторы ниже были бы вакуумными'
+    assert [s['layout'] for s in base_full['deck']['slides']] == LAYOUTS
     for n in (5, 24):
         mut = copy.deepcopy(datas)
         mut['l05']['deck']['slides'].pop(n)
@@ -302,42 +334,51 @@ def test_vis193_05_coverage_and_deck(built_site):
         c = _by_id(nbm['cells'], cid)
         assert c['source'][0].startswith('**') and c['source'][0] != newlead + '\n'
         c['source'][0] = newlead + '\n'
-        data_m = _build_data(nbm)
+        data_m = _build_data_full(nbm, tmp_path)
+        assert [s['layout'] for s in data_m['deck']['slides']] == LAYOUTS
+        assert [s['title'] for s in data_m['deck']['slides']] != TITLES
         mut = copy.deepcopy(datas)
         mut['l05'] = data_m
-        assert _vis193_05_problems(mut, manifest, m26), f'переименование bold-лида {cid} не поймано'
+        assert 'титулы слайдов != §3' in _vis193_05_problems(mut, manifest, m26), \
+            f'переименование bold-лида {cid} не поймано'
     # ATX в новом md → TOC 20 → красный
     nbm = copy.deepcopy(_nb())
     c = _by_id(nbm['cells'], 'vis26-05-why')
     c['source'] = ['### Лишний блок\n', '\n'] + list(c['source'])
-    data_m = _build_data(nbm)
+    data_m = _build_data_full(nbm, tmp_path)
+    assert [s['layout'] for s in data_m['deck']['slides']] == LAYOUTS
     assert len(m26._blocks(data_m)) == 20, 'новый ATX не увеличил TOC 05 до 20'
     mut = copy.deepcopy(datas)
     mut['l05'] = data_m
-    assert _vis193_05_problems(mut, manifest, m26), 'новый H3 (TOC 20) у DONE 05 не пойман'
+    assert 'TOC 05: блоков 20 != 19' in _vis193_05_problems(mut, manifest, m26), \
+        'новый H3 (TOC 20) у DONE 05 не пойман'
     # пометить служебную c44/c81 → лишний слайд
     for cid in ('b15-session-break', 'l05-sources'):
         nbm = copy.deepcopy(_nb())
         _by_id(nbm['cells'], cid).setdefault('metadata', {})['slideshow'] = {'slide_type': 'slide'}
-        data_m = _build_data(nbm)
+        data_m = _build_data_full(nbm, tmp_path)
+        assert len(data_m['deck']['slides']) == 27, len(data_m['deck']['slides'])
         mut = copy.deepcopy(datas)
         mut['l05'] = data_m
-        assert _vis193_05_problems(mut, manifest, m26), f'метка служебной {cid} не поймана'
+        assert any(f'служебная {cid}' in p for p in _vis193_05_problems(mut, manifest, m26)), \
+            f'метка служебной {cid} не поймана'
     # пометить c55 → красный
     nbm = copy.deepcopy(_nb())
     _by_id(nbm['cells'], '87180cf6e401').setdefault('metadata', {})['slideshow'] = {'slide_type': 'slide'}
-    data_m = _build_data(nbm)
+    data_m = _build_data_full(nbm, tmp_path)
+    assert len(data_m['deck']['slides']) == 27, len(data_m['deck']['slides'])
     mut = copy.deepcopy(datas)
     mut['l05'] = data_m
-    assert _vis193_05_problems(mut, manifest, m26), 'метка c55 не поймана'
+    assert any('подпункт 87180cf6e401' in p for p in _vis193_05_problems(mut, manifest, m26)), \
+        'метка c55 не поймана'
     # снять slide с c57 → пропадает слайд 17
     nbm = copy.deepcopy(_nb())
     _by_id(nbm['cells'], 'c312a7f75562')['metadata'].pop('slideshow', None)
-    data_m = _build_data(nbm)
+    data_m = _build_data_full(nbm, tmp_path)
     assert len(data_m['deck']['slides']) == 25, len(data_m['deck']['slides'])
     mut = copy.deepcopy(datas)
     mut['l05'] = data_m
-    assert _vis193_05_problems(mut, manifest, m26), \
+    assert 'слайдов 05: 25 != 26' in _vis193_05_problems(mut, manifest, m26), \
         'снятие slide с c57 (слайд 17) не поймано'
 
 
@@ -406,6 +447,8 @@ def _vis194_05_problems(nb, build):
             problems.append(f'{cid}: стоит не сразу после {AFTER[cid]} (после {prev})')
     all_text = '\n'.join(_src(_by_id(cells, cid) or {}) for cid in NEW_MD)
     toks = set(TOKEN_RX.findall(all_text))
+    if len(NUM_SOURCES) != 105:
+        problems.append(f'NUM_SOURCES: токенов {len(NUM_SOURCES)} != 105')
     for tok, idx in NUM_SOURCES.items():
         if _num_norm(tok) not in _base_text(idx, nb):
             problems.append(f'число {tok!r} не подтверждено источником c{idx}')
@@ -656,6 +699,15 @@ def _vis195_05_problems(nb, ai):
         problems.append('меток 05 в слое != 19')
     if sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '05') != 21:
         problems.append('новых 05 в слое != 21')
+    marks_by = Counter(k for k, _ in ai.PINNED_EDITS_VIS26['marks'])
+    if dict(marks_by) != {'01': 24, '03': 21, '04': 13, '05': 19}:
+        problems.append(f'слой VIS-26: marks по занятиям {dict(marks_by)} != 24+21+13+19')
+    new_by = Counter(k for k, _ in ai.PINNED_EDITS_VIS26['new'])
+    if dict(new_by) != {'01': 28, '16': 2, '03': 25, '04': 22, '05': 21}:
+        problems.append(f'слой VIS-26: new по занятиям {dict(new_by)} != 28/2/25/22/21')
+    types_by = Counter(r['cell_type'] for r in ai.PINNED_EDITS_VIS26['new'].values())
+    if dict(types_by) != {'markdown': 95, 'code': 3}:
+        problems.append(f'слой VIS-26: new по типам {dict(types_by)} != 95 markdown + 3 code')
     if ai._pinned_vis26_layer_errors(ai.resolve_base()) != []:
         problems.append(f'слой VIS-26 красный: {ai._pinned_vis26_layer_errors(ai.resolve_base())[:3]}')
     if ai._pinned_vis26_new_cell_errors('t', '05', nb, ai._pinned_vis26_new_cells('05')) != []:
