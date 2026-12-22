@@ -878,6 +878,8 @@ def test_inv_vis148_boundaries_and_frozen_areas():
             continue   # VIS-20: переделка колод 02/16 (состояние — слой VIS20 и VIS09F_NB_SHA)
         if key in ('06', '10', '17'):
             continue   # VIS-17: правка ячеек 06/10/17 (состояние — tests/test_VIS17.py VIS-154)
+        if key == '01':
+            continue   # VIS-26 (пакет 1): ноутбук 01 — новые ячейки/метки, слой PINNED_EDITS_VIS26
         assert _equal_base_bytes(rel, path.read_bytes()), rel
     import test_AI_core_untouched as _ai
     assert _ai._pinned_vis20_layer_errors(_ai.resolve_base()) == []
@@ -984,7 +986,8 @@ def test_inv_vis148_detectors_paths_and_guards():
     vis09b = (ROOT / 'tests' / 'test_VIS09b.py').read_text(encoding='utf-8')
     assert vis11.vis87_problems(weak01, vis09a, vis09b), 'снятие assert ревизии VIS-22 не поймано'
     # изменённый ноутбук и изменённый замороженный файл — красные (байтовое сравнение с базой)
-    nb_rel = sorted((COURSE.glob('*/lecture.ipynb')))[0].relative_to(ROOT).as_posix()
+    # VIS-26: l01 изменён (пакет 1) — для детектора берём по-прежнему байт-равный BASE ноутбук 03
+    nb_rel = next(p for p in sorted(COURSE.glob('*/lecture.ipynb')) if p.parent.name.startswith('03.')).relative_to(ROOT).as_posix()
     nb_bytes = (ROOT / nb_rel).read_bytes()
     assert _equal_base_bytes(nb_rel, nb_bytes), nb_rel
     assert not _equal_base_bytes(nb_rel, nb_bytes + b'\n'), 'мутация ноутбука не поймана'
@@ -1026,6 +1029,14 @@ def test_inv_vis149_dense_figures_and_artifacts(built_site):
                          'vis25-02-fig-randomization', 'vis25-02-fig-why-random', 'vis25-02-fig-criterion'}
             want_extra = {(cid, 'svg', cid + '-light.svg', cid + '-dark.svg') for cid in vis25_new}
             assert set(names(base)) <= set(names(cur)) and set(names(cur)) - set(names(base)) == want_extra, slug
+        elif slug == 'l01':
+            # VIS-26 (пакет 1): +3 схемы; c48→c60 (фигура) — те же байты, позиционный id после 12 вставок
+            vis26_new = {'vis26-01-fig-resample', 'vis26-01-fig-ci', 'vis26-01-fig-tboot'}
+            renamed = {((('c60' if c == 'c48' else c)), fmt,
+                        (l.replace('c48', 'c60') if l else l), (d.replace('c48', 'c60') if d else d))
+                       for c, fmt, l, d in names(base)}
+            want_extra = {(cid, 'svg', cid + '-light.svg', cid + '-dark.svg') for cid in vis26_new}
+            assert renamed <= set(names(cur)) and set(names(cur)) - renamed == want_extra, slug
         else:
             assert names(cur) == names(base), slug
         # interact-файлы не потеряны/не переименованы
@@ -1047,7 +1058,10 @@ def test_inv_vis149_dense_figures_and_artifacts(built_site):
                 for x in ref.get('more') or []:
                     out += [x.get('light'), x.get('dark')]
             return sorted(x for x in out if x)
-        assert inames(cur) == inames(base), slug
+        if slug == 'l01':
+            assert inames(cur) == [x.replace('c46__', 'c58__') for x in inames(base)], slug
+        else:
+            assert inames(cur) == inames(base), slug
     # figure_aspects присутствуют у плотных статичных фигур в собранных данных
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
@@ -1225,7 +1239,7 @@ def test_inv_vis150_adr_pins_and_detectors():
     # видимые пины — из _facts.adr_revision
     assert f'ревизия {rev47}' in adr47.splitlines()[2] or f'ревизия {rev47}' in adr47.splitlines()[0]
     assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
-    assert 'hero в корпусе 10' in adr34
+    assert 'hero в корпусе 13' in adr34
     fn22 = _top_sources(vis01).get('fn:test_inv_4_vis22_adr_is_accepted_with_decisions') or ''
     fn25 = _top_sources(a09).get('fn:vis25_adr_problems') or ''
     assert 'adr_revision(47)' in fn22 and all(f'ревизия {n}' not in fn22 for n in (12, 13, 14, 15))
@@ -1235,7 +1249,7 @@ def test_inv_vis150_adr_pins_and_detectors():
         'возврат к предыдущей ревизии в ADR 0047 не пойман'
     assert vis11.vis84_problems(adr34.replace(f'ревизия {rev34}', f'ревизия {rev34 - 1}', 1), build), \
         'возврат к предыдущей ревизии в ADR 0034 не пойман'
-    assert vis11.vis84_problems(adr34.replace('hero в корпусе 10', 'hero в корпусе 3'), build), \
+    assert vis11.vis84_problems(adr34.replace('hero в корпусе 13', 'hero в корпусе 3'), build), \
         'hero 3 в D3.1 не пойман'
     assert vis11.vis87_problems(vis01.replace('adr_revision(47)', 'adr_revision(34)'), a09, b09), \
         'подмена пина VIS-22 на adr_revision(34) не поймана'

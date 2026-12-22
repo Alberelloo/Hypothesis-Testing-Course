@@ -374,7 +374,7 @@ def _covered_map(data, slug, aliases=None):
     if not _curated(data):
         return {t: None for _, t in req}
     slides = (data.get('deck') or {}).get('slides') or []
-    alias = (aliases or {}).get(slug, {})
+    alias = (aliases or {}).get(slug) or (aliases or {}).get(slug[1:] if slug.startswith('l') else slug) or {}
     out = {}
     for i, t in req:
         hit = None
@@ -421,12 +421,12 @@ def _vis26_problems(datas, manifest, done=None, debt=None, aliases=None):
             problems.append(f'{slug}: долг != required\\covered: лишние {sorted(un - set(debt[slug]))}, '
                             f'не закрыты {sorted(set(debt[slug]) - un)}')
     for slug, amap in (aliases or {}).items():
-        if slug not in ('l' + k for k in LECTURES):
+        if slug not in LECTURES:
             problems.append(f'алиас для неизвестной лекции {slug}')
             continue
-        data = datas[slug]
+        data = datas['l' + slug]
         slides = (data.get('deck') or {}).get('slides') or []
-        req_texts = {t for _, t in _required(data, slug)}
+        req_texts = {t for _, t in _required(data, 'l' + slug)}
         for t, pair in amap.items():
             n, anchors = pair
             if not anchors:
@@ -467,8 +467,13 @@ def test_vis193_master_coverage(built_site):
     s['section'] = 'чужой блок'
     assert _vis26_problems(mut, manifest), 'переименование титула/секции у DONE не поймано'
     mut = copy.deepcopy(datas)
+    h2_i = next(c['i'] for c in mut['l01']['cells'] if c.get('id') == 'V_4R2YA10pzJ')
     for k in range(1, 8):
-        mut['l01']['deck']['slides'][k]['section'] = 'чужая секция'
+        s = mut['l01']['deck']['slides'][k]
+        s['section'] = 'чужая секция'
+        s['cells'] = [i for i in s['cells'] if i != h2_i]
+        if k == 1:
+            s['title'] = 'чужой титул'
     assert _vis26_problems(mut, manifest), 'потеря H2-секции не поймана'
     debt = copy.deepcopy(VIS26_DEBT)
     debt['03'] = frozenset(sorted(debt['03'])[1:])
@@ -496,13 +501,21 @@ def test_vis193_master_coverage(built_site):
 # ---------------------------------------------------------------- VIS-194: стандарт слайда
 
 def _allowed_hexes():
+    """Все hex-значения design/tokens.json (как test_VIZ_figures.token_colors) + black/white ролей restyle."""
     t = json.loads((ROOT / 'design' / 'tokens.json').read_text(encoding='utf-8'))
-    allowed = {str(v).lower() for v in t['palette']['data'].values()}
-    for side in ('light', 'dark'):
-        for key in ('bg', 'text', 'muted'):
-            v = str(t['themes'][side].get(key, '')).lower()
-            if v.startswith('#'):
-                allowed.add(v)
+    allowed = set()
+
+    def walk(obj):
+        if isinstance(obj, dict):
+            for value in obj.values():
+                walk(value)
+        elif isinstance(obj, list):
+            for value in obj:
+                walk(value)
+        elif isinstance(obj, str):
+            allowed.update(x.lower() for x in re.findall(r'#[0-9a-fA-F]{3,8}\b', obj))
+
+    walk(t)
     allowed |= {'#000000', '#ffffff'}
     return allowed
 
@@ -514,7 +527,7 @@ def _min_font(svg):
 
 
 def _svg_aspect(svg):
-    m = re.search(r'viewBox="0 ([0-9.]+) ([0-9.]+)"', svg)
+    m = re.search(r'viewBox="0 0 ([0-9.]+) ([0-9.]+)"', svg)
     return float(m.group(1)) / float(m.group(2)) if m else 0.0
 
 
@@ -637,9 +650,10 @@ def test_vis194_master_slide_standard(built_site):
 
 def _freshness_problems(slug, figbuild, facts):
     problems = []
-    path = FIG / slug / 'manifest.json'
+    lslug = 'l' + slug
+    path = FIG / lslug / 'manifest.json'
     man = json.loads(path.read_text(encoding='utf-8'))
-    nb_dir = next(COURSE.glob(slug[1:] + '.*'))
+    nb_dir = next(COURSE.glob(slug + '.*'))
     nb_path = nb_dir / 'lecture.ipynb'
     nb_sha = hashlib.sha256(nb_path.read_bytes()).hexdigest()
     if man.get('notebook_sha256') != nb_sha:
@@ -652,11 +666,11 @@ def _freshness_problems(slug, figbuild, facts):
         problems.append(f'{slug}: cache_key != _cache_key(...)')
     if not figbuild._manifest_ok(path, key):
         problems.append(f'{slug}: _manifest_ok == False (STALE)')
-    lesson = figbuild._find_lesson(slug)
-    problems += [f'{slug}: {p}' for p in figbuild._verify_lesson(slug, lesson, FIG / slug)]
+    lesson = figbuild._find_lesson(lslug)
+    problems += [f'{slug}: {p}' for p in figbuild._verify_lesson(lslug, lesson, FIG / lslug)]
     for f in man.get('figures') or []:
         for side in ('light', 'dark'):
-            p = FIG / slug / f.get(side, '')
+            p = FIG / lslug / f.get(side, '')
             if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != f.get(f'{side}_sha256'):
                 problems.append(f'{slug}: {f.get("cell")}/{side}: файл/sha не совпадает с манифестом')
     return problems
