@@ -1009,6 +1009,9 @@ ALLOWED_DIFF_RX = [
     r'^tests/(test_VIS26(_01|_16|_03|_04)?|test_AI_core_untouched|test_VIS09b|test_VIS09c|test_VIS09d|test_VIS09e|'
     r'test_VIS09f|test_VIS11|test_VIS13|test_VIS16|test_VIS17|test_VIS18|test_VIS19|test_VIS20|test_VIS22|'
     r'test_VIS25|test_VIS27|test_VIS28|test_VIS08a|test_B04|test_Q11|test_VIS15|test_ENV31)\.py$',
+    # VIS-26, пакет 4, круг 2 (уточнение формана №3): tests/test_VIS07.py — ратифицированная узкая фактическая правка
+    # after-набора (VIS-25/VIS-26); второе и последнее расширение §8
+    r'^tests/test_VIS07\.py$',
     # VIS-26 пакет 4, круг 2: reports/viz-figures.json и figures/viz/preview.html пересобраны штатно (уточнение №2)
     r'^reports/viz-figures\.json$', r'^figures/viz/preview\.html$',
     r'^tests/README\.md$',

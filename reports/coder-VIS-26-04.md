@@ -362,3 +362,27 @@ dots {23} ind {False}
 - **Среда:** `C:\v26t` в этой сессии оказался не на запись (`Permission denied` из Python) → `tempfile.gettempdir()` падает в cwd репозитория, и pytest-capture создаёт `tmpXXXXXXXX` в корне; boundary-тесты VIS-16/17/18, читающие `git ls-files --others`, видят их как untracked и краснеют (артефакт среды, не кода). С `TEMP=TMP=TMPDIR=site_out/v26t` (записываемый, ignored) всё зелёное. «Короткий TEMP» годен, только если он writable.
 - Docker-verify узлы (VIS-06/07 verify, VIS-08a build_verify) — как и в круге 1: `.venv-tests` Python получает `docker inspect … permission denied`; системный Python 3.13 + `PYTHONPATH` venv site-packages → зелёные (см. лог).
 - `test_VIZ_figures.py -m slow` запускался **только** точечный `-k report_rebuild` (разрешён уточнением №2); полный slow-набор не гонялся.
+
+## 10. Круг 2 — после уточнения №3 (`52329f4`): узкая фактическая правка `test_VIS07`
+
+**Коммит:** `VIS-26: пакет 4, круг 2 — test_VIS07 after-набор по факту (VIS-25/VIS-26)` (см. `git log --grep "after-набор по факту"`).
+
+### Что сделано
+
+1. `tests/test_VIS07.py` (единственная правка — строка-гвард `after` в `test_inv_vis67_report_baselines_preview_consistent`):
+   `assert baseline.get('after') in {'VIS-02b', 'VIS-16', 'VIS-17', 'VIS-22', 'VIS-25', 'VIS-26'}, baseline.get('after')`
+   + комментарий в теле функции. Набор расширен только фактическими значениями: в истории
+   `tests/fixtures/viz-figures-baseline.json` `after` принимал `VIS-02b → VIS-16 → VIS-17 → VIS-22 → VIS-25 → VIS-26`
+   (проверено `git log -p -- tests/fixtures/viz-figures-baseline.json | grep '"after"'`); `'VIS-27'`/`'VIS-28'` в
+   истории/baseline не встречаются и не добавлялись; `'*'`/любого значения нет — проверка строгая (равенство одному из
+   шести фактических значений). Это латентный предсуществующий красный гвард: на `92979cb` уже `after='VIS-26'`,
+   а набор был из 4 значений.
+2. `tests/test_VIS26_04.py` — `ALLOWED_DIFF_RX` VIS-196.04: `tests/test_VIS07.py` возвращён в §8-whitelist с
+   комментарием (ратифицировано уточнением №3; второе и последнее расширение §8 — вместе с `tests/test_ENV31.py`).
+3. `tests/test_VIS26_03.py`, `tests/test_VIS26_16.py` — `tests/test_VIS07.py` добавлен в их собственные
+   allowlist (дифф от их PKG_BASE теперь включает VIS07; не §8, а внутренние списки границ).
+4. `tests/_facts.py`, `tests/test_VIS06.py` остаются откаченными к `92979cb`; нормализации нет.
+
+### Логи
+
+<!--R3-LOG-->
