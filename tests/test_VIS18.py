@@ -167,7 +167,7 @@ def test_vis155_registry_equals_live_allowed_rx():
     allowed = reg.allowed_rx_of(live)
     assert allowed is not None
     assert allowed == reg.flatten()
-    assert len(allowed) == 482 and len(set(allowed)) == 482
+    assert len(allowed) == 491 and len(set(allowed)) == 491
     assert reg.flatten(reg.BLOCKS) == allowed
     names = reg.block_names()
     assert len(names) == len(set(names)) and all(names)
@@ -211,7 +211,7 @@ def test_vis155_vis18_block_and_own_blocks():
     assert reg.block_names()[-5] == 'VIS-28' and len(reg.block_rx('VIS-28')) == 4
     assert reg.block_names()[-4] == 'VIS-27' and len(reg.block_rx('VIS-27')) == 4
     assert reg.block_names()[-3] == 'VIS-26' and len(reg.block_rx('VIS-26')) == 4
-    assert reg.block_names()[-2] == 'VIS-30' and len(reg.block_rx('VIS-30')) == 4
+    assert reg.block_names()[-2] == 'VIS-30' and len(reg.block_rx('VIS-30')) == 13
     assert reg.block_problems(live, 'VIS-17') == []
     assert reg.block_problems(live, 'VIS-22') == []
     assert reg.block_problems(live, 'VIS-25') == []
