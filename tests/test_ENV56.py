@@ -4,9 +4,11 @@
 тесты. Экспорт/стенд (`export.py`, `_parse_blocks`) — 56b; линкчек экспорта и сайта, ENV-170…174
 на читке — 56c. Здесь — то, что проверяется на исходнике:
 
-- структура §A: `# Дизайн и анализ экспериментов` → `## Краткое описание` (**Формат:**, **Объём:** =
-  `hours_canon.OBJEM_LINE`, следующая строка = `NORM_LINE`) → `## Пререквизиты` (ровно 3 строки) →
-  `## Список материалов` (карта по Решению 3);
+- структура §A: `# Дизайн и анализ экспериментов` → `## Краткое описание` (**Целевая аудитория:** и **Формат:**
+  по презентации, **Объём:** = `hours_canon.OBJEM_LINE`, следующая строка = `NORM_LINE`) → `## Пререквизиты`
+  (ровно 3 строки по «Что нужно заранее» презентации) → `## Список материалов` (карта по Решению 3; README-PR:
+  тематические таблицы заменены таблицами «Лекции»/«Практики» со стр. 2 презентации, тематическая карта и уровни —
+  в Mermaid, часы — в PLAN.md);
 - ENV-172 (исходник): README курса, корневой и README занятий не содержат ADR/спек/ревизий/задач,
   M1…M7, «Курс I», «скаффолд»;
 - ENV-174 (карта): 7 тем с именами по спеке, 24 строки-ссылки с именами папок, уровни по Решению 3,
@@ -88,11 +90,13 @@ def section(name):
     return t[s:e if e != -1 else len(t)]
 
 
-def material_tables():
-    """[(тема, заголовок, [[ячейки], …])] — таблицы под подзаголовками «### <тема>» раздела «Список материалов»."""
-    out = []
-    cur = None
-    for line in section("Список материалов").splitlines():
+def readme_tables(text):
+    """[(заголовок, header, [[ячейки], …])] — таблицы `### Лекции` / `### Практики` раздела «Список материалов»
+    (README-PR: таблицы со стр. 2 презентации заказчика)."""
+    out, cur = [], None
+    s = text.index("## Список материалов\n")
+    e = text.find("\n## ", s + 1)
+    for line in text[s:e if e != -1 else len(text)].splitlines():
         h = H3.match(line)
         if h:
             cur = [h.group(1).strip(), None, []]
@@ -106,6 +110,55 @@ def material_tables():
         elif not all(re.fullmatch(r"-+", c) for c in cells):
             cur[2].append(cells)
     return [tuple(x) for x in out]
+
+
+def material_tables():
+    """Таблицы «Список материалов» README курса (в текущем формате — «Лекции» и «Практики»)."""
+    return readme_tables(text())
+
+
+def theme_card(text):
+    """[(тема, [номера])] — семь subgraph'ов Mermaid-карты «Списка материалов» в порядке следования.
+    Тематическая карта после README-PR живёт только в Mermaid (таблицы — по занятиям, со стр. 2 презентации)."""
+    s = text.index("```mermaid\n") + len("```mermaid\n")
+    block = text[s:text.index("\n```", s)]
+    out, cur = [], None
+    for line in block.splitlines():
+        m = re.match(r'^\s*subgraph\s+\w+\["(.+?)"\]\s*$', line)
+        if m:
+            cur = (m.group(1), [])
+            out.append(cur)
+            continue
+        if cur is None:
+            continue
+        if line.strip() == "end":
+            cur = None
+            continue
+        n = re.match(r'^\s*(n(?:P\d+|\d{2}))\["', line)
+        if n:
+            key = n.group(1)
+            cur[1].append(("П" + key[2:]) if key.startswith("nP") else key[1:])
+    return out
+
+
+PRESENTATION = ROOT / "docs" / "design" / "course-presentation.md"
+
+
+def presentation_tables():
+    """Таблицы стр. 2 презентации заказчика: (лекции, практики) — [[№, название, цель и умения, термины], …]."""
+    lec, prac, cur = [], [], None
+    for line in read(PRESENTATION).splitlines():
+        if line.strip() == "### Лекции":
+            cur = lec
+            continue
+        if line.strip() == "### Практики":
+            cur = prac
+            continue
+        if cur is not None and line.startswith("|"):
+            cells = split_row(line)
+            if cells[0].isdigit():
+                cur.append(cells)
+    return lec, prac
 
 
 def plan_order():
@@ -166,9 +219,14 @@ def test_env56_brief_format_objem_norm_lines():
     sec = section("Краткое описание")
     lines = sec.splitlines()
     assert "A/B" in sec and len(sec.strip()) > 0
+    aud = [l for l in lines if l.startswith("**Целевая аудитория:**")]
+    assert len(aud) == 1, aud
+    for phrase in ("начинающие аналитики", "data scientists", "планировать и проводить A/B-тесты",
+                   "практикующие специалисты", "подтянуть или углубить понимание методов"):
+        assert phrase.casefold() in aud[0].casefold(), f"в «Целевой аудитории» нет «{phrase}»: {aud[0]}"
     fmt = [l for l in lines if l.startswith("**Формат:**")]
     assert len(fmt) == 1, fmt
-    for word in ("аналитик", "Jupyter", "Python"):
+    for word in ("Jupyter", "Python"):
         assert word.casefold() in fmt[0].casefold(), f"в «Формат» нет «{word}»: {fmt[0]}"
     objem = [l for l in lines if l.startswith("**Объём:**")]
     assert objem == [hc.OBJEM_LINE], objem
@@ -232,9 +290,14 @@ def test_env56_prereqs_exactly_three_rows():
     keys = ["статистик", "матанализ", "Python"]
     for r, k in zip(data, keys):
         assert k.casefold() in r[0].casefold(), (r, k)
-    assert re.search(r"распределени|тест|регресси", data[0][0], re.I) and "регресси" in data[0][0].casefold()
-    assert "производн" in data[1][0].casefold() and "интеграл" in data[1][0].casefold()
-    assert "numpy" in data[2][0] and "pandas" in data[2][0]
+    # README-PR: требования — по презентации заказчика («Что нужно заранее»).
+    stats = data[0][0].casefold()
+    for phrase in ("мер тенденции", "распределени", "статистических критериев"):
+        assert phrase in stats, (data[0][0], phrase)
+    math = data[1][0].casefold()
+    for phrase in ("высшей математики", "интеграл", "другой аппарат"):
+        assert phrase in math, (data[1][0], phrase)
+    assert "Python" in data[2][0] and "numpy" in " ".join(data[2]) and "pandas" in " ".join(data[2])
     for gone in ("Случайные процессы", "Основы ML", "Difference-in-Differences", "Базовый байес", "Курс II"):
         assert gone not in sec, f"в пререквизитах осталась строка «{gone}»"
 
@@ -248,41 +311,54 @@ def test_env56_prereq_usage_numbers_exist_in_corpus():
 # ---------------------------------------------------------------- ENV-174 (карта)
 
 def test_env174_seven_themes_without_module_codes():
-    names = [t for t, _, _ in material_tables()]
+    names = [t for t, _ in theme_card(text())]
     assert names == THEMES, names
     assert not re.search(r"^### M\d", text(), re.M), "в заголовках карты остались коды модулей"
 
 
-def test_env174_24_rows_with_folder_links_levels_and_hours():
+def test_env174_tables_match_presentation_and_folder_links():
+    """README-PR: вместо семи тематических таблиц — «Лекции» (17) и «Практики» (7) со стр. 2 презентации;
+    «Цель и умения» и «Термины» — дословно из презентации, ссылки ведут в папки всех 24 занятий."""
+    lec_pres, prac_pres = presentation_tables()
+    assert len(lec_pres) == 17 and len(prac_pres) == 7
     tables = material_tables()
-    rows = [(t, r) for t, _, rs in tables for r in rs]
-    assert len(rows) == 24, len(rows)
+    assert [t for t, _, _ in tables] == ["Лекции", "Практики"], [t for t, _, _ in tables]
+    (lec_name, lec_head, lec_rows), (prac_name, prac_head, prac_rows) = tables
+    assert lec_head == ["№", "Лекция", "Цель и умения", "Термины"], lec_head
+    assert prac_head == ["№", "Практика", "Цель и умения", "Термины"], prac_head
+    assert len(lec_rows) == 17 and len(prac_rows) == 7
     seen = []
-    for theme, r in rows:
-        num, material, level, deps, hours = r
-        assert len(r) == 5, r
+    for r, p in zip(lec_rows, lec_pres):
+        num, link, goal, terms = r
+        assert len(r) == 4 and num == p[0], (r, p[0])
+        assert link == f"[{CORPUS[num].name}](<{CORPUS[num].name}/>)", (num, link)
+        assert goal == p[2] and terms == p[3], (num, goal[:60], p[2][:60])
         seen.append(num)
-        assert material == f"[{CORPUS[num].name}](<{CORPUS[num].name}/>)", (num, material)
-        assert (CORPUS[num]).is_dir(), num
-        expected_level = "база" if num in BASE else "продвинутый"
-        assert level == expected_level, (num, level, expected_level)
-        assert float(hours) == pytest.approx(hc.HOURS[num]), (num, hours)
-        assert float(hours) == pytest.approx(plan_hours(num)), (num, hours, plan_hours(num))  # ENV-60: канон — PLAN.md
-        if num[0] == "П":
-            assert deps == ", ".join(DEPS[num]), (num, deps)
-            assert deps == ", ".join(plan_deps(num)), (num, deps, plan_deps(num))
-        else:
-            assert deps == "", (num, deps)
+    for r, p in zip(prac_rows, prac_pres):
+        num, link, goal, terms = r
+        pnum = "П" + p[0]
+        assert len(r) == 4 and num == p[0], (r, p[0])
+        assert link == f"[{p[1]}](<{CORPUS[pnum].name}/>)", (pnum, link)
+        assert goal == p[2] and terms == p[3], (pnum, goal[:60], p[2][:60])
+        seen.append(pnum)
     assert sorted(seen) == sorted(ALL_NUMS) and len(set(seen)) == 24, seen
     assert set(BASE) | set(ADVANCED) == set(ALL_NUMS) and not set(BASE) & set(ADVANCED)
 
 
-def test_env174_rows_follow_recommended_order_within_theme():
+def test_env174_theme_card_follows_plan_order_within_theme():
+    """Тематическая группировка осталась в Mermaid-карте: порядок узлов внутри subgraph — рекомендуемый
+    (PLAN.md), а плоский порядок карты равен строке «Рекомендуемый порядок»."""
     order = plan_order()
+    card = theme_card(text())
+    assert len(card) == 7 and sum(len(ns) for _, ns in card) == 24, card
     pos = {n: i for i, n in enumerate(order)}
-    for _, _, rs in material_tables():
-        ps = [pos[r[0]] for r in rs]
-        assert ps == sorted(ps), f"строки темы не в рекомендуемом порядке: {[r[0] for r in rs]}"
+    for theme, nums in card:
+        ps = [pos[n] for n in nums]
+        assert ps == sorted(ps), f"узлы темы не в рекомендуемом порядке: {nums}"
+    assert [n for _, nums in card for n in nums] == order
+    # уровни — классы Mermaid (base/adv) — уже проверены test_env174_mermaid…; часы канона — в PLAN.md
+    for num in ALL_NUMS:
+        assert plan_hours(num) == pytest.approx(hc.HOURS[num]), (num, plan_hours(num), hc.HOURS[num])
 
 
 def test_env174_recommended_order_line_equals_plan():
@@ -348,9 +424,8 @@ def test_env174_mermaid_edges_follow_order_and_practice_deps():
         for a, b in zip(parts, parts[1:]):
             edges.add((a, b))
     order = plan_order()
-    # внутри тем: последовательные занятия темы соединены
-    for _, _, rs in material_tables():
-        nums = [r[0] for r in rs]
+    # внутри тем: последовательные занятия темы (узлы subgraph'а) соединены
+    for _theme, nums in theme_card(text()):
         for a, b in zip(nums, nums[1:]):
             assert (node_of[a], node_of[b]) in edges, f"нет ребра {a} → {b}"
     # опоры практик: от каждой опоры достижим семинар по рёбрам

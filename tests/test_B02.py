@@ -133,18 +133,22 @@ def split_row(line):
 
 
 def course_readme_rows():
-    """Строки README курса: [(num, {заголовок: значение})], столбцы по ближайшему заголовку «№»."""
-    rows, header = [], None
+    """Строки таблиц README курса (README-PR: «Лекции»/«Практики» со стр. 2 презентации):
+    [(num, {заголовок: значение})]; номера практик 1…7 → «П1»…«П7»."""
+    rows, header, table = [], None, None
     for line in read(COURSE_README).splitlines():
+        if line.startswith("### "):
+            table, header = line[4:].strip(), None
+            continue
         if not line.startswith("|"):
             continue
         cells = split_row(line)
         if cells and cells[0] == "№":
             header = cells
             continue
-        m = re.match(r"^\| *(\d\d|П\d) *\|", line)
-        if m and header:
-            rows.append((m.group(1), dict(zip(header, cells))))
+        if cells and header and re.fullmatch(r"\d\d|\d", cells[0]):
+            num = cells[0] if len(cells[0]) == 2 else "П" + cells[0]
+            rows.append((num, dict(zip(header, cells))))
     return rows
 
 
@@ -183,15 +187,8 @@ def sources_for(num):
     folder = CORPUS[num]
     out = {}
     out["README занятия"] = fields(passport_line(read(folder / "README.md")))
-    for n, row in course_readme_rows():
-        if n == num:
-            deps_cell = row.get("Опирается на", "")
-            out["README курса"] = {
-                "time": float(row["Время (ч)"]),
-                "status": None,
-                "deps": ([x.strip() for x in deps_cell.split(",") if x.strip()] or None)
-                if "Опирается на" in row else None,
-            }
+    # README-PR: таблицы README курса заменены на «Лекции»/«Практики» со стр. 2 презентации — часов, статуса и
+    # опор по занятиям там больше нет (канон — PLAN.md); копии остаются у PLAN.md и шапок ноутбуков семинаров.
     for n, row in plan_course1_rows():
         if n == num:
             out["PLAN.md"] = {
@@ -243,15 +240,16 @@ def test_inv_1_no_duplicate_numbers_in_tables():
 
 
 def test_inv_1_course_readme_tables_have_no_status_column():
-    """ENV-56a: в таблицах материалов README курса нет колонки «Статус» (статус живёт только в паспорте
-    README занятия и PLAN.md); есть колонки «Уровень» и «Время (ч)»."""
-    headers = set()
+    """README-PR: в README курса — таблицы «Лекции»/«Практики» со стр. 2 презентации (№ | Лекция/Практика |
+    Цель и умения | Термины); колонок «Статус», «Уровень» и «Время (ч)» нет — статус и часы живут в PLAN.md,
+    уровни — в Mermaid-карте."""
+    headers = []
     for line in read(COURSE_README).splitlines():
         if line.startswith("|") and split_row(line)[0] == "№":
-            headers.add(tuple(split_row(line)))
-    assert headers, "в README курса нет таблиц с заголовком «№»"
+            headers.append(tuple(split_row(line)))
+    assert headers == [("№", "Лекция", "Цель и умения", "Термины"),
+                       ("№", "Практика", "Цель и умения", "Термины")], headers
     assert all("Статус" not in h for h in headers), headers
-    assert all("Уровень" in h and "Время (ч)" in h for h in headers), headers
 
 
 # INV-2 (структурный): часы и статус совпадают во всех источниках и равны целевой таблице.
@@ -289,7 +287,7 @@ def test_inv_3_deps_agree_and_canonical(num):
     target = TARGET[num][3]
     srcs = sources_for(num)
     assert canonical(target) == target, "эталон не в каноническом порядке"
-    assert set(srcs) == {"README занятия", "README курса", "PLAN.md", "шапка ноутбука"}, sorted(srcs)
+    assert set(srcs) == {"README занятия", "PLAN.md", "шапка ноутбука"}, sorted(srcs)
     assert srcs["README занятия"]["deps"] is None, f"{num}: паспорт с опорами вернулся в README занятия"
     for name, f in srcs.items():
         if name == "README занятия":

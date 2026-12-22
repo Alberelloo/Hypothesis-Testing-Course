@@ -121,13 +121,22 @@ def plan_deps(num):
 
 
 def course_readme_rows():
-    """{num: [уровень, опоры, часы]} из таблиц README курса (строки «| NN |» / «| ПN |»)."""
-    out = {}
+    """{num: {заголовок: значение}} из таблиц README курса (README-PR: «Лекции»/«Практики» со стр. 2
+    презентации; номера практик 1…7 → «П1»…«П7»)."""
+    out, header = {}, None
     for ln in read(COURSE_README).splitlines():
-        m = re.match(r"^\|\s*(\d\d|П\d)\s*\|", ln)
-        if m:
-            cells = [c.strip() for c in ln.strip().strip("|").split("|")]
-            out[m.group(1)] = cells
+        if ln.startswith("### "):
+            header = None
+            continue
+        if not ln.startswith("|"):
+            continue
+        cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+        if cells and cells[0] == "№":
+            header = cells
+            continue
+        if header and cells and re.fullmatch(r"\d\d|\d", cells[0]):
+            num = cells[0] if len(cells[0]) == 2 else "П" + cells[0]
+            out[num] = dict(zip(header, cells))
     return out
 
 
@@ -170,21 +179,20 @@ def test_env60_2_plan_rows_are_canon(num):
     cells = plan_row(num)
     assert float(cells[3] if num[0] == "П" else cells[4]) == pytest.approx(hc.HOURS[num]), (num, cells)
     assert cells[-1] == "✅", (num, cells[-1])
-    course = course_readme_rows()[num]
+    # README-PR: таблицы README курса заменены на «Лекции»/«Практики» со стр. 2 презентации — часов и опор по
+    # занятиям там больше нет; канон — PLAN.md (сверка PLAN.md ↔ hours_canon выше и в тесте INV-1).
     if num[0] == "П":
         assert len(cells) == 7 and cells[4].split(", ") and all(x.startswith("I.") for x in cells[4].split(", ")), cells
-        assert plan_deps(num) == DEPS[num] == [x.strip() for x in course[3].split(",")], (num, cells, course)
-        assert float(course[4]) == pytest.approx(hc.HOURS[num]), (num, course)
+        assert plan_deps(num) == DEPS[num], (num, cells)
     else:
         assert len(cells) == 6 and cells[1].strip(), (num, cells)
-        assert float(course[-1]) == pytest.approx(hc.HOURS[num]), (num, course)
-        assert "Опирается на" not in " ".join(course) and len(course) == 5, (num, course)
 
 
 def test_env60_2_hours_canon_sums_match_plan():
     """Часы PLAN.md (Курс I) = hours_canon: суммы теории/практики и строки «Итог» — из канона."""
     rows = {n: plan_row(n) for n in ALL_NUMS}
     assert len(rows) == 24
+    assert set(course_readme_rows()) == set(ALL_NUMS), "в таблицах README курса не все 24 занятия"
     theory = sum(float(rows[n][4]) for n in LECTURES)
     practice = sum(float(rows[n][3]) for n in SEMINARS)
     assert theory == pytest.approx(sum(hc.HOURS[n] for n in hc.LECTURES)) == pytest.approx(31.5), theory

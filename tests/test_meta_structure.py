@@ -112,19 +112,23 @@ def test_meta_4_notebook_header(lesson):
 
 @pytest.mark.parametrize("lesson", LESSONS, ids=LESSON_IDS)
 def test_meta_5_course_readme_table(lesson):
-    """META-5: в C1/README.md есть строка таблицы `| {prefix} |`."""
+    """META-5 (README-PR): в C1/README.md есть строка таблицы для занятия — лекция `| NN |` в «Лекциях»,
+    практика `| N |` в «Практиках»; ячейка названия — ссылка на папку занятия."""
     text = (C1 / "README.md").read_text(encoding="utf-8")
-    assert re.search(rf"^\| {re.escape(_prefix(lesson))} \|", text, re.M), (
-        f"нет строки таблицы для {_prefix(lesson)} в C1/README.md"
-    )
+    p = _prefix(lesson)
+    if p.startswith("П"):
+        row = re.search(rf"^\| {p[1:]} \| \[[^\]]+\]\(<{re.escape(lesson.name)}/>\) \|", text, re.M)
+    else:
+        row = re.search(rf"^\| {p} \| \[[^\]]+\]\(<{re.escape(lesson.name)}/>\) \|", text, re.M)
+    assert row, f"нет строки таблицы для {p} в C1/README.md"
 
 
 def test_meta_5_table_rows_exist():
-    """META-5 (обратная часть): каждая строка таблицы `| NN |` / `| ПN |` ссылается
-    на существующую папку."""
+    """META-5 (обратная часть): каждая строка таблиц «Лекции»/«Практики» ссылается на существующую папку."""
     text = (C1 / "README.md").read_text(encoding="utf-8")
-    rows = re.findall(r"^\| (\d{2}|П\d+) \|", text, re.M)
-    existing = set(LESSON_IDS)
-    missing = [r for r in rows if r not in existing]
-    assert rows, "в C1/README.md нет строк таблицы занятий"
+    names = {d.name for d in LESSONS}
+    rows = re.findall(r"^\| (?:\d{2}|\d) \| \[[^\]]+\]\(<([^>]+)/>\) \|", text, re.M)
+    assert rows, "в C1/README.md нет строк таблиц занятий"
+    missing = [r for r in rows if r not in names]
     assert not missing, f"строки таблицы без папки: {missing}"
+    assert len(rows) == len(LESSON_IDS), f"строк таблиц: {len(rows)}, занятий: {len(LESSON_IDS)}"

@@ -268,7 +268,7 @@ def test_env163_links_rewritten_to_stand_and_reader(built, exported):
     course = pages['course-1/index.md']
     assert '```mermaid' not in course and '(<' not in course
     assert '](l01.ipynb)' in course and '](p1.ipynb)' in course and '](bank/index.md)' in course
-    assert '\nКарта прохождения — в таблицах ниже по семи темам' in course
+    assert '\nКарта прохождения по семи темам' in course and 'в таблицах «Лекции» и «Практики» ниже' in course
     assert '«Лекторий»' not in course and 'env/index.html' not in course
     assert 'Сплошная рамка узла' not in course and 'пунктир' not in course
     assert '```mermaid' in (built['source_out'] / 'docs' / 'course-1' / 'index.md').read_text(encoding='utf-8')

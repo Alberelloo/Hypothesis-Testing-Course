@@ -211,7 +211,8 @@ def test_env171_no_passport_in_reader_readmes(exported, built):
         for mark in ("**Курс:**", "**Мини-блок:**", "**Время:**", "**Статус:**"):
             assert mark not in text, f"{rel}: {mark}"
     course = (docs / "course-1" / "index.md").read_text(encoding="utf-8")
-    assert "```mermaid" not in course and "\nКарта прохождения — в таблицах ниже по семи темам" in course
+    assert "```mermaid" not in course and "\nКарта прохождения по семи темам" in course \
+        and "в таблицах «Лекции» и «Практики» ниже" in course
     assert "«Лекторий»" not in course and "env/index.html" not in course     # ENV-56c: бандл страницами не публикуется
     assert "(<" not in course and "](l01.ipynb)" in course and "](p1.ipynb)" in course
     assert "github.com/Alberelloo/Hypothesis-Testing-Course" not in course

@@ -321,10 +321,9 @@ def test_inv_2_hours_same_in_all_places(num):
     assert passport_time(readme_text) is None, f"{num}: паспорт вернулся в README: {passport_line(readme_text)}"
     assert TIME_RE.search(readme_text) is None, f"{num}: в README занятия осталась запись **Время:**"
 
-    course_rows = dict(course_readme_rows())
-    assert num in course_rows, f"{num}: нет строки в README курса"
-    course_h = float(course_rows[num]["Время (ч)"])
-    assert course_h == pytest.approx(canonical, abs=EPS), f"README курса: {course_h}"
+    # README-PR: таблицы README курса заменены на «Лекции»/«Практики» со стр. 2 презентации и часов по занятиям
+    # не несут; копии часов — PLAN.md (канон), hours_canon и первая markdown-ячейка семинара, сводка — «Объём».
+    assert "Время (ч)" not in read(COURSE_README), "в README курса вернулась колонка часов"
 
     plan_rows = {n: r for n, r, _ in plan_course1_rows()}
     assert num in plan_rows, f"{num}: нет строки I.{num} в PLAN.md"
@@ -378,15 +377,15 @@ def test_inv_3b_objem_single_line_four_pairs():
 
 def test_inv_3b_objem_pairs_equal_table_sums():
     pairs = objem_pairs()
-    rows = course_readme_rows()
-    nums = [n for n, _ in rows]
-    assert sorted(nums) == sorted(ALL_NUMS), f"README курса: {nums}"
-    hours = {n: float(r["Время (ч)"]) for n, r in rows}
+    rows = plan_course1_rows()
+    nums = [n for n, _, _ in rows]
+    assert sorted(nums) == sorted(ALL_NUMS), f"PLAN.md: {nums}"
+    hours = {n: float(r["Время (ч)"]) for n, r, _ in rows}
     def agg(keys):
         return len(keys), sum(hours[k] for k in keys)
     got = [(int(a), float(b)) for a, b in pairs]
     expect = [
-        agg(ALL_NUMS),                 # всего: обе таблицы README курса
+        agg(ALL_NUMS),                 # всего: таблицы PLAN.md (канон часов; README-PR часов по занятиям не несёт)
         agg(LECTURES),                 # лекции
         agg(SEMINARS),                 # семинары
     ]
@@ -433,25 +432,33 @@ def test_inv_4_prereq_key_row_has_all_numbers(key, nums):
     line = " ".join(matched[0])
     for n in nums:
         assert _has_token(line, n), f"в строке «{key}» нет номера {n}: {line!r}"
+    # README-PR: требования — по презентации заказчика («Что нужно заранее»)
     if key == "статистик":
-        for word in ("распределени", "тест", "регресси"):
+        for word in ("мер тенденции", "распределени", "статистических критериев"):
             assert word.casefold() in line.casefold(), f"в строке «{key}» нет «{word}»: {line!r}"
     if key == "матанализ":
-        for word in ("производн", "интеграл"):
+        for word in ("высшей математики", "интеграл", "другой аппарат"):
             assert word.casefold() in line.casefold(), f"в строке «{key}» нет «{word}»: {line!r}"
 
 
-def test_inv_4_root_readme_names_regression_and_bayes():
-    """ENV-56a: корневой README в «Предварительных требованиях» называет три новых пререквизита
-    (базовая статистика с регрессией, матанализ, Python) и не называет «Курс I» и байес как требование."""
+def test_inv_4_root_readme_names_audience_and_prereqs():
+    """README-PR: корневой README называет целевую аудиторию и три требования презентации («Что нужно заранее»:
+    статистика — меры тенденции, распределения, критерии; Python; основы высшей математики с интегралами) и не
+    называет «Курс I» и байес как требование."""
     text = read(ROOT_README)
-    start = text.index("## Предварительные требования")
+    a_start = text.index("## Целевая аудитория")
+    aud = text[a_start:text.index("\n## ", a_start)]
+    assert "начинающие аналитики и data scientists" in aud, aud
+    assert "планировать и проводить A/B-тесты" in aud, aud
+    assert "практикующие специалисты" in aud and "подтянуть или углубить понимание методов" in aud, aud
+    start = text.index("## Что нужно заранее")
     end = text.index("\n## ", start)
     sec = text[start:end]
     lines = sec.splitlines()
-    assert re.search(r"статистик.*регресси", sec, re.S | re.I), f"нет «статистика … регрессия»: {lines}"
-    assert "матанализ" in sec.casefold(), f"нет матанализа: {lines}"
-    assert re.search(r"Python", sec) and "numpy" in sec, f"нет Python/numpy: {lines}"
+    assert re.search(r"статистика.*мер тенденции.*распределени.*статистических критериев", sec, re.S | re.I), \
+        f"нет статистики по презентации: {lines}"
+    assert "основы высшей математики" in sec.casefold() and "интеграл" in sec.casefold(), f"нет матанализа: {lines}"
+    assert re.search(r"Python", sec), f"нет Python: {lines}"
     assert not re.search(r"Курс\w*\s+I\b", sec), f"в пререквизитах корневого README остался «Курс I»: {lines}"
     assert "байес" not in sec.casefold(), f"байес остался входным требованием: {lines}"
 

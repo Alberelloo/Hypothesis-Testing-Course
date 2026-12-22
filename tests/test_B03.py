@@ -267,22 +267,29 @@ THEME_HDR_RE = re.compile(r"^### (.+)$")
 
 
 def readme_themes(text):
-    """Темы карты README курса (ENV-56a): [(название, [номера])] по подзаголовкам «### <тема>» внутри
-    «## Список материалов»; номера — строки таблиц `| NN |` / `| ПN |` в порядке следования."""
+    """Темы карты README курса (README-PR): [(название, [номера])] по семи `subgraph` Mermaid-карты раздела
+    «Список материалов»; номера — узлы `n01`/`nP1` в порядке следования (тематические таблицы заменены
+    таблицами со стр. 2 презентации, группировка по темам осталась в карте)."""
     lines = text.split("\n")
-    start = lines.index("## Список материалов")
+    start = next(i for i, l in enumerate(lines) if l.startswith("```mermaid"))
     out, cur = [], None
     for line in lines[start + 1:]:
-        if line.startswith("## "):
+        if line.strip() == "```":
             break
-        m = THEME_HDR_RE.match(line)
+        m = re.match(r'^\s*subgraph\s+\w+\["(.+?)"\]\s*$', line)
         if m:
             cur = (m.group(1).strip(), [])
             out.append(cur)
             continue
-        rm = re.match(r"^\| (\d\d|П\d) \|", line)
-        if rm and cur is not None:
-            cur[1].append(rm.group(1))
+        if cur is None:
+            continue
+        if line.strip() == "end":
+            cur = None
+            continue
+        n = re.match(r'^\s*(n(?:P\d+|\d{2}))\["', line)
+        if n:
+            key = n.group(1)
+            cur[1].append(("П" + key[2:]) if key.startswith("nP") else key[1:])
     return out
 
 

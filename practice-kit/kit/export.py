@@ -734,24 +734,94 @@ def _practice_media_guard(nb, where):
                           "выполняется, чтобы не потерять графику молча (ENV-55, ADR 0045): " + "; ".join(found))
 
 
-def _readme(cfg, commit, rows):
+DETAIL_LINK_RX = re.compile(r"^\[(.+)\]\(<(.+?)>\)$")
+
+
+def _course_detail(readme_text, practice_names):
+    """Таблицы «Подробно по занятиям» README курса (Лекции / Практики) → строки для README читки.
+
+    Тексты ячеек (цель и умения, термины) не меняются; меняются только адреса ссылок: лекция → `lectures/<папка>/`,
+    практика → `practices/<каталожная папка>/` (по `practice_names`: имя папки исходника → имя в читке). Без таблиц
+    или с неполным составом — ExportError: README читки не должен молча потерять подробности по занятиям."""
+    out = {"lectures": [], "practices": []}
+    cur = None
+    for line in readme_text.splitlines():
+        if line.strip() == "### Лекции":
+            cur = "lectures"
+            continue
+        if line.strip() == "### Практики":
+            cur = "practices"
+            continue
+        if line.startswith("#") and not line.startswith("####"):
+            cur = None
+            continue
+        if cur is None or not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) != 4 or not cells[0].isdigit():
+            continue
+        m = DETAIL_LINK_RX.match(cells[1])
+        if not m:
+            raise ExportError(f"README курса: строка таблицы «{cur}» без ссылки на папку занятия: {line!r}")
+        title, target = m.group(1), m.group(2).strip("/")
+        if cur == "lectures":
+            new = f"lectures/{target}"
+        else:
+            if target not in practice_names:
+                raise ExportError(f"README курса: практика {target!r} не найдена среди папок практик")
+            new = f"practices/{practice_names[target]}"
+        cells[1] = f"[{title}](<{new}/>)"
+        out[cur].append("| " + " | ".join(cells) + " |")
+    if len(out["lectures"]) != 17 or len(out["practices"]) != 7:
+        raise ExportError("README курса: таблицы «Лекции» (17) и «Практики» (7) для README читки не найдены")
+    return out
+
+
+def _course_audience_and_prereqs(readme_text):
+    """Целевая аудитория и что нужно заранее из README курса: строка «**Целевая аудитория:**» раздела «Краткое
+    описание» и первая колонка таблицы «Пререквизиты» (ровно три требования). Нет — ExportError."""
+    audience, prereqs, section = None, [], None
+    for line in readme_text.splitlines():
+        if line.startswith("## "):
+            section = line[3:].strip()
+            continue
+        if section == "Краткое описание" and line.startswith("**Целевая аудитория:**"):
+            audience = line.split("**Целевая аудитория:**", 1)[1].strip()
+        elif section == "Пререквизиты" and line.startswith("|"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if len(cells) != 3 or cells[0] == "Что нужно" or all(re.fullmatch(r"-+", c) for c in cells):
+                continue
+            prereqs.append(cells[0])
+    if not audience or len(prereqs) != 3:
+        raise ExportError("README курса: нет «Целевой аудитории» или трёх строк «Пререквизитов» для README читки")
+    return audience, prereqs
+
+
+def _readme(cfg, commit, rows, audience=None, prereqs=None, detail=None):
     """README.md репозитория читки — шаблон кита (не снимок исходного README): структура с каталожными путями, как
-    читать по карте, состав со временем из PLAN.md; без «курса I», слова «паспорт», времени экспорта, абсолютных
-    путей и внутренних номеров (ENV-56)."""
-    table = [f"| {r['id']} | [{r['name']}](<{r['path']}/>) | {r['kind']} | {_fmt_hours(r['hours'])} ч |" for r in rows]
-    return "\n".join([
+    читать по карте, подробно по занятиям — таблицами «Лекции» и «Практики» со стр. 2 презентации (цель и умения,
+    термины; `detail`), целевая аудитория и требования — из README курса; без «курса I», слова «паспорт», времени
+    экспорта, абсолютных путей и внутренних номеров (ENV-56). Без `detail` (синтетические вызовы) — прежняя
+    таблица «Состав»."""
+    out = [
         f"# {cfg['course']} — материалы для чтения",
         "",
         "Здесь лежат готовые материалы курса: лекции, практики и разминки — в том виде, в котором их читает сайт",
         "курса («Лекторий»), и GitHub. Исходников здесь нет: генераторы данных, эталоны, студенческие версии и",
         "внутренние документы в этот репозиторий не попадают.",
         "",
+    ]
+    if audience:
+        out += ["## Целевая аудитория", "", f"- **Для кого:** {audience}", ""]
+    if prereqs:
+        out += ["## Что нужно заранее", "", *[f"- {p}" for p in prereqs], ""]
+    out += [
         "## Структура",
         "",
         "```",
         "README.md                  что здесь и как читать (этот файл)",
         "export.json                манифест состава: репозиторий, коммит источника, sha256 каждого файла",
-        "lectures/README.md         обзор курса и карта прохождения",
+        "lectures/README.md         обзор курса: карта прохождения по семи темам и таблицы «Лекции»/«Практики»",
         "lectures/<NN. название>/   лекция: lecture.ipynb, README.md, assets/, data/, playbook/, figures/",
         "practices/README.md        практики: о чём каждая, что отрабатывает и на чём основывается",
         "practices/<NN. название>/  практика: practice.ipynb, README.md, data/ — без фигур: таблицы в выводах ноутбука",
@@ -764,21 +834,36 @@ def _readme(cfg, commit, rows):
         "",
         "## Как читать",
         "",
-        "- Начните с `lectures/README.md`: карта по семи темам с уровнями «база»/«продвинутый», опорами и",
-        "  рекомендуемым порядком прохождения.",
+        "- Начните с `lectures/README.md`: карта прохождения по семи темам (уровни «база»/«продвинутый»,",
+        "  рекомендуемый порядок), а подробно по занятиям — цели, умения и термины в таблицах «Лекции» и «Практики».",
         "- Лекция — ноутбук `lecture.ipynb`; цели и материалы — в `README.md` рядом; фигуры — в `figures/` той же",
         "  папки.",
         "- Практика — ноутбук `practice.ipynb` с данными `data/`: результаты — таблицы в выводах ноутбука,",
         "  отдельных фигур у практик нет; что отрабатывается и на чём основывается — в `practices/README.md`.",
         "- Разминки — `bank/index.md` и файлы рядом.",
         "- Целостность копии: `export.json` хранит sha256 каждого файла и коммит источника (`source.commit`).",
-        "",
-        "## Состав",
-        "",
-        "| № | Материал | Вид | Время |",
-        "|---|---|---|---|",
-        *table,
-        "",
+    ]
+    if rows:
+        lec = [r for r in rows if r["kind"] == "лекция"]
+        prac = [r for r in rows if r["kind"] == "практика"]
+        if lec and prac:
+            out += [f"- **Объём:** {len(rows)} занятия · {_fmt_hours(sum(r['hours'] for r in rows))} ч "
+                    f"({len(lec)} лекций · {_fmt_hours(sum(r['hours'] for r in lec))} ч, "
+                    f"{len(prac)} практик · {_fmt_hours(sum(r['hours'] for r in prac))} ч). "
+                    "Время — аудиторная норма: одна пара — 1.5 ч."]
+    out += [""]
+    if detail is None:
+        table = [f"| {r['id']} | [{r['name']}](<{r['path']}/>) | {r['kind']} | {_fmt_hours(r['hours'])} ч |" for r in rows]
+        out += ["## Состав", "", "| № | Материал | Вид | Время |", "|---|---|---|---|", *table, ""]
+    else:
+        out += ["## Подробно по занятиям", "",
+                "Для каждой лекции и практики: **цель** — зачем тема, **умения** — что студент будет уметь, "
+                "**термины** — что освоит.", "",
+                "### Лекции", "", "| № | Лекция | Цель и умения | Термины |", "|---|---|---|---|",
+                *detail["lectures"], "",
+                "### Практики", "", "| № | Практика | Цель и умения | Термины |", "|---|---|---|---|",
+                *detail["practices"], ""]
+    out += [
         "Разминки: [банк закрытых вопросов](bank/index.md).",
         "",
         "## Происхождение",
@@ -786,7 +871,8 @@ def _readme(cfg, commit, rows):
         f"Материалы собраны экспортом из исходного репозитория, коммит `{commit}`; этот репозиторий — `{cfg['reader_repo']}`.",
         "Состав определяется экспортом, а не правками вручную: любое изменение вне `export.json` ломает проверку копии.",
         "",
-    ]).encode("utf-8")
+    ]
+    return "\n".join(out).encode("utf-8")
 
 
 def _practices_readme(rows):
@@ -955,8 +1041,10 @@ def export(out, config_path=CONFIG, warn=_warn):
     if readme_course not in course_tracked:
         raise ExportError(f"{readme_course}: README курса не отслеживается git")
     practice_names = {lessons[lid].name: _folder_name(lid, lessons[lid].name) for lid in practice_ids}
-    docs = [put("lectures/README.md", _reader_links((ROOT / readme_course).read_bytes().decode("utf-8"),
-                                                    practice_names).encode("utf-8"))]
+    readme_source = (ROOT / readme_course).read_bytes().decode("utf-8")
+    audience, prereqs = _course_audience_and_prereqs(readme_source)
+    detail = _course_detail(readme_source, practice_names)
+    docs = [put("lectures/README.md", _reader_links(readme_source, practice_names).encode("utf-8"))]
     by_id = {row["id"]: row for row in practice_rows}
     by_id.update({lid: {"id": lid, "name": _folder_name(lid, lessons[lid].name)} for lid in lecture_ids})
     for row in practice_rows:                    # опоры — ссылки на папки читки (лекция — ../lectures/, практика — сосед)
@@ -971,7 +1059,7 @@ def export(out, config_path=CONFIG, warn=_warn):
     table_rows = [{"id": item["id"], "kind": "лекция" if item["kind"] == "lecture" else "практика",
                    "name": item["path"].split("/", 1)[1], "path": item["path"], "hours": item["hours"]}
                   for item in items if item["kind"] != "bank"]          # разминки — не занятия, в таблицу не входят
-    docs.insert(0, put("README.md", _readme(cfg, commit, table_rows)))
+    docs.insert(0, put("README.md", _readme(cfg, commit, table_rows, audience, prereqs, detail)))
 
     # --- kit_sha256: все отслеживаемые файлы practice-kit/** кроме out/, __pycache__ и *.pyc
     kit_lines = "".join(f"{p}\n{_sha((ROOT / p).read_bytes())}\n" for p in _tracked(["practice-kit"])

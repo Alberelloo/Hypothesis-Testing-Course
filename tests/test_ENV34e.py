@@ -343,9 +343,11 @@ def test_env164_composition_matches_source(exported):
     snap = tree["lectures/README.md"].decode("utf-8")
     assert snap != source_readme and snap.count("\n") == source_readme.count("\n")    # те же строки, другие ссылки
     assert "П1. " not in snap and "(<П" not in snap and "](bank/" not in snap
+    import test_ENV56 as env56
+    _lec_pres, prac_pres = env56.presentation_tables()
     for n in range(1, 8):
         name = f"{17 + n:02d}. " + FOLDER_NAMES[f"П{n}"][4:]
-        assert f"[{name}](<../practices/{name}/>)" in snap                        # таблицы
+        assert f"[{prac_pres[n - 1][1]}](<../practices/{name}/>)" in snap           # таблица «Практики» (README-PR)
         assert f'"{name}"]' in snap and f'href "../practices/{name}/"' in snap     # Mermaid
     assert snap.count("click ") == 24 and snap.count('href "../practices/') == 7
     assert "](../bank/index.md)" in snap
@@ -360,15 +362,27 @@ def test_env164_composition_matches_source(exported):
         assert f"**Время:** {('%g' % hc.HOURS[f'П{n}'])} ч" in practices
     assert "### Отрабатывается" in practices and "Основывается на" in practices
     assert "](<../lectures/" + FOLDER_NAMES["01"] + "/>)" in practices            # опора П1 → 01 — ссылка на папку
-    # README читки: шаблон без «курса I» и слова «паспорт», таблица состава с временем из PLAN.md
+    # README читки: шаблон без «курса I» и слова «паспорт»; ЦА и требования — по презентации; подробно по
+    # занятиям — таблицами «Лекции»/«Практики» со стр. 2 презентации (README-PR), без прежней таблицы «Состав»
     readme = tree["README.md"].decode("utf-8")
     assert readme != source_readme and "export.json" in readme
     assert "паспорт" not in readme and "курса I" not in readme and "Курс I" not in readme
-    assert "| № | Материал | Вид | Время |" in readme and readme.count(" ч |") == 24
+    assert "## Целевая аудитория" in readme and "## Что нужно заранее" in readme
+    for phrase in ("начинающие аналитики и data scientists", "практикующие специалисты",
+                   "мер тенденции, распределений и статистических критериев", "основы высшей математики"):
+        assert phrase in readme, phrase
+    assert "| № | Материал | Вид | Время |" not in readme and "## Состав" not in readme
+    assert "### Лекции" in readme and "| № | Лекция | Цель и умения | Термины |" in readme
+    assert "### Практики" in readme and "| № | Практика | Цель и умения | Термины |" in readme
     for item in doc["items"]:
-        if item["kind"] != "bank":
-            assert f"| {item['id']} | [{item['path'].split('/', 1)[1]}](<{item['path']}/>) | " \
-                   f"{'лекция' if item['kind'] == 'lecture' else 'практика'} | {'%g' % item['hours']} ч |" in readme
+        if item["kind"] == "bank":
+            continue
+        if item["kind"] == "lecture":
+            assert f"| {item['id']} | [{item['path'].split('/', 1)[1]}](<{item['path']}/>) |" in readme, item["id"]
+        else:
+            n = int(item["id"][1:])
+            assert f"| {n} | [{prac_pres[n - 1][1]}](<{item['path']}/>) |" in readme, item["id"]
+    assert "Разминки: [банк закрытых вопросов](bank/index.md)" in readme and "## Происхождение" in readme
     assert "practices/README.md" in readme and "lectures/<NN. название>/" in readme
     assert not (out / "practice.ipynb").exists() and not (out / "site").exists()
 

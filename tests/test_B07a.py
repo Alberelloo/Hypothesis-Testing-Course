@@ -529,16 +529,15 @@ def test_inv_6_readme_p7_passport_exact_and_h1():
 
 
 def test_inv_6_course_readme_row_and_m7_order():
-    """INV-6: строка П7 в README курса (ENV-56a: таблица материалов «| № | Материал | Уровень | Опирается на |
-    Время (ч) |», «Материал» — ссылка на папку): база, опоры 02, 03, 04, 05, 06, П2, 3 ч; тема «Культура
-    экспериментов» в порядке — «16 → 17 → П7» (последняя строка «Рекомендуемого порядка»)."""
+    """README-PR: строка практики 7 в README курса — «| 7 | [Финальный кейс](<П7. …/>) | … |» (таблицы
+    «Лекции»/«Практики» со стр. 2 презентации; уровень/опоры/часы — в Mermaid-карте и PLAN.md); «Культура
+    экспериментов» в порядке — «16 → 17 → П7» (конец «Рекомендуемого порядка»)."""
     lines = [l.strip() for l in COURSE_README.read_text(encoding="utf-8").splitlines()]
-    rows = [l for l in lines if l.startswith("| П7 |")]
+    rows = [l for l in lines if l.startswith("| 7 |")]
     assert len(rows) == 1, rows
     cells = [c.strip() for c in rows[0].strip("|").split("|")]
-    assert len(cells) == 5, cells
-    assert cells[1] == "[П7. Финальный кейс](<П7. Финальный кейс/>)", cells[1]
-    assert cells[2] == "база" and cells[3] == "02, 03, 04, 05, 06, П2" and cells[4] == "3", cells
+    assert len(cells) == 4, cells
+    assert cells[1] == "[Финальный кейс](<П7. Финальный кейс/>)", cells[1]
     assert any(l.startswith("Рекомендуемый порядок:") and l.endswith("→ 16 → 17 → П7") for l in lines), (
         "«16 → 17 → П7» не в конце рекомендуемого порядка")
 
@@ -569,21 +568,23 @@ def test_inv_6_notebook_header_has_3h_and_deps():
 
 
 def test_inv_6_objem_literal_and_sums_equal_course_table():
-    """INV-6: строка «Объём» равна суммам таблиц README курса (22 занятия, 43.5 ч; 17 лекций, 31.5 ч;
-    5 семинаров, 12 ч; с планируемыми — 24 занятия, 46.5 ч)."""
+    """INV-6 (README-PR): строка «Объём» README курса равна канону; часов по занятиям в таблицах README курса
+    больше нет (там «Лекции»/«Практики» со стр. 2 презентации) — суммы считаются по таблицам PLAN.md (канон часов)."""
     lines = [l for l in COURSE_README.read_text(encoding="utf-8").splitlines() if l.startswith("**Объём:**")]
     # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)
     assert lines == [hours_canon.OBJEM_LINE], lines
+    plan = PLAN.read_text(encoding="utf-8")
+    part = plan[plan.index("# Курс I ·"):plan.index("# Курс II ·")]
     hours = {}
     header = None
-    for l in COURSE_README.read_text(encoding="utf-8").splitlines():
+    for l in part.splitlines():
         if not l.startswith("|"):
             continue
         cells = [c.strip() for c in l.strip().strip("|").split("|")]
         if cells and cells[0] == "№":
             header = cells
-        elif header and cells and re.fullmatch(r"\d\d|П\d", cells[0]) and "Время (ч)" in header:
-            hours[cells[0]] = float(cells[header.index("Время (ч)")])
+        elif header and cells and re.fullmatch(r"I\.(\d\d|П\d)", cells[0]) and "Время (ч)" in header:
+            hours[cells[0][2:]] = float(cells[header.index("Время (ч)")])
     # B13-P5: смена ожидаемого состояния — литерал 22 заменён на число занятий канона
     assert len(hours) == len(hours_canon.HOURS), sorted(hours)
     # B29: смена ожидаемого состояния (ADR 0007, ревизия B29)

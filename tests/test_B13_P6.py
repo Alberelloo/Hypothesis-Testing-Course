@@ -946,15 +946,15 @@ def test_hours_canon_accounting_via_hours_canon():
 
 
 def test_course_readme_and_plan_rows_for_p6():
-    """Строки П6 в README курса и PLAN.md совпадают с паспортом (опора 13, 1.5 ч, статус ✅ — в PLAN.md
-    и паспорте; в README курса статуса нет, ENV-56a). Порядок темы «Байес и бандиты» — 13 → П6 → 14 → 15."""
+    """README-PR: строка практики 6 в README курса — «| 6 | [Байесовские A/B тесты](<П6. …/>) | … |»
+    (таблицы «Лекции»/«Практики» со стр. 2 презентации, без уровня/опор/часов); PLAN.md — канон (I.П6, опора 13,
+    1.5 ч, ✅). Порядок темы «Байес и бандиты» — 13 → П6 → 14 → 15."""
     course = COURSE_README.read_text(encoding="utf-8")
-    rows = [l.strip() for l in course.splitlines() if l.startswith("| П6 |")]
+    rows = [l.strip() for l in course.splitlines() if l.startswith("| 6 |")]
     assert len(rows) == 1, rows
     cells = [c.strip() for c in rows[0].strip("|").split("|")]
-    assert len(cells) == 5, cells
-    assert cells[1] == "[П6. Байесовские AB тесты](<П6. Байесовские AB тесты/>)", cells[1]
-    assert cells[2] == "продвинутый" and cells[3] == "13" and cells[4] == "1.5", cells
+    assert len(cells) == 4, cells
+    assert cells[1] == "[Байесовские A/B тесты](<П6. Байесовские AB тесты/>)", cells[1]
     rec = [l for l in course.splitlines() if l.startswith("Рекомендуемый порядок:")]
     assert len(rec) == 1 and "13 → П6 → 14 → 15" in rec[0], rec
     plan = PLAN.read_text(encoding="utf-8")
@@ -1014,15 +1014,17 @@ def test_detectors_on_base_without_exception_flag_p6_placement():
 
 # ================================================================ INV-5 (быстрая часть): ссылки на паспорт в README курса
 def test_inv_5_course_readme_row_p6_and_hours_pair():
-    """Строка П6 в README курса: 1.5 ч, опора 13, продвинутый (ENV-56a: статуса в таблице нет) — статус ✅
-    тот же, что у паспорта семинара и PLAN.md."""
+    """README-PR: в README курса строка практики 6 — ссылка на папку П6 и тексты презентации, без статуса,
+    часов и опор (они — в PLAN.md: I.П6, 1.5 ч, опора I.13, ✅; статус ✅ — и в шапке ноутбука)."""
     course = COURSE_README.read_text(encoding="utf-8")
-    row = next(ln for ln in course.splitlines() if ln.startswith("| П6 |"))
+    row = next(ln for ln in course.splitlines() if ln.startswith("| 6 |"))
     cells = [c.strip() for c in row.strip("|").split("|")]
-    assert cells[2:] == ["продвинутый", "13", "1.5"], row
+    assert len(cells) == 4 and cells[1] == "[Байесовские A/B тесты](<П6. Байесовские AB тесты/>)", row
     assert not any(s in row for s in ("✅", "🛠", "🚧")), row
     readme_text = README.read_text(encoding="utf-8")
     assert "**Статус:**" not in readme_text and "✅" not in readme_text, "статус вернулся в README П6 (ENV-60)"
     assert "✅ готово" in _src(_cells()[0]), "копия статуса — шапка ноутбука (сверена с PLAN.md в INV-1)"
-    assert "| I.П6 |" in PLAN.read_text(encoding="utf-8") and "✅" in next(
-        ln for ln in PLAN.read_text(encoding="utf-8").splitlines() if ln.startswith("| I.П6 |"))
+    plan = PLAN.read_text(encoding="utf-8")
+    plan_row = next(ln for ln in plan.splitlines() if ln.startswith("| I.П6 |"))
+    cols = [c.strip() for c in plan_row.strip("|").split("|")]
+    assert cols[3] == "1.5" and cols[4] == "I.13" and cols[-1] == "✅", cols

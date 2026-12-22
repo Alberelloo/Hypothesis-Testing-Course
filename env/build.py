@@ -1600,8 +1600,9 @@ def _parse_blocks(plan_path, reader=False):
 
     PLAN.md: токены строк вида «01 → 02 → П1» переводятся в слаги; порядок модулей и занятий внутри
     модуля — порядок прохождения (детерминированный, не по номеру занятия).
-    README читки: `### <тема>` → блок (`id` = M<k> по порядку следования, `title` = `short` = тема), слаги —
-    по строкам таблиц `| NN |` / `| ПN |` в порядке следования; Mermaid-карта и строка порядка не парсятся.
+    README читки (README-PR): Mermaid-карта — `subgraph` темы → блок (`id` = M<k> по порядку следования,
+    `title` = `short` = тема), слаги — узлы карты в порядке строк; fallback без карты — прежние таблицы
+    `### <тема>` с строками `| NN |` / `| ПN |`.
     Правило собрано здесь, а не размазано по JS: один источник правды для главной страницы.
     """
     text = plan_path.read_text(encoding='utf-8').replace('\r\n', '\n')
@@ -1630,12 +1631,46 @@ def _parse_blocks(plan_path, reader=False):
 
 
 READER_ROW_RX = re.compile(r'^\|\s*(П\d+|\d{2})\s*\|')
+MERMAID_FENCE_RX = re.compile(r'```mermaid[ \t]*\n(.*?)\n```', re.S)
+MERMAID_SUBGRAPH_RX = re.compile(r'^\s*subgraph\s+\w+\["(.+?)"\]\s*$')
+MERMAID_NODE_RX = re.compile(r'^\s*(n(?:P\d+|\d{2}))\["(.+?)"\]\s*$')
+
+
+def _parse_reader_mermaid(text):
+    """Блоки из Mermaid-карты README читки (README-PR): `subgraph T<k>["<тема>"]` открывает блок M<k> (по
+    порядку следования), узлы `n01["…"]`/`nP1["…"]` в порядке строк дают слаги (`l01`, `p1`). Нет карты — []."""
+    m = MERMAID_FENCE_RX.search(text)
+    if not m:
+        return []
+    blocks, cur = [], None
+    for line in m.group(1).split('\n'):
+        s = MERMAID_SUBGRAPH_RX.match(line)
+        if s:
+            theme = s.group(1).strip()
+            cur = {'id': f'M{len(blocks) + 1}', 'title': theme, 'short': theme, 'slugs': []}
+            blocks.append(cur)
+            continue
+        if cur is None:
+            continue
+        if line.strip() == 'end':
+            cur = None
+            continue
+        n = MERMAID_NODE_RX.match(line)
+        if n:
+            key = n.group(1)
+            token = ('П' + key[2:]) if key.startswith('nP') else key[1:]
+            cur['slugs'].append(_token_slug(token))
+    return blocks
 
 
 def _parse_reader_blocks(text):
-    """Блоки из «Списка материалов» README читки (ENV-56b): `### <тема>` внутри раздела `## Список материалов`
-    открывает блок M<k> (по порядку), строки таблиц `| NN |`/`| ПN |` добавляют слаги; Mermaid-блок и строка
-    порядка парсером игнорируются (не начинаются с `| NN |`). Вне раздела строки не читаются."""
+    """Блоки README читки (ENV-56b; README-PR): карта Mermaid (7 subgraph'ов) → блоки M1…M7: тема = подпись
+    subgraph, слаги — узлы в порядке строк. Таблицы «Лекции»/«Практики» (стр. 2 презентации) тематических строк не
+    несут, поэтому основной формат — карта. Fallback, если карты нет (старый формат README): `### <тема>` внутри
+    `## Список материалов` открывает блок, строки `| NN |`/`| ПN |` добавляют слаги; вне раздела строки не читаются."""
+    blocks = _parse_reader_mermaid(text)
+    if blocks:
+        return blocks
     blocks, cur, in_list = [], None, False
     for line in text.split('\n'):
         if line.startswith('## '):

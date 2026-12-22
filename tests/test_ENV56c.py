@@ -78,24 +78,8 @@ def site_pages(docs):
 
 
 def reader_tables(text):
-    """[(тема, заголовок, [[ячейки], …])] — таблицы под `### <тема>` раздела «Список материалов» читки."""
-    s = text.index("## Список материалов\n")
-    e = text.find("\n## ", s + 1)
-    out, cur = [], None
-    for line in text[s:e if e != -1 else len(text)].splitlines():
-        h = H3.match(line)
-        if h:
-            cur = [h.group(1).strip(), None, []]
-            out.append(cur)
-            continue
-        if cur is None or not line.startswith("|"):
-            continue
-        cells = src.split_row(line)
-        if cells[0] == "№":
-            cur[1] = cells
-        elif not all(re.fullmatch(r"-+", c) for c in cells):
-            cur[2].append(cells)
-    return [tuple(x) for x in out]
+    """Таблицы «Лекции» / «Практики» раздела «Список материалов» читки (README-PR) — как в исходнике."""
+    return src.readme_tables(text)
 
 
 # ---------------------------------------------------------------- ENV-171: паспорт читателя
@@ -206,45 +190,73 @@ def test_env173_linkcheck_detects_broken_link_in_site_copy(built, tmp_path):
 
 
 # ---------------------------------------------------------------- ENV-174: карта в экспорте
-def test_env174_seven_themes_24_rows_levels_hours(exported):
-    tables = reader_tables(exported["tree"]["lectures/README.md"].decode("utf-8"))
-    assert [t for t, _, _ in tables] == src.THEMES
-    rows = [(t, r) for t, _, rs in tables for r in rs]
-    assert len(rows) == 24, len(rows)
+def test_env174_tables_presentation_text_and_reader_links(exported):
+    """README-PR в читке: таблицы «Лекции» (17) и «Практики» (7) — тексты ячеек из презентации, ссылки —
+    на каталожные папки читки (лекции — сосед, практики — `../practices/<NN. …>/`)."""
+    text = exported["tree"]["lectures/README.md"].decode("utf-8")
+    tables = reader_tables(text)
+    assert [t for t, _, _ in tables] == ["Лекции", "Практики"], [t for t, _, _ in tables]
+    lec_pres, prac_pres = src.presentation_tables()
+    (_, lec_head, lec_rows), (_, prac_head, prac_rows) = tables
+    assert lec_head == ["№", "Лекция", "Цель и умения", "Термины"], lec_head
+    assert prac_head == ["№", "Практика", "Цель и умения", "Термины"], prac_head
+    assert len(lec_rows) == 17 and len(prac_rows) == 7
     seen = []
-    for theme, r in rows:
-        num, material, level, deps, hours = r
-        seen.append(num)
+    for r, p in zip(lec_rows, lec_pres):
+        num, link, goal, terms = r
         name = reader_name(num)
-        assert material == f"[{name}](<{reader_link(num)}>)", (num, material)
-        assert level == ("база" if num in src.BASE else "продвинутый"), (num, level)
-        assert float(hours) == pytest.approx(hc.HOURS[num]), (num, hours)
-        assert deps == (", ".join(src.DEPS[num]) if num[0] == "П" else ""), (num, deps)
+        assert link == f"[{name}](<{reader_link(num)}>)", (num, link)
+        assert goal == p[2] and terms == p[3], num
+        seen.append(num)
+    for r, p in zip(prac_rows, prac_pres):
+        num, link, goal, terms = r
+        pnum = "П" + num
+        name = reader_name(pnum)
+        assert link == f"[{p[1]}](<../practices/{name}/>)", (pnum, link)
+        assert goal == p[2] and terms == p[3], pnum
+        seen.append(pnum)
     assert sorted(seen) == sorted(ALL_NUMS)
 
 
-def test_env174_rows_and_order_follow_plan(exported):
+def test_env174_theme_card_follows_plan_and_tables_cover_24(exported):
     text = exported["tree"]["lectures/README.md"].decode("utf-8")
     order = src.plan_order()
-    pos = {n: i for i, n in enumerate(order)}
-    for _, _, rs in reader_tables(text):
-        ps = [pos[r[0]] for r in rs]
-        assert ps == sorted(ps), "строки темы не в рекомендуемом порядке"
+    card = src.theme_card(text)
+    assert [t for t, _ in card] == src.THEMES, card
+    assert [n for _, ns in card for n in ns] == order, "Mermaid-карта не в рекомендуемом порядке PLAN.md"
     rec = [l for l in text.splitlines() if l.startswith("Рекомендуемый порядок:")]
     assert len(rec) == 1 and [x.strip() for x in rec[0].split(":", 1)[1].strip().split("→")] == order
+    rows = [(t, r) for t, _, rs in reader_tables(text) for r in rs]
+    nums = [("П" + r[0] if t == "Практики" else r[0]) for t, r in rows]
+    assert sorted(nums) == sorted(ALL_NUMS) and len(nums) == 24
+    # уровни (классы Mermaid) и опоры/часы практик (export.json) — как прежде; см. ENV56a/ENV56b
+    block = text[text.index("```mermaid\n"):]
+    base = re.search(r"^\s*class ([\w,]+) base\s*$", block, re.M).group(1).split(",")
+    adv = re.search(r"^\s*class ([\w,]+) adv\s*$", block, re.M).group(1).split(",")
+    to_num = {("nP" + n[1:]): "П" + n[1:] for n in ALL_NUMS if n[0] == "П"}
+    to_num.update({f"n{n}": n for n in ALL_NUMS if n[0] != "П"})
+    assert {to_num[x] for x in base} == set(src.BASE), base
+    assert {to_num[x] for x in adv} == set(src.ADVANCED), adv
+    doc = exported["doc"]
+    hours = {i["id"]: i["hours"] for i in doc["items"] if i["kind"] != "bank"}
+    for n in ALL_NUMS:
+        assert hours[n] == pytest.approx(hc.HOURS[n]), n
 
 
-def test_env174_mermaid_equals_tables(exported):
+def test_env174_mermaid_nodes_clicks_match_tables_and_plan(exported):
     text = exported["tree"]["lectures/README.md"].decode("utf-8")
     s = text.index("```mermaid\n") + len("```mermaid\n")
     block = text[s:text.index("\n```", s)]
     nodes = dict(re.findall(r'^\s*(n\w+)\["([^"]+)"\]\s*$', block, re.M))
     clicks = re.findall(r'^\s*click (n\w+) href "([^"]+)"\s*$', block, re.M)
     assert len(nodes) == 24 and len(clicks) == 24
+    num_by_node = {("nP" + n[1:]): "П" + n[1:] for n in ALL_NUMS if n[0] == "П"}
+    num_by_node.update({f"n{n}": n for n in ALL_NUMS if n[0] != "П"})
     rows = [(t, r) for t, _, rs in reader_tables(text) for r in rs]
-    num_by_name = {reader_name(n): n for n in ALL_NUMS}
-    assert set(nodes.values()) == set(num_by_name)
-    assert [num_by_name[nodes[k]] for k, _ in clicks] == [r[0] for _, r in rows], "порядок click ≠ порядку строк"
+    table_nums = [("П" + r[0] if t == "Практики" else r[0]) for t, r in rows]
+    assert {num_by_node[k] for k in nodes} == set(table_nums) == set(ALL_NUMS)
+    assert [num_by_node[k] for k, _ in clicks] == [n for _, ns in src.theme_card(text) for n in ns], \
+        "порядок click ≠ порядку узлов карты"
     for node, href in clicks:
-        assert href == reader_link(num_by_name[nodes[node]]), (node, href)
+        assert href == reader_link(num_by_node[node]), (node, href)
     assert block.count("subgraph") == 7 and "flowchart LR" in block

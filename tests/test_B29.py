@@ -319,9 +319,15 @@ def test_inv_1_canon_is_single_source_no_stale_totals_in_tests():
 # ---------- INV-2: одно значение во всех копиях ----------
 
 @pytest.mark.parametrize("num", NUMS)
-def test_inv_2_course_readme_column_equals_canon(num):
-    v = course_readme_hours()[num]
-    assert float(v) == pytest.approx(hc.HOURS[num], abs=EPS), f"{num}: README курса {v}"
+def test_inv_2_course_readme_has_no_hours_and_lists_lesson(num):
+    """README-PR: README курса больше не несёт колонку «Время (ч)» (таблицы заменены на «Лекции»/«Практики» со
+    стр. 2 презентации — цели, умения, термины); занятие в них есть, часы по занятиям — канон PLAN.md
+    (test_inv_2_plan_kurs1_row_equals_canon), сводка — строка «Объём» (INV-3)."""
+    rows = {("П" + r[0] if len(r[0]) == 1 else r[0])
+            for h, rs in md_tables(read(README_COURSE).splitlines())
+            if h and h[0] == "№" for r in rs if r and re.fullmatch(r"\d\d|\d", r[0])}
+    assert num in rows, f"{num}: нет строки в README курса"
+    assert "Время (ч)" not in read(README_COURSE), "в README курса вернулась колонка часов"
 
 
 @pytest.mark.parametrize("num", NUMS)
@@ -351,7 +357,7 @@ def test_inv_2_all_copies_same_value(num):
     # README курса, PLAN.md и первая markdown-ячейка семинара.
     readme_text = read(CORPUS[num] / "README.md")
     assert TIME_RE.findall(readme_text) == [], f"{num}: паспорт вернулся в README занятия"
-    values = {float(course_readme_hours()[num]), float(plan_kurs1_hours()["I." + num])}
+    values = {float(plan_kurs1_hours()["I." + num])}
     if num in SEMINAR_NUMS:
         nb = json.loads(read(CORPUS[num] / "practice.ipynb"))
         md = next(c for c in nb["cells"] if c.get("cell_type") == "markdown")
