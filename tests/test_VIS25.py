@@ -805,7 +805,8 @@ def test_vis191_freshness_and_browser(built_site, facts25):
 def test_vis192_boundaries_registry_adr():
     """VIS-192: реестр/ALLOWED_RX — блок VIS-25 из 4 строк перед VIS-18, итого 466, FROZEN без VIS-25;
     test_VIS18 порядок VIS-17 → VIS-22 → VIS-25 → VIS-18; ADR 0047 рев.16, 0034 рев.10, 0048 дополнение VIS-25;
-    дифф VIS-25-коммитов ⊆ разрешённых путей §4 (учётные исключены)."""
+    дифф VIS-25-коммитов ⊆ разрешённых путей §4 с §4-уточнением формана (effe364: tests/test_ENV06.py — ENV-16
+    56/124; tests/test_VIS06.py — превью 74/71; лишние пути вне списка и замороженные зоны по-прежнему красные)."""
     import allowlist_registry as reg
     import _facts
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
@@ -829,7 +830,9 @@ def test_vis192_boundaries_registry_adr():
         r'^reports/cycles/VIS-25-.*\.json$', r'^1\. Дизайн и анализ экспериментов/02\.[^/]+/lecture\.ipynb$',
         r'^figures/l02/', r'^figures/viz/preview\.html$', r'^reports/viz-figures\.json$',
         r'^tests/fixtures/viz-figures-baseline\.json$', r'^docs/decisions/(0047-visual-language|0034-lecture-environment|0048-slide-rules)\.md$',
-        r'^tests/(test_AI_core_untouched|test_VIS25|test_VIS19|test_VIS20|test_VIS22|test_VIS16|test_VIS17|test_VIS09b|test_VIS09c|test_VIS09d|test_VIS09e|test_VIS09f|test_VIS135|test_VIS136|test_VIS11|test_VIS13|test_VIS15|test_VIS08a|test_ENV01|test_VIS18|allowlist_registry)\.py$',
+        # §4-уточнение формана (effe364): вынужденные счётчиковые ре-бейзлайны — test_ENV06.py
+        # (ENV-16 56/124) и test_VIS06.py (превью 74/71); лишние пути вне списка — красные.
+        r'^tests/(test_AI_core_untouched|test_VIS25|test_VIS19|test_VIS20|test_VIS22|test_VIS16|test_VIS17|test_VIS09b|test_VIS09c|test_VIS09d|test_VIS09e|test_VIS09f|test_VIS135|test_VIS136|test_VIS11|test_VIS13|test_VIS15|test_VIS08a|test_ENV06|test_VIS06|test_ENV01|test_VIS18|allowlist_registry)\.py$',
         r'^tests/README\.md$', r'^tests/_facts\.py$', r'^tests/test_VIZ_figures\.py$',
     ]
     import subprocess

@@ -545,17 +545,17 @@ def test_inv_vis135_browser_cold_deep_link_02_19(built_site):
             _eval_await(env26, cdp, 'document.fonts.ready.then(() => true)')
             _settle(env26, cdp)
             f = _measure(env26, cdp)
-    expected_title = f'{fonts["title"]}px'  # VIS-19: 02-21 влезает без autoShrink (56/32)
+    expected_title = f'{fonts["title"]}px'  # VIS-19: 02-27 (VIS-25: бывш. 02-21) влезает без autoShrink (56/32)
     expected_body = f'{fonts["body"]}px'
     assert (f['title'], f['bodyFont']) == (expected_title, expected_body), \
-        f'l02[21]: ожидалось title {expected_title} / body {expected_body}, факт {f}'
+        f'l02[27]: ожидалось title {expected_title} / body {expected_body}, факт {f}'
     assert f['search'] == '?view=slides&slide=27', f['search']
     assert f['hash'] == '#l02', f['hash']
-    _assert_no_overflow(f, 'l02[21]')
+    _assert_no_overflow(f, 'l02[27]')
     summary = {k: f[k] for k in ('title', 'bodyFont', 'contentBottom', 'bodyClientHeight', 'indicator',
                                  'search', 'hash', 'k', 'fonts')}
     _save_fact('browser-cold-02-21.json', summary)
-    print('VIS-135 cold l02[21]:', summary)
+    print('VIS-135 cold l02[27]:', summary)
 
 
 def _warm_measure(env26, cdp, origin, slug, cell_id, slide_n):
@@ -618,7 +618,7 @@ def test_inv_vis135_browser_warm_path(built_site):
     assert (f16['title'], f16['bodyFont']) == (f'{fonts["title"]}px', f'{fonts["body"]}px'), \
         f'тёплый l16[14]: ожидалось {fonts["title"]}/{fonts["body"]}px, факт {f16}'
     assert (f02['title'], f02['bodyFont']) == (f'{fonts["title"]}px', f'{fonts["body"]}px'), \
-        f'тёплый l02[21]: факт {f02}'
+        f'тёплый l02[27] (cell-143): факт {f02}'
     assert f16['indicator'] is False and f02['indicator'] is False
     facts = {
         'warm_l16_14': {k: f16[k] for k in ('title', 'bodyFont', 'contentBottom', 'bodyClientHeight',
