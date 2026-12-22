@@ -18,6 +18,7 @@ DEC = ROOT / 'docs' / 'decisions'
 TOKENS = json.loads((ROOT / 'design' / 'tokens.json').read_text(encoding='utf-8'))
 
 NB02 = COURSE / '02. Введение в тестирование гипотез и дизайн AB' / 'lecture.ipynb'
+SPEC = ROOT / 'specs' / 'VIS-25.md'
 VIS25_BASE = '65f83cd'
 
 NEW_MD = ['vis25-02-intro', 'vis25-02-ideal', 'vis25-02-evidence', 'vis25-02-goals', 'vis25-02-sides',
@@ -50,6 +51,12 @@ SECTIONS = (['02. Введение в тестирование гипотез и
             + ['Выбор и применение статистического критерия'] * 6 + ['Проверка корректности анализа']
             + ['Практические проблемы эксперимента'] * 5)
 HERO_TC = {1: 240, 2: 265, 3: 272, 4: 270, 8: 205, 9: 262, 14: 181, 24: 233}
+# Замер VIS-25 (site_build/env/data/l02.json): видимый текст каждого слайда и число fragment-ячеек.
+EXPECTED_TC = {0: 287, 1: 240, 2: 265, 3: 272, 4: 270, 5: 472, 6: 791, 7: 733, 8: 205, 9: 262, 10: 764,
+               11: 825, 12: 1021, 13: 328, 14: 181, 15: 787, 16: 583, 17: 354, 18: 431, 19: 432, 20: 491,
+               21: 604, 22: 517, 23: 893, 24: 233, 25: 716, 26: 1030, 27: 744}
+FRAGMENTS = {0: 0, 1: 2, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 2, 9: 2, 10: 1, 11: 1, 12: 1, 13: 2, 14: 2,
+             15: 0, 16: 2, 17: 2, 18: 2, 19: 2, 20: 2, 21: 2, 22: 2, 23: 1, 24: 2, 25: 0, 26: 0, 27: 0}
 HEROES = [('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
           ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
           ('l02', 8, 'c15'), ('l02', 9, 'c18'), ('l02', 14, '2GdBVwDU2DAP'), ('l02', 24, 'c100'),
@@ -120,6 +127,32 @@ def _ai():
     return _mod('ai_vis25_copy', TESTS / 'test_AI_core_untouched.py')
 
 
+_V19 = {}
+
+
+def _v19():
+    if 'm' not in _V19:
+        _V19['m'] = _mod('vis19_for_vis25', TESTS / 'test_VIS19.py')
+    return _V19['m']
+
+
+def _out_text(c):
+    """Весь видимый текст выводов code-ячейки: stream/text + text/plain из data."""
+    parts = []
+    for o in c.get('outputs') or []:
+        if not isinstance(o, dict):
+            continue
+        t = o.get('text')
+        if isinstance(t, list):
+            parts.append(''.join(str(x) for x in t))
+        elif isinstance(t, str):
+            parts.append(t)
+        for mime, v in (o.get('data') or {}).items():
+            if str(mime).startswith('text/'):
+                parts.append(''.join(v) if isinstance(v, list) else str(v))
+    return '\n'.join(parts)
+
+
 # ---------------------------------------------------------------- VIS-187: состав колоды
 
 def _vis187_problems(datas, manifest, build):
@@ -150,6 +183,13 @@ def _vis187_problems(datas, manifest, build):
         s = slides[n]
         if s['layout'] != 'hero' or s['figures'] != 1 or s['text_chars'] != tc or tc > 280:
             problems.append(f'02-{n}: hero {s["layout"]}/{s["figures"]}/{s["text_chars"]} != hero/1/{tc}')
+    lay02 = {k: sum(1 for s in slides if s['layout'] == k) for k in ('title', 'columns', 'text', 'hero')}
+    if lay02 != {'title': 1, 'columns': 0, 'text': 19, 'hero': 8}:
+        problems.append(f'02: layouts {lay02} != 1/0/19/8')
+    if [s['fragments'] for s in slides] != [FRAGMENTS[n] for n in range(28)]:
+        problems.append(f'02: fragments {[s["fragments"] for s in slides]} != §3.1')
+    if [s['text_chars'] for s in slides] != [EXPECTED_TC[n] for n in range(28)]:
+        problems.append('02: text_chars != замеру (287; герои 240…233; 11/12/23 = 825/1021/893)')
     layouts = {}
     for dd in datas.values():
         for s in dd['deck']['slides']:
@@ -175,6 +215,38 @@ def _vis187_problems(datas, manifest, build):
                 problems.append(f'text_chars слайда {s["n"]} != пересчёту')
     if d['deck']['slides'][0]['text_chars'] != 287:
         problems.append('02-0 text_chars != 287')
+    # hero-условия §2.5 по данным сборки: 1 фигурная ячейка/1 изображение, aspect > 1.2, кегль в слоте >= N
+    limits = build._slide_limits()
+    for slug, dd in datas.items():
+        by_i = {c['i']: c for c in dd['cells']}
+        for s in dd['deck']['slides']:
+            if s['layout'] != 'hero':
+                continue
+            figcells = [by_i[i] for i in s['cells'] if by_i[i].get('figures')]
+            if len(figcells) != 1:
+                problems.append(f'{slug}[{s["n"]}]: hero-фигурных ячеек {len(figcells)} != 1')
+                continue
+            cell = figcells[0]
+            aspect = (cell.get('figure_aspects') or [None])[0]
+            min_font = build._cell_figure_min_font(cell, None, None)
+            count = build._cell_figure_count(cell, None, None)
+            slot_w = (min(limits['canvas_w'] - 2 * limits['canvas_pad'],
+                          build.SLIDE_HERO_HEIGHT_FRAC * build.SLIDE_HERO_BODY_H * aspect)
+                      if aspect else None)
+            font_ok = min_font is None or (slot_w is not None
+                                           and min_font * slot_w / build.SLIDE_FIG_VB >= limits['font_min'])
+            if (s['text_chars'] > limits['hero_max_text_chars'] or aspect is None
+                    or aspect <= limits['hero_min_aspect'] or count != 1 or not font_ok):
+                problems.append(f'{slug}[{s["n"]}]: hero-условия не выполнены '
+                                f'(tc={s["text_chars"]}, aspect={aspect}, count={count}, min_font={min_font})')
+    # _recompute_layouts по 24 колодам == данным сборки
+    v19 = _v19()
+    for slug, dd in datas.items():
+        recalc = v19._recompute_layouts(dd, build)
+        got = [(a['n'], a['layout'], a['figures'], a['text_chars']) for a in recalc]
+        want = [(b['n'], b['layout'], b['figures'], b['text_chars']) for b in dd['deck']['slides']]
+        if got != want:
+            problems.append(f'{slug}: _recompute_layouts != данных сборки')
     return problems
 
 
@@ -231,6 +303,44 @@ NUM_TOKENS = {'vis25-02-sample-size': ['115 520', '57 760', '12 дней', '10%'
               'vis25-02-chi2': ['0.050', '0.997'],
               'vis25-02-mw': ['0.050', '0.830'],
               'c102': ['14', '21.4%', '5%']}
+# Числа, которые обязаны быть подтверждены выводом конкретной code-ячейки (source/вывод корпуса — недостаточно).
+NEED_OUT = {'c40': ['115 520', '57 760', '10 000'],
+            'c100': ['21.4%'],
+            'ccHNAKI-eeR2': ['0.045', '0.05', '0.792'],
+            'uDE0R3oOeeMP': ['0.040', '0.951'],
+            'JNAjYPDtFpqr': ['0.050', '0.997'],
+            'wSztvHafQ2z0': ['0.050', '0.830'],
+            'c107': ['1.28%', '5.2e-05']}
+_SPEC_SRC = {}
+
+
+def _spec_sources():
+    """Эталоны §3.2 из specs/VIS-25.md: id → дословный source (24 переписанных + 16 новых markdown-ячеек)."""
+    if 's' not in _SPEC_SRC:
+        lines = SPEC.read_text(encoding='utf-8').splitlines()
+        i0 = next(i for i, l in enumerate(lines) if l.startswith('#### Существующие ячейки'))
+        i1 = next(i for i, l in enumerate(lines) if l.startswith('Метки новых markdown-ячеек'))
+        out = {}
+        i = i0 + 1
+        while i < i1:
+            m = re.match(r'^\*\*`([^`]+)`[^*]*\*\*:?\s*(.*)$', lines[i])
+            if m:
+                cid0, rest = m.group(1), m.group(2).strip()
+                m2 = re.match(r'^`(.+)`$', rest)
+                if m2:
+                    out[cid0] = m2.group(1)
+                elif rest == '':
+                    j = i + 1
+                    while j < i1 and not lines[j].startswith('```'):
+                        j += 1
+                    k = j + 1
+                    while k < i1 and not lines[k].startswith('```'):
+                        k += 1
+                    out[cid0] = '\n'.join(lines[j + 1:k])
+                    i = k
+            i += 1
+        _SPEC_SRC['s'] = out
+    return _SPEC_SRC['s']
 
 
 def _vis188_problems(nb, build):
@@ -238,6 +348,15 @@ def _vis188_problems(nb, build):
     cells = nb['cells']
     if len(cells) != 149:
         problems.append(f'ячеек {len(cells)} != 149')
+    # source 40 md-ячеек == эталонам §3.2 дословно (не по sha слоя — независимая сверка со спекой)
+    spec_src = _spec_sources()
+    if len(spec_src) != 40:
+        problems.append(f'эталон §3.2 распознан не полностью: {len(spec_src)} != 40')
+    for cid, want in spec_src.items():
+        c = cells[0] if cid == '#0' else _by_id(cells, cid)
+        got = _src(c) if c is not None else None
+        if got != want:
+            problems.append(f'{cid}: source != эталону §3.2 (дословно)')
     for cid, phrases in KEY_PHRASES.items():
         c = cells[0] if cid == '#0' else _by_id(cells, cid)
         if c is None:
@@ -282,6 +401,16 @@ def _vis188_problems(nb, build):
     for tok in ('115520', '57760', '10000', '21.4', '0.045', '0.792', '0.040', '0.951', '0.997', '0.830', '1.28', '5.2'):
         if tok not in corpus.replace(' ', '').replace('\u00a0', ''):
             problems.append(f'число {tok} не подтверждено выводом/source code-ячеек')
+    # адресное подтверждение: число — из вывода своей ячейки-источника
+    for cid, toks in NEED_OUT.items():
+        c = _by_id(cells, cid)
+        txt = _out_text(c) if c is not None else ''
+        for tok in toks:
+            if tok not in txt:
+                problems.append(f'{cid}: число {tok!r} не подтверждено выводом этой ячейки')
+    e2t = _by_id(cells, 'E2tV7JY0ibGs')
+    if e2t is None or 'plot_error_distributions(delta=2.5, se=1.0, alpha=0.05)' not in _src(e2t):
+        problems.append('E2t: вызов не plot_error_distributions(delta=2.5, se=1.0, alpha=0.05)')
     return problems
 
 
@@ -401,15 +530,99 @@ def test_vis189_cells_marks_layer():
 
 # ---------------------------------------------------------------- VIS-190: новые схемы
 
+LABELS = {
+    'vis25-02-fig-ab': ['Сравниваем две версии продукта', 'A · контроль', 'B · изменение', 'Цена', 'Купить',
+                        'как сейчас', 'скидка', 'новое', 'Что измеряем: есть ли эффект и как он велик'],
+    'vis25-02-fig-universes': ['Пользователь', 'Мир без изменения', 'Y(0)', 'Мир с изменением', 'изменение',
+                               'Y(1)', 'эффект'],
+    'vis25-02-fig-pyramid': ['Мнение эксперта', 'Серии случаев', 'Наблюдательные исследования',
+                             'Когортные исследования', 'Рандомизированные контролируемые испытания (РКИ)',
+                             'Систематические обзоры и мета-анализы РКИ', 'уверенность в причинном выводе',
+                             'A/B-тест — это РКИ'],
+    'vis25-02-fig-randomization': ['Популяция', 'пользователей', 'случайное', 'деление', 'Контроль (A)',
+                                   'Тест (B)', 'Исходы Y(0)', 'Исходы Y(1)', 'Сравниваем исходы → эффект'],
+    'vis25-02-fig-why-random': ['Случайность', 'группы собираются', 'жребием', 'Баланс факторов',
+                                'известные и неизвестные', 'факторы делятся поровну', 'SRM и сплиттер',
+                                'поломка видна', 'по размерам групп', 'Связи пользователей', 'сетевые эффекты',
+                                'нарушают независимость'],
+    'vis25-02-fig-criterion': ['Что за метрика', 'и данные?', 'Параметрические',
+                               'z-тест — σ известна или n велико', 't-тест — σ неизвестна; средние',
+                               'при неравных дисперсиях — Уэлч', 'Непараметрические', 'χ² — категориальные доли',
+                               'Манн–Уитни — ранги, две выборки', 'бутстреп — метрика без готовой формулы',
+                               'Проверка на', 'A/A- и A/B-', 'симуляциях'],
+}
+
+
 def _min_font(svg):
     fonts = [float(x) for x in re.findall(r'font-size:\s*([0-9.]+)px', svg)]
     fonts += [float(x) for x in re.findall(r'font-size="([0-9.]+)"', svg)]
     return min(fonts) if fonts else None
 
 
+def _svg_texts(svg):
+    """Видимые подписи <text> (без tspans-разметки), схлопнутые пробелы."""
+    import html
+    out = []
+    for m in re.finditer(r'<text\b[^>]*>(.*?)</text>', svg, re.S):
+        t = re.sub(r'<[^>]+>', '', m.group(1))
+        out.append(re.sub(r'\s+', ' ', html.unescape(t)).strip())
+    return out
+
+
+def _allowed_hexes():
+    """Токены цвета фигур/тем (design/tokens.json) + black/white как роли restyle."""
+    t = TOKENS
+    allowed = {str(v).lower() for v in t['palette']['data'].values()}
+    for side in ('light', 'dark'):
+        for key in ('bg', 'text', 'muted'):
+            v = str(t['themes'][side].get(key, '')).lower()
+            if v.startswith('#'):
+                allowed.add(v)
+    allowed |= {'#000000', '#ffffff'}
+    return allowed
+
+
+def _svg190_problems(cid, side, svg):
+    """Требования §3.3/§3.8 к одному SVG новой схемы (аспект/кегль/темы/токены/без осей/подписи)."""
+    problems = []
+    m = re.search(r'viewBox="0 0 ([0-9.]+) ([0-9.]+)"', svg)
+    aspect = float(m.group(1)) / float(m.group(2)) if m else 0.0
+    if not (2.9 <= aspect <= 3.1) or round(aspect, 4) != 2.9231:
+        problems.append(f'aspect {aspect} вне D3 / != 2.9231')
+    mf = _min_font(svg)
+    if mf is None or mf < 13.0:
+        problems.append(f'min_font {mf} < 13.0')
+    if 'legend' in svg.lower():
+        problems.append('легенда в схеме')
+    if not re.search(r'[А-Яа-яЁё]', svg):
+        problems.append('нет кириллицы')
+    if side == 'dark':
+        if '#e8eaed' not in svg:
+            problems.append('dark без #e8eaed')
+        if re.search(r'(?:fill|stroke)(?::\s*|=")\s*#ffffff', svg, re.I) or re.search(r'\bwhite\b', svg):
+            problems.append('dark с белой заливкой/контуром')
+    if side == 'light' and '#e8eaed' in svg:
+        problems.append('light с тёмным текстом')
+    foreign = sorted({h.lower() for h in re.findall(r'#[0-9a-fA-F]{3,8}\b', svg)} - _allowed_hexes())
+    if foreign:
+        problems.append(f'цвета вне токенов: {foreign}')
+    if 'matplotlib.axis' in svg:
+        problems.append('оси/тики в схеме')
+    texts = _svg_texts(svg)
+    for t in texts:
+        if t.strip().lower() in ('x', 'y', 'value'):
+            problems.append(f'заглушка оси {t!r}')
+    joined = '\n'.join(texts)
+    for lab in LABELS[cid]:
+        if lab not in joined:
+            problems.append(f'нет подписи {lab!r}')
+    return problems
+
+
 def _vis190_problems(man, report, preview_text):
     problems = []
     figs = {f['cell']: f for f in man.get('figures') or []}
+    texts = {}
     for cid in NEW_CODE:
         f = figs.get(cid)
         if f is None:
@@ -424,25 +637,12 @@ def _vis190_problems(man, report, preview_text):
             if hashlib.sha256(data).hexdigest() != f.get(f'{side}_sha256'):
                 problems.append(f'{cid}: sha {side} != манифесту')
             svg = data.decode('utf-8')
-            m = re.search(r'viewBox="0 0 ([0-9.]+) ([0-9.]+)"', svg)
-            aspect = float(m.group(1)) / float(m.group(2)) if m else 0.0
-            if not (2.9 <= aspect <= 3.1):
-                problems.append(f'{cid}: aspect {aspect} вне [2.9; 3.1]')
-            if round(aspect, 4) != 2.9231:
-                problems.append(f'{cid}: aspect {aspect} != 2.9231')
-            mf = _min_font(svg)
-            if mf is None or mf < 13.0:
-                problems.append(f'{cid}: min_font {mf} < 13.0')
-            if 'legend' in svg:
-                problems.append(f'{cid}: легенда в схеме')
-            if not re.search(r'[А-Яа-яЁё]', svg):
-                problems.append(f'{cid}: нет кириллицы')
-            if side == 'dark' and '#e8eaed' not in svg:
-                problems.append(f'{cid}: dark без #e8eaed')
-            if side == 'dark' and re.search(r'fill:\s*#ffffff|stroke:\s*#ffffff', svg):
-                problems.append(f'{cid}: dark с белой заливкой/контуром')
-            if side == 'light' and '#e8eaed' in svg:
-                problems.append(f'{cid}: light с тёмным текстом')
+            problems += [f'{cid}/{side}: {p}' for p in _svg190_problems(cid, side, svg)]
+            texts[(cid, side)] = sorted(set(_svg_texts(svg)))
+    for cid in NEW_CODE:
+        if (cid, 'light') in texts and (cid, 'dark') in texts \
+                and texts[(cid, 'light')] != texts[(cid, 'dark')]:
+            problems.append(f'{cid}: light/dark — разные подписи/геометрия')
     if report['totals'] != {'lessons_with_figures': 23, 'static_figures': 209, 'static_svg': 203,
                             'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
                             'interact_ref_svg': 25, 'svg_files': 1256}:
@@ -489,9 +689,28 @@ def test_vis190_new_figures(built_site):
     bad = copy.deepcopy(report)
     bad['totals']['static_figures'] = 208
     assert _vis190_problems(man, bad, preview), 'подмена totals не поймана'
-    # мутант SVG: aspect 2.4
+    # мутанты SVG (реальные детекторы _svg190_problems): подпись, aspect, чужой hex, white в dark,
+    # легенда, заглушка оси, кегль < 13
     svg = (FIG / 'l02' / 'vis25-02-fig-ab-light.svg').read_text(encoding='utf-8')
-    assert re.sub(r'viewBox="0 0 1094\.4 374\.4"', 'viewBox="0 0 900 375"', svg) != svg
+    dark = (FIG / 'l02' / 'vis25-02-fig-ab-dark.svg').read_text(encoding='utf-8')
+    assert _svg190_problems('vis25-02-fig-ab', 'light', svg) == []
+    assert _svg190_problems('vis25-02-fig-ab', 'dark', dark) == []
+    bad = svg.replace('A · контроль', '', 1)
+    assert bad != svg and _svg190_problems('vis25-02-fig-ab', 'light', bad), 'пропажа подписи не поймана'
+    bad = re.sub(r'viewBox="0 0 1094\.4 374\.4"', 'viewBox="0 0 900 375"', svg, count=1)
+    assert bad != svg and _svg190_problems('vis25-02-fig-ab', 'light', bad), 'aspect 2,4 не пойман'
+    bad = svg.replace('</svg>', '<rect fill="#123456"/></svg>', 1)
+    assert bad != svg and _svg190_problems('vis25-02-fig-ab', 'light', bad), 'чужой hex не пойман'
+    bad = dark.replace('</svg>', '<rect fill="#ffffff"/></svg>', 1)
+    assert bad != dark and _svg190_problems('vis25-02-fig-ab', 'dark', bad), 'белая заливка dark не поймана'
+    bad = svg.replace('</svg>', '<g id="legend_1"/></svg>', 1)
+    assert bad != svg and _svg190_problems('vis25-02-fig-ab', 'light', bad), 'легенда не поймана'
+    bad = svg.replace('</svg>', '<text>x</text></svg>', 1)
+    assert bad != svg and _svg190_problems('vis25-02-fig-ab', 'light', bad), 'заглушка оси x не поймана'
+    bad = re.sub(r'font-size:\s*[0-9.]+px', 'font-size: 12px', svg, count=1)
+    assert bad != svg and _svg190_problems('vis25-02-fig-ab', 'light', bad), 'кегль < 13 не пойман'
+    bad = svg.replace('</svg>', '<g id="matplotlib.axis_1"/></svg>', 1)
+    assert bad != svg and _svg190_problems('vis25-02-fig-ab', 'light', bad), 'оси/тики не пойманы'
 
 
 # ---------------------------------------------------------------- VIS-191: Chrome и свежесть
@@ -523,6 +742,7 @@ def test_vis191_freshness_and_browser(built_site, facts25):
     прочие манифесты/SVG байт-равны 65f83cd; Chrome 02: 28 слайдов, fill {10}, SHRUNK {16}, over ∅, точки 28,
     «N / 28», block-label = section, футер-строка; сборка зелёная."""
     import subprocess
+    assert TOKENS['slide']['fill']['min_ratio'] == 0.5, 'порог fill.min_ratio понижен (VIS-22: 0,5)'
     figbuild = _mod('fig_build_vis25', FIG / 'build.py')
     man = json.loads((FIG / 'l02' / 'manifest.json').read_text(encoding='utf-8'))
     import _facts
@@ -556,6 +776,11 @@ def test_vis191_freshness_and_browser(built_site, facts25):
     assert v19._shrink_fact_problems(facts, tokens) == []
     got_shrunk = {int(k) for k, f in facts25.items() if f['bodyVar'] != '32px'}
     assert got_shrunk == SHRUNK['l02'], got_shrunk
+    fills = {k: f['fill'] for k, f in facts25.items() if f['layout'] != 'title'}
+    min_k = min(fills, key=fills.get)
+    assert (min_k, round(fills[min_k], 3)) == ('10', 0.447), (min_k, fills[min_k])
+    assert {f['bodyClientWidth'] for f in facts25.values()} == {1824}
+    assert min(f['minNonScript'] for f in facts25.values()) == 20
     assert v19._figure_page_problems(facts, _env(built_site)[2], tokens) == []
     over = sorted(int(k) for k, f in facts25.items() if f.get('indicator'))
     assert over == [], over
@@ -604,7 +829,7 @@ def test_vis192_boundaries_registry_adr():
         r'^reports/cycles/VIS-25-.*\.json$', r'^1\. Дизайн и анализ экспериментов/02\.[^/]+/lecture\.ipynb$',
         r'^figures/l02/', r'^figures/viz/preview\.html$', r'^reports/viz-figures\.json$',
         r'^tests/fixtures/viz-figures-baseline\.json$', r'^docs/decisions/(0047-visual-language|0034-lecture-environment|0048-slide-rules)\.md$',
-        r'^tests/(test_AI_core_untouched|test_VIS25|test_VIS19|test_VIS20|test_VIS22|test_VIS16|test_VIS17|test_VIS09b|test_VIS09c|test_VIS09d|test_VIS09e|test_VIS09f|test_VIS135|test_VIS136|test_VIS11|test_VIS13|test_VIS15|test_VIS08a|test_VIS06|test_ENV06|test_ENV01|test_VIS18|allowlist_registry)\.py$',
+        r'^tests/(test_AI_core_untouched|test_VIS25|test_VIS19|test_VIS20|test_VIS22|test_VIS16|test_VIS17|test_VIS09b|test_VIS09c|test_VIS09d|test_VIS09e|test_VIS09f|test_VIS135|test_VIS136|test_VIS11|test_VIS13|test_VIS15|test_VIS08a|test_ENV01|test_VIS18|allowlist_registry)\.py$',
         r'^tests/README\.md$', r'^tests/_facts\.py$', r'^tests/test_VIZ_figures\.py$',
     ]
     import subprocess
@@ -621,6 +846,18 @@ def test_vis192_boundaries_registry_adr():
         paths.update(x for x in p if x and x not in ('IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md'))
     outside = sorted(x for x in paths if not any(re.match(rx, x) for rx in allow_rx))
     assert outside == [], f'дифф VIS-25 вне §4: {outside}'
+
+    def _changed(pathspec):
+        r = subprocess.run(['git', 'diff', '--name-only', f'{VIS25_BASE}..HEAD', '--'] + pathspec,
+                           cwd=ROOT, capture_output=True)
+        return sorted(x for x in r.stdout.decode('utf-8').splitlines() if x)
+
+    nb_rel = '1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb'
+    assert _changed(['1. Дизайн и анализ экспериментов']) == [nb_rel], 'тронут ноутбук кроме 02'
+    frozen = _changed(['course_viz', 'env', 'design', 'site', 'data', 'figures/runner.py', 'figures/build.py',
+                       'figures/restyle.py', 'figures/restyle_gif.py', 'figures/palette.py', 'specs/VIS-19.md',
+                       'specs/VIS-20.md', 'specs/VIS-22.md'])
+    assert frozen == [], f'замороженные пути §4 тронуты: {frozen}'
     # ENV-181: нет литерала «slides N»
     import test_ENV68 as env68
     assert not env68.slides_literal_lines((TESTS / 'test_VIS25.py').read_text(encoding='utf-8'))

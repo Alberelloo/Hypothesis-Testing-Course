@@ -517,16 +517,21 @@ B10c/B10d — `_unsupported_numbers` по выводам и source, обход �
 `test_VIS11.py`, `test_VIS15.py`, `test_VIS18.py`, `test_ENV01.py`, `test_AI_core_untouched.py` (лёгкие слои),
 `test_VIS13.py`/`135`/`136` при затронутом сценарии + `python site/build_site.py`; браузерные — `-k browser`).
 
-- **VIS-187:** колода 02 — 28 слайдов §3.1 (заголовки/layout/ячейки/секции S1–S6/герои), layouts корпуса
-  194/38/266/10 (sum 508), героев 10 (4 новых схемы на слайдах 1–4, c15/8, c18/9, 2GdBVwDU2DAP/14, c100/24,
-  l16[10], l16[15]), `text_chars` героев 240/265/272/270/205/262/181/233, 02-0 = 287, пересчёт `_text_chars`.
-  Контрольная сумма `_recompute_layouts`/`_deck_layout` и данные сборки согласованы.
-- **VIS-188:** source 24 переписанных + 22 новых ячеек == эталонам §3.2 (sha256 слоя `PINNED_EDITS_VIS25`);
+- **VIS-187:** колода 02 — 28 слайдов §3.1 (заголовки/layout/ячейки/секции S1–S6/герои), layouts 02
+  1/0/19/8 и корпуса 194/38/266/10 (sum 508), героев 10 (4 новых схемы на слайдах 1–4, c15/8, c18/9,
+  2GdBVwDU2DAP/14, c100/24, l16[10], l16[15]), `text_chars` всех 28 слайдов по замеру (0=287; герои
+  240/265/272/270/205/262/181/233; 11/12/23 = 825/1021/893), `fragments` по замеру §3.1, пересчёт `_text_chars`.
+  hero-условия §2.5 проверяются по данным сборки (1 фигурная ячейка/1 изображение, aspect > 1.2,
+  min_font·slot_w/900 ≥ 20); `_recompute_layouts` по всем 24 колодам == данным сборки (тестер, VIS-187).
+- **VIS-188:** source 24 переписанных + 16 новых markdown-ячеек == эталонам §3.2 **дословно** — парсер
+  `specs/VIS-25.md` (40 эталонов), независимо от sha слоя `PINNED_EDITS_VIS25`; 6 новых code-ячеек — sha слоя;
   ключевые формулировки (superiority/NI/equivalence+TOST, «незначимый тест на различие не доказывает
   эквивалентность», односторонние/двусторонние, Fixed Horizon/Sequential/Adaptive, MDE-формула одностороннего
   z-теста, ошибки I/II рода, p-value ≠ P(H0), z/t/χ²/MW/бутстреп, «MW не про средние», `E_i ≥ 5`, Йейтс 2×2,
-  SRM/A/A/B, гомогенность+оговорка о смещении отбора); числа подтверждены выводами/кодом; пустая первая
-  строка у 6/7/121 сохранена.
+  SRM/A/A/B, гомогенность+оговорка о смещении отбора); числа адресно подтверждены выводом своей
+  ячейки-источника (`c40`: 115 520/57 760/10 000; `c100`: 21.4%; `ccHNAKI-eeR2`: 0.045/0.05/0.792; `uDE0`:
+  0.040/0.951; `JNAj`: 0.050/0.997; `wSzt`: 0.050/0.830; `c107`: 1.28%/5.2e-05) и вызовом
+  `plot_error_distributions(delta=2.5, se=1.0, alpha=0.05)` в `E2t`; пустая первая строка у 6/7/121 сохранена.
 - **VIS-189:** 149 ячеек, 64 помеченных; точная карта `metadata.slideshow` (15 снятых, 6/7 fragment, 24/99/100/101
   новые метки, 22 новых ячейки); слой `PINNED_EDITS_VIS25` — 24 source, 21 метка, 22 новых (16 md + 6 code);
   `INSERTED_CELL_IDS` +22; приоритет VIS-25 над VIS09C/VIS09F/VIS08A/VIS20/VIS22/ENV-43; счётчики старших слоёв
@@ -534,22 +539,33 @@ B10c/B10d — `_unsupported_numbers` по выводам и source, обход �
   ENV-58 соседство `BkqrvZre9LbJ` — `l02-peeking-pvalue` — `W_q-Fxdq-JWW` сохранено.
 - **VIS-190:** 6 новых схем (`vis25-02-fig-ab`, `fig-universes`, `fig-pyramid`, `fig-randomization`,
   `fig-why-random`, `fig-criterion`): записи манифеста l02, файлы light/dark, sha == манифесту, aspect 2,9231
-  (∈ [2,9; 3,1]), min_font ≥ 13,0 (факт 15,0/15,84/15,2), обе темы (dark `#e8eaed`, без белых заливок),
-  без легенд/осей/чисел; `missing_paragraph` 0; отчёт `reports/viz-figures.json` totals
-  209/203/6/35/400/25/1256/23, violations aspect_non_d3 141/375, foreign_color 40/42, duplicate 9, kegel 0/0;
-  `fingerprint` == пересчёту; `preview.html == render()` (74 пары / 71 SVG); `runner.py`/`course_viz` не менялись.
+  (∈ [2,9; 3,1]), min_font ≥ 13,0 (факт 15,0/15,84/15,2), обе темы (dark `#e8eaed`, без белых заливок), hex
+  только из токенов (`design/tokens.json`), нет `matplotlib.axis`, нет заглушек осей `x`/`y`/`value`, light/dark —
+  равный набор видимых `<text>`, подписи §3.3 присутствуют (LABELS), легенд/чисел нет; `missing_paragraph` 0;
+  отчёт `reports/viz-figures.json` totals 209/203/6/35/400/25/1256/23, violations aspect_non_d3 141/375,
+  foreign_color 40/42, duplicate 9, kegel 0/0; `fingerprint` == пересчёту; `preview.html == render()`
+  (74 пары / 71 SVG); `runner.py`/`course_viz` не менялись; детекторы-мутанты по реальному SVG (тестер):
+  пропажа подписи, aspect 2,4, чужой hex, `#ffffff` в dark, `legend_1`, `<text>x</text>`, кегль 12px,
+  `matplotlib.axis` → красные.
 - **VIS-191:** `tool_sha256 == 732dc7b6…1458`; манифест l02 свежий (`_verify_lesson('l02') == []`,
   `notebook_sha256 == sha` ноутбука 02); прочие 23 манифеста и старые SVG `figures/l02` byte-equal 65f83cd;
-  Chrome 02 (28 слайдов, 1280×900): `fill` min 0,447 — **FILL_BASELINE = {'l02': {10}}** (факт; порог 0,5 не
-  понижен), **SHRUNK_OK = {'l02': {16}}** (body 28px, факт), `FIGURE_TEXT_DEBT = {'l02': {18, 20, 21}}` (2-фигурные
-  сетки: текст выше блока фигуры — факт), over = ∅, minNonScript 20, body.clientWidth 1824, точек 28, «N / 28»,
-  block-label = section (S1–S6), футер-строка, центры Δ ≤ 1 px; скриншоты `site_out/vis25-shots/` (0 light; 1–5,
-  16, 8, 9, 14, 24 — light+dark); `python site/build_site.py` — `env: lessons 24, slides 512`, rc 0.
-- **VIS-192:** дифф VIS-25 ⊆ §4; реестр `allowlist_registry` — блок VIS-25 из 4 строк перед VIS-18 (итого 466;
-  `FROZEN` без VIS-25), `test_ENV01.ALLOWED_RX` — те же 4 строки; `test_VIS18.py` — 466 и порядок VIS-17 →
-  VIS-22 → VIS-25 → VIS-18; ADR 0047 рев. 16, ADR 0034 рев. 10, ADR 0048 — дополнение VIS-25 (таблица
-  правило → механизм → инвариант → тест VIS-187…192); `tests/README.md` обновлён; в `test_VIS25.py` нет
-  литерала «slides N».
+  Chrome 02 (28 слайдов, 1280×900): `fill` min 0,447 на слайде 10 — **FILL_BASELINE = {'l02': {10}}** (факт;
+  порог `fill.min_ratio == 0,5` зафиксирован тестом и не понижен), **SHRUNK_OK = {'l02': {16}}** (body 28px,
+  факт), `FIGURE_TEXT_DEBT = {'l02': {18, 20, 21}}` (2-фигурные сетки: текст выше блока фигуры — факт),
+  over = ∅, minNonScript 20, body.clientWidth 1824, точек 28, «N / 28», block-label = section (S1–S6),
+  футер-строка, центры Δ ≤ 1 px; скриншоты `site_out/vis25-shots/` (0 light; 1–5, 16, 8, 9, 14, 24 —
+  light+dark); `python site/build_site.py` — `env: lessons 24, slides 512`, rc 0.
+- **VIS-192:** реестр `allowlist_registry` — блок VIS-25 из 4 строк перед VIS-18 (итого 466; `FROZEN` без
+  VIS-25), `test_ENV01.ALLOWED_RX` — те же 4 строки; `test_VIS18.py` — 466 и порядок VIS-17 → VIS-22 →
+  VIS-25 → VIS-18; ADR 0047 рев. 16, ADR 0034 рев. 10, ADR 0048 — дополнение VIS-25 (таблица
+  правило → механизм → инвариант → тест VIS-187…192); только ноутбук 02 среди ноутбуков, замороженные
+  `course_viz`/`env`/`design`/`site`/`data`/`figures/runner|build|restyle|palette`/`specs/VIS-19|20|22` не тронуты;
+  в `test_VIS25.py` нет литерала «slides N».
+  **Находка тестера (открыта на ревью):** строгий whitelist §4 в `test_vis192_boundaries_registry_adr`
+  красный: дифф коммитов темы шире §4 на 2 файла — `tests/test_ENV06.py` (55/122 → 56/124; в §3.9 упомянут
+  как «без изм.») и `tests/test_VIS06.py` (68/65 → 74/71; в спеке не упомянут). Оба — вынужденные счётчиковые
+  ре-бейзлайны под факты (не ослабление, детекторы сохранены), но в §4 не перечислены; расширять allowlist в
+  тесте тестер не стал — нужно решение формана/архитектора (ратифицировать §4 или вернуть файлы).
 
 Ре-бейзлайн VIS-25 (без снятия проверок и детекторов; только фактические числа/слои/маркеры):
 `test_AI_core_untouched.py` (слой `PINNED_EDITS_VIS25` 24/21/22, `INSERTED_CELL_IDS` +22, приоритет над
