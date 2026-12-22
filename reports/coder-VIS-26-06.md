@@ -263,3 +263,27 @@ tests/test_ENV13.py tests/test_ENV21.py tests/test_ENV09.py tests/test_ENV51.py 
 - §7.31 неизменённые узлы: `tests/test_ENV06/40/66/67/31/29c/58/58b/46` — `115 passed`; `test_ENV02` — 10 ошибок
   среды (`RuntimeError: serve.py ...`), не дифф пакета; группа B (см. выше) — 93 passed + ENV21-таймаут; группа D
   (`test_B04/Q11/Q16/Q08/Q17/V15/B06a/B06b/VIS14/ENV01/VIZ_figures`) — итог см. в конце отчёта.
+- **После коммита `7dfd390`:** `test_VIS18::test_vis158_diff_within_spec_and_required_paths`,
+  `test_vis156_adr_revision_from_header_and_pins`, `test_vis156_corpus_counts_and_consumers`,
+  `test_VIS25::test_vis192_boundaries_registry_adr` → **`4 passed in 2.60s`**; все VIS-196-границы пакетов
+  (`-k vis196` по семи файлам VIS26) → **`7 passed, 27 deselected in 26.25s`**; полный набор VIS-26 (мастер +
+  06/01/16/03/04/05) → **`34 passed in 130.44s`**.
+- **`test_AI_core_untouched.py` после коммита** (короткий `--basetemp`, TEMP в корне репо): подмножество
+  `-k "vis26 or vis25 or vis09c or env42 or env67 or env46 or core or vis07"` → **`3 failed, 84 passed in 289.22s`**;
+  красные: `test_inv_4_generator_run_p4` (STOP окружения П4), `test_neg_8_p3_stub_and_socket_block_network`
+  (kagglehub/сеть), `test_neg_env42b_pinned_detectors` (предсуществующий конфликт ENV-42b/VIS-26-05; тот же красный
+  на HEAD-версии теста — проверено). `test_neg_vis07_pinned_detectors` после коммита стал красным по-новому: удаление
+  последней VIS-07-ячейки `l06-roi-result` (якорь `vis26-06-conclusion`) теперь даёт критерию 1 законную ошибку
+  `06: lecture.ipynb: запись vis26-06-conclusion: новая ячейка стоит не после l06-roi-result`; тест узко обновлён
+  (для 06 ожидается ровно эта ошибка, для 07 — по-прежнему `[]`; проверка слоя VIS-07 не изменена). После правки
+  `test_vis26_pinned_layer_guards`, `test_neg_vis26_pinned_detectors`, `test_neg_vis07_pinned_detectors`,
+  `test_vis07_pinned_layer_guards` → **`4 passed in 28.17s`**.
+- **`test_ENV21.py` отдельно:** `1 failed, 34 passed in 36.99s` — `test_env_22_figure_widget_frames_match_live_widget`
+  падает `NotebookTimeout: ячейка 2, id=fw: таймаут ячейки (cell). лимит 5 с` (`Timeout waiting for execute reply (5s)`):
+  тест исполняет собственный синтетический ноутбук (`fw`) с лимитом 5 с на ячейку; медленный старт ядра на этой
+  машине, к l06 отношения не имеет (файл не менялся).
+- Группа D (не-мета-тесты; из неё исключены 6 тяжёлых тестов, запускающих полный `pytest -m "not slow"` как
+  подпроцесс — `test_inv_5_full_non_slow_suite_exit_zero`, `test_inv_5_consumer_tests_pass`,
+  `test_inv_5_not_slow_suite_has_no_named_reds`, `test_r2_inv_3_q08_mechanism_and_detector`,
+  `test_r2_inv_7_inv5_timeout_5400`, `test_inv_6_site_builds_and_b01_b05_suites_green`; полный быстрый прогон
+  требует часов и Docker/сети) — итог см. в финальной строке отчёта после завершения.

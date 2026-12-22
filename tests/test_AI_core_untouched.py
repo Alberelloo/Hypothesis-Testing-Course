@@ -8144,7 +8144,13 @@ def test_neg_vis07_pinned_detectors(base, vis07_pristine, tmp_path):
         assert any(f"запись {code_id}: новая ячейка встречается 1 раз(а) или стоит не после" in e
                    for e in errs), (key, errs)
         last_id = list(new)[-1]
-        assert core(mut(lambda nb: nb["cells"].pop(ids.index(last_id)))) == []   # проекция: пропажу видит защита слоя
+        # VIS-26, пакет 6: vis26-06-conclusion якорится на l06-roi-result — после удаления последней VIS-07-ячейки
+        # критерий 1 видит нарушение якоря VIS-26 (а не пустоту); 07 — без изменений (пусто)
+        errs_last = core(mut(lambda nb: nb["cells"].pop(ids.index(last_id))))
+        if key == '06':
+            assert errs_last == ['06: lecture.ipynb: запись vis26-06-conclusion: новая ячейка стоит не после l06-roi-result'], errs_last
+        else:
+            assert errs_last == [], errs_last   # проекция: пропажу видит защита слоя
         root = mut(lambda nb: nb["cells"].pop(ids.index(last_id)))
         assert _pinned_vis07_layer_errors(base, head=root, keys=[key]) == \
             [f"запись {last_id}: новой ячейки нет на дереве"], key
