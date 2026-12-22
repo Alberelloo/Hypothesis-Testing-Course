@@ -579,13 +579,13 @@ def test_vis200_scope_diff_and_frozen_bytes():
 
 
 def test_vis200_counters(built_site):
-    """VIS-200.4: счётчики сборки — 24 занятия, slides 512, deck_slides 514 (VIS-26: пакет 1 +26, пакет 2 +2, пакет 3 +15, пакет 4 −6, пакет 5 −1), 24 data-json."""
+    """VIS-200.4: счётчики сборки — 24 занятия, slides 512, deck_slides 509 (VIS-26: пакет 1 +26, пакет 2 +2, пакет 3 +15, пакет 4 −6, пакет 5 −1, пакет 6 −5), 24 data-json."""
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
     env_dir = built_site.out / "env"
     man = json.loads((env_dir / "manifest.json").read_text(encoding="utf-8"))
     assert len(man["lessons"]) == 24
     assert sum(l["slides"] for l in man["lessons"]) == 512
-    assert sum(l["deck_slides"] for l in man["lessons"]) == 514
+    assert sum(l["deck_slides"] for l in man["lessons"]) == 509
     assert len(list((env_dir / "data").glob("*.json"))) == 24
     assert len(SLUGS) == 24
 

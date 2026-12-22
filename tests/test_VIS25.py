@@ -199,10 +199,10 @@ def _vis187_problems(datas, manifest, build):
     for dd in datas.values():
         for s in dd['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    if layouts != {'title': 173, 'columns': 33, 'text': 289, 'hero': 19}:
+    if layouts != {'title': 161, 'columns': 32, 'text': 297, 'hero': 19}:
         problems.append(f'layouts корпуса {layouts}')
-    if sum(len(dd['deck']['slides']) for dd in datas.values()) != 514:
-        problems.append('deck_total != 514')
+    if sum(len(dd['deck']['slides']) for dd in datas.values()) != 509:
+        problems.append('deck_total != 509')
     heroes = []
     for slug, dd in datas.items():
         by_i = {c['i']: c for c in dd['cells']}
@@ -830,16 +830,16 @@ def test_vis191_freshness_and_browser(built_site, facts25):
             assert norm['figures'] == old['figures'], rel
             assert m26._strip_t(norm.get('interact')) == m26._strip_t(old.get('interact')), rel
             continue
-        if p.parent.name == 'l05':
-            # VIS-26 (пакет 5): manifest l05 перевыгнан штатно после правки ноутбука 05 (19 меток + 21 md);
+        if p.parent.name in ('l05', 'l06'):
+            # VIS-26 (пакет 5 — 05, пакет 6 — 06): manifest перевыгнан штатно после правки ноутбука (метки + md);
             # меняются notebook_sha256, cache_key и тайминги interact, фигуры — байт-в-байт, переименований нет.
             cur = json.loads(p.read_text(encoding='utf-8'))
             old = json.loads(base.decode('utf-8'))
             diff = sorted(k for k in set(cur) | set(old) if cur.get(k) != old.get(k))
             assert {'cache_key', 'notebook_sha256'} <= set(diff) and set(diff) <= {'cache_key', 'notebook_sha256', 'interact'}, \
                 (rel, diff)
-            nb05 = next(COURSE.glob('05*/lecture.ipynb'))
-            nb_sha = hashlib.sha256(nb05.read_bytes()).hexdigest()
+            nb_cur = next(COURSE.glob(p.parent.name[1:] + '*/lecture.ipynb'))
+            nb_sha = hashlib.sha256(nb_cur.read_bytes()).hexdigest()
             assert cur['notebook_sha256'] == nb_sha, rel
             assert cur['cache_key'] == figbuild._cache_key(nb_sha, cur['requirements_sha256'], cur['tool_sha256'],
                                                           cur['docker_image_id']), rel
@@ -935,11 +935,11 @@ def test_vis192_boundaries_registry_adr():
     assert len(reg.flatten(reg.BLOCKS)) == 478
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
     assert '478' in t18
-    assert _facts.adr_revision(47) == 21 and _facts.adr_revision(34) == 15
+    assert _facts.adr_revision(47) == 22 and _facts.adr_revision(34) == 16
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
     adr34 = (DEC / '0034-lecture-environment.md').read_text(encoding='utf-8')
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
-    assert re.search(r'VIS-25:[^\n]*принято \(ревизия 21\), D1–D8', adr47.split('## Инварианты', 1)[1])
+    assert re.search(r'VIS-25:[^\n]*принято \(ревизия 22\), D1–D8', adr47.split('## Инварианты', 1)[1])
     assert '### VIS-25' in adr48 and 'VIS-187' in adr48 and 'VIS-192' in adr48
     assert 'VIS-25' in adr34 and '28/16' in adr34
     allow_rx = [
@@ -981,10 +981,11 @@ def test_vis192_boundaries_registry_adr():
     nb_rel03 = next(COURSE.glob('03*/lecture.ipynb')).relative_to(ROOT).as_posix()
     nb_rel04 = next(COURSE.glob('04*/lecture.ipynb')).relative_to(ROOT).as_posix()
     nb_rel05 = next(COURSE.glob('05*/lecture.ipynb')).relative_to(ROOT).as_posix()
-    # VIS-26 (пакет 1) добавил l01; пакет 2 — l16; пакет 3 (ядро) — l03; пакет 4 — l04; пакет 5 — l05; VIS-27 — l10.
+    nb_rel06 = next(COURSE.glob('06*/lecture.ipynb')).relative_to(ROOT).as_posix()
+    # VIS-26 (пакет 1) добавил l01; пакет 2 — l16; пакет 3 (ядро) — l03; пакет 4 — l04; пакет 5 — l05; пакет 6 — l06; VIS-27 — l10.
     assert _changed(['1. Дизайн и анализ экспериментов']) == sorted([nb_rel, nb_rel10, nb_rel01, nb_rel16, nb_rel03,
-                                                                       nb_rel04, nb_rel05]), \
-        'тронут ноутбук кроме 02/l10/l01/l16/l03/l04/l05 (VIS-27 outputs-only, VIS-26 пакеты 1–5)'
+                                                                       nb_rel04, nb_rel05, nb_rel06]), \
+        'тронут ноутбук кроме 02/l10/l01/l16/l03/l04/l05/l06 (VIS-27 outputs-only, VIS-26 пакеты 1–6)'
     frozen = _changed(['course_viz', 'env', 'design', 'site', 'data', 'figures/runner.py', 'figures/build.py',
                        'figures/restyle.py', 'figures/restyle_gif.py', 'figures/palette.py', 'specs/VIS-19.md',
                        'specs/VIS-20.md', 'specs/VIS-22.md'])

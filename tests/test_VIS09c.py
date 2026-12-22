@@ -545,7 +545,7 @@ def _vis77_problems(manifest, datas, stdout):
         if data.get('schema_version') != 2:
             problems.append(f'{slug}: data.schema_version={data.get("schema_version")!r}')
         deck = data.get('deck') or {}
-        if slug in PILOT_SLUGS or slug in ('l01', 'l03', 'l04', 'l05'):   # VIS-26: l01 (пакет 1), l03 (пакет 3), l04 (пакет 4), l05 (пакет 5) — marked-колоды
+        if slug in PILOT_SLUGS or slug in ('l01', 'l03', 'l04', 'l05', 'l06'):   # VIS-26: l01, l03, l04, l05, l06 — marked-колоды
             if deck.get('split') != 'marked':
                 problems.append(f'{slug}: split={deck.get("split")!r}, ожидалось marked')
             if deck.get('draft') is not False:
@@ -612,8 +612,8 @@ def test_inv_77_detector_mutants_marked_draft_schema_caught(built_site):
     bad['l02']['deck']['draft'] = True
     assert _vis77_problems(manifest, bad, stdout)
     bad = copy.deepcopy(datas)
-    bad['l06']['deck']['split'] = 'marked'      # l06 — заведомо auto-лекция (l05 стал marked в пакете 5)
-    bad['l06']['deck']['draft'] = False
+    bad['l07']['deck']['split'] = 'marked'      # l07 — заведомо auto-лекция (l06 стал marked в пакете 6)
+    bad['l07']['deck']['draft'] = False
     assert _vis77_problems(manifest, bad, stdout)
     bad_m = copy.deepcopy(manifest)
     bad_m['schema_version'] = 3
@@ -727,6 +727,12 @@ def test_inv_vis78_marked_deck_only_marked_and_layout(built_site):
     assert sum(1 for i in _marked_cells(nb05) if _slide_type(nb05['cells'][i]) == 'slide') == 26
     assert sum(1 for i in _marked_cells(nb05) if _slide_type(nb05['cells'][i]) == 'fragment') == 14
     assert any(_cell_id(c).startswith('vis26-05-') for c in nb05['cells'])
+    # пакет 6: 06 — 43 метки (27 slide + 16 fragment; 18 существующих slide + 9 новых md slide + 16 новых md fragment)
+    nb06 = _load_nb('06')
+    assert len(_marked_cells(nb06)) == 43
+    assert sum(1 for i in _marked_cells(nb06) if _slide_type(nb06['cells'][i]) == 'slide') == 27
+    assert sum(1 for i in _marked_cells(nb06) if _slide_type(nb06['cells'][i]) == 'fragment') == 16
+    assert any(_cell_id(c).startswith('vis26-06-') for c in nb06['cells'])
     # круг 3: лесной график 16 — отдельный слайд и единственная фигура своего слайда;
     # вводный текст (rZQRF3IdSodB) и вывод (b10d-estimate-res-md) — отдельные слайды, не вместе с фигурой
     nb16, data16 = _load_nb('16'), datas['l16']
@@ -880,12 +886,15 @@ def test_inv_vis80_ai_core_layer():
     assert len(ai.PINNED_EDITS_VIS09C) == 39
     roles = [r['slideshow']['slide_type'] for r in ai.PINNED_EDITS_VIS09C.values()]
     assert roles.count('slide') == 20 and roles.count('fragment') == 19
-    # VIS-26: слой жив (пакеты 1–5), 05 — не ADR_CORE (CORE_KEY)
-    assert ai.VIS26_KEYS == ['01', '16', '03', '04', '05']
-    assert len(ai.PINNED_EDITS_VIS26['marks']) == 77 and len(ai.PINNED_EDITS_VIS26['new']) == 98
+    # VIS-26: слой жив (пакеты 1–6), 05 и 06 — не ADR_CORE (CORE_KEY)
+    assert ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06']
+    assert len(ai.PINNED_EDITS_VIS26['marks']) == 95 and len(ai.PINNED_EDITS_VIS26['new']) == 123
     assert '05' in ai.CORE_KEYS and '05' not in ai.ADR_CORE
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '05') == 19
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '05') == 21
+    assert '06' in ai.CORE_KEYS and '06' not in ai.ADR_CORE
+    assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '06') == 18
+    assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '06') == 25
     assert '16' not in ai.CORE_KEYS and '16' not in ai.CALC_KEYS and '16' not in ai.ADR_CORE
     assert '02' in ai.CORE_KEYS and '02' not in ai.ADR_CORE
     base_sha = ai.resolve_base()

@@ -514,8 +514,8 @@ def _hero_list(datas, build):
 
 
 def test_inv_vis147_layouts_heroes_and_fact(built_site):
-    """VIS-147 (VIS-19/22/26): чтение 512, колода 514, l02 28, l16 18, l03 40, l04 23, l05 26; пересчёт _deck_layout по 24
-    колодам даёт {'title':173,'columns':33,'text':289,'hero':19}; герои — 3 у l01 (VIS-26), 8 у l02, 5 у l03
+    """VIS-147 (VIS-19/22/26): чтение 512, колода 509, l02 28, l16 18, l03 40, l04 23, l05 26, l06 27; пересчёт _deck_layout по 24
+    колодам даёт {'title':161,'columns':32,'text':297,'hero':19}; герои — 3 у l01 (VIS-26), 8 у l02, 5 у l03
     (VIS-26, пакет 3: 7 gen012, 16 gen029, 23 gen039, 29 gen054, 33 gen059), 1 у l05 (l05[18] b14-plot), 2 у l16 (gen048, b10d-funnel);
     (VIS-22: aspect 2,7015 после выноса легенды, tc 277 ≤ 280); прочие text; l08[18], l02[13], l02[14/17/18] — text;
     ячейки/text_chars не изменились (пересчёт совпадает)."""
@@ -525,18 +525,18 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     build = _load_env_build()
     tokens = _slide_tokens()
     assert sum(l['slides'] for l in manifest['lessons']) == 512
-    assert sum(l['deck_slides'] for l in manifest['lessons']) == 514
+    assert sum(l['deck_slides'] for l in manifest['lessons']) == 509
     by_slug = {l['slug']: l for l in manifest['lessons']}
     assert by_slug['l02']['deck_slides'] == 28 and by_slug['l16']['deck_slides'] == 18
     assert by_slug['l03']['deck_slides'] == 40 and by_slug['l04']['deck_slides'] == 23
-    assert by_slug['l05']['deck_slides'] == 20 + 6
-    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 514
+    assert by_slug['l05']['deck_slides'] == 20 + 6 and by_slug['l06']['deck_slides'] == 27
+    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 509
     assert _layout_problems(datas, build, tokens) == [], _layout_problems(datas, build, tokens)[:10]
     layouts = {}
     for s in (s for d in datas.values() for s in (d.get('deck') or {}).get('slides') or []):
         layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
-    assert layouts == {'title': 173, 'columns': 33, 'text': 289, 'hero': 19}, layouts
-    assert sum(layouts.values()) == 514
+    assert layouts == {'title': 161, 'columns': 32, 'text': 297, 'hero': 19}, layouts
+    assert sum(layouts.values()) == 509
     heroes = _hero_list(datas, build)
     assert heroes == [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
                       ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
@@ -679,12 +679,12 @@ VIS16_ALLOWED_RX = [
     r'^reports/cycles/VIS-16-.*\.json$',
     r'^IMPROVEMENT-BACKLOG\.md$',
     r'^docs/PROGRESS\.md$',
-    # VIS-26 (пакеты 1–5): ноутбуки 01/03/04/05, манифесты l01/l03/l04/l05, тесты/отчёты/спеки VIS-26
-    r'^1\. Дизайн и анализ экспериментов/(?:01|03|04|05)\.[^/]+/lecture\.ipynb$',
-    r'^tests/test_VIS26(?:_01|_16|_03|_04|_05)?\.py$',
-    r'^specs/VIS-26(?:-16|-03|-04|-05)?\.md$',
-    r'^reports/(?:coder|tester|reviewer)-VIS-26(?:-16|-03|-04|-05)?\.md$',
-    r'^reports/cycles/VIS-26(?:-16|-03|-04|-05)?-.*\.json$',
+    # VIS-26 (пакеты 1–6): ноутбуки 01/03/04/05/06, манифесты l01/l03/l04/l05/l06, тесты/отчёты/спеки VIS-26
+    r'^1\. Дизайн и анализ экспериментов/(?:01|03|04|05|06)\.[^/]+/lecture\.ipynb$',
+    r'^tests/test_VIS26(?:_01|_16|_03|_04|_05|_06)?\.py$',
+    r'^specs/VIS-26(?:-16|-03|-04|-05|-06)?\.md$',
+    r'^reports/(?:coder|tester|reviewer)-VIS-26(?:-16|-03|-04|-05|-06)?\.md$',
+    r'^reports/cycles/VIS-26(?:-16|-03|-04|-05|-06)?-.*\.json$',
     r'^tests/test_B04\.py$', r'^tests/test_Q11\.py$',
     r'^tests/test_VIS27\.py$', r'^tests/test_VIS28\.py$', r'^tests/test_V15\.py$',
 ]
@@ -712,7 +712,9 @@ GUARD_ALLOWED = {
         'fn:test_vis87_pins_rebased_not_weakened', 'fn:test_vis84_detectors_mutants_are_caught',
         'fn:test_vis85_detectors_mutants_are_caught', 'fn:test_vis86_detectors_mutants_are_caught',
         'fn:test_vis87_detectors_weakening_is_caught'},
-    'tests/test_VIS07.py': {'var:VIOLATION_LIMITS', 'fn:test_inv_vis67_report_baselines_preview_consistent'},
+    'tests/test_VIS07.py': {'var:VIOLATION_LIMITS', 'fn:test_inv_vis67_report_baselines_preview_consistent',
+                            # VIS-26, пакет 6 (specs/VIS-26-06.md §7.6): узкая правка VIS-19 для 06 — слой VIS-26
+                            'fn:vis19_problems', 'doc:module'},
     'tests/test_VIS08a.py': {'var:TOOL_SHA', 'fn:test_inv_vis95_manifests_fresh_and_tool_sha',
                              'fn:test_inv_vis93_base64_moved_to_assets',
                              'fn:test_inv_vis96_report_baselines_preview',

@@ -128,9 +128,11 @@ specs/VIS-26-04.md §5):
 ячеек получают только `metadata.slideshow` (все `slide`; 12 по id + `#0`), вставляются 22 новых markdown-тезиса
 (`vis26-04-*`: 12 fragment + 10 slide). Пакет 5 — лекция 05 (не ядро; в CORE_KEYS, но не в ADR_CORE): 19 существующих
 ячеек получают только `metadata.slideshow` (17 slide + 2 fragment; по id), вставляются 21 новый markdown-тезис
-(`vis26-05-*`: 12 fragment + 9 slide). Для 04 и 05 действуют не-ядерные допуски `_vis26_state_errors`/`_vis26_source_ok`
-(числа/seed/level). `VIS26_KEYS = ['01', '16', '03', '04', '05']`, marks 77 (24 у 01 + 21 у 03 + 13 у 04 + 19 у 05),
-new 98 (95 markdown + 3 code: 28 + 2 + 25 + 22 + 21); marks ⊆ ключи, new == ключи; `VIS26_KEYS & ADR_CORE == {'03'}`,
+(`vis26-05-*`: 12 fragment + 9 slide). Пакет 6 — лекция 06 (не ядро; в CORE_KEYS, но не в ADR_CORE): 18 существующих
+ячеек получают только `metadata.slideshow` (все `slide`; по id), вставляются 25 новых markdown-тезисов
+(`vis26-06-*`: 16 fragment + 9 slide). Для 04, 05 и 06 действуют не-ядерные допуски `_vis26_state_errors`/`_vis26_source_ok`
+(числа/seed/level). `VIS26_KEYS = ['01', '16', '03', '04', '05', '06']`, marks 95 (24 у 01 + 21 у 03 + 13 у 04 + 19 у 05 +
+18 у 06), new 123 (120 markdown + 3 code: 28 + 2 + 25 + 22 + 21 + 25); marks ⊆ ключи, new == ключи; `VIS26_KEYS & ADR_CORE == {'03'}`,
 `cells: {}` (03 — только метки и новые md). Слой имеет приоритет над VIS-25/VIS-22/VIS-20/VIS-17/VIS-08a/
 VIS-09f/VIS-09c/ENV-43;
 счётчики старших слоёв не меняются; новые id входят в `INSERTED_CELL_IDS`; `has_vis26` — по наличию новых id.
@@ -3172,11 +3174,13 @@ def _pinned_vis25_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
 # 24 метки metadata.slideshow (15 slide + 9 fragment), 28 новых ячеек (25 markdown-тезисов + 3 code-схемы);
 # пакет 2 — лекция 16 «Мета-анализ A/B-тестов»: 2 новых markdown-слайда (vis26-16-quantitative, vis26-16-conclusion),
 # меток существующих 16 нет (marks — только 01), существующие 85 ячеек не меняются (cells: {}).
-# VIS26_KEYS = ['01', '16'] (16 вне CORE_KEYS — допуск CORE_KEYS | {'16'}); marks только у ключей с метками,
+# пакет 6 — лекция 06 «Подбор уровня значимости и размера выборки теста»: 18 меток metadata.slideshow (все slide),
+# 25 новых markdown-тезисов (16 fragment + 9 slide); существующие 86 ячеек не меняются (cells: {}).
+# VIS26_KEYS = ['01', '16', '03', '04', '05', '06'] (16 вне CORE_KEYS — допуск CORE_KEYS | {'16'}); marks у всех ключей,
 # new — у всех ключей. Слой имеет приоритет над VIS-25/VIS-22/VIS-20/VIS-17/VIS-08a/VIS-09f/VIS-09c/ENV-43;
 # счётчики старших слоёв не меняются; новые id в INSERTED_CELL_IDS.
 VIS26_TASK = "VIS-26"
-VIS26_KEYS = ["01", "16", "03", "04", "05"]
+VIS26_KEYS = ["01", "16", "03", "04", "05", "06"]
 PINNED_EDITS_VIS26 = {
     "cells": {},
     "marks": {
@@ -3257,6 +3261,24 @@ PINNED_EDITS_VIS26 = {
         ("05", "d1270c895a6c"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
         ("05", "4a3212496143"): {"task": VIS26_TASK, "slideshow": {"slide_type": "fragment"}},
         ("05", "b14-plot"): {"task": VIS26_TASK, "slideshow": {"slide_type": "fragment"}},
+        ("06", "0"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("06", "b11-part2"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("06", "6NxS5E8WOF5F"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("06", "Uj9g5QWK-ogW"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("06", "H415x6tE-xNY"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("06", "nFyzNAZn--_V"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("06", "biwGvLYrjENE"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("06", "BpBv0b7WXOgX"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("06", "risk_reward_core"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("06", "KcBAScD7_CiB"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("06", "TkKnehtx_S_R"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("06", "UWBNCTN5SHLu"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("06", "b1J0m-X2SKeh"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("06", "b11-appendix"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("06", "alpha_half"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("06", "9H4avXL1IlTQ"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("06", "sZkaUkXFI9HZ"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("06", "vPy_J0wCQcUm"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
     },
     "new": {
         ("01", "vis26-01-intro"): {"task": VIS26_TASK, "after": "V_4R2YA10pzJ", "cell_type": "markdown",
@@ -3552,7 +3574,81 @@ PINNED_EDITS_VIS26 = {
                                "metadata": {"id": "vis26-05-ml-results", "slideshow": {"slide_type": "slide"}}},
         ("05", "vis26-05-conclusion"): {"task": VIS26_TASK, "after": "d1270c895a6c", "cell_type": "markdown",
                                "sha256": "b4a7b5f2337c07fe557fd9920e7bdbf05bf843a759b6c7d93a6951714df2a4bf",
-                               "metadata": {"id": "vis26-05-conclusion", "slideshow": {"slide_type": "fragment"}}},
+                               "metadata": {"id": "vis26-05-conclusion", "slideshow": {"slide_type": "fragment"}}},        ("06", "vis26-06-part1"): {"task": VIS26_TASK, "after": "b11-intro", "cell_type": "markdown",
+                               "sha256": "fc7bcbf9d62d66ad0d1b69c1ee5168f07610dacad1b9869502ac00b98d13a7c0",
+                               "metadata": {"id": "vis26-06-part1", "slideshow": {"slide_type": "slide"}}},
+        ("06", "vis26-06-weeks"): {"task": VIS26_TASK, "after": "b11-weekly-md", "cell_type": "markdown",
+                               "sha256": "7b8a768227ed9af4852af16bf1f50c2e9d25ab8de970262ac91873a38d6e4539",
+                               "metadata": {"id": "vis26-06-weeks", "slideshow": {"slide_type": "slide"}}},
+        ("06", "vis26-06-users"): {"task": VIS26_TASK, "after": "b11-returning-md", "cell_type": "markdown",
+                               "sha256": "19616b9040a3cf637fc1dc965c86bf2e412b96551ada9555e835dc5cd04bcf3d",
+                               "metadata": {"id": "vis26-06-users", "slideshow": {"slide_type": "slide"}}},
+        ("06", "vis26-06-ratio"): {"task": VIS26_TASK, "after": "b11-ratio-md", "cell_type": "markdown",
+                               "sha256": "5fc50b4febe1bc41beaf3a3fe383d4d6feff81e672a47f425fbf97f3065f4f06",
+                               "metadata": {"id": "vis26-06-ratio", "slideshow": {"slide_type": "slide"}}},
+        ("06", "vis26-06-cuped"): {"task": VIS26_TASK, "after": "b11-cuped-md", "cell_type": "markdown",
+                               "sha256": "188ee18400663ec6a341c71e6eba11a8a670ee97535235ff24ca9a1ee6d43aa6",
+                               "metadata": {"id": "vis26-06-cuped", "slideshow": {"slide_type": "slide"}}},
+        ("06", "vis26-06-duration"): {"task": VIS26_TASK, "after": "b11-summary", "cell_type": "markdown",
+                               "sha256": "d7a1bdc770f46281aea1237534e8e7a9564dafca19bfc5c9c4cf5ca1f48c6d17",
+                               "metadata": {"id": "vis26-06-duration", "slideshow": {"slide_type": "slide"}}},
+        ("06", "vis26-06-part2"): {"task": VIS26_TASK, "after": "b11-part2", "cell_type": "markdown",
+                               "sha256": "8667b0217e23c2558308d9700bd7e422818a4f4bae10449732b903571b130ae2",
+                               "metadata": {"id": "vis26-06-part2", "slideshow": {"slide_type": "fragment"}}},
+        ("06", "vis26-06-success"): {"task": VIS26_TASK, "after": "6NxS5E8WOF5F", "cell_type": "markdown",
+                               "sha256": "3b626f1ad8f0e85014ccd7284d7f33da249121016c81464c6ec26fb02acbc463",
+                               "metadata": {"id": "vis26-06-success", "slideshow": {"slide_type": "fragment"}}},
+        ("06", "vis26-06-costs"): {"task": VIS26_TASK, "after": "vPy_J0wCQcUm", "cell_type": "markdown",
+                               "sha256": "cdbd916c9f58407eb6bf23b3a1c9bf2c9128d5a5fbdfa4958dac9e0ed1e9948d",
+                               "metadata": {"id": "vis26-06-costs", "slideshow": {"slide_type": "fragment"}}},
+        ("06", "vis26-06-params"): {"task": VIS26_TASK, "after": "Uj9g5QWK-ogW", "cell_type": "markdown",
+                               "sha256": "0e9ffb8e9e95fa1cc237f9a0a8eba1a63beb7a515ac313c16b1642d46b910d1a",
+                               "metadata": {"id": "vis26-06-params", "slideshow": {"slide_type": "fragment"}}},
+        ("06", "vis26-06-prior"): {"task": VIS26_TASK, "after": "H415x6tE-xNY", "cell_type": "markdown",
+                               "sha256": "1e8381e50744a326ba32aebcd67d39869448bb490bc30db975356828db58332f",
+                               "metadata": {"id": "vis26-06-prior", "slideshow": {"slide_type": "fragment"}}},
+        ("06", "vis26-06-prior-scenarios"): {"task": VIS26_TASK, "after": "9n27pq9XJC62", "cell_type": "markdown",
+                               "sha256": "73707d7d506138b61ccf6962c1a63c40786288be3f463cab3cd210112cc8d191",
+                               "metadata": {"id": "vis26-06-prior-scenarios", "slideshow": {"slide_type": "slide"}}},
+        ("06", "vis26-06-risk"): {"task": VIS26_TASK, "after": "nFyzNAZn--_V", "cell_type": "markdown",
+                               "sha256": "621a8fef889a028e5349edcf642e2db2009799216cdeefcf3140924013ae6c68",
+                               "metadata": {"id": "vis26-06-risk", "slideshow": {"slide_type": "fragment"}}},
+        ("06", "vis26-06-breakeven"): {"task": VIS26_TASK, "after": "biwGvLYrjENE", "cell_type": "markdown",
+                               "sha256": "461480867b0bf3da6d95f1f047efe565027bfa166a6b37f04fc5d66816a5963c",
+                               "metadata": {"id": "vis26-06-breakeven", "slideshow": {"slide_type": "fragment"}}},
+        ("06", "vis26-06-risk-adjusted"): {"task": VIS26_TASK, "after": "BpBv0b7WXOgX", "cell_type": "markdown",
+                               "sha256": "9d218ae1429147626b05585ad722b5f95adea954beee64a76ec09ad2ebd06208",
+                               "metadata": {"id": "vis26-06-risk-adjusted", "slideshow": {"slide_type": "fragment"}}},
+        ("06", "vis26-06-rr-results"): {"task": VIS26_TASK, "after": "risk_reward_core", "cell_type": "markdown",
+                               "sha256": "3e66db3b2525978dd905bf45f3d6ff20398f57fbf7e031d92e2d07037f6c8bb3",
+                               "metadata": {"id": "vis26-06-rr-results", "slideshow": {"slide_type": "fragment"}}},
+        ("06", "vis26-06-search"): {"task": VIS26_TASK, "after": "KcBAScD7_CiB", "cell_type": "markdown",
+                               "sha256": "892a4aa5fa007009b0db4cf8f386bde20eff7230b70c98518da3ac25414d0715",
+                               "metadata": {"id": "vis26-06-search", "slideshow": {"slide_type": "fragment"}}},
+        ("06", "vis26-06-limits"): {"task": VIS26_TASK, "after": "TkKnehtx_S_R", "cell_type": "markdown",
+                               "sha256": "69f30393e27a30b672af7b9f26d050ec38a79d992eb007c1dc1ff1e12dd00730",
+                               "metadata": {"id": "vis26-06-limits", "slideshow": {"slide_type": "fragment"}}},
+        ("06", "vis26-06-limits-short"): {"task": VIS26_TASK, "after": "UWBNCTN5SHLu", "cell_type": "markdown",
+                               "sha256": "143e2e32a252232fa9020dab4d07219b8733699a19f09a2e362d26ac3f51b8d5",
+                               "metadata": {"id": "vis26-06-limits-short", "slideshow": {"slide_type": "fragment"}}},
+        ("06", "vis26-06-limits-long"): {"task": VIS26_TASK, "after": "b1J0m-X2SKeh", "cell_type": "markdown",
+                               "sha256": "980fbf0904e493afe8c99c71da11d38bb7a155d4f05d3b45cb73b3a33467c891",
+                               "metadata": {"id": "vis26-06-limits-long", "slideshow": {"slide_type": "fragment"}}},
+        ("06", "vis26-06-conclusion"): {"task": VIS26_TASK, "after": "l06-roi-result", "cell_type": "markdown",
+                               "sha256": "469066a1bc25fd0fae98aa13c86fcece9152d10bcdc6860b208fe5f2988080cd",
+                               "metadata": {"id": "vis26-06-conclusion", "slideshow": {"slide_type": "slide"}}},
+        ("06", "vis26-06-design-plane"): {"task": VIS26_TASK, "after": "vis26-06-conclusion", "cell_type": "markdown",
+                               "sha256": "eb39d618e343380c0cd2e48bd1f77f80e7b61582d5e855aae4a41db7075b5d7b",
+                               "metadata": {"id": "vis26-06-design-plane", "slideshow": {"slide_type": "slide"}}},
+        ("06", "vis26-06-alpha-half"): {"task": VIS26_TASK, "after": "alpha_half", "cell_type": "markdown",
+                               "sha256": "1c16cd9794466e085bf537300e45db5277ea0722356808838e5eaa45c317bb3c",
+                               "metadata": {"id": "vis26-06-alpha-half", "slideshow": {"slide_type": "fragment"}}},
+        ("06", "vis26-06-provocation"): {"task": VIS26_TASK, "after": "9H4avXL1IlTQ", "cell_type": "markdown",
+                               "sha256": "d99e74f739531df692b24d2b609d93405c055f230af84686dc94bce7fbe3d069",
+                               "metadata": {"id": "vis26-06-provocation", "slideshow": {"slide_type": "fragment"}}},
+        ("06", "vis26-06-asymmetry"): {"task": VIS26_TASK, "after": "sZkaUkXFI9HZ", "cell_type": "markdown",
+                               "sha256": "68e2e8209fe95cbfa32ef1a56d0f7e98401bc51d750c097c658feb438f12fea7",
+                               "metadata": {"id": "vis26-06-asymmetry", "slideshow": {"slide_type": "fragment"}}},
     },
 }
 
@@ -3671,28 +3767,29 @@ def _pinned_vis26_new_cell_errors(tag: str, key: str, h_nb: dict, new: dict) -> 
 
 def _pinned_vis26_layer_errors(base: str, head: Path = REPO, late_nb: dict | None = None) -> list[str]:
     """Защита записи PINNED_EDITS_VIS26 (пакет 1 — лекция 01; пакет 2 — лекция 16; пакет 3 — лекция 03; пакет 4 —
-    лекция 04; пакет 5 — лекция 05) на дереве head (пустой список = норма):
-    (1) одна задача VIS-26, занятия VIS26_KEYS ['01', '16', '03', '04', '05'], cells пусты, 77 меток (24 у 01: 15 slide +
-    9 fragment; 21 у 03: 15 slide + 6 fragment; 13 у 04: все slide; 19 у 05: 17 slide + 2 fragment), 98 новых
-    (95 markdown + 3 code: 28 у 01, 2 md-слайда у 16, 25 md-слайдов у 03, 22 md-тезиса у 04, 21 md-тезис у 05);
+    лекция 04; пакет 5 — лекция 05; пакет 6 — лекция 06) на дереве head (пустой список = норма):
+    (1) одна задача VIS-26, занятия VIS26_KEYS ['01', '16', '03', '04', '05', '06'], cells пусты, 95 меток (24 у 01: 15 slide +
+    9 fragment; 21 у 03: 15 slide + 6 fragment; 13 у 04: все slide; 19 у 05: 17 slide + 2 fragment; 18 у 06: все slide),
+    123 новых (120 markdown + 3 code: 28 у 01, 2 md-слайда у 16, 25 md-слайдов у 03, 22 md-тезиса у 04, 21 md-тезис у 05,
+    25 md-тезисов у 06);
     marks только у ключей из VIS26_KEYS
-    ({'01', '03', '04', '05'}), new == ключи; из ADR_CORE в слое только '03' (только метки и новые md, cells пусты),
-    16 вне CORE_KEYS — допуск CORE_KEYS | {'16'} (04 и 05 входят в CORE_KEYS, но не в ADR_CORE);
+    ({'01', '03', '04', '05', '06'}), new == ключи; из ADR_CORE в слое только '03' (только метки и новые md, cells пусты),
+    16 вне CORE_KEYS — допуск CORE_KEYS | {'16'} (04, 05 и 06 входят в CORE_KEYS, но не в ADR_CORE);
     (2) счётчики старших слоёв прежние (включая VIS-25 24/21/22), все новые id в INSERTED_CELL_IDS;
     (3) каждая метка жива и совпадает с записью; новые ячейки — после якорей, с зарегистрированными
     cell_type/metadata/sha256; пропавшая запись — «мертва». late_nb: одиночный ноутбук (для 01, как в пакете 1)
-    или словарь {key: ноутбук} (например, {'16': nb}, {'03': nb}, {'04': nb}, {'05': nb})."""
+    или словарь {key: ноутбук} (например, {'16': nb}, {'03': nb}, {'04': nb}, {'05': nb}, {'06': nb})."""
     recs = [*PINNED_EDITS_VIS26['marks'].values(), *PINNED_EDITS_VIS26['new'].values()]
     if ({r.get('task') for r in recs} != {VIS26_TASK}
-            or VIS26_KEYS != ['01', '16', '03', '04', '05']
+            or VIS26_KEYS != ['01', '16', '03', '04', '05', '06']
             or PINNED_EDITS_VIS26['cells'] != {}
-            or {k for k, _ in PINNED_EDITS_VIS26['marks']} != {'01', '03', '04', '05'}
+            or {k for k, _ in PINNED_EDITS_VIS26['marks']} != {'01', '03', '04', '05', '06'}
             or {k for k, _ in PINNED_EDITS_VIS26['new']} != set(VIS26_KEYS)
-            or len(PINNED_EDITS_VIS26['marks']) != 77 or len(PINNED_EDITS_VIS26['new']) != 98
+            or len(PINNED_EDITS_VIS26['marks']) != 95 or len(PINNED_EDITS_VIS26['new']) != 123
             or not set(VIS26_KEYS) <= set(CORE_KEYS) | {'16'}
             or set(VIS26_KEYS) & set(ADR_CORE) != {'03'}
             or any(k == '03' for k in PINNED_EDITS_VIS26['cells'])):
-        return [f'VIS-26: запись обязана называть одну задачу {VIS26_TASK}, занятия {VIS26_KEYS}, 77 меток и 98 новых ячеек']
+        return [f'VIS-26: запись обязана называть одну задачу {VIS26_TASK}, занятия {VIS26_KEYS}, 95 меток и 123 новых ячейки']
     if (len(PINNED_EDITS_VIS07) != 8 or len(PINNED_EDITS_VIS09C) != 39
             or len(PINNED_EDITS_VIS09F['cells']) != 19 or len(PINNED_EDITS_VIS09F['new']) != 2
             or len(PINNED_EDITS_VIS08A['cells']) != 46 or len(PINNED_EDITS_VIS08A['deleted']) != 4
@@ -10275,22 +10372,22 @@ def test_vis25_pinned_layer_guards(base):
 
 def test_vis26_pinned_layer_guards(base):
     """VIS-26 (specs/VIS-26.md §5.6; specs/VIS-26-16.md §5; specs/VIS-26-03.md §5; specs/VIS-26-04.md §5;
-    specs/VIS-26-05.md §5): запись 77 меток slideshow (01: 15 slide + 9 fragment; 03: 15 slide + 6 fragment;
-    04: 13 slide; 05: 17 slide + 2 fragment) и 98 новых ячеек (95 markdown + 3 code: 28 у 01, 2 md-слайда у 16,
-    25 md-слайдов у 03, 22 md-тезиса у 04, 21 md-тезис у 05); VIS26_KEYS ==
-    ['01', '16', '03', '04', '05']; cells пуст; из ADR_CORE в слое только '03' (метки + новые md, source 71 ячейки не
-    меняется); новые id в INSERTED_CELL_IDS; счётчики старших слоёв прежние; критерий 1 по 01, 03, 04 и 05 и слои
-    VIS08A/VIS09C/VIS09F/VIS20/VIS22/VIS17/ENV-46/VIS-25 зелёные; слой VIS-26 по 01, 16, 03, 04 и 05 зелёный
-    (16 вне CORE_KEYS — допуск CORE_KEYS | {'16'}; 04 и 05 в CORE_KEYS, но не в ADR_CORE)."""
-    assert VIS26_TASK == "VIS-26" and VIS26_KEYS == ["01", "16", "03", "04", "05"]
+    specs/VIS-26-05.md §5; specs/VIS-26-06.md §5): запись 95 меток slideshow (01: 15 slide + 9 fragment; 03: 15 slide +
+    6 fragment; 04: 13 slide; 05: 17 slide + 2 fragment; 06: 18 slide) и 123 новых ячеек (120 markdown + 3 code: 28 у 01,
+    2 md-слайда у 16, 25 md-слайдов у 03, 22 md-тезиса у 04, 21 md-тезис у 05, 25 md-тезисов у 06); VIS26_KEYS ==
+    ['01', '16', '03', '04', '05', '06']; cells пуст; из ADR_CORE в слое только '03' (метки + новые md, source 71 ячейки не
+    меняется); новые id в INSERTED_CELL_IDS; счётчики старших слоёв прежние; критерий 1 по 01, 03, 04, 05 и 06 и слои
+    VIS08A/VIS09C/VIS09F/VIS20/VIS22/VIS17/ENV-46/VIS-25 зелёные; слой VIS-26 по 01, 16, 03, 04, 05 и 06 зелёный
+    (16 вне CORE_KEYS — допуск CORE_KEYS | {'16'}; 04, 05 и 06 в CORE_KEYS, но не в ADR_CORE)."""
+    assert VIS26_TASK == "VIS-26" and VIS26_KEYS == ["01", "16", "03", "04", "05", "06"]
     assert PINNED_EDITS_VIS26["cells"] == {}
     assert {r["task"] for r in PINNED_EDITS_VIS26["marks"].values()} == {VIS26_TASK}
     assert {r["task"] for r in PINNED_EDITS_VIS26["new"].values()} == {VIS26_TASK}
-    assert len(PINNED_EDITS_VIS26["marks"]) == 77 and len(PINNED_EDITS_VIS26["new"]) == 98
-    assert {k for k, _ in PINNED_EDITS_VIS26["marks"]} == {"01", "03", "04", "05"}
-    assert {k for k, _ in PINNED_EDITS_VIS26["new"]} == {"01", "16", "03", "04", "05"}
+    assert len(PINNED_EDITS_VIS26["marks"]) == 95 and len(PINNED_EDITS_VIS26["new"]) == 123
+    assert {k for k, _ in PINNED_EDITS_VIS26["marks"]} == {"01", "03", "04", "05", "06"}
+    assert {k for k, _ in PINNED_EDITS_VIS26["new"]} == {"01", "16", "03", "04", "05", "06"}
     assert sum(1 for r in PINNED_EDITS_VIS26["marks"].values()
-               if (r.get("slideshow") or {}).get("slide_type") == "slide") == 60
+               if (r.get("slideshow") or {}).get("slide_type") == "slide") == 78
     assert sum(1 for r in PINNED_EDITS_VIS26["marks"].values()
                if (r.get("slideshow") or {}).get("slide_type") == "fragment") == 17
     assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["marks"].items() if k == "03") == 21
@@ -10299,7 +10396,9 @@ def test_vis26_pinned_layer_guards(base):
     assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["marks"].items() if k == "05") == 19
     assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["new"].items() if k == "04") == 22
     assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["new"].items() if k == "05") == 21
-    assert sum(1 for r in PINNED_EDITS_VIS26["new"].values() if r.get("cell_type") == "markdown") == 95
+    assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["marks"].items() if k == "06") == 18
+    assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["new"].items() if k == "06") == 25
+    assert sum(1 for r in PINNED_EDITS_VIS26["new"].values() if r.get("cell_type") == "markdown") == 120
     assert sum(1 for r in PINNED_EDITS_VIS26["new"].values() if r.get("cell_type") == "code") == 3
     assert {cid for _, cid in PINNED_EDITS_VIS26["new"]} <= set(INSERTED_CELL_IDS)
     assert set(VIS26_KEYS) & set(ADR_CORE) == {"03"}
@@ -10314,6 +10413,7 @@ def test_vis26_pinned_layer_guards(base):
     assert core_files_errors(base, REPO, keys=["03"]) == []
     assert core_files_errors(base, REPO, keys=["04"]) == []
     assert core_files_errors(base, REPO, keys=["05"]) == []
+    assert core_files_errors(base, REPO, keys=["06"]) == []
     assert _pinned_vis08a_layer_errors(base) == [] and _pinned46_layer_errors(base) == []
     assert _pinned_vis25_layer_errors(base) == []
     assert "16" not in CORE_KEYS and "16" not in ADR_CORE
@@ -10327,7 +10427,9 @@ def test_neg_vis26_pinned_detectors(base, tmp_path):
     подмена source существующей ячейки 03 — числовая правка markdown и seed в коде (строгий ADR_CORE) — красные;
     пакет 5 (05, не ядро): снятие slide-метки c312a7f75562, подмена sha vis26-05-why, удаление id из
     INSERTED_CELL_IDS, сдвиг новой ячейки, лишняя запись метки на служебной l05-sources, лишний новый md,
-    нечисловая правка source существующей b0742af2dd3c — красные."""
+    нечисловая правка source существующей b0742af2dd3c — красные; пакет 6 (06, не ядро): снятие slide-метки
+    KcBAScD7_CiB, подмена sha vis26-06-part1, удаление id из INSERTED_CELL_IDS, сдвиг новой ячейки, лишняя метка
+    setup/l06-sources, лишний новый md, нечисловая правка source существующей success_def/b11-gen — красные."""
     import copy
     rel01 = f"{_folder(base, '01')}/lecture.ipynb"
     h01 = _head_nb(REPO, rel01)
@@ -10626,3 +10728,96 @@ def test_neg_vis26_pinned_detectors(base, tmp_path):
 
     assert core_files_errors(base, mut05(word_in_existing05, "vis26-05-m4"), keys=["05"]), \
         "нечисловая правка markdown 05 (b0742af2dd3c) не поймана"
+
+    # --- пакет 6: лекция 06 (не ядро: в CORE_KEYS, но не в ADR_CORE)
+    rel06 = f"{_folder(base, '06')}/lecture.ipynb"
+    h06 = _head_nb(REPO, rel06)
+
+    mut = copy.deepcopy(h06)
+    next(x for x in mut["cells"] if _cell_id(x) == "KcBAScD7_CiB")["metadata"].pop("slideshow", None)
+    errs = _pinned_vis26_layer_errors(base, late_nb={"06": mut})
+    assert errs and any("KcBAScD7_CiB" in e for e in errs), errs
+
+    mut = copy.deepcopy(h06)
+    next(x for x in mut["cells"] if _cell_id(x) == "vis26-06-part1")["source"] = ["чужой текст"]
+    errs = _pinned_vis26_layer_errors(base, late_nb={"06": mut})
+    assert errs and any("vis26-06-part1" in e for e in errs), errs
+
+    mut = copy.deepcopy(h06)
+    cs = mut["cells"]
+    i = next(k for k, c in enumerate(cs) if _cell_id(c) == "vis26-06-part1")
+    cs[i], cs[i + 1] = cs[i + 1], cs[i]
+    errs = _pinned_vis26_layer_errors(base, late_nb={"06": mut})
+    assert errs and any("vis26-06-part1" in e for e in errs), errs
+
+    ai21 = _load_module_copy()
+    ai21.INSERTED_CELL_IDS = frozenset(x for x in ai21.INSERTED_CELL_IDS if x != "vis26-06-part1")
+    assert ai21._pinned_vis26_layer_errors(base), "id 06 вне INSERTED_CELL_IDS не пойман"
+
+    ai22 = _load_module_copy()
+    ai22.PINNED_EDITS_VIS26["new"][("06", "vis26-06-part1")]["sha256"] = "0" * 64
+    assert ai22._pinned_vis26_layer_errors(base), "подмена sha нового тезиса 06 не поймана"
+
+    ai23 = _load_module_copy()
+    ai23.PINNED_EDITS_VIS26["new"][("06", "vis26-06-extra")] = {"task": VIS26_TASK}
+    assert ai23._pinned_vis26_layer_errors(base), "лишняя новая ячейка 06 не поймана"
+
+    ai24 = _load_module_copy()
+    ai24.PINNED_EDITS_VIS26["marks"][("06", "setup")] = {"task": VIS26_TASK,
+                                                           "slideshow": {"slide_type": "slide"}}
+    assert ai24._pinned_vis26_layer_errors(base), "лишняя метка setup в 06 не поймана"
+
+    ai25 = _load_module_copy()
+    ai25.PINNED_EDITS_VIS26["marks"][("06", "l06-sources")] = {"task": VIS26_TASK,
+                                                                "slideshow": {"slide_type": "slide"}}
+    assert ai25._pinned_vis26_layer_errors(base), "лишняя метка l06-sources в 06 не поймана"
+
+    # общие критерии по 06 (копия папки): лишняя метка на служебной setup/l06-sources, лишний новый md,
+    # нечисловая правка success_def/b11-gen — красные
+    folder06 = next((REPO / C1).glob("06*/"))
+
+    def mut06(fn, name):
+        root = tmp_path / name
+        shutil.copytree(folder06, root / _folder(base, "06"))
+        p06 = _lec_nb(root, base, "06")
+        nb06 = _load(p06)
+        fn(nb06)
+        _save(p06, nb06)
+        return root
+
+    assert core_files_errors(base, mut06(lambda nb: None, "vis26-06-clean"), keys=["06"]) == []
+
+    def extra_mark_setup(nb):
+        next(x for x in nb["cells"] if _cell_id(x) == "setup").setdefault("metadata", {})["slideshow"] = \
+            {"slide_type": "slide"}
+
+    assert core_files_errors(base, mut06(extra_mark_setup, "vis26-06-m1"), keys=["06"]), \
+        "лишняя метка на служебной setup не поймана"
+
+    def extra_mark_sources06(nb):
+        next(x for x in nb["cells"] if _cell_id(x) == "l06-sources").setdefault("metadata", {})["slideshow"] = \
+            {"slide_type": "slide"}
+
+    assert core_files_errors(base, mut06(extra_mark_sources06, "vis26-06-m2"), keys=["06"]), \
+        "лишняя метка на служебной l06-sources не поймана"
+
+    def extra_new_md06(nb):
+        nb["cells"].append({"cell_type": "markdown", "metadata": {"id": "vis26-06-extra"},
+                            "source": ["**Лишний**"]})
+
+    assert core_files_errors(base, mut06(extra_new_md06, "vis26-06-m3"), keys=["06"]), \
+        "лишний новый md в 06 не пойман"
+
+    def word_in_success_def(nb):
+        c = next(x for x in nb["cells"] if _cell_id(x) == "success_def")
+        c["source"] = "".join(c["source"]) + " лишнее слово"
+
+    assert core_files_errors(base, mut06(word_in_success_def, "vis26-06-m4"), keys=["06"]), \
+        "нечисловая правка markdown 06 (success_def) не поймана"
+
+    def word_in_b11gen(nb):
+        c = next(x for x in nb["cells"] if _cell_id(x) == "b11-gen")
+        c["source"] = "".join(c["source"]) + "\n# лишнее слово"
+
+    assert core_files_errors(base, mut06(word_in_b11gen, "vis26-06-m5"), keys=["06"]), \
+        "нечисловая правка кода 06 (b11-gen) не поймана"

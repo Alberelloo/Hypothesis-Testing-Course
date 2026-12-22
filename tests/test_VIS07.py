@@ -4,6 +4,9 @@
 Инварианты:
   VIS-19  структурный + детектор       новые ячейки 06/07/09 с устойчивыми id l0N-*; существующие ячейки (source,
                                        outputs, cell_type, metadata, id) байт-в-байт равны базе 027243d (VIS-04).
+                                       VIS-26 (пакет 6, specs/VIS-26-06.md §7.6): у 06 существующие равны базе, кроме
+                                       аддитивного metadata.slideshow у 18 зарегистрированных меток; новые id 06 =
+                                       5 VIS-07 + 25 vis26-06-* (слой PINNED_EDITS_VIS26); 07/09 — без изм.
   VIS-20  контентный (fast) + детектор числа в markdown «Что показывает вывод» == выводу названной code-ячейки по
                                        значению (numcheck/Q11, допуск по последнему знаку); источник — run-outputs.json
                                        (и/или сохранённые выводы ячейки); подмена числа — красная.
@@ -156,20 +159,50 @@ def vis19_problems(cur_nb, base_nb, key):
     """VIS-19: новые ячейки — ровно перечисленный список с устойчивыми id, непрерывным блоком в конце основного
     тела (перед «## Приложение…» в 06 — «## Заключения» там нет; перед «## 8. Выводы» 07; перед «## Заключение» 09),
     «## Источники» последняя; существующие ячейки (все JSON-ключи, включая outputs и metadata) равны базе 027243d;
-    порядок существующих сохранён."""
+    порядок существующих сохранён. VIS-26, пакет 6 (specs/VIS-26-06.md §7.6): для 06 существующие равны базе, кроме
+    аддитивного metadata.slideshow ровно у 18 зарегистрированных меток VIS-26 (все slide); новые id 06 = 5 VIS-07 +
+    25 vis26-06-* (запись слоя VIS-26); 5 VIS-07 по-прежнему непрерывным блоком в проекции без VIS-26-новых перед
+    b11-appendix, metadata == {"id": cid}, top-level id; 07/09 не меняются."""
     problems = []
     base_ids = [_cell_id(c) for c in base_nb['cells']]
     cur_ids = [_cell_id(c) for c in cur_nb['cells']]
     new_ids = [cid for cid in cur_ids if cid not in base_ids]
-    if new_ids != NEW_CELLS[key]:
-        problems.append(f'{key}: новые ячейки {new_ids} != {NEW_CELLS[key]}')
+    vis26_marks, vis26_new = ({}, {})
+    if key == '06':
+        # VIS-26, пакет 6 (specs/VIS-26-06.md §5): 18 меток существующих 06 и 25 новых md vis26-06-*
+        # (без top-level id); слой VIS-26 имеет приоритет над базой 027243d (§7.6).
+        ai = _load_test_module('test_AI_core_untouched')
+        vis26_marks = {cid: rec for (k, cid), rec in ai.PINNED_EDITS_VIS26['marks'].items() if k == '06'}
+        vis26_new = {cid: rec for (k, cid), rec in ai.PINNED_EDITS_VIS26['new'].items() if k == '06'}
+        if len(cur_ids) != len(set(cur_ids)):
+            problems.append(f'{key}: повторяющиеся id ячеек')
+        unknown = sorted(set(new_ids) - set(NEW_CELLS['06']) - set(vis26_new))
+        if unknown:
+            problems.append(f'{key}: лишние новые id {unknown}')
+        if set(new_ids) == set(NEW_CELLS['06']) | set(vis26_new):
+            proj_cur = [cid for cid in cur_ids if cid not in vis26_new]
+            proj_ids = [cid for cid in proj_cur if cid not in base_ids]
+            if proj_ids != NEW_CELLS[key]:
+                problems.append(f'{key}: новые ячейки VIS-07 {proj_ids} != {NEW_CELLS[key]}')
+            else:
+                idxs = [proj_cur.index(cid) for cid in proj_ids]
+                if idxs != list(range(idxs[0], idxs[0] + len(idxs))):
+                    problems.append(f'{key}: новые ячейки VIS-07 не непрерывным блоком ({idxs})')
+                elif idxs[-1] + 1 >= len(proj_cur) or proj_cur[idxs[-1] + 1] != NEW_INSERT_BEFORE[key]:
+                    after = proj_cur[idxs[-1] + 1] if idxs[-1] + 1 < len(proj_cur) else None
+                    problems.append(f'{key}: блок новых VIS-07 не перед {NEW_INSERT_BEFORE[key]} (после блока {after!r})')
+        else:
+            problems.append(f'{key}: новые ячейки {new_ids} != 5 VIS-07 + 25 VIS-26')
     else:
-        idxs = [cur_ids.index(cid) for cid in new_ids]
-        if idxs != list(range(idxs[0], idxs[0] + len(idxs))):
-            problems.append(f'{key}: новые ячейки не непрерывным блоком ({idxs})')
-        elif idxs[-1] + 1 >= len(cur_ids) or cur_ids[idxs[-1] + 1] != NEW_INSERT_BEFORE[key]:
-            after = cur_ids[idxs[-1] + 1] if idxs[-1] + 1 < len(cur_ids) else None
-            problems.append(f'{key}: блок новых ячеек не перед {NEW_INSERT_BEFORE[key]} (после блока {after!r})')
+        if new_ids != NEW_CELLS[key]:
+            problems.append(f'{key}: новые ячейки {new_ids} != {NEW_CELLS[key]}')
+        else:
+            idxs = [cur_ids.index(cid) for cid in new_ids]
+            if idxs != list(range(idxs[0], idxs[0] + len(idxs))):
+                problems.append(f'{key}: новые ячейки не непрерывным блоком ({idxs})')
+            elif idxs[-1] + 1 >= len(cur_ids) or cur_ids[idxs[-1] + 1] != NEW_INSERT_BEFORE[key]:
+                after = cur_ids[idxs[-1] + 1] if idxs[-1] + 1 < len(cur_ids) else None
+                problems.append(f'{key}: блок новых ячеек не перед {NEW_INSERT_BEFORE[key]} (после блока {after!r})')
     if not cur_ids or cur_ids[-1] != f'l{key}-sources':
         problems.append(f'{key}: последняя ячейка {(cur_ids[-1] if cur_ids else None)!r} — не l{key}-sources')
     rest = [c for c in cur_nb['cells'] if _cell_id(c) in base_ids]
@@ -177,7 +210,20 @@ def vis19_problems(cur_nb, base_nb, key):
         problems.append(f'{key}: состав/порядок существующих ячеек изменён')
     else:
         for b, c in zip(base_nb['cells'], rest):
-            if b != c:
+            if key == '06':
+                # VIS-26, пакет 6: база + ровно зарегистрированный слайдшоу (18 меток), прочее байт-в-байт
+                b2 = copy.deepcopy(b)
+                c2 = copy.deepcopy(c)
+                bsw = (b2.get('metadata') or {}).pop('slideshow', None)
+                csw = (c2.get('metadata') or {}).pop('slideshow', None)
+                cid = _cell_id(b)
+                want = vis26_marks[cid]['slideshow'] if cid in vis26_marks else bsw
+                if csw != want:
+                    problems.append(f'{key}: существующая ячейка {cid} slideshow {csw!r} != {want!r}')
+                if b2 != c2:
+                    diff = sorted(k for k in set(b2) | set(c2) if b2.get(k) != c2.get(k))
+                    problems.append(f'{key}: существующая ячейка {cid} изменена ({diff})')
+            elif b != c:
                 diff = sorted(k for k in set(b) | set(c) if b.get(k) != c.get(k))
                 problems.append(f'{key}: существующая ячейка {_cell_id(b)} изменена ({diff})')
     for c in cur_nb['cells']:
@@ -187,8 +233,23 @@ def vis19_problems(cur_nb, base_nb, key):
                 problems.append(f'{key}: id новой ячейки {cid!r} без префикса l{key}-')
             if c.get('metadata', {}).get('id') != cid:
                 problems.append(f'{key}: metadata.id новой ячейки {cid!r} не совпадает с id')
-            if key == '06' and c.get('id') != cid:
-                problems.append(f'{key}: top-level id новой ячейки {cid!r} не совпадает с metadata.id')
+            if key == '06':
+                if c.get('metadata') != {'id': cid}:
+                    problems.append(f'{key}: metadata новой ячейки VIS-07 {cid!r} != {{id}}')
+                if c.get('id') != cid:
+                    problems.append(f'{key}: top-level id новой ячейки {cid!r} не совпадает с metadata.id')
+        if key == '06' and cid in vis26_new:
+            rec = vis26_new[cid]
+            if c.get('metadata') != rec.get('metadata') or c.get('cell_type') != rec.get('cell_type'):
+                problems.append(f'{key}: metadata/cell_type новой ячейки VIS-26 {cid!r} != слою')
+            if 'id' in c:
+                problems.append(f'{key}: top-level id у новой ячейки VIS-26 {cid!r}')
+            if set(c) != {'cell_type', 'metadata', 'source'}:
+                problems.append(f'{key}: ключи новой ячейки VIS-26 {cid!r}: {sorted(set(c))}')
+            src = c.get('source') or ''
+            src = ''.join(src) if isinstance(src, list) else src
+            if hashlib.sha256(src.encode('utf-8')).hexdigest() != rec.get('sha256'):
+                problems.append(f'{key}: source новой ячейки VIS-26 {cid!r} != sha слоя')
     return problems
 
 
