@@ -294,3 +294,52 @@ dots {23} ind {False}
 6. Порт 8010 не занят (проверено `Get-CimInstance Win32_Process` — только два чужих http.server 8765 на
    `site_build`, их не трогал); `site_out/vis26-04*`, `site_out/v26t`, `C:\v26t` — ignored/временные.
 
+
+## 9. Круг 2 — FIX по отчёту тестера `cd77bd2` (уточнение формана №2 `4eac348`)
+
+> Разделы 1–8 выше — история круга 1. В части «`reports/viz-figures.json` и `preview.html` байт-в-байт базе»,
+> «нормализация имён l04 в `_facts.py`» и «тесты `test_VIS06.py`/`test_VIS07.py` изменены» они устарели:
+> по уточнению №2 отчёт и preview пересобраны, нормализация и правки VIS06/07 откачены (см. ниже).
+
+**Коммит реализации:** `04aa565` «VIS-26: пакет 4, круг 2 — preview/report пересобраны по новому манифесту; нормализация _facts откачена; ENV31 ратифицирован»; финальная правка `tests/test_VIS08a.py` (возврат строки fingerprint-детектора к базовой) и этот раздел — следующим коммитом темы `VIS-26: пакет 4, круг 2`.
+
+### Что сделано
+
+1. **`reports/viz-figures.json` пересобран штатно** разрешённым точечным slow-прогоном:
+   `python -m pytest tests/test_VIZ_figures.py -m slow -k report_rebuild -q` → `1 passed, 44 deselected in 1.14s` (системный Python 3.13; тест `test_inv_vis15_vis46_slow_report_rebuild_is_byte_identical` пишет `build_report()` в `reports/viz-figures.json`).
+   - `fingerprint`: `c771bf7db41ab8e299c51e9a706c248ac18539949ff616e5f1bb44d619d33b51` → **`8b878a4b34bb915c6fcba4195a62123940be30bb9ae958aab417dd226e66caa8`** (строго `fingerprint_of(load_manifests())` по новым именам l04).
+   - Diff отчёта от `92979cb` — ровно одна строка (`2 +-`, только `fingerprint`); `lessons`/`totals`/`violations`/`diagnostics`/`command`/`schema` не изменились: totals **212/206/6/35/400/25/1262**, aspect **141/375** (как и было), 23 занятия с фигурами.
+   - sha256 отчёта: **`cbbe2ed3de0a388f8e7a4c10b9810e915d3e1b9445799ba3c4b091e072e4e36b`**.
+   - `tests/fixtures/viz-figures-baseline.json` **не изменён** (байт-в-байт `92979cb`; `after=VIS-26`, violations те же) — пересборка отчёта его не трогает.
+2. **`figures/viz/preview.html` пересобран штатным генератором** `python figures/viz/build_preview.py` → `figures/viz/preview.html: 25232 байт, 77 пар light/dark`.
+   - l04 static: ссылки `../l04/c8-light.svg`/`c8-dark.svg`, `c60-*`, `c97-*`; старых `c7-*`/`c49-*`/`c75-*` нет; `alt`/`figcaption` — c8/c60/c97; diff 18 строк (9 пар light/dark + подписи).
+   - sha256 preview: **`d19993bcdfb74d4e0a1f10a78f35600e6da8dbea44c5bbd1500ae7d07adb829d`**.
+   - **сырой** (без нормализации) `test_VIS06.preview_problems(preview_text, figures/viz, preview_manifests())` = **0** (было 14); закреплено в `test_VIS26_04.py` (VIS-194.04: raw-вызов + sha + наличие c8/c60/c97 и отсутствие c7).
+3. **Нормализация имён l04 откачена**: `tests/_facts.py`, `tests/test_VIS06.py`, `tests/test_VIS07.py` восстановлены из `92979cb` (diff по ним к базе пуст); helper'ы `preview_text_normalized`/`preview_render_normalized`/`_l04_base_manifest` удалены, `_facts.report_fingerprint()` снова строгий `viz.fingerprint_of(viz.load_manifests())`. Проверки превью в VIS06/07/08a/16/17/20/22/25/09f снова строгие: `preview == mod.render()`, `preview_problems(raw_html)`; fingerprint — `viz.fingerprint_of(manifests)`.
+4. **Тесты, использовавшие нормализацию, переведены на строгие проверки** (в рамках уже разрешённых §7/§8 узлов):
+   - `test_VIS26.py`: `_viz_fp(viz)` = `viz.fingerprint_of(viz.load_manifests())`; `_norm_l04_for_fp` остался только для сверки содержимого манифеста l04 с базовым (не для fingerprint/preview).
+   - `test_VIS26_04.py`: константы `REPORT_SHA`, `PREVIEW_SHA`, `REPORT_FP`; VIS-194.04/195.04 — sha отчёта/preview, ссылки c8/c60/c97, отсутствие c7, сырой `preview_problems == []`, `fingerprint == REPORT_FP`; `numbers.md` и baseline — по-прежнему байт-в-байт `PKG_BASE`; VIS-196.04 — `figures/viz/preview.html` разрешён (sha-пин), `ALLOWED_DIFF_RX` = §8 + ратифицированный `tests/test_ENV31.py` + `reports/viz-figures.json` + `figures/viz/preview.html`; `_facts`, `test_VIS06`, `test_VIS07` из whitelist убраны; `_norm_l04_for_fp`/`_UNSHIFT_CELL` из VIS26_04 удалены.
+   - `test_VIS26_01.py`: превью-монкипатч удалён → `preview == prev_mod.render()`.
+   - `test_VIS26_16.py`: report/preview — sha-пины (`cbbe2ed3…`/`d19993bc…`), fingerprint `8b878a4b…`; из ALLOWED убраны `_facts`, `test_VIS07` (`test_VIS06` оставлен — он законно изменён между `ebfae16` и `92979cb` пакетом 3); frozen: preview исключён по sha.
+   - `test_VIS26_03.py`: то же; из ALLOWED убраны `_facts`, `test_VIS06`, `test_VIS07`; frozen: preview исключён по sha.
+   - `test_VIS16.py`: `GUARD_ALLOWED` — убраны добавленные в круг 1 `fn:vis67_report_problems` и `fn:test_inv_vis96_detector_stale_report_or_preview_caught`; `ALLOWED_RX` — убраны `test_VIS27`/`test_VIS28`; превью-монкипатч удалён → `preview == mod.render()`.
+   - `test_VIS17.py`: `ALLOWED_RX` без `test_VIS27`/`test_VIS28`; превью-монкипатч удалён; fingerprint — `m26._viz_fp` (строгий) == `_facts.report_fingerprint()` == report.
+   - `test_VIS08a.py`: превью — raw; fingerprint-строки возвращены к базовым (`viz.fingerprint_of(manifests)`), функция-детектор VIS-96 снова совпадает с базой.
+   - `test_VIS09f.py`, `test_VIS20.py`, `test_VIS22.py`, `test_VIS25.py`, `test_VIS27.py`: превью — `mod.render()` строго; VIS-27: baseline == `VIS26_POST`, report — sha-пин `cbbe2ed3…`, fingerprint `8b878a4b…`.
+   - `docs/decisions/0048-slide-rules.md`, `tests/README.md` — факты круга 2 (report/preview пересобраны; нормализация откачена; ENV31 — единственное расширение §8).
+5. **`tests/test_ENV31.py`** — оставлен как ратифицированное единственное расширение §8 (пин l04 interact c35→c42).
+
+### Логи (последние строки)
+
+- Пересборка отчёта: `1 passed, 44 deselected in 1.14s` (rc 0).
+- Пересборка превью: `figures/viz/preview.html: 25232 байт, 77 пар light/dark` (rc 0).
+- Сырой preview: `raw preview_problems: 0 []`.
+- Дифф артефактов от `92979cb`: `figures/viz/preview.html | 18 +++++++++---------`, `reports/viz-figures.json | 2 +-`; `git diff --stat 92979cb -- tests/_facts.py tests/test_VIS06.py tests/test_VIS07.py` — пусто.
+<!--R2-LOG-->
+
+### Расхождения / что осталось
+
+- **`test_VIS07.py::test_inv_vis67_report_baselines_preview_consistent` остаётся красным на базовой строке** `assert baseline.get('after') in {'VIS-02b', 'VIS-16', 'VIS-17', 'VIS-22'}`: в `tests/fixtures/viz-figures-baseline.json` `after == 'VIS-26'` (так уже в `92979cb`). Это латентный предсуществующий гвард (отмечен тестером в §6 отчёта `cd77bd2`), не связанный с нормализацией/превью: строгие проверки превью и fingerprint в VIS-07 теперь проходят. Круг 1 расширял множество допустимых `after` на `VIS-25`/`VIS-26`; по уточнению №2 `tests/test_VIS07.py` откачен полностью, строку не трогал. Нужно решение формана: отдельная фактическая правка (добавить `'VIS-26'` в допустимые `after`) или отдельная задача на `after` baseline. Это единственный красный узел в целевом наборе.
+- **Среда:** `C:\v26t` в этой сессии оказался не на запись (`Permission denied` из Python) → `tempfile.gettempdir()` падает в cwd репозитория, и pytest-capture создаёт `tmpXXXXXXXX` в корне; boundary-тесты VIS-16/17/18, читающие `git ls-files --others`, видят их как untracked и краснеют (артефакт среды, не кода). С `TEMP=TMP=TMPDIR=site_out/v26t` (записываемый, ignored) всё зелёное. «Короткий TEMP» годен, только если он writable.
+- Docker-verify узлы (VIS-06/07 verify, VIS-08a build_verify) — как и в круге 1: `.venv-tests` Python получает `docker inspect … permission denied`; системный Python 3.13 + `PYTHONPATH` venv site-packages → зелёные (см. лог).
+- `test_VIZ_figures.py -m slow` запускался **только** точечный `-k report_rebuild` (разрешён уточнением №2); полный slow-набор не гонялся.

@@ -747,8 +747,7 @@ def test_inv_vis96_report_baselines_preview():
     viz = _load_vizfig()
     manifests = viz.load_manifests()
     report = _report()
-    # VIS-26 пакет 4, круг 2: отчёт пересобран штатно по новому манифесту l04 — fingerprint строго по факту
-    assert __import__('_facts').report_fingerprint() == report['fingerprint']
+    assert viz.fingerprint_of(manifests) == report['fingerprint']
     assert viz.manifest_totals(manifests) == report['totals']
     # VIS-18: итоги — из _facts (пересчёт по 24 манифестам); значения нарушений — не литералом:
     # ключи отчёта + храповик против базы (viz.ratchet_problems ниже)
@@ -787,7 +786,7 @@ def test_inv_vis96_detector_stale_report_or_preview_caught():
     report = _report()
     bad = copy.deepcopy(report)
     bad['fingerprint'] = '0' * 64
-    assert __import__('_facts').report_fingerprint() != bad['fingerprint']
+    assert viz.fingerprint_of(viz.load_manifests()) != bad['fingerprint']
     vis06 = _load_vis06()
     html_text = PREVIEW_HTML.read_text(encoding='utf-8')
     problems = vis06.preview_problems(html_text, PREVIEW_HTML.parent, vis06.preview_manifests())
