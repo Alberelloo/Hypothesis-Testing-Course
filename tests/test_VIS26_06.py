@@ -293,7 +293,8 @@ def _vis193_06_problems(datas, manifest, m26):
 
 def test_vis193_06_coverage_and_deck(built_site, tmp_path):
     """VIS-193.06: 06 — колода marked/draft=false, 27 слайдов §3 (2 title + 25 text + 0 columns + 0 hero), 11 секций,
-    титул 0 == H1; TOC 29 (25 требуемых + 4 служ.: i=1, 18, 22, 110), покрытие 25/25; слайд 12 = vis26-06-prior-scenarios,
+    титул 0 == H1; TOC 29 блоков (25 требуемых + 4 служ.: i=1, 18, 22, 110), всего пунктов TOC 33 (H1 1 + H2 13 +
+    H3 16 + H4 3), покрытие 25/25; слайд 12 = vis26-06-prior-scenarios,
     слайд 23 = b11-appendix (layout title); служебные и «тяжёлые» заголовки не в колоде; фигур/code в колоде нет;
     `_vis26_problems` и `_vis193_06_problems` пусты. Детекторы (in-memory пересборка с фигурами/кадрами манифеста —
     на неизменённом ноутбуке `_vis193_06_problems` == []): пропажа слайдов 1/11/17/21 ловится пакетной проверкой
@@ -317,6 +318,11 @@ def test_vis193_06_coverage_and_deck(built_site, tmp_path):
     assert not any(s.get('layout_error') for s in slides)
     blocks = m26._blocks(d)
     assert len(blocks) == 29
+    # всего пунктов оглавления чтения 06 — 33 (H1 1 + H2 13 + H3 16 + H4 3): зеркало read.js из test_ENV40
+    env40 = _mod('env40_for_vis26_06', TESTS / 'test_ENV40.py')
+    toc = env40.toc_entries(d, None)
+    assert len(toc) == 33 and Counter(e['level'] for e in toc) == {1: 1, 2: 13, 3: 16, 4: 3}, \
+        (len(toc), dict(Counter(e['level'] for e in toc)))
     req = m26._required(d, 'l06')
     assert len(req) == 25
     service = sorted(b['text'] for b in blocks if m26._is_service(b['text'], 'l06'))
