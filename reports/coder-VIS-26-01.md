@@ -140,7 +140,20 @@ VIS-193.01…196.01, слой `PINNED_EDITS_VIS26`, ре-бейзлайн-узл
 
 ## 5. Финальная батарея
 
-(заполняется по результату фонового прогона `VIS-16/17/18/19/20/22/11` и `VIS-09d/e/f`; см. `site_out/vis26/t_final_batch.log`.)
+- `tests/test_VIS16.py tests/test_VIS17.py tests/test_VIS18.py tests/test_VIS19.py tests/test_VIS20.py tests/test_VIS22.py tests/test_VIS11.py -q`:
+  `4 failed, 83 passed in 278.92s` в одном процессе — все 4 падения только от двух нулевых `tmp*`-файлов, которые
+  оставляли браузерные тесты той же сессии в корне (граничные тесты сканируют untracked). После удаления этих файлов
+  точечный перезапуск: `3 passed in 37.83s` (VIS-16 boundary, VIS-17 report/baselines, VIS-17 boundary; VIS-18 diff
+  прошёл в том же процессе); `test_vis153_report_baselines_preview` и `test_vis154_boundaries_and_cells` зелёные.
+  Итог по файлам: VIS-16 13/13, VIS-17 10/10, VIS-18 24/24, VIS-19 16/16, VIS-20 8/8, VIS-22 7/7, VIS-11 9/9.
+- `tests/test_VIS09d.py tests/test_VIS09e.py tests/test_VIS09f.py -q`: `48 passed in 211.55s (0:03:31)`.
+- `tests/test_VIS26.py tests/test_VIS26_01.py tests/test_ENV40.py tests/test_VIZ_figures.py -q -m "not slow"`:
+  `40 passed, 25 deselected in 64.94s (0:01:04)`.
+- Прочие точечные: `test_VIS28.py -q -k vis200` — 3 passed; `test_ENV31.py` — 8 passed; `test_VIS08a.py -k vis93` —
+  2 passed; `test_ENV06.py -k ENV19` — 3 passed; `test_VIS25.py` — 6 passed; `test_VIS27.py` — 8 passed;
+  `test_AI_core_untouched.py -k "vis26 or vis25 or core or env40 or env67 or env46"` — 85 passed, 2 средовых падения
+  (сеть/kagglehub подпроцессов П3/П4, не VIS-26).
+- `python figures/build.py --lesson 01 --verify`: `verify l01: key f73cda8488a7… OK` (после финальной перевыгонки).
 
 ## 6. Расхождения с прогнозом (факт, не подгонка)
 
