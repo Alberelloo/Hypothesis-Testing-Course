@@ -832,6 +832,8 @@ def test_vis196_master_boundaries(built_site):
         'tests/test_VIS09e.py', 'tests/test_VIS11.py', 'tests/test_VIS08a.py', 'tests/test_ENV31.py',
         'tests/test_VIS07.py', 'tests/test_VIS06.py', 'tests/test_VIS136.py', 'tests/test_VIS13.py',
         'tests/test_VIS15.py', 'tests/test_V15.py', 'tests/README.md', 'tests/fixtures/viz-figures-baseline.json',
+        # VIS-26, пакет 5: узкая правка белого списка форманом 8d42770 (test_V15 в блоке VIS-26)
+        'tests/allowlist_registry.py', 'tests/test_ENV01.py',
         'tests/test_VIZ_figures.py', 'tests/test_ENV06.py', 'tests/test_ENV67.py',
     }
     outside = sorted(x for x in tests_changed if x not in allowed_tests)

@@ -830,6 +830,8 @@ ALLOWED_DIFF_RX = [
     r'test_VIS09f|test_VIS11|test_VIS16|test_VIS17|test_VIS18|test_VIS19|test_VIS20|test_VIS22|'
     r'test_VIS25|test_VIS27|test_VIS28|test_VIS08a|test_VIS15|test_V15)\.py$',
     r'^tests/README\.md$',
+    # VIS-26, пакет 5: узкая правка белого списка форманом 8d42770 (test_V15 в блоке VIS-26; 478 сохранено)
+    r'^tests/(allowlist_registry|test_ENV01)\.py$',
     r'^reports/(coder|tester|reviewer)-VIS-26-05\.md$',
     r'^reports/cycles/VIS-26-05-round-\d+\.json$',
     r'^(IMPROVEMENT-BACKLOG\.md|docs/PROGRESS\.md)$',

@@ -981,6 +981,8 @@ ALLOWED_DIFF_RX = [
     r'^reports/(coder|tester|reviewer)-VIS-26(-03|-04|-05)?\.md$',
     r'^reports/cycles/VIS-26(-03|-04|-05)?-round-\d+\.json$',
     # форман (вне пакета): закрытие пакета 3/4 в бэклоге и PROGRESS — не наши правки
+    # VIS-26, пакет 5: узкая правка белого списка форманом 8d42770 (test_V15 в блоке VIS-26; 478 сохранено)
+    r'^tests/(allowlist_registry|test_ENV01)\.py$',
     r'^(IMPROVEMENT-BACKLOG\.md|docs/PROGRESS\.md)$',
 ]
 
