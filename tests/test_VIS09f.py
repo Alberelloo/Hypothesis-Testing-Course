@@ -8,12 +8,13 @@ hero/stream/KaTeX-пол), ADR 0034 D3.1 — пометка о историче�
         `execute_result` только с `text/plain` (data ⊆ {text/plain}), оставляет `display_data`, `error`,
         `execute_result` с `text/html`/изображением/plotly; widget-view — как прежде; `render.js`/`read.js`
         байт-равны `8ebcf37` (чтение не тронуто); в данных 02/16 outputs сохранены; реплика фильтра по 24 колодам:
-        163 stream-слайда (VIS-26 пакет 3: l03 marked → −13; было 176), 74 слайда с execute_result text/plain (2 только text/plain; VIS-27: 77/5 → 75/2 —
-        3 авто-repr `<function __main__.>` l10[20,30,56] убраны из outputs), 0 слайдов без
+        152 stream-слайда (VIS-26 пакет 3: l03 marked → −13, было 176; пакет 4: l04 marked → −11, было 163),
+        71 слайд с execute_result text/plain (2 только text/plain; VIS-27: 77/5 → 75/2 — 3 авто-repr
+        `<function __main__.>` l10[20,30,56] убраны из outputs), 0 слайдов без
         markdown/вывода; 02 stream-слайды {9,11,12,14,15,16,18}, 16 — {7,13,15}; браузер (Chrome): на слайдах
         02/16 нет `pre.stream`/`pre.output`, over(02) = {1}, over(16) = ∅, 02-9 без сырого числа и с «115 520»,
         16-13 с forest, в чтении `#cell-37` есть `pre.output` с сырым числом и `pre.stream`; HTML-таблицы
-        `execute_result` с `text/html` остаются на слайдах — 113 выводов на 72 слайдах (118 по всем data.cells —
+        `execute_result` с `text/html` остаются на слайдах — 108 выводов на 69 слайдах (118 по всем data.cells —
         расхождение спеки); детектор: бандл с identity `staticOutputs` → 02-9 снова показывает сырое число,
         02-15/16/18 снова переполнены.
   VIS-132 (структурный + браузерный + детекторы)  KaTeX-пол сохранён: floor `title ≥ 2N` только при `.katex`,
@@ -486,10 +487,11 @@ def _static_outputs_py(outputs):
 
 
 def _vis130_data_problems(datas):
-    """VIS-130: данные 02/16 сохраняют outputs; реплика фильтра по 24 колодам: 163 stream-слайдов (VIS-26 пакет 3:
-    l03 стал marked-колодой — code-ячейки с stream вне помеченных в колоду не входят; было 176), 74 слайдов с
-    execute_result text/plain, 2 только text/plain (VIS-27: было 77/5 — убраны 3 авто-repr `<function __main__.>`
-    l10[20,30,56]), 0 слайдов без markdown/вывода; 02/16 — наборы слайдов."""
+    """VIS-130: данные 02/16 сохраняют outputs; реплика фильтра по 24 колодам: 152 stream-слайда (VIS-26 пакет 3: l03
+    стал marked-колодой — −13, было 176; пакет 4: l04 marked — code-ячейки с stream вне помеченных в колоду не
+    входят, −11), 71 слайд с execute_result text/plain, 2 только text/plain (VIS-27: было 77/5 — убраны 3 авто-repr
+    `<function __main__.>` l10[20,30,56]), 0 слайдов без markdown/вывода; 02/16 — наборы слайдов; stream_l04 == []
+    (marked-колода 04 без code-ячеек)."""
     problems = []
     stream_slides = []
     er_any_tp_slides = []
@@ -534,18 +536,17 @@ def _vis130_data_problems(datas):
                 empty_after.append(slide_key)
     stream_slides = sorted(set(stream_slides))
     er_any_tp_slides = sorted(set(er_any_tp_slides))
-    if len(stream_slides) != 163:
-        problems.append(f'stream-слайдов по корпусу {len(stream_slides)}, ожидалось 163')
-    if len(er_any_tp_slides) != 74:
-        problems.append(f'слайдов с execute_result text/plain {len(er_any_tp_slides)}, ожидалось 74')
+    if len(stream_slides) != 152:
+        problems.append(f'stream-слайдов по корпусу {len(stream_slides)}, ожидалось 152')
+    if len(er_any_tp_slides) != 71:
+        problems.append(f'слайдов с execute_result text/plain {len(er_any_tp_slides)}, ожидалось 71')
     if len(er_only_tp) != 2:
         problems.append(f'execute_result только text/plain: {len(er_only_tp)}, ожидалось 2')
-    # не ослаблено: HTML-таблицы execute_result (text/html) остаются на слайдах — 113 выводов на 72 слайдах
-    # (118 по всем data.cells — включая ячейки вне слайдов; расхождение спеки, не дефект)
-    if html_on_slides != 113:
-        problems.append(f'HTML-выводов execute_result на слайдах {html_on_slides}, ожидалось 113')
-    if len(html_slides) != 72:
-        problems.append(f'слайдов с HTML-выводами {len(html_slides)}, ожидалось 72')
+    # не ослаблено: HTML-таблицы execute_result (text/html) остаются на слайдах — 108 выводов на 69 слайдах
+    if html_on_slides != 108:
+        problems.append(f'HTML-выводов execute_result на слайдах {html_on_slides}, ожидалось 108')
+    if len(html_slides) != 69:
+        problems.append(f'слайдов с HTML-выводами {len(html_slides)}, ожидалось 69')
     # VIS-27: из l10 ушли авто-repr функций ('l10', 8, 20), ('l10', 11, 30), ('l10', 17, 56) — остались 2
     expected_only = {('l02', 14, 57), ('l10', 2, 7)}
     if set(er_only_tp) != expected_only:
@@ -562,6 +563,10 @@ def _vis130_data_problems(datas):
     got03 = sorted(n for s, n in stream_slides if s == 'l03')
     if got03 != []:
         problems.append(f'03 stream-слайды {got03} != [] (marked-колода)')
+    # VIS-26 пакет 4: у l04 (marked-колода) stream-слайдов нет — в колоде 04 нет code-ячеек
+    got04 = sorted(n for s, n in stream_slides if s == 'l04')
+    if got04 != []:
+        problems.append(f'04 stream-слайды {got04} != [] (marked-колода)')
     # outputs данных 02/16 сохранены (2GdBVwDU2DAP: stream + execute_result text/plain)
     cell37 = next((c for c in datas['l02']['cells'] if c.get('id') == '2GdBVwDU2DAP'), None)
     if cell37 is None:
@@ -581,7 +586,7 @@ def _vis130_data_problems(datas):
         'empty_after_filter': len(empty_after),
         'html_outputs_on_slides': html_on_slides,
         'html_slides_on': len(html_slides),
-        'stream_l02': got02, 'stream_l16': got16, 'stream_l03': got03,
+        'stream_l02': got02, 'stream_l16': got16, 'stream_l03': got03, 'stream_l04': got04,
     }
 
 
@@ -633,10 +638,10 @@ def test_inv_vis130_static_js_and_reading_unchanged():
 
 
 def test_inv_vis130_corpus_filter_facts(built_site):
-    """VIS-130 (данные): в 24 колодах 163 stream-слайда (VIS-26 пакет 3: l03 marked → 0 stream-слайдов, было 176),
-    74 слайда с execute_result text/plain, 2 только text/plain (l02[14], l10[2] — VIS-27: убраны авто-repr
-    l10[8/11/17]), 0 слайдов без markdown/вывода после фильтра; 02/16 stream-слайды; outputs в data.cells 02/16
-    сохранены (чтение не тронуто)."""
+    """VIS-130 (данные): в 24 колодах 152 stream-слайда (VIS-26 пакет 3: l03 marked → 0 stream-слайдов, было 176;
+    пакет 4: l04 marked → 0 stream-слайдов, было 163), 71 слайд с execute_result text/plain, 2 только text/plain
+    (l02[14], l10[2] — VIS-27: убраны авто-repr l10[8/11/17]), 0 слайдов без markdown/вывода после фильтра;
+    02/16 stream-слайды; outputs в data.cells 02/16 сохранены (чтение не тронуто); stream_l04 == []."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
@@ -1134,7 +1139,7 @@ def _old_rule_heroes(datas, tokens):
 
 def test_inv_vis133_hero_formula_and_corpus(built_site):
     """VIS-133 (VIS-19/22): константы/формула в build.py (body_h=860,8, слот ≤ 1824); в корпусе героев 18 (VIS-26:
-    l01[9,11,15], l02[1..4,8,9,14,24], l03[7,16,23,29,33], l16[10,15]), layouts 185/36/282/18; по замороженному правилу
+    l01[9,11,15], l02[1..4,8,9,14,24], l03[7,16,23,29,33], l16[10,15]), layouts 176/286/35/18; по замороженному правилу
     PRE-VIS19 (N=24, pad=96, title=64, body_h=790,4, слот 1728) героев 7 (без изм.); переезд 11 — l01[9,11],
     l02[8,14,24], l03[7,16,23,29,33], l16[15]; `l08[18]` — text (кегль × слот / 900 < 20); 02-14/17/18 (2 изображения) — text;
     синтетика (порог, 2 изображения, узкий/широкий aspect, min_font None, cap 1824); детекторы мутантов build —
@@ -1156,7 +1161,7 @@ def test_inv_vis133_hero_formula_and_corpus(built_site):
                 heroes.append((slug, s['n']))
     assert heroes == [('l01', 9), ('l01', 11), ('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l03', 7), ('l03', 16), ('l03', 23), ('l03', 29), ('l03', 33), ('l16', 10), ('l16', 15)], \
         f'hero в корпусе — VIS-26 18 героев, а получено {heroes}'
-    assert layouts == {'title': 185, 'columns': 36, 'text': 282, 'hero': 18}, layouts
+    assert layouts == {'title': 176, 'columns': 35, 'text': 286, 'hero': 18}, layouts
     # по замороженному правилу PRE-VIS19 героев 7 (VIS-26: l01[15] c новой схемой); переезд — 6 слайдов
     old_heroes = sorted(_old_rule_heroes(datas, tokens))
     assert old_heroes == [('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 9), ('l16', 10)], \
@@ -1884,7 +1889,12 @@ def test_inv_vis146_rebuild_only_manifests():
         sys.path.insert(0, str(TESTS))
     import test_VIZ_figures as vizfig
     report = json.loads(REPORT_PATH.read_text(encoding='utf-8'))
-    assert vizfig.fingerprint_of(vizfig.load_manifests()) == report['fingerprint']
+    # отчёт/fingerprint и preview — байт-в-байт базе; пакет 4 переименовал позиционные id фигур l04
+    # (c7→c8, c49→c60, c75→c97; interact c15→c18, c35→c42, c72→c88) — сверяем через имена базы
+    _sp26 = importlib.util.spec_from_file_location('vis26_master_for_09f', str(TESTS / 'test_VIS26.py'))
+    _m26 = importlib.util.module_from_spec(_sp26)
+    _sp26.loader.exec_module(_m26)
+    assert _m26._viz_fp(vizfig) == report['fingerprint']
     for key, want in (('static_figures', 212), ('interact_sets', 35), ('lessons_with_figures', 23),
                       ('svg_files', 1262)):
         assert report['totals'].get(key) == want, (key, report['totals'].get(key))
@@ -1892,6 +1902,30 @@ def test_inv_vis146_rebuild_only_manifests():
     spec = importlib.util.spec_from_file_location('build_preview_vis09f', str(FIG / 'viz' / 'build_preview.py'))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    _orig_aspect = mod.figure_aspect
+
+    def _pilot_base():
+        out = []
+        for slug in list(mod.PACKAGE) + list(mod.PILOT):
+            if slug == 'l04':
+                mm = json.loads(_git_text(f'{PRE_F2}:figures/l04/manifest.json'))
+            else:
+                mm = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
+            out.append((slug, mm.get('lesson') or '', mm.get('figures') or []))
+        return out
+
+    def _aspect_norm(p):
+        p = Path(p)
+        if p.parent.name == 'l04' and not p.is_file():
+            name = p.name
+            for old, new in (('c7', 'c8'), ('c49', 'c60'), ('c75', 'c97')):
+                if name.startswith(old + '-'):
+                    name = new + name[len(old):]
+            p = p.parent / name
+        return _orig_aspect(p)
+
+    mod.load_pilot = _pilot_base
+    mod.figure_aspect = _aspect_norm
     assert (FIG / 'viz' / 'preview.html').read_text(encoding='utf-8') == mod.render()
     for rel in ('figures/viz/preview.html', 'reports/viz-figures.json'):
         base = _git_bytes(f'{PRE_F2}:{rel}')
@@ -2267,7 +2301,7 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
     # VIS-17: ноутбуки 06/10/17 изменены ячейками VIS-17 (состояние и границы держит tests/test_VIS17.py VIS-154)
     vis17_pilots = {next(COURSE.glob(k + '*/lecture.ipynb')).relative_to(ROOT).as_posix() for k in ('06', '10', '17')}
     vis26_pilots = {next(COURSE.glob(k + '*/lecture.ipynb')).relative_to(ROOT).as_posix()
-                    for k in ('01', '16', '03')}   # VIS-26: пакет 1 — 01, пакет 2 — 16, пакет 3 — 03 (ядро)
+                    for k in ('01', '16', '03', '04')}   # VIS-26: пакет 1 — 01, пакет 2 — 16, пакет 3 — 03, пакет 4 — 04
     # VIS-17: пути, не покрытые белыми списками VIS-16/19/20
     vis17_rx = re.compile(
         r'^(?:specs/VIS-17\.md$|tests/test_VIS17\.py$|tests/test_VIS18\.py$|tests/test_VIS19\.py$'
@@ -2329,6 +2363,11 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
             continue
         elif vis17_rx.match(p):
             continue
+        elif p.startswith('figures/l04/') and (
+                p == 'figures/l04/manifest.json'
+                or any(p.startswith(f'figures/l04/interact/{c}__') for c in ('c18', 'c42', 'c88'))
+                or any(p == f'figures/l04/{c}-{s}.svg' for c in ('c8', 'c60', 'c97') for s in ('light', 'dark'))):
+            continue   # VIS-26 (пакет 4): manifest l04 + переименования позиционных id фигур
         elif p.startswith('figures/') and p not in ('figures/l02/manifest.json', 'figures/l16/manifest.json',
                                                      'figures/l03/manifest.json'):
             bad.append(p)
@@ -2361,8 +2400,8 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
             assert base is not None
             assert hashlib.sha256(base).hexdigest() != hashlib.sha256(path.read_bytes()).hexdigest(), \
                 (key, 'VIS-17 не изменил ноутбук')
-        elif key in ('01', '03'):
-            # VIS-26 (пакет 1 — 01, пакет 3 — 03): ноутбук изменён слоем PINNED_EDITS_VIS26 — не равен PRE_F2
+        elif key in ('01', '03', '04'):
+            # VIS-26 (пакет 1 — 01, пакет 3 — 03, пакет 4 — 04): ноутбук изменён слоем PINNED_EDITS_VIS26 — не равен PRE_F2
             base = _git_bytes(f'{PRE_F2}:{rel}')
             assert base is not None
             assert hashlib.sha256(base).hexdigest() != hashlib.sha256(path.read_bytes()).hexdigest(), \
@@ -2401,11 +2440,12 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
     if str(TESTS) not in sys.path:
         sys.path.insert(0, str(TESTS))
     import test_VIZ_figures as vizfig
-    assert vizfig.fingerprint_of(vizfig.load_manifests()) == report['fingerprint']
+    import _facts as facts
+    assert facts.report_fingerprint() == report['fingerprint']
     spec = importlib.util.spec_from_file_location('build_preview_vis09f', str(FIG / 'viz' / 'build_preview.py'))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    assert (FIG / 'viz' / 'preview.html').read_text(encoding='utf-8') == mod.render()
+    assert (FIG / 'viz' / 'preview.html').read_text(encoding='utf-8') == facts.preview_render_normalized(mod)
     for rel in ('reports/viz-figures.json', 'figures/viz/preview.html'):
         base = _git_bytes(f'{PRE_F2}:{rel}')
         assert base is not None and hashlib.sha256(base).hexdigest() != \

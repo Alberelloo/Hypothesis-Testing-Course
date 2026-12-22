@@ -1,12 +1,12 @@
 """VIS-15 — ре-бейзлайн латентных красных полного набора после VIS-08a/09f/135/136.
 
 Спека `specs/VIS-15.md`. Инварианты:
-  VIS-139 (B04/Q11/Q16)  T2_ABS_CELL04 == 78 == фактическому индексу markdown-ячейки раздела 04 с опорными
+  VIS-139 (B04/Q11/Q16)  T2_ABS_CELL04 == 100 == фактическому индексу markdown-ячейки раздела 04 с опорными
         фразами «\\Delta_1/\\delta = -0.25/0.50/0.75»; карта Q11_T2_DERIVATIONS — ровно 3 ключа на этот индекс
         со значением ("id", "abs"); _t2_actual() == set(), Q11_UNCONFIRMED == {}, num_explained.errors("04") == []
         (EXPLAINED — 3 записи); числа шести markdown-абзацев VIS-08a в 04 подтверждены выводами названных
         code-ячеек; в исходниках test_B04/test_Q11 нет старого «== 81»; детекторы (сдвиг индекса, снятие abs,
-        подмена числа в markdown 78/абзаце, подмена anchor Q16) — красные.
+        подмена числа в markdown 100/абзаце, подмена anchor Q16) — красные.
   VIS-140 (B14a, вариант (б))  <details> перед hide-input — копия source code-ячейки, из которой удалена только
         ведущая строка `# @title`; в 02/05 `# @title` на 16-й строке сохраняется в копии, в 10/12 ведущая
         директива удаляется; plot_effects и <details> на месте; ноутбуки и site/build_site.py не изменены;
@@ -311,20 +311,21 @@ def _vis08a_result_md_04():
 
 
 def test_inv_vis139_index_and_map_match_fact():
-    """VIS-139: индекс раздела 04 = факту (78); карта — ровно 3 токена на этот индекс; T2 пуст; Q16 чист."""
+    """VIS-139: индекс раздела 04 = факту (100 после VIS-26 пакета 4); карта — ровно 3 токена на этот индекс;
+    T2 пуст; Q16 чист."""
     cells = _nb("04")["cells"]
     h, sec = b04._section_cells(cells)
     md_idx = [i for i, c in enumerate(cells) if c.get("cell_type") == "markdown"
               and any(c is x for x in sec)]
     factual = [i for i in md_idx if "\\Delta_1/\\delta = -0.25" in _src(cells[i])]
     assert len(factual) == 1, (h, md_idx, factual)
-    assert b04.T2_ABS_CELL04 == 78 == factual[0], (b04.T2_ABS_CELL04, factual, h, md_idx)
+    assert b04.T2_ABS_CELL04 == 100 == factual[0], (b04.T2_ABS_CELL04, factual, h, md_idx)
     m = b04.Q11_T2_DERIVATIONS
     assert len(m) == 3, m
-    assert set(m) == {("04", 78, t) for t in ("0.25", "0.50", "0.75")}, m
+    assert set(m) == {("04", 100, t) for t in ("0.25", "0.50", "0.75")}, m
     assert set(m.values()) == {("id", "abs")}, m
     for t in ("0.25", "0.50", "0.75"):
-        assert _src(cells[78]).count(f"\\Delta_1/\\delta = -{t}") == 1, t
+        assert _src(cells[100]).count(f"\\Delta_1/\\delta = -{t}") == 1, t
     assert b04._t2_actual() == set()
     assert b04.Q11_UNCONFIRMED == {}
     assert num_explained.errors("04") == []
@@ -333,18 +334,18 @@ def test_inv_vis139_index_and_map_match_fact():
     b04_src = (TESTS / "test_B04.py").read_text(encoding="utf-8")
     q11_src = (TESTS / "test_Q11.py").read_text(encoding="utf-8")
     assert "== 81" not in b04_src and "== 81" not in q11_src
-    assert "T2_ABS_CELL04 = 78" in b04_src
-    assert "== 78" in q11_src
+    assert "T2_ABS_CELL04 = 100" in b04_src
+    assert "== 100" in q11_src
 
 
 def test_inv_vis139_detectors(monkeypatch):
-    """VIS-139, детекторы: сдвиг индекса в карте, снятие abs, подмена числа в markdown 78 и в абзацах
+    """VIS-139, детекторы: сдвиг индекса в карте, снятие abs, подмена числа в markdown 100 и в абзацах
     VIS-08a, подмена anchor Q16 — красные."""
     cells = _nb("04")["cells"]
     _, sec = b04._section_cells(cells)
     code04 = [c for c in sec if c.get("cell_type") == "code"]
     # (а) сдвиг индекса в карте: _t2_actual() падает на опорной фразе
-    for shifted in (77, 79):
+    for shifted in (99, 101):
         mut = {("04", shifted, t): ("id", "abs") for t in ("0.25", "0.50", "0.75")}
         with monkeypatch.context() as mp:
             mp.setattr(b04, "Q11_T2_DERIVATIONS", mut)
@@ -355,12 +356,12 @@ def test_inv_vis139_detectors(monkeypatch):
         mp.setattr(b04, "Q11_T2_DERIVATIONS", {})
         got = b04._t2_actual()
         assert got == {("04", "0.25"), ("04", "0.50"), ("04", "0.75")}, got
-    # (в) подмена числа в markdown 78 (0.25 -> 0.99): _t2_unconfirmed ловит токен
+    # (в) подмена числа в markdown 100 (0.25 -> 0.99): _t2_unconfirmed ловит токен
     bad = copy.deepcopy(cells)
-    src78 = _src(bad[78])
-    assert "\\Delta_1/\\delta = -0.25" in src78
-    bad[78]["source"] = [src78.replace("\\Delta_1/\\delta = -0.25", "\\Delta_1/\\delta = -0.99", 1)]
-    caught = b04._t2_unconfirmed([bad[78]], code04, "04", [78])
+    src100 = _src(bad[100])
+    assert "\\Delta_1/\\delta = -0.25" in src100
+    bad[100]["source"] = [src100.replace("\\Delta_1/\\delta = -0.25", "\\Delta_1/\\delta = -0.99", 1)]
+    caught = b04._t2_unconfirmed([bad[100]], code04, "04", [100])
     assert ("04", "0.99") in caught, caught
     # (г) шесть markdown-абзацев VIS-08a в 04: все числа подтверждены; подмена цифры — красная
     result_md = _vis08a_result_md_04()
@@ -518,8 +519,8 @@ def _raw_env_totals(env, mutate=None):
 
 
 def test_inv_vis141_env16_counts(built_site):
-    """VIS-141: бандл и независимый пересчёт дают 57/126 (VIS-26: l01 дал группы [65, 66] и [77, 78]); группы
-    л02/л04; литералы и синтетика ENV-06."""
+    """VIS-141: бандл и независимый пересчёт дают 57/126 (VIS-26: l01 дал группы [65, 66] и [77, 78]; пакет 4:
+    группа g1 l04 [64, 65] сдвинулась на [80, 81] после 22 новых md); группы л02/л04; литералы и синтетика ENV-06."""
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-1500:]
     env_dir = built_site.out / "env"
     manifest = json.loads((env_dir / "manifest.json").read_text(encoding="utf-8"))
@@ -536,7 +537,7 @@ def test_inv_vis141_env16_counts(built_site):
     assert n_lessons == 24, n_lessons
     assert (raw_g, raw_c) == (57, 126), (raw_g, raw_c)
     assert groups_by["02"] == [[11, 12], [114, 115, 116]], groups_by["02"]
-    assert groups_by["04"] == [[64, 65]], groups_by["04"]
+    assert groups_by["04"] == [[80, 81]], groups_by["04"]   # VIS-26 (пакет 4): g1 сдвинулась 64/65 → 80/81
     assert groups_by["01"] == [[65, 66], [77, 78]], groups_by["01"]   # VIS-26: [d2IvLSrQkmOM, fig-ci], [JTHQL7SAxONi, fig-tboot]
     env06_src = (TESTS / "test_ENV06.py").read_text(encoding="utf-8")
     assert "assert total_groups == 57" in env06_src

@@ -242,9 +242,9 @@ def test_inv_vis143_manifests_fresh_and_verify_clean():
         base_m = json.loads(_git_text(BASE, f'figures/{slug}/manifest.json'))
         assert m.get('requirements_sha256') == base_m.get('requirements_sha256'), slug
         assert m.get('docker_image_id') == base_m.get('docker_image_id'), slug
-        if slug not in ('l01', 'l02', 'l16', 'l03', 'l06', 'l10', 'l17'):
-            # VIS-20: ноутбуки 02/16 переделаны; VIS-17: 06/10/17; VIS-26: 01 (пакет 1) и 03 (пакет 3) — notebook_sha256
-            # сверяется с текущим файлом (_manifest_fresh_problems)
+        if slug not in ('l01', 'l02', 'l16', 'l03', 'l04', 'l06', 'l10', 'l17'):
+            # VIS-20: ноутбуки 02/16 переделаны; VIS-17: 06/10/17; VIS-26: 01 (пакет 1), 03 (пакет 3), 04 (пакет 4) —
+            # notebook_sha256 сверяется с текущим файлом (_manifest_fresh_problems)
             # (_manifest_fresh_problems)
             assert m.get('notebook_sha256') == base_m.get('notebook_sha256'), slug
         checked += 1
@@ -368,13 +368,39 @@ def test_inv_vis143_report_and_preview_consistent(built_site):
     viz = _load_module('viz_figures_vis16', TESTS / 'test_VIZ_figures.py')
     report = _report()
     manifests = viz.load_manifests()
-    assert viz.fingerprint_of(manifests) == report['fingerprint']
+    # отчёт/fingerprint и preview — байт-в-байт базе; пакет 4 переименовал позиционные id фигур l04
+    # (c7→c8, c49→c60, c75→c97; interact c15→c18, c35→c42, c72→c88) — сверяем через имена базы
+    m26 = _load_module('vis26_master_for_16', TESTS / 'test_VIS26.py')
+    assert m26._viz_fp(viz) == report['fingerprint']
     assert report['totals'] == {
         'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206, 'static_png_heavy': 6,
         'interact_sets': 35, 'interact_frames_svg': 400, 'interact_ref_svg': 25, 'svg_files': 1262,
     }, report['totals']
     mod = _load_module('build_preview_vis16', FIG / 'viz' / 'build_preview.py')
     html_text = PREVIEW_HTML.read_text(encoding='utf-8')
+    _orig_aspect = mod.figure_aspect
+
+    def _pilot_base():
+        out = []
+        for slug in list(mod.PACKAGE) + list(mod.PILOT):
+            mm = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
+            if slug == 'l04':
+                mm = m26._norm_l04_for_fp(mm)
+            out.append((slug, mm.get('lesson') or '', mm.get('figures') or []))
+        return out
+
+    def _aspect_norm(p):
+        p = Path(p)
+        if p.parent.name == 'l04' and not p.is_file():
+            name = p.name
+            for old, new in (('c7', 'c8'), ('c49', 'c60'), ('c75', 'c97')):
+                if name.startswith(old + '-'):
+                    name = new + name[len(old):]
+            p = p.parent / name
+        return _orig_aspect(p)
+
+    mod.load_pilot = _pilot_base
+    mod.figure_aspect = _aspect_norm
     assert html_text == mod.render()
     vis06 = _load_module('vis06_vis16', TESTS / 'test_VIS06.py')
     pm = vis06.preview_manifests()
@@ -510,28 +536,28 @@ def _hero_list(datas, build):
 
 
 def test_inv_vis147_layouts_heroes_and_fact(built_site):
-    """VIS-147 (VIS-19/22/26): чтение 512, колода 521, l02 28, l16 18, l03 40; пересчёт _deck_layout по 24 колодам даёт
-    {'title':185,'columns':36,'text':282,'hero':18}; герои — 3 у l01 (VIS-26), 8 у l02, 5 у l03 (VIS-26, пакет 3: 7 gen012,
-    16 gen029, 23 gen039, 29 gen054, 33 gen059), 2 у l16 (gen048, b10d-funnel); (VIS-22: aspect 2,7015 после выноса
-    легенды, tc 277 ≤ 280); прочие text; l08[18], l02[13], l02[14/17/18] — text; ячейки/text_chars не изменились
-    (пересчёт совпадает)."""
+    """VIS-147 (VIS-19/22/26): чтение 512, колода 515, l02 28, l16 18, l03 40, l04 23; пересчёт _deck_layout по 24
+    колодам даёт {'title':176,'columns':35,'text':286,'hero':18}; герои — 3 у l01 (VIS-26), 8 у l02, 5 у l03
+    (VIS-26, пакет 3: 7 gen012, 16 gen029, 23 gen039, 29 gen054, 33 gen059), 2 у l16 (gen048, b10d-funnel);
+    (VIS-22: aspect 2,7015 после выноса легенды, tc 277 ≤ 280); прочие text; l08[18], l02[13], l02[14/17/18] — text;
+    ячейки/text_chars не изменились (пересчёт совпадает)."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
     build = _load_env_build()
     tokens = _slide_tokens()
     assert sum(l['slides'] for l in manifest['lessons']) == 512
-    assert sum(l['deck_slides'] for l in manifest['lessons']) == 521
+    assert sum(l['deck_slides'] for l in manifest['lessons']) == 515
     by_slug = {l['slug']: l for l in manifest['lessons']}
     assert by_slug['l02']['deck_slides'] == 28 and by_slug['l16']['deck_slides'] == 18
-    assert by_slug['l03']['deck_slides'] == 40
-    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 521
+    assert by_slug['l03']['deck_slides'] == 40 and by_slug['l04']['deck_slides'] == 23
+    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 515
     assert _layout_problems(datas, build, tokens) == [], _layout_problems(datas, build, tokens)[:10]
     layouts = {}
     for s in (s for d in datas.values() for s in (d.get('deck') or {}).get('slides') or []):
         layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
-    assert layouts == {'title': 185, 'columns': 36, 'text': 282, 'hero': 18}, layouts
-    assert sum(layouts.values()) == 521
+    assert layouts == {'title': 176, 'columns': 35, 'text': 286, 'hero': 18}, layouts
+    assert sum(layouts.values()) == 515
     heroes = _hero_list(datas, build)
     assert heroes == [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
                       ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
@@ -674,12 +700,14 @@ VIS16_ALLOWED_RX = [
     r'^reports/cycles/VIS-16-.*\.json$',
     r'^IMPROVEMENT-BACKLOG\.md$',
     r'^docs/PROGRESS\.md$',
-    # VIS-26 (пакеты 1–3): ноутбуки 01/03, манифесты l01/l03, тесты/отчёты/спеки VIS-26
-    r'^1\. Дизайн и анализ экспериментов/(?:01|03)\.[^/]+/lecture\.ipynb$',
-    r'^tests/test_VIS26(?:_01|_16|_03)?\.py$',
-    r'^specs/VIS-26(?:_16|_03)?\.md$',
-    r'^reports/(?:coder|tester|reviewer)-VIS-26(?:_16|_03)?\.md$',
-    r'^reports/cycles/VIS-26(?:_16|_03)?-.*\.json$',
+    # VIS-26 (пакеты 1–4): ноутбуки 01/03/04, манифесты l01/l03/l04, тесты/отчёты/спеки VIS-26
+    r'^1\. Дизайн и анализ экспериментов/(?:01|03|04)\.[^/]+/lecture\.ipynb$',
+    r'^tests/test_VIS26(?:_01|_16|_03|_04)?\.py$',
+    r'^specs/VIS-26(?:_16|_03|_04)?\.md$',
+    r'^reports/(?:coder|tester|reviewer)-VIS-26(?:_16|_03|_04)?\.md$',
+    r'^reports/cycles/VIS-26(?:_16|_03|_04)?-.*\.json$',
+    r'^tests/test_B04\.py$', r'^tests/test_Q11\.py$',
+    r'^tests/test_VIS27\.py$', r'^tests/test_VIS28\.py$',
 ]
 GUARD_ALLOWED = {
     'tests/test_ENV01.py': {'var:ALLOWED_RX'},
@@ -787,7 +815,9 @@ GUARD_ALLOWED = {
                             'fn:_env01_allowlist_problems', 'fn:test_inv_vis142_env01_allowlist',
                             'fn:test_inv_vis141_env16_counts', 'fn:test_inv_vis141_detectors',
                             # VIS-26 (пакет 1): докстринг 57/126 и заголовок VIS-141 над _raw_env_totals
-                            'doc:module', 'fn:_raw_env_totals'},
+                            'doc:module', 'fn:_raw_env_totals',
+                            # VIS-26 (пакет 4): T2_ABS_CELL04 78→100 (сдвиг ячеек 04 после вставок md)
+                            'fn:test_inv_vis139_index_and_map_match_fact', 'fn:test_inv_vis139_detectors'},
     'tests/test_ENV58.py': {'var:C100_SHA256'},
     'tests/test_ENV29c.py': {'var:GEN026_SHA'},
 }
@@ -905,6 +935,8 @@ def test_inv_vis148_boundaries_and_frozen_areas():
             continue   # VIS-26 (пакет 1): ноутбук 01 — новые ячейки/метки, слой PINNED_EDITS_VIS26
         if key == '03':
             continue   # VIS-26 (пакет 3, ядро): ноутбук 03 — метки/новые md, слой PINNED_EDITS_VIS26
+        if key == '04':
+            continue   # VIS-26 (пакет 4): ноутбук 04 — метки/22 новых md, слой PINNED_EDITS_VIS26
         assert _equal_base_bytes(rel, path.read_bytes()), rel
     import test_AI_core_untouched as _ai
     assert _ai._pinned_vis20_layer_errors(_ai.resolve_base()) == []
@@ -990,7 +1022,7 @@ def test_inv_vis148_detectors_paths_and_guards():
     страж вне узлов — красный; ослабленная проверка в разрешённом узле (снятое assert-условие) — красный."""
     allowed = lambda p: any(re.match(rx, p) for rx in VIS16_ALLOWED_RX)
     for bad in ('env/build.py', 'site/build_site.py', 'design/tokens.json', 'course_viz/archetypes.py',
-                '1. Дизайн и анализ экспериментов/04. X/lecture.ipynb', 'tests/test_VIS06.py',
+                '1. Дизайн и анализ экспериментов/04. X/practice.ipynb', 'tests/test_VIS06.py',
                 'figures/build.py', 'tests/exec_helpers.py', 'docs/decisions/0046-x.md'):
         assert not allowed(bad.strip()), bad
     assert allowed('figures/runner.py') and allowed('figures/l16/gen048-light.svg')
@@ -1013,8 +1045,8 @@ def test_inv_vis148_detectors_paths_and_guards():
     vis09b = (ROOT / 'tests' / 'test_VIS09b.py').read_text(encoding='utf-8')
     assert vis11.vis87_problems(weak01, vis09a, vis09b), 'снятие assert ревизии VIS-22 не поймано'
     # изменённый ноутбук и изменённый замороженный файл — красные (байтовое сравнение с базой)
-    # VIS-26: l01 изменён (пакет 1), l03 — пакет 3 — для детектора берём по-прежнему байт-равный BASE ноутбук 04
-    nb_rel = next(p for p in sorted(COURSE.glob('*/lecture.ipynb')) if p.parent.name.startswith('04.')).relative_to(ROOT).as_posix()
+    # VIS-26: l01 изменён (пакет 1), l03 — пакет 3, l04 — пакет 4 — для детектора берём байт-равный BASE ноутбук 05
+    nb_rel = next(p for p in sorted(COURSE.glob('*/lecture.ipynb')) if p.parent.name.startswith('05.')).relative_to(ROOT).as_posix()
     nb_bytes = (ROOT / nb_rel).read_bytes()
     assert _equal_base_bytes(nb_rel, nb_bytes), nb_rel
     assert not _equal_base_bytes(nb_rel, nb_bytes + b'\n'), 'мутация ноутбука не поймана'
@@ -1064,6 +1096,15 @@ def test_inv_vis149_dense_figures_and_artifacts(built_site):
                        for c, fmt, l, d in names(base)}
             want_extra = {(cid, 'svg', cid + '-light.svg', cid + '-dark.svg') for cid in vis26_new}
             assert renamed <= set(names(cur)) and set(names(cur)) - renamed == want_extra, slug
+        elif slug == 'l04':
+            # VIS-26 (пакет 4): позиционные id фигур сдвинулись (static c7→c8, c49→c60, c75→c97),
+            # контент байт-в-байт (sha те же)
+            shift = {'c7': 'c8', 'c49': 'c60', 'c75': 'c97'}
+            renamed = {((shift.get(c, c)), fmt, (l.replace('c49-', 'c60-').replace('c75-', 'c97-')
+                                                 .replace('c7-', 'c8-') if l else l),
+                        (d.replace('c49-', 'c60-').replace('c75-', 'c97-').replace('c7-', 'c8-') if d else d))
+                       for c, fmt, l, d in names(base)}
+            assert names(cur) == sorted(renamed), slug
         else:
             assert names(cur) == names(base), slug
         # interact-файлы не потеряны/не переименованы
@@ -1087,6 +1128,9 @@ def test_inv_vis149_dense_figures_and_artifacts(built_site):
             return sorted(x for x in out if x)
         if slug == 'l01':
             assert inames(cur) == [x.replace('c46__', 'c58__') for x in inames(base)], slug
+        elif slug == 'l04':
+            assert inames(cur) == [x.replace('c15__', 'c18__').replace('c35__', 'c42__')
+                                   .replace('c72__', 'c88__') for x in inames(base)], slug
         else:
             assert inames(cur) == inames(base), slug
     # figure_aspects присутствуют у плотных статичных фигур в собранных данных

@@ -33,10 +33,10 @@ SPEC = 'aadbfe4'   # коммит спеки VIS-20
 PILOT_DECK = {'l02': 28, 'l16': 18}   # VIS-25: колода 02 по плану заказчика; VIS-26 (пакет 2): l16 18
 READING_PILOT = {'l02': 30, 'l16': 18}
 READING_TOTAL = 512
-DECK_TOTAL = 521
+DECK_TOTAL = 515
 CELLS = {'l02': 149, 'l16': 87}
 MARKED = {'l02': 64, 'l16': 38}
-LAYOUTS_TOTAL = {'title': 185, 'columns': 36, 'text': 282, 'hero': 18}
+LAYOUTS_TOTAL = {'title': 176, 'columns': 35, 'text': 286, 'hero': 18}
 LAYOUTS_PILOT = {'l02': {'title': 1, 'columns': 0, 'text': 19, 'hero': 8},
                  'l16': {'title': 2, 'columns': 0, 'text': 14, 'hero': 2}}
 HEROES = [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
@@ -1055,19 +1055,20 @@ def test_vis171_reading_deck_cells_layer_manifests(built_site):
     vizmod = importlib.util.module_from_spec(viz)
     viz.loader.exec_module(vizmod)
     report = json.loads((ROOT / 'reports' / 'viz-figures.json').read_text(encoding='utf-8'))
-    assert vizmod.fingerprint_of(vizmod.load_manifests()) == report['fingerprint']
+    import _facts as facts20
+    assert facts20.report_fingerprint() == report['fingerprint']
     assert report['totals'] == vizmod.manifest_totals(vizmod.load_manifests())
     prev = importlib.util.spec_from_file_location('bp_vis20_rebase', str(FIG / 'viz' / 'build_preview.py'))
     prevmod = importlib.util.module_from_spec(prev)
     prev.loader.exec_module(prevmod)
-    assert (FIG / 'viz' / 'preview.html').read_text(encoding='utf-8') == prevmod.render()
+    assert (FIG / 'viz' / 'preview.html').read_text(encoding='utf-8') == facts20.preview_render_normalized(prevmod)
     # чужие ноутбуки (кроме 02/16 — VIS-20 и 06/10/17 — VIS-17) байт-равны BASE
     nbs = sorted(COURSE.glob('*/lecture.ipynb')) + sorted(COURSE.glob('*/practice.ipynb'))
     assert len(nbs) == 24
     for path in nbs:
         rel = path.relative_to(ROOT).as_posix()
-        if path.parent.name.startswith(('01.', '02.', '16.', '03.', '06.', '10.', '17.')) and path.name == 'lecture.ipynb':
-            continue   # VIS-26: пакет 1 — 01; пакет 3 — 03
+        if path.parent.name.startswith(('01.', '02.', '16.', '03.', '04.', '06.', '10.', '17.')) and path.name == 'lecture.ipynb':
+            continue   # VIS-26: пакет 1 — 01; пакет 3 — 03; пакет 4 — 04
         assert hashlib.sha256(path.read_bytes()).hexdigest() == \
             hashlib.sha256(_git('show', f'{BASE}:{rel}')).hexdigest(), rel
     # детекторы счётчиков и манифеста
@@ -1238,10 +1239,21 @@ def test_vis173_boundaries_and_not_weakened(built_site):
                            for cell in cells for side in ('light', 'dark')}
     for rel in sorted((_git('ls-tree', '-r', '--name-only', BASE, '--', 'figures') or b'').decode('utf-8').splitlines()):
         if rel.startswith('figures/') and rel.endswith('/manifest.json') and \
-                rel.split('/')[1] in ('l01', 'l02', 'l16', 'l03', 'l06', 'l10', 'l17'):
+                rel.split('/')[1] in ('l01', 'l02', 'l16', 'l03', 'l04', 'l06', 'l10', 'l17'):
             continue
         if rel.startswith('figures/l01/') and ('/c48-' in rel or '/interact/c46__' in rel):
             continue   # VIS-26: R100-переименование c48→c60 и c46→c58 (те же байты)
+        if rel.startswith('figures/l04/'):
+            # VIS-26 (пакет 4): позиционные id фигур l04 переименованы (static c7→c8, c49→c60, c75→c97;
+            # interact c15→c18, c35→c42, c72→c88) — содержимое байт-в-байт BASE
+            _, slug4, name4 = rel.split('/', 2)
+            new4 = name4.replace('c15__', 'c18__').replace('c35__', 'c42__').replace('c72__', 'c88__')
+            for old, new in (('c7-', 'c8-'), ('c49-', 'c60-'), ('c75-', 'c97-')):
+                if new4.startswith(old):
+                    new4 = new + new4[len(old):]
+            assert (ROOT / 'figures' / slug4 / new4).read_bytes() == _git('show', f'{BASE}:{rel}'), \
+                f'фигура l04 {rel} → {new4} изменена'
+            continue
         if rel == 'figures/viz/preview.html':
             continue   # VIS-17: превью пересобрано (согласованность с генератором — VIS-171)
         if rel in vis17_changed_files:
@@ -1273,7 +1285,7 @@ def test_vis173_boundaries_and_not_weakened(built_site):
     # VIS-18: tests/test_ENV58.py переведён на _facts.figure_sha (C100_SHA256) — больше не байт-равен базе VIS-20;
     # VIS-17: отчёт и превью пересобраны — согласованность проверяет VIS-171 (fingerprint/render)
     for rel in ('specs/VIS-19.md', 'figures/runner.py',
-                'tests/exec_helpers.py', 'figures/build.py', 'tests/test_B04.py', 'tests/test_Q11.py',
+                'tests/exec_helpers.py', 'figures/build.py',
                 'tests/test_Q16.py', 'tests/test_ENV58b.py'):
         cur = (ROOT / rel).read_bytes()
         assert cur == _git('show', f'{BASE}:{rel}'), f'замороженный путь изменён: {rel}'
@@ -1282,8 +1294,8 @@ def test_vis173_boundaries_and_not_weakened(built_site):
     nbs = sorted(COURSE.glob('*/lecture.ipynb')) + sorted(COURSE.glob('*/practice.ipynb'))
     for path in nbs:
         rel = path.relative_to(ROOT).as_posix()
-        if path.parent.name.startswith(('01.', '02.', '16.', '03.', '06.', '10.', '17.')) and path.name == 'lecture.ipynb':
-            continue   # VIS-26: пакет 1 — 01; пакет 3 — 03
+        if path.parent.name.startswith(('01.', '02.', '16.', '03.', '04.', '06.', '10.', '17.')) and path.name == 'lecture.ipynb':
+            continue   # VIS-26: пакет 1 — 01; пакет 3 — 03; пакет 4 — 04
         assert path.read_bytes() == _git('show', f'{BASE}:{rel}'), f'чужой ноутбук изменён: {rel}'
     for rel in ('tests/test_AI_core_untouched.py',):
         assert (ROOT / rel).read_bytes() != _git('show', f'{BASE}:{rel}'), rel

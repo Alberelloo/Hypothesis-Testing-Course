@@ -545,7 +545,7 @@ def _vis77_problems(manifest, datas, stdout):
         if data.get('schema_version') != 2:
             problems.append(f'{slug}: data.schema_version={data.get("schema_version")!r}')
         deck = data.get('deck') or {}
-        if slug in PILOT_SLUGS or slug in ('l01', 'l03'):   # VIS-26: l01 (пакет 1) и l03 (пакет 3) — marked-колоды
+        if slug in PILOT_SLUGS or slug in ('l01', 'l03', 'l04'):   # VIS-26: l01 (пакет 1), l03 (пакет 3), l04 (пакет 4) — marked-колоды
             if deck.get('split') != 'marked':
                 problems.append(f'{slug}: split={deck.get("split")!r}, ожидалось marked')
             if deck.get('draft') is not False:
@@ -612,8 +612,8 @@ def test_inv_77_detector_mutants_marked_draft_schema_caught(built_site):
     bad['l02']['deck']['draft'] = True
     assert _vis77_problems(manifest, bad, stdout)
     bad = copy.deepcopy(datas)
-    bad['l04']['deck']['split'] = 'marked'      # l04 — заведомо auto-лекция (l03 стал marked в пакете 3)
-    bad['l04']['deck']['draft'] = False
+    bad['l05']['deck']['split'] = 'marked'      # l05 — заведомо auto-лекция (l04 стал marked в пакете 4)
+    bad['l05']['deck']['draft'] = False
     assert _vis77_problems(manifest, bad, stdout)
     bad_m = copy.deepcopy(manifest)
     bad_m['schema_version'] = 3
@@ -718,8 +718,9 @@ def test_inv_vis78_marked_deck_only_marked_and_layout(built_site):
         assert problems == [], (slug, problems[:10])
         assert len(datas[slug]['deck']['slides']) == PILOT_DECK[slug]
         assert len(_marked_cells(nb)) == {'l02': 64, 'l16': 38}[slug]
-    # VIS-26 пакет 3: 03 — 46 меток (40 slide + 6 fragment)
+    # VIS-26 пакет 3: 03 — 46 меток (40 slide + 6 fragment); пакет 4: 04 — 35 меток (23 slide + 12 fragment)
     assert len(_marked_cells(_load_nb('03'))) == 46
+    assert len(_marked_cells(_load_nb('04'))) == 35
     # круг 3: лесной график 16 — отдельный слайд и единственная фигура своего слайда;
     # вводный текст (rZQRF3IdSodB) и вывод (b10d-estimate-res-md) — отдельные слайды, не вместе с фигурой
     nb16, data16 = _load_nb('16'), datas['l16']

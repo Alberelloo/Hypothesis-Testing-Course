@@ -377,9 +377,10 @@ def test_inv_6_thousands_separator_rule():
 # ---------------------------------------------------------------- INV-7 (ревизия 1, R3: «abs» для трёх токенов T2)
 def test_inv_7_t2_abs_only_for_three_named_tokens():
     """INV-7 (R3, круг 2): Q11_T2_DERIVATIONS в test_B04 — ровно три ключа с токенами {0.25, 0.50, 0.75}, одна и та же
-    ячейка 04 (индекс 78 после VIS-08a; было 81, до V6 — 80) и значение ("id","abs"). Полный путь T2 на синтетике через `_t2_unconfirmed(md_cells,
+    ячейка 04 (индекс 100 после VIS-26 пакета 4; было 78 после VIS-08a, 81 до VIS-08a, до V6 — 80) и значение
+    ("id","abs"). Полный путь T2 на синтетике через `_t2_unconfirmed(md_cells,
     src_cells, name, indices)` (коммит bc59e1a): markdown «Δ₁/δ = -0.25» с выводом «-0.25» отвергается при индексе,
-    не входящем в карту, и принимается при индексе 78 (abs). Правило `_derivations` проверяется отдельно.
+    не входящем в карту, и принимается при индексе 100 (abs). Правило `_derivations` проверяется отдельно.
     Детектор на BASE: у BASE-модуля нет `_t2_unconfirmed` → AttributeError."""
     b04 = _load(REV, FILES5["B04"])
     nc = _nc()
@@ -389,7 +390,7 @@ def test_inv_7_t2_abs_only_for_three_named_tokens():
     assert {k[1] for k in m} == {b04.T2_ABS_CELL04}
     assert {k[0] for k in m} == {"04"}
     assert set(m.values()) == {("id", "abs")}
-    assert b04.T2_ABS_CELL04 == 78, f"индекс ячейки с abs: {b04.T2_ABS_CELL04}"
+    assert b04.T2_ABS_CELL04 == 100, f"индекс ячейки с abs: {b04.T2_ABS_CELL04}"
     md = [_md("Δ₁/δ = -0.25: доля эффекта.")]
     src = [_code("-0.25\n")]
     # правило производных (без пути T2)
@@ -399,9 +400,9 @@ def test_inv_7_t2_abs_only_for_three_named_tokens():
     # полный путь T2: индекс вне карты — токен отвергается
     off = b04._t2_unconfirmed(md, src, "04", [5])
     assert off == {("04", "0.25")}, f"индекс вне карты: {off}"
-    # полный путь T2: индекс из карты (b04.T2_ABS_CELL04 = 78) — abs, токен принимается
+    # полный путь T2: индекс из карты (b04.T2_ABS_CELL04 = 100) — abs, токен принимается
     on = b04._t2_unconfirmed(md, src, "04", [b04.T2_ABS_CELL04])
-    assert on == set(), f"индекс из карты (b04.T2_ABS_CELL04 = 78): {on}"
+    assert on == set(), f"индекс из карты (b04.T2_ABS_CELL04 = 100): {on}"
     # без indices — позиции в md_cells (0), вне карты — отвергается
     assert b04._t2_unconfirmed(md, src) == {("04", "0.25")}
 

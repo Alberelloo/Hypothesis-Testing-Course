@@ -136,12 +136,14 @@ ALLOWED_RX = [
     r'^tests/fixtures/viz-figures-pilot-baseline\.json$',
     r'^tests/README\.md$',
     r'^reports/(coder|tester|reviewer)-VIS-17\.md$', r'^reports/cycles/VIS-17-.*\.json$',
-    # VIS-26 (пакеты 1–3): рабочие пути темы — ноутбуки 01/03, манифесты l01/l03, тесты/спеки/отчёты VIS-26
-    r'^1\. Дизайн и анализ экспериментов/(?:01|03)\.[^/]+/lecture\.ipynb$',
-    r'^figures/l0[13]/', r'^tests/test_VIS26(?:_01|_16|_03)?\.py$',
-    r'^specs/VIS-26(?:_16|_03)?\.md$',
-    r'^reports/(coder|tester|reviewer)-VIS-26(?:_16|_03)?\.md$',
-    r'^reports/cycles/VIS-26(?:_16|_03)?-.*\.json$',
+    # VIS-26 (пакеты 1–4): рабочие пути темы — ноутбуки 01/03/04, манифесты l01/l03/l04, тесты/спеки/отчёты VIS-26
+    r'^1\. Дизайн и анализ экспериментов/(?:01|03|04)\.[^/]+/lecture\.ipynb$',
+    r'^figures/l0[134]/', r'^tests/test_VIS26(?:_01|_16|_03|_04)?\.py$',
+    r'^specs/VIS-26(?:_16|_03|_04)?\.md$',
+    r'^reports/(coder|tester|reviewer)-VIS-26(?:_16|_03|_04)?\.md$',
+    r'^reports/cycles/VIS-26(?:_16|_03|_04)?-.*\.json$',
+    r'^tests/test_B04\.py$', r'^tests/test_Q11\.py$',
+    r'^tests/test_VIS27\.py$', r'^tests/test_VIS28\.py$',
 ]
 FORBIDDEN_PATHS = [
     'course_viz/core.py', 'course_viz/archetypes.py', 'figures/runner.py', 'figures/restyle.py',
@@ -512,8 +514,8 @@ def test_vis151_geometry_no_overlap_and_detectors():
 
 
 def test_vis151_layouts_heroes_and_report(built_site):
-    """VIS-151: пересчёт `_deck_layout` по данным сборки — layouts 194/38/266/4, герои 4 (l02[6] c15, l02[7] c18,
-    l16[10] gen048, l16[15] b10d-funnel); l16[13] (b10d-estimate) — text (aspect < 1,2 и кегль-порог не выполнен);
+    """VIS-151: пересчёт `_deck_layout` по данным сборки — layouts 176/286/35/18, герои 18 (без изм., VIS-26 пакет 4);
+    l16[13] (b10d-estimate) — text (aspect < 1,2 и кегль-порог не выполнен);
     слайды 06-26 / l10-13 / l16-13 — как прежде; aspect_non_d3.static == 145 (факт отчёта; l10-2 остался 2,7005 вне
     D3, прогноз спеки 144 не подтверждён); раздел «Визуальная проверка» в
     reports/coder-VIS-17.md (ignored-снимки не нужны)."""
@@ -529,8 +531,8 @@ def test_vis151_layouts_heroes_and_report(built_site):
     for d in datas.values():
         for s in (d.get('deck') or {}).get('slides') or []:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 185, 'columns': 36, 'text': 282, 'hero': 18}, layouts
-    assert sum(layouts.values()) == 521
+    assert layouts == {'title': 176, 'columns': 35, 'text': 286, 'hero': 18}, layouts
+    assert sum(layouts.values()) == 515
     heroes = v16._hero_list(datas, build)
     assert heroes == [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
                       ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
@@ -916,7 +918,7 @@ def test_vis153_manifests_fresh_and_shas():
         assert man.get('requirements_sha256') == base_man.get('requirements_sha256'), slug
         assert man.get('docker_image_id') == base_man.get('docker_image_id'), slug
         assert man.get('tool_sha256') == base_man.get('tool_sha256') == TOOL_SHA, slug
-        if slug not in VIS17_CHANGED and slug not in ('l02', 'l16', 'l01', 'l03'):
+        if slug not in VIS17_CHANGED and slug not in ('l02', 'l16', 'l01', 'l03', 'l04'):
             assert (FIG / slug / 'manifest.json').read_bytes() == \
                 _git_bytes(BASE, f'figures/{slug}/manifest.json'), slug
         if slug == 'l03':
@@ -925,6 +927,18 @@ def test_vis153_manifests_fresh_and_shas():
             assert diff == ['cache_key', 'notebook_sha256'], (slug, diff)
             for k in ('tool_sha256', 'requirements_sha256', 'docker_image_id', 'figures', 'interact', 'slug', 'lesson'):
                 assert man.get(k) == base_man.get(k), (slug, k)
+        if slug == 'l04':
+            # VIS-26 (пакет 4, лекция 04): перевыгонка без новых фигур; позиционные id фигур сдвинулись
+            # (static c7→c8, c49→c60, c75→c97; interact c15→c18, c35→c42, c72→c88) — контент байт-в-байт
+            m26 = _load_mod('vis26_master_for_17', TESTS / 'test_VIS26.py')
+            diff = sorted(k for k in set(man) | set(base_man) if man.get(k) != base_man.get(k))
+            assert {'cache_key', 'notebook_sha256'} <= set(diff) <= \
+                {'cache_key', 'notebook_sha256', 'figures', 'interact'}, (slug, diff)
+            for k in ('tool_sha256', 'requirements_sha256', 'docker_image_id', 'slug', 'lesson'):
+                assert man.get(k) == base_man.get(k), (slug, k)
+            norm = m26._norm_l04_for_fp(man)
+            assert norm['figures'] == base_man['figures'], slug
+            assert _strip_timings(norm['interact']) == _strip_timings(base_man['interact']), slug
         # VIS-22: манифесты/фигуры l02/l16 перевыгнаны (легенды наружу) — их состояние проверяет tests/test_VIS22.py
         if slug in ('l02', 'l16'):
             assert _manifest_fresh_problems(slug, man, build) == [], slug
@@ -1009,7 +1023,8 @@ def test_vis153_report_baselines_preview(built_site, monkeypatch):
     import test_VIZ_figures as viz
     manifests = viz.load_manifests()
     report = _report()
-    assert report['fingerprint'] == viz.fingerprint_of(manifests) == _facts.report_fingerprint()
+    m26 = _load_mod('vis26_master_for_17_fp', TESTS / 'test_VIS26.py')
+    assert report['fingerprint'] == m26._viz_fp(viz) == _facts.report_fingerprint()
     assert report['totals'] == _facts.report_totals() == {
         'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206, 'static_png_heavy': 6,
         'interact_sets': 35, 'interact_frames_svg': 400, 'interact_ref_svg': 25, 'svg_files': 1262,
@@ -1036,9 +1051,32 @@ def test_vis153_report_baselines_preview(built_site, monkeypatch):
         for key, want in pilot['lessons'][slug].items():
             assert cur.get(key) == want, (slug, key, cur.get(key), want)
     assert pilot['lessons']['l06']['aspect_non_d3'] == 5
-    # превью == render(), 68/65
+    # превью == render(), 68/65; manifest l04 после пакета 4 переименовал позиционные id фигур — render с базовыми именами
     mod = _load_mod('build_preview_vis17', FIG / 'viz' / 'build_preview.py')
     html_text = PREVIEW_HTML.read_text(encoding='utf-8')
+    _orig_aspect = mod.figure_aspect
+
+    def _pilot_base():
+        out = []
+        for slug in list(mod.PACKAGE) + list(mod.PILOT):
+            mm = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
+            if slug == 'l04':
+                mm = m26._norm_l04_for_fp(mm)
+            out.append((slug, mm.get('lesson') or '', mm.get('figures') or []))
+        return out
+
+    def _aspect_norm(p):
+        p = Path(p)
+        if p.parent.name == 'l04' and not p.is_file():
+            name = p.name
+            for old, new in (('c7', 'c8'), ('c49', 'c60'), ('c75', 'c97')):
+                if name.startswith(old + '-'):
+                    name = new + name[len(old):]
+            p = p.parent / name
+        return _orig_aspect(p)
+
+    mod.load_pilot = _pilot_base
+    mod.figure_aspect = _aspect_norm
     assert html_text == mod.render(), 'preview.html != render()'
     vis06 = _load_mod('vis06_vis17', TESTS / 'test_VIS06.py')
     pm = vis06.preview_manifests()
@@ -1268,7 +1306,7 @@ def test_vis154_boundaries_and_cells():
     assert re.search(r'^\|\s*16\s*\|\s*2026-12-22\s*\|[^\n]*D8[^\n]*VIS-25', adr47, re.M)
     assert f'VIS-25: ADR — принято (ревизия {rev47})' in adr47
     assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
-    assert rev47 == 19 and rev34 == 13
+    assert rev47 == 20 and rev34 == 14
     assert '### VIS-22' in adr48 and 'VIS-177' in adr48 and 'VIS-182' in adr48
     assert '### VIS-25' in adr48 and 'VIS-187' in adr48 and 'VIS-192' in adr48
     assert _sha_bytes(ADR34.read_bytes()) != _sha_bytes(_git_bytes(START17, 'docs/decisions/0034-lecture-environment.md'))

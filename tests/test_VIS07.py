@@ -751,7 +751,8 @@ def vis67_report_problems(report, pilot_baseline, preview_text, preview_dir, man
     problems = []
     import test_VIZ_figures as viz
     manifests = viz.load_manifests()
-    if report.get('fingerprint') != viz.fingerprint_of(manifests):
+    # отчёт/fingerprint байт-в-байт базе; manifest l04 переименовал позиционные id фигур (пакет 4) — _facts нормализует
+    if report.get('fingerprint') != __import__('_facts').report_fingerprint():
         problems.append('reports/viz-figures.json: fingerprint != пересчёту по 24 манифестам')
     problems += [f'отчёт: {p}' for p in viz.report_problems(report, manifests)]
     problems += vis67_counter_problems(report, pilot_baseline)

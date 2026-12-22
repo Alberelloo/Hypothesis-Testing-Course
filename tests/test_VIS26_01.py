@@ -662,13 +662,19 @@ def _vis195_01_problems(nb, ai):
     ins = {cid for _, cid in ai.PINNED_EDITS_VIS26['new']}
     if not set(NEW_ALL) <= ins or not ins <= set(ai.INSERTED_CELL_IDS):
         problems.append('новые id VIS-26 не в INSERTED_CELL_IDS')
-    if len(ai.PINNED_EDITS_VIS26['marks']) != 45 or len(ai.PINNED_EDITS_VIS26['new']) != 55 \
+    if len(ai.PINNED_EDITS_VIS26['marks']) != 58 or len(ai.PINNED_EDITS_VIS26['new']) != 77 \
             or ai.PINNED_EDITS_VIS26['cells'] != {}:
-        problems.append('слой VIS-26 не 0 cells / 45 marks / 55 new')
-    if {k for k, _ in ai.PINNED_EDITS_VIS26['marks']} != {'01', '03'}:
-        problems.append('marks VIS-26 должны быть у 01 и 03')
-    if {k for k, _ in ai.PINNED_EDITS_VIS26['new']} != {'01', '16', '03'}:
-        problems.append('new VIS-26 должны быть у 01, 16 и 03')
+        problems.append('слой VIS-26 не 0 cells / 58 marks / 77 new')
+    if {k for k, _ in ai.PINNED_EDITS_VIS26['marks']} != {'01', '03', '04'}:
+        problems.append('marks VIS-26 должны быть у 01, 03 и 04')
+    if {k for k, _ in ai.PINNED_EDITS_VIS26['new']} != {'01', '16', '03', '04'}:
+        problems.append('new VIS-26 должны быть у 01, 16, 03 и 04')
+    if sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '04') != 13:
+        problems.append('меток 04 в слое != 13')
+    if sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '04') != 22:
+        problems.append('новых 04 в слое != 22')
+    if ai.VIS26_KEYS != ['01', '16', '03', '04']:
+        problems.append(f'VIS26_KEYS {ai.VIS26_KEYS} != [01, 16, 03, 04]')
     if ai._pinned_vis26_layer_errors(ai.resolve_base()) != []:
         problems.append(f'слой VIS-26 красный: {ai._pinned_vis26_layer_errors(ai.resolve_base())[:3]}')
     # существующие 91 ячейка: source/outputs/execution_count/id/тип равны базе; metadata + slideshow только у 24
@@ -710,10 +716,10 @@ def _vis195_01_problems(nb, ai):
 
 
 def test_vis195_01_production(built_site):
-    """VIS-195.01: 119 ячеек, 95 id, 52 метки, слой VIS-26 (0 cells / 45 marks / 55 new: пакеты 2–3 добавили 2 md-слайда 16
-    и 25 md-слайдов 03) зелёный, приоритет слоя; манифест l01: 17 записей, _verify_lesson «[]», notebook_sha256 == sha,
-    tool_sha256 прежний; ADR 0047 рев.19, 0034 рев.13, 0048 + VIS-26; отчёт 212/206/6/35/400/25/1262, aspect 141/375
-    (факт: 2,9231 ∈ D3 3,0±0,1, не нарушение); allowlist 478."""
+    """VIS-195.01: 119 ячеек, 95 id, 52 метки, слой VIS-26 (0 cells / 58 marks / 77 new: пакеты 2–4 добавили 2 md-слайда 16,
+    25 md-слайдов 03 и 22 md-тезиса 04) зелёный, приоритет слоя; манифест l01: 17 записей, _verify_lesson «[]»,
+    notebook_sha256 == sha, tool_sha256 прежний; ADR 0047 рев.20, 0034 рев.14, 0048 + VIS-26; отчёт
+    212/206/6/35/400/25/1262, aspect 141/375 (факт: 2,9231 ∈ D3 3,0±0,1, не нарушение); allowlist 478."""
     import _facts
     import allowlist_registry as reg
     m26 = _m26()
@@ -737,7 +743,7 @@ def test_vis195_01_production(built_site):
     assert figbuild._verify_lesson('l01', figbuild._find_lesson('l01'), FIG / 'l01') == []
     report = json.loads((ROOT / 'reports' / 'viz-figures.json').read_text(encoding='utf-8'))
     assert m26._vis195_problems(figbuild, _facts, report, viz) == []
-    assert _facts.adr_revision(47) == 19 and _facts.adr_revision(34) == 13
+    assert _facts.adr_revision(47) == 20 and _facts.adr_revision(34) == 14
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
     assert '### VIS-26' in adr48 and 'VIS-193' in adr48 and 'VIS-196' in adr48
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
@@ -769,12 +775,33 @@ def test_vis195_01_production(built_site):
 
 # ---------------------------------------------------------------- VIS-196.01: границы 01
 
+_SHIFT04_RENAMES = (('c18', 'c15'), ('c42', 'c35'), ('c88', 'c72'), ('c60', 'c49'), ('c97', 'c75'))
+
+
+def _unshift04(o):
+    """Манифест l04 после пакета 4: позиционные id фигур сдвинулись (c7→c8, c49→c60, c75→c97; interact
+    c15→c18, c35→c42, c72→c88). Возвращает структуру с именами, переведёнными обратно к PKG_BASE, чтобы
+    сравнить содержимое (sha/тайминги) 1:1."""
+    if isinstance(o, dict):
+        return {_unshift04(k) if isinstance(k, str) else k: _unshift04(v) for k, v in o.items()}
+    if isinstance(o, list):
+        return [_unshift04(v) for v in o]
+    if isinstance(o, str):
+        s = o
+        for new, old in _SHIFT04_RENAMES:
+            s = s.replace(new, old)
+        return re.sub(r'(?<![0-9A-Za-z])c8(?![0-9])', 'c7', s)
+    return o
+
+
 def test_vis196_01_boundaries():
-    """VIS-196.01: изменены только lecture.ipynb 01, 16 (пакет 2) и 03 (пакет 3, specs/VIS-26-03.md) + фигуры l01/отчёт/
-    тесты/ADR/спеки из allowlist; существующие 91 ячейка 01 не изменены (кроме metadata.slideshow у 24); практики и другие
-    лекции не тронуты; course_viz/env/design/site не тронуты; VIS-1…192 не ослаблены (assert'ы не удалены);
-    test_B13h/research не тронуты; старые 12 SVG + 4 PNG байт-в-байт (c48 → c60 — те же байты); превью обновлено
-    генератором."""
+    """VIS-196.01: изменены только lecture.ipynb 01, 16 (пакет 2), 03 (пакет 3, specs/VIS-26-03.md) и 04 (пакет 4,
+    specs/VIS-26-04.md) + фигуры l01/отчёт/тесты/ADR/спеки из allowlist; существующие 91 ячейка 01 не изменены (кроме
+    metadata.slideshow у 24); практики и другие лекции не тронуты; course_viz/env/design/site не тронуты; VIS-1…192
+    не ослаблены (assert'ы не удалены); test_B13h/research не тронуты; старые 12 SVG + 4 PNG байт-в-байт (c48 → c60 —
+    те же байты); превью обновлено генератором. Манифест l04 (переименование позиционных id фигур): diff ⊆ {sha,
+    cache, figures, interact}, содержимое figures == базе по sha, `_strip_t(interact)` с обратным переименованием ==
+    базе; tool/requirements/docker — равны."""
     nb = _nb()
     base = _base_nb()
     cur = _base_cells(nb)
@@ -794,9 +821,10 @@ def test_vis196_01_boundaries():
 
     nb16 = next(COURSE.glob('16*/lecture.ipynb'))
     nb03 = next(COURSE.glob('03*/lecture.ipynb'))
+    nb04 = next(COURSE.glob('04*/lecture.ipynb'))
     changed_lec = sorted(x for x in git('diff', '--name-only', VIS26_BASE, '--', '1. Дизайн и анализ экспериментов').splitlines() if x)
     assert changed_lec == sorted([NB01.relative_to(ROOT).as_posix(), nb16.relative_to(ROOT).as_posix(),
-                                  nb03.relative_to(ROOT).as_posix()]), changed_lec
+                                  nb03.relative_to(ROOT).as_posix(), nb04.relative_to(ROOT).as_posix()]), changed_lec
     frozen = sorted(x for x in git('diff', '--name-only', VIS26_BASE, '--', 'course_viz', 'env', 'design', 'site',
                                    'data', 'figures/runner.py', 'figures/build.py', 'figures/restyle.py',
                                    'figures/restyle_gif.py', 'figures/palette.py', 'research', 'tests/test_B13h.py').splitlines() if x)
@@ -816,19 +844,34 @@ def test_vis196_01_boundaries():
         rel = p.relative_to(ROOT).as_posix()
         b = subprocess.run(['git', 'show', f'{VIS26_BASE}:{rel}'], cwd=ROOT, capture_output=True).stdout
         assert b, rel
-        if p.parent.name in ('l16', 'l03'):
+        if p.parent.name in ('l16', 'l03', 'l04'):
             cur = json.loads(p.read_text(encoding='utf-8'))
             old = json.loads(b.decode('utf-8'))
             diff = sorted(k for k in set(cur) | set(old) if cur.get(k) != old.get(k))
             if p.parent.name == 'l16':
                 assert set(diff) <= {'cache_key', 'notebook_sha256', 'interact'} and \
                     {'cache_key', 'notebook_sha256'} <= set(diff), (rel, diff)
-            else:
+            elif p.parent.name == 'l03':
                 assert diff == ['cache_key', 'notebook_sha256'], (rel, diff)
                 assert cur.get('interact') == old.get('interact') == [], rel
-            for k in ('tool_sha256', 'requirements_sha256', 'docker_image_id', 'figures', 'slug', 'lesson'):
+            else:
+                # l04: переименование позиционных id фигур (c7→c8, c49→c60, c75→c97; interact c15→c18,
+                # c35→c42, c72→c88) — контент байт-в-байт (§Уточнение формана specs/VIS-26-04.md)
+                assert {'cache_key', 'notebook_sha256'} <= set(diff) <= \
+                    {'cache_key', 'notebook_sha256', 'figures', 'interact'}, (rel, diff)
+                m26b = _m26()
+                norm = m26b._norm_l04_for_fp(cur)
+                assert norm['figures'] == old['figures'], rel
+                cur_it = [{k: v for k, v in e.items() if k not in ('t_first', 't_frames')}
+                          for e in norm.get('interact') or []]
+                old_it = [{k: v for k, v in e.items() if k not in ('t_first', 't_frames')}
+                          for e in old.get('interact') or []]
+                assert cur_it == old_it, rel
+            for k in ('tool_sha256', 'requirements_sha256', 'docker_image_id', 'slug', 'lesson'):
                 assert cur.get(k) == old.get(k), (rel, k)
-            nb_cur = nb16 if p.parent.name == 'l16' else nb03
+            if p.parent.name != 'l04':
+                assert cur.get('figures') == old.get('figures'), (rel, 'figures')
+            nb_cur = {'l16': nb16, 'l03': nb03, 'l04': nb04}[p.parent.name]
             assert cur['notebook_sha256'] == hashlib.sha256(nb_cur.read_bytes()).hexdigest(), rel
             figbuild = _mod('fig_build_vis26_01man', FIG / 'build.py')
             key = figbuild._cache_key(cur['notebook_sha256'], cur['requirements_sha256'], cur['tool_sha256'],
@@ -852,8 +895,35 @@ def test_vis196_01_boundaries():
         assert bf.split('/')[-1].replace('c46__', 'c58__') == nf.split('/')[-1], (bf, nf)
         b = subprocess.run(['git', 'show', f'{VIS26_BASE}:{bf}'], cwd=ROOT, capture_output=True).stdout
         assert (ROOT / nf).read_bytes() == b, f'{bf} -> {nf} не байт-в-байт'
-    # превью == генератору
+    # превью == генератору (превью байт-в-байт PKG_BASE; пакет 4 переименовал позиционные id фигур l04
+    # c7→c8, c49→c60, c75→c97 — рендер сверяем по манифесту l04 с именами базы и новыми файлами)
     prev_mod = _mod('bp_vis26_01', FIG / 'viz' / 'build_preview.py')
+    orig_aspect = prev_mod.figure_aspect
+
+    def _norm_pilot():
+        out = []
+        for slug in list(prev_mod.PACKAGE) + list(prev_mod.PILOT):
+            if slug == 'l04':
+                raw_l04 = subprocess.run(['git', 'show', f'{VIS26_BASE}:figures/l04/manifest.json'],
+                                         cwd=ROOT, capture_output=True).stdout
+                mm = json.loads(raw_l04.decode('utf-8'))
+            else:
+                mm = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
+            out.append((slug, mm.get('lesson') or '', mm.get('figures') or []))
+        return out
+
+    def _norm_aspect(p):
+        p = Path(p)
+        if p.parent.name == 'l04' and not p.is_file():
+            name = p.name
+            for old, new in (('c7', 'c8'), ('c49', 'c60'), ('c75', 'c97')):
+                if name.startswith(old + '-'):
+                    name = new + name[len(old):]
+            p = p.parent / name
+        return orig_aspect(p)
+
+    prev_mod.load_pilot = _norm_pilot
+    prev_mod.figure_aspect = _norm_aspect
     assert (FIG / 'viz' / 'preview.html').read_text(encoding='utf-8') == prev_mod.render()
     # assert'ы ре-бейзлайн-узлов не уменьшены
     m26 = _m26()

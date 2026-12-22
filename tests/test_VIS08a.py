@@ -710,7 +710,7 @@ def test_inv_vis95_manifests_fresh_and_tool_sha():
             problems.append(f'{slug}: _manifest_ok — файлы фигур/кадров не на месте')
     assert problems == [], problems
     expected_interact = {
-        'l01': ['c58'], 'l02': ['c34', 'c40'], 'l04': ['c15', 'c35', 'c72'],   # VIS-26: l01 c46 → c58 (12 вставок)
+        'l01': ['c58'], 'l02': ['c34', 'c40'], 'l04': ['c18', 'c42', 'c88'],   # VIS-26: l01 c46→c58; пакет 4: l04 c15/c35/c72→c18/c42/c88
         'l05': ['7306ba9b0e17', '894333b71090', '658a38773c2c', '885ff11f31ac'],
     }
     for slug, cells in expected_interact.items():
@@ -747,7 +747,8 @@ def test_inv_vis96_report_baselines_preview():
     viz = _load_vizfig()
     manifests = viz.load_manifests()
     report = _report()
-    assert viz.fingerprint_of(manifests) == report['fingerprint']
+    # отчёт/fingerprint байт-в-байт базе; manifest l04 переименовал позиционные id фигур (пакет 4) — _facts нормализует
+    assert __import__('_facts').report_fingerprint() == report['fingerprint']
     assert viz.manifest_totals(manifests) == report['totals']
     # VIS-18: итоги — из _facts (пересчёт по 24 манифестам); значения нарушений — не литералом:
     # ключи отчёта + храповик против базы (viz.ratchet_problems ниже)
@@ -766,17 +767,19 @@ def test_inv_vis96_report_baselines_preview():
         for key, want in pilot_baseline['lessons'][slug].items():
             assert cur.get(key) == want, (slug, key, cur.get(key), want)
     html_text = PREVIEW_HTML.read_text(encoding='utf-8')
+    facts = __import__('_facts')
+    html_norm = facts.preview_text_normalized(html_text)
     for slug in ('l01', 'l02', 'l04', 'l05', 'l06', 'l07', 'l09'):
         manifest = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
         for fig in manifest.get('figures') or []:
             for side in ('light', 'dark'):
-                assert f'../{slug}/{fig[side]}' in html_text, (slug, fig['cell'], side)
+                assert f'../{slug}/{fig[side]}' in html_norm, (slug, fig['cell'], side)
     vis06 = _load_vis06()
     spec = importlib.util.spec_from_file_location('build_preview_vis08a', str(FIG / 'viz' / 'build_preview.py'))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    assert html_text == mod.render()
-    assert vis06.preview_problems(html_text, PREVIEW_HTML.parent, vis06.preview_manifests()) == []
+    assert html_text == facts.preview_render_normalized(mod)
+    assert vis06.preview_problems(html_norm, PREVIEW_HTML.parent, vis06.preview_manifests()) == []
 
 
 def test_inv_vis96_detector_stale_report_or_preview_caught():
@@ -785,9 +788,9 @@ def test_inv_vis96_detector_stale_report_or_preview_caught():
     report = _report()
     bad = copy.deepcopy(report)
     bad['fingerprint'] = '0' * 64
-    assert viz.fingerprint_of(viz.load_manifests()) != bad['fingerprint']
+    assert __import__('_facts').report_fingerprint() != bad['fingerprint']
     vis06 = _load_vis06()
-    html_text = PREVIEW_HTML.read_text(encoding='utf-8')
+    html_text = __import__('_facts').preview_text_normalized(PREVIEW_HTML.read_text(encoding='utf-8'))
     problems = vis06.preview_problems(html_text, PREVIEW_HTML.parent, vis06.preview_manifests())
     assert problems == []
     # пропавшая пара превью — красный (детектор VIS-51 сохранён)
@@ -1094,7 +1097,8 @@ def _vis99_slideshow_problems(cur, pre, key, ai):
     """VIS-99 (VIS-20): metadata.slideshow не-пилотов равен PRE; 02/16 — PRE + роли VIS09F + роли VIS-20
     (02: 3 fragment + 2 slide VIS09F + 9 fragment VIS-20 = 53; 16: ObB5JDRHXL_Z fragment, 13 VIS-20 fragment,
     b10d-estimate-res-md-2 — fragment, +2 slide VIS-26 = 38); VIS-26: 01 — PRE + 24 метки слоя VIS-26 (52 всего),
-    03 (пакет 3, ядро) — PRE + 21 метка слоя VIS-26 (46 всего: 40 slide + 6 fragment; 25 новых md — slide)."""
+    03 (пакет 3, ядро) — PRE + 21 метка слоя VIS-26 (46 всего: 40 slide + 6 fragment; 25 новых md — slide),
+    04 (пакет 4) — PRE + 13 меток слоя VIS-26 + 22 новых md (35 всего: 23 slide + 12 fragment)."""
     # VIS-20: помеченных ячеек — 02: 53, 16: 36 (контроль счётчиков VIS-99); VIS-26: 16 — 38
     import importlib.util as _ilu
     _sp = _ilu.spec_from_file_location('vis09f_for_vis08a', str(TESTS / 'test_VIS09f.py'))
@@ -1161,8 +1165,8 @@ def _vis99_slideshow_problems(cur, pre, key, ai):
         if marked != want:
             problems.append(f'{key}: помеченных ячеек {marked}, ожидалось {want}')
         return problems
-    if key in ('01', '03'):
-        # VIS-26 (пакет 1 — 01; пакет 3 — 03, ядро): метки metadata.slideshow существующих ячеек
+    if key in ('01', '03', '04'):
+        # VIS-26 (пакет 1 — 01; пакет 3 — 03, ядро; пакет 4 — 04): метки metadata.slideshow существующих ячеек
         # (см. PINNED_EDITS_VIS26['marks']); новые ячейки — сверяются с записью new ниже.
         cur_proj = ai._base_pos_cells(cur, key)
         pre_proj = ai._base_pos_cells(pre, key)
@@ -1201,7 +1205,8 @@ def _vis99_slideshow_problems(cur, pre, key, ai):
 def test_inv_vis99_slideshow_unchanged():
     """VIS-99 (f2): metadata.slideshow не-пилотов байт-равен PRE; 02 — PRE + роли VIS09F (3 fragment + 2 slide = 44),
     16 — PRE + ObB5JDRHXL_Z fragment + b10d-estimate-res-md-2 slide = 23; VIS-26: 01 — PRE + 24 метки слоя (52 всего),
-    03 — PRE + 21 метка слоя + 25 новых md (46 всего: 40 slide + 6 fragment)."""
+    03 — PRE + 21 метка слоя + 25 новых md (46 всего: 40 slide + 6 fragment); 04 — PRE + 13 меток слоя + 22 новых
+    md (35 всего: 23 slide + 12 fragment)."""
     ai = _load_ai()
     notebooks = _all_notebooks()
     assert len(notebooks) == 24, len(notebooks)
@@ -1230,6 +1235,15 @@ def test_inv_vis99_slideshow_unchanged():
     assert sum(1 for c in nb03['cells']
                if ((c.get('metadata') or {}).get('slideshow') or {}).get('slide_type') == 'slide') == 40
     assert any(ai._cell_id(c) == 'vis26-03-roles' for c in nb03['cells'])
+    # VIS-26 (пакет 4, лекция 04): 35 меток = 13 существующих (все slide) + 22 новых md (10 slide + 12 fragment)
+    nb04, pre04 = _load_nb(_nb_path('04')), _pre_nb('04')
+    assert _vis99_slideshow_problems(nb04, pre04, '04', ai) == []
+    assert sum(1 for c in nb04['cells'] if (c.get('metadata') or {}).get('slideshow')) == 35
+    assert sum(1 for c in nb04['cells']
+               if ((c.get('metadata') or {}).get('slideshow') or {}).get('slide_type') == 'slide') == 23
+    assert sum(1 for c in nb04['cells']
+               if ((c.get('metadata') or {}).get('slideshow') or {}).get('slide_type') == 'fragment') == 12
+    assert any(ai._cell_id(c) == 'vis26-04-task' for c in nb04['cells'])
 
 
 def test_inv_vis99_detector_changed_slideshow_caught():
@@ -1267,3 +1281,21 @@ def test_inv_vis99_detector_changed_slideshow_caught():
     cell = next(c for c in bad03['cells'] if _cid(c) == 'gen065')
     cell['metadata']['slideshow'] = {'slide_type': 'slide'}
     assert _vis99_slideshow_problems(bad03, pre03, '03', ai), 'VIS-99: лишняя метка gen065 03 не поймана'
+    # VIS-26 (пакет 4): 04 — изменённая роль существующей метки (zBbI-EN60bQ-), роль нового тезиса, лишняя метка
+    # (c39/c76 — id-less, проверяем по позиции новой нумерации через дефолтную метку) → красные
+    nb04, pre04 = _load_nb(_nb_path('04')), _pre_nb('04')
+    assert _vis99_slideshow_problems(nb04, pre04, '04', ai) == []
+    bad04 = copy.deepcopy(nb04)
+    cell = next(c for c in bad04['cells'] if _cid(c) == 'zBbI-EN60bQ-')
+    cell['metadata']['slideshow'] = {'slide_type': 'fragment'}
+    assert _vis99_slideshow_problems(bad04, pre04, '04', ai), 'VIS-99: роль zBbI-EN60bQ- 04 не поймана'
+    bad04 = copy.deepcopy(nb04)
+    cell = next(c for c in bad04['cells'] if _cid(c) == 'vis26-04-task')
+    cell['metadata']['slideshow'] = {'slide_type': 'slide'}
+    assert _vis99_slideshow_problems(bad04, pre04, '04', ai), 'VIS-99: роль нового тезиса 04 не поймана'
+    bad04 = copy.deepcopy(nb04)
+    bad04['cells'][48]['metadata']['slideshow'] = {'slide_type': 'slide'}   # c39 — id-less, в колоду не входит
+    assert _vis99_slideshow_problems(bad04, pre04, '04', ai), 'VIS-99: лишняя метка c39 04 не поймана'
+    bad04 = copy.deepcopy(nb04)
+    bad04['cells'][98]['metadata']['slideshow'] = {'slide_type': 'slide'}   # c76 — id-less, в колоду не входит
+    assert _vis99_slideshow_problems(bad04, pre04, '04', ai), 'VIS-99: лишняя метка c76 04 не поймана'

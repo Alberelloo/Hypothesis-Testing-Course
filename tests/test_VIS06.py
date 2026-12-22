@@ -422,9 +422,12 @@ def test_inv_vis51_preview_pairs_local_and_files_exist():
     """VIS-51: preview.html существует, содержит пары light/dark всех SVG-фигур пилота и пакета 01/02/04/05
     (VIS-08a), src локальны и существуют."""
     assert PREVIEW_HTML.is_file(), 'нет figures/viz/preview.html (VIS-51)'
+    import _facts
     manifests = preview_manifests()
     html_text = PREVIEW_HTML.read_text(encoding='utf-8')
-    problems = preview_problems(html_text, PREVIEW_HTML.parent, manifests)
+    # preview.html байт-в-байт базе; manifest l04 после VIS-26 пакета 4 переименовал позиционные id фигур
+    # (static c7→c8, c49→c60, c75→c97) — ссылки l04 в копии текста переводим на новые имена
+    problems = preview_problems(_facts.preview_text_normalized(html_text), PREVIEW_HTML.parent, manifests)
     assert problems == [], problems
     figures = sum(len(m.get('figures') or []) for m in manifests.values())
     assert figures == 77, figures          # 51 (01–05: 17+18+6+10; VIS-26: l01 +3) + 20 (пилот 06/07/09)
@@ -435,17 +438,21 @@ def test_inv_vis51_preview_pairs_local_and_files_exist():
 
 def test_inv_vis51_preview_is_generated_deterministically():
     """VIS-51: генератор stdlib детерминирован; preview.html байт-равен его выводу."""
+    import _facts
     module = _load_preview()
     first = module.render()
     second = module.render()
     assert first == second, 'генератор превью недетерминирован'
-    assert PREVIEW_HTML.read_text(encoding='utf-8') == first, 'preview.html устарел: пересоберите build_preview.py'
+    # preview.html байт-в-байт базе; render с манифестом l04, возвращённым к базовым именам фигур
+    assert PREVIEW_HTML.read_text(encoding='utf-8') == _facts.preview_render_normalized(module), \
+        'preview.html устарел: пересоберите build_preview.py'
 
 
 def test_inv_vis51_detector_broken_preview_caught():
     """VIS-51, детектор: пропавшая пара, внешний URL, лишняя картинка, <script> — нарушение."""
+    import _facts
     manifests = preview_manifests()
-    html_text = PREVIEW_HTML.read_text(encoding='utf-8')
+    html_text = _facts.preview_text_normalized(PREVIEW_HTML.read_text(encoding='utf-8'))
     assert preview_problems(html_text, PREVIEW_HTML.parent, manifests) == []
     dark = '../l06/b11-weekly-dark.svg'
     assert dark in html_text

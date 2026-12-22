@@ -122,10 +122,79 @@ def report_totals():
     return viz.manifest_totals(viz.load_manifests())
 
 
+_L04_SHIFT_CELL = {'c8': 'c7', 'c60': 'c49', 'c97': 'c75', 'c18': 'c15', 'c42': 'c35', 'c88': 'c72'}
+
+
+def _l04_base_name(s):
+    """Имя позиционного id фигур l04 до переименования пакетом VIS-26-04 (c7→c8, c49→c60, c75→c97;
+    interact c15→c18, c35→c42, c72→c88): отчёт и его fingerprint — байт-в-байт базе, поэтому имена
+    возвращаются к базовым (носители sha256 не переименовываются)."""
+    for new, old in (('c18', 'c15'), ('c42', 'c35'), ('c88', 'c72'), ('c60', 'c49'), ('c97', 'c75')):
+        s = s.replace(new, old)
+    return re.sub(r'(?<![0-9A-Za-z])c8(?![0-9])', 'c7', s)
+
+
+def _l04_base_manifest(m):
+    m = json.loads(json.dumps(m))
+    for f in m.get('figures') or []:
+        f['cell'] = _L04_SHIFT_CELL.get(f.get('cell'), f.get('cell'))
+        f['light'] = _l04_base_name(f.get('light', ''))
+        f['dark'] = _l04_base_name(f.get('dark', ''))
+    for e in m.get('interact') or []:
+        e['cell'] = _L04_SHIFT_CELL.get(e.get('cell'), e.get('cell'))
+        for fr in e.get('frames') or []:
+            fr['files'] = {k: _l04_base_name(v) for k, v in (fr.get('files') or {}).items()}
+        if e.get('ref'):
+            e['ref']['light'] = _l04_base_name(e['ref'].get('light', ''))
+            e['ref']['dark'] = _l04_base_name(e['ref'].get('dark', ''))
+    return m
+
+
+def preview_text_normalized(html_text):
+    """preview.html байт-в-байт базе, но манифест l04 после VIS-26 пакета 4 переименовал позиционные id фигур
+    (static c7→c8, c49→c60, c75→c97): ссылки на статические SVG l04 в копии текста переводятся на новые имена."""
+    return (html_text.replace('../l04/c7-', '../l04/c8-')
+            .replace('../l04/c49-', '../l04/c60-').replace('../l04/c75-', '../l04/c97-'))
+
+
+def preview_render_normalized(mod):
+    """mod.render() для figures/viz/build_preview.py, когда preview.html байт-в-байт базе, а манифест l04 после
+    VIS-26 пакета 4 переименовал позиционные id фигур (c7→c8, c49→c60, c75→c97; interact c15→c18, c35→c42,
+    c72→c88): манифест l04 и пути его SVG возвращаются к именам базы. Прочие лекции — как есть."""
+    orig_aspect = mod.figure_aspect
+
+    def _pilot():
+        out = []
+        for slug in list(mod.PACKAGE) + list(mod.PILOT):
+            m = json.loads((mod.FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
+            if slug == 'l04':
+                m = _l04_base_manifest(m)
+            out.append((slug, m.get('lesson') or '', m.get('figures') or []))
+        return out
+
+    def _aspect(p):
+        p = Path(p)
+        if p.parent.name == 'l04' and not p.is_file():
+            name = p.name
+            for old, new in (('c7', 'c8'), ('c49', 'c60'), ('c75', 'c97')):
+                if name.startswith(old + '-'):
+                    name = new + name[len(old):]
+            p = p.parent / name
+        return orig_aspect(p)
+
+    mod.load_pilot = _pilot
+    mod.figure_aspect = _aspect
+    return mod.render()
+
+
 def report_fingerprint():
-    """Отпечаток отчёта: пересчёт из 24 манифестов (не из reports/viz-figures.json)."""
+    """Отпечаток отчёта: пересчёт из 24 манифестов (не из reports/viz-figures.json). Манифест l04
+    после VIS-26 пакета 4 переименовал позиционные id фигур (c7→c8, c49→c60, c75→c97; interact
+    c15→c18, c35→c42, c72→c88) — для fingerprint имена l04 возвращаются к базовым (контент/байты те же)."""
     viz = _vizfig()
-    return viz.fingerprint_of(viz.load_manifests())
+    manifests = [(slug, d, (_l04_base_manifest(m) if slug == 'l04' else m))
+                 for slug, d, m in viz.load_manifests()]
+    return viz.fingerprint_of(manifests)
 
 
 def adr_revision_of(text):

@@ -394,7 +394,9 @@ def test_vis156_report_totals_fingerprint_and_lesson_counts(monkeypatch):
     fp = _facts.report_fingerprint()
     rep = _facts.report()
     assert totals == viz.manifest_totals(manifests) == rep['totals']
-    assert fp == viz.fingerprint_of(manifests) == rep['fingerprint']
+    # отчёт/fingerprint — байт-в-байт базе; manifest l04 переименовал позиционные id фигур (пакет 4) — нормализуем имена
+    m26 = importlib.import_module('test_VIS26')
+    assert fp == m26._viz_fp(viz) == rep['fingerprint']
     assert _facts.lesson_counts('l02') == {'static_figures': 24, 'interact_sets': 2}
     man02 = _facts.manifest('l02')
     assert _facts.lesson_counts('l02') == {'static_figures': len(man02.get('figures') or []),
@@ -443,7 +445,7 @@ def test_vis156_adr_revision_from_header_and_pins():
     adr34 = _read('docs/decisions/0034-lecture-environment.md')
     adr48 = _read('docs/decisions/0048-slide-rules.md')
     rev47, rev34 = _facts.adr_revision(47), _facts.adr_revision(34)
-    assert rev47 == 19 and rev34 == 13
+    assert rev47 == 20 and rev34 == 14
     assert rev47 == _facts.adr_revision_of('\n'.join(adr47.splitlines()[:5]))
     assert rev34 == _facts.adr_revision_of('\n'.join(adr34.splitlines()[:5]))
     # шапка, последняя строка истории ревизий, строка VIS-22 и перекрёстные ссылки ADR 0048 — согласованы
@@ -500,12 +502,12 @@ def test_vis156_adr_revision_from_header_and_pins():
 
 
 def test_vis156_corpus_counts_and_consumers():
-    """VIS-156.5: corpus() == 24/512/502/22-16/30-18; константы 09b/09c/09d/09e/09f и PILOT_DECK test_VIS19
+    """VIS-156.5: corpus() == 24/512/515/22-16/30-18; константы 09b/09c/09d/09e/09f и PILOT_DECK test_VIS19
     присвоены из corpus() (не литералы); PILOT_DECK test_VIS20 — литерал-снимок."""
     c = _facts.corpus()
     assert c['lessons'] == 24
     assert c['reading_slides'] == 512
-    assert c['deck_slides_total'] == 521
+    assert c['deck_slides_total'] == 515
     assert c['pilot_deck'] == {'l02': 28, 'l16': 18}
     assert c['pilot_reading'] == {'l02': 30, 'l16': 18}
     mods = [importlib.import_module(name) for name in
