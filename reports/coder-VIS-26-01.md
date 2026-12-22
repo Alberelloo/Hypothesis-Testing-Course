@@ -191,3 +191,32 @@ VIS-193.01…196.01, слой `PINNED_EDITS_VIS26`, ре-бейзлайн-узл
   `tests/test_B13h.py`, `research/**` — не тронуты.
 - `tests/test_AI_core_untouched.py` все слои (ядро 01–08, ядра 03/07/12/15 не изменены по source; 01 — только
   метки+новые ячейки) зелёный на целевом контуре.
+
+
+## 8. Круг 2 (FIX по отчёту тестера `f32e482`): ENV-16 / VIS-141
+
+**Причина FAIL VIS-195.01:** каскад §5.8 п.9 (ENV-16/VIS-141) не был переякорен. Новые code-схемы l01 стоят
+вплотную после code-ячеек, поэтому ENV-16 даёт две новые группы:
+`l01 g1 [65, 66] = [d2IvLSrQkmOM, vis26-01-fig-ci]` и `l01 g2 [77, 78] = [JTHQL7SAxONi, vis26-01-fig-tboot]`.
+Корпус: было 56 групп / 124 ячейки → стало **57 групп / 126 ячеек** (+2 группы, +4 ячейки).
+
+**Исправлено (инварианты не ослаблены):**
+- `tests/test_ENV06.py::test_ENV16_groups_consistent`: `assert total_groups == 57`, `assert total_cells == 126`;
+  в комментарий-историю добавлена строка VIS-26 с перечислением групп; все структурные проверки групп
+  (`len(g["cells"]) >= 2`, непрерывность индексов, `role/code/solution`, `group`, `slide`) сохранены.
+- `tests/test_VIS15.py::test_inv_vis141_env16_counts`: `(total_g, total_c) == (57, 126)`, `(raw_g, raw_c) == (57, 126)`,
+  литералы `assert total_groups == 57` / `assert total_cells == 126` в `test_ENV06.py`, добавлен пин
+  `groups_by["01"] == [[65, 66], [77, 78]]` (усиление); `test_inv_vis141_detectors`: `base_pair == (57, 126)`,
+  мутант удаления code-ячейки l02 по-прежнему вне пары; синтетика и детекторы VIS-141 не изменены.
+- Мастер `tests/test_VIS26.py`: в `REBASE_NODES` и `allowed_tests` добавлены `tests/test_ENV06.py` и
+  `tests/test_VIS15.py` (раньше мастер видел только число `assert` и пропустил числовой пин).
+- Принят Chrome-храповик тестера `tests/test_VIS26_01.py::test_vis194_01_browser_fill_debt` + `FILL_DEBT_01`
+  (13 слайдов fill < 0,5, минимум 0,186 на слайде 1; over = [], SHRUNK = [], minNonScript = 20).
+- `tests/README.md`: раздел «VIS-26, круг 2».
+
+**Прогоны круга 2 (нативно, TEMP/TMP/TMPDIR=site_out/vis26/tmp):**
+- `tests/test_ENV06.py -q -k "ENV16 or ENV19 or ENV22"`: `7 passed, 5 deselected in 6.65s`.
+- `tests/test_VIS15.py -q`: `14 passed in 30.32s`.
+- `tests/test_VIS26.py tests/test_VIS26_01.py -q`: `9 passed in 22.21s` (включая Chrome-храповик
+  `test_vis194_01_browser_fill_debt` тестера).
+- `tests/test_AI_core_untouched.py -q -k "vis26 or vis25"`: `3 passed, 84 deselected in 7.53s`.

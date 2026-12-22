@@ -748,7 +748,7 @@ REBASE_NODES = [
     'tests/test_VIS19.py', 'tests/test_VIS11.py', 'tests/test_VIS08a.py', 'tests/test_ENV31.py',
     'tests/test_VIS06.py', 'tests/test_VIS07.py', 'tests/test_VIS136.py', 'tests/test_VIS13.py',
     'tests/test_VIS15.py', 'tests/README.md', 'tests/fixtures/viz-figures-baseline.json',
-    'tests/test_VIZ_figures.py',
+    'tests/test_VIZ_figures.py', 'tests/test_ENV06.py',
 ]
 
 
@@ -788,7 +788,7 @@ def test_vis196_master_boundaries(built_site):
         'tests/test_VIS09e.py', 'tests/test_VIS11.py', 'tests/test_VIS08a.py', 'tests/test_ENV31.py',
         'tests/test_VIS07.py', 'tests/test_VIS06.py', 'tests/test_VIS136.py', 'tests/test_VIS13.py',
         'tests/test_VIS15.py', 'tests/README.md', 'tests/fixtures/viz-figures-baseline.json',
-        'tests/test_VIZ_figures.py',
+        'tests/test_VIZ_figures.py', 'tests/test_ENV06.py',
     }
     outside = sorted(x for x in tests_changed if x not in allowed_tests)
     assert outside == [], f'изменены тесты вне §5.8/§5.9: {outside}'

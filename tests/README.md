@@ -725,3 +725,14 @@ HEAD — 0; лёгкий контур зелёный (8 тестов `test_VIS27
   (totals 212/206/1262, layouts 181/36/274/13, герои 13, l01-исключения, реестр 478). Assert'ы не удалены,
   детекторы переякорены на новые факты; список изменённых тестов — §5.8 спеки VIS-26.
 
+### VIS-26, круг 2 (тестер `f32e482`): ENV-16 / VIS-141
+
+- Новые code-схемы l01 стоят вплотную после code-ячеек → две новые группы ENV-16: `l01 g1 [d2IvLSrQkmOM,
+  vis26-01-fig-ci]` (индексы `[65, 66]`) и `g2 [JTHQL7SAxONi, vis26-01-fig-tboot]` (`[77, 78]`). Корпус:
+  **57 групп / 126 ячеек** (было 56/124; +2 группы, +4 ячейки). Переякорены `tests/test_ENV06.py::test_ENV16_groups_consistent`
+  (`assert total_groups == 57`, `assert total_cells == 126` + комментарий) и `tests/test_VIS15.py` (`test_inv_vis141_env16_counts`
+  — `(57, 126)`, raw-пересчёт, литералы 57/126, `groups_by["01"] == [[65, 66], [77, 78]]`; `test_inv_vis141_detectors` —
+  `base_pair == (57, 126)`, мутант по-прежнему вне пары). Инварианты не ослаблены: проверки групп/структуры и
+  детекторы сохранены. Оба файла включены в `REBASE_NODES`/`allowed_tests` мастера `tests/test_VIS26.py`.
+- Chrome-храповик тестера принят: `tests/test_VIS26_01.py::test_vis194_01_browser_fill_debt` + `FILL_DEBT_01`
+  (13 слайдов fill < 0,5, минимум 0,186 на слайде 1; over = [], SHRUNK = [], minNonScript = 20).

@@ -106,8 +106,11 @@ def test_ENV16_groups_consistent(built_site):
     # VIS-09c/09f/135/136 состав групп не меняли → 55 групп и 122 ячейки.
     # Проверено по данным сборки: по корпусу 55 групп и 122 ячейки в группах.
     # VIS-25: в l02 две соседние code-схемы (fig-pyramid, fig-randomization) дали группу [11, 12] → 56/124.
-    assert total_groups == 56
-    assert total_cells == 124
+    # VIS-26 (пакет 1): две новые code-схемы l01 стоят вплотную после code-ячеек — группы
+    # g1 [65, 66] = [d2IvLSrQkmOM, vis26-01-fig-ci] и g2 [77, 78] = [JTHQL7SAxONi, vis26-01-fig-tboot]
+    # (+2 группы, +4 ячейки) → 57 групп / 126 ячеек.
+    assert total_groups == 57
+    assert total_cells == 126
 
 
 def test_ENV16_groups_synthetic():

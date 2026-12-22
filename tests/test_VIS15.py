@@ -11,7 +11,7 @@
         ведущая строка `# @title`; в 02/05 `# @title` на 16-й строке сохраняется в копии, в 10/12 ведущая
         директива удаляется; plot_effects и <details> на месте; ноутбуки и site/build_site.py не изменены;
         детекторы подмены копии/срезания встроенного заголовка/возврата ведущего — красные.
-  VIS-141 (ENV-06/ENV-16)  по бандлу built_site и независимо по сырым ноутбукам — ровно 55 групп / 122 ячейки;
+  VIS-141 (ENV-06/ENV-16)  по бандлу built_site и независимо по сырым ноутбукам — ровно 57 групп / 126 ячеек (VIS-26);
         группы л02 [83, 84, 85], л04 [64, 65]; синтетика: три code подряд → [0, 1, 2], metadata.slideshow
         игнорируется (VIS-83), граница слайда — ATX-заголовок; удаление code-ячейки из группы меняет счётчики;
         test_ENV06.py содержит точные литералы 55/122; test_ENV16_groups_synthetic зелёный.
@@ -491,7 +491,7 @@ def test_inv_vis140_detector_copy_mutations(built_site):
         assert _details_copy_problems(mut), f"{k}: подмена строки кода не поймана"
 
 
-# ---------------------------------------------------------------- VIS-141 (ENV-06/ENV-16: 55 групп / 122 ячейки)
+# ---------------------------------------------------------------- VIS-141 (ENV-06/ENV-16: 57 групп / 126 ячеек, VIS-26)
 
 def _raw_env_totals(env, mutate=None):
     total_g = total_c = 0
@@ -518,7 +518,8 @@ def _raw_env_totals(env, mutate=None):
 
 
 def test_inv_vis141_env16_counts(built_site):
-    """VIS-141: бандл и независимый пересчёт дают 55/122; группы л02/л04; литералы и синтетика ENV-06."""
+    """VIS-141: бандл и независимый пересчёт дают 57/126 (VIS-26: l01 дал группы [65, 66] и [77, 78]); группы
+    л02/л04; литералы и синтетика ENV-06."""
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-1500:]
     env_dir = built_site.out / "env"
     manifest = json.loads((env_dir / "manifest.json").read_text(encoding="utf-8"))
@@ -530,15 +531,16 @@ def test_inv_vis141_env16_counts(built_site):
         assert data["groups"] == l["groups"], l["id"]
         total_g += len(data["groups"])
         total_c += sum(len(g["cells"]) for g in data["groups"])
-    assert (total_g, total_c) == (56, 124), (total_g, total_c)
+    assert (total_g, total_c) == (57, 126), (total_g, total_c)
     (raw_g, raw_c), groups_by, n_lessons = _raw_env_totals(env06.env)
     assert n_lessons == 24, n_lessons
-    assert (raw_g, raw_c) == (56, 124), (raw_g, raw_c)
+    assert (raw_g, raw_c) == (57, 126), (raw_g, raw_c)
     assert groups_by["02"] == [[11, 12], [114, 115, 116]], groups_by["02"]
     assert groups_by["04"] == [[64, 65]], groups_by["04"]
+    assert groups_by["01"] == [[65, 66], [77, 78]], groups_by["01"]   # VIS-26: [d2IvLSrQkmOM, fig-ci], [JTHQL7SAxONi, fig-tboot]
     env06_src = (TESTS / "test_ENV06.py").read_text(encoding="utf-8")
-    assert "assert total_groups == 56" in env06_src
-    assert "assert total_cells == 124" in env06_src
+    assert "assert total_groups == 57" in env06_src
+    assert "assert total_cells == 126" in env06_src
     env06.test_ENV16_groups_synthetic()
 
 
@@ -577,7 +579,7 @@ def test_inv_vis141_detectors():
     assert d_with["groups"][0]["cells"] == [0, 1, 2]
 
     base_pair, base_groups, _ = _raw_env_totals(env)
-    assert base_pair == (56, 124)
+    assert base_pair == (57, 126)
     assert base_groups["02"] == [[11, 12], [114, 115, 116]]
 
     def drop_middle(num, nb):
@@ -587,7 +589,7 @@ def test_inv_vis141_detectors():
         return nb
 
     mut_pair, _, _ = _raw_env_totals(env, drop_middle)
-    assert mut_pair != base_pair and mut_pair != (56, 124), mut_pair
+    assert mut_pair != base_pair and mut_pair != (57, 126), mut_pair
 
 
 # ---------------------------------------------------------------- VIS-142 (границы и стражи)
