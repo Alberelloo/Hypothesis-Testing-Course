@@ -423,7 +423,7 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
                          and all(b.get(k) == h.get(k) for k in set(b) | set(h)
                                  if k not in ("source", "metadata")))
             if not base_like:   # нетронутая копия базы проходит критерий 1, как прежде
-                errs += _vis26_state_errors(label, key, rid, b, h, vis26)
+                errs += _vis26_state_errors(label, key, rid, b, h, vis26, levels=levels)
                 continue   # VIS-26: приоритет над VIS-25/VIS22/VIS20/VIS17/VIS08A/VIS09F/VIS09C/ENV-43
         vis25 = _pinned_vis25_cell_rec(key, i, cid)
         if vis25 is not None and has_vis25:
@@ -3304,15 +3304,15 @@ def _vis26_expected_meta(b: dict, rec: dict | None) -> dict:
     return bm
 
 
-def _vis26_source_ok(key: str, rid: str, b: dict, h: dict) -> bool:
+def _vis26_source_ok(key: str, rid: str, b: dict, h: dict, levels: bool = True) -> bool:
     """source существующей ячейки VIS-26: каким был до VIS-26 — база, зарегистрированное состояние старших слоёв
     либо состояние, которое ENV-09 и так разрешала (code: добавленные строки `seed=SEED`; markdown: только числа;
-    ENV-40: уровень заголовка)."""
+    ENV-40: уровень заголовка — только при допуске levels)."""
     if _src(h) == _src(b):
         return True
     if _vis09f_source_ok(key, rid, b, h):
         return True
-    if (key, rid) in HEADING_EDITS and _releveled(b, h):
+    if levels and (key, rid) in HEADING_EDITS and _releveled(b, h):
         return True
     if b.get("cell_type") == h.get("cell_type") == "code":
         return not _code_source_errors(b, h, False, True)
@@ -3321,16 +3321,22 @@ def _vis26_source_ok(key: str, rid: str, b: dict, h: dict) -> bool:
     return False
 
 
-def _vis26_state_errors(label: str, key: str, rid: str, b: dict, h: dict, rec: dict) -> list[str]:
+def _vis26_state_errors(label: str, key: str, rid: str, b: dict, h: dict, rec: dict,
+                        levels: bool = True) -> list[str]:
     """Правило состояния записанной существующей ячейки VIS-26 (пустой список = норма): metadata = база +
-    зарегистрированный slideshow; source не меняется относительно состояния до VIS-26; прочее равно базе."""
+    зарегистрированный slideshow; source не меняется относительно состояния до VIS-26; прочее равно базе.
+    Сообщения — те же, что у общего пути ENV-09 (детекторы старших слоёв не ослаблены)."""
     errs: list[str] = []
     if (h.get('metadata') or {}) != _vis26_expected_meta(b, rec):
-        errs.append(f'{label}: metadata не совпадает с зарегистрированным {VIS26_TASK}')
-    if not _vis26_source_ok(key, rid, b, h):
-        errs.append(f'{label}: source изменён')
+        errs.append(f'{label}: metadata изменён')
+    if not _vis26_source_ok(key, rid, b, h, levels):
+        if b.get('cell_type') == h.get('cell_type') == 'code':
+            code_errs = _code_source_errors(b, h, False, key not in ADR_CORE)
+            errs += [f'{label}: {e}' for e in code_errs] or [f'{label}: source изменён']
+        else:
+            errs.append(f'{label}: source изменён вне чисел')
     if b.get('cell_type') != h.get('cell_type'):
-        errs.append(f'{label}: тип изменён')
+        errs.append(f'{label}: cell_type изменён')
     if _cell_id(b) != _cell_id(h):
         errs.append(f'{label}: id изменён')
     errs += [f'{label}: {k} изменён' for k in sorted(set(b) | set(h))
@@ -5703,14 +5709,15 @@ def test_neg_env09_markdown_only_numbers(base, lec_pristine, tmp_path):
     (л03/8, л03/30 — слой ENV-42a) под мутацию не берутся: в них числа менять тоже нельзя (test_neg_env42a_pinned_detectors).
     ENV-46: так же не берутся записанные ячейки анимаций (PINNED_EDITS_46) — их `source` сверяется по sha256.
     ENV-67: так же не берутся ячейка gen067 л03 и новые ячейки «## Источники» (PINNED_EDITS_67/_67_NEW) — sha256,
-    их мутации проверяет test_env67_pinned_layer_guards."""
+    VIS-26: новые markdown-ячейки л01 (PINNED_EDITS_VIS26["new"]) — sha256; их проверяет слой VIS-26."""
     for key in ENV09_LECTURES:
         def md_cells(nb):
             return [c for i, c in enumerate(nb["cells"])
                     if c["cell_type"] == "markdown" and re.search(r"\d", _src(c))
                     and (key, _cell_id(c)) not in PINNED_ALL
                     and (key, _cell_id(c) or f"#{i}") not in PINNED_EDITS_46["cells"]
-                    and (key, _cell_id(c)) not in PINNED_EDITS_67 and (key, _cell_id(c)) not in PINNED_EDITS_67_NEW]
+                    and (key, _cell_id(c)) not in PINNED_EDITS_67 and (key, _cell_id(c)) not in PINNED_EDITS_67_NEW
+                    and _cell_id(c) not in {cid for _, cid in PINNED_EDITS_VIS26["new"]}]   # VIS-26: новые md — sha256
 
         def nums(nb):
             for c in md_cells(nb):

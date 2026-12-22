@@ -49,7 +49,7 @@ KNOWN_TWINS = {
     ("l15", "gen031"): ("gen030", "above"),
 }
 # Похожие, но НЕ равные байт в байт пары: остаются на экране.
-NEAR_MISSES = [("l01", "c48"), ("l02", "E2tV7JY0ibGs"), ("l12", "gen011"),
+NEAR_MISSES = [("l01", "c60"), ("l02", "E2tV7JY0ibGs"), ("l12", "gen011"),
                ("l12", "gen024"), ("l13", "gen011")]
 TWIN_LESSON, TWIN_CELL, TWIN_SOURCE = "l12", 17, 15   # «Статичная версия при ICC 0.02» == кадр gen015
 INTERACT_NO_TWINS = "l04"  # interact есть (в т.ч. c35 — interact, не фигура), дублей нет: контроль «ниже» не выдумывается
