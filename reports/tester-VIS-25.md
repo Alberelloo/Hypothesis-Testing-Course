@@ -361,4 +361,37 @@ Windows в `test_AI_core_untouched.py` + 15 исправленных каска�
    `design/build_tokens.py --check` OK.
 
 ---
-*Дополнение (логи прогонов после коммита тестовых правок и отчёта) — см. ниже.*
+
+## 7. Дополнение: прогоны после коммита тестовых правок
+
+Коммит `1ad9d3e` (`VIS-25: тесты VIS-187…VIS-192 и отчёт тестера`): `tests/test_VIS25.py`, `tests/README.md`,
+`reports/tester-VIS-25.md`; `git status` чистый. Повторные прогоны на чистом дереве:
+
+**Нативно `tests/test_VIS25.py -q -m "not slow and not aggregator"` (Chrome, 28 слайдов):**
+```
+FAILED tests/test_VIS25.py::test_vis192_boundaries_registry_adr - AssertionEr...
+1 failed, 5 passed in 20.84s
+```
+(дословный текст ошибки тот же: `AssertionError: дифф VIS-25 вне §4: ['tests/test_ENV06.py', 'tests/test_VIS06.py']`;
+лог `site_out/vis25/tester/test-vis25-native-post.log`.)
+
+**Нативно `tests/test_VIS18.py tests/test_ENV01.py -q -m "not slow and not aggregator"`:**
+```
+.................................................                        [100%]
+49 passed in 89.91s (0:01:29)
+```
+(артефакт грязного дерева из п.5 исчез: `test_vis158_diff_within_spec_and_required_paths` зелёный;
+лог `site_out/vis25/tester/vis18-env01-native-post.log`.)
+
+**Docker `course-tests:latest` (`test_VIS25.py test_VIS18.py test_ENV01.py`, `-m "not slow and not aggregator"`):**
+```
+FAILED tests/test_VIS25.py::test_vis192_boundaries_registry_adr - AssertionEr...
+SKIPPED [1] tests/test_VIS25.py:740: нет headless-браузера
+1 failed, 53 passed, 1 skipped in 231.99s (0:03:51)
+```
+Единственный FAIL — реальная находка §4 (`test_ENV06.py`/`test_VIS06.py`); `test_VIS18.py` и `test_ENV01.py`
+зелёные; skip — `test_vis191` без headless-браузера в контейнере (Chrome-часть подтверждена нативно).
+Лог `site_out/vis25/tester/docker-vis25-vis18-env01-post.log`.
+
+После прогонов: каталогов `tmp*` в корне нет; процессов `python -m http.server 8010` нет (штатные 8765 не
+трогались); рабочее дерево чистое.
