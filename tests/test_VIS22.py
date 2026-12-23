@@ -1270,7 +1270,8 @@ def test_vis182_cascade_boundaries_adr():
             if rec24 is not None:
                 # VIS-24: source χ²-ячейки JNAjYPDtFpqr изменён (figsize 21.5, легенды после tight_layout, кегли);
                 # outputs/execution_count/metadata не тронуты — sha закреплён записью VIS-24.
-                assert diff == {'source'}, (key, cid, sorted(diff))
+                # outputs l02[110] почищены VIS-27 (3 → 2: tqdm-шум) — здесь допускаем outputs, source строго по sha
+                assert diff <= {'source', 'outputs'}, (key, cid, sorted(diff))
                 assert hashlib.sha256(_src(h).encode('utf-8')).hexdigest() == rec24['sha256'], (key, cid)
                 continue
             rec = ai.PINNED_EDITS_VIS25['cells'].get((key, cid))
