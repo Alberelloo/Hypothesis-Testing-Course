@@ -65,7 +65,7 @@ PREVIEW_SHA = 'c1191e8bb83960e192fd40ff61d58c1391b1f973494b89bfeec9b8fc560d4a51'
 REPORT_FP = 'e65132cd7c1277b73207080f0adebe4aaa624534897d397e02cb6851e3b7dc6e'   # VIS-21: fingerprint после перевыгонки
 BASELINE_SHA = 'b4bd6b8c638b79b4baf894ef0d85021537e1bd4997c899a3f71461a76460f07f'   # VIS-21: after == 'VIS-21'
 ACCOUNTING_PATHS = ('IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md')   # закрытие — форман
-EXPECTED_LAYOUTS = {'title': 151, 'columns': 30, 'text': 308, 'hero': 19}
+EXPECTED_LAYOUTS = {'title': 149, 'columns': 28, 'text': 306, 'hero': 19}
 EXPECTED_HEROES = [
     ('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'),
     ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'), ('l02', 3, 'vis25-02-fig-pyramid'),
@@ -281,7 +281,7 @@ def test_vis185_layout_hero_deck_unchanged(built_site):
     for dd in datas.values():
         for s in dd['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == EXPECTED_LAYOUTS and sum(layouts.values()) == 508, layouts
+    assert layouts == EXPECTED_LAYOUTS and sum(layouts.values()) == 502, layouts
     assert v16._hero_list(datas, build) == EXPECTED_HEROES
     for slug, dd in datas.items():
         rec = v19._recompute_layouts(dd, build)
@@ -360,7 +360,7 @@ def test_vis186_manifest_l02_fresh_only_chi2_changed():
             if old is not None:
                 assert (FIG / 'l02' / name).read_bytes() == old, rel
     for p in sorted(FIG.glob('*/manifest.json')):
-        if p.parent.name in ('l02', 'l01', 'l08', 'l15', 'p3', 'l03', 'l04', 'l05', 'l06', 'l07'):
+        if p.parent.name in ('l02', 'l01', 'l08', 'l15', 'p3', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09'):
             continue   # VIS-21: l01/l08/l15/p3 перевыгнаны; VIS-26: l03–l07 перевыгнаны штатно (состояние — tests/test_VIS26*.py)
         rel = p.relative_to(ROOT).as_posix()
         assert p.read_bytes() == _git_bytes(BASE, rel), rel
@@ -474,8 +474,10 @@ ALLOWED_RX = [
     r'^reports/(coder|tester|reviewer)-VIS-26.*\.md$', r'^reports/cycles/VIS-26.*\.json$',
     r'^1\. Дизайн и анализ экспериментов/07\.[^/]+/lecture\.ipynb$',
     r'^figures/l07/manifest\.json$',
+    r'^1\. Дизайн и анализ экспериментов/09\.[^/]+/lecture\.ipynb$',
+    r'^figures/l09/manifest\.json$',
     r'^docs/decisions/(?:0034-lecture-environment|0049-slides-only-layer)\.md$',
-    r'^tests/(?:test_VIS09b|test_VIS09e|test_VIS11|test_VIS19|test_VIS20|test_VIS28)\.py$',
+    r'^tests/(?:test_VIS09b|test_VIS09d|test_VIS09e|test_VIS11|test_VIS13|test_VIS19|test_VIS20|test_VIS28|test_ENV06|test_ENV40|test_ENV67|test_ENV31|test_ENV33|test_ENV57c)\.py$',
 ]
 FROZEN_PATHS = [
     'figures/runner.py', 'figures/restyle.py', 'figures/restyle_gif.py', 'figures/fix_dark_svg.py',
@@ -561,7 +563,7 @@ def test_vis186_boundaries_only_vis24_paths():
     assert _sha_bytes(''.join(m['source']).encode('utf-8')) != VIS24_CELL_SHA, 'мутант source VIS-24 не пойман'
     # ADR 0047: VIS-21 поднял ревизию до 24 (D4-аддендум); факт VIS-24 в аддендуме D3 сохранён
     adr = ADR47.read_text(encoding='utf-8')
-    assert 'ревизия 25' in '\n'.join(adr.splitlines()[:5])
+    assert 'ревизия 26' in '\n'.join(adr.splitlines()[:5])
     assert 'VIS-24' in adr
     assert 'tests/test_VIS24.py' in _read('tests/README.md')
 

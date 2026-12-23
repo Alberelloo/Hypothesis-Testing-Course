@@ -242,7 +242,7 @@ def test_inv_vis143_manifests_fresh_and_verify_clean():
         base_m = json.loads(_git_text(BASE, f'figures/{slug}/manifest.json'))
         assert m.get('requirements_sha256') == base_m.get('requirements_sha256'), slug
         assert m.get('docker_image_id') == base_m.get('docker_image_id'), slug
-        if slug not in ('l01', 'l02', 'l16', 'l03', 'l04', 'l05', 'l06', 'l07', 'l10', 'l17',
+        if slug not in ('l01', 'l02', 'l16', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10', 'l17',
                         'l08', 'l15', 'p3'):
             # VIS-20: ноутбуки 02/16 переделаны; VIS-17: 06/10/17; VIS-26: 01 (пакет 1), 03 (пакет 3), 04 (пакет 4);
             # VIS-21: 08/15/П3 (чернила аннотаций; их состояние — tests/test_VIS21.py) —
@@ -526,19 +526,20 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     build = _load_env_build()
     tokens = _slide_tokens()
     assert sum(l['slides'] for l in manifest['lessons']) == 512
-    assert sum(l['deck_slides'] for l in manifest['lessons']) == 508
+    assert sum(l['deck_slides'] for l in manifest['lessons']) == 502
     by_slug = {l['slug']: l for l in manifest['lessons']}
     assert by_slug['l02']['deck_slides'] == 28 and by_slug['l16']['deck_slides'] == 18
     assert by_slug['l03']['deck_slides'] == 40 and by_slug['l04']['deck_slides'] == 23
     assert by_slug['l05']['deck_slides'] == 20 + 6 and by_slug['l06']['deck_slides'] == 27
     assert by_slug['l07']['deck_slides'] == 21
-    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 508
+    assert by_slug['l09']['deck_slides'] == 11
+    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 502
     assert _layout_problems(datas, build, tokens) == [], _layout_problems(datas, build, tokens)[:10]
     layouts = {}
     for s in (s for d in datas.values() for s in (d.get('deck') or {}).get('slides') or []):
         layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
-    assert layouts == {'title': 151, 'columns': 30, 'text': 308, 'hero': 19}, layouts
-    assert sum(layouts.values()) == 508
+    assert layouts == {'title': 149, 'columns': 28, 'text': 306, 'hero': 19}, layouts
+    assert sum(layouts.values()) == 502
     heroes = _hero_list(datas, build)
     assert heroes == [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
                       ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
@@ -648,8 +649,8 @@ def test_inv_vis147_detectors_hero_mutants(built_site):
 VIS16_ALLOWED_RX = [
     # VIS-30 (specs/VIS-30.md §10.3): slides-only слой; пути белого списка VIS-30
     r'^specs/VIS-30\.md$', r'^env/build\.py$', r'^env/js/deck\.js$',
-    r'^1\. Дизайн и анализ экспериментов/(?:01|02|03|04|05|06|07|16)\.[^/]+/lecture\.ipynb$',
-    r'^figures/l(?:01|02|03|04|05|06|07|16)/manifest\.json$',
+    r'^1\. Дизайн и анализ экспериментов/(?:01|02|03|04|05|06|07|09|16)\.[^/]+/lecture\.ipynb$',
+    r'^figures/l(?:01|02|03|04|05|06|07|09|16)/manifest\.json$',
     r'^docs/decisions/0049-slides-only-layer\.md$',
     r'^tests/(?:test_VIS30|test_VIS25|test_VIS26|test_VIS26_01|test_VIS26_16|test_VIS26_03|test_VIS26_04|test_VIS26_05|test_VIS26_06|test_AI_core_untouched|test_VIS09c|test_VIS09f|test_VIS20|test_VIS27|test_VIS11|test_VIS13|test_VIS16|test_VIS17|test_VIS18|test_VIS19|test_VIS22|test_VIS08a|test_ENV01|test_ENV06|test_ENV40|test_ENV67|allowlist_registry|_facts)\.py$',
     r'^tests/README\.md$', r'^tests/viz-figures-config\.json$',
@@ -691,11 +692,11 @@ VIS16_ALLOWED_RX = [
     r'^IMPROVEMENT-BACKLOG\.md$',
     r'^docs/PROGRESS\.md$',
     # VIS-26 (пакеты 1–6): ноутбуки 01/03/04/05/06, манифесты l01/l03/l04/l05/l06, тесты/отчёты/спеки VIS-26
-    r'^1\. Дизайн и анализ экспериментов/(?:01|03|04|05|06|07)\.[^/]+/lecture\.ipynb$',
-    r'^tests/test_VIS26(?:_01|_16|_03|_04|_05|_06|_07)?\.py$',
-    r'^specs/VIS-26(?:-16|-03|-04|-05|-06|-07)?\.md$',
-    r'^reports/(?:coder|tester|reviewer)-VIS-26(?:-16|-03|-04|-05|-06|-07)?\.md$',
-    r'^reports/cycles/VIS-26(?:-16|-03|-04|-05|-06|-07)?-.*\.json$',
+    r'^1\. Дизайн и анализ экспериментов/(?:01|03|04|05|06|07|09)\.[^/]+/lecture\.ipynb$',
+    r'^tests/test_VIS26(?:_01|_16|_03|_04|_05|_06|_07|_09)?\.py$',
+    r'^specs/VIS-26(?:-16|-03|-04|-05|-06|-07|-09)?\.md$',
+    r'^reports/(?:coder|tester|reviewer)-VIS-26(?:-16|-03|-04|-05|-06|-07|-09)?\.md$',
+    r'^reports/cycles/VIS-26(?:-16|-03|-04|-05|-06|-07|-09)?-.*\.json$',
     r'^tests/test_B04\.py$', r'^tests/test_Q11\.py$',
     r'^tests/test_VIS27\.py$', r'^tests/test_VIS28\.py$', r'^tests/test_V15\.py$',
     # VIS-24: χ²-фигура 02 JNAjYPDtFpqr (figsize/легенды/кегли) и каскад ре-бейзлайнов
@@ -705,6 +706,8 @@ VIS16_ALLOWED_RX = [
     r'^specs/VIS-21.*\.md$', r'^tests/test_VIS21.*\.py$',
     r'^reports/(?:coder|tester|reviewer)-VIS-21.*\.md$', r'^reports/cycles/VIS-21.*\.json$',
     r'^1\. Дизайн и анализ экспериментов/(?:08|15|П3)\.[^/]+/(?:lecture|practice)\.ipynb$',
+    # VIS-26, пакет 9: ре-бейзлайн каскада (09 marked)
+    r'^tests/(?:test_ENV31|test_ENV33|test_ENV57c|test_VIS09d|test_VIS30|test_VIS29|test_VIS21|test_VIS23|test_VIS24)\.py$',
 ]
 GUARD_ALLOWED = {
     'tests/test_ENV01.py': {'var:ALLOWED_RX', 'fn:test_ENV4_notes_skip_have_no_source',   # VIS-30: skip+slides_only не в чтении
@@ -949,6 +952,8 @@ def test_inv_vis148_boundaries_and_frozen_areas():
             continue   # VIS-26 (пакет 5): ноутбук 05 — метки/21 новых md, слой PINNED_EDITS_VIS26
         if key == '07':
             continue   # VIS-26 (пакет 7, ядро): ноутбук 07 — 14 меток/19 slides-only md, слой PINNED_EDITS_VIS26
+        if key == '09':
+            continue   # VIS-26 (пакет 9): ноутбук 09 — 9 меток/9 slides-only md, слой PINNED_EDITS_VIS26
         if key in ('08', '15', 'П3'):
             continue   # VIS-21: source-ячейки 08/15/П3 — чернила аннотаций (состояние — tests/test_VIS21.py)
         assert _equal_base_bytes(rel, path.read_bytes()), rel

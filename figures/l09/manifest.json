@@ -1,7 +1,7 @@
 {
  "slug": "l09",
  "lesson": "09. Последовательное тестирование",
- "notebook_sha256": "0cd7233b17196ae17c74a0dc9586e513650daa4307ecca222c135f2720d02726",
+ "notebook_sha256": "5f86d07a28efcf9ad145574e94844c1e4f3b8a1bb3636ec6d9c93adba9ddf2fd",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -512,8 +512,8 @@
     }
    },
    "first_text": "",
-   "t_first": 2.0386464050025097,
-   "t_frames": 32.10313993899763,
+   "t_first": 2.650729569000003,
+   "t_frames": 41.18088637299999,
    "params": [
     {
      "name": "looks",
@@ -688,8 +688,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.2022153040015837,
-   "t_frames": 4.012079544998414,
+   "t_first": 2.368670812000005,
+   "t_frames": 5.587225557000011,
    "params": [
     {
      "name": "spending",
@@ -833,8 +833,8 @@
     }
    },
    "first_text": "Метод: горизонталь (Подглядывание без поправки)\nПересечение границы на доле данных 0.5: экономия 50.0%\nFPR на A/A: 0.194; средний размер при MDE: 50.1% плана\n",
-   "t_first": 2.862942326999473,
-   "t_frames": 4.046887865999452,
+   "t_first": 6.314263222999983,
+   "t_frames": 7.633368101000002,
    "params": [
     {
      "name": "method",
@@ -846,5 +846,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "076f3496800b9698427e9ec3f3de50abc6de7eed68825710172d274a6c53f0f8"
+ "cache_key": "51478fe6d228884ede7d616d88f158215646ddf9e7d41e93d8a4929195a16230"
 }

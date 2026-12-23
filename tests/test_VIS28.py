@@ -585,7 +585,7 @@ def test_vis200_counters(built_site):
     man = json.loads((env_dir / "manifest.json").read_text(encoding="utf-8"))
     assert len(man["lessons"]) == 24
     assert sum(l["slides"] for l in man["lessons"]) == 512
-    assert sum(l["deck_slides"] for l in man["lessons"]) == 508
+    assert sum(l["deck_slides"] for l in man["lessons"]) == 502
     assert len(list((env_dir / "data").glob("*.json"))) == 24
     assert len(SLUGS) == 24
 

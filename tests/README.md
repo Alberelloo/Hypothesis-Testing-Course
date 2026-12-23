@@ -941,6 +941,37 @@ HEAD — 0; лёгкий контур зелёный (8 тестов `test_VIS27
   508/151/308/30/19/1958, l07-исключения manifest, VIS-17 skip 07, VIS-99 ветка 07/33 метки), `tests/README.md`.
 - ADR: 0047 рев. 25, 0034 рев. 18, 0048 — подраздел «VIS-26, пакет 7 — лекция 07», 0049 — дополнение. Allowlist 506 без изменений.
 
+## VIS-26, пакет 9 (лекция 09 «Последовательное тестирование», не ядро)
+
+- `tests/test_VIS26_09.py` — пакетные VIS-193.09…VIS-196.09: TOC 09 — 17 пунктов (H1 1 + H2 9 + H3 3 + H4 4;
+  12 блоков H2/H3 = 10 требуемых + 2 служ.: «Библиотеки» i=1; «Источники» i=53); покрытие 10/10; колода 11 слайдов
+  (2 title + 9 text + 0 columns + 0 hero), 8 секций, 63 ячейки, 18 меток (11 slide + 7 fragment; 9 существующих: все
+  slide; 9 новых md: 2 slide + 7 fragment, slides-only `only: true`), 54 существующих + 9 новых md; `vis26-09-*` ==
+  `specs/VIS-26-09.md` §4 дословно (sha/tc/bold-лид у slide/без ATX/4–5 пунктов/якорь `after`); `NUM_SOURCES` — 70
+  токенов → `source + outputs` базовых ячеек; в колоде 0 фигур и 0 code-ячеек (7 static: 6 SVG-пар + 1 heavy PNG-пара,
+  и 3 interact — остаются в чтении), героев 09 нет; 2 блока покрыты новыми md-слайдами (title): «Запас выборки и отчёт
+  после остановки» (`vis26-09-reserve`) и «Что отчитывать после остановки» (`vis26-09-after-stop`); тяжёлые
+  `b16-reserve-md` (1620) и `b16-after-stop-md` (1630), служебные `2KrY1cUtOPUB`/`l09-sources` в колоду не входят;
+  чтение 09 не меняется (17 слайдов, TOC 17 пунктов, 12 блоков; ENV-06 групп 09 нет), new md — только slides-only;
+  слайд 10 = `b16-conclusion` (layout title); `l09-sources` последняя, `b16-conclusion` предпоследняя (ENV-67).
+- Слой `PINNED_EDITS_VIS26`: `VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07', '09']`, cells {}, marks 118
+  (24 у 01 + 21 у 03 + 13 у 04 + 19 у 05 + 18 у 06 + 14 у 07 + 9 у 09), new 151 (148 md + 3 code:
+  28+2+25+22+21+25+19+9), `INSERTED_CELL_IDS` +9; 09 — не ядро (вне CORE_KEYS/ADR_CORE; в слое только `{'03','07'}`
+  из ADR_CORE), 54 существующие ячейки байт-в-байт; guard/negative-детекторы 09 (снятие метки `p1`, подмена sha
+  `vis26-09-compare`, сдвиг `vis26-09-reserve`, лишняя метка `2KrY1cUtOPUB`, лишний md, удаление id из
+  `INSERTED_CELL_IDS`).
+- Манифест l09 перевыгнан штатно (`figures/build.py --lesson 09`, Docker `course-tests`): 7 figures / 3 interact
+  (29 кадров); изменились только `notebook_sha256` (`5f86d07a…f2fd`), `cache_key` (`51478fe6…6230`) и тайминги
+  interact; figures (имена `cell` — устойчивые id, переименований нет), 13 static-файлов, 29 кадров interact,
+  `numbers.md`, `reports/viz-figures.json` (sha `2e74d426…e9f7`), baseline (`b4bd6b8c…07f`), preview (sha
+  `c1191e8b…4a51`), fingerprint `e65132cd…dc6e`, `tool_sha256` (`732dc7b6…1458`) — байт-в-байт `PKG_BASE='402dcfd7'`.
+- Chrome-замер 09 (1280×900): 11 слайдов, layouts 2/9/0/0, over = ∅, `SHRUNK_OK_09 = {}` (body 32px, title 48px),
+  `FILL_DEBT_09` — 5 не-title слайдов `{1, 2, 3, 4, 5}`, минимум 0.405 на слайде 1, `minNonScript = 20`,
+  `bodyClientWidth = 1824`, dots 11, «N / 11», block-label == section; пилотные реестры 02/16 не расширены.
+- Корпус после пакета 9: чтение 512, колода 502, ячеек 1967, меток 369, slides-only 196, layouts 149/306/28/19,
+  героев 19, `VIS26_DONE` — 9 лекций (+09), `VIS26_DEBT` 8/116, ADR 0047 рев. 26 / 0034 рев. 19.
+- ADR: 0047 рев. 26, 0034 рев. 19, 0048 — подраздел «VIS-26, пакет 9 — лекция 09», 0049 — дополнение. Allowlist 506 без изменений.
+
 ## VIS-30 — текст чтения = оригинальные ноутбуки; тезисы слайдов = slides-only слой
 
 **Механизм (вариант A, ADR 0049):** у ячейки-тезиса `metadata.slideshow = {"slide_type": ..., "only": true}`.

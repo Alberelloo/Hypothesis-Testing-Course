@@ -1201,7 +1201,7 @@ def _vis99_slideshow_problems(cur, pre, key, ai):
         if marked != want:
             problems.append(f'{key}: помеченных ячеек {marked}, ожидалось {want}')
         return problems
-    if key in ('01', '03', '04', '05', '06', '07'):
+    if key in ('01', '03', '04', '05', '06', '07', '09'):
         # VIS-26 (пакет 1 — 01; пакет 3 — 03, ядро; пакет 4 — 04; пакет 5 — 05; пакет 6 — 06): метки metadata.slideshow существующих ячеек
         # (см. PINNED_EDITS_VIS26['marks']); новые ячейки — сверяются с записью new ниже.
         cur_proj = ai._base_pos_cells(cur, key)
@@ -1323,6 +1323,17 @@ def test_inv_vis99_slideshow_unchanged():
     assert sum(1 for c in nb07['cells']
                if ((c.get('metadata') or {}).get('slideshow') or {}).get('only') is True) == 19
     assert any(ai._cell_id(c) == 'vis26-07-classic' for c in nb07['cells'])
+    # VIS-26 (пакет 9, лекция 09 — не ядро): 18 меток = 9 существующих (все slide) + 9 новых md (2 slide + 7 fragment)
+    nb09, pre09 = _load_nb(_nb_path('09')), _pre_nb('09')
+    assert _vis99_slideshow_problems(nb09, pre09, '09', ai) == []
+    assert sum(1 for c in nb09['cells'] if (c.get('metadata') or {}).get('slideshow')) == 18
+    assert sum(1 for c in nb09['cells']
+               if ((c.get('metadata') or {}).get('slideshow') or {}).get('slide_type') == 'slide') == 11
+    assert sum(1 for c in nb09['cells']
+               if ((c.get('metadata') or {}).get('slideshow') or {}).get('slide_type') == 'fragment') == 7
+    assert sum(1 for c in nb09['cells']
+               if ((c.get('metadata') or {}).get('slideshow') or {}).get('only') is True) == 9
+    assert any(ai._cell_id(c) == 'vis26-09-compare' for c in nb09['cells'])
 
 
 def test_inv_vis99_detector_changed_slideshow_caught():
@@ -1414,3 +1425,19 @@ def test_inv_vis99_detector_changed_slideshow_caught():
     cell = next(c for c in bad06['cells'] if _cid(c) == 'l06-sources')
     cell['metadata']['slideshow'] = {'slide_type': 'slide'}
     assert _vis99_slideshow_problems(bad06, pre06, '06', ai), 'VIS-99: лишняя метка l06-sources 06 не поймана'
+    # VIS-26 (пакет 9): 09 — изменённая роль существующей метки (p1), роль нового тезиса (vis26-09-compare),
+    # лишняя метка служебной (2KrY1cUtOPUB) → красные
+    nb09, pre09 = _load_nb(_nb_path('09')), _pre_nb('09')
+    assert _vis99_slideshow_problems(nb09, pre09, '09', ai) == []
+    bad09 = copy.deepcopy(nb09)
+    cell = next(c for c in bad09['cells'] if _cid(c) == 'p1')
+    cell['metadata']['slideshow'] = {'slide_type': 'fragment'}
+    assert _vis99_slideshow_problems(bad09, pre09, '09', ai), 'VIS-99: роль p1 09 не поймана'
+    bad09 = copy.deepcopy(nb09)
+    cell = next(c for c in bad09['cells'] if _cid(c) == 'vis26-09-compare')
+    cell['metadata']['slideshow'] = {'slide_type': 'slide', 'only': True}
+    assert _vis99_slideshow_problems(bad09, pre09, '09', ai), 'VIS-99: роль нового тезиса 09 не поймана'
+    bad09 = copy.deepcopy(nb09)
+    cell = next(c for c in bad09['cells'] if _cid(c) == '2KrY1cUtOPUB')
+    cell['metadata']['slideshow'] = {'slide_type': 'slide'}
+    assert _vis99_slideshow_problems(bad09, pre09, '09', ai), 'VIS-99: лишняя метка 2KrY1cUtOPUB 09 не поймана'

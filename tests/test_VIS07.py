@@ -165,14 +165,17 @@ def vis19_problems(cur_nb, base_nb, key):
     b11-appendix, metadata == {"id": cid}, top-level id. VIS-26, пакет 7 (specs/VIS-26-07.md §7): то же для 07 —
     существующие равны базе, кроме аддитивного metadata.slideshow ровно у 14 зарегистрированных меток VIS-26
     (все slide); новые id 07 = 3 VIS-07 + 19 vis26-07-* (без top-level id); 3 VIS-07 непрерывным блоком в проекции
-    без VIS-26-новых перед 57f7a9f9f0ed, metadata == {"id": cid}; 09 не меняется."""
+    без VIS-26-новых перед 57f7a9f9f0ed, metadata == {"id": cid}. VIS-26, пакет 9 (specs/VIS-26-09.md §7): то же для 09 —
+    существующие равны базе, кроме аддитивного metadata.slideshow ровно у 9 зарегистрированных меток VIS-26 (все slide);
+    новые id 09 = 3 VIS-07 + 9 vis26-09-* (без top-level id); 3 VIS-07 непрерывным блоком в проекции без
+    VIS-26-новых перед b16-conclusion, metadata == {"id": cid}."""
     problems = []
     base_ids = [_cell_id(c) for c in base_nb['cells']]
     cur_ids = [_cell_id(c) for c in cur_nb['cells']]
     new_ids = [cid for cid in cur_ids if cid not in base_ids]
     vis26_marks, vis26_new = ({}, {})
-    if key in ('06', '07'):
-        # VIS-26, пакеты 6/7 (specs/VIS-26-06.md §5, specs/VIS-26-07.md §5): метки существующих ячеек и новые md
+    if key in ('06', '07', '09'):
+        # VIS-26, пакеты 6/7/9 (specs/VIS-26-06.md §5, specs/VIS-26-07.md §5, specs/VIS-26-09.md §5): метки существующих ячеек и новые md
         # vis26-<key>-* (без top-level id); слой VIS-26 имеет приоритет над базой 027243d (§7.6).
         ai = _load_test_module('test_AI_core_untouched')
         vis26_marks = {cid: rec for (k, cid), rec in ai.PINNED_EDITS_VIS26['marks'].items() if k == key}
@@ -213,8 +216,8 @@ def vis19_problems(cur_nb, base_nb, key):
         problems.append(f'{key}: состав/порядок существующих ячеек изменён')
     else:
         for b, c in zip(base_nb['cells'], rest):
-            if key in ('06', '07'):
-                # VIS-26, пакеты 6/7: база + ровно зарегистрированный слайдшоу (06 — 18 меток, 07 — 14), прочее байт-в-байт
+            if key in ('06', '07', '09'):
+                # VIS-26, пакеты 6/7/9: база + ровно зарегистрированный слайдшоу (06 — 18, 07 — 14, 09 — 9), прочее байт-в-байт
                 b2 = copy.deepcopy(b)
                 c2 = copy.deepcopy(c)
                 bsw = (b2.get('metadata') or {}).pop('slideshow', None)
@@ -236,14 +239,17 @@ def vis19_problems(cur_nb, base_nb, key):
                 problems.append(f'{key}: id новой ячейки {cid!r} без префикса l{key}-')
             if c.get('metadata', {}).get('id') != cid:
                 problems.append(f'{key}: metadata.id новой ячейки {cid!r} не совпадает с id')
-            if key in ('06', '07'):
-                if c.get('metadata') != {'id': cid}:
-                    problems.append(f'{key}: metadata новой ячейки VIS-07 {cid!r} != {{id}}')
+            if key in ('06', '07', '09'):
+                want_meta = {'id': cid}
+                if key == '09' and cid in vis26_marks and vis26_marks[cid].get('slideshow'):
+                    want_meta['slideshow'] = vis26_marks[cid]['slideshow']   # пакет 9: l09-boundary-intro помечен slide
+                if c.get('metadata') != want_meta:
+                    problems.append(f'{key}: metadata новой ячейки VIS-07 {cid!r} != {want_meta}')
                 if key == '06' and c.get('id') != cid:
                     problems.append(f'{key}: top-level id новой ячейки {cid!r} не совпадает с metadata.id')
-                if key == '07' and 'id' in c:
+                if key in ('07', '09') and 'id' in c:
                     problems.append(f'{key}: top-level id у новой ячейки VIS-07 {cid!r}')
-        if key in ('06', '07') and cid in vis26_new:
+        if key in ('06', '07', '09') and cid in vis26_new:
             rec = vis26_new[cid]
             if c.get('metadata') != rec.get('metadata') or c.get('cell_type') != rec.get('cell_type'):
                 problems.append(f'{key}: metadata/cell_type новой ячейки VIS-26 {cid!r} != слою')

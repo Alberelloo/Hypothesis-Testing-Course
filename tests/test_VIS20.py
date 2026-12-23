@@ -33,10 +33,10 @@ SPEC = 'aadbfe4'   # коммит спеки VIS-20
 PILOT_DECK = {'l02': 28, 'l16': 18}   # VIS-25: колода 02 по плану заказчика; VIS-26 (пакет 2): l16 18
 READING_PILOT = {'l02': 30, 'l16': 18}
 READING_TOTAL = 512
-DECK_TOTAL = 508
+DECK_TOTAL = 502
 CELLS = {'l02': 172, 'l16': 87}
 MARKED = {'l02': 64, 'l16': 38}
-LAYOUTS_TOTAL = {'title': 151, 'columns': 30, 'text': 308, 'hero': 19}
+LAYOUTS_TOTAL = {'title': 149, 'columns': 28, 'text': 306, 'hero': 19}
 LAYOUTS_PILOT = {'l02': {'title': 1, 'columns': 0, 'text': 19, 'hero': 8},
                  'l16': {'title': 2, 'columns': 0, 'text': 14, 'hero': 2}}
 HEROES = [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
@@ -1089,7 +1089,7 @@ def test_vis171_reading_deck_cells_layer_manifests(built_site):
     assert len(nbs) == 24
     for path in nbs:
         rel = path.relative_to(ROOT).as_posix()
-        if path.parent.name.startswith(('01.', '02.', '16.', '03.', '04.', '05.', '06.', '07.', '10.', '17.')) and path.name == 'lecture.ipynb':
+        if path.parent.name.startswith(('01.', '02.', '16.', '03.', '04.', '05.', '06.', '07.', '09.', '10.', '17.')) and path.name == 'lecture.ipynb':
             continue   # VIS-26: пакет 1 — 01; пакет 3 — 03; пакет 4 — 04; пакет 7 — 07
         if path.parent.name.startswith(('08.', '15.', 'П3.')):
             continue   # VIS-21: source-ячейки 08/15/П3 — чернила аннотаций (состояние — tests/test_VIS21.py)
@@ -1267,7 +1267,7 @@ def test_vis173_boundaries_and_not_weakened(built_site):
                            for cell in cells for side in ('light', 'dark')}
     for rel in sorted((_git('ls-tree', '-r', '--name-only', BASE, '--', 'figures') or b'').decode('utf-8').splitlines()):
         if rel.startswith('figures/') and rel.endswith('/manifest.json') and \
-                rel.split('/')[1] in ('l01', 'l02', 'l16', 'l03', 'l04', 'l05', 'l06', 'l07', 'l10', 'l17', 'l08', 'l15', 'p3'):
+                rel.split('/')[1] in ('l01', 'l02', 'l16', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10', 'l17', 'l08', 'l15', 'p3'):
             continue
         if rel.startswith('figures/l01/') and ('/c48-' in rel or '/interact/c46__' in rel):
             continue   # VIS-26: R100-переименование c48→c60 и c46→c58 (те же байты)
@@ -1328,7 +1328,7 @@ def test_vis173_boundaries_and_not_weakened(built_site):
     nbs = sorted(COURSE.glob('*/lecture.ipynb')) + sorted(COURSE.glob('*/practice.ipynb'))
     for path in nbs:
         rel = path.relative_to(ROOT).as_posix()
-        if path.parent.name.startswith(('01.', '02.', '16.', '03.', '04.', '05.', '06.', '07.', '10.', '17.')) and path.name == 'lecture.ipynb':
+        if path.parent.name.startswith(('01.', '02.', '16.', '03.', '04.', '05.', '06.', '07.', '09.', '10.', '17.')) and path.name == 'lecture.ipynb':
             continue   # VIS-26: пакет 1 — 01; пакет 3 — 03; пакет 4 — 04; пакет 7 — 07
         if path.parent.name.startswith(('08.', '15.', 'П3.')):
             continue   # VIS-21: source-ячейки 08/15/П3 — чернила аннотаций (состояние — tests/test_VIS21.py)
