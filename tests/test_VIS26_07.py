@@ -1022,7 +1022,8 @@ REBASE_NODES_07 = [
     'tests/test_VIS09c.py', 'tests/test_VIS09e.py', 'tests/test_VIS09f.py', 'tests/test_VIS11.py',
     'tests/test_VIS16.py', 'tests/test_VIS17.py', 'tests/test_VIS18.py', 'tests/test_VIS19.py',
     'tests/test_VIS20.py', 'tests/test_VIS22.py', 'tests/test_VIS25.py', 'tests/test_VIS27.py',
-    'tests/test_VIS28.py', 'tests/test_VIS08a.py', 'tests/README.md',
+    'tests/test_VIS28.py', 'tests/test_VIS08a.py', 'tests/README.md', 'tests/test_VIS21.py',
+    'tests/test_VIS23.py', 'tests/test_VIS24.py',
 ]
 ALLOWED_DIFF_RX = [
     r'^1\. Дизайн и анализ экспериментов/07\.[^/]+/lecture\.ipynb$',
@@ -1035,7 +1036,7 @@ ALLOWED_DIFF_RX = [
     r'^docs/decisions/(0034-lecture-environment|0047-visual-language|0048-slide-rules|0049-slides-only-layer)\.md$',
     r'^tests/(test_VIS26(_01|_16|_03|_04|_05|_06|_07)?|test_AI_core_untouched|test_VIS30|test_VIS07|test_VIS17|test_VIS16|'
     r'test_VIS09b|test_VIS09c|test_VIS09e|test_VIS09f|test_VIS11|test_VIS13|test_VIS18|test_VIS19|test_VIS20|'
-    r'test_VIS22|test_VIS25|test_VIS27|test_VIS28|test_VIS08a)\.py$',
+    r'test_VIS22|test_VIS25|test_VIS27|test_VIS28|test_VIS08a|test_VIS21|test_VIS23|test_VIS24)\.py$',
     # принятые слои вне VIS-26, попавшие в diff от PKG_BASE при сборке пакета (исторические треки)
     r'^(IMPROVEMENT-BACKLOG\.md|docs/PROGRESS\.md)$',
 ]
