@@ -146,3 +146,12 @@ b1a3b9f DSH: сохранить последние мандаты с вывод�
 2. Если нужен весь диалог: в DSH есть выгрузка лога сессии (кнопка/плагин session-log-export) —
    приложите файл к первому сообщению как вложение.
 3. Пресет выбирается в композере при создании чата: **«Курс: пайплайн»**.
+
+## Состояние на 2026-12-24 (финал плана 10 дней)
+
+- `main` приватного репо: VIS-26 закрыт (17/17 колод, `VIS26_DEBT == {}`), VIS-29, VIS-23, VIS-24, VIS-21, README-PR закрыты; корпус: чтение 512, колода 515, ячеек 2119, меток 594, only 348, layouts 112/382/2/19, герои 19; ADR 0047 рев. 34, 0034 рев. 27; реестр 506.
+- Сайт и «Лекторий» онлайн: https://alberelloo.github.io/Design_and_Analysis_of_Experiments-AITH-2027/ и …/env/read.html (ветка gh-pages публичного AITH-2027; собирается вручную: `site/build_site.py` → `mkdocs build -f site_build/mkdocs.yml -d ../site_out` → скопировать `site_build/env` в `site_out/env` → orphan-ветка gh-pages; export: `python -m practice_kit export --out site_out/reader-export` → `site/publish_reader.py --export … --remote https://github.com/Alberelloo/Design_and_Analysis_of_Experiments-AITH-2027.git`).
+- Pages для приватного репо недоступен по плану; .venv-site содержит mkdocs-стек (поставлен офлайн из wheelhouse).
+- Колоды: все 17 лекций `marked/draft=false`; тезисы — slides-only (`metadata.slideshow.only=true`), чтение = оригинальные ноутбуки (VIS-30); правила/стандарт — `specs/VIS-26.md`, пакетные спеки `specs/VIS-26-*.md`.
+- voice-defense — внутренние материалы в docs/design/voice-defense/ (+research/voice-agent/), не для студентов; в публичную читку не экспортируются.
+- Открытые долги/известные красные: VIS09f::vis134, VIS09e self-guard var:VIS26_12_BASE, docker-узлы из .venv-tests, браузерные VIS22::vis181 и VIS25::vis191 (нет ignored скриншотов), VIS28::vis199_l02_cell36_dom+детектор, B05/B13_P5/ENV34e_b (среда), 2 env-падения полного AI_core; бэклог: VIS-21/23/24/29/26 закрыты.
