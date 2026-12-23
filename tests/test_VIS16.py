@@ -526,7 +526,7 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     build = _load_env_build()
     tokens = _slide_tokens()
     assert sum(l['slides'] for l in manifest['lessons']) == 512
-    assert sum(l['deck_slides'] for l in manifest['lessons']) == 504
+    assert sum(l['deck_slides'] for l in manifest['lessons']) == 491
     by_slug = {l['slug']: l for l in manifest['lessons']}
     assert by_slug['l02']['deck_slides'] == 28 and by_slug['l16']['deck_slides'] == 18
     assert by_slug['l03']['deck_slides'] == 40 and by_slug['l04']['deck_slides'] == 23
@@ -537,13 +537,13 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     assert by_slug['l12']['deck_slides'] == 14
     assert by_slug['l13']['deck_slides'] == 19
     assert by_slug['l14']['deck_slides'] == 19
-    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 504
+    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 491
     assert _layout_problems(datas, build, tokens) == [], _layout_problems(datas, build, tokens)[:10]
     layouts = {}
     for s in (s for d in datas.values() for s in (d.get('deck') or {}).get('slides') or []):
         layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
-    assert layouts == {'title': 130, 'columns': 13, 'text': 342, 'hero': 19}, layouts
-    assert sum(layouts.values()) == 504
+    assert layouts == {'title': 122, 'columns': 8, 'text': 342, 'hero': 19}, layouts
+    assert sum(layouts.values()) == 491
     heroes = _hero_list(datas, build)
     assert heroes == [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
                       ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
@@ -551,7 +551,7 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
                       ('l03', 7, 'gen012'), ('l03', 16, 'gen029'), ('l03', 23, 'gen039'), ('l03', 29, 'gen054'),
                       ('l03', 33, 'gen059'), ('l05', 18, 'b14-plot'), ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')], heroes
     # явно названные text-слайды (VIS-22: c100 переехал в hero)
-    for slug, n in (('l02', 13), ('l08', 18), ('l02', 17), ('l02', 18), ('l02', 20), ('l02', 21)):
+    for slug, n in (('l02', 13), ('l01', 3), ('l02', 17), ('l02', 18), ('l02', 20), ('l02', 21)):
         s = datas[slug]['deck']['slides'][n]
         assert s.get('layout') == 'text', (slug, n, s.get('layout'))
     for slug, n in (('l02', 1), ('l02', 8), ('l02', 24), ('l16', 15)):
@@ -570,19 +570,20 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
         assert mf is not None and mf >= MIN_FONT and mf * slot / build.SLIDE_FIG_VB >= tokens['font']['min'], \
             (slug, n, cid, mf, asp, slot)
         assert (datas[slug]['deck']['slides'][n].get('text_chars') or 0) <= tokens['hero']['max_text_chars']
-    # l08[18]: text при фактическом кегле/слоте; факты — из данных, не литерал
-    l08 = datas['l08']
-    cells08 = {c['i']: c for c in l08['cells']}
-    s18 = l08['deck']['slides'][18]
-    rec08 = _recompute_layouts(l08, build)
-    fig18 = cells08[rec08[18]['fig_idx'][0]]
-    asp18 = (fig18.get('figure_aspects') or [None])[0]
-    mf18 = (fig18.get('figure_min_fonts') or [None])[0]
-    slot18 = min(tokens['canvas']['w'] - 2 * tokens['canvas']['pad'],
-                 build.SLIDE_HERO_HEIGHT_FRAC * build.SLIDE_HERO_BODY_H * asp18)
-    assert mf18 is not None and mf18 >= MIN_FONT, mf18
-    assert mf18 * slot18 / build.SLIDE_FIG_VB < tokens['font']['min'], (mf18, slot18)
-    assert mf18 * (tokens['canvas']['w'] - 2 * tokens['canvas']['pad']) / build.SLIDE_FIG_VB >= tokens['font']['min']
+    # l01[3] (`nXpHz8_18cXK`): text при фактическом кегле/слоте; факты — из данных, не литерал
+    # (l08 после пакета 08 — marked-колода без фигур; факт l08[18] исторический)
+    l01 = datas['l01']
+    cells01 = {c['i']: c for c in l01['cells']}
+    s3 = l01['deck']['slides'][3]
+    rec01 = _recompute_layouts(l01, build)
+    fig3 = cells01[rec01[3]['fig_idx'][0]]
+    asp3 = (fig3.get('figure_aspects') or [None])[0]
+    mf3 = (fig3.get('figure_min_fonts') or [None])[0]
+    slot3 = min(tokens['canvas']['w'] - 2 * tokens['canvas']['pad'],
+                build.SLIDE_HERO_HEIGHT_FRAC * build.SLIDE_HERO_BODY_H * asp3)
+    assert mf3 is not None and mf3 >= MIN_FONT, mf3
+    assert mf3 * slot3 / build.SLIDE_FIG_VB < tokens['font']['min'], (mf3, slot3)
+    assert mf3 * (tokens['canvas']['w'] - 2 * tokens['canvas']['pad']) / build.SLIDE_FIG_VB >= tokens['font']['min']
     # text_chars/ячейки 02 и 16: пересчёт из source совпадает (не изменились); ячейки слайдов совпадают
     # с пересборкой из сырых ноутбуков (ноутбуки и env/build.py байт-равны базе — VIS-148)
     fig_build = _load_fig_build()
@@ -634,8 +635,8 @@ def test_inv_vis147_detectors_hero_mutants(built_site):
     d3['l02']['deck']['slides'][13]['layout'] = 'hero'
     assert _layout_problems(d3, build, tokens), 'подмена layout l02[13] → hero не поймана'
     d4 = copy.deepcopy(datas)
-    d4['l08']['deck']['slides'][18]['layout'] = 'hero'
-    assert _layout_problems(d4, build, tokens), 'подмена layout l08[18] → hero не поймана'
+    d4['l01']['deck']['slides'][3]['layout'] = 'hero'
+    assert _layout_problems(d4, build, tokens), 'подмена layout l01[3] → hero не поймана'
     # 3б) снятие hero у реального героя (layout text) — пересчёт даёт hero, проверка красная
     d6 = copy.deepcopy(datas)
     d6['l02']['deck']['slides'][8]['layout'] = 'text'
@@ -714,6 +715,9 @@ VIS16_ALLOWED_RX = [
     r'^tests/(?:test_ENV31|test_ENV33|test_ENV57c|test_VIS09d|test_VIS30|test_VIS29|test_VIS21|test_VIS23|test_VIS24)\.py$',
     # VIS-26, пакет 15: спека и тест пакета
     r'^specs/VIS-26-15\.md$', r'^tests/test_VIS26_15\.py$',
+    # VIS-26, пакет 08: спека, тест, отчёты и циклы пакета
+    r'^specs/VIS-26-08\.md$', r'^tests/test_VIS26_08\.py$',
+    r'^reports/(?:coder|tester|reviewer)-VIS-26-08\.md$', r'^reports/cycles/VIS-26-08-round-\d+\.json$',
 ]
 GUARD_ALLOWED = {
     'tests/test_ENV01.py': {'var:ALLOWED_RX', 'fn:test_ENV4_notes_skip_have_no_source',   # VIS-30: skip+slides_only не в чтении

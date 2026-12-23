@@ -596,7 +596,7 @@ def _vis77_problems(manifest, datas, stdout):
         if data.get('schema_version') != 2:
             problems.append(f'{slug}: data.schema_version={data.get("schema_version")!r}')
         deck = data.get('deck') or {}
-        if slug in PILOT_SLUGS or slug in ('l01', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10', 'l12', 'l13', 'l14', 'l15'):   # VIS-26: l01, l03–l07, l09, l10, l12–l15 — marked-колоды
+        if slug in PILOT_SLUGS or slug in ('l01', 'l03', 'l04', 'l05', 'l06', 'l07', 'l08', 'l09', 'l10', 'l12', 'l13', 'l14', 'l15'):   # VIS-26: l01, l03–l10, l12–l15 — marked-колоды
             if deck.get('split') != 'marked':
                 problems.append(f'{slug}: split={deck.get("split")!r}, ожидалось marked')
             if deck.get('draft') is not False:
@@ -663,8 +663,8 @@ def test_inv_77_detector_mutants_marked_draft_schema_caught(built_site):
     bad['l02']['deck']['draft'] = True
     assert _vis77_problems(manifest, bad, stdout)
     bad = copy.deepcopy(datas)
-    bad['l08']['deck']['split'] = 'marked'      # l08 — заведомо auto-лекция (l07 стал marked в пакете 7)
-    bad['l08']['deck']['draft'] = False
+    bad['l11']['deck']['split'] = 'marked'      # l11 — заведомо auto-лекция (08 стал marked в пакете 8)
+    bad['l11']['deck']['draft'] = False
     assert _vis77_problems(manifest, bad, stdout)
     bad_m = copy.deepcopy(manifest)
     bad_m['schema_version'] = 3
@@ -950,8 +950,11 @@ def test_inv_vis80_ai_core_layer():
     roles = [r['slideshow']['slide_type'] for r in ai.PINNED_EDITS_VIS09C.values()]
     assert roles.count('slide') == 20 and roles.count('fragment') == 19
     # VIS-26: слой жив (пакеты 1–7 и 9), 05, 06 и 09 — не ADR_CORE (CORE_KEY), 07 — ADR_CORE
-    assert ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07', '09', '10', '12', '13', '14', '15']
-    assert len(ai.PINNED_EDITS_VIS26['marks']) == 166 and len(ai.PINNED_EDITS_VIS26['new']) == 226
+    assert ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07', '08', '09', '10', '12', '13', '14', '15']
+    assert len(ai.PINNED_EDITS_VIS26['marks']) == 175 and len(ai.PINNED_EDITS_VIS26['new']) == 256
+    assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '08') == 9
+    assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '08') == 30
+    assert '08' in ai.CORE_KEYS and '08' not in ai.ADR_CORE
     assert '07' in ai.ADR_CORE and '07' in ai.CORE_KEYS
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '07') == 14
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '07') == 19
@@ -1281,16 +1284,18 @@ def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
                   for s in d['deck']['slides'] if s.get('layout') == 'hero']
     assert all_heroes == [('l01', 9), ('l01', 11), ('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l03', 7), ('l03', 16), ('l03', 23), ('l03', 29), ('l03', 33), ('l05', 18), ('l16', 10), ('l16', 15)], \
         f'hero в корпусе 19 — l01[9,11,15], l02[1..4,8,9,14,24], l03[7,16,23,29,33], l05[18], l16[10,15]: {all_heroes}'
-    l08 = datas['l08']
-    cells08 = {c['i']: c for c in l08['cells']}
-    slide18 = l08['deck']['slides'][18]
-    assert slide18['layout'] == 'text', slide18
-    fig18 = next(cells08[i] for i in slide18['cells'] if _is_figure_data_cell(cells08[i]))
-    aspect18 = _cell_aspect_value(fig18)
-    slot18 = _hero_slot_w(aspect18, tokens)
-    fonts18 = _cell_svg_fonts(fig18, env_dir)
-    assert aspect18 is not None and 0 < slot18 < tokens['canvas']['w'] - 2 * tokens['canvas']['pad'], (aspect18, slot18)
-    assert fonts18 and min(fonts18) >= 13.0 and min(fonts18) * slot18 / 900 < n, (fonts18, slot18, n)
+    # l01[3] (`nXpHz8_18cXK`): текст-слайд с фигурой, кегль SVG в фактическом слоте ниже N (l08 после пакета 08 —
+    # marked-колода без фигур, факт про l08[18] исторический)
+    l01 = datas['l01']
+    cells01 = {c['i']: c for c in l01['cells']}
+    slide3 = l01['deck']['slides'][3]
+    assert slide3['layout'] == 'text', slide3
+    fig3 = next(cells01[i] for i in slide3['cells'] if _is_figure_data_cell(cells01[i]))
+    aspect3 = _cell_aspect_value(fig3)
+    slot3 = _hero_slot_w(aspect3, tokens)
+    fonts3 = _cell_svg_fonts(fig3, env_dir)
+    assert aspect3 is not None and 0 < slot3 < tokens['canvas']['w'] - 2 * tokens['canvas']['pad'], (aspect3, slot3)
+    assert fonts3 and min(fonts3) >= 13.0 and min(fonts3) * slot3 / 900 < n, (fonts3, slot3, n)
     # l02: c15/c18/c100 — hero (VIS-22: c100 aspect 2,7015 ≥ 2,4697, tc 277 ≤ 280; кегль в слоте ≥ N); кортеж сохранён
     cells = {c['id']: c for c in datas['l02']['cells']}
     by_i = {c['i']: c for c in datas['l02']['cells']}
@@ -1307,6 +1312,8 @@ def test_inv_vis82_hero_requires_svg_font_at_least_n(built_site):
         assert (slide.get('text_chars') or 0) <= tokens['hero']['max_text_chars'], (cid, slide)
     assert ('l16', 10) in all_heroes and ('l16', 15) in all_heroes and ('l02', 8) in all_heroes
     # SVG-кегль hero-слайдов проверяется, только когда hero-список непуст (f2)
+    l08 = datas['l08']
+    cells08 = {c['i']: c for c in l08['cells']}
     l08_heroes = [s for s in l08['deck']['slides'] if s['layout'] == 'hero']
     for slide in l08_heroes:
         fig_idx = [i for i in slide['cells'] if _is_figure_data_cell(cells08[i])]
@@ -1362,10 +1369,10 @@ def test_inv_82_detector_hero_low_svg_font_caught(built_site):
     assert slide['layout'] == 'text' and (slide.get('text_chars') or 0) > tokens['hero']['max_text_chars']
     slide['layout'] = 'hero'
     assert _vis82_problems(bad, env_dir, tokens), 'hero с text_chars > 280 не пойман'
-    # мутант: l08[18] text → hero (кегль в фактическом слоте < N) — красный
+    # мутант: l01[3] text → hero (кегль в фактическом слоте < N) — красный
     bad2 = copy.deepcopy(datas)
-    bad2['l08']['deck']['slides'][18]['layout'] = 'hero'
-    assert _vis82_problems(bad2, env_dir, tokens), 'l08[18] text → hero не пойман'
+    bad2['l01']['deck']['slides'][3]['layout'] = 'hero'
+    assert _vis82_problems(bad2, env_dir, tokens), 'l01[3] text → hero не пойман'
     # мутант: слайд с 2 изображениями одной клетки (02-14, бывший 02-12) → hero — красный
     bad3 = copy.deepcopy(datas)
     bad3['l02']['deck']['slides'][18]['layout'] = 'hero'

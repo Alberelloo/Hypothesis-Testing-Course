@@ -683,7 +683,7 @@ def test_vis29_layouts_are_computed_on_build(built_site):
     datas = _lesson_data(env_dir, manifest)
     assert len(datas) == 24, len(datas)
     assert _layout_data_problems(datas, _slide_tokens()) == [], _layout_data_problems(datas)[:10]
-    pilot_slugs = {f'l{s}' for s in PILOTS} | {'l01', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10', 'l12', 'l13', 'l14', 'l15'}   # VIS-26: l01, l03–l07, l09, l10 — marked-колоды
+    pilot_slugs = {f'l{s}' for s in PILOTS} | {'l01', 'l03', 'l04', 'l05', 'l06', 'l07', 'l08', 'l09', 'l10', 'l12', 'l13', 'l14', 'l15'}   # VIS-26: l01, l03–l07, l09, l10 — marked-колоды
     for slug, d in datas.items():
         if slug in pilot_slugs:
             assert d['deck']['split'] == 'marked' and d['deck']['draft'] is False, \
@@ -913,7 +913,7 @@ def test_vis30_hero_conditions_on_built_data(built_site):
     """VIS-30 (VIS-19/22): hero — 1 фигурная ячейка, 1 изображение, text_chars ≤ лимита, aspect > порога, кегль
     SVG в фактическом слоте ≥ N; факт VIS-22 (N=20): героев 5 — `l02[6]` (`c15`), `l02[7]` (`c18`), `l02[20]`
     (`c100`; aspect 2,7015 после выноса легенды, tc 277 ≤ 280), `l16[10]` (`gen048`), `l16[15]` (`b10d-funnel`);
-    `l08[18]` — text (кегль × slot_w / 900 < 20)."""
+    `l08[18]` — text (кегль × slot_w / 900 < 20) до пакета 08; после пакета 08 — `l01[3]` (`nXpHz8_18cXK`) text."""
     env_dir = _built_env(built_site)
     manifest = _manifest(env_dir)
     datas = _lesson_data(env_dir, manifest)
@@ -924,13 +924,14 @@ def test_vis30_hero_conditions_on_built_data(built_site):
         f'hero в корпусе 19 (VIS-26: l01[9,11,15], l02[1..4,8,9,14,24], l03[7,16,23,29,33], l05[18], l16[10,15]), а получено: {heroes}'
     assert _hero_data_problems(datas, tokens) == [], _hero_data_problems(datas, tokens)[:10]
     assert _hero_svg_font_problems(datas, env_dir, tokens) == [], _hero_svg_font_problems(datas, env_dir, tokens)
-    # l08[18]: фигура остаётся на слайде, layout text; кегль ниже N в фактическом слоте
-    l08 = datas['l08']
-    slide = l08['deck']['slides'][18]
+    # l01[3] (`nXpHz8_18cXK`, VIS-26): фигура остаётся на слайде, layout text; кегль ниже N в фактическом слоте
+    # (l08 после пакета 08 — marked-колода без фигур; факт l08[18] — text — исторический, до VIS-26 пакета 08)
+    l01 = datas['l01']
+    slide = l01['deck']['slides'][3]
     assert slide['layout'] == 'text', slide
-    cells08 = {c['i']: c for c in l08['cells']}
-    fig_i = next(i for i in slide['cells'] if _cell_is_figure(cells08[i]))
-    fig_cell = cells08[fig_i]
+    cells01 = {c['i']: c for c in l01['cells']}
+    fig_i = next(i for i in slide['cells'] if _cell_is_figure(cells01[i]))
+    fig_cell = cells01[fig_i]
     aspect = _cell_aspect(fig_cell)
     slot_w = _hero_slot_w(aspect, tokens)
     figs = fig_cell.get('figures')

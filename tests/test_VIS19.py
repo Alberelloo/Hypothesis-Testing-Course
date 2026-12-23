@@ -2104,12 +2104,12 @@ def test_vis165_layouts_and_registries(built_site):
     for d in datas.values():
         for s in d['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 130, 'columns': 13, 'text': 342, 'hero': 19}, layouts
+    assert layouts == {'title': 122, 'columns': 8, 'text': 342, 'hero': 19}, layouts
     assert len(datas) == 24
-    assert sum(len(d['deck']['slides']) for d in datas.values()) == 504
+    assert sum(len(d['deck']['slides']) for d in datas.values()) == 491
     assert sum(len(d.get('slides') or []) for d in datas.values()) == 512
     assert len(datas['l02']['deck']['slides']) == 28 and len(datas['l16']['deck']['slides']) == 18
-    assert manifest['lessons'] and sum(l.get('deck_slides', 0) for l in manifest['lessons']) == 504
+    assert manifest['lessons'] and sum(l.get('deck_slides', 0) for l in manifest['lessons']) == 491
     # герои
     heroes = []
     for slug, data in datas.items():
@@ -2655,7 +2655,7 @@ def test_vis167_cascade_and_light_contour(built_site, page_facts):
     for d in datas.values():
         for s in d['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 130, 'columns': 13, 'text': 342, 'hero': 19}
+    assert layouts == {'title': 122, 'columns': 8, 'text': 342, 'hero': 19}
     assert _page_contract_problems(facts, tokens, n) == []
     assert _fill_problems(facts, tokens) == []
     assert _shrink_fact_problems(facts, tokens) == []

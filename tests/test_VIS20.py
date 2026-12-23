@@ -33,10 +33,10 @@ SPEC = 'aadbfe4'   # коммит спеки VIS-20
 PILOT_DECK = {'l02': 28, 'l16': 18}   # VIS-25: колода 02 по плану заказчика; VIS-26 (пакет 2): l16 18
 READING_PILOT = {'l02': 30, 'l16': 18}
 READING_TOTAL = 512
-DECK_TOTAL = 504
+DECK_TOTAL = 491
 CELLS = {'l02': 172, 'l16': 87}
 MARKED = {'l02': 64, 'l16': 38}
-LAYOUTS_TOTAL = {'title': 130, 'columns': 13, 'text': 342, 'hero': 19}
+LAYOUTS_TOTAL = {'title': 122, 'columns': 8, 'text': 342, 'hero': 19}
 LAYOUTS_PILOT = {'l02': {'title': 1, 'columns': 0, 'text': 19, 'hero': 8},
                  'l16': {'title': 2, 'columns': 0, 'text': 14, 'hero': 2}}
 HEROES = [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),

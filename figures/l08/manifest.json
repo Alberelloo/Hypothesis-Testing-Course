@@ -1,7 +1,7 @@
 {
  "slug": "l08",
  "lesson": "08. Графическое Тестирование",
- "notebook_sha256": "3cc918452dbc355d767d22d5bbdbf2a553de9c18967819a26640d00052a1d52e",
+ "notebook_sha256": "c31b2dd0f6c5efd20310bf448f65624d3e55d7834827d01ec91bca152b25c93b",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -305,8 +305,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.4431763469999623,
-   "t_frames": 4.257272097000055,
+   "t_first": 3.6664988690000087,
+   "t_frames": 7.421287996000004,
    "params": [
     {
      "name": "scheme",
@@ -507,8 +507,8 @@
     }
    },
    "first_text": "",
-   "t_first": 2.019430959000033,
-   "t_frames": 5.610771057999955,
+   "t_first": 4.056845156999998,
+   "t_frames": 10.863507377000005,
    "params": [
     {
      "name": "k",
@@ -526,5 +526,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "284d0c0fbd54b8c43419d9559c44c176b6ee0f9bff435d11270890dbc5211e67"
+ "cache_key": "b290f0d33e257b4705b7da04f260660298f34d33c707d892dfba7d312862de36"
 }
