@@ -901,6 +901,46 @@ HEAD — 0; лёгкий контур зелёный (8 тестов `test_VIS27
 - ADR: 0047 рев. 22, 0034 рев. 16, 0048 — подраздел «VIS-26, пакет 6 — лекция 06». Allowlist 478 без изменений.
 
 
+## VIS-26, пакет 7 (лекция 07 «Опасность малой мощности. Ошибки S и M типов», ядро ADR_CORE)
+
+- `tests/test_VIS26_07.py` — пакетные VIS-193.07…VIS-196.07: TOC 07 — 22 блока (20 требуемых + 2 служ.:
+  «Библиотеки и общие функции» i=1; «Источники» i=71), всего пунктов TOC 24 (H1 1 + H2 11 + H3 11 + H4 1); покрытие
+  20/20; колода 21 слайд (2 title + 19 text + 0 columns + 0 hero), 6 секций, 72 ячейки, 33 метки (21 slide + 12
+  fragment; 14 существующих: все slide; 19 новых md: 7 slide + 12 fragment, slides-only `only: true`), 53 существующих
+  + 19 новых md; `vis26-07-*` == `specs/VIS-26-07.md` §4 дословно (sha/tc/bold-лид у slide/без ATX/2–5 пунктов/якорь
+  `after`); `NUM_SOURCES` — 96 токенов → `source + outputs` базовых ячеек; в колоде 0 фигур и 0 code-ячеек (5 static +
+  3 interact остаются в чтении), героев 07 нет; 7 «тяжёлых»/особых блоков покрыты новыми md-слайдами (title): c3
+  `5fcab2a8dfaa`, c4 `da48edfd4f63`, c13 `1378ef49a9ef`, c36 `3276a8967741`, c38 `a852beac30b7`, c42 `5933142bb896`,
+  c48 `l07-s-cloud-intro` (VIS-07-ячейка, metadata ровно `{id}` — метку ставить нельзя); чтение 07 не меняется
+  (22 слайда, TOC 22/24, digest `cca33252…bf77`), new md — только slides-only; слайд 20 = c51 `57f7a9f9f0ed`
+  (layout title); VIS-07-цепочка `c8628ac1d141 → l07-s-cloud-intro → l07-s-cloud → l07-s-cloud-result` не разорвана,
+  `vis26-07-dont`/`vis26-07-cloud` — после цепочки; `l07-sources` последняя и сразу после c51 (ENV-67); группа ENV-06
+  07 — g1 [28,29] (`aad4cda11bc5`, `588eb637ee34`).
+- Слой `PINNED_EDITS_VIS26`: `VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07']`, cells {}, marks 109 (24 у 01 +
+  21 у 03 + 13 у 04 + 19 у 05 + 18 у 06 + 14 у 07), new 142 (139 md + 3 code: 28+2+25+22+21+25+19), `INSERTED_CELL_IDS`
+  +19; 07 — ядро ADR_CORE (`{'03', '07'}`), строгий ADR_CORE: source 53 существующих байт-в-байт, только метки и новые
+  slides-only md; guard/negative-детекторы 07 (снятие метки `ac9645a44c1c`, подмена sha `vis26-07-classic`, сдвиг,
+  лишние метки `4ce8efcce99b`, лишний md, числовая правка `e2cc3cb7bad5`).
+- Манифест l07 перевыгнан штатно (`figures/build.py --lesson 07`, Docker `course-tests`): 5 figures / 3 interact;
+  изменились только `notebook_sha256` (`9f57026b…871e`), `cache_key` (`466cddc0…c38c`) и тайминги interact; figures
+  (имена `cell` — устойчивые id, переименований нет), 10 static SVG, 120 файлов interact, `numbers.md`,
+  `reports/viz-figures.json` (sha `2e74d426…e9f7`), baseline (`b4bd6b8c…07f`), preview (sha `c1191e8b…4a51`), fingerprint
+  `e65132cd…dc6e`, `tool_sha256` (`732dc7b6…1458`) — байт-в-байт `PKG_BASE='6464642b'`.
+- Chrome-замер 07 (1280×900): 21 слайд, layouts 2/19/0/0, over = ∅, `SHRUNK_OK_07 = {5: '28px', 6: '28px', 7: '24px',
+  9: '28px', 10: '24px', 16: '24px'}` (title 44/40px), `FILL_DEBT_07` — 6 не-title слайдов `{2, 3, 8, 14, 15, 19}`,
+  минимум 0.360 на слайде 2, `minNonScript = 20`, `bodyClientWidth = 1824`, dots 21, «N / 21», block-label == section;
+  пилотные реестры 02/16 не расширены.
+- Корпус после пакета 7: чтение 512, колода 508, ячеек 1958, меток 351, slides-only 187, layouts 151/308/30/19,
+  героев 19, `VIS26_DONE` — 8 лекций (+07), `VIS26_DEBT` 9/126, ADR 0047 рев. 25 / 0034 рев. 18.
+- Ре-бейзлайн (§7 specs/VIS-26-07.md): master (DONE 07, DEBT 9/126, ADR 25/18, слой 109/142, changed_lec +07),
+  `test_VIS26_01/16/03/04/05/06` (ADR 25/18, слой 109/142, границы +07, манифест l07), `test_AI_core_untouched.py`
+  (VIS26_KEYS +07, marks 109, new 142, детекторы 07), `test_VIS07.py` (узкая правка `vis19_problems` для 07: база + 14
+  slideshow, 3 VIS-07 + 19 vis26-07-*; 06/09 без изм.), `test_VIS30.py` (корпус 508/1958/351/187, layouts 151/308/30/19,
+  DONE 8, DEBT 126/9, слой 109/142, границы +07), `test_VIS09b/c/e/f` (VIS-77 marked +07, детектор чужого marked → l08,
+  VIS-78 меток 07 33, VIS-80 слой 109/142), `test_VIS11/16/17/18/19/20/22/25/27/28/08a` (ADR 25/18, токены
+  508/151/308/30/19/1958, l07-исключения manifest, VIS-17 skip 07, VIS-99 ветка 07/33 метки), `tests/README.md`.
+- ADR: 0047 рев. 25, 0034 рев. 18, 0048 — подраздел «VIS-26, пакет 7 — лекция 07», 0049 — дополнение. Allowlist 506 без изменений.
+
 ## VIS-30 — текст чтения = оригинальные ноутбуки; тезисы слайдов = slides-only слой
 
 **Механизм (вариант A, ADR 0049):** у ячейки-тезиса `metadata.slideshow = {"slide_type": ..., "only": true}`.

@@ -662,12 +662,12 @@ def _vis195_01_problems(nb, ai):
     ins = {cid for _, cid in ai.PINNED_EDITS_VIS26['new']}
     if not set(NEW_ALL) <= ins or not ins <= set(ai.INSERTED_CELL_IDS):
         problems.append('новые id VIS-26 не в INSERTED_CELL_IDS')
-    if len(ai.PINNED_EDITS_VIS26['marks']) != 95 or len(ai.PINNED_EDITS_VIS26['new']) != 123 \
+    if len(ai.PINNED_EDITS_VIS26['marks']) != 109 or len(ai.PINNED_EDITS_VIS26['new']) != 142 \
             or ai.PINNED_EDITS_VIS26['cells'] != {}:
         problems.append('слой VIS-26 не 0 cells / 95 marks / 123 new')
-    if {k for k, _ in ai.PINNED_EDITS_VIS26['marks']} != {'01', '03', '04', '05', '06'}:
+    if {k for k, _ in ai.PINNED_EDITS_VIS26['marks']} != {'01', '03', '04', '05', '06', '07'}:
         problems.append('marks VIS-26 должны быть у 01, 03, 04, 05 и 06')
-    if {k for k, _ in ai.PINNED_EDITS_VIS26['new']} != {'01', '16', '03', '04', '05', '06'}:
+    if {k for k, _ in ai.PINNED_EDITS_VIS26['new']} != {'01', '16', '03', '04', '05', '06', '07'}:
         problems.append('new VIS-26 должны быть у 01, 16, 03, 04, 05 и 06')
     if sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '04') != 13:
         problems.append('меток 04 в слое != 13')
@@ -681,7 +681,7 @@ def _vis195_01_problems(nb, ai):
         problems.append('меток 06 в слое != 18')
     if sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '06') != 25:
         problems.append('новых 06 в слое != 25')
-    if ai.VIS26_KEYS != ['01', '16', '03', '04', '05', '06']:
+    if ai.VIS26_KEYS != ['01', '16', '03', '04', '05', '06', '07']:
         problems.append(f'VIS26_KEYS {ai.VIS26_KEYS} != [01, 16, 03, 04, 05, 06]')
     if ai._pinned_vis26_layer_errors(ai.resolve_base()) != []:
         problems.append(f'слой VIS-26 красный: {ai._pinned_vis26_layer_errors(ai.resolve_base())[:3]}')
@@ -753,7 +753,7 @@ def test_vis195_01_production(built_site):
     assert figbuild._verify_lesson('l01', figbuild._find_lesson('l01'), FIG / 'l01') == []
     report = json.loads((ROOT / 'reports' / 'viz-figures.json').read_text(encoding='utf-8'))
     assert m26._vis195_problems(figbuild, _facts, report, viz) == []
-    assert _facts.adr_revision(47) == 24 and _facts.adr_revision(34) == 17   # 24 — VIS-21 (D4-аддендум)
+    assert _facts.adr_revision(47) == 25 and _facts.adr_revision(34) == 18   # 24 — VIS-21 (D4-аддендум)
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
     assert '### VIS-26' in adr48 and 'VIS-193' in adr48 and 'VIS-196' in adr48
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
@@ -836,6 +836,7 @@ def test_vis196_01_boundaries():
     nb04 = next(COURSE.glob('04*/lecture.ipynb'))
     nb05 = next(COURSE.glob('05*/lecture.ipynb'))
     nb06 = next(COURSE.glob('06*/lecture.ipynb'))
+    nb07 = next(COURSE.glob('07*/lecture.ipynb'))  # VIS-26, пакет 7
     changed_lec = sorted(x for x in git('diff', '--name-only', VIS26_BASE, '--', '1. Дизайн и анализ экспериментов').splitlines() if x)
     # README-PR (0976e11): в папке курса изменён только README.md (таблицы «Лекции»/«Практики»); это не ноутбук —
     # список тронутых ноутбуков прежний, лишних файлов в папке нет (снимок README — cb3676e).
@@ -852,6 +853,7 @@ def test_vis196_01_boundaries():
     assert changed_lec == sorted([NB01.relative_to(ROOT).as_posix(), nb16.relative_to(ROOT).as_posix(),
                                   nb03.relative_to(ROOT).as_posix(), nb04.relative_to(ROOT).as_posix(),
                                   nb05.relative_to(ROOT).as_posix(), nb06.relative_to(ROOT).as_posix(),
+                                  nb07.relative_to(ROOT).as_posix(),
                                   nb02.relative_to(ROOT).as_posix(), nb10.relative_to(ROOT).as_posix(),
                                   nb08.relative_to(ROOT).as_posix(), nb15.relative_to(ROOT).as_posix(),
                                   nbp3.relative_to(ROOT).as_posix()]), changed_lec
@@ -928,14 +930,14 @@ def test_vis196_01_boundaries():
                                         cur['docker_image_id'])
             assert cur['cache_key'] == key1 and figbuild1._manifest_ok(p, key1), rel
             continue
-        if p.parent.name in ('l16', 'l03', 'l04', 'l05', 'l06'):
+        if p.parent.name in ('l16', 'l03', 'l04', 'l05', 'l06', 'l07'):
             cur = json.loads(p.read_text(encoding='utf-8'))
             old = json.loads(b.decode('utf-8'))
             diff = sorted(k for k in set(cur) | set(old) if cur.get(k) != old.get(k))
             if p.parent.name == 'l16':
                 assert set(diff) <= {'cache_key', 'notebook_sha256', 'interact'} and \
                     {'cache_key', 'notebook_sha256'} <= set(diff), (rel, diff)
-            elif p.parent.name in ('l05', 'l06'):
+            elif p.parent.name in ('l05', 'l06', 'l07'):
                 # l05/l06: только sha/cache/тайминги interact; переименований нет
                 assert set(diff) <= {'cache_key', 'notebook_sha256', 'interact'} and \
                     {'cache_key', 'notebook_sha256'} <= set(diff), (rel, diff)
@@ -959,7 +961,7 @@ def test_vis196_01_boundaries():
                 assert cur.get(k) == old.get(k), (rel, k)
             if p.parent.name != 'l04':
                 assert cur.get('figures') == old.get('figures'), (rel, 'figures')
-            nb_cur = {'l16': nb16, 'l03': nb03, 'l04': nb04, 'l05': nb05, 'l06': nb06}[p.parent.name]
+            nb_cur = {'l16': nb16, 'l03': nb03, 'l04': nb04, 'l05': nb05, 'l06': nb06, 'l07': nb07}[p.parent.name]
             assert cur['notebook_sha256'] == hashlib.sha256(nb_cur.read_bytes()).hexdigest(), rel
             figbuild = _mod('fig_build_vis26_01man', FIG / 'build.py')
             key = figbuild._cache_key(cur['notebook_sha256'], cur['requirements_sha256'], cur['tool_sha256'],
@@ -971,9 +973,9 @@ def test_vis196_01_boundaries():
                 if isinstance(o, list):
                     return [_strip_t(v) for v in o]
                 return o
-            if p.parent.name in ('l16', 'l05', 'l06'):
+            if p.parent.name in ('l16', 'l05', 'l06', 'l07'):
                 assert _strip_t(cur.get('interact')) == _strip_t(old.get('interact')), rel
-            if p.parent.name in ('l05', 'l06'):
+            if p.parent.name in ('l05', 'l06', 'l07'):
                 assert cur.get('figures') == old.get('figures'), rel
             continue
         assert p.read_bytes() == b, f'чужой манифест изменён: {rel}'

@@ -1,7 +1,7 @@
 {
  "slug": "l07",
  "lesson": "07. Опасность малой мощности. Ошибки S и M типов",
- "notebook_sha256": "17558292f1eab99578100166f2731dd17eb602139eb943f00c0f65e6cbb5bebc",
+ "notebook_sha256": "9f57026b77234ad56c7fd4943e4a48deb6221f9e2ebdab1bd922d65a40d4871e",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -502,8 +502,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.541800056998909,
-   "t_frames": 28.10630369499995,
+   "t_first": 3.29119652199995,
+   "t_frames": 51.39898193600004,
    "params": [
     {
      "name": "uplift_pp",
@@ -990,8 +990,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.2593867430005048,
-   "t_frames": 12.505719494001823,
+   "t_first": 2.107056150999938,
+   "t_frames": 22.732596063000074,
    "params": [
     {
      "name": "estimate_pp",
@@ -1468,8 +1468,8 @@
     }
    },
    "first_text": "n = 5 000 на группу, повторов 2 000 (SEED = 2026)\nДоля значимых: 6.5%\nДоля S-ошибок среди значимых: 20.8%\nМинимальный |эффект| среди значимых: 1.18 п.п.\n",
-   "t_first": 2.7830396889985423,
-   "t_frames": 50.518026636000286,
+   "t_first": 5.010113639999986,
+   "t_frames": 76.80445259600003,
    "params": [
     {
      "name": "n",
@@ -1481,5 +1481,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "fc1ced5e30c1b9001f4e77f0ffc2e9808827d00e98b64f183a5fb0bf03fee698"
+ "cache_key": "466cddc0fa193a2cfbe03c56d7417e380ccdd4952b99547d98eb40dd4716f38c"
 }
