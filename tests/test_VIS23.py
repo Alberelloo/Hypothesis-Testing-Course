@@ -183,8 +183,8 @@ def test_vis183_built_data_fonts_aspects_layouts_heroes(built_site):
     for d in datas.values():
         for s in (d.get('deck') or {}).get('slides') or []:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 161, 'columns': 32, 'text': 297, 'hero': 19}, layouts
-    assert sum(layouts.values()) == 509
+    assert layouts == {'title': 151, 'columns': 30, 'text': 308, 'hero': 19}, layouts
+    assert sum(layouts.values()) == 508
     heroes = v16._hero_list(datas, build)
     assert [h for h in heroes if h[0] == 'l10'] == [], heroes
     assert datas['l10']['deck']['slides'][13].get('layout') == 'columns'
@@ -253,8 +253,8 @@ def test_vis184_manifest_l10_fresh_and_only_step2_changed():
     # прочие 23 занятия — манифесты byte-equal базе; исключение VIS-24: l02 перевыгнан (χ²-фигура JNAjYPDtFpqr),
     # поэтому l02 сверяется со своей базой e0466f4e (меняется только запись JNAj + notebook_sha/cache/timings).
     for p in sorted(FIG.glob('*/manifest.json')):
-        if p.parent.name in ('l10', 'l02', 'l01', 'l08', 'l15', 'p3'):
-            continue   # VIS-21: l01/l08/l15/p3 перевыгнаны (чернила аннотаций) — состояние держит tests/test_VIS21.py
+        if p.parent.name in ('l10', 'l02', 'l01', 'l08', 'l15', 'p3', 'l03', 'l04', 'l05', 'l06', 'l07'):
+            continue   # VIS-21: l01/l08/l15/p3 перевыгнаны; VIS-26: l03–l07 перевыгнаны штатно (состояние — tests/test_VIS26*.py)
         rel = p.relative_to(ROOT).as_posix()
         assert p.read_bytes() == _git_bytes(BASE, rel), rel
     l02_rel = 'figures/l02/manifest.json'
@@ -381,6 +381,13 @@ ALLOWED_RX = [
     r'^reports/(coder|tester|reviewer)-VIS-21.*\.md$', r'^reports/cycles/VIS-21.*\.json$',
     r'^1\. Дизайн и анализ экспериментов/(?:01|08|15|П3)\.[^/]+/(?:lecture|practice)\.ipynb$',
     r'^figures/(?:l01|l08|l15|p3)/',
+    # VIS-26 (пакеты 1–7): спеки/тесты/отчёты VIS-26, ноутбук 07 и манифест l07; VIS-30/VIS-21: каскадные тесты и ADR
+    r'^specs/VIS-26.*\.md$', r'^tests/test_VIS26.*\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-26.*\.md$', r'^reports/cycles/VIS-26.*\.json$',
+    r'^1\. Дизайн и анализ экспериментов/07\.[^/]+/lecture\.ipynb$',
+    r'^figures/l07/manifest\.json$',
+    r'^docs/decisions/(?:0034-lecture-environment|0049-slides-only-layer)\.md$',
+    r'^tests/(?:test_VIS09b|test_VIS09e|test_VIS11|test_VIS19|test_VIS20|test_VIS28)\.py$',
 ]
 FROZEN_PATHS = [
     'figures/runner.py', 'figures/restyle.py', 'figures/restyle_gif.py', 'figures/fix_dark_svg.py',
@@ -428,6 +435,8 @@ def test_vis184_boundaries_only_vis23_paths():
             assert (h.get('id') or (h.get('metadata') or {}).get('id')) == 'gen027'
             assert {k for k in set(b) | set(h) if b.get(k) != h.get(k)} == {'source'}
             continue
+        if '/07.' in rel:
+            continue   # VIS-26 пакет 7: 07 — ядро, state держит tests/test_VIS26_07.py и слой PINNED_EDITS_VIS26 (14 меток/19 only)
         assert (ROOT / rel).read_bytes() == _git_bytes(BASE, rel), rel
     # ноутбук 10: только source-ячейка l10-recursion-steps (sha VIS23_CELL_SHA), прочие ячейки byte-equal
     rel10 = '1. Дизайн и анализ экспериментов/10. Futility-анализ/lecture.ipynb'
@@ -457,7 +466,7 @@ def test_vis184_boundaries_only_vis23_paths():
     assert _sha_bytes(''.join(m['source']).encode('utf-8')) != VIS23_CELL_SHA, 'мутант source VIS-23 не пойман'
     # ADR 0047: VIS-21 поднял ревизию до 24 (D4-аддендум); факт VIS-23 сохранён
     adr = ADR47.read_text(encoding='utf-8')
-    assert 'ревизия 24' in '\n'.join(adr.splitlines()[:5])
+    assert 'ревизия 25' in '\n'.join(adr.splitlines()[:5])
     assert 'VIS-23' in adr
 
 

@@ -1201,7 +1201,7 @@ def _vis99_slideshow_problems(cur, pre, key, ai):
         if marked != want:
             problems.append(f'{key}: помеченных ячеек {marked}, ожидалось {want}')
         return problems
-    if key in ('01', '03', '04', '05', '06'):
+    if key in ('01', '03', '04', '05', '06', '07'):
         # VIS-26 (пакет 1 — 01; пакет 3 — 03, ядро; пакет 4 — 04; пакет 5 — 05; пакет 6 — 06): метки metadata.slideshow существующих ячеек
         # (см. PINNED_EDITS_VIS26['marks']); новые ячейки — сверяются с записью new ниже.
         cur_proj = ai._base_pos_cells(cur, key)
@@ -1312,6 +1312,17 @@ def test_inv_vis99_slideshow_unchanged():
     assert sum(1 for c in nb06['cells']
                if ((c.get('metadata') or {}).get('slideshow') or {}).get('slide_type') == 'fragment') == 16
     assert any(ai._cell_id(c) == 'vis26-06-part1' for c in nb06['cells'])
+    # VIS-26 (пакет 7, лекция 07 — ядро ADR_CORE): 33 метки = 14 существующих (все slide) + 19 новых md (7 slide + 12 fragment)
+    nb07, pre07 = _load_nb(_nb_path('07')), _pre_nb('07')
+    assert _vis99_slideshow_problems(nb07, pre07, '07', ai) == []
+    assert sum(1 for c in nb07['cells'] if (c.get('metadata') or {}).get('slideshow')) == 33
+    assert sum(1 for c in nb07['cells']
+               if ((c.get('metadata') or {}).get('slideshow') or {}).get('slide_type') == 'slide') == 21
+    assert sum(1 for c in nb07['cells']
+               if ((c.get('metadata') or {}).get('slideshow') or {}).get('slide_type') == 'fragment') == 12
+    assert sum(1 for c in nb07['cells']
+               if ((c.get('metadata') or {}).get('slideshow') or {}).get('only') is True) == 19
+    assert any(ai._cell_id(c) == 'vis26-07-classic' for c in nb07['cells'])
 
 
 def test_inv_vis99_detector_changed_slideshow_caught():

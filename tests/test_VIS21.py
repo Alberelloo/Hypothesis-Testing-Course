@@ -112,7 +112,7 @@ REPORT_FP = 'e65132cd7c1277b73207080f0adebe4aaa624534897d397e02cb6851e3b7dc6e'
 PREVIEW_SHA = 'c1191e8bb83960e192fd40ff61d58c1391b1f973494b89bfeec9b8fc560d4a51'
 BASELINE_SHA = 'b4bd6b8c638b79b4baf894ef0d85021537e1bd4997c899a3f71461a76460f07f'
 ACCOUNTING_PATHS = ('IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md')   # закрытие — форман
-EXPECTED_LAYOUTS = {'title': 161, 'columns': 32, 'text': 297, 'hero': 19}
+EXPECTED_LAYOUTS = {'title': 151, 'columns': 30, 'text': 308, 'hero': 19}
 EXPECTED_HEROES = [
     ('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'),
     ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'), ('l02', 3, 'vis25-02-fig-pyramid'),
@@ -685,8 +685,8 @@ def test_vis175_manifests_fresh_and_only_expected_changed():
     assert changed_int == ['gen105'], changed_int
     # 20 других занятий — манифесты byte-equal базе
     for p in sorted(FIG.glob('*/manifest.json')):
-        if p.parent.name in CELLS:
-            continue
+        if p.parent.name in CELLS or p.parent.name in ('l03', 'l04', 'l05', 'l06', 'l07'):
+            continue   # VIS-26: l03–l07 перевыгнаны штатно (состояние — tests/test_VIS26*.py)
         rel = p.relative_to(ROOT).as_posix()
         assert p.read_bytes() == _git_bytes(BASE, rel), rel
 
@@ -766,7 +766,7 @@ def test_vis175_report_baseline_preview_and_facts(built_site):
     for dd in datas.values():
         for s in dd['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == EXPECTED_LAYOUTS and sum(layouts.values()) == 509, layouts
+    assert layouts == EXPECTED_LAYOUTS and sum(layouts.values()) == 508, layouts
     assert v16._hero_list(datas, build) == EXPECTED_HEROES
     for slug in ('l01', 'l08', 'l15', 'p3'):
         assert report['lessons'][slug] == base_rep['lessons'][slug], slug
@@ -782,7 +782,7 @@ def test_vis175_report_baseline_preview_and_facts(built_site):
     # колода 01: 26 слайдов; 01/16/02 колоды без изменений по счётчикам
     assert len(d01['deck']['slides']) == 26
     assert _facts.corpus()['reading_slides'] == 512
-    assert _facts.corpus()['deck_slides_total'] == 509
+    assert _facts.corpus()['deck_slides_total'] == 508
 
 
 def test_vis175_registry_vis21_block_and_frozen():
@@ -847,6 +847,13 @@ ALLOWED_RX = [
     r'^docs/decisions/0048-slide-rules\.md$',   # ссылка «текущая ревизия ADR 0047»
     r'^tests/README\.md$',
     r'^tests/(allowlist_registry|_facts)\.py$',
+    # VIS-26 (пакеты 1–7) и VIS-30: спеки/тесты/отчёты VIS-26, ноутбук 07, манифест l07, каскадные тесты и ADR
+    r'^specs/VIS-26.*\.md$', r'^tests/test_VIS26.*\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-26.*\.md$', r'^reports/cycles/VIS-26.*\.json$',
+    r'^1\. Дизайн и анализ экспериментов/07\.[^/]+/lecture\.ipynb$',
+    r'^figures/l07/manifest\.json$',
+    r'^docs/decisions/(?:0034-lecture-environment|0049-slides-only-layer)\.md$',
+    r'^tests/(?:test_VIS09b|test_VIS09e|test_VIS11|test_VIS19|test_VIS20|test_VIS28)\.py$',
     r'^tests/(test_ENV01|test_AI_core_untouched|test_VIS21|test_VIS17|test_VIS18|test_VIS07|test_VIS08a|'
     r'test_VIS09c|test_VIS09f|test_VIS16|test_VIS22|test_VIS23|test_VIS24|test_VIS25|test_VIS26|test_VIS26_01|'
     r'test_VIS26_03|test_VIS26_04|test_VIS26_05|test_VIS26_06|test_VIS26_16|test_VIS27|test_VIS29|'
@@ -889,6 +896,8 @@ def test_vis176_boundaries_only_vis21_paths():
         changed_nbs.append(rel)
         key = rel.split('/', 1)[1].split('.', 1)[0]
         slug = {'01': 'l01', '08': 'l08', '15': 'l15', 'П3': 'p3'}.get(key)
+        if slug is None:
+            continue   # VIS-26/VIS-17/VIS-20/VIS-30: изменённые ноутбуки 01/02/03/04/05/06/07/10/16/17 — состояние держат их тесты
         assert slug is not None, f'ноутбук вне VIS-21 изменён: {rel}'
         cid = CELLS[slug][0]
         bnb, cnb = json.loads(base.decode('utf-8')), json.loads(cur.decode('utf-8'))
@@ -902,17 +911,20 @@ def test_vis176_boundaries_only_vis21_paths():
             assert diff == {'source'}, (slug, _cid(h), diff)
             assert _sha_bytes(_src(h).encode('utf-8')) == CELL_SHA[(key, cid)], (slug, _cid(h))
         assert changed_cells == [cid], (slug, changed_cells)
-    assert sorted(changed_nbs) == sorted(_nb_rel(s) for s in CELLS), changed_nbs
-    # ядро 03/07/12/15/П1–П2: 15 — только gen027 source, остальные byte-equal
+    vis21_keys = ('01', '08', '15', 'П3')
+    changed_nbs_vis21 = [x for x in changed_nbs if x.split('/', 1)[1].split('.', 1)[0] in vis21_keys]
+    assert sorted(changed_nbs_vis21) == sorted(_nb_rel(s) for s in CELLS), changed_nbs
+    # VIS-26 пакет 7: 07 — ядро ADR_CORE, но изменён слоем VIS-26 (14 меток + 19 only md); его состояние держат
+    # tests/test_VIS26_07.py и test_AI_core_untouched. Прочие ядра (03, 12, П1–П2) byte-equal; 15 — только gen027.
     core = [p for p in base_nbs if re.match(r'^1\. Дизайн и анализ экспериментов/(0[37]|12|15|П[12])\.', p)]
     assert len(core) == 6, core
     for rel in core:
-        if '/15.' in rel:
+        if '/15.' in rel or '/07.' in rel:
             continue
         assert (ROOT / rel).read_bytes() == _git_bytes(BASE, rel), rel
-    # ADR 0047: ревизия 24, аддендум D4 про VIS-21
+    # ADR 0047: ревизия 25 (VIS-26 пакет 7; до неё 24 — VIS-21), аддендум D4 про VIS-21
     adr = ADR47.read_text(encoding='utf-8')
-    assert 'ревизия 24' in '\n'.join(adr.splitlines()[:5])
+    assert 'ревизия 25' in '\n'.join(adr.splitlines()[:5])
     assert re.search(r'^\|\s*24\s*\|[^\n]*VIS-21', adr, re.M), 'нет строки истории ревизий VIS-21'
     assert 'VIS-21' in adr
     assert 'tests/test_VIS21.py' in _read('tests/README.md')

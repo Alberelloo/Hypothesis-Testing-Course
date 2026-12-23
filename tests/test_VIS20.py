@@ -33,10 +33,10 @@ SPEC = 'aadbfe4'   # коммит спеки VIS-20
 PILOT_DECK = {'l02': 28, 'l16': 18}   # VIS-25: колода 02 по плану заказчика; VIS-26 (пакет 2): l16 18
 READING_PILOT = {'l02': 30, 'l16': 18}
 READING_TOTAL = 512
-DECK_TOTAL = 509
+DECK_TOTAL = 508
 CELLS = {'l02': 172, 'l16': 87}
 MARKED = {'l02': 64, 'l16': 38}
-LAYOUTS_TOTAL = {'title': 161, 'columns': 32, 'text': 297, 'hero': 19}
+LAYOUTS_TOTAL = {'title': 151, 'columns': 30, 'text': 308, 'hero': 19}
 LAYOUTS_PILOT = {'l02': {'title': 1, 'columns': 0, 'text': 19, 'hero': 8},
                  'l16': {'title': 2, 'columns': 0, 'text': 14, 'hero': 2}}
 HEROES = [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
@@ -1089,8 +1089,10 @@ def test_vis171_reading_deck_cells_layer_manifests(built_site):
     assert len(nbs) == 24
     for path in nbs:
         rel = path.relative_to(ROOT).as_posix()
-        if path.parent.name.startswith(('01.', '02.', '16.', '03.', '04.', '05.', '06.', '10.', '17.')) and path.name == 'lecture.ipynb':
-            continue   # VIS-26: пакет 1 — 01; пакет 3 — 03; пакет 4 — 04
+        if path.parent.name.startswith(('01.', '02.', '16.', '03.', '04.', '05.', '06.', '07.', '10.', '17.')) and path.name == 'lecture.ipynb':
+            continue   # VIS-26: пакет 1 — 01; пакет 3 — 03; пакет 4 — 04; пакет 7 — 07
+        if path.parent.name.startswith(('08.', '15.', 'П3.')):
+            continue   # VIS-21: source-ячейки 08/15/П3 — чернила аннотаций (состояние — tests/test_VIS21.py)
         assert hashlib.sha256(path.read_bytes()).hexdigest() == \
             hashlib.sha256(_git('show', f'{BASE}:{rel}')).hexdigest(), rel
     # детекторы счётчиков и манифеста
@@ -1145,6 +1147,10 @@ def test_vis172_vis19_invariants_on_new_decks(built_site, vis20_facts):
         if rel == 'env/js/render.js':
             # VIS-28 (14e31fa) законно изменил render.js (бокс-заголовок); с тех пор файл заморожен — равен END28
             assert (ROOT / rel).read_bytes() == _git('show', f'76423b4:{rel}'), f'{rel}: каркас изменён после VIS-28'
+            continue
+        if rel == 'site/build_site.py':
+            # README-PR (0976e11/cb3676e): принятый слой вне VIS-20 — файл равен снимку cb3676e
+            assert (ROOT / rel).read_bytes() == _git('show', f'cb3676e:{rel}'), f'{rel}: каркас изменён не README-PR'
             continue
         assert _git('diff', '--name-only', BASE, 'HEAD', '--', rel) == b'', f'{rel}: коммиты VIS-20 тронули каркас'
         cur = (ROOT / rel).read_bytes()
@@ -1261,10 +1267,16 @@ def test_vis173_boundaries_and_not_weakened(built_site):
                            for cell in cells for side in ('light', 'dark')}
     for rel in sorted((_git('ls-tree', '-r', '--name-only', BASE, '--', 'figures') or b'').decode('utf-8').splitlines()):
         if rel.startswith('figures/') and rel.endswith('/manifest.json') and \
-                rel.split('/')[1] in ('l01', 'l02', 'l16', 'l03', 'l04', 'l05', 'l06', 'l10', 'l17'):
+                rel.split('/')[1] in ('l01', 'l02', 'l16', 'l03', 'l04', 'l05', 'l06', 'l07', 'l10', 'l17', 'l08', 'l15', 'p3'):
             continue
         if rel.startswith('figures/l01/') and ('/c48-' in rel or '/interact/c46__' in rel):
             continue   # VIS-26: R100-переименование c48→c60 и c46→c58 (те же байты)
+        if rel in ('figures/l01/Gf7CoFW24qyR-1-light.png', 'figures/l01/Gf7CoFW24qyR-1-dark.png'):
+            continue   # VIS-21: чернила аннотаций heatmap (состояние — tests/test_VIS21.py)
+        if rel.startswith('figures/l08/interact/gen105__') or rel in (
+                'figures/l15/gen027-light.svg', 'figures/l15/gen027-dark.svg',
+                'figures/p3/cell-038-light.svg', 'figures/p3/cell-038-dark.svg'):
+            continue   # VIS-21: перевыгонка 08/15/П3 (состояние — tests/test_VIS21.py)
         if rel.startswith('figures/l04/'):
             # VIS-26 (пакет 4): позиционные id фигур l04 переименованы (static c7→c8, c49→c60, c75→c97;
             # interact c15→c18, c35→c42, c72→c88) — содержимое байт-в-байт BASE
@@ -1316,8 +1328,10 @@ def test_vis173_boundaries_and_not_weakened(built_site):
     nbs = sorted(COURSE.glob('*/lecture.ipynb')) + sorted(COURSE.glob('*/practice.ipynb'))
     for path in nbs:
         rel = path.relative_to(ROOT).as_posix()
-        if path.parent.name.startswith(('01.', '02.', '16.', '03.', '04.', '05.', '06.', '10.', '17.')) and path.name == 'lecture.ipynb':
-            continue   # VIS-26: пакет 1 — 01; пакет 3 — 03; пакет 4 — 04
+        if path.parent.name.startswith(('01.', '02.', '16.', '03.', '04.', '05.', '06.', '07.', '10.', '17.')) and path.name == 'lecture.ipynb':
+            continue   # VIS-26: пакет 1 — 01; пакет 3 — 03; пакет 4 — 04; пакет 7 — 07
+        if path.parent.name.startswith(('08.', '15.', 'П3.')):
+            continue   # VIS-21: source-ячейки 08/15/П3 — чернила аннотаций (состояние — tests/test_VIS21.py)
         assert path.read_bytes() == _git('show', f'{BASE}:{rel}'), f'чужой ноутбук изменён: {rel}'
     for rel in ('tests/test_AI_core_untouched.py',):
         assert (ROOT / rel).read_bytes() != _git('show', f'{BASE}:{rel}'), rel
