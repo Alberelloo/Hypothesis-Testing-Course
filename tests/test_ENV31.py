@@ -51,7 +51,7 @@ KNOWN_TWINS = {
 # Похожие, но НЕ равные байт в байт пары: остаются на экране.
 NEAR_MISSES = [("l01", "c60"), ("l02", "E2tV7JY0ibGs"), ("l12", "gen011"),
                ("l12", "gen024"), ("l13", "gen011")]
-TWIN_LESSON, TWIN_CELL, TWIN_SOURCE = "l12", 17, 15   # «Статичная версия при ICC 0.02» == кадр gen015
+TWIN_LESSON, TWIN_CELL, TWIN_SOURCE = "l12", 20, 18   # «Статичная версия при ICC 0.02» == кадр gen015 (VIS-26 пакет 12: +3 к индексам после вставок)
 INTERACT_NO_TWINS = "l04"  # interact есть (в т.ч. c35 — interact, не фигура), дублей нет: контроль «ниже» не выдумывается
 CONTROL = "l06"            # interact есть, дублей нет: число фигур не меняется
 SELECT_LESSON = "l15"      # SelectionSlider — метка рядом с <select>
@@ -198,7 +198,7 @@ def test_env31_bundle_marks_exactly_byte_equal_statics(built_site):
     l12 = _lesson(env_dir, "l12")
     twin = next(c for c in l12["cells"] if c["id"] == "gen017")
     assert sum(1 for o in twin["outputs"] if o.get("output_type") == "stream") == 1, "печать ячейки-дубля пропала"
-    assert _twins_of(l12) == {"17": ("gen015", "above")}   # twin_of только на паре gen017
+    assert _twins_of(l12) == {"20": ("gen015", "above")}   # twin_of только на паре gen017 (индекс 20 после вставок VIS-26-12)
     interact = next(c for c in l12["cells"] if c["id"] == "gen015")
     assert (interact.get("interact") or {}).get("status") == "ok"
     assert "twin_of" not in json.dumps(interact)           # метка не на карточке interact

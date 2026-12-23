@@ -832,27 +832,27 @@ def _vis195_07_problems(nb, ai):
     ins = {cid for _, cid in ai.PINNED_EDITS_VIS26['new']}
     if not set(NEW_MD) <= ins or not ins <= set(ai.INSERTED_CELL_IDS):
         problems.append('новые id VIS-26 (07) не в INSERTED_CELL_IDS')
-    if ai.VIS26_KEYS != ['01', '16', '03', '04', '05', '06', '07', '09', '10']:
+    if ai.VIS26_KEYS != ['01', '16', '03', '04', '05', '06', '07', '09', '10', '12']:
         problems.append(f'VIS26_KEYS {ai.VIS26_KEYS} != [01, 16, 03, 04, 05, 06, 07]')
-    if len(ai.PINNED_EDITS_VIS26['marks']) != 129 or len(ai.PINNED_EDITS_VIS26['new']) != 165 \
+    if len(ai.PINNED_EDITS_VIS26['marks']) != 137 or len(ai.PINNED_EDITS_VIS26['new']) != 174 \
             or ai.PINNED_EDITS_VIS26['cells'] != {}:
         problems.append('слой VIS-26 не 0 cells / 118 marks / 151 new')
-    if {k for k, _ in ai.PINNED_EDITS_VIS26['marks']} != {'01', '03', '04', '05', '06', '07', '09', '10'}:
+    if {k for k, _ in ai.PINNED_EDITS_VIS26['marks']} != {'01', '03', '04', '05', '06', '07', '09', '10', '12'}:
         problems.append('marks VIS-26 должны быть у 01, 03, 04, 05, 06 и 07')
-    if {k for k, _ in ai.PINNED_EDITS_VIS26['new']} != {'01', '16', '03', '04', '05', '06', '07', '09', '10'}:
+    if {k for k, _ in ai.PINNED_EDITS_VIS26['new']} != {'01', '16', '03', '04', '05', '06', '07', '09', '10', '12'}:
         problems.append('new VIS-26 должны быть у 01, 16, 03, 04, 05, 06 и 07')
     if sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '07') != 14:
         problems.append('меток 07 в слое != 14')
     if sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '07') != 19:
         problems.append('новых 07 в слое != 19')
     marks_by = Counter(k for k, _ in ai.PINNED_EDITS_VIS26['marks'])
-    if dict(marks_by) != {'01': 24, '03': 21, '04': 13, '05': 19, '06': 18, '07': 14, '09': 9, '10': 11}:
+    if dict(marks_by) != {'01': 24, '03': 21, '04': 13, '05': 19, '06': 18, '07': 14, '09': 9, '10': 11, '12': 8}:
         problems.append(f'слой VIS-26: marks по занятиям {dict(marks_by)} != 24+21+13+19+18+14+9')
     new_by = Counter(k for k, _ in ai.PINNED_EDITS_VIS26['new'])
-    if dict(new_by) != {'01': 28, '16': 2, '03': 25, '04': 22, '05': 21, '06': 25, '07': 19, '09': 9, '10': 14}:
+    if dict(new_by) != {'01': 28, '16': 2, '03': 25, '04': 22, '05': 21, '06': 25, '07': 19, '09': 9, '10': 14, '12': 9}:
         problems.append(f'слой VIS-26: new по занятиям {dict(new_by)} != 28/2/25/22/21/25/19/9')
     types_by = Counter(r['cell_type'] for r in ai.PINNED_EDITS_VIS26['new'].values())
-    if dict(types_by) != {'markdown': 162, 'code': 3}:
+    if dict(types_by) != {'markdown': 171, 'code': 3}:
         problems.append(f'слой VIS-26: new по типам {dict(types_by)} != 148 markdown + 3 code')
     if ai._pinned_vis26_layer_errors(ai.resolve_base()) != []:
         problems.append(f'слой VIS-26 красный: {ai._pinned_vis26_layer_errors(ai.resolve_base())[:3]}')
@@ -883,7 +883,7 @@ def _vis195_07_problems(nb, ai):
 
 def test_vis195_07_production(built_site):
     """VIS-195.07: 72 ячейки, 72 id, 33 метки (21 slide + 12 fragment; 14 существующих + 19 новых md); слой
-    VIS-26: keys ['01', '16', '03', '04', '05', '06', '07', '09', '10'], cells {}, marks 109 (…+14 у 07), new 142 (…+19 md у 07),
+    VIS-26: keys ['01', '16', '03', '04', '05', '06', '07', '09', '10', '12'], cells {}, marks 109 (…+14 у 07), new 142 (…+19 md у 07),
     `_pinned_vis26_layer_errors` == [], `core_files_errors(07)` == []; манифест l07: 5 figures / 3 interact,
     `_verify_lesson` == [], notebook_sha256 == sha ноутбука (новый), cache_key сходится (новый), tool/requirements/
     docker прежние; 10 static SVG + 120 файлов interact + numbers.md + report + baseline + preview байт-в-байт
@@ -963,12 +963,12 @@ def test_vis195_07_production(built_site):
     assert (report.get('violations') or {}).get('aspect_non_d3') == {'static': 140, 'interact': 375}
     assert report['fingerprint'] == REPORT_FP == _viz_fp(viz)
     # ADR
-    assert _facts.adr_revision(47) == 27 and _facts.adr_revision(34) == 20
+    assert _facts.adr_revision(47) == 28 and _facts.adr_revision(34) == 21
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
     adr34 = (DEC / '0034-lecture-environment.md').read_text(encoding='utf-8')
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
-    assert 'ревизия 27' in '\n'.join(adr47.splitlines()[:5])
-    assert 'ревизия 20' in '\n'.join(adr34.splitlines()[:5])
+    assert 'ревизия 28' in '\n'.join(adr47.splitlines()[:5])
+    assert 'ревизия 21' in '\n'.join(adr34.splitlines()[:5])
     d8 = adr47.split('### D8', 1)[1].split('## Альтернативы', 1)[0]
     for tok in ('VIS-26, пакет 7', '21 слайд', '72 ячейки', '33 метки', '19 новых md', '508', '151/308/30/19',
                 'героев 19', 'VIS-26 marks 109 / new 142',
@@ -1011,8 +1011,8 @@ def test_vis195_07_production(built_site):
     bad = copy.deepcopy(man)
     bad['cache_key'] = '0' * 64
     assert not figbuild._manifest_ok(FIG / 'l07' / 'manifest.json', bad['cache_key']), 'STALE cache_key не пойман'
-    assert _facts.adr_revision_of(adr47.replace('ревизия 27', 'ревизия 25', 1)) == 25
-    assert _facts.adr_revision_of(adr34.replace('ревизия 20', 'ревизия 18', 1)) == 18
+    assert _facts.adr_revision_of(adr47.replace('ревизия 28', 'ревизия 26', 1)) == 26
+    assert _facts.adr_revision_of(adr34.replace('ревизия 21', 'ревизия 19', 1)) == 19
 
 
 # ---------------------------------------------------------------- VIS-196.07: границы 07
@@ -1030,6 +1030,9 @@ REBASE_NODES_07 = [
     'tests/test_VIS17.py', 'tests/test_VIS18.py', 'tests/test_VIS19.py', 'tests/test_VIS20.py', 'tests/test_VIS21.py', 'tests/test_VIS22.py', 'tests/test_VIS23.py', 'tests/test_VIS24.py',
     'tests/test_VIS25.py', 'tests/test_VIS26.py', 'tests/test_VIS26_09.py', 'tests/test_VIS27.py', 'tests/test_VIS28.py', 'tests/test_VIS30.py', 'tests/README.md',
     'tests/test_VIS26_10.py',
+    'tests/test_VIS26_12.py',
+    'tests/test_ENV06.py', 'tests/test_ENV40.py', 'tests/test_ENV67.py', 'tests/test_ENV31.py', 'tests/test_ENV33.py', 'tests/test_ENV57c.py',
+    'tests/test_VIS29.py', 'tests/test_VIS21.py', 'tests/test_VIS23.py', 'tests/test_VIS24.py', 'tests/test_VIS13.py', 'tests/test_VIS09d.py', 'tests/site_build_helper.py',
 ]
 ALLOWED_DIFF_RX = [
     r'^1\. Дизайн и анализ экспериментов/07\.[^/]+/lecture\.ipynb$',
@@ -1060,6 +1063,12 @@ ALLOWED_DIFF_RX = [
     r'^docs/decisions/(0034-lecture-environment|0047-visual-language|0048-slide-rules|0049-slides-only-layer)\.md$', r'^tests/README\.md$',
     r'^(IMPROVEMENT-BACKLOG\.md|docs/PROGRESS\.md)$',
 
+    # VIS-26, пакет 12: лекция 12 (marked-колода, ядро) и каскад ре-бейзлайнов
+    r'^specs/VIS-26-12\.md$', r'^tests/test_VIS26_12\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-26-12\.md$', r'^reports/cycles/VIS-26-12-round-\d+\.json$',
+    r'^1\. Дизайн и анализ экспериментов/12\.[^/]+/lecture\.ipynb$', r'^figures/l12/manifest\.json$',
+    r'^tests/(test_AI_core_untouched|test_VIS07|test_VIS08a|test_VIS09b|test_VIS09c|test_VIS09f|test_VIS11|test_VIS13|test_VIS16|test_VIS17|test_VIS18|test_VIS19|test_VIS20|test_VIS21|test_VIS22|test_VIS23|test_VIS24|test_VIS25|test_VIS26|test_VIS26_01|test_VIS26_03|test_VIS26_04|test_VIS26_05|test_VIS26_06|test_VIS26_07|test_VIS26_09|test_VIS26_10|test_VIS26_12|test_VIS27|test_VIS28|test_VIS29|test_VIS30|test_ENV06|test_ENV40|test_ENV67|test_ENV31|test_ENV33|test_ENV57c|_facts)\.py$',
+    r'^docs/decisions/(0034-lecture-environment|0047-visual-language|0048-slide-rules|0049-slides-only-layer)\.md$', r'^tests/README\.md$',
 ]
 
 
@@ -1091,8 +1100,9 @@ def test_vis196_07_boundaries(built_site):
     changed_lec = [x for x in _git('diff', '--name-only', PKG_BASE, '--', '1. Дизайн и анализ экспериментов')
                    .decode('utf-8').splitlines() if x]
     nb09_rel = next(COURSE.glob('09*/lecture.ipynb')).relative_to(ROOT).as_posix()
+    nb12_rel = next(COURSE.glob('12*/lecture.ipynb')).relative_to(ROOT).as_posix()
     nb10_rel = next(COURSE.glob('10*/lecture.ipynb')).relative_to(ROOT).as_posix()
-    assert changed_lec == sorted([nb07_rel, nb09_rel, nb10_rel]), f'тронуты другие занятия: {changed_lec}'
+    assert changed_lec == sorted([nb07_rel, nb09_rel, nb10_rel, nb12_rel]), f'тронуты другие занятия: {changed_lec}'
     assert [x for x in changed_lec if 'practice.ipynb' in x] == []
     assert [x for x in _git('diff', '--name-only', PKG_BASE, '--', 'research').decode('utf-8').splitlines()
             if x and not x.startswith('research/voice-agent/')] == []
@@ -1190,12 +1200,12 @@ def test_vis196_07_boundaries(built_site):
     assert ai._pinned_vis26_layer_errors(ai.resolve_base()) == []
     assert ai._pinned_vis07_layer_errors(ai.resolve_base()) == []
     assert ai._pinned_vis20_layer_errors(ai.resolve_base()) == []
-    assert ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07', '09', '10'] and len(ai.PINNED_EDITS_VIS26['new']) == 165 \
-        and len(ai.PINNED_EDITS_VIS26['marks']) == 129
+    assert ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07', '09', '10', '12'] and len(ai.PINNED_EDITS_VIS26['new']) == 174 \
+        and len(ai.PINNED_EDITS_VIS26['marks']) == 137
     assert ai.core_files_errors(ai.resolve_base(), ROOT, keys=['07']) == []
     assert m26.VIS26_DONE.get('07') == 'VIS-26' and '07' not in m26.VIS26_DEBT
-    assert sum(len(v) for v in m26.VIS26_DEBT.values()) == 101
-    assert len(m26.VIS26_DONE) == 10
+    assert sum(len(v) for v in m26.VIS26_DEBT.values()) == 88
+    assert len(m26.VIS26_DONE) == 11
     mut = copy.deepcopy(data)
     mut['deck']['slides'][19]['title'] = 'чужой титул'
     mut['deck']['slides'][19]['section'] = 'чужой блок'

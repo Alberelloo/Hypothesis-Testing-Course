@@ -683,7 +683,7 @@ def test_vis29_layouts_are_computed_on_build(built_site):
     datas = _lesson_data(env_dir, manifest)
     assert len(datas) == 24, len(datas)
     assert _layout_data_problems(datas, _slide_tokens()) == [], _layout_data_problems(datas)[:10]
-    pilot_slugs = {f'l{s}' for s in PILOTS} | {'l01', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10'}   # VIS-26: l01, l03–l07, l09, l10 — marked-колоды
+    pilot_slugs = {f'l{s}' for s in PILOTS} | {'l01', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10', 'l12'}   # VIS-26: l01, l03–l07, l09, l10 — marked-колоды
     for slug, d in datas.items():
         if slug in pilot_slugs:
             assert d['deck']['split'] == 'marked' and d['deck']['draft'] is False, \

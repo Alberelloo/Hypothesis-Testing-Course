@@ -4,7 +4,7 @@
 на всю программу; таблицы состояния `VIS26_DONE` / `VIS26_DEBT` / `VIS26_ALIASES` ведёт каждый пакет: пакет 1 закрыл
 лекцию 01 (VIS-26), пакет 2 — лекцию 16 (VIS-26), пакет 3 — лекцию 03 (VIS-26, ядро), пакет 4 — лекцию 04 (VIS-26),
 пакет 5 — лекцию 05 (VIS-26), пакет 6 — лекцию 06 (VIS-26), пакет 7 — лекцию 07 (VIS-26), пакет 9 — лекцию 09
-(VIS-26), пакет 10 — лекцию 10 (VIS-26), эталон 02 — VIS-25. DEBT — 7 лекций / 101 блок. Тест не содержит литерала «slides N» (ENV-181).
+(VIS-26), пакет 10 — лекцию 10 (VIS-26), пакет 12 — лекцию 12 (VIS-26, ядро), эталон 02 — VIS-25. DEBT — 6 лекций / 88 блоков. Тест не содержит литерала «slides N» (ENV-181).
 """
 import copy
 import hashlib
@@ -27,7 +27,7 @@ LECTURES = [f'{n:02d}' for n in range(1, 18)]
 SLUGS = ['l' + k for k in LECTURES]
 
 # --- таблицы состояния (ведутся пакетами: только вычёркивание своей лекции) -------------------------------
-VIS26_DONE = {'02': 'VIS-25', '01': 'VIS-26', '16': 'VIS-26', '03': 'VIS-26', '04': 'VIS-26', '05': 'VIS-26', '06': 'VIS-26', '07': 'VIS-26', '09': 'VIS-26', '10': 'VIS-26'}
+VIS26_DONE = {'02': 'VIS-25', '01': 'VIS-26', '16': 'VIS-26', '03': 'VIS-26', '04': 'VIS-26', '05': 'VIS-26', '06': 'VIS-26', '07': 'VIS-26', '09': 'VIS-26', '10': 'VIS-26', '12': 'VIS-26'}
 VIS26_DEBT = {
     '08': frozenset({
         'Алгоритм последовательного тестирования',
@@ -66,21 +66,6 @@ VIS26_DEBT = {
         'Методология switchback',
         'Реализация switchback',
         'Эффективность теста',
-    }),
-    '12': frozenset({
-        'Единица рандомизации и единица анализа',
-        'Зачем назначать воздействие группам',
-        'Как анализировать',
-        'Как рандомизировать',
-        'Кейс Avito',
-        'Мощность: число кластеров важнее их размера',
-        'Проверка остаточной интерференции',
-        'Проверка: плацебо по датам',
-        'Сценарий: геоэксперименты',
-        'Сценарий: готовые группы',
-        'Сценарий: интерференция и кластеры на графе',
-        'Цена кластеризации: ICC и эффект дизайна',
-        'Что будет, если не заметить кластеры',
     }),
     '13': frozenset({
         'Байесовская статистика',
@@ -331,8 +316,8 @@ def _vis26_problems(datas, manifest, done=None, debt=None, aliases=None):
 
 
 def test_vis193_master_coverage(built_site):
-    """VIS-193: полнота по корпусу — для DONE (02 VIS-25, 01, 16, 03, 04, 05, 06, 07, 09 и 10 VIS-26) колода
-    marked/draft=false и 0 непокрытых; DEBT (7 лекций, 101 блок) == required\\covered точно; таблицы согласованы;
+    """VIS-193: полнота по корпусу — для DONE (02 VIS-25, 01, 16, 03, 04, 05, 06, 07, 09, 10 и 12 VIS-26) колода
+    marked/draft=false и 0 непокрытых; DEBT (6 лекций, 88 блоков) == required\\covered точно; таблицы согласованы;
     алиас 02 с якорями. Детекторы."""
     _, manifest, datas = _env(built_site)
     assert set(VIS26_DONE) | set(VIS26_DEBT) == set(LECTURES)
@@ -343,11 +328,13 @@ def test_vis193_master_coverage(built_site):
     assert VIS26_DONE.get('07') == 'VIS-26'
     assert VIS26_DONE.get('09') == 'VIS-26'
     assert VIS26_DONE.get('10') == 'VIS-26'
+    assert VIS26_DONE.get('12') == 'VIS-26'
     assert '16' not in VIS26_DEBT and '03' not in VIS26_DEBT and '04' not in VIS26_DEBT and '05' not in VIS26_DEBT and '06' not in VIS26_DEBT
     assert '07' not in VIS26_DEBT
     assert '09' not in VIS26_DEBT
     assert '10' not in VIS26_DEBT
-    assert sum(len(v) for v in VIS26_DEBT.values()) == 101
+    assert '12' not in VIS26_DEBT
+    assert sum(len(v) for v in VIS26_DEBT.values()) == 88
     got = _vis26_problems(datas, manifest)
     assert got == [], got[:12]
     assert len(_blocks(datas['l01'])) == 21
@@ -387,6 +374,11 @@ def test_vis193_master_coverage(built_site):
     assert len(_required(datas['l10'], 'l10')) == 15
     assert len(datas['l10']['deck']['slides']) == 16
     assert len(datas['l10']['cells']) == 86
+    # пакет 12: лекция 12 — TOC 18 пунктов (17 блоков H2/H3 = 13 треб. + 4 служ.), колода 14 слайдов, 81 ячейка
+    assert len(_blocks(datas['l12'])) == 17
+    assert len(_required(datas['l12'], 'l12')) == 13
+    assert len(datas['l12']['deck']['slides']) == 14
+    assert len(datas['l12']['cells']) == 81
 
     # --- детекторы-мутанты (копии данных)
     mut = copy.deepcopy(datas)
@@ -586,6 +578,7 @@ def test_vis194_master_slide_standard(built_site):
     assert heroes['07'] == [] and len(heroes['07']) == 0
     assert heroes['09'] == [] and len(heroes['09']) == 0
     assert heroes['10'] == [] and len(heroes['10']) == 0
+    assert heroes['12'] == [] and len(heroes['12']) == 0
     # детекторы
     mut = copy.deepcopy(datas)
     mut['l01']['deck']['slides'][5]['text_chars'] += 1
@@ -688,8 +681,8 @@ def _vis195_problems(figbuild, facts, report, viz):
 
 
 def test_vis195_master_production(built_site):
-    """VIS-195: свежесть манифестов DONE (02, 01, 16, 03, 04, 05, 06, 07, 09, 10), tool_sha256 прежний, слой VIS-26 жив и
-    покрывает изменения, ADR 0047 рев.27 / 0034 рев.20 / 0048 + VIS-26 (пакеты 1–7, 9, 10), allowlist 506 (VIS-21: +4 rx),
+    """VIS-195: свежесть манифестов DONE (02, 01, 16, 03, 04, 05, 06, 07, 09, 10, 12), tool_sha256 прежний, слой VIS-26 жив и
+    покрывает изменения, ADR 0047 рев.28 / 0034 рев.21 / 0048 + VIS-26 (пакеты 1–7, 9, 10, 12), allowlist 506 (VIS-21: +4 rx),
     отчёт 212/206/…/1262, aspect 140/375."""
     import _facts
     import allowlist_registry as reg
@@ -700,13 +693,13 @@ def test_vis195_master_production(built_site):
     got = _vis195_problems(figbuild, _facts, report, viz)
     assert got == [], got[:12]
     assert _facts.tool_sha() == '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
-    assert _facts.adr_revision(47) == 27 and _facts.adr_revision(34) == 20   # 27 — VIS-26 пакет 10 (после пакета 9: 26)
+    assert _facts.adr_revision(47) == 28 and _facts.adr_revision(34) == 21   # 28 — VIS-26 пакет 12 (после пакета 10: 27)
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
     assert '### VIS-26' in adr48 and 'VIS-193' in adr48 and 'VIS-196' in adr48
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
-    assert 'ревизия 27' in adr47.split('\n', 5)[0] or re.search(r'ревизия\s+27', '\n'.join(adr47.splitlines()[:5]))
-    assert ai.VIS26_TASK == 'VIS-26' and ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07', '09', '10']
-    assert len(ai.PINNED_EDITS_VIS26['marks']) == 129 and len(ai.PINNED_EDITS_VIS26['new']) == 165
+    assert 'ревизия 28' in adr47.split('\n', 5)[0] or re.search(r'ревизия\s+28', '\n'.join(adr47.splitlines()[:5]))
+    assert ai.VIS26_TASK == 'VIS-26' and ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07', '09', '10', '12']
+    assert len(ai.PINNED_EDITS_VIS26['marks']) == 137 and len(ai.PINNED_EDITS_VIS26['new']) == 174
     assert {cid for _, cid in ai.PINNED_EDITS_VIS26['new']} <= set(ai.INSERTED_CELL_IDS)
     assert ai._pinned_vis26_layer_errors(ai.resolve_base()) == []
     assert ai.core_files_errors(ai.resolve_base(), ROOT, keys=['01']) == []
@@ -761,7 +754,7 @@ REBASE_NODES += ['tests/test_VIS26.py', 'tests/test_VIS26_01.py', 'tests/test_VI
                  'tests/test_VIS28.py', 'tests/test_VIS08a.py', 'tests/test_ENV67.py', 'tests/README.md',
                  'tests/test_B04.py', 'tests/test_Q11.py', 'tests/test_VIS15.py',
                  'tests/test_VIS26_09.py', 'tests/test_VIS26_10.py', 'tests/test_VIS09d.py', 'tests/test_ENV06.py', 'tests/test_ENV40.py',
-                 'tests/test_ENV31.py', 'tests/test_ENV33.py', 'tests/test_ENV57c.py']
+                 'tests/test_ENV31.py', 'tests/test_ENV33.py', 'tests/test_ENV57c.py', 'tests/test_VIS26_12.py']
 
 
 def _git(*args):
@@ -788,6 +781,7 @@ def test_vis196_master_boundaries(built_site):
     l09_rel = next(COURSE.glob('09*/lecture.ipynb')).relative_to(ROOT).as_posix()  # VIS-26, пакет 9
     l02_rel = next(COURSE.glob('02*/lecture.ipynb')).relative_to(ROOT).as_posix()
     l10_rel = next(COURSE.glob('10*/lecture.ipynb')).relative_to(ROOT).as_posix()  # VIS-23
+    l12_rel = next(COURSE.glob('12*/lecture.ipynb')).relative_to(ROOT).as_posix()  # VIS-26, пакет 12 (ядро)
     l08_rel = next(COURSE.glob('08*/lecture.ipynb')).relative_to(ROOT).as_posix()  # VIS-21
     l15_rel = next(COURSE.glob('15*/lecture.ipynb')).relative_to(ROOT).as_posix()  # VIS-21
     lp3_rel = next(COURSE.glob('П3*/practice.ipynb')).relative_to(ROOT).as_posix()  # VIS-21
@@ -803,7 +797,7 @@ def test_vis196_master_boundaries(built_site):
     # VIS-23/VIS-24: добавлены ноутбук 10 (l10-recursion-steps-2) и изменён source в 02 (χ² JNAjYPDtFpqr); VIS-26 пакет 7 — l07,
     # пакет 9 — l09
     assert changed_lec == sorted([l01_rel, l16_rel, l03_rel, l04_rel, l05_rel, l06_rel, l07_rel, l09_rel, l02_rel, l10_rel,
-                                   l08_rel, l15_rel, lp3_rel]), \
+                                   l12_rel, l08_rel, l15_rel, lp3_rel]), \
         f'тронуты другие занятия: {changed_lec}'
     assert [x for x in changed_lec if 'practice.ipynb' in x] == [lp3_rel]
     frozen = _changed(FROZEN)
@@ -830,7 +824,7 @@ def test_vis196_master_boundaries(built_site):
     allowed_tests = {
         'tests/test_VIS26.py', 'tests/test_VIS26_01.py', 'tests/test_VIS26_16.py', 'tests/test_VIS26_03.py',
         'tests/test_VIS26_04.py', 'tests/test_VIS26_05.py', 'tests/test_VIS26_06.py', 'tests/test_VIS26_07.py',
-        'tests/test_VIS26_09.py', 'tests/test_VIS26_10.py',
+        'tests/test_VIS26_09.py', 'tests/test_VIS26_10.py', 'tests/test_VIS26_12.py',
         'tests/test_AI_core_untouched.py', 'tests/test_VIS30.py',
         'tests/test_ENV09.py',   # VIS-26, пакет 6: ратифицировано уточнением b1e20cc (ALLOWED_06 += 6 токенов)
         'tests/test_B04.py', 'tests/test_Q11.py',
@@ -891,3 +885,6 @@ def test_vis196_master_boundaries(built_site):
     assert (TESTS / 'test_VIS26_10.py').is_file()
     assert len(datas['l10']['deck']['slides']) == 16 and len(datas['l10']['cells']) == 86
     assert len(_blocks(datas['l10'])) == 18 and len(datas['l10']['slides']) == 25
+    assert (TESTS / 'test_VIS26_12.py').is_file()
+    assert len(datas['l12']['deck']['slides']) == 14 and len(datas['l12']['cells']) == 81
+    assert len(_blocks(datas['l12'])) == 17 and len(datas['l12']['slides']) == 12

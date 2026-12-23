@@ -3345,7 +3345,7 @@ def _pinned_vis25_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
 # new — у всех ключей. Слой имеет приоритет над VIS-25/VIS-22/VIS-20/VIS-17/VIS-08a/VIS-09f/VIS-09c/ENV-43;
 # счётчики старших слоёв не меняются; новые id в INSERTED_CELL_IDS.
 VIS26_TASK = "VIS-26"
-VIS26_KEYS = ["01", "16", "03", "04", "05", "06", "07", "09", "10"]
+VIS26_KEYS = ["01", "16", "03", "04", "05", "06", "07", "09", "10", "12"]
 PINNED_EDITS_VIS26 = {
     "cells": {},
     "marks": {
@@ -3478,6 +3478,14 @@ PINNED_EDITS_VIS26 = {
         ("10", "md-powerloss-intro"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
         ("10", "ddce9e4c"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
         ("10", "2b4affdb"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("12", "cell-000"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("12", "cell-003"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("12", "cell-006"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("12", "cell-012"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("12", "cell-021"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("12", "cell-032"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("12", "cell-037"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
+        ("12", "cell-049"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
     },
     "new": {
         ("01", "vis26-01-intro"): {"task": VIS26_TASK, "after": "V_4R2YA10pzJ", "cell_type": "markdown",
@@ -3974,6 +3982,33 @@ PINNED_EDITS_VIS26 = {
         ("10", "vis26-10-passed"): {"task": VIS26_TASK, "after": "md-037", "cell_type": "markdown",
                                "sha256": "3b9dd5101fd806c0ef19e45e2cbad7a63b49f0c8b7f5acf3900ccc0a7057e3ae",
                                "metadata": {"id": "vis26-10-passed", "slideshow": {"slide_type": "slide", "only": True}}},
+        ("12", "vis26-12-why"): {"task": VIS26_TASK, "after": "cell-003", "cell_type": "markdown",
+                               "sha256": "17e33dd7d944f435dd6aff68de717bb1abd0f6d0ffd5e16f3abb680a38ae567d",
+                               "metadata": {"id": "vis26-12-why", "slideshow": {"slide_type": "fragment", "only": True}}},
+        ("12", "vis26-12-naive"): {"task": VIS26_TASK, "after": "cell-012", "cell_type": "markdown",
+                               "sha256": "7466b5106293aa90c2a6069fe1bcd11becb3db765b34ed6cc8e70e21397a4a9f",
+                               "metadata": {"id": "vis26-12-naive", "slideshow": {"slide_type": "fragment", "only": True}}},
+        ("12", "vis26-12-power"): {"task": VIS26_TASK, "after": "cell-014", "cell_type": "markdown",
+                               "sha256": "fd7d369b8c93cc3761f3335f1243073bb1c1c58cd343b2afca394cbde377784f",
+                               "metadata": {"id": "vis26-12-power", "slideshow": {"slide_type": "slide", "only": True}}},
+        ("12", "vis26-12-estimand"): {"task": VIS26_TASK, "after": "cell-018", "cell_type": "markdown",
+                               "sha256": "8d6c5654a60340a9e2f1ff3bcc42d8e43a3bff6f3f63f9d58abc659ee69f4fb2",
+                               "metadata": {"id": "vis26-12-estimand", "slideshow": {"slide_type": "slide", "only": True}}},
+        ("12", "vis26-12-analyze"): {"task": VIS26_TASK, "after": "cell-025", "cell_type": "markdown",
+                               "sha256": "151fc3e13b76b7a4aad6354e847f77ceea3682c3fee53095d8a13158c6844a7d",
+                               "metadata": {"id": "vis26-12-analyze", "slideshow": {"slide_type": "slide", "only": True}}},
+        ("12", "vis26-12-schools"): {"task": VIS26_TASK, "after": "cell-032", "cell_type": "markdown",
+                               "sha256": "aa649bf311db24faf1242bed0d5dc1b397da2322af66bf2e08ec3f666b6cfb3f",
+                               "metadata": {"id": "vis26-12-schools", "slideshow": {"slide_type": "fragment", "only": True}}},
+        ("12", "vis26-12-residual"): {"task": VIS26_TASK, "after": "cell-045", "cell_type": "markdown",
+                               "sha256": "2187f38eaedd0fdf533b5ab890f740499b74ae4e15263f59cda73c432ea05db9",
+                               "metadata": {"id": "vis26-12-residual", "slideshow": {"slide_type": "slide", "only": True}}},
+        ("12", "vis26-12-placebo"): {"task": VIS26_TASK, "after": "cell-055", "cell_type": "markdown",
+                               "sha256": "72967e285a8a89ecbbb38ceb79662b75636c4d31ca111cf9287c7a02ab0545f8",
+                               "metadata": {"id": "vis26-12-placebo", "slideshow": {"slide_type": "slide", "only": True}}},
+        ("12", "vis26-12-avito"): {"task": VIS26_TASK, "after": "cell-057", "cell_type": "markdown",
+                               "sha256": "64cb4c2eb756712cc767ebab90db92a3395b1ff2fcc53d045d1b529ea6813816",
+                               "metadata": {"id": "vis26-12-avito", "slideshow": {"slide_type": "slide", "only": True}}},
     },
 }
 
@@ -4108,15 +4143,15 @@ def _pinned_vis26_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
     или словарь {key: ноутбук} (например, {'16': nb}, {'03': nb}, {'04': nb}, {'05': nb}, {'06': nb})."""
     recs = [*PINNED_EDITS_VIS26['marks'].values(), *PINNED_EDITS_VIS26['new'].values()]
     if ({r.get('task') for r in recs} != {VIS26_TASK}
-            or VIS26_KEYS != ['01', '16', '03', '04', '05', '06', '07', '09', '10']
+            or VIS26_KEYS != ['01', '16', '03', '04', '05', '06', '07', '09', '10', '12']
             or PINNED_EDITS_VIS26['cells'] != {}
-            or {k for k, _ in PINNED_EDITS_VIS26['marks']} != {'01', '03', '04', '05', '06', '07', '09', '10'}
+            or {k for k, _ in PINNED_EDITS_VIS26['marks']} != {'01', '03', '04', '05', '06', '07', '09', '10', '12'}
             or {k for k, _ in PINNED_EDITS_VIS26['new']} != set(VIS26_KEYS)
-            or len(PINNED_EDITS_VIS26['marks']) != 129 or len(PINNED_EDITS_VIS26['new']) != 165
-            or not set(VIS26_KEYS) <= set(CORE_KEYS) | {'16', '09', '10'}
-            or set(VIS26_KEYS) & set(ADR_CORE) != {'03', '07'}
+            or len(PINNED_EDITS_VIS26['marks']) != 137 or len(PINNED_EDITS_VIS26['new']) != 174
+            or not set(VIS26_KEYS) <= set(CORE_KEYS) | {'16', '09', '10', '12'}
+            or set(VIS26_KEYS) & set(ADR_CORE) != {'03', '07', '12'}
             or any(k == '03' for k in PINNED_EDITS_VIS26['cells'])):
-        return [f'VIS-26: запись обязана называть одну задачу {VIS26_TASK}, занятия {VIS26_KEYS}, 129 меток и 165 новых ячеек']
+        return [f'VIS-26: запись обязана называть одну задачу {VIS26_TASK}, занятия {VIS26_KEYS}, 137 меток и 174 новых ячеек']
     if (len(PINNED_EDITS_VIS07) != 8 or len(PINNED_EDITS_VIS09C) != 39
             or len(PINNED_EDITS_VIS09F['cells']) != 19 or len(PINNED_EDITS_VIS09F['new']) != 2
             or len(PINNED_EDITS_VIS08A['cells']) != 46 or len(PINNED_EDITS_VIS08A['deleted']) != 4
@@ -4304,8 +4339,8 @@ def _pinned_vis30_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
             or len(PINNED_EDITS_VIS22['cells']) != 12 or len(PINNED_EDITS_VIS17) != 1
             or PINNED_EDITS_VIS25['cells'] != {} or len(PINNED_EDITS_VIS25['marks']) != 16
             or len(PINNED_EDITS_VIS25['new']) != 22
-            or PINNED_EDITS_VIS26['cells'] != {} or len(PINNED_EDITS_VIS26['marks']) != 129
-            or len(PINNED_EDITS_VIS26['new']) != 165):
+            or PINNED_EDITS_VIS26['cells'] != {} or len(PINNED_EDITS_VIS26['marks']) != 137
+            or len(PINNED_EDITS_VIS26['new']) != 174):
         return ['VIS-30: счётчики старших слоёв (VIS25 0+16+22, VIS26 0+118+151) обязаны остаться прежними']
     errs: list[str] = []
     missing_ins = sorted(cid for _, cid in PINNED_EDITS_VIS30['new'] if cid not in INSERTED_CELL_IDS)
@@ -11189,15 +11224,15 @@ def test_vis26_pinned_layer_guards(base):
     меняется); новые id в INSERTED_CELL_IDS; счётчики старших слоёв прежние; критерий 1 по 01, 03, 04, 05 и 06 и слои
     VIS08A/VIS09C/VIS09F/VIS20/VIS22/VIS17/ENV-46/VIS-25 зелёные; слой VIS-26 по 01, 16, 03, 04, 05 и 06 зелёный
     (16 вне CORE_KEYS — допуск CORE_KEYS | {'16'}; 04, 05 и 06 в CORE_KEYS, но не в ADR_CORE)."""
-    assert VIS26_TASK == "VIS-26" and VIS26_KEYS == ["01", "16", "03", "04", "05", "06", "07", "09", "10"]
+    assert VIS26_TASK == "VIS-26" and VIS26_KEYS == ["01", "16", "03", "04", "05", "06", "07", "09", "10", "12"]
     assert PINNED_EDITS_VIS26["cells"] == {}
     assert {r["task"] for r in PINNED_EDITS_VIS26["marks"].values()} == {VIS26_TASK}
     assert {r["task"] for r in PINNED_EDITS_VIS26["new"].values()} == {VIS26_TASK}
-    assert len(PINNED_EDITS_VIS26["marks"]) == 129 and len(PINNED_EDITS_VIS26["new"]) == 165
-    assert {k for k, _ in PINNED_EDITS_VIS26["marks"]} == {"01", "03", "04", "05", "06", "07", "09", "10"}
-    assert {k for k, _ in PINNED_EDITS_VIS26["new"]} == {"01", "16", "03", "04", "05", "06", "07", "09", "10"}
+    assert len(PINNED_EDITS_VIS26["marks"]) == 137 and len(PINNED_EDITS_VIS26["new"]) == 174
+    assert {k for k, _ in PINNED_EDITS_VIS26["marks"]} == {"01", "03", "04", "05", "06", "07", "09", "10", "12"}
+    assert {k for k, _ in PINNED_EDITS_VIS26["new"]} == {"01", "16", "03", "04", "05", "06", "07", "09", "10", "12"}
     assert sum(1 for r in PINNED_EDITS_VIS26["marks"].values()
-               if (r.get("slideshow") or {}).get("slide_type") == "slide") == 112
+               if (r.get("slideshow") or {}).get("slide_type") == "slide") == 120
     assert sum(1 for r in PINNED_EDITS_VIS26["marks"].values()
                if (r.get("slideshow") or {}).get("slide_type") == "fragment") == 17
     assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["marks"].items() if k == "03") == 21
@@ -11214,11 +11249,13 @@ def test_vis26_pinned_layer_guards(base):
     assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["new"].items() if k == "09") == 9
     assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["marks"].items() if k == "10") == 11
     assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["new"].items() if k == "10") == 14
-    assert sum(1 for r in PINNED_EDITS_VIS26["new"].values() if r.get("cell_type") == "markdown") == 162
+    assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["marks"].items() if k == "12") == 8
+    assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["new"].items() if k == "12") == 9
+    assert sum(1 for r in PINNED_EDITS_VIS26["new"].values() if r.get("cell_type") == "markdown") == 171
     assert sum(1 for r in PINNED_EDITS_VIS26["new"].values() if r.get("cell_type") == "code") == 3
     assert all(r["metadata"]["slideshow"].get("only") is True for r in PINNED_EDITS_VIS26["new"].values())
     assert {cid for _, cid in PINNED_EDITS_VIS26["new"]} <= set(INSERTED_CELL_IDS)
-    assert set(VIS26_KEYS) & set(ADR_CORE) == {"03", "07"}
+    assert set(VIS26_KEYS) & set(ADR_CORE) == {"03", "07", "12"}
     assert len(PINNED_EDITS_VIS09C) == 39 and len(PINNED_EDITS_VIS09F["cells"]) == 19 \
         and len(PINNED_EDITS_VIS09F["new"]) == 2 and len(PINNED_EDITS_VIS20["cells"]) == 14 \
         and len(PINNED_EDITS_VIS20["new"]) == 9 and len(PINNED_EDITS_VIS08A["cells"]) == 46 \

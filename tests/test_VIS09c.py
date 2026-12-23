@@ -69,6 +69,7 @@ REPORT_PATH = ROOT / 'reports' / 'viz-figures.json'
 
 PILOTS = {'02': 'l02', '16': 'l16'}          # зеркало specs/VIS-09c.md Т.2/Т.4
 PILOT_SLUGS = ('l02', 'l16')
+VIS26_12_BASE = 'd6ad7512'   # HEAD перед VIS-26, пакет 12 (состояние 12 до 9 slides-only md и 8 меток)
 VIS26_07_BASE = '6464642b'   # HEAD перед VIS-26, пакет 7 (состояние 07 до 19 slides-only md и 14 меток)
 ALL_LESSONS = 24
 READING_SLIDES = __import__('_facts').corpus()['reading_slides']   # VIS-18: модель сборки, не литерал
@@ -427,10 +428,12 @@ def _core_bytes_problems(ai, start):
         if base_bytes is None:
             problems.append(f'{rel}: нет в базе {start}')
             continue
-        if key in ('03', '07'):
+        if key in ('03', '07', '12'):
             nb = json.loads(nb_path.read_text(encoding='utf-8'))
             new = ai._pinned_vis26_new_cells(key)
-            if key == '07':
+            if key == '12':
+                b_nb = json.loads(_git('show', f'{VIS26_12_BASE}:{rel}').decode('utf-8'))
+            elif key == '07':
                 # 07 до VIS-26 — не база AI-04 (d74dd70, 49 ячеек), а состояние после VIS-07/ENV-67 (53 ячейки):
                 # слой VIS-26 добавляет 19 slides-only md и 14 меток; старшие слои — байт-в-байт.
                 b_nb = json.loads(_git('show', f'{VIS26_07_BASE}:{rel}').decode('utf-8'))
@@ -591,7 +594,7 @@ def _vis77_problems(manifest, datas, stdout):
         if data.get('schema_version') != 2:
             problems.append(f'{slug}: data.schema_version={data.get("schema_version")!r}')
         deck = data.get('deck') or {}
-        if slug in PILOT_SLUGS or slug in ('l01', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10'):   # VIS-26: l01, l03–l07, l09, l10 — marked-колоды
+        if slug in PILOT_SLUGS or slug in ('l01', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10', 'l12'):   # VIS-26: l01, l03–l07, l09, l10 — marked-колоды
             if deck.get('split') != 'marked':
                 problems.append(f'{slug}: split={deck.get("split")!r}, ожидалось marked')
             if deck.get('draft') is not False:
@@ -945,8 +948,8 @@ def test_inv_vis80_ai_core_layer():
     roles = [r['slideshow']['slide_type'] for r in ai.PINNED_EDITS_VIS09C.values()]
     assert roles.count('slide') == 20 and roles.count('fragment') == 19
     # VIS-26: слой жив (пакеты 1–7 и 9), 05, 06 и 09 — не ADR_CORE (CORE_KEY), 07 — ADR_CORE
-    assert ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07', '09', '10']
-    assert len(ai.PINNED_EDITS_VIS26['marks']) == 129 and len(ai.PINNED_EDITS_VIS26['new']) == 165
+    assert ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07', '09', '10', '12']
+    assert len(ai.PINNED_EDITS_VIS26['marks']) == 137 and len(ai.PINNED_EDITS_VIS26['new']) == 174
     assert '07' in ai.ADR_CORE and '07' in ai.CORE_KEYS
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '07') == 14
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '07') == 19
@@ -956,6 +959,9 @@ def test_inv_vis80_ai_core_layer():
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '10') == 11
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '10') == 14
     assert '10' not in ai.CORE_KEYS and '10' not in ai.ADR_CORE
+    assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '12') == 8
+    assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '12') == 9
+    assert '12' in ai.ADR_CORE and '12' not in ai.CORE_KEYS
     assert '05' in ai.CORE_KEYS and '05' not in ai.ADR_CORE
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '05') == 19
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '05') == 21

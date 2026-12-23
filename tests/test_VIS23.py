@@ -183,8 +183,8 @@ def test_vis183_built_data_fonts_aspects_layouts_heroes(built_site):
     for d in datas.values():
         for s in (d.get('deck') or {}).get('slides') or []:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 142, 'columns': 26, 'text': 306, 'hero': 19}, layouts
-    assert sum(layouts.values()) == 493
+    assert layouts == {'title': 143, 'columns': 21, 'text': 312, 'hero': 19}, layouts
+    assert sum(layouts.values()) == 495
     heroes = v16._hero_list(datas, build)
     assert [h for h in heroes if h[0] == 'l10'] == [], heroes
     assert datas['l10']['deck']['slides'][13].get('layout') == 'text'   # VIS-26 пакет 10: слайд 13 — «4.1 Когда смотреть» (text)
@@ -253,7 +253,7 @@ def test_vis184_manifest_l10_fresh_and_only_step2_changed():
     # прочие 23 занятия — манифесты byte-equal базе; исключение VIS-24: l02 перевыгнан (χ²-фигура JNAjYPDtFpqr),
     # поэтому l02 сверяется со своей базой e0466f4e (меняется только запись JNAj + notebook_sha/cache/timings).
     for p in sorted(FIG.glob('*/manifest.json')):
-        if p.parent.name in ('l10', 'l02', 'l01', 'l08', 'l15', 'p3', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09'):
+        if p.parent.name in ('l10', 'l02', 'l01', 'l08', 'l15', 'p3', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l12'):
             continue   # VIS-21: l01/l08/l15/p3 перевыгнаны; VIS-26: l03–l07 перевыгнаны штатно (состояние — tests/test_VIS26*.py)
         rel = p.relative_to(ROOT).as_posix()
         assert p.read_bytes() == _git_bytes(BASE, rel), rel

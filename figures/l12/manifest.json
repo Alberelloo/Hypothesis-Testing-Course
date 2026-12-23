@@ -1,7 +1,7 @@
 {
  "slug": "l12",
  "lesson": "12. Кластерные AB тесты",
- "notebook_sha256": "e49049b1dcf8af623d9482367197ce54cc2191d3cfe316813031d44080490988",
+ "notebook_sha256": "baf0cb9377d837f84aa2c4515385ceb6b2137c48a6e87578a4ac4e11d9e42494",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -561,8 +561,8 @@
     }
    },
    "first_text": "",
-   "t_first": 2.1213481849990785,
-   "t_frames": 35.39411327400012,
+   "t_first": 3.778755909000001,
+   "t_frames": 67.04975236300001,
    "params": [
     {
      "name": "icc",
@@ -1027,8 +1027,8 @@
     }
    },
    "first_text": "",
-   "t_first": 4.0374826210027095,
-   "t_frames": 39.07084028600002,
+   "t_first": 8.617981800999999,
+   "t_frames": 73.58499435299998,
    "params": [
     {
      "name": "icc",
@@ -1487,8 +1487,8 @@
     }
    },
    "first_text": "",
-   "t_first": 4.296585883999796,
-   "t_frames": 68.55794126199908,
+   "t_first": 7.5420243430000085,
+   "t_frames": 112.617865566,
    "params": [
     {
      "name": "r",
@@ -1947,8 +1947,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.846845347998169,
-   "t_frames": 19.61326225400262,
+   "t_first": 3.6714012520000097,
+   "t_frames": 31.917111390000002,
    "params": [
     {
      "name": "gamma",
@@ -2413,8 +2413,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.7446609389990044,
-   "t_frames": 15.714474405001965,
+   "t_first": 3.407001457999968,
+   "t_frames": 32.497678049,
    "params": [
     {
      "name": "effect",
@@ -2432,5 +2432,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "704770ac57f2a17dce1abe3c350e90cfed99e45f4b121f7ca6e1010bf566340a"
+ "cache_key": "eb1f9735f7241a97e28693a238511613f62cb5eeb3980a9e8303a3d5cb3ed378"
 }
