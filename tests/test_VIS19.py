@@ -2104,12 +2104,12 @@ def test_vis165_layouts_and_registries(built_site):
     for d in datas.values():
         for s in d['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 149, 'columns': 28, 'text': 306, 'hero': 19}, layouts
+    assert layouts == {'title': 142, 'columns': 26, 'text': 306, 'hero': 19}, layouts
     assert len(datas) == 24
-    assert sum(len(d['deck']['slides']) for d in datas.values()) == 502
+    assert sum(len(d['deck']['slides']) for d in datas.values()) == 493
     assert sum(len(d.get('slides') or []) for d in datas.values()) == 512
     assert len(datas['l02']['deck']['slides']) == 28 and len(datas['l16']['deck']['slides']) == 18
-    assert manifest['lessons'] and sum(l.get('deck_slides', 0) for l in manifest['lessons']) == 502
+    assert manifest['lessons'] and sum(l.get('deck_slides', 0) for l in manifest['lessons']) == 493
     # герои
     heroes = []
     for slug, data in datas.items():
@@ -2273,7 +2273,9 @@ def _adr47_problems(text):
                   'VIS-26, пакет 7', '21 слайд', '72 ячейки', '33 метки', '19 новых md', '151/308/30/19', '508',
                   'VIS-26 marks 109 / new 142',
                   'VIS-26, пакет 9', '11 слайдов', '63 ячейки', '18 меток', '9 новых md-тезисов', '149/306/28/19',
-                  '502', 'VIS-26 marks 118 / new 151'):
+                  '502', 'VIS-26 marks 118 / new 151',
+                  'VIS-26, пакет 10', '16 слайдов', '86 ячеек', '25 меток', '14 новых md-тезисов', '142/306/26/19',
+                  '493', 'VIS-26 marks 129 / new 165'):
         if token not in d8:
             problems.append(f'ADR 0047 D8: нет «{token}»')
     for old in ('`font.title` 64', '`font.lead` 44', '`font.body` 36', '`font.caption` 24', '`font.min` 24',
@@ -2311,6 +2313,8 @@ def _adr47_problems(text):
         problems.append('ADR 0047: нет строки 25 истории (D8, VIS-26, пакет 7)')
     if not re.search(r'^\|\s*26\s*\|\s*2026-12-23\s*\|[^\n]*D8[^\n]*VIS-26', hist, re.M):
         problems.append('ADR 0047: нет строки 26 истории (D8, VIS-26, пакет 9)')
+    if not re.search(r'^\|\s*27\s*\|\s*2026-12-23\s*\|[^\n]*D8[^\n]*VIS-26', hist, re.M):
+        problems.append('ADR 0047: нет строки 27 истории (D8, VIS-26, пакет 10)')
     inv = text.split('## Инварианты', 1)[1] if '## Инварианты' in text else ''
     if not re.search(rf'VIS-22:[^\n]*принято \(ревизия {rev47}\), D1–D8', inv):
         problems.append(f'ADR 0047: строка VIS-22 не на ревизии {rev47}')
@@ -2343,7 +2347,9 @@ def _adr34_problems(text):
                   'VIS-26, пакет 7', '07 marked (21 слайд: 2 title + 19 text + 0 hero)', '72 ячейки', '33 метки',
                   '19 новых md', '151/308/30/19', '508', '6 секций', '109 меток', '142 новых', 'ядро ADR_CORE',
                   'VIS-26, пакет 9', '09 marked (11 слайдов: 2 title + 9 text + 0 hero)', '63 ячейки', '18 меток',
-                  '9 новых md', '149/306/28/19', '502', '8 секций', '118 меток', '151 новых', 'не ядро'):
+                  '9 новых md', '149/306/28/19', '502', '8 секций', '118 меток', '151 новых',
+                  'VIS-26, пакет 10', '10 marked (16 слайдов: 2 title + 14 text + 0 hero)', '86 ячеек', '25 меток',
+                  '14 новых md', '142/306/26/19', '493', '8 секций', '129 меток', '165 новых', 'не ядро'):
         if token == 'футер = строка навигации':
             if token not in d31.lower():
                 problems.append(f'ADR 0034 D3.1: нет «{token}»')
@@ -2368,6 +2374,8 @@ def _adr34_problems(text):
         problems.append('ADR 0034 D3.1: старые факты VIS-26 (пакет 6) как текущие')
     if '`deck_slides` — **508**' in cur or '151/308/30/19' in cur or 'VIS-26, пакет 7' in cur:
         problems.append('ADR 0034 D3.1: старые факты VIS-26 (пакет 7) как текущие')
+    if '`deck_slides` — **502**' in cur or '149/306/28/19' in cur or 'VIS-26, пакет 9' in cur:
+        problems.append('ADR 0034 D3.1: старые факты VIS-26 (пакет 9) как текущие')
     hist = d31.split('Исторический факт VIS-20', 1)[1] if 'Исторический факт VIS-20' in d31 else ''
     if '194/38/266/4' not in hist or 'hero в корпусе 4' not in hist or '851,6' not in hist:
         problems.append('ADR 0034 D3.1: исторические факты VIS-20 потеряны')
@@ -2514,7 +2522,7 @@ def test_vis166_adr_and_pins_and_boundaries():
     assert mut != adr34 and _adr34_problems(mut), 'старые layouts в D3.1 не пойманы'
     d31 = adr34.split('### D3.1', 1)[1].split('### D4', 1)[0]
     # VIS-30: 509 встречается и в новом блоке фактов — убираем все вхождения
-    mut = adr34.replace(d31, d31.replace('`deck_slides` — **502**', '`deck_slides` — 506'), 1)
+    mut = adr34.replace(d31, d31.replace('`deck_slides` — **493**', '`deck_slides` — 506'), 1)
     assert mut != adr34 and _adr34_problems(mut), 'старые 506 в текущих фактах D3.1 не пойманы'
     mut = re.sub(r'^\|\s*18\s*\|\s*2026-12-22\s*\|.*\n', '', adr47, count=1, flags=re.M)
     assert mut != adr47 and _adr47_problems(mut), 'строка 18 истории ADR 0047 (VIS-26 пакет 2) не поймана'
@@ -2647,7 +2655,7 @@ def test_vis167_cascade_and_light_contour(built_site, page_facts):
     for d in datas.values():
         for s in d['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 149, 'columns': 28, 'text': 306, 'hero': 19}
+    assert layouts == {'title': 142, 'columns': 26, 'text': 306, 'hero': 19}
     assert _page_contract_problems(facts, tokens, n) == []
     assert _fill_problems(facts, tokens) == []
     assert _shrink_fact_problems(facts, tokens) == []

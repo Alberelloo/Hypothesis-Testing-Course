@@ -1201,7 +1201,7 @@ def _vis99_slideshow_problems(cur, pre, key, ai):
         if marked != want:
             problems.append(f'{key}: помеченных ячеек {marked}, ожидалось {want}')
         return problems
-    if key in ('01', '03', '04', '05', '06', '07', '09'):
+    if key in ('01', '03', '04', '05', '06', '07', '09', '10'):
         # VIS-26 (пакет 1 — 01; пакет 3 — 03, ядро; пакет 4 — 04; пакет 5 — 05; пакет 6 — 06): метки metadata.slideshow существующих ячеек
         # (см. PINNED_EDITS_VIS26['marks']); новые ячейки — сверяются с записью new ниже.
         cur_proj = ai._base_pos_cells(cur, key)
@@ -1334,6 +1334,17 @@ def test_inv_vis99_slideshow_unchanged():
     assert sum(1 for c in nb09['cells']
                if ((c.get('metadata') or {}).get('slideshow') or {}).get('only') is True) == 9
     assert any(ai._cell_id(c) == 'vis26-09-compare' for c in nb09['cells'])
+    # VIS-26 (пакет 10, лекция 10 — не ядро): 25 меток = 11 существующих (все slide) + 14 новых md (5 slide + 9 fragment)
+    nb10, pre10 = _load_nb(_nb_path('10')), _pre_nb('10')
+    assert _vis99_slideshow_problems(nb10, pre10, '10', ai) == []
+    assert sum(1 for c in nb10['cells'] if (c.get('metadata') or {}).get('slideshow')) == 25
+    assert sum(1 for c in nb10['cells']
+               if ((c.get('metadata') or {}).get('slideshow') or {}).get('slide_type') == 'slide') == 16
+    assert sum(1 for c in nb10['cells']
+               if ((c.get('metadata') or {}).get('slideshow') or {}).get('slide_type') == 'fragment') == 9
+    assert sum(1 for c in nb10['cells']
+               if ((c.get('metadata') or {}).get('slideshow') or {}).get('only') is True) == 14
+    assert any(ai._cell_id(c) == 'vis26-10-cp' for c in nb10['cells'])
 
 
 def test_inv_vis99_detector_changed_slideshow_caught():
@@ -1441,3 +1452,19 @@ def test_inv_vis99_detector_changed_slideshow_caught():
     cell = next(c for c in bad09['cells'] if _cid(c) == '2KrY1cUtOPUB')
     cell['metadata']['slideshow'] = {'slide_type': 'slide'}
     assert _vis99_slideshow_problems(bad09, pre09, '09', ai), 'VIS-99: лишняя метка 2KrY1cUtOPUB 09 не поймана'
+    # VIS-26 (пакет 10): 10 — изменённая роль существующей метки (md-000), роль нового тезиса (vis26-10-cp),
+    # лишняя метка служебной (Ta74aL4VNdpM) → красные
+    nb10d, pre10d = _load_nb(_nb_path('10')), _pre_nb('10')
+    assert _vis99_slideshow_problems(nb10d, pre10d, '10', ai) == []
+    bad10 = copy.deepcopy(nb10d)
+    cell = next(c for c in bad10['cells'] if _cid(c) == 'md-000')
+    cell['metadata']['slideshow'] = {'slide_type': 'fragment'}
+    assert _vis99_slideshow_problems(bad10, pre10d, '10', ai), 'VIS-99: роль md-000 10 не поймана'
+    bad10 = copy.deepcopy(nb10d)
+    cell = next(c for c in bad10['cells'] if _cid(c) == 'vis26-10-cp')
+    cell['metadata']['slideshow'] = {'slide_type': 'fragment', 'only': True}
+    assert _vis99_slideshow_problems(bad10, pre10d, '10', ai), 'VIS-99: роль нового тезиса 10 не поймана'
+    bad10 = copy.deepcopy(nb10d)
+    cell = next(c for c in bad10['cells'] if _cid(c) == 'Ta74aL4VNdpM')
+    cell['metadata']['slideshow'] = {'slide_type': 'slide'}
+    assert _vis99_slideshow_problems(bad10, pre10d, '10', ai), 'VIS-99: лишняя метка Ta74aL4VNdpM 10 не поймана'

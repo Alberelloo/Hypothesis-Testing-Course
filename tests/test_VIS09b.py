@@ -675,7 +675,7 @@ def _layout_data_problems(datas, slide_tokens=None):
 def test_vis29_layouts_are_computed_on_build(built_site):
     """VIS-29 (ре-бейзлайн VIS-09c Т.6; VIS-26): layout ∈ {title, hero, columns, text} в данных всех 24 занятий; пилоты
     PILOTS (`l02`, `l16`), l01 (VIS-26, пакет 1), l03 (VIS-26, пакет 3), l04 (VIS-26, пакет 4), l05 (VIS-26, пакет 5)
-    l06 (VIS-26, пакет 6), l07 (VIS-26, пакет 7) и l09 (VIS-26, пакет 9) — marked-колода (draft=false), остальные 15 — auto (draft=true);
+    l06 (VIS-26, пакет 6), l07 (VIS-26, пакет 7), l09 (VIS-26, пакет 9) и l10 (VIS-26, пакет 10) — marked-колода (draft=false), остальные 14 — auto (draft=true);
     deck_slides == len(deck.slides) для всех 24, сумма deck_slides == сумме длин deck.slides (marked-колоды короче
     чтения, поэтому общая сумма уже не 513; чтение проверяет VIS-71)."""
     env_dir = _built_env(built_site)
@@ -683,7 +683,7 @@ def test_vis29_layouts_are_computed_on_build(built_site):
     datas = _lesson_data(env_dir, manifest)
     assert len(datas) == 24, len(datas)
     assert _layout_data_problems(datas, _slide_tokens()) == [], _layout_data_problems(datas)[:10]
-    pilot_slugs = {f'l{s}' for s in PILOTS} | {'l01', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09'}   # VIS-26: l01, l03–l07, l09 — marked-колоды
+    pilot_slugs = {f'l{s}' for s in PILOTS} | {'l01', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10'}   # VIS-26: l01, l03–l07, l09, l10 — marked-колоды
     for slug, d in datas.items():
         if slug in pilot_slugs:
             assert d['deck']['split'] == 'marked' and d['deck']['draft'] is False, \

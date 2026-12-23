@@ -1162,3 +1162,43 @@ VIS-207 — валидация `only` на raw-ячейке и `only` в auto-р
   `test_VIS09f/16/07/08a` — узкий допуск диффа/фактов VIS-21.
 - TEMP/TMP/TMPDIR=`site_out\v21t`, `PYTHONUTF8=1`; перевыгонка Docker — системный `py -3.13`,
   `TEMP=C:\v21t`.
+
+
+## VIS-26, пакет 10 (лекция 10 «Futility-анализ», не ядро)
+
+- 	ests/test_VIS26_10.py — пакетные VIS-193.10…VIS-196.10: TOC 10 — 26 пунктов (H1 1 + H2 9 + H3 9 + H4 7;
+  18 блоков H2/H3 = 15 требуемых + 3 служ.: «Библиотеки» i=2, «Функция: решение о futility по своему логу» i=23,
+  «Источники» i=71); покрытие 15/15; колода 16 слайдов (2 title + 14 text + 0 columns + 0 hero), 8 секций, 86 ячеек,
+  25 меток (16 slide + 9 fragment; 11 существующих: все slide; 14 новых md: 5 slide + 9 fragment, slides-only
+  only: true), 72 существующих + 14 новых md; is26-10-* == specs/VIS-26-10.md §4 дословно
+  (sha/tc/bold-лид у slide/без ATX/3–5 пунктов/якорь fter); NUM_SOURCES — 21 токен → source + outputs базовых
+  ячеек; в колоде 0 фигур и 0 code-ячеек (3 static SVG-пары и 3 interact — 60 plotly-кадров + 3 ref — остаются в
+  чтении), героев 10 нет; 5 блоков покрыты новыми md-слайдами (title): «1.1. $ и $ значения» (is26-10-zb),
+  «1.2. Conditional Power (CP)» (is26-10-cp), «1.3. Predictive Power (PPoS) (is26-10-ppos), «4.1 Когда смотреть»
+  (is26-10-when), «Что мы прошли» (is26-10-passed); тяжёлые md-005, md-008, md-016, md-031, md-037,
+  служебные Ta74aL4VNdpM/14-func-md/l10-sources в колоду не входят; чтение 10 не меняется (25 слайдов, TOC
+  26 пунктов, 18 блоков; ENV-06 групп 10 — 8), new md — только slides-only; l10-sources последняя, md-037
+  предпоследняя (ENV-67).
+- Слой PINNED_EDITS_VIS26: VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07', '09', '10'], cells {},
+  marks 129 (24 у 01 + 21 у 03 + 13 у 04 + 19 у 05 + 18 у 06 + 14 у 07 + 9 у 09 + 11 у 10), new 165
+  (162 md + 3 code: 28+2+25+22+21+25+19+9+14), INSERTED_CELL_IDS +14; 10 — не ядро (вне CORE_KEYS/ADR_CORE; в слое
+  только {'03','07'} из ADR_CORE), 72 существующие ячейки байт-в-байт; guard/negative-детекторы 10 (снятие метки
+  md-000, подмена sha is26-10-cp, сдвиг is26-10-zb, лишняя метка Ta74aL4VNdpM, лишний md, удаление id из
+  INSERTED_CELL_IDS).
+- Манифест l10 перевыгнан штатно (igures/build.py --lesson 10, Docker course-tests): 3 figures / 3 interact
+  (60 plotly-кадров + 3 ref); изменились только 
+otebook_sha256 (18f29d34…e939), cache_key и тайминги
+  interact; figures (имена cell, переименований нет), 6 static-файлов, 60 plotly-кадров + 3 ref, 
+umbers.md,
+  
+eports/viz-figures.json (sha 2e74d426…e9f7), baseline (4bd6b8c…07f), preview (sha c1191e8b…4a51),
+  fingerprint e65132cd…dc6e, 	ool_sha256 (732dc7b6…1458) — байт-в-байт PKG_BASE='aed606c3'.
+- Chrome-замер 10 (1280×900): 16 слайдов, layouts 2/14/0/0, over = ∅, SHRUNK_OK_10 = {} (body 32px, title 48px),
+  FILL_DEBT_10 — по факту замера (порог 0.5 не понижен), minNonScript 20, bodyClientWidth 1824, dots 16, «N / 16»,
+  lockText == section; пилотные реестры 02/16 не расширяются; скриншоты — site_out/vis26-10-shots/.
+- Каскад: 	est_VIS26.py (DONE 10, DEBT 7/101, ADR 27/20, слой 129/165); 	est_AI_core_untouched.py (слой VIS-26
+  +10, детекторы 10); 	est_VIS30.py (корпус 512/493/1981/394/210, layouts 142/306/26/19, героев 19, DONE 10,
+  DEBT 101/7); 	est_VIS26_01/16/03/04/05/06/07/09, 	est_VIS09b/c/e/f (10 marked, stream_l10 == []),
+  	est_VIS11/13/16/17/18/19/20/21/22/23/24/25/27/28/08a/29, 	est_ENV06/31/33/40/57c/67, 	ests/_facts.py —
+  только факты §7 спеки; инварианты и детекторы не ослаблены. ADR 0047 рев. 27, 0034 рев. 20, 0048 — подраздел
+  «VIS-26, пакет 10», 0049 — дополнение. Allowlist 506 без изменений.

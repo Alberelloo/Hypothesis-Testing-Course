@@ -183,8 +183,8 @@ def test_vis183_built_data_fonts_aspects_layouts_heroes(built_site):
     for d in datas.values():
         for s in (d.get('deck') or {}).get('slides') or []:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 149, 'columns': 28, 'text': 306, 'hero': 19}, layouts
-    assert sum(layouts.values()) == 502
+    assert layouts == {'title': 142, 'columns': 26, 'text': 306, 'hero': 19}, layouts
+    assert sum(layouts.values()) == 493
     heroes = v16._hero_list(datas, build)
     assert [h for h in heroes if h[0] == 'l10'] == [], heroes
     assert datas['l10']['deck']['slides'][13].get('layout') == 'columns'
@@ -468,7 +468,7 @@ def test_vis184_boundaries_only_vis23_paths():
     assert _sha_bytes(''.join(m['source']).encode('utf-8')) != VIS23_CELL_SHA, 'мутант source VIS-23 не пойман'
     # ADR 0047: VIS-21 поднял ревизию до 24 (D4-аддендум); факт VIS-23 сохранён
     adr = ADR47.read_text(encoding='utf-8')
-    assert 'ревизия 26' in '\n'.join(adr.splitlines()[:5])
+    assert 'ревизия 27' in '\n'.join(adr.splitlines()[:5])
     assert 'VIS-23' in adr
 
 

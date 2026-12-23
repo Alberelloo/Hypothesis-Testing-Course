@@ -112,7 +112,7 @@ REPORT_FP = 'e65132cd7c1277b73207080f0adebe4aaa624534897d397e02cb6851e3b7dc6e'
 PREVIEW_SHA = 'c1191e8bb83960e192fd40ff61d58c1391b1f973494b89bfeec9b8fc560d4a51'
 BASELINE_SHA = 'b4bd6b8c638b79b4baf894ef0d85021537e1bd4997c899a3f71461a76460f07f'
 ACCOUNTING_PATHS = ('IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md')   # закрытие — форман
-EXPECTED_LAYOUTS = {'title': 149, 'columns': 28, 'text': 306, 'hero': 19}
+EXPECTED_LAYOUTS = {'title': 142, 'columns': 26, 'text': 306, 'hero': 19}
 EXPECTED_HEROES = [
     ('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'),
     ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'), ('l02', 3, 'vis25-02-fig-pyramid'),
@@ -766,7 +766,7 @@ def test_vis175_report_baseline_preview_and_facts(built_site):
     for dd in datas.values():
         for s in dd['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == EXPECTED_LAYOUTS and sum(layouts.values()) == 502, layouts
+    assert layouts == EXPECTED_LAYOUTS and sum(layouts.values()) == 493, layouts
     assert v16._hero_list(datas, build) == EXPECTED_HEROES
     for slug in ('l01', 'l08', 'l15', 'p3'):
         assert report['lessons'][slug] == base_rep['lessons'][slug], slug
@@ -782,7 +782,7 @@ def test_vis175_report_baseline_preview_and_facts(built_site):
     # колода 01: 26 слайдов; 01/16/02 колоды без изменений по счётчикам
     assert len(d01['deck']['slides']) == 26
     assert _facts.corpus()['reading_slides'] == 512
-    assert _facts.corpus()['deck_slides_total'] == 502
+    assert _facts.corpus()['deck_slides_total'] == 493
 
 
 def test_vis175_registry_vis21_block_and_frozen():
@@ -926,7 +926,7 @@ def test_vis176_boundaries_only_vis21_paths():
         assert (ROOT / rel).read_bytes() == _git_bytes(BASE, rel), rel
     # ADR 0047: ревизия 26 (VIS-26 пакет 9; до неё 25 — пакет 7, 24 — VIS-21), аддендум D4 про VIS-21
     adr = ADR47.read_text(encoding='utf-8')
-    assert 'ревизия 26' in '\n'.join(adr.splitlines()[:5])
+    assert 'ревизия 27' in '\n'.join(adr.splitlines()[:5])
     assert re.search(r'^\|\s*24\s*\|[^\n]*VIS-21', adr, re.M), 'нет строки истории ревизий VIS-21'
     assert 'VIS-21' in adr
     assert 'tests/test_VIS21.py' in _read('tests/README.md')

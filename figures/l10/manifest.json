@@ -1,7 +1,7 @@
 {
  "slug": "l10",
  "lesson": "10. Futility-анализ",
- "notebook_sha256": "2a1a24bdd9269c1b56ea66790a2273af40b92481c5651fc9da3fd0da0b416d24",
+ "notebook_sha256": "18f29d346d707599f268f9cbcd0e2f8a35f957b07cc36c0e0120504639cee939",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -421,8 +421,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.4080449329999851,
-   "t_frames": 4.563798289999966,
+   "t_first": 0.4676158050000012,
+   "t_frames": 6.200786232000002,
    "params": [
     {
      "name": "theta",
@@ -842,8 +842,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.17655339800001002,
-   "t_frames": 2.201867563999997,
+   "t_first": 0.23055952200000007,
+   "t_frames": 2.0918257920000016,
    "params": [
     {
      "name": "z_t",
@@ -1275,8 +1275,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.2089312370000016,
-   "t_frames": 143.14603682100005,
+   "t_first": 1.2510066379999785,
+   "t_frames": 145.589867577,
    "params": [
     {
      "name": "K",
@@ -1307,5 +1307,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "440f213561994a0f5480a9eb7bf29788d4fee95e93c67cdfe2e501e36ea64e73"
+ "cache_key": "bf1b3d2d1a0e16f647375a956b5a484d1d1d19f2c2c4d5c5a174fd712a9a7fb7"
 }

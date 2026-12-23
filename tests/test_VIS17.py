@@ -166,6 +166,14 @@ ALLOWED_RX = [
     r'^figures/(?:l01|l08|l15|p3)/',
     # VIS-26, пакет 9: ре-бейзлайн каскада (09 marked)
     r'^tests/(?:test_ENV31|test_ENV33|test_ENV57c|test_VIS09b|test_VIS09d|test_VIS30|test_VIS29|test_VIS21|test_VIS23|test_VIS24)\.py$',
+    # VIS-26, пакет 10: лекция 10 (marked-колода) и каскад ре-бейзлайнов
+    r'^1\. Дизайн и анализ экспериментов/10\.[^/]+/lecture\.ipynb$', r'^figures/l10/manifest\.json$',
+    r'^specs/VIS-26-10\.md$', r'^tests/test_VIS26_10\.py$',
+    r'^reports/(?:coder|tester|reviewer)-VIS-26-10\.md$', r'^reports/cycles/VIS-26-10-round-\d+\.json$',
+    r'^tests/(?:test_AI_core_untouched|test_VIS07|test_VIS08a|test_VIS09b|test_VIS09c|test_VIS09d|test_VIS09e|test_VIS09f|test_VIS11|test_VIS13|test_VIS16|test_VIS17|test_VIS18|test_VIS19|test_VIS20|test_VIS21|test_VIS22|test_VIS23|test_VIS24|test_VIS25|test_VIS26|test_VIS26_01|test_VIS26_03|test_VIS26_04|test_VIS26_05|test_VIS26_06|test_VIS26_07|test_VIS26_09|test_VIS26_10|test_VIS26_16|test_VIS27|test_VIS28|test_VIS29|test_VIS30|test_ENV06|test_ENV31|test_ENV33|test_ENV40|test_ENV57c|test_ENV67|_facts)\.py$',
+    r'^docs/decisions/(?:0034-lecture-environment|0047-visual-language|0048-slide-rules|0049-slides-only-layer)\.md$',
+    r'^tests/README\.md$', r'^figures/viz/preview\.html$', r'^reports/viz-figures\.json$',
+    r'^tests/fixtures/viz-figures-baseline\.json$',
 ]
 FORBIDDEN_PATHS = [
     'course_viz/core.py', 'course_viz/archetypes.py', 'figures/runner.py', 'figures/restyle.py',
@@ -554,8 +562,8 @@ def test_vis151_layouts_heroes_and_report(built_site):
     for d in datas.values():
         for s in (d.get('deck') or {}).get('slides') or []:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 149, 'columns': 28, 'text': 306, 'hero': 19}, layouts
-    assert sum(layouts.values()) == 502
+    assert layouts == {'title': 142, 'columns': 26, 'text': 306, 'hero': 19}, layouts
+    assert sum(layouts.values()) == 493
     heroes = v16._hero_list(datas, build)
     assert heroes == [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
                       ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
@@ -1321,6 +1329,8 @@ def _vis17_notebooks_problems():
             continue   # VIS-26 (пакет 7, ядро): состояние 07 держат VIS-26-07 (test_AI_core_untouched, tests/test_VIS26_07.py)
         if key == '09':
             continue   # VIS-26 (пакет 9): состояние 09 держат VIS-26-09 (test_AI_core_untouched, tests/test_VIS26_09.py)
+        if key == '10':
+            continue   # VIS-26 (пакет 10): состояние 10 держат VIS-26-10 (test_AI_core_untouched, tests/test_VIS26_10.py)
         if key in ('08', '15', 'П3'):
             continue   # VIS-21: состояние 08/15/П3 держат tests/test_VIS21.py (чернила аннотаций)
         if key in ('02', '10', '16', '17'):
@@ -1372,7 +1382,7 @@ def test_vis154_boundaries_and_cells():
     assert re.search(r'^\|\s*16\s*\|\s*2026-12-22\s*\|[^\n]*D8[^\n]*VIS-25', adr47, re.M)
     assert f'VIS-25: ADR — принято (ревизия {rev47})' in adr47
     assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
-    assert rev47 == 26 and rev34 == 19
+    assert rev47 == 27 and rev34 == 20
     assert '### VIS-22' in adr48 and 'VIS-177' in adr48 and 'VIS-182' in adr48
     assert '### VIS-25' in adr48 and 'VIS-187' in adr48 and 'VIS-192' in adr48
     assert _sha_bytes(ADR34.read_bytes()) != _sha_bytes(_git_bytes(START17, 'docs/decisions/0034-lecture-environment.md'))
@@ -1404,11 +1414,21 @@ def test_vis154_boundaries_and_cells():
     assert _notebook_diff_problems(base06, mut2, '06'), 'подмена source ячейки VIS-17 не поймана'
     nb10 = json.loads(_nb_path('10').read_text(encoding='utf-8'))
     base10 = json.loads(_git_bytes(START17, _rel_nb('10')).decode('utf-8'))
-    assert _notebook_diff_problems(base10, nb10, '10') == [], _notebook_diff_problems(base10, nb10, '10')
+    # VIS-26 пакет 10: 14 новых slides-only ячеек и аддитивные метки slideshow — состояние держит VIS-26-10;
+    # здесь сверяем VIS-17-слой после снятия VIS-26-слоя.
+    def _vis26_10_core(nb):
+        out = copy.deepcopy(nb)
+        out['cells'] = [c for c in out['cells'] if not str(_cid(c) or '').startswith('vis26-10-')]
+        for c in out['cells']:
+            if isinstance(c.get('metadata'), dict):
+                c['metadata'].pop('slideshow', None)
+        return out
+    nb10_core = _vis26_10_core(nb10)
+    assert _notebook_diff_problems(base10, nb10_core, '10') == [], _notebook_diff_problems(base10, nb10_core, '10')
     mut10 = copy.deepcopy(nb10)
     c10m = next(c for c in mut10['cells'] if _cid(c) == 'l10-recursion-steps')
     c10m['source'] = [''.join(c10m['source']).replace('figsize=(13.9, 4.5)', 'figsize=(12.0, 4.5)')]
-    assert _notebook_diff_problems(base10, mut10, '10'), 'возврат source l10-recursion-steps к VIS-17 не пойман'
+    assert _notebook_diff_problems(base10, _vis26_10_core(mut10), '10'), 'возврат source l10-recursion-steps к VIS-17 не пойман'
     mut3 = copy.deepcopy(nb06)
     mut3['cells'].append({'cell_type': 'code', 'metadata': {}, 'source': ['x = 1\n'], 'outputs': [],
                           'execution_count': None})

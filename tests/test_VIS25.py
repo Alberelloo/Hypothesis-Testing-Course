@@ -201,10 +201,10 @@ def _vis187_problems(datas, manifest, build):
     for dd in datas.values():
         for s in dd['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    if layouts != {'title': 149, 'columns': 28, 'text': 306, 'hero': 19}:
+    if layouts != {'title': 142, 'columns': 26, 'text': 306, 'hero': 19}:
         problems.append(f'layouts корпуса {layouts}')
-    if sum(len(dd['deck']['slides']) for dd in datas.values()) != 502:
-        problems.append('deck_total != 502')
+    if sum(len(dd['deck']['slides']) for dd in datas.values()) != 493:
+        problems.append('deck_total != 493')
     heroes = []
     for slug, dd in datas.items():
         by_i = {c['i']: c for c in dd['cells']}
@@ -916,9 +916,9 @@ def test_vis191_freshness_and_browser(built_site, facts25):
     assert {k: sum(1 for s in datas['l05']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 4, 'text': 21, 'columns': 0, 'hero': 1}
     assert {k: sum(1 for s in datas['l06']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 2, 'text': 25, 'columns': 0, 'hero': 0}
     assert len(datas['l02']['cells']) == 172
-    assert sum(len(d['cells']) for d in datas.values()) == 1967
+    assert sum(len(d['cells']) for d in datas.values()) == 1981
     assert sum(1 for d in datas.values() for c in d['cells'] if c.get('slides_only')) == 196
-    assert sum(len(d['deck']['slides']) for d in datas.values()) == 502
+    assert sum(len(d['deck']['slides']) for d in datas.values()) == 493
     assert {k: sum(1 for s in datas['l07']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 2, 'text': 19, 'columns': 0, 'hero': 0}
     assert {k: sum(1 for s in datas['l09']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 2, 'text': 9, 'columns': 0, 'hero': 0}
     # Chrome факты
@@ -981,7 +981,7 @@ def test_vis192_boundaries_registry_adr():
     assert len(reg.flatten(reg.BLOCKS)) == 506   # VIS-21: +4 rx (блок VIS-21 перед VIS-18)
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
     assert '506' in t18
-    assert _facts.adr_revision(47) == 26 and _facts.adr_revision(34) == 19   # 26 — VIS-26 пакет 9 (после пакета 7: 25)
+    assert _facts.adr_revision(47) == 27 and _facts.adr_revision(34) == 20   # 27 — VIS-26 пакет 10 (после пакета 9: 26)
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
     adr34 = (DEC / '0034-lecture-environment.md').read_text(encoding='utf-8')
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
