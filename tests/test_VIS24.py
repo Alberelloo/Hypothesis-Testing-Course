@@ -60,10 +60,10 @@ OLD_FIG = {
     'light': '5a5fbdf451697c81cf29860a35176d93938e66f3d61ed40c42cd1958f5f08b1a',
     'dark': '080ac9c3b6e4c338b73205253bb5515e3dc1a6af005e01be1256bcc25eefb295',
 }
-REPORT_SHA = 'a3bba70fb419fef20bd129c8af1a8e372bd6851f54f3543ab47ccab49b76bac9'
+REPORT_SHA = '2e74d42657238f8b9ccac02fd93370f7ef4564370ca83b363f948d66cbd6e9f7'   # VIS-21: после перевыгонки 01/08/15/П3
 PREVIEW_SHA = 'c1191e8bb83960e192fd40ff61d58c1391b1f973494b89bfeec9b8fc560d4a51'
-REPORT_FP = 'd6eef311bac23c30fbe5254c74bf204bf2eda46bff94171814cdcbe2da3d171d'
-BASELINE_SHA = 'c722824e64c8c951b4eb30764fa86812275b9815d8d0a812506e43b838bafac1'
+REPORT_FP = 'e65132cd7c1277b73207080f0adebe4aaa624534897d397e02cb6851e3b7dc6e'   # VIS-21: fingerprint после перевыгонки
+BASELINE_SHA = 'b4bd6b8c638b79b4baf894ef0d85021537e1bd4997c899a3f71461a76460f07f'   # VIS-21: after == 'VIS-21'
 ACCOUNTING_PATHS = ('IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md')   # закрытие — форман
 EXPECTED_LAYOUTS = {'title': 161, 'columns': 32, 'text': 297, 'hero': 19}
 EXPECTED_HEROES = [
@@ -360,8 +360,8 @@ def test_vis186_manifest_l02_fresh_only_chi2_changed():
             if old is not None:
                 assert (FIG / 'l02' / name).read_bytes() == old, rel
     for p in sorted(FIG.glob('*/manifest.json')):
-        if p.parent.name == 'l02':
-            continue
+        if p.parent.name in ('l02', 'l01', 'l08', 'l15', 'p3'):
+            continue   # VIS-21: l01/l08/l15/p3 перевыгнаны (чернила аннотаций) — состояние держит tests/test_VIS21.py
         rel = p.relative_to(ROOT).as_posix()
         assert p.read_bytes() == _git_bytes(BASE, rel), rel
 
@@ -395,7 +395,7 @@ def test_vis186_report_baselines_preview():
     assert report['lessons']['l02'].get('foreign_color_figures', 0) == 0
     baseline = json.loads(BASELINE_PATH.read_text(encoding='utf-8'))
     assert hashlib.sha256(BASELINE_PATH.read_bytes()).hexdigest() == BASELINE_SHA
-    assert baseline.get('schema') == 1 and baseline.get('after') == 'VIS-24', baseline.get('after')
+    assert baseline.get('schema') == 1 and baseline.get('after') == 'VIS-21', baseline.get('after')
     assert baseline['violations'] == v, (baseline['violations'], v)
     assert viz.ratchet_problems(v, baseline['violations']) == []
     assert PILOT_BASELINE_PATH.read_bytes() == _git_bytes(BASE, 'tests/fixtures/viz-figures-pilot-baseline.json')
@@ -417,24 +417,25 @@ def test_vis186_report_baselines_preview():
 
 
 def test_vis186_registry_vis24_block_and_frozen():
-    """VIS-186(d): реестр: 502 уникальных rx, блок VIS-24 (4 rx) перед VIS-18 (хвост [-1]=VIS-18, [-2]=VIS-24,
-    [-3]=VIS-23, [-4]=VIS-29, [-5]=VIS-30), literal == flatten(BLOCKS), FROZEN = 439 исторических и без VIS-24;
-    ENV01E зелёный."""
+    """VIS-186(d): реестр: 506 уникальных rx, блок VIS-24 (4 rx) перед VIS-18 (хвост [-1]=VIS-18, [-2]=VIS-21,
+    [-3]=VIS-24, [-4]=VIS-23, [-5]=VIS-29, [-6]=VIS-30), literal == flatten(BLOCKS), FROZEN = 439 исторических
+    и без VIS-24/VIS-21; ENV01E зелёный."""
     import allowlist_registry as reg
     env01 = _read('tests/test_ENV01.py')
     assert reg.registry_problems(env01) == [], reg.registry_problems(env01)[:5]
     flat = reg.flatten(reg.BLOCKS)
     allowed = reg.allowed_rx_of(env01)
     assert allowed == flat
-    assert len(flat) == len(set(flat)) == 502, (len(flat), len(set(flat)))
+    assert len(flat) == len(set(flat)) == 506, (len(flat), len(set(flat)))
     names = reg.block_names()
     assert names[-1] == 'VIS-18'
-    assert names[-2] == 'VIS-24' and reg.block_rx('VIS-24') == (
+    assert names[-2] == 'VIS-21' and len(reg.block_rx('VIS-21')) == 4
+    assert names[-3] == 'VIS-24' and reg.block_rx('VIS-24') == (
         '^specs/VIS-24.*\\.md$', '^tests/test_VIS24.*\\.py$',
         '^reports/(coder|tester|reviewer)-VIS-24.*\\.md$', '^reports/cycles/VIS-24.*\\.json$')
-    assert names[-3] == 'VIS-23' and len(reg.block_rx('VIS-23')) == 4
-    assert names[-4] == 'VIS-29' and len(reg.block_rx('VIS-29')) == 3
-    assert names[-5] == 'VIS-30' and len(reg.block_rx('VIS-30')) == 13
+    assert names[-4] == 'VIS-23' and len(reg.block_rx('VIS-23')) == 4
+    assert names[-5] == 'VIS-29' and len(reg.block_rx('VIS-29')) == 3
+    assert names[-6] == 'VIS-30' and len(reg.block_rx('VIS-30')) == 13
     assert reg.block_problems(env01, 'VIS-24') == []
     base_src = _git_text(reg.BASELINE_COMMIT, 'tests/test_ENV01.py')
     dedup = list(dict.fromkeys(reg.allowed_rx_of(base_src)))
@@ -463,6 +464,11 @@ ALLOWED_RX = [
     r'^figures/viz/preview\.html$', r'^reports/viz-figures\.json$',
     r'^tests/fixtures/viz-figures-baseline\.json$',
     r'^docs/decisions/0047-visual-language\.md$',
+    # VIS-21 (после VIS-24): чернила аннотаций l01/l08/l15/П3 — проверяются tests/test_VIS21.py
+    r'^specs/VIS-21.*\.md$', r'^tests/test_VIS21.*\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-21.*\.md$', r'^reports/cycles/VIS-21.*\.json$',
+    r'^1\. Дизайн и анализ экспериментов/(?:01|08|15|П3)\.[^/]+/(?:lecture|practice)\.ipynb$',
+    r'^figures/(?:l01|l08|l15|p3)/',
 ]
 FROZEN_PATHS = [
     'figures/runner.py', 'figures/restyle.py', 'figures/restyle_gif.py', 'figures/fix_dark_svg.py',
@@ -503,6 +509,16 @@ def test_vis186_boundaries_only_vis24_paths():
             if re.match(r'^1\. Дизайн и анализ экспериментов/(0[37]|12|15|П[12])\.', p) and p.endswith('.ipynb')]
     assert core, 'нет файлов ядра'
     for rel in core:
+        if '/15.' in rel:
+            # VIS-21: ядро 15 — разрешённая source-правка только gen027 (чернила аннотаций; tests/test_VIS21.py)
+            b15, h15 = json.loads(_git_text(BASE, rel)), json.loads((ROOT / rel).read_text(encoding='utf-8'))
+            assert len(b15['cells']) == len(h15['cells'])
+            diffs = [(b, h) for b, h in zip(b15['cells'], h15['cells']) if b != h]
+            assert len(diffs) == 1
+            b, h = diffs[0]
+            assert (h.get('id') or (h.get('metadata') or {}).get('id')) == 'gen027'
+            assert {k for k in set(b) | set(h) if b.get(k) != h.get(k)} == {'source'}
+            continue
         assert (ROOT / rel).read_bytes() == _git_bytes(BASE, rel), rel
     # ноутбук 02: только source-ячейка JNAjYPDtFpqr (sha VIS-24), прочие ячейки byte-equal
     base_nb = json.loads(_git_text(BASE, NB02_REL))
@@ -534,9 +550,9 @@ def test_vis186_boundaries_only_vis24_paths():
     c['source'] = [''.join(c['source']).replace('figsize=(21.5, 6)', 'figsize=(20, 6)')]
     m = next(x for x in mut['cells'] if (x.get('id') or (x.get('metadata') or {}).get('id')) == VIS24_CELL_ID)
     assert _sha_bytes(''.join(m['source']).encode('utf-8')) != VIS24_CELL_SHA, 'мутант source VIS-24 не пойман'
-    # ADR 0047: ревизия не менялась (только факт); аддендум D3 содержит факт VIS-24
+    # ADR 0047: VIS-21 поднял ревизию до 24 (D4-аддендум); факт VIS-24 в аддендуме D3 сохранён
     adr = ADR47.read_text(encoding='utf-8')
-    assert 'ревизия 23' in '\n'.join(adr.splitlines()[:5])
+    assert 'ревизия 24' in '\n'.join(adr.splitlines()[:5])
     assert 'VIS-24' in adr
     assert 'tests/test_VIS24.py' in _read('tests/README.md')
 

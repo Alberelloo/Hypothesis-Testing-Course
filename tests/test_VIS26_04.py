@@ -318,9 +318,9 @@ def _unshift_str(s):
 
 # Круг 2 (уточнение формана №2): отчёт и preview пересобраны штатно по новому манифесту l04
 # (fingerprint 8b878a4b…caa8; ссылки preview — на фактические c8/c60/c97). Проверки строгие, без нормализации имён.
-REPORT_SHA = 'a3bba70fb419fef20bd129c8af1a8e372bd6851f54f3543ab47ccab49b76bac9'
+REPORT_SHA = '2e74d42657238f8b9ccac02fd93370f7ef4564370ca83b363f948d66cbd6e9f7'
 PREVIEW_SHA = 'c1191e8bb83960e192fd40ff61d58c1391b1f973494b89bfeec9b8fc560d4a51'
-REPORT_FP = 'd6eef311bac23c30fbe5254c74bf204bf2eda46bff94171814cdcbe2da3d171d'
+REPORT_FP = 'e65132cd7c1277b73207080f0adebe4aaa624534897d397e02cb6851e3b7dc6e'
 
 
 def _viz_fp(viz):
@@ -672,7 +672,7 @@ def test_vis194_04_texts_composition_figures(built_site):
         _git_bytes(PKG_BASE, 'figures/l04/numbers.md'), 'figures/l04/numbers.md: не байт-в-байт PKG_BASE'
     # VIS-23/VIS-24: baseline пересобран штатно (after VIS-23 → VIS-24); закреплён sha факта
     assert hashlib.sha256((ROOT / 'tests/fixtures/viz-figures-baseline.json').read_bytes()).hexdigest() == \
-        'c722824e64c8c951b4eb30764fa86812275b9815d8d0a812506e43b838bafac1'
+        'b4bd6b8c638b79b4baf894ef0d85021537e1bd4997c899a3f71461a76460f07f'
     # отчёт и preview пересобраны штатно (круг 2): новые sha; сырой preview_problems == [] (ссылки на c8/c60/c97)
     assert hashlib.sha256((ROOT / 'reports' / 'viz-figures.json').read_bytes()).hexdigest() == REPORT_SHA
     assert hashlib.sha256((ROOT / 'figures' / 'viz' / 'preview.html').read_bytes()).hexdigest() == PREVIEW_SHA
@@ -945,7 +945,7 @@ def test_vis195_04_production(built_site):
         _git_bytes(PKG_BASE, 'figures/l04/numbers.md'), 'figures/l04/numbers.md: не байт-в-байт PKG_BASE'
     # VIS-23/VIS-24: baseline пересобран штатно (after VIS-23 → VIS-24); закреплён sha факта
     assert hashlib.sha256((ROOT / 'tests/fixtures/viz-figures-baseline.json').read_bytes()).hexdigest() == \
-        'c722824e64c8c951b4eb30764fa86812275b9815d8d0a812506e43b838bafac1'
+        'b4bd6b8c638b79b4baf894ef0d85021537e1bd4997c899a3f71461a76460f07f'
     # отчёт и preview пересобраны штатно (круг 2, уточнение №2): новые sha/fingerprint, ссылки l04 — на c8/c60/c97
     assert hashlib.sha256((ROOT / 'reports' / 'viz-figures.json').read_bytes()).hexdigest() == REPORT_SHA
     assert hashlib.sha256((ROOT / 'figures' / 'viz' / 'preview.html').read_bytes()).hexdigest() == PREVIEW_SHA
@@ -960,11 +960,11 @@ def test_vis195_04_production(built_site):
     assert (report.get('violations') or {}).get('aspect_non_d3') == {'static': 140, 'interact': 375}
     assert report['fingerprint'] == REPORT_FP == _viz_fp(viz)
     # ADR
-    assert _facts.adr_revision(47) == 23 and _facts.adr_revision(34) == 17
+    assert _facts.adr_revision(47) == 24 and _facts.adr_revision(34) == 17   # 24 — VIS-21 (D4-аддендум)
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
     adr34 = (DEC / '0034-lecture-environment.md').read_text(encoding='utf-8')
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
-    assert 'ревизия 23' in '\n'.join(adr47.splitlines()[:5])
+    assert 'ревизия 24' in '\n'.join(adr47.splitlines()[:5])
     assert 'ревизия 17' in '\n'.join(adr34.splitlines()[:5])
     d8 = adr47.split('### D8', 1)[1].split('## Альтернативы', 1)[0]
     for tok in ('VIS-26, пакет 4', '23 слайда', '107 ячеек', '35 меток', '22 новых md', '515',
@@ -985,7 +985,7 @@ def test_vis195_04_production(built_site):
     # allowlist 478; README
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 502   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
+    assert len(reg.flatten(reg.BLOCKS)) == 506   # VIS-21: +4 rx (блок VIS-21 перед VIS-18)
     readme = (TESTS / 'README.md').read_text(encoding='utf-8')
     assert 'test_VIS26_04.py' in readme and 'VIS-26, пакет 4' in readme
     # --- детекторы
@@ -1013,7 +1013,7 @@ def test_vis195_04_production(built_site):
     bad['cache_key'] = '0' * 64
     assert not figbuild._manifest_ok(FIG / 'l04' / 'manifest.json', bad['cache_key']), 'STALE cache_key не пойман'
     # ревизия ADR
-    assert _facts.adr_revision_of(adr47.replace('ревизия 23', 'ревизия 22', 1)) == 22
+    assert _facts.adr_revision_of(adr47.replace('ревизия 24', 'ревизия 23', 1)) == 23
     assert _facts.adr_revision_of(adr34.replace('ревизия 17', 'ревизия 16', 1)) == 16
 
 
@@ -1079,6 +1079,12 @@ ALLOWED_DIFF_RX = [
     # VIS-26, пакет 5: узкая правка белого списка форманом 8d42770 (test_V15 в блоке VIS-26; 478 сохранено)
     r'^tests/(allowlist_registry|test_ENV01)\.py$',
     r'^(IMPROVEMENT-BACKLOG\.md|docs/PROGRESS\.md)$',
+    # VIS-21 (после VIS-26): чернила аннотаций l01/l08/l15/П3 — свой whitelist tests/test_VIS21.py
+    r'^specs/VIS-21.*\.md$', r'^tests/test_VIS21.*\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-21.*\.md$', r'^reports/cycles/VIS-21.*\.json$',
+    r'^1\. Дизайн и анализ экспериментов/(?:08|15)\.[^/]+/lecture\.ipynb$',
+    r'^1\. Дизайн и анализ экспериментов/П3\.[^/]+/practice\.ipynb$',
+    r'^figures/(?:l01/Gf7CoFW24qyR-1-(?:light|dark)\.png|l08/.+|l15/gen027-(?:light|dark)\.svg|p3/cell-038-(?:light|dark)\.svg|(?:l08|l15|p3)/manifest\.json)$',
 ]
 
 
@@ -1156,14 +1162,15 @@ def test_vis196_04_boundaries():
     changed_lec = [x for x in _git('diff', '--name-only', PKG_BASE, '--', '1. Дизайн и анализ экспериментов')
                    .decode('utf-8').splitlines() if x]
     all_lec = sorted(next(COURSE.glob(n + '.*/lecture.ipynb')).relative_to(ROOT).as_posix()
-                     for n in ('02', '01', '16', '03', '04', '05', '06', '10'))
+                     for n in ('02', '01', '16', '03', '04', '05', '06', '10', '08', '15'))
+    nbp3 = next(COURSE.glob('П3*/practice.ipynb')).relative_to(ROOT).as_posix()   # VIS-21
     # README-PR (0976e11): в папке курса изменён только README.md (таблицы «Лекции»/«Практики»); это не ноутбук —
     # список тронутых ноутбуков прежний, лишних файлов в папке нет (снимок README — cb3676e).
     README_PR_LEC = '1. Дизайн и анализ экспериментов/README.md'
     assert README_PR_LEC in changed_lec and (ROOT / README_PR_LEC).read_bytes() == _git_bytes('cb3676e', README_PR_LEC)
     changed_lec = [x for x in changed_lec if x != README_PR_LEC]
-    assert changed_lec == all_lec, f'тронуты другие занятия: {changed_lec}'
-    assert not any('practice.ipynb' in x for x in changed_lec)
+    assert changed_lec == sorted(all_lec + [nbp3]), f'тронуты другие занятия: {changed_lec}'
+    assert [x for x in changed_lec if 'practice.ipynb' in x] == [nbp3]
     # voice-defense (интеграция, вне VIS-26/VIS-30): в research/** — только внутренние research/voice-agent/**
     assert [x for x in _git('diff', '--name-only', PKG_BASE, '--', 'research').decode('utf-8').splitlines()
             if x and not x.startswith('research/voice-agent/')] == []
@@ -1222,9 +1229,19 @@ def test_vis196_04_boundaries():
                                                           'l10-recursion-steps-2-dark.svg',
                                                           'l10-recursion-steps-2-light.svg'], _v2324
     frozen = [x for x in frozen if x not in _v2324]
+    # VIS-21: перевыгонка 01/08/15/П3 — heavy PNG l01, 14 кадров gen105, SVG l15/p3 и их манифесты
+    _v21 = sorted(
+        ['figures/l01/Gf7CoFW24qyR-1-dark.png', 'figures/l01/Gf7CoFW24qyR-1-light.png',
+         'figures/l15/gen027-dark.svg', 'figures/l15/gen027-light.svg',
+         'figures/p3/cell-038-dark.svg', 'figures/p3/cell-038-light.svg'] +
+        [f'figures/l08/interact/gen105__k__{x}-{side}.svg' for x in list(range(6)) + ['ref']
+         for side in ('light', 'dark')])
+    assert sorted(x for x in frozen if x in _v21) == _v21, [x for x in _v21 if x not in frozen]
+    frozen = [x for x in frozen if x not in _v21]
 
     assert frozen == ['env/build.py', 'env/js/deck.js', 'figures/l01/manifest.json', 'figures/l02/manifest.json',
-                      'figures/l03/manifest.json', 'figures/l10/manifest.json', 'figures/l16/manifest.json'], \
+                      'figures/l03/manifest.json', 'figures/l08/manifest.json', 'figures/l10/manifest.json',
+                      'figures/l15/manifest.json', 'figures/l16/manifest.json', 'figures/p3/manifest.json'], \
         f'замороженные пути тронуты: {frozen}'
     # assert'ы ре-бейзлайн-узлов не уменьшены
     for rel in REBASE_NODES_04:

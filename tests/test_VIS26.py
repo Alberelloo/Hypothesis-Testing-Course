@@ -727,11 +727,11 @@ def test_vis195_master_production(built_site):
     got = _vis195_problems(figbuild, _facts, report, viz)
     assert got == [], got[:12]
     assert _facts.tool_sha() == '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
-    assert _facts.adr_revision(47) == 23 and _facts.adr_revision(34) == 17
+    assert _facts.adr_revision(47) == 24 and _facts.adr_revision(34) == 17   # 24 — VIS-21 (D4-аддендум)
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
     assert '### VIS-26' in adr48 and 'VIS-193' in adr48 and 'VIS-196' in adr48
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
-    assert 'ревизия 23' in adr47.split('\n', 5)[0] or re.search(r'ревизия\s+23', '\n'.join(adr47.splitlines()[:5]))
+    assert 'ревизия 24' in adr47.split('\n', 5)[0] or re.search(r'ревизия\s+24', '\n'.join(adr47.splitlines()[:5]))
     assert ai.VIS26_TASK == 'VIS-26' and ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06']
     assert len(ai.PINNED_EDITS_VIS26['marks']) == 95 and len(ai.PINNED_EDITS_VIS26['new']) == 123
     assert {cid for _, cid in ai.PINNED_EDITS_VIS26['new']} <= set(ai.INSERTED_CELL_IDS)
@@ -743,7 +743,7 @@ def test_vis195_master_production(built_site):
     assert ai.core_files_errors(ai.resolve_base(), ROOT, keys=['06']) == []
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 502   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
+    assert len(reg.flatten(reg.BLOCKS)) == 506   # VIS-21: +4 rx (блок VIS-21 перед VIS-18)
     # детекторы: подмена манифеста, отчёта, ревизии
     man = json.loads((FIG / 'l01' / 'manifest.json').read_text(encoding='utf-8'))
     bad = copy.deepcopy(man)
@@ -810,6 +810,9 @@ def test_vis196_master_boundaries(built_site):
     l06_rel = next(COURSE.glob('06*/lecture.ipynb')).relative_to(ROOT).as_posix()
     l02_rel = next(COURSE.glob('02*/lecture.ipynb')).relative_to(ROOT).as_posix()
     l10_rel = next(COURSE.glob('10*/lecture.ipynb')).relative_to(ROOT).as_posix()  # VIS-23
+    l08_rel = next(COURSE.glob('08*/lecture.ipynb')).relative_to(ROOT).as_posix()  # VIS-21
+    l15_rel = next(COURSE.glob('15*/lecture.ipynb')).relative_to(ROOT).as_posix()  # VIS-21
+    lp3_rel = next(COURSE.glob('П3*/practice.ipynb')).relative_to(ROOT).as_posix()  # VIS-21
     # README-PR (0976e11): в папке курса изменён только README.md (таблицы «Лекции»/«Практики»); это не ноутбук —
     # список тронутых ноутбуков прежний, лишних файлов в папке нет (снимок README — cb3676e).
     README_PR_LEC = '1. Дизайн и анализ экспериментов/README.md'
@@ -820,9 +823,10 @@ def test_vis196_master_boundaries(built_site):
     assert README_PR_LEC in changed_lec and (ROOT / README_PR_LEC).read_bytes() == _readme_pr_bytes(README_PR_LEC)
     changed_lec = [x for x in changed_lec if x != README_PR_LEC]
     # VIS-23/VIS-24: добавлены ноутбук 10 (l10-recursion-steps-2) и изменён source в 02 (χ² JNAjYPDtFpqr)
-    assert changed_lec == sorted([l01_rel, l16_rel, l03_rel, l04_rel, l05_rel, l06_rel, l02_rel, l10_rel]), \
+    assert changed_lec == sorted([l01_rel, l16_rel, l03_rel, l04_rel, l05_rel, l06_rel, l02_rel, l10_rel,
+                                   l08_rel, l15_rel, lp3_rel]), \
         f'тронуты другие занятия: {changed_lec}'
-    assert not any('practice.ipynb' in x for x in changed_lec)
+    assert [x for x in changed_lec if 'practice.ipynb' in x] == [lp3_rel]
     frozen = _changed(FROZEN)
     # README-PR (0976e11/cb3676e): site/build_site.py — ссылки/шаблон экспорта README-PR (принятый слой; снимок cb3676e);
     # исключаем ровно этот путь, прочие замороженные зоны — прежний строгий список.
@@ -865,6 +869,8 @@ def test_vis196_master_boundaries(built_site):
         'tests/test_VIS29.py', 'tests/test_ENV33.py', 'tests/test_ENV57c.py',
         # VIS-23/VIS-24: свои тесты (l10-шаг 2; χ² l02) — каскад ре-бейзлайнов
         'tests/test_VIS23.py', 'tests/test_VIS24.py',
+        # VIS-21: свой тест (чернила аннотаций l01/l08/l15/П3) — каскад ре-бейзлайнов
+        'tests/test_VIS21.py',
         # README-PR (0976e11..cb3676e, принятый слой вне VIS-26): тесты слоя README/сайт/тиры — вне пакетов VIS-26
         'tests/test_B02.py', 'tests/test_B03.py', 'tests/test_B07a.py', 'tests/test_B08.py', 'tests/test_B13_P5.py',
         'tests/test_B13_P6.py', 'tests/test_B29.py', 'tests/test_ENV34e.py', 'tests/test_ENV34e_b.py',

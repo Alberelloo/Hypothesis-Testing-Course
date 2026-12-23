@@ -1061,3 +1061,33 @@ VIS-207 — валидация `only` на raw-ячейке и `only` в auto-р
   source sha), допуск в VIS-22/VIS-08a guard; `test_VIS26_01` — манифест l02 (ровно JNAjYPDtFpqr).
 - Лёгкий контур: `.venv-tests\Scripts\python.exe -m pytest tests/test_VIS24.py -q -p no:cacheprovider` и
   соседние стражи из `reports/coder-VIS-24.md`. TEMP/TMP/TMPDIR=`site_out\v24t`, `PYTHONUTF8=1`.
+
+## VIS-21 — тёмная тема: контраст аннотаций на плашках — корпусной остаток (VIS-174…VIS-176)
+
+- Тест: `tests/test_VIS21.py`. Спека: `specs/VIS-21.md`. Чернила аннотаций на плашках — `#1a1a1a`/`#ffffff` по
+  WCAG-контрасту с фоном своей ячейки (`_wcag_contrast`/`_cell_ink`/`_annot_ink`; для `imshow` — `_cell_ink`
+  по цвету `cell_fills`): l15 `gen027` (ядро, source-only, слой `PINNED_EDITS_VIS21`), p3 `cell-038`,
+  l01 `Gf7CoFW24qyR-1` (heavy PNG: пара light/dark перерисована), l08 `gen105` (interact: 6 кадров k + ref).
+- VIS-174: l15 9 пар × 2 темы, min **11,237** (было dark 1,138); p3 20 пар × 2, min **5,331** (было dark
+  1,023); l01 3 пары × 2 (исполнение кода ячейки + `restyle_dark`), min **12,70** (было dark 1,13); l08
+  14 файлов × 15 = **210** пар (фон — пиксель встроенного PNG), min **4,84** (было dark 49 пар < 3, min 1,02;
+  light 16 пар < 3, min 2,80); корпусной скан 24 static SVG — 0 нарушений, `DEBT = {}`; детекторы: #e8eaed,
+  перевёрнутое правило, всегда тёмный, старые SVG → красные.
+- VIS-175: перевыгонка только 01/08/15/П3; манифесты свежие (`_manifest_ok`, `_verify_lesson == []`,
+  `cache_key`, `notebook_sha256 ==` ноутбуках, `tool_sha256` `732dc7b6…1458` прежний); изменены ровно gen027,
+  cell-038, Gf7CoFW24qyR-1 PNG light/dark и 14 кадров gen105 (ref), прочие фигуры/кадры byte-equal базе;
+  отчёт sha `2e74d426…d6e9f7`, fingerprint `e65132cd…b7dc6e`; totals 212/206/6/35/400/25/1262/23, violations
+  как в VIS-24 (aspect_non_d3 static 140, interact 375, foreign_color 40/42, kegel 0/0, duplicate 9, missing 0);
+  preview sha `c1191e8b…4a51` == render() (не изменился), `preview_problems == []`; база `after: "VIS-21"`,
+  храповик пуст, пилотная база byte-equal; layouts 161/297/32/19, герои 19; реестр **506** rx, блок `VIS-21`
+  (4 rx) перед `VIS-18` (хвост … VIS-24 → VIS-21 → VIS-18), FROZEN = 439.
+- VIS-176: дифф ⊆ whitelist; в ноутбуках изменены только source-ячейки 01 `Gf7CoFW24qyR`, 08 `gen105`,
+  15 `gen027`, П3 `cell-038`; outputs/execution_count/metadata не тронуты; ядро 03/07/12/П1/П2 byte-equal
+  базе, в 15 — только `gen027`; source = старый source + вставка правил/строки цвета аннотаций (данные,
+  числа, подписи, viewBox/заливки — прежние); ADR 0047 ревизия 24 (D4-аддендум VIS-21).
+- Ре-бейзлайн (без ослабления): `test_VIS17` — `DEBT = {}`, `PLATE_DEBT = set()`, `after 'VIS-21'`, допуск
+  l08/l15/p3; `test_AI_core_untouched` — слой `PINNED_EDITS_VIS21` ('15', 'gen027', source sha);
+  `test_VIS18` — 506 и хвост VIS-21; `test_ENV01` — ALLOWED_RX 4 строки; `test_VIS23/24/29/30/22/25/26*/27`,
+  `test_VIS09f/16/07/08a` — узкий допуск диффа/фактов VIS-21.
+- TEMP/TMP/TMPDIR=`site_out\v21t`, `PYTHONUTF8=1`; перевыгонка Docker — системный `py -3.13`,
+  `TEMP=C:\v21t`.

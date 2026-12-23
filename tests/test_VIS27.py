@@ -579,11 +579,13 @@ def test_vis198_projection_only_outputs_ten_cells():
     for slug, path in nbs.items():
         if slug in NB_REL or slug in ('l01', 'l16', 'l03', 'l04', 'l05', 'l06'):
             continue   # l01/l16/l03/l04/l05/l06 изменены VIS-26 (пакеты 1–6), не VIS-27
+        if slug in ('l08', 'l15', 'p3'):
+            continue   # VIS-21: source-ячейки 08/15/П3 — чернила аннотаций (состояние — tests/test_VIS21.py)
         rel = path.relative_to(ROOT).as_posix()
         assert path.read_bytes() == _git_bytes('show', f'{BASE_PRE}:{rel}'), (slug, 'ноутбук вне VIS-27 изменён')
         if path.parent.name.startswith(CORE_NB_PREFIXES):
             core.append(slug)
-    assert set(core) == {'l07', 'l12', 'l15', 'p1', 'p2'}, core
+    assert set(core) == {'l07', 'l12', 'p1', 'p2'}, core   # VIS-21: 15 — source gen027 (tests/test_VIS21.py)
 
 
 def test_vis198_figures_report_manifests():
@@ -618,10 +620,17 @@ def test_vis198_figures_report_manifests():
                  'figures/l10/l10-recursion-steps-2-light.svg', 'figures/l10/l10-recursion-steps-2-dark.svg']
     # VIS-24: перевыгонка l02 изменила только χ²-фигуру JNAjYPDtFpqr (light+dark) и manifest l02
     vis24_l02 = ['figures/l02/JNAjYPDtFpqr-light.svg', 'figures/l02/JNAjYPDtFpqr-dark.svg']
+    # VIS-21: перевыгонка 01/08/15/П3 — heavy PNG l01, кадры gen105, SVG l15/p3 и их манифесты
+    vis21 = ['figures/l01/Gf7CoFW24qyR-1-light.png', 'figures/l01/Gf7CoFW24qyR-1-dark.png',
+             'figures/l08/manifest.json', 'figures/l15/gen027-light.svg', 'figures/l15/gen027-dark.svg',
+             'figures/l15/manifest.json', 'figures/p3/cell-038-light.svg', 'figures/p3/cell-038-dark.svg',
+             'figures/p3/manifest.json']
+    vis21 += [f'figures/l08/interact/gen105__k__{x}-{side}.svg' for x in list(range(6)) + ['ref']
+              for side in ('light', 'dark')]
     assert changed_fig == sorted(['figures/l02/manifest.json',
                                   'figures/l16/manifest.json', 'figures/l03/manifest.json',
                                   'figures/l05/manifest.json', 'figures/l06/manifest.json',
-                                  'figures/viz/preview.html'] + vis26_l01 + vis26_l04 + vis23_l10 + vis24_l02), changed_fig
+                                  'figures/viz/preview.html'] + vis26_l01 + vis26_l04 + vis23_l10 + vis24_l02 + vis21), changed_fig
     # VIS-26 (пакет 3): manifest l03 перевыгнан штатно после правки ноутбука 03 — только notebook_sha256/cache_key
     m03 = json.loads((FIG / 'l03' / 'manifest.json').read_text(encoding='utf-8'))
     b03 = json.loads(_git_text(BASE_PRE, 'figures/l03/manifest.json'))
@@ -704,14 +713,14 @@ def test_vis198_figures_report_manifests():
     # baseline — VIS-24: after 'VIS-24', violations = факт отчёта (aspect_non_d3.static 140); sha256 закреплён
     # (снимок VIS-23 заменён фактом после VIS-24 — χ²-фигура l02; см. VIS-24)
     assert hashlib.sha256((ROOT / 'tests/fixtures/viz-figures-baseline.json').read_bytes()).hexdigest() == \
-        'c722824e64c8c951b4eb30764fa86812275b9815d8d0a812506e43b838bafac1'
+        'b4bd6b8c638b79b4baf894ef0d85021537e1bd4997c899a3f71461a76460f07f'   # VIS-21: after == 'VIS-21'
     assert hashlib.sha256(REPORT_PATH.read_bytes()).hexdigest() == \
-        'a3bba70fb419fef20bd129c8af1a8e372bd6851f54f3543ab47ccab49b76bac9'
+        '2e74d42657238f8b9ccac02fd93370f7ef4564370ca83b363f948d66cbd6e9f7'   # VIS-21: перевыгонка 01/08/15/П3
     sys.path.insert(0, str(TESTS))
     import test_VIZ_figures as viz
     rep = json.loads(REPORT_PATH.read_text(encoding='utf-8'))
     assert m26._viz_fp(viz) == rep['fingerprint'] == \
-        'd6eef311bac23c30fbe5254c74bf204bf2eda46bff94171814cdcbe2da3d171d'
+        'e65132cd7c1277b73207080f0adebe4aaa624534897d397e02cb6851e3b7dc6e'   # VIS-21: fingerprint
     assert rep['totals'] == {'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206,
                              'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
                              'interact_ref_svg': 25, 'svg_files': 1262}, rep['totals']
@@ -916,8 +925,8 @@ def test_vis202_registry_block_and_total():
     blocks = dict(reg.BLOCKS)
     assert len(blocks['VIS-27']) == 4, blocks['VIS-27']
     assert len(blocks['VIS-26']) == 4, blocks['VIS-26']
-    assert len(reg.flatten(reg.BLOCKS)) == 502, len(reg.flatten(reg.BLOCKS))   # VIS-29: +3 rx
+    assert len(reg.flatten(reg.BLOCKS)) == 506, len(reg.flatten(reg.BLOCKS))   # VIS-21: +4 rx
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
-    assert '502' in t18
+    assert '506' in t18
     env01_lines = [ln for ln in env01.splitlines() if 'VIS-27' in ln or 'test_VIS27' in ln]
     assert len(env01_lines) >= 4, env01_lines

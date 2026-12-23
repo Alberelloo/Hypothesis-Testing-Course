@@ -1,7 +1,7 @@
 {
  "slug": "l15",
  "lesson": "15. Interleaving тестирование",
- "notebook_sha256": "090ec6623b3a459703f77596f1c147ecb0acb1d4f66421d5a70225da2eb4274a",
+ "notebook_sha256": "e77020222fbaae19cf5019d043ad1543bf76ba81412ed14f4fb2e068b47e91f8",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -51,9 +51,9 @@
   {
    "cell": "gen027",
    "light": "gen027-light.svg",
-   "light_sha256": "50308806692ab7fe5d81442152b79c87d58c1bdb6fd97dcdc4301685fb34f998",
+   "light_sha256": "d0663e3833c4fc58332e456330855c306cd60321d5d4f3e912fc913a8f8eb9d3",
    "dark": "gen027-dark.svg",
-   "dark_sha256": "b966830f02eaff0b93340e3faefd5477db1b123f3bf81046c7ba698776c66098"
+   "dark_sha256": "09de1521c6648e6590f18b36e6c0e6b5ad41e34ccb64888a3fcf0518102936c2"
   },
   {
    "cell": "gen031",
@@ -547,8 +547,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.412434113000927,
-   "t_frames": 12.620185398998728,
+   "t_first": 2.825854312000004,
+   "t_frames": 22.625985825999997,
    "params": [
     {
      "name": "seed",
@@ -661,8 +661,8 @@
     }
    },
    "first_text": "",
-   "t_first": 2.2002390089983237,
-   "t_frames": 3.2436236180001288,
+   "t_first": 6.034723962000015,
+   "t_frames": 6.571754429999999,
    "params": [
     {
      "name": "sigma_b",
@@ -674,5 +674,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "82e9b6d053473092a04f3651c40eda9cf44ae7c943ab1e26df28191f26008d3d"
+ "cache_key": "788101e1727ad1016739d7531c3aa37354759872946856f32962e802ac5ccf63"
 }

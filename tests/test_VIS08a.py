@@ -755,7 +755,7 @@ def test_inv_vis96_report_baselines_preview():
     assert set(report['violations']) == {'kegel', 'foreign_color', 'aspect_non_d3',
                                          'duplicate_static_interact', 'missing_paragraph'}
     baseline = viz.load_baseline()
-    assert baseline.get('schema') == 1 and baseline.get('after') in {'VIS-02b', 'VIS-16', 'VIS-17', 'VIS-22', 'VIS-25', 'VIS-26', 'VIS-23', 'VIS-24'}, baseline.get('after')
+    assert baseline.get('schema') == 1 and baseline.get('after') in {'VIS-02b', 'VIS-16', 'VIS-17', 'VIS-22', 'VIS-25', 'VIS-26', 'VIS-23', 'VIS-24', 'VIS-21'}, baseline.get('after')
     assert viz.ratchet_problems(report['violations'], baseline['violations']) == [], \
         'нарушения выросли против tests/fixtures/viz-figures-baseline.json (VIS-17)'
     pilot_baseline = json.loads((ROOT / 'tests' / 'fixtures' / 'viz-figures-pilot-baseline.json').read_text(
@@ -896,6 +896,18 @@ def test_inv_vis97_core_layer_and_sources():
                 out22 = {k for k in set(p) | set(c) if k not in ('outputs', 'source', 'execution_count')
                          and p.get(k) != c.get(k)}
                 assert not out22, (key, rid, out22)   # VIS-22: состояние ячейки проверяет слой VIS-22
+                continue
+            v24sha = ai._vis24_cell_sha(key, rid)
+            if v24sha is not None and _sha(_src(c)) == v24sha:
+                out24 = {k for k in set(p) | set(c) if k not in ('outputs', 'source', 'execution_count')
+                         and p.get(k) != c.get(k)}
+                assert not out24, (key, rid, out24)   # VIS-24: состояние проверяет tests/test_VIS24.py
+                continue
+            v21sha = ai._vis21_cell_sha(key, rid)
+            if v21sha is not None and _sha(_src(c)) == v21sha:
+                out21 = {k for k in set(p) | set(c) if k not in ('outputs', 'source', 'execution_count')
+                         and p.get(k) != c.get(k)}
+                assert not out21, (key, rid, out21)   # VIS-21: состояние проверяет tests/test_VIS21.py
                 continue
             rec = ai._pinned_vis08a_cells(key).get(rid)
             if rec is not None and _sha(_src(c)) in (rec['sha256'], ai._vis20_cell_sha(key, rid),

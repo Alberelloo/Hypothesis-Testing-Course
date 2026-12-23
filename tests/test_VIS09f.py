@@ -2352,6 +2352,9 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
     vis17_pilots = {next(COURSE.glob(k + '*/lecture.ipynb')).relative_to(ROOT).as_posix() for k in ('10', '17')}
     vis26_pilots = {next(COURSE.glob(k + '*/lecture.ipynb')).relative_to(ROOT).as_posix()
                     for k in ('01', '16', '03', '04', '05', '06')}   # VIS-26: пакет 1 — 01, 2 — 16, 3 — 03, 4 — 04, 5 — 05, 6 — 06
+    vis21_pilots = {next(COURSE.glob(k + '*/lecture.ipynb')).relative_to(ROOT).as_posix()
+                    for k in ('08', '15')} | {next(COURSE.glob('П3*/practice.ipynb')).relative_to(ROOT).as_posix()}
+    # VIS-21: ноутбуки 08/15/П3 изменены source-ячейками (чернила аннотаций) — границы держит tests/test_VIS21.py
     # VIS-17: пути, не покрытые белыми списками VIS-16/19/20
     vis17_rx = re.compile(
         r'^(?:specs/VIS-17\.md$|tests/test_VIS17\.py$|tests/test_VIS18\.py$|tests/test_VIS19\.py$'
@@ -2396,12 +2399,22 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
         r'^(?:specs/VIS-22\.md$|tests/test_VIS22\.py$'
         r'|reports/(?:coder|tester|reviewer)-VIS-22\.md$|reports/cycles/VIS-22-.*\.json$'
         r'|tests/fixtures/viz-figures-baseline\.json$)')
+    vis21_rx = re.compile(
+        r'^(?:specs/VIS-21.*\.md$|tests/test_VIS21.*\.py$'
+        r'|reports/(?:coder|tester|reviewer)-VIS-21.*\.md$|reports/cycles/VIS-21.*\.json$'
+        r'|tests/(?:test_VIS21|test_VIS23|test_VIS24|test_VIS29|test_VIS30|test_VIS27|test_VIS25|test_VIS22'
+        r'|test_VIS26|test_VIS26_01|test_VIS26_03|test_VIS26_04|test_VIS26_05|test_VIS26_06|test_VIS26_16'
+        r'|test_AI_core_untouched|test_VIS17|test_VIS18|test_VIS16|test_VIS07|test_VIS08a|test_VIS09c'
+        r'|allowlist_registry|test_ENV01)\.py$'
+        r'|tests/README\.md$|tests/fixtures/viz-figures-baseline\.json$'
+        r'|1\. Дизайн и анализ экспериментов/(?:08|15)\.[^/]+/lecture\.ipynb$'
+        r'|1\. Дизайн и анализ экспериментов/П3\.[^/]+/practice\.ipynb$)')
     bad = []
     for p in changed:
         if p.startswith('1. Дизайн и анализ экспериментов/') and p.endswith('.ipynb') \
-                and p not in pilots | vis17_pilots | vis26_pilots:
+                and p not in pilots | vis17_pilots | vis26_pilots | vis21_pilots:
             bad.append(p)
-        elif vis22_rx.match(p) or vis26_rx.match(p):
+        elif vis22_rx.match(p) or vis26_rx.match(p) or vis21_rx.match(p):
             continue
         elif p == 'tests/test_ENV06.py':
             continue   # VIS-25: ENV-16 группы 56/124 (группа [11,12] в l02)
@@ -2457,6 +2470,12 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
             assert base is not None
             assert hashlib.sha256(base).hexdigest() != hashlib.sha256(path.read_bytes()).hexdigest(), \
                 (key, 'VIS-26 не изменил ноутбук')
+        elif key in ('08', '15', 'П3'):
+            # VIS-21: ноутбуки 08/15/П3 — source-ячейки чернил аннотаций (состояние держит tests/test_VIS21.py)
+            base = _git_bytes(f'{PRE_F2}:{rel}')
+            assert base is not None
+            assert hashlib.sha256(base).hexdigest() != hashlib.sha256(path.read_bytes()).hexdigest(), \
+                (key, 'VIS-21 не изменил ноутбук')
         else:
             base = _git_bytes(f'{PRE_F2}:{rel}')
             assert base is not None

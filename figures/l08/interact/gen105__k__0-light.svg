@@ -105,25 +105,25 @@ L 215.096738 31.670461
 " style="fill: none; stroke: #cccccc; stroke-width: 1.25; stroke-linejoin: miter; stroke-linecap: square"/>
    </g>
    <g id="text_9">
-    <text style="font-size: 20.495455px; font-family: 'Inter'; text-anchor: middle" x="63.784338" y="67.296986" transform="rotate(-0 63.784338 67.296986)">0.78</text>
+    <text style="font-size: 20.495455px; font-family: 'Inter'; text-anchor: middle; fill: #1a1a1a" x="63.784338" y="67.296986" transform="rotate(-0 63.784338 67.296986)">0.78</text>
    </g>
    <g id="text_10">
-    <text style="font-size: 20.495455px; font-family: 'Inter'; text-anchor: middle" x="124.309298" y="67.296986" transform="rotate(-0 124.309298 67.296986)">0.94</text>
+    <text style="font-size: 20.495455px; font-family: 'Inter'; text-anchor: middle; fill: #1a1a1a" x="124.309298" y="67.296986" transform="rotate(-0 124.309298 67.296986)">0.94</text>
    </g>
    <g id="text_11">
-    <text style="font-size: 20.495455px; font-family: 'Inter'; text-anchor: middle" x="184.834258" y="67.296986" transform="rotate(-0 184.834258 67.296986)">1</text>
+    <text style="font-size: 20.495455px; font-family: 'Inter'; text-anchor: middle; fill: #1a1a1a" x="184.834258" y="67.296986" transform="rotate(-0 184.834258 67.296986)">1</text>
    </g>
    <g id="text_12">
-    <text style="font-size: 20.495455px; font-family: 'Inter'; text-anchor: middle" x="63.784338" y="127.821946" transform="rotate(-0 63.784338 127.821946)">0.06</text>
+    <text style="font-size: 20.495455px; font-family: 'Inter'; text-anchor: middle; fill: #1a1a1a" x="63.784338" y="127.821946" transform="rotate(-0 63.784338 127.821946)">0.06</text>
    </g>
    <g id="text_13">
-    <text style="font-size: 20.495455px; font-family: 'Inter'; text-anchor: middle" x="124.309298" y="127.821946" transform="rotate(-0 124.309298 127.821946)">0.0053</text>
+    <text style="font-size: 20.495455px; font-family: 'Inter'; text-anchor: middle; fill: #1a1a1a" x="124.309298" y="127.821946" transform="rotate(-0 124.309298 127.821946)">0.0053</text>
    </g>
    <g id="text_14">
     <text style="font-size: 20.495455px; font-family: 'Inter'; text-anchor: middle; fill: #ffffff" x="184.834258" y="127.821946" transform="rotate(-0 184.834258 127.821946)">1e-05</text>
    </g>
    <g id="text_15">
-    <text style="font-size: 20.495455px; font-family: 'Inter'; text-anchor: middle" x="63.784338" y="188.346906" transform="rotate(-0 63.784338 188.346906)">0.014</text>
+    <text style="font-size: 20.495455px; font-family: 'Inter'; text-anchor: middle; fill: #1a1a1a" x="63.784338" y="188.346906" transform="rotate(-0 63.784338 188.346906)">0.014</text>
    </g>
    <g id="text_16">
     <text style="font-size: 20.495455px; font-family: 'Inter'; text-anchor: middle; fill: #ffffff" x="124.309298" y="188.346906" transform="rotate(-0 124.309298 188.346906)">6.5e-06</text>
@@ -132,7 +132,7 @@ L 215.096738 31.670461
     <text style="font-size: 20.495455px; font-family: 'Inter'; text-anchor: middle; fill: #ffffff" x="184.834258" y="188.346906" transform="rotate(-0 184.834258 188.346906)">1.7e-11</text>
    </g>
    <g id="text_18">
-    <text style="font-size: 20.495455px; font-family: 'Inter'; text-anchor: middle" x="63.784338" y="248.871866" transform="rotate(-0 63.784338 248.871866)">0.072</text>
+    <text style="font-size: 20.495455px; font-family: 'Inter'; text-anchor: middle; fill: #1a1a1a" x="63.784338" y="248.871866" transform="rotate(-0 63.784338 248.871866)">0.072</text>
    </g>
    <g id="text_19">
     <text style="font-size: 20.495455px; font-family: 'Inter'; text-anchor: middle; fill: #ffffff" x="124.309298" y="248.871866" transform="rotate(-0 124.309298 248.871866)">2.8e-06</text>

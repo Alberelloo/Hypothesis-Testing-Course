@@ -242,10 +242,11 @@ def test_inv_vis143_manifests_fresh_and_verify_clean():
         base_m = json.loads(_git_text(BASE, f'figures/{slug}/manifest.json'))
         assert m.get('requirements_sha256') == base_m.get('requirements_sha256'), slug
         assert m.get('docker_image_id') == base_m.get('docker_image_id'), slug
-        if slug not in ('l01', 'l02', 'l16', 'l03', 'l04', 'l05', 'l06', 'l10', 'l17'):
-            # VIS-20: ноутбуки 02/16 переделаны; VIS-17: 06/10/17; VIS-26: 01 (пакет 1), 03 (пакет 3), 04 (пакет 4) —
+        if slug not in ('l01', 'l02', 'l16', 'l03', 'l04', 'l05', 'l06', 'l10', 'l17',
+                        'l08', 'l15', 'p3'):
+            # VIS-20: ноутбуки 02/16 переделаны; VIS-17: 06/10/17; VIS-26: 01 (пакет 1), 03 (пакет 3), 04 (пакет 4);
+            # VIS-21: 08/15/П3 (чернила аннотаций; их состояние — tests/test_VIS21.py) —
             # notebook_sha256 сверяется с текущим файлом (_manifest_fresh_problems)
-            # (_manifest_fresh_problems)
             assert m.get('notebook_sha256') == base_m.get('notebook_sha256'), slug
         checked += 1
     assert checked == 24, checked
@@ -699,6 +700,10 @@ VIS16_ALLOWED_RX = [
     # VIS-24: χ²-фигура 02 JNAjYPDtFpqr (figsize/легенды/кегли) и каскад ре-бейзлайнов
     r'^specs/VIS-24\.md$', r'^tests/test_VIS24\.py$', r'^tests/test_VIS23\.py$', r'^tests/test_VIS29\.py$',
     r'^reports/(?:coder|tester|reviewer)-VIS-24\.md$', r'^reports/cycles/VIS-24-.*\.json$',
+    # VIS-21: чернила аннотаций l01/l08/l15/П3 (source-ячейки, фигуры, каскад ре-бейзлайнов)
+    r'^specs/VIS-21.*\.md$', r'^tests/test_VIS21.*\.py$',
+    r'^reports/(?:coder|tester|reviewer)-VIS-21.*\.md$', r'^reports/cycles/VIS-21.*\.json$',
+    r'^1\. Дизайн и анализ экспериментов/(?:08|15|П3)\.[^/]+/(?:lecture|practice)\.ipynb$',
 ]
 GUARD_ALLOWED = {
     'tests/test_ENV01.py': {'var:ALLOWED_RX', 'fn:test_ENV4_notes_skip_have_no_source',   # VIS-30: skip+slides_only не в чтении
@@ -939,6 +944,8 @@ def test_inv_vis148_boundaries_and_frozen_areas():
             continue   # VIS-26 (пакет 4): ноутбук 04 — метки/22 новых md, слой PINNED_EDITS_VIS26
         if key == '05':
             continue   # VIS-26 (пакет 5): ноутбук 05 — метки/21 новых md, слой PINNED_EDITS_VIS26
+        if key in ('08', '15', 'П3'):
+            continue   # VIS-21: source-ячейки 08/15/П3 — чернила аннотаций (состояние — tests/test_VIS21.py)
         assert _equal_base_bytes(rel, path.read_bytes()), rel
     import test_AI_core_untouched as _ai
     assert _ai._pinned_vis20_layer_errors(_ai.resolve_base()) == []

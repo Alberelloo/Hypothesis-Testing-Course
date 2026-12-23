@@ -824,7 +824,9 @@ def test_vis191_freshness_and_browser(built_site, facts25):
             cur = json.loads(p.read_text(encoding='utf-8'))
             old = json.loads(subprocess.run(['git', 'show', f'dd16765:{rel}'], cwd=ROOT, capture_output=True).stdout)
             diff = sorted(k for k in set(cur) | set(old) if cur.get(k) != old.get(k))
-            assert {'cache_key', 'notebook_sha256'} <= set(diff) <= {'cache_key', 'notebook_sha256', 'interact'}, (rel, diff)
+            max_diff = {'cache_key', 'notebook_sha256', 'interact', 'figures'} if p.parent.name == 'l01' else \
+                {'cache_key', 'notebook_sha256', 'interact'}
+            assert {'cache_key', 'notebook_sha256'} <= set(diff) <= max_diff, (rel, diff)
             nb_cur = {'l01': next(COURSE.glob('01*/lecture.ipynb')), 'l16': next(COURSE.glob('16*/lecture.ipynb')),
                       'l03': next(COURSE.glob('03*/lecture.ipynb')), 'l04': next(COURSE.glob('04*/lecture.ipynb')),
                       'l05': next(COURSE.glob('05*/lecture.ipynb')), 'l06': next(COURSE.glob('06*/lecture.ipynb'))}[p.parent.name]
@@ -834,7 +836,12 @@ def test_vis191_freshness_and_browser(built_site, facts25):
                                                           cur['docker_image_id']), rel
             for k in ('tool_sha256', 'requirements_sha256', 'docker_image_id'):
                 assert cur[k] == old[k], (rel, k)
-            assert cur.get('figures') == old.get('figures'), rel
+            if p.parent.name == 'l01':
+                # VIS-21: изменена ровно запись Gf7CoFW24qyR-1 (heavy PNG light/dark: чернила аннотаций)
+                changed_f = [f['light'] for f, o in zip(cur['figures'], old['figures']) if f != o]
+                assert changed_f == ['Gf7CoFW24qyR-1-light.png'], changed_f
+            else:
+                assert cur.get('figures') == old.get('figures'), rel
             def _strip_t(o):
                 if isinstance(o, dict):
                     return {k: _strip_t(v) for k, v in o.items() if k not in ('t_first', 't_frames')}
@@ -843,6 +850,8 @@ def test_vis191_freshness_and_browser(built_site, facts25):
                 return o
             assert _strip_t(cur.get('interact')) == _strip_t(old.get('interact')), rel
             continue
+        if p.parent.name in ('l08', 'l15', 'p3'):
+            continue   # VIS-21: l08/l15/p3 перевыгнаны (чернила аннотаций) — состояние держит tests/test_VIS21.py
         if p.parent.name == 'l10':
             cur = json.loads(p.read_text(encoding='utf-8'))
             old = json.loads(base.decode('utf-8'))
@@ -878,7 +887,12 @@ def test_vis191_freshness_and_browser(built_site, facts25):
         assert cur6['tool_sha256'] == old6['tool_sha256'], slug6
         assert cur6['requirements_sha256'] == old6['requirements_sha256'], slug6
         assert cur6['docker_image_id'] == old6['docker_image_id'], slug6
-        assert cur6['figures'] == old6['figures'], slug6
+        if slug6 == 'l01':
+            # VIS-21: пара Gf7CoFW24qyR-1 PNG перерисована (чернила аннотаций heatmap); прочие фигуры байт-в-байт
+            ch6 = [f['light'] for f, o in zip(cur6['figures'], old6['figures']) if f != o]
+            assert ch6 == ['Gf7CoFW24qyR-1-light.png'], ch6
+        else:
+            assert cur6['figures'] == old6['figures'], slug6
         assert [f['cell'] for f in cur6['figures']] == [f['cell'] for f in old6['figures']], slug6
         assert [e['cell'] for e in cur6.get('interact') or []] == [e['cell'] for e in old6.get('interact') or []], slug6
         assert figbuild._verify_lesson(slug6, figbuild._find_lesson(slug6), FIG / slug6) == [], slug6
@@ -960,10 +974,10 @@ def test_vis192_boundaries_registry_adr():
         < names.index('VIS-18'), names
     assert 'VIS-25' not in reg.FROZEN and 'VIS-27' not in reg.FROZEN and 'VIS-28' not in reg.FROZEN
     assert 'VIS-26' not in reg.FROZEN and 'VIS-30' not in reg.FROZEN
-    assert len(reg.flatten(reg.BLOCKS)) == 502   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
+    assert len(reg.flatten(reg.BLOCKS)) == 506   # VIS-21: +4 rx (блок VIS-21 перед VIS-18)
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
-    assert '502' in t18
-    assert _facts.adr_revision(47) == 23 and _facts.adr_revision(34) == 17
+    assert '506' in t18
+    assert _facts.adr_revision(47) == 24 and _facts.adr_revision(34) == 17   # 24 — VIS-21 (D4-аддендум)
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
     adr34 = (DEC / '0034-lecture-environment.md').read_text(encoding='utf-8')
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
@@ -1019,9 +1033,13 @@ def test_vis192_boundaries_registry_adr():
     assert README_PR_LEC in changed_lec and \
         (ROOT / README_PR_LEC).read_bytes() == subprocess.run(
             ['git', 'show', 'cb3676e:' + README_PR_LEC], cwd=ROOT, capture_output=True).stdout
+    nb_rel08 = next(COURSE.glob('08*/lecture.ipynb')).relative_to(ROOT).as_posix()
+    nb_rel15 = next(COURSE.glob('15*/lecture.ipynb')).relative_to(ROOT).as_posix()
+    nb_relp3 = next(COURSE.glob('П3*/practice.ipynb')).relative_to(ROOT).as_posix()
     assert sorted(x for x in changed_lec if x.endswith('.ipynb')) == sorted(
-        [nb_rel, nb_rel10, nb_rel01, nb_rel16, nb_rel03, nb_rel04, nb_rel05, nb_rel06]), \
-        'тронут ноутбук кроме 02/l10/l01/l16/l03/l04/l05/l06 (VIS-27 outputs-only, VIS-26 пакеты 1–6)'
+        [nb_rel, nb_rel10, nb_rel01, nb_rel16, nb_rel03, nb_rel04, nb_rel05, nb_rel06,
+         nb_rel08, nb_rel15, nb_relp3]), \
+        'тронут ноутбук кроме 02/l10/l01/l16/l03/l04/l05/l06/08/15/П3 (VIS-27, VIS-26 пакеты 1–6, VIS-21)'
     assert set(changed_lec) - {x for x in changed_lec if x.endswith('.ipynb')} == {README_PR_LEC}, \
         f'в папке курса тронуто вне README-PR/ноутбуков: {changed_lec}'
     frozen = _changed(['course_viz', 'env', 'design', 'site', 'data', 'figures/runner.py', 'figures/build.py',

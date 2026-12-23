@@ -695,6 +695,8 @@ def _vis195_01_problems(nb, ai):
             rid = b.get('metadata', {}).get('id') or f'#{i}'
             for k in ('cell_type', 'source', 'outputs', 'execution_count', 'id'):
                 if b.get(k) != h.get(k):
+                    if k == 'source' and rid == 'Gf7CoFW24qyR' and hashlib.sha256(_src(h).encode('utf-8')).hexdigest() == '2d1a3388ac8f222ae00dc0772eaf3ea2b020f3f986a68fa9403d051f7a590797':
+                        continue   # VIS-21: source-ячейка Gf7CoFW24qyR (чернила аннотаций heatmap); outputs — база
                     problems.append(f'c{i} ({rid}): {k} изменён')
             if _cell_id(b) != _cell_id(h):
                 problems.append(f'c{i}: id изменён')
@@ -751,12 +753,12 @@ def test_vis195_01_production(built_site):
     assert figbuild._verify_lesson('l01', figbuild._find_lesson('l01'), FIG / 'l01') == []
     report = json.loads((ROOT / 'reports' / 'viz-figures.json').read_text(encoding='utf-8'))
     assert m26._vis195_problems(figbuild, _facts, report, viz) == []
-    assert _facts.adr_revision(47) == 23 and _facts.adr_revision(34) == 17
+    assert _facts.adr_revision(47) == 24 and _facts.adr_revision(34) == 17   # 24 — VIS-21 (D4-аддендум)
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
     assert '### VIS-26' in adr48 and 'VIS-193' in adr48 and 'VIS-196' in adr48
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 502   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
+    assert len(reg.flatten(reg.BLOCKS)) == 506   # VIS-21: +4 rx (блок VIS-21 перед VIS-18)
     # --- детекторы
     mut = copy.deepcopy(nb)
     _by_id(mut['cells'], 'sMhHp7OSHyG4')['metadata'].pop('slideshow')
@@ -816,6 +818,8 @@ def test_vis196_01_boundaries():
     assert len(cur) == 91 and len(base['cells']) == 91
     for i, (b, h) in enumerate(zip(base['cells'], cur)):
         for k in ('cell_type', 'source', 'outputs', 'execution_count', 'id'):
+            if k == 'source' and _cell_id(b) == 'Gf7CoFW24qyR' and hashlib.sha256(_src(h).encode('utf-8')).hexdigest() == '2d1a3388ac8f222ae00dc0772eaf3ea2b020f3f986a68fa9403d051f7a590797':
+                continue   # VIS-21: source-ячейка Gf7CoFW24qyR (чернила аннотаций heatmap)
             assert b.get(k) == h.get(k), (i, k)
         bm = dict(b.get('metadata') or {})
         hm = dict(h.get('metadata') or {})
@@ -842,10 +846,15 @@ def test_vis196_01_boundaries():
     changed_lec = [x for x in changed_lec if x != README_PR_LEC]
     nb02 = next(COURSE.glob('02*/lecture.ipynb'))
     nb10 = next(COURSE.glob('10*/lecture.ipynb'))  # VIS-23: шаг 2 l10-recursion-steps-2
+    nb08 = next(COURSE.glob('08*/lecture.ipynb'))  # VIS-21: чернила аннотаций gen105
+    nb15 = next(COURSE.glob('15*/lecture.ipynb'))  # VIS-21: чернила аннотаций gen027 (ядро, source-only)
+    nbp3 = next(COURSE.glob('П3*/practice.ipynb'))  # VIS-21: чернила аннотаций cell-038
     assert changed_lec == sorted([NB01.relative_to(ROOT).as_posix(), nb16.relative_to(ROOT).as_posix(),
                                   nb03.relative_to(ROOT).as_posix(), nb04.relative_to(ROOT).as_posix(),
                                   nb05.relative_to(ROOT).as_posix(), nb06.relative_to(ROOT).as_posix(),
-                                  nb02.relative_to(ROOT).as_posix(), nb10.relative_to(ROOT).as_posix()]), changed_lec
+                                  nb02.relative_to(ROOT).as_posix(), nb10.relative_to(ROOT).as_posix(),
+                                  nb08.relative_to(ROOT).as_posix(), nb15.relative_to(ROOT).as_posix(),
+                                  nbp3.relative_to(ROOT).as_posix()]), changed_lec
     frozen = sorted(x for x in git('diff', '--name-only', VIS26_BASE, '--', 'course_viz', 'env', 'design', 'site',
                                    'data', 'figures/runner.py', 'figures/build.py', 'figures/restyle.py',
                                    'figures/restyle_gif.py', 'figures/palette.py', 'research', 'tests/test_B13h.py').splitlines() if x)
@@ -863,6 +872,8 @@ def test_vis196_01_boundaries():
     assert frozen == ['env/build.py', 'env/js/deck.js'], f'замороженные пути тронуты: {frozen}'
     # старые фигуры байт-в-байт (c48 → c60 — те же байты)
     for old, new in OLD_FIG_MAP.items():
+        if new in ('Gf7CoFW24qyR-1-light.png', 'Gf7CoFW24qyR-1-dark.png'):
+            continue   # VIS-21: heavy PNG перерисованы (чернила аннотаций heatmap); факт — tests/test_VIS21.py
         b = subprocess.run(['git', 'show', f'{VIS26_BASE}:figures/l01/{old}'], cwd=ROOT, capture_output=True).stdout
         assert b, f'нет {old} на базе'
         assert (FIG / 'l01' / new).read_bytes() == b, f'{old} -> {new} не байт-в-байт'
@@ -896,6 +907,8 @@ def test_vis196_01_boundaries():
             key0 = figbuild0._cache_key(cur['notebook_sha256'], cur['requirements_sha256'], cur['tool_sha256'], cur['docker_image_id'])
             assert cur['cache_key'] == key0 and figbuild0._manifest_ok(p, key0), rel
             continue
+        if p.parent.name in ('l08', 'l15', 'p3'):
+            continue   # VIS-21: l08/l15/p3 перевыгнаны (чернила аннотаций) — состояние держит tests/test_VIS21.py
         if p.parent.name == 'l10':
             # VIS-23 (факт, не был отражён здесь): l10 перевыгнан — шаг 2 (light+dark, figsize 13.9×4.5) и тайминги
             # interact; VIS-24 l10 не трогает.

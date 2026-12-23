@@ -334,6 +334,17 @@ def test_vis205_boundaries_and_nonweakening():
             and not any(re.match(rx, p) for rx in _v24.ALLOWED_RX)] == [], \
         'дифф VIS-24 вне его whitelist (tests/test_VIS24.py)'
     changed = sorted(x for x in changed if x not in vis24_changed)
+    # VIS-21 (после VIS-24): дифф VIS-21 проверяется своим boundary-тестом tests/test_VIS21.py; здесь он
+    # исключается ровно по границе 9c049ccc (база VIS-21) — проверки VIS-29/VIS-30 остаются содержательными.
+    VIS21_BASE = '9c049ccc'
+    vis21_changed = {x for x in _git_bytes('diff', '--name-only', VIS21_BASE).decode('utf-8').splitlines() if x}
+    vis21_changed |= {x for x in _git_bytes('ls-files', '--others', '--exclude-standard').decode('utf-8').splitlines() if x}
+    import test_VIS21 as _v21
+    assert vis21_changed, 'дифф VIS-21 пуст — фильтр не должен скрывать весь дифф'
+    assert [p for p in sorted(vis21_changed) if p not in accounting
+            and not any(re.match(rx, p) for rx in _v21.ALLOWED_RX)] == [], \
+        'дифф VIS-21 вне его whitelist (tests/test_VIS21.py)'
+    changed = sorted(x for x in changed if x not in vis21_changed)
     forbidden_prefixes = ('1. Дизайн и анализ экспериментов/', 'figures/', 'env/js/', 'env/css/', 'site/',
                           'docs/', 'course_viz/', 'research/')
     assert [p for p in changed if p.startswith(forbidden_prefixes) or p.endswith('.ipynb')
@@ -355,12 +366,13 @@ def test_vis205_boundaries_and_nonweakening():
     l10_rel = next(p.relative_to(ROOT).as_posix() for p in nbs if p.parent.name.startswith('10.'))
     l02_rel = next(p.relative_to(ROOT).as_posix() for p in nbs if p.parent.name.startswith('02.'))
     # дифф от базы VIS-23 b682209 включает VIS-24: ноутбук 10 (VIS-23) и ноутбук 02 (VIS-24, source χ²-ячейки)
-    assert {p for p in vis23_changed if p.endswith('.ipynb')} == {l10_rel, l02_rel}, \
-        'VIS-23/VIS-24 обязаны трогать только ноутбуки 10 и 02'
+    assert {p for p in vis23_changed if p.endswith('.ipynb')} == \
+        {l10_rel, l02_rel} | {p for p in vis21_changed if p.endswith('.ipynb')}, \
+        'VIS-23/VIS-24/VIS-21 обязаны трогать только ноутбуки 10, 02 и 01/08/15/П3'
     for p in nbs:
         rel = p.relative_to(ROOT).as_posix()
-        if rel in vis23_changed or rel in vis24_changed:
-            continue   # VIS-23/VIS-24: source-ячейки l10-recursion-steps / 02 JNAjYPDtFpqr — свои boundary-тесты
+        if rel in vis23_changed or rel in vis24_changed or rel in vis21_changed:
+            continue   # VIS-23/VIS-24/VIS-21: source-ячейки l10 / 02 / 01,08,15,П3 — свои boundary-тесты
         assert p.read_bytes() == _git_bytes('show', f'{BASE29}:{rel}'), rel
     # env/build.py: изменено ровно присваивание PROGRESS_LINE (остаток файла байт-в-байт)
     cur = _read_text('env/build.py')
@@ -401,16 +413,17 @@ def test_vis205_boundaries_and_nonweakening():
     env01 = _read_text('tests/test_ENV01.py')
     assert reg.registry_problems(env01) == [], reg.registry_problems(env01)[:5]
     names = reg.block_names()
-    assert names[-1] == 'VIS-18', names[-5:]
-    assert names[-2] == 'VIS-24' and len(reg.block_rx('VIS-24')) == 4
-    assert names[-3] == 'VIS-23' and len(reg.block_rx('VIS-23')) == 4
-    assert names[-4] == 'VIS-29' and len(reg.block_rx('VIS-29')) == 3
-    assert names[-5] == 'VIS-30' and len(reg.block_rx('VIS-30')) == 13
-    assert names[-6] == 'VIS-26' and len(reg.block_rx('VIS-26')) == 4
+    assert names[-1] == 'VIS-18', names[-6:]
+    assert names[-2] == 'VIS-21' and len(reg.block_rx('VIS-21')) == 4
+    assert names[-3] == 'VIS-24' and len(reg.block_rx('VIS-24')) == 4
+    assert names[-4] == 'VIS-23' and len(reg.block_rx('VIS-23')) == 4
+    assert names[-5] == 'VIS-29' and len(reg.block_rx('VIS-29')) == 3
+    assert names[-6] == 'VIS-30' and len(reg.block_rx('VIS-30')) == 13
+    assert names[-7] == 'VIS-26' and len(reg.block_rx('VIS-26')) == 4
     assert reg.block_rx('VIS-29') == ('^specs/VIS-29\\.md$', '^tests/test_VIS29\\.py$', '^reports/coder-VIS-29\\.md$')
     assert 'VIS-29' not in dict(reg.FROZEN) and len(reg.flatten(reg.FROZEN)) == 439
     assert reg.block_problems(env01, 'VIS-29') == []
     flat = reg.flatten(reg.BLOCKS)
-    assert len(flat) == 502 and len(set(flat)) == 502, (len(flat), len(set(flat)))
+    assert len(flat) == 506 and len(set(flat)) == 506, (len(flat), len(set(flat)))
     t18 = _read_text('tests/test_VIS18.py')
-    assert '502' in t18 and 'len(allowed) == 502' in t18
+    assert '506' in t18 and 'len(allowed) == 506' in t18

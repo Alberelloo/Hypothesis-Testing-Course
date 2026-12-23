@@ -483,6 +483,10 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
         if vis24 is not None and _sha256(_src(h).encode("utf-8")) == vis24["sha256"]:
             errs += _pinned_cell_errors(label, b, h, vis24, slideshow=role, extra_id=extra_id)
             continue   # VIS-24: source-ячейка χ²-фигуры 02 — ровно sha256 записи VIS-24
+        vis21 = _pinned_vis21_cell_rec(key, i, cid)
+        if vis21 is not None and _sha256(_src(h).encode("utf-8")) == vis21["sha256"]:
+            errs += _pinned_cell_errors(label, b, h, vis21, slideshow=role, extra_id=extra_id)
+            continue   # VIS-21: source-ячейка gen027 (15, чернила аннотаций) — ровно sha256 записи VIS-21
         vis22 = _pinned_vis22_cell_rec(key, i, cid)
         if vis22 is not None and _sha256(_src(h).encode("utf-8")) == vis22["sha256"]:
             errs += _pinned_cell_errors(label, b, h, vis22, slideshow=role, extra_id=extra_id)
@@ -557,8 +561,12 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
         if b.get("cell_type") != h.get("cell_type"):
             continue
         if b["cell_type"] == "code":
-            errs += [f"{label}: {e}" for e in _code_source_errors(b, h, not seen_code, seed_calls)]
-            seen_code = True
+            vis21_sha = _vis21_cell_sha(key, cid)
+            if vis21_sha is not None and _sha256(_src(h).encode("utf-8")) == vis21_sha:
+                seen_code = True   # VIS-21: source-ячейка 01 Gf7CoFW24qyR / 08 gen105 — ровно sha записи VIS-21
+            else:
+                errs += [f"{label}: {e}" for e in _code_source_errors(b, h, not seen_code, seed_calls)]
+                seen_code = True
         elif b["cell_type"] == "markdown":
             if b.get("source") != h.get("source"):
                 strip = _no_indent if indent and (key, cid) in INDENT_EDITS else _src
@@ -2873,6 +2881,86 @@ PINNED_EDITS_VIS24 = {
 }
 
 
+# VIS-21 (specs/VIS-21.md): l15 gen027 — ядро, РАЗРЕШЁННАЯ правка только цвета текста аннотаций heatmap
+# (чернила по WCAG ≥ 4,5:1: _wcag_contrast/_cell_ink/_annot_ink + вызов _annot_ink(ax, ax.collections[0])).
+# Только source; outputs/execution_count/metadata не тронуты (outputs не синхронизированы — как VIS-24).
+# Новых ячеек нет; слой имеет приоритет над старшими слоями для этой ячейки.
+VIS21_TASK = "VIS-21"
+VIS21_KEYS = ["15"]
+PINNED_EDITS_VIS21 = {
+    "cells": {
+        ("15", "gen027"): {"task": VIS21_TASK, "sha256": "1b68cbfdb845b5a98bfa14d7b75fd909d20acf653130758904e46394795125c9"},
+    },
+    "new": {},
+}
+
+
+def _vis21_cell_rec(key: str, rid: str) -> dict | None:
+    """Запись PINNED_EDITS_VIS21['cells'] для ячейки занятия key по id или None."""
+    rec = PINNED_EDITS_VIS21["cells"].get((key, rid))
+    return rec if rec is not None and rec.get("task") == VIS21_TASK else None
+
+
+# VIS-21: guard-исключение критерия 1 для ячеек 01/08 (они в CORE_KEYS после VIS-26/VIS-30): source-ячейки
+# Gf7CoFW24qyR (01) и gen105 (08) — ровно sha VIS-21 (чернила аннотаций); outputs/metadata/прочие ячейки —
+# общее правило, состав — tests/test_VIS21.py (VIS-176). Само ядро ADR 03/07/12/15/П1–П2: только ('15','gen027')
+# через PINNED_EDITS_VIS21 выше.
+VIS21_GUARD = {
+    ("01", "Gf7CoFW24qyR"): "2d1a3388ac8f222ae00dc0772eaf3ea2b020f3f986a68fa9403d051f7a590797",
+    ("08", "gen105"): "01f313cff1a11887abf87cfa0f96f1e966abf8680c41fe3571005c044e7897a8",
+}
+
+
+def _vis21_cell_sha(key: str, rid: str) -> str | None:
+    """sha256 source VIS-21 для ячейки слоя (15 gen027) или guard-исключения (01/08); иначе None."""
+    rec = _vis21_cell_rec(key, rid)
+    if rec is not None:
+        return rec.get("sha256")
+    return VIS21_GUARD.get((key, rid))
+
+
+def _pinned_vis21_cell_rec(key: str, i: int, cid):
+    """Запись PINNED_EDITS_VIS21['cells'] для ячейки позиции i занятия key или None (крюк _notebook_errors):
+    ключ — id, для ячейки без id — «#<позиция>»."""
+    for rid in ((cid,) if cid else ()) + (f"#{i}", f"c{i}"):
+        rec = PINNED_EDITS_VIS21["cells"].get((key, rid))
+        if rec is not None and rec.get("task") == VIS21_TASK:
+            return rec
+    return None
+
+
+def _pinned_vis21_layer_errors(base: str, head: Path = REPO, late_nb: dict | None = None) -> list[str]:
+    """Защита записи PINNED_EDITS_VIS21 (l15 gen027 — чернила аннотаций) на дереве head (пустой список = норма):
+    (1) одна задача VIS-21, занятие ['15'], ровно 1 существующая ячейка, новых нет;
+    (2) каждая записанная ячейка есть на дереве и её source == sha256 записи (иначе — «мертва»/не совпадает);
+    (3) outputs/metadata/execution_count записанной ячейки не проверяются здесь — их держит критерий 1.
+    """
+    recs = list(PINNED_EDITS_VIS21["cells"].values())
+    if ({r.get("task") for r in recs} != {VIS21_TASK}
+            or VIS21_KEYS != ["15"]
+            or {k for k, _ in PINNED_EDITS_VIS21["cells"]} != set(VIS21_KEYS)
+            or len(PINNED_EDITS_VIS21["cells"]) != 1
+            or len(PINNED_EDITS_VIS21.get("new") or {}) != 0):
+        return [f"VIS-21: запись обязана называть одну задачу {VIS21_TASK}, занятие {VIS21_KEYS}, "
+                f"1 существующую ячейку и 0 новых"]
+    errs: list[str] = []
+    key = VIS21_KEYS[0]
+    h_nb = (late_nb or {}).get(key)
+    if h_nb is None:
+        h_nb = _head_nb(head, _env42b_rel(base, key)) if Path(head) == Path(REPO) else _load(_lec_nb(Path(head), base, key))
+    by_id = {}
+    for i, c in enumerate(h_nb["cells"]):
+        by_id[_cell_id(c) or f"#{i}"] = c
+    for (k, rid), rec in sorted(PINNED_EDITS_VIS21["cells"].items()):
+        h = by_id.get(rid)
+        if h is None:
+            errs.append(f"{k}: запись {rid} ({VIS21_TASK}): ячейки на дереве нет")
+            continue
+        if _sha256(_src(h).encode("utf-8")) != rec["sha256"]:
+            errs.append(f"{k}: запись {rid} ({VIS21_TASK}): source не совпадает с зарегистрированным (sha256)")
+    return errs
+
+
 def _vis24_cell_rec(key: str, rid: str) -> dict | None:
     """Запись PINNED_EDITS_VIS24['cells'] для ячейки занятия key по id или None."""
     rec = PINNED_EDITS_VIS24["cells"].get((key, rid))
@@ -3787,7 +3875,9 @@ def _vis26_state_errors(label: str, key: str, rid: str, b: dict, h: dict, rec: d
     errs: list[str] = []
     if (h.get('metadata') or {}) != _vis26_expected_meta(b, rec):
         errs.append(f'{label}: metadata изменён')
-    if not shared_cell and not _vis26_source_ok(key, rid, b, h, levels):
+    if not shared_cell and not _vis26_source_ok(key, rid, b, h, levels) \
+            and _sha256(_src(h).encode('utf-8')) != _vis21_cell_sha(key, rid):
+        # VIS-21: source-ячейка 01 Gf7CoFW24qyR — ровно sha записи guard-исключения VIS21_GUARD (чернила аннотаций)
         if b.get('cell_type') == h.get('cell_type') == 'code':
             code_errs = _code_source_errors(b, h, False, key not in ADR_CORE)
             errs += [f'{label}: {e}' for e in code_errs] or [f'{label}: source изменён']

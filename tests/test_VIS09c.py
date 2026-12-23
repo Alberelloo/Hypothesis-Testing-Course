@@ -456,6 +456,33 @@ def _core_bytes_problems(ai, start):
                 if 'notes' in tags:
                     problems.append(f'{rel}: ячейка {i}: notes')
             continue
+        if key == '15':
+            # VIS-21: ядро 15 — разрешена source-правка только gen027 (чернила аннотаций heatmap, sha VIS-21);
+            # прочие ячейки/ключи byte-equal базе, меток/notes/skip нет.
+            nb = json.loads(nb_path.read_text(encoding='utf-8'))
+            b_nb = json.loads(base_bytes.decode('utf-8'))
+            if len(nb['cells']) != len(b_nb['cells']):
+                problems.append(f'{rel}: число ячеек изменено')
+            else:
+                for i, (b, h) in enumerate(zip(b_nb['cells'], nb['cells'])):
+                    if ai._cell_id(b) != ai._cell_id(h):
+                        problems.append(f'{rel}: ячейка {i}: id изменён')
+                    if b == h:
+                        continue
+                    cid = ai._cell_id(b)
+                    diff = {k for k in set(b) | set(h) if b.get(k) != h.get(k)}
+                    if cid == 'gen027' and diff == {'source'} and \
+                            hashlib.sha256(ai._src(h).encode('utf-8')).hexdigest() == ai._vis21_cell_sha('15', 'gen027'):
+                        continue
+                    problems.append(f'{rel}: ячейка {i} ({cid}): изменение вне разрешённой VIS-21 (gen027 source)')
+            for i, c in enumerate(nb['cells']):
+                sw = (c.get('metadata') or {}).get('slideshow')
+                if sw is not None:
+                    problems.append(f'{rel}: ячейка {i}: metadata.slideshow в ядре')
+                tags = (c.get('metadata') or {}).get('tags') or []
+                if 'notes' in tags:
+                    problems.append(f'{rel}: ячейка {i}: notes')
+            continue
         if nb_path.read_bytes() != base_bytes:
             problems.append(f'{rel}: байты отличаются от базы 09c')
         nb = json.loads(nb_path.read_text(encoding='utf-8'))

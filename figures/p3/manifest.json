@@ -1,7 +1,7 @@
 {
  "slug": "p3",
  "lesson": "П3. Тестирование в оффлайн",
- "notebook_sha256": "c07c85b5620e122098d681dae02168d080cc1f2ef7f5dcfb53b330a23075ff9d",
+ "notebook_sha256": "bb510096c862503199aac841c829c6c1718c8b580aca6fa26973c5a9082f58b7",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -31,9 +31,9 @@
   {
    "cell": "cell-038",
    "light": "cell-038-light.svg",
-   "light_sha256": "7e2343cc9e67ef334039f0fc7af0d9eee8b6d1ccb9a2b38126ac23f0daab9ca4",
+   "light_sha256": "cdc78d6ebf57c33afc44131d19676962e1b8074cbe163f9f20af428a943223eb",
    "dark": "cell-038-dark.svg",
-   "dark_sha256": "6a7fe712d069cead52434980e86f0276295d351d4fd1ba09c68a81188e8b5793"
+   "dark_sha256": "cfa3010fbe067b833beb304ec75619559e67435f6a1c0aae354da065abfdb89e"
   },
   {
    "cell": "cell-048",
@@ -79,5 +79,5 @@
   }
  ],
  "interact": [],
- "cache_key": "05f2b97c2b0316049bd6ec7810d6f949c23ab93dafdb82bc087d150158361a44"
+ "cache_key": "1236733d7eb317cecb3de1e0679bd7d00243f0d356a61c68454a2d78765034c9"
 }

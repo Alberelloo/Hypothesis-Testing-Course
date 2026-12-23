@@ -109,8 +109,8 @@ for _cid in L17_FIGURES:
 # VIS-27: outputs-only чистка 5 ячеек l10 (tqdm-строки/пустой \n в code-heatmap/code-powerloss-heatmap, авто-repr
 # `<function __main__.>` в Av2rA3xrM_tL/8b4ToC1BUr4u/code-035); source/metadata/id/execution_count не тронуты.
 VIS27_L10_OUTPUT_CELLS = {'Av2rA3xrM_tL', '8b4ToC1BUr4u', 'code-035', 'code-heatmap', 'code-powerloss-heatmap'}
-# VIS-152: реестр долга контраста вне 06/10/16/17 (min WCAG по обеим темам; VIS-21)
-DEBT = {('l15', 'gen027'): 1.138, ('p3', 'cell-038'): 1.023}
+# VIS-152: реестр долга контраста вне 06/10/16/17 (min WCAG по обеим темам; VIS-21: долг закрыт, реестр пуст)
+DEBT = {}
 L17_ASPECT = {'cell-035': 1.1767, 'cell-046': 1.2569}   # не меняются (факт после правки — из сборки/SVG)
 # VIS-154: разрешённые пути §5 спеки (regex)
 ALLOWED_RX = [
@@ -159,6 +159,11 @@ ALLOWED_RX = [
     # VIS-24: χ²-фигура 02 JNAjYPDtFpqr (figsize/легенды/кегли) и каскад ре-бейзлайнов
     r'^specs/VIS-24\.md$', r'^tests/test_VIS24\.py$', r'^tests/test_VIS23\.py$', r'^tests/test_VIS29\.py$',
     r'^reports/(coder|tester|reviewer)-VIS-24\.md$', r'^reports/cycles/VIS-24-.*\.json$',
+    # VIS-21: чернила аннотаций на плашках — l01 (heavy PNG), l08 (interact gen105), l15 (gen027), p3 (cell-038)
+    r'^specs/VIS-21\.md$', r'^tests/test_VIS21\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-21\.md$', r'^reports/cycles/VIS-21-.*\.json$',
+    r'^1\. Дизайн и анализ экспериментов/(?:08|15|П3)\.[^/]+/(?:lecture|practice)\.ipynb$',
+    r'^figures/(?:l01|l08|l15|p3)/',
 ]
 FORBIDDEN_PATHS = [
     'course_viz/core.py', 'course_viz/archetypes.py', 'figures/runner.py', 'figures/restyle.py',
@@ -810,15 +815,14 @@ def _debt_problems(bad):
 
 
 def test_vis152_corpus_scan_and_debt_registry():
-    """VIS-152: корпусной скан 24 static light/dark SVG — в 06/10/16/17 нарушений 0; вне ровно реестр долга
-    DEBT = {l15/gen027: 1.138, p3/cell-038: 1.023} (значения — факт после VIS-17); реестр не растёт; детекторы:
+    """VIS-152: корпусной скан 24 static light/dark SVG — нарушений 0 по всему корпусу (VIS-21 закрыл долг:
+    l15/gen027 и p3/cell-038 вылечены чернилами по WCAG); DEBT = {}; детекторы:
     подмена цвета аннотации на #e8eaed → красный, старая фигура f4a19f6 даёт нарушения (27/28 dark cell-035,
     11 светлых ячеек cell-046, 2,77 и 3,56 в light), новая фигура/пара → красный."""
     bad = _corpus_bad()
     assert _debt_problems(bad) == [], _debt_problems(bad)
-    assert set(bad) == set(DEBT) == {('l15', 'gen027'), ('p3', 'cell-038')}
-    for slug in ('l06', 'l10', 'l16', 'l17'):
-        assert not any(k[0] == slug for k in bad), (slug, [k for k in bad if k[0] == slug])
+    assert bad == {} and DEBT == {}
+    assert not bad
     # детектор: подмена цвета аннотации на #e8eaed в копии dark-SVG l17 → красный
     dark = (FIG / 'l17' / 'cell-035-dark.svg').read_text(encoding='utf-8')
     mut = dark.replace('fill: #1a1a1a', 'fill: #e8eaed')
@@ -870,6 +874,8 @@ PLATE_EXPECTED = {( 'l17', c) for c in L17_FIGURES} | {
     ('l15', 'gen027'), ('p3', 'cell-038'), ('l01', 'Gf7CoFW24qyR'), ('l08', 'gen105'),
 }
 # вне 06/10/16/17 машинно не меряются: l01 — тяжёлый PNG (два вывода Gf7CoFW24qyR-1/-2), l08 — interact-SVG-кадры
+# вне 06/10/16/17: l01 heavy PNG, l08 interact, l15 gen027, p3 cell-038 — VIS-21 починил их и меряет
+# по-настоящему (tests/test_VIS21.py: SVG-пары l15/p3, PNG/код l01, кадры l08); здесь — только состав source-скана.
 PLATE_DEBT = {('l15', 'gen027'), ('p3', 'cell-038'), ('l01', 'Gf7CoFW24qyR'), ('l08', 'gen105')}
 
 
@@ -881,9 +887,8 @@ def test_vis152_source_scan_new_plate_figures():
     plates = _plate_scan()
     assert set(plates) == PLATE_EXPECTED, (sorted(set(plates) - PLATE_EXPECTED), sorted(PLATE_EXPECTED - set(plates)))
     assert {k for k in plates if k[0] not in ('l06', 'l10', 'l16', 'l17')} == PLATE_DEBT
-    for key in (('l15', 'gen027'), ('p3', 'cell-038')):
-        assert key in DEBT, key
-    # l01 — тяжёлый PNG (2 вывода: Gf7CoFW24qyR-1/-2), l08 — interact (7 SVG-пар) — запись реестра, не скан SVG
+    assert DEBT == {}
+    # l01 — тяжёлый PNG (2 вывода: Gf7CoFW24qyR-1/-2), l08 — interact (7 SVG-пар) — меряются tests/test_VIS21.py
     assert ('l01', 'Gf7CoFW24qyR') in plates and ('l08', 'gen105') in plates
     # детектор: новая фигура с текстом на плашках → красный
     def _new(extra):
@@ -937,7 +942,9 @@ def test_vis153_manifests_fresh_and_shas():
         assert man.get('requirements_sha256') == base_man.get('requirements_sha256'), slug
         assert man.get('docker_image_id') == base_man.get('docker_image_id'), slug
         assert man.get('tool_sha256') == base_man.get('tool_sha256') == TOOL_SHA, slug
-        if slug not in VIS17_CHANGED and slug not in ('l02', 'l16', 'l01', 'l03', 'l04', 'l05', 'l06'):
+        if slug not in VIS17_CHANGED and slug not in ('l02', 'l16', 'l01', 'l03', 'l04', 'l05', 'l06',
+                                                      'l08', 'l15', 'p3'):
+            # VIS-21: l08/l15/p3 перевыгнаны (чернила аннотаций) — их состояние держит tests/test_VIS21.py
             assert (FIG / slug / 'manifest.json').read_bytes() == \
                 _git_bytes(BASE, f'figures/{slug}/manifest.json'), slug
         if slug == 'l03':
@@ -1083,7 +1090,7 @@ def test_vis153_report_baselines_preview(built_site, monkeypatch):
     assert v['aspect_non_d3']['static'] == 140, v['aspect_non_d3']
     assert v['duplicate_static_interact'] == 9, v['duplicate_static_interact']
     baseline = json.loads((TESTS / 'fixtures' / 'viz-figures-baseline.json').read_text(encoding='utf-8'))
-    assert baseline.get('after') == 'VIS-24', baseline.get('after')
+    assert baseline.get('after') == 'VIS-21', baseline.get('after')
     assert baseline['violations'] == v, (baseline['violations'], v)
     assert viz.ratchet_problems(v, baseline['violations']) == []
     pilot = json.loads((TESTS / 'fixtures' / 'viz-figures-pilot-baseline.json').read_text(encoding='utf-8'))
@@ -1286,6 +1293,8 @@ def _vis17_notebooks_problems():
             continue   # VIS-26 (пакет 5): состояние 05 держат VIS-26-05 (test_AI_core_untouched, tests/test_VIS26_05.py)
         if key == '06':
             continue   # VIS-26 (пакет 6): состояние 06 держат VIS-26-06 (test_AI_core_untouched, tests/test_VIS26_06.py)
+        if key in ('08', '15', 'П3'):
+            continue   # VIS-21: состояние 08/15/П3 держат tests/test_VIS21.py (чернила аннотаций)
         if key in ('02', '10', '16', '17'):
             base_nb = json.loads(base_bytes.decode('utf-8'))
             cur_nb = json.loads(cur_bytes.decode('utf-8'))
@@ -1335,7 +1344,7 @@ def test_vis154_boundaries_and_cells():
     assert re.search(r'^\|\s*16\s*\|\s*2026-12-22\s*\|[^\n]*D8[^\n]*VIS-25', adr47, re.M)
     assert f'VIS-25: ADR — принято (ревизия {rev47})' in adr47
     assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
-    assert rev47 == 23 and rev34 == 17
+    assert rev47 == 24 and rev34 == 17
     assert '### VIS-22' in adr48 and 'VIS-177' in adr48 and 'VIS-182' in adr48
     assert '### VIS-25' in adr48 and 'VIS-187' in adr48 and 'VIS-192' in adr48
     assert _sha_bytes(ADR34.read_bytes()) != _sha_bytes(_git_bytes(START17, 'docs/decisions/0034-lecture-environment.md'))
