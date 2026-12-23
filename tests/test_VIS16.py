@@ -243,7 +243,7 @@ def test_inv_vis143_manifests_fresh_and_verify_clean():
         assert m.get('requirements_sha256') == base_m.get('requirements_sha256'), slug
         assert m.get('docker_image_id') == base_m.get('docker_image_id'), slug
         if slug not in ('l01', 'l02', 'l16', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10', 'l12', 'l13', 'l14', 'l17',
-                        'l08', 'l15', 'p3'):
+                        'l08', 'l15', 'p3', 'l11'):
             # VIS-20: ноутбуки 02/16 переделаны; VIS-17: 06/10/17; VIS-26: 01 (пакет 1), 03 (пакет 3), 04 (пакет 4);
             # VIS-21: 08/15/П3 (чернила аннотаций; их состояние — tests/test_VIS21.py) —
             # notebook_sha256 сверяется с текущим файлом (_manifest_fresh_problems)
@@ -526,7 +526,7 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     build = _load_env_build()
     tokens = _slide_tokens()
     assert sum(l['slides'] for l in manifest['lessons']) == 512
-    assert sum(l['deck_slides'] for l in manifest['lessons']) == 491
+    assert sum(l['deck_slides'] for l in manifest['lessons']) == 499
     by_slug = {l['slug']: l for l in manifest['lessons']}
     assert by_slug['l02']['deck_slides'] == 28 and by_slug['l16']['deck_slides'] == 18
     assert by_slug['l03']['deck_slides'] == 40 and by_slug['l04']['deck_slides'] == 23
@@ -537,13 +537,13 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     assert by_slug['l12']['deck_slides'] == 14
     assert by_slug['l13']['deck_slides'] == 19
     assert by_slug['l14']['deck_slides'] == 19
-    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 491
+    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 499
     assert _layout_problems(datas, build, tokens) == [], _layout_problems(datas, build, tokens)[:10]
     layouts = {}
     for s in (s for d in datas.values() for s in (d.get('deck') or {}).get('slides') or []):
         layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
-    assert layouts == {'title': 122, 'columns': 8, 'text': 342, 'hero': 19}, layouts
-    assert sum(layouts.values()) == 491
+    assert layouts == {'title': 119, 'columns': 6, 'text': 355, 'hero': 19}, layouts
+    assert sum(layouts.values()) == 499
     heroes = _hero_list(datas, build)
     assert heroes == [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
                       ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
@@ -718,6 +718,10 @@ VIS16_ALLOWED_RX = [
     # VIS-26, пакет 08: спека, тест, отчёты и циклы пакета
     r'^specs/VIS-26-08\.md$', r'^tests/test_VIS26_08\.py$',
     r'^reports/(?:coder|tester|reviewer)-VIS-26-08\.md$', r'^reports/cycles/VIS-26-08-round-\d+\.json$',
+    # VIS-26, пакет 11: лекция 11 (marked-колода) и каскад ре-бейзлайнов
+    r'^1\. Дизайн и анализ экспериментов/11\.[^/]+/lecture\.ipynb$', r'^figures/l11/',
+    r'^specs/VIS-26-11\.md$', r'^tests/test_VIS26_11\.py$', r'^tests/test_VIS136\.py$',
+    r'^reports/(?:coder|tester|reviewer)-VIS-26-11\.md$', r'^reports/cycles/VIS-26-11-round-\d+\.json$',
 ]
 GUARD_ALLOWED = {
     'tests/test_ENV01.py': {'var:ALLOWED_RX', 'fn:test_ENV4_notes_skip_have_no_source',   # VIS-30: skip+slides_only не в чтении
@@ -972,6 +976,8 @@ def test_inv_vis148_boundaries_and_frozen_areas():
             continue   # VIS-26 (пакет 14): ноутбук 14 — 11 меток/18 slides-only md, слой PINNED_EDITS_VIS26
         if key in ('08', '15', 'П3'):
             continue   # VIS-21: source-ячейки 08/15/П3 — чернила аннотаций (состояние — tests/test_VIS21.py)
+        if key == '11':
+            continue   # VIS-26 (пакет 11): ноутбук 11 — метки/15 slides-only md, слой PINNED_EDITS_VIS26
         assert _equal_base_bytes(rel, path.read_bytes()), rel
     import test_AI_core_untouched as _ai
     assert _ai._pinned_vis20_layer_errors(_ai.resolve_base()) == []
@@ -1088,8 +1094,8 @@ def test_inv_vis148_detectors_paths_and_guards():
     assert vis11.vis87_problems(weak01, vis09a, vis09b), 'снятие assert ревизии VIS-22 не поймано'
     # изменённый ноутбук и изменённый замороженный файл — красные (байтовое сравнение с базой)
     # VIS-26: l01/l03/l04/l05 изменены (пакеты 1/3/4/5) — для детектора берём байт-равный BASE ноутбук 07 (ядро)
-    # VIS-26 пакет 7/12: 07 и 12 изменены (marked-колода) — байт-равный BASE ноутбук 11
-    nb_rel = next(p for p in sorted(COURSE.glob('*/lecture.ipynb')) if p.parent.name.startswith('11.')).relative_to(ROOT).as_posix()
+    # VIS-26 пакет 11: 11 изменён (marked-колода) — байт-равный BASE ноутбук-практика П4
+    nb_rel = next(COURSE.glob('П4*/practice.ipynb')).relative_to(ROOT).as_posix()
     nb_bytes = (ROOT / nb_rel).read_bytes()
     assert _equal_base_bytes(nb_rel, nb_bytes), nb_rel
     assert not _equal_base_bytes(nb_rel, nb_bytes + b'\n'), 'мутация ноутбука не поймана'

@@ -188,6 +188,10 @@ ALLOWED_RX = [
     # VIS-26, пакет 08: спека, тест, отчёты и циклы пакета
     r'^specs/VIS-26-08\.md$', r'^tests/test_VIS26_08\.py$',
     r'^reports/(?:coder|tester|reviewer)-VIS-26-08\.md$', r'^reports/cycles/VIS-26-08-round-\d+\.json$',
+    # VIS-26, пакет 11: лекция 11 (marked-колода) и каскад ре-бейзлайнов
+    r'^1\. Дизайн и анализ экспериментов/11\.[^/]+/lecture\.ipynb$', r'^figures/l11/',
+    r'^specs/VIS-26-11\.md$', r'^tests/test_VIS26_11\.py$', r'^tests/test_VIS136\.py$',
+    r'^reports/(?:coder|tester|reviewer)-VIS-26-11\.md$', r'^reports/cycles/VIS-26-11-round-\d+\.json$',
 ]
 FORBIDDEN_PATHS = [
     'course_viz/core.py', 'course_viz/archetypes.py', 'figures/runner.py', 'figures/restyle.py',
@@ -576,8 +580,8 @@ def test_vis151_layouts_heroes_and_report(built_site):
     for d in datas.values():
         for s in (d.get('deck') or {}).get('slides') or []:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 122, 'columns': 8, 'text': 342, 'hero': 19}, layouts
-    assert sum(layouts.values()) == 491
+    assert layouts == {'title': 119, 'columns': 6, 'text': 355, 'hero': 19}, layouts
+    assert sum(layouts.values()) == 499
     heroes = v16._hero_list(datas, build)
     assert heroes == [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
                       ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
@@ -967,7 +971,7 @@ def test_vis153_manifests_fresh_and_shas():
         assert man.get('docker_image_id') == base_man.get('docker_image_id'), slug
         assert man.get('tool_sha256') == base_man.get('tool_sha256') == TOOL_SHA, slug
         if slug not in VIS17_CHANGED and slug not in ('l02', 'l16', 'l01', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09',
-                                                      'l08', 'l15', 'p3', 'l12', 'l13', 'l14'):
+                                                      'l08', 'l15', 'p3', 'l12', 'l13', 'l14', 'l11'):
             # VIS-21: l08/l15/p3 перевыгнаны (чернила аннотаций) — их состояние держит tests/test_VIS21.py
             assert (FIG / slug / 'manifest.json').read_bytes() == \
                 _git_bytes(BASE, f'figures/{slug}/manifest.json'), slug
@@ -977,6 +981,12 @@ def test_vis153_manifests_fresh_and_shas():
             assert diff == ['cache_key', 'notebook_sha256'], (slug, diff)
             for k in ('tool_sha256', 'requirements_sha256', 'docker_image_id', 'figures', 'interact', 'slug', 'lesson'):
                 assert man.get(k) == base_man.get(k), (slug, k)
+        if slug == 'l11':
+            # VIS-26 (пакет 11, лекция 11): штатная перевыгонка без новых фигур — только
+            # notebook_sha256/cache_key и тайминги interact
+            diff = sorted(k for k in set(man) | set(base_man) if man.get(k) != base_man.get(k))
+            assert {'cache_key', 'notebook_sha256'} <= set(diff) <= \
+                {'cache_key', 'notebook_sha256', 'interact'}, (slug, diff)
         if slug == 'l05':
             # VIS-26 (пакет 5, лекция 05): штатная перевыгонка без новых фигур и переименований — только
             # notebook_sha256/cache_key и тайминги interact
@@ -1373,6 +1383,8 @@ def _vis17_notebooks_problems():
             continue   # VIS-26 (пакет 14): состояние 14 держат VIS-26-14 (test_AI_core_untouched, tests/test_VIS26_14.py)
         if key in ('08', '15', 'П3'):
             continue   # VIS-21: состояние 08/15/П3 держат tests/test_VIS21.py (чернила аннотаций)
+        if key == '11':
+            continue   # VIS-26 (пакет 11): состояние 11 держат VIS-26-11 (test_AI_core_untouched, tests/test_VIS26_11.py)
         if key in ('02', '10', '16', '17'):
             base_nb = json.loads(base_bytes.decode('utf-8'))
             cur_nb = json.loads(cur_bytes.decode('utf-8'))
@@ -1422,7 +1434,7 @@ def test_vis154_boundaries_and_cells():
     assert re.search(r'^\|\s*16\s*\|\s*2026-12-22\s*\|[^\n]*D8[^\n]*VIS-25', adr47, re.M)
     assert f'VIS-25: ADR — принято (ревизия {rev47})' in adr47
     assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
-    assert rev47 == 32 and rev34 == 25
+    assert rev47 == 33 and rev34 == 26
     assert '### VIS-22' in adr48 and 'VIS-177' in adr48 and 'VIS-182' in adr48
     assert '### VIS-25' in adr48 and 'VIS-187' in adr48 and 'VIS-192' in adr48
     assert _sha_bytes(ADR34.read_bytes()) != _sha_bytes(_git_bytes(START17, 'docs/decisions/0034-lecture-environment.md'))

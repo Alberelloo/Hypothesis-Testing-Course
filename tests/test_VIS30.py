@@ -2,7 +2,7 @@
 
 Инварианты VIS-205…VIS-208: чтение 7 лекций равно базам (digest §2.2), колоды 1:1 (28/26/18/40/23/26/27),
 механизм `metadata.slideshow.only` (чтение skip, колода marked видит, ENV-4/ENV-16), слои VIS-25 0/16/22,
-VIS-26 0/175/256, VIS-30 24/24/23, границы и неослабление. Тест не содержит литерала «slides N» (ENV-181)."""
+VIS-26 0/180/271, VIS-30 24/24/23, границы и неослабление. Тест не содержит литерала «slides N» (ENV-181)."""
 import copy
 import hashlib
 import importlib.util
@@ -60,7 +60,7 @@ DECK_DIGEST = {
 VISIBLE = {'02': 127, '01': 91, '16': 85, '03': 71, '04': 85, '05': 82, '06': 86}
 READ_SLIDES = {'02': 30, '01': 30, '16': 18, '03': 25, '04': 29, '05': 27, '06': 32}
 DECK_SLIDES = {'02': 28, '01': 26, '16': 18, '03': 40, '04': 23, '05': 26, '06': 27}
-ONLY = {'02': 45, '01': 28, '16': 2, '03': 25, '04': 22, '05': 21, '06': 25, '07': 19, '08': 30, '09': 9, '10': 14, '12': 9, '13': 17, '14': 18, '15': 17}   # 07 — пакет 7, 08 — пакет 8, 09 — пакет 9, 10 — пакет 10, 12 — пакет 12, 13 — пакет 13, 14 — пакет 14
+ONLY = {'02': 45, '01': 28, '16': 2, '03': 25, '04': 22, '05': 21, '06': 25, '07': 19, '08': 30, '09': 9, '10': 14, '11': 15, '12': 9, '13': 17, '14': 18, '15': 17}   # 07 — пакет 7, 08 — пакет 8, 09 — пакет 9, 10 — пакет 10, 11 — пакет 11, 12 — пакет 12, 13 — пакет 13, 14 — пакет 14
 LAYOUTS = {
     '02': {'title': 1, 'text': 19, 'columns': 0, 'hero': 8},
     '01': {'title': 1, 'text': 22, 'columns': 0, 'hero': 3},
@@ -72,13 +72,13 @@ LAYOUTS = {
 }
 TOC_TOTAL = {'02': 23, '01': 21, '16': 11, '03': 24, '04': 22, '05': 19, '06': 29}
 TOC_REQ = {'02': 18, '01': 17, '16': 9, '03': 15, '04': 17, '05': 15, '06': 25}
-CORPUS = {'reading': 512, 'deck': 491, 'cells': 2072, 'marks': 531, 'only': 301,
-          'layouts': {'title': 122, 'text': 342, 'columns': 8, 'hero': 19}, 'heroes': 19}
+CORPUS = {'reading': 512, 'deck': 499, 'cells': 2087, 'marks': 551, 'only': 316,
+          'layouts': {'title': 119, 'text': 355, 'columns': 6, 'hero': 19}, 'heroes': 19}
 VIS30_ENV = ['env/build.py', 'env/js/deck.js']
 # Истинные базы (specs/VIS-30.md §2.2): родители реализаций, к которым откатан текст чтения.
 BASES = {'02': '65f83cd', '01': '09611a2', '16': '8a783ff', '03': 'da80e9c',
          '04': '65ee7be', '05': '651e1b7', '06': 'b1e20cc'}
-MARKS = {'02': 64, '01': 52, '16': 38, '03': 46, '04': 35, '05': 40, '06': 43, '07': 33, '08': 39, '09': 18, '10': 25, '12': 17, '13': 27, '14': 29, '15': 25}   # 07 — пакет 7, 08 — пакет 8, 09 — пакет 9, 10 — пакет 10, 12 — пакет 12, 13 — пакет 13, 14 — пакет 14
+MARKS = {'02': 64, '01': 52, '16': 38, '03': 46, '04': 35, '05': 40, '06': 43, '07': 33, '08': 39, '09': 18, '10': 25, '11': 20, '12': 17, '13': 27, '14': 29, '15': 25}   # 07 — пакет 7, 08 — пакет 8, 09 — пакет 9, 10 — пакет 10, 11 — пакет 11, 12 — пакет 12, 13 — пакет 13, 14 — пакет 14
 REPORT_SHA = '2e74d42657238f8b9ccac02fd93370f7ef4564370ca83b363f948d66cbd6e9f7'   # VIS-21: перевыгонка 01/08/15/П3
 PREVIEW_SHA = 'c1191e8bb83960e192fd40ff61d58c1391b1f973494b89bfeec9b8fc560d4a51'
 REPORT_FP = 'e65132cd7c1277b73207080f0adebe4aaa624534897d397e02cb6851e3b7dc6e'   # VIS-21: fingerprint
@@ -493,7 +493,7 @@ def test_vis207_data_and_filters(built_env):
     build = _build()
     total_only = 0
     total_marks = 0
-    for num in LECTURES + ['07', '08', '09', '10', '12', '13', '14', '15']:
+    for num in LECTURES + ['07', '08', '09', '10', '11', '12', '13', '14', '15']:
         nb = _nb(num)
         metas = [c for c in nb['cells'] if ((c.get('metadata') or {}).get('slideshow') or {}).get('only') is True]
         if len(metas) != ONLY[num]:
@@ -515,12 +515,12 @@ def test_vis207_data_and_filters(built_env):
                 assert 'source' not in c and 'outputs' not in c, (num, c['i'])
             else:
                 assert 'slides_only' not in c, (num, c['i'])
-    assert total_only == CORPUS['only'] == 301
-    assert total_marks == CORPUS['marks'] == 531
+    assert total_only == CORPUS['only'] == 316
+    assert total_marks == CORPUS['marks'] == 551
     # остальные 17 ноутбуков: only нет
     for p in sorted(list(COURSE.glob('*/lecture.ipynb')) + list(COURSE.glob('*/practice.ipynb'))):
         num = p.parent.name.split('. ', 1)[0]
-        if num in LECTURES or num in ('07', '08', '09', '10', '12', '13', '14', '15'):   # VIS-26: 07 (пакет 7), 08 (пакет 8), 09 (пакет 9), 10 (пакет 10), 12 (пакет 12), 13 (пакет 13), 14 (пакет 14), 15 (пакет 15) — marked
+        if num in LECTURES or num in ('07', '08', '09', '10', '11', '12', '13', '14', '15'):   # VIS-26: 07 (пакет 7), 08 (пакет 8), 09 (пакет 9), 10 (пакет 10), 11 (пакет 11), 12 (пакет 12), 13 (пакет 13), 14 (пакет 14), 15 (пакет 15) — marked
             continue
         nb = json.loads(p.read_text(encoding='utf-8'))
         assert not any(((c.get('metadata') or {}).get('slideshow') or {}).get('only') for c in nb['cells']), p.name
@@ -542,7 +542,7 @@ def test_vis207_data_and_filters(built_env):
                 assert 'source' not in c and 'outputs' not in c, (slug, c['i'])
     # TOC чтения не содержит only-ячеек (пункты TOC строятся только по видимым ячейкам)
     env40 = _env40()
-    for num in LECTURES + ['07', '08', '09', '10', '12', '13', '14', '15']:
+    for num in LECTURES + ['07', '08', '09', '10', '11', '12', '13', '14', '15']:
         data = datas['l' + num]
         only_idx = {c['i'] for c in data['cells'] if c.get('slides_only')}
         toc_idx = {e['i'] for e in env40.toc_entries(data, False)}
@@ -550,7 +550,7 @@ def test_vis207_data_and_filters(built_env):
     # только-наличие: у обычных content/fragment нет ключа slides_only; число ячеек корпуса 1939
     assert sum(len(d['cells']) for d in datas.values()) == CORPUS['cells']
     only_total = sum(1 for d in datas.values() for c in d['cells'] if c.get('slides_only'))
-    assert only_total == CORPUS['only'] == 301
+    assert only_total == CORPUS['only'] == 316
     # детекторы: смена role у skip-only (показ в чтении) ловится VIS-205; смена source читаемой ячейки — digest
     mut = copy.deepcopy(datas)
     c = next(c for c in mut['l02']['cells'] if c.get('slides_only'))
@@ -568,14 +568,14 @@ def test_vis207_data_and_filters(built_env):
 
 def test_vis208_cascade_layers_boundaries(built_env):
     """VIS-208: VIS26_DONE/DEBT прежние, _vis26_problems пуст (18/18 алиасов 02), слои VIS-25 0/16/22,
-    VIS-26 0/175/256, VIS-30 24/24/23, INSERTED_CELL_IDS +23; изменены 7 ноутбуков VIS-30 + 07, 09, 10, 12, 13, 14 пакетов VIS-26, прочие нет; ядра не тронуты;
+    VIS-26 0/180/271, VIS-30 24/24/23, INSERTED_CELL_IDS +23; изменены 7 ноутбуков VIS-30 + 07, 09, 10, 12, 13, 14 пакетов VIS-26, прочие нет; ядра не тронуты;
     манифесты — только sha/cache/тайминги, фигуры byte-equal; ADR 47 рев.30, 34 рев.23, 0049 есть; реестр 506 (VIS-29: +3 rx)/блок
     VIS-30 13 rx; отчёт/превью sha и fingerprint, preview_problems == []; ратификация viz-figures-config; неослабление."""
     _, manifest, datas = built_env
     v = _v26()
     ai = _ai()
-    assert v.VIS26_DONE.get('02') == 'VIS-25' and len(v.VIS26_DONE) == 15
-    assert sum(len(x) for x in v.VIS26_DEBT.values()) == 30 and len(v.VIS26_DEBT) == 2
+    assert v.VIS26_DONE.get('02') == 'VIS-25' and len(v.VIS26_DONE) == 16
+    assert sum(len(x) for x in v.VIS26_DEBT.values()) == 24 and len(v.VIS26_DEBT) == 1
     probs = v._vis26_problems(datas, manifest)
     assert probs == [], probs[:10]
     cov = v._covered_map(datas['l02'], 'l02', v.VIS26_ALIASES)
@@ -587,8 +587,8 @@ def test_vis208_cascade_layers_boundaries(built_env):
     # слои
     assert ai.PINNED_EDITS_VIS25['cells'] == {} and len(ai.PINNED_EDITS_VIS25['marks']) == 16 \
         and len(ai.PINNED_EDITS_VIS25['new']) == 22
-    assert ai.PINNED_EDITS_VIS26['cells'] == {} and len(ai.PINNED_EDITS_VIS26['marks']) == 175 \
-        and len(ai.PINNED_EDITS_VIS26['new']) == 256
+    assert ai.PINNED_EDITS_VIS26['cells'] == {} and len(ai.PINNED_EDITS_VIS26['marks']) == 180 \
+        and len(ai.PINNED_EDITS_VIS26['new']) == 271
     assert len(ai.PINNED_EDITS_VIS30['cells']) == 24 and len(ai.PINNED_EDITS_VIS30['marks']) == 24 \
         and len(ai.PINNED_EDITS_VIS30['new']) == 23
     clones = {cid for _, cid in ai.PINNED_EDITS_VIS30['new']}
@@ -631,7 +631,7 @@ def test_vis208_cascade_layers_boundaries(built_env):
     assert ai4._pinned_vis25_layer_errors(base), 'пропажа only в VIS-25 не поймана'
     # границы: git diff от dd16765
     changed_lec = [x for x in _git('diff', '--name-only', 'dd16765', '--', '1. Дизайн и анализ экспериментов').splitlines() if x]
-    want_lec = sorted(next(COURSE.glob(n + '.*/lecture.ipynb')).relative_to(ROOT).as_posix() for n in LECTURES + ['07', '09', '12', '13', '14'])
+    want_lec = sorted(next(COURSE.glob(n + '.*/lecture.ipynb')).relative_to(ROOT).as_posix() for n in LECTURES + ['07', '09', '11', '12', '13', '14'])
     # README-PR (0976e11): в папке курса изменён только README.md (таблицы «Лекции»/«Практики»); это не ноутбук —
     # список тронутых ноутбуков прежний (снимок README — cb3676e).
     README_PR_LEC = '1. Дизайн и анализ экспериментов/README.md'
@@ -712,7 +712,7 @@ def test_vis208_cascade_layers_boundaries(built_env):
         assert figbuild._verify_lesson(slug, figbuild._find_lesson(slug), FIG / slug) == [], slug
     # ADR и документация
     import _facts
-    assert _facts.adr_revision(47) == 32 and _facts.adr_revision(34) == 25   # 32/25 — VIS-26 пакет 08 (после пакета 15: 31/24)
+    assert _facts.adr_revision(47) == 33 and _facts.adr_revision(34) == 26   # 33/26 — VIS-26 пакет 11 (после пакета 08: 32/25)
     # реестр белого списка: блок VIS-30 — 13 rx, реестр 506 (VIS-21: +4 rx), порядок VIS-26 → VIS-30 → VIS-29 → VIS-18
     import allowlist_registry as reg
     assert len(reg.flatten()) == 506
@@ -757,8 +757,8 @@ def test_vis208_pin_items():
     assert 'assert total_groups == 54' in t06 and 'assert total_cells == 120' in t06
     # ADR 0047/0034 ревизии и 0049
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
-    assert 'ревизия 32' in adr47
+    assert 'ревизия 33' in adr47
     adr34 = (DEC / '0034-lecture-environment.md').read_text(encoding='utf-8')
-    assert 'ревизия 25' in adr34 or 'ревизия 24' in adr34 or 'ревизия 23' in adr34 or '23 → 24' in adr34 or '23 -> 24' in adr34
+    assert 'ревизия 26' in adr34 or 'ревизия 26' in adr34 or 'ревизия 24' in adr34 or '23 → 24' in adr34 or '23 -> 24' in adr34
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
     assert 'VIS-30' in adr48

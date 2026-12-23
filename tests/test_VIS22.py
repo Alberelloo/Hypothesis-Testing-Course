@@ -32,7 +32,7 @@ END28 = '76423b4'         # VIS-28: закрытие тестов (отчёт т
 # VIS-27: outputs-only чистка 5 ячеек l02 (tqdm-чанки, \r-затирания, warning Tight layout); source/metadata не тронуты.
 VIS27_L02_OUTPUT_CELLS = {'iGIwYXzdEJtL', 'JNAjYPDtFpqr', 'wSztvHafQ2z0', 'Cqjv9hNrZXpa', 'ccHNAKI-eeR2'}
 
-LAYOUTS_TOTAL = {'title': 122, 'columns': 8, 'text': 342, 'hero': 19}
+LAYOUTS_TOTAL = {'title': 119, 'columns': 6, 'text': 355, 'hero': 19}
 HEROES = [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
           ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
           ('l02', 8, 'c15'), ('l02', 9, 'c18'), ('l02', 14, '2GdBVwDU2DAP'), ('l02', 24, 'c100'),
@@ -1081,16 +1081,16 @@ def _adr_problems():
     import _facts
     problems = []
     rev47, rev34 = _facts.adr_revision(47), _facts.adr_revision(34)
-    if rev47 != 32:   # VIS-26 пакет 08 (после пакета 15: ревизия 31)
-        problems.append(f'adr_revision(47) = {rev47} != 32')
-    if rev34 != 25:
-        problems.append(f'adr_revision(34) = {rev34} != 25')
+    if rev47 != 33:   # VIS-26 пакет 11 (после пакета 08: ревизия 32)
+        problems.append(f'adr_revision(47) = {rev47} != 33')
+    if rev34 != 26:
+        problems.append(f'adr_revision(34) = {rev34} != 26')
     adr47 = ADR47.read_text(encoding='utf-8')
     adr34 = ADR34.read_text(encoding='utf-8')
     adr48 = ADR48.read_text(encoding='utf-8')
     head47 = '\n'.join(adr47.splitlines()[:5])
-    if 'ревизия 32' not in head47:
-        problems.append('ADR 0047: шапка не ревизия 32')
+    if 'ревизия 33' not in head47:
+        problems.append('ADR 0047: шапка не ревизия 33')
     d8 = adr47.split('### D8', 1)[1].split('## Альтернативы', 1)[0] if '### D8' in adr47 else ''
     for tok in ('15 переменных', '48', '32', '20', '0,5', '860,8', 'slot_w = min(1824, 0,65·body_h·aspect)',
                 'полы', '28', 'lead', 'measure_chars', 'var(--slide-font-body)', 'футер', 'строка навигации',
@@ -1138,12 +1138,12 @@ def _adr_problems():
         problems.append('ADR 0047: нет строки 26 истории (D8, VIS-26, пакет 9)')
     if not re.search(r'^\|\s*27\s*\|\s*2026-12-23\s*\|[^\n]*D8[^\n]*VIS-26', hist, re.M):
         problems.append('ADR 0047: нет строки 27 истории (D8, VIS-26, пакет 10)')
-    if not re.search(r'VIS-25:[^\n]*принято \(ревизия 32\), D1–D8', adr47.split('## Инварианты', 1)[1]):
+    if not re.search(r'VIS-25:[^\n]*принято \(ревизия 33\), D1–D8', adr47.split('## Инварианты', 1)[1]):
         problems.append('ADR 0047: строка VIS-25 не на ревизии 31')
-    if not re.search(r'VIS-26:[^\n]*принято \(ревизия 32\), D1–D8', adr47.split('## Инварианты', 1)[1]):
+    if not re.search(r'VIS-26:[^\n]*принято \(ревизия 33\), D1–D8', adr47.split('## Инварианты', 1)[1]):
         problems.append('ADR 0047: строка VIS-26 не на ревизии 31')
-    if 'ревизия 25' not in '\n'.join(adr34.splitlines()[:5]):
-        problems.append('ADR 0034: шапка не ревизия 25')
+    if 'ревизия 26' not in '\n'.join(adr34.splitlines()[:5]):
+        problems.append('ADR 0034: шапка не ревизия 26')
     d31 = adr34.split('### D3.1', 1)[1].split('### D4', 1)[0] if '### D3.1' in adr34 else ''
     for tok in ('860,8', '185/36/282/18', 'hero в корпусе 18', 'l03[7]', 'gen012', 'l03[16]', 'gen029',
                 'футер = строка навигации', '521', '512', '119 ячеек', '52 метки', '28/18',
@@ -1313,9 +1313,9 @@ def test_vis182_cascade_boundaries_adr():
     adr47 = ADR47.read_text(encoding='utf-8')
     adr34 = ADR34.read_text(encoding='utf-8')
     adr48 = ADR48.read_text(encoding='utf-8')
-    assert _adr_problems_with(adr47.replace('ревизия 32', 'ревизия 30', 1), adr34, adr48), \
+    assert _adr_problems_with(adr47.replace('ревизия 33', 'ревизия 30', 1), adr34, adr48), \
         'предыдущая ревизия ADR 0047 не поймана'
-    assert _adr_problems_with(adr47, adr34.replace('ревизия 25', 'ревизия 23', 1), adr48), \
+    assert _adr_problems_with(adr47, adr34.replace('ревизия 26', 'ревизия 23', 1), adr48), \
         'предыдущая ревизия ADR 0034 не поймана'
     mut = env01.replace('    r"^tests/test_VIS22\\.py$",\n', '', 1)
     assert mut != env01 and reg.block_problems(mut, 'VIS-22'), 'удаление строки VIS-22 не поймано'

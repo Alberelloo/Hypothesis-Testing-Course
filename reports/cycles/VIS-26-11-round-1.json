@@ -1,0 +1,88 @@
+{
+  "task": "VIS-26",
+  "package": "VIS-26-11",
+  "round": 1,
+  "base": "79797bbb",
+  "spec": "specs/VIS-26-11.md",
+  "test": "tests/test_VIS26_11.py",
+  "verdict": "pass",
+  "roles": {
+    "architect": "specs/VIS-26-11.md (колода 16 слайдов; 15 slides-only md; слой VIS-26 +5/+15; корпус 499/2087/551/316; layouts 119/355/6/19)",
+    "coder": "reports/coder-VIS-26-11.md",
+    "tester": "reports/tester-VIS-26-11.md",
+    "reviewer": "reports/reviewer-VIS-26-11.md"
+  },
+  "facts": {
+    "cells": 52,
+    "marks": 20,
+    "slide": 16,
+    "fragment": 4,
+    "slides_only": 15,
+    "deck_slides": 16,
+    "layouts": {
+      "title": 1,
+      "text": 15,
+      "columns": 0,
+      "hero": 0
+    },
+    "sections": 5,
+    "reading_slides": 8,
+    "toc_entries": 9,
+    "toc_blocks": 8,
+    "toc_required": 6,
+    "read_digest": "91a09b481fb86760a9698f3d39998fd38773228765cce591ee4b021306f04c4e",
+    "corpus": {
+      "reading": 512,
+      "deck": 499,
+      "cells": 2087,
+      "marks": 551,
+      "only": 316,
+      "layouts": {
+        "title": 119,
+        "text": 355,
+        "columns": 6,
+        "hero": 19
+      },
+      "heroes": 19
+    },
+    "layer": {
+      "keys": 16,
+      "marks": 180,
+      "new": 271
+    },
+    "adr": {
+      "0047": 33,
+      "0034": 26
+    },
+    "manifest_l11": {
+      "notebook_sha256": "94ed5c8394e733d95c76e1d1c4d939c08d73a1eae968051f3eacf1dc66a361ea",
+      "cache_key": "568fe6bf852b93b514e4ca0c97aec1044c9e8ceadcd6918a1088b79dfa08b734",
+      "figures": 4,
+      "interact": 1
+    },
+    "chrome": {
+      "over": [],
+      "fill_debt": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      "fill_min": 0.195,
+      "fill_min_slide": 13,
+      "shrunk_ok": {},
+      "dots": 16,
+      "minNonScript": 20,
+      "bodyClientWidth": 1824
+    }
+  },
+  "checks": {
+    "pkg_test": "5 passed",
+    "master_and_packages": "16 файлов test_VIS26*.py (master + 15 пакетов): 79 passed (not slow, not aggregator)",
+    "ai_core_vis26_guards": "6 passed",
+    "other_nodes": "VIS09b/c/f, VIS11, VIS13, VIS16, VIS17, VIS18, VIS19, VIS20, VIS21, VIS22, VIS23, VIS24, VIS25, VIS27, VIS28, VIS30, VIS08a, VIS29, ENV06/31/33/40/57c/67 — точечно; см. отчёт тестера",
+    "known_preexisting_reds": [
+      "test_VIS09f::test_inv_vis134",
+      "test_VIS09e self-guard var:VIS26_12_BASE",
+      "docker tests from .venv-tests (VIS08a::vis95 и др.)",
+      "VIS22/VIS25 browser nodes",
+      "VIS28 l02 cell36 dom + detector"
+    ]
+  },
+  "commit": null
+}

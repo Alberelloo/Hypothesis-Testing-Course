@@ -16,7 +16,7 @@ document.fonts.status === 'loaded')`; после `fonts.ready`/`loadingdone` с�
         title 2N, body N, 0 переполнения, индикатор false, URL сохранён. Холодный 02-19: до `ready`
         индикатора нет; после `ready` title−4/body−4 (60/32), 0 переполнения, индикатор false. Холодный
         02-1: до `ready` индикатора нет; после `ready` переполнение остаётся, индикатор true. Тёплый
-        путь «чтение → Слайды» (02-1 и l11[5]): индикатор true. Поведенческие детекторы: показ до
+        путь «чтение → Слайды» (02-1 и l17[7]): индикатор true. Поведенческие детекторы: показ до
         `ready` (16-14) и «никогда не показывать» (02-1) — красные.
   VIS-138 (границы + стражи)  дифф коммитов `VIS-136:` (окно от коммита, добавившего `specs/VIS-136.md`,
         без чисто учётных коммитов) ⊆ разрешённых путей, обязательные пути в диффе; `tests/test_VIS09d.py`
@@ -512,7 +512,7 @@ def test_inv_vis137_browser_cold_deep_link_02_19(built_site):
 
 
 def test_inv_vis137_browser_cold_deep_link_l11_5(built_site):
-    """VIS-137 (холодный l11[5] — эталон реального переполнения; 11227 знаков, только markdown): до fonts.loaded
+    """VIS-137 (холодный l17[7] — эталон реального переполнения; 10741 знаков, только markdown): до fonts.loaded
     индикатора нет; после fonts.ready переполнение остаётся, индикатор true, URL сохранён."""
     env26 = _browser()
     env_dir = _built_env(built_site)
@@ -520,7 +520,7 @@ def test_inv_vis137_browser_cold_deep_link_l11_5(built_site):
     facts = {}
     with env26._static_server(env_dir) as origin:
         with env26._headless() as cdp:
-            seen = _cold_open(env26, cdp, origin, 'l11', 5)
+            seen = _cold_open(env26, cdp, origin, 'l17', 7)
             _settle(env26, cdp)
             before = _measure(env26, cdp)
             assert before['fonts'] == 'loading', f'шрифты не придержаны: {before["fonts"]}'
@@ -532,11 +532,11 @@ def test_inv_vis137_browser_cold_deep_link_l11_5(built_site):
             _settle(env26, cdp)
             after = _measure(env26, cdp)
             assert after['search'] == '?view=slides&slide=5', after['search']
-            assert after['hash'] == '#l11', after['hash']
-            assert _overflow_present(after), f'l11[5]: переполнения после fonts.loaded нет: {after}'
-            assert after['indicator'] is True, f'l11[5]: индикатор после fonts.loaded не показан: {after}'
+            assert after['hash'] == '#l17', after['hash']
+            assert _overflow_present(after), f'l17[7]: переполнения после fonts.loaded нет: {after}'
+            assert after['indicator'] is True, f'l17[7]: индикатор после fonts.loaded не показан: {after}'
             assert (after['title'], after['bodyFont']) == (
-                f'{n + 8}px', f'{n}px'), f'l11[5]: полы VIS-22 (title N+8, body N) не достигнуты: {after}'
+                f'{n + 8}px', f'{n}px'), f'l17[7]: полы VIS-22 (title N+8, body N) не достигнуты: {after}'
             facts = {
                 'before': {k: before[k] for k in ('title', 'bodyFont', 'contentBottom', 'bodyClientHeight',
                                                   'indicator', 'fonts', 'search', 'hash')},
@@ -545,8 +545,8 @@ def test_inv_vis137_browser_cold_deep_link_l11_5(built_site):
                                                 'canvasClientHeight', 'indicator', 'search', 'hash', 'k',
                                                 'fonts')},
             }
-    _save_fact('browser-cold-l11-5.json', facts)
-    print('VIS-136 cold l11[5]:', facts['after'])
+    _save_fact('browser-cold-l17-7.json', facts)
+    print('VIS-136 cold l17[7]:', facts['after'])
 
 
 def _warm_measure(env26, cdp, origin, slug, cell_id, slide_n):
@@ -587,20 +587,20 @@ def _warm_measure(env26, cdp, origin, slug, cell_id, slide_n):
 
 def test_inv_vis137_browser_warm_path(built_site):
     """VIS-137 (тёплый путь, VIS-19): свежий профиль → чтение → ячейка в видимую область → клик #btn-slides без
-    resize: l11[5] (cell-17) — переполнение, индикатор true, полы autoShrink N+8/N+4/N; закрытое вью на
+    resize: l17[7] (cell-031) — переполнение, индикатор true, полы autoShrink N+8/N+4/N; закрытое вью на
     loadingdone — no-op."""
     env26 = _browser()
     env_dir = _built_env(built_site)
     n = _min_font()
     with env26._static_server(env_dir) as origin:
         with env26._headless() as cdp:
-            f11 = _warm_measure(env26, cdp, origin, 'l11', 'cell-17', 5)
-    assert f11['indicator'] is True, f'тёплый l11[5]: индикатор не показан: {f11}'
-    assert _overflow_present(f11), f'тёплый l11[5]: переполнение не найдено: {f11}'
+            f11 = _warm_measure(env26, cdp, origin, 'l17', 'cell-031', 7)
+    assert f11['indicator'] is True, f'тёплый l17[7]: индикатор не показан: {f11}'
+    assert _overflow_present(f11), f'тёплый l17[7]: переполнение не найдено: {f11}'
     assert (f11['title'], f11['bodyFont']) == (
-        f'{n + 8}px', f'{n}px'), f'тёплый l11[5]: полы VIS-22 (title N+8, body N) не достигнуты: {f11}'
+        f'{n + 8}px', f'{n}px'), f'тёплый l17[7]: полы VIS-22 (title N+8, body N) не достигнуты: {f11}'
     facts = {
-        'warm_l11_5': {k: f11[k] for k in ('title', 'bodyFont', 'contentBottom', 'bodyClientHeight',
+        'warm_l17_7': {k: f11[k] for k in ('title', 'bodyFont', 'contentBottom', 'bodyClientHeight',
                                            'indicator', 'search', 'hash', 'k')},
     }
     _save_fact('browser-warm-path.json', facts)
@@ -622,7 +622,7 @@ def _mutant_env(env_dir, dest, rel, old, new):
 
 def test_inv_vis137_browser_detector_shows_before_ready(built_site, tmp_path):
     """VIS-137, поведенческий детектор (а): в копии бандла возвращён показ до ready (`if
-    (contentOverflow())`); холодный l11[5] (11227 знаков) с придержанными шрифтами до ready даёт видимый
+    (contentOverflow())`); холодный l17[7] (10741 знаков) с придержанными шрифтами до ready даёт видимый
     индикатор (переполнение реально) — условие «до ready индикатора нет» красное."""
     env26 = _browser()
     env_dir = _built_env(built_site)
@@ -632,7 +632,7 @@ def test_inv_vis137_browser_detector_shows_before_ready(built_site, tmp_path):
         "  if (contentOverflow()) {\n")
     with env26._static_server(mutant) as origin:
         with env26._headless() as cdp:
-            _cold_open(env26, cdp, origin, 'l11', 5)
+            _cold_open(env26, cdp, origin, 'l17', 7)
             _settle(env26, cdp)
             before = _measure(env26, cdp)
     assert before['fonts'] == 'loading', f'шрифты не придержаны: {before}'
@@ -647,7 +647,7 @@ def test_inv_vis137_browser_detector_shows_before_ready(built_site, tmp_path):
 
 def test_inv_vis137_browser_detector_never_shows(built_site, tmp_path):
     """VIS-137, поведенческий детектор (б): в копии бандла условие `contentOverflow() && false`;
-    холодный l11[5] после fonts.ready даёт переполнение без индикатора — условие «после ready индикатор
+    холодный l17[7] после fonts.ready даёт переполнение без индикатора — условие «после ready индикатор
     true» красное."""
     env26 = _browser()
     env_dir = _built_env(built_site)
@@ -657,14 +657,14 @@ def test_inv_vis137_browser_detector_never_shows(built_site, tmp_path):
         "  if (contentOverflow() && false) {\n")
     with env26._static_server(mutant) as origin:
         with env26._headless() as cdp:
-            seen = _cold_open(env26, cdp, origin, 'l11', 5)
+            seen = _cold_open(env26, cdp, origin, 'l17', 7)
             assert _release_fonts(env26, cdp, seen), 'шрифты не загрузились после continueRequest (мутант)'
             assert env26._wait(cdp, "document.fonts.status === 'loaded'", timeout=20), 'fonts.status != loaded'
             _settle(env26, cdp)
             _eval_await(env26, cdp, 'document.fonts.ready.then(() => true)')
             _settle(env26, cdp)
             after = _measure(env26, cdp)
-    assert _overflow_present(after), f'переполнения l11[5] нет: {after}'
+    assert _overflow_present(after), f'переполнения l17[7] нет: {after}'
     assert after['indicator'] is False, f'мутант «никогда не показывать» всё же показал индикатор: {after}'
     _save_fact('detector-never-shows.json',
                {k: after[k] for k in ('title', 'bodyFont', 'contentBottom', 'bodyClientHeight',

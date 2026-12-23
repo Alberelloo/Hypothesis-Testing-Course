@@ -1,7 +1,7 @@
 {
  "slug": "l11",
  "lesson": "11. Switchback тестирование",
- "notebook_sha256": "68e17d3ce68a2d87060f54a04c770ad1095e76d5eee1aaedeb1e28df752b0c92",
+ "notebook_sha256": "94ed5c8394e733d95c76e1d1c4d939c08d73a1eae968051f3eacf1dc66a361ea",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -379,8 +379,8 @@
     }
    },
    "first_text": "",
-   "t_first": 1.6278352709996398,
-   "t_frames": 12.864196975002415,
+   "t_first": 2.7422277840000007,
+   "t_frames": 18.039660319,
    "params": [
     {
      "name": "supply",
@@ -392,5 +392,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "652b8d5a0f449c22d90769db88f43981187a841f833dcd1549c054510a520598"
+ "cache_key": "568fe6bf852b93b514e4ca0c97aec1044c9e8ceadcd6918a1088b79dfa08b734"
 }
