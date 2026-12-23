@@ -526,7 +526,7 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     build = _load_env_build()
     tokens = _slide_tokens()
     assert sum(l['slides'] for l in manifest['lessons']) == 512
-    assert sum(l['deck_slides'] for l in manifest['lessons']) == 499
+    assert sum(l['deck_slides'] for l in manifest['lessons']) == 515
     by_slug = {l['slug']: l for l in manifest['lessons']}
     assert by_slug['l02']['deck_slides'] == 28 and by_slug['l16']['deck_slides'] == 18
     assert by_slug['l03']['deck_slides'] == 40 and by_slug['l04']['deck_slides'] == 23
@@ -537,13 +537,13 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     assert by_slug['l12']['deck_slides'] == 14
     assert by_slug['l13']['deck_slides'] == 19
     assert by_slug['l14']['deck_slides'] == 19
-    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 499
+    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 515
     assert _layout_problems(datas, build, tokens) == [], _layout_problems(datas, build, tokens)[:10]
     layouts = {}
     for s in (s for d in datas.values() for s in (d.get('deck') or {}).get('slides') or []):
         layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
-    assert layouts == {'title': 119, 'columns': 6, 'text': 355, 'hero': 19}, layouts
-    assert sum(layouts.values()) == 499
+    assert layouts == {'title': 112, 'columns': 2, 'text': 382, 'hero': 19}, layouts
+    assert sum(layouts.values()) == 515
     heroes = _hero_list(datas, build)
     assert heroes == [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
                       ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
@@ -701,6 +701,10 @@ VIS16_ALLOWED_RX = [
     r'^tests/test_VIS26(?:_01|_16|_03|_04|_05|_06|_07|_09|_10|_12|_13|_14)?\.py$',
     r'^specs/VIS-26(?:-16|-03|-04|-05|-06|-07|-09|-10|-12|-13|-14)?\.md$',
     r'^reports/(?:coder|tester|reviewer)-VIS-26(?:-16|-03|-04|-05|-06|-07|-09|-10|-12|-13|-14)?\.md$',
+    # VIS-26, пакет 17: лекция 17 (marked-колода), спека, тест, отчёты, циклы
+    r'^1\. Дизайн и анализ экспериментов/17\.[^/]+/lecture\.ipynb$',
+    r'^specs/VIS-26-17\.md$', r'^tests/test_VIS26_17\.py$',
+    r'^reports/(?:coder|tester|reviewer)-VIS-26-17\.md$', r'^reports/cycles/VIS-26-17-round-\d+\.json$',
     r'^reports/cycles/VIS-26(?:-16|-03|-04|-05|-06|-07|-09|-10|-12|-13|-14)?-.*\.json$',
     r'^tests/test_B04\.py$', r'^tests/test_Q11\.py$',
     r'^tests/test_VIS27\.py$', r'^tests/test_VIS28\.py$', r'^tests/test_V15\.py$',

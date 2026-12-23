@@ -419,6 +419,24 @@ def _release_fonts(env26, cdp, seen, timeout=20):
     return False
 
 
+def _overflow_env(env_dir, dest):
+    """Копия бандла со свидетелем переполнения: в колоде l17 (VIS-26, пакет 17 — marked) слайд 12 «Пересечения
+    тестов» заменяется прежним auto-слайдом 17[7] — те же 24 ячейки и 10741 знак markdown (`cell-031`). Так
+    сохраняется реальный свидетель VIS-136/137: «чтение → Слайды» с ячейки cell-39 открывает именно слайд 12."""
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(env_dir, dest)
+    p = dest / 'data' / 'l17.json'
+    d = json.loads(p.read_text(encoding='utf-8'))
+    src = d['slides'][7]
+    sl = d['deck']['slides'][12]
+    assert sl['title'] == src['title'] == 'Пересечения тестов', sl['title']
+    sl.update({'layout': 'text', 'cells': list(src['cells']), 'title': src['title'],
+               'section': src['title'], 'figures': 0, 'text_chars': 10741, 'fragments': 0})
+    p.write_text(json.dumps(d, ensure_ascii=False), encoding='utf-8')
+    return dest
+
+
 def _assert_no_overflow(facts, label):
     assert facts['contentBottom'] <= facts['bodyClientHeight'] + 1, \
         f'{label}: переполнение тела {facts["contentBottom"]} > {facts["bodyClientHeight"]} + 1'
@@ -511,16 +529,19 @@ def test_inv_vis137_browser_cold_deep_link_02_19(built_site):
     print('VIS-136 cold l02[21]:', facts['after'])
 
 
-def test_inv_vis137_browser_cold_deep_link_l11_5(built_site):
+def test_inv_vis137_browser_cold_deep_link_l11_5(built_site, tmp_path):
     """VIS-137 (холодный l17[7] — эталон реального переполнения; 10741 знаков, только markdown): до fonts.loaded
-    индикатора нет; после fonts.ready переполнение остаётся, индикатор true, URL сохранён."""
+    индикатора нет; после fonts.ready переполнение остаётся, индикатор true, URL сохранён. VIS-26, пакет 17:
+    колода l17 стала marked (39 слайдов без переполнений), поэтому свидетель — синтетический слайд 12 из
+    слайда чтения l17[7] (`cell-031`, те же 24 ячейки и 10741 знак)."""
     env26 = _browser()
     env_dir = _built_env(built_site)
+    witness = _overflow_env(env_dir, tmp_path / 'vis136-overflow' / 'env')
     n = _min_font()
     facts = {}
-    with env26._static_server(env_dir) as origin:
+    with env26._static_server(witness) as origin:
         with env26._headless() as cdp:
-            seen = _cold_open(env26, cdp, origin, 'l17', 7)
+            seen = _cold_open(env26, cdp, origin, 'l17', 12)
             _settle(env26, cdp)
             before = _measure(env26, cdp)
             assert before['fonts'] == 'loading', f'шрифты не придержаны: {before["fonts"]}'
@@ -531,7 +552,7 @@ def test_inv_vis137_browser_cold_deep_link_l11_5(built_site):
             _eval_await(env26, cdp, 'document.fonts.ready.then(() => true)')
             _settle(env26, cdp)
             after = _measure(env26, cdp)
-            assert after['search'] == '?view=slides&slide=5', after['search']
+            assert after['search'] == '?view=slides&slide=12', after['search']
             assert after['hash'] == '#l17', after['hash']
             assert _overflow_present(after), f'l17[7]: переполнения после fonts.loaded нет: {after}'
             assert after['indicator'] is True, f'l17[7]: индикатор после fonts.loaded не показан: {after}'
@@ -585,16 +606,18 @@ def _warm_measure(env26, cdp, origin, slug, cell_id, slide_n):
     return f
 
 
-def test_inv_vis137_browser_warm_path(built_site):
+def test_inv_vis137_browser_warm_path(built_site, tmp_path):
     """VIS-137 (тёплый путь, VIS-19): свежий профиль → чтение → ячейка в видимую область → клик #btn-slides без
-    resize: l17[7] (cell-031) — переполнение, индикатор true, полы autoShrink N+8/N+4/N; закрытое вью на
-    loadingdone — no-op."""
+    resize: l17[7] (cell-031; DOM-id чтения cell-39 — обёртка по notebook-индексу) — переполнение, индикатор
+    true, полы autoShrink N+8/N+4/N; закрытое вью на loadingdone — no-op. VIS-26, пакет 17: колода l17 marked →
+    свидетель — синтетический слайд 12 из слайда чтения l17[7] (`_overflow_env`), чтение не менялось."""
     env26 = _browser()
     env_dir = _built_env(built_site)
+    witness = _overflow_env(env_dir, tmp_path / 'vis136-overflow-warm' / 'env')
     n = _min_font()
-    with env26._static_server(env_dir) as origin:
+    with env26._static_server(witness) as origin:
         with env26._headless() as cdp:
-            f11 = _warm_measure(env26, cdp, origin, 'l17', 'cell-031', 7)
+            f11 = _warm_measure(env26, cdp, origin, 'l17', 'cell-39', 12)
     assert f11['indicator'] is True, f'тёплый l17[7]: индикатор не показан: {f11}'
     assert _overflow_present(f11), f'тёплый l17[7]: переполнение не найдено: {f11}'
     assert (f11['title'], f11['bodyFont']) == (
@@ -626,13 +649,14 @@ def test_inv_vis137_browser_detector_shows_before_ready(built_site, tmp_path):
     индикатор (переполнение реально) — условие «до ready индикатора нет» красное."""
     env26 = _browser()
     env_dir = _built_env(built_site)
+    base = _overflow_env(env_dir, tmp_path / 'vis136-overflow-det-a' / 'env')
     mutant = _mutant_env(
-        env_dir, tmp_path / 'vis136-show-before-ready' / 'env', 'js/deck.js',
+        base, tmp_path / 'vis136-show-before-ready' / 'env', 'js/deck.js',
         "  if (contentOverflow() && (!document.fonts || document.fonts.status === 'loaded')) {\n",
         "  if (contentOverflow()) {\n")
     with env26._static_server(mutant) as origin:
         with env26._headless() as cdp:
-            _cold_open(env26, cdp, origin, 'l17', 7)
+            _cold_open(env26, cdp, origin, 'l17', 12)
             _settle(env26, cdp)
             before = _measure(env26, cdp)
     assert before['fonts'] == 'loading', f'шрифты не придержаны: {before}'
@@ -651,13 +675,14 @@ def test_inv_vis137_browser_detector_never_shows(built_site, tmp_path):
     true» красное."""
     env26 = _browser()
     env_dir = _built_env(built_site)
+    base = _overflow_env(env_dir, tmp_path / 'vis136-overflow-det-b' / 'env')
     mutant = _mutant_env(
-        env_dir, tmp_path / 'vis136-never-shows' / 'env', 'js/deck.js',
+        base, tmp_path / 'vis136-never-shows' / 'env', 'js/deck.js',
         "  if (contentOverflow() && (!document.fonts || document.fonts.status === 'loaded')) {\n",
         "  if (contentOverflow() && false) {\n")
     with env26._static_server(mutant) as origin:
         with env26._headless() as cdp:
-            seen = _cold_open(env26, cdp, origin, 'l17', 7)
+            seen = _cold_open(env26, cdp, origin, 'l17', 12)
             assert _release_fonts(env26, cdp, seen), 'шрифты не загрузились после continueRequest (мутант)'
             assert env26._wait(cdp, "document.fonts.status === 'loaded'", timeout=20), 'fonts.status != loaded'
             _settle(env26, cdp)

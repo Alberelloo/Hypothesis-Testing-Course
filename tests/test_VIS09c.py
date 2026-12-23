@@ -596,7 +596,7 @@ def _vis77_problems(manifest, datas, stdout):
         if data.get('schema_version') != 2:
             problems.append(f'{slug}: data.schema_version={data.get("schema_version")!r}')
         deck = data.get('deck') or {}
-        if slug in PILOT_SLUGS or slug in ('l01', 'l03', 'l04', 'l05', 'l06', 'l07', 'l08', 'l09', 'l10', 'l11', 'l12', 'l13', 'l14', 'l15'):   # VIS-26: l01, l03–l10, l12–l15 — marked-колоды
+        if slug in PILOT_SLUGS or slug in ('l01', 'l03', 'l04', 'l05', 'l06', 'l07', 'l08', 'l09', 'l10', 'l11', 'l12', 'l13', 'l14', 'l15', 'l17'):   # VIS-26: l01, l03–l10, l12–l15, l17 — marked-колоды
             if deck.get('split') != 'marked':
                 problems.append(f'{slug}: split={deck.get("split")!r}, ожидалось marked')
             if deck.get('draft') is not False:
@@ -663,8 +663,8 @@ def test_inv_77_detector_mutants_marked_draft_schema_caught(built_site):
     bad['l02']['deck']['draft'] = True
     assert _vis77_problems(manifest, bad, stdout)
     bad = copy.deepcopy(datas)
-    bad['l17']['deck']['split'] = 'marked'      # l17 — заведомо auto-лекция (11 стал marked в пакете 11)
-    bad['l17']['deck']['draft'] = False
+    bad['p1']['deck']['split'] = 'marked'      # p1 — заведомо auto (все лекции marked после пакета 17)
+    bad['p1']['deck']['draft'] = False
     assert _vis77_problems(manifest, bad, stdout)
     bad_m = copy.deepcopy(manifest)
     bad_m['schema_version'] = 3
@@ -950,8 +950,8 @@ def test_inv_vis80_ai_core_layer():
     roles = [r['slideshow']['slide_type'] for r in ai.PINNED_EDITS_VIS09C.values()]
     assert roles.count('slide') == 20 and roles.count('fragment') == 19
     # VIS-26: слой жив (пакеты 1–7 и 9), 05, 06 и 09 — не ADR_CORE (CORE_KEY), 07 — ADR_CORE
-    assert ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15']
-    assert len(ai.PINNED_EDITS_VIS26['marks']) == 180 and len(ai.PINNED_EDITS_VIS26['new']) == 271
+    assert ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '17']
+    assert len(ai.PINNED_EDITS_VIS26['marks']) == 191 and len(ai.PINNED_EDITS_VIS26['new']) == 303
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '08') == 9
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '08') == 30
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '11') == 5

@@ -1,0 +1,92 @@
+{
+  "task": "VIS-26",
+  "package": "VIS-26-17",
+  "round": 1,
+  "base": "4349ab1d",
+  "spec": "specs/VIS-26-17.md",
+  "test": "tests/test_VIS26_17.py",
+  "verdict": "pass",
+  "roles": {
+    "architect": "specs/VIS-26-17.md (колода 39 слайдов; 32 slides-only md; слой VIS-26 +11/+32; корпус 515/2119/594/348; layouts 112/382/2/19; DEBT {})",
+    "coder": "reports/coder-VIS-26-17.md",
+    "tester": "reports/tester-VIS-26-17.md",
+    "reviewer": "reports/reviewer-VIS-26-17.md"
+  },
+  "facts": {
+    "cells": 108,
+    "marks": 43,
+    "slide": 39,
+    "fragment": 4,
+    "slides_only": 32,
+    "deck_slides": 39,
+    "layouts": {
+      "title": 7,
+      "text": 32,
+      "columns": 0,
+      "hero": 0
+    },
+    "sections": 11,
+    "reading_slides": 23,
+    "toc_entries": 28,
+    "toc_blocks": 27,
+    "toc_required": 24,
+    "read_digest": "bb8a46fb149398eca3df2465d6b7a1f848b1dfdd28d61a338e59cac75dc4f068",
+    "corpus": {
+      "reading": 512,
+      "deck": 515,
+      "cells": 2119,
+      "marks": 594,
+      "only": 348,
+      "layouts": {
+        "title": 112,
+        "text": 382,
+        "columns": 2,
+        "hero": 19
+      },
+      "heroes": 19
+    },
+    "layer": {
+      "keys": 16,
+      "marks": 191,
+      "new": 303
+    },
+    "adr": {
+      "0047": 34,
+      "0034": 27
+    },
+    "manifest_l17": {
+      "notebook_sha256": "ef9125bb300951c2642ade431726916c8bad8d4ce6ff8ecf8496623514459490",
+      "cache_key": "9727e6064eeeb4f8fd2be0291029045fd1ba462c3e9f33a9c833f50af8d0692c",
+      "figures": 19,
+      "interact": 0
+    },
+    "chrome": {
+      "over": [],
+      "fill_debt": [3, 5, 6, 8, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 28, 29, 30, 31, 33, 34, 35, 36, 37, 38],
+      "fill_min": 0.245,
+      "fill_min_slide": 31,
+      "shrunk_ok": {"1": "28px", "21": "28px", "32": "24px"},
+      "shrunk_title": {"1": "44px", "21": "44px", "32": "40px"},
+      "dots": 39,
+      "minNonScript": 20,
+      "bodyClientWidth": 1824
+    }
+  },
+  "checks": {
+    "pkg_test": "6 passed",
+    "master_and_packages": "tests/test_VIS26.py + test_VIS26_01/03/04/05/06/07/08/09/10/11/12/13/14/15/16/17.py -q -m 'not slow and not aggregator': 84 passed, 1 failed (test_vis196_17_boundaries — PATH test_VIS136.py не был в ALLOWED_DIFF_RX); путь добавлен, узел перепрогнан — 1 passed; итог 85 passed",
+    "ai_core_vis26_guards": "6 passed, 81 deselected",
+    "dependent_nodes": "VIS09b/c/f, VIS11, VIS13, VIS16–25, VIS27, VIS136, ENV06/31/33/40/57c/67 — после финального состояния; зелёные, кроме известных пре-существующих красных",
+    "vis136": "9 passed (свидетель переполнения — синтетический слайд 12 из слайда чтения l17[7] cell-031, DOM-id cell-39)",
+    "known_preexisting_reds": [
+      "test_VIS09f::test_inv_vis134",
+      "test_VIS09e self-guard var:VIS26_12_BASE",
+      "docker tests from .venv-tests (VIS07, VIS08a::vis95 и др.)",
+      "test_VIS22::test_vis181_browser_figures_and_screenshots",
+      "test_VIS25::test_vis191_freshness_and_browser",
+      "test_VIS28 l02 cell36 dom + detector",
+      "B05/B13_P5/ENV34e_b (среда), 2 env-падения полного AI_core"
+    ]
+  },
+  "commit": "package-17 (см. git log -1)"
+}

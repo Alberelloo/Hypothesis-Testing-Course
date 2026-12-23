@@ -2104,12 +2104,12 @@ def test_vis165_layouts_and_registries(built_site):
     for d in datas.values():
         for s in d['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 119, 'columns': 6, 'text': 355, 'hero': 19}, layouts
+    assert layouts == {'title': 112, 'columns': 2, 'text': 382, 'hero': 19}, layouts
     assert len(datas) == 24
-    assert sum(len(d['deck']['slides']) for d in datas.values()) == 499
+    assert sum(len(d['deck']['slides']) for d in datas.values()) == 515
     assert sum(len(d.get('slides') or []) for d in datas.values()) == 512
     assert len(datas['l02']['deck']['slides']) == 28 and len(datas['l16']['deck']['slides']) == 18
-    assert manifest['lessons'] and sum(l.get('deck_slides', 0) for l in manifest['lessons']) == 499
+    assert manifest['lessons'] and sum(l.get('deck_slides', 0) for l in manifest['lessons']) == 515
     # герои
     heroes = []
     for slug, data in datas.items():
@@ -2366,7 +2366,7 @@ def _adr34_problems(text):
         problems.append('ADR 0034 D3.1: старые факты VIS-26 (пакет 2) как текущие')
     if '`deck_slides` — **521**' in cur or '185/36/282/18' in cur or 'прочие 20 auto' in cur:
         problems.append('ADR 0034 D3.1: старые факты VIS-26 (пакет 3) как текущие')
-    if '`deck_slides` — **515**' in cur or '176/286/35/18' in cur or 'hero в корпусе 18' in cur:
+    if '176/286/35/18' in cur or 'hero в корпусе 18' in cur:
         problems.append('ADR 0034 D3.1: старые факты VIS-26 (пакет 4) как текущие')
     if '`deck_slides` — **514**' in cur or '173/289/33/19' in cur or 'VIS-26, пакет 5' in cur:
         problems.append('ADR 0034 D3.1: старые факты VIS-26 (пакет 5) как текущие')
@@ -2415,7 +2415,7 @@ def _pin_problems(sources):
                            "origin, 'l02', 13"),
         'test_VIS136.py': ('def test_inv_vis137_browser_cold_deep_link_l11_5', "f'{n + 8}px'"),
         'test_VIS15.py': ('VIS19_ENV01_RX', 'VIS19_ENV01_EXTRAS', 'VIS20_ENV01_RX', 'allowlist_registry'),
-        'test_VIS16.py': ("'text': 355, 'hero': 19", 'hero в корпусе 19', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX'),
+        'test_VIS16.py': ("'text': 382, 'hero': 19", 'hero в корпусе 19', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX'),
     }
     for name, tokens in need.items():
         src = sources.get(name, '')
@@ -2587,7 +2587,7 @@ _CASCADE_MARKERS = {
                              "origin, 'l02', 13", "f'{fonts[\"title\"]}px'", 'SHRUNK_OK'],
     'tests/test_VIS136.py': ['autoShrink', "f'{n + 8}px'", 'fonts["title"]', 'n + 8'],
     'tests/test_VIS15.py': ['VIS19_ENV01_RX', 'VIS19_ENV01_EXTRAS', 'VIS20_ENV01_RX', 'allowlist_registry'],
-    'tests/test_VIS16.py': ["'text': 355, 'hero': 19", 'hero в корпусе 19', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX',
+    'tests/test_VIS16.py': ["'text': 382, 'hero': 19", 'hero в корпусе 19', 'VIS19_ENV01_RX', 'VIS20_ENV01_RX',
                             'with_vis19', 'GUARD_ALLOWED', 'vis19_frozen', 'VIS-17', 'VIS17_KEYS'],
     'tests/test_VIS11.py': ['adr_revision(47)', 'adr_revision(34)', '1824', '860,8', 'var(--slide-font-body)',
                             '_CSS_PX_SECTIONS', "'footer'", 'var(--slide-font-title)',
@@ -2655,7 +2655,7 @@ def test_vis167_cascade_and_light_contour(built_site, page_facts):
     for d in datas.values():
         for s in d['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 119, 'columns': 6, 'text': 355, 'hero': 19}
+    assert layouts == {'title': 112, 'columns': 2, 'text': 382, 'hero': 19}
     assert _page_contract_problems(facts, tokens, n) == []
     assert _fill_problems(facts, tokens) == []
     assert _shrink_fact_problems(facts, tokens) == []
