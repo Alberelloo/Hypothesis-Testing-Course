@@ -342,7 +342,7 @@ def test_vis197_no_service_noise_in_all_notebooks():
         total_cells += len(nb.get('cells') or [])
         hits += notebook_noise_problems(nb, slug)
         desc += desc_noise_problems(nb, slug)
-    assert total_cells == 2025, total_cells   # VIS-26: l01 91→119 (+28), l16 85→87 (+2 md), l03 71→96 (+25 md), l04 85→107 (+22 md), l05 82→103 (+21 md), l06 86→111 (+25 md)
+    assert total_cells == 2042, total_cells   # VIS-26: l01 91→119 (+28), l16 85→87 (+2 md), l03 71→96 (+25 md), l04 85→107 (+22 md), l05 82→103 (+21 md), l06 86→111 (+25 md)
     assert hits == [], hits[:10]
     assert desc == [], desc[:10]
 
@@ -405,7 +405,7 @@ def test_vis197_reading_data_clean_and_summaries_kept(built_site):
     lessons = manifest['lessons']
     assert len(lessons) == 24
     assert sum(l['slides'] for l in lessons) == 512
-    assert sum(l['deck_slides'] for l in lessons) == 496
+    assert sum(l['deck_slides'] for l in lessons) == 504
     by = {l['slug']: l for l in lessons}
     assert (by['l02']['slides'], by['l02']['deck_slides']) == (30, 28)
     assert (by['l10']['slides'], by['l10']['deck_slides']) == (25, 16)
@@ -766,8 +766,8 @@ def test_vis198_rebaseline_by_fact(built_site):
     problems, facts = vis09f._vis130_data_problems(datas)
     assert problems == [], problems[:5]
     assert (facts['stream_slides'], facts['execute_result_text_plain_slides'],
-            facts['execute_result_only_text_plain']) == (94, 47, 1), facts
-    assert (facts['html_outputs_on_slides'], facts['html_slides_on']) == (75, 46), facts
+            facts['execute_result_only_text_plain']) == (90, 43, 1), facts
+    assert (facts['html_outputs_on_slides'], facts['html_slides_on']) == (67, 42), facts
     assert facts['stream_l02'] == [14, 17, 18, 19, 20, 21, 22, 24], facts['stream_l02']
     assert facts['stream_l16'] == [7, 13, 15], facts['stream_l16']
     assert facts['stream_l03'] == [], facts['stream_l03']   # VIS-26 пакет 3: l03 marked — stream-слайдов нет
@@ -780,6 +780,7 @@ def test_vis198_rebaseline_by_fact(built_site):
     assert facts['stream_l12'] == [], facts['stream_l12']   # VIS-26 пакет 12: l12 marked (ядро) — code-ячеек в колоде нет
     assert facts['stream_l13'] == [], facts['stream_l13']   # VIS-26 пакет 13: l13 marked — code-ячеек в колоде нет
     assert facts['stream_l14'] == [], facts['stream_l14']   # VIS-26 пакет 14: l14 marked — code-ячеек в колоде нет
+    assert facts['stream_l15'] == [], facts['stream_l15']   # VIS-26 пакет 15: l15 marked — code-ячеек в колоде нет
     # ENV06: в корпусе нечему удаляться (0 tqdm/empty/mixed потоков) — классификатор жив
     import test_ENV06 as env06
     bad_origin = []
@@ -932,7 +933,7 @@ def test_vis202_rebaseline_kept_tests_and_detectors():
     # VIS09f: staticOutputs, 163 stream-слайда (VIS-26: 176; пакет 3 — l03 marked → −13), stream_l02/stream_l16, 2GdBVwDU2DAP, HTML 113/72
     src09 = (ROOT / 'tests/test_VIS09f.py').read_text(encoding='utf-8')
     for token in ('staticOutputs', "'stream_slides': len(stream_slides)", 'stream_l02', 'stream_l16',
-                  '2GdBVwDU2DAP', '!= 94', '!= 47', '!= 1', '!= 75', '!= 46', 'stream_l05', 'stream_l06',
+                  '2GdBVwDU2DAP', '!= 90', '!= 43', '!= 1', '!= 67', '!= 42', 'stream_l05', 'stream_l06',
                   'def test_inv_vis130_static_js_and_reading_unchanged',
                   'def test_inv_vis130_corpus_filter_facts'):
         assert token in src09, token

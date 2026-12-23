@@ -1,7 +1,7 @@
 {
  "slug": "l15",
  "lesson": "15. Interleaving тестирование",
- "notebook_sha256": "e77020222fbaae19cf5019d043ad1543bf76ba81412ed14f4fb2e068b47e91f8",
+ "notebook_sha256": "d7bd3b099fd4606d90db9e4cba01a01944bd9485bf2480d7876244eba6e1b804",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -547,8 +547,8 @@
     }
    },
    "first_text": "",
-   "t_first": 2.825854312000004,
-   "t_frames": 22.625985825999997,
+   "t_first": 2.6667810339999996,
+   "t_frames": 20.393242505,
    "params": [
     {
      "name": "seed",
@@ -661,8 +661,8 @@
     }
    },
    "first_text": "",
-   "t_first": 6.034723962000015,
-   "t_frames": 6.571754429999999,
+   "t_first": 3.798689835999994,
+   "t_frames": 6.218641785000017,
    "params": [
     {
      "name": "sigma_b",
@@ -674,5 +674,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "788101e1727ad1016739d7531c3aa37354759872946856f32962e802ac5ccf63"
+ "cache_key": "baeed20921a628a6ae1aad76b4727faefe57f5c6da73f938d2945c8853897e5c"
 }

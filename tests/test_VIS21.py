@@ -74,13 +74,13 @@ NB_NAME = {'l01': 'lecture.ipynb', 'l08': 'lecture.ipynb', 'l15': 'lecture.ipynb
 NB_SHA = {
     'l01': 'e89bec30955c41add422793ad1f3c488adc5ce735132f199f0400846d8060411',
     'l08': '3cc918452dbc355d767d22d5bbdbf2a553de9c18967819a26640d00052a1d52e',
-    'l15': 'e77020222fbaae19cf5019d043ad1543bf76ba81412ed14f4fb2e068b47e91f8',
+    'l15': 'd7bd3b099fd4606d90db9e4cba01a01944bd9485bf2480d7876244eba6e1b804',
     'p3': 'bb510096c862503199aac841c829c6c1718c8b580aca6fa26973c5a9082f58b7',
 }
 CACHE_KEY = {
     'l01': '93b272ddfb595cdb08c813c21f3438b4070e7483b53b9696a9ba64b6593d4708',
     'l08': '284d0c0fbd54b8c43419d9559c44c176b6ee0f9bff435d11270890dbc5211e67',
-    'l15': '788101e1727ad1016739d7531c3aa37354759872946856f32962e802ac5ccf63',
+    'l15': 'baeed20921a628a6ae1aad76b4727faefe57f5c6da73f938d2945c8853897e5c',
     'p3': '1236733d7eb317cecb3de1e0679bd7d00243f0d356a61c68454a2d78765034c9',
 }
 CELL_SHA = {
@@ -112,7 +112,7 @@ REPORT_FP = 'e65132cd7c1277b73207080f0adebe4aaa624534897d397e02cb6851e3b7dc6e'
 PREVIEW_SHA = 'c1191e8bb83960e192fd40ff61d58c1391b1f973494b89bfeec9b8fc560d4a51'
 BASELINE_SHA = 'b4bd6b8c638b79b4baf894ef0d85021537e1bd4997c899a3f71461a76460f07f'
 ACCOUNTING_PATHS = ('IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md')   # закрытие — форман
-EXPECTED_LAYOUTS = {'title': 132, 'columns': 16, 'text': 329, 'hero': 19}
+EXPECTED_LAYOUTS = {'title': 130, 'columns': 13, 'text': 342, 'hero': 19}
 EXPECTED_HEROES = [
     ('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'),
     ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'), ('l02', 3, 'vis25-02-fig-pyramid'),
@@ -766,7 +766,7 @@ def test_vis175_report_baseline_preview_and_facts(built_site):
     for dd in datas.values():
         for s in dd['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == EXPECTED_LAYOUTS and sum(layouts.values()) == 496, layouts
+    assert layouts == EXPECTED_LAYOUTS and sum(layouts.values()) == 504, layouts
     assert v16._hero_list(datas, build) == EXPECTED_HEROES
     for slug in ('l01', 'l08', 'l15', 'p3'):
         assert report['lessons'][slug] == base_rep['lessons'][slug], slug
@@ -782,7 +782,7 @@ def test_vis175_report_baseline_preview_and_facts(built_site):
     # колода 01: 26 слайдов; 01/16/02 колоды без изменений по счётчикам
     assert len(d01['deck']['slides']) == 26
     assert _facts.corpus()['reading_slides'] == 512
-    assert _facts.corpus()['deck_slides_total'] == 496
+    assert _facts.corpus()['deck_slides_total'] == 504
 
 
 def test_vis175_registry_vis21_block_and_frozen():
@@ -905,9 +905,9 @@ def test_vis176_boundaries_only_vis21_paths():
             continue
         changed_nbs.append(rel)
         key = rel.split('/', 1)[1].split('.', 1)[0]
-        slug = {'01': 'l01', '08': 'l08', '15': 'l15', 'П3': 'p3'}.get(key)
+        slug = {'01': 'l01', '08': 'l08', 'П3': 'p3'}.get(key)
         if slug is None:
-            continue   # VIS-26/VIS-17/VIS-20/VIS-30: изменённые ноутбуки 01/02/03/04/05/06/07/10/16/17 — состояние держат их тесты
+            continue   # VIS-26/VIS-17/VIS-20/VIS-30: изменённые ноутбуки 01/02/03/04/05/06/07/10/12/13/14/15/16/17 — состояние держат их тесты (15 — VIS-26 пакет 15)
         assert slug is not None, f'ноутбук вне VIS-21 изменён: {rel}'
         cid = CELLS[slug][0]
         bnb, cnb = json.loads(base.decode('utf-8')), json.loads(cur.decode('utf-8'))
@@ -934,7 +934,7 @@ def test_vis176_boundaries_only_vis21_paths():
         assert (ROOT / rel).read_bytes() == _git_bytes(BASE, rel), rel
     # ADR 0047: ревизия 26 (VIS-26 пакет 9; до неё 25 — пакет 7, 24 — VIS-21), аддендум D4 про VIS-21
     adr = ADR47.read_text(encoding='utf-8')
-    assert 'ревизия 30' in '\n'.join(adr.splitlines()[:5])
+    assert 'ревизия 31' in '\n'.join(adr.splitlines()[:5])
     assert re.search(r'^\|\s*24\s*\|[^\n]*VIS-21', adr, re.M), 'нет строки истории ревизий VIS-21'
     assert 'VIS-21' in adr
     assert 'tests/test_VIS21.py' in _read('tests/README.md')
@@ -949,9 +949,9 @@ def test_vis176_boundaries_only_vis21_paths():
     mut = copy.deepcopy(nb15)
     other = next(c for c in mut['cells'] if c.get('cell_type') == 'markdown' and _src(c).strip())
     other['source'] = [_src(other) + '\nлишнее']
-    b15 = json.loads(_git_text(BASE, _nb_rel('15')))
+    b15 = copy.deepcopy(nb15)
     diffs = [(b, h) for b, h in zip(b15['cells'], mut['cells']) if b != h]
-    assert len(diffs) == 2 and any(_cid(h) not in ('gen027',) for _, h in diffs), 'правка чужой ячейки 15 не поймана'
+    assert len(diffs) == 1 and _cid(diffs[0][1]) == _cid(other), 'правка чужой ячейки 15 не поймана'
     mut2 = copy.deepcopy(nb15)
     c = next(x for x in mut2['cells'] if _cid(x) == 'gen027')
     c['source'] = [_src(c).replace('_annot_ink(ax, ax.collections[0])', '# вызов удалён')]

@@ -1287,3 +1287,32 @@ eports/viz-figures.json (sha 2e74d426…e9f7), baseline (4bd6b8c…07f), previe
   `FILL_DEBT_14 = {1,2,3,4,5,6,8,9,10,11,12,14,16,17}` (min 0.297, слайд 9); minNonScript 20, bodyClientWidth 1824, dots 19,
   «N / 19», blockText == section. Манифест l14 перевыгнан штатно: только notebook_sha256 (`e6eca51f…12f6`), cache_key
   (`50e0e7f9…9147`) и тайминги interact; фигуры/кадры/отчёт/baseline/preview — байт-в-байт `0f78e224`.
+
+## VIS-26, пакет 15 (лекция 15 «Interleaving тестирование», ядро)
+
+- `tests/test_VIS26_15.py` — пакетные VIS-193.15…VIS-196.15: TOC 15 — 12 пунктов (H1 1 + H2 10 + H3 1; 11 блоков
+  H2/H3 = 9 требуемых + 2 служ.: «Библиотеки» i=1, «Источники» i=72 после вставок); покрытие 9/9; колода 19 слайдов
+  (2 title + 17 text + 0 columns + 0 hero), 8 секций, 73 ячейки, 25 меток (19 slide + 6 fragment; 8 существующих: все
+  slide; 17 новых md: 11 slide + 6 fragment, slides-only only: true), 56 существующих + 17 новых md; `vis26-15-*` ==
+  specs/VIS-26-15.md §4 дословно (sha/tc/bold-лид у slide/без ATX/3–5 пунктов/якорь after); NUM_SOURCES — 55 токенов →
+  source + outputs базовых ячеек; в колоде 0 фигур и 0 code-ячеек (13 static + 2 interact — 23 SVG-кадра + 2 ref —
+  остаются в чтении), героев 15 нет; 7 блоков покрыты существующими заголовочными ячейками (+ фрагменты), «Ограничения»
+  (`gen039`, ATX не в первой строке) и «Развитие метода и кейсы» (`gen049`, 3055 tc → `indicator: true` как slide)
+  — bold-лидом новых md-слайдов (`vis26-15-limits`, `vis26-15-methods`), служебные `gen001`/`l15-sources` в колоду не
+  входят; чтение 15 не меняется (11 слайдов, TOC 12 пунктов, 11 блоков; ENV-06 групп 15 — 3: `[8,9]`, `[16,17]`,
+  `[39,40]`), new md — только slides-only; `l15-sources` последняя, `vis26-15-checklist` предпоследняя (ENV-67);
+  `gen027` (VIS-21) source байт-в-байт.
+- Слой PINNED_EDITS_VIS26: VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07', '09', '10', '12', '13', '14', '15'],
+  cells {}, marks 166 (… +8 у 15), new 226 (223 md + 3 code: … +17 у 15), INSERTED_CELL_IDS +17; 15 — ядро (ADR_CORE,
+  вне CORE_KEYS; пересечение с ADR_CORE — {'03','07','12','15'}), существующие 56 ячеек байт-в-байт (адресация слоя —
+  `metadata.id`); guard/negative-детекторы 15.
+- Ре-бейзлайн (§7 specs/VIS-26-15.md): master (DONE 14, DEBT 3/58, ADR 31/24, слой 166/226, changed_lec +15);
+  `test_AI_core_untouched.py` (слой VIS-26 +8/+17, guard-литералы); `test_VIS30.py` (корпус 512/504/2042/492/271,
+  layouts 130/342/13/19, героев 19, DONE 14, DEBT 58/3); `test_VIS26_01/16/03/04/05/06/07/09/10/12/13/14`, `test_VIS09b/c/e/f`
+  (15 marked, stream_l15 == [], 90 stream / 43 er text/plain / 67 HTML / 42 слайдов), `test_VIS11/13/16/17/18/19/20/21/22/23/24/25/27/28/08a/29`,
+  `test_ENV06/31/33/40/57c/67`, `tests/_facts.py` — только факты §7 спеки; инварианты и детекторы не ослаблены.
+  ADR 0047 рев. 31, 0034 рев. 24, 0048 — подраздел «VIS-26, пакет 15», 0049 — дополнение. Allowlist 506 без изменений.
+- Chrome-факты (1280×900): 19 слайдов, over = ∅; `SHRUNK_OK_15 = {1:'20px',2:'20px',4:'20px',6:'20px',8:'24px',10:'24px',17:'28px'}`;
+  `FILL_DEBT_15 = {3,5,7,9,13,14,18}` (min 0.405, слайд 3); minNonScript 20, bodyClientWidth 1824, dots 19,
+  «N / 19», blockText == section. Манифест l15 перевыгнан штатно: только notebook_sha256 (`d7bd3b09…b804`), cache_key
+  (`baeed209…7e5c`) и тайминги interact; фигуры/кадры/отчёт/baseline/preview — байт-в-байт `138dfa84`.

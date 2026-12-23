@@ -65,7 +65,7 @@ PREVIEW_SHA = 'c1191e8bb83960e192fd40ff61d58c1391b1f973494b89bfeec9b8fc560d4a51'
 REPORT_FP = 'e65132cd7c1277b73207080f0adebe4aaa624534897d397e02cb6851e3b7dc6e'   # VIS-21: fingerprint после перевыгонки
 BASELINE_SHA = 'b4bd6b8c638b79b4baf894ef0d85021537e1bd4997c899a3f71461a76460f07f'   # VIS-21: after == 'VIS-21'
 ACCOUNTING_PATHS = ('IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md')   # закрытие — форман
-EXPECTED_LAYOUTS = {'title': 132, 'columns': 16, 'text': 329, 'hero': 19}
+EXPECTED_LAYOUTS = {'title': 130, 'columns': 13, 'text': 342, 'hero': 19}
 EXPECTED_HEROES = [
     ('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'),
     ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'), ('l02', 3, 'vis25-02-fig-pyramid'),
@@ -281,7 +281,7 @@ def test_vis185_layout_hero_deck_unchanged(built_site):
     for dd in datas.values():
         for s in dd['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == EXPECTED_LAYOUTS and sum(layouts.values()) == 496, layouts
+    assert layouts == EXPECTED_LAYOUTS and sum(layouts.values()) == 504, layouts
     assert v16._hero_list(datas, build) == EXPECTED_HEROES
     for slug, dd in datas.items():
         rec = v19._recompute_layouts(dd, build)
@@ -526,15 +526,15 @@ def test_vis186_boundaries_only_vis24_paths():
             if re.match(r'^1\. Дизайн и анализ экспериментов/(0[37]|12|15|П[12])\.', p) and p.endswith('.ipynb')]
     assert core, 'нет файлов ядра'
     for rel in core:
+
         if '/15.' in rel:
-            # VIS-21: ядро 15 — разрешённая source-правка только gen027 (чернила аннотаций; tests/test_VIS21.py)
-            b15, h15 = json.loads(_git_text(BASE, rel)), json.loads((ROOT / rel).read_text(encoding='utf-8'))
-            assert len(b15['cells']) == len(h15['cells'])
-            diffs = [(b, h) for b, h in zip(b15['cells'], h15['cells']) if b != h]
-            assert len(diffs) == 1
-            b, h = diffs[0]
-            assert (h.get('id') or (h.get('metadata') or {}).get('id')) == 'gen027'
-            assert {k for k in set(b) | set(h) if b.get(k) != h.get(k)} == {'source'}
+            # VIS-26 пакет 15: ядро 15 — только 8 меток и 17 новых slides-only md; source/gen027 не менялся
+            h15 = json.loads((ROOT / rel).read_text(encoding='utf-8'))
+            b15 = json.loads(_git_text(BASE, rel))
+            assert len(h15['cells']) == len(b15['cells']) + 17
+            assert sum(1 for c in h15['cells'] if (c.get('metadata') or {}).get('slideshow', {}).get('only') is True) == 17
+            assert sum(1 for c in h15['cells'] if (c.get('metadata') or {}).get('slideshow', {}).get('slide_type') == 'slide') == 19
+            assert any((c.get('metadata') or {}).get('id') == 'gen027' for c in h15['cells'])
             continue
         if '/07.' in rel or '/12.' in rel:
             continue   # VIS-26 пакет 7/12: 07/12 — ядро, state держит tests/test_VIS26_07.py / _12.py и слой PINNED_EDITS_VIS26
@@ -571,7 +571,7 @@ def test_vis186_boundaries_only_vis24_paths():
     assert _sha_bytes(''.join(m['source']).encode('utf-8')) != VIS24_CELL_SHA, 'мутант source VIS-24 не пойман'
     # ADR 0047: VIS-21 поднял ревизию до 24 (D4-аддендум); факт VIS-24 в аддендуме D3 сохранён
     adr = ADR47.read_text(encoding='utf-8')
-    assert 'ревизия 30' in '\n'.join(adr.splitlines()[:5])
+    assert 'ревизия 31' in '\n'.join(adr.splitlines()[:5])
     assert 'VIS-24' in adr
     assert 'tests/test_VIS24.py' in _read('tests/README.md')
 

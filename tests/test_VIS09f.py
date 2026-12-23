@@ -547,17 +547,17 @@ def _vis130_data_problems(datas):
                 empty_after.append(slide_key)
     stream_slides = sorted(set(stream_slides))
     er_any_tp_slides = sorted(set(er_any_tp_slides))
-    if len(stream_slides) != 94:
-        problems.append(f'stream-слайдов по корпусу {len(stream_slides)}, ожидалось 94')
-    if len(er_any_tp_slides) != 47:
-        problems.append(f'слайдов с execute_result text/plain {len(er_any_tp_slides)}, ожидалось 47')
+    if len(stream_slides) != 90:
+        problems.append(f'stream-слайдов по корпусу {len(stream_slides)}, ожидалось 90')
+    if len(er_any_tp_slides) != 43:
+        problems.append(f'слайдов с execute_result text/plain {len(er_any_tp_slides)}, ожидалось 43')
     if len(er_only_tp) != 1:
         problems.append(f'execute_result только text/plain: {len(er_only_tp)}, ожидалось 1')
     # не ослаблено: HTML-таблицы execute_result (text/html) остаются на слайдах — 93 вывода на 57 слайдах
-    if html_on_slides != 75:
-        problems.append(f'HTML-выводов execute_result на слайдах {html_on_slides}, ожидалось 75')
-    if len(html_slides) != 46:
-        problems.append(f'слайдов с HTML-выводами {len(html_slides)}, ожидалось 46')
+    if html_on_slides != 67:
+        problems.append(f'HTML-выводов execute_result на слайдах {html_on_slides}, ожидалось 67')
+    if len(html_slides) != 42:
+        problems.append(f'слайдов с HTML-выводами {len(html_slides)}, ожидалось 42')
     # VIS-27: из l10 ушли авто-repr функций ('l10', 8, 20), ('l10', 11, 30), ('l10', 17, 56) — остались 2
     expected_only = {('l02', 14, 72)}   # VIS-30: индекс ячейки 02 сдвинут клонами (+15); VIS-26 пакет 10: l10 marked → er-слайдов нет
     if set(er_only_tp) != expected_only:
@@ -607,6 +607,9 @@ def _vis130_data_problems(datas):
     got14 = sorted(n for s, n in stream_slides if s == 'l14')
     if got14 != []:
         problems.append(f'14 stream-слайды {got14} != [] (marked-колода)')
+    got15 = sorted(n for s, n in stream_slides if s == 'l15')
+    if got15 != []:
+        problems.append(f'15 stream-слайды {got15} != [] (marked-колода)')
     # outputs данных 02/16 сохранены (2GdBVwDU2DAP: stream + execute_result text/plain)
     cell37 = next((c for c in datas['l02']['cells'] if c.get('id') == '2GdBVwDU2DAP'), None)
     if cell37 is None:
@@ -628,7 +631,7 @@ def _vis130_data_problems(datas):
         'html_slides_on': len(html_slides),
         'stream_l02': got02, 'stream_l16': got16, 'stream_l03': got03, 'stream_l04': got04,
         'stream_l05': got05, 'stream_l06': got06, 'stream_l07': got07, 'stream_l09': got09,
-        'stream_l10': got10, 'stream_l12': got12, 'stream_l13': got13, 'stream_l14': got14,
+        'stream_l10': got10, 'stream_l12': got12, 'stream_l13': got13, 'stream_l14': got14, 'stream_l15': got15,
     }
 
 
@@ -692,14 +695,15 @@ def test_inv_vis130_corpus_filter_facts(built_site):
     problems, facts = _vis130_data_problems(datas)
     _save_fact('stream-data-facts.json', facts)
     assert problems == [], problems
-    assert facts['stream_slides'] == 94 and facts['execute_result_text_plain_slides'] == 47
+    assert facts['stream_slides'] == 90 and facts['execute_result_text_plain_slides'] == 43
     assert facts['execute_result_only_text_plain'] == 1
-    assert facts['html_outputs_on_slides'] == 75 and facts['html_slides_on'] == 46
+    assert facts['html_outputs_on_slides'] == 67 and facts['html_slides_on'] == 42
     assert facts['stream_l06'] == [] and facts['stream_l05'] == [] and facts['stream_l04'] == []
     assert facts['stream_l07'] == [] and facts['stream_l09'] == [] and facts['stream_l10'] == []
     assert facts['stream_l12'] == []
     assert facts['stream_l13'] == []
     assert facts['stream_l14'] == []
+    assert facts['stream_l15'] == []
     print('VIS-130 data facts:', facts)
 
 
@@ -1213,7 +1217,7 @@ def test_inv_vis133_hero_formula_and_corpus(built_site):
                 heroes.append((slug, s['n']))
     assert heroes == [('l01', 9), ('l01', 11), ('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l03', 7), ('l03', 16), ('l03', 23), ('l03', 29), ('l03', 33), ('l05', 18), ('l16', 10), ('l16', 15)], \
         f'hero в корпусе — VIS-26 19 героев, а получено {heroes}'
-    assert layouts == {'title': 132, 'columns': 16, 'text': 329, 'hero': 19}, layouts
+    assert layouts == {'title': 130, 'columns': 13, 'text': 342, 'hero': 19}, layouts
     # по замороженному правилу PRE-VIS19 героев 7 (VIS-26: l01[15] c новой схемой); переезд — 6 слайдов
     old_heroes = sorted(_old_rule_heroes(datas, tokens))
     assert old_heroes == [('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 9), ('l16', 10)], \
@@ -2386,7 +2390,7 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
     # VIS-17: ноутбуки 06/10/17 изменены ячейками VIS-17 (состояние и границы держит tests/test_VIS17.py VIS-154)
     vis17_pilots = {next(COURSE.glob(k + '*/lecture.ipynb')).relative_to(ROOT).as_posix() for k in ('10', '17')}
     vis26_pilots = {next(COURSE.glob(k + '*/lecture.ipynb')).relative_to(ROOT).as_posix()
-                    for k in ('01', '16', '03', '04', '05', '06', '07', '09', '10')}   # VIS-26: пакет 1 — 01, 2 — 16, 3 — 03, 4 — 04, 5 — 05, 6 — 06, 7 — 07, 9 — 09, 10 — 10
+                    for k in ('01', '16', '03', '04', '05', '06', '07', '09', '10', '12', '13', '14', '15')}   # VIS-26: пакеты 1–7, 9–15
     vis21_pilots = {next(COURSE.glob(k + '*/lecture.ipynb')).relative_to(ROOT).as_posix()
                     for k in ('08', '15')} | {next(COURSE.glob('П3*/practice.ipynb')).relative_to(ROOT).as_posix()}
     # VIS-21: ноутбуки 08/15/П3 изменены source-ячейками (чернила аннотаций) — границы держит tests/test_VIS21.py
@@ -2424,7 +2428,7 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
         r'^(?:specs/VIS-26.*\.md$|tests/test_VIS26.*\.py$'
         r'|reports/(?:coder|tester|reviewer)-VIS-26.*\.md$|reports/cycles/VIS-26.*\.json$'
         r'|1\. Дизайн и анализ экспериментов/01\.[^/]+/lecture\.ipynb$'
-        r'|figures/l01/|figures/l07/manifest\.json$|figures/l09/manifest\.json$|figures/l10/manifest\.json$|figures/viz/preview\.html$|reports/viz-figures\.json$'
+        r'|figures/l01/|figures/l07/manifest\.json$|figures/l09/manifest\.json$|figures/l10/manifest\.json$|figures/l12/manifest\.json$|figures/l13/manifest\.json$|figures/l14/manifest\.json$|figures/l15/manifest\.json$|figures/viz/preview\.html$|reports/viz-figures\.json$'
         r'|tests/fixtures/viz-figures-baseline\.json$'
         r'|docs/decisions/(?:0047-visual-language|0034-lecture-environment|0048-slide-rules|0049-slides-only-layer)\.md$'
         r'|tests/(?:test_AI_core_untouched|test_ENV40|test_VIS09c|test_VIS09d|test_VIS09e|test_VIS09f|test_VIS11|test_VIS16|test_VIS17|test_VIS18|test_VIS19|test_VIS20|test_VIS22|test_VIS25|test_VIS27|test_VIS28|test_VIS06|test_VIS07|test_VIS136|test_VIS13|test_VIS15|test_VIS08a|test_ENV31|test_VIZ_figures|allowlist_registry|_facts)\.py$'

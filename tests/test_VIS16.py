@@ -526,7 +526,7 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     build = _load_env_build()
     tokens = _slide_tokens()
     assert sum(l['slides'] for l in manifest['lessons']) == 512
-    assert sum(l['deck_slides'] for l in manifest['lessons']) == 496
+    assert sum(l['deck_slides'] for l in manifest['lessons']) == 504
     by_slug = {l['slug']: l for l in manifest['lessons']}
     assert by_slug['l02']['deck_slides'] == 28 and by_slug['l16']['deck_slides'] == 18
     assert by_slug['l03']['deck_slides'] == 40 and by_slug['l04']['deck_slides'] == 23
@@ -537,13 +537,13 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     assert by_slug['l12']['deck_slides'] == 14
     assert by_slug['l13']['deck_slides'] == 19
     assert by_slug['l14']['deck_slides'] == 19
-    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 496
+    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 504
     assert _layout_problems(datas, build, tokens) == [], _layout_problems(datas, build, tokens)[:10]
     layouts = {}
     for s in (s for d in datas.values() for s in (d.get('deck') or {}).get('slides') or []):
         layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
-    assert layouts == {'title': 132, 'columns': 16, 'text': 329, 'hero': 19}, layouts
-    assert sum(layouts.values()) == 496
+    assert layouts == {'title': 130, 'columns': 13, 'text': 342, 'hero': 19}, layouts
+    assert sum(layouts.values()) == 504
     heroes = _hero_list(datas, build)
     assert heroes == [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
                       ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
@@ -712,6 +712,8 @@ VIS16_ALLOWED_RX = [
     r'^1\. Дизайн и анализ экспериментов/(?:08|15|П3)\.[^/]+/(?:lecture|practice)\.ipynb$',
     # VIS-26, пакет 9: ре-бейзлайн каскада (09 marked)
     r'^tests/(?:test_ENV31|test_ENV33|test_ENV57c|test_VIS09d|test_VIS30|test_VIS29|test_VIS21|test_VIS23|test_VIS24)\.py$',
+    # VIS-26, пакет 15: спека и тест пакета
+    r'^specs/VIS-26-15\.md$', r'^tests/test_VIS26_15\.py$',
 ]
 GUARD_ALLOWED = {
     'tests/test_ENV01.py': {'var:ALLOWED_RX', 'fn:test_ENV4_notes_skip_have_no_source',   # VIS-30: skip+slides_only не в чтении

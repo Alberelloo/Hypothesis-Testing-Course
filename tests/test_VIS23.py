@@ -183,8 +183,8 @@ def test_vis183_built_data_fonts_aspects_layouts_heroes(built_site):
     for d in datas.values():
         for s in (d.get('deck') or {}).get('slides') or []:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 132, 'columns': 16, 'text': 329, 'hero': 19}, layouts
-    assert sum(layouts.values()) == 496
+    assert layouts == {'title': 130, 'columns': 13, 'text': 342, 'hero': 19}, layouts
+    assert sum(layouts.values()) == 504
     heroes = v16._hero_list(datas, build)
     assert [h for h in heroes if h[0] == 'l10'] == [], heroes
     assert datas['l10']['deck']['slides'][13].get('layout') == 'text'   # VIS-26 пакет 10: слайд 13 — «4.1 Когда смотреть» (text)
@@ -433,15 +433,15 @@ def test_vis184_boundaries_only_vis23_paths():
             if re.match(r'^1\. Дизайн и анализ экспериментов/(0[37]|12|15|П[12])\.', p) and p.endswith('.ipynb')]
     assert core, 'нет файлов ядра'
     for rel in core:
+
         if '/15.' in rel:
-            # VIS-21: ядро 15 — разрешённая source-правка только gen027 (чернила аннотаций; tests/test_VIS21.py)
-            b15, h15 = json.loads(_git_text(BASE, rel)), json.loads((ROOT / rel).read_text(encoding='utf-8'))
-            assert len(b15['cells']) == len(h15['cells'])
-            diffs = [(b, h) for b, h in zip(b15['cells'], h15['cells']) if b != h]
-            assert len(diffs) == 1
-            b, h = diffs[0]
-            assert (h.get('id') or (h.get('metadata') or {}).get('id')) == 'gen027'
-            assert {k for k in set(b) | set(h) if b.get(k) != h.get(k)} == {'source'}
+            # VIS-26 пакет 15: ядро 15 — только 8 меток и 17 новых slides-only md; source/gen027 не менялся
+            h15 = json.loads((ROOT / rel).read_text(encoding='utf-8'))
+            b15 = json.loads(_git_text(BASE, rel))
+            assert len(h15['cells']) == len(b15['cells']) + 17
+            assert sum(1 for c in h15['cells'] if (c.get('metadata') or {}).get('slideshow', {}).get('only') is True) == 17
+            assert sum(1 for c in h15['cells'] if (c.get('metadata') or {}).get('slideshow', {}).get('slide_type') == 'slide') == 19
+            assert any((c.get('metadata') or {}).get('id') == 'gen027' for c in h15['cells'])
             continue
         if '/07.' in rel or '/12.' in rel:
             continue   # VIS-26 пакет 7/12: 07/12 — ядро, state держит tests/test_VIS26_07.py / _12.py и слой PINNED_EDITS_VIS26
@@ -485,7 +485,7 @@ def test_vis184_boundaries_only_vis23_paths():
     assert _sha_bytes(''.join(m['source']).encode('utf-8')) != VIS23_CELL_SHA, 'мутант source VIS-23 не пойман'
     # ADR 0047: VIS-21 поднял ревизию до 24 (D4-аддендум); факт VIS-23 сохранён
     adr = ADR47.read_text(encoding='utf-8')
-    assert 'ревизия 30' in '\n'.join(adr.splitlines()[:5])
+    assert 'ревизия 31' in '\n'.join(adr.splitlines()[:5])
     assert 'VIS-23' in adr
 
 

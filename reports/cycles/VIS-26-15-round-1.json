@@ -1,0 +1,88 @@
+{
+  "task": "VIS-26",
+  "package": "VIS-26-15",
+  "round": 1,
+  "base": "138dfa84",
+  "spec": "specs/VIS-26-15.md",
+  "test": "tests/test_VIS26_15.py",
+  "verdict": "pass",
+  "roles": {
+    "architect": "specs/VIS-26-15.md (колода 19 слайдов; 17 slides-only md; слой VIS-26 +8/+17; корпус 504/2042/492/271; layouts 130/342/13/19)",
+    "coder": "reports/coder-VIS-26-15.md",
+    "tester": "reports/tester-VIS-26-15.md",
+    "reviewer": "reports/reviewer-VIS-26-15.md"
+  },
+  "facts": {
+    "cells": 73,
+    "marks": 25,
+    "slide": 19,
+    "fragment": 6,
+    "slides_only": 17,
+    "deck_slides": 19,
+    "layouts": {
+      "title": 2,
+      "text": 17,
+      "columns": 0,
+      "hero": 0
+    },
+    "sections": 8,
+    "reading_slides": 11,
+    "toc_entries": 12,
+    "toc_blocks": 11,
+    "toc_required": 9,
+    "read_digest": "7d7c67b15efe2727574a006316c28b27ac6e5742388a8e9b91d8cf4c3ce0de20",
+    "corpus": {
+      "reading": 512,
+      "deck": 504,
+      "cells": 2042,
+      "marks": 492,
+      "only": 271,
+      "layouts": {
+        "title": 130,
+        "text": 342,
+        "columns": 13,
+        "hero": 19
+      },
+      "heroes": 19
+    },
+    "layer": {
+      "keys": 14,
+      "marks": 166,
+      "new": 226
+    },
+    "adr": {
+      "0047": 31,
+      "0034": 24
+    },
+    "manifest_l15": {
+      "notebook_sha256": "d7bd3b099fd4606d90db9e4cba01a01944bd9485bf2480d7876244eba6e1b804",
+      "cache_key": "baeed20921a628a6ae1aad76b4727faefe57f5c6da73f938d2945c8853897e5c",
+      "figures": 13,
+      "interact": 2
+    },
+    "chrome": {
+      "over": [],
+      "fill_debt": [3, 5, 7, 9, 13, 14, 18],
+      "fill_min": 0.405,
+      "fill_min_slide": 3,
+      "shrunk_ok": {"1": "20px", "2": "20px", "4": "20px", "6": "20px", "8": "24px", "10": "24px", "17": "28px"},
+      "dots": 19,
+      "minNonScript": 20,
+      "bodyClientWidth": 1824
+    }
+  },
+  "checks": {
+    "pkg_test": "5 passed",
+    "master_and_packages": "все test_VIS26*.py зелёные (not slow, not aggregator; точечный ре-бейзлайн границ пакетов 07/09/10/12/13/14)",
+    "ai_core_vis26_guards": "6 passed",
+    "env_nodes": "ENV16 2 passed + ENV01E 2 passed; ENV40/67/31/33/57c passed",
+    "known_preexisting_reds": [
+      "test_VIS09f::test_inv_vis134",
+      "test_VIS09e self-guard VIS26_12_BASE",
+      "docker tests from .venv-tests",
+      "VIS22/VIS25 browser nodes",
+      "VIS28 l02 cell36 dom + detector"
+    ]
+  },
+  "commit": "83d92203"
+}

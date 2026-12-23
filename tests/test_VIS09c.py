@@ -428,10 +428,12 @@ def _core_bytes_problems(ai, start):
         if base_bytes is None:
             problems.append(f'{rel}: нет в базе {start}')
             continue
-        if key in ('03', '07', '12'):
+        if key in ('03', '07', '12', '15'):
             nb = json.loads(nb_path.read_text(encoding='utf-8'))
             new = ai._pinned_vis26_new_cells(key)
-            if key == '12':
+            if key == '15':
+                b_nb = json.loads(_git('show', f'138dfa84:{rel}').decode('utf-8'))
+            elif key == '12':
                 b_nb = json.loads(_git('show', f'{VIS26_12_BASE}:{rel}').decode('utf-8'))
             elif key == '07':
                 # 07 до VIS-26 — не база AI-04 (d74dd70, 49 ячеек), а состояние после VIS-07/ENV-67 (53 ячейки):
@@ -594,7 +596,7 @@ def _vis77_problems(manifest, datas, stdout):
         if data.get('schema_version') != 2:
             problems.append(f'{slug}: data.schema_version={data.get("schema_version")!r}')
         deck = data.get('deck') or {}
-        if slug in PILOT_SLUGS or slug in ('l01', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10', 'l12', 'l13', 'l14'):   # VIS-26: l01, l03–l07, l09, l10 — marked-колоды
+        if slug in PILOT_SLUGS or slug in ('l01', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10', 'l12', 'l13', 'l14', 'l15'):   # VIS-26: l01, l03–l07, l09, l10, l12–l15 — marked-колоды
             if deck.get('split') != 'marked':
                 problems.append(f'{slug}: split={deck.get("split")!r}, ожидалось marked')
             if deck.get('draft') is not False:
@@ -948,8 +950,8 @@ def test_inv_vis80_ai_core_layer():
     roles = [r['slideshow']['slide_type'] for r in ai.PINNED_EDITS_VIS09C.values()]
     assert roles.count('slide') == 20 and roles.count('fragment') == 19
     # VIS-26: слой жив (пакеты 1–7 и 9), 05, 06 и 09 — не ADR_CORE (CORE_KEY), 07 — ADR_CORE
-    assert ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07', '09', '10', '12', '13', '14']
-    assert len(ai.PINNED_EDITS_VIS26['marks']) == 158 and len(ai.PINNED_EDITS_VIS26['new']) == 209
+    assert ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07', '09', '10', '12', '13', '14', '15']
+    assert len(ai.PINNED_EDITS_VIS26['marks']) == 166 and len(ai.PINNED_EDITS_VIS26['new']) == 226
     assert '07' in ai.ADR_CORE and '07' in ai.CORE_KEYS
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '07') == 14
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '07') == 19
@@ -967,6 +969,9 @@ def test_inv_vis80_ai_core_layer():
     assert '13' not in ai.CORE_KEYS and '13' not in ai.ADR_CORE
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '14') == 11
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '14') == 18
+    assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '15') == 8
+    assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '15') == 17
+    assert '15' in ai.ADR_CORE and '15' not in ai.CORE_KEYS
     assert '14' not in ai.CORE_KEYS and '14' not in ai.ADR_CORE
     assert '05' in ai.CORE_KEYS and '05' not in ai.ADR_CORE
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '05') == 19
