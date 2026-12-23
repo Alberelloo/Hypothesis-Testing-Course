@@ -159,7 +159,7 @@ def test_vis183_geometry_no_overlap_and_detectors():
 def test_vis183_built_data_fonts_aspects_layouts_heroes(built_site):
     """VIS-183(d,e): в данных сборки у ячейки l10-recursion-steps figure_min_fonts ≥ 13,0, figure_aspects — 3
     значения, второе ∈ [2,9; 3,1] (== SVG); пересчёт `_deck_layout` — layouts/герои как прежде (VIS-30),
-    l10[13] — columns; `_layout_problems` пуст."""
+    l10[13] — text (VIS-26 пакет 10); `_layout_problems` пуст."""
     import test_VIS16 as v16
     assert built_site.proc.returncode == 0, (built_site.proc.stderr or '')[-1500:]
     env_dir = Path(built_site.out) / 'env'
@@ -187,9 +187,9 @@ def test_vis183_built_data_fonts_aspects_layouts_heroes(built_site):
     assert sum(layouts.values()) == 493
     heroes = v16._hero_list(datas, build)
     assert [h for h in heroes if h[0] == 'l10'] == [], heroes
-    assert datas['l10']['deck']['slides'][13].get('layout') == 'columns'
+    assert datas['l10']['deck']['slides'][13].get('layout') == 'text'   # VIS-26 пакет 10: слайд 13 — «4.1 Когда смотреть» (text)
     rec = v16._recompute_layouts(datas['l10'], build)
-    assert rec[13]['layout'] == 'columns', rec[13]
+    assert rec[13]['layout'] == 'text', rec[13]   # VIS-26 пакет 10: l10 пересобран — слайд 13 «4.1 Когда смотреть» (text)
 
 
 # ---------------------------------------------------------------- VIS-184: перевыгонка/эталоны/храповик
@@ -444,16 +444,27 @@ def test_vis184_boundaries_only_vis23_paths():
     rel10 = '1. Дизайн и анализ экспериментов/10. Futility-анализ/lecture.ipynb'
     base_nb = json.loads(_git_text(BASE, rel10))
     cur_nb = json.loads((ROOT / rel10).read_text(encoding='utf-8'))
-    assert len(base_nb['cells']) == len(cur_nb['cells'])
+    # VIS-26 пакет 10: 14 новых slides-only ячеек и аддитивные метки slideshow — состояние держит VIS-26-10;
+    # VIS-23-слой сверяем после снятия VIS-26-слоя.
+    def _vis26_10_core(nb):
+        out = copy.deepcopy(nb)
+        out['cells'] = [c for c in out['cells']
+                        if not str((c.get('metadata') or {}).get('id') or c.get('id') or '').startswith('vis26-10-')]
+        for c in out['cells']:
+            if isinstance(c.get('metadata'), dict):
+                c['metadata'].pop('slideshow', None)
+        return out
+    cur_nb_core = _vis26_10_core(cur_nb)
+    assert len(base_nb['cells']) == len(cur_nb_core['cells'])
     changed_cells = []
-    for b, h in zip(base_nb['cells'], cur_nb['cells']):
+    for b, h in zip(base_nb['cells'], cur_nb_core['cells']):
         if b != h:
             changed_cells.append(h.get('id') or (h.get('metadata') or {}).get('id'))
             diff = {k for k in set(b) | set(h) if b.get(k) != h.get(k)}
             assert diff <= {'source'}, (changed_cells[-1], diff)
             assert _sha_bytes(''.join(h['source']).encode('utf-8')) == VIS23_CELL_SHA
     assert changed_cells == ['l10-recursion-steps'], changed_cells
-    nb10_text = ''.join(next(c for c in cur_nb['cells'] if c.get('id') == 'l10-recursion-steps')['source'])
+    nb10_text = ''.join(next(c for c in cur_nb_core['cells'] if c.get('id') == 'l10-recursion-steps')['source'])
     assert 'figsize=(13.9, 4.5)' in nb10_text and 'figsize=(12.0, 4.5)' not in nb10_text
     # детекторы: путь вне whitelist; возврат figsize к VIS-17
     def allowed(p):

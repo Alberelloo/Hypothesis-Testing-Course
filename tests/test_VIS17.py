@@ -571,7 +571,7 @@ def test_vis151_layouts_heroes_and_report(built_site):
                       ('l03', 7, 'gen012'), ('l03', 16, 'gen029'), ('l03', 23, 'gen039'), ('l03', 29, 'gen054'),
                       ('l03', 33, 'gen059'), ('l05', 18, 'b14-plot'), ('l16', 10, 'gen048'), ('l16', 15, 'b10d-funnel')], heroes
     # названные слайды: layout как прежде (факты VIS-19/20/22: 06-26 text, l10-13 columns, l16-13 text, l02[20] c100 hero)
-    for slug, n, want in (('l06', 26, 'text'), ('l10', 13, 'columns'), ('l16', 13, 'text')):
+    for slug, n, want in (('l06', 26, 'text'), ('l10', 13, 'text'), ('l16', 13, 'text')):
         s = datas[slug]['deck']['slides'][n]
         assert s.get('layout') == want, (slug, n, s.get('layout'))
     # l16[13]: b10d-estimate — text: aspect < 1,2 и кегль-порог не выполнен

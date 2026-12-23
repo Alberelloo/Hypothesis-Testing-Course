@@ -917,7 +917,7 @@ def test_vis191_freshness_and_browser(built_site, facts25):
     assert {k: sum(1 for s in datas['l06']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 2, 'text': 25, 'columns': 0, 'hero': 0}
     assert len(datas['l02']['cells']) == 172
     assert sum(len(d['cells']) for d in datas.values()) == 1981
-    assert sum(1 for d in datas.values() for c in d['cells'] if c.get('slides_only')) == 196
+    assert sum(1 for d in datas.values() for c in d['cells'] if c.get('slides_only')) == 210
     assert sum(len(d['deck']['slides']) for d in datas.values()) == 493
     assert {k: sum(1 for s in datas['l07']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 2, 'text': 19, 'columns': 0, 'hero': 0}
     assert {k: sum(1 for s in datas['l09']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 2, 'text': 9, 'columns': 0, 'hero': 0}

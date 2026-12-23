@@ -360,7 +360,7 @@ def test_vis186_manifest_l02_fresh_only_chi2_changed():
             if old is not None:
                 assert (FIG / 'l02' / name).read_bytes() == old, rel
     for p in sorted(FIG.glob('*/manifest.json')):
-        if p.parent.name in ('l02', 'l01', 'l08', 'l15', 'p3', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09'):
+        if p.parent.name in ('l02', 'l01', 'l08', 'l15', 'p3', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10'):
             continue   # VIS-21: l01/l08/l15/p3 перевыгнаны; VIS-26: l03–l07 перевыгнаны штатно (состояние — tests/test_VIS26*.py)
         rel = p.relative_to(ROOT).as_posix()
         assert p.read_bytes() == _git_bytes(BASE, rel), rel
@@ -476,6 +476,8 @@ ALLOWED_RX = [
     r'^figures/l07/manifest\.json$',
     r'^1\. Дизайн и анализ экспериментов/09\.[^/]+/lecture\.ipynb$',
     r'^figures/l09/manifest\.json$',
+    r'^1\. Дизайн и анализ экспериментов/10\.[^/]+/lecture\.ipynb$',
+    r'^figures/l10/manifest\.json$',
     r'^docs/decisions/(?:0034-lecture-environment|0049-slides-only-layer)\.md$',
     r'^tests/(?:test_VIS09b|test_VIS09d|test_VIS09e|test_VIS11|test_VIS13|test_VIS19|test_VIS20|test_VIS28|test_ENV06|test_ENV40|test_ENV67|test_ENV31|test_ENV33|test_ENV57c)\.py$',
 ]

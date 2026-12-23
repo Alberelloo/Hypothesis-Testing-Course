@@ -685,7 +685,7 @@ def test_vis175_manifests_fresh_and_only_expected_changed():
     assert changed_int == ['gen105'], changed_int
     # 20 других занятий — манифесты byte-equal базе
     for p in sorted(FIG.glob('*/manifest.json')):
-        if p.parent.name in CELLS or p.parent.name in ('l03', 'l04', 'l05', 'l06', 'l07', 'l09'):
+        if p.parent.name in CELLS or p.parent.name in ('l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10'):
             continue   # VIS-26: l03–l07, l09 перевыгнаны штатно (состояние — tests/test_VIS26*.py)
         rel = p.relative_to(ROOT).as_posix()
         assert p.read_bytes() == _git_bytes(BASE, rel), rel
@@ -854,6 +854,8 @@ ALLOWED_RX = [
     r'^figures/l07/manifest\.json$',
     r'^1\. Дизайн и анализ экспериментов/09\.[^/]+/lecture\.ipynb$',
     r'^figures/l09/manifest\.json$',
+    r'^1\. Дизайн и анализ экспериментов/10\.[^/]+/lecture\.ipynb$',
+    r'^figures/l10/manifest\.json$',
     r'^docs/decisions/(?:0034-lecture-environment|0049-slides-only-layer)\.md$',
     r'^tests/(?:test_VIS09b|test_VIS09e|test_VIS11|test_VIS19|test_VIS20|test_VIS28)\.py$',
     r'^tests/(test_ENV01|test_AI_core_untouched|test_VIS21|test_VIS17|test_VIS18|test_VIS07|test_VIS08a|'

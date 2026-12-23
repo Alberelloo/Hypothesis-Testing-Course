@@ -162,7 +162,10 @@ def test_vis203_projection_green_without_run_outputs(monkeypatch, tmp_path):
     artifact = v27._l10_run_outputs()
     if original.is_file():
         # в рабочем дереве артефакт прогона есть — ветка сверки с ним жива и страж зелёный
-        assert isinstance(artifact, dict) and v27.L10_FIG_OUTPUT_INDEX in artifact
+        _raw = json.loads(original.read_text(encoding='utf-8'))
+        assert isinstance(artifact, dict) and (
+            v27.L10_FIG_OUTPUT_INDEX in artifact
+            or any(isinstance(c, dict) and c.get('cell_id') == v27.L10_FIG_OUTPUT_ID for c in _raw))
         v27.test_vis198_projection_only_outputs_ten_cells()
     else:
         assert artifact is None
@@ -172,7 +175,10 @@ def test_vis203_static_oracle_red_on_mutants(monkeypatch, tmp_path):
     """VIS-203.2: статический оракул закоммиченных outputs[33] l10 — sha256 PNG + строки Figure size; мутанты красные."""
     v27 = _load_v27()
     nb = json.loads((ROOT / L10_REL).read_text(encoding='utf-8'))
-    outs = copy.deepcopy(nb['cells'][v27.L10_FIG_OUTPUT_INDEX]['outputs'])
+    fig_cell = next(c for c in nb['cells']
+                     if (c.get('metadata') or {}).get('id') == v27.L10_FIG_OUTPUT_ID
+                     or c.get('id') == v27.L10_FIG_OUTPUT_ID)
+    outs = copy.deepcopy(fig_cell['outputs'])
     assert len(outs) == 4, [o.get('output_type') for o in outs]
     assert outs[0].get('output_type') == 'stream' and outs[0].get('name') == 'stdout'
     assert v27.l10_fig_output_problems(outs) == []

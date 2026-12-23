@@ -408,7 +408,7 @@ def test_vis197_reading_data_clean_and_summaries_kept(built_site):
     assert sum(l['deck_slides'] for l in lessons) == 493
     by = {l['slug']: l for l in lessons}
     assert (by['l02']['slides'], by['l02']['deck_slides']) == (30, 28)
-    assert (by['l10']['slides'], by['l10']['deck_slides']) == (25, 25)
+    assert (by['l10']['slides'], by['l10']['deck_slides']) == (25, 16)
     datas = _lesson_datas(env_dir, manifest)
     # в чтении по всем 24 занятиям — 0 шума VIS-197
     hits = []
@@ -417,25 +417,34 @@ def test_vis197_reading_data_clean_and_summaries_kept(built_site):
     assert hits == [], hits[:10]
     nb02 = json.loads((ROOT / L02_REL).read_text(encoding='utf-8'))
     nb10 = json.loads((ROOT / L10_REL).read_text(encoding='utf-8'))
-    assert len(nb02['cells']) == 172 and len(nb10['cells']) == 72
-    assert len(datas['l02']['cells']) == 172 and len(datas['l10']['cells']) == 72
+    assert len(nb02['cells']) == 172 and len(nb10['cells']) == 86
+    assert len(datas['l02']['cells']) == 172 and len(datas['l10']['cells']) == 86
     marked = sum(1 for c in nb02['cells'] if (c.get('metadata') or {}).get('slideshow'))
     assert marked == 64, marked
     # VIS-27 (форман): outputs l10-recursion-steps обновлены из run-outputs.json — в чтении они равны ноутбуку
-    by33 = next(c for c in datas['l10']['cells'] if c['i'] == L10_FIG_OUTPUT_INDEX)
+    by33 = next(c for c in datas['l10']['cells'] if c.get('id') == L10_FIG_OUTPUT_ID)
     assert by33.get('id') == L10_FIG_OUTPUT_ID
-    assert (by33.get('outputs') or []) == (nb10['cells'][L10_FIG_OUTPUT_INDEX].get('outputs') or [])
+    nb33 = next(c for c in nb10['cells']
+                if (c.get('metadata') or {}).get('id') == L10_FIG_OUTPUT_ID or c.get('id') == L10_FIG_OUTPUT_ID)
+    assert (by33.get('outputs') or []) == (nb33.get('outputs') or [])
     assert any('900x560' in _text((o.get('data') or {}).get('text/plain', '')) for o in by33['outputs'])
     # outputs целевых ячеек в чтении: счётчики/типы и дословное равенство выводам ноутбуков
     for slug, idxs in TARGETS.items():
         nb = nb02 if slug == 'l02' else nb10
         by_i = {c['i']: c for c in datas[slug]['cells']}
         for i, (cid, before, after, removed) in idxs.items():
-            cell = by_i[i]
+            if slug == 'l10':
+                # VIS-26 пакет 10: индексы l10 сдвинуты вставками 14 slides-only md — ищем по id
+                cell = next(c for c in datas['l10']['cells'] if c.get('id') == cid)
+                nb_cell = next(c for c in nb10['cells']
+                               if (c.get('metadata') or {}).get('id') == cid or c.get('id') == cid)
+            else:
+                cell = by_i[i]
+                nb_cell = nb['cells'][i]
             outs = cell.get('outputs') or []
             assert cell.get('id') == cid, (slug, i, cell.get('id'), cid)
             assert len(outs) == after, (slug, i, len(outs), after)
-            assert outs == (nb['cells'][i].get('outputs') or []), (slug, i, 'чтение != ноутбук')
+            assert outs == (nb_cell.get('outputs') or []), (slug, i, 'чтение != ноутбук')
             types = [(o.get('output_type'), o.get('name')) for o in outs]
             data_mimes = [sorted((o.get('data') or {}).keys()) for o in outs if o.get('output_type') in ('display_data', 'execute_result')]
             if slug == 'l02' and i in (99, 119, 128):
@@ -455,7 +464,12 @@ def test_vis197_reading_data_clean_and_summaries_kept(built_site):
     for slug in ('l02', 'l10'):
         by_i = {c['i']: c for c in datas[slug]['cells']}
         for i in TARGETS[slug]:
-            for o in by_i[i].get('outputs') or []:
+            if slug == 'l10':
+                cid = TARGETS[slug][i][0]
+                tcell = next(c for c in datas['l10']['cells'] if c.get('id') == cid)
+            else:
+                tcell = by_i[i]
+            for o in tcell.get('outputs') or []:
                 text_all += _text(o.get('text', '')) + _text((o.get('data') or {}).get('text/plain', ''))
     for tok in KEY_TOKENS:
         assert tok in text_all, tok
@@ -492,6 +506,12 @@ def test_vis198_projection_only_outputs_ten_cells():
         v30_cells = ({cid: rec for (k, cid), rec in ai.PINNED_EDITS_VIS30['cells'].items() if k == '02'}
                      if slug == 'l02' else {})
         cur = {**cur, 'cells': [c for c in cur['cells'] if _cid(c) not in v30_new]}
+        if slug == 'l10':
+            # VIS-26 пакет 10: снимаем 14 slides-only md и аддитивные метки slideshow — сверяем VIS-27-слой
+            cur['cells'] = [c for c in cur['cells'] if not str(_cid(c) or '').startswith('vis26-10-')]
+            for c in cur['cells']:
+                if isinstance(c.get('metadata'), dict):
+                    c['metadata'].pop('slideshow', None)
         assert len(base['cells']) == len(cur['cells']), (slug, len(base['cells']), len(cur['cells']))
         idxs = set(targets[slug])
         extra = {L10_FIG_OUTPUT_INDEX} if slug == 'l10' else set()
@@ -514,7 +534,14 @@ def test_vis198_projection_only_outputs_ten_cells():
                 problems = l10_fig_output_problems(h.get('outputs'))
                 assert problems == [], (slug, i, problems)
                 if run_outs is not None:
-                    assert h.get('outputs') == run_outs[i], (slug, i, 'outputs != run-outputs.json')
+                    # VIS-26 пакет 10: при наличии cell_id ищем запись по id (индексы артефакта могут
+                    # быть текущими 86-ячеечными); иначе — по индексу проекции
+                    _run_raw = json.loads(RUN_OUTPUTS.read_text(encoding='utf-8'))
+                    if any(isinstance(c, dict) and c.get('cell_id') for c in _run_raw):
+                        _by_id = {c['cell_id']: c.get('outputs') or [] for c in _run_raw}
+                        assert h.get('outputs') == _by_id.get(_cid(h)), (slug, i, 'outputs != run-outputs.json')
+                    else:
+                        assert h.get('outputs') == run_outs[i], (slug, i, 'outputs != run-outputs.json')
                 assert h.get('outputs') != b.get('outputs')
                 continue
             if i not in idxs:
@@ -630,7 +657,7 @@ def test_vis198_figures_report_manifests():
     assert changed_fig == sorted(['figures/l02/manifest.json',
                                   'figures/l16/manifest.json', 'figures/l03/manifest.json',
                                   'figures/l05/manifest.json', 'figures/l06/manifest.json',
-                                  'figures/l07/manifest.json', 'figures/l09/manifest.json', 'figures/l10/manifest.json',
+                                  'figures/l07/manifest.json', 'figures/l09/manifest.json',
                                   'figures/viz/preview.html'] + vis26_l01 + vis26_l04 + vis23_l10 + vis24_l02 + vis21), changed_fig
     # VIS-26 (пакет 3): manifest l03 перевыгнан штатно после правки ноутбука 03 — только notebook_sha256/cache_key
     m03 = json.loads((FIG / 'l03' / 'manifest.json').read_text(encoding='utf-8'))
@@ -811,15 +838,24 @@ def test_vis198_rebaseline_by_fact(built_site):
     assert len(v17.VIS17_CELL_SHA) == 8 and ('10', 'l10-recursion-steps') in v17.VIS17_CELL_SHA
     base10 = json.loads(_git_text(v17.START17, L10_REL))
     cur10 = json.loads((ROOT / L10_REL).read_text(encoding='utf-8'))
-    assert v17._notebook_diff_problems(base10, cur10, '10') == []
+
+    def _vis26_10_core(nb):
+        out = copy.deepcopy(nb)
+        out['cells'] = [c for c in out['cells'] if not str(_cid(c) or '').startswith('vis26-10-')]
+        for c in out['cells']:
+            if isinstance(c.get('metadata'), dict):
+                c['metadata'].pop('slideshow', None)
+        return out
+
+    assert v17._notebook_diff_problems(base10, _vis26_10_core(cur10), '10') == []
     mut = copy.deepcopy(cur10)
     c = next(c for c in mut['cells'] if _cid(c) == 'code-heatmap')
     c['source'] = c['source'] + ['\n# mutant']
-    assert v17._notebook_diff_problems(base10, mut, '10'), 'подмена source в VIS-27-ячейке l10 не поймана'
+    assert v17._notebook_diff_problems(base10, _vis26_10_core(mut), '10'), 'подмена source в VIS-27-ячейке l10 не поймана'
     mut2 = copy.deepcopy(cur10)
     c = next(c for c in mut2['cells'] if _cid(c) == 'code-heatmap')
     c['metadata'] = dict(c.get('metadata') or {}, mutant=True)
-    assert v17._notebook_diff_problems(base10, mut2, '10'), 'metadata в VIS-27-ячейке l10 не поймана'
+    assert v17._notebook_diff_problems(base10, _vis26_10_core(mut2), '10'), 'metadata в VIS-27-ячейке l10 не поймана'
 
 
 # ---------------------------------------------------------------- VIS-202: ре-бейзлайн не ослабил стражи
@@ -893,7 +929,7 @@ def test_vis202_rebaseline_kept_tests_and_detectors():
     # VIS09f: staticOutputs, 163 stream-слайда (VIS-26: 176; пакет 3 — l03 marked → −13), stream_l02/stream_l16, 2GdBVwDU2DAP, HTML 113/72
     src09 = (ROOT / 'tests/test_VIS09f.py').read_text(encoding='utf-8')
     for token in ('staticOutputs', "'stream_slides': len(stream_slides)", 'stream_l02', 'stream_l16',
-                  '2GdBVwDU2DAP', '!= 117', '!= 61', '!= 2', '!= 95', '!= 59', 'stream_l05', 'stream_l06',
+                  '2GdBVwDU2DAP', '!= 110', '!= 58', '!= 1', '!= 93', '!= 57', 'stream_l05', 'stream_l06',
                   'def test_inv_vis130_static_js_and_reading_unchanged',
                   'def test_inv_vis130_corpus_filter_facts'):
         assert token in src09, token

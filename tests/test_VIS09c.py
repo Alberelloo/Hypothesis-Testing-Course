@@ -945,7 +945,7 @@ def test_inv_vis80_ai_core_layer():
     roles = [r['slideshow']['slide_type'] for r in ai.PINNED_EDITS_VIS09C.values()]
     assert roles.count('slide') == 20 and roles.count('fragment') == 19
     # VIS-26: слой жив (пакеты 1–7 и 9), 05, 06 и 09 — не ADR_CORE (CORE_KEY), 07 — ADR_CORE
-    assert ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07', '09']
+    assert ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07', '09', '10']
     assert len(ai.PINNED_EDITS_VIS26['marks']) == 129 and len(ai.PINNED_EDITS_VIS26['new']) == 165
     assert '07' in ai.ADR_CORE and '07' in ai.CORE_KEYS
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '07') == 14
