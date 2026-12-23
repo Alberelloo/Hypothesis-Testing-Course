@@ -19,30 +19,80 @@
     "fragment": 8,
     "slides_only": 17,
     "deck_slides": 19,
-    "layouts": {"title": 2, "text": 17, "columns": 0, "hero": 0},
+    "layouts": {
+      "title": 2,
+      "text": 17,
+      "columns": 0,
+      "hero": 0
+    },
     "sections": 5,
     "reading_slides": 22,
     "toc_entries": 23,
     "toc_blocks": 12,
     "toc_required": 10,
     "read_digest": "1e592f7348fc96a1483f82ed88c49f6bcd5ebff9ddcf07c6adcc4dd62fb8e10b",
-    "corpus": {"reading": 512, "deck": 492, "cells": 2007, "marks": 438, "only": 236,
-               "layouts": {"title": 135, "text": 321, "columns": 17, "hero": 19}, "heroes": 19},
-    "layer": {"keys": 12, "marks": 147, "new": 191},
-    "adr": {"0047": 29, "0034": 22},
-    "manifest_l13": {"notebook_sha256": "eb8c08e79355da9972fb93181afd7090d8f2b1569a9d8f663d3f5f92bb69b30c",
-                     "cache_key": "4fa6cd639864dacc2de4eb7e94f3a7ec6f034dbf6dfa69f45820a17a2ba5e29f",
-                     "figures": 17, "interact": 1},
-    "chrome": {"over": [], "fill_debt": [3, 7, 8, 9, 10, 11, 13, 14, 16], "fill_min": 0.36, "shrunk_ok": {"1": "28px"},
-               "dots": 19, "minNonScript": 20, "bodyClientWidth": 1824}
+    "corpus": {
+      "reading": 512,
+      "deck": 492,
+      "cells": 2007,
+      "marks": 438,
+      "only": 236,
+      "layouts": {
+        "title": 135,
+        "text": 321,
+        "columns": 17,
+        "hero": 19
+      },
+      "heroes": 19
+    },
+    "layer": {
+      "keys": 12,
+      "marks": 147,
+      "new": 191
+    },
+    "adr": {
+      "0047": 29,
+      "0034": 22
+    },
+    "manifest_l13": {
+      "notebook_sha256": "eb8c08e79355da9972fb93181afd7090d8f2b1569a9d8f663d3f5f92bb69b30c",
+      "cache_key": "4fa6cd639864dacc2de4eb7e94f3a7ec6f034dbf6dfa69f45820a17a2ba5e29f",
+      "figures": 17,
+      "interact": 1
+    },
+    "chrome": {
+      "over": [],
+      "fill_debt": [
+        3,
+        7,
+        8,
+        9,
+        10,
+        11,
+        13,
+        14,
+        16
+      ],
+      "fill_min": 0.36,
+      "shrunk_ok": {
+        "1": "28px"
+      },
+      "dots": 19,
+      "minNonScript": 20,
+      "bodyClientWidth": 1824
+    }
   },
   "checks": {
     "pkg_test": "5 passed",
     "master_and_packages": "50 passed (not slow, not aggregator)",
     "ai_core_vis26_guards": "2 passed",
     "env_nodes": "84 passed + ENV16 2 passed + ENV01E 2 passed",
-    "known_preexisting_reds": ["test_VIS09f::test_inv_vis134", "test_VIS09e self-guard VIS26_12_BASE",
-                               "docker tests from .venv-tests", "VIS22/VIS25/VIS28 browser nodes"]
+    "known_preexisting_reds": [
+      "test_VIS09f::test_inv_vis134",
+      "test_VIS09e self-guard VIS26_12_BASE",
+      "docker tests from .venv-tests",
+      "VIS22/VIS25/VIS28 browser nodes"
+    ]
   },
-  "commit": null
+  "commit": "3cf4534a"
 }
