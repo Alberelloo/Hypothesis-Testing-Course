@@ -8798,7 +8798,11 @@ def test_neg_vis07_pinned_detectors(base, vis07_pristine, tmp_path):
 
         assert core(mut(lambda nb: None)) == [] and core(mut(lambda nb: None, rev=base)) == []
         errs = core(mut(lambda nb: _with_lines(_pinned_cell(nb, other), "\nновое слово\n")))
-        assert len(errs) == 1 and "source изменён вне чисел" in errs[0], (key, errs)
+        if key == '07':
+            # VIS-26, пакет 7: 07 — ядро ADR_CORE (строгая формулировка для markdown ядра)
+            assert len(errs) == 1 and "source изменён (ядро ADR_CORE, без допусков)" in errs[0], (key, errs)
+        else:
+            assert len(errs) == 1 and "source изменён вне чисел" in errs[0], (key, errs)
         errs = core(mut(lambda nb: _env42b_touch(_pinned_cell(nb, md_id))))
         assert len(errs) == 1 and f"запись {md_id}: source не совпадает с зарегистрированным {VIS07_TASK} (sha256)" in errs[0], \
             (key, errs)
@@ -8815,6 +8819,10 @@ def test_neg_vis07_pinned_detectors(base, vis07_pristine, tmp_path):
         errs_last = core(mut(lambda nb: nb["cells"].pop(ids.index(last_id))))
         if key == '06':
             assert errs_last == ['06: lecture.ipynb: запись vis26-06-conclusion: новая ячейка стоит не после l06-roi-result'], errs_last
+        elif key == '07':
+            # VIS-26, пакет 7: vis26-07-dont якорится на l07-s-cloud-result — после удаления последней VIS-07-ячейки
+            # критерий 1 видит нарушение якоря VIS-26 (l07-s-cloud-result отсутствует)
+            assert errs_last == ['07: lecture.ipynb: запись vis26-07-dont: новая ячейка стоит не после l07-s-cloud-result'], errs_last
         else:
             assert errs_last == [], errs_last   # проекция: пропажу видит защита слоя
         root = mut(lambda nb: nb["cells"].pop(ids.index(last_id)))

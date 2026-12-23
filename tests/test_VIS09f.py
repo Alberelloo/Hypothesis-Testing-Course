@@ -213,7 +213,8 @@ VIS09B_ALLOWED_FNS = {
     'fn:_cell_image_count', 'fn:_hero_slot_w', 'fn:_hero_data_problems', 'fn:_hero_svg_checks',
     'fn:_hero_svg_font_problems', 'fn:_svg_output_font',
     'fn:test_vis30_hero_conditions_on_built_data', 'fn:test_vis30_synthetic_layout_rules',
-    'fn:test_vis29_layouts_are_computed_on_build',   # VIS-26: l01 тоже marked (пакет 1)
+    'fn:test_vis29_layouts_are_computed_on_build',   # VIS-26: l01 тоже marked (пакет 1); l07 — пакет 7
+    'fn:_deck_cell_problems',   # VIS-30: slides-only (role=skip + slides_only=True) видна колоде — норма; VIS-26 пакет 7
     'fn:test_vis30_detector_mutant_hero_caught', 'fn:test_vis30_detector_hero_svg_font_below_n_is_caught',
     'fn:_vis73_static_problems', 'fn:_vis11_rebase_line', 'fn:_open_slide',
     # VIS-19: шкала 56/40/32/20/20, pad 48, 17 переменных, KaTeX = body, .mtight исключён из минимума,
@@ -238,6 +239,13 @@ VIS09C_ALLOWED_FNS = {
     'fn:test_inv_vis80_ai_core_layer', 'fn:test_inv_80_detector_ai_core_layer_non_additive_red',
     # VIS-26, пакет 3 (лекция 03, ядро): VIS-33 допускает состояние VIS-26 для 03 (строгий ADR_CORE)
     'fn:_core_bytes_problems', 'fn:test_inv_vis33_adr_core_untouched',
+    # VIS-30: slides-only слой — чтение = оригинальные ноутбуки; VIS-26 пакет 7: 07 — marked, VIS33 для 07
+    # сверяется с состоянием до VIS-26 (VIS26_07_BASE)
+    'fn:_strip_slideshow', 'fn:_vis32_reading_problems', 'fn:_vis83_reading_problems',
+    'fn:test_inv_32_detector_reading_change_and_skip_caught',
+    'fn:test_inv_vis32_markup_does_not_change_reading',
+    'fn:test_inv_vis83_corpus_reading_independent_of_labels',
+    'var:VIS26_07_BASE',
     'var:PILOT_DECK', 'var:DECK_SLIDES_TOTAL', 'var:ROUND3_CLOSING',
     'var:PILOT_READING', 'var:READING_SLIDES',   # VIS-20: чтение 02/16 — 30/18
     # VIS-16: перевыгонка кеглей фигур — sha эталонов и инструмента (значения из манифестов)
@@ -538,8 +546,8 @@ def _vis130_data_problems(datas):
                 empty_after.append(slide_key)
     stream_slides = sorted(set(stream_slides))
     er_any_tp_slides = sorted(set(er_any_tp_slides))
-    if len(stream_slides) != 134:
-        problems.append(f'stream-слайдов по корпусу {len(stream_slides)}, ожидалось 134')
+    if len(stream_slides) != 125:
+        problems.append(f'stream-слайдов по корпусу {len(stream_slides)}, ожидалось 125')
     if len(er_any_tp_slides) != 67:
         problems.append(f'слайдов с execute_result text/plain {len(er_any_tp_slides)}, ожидалось 67')
     if len(er_only_tp) != 2:
@@ -577,6 +585,10 @@ def _vis130_data_problems(datas):
     got06 = sorted(n for s, n in stream_slides if s == 'l06')
     if got06 != []:
         problems.append(f'06 stream-слайды {got06} != [] (marked-колода)')
+    # VIS-26 пакет 7: у l07 (marked-колода) stream-слайдов нет — в колоде 07 нет code-ячеек
+    got07 = sorted(n for s, n in stream_slides if s == 'l07')
+    if got07 != []:
+        problems.append(f'07 stream-слайды {got07} != [] (marked-колода)')
     # outputs данных 02/16 сохранены (2GdBVwDU2DAP: stream + execute_result text/plain)
     cell37 = next((c for c in datas['l02']['cells'] if c.get('id') == '2GdBVwDU2DAP'), None)
     if cell37 is None:
@@ -597,7 +609,7 @@ def _vis130_data_problems(datas):
         'html_outputs_on_slides': html_on_slides,
         'html_slides_on': len(html_slides),
         'stream_l02': got02, 'stream_l16': got16, 'stream_l03': got03, 'stream_l04': got04,
-        'stream_l05': got05, 'stream_l06': got06,
+        'stream_l05': got05, 'stream_l06': got06, 'stream_l07': got07,
     }
 
 
@@ -661,10 +673,11 @@ def test_inv_vis130_corpus_filter_facts(built_site):
     problems, facts = _vis130_data_problems(datas)
     _save_fact('stream-data-facts.json', facts)
     assert problems == [], problems
-    assert facts['stream_slides'] == 134 and facts['execute_result_text_plain_slides'] == 67
+    assert facts['stream_slides'] == 125 and facts['execute_result_text_plain_slides'] == 67
     assert facts['execute_result_only_text_plain'] == 2
     assert facts['html_outputs_on_slides'] == 101 and facts['html_slides_on'] == 65
     assert facts['stream_l06'] == [] and facts['stream_l05'] == [] and facts['stream_l04'] == []
+    assert facts['stream_l07'] == []
     print('VIS-130 data facts:', facts)
 
 
@@ -1178,7 +1191,7 @@ def test_inv_vis133_hero_formula_and_corpus(built_site):
                 heroes.append((slug, s['n']))
     assert heroes == [('l01', 9), ('l01', 11), ('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l03', 7), ('l03', 16), ('l03', 23), ('l03', 29), ('l03', 33), ('l05', 18), ('l16', 10), ('l16', 15)], \
         f'hero в корпусе — VIS-26 19 героев, а получено {heroes}'
-    assert layouts == {'title': 161, 'columns': 32, 'text': 297, 'hero': 19}, layouts
+    assert layouts == {'title': 151, 'columns': 30, 'text': 308, 'hero': 19}, layouts
     # по замороженному правилу PRE-VIS19 героев 7 (VIS-26: l01[15] c новой схемой); переезд — 6 слайдов
     old_heroes = sorted(_old_rule_heroes(datas, tokens))
     assert old_heroes == [('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 9), ('l16', 10)], \
@@ -2351,7 +2364,7 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
     # VIS-17: ноутбуки 06/10/17 изменены ячейками VIS-17 (состояние и границы держит tests/test_VIS17.py VIS-154)
     vis17_pilots = {next(COURSE.glob(k + '*/lecture.ipynb')).relative_to(ROOT).as_posix() for k in ('10', '17')}
     vis26_pilots = {next(COURSE.glob(k + '*/lecture.ipynb')).relative_to(ROOT).as_posix()
-                    for k in ('01', '16', '03', '04', '05', '06')}   # VIS-26: пакет 1 — 01, 2 — 16, 3 — 03, 4 — 04, 5 — 05, 6 — 06
+                    for k in ('01', '16', '03', '04', '05', '06', '07')}   # VIS-26: пакет 1 — 01, 2 — 16, 3 — 03, 4 — 04, 5 — 05, 6 — 06, 7 — 07
     vis21_pilots = {next(COURSE.glob(k + '*/lecture.ipynb')).relative_to(ROOT).as_posix()
                     for k in ('08', '15')} | {next(COURSE.glob('П3*/practice.ipynb')).relative_to(ROOT).as_posix()}
     # VIS-21: ноутбуки 08/15/П3 изменены source-ячейками (чернила аннотаций) — границы держит tests/test_VIS21.py
@@ -2389,7 +2402,7 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
         r'^(?:specs/VIS-26.*\.md$|tests/test_VIS26.*\.py$'
         r'|reports/(?:coder|tester|reviewer)-VIS-26.*\.md$|reports/cycles/VIS-26.*\.json$'
         r'|1\. Дизайн и анализ экспериментов/01\.[^/]+/lecture\.ipynb$'
-        r'|figures/l01/|figures/viz/preview\.html$|reports/viz-figures\.json$'
+        r'|figures/l01/|figures/l07/manifest\.json$|figures/viz/preview\.html$|reports/viz-figures\.json$'
         r'|tests/fixtures/viz-figures-baseline\.json$'
         r'|docs/decisions/(?:0047-visual-language|0034-lecture-environment|0048-slide-rules)\.md$'
         r'|tests/(?:test_AI_core_untouched|test_ENV40|test_VIS09c|test_VIS09d|test_VIS09e|test_VIS09f|test_VIS11|test_VIS16|test_VIS17|test_VIS18|test_VIS19|test_VIS20|test_VIS22|test_VIS25|test_VIS27|test_VIS28|test_VIS06|test_VIS07|test_VIS136|test_VIS13|test_VIS15|test_VIS08a|test_ENV31|test_VIZ_figures|allowlist_registry|_facts)\.py$'
@@ -2464,8 +2477,8 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
             assert base is not None
             assert hashlib.sha256(base).hexdigest() != hashlib.sha256(path.read_bytes()).hexdigest(), \
                 (key, 'VIS-17 не изменил ноутбук')
-        elif key in ('01', '03', '04', '05', '06'):
-            # VIS-26 (пакет 1 — 01, 3 — 03, 4 — 04, 5 — 05, 6 — 06): ноутбук изменён слоем PINNED_EDITS_VIS26 — не равен PRE_F2
+        elif key in ('01', '03', '04', '05', '06', '07'):
+            # VIS-26 (пакет 1 — 01, 3 — 03, 4 — 04, 5 — 05, 6 — 06, 7 — 07): ноутбук изменён слоем PINNED_EDITS_VIS26 — не равен PRE_F2
             base = _git_bytes(f'{PRE_F2}:{rel}')
             assert base is not None
             assert hashlib.sha256(base).hexdigest() != hashlib.sha256(path.read_bytes()).hexdigest(), \

@@ -69,6 +69,7 @@ REPORT_PATH = ROOT / 'reports' / 'viz-figures.json'
 
 PILOTS = {'02': 'l02', '16': 'l16'}          # зеркало specs/VIS-09c.md Т.2/Т.4
 PILOT_SLUGS = ('l02', 'l16')
+VIS26_07_BASE = '6464642b'   # HEAD перед VIS-26, пакет 7 (состояние 07 до 19 slides-only md и 14 меток)
 ALL_LESSONS = 24
 READING_SLIDES = __import__('_facts').corpus()['reading_slides']   # VIS-18: модель сборки, не литерал
 PILOT_READING = __import__('_facts').corpus()['pilot_reading']
@@ -412,11 +413,11 @@ def test_inv_32_detector_reading_change_and_skip_caught():
 
 def _core_bytes_problems(ai, start):
     """VIS-33: ноутбуки ядра ADR (03/07/12/15/П1/П2) байт-равны базе 09c (START); разметки/notes в них нет.
-    VIS-26 (пакет 3): для ядра 03 допускается ровно зарегистрированное состояние слоя VIS-26 — существующие 71
-    ячейка: cell_type/id/execution_count/не-code outputs равны базе AI-04, source байт-в-байт состоянию до VIS-26
+    VIS-26 (пакеты 3 и 7): для ядра 03/07 допускается ровно зарегистрированное состояние слоя VIS-26 — существующие
+    ячейки (71 у 03; 53 у 07): cell_type/id/execution_count/не-code outputs равны базе AI-04, source байт-в-байт состоянию до VIS-26
     (база или зарегистрированные старшие слои; строгий ADR_CORE-режим `ai._vis26_source_ok`), metadata = база +
     ровно 21 метка VIS-26; 25 новых md — по записи `PINNED_EDITS_VIS26['new']`; прочих меток/notes/skip нет.
-    Остальные ядра (07/12/15/П1/П2) — прежняя строгость байт-равенства START."""
+    Остальные ядра (12/15/П1/П2) — прежняя строгость байт-равенства START."""
     problems = []
     for key in ai.ADR_CORE:
         folder = next(p for p in COURSE.iterdir() if p.is_dir() and p.name.split('. ', 1)[0] == key)
@@ -426,10 +427,15 @@ def _core_bytes_problems(ai, start):
         if base_bytes is None:
             problems.append(f'{rel}: нет в базе {start}')
             continue
-        if key == '03':
+        if key in ('03', '07'):
             nb = json.loads(nb_path.read_text(encoding='utf-8'))
-            new = ai._pinned_vis26_new_cells('03')
-            b_nb = ai._base_nb(ai.resolve_base(), rel)
+            new = ai._pinned_vis26_new_cells(key)
+            if key == '07':
+                # 07 до VIS-26 — не база AI-04 (d74dd70, 49 ячеек), а состояние после VIS-07/ENV-67 (53 ячейки):
+                # слой VIS-26 добавляет 19 slides-only md и 14 меток; старшие слои — байт-в-байт.
+                b_nb = json.loads(_git('show', f'{VIS26_07_BASE}:{rel}').decode('utf-8'))
+            else:
+                b_nb = ai._base_nb(ai.resolve_base(), rel)
             h_cells = [c for c in nb['cells'] if ai._cell_id(c) not in new]
             if len(h_cells) != len(b_nb['cells']):
                 problems.append(f'{rel}: базовая часть {len(h_cells)} ячеек != {len(b_nb["cells"])}')
@@ -437,9 +443,9 @@ def _core_bytes_problems(ai, start):
                 for i, (b, h) in enumerate(zip(b_nb['cells'], h_cells)):
                     cid = ai._cell_id(b)
                     rid = cid if cid else f'#{i}'
-                    rec = ai._pinned_vis26_cell_rec('03', i, cid)
-                    if not ai._vis26_source_ok('03', rid, b, h, True):
-                        problems.append(f'{rel}: ячейка {i} ({cid}): source ядра 03 не байт-в-байт состоянию до VIS-26')
+                    rec = ai._pinned_vis26_cell_rec(key, i, cid)
+                    if not ai._vis26_source_ok(key, rid, b, h, True):
+                        problems.append(f'{rel}: ячейка {i} ({cid}): source ядра {key} не байт-в-байт состоянию до VIS-26')
                     if (h.get('metadata') or {}) != ai._vis26_expected_meta(b, rec):
                         problems.append(f'{rel}: ячейка {i} ({cid}): metadata не база + зарегистрированная метка VIS-26')
                     for k in ('cell_type', 'id', 'execution_count'):
@@ -447,7 +453,7 @@ def _core_bytes_problems(ai, start):
                             problems.append(f'{rel}: ячейка {i} ({cid}): {k} изменён')
                     if b.get('cell_type') != 'code' and b.get('outputs') != h.get('outputs'):
                         problems.append(f'{rel}: ячейка {i} ({cid}): outputs markdown изменён')
-            problems += ai._pinned_vis26_new_cell_errors(rel, '03', nb, new)
+            problems += ai._pinned_vis26_new_cell_errors(rel, key, nb, new)
             for i, c in enumerate(nb['cells']):
                 sw = (c.get('metadata') or {}).get('slideshow')
                 if sw is not None and sw.get('slide_type') not in ('slide', 'fragment'):
@@ -585,7 +591,7 @@ def _vis77_problems(manifest, datas, stdout):
         if data.get('schema_version') != 2:
             problems.append(f'{slug}: data.schema_version={data.get("schema_version")!r}')
         deck = data.get('deck') or {}
-        if slug in PILOT_SLUGS or slug in ('l01', 'l03', 'l04', 'l05', 'l06'):   # VIS-26: l01, l03, l04, l05, l06 — marked-колоды
+        if slug in PILOT_SLUGS or slug in ('l01', 'l03', 'l04', 'l05', 'l06', 'l07'):   # VIS-26: l01, l03–l07 — marked-колоды
             if deck.get('split') != 'marked':
                 problems.append(f'{slug}: split={deck.get("split")!r}, ожидалось marked')
             if deck.get('draft') is not False:
@@ -652,8 +658,8 @@ def test_inv_77_detector_mutants_marked_draft_schema_caught(built_site):
     bad['l02']['deck']['draft'] = True
     assert _vis77_problems(manifest, bad, stdout)
     bad = copy.deepcopy(datas)
-    bad['l07']['deck']['split'] = 'marked'      # l07 — заведомо auto-лекция (l06 стал marked в пакете 6)
-    bad['l07']['deck']['draft'] = False
+    bad['l08']['deck']['split'] = 'marked'      # l08 — заведомо auto-лекция (l07 стал marked в пакете 7)
+    bad['l08']['deck']['draft'] = False
     assert _vis77_problems(manifest, bad, stdout)
     bad_m = copy.deepcopy(manifest)
     bad_m['schema_version'] = 3
@@ -926,9 +932,12 @@ def test_inv_vis80_ai_core_layer():
     assert len(ai.PINNED_EDITS_VIS09C) == 39
     roles = [r['slideshow']['slide_type'] for r in ai.PINNED_EDITS_VIS09C.values()]
     assert roles.count('slide') == 20 and roles.count('fragment') == 19
-    # VIS-26: слой жив (пакеты 1–6), 05 и 06 — не ADR_CORE (CORE_KEY)
-    assert ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06']
-    assert len(ai.PINNED_EDITS_VIS26['marks']) == 95 and len(ai.PINNED_EDITS_VIS26['new']) == 123
+    # VIS-26: слой жив (пакеты 1–7), 05 и 06 — не ADR_CORE (CORE_KEY), 07 — ADR_CORE
+    assert ai.VIS26_KEYS == ['01', '16', '03', '04', '05', '06', '07']
+    assert len(ai.PINNED_EDITS_VIS26['marks']) == 109 and len(ai.PINNED_EDITS_VIS26['new']) == 142
+    assert '07' in ai.ADR_CORE and '07' in ai.CORE_KEYS
+    assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '07') == 14
+    assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '07') == 19
     assert '05' in ai.CORE_KEYS and '05' not in ai.ADR_CORE
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '05') == 19
     assert sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '05') == 21

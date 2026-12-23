@@ -419,7 +419,9 @@ def test_inv_123_titles_and_sources_unchanged(built_site):
     # 16-14 вторая часть b10d-estimate-res-md-2 — fragment-список тезисов; 16-15 — hero «Эффект малых исследований»
     cells02 = {c['id']: c for c in datas['l02']['cells']}
     cells16 = {c['id']: c for c in datas['l16']['cells']}
-    assert cells02['c110']['source'].lstrip('\n').startswith('### Итоги: от бизнес-гипотезы к обоснованному решению')
+    # VIS-30: текст чтения 02 возвращён к базе — оригинал c110 «### Итоги» (тезис-клон vis30-02-t-c110 даёт
+    # заголовок колоды «Итоги: от бизнес-гипотезы к обоснованному решению», слайд 27)
+    assert cells02['c110']['source'].lstrip('\n').startswith('### Итоги')
     assert cells16['b10d-estimate-res-md']['source'].lstrip('\n').startswith('### Что получилось')
     assert datas['l02']['deck']['slides'][27]['title'] == 'Итоги: от бизнес-гипотезы к обоснованному решению'
     assert datas['l16']['deck']['slides'][14]['title'] == 'Что получилось'
@@ -1721,7 +1723,8 @@ _VIS09B_ALLOWED_FNS = {
     'fn:_cell_image_count', 'fn:_hero_slot_w', 'fn:_hero_data_problems', 'fn:_hero_svg_checks',
     'fn:_hero_svg_font_problems', 'fn:_svg_output_font',
     'fn:test_vis30_hero_conditions_on_built_data', 'fn:test_vis30_synthetic_layout_rules',
-    'fn:test_vis29_layouts_are_computed_on_build',   # VIS-26: l01 тоже marked (пакет 1)
+    'fn:test_vis29_layouts_are_computed_on_build',   # VIS-26: l01 тоже marked (пакет 1); l07 — пакет 7
+    'fn:_deck_cell_problems',   # VIS-30: slides-only (role=skip + slides_only=True) видна колоде — норма; VIS-26 пакет 7
     'fn:test_vis30_detector_mutant_hero_caught', 'fn:test_vis30_detector_hero_svg_font_below_n_is_caught',
     'fn:_vis73_static_problems', 'fn:_vis11_rebase_line', 'fn:_open_slide',
     # VIS-19: шкала 56/40/32/20/20, pad 48, 17 переменных, KaTeX = body, .mtight исключён из минимума,
@@ -1777,6 +1780,13 @@ _VIS09C_ALLOWED_FNS = {
     # VIS-82 — героев 18 (+l03[7,16,23,29,33])
     'fn:_core_bytes_problems',
     'fn:test_inv_vis33_adr_core_untouched',
+    # VIS-30: slides-only слой — чтение = оригинальные ноутбуки (skip-ячейки не видны чтению, видны колоде);
+    # VIS-26 пакет 7: 07 — marked-колода; VIS33 для 07 сверяется с состоянием до VIS-26 (VIS26_07_BASE)
+    'fn:_strip_slideshow', 'fn:_vis32_reading_problems', 'fn:_vis83_reading_problems',
+    'fn:test_inv_32_detector_reading_change_and_skip_caught',
+    'fn:test_inv_vis32_markup_does_not_change_reading',
+    'fn:test_inv_vis83_corpus_reading_independent_of_labels',
+    'var:VIS26_07_BASE',
     'fn:test_inv_vis82_hero_requires_svg_font_at_least_n',
     'var:PILOT_DECK', 'var:PILOT_READING', 'var:DECK_SLIDES_TOTAL', 'var:ROUND3_CLOSING', 'var:READING_SLIDES',
     # VIS-16: перевыгонка кеглей фигур — sha эталонов и инструмента (значения из манифестов)
@@ -1936,10 +1946,12 @@ def test_inv_127_guards_not_weakened(built_site):
     mut_d = cur_d.replace('def _vis101_problems(js):', 'def _vis101_problems(js):  # mutant', 1)
     assert mut_d != cur_d
     assert _vis09d_guard_problems(mut_d, base_d), 'правка защищённой VIS-101 не поймана'
-    mut_c = cur_c.replace('def _vis83_reading_problems(build, nb_plain, variants, expected_slides):',
-                          'def _vis83_reading_problems(build, nb_plain, variants, expected_slides):  # mutant', 1)
+    # VIS-30/07: _vis83_reading_problems — в allowlist (VIS-30 перестроил чтение печати/подписей); для детектора
+    # берём защищённую (не allowlist) функцию VIS-31, меняя только её сигнатуру-комментарий.
+    mut_c = cur_c.replace('def _vis31_problems(slug, data, nb, env_dir):',
+                          'def _vis31_problems(slug, data, nb, env_dir):  # mutant', 1)
     assert mut_c != cur_c
-    assert _vis09c_guard_problems(mut_c, base_c), 'правка VIS-83 не поймана'
+    assert _vis09c_guard_problems(mut_c, base_c), 'правка VIS-31 (защищённой) не поймана'
     mut_b = cur_b.replace('def test_vis35_button_key_switch_and_static_reading():',
                           'def test_vis35_button_key_switch_and_static_reading():  # mutant', 1)
     assert mut_b != cur_b
