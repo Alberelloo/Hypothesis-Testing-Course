@@ -969,6 +969,12 @@ def test_inv_vis148_boundaries_and_frozen_areas():
             end28 = _git('show', f'{END28}:{rel}')
             assert end28 is not None and cur.is_file() and cur.read_bytes() == end28, rel
             continue
+        if rel == 'site/build_site.py':
+            # README-PR (0976e11/cb3676e): принятый слой ссылок/экспорта README (как в test_VIS25/26/30) — снимок
+            # cb3676e; любая правка сверх этого снимка — красная. VIS-23: тест VIS-153 вызывает VIS-148, факт по факту.
+            snap = _git('show', f'cb3676e:{rel}')
+            assert snap is not None and cur.is_file() and cur.read_bytes() == snap, rel
+            continue
         assert cur.is_file() and _equal_base_bytes(rel, cur.read_bytes()), rel
     # новых файлов в замороженных областях нет (кроме ignored и путей VIS-19)
     status = (_git('status', '--porcelain', '--', *frozen_prefixes) or b'').decode('utf-8').splitlines()

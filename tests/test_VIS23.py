@@ -345,7 +345,7 @@ ALLOWED_RX = [
     r'^reports/(coder|tester|reviewer)-VIS-23.*\.md$',
     r'^reports/cycles/VIS-23.*\.json$',
     r'^tests/allowlist_registry\.py$', r'^tests/test_ENV01\.py$',
-    r'^tests/test_VIS17\.py$', r'^tests/test_VIS18\.py$', r'^tests/test_VIS22\.py$',
+    r'^tests/test_VIS17\.py$', r'^tests/test_VIS18\.py$', r'^tests/test_VIS22\.py$', r'^tests/test_VIS16\.py$',
     r'^tests/test_VIS25\.py$', r'^tests/test_VIS26\.py$', r'^tests/test_VIS26_01\.py$',
     r'^tests/test_VIS26_03\.py$', r'^tests/test_VIS26_04\.py$', r'^tests/test_VIS26_05\.py$',
     r'^tests/test_VIS26_06\.py$', r'^tests/test_VIS26_16\.py$', r'^tests/test_VIS27\.py$',
