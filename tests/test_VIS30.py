@@ -75,9 +75,9 @@ VIS30_ENV = ['env/build.py', 'env/js/deck.js']
 BASES = {'02': '65f83cd', '01': '09611a2', '16': '8a783ff', '03': 'da80e9c',
          '04': '65ee7be', '05': '651e1b7', '06': 'b1e20cc'}
 MARKS = {'02': 64, '01': 52, '16': 38, '03': 46, '04': 35, '05': 40, '06': 43}
-REPORT_SHA = 'cbbe2ed3de0a388f8e7a4c10b9810e915d3e1b9445799ba3c4b091e072e4e36b'
+REPORT_SHA = '13adc36a4a315d5f1553d9e7e1e6738db7db101ba3634bbfc0ab16cc0a3b4468'
 PREVIEW_SHA = 'd19993bcdfb74d4e0a1f10a78f35600e6da8dbea44c5bbd1500ae7d07adb829d'
-REPORT_FP = '8b878a4b34bb915c6fcba4195a62123940be30bb9ae958aab417dd226e66caa8'
+REPORT_FP = '5828b093fd8dac4adf51c0553f212057dbda31b2a7f348e33116aca7671a5885'
 
 
 def _mod(name, path):
@@ -537,7 +537,7 @@ def test_vis207_data_and_filters(built_env):
 def test_vis208_cascade_layers_boundaries(built_env):
     """VIS-208: VIS26_DONE/DEBT прежние, _vis26_problems пуст (18/18 алиасов 02), слои VIS-25 0/16/22,
     VIS-26 0/95/123, VIS-30 24/24/23, INSERTED_CELL_IDS +23; 7 ноутбуков изменены, 17 прочих нет; ядра не тронуты;
-    манифесты — только sha/cache/тайминги, фигуры byte-equal; ADR 47 рев.23, 34 рев.17, 0049 есть; реестр 494 (VIS-29: +3 rx)/блок
+    манифесты — только sha/cache/тайминги, фигуры byte-equal; ADR 47 рев.23, 34 рев.17, 0049 есть; реестр 498 (VIS-29: +3 rx)/блок
     VIS-30 13 rx; отчёт/превью sha и fingerprint, preview_problems == []; ратификация viz-figures-config; неослабление."""
     _, manifest, datas = built_env
     v = _v26()
@@ -606,7 +606,11 @@ def test_vis208_cascade_layers_boundaries(built_env):
     assert README_PR_LEC in changed_lec and (ROOT / README_PR_LEC).read_bytes() == subprocess.run(
         ['git', 'show', 'cb3676e:' + README_PR_LEC], cwd=ROOT, capture_output=True).stdout
     changed_lec = [x for x in changed_lec if x != README_PR_LEC]
-    assert sorted(changed_lec) == want_lec, changed_lec
+    # VIS-23: в диффе от dd16765 появилась лекция 10 — изменён только source-ячейки l10-recursion-steps (figsize);
+    # ожидание расширено ровно этим путём (проверка содержания — tests/test_VIS23.py).
+    VIS23_LEC = '1. Дизайн и анализ экспериментов/10. Futility-анализ/lecture.ipynb'
+    assert VIS23_LEC in changed_lec
+    assert sorted(x for x in changed_lec if x != VIS23_LEC) == want_lec, changed_lec
     assert not any('practice.ipynb' in x for x in changed_lec)
     frozen = [x for x in _git('diff', '--name-only', 'dd16765', '--', 'course_viz', 'design', 'site',
                               'figures/runner.py', 'figures/build.py', 'specs/VIS-19.md', 'specs/VIS-20.md',
@@ -653,11 +657,11 @@ def test_vis208_cascade_layers_boundaries(built_env):
     # ADR и документация
     import _facts
     assert _facts.adr_revision(47) == 23 and _facts.adr_revision(34) == 17
-    # реестр белого списка: блок VIS-30 — 13 rx, реестр 494 (VIS-29: +3 rx), порядок VIS-26 → VIS-30 → VIS-29 → VIS-18
+    # реестр белого списка: блок VIS-30 — 13 rx, реестр 498 (VIS-29: +3 rx), порядок VIS-26 → VIS-30 → VIS-29 → VIS-18
     import allowlist_registry as reg
-    assert len(reg.flatten()) == 494
+    assert len(reg.flatten()) == 498
     assert len(reg.block_rx('VIS-30')) == 13
-    assert reg.block_names()[-4:] == ('VIS-26', 'VIS-30', 'VIS-29', 'VIS-18'), reg.block_names()[-4:]
+    assert reg.block_names()[-5:] == ('VIS-26', 'VIS-30', 'VIS-29', 'VIS-23', 'VIS-18'), reg.block_names()[-5:]
     # ратификация (b189c01): узкое исключение paragraph_exceptions для vis25-02-fig-criterion (l02)
     cfg = json.loads((TESTS / 'viz-figures-config.json').read_text(encoding='utf-8'))
     exc = [e for e in cfg.get('paragraph_exceptions', []) if e.get('cell') == 'vis25-02-fig-criterion']

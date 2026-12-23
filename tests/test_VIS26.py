@@ -707,7 +707,7 @@ def _vis195_problems(figbuild, facts, report, viz):
                                 'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
                                 'interact_ref_svg': 25, 'svg_files': 1262}:
         problems.append(f'отчёт totals: {report.get("totals")}')
-    if (report.get('violations') or {}).get('aspect_non_d3') != {'static': 141, 'interact': 375}:
+    if (report.get('violations') or {}).get('aspect_non_d3') != {'static': 140, 'interact': 375}:
         problems.append(f'отчёт aspect_non_d3: {(report.get("violations") or {}).get("aspect_non_d3")}')
     if report.get('fingerprint') != _viz_fp(viz):
         problems.append('fingerprint отчёта != пересчёту')
@@ -717,7 +717,7 @@ def _vis195_problems(figbuild, facts, report, viz):
 def test_vis195_master_production(built_site):
     """VIS-195: свежесть манифестов DONE (02, 01, 16, 03, 04, 05, 06), tool_sha256 прежний, слой VIS-26 жив и покрывает
     изменения, ADR 0047 рев.22 / 0034 рев.16 / 0048 + VIS-26 (пакеты 1–6), allowlist VIS-26 (478 строк),
-    отчёт 212/206/…/1262, aspect 141/375."""
+    отчёт 212/206/…/1262, aspect 140/375."""
     import _facts
     import allowlist_registry as reg
     figbuild = _mod('fig_build_vis26_195', FIG / 'build.py')
@@ -743,7 +743,7 @@ def test_vis195_master_production(built_site):
     assert ai.core_files_errors(ai.resolve_base(), ROOT, keys=['06']) == []
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 494   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
+    assert len(reg.flatten(reg.BLOCKS)) == 498   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
     # детекторы: подмена манифеста, отчёта, ревизии
     man = json.loads((FIG / 'l01' / 'manifest.json').read_text(encoding='utf-8'))
     bad = copy.deepcopy(man)
@@ -858,7 +858,7 @@ def test_vis196_master_boundaries(built_site):
         'tests/test_VIZ_figures.py', 'tests/test_ENV06.py', 'tests/test_ENV67.py',
         # VIS-30 (specs/VIS-30.md §10.3): новый тест, viz-конфиг (абзац после slides-only схемы), прочие узлы — ниже
         'tests/test_VIS30.py', 'tests/viz-figures-config.json',
-        # VIS-29: новый тест (VIS-203…205) и синтетика VIS-204 в тестах-стражах ENV-33/ENV-57c; реестр 494
+        # VIS-29: новый тест (VIS-203…205) и синтетика VIS-204 в тестах-стражах ENV-33/ENV-57c; реестр 498
         'tests/test_VIS29.py', 'tests/test_ENV33.py', 'tests/test_ENV57c.py',
         # README-PR (0976e11..cb3676e, принятый слой вне VIS-26): тесты слоя README/сайт/тиры — вне пакетов VIS-26
         'tests/test_B02.py', 'tests/test_B03.py', 'tests/test_B07a.py', 'tests/test_B08.py', 'tests/test_B13_P5.py',

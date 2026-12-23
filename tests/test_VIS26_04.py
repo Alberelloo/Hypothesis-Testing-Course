@@ -318,9 +318,9 @@ def _unshift_str(s):
 
 # Круг 2 (уточнение формана №2): отчёт и preview пересобраны штатно по новому манифесту l04
 # (fingerprint 8b878a4b…caa8; ссылки preview — на фактические c8/c60/c97). Проверки строгие, без нормализации имён.
-REPORT_SHA = 'cbbe2ed3de0a388f8e7a4c10b9810e915d3e1b9445799ba3c4b091e072e4e36b'
+REPORT_SHA = '13adc36a4a315d5f1553d9e7e1e6738db7db101ba3634bbfc0ab16cc0a3b4468'
 PREVIEW_SHA = 'd19993bcdfb74d4e0a1f10a78f35600e6da8dbea44c5bbd1500ae7d07adb829d'
-REPORT_FP = '8b878a4b34bb915c6fcba4195a62123940be30bb9ae958aab417dd226e66caa8'
+REPORT_FP = '5828b093fd8dac4adf51c0553f212057dbda31b2a7f348e33116aca7671a5885'
 
 
 def _viz_fp(viz):
@@ -685,7 +685,7 @@ def test_vis194_04_texts_composition_figures(built_site):
     assert report['totals'] == {'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206,
                                 'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
                                 'interact_ref_svg': 25, 'svg_files': 1262}, report['totals']
-    assert (report.get('violations') or {}).get('aspect_non_d3') == {'static': 141, 'interact': 375}
+    assert (report.get('violations') or {}).get('aspect_non_d3') == {'static': 140, 'interact': 375}
     # --- детекторы
     mut = copy.deepcopy(nb)
     c = _by_id(mut['cells'], 'vis26-04-task')
@@ -869,7 +869,7 @@ def test_vis195_04_production(built_site):
     sha ноутбука (новый != PKG_BASE), cache_key сходится (новый), tool/requirements/docker прежние; содержимое 12
     static SVG + 126 cadres interact + numbers.md + reports/viz-figures.json + baseline + preview байт-в-байт PKG_BASE
     (имена фигур сдвинуты c7→c8, c49→c60, c75→c97, c15→c18, c35→c42, c72→c88); ADR 0047 рев. 21, 0034 рев. 15,
-    0048 + VIS-26 пакет 4; отчёт 212/206/6/35/400/25/1262, aspect 141/375; allowlist 478; tests/README обновлён.
+    0048 + VIS-26 пакет 4; отчёт 212/206/6/35/400/25/1262, aspect 140/375; allowlist 478; tests/README обновлён.
     Детекторы: подмена sha тезиса/манифеста/ревизии — красные."""
     import _facts
     import allowlist_registry as reg
@@ -951,7 +951,7 @@ def test_vis195_04_production(built_site):
     assert report['totals'] == {'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206,
                                 'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
                                 'interact_ref_svg': 25, 'svg_files': 1262}, report['totals']
-    assert (report.get('violations') or {}).get('aspect_non_d3') == {'static': 141, 'interact': 375}
+    assert (report.get('violations') or {}).get('aspect_non_d3') == {'static': 140, 'interact': 375}
     assert report['fingerprint'] == REPORT_FP == _viz_fp(viz)
     # ADR
     assert _facts.adr_revision(47) == 23 and _facts.adr_revision(34) == 17
@@ -979,7 +979,7 @@ def test_vis195_04_production(built_site):
     # allowlist 478; README
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 494   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
+    assert len(reg.flatten(reg.BLOCKS)) == 498   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
     readme = (TESTS / 'README.md').read_text(encoding='utf-8')
     assert 'test_VIS26_04.py' in readme and 'VIS-26, пакет 4' in readme
     # --- детекторы

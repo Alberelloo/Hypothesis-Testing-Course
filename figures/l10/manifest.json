@@ -1,7 +1,7 @@
 {
  "slug": "l10",
  "lesson": "10. Futility-анализ",
- "notebook_sha256": "88ed807a282155d208392e2a7c4f71e0fc99cd0ec8a93b942b18d7a1fe619052",
+ "notebook_sha256": "2a1a24bdd9269c1b56ea66790a2273af40b92481c5651fc9da3fd0da0b416d24",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -16,9 +16,9 @@
   {
    "cell": "l10-recursion-steps",
    "light": "l10-recursion-steps-2-light.svg",
-   "light_sha256": "bd149e242a287d1e9490d2b46281087bda8282fcf72c139079c9c0eee482b938",
+   "light_sha256": "a6b171af42ee5b174adfba94ae331bb0b159bdce1022a5c32e648a67b338ffbd",
    "dark": "l10-recursion-steps-2-dark.svg",
-   "dark_sha256": "b41570116cea8cb44008507a90cf5e0db6856056e1ade8268ab68f98760532e1"
+   "dark_sha256": "004b82b62259dfc6f2a45c68337de9e151e68d5575472e1426111bd70c3ef1a6"
   },
   {
    "cell": "l10-recursion-steps",
@@ -421,8 +421,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.25185474399995655,
-   "t_frames": 2.710455326999636,
+   "t_first": 0.4080449329999851,
+   "t_frames": 4.563798289999966,
    "params": [
     {
      "name": "theta",
@@ -842,8 +842,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.08387318399991273,
-   "t_frames": 1.468915742000263,
+   "t_first": 0.17655339800001002,
+   "t_frames": 2.201867563999997,
    "params": [
     {
      "name": "z_t",
@@ -1275,8 +1275,8 @@
     }
    },
    "first_text": "",
-   "t_first": 0.8930537490000461,
-   "t_frames": 114.16255067100019,
+   "t_first": 1.2089312370000016,
+   "t_frames": 143.14603682100005,
    "params": [
     {
      "name": "K",
@@ -1307,5 +1307,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "b124248c73aefbeb9b11f1fc6c4a2c08c1138676de3061786c489a3c898df675"
+ "cache_key": "440f213561994a0f5480a9eb7bf29788d4fee95e93c67cdfe2e501e36ea64e73"
 }

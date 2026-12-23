@@ -926,7 +926,7 @@ def test_vis181_legends_outside_static(built_site):
     viewBox, не накрывает текст, однострочные тексты не налезают; c15/c18/l16-fisher-region — легенд нет; число
     легенд и наборы подписей (html.unescape) равны эталонным; sha SVG == манифесту, min_font ≥ 13,0, aspect == SVG;
     _recompute_layouts по 24 == данные, layouts 194/38/265/5, герои 5, c100 hero, l16[13] text; отчёт свежий
-    (aspect_non_d3.static 141, totals 212/206/6/35/400/25/1262/23, fingerprint == пересчёту), preview == render().
+    (aspect_non_d3.static 140, totals 212/206/6/35/400/25/1262/23, fingerprint == пересчёту), preview == render().
     Детекторы: старый χ² (HEAD) — красный, мутанты нового SVG — красные, _deck_layout-мутант funnel — ловится."""
     t17 = _t17()
     build = _load_build()
@@ -1005,7 +1005,7 @@ def test_vis181_legends_outside_static(built_site):
     assert report['totals'] == {'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206,
                                 'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
                                 'interact_ref_svg': 25, 'svg_files': 1262}, report['totals']
-    assert report['violations']['aspect_non_d3'] == {'static': 141, 'interact': 375}, report['violations']
+    assert report['violations']['aspect_non_d3'] == {'static': 140, 'interact': 375}, report['violations']
     assert report['violations']['foreign_color'] == {'static': 40, 'interact': 42}
     assert report['violations']['kegel'] == {'static': 0, 'interact': 0} and report['violations']['missing_paragraph'] == 0
     assert report['violations']['duplicate_static_interact'] == 9
@@ -1180,10 +1180,10 @@ def test_vis182_cascade_boundaries_adr():
     assert 'VIS-22' not in reg.FROZEN and 'VIS-27' not in reg.FROZEN and 'VIS-28' not in reg.FROZEN
     assert 'VIS-26' not in reg.FROZEN
     total = len(reg.flatten(reg.BLOCKS)) if hasattr(reg, 'flatten') else None
-    assert total == 494, total   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
+    assert total == 498, total   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
     # test_VIS18 пины
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
-    assert '494' in t18
+    assert '498' in t18
     # test_VIS22 без литерала «slides N»
     import test_ENV68 as env68
     assert not env68.slides_literal_lines((TESTS / 'test_VIS22.py').read_text(encoding='utf-8'))

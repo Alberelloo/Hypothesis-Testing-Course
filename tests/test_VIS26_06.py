@@ -69,9 +69,9 @@ EXCLUDED_TOKENS = {'0', '1', '2', '3', '4', '5', '6'}
 TOKEN_RX = re.compile(r'(?<![\w.,])[−+-]?\d+(?:[ \u00a0]\d{3})*(?:[.,]\d+)?%?')
 BASE_READING = 32
 BASE_TOC = 29
-REPORT_SHA = 'cbbe2ed3de0a388f8e7a4c10b9810e915d3e1b9445799ba3c4b091e072e4e36b'
+REPORT_SHA = '13adc36a4a315d5f1553d9e7e1e6738db7db101ba3634bbfc0ab16cc0a3b4468'
 PREVIEW_SHA = 'd19993bcdfb74d4e0a1f10a78f35600e6da8dbea44c5bbd1500ae7d07adb829d'
-REPORT_FP = '8b878a4b34bb915c6fcba4195a62123940be30bb9ae958aab417dd226e66caa8'
+REPORT_FP = '5828b093fd8dac4adf51c0553f212057dbda31b2a7f348e33116aca7671a5885'
 
 SERVICE_IDS = ('setup', 'b11-func-md', 'b11-check', 'l06-sources')
 HEAVY_IDS = ('b11-intro', 'b11-weekly-md', 'b11-returning-md', 'b11-ratio-md', 'b11-cuped-md', 'b11-summary',
@@ -619,7 +619,7 @@ def test_194_06_texts_composition_figures(built_site):
     assert report['totals'] == {'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206,
                                 'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
                                 'interact_ref_svg': 25, 'svg_files': 1262}, report['totals']
-    assert (report.get('violations') or {}).get('aspect_non_d3') == {'static': 141, 'interact': 375}
+    assert (report.get('violations') or {}).get('aspect_non_d3') == {'static': 140, 'interact': 375}
     # --- детекторы
     mut = copy.deepcopy(nb)
     c = _by_id(mut['cells'], 'vis26-06-duration')
@@ -808,7 +808,7 @@ def test_vis195_06_production(built_site):
     8 figures / 2 interact, `_verify_lesson` == [], notebook_sha256 == sha ноутбука (новый != PKG_BASE), cache_key
     сходится (новый), tool/requirements/docker прежние; 16 static SVG + 78 файлов interact + numbers.md + report +
     baseline + preview байт-в-байт PKG_BASE; ADR 0047 рев. 22, 0034 рев. 16, 0048 + VIS-26 пакет 6; отчёт
-    212/206/6/35/400/25/1262, aspect 141/375; allowlist 478; tests/README обновлён. Детекторы: подмена sha
+    212/206/6/35/400/25/1262, aspect 140/375; allowlist 478; tests/README обновлён. Детекторы: подмена sha
     тезиса/манифеста/ревизии — красные."""
     import _facts
     import allowlist_registry as reg
@@ -879,7 +879,7 @@ def test_vis195_06_production(built_site):
     assert report['totals'] == {'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206,
                                 'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
                                 'interact_ref_svg': 25, 'svg_files': 1262}, report['totals']
-    assert (report.get('violations') or {}).get('aspect_non_d3') == {'static': 141, 'interact': 375}
+    assert (report.get('violations') or {}).get('aspect_non_d3') == {'static': 140, 'interact': 375}
     assert report['fingerprint'] == REPORT_FP == _viz_fp(viz)
     # ADR
     assert _facts.adr_revision(47) == 23 and _facts.adr_revision(34) == 17
@@ -903,7 +903,7 @@ def test_vis195_06_production(built_site):
         assert tok in adr48, f'ADR 0048: нет «{tok}»'
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 494   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
+    assert len(reg.flatten(reg.BLOCKS)) == 498   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
     readme = (TESTS / 'README.md').read_text(encoding='utf-8')
     assert 'test_VIS26_06.py' in readme and 'VIS-26, пакет 6' in readme
     # --- детекторы

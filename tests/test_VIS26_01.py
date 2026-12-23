@@ -727,7 +727,7 @@ def test_vis195_01_production(built_site):
     """VIS-195.01: 119 ячеек, 95 id, 52 метки, слой VIS-26 (0 cells / 95 marks / 123 new: пакеты 2–6 добавили 2 md-слайда 16,
     25 md-слайдов 03, 22 md-тезиса 04, 21 md-тезис 05 и 25 md-тезисов 06) зелёный, приоритет слоя; манифест l01: 17 записей, _verify_lesson «[]»,
     notebook_sha256 == sha, tool_sha256 прежний; ADR 0047 рев.22, 0034 рев.16, 0048 + VIS-26; отчёт
-    212/206/6/35/400/25/1262, aspect 141/375 (факт: 2,9231 ∈ D3 3,0±0,1, не нарушение); allowlist 478."""
+    212/206/6/35/400/25/1262, aspect 140/375 (факт: 2,9231 ∈ D3 3,0±0,1, не нарушение); allowlist 478."""
     import _facts
     import allowlist_registry as reg
     m26 = _m26()
@@ -756,7 +756,7 @@ def test_vis195_01_production(built_site):
     assert '### VIS-26' in adr48 and 'VIS-193' in adr48 and 'VIS-196' in adr48
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 494   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
+    assert len(reg.flatten(reg.BLOCKS)) == 498   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
     # --- детекторы
     mut = copy.deepcopy(nb)
     _by_id(mut['cells'], 'sMhHp7OSHyG4')['metadata'].pop('slideshow')

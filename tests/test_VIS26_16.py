@@ -537,7 +537,7 @@ def test_vis195_16_production(built_site):
     `_pinned_vis26_layer_errors` == []; счётчики старших слоёв прежние; манифест l16: 11 figures / 2 interact,
     `_verify_lesson` == [], notebook_sha256 == sha ноутбука, cache_key сходится, tool_sha256 прежний; SVG/кадры/
     `reports/viz-figures.json`/baseline/preview байт-в-байт PKG_BASE; ADR 0047 рев. 22, 0034 рев. 16, 0048 + VIS-26
-    пакеты 2 и 4; отчёт 212/206/6/35/400/25/1262, aspect 141/375; allowlist 478; tests/README обновлён. Детекторы:
+    пакеты 2 и 4; отчёт 212/206/6/35/400/25/1262, aspect 140/375; allowlist 478; tests/README обновлён. Детекторы:
     подмена sha тезиса/манифеста/ревизии — красные."""
     import _facts
     import allowlist_registry as reg
@@ -607,15 +607,15 @@ def test_vis195_16_production(built_site):
     # VIS-26 пакет 4, круг 2 (уточнение №2): отчёт и preview пересобраны штатно; fingerprint — строго по манифестам
     report = json.loads((ROOT / 'reports' / 'viz-figures.json').read_text(encoding='utf-8'))
     assert hashlib.sha256((ROOT / 'reports' / 'viz-figures.json').read_bytes()).hexdigest() == \
-        'cbbe2ed3de0a388f8e7a4c10b9810e915d3e1b9445799ba3c4b091e072e4e36b'
+        '13adc36a4a315d5f1553d9e7e1e6738db7db101ba3634bbfc0ab16cc0a3b4468'
     assert hashlib.sha256((ROOT / 'figures' / 'viz' / 'preview.html').read_bytes()).hexdigest() == \
         'd19993bcdfb74d4e0a1f10a78f35600e6da8dbea44c5bbd1500ae7d07adb829d'
     assert report['totals'] == {'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206,
                                 'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
                                 'interact_ref_svg': 25, 'svg_files': 1262}, report['totals']
-    assert (report.get('violations') or {}).get('aspect_non_d3') == {'static': 141, 'interact': 375}
+    assert (report.get('violations') or {}).get('aspect_non_d3') == {'static': 140, 'interact': 375}
     assert report['fingerprint'] == _m26()._viz_fp(viz) == \
-        '8b878a4b34bb915c6fcba4195a62123940be30bb9ae958aab417dd226e66caa8'
+        '5828b093fd8dac4adf51c0553f212057dbda31b2a7f348e33116aca7671a5885'
     # ADR
     assert _facts.adr_revision(47) == 23 and _facts.adr_revision(34) == 17
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
@@ -647,7 +647,7 @@ def test_vis195_16_production(built_site):
     # allowlist 478; README
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 494   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
+    assert len(reg.flatten(reg.BLOCKS)) == 498   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
     readme = (TESTS / 'README.md').read_text(encoding='utf-8')
     assert 'test_VIS26_16.py' in readme and 'VIS-26, пакет 2' in readme
     # --- детекторы

@@ -6,8 +6,8 @@
            имена/id не изменились, `figure_min_fonts`/`figure_aspects` в данных сборки ≥ 13,0 / есть;
            геометрические bbox-проверки по SVG: легенды вне осей, однострочные тексты на одной базовой линии
            не пересекаются, тексты внутри viewBox, легенда не накрывает чужой текст; пересчёт `_deck_layout`:
-           layouts 194/38/266/4, герои 4 (прежние), l16[13] — text; aspect_non_d3.static == 145 (факт: прогноз спеки
-           144 не подтверждён — l10-recursion-steps-2 2,7005 остался вне D3, l06 5); раздел
+           layouts 161/297/32/19, герои 19, l16[13] — text; aspect_non_d3.static == 140 (факт: VIS-23 довёл
+           l10-recursion-steps-2 до 3,0133 ∈ D3 3,0 ± 0,1, 141 → 140; до VIS-23 — 145 на момент VIS-17); раздел
            «Визуальная проверка» в reports/coder-VIS-17.md; детекторы: старые SVG f4a19f6 дают налезания,
            мутант нового SVG (узкий viewBox / bbox осей) — красный.
   VIS-152  аннотации 5 тепловых карт l17: 83 пары «текст/фон ячейки» × 2 темы, WCAG ≥ 3,0 (факт ≥ 4,89),
@@ -76,6 +76,9 @@ WANT_LEGENDS = {
     'l16/b10d-estimate': ('legend_1',),
 }
 # VIS-17: фигуры, у которых меняются sha (light+dark) при перевыгонке 06/10/16/17
+# VIS-23: sha256 source ячейки l10-recursion-steps после правки figsize=(13.9, 4.5) (только source; VIS-154 —
+# строгое исключение по sha: источник может быть либо снимком VIS-17, либо снимком VIS-23).
+VIS23_CELL_SHA = '86402ed97c6e77cdd28e3705ef40e02e8cb3d679a8adc8aed1b5a5f14a8bb23d'
 VIS17_CHANGED = {
     'l06': ['l06-design-plane'],
     'l10': ['l10-recursion-steps-1', 'l10-recursion-steps-2', 'l10-recursion-steps-3'],
@@ -526,8 +529,8 @@ def test_vis151_geometry_no_overlap_and_detectors():
 def test_vis151_layouts_heroes_and_report(built_site):
     """VIS-151: пересчёт `_deck_layout` по данным сборки — layouts 161/297/32/19, герои 19 (+l05[18] b14-plot, VIS-26 пакет 5; l06 — 27 слайдов, 0 hero);
     l16[13] (b10d-estimate) — text (aspect < 1,2 и кегль-порог не выполнен);
-    слайды 06-26 / l10-13 / l16-13 — как прежде; aspect_non_d3.static == 145 (факт отчёта; l10-2 остался 2,7005 вне
-    D3, прогноз спеки 144 не подтверждён); раздел «Визуальная проверка» в
+    слайды 06-26 / l10-13 / l16-13 — как прежде; aspect_non_d3.static == 140 (VIS-23: l10-2 3,0133 ∈ D3;
+    до VIS-23 — 141); раздел «Визуальная проверка» в
     reports/coder-VIS-17.md (ignored-снимки не нужны)."""
     import test_VIS16 as v16
     env_dir = Path(built_site.out) / 'env'
@@ -567,9 +570,12 @@ def test_vis151_layouts_heroes_and_report(built_site):
     for slug, cell, lo, hi in (('l06', 'l06-design-plane', 1.7, 1.9), ('l16', 'b10d-estimate', 1.1, 1.27)):
         a = _aspect((FIG / slug / f'{cell}-light.svg').read_text(encoding='utf-8'))
         assert lo <= a <= hi, (slug, cell, a)
-    # отчёт по корпусу: static aspect_non_d3 == 145 (факт; см. §Расхождения отчёта кодера: l10-2 2,7005 остался вне D3)
+    # VIS-23: l10-recursion-steps-2 — в D3 3,0 ± 0,1 (факт из SVG сборки; до VIS-23 было 2,7005)
+    a_l10_2 = _aspect((FIG / 'l10' / 'l10-recursion-steps-2-light.svg').read_text(encoding='utf-8'))
+    assert 2.9 <= a_l10_2 <= 3.1, a_l10_2
+    # отчёт по корпусу: static aspect_non_d3 == 140 (VIS-23: l10-2 вошёл в D3; до VIS-23 — 141)
     report = _report()
-    assert report['violations']['aspect_non_d3']['static'] == 141, report['violations']['aspect_non_d3']
+    assert report['violations']['aspect_non_d3']['static'] == 140, report['violations']['aspect_non_d3']
     # committed-отчёт: раздел «Визуальная проверка» с таблицей
     assert CODER_MD.is_file(), 'нет reports/coder-VIS-17.md'
     text = CODER_MD.read_text(encoding='utf-8')
@@ -1048,10 +1054,10 @@ def _fig_sha_problems(slug, man):
 
 
 def test_vis153_report_baselines_preview(built_site, monkeypatch):
-    """VIS-153: отчёт пересобран (fingerprint == пересчёту, totals 203/197/6/35/400/25/1244/23, violations по
-    факту: aspect_non_d3.static == 145 (l10-2 2,7005 остался вне D3 — факт, не прогноз 144), interact == 375,
+    """VIS-153: отчёт пересобран (fingerprint == пересчёту, totals 212/206/6/35/400/25/1262/23, violations по
+    факту: aspect_non_d3.static == 140 (VIS-23: l10-2 3,0133 ∈ D3; до VIS-23 — 141), interact == 375,
     foreign_color 40/42, kegel 0/0, missing_paragraph 0);
-    базы == отчёту, after == VIS-17, храповик отчёт ≤ база; preview == render() (68/65); VIS-143/147/148/150
+    базы == отчёту, after == VIS-23, храповик отчёт ≤ база; preview == render() (77/74); VIS-143/147/148/150
     зелёные без ослабления, удалённых test-функций нет; детекторы: отчёт сверх базы/подмена fingerprint → красный."""
     import _facts
     import test_VIZ_figures as viz
@@ -1067,14 +1073,14 @@ def test_vis153_report_baselines_preview(built_site, monkeypatch):
     assert v == {
         'kegel': {'static': 0, 'interact': 0},
         'foreign_color': {'static': 40, 'interact': 42},
-        'aspect_non_d3': {'static': 141, 'interact': 375},
+        'aspect_non_d3': {'static': 140, 'interact': 375},
         'duplicate_static_interact': v['duplicate_static_interact'],
         'missing_paragraph': 0,
     }, v
-    assert v['aspect_non_d3']['static'] == 141, v['aspect_non_d3']
+    assert v['aspect_non_d3']['static'] == 140, v['aspect_non_d3']
     assert v['duplicate_static_interact'] == 9, v['duplicate_static_interact']
     baseline = json.loads((TESTS / 'fixtures' / 'viz-figures-baseline.json').read_text(encoding='utf-8'))
-    assert baseline.get('after') == 'VIS-26', baseline.get('after')
+    assert baseline.get('after') == 'VIS-23', baseline.get('after')
     assert baseline['violations'] == v, (baseline['violations'], v)
     assert viz.ratchet_problems(v, baseline['violations']) == []
     pilot = json.loads((TESTS / 'fixtures' / 'viz-figures-pilot-baseline.json').read_text(encoding='utf-8'))
@@ -1237,8 +1243,11 @@ def _notebook_diff_problems(base_nb, cur_nb, key):
         extra = diff - allowed
         if extra:
             probs.append(f'{key}: {cid}: изменены ключи вне {sorted(allowed)}: {sorted(extra)}')
-        if _sha_bytes(_src(h).encode('utf-8')) != VIS17_CELL_SHA[rk]:
-            probs.append(f'{key}: {cid}: source sha256 не совпадает с VIS-17')
+        want_sha = VIS23_CELL_SHA if rk == ('10', 'l10-recursion-steps') else VIS17_CELL_SHA[rk]
+        # (10, l10-recursion-steps): VIS-23 изменил только figsize=(13.9, 4.5) в source — sha закреплён строго;
+        # VIS17_CELL_SHA[('10', 'l10-recursion-steps')] остаётся историческим снимком VIS-17.
+        if _sha_bytes(_src(h).encode('utf-8')) != want_sha:
+            probs.append(f'{key}: {cid}: source sha256 не совпадает с VIS-17/VIS-23')
         if b.get('id') != h.get('id') or b.get('metadata') != h.get('metadata') or b.get('cell_type') != h.get('cell_type'):
             probs.append(f'{key}: {cid}: id/metadata/тип изменены')
         if key == '06' and h.get('execution_count') is not None:
@@ -1353,6 +1362,13 @@ def test_vis154_boundaries_and_cells():
     c = next(c for c in mut2['cells'] if _cid(c) == 'l06-design-plane')
     c['source'] = [''.join(c['source']).replace('figsize=(9, 5)', 'figsize=(5, 5)')]
     assert _notebook_diff_problems(base06, mut2, '06'), 'подмена source ячейки VIS-17 не поймана'
+    nb10 = json.loads(_nb_path('10').read_text(encoding='utf-8'))
+    base10 = json.loads(_git_bytes(START17, _rel_nb('10')).decode('utf-8'))
+    assert _notebook_diff_problems(base10, nb10, '10') == [], _notebook_diff_problems(base10, nb10, '10')
+    mut10 = copy.deepcopy(nb10)
+    c10m = next(c for c in mut10['cells'] if _cid(c) == 'l10-recursion-steps')
+    c10m['source'] = [''.join(c10m['source']).replace('figsize=(13.9, 4.5)', 'figsize=(12.0, 4.5)')]
+    assert _notebook_diff_problems(base10, mut10, '10'), 'возврат source l10-recursion-steps к VIS-17 не пойман'
     mut3 = copy.deepcopy(nb06)
     mut3['cells'].append({'cell_type': 'code', 'metadata': {}, 'source': ['x = 1\n'], 'outputs': [],
                           'execution_count': None})

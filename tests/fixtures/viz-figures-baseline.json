@@ -1,10 +1,10 @@
 {
-  "after": "VIS-26",
+  "after": "VIS-23",
   "schema": 1,
   "violations": {
     "aspect_non_d3": {
       "interact": 375,
-      "static": 141
+      "static": 140
     },
     "duplicate_static_interact": 9,
     "foreign_color": {
