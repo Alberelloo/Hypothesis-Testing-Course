@@ -6,7 +6,7 @@
  "spec": "specs/VIS-26-10.md",
  "verdict": "pass",
  "invariants": ["VIS-193.10", "VIS-194.10", "VIS-195.10", "VIS-196.10"],
- "commits": ["PLACEHOLDER_MAIN"],
+ "commits": ["85bf7992"],
  "facts": {
   "lecture": "10",
   "cells": 86,
