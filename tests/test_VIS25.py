@@ -1042,9 +1042,10 @@ def test_vis192_boundaries_registry_adr():
     nb_relp3 = next(COURSE.glob('П3*/practice.ipynb')).relative_to(ROOT).as_posix()
     nb_rel07 = next(COURSE.glob('07*/lecture.ipynb')).relative_to(ROOT).as_posix()
     nb_rel09 = next(COURSE.glob('09*/lecture.ipynb')).relative_to(ROOT).as_posix()
+    nb_rel12 = next(COURSE.glob('12*/lecture.ipynb')).relative_to(ROOT).as_posix()   # VIS-26 пакет 12 (ядро)
     assert sorted(x for x in changed_lec if x.endswith('.ipynb')) == sorted(
         [nb_rel, nb_rel10, nb_rel01, nb_rel16, nb_rel03, nb_rel04, nb_rel05, nb_rel06, nb_rel07, nb_rel09,
-         nb_rel08, nb_rel15, nb_relp3]), \
+         nb_rel12, nb_rel08, nb_rel15, nb_relp3]), \
         'тронут ноутбук кроме 02/l10/l01/l16/l03/l04/l05/l06/l07/08/15/П3 (VIS-27, VIS-26 пакеты 1–7, VIS-21)'
     assert set(changed_lec) - {x for x in changed_lec if x.endswith('.ipynb')} == {README_PR_LEC}, \
         f'в папке курса тронуто вне README-PR/ноутбуков: {changed_lec}'
