@@ -26,8 +26,9 @@
 
 ## 2. Логи (нативные прогоны; последние строки)
 
-Итоговый прогон после коммита `007f97d7` и фиксов ре-бейзлайна (VIS-21: `tests/test_VIS09c.py` добавлен в
-whitelist VIS-21/23/24, `rev47 == 24` в test_VIS18):
+Итоговый прогон после коммитов `007f97d7`/`85c9776a`/`fde500d3` и фиксов ре-бейзлайна (VIS-21:
+`tests/test_VIS09c.py` добавлен в whitelist VIS-21/23/24; `rev47 == 24`, хвост истории ADR 0047 и ссылка ADR 0048
+на ревизию 24):
 
 ```
 .venv-tests\Scripts\python.exe -m pytest tests/test_VIS21.py -q -p no:cacheprovider

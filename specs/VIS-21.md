@@ -39,7 +39,8 @@ QuadMesh после `update_scalarmappable()`; текст ищется по по
   01, 08, 15, П3; свежие манифесты (`cache_key`, `notebook_sha256`, `_verify_lesson == []`).
   Штатно: `reports/viz-figures.json` (slow `report_rebuild`), `figures/viz/preview.html` (build_preview),
   `tests/fixtures/viz-figures-baseline.json` (`after: "VIS-21"`).
-- ADR 0047 — аддендум D4 (VIS-21) и ревизия **24**; `tests/README.md` — секция VIS-21.
+- ADR 0047 — аддендум D4 (VIS-21) и ревизия **24** (ADR 0048 — ссылка «текущая ревизия ADR 0047» → 24);
+  `tests/README.md` — секция VIS-21.
 
 ## 3. Инварианты
 
