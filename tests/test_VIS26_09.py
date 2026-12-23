@@ -95,8 +95,8 @@ NEW_MD_TC = {'vis26-09-peeking': 576, 'vis26-09-sprt': 544, 'vis26-09-msprt': 46
 NEW_TC = NEW_MD_TC
 OLD_SHA09 = '0cd7233b17196ae17c74a0dc9586e513650daa4307ecca222c135f2720d02726'
 OLD_CACHE09 = '076f3496800b9698427e9ec3f3de50abc6de7eed68825710172d274a6c53f0f8'
-NEW_SHA09 = '5f86d07a28efcf9ad145574e94844c1e4f3b8a1bb3636ec6d9c93adba9ddf2fd'
-NEW_CACHE09 = '51478fe6d228884ede7d616d88f158215646ddf9e7d41e93d8a4929195a16230'
+NEW_SHA09 = 'e57473eb4972b97b2a441574f0a3105d4aa7b6bc9873503c423cc01d1644611d'
+NEW_CACHE09 = '08d670332f8ee1b8329cc28b800c4fbe6bae472b589919972b1db9e35add347f'
 TOOL_SHA = '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
 EXCLUDED_TOKENS = {'0', '1', '2', '3', '4', '5', '6'}
 TOKEN_RX = re.compile(r'(?<![\w.,])[−+-]?\d+(?:[ \u00a0]\d{3})*(?:[.,]\d+)?%?')
@@ -949,7 +949,7 @@ REBASE_NODES_09 = [
     'tests/test_VIS18.py', 'tests/test_VIS19.py', 'tests/test_VIS20.py', 'tests/test_VIS22.py',
     'tests/test_VIS25.py', 'tests/test_VIS27.py', 'tests/test_VIS28.py', 'tests/test_VIS08a.py',
     'tests/README.md', 'tests/test_VIS21.py', 'tests/test_VIS23.py', 'tests/test_VIS24.py',
-    'tests/test_VIS29.py', 'tests/test_ENV06.py', 'tests/test_ENV40.py', 'tests/test_ENV67.py',
+    'tests/test_VIS29.py', 'tests/test_VIS07.py', 'tests/test_ENV06.py', 'tests/test_ENV40.py', 'tests/test_ENV67.py',
     'tests/test_ENV31.py', 'tests/test_ENV33.py', 'tests/test_ENV57c.py', 'tests/site_build_helper.py',
     'tests/_facts.py',
 ]
@@ -964,7 +964,7 @@ ALLOWED_DIFF_RX = [
     r'^docs/decisions/(0034-lecture-environment|0047-visual-language|0048-slide-rules|0049-slides-only-layer)\.md$',
     r'^tests/(test_VIS26(_01|_16|_03|_04|_05|_06|_07|_09)?|test_AI_core_untouched|test_VIS30|test_VIS17|test_VIS16|'
     r'test_VIS09b|test_VIS09c|test_VIS09d|test_VIS09e|test_VIS09f|test_VIS11|test_VIS13|test_VIS18|test_VIS19|test_VIS20|'
-    r'test_VIS22|test_VIS25|test_VIS27|test_VIS28|test_VIS08a|test_VIS21|test_VIS23|test_VIS24|test_VIS29|'
+    r'test_VIS22|test_VIS25|test_VIS27|test_VIS28|test_VIS08a|test_VIS21|test_VIS23|test_VIS24|test_VIS29|test_VIS07|'
     r'test_ENV06|test_ENV40|test_ENV67|test_ENV31|test_ENV33|test_ENV57c|_facts)\.py$',
     # принятые слои вне VIS-26, попавшие в diff от PKG_BASE при сборке пакета (исторические треки)
     r'^(IMPROVEMENT-BACKLOG\.md|docs/PROGRESS\.md)$',

@@ -41,13 +41,13 @@
 ### 1.2 Перевыгонка l09 (Docker, системный Python 3.13)
 
 `TEMP=C:\v2609t`, `PYTHONUTF8=1`, `python figures/build.py --lesson 09` → `l09: 7 figures -> ...`,
-`interact: ok 3 (29 кадров)`, затем `python figures/build.py --lesson 09 --verify` → `verify l09: key 51478fe6d228… OK`.
+`interact: ok 3 (29 кадров)`, затем `python figures/build.py --lesson 09 --verify` → `verify l09: key 08d670332f8e… OK`.
 
 Дифф `figures/l09/manifest.json` — только `notebook_sha256`, `cache_key`, `interact` (тайминги):
 - `notebook_sha256`: `0cd7233b17196ae17c74a0dc9586e513650daa4307ecca222c135f2720d02726` →
-  `5f86d07a28efcf9ad145574e94844c1e4f3b8a1bb3636ec6d9c93adba9ddf2fd`;
+  `e57473eb4972b97b2a441574f0a3105d4aa7b6bc9873503c423cc01d1644611d`;
 - `cache_key`: `076f3496800b9698427e9ec3f3de50abc6de7eed68825710172d274a6c53f0f8` →
-  `51478fe6d228884ede7d616d88f158215646ddf9e7d41e93d8a4929195a16230`;
+  `08d670332f8ee1b8329cc28b800c4fbe6bae472b589919972b1db9e35add347f`;
 - `figures` (7 записей: 6 SVG-пар `gen005`, `SY-4Cth72bUE`, `-wL1R8qQluQs`, `4xAzz9_sozIG`, `T2ArvFTq1WZA`, `gen039` +
   PNG-пара `TwqqpRb125sI`), имена/sha — равны базе; `_strip_t(interact)` равен базе; `tool_sha256`
   `732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458`, `requirements_sha256`, `docker_image_id` —
@@ -57,7 +57,7 @@
   `figures/viz/preview.html` (sha `c1191e8bb83960e192fd40ff61d58c1391b1f973494b89bfeec9b8fc560d4a51`) — байт-в-байт
   `402dcfd7`; fingerprint `e65132cd7c1277b73207080f0adebe4aaa624534897d397e02cb6851e3b7dc6e`,
   `preview_problems == []` (VIS-30-тест), `tool_sha256` прежний.
-- sha `figures/l09/manifest.json` = `58affa30429ad6d8d9c3f28dde128e9ab980ec96fd04fcab9d292a2744c493f9`.
+- sha `figures/l09/manifest.json` = `005b9882a676a57e9887506005d57a1d0cc961248153e0d5681f24e725c7b507`.
 
 ### 1.3 Тесты
 

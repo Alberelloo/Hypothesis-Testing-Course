@@ -961,7 +961,7 @@ HEAD — 0; лёгкий контур зелёный (8 тестов `test_VIS27
   `vis26-09-compare`, сдвиг `vis26-09-reserve`, лишняя метка `2KrY1cUtOPUB`, лишний md, удаление id из
   `INSERTED_CELL_IDS`).
 - Манифест l09 перевыгнан штатно (`figures/build.py --lesson 09`, Docker `course-tests`): 7 figures / 3 interact
-  (29 кадров); изменились только `notebook_sha256` (`5f86d07a…f2fd`), `cache_key` (`51478fe6…6230`) и тайминги
+  (29 кадров); изменились только `notebook_sha256` (`e57473eb…611d`), `cache_key` (`08d67033…347f`) и тайминги
   interact; figures (имена `cell` — устойчивые id, переименований нет), 13 static-файлов, 29 кадров interact,
   `numbers.md`, `reports/viz-figures.json` (sha `2e74d426…e9f7`), baseline (`b4bd6b8c…07f`), preview (sha
   `c1191e8b…4a51`), fingerprint `e65132cd…dc6e`, `tool_sha256` (`732dc7b6…1458`) — байт-в-байт `PKG_BASE='402dcfd7'`.

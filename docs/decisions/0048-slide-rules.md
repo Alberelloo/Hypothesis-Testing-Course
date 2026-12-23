@@ -804,7 +804,7 @@ ADR 0047 D8 (ревизия 24) / ADR 0034 D3.1 (ревизия 17).
 - **Корпус после пакета 9:** чтение 512, колода 502, ячеек 1967, меток 369, only 196; layouts **149/306/28/19**,
   героев 19 (без изм.); `VIS26_DONE` — 9 лекций (02, 01, 16, 03, 04, 05, 06, 07, 09), `VIS26_DEBT` — 8 лекций / 116 блоков.
 - **Манифест l09:** штатная перевыгонка `figures/build.py --lesson 09` — только `notebook_sha256`
-  (`5f86d07a…f2fd`), `cache_key` (`51478fe6…6230`) и тайминги interact; 7 figures / 3 interact (29 кадров),
+  (`e57473eb…611d`), `cache_key` (`08d67033…347f`) и тайминги interact; 7 figures / 3 interact (29 кадров),
   13 static-файлов, `numbers.md`, `reports/viz-figures.json`, baseline, preview — байт-в-байт `402dcfd7`; fingerprint
   `e65132cd…dc6e`, `preview_problems == []`, `tool_sha256` прежний.
 - **Chrome-замер (1280×900):** 11 слайдов, over = ∅; `SHRUNK_OK_09 = {}` (body 32px / title 48px); `FILL_DEBT_09 = {1, 2,
