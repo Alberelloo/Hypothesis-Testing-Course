@@ -847,14 +847,25 @@ def test_vis191_freshness_and_browser(built_site, facts25):
             cur = json.loads(p.read_text(encoding='utf-8'))
             old = json.loads(base.decode('utf-8'))
             diff = sorted(k for k in set(cur) | set(old) if cur.get(k) != old.get(k))
-            assert diff == ['cache_key', 'notebook_sha256'], (rel, diff)
+            # VIS-23 (факт, не был отражён здесь): l10 перевыгнан — изменились шаг 2 (light+dark: figsize 13.9×4.5,
+            # aspect 3,0133) и тайминги interact; VIS-24 l10 не трогает.
+            assert {'cache_key', 'notebook_sha256', 'figures'} <= set(diff) <= \
+                {'cache_key', 'notebook_sha256', 'figures', 'interact'}, (rel, diff)
+            changed_step2 = [f['cell'] for f, o in zip(cur['figures'], old['figures']) if f != o]
+            assert changed_step2 == ['l10-recursion-steps'], changed_step2
             nb_sha = hashlib.sha256(l10_nb.read_bytes()).hexdigest()
             assert cur['notebook_sha256'] == nb_sha, rel
             assert cur['cache_key'] == figbuild._cache_key(nb_sha, cur['requirements_sha256'], cur['tool_sha256'],
                                                           cur['docker_image_id']), rel
             for k in ('tool_sha256', 'requirements_sha256', 'docker_image_id'):
                 assert cur[k] == old[k] == (old[k] if k != 'tool_sha256' else _facts.tool_sha()), (rel, k)
-            assert cur['figures'] == old['figures'] and cur['interact'] == old['interact'], rel
+            def _strip_t(o):
+                if isinstance(o, dict):
+                    return {k: _strip_t(v) for k, v in o.items() if k not in ('t_first', 't_frames')}
+                if isinstance(o, list):
+                    return [_strip_t(v) for v in o]
+                return o
+            assert _strip_t(cur['interact']) == _strip_t(old['interact']), rel
             continue
         assert p.read_bytes() == base, rel
     # VIS-30: точечные проверки шести перевыгнанных манифестов против dd16765 (смысл веток сохранён)
@@ -949,9 +960,9 @@ def test_vis192_boundaries_registry_adr():
         < names.index('VIS-18'), names
     assert 'VIS-25' not in reg.FROZEN and 'VIS-27' not in reg.FROZEN and 'VIS-28' not in reg.FROZEN
     assert 'VIS-26' not in reg.FROZEN and 'VIS-30' not in reg.FROZEN
-    assert len(reg.flatten(reg.BLOCKS)) == 498   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
+    assert len(reg.flatten(reg.BLOCKS)) == 502   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
-    assert '498' in t18
+    assert '502' in t18
     assert _facts.adr_revision(47) == 23 and _facts.adr_revision(34) == 17
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
     adr34 = (DEC / '0034-lecture-environment.md').read_text(encoding='utf-8')

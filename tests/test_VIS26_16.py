@@ -602,20 +602,21 @@ def test_vis195_16_production(built_site):
             cur_b = (ROOT / rel).read_bytes()
             assert hashlib.sha256(cur_b).hexdigest() == sha, rel
             assert cur_b == _git_bytes(PKG_BASE, rel), f'{rel}: не байт-в-байт PKG_BASE'
-    for rel in ('tests/fixtures/viz-figures-baseline.json',):
-        assert (ROOT / rel).read_bytes() == _git_bytes(PKG_BASE, rel), f'{rel}: не байт-в-байт PKG_BASE'
+    # VIS-23/VIS-24: baseline пересобран штатно (after VIS-23 → VIS-24); закреплён sha факта
+    assert hashlib.sha256((ROOT / 'tests/fixtures/viz-figures-baseline.json').read_bytes()).hexdigest() == \
+        'c722824e64c8c951b4eb30764fa86812275b9815d8d0a812506e43b838bafac1'
     # VIS-26 пакет 4, круг 2 (уточнение №2): отчёт и preview пересобраны штатно; fingerprint — строго по манифестам
     report = json.loads((ROOT / 'reports' / 'viz-figures.json').read_text(encoding='utf-8'))
     assert hashlib.sha256((ROOT / 'reports' / 'viz-figures.json').read_bytes()).hexdigest() == \
-        '13adc36a4a315d5f1553d9e7e1e6738db7db101ba3634bbfc0ab16cc0a3b4468'
+        'a3bba70fb419fef20bd129c8af1a8e372bd6851f54f3543ab47ccab49b76bac9'
     assert hashlib.sha256((ROOT / 'figures' / 'viz' / 'preview.html').read_bytes()).hexdigest() == \
-        'd19993bcdfb74d4e0a1f10a78f35600e6da8dbea44c5bbd1500ae7d07adb829d'
+        'c1191e8bb83960e192fd40ff61d58c1391b1f973494b89bfeec9b8fc560d4a51'
     assert report['totals'] == {'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206,
                                 'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
                                 'interact_ref_svg': 25, 'svg_files': 1262}, report['totals']
     assert (report.get('violations') or {}).get('aspect_non_d3') == {'static': 140, 'interact': 375}
     assert report['fingerprint'] == _m26()._viz_fp(viz) == \
-        '5828b093fd8dac4adf51c0553f212057dbda31b2a7f348e33116aca7671a5885'
+        'd6eef311bac23c30fbe5254c74bf204bf2eda46bff94171814cdcbe2da3d171d'
     # ADR
     assert _facts.adr_revision(47) == 23 and _facts.adr_revision(34) == 17
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
@@ -647,7 +648,7 @@ def test_vis195_16_production(built_site):
     # allowlist 478; README
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 498   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
+    assert len(reg.flatten(reg.BLOCKS)) == 502   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
     readme = (TESTS / 'README.md').read_text(encoding='utf-8')
     assert 'test_VIS26_16.py' in readme and 'VIS-26, пакет 2' in readme
     # --- детекторы
@@ -690,6 +691,13 @@ REBASE_NODES_16 = [
     'tests/test_VIS26_05.py', 'tests/test_VIS26_06.py',
 ]
 ALLOWED_DIFF_RX = [
+    # VIS-23/VIS-24 (после пакетов): шаг 2 l10-recursion-steps-2 (VIS-23) и χ² l02 JNAjYPDtFpqr (VIS-24) —
+    # свои boundary-тесты; сюда — только пути их диффа, нужные для границ пакета
+    r'^specs/VIS-23\.md$', r'^tests/test_VIS23\.py$', r'^reports/(coder|tester|reviewer)-VIS-23\.md$',
+    r'^reports/cycles/VIS-23-.*\.json$', r'^1\. Дизайн и анализ экспериментов/10\.[^/]+/lecture\.ipynb$',
+    r'^figures/l10/', r'^specs/VIS-24\.md$', r'^tests/test_VIS24\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-24\.md$', r'^reports/cycles/VIS-24-.*\.json$',
+    r'^figures/l02/JNAjYPDtFpqr-(light|dark)\.svg$',
     # README-PR (0976e11..cb3676e, принятый слой вне VIS-26): README курса/занятий, site/build_site.py,
     # practice-kit/kit/export.py, тесты слоя — дифф от PKG_BASE после пакетов; пути вне списка по-прежнему красные.
     r'^README\.md$', r'^1\. Дизайн и анализ экспериментов/README\.md$',
@@ -789,7 +797,7 @@ def test_vis196_16_boundaries():
     changed_lec = [x for x in _git('diff', '--name-only', PKG_BASE, '--', '1. Дизайн и анализ экспериментов')
                    .decode('utf-8').splitlines() if x]
     all_lec = sorted(next(COURSE.glob(n + '.*/lecture.ipynb')).relative_to(ROOT).as_posix()
-                     for n in ('02', '01', '16', '03', '04', '05', '06'))
+                     for n in ('02', '01', '16', '03', '04', '05', '06', '10'))
     # README-PR (0976e11): в папке курса изменён только README.md (таблицы «Лекции»/«Практики»); это не ноутбук —
     # список тронутых ноутбуков прежний, лишних файлов в папке нет (снимок README — cb3676e).
     README_PR_LEC = '1. Дизайн и анализ экспериментов/README.md'
@@ -819,7 +827,7 @@ def test_vis196_16_boundaries():
     # VIS-26 пакет 4, круг 2 (уточнение №2): figures/viz/preview.html пересобран штатно по новому манифесту l04
     assert 'figures/viz/preview.html' in frozen
     assert hashlib.sha256((ROOT / 'figures/viz/preview.html').read_bytes()).hexdigest() == \
-        'd19993bcdfb74d4e0a1f10a78f35600e6da8dbea44c5bbd1500ae7d07adb829d'
+        'c1191e8bb83960e192fd40ff61d58c1391b1f973494b89bfeec9b8fc560d4a51'
     frozen = [x for x in frozen if x != 'figures/viz/preview.html']
     # README-PR (0976e11/cb3676e): site/build_site.py — ссылки/шаблон экспорта README-PR (принятый слой; снимок cb3676e);
     # исключаем ровно этот путь, прочие замороженные зоны — прежний строгий список.
@@ -827,9 +835,19 @@ def test_vis196_16_boundaries():
     assert (ROOT / 'site' / 'build_site.py').read_bytes() == _git_bytes('cb3676e', 'site/build_site.py')
     frozen = [x for x in frozen if x != 'site/build_site.py']
     # VIS-30: механизм only (env/build.py, env/js/deck.js) + перевыгнанные манифесты 7 лекций (только sha/cache/тайминги)
+    # VIS-23/VIS-24: фигуры l10 (шаг 2 light+dark) и l02 JNAjYPDtFpqr (light+dark) изменены штатной перевыгонкой;
+    # манифесты l10/l02 остаются в списке ниже, содержание фигур проверяют tests/test_VIS23.py / test_VIS24.py.
+    assert 'figures/l10/manifest.json' in frozen and 'figures/l02/manifest.json' in frozen
+    _v2324 = [x for x in frozen if (x.startswith('figures/l10/') and x != 'figures/l10/manifest.json')
+               or x in ('figures/l02/JNAjYPDtFpqr-light.svg', 'figures/l02/JNAjYPDtFpqr-dark.svg')]
+    assert sorted(x.split('/')[-1] for x in _v2324) == ['JNAjYPDtFpqr-dark.svg', 'JNAjYPDtFpqr-light.svg',
+                                                          'l10-recursion-steps-2-dark.svg',
+                                                          'l10-recursion-steps-2-light.svg'], _v2324
+    frozen = [x for x in frozen if x not in _v2324]
+
     assert frozen == ['env/build.py', 'env/js/deck.js', 'figures/l01/manifest.json', 'figures/l02/manifest.json',
                       'figures/l03/manifest.json', 'figures/l04/manifest.json', 'figures/l05/manifest.json',
-                      'figures/l06/manifest.json', 'figures/l16/manifest.json'], \
+                      'figures/l06/manifest.json', 'figures/l10/manifest.json', 'figures/l16/manifest.json'], \
         f'замороженные пути тронуты: {frozen}'
     # манифест l16: изменились только notebook_sha256/cache_key/тайминги interact
     cur_man = json.loads((FIG / 'l16' / 'manifest.json').read_text(encoding='utf-8'))

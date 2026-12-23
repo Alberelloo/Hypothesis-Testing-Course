@@ -696,6 +696,9 @@ VIS16_ALLOWED_RX = [
     r'^reports/cycles/VIS-26(?:-16|-03|-04|-05|-06)?-.*\.json$',
     r'^tests/test_B04\.py$', r'^tests/test_Q11\.py$',
     r'^tests/test_VIS27\.py$', r'^tests/test_VIS28\.py$', r'^tests/test_V15\.py$',
+    # VIS-24: χ²-фигура 02 JNAjYPDtFpqr (figsize/легенды/кегли) и каскад ре-бейзлайнов
+    r'^specs/VIS-24\.md$', r'^tests/test_VIS24\.py$', r'^tests/test_VIS23\.py$', r'^tests/test_VIS29\.py$',
+    r'^reports/(?:coder|tester|reviewer)-VIS-24\.md$', r'^reports/cycles/VIS-24-.*\.json$',
 ]
 GUARD_ALLOWED = {
     'tests/test_ENV01.py': {'var:ALLOWED_RX', 'fn:test_ENV4_notes_skip_have_no_source',   # VIS-30: skip+slides_only не в чтении

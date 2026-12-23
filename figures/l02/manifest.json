@@ -1,7 +1,7 @@
 {
  "slug": "l02",
  "lesson": "02. Введение в тестирование гипотез и дизайн AB",
- "notebook_sha256": "32a0e6ff2b4dc70fa9665d514136a90431750f49f0d72a870bb9bfc2aa77b871",
+ "notebook_sha256": "6d3a7e9d1bf57cc2d2c007f037755ee622d7c8a3e86ccb4036f3ae1409894404",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -100,9 +100,9 @@
   {
    "cell": "JNAjYPDtFpqr",
    "light": "JNAjYPDtFpqr-light.svg",
-   "light_sha256": "5a5fbdf451697c81cf29860a35176d93938e66f3d61ed40c42cd1958f5f08b1a",
+   "light_sha256": "6e87f533a6864349d1d6b9680adf3fbee39441b29d3ce149780d2dba4a33706d",
    "dark": "JNAjYPDtFpqr-dark.svg",
-   "dark_sha256": "080ac9c3b6e4c338b73205253bb5515e3dc1a6af005e01be1256bcc25eefb295"
+   "dark_sha256": "3afcbd42cd41326bf5c0f88002b5a7220e658b1cae869f7e827e486fc9929ea6"
   },
   {
    "cell": "wSztvHafQ2z0",
@@ -640,8 +640,8 @@
     }
    },
    "first_text": "δ = 1, σ = 5, n = 500, α = 0.05 | Стандартная ошибка: 0.316 | мощность: 93.5% | MDE при мощности 80%: 0.786\n",
-   "t_first": 2.297430054000003,
-   "t_frames": 35.779387715999995,
+   "t_first": 4.151414062999947,
+   "t_frames": 67.74864457000001,
    "params": [
     {
      "name": "delta",
@@ -1144,8 +1144,8 @@
     }
    },
    "first_text": "Конверсия 10%, относительный MDE 5%, α = 0.05, мощность 80%\nНужно 115 520 пользователей: 57 760 в контроле и 57 760 в тесте.\nПри 10 000 пользователей в день это 12 дн.\n",
-   "t_first": 1.646139386999998,
-   "t_frames": 18.021600874999997,
+   "t_first": 2.5122451860000865,
+   "t_frames": 29.595627950000107,
    "params": [
     {
      "name": "base_rate",
@@ -1187,5 +1187,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "509f59ecde35b8c6f659acc31c30f9a5a291f29df895efd3a950b6c3ad75ad52"
+ "cache_key": "4cd73b8c1f8e3445e12c85fcc519f8f974db55a528fb87806797835acaeac602"
 }

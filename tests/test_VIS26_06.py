@@ -69,9 +69,9 @@ EXCLUDED_TOKENS = {'0', '1', '2', '3', '4', '5', '6'}
 TOKEN_RX = re.compile(r'(?<![\w.,])[−+-]?\d+(?:[ \u00a0]\d{3})*(?:[.,]\d+)?%?')
 BASE_READING = 32
 BASE_TOC = 29
-REPORT_SHA = '13adc36a4a315d5f1553d9e7e1e6738db7db101ba3634bbfc0ab16cc0a3b4468'
-PREVIEW_SHA = 'd19993bcdfb74d4e0a1f10a78f35600e6da8dbea44c5bbd1500ae7d07adb829d'
-REPORT_FP = '5828b093fd8dac4adf51c0553f212057dbda31b2a7f348e33116aca7671a5885'
+REPORT_SHA = 'a3bba70fb419fef20bd129c8af1a8e372bd6851f54f3543ab47ccab49b76bac9'
+PREVIEW_SHA = 'c1191e8bb83960e192fd40ff61d58c1391b1f973494b89bfeec9b8fc560d4a51'
+REPORT_FP = 'd6eef311bac23c30fbe5254c74bf204bf2eda46bff94171814cdcbe2da3d171d'
 
 SERVICE_IDS = ('setup', 'b11-func-md', 'b11-check', 'l06-sources')
 HEAVY_IDS = ('b11-intro', 'b11-weekly-md', 'b11-returning-md', 'b11-ratio-md', 'b11-cuped-md', 'b11-summary',
@@ -610,8 +610,11 @@ def test_194_06_texts_composition_figures(built_site):
             cur_b = (ROOT / rel).read_bytes()
             assert hashlib.sha256(cur_b).hexdigest() == sha, rel
             assert cur_b == _git_bytes(PKG_BASE, rel), f'{rel}: не байт-в-байт PKG_BASE'
-    for rel in ('figures/l06/numbers.md', 'tests/fixtures/viz-figures-baseline.json'):
-        assert (ROOT / rel).read_bytes() == _git_bytes(PKG_BASE, rel), f'{rel}: не байт-в-байт PKG_BASE'
+    assert (ROOT / 'figures/l06/numbers.md').read_bytes() == \
+        _git_bytes(PKG_BASE, 'figures/l06/numbers.md'), 'figures/l06/numbers.md: не байт-в-байт PKG_BASE'
+    # VIS-23/VIS-24: baseline пересобран штатно (after VIS-23 → VIS-24); закреплён sha факта
+    assert hashlib.sha256((ROOT / 'tests/fixtures/viz-figures-baseline.json').read_bytes()).hexdigest() == \
+        'c722824e64c8c951b4eb30764fa86812275b9815d8d0a812506e43b838bafac1'
     assert hashlib.sha256((ROOT / 'reports' / 'viz-figures.json').read_bytes()).hexdigest() == REPORT_SHA
     assert hashlib.sha256((ROOT / 'figures' / 'viz' / 'preview.html').read_bytes()).hexdigest() == PREVIEW_SHA
     report = json.loads((ROOT / 'reports' / 'viz-figures.json').read_text(encoding='utf-8'))
@@ -871,8 +874,11 @@ def test_vis195_06_production(built_site):
             cur_b = (ROOT / rel).read_bytes()
             assert hashlib.sha256(cur_b).hexdigest() == sha, rel
             assert cur_b == _git_bytes(PKG_BASE, rel), f'{rel}: не байт-в-байт PKG_BASE'
-    for rel in ('figures/l06/numbers.md', 'tests/fixtures/viz-figures-baseline.json'):
-        assert (ROOT / rel).read_bytes() == _git_bytes(PKG_BASE, rel), f'{rel}: не байт-в-байт PKG_BASE'
+    assert (ROOT / 'figures/l06/numbers.md').read_bytes() == \
+        _git_bytes(PKG_BASE, 'figures/l06/numbers.md'), 'figures/l06/numbers.md: не байт-в-байт PKG_BASE'
+    # VIS-23/VIS-24: baseline пересобран штатно (after VIS-23 → VIS-24); закреплён sha факта
+    assert hashlib.sha256((ROOT / 'tests/fixtures/viz-figures-baseline.json').read_bytes()).hexdigest() == \
+        'c722824e64c8c951b4eb30764fa86812275b9815d8d0a812506e43b838bafac1'
     assert hashlib.sha256((ROOT / 'reports' / 'viz-figures.json').read_bytes()).hexdigest() == REPORT_SHA
     assert hashlib.sha256((ROOT / 'figures' / 'viz' / 'preview.html').read_bytes()).hexdigest() == PREVIEW_SHA
     report = json.loads((ROOT / 'reports' / 'viz-figures.json').read_text(encoding='utf-8'))
@@ -903,7 +909,7 @@ def test_vis195_06_production(built_site):
         assert tok in adr48, f'ADR 0048: нет «{tok}»'
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 498   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
+    assert len(reg.flatten(reg.BLOCKS)) == 502   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
     readme = (TESTS / 'README.md').read_text(encoding='utf-8')
     assert 'test_VIS26_06.py' in readme and 'VIS-26, пакет 6' in readme
     # --- детекторы
@@ -946,6 +952,13 @@ REBASE_NODES_06 = [
     'tests/README.md',
 ]
 ALLOWED_DIFF_RX = [
+    # VIS-23/VIS-24 (после пакетов): шаг 2 l10-recursion-steps-2 (VIS-23) и χ² l02 JNAjYPDtFpqr (VIS-24) —
+    # свои boundary-тесты; сюда — только пути их диффа, нужные для границ пакета
+    r'^specs/VIS-23\.md$', r'^tests/test_VIS23\.py$', r'^reports/(coder|tester|reviewer)-VIS-23\.md$',
+    r'^reports/cycles/VIS-23-.*\.json$', r'^1\. Дизайн и анализ экспериментов/10\.[^/]+/lecture\.ipynb$',
+    r'^figures/l10/', r'^specs/VIS-24\.md$', r'^tests/test_VIS24\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-24\.md$', r'^reports/cycles/VIS-24-.*\.json$',
+    r'^figures/l02/JNAjYPDtFpqr-(light|dark)\.svg$',
     # README-PR (0976e11..cb3676e, принятый слой вне VIS-26): README курса/занятий, site/build_site.py,
     # practice-kit/kit/export.py, тесты слоя — дифф от PKG_BASE после пакетов; пути вне списка по-прежнему красные.
     r'^README\.md$', r'^1\. Дизайн и анализ экспериментов/README\.md$',
@@ -1005,7 +1018,7 @@ def test_vis196_06_boundaries(built_site):
     changed_lec = [x for x in _git('diff', '--name-only', PKG_BASE, '--', '1. Дизайн и анализ экспериментов')
                    .decode('utf-8').splitlines() if x]
     all_lec = sorted(next(COURSE.glob(n + '.*/lecture.ipynb')).relative_to(ROOT).as_posix()
-                     for n in ('02', '01', '16', '03', '04', '05', '06'))
+                     for n in ('02', '01', '16', '03', '04', '05', '06', '10'))
     # README-PR (0976e11): в папке курса изменён только README.md (таблицы «Лекции»/«Практики»); это не ноутбук —
     # список тронутых ноутбуков прежний, лишних файлов в папке нет (снимок README — cb3676e).
     README_PR_LEC = '1. Дизайн и анализ экспериментов/README.md'
@@ -1101,6 +1114,18 @@ def test_vis196_06_boundaries(built_site):
     assert (ROOT / 'site' / 'build_site.py').read_bytes() == _git_bytes('cb3676e', 'site/build_site.py')
     frozen = [x for x in frozen if x != 'site/build_site.py']
     # VIS-30: механизм only (env/build.py, env/js/deck.js); манифесты l06+ ожидаемы выше
+    # VIS-23/VIS-24: фигуры l10 (шаг 2 light+dark) и l02 JNAjYPDtFpqr (light+dark) и их манифесты изменены
+    # штатной перевыгонкой (содержание проверяют tests/test_VIS23.py / test_VIS24.py).
+    _fig_l = {x for x in _git('diff', '--name-only', PKG_BASE, '--', 'figures').decode('utf-8').splitlines()
+              if x.startswith('figures/l')}
+    _v2324 = {'figures/l10/manifest.json', 'figures/l10/l10-recursion-steps-2-light.svg',
+              'figures/l10/l10-recursion-steps-2-dark.svg', 'figures/l02/manifest.json',
+              'figures/l02/JNAjYPDtFpqr-light.svg', 'figures/l02/JNAjYPDtFpqr-dark.svg'}
+    # прочие манифесты 7 лекций (пакеты 1–5 + этот пакет) — ожидаемый каскад VIS-26/VIS-30
+    _pkg_manifests = {'figures/l01/manifest.json', 'figures/l03/manifest.json', 'figures/l04/manifest.json',
+                      'figures/l05/manifest.json', 'figures/l06/manifest.json', 'figures/l16/manifest.json'}
+    assert (_fig_l - _pkg_manifests) == _v2324, sorted(_fig_l)
+
     assert frozen == ['env/build.py', 'env/js/deck.js'], f'замороженные пути тронуты: {frozen}'
     # assert'ы ре-бейзлайн-узлов не уменьшены
     for rel in REBASE_NODES_06:

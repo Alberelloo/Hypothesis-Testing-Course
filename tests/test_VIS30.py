@@ -25,7 +25,9 @@ if str(TESTS) not in sys.path:
 
 LECTURES = ['02', '01', '16', '03', '04', '05', '06']
 READ_DIGEST = {
-    '02': 'c9d82ff2893d83fe6a1a1fa0e0485241b13b6dbb9b34f95e63ff383f7b09fd16',
+    # VIS-24: digest чтения 02 изменён ровно source χ²-ячейки JNAjYPDtFpqr (5e39ed8e… → c5936eae…); 127 видимых
+    # ячеек, 30 слайдов чтения, TOC — прежние (см. проверку одной изменённой строки в _vis205_problems).
+    '02': '169f85f8cf292621b3f8ef2ec9ed761ff019e9b6d9d872c11f79f4a61f646e0f',
     '01': 'ee3e373a928d8afa3961e6fdcffeea3bb50e34df5418ad32b4ac91e36e727f72',
     '16': '86402343490de32275c3faaec1fe906cecb7b989e9a7866b9f86cee89094244d',
     '03': '12a79c908130e349bb3296ef519abcc55dc86fb197043c56dece026d8171c8de',
@@ -45,7 +47,9 @@ TOC_DIGEST = {
 # Канонический deck-digest, снятый с dd16765 (до VIS-30): layout/title/section/text_chars/figures/fragments +
 # упорядоченные (type, source) ячеек каждого слайда. Колоды 7 лекций после VIS-30 совпадают 1:1.
 DECK_DIGEST = {
-    '02': '9d3511c4adaf64b26d7d454ec934abaaf1d45e9244741d8f76bc137fd46a24f2',
+    # VIS-24: digest 02 изменён ровно source χ²-ячейки слайда 19 (JNAjYPDtFpqr: figsize 21.5, легенды после
+    # tight_layout, кегли по D3); разметка/тексты/структура — прежние (см. проверку возврата к dd16765 в test_vis206).
+    '02': '3bbb240a6980d43639ed1483dcf9b82a077d612acadcb8da260df905c82aac0e',
     '01': 'be60215da76f8f10dc625578d451820186fb74407381604ba8e46aeb785c2231',
     '16': 'eccb600233e8870e1c66c5a7f64fce1041cbdc113b39dadaf74895ff8c00eb00',
     '03': '4c5c69a6dd28c545b77d9db8cca64253fdbc5415980561e1377d0fee7c828d00',
@@ -75,9 +79,9 @@ VIS30_ENV = ['env/build.py', 'env/js/deck.js']
 BASES = {'02': '65f83cd', '01': '09611a2', '16': '8a783ff', '03': 'da80e9c',
          '04': '65ee7be', '05': '651e1b7', '06': 'b1e20cc'}
 MARKS = {'02': 64, '01': 52, '16': 38, '03': 46, '04': 35, '05': 40, '06': 43}
-REPORT_SHA = '13adc36a4a315d5f1553d9e7e1e6738db7db101ba3634bbfc0ab16cc0a3b4468'
-PREVIEW_SHA = 'd19993bcdfb74d4e0a1f10a78f35600e6da8dbea44c5bbd1500ae7d07adb829d'
-REPORT_FP = '5828b093fd8dac4adf51c0553f212057dbda31b2a7f348e33116aca7671a5885'
+REPORT_SHA = 'a3bba70fb419fef20bd129c8af1a8e372bd6851f54f3543ab47ccab49b76bac9'
+PREVIEW_SHA = 'c1191e8bb83960e192fd40ff61d58c1391b1f973494b89bfeec9b8fc560d4a51'
+REPORT_FP = 'd6eef311bac23c30fbe5254c74bf204bf2eda46bff94171814cdcbe2da3d171d'
 
 
 def _mod(name, path):
@@ -188,7 +192,16 @@ def _vis205_problems(datas):
         cur_rows = [(c['type'], c.get('source', '')) for c in data['cells']
                     if c['role'] not in ('notes', 'skip') and c['type'] != 'raw']
         if cur_rows != base_rows:
-            problems.append(f'{num}: видимое чтение != git-базе {BASES[num]}')
+            ok24 = False
+            if num == '02' and len(cur_rows) == len(base_rows):
+                # VIS-24: ровно одна видимая code-ячейка чтения (χ²-фигура JNAjYPDtFpqr) — source изменён
+                # (5e39ed8e… → c5936eae…); все прочие видимые строки чтения равны git-базе 65f83cd.
+                diffs = [(b, c) for b, c in zip(base_rows, cur_rows) if b != c]
+                ok24 = (len(diffs) == 1 and diffs[0][0][0] == 'code'
+                        and _sha(diffs[0][0][1]) == '5e39ed8e3897837e9d08f2dc71264e6de6773f196a49694f84fd0ea09051eab0'
+                        and _sha(diffs[0][1][1]) == 'c5936eaeb74f0f3b972416f01460e700edc0a83fec0e346d77176c932859727c')
+            if not ok24:
+                problems.append(f'{num}: видимое чтение != git-базе {BASES[num]}')
         if len(base_rows) != VISIBLE[num]:
             problems.append(f'{num}: видимых в базе {len(base_rows)} != {VISIBLE[num]}')
         if dg != READ_DIGEST[num]:
@@ -326,6 +339,18 @@ def test_vis206_decks_preserved(built_env):
     _, _, datas = built_env
     problems = _vis206_problems(datas)
     assert problems == [], problems[:12]
+    # VIS-24: digest 02 изменился только из-за source χ²-ячейки JNAjYPDtFpqr (слайд 19); с базовым source
+    # (e0466f4e) digest равен прежнему эталону dd16765 — разметка, заголовки, text_chars, figures, fragments,
+    # состав ячеек и все прочие source не менялись.
+    assert DECK_DIGEST['02'] == '3bbb240a6980d43639ed1483dcf9b82a077d612acadcb8da260df905c82aac0e'
+    base_nb02 = json.loads(_git('show', 'e0466f4e:1. Дизайн и анализ экспериментов/02. Введение в тестирование '
+                                         'гипотез и дизайн AB/lecture.ipynb'))
+    base_src = next(''.join(c['source']) for c in base_nb02['cells']
+                    if (c.get('id') or (c.get('metadata') or {}).get('id')) == 'JNAjYPDtFpqr')
+    mut02 = copy.deepcopy(datas['l02'])
+    chi = next(x for x in mut02['cells'] if x.get('id') == 'JNAjYPDtFpqr')
+    chi['source'] = base_src
+    assert _deck_digest(mut02) == '9d3511c4adaf64b26d7d454ec934abaaf1d45e9244741d8f76bc137fd46a24f2'
     # 02: 23 клона в колоде с ролью прототипа; 6 code-схем с их id/outputs
     ai = _ai()
     cells02 = datas['l02']['cells']
@@ -537,7 +562,7 @@ def test_vis207_data_and_filters(built_env):
 def test_vis208_cascade_layers_boundaries(built_env):
     """VIS-208: VIS26_DONE/DEBT прежние, _vis26_problems пуст (18/18 алиасов 02), слои VIS-25 0/16/22,
     VIS-26 0/95/123, VIS-30 24/24/23, INSERTED_CELL_IDS +23; 7 ноутбуков изменены, 17 прочих нет; ядра не тронуты;
-    манифесты — только sha/cache/тайминги, фигуры byte-equal; ADR 47 рев.23, 34 рев.17, 0049 есть; реестр 498 (VIS-29: +3 rx)/блок
+    манифесты — только sha/cache/тайминги, фигуры byte-equal; ADR 47 рев.23, 34 рев.17, 0049 есть; реестр 502 (VIS-29: +3 rx)/блок
     VIS-30 13 rx; отчёт/превью sha и fingerprint, preview_problems == []; ратификация viz-figures-config; неослабление."""
     _, manifest, datas = built_env
     v = _v26()
@@ -644,8 +669,18 @@ def test_vis208_cascade_layers_boundaries(built_env):
         old = json.loads(_git('show', 'dd16765:figures/' + slug + '/manifest.json'))
         cur = json.loads((FIG / slug / 'manifest.json').read_text(encoding='utf-8'))
         diff = sorted(k for k in set(old) | set(cur) if old.get(k) != cur.get(k))
-        assert {'cache_key', 'notebook_sha256'} <= set(diff) <= {'cache_key', 'notebook_sha256', 'interact'}, (slug, diff)
-        assert cur['figures'] == old['figures'], slug
+        max_diff = {'cache_key', 'notebook_sha256', 'interact', 'figures'} if slug == 'l02' else \
+            {'cache_key', 'notebook_sha256', 'interact'}
+        assert {'cache_key', 'notebook_sha256'} <= set(diff) <= max_diff, (slug, diff)
+        if slug == 'l02':
+            # VIS-24: χ²-фигура JNAjYPDtFpqr изменена (source ячейки, figsize 21.5, легенды после tight_layout,
+            # кегли по D3) — в манифесте меняется ровно её запись; остальные фигуры и interact byte-equal.
+            assert [(f['cell'], f['light'], f['dark']) for f in cur['figures']] == \
+                   [(f['cell'], f['light'], f['dark']) for f in old['figures']]
+            changed_f = [f['cell'] for f, o in zip(cur['figures'], old['figures']) if f != o]
+            assert changed_f == ['JNAjYPDtFpqr'], changed_f
+        else:
+            assert cur['figures'] == old['figures'], slug
         def _strip_t(o):
             if isinstance(o, dict):
                 return {k: _strip_t(v) for k, v in o.items() if k not in ('t_first', 't_frames')}
@@ -657,11 +692,11 @@ def test_vis208_cascade_layers_boundaries(built_env):
     # ADR и документация
     import _facts
     assert _facts.adr_revision(47) == 23 and _facts.adr_revision(34) == 17
-    # реестр белого списка: блок VIS-30 — 13 rx, реестр 498 (VIS-29: +3 rx), порядок VIS-26 → VIS-30 → VIS-29 → VIS-18
+    # реестр белого списка: блок VIS-30 — 13 rx, реестр 502 (VIS-29: +3 rx), порядок VIS-26 → VIS-30 → VIS-29 → VIS-18
     import allowlist_registry as reg
-    assert len(reg.flatten()) == 498
+    assert len(reg.flatten()) == 502
     assert len(reg.block_rx('VIS-30')) == 13
-    assert reg.block_names()[-5:] == ('VIS-26', 'VIS-30', 'VIS-29', 'VIS-23', 'VIS-18'), reg.block_names()[-5:]
+    assert reg.block_names()[-6:] == ('VIS-26', 'VIS-30', 'VIS-29', 'VIS-23', 'VIS-24', 'VIS-18'), reg.block_names()[-6:]
     # ратификация (b189c01): узкое исключение paragraph_exceptions для vis25-02-fig-criterion (l02)
     cfg = json.loads((TESTS / 'viz-figures-config.json').read_text(encoding='utf-8'))
     exc = [e for e in cfg.get('paragraph_exceptions', []) if e.get('cell') == 'vis25-02-fig-criterion']

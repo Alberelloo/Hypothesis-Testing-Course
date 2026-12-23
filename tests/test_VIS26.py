@@ -743,7 +743,7 @@ def test_vis195_master_production(built_site):
     assert ai.core_files_errors(ai.resolve_base(), ROOT, keys=['06']) == []
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 498   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
+    assert len(reg.flatten(reg.BLOCKS)) == 502   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
     # детекторы: подмена манифеста, отчёта, ревизии
     man = json.loads((FIG / 'l01' / 'manifest.json').read_text(encoding='utf-8'))
     bad = copy.deepcopy(man)
@@ -809,6 +809,7 @@ def test_vis196_master_boundaries(built_site):
     l05_rel = next(COURSE.glob('05*/lecture.ipynb')).relative_to(ROOT).as_posix()
     l06_rel = next(COURSE.glob('06*/lecture.ipynb')).relative_to(ROOT).as_posix()
     l02_rel = next(COURSE.glob('02*/lecture.ipynb')).relative_to(ROOT).as_posix()
+    l10_rel = next(COURSE.glob('10*/lecture.ipynb')).relative_to(ROOT).as_posix()  # VIS-23
     # README-PR (0976e11): в папке курса изменён только README.md (таблицы «Лекции»/«Практики»); это не ноутбук —
     # список тронутых ноутбуков прежний, лишних файлов в папке нет (снимок README — cb3676e).
     README_PR_LEC = '1. Дизайн и анализ экспериментов/README.md'
@@ -818,7 +819,9 @@ def test_vis196_master_boundaries(built_site):
         return r.stdout
     assert README_PR_LEC in changed_lec and (ROOT / README_PR_LEC).read_bytes() == _readme_pr_bytes(README_PR_LEC)
     changed_lec = [x for x in changed_lec if x != README_PR_LEC]
-    assert changed_lec == sorted([l01_rel, l16_rel, l03_rel, l04_rel, l05_rel, l06_rel, l02_rel]), f'тронуты другие занятия: {changed_lec}'
+    # VIS-23/VIS-24: добавлены ноутбук 10 (l10-recursion-steps-2) и изменён source в 02 (χ² JNAjYPDtFpqr)
+    assert changed_lec == sorted([l01_rel, l16_rel, l03_rel, l04_rel, l05_rel, l06_rel, l02_rel, l10_rel]), \
+        f'тронуты другие занятия: {changed_lec}'
     assert not any('practice.ipynb' in x for x in changed_lec)
     frozen = _changed(FROZEN)
     # README-PR (0976e11/cb3676e): site/build_site.py — ссылки/шаблон экспорта README-PR (принятый слой; снимок cb3676e);
@@ -858,8 +861,10 @@ def test_vis196_master_boundaries(built_site):
         'tests/test_VIZ_figures.py', 'tests/test_ENV06.py', 'tests/test_ENV67.py',
         # VIS-30 (specs/VIS-30.md §10.3): новый тест, viz-конфиг (абзац после slides-only схемы), прочие узлы — ниже
         'tests/test_VIS30.py', 'tests/viz-figures-config.json',
-        # VIS-29: новый тест (VIS-203…205) и синтетика VIS-204 в тестах-стражах ENV-33/ENV-57c; реестр 498
+        # VIS-29: новый тест (VIS-203…205) и синтетика VIS-204 в тестах-стражах ENV-33/ENV-57c; реестр 502
         'tests/test_VIS29.py', 'tests/test_ENV33.py', 'tests/test_ENV57c.py',
+        # VIS-23/VIS-24: свои тесты (l10-шаг 2; χ² l02) — каскад ре-бейзлайнов
+        'tests/test_VIS23.py', 'tests/test_VIS24.py',
         # README-PR (0976e11..cb3676e, принятый слой вне VIS-26): тесты слоя README/сайт/тиры — вне пакетов VIS-26
         'tests/test_B02.py', 'tests/test_B03.py', 'tests/test_B07a.py', 'tests/test_B08.py', 'tests/test_B13_P5.py',
         'tests/test_B13_P6.py', 'tests/test_B29.py', 'tests/test_ENV34e.py', 'tests/test_ENV34e_b.py',

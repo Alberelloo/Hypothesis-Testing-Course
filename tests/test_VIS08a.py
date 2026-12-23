@@ -755,7 +755,7 @@ def test_inv_vis96_report_baselines_preview():
     assert set(report['violations']) == {'kegel', 'foreign_color', 'aspect_non_d3',
                                          'duplicate_static_interact', 'missing_paragraph'}
     baseline = viz.load_baseline()
-    assert baseline.get('schema') == 1 and baseline.get('after') in {'VIS-02b', 'VIS-16', 'VIS-17', 'VIS-22', 'VIS-25', 'VIS-26', 'VIS-23'}, baseline.get('after')
+    assert baseline.get('schema') == 1 and baseline.get('after') in {'VIS-02b', 'VIS-16', 'VIS-17', 'VIS-22', 'VIS-25', 'VIS-26', 'VIS-23', 'VIS-24'}, baseline.get('after')
     assert viz.ratchet_problems(report['violations'], baseline['violations']) == [], \
         'нарушения выросли против tests/fixtures/viz-figures-baseline.json (VIS-17)'
     pilot_baseline = json.loads((ROOT / 'tests' / 'fixtures' / 'viz-figures-pilot-baseline.json').read_text(

@@ -43,7 +43,7 @@ metadata/execution_count не тронуты; ENV-151 после этого зе
   VIS-203  (VIS-29) test_vis198_projection_only_outputs_ten_cells — ignored figures/l10/run-outputs.json читается
            только при наличии; закоммиченные outputs[33] l10-recursion-steps всегда сверяются статическим
            оракулом l10_fig_output_problems (sha256 трёх PNG + строки Figure size 900x560/1200x450/1150x900);
-           в чистом клоне тест зелёный. Реестр VIS-29: total 498, порядок … VIS-30 → VIS-29 → VIS-18.
+           в чистом клоне тест зелёный. Реестр VIS-29: total 502, порядок … VIS-30 → VIS-29 → VIS-18.
 """
 import ast
 import base64
@@ -95,6 +95,9 @@ L10_FIG_OUTPUT_INDEX = 33     # l10-recursion-steps: outputs синхрониз�
 L10_FIG_OUTPUT_ID = 'l10-recursion-steps'
 # VIS-23: source-ячейка l10-recursion-steps изменена (только figsize=(13.9, 4.5)); outputs/прочие ключи — как в VIS-27.
 VIS23_L10_CELL_SHA = '86402ed97c6e77cdd28e3705ef40e02e8cb3d679a8adc8aed1b5a5f14a8bb23d'
+# VIS-24: source-ячейка l02 JNAjYPDtFpqr (χ²-фигура) изменена (figsize=(21.5, 6), легенды после tight_layout,
+# кегли по D3); outputs ячейки (почищенные VIS-27) не тронуты — sha закреплён строго.
+VIS24_L02_CELL_SHA = 'c5936eaeb74f0f3b972416f01460e700edc0a83fec0e346d77176c932859727c'
 # VIS-29 (VIS-203): статический оракул ЗАКОММИЧЕННЫХ outputs[33] l10 — не зависит от ignored run-outputs.json.
 # sha256 декодированных PNG (base64 → bytes) в порядке display_data-выводов и строки Figure size (text/plain).
 L10_FIG_PNG_SHA256 = (
@@ -536,9 +539,17 @@ def test_vis198_projection_only_outputs_ten_cells():
                 continue
             cid, before, after, removed = targets[slug][i]
             assert _cid(h) == cid, (slug, i, _cid(h), cid)
-            # source/metadata/id/cell_type/execution_count (и любые прочие ключи, кроме outputs) равны базе
-            assert {k: v for k, v in b.items() if k != 'outputs'} == \
-                {k: v for k, v in h.items() if k != 'outputs'}, (slug, i, 'не-outputs ключи изменились')
+            if slug == 'l02' and cid == 'JNAjYPDtFpqr':
+                # VIS-24: source ячейки χ²-фигуры изменён — sha закреплён строго; metadata/id/cell_type/
+                # execution_count и прочие ключи (кроме source/outputs) равны базе; outputs — как в VIS-27.
+                assert hashlib.sha256(''.join(h.get('source') or []).encode('utf-8')).hexdigest() == \
+                    VIS24_L02_CELL_SHA, (slug, i, 'source sha256 не совпадает с VIS-24')
+                assert {k: v for k, v in b.items() if k not in ('outputs', 'source')} == \
+                    {k: v for k, v in h.items() if k not in ('outputs', 'source')}, (slug, i, 'не-outputs ключи изменились')
+            else:
+                # source/metadata/id/cell_type/execution_count (и любые прочие ключи, кроме outputs) равны базе
+                assert {k: v for k, v in b.items() if k != 'outputs'} == \
+                    {k: v for k, v in h.items() if k != 'outputs'}, (slug, i, 'не-outputs ключи изменились')
             bo, ho = b.get('outputs') or [], h.get('outputs') or []
             assert len(bo) == before and len(ho) == after, (slug, i, len(bo), len(ho))
             assert len(bo) - len(ho) == removed
@@ -605,10 +616,12 @@ def test_vis198_figures_report_manifests():
     # VIS-23: перевыгонка l10 изменила только шаг 2 (light+dark) и manifest l10
     vis23_l10 = ['figures/l10/manifest.json',
                  'figures/l10/l10-recursion-steps-2-light.svg', 'figures/l10/l10-recursion-steps-2-dark.svg']
+    # VIS-24: перевыгонка l02 изменила только χ²-фигуру JNAjYPDtFpqr (light+dark) и manifest l02
+    vis24_l02 = ['figures/l02/JNAjYPDtFpqr-light.svg', 'figures/l02/JNAjYPDtFpqr-dark.svg']
     assert changed_fig == sorted(['figures/l02/manifest.json',
                                   'figures/l16/manifest.json', 'figures/l03/manifest.json',
                                   'figures/l05/manifest.json', 'figures/l06/manifest.json',
-                                  'figures/viz/preview.html'] + vis26_l01 + vis26_l04 + vis23_l10), changed_fig
+                                  'figures/viz/preview.html'] + vis26_l01 + vis26_l04 + vis23_l10 + vis24_l02), changed_fig
     # VIS-26 (пакет 3): manifest l03 перевыгнан штатно после правки ноутбука 03 — только notebook_sha256/cache_key
     m03 = json.loads((FIG / 'l03' / 'manifest.json').read_text(encoding='utf-8'))
     b03 = json.loads(_git_text(BASE_PRE, 'figures/l03/manifest.json'))
@@ -662,9 +675,15 @@ def test_vis198_figures_report_manifests():
             kept_base = [f for f in base['figures'] if f['light'] != 'l10-recursion-steps-2-light.svg']
             assert kept_cur == kept_base, 'шаги 1/3 не должны меняться (VIS-23)'
         else:
-            # VIS-30: l02 перевыгнан (172 ячейки, 45 only) — ещё тайминги interact; figures byte-equal
-            assert {'cache_key', 'notebook_sha256'} <= set(diff_keys) <= {'cache_key', 'notebook_sha256', 'interact'}, (slug, diff_keys)
-            assert cur.get('figures') == base.get('figures'), slug
+            # VIS-24: l02 перевыгнан — изменена ровно запись χ²-фигуры JNAjYPDtFpqr (light+dark); прочие фигуры
+            # и interact (кроме таймингов) byte-equal базе.
+            assert {'cache_key', 'notebook_sha256', 'figures'} <= set(diff_keys) <= \
+                {'cache_key', 'notebook_sha256', 'figures', 'interact'}, (slug, diff_keys)
+            changed_f = [f['cell'] for f, b in zip(cur['figures'], base['figures']) if f != b]
+            assert changed_f == ['JNAjYPDtFpqr'], changed_f
+            kept_cur = [f for f in cur['figures'] if f['cell'] != 'JNAjYPDtFpqr']
+            kept_base = [f for f in base['figures'] if f['cell'] != 'JNAjYPDtFpqr']
+            assert kept_cur == kept_base, 'прочие фигуры l02 не должны меняться (VIS-24)'
             assert m26b._strip_t(cur.get('interact')) == m26b._strip_t(base.get('interact')), slug
         nb_sha, req_sha, tool_sha = figbuild._env_hashes(figbuild._find_lesson(slug))
         assert cur['notebook_sha256'] == nb_sha == _sha((ROOT / NB_REL[slug]).read_bytes()), slug
@@ -682,17 +701,17 @@ def test_vis198_figures_report_manifests():
         assert man.get('tool_sha256') == tool_sha == TOOL_SHA, slug
         assert man.get('notebook_sha256') == nb_sha, slug
         assert man.get('cache_key') == figbuild._cache_key(nb_sha, req_sha, tool_sha, man['docker_image_id']), slug
-    # baseline — VIS-23: after 'VIS-23', violations = факт отчёта (aspect_non_d3.static 140); sha256 закреплён
-    # (исторический VIS26_POST-снимок заменён фактом после VIS-23; отчёт VIS-26 пакет 4 пересобран — см. VIS-23)
+    # baseline — VIS-24: after 'VIS-24', violations = факт отчёта (aspect_non_d3.static 140); sha256 закреплён
+    # (снимок VIS-23 заменён фактом после VIS-24 — χ²-фигура l02; см. VIS-24)
     assert hashlib.sha256((ROOT / 'tests/fixtures/viz-figures-baseline.json').read_bytes()).hexdigest() == \
-        '22d021b399696da5e565154b7e552194664f5d392042ba820157c62abdb2b5a3'
+        'c722824e64c8c951b4eb30764fa86812275b9815d8d0a812506e43b838bafac1'
     assert hashlib.sha256(REPORT_PATH.read_bytes()).hexdigest() == \
-        '13adc36a4a315d5f1553d9e7e1e6738db7db101ba3634bbfc0ab16cc0a3b4468'
+        'a3bba70fb419fef20bd129c8af1a8e372bd6851f54f3543ab47ccab49b76bac9'
     sys.path.insert(0, str(TESTS))
     import test_VIZ_figures as viz
     rep = json.loads(REPORT_PATH.read_text(encoding='utf-8'))
     assert m26._viz_fp(viz) == rep['fingerprint'] == \
-        '5828b093fd8dac4adf51c0553f212057dbda31b2a7f348e33116aca7671a5885'
+        'd6eef311bac23c30fbe5254c74bf204bf2eda46bff94171814cdcbe2da3d171d'
     assert rep['totals'] == {'lessons_with_figures': 23, 'static_figures': 212, 'static_svg': 206,
                              'static_png_heavy': 6, 'interact_sets': 35, 'interact_frames_svg': 400,
                              'interact_ref_svg': 25, 'svg_files': 1262}, rep['totals']
@@ -884,7 +903,7 @@ def test_vis202_rebaseline_kept_tests_and_detectors():
 def test_vis202_registry_block_and_total():
     """VIS-202: реестр — блок VIS-27 из 4 строк перед VIS-18 (порядок VIS-17 → VIS-22 → VIS-25 → VIS-28 →
     VIS-27 → VIS-26 → VIS-18), FROZEN без VIS-26/VIS-27, registry_problems == [], total 478; test_VIS18 пинит 478.
-    VIS-29: реестр 498 (блок VIS-29 из 3 строк после VIS-30, перед VIS-18); total пинит test_VIS18."""
+    VIS-29: реестр 502 (блок VIS-29 из 3 строк после VIS-30, перед VIS-18); total пинит test_VIS18."""
     sys.path.insert(0, str(TESTS))
     import allowlist_registry as reg
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
@@ -897,8 +916,8 @@ def test_vis202_registry_block_and_total():
     blocks = dict(reg.BLOCKS)
     assert len(blocks['VIS-27']) == 4, blocks['VIS-27']
     assert len(blocks['VIS-26']) == 4, blocks['VIS-26']
-    assert len(reg.flatten(reg.BLOCKS)) == 498, len(reg.flatten(reg.BLOCKS))   # VIS-29: +3 rx
+    assert len(reg.flatten(reg.BLOCKS)) == 502, len(reg.flatten(reg.BLOCKS))   # VIS-29: +3 rx
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
-    assert '498' in t18
+    assert '502' in t18
     env01_lines = [ln for ln in env01.splitlines() if 'VIS-27' in ln or 'test_VIS27' in ln]
     assert len(env01_lines) >= 4, env01_lines

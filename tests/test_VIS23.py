@@ -12,7 +12,7 @@
            l10-recursion-steps-2 light+dark, шаги 1/3 и interact/** byte-equal базе; отчёт: fingerprint ==
            пересчёту, totals 212/206/6/35/400/25/1262/23, aspect_non_d3.static == 140 (141 → 140), interact 375,
            foreign_color 40/42, kegel 0/0, missing_paragraph 0, duplicate 9; preview == render(); база:
-           after == 'VIS-23', violations == отчёту, храповик; пилотная база не изменилась; реестр: 498 rx,
+           after == 'VIS-23', violations == отчёту, храповик; пилотная база не изменилась; реестр: 502 rx,
            блок VIS-23 (4) перед VIS-18 (хвост … VIS-30 → VIS-29 → VIS-23 → VIS-18), FROZEN = 439; границы:
            дифф VIS-23 ⊆ разрешённых путей, в ноутбуке 10 изменена только source-ячейка l10-recursion-steps
            (sha VIS-23), замороженные области byte-equal; VIS-1…182 не ослаблены (test-функции стражей ⊇ базы).
@@ -51,9 +51,9 @@ NEW_STEP2 = {
     'light': 'a6b171af42ee5b174adfba94ae331bb0b159bdce1022a5c32e648a67b338ffbd',
     'dark': '004b82b62259dfc6f2a45c68337de9e151e68d5575472e1426111bd70c3ef1a6',
 }
-REPORT_SHA = '13adc36a4a315d5f1553d9e7e1e6738db7db101ba3634bbfc0ab16cc0a3b4468'
-PREVIEW_SHA = 'd19993bcdfb74d4e0a1f10a78f35600e6da8dbea44c5bbd1500ae7d07adb829d'   # не изменился (l10 не в превью)
-REPORT_FP = '5828b093fd8dac4adf51c0553f212057dbda31b2a7f348e33116aca7671a5885'
+REPORT_SHA = 'a3bba70fb419fef20bd129c8af1a8e372bd6851f54f3543ab47ccab49b76bac9'
+PREVIEW_SHA = 'c1191e8bb83960e192fd40ff61d58c1391b1f973494b89bfeec9b8fc560d4a51'   # не изменился (l10 не в превью)
+REPORT_FP = 'd6eef311bac23c30fbe5254c74bf204bf2eda46bff94171814cdcbe2da3d171d'
 ACCOUNTING_PATHS = ('IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md')   # закрытие — форман
 # заголовки/аннотации шага 2, которые не должны налезать (bbox-проверка ниже)
 STEP2_NEEDLES = ('Шаг 2', 'Efficacy', 'Futility', 'правый хвост', 'левый хвост')
@@ -250,12 +250,21 @@ def test_vis184_manifest_l10_fresh_and_only_step2_changed():
             old = _git_bytes(BASE, rel)
             if old is not None:
                 assert (FIG / 'l10' / name).read_bytes() == old, rel
-    # прочие 23 занятия — манифесты byte-equal базе
+    # прочие 23 занятия — манифесты byte-equal базе; исключение VIS-24: l02 перевыгнан (χ²-фигура JNAjYPDtFpqr),
+    # поэтому l02 сверяется со своей базой e0466f4e (меняется только запись JNAj + notebook_sha/cache/timings).
     for p in sorted(FIG.glob('*/manifest.json')):
-        if p.parent.name == 'l10':
+        if p.parent.name in ('l10', 'l02'):
             continue
         rel = p.relative_to(ROOT).as_posix()
         assert p.read_bytes() == _git_bytes(BASE, rel), rel
+    l02_rel = 'figures/l02/manifest.json'
+    l02_cur = json.loads((FIG / 'l02' / 'manifest.json').read_text(encoding='utf-8'))
+    l02_base = json.loads(_git_text('e0466f4e', l02_rel))
+    l02_diff = sorted(k for k in set(l02_cur) | set(l02_base) if l02_cur.get(k) != l02_base.get(k))
+    assert {'cache_key', 'notebook_sha256', 'figures'} <= set(l02_diff) <= \
+        {'cache_key', 'notebook_sha256', 'figures', 'interact'}, l02_diff
+    l02_changed = [f['cell'] for f, b in zip(l02_cur['figures'], l02_base['figures']) if f != b]
+    assert l02_changed == ['JNAjYPDtFpqr'], l02_changed
     # sha шага 2 == манифесту == диску == пину
     e2 = next(f for f in figs if f['light'] == 'l10-recursion-steps-2-light.svg')
     assert _sha_bytes((FIG / 'l10' / e2['light']).read_bytes()) == e2['light_sha256'] == NEW_STEP2['light']
@@ -286,7 +295,7 @@ def test_vis184_report_baselines_preview():
     }, v
     assert report['lessons']['l10']['aspect_non_d3'] == 0, report['lessons']['l10']
     baseline = json.loads(BASELINE_PATH.read_text(encoding='utf-8'))
-    assert baseline.get('schema') == 1 and baseline.get('after') == 'VIS-23', baseline.get('after')
+    assert baseline.get('schema') == 1 and baseline.get('after') == 'VIS-24', baseline.get('after')
     assert baseline['violations'] == v, (baseline['violations'], v)
     assert viz.ratchet_problems(v, baseline['violations']) == []
     # пилотная база не менялась; l06 aspect 5
@@ -312,7 +321,7 @@ def test_vis184_report_baselines_preview():
 
 
 def test_vis184_registry_vis23_block_and_frozen():
-    """VIS-184(d): реестр: 498 уникальных rx, блок VIS-23 (4 rx) перед VIS-18 (хвост [-1]=VIS-18, [-2]=VIS-23,
+    """VIS-184(d): реестр: 502 уникальных rx, блок VIS-23 (4 rx) перед VIS-18 (хвост [-1]=VIS-18, [-2]=VIS-23,
     [-3]=VIS-29, [-4]=VIS-30), literal == flatten(BLOCKS), FROZEN = 439 исторических и без VIS-23; ENV01E зелёный."""
     import allowlist_registry as reg
     env01 = _read('tests/test_ENV01.py')
@@ -320,14 +329,16 @@ def test_vis184_registry_vis23_block_and_frozen():
     flat = reg.flatten(reg.BLOCKS)
     allowed = reg.allowed_rx_of(env01)
     assert allowed == flat
-    assert len(flat) == len(set(flat)) == 498, (len(flat), len(set(flat)))
+    assert len(flat) == len(set(flat)) == 502, (len(flat), len(set(flat)))
     names = reg.block_names()
     assert names[-1] == 'VIS-18'
-    assert names[-2] == 'VIS-23' and reg.block_rx('VIS-23') == (
+    # VIS-24: блок VIS-24 (4 rx) вставлен перед VIS-18; хвост … VIS-30, VIS-29, VIS-23, VIS-24, VIS-18
+    assert names[-2] == 'VIS-24' and len(reg.block_rx('VIS-24')) == 4
+    assert names[-3] == 'VIS-23' and reg.block_rx('VIS-23') == (
         '^specs/VIS-23.*\\.md$', '^tests/test_VIS23.*\\.py$',
         '^reports/(coder|tester|reviewer)-VIS-23.*\\.md$', '^reports/cycles/VIS-23.*\\.json$')
-    assert names[-3] == 'VIS-29' and len(reg.block_rx('VIS-29')) == 3
-    assert names[-4] == 'VIS-30' and len(reg.block_rx('VIS-30')) == 13
+    assert names[-4] == 'VIS-29' and len(reg.block_rx('VIS-29')) == 3
+    assert names[-5] == 'VIS-30' and len(reg.block_rx('VIS-30')) == 13
     assert reg.block_problems(env01, 'VIS-23') == []
     base_src = _git_text(reg.BASELINE_COMMIT, 'tests/test_ENV01.py')
     dedup = list(dict.fromkeys(reg.allowed_rx_of(base_src)))
@@ -344,6 +355,14 @@ ALLOWED_RX = [
     r'^tests/test_VIS23.*\.py$',
     r'^reports/(coder|tester|reviewer)-VIS-23.*\.md$',
     r'^reports/cycles/VIS-23.*\.json$',
+    # VIS-24 (после VIS-23): χ²-фигура 02 JNAjYPDtFpqr и её каскад — проверяются tests/test_VIS24.py
+    r'^specs/VIS-24.*\.md$',
+    r'^tests/test_VIS24.*\.py$',
+    r'^reports/(coder|tester|reviewer)-VIS-24.*\.md$',
+    r'^reports/cycles/VIS-24.*\.json$',
+    r'^1\. Дизайн и анализ экспериментов/02\.[^/]+/lecture\.ipynb$',
+    r'^figures/l02/JNAjYPDtFpqr-(light|dark)\.svg$', r'^figures/l02/manifest\.json$',
+    r'^tests/test_AI_core_untouched\.py$', r'^tests/test_VIS09f\.py$',
     r'^tests/allowlist_registry\.py$', r'^tests/test_ENV01\.py$',
     r'^tests/test_VIS17\.py$', r'^tests/test_VIS18\.py$', r'^tests/test_VIS22\.py$', r'^tests/test_VIS16\.py$',
     r'^tests/test_VIS25\.py$', r'^tests/test_VIS26\.py$', r'^tests/test_VIS26_01\.py$',

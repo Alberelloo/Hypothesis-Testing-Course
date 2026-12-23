@@ -1180,10 +1180,10 @@ def test_vis182_cascade_boundaries_adr():
     assert 'VIS-22' not in reg.FROZEN and 'VIS-27' not in reg.FROZEN and 'VIS-28' not in reg.FROZEN
     assert 'VIS-26' not in reg.FROZEN
     total = len(reg.flatten(reg.BLOCKS)) if hasattr(reg, 'flatten') else None
-    assert total == 498, total   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
+    assert total == 502, total   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
     # test_VIS18 пины
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
-    assert '498' in t18
+    assert '502' in t18
     # test_VIS22 без литерала «slides N»
     import test_ENV68 as env68
     assert not env68.slides_literal_lines((TESTS / 'test_VIS22.py').read_text(encoding='utf-8'))
@@ -1265,6 +1265,13 @@ def test_vis182_cascade_boundaries_adr():
                 assert diff <= {'source', 'metadata'}, (key, cid, sorted(diff))
                 assert hashlib.sha256(_src(h).encode('utf-8')).hexdigest() == rec30['sha256'], (key, cid)
                 assert (h.get('metadata') or {}).get('slideshow') is None, (key, cid)
+                continue
+            rec24 = ai.PINNED_EDITS_VIS24['cells'].get((key, cid))
+            if rec24 is not None:
+                # VIS-24: source χ²-ячейки JNAjYPDtFpqr изменён (figsize 21.5, легенды после tight_layout, кегли);
+                # outputs/execution_count/metadata не тронуты — sha закреплён записью VIS-24.
+                assert diff == {'source'}, (key, cid, sorted(diff))
+                assert hashlib.sha256(_src(h).encode('utf-8')).hexdigest() == rec24['sha256'], (key, cid)
                 continue
             rec = ai.PINNED_EDITS_VIS25['cells'].get((key, cid))
             mark = ai.PINNED_EDITS_VIS25['marks'].get((key, cid))

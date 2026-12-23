@@ -845,7 +845,7 @@ def test_inv_vis67_report_baselines_preview_consistent():
         'kegel', 'foreign_color', 'aspect_non_d3', 'duplicate_static_interact', 'missing_paragraph'}
     # VIS-26, пакет 4 (уточнение формана №3): после VIS-25/VIS-26 baseline['after'] фактически равен VIS-26
     # (в истории — VIS-02b/VIS-16/VIS-17/VIS-22/VIS-25/VIS-26); набор расширен только фактическими значениями
-    assert baseline.get('after') in {'VIS-02b', 'VIS-16', 'VIS-17', 'VIS-22', 'VIS-25', 'VIS-26', 'VIS-23'}, \
+    assert baseline.get('after') in {'VIS-02b', 'VIS-16', 'VIS-17', 'VIS-22', 'VIS-25', 'VIS-26', 'VIS-23', 'VIS-24'}, \
         baseline.get('after')
     import test_VIZ_figures as vizbase
     assert vizbase.ratchet_problems(report['violations'], baseline['violations']) == [], \

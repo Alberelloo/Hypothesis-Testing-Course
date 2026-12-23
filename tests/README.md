@@ -1029,3 +1029,35 @@ VIS-207 — валидация `only` на raw-ячейке и `only` в auto-р
   `tests/test_VIS16.py -q -m "not slow and not aggregator"`. TEMP/TMP/TMPDIR=`site_out\v23t` (в `.venv-tests`
   `C:\v23t` недоступен для записи; `tempfile.gettempdir()` иначе откатывается в корень). Логи — в
   `reports/coder-VIS-23.md` / `reports/tester-VIS-23.md`.
+
+
+## VIS-24 — χ² на 02-19: читаемость после выноса легенд (VIS-185, VIS-186)
+
+- Тест: `tests/test_VIS24.py` (9 тестов). Спека: `specs/VIS-24.md`. Фигура l02 `JNAjYPDtFpqr` (слайд 19,
+  text-раскладка, 1 фигура, 432 знака): `figsize` 20×6 → **21,5×6**, легенды создаются после `tight_layout`
+  (bbox `(0.5, -0.52)`, `fontsize=0.9·rcParams['legend.fontsize']`), явные `fontsize=10/14` сняты —
+  `ax_pvalues.title` и `suptitle` по rcParams.
+- VIS-185: aspect **1,7437 → 3,0024** (D3 3,0 ± 0,1), viewBox 1624,16×540,96 pt; `min(font-size)`
+  **13,026 → 21,143** (light+dark), VIS-6 13,018; 3 оси, 3 легенды вне осей, подписи == `WANT_LEGENDS`
+  VIS-181, `geometry_problems == []`; на слайде фигура 1421,3×473,4 canvas-px (77,9 % ширины тела, 55 %
+  высоты), min-кегль при 1280×900 **12,33 CSS px** (≥ 10); слайд 19 — `text/1/432`, колода 02 — 28 слайдов,
+  layouts корпуса 161/297/32/19, герои 19, `_recompute_layouts` == данным; deck-digest 02 изменился только
+  source χ²-ячейки (с базовым source == эталону dd16765).
+- VIS-186: манифест l02 свежий (`notebook_sha256` `6d3a7e9d…14404`, `cache_key` `4cd73b8c…aac602`), изменены
+  sha ровно `JNAjYPDtFpqr` light `6e87f533…33706d` / dark `3afcbd42…9929ea6`, прочие 23 фигуры и interact
+  byte-equal; отчёт sha `a3bba70f…b76bac9`, fingerprint `d6eef311…3d171d`, totals 212/206/6/35/400/25/1262/23,
+  `aspect_non_d3.static` 140 (χ² остаётся в D3), interact 375, foreign_color 40/42, duplicate 9, missing 0;
+  preview sha `c1191e8b…560d4a51` == render(), `preview_problems == []`; база `after: "VIS-24"`, violations ==
+  отчёту, храповик пуст, пилотная база byte-equal; реестр **502** rx, блок `VIS-24` (4 rx) перед `VIS-18`
+  (хвост … VIS-30 → VIS-29 → VIS-23 → VIS-24 → VIS-18), FROZEN = 439; границы: дифф VIS-24 ⊆ whitelist,
+  в ноутбуке 02 изменена только source-ячейка `JNAjYPDtFpqr` (sha `c5936eae…9859727c`), outputs/execution_count/
+  metadata не тронуты, ядро 03/07/12/15 и П1–П2 byte-equal; VIS-1…183 не ослаблены.
+- Ре-бейзлайн фактов (без ослабления): `test_VIS18/22/23/25/26/26_01/26_03/26_04/26_05/26_06/26_16/27/29/30` —
+  реестр 498→502, хвост VIS-24; отчёт sha/fingerprint, preview sha, baseline sha/`after`; `test_VIS07/08a` —
+  допуск `after` + `'VIS-24'`; `test_VIS09f` — sha ноутбука 02; `test_VIS22` — допуск source χ²-ячейки по
+  записи VIS-24; `test_VIS27` — source l02[110] = sha VIS-24, изменённые figures = JNAj + manifest l02;
+  `test_VIS29` VIS-205 — дифф VIS-24 вынесен в свой boundary-тест; `test_VIS30` VIS-206/208 — digest 02 и
+  манифест l02 (ровно JNAjYPDtFpqr); `test_AI_core_untouched` — слой `PINNED_EDITS_VIS24` (одна ячейка 02,
+  source sha), допуск в VIS-22/VIS-08a guard; `test_VIS26_01` — манифест l02 (ровно JNAjYPDtFpqr).
+- Лёгкий контур: `.venv-tests\Scripts\python.exe -m pytest tests/test_VIS24.py -q -p no:cacheprovider` и
+  соседние стражи из `reports/coder-VIS-24.md`. TEMP/TMP/TMPDIR=`site_out\v24t`, `PYTHONUTF8=1`.

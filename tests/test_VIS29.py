@@ -31,10 +31,10 @@
            сохранены, число assert не уменьшилось, детекторы VIS-197 равны базе, пины `TOTAL_REMOVED = 1195`
            на месте; в test_ENV33/ENV06/ENV57c все базовые `def test_` сохранены (число не меньше);
            замороженные VIS-202 функции (`test_ENV19_clean_outputs_synthetic`, `_stream_origin`;
-           `output_empty`, `empty_outputs`, `_legacy_clean`) равны базе; реестр: суммарно 498 уникальных rx,
+           `output_empty`, `empty_outputs`, `_legacy_clean`) равны базе; реестр: суммарно 502 уникальных rx,
            `block_names()[-1]=='VIS-18'` (VIS-18 остаётся последним), `[-2]=='VIS-29'` (3 rx), `[-3]=='VIS-30'`
            (13 rx), `[-4]=='VIS-26'` (4 rx); VIS-29 не в FROZEN (439 исторических), registry_problems == [],
-           test_VIS18 пинит 498.
+           test_VIS18 пинит 502.
 
 Быстрый: только git/JSON/AST/синтетика, без браузера/Docker/сборки сайта.
 """
@@ -304,7 +304,7 @@ def test_vis204_env_detectors_see_desc_prefix():
 # ---------------------------------------------------------------- VIS-205: границы и неослабление
 
 def test_vis205_boundaries_and_nonweakening():
-    """VIS-205: дифф только в файлах задачи; ноутбуки/фигуры/env-js/css/site/docs не тронуты; стражи не ослаблены; реестр 498.
+    """VIS-205: дифф только в файлах задачи; ноутбуки/фигуры/env-js/css/site/docs не тронуты; стражи не ослаблены; реестр 502.
 
     Учётные файлы закрытия задачи по DoD (`IMPROVEMENT-BACKLOG.md`, `docs/PROGRESS.md` — коммиты формана после
     коммитов VIS-29) в границы кода не входят и из диффа исключены (как ACCOUNTING_PATHS в VIS-22/25).
@@ -323,6 +323,17 @@ def test_vis205_boundaries_and_nonweakening():
             and not any(re.match(rx, p) for rx in _v23.ALLOWED_RX)] == [], \
         'дифф VIS-23 вне его whitelist (tests/test_VIS23.py)'
     changed = sorted(x for x in changed if x not in vis23_changed)
+    # VIS-24 (после VIS-29): дифф VIS-24 проверяется своим boundary-тестом tests/test_VIS24.py; здесь он
+    # исключается ровно по границе e0466f4e (база VIS-24) — проверки VIS-29/VIS-30 остаются содержательными.
+    VIS24_BASE = 'e0466f4e'
+    vis24_changed = {x for x in _git_bytes('diff', '--name-only', VIS24_BASE).decode('utf-8').splitlines() if x}
+    vis24_changed |= {x for x in _git_bytes('ls-files', '--others', '--exclude-standard').decode('utf-8').splitlines() if x}
+    import test_VIS24 as _v24
+    assert vis24_changed, 'дифф VIS-24 пуст — фильтр не должен скрывать весь дифф'
+    assert [p for p in sorted(vis24_changed) if p not in accounting
+            and not any(re.match(rx, p) for rx in _v24.ALLOWED_RX)] == [], \
+        'дифф VIS-24 вне его whitelist (tests/test_VIS24.py)'
+    changed = sorted(x for x in changed if x not in vis24_changed)
     forbidden_prefixes = ('1. Дизайн и анализ экспериментов/', 'figures/', 'env/js/', 'env/css/', 'site/',
                           'docs/', 'course_viz/', 'research/')
     assert [p for p in changed if p.startswith(forbidden_prefixes) or p.endswith('.ipynb')
@@ -342,11 +353,14 @@ def test_vis205_boundaries_and_nonweakening():
     nbs = sorted(COURSE.glob('*/lecture.ipynb')) + sorted(COURSE.glob('*/practice.ipynb'))
     assert len(nbs) == 24
     l10_rel = next(p.relative_to(ROOT).as_posix() for p in nbs if p.parent.name.startswith('10.'))
-    assert {p for p in vis23_changed if p.endswith('.ipynb')} == {l10_rel}, 'VIS-23 обязан трогать только ноутбук 10'
+    l02_rel = next(p.relative_to(ROOT).as_posix() for p in nbs if p.parent.name.startswith('02.'))
+    # дифф от базы VIS-23 b682209 включает VIS-24: ноутбук 10 (VIS-23) и ноутбук 02 (VIS-24, source χ²-ячейки)
+    assert {p for p in vis23_changed if p.endswith('.ipynb')} == {l10_rel, l02_rel}, \
+        'VIS-23/VIS-24 обязаны трогать только ноутбуки 10 и 02'
     for p in nbs:
         rel = p.relative_to(ROOT).as_posix()
-        if rel in vis23_changed:
-            continue   # VIS-23: source-ячейка l10-recursion-steps — проверяется tests/test_VIS23.py
+        if rel in vis23_changed or rel in vis24_changed:
+            continue   # VIS-23/VIS-24: source-ячейки l10-recursion-steps / 02 JNAjYPDtFpqr — свои boundary-тесты
         assert p.read_bytes() == _git_bytes('show', f'{BASE29}:{rel}'), rel
     # env/build.py: изменено ровно присваивание PROGRESS_LINE (остаток файла байт-в-байт)
     cur = _read_text('env/build.py')
@@ -381,21 +395,22 @@ def test_vis205_boundaries_and_nonweakening():
     b57, c57 = _git_text(BASE29, 'tests/test_ENV57c.py'), _read_text('tests/test_ENV57c.py')
     for fn in ('output_empty', 'empty_outputs', '_legacy_clean'):
         assert _fn_src(c57, fn) == _fn_src(b57, fn), fn
-    # реестр: 498 уникальных rx; VIS-29 — перед VIS-18 (VIS-18 последний), FROZEN — 439 исторических
+    # реестр: 502 уникальных rx; VIS-29 — перед VIS-18 (VIS-18 последний), FROZEN — 439 исторических
     _ensure_tests_path()
     import allowlist_registry as reg
     env01 = _read_text('tests/test_ENV01.py')
     assert reg.registry_problems(env01) == [], reg.registry_problems(env01)[:5]
     names = reg.block_names()
     assert names[-1] == 'VIS-18', names[-5:]
-    assert names[-2] == 'VIS-23' and len(reg.block_rx('VIS-23')) == 4
-    assert names[-3] == 'VIS-29' and len(reg.block_rx('VIS-29')) == 3
-    assert names[-4] == 'VIS-30' and len(reg.block_rx('VIS-30')) == 13
-    assert names[-5] == 'VIS-26' and len(reg.block_rx('VIS-26')) == 4
+    assert names[-2] == 'VIS-24' and len(reg.block_rx('VIS-24')) == 4
+    assert names[-3] == 'VIS-23' and len(reg.block_rx('VIS-23')) == 4
+    assert names[-4] == 'VIS-29' and len(reg.block_rx('VIS-29')) == 3
+    assert names[-5] == 'VIS-30' and len(reg.block_rx('VIS-30')) == 13
+    assert names[-6] == 'VIS-26' and len(reg.block_rx('VIS-26')) == 4
     assert reg.block_rx('VIS-29') == ('^specs/VIS-29\\.md$', '^tests/test_VIS29\\.py$', '^reports/coder-VIS-29\\.md$')
     assert 'VIS-29' not in dict(reg.FROZEN) and len(reg.flatten(reg.FROZEN)) == 439
     assert reg.block_problems(env01, 'VIS-29') == []
     flat = reg.flatten(reg.BLOCKS)
-    assert len(flat) == 498 and len(set(flat)) == 498, (len(flat), len(set(flat)))
+    assert len(flat) == 502 and len(set(flat)) == 502, (len(flat), len(set(flat)))
     t18 = _read_text('tests/test_VIS18.py')
-    assert '498' in t18 and 'len(allowed) == 498' in t18
+    assert '502' in t18 and 'len(allowed) == 502' in t18

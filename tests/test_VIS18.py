@@ -2,7 +2,7 @@
 
 Инварианты VIS-155…VIS-158 (`specs/VIS-18.md`):
   VIS-155  allowlist автонакопление: `tests/allowlist_registry.py::BLOCKS` == литерал `ALLOWED_RX`
-           (498 уникальных = 439 исторических из f4a19f6 + VIS-17 из 4 + VIS-22 из 4 + VIS-25 из 4 + VIS-28 из 4 + VIS-27 из 4 + VIS-26 из 4 + VIS-30 из 13 + VIS-29 из 3 + блок VIS-18 из 15;
+           (502 уникальных = 439 исторических из f4a19f6 + VIS-17 из 4 + VIS-22 из 4 + VIS-25 из 4 + VIS-28 из 4 + VIS-27 из 4 + VIS-26 из 4 + VIS-30 из 13 + VIS-29 из 3 + блок VIS-18 из 15;
            VIS-17, VIS-22, …, VIS-30, VIS-29 перед VIS-18, VIS-18 последний; VIS-29 — блок VIS-29 из 3: spec, tests/test_VIS29.py, reports/coder-VIS-29.md), новая задача VIS-99
            проходит без правки чужих стражей, детекторы (лишняя/дубль/удаление/комментарий/перестановка/
            не-литерал) красные, в live-стражах нет точных счётчиков строк.
@@ -160,14 +160,14 @@ def _line_of(rx):
 # ---------------------------------------------------------------- VIS-155
 
 def test_vis155_registry_equals_live_allowed_rx():
-    """VIS-155.1: реестр валиден, ALLOWED_RX == flatten(BLOCKS) по порядку, 498 уникальные строки (VIS-17 — 4, VIS-22 — 4, VIS-25 — 4, VIS-28 — 4, VIS-27 — 4, VIS-26 — 4, VIS-30 — 13, VIS-29 — 3
+    """VIS-155.1: реестр валиден, ALLOWED_RX == flatten(BLOCKS) по порядку, 502 уникальные строки (VIS-17 — 4, VIS-22 — 4, VIS-25 — 4, VIS-28 — 4, VIS-27 — 4, VIS-26 — 4, VIS-30 — 13, VIS-29 — 3
     строки перед VIS-18; VIS-18 (15) — последний)."""
     live = _read('tests/test_ENV01.py')
     assert reg.registry_problems(live) == [], reg.registry_problems(live)[:5]
     allowed = reg.allowed_rx_of(live)
     assert allowed is not None
     assert allowed == reg.flatten()
-    assert len(allowed) == 498 and len(set(allowed)) == 498
+    assert len(allowed) == 502 and len(set(allowed)) == 502
     assert reg.flatten(reg.BLOCKS) == allowed
     names = reg.block_names()
     assert len(names) == len(set(names)) and all(names)
@@ -190,7 +190,7 @@ def test_vis155_frozen_is_dedup_of_baseline():
     assert frozen == dedup
     assert len(frozen) == 439
     assert tuple(n for n, _ in reg.FROZEN) == tuple(n for n in reg.block_names()
-                                                   if n not in ('VIS-17', 'VIS-22', 'VIS-25', 'VIS-28', 'VIS-27', 'VIS-26', 'VIS-30', 'VIS-29', 'VIS-23', 'VIS-18'))
+                                                   if n not in ('VIS-17', 'VIS-22', 'VIS-25', 'VIS-28', 'VIS-27', 'VIS-26', 'VIS-30', 'VIS-29', 'VIS-23', 'VIS-24', 'VIS-18'))
     for rev in HISTORICAL_BASES:
         src = _git_text(rev, 'tests/test_ENV01.py')
         assert src is not None, rev
@@ -207,15 +207,16 @@ def test_vis155_vis18_block_and_own_blocks():
     VIS-23 (4 строки) — перед VIS-18, после VIS-29 (хвост … VIS-30, VIS-29, VIS-23, VIS-18)."""
     live = _read('tests/test_ENV01.py')
     assert reg.block_names()[-1] == 'VIS-18'
-    assert reg.block_names()[-2] == 'VIS-23' and len(reg.block_rx('VIS-23')) == 4
-    assert reg.block_names()[-3] == 'VIS-29' and len(reg.block_rx('VIS-29')) == 3
-    assert reg.block_names()[-10] == 'VIS-17' and len(reg.block_rx('VIS-17')) == 4
-    assert reg.block_names()[-9] == 'VIS-22' and len(reg.block_rx('VIS-22')) == 4
-    assert reg.block_names()[-8] == 'VIS-25' and len(reg.block_rx('VIS-25')) == 4
-    assert reg.block_names()[-7] == 'VIS-28' and len(reg.block_rx('VIS-28')) == 4
-    assert reg.block_names()[-6] == 'VIS-27' and len(reg.block_rx('VIS-27')) == 4
-    assert reg.block_names()[-5] == 'VIS-26' and len(reg.block_rx('VIS-26')) == 4
-    assert reg.block_names()[-4] == 'VIS-30' and len(reg.block_rx('VIS-30')) == 13
+    assert reg.block_names()[-2] == 'VIS-24' and len(reg.block_rx('VIS-24')) == 4
+    assert reg.block_names()[-3] == 'VIS-23' and len(reg.block_rx('VIS-23')) == 4
+    assert reg.block_names()[-4] == 'VIS-29' and len(reg.block_rx('VIS-29')) == 3
+    assert reg.block_names()[-11] == 'VIS-17' and len(reg.block_rx('VIS-17')) == 4
+    assert reg.block_names()[-10] == 'VIS-22' and len(reg.block_rx('VIS-22')) == 4
+    assert reg.block_names()[-9] == 'VIS-25' and len(reg.block_rx('VIS-25')) == 4
+    assert reg.block_names()[-8] == 'VIS-28' and len(reg.block_rx('VIS-28')) == 4
+    assert reg.block_names()[-7] == 'VIS-27' and len(reg.block_rx('VIS-27')) == 4
+    assert reg.block_names()[-6] == 'VIS-26' and len(reg.block_rx('VIS-26')) == 4
+    assert reg.block_names()[-5] == 'VIS-30' and len(reg.block_rx('VIS-30')) == 13
     assert reg.block_problems(live, 'VIS-17') == []
     assert reg.block_problems(live, 'VIS-22') == []
     assert reg.block_problems(live, 'VIS-25') == []
@@ -225,6 +226,7 @@ def test_vis155_vis18_block_and_own_blocks():
     assert reg.block_problems(live, 'VIS-30') == []
     assert reg.block_problems(live, 'VIS-29') == []
     assert reg.block_problems(live, 'VIS-23') == []
+    assert reg.block_problems(live, 'VIS-24') == []
     assert tuple(reg.block_rx('VIS-18')) == VIS18_BLOCK_RX
     assert len(VIS18_BLOCK_RX) == 15
     for rx in VIS18_BLOCK_RX:

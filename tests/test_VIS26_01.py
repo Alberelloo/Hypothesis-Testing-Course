@@ -756,7 +756,7 @@ def test_vis195_01_production(built_site):
     assert '### VIS-26' in adr48 and 'VIS-193' in adr48 and 'VIS-196' in adr48
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 498   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
+    assert len(reg.flatten(reg.BLOCKS)) == 502   # VIS-29: +3 rx (блок VIS-29 перед VIS-18)
     # --- детекторы
     mut = copy.deepcopy(nb)
     _by_id(mut['cells'], 'sMhHp7OSHyG4')['metadata'].pop('slideshow')
@@ -841,10 +841,11 @@ def test_vis196_01_boundaries():
         ['git', 'show', 'cb3676e:' + README_PR_LEC], cwd=ROOT, capture_output=True).stdout
     changed_lec = [x for x in changed_lec if x != README_PR_LEC]
     nb02 = next(COURSE.glob('02*/lecture.ipynb'))
+    nb10 = next(COURSE.glob('10*/lecture.ipynb'))  # VIS-23: шаг 2 l10-recursion-steps-2
     assert changed_lec == sorted([NB01.relative_to(ROOT).as_posix(), nb16.relative_to(ROOT).as_posix(),
                                   nb03.relative_to(ROOT).as_posix(), nb04.relative_to(ROOT).as_posix(),
                                   nb05.relative_to(ROOT).as_posix(), nb06.relative_to(ROOT).as_posix(),
-                                  nb02.relative_to(ROOT).as_posix()]), changed_lec
+                                  nb02.relative_to(ROOT).as_posix(), nb10.relative_to(ROOT).as_posix()]), changed_lec
     frozen = sorted(x for x in git('diff', '--name-only', VIS26_BASE, '--', 'course_viz', 'env', 'design', 'site',
                                    'data', 'figures/runner.py', 'figures/build.py', 'figures/restyle.py',
                                    'figures/restyle_gif.py', 'figures/palette.py', 'research', 'tests/test_B13h.py').splitlines() if x)
@@ -876,13 +877,17 @@ def test_vis196_01_boundaries():
         b = subprocess.run(['git', 'show', f'{VIS26_BASE}:{rel}'], cwd=ROOT, capture_output=True).stdout
         assert b, rel
         if p.parent.name == 'l02':
-            # VIS-30: manifest l02 перевыгнан штатно после правки ноутбука 02 (172 ячейки, 45 only):
-            # меняются notebook_sha256, cache_key и тайминги interact; figures байт-в-байт.
+            # VIS-30: manifest l02 перевыгнан штатно после правки ноутбука 02 (172 ячейки, 45 only);
+            # VIS-24: изменена ровно запись χ²-фигуры JNAjYPDtFpqr (light+dark) — прочие фигуры byte-equal.
             cur = json.loads(p.read_text(encoding='utf-8'))
             old = json.loads(subprocess.run(['git', 'show', f'dd16765:{rel}'], cwd=ROOT, capture_output=True).stdout.decode('utf-8'))
             diff = sorted(k for k in set(cur) | set(old) if cur.get(k) != old.get(k))
-            assert {'cache_key', 'notebook_sha256'} <= set(diff) <= {'cache_key', 'notebook_sha256', 'interact'}, (rel, diff)
-            assert cur.get('figures') == old.get('figures'), rel
+            assert {'cache_key', 'notebook_sha256', 'figures'} <= set(diff) <= \
+                {'cache_key', 'notebook_sha256', 'figures', 'interact'}, (rel, diff)
+            changed_f = [f['cell'] for f, o in zip(cur['figures'], old['figures']) if f != o]
+            assert changed_f == ['JNAjYPDtFpqr'], changed_f
+            assert [(f['cell'], f['light'], f['dark']) for f in cur['figures']] == \
+                   [(f['cell'], f['light'], f['dark']) for f in old['figures']]
             for k in ('tool_sha256', 'requirements_sha256', 'docker_image_id', 'slug', 'lesson'):
                 assert cur.get(k) == old.get(k), (rel, k)
             nb02 = next(COURSE.glob('02*/lecture.ipynb'))
@@ -890,6 +895,25 @@ def test_vis196_01_boundaries():
             figbuild0 = _mod('fig_build_vis26_01_man02', FIG / 'build.py')
             key0 = figbuild0._cache_key(cur['notebook_sha256'], cur['requirements_sha256'], cur['tool_sha256'], cur['docker_image_id'])
             assert cur['cache_key'] == key0 and figbuild0._manifest_ok(p, key0), rel
+            continue
+        if p.parent.name == 'l10':
+            # VIS-23 (факт, не был отражён здесь): l10 перевыгнан — шаг 2 (light+dark, figsize 13.9×4.5) и тайминги
+            # interact; VIS-24 l10 не трогает.
+            cur = json.loads(p.read_text(encoding='utf-8'))
+            old = json.loads(b.decode('utf-8'))
+            diff = sorted(k for k in set(cur) | set(old) if cur.get(k) != old.get(k))
+            assert {'cache_key', 'notebook_sha256', 'figures'} <= set(diff) <= \
+                {'cache_key', 'notebook_sha256', 'figures', 'interact'}, (rel, diff)
+            changed_step2 = [f['cell'] for f, o in zip(cur['figures'], old['figures']) if f != o]
+            assert changed_step2 == ['l10-recursion-steps'], changed_step2
+            for k in ('tool_sha256', 'requirements_sha256', 'docker_image_id', 'slug', 'lesson'):
+                assert cur.get(k) == old.get(k), (rel, k)
+            l10_nb = next(COURSE.glob('10*/lecture.ipynb'))
+            assert cur['notebook_sha256'] == hashlib.sha256(l10_nb.read_bytes()).hexdigest(), rel
+            figbuild1 = _mod('fig_build_vis26_01_man10', FIG / 'build.py')
+            key1 = figbuild1._cache_key(cur['notebook_sha256'], cur['requirements_sha256'], cur['tool_sha256'],
+                                        cur['docker_image_id'])
+            assert cur['cache_key'] == key1 and figbuild1._manifest_ok(p, key1), rel
             continue
         if p.parent.name in ('l16', 'l03', 'l04', 'l05', 'l06'):
             cur = json.loads(p.read_text(encoding='utf-8'))
