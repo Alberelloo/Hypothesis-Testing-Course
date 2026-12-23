@@ -388,6 +388,8 @@ ALLOWED_RX = [
     r'^figures/l07/manifest\.json$',
     r'^1\. Дизайн и анализ экспериментов/09\.[^/]+/lecture\.ipynb$',
     r'^figures/l09/manifest\.json$',
+    r'^1\. Дизайн и анализ экспериментов/12\.[^/]+/lecture\.ipynb$',
+    r'^figures/l12/manifest\.json$',
     r'^docs/decisions/(?:0034-lecture-environment|0049-slides-only-layer)\.md$',
     r'^tests/(?:test_VIS09b|test_VIS09d|test_VIS09e|test_VIS11|test_VIS13|test_VIS19|test_VIS20|test_VIS28|test_ENV06|test_ENV40|test_ENV67|test_ENV31|test_ENV33|test_ENV57c)\.py$',
 ]
@@ -437,8 +439,8 @@ def test_vis184_boundaries_only_vis23_paths():
             assert (h.get('id') or (h.get('metadata') or {}).get('id')) == 'gen027'
             assert {k for k in set(b) | set(h) if b.get(k) != h.get(k)} == {'source'}
             continue
-        if '/07.' in rel:
-            continue   # VIS-26 пакет 7: 07 — ядро, state держит tests/test_VIS26_07.py и слой PINNED_EDITS_VIS26 (14 меток/19 only)
+        if '/07.' in rel or '/12.' in rel:
+            continue   # VIS-26 пакет 7/12: 07/12 — ядро, state держит tests/test_VIS26_07.py / _12.py и слой PINNED_EDITS_VIS26
         assert (ROOT / rel).read_bytes() == _git_bytes(BASE, rel), rel
     # ноутбук 10: только source-ячейка l10-recursion-steps (sha VIS23_CELL_SHA), прочие ячейки byte-equal
     rel10 = '1. Дизайн и анализ экспериментов/10. Futility-анализ/lecture.ipynb'
@@ -479,7 +481,7 @@ def test_vis184_boundaries_only_vis23_paths():
     assert _sha_bytes(''.join(m['source']).encode('utf-8')) != VIS23_CELL_SHA, 'мутант source VIS-23 не пойман'
     # ADR 0047: VIS-21 поднял ревизию до 24 (D4-аддендум); факт VIS-23 сохранён
     adr = ADR47.read_text(encoding='utf-8')
-    assert 'ревизия 27' in '\n'.join(adr.splitlines()[:5])
+    assert 'ревизия 28' in '\n'.join(adr.splitlines()[:5])
     assert 'VIS-23' in adr
 
 

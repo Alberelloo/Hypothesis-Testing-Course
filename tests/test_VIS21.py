@@ -856,6 +856,8 @@ ALLOWED_RX = [
     r'^figures/l09/manifest\.json$',
     r'^1\. Дизайн и анализ экспериментов/10\.[^/]+/lecture\.ipynb$',
     r'^figures/l10/manifest\.json$',
+    r'^1\. Дизайн и анализ экспериментов/12\.[^/]+/lecture\.ipynb$',
+    r'^figures/l12/manifest\.json$',
     r'^docs/decisions/(?:0034-lecture-environment|0049-slides-only-layer)\.md$',
     r'^tests/(?:test_VIS09b|test_VIS09e|test_VIS11|test_VIS19|test_VIS20|test_VIS28)\.py$',
     r'^tests/(test_ENV01|test_AI_core_untouched|test_VIS21|test_VIS17|test_VIS18|test_VIS07|test_VIS08a|'
@@ -923,12 +925,12 @@ def test_vis176_boundaries_only_vis21_paths():
     core = [p for p in base_nbs if re.match(r'^1\. Дизайн и анализ экспериментов/(0[37]|12|15|П[12])\.', p)]
     assert len(core) == 6, core
     for rel in core:
-        if '/15.' in rel or '/07.' in rel:
+        if '/15.' in rel or '/07.' in rel or '/12.' in rel:
             continue
         assert (ROOT / rel).read_bytes() == _git_bytes(BASE, rel), rel
     # ADR 0047: ревизия 26 (VIS-26 пакет 9; до неё 25 — пакет 7, 24 — VIS-21), аддендум D4 про VIS-21
     adr = ADR47.read_text(encoding='utf-8')
-    assert 'ревизия 27' in '\n'.join(adr.splitlines()[:5])
+    assert 'ревизия 28' in '\n'.join(adr.splitlines()[:5])
     assert re.search(r'^\|\s*24\s*\|[^\n]*VIS-21', adr, re.M), 'нет строки истории ревизий VIS-21'
     assert 'VIS-21' in adr
     assert 'tests/test_VIS21.py' in _read('tests/README.md')

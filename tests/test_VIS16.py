@@ -694,11 +694,11 @@ VIS16_ALLOWED_RX = [
     r'^IMPROVEMENT-BACKLOG\.md$',
     r'^docs/PROGRESS\.md$',
     # VIS-26 (пакеты 1–6): ноутбуки 01/03/04/05/06, манифесты l01/l03/l04/l05/l06, тесты/отчёты/спеки VIS-26
-    r'^1\. Дизайн и анализ экспериментов/(?:01|03|04|05|06|07|09|10)\.[^/]+/lecture\.ipynb$',
-    r'^tests/test_VIS26(?:_01|_16|_03|_04|_05|_06|_07|_09|_10)?\.py$',
-    r'^specs/VIS-26(?:-16|-03|-04|-05|-06|-07|-09|-10)?\.md$',
-    r'^reports/(?:coder|tester|reviewer)-VIS-26(?:-16|-03|-04|-05|-06|-07|-09|-10)?\.md$',
-    r'^reports/cycles/VIS-26(?:-16|-03|-04|-05|-06|-07|-09|-10)?-.*\.json$',
+    r'^1\. Дизайн и анализ экспериментов/(?:01|03|04|05|06|07|09|10|12)\.[^/]+/lecture\.ipynb$',
+    r'^tests/test_VIS26(?:_01|_16|_03|_04|_05|_06|_07|_09|_10|_12)?\.py$',
+    r'^specs/VIS-26(?:-16|-03|-04|-05|-06|-07|-09|-10|-12)?\.md$',
+    r'^reports/(?:coder|tester|reviewer)-VIS-26(?:-16|-03|-04|-05|-06|-07|-09|-10|-12)?\.md$',
+    r'^reports/cycles/VIS-26(?:-16|-03|-04|-05|-06|-07|-09|-10|-12)?-.*\.json$',
     r'^tests/test_B04\.py$', r'^tests/test_Q11\.py$',
     r'^tests/test_VIS27\.py$', r'^tests/test_VIS28\.py$', r'^tests/test_V15\.py$',
     # VIS-24: χ²-фигура 02 JNAjYPDtFpqr (figsize/легенды/кегли) и каскад ре-бейзлайнов
@@ -771,7 +771,7 @@ GUARD_ALLOWED = {
                              'fn:test_inv_32_detector_reading_change_and_skip_caught',
                              'fn:test_inv_vis32_markup_does_not_change_reading',
                              'fn:test_inv_vis83_corpus_reading_independent_of_labels',
-                             'var:VIS26_07_BASE'},   # VIS-26, пакет 7: 07 — ядро, VIS33 сверяется с состоянием до VIS-26
+                             'var:VIS26_07_BASE', 'var:VIS26_12_BASE'},   # VIS-26, пакет 7/12: 07/12 — ядро, VIS33 сверяется с состоянием до VIS-26
     'tests/test_VIS09e.py': {'var:_VIS09C_ALLOWED_FNS', 'var:_VIS09D_F2_ALLOWED', 'var:_VIS09D_F2_SHRUNK_OK',
                              # VIS-26: интеграционная проба снятия дубля на l01[1] новой marked-колоды
                              'fn:test_inv_vis123_browser_strip_behaviour_and_no_false_positive',
@@ -956,6 +956,8 @@ def test_inv_vis148_boundaries_and_frozen_areas():
             continue   # VIS-26 (пакет 7, ядро): ноутбук 07 — 14 меток/19 slides-only md, слой PINNED_EDITS_VIS26
         if key == '09':
             continue   # VIS-26 (пакет 9): ноутбук 09 — 9 меток/9 slides-only md, слой PINNED_EDITS_VIS26
+        if key == '12':
+            continue   # VIS-26 (пакет 12, ядро): ноутбук 12 — 8 меток/9 slides-only md, слой PINNED_EDITS_VIS26
         if key in ('08', '15', 'П3'):
             continue   # VIS-21: source-ячейки 08/15/П3 — чернила аннотаций (состояние — tests/test_VIS21.py)
         assert _equal_base_bytes(rel, path.read_bytes()), rel
