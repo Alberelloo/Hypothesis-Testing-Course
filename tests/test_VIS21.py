@@ -844,6 +844,7 @@ ALLOWED_RX = [
     r'^reports/viz-figures\.json$',
     r'^tests/fixtures/viz-figures-baseline\.json$',
     r'^docs/decisions/0047-visual-language\.md$',
+    r'^docs/decisions/0048-slide-rules\.md$',   # ссылка «текущая ревизия ADR 0047»
     r'^tests/README\.md$',
     r'^tests/(allowlist_registry|_facts)\.py$',
     r'^tests/(test_ENV01|test_AI_core_untouched|test_VIS21|test_VIS17|test_VIS18|test_VIS07|test_VIS08a|'

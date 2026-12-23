@@ -464,17 +464,18 @@ def test_vis156_adr_revision_from_header_and_pins():
     assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
     hist = adr47.split('## История ревизий', 1)[1]
     rows = [ln for ln in hist.splitlines() if re.match(r'^\|\s*\d+\s*\|', ln)]
-    # VIS-30: последняя строка — ревизия 23 (VIS-30), перед ней 22…17 — VIS-26 (пакеты 6…1)
-    assert rows and re.match(rf'^\|\s*{rev47}\s*\|', rows[-1]) and 'VIS-30' in rows[-1]
-    assert re.match(rf'^\|\s*{rev47 - 1}\s*\|', rows[-2]) and 'VIS-26' in rows[-2]
+    # VIS-21: последняя строка — ревизия 24 (VIS-21), перед ней 23 — VIS-30, 22…17 — VIS-26 (пакеты 6…1)
+    assert rows and re.match(rf'^\|\s*{rev47}\s*\|', rows[-1]) and 'VIS-21' in rows[-1]
+    assert re.match(rf'^\|\s*{rev47 - 1}\s*\|', rows[-2]) and 'VIS-30' in rows[-2]
     assert re.match(rf'^\|\s*{rev47 - 2}\s*\|', rows[-3]) and 'VIS-26' in rows[-3]
     assert re.match(rf'^\|\s*{rev47 - 3}\s*\|', rows[-4]) and 'VIS-26' in rows[-4]
     assert re.match(rf'^\|\s*{rev47 - 4}\s*\|', rows[-5]) and 'VIS-26' in rows[-5]
     assert re.match(rf'^\|\s*{rev47 - 5}\s*\|', rows[-6]) and 'VIS-26' in rows[-6]
-    assert re.match(rf'^\|\s*{rev47 - 6}\s*\|', rows[-7]) and 'VIS-26' in rows[-7]   # пакет 1 — лекция 01
-    assert re.match(r'^\|\s*16\s*\|', rows[-8]) and 'VIS-25' in rows[-8]
-    assert re.match(r'^\|\s*15\s*\|', rows[-9]) and 'VIS-22' in rows[-9]
-    assert re.match(r'^\|\s*14\s*\|', rows[-10]) and 'VIS-17' in rows[-10]
+    assert re.match(rf'^\|\s*{rev47 - 6}\s*\|', rows[-7]) and 'VIS-26' in rows[-7]
+    assert re.match(rf'^\|\s*{rev47 - 7}\s*\|', rows[-8]) and 'VIS-26' in rows[-8]   # пакет 1 — лекция 01
+    assert re.match(r'^\|\s*16\s*\|', rows[-9]) and 'VIS-25' in rows[-9]
+    assert re.match(r'^\|\s*15\s*\|', rows[-10]) and 'VIS-22' in rows[-10]
+    assert re.match(r'^\|\s*14\s*\|', rows[-11]) and 'VIS-17' in rows[-11]
     assert any(re.match(r'^\|\s*13\s*\|', ln) and 'VIS-20' in ln for ln in rows)
     inv = adr47.split('## Инварианты', 1)[1]
     assert re.search(rf'VIS-22:[^\n]*принято \(ревизия {rev47}\), D1–D8', inv)

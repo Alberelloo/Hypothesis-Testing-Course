@@ -463,7 +463,7 @@ ALLOWED_RX = [
     r'^figures/l02/JNAjYPDtFpqr-(light|dark)\.svg$', r'^figures/l02/manifest\.json$',
     r'^figures/viz/preview\.html$', r'^reports/viz-figures\.json$',
     r'^tests/fixtures/viz-figures-baseline\.json$',
-    r'^docs/decisions/0047-visual-language\.md$',
+    r'^docs/decisions/0047-visual-language\.md$', r'^docs/decisions/0048-slide-rules\.md$',
     # VIS-21 (после VIS-24): чернила аннотаций l01/l08/l15/П3 — проверяются tests/test_VIS21.py
     r'^specs/VIS-21.*\.md$', r'^tests/test_VIS21.*\.py$',
     r'^reports/(coder|tester|reviewer)-VIS-21.*\.md$', r'^reports/cycles/VIS-21.*\.json$',
