@@ -6,7 +6,7 @@
  "spec": "specs/VIS-26-12.md",
  "verdict": "pass",
  "invariants": ["VIS-193.12", "VIS-194.12", "VIS-195.12", "VIS-196.12"],
- "commits": [],
+ "commits": ["db11f57e"],
  "facts": {
   "lecture": "12",
   "core": true,
