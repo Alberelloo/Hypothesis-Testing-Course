@@ -267,19 +267,20 @@ def vis84_problems(adr34, build_src):
         problems.append('в текущих фактах D3.1 остались устаревшие числа VIS-26 (пакет 9)')
     if ('`deck_slides` — 493' in cur_facts or '142/306/26/19' in cur_facts or 'VIS-26, пакет 10' in cur_facts):
         problems.append('в текущих фактах D3.1 остались устаревшие числа VIS-26 (пакет 10)')
-    if ('`deck_slides` — 495' in cur_facts or '143/312/21/19' in cur_facts or 'VIS-26, пакет 12' in cur_facts):
-        problems.append('в текущих фактах D3.1 остались устаревшие числа VIS-26 (пакет 12)')
-    for phrase in ('VIS-26, пакет 13', '02/16/03/04/05/06/07/09/10/12/13', '01 marked (26', '03 marked (40',
+    if ('`deck_slides` — 492' in cur_facts or '135/321/17/19' in cur_facts or 'VIS-26, пакет 13' in cur_facts):
+        problems.append('в текущих фактах D3.1 остались устаревшие числа VIS-26 (пакет 13)')
+    for phrase in ('VIS-26, пакет 14', '02/16/03/04/05/06/07/09/10/12/13/14', '01 marked (26', '03 marked (40',
                    '04 marked (23', '05 marked (26', '06 marked (27', '07 marked (21 слайд: 2 title + 19 text + 0 hero)',
                    '09 marked (11 слайдов: 2 title + 9 text + 0 hero)',
                    '10 marked (16 слайдов: 2 title + 14 text + 0 hero)',
                    '12 marked (14 слайдов: 5 title + 9 text + 0 hero)',
-                   '13 marked (19 слайдов: 2 title + 17 text + 0 hero)', '86 ячеек', '25 меток',
+                   '13 marked (19 слайдов: 2 title + 17 text + 0 hero)',
+                   '14 marked (19 слайдов: 1 title + 18 text + 0 hero)', '86 ячеек', '25 меток',
                    '14 новых md', '81 ячейка', '17 меток', '9 новых md', '97 ячеек', '27 меток', '17 новых md',
-                   '135/321/17/19', 'hero в корпусе 19',
-                   '492', '512', '1824', '860,8', '119', '52', '87', '38', '96', '46', '107 ячеек', '35 меток',
-                   '103 ячейки', '40 меток', 'PINNED_EDITS_VIS26', 'section', '5 секций', '147 меток',
-                   '191 новая ячейка', 'ядро'):
+                   '57 ячеек', '29 меток', '18 новых md', '132/329/16/19', 'hero в корпусе 19',
+                   '496', '512', '1824', '860,8', '119', '52', '87', '38', '96', '46', '107 ячеек', '35 меток',
+                   '103 ячейки', '40 меток', 'PINNED_EDITS_VIS26', 'section', '7 секций', '158 меток',
+                   '209 новых ячеек', 'ядро'):
         if phrase not in cur_facts:
             problems.append(f'в D3.1 нет «{phrase}»')
     if 'футер = строка навигации' not in d31.lower():
@@ -721,31 +722,31 @@ def test_vis84_detectors_mutants_are_caught():
     assert mutant != adr34
     assert any('Что меняется' in p for p in vis84_problems(mutant, build))
     # (6) нет числа 502 / возврат устаревших 508/509/514 в текущие факты (VIS-26, пакет 9)
-    mutant = adr34.replace(d31, d31.replace('`deck_slides` — **492**', '`deck_slides` — 500', 1), 1)
+    mutant = adr34.replace(d31, d31.replace('`deck_slides` — **496**', '`deck_slides` — 500', 1), 1)
     assert mutant != adr34
-    assert any('492' in p for p in vis84_problems(mutant, build))
-    mutant = adr34.replace(d31, d31.replace('`deck_slides` — **492**', '`deck_slides` — 509', 1), 1)
-    assert mutant != adr34
-    assert any('устаревшие' in p for p in vis84_problems(mutant, build))
-    mutant = adr34.replace(d31, d31.replace('`deck_slides` — **492**', '`deck_slides` — 514', 1), 1)
+    assert any('496' in p for p in vis84_problems(mutant, build))
+    mutant = adr34.replace(d31, d31.replace('`deck_slides` — **496**', '`deck_slides` — 509', 1), 1)
     assert mutant != adr34
     assert any('устаревшие' in p for p in vis84_problems(mutant, build))
-    mutant = adr34.replace(d31, d31.replace('`deck_slides` — **492**', '`deck_slides` — 508', 1), 1)
+    mutant = adr34.replace(d31, d31.replace('`deck_slides` — **496**', '`deck_slides` — 514', 1), 1)
+    assert mutant != adr34
+    assert any('устаревшие' in p for p in vis84_problems(mutant, build))
+    mutant = adr34.replace(d31, d31.replace('`deck_slides` — **496**', '`deck_slides` — 508', 1), 1)
     assert mutant != adr34
     assert any('устаревшие' in p or '508' in p for p in vis84_problems(mutant, build))
     # (6b) нет 107 ячеек/35 меток, hero в корпусе 18, раскладок и слота
-    mutant = adr34.replace(d31, d31.replace('97 ячеек', '96 ячеек', 1), 1)
+    mutant = adr34.replace(d31, d31.replace('57 ячеек', '96 ячеек', 1), 1)
     assert mutant != adr34
-    assert any('97 ячеек' in p or 'устаревшие' in p for p in vis84_problems(mutant, build))
-    mutant = adr34.replace(d31, d31.replace('27 меток', '46 меток', 1), 1)
+    assert any('57 ячеек' in p or 'устаревшие' in p for p in vis84_problems(mutant, build))
+    mutant = adr34.replace(d31, d31.replace('29 меток', '46 меток', 1), 1)
     assert mutant != adr34
-    assert any('27 меток' in p or 'устаревшие' in p for p in vis84_problems(mutant, build))
+    assert any('29 меток' in p or 'устаревшие' in p for p in vis84_problems(mutant, build))
     mutant = adr34.replace(d31, d31.replace('hero в корпусе 19', 'hero в корпусе 13', 1), 1)
     assert mutant != adr34
     assert any('hero в корпусе 19' in p or 'устаревшие' in p for p in vis84_problems(mutant, build))
-    mutant = adr34.replace(d31, d31.replace('135/321/17/19', '151/308/30/19', 1), 1)
+    mutant = adr34.replace(d31, d31.replace('132/329/16/19', '151/308/30/19', 1), 1)
     assert mutant != adr34
-    assert any('135/321/17/19' in p or 'устаревшие' in p for p in vis84_problems(mutant, build))
+    assert any('132/329/16/19' in p or 'устаревшие' in p for p in vis84_problems(mutant, build))
     mutant = adr34.replace(d31, d31.replace('860,8', '790,4', 1), 1)
     assert mutant != adr34
     assert any('860,8' in p or 'устаревшие' in p for p in vis84_problems(mutant, build))

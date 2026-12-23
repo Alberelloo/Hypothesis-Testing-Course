@@ -1201,7 +1201,7 @@ def _vis99_slideshow_problems(cur, pre, key, ai):
         if marked != want:
             problems.append(f'{key}: помеченных ячеек {marked}, ожидалось {want}')
         return problems
-    if key in ('01', '03', '04', '05', '06', '07', '09', '10', '12'):
+    if key in ('01', '03', '04', '05', '06', '07', '09', '10', '12', '13', '14'):
         # VIS-26 (пакет 1 — 01; пакет 3 — 03, ядро; пакет 4 — 04; пакет 5 — 05; пакет 6 — 06): метки metadata.slideshow существующих ячеек
         # (см. PINNED_EDITS_VIS26['marks']); новые ячейки — сверяются с записью new ниже.
         cur_proj = ai._base_pos_cells(cur, key)
@@ -1356,6 +1356,28 @@ def test_inv_vis99_slideshow_unchanged():
     assert sum(1 for c in nb12['cells']
                if ((c.get('metadata') or {}).get('slideshow') or {}).get('only') is True) == 9
     assert any(ai._cell_id(c) == 'vis26-12-analyze' for c in nb12['cells'])
+    # VIS-26 (пакет 13, лекция 13 — не ядро): 27 меток = 10 существующих (все slide) + 17 новых md (9 slide + 8 fragment)
+    nb13, pre13 = _load_nb(_nb_path('13')), _pre_nb('13')
+    assert _vis99_slideshow_problems(nb13, pre13, '13', ai) == []
+    assert sum(1 for c in nb13['cells'] if (c.get('metadata') or {}).get('slideshow')) == 27
+    assert sum(1 for c in nb13['cells']
+               if ((c.get('metadata') or {}).get('slideshow') or {}).get('slide_type') == 'slide') == 19
+    assert sum(1 for c in nb13['cells']
+               if ((c.get('metadata') or {}).get('slideshow') or {}).get('slide_type') == 'fragment') == 8
+    assert sum(1 for c in nb13['cells']
+               if ((c.get('metadata') or {}).get('slideshow') or {}).get('only') is True) == 17
+    assert any(ai._cell_id(c) == 'vis26-13-conclusion' for c in nb13['cells'])
+    # VIS-26 (пакет 14, лекция 14 — не ядро): 29 меток = 11 существующих (все slide) + 18 новых md (8 slide + 10 fragment)
+    nb14, pre14 = _load_nb(_nb_path('14')), _pre_nb('14')
+    assert _vis99_slideshow_problems(nb14, pre14, '14', ai) == []
+    assert sum(1 for c in nb14['cells'] if (c.get('metadata') or {}).get('slideshow')) == 29
+    assert sum(1 for c in nb14['cells']
+               if ((c.get('metadata') or {}).get('slideshow') or {}).get('slide_type') == 'slide') == 19
+    assert sum(1 for c in nb14['cells']
+               if ((c.get('metadata') or {}).get('slideshow') or {}).get('slide_type') == 'fragment') == 10
+    assert sum(1 for c in nb14['cells']
+               if ((c.get('metadata') or {}).get('slideshow') or {}).get('only') is True) == 18
+    assert any(ai._cell_id(c) == 'vis26-14-conclusion' for c in nb14['cells'])
 
 
 def test_inv_vis99_detector_changed_slideshow_caught():

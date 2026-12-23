@@ -1,0 +1,86 @@
+{
+  "task": "VIS-26",
+  "package": "VIS-26-14",
+  "round": 1,
+  "base": "0f78e224",
+  "spec": "specs/VIS-26-14.md",
+  "test": "tests/test_VIS26_14.py",
+  "verdict": "pass",
+  "roles": {
+    "architect": "specs/VIS-26-14.md (колода 19 слайдов; 18 slides-only md; слой VIS-26 +11/+18; корпус 496/2025/467/254; layouts 132/329/16/19)",
+    "coder": "reports/coder-VIS-26-14.md",
+    "tester": "reports/tester-VIS-26-14.md",
+    "reviewer": "reports/reviewer-VIS-26-14.md"
+  },
+  "facts": {
+    "cells": 57,
+    "marks": 29,
+    "switch_slide": 19,
+    "fragment": 10,
+    "slides_only": 18,
+    "deck_slides": 19,
+    "layouts": {
+      "title": 1,
+      "text": 18,
+      "columns": 0,
+      "hero": 0
+    },
+    "sections": 7,
+    "reading_slides": 15,
+    "toc_entries": 16,
+    "toc_blocks": 13,
+    "toc_required": 11,
+    "read_digest": "e8db9efaa08932fae2ea6d0ec788e3e64de8c4c0acc2f87cbb714e6d3c97c849",
+    "corpus": {
+      "reading": 512,
+      "deck": 496,
+      "cells": 2025,
+      "marks": 467,
+      "only": 254,
+      "layouts": {
+        "title": 132,
+        "text": 329,
+        "columns": 16,
+        "hero": 19
+      },
+      "heroes": 19
+    },
+    "layer": {
+      "keys": 13,
+      "marks": 158,
+      "new": 209
+    },
+    "adr": {
+      "0047": 30,
+      "0034": 23
+    },
+    "manifest_l14": {
+      "notebook_sha256": "e6eca51f10d04e3b2851982dbd08b890d26d3ea19fa704e3a2afccb104e912f6",
+      "cache_key": "50e0e7f91d8a445d0b5cf315e720ff1e185e72b93db2c73b33c434ff1c169147",
+      "figures": 2,
+      "interact": 1
+    },
+    "chrome": {
+      "over": [],
+      "fill_debt": [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14, 16, 17],
+      "fill_min": 0.297,
+      "shrunk_ok": {},
+      "dots": 19,
+      "minNonScript": 20,
+      "bodyClientWidth": 1824
+    }
+  },
+  "checks": {
+    "pkg_test": "5 passed",
+    "master_and_packages": "все test_VIS26*.py зелёные (not slow, not aggregator)",
+    "ai_core_vis26_guards": "6 passed",
+    "env_nodes": "ENV16 2 passed + ENV01E 2 passed; ENV40/67/31/33/57c passed",
+    "known_preexisting_reds": [
+      "test_VIS09f::test_inv_vis134",
+      "test_VIS09e self-guard VIS26_12_BASE",
+      "docker tests from .venv-tests",
+      "VIS22/VIS25/VIS28 browser nodes"
+    ]
+  },
+  "commit": "PENDING"
+}

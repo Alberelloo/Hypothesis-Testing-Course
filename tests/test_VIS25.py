@@ -201,10 +201,10 @@ def _vis187_problems(datas, manifest, build):
     for dd in datas.values():
         for s in dd['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    if layouts != {'title': 143, 'columns': 21, 'text': 312, 'hero': 19}:
+    if layouts != {'title': 132, 'columns': 16, 'text': 329, 'hero': 19}:
         problems.append(f'layouts корпуса {layouts}')
-    if sum(len(dd['deck']['slides']) for dd in datas.values()) != 495:
-        problems.append('deck_total != 495')
+    if sum(len(dd['deck']['slides']) for dd in datas.values()) != 496:
+        problems.append('deck_total != 496')
     heroes = []
     for slug, dd in datas.items():
         by_i = {c['i']: c for c in dd['cells']}
@@ -820,7 +820,7 @@ def test_vis191_freshness_and_browser(built_site, facts25):
         rel = p.relative_to(ROOT).as_posix()
         base = subprocess.run(['git', 'show', f'{VIS25_BASE}:{rel}'], cwd=ROOT, capture_output=True).stdout
         assert base, rel
-        if p.parent.name in ('l01', 'l16', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09'):
+        if p.parent.name in ('l01', 'l16', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l12', 'l13', 'l14'):
             cur = json.loads(p.read_text(encoding='utf-8'))
             old = json.loads(subprocess.run(['git', 'show', f'dd16765:{rel}'], cwd=ROOT, capture_output=True).stdout)
             diff = sorted(k for k in set(cur) | set(old) if cur.get(k) != old.get(k))
@@ -830,7 +830,9 @@ def test_vis191_freshness_and_browser(built_site, facts25):
             nb_cur = {'l01': next(COURSE.glob('01*/lecture.ipynb')), 'l16': next(COURSE.glob('16*/lecture.ipynb')),
                       'l03': next(COURSE.glob('03*/lecture.ipynb')), 'l04': next(COURSE.glob('04*/lecture.ipynb')),
                       'l05': next(COURSE.glob('05*/lecture.ipynb')), 'l06': next(COURSE.glob('06*/lecture.ipynb')),
-                      'l07': next(COURSE.glob('07*/lecture.ipynb')), 'l09': next(COURSE.glob('09*/lecture.ipynb'))}[p.parent.name]
+                      'l07': next(COURSE.glob('07*/lecture.ipynb')), 'l09': next(COURSE.glob('09*/lecture.ipynb')),
+                      'l12': next(COURSE.glob('12*/lecture.ipynb')), 'l13': next(COURSE.glob('13*/lecture.ipynb')),
+                      'l14': next(COURSE.glob('14*/lecture.ipynb'))}[p.parent.name]
             nb_sha = hashlib.sha256(nb_cur.read_bytes()).hexdigest()
             assert cur['notebook_sha256'] == nb_sha, rel
             assert cur['cache_key'] == figbuild._cache_key(nb_sha, cur['requirements_sha256'], cur['tool_sha256'],
@@ -916,9 +918,9 @@ def test_vis191_freshness_and_browser(built_site, facts25):
     assert {k: sum(1 for s in datas['l05']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 4, 'text': 21, 'columns': 0, 'hero': 1}
     assert {k: sum(1 for s in datas['l06']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 2, 'text': 25, 'columns': 0, 'hero': 0}
     assert len(datas['l02']['cells']) == 172
-    assert sum(len(d['cells']) for d in datas.values()) == 1990
-    assert sum(1 for d in datas.values() for c in d['cells'] if c.get('slides_only')) == 219
-    assert sum(len(d['deck']['slides']) for d in datas.values()) == 495
+    assert sum(len(d['cells']) for d in datas.values()) == 2025
+    assert sum(1 for d in datas.values() for c in d['cells'] if c.get('slides_only')) == 254
+    assert sum(len(d['deck']['slides']) for d in datas.values()) == 496
     assert {k: sum(1 for s in datas['l07']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 2, 'text': 19, 'columns': 0, 'hero': 0}
     assert {k: sum(1 for s in datas['l09']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 2, 'text': 9, 'columns': 0, 'hero': 0}
     # Chrome факты
@@ -981,7 +983,7 @@ def test_vis192_boundaries_registry_adr():
     assert len(reg.flatten(reg.BLOCKS)) == 506   # VIS-21: +4 rx (блок VIS-21 перед VIS-18)
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
     assert '506' in t18
-    assert _facts.adr_revision(47) == 28 and _facts.adr_revision(34) == 21   # 28 — VIS-26 пакет 12 (после пакета 10: 27)
+    assert _facts.adr_revision(47) == 30 and _facts.adr_revision(34) == 23   # 30/23 — VIS-26 пакет 14 (после пакета 13: 29/22)
     adr47 = (DEC / '0047-visual-language.md').read_text(encoding='utf-8')
     adr34 = (DEC / '0034-lecture-environment.md').read_text(encoding='utf-8')
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
@@ -1043,9 +1045,11 @@ def test_vis192_boundaries_registry_adr():
     nb_rel07 = next(COURSE.glob('07*/lecture.ipynb')).relative_to(ROOT).as_posix()
     nb_rel09 = next(COURSE.glob('09*/lecture.ipynb')).relative_to(ROOT).as_posix()
     nb_rel12 = next(COURSE.glob('12*/lecture.ipynb')).relative_to(ROOT).as_posix()   # VIS-26 пакет 12 (ядро)
+    nb_rel13 = next(COURSE.glob('13*/lecture.ipynb')).relative_to(ROOT).as_posix()   # VIS-26 пакет 13
+    nb_rel14 = next(COURSE.glob('14*/lecture.ipynb')).relative_to(ROOT).as_posix()   # VIS-26 пакет 14
     assert sorted(x for x in changed_lec if x.endswith('.ipynb')) == sorted(
         [nb_rel, nb_rel10, nb_rel01, nb_rel16, nb_rel03, nb_rel04, nb_rel05, nb_rel06, nb_rel07, nb_rel09,
-         nb_rel12, nb_rel08, nb_rel15, nb_relp3]), \
+         nb_rel12, nb_rel13, nb_rel14, nb_rel08, nb_rel15, nb_relp3]), \
         'тронут ноутбук кроме 02/l10/l01/l16/l03/l04/l05/l06/l07/08/15/П3 (VIS-27, VIS-26 пакеты 1–7, VIS-21)'
     assert set(changed_lec) - {x for x in changed_lec if x.endswith('.ipynb')} == {README_PR_LEC}, \
         f'в папке курса тронуто вне README-PR/ноутбуков: {changed_lec}'

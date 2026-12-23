@@ -242,7 +242,7 @@ def test_inv_vis143_manifests_fresh_and_verify_clean():
         base_m = json.loads(_git_text(BASE, f'figures/{slug}/manifest.json'))
         assert m.get('requirements_sha256') == base_m.get('requirements_sha256'), slug
         assert m.get('docker_image_id') == base_m.get('docker_image_id'), slug
-        if slug not in ('l01', 'l02', 'l16', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10', 'l12', 'l13', 'l17',
+        if slug not in ('l01', 'l02', 'l16', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10', 'l12', 'l13', 'l14', 'l17',
                         'l08', 'l15', 'p3'):
             # VIS-20: ноутбуки 02/16 переделаны; VIS-17: 06/10/17; VIS-26: 01 (пакет 1), 03 (пакет 3), 04 (пакет 4);
             # VIS-21: 08/15/П3 (чернила аннотаций; их состояние — tests/test_VIS21.py) —
@@ -526,7 +526,7 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     build = _load_env_build()
     tokens = _slide_tokens()
     assert sum(l['slides'] for l in manifest['lessons']) == 512
-    assert sum(l['deck_slides'] for l in manifest['lessons']) == 492
+    assert sum(l['deck_slides'] for l in manifest['lessons']) == 496
     by_slug = {l['slug']: l for l in manifest['lessons']}
     assert by_slug['l02']['deck_slides'] == 28 and by_slug['l16']['deck_slides'] == 18
     assert by_slug['l03']['deck_slides'] == 40 and by_slug['l04']['deck_slides'] == 23
@@ -536,13 +536,14 @@ def test_inv_vis147_layouts_heroes_and_fact(built_site):
     assert by_slug['l10']['deck_slides'] == 16
     assert by_slug['l12']['deck_slides'] == 14
     assert by_slug['l13']['deck_slides'] == 19
-    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 492
+    assert by_slug['l14']['deck_slides'] == 19
+    assert sum(len((d.get('deck') or {}).get('slides') or []) for d in datas.values()) == 496
     assert _layout_problems(datas, build, tokens) == [], _layout_problems(datas, build, tokens)[:10]
     layouts = {}
     for s in (s for d in datas.values() for s in (d.get('deck') or {}).get('slides') or []):
         layouts[s.get('layout')] = layouts.get(s.get('layout'), 0) + 1
-    assert layouts == {'title': 135, 'columns': 17, 'text': 321, 'hero': 19}, layouts
-    assert sum(layouts.values()) == 492
+    assert layouts == {'title': 132, 'columns': 16, 'text': 329, 'hero': 19}, layouts
+    assert sum(layouts.values()) == 496
     heroes = _hero_list(datas, build)
     assert heroes == [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
                       ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
@@ -695,11 +696,11 @@ VIS16_ALLOWED_RX = [
     r'^IMPROVEMENT-BACKLOG\.md$',
     r'^docs/PROGRESS\.md$',
     # VIS-26 (пакеты 1–6): ноутбуки 01/03/04/05/06, манифесты l01/l03/l04/l05/l06, тесты/отчёты/спеки VIS-26
-    r'^1\. Дизайн и анализ экспериментов/(?:01|03|04|05|06|07|09|10|12|13)\.[^/]+/lecture\.ipynb$',
-    r'^tests/test_VIS26(?:_01|_16|_03|_04|_05|_06|_07|_09|_10|_12|_13)?\.py$',
-    r'^specs/VIS-26(?:-16|-03|-04|-05|-06|-07|-09|-10|-12|-13)?\.md$',
-    r'^reports/(?:coder|tester|reviewer)-VIS-26(?:-16|-03|-04|-05|-06|-07|-09|-10|-12|-13)?\.md$',
-    r'^reports/cycles/VIS-26(?:-16|-03|-04|-05|-06|-07|-09|-10|-12|-13)?-.*\.json$',
+    r'^1\. Дизайн и анализ экспериментов/(?:01|03|04|05|06|07|09|10|12|13|14)\.[^/]+/lecture\.ipynb$',
+    r'^tests/test_VIS26(?:_01|_16|_03|_04|_05|_06|_07|_09|_10|_12|_13|_14)?\.py$',
+    r'^specs/VIS-26(?:-16|-03|-04|-05|-06|-07|-09|-10|-12|-13|-14)?\.md$',
+    r'^reports/(?:coder|tester|reviewer)-VIS-26(?:-16|-03|-04|-05|-06|-07|-09|-10|-12|-13|-14)?\.md$',
+    r'^reports/cycles/VIS-26(?:-16|-03|-04|-05|-06|-07|-09|-10|-12|-13|-14)?-.*\.json$',
     r'^tests/test_B04\.py$', r'^tests/test_Q11\.py$',
     r'^tests/test_VIS27\.py$', r'^tests/test_VIS28\.py$', r'^tests/test_V15\.py$',
     # VIS-24: χ²-фигура 02 JNAjYPDtFpqr (figsize/легенды/кегли) и каскад ре-бейзлайнов
@@ -961,6 +962,8 @@ def test_inv_vis148_boundaries_and_frozen_areas():
             continue   # VIS-26 (пакет 12, ядро): ноутбук 12 — 8 меток/9 slides-only md, слой PINNED_EDITS_VIS26
         if key == '13':
             continue   # VIS-26 (пакет 13): ноутбук 13 — 10 меток/17 slides-only md, слой PINNED_EDITS_VIS26
+        if key == '14':
+            continue   # VIS-26 (пакет 14): ноутбук 14 — 11 меток/18 slides-only md, слой PINNED_EDITS_VIS26
         if key in ('08', '15', 'П3'):
             continue   # VIS-21: source-ячейки 08/15/П3 — чернила аннотаций (состояние — tests/test_VIS21.py)
         assert _equal_base_bytes(rel, path.read_bytes()), rel

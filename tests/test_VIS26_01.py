@@ -662,12 +662,12 @@ def _vis195_01_problems(nb, ai):
     ins = {cid for _, cid in ai.PINNED_EDITS_VIS26['new']}
     if not set(NEW_ALL) <= ins or not ins <= set(ai.INSERTED_CELL_IDS):
         problems.append('новые id VIS-26 не в INSERTED_CELL_IDS')
-    if len(ai.PINNED_EDITS_VIS26['marks']) != 147 or len(ai.PINNED_EDITS_VIS26['new']) != 191 \
+    if len(ai.PINNED_EDITS_VIS26['marks']) != 158 or len(ai.PINNED_EDITS_VIS26['new']) != 209 \
             or ai.PINNED_EDITS_VIS26['cells'] != {}:
         problems.append('слой VIS-26 не 0 cells / 118 marks / 151 new')
-    if {k for k, _ in ai.PINNED_EDITS_VIS26['marks']} != {'01', '03', '04', '05', '06', '07', '09', '10', '12', '13'}:
+    if {k for k, _ in ai.PINNED_EDITS_VIS26['marks']} != {'01', '03', '04', '05', '06', '07', '09', '10', '12', '13', '14'}:
         problems.append('marks VIS-26 должны быть у 01, 03, 04, 05 и 06')
-    if {k for k, _ in ai.PINNED_EDITS_VIS26['new']} != {'01', '16', '03', '04', '05', '06', '07', '09', '10', '12', '13'}:
+    if {k for k, _ in ai.PINNED_EDITS_VIS26['new']} != {'01', '16', '03', '04', '05', '06', '07', '09', '10', '12', '13', '14'}:
         problems.append('new VIS-26 должны быть у 01, 16, 03, 04, 05 и 06')
     if sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['marks'].items() if k == '04') != 13:
         problems.append('меток 04 в слое != 13')
@@ -681,7 +681,7 @@ def _vis195_01_problems(nb, ai):
         problems.append('меток 06 в слое != 18')
     if sum(1 for (k, _), r in ai.PINNED_EDITS_VIS26['new'].items() if k == '06') != 25:
         problems.append('новых 06 в слое != 25')
-    if ai.VIS26_KEYS != ['01', '16', '03', '04', '05', '06', '07', '09', '10', '12', '13']:
+    if ai.VIS26_KEYS != ['01', '16', '03', '04', '05', '06', '07', '09', '10', '12', '13', '14']:
         problems.append(f'VIS26_KEYS {ai.VIS26_KEYS} != [01, 16, 03, 04, 05, 06]')
     if ai._pinned_vis26_layer_errors(ai.resolve_base()) != []:
         problems.append(f'слой VIS-26 красный: {ai._pinned_vis26_layer_errors(ai.resolve_base())[:3]}')
@@ -753,7 +753,7 @@ def test_vis195_01_production(built_site):
     assert figbuild._verify_lesson('l01', figbuild._find_lesson('l01'), FIG / 'l01') == []
     report = json.loads((ROOT / 'reports' / 'viz-figures.json').read_text(encoding='utf-8'))
     assert m26._vis195_problems(figbuild, _facts, report, viz) == []
-    assert _facts.adr_revision(47) == 29 and _facts.adr_revision(34) == 22   # 26 — VIS-26 пакет 9 (после пакета 7: 25)
+    assert _facts.adr_revision(47) == 30 and _facts.adr_revision(34) == 23   # 26 — VIS-26 пакет 9 (после пакета 7: 25)
     adr48 = (DEC / '0048-slide-rules.md').read_text(encoding='utf-8')
     assert '### VIS-26' in adr48 and 'VIS-193' in adr48 and 'VIS-196' in adr48
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
@@ -851,6 +851,7 @@ def test_vis196_01_boundaries():
     nb10 = next(COURSE.glob('10*/lecture.ipynb'))  # VIS-23: шаг 2 l10-recursion-steps-2
     nb12 = next(COURSE.glob('12*/lecture.ipynb'))  # VIS-26, пакет 12 (ядро)
     nb13 = next(COURSE.glob('13*/lecture.ipynb'))  # VIS-26, пакет 13
+    nb14 = next(COURSE.glob('14*/lecture.ipynb'))  # VIS-26, пакет 14
     nb08 = next(COURSE.glob('08*/lecture.ipynb'))  # VIS-21: чернила аннотаций gen105
     nb15 = next(COURSE.glob('15*/lecture.ipynb'))  # VIS-21: чернила аннотаций gen027 (ядро, source-only)
     nbp3 = next(COURSE.glob('П3*/practice.ipynb'))  # VIS-21: чернила аннотаций cell-038
@@ -859,7 +860,7 @@ def test_vis196_01_boundaries():
                                   nb05.relative_to(ROOT).as_posix(), nb06.relative_to(ROOT).as_posix(),
                                   nb07.relative_to(ROOT).as_posix(), nb09.relative_to(ROOT).as_posix(),
                                   nb02.relative_to(ROOT).as_posix(), nb10.relative_to(ROOT).as_posix(),
-                                  nb12.relative_to(ROOT).as_posix(), nb13.relative_to(ROOT).as_posix(),
+                                  nb12.relative_to(ROOT).as_posix(), nb13.relative_to(ROOT).as_posix(), nb14.relative_to(ROOT).as_posix(),
                                   nb08.relative_to(ROOT).as_posix(), nb15.relative_to(ROOT).as_posix(),
                                   nbp3.relative_to(ROOT).as_posix()]), changed_lec
     frozen = sorted(x for x in git('diff', '--name-only', VIS26_BASE, '--', 'course_viz', 'env', 'design', 'site',
@@ -935,14 +936,14 @@ def test_vis196_01_boundaries():
                                         cur['docker_image_id'])
             assert cur['cache_key'] == key1 and figbuild1._manifest_ok(p, key1), rel
             continue
-        if p.parent.name in ('l16', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l12', 'l13'):
+        if p.parent.name in ('l16', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l12', 'l13', 'l14'):
             cur = json.loads(p.read_text(encoding='utf-8'))
             old = json.loads(b.decode('utf-8'))
             diff = sorted(k for k in set(cur) | set(old) if cur.get(k) != old.get(k))
             if p.parent.name == 'l16':
                 assert set(diff) <= {'cache_key', 'notebook_sha256', 'interact'} and \
                     {'cache_key', 'notebook_sha256'} <= set(diff), (rel, diff)
-            elif p.parent.name in ('l05', 'l06', 'l07', 'l09', 'l12', 'l13'):
+            elif p.parent.name in ('l05', 'l06', 'l07', 'l09', 'l12', 'l13', 'l14'):
                 # l05/l06: только sha/cache/тайминги interact; переименований нет
                 assert set(diff) <= {'cache_key', 'notebook_sha256', 'interact'} and \
                     {'cache_key', 'notebook_sha256'} <= set(diff), (rel, diff)
@@ -966,7 +967,7 @@ def test_vis196_01_boundaries():
                 assert cur.get(k) == old.get(k), (rel, k)
             if p.parent.name != 'l04':
                 assert cur.get('figures') == old.get('figures'), (rel, 'figures')
-            nb_cur = {'l16': nb16, 'l03': nb03, 'l04': nb04, 'l05': nb05, 'l06': nb06, 'l07': nb07, 'l09': nb09, 'l12': nb12, 'l13': nb13}[p.parent.name]
+            nb_cur = {'l16': nb16, 'l03': nb03, 'l04': nb04, 'l05': nb05, 'l06': nb06, 'l07': nb07, 'l09': nb09, 'l12': nb12, 'l13': nb13, 'l14': nb14}[p.parent.name]
             assert cur['notebook_sha256'] == hashlib.sha256(nb_cur.read_bytes()).hexdigest(), rel
             figbuild = _mod('fig_build_vis26_01man', FIG / 'build.py')
             key = figbuild._cache_key(cur['notebook_sha256'], cur['requirements_sha256'], cur['tool_sha256'],
@@ -978,9 +979,9 @@ def test_vis196_01_boundaries():
                 if isinstance(o, list):
                     return [_strip_t(v) for v in o]
                 return o
-            if p.parent.name in ('l16', 'l05', 'l06', 'l07', 'l09', 'l12', 'l13'):
+            if p.parent.name in ('l16', 'l05', 'l06', 'l07', 'l09', 'l12', 'l13', 'l14'):
                 assert _strip_t(cur.get('interact')) == _strip_t(old.get('interact')), rel
-            if p.parent.name in ('l05', 'l06', 'l07', 'l09', 'l12', 'l13'):
+            if p.parent.name in ('l05', 'l06', 'l07', 'l09', 'l12', 'l13', 'l14'):
                 assert cur.get('figures') == old.get('figures'), rel
             continue
         assert p.read_bytes() == b, f'чужой манифест изменён: {rel}'
