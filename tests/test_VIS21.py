@@ -847,7 +847,7 @@ ALLOWED_RX = [
     r'^tests/README\.md$',
     r'^tests/(allowlist_registry|_facts)\.py$',
     r'^tests/(test_ENV01|test_AI_core_untouched|test_VIS21|test_VIS17|test_VIS18|test_VIS07|test_VIS08a|'
-    r'test_VIS09f|test_VIS16|test_VIS22|test_VIS23|test_VIS24|test_VIS25|test_VIS26|test_VIS26_01|'
+    r'test_VIS09c|test_VIS09f|test_VIS16|test_VIS22|test_VIS23|test_VIS24|test_VIS25|test_VIS26|test_VIS26_01|'
     r'test_VIS26_03|test_VIS26_04|test_VIS26_05|test_VIS26_06|test_VIS26_16|test_VIS27|test_VIS29|'
     r'test_VIS30)\.py$',
 ]

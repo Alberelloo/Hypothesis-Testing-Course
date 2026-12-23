@@ -456,7 +456,7 @@ def test_vis156_adr_revision_from_header_and_pins():
     adr34 = _read('docs/decisions/0034-lecture-environment.md')
     adr48 = _read('docs/decisions/0048-slide-rules.md')
     rev47, rev34 = _facts.adr_revision(47), _facts.adr_revision(34)
-    assert rev47 == 23 and rev34 == 17
+    assert rev47 == 24 and rev34 == 17
     assert rev47 == _facts.adr_revision_of('\n'.join(adr47.splitlines()[:5]))
     assert rev34 == _facts.adr_revision_of('\n'.join(adr34.splitlines()[:5]))
     # шапка, последняя строка истории ревизий, строка VIS-22 и перекрёстные ссылки ADR 0048 — согласованы

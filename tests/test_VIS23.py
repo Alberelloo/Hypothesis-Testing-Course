@@ -364,7 +364,7 @@ ALLOWED_RX = [
     r'^reports/cycles/VIS-24.*\.json$',
     r'^1\. Дизайн и анализ экспериментов/02\.[^/]+/lecture\.ipynb$',
     r'^figures/l02/JNAjYPDtFpqr-(light|dark)\.svg$', r'^figures/l02/manifest\.json$',
-    r'^tests/test_AI_core_untouched\.py$', r'^tests/test_VIS09f\.py$',
+    r'^tests/test_AI_core_untouched\.py$', r'^tests/test_VIS09c\.py$', r'^tests/test_VIS09f\.py$',
     r'^tests/allowlist_registry\.py$', r'^tests/test_ENV01\.py$',
     r'^tests/test_VIS17\.py$', r'^tests/test_VIS18\.py$', r'^tests/test_VIS22\.py$', r'^tests/test_VIS16\.py$',
     r'^tests/test_VIS25\.py$', r'^tests/test_VIS26\.py$', r'^tests/test_VIS26_01\.py$',

@@ -1,0 +1,53 @@
+{
+ "task": "VIS-21",
+ "round": 1,
+ "mode": "manual-full-cycle (one agent; no subagents)",
+ "base": "9c049ccc",
+ "spec": "specs/VIS-21.md",
+ "verdict": "pass",
+ "invariants": ["VIS-174", "VIS-175", "VIS-176"],
+ "facts": {
+  "l15_gen027": {"old_dark_min": 1.138, "new_min": 11.237, "pairs_per_theme": 9},
+  "p3_cell_038": {"old_dark_min": 1.023, "new_min": 5.331, "pairs_per_theme": 20},
+  "l01_Gf7CoFW24qyR": {"old_dark_min": 1.13, "new_min": 12.70, "pairs_per_theme": 3, "png_dims": [2577, 1577]},
+  "l08_gen105": {"old_dark_min": 1.02, "old_dark_bad_pairs": 49, "old_light_bad_pairs": 16, "new_min": 4.84, "pairs_total": 210},
+  "corpus_scan_bad": {},
+  "debt": {},
+  "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
+  "notebook_sha256": {
+   "l01": "e89bec30955c41add422793ad1f3c488adc5ce735132f199f0400846d8060411",
+   "l08": "3cc918452dbc355d767d22d5bbdbf2a553de9c18967819a26640d00052a1d52e",
+   "l15": "e77020222fbaae19cf5019d043ad1543bf76ba81412ed14f4fb2e068b47e91f8",
+   "p3": "bb510096c862503199aac841c829c6c1718c8b580aca6fa26973c5a9082f58b7"
+  },
+  "cache_key": {
+   "l01": "93b272ddfb595cdb08c813c21f3438b4070e7483b53b9696a9ba64b6593d4708",
+   "l08": "284d0c0fbd54b8c43419d9559c44c176b6ee0f9bff435d11270890dbc5211e67",
+   "l15": "788101e1727ad1016739d7531c3aa37354759872946856f32962e802ac5ccf63",
+   "p3": "1236733d7eb317cecb3de1e0679bd7d00243f0d356a61c68454a2d78765034c9"
+  },
+  "cell_source_sha256": {
+   "01_Gf7CoFW24qyR": "2d1a3388ac8f222ae00dc0772eaf3ea2b020f3f986a68fa9403d051f7a590797",
+   "08_gen105": "01f313cff1a11887abf87cfa0f96f1e966abf8680c41fe3571005c044e7897a8",
+   "15_gen027": "1b68cbfdb845b5a98bfa14d7b75fd909d20acf653130758904e46394795125c9",
+   "П3_cell-038": "ffe90adccf17978ec3778ea54258b701680a72bc8b58380dcbcc1f947b0f99ae"
+  },
+  "report_sha256": "2e74d42657238f8b9ccac02fd93370f7ef4564370ca83b363f948d66cbd6e9f7",
+  "report_fingerprint": "e65132cd7c1277b73207080f0adebe4aaa624534897d397e02cb6851e3b7dc6e",
+  "preview_sha256": "c1191e8bb83960e192fd40ff61d58c1391b1f973494b89bfeec9b8fc560d4a51",
+  "baseline_sha256": "b4bd6b8c638b79b4baf894ef0d85021537e1bd4997c899a3f71461a76460f07f",
+  "baseline_after": "VIS-21",
+  "totals": {"lessons_with_figures": 23, "static_figures": 212, "static_svg": 206, "static_png_heavy": 6,
+             "interact_sets": 35, "interact_frames_svg": 400, "interact_ref_svg": 25, "svg_files": 1262},
+  "violations": {"aspect_non_d3": {"static": 140, "interact": 375},
+                 "foreign_color": {"static": 40, "interact": 42},
+                 "kegel": {"static": 0, "interact": 0}, "duplicate_static_interact": 9, "missing_paragraph": 0},
+  "layouts": {"title": 161, "columns": 32, "text": 297, "hero": 19},
+  "heroes": 19,
+  "deck_digest_01": "fa2df416300f28d556feb46d1e644a44b9033209e1a5f0a2e6d6db9103dd2e03",
+  "reading_digest_01": "2a7b049c9950822610b6a70abdc834e777133a205be1b255db053033297b8218",
+  "registry_total": 506,
+  "adr0047_revision": 24
+ },
+ "reports": ["reports/coder-VIS-21.md", "reports/tester-VIS-21.md", "reports/reviewer-VIS-21.md"]
+}
