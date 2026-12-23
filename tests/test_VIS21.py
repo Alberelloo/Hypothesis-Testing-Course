@@ -112,7 +112,7 @@ REPORT_FP = 'e65132cd7c1277b73207080f0adebe4aaa624534897d397e02cb6851e3b7dc6e'
 PREVIEW_SHA = 'c1191e8bb83960e192fd40ff61d58c1391b1f973494b89bfeec9b8fc560d4a51'
 BASELINE_SHA = 'b4bd6b8c638b79b4baf894ef0d85021537e1bd4997c899a3f71461a76460f07f'
 ACCOUNTING_PATHS = ('IMPROVEMENT-BACKLOG.md', 'docs/PROGRESS.md')   # закрытие — форман
-EXPECTED_LAYOUTS = {'title': 143, 'columns': 21, 'text': 312, 'hero': 19}
+EXPECTED_LAYOUTS = {'title': 135, 'columns': 17, 'text': 321, 'hero': 19}
 EXPECTED_HEROES = [
     ('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'),
     ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'), ('l02', 3, 'vis25-02-fig-pyramid'),
@@ -685,7 +685,7 @@ def test_vis175_manifests_fresh_and_only_expected_changed():
     assert changed_int == ['gen105'], changed_int
     # 20 других занятий — манифесты byte-equal базе
     for p in sorted(FIG.glob('*/manifest.json')):
-        if p.parent.name in CELLS or p.parent.name in ('l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10', 'l12'):
+        if p.parent.name in CELLS or p.parent.name in ('l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10', 'l12', 'l13'):
             continue   # VIS-26: l03–l07, l09 перевыгнаны штатно (состояние — tests/test_VIS26*.py)
         rel = p.relative_to(ROOT).as_posix()
         assert p.read_bytes() == _git_bytes(BASE, rel), rel
@@ -766,7 +766,7 @@ def test_vis175_report_baseline_preview_and_facts(built_site):
     for dd in datas.values():
         for s in dd['deck']['slides']:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == EXPECTED_LAYOUTS and sum(layouts.values()) == 495, layouts
+    assert layouts == EXPECTED_LAYOUTS and sum(layouts.values()) == 492, layouts
     assert v16._hero_list(datas, build) == EXPECTED_HEROES
     for slug in ('l01', 'l08', 'l15', 'p3'):
         assert report['lessons'][slug] == base_rep['lessons'][slug], slug
@@ -782,7 +782,7 @@ def test_vis175_report_baseline_preview_and_facts(built_site):
     # колода 01: 26 слайдов; 01/16/02 колоды без изменений по счётчикам
     assert len(d01['deck']['slides']) == 26
     assert _facts.corpus()['reading_slides'] == 512
-    assert _facts.corpus()['deck_slides_total'] == 495
+    assert _facts.corpus()['deck_slides_total'] == 492
 
 
 def test_vis175_registry_vis21_block_and_frozen():
@@ -858,6 +858,8 @@ ALLOWED_RX = [
     r'^figures/l10/manifest\.json$',
     r'^1\. Дизайн и анализ экспериментов/12\.[^/]+/lecture\.ipynb$',
     r'^figures/l12/manifest\.json$',
+    r'^1\. Дизайн и анализ экспериментов/13\.[^/]+/lecture\.ipynb$',
+    r'^figures/l13/manifest\.json$',
     r'^docs/decisions/(?:0034-lecture-environment|0049-slides-only-layer)\.md$',
     r'^tests/(?:test_VIS09b|test_VIS09e|test_VIS11|test_VIS19|test_VIS20|test_VIS28)\.py$',
     r'^tests/(test_ENV01|test_AI_core_untouched|test_VIS21|test_VIS17|test_VIS18|test_VIS07|test_VIS08a|'
@@ -930,7 +932,7 @@ def test_vis176_boundaries_only_vis21_paths():
         assert (ROOT / rel).read_bytes() == _git_bytes(BASE, rel), rel
     # ADR 0047: ревизия 26 (VIS-26 пакет 9; до неё 25 — пакет 7, 24 — VIS-21), аддендум D4 про VIS-21
     adr = ADR47.read_text(encoding='utf-8')
-    assert 'ревизия 28' in '\n'.join(adr.splitlines()[:5])
+    assert 'ревизия 29' in '\n'.join(adr.splitlines()[:5])
     assert re.search(r'^\|\s*24\s*\|[^\n]*VIS-21', adr, re.M), 'нет строки истории ревизий VIS-21'
     assert 'VIS-21' in adr
     assert 'tests/test_VIS21.py' in _read('tests/README.md')

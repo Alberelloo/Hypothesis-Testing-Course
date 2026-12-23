@@ -183,8 +183,8 @@ def test_vis183_built_data_fonts_aspects_layouts_heroes(built_site):
     for d in datas.values():
         for s in (d.get('deck') or {}).get('slides') or []:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 143, 'columns': 21, 'text': 312, 'hero': 19}, layouts
-    assert sum(layouts.values()) == 495
+    assert layouts == {'title': 135, 'columns': 17, 'text': 321, 'hero': 19}, layouts
+    assert sum(layouts.values()) == 492
     heroes = v16._hero_list(datas, build)
     assert [h for h in heroes if h[0] == 'l10'] == [], heroes
     assert datas['l10']['deck']['slides'][13].get('layout') == 'text'   # VIS-26 пакет 10: слайд 13 — «4.1 Когда смотреть» (text)
@@ -253,7 +253,7 @@ def test_vis184_manifest_l10_fresh_and_only_step2_changed():
     # прочие 23 занятия — манифесты byte-equal базе; исключение VIS-24: l02 перевыгнан (χ²-фигура JNAjYPDtFpqr),
     # поэтому l02 сверяется со своей базой e0466f4e (меняется только запись JNAj + notebook_sha/cache/timings).
     for p in sorted(FIG.glob('*/manifest.json')):
-        if p.parent.name in ('l10', 'l02', 'l01', 'l08', 'l15', 'p3', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l12'):
+        if p.parent.name in ('l10', 'l02', 'l01', 'l08', 'l15', 'p3', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l12', 'l13'):
             continue   # VIS-21: l01/l08/l15/p3 перевыгнаны; VIS-26: l03–l07 перевыгнаны штатно (состояние — tests/test_VIS26*.py)
         rel = p.relative_to(ROOT).as_posix()
         assert p.read_bytes() == _git_bytes(BASE, rel), rel
@@ -390,6 +390,8 @@ ALLOWED_RX = [
     r'^figures/l09/manifest\.json$',
     r'^1\. Дизайн и анализ экспериментов/12\.[^/]+/lecture\.ipynb$',
     r'^figures/l12/manifest\.json$',
+    r'^1\. Дизайн и анализ экспериментов/13\.[^/]+/lecture\.ipynb$',
+    r'^figures/l13/manifest\.json$',
     r'^docs/decisions/(?:0034-lecture-environment|0049-slides-only-layer)\.md$',
     r'^tests/(?:test_VIS09b|test_VIS09d|test_VIS09e|test_VIS11|test_VIS13|test_VIS19|test_VIS20|test_VIS28|test_ENV06|test_ENV40|test_ENV67|test_ENV31|test_ENV33|test_ENV57c)\.py$',
 ]
@@ -481,7 +483,7 @@ def test_vis184_boundaries_only_vis23_paths():
     assert _sha_bytes(''.join(m['source']).encode('utf-8')) != VIS23_CELL_SHA, 'мутант source VIS-23 не пойман'
     # ADR 0047: VIS-21 поднял ревизию до 24 (D4-аддендум); факт VIS-23 сохранён
     adr = ADR47.read_text(encoding='utf-8')
-    assert 'ревизия 28' in '\n'.join(adr.splitlines()[:5])
+    assert 'ревизия 29' in '\n'.join(adr.splitlines()[:5])
     assert 'VIS-23' in adr
 
 

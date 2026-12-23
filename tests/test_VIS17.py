@@ -174,6 +174,11 @@ ALLOWED_RX = [
     r'^docs/decisions/(?:0034-lecture-environment|0047-visual-language|0048-slide-rules|0049-slides-only-layer)\.md$',
     r'^tests/README\.md$', r'^figures/viz/preview\.html$', r'^reports/viz-figures\.json$',
     r'^tests/fixtures/viz-figures-baseline\.json$',
+    # VIS-26, пакет 13: лекция 13 (marked-колода) и каскад ре-бейзлайнов
+    r'^1\. Дизайн и анализ экспериментов/13\.[^/]+/lecture\.ipynb$', r'^figures/l13/',
+    r'^specs/VIS-26-13\.md$', r'^tests/test_VIS26_13\.py$',
+    r'^tests/test_VIS26_12\.py$',   # VIS-26, пакет 13: каскадный ре-бейзлайн теста пакета 12
+    r'^reports/(?:coder|tester|reviewer)-VIS-26-13\.md$', r'^reports/cycles/VIS-26-13-round-\d+\.json$',
 ]
 FORBIDDEN_PATHS = [
     'course_viz/core.py', 'course_viz/archetypes.py', 'figures/runner.py', 'figures/restyle.py',
@@ -562,8 +567,8 @@ def test_vis151_layouts_heroes_and_report(built_site):
     for d in datas.values():
         for s in (d.get('deck') or {}).get('slides') or []:
             layouts[s['layout']] = layouts.get(s['layout'], 0) + 1
-    assert layouts == {'title': 143, 'columns': 21, 'text': 312, 'hero': 19}, layouts
-    assert sum(layouts.values()) == 495
+    assert layouts == {'title': 135, 'columns': 17, 'text': 321, 'hero': 19}, layouts
+    assert sum(layouts.values()) == 492
     heroes = v16._hero_list(datas, build)
     assert heroes == [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
                       ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
@@ -953,7 +958,7 @@ def test_vis153_manifests_fresh_and_shas():
         assert man.get('docker_image_id') == base_man.get('docker_image_id'), slug
         assert man.get('tool_sha256') == base_man.get('tool_sha256') == TOOL_SHA, slug
         if slug not in VIS17_CHANGED and slug not in ('l02', 'l16', 'l01', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09',
-                                                      'l08', 'l15', 'p3', 'l12'):
+                                                      'l08', 'l15', 'p3', 'l12', 'l13'):
             # VIS-21: l08/l15/p3 перевыгнаны (чернила аннотаций) — их состояние держит tests/test_VIS21.py
             assert (FIG / slug / 'manifest.json').read_bytes() == \
                 _git_bytes(BASE, f'figures/{slug}/manifest.json'), slug
@@ -984,6 +989,16 @@ def test_vis153_manifests_fresh_and_shas():
             assert _strip_timings(man['interact']) == _strip_timings(prev['interact']), slug
             for k in ('tool_sha256', 'requirements_sha256', 'docker_image_id', 'slug', 'lesson'):
                 assert man.get(k) == prev.get(k), (slug, k)
+        if slug == 'l13':
+            # VIS-26, пакет 13: штатная перевыгонка без новых фигур и переименований — только
+            # notebook_sha256/cache_key и тайминги interact
+            diff = sorted(k for k in set(man) | set(base_man) if man.get(k) != base_man.get(k))
+            assert {'cache_key', 'notebook_sha256'} <= set(diff) <= \
+                {'cache_key', 'notebook_sha256', 'interact'}, (slug, diff)
+            assert man['figures'] == base_man['figures'], slug
+            assert _strip_timings(man['interact']) == _strip_timings(base_man['interact']), slug
+            for k in ('tool_sha256', 'requirements_sha256', 'docker_image_id', 'slug', 'lesson'):
+                assert man.get(k) == base_man.get(k), (slug, k)
         if slug == 'l09':
             # VIS-26, пакет 9: штатная перевыгонка без новых фигур и переименований — только
             # notebook_sha256/cache_key и тайминги interact (сверка с состоянием перед пакетом 9)
@@ -1333,6 +1348,8 @@ def _vis17_notebooks_problems():
             continue   # VIS-26 (пакет 10): состояние 10 держат VIS-26-10 (test_AI_core_untouched, tests/test_VIS26_10.py)
         if key == '12':
             continue   # VIS-26 (пакет 12, ядро): состояние 12 держат VIS-26-12 (test_AI_core_untouched, tests/test_VIS26_12.py)
+        if key == '13':
+            continue   # VIS-26 (пакет 13): состояние 13 держат VIS-26-13 (test_AI_core_untouched, tests/test_VIS26_13.py)
         if key in ('08', '15', 'П3'):
             continue   # VIS-21: состояние 08/15/П3 держат tests/test_VIS21.py (чернила аннотаций)
         if key in ('02', '10', '16', '17'):
@@ -1384,7 +1401,7 @@ def test_vis154_boundaries_and_cells():
     assert re.search(r'^\|\s*16\s*\|\s*2026-12-22\s*\|[^\n]*D8[^\n]*VIS-25', adr47, re.M)
     assert f'VIS-25: ADR — принято (ревизия {rev47})' in adr47
     assert f'ревизия {rev34}' in '\n'.join(adr34.splitlines()[:5])
-    assert rev47 == 28 and rev34 == 21
+    assert rev47 == 29 and rev34 == 22
     assert '### VIS-22' in adr48 and 'VIS-177' in adr48 and 'VIS-182' in adr48
     assert '### VIS-25' in adr48 and 'VIS-187' in adr48 and 'VIS-192' in adr48
     assert _sha_bytes(ADR34.read_bytes()) != _sha_bytes(_git_bytes(START17, 'docs/decisions/0034-lecture-environment.md'))
