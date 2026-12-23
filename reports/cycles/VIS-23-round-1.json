@@ -1,0 +1,43 @@
+{
+  "task": "VIS-23",
+  "round": 1,
+  "mode": "manual-full-cycle (one agent; no subagents)",
+  "base": "b682209",
+  "spec": "specs/VIS-23.md",
+  "verdict": "pass",
+  "invariants": ["VIS-183", "VIS-184"],
+  "facts": {
+    "aspect_l10_2_before": 2.7005,
+    "aspect_l10_2_after": 3.0133,
+    "viewbox_after": [1010.9652, 335.4963],
+    "min_font": 13.026,
+    "aspect_non_d3_static_before": 141,
+    "aspect_non_d3_static_after": 140,
+    "layouts": {"title": 161, "columns": 32, "text": 297, "hero": 19},
+    "heroes": 19,
+    "manifest_notebook_sha256": "2a1a24bdd9269c1b56ea66790a2273af40b92481c5651fc9da3fd0da0b416d24",
+    "manifest_cache_key": "440f213561994a0f5480a9eb7bf29788d4fee95e93c67cdfe2e501e36ea64e73",
+    "report_fingerprint": "5828b093fd8dac4adf51c0553f212057dbda31b2a7f348e33116aca7671a5885",
+    "report_sha256": "13adc36a4a315d5f1553d9e7e1e6738db7db101ba3634bbfc0ab16cc0a3b4468",
+    "preview_sha256": "d19993bcdfb74d4e0a1f10a78f35600e6da8dbea44c5bbd1500ae7d07adb829d",
+    "registry_total": 498
+  },
+  "reports": {
+    "coder": "reports/coder-VIS-23.md",
+    "tester": "reports/tester-VIS-23.md",
+    "reviewer": "reports/reviewer-VIS-23.md"
+  },
+  "tests": {
+    "tests/test_VIS23.py": "9 passed",
+    "tests/test_VIS17.py -m 'not slow and not aggregator'": "10 passed",
+    "tests/test_VIS18.py -m 'not slow and not aggregator'": "24 passed",
+    "tests/test_VIS30.py": "7 passed",
+    "tests/test_VIS29.py": "6 passed",
+    "tests/test_ENV01.py -k ENV01E": "2 passed",
+    "tests/test_VIS07.py -k 'not verify'": "24 passed, 6 deselected",
+    "tests/test_VIS16.py -m 'not slow and not aggregator'": "13 passed",
+    "tests/test_VIS27.py -m 'not slow and not aggregator'": "8 passed",
+    "tests/test_VIS22.py -m 'not slow and not aggregator'": "6 passed, 1 failed (environment: ignored site_out/vis22-shots absent; unrelated)"
+  },
+  "site_build": {"rc": 0, "lessons": 24, "slides": 512}
+}

@@ -990,3 +990,42 @@ VIS-207 — валидация `only` на raw-ячейке и `only` в auto-р
 ```
 
 Логи и факты прогонов — в `reports/coder-VIS-29.md`.
+
+## VIS-23 — l10-recursion-steps шаг 2: aspect 3,0 (D3)
+
+- `tests/test_VIS23.py` — 9 тестов, инварианты VIS-183/184 (`specs/VIS-23.md`): VIS-183 — `l10-recursion-steps-2`
+  light+dark: aspect (viewBox w/h) ∈ [2,9; 3,1], факт **3,0133** (1010,97×335,50 pt; было 2,7005), `min(font-size)`
+  ≥ 13,0 (13,026), VIS-6 `max×900/viewBox` ≥ 13 (26,23), шаги 1/3 byte-equal базе b682209, bbox-проверки
+  `test_VIS17.geometry_problems` пусты, `figure_min_fonts`/`figure_aspects` из сборки (3 значения, второе ∈ D3),
+  `_layout_problems` пуст, layouts 161/297/32/19, герои 19, `l10[13]` — columns; детекторы: узкий viewBox/подмена
+  aspect → красный. VIS-184 — перевыгонка только l10 (`figures/l10/manifest.json` свежий, `_verify_lesson` пуст,
+  изменились sha ровно `l10-recursion-steps-2` light+dark, шаги 1/3 и interact byte-equal, 23 прочих манифеста
+  byte-equal); отчёт `reports/viz-figures.json`: fingerprint `5828b093…5885`, totals 212/206/6/35/400/25/1262/23,
+  `aspect_non_d3.static` **141 → 140** (l10 1→0), interact 375, foreign_color 40/42, duplicate 9, missing 0;
+  `figures/viz/preview.html` == render() (не изменился: l10 не в превью; sha `d19993bc…829d`); база
+  `tests/fixtures/viz-figures-baseline.json` — `after: "VIS-23"`, violations == отчёту, храповик пуст, пилотная
+  база byte-equal; реестр: **498** rx, блок `VIS-23` (4 rx) перед `VIS-18` (хвост … VIS-30 → VIS-29 → VIS-23 →
+  VIS-18), FROZEN = 439; границы: дифф VIS-23 ⊆ whitelist, в ноутбуке 10 изменена только source-ячейка
+  `l10-recursion-steps` (sha `86402ed9…b23d`, только `figsize=(13.9, 4.5)`), замороженные файлы и ядро
+  03/07/12/15/П1–П2 byte-equal; VIS-1…182 не ослаблены (test-функции стражей ⊇ базы), детекторы живы.
+- **История правок VIS-23.** Только факты/факты регенерированных артефактов; ожидания не ослаблены, детекторы
+  сохранены. Ноутбук 10 `l10-recursion-steps`: `figsize=(12.0, 4.5)` → `(13.9, 4.5)` (только source; outputs/
+  execution_count не тронуты). Перевыгонка l10 (Docker; `tool_sha256` 732dc7b6…1458, requirements/docker прежние):
+  `notebook_sha256` `2a1a24bd…6d24`, `cache_key` `440f2135…4e73`; sha шага 2 light `a6b171af…ffbd`, dark
+  `004b82b6…f1a6`. Отчёт/база пересобраны штатно (`report_rebuild`, `build_preview.py`; preview == render()).
+  Тесты: `test_VIS17.py` — VIS-151 диапазон l10-2 ∈ [2,9; 3,1], VIS-153 static 141→140 и baseline `after`
+  `'VIS-23'`, VIS-154 — sha источника l10-2 = VIS-23 (`VIS23_CELL_SHA`) + детектор возврата figsize; реестр
+  494→498, индексы хвоста (VIS-18 [-1], VIS-23 [-2], VIS-29 [-3], VIS-30 [-4], VIS-17 [-10]), FROZEN-исключение;
+  пины `test_VIS18/22/25/26*/27/29/30` — 498, tail, факты `aspect_non_d3` 140, report sha `13adc36a…4468`,
+  fingerprint `5828b093…5885`, baseline sha `22d021b3…b5a3`; `test_VIS07/08a` — допуск `after` + `'VIS-23'`;
+  `test_VIS27` — source l10-2 = sha VIS-23, изменённые figures = шаг 2 + manifest l10; `test_VIS29` VIS-205 —
+  дифф VIS-23 вынесен в свой boundary-тест; `test_VIS30` VIS-208 — lecture 10 в диффе от dd16765 (VIS-23);
+  `test_VIS16` VIS-148 — принятый слой README-PR `site/build_site.py` == снимок `cb3676e` (как VIS-25/26/30).
+  ADR 0047: только факт в аддендуме D3 (ревизия не менялась — 23; D3 не пересматривается). Учётные
+  `docs/PROGRESS.md`/`IMPROVEMENT-BACKLOG.md` — форман (в boundary-тесте VIS-23 — `ACCOUNTING_PATHS`).
+- **Лёгкий контур:** `.venv-tests\Scripts\python.exe -m pytest tests/test_VIS23.py -q -p no:cacheprovider`,
+  `tests/test_VIS17.py -q -m "not slow and not aggregator"`, `tests/test_VIS18.py -q -m "not slow and not
+  aggregator"`, `tests/test_ENV01.py -q -k ENV01E`, `tests/test_VIS07.py -q -k "not verify"`,
+  `tests/test_VIS16.py -q -m "not slow and not aggregator"`. TEMP/TMP/TMPDIR=`site_out\v23t` (в `.venv-tests`
+  `C:\v23t` недоступен для записи; `tempfile.gettempdir()` иначе откатывается в корень). Логи — в
+  `reports/coder-VIS-23.md` / `reports/tester-VIS-23.md`.

@@ -576,12 +576,13 @@ def test_vis198_projection_only_outputs_ten_cells():
 
 
 def test_vis198_figures_report_manifests():
-    """VIS-198.2: figures/** кроме manifest.json и разрешённых VIS-26 переименований позиционных id фигур l01/l04
-    байт-равны 7cf69d9; в манифестах l02/l10/l03/l16/l04 изменены только notebook_sha256/cache_key (+ interact
-    l16/l04, + переименование id фигур l04); tool_sha 732dc7…1458 у всех 24; _manifest_ok/_verify_lesson пусты;
-    reports/viz-figures.json и baseline байт-равны состоянию после VIS-26 (VIS26_POST); fingerprint == пересчёту
-    (манифест l04 нормализован к именам базы); totals 212/206/…/1262. VIS-26 (пакет 1) изменил figures/l01
-    (перевыгонка: c48→c60, c46→c58, +6 SVG новых схем, manifest, preview) — это законные пути VIS-26, не VIS-27."""
+    """VIS-198.2: figures/** кроме manifest.json и разрешённых VIS-26/VIS-23 изменений байт-равны 7cf69d9;
+    VIS-23: перевыгнана l10 — изменены только шаг 2 (light+dark) и manifest l10 (figures sha/cache/тайминги),
+    шаги 1/3 byte-equal; в манифестах l02/l03/l16/l04/l05/l06 — только законные VIS-26 изменения; tool_sha
+    732dc7…1458 у всех 24; _manifest_ok/_verify_lesson пусты; reports/viz-figures.json и baseline пересобраны
+    VIS-23 (fingerprint == пересчёту; манифест l04 нормализован к именам базы; sha256 закреплены ниже); totals
+    212/206/…/1262. VIS-26 (пакет 1) изменил figures/l01 (перевыгонка: c48→c60, c46→c58, +6 SVG новых схем,
+    manifest, preview) — это законные пути VIS-26, не VIS-27."""
     diff = _git_bytes('diff', '--name-only', BASE_PRE, '--', 'figures')
     assert diff is not None
     changed_fig = sorted(x for x in diff.decode('utf-8').splitlines() if x)
@@ -601,10 +602,13 @@ def test_vis198_figures_report_manifests():
         for fr in e['frames']:
             vis26_l04 += [f'figures/l04/{fr["files"][k]}' for k in ('light', 'dark')]
         vis26_l04 += [f'figures/l04/{e["ref"][k]}' for k in ('light', 'dark')]
-    assert changed_fig == sorted(['figures/l02/manifest.json', 'figures/l10/manifest.json',
+    # VIS-23: перевыгонка l10 изменила только шаг 2 (light+dark) и manifest l10
+    vis23_l10 = ['figures/l10/manifest.json',
+                 'figures/l10/l10-recursion-steps-2-light.svg', 'figures/l10/l10-recursion-steps-2-dark.svg']
+    assert changed_fig == sorted(['figures/l02/manifest.json',
                                   'figures/l16/manifest.json', 'figures/l03/manifest.json',
                                   'figures/l05/manifest.json', 'figures/l06/manifest.json',
-                                  'figures/viz/preview.html'] + vis26_l01 + vis26_l04), changed_fig
+                                  'figures/viz/preview.html'] + vis26_l01 + vis26_l04 + vis23_l10), changed_fig
     # VIS-26 (пакет 3): manifest l03 перевыгнан штатно после правки ноутбука 03 — только notebook_sha256/cache_key
     m03 = json.loads((FIG / 'l03' / 'manifest.json').read_text(encoding='utf-8'))
     b03 = json.loads(_git_text(BASE_PRE, 'figures/l03/manifest.json'))
@@ -649,7 +653,14 @@ def test_vis198_figures_report_manifests():
         base = json.loads(_git_text(BASE_PRE, f'figures/{slug}/manifest.json'))
         diff_keys = sorted(k for k in set(cur) | set(base) if cur.get(k) != base.get(k))
         if slug == 'l10':
-            assert diff_keys == ['cache_key', 'notebook_sha256'], (slug, diff_keys)
+            # VIS-23: изменены шаг 2 (light+dark) и manifest l10 (sha/notebook/cache/тайминги interact)
+            assert {'cache_key', 'notebook_sha256', 'figures'} <= set(diff_keys) <= \
+                {'cache_key', 'notebook_sha256', 'figures', 'interact'}, (slug, diff_keys)
+            changed_f = [f['light'] for f, b in zip(cur['figures'], base['figures']) if f != b]
+            assert changed_f == ['l10-recursion-steps-2-light.svg'], changed_f
+            kept_cur = [f for f in cur['figures'] if f['light'] != 'l10-recursion-steps-2-light.svg']
+            kept_base = [f for f in base['figures'] if f['light'] != 'l10-recursion-steps-2-light.svg']
+            assert kept_cur == kept_base, 'шаги 1/3 не должны меняться (VIS-23)'
         else:
             # VIS-30: l02 перевыгнан (172 ячейки, 45 only) — ещё тайминги interact; figures byte-equal
             assert {'cache_key', 'notebook_sha256'} <= set(diff_keys) <= {'cache_key', 'notebook_sha256', 'interact'}, (slug, diff_keys)
