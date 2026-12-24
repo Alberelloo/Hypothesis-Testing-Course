@@ -138,7 +138,23 @@ function mathInline(state, silent) {
   const src = state.src;
   const start = state.pos;
   if (src.charCodeAt(start) !== 0x24 /* $ */) return false;
-  if (src.charCodeAt(start + 1) === 0x24) return false; // $$ — блок
+  if (src.charCodeAt(start + 1) === 0x24) {
+    // MATH-01: `$$…$$` внутри строки абзаца («…: $$формула$$где …» или «$$…$$</summary>»).
+    // Блочное правило mathBlock срабатывает только когда строка начинается с `$$`; здесь —
+    // формула-выключка внутри строкового потока (displayMode), текст до/после неё сохраняется.
+    const close = src.indexOf('$$', start + 2);
+    if (close === -1) return false;
+    const content = src.slice(start + 2, close);
+    if (!content.trim()) return false;
+    if (!silent) {
+      const token = state.push('math_inline', 'math', 0);
+      token.content = content;
+      token.markup = '$$';
+      token.display = true;
+    }
+    state.pos = close + 2;
+    return true;
+  }
   let end = start + 1;
   while (end < src.length && src.charCodeAt(end) !== 0x24) end += 1;
   if (end >= src.length || end === start + 1) return false;
@@ -162,6 +178,8 @@ function mathBlock(state, startLine, endLine, silent) {
   let nextLine = startLine;
   const close = state.src.indexOf('$$', pos);
   if (close >= 0 && close < max) {
+    // MATH-01: «$$…$$хвост» в одной строке — не блок: отдаём mathInline, чтобы хвост не потерялся.
+    if (state.src.slice(close + 2, max).trim()) return false;
     content = state.src.slice(pos, close).trim();
   } else {
     content = state.src.slice(pos, max).trim() + '\n';
@@ -173,6 +191,8 @@ function mathBlock(state, startLine, endLine, silent) {
       const line = state.src.slice(ls, le);
       const ci = line.indexOf('$$');
       if (ci >= 0) {
+        // MATH-01: текст после закрывающего $$ в строке закрытия — не блок, разберёт mathInline.
+        if (line.slice(ci + 2).trim()) return false;
         content += line.slice(0, ci).trim();
         found = true;
         break;
@@ -198,7 +218,8 @@ function makeMarkdown() {
   md.block.ruler.after('blockquote', 'math_block', mathBlock, { alt: ['paragraph'] });
   md.renderer.rules.math_inline = (tokens, idx) => {
     try {
-      return window.katex.renderToString(tokens[idx].content, { throwOnError: false, displayMode: false });
+      return window.katex.renderToString(tokens[idx].content,
+        { throwOnError: false, displayMode: tokens[idx].display === true });
     } catch (e) {
       return '<code>' + escapeHtml(tokens[idx].content) + '</code>';
     }

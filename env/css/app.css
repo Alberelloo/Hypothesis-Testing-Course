@@ -1159,6 +1159,27 @@ body.toc-hidden .read.with-toc {
 }
 .toc-toggle:hover { background: var(--accent-soft); color: var(--accent); }
 
+/* MATH-01: ссылка «к списку занятий» (главная страница «Лектория», index.html) — под кнопкой оглавления.
+   В виде «Слайды» скрыта (там своя строка навигации; назад — переключателем «Слайды ↔ Чтение»). */
+.home-link {
+  position: fixed;
+  left: 0.6rem;
+  top: 3.05rem;
+  z-index: 40;
+  font-family: var(--font);
+  font-size: 0.85em;
+  line-height: 1.3;
+  padding: 0.35em 0.7em;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  text-decoration: none;
+  box-shadow: var(--shadow);
+}
+.home-link:hover { background: var(--accent-soft); color: var(--accent); }
+body.slides-view .home-link { display: none; }
+
 /* ENV-10: переключатель темы — компактная кнопка в правом верхнем углу, не мешает
    оглавлению (слева) и таймеру/панели ведущего. */
 .theme-toggle {

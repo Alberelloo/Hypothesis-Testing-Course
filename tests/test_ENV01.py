@@ -1274,3 +1274,36 @@ def test_ENV15_audience_full_width_and_read_wider():
     assert m2, "нет правила .read"
     # Чтение: шире прежних 56rem — до 92rem.
     assert "max-width: 92rem" in m2.group(1)
+
+
+# ---------------------------------------------------------------- MATH-01: формулы и навигация «Лектория»
+
+def test_ENV01_math_inline_display_dollars():
+    """MATH-01: `$$…$$` внутри абзаца — формула-выключка (display), а не сырой текст.
+
+    Регрессия (лекция 01, ЭФР; лекция 10, факты): «…: $$F_n(x)=…$$где $\\mathbf{1}…$ — …» и
+    «$$Z_t=…$$</summary>» — блочное правило срабатывало только на строке с `$$` в начале, а в
+    абзаце `$$` оставался текстом: KaTeX получал «где»/«</summary>» и рвал разметку. Теперь
+    mathInline разбирает `$$…$$` в любом месте строки (display), а mathBlock не съедает хвост.
+    """
+    r = _src("env", "js", "render.js")
+    inline = r.split("function mathInline", 1)[1].split("function mathBlock", 1)[0]
+    assert "src.indexOf('$$', start + 2)" in inline
+    assert "token.markup = '$$'" in inline and "token.display = true" in inline
+    assert "displayMode: tokens[idx].display === true" in r
+    block = r.split("function mathBlock", 1)[1].split("function makeMarkdown", 1)[0]
+    assert "if (state.src.slice(close + 2, max).trim()) return false;" in block
+    assert "if (line.slice(ci + 2).trim()) return false;" in block
+    # Класс ошибки KaTeX и пост-обработка mathToHtml живы (не удалены правкой).
+    assert "katex-error" in r and "function mathToHtml" in r
+
+
+def test_ENV01_home_link_to_index():
+    """MATH-01: из «Чтения» и «Ведущего» есть ссылка на главную «Лектория» (index.html) — список занятий."""
+    for name in ("read.html", "presenter.html"):
+        html = _src("env", name)
+        assert 'class="home-link" id="home-link" href="index.html"' in html, name
+        assert "← К списку занятий" in html, name
+    css = _src("env", "css", "app.css")
+    assert ".home-link {" in css and ".home-link:hover" in css
+    assert "body.slides-view .home-link { display: none; }" in css
