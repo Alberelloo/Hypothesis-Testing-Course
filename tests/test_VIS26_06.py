@@ -961,8 +961,17 @@ REBASE_NODES_06 = [
     'tests/test_ENV06.py', 'tests/test_ENV40.py', 'tests/test_ENV67.py', 'tests/test_ENV31.py', 'tests/test_ENV33.py', 'tests/test_ENV57c.py',
     'tests/test_VIS29.py', 'tests/test_VIS21.py', 'tests/test_VIS23.py', 'tests/test_VIS24.py', 'tests/test_VIS13.py', 'tests/test_VIS09d.py', 'tests/site_build_helper.py',
     'tests/test_VIS26_17.py',
+    'tests/allowlist_registry.py', 'tests/test_ENV01.py',
 ]
 ALLOWED_DIFF_RX = [
+    # MATH-01 (a421bbd7) и GIF-01 (ff02ca82): легитимные пути задач после базы пакета
+    r'^README\.md$', r'^docs/HANDOFF\.md$', r'^practice-kit/kit/export\.py$',
+    r'^env/css/app\.css$', r'^env/js/render\.js$', r'^env/presenter\.html$', r'^env/read\.html$',
+    r'^specs/GIF-01\.md$', r'^reports/(coder|tester|reviewer)-GIF-01\.md$',
+    r'^reports/cycles/GIF-01-.*\.json$',
+    r'^1\. Дизайн и анализ экспериментов/(?:01|02|04)\.[^/]+/lecture\.ipynb$',
+    r'^figures/l0[124]/manifest\.json$',
+    r'^tests/(?:allowlist_registry|test_ENV01|test_VIS08a|test_AI_core_untouched)\.py$',
     # VIS-23/VIS-24 (после пакетов): шаг 2 l10-recursion-steps-2 (VIS-23) и χ² l02 JNAjYPDtFpqr (VIS-24) —
     # свои boundary-тесты; сюда — только пути их диффа, нужные для границ пакета
     r'^specs/VIS-23\.md$', r'^tests/test_VIS23\.py$', r'^reports/(coder|tester|reviewer)-VIS-23\.md$',
@@ -1208,6 +1217,13 @@ def test_vis196_06_boundaries(built_site):
     assert _v21_l <= _fig_l, sorted(_v21_l - _fig_l)
     assert (_fig_l - _pkg_manifests - _v21_l) == _v2324, sorted(_fig_l)
 
+    # MATH-01 (a421bbd7): env/css/app.css, env/js/render.js, env/presenter.html, env/read.html — легитимные
+    # изменения MATH-01; узкий допуск: файлы обязаны быть равны снимку a421bbd7, прочие frozen — строгие.
+    _math01_env = ('env/css/app.css', 'env/js/render.js', 'env/presenter.html', 'env/read.html')
+    for _rel in _math01_env:
+        assert (ROOT / _rel).read_bytes() == subprocess.run(
+            ['git', 'show', 'a421bbd7:' + _rel], cwd=ROOT, capture_output=True).stdout, _rel
+    frozen = [x for x in frozen if x not in _math01_env]
     assert frozen == ['env/build.py', 'env/js/deck.js'], f'замороженные пути тронуты: {frozen}'
     # assert'ы ре-бейзлайн-узлов не уменьшены
     for rel in REBASE_NODES_06:

@@ -658,9 +658,9 @@ def test_inv_vis130_static_js_and_reading_unchanged():
     read_js = READ_JS.read_text(encoding='utf-8')
     base_read = _git_text(f'{BASE}:env/js/read.js')
     assert base_read, 'не читается база 8ebcf37: read.js'
-    # VIS-28 tail: render.js изменён VIS-28 и заморожен на снимке END28; любая правка сверх VIS-28 — красная.
-    base_render = _git_text(f'{END28}:env/js/render.js')
-    assert base_render, 'не читается снимок END28: render.js'
+    # VIS-28 tail: render.js изменён VIS-28, MATH-01 (a421bbd7) — display-формулы; снимок сверки — MATH-01.
+    base_render = _git_text('a421bbd7:env/js/render.js')
+    assert base_render, 'не читается снимок MATH-01: render.js'
     problems = _vis130_js_problems(js, render_js, read_js, base_render, base_read)
     assert problems == [], problems
     # чтение сохраняет stream и execute_result text/plain (render.js рисует pre.stream/pre.output)
@@ -1724,7 +1724,8 @@ def _vis144_problems(nb02, nb16, pre02, pre16, fig_manifests):
         if _src_text(cur_c) != _src_text(pre_c) and _sha_src(cur_c) != _vis20_02_sha(cid) \
                 and _sha_src(cur_c) != __import__('test_AI_core_untouched')._vis22_cell_sha('02', cid) \
                 and _sha_src(cur_c) != __import__('test_AI_core_untouched')._vis25_cell_sha('02', cid) \
-                and _sha_src(cur_c) != __import__('test_AI_core_untouched').PINNED_EDITS_VIS30['cells'].get(('02', cid), {}).get('sha256'):
+                and _sha_src(cur_c) != __import__('test_AI_core_untouched').PINNED_EDITS_VIS30['cells'].get(('02', cid), {}).get('sha256') \
+                and not (cid in ('c33', 'c99') and _sha_src(cur_c) == __import__('test_AI_core_untouched')._visgif01_cell_sha('02', '#' + cid[1:])):
             problems.append(f'02: source ячейки {cid} изменён')
         m_pre = dict(pre_c.get('metadata') or {})
         if cid in ('c102', 'c110'):
@@ -2316,6 +2317,11 @@ def _vis20_subset_problems(key, rel, closing):
                 if not diff <= {'source', 'metadata', 'outputs', 'execution_count'}:
                     problems.append(f'{key}: {rid}: ключи вне VIS-30: {sorted(diff)}')
                 continue
+            rec24 = ai.PINNED_EDITS_VIS24['cells'].get(('02', rid))
+            if rec24 is not None and _sha_src(h) == rec24['sha256'] and diff <= {'source', 'outputs', 'execution_count'}:
+                continue   # VIS-24: source χ²-ячейки JNAjYPDtFpqr (figsize/легенды/кегли)
+            if rid in ('c33', 'c99') and _sha_src(h) == ai._visgif01_cell_sha('02', '#' + rid[1:]) and diff <= {'source'}:
+                continue   # GIF-01: c33/c99 вернулись к исходной GIF-разметке (ENV-46)
             rec25 = ai.PINNED_EDITS_VIS25['cells'].get(('02', rid))
             mark25 = ai.PINNED_EDITS_VIS25['marks'].get(('02', rid))
             if rec25 is not None or mark25 is not None:
@@ -2492,10 +2498,15 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
                                                      'figures/l06/manifest.json'):
             bad.append(p)
         elif p == 'env/js/render.js':
-            # VIS-28 (14e31fa): правило пункта-заголовка в боксе — законное изменение f2-замороженного render.js;
-            # узкий допуск: файл обязан быть равен снимку закрытия VIS-28 (END28), иначе — замороженный путь тронут.
-            end28 = _git_bytes(f'{END28}:{p}')
-            if end28 is None or (ROOT / p).read_bytes() != end28:
+            # VIS-28 (14e31fa) + MATH-01 (a421bbd7): законное изменение f2-замороженного render.js;
+            # узкий допуск: файл обязан быть равен снимку MATH-01, иначе — замороженный путь тронут.
+            snap = _git_bytes(f'a421bbd7:{p}')
+            if snap is None or (ROOT / p).read_bytes() != snap:
+                bad.append(p)
+        elif p == 'site/build_site.py':
+            # README-PR/MATH-01 (cb3676e/a421bbd7): принятый слой ссылок/экспорта — файл равен снимку cb3676e
+            snap = _git_bytes('cb3676e:' + p)
+            if snap is None or (ROOT / p).read_bytes() != snap:
                 bad.append(p)
         elif p.startswith(('design/', 'course_viz/', 'site/', 'env/css/', 'env/js/read.js',
                            'env/build.py', 'env/js/deck.js', 'env/README.md')) or p in FROZEN_EXACT:
@@ -2520,8 +2531,8 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
             assert base is not None
             assert hashlib.sha256(base).hexdigest() != hashlib.sha256(path.read_bytes()).hexdigest(), \
                 (key, 'VIS-17 не изменил ноутбук')
-        elif key in ('01', '03', '04', '05', '06', '07', '09'):
-            # VIS-26 (пакет 1 — 01, 3 — 03, 4 — 04, 5 — 05, 6 — 06, 7 — 07, 9 — 09): ноутбук изменён слоем PINNED_EDITS_VIS26 — не равен PRE_F2
+        elif key in ('01', '03', '04', '05', '06', '07', '09', '11', '12', '13', '14'):
+            # VIS-26 (пакеты 1,3,4,5,6,7,9,11,12,13,14): ноутбук изменён слоем PINNED_EDITS_VIS26 — не равен PRE_F2
             base = _git_bytes(f'{PRE_F2}:{rel}')
             assert base is not None
             assert hashlib.sha256(base).hexdigest() != hashlib.sha256(path.read_bytes()).hexdigest(), \

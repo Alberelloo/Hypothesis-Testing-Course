@@ -899,8 +899,17 @@ REBASE_NODES_14 = [
     'tests/test_ENV67.py', 'tests/test_ENV31.py', 'tests/test_ENV33.py', 'tests/test_ENV57c.py',
     'tests/_facts.py',
     'tests/test_VIS26_17.py',
+    'tests/allowlist_registry.py', 'tests/test_ENV01.py',
 ]
 ALLOWED_DIFF_RX = [
+    # MATH-01 (a421bbd7) и GIF-01 (ff02ca82): легитимные пути задач после базы пакета
+    r'^README\.md$', r'^docs/HANDOFF\.md$', r'^practice-kit/kit/export\.py$',
+    r'^env/css/app\.css$', r'^env/js/render\.js$', r'^env/presenter\.html$', r'^env/read\.html$',
+    r'^specs/GIF-01\.md$', r'^reports/(coder|tester|reviewer)-GIF-01\.md$',
+    r'^reports/cycles/GIF-01-.*\.json$',
+    r'^1\. Дизайн и анализ экспериментов/(?:01|02|04)\.[^/]+/lecture\.ipynb$',
+    r'^figures/l0[124]/manifest\.json$',
+    r'^tests/(?:allowlist_registry|test_ENV01|test_VIS08a|test_AI_core_untouched)\.py$',
     r'^1\. Дизайн и анализ экспериментов/14\.[^/]+/lecture\.ipynb$',
     r'^figures/l14/manifest\.json$',
     r'^specs/VIS-26-14\.md$',
@@ -967,7 +976,7 @@ def test_vis196_14_boundaries(built_site):
     changed_lec = [x for x in _git('diff', '--name-only', PKG_BASE, '--', '1. Дизайн и анализ экспериментов')
                    .decode('utf-8').splitlines() if x]
     nb08_rel = next(COURSE.glob('08*/lecture.ipynb')).relative_to(ROOT).as_posix()
-    assert changed_lec == sorted([nb08_rel, nb14_rel, nb15_rel, nb11_rel, next(COURSE.glob('17*/lecture.ipynb')).relative_to(ROOT).as_posix()]), f'тронуты другие занятия: {changed_lec}'
+    assert changed_lec == sorted([nb08_rel, nb14_rel, nb15_rel, nb11_rel, next(COURSE.glob('17*/lecture.ipynb')).relative_to(ROOT).as_posix(), next(COURSE.glob('01*/lecture.ipynb')).relative_to(ROOT).as_posix(), next(COURSE.glob('02*/lecture.ipynb')).relative_to(ROOT).as_posix(), next(COURSE.glob('04*/lecture.ipynb')).relative_to(ROOT).as_posix()]), f'тронуты другие занятия: {changed_lec}'
     assert [x for x in changed_lec if 'practice.ipynb' in x] == []
     assert [x for x in _git('diff', '--name-only', PKG_BASE, '--', 'research').decode('utf-8').splitlines()
             if x and not x.startswith('research/voice-agent/')] == []
@@ -1035,6 +1044,13 @@ def test_vis196_14_boundaries(built_site):
                               'tests/test_B13h.py', 'research', 'docs/design')
               .decode('utf-8').splitlines() if x]
     frozen = [x for x in frozen if x not in FOREIGN and not _voice_foreign(x)]
+    # MATH-01 (a421bbd7): env/css/app.css, env/js/render.js, env/presenter.html, env/read.html — легитимные
+    # изменения MATH-01; узкий допуск: файлы обязаны быть равны снимку a421bbd7, прочие frozen — строгие.
+    _math01_env = ('env/css/app.css', 'env/js/render.js', 'env/presenter.html', 'env/read.html')
+    for _rel in _math01_env:
+        assert (ROOT / _rel).read_bytes() == subprocess.run(
+            ['git', 'show', 'a421bbd7:' + _rel], cwd=ROOT, capture_output=True).stdout, _rel
+    frozen = [x for x in frozen if x not in _math01_env]
     assert frozen == [], f'замороженные пути тронуты: {frozen[:10]}'
     tests_changed = sorted(x for x in _git('diff', '--name-only', PKG_BASE, '--', 'tests').decode('utf-8').splitlines() if x)
     assert set(tests_changed) <= set(REBASE_NODES_14), sorted(set(tests_changed) - set(REBASE_NODES_14))

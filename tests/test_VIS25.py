@@ -22,6 +22,7 @@ NB02 = COURSE / '02. Введение в тестирование гипотез
 SPEC = ROOT / 'specs' / 'VIS-25.md'
 VIS25_BASE = '65f83cd'
 END28 = '76423b4'      # VIS-28: закрытие тестов (отчёт тестера); env/js/render.js и env/css/app.css изменены VIS-28
+MATH01 = 'a421bbd7'    # MATH-01: css/render/presenter/read изменены после VIS-28; снимок сверки — a421bbd7
 VIS26_POST = 'd40d527cea8cb8498cc117157b2e09879031c2b7'   # VIS-26 пакет 1: перевыгонка l01, отчёт/baseline
 # VIS-28 (14e31fa) законно изменил эти замороженные для VIS-25 файлы; после END28 они заморожены (== снимок END28).
 VIS28_ENV_CHANGED = ('env/css/app.css', 'env/js/render.js')
@@ -820,7 +821,7 @@ def test_vis191_freshness_and_browser(built_site, facts25):
         rel = p.relative_to(ROOT).as_posix()
         base = subprocess.run(['git', 'show', f'{VIS25_BASE}:{rel}'], cwd=ROOT, capture_output=True).stdout
         assert base, rel
-        if p.parent.name in ('l01', 'l16', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l12', 'l13', 'l14'):
+        if p.parent.name in ('l01', 'l16', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l12', 'l13', 'l14', 'l17'):
             cur = json.loads(p.read_text(encoding='utf-8'))
             old = json.loads(subprocess.run(['git', 'show', f'dd16765:{rel}'], cwd=ROOT, capture_output=True).stdout)
             diff = sorted(k for k in set(cur) | set(old) if cur.get(k) != old.get(k))
@@ -832,7 +833,8 @@ def test_vis191_freshness_and_browser(built_site, facts25):
                       'l05': next(COURSE.glob('05*/lecture.ipynb')), 'l06': next(COURSE.glob('06*/lecture.ipynb')),
                       'l07': next(COURSE.glob('07*/lecture.ipynb')), 'l09': next(COURSE.glob('09*/lecture.ipynb')),
                       'l12': next(COURSE.glob('12*/lecture.ipynb')), 'l13': next(COURSE.glob('13*/lecture.ipynb')),
-                      'l14': next(COURSE.glob('14*/lecture.ipynb'))}[p.parent.name]
+                      'l14': next(COURSE.glob('14*/lecture.ipynb')),
+                      'l17': next(COURSE.glob('17*/lecture.ipynb'))}[p.parent.name]
             nb_sha = hashlib.sha256(nb_cur.read_bytes()).hexdigest()
             assert cur['notebook_sha256'] == nb_sha, rel
             assert cur['cache_key'] == figbuild._cache_key(nb_sha, cur['requirements_sha256'], cur['tool_sha256'],
@@ -919,7 +921,7 @@ def test_vis191_freshness_and_browser(built_site, facts25):
     assert {k: sum(1 for s in datas['l06']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 2, 'text': 25, 'columns': 0, 'hero': 0}
     assert len(datas['l02']['cells']) == 172
     assert sum(len(d['cells']) for d in datas.values()) == 2119
-    assert sum(1 for d in datas.values() for c in d['cells'] if c.get('slides_only')) == 301
+    assert sum(1 for d in datas.values() for c in d['cells'] if c.get('slides_only')) == 348   # факт VIS-30 CORPUS['only']
     assert sum(len(d['deck']['slides']) for d in datas.values()) == 515
     assert {k: sum(1 for s in datas['l07']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 2, 'text': 19, 'columns': 0, 'hero': 0}
     assert {k: sum(1 for s in datas['l09']['deck']['slides'] if s['layout'] == k) for k in ('title', 'text', 'columns', 'hero')} == {'title': 2, 'text': 9, 'columns': 0, 'hero': 0}
@@ -1050,8 +1052,9 @@ def test_vis192_boundaries_registry_adr():
     nb_rel11 = next(COURSE.glob('11*/lecture.ipynb')).relative_to(ROOT).as_posix()   # VIS-26 пакет 11
     assert sorted(x for x in changed_lec if x.endswith('.ipynb')) == sorted(
         [nb_rel, nb_rel10, nb_rel01, nb_rel16, nb_rel03, nb_rel04, nb_rel05, nb_rel06, nb_rel07, nb_rel09,
-         nb_rel12, nb_rel13, nb_rel14, nb_rel11, nb_rel08, nb_rel15, nb_relp3]), \
-        'тронут ноутбук кроме 02/l10/l01/l16/l03/l04/l05/l06/l07/08/15/П3 (VIS-27, VIS-26 пакеты 1–7, VIS-21)'
+         nb_rel12, nb_rel13, nb_rel14, nb_rel11, nb_rel08, nb_rel15, nb_relp3,
+         next(COURSE.glob('17*/lecture.ipynb')).relative_to(ROOT).as_posix()]), \
+        'тронут ноутбук кроме 02/l10/l01/l16/l03/l04/l05/l06/l07/08/15/17/П3 (VIS-27, VIS-26 пакеты 1–7/17, VIS-21)'
     assert set(changed_lec) - {x for x in changed_lec if x.endswith('.ipynb')} == {README_PR_LEC}, \
         f'в папке курса тронуто вне README-PR/ноутбуков: {changed_lec}'
     frozen = _changed(['course_viz', 'env', 'design', 'site', 'data', 'figures/runner.py', 'figures/build.py',
@@ -1068,11 +1071,13 @@ def test_vis192_boundaries_registry_adr():
     frozen = [x for x in frozen if x not in README_PR_SITE]
     # Узкий допуск: изменённые VIS-28 файлы обязаны быть равны снимку закрытия тестов VIS-28 (END28), иначе — тронуты.
     VIS30_ENV_CHANGED = ['env/build.py', 'env/js/deck.js']
-    assert frozen == sorted(list(VIS28_ENV_CHANGED) + VIS30_ENV_CHANGED), \
+    MATH01_ENV_CHANGED = ['env/presenter.html', 'env/read.html']
+    assert frozen == sorted(list(VIS28_ENV_CHANGED) + VIS30_ENV_CHANGED + MATH01_ENV_CHANGED), \
         f'замороженные пути §4 тронуты: {frozen}'
-    for rel in VIS28_ENV_CHANGED:
-        end28 = subprocess.run(['git', 'show', f'{END28}:{rel}'], cwd=ROOT, capture_output=True).stdout
-        assert end28 and (ROOT / rel).read_bytes() == end28, f'замороженный путь изменён после VIS-28: {rel}'
+    # MATH-01 (a421bbd7) законно изменил css/render/presenter/read после END28: файлы равны снимку MATH-01 (узкий допуск)
+    for rel in list(VIS28_ENV_CHANGED) + MATH01_ENV_CHANGED:
+        snap = subprocess.run(['git', 'show', f'{MATH01}:{rel}'], cwd=ROOT, capture_output=True).stdout
+        assert snap and (ROOT / rel).read_bytes() == snap, f'замороженный путь изменён после MATH-01: {rel}'
     # ENV-181: нет литерала «slides N»
     import test_ENV68 as env68
     assert not env68.slides_literal_lines((TESTS / 'test_VIS25.py').read_text(encoding='utf-8'))

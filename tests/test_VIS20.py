@@ -1145,8 +1145,8 @@ def test_vis172_vis19_invariants_on_new_decks(built_site, vis20_facts):
     for rel in ('env/js/render.js', 'env/js/read.js', 'site/build_site.py',
                 'figures/build.py', 'figures/runner.py'):
         if rel == 'env/js/render.js':
-            # VIS-28 (14e31fa) законно изменил render.js (бокс-заголовок); с тех пор файл заморожен — равен END28
-            assert (ROOT / rel).read_bytes() == _git('show', f'76423b4:{rel}'), f'{rel}: каркас изменён после VIS-28'
+            # VIS-28 (14e31fa) + MATH-01 (a421bbd7) законно изменили render.js; снимок сверки — MATH-01
+            assert (ROOT / rel).read_bytes() == _git('show', f'a421bbd7:{rel}'), f'{rel}: каркас изменён после MATH-01'
             continue
         if rel == 'site/build_site.py':
             # README-PR (0976e11/cb3676e): принятый слой вне VIS-20 — файл равен снимку cb3676e

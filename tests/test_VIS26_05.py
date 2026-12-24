@@ -902,8 +902,17 @@ REBASE_NODES_05 = [
     'tests/test_ENV06.py', 'tests/test_ENV40.py', 'tests/test_ENV67.py', 'tests/test_ENV31.py', 'tests/test_ENV33.py', 'tests/test_ENV57c.py',
     'tests/test_VIS29.py', 'tests/test_VIS21.py', 'tests/test_VIS23.py', 'tests/test_VIS24.py', 'tests/test_VIS13.py', 'tests/test_VIS09d.py', 'tests/site_build_helper.py',
     'tests/test_VIS26_17.py',
+    'tests/allowlist_registry.py', 'tests/test_ENV01.py',
 ]
 ALLOWED_DIFF_RX = [
+    # MATH-01 (a421bbd7) и GIF-01 (ff02ca82): легитимные пути задач после базы пакета
+    r'^README\.md$', r'^docs/HANDOFF\.md$', r'^practice-kit/kit/export\.py$',
+    r'^env/css/app\.css$', r'^env/js/render\.js$', r'^env/presenter\.html$', r'^env/read\.html$',
+    r'^specs/GIF-01\.md$', r'^reports/(coder|tester|reviewer)-GIF-01\.md$',
+    r'^reports/cycles/GIF-01-.*\.json$',
+    r'^1\. Дизайн и анализ экспериментов/(?:01|02|04)\.[^/]+/lecture\.ipynb$',
+    r'^figures/l0[124]/manifest\.json$',
+    r'^tests/(?:allowlist_registry|test_ENV01|test_VIS08a|test_AI_core_untouched)\.py$',
     # VIS-23/VIS-24 (после пакетов): шаг 2 l10-recursion-steps-2 (VIS-23) и χ² l02 JNAjYPDtFpqr (VIS-24) —
     # свои boundary-тесты; сюда — только пути их диффа, нужные для границ пакета
     r'^specs/VIS-23\.md$', r'^tests/test_VIS23\.py$', r'^reports/(coder|tester|reviewer)-VIS-23\.md$',
@@ -1135,6 +1144,13 @@ def test_vis196_05_boundaries():
     assert sorted(x for x in frozen if x in _v21) == _v21, [x for x in _v21 if x not in frozen]
     frozen = [x for x in frozen if x not in _v21]
 
+    # MATH-01 (a421bbd7): env/css/app.css, env/js/render.js, env/presenter.html, env/read.html — легитимные
+    # изменения MATH-01; узкий допуск: файлы обязаны быть равны снимку a421bbd7, прочие frozen — строгие.
+    _math01_env = ('env/css/app.css', 'env/js/render.js', 'env/presenter.html', 'env/read.html')
+    for _rel in _math01_env:
+        assert (ROOT / _rel).read_bytes() == subprocess.run(
+            ['git', 'show', 'a421bbd7:' + _rel], cwd=ROOT, capture_output=True).stdout, _rel
+    frozen = [x for x in frozen if x not in _math01_env]
     assert frozen == ['env/build.py', 'env/js/deck.js', 'figures/l01/manifest.json', 'figures/l02/manifest.json',
                       'figures/l03/manifest.json', 'figures/l04/manifest.json', 'figures/l05/manifest.json',
                       'figures/l06/manifest.json', 'figures/l07/manifest.json', 'figures/l08/manifest.json', 'figures/l09/manifest.json', 'figures/l10/manifest.json', 'figures/l11/manifest.json', 'figures/l12/manifest.json', 'figures/l13/manifest.json', 'figures/l14/manifest.json',

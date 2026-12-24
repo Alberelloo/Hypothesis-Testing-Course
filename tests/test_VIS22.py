@@ -32,7 +32,7 @@ END28 = '76423b4'         # VIS-28: закрытие тестов (отчёт т
 # VIS-27: outputs-only чистка 5 ячеек l02 (tqdm-чанки, \r-затирания, warning Tight layout); source/metadata не тронуты.
 VIS27_L02_OUTPUT_CELLS = {'iGIwYXzdEJtL', 'JNAjYPDtFpqr', 'wSztvHafQ2z0', 'Cqjv9hNrZXpa', 'ccHNAKI-eeR2'}
 
-LAYOUTS_TOTAL = {'title': 119, 'columns': 6, 'text': 355, 'hero': 19}
+LAYOUTS_TOTAL = {'title': 112, 'columns': 2, 'text': 382, 'hero': 19}   # VIS-26 пакеты 8–17; факт VIS-30 CORPUS
 HEROES = [('l01', 9, 'sMhHp7OSHyG4'), ('l01', 11, 'c60'), ('l01', 15, 'vis26-01-fig-tboot'), ('l02', 1, 'vis25-02-fig-ab'), ('l02', 2, 'vis25-02-fig-universes'),
           ('l02', 3, 'vis25-02-fig-pyramid'), ('l02', 4, 'vis25-02-fig-randomization'),
           ('l02', 8, 'c15'), ('l02', 9, 'c18'), ('l02', 14, '2GdBVwDU2DAP'), ('l02', 24, 'c100'),
@@ -1081,10 +1081,10 @@ def _adr_problems():
     import _facts
     problems = []
     rev47, rev34 = _facts.adr_revision(47), _facts.adr_revision(34)
-    if rev47 != 33:   # VIS-26 пакет 11 (после пакета 08: ревизия 32)
-        problems.append(f'adr_revision(47) = {rev47} != 33')
-    if rev34 != 26:
-        problems.append(f'adr_revision(34) = {rev34} != 26')
+    if rev47 != 34:   # VIS-26 пакет 17 (после пакета 11: ревизия 33)
+        problems.append(f'adr_revision(47) = {rev47} != 34')
+    if rev34 != 27:
+        problems.append(f'adr_revision(34) = {rev34} != 27')
     adr47 = ADR47.read_text(encoding='utf-8')
     adr34 = ADR34.read_text(encoding='utf-8')
     adr48 = ADR48.read_text(encoding='utf-8')
@@ -1223,9 +1223,10 @@ def test_vis182_cascade_boundaries_adr():
         assert p.read_bytes() == base, f'запрещённый путь изменён: {rel}'
     # VIS-28 (14e31fa): env/js/render.js законно изменён правилом пункта-заголовка в боксе; с тех пор заморожен —
     # равен снимку закрытия тестов VIS-28 (END28). Узкий допуск только для этого файла; прочие — байт-равны d12eec4.
-    end28_render = _git('show', f'{END28}:env/js/render.js')
-    assert end28_render is not None
-    assert (ROOT / 'env/js/render.js').read_bytes() == end28_render, 'запрещённый путь изменён: env/js/render.js'
+    math01_render = _git('show', 'a421bbd7:env/js/render.js')
+    assert math01_render is not None
+    assert (ROOT / 'env/js/render.js').read_bytes() == math01_render, \
+        'запрещённый путь изменён: env/js/render.js (не равен снимку MATH-01 a421bbd7)'
     # diff коммитов VIS-22 ⊆ разрешённых путей
     out = _git('log', '--format=%H%x00%s', f'{BASE_COMMIT}..HEAD')
     assert out is not None
@@ -1291,6 +1292,11 @@ def test_vis182_cascade_boundaries_adr():
                 # outputs l02[110] почищены VIS-27 (3 → 2: tqdm-шум) — здесь допускаем outputs, source строго по sha
                 assert diff <= {'source', 'outputs'}, (key, cid, sorted(diff))
                 assert hashlib.sha256(_src(h).encode('utf-8')).hexdigest() == rec24['sha256'], (key, cid)
+                continue
+            gif01_shas_02 = {r['sha256'] for (k, _), r in ai.PINNED_EDITS_GIF01['cells'].items() if k == '02'}
+            if hashlib.sha256(_src(h).encode('utf-8')).hexdigest() in gif01_shas_02:
+                # GIF-01: c33/c99 вернулись к исходной GIF-разметке (ENV-46); прочие ключи равны базе
+                assert diff <= {'source'}, (key, cid, sorted(diff))
                 continue
             rec = ai.PINNED_EDITS_VIS25['cells'].get((key, cid))
             mark = ai.PINNED_EDITS_VIS25['marks'].get((key, cid))

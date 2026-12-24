@@ -962,11 +962,11 @@ def test_vis202_rebaseline_kept_tests_and_detectors():
     # собственный детектор VIS-197 в этом файле
     own = Path(__file__).read_text(encoding='utf-8')
     assert 'def output_noise_kind' in own and 'PROGRESS_RX' in own and 'SERVICE_REPR_RX' in own
-    # VIS-16/VIS-28-хвост: пин test_VIS16 узкий — render.js обязан быть равен снимку END28 ('76423b4');
+    # VIS-16/MATH-01-хвост: пин test_VIS16 узкий — render.js обязан быть равен снимку MATH-01 ('a421bbd7');
     # прочие замороженные пути остаются строгими (проверяются самим test_VIS16::test_inv_vis148_*).
     src16 = (ROOT / 'tests/test_VIS16.py').read_text(encoding='utf-8')
-    assert "END28 = '76423b4'" in src16
-    assert (ROOT / 'env/js/render.js').read_bytes() == _git_bytes('show', '76423b4:env/js/render.js')
+    assert "MATH01 = 'a421bbd7'" in src16
+    assert (ROOT / 'env/js/render.js').read_bytes() == _git_bytes('show', 'a421bbd7:env/js/render.js')
     assert 'tests/test_VIS16.py' in REBASED_TESTS
 
 

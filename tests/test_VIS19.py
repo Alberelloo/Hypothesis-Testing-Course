@@ -1917,10 +1917,11 @@ def test_vis164_left_align_and_nested_lists():
     css = CSS.read_text(encoding='utf-8')
     js = DECK_JS.read_text(encoding='utf-8')
     assert _align_css_problems(css) == [], _align_css_problems(css)
-    # VIS-28 (14e31fa) законно изменил render.js (бокс-заголовок); с тех пор файл заморожен — равен снимку END28.
-    base_render = _git_text('76423b4', 'env/js/render.js')
+    # VIS-28 (14e31fa) законно изменил render.js (бокс-заголовок), MATH-01 (a421bbd7) — display-формулы;
+    # с тех пор файл заморожен — равен снимку MATH-01.
+    base_render = _git_text('a421bbd7', 'env/js/render.js')
     assert base_render is not None and base_render == RENDER_JS.read_text(encoding='utf-8'), \
-        'render.js изменён после VIS-28 (VIS-19/VIS-26 его не трогают)'
+        'render.js изменён после MATH-01 (VIS-19/VIS-26 его не трогают)'
     if re.search(r"querySelector(?:All)?\(\s*['\"][^'\"]*\b(?:ul|ol)\b", js) or "innerHTML = ''" in js:
         assert False, 'deck.js сплющивает списки'
     # детекторы

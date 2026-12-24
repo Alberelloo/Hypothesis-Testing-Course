@@ -449,6 +449,9 @@ def test_vis186_registry_vis24_block_and_frozen():
 # ---------------------------------------------------------------- VIS-186(e,f): границы и неослабление
 
 ALLOWED_RX = [
+    # MATH-01 (a421bbd7): легитимные пути задачи MATH-01 (README, HANDOFF, env, export.py; файлы = снимок a421bbd7)
+    r'^README\.md$', r'^docs/HANDOFF\.md$', r'^practice-kit/kit/export\.py$',
+    r'^env/css/app\.css$', r'^env/js/render\.js$', r'^env/presenter\.html$', r'^env/read\.html$',
     r'^specs/VIS-24.*\.md$',
     r'^tests/test_VIS24.*\.py$',
     r'^reports/(coder|tester|reviewer)-VIS-24.*\.md$',
@@ -529,9 +532,13 @@ def test_vis186_boundaries_only_vis24_paths():
     assert changed, 'дифф VIS-24 пуст'
     bad = [p for p in sorted(changed) if not any(re.match(rx, p) for rx in ALLOWED_RX)]
     assert bad == [], f'пути вне whitelist VIS-24: {bad}'
-    assert not (changed & set(FROZEN_PATHS)), sorted(changed & set(FROZEN_PATHS))
+    # MATH-01 (a421bbd7) законно изменил env/css/app.css и env/js/render.js: узкий допуск — равенство снимку MATH-01
+    MATH01_ENV = ('env/css/app.css', 'env/js/render.js')
+    assert not (changed & (set(FROZEN_PATHS) - set(MATH01_ENV))), \
+        sorted(changed & (set(FROZEN_PATHS) - set(MATH01_ENV)))
     for rel in FROZEN_PATHS:
-        assert (ROOT / rel).read_bytes() == _git_bytes(BASE, rel), rel
+        snap_rev = 'a421bbd7' if rel in MATH01_ENV else BASE
+        assert (ROOT / rel).read_bytes() == _git_bytes(snap_rev, rel), rel
     core = [p for p in sorted(_git('ls-tree', '-r', '--name-only', BASE, '--',
                                    '1. Дизайн и анализ экспериментов').decode('utf-8').splitlines())
             if re.match(r'^1\. Дизайн и анализ экспериментов/(0[37]|12|15|П[12])\.', p) and p.endswith('.ipynb')]
@@ -554,13 +561,20 @@ def test_vis186_boundaries_only_vis24_paths():
     base_nb = json.loads(_git_text(BASE, NB02_REL))
     cur_nb = _nb()
     assert len(base_nb['cells']) == len(cur_nb['cells'])
-    changed_cells = []
+    import test_AI_core_untouched as _ai_gif
+    _gif02 = {rec['sha256'] for (k, _), rec in _ai_gif.PINNED_EDITS_GIF01['cells'].items() if k == '02'}
+    changed_cells, gif_cells = [], []
     for b, h in zip(base_nb['cells'], cur_nb['cells']):
         if b != h:
-            changed_cells.append(h.get('id') or (h.get('metadata') or {}).get('id'))
+            cid_h = h.get('id') or (h.get('metadata') or {}).get('id')
             diff = {k for k in set(b) | set(h) if b.get(k) != h.get(k)}
-            assert diff == {'source'}, (changed_cells[-1], diff)
+            assert diff == {'source'}, (cid_h, diff)
+            if _sha_bytes(''.join(h['source']).encode('utf-8')) in _gif02:
+                gif_cells.append(cid_h)   # GIF-01: c33/c99 вернулись к исходной GIF-разметке (ENV-46)
+                continue
+            changed_cells.append(cid_h)
             assert _sha_bytes(''.join(h['source']).encode('utf-8')) == VIS24_CELL_SHA
+    assert sorted(gif_cells) == ['c33', 'c99'], gif_cells
     assert changed_cells == [VIS24_CELL_ID], changed_cells
     cell = next(c for c in cur_nb['cells']
                 if (c.get('id') or (c.get('metadata') or {}).get('id')) == VIS24_CELL_ID)

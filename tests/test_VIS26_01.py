@@ -822,6 +822,9 @@ def test_vis196_01_boundaries():
         for k in ('cell_type', 'source', 'outputs', 'execution_count', 'id'):
             if k == 'source' and _cell_id(b) == 'Gf7CoFW24qyR' and hashlib.sha256(_src(h).encode('utf-8')).hexdigest() == '2d1a3388ac8f222ae00dc0772eaf3ea2b020f3f986a68fa9403d051f7a590797':
                 continue   # VIS-21: source-ячейка Gf7CoFW24qyR (чернила аннотаций heatmap)
+            import test_AI_core_untouched as _ai_gif
+            if k == 'source' and hashlib.sha256(_src(h).encode('utf-8')).hexdigest() == _ai_gif._visgif01_cell_sha('01', _cell_id(b) or f'#{i}'):
+                continue   # GIF-01: #44 вернулась к исходной GIF-разметке (ENV-46)
             assert b.get(k) == h.get(k), (i, k)
         bm = dict(b.get('metadata') or {})
         hm = dict(h.get('metadata') or {})
@@ -881,6 +884,13 @@ def test_vis196_01_boundaries():
         ['git', 'show', 'cb3676e:site/build_site.py'], cwd=ROOT, capture_output=True).stdout
     frozen = [x for x in frozen if x != 'site/build_site.py']
     # VIS-30: механизм only — env/build.py и env/js/deck.js; прочие замороженные пути — пусты
+    # MATH-01 (a421bbd7): env/css/app.css, env/js/render.js, env/presenter.html, env/read.html — легитимные
+    # изменения MATH-01; узкий допуск: файлы обязаны быть равны снимку a421bbd7, прочие frozen — строгие.
+    _math01_env = ('env/css/app.css', 'env/js/render.js', 'env/presenter.html', 'env/read.html')
+    for _rel in _math01_env:
+        assert (ROOT / _rel).read_bytes() == subprocess.run(
+            ['git', 'show', 'a421bbd7:' + _rel], cwd=ROOT, capture_output=True).stdout, _rel
+    frozen = [x for x in frozen if x not in _math01_env]
     assert frozen == ['env/build.py', 'env/js/deck.js'], f'замороженные пути тронуты: {frozen}'
     # старые фигуры байт-в-байт (c48 → c60 — те же байты)
     for old, new in OLD_FIG_MAP.items():

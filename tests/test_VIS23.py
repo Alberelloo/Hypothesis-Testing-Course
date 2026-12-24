@@ -354,6 +354,9 @@ def test_vis184_registry_vis23_block_and_frozen():
 # ---------------------------------------------------------------- VIS-184(f,g): границы и неослабление
 
 ALLOWED_RX = [
+    # MATH-01 (a421bbd7): легитимные пути задачи MATH-01 (README, HANDOFF, env, export.py; файлы = снимок a421bbd7)
+    r'^README\.md$', r'^docs/HANDOFF\.md$', r'^practice-kit/kit/export\.py$',
+    r'^env/css/app\.css$', r'^env/js/render\.js$', r'^env/presenter\.html$', r'^env/read\.html$',
     r'^specs/VIS-23.*\.md$',
     r'^tests/test_VIS23.*\.py$',
     r'^reports/(coder|tester|reviewer)-VIS-23.*\.md$',

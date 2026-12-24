@@ -538,8 +538,11 @@ def test_vis200_scope_diff_and_frozen_bytes():
                             check=True).stdout.decode("utf-8")
     end_r_bytes = subprocess.run(["git", "show", f"{END28}:env/js/render.js"], cwd=ROOT, capture_output=True,
                                  check=True).stdout
-    assert (ENV / "js" / "render.js").read_bytes() == end_r_bytes, "env/js/render.js изменён после VIS-28"
-    cur_r = end_r_bytes.decode("utf-8")
+    math01_r = subprocess.run(["git", "show", "a421bbd7:env/js/render.js"], cwd=ROOT, capture_output=True,
+                              check=True).stdout
+    assert math01_r and (ENV / "js" / "render.js").read_bytes() == math01_r, \
+        "env/js/render.js изменён после MATH-01"
+    cur_r = end_r_bytes.decode("utf-8")   # структурные проверки VIS-28 — по снимку END28
     a, z = "function continuesBox(", "export function renderMarkdown("
     assert cur_r[:cur_r.index(a)] == base_r[:base_r.index(a)]
     assert cur_r[cur_r.index(z):] == base_r[base_r.index(z):]
@@ -556,8 +559,11 @@ def test_vis200_scope_diff_and_frozen_bytes():
                             check=True).stdout.decode("utf-8")
     end_c_bytes = subprocess.run(["git", "show", f"{END28}:env/css/app.css"], cwd=ROOT, capture_output=True,
                                  check=True).stdout
-    assert (ENV / "css" / "app.css").read_bytes() == end_c_bytes, "env/css/app.css изменён после VIS-28"
-    cur_c = end_c_bytes.decode("utf-8")
+    math01_c = subprocess.run(["git", "show", "a421bbd7:env/css/app.css"], cwd=ROOT, capture_output=True,
+                              check=True).stdout
+    assert math01_c and (ENV / "css" / "app.css").read_bytes() == math01_c, \
+        "env/css/app.css изменён после MATH-01"
+    cur_c = end_c_bytes.decode("utf-8")   # структурные проверки VIS-28 — по снимку END28
     assert base_c.count(CSS_RULE) == 0 and cur_c.count(CSS_RULE) == 1
     i = base_c.index(CSS_ANCHOR) + len(CSS_ANCHOR)
     j = cur_c.index(CSS_ANCHOR) + len(CSS_ANCHOR)

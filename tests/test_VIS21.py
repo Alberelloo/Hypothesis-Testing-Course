@@ -837,6 +837,9 @@ def _changed_paths():
 
 
 ALLOWED_RX = [
+    # MATH-01 (a421bbd7): легитимные пути задачи MATH-01 (README, HANDOFF, env, export.py; файлы = снимок a421bbd7)
+    r'^README\.md$', r'^docs/HANDOFF\.md$', r'^practice-kit/kit/export\.py$',
+    r'^env/css/app\.css$', r'^env/js/render\.js$', r'^env/presenter\.html$', r'^env/read\.html$',
     r'^specs/VIS-21.*\.md$',
     r'^tests/test_VIS21.*\.py$',
     r'^reports/(coder|tester|reviewer)-VIS-21.*\.md$',
@@ -909,9 +912,13 @@ def test_vis176_boundaries_only_vis21_paths():
     assert changed, 'дифф VIS-21 пуст'
     bad = [p for p in sorted(changed) if not any(re.match(rx, p) for rx in ALLOWED_RX)]
     assert bad == [], f'пути вне whitelist VIS-21: {bad}'
-    assert not (changed & set(FROZEN_PATHS)), sorted(changed & set(FROZEN_PATHS))
+    # MATH-01 (a421bbd7) законно изменил env/css/app.css и env/js/render.js: узкий допуск — равенство снимку MATH-01
+    MATH01_ENV = ('env/css/app.css', 'env/js/render.js')
+    assert not (changed & (set(FROZEN_PATHS) - set(MATH01_ENV))), \
+        sorted(changed & (set(FROZEN_PATHS) - set(MATH01_ENV)))
     for rel in FROZEN_PATHS:
-        assert (ROOT / rel).read_bytes() == _git_bytes(BASE, rel), rel
+        snap_rev = 'a421bbd7' if rel in MATH01_ENV else BASE
+        assert (ROOT / rel).read_bytes() == _git_bytes(snap_rev, rel), rel
     base_nbs = [p for p in _git('ls-tree', '-r', '--name-only', BASE, '--',
                                 '1. Дизайн и анализ экспериментов').decode('utf-8').splitlines()
                 if p.endswith('.ipynb')]
@@ -939,12 +946,15 @@ def test_vis176_boundaries_only_vis21_paths():
         bnb, cnb = json.loads(base.decode('utf-8')), json.loads(cur.decode('utf-8'))
         assert len(bnb['cells']) == len(cnb['cells']) and [_cid(c) for c in bnb['cells']] == [_cid(c) for c in cnb['cells']]
         changed_cells = []
+        import test_AI_core_untouched as _ai_gif
         for b, h in zip(bnb['cells'], cnb['cells']):
             if b == h:
                 continue
-            changed_cells.append(_cid(h))
             diff = {k for k in set(b) | set(h) if b.get(k) != h.get(k)}
             assert diff == {'source'}, (slug, _cid(h), diff)
+            if slug == 'l01' and _sha_bytes(_src(h).encode('utf-8')) == _ai_gif._visgif01_cell_sha('01', '#44'):
+                continue   # GIF-01: #44 вернулась к исходной GIF-разметке (ENV-46)
+            changed_cells.append(_cid(h))
             assert _sha_bytes(_src(h).encode('utf-8')) == CELL_SHA[(key, cid)], (slug, _cid(h))
         assert changed_cells == [cid], (slug, changed_cells)
     vis21_keys = ('01', '08', '15', 'П3')
@@ -968,7 +978,7 @@ def test_vis176_boundaries_only_vis21_paths():
     def _allowed(p):
         return any(re.match(rx, p) for rx in ALLOWED_RX)
     assert not _allowed('figures/l02/JNAjYPDtFpqr-light.svg')
-    assert not _allowed('1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb')
+    assert not _allowed('1. Дизайн и анализ экспериментов/03. Метрики и доверие к тесту/lecture.ipynb')  # GIF-01: 02 теперь легитимен
     assert not _allowed('env/build.py')
     assert _allowed('figures/l15/gen027-dark.svg')
     nb15 = _nb('15')

@@ -30,6 +30,7 @@ ADR47 = ROOT / 'docs' / 'decisions' / '0047-visual-language.md'
 ADR34 = ROOT / 'docs' / 'decisions' / '0034-lecture-environment.md'
 BASE = 'd9d7f07'          # база границ и фактов VIS-16
 END28 = '76423b4'         # VIS-28: закрытие тестов; env/js/render.js законно изменён VIS-28 (14e31fa), с тех пор заморожен
+MATH01 = 'a421bbd7'       # MATH-01: render.js/read.html/presenter.html (и css) законно изменены после VIS-28; снимок сверки
 PRE_F2 = '1ab6539'        # снимок перед VIS-09f f2 (исторические стражи)
 VIS16_TOOL_SHA = __import__('_facts').tool_sha()   # VIS-18: из figures/build.py::TOOL_FILES + sha файлов
 MIN_FONT = 13.0
@@ -730,7 +731,9 @@ VIS16_ALLOWED_RX = [
 GUARD_ALLOWED = {
     'tests/test_ENV01.py': {'var:ALLOWED_RX', 'fn:test_ENV4_notes_skip_have_no_source',   # VIS-30: skip+slides_only не в чтении
                             # voice-defense (интеграция): узкое исключение research/voice-agent/** в ENV01E (ALLOWED_RX/реестр не тронуты)
-                            'fn:test_ENV01E_diff_within_whitelist'},
+                            'fn:test_ENV01E_diff_within_whitelist',
+                            # MATH-01: 2 теста формул/ссылок «Лектория» (не ослабляют прежние)
+                            'fn:test_ENV01_math_inline_display_dollars', 'fn:test_ENV01_home_link_to_index'},
     'tests/test_VIS01.py': {'fn:test_inv_4_vis22_adr_is_accepted_with_decisions', 'doc:module'},
     'tests/test_VIS09a.py': {'fn:vis25_adr_problems', 'fn:test_vis25_spec_consistent_with_adr0047_d6'},
     'tests/test_VIS09b.py': {'fn:test_vis30_hero_conditions_on_built_data', 'fn:_vis73_static_problems',
@@ -767,7 +770,14 @@ GUARD_ALLOWED = {
                              'fn:test_inv_vis99_detector_changed_slideshow_caught',
                              'fn:test_inv_vis99_slideshow_unchanged',
                              # VIS-26: l01 тоже marked (пакет 1) — VIS-89 (c46→c58) и VIS-97/VIS-99 переякорены на факт
-                             'fn:vis89_problems', 'fn:test_inv_vis89_detector_unconverted_or_touched_cell_caught'},
+                             'fn:vis89_problems', 'fn:test_inv_vis89_detector_unconverted_or_touched_cell_caught',
+                            # GIF-01: VIS-92 переписан на возврат GIF-разметки (детекторы/числа/сборка) — узкие узлы
+                            'doc:module', 'fn:_md_number_text', 'fn:vis92_gif_ref_problems', 'var:GIF_STEMS',
+                            'var:GIF_OUTPUT_NUMBERS', 'var:GIF_MEDIA', 'fn:gif_media_pairs_problems',
+                            'fn:test_inv_gif012_media_pairs_in_built_env_data',
+                            'fn:test_inv_vis92_gifs_replaced_by_theme_frame_pairs',
+                            'fn:test_inv_vis92_output_numbers_from_old_alt_confirmed',
+                            'fn:test_inv_vis92_detector_left_gif_img_caught', 'var:RESULT_MD'},
     'tests/test_VIS09c.py': {'var:TOOL_SHA', 'var:C100_LIGHT', 'var:C100_DARK', 'var:GEN026_LIGHT',
                              'fn:test_inv_80_detector_ai_core_layer_non_additive_red',
                              # VIS-26: VIS-77/VIS-82 (l01 marked, l16 38 меток) переякорены на факт
@@ -922,7 +932,9 @@ def _guard_change_problems(rel):
             problems.append(f'{rel}: добавлен узел вне разрешённых {key}')
         elif b[key] != c[key]:
             problems.append(f'{rel}: изменён узел вне разрешённых {key}')
-    if _outside_lines(base_src, allowed) != _outside_lines(cur_src, allowed):
+    # пустые строки — не код: сравнение значимых строк вне разрешённых узлов (MATH-01 добавил блок в конец ENV01)
+    if [x for x in _outside_lines(base_src, allowed) if x.strip()] != \
+            [x for x in _outside_lines(cur_src, allowed) if x.strip()]:
         problems.append(f'{rel}: изменены строки вне разрешённых узлов (импорты/докстринг/комментарии)')
     return problems
 
@@ -1009,11 +1021,11 @@ def test_inv_vis148_boundaries_and_frozen_areas():
             continue
         if rel in vis19_frozen:
             continue
-        if rel == 'env/js/render.js':
-            # VIS-28 (14e31fa) законно изменил render.js (правило пункта-заголовка в боксе чтения); узкий допуск
-            # VIS-27: файл обязан быть равен снимку закрытия тестов VIS-28 (END28=76423b4), любая правка сверх — красная.
-            end28 = _git('show', f'{END28}:{rel}')
-            assert end28 is not None and cur.is_file() and cur.read_bytes() == end28, rel
+        if rel in ('env/js/render.js', 'env/read.html', 'env/presenter.html'):
+            # MATH-01 (a421bbd7) законно изменил render.js/read.html/presenter.html (display-формулы, ссылки
+            # «Все занятия»); узкий допуск: файл обязан быть равен снимку MATH-01, любая правка сверх — красная.
+            snap = _git('show', f'{MATH01}:{rel}')
+            assert snap is not None and cur.is_file() and cur.read_bytes() == snap, rel
             continue
         if rel == 'site/build_site.py':
             # README-PR (0976e11/cb3676e): принятый слой ссылок/экспорта README (как в test_VIS25/26/30) — снимок
