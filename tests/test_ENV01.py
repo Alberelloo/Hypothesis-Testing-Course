@@ -1303,7 +1303,8 @@ def test_ENV01_home_link_to_index():
     for name in ("read.html", "presenter.html"):
         html = _src("env", name)
         assert 'class="home-link" id="home-link" href="index.html"' in html, name
-        assert "← К списку занятий" in html, name
+        assert "← Все занятия" in html, name
     css = _src("env", "css", "app.css")
     assert ".home-link {" in css and ".home-link:hover" in css
-    assert "body.slides-view .home-link { display: none; }" in css
+    # В «Слайдаx» кнопка оглавления скрыта — ссылка встаёт в верхний ряд рядом с переключателем вида.
+    assert "body.slides-view .home-link { top: 0.6rem; left: auto; right: 13.6rem; white-space: nowrap; z-index: 50; }" in css

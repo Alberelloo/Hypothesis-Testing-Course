@@ -1163,8 +1163,8 @@ body.toc-hidden .read.with-toc {
    В виде «Слайды» скрыта (там своя строка навигации; назад — переключателем «Слайды ↔ Чтение»). */
 .home-link {
   position: fixed;
-  left: 0.6rem;
-  top: 3.05rem;
+  left: 8.6rem;
+  top: 0.6rem;
   z-index: 40;
   font-family: var(--font);
   font-size: 0.85em;
@@ -1178,7 +1178,8 @@ body.toc-hidden .read.with-toc {
   box-shadow: var(--shadow);
 }
 .home-link:hover { background: var(--accent-soft); color: var(--accent); }
-body.slides-view .home-link { display: none; }
+/* В виде «Слайды» кнопка оглавления скрыта — ссылка встаёт в верхний ряд рядом с переключателем «Слайды ↔ Чтение». */
+body.slides-view .home-link { top: 0.6rem; left: auto; right: 13.6rem; white-space: nowrap; z-index: 50; }
 
 /* ENV-10: переключатель темы — компактная кнопка в правом верхнем углу, не мешает
    оглавлению (слева) и таймеру/панели ведущего. */
