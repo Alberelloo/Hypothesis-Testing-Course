@@ -515,6 +515,13 @@ def test_vis198_projection_only_outputs_ten_cells():
         assert len(base['cells']) == len(cur['cells']), (slug, len(base['cells']), len(cur['cells']))
         idxs = set(targets[slug])
         extra = {L10_FIG_OUTPUT_INDEX} if slug == 'l10' else set()
+        # GIF-01: 2 ячейки l02 (power_n #33, peeking #99) вернулись с PNG-кадра к исходной GIF-разметке
+        gif01_shas = ({rec['sha256'] for (k, _), rec in ai.PINNED_EDITS_GIF01['cells'].items() if k == '02'}
+                      if slug == 'l02' else set())
+        gif01_idxs = [i for i, (b, h) in enumerate(zip(base['cells'], cur['cells']))
+                      if hashlib.sha256(''.join(h.get('source') or []).encode('utf-8')).hexdigest() in gif01_shas]
+        if slug == 'l02':
+            assert gif01_idxs == [52, 130], gif01_idxs
         # VIS-29 (VIS-203): None, если ignored-артефакта прогона нет (чистый клон) — не безусловное чтение
         run_outs = _l10_run_outputs() if slug == 'l10' else {}
         for i, (b, h) in enumerate(zip(base['cells'], cur['cells'])):
@@ -562,6 +569,12 @@ def test_vis198_projection_only_outputs_ten_cells():
                         v30_cells[rid_h]['sha256'], (slug, i)
                     assert (h.get('metadata') or {}).get('slideshow') is None, (slug, i)
                     continue
+                gif01_shas = {rec['sha256'] for (k, _), rec in ai.PINNED_EDITS_GIF01['cells'].items() if k == '02'}
+                if slug == 'l02' and hashlib.sha256(''.join(h.get('source') or []).encode('utf-8')).hexdigest() in gif01_shas:
+                    # GIF-01: 2 ячейки 02 снова с исходной GIF-разметкой (source = sha GIF-01); прочие ключи равны базе
+                    assert {k: v for k, v in b.items() if k != 'source'} == \
+                        {k: v for k, v in h.items() if k != 'source'}, (slug, i, 'не-source ключи изменились')
+                    continue
                 assert b == h, (slug, i, 'ячейка вне 10 изменилась')
                 continue
             cid, before, after, removed = targets[slug][i]
@@ -587,7 +600,8 @@ def test_vis198_projection_only_outputs_ten_cells():
         # VIS-30: оригиналы (v30_cells) и VIS-25-new с добавленным only: true — не «изменения вне 10»
         v25_new = {c for (k, c) in ai.PINNED_EDITS_VIS25['new'] if k == '02'}
         changed = [i for i, (b, h) in enumerate(zip(base['cells'], cur['cells'])) if b != h
-                   and not (slug == 'l02' and ((_cid(h) or f'#{i}') in v30_cells or _cid(h) in v25_new))]
+                   and not (slug == 'l02' and ((_cid(h) or f'#{i}') in v30_cells or _cid(h) in v25_new
+                                                or i in gif01_idxs))]
         assert changed == sorted(idxs | extra), (slug, changed)
     assert total_removed == TOTAL_REMOVED == 1195
     # ENV-151: run-outputs.json ↔ outputs l10 сходятся после синхронизации (авто-repr <function …> не сравниваются);
@@ -972,8 +986,8 @@ def test_vis202_registry_block_and_total():
     blocks = dict(reg.BLOCKS)
     assert len(blocks['VIS-27']) == 4, blocks['VIS-27']
     assert len(blocks['VIS-26']) == 4, blocks['VIS-26']
-    assert len(reg.flatten(reg.BLOCKS)) == 506, len(reg.flatten(reg.BLOCKS))   # VIS-21: +4 rx
+    assert len(reg.flatten(reg.BLOCKS)) == 509, len(reg.flatten(reg.BLOCKS))   # VIS-21: +4 rx
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
-    assert '506' in t18
+    assert '509' in t18
     env01_lines = [ln for ln in env01.splitlines() if 'VIS-27' in ln or 'test_VIS27' in ln]
     assert len(env01_lines) >= 4, env01_lines

@@ -888,6 +888,9 @@ def test_vis195_04_production(built_site):
     assert len(cur_old) == 85 and len(base['cells']) == 85
     for i, (b, h) in enumerate(zip(base['cells'], cur_old)):
         for k in ('cell_type', 'source', 'outputs', 'execution_count', 'id'):
+            if k == 'source' and hashlib.sha256(''.join(h.get('source') or []).encode('utf-8')).hexdigest() \
+                    == ai._visgif01_cell_sha('04', _cell_id(b) or f'#{i}'):
+                continue   # GIF-01: k4vNwSIhtva4 вернулась к исходной GIF-разметке (ENV-46); прочие ключи — база
             assert b.get(k) == h.get(k), (i, k)
         bm = dict(b.get('metadata') or {})
         hm = dict(h.get('metadata') or {})
@@ -985,7 +988,7 @@ def test_vis195_04_production(built_site):
     # allowlist 478; README
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 506   # VIS-21: +4 rx (блок VIS-21 перед VIS-18)
+    assert len(reg.flatten(reg.BLOCKS)) == 509   # VIS-21: +4 rx (блок VIS-21 перед VIS-18)
     readme = (TESTS / 'README.md').read_text(encoding='utf-8')
     assert 'test_VIS26_04.py' in readme and 'VIS-26, пакет 4' in readme
     # --- детекторы

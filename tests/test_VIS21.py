@@ -18,7 +18,7 @@
            missing_paragraph 0); база after == 'VIS-21', violations == отчёту, храповик пуст; пилотная база
            byte-equal; preview == render() (sha не изменился — l01 aspect/имена не менялись); layouts
            161/297/32/19, герои 19, сборка без проблем, deck-digest 01 меняется только source
-           Gf7CoFW24qyR; реестр 506 rx, блок VIS-21 (4) перед VIS-18 (хвост … VIS-24, VIS-21, VIS-18),
+           Gf7CoFW24qyR; реестр 509 rx, блок VIS-21 (4) перед VIS-18 (хвост … VIS-24, VIS-21, VIS-18),
            FROZEN 439 без VIS-21; VIS-143/151/152/153/… не ослаблены.
   VIS-176  границы: дифф VIS-21 ⊆ разрешённых путей; ядро 03/07/12/15/П1–П2: в 15 изменена только
            source-ячейка gen027 (слой PINNED_EDITS_VIS21; outputs/execution_count/metadata не тронуты),
@@ -72,13 +72,13 @@ CELLS = {
 NB_DIR_PREFIX = {'l01': '01.', 'l08': '08.', 'l15': '15.', 'p3': 'П3.'}
 NB_NAME = {'l01': 'lecture.ipynb', 'l08': 'lecture.ipynb', 'l15': 'lecture.ipynb', 'p3': 'practice.ipynb'}
 NB_SHA = {
-    'l01': 'e89bec30955c41add422793ad1f3c488adc5ce735132f199f0400846d8060411',
+    'l01': '6542b24f2b895f602f6d0ee448613b5337c73e2b0e1ef430c325ffdaaf104284',
     'l08': 'c31b2dd0f6c5efd20310bf448f65624d3e55d7834827d01ec91bca152b25c93b',
     'l15': 'd7bd3b099fd4606d90db9e4cba01a01944bd9485bf2480d7876244eba6e1b804',
     'p3': 'bb510096c862503199aac841c829c6c1718c8b580aca6fa26973c5a9082f58b7',
 }
 CACHE_KEY = {
-    'l01': '93b272ddfb595cdb08c813c21f3438b4070e7483b53b9696a9ba64b6593d4708',
+    'l01': '887dc92d1422732ff7db7ef2f714ea54766136fa9630fc0396aaaa6991729b42',
     'l08': 'b290f0d33e257b4705b7da04f260660298f34d33c707d892dfba7d312862de36',
     'l15': 'baeed20921a628a6ae1aad76b4727faefe57f5c6da73f938d2945c8853897e5c',
     'p3': '1236733d7eb317cecb3de1e0679bd7d00243f0d356a61c68454a2d78765034c9',
@@ -683,10 +683,17 @@ def test_vis175_manifests_fresh_and_only_expected_changed():
             old_entry = dict(_interact_shas(be))
             assert sha != old_entry.get(name), (name, 'sha в манифесте не изменился')
     assert changed_int == ['gen105'], changed_int
-    # 20 других занятий — манифесты byte-equal базе
+    # GIF-01: l02 перевыгнан штатно (2 ячейки вернули GIF-разметку) — только notebook_sha256/cache_key + тайминги interact
+    man02, bman02 = _manifest('l02'), json.loads(_git_text(BASE, 'figures/l02/manifest.json'))
+    assert {k for k in set(man02) | set(bman02) if man02.get(k) != bman02.get(k)} <= \
+        {'notebook_sha256', 'cache_key', 'interact'}, sorted(set(man02) | set(bman02))
+    assert {'notebook_sha256', 'cache_key'} <= {k for k in man02 if man02.get(k) != bman02.get(k)}
+    assert man02['figures'] == bman02['figures'], 'GIF-01: фигуры l02 не должны меняться'
+    assert _strip_timings(man02.get('interact')) == _strip_timings(bman02.get('interact')), 'GIF-01: interact l02 изменился'
+    # 19 других занятий — манифесты byte-equal базе
     for p in sorted(FIG.glob('*/manifest.json')):
-        if p.parent.name in CELLS or p.parent.name in ('l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10', 'l11', 'l12', 'l13', 'l14', 'l17'):
-            continue   # VIS-26: l03–l07, l09 перевыгнаны штатно (состояние — tests/test_VIS26*.py)
+        if p.parent.name in CELLS or p.parent.name in ('l02', 'l03', 'l04', 'l05', 'l06', 'l07', 'l09', 'l10', 'l11', 'l12', 'l13', 'l14', 'l17'):
+            continue   # VIS-26: l03–l07, l09 перевыгнаны штатно (состояние — tests/test_VIS26*.py); GIF-01: l02, l04
         rel = p.relative_to(ROOT).as_posix()
         assert p.read_bytes() == _git_bytes(BASE, rel), rel
 
@@ -786,7 +793,7 @@ def test_vis175_report_baseline_preview_and_facts(built_site):
 
 
 def test_vis175_registry_vis21_block_and_frozen():
-    """VIS-175(c): реестр: 506 уникальных rx, блок VIS-21 (4 rx) перед VIS-18 (хвост [-1]=VIS-18, [-2]=VIS-21,
+    """VIS-175(c): реестр: 509 уникальных rx, блок VIS-21 (4 rx) перед VIS-18 (хвост [-1]=VIS-18, [-2]=VIS-21,
     [-3]=VIS-24, [-4]=VIS-23, [-5]=VIS-29, [-6]=VIS-30, [-12]=VIS-17), literal == flatten(BLOCKS), FROZEN = 439
     исторических без VIS-21; ENV01E зелёный."""
     import allowlist_registry as reg
@@ -795,17 +802,18 @@ def test_vis175_registry_vis21_block_and_frozen():
     flat = reg.flatten(reg.BLOCKS)
     allowed = reg.allowed_rx_of(env01)
     assert allowed == flat
-    assert len(flat) == len(set(flat)) == 506, (len(flat), len(set(flat)))
+    assert len(flat) == len(set(flat)) == 509, (len(flat), len(set(flat)))
     names = reg.block_names()
     assert names[-1] == 'VIS-18'
-    assert names[-2] == 'VIS-21' and reg.block_rx('VIS-21') == (
+    assert names[-2] == 'GIF-01' and len(reg.block_rx('GIF-01')) == 3
+    assert names[-3] == 'VIS-21' and reg.block_rx('VIS-21') == (
         '^specs/VIS-21.*\\.md$', '^tests/test_VIS21.*\\.py$',
         '^reports/(coder|tester|reviewer)-VIS-21.*\\.md$', '^reports/cycles/VIS-21.*\\.json$')
-    assert names[-3] == 'VIS-24' and len(reg.block_rx('VIS-24')) == 4
-    assert names[-4] == 'VIS-23' and len(reg.block_rx('VIS-23')) == 4
-    assert names[-5] == 'VIS-29' and len(reg.block_rx('VIS-29')) == 3
-    assert names[-6] == 'VIS-30' and len(reg.block_rx('VIS-30')) == 13
-    assert names[-12] == 'VIS-17' and len(reg.block_rx('VIS-17')) == 4
+    assert names[-4] == 'VIS-24' and len(reg.block_rx('VIS-24')) == 4
+    assert names[-5] == 'VIS-23' and len(reg.block_rx('VIS-23')) == 4
+    assert names[-6] == 'VIS-29' and len(reg.block_rx('VIS-29')) == 3
+    assert names[-7] == 'VIS-30' and len(reg.block_rx('VIS-30')) == 13
+    assert names[-13] == 'VIS-17' and len(reg.block_rx('VIS-17')) == 4
     assert reg.block_problems(env01, 'VIS-21') == []
     base_src = _git_text(reg.BASELINE_COMMIT, 'tests/test_ENV01.py')
     dedup = list(dict.fromkeys(reg.allowed_rx_of(base_src)))
@@ -875,6 +883,10 @@ ALLOWED_RX = [
     r'^1\. Дизайн и анализ экспериментов/17\.[^/]+/lecture\.ipynb$', r'^figures/l17/manifest\.json$',
     r'^specs/VIS-26-17\.md$', r'^tests/test_VIS26_17\.py$',
     r'^reports/(?:coder|tester|reviewer)-VIS-26-17\.md$', r'^reports/cycles/VIS-26-17-round-\d+\.json$',
+    # GIF-01 (после VIS-21): возврат GIF-разметки в 01/02/04, перевыгонка l01/l02/l04 — tests/test_VIS08a.py
+    r'^specs/GIF-01\.md$', r'^reports/(coder|tester|reviewer)-GIF-01\.md$',
+    r'^reports/cycles/GIF-01-.*\.json$', r'^1\. Дизайн и анализ экспериментов/(?:01|02|04)\.[^/]+/lecture\.ipynb$',
+    r'^figures/l0[124]/manifest\.json$',
 ]
 FROZEN_PATHS = [
     'figures/runner.py', 'figures/restyle.py', 'figures/restyle_gif.py', 'figures/fix_dark_svg.py',

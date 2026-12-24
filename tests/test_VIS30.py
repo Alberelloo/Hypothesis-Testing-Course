@@ -27,11 +27,11 @@ LECTURES = ['02', '01', '16', '03', '04', '05', '06']
 READ_DIGEST = {
     # VIS-24: digest чтения 02 изменён ровно source χ²-ячейки JNAjYPDtFpqr (5e39ed8e… → c5936eae…); 127 видимых
     # ячеек, 30 слайдов чтения, TOC — прежние (см. проверку одной изменённой строки в _vis205_problems).
-    '02': '169f85f8cf292621b3f8ef2ec9ed761ff019e9b6d9d872c11f79f4a61f646e0f',
-    '01': '2a7b049c9950822610b6a70abdc834e777133a205be1b255db053033297b8218',   # VIS-21: source Gf7CoFW24qyR
+    '02': '960f72a28b14f807160a0c8fb9f474ca38a5fc6a24124ba3854cc4ebb949091d',   # GIF-01: 2 ячейки — GIF-разметка (было VIS-24)
+    '01': 'c1fb0eb696c16afce1dc33a02b82dfd1d4e8d18c365fb266e97267514f23f5e3',   # GIF-01: +1 GIF-ячейка к VIS-21
     '16': '86402343490de32275c3faaec1fe906cecb7b989e9a7866b9f86cee89094244d',
     '03': '12a79c908130e349bb3296ef519abcc55dc86fb197043c56dece026d8171c8de',
-    '04': 'aad7b179ace646831fb59f4704706235d6d282c9ad01ec2d980a592500098a67',
+    '04': '6bf07c74747c8e2950bebb40c865c6d862026d4b559aad068bdafa85af81612f',   # GIF-01: 1 ячейка — GIF-разметка
     '05': '523f8a03ccac2fdd8b56cc64eee3c7b653a6325802e2dfd5859b5ca8355a939e',
     '06': '50ba036ecee7c62021c1d8f0840b93739aff43e60e60eb53847ff09c6e516dc6',
 }
@@ -193,20 +193,35 @@ def _vis205_problems(datas):
                     if c['role'] not in ('notes', 'skip') and c['type'] != 'raw']
         if cur_rows != base_rows:
             ok24 = False
-            if num == '02' and len(cur_rows) == len(base_rows):
-                # VIS-24: ровно одна видимая code-ячейка чтения (χ²-фигура JNAjYPDtFpqr) — source изменён
-                # (5e39ed8e… → c5936eae…); все прочие видимые строки чтения равны git-базе 65f83cd.
+            if len(cur_rows) == len(base_rows):
+                ai = _ai()
+                # GIF-01: допустимые пары (sha VIS-08a PNG-кадра → sha возвращённой GIF-разметки) по записям слоёв
+                gif_pairs = {(ai.PINNED_EDITS_VIS08A['cells'][(k, rid)]['sha256'], rec['sha256'])
+                             for (k, rid), rec in ai.PINNED_EDITS_GIF01['cells'].items()
+                             if k == num and (k, rid) in ai.PINNED_EDITS_VIS08A['cells']}
                 diffs = [(b, c) for b, c in zip(base_rows, cur_rows) if b != c]
-                ok24 = (len(diffs) == 1 and diffs[0][0][0] == 'code'
-                        and _sha(diffs[0][0][1]) == '5e39ed8e3897837e9d08f2dc71264e6de6773f196a49694f84fd0ea09051eab0'
-                        and _sha(diffs[0][1][1]) == 'c5936eaeb74f0f3b972416f01460e700edc0a83fec0e346d77176c932859727c')
-            if num == '01' and len(cur_rows) == len(base_rows):
-                # VIS-21: ровно одна видимая code-ячейка чтения (Gf7CoFW24qyR, чернила аннотаций heatmap) — source
-                # изменён (478edd70… → 2d1a3388…); все прочие видимые строки чтения равны git-базе 09611a2.
-                diffs = [(b, c) for b, c in zip(base_rows, cur_rows) if b != c]
-                ok24 = (len(diffs) == 1 and diffs[0][0][0] == 'code'
-                        and _sha(diffs[0][0][1]) == '478edd703e0ea3deee91f7385551c28e20163ee2750662357085bdd4307ffdde'
-                        and _sha(diffs[0][1][1]) == '2d1a3388ac8f222ae00dc0772eaf3ea2b020f3f986a68fa9403d051f7a590797')
+                gif_diffs = [d for d in diffs if d[1][0] == 'markdown'
+                             and (_sha(d[0][1]), _sha(d[1][1])) in gif_pairs]
+                rest = [d for d in diffs if d not in gif_diffs]
+                if rest == [] and num in ('01', '02', '04'):
+                    # GIF-01: все отличия от базы — ровно возврат GIF-разметки (01: 1, 02: 2, 04: 1)
+                    ok24 = len(gif_diffs) == {'01': 1, '02': 2, '04': 1}[num]
+                if num == '02' and len(rest) == 1:
+                    # VIS-24: ровно одна видимая code-ячейка чтения (χ²-фигура JNAjYPDtFpqr) — source изменён
+                    # (5e39ed8e… → c5936eae…); все прочие видимые строки чтения равны git-базе 65f83cd
+                    # (кроме 2 GIF-ячеек, вернувших разметку по GIF-01).
+                    ok24 = (rest[0][0][0] == 'code'
+                            and _sha(rest[0][0][1]) == '5e39ed8e3897837e9d08f2dc71264e6de6773f196a49694f84fd0ea09051eab0'
+                            and _sha(rest[0][1][1]) == 'c5936eaeb74f0f3b972416f01460e700edc0a83fec0e346d77176c932859727c'
+                            and len(gif_diffs) == 2)
+                if num == '01' and len(rest) == 1:
+                    # VIS-21: ровно одна видимая code-ячейка чтения (Gf7CoFW24qyR, чернила аннотаций heatmap) — source
+                    # изменён (478edd70… → 2d1a3388…); все прочие видимые строки чтения равны git-базе 09611a2
+                    # (кроме 1 GIF-ячейки, вернувшей разметку по GIF-01).
+                    ok24 = (rest[0][0][0] == 'code'
+                            and _sha(rest[0][0][1]) == '478edd703e0ea3deee91f7385551c28e20163ee2750662357085bdd4307ffdde'
+                            and _sha(rest[0][1][1]) == '2d1a3388ac8f222ae00dc0772eaf3ea2b020f3f986a68fa9403d051f7a590797'
+                            and len(gif_diffs) == 1)
             if not ok24:
                 problems.append(f'{num}: видимое чтение != git-базе {BASES[num]}')
         if len(base_rows) != VISIBLE[num]:
@@ -569,7 +584,7 @@ def test_vis207_data_and_filters(built_env):
 def test_vis208_cascade_layers_boundaries(built_env):
     """VIS-208: VIS26_DONE/DEBT прежние, _vis26_problems пуст (18/18 алиасов 02), слои VIS-25 0/16/22,
     VIS-26 0/191/303, VIS-30 24/24/23, INSERTED_CELL_IDS +23; изменены 7 ноутбуков VIS-30 + 07, 09, 10, 12, 13, 14 пакетов VIS-26, прочие нет; ядра не тронуты;
-    манифесты — только sha/cache/тайминги, фигуры byte-equal; ADR 47 рев.30, 34 рев.23, 0049 есть; реестр 506 (VIS-29: +3 rx)/блок
+    манифесты — только sha/cache/тайминги, фигуры byte-equal; ADR 47 рев.30, 34 рев.23, 0049 есть; реестр 509 (VIS-29: +3 rx)/блок
     VIS-30 13 rx; отчёт/превью sha и fingerprint, preview_problems == []; ратификация viz-figures-config; неослабление."""
     _, manifest, datas = built_env
     v = _v26()
@@ -713,12 +728,12 @@ def test_vis208_cascade_layers_boundaries(built_env):
     # ADR и документация
     import _facts
     assert _facts.adr_revision(47) == 34 and _facts.adr_revision(34) == 27   # 34/27 — VIS-26 пакет 17 (после пакета 11: 33/26)
-    # реестр белого списка: блок VIS-30 — 13 rx, реестр 506 (VIS-21: +4 rx), порядок VIS-26 → VIS-30 → VIS-29 → VIS-18
+    # реестр белого списка: блок VIS-30 — 13 rx, реестр 509 (VIS-21: +4 rx), порядок VIS-26 → VIS-30 → VIS-29 → VIS-18
     import allowlist_registry as reg
-    assert len(reg.flatten()) == 506
+    assert len(reg.flatten()) == 509
     assert len(reg.block_rx('VIS-30')) == 13
-    assert reg.block_names()[-7:] == ('VIS-26', 'VIS-30', 'VIS-29', 'VIS-23', 'VIS-24', 'VIS-21', 'VIS-18'), \
-        reg.block_names()[-7:]
+    assert reg.block_names()[-8:] == ('VIS-26', 'VIS-30', 'VIS-29', 'VIS-23', 'VIS-24', 'VIS-21', 'GIF-01', 'VIS-18'), \
+        reg.block_names()[-8:]
     # ратификация (b189c01): узкое исключение paragraph_exceptions для vis25-02-fig-criterion (l02)
     cfg = json.loads((TESTS / 'viz-figures-config.json').read_text(encoding='utf-8'))
     exc = [e for e in cfg.get('paragraph_exceptions', []) if e.get('cell') == 'vis25-02-fig-criterion']

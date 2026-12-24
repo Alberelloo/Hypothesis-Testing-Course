@@ -495,6 +495,10 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
         if vis20 is not None and _sha256(_src(h).encode("utf-8")) == vis20["sha256"]:
             errs += _pinned_cell_errors(label, b, h, vis20, slideshow=role, extra_id=extra_id)
             continue   # VIS-20: переписанная ячейка 02 — source ровно зарегистрированный sha256 (приоритет над VIS08A/VIS09F)
+        gif01 = _pinned_gif01_cell_rec(key, i, cid)
+        if gif01 is not None and _sha256(_src(h).encode("utf-8")) == gif01["sha256"]:
+            errs += _pinned_cell_errors(label, b, h, gif01, slideshow=role, extra_id=extra_id)
+            continue   # GIF-01: возвращена исходная GIF-разметка — ровно sha256 записи GIF-01 (откат VIS-92)
         vis08a = _pinned_vis08a_cell_rec(key, i, cid)
         if vis08a is not None and _sha256(_src(h).encode("utf-8")) == vis08a["sha256"]:
             errs += _pinned_cell_errors(label, b, h, vis08a, slideshow=role, extra_id=extra_id)
@@ -6064,7 +6068,8 @@ def _pinned_vis08a_layer_errors(base: str, head: Path = REPO, later_from: str = 
                     and _sha256(_src(h).encode("utf-8")) != _vis20_cell_sha(key, rid) \
                     and _sha256(_src(h).encode("utf-8")) != _vis22_cell_sha(key, rid) \
                     and _sha256(_src(h).encode("utf-8")) != _vis25_cell_sha(key, rid) \
-                    and _sha256(_src(h).encode("utf-8")) != _vis24_cell_sha(key, rid):
+                    and _sha256(_src(h).encode("utf-8")) != _vis24_cell_sha(key, rid) \
+                    and _sha256(_src(h).encode("utf-8")) != _visgif01_cell_sha(key, rid):
                 errs.append(f"{key}: запись {rid}: source на дереве не совпадает с зарегистрированным {VIS08A_TASK} (sha256)")
         errs += _pinned_vis08a_deleted_errors(f"{key}: lecture.ipynb", key, b_nb, h_nb, rel)
         for rid in sorted(deleted):
@@ -6076,6 +6081,76 @@ def _pinned_vis08a_layer_errors(base: str, head: Path = REPO, later_from: str = 
                 errs.append(f"{key}: запись {relf} ({VIS08A_TASK}) мертва: файла на дереве нет")
             elif _sha256(path.read_bytes()) != rec["sha256"]:
                 errs.append(f"{key}: запись {relf} ({VIS08A_TASK}): sha256 на дереве не совпадает с зарегистрированным")
+    return errs
+
+
+# GIF-01 (specs/GIF-01.md): откат VIS-92 (Т.4 specs/VIS-08.md) — 4 markdown-ячейки 01/02/04 возвращают
+# исходную GIF-разметку (source совпадает с записью слоя ENV-46: GIF-файлы и их пары для тем не менялись).
+# Слой нужен, чтобы осознанно допустить это состояние для старшего слоя VIS-08A (его 46 ячеек/4 удаления/
+# 18 файлов не меняются): `_pinned_gif01_cell_rec` в `_notebook_errors` (приоритет над VIS-08A/ENV-46 по
+# точному sha256) и `_visgif01_cell_sha` в liveness-проверке VIS-08A.
+GIF01_TASK = "GIF-01"
+GIF01_KEYS = ["01", "02", "04"]
+PINNED_EDITS_GIF01 = {
+    "cells": {
+        ("01", "#44"): {"task": GIF01_TASK, "sha256": "91b4db8aa4ba1fdaece0acab20e6a4924b51bf671f017d6a6564afd884c3e2b5"},
+        ("02", "#33"): {"task": GIF01_TASK, "sha256": "c7a6d741f0cd49bb4f45439fee71d67555fdb3d1fb766a9270bb042267e57afb"},
+        ("02", "#99"): {"task": GIF01_TASK, "sha256": "9c983e83e6d27bd06c7f67451df9af868294f70b062461583e8249aa1f408a93"},
+        ("04", "k4vNwSIhtva4"): {"task": GIF01_TASK, "sha256": "394c953863a2164faa35fa1e1924ec7c99f51e32f64be931c55f2b99f4ac9695"},
+    },
+}
+
+
+def _visgif01_cell_rec(key: str, rid: str) -> dict | None:
+    """Запись PINNED_EDITS_GIF01['cells'] для ячейки занятия key по id/«#<базовая позиция>» или None."""
+    rec = PINNED_EDITS_GIF01["cells"].get((key, rid))
+    return rec if rec is not None and rec.get("task") == GIF01_TASK else None
+
+
+def _visgif01_cell_sha(key: str, rid: str) -> str | None:
+    """sha256 source GIF-01 для пересекающейся ячейки (допуск старшему слою VIS-08A) или None."""
+    rec = _visgif01_cell_rec(key, rid)
+    return rec.get("sha256") if rec is not None else None
+
+
+def _pinned_gif01_cell_rec(key: str, i: int, cid):
+    """Запись PINNED_EDITS_GIF01['cells'] для ячейки базовой позиции i занятия key или None (крюк _notebook_errors):
+    ключ — id, для ячейки без id — «#<базовая позиция>» (как VIS-08a)."""
+    return PINNED_EDITS_GIF01["cells"].get((key, cid if cid else f"#{i}"))
+
+
+def _pinned_gif01_layer_errors(base: str, head: Path = REPO, late_nb: dict | None = None) -> list[str]:
+    """Защита записи PINNED_EDITS_GIF01 (откат GIF в 4 ячейках 01/02/04) на дереве head (пустой список = норма):
+    (1) одна задача GIF-01, занятия ['01','02','04'], ровно 4 существующие ячейки, новых нет; счётчики VIS-08A
+        (46+4+18) не изменились;
+    (2) каждая записанная ячейка есть на дереве и её source == sha256 записи (исходная GIF-разметка ENV-46);
+    (3) outputs/metadata/execution_count записанных ячеек держит критерий 1.
+    """
+    recs = list(PINNED_EDITS_GIF01["cells"].values())
+    if ({r.get("task") for r in recs} != {GIF01_TASK}
+            or GIF01_KEYS != ["01", "02", "04"]
+            or {k for k, _ in PINNED_EDITS_GIF01["cells"]} != set(GIF01_KEYS)
+            or len(PINNED_EDITS_GIF01["cells"]) != 4
+            or len(PINNED_EDITS_GIF01.get("new") or {}) != 0):
+        return [f"GIF-01: запись обязана называть одну задачу {GIF01_TASK}, занятия {GIF01_KEYS}, "
+                f"4 существующие ячейки и 0 новых"]
+    if len(PINNED_EDITS_VIS08A["cells"]) != 46 or len(PINNED_EDITS_VIS08A["deleted"]) != 4 \
+            or len(PINNED_EDITS_VIS08A["files"]) != 18:
+        return ["GIF-01: счётчики слоя VIS-08A (46+4+18) обязаны остаться прежними"]
+    errs: list[str] = []
+    for key in GIF01_KEYS:
+        h_nb = (late_nb or {}).get(key)
+        if h_nb is None:
+            h_nb = _head_nb(head, _env42b_rel(base, key)) if Path(head) == Path(REPO) else _load(_lec_nb(Path(head), base, key))
+        for (k, rid), rec in sorted(PINNED_EDITS_GIF01["cells"].items()):
+            if k != key:
+                continue
+            h = _pinned_cell(h_nb, rid, key)
+            if h is None:
+                errs.append(f"{k}: запись {rid} ({GIF01_TASK}): ячейки на дереве нет")
+                continue
+            if _sha256(_src(h).encode("utf-8")) != rec["sha256"]:
+                errs.append(f"{k}: запись {rid} ({GIF01_TASK}): source не совпадает с зарегистрированным (sha256)")
     return errs
 
 
@@ -11269,7 +11344,8 @@ def test_vis08a_pinned_layer_guards(base, tmp_path):
             h = _pinned_cell(h_nb, rid, key)
             assert h is not None and _sha256(_src(h).encode("utf-8")) in (
                 rec["sha256"], _vis20_cell_sha(key, rid), _vis22_cell_sha(key, rid),
-                _vis25_cell_sha(key, rid), _vis24_cell_sha(key, rid)), (key, rid)
+                _vis25_cell_sha(key, rid), _vis24_cell_sha(key, rid),
+                _visgif01_cell_sha(key, rid)), (key, rid)
         root = _vis08a_root(base, tmp_path, key, rev=base)
         assert core_files_errors(base, root, keys=[key]) == [], key       # нетронутая копия базы
     # детекторы на копиях л02 (HEAD): правка записанной interact-ячейки и возврат удалённой

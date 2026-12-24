@@ -49,8 +49,8 @@ MIN_FONT = 13.0
 TOOL_SHA = '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
 VIS24_CELL_ID = 'JNAjYPDtFpqr'
 VIS24_CELL_SHA = 'c5936eaeb74f0f3b972416f01460e700edc0a83fec0e346d77176c932859727c'
-NB02_SHA = '6d3a7e9d1bf57cc2d2c007f037755ee622d7c8a3e86ccb4036f3ae1409894404'
-L02_CACHE_KEY = '4cd73b8c1f8e3445e12c85fcc519f8f974db55a528fb87806797835acaeac602'
+NB02_SHA = '093864fc41205fc7aa00950cf41460ced454e9fff5f3fef1faca6e1c7f65bb49'
+L02_CACHE_KEY = '075b05f8e19d8e2490dc1190bae124f8fcbd6ea687933d577ccdb15f49ee41b6'
 # факты перевыгонки VIS-24 (из вывода кода/сборки: figures/l02/manifest.json, reports/viz-figures.json)
 NEW_FIG = {
     'light': '6e87f533a6864349d1d6b9680adf3fbee39441b29d3ce149780d2dba4a33706d',
@@ -417,7 +417,7 @@ def test_vis186_report_baselines_preview():
 
 
 def test_vis186_registry_vis24_block_and_frozen():
-    """VIS-186(d): реестр: 506 уникальных rx, блок VIS-24 (4 rx) перед VIS-18 (хвост [-1]=VIS-18, [-2]=VIS-21,
+    """VIS-186(d): реестр: 509 уникальных rx, блок VIS-24 (4 rx) перед VIS-18 (хвост [-1]=VIS-18, [-2]=VIS-21,
     [-3]=VIS-24, [-4]=VIS-23, [-5]=VIS-29, [-6]=VIS-30), literal == flatten(BLOCKS), FROZEN = 439 исторических
     и без VIS-24/VIS-21; ENV01E зелёный."""
     import allowlist_registry as reg
@@ -426,16 +426,17 @@ def test_vis186_registry_vis24_block_and_frozen():
     flat = reg.flatten(reg.BLOCKS)
     allowed = reg.allowed_rx_of(env01)
     assert allowed == flat
-    assert len(flat) == len(set(flat)) == 506, (len(flat), len(set(flat)))
+    assert len(flat) == len(set(flat)) == 509, (len(flat), len(set(flat)))
     names = reg.block_names()
     assert names[-1] == 'VIS-18'
-    assert names[-2] == 'VIS-21' and len(reg.block_rx('VIS-21')) == 4
-    assert names[-3] == 'VIS-24' and reg.block_rx('VIS-24') == (
+    assert names[-2] == 'GIF-01' and len(reg.block_rx('GIF-01')) == 3
+    assert names[-3] == 'VIS-21' and len(reg.block_rx('VIS-21')) == 4
+    assert names[-4] == 'VIS-24' and reg.block_rx('VIS-24') == (
         '^specs/VIS-24.*\\.md$', '^tests/test_VIS24.*\\.py$',
         '^reports/(coder|tester|reviewer)-VIS-24.*\\.md$', '^reports/cycles/VIS-24.*\\.json$')
-    assert names[-4] == 'VIS-23' and len(reg.block_rx('VIS-23')) == 4
-    assert names[-5] == 'VIS-29' and len(reg.block_rx('VIS-29')) == 3
-    assert names[-6] == 'VIS-30' and len(reg.block_rx('VIS-30')) == 13
+    assert names[-5] == 'VIS-23' and len(reg.block_rx('VIS-23')) == 4
+    assert names[-6] == 'VIS-29' and len(reg.block_rx('VIS-29')) == 3
+    assert names[-7] == 'VIS-30' and len(reg.block_rx('VIS-30')) == 13
     assert reg.block_problems(env01, 'VIS-24') == []
     base_src = _git_text(reg.BASELINE_COMMIT, 'tests/test_ENV01.py')
     dedup = list(dict.fromkeys(reg.allowed_rx_of(base_src)))
@@ -492,6 +493,10 @@ ALLOWED_RX = [
     r'^1\. Дизайн и анализ экспериментов/17\.[^/]+/lecture\.ipynb$', r'^figures/l17/manifest\.json$',
     r'^specs/VIS-26-17\.md$', r'^tests/test_VIS26_17\.py$',
     r'^reports/(?:coder|tester|reviewer)-VIS-26-17\.md$', r'^reports/cycles/VIS-26-17-round-\d+\.json$',
+    # GIF-01 (после VIS-24): возврат GIF-разметки в 01/02/04, перевыгонка l01/l02/l04
+    r'^specs/GIF-01\.md$', r'^reports/(coder|tester|reviewer)-GIF-01\.md$',
+    r'^reports/cycles/GIF-01-.*\.json$', r'^1\. Дизайн и анализ экспериментов/(?:01|04)\.[^/]+/lecture\.ipynb$',
+    r'^figures/l0[14]/manifest\.json$',
 ]
 FROZEN_PATHS = [
     'figures/runner.py', 'figures/restyle.py', 'figures/restyle_gif.py', 'figures/fix_dark_svg.py',

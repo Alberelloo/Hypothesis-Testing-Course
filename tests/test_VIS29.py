@@ -419,17 +419,18 @@ def test_vis205_boundaries_and_nonweakening():
     env01 = _read_text('tests/test_ENV01.py')
     assert reg.registry_problems(env01) == [], reg.registry_problems(env01)[:5]
     names = reg.block_names()
-    assert names[-1] == 'VIS-18', names[-6:]
-    assert names[-2] == 'VIS-21' and len(reg.block_rx('VIS-21')) == 4
-    assert names[-3] == 'VIS-24' and len(reg.block_rx('VIS-24')) == 4
-    assert names[-4] == 'VIS-23' and len(reg.block_rx('VIS-23')) == 4
-    assert names[-5] == 'VIS-29' and len(reg.block_rx('VIS-29')) == 3
-    assert names[-6] == 'VIS-30' and len(reg.block_rx('VIS-30')) == 13
-    assert names[-7] == 'VIS-26' and len(reg.block_rx('VIS-26')) == 4
+    assert names[-1] == 'VIS-18', names[-7:]
+    assert names[-2] == 'GIF-01' and len(reg.block_rx('GIF-01')) == 3
+    assert names[-3] == 'VIS-21' and len(reg.block_rx('VIS-21')) == 4
+    assert names[-4] == 'VIS-24' and len(reg.block_rx('VIS-24')) == 4
+    assert names[-5] == 'VIS-23' and len(reg.block_rx('VIS-23')) == 4
+    assert names[-6] == 'VIS-29' and len(reg.block_rx('VIS-29')) == 3
+    assert names[-7] == 'VIS-30' and len(reg.block_rx('VIS-30')) == 13
+    assert names[-8] == 'VIS-26' and len(reg.block_rx('VIS-26')) == 4
     assert reg.block_rx('VIS-29') == ('^specs/VIS-29\\.md$', '^tests/test_VIS29\\.py$', '^reports/coder-VIS-29\\.md$')
     assert 'VIS-29' not in dict(reg.FROZEN) and len(reg.flatten(reg.FROZEN)) == 439
     assert reg.block_problems(env01, 'VIS-29') == []
     flat = reg.flatten(reg.BLOCKS)
-    assert len(flat) == 506 and len(set(flat)) == 506, (len(flat), len(set(flat)))
+    assert len(flat) == 509 and len(set(flat)) == 509, (len(flat), len(set(flat)))
     t18 = _read_text('tests/test_VIS18.py')
-    assert '506' in t18 and 'len(allowed) == 506' in t18
+    assert '509' in t18 and 'len(allowed) == 509' in t18

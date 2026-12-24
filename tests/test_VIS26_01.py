@@ -697,6 +697,8 @@ def _vis195_01_problems(nb, ai):
                 if b.get(k) != h.get(k):
                     if k == 'source' and rid == 'Gf7CoFW24qyR' and hashlib.sha256(_src(h).encode('utf-8')).hexdigest() == '2d1a3388ac8f222ae00dc0772eaf3ea2b020f3f986a68fa9403d051f7a590797':
                         continue   # VIS-21: source-ячейка Gf7CoFW24qyR (чернила аннотаций heatmap); outputs — база
+                    if k == 'source' and hashlib.sha256(_src(h).encode('utf-8')).hexdigest() == ai._visgif01_cell_sha('01', rid):
+                        continue   # GIF-01: #44 вернулась к исходной GIF-разметке (ENV-46); прочие ключи — база
                     problems.append(f'c{i} ({rid}): {k} изменён')
             if _cell_id(b) != _cell_id(h):
                 problems.append(f'c{i}: id изменён')
@@ -758,7 +760,7 @@ def test_vis195_01_production(built_site):
     assert '### VIS-26' in adr48 and 'VIS-193' in adr48 and 'VIS-196' in adr48
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 506   # VIS-21: +4 rx (блок VIS-21 перед VIS-18)
+    assert len(reg.flatten(reg.BLOCKS)) == 509   # VIS-21: +4 rx (блок VIS-21 перед VIS-18)
     # --- детекторы
     mut = copy.deepcopy(nb)
     _by_id(mut['cells'], 'sMhHp7OSHyG4')['metadata'].pop('slideshow')

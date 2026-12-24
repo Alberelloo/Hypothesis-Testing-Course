@@ -1198,10 +1198,10 @@ def test_vis182_cascade_boundaries_adr():
     assert 'VIS-22' not in reg.FROZEN and 'VIS-27' not in reg.FROZEN and 'VIS-28' not in reg.FROZEN
     assert 'VIS-26' not in reg.FROZEN
     total = len(reg.flatten(reg.BLOCKS)) if hasattr(reg, 'flatten') else None
-    assert total == 506, total   # VIS-21: +4 rx (блок VIS-21 перед VIS-18)
+    assert total == 509, total   # VIS-21: +4 rx (блок VIS-21 перед VIS-18)
     # test_VIS18 пины
     t18 = (TESTS / 'test_VIS18.py').read_text(encoding='utf-8')
-    assert '506' in t18
+    assert '509' in t18
     # test_VIS22 без литерала «slides N»
     import test_ENV68 as env68
     assert not env68.slides_literal_lines((TESTS / 'test_VIS22.py').read_text(encoding='utf-8'))

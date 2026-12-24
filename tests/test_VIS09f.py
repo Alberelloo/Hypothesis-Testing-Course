@@ -85,7 +85,7 @@ VIS09F_NB_SHA = {
     # VIS-22: ноутбуки 02/16 перевыполнены (легенды фигур наружу, outputs фигурных ячеек, тюнинг offset'ов)
     # VIS-27: outputs-clearing ноутбука 02 (tqdm-чанки, \r-затирания, warning Tight layout; source не тронут)
     # VIS-24: source ячейки JNAjYPDtFpqr (χ²-фигура, figsize/легенды/кегли) — outputs не тронуты; sha обновлён
-    '02': '6d3a7e9d1bf57cc2d2c007f037755ee622d7c8a3e86ccb4036f3ae1409894404',
+    '02': '093864fc41205fc7aa00950cf41460ced454e9fff5f3fef1faca6e1c7f65bb49',
     '16': 'f149786d471c251630cea7793497ec31fe49e3558974fb387790aa5bb81e2115',   # исторический снимок VIS-09f (f2)
 }
 # VIS-26 (пакет 2, specs/VIS-26-16.md): ноутбук 16 изменён слоем PINNED_EDITS_VIS26 (2 новых md-слайда);

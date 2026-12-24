@@ -8,8 +8,9 @@
                                     code-ячейки (numcheck/Q11); подмена числа — красный.
   VIS-91  контентный + детектор     сняты 4 статичных дубля (02 #41, 04 wpgH-4J28ndK, 04 #35, 04 TUvTnG90daBO);
                                     E2tV7JY0ibGs остаётся (VIS-09c); duplicate_static_interact l02/l04 = 0, корпус 9.
-  VIS-92  структурный + контентный  GIF пакета заменены кадрами-парами assets/<stem>.png (+ -light/-dark);
-                                    `<img src="assets/…gif">` в чтении нет; числа подписи — из вывода.
+  VIS-92  структурный + контентный  GIF-01 (откат Т.4): 4 ячейки снова ссылаются на `assets/<stem>.gif` с
+                                    оригинальным alt/width; PNG-ссылок на месте анимаций нет; gif-пары light/dark
+                                    на месте (sha = ENV-46); числа старых alt (0.316/93.5%/0.786; 14/21.4%) — из вывода.
   VIS-93  структурный               base64 пакета вынесены в assets/ (6 файлов), markdown ссылается на файлы;
                                     вес JSON ноутбуков упал на вес вынесенных base64.
   VIS-94  контентный + детектор     foreign_color_figures пакета = 0 (было 36); в изменённых ячейках нет хроматических
@@ -118,8 +119,8 @@ UNTOUCHED_INTERACT = {
 # VIS-90: markdown-абзацы «что показывает вывод» / подписи к кадру → code-ячейка-источник (по уникальному маркеру)
 RESULT_MD = [
     ('02', 'При конверсии 10% и относительном MDE 5%', 'def sample_size_calculator'),
-    ('02', 'Кадр анимации: с ростом выборки', 'def explore_power'),
-    ('02', 'Кадр анимации: в A/A-тестах доля ложных прокрасов', 'false_positive_rate = []'),
+    ('02', 'Анимация: с ростом выборки', 'def explore_power'),
+    ('02', 'Анимация: в A/A-тестах доля ложных прокрасов', 'false_positive_rate = []'),
     ('04', 'Столбики выше пунктира номинала', 'def fwer_fdr_demo'),
     ('04', 'Теперь сравним методы на реалистичном примере', 'def plot_thresholds'),
     ('04', 'Столбики — доля ложных открытий среди отвергнутых', 'def plot_thresholds'),
@@ -334,12 +335,11 @@ def _outputs(cell):
 
 
 def _md_number_text(md_cell, marker):
-    """Числа markdown-абзаца: для подписи к кадру — только alt (атрибут width="100%" — не утверждение о выводе)."""
+    """Числа markdown-абзаца: для абзаца с анимацией — текст без тега <img> (width="100%" — не утверждение
+    о выводе; alt GIF-01 чисел не содержит, числа живут в выводе code-ячейки — проверяет VIS-92)."""
     text = _src(md_cell)
-    if marker.startswith('Кадр анимации'):
-        m = re.search(r'alt="([^"]*)"', text)
-        assert m, marker
-        return m.group(1)
+    if marker.startswith(('Анимация:', 'Кадр анимации')):
+        return re.sub(r'<img\b[^>]*>', '', text)
     return text
 
 
@@ -468,57 +468,170 @@ def test_inv_vis91_detector_returned_duplicate_caught():
 
 # ---------------------------------------------------------------- VIS-92
 
-GIF_STEMS = [('01', 'l01_bootstrap'), ('02', 'l02_power_n'), ('02', 'l02_peeking'), ('04', 'l04_bh')]
+# GIF-01: (занятие, stem, оригинальный alt, width) — ровно та разметка, что была до VIS-08a (9cd68b78^)
+GIF_STEMS = [
+    ('01', 'l01_bootstrap', 'Анимация: бутстреп-выборки и накопление распределения среднего', '100%'),
+    ('02', 'l02_power_n', 'Анимация: с ростом выборки распределения статистики сужаются, а мощность растёт', '100%'),
+    ('02', 'l02_peeking', 'Анимация: в A/A-тестах доля ложных прокрасов растёт с каждым днём подглядывания', '100%'),
+    ('04', 'l04_bh', 'Анимация: Холм останавливается на третьем p-value и отвергает две гипотезы, BH идёт справа и отвергает шесть', '760'),
+]
+# числа, которые VIS-08a вписал в alt кадра; в GIF-01 их alt больше не содержит — числа подтверждаются выводом
+GIF_OUTPUT_NUMBERS = [
+    ('02', 'def explore_power', ('Стандартная ошибка: 0.316', 'мощность: 93.5%', 'MDE при мощности 80%: 0.786')),
+    ('02', 'false_positive_rate = []', ('взглядов  14 за время теста: доля тестов с ложным прокрасом 21.4%',)),
+]
 
 
 def vis92_gif_ref_problems(nbs):
-    """VIS-92: в markdown пакета нет ссылок на .gif (ни <img>, ни ![...])."""
+    """GIF-01.1: у каждой из 4 анимаций в markdown ровно одна <img src="assets/<stem>.gif"> с оригинальным
+    alt/width и нет PNG-ссылки (assets/<stem>.png, -light.png, -dark.png) на месте анимации."""
     problems = []
-    for key, nb in nbs.items():
+    for key, stem, alt, width in GIF_STEMS:
+        nb = nbs.get(key)
+        if nb is None:
+            problems.append(f'{key}: {stem}: ноутбука нет')
+            continue
+        refs, png = [], []
         for c in nb['cells']:
             if c.get('cell_type') != 'markdown':
                 continue
             src = _src(c)
-            if re.search(r'<img\b[^>]*\bsrc="assets/[^"]*\.gif"', src):
-                problems.append(f'{key}: {_cid(c)}: остался <img src="assets/…gif">')
-            if re.search(r'!\[[^\]]*\]\(assets/[^)]*\.gif\)', src):
-                problems.append(f'{key}: {_cid(c)}: осталась markdown-ссылка на .gif')
+            refs += re.findall(r'<img\b[^>]*\bsrc="assets/' + re.escape(stem) + r'\.gif"[^>]*>', src)
+            png += re.findall(r'src="assets/' + re.escape(stem) + r'(?:-(?:light|dark))?\.png"', src)
+        if len(refs) != 1:
+            problems.append(f'{key}: {stem}: ожидалась ровно одна <img src="assets/{stem}.gif">, найдено {len(refs)}')
+        else:
+            if f'alt="{alt}"' not in refs[0]:
+                problems.append(f'{key}: {stem}: alt не совпадает с оригиналом GIF-разметки')
+            if f'width="{width}"' not in refs[0]:
+                problems.append(f'{key}: {stem}: width не совпадает с оригиналом GIF-разметки')
+        if png:
+            problems.append(f'{key}: {stem}: PNG-кадр на месте анимации ({len(png)})')
     return problems
 
 
 def test_inv_vis92_gifs_replaced_by_theme_frame_pairs():
-    """VIS-92: <img src="assets/…gif"> в markdown пакета нет; у каждого GIF — кадр-пара assets/<stem>.png +
-    -light/-dark; подпись с числами подтверждена выводом."""
+    """GIF-01.1 (VIS-92, откат Т.4): 4 ячейки снова ссылаются на assets/<stem>.gif с оригинальным alt/width;
+    PNG-ссылок на месте анимаций нет; gif-пары light/dark существуют и совпадают с ENV-46 sha256; PNG-кадры не удалены."""
     nbs = {key: _load_nb(_nb_path(key)) for key in KEYS}
     assert vis92_gif_ref_problems(nbs) == []
-    for key, stem in GIF_STEMS:
+    ai = _load_ai()
+    for key, stem, _alt, _width in GIF_STEMS:
         folder = _nb_path(key).parent / 'assets'
-        for name in (f'{stem}.png', f'{stem}-light.png', f'{stem}-dark.png'):
-            assert (folder / name).is_file(), f'{key}: нет {name}'
-        nb = nbs[key]
-        refs = [c for c in nb['cells'] if c.get('cell_type') == 'markdown'
-                and f'src="assets/{stem}.png"' in _src(c)]
-        assert len(refs) == 1, (key, stem)
-        alt = re.search(r'alt="([^"]*)"', _src(refs[0]))
-        assert alt and alt.group(1), (key, stem)
-    # числа подписей: power_n -> вывод explore_power, peeking -> вывод FWER-ячейки
-    nb02 = nbs['02']
-    for alt_marker, code_marker in (('Кадр анимации: с ростом выборки', 'def explore_power'),
-                                    ('Кадр анимации: в A/A-тестах', 'false_positive_rate = []')):
-        md = _cell_by_marker(nb02, alt_marker)
-        alt = re.search(r'alt="([^"]*)"', _src(md)).group(1)
+        for suffix in ('.gif', '-light.gif', '-dark.gif'):
+            name = f'{stem}{suffix}'
+            path = folder / name
+            assert path.is_file(), f'{key}: нет {name}'
+            rec = ai.PINNED_EDITS_46['files'].get((key, f'assets/{name}'))
+            assert rec is not None, (key, name)
+            assert _sha_file(path) == rec['sha256'], (key, name)
+        for suffix in ('.png', '-light.png', '-dark.png'):
+            assert (folder / f'{stem}{suffix}').is_file(), (key, stem, suffix)
+    # ни одной markdown-ссылки на PNG-кадры этих 4 анимаций в пакете нет
+    for key, nb in nbs.items():
+        for c in nb['cells']:
+            if c.get('cell_type') != 'markdown':
+                continue
+            for _k, stem, _a, _w in GIF_STEMS:
+                if _k == key:
+                    assert f'assets/{stem}.png' not in _src(c), (key, stem, _cid(c))
+                    assert f'assets/{stem}-light.png' not in _src(c), (key, stem, _cid(c))
+                    assert f'assets/{stem}-dark.png' not in _src(c), (key, stem, _cid(c))
+
+
+GIF_MEDIA = [('01', 'l01', 'l01_bootstrap'), ('02', 'l02', 'l02_power_n'),
+             ('02', 'l02', 'l02_peeking'), ('04', 'l04', 'l04_bh')]
+
+
+def gif_media_pairs_problems(data_by_slug):
+    """GIF-01.2: в собранных данных занятия у ячейки-анимации media-пара {light: …-light.gif, dark: …-dark.gif},
+    а не PNG-кадр."""
+    problems = []
+    for key, slug, stem in GIF_MEDIA:
+        data = data_by_slug.get(slug)
+        if data is None:
+            problems.append(f'{slug}: данных занятия нет')
+            continue
+        want = {'light': f'notebooks/{slug}/assets/{stem}-light.gif',
+                'dark': f'notebooks/{slug}/assets/{stem}-dark.gif'}
+        got = []
+        for c in data['cells']:
+            for ref, pair in (c.get('media') or {}).items():
+                if ref.startswith(f'assets/{stem}.'):
+                    got.append((ref, pair))
+        if got != [(f'assets/{stem}.gif', want)]:
+            problems.append(f'{key}: {stem}: media {got!r} != gif-пары {want!r}')
+    return problems
+
+
+def test_inv_gif012_media_pairs_in_built_env_data(built_site):
+    """GIF-01.2: собранные env-data l01/l02/l04 (env/build.py через build_site) отдают для 4 анимаций gif-пары
+    light/dark; детектор: подмена media на PNG-кадр — красный."""
+    assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
+    env_data = built_site.out / 'env' / 'data'
+    data = {slug: json.loads((env_data / f'{slug}.json').read_text(encoding='utf-8'))
+            for slug in ('l01', 'l02', 'l04')}
+    assert gif_media_pairs_problems(data) == []
+    # детектор: PNG-пара на месте gif-пары — красный
+    bad = copy.deepcopy(data)
+    for c in bad['l01']['cells']:
+        for ref, pair in list((c.get('media') or {}).items()):
+            if ref == 'assets/l01_bootstrap.gif':
+                c['media'][ref] = {k: v.replace('.gif', '.png') for k, v in pair.items()}
+    assert gif_media_pairs_problems(bad), 'подмена gif-пары на PNG не поймана'
+    # gif-файлы light/dark скопированы в бандл и существуют
+    for _key, slug, stem in GIF_MEDIA:
+        for theme in ('light', 'dark'):
+            p = built_site.out / 'env' / 'notebooks' / slug / 'assets' / f'{stem}-{theme}.gif'
+            assert p.is_file() and p.stat().st_size > 0, p
+
+
+def test_inv_vis92_output_numbers_from_old_alt_confirmed():
+    """GIF-01.3(б): числа, которые VIS-08a вписал в alt кадра (0.316/93.5%/0.786; 14/21.4%), подтверждены
+    выводом названной code-ячейки; markdown-абзацы с анимацией (без тега <img>) — VIS-90."""
+    nb02 = _load_nb(_nb_path('02'))
+    for _key, code_marker, needles in GIF_OUTPUT_NUMBERS:
         code = _cell_by_marker(nb02, code_marker)
-        assert vis90_problems(alt, _outputs(code)) == [], alt
+        out = '\n'.join(''.join(o.get('text') or []) + ''.join((o.get('data') or {}).get('text/plain') or [])
+                        for o in code.get('outputs') or [])
+        assert out, code_marker
+        for needle in needles:
+            assert needle in out, (code_marker, needle)
+    for marker, code_marker in (('Анимация: с ростом выборки', 'def explore_power'),
+                                ('Анимация: в A/A-тестах', 'false_positive_rate = []')):
+        md = _cell_by_marker(nb02, marker)
+        code = _cell_by_marker(nb02, code_marker)
+        text = re.sub(r'<img\b[^>]*>', '', _src(md))
+        assert vis90_problems(text, _outputs(code)) == [], marker
+    # детектор числа: подмена в выводе-оракуле меняет ответ числовой проверки (инвариант не пустой)
+    code = _cell_by_marker(nb02, 'def explore_power')
+    fake = copy.deepcopy(code)
+    for o in fake.get('outputs') or []:
+        if o.get('text'):
+            o['text'] = [''.join(o['text']).replace('0.316', '0.999')]
+    assert vis90_problems('0.316', _outputs(fake)) != []
 
 
 def test_inv_vis92_detector_left_gif_img_caught():
-    """VIS-92, детектор: оставшийся <img src="assets/…gif"> — красный."""
+    """GIF-01.1, детектор: возврат PNG-кадра (или -light.png/-dark.png) вместо GIF-разметки, снятие gif-ссылки
+    и подмена alt — красные."""
     nb = _load_nb(_nb_path('01'))
+    for old, new in (('src="assets/l01_bootstrap.gif"', 'src="assets/l01_bootstrap.png"'),
+                     ('src="assets/l01_bootstrap.gif"', 'src="assets/l01_bootstrap-light.png"'),
+                     ('src="assets/l01_bootstrap.gif"', 'src="assets/l01_bootstrap-dark.png"'),
+                     ('alt="Анимация:', 'alt="Кадр анимации:')):
+        bad = copy.deepcopy(nb)
+        c = _cell_by_marker(bad, 'Анимация: бутстреп-выборки')
+        mutated = _src(c).replace(old, new)
+        assert mutated != _src(c), (old, new)
+        c['source'] = mutated
+        assert vis92_gif_ref_problems({'01': bad}), (old, new)
+    # gif-ссылка снята целиком (ячейка осталась с PNG-кадром) — красный
     bad = copy.deepcopy(nb)
-    c = _cell_by_marker(bad, 'Кадр анимации: бутстреп-выборки')
-    mutated = _src(c).replace('src="assets/l01_bootstrap.png"', 'src="assets/l01_bootstrap.gif"')
-    assert mutated != _src(c)
-    c['source'] = mutated
+    c = _cell_by_marker(bad, 'Анимация: бутстреп-выборки')
+    lines = [ln.replace('src="assets/l01_bootstrap.gif"', 'src="assets/l01_bootstrap.png"')
+             for ln in _src(c).split('\n')]
+    c['source'] = lines if isinstance(c['source'], list) else '\n'.join(lines)
     assert vis92_gif_ref_problems({'01': bad})
 
 

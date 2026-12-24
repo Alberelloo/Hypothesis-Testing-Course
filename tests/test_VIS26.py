@@ -632,7 +632,7 @@ def _vis195_problems(figbuild, facts, report, viz):
 
 def test_vis195_master_production(built_site):
     """VIS-195: свежесть манифестов DONE (02, 01, 16, 03, 04, 05, 06, 07, 08, 09, 10, 12, 13, 14, 15), tool_sha256 прежний, слой VIS-26 жив и
-    покрывает изменения, ADR 0047 рев.32 / 0034 рев.25 / 0048 + VIS-26 (пакеты 1–8, 9–15), allowlist 506 (VIS-21: +4 rx),
+    покрывает изменения, ADR 0047 рев.32 / 0034 рев.25 / 0048 + VIS-26 (пакеты 1–8, 9–15), allowlist 509 (VIS-21: +4 rx),
     отчёт 212/206/…/1262, aspect 140/375."""
     import _facts
     import allowlist_registry as reg
@@ -660,7 +660,7 @@ def test_vis195_master_production(built_site):
     assert ai.core_files_errors(ai.resolve_base(), ROOT, keys=['07']) == []
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 506   # VIS-21: +4 rx (блок VIS-21 перед VIS-18)
+    assert len(reg.flatten(reg.BLOCKS)) == 509   # VIS-21: +4 rx (блок VIS-21 перед VIS-18)
     # детекторы: подмена манифеста, отчёта, ревизии
     man = json.loads((FIG / 'l01' / 'manifest.json').read_text(encoding='utf-8'))
     bad = copy.deepcopy(man)

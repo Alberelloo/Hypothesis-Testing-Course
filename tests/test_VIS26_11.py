@@ -766,7 +766,7 @@ def test_vis195_11_production(built_site):
     2 figures / 1 interact, `_verify_lesson` == [], notebook_sha256 == sha ноутбука (новый), cache_key сходится
     (новый), tool/requirements/docker прежние; static-файлы + кадры/ref interact + numbers.md + report + baseline + preview
     байт-в-байт PKG_BASE; ADR 0047 рев. 30, 0034 рев. 23, 0048 + VIS-26 пакет 15; отчёт 212/206/6/35/400/25/1262,
-    aspect 140/375; allowlist 506; tests/README обновлён. Детекторы: подмена sha тезиса/манифеста/ревизии — красные."""
+    aspect 140/375; allowlist 509; tests/README обновлён. Детекторы: подмена sha тезиса/манифеста/ревизии — красные."""
     import _facts
     import allowlist_registry as reg
     ai = _mod('ai_vis26_11', TESTS / 'test_AI_core_untouched.py')
@@ -851,7 +851,7 @@ def test_vis195_11_production(built_site):
         assert tok in adr48, f'ADR 0048: нет «{tok}»'
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert reg.registry_problems(env01) == [] and reg.block_problems(env01, 'VIS-26') == []
-    assert len(reg.flatten(reg.BLOCKS)) == 506   # VIS-21: +4 rx (блок VIS-21 перед VIS-18)
+    assert len(reg.flatten(reg.BLOCKS)) == 509   # VIS-21: +4 rx (блок VIS-21 перед VIS-18)
     readme = (TESTS / 'README.md').read_text(encoding='utf-8')
     assert 'test_VIS26_11.py' in readme and 'VIS-26, пакет 11' in readme
     # --- детекторы
