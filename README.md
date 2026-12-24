@@ -7,7 +7,7 @@
 Аудиторная норма: пара = 1.5 ч, занятие длится 1 или 2 пары (всего 31 пара).
 
 **Сайт курса:** [сайт-справочник](https://alberelloo.github.io/Design_and_Analysis_of_Experiments-AITH-2027/) ·
-[«Лекторий»: чтение и слайды](https://alberelloo.github.io/Design_and_Analysis_of_Experiments-AITH-2027/env/read.html).
+[«Лекторий»: список занятий](https://alberelloo.github.io/Design_and_Analysis_of_Experiments-AITH-2027/env/index.html) (оттуда — чтение и слайды каждого занятия).
 
 ## Программа
 

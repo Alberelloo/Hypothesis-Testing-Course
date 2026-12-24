@@ -813,7 +813,7 @@ def _readme(cfg, commit, rows, audience=None, prereqs=None, detail=None):
         "## Сайт курса",
         "",
         "- [Сайт-справочник](https://alberelloo.github.io/Design_and_Analysis_of_Experiments-AITH-2027/)",
-        "- [«Лекторий»: чтение и слайды](https://alberelloo.github.io/Design_and_Analysis_of_Experiments-AITH-2027/env/read.html)",
+        "- [«Лекторий»: список занятий](https://alberelloo.github.io/Design_and_Analysis_of_Experiments-AITH-2027/env/index.html) (оттуда — чтение и слайды каждого занятия)",
         "",
     ]
     if audience:
