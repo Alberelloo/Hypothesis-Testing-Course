@@ -1,7 +1,7 @@
 {
  "slug": "l04",
  "lesson": "04. Множественное тестирование гипотез",
- "notebook_sha256": "b8d719a334d485a5d460fad9369cf79014ad312e636f701ea7fd227bf3e9f926",
+ "notebook_sha256": "9c01dbb61cf75f2faa5febba010f40bad25157089e6c5148eb2909a5c2ec2072",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -1533,5 +1533,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "31463f016bdada4c48735b1e3a514b3398c826924f2b098d3043a98d87e5628b"
+ "cache_key": "d017838c86f887face67a492427c57ff48f1d91d6cbb53f17a927d0454e28845"
 }

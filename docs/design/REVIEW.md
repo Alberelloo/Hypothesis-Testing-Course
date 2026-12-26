@@ -1,5 +1,7 @@
 # Чек-лист заказчику: проверка контента Курса I до реализации AI
 
+> **Актуальность на 2026-12-25.** Документ — исторический слой AI-трека до 2026-12-25. В части практик действует [ADR 0050](../decisions/0050-practice-format.md) и §1A [product-architecture.md](product-architecture.md): индивидуальный практикум, устный билет, разбор предыдущего кейса, открытое окно сдачи. Упоминания группового P1, разминки 10–12 минут, трёх контрольных точек, self-фазы и групповой доски ниже — исторические; технические контуры (DGP, грейдер, лог, голос) — в мере совместимости с ADR 0050.
+
 **Статус:** готов к использованию · **Дата:** 2026-12-07 · **Связанные документы:** [`mandates/MANDATE-AI.md`](mandates/MANDATE-AI.md) (раздел 8),
 [`roadmap.md`](roadmap.md), [`../decisions/0033-ai-redesign.md`](../decisions/0033-ai-redesign.md), [`../PROGRESS.md`](../PROGRESS.md),
 [`../VISUAL-AUDIT.md`](../VISUAL-AUDIT.md), [`../../IMPROVEMENT-BACKLOG.md`](../../IMPROVEMENT-BACKLOG.md), [`../../site/README.md`](../../site/README.md)

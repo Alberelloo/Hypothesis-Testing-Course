@@ -709,8 +709,8 @@ def test_inv_6_hours_canon_transitional_state():
 
 def test_inv_6_course_readme_row_m5_and_objem():
     """INV-6 (README-PR): таблицы README курса заменены на «Лекции»/«Практики» со стр. 2 презентации; строка
-    практики 5 — «| 5 | [Кластерные A/B тесты на практике](<П5. …/>) | … |», порядок «11 → 12 → П3 → П5» в
-    «Рекомендуемом порядке», строка «Объём» равна канону. Уровни/опоры/часы живут в Mermaid-карте и PLAN.md."""
+    практики 5 — «| 5 | [Кластерные A/B тесты на практике](<П5. …/>) | … |», новый маршрут ADR 0051 содержит
+    «10 → 11 → 12 → П5 → 13», строка «Объём» равна канону. Уровни/опоры/часы живут в Mermaid-карте и PLAN.md."""
     lines = COURSE_README.read_text(encoding="utf-8").splitlines()
     rows = [l.strip() for l in lines if l.startswith("| 5 |")]
     assert len(rows) == 1, rows
@@ -718,7 +718,7 @@ def test_inv_6_course_readme_row_m5_and_objem():
     assert len(cells) == 4, cells
     assert cells[1] == "[Кластерные A/B тесты на практике](<П5. Кластерные AB тесты на практике/>)", cells[1]
     rec = [l for l in lines if l.startswith("Рекомендуемый порядок:")]
-    assert len(rec) == 1 and "11 → 12 → П3 → П5" in rec[0], rec
+    assert len(rec) == 1 and "10 → 11 → 12 → П5 → 13" in rec[0], rec
     objem = [ln for ln in lines if ln.startswith("**Объём:**")]
     assert objem == [hours_canon.OBJEM_LINE], objem
 
@@ -731,7 +731,7 @@ def test_inv_6_plan_row_hours_dependency_status():
     assert cols[3] == "1.5", cols
     assert cols[4] == "I.12", cols
     assert cols[-1] == "✅", cols
-    assert "11 → 12 → П3 → П5" in PLAN.read_text(encoding="utf-8").splitlines()
+    assert "10 → 11 → 12 → П5" in PLAN.read_text(encoding="utf-8").splitlines()
 
 
 def _reserved(text):

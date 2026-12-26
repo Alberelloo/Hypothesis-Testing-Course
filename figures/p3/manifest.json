@@ -1,7 +1,7 @@
 {
  "slug": "p3",
  "lesson": "П3. Тестирование в оффлайн",
- "notebook_sha256": "bb510096c862503199aac841c829c6c1718c8b580aca6fa26973c5a9082f58b7",
+ "notebook_sha256": "ac2712b8c9196384e3d12c4bb05418fe0e091dc7e04252788b8ad22e8c3167da",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -79,5 +79,5 @@
   }
  ],
  "interact": [],
- "cache_key": "1236733d7eb317cecb3de1e0679bd7d00243f0d356a61c68454a2d78765034c9"
+ "cache_key": "51f0a6def43ad768db21b5005344685f17f69b24e5bc4c86394fbaa3c6d8aa3b"
 }
