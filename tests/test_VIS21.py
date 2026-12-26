@@ -57,6 +57,7 @@ PILOT_BASELINE_PATH = TESTS / 'fixtures' / 'viz-figures-pilot-baseline.json'
 ADR47 = ROOT / 'docs' / 'decisions' / '0047-visual-language.md'
 
 BASE = '9c049ccc'     # база VIS-21 (HEAD на старте)
+L0103 = 'b2b2b5cb'    # L01-03: снимок render.js/app.css с обёрткой li-scroll
 TOOL_SHA = '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
 MIN_CONTRAST = 3.0
 TARGET_CONTRAST = 4.5

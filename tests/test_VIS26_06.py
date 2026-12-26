@@ -1218,7 +1218,7 @@ def test_vis196_06_boundaries(built_site):
     assert (_fig_l - _pkg_manifests - _v21_l) == _v2324, sorted(_fig_l)
 
     # L01-03: css/render равны снимку L01-03; read/presenter остались на MATH-01.
-    L0103 = '880a4212'
+    L0103 = 'b2b2b5cb'
     _l0103_env = ('env/css/app.css', 'env/js/render.js')
     _math01_env = ('env/presenter.html', 'env/read.html')
     for _rel in _l0103_env:

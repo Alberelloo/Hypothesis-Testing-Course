@@ -29,7 +29,7 @@ ADR48 = ROOT / 'docs' / 'decisions' / '0048-slide-rules.md'
 COURSE = ROOT / '1. Дизайн и анализ экспериментов'
 BASE_COMMIT = 'd12eec4'   # коммит спеки VIS-22 и белого списка (форман)
 END28 = '76423b4'         # VIS-28: закрытие тестов (отчёт тестера); render.js изменён VIS-28 (14e31fa) и заморожен
-L0103 = '880a4212'       # L01-03: снимок render.js с обёрткой li-scroll
+L0103 = 'b2b2b5cb'       # L01-03: снимок render.js с обёрткой li-scroll
 # VIS-27: outputs-only чистка 5 ячеек l02 (tqdm-чанки, \r-затирания, warning Tight layout); source/metadata не тронуты.
 VIS27_L02_OUTPUT_CELLS = {'iGIwYXzdEJtL', 'JNAjYPDtFpqr', 'wSztvHafQ2z0', 'Cqjv9hNrZXpa', 'ccHNAKI-eeR2'}
 

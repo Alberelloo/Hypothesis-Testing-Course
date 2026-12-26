@@ -14,7 +14,7 @@
 
 ## Исправительный круг 1 по errata §8
 
-**Коммит 4:** `__R2_HASH4__` — код, тесты, документы и `specs/L01-03.md` §8. **Коммит 5:** boundary-снимок (hash — `git log -1`), заменил `880a4212` → hash коммита 4 во всех 28 файлах; `git grep 880a4212 tests/` пуст. `env/css/app.css` и `env/build.py` в этом круге не менялись.
+**Коммит 4:** `b2b2b5cb` — код, тесты, документы и `specs/L01-03.md` §8. **Коммит 5:** boundary-снимок (hash — `git log -1`), заменил `880a4212` → hash коммита 4 во всех 28 файлах; `git grep 880a4212 tests/` пуст. `env/css/app.css` и `env/build.py` в этом круге не менялись.
 
 - **B1 откачен.** В `tests/test_VIS21.py` признано несанкционированным и удалено расширение `ALLOWED_RX` (9 регулярок в 8 строках, hunk от `f3e27e60`). Осталась только подстановка снимка `L0103`/`L0103_ENV` для `css/render` и разделение с `MATH01_ENV` (read/presenter). Whitelist VIS-21/VIS-26 не расширялся; `test_vis176_boundaries_only_vis21_paths` остаётся красным из-за baseline-путей, как и до круга.
 - **R1 применён.** `renderMarkdown` больше не вызывает `wrapListScroll`. Он вызывается из `renderCellList` дважды под `if (container.closest('.read'))` — после `renderPracticeList` (ветка практики) и после обычного цикла. `read.js/deck.js/presenter.js/audience.js`, CSS и `build.py` не менялись. Вне `.read` обёрток 0: deck l01 все 23 слайда, audience («Бутстреп t-статистики»), presenter `#stage`, `#next`, `#notes`. Пиксели против baseline-env `23f7927f`: presenter `#stage` — **0 px**, audience slide4 — **0 px**, deck slide9 — **0 px**.

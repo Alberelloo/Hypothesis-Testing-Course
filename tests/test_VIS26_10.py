@@ -1131,7 +1131,7 @@ def test_vis196_10_boundaries(built_site):
               .decode('utf-8').splitlines() if x]
     frozen = [x for x in frozen if x not in FOREIGN and not _voice_foreign(x)]
     # L01-03: css/render равны снимку L01-03; read/presenter остались на MATH-01.
-    L0103 = '880a4212'
+    L0103 = 'b2b2b5cb'
     _l0103_env = ('env/css/app.css', 'env/js/render.js')
     _math01_env = ('env/presenter.html', 'env/read.html')
     for _rel in _l0103_env:

@@ -75,7 +75,7 @@ REPORT_PATH = ROOT / 'reports' / 'viz-figures.json'
 FIG = ROOT / 'figures'
 
 BASE = '8ebcf37'  # коммит, добавивший specs/VIS-09f.md (база f1)
-L0103 = '880a4212'  # L01-03: снимок render.js с обёрткой li-scroll
+L0103 = 'b2b2b5cb'  # L01-03: снимок render.js с обёрткой li-scroll
 PILOT_DECK = __import__('_facts').corpus()['pilot_deck']   # VIS-18: из модели сборки (было снимком VIS-20)
 READING_SLIDES = __import__('_facts').corpus()['reading_slides']
 DECK_SLIDES_TOTAL = __import__('_facts').corpus()['deck_slides_total']
