@@ -205,7 +205,7 @@ case × N → submission`. Открыватель — `{id, title, kind}` без
 `method`/`tool` → `case` × N → `submission`, без минут. `tickets.toml` — `schema = "practice-tickets/1"`, `lecture`,
 `practice`, `topics` и ровно 30 карточек `[[ticket]]` (`id` вида `p1-NN`, `topic`, `question`, `followup`,
 `[ticket.criteria]` → `not_reached`/`partial`/`reached`). Организационные числа текстов `brief`/`ticket`/`submission`,
-критериев билетов и `assessment.md` — только закрытый `schema.ORG_CONSTANTS` (плюс `allowed_constants`); новый
+критериев билетов и `assessment.md` — только закрытый `schema.ORG_CONSTANTS` (плюс `allowed_constants`); новое
 организационное число — только с задачей. `{{n.*}}` в этих текстах запрещён, `{{case.brief}}` — только в `brief`.
 
 ## Чего в каркасе нет

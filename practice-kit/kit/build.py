@@ -458,17 +458,20 @@ def _assemble_v3(ctx, blocks):
 
 def render_tickets_md(doc):
     """Человекочитаемая копия банка билетов: `## p1-NN · тема`, вопрос, таблица 0/1/2, follow-up."""
+    def esc(value):
+        return str(value).replace("|", "\\|")
+
     lines = [f"# Билеты: {doc['practice']} (лекция {doc['lecture']})", ""]
     for card in doc["ticket"]:
         crit = card["criteria"]
         lines += [
-            f"## {card['id']} · {card['topic']}", "",
-            f"**Вопрос.** {card['question']}", "",
+            f"## {card['id']} · {esc(card['topic'])}", "",
+            f"**Вопрос.** {esc(card['question'])}", "",
             "| Уровень | Критерий |", "|---|---|",
-            f"| 0 · не достигнут | {crit['not_reached']} |",
-            f"| 1 · частично | {crit['partial']} |",
-            f"| 2 · достигнут | {crit['reached']} |", "",
-            f"**Follow-up.** {card['followup']}", "",
+            f"| 0 · не достигнут | {esc(crit['not_reached'])} |",
+            f"| 1 · частично | {esc(crit['partial'])} |",
+            f"| 2 · достигнут | {esc(crit['reached'])} |", "",
+            f"**Follow-up.** {esc(card['followup'])}", "",
         ]
     return "\n".join(lines).rstrip() + "\n"
 

@@ -2,8 +2,8 @@
 
 **Дата:** 2026-12-26 · **Ветка:** `main` локально, без push · **HEAD до задачи:** `885655bd`
 **Коммиты:** `b9e42e98` (контракт `/3`, каркас П1, тесты), `62199834` (Teacher-сборка, one-pager),
-коммит 3 — документы, ADR 0056, PROGRESS/roadmap, этот отчёт (HEAD после него).
-**Дифф:** `git diff --shortstat 885655bd..HEAD` — 43 файла, +2611/−325 (включая этот отчёт).
+`7741ff91` (документы, ADR 0056, PROGRESS/roadmap, этот отчёт), коммит 4 — `P1-01: правки раунда 2` (HEAD).
+**Дифф:** `git diff --shortstat 885655bd..HEAD` — 45 файлов, +2927/−330 (включая этот отчёт и errata §10).
 **Статус:** реализация готова, передано тестеру; формат и пороги сведения — на апрпув заказчика (one-pager
 `specs/P1-01-format.md`). П2–П7 не переводились.
 
@@ -130,6 +130,52 @@
    текст ставит ревьюер по факту приёмки. После любых изменений P1-ноутбука sha нужно снова обновить.
 5. **`manifest.skeleton.schema`** добавлен и в `/2`-сборки (общее поле манифеста): manifest P2–P7 отличается,
    ноутбуки/student/числа/truth — нет.
+
+## Раунд 2 — коммит 4 «P1-01: правки раунда 2» (errata §10.1)
+
+Сделано **ровно R2-1…R2-10**; `specs/P1-01.md` (errata) включён в тот же коммит.
+
+- **R2-1.** `assessment.md`: V-таблица → «2 — нет нулей и не более одной единицы; 1 — иначе, если нулей не больше
+  одного; 0 — иначе». Тест перебирает все 3⁴ = 81 вектора и проверяет ровно один уровень; `(0,0,1,1) → 0`.
+- **R2-2.** `templates.toml` → `K3.discussion`: убраны `{{case.expect_primary/guard/ni}}` и `{{case.next_step}}`;
+  следующий шаг — пересчёт карты покрытия при смене метрики/единицы; `compose` перегенерирован (состав блоков 11).
+- **R2-3.** p1-02 reached переписан без `|` («равномерную сходимость…»); `render_tickets_md` экранирует `|`;
+  валидатор запрещает `|` и перевод строки в `question`/`followup`/`criteria`; тест числа колонок всех таблиц.
+- **R2-4.** `_eff_role_v3`: теги `solution`/`check`/`discussion` важнее любой роли (включая `starter`);
+  `_check_leaks_v3` пропускает только code-преамбулу с тегом `tool` и включает остальные task/starter в G.
+  Добавлены N7 (три тега при `role=starter`) и N8 (число эталона в code `role=task` без тега `tool` → BuildError).
+- **R2-5.** Восстановлены ассерты старого `test_ENV34c_p1` (таблица ниже).
+- **R2-6.** `_check_v3_practice`: `solution == cases` по числу case-открывателей teacher; student-заглушек `2·cases`;
+  тестовая фикстура N6 обновлена (5 case + 5 solution + 10 placeholder).
+- **R2-7.** Убраны «выходят на …»/«держит уровень» (K2.md, K2.arrive, rubrics/validate.md, solution/K3.py);
+  `; В этих данных` → `; в этих данных` (и `— в этих данных` в K1.discussion); p1-15 reached дополнен условием
+  «при росте дисперсии с абсолютной величиной X»; README — «новое организационное число».
+- **R2-8.** В `text/I.md` добавлена фраза о том, что «Проверки» — проверки эталонного решения преподавателя, ключей
+  у студента нет; follow-up — подсказка для формулировки, не зачитывается — в шаблоне `tickets/README.md` и в
+  `assessment.md` (раздел T, ADR 0051 D4).
+- **R2-9.** One-pager `specs/P1-01-format.md` переписан: «П1 — полноценно оцениваемая практика», обе таблицы C/V,
+  примеры S (100/50/0 и T=2,C=1,V=2 → 77.5), пути к копиям сборки в `reports-local/p1-01-format-preview/`
+  (`student-practice.ipynb`, `teacher-practice.ipynb`, `tickets.md`, `assessment.md`), оговорка о статическом
+  follow-up; пункт про review-JSON убран из «На аппрув».
+- **R2-10.** В `IMPROVEMENT-BACKLOG.md` добавлена долговая запись **R2-13** (reader-export практик отдаёт
+  teacher-ноутбук, `export.py:1013`; при возобновлении публикации — student и review-sha). Код `export.py` не менялся.
+
+**Таблица восстановленных ассертов (R2-5):**
+
+| Старый ассерт `test_ENV34c_p1` | Где восстановлен |
+|---|---|
+| `student/data` = ровно 4 файла, нет `truth.json` | `test_i7_student_notebook_structure`: `assignments.csv`, `orders.csv`, `plan.json`, `sessions.csv`; `truth.json` отсутствует |
+| маркеры решений `rev_sess_se_delta` / `picture_table` / `library_table` отсутствуют в коде student | там же: в student-коде нет ни одного; дополнительно контроль — все три есть в teacher-коде |
+| `inputs` шагов ⊆ id блоков ∪ `needs` (или пусто) | `test_p1_v3_layout`: то же условие для каждого из 5 шагов |
+| `test_discussion_follows_declared_expectation` (A/B-ветвление в разборе) | обновлён под R2-2: вердикт ключа = `[expect]`; ни одна из 8 ветвящихся фраз не осталась в markdown |
+
+**Проверки раунда 2.** `compose` → 11 блоков; `validate --all --strict` — 7/7 OK, 0 ошибок/предупреждений;
+`build p1-clt-delta-ecom` → teacher 34 / student 24, 85 чисел, seed 5100; `export --out practice-kit/out/_export_coder_r2`
+→ **rc 0** (stdout `OK … предметов 33, файлов 1735, практик 7, коммит 1542b95b9387`; в stderr — штатная ИНФО ENV-55);
+`tests/test_ENV34c_p1.py` + `tests/test_P1_01_tickets.py` → **36 passed**; `tests/test_ENV34a.py -m "not slow"` →
+**91 passed, 1 deselected**. Новые SHA: teacher `1df35a5e382e4b5330e668301c71aed62146377de2f2afe6acfb110a2499bb02`,
+student `1d038aa82e7a71e07744c997180b702ca8b5bbb5f8b0f4621f687fce105673f2`; review-sha обновлён,
+`reviewer` оставлен нейтральным (PASS не ставился). `test_ENV34e`/`test_ENV55` не перезапускались — тестеру.
 
 ## Что осталось
 

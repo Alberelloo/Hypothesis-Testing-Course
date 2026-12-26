@@ -105,16 +105,23 @@ def _eff_role(cell, role):
 
 
 def _eff_role_v3(cell, role):
-    """Роль ячейки /3: тег `solution`/`check` равнозначен роли — даже если в metadata указан task."""
+    """Роль ячейки /3: тег `solution`/`check`/`discussion` равнозначен роли — при любой роли metadata."""
     tags = (cell.get('metadata') or {}).get('tags') or []
+    if 'solution' in tags:
+        return 'solution'
+    if 'check' in tags:
+        return 'check'
+    if 'discussion' in tags:
+        return 'discussion'
     if role in ('solution', 'check', 'discussion'):
         return role
-    if role is None or role == 'task':
-        if 'solution' in tags:
-            return 'solution'
-        if 'check' in tags:
-            return 'check'
     return role if role is not None else 'task'
+
+
+def _is_tool_preamble(cell):
+    """Преамбула инструментов: code-ячейка с тегом `tool` — единственное исключение C.1 в /3."""
+    tags = (cell.get('metadata') or {}).get('tags') or []
+    return cell.get('cell_type') == 'code' and 'tool' in tags
 
 
 def _minutes_split(phases):
@@ -792,9 +799,8 @@ def _check_leaks_v3(nb, analysis, key_dir=None):
         if analysis['cell_phase'][i] is None or i in removed:
             continue
         role = analysis['cell_prole'][i]
-        # Справочные ячейки — markdown-блоки метода/инструмента; преамбула инструментов задача-код
-        # (в /2 она жила в self-фазе и в C.1 не входила). Её числа даны студенту и эталоном не являются.
-        if role is None or (role == 'task' and cell.get('cell_type') == 'markdown'):
+        # G — открыватели и справочные task/starter-ячейки; пропускается только преамбула инструментов.
+        if role is None or (role in ('task', 'starter') and not _is_tool_preamble(cell)):
             for _, v, u, _ in _iter_numbers(_normalize(''.join(cell.get('source', [])))):
                 G.append((v, u, i, False))
             for _, v, u, _ in _iter_numbers(_normalize(_cell_output_text(cell))):
@@ -803,9 +809,8 @@ def _check_leaks_v3(nb, analysis, key_dir=None):
     for i, cell in enumerate(cells):
         if analysis['cell_phase'][i] is None or i in removed:
             continue
-        role = analysis['cell_prole'][i]
-        if role == 'task' and cell.get('cell_type') == 'code':
-            continue          # преамбула инструментов: её код и числа студент получает как есть
+        if _is_tool_preamble(cell):
+            continue          # только преамбула инструментов: её код и числа студент получает как есть
         cid = cell.get('id') or f'index {i}'
         marker = _answer_marker(cell)
         if marker:

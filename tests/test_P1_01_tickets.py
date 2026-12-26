@@ -3,6 +3,7 @@ import re
 import shutil
 import sys
 import tomllib
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -132,6 +133,60 @@ def test_render_tickets_md_and_validate():
     assert md.count("| Уровень | Критерий |") == 30
     report = V.validate(SKEL)
     assert report.errors == [] and report.warnings == []
+
+
+def _table_columns(line):
+    """Число колонок markdown-строки таблицы: считаются только неэкранированные `|`."""
+    parts = re.split(r"(?<!\\)\|", line.strip())
+    return len(parts) - 2
+
+
+def test_r2_3_tickets_md_tables_have_two_columns():
+    """R2-3/N9: все таблицы tickets.md — ровно две колонки; p1-02 без сырого `|`; рендер экранирует."""
+    doc = _doc()
+    by_id = {c["id"]: c for c in doc["ticket"]}
+    assert "|" not in by_id["p1-02"]["criteria"]["reached"]
+    assert "равномерную сходимость эмпирической функции распределения к истинной" in \
+        by_id["p1-02"]["criteria"]["reached"]
+    md = B.render_tickets_md(doc)
+    tlines = [l for l in md.splitlines() if l.lstrip().startswith("|")]
+    assert len(tlines) == 30 * 5                       # шапка, разделитель и 3 строки уровней на карточку
+    assert all(_table_columns(l) == 2 for l in tlines), [l for l in tlines if _table_columns(l) != 2]
+    # рендер экранирует `|`, если он всё же пришёл (валидатор такие данные не пропустит)
+    bad = json.loads(json.dumps(doc))
+    bad["ticket"][0]["question"] += " a | b"
+    escaped = B.render_tickets_md(bad)
+    assert "a \\| b" in escaped
+    assert all(_table_columns(l) == 2 for l in escaped.splitlines() if l.lstrip().startswith("|"))
+
+
+def test_r2_3_tickets_validator_forbids_pipe_and_newline(tmp_path):
+    """R2-3/N9: сырой `|` и перевод строки в question/followup/criteria — ошибка валидатора."""
+    for name, mutate, needle in (
+        ("pipe", lambda t: re.sub(r"(?m)^question = '([^']*)'$",
+                                   lambda m: m.group(0)[:-1] + " |'", t, count=1), "символ |"),
+        ("newline", lambda t: re.sub(
+            r"(?m)^question = '([^']*)'$",
+            lambda m: "question = '''" + m.group(1) + "\nвторая строка'''", t, count=1), "перевод строки"),
+    ):
+        copy = tmp_path / name / "p1-clt-delta"
+        shutil.copytree(SKEL, copy)
+        p = copy / "tickets.toml"
+        new = mutate(p.read_text(encoding="utf-8"))
+        assert new != p.read_text(encoding="utf-8")
+        p.write_text(new, encoding="utf-8")
+        r = V.validate(copy)
+        assert any(needle in i.reason for i in r.errors), (name, [i.reason for i in r.errors])
+
+
+def test_r2_7_wording_is_uniform():
+    """R2-7: нет «выходят на …»/«держит уровень»; p1-15 reached — про рост дисперсии с величиной X."""
+    for path in sorted((SKEL).rglob("*")):
+        if path.is_file():
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            assert "выходят на" not in text and "держит уровень" not in text, path
+    by_id = {c["id"]: c for c in _doc()["ticket"]}
+    assert "при росте дисперсии с абсолютной величиной X" in by_id["p1-15"]["criteria"]["reached"]
 
 
 def test_n3_tickets_negative(tmp_path):

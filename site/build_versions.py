@@ -155,7 +155,7 @@ def _check_outputs(student: Path, teacher: Path) -> None:
 
 
 def _check_v3_practice(name: str, base: Path, student: Path, teacher: Path) -> None:
-    """Предохранители /3: student без эталонов/рубрик; teacher — ровно пять решений; банк и оценивание на месте."""
+    """Предохранители /3: student без эталонов/рубрик; teacher — solution по числу case-открывателей; банк на месте."""
     sp = json.loads((base / "student" / "practice.ipynb").read_text(encoding="utf-8"))
     needles = ("Разбор эталона", "Рубрика шага", "РАБОТА ГРУППЫ", "Ответ группы", "Достигнут")
     for cell in sp["cells"]:
@@ -172,10 +172,19 @@ def _check_v3_practice(name: str, base: Path, student: Path, teacher: Path) -> N
                 raise SystemExit(f"{base}/student: в student-ноутбуке строка «{needle}»")
 
     tp = json.loads((base / "teacher" / "practice.ipynb").read_text(encoding="utf-8"))
+    # Для распространения /3 на другие практики: не жёсткая пятёрка, а число case-открывателей.
+    cases = sum(1 for cell in tp["cells"]
+                if (cell.get("metadata", {}).get("practice", {}) or {}).get("kind") == "case")
+    if cases < 1:
+        raise SystemExit(f"{base}/teacher: нет ни одного case-открывателя")
     solutions = sum(1 for cell in tp["cells"]
-                    if (cell.get("metadata", {}).get("practice", {}) or {}).get("role") == "solution")
-    if solutions != 5:
-        raise SystemExit(f"{base}/teacher: solution-ячеек {solutions}, а нужно 5")
+                    if (cell.get("metadata", {}).get("practice", {}) or {}).get("role") == "solution"
+                    or "solution" in (cell.get("metadata", {}).get("tags") or []))
+    if solutions != cases:
+        raise SystemExit(f"{base}/teacher: solution-ячеек {solutions}, а case-открывателей {cases}")
+    stubs = sum(1 for cell in sp["cells"] if "placeholder" in (cell.get("metadata", {}).get("tags") or []))
+    if stubs != 2 * cases:
+        raise SystemExit(f"{base}/student: заглушек {stubs}, а нужно {2 * cases} (2 на case)")
     tfile = teacher / "tickets" / f"{name}.toml"
     if not tfile.is_file():
         raise SystemExit(f"{tfile}: нет банка билетов /3")

@@ -366,6 +366,13 @@ class _Skeleton:
         """`tickets.toml` формата practice-tickets/1 (ADR 0051 D4): 30 карточек, критерии 0/1/2."""
         def bad(reason, line=None):
             self.rep.error(path, reason, line)
+
+        def text_problem(value):
+            if "|" in value:
+                return "символ | ломает markdown-таблицу tickets.md; перепишите словами"
+            if "\n" in value or "\r" in value:
+                return "перевод строки недопустим в поле карточки"
+            return None
         try:
             doc = tomllib.loads(path.read_text(encoding="utf-8"))
         except (tomllib.TOMLDecodeError, UnicodeDecodeError, OSError) as exc:
@@ -424,6 +431,10 @@ class _Skeleton:
             for field in ("question", "followup"):
                 if not _text(card.get(field)):
                     bad(f"{where}: {field} — непустая строка")
+                else:
+                    problem = text_problem(card[field])
+                    if problem:
+                        bad(f"{where}: {field} — {problem}")
             crit = card.get("criteria")
             if not isinstance(crit, dict):
                 bad(f"{where}: [ticket.criteria] — таблица")
@@ -439,6 +450,9 @@ class _Skeleton:
                 if not _text(crit.get(field)):
                     bad(f"{where}: criteria.{field} — непустая строка")
                 else:
+                    problem = text_problem(crit[field])
+                    if problem:
+                        bad(f"{where}: criteria.{field} — {problem}")
                     bad_num = self._bad_number(crit[field], org=True)
                     if bad_num is not None:
                         bad(f"{where}: criteria.{field} — число «{bad_num[0]}» вне ORG_CONSTANTS")

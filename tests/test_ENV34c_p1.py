@@ -88,6 +88,7 @@ def test_p1_v3_layout():
     assert set(skel["needs"]) == {"unit", "session", "order", "metric_primary", "metric_secondary",
                                   "table_assign", "table_events", "table_orders"}
     blocks = skel["block"]
+    by_id = {b["id"]: b for b in blocks}
     seq = [b.get("kind") or b.get("role") for b in blocks]
     assert seq == ["brief", "ticket", "method", "method", "method", "tool", "tool",
                    "case", "case", "case", "case", "case", "submission"]
@@ -108,6 +109,7 @@ def test_p1_v3_layout():
         assert len(st["visualize"]) >= 90 and len(st["arrive"]) >= 200, bid
         assert len(st["student_decides"]) >= 3 and len(st["allowed_approaches"]) >= 2, bid
         assert len(st["machine_checks"]) >= 2 and len(st["forbidden"]) >= 3, bid
+        assert st["inputs"] == [] or set(st["inputs"]) <= (set(by_id) | set(skel["needs"])), bid
         for key in ("rubric", "solution", "check"):
             assert (SKEL / st[key]).is_file(), (bid, key, st[key])
         rubric = (SKEL / st["rubric"]).read_text(encoding="utf-8")
@@ -402,6 +404,16 @@ def test_i7_student_notebook_structure(kit):
     assert sum(1 for c in st if c["cell_type"] == "markdown"
                and c.get("metadata", {}).get("practice", {}).get("role") == "task"
                and "placeholder" not in (c.get("metadata", {}).get("tags") or [])) == 5
+    # student/data: ровно четыре файла и ни одного truth.json
+    data_names = sorted(p.name for p in (kit["out"] / "student" / "data").iterdir())
+    assert data_names == ["assignments.csv", "orders.csv", "plan.json", "sessions.csv"]
+    assert not (kit["out"] / "student" / "data" / "truth.json").exists()
+    # маркеры кода решений: есть в teacher-коде и отсутствуют в коде student
+    markers = ("rev_sess_se_delta", "picture_table", "library_table")
+    tcode = [c for c in kit["nb"]["cells"] if c["cell_type"] == "code"]
+    for marker in markers:
+        assert any(marker in _src(c) for c in tcode), marker
+    assert not any(marker in _src(c) for c in st if c["cell_type"] == "code" for marker in markers)
     # C.1/C.2: student принимается теми же детекторами (сборка уже прошла; повторяем явно)
     env = S.env_practice()
     analysis = env.analyze_practice(kit["nb"])
@@ -504,15 +516,14 @@ def test_env135_replaced_number_turns_red(kit):
 
 
 def test_discussion_follows_declared_expectation(kit):
-    """Разбор ветвится только по объявленному [expect]: в разборе решения выбранные фразы, а не противоположные."""
+    """Вердикт ключа соответствует [expect]; ветвление A/B убрано из K3-разбора (R2-2) — его фраз нет в md."""
     case = tomllib.loads((KIT / "cases" / CASE / "case.toml").read_text(encoding="utf-8"))
     verdict = kit["truth"]["verdict"]
     assert (verdict["primary_significant"], verdict["guard_harm_detected"], verdict["ni_proven"]) == (
         case["expect"]["primary_significant"], case["expect"]["guard_harm_detected"], case["expect"]["ni_proven"])
     md = "\n".join(_src(c) for c in kit["nb"]["cells"] if c["cell_type"] == "markdown")
-    for phrase in ("if_primary_significant", "if_harm_missed", "if_ni_proven", "next_step_rollout"):
-        assert case["context"][phrase] in md, phrase
-    for phrase in ("if_primary_missed", "if_harm_detected", "if_ni_failed", "next_step_hold"):
+    for phrase in ("if_primary_significant", "if_harm_missed", "if_ni_proven", "next_step_rollout",
+                   "if_primary_missed", "if_harm_detected", "if_ni_failed", "next_step_hold"):
         assert case["context"][phrase] not in md, phrase
 
 
@@ -607,9 +618,11 @@ def _fake_versions_tree(tmp_path):
         (base / "teacher").mkdir()
         if n == 1:
             (base / "student" / "practice.ipynb").write_text(
-                json.dumps({"cells": [{"cell_type": "markdown", "source": "ok"}]}), encoding="utf-8")
-            (base / "teacher" / "practice.ipynb").write_text(json.dumps({"cells": [
-                {"metadata": {"practice": {"role": "solution"}}}] * 5}), encoding="utf-8")
+                json.dumps({"cells": [{"cell_type": "markdown", "source": "ok"}] * 1
+                                     + [{"metadata": {"tags": ["placeholder"]}}] * 10}), encoding="utf-8")
+            (base / "teacher" / "practice.ipynb").write_text(json.dumps({"cells":
+                [{"metadata": {"practice": {"kind": "case"}}}] * 5
+                + [{"metadata": {"practice": {"role": "solution"}}}] * 5}), encoding="utf-8")
             (base / "teacher" / "manifest.json").write_text(
                 json.dumps({"skeleton": {"schema": "practice-skeleton/3"}}), encoding="utf-8")
             (base / "teacher" / "tickets.md").write_text("ok\n", encoding="utf-8")
@@ -634,3 +647,83 @@ def test_n6_build_versions_outputs_guard(tmp_path):
     path.write_text(json.dumps(nb), encoding="utf-8")
     with pytest.raises(SystemExit):
         bv._check_outputs(student, teacher)
+
+
+@pytest.mark.parametrize("tag", ["solution", "check", "discussion"])
+def test_n7_v3_tag_removes_cell_regardless_of_role(kit, tag):
+    """N7: тег solution/check/discussion удаляет ячейку и при role = starter (латентный пробел R2-4)."""
+    env = S.env_practice()
+    nb = json.loads(json.dumps(kit["nb"]))
+    k1 = next(i for i, c in enumerate(nb["cells"])
+              if c.get("metadata", {}).get("practice", {}).get("id") == "K1")
+    nb["cells"].insert(k1 + 2, {"cell_type": "code", "id": "n7-tagged", "execution_count": None,
+                                "metadata": {"practice": {"role": "starter"}, "tags": [tag]},
+                                "outputs": [], "source": "print(1)\n"})
+    analysis = env.analyze_practice(nb)
+    idx = next(i for i, c in enumerate(nb["cells"]) if c.get("id") == "n7-tagged")
+    assert idx in analysis["removed"], tag
+    student, _report = env.student_notebook(nb)
+    assert all(c.get("id") != "n7-tagged" for c in student["cells"])
+
+
+def test_n8_v3_c1_checks_code_task_not_tool_preamble(kit):
+    """N8: число эталона в code-ячейке role=task без тега tool — BuildError; пропуск только преамбулы."""
+    env = S.env_practice()
+    nb = json.loads(json.dumps(kit["nb"]))
+    nb["cells"].append({"cell_type": "code", "id": "n8-code-task", "execution_count": None,
+                        "metadata": {"practice": {"role": "task"}, "tags": []},
+                        "outputs": [], "source": "leaked = 3083.85\n"})
+    analysis = env.analyze_practice(nb)
+    with pytest.raises(env.BuildError, match="утечка эталона"):
+        env.check_student(nb, analysis, key_dir=kit["out"] / "data")
+
+
+def test_r2_1_assessment_v_rule_unique_for_all_81_vectors():
+    """R2-1: V-таблица assessment.md неоднозначна не бывает — для всех 3^4 векторов ровно один уровень."""
+    from itertools import product
+    text = (SKEL / "assessment.md").read_text(encoding="utf-8")
+    vpart = text.split("## V — голос")[1]
+    assert "| 2 | нет нулей и не более одной единицы |" in vpart
+    assert "| 1 | иначе, если нулей не больше одного |" in vpart
+    assert "| 0 | иначе |" in vpart
+
+    def v_level(vec):
+        zeros = vec.count(0)
+        units = vec.count(1)
+        if zeros == 0 and units <= 1:
+            return 2
+        if zeros <= 1:
+            return 1
+        return 0
+
+    seen = set()
+    for vec in product((0, 1, 2), repeat=4):
+        level = v_level(vec)
+        assert level in (0, 1, 2)
+        seen.add(level)
+    assert seen == {0, 1, 2}
+    # спорный вектор: два нуля и две единицы даёт ровно 0
+    assert v_level((0, 0, 1, 1)) == 0
+
+
+def test_n10_k3_discussion_is_about_library_not_ab_verdict(kit):
+    """N10: K3.discussion не содержит выводов A/B по case.expect и case.next_step; контекст-блоки прежние."""
+    templates = tomllib.loads((KIT / "cases" / CASE / "llm" / "templates.toml").read_text(encoding="utf-8"))
+    by_id = {b["id"]: b["text"] for b in templates["block"]}
+    k3 = by_id["K3.discussion"]
+    for placeholder in ("{{case.expect_primary}}", "{{case.expect_guard}}", "{{case.expect_ni}}",
+                        "{{case.next_step}}"):
+        assert placeholder not in k3, placeholder
+    assert "{{case.expect" not in k3
+    assert "пересчитать карту покрытия при смене метрики" in k3
+    skel = tomllib.loads((SKEL / "skeleton.toml").read_text(encoding="utf-8"))
+    assert set(by_id) == set(skel["context_blocks"])
+    assert "{{case.next_step}}" not in k3 and "{{case.expect" not in k3
+    # в собранной teacher-версии разбор K3 не содержит значений A/B-ветвления
+    cells = kit["nb"]["cells"]
+    k3_start = next(i for i, c in enumerate(cells)
+                    if c.get("metadata", {}).get("practice", {}).get("id") == "K3")
+    disc = _src(cells[k3_start + 4])
+    case = tomllib.loads((KIT / "cases" / CASE / "case.toml").read_text(encoding="utf-8"))
+    for key in ("if_primary_significant", "if_harm_missed", "if_ni_proven", "next_step_rollout"):
+        assert case["context"][key] not in disc, key
