@@ -52,6 +52,7 @@ HEAD источника, `kit_sha256` — sha256 конкатенации `<пу
 """
 import argparse
 import ast
+import contextlib
 import hashlib
 import json
 import re
@@ -907,7 +908,24 @@ def _export_item(item, files):
     return out
 
 
-def export(out, config_path=CONFIG, warn=_warn):
+def _build_scratch(case, version, work_root):
+    """Каталог под временную сборку практики.
+
+    На Linux по умолчанию это обычный TemporaryDirectory. В Windows-песочнице Python не может
+    создать вложенный каталог внутри TemporaryDirectory, поэтому сборка может передать свой
+    work_root (например, site_out/.../.work/export-tmp) — обычный каталог, созданный Path.mkdir.
+    """
+    if work_root is None:
+        return tempfile.TemporaryDirectory(prefix="practice-kit-export-")
+    path = Path(work_root) / f"{case}@{version}"
+    if path.exists():
+        import shutil
+        shutil.rmtree(path)
+    path.mkdir(parents=True)
+    return contextlib.nullcontext(path)
+
+
+def export(out, config_path=CONFIG, warn=_warn, work_root=None):
     """Собирает репозиторий читки в `out` (несуществующий или пустой каталог). Возвращает сводку."""
     out = Path(out)
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
@@ -983,7 +1001,7 @@ def export(out, config_path=CONFIG, warn=_warn):
 
     for lid, case, version in rows:
         review = _load_review(case, version)
-        with tempfile.TemporaryDirectory(prefix="practice-kit-export-") as tmp:
+        with _build_scratch(case, version, work_root) as tmp:
             try:
                 summary = B.build(case, out=Path(tmp) / f"{case}@{version}", reviewer=review["reviewer"])
             except ExportError:
@@ -1097,9 +1115,11 @@ def cli_export(argv=None):
     parser = argparse.ArgumentParser(prog="practice_kit export",
                                      description="Собрать репозиторий читки по practice-kit/export.toml (course-export/2).")
     parser.add_argument("--out", required=True, help="несуществующий или пустой каталог репозитория читки")
+    parser.add_argument("--work-root", default=None,
+                        help="каталог для временных сборок (опционально; например, для песочницы Windows)")
     args = parser.parse_args(argv)
     try:
-        summary = export(args.out, warn=_warn)
+        summary = export(args.out, warn=_warn, work_root=args.work_root)
     except ExportError as exc:
         print(f"ОШИБКА ЭКСПОРТА {exc}", file=sys.stderr)
         return 1

@@ -152,7 +152,8 @@ def main(argv: list[str] | None = None) -> int:
     reader = work / "reader-export"
     work.mkdir(parents=True)
 
-    _run([sys.executable, "-m", "practice_kit", "export", "--out", str(reader)])
+    _run([sys.executable, "-m", "practice_kit", "export", "--out", str(reader),
+          "--work-root", str(work / "export-tmp")])
 
     builds: dict[str, Path] = {}
     for row in _practice_rows():
