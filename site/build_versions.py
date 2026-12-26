@@ -81,7 +81,7 @@ def _assemble_teacher(reader: Path, builds: dict[str, Path], teacher: Path) -> N
     _replace_dir(teacher)
     shutil.copytree(reader / "lectures", teacher / "lectures")
     shutil.copy2(TEMPLATES / "teacher" / "README.md", teacher / "README.md")
-    shutil.copy2(TEMPLATES / "student" / "lectures_README.md", teacher / "lectures" / "README.md")
+    shutil.copy2(TEMPLATES / "teacher" / "lectures_README.md", teacher / "lectures" / "README.md")
 
     practices = teacher / "practices"
     practices.mkdir()
