@@ -26,9 +26,16 @@ def test_l01_self_check_removed():
 def test_li_with_katex_markers_are_inside_scroll_container():
     css = CSS.read_text(encoding="utf-8")
     rule = (
-        ".read .markdown li:has(.katex):not(:has(.katex-display)) "
+        ".read .markdown li:has(.katex):not(:has(.katex-display)):not(:has(> p)) "
         "{ list-style-position: inside; }"
     )
     assert rule in css
+    # loose-списки (<li><p>…): не делаем сам li scroll-контейнером, иначе «inside» ломает
+    # блочный пункт (номер уезжает на отдельную строку / теряется). Скроллится p, маркер — outside.
+    loose_rule = (
+        ".read .markdown li:has(> p):has(.katex):not(:has(.katex-display)) "
+        "{ overflow: visible; list-style-position: outside; }"
+    )
+    assert loose_rule in css
     # исходное правило горизонтального скролла сохранено
     assert ".read .markdown li:has(.katex):not(:has(.katex-display)) { overflow-x: auto; overflow-y: hidden; }" in css
