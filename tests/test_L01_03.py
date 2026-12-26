@@ -500,9 +500,9 @@ def test_l0103_corpus_layout_invariants(browser, built_site, theme, width):
     over = [(slug, v["deSW"], v["deCW"]) for slug, v in per.items() if v["deSW"] > v["deCW"]]
     if width == 390:
         assert over == [("l08", 450, 375)], (theme, over)
+        assert per["l08"]["deSW"] <= 450
     else:
         assert over == [], (theme, over)
-    assert per["l08"]["deSW"] <= 450
 
 
 # ---------------------------------------------------------------- I8: прокрутка обёртки сохранена

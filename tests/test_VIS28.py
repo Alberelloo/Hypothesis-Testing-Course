@@ -573,13 +573,15 @@ def test_vis200_scope_diff_and_frozen_bytes():
     assert math01_c and (ENV / "css" / "app.css").read_bytes() == math01_c, \
         "env/css/app.css изменён после L01-03"
     cur_c = end_c_bytes.decode("utf-8")   # структурные проверки VIS-28 — по снимку END28
-    assert base_c.count(CSS_RULE) == 0 and cur_c.count(CSS_RULE) == 1
+    # Исторический снимок END28 проверяется прежним правилом VIS-28, а не текущим CSS_RULE L01-03.
+    hist_rule = ".read .markdown li:has(.katex):not(:has(.katex-display)) { overflow-x: auto; overflow-y: hidden; }"
+    assert base_c.count(hist_rule) == 0 and cur_c.count(hist_rule) == 1
     i = base_c.index(CSS_ANCHOR) + len(CSS_ANCHOR)
     j = cur_c.index(CSS_ANCHOR) + len(CSS_ANCHOR)
     assert cur_c[:j] == base_c[:i] and cur_c.endswith(base_c[i:])
     ins = cur_c[j:len(cur_c) - len(base_c[i:])]
-    assert ins.count("{") == 1 and ins.count("}") == 1 and CSS_RULE in ins
-    assert ins.strip().startswith("/* VIS-28") and ins.strip().endswith(CSS_RULE)
+    assert ins.count("{") == 1 and ins.count("}") == 1 and hist_rule in ins
+    assert ins.strip().startswith("/* VIS-28") and ins.strip().endswith(hist_rule)
     assert "\n@media" not in ins
 
     # test_ENV66.py: только две строки-пина (+ комментарии) — 4 строки диффа (в диапазоне VIS-28)
