@@ -35,7 +35,8 @@
   `VERSIONS_TOKEN`). Скрипт клонирует target main, заменяет всё дерево на экспорт и делает обычный
   commit + push поверх текущей истории (без force-push).
 - Workflow: `.github/workflows/publish_versions.yml` на `push` в `main` и `workflow_dispatch`.
-  Зависимости раннера: Python 3.12, numpy 2.5.5, pandas 3.1.1 (как в тестовом окружении).
+  Зависимости раннера: Python 3.12, numpy 2.5.5, pandas 3.1.1, scipy 1.18.1, matplotlib 3.10.9
+  (как в тестовом окружении).
 - Старый `.github/workflows/pages.yml` удалён: публичный reader больше не содержит `export.json`,
   на который он опирался, а сайт сейчас — статическая страница-указатель на `gh-pages`. Код `site/`
   остаётся в исходнике; лекционный лендинг при необходимости собирается заново отдельной задачей.

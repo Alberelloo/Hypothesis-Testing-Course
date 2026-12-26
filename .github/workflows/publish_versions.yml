@@ -34,9 +34,9 @@ jobs:
         with:
           python-version: "3.12"
 
-      # practice_kit.build считает данные и проверяет числа: нужны только numpy и pandas.
+      # practice_kit.build считает данные, scipy и matplotlib нужны коду практик.
       - name: Зависимости сборки
-        run: python -m pip install --disable-pip-version-check "numpy==2.5.5" "pandas==3.1.1"
+        run: python -m pip install --disable-pip-version-check "numpy==2.5.5" "pandas==3.1.1" "scipy==1.18.1" "matplotlib==3.10.9"
 
       - name: Собрать student и teacher экспорты
         run: python site/build_versions.py --out site_out/build-versions
