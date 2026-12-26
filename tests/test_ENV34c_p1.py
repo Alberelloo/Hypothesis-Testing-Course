@@ -583,3 +583,54 @@ def test_n5_org_numbers_and_build_stage(kit, tmp_path):
     rows = {row["key"]: row for row in kit["numbers"]}
     with pytest.raises(B.BuildError, match="ENV-135"):
         B.check_markdown(cells, rows, ALLOWED)
+
+
+def _fake_versions_tree(tmp_path):
+    """Минимальное дерево для `build_versions._check_outputs`: p1 — /3, p2–p7 — /2."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("build_versions_p101", ROOT / "site" / "build_versions.py")
+    bv = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bv)
+
+    student, teacher = tmp_path / "student", tmp_path / "teacher"
+    student.mkdir()
+    teacher.mkdir()
+    for root in (student, teacher):
+        (root / "README.md").write_text("ok\n", encoding="utf-8")
+        (root / "lectures" / "01. Тест").mkdir(parents=True)
+    for name in ("practices", "tickets", "voice", "assessment"):
+        (teacher / name).mkdir()
+    for n in range(1, 8):
+        base = teacher / "practices" / f"p{n}"
+        (base / "student").mkdir(parents=True)
+        (base / "teacher").mkdir()
+        if n == 1:
+            (base / "student" / "practice.ipynb").write_text(
+                json.dumps({"cells": [{"cell_type": "markdown", "source": "ok"}]}), encoding="utf-8")
+            (base / "teacher" / "practice.ipynb").write_text(json.dumps({"cells": [
+                {"metadata": {"practice": {"role": "solution"}}}] * 5}), encoding="utf-8")
+            (base / "teacher" / "manifest.json").write_text(
+                json.dumps({"skeleton": {"schema": "practice-skeleton/3"}}), encoding="utf-8")
+            (base / "teacher" / "tickets.md").write_text("ok\n", encoding="utf-8")
+            (base / "teacher" / "assessment.md").write_text("ok\n", encoding="utf-8")
+            (teacher / "tickets" / "p1.toml").write_text(
+                "schema = 'practice-tickets/1'\n" + "[[ticket]]\n" * 30, encoding="utf-8")
+        else:
+            (base / "student" / "practice.ipynb").write_text('{"cells": []}', encoding="utf-8")
+            (base / "teacher" / "practice.ipynb").write_text('{"cells": []}', encoding="utf-8")
+            (base / "teacher" / "manifest.json").write_text(
+                json.dumps({"skeleton": {"schema": "practice-skeleton/2"}}), encoding="utf-8")
+    return bv, student, teacher
+
+
+def test_n6_build_versions_outputs_guard(tmp_path):
+    """N6: `_check_outputs` зелёный на согласованном дереве; student с тегом solution — SystemExit."""
+    bv, student, teacher = _fake_versions_tree(tmp_path)
+    bv._check_outputs(student, teacher)                          # контроль: согласованное дерево проходит
+    path = teacher / "practices" / "p1" / "student" / "practice.ipynb"
+    nb = json.loads(path.read_text(encoding="utf-8"))
+    nb["cells"].append({"cell_type": "code", "metadata": {"tags": ["solution"]}, "source": "x = 1"})
+    path.write_text(json.dumps(nb), encoding="utf-8")
+    with pytest.raises(SystemExit):
+        bv._check_outputs(student, teacher)

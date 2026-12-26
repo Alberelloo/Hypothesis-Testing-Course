@@ -109,6 +109,17 @@ def _assemble_teacher(reader: Path, builds: dict[str, Path], teacher: Path) -> N
     for name in ("assessment", "tickets"):
         shutil.copytree(TEMPLATES / "teacher" / name, teacher / name)
 
+    # Банк билетов /3 — в teacher/tickets/<slug>.toml: копия из сборки (та же, что в комплекте).
+    for row in _practice_rows():
+        lesson = str(row["lesson"])
+        case = str(row["case"])
+        version = int(row["version"])
+        slug = "p" + lesson.removeprefix("П").lower()
+        build = builds[f"{case}@{version}"]
+        manifest = json.loads((build / "manifest.json").read_text(encoding="utf-8"))
+        if manifest.get("skeleton", {}).get("schema") == "practice-skeleton/3":
+            shutil.copy2(build / "tickets.toml", teacher / "tickets" / f"{slug}.toml")
+
 
 def _check_outputs(student: Path, teacher: Path) -> None:
     for p in (student, teacher):
@@ -131,6 +142,9 @@ def _check_outputs(student: Path, teacher: Path) -> None:
         base = teacher / "practices" / name
         if not (base / "student" / "practice.ipynb").is_file() or not (base / "teacher" / "practice.ipynb").is_file():
             raise SystemExit(f"{base}: нет student/teacher practice.ipynb")
+        manifest = json.loads((base / "teacher" / "manifest.json").read_text(encoding="utf-8"))
+        if manifest.get("skeleton", {}).get("schema") == "practice-skeleton/3":
+            _check_v3_practice(name, base, student, teacher)
 
     for p in teacher.rglob("student"):
         if p.is_dir() and any(p.rglob("truth*")):
@@ -138,6 +152,39 @@ def _check_outputs(student: Path, teacher: Path) -> None:
     for bad in ("docs", "specs", "reports", "tests", ".dsh", "dsh", "practice-kit", "practice_kit", "IMPROVEMENT-BACKLOG.md", "MIGRATION.md"):
         if (teacher / bad).exists() or (student / bad).exists():
             raise SystemExit(f"в экспорт попал технический путь: {bad}")
+
+
+def _check_v3_practice(name: str, base: Path, student: Path, teacher: Path) -> None:
+    """Предохранители /3: student без эталонов/рубрик; teacher — ровно пять решений; банк и оценивание на месте."""
+    sp = json.loads((base / "student" / "practice.ipynb").read_text(encoding="utf-8"))
+    needles = ("Разбор эталона", "Рубрика шага", "РАБОТА ГРУППЫ", "Ответ группы", "Достигнут")
+    for cell in sp["cells"]:
+        md = cell.get("metadata") or {}
+        practice = md.get("practice") or {}
+        tags = md.get("tags") or []
+        if practice.get("role") in ("solution", "check", "discussion") \
+                or any(t in ("solution", "check", "discussion") for t in tags):
+            raise SystemExit(f"{base}/student: ячейка с ролью/тегом эталона {cell.get('id')}")
+        src = cell.get("source") or ""
+        text = src if isinstance(src, str) else "".join(src)
+        for needle in needles:
+            if needle in text:
+                raise SystemExit(f"{base}/student: в student-ноутбуке строка «{needle}»")
+
+    tp = json.loads((base / "teacher" / "practice.ipynb").read_text(encoding="utf-8"))
+    solutions = sum(1 for cell in tp["cells"]
+                    if (cell.get("metadata", {}).get("practice", {}) or {}).get("role") == "solution")
+    if solutions != 5:
+        raise SystemExit(f"{base}/teacher: solution-ячеек {solutions}, а нужно 5")
+    tfile = teacher / "tickets" / f"{name}.toml"
+    if not tfile.is_file():
+        raise SystemExit(f"{tfile}: нет банка билетов /3")
+    bank = tomllib.loads(tfile.read_text(encoding="utf-8"))
+    if not isinstance(bank.get("ticket"), list) or len(bank["ticket"]) != 30:
+        raise SystemExit(f"{tfile}: записей {len(bank.get('ticket') or [])}, а нужно 30")
+    for fname in ("tickets.md", "assessment.md"):
+        if not (base / "teacher" / fname).is_file():
+            raise SystemExit(f"{base}/teacher/{fname}: нет файла комплекта /3")
 
 
 def main(argv: list[str] | None = None) -> int:
