@@ -149,6 +149,13 @@ python site/publish_reader.py --export /tmp/aith-reader \
    `BuildError`. В манифесте: сид и его поиск, устойчивость на сидах, sha256 таблиц, ключа, реестра, ноутбуков
    и исходников, окружение (python, numpy, pandas), стадия text (провайдер, модель, хеш промпта) или `null`.
 
+**Контракт `/3` (P1, ADR 0056).** `practice-skeleton/3` — практика без фаз и минут: `brief → ticket → справочник →
+case × N → submission`. Открыватель — `{id, title, kind}` без `minutes`/`bank`; `ticket` несёт опорную лекцию
+(`ticket_lecture`, `ticket_order`), `case` — один шаг с прежними полями `step`. Эталоны, проверки, рубрики и разборы
+лежат только в Teacher-версии; студент получает на каждый `case` две пустые заглушки (`placeholder`). Комплект
+`/3` дополнительно содержит `tickets.toml` (банк `practice-tickets/1`), `tickets.md` (то же для чтения) и
+`assessment.md` (правило оценивания). В манифесте у `skeleton` есть `schema`.
+
 **Правило перегенерации.** После любого изменения `case.toml`, `domain.toml`, `skeleton.toml`, `llm/templates.toml`,
 `kit/enrich.py` или `kit/prompt.md` повторите `compose`: сборка сверяет хеши и останавливается с `BuildError`,
 если `blocks.json` устарел.
@@ -177,6 +184,10 @@ python site/publish_reader.py --export /tmp/aith-reader \
 и три файла — `rubrics/`, `solution/`, `check/`. Формула-функция — не шаг: она выдаётся блоком `role = "tool"`
 (готовый код) или упражнением `role = "exercise"` в `self` / `warmup`.
 
+В `/3` шаг живёт только в `case`; `checkpoint`/`self`/`minutes` к нему не относятся, `exercise` запрещён. Типы шагов
+и рубрика те же, а `step` у открывателя `case` обязателен. Minimal n / порог — не теорема: в текстах пишется
+«первая точка сетки, входящая в допуск», а не «выходит на уровень».
+
 ## Как добавить каркас
 
 1. Создайте `skeletons/<id>/skeleton.toml` (`id` = имя каталога) по образцу `skeletons/p2-checkout`.
@@ -188,6 +199,14 @@ python site/publish_reader.py --export /tmp/aith-reader \
 4. Перечислите в `needs` имена словаря домена, без которых шаги не собрать; в `allowed_constants` — константы
    метода, которые можно писать в текстах; в `requires` — коридоры кейса со ссылкой на источник.
 5. Прогоните валидатор. Ошибки — путь и причина.
+
+Каркас `/3` (сейчас — `p1-clt-delta`) собирается иначе: вверху `ticket_lecture` (две цифры, входит в `lectures`),
+`ticket_order`, `tickets = "tickets.toml"`, `assessment = "assessment.md"`; блоки открываются `brief` → `ticket` →
+`method`/`tool` → `case` × N → `submission`, без минут. `tickets.toml` — `schema = "practice-tickets/1"`, `lecture`,
+`practice`, `topics` и ровно 30 карточек `[[ticket]]` (`id` вида `p1-NN`, `topic`, `question`, `followup`,
+`[ticket.criteria]` → `not_reached`/`partial`/`reached`). Организационные числа текстов `brief`/`ticket`/`submission`,
+критериев билетов и `assessment.md` — только закрытый `schema.ORG_CONSTANTS` (плюс `allowed_constants`); новый
+организационное число — только с задачей. `{{n.*}}` в этих текстах запрещён, `{{case.brief}}` — только в `brief`.
 
 ## Чего в каркасе нет
 
@@ -212,6 +231,10 @@ python site/publish_reader.py --export /tmp/aith-reader \
   нет имён и сфер старых практик (`schema.LEGACY_CONTEXT`, список закрытый); плейсхолдеры разрешаются из реестра.
 - **Порядок:** `[self]… → warmup → intro → checkpoint × 3 → wrapup → [self]…`; сумма минут в аудитории
   + 30 = 90; при `hours = 3` self-фазы в сумме занимают 90 минут.
+- **`/3` (ADR 0056):** `brief` один и первый, `ticket` один (при `ticket-first` — второй), `case` ≥ 1 после билета,
+  `submission` один и последний; `minutes`/`bank` в открывателе — ошибка; `ticket_lecture` входит в `lectures`;
+  `tickets.toml` — ровно 30 карточек, темы из `topics`, `lecture`/`practice` совпадают с каркасом; `assessment.md`
+  непуст; файлы `tickets.toml`/`assessment.md` лежат в корне каркаса.
 
 Предупреждение (не ошибка): эталон — контракт без реализации. На сборке это обязано стать ошибкой (`--strict`).
 
