@@ -28,7 +28,7 @@ ADR48 = ROOT / 'docs' / 'decisions' / '0048-slide-rules.md'
 ENV01 = TESTS / 'test_ENV01.py'
 BASE_COMMIT = 'fcbfabb'      # коммит до спеки VIS-19 (границы §2)
 SPEC_COMMIT = '3595b99'      # коммит спеки VIS-19 (начало реализации)
-L0103 = '__L0103__'          # L01-03: снимок render.js с обёрткой li-scroll
+L0103 = '880a4212'          # L01-03: снимок render.js с обёрткой li-scroll
 COURSE = ROOT / '1. Дизайн и анализ экспериментов'
 
 SLIDE_BEGIN = '/* @slide:begin */'

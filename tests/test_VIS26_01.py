@@ -789,7 +789,7 @@ def test_vis196_01_boundaries():
     frozen = [x for x in frozen if x != 'site/build_site.py']
     # VIS-30: механизм only — env/build.py и env/js/deck.js; прочие замороженные пути — пусты
     # L01-03: css/render равны снимку L01-03; read/presenter остались на MATH-01.
-    L0103 = '__L0103__'
+    L0103 = '880a4212'
     _l0103_env = ('env/css/app.css', 'env/js/render.js')
     _math01_env = ('env/presenter.html', 'env/read.html')
     for _rel in _l0103_env:

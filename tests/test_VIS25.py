@@ -23,7 +23,7 @@ SPEC = ROOT / 'specs' / 'VIS-25.md'
 VIS25_BASE = '65f83cd'
 END28 = '76423b4'      # VIS-28: закрытие тестов (отчёт тестера); env/js/render.js и env/css/app.css изменены VIS-28
 MATH01 = 'a421bbd7'    # MATH-01: css/render/presenter/read изменены после VIS-28; снимок сверки — a421bbd7
-L0103 = '__L0103__'    # L01-03: css/render — скролл в обёртке li-scroll; отдельный снимок сверки
+L0103 = '880a4212'    # L01-03: css/render — скролл в обёртке li-scroll; отдельный снимок сверки
 VIS26_POST = 'd40d527cea8cb8498cc117157b2e09879031c2b7'   # VIS-26 пакет 1: перевыгонка l01, отчёт/baseline
 # VIS-28 (14e31fa) законно изменил эти замороженные для VIS-25 файлы; после END28 они заморожены (== снимок END28).
 VIS28_ENV_CHANGED = ('env/css/app.css', 'env/js/render.js')

@@ -29,7 +29,7 @@ ADR48 = ROOT / 'docs' / 'decisions' / '0048-slide-rules.md'
 ENV01 = TESTS / 'test_ENV01.py'
 BASE = '7df027d'   # закрытие VIS-19: база границ VIS-20 и байт-равенств
 SPEC = 'aadbfe4'   # коммит спеки VIS-20
-L0103 = '__L0103__'  # L01-03: снимок render.js с обёрткой li-scroll
+L0103 = '880a4212'  # L01-03: снимок render.js с обёрткой li-scroll
 
 PILOT_DECK = {'l02': 28, 'l16': 18}   # VIS-25: колода 02 по плану заказчика; VIS-26 (пакет 2): l16 18
 READING_PILOT = {'l02': 30, 'l16': 18}

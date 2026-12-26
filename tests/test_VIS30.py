@@ -683,7 +683,7 @@ def test_vis208_cascade_layers_boundaries(built_env):
     env_changed = sorted(x for x in _git('diff', '--name-only', 'dd16765', '--', 'env').splitlines() if x)
     # допускаются механизм/обвязка уже принятых задач: build.py + deck.js (VIS-30), css/render (L01-03),
     # presenter/read (MATH-01); каждый снимок узкий.
-    L0103 = '__L0103__'
+    L0103 = '880a4212'
     L0103_ENV = ('env/css/app.css', 'env/js/render.js')
     MATH01_ENV = ('env/presenter.html', 'env/read.html')
     assert set(env_changed) <= {'env/build.py', 'env/js/deck.js', *L0103_ENV, *MATH01_ENV}, env_changed

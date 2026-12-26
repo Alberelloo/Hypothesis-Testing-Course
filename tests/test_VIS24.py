@@ -45,7 +45,7 @@ ADR47 = ROOT / 'docs' / 'decisions' / '0047-visual-language.md'
 NB02_REL = '1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb'
 
 BASE = 'e0466f4e'     # база VIS-24 (HEAD на старте)
-L0103 = '__L0103__'   # L01-03: снимок render.js/app.css с обёрткой li-scroll
+L0103 = '880a4212'   # L01-03: снимок render.js/app.css с обёрткой li-scroll
 MIN_FONT = 13.0
 TOOL_SHA = '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
 VIS24_CELL_ID = 'JNAjYPDtFpqr'
