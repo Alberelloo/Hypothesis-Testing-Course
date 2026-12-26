@@ -1165,6 +1165,15 @@ ALLOWED_RX = [
     r"^tests/test_Q07\.py$",
 ]
 
+# L01-03: узкие пути задачи и уже принятых L01-01/02; литерал-реестр не меняется (append extension).
+ALLOWED_RX += [
+    r"^specs/L01-0[123].*\.md$",
+    r"^tests/test_L01_0[123].*\.py$",
+    r"^reports/.*L01-0[123].*\.md$",
+    r"^reports/cycles/L01-0[123]-.*\.json$",
+    r"^docs/decisions/0055-.*\.md$",
+]
+
 
 def test_ENV01E_diff_within_whitelist():
     base = _env_base()

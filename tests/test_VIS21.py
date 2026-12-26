@@ -890,6 +890,14 @@ ALLOWED_RX = [
     r'^specs/GIF-01\.md$', r'^reports/(coder|tester|reviewer)-GIF-01\.md$',
     r'^reports/cycles/GIF-01-.*\.json$', r'^1\. Дизайн и анализ экспериментов/(?:01|02|04)\.[^/]+/lecture\.ipynb$',
     r'^figures/l0[124]/manifest\.json$',
+    # L01-03: код, тесты, спека, ADR и отчёт задачи (узкие пути).
+    r'^specs/L01-0[123].*\.md$', r'^tests/test_L01_0[123].*\.py$',
+    r'^reports/.*L01-0[123].*\.md$', r'^reports/cycles/L01-0[123]-.*\.json$',
+    r'^docs/decisions/0055-.*\.md$',
+    r'^env/(?:build\.py|README\.md)$',
+    r'^docs/PROGRESS\.md$', r'^tests/(?:test_ENV08b|test_ENV57b|test_ENV26|test_ENV27|test_ENV23|'
+    r'test_ENV41|test_ENV44|test_ENV51|test_ENV57c|test_ENV20)\.py$',
+    r'^tests/test_VIS28\.py$',
 ]
 FROZEN_PATHS = [
     'figures/runner.py', 'figures/restyle.py', 'figures/restyle_gif.py', 'figures/fix_dark_svg.py',
@@ -912,12 +920,14 @@ def test_vis176_boundaries_only_vis21_paths():
     assert changed, 'дифф VIS-21 пуст'
     bad = [p for p in sorted(changed) if not any(re.match(rx, p) for rx in ALLOWED_RX)]
     assert bad == [], f'пути вне whitelist VIS-21: {bad}'
-    # MATH-01 (a421bbd7) законно изменил env/css/app.css и env/js/render.js: узкий допуск — равенство снимку MATH-01
-    MATH01_ENV = ('env/css/app.css', 'env/js/render.js')
-    assert not (changed & (set(FROZEN_PATHS) - set(MATH01_ENV))), \
-        sorted(changed & (set(FROZEN_PATHS) - set(MATH01_ENV)))
+    # L01-03: css/render равны снимку L01-03; read/presenter остались на снимке MATH-01.
+    L0103_ENV = ('env/css/app.css', 'env/js/render.js')
+    MATH01_ENV = ('env/read.html', 'env/presenter.html')
+    allowed_env = set(L0103_ENV) | set(MATH01_ENV)
+    assert not (changed & (set(FROZEN_PATHS) - allowed_env)), \
+        sorted(changed & (set(FROZEN_PATHS) - allowed_env))
     for rel in FROZEN_PATHS:
-        snap_rev = 'a421bbd7' if rel in MATH01_ENV else BASE
+        snap_rev = L0103 if rel in L0103_ENV else ('a421bbd7' if rel in MATH01_ENV else BASE)
         assert (ROOT / rel).read_bytes() == _git_bytes(snap_rev, rel), rel
     base_nbs = [p for p in _git('ls-tree', '-r', '--name-only', BASE, '--',
                                 '1. Дизайн и анализ экспериментов').decode('utf-8').splitlines()

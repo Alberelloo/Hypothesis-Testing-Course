@@ -371,7 +371,10 @@ def test_env176_reading_code_folded(browser, built_site, theme):
     раскрытия, вложенных code-details в нём нет. Без браузера — skip."""
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
     env_dir = built_site.out / "env"
-    assert (env_dir / "js" / "render.js").read_bytes() == (ENV / "js" / "render.js").read_bytes()
+    from test_L01_03 import _versioning_problems
+    rel = "js/render.js"
+    assert _versioning_problems(
+        rel, (env_dir / rel).read_text(encoding="utf-8"), (ENV / rel).read_text(encoding="utf-8")) == []
     t26 = pytest.importorskip("test_ENV26")
     bad, facts = {}, {}
     with t26._static_server(env_dir) as origin:

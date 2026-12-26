@@ -1038,13 +1038,17 @@ def test_vis196_11_boundaries(built_site):
                               'tests/test_B13h.py', 'research', 'docs/design')
               .decode('utf-8').splitlines() if x]
     frozen = [x for x in frozen if x not in FOREIGN and not _voice_foreign(x)]
-    # MATH-01 (a421bbd7): env/css/app.css, env/js/render.js, env/presenter.html, env/read.html — легитимные
-    # изменения MATH-01; узкий допуск: файлы обязаны быть равны снимку a421bbd7, прочие frozen — строгие.
-    _math01_env = ('env/css/app.css', 'env/js/render.js', 'env/presenter.html', 'env/read.html')
+    # L01-03: css/render равны снимку L01-03; read/presenter остались на MATH-01.
+    L0103 = '__L0103__'
+    _l0103_env = ('env/css/app.css', 'env/js/render.js')
+    _math01_env = ('env/presenter.html', 'env/read.html')
+    for _rel in _l0103_env:
+        assert (ROOT / _rel).read_bytes() == subprocess.run(
+            ['git', 'show', L0103 + ':' + _rel], cwd=ROOT, capture_output=True).stdout, _rel
     for _rel in _math01_env:
         assert (ROOT / _rel).read_bytes() == subprocess.run(
             ['git', 'show', 'a421bbd7:' + _rel], cwd=ROOT, capture_output=True).stdout, _rel
-    frozen = [x for x in frozen if x not in _math01_env]
+    frozen = [x for x in frozen if x not in _l0103_env + _math01_env]
     assert frozen == [], f'замороженные пути тронуты: {frozen[:10]}'
     tests_changed = sorted(x for x in _git('diff', '--name-only', PKG_BASE, '--', 'tests').decode('utf-8').splitlines() if x)
     assert set(tests_changed) <= set(REBASE_NODES_11), sorted(set(tests_changed) - set(REBASE_NODES_11))

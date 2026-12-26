@@ -23,6 +23,7 @@ SPEC = ROOT / 'specs' / 'VIS-25.md'
 VIS25_BASE = '65f83cd'
 END28 = '76423b4'      # VIS-28: закрытие тестов (отчёт тестера); env/js/render.js и env/css/app.css изменены VIS-28
 MATH01 = 'a421bbd7'    # MATH-01: css/render/presenter/read изменены после VIS-28; снимок сверки — a421bbd7
+L0103 = '__L0103__'    # L01-03: css/render — скролл в обёртке li-scroll; отдельный снимок сверки
 VIS26_POST = 'd40d527cea8cb8498cc117157b2e09879031c2b7'   # VIS-26 пакет 1: перевыгонка l01, отчёт/baseline
 # VIS-28 (14e31fa) законно изменил эти замороженные для VIS-25 файлы; после END28 они заморожены (== снимок END28).
 VIS28_ENV_CHANGED = ('env/css/app.css', 'env/js/render.js')
@@ -1074,8 +1075,11 @@ def test_vis192_boundaries_registry_adr():
     MATH01_ENV_CHANGED = ['env/presenter.html', 'env/read.html']
     assert frozen == sorted(list(VIS28_ENV_CHANGED) + VIS30_ENV_CHANGED + MATH01_ENV_CHANGED), \
         f'замороженные пути §4 тронуты: {frozen}'
-    # MATH-01 (a421bbd7) законно изменил css/render/presenter/read после END28: файлы равны снимку MATH-01 (узкий допуск)
-    for rel in list(VIS28_ENV_CHANGED) + MATH01_ENV_CHANGED:
+    # L01-03: css/render равны снимку L01-03; read/presenter — прежнему снимку MATH-01 (узкий допуск).
+    for rel in VIS28_ENV_CHANGED:
+        snap = subprocess.run(['git', 'show', f'{L0103}:{rel}'], cwd=ROOT, capture_output=True).stdout
+        assert snap and (ROOT / rel).read_bytes() == snap, f'замороженный путь изменён после L01-03: {rel}'
+    for rel in MATH01_ENV_CHANGED:
         snap = subprocess.run(['git', 'show', f'{MATH01}:{rel}'], cwd=ROOT, capture_output=True).stdout
         assert snap and (ROOT / rel).read_bytes() == snap, f'замороженный путь изменён после MATH-01: {rel}'
     # ENV-181: нет литерала «slides N»

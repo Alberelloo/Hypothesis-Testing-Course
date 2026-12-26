@@ -404,5 +404,8 @@ def test_env101_bundle_carries_fix_and_csp(built_site):
     env_dir = built_site.out / "env"
     for page in PAGES:
         assert _csp_problems((env_dir / page).read_text(encoding="utf-8")) == [], page
-    # Бандл собран из рабочего дерева: правка загрузчика доезжает до стенда без ручных шагов.
-    assert (env_dir / "js" / "render.js").read_bytes() == RENDER.read_bytes()
+    # Бандл собран из рабочего дерева: render.js отличается только ?v= у импортов.
+    from test_L01_03 import _versioning_problems
+    assert _versioning_problems(
+        "js/render.js", (env_dir / "js" / "render.js").read_text(encoding="utf-8"),
+        RENDER.read_text(encoding="utf-8")) == []

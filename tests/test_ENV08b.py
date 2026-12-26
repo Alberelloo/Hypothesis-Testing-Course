@@ -424,8 +424,10 @@ def test_env113_env114_env115_env116_env124_sources_gate_practice_mode_in_render
     rjs = (ENV / "js" / "read.js").read_text(encoding="utf-8")
     render = (ENV / "js" / "render.js").read_text(encoding="utf-8")
     css = (ENV / "css" / "app.css").read_text(encoding="utf-8")
+    from test_L01_03 import _versioning_problems
     for rel in ("js/read.js", "js/render.js", "css/app.css"):
-        assert (env_dir / rel).read_bytes() == (ENV / rel).read_bytes(), rel
+        bundle = (env_dir / rel).read_text(encoding="utf-8")
+        assert _versioning_problems(rel, bundle, (ENV / rel).read_text(encoding="utf-8")) == [], rel
 
     def fn(src, head):
         body = src[src.index(head):]

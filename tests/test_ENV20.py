@@ -344,6 +344,7 @@ def test_env98_read_mode_is_the_single_interface(built_site):
     for name in ("presenter.html", "audience.html", "js/presenter.js", "js/audience.js", "js/read.js", "read.html"):
         assert (env_dir / name).is_file(), name
     assert "from './kernel.js'" in _src("env", "js", "presenter.js")
-    assert (env_dir / "js" / "read.js").read_text(encoding="utf-8") == rjs
-    assert (env_dir / "read.html").read_text(encoding="utf-8") == html
+    from test_L01_03 import _versioning_problems
+    assert _versioning_problems("js/read.js", (env_dir / "js" / "read.js").read_text(encoding="utf-8"), rjs) == []
+    assert _versioning_problems("read.html", (env_dir / "read.html").read_text(encoding="utf-8"), html) == []
     assert (env_dir / "vendor" / "jupyter" / "require.js").is_file()

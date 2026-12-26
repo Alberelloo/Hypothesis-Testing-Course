@@ -1328,13 +1328,17 @@ def test_vis196_04_boundaries():
     assert sorted(x for x in frozen if x in _v21) == _v21, [x for x in _v21 if x not in frozen]
     frozen = [x for x in frozen if x not in _v21]
 
-    # MATH-01 (a421bbd7): env/css/app.css, env/js/render.js, env/presenter.html, env/read.html — легитимные
-    # изменения MATH-01; узкий допуск: файлы обязаны быть равны снимку a421bbd7, прочие frozen — строгие.
-    _math01_env = ('env/css/app.css', 'env/js/render.js', 'env/presenter.html', 'env/read.html')
+    # L01-03: css/render равны снимку L01-03; read/presenter остались на MATH-01.
+    L0103 = '__L0103__'
+    _l0103_env = ('env/css/app.css', 'env/js/render.js')
+    _math01_env = ('env/presenter.html', 'env/read.html')
+    for _rel in _l0103_env:
+        assert (ROOT / _rel).read_bytes() == subprocess.run(
+            ['git', 'show', L0103 + ':' + _rel], cwd=ROOT, capture_output=True).stdout, _rel
     for _rel in _math01_env:
         assert (ROOT / _rel).read_bytes() == subprocess.run(
             ['git', 'show', 'a421bbd7:' + _rel], cwd=ROOT, capture_output=True).stdout, _rel
-    frozen = [x for x in frozen if x not in _math01_env]
+    frozen = [x for x in frozen if x not in _l0103_env + _math01_env]
     assert frozen == ['env/build.py', 'env/js/deck.js', 'figures/l01/manifest.json', 'figures/l02/manifest.json',
                       'figures/l03/manifest.json', 'figures/l08/manifest.json', 'figures/l10/manifest.json', 'figures/l11/manifest.json', 'figures/l12/manifest.json', 'figures/l13/manifest.json', 'figures/l14/manifest.json',
                       'figures/l15/manifest.json', 'figures/l16/manifest.json', 'figures/l17/manifest.json', 'figures/p3/manifest.json'], \

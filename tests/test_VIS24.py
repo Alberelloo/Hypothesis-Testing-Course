@@ -45,6 +45,7 @@ ADR47 = ROOT / 'docs' / 'decisions' / '0047-visual-language.md'
 NB02_REL = '1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb'
 
 BASE = 'e0466f4e'     # база VIS-24 (HEAD на старте)
+L0103 = '__L0103__'   # L01-03: снимок render.js/app.css с обёрткой li-scroll
 MIN_FONT = 13.0
 TOOL_SHA = '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
 VIS24_CELL_ID = 'JNAjYPDtFpqr'
@@ -532,12 +533,14 @@ def test_vis186_boundaries_only_vis24_paths():
     assert changed, 'дифф VIS-24 пуст'
     bad = [p for p in sorted(changed) if not any(re.match(rx, p) for rx in ALLOWED_RX)]
     assert bad == [], f'пути вне whitelist VIS-24: {bad}'
-    # MATH-01 (a421bbd7) законно изменил env/css/app.css и env/js/render.js: узкий допуск — равенство снимку MATH-01
-    MATH01_ENV = ('env/css/app.css', 'env/js/render.js')
-    assert not (changed & (set(FROZEN_PATHS) - set(MATH01_ENV))), \
-        sorted(changed & (set(FROZEN_PATHS) - set(MATH01_ENV)))
+    # L01-03: env/css/app.css и env/js/render.js равны снимку L01-03; MATH-01 оставил read/presenter.
+    L0103_ENV = ('env/css/app.css', 'env/js/render.js')
+    MATH01_ENV = ('env/presenter.html', 'env/read.html')
+    allowed_env = set(L0103_ENV) | set(MATH01_ENV)
+    assert not (changed & (set(FROZEN_PATHS) - allowed_env)), \
+        sorted(changed & (set(FROZEN_PATHS) - allowed_env))
     for rel in FROZEN_PATHS:
-        snap_rev = 'a421bbd7' if rel in MATH01_ENV else BASE
+        snap_rev = L0103 if rel in L0103_ENV else ('a421bbd7' if rel in MATH01_ENV else BASE)
         assert (ROOT / rel).read_bytes() == _git_bytes(snap_rev, rel), rel
     core = [p for p in sorted(_git('ls-tree', '-r', '--name-only', BASE, '--',
                                    '1. Дизайн и анализ экспериментов').decode('utf-8').splitlines())

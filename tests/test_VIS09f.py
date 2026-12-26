@@ -75,6 +75,7 @@ REPORT_PATH = ROOT / 'reports' / 'viz-figures.json'
 FIG = ROOT / 'figures'
 
 BASE = '8ebcf37'  # коммит, добавивший specs/VIS-09f.md (база f1)
+L0103 = '__L0103__'  # L01-03: снимок render.js с обёрткой li-scroll
 PILOT_DECK = __import__('_facts').corpus()['pilot_deck']   # VIS-18: из модели сборки (было снимком VIS-20)
 READING_SLIDES = __import__('_facts').corpus()['reading_slides']
 DECK_SLIDES_TOTAL = __import__('_facts').corpus()['deck_slides_total']
@@ -658,9 +659,9 @@ def test_inv_vis130_static_js_and_reading_unchanged():
     read_js = READ_JS.read_text(encoding='utf-8')
     base_read = _git_text(f'{BASE}:env/js/read.js')
     assert base_read, 'не читается база 8ebcf37: read.js'
-    # VIS-28 tail: render.js изменён VIS-28, MATH-01 (a421bbd7) — display-формулы; снимок сверки — MATH-01.
-    base_render = _git_text('a421bbd7:env/js/render.js')
-    assert base_render, 'не читается снимок MATH-01: render.js'
+    # VIS-28 tail: render.js изменён VIS-28, MATH-01, L01-03 (обёртка li-scroll); снимок сверки — L01-03.
+    base_render = _git_text(f'{L0103}:env/js/render.js')
+    assert base_render, 'не читается снимок L01-03: render.js'
     problems = _vis130_js_problems(js, render_js, read_js, base_render, base_read)
     assert problems == [], problems
     # чтение сохраняет stream и execute_result text/plain (render.js рисует pre.stream/pre.output)
@@ -2498,9 +2499,9 @@ def test_inv_vis134_boundary_task_diff_and_frozen_corpus(built_site):
                                                      'figures/l06/manifest.json'):
             bad.append(p)
         elif p == 'env/js/render.js':
-            # VIS-28 (14e31fa) + MATH-01 (a421bbd7): законное изменение f2-замороженного render.js;
-            # узкий допуск: файл обязан быть равен снимку MATH-01, иначе — замороженный путь тронут.
-            snap = _git_bytes(f'a421bbd7:{p}')
+            # VIS-28 + MATH-01 + L01-03: законное изменение f2-замороженного render.js;
+            # узкий допуск: файл обязан быть равен снимку L01-03, иначе — замороженный путь тронут.
+            snap = _git_bytes(f'{L0103}:{p}')
             if snap is None or (ROOT / p).read_bytes() != snap:
                 bad.append(p)
         elif p == 'site/build_site.py':

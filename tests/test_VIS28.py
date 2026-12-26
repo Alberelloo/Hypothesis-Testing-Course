@@ -7,8 +7,8 @@
 (isSubhead && !boxLead). li[k…] переносятся в новый `<ol>` сразу после бокса (бокс закрывается);
 start нового `<ol>` — продолжение внешней нумерации (ближайший предшествующий сиблинг-ol: start + число
 пунктов) либо, если такого нет, позиция в списке (start(list) + k). Список, начинающийся с пункта-заголовка
-(k = 0), не режется. Хвост VIS-25: правило `.read .markdown li:has(.katex):not(:has(.katex-display))` —
-строковая формула KaTeX в tight-`<li>` прокручивается внутри пункта; пины ENV-66 24/16 → 18/20.
+(k = 0), не режется. Хвост VIS-25: L01-03 — скролл в обёртке `.read .markdown li > .li-scroll`
+(строковая формула KaTeX в tight-`<li>`), `<li>` — не scroll-контейнер; пины ENV-66 24/16 → 18/20.
 
 Инварианты:
   VIS-199  test_vis199_scan_all_pages — скан 24 страниц чтения (реальный render.js в headless Chrome):
@@ -31,8 +31,9 @@ start нового `<ol>` — продолжение внешней нумера
            test_vis200_counters — счётчики сборки: 24 занятия, slides 512, deck_slides 506 (VIS-26), 24 data-json.
   VIS-201  test_vis201_env66_pins_match_dom — пины ENV-66 (18/20) совпадают с фактическим DOM l02/l04,
            старых 24/16 в этих assert нет;
-           test_vis201_css_rule_and_mutants — правило li:has(.katex) вне @media с overflow-x auto/overflow-y
-           hidden; мутанты (убрать/в @media/visible) краснят детектор; пять правил ENV-61 и их мутанты целы,
+           test_vis201_css_rule_and_mutants — скролл в обёртке `.li-scroll` вне @media (display/max-width/
+           overflow), запрет старых правил на li и list-style-position; мутанты (убрать/в @media/visible/
+           вернуть li:has/inside) краснят детектор; пять правил ENV-61 и их мутанты целы,
            KNOWN не расширен;
            test_vis201_overflow_390_and_1400 — l02@390 (light/dark): страница не едет вбок, over == [];
            l02@1400 — без переполнения; l08@390 — только известный precalc-slider-inline;
@@ -59,6 +60,7 @@ TESTS = Path(__file__).resolve().parent
 SLUGS = [f"l{n:02d}" for n in range(1, 18)] + [f"p{n}" for n in range(1, 8)]
 BASE = "d58cd1e"  # база VIS-28: белый список применён (d58cd1e), дальше спека/уточнения + реализация
 END28 = "76423b4"  # закрытие тестов VIS-28 (отчёт тестера); диапазон проверки VIS-200 — BASE..END28
+L0103 = "__L0103__"  # L01-03: render.js/app.css — скролл в обёртке li-scroll вместо li:has(.katex); снимок сверки
 BOXES_BY_SLUG = {  # §2.3 спеки (факт корпуса после VIS-25; VIS-28 число боксов не меняет)
     "l01": 16, "l02": 18, "l03": 7, "l04": 20, "l05": 7, "l06": 7, "l07": 4, "l08": 17, "l09": 5,
     "l10": 1, "l11": 2, "l12": 1, "l13": 3, "l14": 1, "l15": 1, "l16": 1, "l17": 3,
@@ -77,8 +79,8 @@ ALLOWED_RX = [
 FROZEN_PATHS = ["1. Дизайн и анализ экспериментов", "figures", "design", "env/build.py", "env/js/read.js",
                 "env/js/deck.js", "env/vendor", "site", "course_viz", "tests/test_ENV61.py", "tests/test_VIS18.py",
                 "tests/test_ENV01.py", "tests/allowlist_registry.py"]
-CSS_SELECTOR = ".read .markdown li:has(.katex):not(:has(.katex-display))"
-CSS_RULE = CSS_SELECTOR + " { overflow-x: auto; overflow-y: hidden; }"
+CSS_SELECTOR = ".read .markdown li > .li-scroll"
+CSS_RULE = CSS_SELECTOR + " { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; }"
 CSS_ANCHOR = ".read .markdown p:has(.katex):not(:has(.katex-display)) { overflow-x: auto; overflow-y: hidden; }"
 
 t57 = pytest.importorskip("test_ENV57a")
@@ -123,7 +125,7 @@ def vis28_source_problems(render_js):
 
 
 def vis28_css_problems(css):
-    """VIS-201: правило `.read .markdown li:has(.katex):not(:has(.katex-display))` вне @media, overflow-x auto/y hidden."""
+    """VIS-201: скролл в обёртке `.read .markdown li > .li-scroll` вне @media; старые правила на li запрещены."""
     rules = t57._rules(css)
     hits = [(s, d) for s, d in rules if s == CSS_SELECTOR or s.startswith(CSS_SELECTOR + " @")]
     if not hits:
@@ -132,9 +134,16 @@ def vis28_css_problems(css):
     for s, d in hits:
         if s != CSS_SELECTOR:
             out.append(f"VIS-28: {CSS_SELECTOR} — только в @media: {s.split(' @')[1]}")
-        if d.get("overflow-x") != "auto" or d.get("overflow-y") != "hidden":
-            out.append(f"VIS-28: {CSS_SELECTOR} overflow-x/y = {d.get('overflow-x')!r}/{d.get('overflow-y')!r}, "
-                       "нужно auto/hidden")
+        for prop, want in (("display", "block"), ("max-width", "100%"), ("overflow-x", "auto"),
+                           ("overflow-y", "hidden")):
+            if d.get(prop) != want:
+                out.append(f"VIS-28: {CSS_SELECTOR} {prop} = {d.get(prop)!r}, нужно {want!r}")
+    old = sorted(s for s, _ in rules if s.startswith(".read .markdown li:has("))
+    if old:
+        out.append(f"VIS-28: старый li:has(.katex) снова скроллит li: {old[:3]}")
+    inside = sorted(s for s, d in rules if s.startswith(".read .markdown li") and "list-style-position" in d)
+    if inside:
+        out.append(f"VIS-28: list-style-position снова задан для li: {inside[:3]}")
     return out
 
 
@@ -538,10 +547,10 @@ def test_vis200_scope_diff_and_frozen_bytes():
                             check=True).stdout.decode("utf-8")
     end_r_bytes = subprocess.run(["git", "show", f"{END28}:env/js/render.js"], cwd=ROOT, capture_output=True,
                                  check=True).stdout
-    math01_r = subprocess.run(["git", "show", "a421bbd7:env/js/render.js"], cwd=ROOT, capture_output=True,
+    math01_r = subprocess.run(["git", "show", f"{L0103}:env/js/render.js"], cwd=ROOT, capture_output=True,
                               check=True).stdout
     assert math01_r and (ENV / "js" / "render.js").read_bytes() == math01_r, \
-        "env/js/render.js изменён после MATH-01"
+        "env/js/render.js изменён после L01-03"
     cur_r = end_r_bytes.decode("utf-8")   # структурные проверки VIS-28 — по снимку END28
     a, z = "function continuesBox(", "export function renderMarkdown("
     assert cur_r[:cur_r.index(a)] == base_r[:base_r.index(a)]
@@ -559,10 +568,10 @@ def test_vis200_scope_diff_and_frozen_bytes():
                             check=True).stdout.decode("utf-8")
     end_c_bytes = subprocess.run(["git", "show", f"{END28}:env/css/app.css"], cwd=ROOT, capture_output=True,
                                  check=True).stdout
-    math01_c = subprocess.run(["git", "show", "a421bbd7:env/css/app.css"], cwd=ROOT, capture_output=True,
+    math01_c = subprocess.run(["git", "show", f"{L0103}:env/css/app.css"], cwd=ROOT, capture_output=True,
                               check=True).stdout
     assert math01_c and (ENV / "css" / "app.css").read_bytes() == math01_c, \
-        "env/css/app.css изменён после MATH-01"
+        "env/css/app.css изменён после L01-03"
     cur_c = end_c_bytes.decode("utf-8")   # структурные проверки VIS-28 — по снимку END28
     assert base_c.count(CSS_RULE) == 0 and cur_c.count(CSS_RULE) == 1
     i = base_c.index(CSS_ANCHOR) + len(CSS_ANCHOR)
@@ -619,8 +628,8 @@ def test_vis201_env66_pins_match_dom(browser, built_site):
 
 
 def test_vis201_css_rule_and_mutants():
-    """VIS-201.2: правило li:has(.katex) вне @media с overflow-x:auto/overflow-y:hidden; мутанты красные;
-    пять правил ENV-61 целы, KNOWN не расширен."""
+    """VIS-201.2: скролл в обёртке .li-scroll (display/max-width/overflow) вне @media; старые li:has
+    и list-style-position запрещены; пять мутантов красные; пять правил ENV-61 целы, KNOWN не расширен."""
     css = (ENV / "css" / "app.css").read_text(encoding="utf-8")
     assert vis28_css_problems(css) == []
     assert t61.scroll_problems(css) == []
@@ -630,6 +639,8 @@ def test_vis201_css_rule_and_mutants():
         css.replace(CSS_RULE, "", 1),
         css.replace(CSS_RULE, "@media (max-width: 60rem) { " + CSS_RULE + " }", 1),
         css.replace(CSS_RULE, CSS_RULE.replace("overflow-x: auto", "overflow-x: visible"), 1),
+        css + "\n.read .markdown li:has(.katex) { overflow-x: auto; overflow-y: hidden; }\n",
+        css + "\n.read .markdown li { list-style-position: inside; }\n",
     ]
     for mut in mutants:
         assert mut != css and vis28_css_problems(mut), mut[:300]

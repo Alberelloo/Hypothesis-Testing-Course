@@ -681,17 +681,22 @@ def test_vis208_cascade_layers_boundaries(built_env):
     frozen = [x for x in frozen if x != 'site/build_site.py']
     assert frozen == [], f'замороженные пути тронуты: {frozen[:10]}'
     env_changed = sorted(x for x in _git('diff', '--name-only', 'dd16765', '--', 'env').splitlines() if x)
-    # допускаются механизм/обвязка уже принятых задач: build.py + deck.js (VIS-30), а также css/render/presenter/read
-    # (VIS-28 и MATH-01 — легитимные задачи); MATH-01-файлы обязаны быть равны снимку a421bbd7.
-    MATH01_ENV = ('env/css/app.css', 'env/js/render.js', 'env/presenter.html', 'env/read.html')
-    assert set(env_changed) <= {'env/build.py', 'env/js/deck.js', *MATH01_ENV}, env_changed
+    # допускаются механизм/обвязка уже принятых задач: build.py + deck.js (VIS-30), css/render (L01-03),
+    # presenter/read (MATH-01); каждый снимок узкий.
+    L0103 = '__L0103__'
+    L0103_ENV = ('env/css/app.css', 'env/js/render.js')
+    MATH01_ENV = ('env/presenter.html', 'env/read.html')
+    assert set(env_changed) <= {'env/build.py', 'env/js/deck.js', *L0103_ENV, *MATH01_ENV}, env_changed
+    for rel in L0103_ENV:
+        assert (ROOT / rel).read_bytes() == subprocess.run(
+            ['git', 'show', L0103 + ':' + rel], cwd=ROOT, capture_output=True).stdout, rel
     for rel in MATH01_ENV:
         assert (ROOT / rel).read_bytes() == subprocess.run(
             ['git', 'show', 'a421bbd7:' + rel], cwd=ROOT, capture_output=True).stdout, rel
     # VIS-30: read.js не тронут; deck.js/build.py — механизм only VIS-30 (оба изменились)
     assert _git('diff', '--name-only', 'dd16765', '--', 'env/js/read.js') == ''
     assert 'env/js/deck.js' in env_changed and 'env/build.py' in env_changed
-    assert sorted(env_changed) == sorted(set(VIS30_ENV) | set(MATH01_ENV)), env_changed
+    assert sorted(env_changed) == sorted(set(VIS30_ENV) | set(L0103_ENV) | set(MATH01_ENV)), env_changed
     # манифесты: только sha/cache (+ тайминги interact), фигуры/интеракт byte-equal
     figbuild = _mod('figbuild_vis30', FIG / 'build.py')
     for num in LECTURES:

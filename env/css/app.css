@@ -922,17 +922,13 @@ iframe.html-output {
 .read .katex { position: relative; }
 .read .markdown :is(p, li, td, th) code { overflow-wrap: anywhere; }
 .read .markdown p:has(.katex):not(:has(.katex-display)) { overflow-x: auto; overflow-y: hidden; }
-/* VIS-28: строковая формула KaTeX в tight-списке (li без <p>, li > span.katex) — l02 яч. 62/96 на 390 px
-   вылезала за колонку на 34 px (ENV-51/61); правило для абзаца выше её не ловит, li становится прокручиваемым
-   контейнером, как абзац p:has(.katex). Блочная формула (.katex-display) не затронута. */
-.read .markdown li:has(.katex):not(:has(.katex-display)) { overflow-x: auto; overflow-y: hidden; }
-/* L01-02: этот же scroll-контейнер обрезает outside-маркер списка — у пунктов с формулами пропадают
-   номера и маркеры. Переносим маркер внутрь li: он остаётся видимым при overflow-x: auto. */
-.read .markdown li:has(.katex):not(:has(.katex-display)):not(:has(> p)) { list-style-position: inside; }
-/* L01-02b: в loose-списке пункт содержит <p>; у такого абзаца уже есть свой overflow-x:auto. Нельзя
-   делать scroll-контейнером ещё и <li>: marker inside ломает перенос у блочных пунктов. Возвращаем
-   обычный список и внешний маркер; длинная формула по-прежнему скроллится внутри p. */
-.read .markdown li:has(> p):has(.katex):not(:has(.katex-display)) { overflow: visible; list-style-position: outside; }
+/* VIS-28 → L01-03: строковая формула KaTeX в tight-списке (li без <p>) шире колонки — l02 яч. 62/96 на 390 px вылезала
+   на 34 px (ENV-51/61). Скролл живёт не в самом <li>, а в обёртке <span class="li-scroll">, которую render.js
+   (wrapListScroll) ставит вокруг inline-содержимого пункта: <li> с overflow-x:auto — scroll-контейнер, и Chrome не
+   рисует его наружный ::marker — пропадали номера и bullet-маркеры (л01 яч. 36, bootstrap-t). list-style-position
+   не трогаем: inside наследуется на вложенные списки без формул и убирает висячий отступ у перенесённых строк.
+   Блочная формула (.katex-display) в обёртку не попадает и скроллится своим правилом ENV-51/61. */
+.read .markdown li > .li-scroll { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
 /* ENV-66: номер уравнения (KaTeX \begin{equation} / \tag) — <span class="tag"> прижат к правому краю формулы,
    а его .vlist-t2 несёт margin-right: -2px (компенсация 2px-распорки KaTeX) и вылезает на 2px за край
    → scrollWidth 1050 > clientWidth 1048 → горизонтальная полоса под каждой такой формулой при любой ширине

@@ -298,8 +298,11 @@ def test_env32_bundle_carries_index_sources(built_site):
     в манифесте 24 занятия, блоки покрывают их все."""
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
     bundle = built_site.out / "env"
+    from test_L01_03 import _versioning_problems
     for src, dst in ((INDEX_HTML, "index.html"), (INDEX_JS, "js/index.js"), (APP_CSS, "css/app.css")):
-        assert (bundle / dst).read_bytes() == src.read_bytes(), f"бандл отличается от исходника: {dst}"
+        assert _versioning_problems(
+            dst, (bundle / dst).read_text(encoding="utf-8"), src.read_text(encoding="utf-8")) == [], \
+            f"бандл отличается от исходника: {dst}"
     for name in ("index.html", "js/index.js", "css/app.css"):
         assert not external_problems(name, (bundle / name).read_text(encoding="utf-8"))
     manifest = __import__("json").loads((bundle / "manifest.json").read_text(encoding="utf-8"))

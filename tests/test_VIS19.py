@@ -28,6 +28,7 @@ ADR48 = ROOT / 'docs' / 'decisions' / '0048-slide-rules.md'
 ENV01 = TESTS / 'test_ENV01.py'
 BASE_COMMIT = 'fcbfabb'      # коммит до спеки VIS-19 (границы §2)
 SPEC_COMMIT = '3595b99'      # коммит спеки VIS-19 (начало реализации)
+L0103 = '__L0103__'          # L01-03: снимок render.js с обёрткой li-scroll
 COURSE = ROOT / '1. Дизайн и анализ экспериментов'
 
 SLIDE_BEGIN = '/* @slide:begin */'
@@ -1917,11 +1918,11 @@ def test_vis164_left_align_and_nested_lists():
     css = CSS.read_text(encoding='utf-8')
     js = DECK_JS.read_text(encoding='utf-8')
     assert _align_css_problems(css) == [], _align_css_problems(css)
-    # VIS-28 (14e31fa) законно изменил render.js (бокс-заголовок), MATH-01 (a421bbd7) — display-формулы;
-    # с тех пор файл заморожен — равен снимку MATH-01.
-    base_render = _git_text('a421bbd7', 'env/js/render.js')
+    # VIS-28 (14e31fa), MATH-01 (a421bbd7) и L01-03 (обёртка li-scroll) законно меняли render.js;
+    # снимок сверки — L01-03.
+    base_render = _git_text(L0103, 'env/js/render.js')
     assert base_render is not None and base_render == RENDER_JS.read_text(encoding='utf-8'), \
-        'render.js изменён после MATH-01 (VIS-19/VIS-26 его не трогают)'
+        'render.js изменён после L01-03 (VIS-19/VIS-26 его не трогают)'
     if re.search(r"querySelector(?:All)?\(\s*['\"][^'\"]*\b(?:ul|ol)\b", js) or "innerHTML = ''" in js:
         assert False, 'deck.js сплющивает списки'
     # детекторы

@@ -67,6 +67,7 @@ BASELINE_PATH = TESTS / 'fixtures' / 'viz-figures-baseline.json'
 BASE_PRE = '7cf69d9'      # база VIS-27 (после VIS-25/VIS-28, до outputs-only чистки): детектор VIS-197 красный
 VIS26_POST = 'd40d527cea8cb8498cc117157b2e09879031c2b7'   # VIS-26 пакет 1: отчёт и baseline пересобраны
 SPEC_COMMIT = '1d0c90c'   # спека VIS-27 + белый список формана (реестр 474)
+L0103 = '__L0103__'       # L01-03: снимок render.js с обёрткой li-scroll
 
 L02_REL = '1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb'
 L10_REL = '1. Дизайн и анализ экспериментов/10. Futility-анализ/lecture.ipynb'
@@ -962,11 +963,12 @@ def test_vis202_rebaseline_kept_tests_and_detectors():
     # собственный детектор VIS-197 в этом файле
     own = Path(__file__).read_text(encoding='utf-8')
     assert 'def output_noise_kind' in own and 'PROGRESS_RX' in own and 'SERVICE_REPR_RX' in own
-    # VIS-16/MATH-01-хвост: пин test_VIS16 узкий — render.js обязан быть равен снимку MATH-01 ('a421bbd7');
-    # прочие замороженные пути остаются строгими (проверяются самим test_VIS16::test_inv_vis148_*).
+    # VIS-16/MATH-01/L01-03-хвост: пин test_VIS16 узкий — render.js равен снимку L01-03;
+    # MATH01 и прочие замороженные пути остаются строгими (проверяются test_VIS16::test_inv_vis148_*).
     src16 = (ROOT / 'tests/test_VIS16.py').read_text(encoding='utf-8')
     assert "MATH01 = 'a421bbd7'" in src16
-    assert (ROOT / 'env/js/render.js').read_bytes() == _git_bytes('show', 'a421bbd7:env/js/render.js')
+    assert f"L0103 = '{L0103}'" in src16
+    assert (ROOT / 'env/js/render.js').read_bytes() == _git_bytes('show', f'{L0103}:env/js/render.js')
     assert 'tests/test_VIS16.py' in REBASED_TESTS
 
 

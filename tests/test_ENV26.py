@@ -143,9 +143,12 @@ def test_env103_read_has_no_run_controls_in_sources_and_bundle(built_site):
     env_dir = built_site.out / "env"
     html, js = _text("env", "read.html"), _text("env", "js", "read.js")
     assert read_problems(html, js) == [], read_problems(html, js)
-    # Бандл несёт те же файлы дословно — правка доезжает до стенда без ручных шагов.
+    # Бандл несёт те же файлы (отличие только в ?v=<12 hex> у статики) — правка доезжает до стенда.
+    from test_L01_03 import _versioning_problems
     for rel in ("read.html", "js/read.js", "js/render.js", "css/app.css"):
-        assert (env_dir / rel).read_bytes() == (ENV / rel).read_bytes(), rel
+        bundle = (env_dir / rel).read_text(encoding="utf-8")
+        source = (ENV / rel).read_text(encoding="utf-8")
+        assert _versioning_problems(rel, bundle, source) == [], rel
     assert read_problems((env_dir / "read.html").read_text(encoding="utf-8"),
                          (env_dir / "js" / "read.js").read_text(encoding="utf-8")) == []
 
@@ -218,7 +221,8 @@ def test_env104_no_kernel_path_in_read_modules(built_site):
     js = (env_dir / "js" / "read.js").read_text(encoding="utf-8")
     assert sorted(re.findall(r"fetch\(([^)]*)\)", js)) == ["'data/' + s + '.json'", "'manifest.json'"]
     # Заголовок read.html: из скриптов — только статические файлы бандла (клиента ядра и виджетов нет).
-    html = (env_dir / "read.html").read_text(encoding="utf-8")
+    from test_L01_03 import _normalize_versioned
+    html = _normalize_versioned((env_dir / "read.html").read_text(encoding="utf-8"))
     scripts = re.findall(r'<script[^>]*src="([^"]+)"', html)
     assert "vendor/jupyter/require.js" in scripts and scripts[-1] == "js/read.js", scripts
     for src in scripts:

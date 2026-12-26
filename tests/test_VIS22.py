@@ -29,6 +29,7 @@ ADR48 = ROOT / 'docs' / 'decisions' / '0048-slide-rules.md'
 COURSE = ROOT / '1. Дизайн и анализ экспериментов'
 BASE_COMMIT = 'd12eec4'   # коммит спеки VIS-22 и белого списка (форман)
 END28 = '76423b4'         # VIS-28: закрытие тестов (отчёт тестера); render.js изменён VIS-28 (14e31fa) и заморожен
+L0103 = '__L0103__'       # L01-03: снимок render.js с обёрткой li-scroll
 # VIS-27: outputs-only чистка 5 ячеек l02 (tqdm-чанки, \r-затирания, warning Tight layout); source/metadata не тронуты.
 VIS27_L02_OUTPUT_CELLS = {'iGIwYXzdEJtL', 'JNAjYPDtFpqr', 'wSztvHafQ2z0', 'Cqjv9hNrZXpa', 'ccHNAKI-eeR2'}
 
@@ -1223,10 +1224,10 @@ def test_vis182_cascade_boundaries_adr():
         assert p.read_bytes() == base, f'запрещённый путь изменён: {rel}'
     # VIS-28 (14e31fa): env/js/render.js законно изменён правилом пункта-заголовка в боксе; с тех пор заморожен —
     # равен снимку закрытия тестов VIS-28 (END28). Узкий допуск только для этого файла; прочие — байт-равны d12eec4.
-    math01_render = _git('show', 'a421bbd7:env/js/render.js')
+    math01_render = _git('show', f'{L0103}:env/js/render.js')
     assert math01_render is not None
     assert (ROOT / 'env/js/render.js').read_bytes() == math01_render, \
-        'запрещённый путь изменён: env/js/render.js (не равен снимку MATH-01 a421bbd7)'
+        'запрещённый путь изменён: env/js/render.js (не равен снимку L01-03)'
     # diff коммитов VIS-22 ⊆ разрешённых путей
     out = _git('log', '--format=%H%x00%s', f'{BASE_COMMIT}..HEAD')
     assert out is not None

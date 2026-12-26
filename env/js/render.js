@@ -585,6 +585,31 @@ export function applyBoxes(root) {  // вызывается из renderMarkdown 
   }
 }
 
+// L01-03: длинную inline-формулу в tight-списке скроллит обёртка .li-scroll, а не сам <li>:
+// scroll-контейнер на <li> не рисует наружный ::marker. Блочные потомки остаются прямыми детьми <li>.
+export function wrapListScroll(root) {
+  const BLOCKS = new Set(['P', 'UL', 'OL', 'PRE', 'TABLE', 'BLOCKQUOTE', 'DETAILS', 'SUMMARY',
+    'DIV', 'HR', 'FIGURE', 'ASIDE', 'SECTION', 'DL']);
+  for (const li of root.querySelectorAll('li')) {
+    if (Array.from(li.children).some((child) => child.tagName === 'P')) continue;
+    const run = [];
+    let hasKatex = false;
+    for (const node of Array.from(li.childNodes)) {
+      const block = node.nodeType === 1 && (BLOCKS.has(node.tagName) || node.classList.contains('katex-display'));
+      if (block) break;
+      run.push(node);
+      if (node.nodeType === 1 && (node.classList.contains('katex') || node.querySelector('.katex'))) {
+        hasKatex = true;
+      }
+    }
+    if (!run.length || !hasKatex) continue;
+    const wrap = document.createElement('span');
+    wrap.className = 'li-scroll';
+    li.insertBefore(wrap, run[0]);
+    for (const node of run) wrap.appendChild(node);
+  }
+}
+
 export function renderMarkdown(el, text, media) {
   // HTML разбираем в <template>: его содержимое инертно, и браузер не начинает качать картинки
   // по старым относительным `src` до того, как resolveMedia их подменит (ENV-13).
@@ -595,6 +620,7 @@ export function renderMarkdown(el, text, media) {
   node.className = 'markdown';
   node.appendChild(tpl.content);
   renderMathInElement(node);
+  wrapListScroll(node);
   highlightFences(node);
   applyBoxes(node);
   el.appendChild(node);

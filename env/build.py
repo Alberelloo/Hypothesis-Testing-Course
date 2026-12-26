@@ -1819,15 +1819,56 @@ def data_split(nb):
     return 'auto'
 
 
+def _static_version(env_src) -> str:
+    """L01-03: версия статики в URL — обход HTTP-кэша без валидации (http.server отдаёт только Last-Modified);
+    исходники без `?v=`. sha256 от «относительный путь + \\n + байты» всех файлов css/, js/, vendor/."""
+    env_src = Path(env_src)
+    h = hashlib.sha256()
+    paths = set()
+    for sub in ('css', 'js', 'vendor'):
+        paths.update(env_src.joinpath(sub).rglob('*'))
+    for path in sorted((p for p in paths if p.is_file()), key=lambda p: p.relative_to(env_src).as_posix()):
+        rel = path.relative_to(env_src)
+        if '__pycache__' in rel.parts or path.suffix == '.pyc':
+            continue
+        h.update(rel.as_posix().encode('utf-8'))
+        h.update(b'\n')
+        h.update(path.read_bytes())
+    return h.hexdigest()[:12]
+
+
+def _stamp_html(text, v):
+    """L01-03: версия в локальных href/src HTML; остальные ссылки не трогаем."""
+    return re.sub(r'(href|src)="((?:css|js|vendor)/[^"?]+)"', r'\1="\2?v=' + v + '"', text)
+
+
+def _stamp_js(text, v):
+    """L01-03: версия в относительных статических импортах ES-модулей."""
+    return re.sub(r"(from\s+')(\.{1,2}/[^'?\"']+\.js)(')", r'\1\2?v=' + v + r'\3', text)
+
+
 def build_bundle(modules, out):
     """Собирает `<OUT>/env/` и возвращает манифест (dict)."""
     env_src = Path(__file__).resolve().parent
     env_dst = Path(out) / 'env'
     env_dst.mkdir(parents=True, exist_ok=True)
+    v = _static_version(env_src)
     for name in ('index.html', 'read.html', 'audience.html', 'presenter.html'):
-        shutil.copyfile(env_src / name, env_dst / name)
-    for sub in ('css', 'js', 'vendor'):
+        text = (env_src / name).read_bytes().decode('utf-8')
+        (env_dst / name).write_bytes(_stamp_html(text, v).encode('utf-8'))
+    for sub in ('css', 'vendor'):
         shutil.copytree(env_src / sub, env_dst / sub)
+    for src in sorted((env_src / 'js').rglob('*')):
+        dst = env_dst / 'js' / src.relative_to(env_src / 'js')
+        if src.is_dir():
+            dst.mkdir(parents=True, exist_ok=True)
+        elif src.suffix == '.js':
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            text = src.read_bytes().decode('utf-8')
+            dst.write_bytes(_stamp_js(text, v).encode('utf-8'))
+        else:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dst)
 
     root = Path(__file__).resolve().parent.parent
     # ENV-34e-b/ENV-56b: в режиме repo блоки M1–M7 — из «Списка материалов» `lectures/README.md`,

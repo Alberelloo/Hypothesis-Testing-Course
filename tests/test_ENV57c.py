@@ -362,7 +362,10 @@ def test_env177_no_empty_output_dom(browser, built_site, theme):
     """24 занятия × тема: пустых блоков вывода 0; подсадка пустого `pre` с рамкой в l10 → детектор находит ровно его."""
     assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
     env_dir = built_site.out / "env"
-    assert (env_dir / "js" / "render.js").read_bytes() == (ROOT / "env" / "js" / "render.js").read_bytes()
+    from test_L01_03 import _versioning_problems
+    assert _versioning_problems(
+        "js/render.js", (env_dir / "js" / "render.js").read_text(encoding="utf-8"),
+        (ROOT / "env" / "js" / "render.js").read_text(encoding="utf-8")) == []
     t26 = pytest.importorskip("test_ENV26")
     bad = {}
     pres = 0

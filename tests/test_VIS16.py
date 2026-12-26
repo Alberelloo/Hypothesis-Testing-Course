@@ -31,6 +31,7 @@ ADR34 = ROOT / 'docs' / 'decisions' / '0034-lecture-environment.md'
 BASE = 'd9d7f07'          # база границ и фактов VIS-16
 END28 = '76423b4'         # VIS-28: закрытие тестов; env/js/render.js законно изменён VIS-28 (14e31fa), с тех пор заморожен
 MATH01 = 'a421bbd7'       # MATH-01: render.js/read.html/presenter.html (и css) законно изменены после VIS-28; снимок сверки
+L0103 = '__L0103__'       # L01-03: render.js и css — скролл в обёртке li-scroll; отдельный снимок сверки
 PRE_F2 = '1ab6539'        # снимок перед VIS-09f f2 (исторические стражи)
 VIS16_TOOL_SHA = __import__('_facts').tool_sha()   # VIS-18: из figures/build.py::TOOL_FILES + sha файлов
 MIN_FONT = 13.0
@@ -1022,9 +1023,8 @@ def test_inv_vis148_boundaries_and_frozen_areas():
         if rel in vis19_frozen:
             continue
         if rel in ('env/js/render.js', 'env/read.html', 'env/presenter.html'):
-            # MATH-01 (a421bbd7) законно изменил render.js/read.html/presenter.html (display-формулы, ссылки
-            # «Все занятия»); узкий допуск: файл обязан быть равен снимку MATH-01, любая правка сверх — красная.
-            snap = _git('show', f'{MATH01}:{rel}')
+            # L01-03: render.js обязан быть равен его снимку; read/presenter — прежнему снимку MATH-01.
+            snap = _git('show', f'{L0103 if rel == "env/js/render.js" else MATH01}:{rel}')
             assert snap is not None and cur.is_file() and cur.read_bytes() == snap, rel
             continue
         if rel == 'site/build_site.py':

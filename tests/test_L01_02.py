@@ -1,4 +1,7 @@
-"""L01-02: убрать «Проверьте себя» из лекции 01 и вернуть номера списков с KaTeX в чтении."""
+"""L01-02: убрать «Проверьте себя» из лекции 01 и вернуть номера списков с KaTeX в чтении.
+
+L01-03: CSS-часть L01-02 заменена — скролл живёт на обёртке `.li-scroll`, а не на `<li>`.
+"""
 import json
 import re
 from pathlib import Path
@@ -23,19 +26,10 @@ def test_l01_self_check_removed():
     assert len([c for c in nb["cells"] if (c.get("metadata") or {}).get("slideshow")]) == 45
 
 
-def test_li_with_katex_markers_are_inside_scroll_container():
+def test_li_scroll_lives_on_wrapper_not_li():
     css = CSS.read_text(encoding="utf-8")
-    rule = (
-        ".read .markdown li:has(.katex):not(:has(.katex-display)):not(:has(> p)) "
-        "{ list-style-position: inside; }"
-    )
-    assert rule in css
-    # loose-списки (<li><p>…): не делаем сам li scroll-контейнером, иначе «inside» ломает
-    # блочный пункт (номер уезжает на отдельную строку / теряется). Скроллится p, маркер — outside.
-    loose_rule = (
-        ".read .markdown li:has(> p):has(.katex):not(:has(.katex-display)) "
-        "{ overflow: visible; list-style-position: outside; }"
-    )
-    assert loose_rule in css
-    # исходное правило горизонтального скролла сохранено
-    assert ".read .markdown li:has(.katex):not(:has(.katex-display)) { overflow-x: auto; overflow-y: hidden; }" in css
+    # L01-03: скролл перенесён с li на обёртку; `<li>` не scroll-контейнер и не inside.
+    code = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    assert ".read .markdown li:has(" not in code
+    assert "list-style-position" not in code
+    assert ".read .markdown li > .li-scroll" in code

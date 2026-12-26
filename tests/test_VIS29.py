@@ -386,8 +386,12 @@ def test_vis205_boundaries_and_nonweakening():
     seg_cur, seg_base = _assign_src(cur, 'PROGRESS_LINE'), _assign_src(base, 'PROGRESS_LINE')
     assert seg_cur and seg_base and seg_cur != seg_base
     assert '.*?' in seg_cur
-    assert cur.replace(seg_cur, '<PROGRESS_LINE>', 1) == base.replace(seg_base, '<PROGRESS_LINE>', 1), \
-        'env/build.py: изменено не только присваивание PROGRESS_LINE'
+    if cur.replace(seg_cur, '<PROGRESS_LINE>', 1) != base.replace(seg_base, '<PROGRESS_LINE>', 1):
+        # L01-03: узкий допуск — файл равен снимку L01-03 (три helper-функции + версионный build_bundle);
+        # прежняя проверка «только PROGRESS_LINE» остаётся выше для состояния до L01-03.
+        L0103 = '__L0103__'
+        assert cur == _git_bytes('show', f'{L0103}:env/build.py'), \
+            'env/build.py: изменено не только присваивание PROGRESS_LINE (и не снимок L01-03)'
     for fn in ('_clean_streams', 'noise_line', 'clean_outputs', '_drop_empty_outputs', '_output_empty'):
         assert _fn_src(cur, fn) == _fn_src(base, fn) and _fn_src(cur, fn), fn
     # test_VIS27: все 8 базовых def test_ сохранены, assert не меньше, детекторы VIS-197 равны базе, пины целы
