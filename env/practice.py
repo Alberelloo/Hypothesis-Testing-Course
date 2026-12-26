@@ -32,6 +32,10 @@ from pathlib import Path
 
 KINDS = ('self', 'warmup', 'intro', 'checkpoint', 'wrapup')
 ROLES = ('task', 'starter', 'solution', 'check', 'discussion')
+# Контракт practice-skeleton/3 (ADR 0056): brief → ticket → case × N → submission, без минут.
+KINDS_V3 = ('brief', 'ticket', 'case', 'submission')
+# Роли ячеек /3: решение, проверка и разбор teacher-only; task — открыватель/справочник/заглушка.
+ROLES_V3 = ('task', 'starter', 'solution', 'check', 'discussion')
 
 # Манифест данных практики (specs/ENV-37.md §E).
 MANIFEST_NAME = 'manifest.json'
@@ -100,6 +104,19 @@ def _eff_role(cell, role):
     return 'task'
 
 
+def _eff_role_v3(cell, role):
+    """Роль ячейки /3: тег `solution`/`check` равнозначен роли — даже если в metadata указан task."""
+    tags = (cell.get('metadata') or {}).get('tags') or []
+    if role in ('solution', 'check', 'discussion'):
+        return role
+    if role is None or role == 'task':
+        if 'solution' in tags:
+            return 'solution'
+        if 'check' in tags:
+            return 'check'
+    return role if role is not None else 'task'
+
+
 def _minutes_split(phases):
     """`(minutes_in_class, minutes_self)` — минуты открывателей фаз пары и self-фаз.
 
@@ -130,6 +147,10 @@ def analyze_practice(nb):
       }
     """
     cells = nb['cells']
+    for cell in cells:
+        p = (cell.get('metadata') or {}).get('practice')
+        if isinstance(p, dict) and p.get('kind') in KINDS_V3:
+            return _analyze_practice_v3(nb)
     n = len(cells)
     openers = []      # (index, meta)
     roles = [None] * n
@@ -279,6 +300,96 @@ def analyze_practice(nb):
     }
 
 
+def _analyze_practice_v3(nb):
+    """Разметка практики `practice-skeleton/3`: brief → ticket → case × N → submission.
+
+    Минут нет: открыватель — `{id, title, kind}`; `minutes`/`bank` в нём — ошибка. Teacher-only ячейки
+    (роль или тег solution/check, роль discussion) живут только внутри `case` и удаляются все без исключения.
+    Возвращает plan `[{id, title, kind, cells}]`, карты фаз/ролей и `removed`; без stages/total/minutes.
+    """
+    cells = nb['cells']
+    n = len(cells)
+    openers = []
+    roles = [None] * n
+    for i, cell in enumerate(cells):
+        p = (cell.get('metadata') or {}).get('practice')
+        if p is None:
+            continue
+        if not isinstance(p, dict):
+            raise BuildError('metadata.practice не словарь', cell=i)
+        if 'kind' in p:
+            if 'role' in p:
+                raise BuildError('открыватель не должен иметь role', cell=i)
+            if cell.get('cell_type') != 'markdown':
+                raise BuildError('открыватель не markdown', cell=i)
+            for k in ('id', 'title', 'kind'):
+                if k not in p:
+                    raise BuildError(f'открыватель без ключа {k}', cell=i)
+            if p['kind'] not in KINDS_V3:
+                raise BuildError(f'kind {p["kind"]!r} вне {list(KINDS_V3)}', cell=i)
+            for k in ('minutes', 'bank'):
+                if k in p:
+                    raise BuildError(f'у открывателя /3 поле {k} запрещено', cell=i)
+            if not isinstance(p['id'], str) or not ID_RX.match(p['id']):
+                raise BuildError(f'id {p["id"]!r} вне {ID_RX.pattern}', cell=i)
+            if not isinstance(p['title'], str) or not p['title'].strip():
+                raise BuildError('title открывателя пуст', cell=i)
+            openers.append((i, p))
+        elif 'role' in p:
+            if p['role'] not in ROLES_V3:
+                raise BuildError(f'role {p["role"]!r} вне {list(ROLES_V3)}', cell=i)
+            roles[i] = p['role']
+        else:
+            raise BuildError('metadata.practice: нужен kind (открыватель) или role', cell=i)
+
+    if not openers:
+        raise BuildError('ноутбук без разметки practice')
+    if openers[0][0] != 0:
+        raise BuildError('первая ячейка практики — не открыватель', cell=openers[0][0])
+    ids = [m['id'] for _, m in openers]
+    if len(set(ids)) != len(ids):
+        raise BuildError('id фаз не уникальны', cell=openers[0][0])
+
+    bounds = [i for i, _ in openers] + [n]
+    phases = []
+    for k, (start, meta) in enumerate(openers):
+        phases.append({'start': start, 'end': bounds[k + 1], 'meta': meta,
+                       'cells': list(range(start, bounds[k + 1]))})
+    kinds = [ph['meta']['kind'] for ph in phases]
+    if len(kinds) < 4 or kinds[0] != 'brief' or kinds[1] != 'ticket' or kinds[-1] != 'submission':
+        raise BuildError('порядок /3: brief → ticket → case × N → submission', cell=phases[0]['start'])
+    middle = kinds[2:-1]
+    if not middle or any(k != 'case' for k in middle):
+        raise BuildError('порядок /3: после ticket — только case (≥ 1), затем submission', cell=phases[1]['start'])
+    if kinds.count('brief') != 1 or kinds.count('ticket') != 1 or kinds.count('submission') != 1:
+        raise BuildError('в /3 ровно один brief, один ticket и один submission', cell=phases[0]['start'])
+
+    cell_phase = [None] * n
+    cell_prole = [None] * n
+    for ph in phases:
+        meta = ph['meta']
+        cell_phase[ph['start']] = meta['id']
+        cell_prole[ph['start']] = None
+        for i in range(ph['start'] + 1, ph['end']):
+            role = _eff_role_v3(cells[i], roles[i])
+            cell_phase[i] = meta['id']
+            cell_prole[i] = role
+            if role in ('solution', 'check', 'discussion') and meta['kind'] != 'case':
+                raise BuildError(f'role {role} в /3 допустима только внутри case', cell=i)
+            if cells[i].get('cell_type') == 'code' and role in ('task', 'starter') \
+                    and KEY_RX.search(''.join(cells[i].get('source', []))):
+                raise BuildError(f'чтение ключа в {role}-ячейке', cell=i)
+
+    removed = sorted(
+        i for ph in phases for i in range(ph['start'] + 1, ph['end'])
+        if cell_prole[i] in ('solution', 'check', 'discussion')
+    )
+    plan = [{'id': ph['meta']['id'], 'title': ph['meta']['title'], 'kind': ph['meta']['kind'],
+             'cells': ph['cells']} for ph in phases]
+    return {'schema': 'practice-skeleton/3', 'plan': plan, 'cell_phase': cell_phase,
+            'cell_prole': cell_prole, 'removed': removed}
+
+
 def _inserted_cells(k):
     """Две ячейки-заготовки для точки k (spec C.2): code `work-<K>` и markdown `answer-<K>`."""
     work = {
@@ -307,6 +418,30 @@ def _inserted_cells(k):
     return work, answer
 
 
+def _inserted_cells_v3(step_id, title):
+    """Две ячейки-заглушки шага /3: пустой код и «Ваш ответ» (спека P1-01 §4.4)."""
+    work = {
+        'cell_type': 'code',
+        'execution_count': None,
+        'metadata': {'practice': {'id': step_id, 'role': 'task'}, 'tags': ['placeholder']},
+        'outputs': [],
+        'source': [f'# Шаг {step_id} · {title} — ваш код\n'],
+        'id': f'stub-{step_id}-code',
+    }
+    answer = {
+        'cell_type': 'markdown',
+        'metadata': {'practice': {'id': step_id, 'role': 'task'}, 'tags': ['placeholder']},
+        'source': [
+            f'## Ваш ответ · {step_id}\n',
+            '\n',
+            'Решение → основание → условия → следующий шаг. Заполните до сдачи: голосовая защита '
+            'опирается на этот текст.\n',
+        ],
+        'id': f'stub-{step_id}-answer',
+    }
+    return work, answer
+
+
 def student_notebook(nb, key_dir=None):
     """Чистая функция: teacher-ноутбук → (student, report) (spec C).
 
@@ -322,6 +457,26 @@ def student_notebook(nb, key_dir=None):
     check_student(nb, analysis, key_dir)
     cells = nb['cells']
     removed = set(analysis['removed'])
+
+    if analysis.get('schema') == 'practice-skeleton/3':
+        student_cells = []
+        report = {'schema': 'practice-skeleton/3', 'removed': list(analysis['removed']), 'inserted': []}
+        for ph in analysis['plan']:
+            for i in ph['cells']:
+                if i in removed:
+                    continue
+                student_cells.append(json.loads(json.dumps(cells[i])))
+                if i == ph['cells'][0] and ph['kind'] == 'case':
+                    work, answer = _inserted_cells_v3(ph['id'], ph['title'])
+                    student_cells.extend([work, answer])
+                    report['inserted'].extend([work['id'], answer['id']])
+        student = {
+            'cells': student_cells,
+            'metadata': json.loads(json.dumps(nb.get('metadata', {}))),
+            'nbformat': nb.get('nbformat'),
+            'nbformat_minor': nb.get('nbformat_minor'),
+        }
+        return student, report
 
     student_cells = []
     report = {'removed': list(analysis['removed']), 'inserted': [], 'by_point': {}}
@@ -557,6 +712,8 @@ def _answer_marker(cell):
 
 def _check_leaks(nb, analysis, key_dir=None):
     """C.1: нарушение → BuildError (файл, ячейка, число/признак). Пусто → None."""
+    if analysis.get('schema') == 'practice-skeleton/3':
+        return _check_leaks_v3(nb, analysis, key_dir)
     cells = nb['cells']
     removed = set(analysis['removed'])
     s1 = key_numbers(key_dir) if key_dir else []
@@ -613,6 +770,58 @@ def _raise_leak(cid, i, tok, x, unit, E, G_c):
     for e in E:
         if _approx(x, unit, e) and not any(u <= unit * (1 + 1e-9) and _approx(v, u, e) for v, u in G_c):
             raise BuildError(f'утечка эталона: {cid}: число {tok} совпадает с эталоном {e:g}', cell=i)
+
+
+def _check_leaks_v3(nb, analysis, key_dir=None):
+    """C.1 для /3: G — числа открывателей и справочных (task) ячеек; удалено всё teacher-only, без исключений."""
+    cells = nb['cells']
+    removed = set(analysis['removed'])
+    s1 = key_numbers(key_dir) if key_dir else []
+    s2 = []
+    for i in removed:
+        cell = cells[i]
+        if cell.get('cell_type') == 'markdown':
+            text = ''.join(cell.get('source', []))
+            s2.extend(v for _, v, _, _ in _iter_numbers(_normalize(text)))
+        else:
+            s2.extend(v for _, v, _, _ in _iter_numbers(_normalize(_cell_output_text(cell))))
+    E = list(s1) + s2
+
+    G = []
+    for i, cell in enumerate(cells):
+        if analysis['cell_phase'][i] is None or i in removed:
+            continue
+        role = analysis['cell_prole'][i]
+        # Справочные ячейки — markdown-блоки метода/инструмента; преамбула инструментов задача-код
+        # (в /2 она жила в self-фазе и в C.1 не входила). Её числа даны студенту и эталоном не являются.
+        if role is None or (role == 'task' and cell.get('cell_type') == 'markdown'):
+            for _, v, u, _ in _iter_numbers(_normalize(''.join(cell.get('source', [])))):
+                G.append((v, u, i, False))
+            for _, v, u, _ in _iter_numbers(_normalize(_cell_output_text(cell))):
+                G.append((v, u, i, True))
+
+    for i, cell in enumerate(cells):
+        if analysis['cell_phase'][i] is None or i in removed:
+            continue
+        role = analysis['cell_prole'][i]
+        if role == 'task' and cell.get('cell_type') == 'code':
+            continue          # преамбула инструментов: её код и числа студент получает как есть
+        cid = cell.get('id') or f'index {i}'
+        marker = _answer_marker(cell)
+        if marker:
+            raise BuildError(f'признак ответа в student: {cid}: {marker}', cell=i)
+        G_c = [(v, u) for (v, u, fc, out) in G if not (fc == i and not out)]
+        if cell.get('cell_type') == 'code':
+            for tok, x, unit, sig in _iter_numbers(_normalize(''.join(cell.get('source', [])))):
+                if _informative(x, sig, is_code_source=True):
+                    _raise_leak(cid, i, tok, x, unit, E, G_c)
+            for tok, x, unit, sig in _iter_numbers(_normalize(_cell_output_text(cell))):
+                if _informative(x, sig, is_code_source=False):
+                    _raise_leak(cid, i, tok, x, unit, E, G_c)
+        else:
+            for tok, x, unit, sig in _iter_numbers(_normalize(''.join(cell.get('source', [])))):
+                if _informative(x, sig, is_code_source=False):
+                    _raise_leak(cid, i, tok, x, unit, E, G_c)
 
 
 # ---------------------------------------------------------------- C.2: статические зависимости

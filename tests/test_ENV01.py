@@ -1163,6 +1163,11 @@ ALLOWED_RX = [
     r"^tests/test_B30\.py$",
     r"^tests/test_B06a\.py$",
     r"^tests/test_Q07\.py$",
+    r"^specs/P1-01.*\.md$",
+    r"^tests/test_P1_01_tickets\.py$",
+    r"^reports/.*P1-01.*\.md$",
+    r"^reports/cycles/P1-01-.*\.json$",
+    r"^docs/decisions/0056-.*\.md$",
 ]
 
 # L01-03: узкие пути задачи и уже принятых L01-01/02; литерал-реестр не меняется (append extension).

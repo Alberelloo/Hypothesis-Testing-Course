@@ -1,0 +1,150 @@
+"""P1-01: банк устных билетов П1 — `practice-tickets/1`, 30 карточек по лекции 01 (I4, N3)."""
+import re
+import shutil
+import sys
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from practice_kit import build as B      # noqa: E402
+from practice_kit import schema as S     # noqa: E402
+from practice_kit import validate as V   # noqa: E402
+
+SKEL = ROOT / "practice-kit" / "skeletons" / "p1-clt-delta"
+TICKETS = SKEL / "tickets.toml"
+TOPIC_COUNTS = [4, 4, 3, 4, 4, 4, 4, 3]
+
+
+def _doc():
+    return tomllib.loads(TICKETS.read_text(encoding="utf-8"))
+
+
+def _t_md_topics():
+    text = (SKEL / "text" / "T.md").read_text(encoding="utf-8")
+    lines = text.splitlines()
+    start = next(i for i, l in enumerate(lines) if l.startswith("**Темы"))
+    topics = []
+    for line in lines[start + 1:]:
+        m = re.match(r"^\d+\.\s+(.+?)\s*$", line)
+        if not m:
+            if topics:
+                break
+            continue
+        topics.append(m.group(1).rstrip("."))
+    return topics
+
+
+def test_i4_tickets_header_topics_and_ids():
+    """I4: 30 записей, id p1-01…p1-30 без повторов, 8 тем ровно из text/T.md, распределение 4/4/3/4/4/4/4/3."""
+    doc = _doc()
+    assert doc["schema"] == S.TICKETS_SCHEMA == "practice-tickets/1"
+    assert doc["lecture"] == "01" and doc["practice"] == "p1-clt-delta"
+    assert len(doc["ticket"]) == S.TICKET_COUNT == 30
+    ids = [c["id"] for c in doc["ticket"]]
+    assert ids == [f"p1-{i:02d}" for i in range(1, 31)]
+    assert len(set(ids)) == 30
+    assert doc["topics"] == _t_md_topics()
+    assert len(doc["topics"]) == 8
+    counts = [sum(1 for c in doc["ticket"] if c["topic"] == t) for t in doc["topics"]]
+    assert counts == TOPIC_COUNTS, counts
+    assert all(n >= 3 for n in counts)
+    # сквозная нумерация по порядку тем: 01–04, 05–08, 09–11, 12–15, 16–19, 20–23, 24–27, 28–30
+    for card in doc["ticket"]:
+        assert card["topic"] in doc["topics"]
+    seen_topics = []
+    for card in doc["ticket"]:
+        if not seen_topics or seen_topics[-1] != card["topic"]:
+            seen_topics.append(card["topic"])
+    assert seen_topics == doc["topics"]
+
+
+def test_i4_tickets_fields_nonempty_and_criteria_levels():
+    """I4: у записи непустые вопрос, follow-up и три критерия; числа критериев — только ORG_CONSTANTS."""
+    doc = _doc()
+    org = set(S.ORG_CONSTANTS)
+    allowed = [0.001, 0.05, 0.95, 1.0, 2.0]
+    for card in doc["ticket"]:
+        for field in ("question", "followup"):
+            assert isinstance(card[field], str) and card[field].strip(), (card["id"], field)
+        crit = card["criteria"]
+        assert set(crit) == {"not_reached", "partial", "reached"}, card["id"]
+        for level in ("not_reached", "partial", "reached"):
+            assert isinstance(crit[level], str) and crit[level].strip(), (card["id"], level)
+            for tok, value, _line in S.number_tokens(crit[level]):
+                assert value in allowed or tok in org, (card["id"], level, tok)
+        for field in ("question", "followup"):
+            for tok, value, _line in S.number_tokens(card[field]):
+                assert value in allowed or tok in org, (card["id"], field, tok)
+
+
+def test_i4_three_sample_cards_are_verbatim():
+    """Три образцовые карточки §5 — дословно (вопрос, follow-up, три критерия, тема)."""
+    cards = {c["id"]: c for c in _doc()["ticket"]}
+    expected = {
+        "p1-01": (
+            "Эмпирическая функция распределения и наивный бутстреп",
+            "Что такое эмпирическая функция распределения и почему бутстреп-выборка — это выборка из неё с возвращением?",
+            "Как изменится бутстреп-выборка, если одно наблюдение в исходной выборке заменить на сильно отличающееся?",
+            "Не определяет ЭФР или путает её с теоретической функцией распределения; бутстреп описывает как «взять данные ещё раз».",
+            "Определяет ЭФР как долю наблюдений не больше x, но не связывает её с бутстрепом.",
+            "ЭФР ставит массу 1/n в каждое наблюдение; бутстреп-выборка — n наблюдений из ЭФР с возвращением, то есть ресемплинг исходной выборки; понимает, почему оценка по бутстрепу сходится к оценке по истинному распределению.",
+        ),
+        "p1-24": (
+            "Кластерный бутстреп",
+            "Когда нужен кластерный бутстреп и что именно в нём ресемплируется?",
+            "Что изменится в интервале, если ресемплировать не кластеры, а отдельные наблюдения внутри кластеров?",
+            "Ресемплирует отдельные наблюдения при зависимых данных; не называет кластеры.",
+            "Называет ресемплирование кластеров целиком, но не объясняет, зачем это нужно и что происходит с размером кластера.",
+            "Наблюдения внутри кластера зависимы (сессии одного пользователя); ресемплируются кластеры целиком, с возвращением, с сохранением внутренней структуры и размеров; в A/B — кластеры стратифицированы по группам.",
+        ),
+        "p1-09": (
+            "Бутстреп в бутстрепе (двойной)",
+            "Зачем нужен двойной бутстреп и что он исправляет по сравнению с перцентильным интервалом?",
+            "Каким будет интервал двойного бутстрепа, если перцентильный уже корректен?",
+            "Не отличает двойной бутстреп от обычного; не может сказать, что он оценивает.",
+            "Говорит, что двойной «точнее», но не объясняет, что внутренний бутстреп оценивает стандартную ошибку статистики.",
+            "Внутренний бутстреп оценивает стандартную ошибку статистики в каждом внешнем сэмпле; по t-подобной статистике строится интервал, корректирующий смещение и несимметрию перцентильного интервала; понимает цену по числу вычислений.",
+        ),
+    }
+    for cid, (topic, q, f, n0, n1, n2) in expected.items():
+        c = cards[cid]
+        assert c["topic"] == topic
+        assert c["question"] == q and c["followup"] == f
+        assert c["criteria"]["not_reached"] == n0
+        assert c["criteria"]["partial"] == n1
+        assert c["criteria"]["reached"] == n2
+
+
+def test_render_tickets_md_and_validate():
+    """`tickets.md` рендерится из банка: 30 заголовков, вопрос, таблица 0/1/2 и follow-up у каждой карточки."""
+    doc = _doc()
+    md = B.render_tickets_md(doc)
+    heads = [l for l in md.splitlines() if l.startswith("## p1-")]
+    assert len(heads) == 30
+    for i, card in enumerate(doc["ticket"]):
+        assert heads[i] == f"## {card['id']} · {card['topic']}"
+        assert card["question"] in md and card["followup"] in md
+        assert card["criteria"]["not_reached"] in md
+        assert card["criteria"]["partial"] in md
+        assert card["criteria"]["reached"] in md
+    assert md.count("| Уровень | Критерий |") == 30
+    report = V.validate(SKEL)
+    assert report.errors == [] and report.warnings == []
+
+
+def test_n3_tickets_negative(tmp_path):
+    """N3: 29 записей / topic вне topics / lecture ≠ ticket_lecture — красный валидатор."""
+    for name, mutate, needle in (
+        ("count", lambda t: "[[ticket]]".join(t.split("[[ticket]]")[:-1]).rstrip() + "\n", "записей 29"),
+        ("topic", lambda t: t.replace("topic = 'Кластерный бутстреп'", "topic = 'Нет такой темы'", 1),
+         "не входит в topics"),
+        ("lecture", lambda t: t.replace("lecture = '01'", "lecture = '02'", 1), "lecture = '02'"),
+    ):
+        copy = tmp_path / name / "p1-clt-delta"
+        shutil.copytree(SKEL, copy)
+        p = copy / "tickets.toml"
+        p.write_text(mutate(p.read_text(encoding="utf-8")), encoding="utf-8")
+        r = V.validate(copy)
+        assert any(needle in i.reason for i in r.errors), (name, [i.reason for i in r.errors])

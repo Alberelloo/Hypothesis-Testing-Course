@@ -628,6 +628,13 @@ BLOCKS = (
         '^tests/test_B06a\\.py$',
         '^tests/test_Q07\\.py$',
     )),
+    ('P1-01', (
+        '^specs/P1-01.*\\.md$',
+        '^tests/test_P1_01_tickets\\.py$',
+        '^reports/.*P1-01.*\\.md$',
+        '^reports/cycles/P1-01-.*\\.json$',
+        '^docs/decisions/0056-.*\\.md$',
+    )),
 )
 
 # Канонические комментарии-заголовки блоков (как в историческом литерале ALLOWED_RX).

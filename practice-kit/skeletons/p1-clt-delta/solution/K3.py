@@ -20,24 +20,30 @@ NUMBERS = (
 LEVEL = 0.95
 
 
-def first_n(metric, method, mcse):
-    """Первый объём n из сетки, где покрытие входит в допуск трёх MCSE от заявленного уровня."""
+def first_n(metric, method):
+    """Первая точка сетки, где покрытие входит в допуск трёх MCSE своей строки."""
     part = coverage_table[(coverage_table["metric"] == metric) & (coverage_table["method"] == method)].sort_values("n")
-    ok = part[(part["coverage"] - LEVEL).abs() <= 3.0 * mcse]
+    ok = part[(part["coverage"] - LEVEL).abs() <= 3.0 * part["mcse"]]
     assert len(ok) > 0, f"first_n: для {metric}/{method} покрытие не вошло в допуск"
     return int(ok["n"].iloc[0])
 
 
-n_min_value = publish("n_min_value", first_n("value", "normal", coverage_mcse), "int")
-n_min_ratio = publish("n_min_ratio", first_n("ratio", "delta_cluster", coverage_mcse), "int")
-n_min_q = publish("n_min_q", first_n("percentile", "bootstrap_cluster", coverage_mcse_q), "int")
+n_min_value = publish("n_min_value", first_n("value", "normal"), "int")
+n_min_ratio = publish("n_min_ratio", first_n("ratio", "delta_cluster"), "int")
+n_min_q = publish("n_min_q", first_n("percentile", "bootstrap_cluster"), "int")
 n_min_all = publish("n_min_all", max(n_min_value, n_min_ratio, n_min_q), "int")
+mcse_value_small = float(coverage_table.loc[
+    (coverage_table["metric"] == "value") & (coverage_table["method"] == "normal")
+    & (coverage_table["n"] == n_small), "mcse"].iloc[0])
+mcse_q_large = float(coverage_table.loc[
+    (coverage_table["metric"] == "percentile") & (coverage_table["method"] == "bootstrap_cluster")
+    & (coverage_table["n"] == q_n_large), "mcse"].iloc[0])
 
 decision_text = f"""## Решение
 В библиотеку метрик отдаём три процедуры. Для value-метрик — нормальный интервал по пользователям с минимальным n = {format_number(n_min_value, 'int')}. Для ratio-метрик — дельта-метод с кластерной дисперсией по пользователям с минимальным n = {format_number(n_min_ratio, 'int')}. Для перцентилей — кластерный бутстреп по пользователям с минимальным n = {format_number(n_min_q, 'int')}. Наивный расчёт по сессиям в библиотеку не отдаём.
 
 ## Основание
-На малом n = {format_number(n_small, 'int')} нормальный интервал для средней выручки накрывал цель в {format_number(cov_value_small, 'f3')} случаев при заявленном уровне 0.95 — покрытие недобирает больше трёх MCSE ({format_number(coverage_mcse, 'f4')}). На большом n = {format_number(n_large, 'int')} покрытие вышло на {format_number(cov_value_large, 'f3')}. Дельта-метод на большом n даёт {format_number(cov_ratio_delta_large, 'f3')}, кластерный бутстреп перцентиля — {format_number(cov_q_cluster_large, 'f3')} при MCSE {format_number(coverage_mcse_q, 'f4')}. Общий порог по трём метрикам — n не меньше {format_number(n_min_all, 'int')}.
+На малом n = {format_number(n_small, 'int')} нормальный интервал для средней выручки накрывал цель в {format_number(cov_value_small, 'f3')} случаев при заявленном уровне 0.95 — покрытие недобирает больше трёх MCSE своей строки ({format_number(mcse_value_small, 'f4')}). На большом n = {format_number(n_large, 'int')} покрытие вышло на {format_number(cov_value_large, 'f3')}. Дельта-метод на большом n даёт {format_number(cov_ratio_delta_large, 'f3')}, кластерный бутстреп перцентиля — {format_number(cov_q_cluster_large, 'f3')} при MCSE строки {format_number(mcse_q_large, 'f4')}. Общий минимальный объём в этой сетке — n не меньше {format_number(n_min_all, 'int')}.
 
 ## Условия
 Минимальный n получен на этом логе и этой единице рандомизации; при смене метрики, единицы или хвоста покрытие пересчитывается заново. Интервал читается как частотная процедура и не является высказыванием о вероятности для фиксированного параметра. Прогон показывает следствие при данных предпосылках и не является доказательством для других данных. Наивный расчёт по сессиям запрещён как основная процедура.

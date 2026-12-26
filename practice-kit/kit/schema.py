@@ -11,15 +11,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]          # корень репозитория
 SCHEMA = "practice-skeleton/2"
+# Контракт /3 (ADR 0056): практика без фаз и минут — билет, кейс, сдача. /2 заморожен для П2–П7.
+SCHEMA_V3 = "practice-skeleton/3"
 ENV_MODULE = "practice_env_source"                  # имя модуля env/practice.py в sys.modules
 
 # Фазы практики — те же kind, что metadata.practice (ENV-08 §B).
 KINDS = ("self", "warmup", "intro", "checkpoint", "wrapup")
+# Открыватели /3: brief → ticket → case × N → submission (порядок проверяет validate.py).
+KINDS_V3 = ("brief", "ticket", "case", "submission")
 # Блоки-содержимое внутри фазы (у блока ровно одно из kind / role):
 #   method   — определения, формулы, условия применимости; LLM их не переписывает (спека ENV-34, раздел C);
 #   tool     — готовый код инструмента (функция по формуле) + тот же метод-текст; «реализуй функцию» — не шаг;
 #   exercise — упражнение-инструмент вне точки, с эталоном; разрешено только в self / warmup.
 ROLES = ("method", "tool", "exercise")
+# В /3 решений в student нет: exercise запрещён, остаются только справочник и инструменты.
+ROLES_V3 = ("method", "tool")
 # Тип крупного шага (ADR 0043 D2).
 STEP_TYPES = ("data-prep", "design", "validate", "estimate", "present", "decide")
 HOURS = (1.5, 3.0)
@@ -41,6 +47,17 @@ LECTURE_RX = r"^(?:\d{2}|П\d)$"       # «опирается на»: лекци
 TOP_KEYS = frozenset(("schema", "id", "version", "title", "lectures", "hours", "needs",
                       "allowed_constants", "context_blocks", "requires", "block"))
 PHASE_KEYS = frozenset(("id", "kind", "minutes", "title", "text", "bank", "step"))
+TOP_KEYS_V3 = TOP_KEYS | {"ticket_lecture", "ticket_order", "tickets", "assessment"}
+PHASE_KEYS_V3 = frozenset(("id", "kind", "title", "text", "step"))     # без minutes и bank
+# Порядок билета и разбора предыдущего кейса (ADR 0051 D1). П1 — ticket-first: предыдущего кейса нет.
+TICKET_ORDERS = ("ticket-first", "review-then-ticket", "ticket-then-review")
+TICKET_COUNT = 30                                              # ADR 0051 D4
+TICKETS_SCHEMA = "practice-tickets/1"
+# Организационные числа ADR 0050/0051/0053: закрытый список для текстов brief/ticket/submission,
+# tickets.toml и assessment.md (там нет данных кейса — только устройство формата и оценивания).
+# Новое организационное число — только с задачей. Сверка токенов — по записи токена (`0053` не `53`).
+ORG_CONSTANTS = ("0", "1", "2", "3", "4", "5", "6", "7", "8", "10", "22.5", "23", "30", "45", "59", "100",
+                 "0050", "0051", "0053")
 CONTENT_KEYS = frozenset(("id", "role", "title", "text", "tool", "solution"))
 STEP_KEYS = frozenset(("type", "question", "compute", "visualize", "arrive", "inputs", "artefact",
                        "student_decides", "allowed_approaches", "forbidden", "machine_checks",

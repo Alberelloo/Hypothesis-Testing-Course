@@ -191,11 +191,14 @@ class _Skeleton:
         self.check_names = {}             # имя машинной проверки → id шага
         self.used = {}                    # resolves-путь файла → id блока, который на него ссылается
         self.hours = None
+        self.v3 = False                    # контракт /3 (ADR 0056); /2 — прежние правила
+        self.tickets = None                # разобранный tickets.toml для /3
 
     # ---- общий ход
     def run(self):
+        loaded = self._load()
         self._layout()
-        if not self._load():
+        if not loaded:
             return self.rep
         self._top()
         self._blocks()
@@ -214,6 +217,7 @@ class _Skeleton:
         except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
             self.rep.error(self.toml, f"skeleton.toml не читается как TOML: {exc}")
             return False
+        self.v3 = self.doc.get("schema") == S.SCHEMA_V3
         return True
 
     def _keys(self, table, allowed, required, where):
@@ -231,6 +235,8 @@ class _Skeleton:
             self.rep.error(self.root, "каталог каркаса не существует")
             return
         allowed = {"skeleton.toml", *S.MANAGED_DIRS}
+        if self.v3:
+            allowed |= {"tickets.toml", "assessment.md"}
         for p in sorted(self.root.iterdir()):
             if p.name not in allowed:
                 self.rep.error(p, f"в каркасе посторонний файл {p.name!r}: допустимы skeleton.toml, "
@@ -241,9 +247,11 @@ class _Skeleton:
     # ---- верхний уровень
     def _top(self):
         d, rep, t = self.doc, self.rep, self.toml
-        self._keys(d, S.TOP_KEYS, S.TOP_KEYS, "skeleton.toml")
-        if d.get("schema") != S.SCHEMA:
-            rep.error(t, f"schema = {d.get('schema')!r}: ожидается {S.SCHEMA!r}")
+        keys = S.TOP_KEYS_V3 if self.v3 else S.TOP_KEYS
+        self._keys(d, keys, keys, "skeleton.toml")
+        expected = S.SCHEMA_V3 if self.v3 else S.SCHEMA
+        if d.get("schema") != expected:
+            rep.error(t, f"schema = {d.get('schema')!r}: ожидается {expected!r}")
         sid = d.get("id")
         if not isinstance(sid, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", sid):
             rep.error(t, "id — латиница нижнего регистра, цифры и дефисы")
@@ -299,6 +307,151 @@ class _Skeleton:
                 rep.error(t, f"{where}: коридор пуст — lo > hi")
         if not isinstance(d.get("block"), list) or not d.get("block"):
             rep.error(t, "нет ни одного [[block]]")
+        if self.v3:
+            self._top_v3()
+
+    def _top_v3(self):
+        """Поля контракта /3: опорная лекция и порядок билета, файлы банка и правила оценивания."""
+        d, rep, t = self.doc, self.rep, self.toml
+        lecture = d.get("ticket_lecture")
+        if not isinstance(lecture, str) or not re.fullmatch(r"\d{2}", lecture):
+            rep.error(t, "ticket_lecture — две цифры, например \"01\"")
+        elif isinstance(d.get("lectures"), list) and lecture not in d["lectures"]:
+            rep.error(t, f"ticket_lecture {lecture!r} не входит в lectures («опирается на»)")
+        if d.get("ticket_order") not in S.TICKET_ORDERS:
+            rep.error(t, f"ticket_order = {d.get('ticket_order')!r}; допустимы {', '.join(S.TICKET_ORDERS)}")
+        for key, name in (("tickets", "tickets.toml"), ("assessment", "assessment.md")):
+            if d.get(key) != name:
+                rep.error(t, f"{key} = {d.get(key)!r}: ожидается {name!r} в корне каркаса")
+
+        tpath = self.root / "tickets.toml"
+        if tpath.is_file():
+            self.used[tpath.resolve()] = "tickets"
+            self._tickets(tpath)
+        else:
+            rep.error(tpath, "файла нет: контракт /3 требует tickets.toml")
+
+        apath = self.root / "assessment.md"
+        if not apath.is_file():
+            rep.error(apath, "файла нет: контракт /3 требует assessment.md")
+        else:
+            self.used[apath.resolve()] = "assessment"
+            try:
+                text = apath.read_text(encoding="utf-8")
+            except (UnicodeDecodeError, OSError) as exc:
+                rep.error(apath, f"файл не читается — {exc}")
+            else:
+                if not text.strip():
+                    rep.error(apath, "assessment.md пуст")
+                for line_no, line in enumerate(text.split("\n"), 1):
+                    self._legacy(line, apath, line_no)
+                    self._placeholder(line, apath, line_no)
+                bad = self._bad_number(text, org=True)
+                if bad is not None:
+                    tok, line_no = bad
+                    rep.error(apath, f"число «{tok}» вне allowed_constants ∪ ORG_CONSTANTS "
+                                     f"(организационный текст: только закрытый список)", line_no)
+
+    def _bad_number(self, text, org=False):
+        """Первое число текста вне allowed_constants (+ORG_CONSTANTS для организационных текстов)."""
+        for tok, value, line_no in S.number_tokens(text):
+            if value in self.allowed:
+                continue
+            if org and tok in S.ORG_CONSTANTS:
+                continue
+            return tok, line_no
+        return None
+
+    def _tickets(self, path):
+        """`tickets.toml` формата practice-tickets/1 (ADR 0051 D4): 30 карточек, критерии 0/1/2."""
+        def bad(reason, line=None):
+            self.rep.error(path, reason, line)
+        try:
+            doc = tomllib.loads(path.read_text(encoding="utf-8"))
+        except (tomllib.TOMLDecodeError, UnicodeDecodeError, OSError) as exc:
+            bad(f"tickets.toml не читается как TOML: {exc}")
+            return
+        self.tickets = doc if isinstance(doc, dict) else None
+        if not isinstance(doc, dict):
+            bad("tickets.toml — не таблица")
+            return
+        top = {"schema", "lecture", "practice", "topics", "ticket"}
+        unknown = sorted(set(doc) - top)
+        missing = sorted(top - set(doc))
+        if unknown:
+            bad(f"tickets.toml: неизвестные поля {unknown}")
+        if missing:
+            bad(f"tickets.toml: нет обязательных полей {missing}")
+        if doc.get("schema") != S.TICKETS_SCHEMA:
+            bad(f"tickets.toml: schema = {doc.get('schema')!r}: ожидается {S.TICKETS_SCHEMA!r}")
+        if doc.get("lecture") != self.doc.get("ticket_lecture"):
+            bad(f"tickets.toml: lecture = {doc.get('lecture')!r} != ticket_lecture каркаса {self.doc.get('ticket_lecture')!r}")
+        if doc.get("practice") != self.doc.get("id"):
+            bad(f"tickets.toml: practice = {doc.get('practice')!r} != id каркаса {self.doc.get('id')!r}")
+        topics = doc.get("topics")
+        if not _str_list(topics, at_least=1, unique=True):
+            bad("tickets.toml: topics — непустой список уникальных непустых тем")
+            topics = []
+        cards = doc.get("ticket")
+        if not isinstance(cards, list):
+            bad("tickets.toml: [[ticket]] — массив таблиц")
+            return
+        if len(cards) != S.TICKET_COUNT:
+            bad(f"tickets.toml: записей {len(cards)}, а нужно ровно {S.TICKET_COUNT}")
+        prefix = str(self.doc.get("id", "")).split("-")[0]
+        seen = set()
+        for i, card in enumerate(cards):
+            where = f"tickets.toml ticket[{i}]"
+            if not isinstance(card, dict):
+                bad(f"{where}: не таблица")
+                continue
+            ck = {"id", "topic", "question", "followup", "criteria"}
+            c_unknown = sorted(set(card) - ck)
+            c_missing = sorted(ck - set(card))
+            if c_unknown:
+                bad(f"{where}: неизвестные поля {c_unknown}")
+            if c_missing:
+                bad(f"{where}: нет обязательных полей {c_missing}")
+            cid = card.get("id")
+            if not isinstance(cid, str) or not re.fullmatch(rf"{re.escape(prefix)}-\d\d", cid):
+                bad(f"{where}: id = {cid!r} — ожидается {prefix}-NN (две цифры)")
+            elif cid in seen:
+                bad(f"{where}: id {cid!r} повторяется")
+            else:
+                seen.add(cid)
+            if not _text(card.get("topic")) or card.get("topic") not in topics:
+                bad(f"{where}: topic = {card.get('topic')!r} не входит в topics")
+            for field in ("question", "followup"):
+                if not _text(card.get(field)):
+                    bad(f"{where}: {field} — непустая строка")
+            crit = card.get("criteria")
+            if not isinstance(crit, dict):
+                bad(f"{where}: [ticket.criteria] — таблица")
+                continue
+            levels = ("not_reached", "partial", "reached")
+            cu = sorted(set(crit) - set(levels))
+            cm = sorted(set(levels) - set(crit))
+            if cu:
+                bad(f"{where}: criteria — неизвестные поля {cu}")
+            if cm:
+                bad(f"{where}: criteria — нет полей {cm}")
+            for field in levels:
+                if not _text(crit.get(field)):
+                    bad(f"{where}: criteria.{field} — непустая строка")
+                else:
+                    bad_num = self._bad_number(crit[field], org=True)
+                    if bad_num is not None:
+                        bad(f"{where}: criteria.{field} — число «{bad_num[0]}» вне ORG_CONSTANTS")
+            for field in ("question", "followup"):
+                if _text(card.get(field)):
+                    bad_num = self._bad_number(card[field], org=True)
+                    if bad_num is not None:
+                        bad(f"{where}: {field} — число «{bad_num[0]}» вне ORG_CONSTANTS")
+        for i, topic in enumerate(topics if isinstance(topics, list) else []):
+            if _text(topic):
+                bad_num = self._bad_number(topic, org=True)
+                if bad_num is not None:
+                    bad(f"tickets.toml topics[{i}]: число «{bad_num[0]}» вне ORG_CONSTANTS")
 
     # ---- файлы
     def _file(self, ref, where, sub, bid, required=True):
@@ -346,7 +499,8 @@ class _Skeleton:
             if not isinstance(b, dict):
                 self.rep.error(self.toml, f"{where}: блок — не таблица")
                 continue
-            self._keys(b, S.PHASE_KEYS | S.CONTENT_KEYS, frozenset(), where)
+            phase_keys = S.PHASE_KEYS_V3 if self.v3 else S.PHASE_KEYS
+            self._keys(b, phase_keys | S.CONTENT_KEYS, frozenset(), where)
             bid = b.get("id")
             if not isinstance(bid, str) or not re.fullmatch(S.ID_RX, bid):
                 self.rep.error(self.toml, f"{where}: id — 1–16 символов [A-Za-z0-9_-]")
@@ -370,8 +524,23 @@ class _Skeleton:
                 current = self._phase(b, bid)
 
     def _phase(self, b, bid):
-        """Фаза practice (ENV-08 §B). Возвращает kind, если он из закрытого множества, иначе прежний."""
+        """Фаза practice (ENV-08 §B) или открыватель /3. Возвращает kind из закрытого множества или None."""
         where = f"block {bid!r}"
+        if self.v3:
+            self._keys(b, S.PHASE_KEYS_V3, frozenset(("id", "kind", "title", "text")), where)
+            kind = b.get("kind")
+            if kind not in S.KINDS_V3:
+                self.rep.error(self.toml, f"{where}: kind = {kind!r}; допустимы {', '.join(S.KINDS_V3)}")
+                return None
+            if kind == "case":
+                if isinstance(b.get("step"), dict):
+                    self.steps[bid] = b["step"]
+                    self._step(b["step"], bid, kind)
+                else:
+                    self.rep.error(self.toml, f"{where}: в case нет [block.step] — шаг несёт ровно один кейс")
+            elif "step" in b:
+                self.rep.error(self.toml, f"{where}: [block.step] есть только у case, не у {kind}")
+            return kind
         self._keys(b, S.PHASE_KEYS, frozenset(("id", "kind", "minutes", "title", "text")), where)
         kind = b.get("kind")
         if kind not in S.KINDS:
@@ -399,8 +568,9 @@ class _Skeleton:
         where = f"block {bid!r}"
         self._keys(b, S.CONTENT_KEYS, frozenset(("id", "role", "title", "text")), where)
         role = b.get("role")
-        if role not in S.ROLES:
-            self.rep.error(self.toml, f"{where}: role = {role!r}; допустимы {', '.join(S.ROLES)}")
+        allowed_roles = S.ROLES_V3 if self.v3 else S.ROLES
+        if role not in allowed_roles:
+            self.rep.error(self.toml, f"{where}: role = {role!r}; допустимы {', '.join(allowed_roles)}")
             return
         if current is None:
             self.rep.error(self.toml, f"{where}: блок-содержимое идёт после открывателя своей фазы")
@@ -456,10 +626,10 @@ class _Skeleton:
             for name in st.get("machine_checks", []) if isinstance(st.get("machine_checks"), list) else []:
                 if isinstance(name, str) and name not in idents:
                     self.rep.error(check, f"{where}: машинная проверка {name!r} не описана в check/{check.name}")
-        if kind == "checkpoint":
-            self._no_stub(st, bid, where)
+        if kind in ("checkpoint", "case"):
+            self._no_stub(st, bid, where, kind)
 
-    def _no_stub(self, st, bid, where):
+    def _no_stub(self, st, bid, where, kind):
         """ENV-129: в точке нет заготовки «реализуй функцию» — функция по формуле это tool или упражнение."""
         materials = [(self.toml, "\n".join(str(st.get(f) or "") for f in ("question", "compute", "visualize", "arrive")))]
         text_path = self.text_path.get(bid)
@@ -471,10 +641,10 @@ class _Skeleton:
         for path, text in materials:
             found = S.STUB_PHRASE_RX.search(text)
             if found:
-                self.rep.error(path, f"{where}: в checkpoint заготовка «{found.group(0)}» — функция по формуле "
+                self.rep.error(path, f"{where}: в {kind} заготовка «{found.group(0)}» — функция по формуле "
                                      f"выдаётся инструментом (role = tool) или упражнением в self / warmup")
             for _line, snippet in S.stub_functions(text):
-                self.rep.error(path, f"{where}: в checkpoint функция с пустым телом `{snippet}` — это заготовка, а не шаг")
+                self.rep.error(path, f"{where}: в {kind} функция с пустым телом `{snippet}` — это заготовка, а не шаг")
 
     def _rubric(self, path, where):
         """Рубрика — таблица «критерий × три уровня», 4–6 критериев, четыре обязательных аспекта."""
@@ -535,6 +705,9 @@ class _Skeleton:
 
     # ---- фазы: порядок и минуты (ENV-08 §B, ENV-28)
     def _phases(self):
+        if self.v3:
+            self._phases_v3()
+            return
         phases = [(b["kind"], b.get("minutes"), bid) for bid in self.order
                   for b in (self.blocks[bid],) if b.get("kind") in S.KINDS]
         kinds = [k for k, _, _ in phases]
@@ -570,6 +743,38 @@ class _Skeleton:
         if self.hours == 3.0 and self_minutes != S.TOTAL_MINUTES:
             self.rep.error(self.toml, f"hours = 3: первая пара — self-фазы суммарно на {S.TOTAL_MINUTES} минут, сейчас {self_minutes}")
 
+    def _phases_v3(self):
+        """Порядок /3 (ADR 0051 D1, ADR 0056): brief → ticket → case × N → submission, минут нет."""
+        kinds = [(b["kind"], bid) for bid in self.order
+                 for b in (self.blocks[bid],) if b.get("kind") in S.KINDS_V3]
+        seq = [k for k, _ in kinds]
+        if not seq:
+            self.rep.error(self.toml, "в /3 нет ни одного открывателя: нужен brief → ticket → case × N → submission")
+            return
+        if seq.count("brief") != 1 or seq[0] != "brief":
+            self.rep.error(self.toml, "порядок /3: ровно один brief и он первый")
+        if seq.count("ticket") != 1:
+            self.rep.error(self.toml, "порядок /3: ровно один ticket")
+        if seq.count("submission") != 1 or seq[-1] != "submission":
+            self.rep.error(self.toml, "порядок /3: ровно один submission и он последний")
+        if seq.count("case") < 1:
+            self.rep.error(self.toml, "порядок /3: нужен хотя бы один case")
+        if "ticket" in seq and "brief" in seq:
+            ti = seq.index("ticket")
+            order = self.doc.get("ticket_order")
+            if order == "ticket-first":
+                if ti != 1:
+                    self.rep.error(self.toml, "порядок /3 при ticket-first: ticket второй, сразу после brief")
+            else:
+                first_case = seq.index("case") if "case" in seq else len(seq)
+                if not (seq.index("brief") < ti < first_case):
+                    self.rep.error(self.toml, "порядок /3: ticket после brief и до первого case")
+            if "case" in seq and ti > seq.index("case"):
+                self.rep.error(self.toml, "порядок /3: case идёт после ticket")
+            bad = [(k, bid) for k, bid in kinds if k not in ("brief", "ticket", "case", "submission")]
+            for k, bid in bad:
+                self.rep.error(self.toml, f"block {bid!r}: kind {k!r} вне /3")
+
     # ---- context_blocks: только то, что кейс вправе переписать
     def _context_blocks(self):
         refs = self.doc.get("context_blocks", [])
@@ -581,8 +786,9 @@ class _Skeleton:
             if b is None:
                 self.rep.error(self.toml, f"context_blocks: {ref!r} — такого блока нет")
             elif not dot:
-                if b.get("kind") != "intro":
-                    self.rep.error(self.toml, f"context_blocks: {ref!r} — целиком кейс переписывает только блок intro; "
+                whole = "brief" if self.v3 else "intro"
+                if b.get("kind") != whole:
+                    self.rep.error(self.toml, f"context_blocks: {ref!r} — целиком кейс переписывает только блок {whole}; "
                                               f"шаг — как {ref}.task или {ref}.discussion; определения, формулы, условия "
                                               f"применимости и рубрики контекстом не бывают")
             elif part not in S.CONTEXT_PARTS:
@@ -622,19 +828,53 @@ class _Skeleton:
         for where, value in _walk_strings(self.doc):
             self._placeholder(value, self.toml, None, where)
             self._legacy(value, self.toml)
+        org_files = {}
+        if self.v3:
+            for bid, path in self.text_path.items():
+                kind = (self.blocks.get(bid) or {}).get("kind")
+                if path is not None and kind in ("brief", "ticket", "submission"):
+                    org_files[path.resolve()] = kind
+            org_files[(self.root / "assessment.md").resolve()] = None
         for path in sorted(self.root.rglob("*.md")):
             try:
                 text = path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, OSError) as exc:
                 self.rep.error(path, f"файл не читается — {exc}")
                 continue
+            is_org = path.resolve() in org_files
+            org_kind = org_files.get(path.resolve())
+            if path.resolve() == (self.root / "assessment.md").resolve():
+                continue          # assessment.md уже проверен в _top_v3
             for line_no, line in enumerate(text.split("\n"), 1):
                 self._placeholder(line, path, line_no)
+                if is_org:
+                    self._org_placeholder(line, path, line_no, org_kind)
                 self._legacy(line, path, line_no)
             for tok, value, line_no in S.number_tokens(text):
-                if value not in self.allowed:
+                if value in self.allowed:
+                    continue
+                if is_org and tok in S.ORG_CONSTANTS:
+                    continue
+                if not is_org:
                     self.rep.error(path, f"число «{tok}» вне allowed_constants: числа в текст каркаса приходят "
                                          f"только подстановкой {{{{n.*}}}}", line_no)
+                else:
+                    self.rep.error(path, f"число «{tok}» вне allowed_constants ∪ ORG_CONSTANTS "
+                                         f"(организационный текст: только закрытый список)", line_no)
+
+    def _org_placeholder(self, text, path, line, kind):
+        """В текстах brief/ticket/submission нет {{n.*}}; {{case.brief}} — только в brief."""
+        for m in S.PLACEHOLDER_RX.finditer(text):
+            ok = S.PLACEHOLDER_OK_RX.fullmatch(m.group(1).strip())
+            if not ok:
+                continue
+            ns, key = ok.group(1), ok.group(2)
+            if ns == "n":
+                self.rep.error(path, f"плейсхолдер {{{{{ns}.{key}}}}} запрещён в организационном тексте: "
+                                     f"он не несёт данных кейса", line)
+            elif ns == "case" and not (kind == "brief" and key == "brief"):
+                self.rep.error(path, f"плейсхолдер {{{{{ns}.{key}}}}} разрешён только как {{{{case.brief}}}} "
+                                     f"в brief", line)
 
     def _files(self):
         for sub in S.MANAGED_DIRS:

@@ -328,6 +328,8 @@ def _same(a, b):
 def assemble(ctx, blocks):
     """Ячейки ноутбука по порядку блоков каркаса; markdown — с плейсхолдерами (подстановка после исполнения)."""
     skel, skel_dir = ctx["skel"], ctx["skel_dir"]
+    if skel.get("schema") == S.SCHEMA_V3:
+        return _assemble_v3(ctx, blocks)
     cells = []
 
     def md(source, practice):
@@ -389,6 +391,86 @@ def assemble(ctx, blocks):
     for i, cell in enumerate(cells):
         cell["id"] = f"cell-{i:03d}"
     return cells
+
+
+def _assemble_v3(ctx, blocks):
+    """Ячейки practice-skeleton/3: brief → ticket → преамбула → справочник → case × N → submission.
+
+    Teacher-only: solution (скрытая форма), check, рубрика и разбор — только внутри case.
+    """
+    skel, skel_dir = ctx["skel"], ctx["skel_dir"]
+    cells = []
+
+    def md(source, practice):
+        cells.append({"cell_type": "markdown", "id": "", "metadata": {"practice": practice}, "source": source})
+
+    def code(source, practice, extra=None):
+        cell = {"cell_type": "code", "id": "", "metadata": {"practice": practice}, "execution_count": None,
+                "outputs": [], "source": source}
+        if extra:
+            cell["metadata"].update(extra)
+        cells.append(cell)
+
+    def read(ref):
+        return (skel_dir / ref).read_text(encoding="utf-8")
+
+    def rubric(block):
+        text = read(block["step"]["rubric"])
+        md(f'<details>\n<summary>Рубрика шага</summary>\n\n{text.strip()}\n\n</details>', {"role": "discussion"})
+
+    def step_files(block):
+        solution = _strip_docstring(read(block["step"]["solution"]))
+        check = _strip_docstring(read(block["step"]["check"]))
+        return solution, check
+
+    ticket_at = None
+    for block in skel["block"]:
+        if "kind" in block:
+            meta = {"id": block["id"], "title": block["title"], "kind": block["kind"]}
+            text = read(block["text"]).strip()
+            if block["kind"] == "case":
+                task_llm = blocks.get(f"{block['id']}.task", "")
+                md(f"{text}\n\n{task_llm}".strip(), meta)
+                solution, check = step_files(block)
+                code(f"# @title Решение (нажмите, чтобы раскрыть)\n{solution}", {"role": "solution"},
+                     {"tags": ["solution"], "cellView": "form", "jupyter": {"source_hidden": True}})
+                code(check, {"role": "check"}, {"tags": ["check"]})
+                rubric(block)
+                md(f'<details>\n<summary>Разбор</summary>\n\n{blocks.get(block["id"] + ".discussion", "")}\n\n</details>',
+                   {"role": "discussion"})
+            else:
+                md(text, meta)
+                if block["kind"] == "ticket":
+                    ticket_at = len(cells)
+        else:
+            md(read(block["text"]).strip(), {"role": "task"})
+    if ticket_at is None:
+        raise BuildError("каркас /3 без открывателя ticket")
+    # Преамбула — после ticket, перед справочником: постановка и билет без кода.
+    tools = (KIT / ctx["domain"]["dgp"]["path"]).with_name("tools.py").read_text(encoding="utf-8")
+    cells.insert(ticket_at, {"cell_type": "code", "id": "", "execution_count": None, "outputs": [],
+                             "metadata": {"practice": {"role": "task"}, "tags": ["tool"]},
+                             "source": PREAMBLE_HEAD + tools.strip("\n") + PREAMBLE_TAIL})
+    for i, cell in enumerate(cells):
+        cell["id"] = f"cell-{i:03d}"
+    return cells
+
+
+def render_tickets_md(doc):
+    """Человекочитаемая копия банка билетов: `## p1-NN · тема`, вопрос, таблица 0/1/2, follow-up."""
+    lines = [f"# Билеты: {doc['practice']} (лекция {doc['lecture']})", ""]
+    for card in doc["ticket"]:
+        crit = card["criteria"]
+        lines += [
+            f"## {card['id']} · {card['topic']}", "",
+            f"**Вопрос.** {card['question']}", "",
+            "| Уровень | Критерий |", "|---|---|",
+            f"| 0 · не достигнут | {crit['not_reached']} |",
+            f"| 1 · частично | {crit['partial']} |",
+            f"| 2 · достигнут | {crit['reached']} |", "",
+            f"**Follow-up.** {card['followup']}", "",
+        ]
+    return "\n".join(lines).rstrip() + "\n"
 
 
 # ---------------------------------------------------------------- реестр и текст
@@ -650,6 +732,13 @@ def build(case_ref, out=None, reviewer=""):
     _write(out_dir / "rubrics.md", "\n\n".join(
         f"## {b['title']}\n\n{(inp['skel_dir'] / b['step']['rubric']).read_text(encoding='utf-8').strip()}"
         for b in step_of.values()) + "\n")
+    if skel.get("schema") == S.SCHEMA_V3:
+        tickets_src = inp["skel_dir"] / skel["tickets"]
+        assessment_src = inp["skel_dir"] / skel["assessment"]
+        _write(out_dir / "tickets.toml", tickets_src.read_bytes())
+        _write(out_dir / "assessment.md", assessment_src.read_bytes())
+        tickets_doc = tomllib.loads(tickets_src.read_text(encoding="utf-8"))
+        _write(out_dir / "tickets.md", render_tickets_md(tickets_doc))
     src_hashes = {p.relative_to(S.ROOT).as_posix(): _sha(_read(p)) for p in sorted(inp["skel_dir"].rglob("*")) if p.is_file()}
     for p in (inp["case_path"], inp["domain_path"], *sorted((inp["case_path"].parent / "llm").glob("*"))):
         if p.is_file():
@@ -659,7 +748,8 @@ def build(case_ref, out=None, reviewer=""):
         "case": {"id": case["id"], "version": case["version"], "sha256": _sha(_read(inp["case_path"]))},
         "domain": {"id": domain["id"], "sha256": _sha(_read(inp["domain_path"]))},
         "skeleton": {"id": skel["id"], "version": skel["version"],
-                     "sha256": _sha(_read(inp["skel_dir"] / "skeleton.toml"))},
+                     "sha256": _sha(_read(inp["skel_dir"] / "skeleton.toml")),
+                     "schema": skel["schema"]},
         "dgp": {"id": DGP.DGP_ID, "sha256": _sha(_read(KIT / domain["dgp"]["path"]))},
         "seed": seed,
         "seed_search": {"from": case["seed"], "max_tries": int(domain["seed"]["max_tries"]), "tries": tries},

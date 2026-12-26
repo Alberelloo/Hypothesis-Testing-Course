@@ -97,6 +97,35 @@ def test_env127_schema_matches_env08():
     assert S.SUB_MINUTES == sum(env.SUB_MINUTES.values())
     assert S.SCHEMA == "practice-skeleton/2" and S.STEP_TYPES == (
         "data-prep", "design", "validate", "estimate", "present", "decide")      # ADR 0043 D2
+    # P1-01 (ADR 0056): /3 — паритет констант с env/practice.py; /2 остаётся замороженным
+    assert S.SCHEMA_V3 == "practice-skeleton/3"
+    assert S.KINDS_V3 == tuple(env.KINDS_V3)
+    assert S.ROLES_V3 == ("method", "tool")
+    assert (S.TICKETS_SCHEMA, S.TICKET_COUNT) == ("practice-tickets/1", 30)
+
+
+def test_p1_01_v3_org_texts_numbers_only_closed_set():
+    """P1-01: в /3-каркасах организационные тексты не содержат чисел вне allowed ∪ ORG_CONSTANTS."""
+    import tomllib
+    found = 0
+    for path in S.skeleton_paths():
+        doc = tomllib.loads(path.read_text(encoding="utf-8"))
+        if doc.get("schema") != S.SCHEMA_V3:
+            continue
+        found += 1
+        root = path.parent
+        allowed = {float(x) for x in doc["allowed_constants"]}
+        org = set(S.ORG_CONSTANTS)
+        for bid, block in ((b["id"], b) for b in doc["block"] if b.get("kind") in ("brief", "ticket", "submission")):
+            text = (root / block["text"]).read_text(encoding="utf-8")
+            for tok, value, _line in S.number_tokens(text):
+                assert value in allowed or tok in org, (path, bid, tok)
+            assert "{{n." not in text, (path, bid)
+        assess = root / "assessment.md"
+        if assess.is_file():
+            for tok, value, _line in S.number_tokens(assess.read_text(encoding="utf-8")):
+                assert value in allowed or tok in org, (path, "assessment", tok)
+    assert found == 1, "на этом этапе /3 — только П1"
 
 
 def test_env127_tokenizer_is_env08():

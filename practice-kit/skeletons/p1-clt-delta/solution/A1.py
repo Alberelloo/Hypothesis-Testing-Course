@@ -6,7 +6,7 @@
 Входы: очищенный журнал и таблица «пользователь × группа» (L1); уровень значимости — data/plan.json.
 Артефакт: таблица покрытия и ширины интервалов по метрикам, методам и объёмам n.
 Инструменты: не требуются.
-Проверки: check/A1.py — coverage_correct, naive_below, repeats_reported.
+Проверки: check/A1.py — coverage_correct, small_n_undercovers, naive_below, repeats_reported.
 """
 from statistics import NormalDist
 
@@ -121,7 +121,8 @@ for n in N_GRID:
     hit = np.abs(means - population_value) <= Z * se
     cov_value[n] = float(hit.mean())
     coverage_rows.append({"metric": "value", "method": "normal", "n": n, "coverage": cov_value[n],
-                          "mcse": coverage_mcse, "width": float((2.0 * Z * se).mean())})
+                          "mcse": math.sqrt(cov_value[n] * (1.0 - cov_value[n]) / REPEATS),
+                          "width": float((2.0 * Z * se).mean())})
     # ratio-метрика: выручка на сессию = сумма выручки / сумма сессий
     total_r = vals.sum(axis=1)
     total_s = kv.sum(axis=1)
@@ -131,7 +132,8 @@ for n in N_GRID:
     hit_delta = np.abs(ratio_hat - population_ratio) <= Z * se_delta
     cov_ratio_delta[n] = float(hit_delta.mean())
     coverage_rows.append({"metric": "ratio", "method": "delta_cluster", "n": n, "coverage": cov_ratio_delta[n],
-                          "mcse": coverage_mcse, "width": float((2.0 * Z * se_delta).mean())})
+                          "mcse": math.sqrt(cov_ratio_delta[n] * (1.0 - cov_ratio_delta[n]) / REPEATS),
+                          "width": float((2.0 * Z * se_delta).mean())})
     # наивный расчёт по сессиям: каждая сессия считается независимым наблюдением
     sq = revenue_sq[idx].sum(axis=1)
     var_naive = np.maximum(sq - total_s * ratio_hat ** 2, 0.0) / (total_s - 1.0)
@@ -139,7 +141,8 @@ for n in N_GRID:
     hit_naive = np.abs(ratio_hat - population_ratio) <= Z * se_naive
     cov_ratio_naive[n] = float(hit_naive.mean())
     coverage_rows.append({"metric": "ratio", "method": "naive_sessions", "n": n, "coverage": cov_ratio_naive[n],
-                          "mcse": coverage_mcse, "width": float((2.0 * Z * se_naive).mean())})
+                          "mcse": math.sqrt(cov_ratio_naive[n] * (1.0 - cov_ratio_naive[n]) / REPEATS),
+                          "width": float((2.0 * Z * se_naive).mean())})
 
 # ---- Перцентиль выручки сессии: матрица «пользователь × сессии» для кластерного бутстрепа
 counts = users["sessions"].to_numpy(dtype=int)
@@ -173,10 +176,12 @@ for n in Q_GRID:
     cov_q_naive[n] = hit_naive / Q_REPEATS
     cov_q_cluster[n] = hit_cluster / Q_REPEATS
     coverage_rows.append({"metric": "percentile", "method": "bootstrap_naive", "n": n,
-                          "coverage": cov_q_naive[n], "mcse": coverage_mcse_q,
+                          "coverage": cov_q_naive[n],
+                          "mcse": math.sqrt(cov_q_naive[n] * (1.0 - cov_q_naive[n]) / Q_REPEATS),
                           "width": float(np.mean(width_naive))})
     coverage_rows.append({"metric": "percentile", "method": "bootstrap_cluster", "n": n,
-                          "coverage": cov_q_cluster[n], "mcse": coverage_mcse_q,
+                          "coverage": cov_q_cluster[n],
+                          "mcse": math.sqrt(cov_q_cluster[n] * (1.0 - cov_q_cluster[n]) / Q_REPEATS),
                           "width": float(np.mean(width_cluster))})
 
 coverage_table = pd.DataFrame(coverage_rows)

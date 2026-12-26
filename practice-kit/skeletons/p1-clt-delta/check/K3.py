@@ -24,17 +24,17 @@ assert set(library_table.columns) == {"метрика", "процедура", "�
 assert len(library_table) == 3, "report_sections: в таблице решения не три типа метрик"
 
 # decision_consistent
-def _first_n(metric, method, mcse):
+def _first_n(metric, method):
     part = coverage_table[(coverage_table["metric"] == metric) & (coverage_table["method"] == method)]
     part = part.sort_values("n")
-    ok = part[(part["coverage"] - LEVEL).abs() <= 3.0 * mcse]
+    ok = part[(part["coverage"] - LEVEL).abs() <= 3.0 * part["mcse"]]
     assert len(ok) > 0, f"decision_consistent: нет объёма в допуске для {metric}/{method}"
     return int(ok["n"].iloc[0])
 
 
-assert n_min_value == _first_n("value", "normal", coverage_mcse), "decision_consistent: порог value не из покрытия"
-assert n_min_ratio == _first_n("ratio", "delta_cluster", coverage_mcse), "decision_consistent: порог ratio не из покрытия"
-assert n_min_q == _first_n("percentile", "bootstrap_cluster", coverage_mcse_q), \
+assert n_min_value == _first_n("value", "normal"), "decision_consistent: порог value не из покрытия"
+assert n_min_ratio == _first_n("ratio", "delta_cluster"), "decision_consistent: порог ratio не из покрытия"
+assert n_min_q == _first_n("percentile", "bootstrap_cluster"), \
     "decision_consistent: порог перцентиля не из покрытия"
 assert n_min_all == max(n_min_value, n_min_ratio, n_min_q), "decision_consistent: общий порог не максимум"
 assert n_min_value > n_small and n_min_ratio > n_small, \
