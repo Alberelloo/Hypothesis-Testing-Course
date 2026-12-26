@@ -285,11 +285,11 @@ def test_vis193_01_coverage_and_deck(built_site):
     assert [s['n'] for s in slides] == list(range(23))
     # TOC и полнота
     blocks = m26._blocks(d)
-    assert len(blocks) == 23
+    assert len(blocks) == 22
     req = m26._required(d, 'l01')
     assert len(req) == 14
     service = sorted(b['text'] for b in blocks if m26._is_service(b['text'], 'l01'))
-    assert service == sorted(['Источники', 'Проверьте себя', *m26.VIS26_SERVICE_EXTRA['l01']])
+    assert service == sorted(['Источники', *m26.VIS26_SERVICE_EXTRA['l01']])
     cov = m26._covered_map(d, 'l01')
     assert cov == COVER, cov
     assert all(v is not None for v in cov.values())
@@ -319,11 +319,11 @@ def test_vis193_01_coverage_and_deck(built_site):
 def _vis194_01_problems(nb):
     problems = []
     cells = nb['cells']
-    if len(cells) != 96:
-        problems.append(f'ячеек {len(cells)} != 96')
+    if len(cells) != 95:
+        problems.append(f'ячеек {len(cells)} != 95')
     ids = [_cell_id(c) for c in cells if _cell_id(c)]
-    if len(ids) != 77 or len(set(ids)) != 77:
-        problems.append(f'id {len(ids)}/{len(set(ids))} != 77 уникальных')
+    if len(ids) != 76 or len(set(ids)) != 76:
+        problems.append(f'id {len(ids)}/{len(set(ids))} != 76 уникальных')
     marked = [c for c in cells if (c.get('metadata') or {}).get('slideshow')]
     if len(marked) != 45:
         problems.append(f'меток {len(marked)} != 45')
@@ -558,8 +558,8 @@ def _vis195_01_problems(nb, ai):
     problems = []
     cells = nb['cells']
     ids = [_cell_id(c) for c in cells if _cell_id(c)]
-    if len(cells) != 96 or len(ids) != 77 or len(set(ids)) != 77:
-        problems.append(f'ячеек/id {len(cells)}/{len(ids)} != 96/77')
+    if len(cells) != 95 or len(ids) != 76 or len(set(ids)) != 76:
+        problems.append(f'ячеек/id {len(cells)}/{len(ids)} != 95/76')
     marked = [c for c in cells if (c.get('metadata') or {}).get('slideshow')]
     if len(marked) != 45:
         problems.append(f'меток {len(marked)} != 45')

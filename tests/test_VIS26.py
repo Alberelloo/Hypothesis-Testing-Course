@@ -256,7 +256,7 @@ def test_vis193_master_coverage(built_site):
     assert sum(len(v) for v in VIS26_DEBT.values()) == 0
     got = _vis26_problems(datas, manifest)
     assert got == [], got[:12]
-    assert len(_blocks(datas['l01'])) == 23
+    assert len(_blocks(datas['l01'])) == 22
     assert len(_required(datas['l01'], 'l01')) == 14
     # пакет 3: лекция 03 — TOC 24 (15 треб. + 9 служ.), колода 40 слайдов, 96 ячеек, 15 секций
     assert len(_blocks(datas['l03'])) == 24
@@ -845,7 +845,7 @@ def test_vis196_master_boundaries(built_site):
     _, manifest, datas = _env(built_site)
     assert sum(l['slides'] for l in manifest['lessons']) == 504
     assert len(datas['l01']['slides']) == 22
-    assert len(_blocks(datas['l01'])) == 23
+    assert len(_blocks(datas['l01'])) == 22
     # пакетные тесты тоже на месте
     assert (TESTS / 'test_VIS26_01.py').is_file()
     assert (TESTS / 'test_VIS26_16.py').is_file()

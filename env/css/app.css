@@ -926,6 +926,9 @@ iframe.html-output {
    вылезала за колонку на 34 px (ENV-51/61); правило для абзаца выше её не ловит, li становится прокручиваемым
    контейнером, как абзац p:has(.katex). Блочная формула (.katex-display) не затронута. */
 .read .markdown li:has(.katex):not(:has(.katex-display)) { overflow-x: auto; overflow-y: hidden; }
+/* L01-02: этот же scroll-контейнер обрезает outside-маркер списка — у пунктов с формулами пропадают
+   номера и маркеры. Переносим маркер внутрь li: он остаётся видимым при overflow-x: auto. */
+.read .markdown li:has(.katex):not(:has(.katex-display)) { list-style-position: inside; }
 /* ENV-66: номер уравнения (KaTeX \begin{equation} / \tag) — <span class="tag"> прижат к правому краю формулы,
    а его .vlist-t2 несёт margin-right: -2px (компенсация 2px-распорки KaTeX) и вылезает на 2px за край
    → scrollWidth 1050 > clientWidth 1048 → горизонтальная полоса под каждой такой формулой при любой ширине

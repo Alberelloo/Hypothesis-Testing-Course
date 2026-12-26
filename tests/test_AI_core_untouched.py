@@ -3387,7 +3387,7 @@ def _pinned_vis25_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
 # Слой поверх критерия 1: ноутбук дерева сверяется с состоянием HEAD (до L01-01), а не с базой AI-04 —
 # состояние HEAD принято прежними слоями. Удалённые ячейки HEAD отсутствуют, изменённые — ровно
 # зарегистрированный sha256 source, прочие ячейки HEAD побайтно равны; новые — после якорей,
-# cell_type/metadata/sha256 по записи; файлы — по sha256. Числа: 45 удалённых, 2 изменённые, 22 новые.
+# cell_type/metadata/sha256 по записи; файлы — по sha256. Числа: 46 удалённых, 2 изменённые, 22 новые.
 L0101_TASK = "L01-01"
 L0101_KEYS = ["01"]
 # Базовая линия до L01-01 (main@ddf4a0a). После коммита L01-01 «HEAD» уже переработан, поэтому
@@ -3528,7 +3528,7 @@ PINNED_EDITS_L0101 = {
     },
     "l01-01-demo": {
       "task": "L01-01",
-      "after": "b12a-01-check",
+      "after": "vis26-01-conclusion",
       "cell_type": "markdown",
       "metadata": {
         "id": "l01-01-demo",
@@ -3636,6 +3636,11 @@ PINNED_EDITS_L0101 = {
     }
   },
   "deleted": {
+    "b12a-01-check": {
+      "task": "L01-01",
+      "index": 84,
+      "sha256": "b93761155f401a8357b1fd8e276d629ef467b772a7cae11014510de491077376"
+    },
     "V_4R2YA10pzJ": {
       "task": "L01-01",
       "index": 1,
@@ -3970,15 +3975,15 @@ def _l0101_state_errors(head: Path, rel: str, late_nb: dict | None = None) -> li
 
 
 def _pinned_l0101_layer_errors(head: Path = REPO, late_nb: dict | None = None) -> list[str]:
-    """Защита записи PINNED_EDITS_L0101: одна задача, занятие 01, 45 удалённых + 2 изменённые + 22 новые,
+    """Защита записи PINNED_EDITS_L0101: одна задача, занятие 01, 46 удалённых + 2 изменённые + 22 новые,
     3 файла; новые id в INSERTED_CELL_IDS; состояние дерева — по `_l0101_state_errors`."""
     recs = [*PINNED_EDITS_L0101["new"].values(), *PINNED_EDITS_L0101["modified"].values(),
             *PINNED_EDITS_L0101["deleted"].values(), *PINNED_EDITS_L0101["files"].values()]
     if ({r.get("task") for r in recs} != {L0101_TASK}
             or not all(isinstance(k, str) for k in PINNED_EDITS_L0101["new"])
-            or len(PINNED_EDITS_L0101["deleted"]) != 45 or len(PINNED_EDITS_L0101["modified"]) != 2
+            or len(PINNED_EDITS_L0101["deleted"]) != 46 or len(PINNED_EDITS_L0101["modified"]) != 2
             or len(PINNED_EDITS_L0101["new"]) != 22 or len(PINNED_EDITS_L0101["files"]) != 3):
-        return ["L01-01: запись обязана называть одну задачу L01-01, занятие 01, 45 удалённых, "
+        return ["L01-01: запись обязана называть одну задачу L01-01, занятие 01, 46 удалённых, "
                 "2 изменённые, 22 новые ячейки и 3 файла"]
     missing = sorted(cid for cid in PINNED_EDITS_L0101["new"] if cid not in INSERTED_CELL_IDS)
     if missing:
@@ -13021,14 +13026,14 @@ def test_neg_vis26_pinned_detectors(base, tmp_path):
 # ---------------------------------------------------------------- L01-01: слой переработки лекции 01
 
 def test_l0101_pinned_layer_guards(base):
-    """L01-01 (specs/L01-01.md): запись — одна задача, занятие 01, 45 удалённых + 2 изменённые + 22 новые ячейки
+    """L01-01 (specs/L01-01.md): запись — одна задача, занятие 01, 46 удалённых + 2 изменённые + 22 новые ячейки
     и 3 файла; новые id в INSERTED_CELL_IDS; критерий 1 по 01 зелёный; слой зелёный."""
     assert L0101_TASK == "L01-01" and L0101_KEYS == ["01"]
     assert {r["task"] for r in PINNED_EDITS_L0101["new"].values()} == {L0101_TASK}
     assert {r["task"] for r in PINNED_EDITS_L0101["modified"].values()} == {L0101_TASK}
     assert {r["task"] for r in PINNED_EDITS_L0101["deleted"].values()} == {L0101_TASK}
     assert {r["task"] for r in PINNED_EDITS_L0101["files"].values()} == {L0101_TASK}
-    assert len(PINNED_EDITS_L0101["deleted"]) == 45 and len(PINNED_EDITS_L0101["modified"]) == 2 \
+    assert len(PINNED_EDITS_L0101["deleted"]) == 46 and len(PINNED_EDITS_L0101["modified"]) == 2 \
         and len(PINNED_EDITS_L0101["new"]) == 22 and len(PINNED_EDITS_L0101["files"]) == 3
     assert {cid for cid in PINNED_EDITS_L0101["new"]} <= set(INSERTED_CELL_IDS)
     assert _pinned_l0101_layer_errors() == []

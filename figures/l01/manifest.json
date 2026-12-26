@@ -1,7 +1,7 @@
 {
  "slug": "l01",
  "lesson": "01. Статистика в Python. Бутстрап",
- "notebook_sha256": "e0a89ff6bec8db45a9322b68529548531d1a8a7f191fae72159148cf590c5ac3",
+ "notebook_sha256": "1a370323389b73e2d3a516d33d6c2e4c73902b39c6812cd15b40ea51a469aee0",
  "requirements_sha256": "cc94c7c285d2541e9f73cae760871c5adfba781fbbcdd82854a23f26b188c008",
  "tool_sha256": "4fa218a6017cc5b58ee90eb1a3fb2f5f29008c4149cf8643484f7f29e88871a5",
  "docker_image_id": "sha256:b42878a2ac6556eb5e4995576c89e364487d7529d0b577089d215c3ac49de905",
@@ -561,8 +561,8 @@
     }
    },
    "first_text": "",
-   "t_first": 7.794023078000009,
-   "t_frames": 52.19863765000002,
+   "t_first": 5.9969763729995975,
+   "t_frames": 48.531282323000596,
    "params": [
     {
      "name": "n",
@@ -580,5 +580,5 @@
    "default_matches_ref": true
   }
  ],
- "cache_key": "5362e1440ff1625d2832e48cad1b939c8be9c3cd4c4f062f66c530750878a91b"
+ "cache_key": "88851ce93c3ee8fdf1bdb90911125f427432427e1559e93518a027e958328711"
 }
