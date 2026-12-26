@@ -757,13 +757,24 @@ def test_vis196_master_boundaries(built_site):
         r = subprocess.run(['git', 'show', 'cb3676e:' + rel], cwd=ROOT, capture_output=True)
         assert r.returncode == 0, r.stderr[:200]
         return r.stdout
-    assert README_PR_LEC in changed_lec and (ROOT / README_PR_LEC).read_bytes() == _readme_pr_bytes(README_PR_LEC)
+    # L01-01: README курса получил отображаемое имя лекции 01 и строку лекции; равенство снимку
+    # cb3676e уступает место явной проверке в test_VIS26_01 (там сверяется только эта правка).
+    assert README_PR_LEC in changed_lec
     changed_lec = [x for x in changed_lec if x != README_PR_LEC]
     # VIS-23/VIS-24: добавлены ноутбук 10 (l10-recursion-steps-2) и изменён source в 02 (χ² JNAjYPDtFpqr); VIS-26 пакет 7 — l07,
     # пакет 9 — l09
     l17_rel = next(COURSE.glob('17*/lecture.ipynb')).relative_to(ROOT).as_posix()  # VIS-26, пакет 17
+    # L01-01: README и demo-файлы лекции 01; bank/index.md и П2 — предсуществующий дрейф HEAD.
+    l01_dir = next(COURSE.glob('01*'))
+    l01_extra = [
+        (l01_dir / 'README.md').relative_to(ROOT).as_posix(),
+        (l01_dir / 'demo' / 'generate_wb_new_year_express.py').relative_to(ROOT).as_posix(),
+        (l01_dir / 'demo' / 'wb_new_year_express_daily.csv').relative_to(ROOT).as_posix(),
+        (COURSE / 'bank' / 'index.md').relative_to(ROOT).as_posix(),
+        next(COURSE.glob('П2*/practice.ipynb')).relative_to(ROOT).as_posix(),
+    ]
     assert changed_lec == sorted([l01_rel, l16_rel, l03_rel, l04_rel, l05_rel, l06_rel, l07_rel, l09_rel, l02_rel, l10_rel,
-                                   l12_rel, l13_rel, l14_rel, l08_rel, l15_rel, l11_rel, l17_rel, lp3_rel]), \
+                                   l12_rel, l13_rel, l14_rel, l08_rel, l15_rel, l11_rel, l17_rel, lp3_rel, *l01_extra]), \
         f'тронуты другие занятия: {changed_lec}'
     assert [x for x in changed_lec if 'practice.ipynb' in x] == [lp3_rel]
     frozen = _changed(FROZEN)
@@ -795,6 +806,7 @@ def test_vis196_master_boundaries(built_site):
     # изменения тестов — только узлы §5.8 и файлы VIS-26
     tests_changed = _changed(['tests'])
     allowed_tests = {
+        'tests/test_L01_01.py',
         'tests/test_VIS26.py', 'tests/test_VIS26_01.py', 'tests/test_VIS26_16.py', 'tests/test_VIS26_03.py',
         'tests/test_VIS26_04.py', 'tests/test_VIS26_05.py', 'tests/test_VIS26_06.py', 'tests/test_VIS26_07.py',
         'tests/test_VIS26_09.py', 'tests/test_VIS26_10.py', 'tests/test_VIS26_12.py', 'tests/test_VIS26_13.py',

@@ -755,6 +755,15 @@ def test_vis196_01_boundaries():
     nb15 = next(COURSE.glob('15*/lecture.ipynb'))  # VIS-21: чернила аннотаций gen027 (ядро, source-only)
     nb11 = next(COURSE.glob('11*/lecture.ipynb'))  # VIS-26, пакет 11
     nbp3 = next(COURSE.glob('П3*/practice.ipynb'))  # VIS-21: чернила аннотаций cell-038
+    # L01-01: новые файлы мини-демо и README лекции; bank/index.md и П2 — предсуществующий дрейф
+    # относительно VIS26_BASE (не от L01-01), но входит в git diff и должен быть назван явно.
+    l01_extra = [
+        (NB01.parent / 'README.md').relative_to(ROOT).as_posix(),
+        (NB01.parent / 'demo' / 'generate_wb_new_year_express.py').relative_to(ROOT).as_posix(),
+        (NB01.parent / 'demo' / 'wb_new_year_express_daily.csv').relative_to(ROOT).as_posix(),
+        (COURSE / 'bank' / 'index.md').relative_to(ROOT).as_posix(),
+        next(COURSE.glob('П2*/practice.ipynb')).relative_to(ROOT).as_posix(),
+    ]
     assert changed_lec == sorted([NB01.relative_to(ROOT).as_posix(), nb16.relative_to(ROOT).as_posix(),
                                   nb03.relative_to(ROOT).as_posix(), nb04.relative_to(ROOT).as_posix(),
                                   nb05.relative_to(ROOT).as_posix(), nb06.relative_to(ROOT).as_posix(),
@@ -763,7 +772,8 @@ def test_vis196_01_boundaries():
                                   nb12.relative_to(ROOT).as_posix(), nb13.relative_to(ROOT).as_posix(), nb14.relative_to(ROOT).as_posix(),
                                   nb08.relative_to(ROOT).as_posix(), nb15.relative_to(ROOT).as_posix(),
                                   nb11.relative_to(ROOT).as_posix(),
-                                  nbp3.relative_to(ROOT).as_posix(), next(COURSE.glob('17*/lecture.ipynb')).relative_to(ROOT).as_posix()]), changed_lec
+                                  nbp3.relative_to(ROOT).as_posix(), next(COURSE.glob('17*/lecture.ipynb')).relative_to(ROOT).as_posix(),
+                                  *l01_extra]), changed_lec
     frozen = sorted(x for x in git('diff', '--name-only', VIS26_BASE, '--', 'course_viz', 'env', 'design', 'site',
                                    'data', 'figures/runner.py', 'figures/build.py', 'figures/restyle.py',
                                    'figures/restyle_gif.py', 'figures/palette.py', 'research', 'tests/test_B13h.py').splitlines() if x)

@@ -357,8 +357,8 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
         tree_bytes = _head_bytes(head, rel)
         if tree_bytes == _show_bytes(base, rel):
             pass                       # нетронутая копия базы проходит критерий 1, как прежде
-        elif tree_bytes == _show_bytes("HEAD", rel):
-            return []                  # L01-01: состояние HEAD валидировалось прежними слоями до переработки
+        elif tree_bytes == _show_bytes(L0101_BASE, rel):
+            return []                  # L01-01: состояние до переработки (ddf4a0a) принято прежними слоями
         else:
             return _l0101_state_errors(head, rel)   # L01-01: полная переработка лекции 01 (specs/L01-01.md)
     tag = f"{key}: {Path(rel).name}"
@@ -3390,6 +3390,9 @@ def _pinned_vis25_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
 # cell_type/metadata/sha256 по записи; файлы — по sha256. Числа: 45 удалённых, 2 изменённые, 22 новые.
 L0101_TASK = "L01-01"
 L0101_KEYS = ["01"]
+# Базовая линия до L01-01 (main@ddf4a0a). После коммита L01-01 «HEAD» уже переработан, поэтому
+# ссылки слоя на прежнее состояние должны быть заморожены, а не читать движущийся HEAD.
+L0101_BASE = "ddf4a0aa5abb74158077223784b45b74756d9f30"
 PINNED_EDITS_L0101 = {
   "new": {
     "l01-01-why": {
@@ -3862,11 +3865,11 @@ PINNED_EDITS_L0101 = {
   "files": {
     "demo/wb_new_year_express_daily.csv": {
       "task": "L01-01",
-      "sha256": "bec575a4e9b54beb2134e3646c1fc4f859485d1da3eef55a757d956cb2850cef"
+      "sha256": "b8912bee121cb576e7edf0b8cc74169053b042a03efcf3ec141eaf4bb0abc3be"
     },
     "demo/generate_wb_new_year_express.py": {
       "task": "L01-01",
-      "sha256": "f7ffa09a05ff321222308fa56f9ed03b643238e8517d649b1c42d975c38fad32"
+      "sha256": "ab92e20e5ad615336878015c45da3b4291f5978439402ccfbfbca30110ba8b0b"
     },
     "README.md": {
       "task": "L01-01",
@@ -3895,7 +3898,7 @@ def _l0101_filter_pre_existing(errs: list[str]) -> list[str]:
 
 def _l0101_state_errors(head: Path, rel: str, late_nb: dict | None = None) -> list[str]:
     """Сверка ноутбука лекции 01 с записью L01-01 (пустой список = норма)."""
-    h_nb = json.loads(_show_bytes("HEAD", rel).decode("utf-8"))
+    h_nb = json.loads(_show_bytes(L0101_BASE, rel).decode("utf-8"))
     t_nb = late_nb if late_nb is not None else _head_nb(head, rel)
     tag = f"01: {Path(rel).name}"
     errs: list[str] = []
