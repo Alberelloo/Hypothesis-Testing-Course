@@ -587,6 +587,7 @@ export function applyBoxes(root) {  // вызывается из renderMarkdown 
 
 // L01-03: длинную inline-формулу в tight-списке скроллит обёртка .li-scroll, а не сам <li>:
 // scroll-контейнер на <li> не рисует наружный ::marker. Блочные потомки остаются прямыми детьми <li>.
+// Вызывается из renderCellList только для контейнеров внутри `.read`.
 export function wrapListScroll(root) {
   const BLOCKS = new Set(['P', 'UL', 'OL', 'PRE', 'TABLE', 'BLOCKQUOTE', 'DETAILS', 'SUMMARY',
     'DIV', 'HR', 'FIGURE', 'ASIDE', 'SECTION', 'DL']);
@@ -620,7 +621,6 @@ export function renderMarkdown(el, text, media) {
   node.className = 'markdown';
   node.appendChild(tpl.content);
   renderMathInElement(node);
-  wrapListScroll(node);
   highlightFences(node);
   applyBoxes(node);
   el.appendChild(node);
@@ -1845,6 +1845,12 @@ export function renderCellList(container, data, indices, opts) {
   if (opts.practice) {
     renderPracticeList(container, data, indices,
       Object.assign({}, run, { reveal, onToggle, idFor, titleCell, practice: opts.practice }));
+    // L01-03: обёртка .li-scroll нужна только там, где действует правило
+    // `.read .markdown li > .li-scroll`; в презентере/аудитории/слайдах (`renderSlideCells`,
+    // `nextBox`) DOM остаётся как до L01-03 — инертная inline-обёртка сдвигала строку в `#stage` на 1 px.
+    if (container.closest('.read')) {
+      wrapListScroll(container);
+    }
     return;
   }
   let pos = 0;
@@ -1884,6 +1890,10 @@ export function renderCellList(container, data, indices, opts) {
       id: idFor ? idFor(i) : undefined,
     }));
     pos += 1;
+  }
+  // L01-03: li-scroll только в контейнере чтения (то же условие для обычной ветки).
+  if (container.closest('.read')) {
+    wrapListScroll(container);
   }
 }
 

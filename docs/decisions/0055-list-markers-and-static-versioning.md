@@ -24,8 +24,9 @@
 (`list-style-position: outside` по умолчанию). Длинную inline-формулу в tight-пункте (нет прямого
 `<p>`) прокручивает `<span class="li-scroll">`:
 
-- `env/js/render.js::wrapListScroll(root)` вызывается в `renderMarkdown` сразу после
-  `renderMathInElement` и до `applyBoxes`; обход — `root.querySelectorAll('li')`;
+- `env/js/render.js::wrapListScroll(root)` обходит `root.querySelectorAll('li')`. Он вызывается
+  из `renderCellList` дважды — в ветке практики и после обычного цикла — под
+  `if (container.closest('.read'))`; `renderMarkdown` его не вызывает (errata §8, см. ниже);
 - loose-пункт (есть прямой `<p>`) не трогается — там уже скроллит `<p>`;
 - у tight-пункта в обёртку попадает только ведущий inline-прогон до первого блочного потомка
   (`p, ul, ol, pre, table, blockquote, details, summary, div, hr, figure, aside, section, dl` или
@@ -34,8 +35,7 @@
   остаются прямыми детьми `<li>`;
 - CSS — одно правило `.read .markdown li > .li-scroll { display: block; max-width: 100%;
   overflow-x: auto; overflow-y: hidden; }`. Три правила VIS-28/L01-02/L01-02b для `li` удалены.
-  Вне `.read` у обёртки нет стилей, поэтому DOM общий для чтения, слайдов и служебных видов,
-  а раскладка слайдов не меняется.
+  Вне `.read` обёртка не создаётся: DOM презентера, аудитории и слайдов остаётся как до L01-03.
 
 Отклонены: `inside` у `<li>` (наследование и потеря висячего отступа); только `visible` без обёртки
 (регрессия горизонтального выезда ENV-61/VIS-28); `overflow` на inline `.katex` (меняет baseline и
@@ -81,3 +81,33 @@
   задача L01-03 остаётся с этим известным ограничением.
 - Отдельная задача `Cache-Control: no-cache` в `env/serve.py` не создаётся (решение формена);
   версия в URL работает с любым статическим сервером.
+
+## Применение запасного варианта R1
+
+Первая реализация L01-03 ставила обёртку в `renderMarkdown` для всех видов. Приёмка показала
+сбывшийся R1: в `presenter.html` `#stage` на слайде «Бутстреп t-статистики» строка «Для каждой
+бутстреп-выборки вычислить статистику S*» сдвигалась на 1 px (2523 пикселя разницы, 3/3 повтора);
+без обёртки или с `display: contents` — 0. Deck и audience давали 0, но этот эффект не исчерпан.
+
+Применён запасной вариант **без флага из `read.js`** (файл заморожен VIS-16): `wrapListScroll(node)`
+удалён из `renderMarkdown`; `renderCellList` вызывает `wrapListScroll(container)` только при
+`container.closest('.read')` — в ветке практики и после обычного цикла. `read.js`, `deck.js`,
+`presenter.js`, `audience.js` не менялись. После исправления вне `.read` обёрток 0 (deck l01 все
+23 слайда, audience, presenter `#stage`/`next`/`notes`), пиксели presenter `#stage`, deck slide9 и
+audience slide4 равны baseline `23f7927f` — 0 px. Признак `.read` есть только у `<main id="app">`
+в `read.html`.
+
+## Принятые ограничения
+
+**R4 — вертикальный `overflow-y: hidden` у `.li-scroll`.** Контроль
+`wrapper.scrollHeight > clientHeight + 1 → 0` снят как недостижимый: фактически **64 @1280 /
+49 @390** (дельта 2–7 px — метрики KaTeX-боксов). A/B с `overflow: visible` показывает скрытые
+чернила у **10 обёрток, 33 px суммарно**: **6** из них пре-существовали на baseline (тот же
+`overflow-y: hidden` на `li` с VIS-28), **4 новых — по 1 px** (субпиксельные вылеты при смене
+`marker inside → outside`). Класс существует с VIS-28/ENV-61 у `p:has(.katex)` и
+`.katex-display`; принят как известное ограничение, отдельная ENV-задача — в бэклоге (§8.4).
+
+**I8 — уточнение наблюдения.** Буквальное ожидание «l02 ячейки 62/96 на 390: scrollWidth обёртки >
+clientWidth» неверно: `#cell-62` — формулы в `<p>`, у `#cell-96` 5 обёрток 273/273. VIS-28
+подтверждается неизменённым `test_vis201_overflow_390_and_1400`, реально скроллящимися обёртками
+`p3 #cell-61 @1280`, `l13 #cell-28 @390`, `p1 #cell-19 @390` и синтетическим stress-тестом на 390.
