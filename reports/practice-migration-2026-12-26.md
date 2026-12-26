@@ -90,10 +90,11 @@
   (только разрешённые верхние каталоги, 7 практик, нет `truth` в student, нет технических путей).
 - `site/publish_versions.py`: клонирует target main, заменяет дерево на экспорт, делает обычный commit поверх
   истории (без force-push). Токен — GitHub secret `VERSIONS_TOKEN` (добавлен 2026-12-26).
-- `.github/workflows/publish_versions.yml`: push в `main` и `workflow_dispatch`; успешный run
-  **51931500688** (2m30s; Python 3.12, numpy 2.5.5, pandas 3.1.1, scipy 1.18.1, matplotlib 3.10.9).
+- `.github/workflows/publish_versions.yml`: push в `main` (фильтр путей) и `workflow_dispatch`; первый успешный run
+  **51931500688** (2m30s), контрольный run **51931938443** (1m50s; Python 3.12, numpy 2.5.5, pandas 3.1.1,
+  scipy 1.18.1, matplotlib 3.10.9).
 - Результат первого авторелиза (сообщение `Build versions from Hypothesis-Testing-Course afa7a52d2cf1`):
-  - Teacher main **`8b4facb`**: 1946 tree-entries, верхние пути — `README.md`, `lectures/`, `practices/`,
+  - Teacher main **`963217e`** (после контрольного запуска; 1840 blob-файлов / 1946 tree-entries): верхние пути — `README.md`, `lectures/`, `practices/`,
     `tickets/`, `voice/`, `assessment/`; dev-мусора 0. В `practices/p1…p7` по `student/practice.ipynb` и
     `teacher/practice.ipynb`.
   - Public AITH-2027 main **`4c5ad49`**: только `README.md` и `lectures/`; `practices/bank/docs/truth` и
