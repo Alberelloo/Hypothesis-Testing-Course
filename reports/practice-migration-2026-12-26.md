@@ -4,9 +4,15 @@
 **Переименование 2026-12-26:** репозиторий `Teacher-AITH-2027` переименован в
 `Design_and_Analysis_of_Experiments-AITH-2027 [Teacher version]` (GitHub slug
 `Alberelloo/Design_and_Analysis_of_Experiments-AITH-2027-Teacher-version`); описание репозитория — точное
-отображаемое имя. README Teacher переписан без процессных деталей; состояние миграции — `MIGRATION.md`.
+отображаемое имя. README Teacher переписан без процессных деталей; состояние миграции — этот отчёт и ADR 0054
+(`MIGRATION.md` после автосборки в Teacher не входит).
 **Основание:** [ADR 0052](../docs/decisions/0052-course-instance-repositories.md), решение пользователя от 2026-12-26.
 **Ограничение:** seed не ротирован; публичный доступ к репозиториям остаётся открытым; history не переписывалась.
+
+> **Актуальное состояние после автосборки 2026-12-26.** Teacher-репозиторий больше НЕ хранит полный снимок HTC:
+> его main пересобран в чистый набор готовых материалов. Публичный AITH-2027 и Teacher теперь собираются одним
+> workflow. Описание полного снимка в §1 — история первого переноса; действующий контур — §6 и
+> [ADR 0054](../docs/decisions/0054-version-export-pipeline.md).
 
 ## 1. Design_and_Analysis_of_Experiments-AITH-2027 [Teacher version] (private)
 
@@ -74,3 +80,27 @@
 - [ADR 0052](../docs/decisions/0052-course-instance-repositories.md)
 - [ADR 0053](../docs/decisions/0053-practice-grade-formula.md) — формула оценивания
 - [Статус этапа 0](../docs/design/practice-stage0-status-2026-12-25.md)
+
+## 6. Автосборка версий (2026-12-26)
+
+- [ADR 0054](../docs/decisions/0054-version-export-pipeline.md): HTC — единственный источник правды; Teacher- и
+  Student-репозитории — производные, только для использования.
+- `site/build_versions.py --out site_out/build-versions`: `practice_kit export` → очищенные лекции; `practice_kit build`
+  для 7 практик → свежие student/teacher сборки; шаблоны `site/version_export/`; встроенные инварианты
+  (только разрешённые верхние каталоги, 7 практик, нет `truth` в student, нет технических путей).
+- `site/publish_versions.py`: клонирует target main, заменяет дерево на экспорт, делает обычный commit поверх
+  истории (без force-push). Токен — GitHub secret `VERSIONS_TOKEN` (добавлен 2026-12-26).
+- `.github/workflows/publish_versions.yml`: push в `main` и `workflow_dispatch`; успешный run
+  **51931500688** (2m30s; Python 3.12, numpy 2.5.5, pandas 3.1.1, scipy 1.18.1, matplotlib 3.10.9).
+- Результат первого авторелиза (сообщение `Build versions from Hypothesis-Testing-Course afa7a52d2cf1`):
+  - Teacher main **`8b4facb`**: 1946 tree-entries, верхние пути — `README.md`, `lectures/`, `practices/`,
+    `tickets/`, `voice/`, `assessment/`; dev-мусора 0. В `practices/p1…p7` по `student/practice.ipynb` и
+    `teacher/practice.ipynb`.
+  - Public AITH-2027 main **`4c5ad49`**: только `README.md` и `lectures/`; `practices/bank/docs/truth` и
+    teacher-файлов 0. `gh-pages` остаётся страницей-указателем (`8c62dba`).
+- Старый `.github/workflows/pages.yml` удалён: он требовал `export.json`, которого больше нет в публичной
+  версии; сайт сейчас — статическая страница-указатель, лекционный лендинг не пересобирался.
+- Teacher `MIGRATION.md` и dev-каталоги в целевой репозиторий больше не попадают; процессные сведения —
+  в этом отчёте, ADR и `docs/PROGRESS.md`.
+- Старые teacher-коммиты в истории Teacher и публичного AITH остаются (history не переписывалась); текущие
+  HEAD очищены. Seed не ротирован.

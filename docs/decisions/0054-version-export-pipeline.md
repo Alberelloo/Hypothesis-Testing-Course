@@ -34,7 +34,8 @@
 - Публикация: `site/publish_versions.py --build …` (GitHub Actions получает секрет
   `VERSIONS_TOKEN`). Скрипт клонирует target main, заменяет всё дерево на экспорт и делает обычный
   commit + push поверх текущей истории (без force-push).
-- Workflow: `.github/workflows/publish_versions.yml` на `push` в `main` и `workflow_dispatch`.
+- Workflow: `.github/workflows/publish_versions.yml` на `push` в `main` (фильтр путей: материалы курса,
+  practice-kit, figures, voice-пайплайны, шаблоны и код сборки, PLAN.md) и `workflow_dispatch`.
   Зависимости раннера: Python 3.12, numpy 2.5.5, pandas 3.1.1, scipy 1.18.1, matplotlib 3.10.9
   (как в тестовом окружении).
 - Старый `.github/workflows/pages.yml` удалён: публичный reader больше не содержит `export.json`,

@@ -10,6 +10,16 @@ name: Сборка и публикация версий курса
 on:
   push:
     branches: [main]
+    paths:
+      - "1. Дизайн и анализ экспериментов/**"
+      - "practice-kit/**"
+      - "figures/**"
+      - "docs/design/voice-defense/pipelines/**"
+      - "site/build_versions.py"
+      - "site/publish_versions.py"
+      - "site/version_export/**"
+      - "PLAN.md"
+      - ".github/workflows/publish_versions.yml"
   workflow_dispatch:
 
 permissions:
