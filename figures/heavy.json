@@ -3,10 +3,10 @@
  "heavy": [
   {
    "lesson": "l01",
-   "cell": "Gf7CoFW24qyR",
+   "cell": "l01-01-block-code",
    "cause": "file",
    "max_mb": 5.0,
-   "task": "ENV-09b-fix3"
+   "task": "L01-01"
   },
   {
    "lesson": "l09",

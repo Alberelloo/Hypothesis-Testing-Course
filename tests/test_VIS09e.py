@@ -724,9 +724,9 @@ def test_inv_vis123_browser_strip_behaviour_and_no_false_positive(built_site):
             # случай «ATX ≠ титул остаётся» покрыт синтетической пробой _STRIP_PROBE_EXPECTED['atx_other'] выше.
             _open_slide(env26, cdp, origin, 'l01', 1)
             dup = env26._evaluate(cdp, _DUPLICATE_JS)
-            assert dup['titleNorm'] == _norm_text('Вводная (необязательная) часть: Статистика в Python'), dup['titleNorm']
+            assert dup['titleNorm'] == _norm_text('Зачем нужен бутстреп'), dup['titleNorm']   # L01-01: новый слайд 1
             assert dup['dupHeadings'] == [] and dup['dupLeads'] == [], dup
-            assert 'Необязательная часть' in dup['bodyText']
+            assert 'Когда у метрики нет готовой формулы' in dup['bodyText']
             # Мутанты: равенство с титулом убрано → проба обязана разойтись с ожиданием
             for label, old, new in (
                     ('ATX без сравнения с титулом',
@@ -1331,8 +1331,8 @@ def test_inv_vis126_text_chars_without_url(built_site):
                 assert slide.get('layout') != 'hero', (slug, slide.get('n'), 'переезд в hero')
             if slide.get('layout') == 'hero':
                 heroes.append((slug, slide.get('n')))
-    assert heroes == [('l01', 9), ('l01', 11), ('l01', 15), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l03', 7), ('l03', 16), ('l03', 23), ('l03', 29), ('l03', 33), ('l05', 18), ('l16', 10), ('l16', 15)], heroes
-    assert {c[:2] for c in crossings} <= {('l01', 29), ('l14', 14)}, crossings
+    assert heroes == [('l01', 3), ('l01', 5), ('l01', 9), ('l02', 1), ('l02', 2), ('l02', 3), ('l02', 4), ('l02', 8), ('l02', 9), ('l02', 14), ('l02', 24), ('l03', 7), ('l03', 16), ('l03', 23), ('l03', 29), ('l03', 33), ('l05', 18), ('l16', 10), ('l16', 15)], heroes
+    assert {c[:2] for c in crossings} <= {('l14', 14)}, crossings   # L01-01: l01-crossing удалён вместе со слайдом 29
     assert vis09c._vis82_problems(datas, env_dir, _slide_tokens()) == [], \
         vis09c._vis82_problems(datas, env_dir, _slide_tokens())[:5]
     out = ROOT / 'site_out' / 'vis09e'

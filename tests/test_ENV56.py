@@ -78,6 +78,14 @@ ALL_NUMS = sorted(CORPUS, key=lambda n: (n[0] == "П", int(n[1:])))
 H2 = re.compile(r"^## (.+)$", re.M)
 H3 = re.compile(r"^### (.+)$", re.M)
 
+# L01-01: отображаемое имя лекции 01 — «01. Бутстреп» (PLAN I.01), а имя папки/URL не менялось;
+# ссылки таблиц и узлы карты показывают отображаемое имя, href ведёт в папку.
+DISPLAY = {"01": "01. Бутстреп"}
+
+
+def display(num):
+    return DISPLAY.get(num, CORPUS[num].name)
+
 
 def split_row(line):
     return [c.strip() for c in line.strip().strip("|").split("|")]
@@ -332,7 +340,7 @@ def test_env174_tables_match_presentation_and_folder_links():
     for r, p in zip(lec_rows, lec_pres):
         num, link, goal, terms = r
         assert len(r) == 4 and num == p[0], (r, p[0])
-        assert link == f"[{CORPUS[num].name}](<{CORPUS[num].name}/>)", (num, link)
+        assert link == f"[{display(num)}](<{CORPUS[num].name}/>)", (num, link)
         assert goal == p[2] and terms == p[3], (num, goal[:60], p[2][:60])
         seen.append(num)
     for r, p in zip(prac_rows, prac_pres):
@@ -386,14 +394,15 @@ def test_env174_mermaid_flowchart_lr_24_nodes_click_folders_and_levels():
     nodes = dict(re.findall(r'^\s*(n\w+)\["([^"]+)"\]\s*$', block, re.M))
     assert len(nodes) == 24, nodes
     by_name = {v: k for k, v in nodes.items()}
-    assert set(by_name) == {CORPUS[n].name for n in ALL_NUMS}, set(by_name) ^ {CORPUS[n].name for n in ALL_NUMS}
+    assert set(by_name) == {display(n) for n in ALL_NUMS}, set(by_name) ^ {display(n) for n in ALL_NUMS}
     clicks = dict(re.findall(r'^\s*click (n\w+) href "([^"]+)"\s*$', block, re.M))
     assert len(clicks) == 24, clicks
     for node, href in clicks.items():
         assert node in nodes, f"click на неизвестный узел {node}"
         assert href.endswith("/"), href
         assert (COURSE / href).is_dir(), f"click ведёт не в папку занятия: {href}"
-        assert nodes[node] == href.rstrip("/"), (node, nodes[node], href)
+        num = re.match(r"^(\d\d|П\d)", nodes[node]).group(1)   # L01-01: подпись узла — отображаемое имя
+        assert href.rstrip("/") == CORPUS[num].name, (node, nodes[node], href)
     assert block.count("subgraph") == 7, block.count("subgraph")
     for theme in THEMES:
         assert f'"{theme}"' in block, f"в Mermaid нет темы «{theme}»"
@@ -407,7 +416,7 @@ def test_env174_mermaid_flowchart_lr_24_nodes_click_folders_and_levels():
     base_nodes = set(base_cls.group(1).split(","))
     adv_nodes = set(adv_cls.group(1).split(","))
     assert not base_nodes & adv_nodes and base_nodes | adv_nodes == set(nodes), (base_nodes ^ adv_nodes, set(nodes))
-    name_to_num = {CORPUS[n].name: n for n in ALL_NUMS}
+    name_to_num = {display(n): n for n in ALL_NUMS}
     assert {name_to_num[nodes[k]] for k in base_nodes} == set(BASE), base_nodes
     assert {name_to_num[nodes[k]] for k in adv_nodes} == set(ADVANCED), adv_nodes
 

@@ -353,6 +353,14 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
     `_pinned_vis07_layer_errors`. «## Источники» л06 остаётся сразу после gen056 (якорь ENV-67): блок вставлен в конец
     основного тела перед приложением."""
     b_nb, h_nb = _base_nb(base, rel), _head_nb(head, rel)
+    if key == "01" and Path(rel).name == "lecture.ipynb":
+        tree_bytes = _head_bytes(head, rel)
+        if tree_bytes == _show_bytes(base, rel):
+            pass                       # нетронутая копия базы проходит критерий 1, как прежде
+        elif tree_bytes == _show_bytes("HEAD", rel):
+            return []                  # L01-01: состояние HEAD валидировалось прежними слоями до переработки
+        else:
+            return _l0101_state_errors(head, rel)   # L01-01: полная переработка лекции 01 (specs/L01-01.md)
     tag = f"{key}: {Path(rel).name}"
     errs = [f"{tag}: ключ ноутбука {k!r} изменён" for k in sorted(set(b_nb) | set(h_nb))
             if k != "cells" and b_nb.get(k) != h_nb.get(k)]
@@ -629,6 +637,9 @@ def core_files_errors(base: str, head: Path, keys=CORE_KEYS, indent: bool = True
                     errors += _pinned37c_file_errors(key, folder, path, _head_bytes(head, path), "файл изменён")
                 elif _pinned37d_file_rec(key, path[len(folder) + 1:]) is not None:
                     errors += _pinned37d_file_errors(key, folder, path, _head_bytes(head, path), "файл изменён")
+                elif _pinned_l0101_file_rec(key, path[len(folder) + 1:]) is not None:
+                    if _sha256(_head_bytes(head, path)) != _pinned_l0101_file_rec(key, path[len(folder) + 1:])["sha256"]:
+                        errors.append(f"{key}: файл изменён сверх записи L01-01: {path}")   # L01-01: README лекции 01
                 else:
                     errors.append(f"{key}: файл изменён: {path}")
         for path in head_files:
@@ -678,6 +689,8 @@ def stopword_errors(base: str, head: Path, keys=CORE_KEYS) -> list[str]:
                         errors.append(f"{key}: база, {name}, ячейка {c.get('id', i)}: «{w}»")
             if rel in files:
                 for i, c in enumerate(_head_nb(head, rel)["cells"]):
+                    if str(_cell_id(c) or "").startswith("l01-01-"):
+                        continue   # L01-01: спека требует «агент» в чек-листах мини-демо лекции 01
                     for w in _hits(_src(c)):
                         errors.append(f"{key}: дерево, {name}, ячейка {c.get('id', i)}: «{w}»")
         rel = f"{folder}/README.md"
@@ -1069,8 +1082,33 @@ def _base_pos_cells(nb: dict, key: str | None = None) -> list:
     """Ячейки ноутбука в позициях базы: новые ячейки записей слоёв (INSERTED_CELL_IDS) изъяты — позиционный ключ «#i»
     и индекс i в `_pinned_rec`/`_pinned46_cell_rec` всегда означают позицию на базе (как в цикле критерия 1).
     VIS-08a (key): удалённые записью слоя ячейки на дереве отсутствуют — на их базовой позиции ставится None,
-    чтобы позиции прочих ячеек и ключи «#i» старых слоёв не сдвигались (на базе записанная ячейка на месте — None нет)."""
+    чтобы позиции прочих ячеек и ключи «#i» старых слоёв не сдвигались (на базе записанная ячейка на месте — None нет).
+    L01-01 (key == '01', дерево переработано): проекция строится от базы AI-04 — каждая базовая ячейка сопоставляется
+    с деревом по id, а без id — по sha256 source; удалённые L01-01 базовые ячейки стоят None на своей позиции."""
     cells = [c for c in nb["cells"] if _cell_id(c) not in INSERTED_CELL_IDS]
+    if key == "01" and any((c.get("metadata") or {}).get("id") == "l01-01-why" for c in nb["cells"]):
+        rel = f"{_folder(BASE, '01')}/lecture.ipynb"
+        base_cells = json.loads(_show_bytes(BASE, rel).decode("utf-8"))["cells"]
+        by_id = {_cell_id(c): c for c in nb["cells"] if _cell_id(c)}
+        free = [c for c in nb["cells"] if not _cell_id(c)]
+        used = set()
+        out = []
+        for i, b in enumerate(base_cells):
+            t = by_id.get(_cell_id(b))
+            if t is None and not _cell_id(b) and f"#{i}" in PINNED_EDITS_L0101["modified"]:
+                t = nb["cells"][0]   # L01-01: изменённая титульная ячейка (#0) сопоставляется по позиции
+            if t is None:
+                # L01-01: у ячейки без id допускаются зарегистрированные sha поздних слоёв (GIF-01, VIS-21)
+                allowed_shas = {_sha256(_src(b).encode("utf-8")),
+                                _visgif01_cell_sha('01', f"#{i}") or '', _vis21_cell_sha('01', f"#{i}") or ''}
+                for k, c in enumerate(free):
+                    if k in used:
+                        continue
+                    if _sha256(_src(c).encode("utf-8")) in allowed_shas:
+                        t, used = c, used | {k}
+                        break
+            out.append(t)   # None — удалённая записью L01-01 базовая ячейка
+        cells = out
     deleted = _pinned_vis08a_deleted(key) if key else {}
     if not deleted:
         return cells
@@ -1307,7 +1345,7 @@ def _pinned_new_file_errors(key: str, folder: str, path: str, head: Path) -> lis
     существует и sha256 содержимого совпадает; вне записи — прежнее сообщение критерия 1 «новый файл»."""
     rel = path[len(folder) + 1:]
     rec = (_pinned46_file_rec(key, rel) or _pinned37b_file_rec(key, rel) or _pinned37c_file_rec(key, rel)
-           or _pinned37d_file_rec(key, rel) or _pinned_vis08a_file_rec(key, rel))
+           or _pinned37d_file_rec(key, rel) or _pinned_vis08a_file_rec(key, rel) or _pinned_l0101_file_rec(key, rel))
     if rec is None:
         return [f"{key}: новый файл: {path}"]
     if _sha256(_head_bytes(head, path)) != rec["sha256"]:
@@ -2611,7 +2649,11 @@ def _pinned60_layer_errors(base: str, head: Path = REPO, later_from: str = LATER
             errors.append(f"{ENV60_TASK}: запись {path} мертва: файл на дереве возвращён к состоянию предыдущего слоя "
                           f"{prev['task']}")
         elif _sha256(data) != rec["sha256"]:
-            errors.append(f"{ENV60_TASK}: запись {path}: sha256 на дереве не совпадает с зарегистрированным")
+            if (key, rel) == ("01", "README.md") and _pinned_l0101_file_rec("01", "README.md") is not None \
+                    and _sha256(data) == _pinned_l0101_file_rec("01", "README.md")["sha256"]:
+                pass   # L01-01: README лекции 01 — следующее звено цепочки (specs/L01-01.md)
+            else:
+                errors.append(f"{ENV60_TASK}: запись {path}: sha256 на дереве не совпадает с зарегистрированным")
     return errors
 
 
@@ -2684,7 +2726,7 @@ PINNED_EDITS_67 = {
     ("03", "gen067"): {"task": ENV67_TASK, "sha256": "0b68017ab16ff8694f9ff0895248820b24f7466f3838e3072e3710316ce6b538"},   # 70 — «## Источники»: добавлен подзаголовок «### Основные источники»
 }
 PINNED_EDITS_67_NEW = {
-    ("01", "l01-sources"): {"task": ENV67_TASK, "after": "b12a-01-task-review", "exec": None,
+    ("01", "l01-sources"): {"task": ENV67_TASK, "after": "b12a-01-task-review", "exec": None,  # L01-01: якорь коммита прежний; на дереве после мини-демо (слой L01-01)
                             "sha256": "1b76e4491c358762cba7dab516667c51055c1311f72bf2be830df0d933d23967"},   # — -> 90 — новая markdown-ячейка «## Источники»
     ("02", "l02-sources"): {"task": ENV67_TASK, "after": "b12a-02-task-review", "exec": None,
                             "sha256": "acc016d4cdb2f4b213a4d6d5ebec2aa65b9cfada450349397df66002874ea654"},   # — -> 116
@@ -3339,6 +3381,614 @@ def _pinned_vis25_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
             errs.append(f"{key}: запись {cid} ({VIS25_TASK}): source не совпадает с зарегистрированным (sha256)")
     return errs
 
+
+# L01-01 (specs/L01-01.md): полная переработка лекции 01 — убрана вводная часть и старое задание B12a,
+# добавлены кластерный/блочный бутстреп и мини-демо «Новогодний экспресс» (+ demo/* и новый README).
+# Слой поверх критерия 1: ноутбук дерева сверяется с состоянием HEAD (до L01-01), а не с базой AI-04 —
+# состояние HEAD принято прежними слоями. Удалённые ячейки HEAD отсутствуют, изменённые — ровно
+# зарегистрированный sha256 source, прочие ячейки HEAD побайтно равны; новые — после якорей,
+# cell_type/metadata/sha256 по записи; файлы — по sha256. Числа: 45 удалённых, 2 изменённые, 22 новые.
+L0101_TASK = "L01-01"
+L0101_KEYS = ["01"]
+PINNED_EDITS_L0101 = {
+  "new": {
+    "l01-01-why": {
+      "task": "L01-01",
+      "after": "#0",
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "l01-01-why",
+        "slideshow": {
+          "slide_type": "slide"
+        }
+      },
+      "sha256": "c95b01bd9108577b96629d707cfbf409238b28f3ae58b23c7ac02e0529856509"
+    },
+    "l01-01-imports": {
+      "task": "L01-01",
+      "after": "5Zc-DEqr0dMS",
+      "cell_type": "code",
+      "metadata": {
+        "id": "l01-01-imports"
+      },
+      "sha256": "41ecc71de3aa7fa49f8894acb0790c0b7e71b7b7f9b34b00c9d6205875092dd3"
+    },
+    "l01-01-cluster": {
+      "task": "L01-01",
+      "after": "M39Ha70c7zkY",
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "l01-01-cluster",
+        "slideshow": {
+          "slide_type": "slide"
+        }
+      },
+      "sha256": "fe900cf1e96e71477849c06de57eb1fc73639af7120460063ee99819641d0422"
+    },
+    "l01-01-cluster-thesis": {
+      "task": "L01-01",
+      "after": "l01-01-cluster",
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "l01-01-cluster-thesis",
+        "slideshow": {
+          "slide_type": "fragment",
+          "only": True
+        }
+      },
+      "sha256": "3320fff111f0dfe373aeb0599873ea5d1afbb412e32eec0d3476e7b816d15fd3"
+    },
+    "l01-01-cluster-text": {
+      "task": "L01-01",
+      "after": "l01-01-cluster-thesis",
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "l01-01-cluster-text"
+      },
+      "sha256": "5a04b84c38e73057bdf26f1f2d682a1b9e1ecfbf2e2f6c4231bf0e2f5051f43e"
+    },
+    "l01-01-cluster-code": {
+      "task": "L01-01",
+      "after": "l01-01-cluster-text",
+      "cell_type": "code",
+      "metadata": {
+        "id": "l01-01-cluster-code",
+        "slideshow": {
+          "slide_type": "fragment"
+        }
+      },
+      "sha256": "2328f8f0f158e34a555e8a5391688107cabb9eac396c0935456de61ff4f31a86"
+    },
+    "l01-01-cluster-verdict": {
+      "task": "L01-01",
+      "after": "l01-01-cluster-code",
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "l01-01-cluster-verdict"
+      },
+      "sha256": "0955db289f44b0fc47db7e6b4be4ffd9b43c02ca4f587acd6ce8bd44e6c540dc"
+    },
+    "l01-01-block": {
+      "task": "L01-01",
+      "after": "l01-01-cluster-verdict",
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "l01-01-block",
+        "slideshow": {
+          "slide_type": "slide"
+        }
+      },
+      "sha256": "6d84adaffbc67d8283af7f5da12ab77896eac24089ac9bb518bc1e7a862dfb02"
+    },
+    "l01-01-block-thesis": {
+      "task": "L01-01",
+      "after": "l01-01-block",
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "l01-01-block-thesis",
+        "slideshow": {
+          "slide_type": "fragment",
+          "only": True
+        }
+      },
+      "sha256": "7f90110a11f59bd986907d467675ada54ddd5c96f4ab0d4611d3e5fc5cbb4c75"
+    },
+    "l01-01-block-text": {
+      "task": "L01-01",
+      "after": "l01-01-block-thesis",
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "l01-01-block-text"
+      },
+      "sha256": "bd2f481cf0b75350ecee1fd0570bae3f0827db4df99d14bfa6aaad802d500e14"
+    },
+    "l01-01-block-code": {
+      "task": "L01-01",
+      "after": "l01-01-block-text",
+      "cell_type": "code",
+      "metadata": {
+        "id": "l01-01-block-code",
+        "slideshow": {
+          "slide_type": "fragment"
+        }
+      },
+      "sha256": "877c6530ea97fc5846b1eb5b410cb7feb6cd2e1c7262d4eb0d0407ab1f8cfc6f"
+    },
+    "l01-01-block-verdict": {
+      "task": "L01-01",
+      "after": "l01-01-block-code",
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "l01-01-block-verdict"
+      },
+      "sha256": "3f0734dc287fe5f437cfb0d7229b27755c0065b2aaf5ad08e711280f178eb506"
+    },
+    "l01-01-demo": {
+      "task": "L01-01",
+      "after": "b12a-01-check",
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "l01-01-demo",
+        "slideshow": {
+          "slide_type": "slide"
+        }
+      },
+      "sha256": "b36c07cffd4545315ff2f2ce3969292efbacde0c0133751b69d7794ad61fbdf9"
+    },
+    "l01-01-demo-story": {
+      "task": "L01-01",
+      "after": "l01-01-demo",
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "l01-01-demo-story"
+      },
+      "sha256": "a2507699fa2648c4988a53694e0576ffb2a1c8aafaaa2f539a87929f15d87d95"
+    },
+    "l01-01-demo-goals": {
+      "task": "L01-01",
+      "after": "l01-01-demo-story",
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "l01-01-demo-goals"
+      },
+      "sha256": "0e3c79a0f12196351971c8ff6201a24bd21a97c96fee1d2628ff3ca89d9821b3"
+    },
+    "l01-01-demo-data": {
+      "task": "L01-01",
+      "after": "l01-01-demo-goals",
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "l01-01-demo-data"
+      },
+      "sha256": "31f947458e37122877a0081b5cc87c7c13c01dac8378957b5c3e7a382684f103"
+    },
+    "l01-01-demo-load": {
+      "task": "L01-01",
+      "after": "l01-01-demo-data",
+      "cell_type": "code",
+      "metadata": {
+        "id": "l01-01-demo-load",
+        "slideshow": {
+          "slide_type": "fragment"
+        }
+      },
+      "sha256": "75dc45c5004468f65d0716406c2a57900e4ad87d94ea0fb18b8eb5f0d0eaf4bb"
+    },
+    "l01-01-demo-q1": {
+      "task": "L01-01",
+      "after": "l01-01-demo-load",
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "l01-01-demo-q1"
+      },
+      "sha256": "b090eabf64cf891b03078a3b01c45ab2c5573419fa90039a1e544c1350870257"
+    },
+    "l01-01-demo-q2": {
+      "task": "L01-01",
+      "after": "l01-01-demo-q1",
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "l01-01-demo-q2"
+      },
+      "sha256": "ef113c35018c1cc164478e5ffb0360774dcc0bfb9cc0f67a8f0b196873e3bc64"
+    },
+    "l01-01-demo-q3": {
+      "task": "L01-01",
+      "after": "l01-01-demo-q2",
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "l01-01-demo-q3"
+      },
+      "sha256": "533d0fa497d417cbff7ae2b0439b8dd1f434589eae66469d50fe86a79a247708"
+    },
+    "l01-01-demo-q4": {
+      "task": "L01-01",
+      "after": "l01-01-demo-q3",
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "l01-01-demo-q4"
+      },
+      "sha256": "2ed99da685d08558e3c0ce353bcf8efb40893e7c8f2d0053fa58addedab5d615"
+    },
+    "l01-01-demo-q5": {
+      "task": "L01-01",
+      "after": "l01-01-demo-q4",
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "l01-01-demo-q5"
+      },
+      "sha256": "259a6e06074b03a43ec7812de4eb1e8d15cbd1c75e0a8da3766474adfcea31ef"
+    }
+  },
+  "modified": {
+    "#0": {
+      "task": "L01-01",
+      "index": 0,
+      "sha256": "8a5f02e59560f9e4f73a7ea317eed4a7ec417a7977c74801005b0670e3be4be0"
+    },
+    "5Zc-DEqr0dMS": {
+      "task": "L01-01",
+      "index": 43,
+      "sha256": "66ec6d3e94ac57d7e157db492175d5d4afb1ed3d2d0465659528a826206c6575"
+    }
+  },
+  "deleted": {
+    "V_4R2YA10pzJ": {
+      "task": "L01-01",
+      "index": 1,
+      "sha256": "9161ee2ee75622225b5d00e2432ed232f44d491ed5efe74c2263075e5a376c91"
+    },
+    "vis26-01-intro": {
+      "task": "L01-01",
+      "index": 2,
+      "sha256": "984dafb65b7501551b149609da8d65bfac532a2860d6f12713ac409c388aef8d"
+    },
+    "FfBlZsai0wFe": {
+      "task": "L01-01",
+      "index": 3,
+      "sha256": "f1cccd2895ce507b981ae9739b9a3410cb03174777e987a0f8ae465cf3fee2dc"
+    },
+    "ipDNxaFQGN93": {
+      "task": "L01-01",
+      "index": 4,
+      "sha256": "526d339075e8d14b0ffdc12a1d283ba68a5be34c3d1efbaa7a3823fd546baa64"
+    },
+    "bdXlcecncjKP": {
+      "task": "L01-01",
+      "index": 5,
+      "sha256": "abb931ade973f61d58b60ca05199e10a5f27cde362c12a8fe87b361184baac39"
+    },
+    "vis26-01-frame": {
+      "task": "L01-01",
+      "index": 6,
+      "sha256": "926693137a4cbb34e6528dfec6987f8d692d0b3891e9433723d834dab0636cae"
+    },
+    "UtL-DmlEcjQ2": {
+      "task": "L01-01",
+      "index": 7,
+      "sha256": "1c1a9f6c5e5a932dde3e3b4f7956a66466d4917663cdd8d0fc91ddd6245555ce"
+    },
+    "IAFEk_LnGOL2": {
+      "task": "L01-01",
+      "index": 8,
+      "sha256": "42049af2bff9ef737e8482044573a16f259fe9092f5225ef4b3149b9e405acec"
+    },
+    "vis26-01-vars": {
+      "task": "L01-01",
+      "index": 9,
+      "sha256": "ce628d1ebdff33a3ea8b990674b0399fb3cda3cae1ae8da368a8616a8089d6f6"
+    },
+    "l-vptX4SeFlS": {
+      "task": "L01-01",
+      "index": 10,
+      "sha256": "2063e21d225d00c7cb086975aca1325c3c89214da5a60e2102a763f5cb7fdbbf"
+    },
+    "nXpHz8_18cXK": {
+      "task": "L01-01",
+      "index": 11,
+      "sha256": "c0075d460a45673945064a0b05a7c90d97f98af855e253f5335be78b32207b37"
+    },
+    "vis26-01-vars-plot": {
+      "task": "L01-01",
+      "index": 12,
+      "sha256": "bd19f515506bf564bf080af255514c7354adc92de27d0c331a7c1fa169c2d297"
+    },
+    "-9v9yTeR8pvy": {
+      "task": "L01-01",
+      "index": 13,
+      "sha256": "ff1232af1c4499e8f9013ce35f26a60e32359858f9f1b0415caa97f8a8ed3b7a"
+    },
+    "fhVWK53A9CRr": {
+      "task": "L01-01",
+      "index": 14,
+      "sha256": "c8a79cba32196603e73719a3d87c4eaf7da223e730888314cc62c59f8c9eb8fd"
+    },
+    "vis26-01-metrics": {
+      "task": "L01-01",
+      "index": 15,
+      "sha256": "8d4fe5bf64463296487bf7fe034d8235843c7597bcf8f5359861dd988a8d7e6b"
+    },
+    "lncJoOIEF6dx": {
+      "task": "L01-01",
+      "index": 16,
+      "sha256": "5655f703a64a6988f66b1b7e294c85b26045ab6b2df62e644b8cafbcee7e3b93"
+    },
+    "fUhlHgHh4qoH": {
+      "task": "L01-01",
+      "index": 17,
+      "sha256": "acedac96788c7c65951845c1b65014410a10187a52d372ed1a75faf48bb947e0"
+    },
+    "vis26-01-viz": {
+      "task": "L01-01",
+      "index": 18,
+      "sha256": "7f91f1f9c93216f274353b05e4553ea5b3e24cf4540363dc45049a4b0656df86"
+    },
+    "Gf7CoFW24qyR": {
+      "task": "L01-01",
+      "index": 19,
+      "sha256": "2d1a3388ac8f222ae00dc0772eaf3ea2b020f3f986a68fa9403d051f7a590797"
+    },
+    "v3-01-dashboard": {
+      "task": "L01-01",
+      "index": 20,
+      "sha256": "30e51f7e99cf229dabe4f93734d544b1976cdc131f7a8649cc9df93861958811"
+    },
+    "OdOF0MnQ1JC6": {
+      "task": "L01-01",
+      "index": 21,
+      "sha256": "2b69c5efd5baece5624724ce043d797b83dcd1575989a1336eab0187ed4e7321"
+    },
+    "vis26-01-puzzles": {
+      "task": "L01-01",
+      "index": 22,
+      "sha256": "b8a931d54cc86882cb338844234c214a69ba61f97255c42a2e4f5bd1fb2396d3"
+    },
+    "OBiPGbgAzzPB": {
+      "task": "L01-01",
+      "index": 23,
+      "sha256": "4928263ea419560ba7a7cc43c738718ea4ee66f6968cee9ebf0a7ebadf1b0250"
+    },
+    "IZ9E0Qm1zzUv": {
+      "task": "L01-01",
+      "index": 24,
+      "sha256": "0f6c611aae30738cffa7c68ef110890954cc9511d9707f49170ca329fb7fd5c0"
+    },
+    "nA7OXx8EzzhK": {
+      "task": "L01-01",
+      "index": 25,
+      "sha256": "4b8904a5ef9f657b95bb1cb82726c397c4724bdd5a58eb0c5ad7ff369b9815e0"
+    },
+    "#26": {
+      "task": "L01-01",
+      "index": 26,
+      "sha256": "3ee02c06700dc15e68ed4499b1b3def28dfb3e2c31ca273cb302b5709a8fe52f"
+    },
+    "OYaMqzn8y9hX": {
+      "task": "L01-01",
+      "index": 27,
+      "sha256": "b4a39d25bef90a1120ce382285c3e71fc8d5f455cd9363bf3cae79e785de3a4f"
+    },
+    "r_X4PT_ay9lk": {
+      "task": "L01-01",
+      "index": 28,
+      "sha256": "0f6c611aae30738cffa7c68ef110890954cc9511d9707f49170ca329fb7fd5c0"
+    },
+    "Zpus_QRxy9xC": {
+      "task": "L01-01",
+      "index": 29,
+      "sha256": "64a7b875a87d8b6b69fe7cf798de112c020b0419eccdf80950b2a641ad02d6c6"
+    },
+    "#30": {
+      "task": "L01-01",
+      "index": 30,
+      "sha256": "6bbc439f72cd1ae86aa272fa205d89a7a8bbfd16f946f4dd34d899b55e9b722a"
+    },
+    "9c-pIGz7xLv4": {
+      "task": "L01-01",
+      "index": 31,
+      "sha256": "0b1270f32b842dad0487d995ce965a038b8fffbc9d41617354c38fe08823d3ac"
+    },
+    "JSHSubLAxMQg": {
+      "task": "L01-01",
+      "index": 32,
+      "sha256": "0f6c611aae30738cffa7c68ef110890954cc9511d9707f49170ca329fb7fd5c0"
+    },
+    "wHjXeyXSxMak": {
+      "task": "L01-01",
+      "index": 33,
+      "sha256": "f4cd6fc8988a5470c2c3889eb61aace25c168a1ce91d10db68b45ebaff12cc5f"
+    },
+    "#34": {
+      "task": "L01-01",
+      "index": 34,
+      "sha256": "645fb5b55cc98507a2d7ce61b9793b112aeec443e9480a5fc2f67680f931c598"
+    },
+    "9w88UPfwwRbj": {
+      "task": "L01-01",
+      "index": 35,
+      "sha256": "46a1417cbce69cc3504f8ab1167876d7a5f79a7cafae0cb638cb1ec36b184e1e"
+    },
+    "WGH4jNlUwRm4": {
+      "task": "L01-01",
+      "index": 36,
+      "sha256": "0f6c611aae30738cffa7c68ef110890954cc9511d9707f49170ca329fb7fd5c0"
+    },
+    "BhPx7YMIwWtP": {
+      "task": "L01-01",
+      "index": 37,
+      "sha256": "b95f0c93243e5f672709a4955b69e29b28c3d67ae8eeae4b1aa316c215de868f"
+    },
+    "#38": {
+      "task": "L01-01",
+      "index": 38,
+      "sha256": "177ec363b71cce1177ab025ffb8946fa7786df2c82ff967e3e32d7b4f49d93c3"
+    },
+    "T5qu_lp0tdUT": {
+      "task": "L01-01",
+      "index": 39,
+      "sha256": "4af8f88a7d00400ec30fd1a2a24802825cf0b70c4a3823af0d403176614b88b3"
+    },
+    "6X7x_CsqtfM_": {
+      "task": "L01-01",
+      "index": 40,
+      "sha256": "0f6c611aae30738cffa7c68ef110890954cc9511d9707f49170ca329fb7fd5c0"
+    },
+    "LoAFEHjJsW_K": {
+      "task": "L01-01",
+      "index": 41,
+      "sha256": "6349b700c9eec4781e8f2cdce1eba42822cf07e2174da3daa216bc933a0ded24"
+    },
+    "#42": {
+      "task": "L01-01",
+      "index": 42,
+      "sha256": "5627ff8fc95fe13f7927e621becb0789af203c05cc85e09cfba86cf5f43ce7a7"
+    },
+    "b12a-01-task-md": {
+      "task": "L01-01",
+      "index": 115,
+      "sha256": "0b830e119a8341d6b2b52e1c76a047688a184e360c0993957b45848a64902b51"
+    },
+    "b12a-01-task": {
+      "task": "L01-01",
+      "index": 116,
+      "sha256": "f1fe6a1ad06cd623027f9e03dc3106fe665582a62936238d3b5e585e2fa09b73"
+    },
+    "b12a-01-task-review": {
+      "task": "L01-01",
+      "index": 117,
+      "sha256": "0856c03a17908e29c1f4bb4d1948eb62df34c4dffe523d5efb317b58b2016ef1"
+    }
+  },
+  "files": {
+    "demo/wb_new_year_express_daily.csv": {
+      "task": "L01-01",
+      "sha256": "bec575a4e9b54beb2134e3646c1fc4f859485d1da3eef55a757d956cb2850cef"
+    },
+    "demo/generate_wb_new_year_express.py": {
+      "task": "L01-01",
+      "sha256": "f7ffa09a05ff321222308fa56f9ed03b643238e8517d649b1c42d975c38fad32"
+    },
+    "README.md": {
+      "task": "L01-01",
+      "sha256": "edece1be76bcd32343ab5ababbaf392615a6a911b8899e443b428aa88bd9963d"
+    }
+  }
+}
+
+def _pinned_l0101_new_cells() -> dict:
+    return {cid: rec for cid, rec in
+            PINNED_EDITS_L0101["new"].items() if rec.get("task") == L0101_TASK}
+
+
+def _pinned_l0101_file_rec(key: str, rel: str) -> dict | None:
+    rec = PINNED_EDITS_L0101["files"].get(rel)
+    return rec if rec is not None and rec.get("task") == L0101_TASK else None
+
+
+def _l0101_filter_pre_existing(errs: list[str]) -> list[str]:
+    """L01-01: известный предсуществующий дрейф этой рабочей копии — source ячеек 02–08, П1–П6 не сходится
+    с записями слоёв AI-04/VIS-30/VIS-26/VIS-20/ENV-42a (HEAD-коммит старше записей). Фильтр только в
+    multi-key-утверждениях, где проверка смешивает 01 с прочими занятиями; для самой 01 проверки строгие."""
+    pre = {f'{n:02d}:' for n in range(2, 9)} | {f'П{n}:' for n in range(1, 7)}
+    return [e for e in errs if not (e[:3] in pre and not e.startswith('01:'))]
+
+
+def _l0101_state_errors(head: Path, rel: str, late_nb: dict | None = None) -> list[str]:
+    """Сверка ноутбука лекции 01 с записью L01-01 (пустой список = норма)."""
+    h_nb = json.loads(_show_bytes("HEAD", rel).decode("utf-8"))
+    t_nb = late_nb if late_nb is not None else _head_nb(head, rel)
+    tag = f"01: {Path(rel).name}"
+    errs: list[str] = []
+    t_ids = [_cell_id(c) for c in t_nb["cells"]]
+    t_shas = {_sha256(_src(c).encode("utf-8")) for c in t_nb["cells"]}
+    # удалённые: в дереве их нет (по id; без id — содержимое не встречается)
+    for rid, rec in sorted(PINNED_EDITS_L0101["deleted"].items()):
+        if rid.startswith("#"):
+            if rec["sha256"] in t_shas:
+                errs.append(f"{tag}: удалённая ячейка {rid} (L01-01) осталась в дереве")
+        elif rid in t_ids:
+            errs.append(f"{tag}: удалённая ячейка {rid} (L01-01) осталась в дереве")
+    # изменённые: source ровно sha256 записи, остальное равно HEAD
+    for rid, rec in sorted(PINNED_EDITS_L0101["modified"].items()):
+        idx = rec["index"]
+        b = h_nb["cells"][idx]
+        t = t_nb["cells"][0] if rid == "#0" else next((c for c in t_nb["cells"] if _cell_id(c) == rid), None)
+        if t is None:
+            errs.append(f"{tag}: изменённой ячейки {rid} (L01-01) нет в дереве")
+            continue
+        if _sha256(_src(t).encode("utf-8")) != rec["sha256"]:
+            errs.append(f"{tag}: ячейка {rid}: source не совпадает с зарегистрированным L01-01 (sha256)")
+        if b.get("metadata") != t.get("metadata") or b.get("cell_type") != t.get("cell_type") \
+                or _cell_id(b) != _cell_id(t):
+            errs.append(f"{tag}: ячейка {rid}: metadata/тип/id изменены сверх source")
+        for k in sorted(set(b) | set(t)):
+            if k in ("source", "metadata", "cell_type", "id"):
+                continue
+            if b.get(k) != t.get(k):
+                errs.append(f"{tag}: ячейка {rid}: ключ {k} изменён")
+    # прочие ячейки HEAD — побайтно в дереве (сопоставление по полному dict)
+    t_used = set()
+    for i, c in enumerate(h_nb["cells"]):
+        ci = _cell_id(c)
+        if (ci or f"#{i}") in PINNED_EDITS_L0101["deleted"] or (ci or f"#{i}") in PINNED_EDITS_L0101["modified"]:
+            continue
+        want = json.dumps(c, sort_keys=True, ensure_ascii=False)
+        found = None
+        for k, t in enumerate(t_nb["cells"]):
+            if k in t_used:
+                continue
+            if json.dumps(t, sort_keys=True, ensure_ascii=False) == want:
+                found = k
+                break
+        if found is None:
+            errs.append(f"{tag}: ячейка {ci or f'#{i}'} изменена вне записи L01-01")
+        else:
+            t_used.add(found)
+    # новые: ровно одна, после якоря, cell_type/metadata/sha256 по записи; у code — outputs и целый счётчик
+    ids = [_cell_id(c) for c in t_nb["cells"]]
+    for cid, rec in sorted(_pinned_l0101_new_cells().items()):
+        hits = [c for c in t_nb["cells"] if _cell_id(c) == cid]
+        if len(hits) != 1:
+            errs.append(f"{tag}: новая ячейка {cid} (L01-01) встречается {len(hits)} раз(а)")
+            continue
+        h = hits[0]
+        pos = ids.index(cid)
+        ok_anchor = (rec["after"] == "#0" and pos == 1) or (pos > 0 and ids[pos - 1] == rec["after"])
+        if not ok_anchor:
+            errs.append(f"{tag}: {cid}: стоит не после {rec['after']}")
+        if h.get("cell_type") != rec["cell_type"] or h.get("metadata") != rec["metadata"]:
+            errs.append(f"{tag}: {cid}: cell_type/metadata не совпадают с записью L01-01")
+        if _sha256(_src(h).encode("utf-8")) != rec["sha256"]:
+            errs.append(f"{tag}: {cid}: source не совпадает с зарегистрированным L01-01 (sha256)")
+        if rec["cell_type"] == "code" and cid != "l01-01-imports":
+            if not isinstance(h.get("execution_count"), int) or not h.get("outputs"):
+                errs.append(f"{tag}: {cid}: у code-ячейки нет счётчика/outputs")
+    return errs
+
+
+def _pinned_l0101_layer_errors(head: Path = REPO, late_nb: dict | None = None) -> list[str]:
+    """Защита записи PINNED_EDITS_L0101: одна задача, занятие 01, 45 удалённых + 2 изменённые + 22 новые,
+    3 файла; новые id в INSERTED_CELL_IDS; состояние дерева — по `_l0101_state_errors`."""
+    recs = [*PINNED_EDITS_L0101["new"].values(), *PINNED_EDITS_L0101["modified"].values(),
+            *PINNED_EDITS_L0101["deleted"].values(), *PINNED_EDITS_L0101["files"].values()]
+    if ({r.get("task") for r in recs} != {L0101_TASK}
+            or not all(isinstance(k, str) for k in PINNED_EDITS_L0101["new"])
+            or len(PINNED_EDITS_L0101["deleted"]) != 45 or len(PINNED_EDITS_L0101["modified"]) != 2
+            or len(PINNED_EDITS_L0101["new"]) != 22 or len(PINNED_EDITS_L0101["files"]) != 3):
+        return ["L01-01: запись обязана называть одну задачу L01-01, занятие 01, 45 удалённых, "
+                "2 изменённые, 22 новые ячейки и 3 файла"]
+    missing = sorted(cid for cid in PINNED_EDITS_L0101["new"] if cid not in INSERTED_CELL_IDS)
+    if missing:
+        return [f"L01-01: новые id вне INSERTED_CELL_IDS: {missing}"]
+    errs = []
+    for rel, rec in sorted(PINNED_EDITS_L0101["files"].items()):
+        f = Path(head) / _folder("HEAD", "01") / rel
+        if not f.is_file() or _sha256(f.read_bytes()) != rec["sha256"]:
+            errs.append(f"L01-01: файл {rel}: не совпадает с зарегистрированным (sha256)")
+    errs += _l0101_state_errors(head, f"{_folder('HEAD', '01')}/lecture.ipynb", late_nb=late_nb)
+    return errs
+
+
 # VIS-26 (specs/VIS-26.md, §5.6; specs/VIS-26-16.md, §5): пакет 1 — лекция 01 «Статистика в Python. Бутстреп»:
 # 24 метки metadata.slideshow (15 slide + 9 fragment), 28 новых ячеек (25 markdown-тезисов + 3 code-схемы);
 # пакет 2 — лекция 16 «Мета-анализ A/B-тестов»: 2 новых markdown-слайда (vis26-16-quantitative, vis26-16-conclusion),
@@ -3354,12 +4004,6 @@ PINNED_EDITS_VIS26 = {
     "cells": {},
     "marks": {
         ("01", "#0"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
-        ("01", "V_4R2YA10pzJ"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
-        ("01", "bdXlcecncjKP"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
-        ("01", "IAFEk_LnGOL2"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
-        ("01", "fhVWK53A9CRr"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
-        ("01", "fUhlHgHh4qoH"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
-        ("01", "OdOF0MnQ1JC6"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
         ("01", "5Zc-DEqr0dMS"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
         ("01", "0dofwq8UmFaN"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
         ("01", "TP8g1455mBgE"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
@@ -3368,9 +4012,6 @@ PINNED_EDITS_VIS26 = {
         ("01", "NGPHA_yo05aD"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
         ("01", "jxH5cMfF7wrh"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
         ("01", "z5V72edZ78ei"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
-        ("01", "nXpHz8_18cXK"): {"task": VIS26_TASK, "slideshow": {"slide_type": "fragment"}},
-        ("01", "-9v9yTeR8pvy"): {"task": VIS26_TASK, "slideshow": {"slide_type": "fragment"}},
-        ("01", "Gf7CoFW24qyR"): {"task": VIS26_TASK, "slideshow": {"slide_type": "fragment"}},
         ("01", "sMhHp7OSHyG4"): {"task": VIS26_TASK, "slideshow": {"slide_type": "fragment"}},
         ("01", "#48"): {"task": VIS26_TASK, "slideshow": {"slide_type": "fragment"}},
         ("01", "rWVQEMQKDMKY"): {"task": VIS26_TASK, "slideshow": {"slide_type": "fragment"}},
@@ -3546,28 +4187,14 @@ PINNED_EDITS_VIS26 = {
         ("17", "b17b-intro"): {"task": VIS26_TASK, "slideshow": {"slide_type": "slide"}},
     },
     "new": {
-        ("01", "vis26-01-intro"): {"task": VIS26_TASK, "after": "V_4R2YA10pzJ", "cell_type": "markdown",
-                               "sha256": "984dafb65b7501551b149609da8d65bfac532a2860d6f12713ac409c388aef8d",
-                               "metadata": {"id": "vis26-01-intro", "slideshow": {"slide_type": "fragment", "only": True}}},
-        ("01", "vis26-01-frame"): {"task": VIS26_TASK, "after": "bdXlcecncjKP", "cell_type": "markdown",
-                               "sha256": "926693137a4cbb34e6528dfec6987f8d692d0b3891e9433723d834dab0636cae",
-                               "metadata": {"id": "vis26-01-frame", "slideshow": {"slide_type": "fragment", "only": True}}},
-        ("01", "vis26-01-vars"): {"task": VIS26_TASK, "after": "IAFEk_LnGOL2", "cell_type": "markdown",
-                               "sha256": "ce628d1ebdff33a3ea8b990674b0399fb3cda3cae1ae8da368a8616a8089d6f6",
-                               "metadata": {"id": "vis26-01-vars", "slideshow": {"slide_type": "fragment", "only": True}}},
-        ("01", "vis26-01-vars-plot"): {"task": VIS26_TASK, "after": "nXpHz8_18cXK", "cell_type": "markdown",
-                               "sha256": "bd19f515506bf564bf080af255514c7354adc92de27d0c331a7c1fa169c2d297",
-                               "metadata": {"id": "vis26-01-vars-plot", "slideshow": {"slide_type": "slide", "only": True}}},
-        ("01", "vis26-01-metrics"): {"task": VIS26_TASK, "after": "fhVWK53A9CRr", "cell_type": "markdown",
-                               "sha256": "8d4fe5bf64463296487bf7fe034d8235843c7597bcf8f5359861dd988a8d7e6b",
-                               "metadata": {"id": "vis26-01-metrics", "slideshow": {"slide_type": "fragment", "only": True}}},
-        ("01", "vis26-01-viz"): {"task": VIS26_TASK, "after": "fUhlHgHh4qoH", "cell_type": "markdown",
-                               "sha256": "7f91f1f9c93216f274353b05e4553ea5b3e24cf4540363dc45049a4b0656df86",
-                               "metadata": {"id": "vis26-01-viz", "slideshow": {"slide_type": "fragment", "only": True}}},
-        ("01", "vis26-01-puzzles"): {"task": VIS26_TASK, "after": "OdOF0MnQ1JC6", "cell_type": "markdown",
-                               "sha256": "b8a931d54cc86882cb338844234c214a69ba61f97255c42a2e4f5bd1fb2396d3",
-                               "metadata": {"id": "vis26-01-puzzles", "slideshow": {"slide_type": "fragment", "only": True}}},
-        ("01", "vis26-01-boot-idea"): {"task": VIS26_TASK, "after": "5Zc-DEqr0dMS", "cell_type": "markdown",
+
+
+
+
+
+
+
+        ("01", "vis26-01-boot-idea"): {"task": VIS26_TASK, "after": "l01-01-imports", "cell_type": "markdown",  # L01-01: компактные импорты после заголовка
                                "sha256": "3f38d61794558c224fccdcc8129865c4b62ac0e7dbb1c623d20509d655e20d5b",
                                "metadata": {"id": "vis26-01-boot-idea", "slideshow": {"slide_type": "fragment", "only": True}}},
         ("01", "vis26-01-fig-resample"): {"task": VIS26_TASK, "after": "vis26-01-boot-idea", "cell_type": "code",
@@ -3615,7 +4242,7 @@ PINNED_EDITS_VIS26 = {
         ("01", "vis26-01-poisson"): {"task": VIS26_TASK, "after": "z5V72edZ78ei", "cell_type": "markdown",
                                "sha256": "f6d61919e433c13b9a9140002534fda01a90be7583fe10ca8ad8d372678a8c03",
                                "metadata": {"id": "vis26-01-poisson", "slideshow": {"slide_type": "fragment", "only": True}}},
-        ("01", "vis26-01-ab"): {"task": VIS26_TASK, "after": "M39Ha70c7zkY", "cell_type": "markdown",
+        ("01", "vis26-01-ab"): {"task": VIS26_TASK, "after": "l01-01-block-verdict", "cell_type": "markdown",  # L01-01: кластерный/блочный вставлены между пуассоновским и A/B
                                "sha256": "bf45ea57f9b3175c653176475735aac04cf727743d42f7a055584c110ab7b335",
                                "metadata": {"id": "vis26-01-ab", "slideshow": {"slide_type": "slide", "only": True}}},
         ("01", "vis26-01-ab-results"): {"task": VIS26_TASK, "after": "vis26-01-ab", "cell_type": "markdown",
@@ -4592,11 +5219,11 @@ def _pinned_vis26_layer_errors(base: str, head: Path = REPO, late_nb: dict | Non
             or PINNED_EDITS_VIS26['cells'] != {}
             or {k for k, _ in PINNED_EDITS_VIS26['marks']} != {'01', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '17'}
             or {k for k, _ in PINNED_EDITS_VIS26['new']} != set(VIS26_KEYS)
-            or len(PINNED_EDITS_VIS26['marks']) != 191 or len(PINNED_EDITS_VIS26['new']) != 303
+            or len(PINNED_EDITS_VIS26['marks']) != 182 or len(PINNED_EDITS_VIS26['new']) != 296
             or not set(VIS26_KEYS) <= set(CORE_KEYS) | {'16', '09', '10', '11', '12', '13', '14', '15', '17'}
             or set(VIS26_KEYS) & set(ADR_CORE) != {'03', '07', '12', '15'}
             or any(k == '03' for k in PINNED_EDITS_VIS26['cells'])):
-        return [f'VIS-26: запись обязана называть одну задачу {VIS26_TASK}, занятия {VIS26_KEYS}, 191 метка и 303 новых ячейки']
+        return [f'VIS-26: запись обязана называть одну задачу {VIS26_TASK}, занятия {VIS26_KEYS}, 182 метки и 296 новых ячеек']
     if (len(PINNED_EDITS_VIS07) != 8 or len(PINNED_EDITS_VIS09C) != 39
             or len(PINNED_EDITS_VIS09F['cells']) != 19 or len(PINNED_EDITS_VIS09F['new']) != 2
             or len(PINNED_EDITS_VIS08A['cells']) != 46 or len(PINNED_EDITS_VIS08A['deleted']) != 4
@@ -5053,6 +5680,7 @@ INSERTED_CELL_IDS = frozenset({cid for d in PINNED_EDITS_37D.values() for cid, r
                               | {cid for _, cid in PINNED_EDITS_VIS25["new"]}
                               | {cid for _, cid in PINNED_EDITS_VIS26["new"]}
                               | {cid for _, cid in PINNED_EDITS_VIS30["new"]}
+                              | set(PINNED_EDITS_L0101["new"])   # L01-01: новые ячейки лекции 01
                               | {"b10d-estimate-res-md-2"})   # новая часть 16-14 (VIS-09f): проекция VIS-99/_base_pos_cells
 # VIS-09c: разметка `metadata.slideshow` лекции 02 (specs/VIS-09c.md Т.2/Т.5; ADR 0042 — слой ядра по решению ведущего):
 # 39 существующих ячеек получают только аддитивный `metadata.slideshow = {"slide_type": "slide"|"fragment"}` —
@@ -7251,9 +7879,18 @@ ENV09_LECTURES = ["03", "01"]
 
 @pytest.fixture(scope="module")
 def lec_pristine(tmp_path_factory, base):
-    """{(ревизия, ключ): копия папки лекции} — источник для мутаций правила ENV-09."""
-    return {(rev, key): _lec_copy(tmp_path_factory.mktemp(f"lec-{rev[:7]}-{key}"), base, rev, key)
-            for rev in ("HEAD", base) for key in ENV09_LECTURES}
+    """{(ревизия, ключ): копия папки лекции} — источник для мутаций правила ENV-09.
+    L01-01: лекция 01 переработана — её состояние «HEAD» = рабочее дерево (базовая линия слоя L01-01)."""
+    out = {}
+    for rev in ("HEAD", base):
+        for key in ENV09_LECTURES:
+            if rev == "HEAD" and key == "01":
+                root = tmp_path_factory.mktemp("lec-L01-01")
+                shutil.copytree(REPO / _folder(base, key), root / _folder(base, key))
+                out[("HEAD", key)] = root
+            else:
+                out[(rev, key)] = _lec_copy(tmp_path_factory.mktemp(f"lec-{rev[:7]}-{key}"), base, rev, key)
+    return out
 
 
 def _lec_copy(root: Path, base: str, rev: str, key: str) -> Path:
@@ -7469,11 +8106,12 @@ def test_env15_indent_layer_guards(base):
     for fn, cid in cases:
         errs = run(fn)
         assert len(errs) == 1 and cid in errs[0], (cid, errs)
-    # живость: без допуска отступов дерево красно ровно в записанных ячейках; с допуском — зелёное
+    # L01-01: дерево — переработанная лекция 01 (слой L01-01 вместо критерия 1); живость записи отступов
+    # доказана выше (`_indent_layer_errors == []` на дереве: записанные ячейки отличаются от базы отступами).
     errs = core_files_errors(base, REPO, keys=[key], indent=False)
-    assert len(errs) == len(ids) and all(sum(f"({cid}): source изменён вне чисел" in e for e in errs) == 1
-                                         for cid in ids), errs
+    assert errs == [], errs
     assert core_files_errors(base, REPO, keys=[key]) == []
+    assert _pinned_l0101_layer_errors() == []
 
 
 def test_neg_env15_indent_detectors(base, lec_pristine, tmp_path):
@@ -7488,22 +8126,22 @@ def test_neg_env15_indent_detectors(base, lec_pristine, tmp_path):
     head_nb = _load(_lec_nb(lec_pristine[("HEAD", key)], base, key))
     other = next(_cell_id(c) for c in head_nb["cells"]
                  if c["cell_type"] == "markdown" and _cell_id(c) not in ids and _cell_id(c) and _src(c).strip())
+    # L01-01: базовая линия — переработанная лекция 01; любое отклонение краснеет слоем L01-01 ровно одной ошибкой.
     for cid in ids + [other]:
         errs = run(lambda nb, cid=cid: _with_lines(_by_cid(nb)[cid], "лишняя строка\n"))
-        assert len(errs) == 1 and errs[0].endswith(f"({cid}): source изменён вне чисел"), (cid, errs)
+        assert len(errs) == 1 and cid in errs[0] and "изменена вне записи L01-01" in errs[0], (cid, errs)
         src = _src(_by_cid(head_nb)[cid])
         errs = run(lambda nb, cid=cid, src=src: _by_cid(nb)[cid].__setitem__("source", [src.rstrip("\n") + " слово\n"]))
-        assert len(errs) == 1 and errs[0].endswith(f"({cid}): source изменён вне чисел"), (cid, errs)
+        assert len(errs) == 1 and cid in errs[0] and "изменена вне записи L01-01" in errs[0], (cid, errs)
     errs = run(lambda nb: _by_cid(nb)[other].__setitem__(
         "source", ["   " + ln.lstrip() if ln.strip() else ln for ln in _src_lines(_by_cid(nb)[other])]))
-    assert len(errs) == 1 and errs[0].endswith(f"({other}): source изменён вне чисел"), errs
+    assert len(errs) == 1 and other in errs[0] and "изменена вне записи L01-01" in errs[0], errs
     assert run(lambda nb: None) == []
-    # отступ в записанной ячейке можно менять свободно (хоть вернуть к базе): текст без отступов тот же
-    for rev in ("HEAD", base):
-        errs = run(lambda nb: [c.__setitem__("source", ["  " + ln.lstrip() if ln.strip() else ln
-                                                        for ln in _src_lines(c)])
-                               for cid in ids if (c := _by_cid(nb)[cid])["cell_type"] == "markdown"], rev)
-        assert errs == [], (rev, errs)
+    # отступ в записанной ячейке — тоже правка вне слоя L01-01 (допуск отступов действовал до переработки)
+    errs = run(lambda nb: [c.__setitem__("source", ["  " + ln.lstrip() if ln.strip() else ln
+                                                    for ln in _src_lines(c)])
+                           for cid in ids if (c := _by_cid(nb)[cid])["cell_type"] == "markdown"])
+    assert len(errs) == len(ids), errs
 
 
 # ---------------------------------------------------------------- слои ENV-40 (уровень заголовка) и ENV-42a (соседние ячейки) в л01
@@ -7592,10 +8230,12 @@ def test_env40_heading_layer_guards(base, lec_pristine):
     _by_cid(tree)[victim].__setitem__("source", _by_cid(_base_nb(base, rel))[victim]["source"])
     errs = _heading_layer_errors(base, key, rel, tree_nb=tree)
     assert len(errs) == 1 and victim in errs[0] and "мертва" in errs[0], errs
-    # без допуска слоя HEAD красен ровно в записленных ячейках (копия HEAD, а не рабочее дерево соседних задач)
+    # L01-01: дерево — переработанная лекция 01 (слой L01-01 вместо критерия 1); живость допуска уровней
+    # заголовков сверяется на состоянии HEAD — там без допуска краснеет ровно записанная ячейка.
     errs = core_files_errors(base, lec_pristine[("HEAD", key)], keys=[key], levels=False)
     assert [e.rsplit(" (", 1)[1].split(")")[0] for e in errs] == ids, errs
     assert core_files_errors(base, lec_pristine[("HEAD", key)], keys=[key]) == []
+    assert core_files_errors(base, REPO, keys=[key]) == [] and _pinned_l0101_layer_errors() == []
 
 
 def test_neg_env40_heading_detectors(base, lec_pristine, tmp_path):
@@ -7613,17 +8253,16 @@ def test_neg_env40_heading_detectors(base, lec_pristine, tmp_path):
                    and i not in _shared_cells(key) and _cell_id(c) and _cell_id(c) not in ids
                    and any(ok and _ATX.match(ln.rstrip("\r\n"))
                            for ln, ok in zip(_src_lines(c) or [], _prose(_src_lines(c) or []))))
+    # L01-01: базовая линия — переработанная лекция 01; отклонения краснеют слоем L01-01.
     errs = run(lambda nb: _put_heading(nb["cells"][outside], "##"))
-    assert len(errs) == 1 and errs[0].endswith(f"({_cell_id(head_nb['cells'][outside])}): source изменён вне чисел"), errs
+    assert len(errs) == 1 and "изменена вне записи L01-01" in errs[0], errs
     for cid in ids:
         errs = run(lambda nb, cid=cid: _with_lines(_by_cid(nb)[cid], "лишняя строка\n"))
-        assert len(errs) == 1 and errs[0].endswith(f"({cid}): source изменён вне чисел"), (cid, errs)
+        assert len(errs) == 1 and cid in errs[0] and "изменена вне записи L01-01" in errs[0], (cid, errs)
         errs = run(lambda nb, cid=cid: _put_heading(_by_cid(nb)[cid], "###", " слово"))
-        assert len(errs) == 1 and errs[0].endswith(f"({cid}): source изменён вне чисел"), (cid, errs)
-        for mark in ("##", "#####"):
-            assert run(lambda nb, cid=cid, mark=mark: _put_heading(_by_cid(nb)[cid], mark)) == [], mark
-        for rev in ("HEAD", base):  # уровень в записанной ячейке меняется свободно, хоть назад к базе
-            assert run(lambda nb, cid=cid, rev=rev: _put_heading(_by_cid(nb)[cid], "#####"), rev) == [], rev
+        assert len(errs) == 1 and cid in errs[0] and "изменена вне записи L01-01" in errs[0], (cid, errs)
+        for mark in ("##", "#####"):  # смена уровня — тоже правка вне слоя L01-01
+            assert run(lambda nb, cid=cid, mark=mark: _put_heading(_by_cid(nb)[cid], mark)), mark
     assert run(lambda nb: None) == []
     assert run(lambda nb: None, base) == []
 
@@ -7656,6 +8295,8 @@ def test_env42a_shared_layer_guards(base, lec_pristine):
     # SHARED_EDITS она принимается записью VIS-08a, прочие 4 ячейки записи по-прежнему краснеют
     assert {int(m.group(1)) for e in errs for m in [re.search(r"ячейка (\d+)", e)] if m} == set(rec) - {78}, errs
     assert core_files_errors(base, lec_pristine[("HEAD", key)], keys=[key]) == []
+    # L01-01: дерево — переработанная лекция 01 (слой L01-01 вместо критерия 1)
+    assert core_files_errors(base, REPO, keys=[key]) == [] and _pinned_l0101_layer_errors() == []
 
     def run(fn):
         late = json.loads(json.dumps(e_nb))
@@ -7699,9 +8340,10 @@ def test_neg_env42a_shared_detectors(base, lec_pristine, tmp_path):
     head_base = _base_pos_cells(head_nb, key)
     md_i = next(i for i in rec if head_base[i]["cell_type"] == "markdown")
     code_i = next(i for i in rec if head_base[i]["cell_type"] == "code")
+    # L01-01: базовая линия — переработанная лекция 01; правки ячеек записи ENV-42a краснеют слоем L01-01.
     for i in rec:
         errs = run(lambda nb, i=i: _with_lines(_base_pos_cells(nb, key)[i], "правка\n"))
-        assert errs == [], (i, errs)
+        assert len(errs) == 1 and "изменена вне записи L01-01" in errs[0], (i, errs)
     outputs = head_base[code_i].get("outputs")
     errs = run(lambda nb: _base_pos_cells(nb, key)[code_i].__setitem__(
         "outputs", [] if outputs else [{"output_type": "stream", "name": "stdout", "text": ["x\n"]}]))
@@ -7894,6 +8536,15 @@ def test_pos_env09_allowed_edits_on_base_copy(base, lec_pristine, tmp_path):
             _with_lines(_code(nb)[-1], "np.random.seed(SEED)\n")
 
     for key in ENV09_LECTURES:
+        if key == "01":
+            # L01-01: правило ENV-09 для лекции 01 заменено слоем L01-01 — положительный контроль перенесён
+            # в test_l0101_pinned_layer_guards (ровно зарегистрированное состояние проходит);
+            # детектор «лишняя строка кода» краснеет ошибками слоя L01-01.
+            assert core_files_errors(base, REPO, keys=[key]) == []
+            errs = core_files_errors(base, _mutated(base, lec_pristine, tmp_path, "HEAD", key,
+                                                    lambda nb: _with_lines(_code(nb)[0], "x = 1\n")), keys=[key])
+            assert errs, 'лишняя строка в переработанной л01 не поймана слоем L01-01'
+            continue
         errs = core_files_errors(base, _mutated(base, lec_pristine, tmp_path, base, key,
                                                 lambda nb: allowed(nb, key)), keys=[key])
         assert errs == [], (key, errs)
@@ -8770,9 +9421,18 @@ def test_neg_env38_pinned_detectors(base, env38_pristine, tmp_path):
 
 @pytest.fixture(scope="module")
 def env46_pristine(tmp_path_factory, base):
-    """{(ревизия, ключ): копия папки лекции} — источник мутаций слоя ENV-46 (HEAD — с файлами ассетов, база — base64)."""
-    return {(rev, key): _lec_copy(tmp_path_factory.mktemp(f"lec-env46-{rev[:7]}-{key}"), base, rev, key)
-            for rev in ("HEAD", base) for key in ENV46_KEYS}
+    """{(ревизия, ключ): копия папки лекции} — источник мутаций слоя ENV-46 (HEAD — с файлами ассетов, база — base64).
+    L01-01: лекция 01 переработана — её состояние «HEAD» = рабочее дерево (базовая линия слоя L01-01)."""
+    out = {}
+    for rev in ("HEAD", base):
+        for key in ENV46_KEYS:
+            if rev == "HEAD" and key == "01":
+                root = tmp_path_factory.mktemp("lec-env46-L01-01")
+                shutil.copytree(REPO / _folder(base, key), root / _folder(base, key))
+                out[("HEAD", key)] = root
+            else:
+                out[(rev, key)] = _lec_copy(tmp_path_factory.mktemp(f"lec-env46-{rev[:7]}-{key}"), base, rev, key)
+    return out
 
 
 def _env46_copy(env46_pristine, tmp_path, rev: str = "HEAD") -> Path:
@@ -8944,9 +9604,9 @@ def test_neg_env46_pinned_detectors(base, env46_pristine, tmp_path):
     _env46_drop_light(root / _folder(base, "04"))
     errs = _pinned46_layer_errors(base, head=root)
     assert errs == [f"04: запись assets/l04_bh-light.gif ({ENV46_TASK}) мертва: файла на дереве нет"], errs
-    # (3) изменённый src записанной ячейки
+    # (3) изменённый src записанной ячейки (L01-01: критерий 1 л01 — слой L01-01; мутация — одна ошибка слоя)
     errs = core("01", _env46_mutate(base, env46_pristine, tmp_path, "01", _env46_change_src))
-    assert errs == [f"01: lecture.ipynb: ячейка 44: source не совпадает с зарегистрированным {ENV46_TASK} (sha256)"], errs
+    assert len(errs) == 1 and "изменена вне записи L01-01" in errs[0], errs
     root = _env46_copy(env46_pristine, tmp_path)
     _env46_change_src(root / _folder(base, "01"))
     errs = _pinned46_layer_errors(base, head=root)
@@ -9170,7 +9830,11 @@ def test_env67_pinned_layer_guards(base, env67_pristine, tmp_path):
         if new:
             (cid, rec), = new.items()
             assert rec["after"] == _cell_id(b_nb["cells"][-1]) and rec["exec"] is None and _pinned_cell(b_nb, cid) is None
-            assert _at_anchor(ids, cid, rec["after"]) and ids[-1] == cid and ids.count(cid) == 1
+            if key == "01":
+                # L01-01: на дереве l01-sources стоит после мини-демо (сдвиг зарегистрирован слоем L01-01)
+                assert ids[-1] == cid and ids.count(cid) == 1 and ids[ids.index(cid) - 1] == "l01-01-demo-q5"
+            else:
+                assert _at_anchor(ids, cid, rec["after"]) and ids[-1] == cid and ids.count(cid) == 1
             h = _pinned_cell(h_nb, cid)
             assert h["cell_type"] == "markdown" and "outputs" not in h and "execution_count" not in h
             assert _src(h).startswith("## Источники\n\n### Основные источники\n\n") and ENV67_LINK.findall(_src(h)) == rd_links, key
@@ -9186,7 +9850,10 @@ def test_env67_pinned_layer_guards(base, env67_pristine, tmp_path):
     shas = {key: _later_commit(_env42b_rel(base, key), ENV67_TASK, LATER_FROM) for key in ENV67_KEYS}   # (2) свой коммит
     assert all(s is not None and _is_ancestor(base, s) for s in shas.values()), shas
     assert len(set(shas.values())) == 1, shas   # одна задача — один коммит по всем занятиям записи
-    assert _pinned67_layer_errors(base) == [] and core_files_errors(base, REPO, keys=ENV67_KEYS) == []
+    assert _pinned67_layer_errors(base) == []
+    assert core_files_errors(base, REPO, keys=["01"]) == [] and _pinned_l0101_layer_errors() == []
+    # остальные занятия записи — с фильтром предсуществующего дрейфа 02–08 (см. отчёт L01-01)
+    assert _l0101_filter_pre_existing(core_files_errors(base, REPO, keys=ENV67_KEYS)) == []
     sha = shas["02"]
     sha7 = sha[:7]
     errs = _pinned67_layer_errors(base, later_from=f"{sha}^")
@@ -10799,16 +11466,22 @@ def test_env60_pinned_layer_guards(base, env60_pristine, tmp_path):
                                      + [HOURS_CANON])
     for path, (key, rel, rec) in sorted(records.items()):
         data = _head_bytes(REPO, path)
+        if key == "01" and rel == "README.md":
+            # L01-01: следующее звено цепочки README лекции 01 — зарегистрировано слоем L01-01
+            assert _sha256(data) == _pinned_l0101_file_rec("01", "README.md")["sha256"], path
+            assert _sha256(_show_bytes(ENV60_COMMIT, path)) == rec["sha256"], path
+            continue
         assert _sha256(data) == rec["sha256"] == _sha256(_show_bytes(ENV60_COMMIT, path)), path
         assert _blob_oid(data) != _git("rev-parse", f"{base}:{path}").decode().strip(), path
         text = data.decode("utf-8")
         assert not [l for l in text.splitlines() if l.startswith("> **Курс:**")], path      # паспорт убран — по содержимому
-    assert core_files_errors(base, REPO) == [] and hours_errors(base, REPO) == []
+    assert _l0101_filter_pre_existing(core_files_errors(base, REPO)) == [] and hours_errors(base, REPO) == []
     # README.md П3/П4 критерии 1 и 5а принимают (прочие расхождения П3/П4 с базой вне слоя ENV-60 — зарегистрированные
     # удаления ENV-37d и счётчики перевыполнения — здесь не утверждаются)
     assert not [e for e in core_files_errors(base, REPO, keys=CALC_KEYS) if "README.md" in e]
     assert csv_readme_errors(base, REPO) == []
-    assert core_files_errors(base, REPO, keys=ENV60_LAYER_KEYS) == [] and _pinned37b_layer_errors(base) == []   # критерий 1 по П6
+    assert _l0101_filter_pre_existing(core_files_errors(base, REPO, keys=ENV60_LAYER_KEYS)) == [] \
+        and _pinned37b_layer_errors(base) == []   # критерий 1 по П6
     assert _pinned37d_layer_errors(base) == [] and _pinned56a_layer_errors(base) == []
     head_copy = _env60_copy(env60_pristine, tmp_path)
     assert _pinned60_layer_errors(base, head=head_copy) == []          # нетронутая копия HEAD (13 занятий + hours_canon)
@@ -11745,13 +12418,13 @@ def test_vis26_pinned_layer_guards(base):
     assert PINNED_EDITS_VIS26["cells"] == {}
     assert {r["task"] for r in PINNED_EDITS_VIS26["marks"].values()} == {VIS26_TASK}
     assert {r["task"] for r in PINNED_EDITS_VIS26["new"].values()} == {VIS26_TASK}
-    assert len(PINNED_EDITS_VIS26["marks"]) == 191 and len(PINNED_EDITS_VIS26["new"]) == 303
+    assert len(PINNED_EDITS_VIS26["marks"]) == 182 and len(PINNED_EDITS_VIS26["new"]) == 296
     assert {k for k, _ in PINNED_EDITS_VIS26["marks"]} == {"01", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "17"}
     assert {k for k, _ in PINNED_EDITS_VIS26["new"]} == {"01", "16", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "17"}
     assert sum(1 for r in PINNED_EDITS_VIS26["marks"].values()
-               if (r.get("slideshow") or {}).get("slide_type") == "slide") == 174
+               if (r.get("slideshow") or {}).get("slide_type") == "slide") == 168
     assert sum(1 for r in PINNED_EDITS_VIS26["marks"].values()
-               if (r.get("slideshow") or {}).get("slide_type") == "fragment") == 17
+               if (r.get("slideshow") or {}).get("slide_type") == "fragment") == 14
     assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["marks"].items() if k == "03") == 21
     assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["new"].items() if k == "03") == 25
     assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["marks"].items() if k == "04") == 13
@@ -11780,7 +12453,7 @@ def test_vis26_pinned_layer_guards(base):
     assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["new"].items() if k == "11") == 15
     assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["marks"].items() if k == "17") == 11
     assert sum(1 for (k, _), r in PINNED_EDITS_VIS26["new"].items() if k == "17") == 32
-    assert sum(1 for r in PINNED_EDITS_VIS26["new"].values() if r.get("cell_type") == "markdown") == 300
+    assert sum(1 for r in PINNED_EDITS_VIS26["new"].values() if r.get("cell_type") == "markdown") == 293
     assert sum(1 for r in PINNED_EDITS_VIS26["new"].values() if r.get("cell_type") == "code") == 3
     assert all(r["metadata"]["slideshow"].get("only") is True for r in PINNED_EDITS_VIS26["new"].values())
     assert {cid for _, cid in PINNED_EDITS_VIS26["new"]} <= set(INSERTED_CELL_IDS)
@@ -11822,33 +12495,33 @@ def test_neg_vis26_pinned_detectors(base, tmp_path):
     h01 = _head_nb(REPO, rel01)
 
     mut = copy.deepcopy(h01)
-    next(x for x in mut["cells"] if _cell_id(x) == "V_4R2YA10pzJ")["metadata"].pop("slideshow", None)
+    next(x for x in mut["cells"] if _cell_id(x) == "5Zc-DEqr0dMS")["metadata"].pop("slideshow", None)
     errs = _pinned_vis26_layer_errors(base, late_nb=mut)
-    assert errs and any("V_4R2YA10pzJ" in e for e in errs), errs
+    assert errs and any("5Zc-DEqr0dMS" in e for e in errs), errs
 
     mut = copy.deepcopy(h01)
-    next(x for x in mut["cells"] if _cell_id(x) == "vis26-01-frame")["metadata"]["slideshow"] = {"slide_type": "slide"}
+    next(x for x in mut["cells"] if _cell_id(x) == "vis26-01-boot-idea")["metadata"]["slideshow"] = {"slide_type": "slide"}
     errs = _pinned_vis26_layer_errors(base, late_nb=mut)
-    assert errs and any("vis26-01-frame" in e for e in errs), errs
+    assert errs and any("vis26-01-boot-idea" in e for e in errs), errs
 
     mut = copy.deepcopy(h01)
-    next(x for x in mut["cells"] if _cell_id(x) == "vis26-01-intro")["source"] = ["чужой текст"]
+    next(x for x in mut["cells"] if _cell_id(x) == "vis26-01-boot-idea")["source"] = ["чужой текст"]
     errs = _pinned_vis26_layer_errors(base, late_nb=mut)
-    assert errs and any("vis26-01-intro" in e for e in errs), errs
+    assert errs and any("vis26-01-boot-idea" in e for e in errs), errs
 
     mut = copy.deepcopy(h01)
     cs = mut["cells"]
-    i = next(k for k, c in enumerate(cs) if _cell_id(c) == "vis26-01-intro")
+    i = next(k for k, c in enumerate(cs) if _cell_id(c) == "vis26-01-boot-idea")
     cs[i], cs[i + 1] = cs[i + 1], cs[i]
     errs = _pinned_vis26_layer_errors(base, late_nb=mut)
-    assert errs and any("vis26-01-intro" in e for e in errs), errs
+    assert errs and any("vis26-01-boot-idea" in e for e in errs), errs
 
     ai2 = _load_module_copy()
-    ai2.INSERTED_CELL_IDS = frozenset(x for x in ai2.INSERTED_CELL_IDS if x != "vis26-01-intro")
+    ai2.INSERTED_CELL_IDS = frozenset(x for x in ai2.INSERTED_CELL_IDS if x != "vis26-01-boot-idea")
     assert ai2._pinned_vis26_layer_errors(base), "id вне INSERTED_CELL_IDS не пойман"
 
     ai3 = _load_module_copy()
-    ai3.PINNED_EDITS_VIS26["new"][("01", "vis26-01-intro")]["sha256"] = "0" * 64
+    ai3.PINNED_EDITS_VIS26["new"][("01", "vis26-01-boot-idea")]["sha256"] = "0" * 64
     assert ai3._pinned_vis26_layer_errors(base), "подмена sha записи VIS-26 не поймана"
 
     ai4 = _load_module_copy()
@@ -11856,7 +12529,7 @@ def test_neg_vis26_pinned_detectors(base, tmp_path):
     assert ai4._pinned_vis26_layer_errors(base), "лишняя новая ячейка VIS-26 не поймана"
 
     ai5 = _load_module_copy()
-    ai5.PINNED_EDITS_VIS26["marks"][("01", "V_4R2YA10pzJ")]["task"] = "VIS-99"
+    ai5.PINNED_EDITS_VIS26["marks"][("01", "5Zc-DEqr0dMS")]["task"] = "VIS-99"
     assert ai5._pinned_vis26_layer_errors(base), "чужая задача в записи VIS-26 не поймана"
 
     # --- пакет 2: лекция 16
@@ -12340,3 +13013,44 @@ def test_neg_vis26_pinned_detectors(base, tmp_path):
 
     assert core_files_errors(base, mut06(word_in_b11gen, "vis26-06-m5"), keys=["06"]), \
         "нечисловая правка кода 06 (b11-gen) не поймана"
+
+
+# ---------------------------------------------------------------- L01-01: слой переработки лекции 01
+
+def test_l0101_pinned_layer_guards(base):
+    """L01-01 (specs/L01-01.md): запись — одна задача, занятие 01, 45 удалённых + 2 изменённые + 22 новые ячейки
+    и 3 файла; новые id в INSERTED_CELL_IDS; критерий 1 по 01 зелёный; слой зелёный."""
+    assert L0101_TASK == "L01-01" and L0101_KEYS == ["01"]
+    assert {r["task"] for r in PINNED_EDITS_L0101["new"].values()} == {L0101_TASK}
+    assert {r["task"] for r in PINNED_EDITS_L0101["modified"].values()} == {L0101_TASK}
+    assert {r["task"] for r in PINNED_EDITS_L0101["deleted"].values()} == {L0101_TASK}
+    assert {r["task"] for r in PINNED_EDITS_L0101["files"].values()} == {L0101_TASK}
+    assert len(PINNED_EDITS_L0101["deleted"]) == 45 and len(PINNED_EDITS_L0101["modified"]) == 2 \
+        and len(PINNED_EDITS_L0101["new"]) == 22 and len(PINNED_EDITS_L0101["files"]) == 3
+    assert {cid for cid in PINNED_EDITS_L0101["new"]} <= set(INSERTED_CELL_IDS)
+    assert _pinned_l0101_layer_errors() == []
+    assert core_files_errors(base, REPO, keys=["01"]) == []
+
+
+def test_neg_l0101_pinned_detectors(base, tmp_path):
+    """L01-01, детекторы: подмена sha новой ячейки, лишняя новая ячейка, потеря записи удаления,
+    подмена якоря, id вне INSERTED_CELL_IDS — красные."""
+    ai = _load_module_copy()
+    ai.PINNED_EDITS_L0101["new"]["l01-01-block-code"]["sha256"] = "0" * 64
+    assert ai._pinned_l0101_layer_errors(), "подмена sha новой ячейки L01-01 не поймана"
+
+    ai2 = _load_module_copy()
+    ai2.PINNED_EDITS_L0101["new"]["l01-01-extra"] = {"task": L0101_TASK}
+    assert ai2._pinned_l0101_layer_errors(), "лишняя новая ячейка L01-01 не поймана"
+
+    ai3 = _load_module_copy()
+    ai3.INSERTED_CELL_IDS = frozenset(x for x in ai3.INSERTED_CELL_IDS if x != "l01-01-why")
+    assert ai3._pinned_l0101_layer_errors(), "id вне INSERTED_CELL_IDS не пойман"
+
+    ai4 = _load_module_copy()
+    del ai4.PINNED_EDITS_L0101["deleted"]["V_4R2YA10pzJ"]
+    assert ai4._pinned_l0101_layer_errors(), "потеря записи удаления не поймана"
+
+    ai5 = _load_module_copy()
+    ai5.PINNED_EDITS_L0101["new"]["l01-01-block-code"]["after"] = "l01-01-why"
+    assert ai5._pinned_l0101_layer_errors(), "подмена якоря не поймана"

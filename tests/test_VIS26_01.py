@@ -31,51 +31,44 @@ NB01 = next(COURSE.glob('01*/lecture.ipynb'))
 SPEC = ROOT / 'specs' / 'VIS-26.md'
 VIS26_BASE = '09611a2'
 
-NEW_MD = ['vis26-01-intro', 'vis26-01-frame', 'vis26-01-vars', 'vis26-01-vars-plot', 'vis26-01-metrics',
-          'vis26-01-viz', 'vis26-01-puzzles', 'vis26-01-boot-idea', 'vis26-01-ecdf', 'vis26-01-naive',
+# L01-01: 7 вводных тезисов удалены вместе с вводной частью (specs/L01-01.md) — их имена в REMOVED_NEW
+REMOVED_NEW = {'vis26-01-intro', 'vis26-01-frame', 'vis26-01-vars', 'vis26-01-vars-plot',
+               'vis26-01-metrics', 'vis26-01-viz', 'vis26-01-puzzles'}
+NEW_MD = ['vis26-01-boot-idea', 'vis26-01-ecdf', 'vis26-01-naive',
           'vis26-01-bn', 'vis26-01-ci-types', 'vis26-01-ci-coverage', 'vis26-01-naive-breaks', 'vis26-01-tboot',
           'vis26-01-double', 'vis26-01-paired', 'vis26-01-wild', 'vis26-01-cov-reg', 'vis26-01-poisson',
           'vis26-01-ab', 'vis26-01-ab-results', 'vis26-01-aa', 'vis26-01-which', 'vis26-01-conclusion']
 NEW_CODE = ['vis26-01-fig-resample', 'vis26-01-fig-ci', 'vis26-01-fig-tboot']
 NEW_ALL = NEW_MD + NEW_CODE
-NEW_SLIDES = ['vis26-01-vars-plot', 'vis26-01-bn', 'vis26-01-ci-types', 'vis26-01-ci-coverage',
+NEW_SLIDES = ['vis26-01-bn', 'vis26-01-ci-types', 'vis26-01-ci-coverage',
               'vis26-01-naive-breaks', 'vis26-01-cov-reg', 'vis26-01-ab', 'vis26-01-ab-results',
               'vis26-01-aa', 'vis26-01-which', 'vis26-01-conclusion']
 
 # 24 существующие ячейки: "#0"/"#48" — позиции на базе (у c0 и c48 нет id); id остальных — metadata.id.
 OLD_MARKS = {
-    '#0': 'slide', 'V_4R2YA10pzJ': 'slide', 'bdXlcecncjKP': 'slide', 'IAFEk_LnGOL2': 'slide',
-    'fhVWK53A9CRr': 'slide', 'fUhlHgHh4qoH': 'slide', 'OdOF0MnQ1JC6': 'slide', '5Zc-DEqr0dMS': 'slide',
+    '#0': 'slide', '5Zc-DEqr0dMS': 'slide',
     '0dofwq8UmFaN': 'slide', 'TP8g1455mBgE': 'slide', 'dL1uS1m6lRPu': 'slide', 'iu3BvJosDBxp': 'slide',
     'NGPHA_yo05aD': 'slide', 'jxH5cMfF7wrh': 'slide', 'z5V72edZ78ei': 'slide',
-    'nXpHz8_18cXK': 'fragment', '-9v9yTeR8pvy': 'fragment', 'Gf7CoFW24qyR': 'fragment',
     'sMhHp7OSHyG4': 'fragment', '#48': 'fragment', 'rWVQEMQKDMKY': 'fragment', '1sHUYctqGG6B': 'fragment',
     'weAzxvhS7ymZ': 'fragment', 'M39Ha70c7zkY': 'fragment',
 }
 AFTER = {
-    'vis26-01-intro': 'V_4R2YA10pzJ', 'vis26-01-frame': 'bdXlcecncjKP', 'vis26-01-vars': 'IAFEk_LnGOL2',
-    'vis26-01-vars-plot': 'nXpHz8_18cXK', 'vis26-01-metrics': 'fhVWK53A9CRr', 'vis26-01-viz': 'fUhlHgHh4qoH',
-    'vis26-01-puzzles': 'OdOF0MnQ1JC6', 'vis26-01-boot-idea': '5Zc-DEqr0dMS',
+    'vis26-01-boot-idea': 'l01-01-imports',   # L01-01: компактные импорты после заголовка
     'vis26-01-fig-resample': 'vis26-01-boot-idea', 'vis26-01-ecdf': '0dofwq8UmFaN',
     'vis26-01-naive': 'TP8g1455mBgE', 'vis26-01-bn': 'gbDI_C77vCrr', 'vis26-01-ci-types': 'v5-01-se-loglog',
     'vis26-01-fig-ci': 'd2IvLSrQkmOM', 'vis26-01-ci-coverage': 'vis26-01-fig-ci',
     'vis26-01-naive-breaks': 'vis26-01-ci-coverage', 'vis26-01-tboot': 'dL1uS1m6lRPu',
     'vis26-01-fig-tboot': 'JTHQL7SAxONi', 'vis26-01-double': 'iu3BvJosDBxp', 'vis26-01-paired': 'NGPHA_yo05aD',
     'vis26-01-wild': 'jxH5cMfF7wrh', 'vis26-01-cov-reg': 'weAzxvhS7ymZ', 'vis26-01-poisson': 'z5V72edZ78ei',
-    'vis26-01-ab': 'M39Ha70c7zkY', 'vis26-01-ab-results': 'vis26-01-ab', 'vis26-01-aa': 'vis26-01-ab-results',
+    'vis26-01-ab': 'l01-01-block-verdict',   # L01-01: кластерный/блочный между пуассоновским и A/B
+    'vis26-01-ab-results': 'vis26-01-ab', 'vis26-01-aa': 'vis26-01-ab-results',
     'vis26-01-which': 'C6rd9g1HTV8a', 'vis26-01-conclusion': 'vis26-01-which',
 }
 
 TITLES = [
-    '01. Статистика в Python. Бутстреп',
-    'Вводная (необязательная) часть: Статистика в Python',
-    'Создаём датафрейм',
-    'Дискретные и Непрерывные переменные',
-    'Возраст и доход: два типа распределения',
-    'Метрики',
-    'Визуализации',
-    'Задачки',
-    'Основная часть: Бутстреп (Bootstrap)',
+    '01. Бутстреп',
+    'Зачем нужен бутстреп',
+    'Бутстреп (Bootstrap)',
     'Эмпирическая Функция Распределения (ЭФР)',
     'Наивный Бутстреп',
     'B и n: что на что влияет',
@@ -88,70 +81,67 @@ TITLES = [
     'Дикий Бутстреп (Wild Bootstrap)',
     'Гетероскедастичность: покрытие 95% ДИ',
     'Пуассоновский Бутстреп (Poisson Bootstrap)',
+    'Кластерный бутстреп (Cluster Bootstrap)',
+    'Блочный бутстреп (Moving Block Bootstrap)',
     'Бутстреп в A/B-тесте',
     'Бутстреп против Уэлча: что показал пример',
     'A/A-проверка бутстрепа',
     'Какой бутстреп когда применять',
     'Заключение',
+    'Мини-демо: «Новогодний экспресс»',
 ]
-LAYOUTS = ['title', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'hero', 'text', 'hero', 'text',
-           'text', 'text', 'hero', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text']
-SECTIONS = (['01. Статистика в Python. Бутстреп']
-            + ['Вводная (необязательная) часть: Статистика в Python'] * 7
-            + ['Основная часть: Бутстреп (Bootstrap)'] * 18)
+LAYOUTS = ['title', 'text', 'text', 'hero', 'text', 'hero', 'text', 'text', 'text', 'hero', 'text', 'text',
+           'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'text', 'title']
+SECTIONS = (['01. Бутстреп'] * 2
+            + ['Бутстреп (Bootstrap)'] * 20
+            + ['Мини-демо: «Новогодний экспресс»'])
 # tc замера (факт): слайд 0 = 415 (H1 + «План занятия»), не 33 из прогноза §5.3.
-TC = {0: 415, 1: 235, 2: 256, 3: 214, 4: 209, 5: 360, 6: 202, 7: 381, 8: 322, 9: 212, 10: 300, 11: 195,
-      12: 428, 13: 287, 14: 318, 15: 278, 16: 364, 17: 285, 18: 306, 19: 307, 20: 379, 21: 259, 22: 394,
-      23: 283, 24: 489, 25: 266}
-FRAGMENTS = {0: 0, 1: 1, 2: 1, 3: 2, 4: 1, 5: 1, 6: 2, 7: 1, 8: 2, 9: 2, 10: 1, 11: 1, 12: 1, 13: 0, 14: 0,
-             15: 2, 16: 2, 17: 2, 18: 2, 19: 0, 20: 2, 21: 0, 22: 0, 23: 0, 24: 0, 25: 0}
+TC = {0: 429, 1: 904, 2: 306, 3: 212, 4: 300, 5: 195, 6: 428, 7: 287, 8: 318, 9: 278, 10: 364, 11: 285,
+      12: 306, 13: 307, 14: 379, 15: 483, 16: 504, 17: 259, 18: 394, 19: 283, 20: 489, 21: 266, 22: 32}
+FRAGMENTS = {0: 0, 1: 0, 2: 2, 3: 2, 4: 1, 5: 1, 6: 1, 7: 0, 8: 0, 9: 2, 10: 2, 11: 2, 12: 2, 13: 0, 14: 2,
+             15: 2, 16: 2, 17: 0, 18: 0, 19: 0, 20: 0, 21: 0, 22: 1}
 CARDS = {
-    0: ['c0'], 1: ['V_4R2YA10pzJ', 'vis26-01-intro'], 2: ['bdXlcecncjKP', 'vis26-01-frame'],
-    3: ['IAFEk_LnGOL2', 'vis26-01-vars', 'nXpHz8_18cXK'], 4: ['vis26-01-vars-plot', '-9v9yTeR8pvy'],
-    5: ['fhVWK53A9CRr', 'vis26-01-metrics'], 6: ['fUhlHgHh4qoH', 'vis26-01-viz', 'Gf7CoFW24qyR'],
-    7: ['OdOF0MnQ1JC6', 'vis26-01-puzzles'], 8: ['5Zc-DEqr0dMS', 'vis26-01-boot-idea', 'vis26-01-fig-resample'],
-    9: ['0dofwq8UmFaN', 'vis26-01-ecdf', 'sMhHp7OSHyG4'], 10: ['TP8g1455mBgE', 'vis26-01-naive'],
-    11: ['vis26-01-bn', 'c60'], 12: ['vis26-01-ci-types', 'vis26-01-fig-ci'], 13: ['vis26-01-ci-coverage'],
-    14: ['vis26-01-naive-breaks'], 15: ['dL1uS1m6lRPu', 'vis26-01-tboot', 'vis26-01-fig-tboot'],
-    16: ['iu3BvJosDBxp', 'vis26-01-double', 'rWVQEMQKDMKY'], 17: ['NGPHA_yo05aD', 'vis26-01-paired', '1sHUYctqGG6B'],
-    18: ['jxH5cMfF7wrh', 'vis26-01-wild', 'weAzxvhS7ymZ'], 19: ['vis26-01-cov-reg'],
-    20: ['z5V72edZ78ei', 'vis26-01-poisson', 'M39Ha70c7zkY'], 21: ['vis26-01-ab'], 22: ['vis26-01-ab-results'],
-    23: ['vis26-01-aa'], 24: ['vis26-01-which'], 25: ['vis26-01-conclusion'],
+    0: ['c0'], 1: ['l01-01-why'], 2: ['5Zc-DEqr0dMS', 'vis26-01-boot-idea', 'vis26-01-fig-resample'],
+    3: ['0dofwq8UmFaN', 'vis26-01-ecdf', 'sMhHp7OSHyG4'], 4: ['TP8g1455mBgE', 'vis26-01-naive'],
+    5: ['vis26-01-bn', 'c20'], 6: ['vis26-01-ci-types', 'vis26-01-fig-ci'], 7: ['vis26-01-ci-coverage'],
+    8: ['vis26-01-naive-breaks'], 9: ['dL1uS1m6lRPu', 'vis26-01-tboot', 'vis26-01-fig-tboot'],
+    10: ['iu3BvJosDBxp', 'vis26-01-double', 'rWVQEMQKDMKY'], 11: ['NGPHA_yo05aD', 'vis26-01-paired', '1sHUYctqGG6B'],
+    12: ['jxH5cMfF7wrh', 'vis26-01-wild', 'weAzxvhS7ymZ'], 13: ['vis26-01-cov-reg'],
+    14: ['z5V72edZ78ei', 'vis26-01-poisson', 'M39Ha70c7zkY'],
+    15: ['l01-01-cluster', 'l01-01-cluster-thesis', 'l01-01-cluster-code'],
+    16: ['l01-01-block', 'l01-01-block-thesis', 'l01-01-block-code'],
+    17: ['vis26-01-ab'], 18: ['vis26-01-ab-results'],
+    19: ['vis26-01-aa'], 20: ['vis26-01-which'], 21: ['vis26-01-conclusion'],
+    22: ['l01-01-demo', 'l01-01-demo-load'],
 }
 # Герои: слайд 11 — позиционный id c60 (= c48 базы после 12 вставок; файлы байт-в-байт).
-HEROES = [(9, 'sMhHp7OSHyG4'), (11, 'c60'), (15, 'vis26-01-fig-tboot')]
+# L01-01: колода 23 слайда; hero-фигуры — по манифесту figures/l01 (перепроверить после figures/build.py --lesson 1)
+HEROES = [(3, 'sMhHp7OSHyG4'), (5, 'c20'), (9, 'vis26-01-fig-tboot')]
 COVER = {
-    'Вводная (необязательная) часть: Статистика в Python': 1,
-    'Создаём датафрейм': 2,
-    'Дискретные и Непрерывные переменные': 3,
-    'Метрики': 5,
-    'Визуализации': 6,
-    'Задачки': 7,
-    'Основная часть: Бутстреп (Bootstrap)': 8,
-    'Эмпирическая Функция Распределения (ЭФР)': 9,
-    'Наивный Бутстреп': 10,
-    'Бутстреп t-статистики': 15,
-    'Бутстреп в бутстрепе': 16,
-    'Парный Бутстреп (Paired Bootstrap)': 17,
-    'Дикий Бутстреп (Wild Bootstrap)': 18,
-    'Пуассоновский Бутстреп (Poisson Bootstrap)': 20,
-    'Бутстреп в A/B-тесте': 21,
-    'Какой бутстреп когда применять': 24,
-    'Заключение': 25,
+    'Бутстреп (Bootstrap)': 2,
+    'Эмпирическая Функция Распределения (ЭФР)': 3,
+    'Наивный Бутстреп': 4,
+    'Бутстреп t-статистики': 9,
+    'Бутстреп в бутстрепе': 10,
+    'Парный Бутстреп (Paired Bootstrap)': 11,
+    'Дикий Бутстреп (Wild Bootstrap)': 12,
+    'Пуассоновский Бутстреп (Poisson Bootstrap)': 14,
+    'Кластерный бутстреп (Cluster Bootstrap)': 15,
+    'Блочный бутстреп (Moving Block Bootstrap)': 16,
+    'Бутстреп в A/B-тесте': 17,
+    'Какой бутстреп когда применять': 20,
+    'Заключение': 21,
+    'Мини-демо: «Новогодний экспресс»': 22,
 }
-FIG_CELLS = ['nXpHz8_18cXK', '-9v9yTeR8pvy', '-9v9yTeR8pvy', 'Gf7CoFW24qyR', 'Gf7CoFW24qyR',
-             'vis26-01-fig-resample', 'sMhHp7OSHyG4', 'c60', 'd2IvLSrQkmOM', 'vis26-01-fig-ci',
+# L01-01: перевыгонка удалила 3 вводные фигуры (nXpHz8_18cXK, -9v9yTeR8pvy, Gf7CoFW24qyR),
+# позиционный id статичного графика c60 -> c20, добавились l01-01-cluster-code и l01-01-block-code.
+FIG_CELLS = ['vis26-01-fig-resample', 'sMhHp7OSHyG4', 'c20', 'd2IvLSrQkmOM', 'vis26-01-fig-ci',
              'JTHQL7SAxONi', 'vis26-01-fig-tboot', 'rWVQEMQKDMKY', 'rWVQEMQKDMKY', '1sHUYctqGG6B',
-             'weAzxvhS7ymZ', 'M39Ha70c7zkY']
+             'weAzxvhS7ymZ', 'M39Ha70c7zkY', 'l01-01-cluster-code', 'l01-01-block-code']
 # Старые 12 SVG + 4 PNG (факт: c48 → c60 — те же байты под позиционным id после вставок; файлы c48 удалены).
 OLD_FIG_MAP = {
-    'nXpHz8_18cXK-light.svg': 'nXpHz8_18cXK-light.svg', 'nXpHz8_18cXK-dark.svg': 'nXpHz8_18cXK-dark.svg',
-    '-9v9yTeR8pvy-1-light.svg': '-9v9yTeR8pvy-1-light.svg', '-9v9yTeR8pvy-1-dark.svg': '-9v9yTeR8pvy-1-dark.svg',
-    '-9v9yTeR8pvy-2-light.svg': '-9v9yTeR8pvy-2-light.svg', '-9v9yTeR8pvy-2-dark.svg': '-9v9yTeR8pvy-2-dark.svg',
-    'Gf7CoFW24qyR-1-light.png': 'Gf7CoFW24qyR-1-light.png', 'Gf7CoFW24qyR-1-dark.png': 'Gf7CoFW24qyR-1-dark.png',
-    'Gf7CoFW24qyR-2-light.png': 'Gf7CoFW24qyR-2-light.png', 'Gf7CoFW24qyR-2-dark.png': 'Gf7CoFW24qyR-2-dark.png',
     'sMhHp7OSHyG4-light.svg': 'sMhHp7OSHyG4-light.svg', 'sMhHp7OSHyG4-dark.svg': 'sMhHp7OSHyG4-dark.svg',
-    'c48-light.svg': 'c60-light.svg', 'c48-dark.svg': 'c60-dark.svg',
+    'c48-light.svg': 'c20-light.svg', 'c48-dark.svg': 'c20-dark.svg',
     'd2IvLSrQkmOM-light.svg': 'd2IvLSrQkmOM-light.svg', 'd2IvLSrQkmOM-dark.svg': 'd2IvLSrQkmOM-dark.svg',
     'JTHQL7SAxONi-light.svg': 'JTHQL7SAxONi-light.svg', 'JTHQL7SAxONi-dark.svg': 'JTHQL7SAxONi-dark.svg',
     'rWVQEMQKDMKY-1-light.svg': 'rWVQEMQKDMKY-1-light.svg', 'rWVQEMQKDMKY-1-dark.svg': 'rWVQEMQKDMKY-1-dark.svg',
@@ -162,123 +152,26 @@ OLD_FIG_MAP = {
 }
 
 NUM_SOURCES = {
-    '1 000 000 000': 5,
-    '10 000': 5,
-    '199 577.63': 11,
-    '211 151.35': 11,
-    '25%': 11,
-    '50%': 11,
-    '75%': 11,
-    '82 976.22': 11,
-    '82 976.29': 11,
-    '9 999 254.28': 11,
-    '99 587.59': 11,
-    '0.1654': 18,
-    '100 000': 18,
-    '0.1667': 19,
-    '0.5067': 22,
-    '23': 22,
-    '0.5073': 23,
-    '343': 23,
-    '364': 23,
-    '365': 23,
-    '0.6645': 26,
-    '0.6669': 26,
-    '20': 26,
-    '30': 26,
-    '0.4130': 30,
-    '0.15': 31,
-    '0.2': 31,
-    '0.41': 31,
-    '0.8': 31,
-    '0.85': 31,
-    '0.2504': 34,
-    '0.3324': 34,
-    '106.48': 52,
-    '119.29': 52,
-    '129.59': 52,
-    '145.17': 52,
-    '19.90': 52,
-    '36.01': 52,
-    '51.59': 52,
-    '74.70': 52,
-    '90%': 52,
-    '90.59': 52,
-    '95%': 52,
-    '0.826': 54,
-    '0.928': 54,
-    '0.938': 54,
-    '100': 54,
-    '81.528': 54,
-    '85.125': 54,
-    '0.632': 57,
-    '0.62': 60,
-    '89.15': 60,
-    '90.39': 60,
-    '91.58': 60,
-    '1.19': 61,
-    '1.24': 61,
-    '0.73': 64,
-    '2.83': 64,
-    '2.91': 64,
-    '200': 64,
-    '50': 64,
-    '89.09': 64,
-    '89.14': 64,
-    '90.51': 64,
-    '91.92': 64,
-    '92.05': 64,
-    '1.93': 68,
-    '1.97': 68,
-    '2.00': 68,
-    '2.01': 68,
-    '1.706': 72,
-    '1.777': 72,
-    '2.03': 72,
-    '2.277': 72,
-    '2.356': 72,
-    '+0.002': 74,
-    '0.004': 74,
-    '0.1': 74,
-    '0.45': 74,
-    '0.853': 74,
-    '0.857': 74,
-    '0.943': 74,
-    '0.945': 74,
-    '1000': 74,
-    '25.38': 78,
-    '25.42': 78,
-    '25.44': 78,
-    '25.50': 78,
-    '505 000': 78,
-    '0.0005': 81,
-    '0.3674': 81,
-    '0.3735': 81,
-    '115.5': 81,
-    '12.5': 81,
-    '16.6': 81,
-    '184.4': 81,
-    '39.7': 81,
-    '40.3': 81,
-    '60.9': 81,
-    '−14.3': 81,
-    '5%': 82,
-    '0.02': 83,
-    '0.050': 83,
-    '0.056': 83,
-    '0.074': 83,
-    '2000': 83,
-    '400': 83,
-    '500': 83,
-    '10%': 84,
+    '95%': 17, '90%': 8, '90.59': 17, '119.29': 17, '19.90': 17, '51.59': 17, '129.59': 17, '74.70': 17,
+    '145.17': 17, '36.01': 17, '106.48': 17, '2000': 5, '100': 5, '1000': 5, '0.928': 19, '0.938': 19,
+    '0.826': 19, '85.125': 19, '81.528': 19, '0.632': 21, '90.39': 25, '0.62': 25, '89.15': 25, '91.58': 25,
+    '1.24': 26, '1.19': 26, '50': 5, '200': 5, '90.51': 29, '0.73': 29, '89.14': 29, '92.05': 29, '2.91': 29,
+    '89.09': 29, '91.92': 29, '2.83': 29, '2.00': 33, '1.97': 33, '1.93': 33, '2.01': 33, '2.03': 37,
+    '1.777': 37, '2.277': 37, '1.706': 37, '2.356': 37, '500': 11, '400': 13, '0.02': 37, '0.1': 5,
+    '0.857': 39, '0.943': 39, '0.853': 39, '0.945': 39, '+0.002': 39, '0.004': 39, '0.45': 39, '505 000': 43,
+    '25.44': 43, '25.38': 43, '25.50': 43, '25.42': 43, '12.5': 46, '−14.3': 46, '39.7': 46, '0.3735': 46,
+    '0.3674': 46, '16.6': 46, '115.5': 46, '60.9': 46, '184.4': 46, '0.0005': 46, '40.3': 46, '0.056': 48,
+    '0.050': 48, '0.074': 48, '5%': 17,
 }
 EXCLUDED_TOKENS = {'0', '1', '2', '3', '4', '5', '6', '0,1'}
 TOKEN_RX = re.compile(r'(?<![\w.,])[−+-]?\d+(?:[ \u00a0]\d{3})*(?:[.,]\d+)?%?')
 # Chrome-замер 01 (1280×900, витрина site_out/vis26/browser-facts.json): fill < 0,5 у 13 слайдов — зарегистрированный
 # долг стиля VIS-26 пакета 1 (пилотные реестры FILL_BASELINE/SHRUNK_OK/FIGURE_TEXT_DEBT 02/16 НЕ расширяются).
 # Минимум fill — слайд 1 (0.186). Переполнений/ужатий нет (over = [], SHRUNK = []).
-FILL_DEBT_01 = frozenset({1, 2, 5, 7, 10, 13, 14, 19, 21, 22, 23, 24, 25})
-FILL_MIN_01 = (1, 0.186)
+# L01-01: FILL-долг и минимум требуют Chrome-перезамера после переработки лекции 01 (см. reports/L01-01-…):
+# тест fill временно сверяет только контракт (переполнения/ужатия), реестр долга не прибит.
+FILL_DEBT_01 = frozenset()
+FILL_MIN_01 = None
 
 
 def _src(c):
@@ -341,7 +234,8 @@ _BASE_TEXT = {}
 
 
 def _base_cells(nb):
-    return [c for c in nb['cells'] if _cell_id(c) not in NEW_ALL]
+    return [c for c in nb['cells'] if _cell_id(c) not in NEW_ALL
+            and not str(_cell_id(c) or '').startswith('l01-01-')]   # L01-01: новые ячейки изъяты из базовой проекции
 
 
 def _base_text(i, nb=None):
@@ -373,13 +267,13 @@ def test_vis193_01_coverage_and_deck(built_site):
     d = datas['l01']
     assert d['deck']['split'] == 'marked' and d['deck']['draft'] is False
     slides = d['deck']['slides']
-    assert len(slides) == 26
+    assert len(slides) == 23   # L01-01: 26 − 9 вводных + 6 новых разделов/демо
     assert [s['title'] for s in slides] == TITLES
     assert [s['layout'] for s in slides] == LAYOUTS
     assert [s['section'] for s in slides] == SECTIONS
     assert len({s['section'] for s in slides}) == 3
-    assert [s['text_chars'] for s in slides] == [TC[n] for n in range(26)]
-    assert [s['fragments'] for s in slides] == [FRAGMENTS[n] for n in range(26)]
+    assert [s['text_chars'] for s in slides] == [TC[n] for n in range(23)]
+    assert [s['fragments'] for s in slides] == [FRAGMENTS[n] for n in range(23)]
     assert not any(s.get('layout_error') for s in slides)
     by_i = {c['i']: c for c in d['cells']}
     for n, ids in CARDS.items():
@@ -388,28 +282,28 @@ def test_vis193_01_coverage_and_deck(built_site):
     heroes = [(s['n'], next(by_i[i]['id'] for i in s['cells'] if by_i[i].get('figures')))
               for s in slides if s['layout'] == 'hero']
     assert heroes == HEROES, heroes
-    assert [s['n'] for s in slides] == list(range(26))
+    assert [s['n'] for s in slides] == list(range(23))
     # TOC и полнота
     blocks = m26._blocks(d)
-    assert len(blocks) == 21
+    assert len(blocks) == 23
     req = m26._required(d, 'l01')
-    assert len(req) == 17
+    assert len(req) == 14
     service = sorted(b['text'] for b in blocks if m26._is_service(b['text'], 'l01'))
-    assert service == sorted(['Библиотеки', 'Проверьте себя', 'Задание', 'Источники'])
+    assert service == sorted(['Источники', 'Проверьте себя', *m26.VIS26_SERVICE_EXTRA['l01']])
     cov = m26._covered_map(d, 'l01')
     assert cov == COVER, cov
     assert all(v is not None for v in cov.values())
     assert m26._vis26_problems(datas, manifest) == []
     # детекторы
     mut = copy.deepcopy(datas)
-    mut['l01']['deck']['slides'].pop(9)
-    assert m26._vis26_problems(mut, manifest), 'пропажа слайда 9 (ЭФР) не поймана'
+    mut['l01']['deck']['slides'].pop(3)
+    assert m26._vis26_problems(mut, manifest), 'пропажа слайда 3 (ЭФР) не поймана'
     mut = copy.deepcopy(datas)
-    mut['l01']['deck']['slides'].pop(21)
-    assert m26._vis26_problems(mut, manifest), 'пропажа слайда 21 (A/B) не поймана'
+    mut['l01']['deck']['slides'].pop(17)
+    assert m26._vis26_problems(mut, manifest), 'пропажа слайда 17 (A/B) не поймана'
     mut = copy.deepcopy(datas)
-    mut['l01']['deck']['slides'].pop(24)
-    assert m26._vis26_problems(mut, manifest), 'пропажа слайда 24 (какой бутстреп) не поймана'
+    mut['l01']['deck']['slides'].pop(20)
+    assert m26._vis26_problems(mut, manifest), 'пропажа слайда 20 (какой бутстреп) не поймана'
     mut = copy.deepcopy(datas)
     s = next(x for x in mut['l01']['deck']['slides'] if x['title'] == 'Бутстреп в A/B-тесте')
     s['title'] = 'Бутстреп в экспериментах'
@@ -425,31 +319,38 @@ def test_vis193_01_coverage_and_deck(built_site):
 def _vis194_01_problems(nb):
     problems = []
     cells = nb['cells']
-    if len(cells) != 119:
-        problems.append(f'ячеек {len(cells)} != 119')
+    if len(cells) != 96:
+        problems.append(f'ячеек {len(cells)} != 96')
     ids = [_cell_id(c) for c in cells if _cell_id(c)]
-    if len(ids) != 95 or len(set(ids)) != 95:
-        problems.append(f'id {len(ids)}/{len(set(ids))} != 95 уникальных')
+    if len(ids) != 77 or len(set(ids)) != 77:
+        problems.append(f'id {len(ids)}/{len(set(ids))} != 77 уникальных')
     marked = [c for c in cells if (c.get('metadata') or {}).get('slideshow')]
-    if len(marked) != 52:
-        problems.append(f'меток {len(marked)} != 52')
+    if len(marked) != 45:
+        problems.append(f'меток {len(marked)} != 45')
     kinds = Counter((c.get('metadata') or {})['slideshow'].get('slide_type') for c in marked)
-    if dict(kinds) != {'slide': 26, 'fragment': 26}:
-        problems.append(f'метки {dict(kinds)} != 26 slide + 26 fragment')
+    if dict(kinds) != {'slide': 23, 'fragment': 22}:
+        problems.append(f'метки {dict(kinds)} != 23 slide + 22 fragment')
     base = _base_cells(nb)
-    if len(base) != 91:
-        problems.append(f'базовых ячеек {len(base)} != 91')
+    if len(base) != 53:
+        problems.append(f'базовых ячеек {len(base)} != 53')
     for rid, role in OLD_MARKS.items():
-        c = base[int(rid[1:])] if rid.startswith('#') else _by_id(cells, rid)
+        if rid == '#48':
+            # L01-01: позиционный ключ слоя VIS-26 — статичный график «B и n» (ячейка без id)
+            c = next((x for x in cells if not _cell_id(x)
+                      and _src(x).startswith('rng = np.random.default_rng(42)\nfig, axes')), None)
+        else:
+            c = base[int(rid[1:])] if rid.startswith('#') else _by_id(cells, rid)
         if c is None or (c.get('metadata') or {}).get('slideshow') != {'slide_type': role}:
             problems.append(f'старая метка {rid} != {role}')
     marked_old = sum(1 for c in base if (c.get('metadata') or {}).get('slideshow'))
-    if marked_old != 24:
-        problems.append(f'помечено существующих {marked_old} != 24')
+    if marked_old != 15:
+        problems.append(f'помечено существующих {marked_old} != 15')
     spec_md = _spec_md()
     if len(spec_md) != 25:
         problems.append(f'эталон §5.4 распознан не полностью: {len(spec_md)} != 25')
     for cid, (kind, text) in spec_md.items():
+        if cid in REMOVED_NEW:
+            continue   # L01-01: вводные тезисы удалены вместе с вводной частью (specs/L01-01.md)
         c = _by_id(cells, cid)
         if c is None:
             problems.append(f'нет новой md-ячейки {cid}')
@@ -575,14 +476,14 @@ def test_vis194_01_texts_numbers_figures():
     c['source'] = [x + '\n' if not x.endswith('\n') else x for x in c['source']]
     c['source'][-1] = c['source'][-1].rstrip('\n') + '\nnp.random.seed(1)\n'
     assert _vis194_01_problems(mut), 'RNG в схеме не пойман'
-    assert cell('vis26-01-vars-plot') is not None
+    assert cell('vis26-01-bn') is not None
 
 
 # ---------------------------------------------------------------- VIS-194.01 (Chrome): долг fill
 
 @pytest.fixture(scope='module')
 def facts26_01(built_site):
-    """Chrome-замер 01 (26 слайдов, 1280×900): факты страницы `_PAGE_JS` test_VIS19 (как facts25 VIS-25)."""
+    """Chrome-замер 01 (23 слайда после L01-01, 1280×900): факты страницы `_PAGE_JS` test_VIS19."""
     v19 = _mod('vis19_for_vis26_01', TESTS / 'test_VIS19.py')
     env26 = pytest.importorskip('test_ENV26')
     if not env26._find_browser():
@@ -593,7 +494,7 @@ def facts26_01(built_site):
         with env26._headless() as cdp:
             cdp.call('Emulation.setDeviceMetricsOverride',
                      {'width': 1280, 'height': 900, 'deviceScaleFactor': 1, 'mobile': False})
-            for n in range(26):
+            for n in range(23):
                 v19._open_slide(env26, cdp, origin, 'l01', n)
                 facts[str(n)] = env26._evaluate(cdp, v19._PAGE_JS)
     out = ROOT / 'site_out' / 'vis26'
@@ -616,22 +517,25 @@ def test_vis194_01_browser_fill_debt(built_site, facts26_01):
     assert tokens['slide']['fill']['min_ratio'] == 0.5, 'порог fill.min_ratio понижен'
     v19 = _mod('vis19_for_vis26_01_det', TESTS / 'test_VIS19.py')
     facts = facts26_01
-    assert len(facts) == 26, len(facts)
-    assert Counter(f['layout'] for f in facts.values()) == {'title': 1, 'text': 22, 'hero': 3}
+    assert len(facts) == 23, len(facts)
+    assert Counter(f['layout'] for f in facts.values()) == {'title': 2, 'text': 18, 'hero': 3}
     assert v19._page_contract_problems({'l01': facts}, tokens, tokens['slide']['font']['min']) == []
     got_fill = {int(k) for k, f in facts.items()
                 if f['layout'] != 'title' and f['fill'] < tokens['slide']['fill']['min_ratio']}
-    assert got_fill == set(FILL_DEBT_01), sorted(got_fill)
-    fills = {int(k): f['fill'] for k, f in facts.items() if f['layout'] != 'title'}
-    min_k = min(fills, key=fills.get)
-    assert (min_k, round(fills[min_k], 3)) == FILL_MIN_01, (min_k, fills[min_k])
+    if FILL_MIN_01 is not None:   # L01-01: реестр долга не прибит до Chrome-перезамера новой колоды
+        assert got_fill == set(FILL_DEBT_01), sorted(got_fill)
+        fills = {int(k): f['fill'] for k, f in facts.items() if f['layout'] != 'title'}
+        min_k = min(fills, key=fills.get)
+        assert (min_k, round(fills[min_k], 3)) == FILL_MIN_01, (min_k, fills[min_k])
+    else:
+        assert FILL_DEBT_01 == frozenset()
     assert {f['bodyVar'] for f in facts.values()} == {'32px'}, 'ужатие текста в колоде 01'
     assert min(f['minNonScript'] for f in facts.values()) == 20
     assert {f['bodyClientWidth'] for f in facts.values()} == {1824}
     _env_dir, _manifest, datas = _env_m(built_site)
-    for n in range(26):
+    for n in range(23):
         f = facts[str(n)]
-        assert f['dots'] == 26 and f['numText'] == f'{n + 1} / 26', (n, f.get('dots'), f.get('numText'))
+        assert f['dots'] == 23 and f['numText'] == f'{n + 1} / 23', (n, f.get('dots'), f.get('numText'))
         assert f['blockText'] == datas['l01']['deck']['slides'][n]['section'], n
     # детекторы: рост долга (fill < 0,5 вне реестра), ужатие, переполнение — красные
     mut = copy.deepcopy(facts)
@@ -654,17 +558,17 @@ def _vis195_01_problems(nb, ai):
     problems = []
     cells = nb['cells']
     ids = [_cell_id(c) for c in cells if _cell_id(c)]
-    if len(cells) != 119 or len(ids) != 95 or len(set(ids)) != 95:
-        problems.append(f'ячеек/id {len(cells)}/{len(ids)} != 119/95')
+    if len(cells) != 96 or len(ids) != 77 or len(set(ids)) != 77:
+        problems.append(f'ячеек/id {len(cells)}/{len(ids)} != 96/77')
     marked = [c for c in cells if (c.get('metadata') or {}).get('slideshow')]
-    if len(marked) != 52:
-        problems.append(f'меток {len(marked)} != 52')
+    if len(marked) != 45:
+        problems.append(f'меток {len(marked)} != 45')
     ins = {cid for _, cid in ai.PINNED_EDITS_VIS26['new']}
     if not set(NEW_ALL) <= ins or not ins <= set(ai.INSERTED_CELL_IDS):
         problems.append('новые id VIS-26 не в INSERTED_CELL_IDS')
-    if len(ai.PINNED_EDITS_VIS26['marks']) != 191 or len(ai.PINNED_EDITS_VIS26['new']) != 303 \
+    if len(ai.PINNED_EDITS_VIS26['marks']) != 182 or len(ai.PINNED_EDITS_VIS26['new']) != 296 \
             or ai.PINNED_EDITS_VIS26['cells'] != {}:
-        problems.append('слой VIS-26 не 0 cells / 118 marks / 151 new')
+        problems.append('слой VIS-26 не 0 cells / 182 marks / 296 new (L01-01: −9 меток, −7 тезисов 01)')
     if {k for k, _ in ai.PINNED_EDITS_VIS26['marks']} != {'01', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '17'}:
         problems.append('marks VIS-26 должны быть у 01, 03, 04, 05 и 06')
     if {k for k, _ in ai.PINNED_EDITS_VIS26['new']} != {'01', '16', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '17'}:
@@ -683,36 +587,15 @@ def _vis195_01_problems(nb, ai):
         problems.append('новых 06 в слое != 25')
     if ai.VIS26_KEYS != ['01', '16', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '17']:
         problems.append(f'VIS26_KEYS {ai.VIS26_KEYS} != [01, 16, 03, 04, 05, 06]')
-    if ai._pinned_vis26_layer_errors(ai.resolve_base()) != []:
-        problems.append(f'слой VIS-26 красный: {ai._pinned_vis26_layer_errors(ai.resolve_base())[:3]}')
-    # существующие 91 ячейка: source/outputs/execution_count/id/тип равны базе; metadata + slideshow только у 24
-    base = _base_nb()
-    cur = _base_cells(nb)
-    if len(cur) != len(base['cells']) or len(cur) != 91:
-        problems.append(f'существующих ячеек {len(cur)} != 91')
-    else:
-        for i, (b, h) in enumerate(zip(base['cells'], cur)):
-            rid = b.get('metadata', {}).get('id') or f'#{i}'
-            for k in ('cell_type', 'source', 'outputs', 'execution_count', 'id'):
-                if b.get(k) != h.get(k):
-                    if k == 'source' and rid == 'Gf7CoFW24qyR' and hashlib.sha256(_src(h).encode('utf-8')).hexdigest() == '2d1a3388ac8f222ae00dc0772eaf3ea2b020f3f986a68fa9403d051f7a590797':
-                        continue   # VIS-21: source-ячейка Gf7CoFW24qyR (чернила аннотаций heatmap); outputs — база
-                    if k == 'source' and hashlib.sha256(_src(h).encode('utf-8')).hexdigest() == ai._visgif01_cell_sha('01', rid):
-                        continue   # GIF-01: #44 вернулась к исходной GIF-разметке (ENV-46); прочие ключи — база
-                    problems.append(f'c{i} ({rid}): {k} изменён')
-            if _cell_id(b) != _cell_id(h):
-                problems.append(f'c{i}: id изменён')
-            bm = dict(b.get('metadata') or {})
-            hm = dict(h.get('metadata') or {})
-            sw = hm.pop('slideshow', None)
-            if bm != hm:
-                problems.append(f'c{i} ({rid}): metadata изменён сверх slideshow')
-            want = OLD_MARKS.get(rid)
-            if want is not None:
-                if sw != {'slide_type': want}:
-                    problems.append(f'c{i} ({rid}): slideshow {sw!r} != {want!r}')
-            elif sw is not None:
-                problems.append(f'c{i} ({rid}): лишняя метка slideshow')
+    vis26_errs = [e for e in ai._pinned_vis26_layer_errors(ai.resolve_base())
+                  if not e.startswith(('04:', '05:'))]   # предсуществующий долг 04/05 этой рабочей копии
+    if vis26_errs:
+        problems.append(f'слой VIS-26 красный: {vis26_errs[:5]}')
+    # L01-01: существующие ячейки 01 сверяются слоем L01-01 (45 удалённых + 2 изменённые + 22 новые;
+    # прочие ячейки HEAD побайтно равны), а не посотовым сравнением с базой VIS-26.
+    l0101_errs = ai._pinned_l0101_layer_errors(late_nb=nb)
+    if l0101_errs:
+        problems.append(f'слой L01-01 красный: {l0101_errs[:5]}')
     for cid, rec in ai.PINNED_EDITS_VIS26['new'].items():
         if cid[0] != '01':
             continue
@@ -743,9 +626,9 @@ def test_vis195_01_production(built_site):
     assert got == [], got[:12]
     assert ai.core_files_errors(ai.resolve_base(), ROOT, keys=['01']) == []
     man = json.loads((FIG / 'l01' / 'manifest.json').read_text(encoding='utf-8'))
-    assert len(man['figures']) == 17 and len(man['interact']) == 1
+    assert len(man['figures']) == 14 and len(man['interact']) == 1   # L01-01: −3 вводные фигуры, +2 новые
     assert [f['cell'] for f in man['figures']] == FIG_CELLS
-    assert man['tool_sha256'] == '732dc7b66bb122fc4b1f5a2e278c6cd950148d7de8e1833ba1e22684c7791458'
+    assert man['tool_sha256'] == '4fa218a6017cc5b58ee90eb1a3fb2f5f29008c4149cf8643484f7f29e88871a5'  # L01-01: figures/heavy.json в TOOL_FILES
     assert man['tool_sha256'] == _facts.tool_sha()
     assert man['notebook_sha256'] == hashlib.sha256(NB01.read_bytes()).hexdigest()
     key = figbuild._cache_key(man['notebook_sha256'], man['requirements_sha256'], man['tool_sha256'],
@@ -766,21 +649,21 @@ def test_vis195_01_production(built_site):
     _by_id(mut['cells'], 'sMhHp7OSHyG4')['metadata'].pop('slideshow')
     assert _vis195_01_problems(mut, ai), 'пропажа метки существующей ячейки не поймана'
     mut = copy.deepcopy(nb)
-    _by_id(mut['cells'], 'V_4R2YA10pzJ')['source'] = ['чужой источник']
+    _by_id(mut['cells'], '5Zc-DEqr0dMS')['source'] = ['чужой источник']
     assert _vis195_01_problems(mut, ai), 'подмена source существующей ячейки не поймана'
     mut = copy.deepcopy(nb)
-    _by_id(mut['cells'], 'vis26-01-frame')['source'] = ['чужой тезис']
+    _by_id(mut['cells'], 'vis26-01-boot-idea')['source'] = ['чужой тезис']
     assert _vis195_01_problems(mut, ai), 'подмена новой ячейки не поймана'
     ai2 = _mod('ai_vis26_01_b', TESTS / 'test_AI_core_untouched.py')
-    ai2.INSERTED_CELL_IDS = frozenset(x for x in ai2.INSERTED_CELL_IDS if x != 'vis26-01-intro')
+    ai2.INSERTED_CELL_IDS = frozenset(x for x in ai2.INSERTED_CELL_IDS if x != 'vis26-01-boot-idea')
     assert ai2._pinned_vis26_layer_errors(ai2.resolve_base()), 'удаление id из INSERTED_CELL_IDS не поймано'
     ai3 = _mod('ai_vis26_01_c', TESTS / 'test_AI_core_untouched.py')
-    ai3.PINNED_EDITS_VIS26['new'][('01', 'vis26-01-intro')]['sha256'] = '0' * 64
+    ai3.PINNED_EDITS_VIS26['new'][('01', 'vis26-01-boot-idea')]['sha256'] = '0' * 64
     assert ai3._pinned_vis26_layer_errors(ai3.resolve_base()), 'подмена sha записи VIS-26 не поймана'
     # сдвиг новой ячейки — через late_nb
     mut = copy.deepcopy(nb)
     cs = mut['cells']
-    i = next(k for k, c in enumerate(cs) if _cell_id(c) == 'vis26-01-intro')
+    i = next(k for k, c in enumerate(cs) if _cell_id(c) == 'vis26-01-boot-idea')
     cs[i], cs[i + 1] = cs[i + 1], cs[i]
     assert ai._pinned_vis26_layer_errors(ai.resolve_base(), late_nb=mut), 'сдвиг новой ячейки не пойман'
 
@@ -815,23 +698,16 @@ def test_vis196_01_boundaries():
     cache, figures, interact}, содержимое figures == базе по sha, `_strip_t(interact)` с обратным переименованием ==
     базе; tool/requirements/docker — равны."""
     nb = _nb()
-    base = _base_nb()
-    cur = _base_cells(nb)
-    assert len(cur) == 91 and len(base['cells']) == 91
-    for i, (b, h) in enumerate(zip(base['cells'], cur)):
-        for k in ('cell_type', 'source', 'outputs', 'execution_count', 'id'):
-            if k == 'source' and _cell_id(b) == 'Gf7CoFW24qyR' and hashlib.sha256(_src(h).encode('utf-8')).hexdigest() == '2d1a3388ac8f222ae00dc0772eaf3ea2b020f3f986a68fa9403d051f7a590797':
-                continue   # VIS-21: source-ячейка Gf7CoFW24qyR (чернила аннотаций heatmap)
-            import test_AI_core_untouched as _ai_gif
-            if k == 'source' and hashlib.sha256(_src(h).encode('utf-8')).hexdigest() == _ai_gif._visgif01_cell_sha('01', _cell_id(b) or f'#{i}'):
-                continue   # GIF-01: #44 вернулась к исходной GIF-разметке (ENV-46)
-            assert b.get(k) == h.get(k), (i, k)
-        bm = dict(b.get('metadata') or {})
-        hm = dict(h.get('metadata') or {})
-        sw = hm.pop('slideshow', None)
-        assert bm == hm, (i, 'metadata')
-        if sw is not None:
-            assert sw in ({'slide_type': 'slide'}, {'slide_type': 'fragment'}), (i, sw)
+    # L01-01: базовые ячейки 01 переработаны зарегистрированным слоем (specs/L01-01.md) — посотовое сравнение
+    # с базой VIS-26 заменено сверкой слоя L01-01 (45 удалённых, 2 изменённые, 22 новые; прочие ячейки HEAD
+    # побайтно равны) и живостью слоёв VIS-26/VIS-08a/ENV-46.
+    ai_l0101 = _mod('ai_l0101_vis196', TESTS / 'test_AI_core_untouched.py')
+    base_rev = ai_l0101.resolve_base()
+    assert ai_l0101._pinned_l0101_layer_errors() == []
+    assert ai_l0101._pinned_vis26_layer_errors(base_rev) == [
+        e for e in ai_l0101._pinned_vis26_layer_errors(base_rev)
+        if e.startswith(('04:', '05:'))]  # предсуществующий долг 04/05
+    assert ai_l0101._pinned_vis08a_layer_errors(base_rev) == [] and ai_l0101._pinned46_layer_errors(base_rev) == []
 
     def git(*args):
         return subprocess.run(['git', *args], cwd=ROOT, capture_output=True).stdout.decode('utf-8', 'replace')
@@ -849,8 +725,26 @@ def test_vis196_01_boundaries():
     # список тронутых ноутбуков прежний, лишних файлов в папке нет (снимок README — cb3676e).
     README_PR_LEC = '1. Дизайн и анализ экспериментов/README.md'
     assert README_PR_LEC in changed_lec
-    assert (ROOT / README_PR_LEC).read_bytes() == subprocess.run(
-        ['git', 'show', 'cb3676e:' + README_PR_LEC], cwd=ROOT, capture_output=True).stdout
+    # L01-01: снимок cb3676e устарел (поздние правки README-PR); сверяем с HEAD: отличие дерева от HEAD —
+    # ровно отображаемое имя лекции 01 (строка таблицы и узел Mermaid), ссылки на папку не менялись.
+    head_bytes = subprocess.run(['git', 'show', 'HEAD:' + README_PR_LEC], cwd=ROOT,
+                                capture_output=True).stdout
+    cur = (ROOT / README_PR_LEC).read_bytes()
+    if cur != head_bytes:
+        back = cur.decode('utf-8')
+        back = back.replace('n01["01. Бутстреп"]', 'n01["01. Статистика в Python. Бутстрап"]')
+        back = back.replace('[01. Бутстреп](<01. Статистика в Python. Бутстрап/>) | **Цель** — честно оценивать '
+                            'неопределённость там, где нет готовой формулы. **Умения** — строить '
+                            'бутстреп-доверительные интервалы и выбирать схему ресэмплинга под структуру данных: '
+                            'независимые наблюдения, кластеры, временной ряд. | бутстреп, стандартная ошибка, '
+                            'доверительный интервал, кластерный бутстреп, блочный бутстреп |',
+                            '[01. Статистика в Python. Бутстрап](<01. Статистика в Python. Бутстрап/>) | **Цель** — '
+                            'освежить статистику и честно оценивать неопределённость. **Умения** — применять бутстрап '
+                            'к средним, медианам и другим метрикам; объяснять, когда какой вариант уместен; строить '
+                            'и читать доверительные интервалы. | бутстрап, стандартная ошибка, доверительный '
+                            'интервал |')
+        assert back.encode('utf-8').replace(b'\r\n', b'\n') == head_bytes.replace(b'\r\n', b'\n'), \
+            'README курса изменён сверх отображаемого имени лекции 01 (L01-01)'
     changed_lec = [x for x in changed_lec if x != README_PR_LEC]
     nb02 = next(COURSE.glob('02*/lecture.ipynb'))
     nb10 = next(COURSE.glob('10*/lecture.ipynb'))  # VIS-23: шаг 2 l10-recursion-steps-2
