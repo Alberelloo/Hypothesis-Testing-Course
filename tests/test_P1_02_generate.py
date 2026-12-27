@@ -700,12 +700,12 @@ def test_dry_run_after_generate_shows_existing(tmp_path, capsys):
         assert name in out
 
 
-def test_status_stub_and_publish_requires_component(capsys):
-    """Фаза 4: status ещё заглушка 5A; publish без --component → rc 2 и подсказка."""
-    assert GP.main(["status"]) == 2
-    out = capsys.readouterr().out
-    assert "реализуется в фазе" in out
-    assert "5A" in out
+def test_status_without_clone_and_publish_requires_component(tmp_path, capsys):
+    """5A: status без клона Teacher → rc 2; publish без --component → rc 2 и подсказка."""
+    assert GP.main(["status"], root=tmp_path / "root") == 2
+    captured = capsys.readouterr()
+    assert "нет клона Teacher" in captured.out + captured.err
+    assert "реализуется в фазе" not in captured.out + captured.err
 
     assert GP.main(["publish"]) == 2
     out = capsys.readouterr().out

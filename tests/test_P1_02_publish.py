@@ -24,6 +24,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import p1_02_fake_builder as FB  # noqa: E402
+import p1_02_fake_voice as FV  # noqa: E402
 
 CP = FB.CP
 GP = FB.GP
@@ -155,7 +156,14 @@ def _commit_to_bare(bare: Path, files: dict[str, bytes], message: str) -> None:
 class PublishWorld:
     """Teacher + Student bare; конфиг указывает [repositories] на локальные bare."""
 
-    def __init__(self, base: Path, names: list[str] | None = None, *, with_ci: bool = False):
+    def __init__(
+        self,
+        base: Path,
+        names: list[str] | None = None,
+        *,
+        with_ci: bool = False,
+        voice_section: bool = True,
+    ):
         self.base = Path(base)
         self.base.mkdir(parents=True, exist_ok=True)
         self.teacher_bare = self.base / "teacher.git"
@@ -165,11 +173,17 @@ class PublishWorld:
         assert TEACHER_URL in config and STUDENT_URL in config
         config = config.replace(TEACHER_URL, self.teacher_bare.as_uri())
         config = config.replace(STUDENT_URL, self.student_bare.as_uri())
+        if not voice_section:
+            config = config[: config.index("\n[voice]")] + "\n"
         self.world = FB.World(self.base, names or FB.DEFAULT_NAMES, config_text=config)
         self.root = self.world.root
         self.tclone = self.world.clone
         self.sclone = self.root / ".course-tools" / "work" / "student"
         self.builder = FB.FakeBuilder()
+        # Легаси F2/F3/F4/F6A-тесты не говорят с голосовым сервисом: инъекция
+        # NoVoiceClient даёт поведение фазы 4 без сети. 5A-тесты подменяют
+        # voice_factory на FakeVoiceClient.
+        self.voice_factory = lambda cfg: FV.VC.NoVoiceClient()
         self.ci_export: Path | None = None
         if with_ci:
             self.ci_export = make_ci_export(self.base / "ci-export")
@@ -180,7 +194,10 @@ class PublishWorld:
 
     def publish(self) -> int:
         return GP.main(
-            ["publish", "--component", "materials"], root=self.root, builder=self.builder
+            ["publish", "--component", "materials"],
+            root=self.root,
+            builder=self.builder,
+            voice_factory=self.voice_factory,
         )
 
     def publish_component(self, component: str, *extra: str) -> int:
@@ -188,13 +205,21 @@ class PublishWorld:
             ["publish", "--component", component, *extra],
             root=self.root,
             builder=self.builder,
+            voice_factory=self.voice_factory,
         )
 
     def generate_args(self, *extra: str) -> int:
         return GP.main(["generate", *extra], root=self.root, builder=self.builder)
 
     def verify(self, *extra: str) -> int:
-        return GP.main(["verify", *extra], root=self.root)
+        return GP.main(
+            ["verify", *extra], root=self.root, voice_factory=self.voice_factory
+        )
+
+    def status(self, *extra: str) -> int:
+        return GP.main(
+            ["status", *extra], root=self.root, voice_factory=self.voice_factory
+        )
 
     def ci_publish(self, build: Path | None = None) -> int:
         return PV.main([
@@ -599,16 +624,17 @@ def test_autocrlf_true_blob_mirror_still_green(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_verify_privacy_is_implemented_and_status_is_still_stub(tmp_path, capsys):
-    """6A встроен: verify --privacy без клона Teacher → rc 2; status — «фаза 5A»."""
+def test_verify_privacy_is_implemented_and_status_without_clone_is_rc2(tmp_path, capsys):
+    """6A встроен: verify --privacy без клона Teacher → rc 2; status без клона → rc 2."""
     root = tmp_path / "root"
     assert GP.main(["verify", "--privacy"], root=root) == 2
     captured = capsys.readouterr()
     assert "фазе 3, шаг 2" not in captured.out + captured.err
     assert "нет клона Teacher" in captured.out + captured.err
     assert GP.main(["status"], root=root) == 2
-    out = capsys.readouterr().out
-    assert "фазе 5A" in out
+    captured = capsys.readouterr()
+    assert "нет клона Teacher" in captured.out + captured.err
+    assert "фазе 5A" not in captured.out + captured.err
 
 # ---------------------------------------------------------------------------
 # Фаза 4: README, окна/дедлайны, компоненты, попытки
@@ -977,3 +1003,470 @@ def test_f4_i8_check_personal_readme_and_attempt_gap(tmp_path):
     FB.RG.write(clone / "assignments.csv", rows)
     report = BV._check_personal(clone, None)
     assert any("README есть, но ни один компонент не опубликован" in item for item in report.problems)
+
+
+# ---------------------------------------------------------------------------
+# 5A-2: голосовые ссылки, шаг 3/3a, status, осиротевшие
+# ---------------------------------------------------------------------------
+
+
+def _with_fake_voice(world: PublishWorld, fake=None):
+    fake = fake or FV.FakeVoiceClient()
+    world.voice_factory = lambda cfg: fake
+    return fake
+
+
+def test_tc5a_1_publish_ticket_creates_links_and_is_idempotent(tmp_path, capsys):
+    """TC5A-1/F5A-I1/F5A-I2/F5A-I3: ticket → 31 пайплайн, 3 ссылки, 3 push, повторы без POST."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    fake = _with_fake_voice(world)
+    assert world.generate() == 0
+    capsys.readouterr()
+    assert world.publish_component("ticket", "--draft-texts") == 0
+    out = capsys.readouterr().out
+    assert len(fake.pipelines) == 31
+    assert len(fake.dialog_models) == 31 and len(fake.verifier_models) == 31
+    assert len(fake.links) == 3
+    assert fake.counts["create_link"] == 3
+    assert "ссылка билета: создана" in out
+    assert "TESTTOKEN" not in out, "токен ссылки не печатается (F5A-I3)"
+    assert "…/i/****" in out
+
+    rows = world.rows()
+    assert len(rows) == 3
+    for row in rows:
+        link = fake.links[row["id_ссылки_билета"]]
+        assert row["ссылка_билета"] == link["url"]
+        assert row["ссылка_билета"].startswith("https://voice.example/i/TESTTOKEN")
+        assert row["опубликовано_билет"]
+        text = _blob_bytes(
+            world.student_bare, f"students/{row['фио']}/README.md"
+        ).decode("utf-8")
+        assert text.count("/i/") == 1
+        assert link["url"] in text
+        assert text == _blob_bytes(
+            world.teacher_bare, f"students/{row['фио']}/README.md"
+        ).decode("utf-8")
+    assert world.verify("--privacy") == 0
+    capsys.readouterr()
+
+    subjects = FB._git(world.teacher_bare, "log", "--format=%s").stdout.splitlines()
+    link_subjects = [s for s in subjects if s.startswith("Выдача П1: ссылки (")]
+    assert len(link_subjects) == 3, "push после каждой ссылки (D5A-3)"
+    posts_before = fake.posts
+    teacher_head = _head(world.teacher_bare)
+    student_head = _head(world.student_bare)
+    assert world.publish_component("ticket", "--draft-texts") == 0
+    out2 = capsys.readouterr().out
+    assert "нет изменений" in out2
+    assert fake.posts == posts_before
+    assert len(fake.links) == 3
+    assert _head(world.teacher_bare) == teacher_head
+    assert _head(world.student_bare) == student_head
+
+
+def test_tc5a_2_orphan_refusal_and_recreate_links(tmp_path, monkeypatch, capsys):
+    """TC5A-2/F5A-I2: сбой записи после POST → осиротевшая; отказ без флага, --recreate-links."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    fake = _with_fake_voice(world)
+    assert world.generate() == 0
+
+    original_write = GP.registry.write
+    state = {"failed": False}
+
+    def flaky_write(path, rows):
+        if (
+            not state["failed"]
+            and str(path).endswith("assignments.csv")
+            and fake.links
+        ):
+            state["failed"] = True
+            raise OSError("симуляция сбоя записи реестра после POST")
+        return original_write(path, rows)
+
+    monkeypatch.setattr(GP.registry, "write", flaky_write)
+    assert world.publish_component("ticket", "--draft-texts") == 2
+    assert state["failed"] is True
+    assert len(fake.links) == 1
+    orphan_id = next(iter(fake.links))
+    orphan = fake.links[orphan_id]
+    assert orphan["status"] == "created"
+    # В реестре (на диске) id осиротевшей ссылки нет — запись упала после POST.
+    assert all(
+        row.get("id_ссылки_билета") != orphan_id for row in world.rows()
+    )
+    capsys.readouterr()
+    posts_before = fake.posts
+
+    assert world.publish_component("ticket", "--draft-texts") == 2
+    out = capsys.readouterr().out + capsys.readouterr().err
+    assert "осиротевшая ссылка" in out
+    assert "publish --recreate-links" in out
+    assert orphan["student_label"] in out and orphan_id in out
+    assert fake.posts == posts_before, "без --recreate-links ни одного POST"
+
+    capsys.readouterr()
+    assert (
+        world.publish_component("ticket", "--draft-texts", "--recreate-links")
+        == 0
+    )
+    out = capsys.readouterr().out
+    assert "осиротевшая ссылка отозвана" in out
+    assert fake.links[orphan_id]["status"] == "revoked"
+    rows = world.rows()
+    assert all(row["id_ссылки_билета"] for row in rows)
+    assert all(row["id_ссылки_билета"] != orphan_id for row in rows)
+    assert len(fake.links) == 4
+    assert sum(1 for item in fake.links.values() if item["status"] != "revoked") == 3
+    for row in rows:
+        text = _blob_bytes(
+            world.student_bare, f"students/{row['фио']}/README.md"
+        ).decode("utf-8")
+        assert row["ссылка_билета"] in text
+    # повторный publish не считает отозванную ссылку осиротевшей
+    posts_after = fake.posts
+    assert world.publish_component("ticket", "--draft-texts") == 0
+    assert "осиротевшая ссылка:" not in capsys.readouterr().out
+    assert fake.posts == posts_after
+
+
+def test_tc5a_3_status_maps_sessions_and_is_idempotent(tmp_path, capsys):
+    """TC5A-3/F5A-I6: статусы ticket/case по сессиям; diff только статус/оценка/критерии."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    fake = _with_fake_voice(world)
+    assert world.generate() == 0
+    assert world.publish_component("ticket", "--draft-texts") == 0
+    assert world.publish_component("case", "--draft-texts") == 0
+    capsys.readouterr()
+    rows_before = [dict(row) for row in world.rows()]
+    by_name = {row["фио"]: row for row in rows_before}
+    names = FB.DEFAULT_NAMES
+
+    def _pid(link_id: str) -> str:
+        return fake.links[link_id]["pipeline_id"]
+
+    row0, row1, row2 = (by_name[name] for name in names)
+    fake.add_session(
+        _pid(row0["id_ссылки_билета"]),
+        row0["id_ссылки_билета"],
+        status="completed",
+        assessment={
+            "status": "draft",
+            "criteria_results": [{"id": "answer", "level": 7}],
+        },
+    )
+    fake.add_session(
+        _pid(row1["id_ссылки_билета"]),
+        row1["id_ссылки_билета"],
+        status="completed",
+        assessment={
+            "status": "finalized",
+            "criteria_results": [{"id": "answer", "level": 9}],
+        },
+    )
+    fake.set_link_status(row2["id_ссылки_билета"], "revoked")
+    fake.add_session(
+        _pid(row0["id_ссылки_защиты"]),
+        row0["id_ссылки_защиты"],
+        status="completed",
+        assessment={
+            "status": "finalized",
+            "criteria_results": [
+                {"id": "approach", "level": 2},
+                {"id": "conditions", "level": 1},
+                {"id": "artifact", "level": 2},
+                {"id": "decision", "level": 0},
+            ],
+        },
+    )
+    fake.add_session(
+        _pid(row1["id_ссылки_защиты"]),
+        row1["id_ссылки_защиты"],
+        status="completed",
+        assessment={
+            "status": "draft",
+            "criteria_results": [
+                {"id": "approach", "level": 1},
+                {"id": "conditions", "level": 0},
+                {"id": "artifact", "level": 2},
+                {"id": "decision", "level": 1},
+            ],
+        },
+    )
+    posts_before = fake.posts
+    assert world.status() == 0
+    table = capsys.readouterr().out
+    rows_after = world.rows()
+    after = {row["фио"]: row for row in rows_after}
+    assert after[names[0]]["статус_билета"] == "завершено"
+    assert after[names[0]]["оценка_билета_черновик"] == "7"
+    assert after[names[0]]["оценка_билета"] == ""
+    assert after[names[0]]["статус_защиты"] == "завершено"
+    assert after[names[0]]["критерии_защиты"] == "2/1/2/0"
+    assert after[names[1]]["статус_билета"] == "завершено"
+    assert after[names[1]]["оценка_билета"] == "9"
+    assert after[names[1]]["оценка_билета_черновик"] == ""
+    assert after[names[1]]["критерии_защиты_черновик"] == "1/0/2/1"
+    assert after[names[2]]["статус_билета"] == "отозвано"
+    assert "ФИО | билет | статус | оценка | статус защиты | критерии" in table
+    assert names[0] in table and "Статусы П1 (" in FB._git(
+        world.teacher_bare, "log", "--format=%s"
+    ).stdout.splitlines()[0]
+    allowed = set(GP._STATUS_COLUMNS)
+    for before, now_row in zip(rows_before, rows_after):
+        assert {
+            k: v for k, v in before.items() if k not in allowed
+        } == {k: v for k, v in now_row.items() if k not in allowed}
+    assert fake.posts == posts_before, "status не вызывает ensure/POST"
+    commit_count = _commit_count(world.teacher_bare)
+    capsys.readouterr()
+    assert world.status() == 0
+    assert "изменений нет" in capsys.readouterr().out
+    assert _commit_count(world.teacher_bare) == commit_count
+    assert world.rows() == rows_after
+
+
+def test_tc5a_4_connection_error_on_login_refuses_publish(tmp_path, capsys):
+    """TC5A-4/F5A-I7: ConnectionError на login → rc 2, ни одного коммита/ссылки."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    fake = _with_fake_voice(world)
+    assert world.generate() == 0
+    teacher_head = _head(world.teacher_bare)
+    student_head = _head(world.student_bare)
+    fake.fail_connection = True
+    assert world.publish_component("ticket", "--draft-texts") == 2
+    captured = capsys.readouterr()
+    text = captured.out + captured.err
+    assert "сервис голосовой защиты недоступен (" in text
+    assert "https://voice.example" in text
+    assert fake.links == {} and fake.pipelines == {}
+    assert _head(world.teacher_bare) == teacher_head
+    assert _head(world.student_bare) == student_head
+    assert all(not row["id_ссылки_билета"] for row in world.rows())
+
+
+def test_tc5a_5_second_link_500_first_committed_retry_creates_rest(tmp_path, capsys):
+    """TC5A-5/F5A-I7: 2-я из 3 ссылок → 500: 1-я запушена, rc 2; повтор создаёт 2-ю и 3-ю."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    fake = _with_fake_voice(world)
+    assert world.generate() == 0
+    fake.link_errors = {2: "500"}
+    assert world.publish_component("ticket", "--draft-texts") == 2
+    rows = world.rows()
+    assert sum(1 for row in rows if row["id_ссылки_билета"]) == 1
+    assert len(fake.links) == 1
+    first_id = next(iter(fake.links))
+    assert first_id in _blob_bytes(world.teacher_bare, "assignments.csv").decode(
+        "utf-8-sig"
+    )
+    fake.link_errors = {}
+    fake.counts.clear()
+    fake.calls.clear()
+    capsys.readouterr()
+    assert world.publish_component("ticket", "--draft-texts") == 0
+    out = capsys.readouterr().out
+    assert fake.counts["create_link"] == 2
+    assert len(fake.links) == 3
+    assert all(row["id_ссылки_билета"] for row in world.rows())
+    assert "билеты опубликованы: 3 студентов" in out
+
+
+def test_tc5a_6_draft_ticket_texts_require_flag(tmp_path, capsys):
+    """TC5A-6/F5A-I10: draft-тексты без --draft-texts → rc 2 до POST; approved → выдача; case не зависит."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    fake = _with_fake_voice(world)
+    assert world.generate() == 0
+    teacher_head = _head(world.teacher_bare)
+    student_head = _head(world.student_bare)
+    assert world.publish_component("ticket") == 2
+    text = "".join(capsys.readouterr())
+    assert "билетные тексты не согласованы" in text
+    assert "draft" in text and "В-17" in text and "--draft-texts" in text
+    assert fake.posts == 0 and fake.pipelines == {}
+    assert _head(world.teacher_bare) == teacher_head
+    assert _head(world.student_bare) == student_head
+    assert world.publish_component("ticket", "--draft-texts") == 0
+    assert len(fake.pipelines) == 31
+
+    # case не зависит от ticket.status (draft) — без --draft-texts
+    world_case = PublishWorld(tmp_path / "w_case", with_ci=True)
+    fake_case = _with_fake_voice(world_case)
+    assert world_case.generate() == 0
+    assert world_case.publish_component("case") == 0
+    assert len(fake_case.links) == 3
+    assert len(fake_case.pipelines) == 1
+
+    # approved (pipeline.json во временном Source-наборе) — без флага
+    world_ok = PublishWorld(tmp_path / "w_ok", with_ci=True)
+    fake_ok = _with_fake_voice(world_ok)
+    assert world_ok.generate() == 0
+    src_spec = (
+        FB.ROOT
+        / "docs"
+        / "design"
+        / "voice-defense"
+        / "pipelines"
+        / "voice-p1-cpt-delta"
+        / "pipeline.json"
+    )
+    approved = json.loads(src_spec.read_text(encoding="utf-8"))
+    approved["ticket"]["status"] = "approved"
+    approved_path = (
+        world_ok.root
+        / "docs"
+        / "design"
+        / "voice-defense"
+        / "pipelines"
+        / "voice-p1-cpt-delta"
+        / "pipeline.json"
+    )
+    approved_path.parent.mkdir(parents=True)
+    approved_path.write_text(
+        json.dumps(approved, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    assert world_ok.publish_component("ticket") == 0
+    assert len(fake_ok.links) == 3
+
+
+def test_tc5a_7_non_fast_forward_retry_does_not_duplicate_links(
+    tmp_path, monkeypatch, capsys
+):
+    """TC5A-7/F5A-I11: non-ff при push ссылки → mutate на свежем клоне, create_link не повторяется."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    fake = _with_fake_voice(world)
+    assert world.generate() == 0
+    original = TR.push_with_retry
+    state = {"fired": False, "cycles": []}
+
+    def hooked(url, branch, clone, mutate, **kwargs):
+        if os.path.basename(str(clone)) == "teacher" and not state["fired"]:
+
+            def before_push(_clone: Path) -> None:
+                if state["fired"]:
+                    return
+                state["fired"] = True
+                config_bytes = _blob_bytes(world.teacher_bare, "course_config.toml")
+                _commit_to_bare(
+                    world.teacher_bare,
+                    {"course_config.toml": config_bytes + b"\n# foreign edit\n"},
+                    "чужой коммит в Teacher",
+                )
+
+            kwargs["before_push"] = before_push
+        result = original(url, branch, clone, mutate, **kwargs)
+        if os.path.basename(str(clone)) == "teacher":
+            state["cycles"].append(result.cycles)
+        return result
+
+    monkeypatch.setattr(TR, "push_with_retry", hooked)
+    assert world.publish_component("ticket", "--draft-texts") == 0
+    assert state["fired"] is True
+    assert 2 in state["cycles"], "non-ff должен был дать второй цикл"
+    assert fake.counts["create_link"] == 3, "ни одного дубля create_link"
+    assert len(fake.links) == 3
+    log = FB._git(world.teacher_bare, "log", "--format=%s").stdout
+    assert "чужой коммит в Teacher" in log
+    assert all(row["id_ссылки_билета"] for row in world.rows())
+
+
+def test_f5a_i4_expires_at_from_row(tmp_path):
+    """F5A-I4: expires_at запроса == окно_билета_по (ticket) / дедлайн_кейса (case)."""
+    calls: list[tuple[str, str, str]] = []
+
+    class RecordingVoice(FV.FakeVoiceClient):
+        def create_link(self, pipeline_id, *, student_label, expires_at):
+            calls.append((pipeline_id, student_label, expires_at.isoformat()))
+            return super().create_link(
+                pipeline_id, student_label=student_label, expires_at=expires_at
+            )
+
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    fake = _with_fake_voice(world, RecordingVoice())
+    assert world.generate() == 0
+    assert world.publish_component("ticket", "--draft-texts") == 0
+    assert world.publish_component("case", "--draft-texts") == 0
+    name_by_pipeline = {
+        item["id"]: item["name"] for item in fake.pipelines.values()
+    }
+    rows = world.rows()
+    for row in rows:
+        for pipeline_id, student_label, expires in calls:
+            if student_label != row["фио"]:
+                continue
+            pipeline_name = name_by_pipeline[pipeline_id]
+            if "-ticket-" in pipeline_name:
+                assert expires == row["окно_билета_по"]
+            elif "-case-" in pipeline_name:
+                assert expires == row["дедлайн_кейса"]
+    assert len(calls) == 6
+
+
+def test_tc5a_verify_warns_orphans_and_no_voice_line(tmp_path, capsys):
+    """verify: осиротевшая ссылка — предупреждение (rc не меняется); без [voice] — строка."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    fake = _with_fake_voice(world)
+    assert world.generate() == 0
+    assert world.publish_component("ticket", "--draft-texts") == 0
+    rows = world.rows()
+    first = rows[0]
+    pipeline_id = fake.links[first["id_ссылки_билета"]]["pipeline_id"]
+    orphan = fake.create_link(
+        pipeline_id,
+        student_label=first["фио"],
+        expires_at=datetime.fromisoformat(first["окно_билета_по"]),
+    )
+    capsys.readouterr()
+    assert world.verify() == 0
+    out = capsys.readouterr().out
+    assert "ПРЕДУПРЕЖДЕНИЕ: осиротевшая ссылка" in out
+    assert orphan["id"] in out
+
+    world2 = PublishWorld(tmp_path / "w2", with_ci=True, voice_section=False)
+    assert world2.generate() == 0
+    assert world2.publish_component("all") == 0
+    capsys.readouterr()
+    assert world2.verify() == 0
+    assert "voice не настроен — осиротевшие не проверяются" in capsys.readouterr().out
+    assert world2.status() == 2
+    assert "voice не настроен" in "".join(capsys.readouterr())
+
+
+def test_tc5a_dry_run_reports_voice_plan_without_network(tmp_path, capsys, monkeypatch):
+    """dry-run: «ссылки: будут созданы — N (kind)» и «пайплайны: …» только по кэшу, без сети."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    _with_fake_voice(world)
+    assert world.generate() == 0
+    capsys.readouterr()
+
+    def boom(*args, **kwargs):
+        raise AssertionError("dry-run не должен обращаться к сервису/сети")
+
+    monkeypatch.setattr(socket, "socket", boom)
+    monkeypatch.setattr(socket, "create_connection", boom)
+    rc = GP.main(
+        ["publish", "--component", "ticket", "--dry-run"],
+        root=world.root,
+        builder=world.builder,
+        voice_factory=lambda cfg: boom(),
+    )
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "ссылки: будут созданы — 3 (ticket)" in out
+    assert "пайплайны: найдено в кэше 0 из 31, будет создано 31" in out
+
+    monkeypatch.setattr(socket, "socket", socket.socket)
+    monkeypatch.setattr(socket, "create_connection", socket.create_connection)
+    assert world.publish_component("ticket", "--draft-texts") == 0
+    capsys.readouterr()
+    monkeypatch.setattr(socket, "socket", boom)
+    monkeypatch.setattr(socket, "create_connection", boom)
+    rc = GP.main(
+        ["publish", "--component", "ticket", "--dry-run"],
+        root=world.root,
+        builder=world.builder,
+        voice_factory=lambda cfg: boom(),
+    )
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "ссылки: будут созданы — 0 (ticket)" in out
+    assert "пайплайны: найдено в кэше 31 из 31, будет создано 0" in out

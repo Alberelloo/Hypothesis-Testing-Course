@@ -11,7 +11,9 @@
 ``students/<ФИО>/`` в Student; ``verify`` проверяет список/конфиг,
 персональный слой и зеркало без записи. 6A: гейт видимости перед
 ``setup``/``generate``/``publish`` и ``verify --privacy`` (ФИО/токены/утечки).
-``status`` — заглушка фазы 5A. Рабочие клоны лежат в ``.course-tools/work/teacher``
+5A: ``publish`` заводит пайплайны voice-defence V0 и выдаёт ссылки (шаг 3/3a,
+push после каждой ссылки), ``status`` обновляет статусы/оценки, ``verify``
+предупреждает об осиротевших. Рабочие клоны лежат в ``.course-tools/work/teacher``
 и ``.course-tools/work/student``, кэш — в ``.course-tools/teacher.json``;
 временные сборки — в ``.course-tools/work/builds`` (git-ignored).
 
@@ -29,7 +31,7 @@ import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, Iterable, Mapping, NamedTuple
 from zoneinfo import ZoneInfo
 
 _SITE_DIR = Path(__file__).resolve().parent
@@ -44,6 +46,8 @@ import student_readme
 import students_list
 import teacher_repo
 import variants
+import voice_client
+import voice_pipelines
 import windows
 from voice_client import NoVoiceClient
 
@@ -976,8 +980,417 @@ def _publish_plan(students, rows, cfg, practice_display: str, component: str, ar
     return 0, scope, details
 
 
-def _apply_publish_change(clone: Path, args, practice_display: str, component: str, client) -> str:
-    """Применить компонент к клону Teacher: время, опубликовано_*, README."""
+_VOICE_PIPELINES_REL = Path("docs") / "design" / "voice-defense" / "pipelines"
+_STATUS_COLUMNS = (
+    "статус_билета",
+    "оценка_билета_черновик",
+    "оценка_билета",
+    "статус_защиты",
+    "критерии_защиты_черновик",
+    "критерии_защиты",
+)
+
+
+def _voice_error_detail(exc: object) -> str:
+    return _one_line(getattr(exc, "message", None) or str(exc) or exc.__class__.__name__)
+
+
+def _voice_failure_text(client, cfg, exc: object) -> str:
+    base = getattr(client, "base_url", None)
+    if not isinstance(base, str) or not base:
+        voice = getattr(cfg, "voice", None)
+        base = getattr(voice, "base_url", "") if voice is not None else ""
+    return f"сервис голосовой защиты недоступен ({base}): {_voice_error_detail(exc)}"
+
+
+def _load_voice_practice(root: Path, practice_cfg) -> tuple[dict, list[dict]]:
+    """``pipeline.json`` + карточки билетов из Source (``root`` или ``SOURCE_ROOT``)."""
+    base = Path(root) if (Path(root) / _VOICE_PIPELINES_REL).is_dir() else SOURCE_ROOT
+    skeleton: str | None = None
+    for candidate in (base, SOURCE_ROOT):
+        try:
+            skeleton = voice_pipelines.skeleton_id_for_case(
+                candidate, practice_cfg.case_id
+            )
+            break
+        except voice_client.VoiceError:
+            continue
+    if skeleton is None:
+        # Fallback: skeleton id — practice из pipeline.json, с которого начинается case_id.
+        for path in sorted((base / _VOICE_PIPELINES_REL).glob("*/pipeline.json")):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            practice = data.get("practice") if isinstance(data, dict) else None
+            if isinstance(practice, str) and (
+                practice_cfg.case_id == practice
+                or practice_cfg.case_id.startswith(practice + "-")
+            ):
+                skeleton = practice
+                break
+    if skeleton is None:
+        raise voice_client.VoiceError(
+            "voice_pipeline",
+            f"не удалось определить skeleton id для case_id {practice_cfg.case_id!r}",
+        )
+    spec = voice_pipelines.load_pipeline_spec(base, skeleton)
+    try:
+        cards = voice_pipelines.load_ticket_cards(base, skeleton)
+    except voice_client.VoiceError:
+        if base == SOURCE_ROOT:
+            raise
+        cards = voice_pipelines.load_ticket_cards(SOURCE_ROOT, skeleton)
+    return spec, cards
+
+
+def _expected_voice_names(
+    course: str, spec: Mapping[str, Any], cards, kinds
+) -> tuple[dict[str, str], str | None]:
+    slug = voice_pipelines.practice_slug(str(spec.get("practice") or ""))
+    ticket_names: dict[str, str] = {}
+    case_name: str | None = None
+    if "ticket" in kinds:
+        for card in cards:
+            digest = voice_pipelines.hash8(
+                voice_pipelines.ticket_hash_input(spec["ticket"], card)
+            )
+            ticket_names[str(card["id"])] = voice_pipelines.pipeline_name(
+                course, slug, "ticket", str(card["id"]), digest
+            )
+    if "case" in kinds:
+        case_name = voice_pipelines.pipeline_name(
+            course, slug, "case", None, voice_pipelines.hash8(spec["case"])
+        )
+    return ticket_names, case_name
+
+
+def _voice_pipelines_from_cache_or_list(
+    root: Path, cfg, spec: dict, cards, client
+) -> tuple[voice_pipelines.Pipelines, list[str]]:
+    """Pipelines из кэша ``teacher.json``; кэша нет/неполный → ``list_pipelines()``.
+
+    Ничего не создаёт (``ensure_pipelines`` зовётся только в publish).
+    """
+    ticket_names, case_name = _expected_voice_names(
+        cfg.course, spec, cards, ("ticket", "case")
+    )
+    expected = list(ticket_names.values())
+    if case_name is not None:
+        expected.append(case_name)
+    cache = teacher_repo.read_cache(
+        Path(root) / ".course-tools" / "teacher.json"
+    ) or {}
+    cached = cache.get("voice_pipelines")
+    if not isinstance(cached, dict):
+        cached = {}
+    if expected and all(name in cached for name in expected):
+        ids = {name: str(cached[name]) for name in expected}
+    else:
+        listed = client.list_pipelines()
+        by_name = {
+            str(item.get("name")): str(item.get("id"))
+            for item in listed
+            if isinstance(item, Mapping)
+            and item.get("name") is not None
+            and item.get("id") is not None
+        }
+        ids = {name: by_name[name] for name in expected if name in by_name}
+    missing = [name for name in expected if name not in ids]
+    slug = voice_pipelines.practice_slug(str(spec.get("practice") or ""))
+    ticket_map = {
+        ticket_id: ids[name]
+        for ticket_id, name in ticket_names.items()
+        if name in ids
+    }
+    return (
+        voice_pipelines.Pipelines(
+            course=cfg.course,
+            slug=slug,
+            ticket=ticket_map,
+            case=ids.get(case_name) if case_name is not None else None,
+            names={name: ids[name] for name in expected if name in ids},
+        ),
+        missing,
+    )
+
+
+def _orphan_text(orphan: Mapping[str, Any], *, uppercase: bool = False) -> str:
+    prefix = "ПРЕДУПРЕЖДЕНИЕ: " if uppercase else ""
+    return (
+        f"{prefix}осиротевшая ссылка: {orphan.get('student_label', '')}, "
+        f"{orphan.get('link_id', '')}, {orphan.get('status') or '—'} — "
+        "publish --recreate-links или отзовите в админке"
+    )
+
+
+def _live_orphans(orphans: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """Отозванные осиротевшие ссылки инертны — повторно не показываем/не блокируем."""
+    return [
+        item for item in orphans if str(item.get("status") or "") != "revoked"
+    ]
+
+
+def _issue_links(
+    root: Path,
+    clone: Path,
+    args,
+    cfg,
+    practice_display: str,
+    component: str,
+    client,
+    pipelines: voice_pipelines.Pipelines | None,
+) -> int:
+    """Шаг 3/3a: создать недостающие ссылки; после каждой — commit+push Teacher.
+
+    POST — ровно одна попытка (``VoiceError(kind="unknown")`` → остановка).
+    ``mutate`` в ``push_with_retry`` только пишет поля ссылки из памяти в
+    свежий клон: голосовой сервис внутри mutate не вызывается (F5A-I11).
+    """
+    students = students_list.read(clone / "students_list.csv")
+    rows = registry.read(clone / "assignments.csv")
+    try:
+        scope = _resolve_publish_scope(students, rows, practice_display, args)
+    except ValueError as exc:
+        print(f"ошибка: {exc}", file=sys.stderr)
+        return 2
+    kinds = _component_kinds(component)
+    targets: list[tuple[str, int, str]] = []
+    for student, attempt, row in scope:
+        if row is None:
+            continue
+        for kind in ("ticket", "case"):
+            if kind not in kinds:
+                continue
+            link_col = "ссылка_билета" if kind == "ticket" else "ссылка_защиты"
+            time_col = "окно_билета_по" if kind == "ticket" else "дедлайн_кейса"
+            if (row.get(link_col) or "").strip():
+                continue
+            if not (row.get(time_col) or "").strip():
+                continue
+            targets.append((student.name, attempt, kind))
+
+    url = teacher_url(root)
+    if not url:
+        print("ошибка: не удалось определить URL Teacher — запустите setup", file=sys.stderr)
+        return 2
+    branch = teacher_repo.default_branch(clone)
+    tz = cfg.zone()
+    today = datetime.now(tz).date().isoformat()
+    link_message = f"Выдача {practice_display}: ссылки ({today})"
+
+    for fio, attempt, kind in targets:
+        # перечитываем реестр: push_with_retry мог заменить клон свежим (non-ff)
+        rows = registry.read(clone / "assignments.csv")
+        row = registry.find(rows, fio, practice_display, attempt)
+        if row is None:
+            print(
+                f"ошибка: в реестре нет строки {fio} (попытка {attempt})",
+                file=sys.stderr,
+            )
+            return 2
+        if kind == "ticket":
+            link_col, id_col, pub_col = (
+                "ссылка_билета",
+                "id_ссылки_билета",
+                "опубликовано_билет",
+            )
+            time_col = "окно_билета_по"
+            label = "билета"
+            ticket_id = (row.get("билет") or "").strip()
+            pipeline_id = pipelines.ticket.get(ticket_id) if pipelines else None
+        else:
+            link_col, id_col, pub_col = (
+                "ссылка_защиты",
+                "id_ссылки_защиты",
+                "опубликовано_кейс",
+            )
+            time_col = "дедлайн_кейса"
+            label = "защиты"
+            pipeline_id = pipelines.case if pipelines else None
+        if (row.get(link_col) or "").strip():
+            continue
+        expires_text = (row.get(time_col) or "").strip()
+        if not expires_text:
+            continue
+        if not pipeline_id:
+            print(
+                f"ошибка: пайплайн {kind} не найден для {row.get('фио') or fio} — "
+                "выполните publish",
+                file=sys.stderr,
+            )
+            return 2
+        try:
+            expires_at = datetime.fromisoformat(expires_text)
+        except ValueError:
+            print(
+                f"ошибка: не удалось разобрать время {time_col} = {expires_text!r}",
+                file=sys.stderr,
+            )
+            return 2
+        now = datetime.now(tz)
+        try:
+            result = client.create_link(
+                pipeline_id,
+                student_label=(row.get("фио") or fio),
+                expires_at=expires_at,
+            )
+        except voice_client.VoiceError as exc:
+            if getattr(exc, "kind", None) == "unknown":
+                print(
+                    "ошибка: исход создания ссылки неизвестен, повторите publish — "
+                    "при отсутствии ссылки в реестре сработает обнаружение осиротевших",
+                    file=sys.stderr,
+                )
+                return 2
+            print("ошибка: " + _voice_failure_text(client, cfg, exc), file=sys.stderr)
+            return 2
+        except (ConnectionError, TimeoutError) as exc:
+            print("ошибка: " + _voice_failure_text(client, cfg, exc), file=sys.stderr)
+            return 2
+        if (
+            not isinstance(result, dict)
+            or not result.get("id")
+            or not result.get("url")
+        ):
+            print("ошибка: голосовой сервис не вернул ссылку", file=sys.stderr)
+            return 2
+        row[link_col] = str(result["url"])
+        row[id_col] = str(result["id"])
+        if not (row.get(pub_col) or "").strip():
+            row[pub_col] = now.isoformat(timespec="seconds")
+        registry.write(clone / "assignments.csv", rows)
+        snapshot = {
+            link_col: row[link_col],
+            id_col: row[id_col],
+            pub_col: row[pub_col],
+        }
+
+        def mutate_link(
+            c: Path,
+            fio: str = fio,
+            attempt: int = attempt,
+            snapshot: dict[str, str] = snapshot,
+        ) -> str:
+            # Свежий клон после non-ff не содержит неприпушенных изменений
+            # шага 4 (окна/дедлайны/опубликовано_*): идемпотентно применяем их
+            # снова, затем пишем поля ссылки из памяти. Голосовой сервис здесь
+            # не вызывается (F5A-I11).
+            _apply_publish_change(c, args, practice_display, component)
+            fresh = registry.read(c / "assignments.csv")
+            target = registry.find(fresh, fio, practice_display, attempt)
+            if target is None:
+                raise teacher_repo.TeacherRepoError(
+                    f"в клоне Teacher нет строки реестра для {fio}"
+                )
+            target.update(snapshot)
+            registry.write(c / "assignments.csv", fresh)
+            return link_message
+
+        try:
+            teacher_repo.push_with_retry(
+                url,
+                branch,
+                clone,
+                mutate_link,
+                commit_pathspecs=("assignments.csv",),
+                commit_body=teacher_repo.teacher_line,
+            )
+        except teacher_repo.TeacherRepoError as exc:
+            print(
+                f"ошибка: ссылка создана ({id_col} = {result['id']}), реестр не "
+                f"запушен — повторите publish; {_one_line(exc)}"
+            )
+            return 1
+        print(f"ссылка {label}: создана ({id_col} = {result['id']})")
+    return 0
+
+
+def _print_voice_dry_run(
+    root: Path, cfg, practice_cfg, scope, kinds
+) -> None:
+    """Строки dry-run про ссылки/пайплайны — только по кэшу, без сети и POST."""
+    try:
+        spec, cards = _load_voice_practice(root, practice_cfg)
+    except voice_client.VoiceError as exc:
+        print(f"warning: voice: не удалось прочитать pipeline.json: {_one_line(exc)}")
+        return
+    for kind in ("ticket", "case"):
+        if kind not in kinds:
+            continue
+        link_col = "ссылка_билета" if kind == "ticket" else "ссылка_защиты"
+        count = sum(
+            1
+            for _student, _attempt, row in scope
+            if row is None or not (row.get(link_col) or "").strip()
+        )
+        print(f"ссылки: будут созданы — {count} ({kind})")
+    expected_kinds = ("ticket", "case") if "ticket" in kinds else ("case",)
+    ticket_names, case_name = _expected_voice_names(
+        cfg.course, spec, cards, expected_kinds
+    )
+    expected = list(ticket_names.values())
+    if case_name is not None:
+        expected.append(case_name)
+    cache = teacher_repo.read_cache(
+        Path(root) / ".course-tools" / "teacher.json"
+    ) or {}
+    cached = cache.get("voice_pipelines")
+    if not isinstance(cached, dict):
+        cached = {}
+    found = sum(1 for name in expected if name in cached)
+    print(
+        f"пайплайны: найдено в кэше {found} из {len(expected)}, "
+        f"будет создано {len(expected) - found}"
+    )
+    if "ticket" in kinds:
+        status = (spec.get("ticket") or {}).get("status")
+        if status != "approved":
+            print(
+                f"warning: билетные тексты не согласованы "
+                f"(pipeline.json.ticket.status = {status or '—'}, В-17) — "
+                "publish без --draft-texts откажет"
+            )
+
+
+def _render_readmes(clone: Path, args, practice_display: str) -> None:
+    """Отрендерить ``students/<ФИО>/README.md`` из реестра (область publish)."""
+    students = students_list.read(clone / "students_list.csv")
+    cfg = course_config.load(clone / "course_config.toml")
+    practice_cfg = cfg.practice(practice_display)
+    tz = cfg.zone()
+    rows = registry.read(clone / "assignments.csv")
+    scope = _resolve_publish_scope(students, rows, practice_display, args)
+    affected = {student.student_ref for student, _attempt, _row in scope}
+    for student in students:
+        if student.student_ref not in affected:
+            continue
+        by_attempt = _practice_attempts(rows, student.student_ref, practice_display)
+        if not by_attempt:
+            continue
+        latest = by_attempt[max(by_attempt)]
+        folder = clone / "students" / student.name
+        readme = folder / "README.md"
+        published = bool(
+            (latest.get("опубликовано_билет") or "").strip()
+            or (latest.get("опубликовано_кейс") or "").strip()
+        )
+        if published:
+            text = student_readme.render(latest, practice=practice_cfg, tz=tz)
+            folder.mkdir(parents=True, exist_ok=True)
+            readme.write_bytes(text.encode("utf-8"))
+        elif readme.exists():
+            readme.unlink()
+
+
+def _apply_publish_change(
+    clone: Path, args, practice_display: str, component: str
+) -> str:
+    """Применить компонент к клону Teacher: время, опубликовано_*, README.
+
+    Голосовой сервис не вызывается (D5A-2): ссылки создаёт отдельный шаг
+    ``_issue_links``; здесь только идемпотентные локальные изменения.
+    """
     students = students_list.read(clone / "students_list.csv")
     cfg = course_config.load(clone / "course_config.toml")
     practice_cfg = cfg.practice(practice_display)
@@ -1016,11 +1429,6 @@ def _apply_publish_change(clone: Path, args, practice_display: str, component: s
                 row["окно_билета_по"] = end_iso
             if not (row.get("опубликовано_билет") or "").strip():
                 row["опубликовано_билет"] = now_iso
-            link = client.create_ticket_link(
-                student_label=student.name, expires_at=ticket_end
-            )
-            if link is not None:
-                row["ссылка_билета"], row["id_ссылки_билета"] = link
         if "case" in kinds:
             old_deadline = (row.get("дедлайн_кейса") or "").strip()
             if old_deadline and old_deadline != deadline_iso:
@@ -1033,34 +1441,9 @@ def _apply_publish_change(clone: Path, args, practice_display: str, component: s
                 row["дедлайн_кейса"] = deadline_iso
             if not (row.get("опубликовано_кейс") or "").strip():
                 row["опубликовано_кейс"] = now_iso
-            link = client.create_case_link(
-                student_label=student.name, expires_at=deadline_dt
-            )
-            if link is not None:
-                row["ссылка_защиты"], row["id_ссылки_защиты"] = link
-
-    affected = {student.student_ref for student, _attempt, _row in scope}
-    for student in students:
-        if student.student_ref not in affected:
-            continue
-        by_attempt = _practice_attempts(rows, student.student_ref, practice_display)
-        if not by_attempt:
-            continue
-        latest = by_attempt[max(by_attempt)]
-        folder = clone / "students" / student.name
-        readme = folder / "README.md"
-        published = bool(
-            (latest.get("опубликовано_билет") or "").strip()
-            or (latest.get("опубликовано_кейс") or "").strip()
-        )
-        if published:
-            text = student_readme.render(latest, practice=practice_cfg, tz=tz)
-            folder.mkdir(parents=True, exist_ok=True)
-            readme.write_bytes(text.encode("utf-8"))
-        elif readme.exists():
-            readme.unlink()
 
     registry.write(clone / "assignments.csv", rows)
+    _render_readmes(clone, args, practice_display)
     return _publish_message(component, practice_display, now.date().isoformat())
 
 
@@ -1157,6 +1540,10 @@ def _publish_dry_run(
             f"{student.name} | {variant} | {ticket} | {window_display} | "
             f"{deadline_display} | {', '.join(actions) or '—'}"
         )
+    if cfg.voice is not None:
+        _print_voice_dry_run(
+            root, cfg, practice_cfg, scope, _component_kinds(component)
+        )
     print(
         f"Итого (dry-run): {len(scope)} студентов. Ничего не записано."
     )
@@ -1164,9 +1551,14 @@ def _publish_dry_run(
 
 
 def cmd_publish(
-    args: argparse.Namespace, root: Path, builder=variants.run_build
+    args: argparse.Namespace,
+    root: Path,
+    builder=variants.run_build,
+    voice_factory=None,
 ) -> int:
     """`publish --component ticket|case|all|materials` (фазы 3–4)."""
+    if voice_factory is None:
+        voice_factory = voice_client.build_voice_client
     component = getattr(args, "component", None)
     if component not in ("ticket", "case", "all", "materials"):
         print("укажите --component: ticket | case | all | materials")
@@ -1234,13 +1626,113 @@ def cmd_publish(
         return rc
     cfg = course_config.load(clone / "course_config.toml")
 
-    # --- 5A (кодер D): подменить реализацией голосового сервиса ---
-    client = NoVoiceClient()
+    # --- 5A (кодер D): голосовой сервис, ссылки, осиротевшие ---
+    client = voice_factory(cfg)
+    voice_enabled = not isinstance(client, NoVoiceClient)
+    kinds = _component_kinds(component)
+    if not voice_enabled and kinds:
+        # Раньше строку-заглушку печатал create_ticket_link внутри mutate; теперь
+        # голосовых вызовов в mutate нет (D5A-2) — печатаем один раз здесь.
+        notify = getattr(client, "_notify", None)
+        if callable(notify):
+            notify()
+
+    practice_cfg = cfg.practice(practice_display)
+    pipelines: voice_pipelines.Pipelines | None = None
+    if voice_enabled and component != "materials" and kinds:
+        try:
+            spec, cards = _load_voice_practice(root, practice_cfg)
+            if "ticket" in kinds:
+                ticket_status = str((spec.get("ticket") or {}).get("status") or "")
+                if ticket_status != "approved":
+                    if not getattr(args, "draft_texts", False):
+                        print(
+                            "ошибка: билетные тексты не согласованы "
+                            f"(pipeline.json.ticket.status = {ticket_status or '—'}, В-17); "
+                            "согласуйте или запустите с --draft-texts"
+                        )
+                        return 2
+                    print(
+                        "warning: --draft-texts: билетные тексты не согласованы "
+                        f"(pipeline.json.ticket.status = {ticket_status or '—'}, В-17); "
+                        "используются как есть"
+                    )
+            ensure_kinds = tuple(k for k in ("ticket", "case") if k in kinds)
+            if "ticket" in kinds:
+                # Case-пайплайн заводим вместе с билетными (31 пайплайн на
+                # практике). Для case-only его достаточно одного; тикетные
+                # черновые тексты в сервис не шлём.
+                ensure_kinds = ("ticket", "case")
+            pipelines = voice_pipelines.ensure_pipelines(
+                client,
+                course=cfg.course,
+                spec=spec,
+                cards=cards,
+                kinds=ensure_kinds,
+                cache_path=root / ".course-tools" / "teacher.json",
+            )
+            rows_now = registry.read(clone / "assignments.csv")
+            students_now = students_list.read(clone / "students_list.csv")
+            orphans = _live_orphans(
+                voice_pipelines.find_orphans(
+                    client,
+                    pipelines,
+                    rows_now,
+                    [item.name for item in students_now],
+                )
+            )
+            if orphans:
+                if not getattr(args, "recreate_links", False):
+                    for item in orphans:
+                        print(_orphan_text(item))
+                    print(
+                        "ошибка: есть осиротевшие ссылки — повторите с --recreate-links "
+                        "или отзовите их в админке",
+                        file=sys.stderr,
+                    )
+                    return 2
+                blocked = []
+                for item in orphans:
+                    if str(item.get("status") or "") in ("created", "opened"):
+                        try:
+                            client.revoke_link(item["link_id"])
+                        except voice_client.VoiceError as exc:
+                            if getattr(exc, "kind", None) == "voice_revoke_conflict":
+                                blocked.append(item)
+                                continue
+                            raise
+                        print(
+                            "осиротевшая ссылка отозвана: "
+                            f"{item.get('student_label', '')}, {item.get('link_id', '')}"
+                        )
+                    else:
+                        blocked.append(item)
+                if blocked:
+                    for item in blocked:
+                        print(_orphan_text(item))
+                    print(
+                        "ошибка: часть осиротевших ссылок нельзя отозвать автоматически — "
+                        "отзовите их в админке",
+                        file=sys.stderr,
+                    )
+                    return 2
+        except (voice_client.VoiceError, ConnectionError, TimeoutError) as exc:
+            print(
+                "ошибка: " + _voice_failure_text(client, cfg, exc), file=sys.stderr
+            )
+            return 2
 
     state: dict[str, str] = {}
-    state["message"] = _apply_publish_change(
-        clone, args, practice_display, component, client
-    )
+    state["message"] = _apply_publish_change(clone, args, practice_display, component)
+
+    if voice_enabled and component != "materials" and kinds:
+        rc = _issue_links(
+            root, clone, args, cfg, practice_display, component, client, pipelines
+        )
+        if rc:
+            return rc
+        # 6. README из реестра — теперь с URL (после step 3a)
+        _render_readmes(clone, args, practice_display)
 
     # 4. Проверки персонального слоя Teacher ДО записи в Student (F3-I4/F4-I8)
     report = build_versions._check_personal(clone, None)
@@ -1250,9 +1742,7 @@ def cmd_publish(
         return 1
 
     def mutate_teacher(c: Path) -> str:
-        message = _apply_publish_change(
-            c, args, practice_display, component, client
-        )
+        message = _apply_publish_change(c, args, practice_display, component)
         state["message"] = message
         return message
 
@@ -1332,10 +1822,22 @@ def cmd_publish(
             _stored_time_display(row.get("дедлайн_кейса"))
             if (row.get("дедлайн_кейса") or "").strip() else "—"
         )
+        if voice_enabled:
+            issued = []
+            if "ticket" in kinds and (row.get("ссылка_билета") or "").strip():
+                issued.append("билет …/i/****")
+            if "case" in kinds and (row.get("ссылка_защиты") or "").strip():
+                issued.append("защита …/i/****")
+            links_display = (
+                "ссылки выданы: " + ", ".join(issued)
+                if issued else "— (ссылок нет)"
+            )
+        else:
+            links_display = "— (voice не настроен)"
         print(
             f"{student.name} | {(row.get('вариант') or '').strip() or '—'} | "
             f"{(row.get('билет') or '').strip() or '—'} | {window_display} | "
-            f"{deadline_display} | — (voice не настроен)"
+            f"{deadline_display} | {links_display}"
         )
     count = len(scope_after)
     if component == "ticket":
@@ -1345,6 +1847,210 @@ def cmd_publish(
     else:
         print(f"билеты и кейсы опубликованы: {count} студентов")
     return 0
+
+def cmd_status(args: argparse.Namespace, root: Path, voice_factory=None) -> int:
+    """``status`` (5A): статусы/оценки из голосового сервиса → реестр Teacher."""
+    if voice_factory is None:
+        voice_factory = voice_client.build_voice_client
+    practice_display = getattr(args, "practice", None) or PRACTICE_DISPLAY
+    if practice_display not in variants.PRACTICE_KEYS:
+        print(
+            f"ошибка: неизвестная практика «{practice_display}» — "
+            "поддерживается только П1",
+            file=sys.stderr,
+        )
+        return 2
+    clone = teacher_clone_path(root)
+    if not (clone / ".git").exists():
+        print("ошибка: нет клона Teacher — запустите setup", file=sys.stderr)
+        return 2
+    cfg = course_config.load(clone / "course_config.toml")
+    cfg.practice(practice_display)
+    url = teacher_url(root)
+    if url:
+        # F6A-I1: Teacher не private → отказ и для новой команды status.
+        gate = _gate(
+            cfg,
+            command="status",
+            teacher_url=url,
+            student_url=student_url(cfg),
+            root=root,
+        )
+        if gate is not None:
+            rc, message = gate
+            print(message)
+            return rc
+    if cfg.voice is None:
+        print("voice не настроен — статусы недоступны")
+        return 2
+    client = voice_factory(cfg)
+    if isinstance(client, NoVoiceClient):
+        print("voice не настроен — статусы недоступны")
+        return 2
+    if not url:
+        print("ошибка: не удалось определить URL Teacher — запустите setup", file=sys.stderr)
+        return 2
+    branch = teacher_repo.default_branch(clone)
+    teacher_repo.ensure_clone(url, clone, branch=branch, fetch=True)
+    cfg = course_config.load(clone / "course_config.toml")
+    cfg.practice(practice_display)
+    practice_cfg = cfg.practice(practice_display)
+    try:
+        spec, cards = _load_voice_practice(root, practice_cfg)
+        pipelines, missing = _voice_pipelines_from_cache_or_list(
+            root, cfg, spec, cards, client
+        )
+        if missing:
+            print(
+                "warning: пайплайны не заведены — выполните publish "
+                f"(нет {len(missing)} из {len(pipelines.names) + len(missing)})"
+            )
+        students = students_list.read(clone / "students_list.csv")
+        rows = registry.read(clone / "assignments.csv")
+        now = datetime.now(cfg.zone())
+        criteria_ids = tuple(
+            str(item.get("id"))
+            for item in (
+                (spec.get("case") or {}).get("verifier_model") or {}
+            ).get("criteria", [])
+        )
+        links_cache: dict[str, list[dict]] = {}
+        sessions_cache: dict[str, list[dict]] = {}
+
+        def _links(pipeline_id: str) -> list[dict]:
+            if pipeline_id not in links_cache:
+                links_cache[pipeline_id] = client.list_links(pipeline_id)
+            return links_cache[pipeline_id]
+
+        def _sessions(pipeline_id: str) -> list[dict]:
+            if pipeline_id not in sessions_cache:
+                sessions_cache[pipeline_id] = client.list_sessions(pipeline_id)
+            return sessions_cache[pipeline_id]
+
+        changed = False
+        for row in rows:
+            if (row.get("практика") or "").strip() != practice_display:
+                continue
+            ticket_link_id = (row.get("id_ссылки_билета") or "").strip()
+            if ticket_link_id:
+                ticket_id = (row.get("билет") or "").strip()
+                pipeline_id = pipelines.ticket.get(ticket_id)
+                if pipeline_id:
+                    link = next(
+                        (
+                            item
+                            for item in _links(pipeline_id)
+                            if str(item.get("id")) == ticket_link_id
+                        ),
+                        None,
+                    )
+                    if link is None:
+                        print(
+                            f"warning: ссылка билета {ticket_link_id} не найдена в сервисе"
+                        )
+                    else:
+                        updates, warnings = voice_pipelines.map_status(
+                            row, "ticket", link, _sessions(pipeline_id), now=now
+                        )
+                        for item in warnings:
+                            print(f"warning: {item}")
+                        for col, value in updates.items():
+                            if str(row.get(col) or "") != str(value):
+                                row[col] = str(value)
+                                changed = True
+            case_link_id = (row.get("id_ссылки_защиты") or "").strip()
+            if case_link_id and pipelines.case:
+                pipeline_id = pipelines.case
+                link = next(
+                    (
+                        item
+                        for item in _links(pipeline_id)
+                        if str(item.get("id")) == case_link_id
+                    ),
+                    None,
+                )
+                if link is None:
+                    print(
+                        f"warning: ссылка защиты {case_link_id} не найдена в сервисе"
+                    )
+                else:
+                    updates, warnings = voice_pipelines.map_status(
+                        row,
+                        "case",
+                        link,
+                        _sessions(pipeline_id),
+                        now=now,
+                        criteria_ids=criteria_ids,
+                    )
+                    for item in warnings:
+                        print(f"warning: {item}")
+                    for col, value in updates.items():
+                        if str(row.get(col) or "") != str(value):
+                            row[col] = str(value)
+                            changed = True
+
+        if changed:
+            today = now.date().isoformat()
+            registry.write(clone / "assignments.csv", rows)
+
+            def mutate_status(c: Path) -> str:
+                fresh = registry.read(c / "assignments.csv")
+                for source in rows:
+                    target = registry.find(
+                        fresh,
+                        source.get("фио", ""),
+                        practice_display,
+                        int(source.get("попытка") or 1),
+                    )
+                    if target is None:
+                        continue
+                    for col in _STATUS_COLUMNS:
+                        target[col] = source.get(col, "")
+                registry.write(c / "assignments.csv", fresh)
+                return f"Статусы {practice_display} ({today})"
+
+            teacher_repo.push_with_retry(
+                url,
+                branch,
+                clone,
+                mutate_status,
+                commit_pathspecs=("assignments.csv",),
+                commit_body=teacher_repo.teacher_line,
+            )
+        else:
+            print("изменений нет")
+
+        orphans = _live_orphans(
+            voice_pipelines.find_orphans(
+                client, pipelines, rows, [item.name for item in students]
+            )
+        )
+        for item in orphans:
+            print(_orphan_text(item, uppercase=True))
+
+        print("ФИО | билет | статус | оценка | статус защиты | критерии")
+        for row in rows:
+            if (row.get("практика") or "").strip() != practice_display:
+                continue
+            ticket_score = (
+                (row.get("оценка_билета") or "").strip()
+                or (row.get("оценка_билета_черновик") or "").strip()
+                or "—"
+            )
+            case_score = (
+                (row.get("критерии_защиты") or "").strip()
+                or (row.get("критерии_защиты_черновик") or "").strip()
+                or "—"
+            )
+            print(
+                f"{row.get('фио', '')} | {(row.get('билет') or '').strip() or '—'} | "
+                f"{(row.get('статус_билета') or '').strip() or '—'} | {ticket_score} | "
+                f"{(row.get('статус_защиты') or '').strip() or '—'} | {case_score}"
+            )
+        return 0
+    except (voice_client.VoiceError, ConnectionError, TimeoutError) as exc:
+        print("ошибка: " + _voice_failure_text(client, cfg, exc), file=sys.stderr)
+        return 2
 
 
 def _git_tracked_paths(repo: Path) -> list[str] | None:
@@ -1470,7 +2176,7 @@ def _verify_privacy(args: argparse.Namespace, root: Path) -> int:
     return 0 if not problems else 1
 
 
-def cmd_verify(args: argparse.Namespace, root: Path) -> int:
+def cmd_verify(args: argparse.Namespace, root: Path, voice_factory=None) -> int:
     """`verify` фазы 3: список/конфиг, персональный слой, зеркало, экспорт — без записи."""
     if getattr(args, "privacy", False):
         # --- 6A (кодер D): тело verify --privacy ---
@@ -1548,6 +2254,55 @@ def cmd_verify(args: argparse.Namespace, root: Path) -> int:
     except Exception as exc:  # noqa: BLE001
         problems.append(f"_check_outputs: {exc}")
 
+    # --- 5A: осиротевшие ссылки (предупреждения; rc не меняют) ---
+    if not offline:
+        if cfg is not None and cfg.voice is not None:
+            try:
+                client = (
+                    voice_factory(cfg)
+                    if voice_factory is not None
+                    else voice_client.build_voice_client(cfg)
+                )
+                if isinstance(client, NoVoiceClient):
+                    print("voice не настроен — осиротевшие не проверяются")
+                else:
+                    try:
+                        spec, cards = _load_voice_practice(
+                            root, cfg.practice(PRACTICE_DISPLAY)
+                        )
+                        pipelines, missing = _voice_pipelines_from_cache_or_list(
+                            root, cfg, spec, cards, client
+                        )
+                        if missing:
+                            print("warning: пайплайны не заведены — выполните publish")
+                        students_for_voice = students_list.read(
+                            clone / "students_list.csv"
+                        )
+                        rows_for_voice = registry.read(
+                            clone / "assignments.csv"
+                        )
+                        orphans = _live_orphans(
+                            voice_pipelines.find_orphans(
+                                client,
+                                pipelines,
+                                rows_for_voice,
+                                [item.name for item in students_for_voice],
+                            )
+                        )
+                        for item in orphans:
+                            print(_orphan_text(item, uppercase=True))
+                    except Exception as exc:  # noqa: BLE001 — предупреждение, не отказ
+                        print(
+                            "warning: не удалось проверить осиротевшие: "
+                            + _one_line(exc)
+                        )
+            except Exception as exc:  # noqa: BLE001
+                print(
+                    "warning: не удалось проверить осиротевшие: " + _one_line(exc)
+                )
+        elif cfg is not None:
+            print("voice не настроен — осиротевшие не проверяются")
+
     for item in warnings:
         print(f"warning: {item}")
     for item in problems:
@@ -1580,8 +2335,12 @@ def build_parser() -> argparse.ArgumentParser:
     publish.add_argument("--student", action="append", default=None)
     publish.add_argument("--attempt", type=int, default=None)
     publish.add_argument("--dry-run", action="store_true")
+    publish.add_argument("--recreate-links", action="store_true",
+                         help="отозвать осиротевшие created/opened и выдать новые")
+    publish.add_argument("--draft-texts", action="store_true",
+                         help="разрешить билетные тексты в статусе draft (В-17)")
 
-    status = sub.add_parser("status", help="заглушка фазы 5A")
+    status = sub.add_parser("status", help="статусы и оценки из голосового сервиса (5A)")
     status.add_argument("--practice", default=PRACTICE_DISPLAY)
 
     verify = sub.add_parser("verify", help="проверки без записи (фаза 3; --privacy — фаза 6A)")
@@ -1591,16 +2350,12 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-STUB_MESSAGES = {
-    "status": "status: реализуется в фазе 5A",
-}
-
-
 def main(
     argv: list[str] | None = None,
     *,
     root: str | Path | None = None,
     builder=variants.run_build,
+    voice_factory=voice_client.build_voice_client,
 ) -> int:
     args = build_parser().parse_args(argv)
     root_path = Path(root) if root is not None else SOURCE_ROOT
@@ -1610,10 +2365,11 @@ def main(
         if args.command == "generate":
             return cmd_generate(args, root_path, builder)
         if args.command == "publish":
-            return cmd_publish(args, root_path, builder)
+            return cmd_publish(args, root_path, builder, voice_factory=voice_factory)
+        if args.command == "status":
+            return cmd_status(args, root_path, voice_factory=voice_factory)
         if args.command == "verify":
-            return cmd_verify(args, root_path)
-        print(STUB_MESSAGES[args.command])
+            return cmd_verify(args, root_path, voice_factory=voice_factory)
         return 2
     except (
         course_config.ConfigError,
@@ -1621,6 +2377,7 @@ def main(
         registry.RegistryError,
         teacher_repo.TeacherRepoError,
         variants.VariantError,
+        voice_client.VoiceError,
         OSError,
     ) as exc:
         print(f"ошибка: {_one_line(exc)}", file=sys.stderr)

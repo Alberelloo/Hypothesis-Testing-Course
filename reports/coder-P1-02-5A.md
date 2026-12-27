@@ -97,3 +97,75 @@
 
 - По п. 1: оставить `processing_text`/`assignment_text` в теле `create_pipeline` как есть (сервис игнорирует) и считать F5A-I8 «в теле запроса» выполненным, или нужна отдельная маппинг-задача под `student_texts`?
 - По п. 6: где в 5A-2 вызывать `probe_api_level()` и печатать warning про V1?
+
+---
+
+## Дополнение: 5A-2 — встраивание в CLI
+
+**Дата:** 2026-12-27. **База:** `4b069955` (5A-1). **Коммит:** `P1-02-5A-2: ссылки в publish (шаг 3/3a — push после каждой ссылки), --recreate-links и осиротевшие, status, verify`. Не push.
+**Файлы:** `site/generate_and_publish.py`, `tests/test_P1_02_publish.py`, `reports/coder-P1-02-5A.md` (это дополнение). Файлы 5A-1 (`voice_client.py`, `voice_pipelines.py`, `course_config.py`, `p1_02_fake_voice.py`, `contract.json`, `test_P1_02_voice.py`) не менялись. `_gate`, `_verify_privacy`, online-ветки 6A и `cmd_generate`/`cmd_setup` — без изменений.
+
+### Что сделано
+
+- **`cmd_publish(..., voice_factory=None)`** (из `main` приходит `voice_client.build_voice_client`). В шаге 3: `client = voice_factory(cfg)`; `NoVoiceClient` (в т. ч. инъекция тестов) → `notify()` один раз (для ticket/case/all), поведение фазы 4 сохранено; ссылки в `_apply_publish_change` больше не создаются.
+- **Шаг 3 (голос):** `_load_voice_practice(root, practice_cfg)` читает `pipeline.json` и карточки из `root`, если там есть `docs/design/voice-defense/pipelines`, иначе из `SOURCE_ROOT` (skeleton — из `practice-kit/cases/<case_id>/case.toml`, fallback — по префиксу `case_id`; карточки — с fallback на `SOURCE_ROOT`). Билетный статус `!= "approved"` и нет `--draft-texts` → rc 2 `«билетные тексты не согласованы (pipeline.json.ticket.status = draft, В-17); согласуйте или запустите с --draft-texts»` **до любого POST/git** (D5A-8/F5A-I10). С `--draft-texts` — громкий warning, выдача идёт. `component=case` от `ticket.status` не зависит.
+- **`ensure_pipelines`:** для `ticket`/`all` передаются kinds `("ticket","case")` → **31 пайплайн** (как в TC5A-1), для `case` — только `("case",)` (1 пайплайн; черновые билетные тексты в сервис не шлём). `cache_path = root/.course-tools/teacher.json`.
+- **Осиротевшие (D5A-10):** после ensure — `find_orphans` по реестру и ФИО списка; `revoked`-ссылки фильтруются (`_live_orphans`), иначе после `--recreate-links` они вечно считались бы осиротевшими. Без `--recreate-links` → rc 2, строки `осиротевшая ссылка: ФИО, link_id, статус — publish --recreate-links или отзовите в админке`, ни одного POST. С флагом — `revoke_link` для `created`/`opened`; `in_progress`/`completed`/иной статус или `voice_revoke_conflict` → rc 2 с перечнем для админки. Успешный revoke печатает `осиротевшая ссылка отозвана: …`.
+- **D5A-2:** из `_apply_publish_change(clone, args, practice_display, component)` убран `client` и создание ссылок; функция пишет время/`опубликовано_*`, реестр и рендерит README. Новый `_render_readmes(clone, args, practice_display)` (повторный рендер после ссылок; `_apply_publish_change` тоже зовёт его в конце). `mutate_teacher` вызывает `_apply_publish_change` без сервиса — голосовых вызовов в mutate нет (F5A-I11).
+- **Шаг 3/3a — `_issue_links(...)`:** цель — строки скоупа с пустой `ссылка_билета`/`ссылка_защиты` и заполненным `окно_билета_по`/`дедлайн_кейса`. `expires_at` = `datetime.fromisoformat(окно_билета_по | дедлайн_кейса)` (смещение сохраняется — F5A-I4). `client.create_link(pipeline_id, student_label=ФИО, expires_at)` — одна попытка; `VoiceError(kind="unknown")` → rc 2 «исход создания ссылки неизвестен…»; иной `VoiceError`/`ConnectionError` → rc 2 `сервис голосовой защиты недоступен (<base_url>): …`. После успеха: `ссылка_<kind>`, `id_ссылки_<kind>`, `опубликовано_<kind>` (если пусто) → `registry.write` → `push_with_retry(..., commit_pathspecs=("assignments.csv",), сообщение «Выдача П1: ссылки (дата)»)`. Печать: `ссылка билета|защиты: создана (id_ссылки_… = …)`; URL в консоль не выводится (в сводке только `…/i/****`). `TeacherRepoError` при push → rc 1 «ссылка создана (id_…), реестр не запушен — повторите publish».
+- **`mutate_link`** после non-ff пишет поля ссылки из памяти в свежий клон; перед этим идемпотентно вызывает `_apply_publish_change` (окна/дедлайны/`опубликовано_*` из отклонённого коммита иначе терялись бы на свежем клоне).
+- **Шаг 6:** после ссылок — `_render_readmes(...)`; затем прежние `_check_personal` → `push_with_retry` (Teacher, `assignments.csv`+`students`) → зеркало → проверки. Сводка: для голосового режима последняя колонка `ссылки выданы: билет …/i/****` / `— (ссылок нет)`; для NoVoice — прежняя `— (voice не настроен)`.
+- **`status [--practice П1]`** — `cmd_status(args, root, voice_factory=None)`: без клона Teacher → rc 2 «нет клона Teacher…»; `cfg.voice is None` или `NoVoiceClient` → rc 2 «voice не настроен — статусы недоступны». `ensure_pipelines` **не вызывается**: pipelines из кэша `teacher.json["voice_pipelines"]`; кэша нет/неполный → `client.list_pipelines()` (GET) по ожидаемым именам; отсутствующие → warning `пайплайны не заведены — выполните publish`. `list_links`/`list_sessions` кэшируются на запуск; `map_status` для ticket/case (case `criteria_ids` из `pipeline.json.case.verifier_model.criteria`); меняются только `_STATUS_COLUMNS` (`статус_билета, оценка_билета_черновик, оценка_билета, статус_защиты, критерии_защиты_черновик, критерии_защиты`). Изменения → `registry.write` → `push_with_retry` `«Статусы П1 (дата)»` (`commit_pathspecs=("assignments.csv",)`); нет изменений → `«изменений нет»`, коммита нет. После — таблица осиротевших (`ПРЕДУПРЕЖДЕНИЕ: осиротевшая ссылка: …`) и сводная таблица `ФИО | билет | статус | оценка | статус защиты | критерии`. Сетевая ошибка (`VoiceError`/`ConnectionError`/`TimeoutError`) до записи → rc 2, реестр не тронут.
+- **`verify`:** после существующих проверок (лоток `cmd_verify`, не `--privacy`): при `[voice]` и не `--offline` — `find_orphans` (кэш/`list_pipelines`, без POST) → строки `ПРЕДУПРЕЖДЕНИЕ: осиротевшая ссылка: ФИО, link_id, статус — publish --recreate-links или отзовите в админке`; rc не меняют. Ошибка/сеть в этом блоке → `warning: не удалось проверить осиротевшие: …` (rc не меняется). Без `[voice]` — строка `voice не настроен — осиротевшие не проверяются`. `verify --privacy` не тронут (блок не выполняется).
+- **`--recreate-links`, `--draft-texts`** — новые флаги `publish`; `main(..., voice_factory=voice_client.build_voice_client)`; `except voice_client.VoiceError` → одна строка rc 2; `status` маршрутизируется в `cmd_status`, заглушка/`STUB_MESSAGES` удалены.
+- **dry-run** (`_publish_dry_run`): при `cfg.voice is not None` и `component != materials` печатает `ссылки: будут созданы — N (ticket|case)` (N — строки скоупа без ссылки, с учётом row None), `пайплайны: найдено в кэше F из T, будет создано T-F` (T — ожидаемые имена; для ticket учитывается case-пайплайн, как в publish), warning о draft-статусе. Сервис не вызывается, сеть/POST нет.
+
+### Тесты 5A-2 (добавлены в `tests/test_P1_02_publish.py`, 10 тестов)
+
+`PublishWorld` теперь получает `voice_factory` (по умолчанию `lambda cfg: NoVoiceClient()` — легаси F2/F3/F4/F6A-тесты не ходят в сервис; флаг `voice_section=False` убирает `[voice]` из конфига для проверки «voice не настроен»); `publish`/`publish_component`/`verify`/новый `status` передают фабрику в `GP.main`. Прежний тест-заглушка `status` заменён на проверку `status` без клона Teacher → rc 2.
+
+| Тест | Инвариант/кейс |
+|---|---|
+| `test_tc5a_1_publish_ticket_creates_links_and_is_idempotent` | TC5A-1; F5A-I1/I2/I3: 31 пайплайн, 3 ссылки, 3 push «Выдача П1: ссылки», README с URL (ровно один `/i/`), зеркало, `verify --privacy` rc 0, повтор → 0 POST/0 коммитов, токена в выводе нет, `…/i/****` |
+| `test_tc5a_2_orphan_refusal_and_recreate_links` | TC5A-2; F5A-I2: сбой `registry.write` после POST → осиротевшая; без флага rc 2/0 POST; с `--recreate-links` → revoke, новая ссылка/новый id/README; повтор не считает revoked осиротевшей |
+| `test_tc5a_3_status_maps_sessions_and_is_idempotent` | TC5A-3; F5A-I6: draft/finalized/revoked ticket, finalized/draft case-критерии; diff только разрешённые колонки; commit «Статусы П1 (…)»; повтор → «изменений нет» без коммита; `fake.posts` не растёт |
+| `test_tc5a_4_connection_error_on_login_refuses_publish` | TC5A-4; F5A-I7: `fail_connection` → rc 2 «сервис голосовой защиты недоступен (https://voice.example)», 0 коммитов, 0 ссылок |
+| `test_tc5a_5_second_link_500_first_committed_retry_creates_rest` | TC5A-5/N11: 2-я ссылка 500 → 1-я в реестре/запушена, rc 2; повтор создаёт только 2-ю и 3-ю (6 всего) |
+| `test_tc5a_6_draft_ticket_texts_require_flag` | TC5A-6; F5A-I10: draft без флага rc 2 до POST/git (текст В-17), `--draft-texts` → 0; case при draft без флага; approved-копия pipeline.json во временном `root` → выдача без флага |
+| `test_tc5a_7_non_fast_forward_retry_does_not_duplicate_links` | TC5A-7; F5A-I11: чужой коммит в Teacher между коммитом и push → push отклонён/свежий клон, mutate повторяется, `create_link` ровно 3, ссылок 3, чужой коммит в истории |
+| `test_f5a_i4_expires_at_from_row` | F5A-I4: `expires_at` каждого create_link = `окно_билета_по`/`дедлайн_кейса` строки (ISO со смещением) |
+| `test_tc5a_verify_warns_orphans_and_no_voice_line` | verify: осиротевшая — `ПРЕДУПРЕЖДЕНИЕ:` (rc 0), его id в выводе; без `[voice]` — строка «voice не настроен — осиротевшие не проверяются», `status` → rc 2 |
+| `test_tc5a_dry_run_reports_voice_plan_without_network` | dry-run: `ссылки: будут созданы — 3 (ticket)`, `пайплайны: найдено в кэше 0 из 31, будет создано 31`; после publish — 0/31 и `найдено 31 из 31`; сокеты заблокированы, voice_factory не вызывается |
+
+### Результаты 5A-2
+
+- `pytest tests/test_P1_02_publish.py -k "tc5a or f5a_i4" -q` → первый прогон **9 passed, 1 failed** (`test_tc5a_7`: non-ff после свежего клона терял окна, т. к. mutate_link писал только поля ссылки). Исправлено в `mutate_link` (вызов `_apply_publish_change` перед записью ссылки). После исправления `test_tc5a_7...` → **1 passed**; остальные 9 уже были зелёными (итого 10 целевых зелёные по отдельности/в первом прогоне).
+- Полный быстрый прогон `tests/test_P1_02_*.py -m "not slow"` запущен фоном (лог `reports-local/p1-02-5a2-fast.log`) — на момент коммита ещё шёл; по указанию lead полные/реальные TC5A — тестеру.
+- Реальные TC5A (реальные сборки/клоны) — не запускал (по брифу — тестер T5A).
+
+### Отклонения / решения 5A-2
+
+1. **`ensure_pipelines` для `ticket` заводит и case-пайплайн (31 вместо «ticket: 30» из строки 123 брифа).** Причина: TC5A-1 явно ожидает «31 пайплайн»; так `ticket` и `all` дают 31, `case` — только case (черновые билетные тексты не уходят в сервис). Если архитектор хочет ticket→30, достаточно убрать ветку `ensure_kinds = ("ticket","case")` в `cmd_publish`.
+2. **`mutate_link` вызывает `_apply_publish_change`** перед записью полей ссылки — иначе после non-ff свежий клон не имел незапушенных окон/дедлайнов/`опубликовано_*` (шаг 4) и следующие ссылки пропускались. Голосовых вызовов в mutate нет (F5A-I11 сохранён).
+3. **`_live_orphans` фильтрует `status == "revoked"`** (все три команды: publish/status/verify). Без этого отозванная через `--recreate-links` ссылка навсегда оставалась бы «осиротевшей» (в реестре её id нет).
+4. **`_publish_dry_run` изменён** (в списке «нельзя трогать» брифа 5A-2), потому что бриф прямо требует строки dry-run; изменён только хвост: при голосовом конфиге вызывается `_print_voice_dry_run` (локальное чтение, без сети). Материалы/без `[voice]` — прежнее поведение.
+5. **`cmd_verify`** получил `voice_factory` и блок осиротевших после существующих проверок; `_verify_privacy` не тронут. При `--offline` блок не выполняется.
+6. **`cmd_status`:** при отсутствии клона Teacher — rc 2 «нет клона Teacher…» (проверка раньше «voice не настроен»); при наличии клона без `[voice]` — rc 2 «voice не настроен — статусы недоступны». `status` не пишет кэш пайплайнов. Имени `--student` у `status` нет (по брифу).
+7. **`PublishWorld.voice_factory` по умолчанию → `NoVoiceClient`** — иначе легаси F4-тесты с шаблонным `[voice]` пошли бы в сеть/упали на draft-текстах; их утверждения не менялись. Новый флаг `voice_section=False` — для проверки отсутствия `[voice]`.
+8. **`status` коммит:** «Статусы П1 (дата)»; при non-ff `mutate_status` переносит из памяти только 6 статусных колонок.
+9. `voice_enabled` определяется как `not isinstance(client, NoVoiceClient)` (а не `cfg.voice is not None`), чтобы инъекция `NoVoiceClient` в тестах/вызовах работала как «voice не настроен».
+10. В `cmd_publish` для `case`-only `ensure_kinds = ("case",)`, `pipelines.ticket` пуст → `find_orphans` билетные пайплайны не сканирует (сканируется case). Для `ticket`/`all` — оба.
+11. `status` выводит таблицу даже при «изменений нет»; `verify`-предупреждения не увеличивают счётчик `warnings:` (печатаются отдельными строками `ПРЕДУПРЕЖДЕНИЕ:`).
+
+### Вопросы 5A-2
+
+- П. 1 (ticket→31 vs 30) — оставить 31 под TC5A-1 или вернуть 30?
+- П. 4 — подтвердить правку `_publish_dry_run` (требование строк dry-run противоречит списку «нельзя трогать»).
+
+### Дополнение после регрессионной проверки (тот же коммит, amend)
+
+- **6A-гейт добавлен в `cmd_status`** (после чтения конфига, до голосовых вызовов): Teacher не private → rc 2 с «репозиторий преподавателя должен быть приватным…» (F6A-I1 «отказ на любой команде» распространяется и на новую `status`). Без этого `status` при public Teacher уходил в voice-клиент.
+- **Устаревшие тесты-заглушки status** (обновлены минимально, по той же причине, что и тест C в 6A):
+  - `tests/test_P1_02_privacy.py::test_f6a_i1_cli_teacher_public_refused_for_every_command` — вместо строки «фазе 5A» ждёт privacy-отказ `status` (`репозиторий преподавателя должен быть приватным`); rc 2 сохранён.
+  - `tests/test_P1_02_generate.py::test_status_stub_and_publish_requires_component` → `test_status_without_clone_and_publish_requires_component`: `status` с root без клона Teacher → rc 2 «нет клона Teacher» (вместо старого текста заглушки); вторая часть (publish без `--component`) без изменений.
+- Прогон быстрых файлов `contracts, kit_seed, tickets_v2, voice, windows, privacy` до фикса: **182 passed, 1 failed** (тот самый privacy-тест); после фикса точечно `privacy::test_f6a_i1…` → **1 passed**, `generate::test_status_without_clone…` → **1 passed**. Незавершённый полный прогон до фикса показывал 2 F — оба соответствуют этим двум устаревшим тестам. Полный/реальный прогон после фикса, по указанию lead, — тестеру.

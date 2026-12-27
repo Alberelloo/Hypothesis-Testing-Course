@@ -767,7 +767,9 @@ def test_f6a_i1_cli_teacher_public_refused_for_every_command(
 
     assert CLI_GP.main(["status"], root=world.root) == 2
     captured = capsys.readouterr()
-    assert "фазе 5A" in captured.out + captured.err
+    assert "репозиторий преподавателя должен быть приватным" in (
+        captured.out + captured.err
+    )
     assert _head_or_none(world.teacher_bare) == teacher_head
 
     assert CLI_GP.main(["verify"], root=world.root) == 2
