@@ -1,0 +1,37 @@
+# Конфигурация запуска курса. Редактирует преподаватель; secret не трогать.
+schema = "course-config/1"
+course = "aith2027"                 # для имён assignment_id и пайплайнов
+timezone = "Europe/Moscow"
+
+[repositories]
+teacher = "https://github.com/Alberelloo/Design_and_Analysis_of_Experiments-AITH-2027-Teacher-version.git"
+student = "https://github.com/Alberelloo/Design_and_Analysis_of_Experiments-AITH-2027.git"
+
+[privacy]
+# true — только на тестовый период, пока student-репозиторий публичный (решение заказчика).
+# Перед реальным потоком: сделать репозиторий приватным и поставить false.
+allow_public_student_repo = true
+
+[seeds]
+secret = ""                        # генерируется командой setup; не редактировать и никому не показывать
+max_start_tries = 40               # сколько стартов seed пробуем на одного студента
+
+[[practice]]
+id = "П1"
+case_id = "p1-clt-delta-ecom"        # id кейса из practice-kit/cases/; ключ назван case_id, потому что [practice.case] — таблица сроков
+version = 1
+tickets = 30
+
+  [practice.ticket]
+  window_start = "2027-01-16T10:00:00"   # местное время (timezone); окно билета открывается
+  window_minutes = 10
+
+  [practice.case]
+  issue_at = "2027-01-16T10:20:00"       # момент выдачи кейса
+  deadline_hours = 8                     # deadline = min(23:59:59 дня выдачи, issue_at + 8 ч)
+
+[voice]
+base_url = "https://voice.example"
+api_level = "auto"                 # auto | v0 | v1
+admin_user_env = "VOICE_ADMIN_USER"
+admin_password_env = "VOICE_ADMIN_PASSWORD"

@@ -57,10 +57,12 @@
 - Новый `tests/test_P1_02_kit_seed.py` (5 тестов): канонические SHA из `tests/p1_02_baseline.py`; изоляция
   `--seed 5100` (все файлы равны сборке без `--seed`, манифест отличается только `seed_override`); F1-I2 старый
   free-start через CLI; F1-I9 — при `--seed 5103` отличаются numbers/truth/3 CSV, `plan.json` равен каноническому.
-- Новый `tests/test_P1_02_tickets_v2.py` (4 теста): F1-I3 (схема `/2`, 30 карточек, hints, якоря 0/5/10, нет
+- Новый `tests/test_P1_02_tickets_v2.py` (6 тестов): F1-I3 (схема `/2`, 30 карточек, hints, якоря 0/5/10, нет
   `followup`; все 30 `question` и три `text` дословно = `/1`; `hints[0]` = префикс + бывший followup);
   рендер tickets.md (`| 10 |` × 30, «Подсказки экзаменатору» × 30); F1-I4 — пять негативных контролей валидатора
-  (29 карточек, `followup`, `level = 1`, пустой `hints`, дубль id), каждый с путём `tickets.toml` и причиной.
+  (29 карточек, `followup`, `level = 1`, пустой `hints`, дубль id), каждый с путём `tickets.toml` и причиной;
+  два теста A3: шкала билета словами в T/I/SUB и отсутствие «0/1/2»/«0–2»/«0-2»; примечание, шаблоны Teacher,
+  §1A.2 и неизменность формулы.
 - Новый `tests/p1_02_baseline.py` (только константы): `CANONICAL_TEACHER_NB_SHA256`, `CANONICAL_STUDENT_NB_SHA256`,
   `CANONICAL_NUMBERS_SHA256`, `CANONICAL_SEED = 5100`, `SEED_FREE_START = 5103` (5103 собирается — подбирать не пришлось).
 - Новый `tests/p1_02_build_compare.py` — модуль-помощник (не pytest) для тестера T1: сравнение с baseline T0 по
@@ -99,9 +101,10 @@
 |---|---|
 | `python -X utf8 -m practice_kit validate --all --strict` | rc 0: 7/7 `OK`, «ошибок — 0, предупреждений — 0; --strict: предупреждения считаются ошибками» |
 | `python -X utf8 site/build_site.py` | rc 0; хвост: `lessons: 24`, `playbook pages: 5`, `bank pages: 9`, `env: lessons 24, slides 503` |
-| `pytest tests/test_ENV34c_p1.py tests/test_P1_01_tickets.py tests/test_P1_02_kit_seed.py tests/test_P1_02_tickets_v2.py -q` | **45 passed in 32.73s** (28 + 8 + 5 + 4) |
+| `pytest tests/test_ENV34c_p1.py tests/test_P1_01_tickets.py tests/test_P1_02_kit_seed.py tests/test_P1_02_tickets_v2.py -q` | **47 passed in 56.78s** (28 + 8 + 5 + 6); время с параллельным прогоном соседнего кодера |
 | `pytest -m "not slow"` | см. раздел «Полный быстрый прогон» ниже |
 | `tickets.md` сборки (`practice-kit/out/p1-02-v2-canonical-a/tickets.md`) | «| 10 |» — **30**, «Подсказки экзаменатору» — **30**, «| Балл | Критерий |» — **30**, «| 0 |» — 30, «| 5 |» — 30 |
+| `pytest tests/test_ENV34a.py -q -m "not slow"` | **91 passed, 1 deselected** in 32.30s |
 
 ### Сборки и baseline v2
 

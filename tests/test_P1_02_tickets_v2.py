@@ -136,3 +136,48 @@ def test_f1_i4_validator_red_on_broken_tickets(tmp_path):
         hits = [i for i in report.errors if "tickets.toml" in i.path and needle in i.reason]
         assert hits, (name, needle, [(i.path, i.reason) for i in report.errors])
         assert hits[0].path.endswith("tickets.toml"), (name, hits[0].path)
+
+
+# ---------------------------------------------------------------- A3: тексты П1 о шкале билета
+TEXT_FILES = {name: SKEL / "text" / f"{name}.md" for name in ("T", "I", "SUB")}
+ASSESSMENT = SKEL / "assessment.md"
+TEMPLATES = ROOT / "site" / "version_export" / "teacher"
+ARCHITECTURE = ROOT / "docs" / "design" / "product-architecture.md"
+NOTE = ("Билет: сырой балл 0–10 хранится в реестре; переход к `T ∈ {0,1,2}` для формулы — отдельная задача "
+        "(до её решения `T` автоматически не вычисляется)")
+
+
+def test_a3_texts_ticket_scale_is_zero_to_ten_and_old_scale_gone():
+    """A3/P1: в T/I/SUB шкала билета — от нуля до десяти; «0/1/2»/«0–2»/«0-2» про билет не осталось."""
+    for name, path in TEXT_FILES.items():
+        text = path.read_text(encoding="utf-8")
+        assert "от нуля до десяти" in text, name
+        assert "каждый по шкале «не достигнут / частично / достигнут»" not in text, name
+        for bad in ("0/1/2", "0–2", "0-2"):
+            assert bad not in text, (name, bad)
+        for tok, value, _line in S.number_tokens(text):
+            assert value in (0.001, 0.05, 0.95, 1.0, 2.0) or tok in S.ORG_CONSTANTS, (name, tok)
+    # шкалы кейса и голоса не тронуты: «не достигнут / частично / достигнут» осталась там, где про кейс/голос
+    assert "не достигнут / частично / достигнут" in TEXT_FILES["I"].read_text(encoding="utf-8")
+    assert "не достигнут / частично / достигнут" in TEXT_FILES["SUB"].read_text(encoding="utf-8")
+
+
+def test_a3_assessment_templates_and_architecture_note():
+    """A3: примечание о сыром балле 0–10 — в assessment.md, обоих шаблонах Teacher и §1A.2; формула не изменена."""
+    assess = ASSESSMENT.read_text(encoding="utf-8")
+    assert NOTE in assess
+    assert "0–10 (от нуля до десяти)" in assess
+    assert "S = 5·T + 22.5·C + 22.5·V" in assess and "T, C, V ∈ {0, 1, 2}" in assess
+    assert "0/1/2" not in assess
+    for rel in ("tickets/README.md", "assessment/README.md"):
+        text = (TEMPLATES / rel).read_text(encoding="utf-8")
+        assert NOTE in text, rel
+        assert "0–10 (от нуля до десяти)" in text, rel
+    tickets_readme = (TEMPLATES / "tickets" / "README.md").read_text(encoding="utf-8")
+    assert "practice-tickets/2" in tickets_readme and "practice-tickets/1" not in tickets_readme
+    assert "hints" in tickets_readme and "0 / 5 / 10" in tickets_readme
+    arch = ARCHITECTURE.read_text(encoding="utf-8")
+    section = arch.split("### 1A.2.", 1)[1].split("\n### ", 1)[0]
+    assert "0–10" in section and "от нуля до десяти" in section
+    assert "specs/P1-02.md" in section and "§2.6" in section
+    assert "сырой балл 0–10 хранится в реестре" in section

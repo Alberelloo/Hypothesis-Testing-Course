@@ -55,6 +55,9 @@ pytest-of-Ivano/
 /practice-kit/out/
 /practice-kit/**/__pycache__/
 
+# Локальное состояние скрипта преподавателя (P1-02): work/, teacher.json — не артефакты курса
+.course-tools/
+
 # Пип и pytest, писавшие в каталог репозитория (ENV-49): временные каталоги, не артефакты курса
 /pip-*/
 /pytest-cache-files-*/
