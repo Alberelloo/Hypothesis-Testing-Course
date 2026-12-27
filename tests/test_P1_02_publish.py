@@ -10,12 +10,15 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
 import sys
 import tempfile
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -27,6 +30,8 @@ GP = FB.GP
 PV = FB.load_site_module("publish_versions")
 BV = FB.load_site_module("build_versions")
 TR = FB.TR
+W = FB.load_site_module("windows")
+SR = FB.load_site_module("student_readme")
 
 TEACHER_URL = "https://github.com/Alberelloo/Design_and_Analysis_of_Experiments-AITH-2027-Teacher-version.git"
 STUDENT_URL = "https://github.com/Alberelloo/Design_and_Analysis_of_Experiments-AITH-2027.git"
@@ -177,6 +182,16 @@ class PublishWorld:
         return GP.main(
             ["publish", "--component", "materials"], root=self.root, builder=self.builder
         )
+
+    def publish_component(self, component: str, *extra: str) -> int:
+        return GP.main(
+            ["publish", "--component", component, *extra],
+            root=self.root,
+            builder=self.builder,
+        )
+
+    def generate_args(self, *extra: str) -> int:
+        return GP.main(["generate", *extra], root=self.root, builder=self.builder)
 
     def verify(self, *extra: str) -> int:
         return GP.main(["verify", *extra], root=self.root)
@@ -594,3 +609,371 @@ def test_verify_privacy_is_implemented_and_status_is_still_stub(tmp_path, capsys
     assert GP.main(["status"], root=root) == 2
     out = capsys.readouterr().out
     assert "фазе 5A" in out
+
+# ---------------------------------------------------------------------------
+# Фаза 4: README, окна/дедлайны, компоненты, попытки
+# ---------------------------------------------------------------------------
+
+
+def _commit_registry_edit(world: PublishWorld, mutate, message: str = "правка реестра") -> None:
+    rows = world.rows()
+    mutate(rows)
+    tmp = world.base / "_assignments_edit.csv"
+    FB.RG.write(tmp, rows)
+    payload = tmp.read_bytes()
+    if payload == _blob_bytes(world.teacher_bare, "assignments.csv"):
+        return
+    _commit_to_bare(world.teacher_bare, {"assignments.csv": payload}, message)
+
+
+def _change_config(world: PublishWorld, old: str, new: str) -> None:
+    raw = _blob_bytes(world.teacher_bare, "course_config.toml").decode("utf-8")
+    assert old in raw, old
+    _commit_to_bare(
+        world.teacher_bare,
+        {"course_config.toml": raw.replace(old, new, 1).encode("utf-8")},
+        "правка конфига",
+    )
+
+
+def _add_student_to_list(world: PublishWorld, name: str) -> None:
+    raw = _blob_bytes(world.teacher_bare, "students_list.csv").decode("utf-8-sig")
+    updated = raw.rstrip("\n") + f"\n{name},АИТ-271,\n"
+    _commit_to_bare(
+        world.teacher_bare,
+        {"students_list.csv": updated.encode("utf-8-sig")},
+        "добавлен студент",
+    )
+
+
+def test_tc4_1_publish_all_renders_readme_and_placeholders(tmp_path, capsys):
+    """TC4-1/F4-I1/F4-I2: all → 3 README, окна из конфига, заглушки ссылок, verify 0."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    assert world.generate() == 0
+    # generate README не пишет (F2-I6 / F4-I8)
+    for name in FB.DEFAULT_NAMES:
+        assert not (world.tclone / "students" / name / "README.md").exists()
+        assert f"students/{name}/README.md" not in _blob_paths(world.teacher_bare, "students")
+    capsys.readouterr()
+
+    assert world.publish_component("all") == 0
+    out = capsys.readouterr().out
+    assert "voice не настроен — ссылки не создаются" in out
+    assert "билеты и кейсы опубликованы: 3 студентов" in out
+    rows = world.rows()
+    assert len(rows) == 3
+    for row in rows:
+        name = row["фио"]
+        text_bytes = _blob_bytes(world.student_bare, f"students/{name}/README.md")
+        assert text_bytes == _blob_bytes(world.teacher_bare, f"students/{name}/README.md")
+        text = text_bytes.decode("utf-8")
+        assert SR.PLACEHOLDER_TICKET_URL in text
+        assert SR.PLACEHOLDER_CASE_URL in text
+        start = datetime.fromisoformat(row["окно_билета_с"])
+        end = datetime.fromisoformat(row["окно_билета_по"])
+        deadline = datetime.fromisoformat(row["дедлайн_кейса"])
+        assert f"с {W.fmt_readme(start)} по {W.fmt_readme(end)} (≈10 мин)" in text
+        assert W.fmt_readme(deadline) in text
+        assert row["опубликовано_билет"] and row["опубликовано_кейс"]
+        assert row["окно_билета_с"] == row["окно_билета_с"].strip()
+        for bad in ("solution", "truth", "рубрика", "seed"):
+            assert bad not in text.lower(), bad
+        assert not re.search(r"p1-\d+", text)
+    assert world.verify() == 0
+
+
+def test_tc4_2_case_ignores_ticket_status(tmp_path):
+    """TC4-2/F4-I5: case выполняется при 4 статусах билета; раздел 1 не меняется."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    assert world.generate() == 0
+    first_readme = None
+    for status in ("", "истекло", "завершено", "отозвано"):
+        def set_status(rows, value=status):
+            for row in rows:
+                row["статус_билета"] = value
+        _commit_registry_edit(world, set_status, f"статус билета {status or 'пусто'}")
+        assert world.publish_component("case") == 0
+        rows = world.rows()
+        for row in rows:
+            assert row["статус_билета"] == status
+            assert row["окно_билета_с"] == "" and row["окно_билета_по"] == ""
+            assert row["опубликовано_билет"] == ""
+            assert row["дедлайн_кейса"] and row["опубликовано_кейс"]
+        name = rows[0]["фио"]
+        readme = _blob_bytes(world.student_bare, f"students/{name}/README.md")
+        assert SR.PLACEHOLDER_TICKET_WINDOW.encode("utf-8") in readme
+        assert SR.PLACEHOLDER_TICKET_URL.encode("utf-8") in readme
+        if first_readme is None:
+            first_readme = readme
+        else:
+            assert readme == first_readme, "status билета не должен влиять на README case"
+    assert world.verify() == 0
+
+
+def test_tc4_3_attempt_two_new_variant_ticket_folder_and_readme(tmp_path):
+    """TC4-3/TC4-7/F4-I6: --attempt 2 — новый вариант/билет, строка 1 та же, папка = попытка 2."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    assert world.generate() == 0
+    name = FB.DEFAULT_NAMES[0]
+    old_rows = [dict(row) for row in world.rows()]
+    old_row = next(row for row in old_rows if row["фио"] == name)
+    assert world.publish_component(
+        "all", "--student", name, "--attempt", "2"
+    ) == 0
+    rows = world.rows()
+    assert len(rows) == len(old_rows) + 1
+    assert [dict(row) for row in rows[: len(old_rows)]] == old_rows
+    new_row = next(row for row in rows if row["фио"] == name and row["попытка"] == "2")
+    assert new_row["вариант"] != old_row["вариант"]
+    assert new_row["билет"] != old_row["билет"]
+    old_variants = {row["вариант"] for row in old_rows}
+    assert new_row["вариант"] not in old_variants
+    assert len([d for d in (world.tclone / "solutions").iterdir() if d.is_dir()]) == 4
+    # данные папки = variant2, а README — рендер строки попытки 2
+    for fname in ("assignments.csv", "sessions.csv", "orders.csv", "plan.json"):
+        folder_file = world.tclone / "students" / name / "data" / fname
+        sol_file = world.tclone / "solutions" / new_row["вариант"] / "data" / fname
+        assert folder_file.read_bytes() == sol_file.read_bytes(), fname
+    cfg = FB.CC.load(world.tclone / "course_config.toml")
+    expected = SR.render(new_row, practice=cfg.practice("П1"), tz=cfg.zone())
+    assert _blob_bytes(world.student_bare, f"students/{name}/README.md") == expected.encode("utf-8")
+    assert world.verify() == 0
+
+
+def test_tc4_7_attempt_validation_is_before_writes(tmp_path, capsys):
+    """TC4-7: --attempt 2 без --student и --attempt 3 при последней 1 → rc 2, ничего не записано."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    assert world.generate() == 0
+    name = FB.DEFAULT_NAMES[0]
+    teacher_head = _head(world.teacher_bare)
+    student_head = _head(world.student_bare)
+    teacher_count = _commit_count(world.teacher_bare)
+    rows_before = [dict(row) for row in world.rows()]
+    capsys.readouterr()
+
+    assert world.publish_component("all", "--attempt", "2") == 2
+    captured = capsys.readouterr()
+    out = captured.out + captured.err
+    assert "попытка 2 требует --student" in out
+    assert world.publish_component(
+        "all", "--student", name, "--attempt", "3"
+    ) == 2
+    captured = capsys.readouterr()
+    out = captured.out + captured.err
+    assert "попытка 3 невозможна: последняя попытка 1" in out
+    assert "пересдача — --attempt 2" in out
+    assert _head(world.teacher_bare) == teacher_head
+    assert _head(world.student_bare) == student_head
+    assert _commit_count(world.teacher_bare) == teacher_count
+    assert [dict(row) for row in world.rows()] == rows_before
+
+
+def test_tc4_7_ticket_collision_retry_and_failed_new_attempt(tmp_path, monkeypatch):
+    """TC4-7: HMAC-совпадение билета → retry k; неудачная попытка 2 → строки нет, папка цела."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    assert world.generate() == 0
+    name = FB.DEFAULT_NAMES[0]
+    old_row = next(row for row in world.rows() if row["фио"] == name)
+    old_ticket = old_row["билет"]
+    original = FB.VR.ticket_for
+    calls = []
+
+    def forced_collision(secret, student_ref, attempt=1, n_tickets=30, *, retry=0):
+        calls.append((attempt, retry))
+        if attempt == 2 and retry == 0:
+            return old_ticket
+        return original(secret, student_ref, attempt, n_tickets, retry=retry)
+
+    monkeypatch.setattr(FB.VR, "ticket_for", forced_collision)
+    assert world.generate_args("--student", name, "--attempt", "2") == 0
+    rows = world.rows()
+    new_row = next(row for row in rows if row["фио"] == name and row["попытка"] == "2")
+    assert new_row["билет"] != old_ticket
+    assert (2, 2) in calls, "при совпадении должен быть retry k=2"
+    assert world.publish_component("materials") == 0
+    assert world.verify() == 0
+    monkeypatch.setattr(FB.VR, "ticket_for", original)
+
+    # Неудачная новая попытка: отдельный мир, строки нет, папка не тронута, rc 1.
+    other = PublishWorld(tmp_path / "w2", with_ci=True)
+    assert other.generate() == 0
+    assert other.publish() == 0
+    other_name = FB.DEFAULT_NAMES[0]
+    folder_before = FB._tree_bytes(other.tclone / "students" / other_name)
+    teacher_head = _head(other.teacher_bare)
+    other.builder = FB.FakeBuilder(fail_all=True)
+    assert other.publish_component(
+        "all", "--student", other_name, "--attempt", "2"
+    ) == 1
+    assert [row["попытка"] for row in other.rows() if row["фио"] == other_name] == ["1"]
+    assert FB._tree_bytes(other.tclone / "students" / other_name) == folder_before
+    assert _head(other.teacher_bare) == teacher_head
+    assert other.verify() == 0
+
+
+def test_tc4_4_8_config_conflict_atomic_and_new_student_group(tmp_path, capsys):
+    """TC4-4/TC4-8/F4-I4/I9: смена окна после выдачи → rc 2 без записи; новый --student — успех."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    assert world.generate() == 0
+    assert world.publish_component("all") == 0
+    old_rows = [dict(row) for row in world.rows()]
+
+    _change_config(world, "window_start = \"2027-01-16T10:00:00\"", "window_start = \"2027-01-17T10:00:00\"")
+    teacher_head = _head(world.teacher_bare)
+    student_head = _head(world.student_bare)
+    teacher_count = _commit_count(world.teacher_bare)
+    student_count = _commit_count(world.student_bare)
+    capsys.readouterr()
+    assert world.publish_component("ticket") == 2
+    out = capsys.readouterr().out
+    assert "окно билета для" in out and "уже выдано" in out
+    assert "16.01.2027 10:00" in out and "17.01.2027 10:00" in out
+    assert _head(world.teacher_bare) == teacher_head
+    assert _head(world.student_bare) == student_head
+    assert _commit_count(world.teacher_bare) == teacher_count
+    assert _commit_count(world.student_bare) == student_count
+    assert [dict(row) for row in world.rows()] == old_rows
+
+    # Новая группа с другим окном — через --student на нового студента.
+    new_name = "Новый Студент Волна Четыре"
+    _add_student_to_list(world, new_name)
+    assert world.publish_component("ticket", "--student", new_name) == 0
+    rows = world.rows()
+    assert len(rows) == 4
+    assert [dict(row) for row in rows[:3]] == old_rows
+    new_row = next(row for row in rows if row["фио"] == new_name)
+    assert new_row["окно_билета_с"].startswith("2027-01-17T10:00:00")
+    assert new_row["опубликовано_билет"]
+    assert world.verify() == 0
+
+    # Дедлайн после публикации тоже не перезаписывается (отказ).
+    _change_config(world, "issue_at = \"2027-01-16T10:20:00\"", "issue_at = \"2027-01-16T11:20:00\"")
+    teacher_head = _head(world.teacher_bare)
+    student_head = _head(world.student_bare)
+    capsys.readouterr()
+    assert world.publish_component("case") == 2
+    out = capsys.readouterr().out
+    assert "дедлайн кейса для" in out and "уже опубликован" in out
+    assert _head(world.teacher_bare) == teacher_head
+    assert _head(world.student_bare) == student_head
+
+
+def test_tc4_5_verify_catches_readme_corruption_and_publish_restores(tmp_path, capsys):
+    """TC4-5/F4-I7: правка README в Student → verify rc 1 «README отличается…» → publish → 0."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    assert world.generate() == 0
+    assert world.publish_component("all") == 0
+    name = FB.DEFAULT_NAMES[0]
+    rel = f"students/{name}/README.md"
+    _commit_to_bare(world.student_bare, {rel: b"hacked readme\n"}, "порча README")
+    capsys.readouterr()
+    assert world.verify() == 1
+    out = capsys.readouterr().out
+    assert "README отличается от реестра" in out
+    assert world.publish() == 0
+    restored = _blob_bytes(world.student_bare, rel)
+    assert restored == _blob_bytes(world.teacher_bare, rel)
+    assert restored != b"hacked readme\n"
+    assert world.verify() == 0
+
+
+def test_tc4_9_student_filter_and_generate_never_writes_readme(tmp_path, capsys):
+    """TC4-9: --student по имени/ref/двум флагам, неизвестный → rc 2; README ⇔ опубликован."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    assert world.generate() == 0
+    names = FB.DEFAULT_NAMES
+    assert world.publish_component("ticket", "--student", names[0]) == 0
+    rows = world.rows()
+    by_name = {row["фио"]: row for row in rows}
+    assert by_name[names[0]]["опубликовано_билет"]
+    assert by_name[names[1]]["опубликовано_билет"] == ""
+    assert by_name[names[2]]["опубликовано_билет"] == ""
+    readmes = {
+        n: _blob_paths(world.student_bare, f"students/{n}/README.md")
+        for n in names
+    }
+    assert readmes[names[0]] and not readmes[names[1]] and not readmes[names[2]]
+
+    # по student_ref (нормализованному) — второй студент
+    assert world.publish_component("ticket", "--student", CP.student_ref(names[1])) == 0
+    # два флага; у первого — без изменений (уже выдано), у третьего — фиксация
+    assert world.publish_component(
+        "ticket", "--student", names[0], "--student", names[2]
+    ) == 0
+    rows = world.rows()
+    for row in rows:
+        assert row["опубликовано_билет"], row["фио"]
+    assert world.verify() == 0
+
+    # неизвестный студент → rc 2, без изменений
+    teacher_head = _head(world.teacher_bare)
+    student_head = _head(world.student_bare)
+    capsys.readouterr()
+    assert world.publish_component("ticket", "--student", "Нет Такого Студента") == 2
+    out = capsys.readouterr().err
+    assert "неизвестный студент" in out and names[0] in out
+    assert _head(world.teacher_bare) == teacher_head
+    assert _head(world.student_bare) == student_head
+
+
+def test_tc4_10_idempotent_all_and_case_keeps_ticket_section(tmp_path, capsys):
+    """TC4-10: ticket → case (раздел 1 побайтно тот же) → all повторно без коммитов."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    assert world.generate() == 0
+    name = FB.DEFAULT_NAMES[0]
+    assert world.publish_component("ticket") == 0
+    ticket_readme = _blob_bytes(world.student_bare, f"students/{name}/README.md")
+    assert world.verify() == 0
+    assert world.publish_component("case") == 0
+    case_readme = _blob_bytes(world.student_bare, f"students/{name}/README.md")
+    assert ticket_readme.split("## Этап 2.".encode("utf-8"))[0] == case_readme.split(
+        "## Этап 2.".encode("utf-8")
+    )[0]
+    assert world.verify() == 0
+    teacher_head = _head(world.teacher_bare)
+    student_head = _head(world.student_bare)
+    teacher_count = _commit_count(world.teacher_bare)
+    student_count = _commit_count(world.student_bare)
+    capsys.readouterr()
+    assert world.publish_component("all") == 0
+    out = capsys.readouterr().out
+    assert out.count("нет изменений") >= 2
+    assert _head(world.teacher_bare) == teacher_head
+    assert _head(world.student_bare) == student_head
+    assert _commit_count(world.teacher_bare) == teacher_count
+    assert _commit_count(world.student_bare) == student_count
+
+def test_f4_i8_check_personal_readme_and_attempt_gap(tmp_path):
+    """F4-I8: _check_personal ловит порчу/отсутствие README, лишний README и пропуск попыток."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    assert world.generate() == 0
+    assert world.publish_component("all") == 0
+    clone = world.tclone
+    name = FB.DEFAULT_NAMES[0]
+    readme = clone / "students" / name / "README.md"
+    original = readme.read_bytes()
+
+    readme.write_bytes(b"corrupted\n")
+    report = BV._check_personal(clone, None)
+    assert any("README отличается от реестра" in item for item in report.problems)
+    readme.unlink()
+    report = BV._check_personal(clone, None)
+    assert any("README нет" in item for item in report.problems)
+    readme.write_bytes(original)
+
+    rows = world.rows()
+    for row in rows:
+        row["попытка"] = "3"  # попытка 1, 2 пропущены
+    FB.RG.write(clone / "assignments.csv", rows)
+    report = BV._check_personal(clone, None)
+    assert any("пропуск" in item and name in item for item in report.problems)
+
+    rows = world.rows()
+    for row in rows:
+        if row["фио"] == name:
+            row["попытка"] = "1"
+            row["опубликовано_билет"] = ""
+            row["опубликовано_кейс"] = ""
+    FB.RG.write(clone / "assignments.csv", rows)
+    report = BV._check_personal(clone, None)
+    assert any("README есть, но ни один компонент не опубликован" in item for item in report.problems)

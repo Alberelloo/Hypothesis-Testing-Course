@@ -712,9 +712,9 @@ class PrivacyWorld:
     def generate(self) -> int:
         return CLI_GP.main(["generate"], root=self.root, builder=self.builder)
 
-    def publish(self) -> int:
+    def publish(self, component: str = "materials") -> int:
         return CLI_GP.main(
-            ["publish", "--component", "materials"],
+            ["publish", "--component", component],
             root=self.root,
             builder=self.builder,
         )
@@ -789,8 +789,9 @@ def test_f6a_i1_cli_teacher_public_refused_for_every_command(
 
 
 @pytest.mark.parametrize("student_visibility", ["public", "internal"])
+@pytest.mark.parametrize("component", ["materials", "ticket", "case", "all"])
 def test_f6a_i2_cli_public_student_blocks_only_publish(
-    tmp_path, monkeypatch, capsys, student_visibility
+    tmp_path, monkeypatch, capsys, student_visibility, component
 ):
     """F6A-I2 (CLI): Student public/internal + флаг false — publish rc 2 до записи, generate rc 0."""
     world = PrivacyWorld(tmp_path / "w", flag=False)
@@ -800,7 +801,7 @@ def test_f6a_i2_cli_public_student_blocks_only_publish(
     teacher_head = _head_or_none(world.teacher_bare)
 
     # publish без предварительного generate тоже отказывает до записи Teacher
-    assert world.publish() == 2
+    assert world.publish(component) == 2
     captured = capsys.readouterr()
     assert "репозиторий студентов публичный" in captured.out + captured.err
     assert _head_or_none(world.teacher_bare) == teacher_head
@@ -816,7 +817,7 @@ def test_f6a_i2_cli_public_student_blocks_only_publish(
     assert _head_or_none(world.student_bare) is None
 
     # publish отказывает: Teacher без нового коммита, клона Student нет
-    assert world.publish() == 2
+    assert world.publish(component) == 2
     captured = capsys.readouterr()
     assert "репозиторий студентов публичный" in captured.out + captured.err
     assert _head_or_none(world.teacher_bare) == teacher_after_generate

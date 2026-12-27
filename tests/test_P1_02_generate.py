@@ -700,17 +700,16 @@ def test_dry_run_after_generate_shows_existing(tmp_path, capsys):
         assert name in out
 
 
-def test_status_stub_and_phase4_component_text(capsys):
-    """Фаза 3: status ещё заглушка 5A; publish принимает только materials, иначе фаза 4."""
+def test_status_stub_and_publish_requires_component(capsys):
+    """Фаза 4: status ещё заглушка 5A; publish без --component → rc 2 и подсказка."""
     assert GP.main(["status"]) == 2
     out = capsys.readouterr().out
     assert "реализуется в фазе" in out
     assert "5A" in out
 
-    for argv in (["publish"], ["publish", "--component", "ticket"]):
-        assert GP.main(argv) == 2
-        out = capsys.readouterr().out
-        assert "фаза 4" in out
+    assert GP.main(["publish"]) == 2
+    out = capsys.readouterr().out
+    assert "укажите --component: ticket | case | all | materials" in out
 
 
 # ---------------------------------------------------------------------------

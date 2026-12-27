@@ -34,9 +34,12 @@ if str(_SITE_DIR) not in sys.path:
     sys.path.insert(0, str(_SITE_DIR))
 
 import course_paths  # noqa: E402
+import course_config  # noqa: E402
 import registry as _registry  # noqa: E402
+import student_readme  # noqa: E402
 import students_list  # noqa: E402
 import variants  # noqa: E402
+import windows  # noqa: E402
 
 # Полный состав solutions/<variant>/ (P1-02 §2.4): 11 файлов, включая
 # переименования practice.ipynb → teacher-solution.ipynb и
@@ -357,6 +360,12 @@ def _check_personal_impl(teacher: Path, student: Path | None) -> PersonalReport:
         warnings.append("персонального слоя ещё нет — проверки персональных путей пропущены")
         return report
 
+    cfg = None
+    try:
+        cfg = course_config.load(teacher / "course_config.toml")
+    except course_config.ConfigError as exc:
+        problems.append(f"course_config.toml: {exc}")
+
     rows: list[dict[str, str]] | None = None
     reg_path = teacher / "assignments.csv"
     if not reg_path.is_file():
@@ -390,6 +399,28 @@ def _check_personal_impl(teacher: Path, student: Path | None) -> PersonalReport:
             variant = (row.get("вариант") or "").strip()
             if variant:
                 registry_variants.add(variant)
+
+    practice_display = next(iter(variants.PRACTICE_KEYS), "П1")
+    attempts_by_ref: dict[str, dict[int, dict[str, str]]] = {}
+    if rows is not None:
+        for row in rows:
+            if (row.get("практика") or "").strip() != practice_display:
+                continue
+            ref = course_paths.student_ref(row.get("фио", ""))
+            raw_attempt = (row.get("попытка") or "").strip()
+            try:
+                attempt = int(raw_attempt)
+            except ValueError:
+                problems.append(
+                    f"assignments.csv: у «{(row.get('фио') or '').strip()}» "
+                    f"попытка не число: {raw_attempt!r}"
+                )
+                continue
+            attempts_by_ref.setdefault(ref, {})[attempt] = row
+    latest_by_ref = {
+        ref: attempts[max(attempts)]
+        for ref, attempts in attempts_by_ref.items() if attempts
+    }
 
     # --- students/<ФИО>/ -----------------------------------------------------
     students_dir = teacher / "students"
@@ -545,13 +576,12 @@ def _check_personal_impl(teacher: Path, student: Path | None) -> PersonalReport:
                     f"assignments.csv: вариант {variant} — нет solutions/{variant} (пересборка)"
                 )
 
-    # --- данные варианта: students/<ФИО>/data == solutions/<variant>/data -------
+    # --- данные варианта: students/<ФИО>/data == solutions/<variant последней> ---
     if rows is not None:
-        for row in rows:
-            variant = (row.get("вариант") or "").strip()
+        for ref, latest in latest_by_ref.items():
+            variant = (latest.get("вариант") or "").strip()
             if not variant:
                 continue
-            ref = course_paths.student_ref(row.get("фио", ""))
             folder = folder_by_ref.get(ref)
             if folder is None:
                 continue
@@ -572,6 +602,7 @@ def _check_personal_impl(teacher: Path, student: Path | None) -> PersonalReport:
                     )
 
     # --- students_list.csv ↔ реестр -----------------------------------------
+    list_rows: list = []
     try:
         list_rows = students_list.read(teacher / "students_list.csv")
     except students_list.StudentListError as exc:
@@ -591,6 +622,67 @@ def _check_personal_impl(teacher: Path, student: Path | None) -> PersonalReport:
                     continue
                 reported.add(name)
                 warnings.append(f"в реестре есть, в списке нет: {name}")
+
+    # --- F4-I8: попытки 1..N, README последней попытки ---------------------
+    if rows is not None and cfg is not None and list_rows:
+        try:
+            practice_cfg = cfg.practice(practice_display)
+        except course_config.ConfigError as exc:
+            problems.append(f"course_config.toml: {exc}")
+            practice_cfg = None
+        if practice_cfg is not None:
+            tz = cfg.zone()
+            for item in list_rows:
+                ref = item.student_ref
+                attempts = attempts_by_ref.get(ref, {})
+                if attempts:
+                    numbers = sorted(attempts)
+                    missing = sorted(set(range(1, max(numbers) + 1)) - set(numbers))
+                    if missing:
+                        problems.append(
+                            "попытки "
+                            + ", ".join(str(n) for n in numbers)
+                            + ": пропуск "
+                            + ", ".join(str(n) for n in missing)
+                            + f" — {item.name}"
+                        )
+                latest = latest_by_ref.get(ref)
+                if latest is None:
+                    continue
+                folder = folder_by_ref.get(ref)
+                if folder is None:
+                    continue  # «нет папки» уже problem выше
+                published_ticket = bool((latest.get("опубликовано_билет") or "").strip())
+                published_case = bool((latest.get("опубликовано_кейс") or "").strip())
+                published = published_ticket or published_case
+                readme = folder / "README.md"
+                if published:
+                    try:
+                        expected = student_readme.render(
+                            latest, practice=practice_cfg, tz=tz
+                        )
+                    except Exception as exc:  # noqa: BLE001
+                        problems.append(
+                            f"students/{folder.name}/README.md: рендер не удался: {exc}"
+                        )
+                    else:
+                        if not readme.is_file():
+                            if published_ticket and published_case:
+                                what = "билет и кейс опубликованы"
+                            elif published_ticket:
+                                what = "билет опубликован"
+                            else:
+                                what = "кейс опубликован"
+                            problems.append(
+                                f"students/{folder.name}: README нет, хотя {what}"
+                            )
+                        elif readme.read_bytes() != expected.encode("utf-8"):
+                            problems.append(f"README отличается от реестра: {item.name}")
+                elif readme.exists():
+                    problems.append(
+                        f"students/{folder.name}: README есть, но ни один компонент "
+                        "не опубликован"
+                    )
 
     # --- зеркало Student ------------------------------------------------------
     if student is not None:
@@ -642,9 +734,14 @@ def _check_personal_impl(teacher: Path, student: Path | None) -> PersonalReport:
                 if teacher_blob is None or student_blob is None:
                     problems.append(f"{p}: blob HEAD недоступен")
                 elif _sha256_bytes(teacher_blob) != _sha256_bytes(student_blob):
-                    problems.append(
-                        f"{p}: зеркало — sha256 blob в Student не совпадает с Teacher"
-                    )
+                    if p == f"students/{folder_name}/README.md":
+                        problems.append(
+                            f"README отличается от реестра: {folder_name}"
+                        )
+                    else:
+                        problems.append(
+                            f"{p}: зеркало — sha256 blob в Student не совпадает с Teacher"
+                        )
         for folder_name in sorted(s_folders - set(t_folders)):
             problems.append(f"students/{folder_name}: лишняя папка в Student (нет в Teacher)")
     return report

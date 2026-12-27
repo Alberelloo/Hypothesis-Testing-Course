@@ -83,12 +83,25 @@ def seed_start(secret: str, student_ref: str, attempt: int = 1) -> int:
 
 
 def ticket_for(
-    secret: str, student_ref: str, attempt: int = 1, n_tickets: int = 30
+    secret: str,
+    student_ref: str,
+    attempt: int = 1,
+    n_tickets: int = 30,
+    *,
+    retry: int = 0,
 ) -> str:
-    """Билет ``p1-NN``: независимая от seed HMAC-строка (P-Inv 11)."""
+    """Билет ``p1-NN``: независимая от seed HMAC-строка (P-Inv 11).
+
+    ``retry > 0`` — детерминированный перебор для новой попытки:
+    ``"ticket|p1|<ref>|<attempt>|<retry>"`` (T4.6, D8). При ``retry == 0``
+    строка HMAC прежняя побайтно.
+    """
     if not isinstance(n_tickets, int) or n_tickets < 1:
         raise ValueError("n_tickets должен быть ≥ 1")
-    index = _uint64_be(secret, f"ticket|{PRACTICE_KEY}|{student_ref}|{attempt}") % n_tickets
+    message = f"ticket|{PRACTICE_KEY}|{student_ref}|{attempt}"
+    if retry:
+        message += f"|{retry}"
+    index = _uint64_be(secret, message) % n_tickets
     return f"p1-{index + 1:02d}"
 
 

@@ -332,26 +332,28 @@ def test_f1_i7_ticket_draft_texts_and_status():
 
 
 def test_f1_i7_readme_template():
-    """F1-I7: README-шаблон — все 6 ключей str.format, ни «solution», ни «truth», ни «рубрика»."""
+    """F1-I7 (волна 4): README-шаблон — 5 ключей str.format, заглушки §2.7, без запретных слов."""
     text = (SETUP / "student_README_template.md").read_text(encoding="utf-8")
-    for key in ("fio", "ticket_url", "window_start", "window_end", "case_url", "deadline"):
+    for key in ("fio", "ticket_url", "ticket_window", "case_url", "deadline"):
         assert "{" + key + "}" in text, key
+    assert "{window_start}" not in text and "{window_end}" not in text
     low = text.lower()
     for bad in ("solution", "truth", "рубрика"):
         assert bad not in low, bad
     rendered = text.format(
         fio="Иванов Иван Иванович",
         ticket_url="ссылка-билет",
-        window_start="16.01.2027 10:00",
-        window_end="16.01.2027 10:10",
+        ticket_window="с 16.01.2027 10:00 по 16.01.2027 10:10 (≈10 мин)",
         case_url="ссылка-кейс",
         deadline="16.01.2027 23:59",
     )
-    for value in ("Иванов Иван Иванович", "ссылка-билет", "16.01.2027 10:00",
-                  "16.01.2027 10:10", "ссылка-кейс", "16.01.2027 23:59"):
+    for value in ("Иванов Иван Иванович", "ссылка-билет",
+                  "с 16.01.2027 10:00 по 16.01.2027 10:10 (≈10 мин)",
+                  "ссылка-кейс", "16.01.2027 23:59"):
         assert value in rendered
-    # Правило замены пустых ссылок текстами-заглушками описано в комментарии шаблона.
+    # Правило замены пустых ссылок/времён текстами-заглушками — в комментарии шаблона.
     assert "ссылку выдаст преподаватель" in text
+    assert "будет объявлен при выдаче билета" in text
     assert "ссылка на защиту появится после публикации преподавателем" in text
     assert "дедлайн будет объявлен при публикации" in text
 

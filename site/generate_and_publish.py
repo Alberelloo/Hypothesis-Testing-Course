@@ -40,9 +40,12 @@ import build_versions
 import course_config
 import course_paths
 import registry
+import student_readme
 import students_list
 import teacher_repo
 import variants
+import windows
+from voice_client import NoVoiceClient
 
 SOURCE_ROOT = Path(__file__).resolve().parents[1]
 REVIEW_FILE = SOURCE_ROOT / "practice-kit" / "reviews" / "p1-clt-delta-ecom@1.json"
@@ -362,29 +365,125 @@ def _dry_run(
     cfg: course_config.CourseConfig,
     rows: list[dict],
     practice_display: str,
+    args=None,
 ) -> int:
+    selected = (
+        _select_students(students, _normalize_student_selectors(args))
+        if args is not None else list(students)
+    )
+    attempt_arg = getattr(args, "attempt", None) if args is not None else None
+    if attempt_arg is not None and attempt_arg < 1:
+        raise ValueError("--attempt должен быть ≥ 1")
+    if attempt_arg is not None and attempt_arg >= 2 and not (
+        args is not None and _normalize_student_selectors(args)
+    ):
+        raise ValueError(f"попытка {attempt_arg} требует --student")
     new_count = already_count = 0
-    for student in students:
-        row = registry.find(rows, student.student_ref, practice_display, 1)
-        variant = ((row or {}).get("вариант") or "").strip()
-        ticket = ((row or {}).get("билет") or "").strip()
-        if not ticket:
-            ticket = variants.ticket_for(cfg.secret, student.student_ref, 1)
-        if variant:
-            already_count += 1
-            print(f"{student.name} → {variant} → {ticket}")
+    for student in selected:
+        ref = student.student_ref
+        by_attempt = _practice_attempts(rows, ref, practice_display)
+        if attempt_arg is None:
+            attempts = sorted(set(by_attempt) | {1})
         else:
-            new_count += 1
-            start = variants.seed_start(cfg.secret, student.student_ref, 1)
-            print(f"{student.name} → новый вариант → {ticket}")
-            print(f"    новая строка: {student.name}; старт seed {start}")
-    list_refs = {s.student_ref for s in students}
+            if attempt_arg in by_attempt:
+                attempts = [attempt_arg]
+            else:
+                last = max(by_attempt) if by_attempt else 0
+                if attempt_arg != last + 1:
+                    raise ValueError(
+                        f"попытка {attempt_arg} невозможна: последняя попытка {last}; "
+                        f"пересдача — --attempt {last + 1}"
+                    )
+                attempts = [attempt_arg]
+        for attempt in attempts:
+            row = by_attempt.get(attempt)
+            suffix = f" (попытка {attempt})" if attempt > 1 else ""
+            variant = ((row or {}).get("вариант") or "").strip()
+            ticket = ((row or {}).get("билет") or "").strip()
+            if not ticket:
+                ticket = variants.ticket_for(cfg.secret, ref, attempt)
+                if attempt >= 2:
+                    previous_tickets = {
+                        (prev.get("билет") or "").strip()
+                        for prev_attempt, prev in by_attempt.items()
+                        if prev_attempt < attempt
+                        and (prev.get("билет") or "").strip()
+                    }
+                    retry_index = 2
+                    while ticket in previous_tickets:
+                        ticket = variants.ticket_for(
+                            cfg.secret, ref, attempt, retry=retry_index
+                        )
+                        retry_index += 1
+            if variant:
+                already_count += 1
+                print(f"{student.name} → {variant} → {ticket}{suffix}")
+            else:
+                new_count += 1
+                start = variants.seed_start(cfg.secret, ref, attempt)
+                print(f"{student.name} → новый вариант → {ticket}{suffix}")
+                print(
+                    f"    новая строка: {student.name}; старт seed {start}"
+                    + (f" (попытка {attempt})" if attempt > 1 else "")
+                )
+    list_refs = {s.student_ref for s in selected}
     _print_missing(rows, practice_display, list_refs)
     print(
         f"Итого (dry-run): подготовлено {new_count}, уже было {already_count}, "
         "сбоев 0. Ничего не записано."
     )
     return 0
+
+def _normalize_student_selectors(args: argparse.Namespace) -> list[str]:
+    value = getattr(args, "student", None)
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value] if value.strip() else []
+    return [str(item) for item in value if str(item).strip()]
+
+
+def _select_students(students, selectors):
+    """Отфильтровать StudentRow по отображаемому ФИО или student_ref."""
+    if not selectors:
+        return list(students)
+    selected = []
+    unknown = []
+    for selector in selectors:
+        text = selector.strip()
+        wanted = course_paths.student_ref(text)
+        matches = [
+            s for s in students
+            if text == s.name or wanted == s.student_ref
+        ]
+        if not matches:
+            unknown.append(selector)
+            continue
+        for student in matches:
+            if all(student.student_ref != x.student_ref for x in selected):
+                selected.append(student)
+    if unknown:
+        known = ", ".join(student.name for student in students)
+        raise ValueError(
+            "неизвестный студент: " + ", ".join(unknown) + "; известны: " + known
+        )
+    return selected
+
+
+def _practice_attempts(rows, ref: str, practice_display: str) -> dict[int, dict]:
+    result: dict[int, dict] = {}
+    for row in rows:
+        if course_paths.student_ref(row.get("фио", "")) != ref:
+            continue
+        if (row.get("практика") or "").strip() != practice_display:
+            continue
+        raw = (row.get("попытка") or "").strip()
+        try:
+            attempt = int(raw)
+        except ValueError:
+            continue
+        result[attempt] = row
+    return result
 
 
 def _generate_in_clone(
@@ -410,6 +509,57 @@ def _generate_in_clone(
     # неверный variant_id в реестре → VariantError до любой записи (rc 2).
     used_seeds = variants.collect_used_seeds(solutions, rows)
 
+    selectors = _normalize_student_selectors(args)
+    selected = _select_students(students, selectors)
+    attempt_arg = getattr(args, "attempt", None)
+    if attempt_arg is not None and attempt_arg < 1:
+        raise ValueError("--attempt должен быть ≥ 1")
+    if attempt_arg is not None and attempt_arg >= 2 and not selectors:
+        raise ValueError(f"попытка {attempt_arg} требует --student")
+
+    # Область и валидация попыток — до любой записи/сборки. Новые строки
+    # добавляются в памяти (attempt1 или --attempt N = max+1).
+    new_rows: list[dict] = []
+    area: list[tuple[students_list.StudentRow, int, dict]] = []
+    for student in selected:
+        by_attempt = _practice_attempts(rows, student.student_ref, practice_display)
+        if attempt_arg is None:
+            if 1 not in by_attempt:
+                row = registry.upsert(rows, student.name, practice_display, 1)
+                new_rows.append(row)
+                by_attempt[1] = row
+            attempts = sorted(by_attempt)
+        else:
+            attempt = attempt_arg
+            if attempt not in by_attempt:
+                last = max(by_attempt) if by_attempt else 0
+                if attempt != last + 1:
+                    raise ValueError(
+                        f"попытка {attempt} невозможна: последняя попытка {last}; "
+                        f"пересдача — --attempt {last + 1}"
+                    )
+                if attempt >= 2:
+                    prev = by_attempt.get(attempt - 1) or {}
+                    status = (prev.get("статус_защиты") or "").strip()
+                    if status not in ("завершено", "истекло", "отозвано"):
+                        print(
+                            f"warning: у «{student.name}» предыдущая попытка "
+                            f"{attempt - 1} не завершена (статус_защиты: {status or '—'}) — пересдача"
+                        )
+                row = registry.upsert(rows, student.name, practice_display, attempt)
+                new_rows.append(row)
+                by_attempt[attempt] = row
+            attempts = [attempt]
+        for attempt in attempts:
+            area.append((student, attempt, by_attempt[attempt]))
+
+    latest_attempt_by_ref = {
+        student.student_ref: max(
+            _practice_attempts(rows, student.student_ref, practice_display)
+        )
+        for student in selected
+    }
+
     reviewer = _read_reviewer()
     head = _source_head()
     now = datetime.now(tz)
@@ -430,17 +580,34 @@ def _generate_in_clone(
 
     new_count = already_count = fail_count = 0
     try:
-        for ordinal, student in enumerate(students):
+        for ordinal, (student, attempt, row) in enumerate(area):
             ref = student.student_ref
-            row = registry.find(rows, ref, practice_display, 1)
-            existing_variant = ((row or {}).get("вариант") or "").strip()
-            ticket = ((row or {}).get("билет") or "").strip()
+            existing_variant = (row.get("вариант") or "").strip()
+            ticket = (row.get("билет") or "").strip()
             if not ticket:
-                ticket = variants.ticket_for(cfg.secret, ref, 1)
-            note = ((row or {}).get("примечание") or "").strip()
+                ticket = variants.ticket_for(cfg.secret, ref, attempt)
+                if attempt >= 2:
+                    previous_tickets = {
+                        (prev.get("билет") or "").strip()
+                        for prev_attempt, prev in _practice_attempts(
+                            rows, ref, practice_display
+                        ).items()
+                        if prev_attempt < attempt
+                        and (prev.get("билет") or "").strip()
+                    }
+                    retry_index = 2
+                    while ticket in previous_tickets:
+                        ticket = variants.ticket_for(
+                            cfg.secret, ref, attempt, retry=retry_index
+                        )
+                        retry_index += 1
+            note = (row.get("примечание") or "").strip()
 
             variant = existing_variant
             failed_reason: str | None = None
+            is_latest = attempt == latest_attempt_by_ref.get(ref)
+            is_new_attempt_row = attempt >= 2 and any(row is item for item in new_rows)
+            suffix = f" (попытка {attempt})" if attempt > 1 else ""
 
             if existing_variant:
                 seed = variants.variant_seed(existing_variant)
@@ -454,13 +621,16 @@ def _generate_in_clone(
                             f"кит изменился: {existing_variant} собран на {str(prev)[:12]}, "
                             f"сейчас {head[:12]}"
                         )
-                    if not _restore_student_without_build(clone, student, existing_variant):
+                    if is_latest and not _restore_student_without_build(
+                        clone, student, existing_variant
+                    ):
                         # Ноутбука нет ни у кого — добыть сборкой с тем же seed.
-                        out_dir = run_path() / f"student-missing-{ordinal:03d}"
+                        out_dir = run_path() / f"student-missing-{ordinal:03d}-a{attempt}"
                         built = builder(practice_cfg.case_id, seed, out_dir, reviewer)
                         if not built.ok or (built.manifest or {}).get("seed") != seed:
                             failed_reason = _one_line(
-                                built.reason or f"сборка вернула seed {(built.manifest or {}).get('seed')}"
+                                built.reason
+                                or f"сборка вернула seed {(built.manifest or {}).get('seed')}"
                             )
                         else:
                             variants.install_student(out_dir, students_root / student.name)
@@ -473,7 +643,7 @@ def _generate_in_clone(
                     if isinstance(manifest, dict):
                         source = manifest.get("source")
                         prev_commit = source.get("commit") if isinstance(source, dict) else None
-                    out_dir = run_path() / f"rebuild-{existing_variant}-{ordinal:03d}"
+                    out_dir = run_path() / f"rebuild-{existing_variant}-{ordinal:03d}-a{attempt}"
                     built = builder(practice_cfg.case_id, seed, out_dir, reviewer)
                     if not built.ok:
                         failed_reason = _one_line(built.reason or "сборка не удалась")
@@ -494,18 +664,19 @@ def _generate_in_clone(
                         variants.install_solution(
                             out_dir, solutions, existing_variant, overwrite=True
                         )
-                        variants.install_student(out_dir, students_root / student.name)
+                        if is_latest:
+                            variants.install_student(out_dir, students_root / student.name)
                         shutil.rmtree(out_dir, ignore_errors=True)
                         already_count += 1
             else:
                 result = variants.ensure_variant(
                     secret=cfg.secret,
                     student_ref=ref,
-                    attempt=1,
+                    attempt=attempt,
                     max_start_tries=cfg.max_start_tries,
                     used_seeds=used_seeds,
                     case_id=practice_cfg.case_id,
-                    work_dir=run_path() / f"student-{ordinal:03d}",
+                    work_dir=run_path() / f"student-{ordinal:03d}-a{attempt}",
                     reviewer=reviewer,
                     builder=builder,
                 )
@@ -523,29 +694,42 @@ def _generate_in_clone(
                         failed_reason = _one_line(str(exc))
                     else:
                         variant = candidate
-                        variants.install_student(
-                            result.out_dir, students_root / student.name
-                        )
+                        if is_latest:
+                            variants.install_student(
+                                result.out_dir, students_root / student.name
+                            )
                         new_count += 1
                     shutil.rmtree(result.out_dir, ignore_errors=True)
 
             if failed_reason is not None:
                 fail_count += 1
+                if is_new_attempt_row:
+                    # D7: неудачная новая попытка (N ≥ 2) не оставляет строки
+                    # в реестре и не трогает папку студента.
+                    rows[:] = [item for item in rows if item is not row]
+                    print(
+                        f"{student.name} → {variant or '—'} → {ticket}{suffix} "
+                        f"(сбой: {_one_line(failed_reason)})"
+                    )
+                    continue
                 note = "сбой: " + _one_line(failed_reason)
-                print(f"{student.name} → {variant or '—'} → {ticket} (сбой: {_one_line(failed_reason)})")
+                print(
+                    f"{student.name} → {variant or '—'} → {ticket}{suffix} "
+                    f"(сбой: {_one_line(failed_reason)})"
+                )
             else:
                 if note.startswith("сбой"):
                     note = ""
-                print(f"{student.name} → {variant} → {ticket}")
+                print(f"{student.name} → {variant} → {ticket}{suffix}")
 
             fields: dict[str, str] = {
                 "вариант": variant,
                 "билет": ticket,
                 "примечание": note,
             }
-            if row is None or not (row.get("создано") or "").strip():
+            if not (row.get("создано") or "").strip():
                 fields["создано"] = created_iso
-            registry.upsert(rows, student.name, practice_display, 1, **fields)
+            registry.upsert(rows, student.name, practice_display, attempt, **fields)
 
         registry.write(clone / "assignments.csv", rows)
         message = (
@@ -564,7 +748,6 @@ def _generate_in_clone(
     finally:
         if run_dir_ready:
             shutil.rmtree(run_dir, ignore_errors=True)
-
 
 def cmd_generate(
     args: argparse.Namespace, root: Path, builder=variants.run_build
@@ -589,7 +772,7 @@ def cmd_generate(
         cfg = course_config.load(clone / "course_config.toml")
         cfg.practice(practice_display)
         rows = registry.read(clone / "assignments.csv")
-        return _dry_run(students, cfg, rows, practice_display)
+        return _dry_run(students, cfg, rows, practice_display, args)
 
     cfg = load_config_for_command(root)
     cfg.practice(practice_display)
@@ -655,33 +838,327 @@ def _mirror_students(teacher_clone: Path, student_clone: Path) -> None:
         shutil.copytree(src, dst)
 
 
-def _publish_dry_run(root: Path, practice_display: str) -> int:
-    """План публикации материалов без git/сети/записи (только чтение кэша)."""
-    clone = teacher_clone_path(root)
-    student_clone = student_clone_path(root)
-    students_dir = clone / "students"
+def _component_kinds(component: str) -> set[str]:
+    if component == "all":
+        return {"ticket", "case"}
+    if component in ("ticket", "case"):
+        return {component}
+    return set()
+
+
+def _publish_message(component: str, practice_display: str, date_part: str) -> str:
+    label = {
+        "materials": "материалы",
+        "ticket": "билеты",
+        "case": "кейсы",
+        "all": "билеты и кейсы",
+    }[component]
+    return f"Выдача {practice_display}: {label} ({date_part})"
+
+
+def _stored_time_display(value: object) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return "—"
     try:
-        names = [item.name for item in students_list.read(clone / "students_list.csv")]
-    except students_list.StudentListError:
-        names = []
-    if not names:
-        names = (
-            sorted(p.name for p in students_dir.iterdir() if p.is_dir())
-            if students_dir.is_dir() else []
-        )
-    planned = same = 0
-    for name in names:
-        src = students_dir / name
-        dst = student_clone / "students" / name
-        if src.is_dir() and dst.is_dir() and _tree_files(src) == _tree_files(dst):
-            print(f"{name} → уже равно")
-            same += 1
+        dt = datetime.fromisoformat(text)
+    except ValueError:
+        return text
+    return windows.fmt_readme(dt)
+
+
+def _resolve_publish_scope(students, rows, practice_display: str, args):
+    """Строки области publish: последняя попытка или ровно --attempt из --student."""
+    selectors = _normalize_student_selectors(args)
+    attempt_arg = getattr(args, "attempt", None)
+    if attempt_arg is not None and attempt_arg < 1:
+        raise ValueError("--attempt должен быть ≥ 1")
+    if attempt_arg is not None and attempt_arg >= 2 and not selectors:
+        raise ValueError(f"попытка {attempt_arg} требует --student")
+    selected = _select_students(students, selectors)
+    scope = []
+    for student in selected:
+        by_attempt = _practice_attempts(rows, student.student_ref, practice_display)
+        if attempt_arg is None:
+            if by_attempt:
+                attempt = max(by_attempt)
+                scope.append((student, attempt, by_attempt[attempt]))
+            else:
+                # Строки ещё нет: её создаст generate до применения.
+                scope.append((student, 1, None))
         else:
-            print(f"{name} → будет скопировано")
-            planned += 1
+            attempt = attempt_arg
+            if attempt in by_attempt:
+                scope.append((student, attempt, by_attempt[attempt]))
+            else:
+                last = max(by_attempt) if by_attempt else 0
+                if attempt != last + 1:
+                    raise ValueError(
+                        f"попытка {attempt} невозможна: последняя попытка {last}; "
+                        f"пересдача — --attempt {last + 1}"
+                    )
+                scope.append((student, attempt, None))
+    return scope
+
+
+def _publish_plan(students, rows, cfg, practice_display: str, component: str, args):
+    """План ticket/case/all до generate: (rc, scope, details|только actions).
+
+    Чистое чтение; конфликт «записанное ≠ конфигу» → печать и rc 2 без записи.
+    """
+    practice_cfg = cfg.practice(practice_display)
+    tz = cfg.zone()
+    errors, warnings = windows.check_practice(practice_cfg, tz)
+    for warning in warnings:
+        print(f"warning: {warning}")
+    if errors:
+        for error in errors:
+            print(f"ошибка: {error}")
+        return 2, [], []
+
+    try:
+        scope = _resolve_publish_scope(students, rows, practice_display, args)
+    except ValueError as exc:
+        print(f"ошибка: {exc}", file=sys.stderr)
+        return 2, [], []
+
+    kinds = _component_kinds(component)
+    ticket_start, ticket_end = windows.ticket_window(practice_cfg, tz)
+    expected_start = windows.fmt_csv(ticket_start)
+    expected_end = windows.fmt_csv(ticket_end)
+    deadline_dt = windows.case_deadline(practice_cfg, tz)
+    expected_deadline = windows.fmt_csv(deadline_dt)
+
+    for student, _attempt, row in scope:
+        if row is None:
+            continue
+        if "ticket" in kinds:
+            old_start = (row.get("окно_билета_с") or "").strip()
+            old_end = (row.get("окно_билета_по") or "").strip()
+            if old_start or old_end:
+                if old_start != expected_start or old_end != expected_end:
+                    print(
+                        f"ошибка: окно билета для {student.name} уже выдано "
+                        f"(с {_stored_time_display(old_start)} по "
+                        f"{_stored_time_display(old_end)}); в конфиге теперь с "
+                        f"{windows.fmt_readme(ticket_start)} — после выдачи окно "
+                        "не меняется (В-4)"
+                    )
+                    return 2, [], []
+        if "case" in kinds:
+            old_deadline = (row.get("дедлайн_кейса") or "").strip()
+            if old_deadline and old_deadline != expected_deadline:
+                print(
+                    f"ошибка: дедлайн кейса для {student.name} уже опубликован "
+                    f"({_stored_time_display(old_deadline)}); в конфиге теперь "
+                    f"{windows.fmt_readme(deadline_dt)} — после выдачи дедлайн "
+                    "не меняется (В-4)"
+                )
+                return 2, [], []
+
+    details = []
+    for _student, _attempt, row in scope:
+        actions = []
+        if "ticket" in kinds:
+            if row is None or not (
+                (row.get("окно_билета_с") or "").strip()
+                or (row.get("окно_билета_по") or "").strip()
+            ):
+                actions.append("зафиксировать окно")
+            else:
+                actions.append("уже выдано")
+        if "case" in kinds:
+            if row is None or not (row.get("дедлайн_кейса") or "").strip():
+                actions.append("зафиксировать дедлайн")
+            else:
+                actions.append("уже выдан")
+        details.append(actions)
+    return 0, scope, details
+
+
+def _apply_publish_change(clone: Path, args, practice_display: str, component: str, client) -> str:
+    """Применить компонент к клону Teacher: время, опубликовано_*, README."""
+    students = students_list.read(clone / "students_list.csv")
+    cfg = course_config.load(clone / "course_config.toml")
+    practice_cfg = cfg.practice(practice_display)
+    tz = cfg.zone()
+    rows = registry.read(clone / "assignments.csv")
+    scope = _resolve_publish_scope(students, rows, practice_display, args)
+    kinds = _component_kinds(component)
+    now = datetime.now(tz)
+    now_iso = now.isoformat(timespec="seconds")
+
+    if "ticket" in kinds:
+        ticket_start, ticket_end = windows.ticket_window(practice_cfg, tz)
+        start_iso = windows.fmt_csv(ticket_start)
+        end_iso = windows.fmt_csv(ticket_end)
+        start_readme = windows.fmt_readme(ticket_start)
+    if "case" in kinds:
+        deadline_dt = windows.case_deadline(practice_cfg, tz)
+        deadline_iso = windows.fmt_csv(deadline_dt)
+        deadline_readme = windows.fmt_readme(deadline_dt)
+
+    for student, _attempt, row in scope:
+        if row is None:
+            continue
+        if "ticket" in kinds:
+            old_start = (row.get("окно_билета_с") or "").strip()
+            old_end = (row.get("окно_билета_по") or "").strip()
+            if (old_start and old_start != start_iso) or (old_end and old_end != end_iso):
+                raise ValueError(
+                    f"окно билета для {student.name} уже выдано "
+                    f"(с {_stored_time_display(old_start)} по {_stored_time_display(old_end)}); "
+                    f"в конфиге теперь с {start_readme} — после выдачи окно не меняется (В-4)"
+                )
+            if not old_start:
+                row["окно_билета_с"] = start_iso
+            if not old_end:
+                row["окно_билета_по"] = end_iso
+            if not (row.get("опубликовано_билет") or "").strip():
+                row["опубликовано_билет"] = now_iso
+            link = client.create_ticket_link(
+                student_label=student.name, expires_at=ticket_end
+            )
+            if link is not None:
+                row["ссылка_билета"], row["id_ссылки_билета"] = link
+        if "case" in kinds:
+            old_deadline = (row.get("дедлайн_кейса") or "").strip()
+            if old_deadline and old_deadline != deadline_iso:
+                raise ValueError(
+                    f"дедлайн кейса для {student.name} уже опубликован "
+                    f"({_stored_time_display(old_deadline)}); в конфиге теперь "
+                    f"{deadline_readme} — после выдачи дедлайн не меняется (В-4)"
+                )
+            if not old_deadline:
+                row["дедлайн_кейса"] = deadline_iso
+            if not (row.get("опубликовано_кейс") or "").strip():
+                row["опубликовано_кейс"] = now_iso
+            link = client.create_case_link(
+                student_label=student.name, expires_at=deadline_dt
+            )
+            if link is not None:
+                row["ссылка_защиты"], row["id_ссылки_защиты"] = link
+
+    affected = {student.student_ref for student, _attempt, _row in scope}
+    for student in students:
+        if student.student_ref not in affected:
+            continue
+        by_attempt = _practice_attempts(rows, student.student_ref, practice_display)
+        if not by_attempt:
+            continue
+        latest = by_attempt[max(by_attempt)]
+        folder = clone / "students" / student.name
+        readme = folder / "README.md"
+        published = bool(
+            (latest.get("опубликовано_билет") or "").strip()
+            or (latest.get("опубликовано_кейс") or "").strip()
+        )
+        if published:
+            text = student_readme.render(latest, practice=practice_cfg, tz=tz)
+            folder.mkdir(parents=True, exist_ok=True)
+            readme.write_bytes(text.encode("utf-8"))
+        elif readme.exists():
+            readme.unlink()
+
+    registry.write(clone / "assignments.csv", rows)
+    return _publish_message(component, practice_display, now.date().isoformat())
+
+
+def _publish_dry_run(
+    root: Path, practice_display: str, component: str = "materials", args=None
+) -> int:
+    """План без git/сети/записи (только чтение кэша клона Teacher)."""
+    clone = teacher_clone_path(root)
+    if component == "materials":
+        student_clone = student_clone_path(root)
+        students_dir = clone / "students"
+        names = []
+        if args is not None:
+            try:
+                picked = _select_students(
+                    students_list.read(clone / "students_list.csv"),
+                    _normalize_student_selectors(args),
+                )
+                names = [item.name for item in picked]
+            except ValueError as exc:
+                print(f"ошибка: {exc}", file=sys.stderr)
+                return 2
+            except students_list.StudentListError:
+                names = []
+        else:
+            try:
+                names = [
+                    item.name
+                    for item in students_list.read(clone / "students_list.csv")
+                ]
+            except students_list.StudentListError:
+                names = []
+        if not names:
+            names = (
+                sorted(p.name for p in students_dir.iterdir() if p.is_dir())
+                if students_dir.is_dir() else []
+            )
+        planned = same = 0
+        for name in names:
+            src = students_dir / name
+            dst = student_clone / "students" / name
+            if src.is_dir() and dst.is_dir() and _tree_files(src) == _tree_files(dst):
+                print(f"{name} → уже равно")
+                same += 1
+            else:
+                print(f"{name} → будет скопировано")
+                planned += 1
+        print(
+            f"Итого (dry-run): будет скопировано {planned}, уже равно {same}. "
+            "Ничего не записано."
+        )
+        return 0
+
+    students = students_list.read(clone / "students_list.csv")
+    cfg = course_config.load(clone / "course_config.toml")
+    cfg.practice(practice_display)
+    rows = registry.read(clone / "assignments.csv")
+    rc, scope, details = _publish_plan(
+        students, rows, cfg, practice_display, component, args
+    )
+    if rc:
+        return rc
+    practice_cfg = cfg.practice(practice_display)
+    tz = cfg.zone()
+    print("ФИО | вариант | билет | окно билета | дедлайн кейса | действие")
+    for (student, _attempt, row), actions in zip(scope, details):
+        variant = ((row or {}).get("вариант") or "").strip() or "—"
+        ticket = ((row or {}).get("билет") or "").strip() or "—"
+        if row is None:
+            window_display = "—"
+            deadline_display = "—"
+        else:
+            start_dt = None
+            end_dt = None
+            try:
+                if (row.get("окно_билета_с") or "").strip():
+                    start_dt = datetime.fromisoformat(row["окно_билета_с"])
+                if (row.get("окно_билета_по") or "").strip():
+                    end_dt = datetime.fromisoformat(row["окно_билета_по"])
+            except ValueError:
+                start_dt = end_dt = None
+            if start_dt is not None and end_dt is not None:
+                window_display = (
+                    f"с {windows.fmt_readme(start_dt)} по {windows.fmt_readme(end_dt)} "
+                    f"(≈{practice_cfg.ticket_window_minutes} мин)"
+                )
+            else:
+                window_display = "—"
+            deadline_display = (
+                _stored_time_display(row.get("дедлайн_кейса"))
+                if (row.get("дедлайн_кейса") or "").strip() else "—"
+            )
+        print(
+            f"{student.name} | {variant} | {ticket} | {window_display} | "
+            f"{deadline_display} | {', '.join(actions) or '—'}"
+        )
     print(
-        f"Итого (dry-run): будет скопировано {planned}, уже равно {same}. "
-        "Ничего не записано."
+        f"Итого (dry-run): {len(scope)} студентов. Ничего не записано."
     )
     return 0
 
@@ -689,10 +1166,10 @@ def _publish_dry_run(root: Path, practice_display: str) -> int:
 def cmd_publish(
     args: argparse.Namespace, root: Path, builder=variants.run_build
 ) -> int:
-    """Фаза 3: `publish --component materials` — зеркало students/<ФИО>/ в Student."""
+    """`publish --component ticket|case|all|materials` (фазы 3–4)."""
     component = getattr(args, "component", None)
-    if component != "materials":
-        print(f"компонент {component if component else 'не указан'} — фаза 4")
+    if component not in ("ticket", "case", "all", "materials"):
+        print("укажите --component: ticket | case | all | materials")
         return 2
     practice_display = args.practice or PRACTICE_DISPLAY
     if practice_display not in variants.PRACTICE_KEYS:
@@ -707,7 +1184,7 @@ def cmd_publish(
         print("ошибка: нет клона Teacher — запустите setup", file=sys.stderr)
         return 2
     if getattr(args, "dry_run", False):
-        return _publish_dry_run(root, practice_display)
+        return _publish_dry_run(root, practice_display, component, args)
 
     # 1. Синхронизировать клон Teacher (fetch + ff-only; расхождение → свежий клон)
     url = teacher_url(root)
@@ -726,7 +1203,7 @@ def cmd_publish(
 
     branch = teacher_repo.default_branch(clone)
     teacher_repo.ensure_clone(url, clone, branch=branch, fetch=True)
-    students_list.read(clone / "students_list.csv")
+    students = students_list.read(clone / "students_list.csv")
     cfg = course_config.load(clone / "course_config.toml")
     cfg.practice(practice_display)
 
@@ -742,20 +1219,52 @@ def cmd_publish(
         print(message)
         return rc
 
+    # План ticket/case/all — до generate (F4-I9: отказ по F4-I4 атомарен).
+    if component != "materials":
+        rows_for_plan = registry.read(clone / "assignments.csv")
+        rc, _scope, _details = _publish_plan(
+            students, rows_for_plan, cfg, practice_display, component, args
+        )
+        if rc:
+            return rc
+
     # 2. Довести generate (та же логика, функцией; коммит/push — через retry)
     rc = cmd_generate(args, root, builder)
     if rc != 0:
         return rc
     cfg = course_config.load(clone / "course_config.toml")
 
-    # 4. Проверки персонального слоя Teacher ДО записи в Student (F3-I4)
+    # --- 5A (кодер D): подменить реализацией голосового сервиса ---
+    client = NoVoiceClient()
+
+    state: dict[str, str] = {}
+    state["message"] = _apply_publish_change(
+        clone, args, practice_display, component, client
+    )
+
+    # 4. Проверки персонального слоя Teacher ДО записи в Student (F3-I4/F4-I8)
     report = build_versions._check_personal(clone, None)
     _print_report(report)
     if report.problems:
         print("ошибка: персональный слой Teacher не прошёл проверки — Student не тронут")
         return 1
 
-    # 5. Зеркало students/<ФИО>/ в Student через retry-push
+    def mutate_teacher(c: Path) -> str:
+        message = _apply_publish_change(
+            c, args, practice_display, component, client
+        )
+        state["message"] = message
+        return message
+
+    # 5. Коммит Teacher через retry; mutation идемпотентна (первый проход уже
+    #    применён к этому клону; при конфликте push она повторится на свежем).
+    teacher_repo.push_with_retry(
+        url, branch, clone, mutate_teacher,
+        commit_pathspecs=("assignments.csv", "students"),
+        commit_body=teacher_repo.teacher_line,
+    )
+
+    # 6. Зеркало students/ в Student через retry-push
     s_url = student_url(cfg)
     s_clone = student_clone_path(root)
     s_branch = "main"
@@ -767,23 +1276,74 @@ def cmd_publish(
 
     def mutate_student(c: Path) -> str:
         _mirror_students(clone, c)
-        now = datetime.now(ZoneInfo(cfg.timezone))
-        return f"Выдача {practice_display}: материалы ({now.date().isoformat()})"
+        return state["message"]
 
     teacher_repo.push_with_retry(
         s_url, s_branch, s_clone, mutate_student,
         commit_pathspecs=("students",),
     )
 
-    # 6. Проверка зеркала после push (это уже проверка результата, не «до записи»)
+    # 7. Проверка зеркала после push (это уже проверка результата, не «до записи»)
     report2 = build_versions._check_personal(clone, s_clone)
     _print_report(report2)
     if report2.problems:
         print("ошибка: зеркало Student не прошло проверки")
         return 1
 
-    count = sum(1 for p in (clone / "students").iterdir() if p.is_dir())
-    print(f"материалы опубликованы: {count} студентов")
+    if component == "materials":
+        count = sum(1 for p in (clone / "students").iterdir() if p.is_dir())
+        print(f"материалы опубликованы: {count} студентов")
+        return 0
+
+    students_after = students_list.read(clone / "students_list.csv")
+    rows_after = registry.read(clone / "assignments.csv")
+    cfg_after = course_config.load(clone / "course_config.toml")
+    practice_after = cfg_after.practice(practice_display)
+    tz_after = cfg_after.zone()
+    try:
+        scope_after = _resolve_publish_scope(
+            students_after, rows_after, practice_display, args
+        )
+    except ValueError as exc:
+        print(f"ошибка: {exc}", file=sys.stderr)
+        return 2
+
+    print("ФИО | вариант | билет | окно билета | дедлайн кейса | ссылки")
+    for student, _attempt, row in scope_after:
+        if row is None:
+            continue
+        start_dt = end_dt = None
+        try:
+            if (row.get("окно_билета_с") or "").strip():
+                start_dt = datetime.fromisoformat(row["окно_билета_с"])
+            if (row.get("окно_билета_по") or "").strip():
+                end_dt = datetime.fromisoformat(row["окно_билета_по"])
+        except ValueError:
+            start_dt = end_dt = None
+        if start_dt is not None and end_dt is not None:
+            window_display = (
+                f"с {windows.fmt_readme(start_dt.astimezone(tz_after))} по "
+                f"{windows.fmt_readme(end_dt.astimezone(tz_after))} "
+                f"(≈{practice_after.ticket_window_minutes} мин)"
+            )
+        else:
+            window_display = "—"
+        deadline_display = (
+            _stored_time_display(row.get("дедлайн_кейса"))
+            if (row.get("дедлайн_кейса") or "").strip() else "—"
+        )
+        print(
+            f"{student.name} | {(row.get('вариант') or '').strip() or '—'} | "
+            f"{(row.get('билет') or '').strip() or '—'} | {window_display} | "
+            f"{deadline_display} | — (voice не настроен)"
+        )
+    count = len(scope_after)
+    if component == "ticket":
+        print(f"билеты опубликованы: {count} студентов")
+    elif component == "case":
+        print(f"кейсы опубликованы: {count} студентов")
+    else:
+        print(f"билеты и кейсы опубликованы: {count} студентов")
     return 0
 
 
@@ -1008,6 +1568,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     generate = sub.add_parser("generate", help="варианты, реестр, students/ (фаза 2)")
     generate.add_argument("--practice", default=PRACTICE_DISPLAY)
+    generate.add_argument("--student", action="append", default=None)
+    generate.add_argument("--attempt", type=int, default=None)
     generate.add_argument("--dry-run", action="store_true")
 
     publish = sub.add_parser("publish", help="публикация (фаза 3: materials; фаза 4: компоненты)")
@@ -1015,8 +1577,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--component", choices=("ticket", "case", "all", "materials"), default=None
     )
     publish.add_argument("--practice", default=PRACTICE_DISPLAY)
-    publish.add_argument("--student", default=None)
-    publish.add_argument("--attempt", type=int, default=1)
+    publish.add_argument("--student", action="append", default=None)
+    publish.add_argument("--attempt", type=int, default=None)
     publish.add_argument("--dry-run", action="store_true")
 
     status = sub.add_parser("status", help="заглушка фазы 5A")
