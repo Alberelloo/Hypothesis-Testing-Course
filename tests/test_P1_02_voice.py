@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -348,92 +349,187 @@ def _requests_by_path(server: FV.StubVoiceServer, method: str, suffix: str) -> l
     ]
 
 
+def _md_doc_sections(text: str) -> dict:
+    """Независимый (от VP.parse_md_spec) разбор markdown-документа V0 для теста."""
+    sections: dict = {}
+    current = None
+    in_steps = False
+    for line in text.splitlines():
+        if not line.strip() or line.startswith("# ") or line.startswith("**Пайплайн:**"):
+            continue
+        if line.startswith("## "):
+            current = line[3:].strip()
+            sections[current] = {}
+            in_steps = False
+            continue
+        if line.startswith("### "):
+            assert line == "### Карточки этапов", line
+            sections[current]["steps"] = []
+            in_steps = True
+            continue
+        if in_steps:
+            match = re.match(r"^\d+\. \*\*(.+?)\*\* — (.+)$", line)
+            assert match, line
+            sections[current]["steps"].append(
+                {"title": match.group(1), "text": match.group(2)}
+            )
+            continue
+        if line.startswith("- **"):
+            match = re.match(r"^- \*\*(.+?):\*\* (.*)$", line)
+            assert match, line
+            sections[current][match.group(1)] = match.group(2)
+            continue
+        sections[current]["text"] = line
+    return sections
+
+
+def _md_strip_document(text: str) -> str:
+    kept = []
+    for line in text.splitlines():
+        if line.startswith("# ") or line.startswith("**Пайплайн:**"):
+            continue
+        kept.append(line)
+    while kept and not kept[0].strip():
+        kept.pop(0)
+    while kept and not kept[-1].strip():
+        kept.pop()
+    return "\n".join(kept)
+
+
+def _md_expected_student_texts(section: dict) -> dict:
+    proc = _md_doc_sections(section["pipeline"]["processing_text"])
+    cons = _md_doc_sections(section["pipeline"]["consent_text"])
+    intro = proc["Знакомство"]
+    steps = intro["steps"]
+    assert len(steps) == 3
+    expected = {
+        "intro_eyebrow": intro["Надзаголовок"],
+        "intro_title": intro["Заголовок"],
+        "intro_greeting": intro["Приветствие"],
+        "intro_description": _md_strip_document(section["pipeline"]["assignment_text"]),
+        "intro_steps": steps,
+        "step1_label": steps[0]["title"],
+        "step2_label": steps[1]["title"],
+        "step3_label": steps[2]["title"],
+        "materials_title": proc["Материалы"]["Заголовок"],
+        "materials_description": proc["Материалы"]["Описание"],
+        "materials_upload_title": proc["Материалы"]["Заголовок загрузки"],
+        "materials_upload_text": proc["Материалы"]["Подпись загрузки"],
+        "voice_eyebrow": proc["Голосовая защита"]["Надзаголовок"],
+        "voice_ready_title": proc["Голосовая защита"]["Заголовок экрана старта"],
+        "voice_ready_text": proc["Голосовая защита"]["Текст экрана старта"],
+        "voice_title": proc["Голосовая защита"]["Заголовок в диалоге"],
+        "voice_mic_hint": proc["Голосовая защита"]["Подсказка в диалоге"],
+        "voice_paused_hint": proc["Голосовая защита"]["Подсказка на паузе"],
+        "consent_heading": cons["Заголовок"]["text"],
+        "consent_label": cons["Текст чекбокса"]["text"],
+        "consent_button": cons["Кнопка"]["text"],
+        "completion_eyebrow": proc["Завершение"]["Надзаголовок"],
+        "completion_title": proc["Завершение"]["Заголовок"],
+        "completion_text": proc["Завершение"]["Текст"],
+        "completion_note": proc["Завершение"]["Примечание"],
+    }
+    assert len(expected) == 25
+    return expected
+
+
 def test_f5a_i8_pipeline_json_verbatim_in_payloads():
-    """F5A-I8/D5A-6: тексты pipeline.json/карточки — в записанных телах stub побайтно."""
-    with FV.StubVoiceServer() as server:
-        client = _client_for(server)
-        result = VP.ensure_pipelines(
-            client, course="aith2027", spec=SPEC, cards=CARDS[:1], kinds=("ticket",)
-        )
-        assert len(result.ticket) == 1
-        dialog_posts = _requests_by_path(server, "POST", "/dialog-models")
-        verifier_posts = _requests_by_path(server, "POST", "/verifier-models")
-        pipeline_posts = _requests_by_path(server, "POST", "/pipelines")
-        assert len(dialog_posts) == 1 and len(verifier_posts) == 1
-        assert len(pipeline_posts) == 1
-        dialog = dialog_posts[0]["json"]
-        verifier = verifier_posts[0]["json"]
-        pipeline = pipeline_posts[0]["json"]
-        card = CARDS[0]
-        section = SPEC["ticket"]
-        assert dialog["role_prompt"] == section["dialog_model"]["role_prompt"]
-        assert dialog["question_bank"] == [
-            {"id": card["id"], "text": card["question"]}
-        ]
-        probing = dialog["probing_instructions"]
-        for hint in card["hints"]:
-            assert hint in probing
-        for item in card["criteria"]:
-            assert f"{item['level']}: {item['text']}" in probing
-        assert "не зачитывать" in probing
-        assert "Уточнения формулируйте сами" in probing
-        assert dialog["max_turns"] == section["dialog_model"]["max_turns"]
-        assert dialog["max_duration_s"] == section["dialog_model"]["max_duration_s"]
-        assert dialog["provider"] == section["dialog_model"]["provider"]
-        assert dialog["voice"] == section["dialog_model"]["voice"]
-        assert dialog["language"] == section["dialog_model"]["language"]
+    """F5A-I8/R5A: 25 ключей student_texts и consent_text — побайтно из md; H1/штампа нет."""
+    for kind, kinds in (("ticket", ("ticket",)), ("case", ("case",))):
+        with FV.StubVoiceServer() as server:
+            client = _client_for(server)
+            result = VP.ensure_pipelines(
+                client, course="aith2027", spec=SPEC, cards=CARDS[:1], kinds=kinds
+            )
+            section = SPEC[kind]
+            expected_texts = _md_expected_student_texts(section)
+            expected_consent = _md_doc_sections(
+                section["pipeline"]["consent_text"]
+            )["Текст согласия"]["text"]
+            dialog = _requests_by_path(server, "POST", "/dialog-models")[0]["json"]
+            verifier = _requests_by_path(server, "POST", "/verifier-models")[0]["json"]
+            pipeline_posts = _requests_by_path(server, "POST", "/pipelines")
+            assert len(pipeline_posts) == 1
+            pipeline = pipeline_posts[0]["json"]
+            card = CARDS[0]
+            assert dialog["role_prompt"] == section["dialog_model"]["role_prompt"]
+            assert dialog["max_turns"] == section["dialog_model"]["max_turns"]
+            assert dialog["max_duration_s"] == section["dialog_model"]["max_duration_s"]
+            assert dialog["provider"] == section["dialog_model"]["provider"]
+            assert dialog["voice"] == section["dialog_model"]["voice"]
+            assert dialog["language"] == section["dialog_model"]["language"]
+            assert verifier["role_prompt"] == section["verifier_model"]["role_prompt"]
+            assert verifier["provider"] == section["verifier_model"]["provider"]
+            assert verifier["model_id"] == section["verifier_model"]["model_id"]
+            if kind == "ticket":
+                assert dialog["question_bank"] == [
+                    {"id": card["id"], "text": card["question"]}
+                ]
+                probing = dialog["probing_instructions"]
+                for hint in card["hints"]:
+                    assert hint in probing
+                for item in card["criteria"]:
+                    assert f"{item['level']}: {item['text']}" in probing
+                assert "не зачитывать" in probing
+                assert "Уточнения формулируйте сами" in probing
+                assert verifier["criteria"][0]["id"] == "answer"
+                assert verifier["criteria"][0]["label"] == (
+                    section["verifier_model"]["criteria"][0]["label"]
+                )
+                assert verifier["criteria"][0]["levels"] == [
+                    {"level": item["level"], "description": item["text"]}
+                    for item in sorted(card["criteria"], key=lambda item: item["level"])
+                ]
+            else:
+                assert "question_bank" not in dialog
+                assert "probing_instructions" not in dialog
+                assert [item["id"] for item in verifier["criteria"]] == [
+                    "approach",
+                    "conditions",
+                    "artifact",
+                    "decision",
+                ]
+                for built, source in zip(
+                    verifier["criteria"], section["verifier_model"]["criteria"]
+                ):
+                    assert built["label"] == source["label"]
+                    assert built["levels"] == [
+                        {
+                            "level": level,
+                            "description": source["descriptions"][str(level)],
+                        }
+                        for level in source["levels"]
+                    ]
 
-        assert verifier["role_prompt"] == section["verifier_model"]["role_prompt"]
-        assert verifier["provider"] == section["verifier_model"]["provider"]
-        assert verifier["model_id"] == section["verifier_model"]["model_id"]
-        assert verifier["criteria"][0]["id"] == "answer"
-        assert verifier["criteria"][0]["label"] == (
-            section["verifier_model"]["criteria"][0]["label"]
-        )
-        assert verifier["criteria"][0]["levels"] == [
-            {"level": item["level"], "description": item["text"]}
-            for item in sorted(card["criteria"], key=lambda item: item["level"])
-        ]
-
-        assert pipeline["name"] in result.names
-        assert pipeline["consent_text"] == section["pipeline"]["consent_text"]
-        assert pipeline["processing_text"] == section["pipeline"]["processing_text"]
-        assert pipeline["assignment_text"] == section["pipeline"]["assignment_text"]
-        assert pipeline["allowed_file_types"] == section["pipeline"]["allowed_file_types"]
-        assert pipeline["status"] == "active"
-
-    # Кейс: секция case целиком (промты, критерии с описаниями, тексты)
-    with FV.StubVoiceServer() as server:
-        client = _client_for(server)
-        VP.ensure_pipelines(
-            client, course="aith2027", spec=SPEC, cards=CARDS[:1], kinds=("case",)
-        )
-        dialog = _requests_by_path(server, "POST", "/dialog-models")[0]["json"]
-        verifier = _requests_by_path(server, "POST", "/verifier-models")[0]["json"]
-        pipeline = _requests_by_path(server, "POST", "/pipelines")[0]["json"]
-        case = SPEC["case"]
-        assert dialog["role_prompt"] == case["dialog_model"]["role_prompt"]
-        assert "question_bank" not in dialog
-        assert "probing_instructions" not in dialog
-        assert verifier["role_prompt"] == case["verifier_model"]["role_prompt"]
-        assert [item["id"] for item in verifier["criteria"]] == [
-            "approach",
-            "conditions",
-            "artifact",
-            "decision",
-        ]
-        for built, source in zip(verifier["criteria"], case["verifier_model"]["criteria"]):
-            assert built["label"] == source["label"]
-            assert built["levels"] == [
-                {"level": level, "description": source["descriptions"][str(level)]}
-                for level in source["levels"]
-            ]
-        assert pipeline["consent_text"] == case["pipeline"]["consent_text"]
-        assert pipeline["processing_text"] == case["pipeline"]["processing_text"]
-        assert pipeline["assignment_text"] == case["pipeline"]["assignment_text"]
-        assert pipeline["allowed_file_types"] == case["pipeline"]["allowed_file_types"]
-        assert pipeline["status"] == "active"
-
+            assert pipeline["name"] in result.names
+            assert pipeline["allowed_file_types"] == (
+                section["pipeline"]["allowed_file_types"]
+            )
+            assert pipeline["status"] == "active"
+            assert pipeline["consent_text"] == expected_consent
+            assert len(pipeline["student_texts"]) == 25
+            assert pipeline["student_texts"] == expected_texts
+            assert "processing_text" not in pipeline
+            assert "assignment_text" not in pipeline
+            assert all(
+                "**Пайплайн:**" not in value
+                for value in pipeline["student_texts"].values()
+                if isinstance(value, str)
+            )
+            dumped = json.dumps(pipeline, ensure_ascii=False)
+            assert "**Пайплайн:**" not in dumped
+            assert "# Тексты этапов" not in dumped
+            assert "# Текст согласия" not in dumped
+            if kind == "case":
+                assert "# Задание для сдачи" not in dumped
+            if kind == "ticket":
+                assert pipeline["student_texts"]["intro_description"] == (
+                    section["pipeline"]["assignment_text"]
+                )
+            else:
+                assert pipeline["student_texts"]["intro_description"].startswith(
+                    "**Формат сдачи:**"
+                )
 
 # ---------------------------------------------------------------------------
 # F5A-I5: тело create_link и отсутствие лишнего
@@ -1013,6 +1109,79 @@ def test_f5a_find_orphans():
 # ---------------------------------------------------------------------------
 
 
+def test_f5a_i12_pipeline_body_within_pipeline_in():
+    """F5A-I12/R5A: тело create_pipeline ⊆ PipelineIn V0 (ключи — из contract.json)."""
+    allowed = set(CONTRACT["openapi_keys"]["PipelineIn"])
+    assert "student_texts" in allowed
+    assert "processing_text" not in allowed and "assignment_text" not in allowed
+    for kind in ("ticket", "case"):
+        payload = VP.build_pipeline_payload(
+            "aith2027-p1-case-test", SPEC[kind], "dialog-id", "verifier-id"
+        )
+        assert set(payload) <= allowed
+        assert "processing_text" not in payload
+        assert "assignment_text" not in payload
+        assert len(payload["student_texts"]) == 25
+        assert payload["status"] == "active"
+    with FV.StubVoiceServer() as server:
+        client = _client_for(server)
+        VP.ensure_pipelines(
+            client, course="aith2027", spec=SPEC, cards=CARDS[:1], kinds=("ticket",)
+        )
+        body = _requests_by_path(server, "POST", "/pipelines")[0]["json"]
+        assert set(body) <= allowed
+        assert set(body["student_texts"]) == set(VP.STUDENT_TEXT_KEYS)
+    example = next(
+        item for item in CONTRACT["exchanges"] if item["name"] == "create_pipeline"
+    )
+    assert set(example["request"]["json"]) <= allowed
+
+
+def test_f5a_parse_md_spec_missing_label_fails():
+    """R5A: пропавшая/лишняя метка или раздел md → VoiceError, а не пустой student_texts."""
+    def _copy(kind: str) -> dict:
+        return json.loads(json.dumps(SPEC[kind], ensure_ascii=False))
+
+    # (а) удалили метку из processing_text
+    section = _copy("ticket")
+    lines = section["pipeline"]["processing_text"].splitlines()
+    kept = [line for line in lines if not line.startswith("- **Подсказка на паузе:**")]
+    assert len(kept) == len(lines) - 1
+    section["pipeline"]["processing_text"] = "\n".join(kept)
+    with pytest.raises(VC.VoiceError) as excinfo:
+        VP.build_pipeline_payload("name", section, "d", "v")
+    assert excinfo.value.code == "voice_pipeline"
+    assert "нет метки" in str(excinfo.value)
+
+    # (б) удалили раздел из consent_text
+    section = _copy("ticket")
+    consent_text = section["pipeline"]["consent_text"]
+    assert "## Кнопка" in consent_text
+    section["pipeline"]["consent_text"] = consent_text.split("## Кнопка")[0].rstrip("\n")
+    with pytest.raises(VC.VoiceError) as excinfo:
+        VP.build_pipeline_payload("name", section, "d", "v")
+    assert excinfo.value.code == "voice_pipeline"
+    assert "нет раздела" in str(excinfo.value)
+
+    # (в) лишняя метка в разделе
+    section = _copy("ticket")
+    section["pipeline"]["processing_text"] += "\n- **Чужая метка:** x"
+    with pytest.raises(VC.VoiceError) as excinfo:
+        VP.build_pipeline_payload("name", section, "d", "v")
+    assert excinfo.value.code == "voice_pipeline"
+    assert "лишняя метка" in str(excinfo.value)
+
+    # parse_md_spec: шаги и метки на месте, H1/штампа в разделах нет
+    parsed = VP.parse_md_spec(SPEC["ticket"]["pipeline"]["processing_text"])
+    assert [item["title"] for item in parsed["Знакомство"]["steps"]] == [
+        "Материалы",
+        "Голосовая защита",
+        "Проверка",
+    ]
+    assert "Надзаголовок" in parsed["Знакомство"]
+    assert all("# " not in key for key in parsed)
+
+
 def test_contract_fixture_is_redacted_and_complete():
     """Контракт: все вызовы есть, токены-заглушки, нет JWT-подстрок/служебных логов."""
     raw = (TESTS / "fixtures" / "voice_v0" / "contract.json").read_text(encoding="utf-8")
@@ -1038,7 +1207,20 @@ def test_contract_fixture_is_redacted_and_complete():
         item for item in CONTRACT["exchanges"] if item["name"] == "create_pipeline"
     )
     body = pipeline_example["request"]["json"]
-    assert body["processing_text"] and body["assignment_text"]
-    assert body["consent_text"]
+    allowed = set(CONTRACT["openapi_keys"]["PipelineIn"])
+    assert set(body) <= allowed
+    assert len(body["student_texts"]) == 25
+    assert "processing_text" not in body
+    assert "assignment_text" not in body
+    assert body["consent_text"].startswith("Я согласен(на)")
+    assert "# " not in body["consent_text"][:10]
+    assert "**Пайплайн:**" not in body["consent_text"]
+    assert "intro_description" in body["student_texts"]
     assert body["status"] == "active"
-    assert "field_map" in CONTRACT and "service_gaps" in CONTRACT["field_map"]
+    assert CONTRACT["field_map"]["service_gaps"] == []
+    assert CONTRACT["field_map"]["student_texts_map"]["keys_count"] == 25
+    assert set(CONTRACT["openapi_keys"]["PipelineIn"]) == {
+        "name", "dialog_model_id", "verifier_model_id", "allowed_file_types",
+        "max_file_size_bytes", "max_total_bytes", "max_files",
+        "default_duration_s", "consent_text", "student_texts", "status",
+    }

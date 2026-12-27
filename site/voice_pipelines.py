@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
 import tomllib
 from dataclasses import dataclass, field
@@ -331,28 +332,336 @@ def build_model_payloads(
     return dialog, verifier
 
 
+STUDENT_TEXT_KEYS: tuple[str, ...] = (
+    "intro_eyebrow",
+    "intro_title",
+    "intro_greeting",
+    "intro_description",
+    "intro_steps",
+    "step1_label",
+    "step2_label",
+    "step3_label",
+    "materials_title",
+    "materials_description",
+    "materials_upload_title",
+    "materials_upload_text",
+    "voice_eyebrow",
+    "voice_ready_title",
+    "voice_ready_text",
+    "voice_title",
+    "voice_mic_hint",
+    "voice_paused_hint",
+    "consent_heading",
+    "consent_label",
+    "consent_button",
+    "completion_eyebrow",
+    "completion_title",
+    "completion_text",
+    "completion_note",
+)
+
+_PROCESSING_SECTIONS: dict[str, dict[str, str | None]] = {
+    "Знакомство": {
+        "Надзаголовок": "intro_eyebrow",
+        "Заголовок": "intro_title",
+        "Приветствие": "intro_greeting",
+        "Описание": None,  # V0: intro_description берётся из assignment_text
+    },
+    "Материалы": {
+        "Заголовок": "materials_title",
+        "Описание": "materials_description",
+        "Заголовок загрузки": "materials_upload_title",
+        "Подпись загрузки": "materials_upload_text",
+    },
+    "Голосовая защита": {
+        "Надзаголовок": "voice_eyebrow",
+        "Заголовок экрана старта": "voice_ready_title",
+        "Текст экрана старта": "voice_ready_text",
+        "Заголовок в диалоге": "voice_title",
+        "Подсказка в диалоге": "voice_mic_hint",
+        "Подсказка на паузе": "voice_paused_hint",
+    },
+    "Завершение": {
+        "Надзаголовок": "completion_eyebrow",
+        "Заголовок": "completion_title",
+        "Текст": "completion_text",
+        "Примечание": "completion_note",
+    },
+}
+_CONSENT_SECTIONS: dict[str, str] = {
+    "Заголовок": "consent_heading",
+    "Текст чекбокса": "consent_label",
+    "Кнопка": "consent_button",
+}
+_CONSENT_BODY_SECTION = "Текст согласия"
+
+
+def parse_md_spec(text: str) -> dict[str, dict[str, Any]]:
+    """Разобрать markdown-документ V0 (``processing_text``/``consent_text``).
+
+    Первая строка ``# …`` (заголовок документа) и строка штампа
+    ``**Пайплайн:** …`` — метаданные и в результат не попадают.
+    ``## Раздел`` → раздел; ``- **Метка:** значение`` → метка/значение;
+    ``### Карточки этапов`` (внутри «Знакомство») → ``steps``:
+    ``[{"title": …, "text": …}]``. Секции-абзацы без меток (документ
+    согласия) дают ``{"text": "<абзац>"}``. Значения не переформулируются.
+    """
+    if not isinstance(text, str):
+        raise VoiceError("voice_pipeline", "ожидался markdown-документ строкой")
+    sections: dict[str, dict[str, Any]] = {}
+    current: str | None = None
+    in_steps = False
+    steps: list[dict[str, str]] = []
+    step_numbers: list[int] = []
+    seen_content = False
+    steps_owner: str | None = None
+
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        if not seen_content and line.startswith("# "):
+            seen_content = True
+            continue
+        seen_content = True
+        if line.startswith("**Пайплайн:**"):
+            continue
+        if line.startswith("### "):
+            title = line[4:].strip()
+            if title != "Карточки этапов" or current is None:
+                raise VoiceError(
+                    "voice_pipeline",
+                    f"в pipeline.json неизвестный подраздел md: {line!r}",
+                )
+            if "steps" in sections[current]:
+                raise VoiceError(
+                    "voice_pipeline",
+                    f"в pipeline.json повторный подраздел «{title}»",
+                )
+            steps = []
+            sections[current]["steps"] = steps
+            steps_owner = current
+            in_steps = True
+            step_numbers.clear()
+            continue
+        if line.startswith("## "):
+            current = line[3:].strip()
+            if not current:
+                raise VoiceError("voice_pipeline", "в pipeline.json пустое имя раздела md")
+            if current in sections:
+                raise VoiceError(
+                    "voice_pipeline",
+                    f"в pipeline.json повторный раздел «{current}»",
+                )
+            sections[current] = {}
+            in_steps = False
+            continue
+        if in_steps:
+            match = re.match(r"^(\d+)\. \*\*(.+?)\*\* — (.+)$", line)
+            if not match or current != steps_owner:
+                raise VoiceError(
+                    "voice_pipeline",
+                    f"в pipeline.json не удалось разобрать шаг md: {line!r}",
+                )
+            step_numbers.append(int(match.group(1)))
+            steps.append({"title": match.group(2), "text": match.group(3)})
+            continue
+        if line.startswith("- **"):
+            match = re.match(r"^- \*\*(.+?):\*\*[ \t]?(.*)$", line)
+            if not match or current is None:
+                raise VoiceError(
+                    "voice_pipeline",
+                    f"в pipeline.json не удалось разобрать метку md: {line!r}",
+                )
+            label, value = match.group(1), match.group(2)
+            if label in sections[current]:
+                raise VoiceError(
+                    "voice_pipeline",
+                    f"в pipeline.json повторная метка «{label}»",
+                )
+            sections[current][label] = value
+            continue
+        if current is None:
+            raise VoiceError(
+                "voice_pipeline",
+                f"в pipeline.json текст вне раздела md: {line!r}",
+            )
+        previous = sections[current].get("text")
+        sections[current]["text"] = (
+            previous + "\n" + line if isinstance(previous, str) else line
+        )
+
+    if step_numbers and step_numbers != list(range(1, len(step_numbers) + 1)):
+        raise VoiceError(
+            "voice_pipeline", "в pipeline.json нарушена нумерация шагов md"
+        )
+    return sections
+
+
+def strip_document_meta(text: str) -> str:
+    """Текст документа без H1-заголовка и строки штампа ``**Пайплайн:**``."""
+    if not isinstance(text, str):
+        raise VoiceError("voice_pipeline", "ожидался markdown-документ строкой")
+    kept: list[str] = []
+    title_removed = False
+    for line in text.splitlines():
+        if not title_removed and line.startswith("# "):
+            title_removed = True
+            continue
+        if line.startswith("**Пайплайн:**"):
+            continue
+        kept.append(line)
+    while kept and not kept[0].strip():
+        kept.pop(0)
+    while kept and not kept[-1].strip():
+        kept.pop()
+    return "\n".join(kept)
+
+
+def _spec_fail(message: str) -> None:
+    raise VoiceError("voice_pipeline", "в pipeline.json " + message)
+
+
+def _check_sections(
+    parsed: Mapping[str, Any],
+    expected: Sequence[str],
+    where: str,
+    *,
+    labels: Mapping[str, Sequence[str]] | None = None,
+) -> None:
+    for name in expected:
+        if name not in parsed:
+            _spec_fail(f"({where}) нет раздела «{name}»")
+    for name in parsed:
+        if name not in expected:
+            _spec_fail(f"({where}) лишний раздел «{name}»")
+    if labels is not None:
+        for name, expected_labels in labels.items():
+            data = parsed.get(name)
+            if not isinstance(data, Mapping):
+                _spec_fail(f"({where}) раздел «{name}» не таблица меток")
+            for label in expected_labels:
+                if label not in data:
+                    _spec_fail(f"({where}) в разделе «{name}» нет метки «{label}»")
+            for label in data:
+                if label not in expected_labels:
+                    _spec_fail(f"({where}) в разделе «{name}» лишняя метка «{label}»")
+
+
+def build_pipeline_texts(section: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
+    """``(consent_text, student_texts)`` V0 из markdown-документов секции.
+
+    ``consent_text`` — только раздел «## Текст согласия» (без H1/штампа);
+    ``student_texts`` — все 25 ключей V0: 21 из ``processing_text`` (включая
+    ``intro_steps`` и ``step1_label..step3_label``), 3 из ``consent_text``,
+    ``intro_description`` — ``assignment_text`` без H1/штампа. Любое
+    отсутствие/лишность раздела или метки → ``VoiceError("voice_pipeline")``.
+    """
+    pipeline = section.get("pipeline")
+    if not isinstance(pipeline, Mapping):
+        _spec_fail("нет секции pipeline")
+    processing = pipeline.get("processing_text")
+    consent = pipeline.get("consent_text")
+    assignment = pipeline.get("assignment_text")
+    for name, value in (
+        ("processing_text", processing),
+        ("consent_text", consent),
+        ("assignment_text", assignment),
+    ):
+        if not isinstance(value, str) or not value.strip():
+            _spec_fail(f"нет текста {name}")
+
+    parsed_processing = parse_md_spec(processing)
+    expected_processing = list(_PROCESSING_SECTIONS)
+    labels: dict[str, list[str]] = {}
+    for name, mapping in _PROCESSING_SECTIONS.items():
+        items = list(mapping)
+        if name == "Знакомство":
+            items.append("steps")
+        labels[name] = items
+    _check_sections(
+        parsed_processing, expected_processing, "processing_text", labels=labels
+    )
+    student_texts: dict[str, Any] = {}
+    for name, mapping in _PROCESSING_SECTIONS.items():
+        data = parsed_processing[name]
+        for label, target in mapping.items():
+            if target is None:
+                continue
+            value = data[label]
+            if not isinstance(value, str):
+                _spec_fail(f"(processing_text) метка «{label}» не строка")
+            student_texts[target] = value
+    steps = parsed_processing["Знакомство"].get("steps")
+    if not isinstance(steps, list) or len(steps) != 3:
+        _spec_fail("(processing_text) «Карточки этапов»: нужно ровно 3 шага")
+    for index, step in enumerate(steps, start=1):
+        if (
+            not isinstance(step, Mapping)
+            or not isinstance(step.get("title"), str)
+            or not isinstance(step.get("text"), str)
+        ):
+            _spec_fail("(processing_text) шаг «Карточки этапов» без title/text")
+        student_texts[f"step{index}_label"] = step["title"]
+    student_texts["intro_steps"] = [
+        {"title": step["title"], "text": step["text"]} for step in steps
+    ]
+
+    parsed_consent = parse_md_spec(consent)
+    expected_consent = [*_CONSENT_SECTIONS, _CONSENT_BODY_SECTION]
+    consent_labels = {
+        name: ["text"] for name in [*_CONSENT_SECTIONS, _CONSENT_BODY_SECTION]
+    }
+    _check_sections(
+        parsed_consent, expected_consent, "consent_text", labels=consent_labels
+    )
+    for name, target in _CONSENT_SECTIONS.items():
+        value = parsed_consent[name].get("text")
+        if not isinstance(value, str):
+            _spec_fail(f"(consent_text) раздел «{name}» без текста")
+        student_texts[target] = value
+    consent_body = parsed_consent[_CONSENT_BODY_SECTION].get("text")
+    if not isinstance(consent_body, str):
+        _spec_fail("(consent_text) «Текст согласия» без текста")
+
+    intro_description = strip_document_meta(assignment)
+    if not intro_description.strip():
+        _spec_fail("assignment_text пуст после удаления заголовка/штампа")
+    student_texts["intro_description"] = intro_description
+
+    missing_keys = [key for key in STUDENT_TEXT_KEYS if key not in student_texts]
+    extra_keys = [key for key in student_texts if key not in STUDENT_TEXT_KEYS]
+    if missing_keys or extra_keys:
+        _spec_fail(
+            "student_texts: состав ключей V0 не совпал"
+            + (f"; нет: {', '.join(missing_keys)}" if missing_keys else "")
+            + (f"; лишние: {', '.join(extra_keys)}" if extra_keys else "")
+        )
+    return consent_body, {key: student_texts[key] for key in STUDENT_TEXT_KEYS}
+
+
 def build_pipeline_payload(
     name: str,
     section: Mapping[str, Any],
     dialog_model_id: str,
     verifier_model_id: str,
 ) -> dict:
-    """POST-payload пайплайна V0 (``status="active"`` — иначе links дадут 409).
+    """POST-payload пайплайна V0: только поля ``PipelineIn`` (F5A-I12).
 
-    ``processing_text``/``assignment_text`` — из D5A-6/F5A-I8; в ``PipelineIn``
-    V0 их нет (см. docstring модуля и contract.json).
+    ``consent_text`` — раздел «## Текст согласия»; ``student_texts`` — 25
+    ключей V0 из ``processing_text``/``consent_text``/``assignment_text``
+    (R5A, F5A-I8). ``status="active"`` — иначе links дадут 409.
     """
     pipeline = section.get("pipeline")
     if not isinstance(pipeline, Mapping):
         raise VoiceError("voice_pipeline", "в секции нет pipeline")
+    consent_text, student_texts = build_pipeline_texts(section)
     return {
         "name": name,
         "dialog_model_id": dialog_model_id,
         "verifier_model_id": verifier_model_id,
         "allowed_file_types": list(pipeline.get("allowed_file_types") or []),
-        "consent_text": pipeline.get("consent_text", ""),
-        "processing_text": pipeline.get("processing_text", ""),
-        "assignment_text": pipeline.get("assignment_text", ""),
+        "consent_text": consent_text,
+        "student_texts": student_texts,
         "status": "active",
     }
 
@@ -764,6 +1073,7 @@ __all__ = [
     "Pipelines",
     "build_model_payloads",
     "build_pipeline_payload",
+    "build_pipeline_texts",
     "ensure_pipelines",
     "find_orphans",
     "find_pipeline_dir",
@@ -772,10 +1082,12 @@ __all__ = [
     "load_pipeline_spec",
     "load_ticket_cards",
     "map_status",
+    "parse_md_spec",
     "pipeline_name",
     "practice_slug",
     "probing_instructions",
     "skeleton_id_for_case",
     "strip_meta",
+    "strip_document_meta",
     "ticket_hash_input",
 ]

@@ -27,6 +27,67 @@
     "course": "aith2027",
     "slug": "p1"
   },
+  "openapi_keys": {
+    "note": "Ключи request-схем V0 из openapi.json (только имена; сам openapi не входит).",
+    "PipelineIn": [
+      "name",
+      "dialog_model_id",
+      "verifier_model_id",
+      "allowed_file_types",
+      "max_file_size_bytes",
+      "max_total_bytes",
+      "max_files",
+      "default_duration_s",
+      "consent_text",
+      "student_texts",
+      "status"
+    ],
+    "DialogModelIn": [
+      "name",
+      "provider",
+      "model_id",
+      "voice",
+      "language",
+      "role_prompt",
+      "question_bank",
+      "probing_instructions",
+      "turn_detection",
+      "file_access",
+      "max_turns",
+      "max_duration_s"
+    ],
+    "VerifierModelIn": [
+      "name",
+      "provider",
+      "model_id",
+      "role_prompt",
+      "criteria",
+      "reference_materials",
+      "output_schema"
+    ],
+    "Criterion": [
+      "id",
+      "label",
+      "levels"
+    ],
+    "CriterionLevel": [
+      "level",
+      "description"
+    ],
+    "QuestionItem": [
+      "id",
+      "text"
+    ],
+    "LinkGenerateRequest": [
+      "count",
+      "student_labels",
+      "expires_at"
+    ],
+    "LoginRequest": [
+      "email",
+      "password"
+    ]
+  },
   "openapi_probe": {
     "v0": {
       "has_external_ref": false,
@@ -204,9 +265,47 @@
           "allowed_file_types": [
             "txt"
           ],
-          "consent_text": "# Текст согласия\n\n**Пайплайн:** `voice-p1-cpt-delta` — П1 «ЦПТ. Дельта метод. Построение оценок и доверительных интервалов».\n\n## Заголовок\n\nСогласие на обработку\n\n## Текст согласия\n\nЯ согласен(на) на запись голоса и обработку загруженных материалов практики П1 «ЦПТ. Дельта метод. Построение оценок и доверительных интервалов» для целей проверки результатов. Материалы и аудиозапись могут передаваться голосовому провайдеру Yandex Realtime и проверяющей модели DeepSeek, а также хранятся на сервере курса. Итоговую оценку выставляет преподаватель.\n\n## Текст чекбокса\n\nЯ ознакомлен(а) и согласен(на) с условиями\n\n## Кнопка\n\nПринять и продолжить",
-          "processing_text": "# Тексты этапов страницы сдачи\n\n**Пайплайн:** `voice-p1-cpt-delta` — П1 «ЦПТ. Дельта метод. Построение оценок и доверительных интервалов».\n\n## Знакомство\n\n- **Надзаголовок:** Курс «Дизайн и анализ экспериментов».\n- **Заголовок:** Голосовая защита: П1 «ЦПТ. Дельта метод. Построение оценок и доверительных интервалов».\n- **Приветствие:** Здравствуйте, {student}. Вы сдаёте практику П1 «ЦПТ. Дельта метод. Построение оценок и доверительных интервалов». Загрузите ноутбук и ответьте на вопросы экзаменатора.\n- **Описание:** Сначала загрузите материалы, затем пройдите голосовую защиту. После диалога проверяющая модель подготовит черновик оценки, а преподаватель примет итоговое решение.\n\n### Карточки этапов\n\n1. **Материалы** — Загрузите ноутбук практики и, если нужно, отчёт или лог.\n2. **Голосовая защита** — Ответьте на вопросы экзаменатора по своим расчётам и решениям.\n3. **Проверка** — Проверяющая модель подготовит черновик, преподаватель финализирует оценку.\n\n## Материалы\n\n- **Заголовок:** Материалы практики П1.\n- **Описание:** Прикрепите ноутбук с выполненными шагами; при необходимости добавьте отчёт или лог.\n- **Заголовок загрузки:** Перетащите материалы сюда.\n- **Подпись загрузки:** или выберите файлы на диске.\n\n## Голосовая защита\n\n- **Надзаголовок:** Голосовая защита.\n- **Заголовок экрана старта:** Готовы начать защиту?\n- **Текст экрана старта:** Микрофон включится только после нажатия кнопки. Если понадобится пауза, её можно поставить во время диалога.\n- **Заголовок в диалоге:** Защита практики П1.\n- **Подсказка в диалоге:** Отвечайте своими словами; экзаменатор подождёт, пока вы закончите.\n- **Подсказка на паузе:** Запись приостановлена. Продолжите, когда будете готовы.\n\n## Завершение\n\n- **Надзаголовок:** Готово.\n- **Заголовок:** Защита завершена.\n- **Текст:** Ваши материалы и запись диалога отправлены на проверку. Спасибо!\n- **Примечание:** Можно закрыть эту страницу.",
-          "assignment_text": "Это устный билет практики П1. Правила: без подготовки, без ИИ и заметок; примерно 7 минут. Экзаменатор-агент задаст один вопрос; уточняющие вопросы будут по вашему ответу. Отвечайте вслух, одной мыслью за раз. Если вы просите подсказку — получите вежливый отказ. Сеанс закончится, когда агент скажет, что время вышло.",
+          "consent_text": "Я согласен(на) на запись голоса и обработку загруженных материалов практики П1 «ЦПТ. Дельта метод. Построение оценок и доверительных интервалов» для целей проверки результатов. Материалы и аудиозапись могут передаваться голосовому провайдеру Yandex Realtime и проверяющей модели DeepSeek, а также хранятся на сервере курса. Итоговую оценку выставляет преподаватель.",
+          "student_texts": {
+            "intro_eyebrow": "Курс «Дизайн и анализ экспериментов».",
+            "intro_title": "Голосовая защита: П1 «ЦПТ. Дельта метод. Построение оценок и доверительных интервалов».",
+            "intro_greeting": "Здравствуйте, {student}. Вы сдаёте практику П1 «ЦПТ. Дельта метод. Построение оценок и доверительных интервалов». Загрузите ноутбук и ответьте на вопросы экзаменатора.",
+            "intro_description": "Это устный билет практики П1. Правила: без подготовки, без ИИ и заметок; примерно 7 минут. Экзаменатор-агент задаст один вопрос; уточняющие вопросы будут по вашему ответу. Отвечайте вслух, одной мыслью за раз. Если вы просите подсказку — получите вежливый отказ. Сеанс закончится, когда агент скажет, что время вышло.",
+            "intro_steps": [
+              {
+                "title": "Материалы",
+                "text": "Загрузите ноутбук практики и, если нужно, отчёт или лог."
+              },
+              {
+                "title": "Голосовая защита",
+                "text": "Ответьте на вопросы экзаменатора по своим расчётам и решениям."
+              },
+              {
+                "title": "Проверка",
+                "text": "Проверяющая модель подготовит черновик, преподаватель финализирует оценку."
+              }
+            ],
+            "step1_label": "Материалы",
+            "step2_label": "Голосовая защита",
+            "step3_label": "Проверка",
+            "materials_title": "Материалы практики П1.",
+            "materials_description": "Прикрепите ноутбук с выполненными шагами; при необходимости добавьте отчёт или лог.",
+            "materials_upload_title": "Перетащите материалы сюда.",
+            "materials_upload_text": "или выберите файлы на диске.",
+            "voice_eyebrow": "Голосовая защита.",
+            "voice_ready_title": "Готовы начать защиту?",
+            "voice_ready_text": "Микрофон включится только после нажатия кнопки. Если понадобится пауза, её можно поставить во время диалога.",
+            "voice_title": "Защита практики П1.",
+            "voice_mic_hint": "Отвечайте своими словами; экзаменатор подождёт, пока вы закончите.",
+            "voice_paused_hint": "Запись приостановлена. Продолжите, когда будете готовы.",
+            "consent_heading": "Согласие на обработку",
+            "consent_label": "Я ознакомлен(а) и согласен(на) с условиями",
+            "consent_button": "Принять и продолжить",
+            "completion_eyebrow": "Готово.",
+            "completion_title": "Защита завершена.",
+            "completion_text": "Ваши материалы и запись диалога отправлены на проверку. Спасибо!",
+            "completion_note": "Можно закрыть эту страницу."
+          },
           "status": "active"
         }
       },
@@ -442,9 +541,8 @@
         "dialog_model_id": "id create_model(dialog)",
         "verifier_model_id": "id create_model(verifier)",
         "allowed_file_types": "ticket.pipeline.allowed_file_types",
-        "consent_text": "ticket.pipeline.consent_text (побайтно)",
-        "processing_text": "ticket.pipeline.processing_text (побайтно) — НЕТ в PipelineIn V0, см. service_gaps",
-        "assignment_text": "ticket.pipeline.assignment_text (побайтно) — НЕТ в PipelineIn V0, см. service_gaps",
+        "consent_text": "раздел «## Текст согласия» ticket.pipeline.consent_text (без H1/штампа)",
+        "student_texts": "25 ключей V0: processing_text (21) + consent_text (3) + intro_description ← assignment_text без H1/штампа",
         "status": "active — обязательно, иначе POST links → 409 (Pipeline is not active)"
       }
     },
@@ -472,9 +570,8 @@
         "dialog_model_id": "id create_model(dialog)",
         "verifier_model_id": "id create_model(verifier)",
         "allowed_file_types": "case.pipeline.allowed_file_types",
-        "consent_text": "case.pipeline.consent_text (побайтно)",
-        "processing_text": "case.pipeline.processing_text (побайтно) — НЕТ в PipelineIn V0, см. service_gaps",
-        "assignment_text": "case.pipeline.assignment_text (побайтно) — НЕТ в PipelineIn V0, см. service_gaps",
+        "consent_text": "раздел «## Текст согласия» case.pipeline.consent_text (без H1/штампа)",
+        "student_texts": "25 ключей V0: processing_text (21) + consent_text (3) + intro_description ← assignment_text без H1/штампа",
         "status": "active — обязательно для links"
       }
     },
@@ -490,12 +587,40 @@
       "session": "id, link_id, pipeline_id, status, assessment{status, criteria_results[{id, level}]} — остальные поля обрезаны",
       "pagination": "{items, total}; limit ≤ 100, offset; фильтр sessions по pipeline_id"
     },
-    "service_gaps": [
-      "PipelineIn V0 (openapi.json) НЕ имеет processing_text/assignment_text: D5A-6/F5A-I8 требуют класть их в тело побайтно — клиент кладёт их верхним уровнем; Pydantic V0 молча игнорирует лишние поля (как external_ref в smoke §6.2), поэтому они не сохраняются сервисом и не показываются студенту.",
-      "CriterionLevel V0: {level, description}; поля text нет — уровень карточки {level, text} отображается в description.",
-      "QuestionItem V0: {id, text}; question_bank = [{'id': ticket_id, 'text': card.question}].",
-      "status пайплайна по умолчанию draft; POST links разрешён только для active — create_pipeline шлёт status='active'.",
-      "student_texts (UI-строки) не передаём — поля сервиса, которых у нас нет; processing_text в него не маппится."
-    ]
+    "student_texts_map": {
+      "source": "R5A: значения — из markdown-документов pipeline.json побайтно; H1/штамп «**Пайплайн:**» не входят",
+      "processing_text": {
+        "Знакомство.Надзаголовок": "intro_eyebrow",
+        "Знакомство.Заголовок": "intro_title",
+        "Знакомство.Приветствие": "intro_greeting",
+        "Знакомство.steps": "intro_steps + step1_label..step3_label (title шагов)",
+        "Знакомство.Описание": "(не используется: V0 intro_description ← assignment_text)",
+        "Материалы.Заголовок": "materials_title",
+        "Материалы.Описание": "materials_description",
+        "Материалы.Заголовок загрузки": "materials_upload_title",
+        "Материалы.Подпись загрузки": "materials_upload_text",
+        "Голосовая защита.Надзаголовок": "voice_eyebrow",
+        "Голосовая защита.Заголовок экрана старта": "voice_ready_title",
+        "Голосовая защита.Текст экрана старта": "voice_ready_text",
+        "Голосовая защита.Заголовок в диалоге": "voice_title",
+        "Голосовая защита.Подсказка в диалоге": "voice_mic_hint",
+        "Голосовая защита.Подсказка на паузе": "voice_paused_hint",
+        "Завершение.Надзаголовок": "completion_eyebrow",
+        "Завершение.Заголовок": "completion_title",
+        "Завершение.Текст": "completion_text",
+        "Завершение.Примечание": "completion_note"
+      },
+      "consent_text": {
+        "Текст согласия": "consent_text (поле PipelineIn; без H1/штампа)",
+        "Заголовок": "consent_heading",
+        "Текст чекбокса": "consent_label",
+        "Кнопка": "consent_button"
+      },
+      "assignment_text": {
+        "без H1 и **Пайплайн:**": "intro_description"
+      },
+      "keys_count": 25
+    },
+    "service_gaps": []
   }
 }

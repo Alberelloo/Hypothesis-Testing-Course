@@ -1620,13 +1620,7 @@ def cmd_publish(
         if rc:
             return rc
 
-    # 2. Довести generate (та же логика, функцией; коммит/push — через retry)
-    rc = cmd_generate(args, root, builder)
-    if rc != 0:
-        return rc
-    cfg = course_config.load(clone / "course_config.toml")
-
-    # --- 5A (кодер D): голосовой сервис, ссылки, осиротевшие ---
+    # --- 5A (кодер D): голосовой preflight ДО generate (F5A-I7/I10 на свежем мире) ---
     client = voice_factory(cfg)
     voice_enabled = not isinstance(client, NoVoiceClient)
     kinds = _component_kinds(component)
@@ -1639,7 +1633,9 @@ def cmd_publish(
 
     practice_cfg = cfg.practice(practice_display)
     pipelines: voice_pipelines.Pipelines | None = None
-    if voice_enabled and component != "materials" and kinds:
+    orphans: list[Mapping[str, Any]] = []
+    voice_active = voice_enabled and component != "materials" and bool(kinds)
+    if voice_active:
         try:
             spec, cards = _load_voice_practice(root, practice_cfg)
             if "ticket" in kinds:
@@ -1657,6 +1653,33 @@ def cmd_publish(
                         f"(pipeline.json.ticket.status = {ticket_status or '—'}, В-17); "
                         "используются как есть"
                     )
+            # Явный login до любых POST: сеть/ошибка аутентификации → rc 2 до git.
+            client.login()
+            if client.probe_api_level() == "v1":
+                print("warning: " + voice_client.V1_NOT_IMPLEMENTED_WARNING)
+            # Осиротевшие — по кэшу/списку ДО ensure (отказ без флага = 0 POST).
+            pipelines_before, _missing = _voice_pipelines_from_cache_or_list(
+                root, cfg, spec, cards, client
+            )
+            rows_now = registry.read(clone / "assignments.csv")
+            students_now = students_list.read(clone / "students_list.csv")
+            orphans = _live_orphans(
+                voice_pipelines.find_orphans(
+                    client,
+                    pipelines_before,
+                    rows_now,
+                    [item.name for item in students_now],
+                )
+            )
+            if orphans and not getattr(args, "recreate_links", False):
+                for item in orphans:
+                    print(_orphan_text(item))
+                print(
+                    "ошибка: есть осиротевшие ссылки — повторите с --recreate-links "
+                    "или отзовите их в админке",
+                    file=sys.stderr,
+                )
+                return 2
             ensure_kinds = tuple(k for k in ("ticket", "case") if k in kinds)
             if "ticket" in kinds:
                 # Case-пайплайн заводим вместе с билетными (31 пайплайн на
@@ -1671,51 +1694,45 @@ def cmd_publish(
                 kinds=ensure_kinds,
                 cache_path=root / ".course-tools" / "teacher.json",
             )
-            rows_now = registry.read(clone / "assignments.csv")
-            students_now = students_list.read(clone / "students_list.csv")
-            orphans = _live_orphans(
-                voice_pipelines.find_orphans(
-                    client,
-                    pipelines,
-                    rows_now,
-                    [item.name for item in students_now],
-                )
+        except (voice_client.VoiceError, ConnectionError, TimeoutError) as exc:
+            print(
+                "ошибка: " + _voice_failure_text(client, cfg, exc), file=sys.stderr
             )
-            if orphans:
-                if not getattr(args, "recreate_links", False):
-                    for item in orphans:
-                        print(_orphan_text(item))
+            return 2
+
+    # 2. Довести generate (та же логика, функцией; коммит/push — через retry)
+    rc = cmd_generate(args, root, builder)
+    if rc != 0:
+        return rc
+
+    # --- 5A: revoke осиротевших — только после успешного generate ---
+    if voice_active and orphans:
+        try:
+            blocked = []
+            for item in orphans:
+                if str(item.get("status") or "") in ("created", "opened"):
+                    try:
+                        client.revoke_link(item["link_id"])
+                    except voice_client.VoiceError as exc:
+                        if getattr(exc, "kind", None) == "voice_revoke_conflict":
+                            blocked.append(item)
+                            continue
+                        raise
                     print(
-                        "ошибка: есть осиротевшие ссылки — повторите с --recreate-links "
-                        "или отзовите их в админке",
-                        file=sys.stderr,
+                        "осиротевшая ссылка отозвана: "
+                        f"{item.get('student_label', '')}, {item.get('link_id', '')}"
                     )
-                    return 2
-                blocked = []
-                for item in orphans:
-                    if str(item.get("status") or "") in ("created", "opened"):
-                        try:
-                            client.revoke_link(item["link_id"])
-                        except voice_client.VoiceError as exc:
-                            if getattr(exc, "kind", None) == "voice_revoke_conflict":
-                                blocked.append(item)
-                                continue
-                            raise
-                        print(
-                            "осиротевшая ссылка отозвана: "
-                            f"{item.get('student_label', '')}, {item.get('link_id', '')}"
-                        )
-                    else:
-                        blocked.append(item)
-                if blocked:
-                    for item in blocked:
-                        print(_orphan_text(item))
-                    print(
-                        "ошибка: часть осиротевших ссылок нельзя отозвать автоматически — "
-                        "отзовите их в админке",
-                        file=sys.stderr,
-                    )
-                    return 2
+                else:
+                    blocked.append(item)
+            if blocked:
+                for item in blocked:
+                    print(_orphan_text(item))
+                print(
+                    "ошибка: часть осиротевших ссылок нельзя отозвать автоматически — "
+                    "отзовите их в админке",
+                    file=sys.stderr,
+                )
+                return 2
         except (voice_client.VoiceError, ConnectionError, TimeoutError) as exc:
             print(
                 "ошибка: " + _voice_failure_text(client, cfg, exc), file=sys.stderr

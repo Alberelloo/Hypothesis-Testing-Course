@@ -1097,6 +1097,8 @@ def test_tc5a_2_orphan_refusal_and_recreate_links(tmp_path, monkeypatch, capsys)
     )
     capsys.readouterr()
     posts_before = fake.posts
+    post_names = ("create_model", "create_pipeline", "create_link", "revoke_link")
+    post_counts_before = {name: fake.counts[name] for name in post_names}
 
     assert world.publish_component("ticket", "--draft-texts") == 2
     out = capsys.readouterr().out + capsys.readouterr().err
@@ -1104,6 +1106,7 @@ def test_tc5a_2_orphan_refusal_and_recreate_links(tmp_path, monkeypatch, capsys)
     assert "publish --recreate-links" in out
     assert orphan["student_label"] in out and orphan_id in out
     assert fake.posts == posts_before, "без --recreate-links ни одного POST"
+    assert {name: fake.counts[name] for name in post_names} == post_counts_before
 
     capsys.readouterr()
     assert (
@@ -1227,10 +1230,9 @@ def test_tc5a_3_status_maps_sessions_and_is_idempotent(tmp_path, capsys):
 
 
 def test_tc5a_4_connection_error_on_login_refuses_publish(tmp_path, capsys):
-    """TC5A-4/F5A-I7: ConnectionError на login → rc 2, ни одного коммита/ссылки."""
+    """TC5A-4/F5A-I7: свежий мир, ConnectionError на login → rc 2, ни одного коммита/ссылки."""
     world = PublishWorld(tmp_path / "w", with_ci=True)
     fake = _with_fake_voice(world)
-    assert world.generate() == 0
     teacher_head = _head(world.teacher_bare)
     student_head = _head(world.student_bare)
     fake.fail_connection = True
@@ -1240,9 +1242,10 @@ def test_tc5a_4_connection_error_on_login_refuses_publish(tmp_path, capsys):
     assert "сервис голосовой защиты недоступен (" in text
     assert "https://voice.example" in text
     assert fake.links == {} and fake.pipelines == {}
+    assert fake.posts == 0
     assert _head(world.teacher_bare) == teacher_head
     assert _head(world.student_bare) == student_head
-    assert all(not row["id_ссылки_билета"] for row in world.rows())
+    assert not (world.tclone / "assignments.csv").exists()
 
 
 def test_tc5a_5_second_link_500_first_committed_retry_creates_rest(tmp_path, capsys):
@@ -1275,7 +1278,6 @@ def test_tc5a_6_draft_ticket_texts_require_flag(tmp_path, capsys):
     """TC5A-6/F5A-I10: draft-тексты без --draft-texts → rc 2 до POST; approved → выдача; case не зависит."""
     world = PublishWorld(tmp_path / "w", with_ci=True)
     fake = _with_fake_voice(world)
-    assert world.generate() == 0
     teacher_head = _head(world.teacher_bare)
     student_head = _head(world.student_bare)
     assert world.publish_component("ticket") == 2
@@ -1287,6 +1289,7 @@ def test_tc5a_6_draft_ticket_texts_require_flag(tmp_path, capsys):
     assert _head(world.student_bare) == student_head
     assert world.publish_component("ticket", "--draft-texts") == 0
     assert len(fake.pipelines) == 31
+    assert len(fake.links) == 3
 
     # case не зависит от ticket.status (draft) — без --draft-texts
     world_case = PublishWorld(tmp_path / "w_case", with_ci=True)
@@ -1367,6 +1370,22 @@ def test_tc5a_7_non_fast_forward_retry_does_not_duplicate_links(
     log = FB._git(world.teacher_bare, "log", "--format=%s").stdout
     assert "чужой коммит в Teacher" in log
     assert all(row["id_ссылки_билета"] for row in world.rows())
+
+
+def test_tc5a_8_v1_service_prints_warning(tmp_path, capsys):
+    """TC5A-8/T5A.5: probe_api_level == v1 → warning про V1, rc 0, ссылки выданы."""
+    world = PublishWorld(tmp_path / "w", with_ci=True)
+    fake = FV.FakeVoiceClient()
+    fake.v1_supported = True
+    world.voice_factory = lambda cfg: fake
+    assert world.generate() == 0
+    capsys.readouterr()
+    assert world.publish_component("ticket", "--draft-texts") == 0
+    out = capsys.readouterr().out
+    assert ("warning: " + FV.VC.V1_NOT_IMPLEMENTED_WARNING) in out
+    assert "V1" in out and "не реализован" in out
+    assert fake.counts["probe_api_level"] >= 1
+    assert len(fake.links) == 3
 
 
 def test_f5a_i4_expires_at_from_row(tmp_path):

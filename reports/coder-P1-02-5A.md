@@ -169,3 +169,60 @@
   - `tests/test_P1_02_privacy.py::test_f6a_i1_cli_teacher_public_refused_for_every_command` — вместо строки «фазе 5A» ждёт privacy-отказ `status` (`репозиторий преподавателя должен быть приватным`); rc 2 сохранён.
   - `tests/test_P1_02_generate.py::test_status_stub_and_publish_requires_component` → `test_status_without_clone_and_publish_requires_component`: `status` с root без клона Teacher → rc 2 «нет клона Teacher» (вместо старого текста заглушки); вторая часть (publish без `--component`) без изменений.
 - Прогон быстрых файлов `contracts, kit_seed, tickets_v2, voice, windows, privacy` до фикса: **182 passed, 1 failed** (тот самый privacy-тест); после фикса точечно `privacy::test_f6a_i1…` → **1 passed**, `generate::test_status_without_clone…` → **1 passed**. Незавершённый полный прогон до фикса показывал 2 F — оба соответствуют этим двум устаревшим тестам. Полный/реальный прогон после фикса, по указанию lead, — тестеру.
+
+---
+
+## Правки по возврату R5A — `P1-02-5A-3` (2026-12-28)
+
+**База:** `dea5b5e5` (ревью R5A). **Коммит:** `P1-02-5A-3: голосовой preflight до generate (F5A-I7/I10 на свежем мире), студенческие тексты в поля V0 (F5A-I8), предупреждение V1 (T5A.5)`. Не push.
+**Файлы:** `site/generate_and_publish.py`, `site/voice_pipelines.py`, `tests/test_P1_02_publish.py`, `tests/test_P1_02_voice.py`, `tests/fixtures/voice_v0/contract.json`, `reports/coder-P1-02-5A.md`. Прочие файлы не менялись.
+
+### П1 — порядок `cmd_publish` (F5A-I7/I10 на свежем мире)
+
+Голосовой preflight перенесён **до** `cmd_generate`:
+1. `client = voice_factory(cfg)`; `voice_active = voice_enabled and component != materials and kinds`; печать `NoVoiceClient` — как прежде.
+2. `_load_voice_practice` → проверка `ticket.status` (draft без `--draft-texts` → rc 2 до сети/git) → **явный `client.login()`** → **`probe_api_level()`**: `v1` → `print("warning: " + voice_client.V1_NOT_IMPLEMENTED_WARNING)`, rc не меняет → осиротевшие через `_voice_pipelines_from_cache_or_list` (GET/кэш, **без ensure**) → без `--recreate-links` отказ rc 2 (0 POST) → `ensure_pipelines`.
+3. Любой `VoiceError`/`ConnectionError`/`TimeoutError` preflight-части → rc 2 `_voice_failure_text(...)`; отдельный `except`.
+4. Только после этого — `cmd_generate(args, root, builder)`.
+5. Блок **revoke** (`--recreate-links`, `revoke_link`, `blocked` → rc 2) — после успешного generate, перед `_apply_publish_change`, со своим `except` (тот же текст). Лишняя повторная загрузка `cfg` после generate убрана (cfg загружен до preflight).
+
+### П2 — студенческие тексты V0 (F5A-I8, F5A-I12, R5A)
+
+`site/voice_pipelines.py`:
+
+- новый `parse_md_spec(text)` → `{раздел: {метка: значение}}`: H1 и `**Пайплайн:**` — метаданные (не входят); `## Раздел`; `- **Метка:** значение`; `### Карточки этапов` внутри «Знакомства» → `steps: [{title, text}]`; абзацы без метки (документ согласия) → `{"text": …}`. Значения не переформулируются. Повтор/неизвестный подраздел или метка → `VoiceError("voice_pipeline")`.
+- новый `strip_document_meta(text)` — `assignment_text` без H1-строки и штампа `**Пайплайн:**` (для ticket возвращает текст как есть — он уже без метаданных).
+- новый `build_pipeline_texts(section) -> (consent_text, student_texts)`: `consent_text` — только раздел «## Текст согласия» (без H1/штампа); `student_texts` — все **25** ключей V0: 21 из `processing_text` (включая `intro_steps` и `step1..3_label` = заголовки шагов), 3 из `consent_text` (`consent_heading`, `consent_label`, `consent_button`), `intro_description` ← `assignment_text` без H1/штампа. «Описание» знакомства не используется. Нет раздела/метки, лишний раздел/метка → `VoiceError("voice_pipeline")` с текстом «в pipeline.json … нет раздела/метки/лишняя метка».
+- `STUDENT_TEXT_KEYS` — константа 25 ключей.
+- `build_pipeline_payload`: тело `create_pipeline` теперь **только** поля `PipelineIn` V0: `name, dialog_model_id, verifier_model_id, allowed_file_types, consent_text, student_texts, status="active"` (верхнеуровневых `processing_text`/`assignment_text` больше нет; F5A-I12).
+
+`tests/fixtures/voice_v0/contract.json`:
+
+- `create_pipeline.request.json` пересобран новым builder'ом: `student_texts` 25 ключей, `consent_text` только раздел, без `processing_text`/`assignment_text`; добавлен `openapi_keys` (списки ключей request-схем V0, в т. ч. `PipelineIn` полностью; сам openapi не входит);
+- `field_map.student_texts_map` — таблица md → V0 (processing 21, consent 3, assignment→intro_description); `field_map.service_gaps = []` (закрыт); `note` про processing/assignment обновлён.
+
+### П3 — тесты
+
+- `test_tc5a_4…`: мир **без** `world.generate()`; после rc 2 — heads не изменились, `fake.posts == 0`, ссылок/пайплайнов/`assignments.csv` нет.
+- `test_tc5a_6…`: главный мир **без** `world.generate()`; draft без флага → rc 2, heads те же, 0 POST; с `--draft-texts` из свежего мира → rc 0, 31 пайплайн, 3 ссылки; case/approved — как прежде (с generate).
+- `test_tc5a_2…`: в прогоне-отказе без флага дополнительно `fake.posts` и счётчики POST-методов (`create_model/create_pipeline/create_link/revoke_link`) не изменились.
+- новый `test_tc5a_8_v1_service_prints_warning`: `FakeVoiceClient(v1_supported=True)` → в выводе `warning: сервис поддерживает V1, клиент V1 в этой версии не реализован`, rc 0, 3 ссылки, `probe_api_level` вызван.
+- `test_f5a_i8_pipeline_json_verbatim_in_payloads` переписан под R5A: независимый разбор md в тесте, сравнение всех 25 значений `student_texts`, `consent_text`, `intro_description` побайтно; H1/штампа в теле нет; ticket и case.
+- новый `test_f5a_i12_pipeline_body_within_pipeline_in`: ключи payload ⊆ `openapi_keys.PipelineIn` (и для builder'а, и для фактического тела stub); нет `processing_text`/`assignment_text`; 25 ключей.
+- новый `test_f5a_parse_md_spec_missing_label_fails`: удалённая метка / удалённый раздел / лишняя метка → `VoiceError("voice_pipeline")` с «нет метки»/«нет раздела»/«лишняя метка»; `parse_md_spec` даёт steps/метки.
+- `test_contract_fixture…`: тело примера ⊆ `PipelineIn`, 25 ключей `student_texts`, `consent_text` без H1/штампа, нет `processing_text`/`assignment_text`, `service_gaps == []`, `openapi_keys.PipelineIn` полный.
+
+### Результаты R5A-правок
+
+- `pytest tests/test_P1_02_voice.py -q` → **18 passed in 9.69s**.
+- `pytest tests/test_P1_02_publish.py -k "tc5a or f5a" -q` → **11 passed, 23 deselected in 185.91s** (TC5A-1…8, F5A-I4, verify-осиротевшие, dry-run). После прогона убрана только лишняя повторная загрузка `cfg` после generate (поведение не меняет).
+- Полный быстрый прогон семьи и реальные TC5A — по указанию lead на этом круге не запускались (целевые — зелёные; тестеру T5A).
+
+### Отклонения/решения R5A
+
+1. `parse_md_spec` для секций-абзацев согласия возвращает `{"text": "<текст>"}`; `### Карточки этапов` кладёт `steps` в текущий раздел «Знакомство». Известные, но неиспользуемые метки (`Описание` знакомства) допускаются, но не маппятся.
+2. Строгая проверка: не только отсутствие, но и лишний раздел/метка → `VoiceError` (по указанию «отсутствие/лишность метки»).
+3. `intro_description`: у ticket `assignment_text` уже без H1/штампа (возвращается как есть, 317 символов); у case удалены H1 «# Задание для сдачи» и строка `**Пайплайн:** …` (строка `**Формат сдачи:**` остаётся — это содержание).
+4. Добавлены публичные `build_pipeline_texts`, `strip_document_meta`, `STUDENT_TEXT_KEYS`; `build_pipeline_payload` не изменил сигнатуру.
+5. `student_texts` содержит `intro_steps` списком словарей `{title, text}` (как в V0 `student_texts`), остальные 24 значения — строки.
+6. `openapi_keys` в фикстуре — только имена полей request-схем из `openapi.json` (сам openapi и токены не копируются).
