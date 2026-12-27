@@ -2338,13 +2338,13 @@ def build_parser() -> argparse.ArgumentParser:
     setup = sub.add_parser("setup", help="клон Teacher, шаблоны, secret")
     setup.add_argument("--teacher-repo", required=True, metavar="URL|ПУТЬ")
 
-    generate = sub.add_parser("generate", help="варианты, реестр, students/ (фаза 2)")
+    generate = sub.add_parser("generate", help="варианты, реестр, students/")
     generate.add_argument("--practice", default=PRACTICE_DISPLAY)
     generate.add_argument("--student", action="append", default=None)
     generate.add_argument("--attempt", type=int, default=None)
     generate.add_argument("--dry-run", action="store_true")
 
-    publish = sub.add_parser("publish", help="публикация (фаза 3: materials; фаза 4: компоненты)")
+    publish = sub.add_parser("publish", help="публикация: материалы, билет, кейс")
     publish.add_argument(
         "--component", choices=("ticket", "case", "all", "materials"), default=None
     )
@@ -2357,10 +2357,10 @@ def build_parser() -> argparse.ArgumentParser:
     publish.add_argument("--draft-texts", action="store_true",
                          help="разрешить билетные тексты в статусе draft (В-17)")
 
-    status = sub.add_parser("status", help="статусы и оценки из голосового сервиса (5A)")
+    status = sub.add_parser("status", help="статусы и оценки из голосового сервиса")
     status.add_argument("--practice", default=PRACTICE_DISPLAY)
 
-    verify = sub.add_parser("verify", help="проверки без записи (фаза 3; --privacy — фаза 6A)")
+    verify = sub.add_parser("verify", help="проверки без записи")
     verify.add_argument("--privacy", action="store_true")
     verify.add_argument("--offline", action="store_true",
                         help="не ходить в сеть: работать с кэшем клонов")
