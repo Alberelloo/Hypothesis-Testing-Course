@@ -584,12 +584,13 @@ def test_autocrlf_true_blob_mirror_still_green(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_verify_privacy_and_status_are_still_stubs(tmp_path, capsys):
-    """verify --privacy — заглушка «фаза 3, шаг 2»; status — «фаза 5A»."""
+def test_verify_privacy_is_implemented_and_status_is_still_stub(tmp_path, capsys):
+    """6A встроен: verify --privacy без клона Teacher → rc 2; status — «фаза 5A»."""
     root = tmp_path / "root"
     assert GP.main(["verify", "--privacy"], root=root) == 2
-    out = capsys.readouterr().out
-    assert "фазе 3, шаг 2" in out
+    captured = capsys.readouterr()
+    assert "фазе 3, шаг 2" not in captured.out + captured.err
+    assert "нет клона Teacher" in captured.out + captured.err
     assert GP.main(["status"], root=root) == 2
     out = capsys.readouterr().out
     assert "фазе 5A" in out

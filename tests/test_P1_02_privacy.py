@@ -15,6 +15,9 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import p1_02_fake_builder as FB  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 
@@ -631,3 +634,351 @@ def test_teacher_only_leaks_is_wrapper_over_course_paths():
         "students/Иванов Иван/check/answer.txt",
     ]
     assert PRIVACY.teacher_only_leaks([]) == []
+
+
+# ---------------------------------------------------------------------------
+# Встраивание 6A в CLI (волна 3): F6A-I1…I6 на уровне команд, без сети
+# ---------------------------------------------------------------------------
+
+CLI_GP = FB.GP
+CLI_GH = FB.load_site_module("git_host")
+
+PRIV_TEACHER_URL = (
+    "https://github.com/Alberelloo/"
+    "Design_and_Analysis_of_Experiments-AITH-2027-Teacher-version.git"
+)
+PRIV_STUDENT_URL = (
+    "https://github.com/Alberelloo/"
+    "Design_and_Analysis_of_Experiments-AITH-2027.git"
+)
+
+
+def _head_or_none(repo: Path) -> str | None:
+    proc = FB._git(repo, "rev-parse", "--verify", "HEAD", check=False)
+    return proc.stdout.strip() if proc.returncode == 0 else None
+
+
+def _fake_github_visibility(monkeypatch, *, teacher: str, student: str) -> list[dict]:
+    """Локальные пути → github-хост, visibility → заданные значения (без сети)."""
+
+    def fake_detect(url):
+        return CLI_GH.Host(
+            kind="github",
+            host="github.com",
+            owner="owner",
+            repo="repo",
+            api_base="https://api.github.com",
+        )
+
+    calls: list[dict] = []
+
+    def fake_visibility(url, *, token=None, transport=None, timeout=10):
+        calls.append({"url": str(url), "token": token})
+        low = str(url).lower()
+        if "student" in low and "teacher" not in low:
+            return student
+        return teacher
+
+    monkeypatch.setattr(CLI_GH, "detect", fake_detect)
+    monkeypatch.setattr(CLI_GH, "visibility", fake_visibility)
+    return calls
+
+
+class PrivacyWorld:
+    """Teacher + Student bare с локальными URL; конфиг из шаблона (флаг настраивается)."""
+
+    def __init__(self, base: Path, *, flag: bool = True, names: list[str] | None = None):
+        self.base = Path(base)
+        self.base.mkdir(parents=True, exist_ok=True)
+        self.teacher_bare = self.base / "teacher.git"
+        self.student_bare = self.base / "student.git"
+        FB._run(["git", "init", "--bare", "-b", "main", str(self.student_bare)])
+        config = FB._config_with_secret()
+        config = config.replace(PRIV_TEACHER_URL, self.teacher_bare.as_uri())
+        config = config.replace(PRIV_STUDENT_URL, self.student_bare.as_uri())
+        if not flag:
+            config = config.replace(
+                "allow_public_student_repo = true",
+                "allow_public_student_repo = false",
+            )
+        self.world = FB.World(
+            self.base, names or FB.DEFAULT_NAMES, config_text=config
+        )
+        self.root = self.world.root
+        self.clone = self.world.clone
+        self.sclone = self.root / ".course-tools" / "work" / "student"
+        self.builder = FB.FakeBuilder()
+
+    def generate(self) -> int:
+        return CLI_GP.main(["generate"], root=self.root, builder=self.builder)
+
+    def publish(self) -> int:
+        return CLI_GP.main(
+            ["publish", "--component", "materials"],
+            root=self.root,
+            builder=self.builder,
+        )
+
+
+def test_f6a_i1_cli_teacher_public_refused_for_every_command(
+    tmp_path, monkeypatch, capsys
+):
+    """F6A-I1 (CLI): Teacher public → setup/generate/publish/status/verify rc 2, без записи."""
+    base = tmp_path / "setup-world"
+    base.mkdir()
+    empty_teacher = base / "teacher.git"
+    FB._run(["git", "init", "--bare", "-b", "main", str(empty_teacher)])
+    _fake_github_visibility(monkeypatch, teacher="public", student="private")
+    root = base / "src"
+    assert (
+        CLI_GP.main(["setup", "--teacher-repo", str(empty_teacher)], root=root) == 2
+    )
+    captured = capsys.readouterr()
+    assert (
+        "репозиторий преподавателя должен быть приватным (сейчас: public)"
+        in captured.out + captured.err
+    )
+    assert not (root / ".course-tools" / "work" / "teacher").exists()
+    assert _head_or_none(empty_teacher) is None
+
+    world = PrivacyWorld(tmp_path / "w")
+    _fake_github_visibility(monkeypatch, teacher="public", student="private")
+    teacher_head = _head_or_none(world.teacher_bare)
+    student_head = _head_or_none(world.student_bare)
+    assert teacher_head is not None and student_head is None
+
+    assert world.generate() == 2
+    captured = capsys.readouterr()
+    assert "репозиторий преподавателя должен быть приватным (сейчас: public)" in (
+        captured.out + captured.err
+    )
+    assert world.builder.calls == []
+    assert _head_or_none(world.teacher_bare) == teacher_head
+
+    assert world.publish() == 2
+    captured = capsys.readouterr()
+    assert "репозиторий преподавателя должен быть приватным (сейчас: public)" in (
+        captured.out + captured.err
+    )
+    assert world.builder.calls == []
+    assert _head_or_none(world.teacher_bare) == teacher_head
+    assert _head_or_none(world.student_bare) == student_head
+    assert not world.sclone.exists()
+
+    assert CLI_GP.main(["status"], root=world.root) == 2
+    captured = capsys.readouterr()
+    assert "фазе 5A" in captured.out + captured.err
+    assert _head_or_none(world.teacher_bare) == teacher_head
+
+    assert CLI_GP.main(["verify"], root=world.root) == 2
+    captured = capsys.readouterr()
+    assert "репозиторий преподавателя должен быть приватным (сейчас: public)" in (
+        captured.out + captured.err
+    )
+    assert _head_or_none(world.teacher_bare) == teacher_head
+    assert not world.sclone.exists()
+
+    assert CLI_GP.main(["verify", "--privacy"], root=world.root) == 2
+    captured = capsys.readouterr()
+    assert "репозиторий преподавателя должен быть приватным (сейчас: public)" in (
+        captured.out + captured.err
+    )
+    assert _head_or_none(world.teacher_bare) == teacher_head
+    assert _head_or_none(world.student_bare) == student_head
+    assert not world.sclone.exists()
+
+
+@pytest.mark.parametrize("student_visibility", ["public", "internal"])
+def test_f6a_i2_cli_public_student_blocks_only_publish(
+    tmp_path, monkeypatch, capsys, student_visibility
+):
+    """F6A-I2 (CLI): Student public/internal + флаг false — publish rc 2 до записи, generate rc 0."""
+    world = PrivacyWorld(tmp_path / "w", flag=False)
+    _fake_github_visibility(
+        monkeypatch, teacher="private", student=student_visibility
+    )
+    teacher_head = _head_or_none(world.teacher_bare)
+
+    # publish без предварительного generate тоже отказывает до записи Teacher
+    assert world.publish() == 2
+    captured = capsys.readouterr()
+    assert "репозиторий студентов публичный" in captured.out + captured.err
+    assert _head_or_none(world.teacher_bare) == teacher_head
+    assert world.builder.calls == []
+    assert not world.sclone.exists()
+
+    # generate разрешён: пишет только Teacher, Student не трогает
+    assert world.generate() == 0
+    teacher_after_generate = _head_or_none(world.teacher_bare)
+    assert teacher_after_generate != teacher_head
+    assert world.builder.calls
+    assert not world.sclone.exists()
+    assert _head_or_none(world.student_bare) is None
+
+    # publish отказывает: Teacher без нового коммита, клона Student нет
+    assert world.publish() == 2
+    captured = capsys.readouterr()
+    assert "репозиторий студентов публичный" in captured.out + captured.err
+    assert _head_or_none(world.teacher_bare) == teacher_after_generate
+    assert _head_or_none(world.student_bare) is None
+    assert not world.sclone.exists()
+
+
+def test_f6a_i3_cli_public_student_with_flag_warns_and_publishes(
+    tmp_path, monkeypatch, capsys
+):
+    """F6A-I3 (CLI): флаг true → warning «(3 человек)» и «ссылки», publish rc 0."""
+    world = PrivacyWorld(tmp_path / "w", flag=True)
+    _fake_github_visibility(monkeypatch, teacher="private", student="public")
+    assert world.generate() == 0
+    capsys.readouterr()
+    assert world.publish() == 0
+    captured = capsys.readouterr()
+    text = captured.out + captured.err
+    assert "публично станут: ФИО (3 человек), ссылки-токены, данные вариантов" in text
+    assert "ссылки" in text
+    assert "(3 человек" in text
+    # публикация действительно состоялась
+    assert world.sclone.is_dir()
+    assert _head_or_none(world.student_bare) is not None
+
+
+def test_f6a_i4_cli_duplicate_student_names_rc2(tmp_path, monkeypatch, capsys):
+    """F6A-I4 (CLI): дубликат ФИО → generate rc 2, обе строки, 0 коммитов."""
+    names = ["Иванов Иван", "Иванов  Иван"]
+    world = PrivacyWorld(tmp_path / "w", names=names)
+    _fake_github_visibility(monkeypatch, teacher="private", student="private")
+    teacher_head = _head_or_none(world.teacher_bare)
+    assert world.generate() == 2
+    text = "".join(capsys.readouterr())
+    assert "дубликат" in text
+    assert "2" in text and "3" in text
+    assert world.builder.calls == []
+    assert _head_or_none(world.teacher_bare) == teacher_head
+
+
+def test_f6a_i5_cli_full_run_keeps_source_clean(tmp_path, capsys):
+    """F6A-I5 (CLI): setup → generate → publish в клоне Source; Source чист, без ФИО/.course-tools."""
+    base = tmp_path / "i5"
+    base.mkdir()
+    src = base / "src"
+    src.mkdir()
+    FB._run(["git", "init", "-b", "main", str(src)])
+    (src / ".gitignore").write_text(".course-tools/\n", encoding="utf-8")
+    (src / "README.md").write_text("Source\n", encoding="utf-8")
+    FB._git(src, "add", ".gitignore", "README.md")
+    FB._git(
+        src, "-c", "user.name=Test", "-c", "user.email=t@example.com",
+        "commit", "-m", "seed",
+    )
+
+    teacher_bare = base / "teacher.git"
+    student_bare = base / "student.git"
+    FB._run(["git", "init", "--bare", "-b", "main", str(teacher_bare)])
+    FB._run(["git", "init", "--bare", "-b", "main", str(student_bare)])
+    config = FB._config_with_secret()
+    config = config.replace(PRIV_TEACHER_URL, teacher_bare.as_uri())
+    config = config.replace(PRIV_STUDENT_URL, student_bare.as_uri())
+    seed = base / "seed"
+    FB._run(["git", "init", "-b", "main", str(seed)])
+    (seed / "course_config.toml").write_text(config, encoding="utf-8")
+    FB._git(seed, "add", "course_config.toml")
+    FB._git(
+        seed, "-c", "user.name=Test", "-c", "user.email=t@example.com",
+        "commit", "-m", "seed",
+    )
+    FB._git(seed, "remote", "add", "origin", str(teacher_bare))
+    FB._git(seed, "push", "-u", "origin", "main")
+
+    assert CLI_GP.main(["setup", "--teacher-repo", str(teacher_bare)], root=src) == 0
+    builder = FB.FakeBuilder()
+    assert CLI_GP.main(["generate"], root=src, builder=builder) == 0
+    assert (
+        CLI_GP.main(
+            ["publish", "--component", "materials"], root=src, builder=builder
+        )
+        == 0
+    )
+    capsys.readouterr()
+
+    assert (src / ".course-tools").is_dir()
+    assert FB._git(src, "status", "--porcelain").stdout == ""
+    tracked = [
+        p for p in FB._git(
+            src, "-c", "core.quotePath=false", "ls-files"
+        ).stdout.splitlines() if p
+    ]
+    assert tracked
+    assert not any(p.startswith(".course-tools/") for p in tracked)
+    names = list(FB.DEFAULT_NAMES)
+    for rel in tracked:
+        assert not any(name in rel for name in names), rel
+        content = (src / rel).read_bytes().decode("utf-8", errors="ignore")
+        assert not any(name in content for name in names), rel
+
+    # verify --privacy на локальных bare: только warnings, rc 0
+    assert CLI_GP.main(["verify", "--privacy"], root=src) == 0
+    out = capsys.readouterr()
+    assert "problems: 0" in out.out
+    assert "видимость локального репозитория Teacher не проверяется" in out.out
+
+
+def test_f6a_i6_cli_token_never_leaks(tmp_path, monkeypatch, capsys):
+    """F6A-I6 (CLI): токен не в stdout/stderr, не в URL клонов и не в файлах .course-tools."""
+    token = "ghp_SUPER_SECRET_TOKEN_0123456789"
+    monkeypatch.setenv("COURSE_GITHUB_TOKEN", token)
+    world = PrivacyWorld(tmp_path / "w", flag=True)
+    calls = _fake_github_visibility(
+        monkeypatch, teacher="private", student="public"
+    )
+    chunks: list[str] = []
+    assert world.generate() == 0
+    chunks.append("".join(capsys.readouterr()))
+    assert world.publish() == 0
+    chunks.append("".join(capsys.readouterr()))
+    assert CLI_GP.main(["verify", "--privacy"], root=world.root) == 0
+    chunks.append("".join(capsys.readouterr()))
+    text = "".join(chunks)
+    assert token not in text
+    assert calls, "visibility должна была вызываться (github-хост)"
+    for call in calls:
+        assert token not in call["url"]
+    assert any(call["token"] == token for call in calls)
+
+    for clone in (world.clone, world.sclone):
+        origin = FB._git(clone, "remote", "get-url", "origin").stdout
+        assert token not in origin
+        assert "x-access-token" not in origin
+    secret_bytes = token.encode("utf-8")
+    for path in world.root.rglob("*"):
+        if path.is_file():
+            try:
+                data = path.read_bytes()
+            except OSError:
+                continue
+            assert secret_bytes not in data, path
+
+
+def test_verify_privacy_offline_skips_visibility_and_is_clean_locally(
+    tmp_path, monkeypatch, capsys
+):
+    """verify --privacy --offline: без visibility-вызовов, warning «видимость не проверена», rc 0."""
+    world = PrivacyWorld(tmp_path / "w", flag=True)
+    assert world.generate() == 0
+    assert world.publish() == 0
+    capsys.readouterr()
+    # online такой Teacher был бы отклонён (public), offline — должен пройти
+    calls = _fake_github_visibility(
+        monkeypatch, teacher="public", student="public"
+    )
+    assert CLI_GP.main(["verify", "--privacy", "--offline"], root=world.root) == 0
+    out = capsys.readouterr()
+    assert "видимость не проверена" in out.out
+    assert "problems: 0" in out.out
+    assert calls == []
+    # а online — отказ rc 2 (Teacher public)
+    assert CLI_GP.main(["verify", "--privacy"], root=world.root) == 2
+    captured = capsys.readouterr()
+    assert "репозиторий преподавателя должен быть приватным" in (
+        captured.out + captured.err
+    )

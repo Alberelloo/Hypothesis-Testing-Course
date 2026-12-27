@@ -9,8 +9,9 @@
 
 Фаза 3: ``publish --component materials`` доводит ``generate`` и зеркалит
 ``students/<ФИО>/`` в Student; ``verify`` проверяет список/конфиг,
-персональный слой и зеркало без записи. ``status`` и ``verify --privacy`` —
-заглушки фаз 5A и 6A. Рабочие клоны лежат в ``.course-tools/work/teacher``
+персональный слой и зеркало без записи. 6A: гейт видимости перед
+``setup``/``generate``/``publish`` и ``verify --privacy`` (ФИО/токены/утечки).
+``status`` — заглушка фазы 5A. Рабочие клоны лежат в ``.course-tools/work/teacher``
 и ``.course-tools/work/student``, кэш — в ``.course-tools/teacher.json``;
 временные сборки — в ``.course-tools/work/builds`` (git-ignored).
 
@@ -28,6 +29,7 @@ import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 _SITE_DIR = Path(__file__).resolve().parent
@@ -87,8 +89,139 @@ def student_url(config: course_config.CourseConfig) -> str:
     return config.student_repo
 
 
-def _gate(config, *, command, teacher_url=None, student_url=None):
-    """Заглушка фазы 3: встраивание гейта видимости 6A — кодер D (T6A.2)."""
+class GateError(NamedTuple):
+    """Отказ гейта видимости 6A: код возврата и человеческая строка."""
+
+    rc: int
+    message: str
+
+
+def _gate(config, *, command, teacher_url=None, student_url=None, root=None):
+    """Гейт видимости 6A (T6A.2, T6A.4, F6A-I1…I3, P-Inv 10).
+
+    Возвращает ``None``, если команду можно выполнять (предупреждения уже
+    напечатаны), либо ``GateError(rc=2, message=...)`` — отказ до клона и
+    до любой записи.
+
+    Teacher: локальный путь проверяется только предупреждением; GitHub —
+    ``git_host.visibility`` (не ``private`` → отказ для любой команды).
+    Student: локальный путь/``None`` трактуется как ``public``, ``internal``
+    тоже ``public``; решение — ``privacy.check_repositories``.
+    """
+    import git_host
+    import privacy
+
+    tokens = (
+        git_host.token_from_env("github"),
+        git_host.token_from_env("gitlab"),
+    )
+
+    def refuse(message: object) -> GateError:
+        return GateError(2, git_host.redact(str(message), *tokens))
+
+    def warn(message: object) -> None:
+        print(git_host.redact(f"warning: {message}", *tokens))
+
+    if not teacher_url:
+        return refuse("не удалось определить URL Teacher — запустите setup")
+
+    try:
+        t_host = git_host.detect(teacher_url)
+        if t_host.kind == "local":
+            warn("видимость локального репозитория Teacher не проверяется")
+        else:
+            token = tokens[0] if t_host.kind == "github" else tokens[1]
+            try:
+                teacher_vis = git_host.visibility(teacher_url, token=token)
+            except git_host.HostError as exc:
+                # Без токена GitHub отдаёт 404 и для приватного репозитория —
+                # подсказываем про токен (T6A.4, 401-текст).
+                if t_host.kind == "github" and not token and exc.code == "not_found":
+                    return refuse("токен не задан или истёк: задайте COURSE_GITHUB_TOKEN")
+                return refuse(exc.message)
+            except NotImplementedError as exc:
+                return refuse(exc)
+            if teacher_vis != "private":
+                decision = privacy.check_repositories(
+                    teacher_vis,
+                    "private",
+                    allow_public_student_repo=True,
+                    command=command,
+                    student_count=0,
+                )
+                return refuse(
+                    decision.reason
+                    or f"репозиторий преподавателя должен быть приватным "
+                    f"(сейчас: {teacher_vis})"
+                )
+    except git_host.HostError as exc:
+        return refuse(exc.message)
+    except NotImplementedError as exc:
+        return refuse(exc)
+
+    # generate пишет только Teacher (T6A.2): видимость Student не запрашиваем.
+    if command == "generate":
+        return None
+
+    # setup проверяет только Teacher: конфига (и Student-репозитория) ещё нет.
+    if config is None or not student_url:
+        return None
+
+    try:
+        s_host = git_host.detect(student_url)
+        if s_host.kind == "local":
+            student_vis = "public"
+        else:
+            token = tokens[0] if s_host.kind == "github" else tokens[1]
+            student_vis = git_host.visibility(student_url, token=token)
+            if student_vis is None:
+                student_vis = "public"
+    except git_host.HostError as exc:
+        return refuse(exc.message)
+    except NotImplementedError as exc:
+        return refuse(exc)
+
+    student_count = 0
+    if root is not None:
+        try:
+            student_count = len(
+                students_list.read(
+                    teacher_clone_path(Path(root)) / "students_list.csv"
+                )
+            )
+        except students_list.StudentListError:
+            student_count = 0
+
+    allow_public = bool(getattr(config, "allow_public_student_repo", False))
+    decision = privacy.check_repositories(
+        "private",
+        student_vis,
+        allow_public_student_repo=allow_public,
+        command=command,
+        student_count=student_count,
+    )
+    if not decision.allowed:
+        return refuse(
+            decision.reason or "публикация в публичный репозиторий запрещена"
+        )
+    if decision.warning:
+        warn(decision.warning)
+
+    if command == "verify":
+        publish_decision = privacy.check_repositories(
+            "private",
+            student_vis,
+            allow_public_student_repo=allow_public,
+            command="publish",
+            student_count=student_count,
+        )
+        if not publish_decision.allowed and publish_decision.reason:
+            print(
+                git_host.redact(
+                    f"warning: публикация недоступна: {publish_decision.reason}",
+                    *tokens,
+                )
+            )
     return None
 
 
@@ -181,7 +314,9 @@ def cmd_setup(args: argparse.Namespace, root: Path) -> int:
     url = args.teacher_repo
 
     # --- 6A (кодер D): гейт видимости перед записью ---
-    gate = _gate(None, command="setup", teacher_url=url, student_url=None)
+    gate = _gate(
+        None, command="setup", teacher_url=url, student_url=None, root=root
+    )
     if gate is not None:
         rc, message = gate
         print(message)
@@ -466,7 +601,7 @@ def cmd_generate(
 
     # --- 6A (кодер D): гейт видимости перед записью ---
     gate = _gate(
-        cfg, command="generate", teacher_url=url, student_url=student_url(cfg)
+        cfg, command="generate", teacher_url=url, student_url=None, root=root
     )
     if gate is not None:
         rc, message = gate
@@ -579,27 +714,39 @@ def cmd_publish(
     if not url:
         print("ошибка: не удалось определить URL Teacher — запустите setup", file=sys.stderr)
         return 2
+
+    # --- 6A (кодер D): гейт видимости Teacher до синхронизации клона ---
+    gate = _gate(
+        None, command="publish", teacher_url=url, student_url=None, root=root
+    )
+    if gate is not None:
+        rc, message = gate
+        print(message)
+        return rc
+
     branch = teacher_repo.default_branch(clone)
     teacher_repo.ensure_clone(url, clone, branch=branch, fetch=True)
     students_list.read(clone / "students_list.csv")
     cfg = course_config.load(clone / "course_config.toml")
     cfg.practice(practice_display)
 
-    # 2. Довести generate (та же логика, функцией; коммит/push — через retry)
-    rc = cmd_generate(args, root, builder)
-    if rc != 0:
-        return rc
-    cfg = course_config.load(clone / "course_config.toml")
-
-    # --- 6A (кодер D): гейт видимости перед записью ---
+    # --- 6A (кодер D): гейт видимости Teacher + Student до любой записи
+    # (F6A-I2: publish при публичном Student без флага не должен успеть
+    # записать Teacher через generate; поэтому гейт — до cmd_generate) ---
     gate = _gate(
-        cfg, command="publish", teacher_url=teacher_url(root),
-        student_url=student_url(cfg),
+        cfg, command="publish", teacher_url=url,
+        student_url=student_url(cfg), root=root,
     )
     if gate is not None:
         rc, message = gate
         print(message)
         return rc
+
+    # 2. Довести generate (та же логика, функцией; коммит/push — через retry)
+    rc = cmd_generate(args, root, builder)
+    if rc != 0:
+        return rc
+    cfg = course_config.load(clone / "course_config.toml")
 
     # 4. Проверки персонального слоя Teacher ДО записи в Student (F3-I4)
     report = build_versions._check_personal(clone, None)
@@ -640,12 +787,140 @@ def cmd_publish(
     return 0
 
 
+def _git_tracked_paths(repo: Path) -> list[str] | None:
+    """Отслеживаемые пути репозитория (``git ls-files -z``) или ``None``."""
+    import subprocess
+
+    try:
+        proc = subprocess.run(
+            [
+                "git", "-C", str(repo), "-c", "core.autocrlf=false",
+                "-c", "core.quotePath=false", "ls-files", "-z",
+            ],
+            capture_output=True,
+        )
+    except OSError:
+        return None
+    if proc.returncode != 0:
+        return None
+    text = proc.stdout.decode("utf-8", errors="replace")
+    return [item for item in text.split("\0") if item]
+
+
+def _source_entries(root: Path, paths: list[str]) -> list[tuple[str, bytes | None]]:
+    """(путь, содержимое|None) для ``privacy.scan_source``: бинарные — без содержимого."""
+    entries: list[tuple[str, bytes | None]] = []
+    for rel in paths:
+        try:
+            data = (root / rel).read_bytes()
+        except OSError:
+            entries.append((rel, None))
+            continue
+        entries.append((rel, None if b"\0" in data else data))
+    return entries
+
+
+def _verify_privacy(args: argparse.Namespace, root: Path) -> int:
+    """``verify --privacy`` (T6A.5, T6A.2): видимость, ФИО, токены, утечки.
+
+    Ничего не пишет. С ``--offline`` — только локальные проверки, видимость
+    не запрашивается (в отчёте warning). Teacher не ``private`` — отказ rc 2.
+    """
+    import git_host
+    import privacy
+
+    offline = bool(getattr(args, "offline", False))
+    clone = teacher_clone_path(root)
+    s_clone = student_clone_path(root)
+    if not (clone / ".git").exists():
+        print("ошибка: нет клона Teacher — запустите setup", file=sys.stderr)
+        return 2
+
+    problems: list[str] = []
+    warnings: list[str] = []
+    cfg = None
+    rows: list[students_list.StudentRow] = []
+    try:
+        cfg = course_config.load(clone / "course_config.toml")
+    except course_config.ConfigError as exc:
+        problems.append(f"course_config.toml: {exc}")
+    try:
+        rows = students_list.read(clone / "students_list.csv")
+    except students_list.StudentListError as exc:
+        problems.append(f"students_list.csv: {exc}")
+
+    names = [row.name for row in rows]
+    refs = [row.student_ref for row in rows]
+
+    if offline:
+        warnings.append("видимость не проверена (--offline)")
+    else:
+        t_url = teacher_url(root)
+        if not t_url and cfg is not None:
+            t_url = cfg.teacher_repo
+        if t_url:
+            gate = _gate(
+                cfg, command="verify", teacher_url=t_url,
+                student_url=student_url(cfg) if cfg is not None else None,
+                root=root,
+            )
+            if gate is not None:
+                rc, message = gate
+                print(message)
+                return rc
+        else:
+            warnings.append(
+                "не удалось определить URL Teacher — видимость не проверена"
+            )
+
+    if s_clone.is_dir():
+        problems.extend(privacy.scan_student_tree(s_clone, [*names, *refs]))
+        s_paths = _git_tracked_paths(s_clone)
+        if s_paths is None:
+            problems.append(
+                "Student: git ls-files не удался — teacher-only пути не проверены"
+            )
+        else:
+            t_paths = _git_tracked_paths(clone) or []
+            t_lectures = {p for p in t_paths if p.startswith("lectures/")}
+            for path in privacy.teacher_only_leaks(s_paths):
+                # Легитимный общий CI-артефакт lectures/**/figures/manifest.json
+                # (та же оговорка, что в build_versions._check_personal).
+                if path.startswith("lectures/") and path in t_lectures:
+                    continue
+                problems.append(f"Student: teacher-only путь: {path}")
+    else:
+        problems.append("нет клона Student — проверка Student пропущена")
+
+    tokens = [
+        token for token in (
+            git_host.token_from_env("github"),
+            git_host.token_from_env("gitlab"),
+        ) if token
+    ]
+    tracked = _git_tracked_paths(root)
+    if tracked is None:
+        warnings.append("Source не git-репозиторий — проверка Source пропущена")
+    else:
+        problems.extend(
+            privacy.scan_source(
+                _source_entries(root, tracked), [*names, *refs], tokens
+            )
+        )
+
+    for item in warnings:
+        print(f"warning: {item}")
+    for item in problems:
+        print(f"problem: {item}")
+    print(f"problems: {len(problems)}, warnings: {len(warnings)}")
+    return 0 if not problems else 1
+
+
 def cmd_verify(args: argparse.Namespace, root: Path) -> int:
     """`verify` фазы 3: список/конфиг, персональный слой, зеркало, экспорт — без записи."""
     if getattr(args, "privacy", False):
         # --- 6A (кодер D): тело verify --privacy ---
-        print("verify --privacy: реализуется в фазе 3, шаг 2")
-        return 2
+        return _verify_privacy(args, root)
     offline = bool(getattr(args, "offline", False))
     clone = teacher_clone_path(root)
     s_clone = student_clone_path(root)
@@ -656,6 +931,22 @@ def cmd_verify(args: argparse.Namespace, root: Path) -> int:
     if not offline:
         url = teacher_url(root)
         if url:
+            # --- 6A (кодер D): Teacher не private → отказ и для verify
+            # (F6A-I1); проверка — до fetch/клона и до локальных проверок ---
+            cfg_gate = None
+            try:
+                cfg_gate = course_config.load(clone / "course_config.toml")
+            except course_config.ConfigError:
+                cfg_gate = None
+            gate = _gate(
+                cfg_gate, command="verify", teacher_url=url,
+                student_url=student_url(cfg_gate) if cfg_gate is not None else None,
+                root=root,
+            )
+            if gate is not None:
+                rc, message = gate
+                print(message)
+                return rc
             branch = teacher_repo.default_branch(clone)
             teacher_repo.ensure_clone(url, clone, branch=branch, fetch=True)
 
