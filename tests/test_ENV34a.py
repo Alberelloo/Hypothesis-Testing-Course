@@ -101,7 +101,7 @@ def test_env127_schema_matches_env08():
     assert S.SCHEMA_V3 == "practice-skeleton/3"
     assert S.KINDS_V3 == tuple(env.KINDS_V3)
     assert S.ROLES_V3 == ("method", "tool")
-    assert (S.TICKETS_SCHEMA, S.TICKET_COUNT) == ("practice-tickets/1", 30)
+    assert (S.TICKETS_SCHEMA, S.TICKET_COUNT, S.TICKET_ANCHORS) == ("practice-tickets/2", 30, (0, 5, 10))
 
 
 def test_p1_01_v3_org_texts_numbers_only_closed_set():

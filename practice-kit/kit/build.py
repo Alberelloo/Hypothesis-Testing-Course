@@ -457,21 +457,22 @@ def _assemble_v3(ctx, blocks):
 
 
 def render_tickets_md(doc):
-    """Человекочитаемая копия банка билетов: `## p1-NN · тема`, вопрос, таблица 0/1/2, follow-up."""
+    """Человекочитаемая копия банка билетов: `## p1-NN · тема`, вопрос, таблица баллов 0/5/10, подсказки."""
     def esc(value):
         return str(value).replace("|", "\\|")
 
     lines = [f"# Билеты: {doc['practice']} (лекция {doc['lecture']})", ""]
     for card in doc["ticket"]:
-        crit = card["criteria"]
+        anchors = sorted(card["criteria"], key=lambda c: c["level"])
         lines += [
             f"## {card['id']} · {esc(card['topic'])}", "",
             f"**Вопрос.** {esc(card['question'])}", "",
-            "| Уровень | Критерий |", "|---|---|",
-            f"| 0 · не достигнут | {esc(crit['not_reached'])} |",
-            f"| 1 · частично | {esc(crit['partial'])} |",
-            f"| 2 · достигнут | {esc(crit['reached'])} |", "",
-            f"**Follow-up.** {esc(card['followup'])}", "",
+            "| Балл | Критерий |", "|---|---|",
+            *[f"| {a['level']} | {esc(a['text'])} |" for a in anchors],
+            "",
+            "**Подсказки экзаменатору**", "",
+            *[f"- {esc(h)}" for h in card["hints"]],
+            "",
         ]
     return "\n".join(lines).rstrip() + "\n"
 
@@ -612,12 +613,22 @@ def report_markdown(mf, gen, stab, plan, checks):
 
 
 # ---------------------------------------------------------------- главная функция
-def build(case_ref, out=None, reviewer=""):
-    """Собирает комплект кейса. Возвращает сводку; любой провал валидации — `BuildError`."""
+def build(case_ref, out=None, reviewer="", seed=None):
+    """Собирает комплект кейса. Возвращает сводку; любой провал валидации — `BuildError`.
+
+    `seed` (P1-02 §2.6, T1.1) — переопределение старта поиска сида **в памяти**: `case["seed"]`
+    подменяется до `DGP.search_seed`, файлы `case.toml`/`blocks.json` на диске не меняются.
+    `None` — каноническая сборка (seed из `case.toml`)."""
     if not str(reviewer).strip():
         raise BuildError("нужен --reviewer: комплект без ревью не экспортируется (спека ENV-34, предохранитель г)")
     inp = load_inputs(resolve_case(case_ref))
     case, domain, skel = inp["case"], inp["domain"], inp["skel"]
+    seed_override = None
+    if seed is not None:
+        if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+            raise BuildError("seed — целое неотрицательное число")
+        seed_override = seed
+        case["seed"] = seed
     entities = domain["entities"]
     missing = sorted(set(skel["needs"]) - set(entities))
     if missing:
@@ -755,6 +766,7 @@ def build(case_ref, out=None, reviewer=""):
                      "schema": skel["schema"]},
         "dgp": {"id": DGP.DGP_ID, "sha256": _sha(_read(KIT / domain["dgp"]["path"]))},
         "seed": seed,
+        "seed_override": seed_override,
         "seed_search": {"from": case["seed"], "max_tries": int(domain["seed"]["max_tries"]), "tries": tries},
         "seed_stability": stab,
         "tables": [{"name": name, "sha256": _sha(blob), "rows": blob.count(b"\n") - 1}
@@ -795,12 +807,14 @@ def cli(argv=None):
     parser.add_argument("--case", dest="case_opt", help="то же, что позиционный аргумент")
     parser.add_argument("--out", help="каталог комплекта (по умолчанию practice-kit/out/<кейс>@<версия>/)")
     parser.add_argument("--reviewer", default="", help="кто ревьюировал комплект (без ревьюера сборка не экспортируется)")
+    parser.add_argument("--seed", type=int, default=None,
+                        help="переопределить старт поиска сида (в памяти; case.toml не меняется)")
     args = parser.parse_args(argv)
     ref = args.case_opt or args.case
     if not ref:
         parser.error("укажите кейс")
     try:
-        summary = build(ref, out=args.out, reviewer=args.reviewer)
+        summary = build(ref, out=args.out, reviewer=args.reviewer, seed=args.seed)
     except BuildError as exc:
         print(f"ОШИБКА СБОРКИ: {exc}", file=sys.stderr)
         return 1

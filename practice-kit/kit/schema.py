@@ -52,7 +52,8 @@ PHASE_KEYS_V3 = frozenset(("id", "kind", "title", "text", "step"))     # без 
 # Порядок билета и разбора предыдущего кейса (ADR 0051 D1). П1 — ticket-first: предыдущего кейса нет.
 TICKET_ORDERS = ("ticket-first", "review-then-ticket", "ticket-then-review")
 TICKET_COUNT = 30                                              # ADR 0051 D4
-TICKETS_SCHEMA = "practice-tickets/1"
+TICKETS_SCHEMA = "practice-tickets/2"                          # P1-02 §2.6: шкала 0–10, hints, без followup
+TICKET_ANCHORS = (0, 5, 10)                                    # §2.6: три якоря критериев билета
 # Организационные числа ADR 0050/0051/0053: закрытый список для текстов brief/ticket/submission,
 # tickets.toml и assessment.md (там нет данных кейса — только устройство формата и оценивания).
 # Новое организационное число — только с задачей. Сверка токенов — по записи токена (`0053` не `53`).

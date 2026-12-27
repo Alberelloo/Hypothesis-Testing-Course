@@ -150,7 +150,8 @@ def test_p1_v3_org_constants_and_numeric_org_texts():
     assert S.SCHEMA_V3 == "practice-skeleton/3"
     assert S.KINDS_V3 == tuple(S.env_practice().KINDS_V3)
     assert S.ROLES_V3 == ("method", "tool")
-    assert S.TICKETS_SCHEMA == "practice-tickets/1" and S.TICKET_COUNT == 30
+    assert S.TICKETS_SCHEMA == "practice-tickets/2" and S.TICKET_COUNT == 30
+    assert S.TICKET_ANCHORS == (0, 5, 10)
     assert S.TICKET_ORDERS == ("ticket-first", "review-then-ticket", "ticket-then-review")
     org = set(S.ORG_CONSTANTS)
     for name in ("I", "T", "SUB"):
@@ -628,7 +629,7 @@ def _fake_versions_tree(tmp_path):
             (base / "teacher" / "tickets.md").write_text("ok\n", encoding="utf-8")
             (base / "teacher" / "assessment.md").write_text("ok\n", encoding="utf-8")
             (teacher / "tickets" / "p1.toml").write_text(
-                "schema = 'practice-tickets/1'\n" + "[[ticket]]\n" * 30, encoding="utf-8")
+                "schema = 'practice-tickets/2'\n" + "[[ticket]]\n" * 30, encoding="utf-8")
         else:
             (base / "student" / "practice.ipynb").write_text('{"cells": []}', encoding="utf-8")
             (base / "teacher" / "practice.ipynb").write_text('{"cells": []}', encoding="utf-8")

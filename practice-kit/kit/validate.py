@@ -362,8 +362,32 @@ class _Skeleton:
             return tok, line_no
         return None
 
+    def _ticket_themes(self):
+        """Темы билетов — нумерованный список `**Темы` из text/T.md (блок kind=ticket)."""
+        blocks = self.doc.get("block") if isinstance(self.doc.get("block"), list) else []
+        block = next((b for b in blocks if isinstance(b, dict) and b.get("kind") == "ticket"), None)
+        if block is None or not isinstance(block.get("text"), str):
+            return None
+        try:
+            text = (self.root / block["text"]).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return None
+        lines = text.splitlines()
+        start = next((i for i, line in enumerate(lines) if line.startswith("**Темы")), None)
+        if start is None:
+            return None
+        topics = []
+        for line in lines[start + 1:]:
+            match = re.match(r"^\d+\.\s+(.+?)\s*$", line)
+            if not match:
+                if topics:
+                    break
+                continue
+            topics.append(match.group(1).rstrip("."))
+        return topics
+
     def _tickets(self, path):
-        """`tickets.toml` формата practice-tickets/1 (ADR 0051 D4): 30 карточек, критерии 0/1/2."""
+        """`tickets.toml` формата practice-tickets/2 (P1-02 §2.6): 30 карточек, якоря 0/5/10, hints, без followup."""
         def bad(reason, line=None):
             self.rep.error(path, reason, line)
 
@@ -373,6 +397,7 @@ class _Skeleton:
             if "\n" in value or "\r" in value:
                 return "перевод строки недопустим в поле карточки"
             return None
+
         try:
             doc = tomllib.loads(path.read_text(encoding="utf-8"))
         except (tomllib.TOMLDecodeError, UnicodeDecodeError, OSError) as exc:
@@ -382,6 +407,9 @@ class _Skeleton:
         if not isinstance(doc, dict):
             bad("tickets.toml — не таблица")
             return
+        themes = self._ticket_themes() or []
+        if len(themes) != 8:
+            bad(f"tickets.toml: тем в text/T.md — {len(themes)}, а нужно 8 (нумерованный список «**Темы»)")
         top = {"schema", "lecture", "practice", "topics", "ticket"}
         unknown = sorted(set(doc) - top)
         missing = sorted(top - set(doc))
@@ -399,6 +427,8 @@ class _Skeleton:
         if not _str_list(topics, at_least=1, unique=True):
             bad("tickets.toml: topics — непустой список уникальных непустых тем")
             topics = []
+        elif themes and topics != themes:
+            bad("tickets.toml: topics не совпадают с темами text/T.md")
         cards = doc.get("ticket")
         if not isinstance(cards, list):
             bad("tickets.toml: [[ticket]] — массив таблиц")
@@ -412,7 +442,9 @@ class _Skeleton:
             if not isinstance(card, dict):
                 bad(f"{where}: не таблица")
                 continue
-            ck = {"id", "topic", "question", "followup", "criteria"}
+            if "followup" in card:
+                bad(f"{where}: поле followup удалено в practice-tickets/2 — подсказка хранится в hints")
+            ck = {"id", "topic", "question", "hints", "criteria"}
             c_unknown = sorted(set(card) - ck)
             c_missing = sorted(ck - set(card))
             if c_unknown:
@@ -426,41 +458,80 @@ class _Skeleton:
                 bad(f"{where}: id {cid!r} повторяется")
             else:
                 seen.add(cid)
-            if not _text(card.get("topic")) or card.get("topic") not in topics:
-                bad(f"{where}: topic = {card.get('topic')!r} не входит в topics")
-            for field in ("question", "followup"):
-                if not _text(card.get(field)):
-                    bad(f"{where}: {field} — непустая строка")
-                else:
-                    problem = text_problem(card[field])
+            if not _text(card.get("topic")) or card.get("topic") not in themes:
+                bad(f"{where}: topic = {card.get('topic')!r} не входит в topics (темы text/T.md)")
+            if not _text(card.get("question")):
+                bad(f"{where}: question — непустая строка")
+            else:
+                problem = text_problem(card["question"])
+                if problem:
+                    bad(f"{where}: question — {problem}")
+                bad_num = self._bad_number(card["question"], org=True)
+                if bad_num is not None:
+                    bad(f"{where}: question — число «{bad_num[0]}» вне ORG_CONSTANTS")
+            hints = card.get("hints")
+            if not isinstance(hints, list) or not hints:
+                bad(f"{where}: hints — непустой список подсказок (≥ 1)")
+            else:
+                for j, hint in enumerate(hints):
+                    if not _text(hint):
+                        bad(f"{where}: hints[{j}] — непустая строка")
+                        continue
+                    problem = text_problem(hint)
                     if problem:
-                        bad(f"{where}: {field} — {problem}")
+                        bad(f"{where}: hints[{j}] — {problem}")
+                    bad_num = self._bad_number(hint, org=True)
+                    if bad_num is not None:
+                        bad(f"{where}: hints[{j}] — число «{bad_num[0]}» вне ORG_CONSTANTS")
             crit = card.get("criteria")
-            if not isinstance(crit, dict):
-                bad(f"{where}: [ticket.criteria] — таблица")
+            if not isinstance(crit, list):
+                bad(f"{where}: [[ticket.criteria]] — массив таблиц (три якоря)")
                 continue
-            levels = ("not_reached", "partial", "reached")
-            cu = sorted(set(crit) - set(levels))
-            cm = sorted(set(levels) - set(crit))
-            if cu:
-                bad(f"{where}: criteria — неизвестные поля {cu}")
-            if cm:
-                bad(f"{where}: criteria — нет полей {cm}")
-            for field in levels:
-                if not _text(crit.get(field)):
-                    bad(f"{where}: criteria.{field} — непустая строка")
+            if len(crit) != len(S.TICKET_ANCHORS):
+                bad(f"{where}: criteria — якорей {len(crit)}, а нужно ровно три {list(S.TICKET_ANCHORS)}")
+            levels = []
+            for j, anchor in enumerate(crit):
+                if not isinstance(anchor, dict):
+                    bad(f"{where}: criteria[{j}] — таблица якоря")
+                    continue
+                ak = {"level", "text"}
+                a_unknown = sorted(set(anchor) - ak)
+                a_missing = sorted(ak - set(anchor))
+                if a_unknown:
+                    bad(f"{where}: criteria[{j}] — неизвестные поля {a_unknown}")
+                if a_missing:
+                    bad(f"{where}: criteria[{j}] — нет полей {a_missing}")
+                level = anchor.get("level")
+                if not _is_int(level) or level not in S.TICKET_ANCHORS:
+                    bad(f"{where}: criteria[{j}].level = {level!r} — допустимы только "
+                        f"{', '.join(str(x) for x in S.TICKET_ANCHORS)}")
+                elif level in levels:
+                    bad(f"{where}: criteria[{j}].level = {level} повторяется")
                 else:
-                    problem = text_problem(crit[field])
+                    levels.append(level)
+                text = anchor.get("text")
+                if not _text(text):
+                    bad(f"{where}: criteria[{j}].text — непустая строка")
+                else:
+                    problem = text_problem(text)
                     if problem:
-                        bad(f"{where}: criteria.{field} — {problem}")
-                    bad_num = self._bad_number(crit[field], org=True)
+                        bad(f"{where}: criteria[{j}].text — {problem}")
+                    bad_num = self._bad_number(text, org=True)
                     if bad_num is not None:
-                        bad(f"{where}: criteria.{field} — число «{bad_num[0]}» вне ORG_CONSTANTS")
-            for field in ("question", "followup"):
-                if _text(card.get(field)):
-                    bad_num = self._bad_number(card[field], org=True)
-                    if bad_num is not None:
-                        bad(f"{where}: {field} — число «{bad_num[0]}» вне ORG_CONSTANTS")
+                        bad(f"{where}: criteria[{j}].text — число «{bad_num[0]}» вне ORG_CONSTANTS")
+            if sorted(levels) != list(S.TICKET_ANCHORS):
+                bad(f"{where}: criteria — уровни {sorted(levels)}, а нужны ровно "
+                    f"{list(S.TICKET_ANCHORS)} без повторов")
+        expected = {f"{prefix}-{i:02d}" for i in range(1, S.TICKET_COUNT + 1)}
+        extra = sorted(seen - expected)
+        lack = sorted(expected - seen)
+        if extra or lack:
+            bad(f"tickets.toml: id должны быть ровно {prefix}-01…{prefix}-{S.TICKET_COUNT:02d} без повторов"
+                + (f"; лишние {extra}" if extra else "") + (f"; нет {lack}" if lack else ""))
+        for topic in themes:
+            count = sum(1 for card in cards if isinstance(card, dict) and card.get("topic") == topic)
+            if count < 3:
+                bad(f"tickets.toml: тема «{topic}» — билетов {count}, а нужно не меньше 3")
         for i, topic in enumerate(topics if isinstance(topics, list) else []):
             if _text(topic):
                 bad_num = self._bad_number(topic, org=True)

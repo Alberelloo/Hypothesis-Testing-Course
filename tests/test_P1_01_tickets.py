@@ -1,4 +1,4 @@
-"""P1-01: банк устных билетов П1 — `practice-tickets/1`, 30 карточек по лекции 01 (I4, N3)."""
+"""P1-01: банк устных билетов П1 — `practice-tickets/2` (шкала 0–10, hints), 30 карточек по лекции 01 (I4, N3)."""
 import re
 import shutil
 import sys
@@ -40,7 +40,7 @@ def _t_md_topics():
 def test_i4_tickets_header_topics_and_ids():
     """I4: 30 записей, id p1-01…p1-30 без повторов, 8 тем ровно из text/T.md, распределение 4/4/3/4/4/4/4/3."""
     doc = _doc()
-    assert doc["schema"] == S.TICKETS_SCHEMA == "practice-tickets/1"
+    assert doc["schema"] == S.TICKETS_SCHEMA == "practice-tickets/2"
     assert doc["lecture"] == "01" and doc["practice"] == "p1-clt-delta"
     assert len(doc["ticket"]) == S.TICKET_COUNT == 30
     ids = [c["id"] for c in doc["ticket"]]
@@ -62,26 +62,33 @@ def test_i4_tickets_header_topics_and_ids():
 
 
 def test_i4_tickets_fields_nonempty_and_criteria_levels():
-    """I4: у записи непустые вопрос, follow-up и три критерия; числа критериев — только ORG_CONSTANTS."""
+    """I4 (/2): у записи непустые вопрос, hints и три якоря критериев 0/5/10; числа — только ORG_CONSTANTS."""
     doc = _doc()
     org = set(S.ORG_CONSTANTS)
     allowed = [0.001, 0.05, 0.95, 1.0, 2.0]
     for card in doc["ticket"]:
-        for field in ("question", "followup"):
-            assert isinstance(card[field], str) and card[field].strip(), (card["id"], field)
+        assert "followup" not in card, card["id"]
+        assert isinstance(card["question"], str) and card["question"].strip(), card["id"]
+        hints = card["hints"]
+        assert isinstance(hints, list) and len(hints) >= 1, card["id"]
+        assert all(isinstance(h, str) and h.strip() for h in hints), card["id"]
         crit = card["criteria"]
-        assert set(crit) == {"not_reached", "partial", "reached"}, card["id"]
-        for level in ("not_reached", "partial", "reached"):
-            assert isinstance(crit[level], str) and crit[level].strip(), (card["id"], level)
-            for tok, value, _line in S.number_tokens(crit[level]):
-                assert value in allowed or tok in org, (card["id"], level, tok)
-        for field in ("question", "followup"):
-            for tok, value, _line in S.number_tokens(card[field]):
-                assert value in allowed or tok in org, (card["id"], field, tok)
+        assert isinstance(crit, list) and len(crit) == 3, card["id"]
+        assert all(set(a) == {"level", "text"} for a in crit), card["id"]
+        assert [a["level"] for a in crit] == list(S.TICKET_ANCHORS) == [0, 5, 10], card["id"]
+        for anchor in crit:
+            assert isinstance(anchor["text"], str) and anchor["text"].strip(), (card["id"], anchor["level"])
+            for tok, value, _line in S.number_tokens(anchor["text"]):
+                assert value in allowed or tok in org, (card["id"], anchor["level"], tok)
+        for field in ("question", "hints"):
+            values = card[field] if isinstance(card[field], list) else [card[field]]
+            for value in values:
+                for tok, num, _line in S.number_tokens(value):
+                    assert num in allowed or tok in org, (card["id"], field, tok)
 
 
 def test_i4_three_sample_cards_are_verbatim():
-    """Три образцовые карточки §5 — дословно (вопрос, follow-up, три критерия, тема)."""
+    """Три образцовые карточки §5 — дословно: тема, вопрос, три дескриптора; hints[0] = префикс + бывший follow-up."""
     cards = {c["id"]: c for c in _doc()["ticket"]}
     expected = {
         "p1-01": (
@@ -112,25 +119,32 @@ def test_i4_three_sample_cards_are_verbatim():
     for cid, (topic, q, f, n0, n1, n2) in expected.items():
         c = cards[cid]
         assert c["topic"] == topic
-        assert c["question"] == q and c["followup"] == f
-        assert c["criteria"]["not_reached"] == n0
-        assert c["criteria"]["partial"] == n1
-        assert c["criteria"]["reached"] == n2
+        assert c["question"] == q
+        assert "followup" not in c
+        assert c["hints"] == ["Если ответ неполный, выясните: " + f]
+        assert [a["level"] for a in c["criteria"]] == [0, 5, 10]
+        by_level = {a["level"]: a["text"] for a in c["criteria"]}
+        assert by_level[0] == n0
+        assert by_level[5] == n1
+        assert by_level[10] == n2
 
 
 def test_render_tickets_md_and_validate():
-    """`tickets.md` рендерится из банка: 30 заголовков, вопрос, таблица 0/1/2 и follow-up у каждой карточки."""
+    """`tickets.md` рендерится из банка: 30 заголовков, вопрос, таблица «Балл | Критерий» 0/5/10, подсказки."""
     doc = _doc()
     md = B.render_tickets_md(doc)
     heads = [l for l in md.splitlines() if l.startswith("## p1-")]
     assert len(heads) == 30
     for i, card in enumerate(doc["ticket"]):
         assert heads[i] == f"## {card['id']} · {card['topic']}"
-        assert card["question"] in md and card["followup"] in md
-        assert card["criteria"]["not_reached"] in md
-        assert card["criteria"]["partial"] in md
-        assert card["criteria"]["reached"] in md
-    assert md.count("| Уровень | Критерий |") == 30
+        assert card["question"] in md
+        for anchor in card["criteria"]:
+            assert anchor["text"] in md
+        for hint in card["hints"]:
+            assert hint in md
+    assert md.count("| Балл | Критерий |") == 30
+    assert md.count("| 10 |") == 30
+    assert md.count("Подсказки экзаменатору") == 30
     report = V.validate(SKEL)
     assert report.errors == [] and report.warnings == []
 
@@ -145,9 +159,10 @@ def test_r2_3_tickets_md_tables_have_two_columns():
     """R2-3/N9: все таблицы tickets.md — ровно две колонки; p1-02 без сырого `|`; рендер экранирует."""
     doc = _doc()
     by_id = {c["id"]: c for c in doc["ticket"]}
-    assert "|" not in by_id["p1-02"]["criteria"]["reached"]
+    reached_02 = next(a["text"] for a in by_id["p1-02"]["criteria"] if a["level"] == 10)
+    assert "|" not in reached_02
     assert "равномерную сходимость эмпирической функции распределения к истинной" in \
-        by_id["p1-02"]["criteria"]["reached"]
+        reached_02
     md = B.render_tickets_md(doc)
     tlines = [l for l in md.splitlines() if l.lstrip().startswith("|")]
     assert len(tlines) == 30 * 5                       # шапка, разделитель и 3 строки уровней на карточку
@@ -161,7 +176,7 @@ def test_r2_3_tickets_md_tables_have_two_columns():
 
 
 def test_r2_3_tickets_validator_forbids_pipe_and_newline(tmp_path):
-    """R2-3/N9: сырой `|` и перевод строки в question/followup/criteria — ошибка валидатора."""
+    """R2-3/N9: сырой `|` и перевод строки в question/hints/criteria — ошибка валидатора."""
     for name, mutate, needle in (
         ("pipe", lambda t: re.sub(r"(?m)^question = '([^']*)'$",
                                    lambda m: m.group(0)[:-1] + " |'", t, count=1), "символ |"),
@@ -186,7 +201,8 @@ def test_r2_7_wording_is_uniform():
             text = path.read_text(encoding="utf-8", errors="ignore")
             assert "выходят на" not in text and "держит уровень" not in text, path
     by_id = {c["id"]: c for c in _doc()["ticket"]}
-    assert "при росте дисперсии с абсолютной величиной X" in by_id["p1-15"]["criteria"]["reached"]
+    reached_15 = next(a["text"] for a in by_id["p1-15"]["criteria"] if a["level"] == 10)
+    assert "при росте дисперсии с абсолютной величиной X" in reached_15
 
 
 def test_n3_tickets_negative(tmp_path):
