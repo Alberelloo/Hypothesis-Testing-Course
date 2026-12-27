@@ -1,0 +1,501 @@
+{
+  "schema": "voice-v0-contract/1",
+  "service": "voice-defence, V0 (smoke шага 0; обезличено)",
+  "source": "openapi.json + app/routers/admin_*.py (только чтение); токены-заглушки TESTTOKEN…",
+  "note": "Примеры запросов/ответов обезличены: UUID, ФИО, токен — тестовые. Тексты pipeline.json/карточки — настоящие (побайтно) для первого билета. Ответы GET/POST обрезаны до полей, которые читает клиент; полные формы — в openapi.json/роутерах сервиса.",
+  "token_placeholders": {
+    "jwt_example": "TESTTOKENADMIN0001",
+    "link_example": "/i/TESTTOKENLINK0001",
+    "note": "Никаких настоящих JWT/паролей; ссылки /i/<token> в ответах — только в create_link."
+  },
+  "ids": {
+    "dialog_model_id": "11111111-1111-4111-8111-111111111111",
+    "verifier_model_id": "22222222-2222-4222-8222-222222222222",
+    "pipeline_id": "33333333-3333-4333-8333-333333333333",
+    "link_id": "44444444-4444-4444-8444-444444444444",
+    "session_id": "55555555-5555-4555-8555-555555555555",
+    "assessment_id": "66666666-6666-4666-8666-666666666666",
+    "ticket_id": "p1-01"
+  },
+  "names": {
+    "ticket_pipeline": "aith2027-p1-ticket-p1-01-f67be3db",
+    "ticket_dialog_model": "aith2027-p1-ticket-p1-01-f67be3db-dialog",
+    "ticket_verifier_model": "aith2027-p1-ticket-p1-01-f67be3db-verifier",
+    "case_pipeline": "aith2027-p1-case-ad741749",
+    "hash8_ticket_p1_01": "f67be3db",
+    "hash8_case": "ad741749",
+    "course": "aith2027",
+    "slug": "p1"
+  },
+  "openapi_probe": {
+    "v0": {
+      "has_external_ref": false,
+      "probe_api_level": "v0"
+    },
+    "v1": {
+      "has_external_ref": true,
+      "probe_api_level": "v1"
+    },
+    "note": "GET /openapi.json; external_ref в схеме ссылки → v1; auto всегда V0."
+  },
+  "exchanges": [
+    {
+      "name": "login",
+      "method": "POST",
+      "path": "/api/v1/admin/login",
+      "request": {
+        "json": {
+          "email": "admin@example.com",
+          "password": "TESTPASSWORD"
+        }
+      },
+      "status": 200,
+      "response": {
+        "token": "TESTTOKENADMIN0001"
+      }
+    },
+    {
+      "name": "list_dialog_models",
+      "method": "GET",
+      "path": "/api/v1/admin/dialog-models",
+      "query": {
+        "limit": 100,
+        "offset": 0
+      },
+      "request": null,
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "name": "aith2027-p1-ticket-p1-01-f67be3db-dialog"
+          }
+        ],
+        "total": 1
+      }
+    },
+    {
+      "name": "create_dialog_model",
+      "method": "POST",
+      "path": "/api/v1/admin/dialog-models",
+      "request": {
+        "json": {
+          "provider": "yandex_realtime",
+          "model_id": "TBD",
+          "voice": "denis",
+          "language": "ru-RU",
+          "role_prompt": "Вы — экзаменатор на устном билете практики «Дизайн и анализ экспериментов» (П1: ЦПТ и дельта-метод, бутстреп). Разговор идёт по-русски, голосом, с одним студентом; длительность — не более 7 минут.\n\nВаш порядок действий:\n1. Поприветствуйте одной фразой и задайте вопрос билета ровно в той формулировке, в которой он дан. Не перефразируйте и не добавляйте подсказок о ходе решения.\n2. Дождитесь ответа. Задавайте по одному уточняющему вопросу за раз, исходя из сказанного студентом: добивайтесь точных формулировок, условий применимости, объяснения «почему». Всего не более четырёх уточнений.\n3. Если студент называет термин без определения — попросите определить; если утверждает без условий — спросите об условиях применимости.\n4. Если студент просит подсказку или ответ — вежливо откажите и вернитесь к вопросу; если молчит более 10 секунд — повторите вопрос один раз, затем переходите к завершению.\n5. За минуту до конца скажите, что время выходит. В конце поблагодарите и завершите сеанс.\n\nЗапрещено: сообщать правильный ответ или оценивать вслух; зачитывать служебные подсказки и критерии; комментировать будущую оценку; менять вопрос.\nФормат: короткие реплики (1–3 предложения), один вопрос за реплику, после вопроса — пауза до ответа студента.",
+          "max_turns": 8,
+          "max_duration_s": 420,
+          "question_bank": [
+            {
+              "id": "p1-01",
+              "text": "Что такое эмпирическая функция распределения и почему бутстреп-выборка — это выборка из неё с возвращением?"
+            }
+          ],
+          "probing_instructions": "Формулируйте уточняющие вопросы сами — по ответу студента. Служебные подсказки и якоря критериев студенту не зачитывайте; их цель — помочь понять, какой якорь (0, 5 или 10) ближе к ответу.\nПодсказки для уточняющих вопросов (не зачитывать студенту):\n- Если ответ неполный, выясните: Как изменится бутстреп-выборка, если одно наблюдение в исходной выборке заменить на сильно отличающееся?\nЯкоря ответа (не зачитывать): 0: Не определяет ЭФР или путает её с теоретической функцией распределения; бутстреп описывает как «взять данные ещё раз». / 5: Определяет ЭФР как долю наблюдений не больше x, но не связывает её с бутстрепом. / 10: ЭФР ставит массу 1/n в каждое наблюдение; бутстреп-выборка — n наблюдений из ЭФР с возвращением, то есть ресемплинг исходной выборки; понимает, почему оценка по бутстрепу сходится к оценке по истинному распределению.\nУточнения формулируйте сами — по ответу студента.",
+          "name": "aith2027-p1-ticket-p1-01-f67be3db-dialog"
+        }
+      },
+      "status": 201,
+      "response": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "name": "aith2027-p1-ticket-p1-01-f67be3db-dialog",
+        "provider": "yandex_realtime",
+        "model_id": "TBD",
+        "voice": "denis",
+        "language": "ru-RU",
+        "version": 1
+      }
+    },
+    {
+      "name": "list_verifier_models",
+      "method": "GET",
+      "path": "/api/v1/admin/verifier-models",
+      "query": {
+        "limit": 100,
+        "offset": 0
+      },
+      "request": null,
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "22222222-2222-4222-8222-222222222222",
+            "name": "aith2027-p1-ticket-p1-01-f67be3db-verifier"
+          }
+        ],
+        "total": 1
+      }
+    },
+    {
+      "name": "create_verifier_model",
+      "method": "POST",
+      "path": "/api/v1/admin/verifier-models",
+      "request": {
+        "json": {
+          "provider": "deepseek",
+          "model_id": "deepseek-chat",
+          "role_prompt": "Вы проверяете ответ студента на устный билет практики П1. Оцените ответ по единственному критерию «Ответ на билет» целым числом от 0 до 10, используя три якоря: 0 — ответ не показывает понимания; 5 — частично верный ответ с существенными пробелами; 10 — точный и полный ответ. Промежуточные числа — суждение между соседними якорями. В evidence приведите дословные фрагменты ответа, в justification — одно-два предложения, почему выбран этот уровень. Числа вне диапазона 0–10 не допускаются.",
+          "criteria": [
+            {
+              "id": "answer",
+              "label": "Ответ на билет",
+              "levels": [
+                {
+                  "level": 0,
+                  "description": "Не определяет ЭФР или путает её с теоретической функцией распределения; бутстреп описывает как «взять данные ещё раз»."
+                },
+                {
+                  "level": 5,
+                  "description": "Определяет ЭФР как долю наблюдений не больше x, но не связывает её с бутстрепом."
+                },
+                {
+                  "level": 10,
+                  "description": "ЭФР ставит массу 1/n в каждое наблюдение; бутстреп-выборка — n наблюдений из ЭФР с возвращением, то есть ресемплинг исходной выборки; понимает, почему оценка по бутстрепу сходится к оценке по истинному распределению."
+                }
+              ]
+            }
+          ],
+          "name": "aith2027-p1-ticket-p1-01-f67be3db-verifier"
+        }
+      },
+      "status": 201,
+      "response": {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "name": "aith2027-p1-ticket-p1-01-f67be3db-verifier",
+        "provider": "deepseek",
+        "model_id": "deepseek-chat",
+        "version": 1
+      }
+    },
+    {
+      "name": "list_pipelines",
+      "method": "GET",
+      "path": "/api/v1/admin/pipelines",
+      "query": {
+        "limit": 100,
+        "offset": 0
+      },
+      "request": null,
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "33333333-3333-4333-8333-333333333333",
+            "name": "aith2027-p1-ticket-p1-01-f67be3db",
+            "status": "active",
+            "dialog_model_id": "11111111-1111-4111-8111-111111111111",
+            "verifier_model_id": "22222222-2222-4222-8222-222222222222"
+          }
+        ],
+        "total": 1
+      }
+    },
+    {
+      "name": "create_pipeline",
+      "method": "POST",
+      "path": "/api/v1/admin/pipelines",
+      "request": {
+        "json": {
+          "name": "aith2027-p1-ticket-p1-01-f67be3db",
+          "dialog_model_id": "11111111-1111-4111-8111-111111111111",
+          "verifier_model_id": "22222222-2222-4222-8222-222222222222",
+          "allowed_file_types": [
+            "txt"
+          ],
+          "consent_text": "# Текст согласия\n\n**Пайплайн:** `voice-p1-cpt-delta` — П1 «ЦПТ. Дельта метод. Построение оценок и доверительных интервалов».\n\n## Заголовок\n\nСогласие на обработку\n\n## Текст согласия\n\nЯ согласен(на) на запись голоса и обработку загруженных материалов практики П1 «ЦПТ. Дельта метод. Построение оценок и доверительных интервалов» для целей проверки результатов. Материалы и аудиозапись могут передаваться голосовому провайдеру Yandex Realtime и проверяющей модели DeepSeek, а также хранятся на сервере курса. Итоговую оценку выставляет преподаватель.\n\n## Текст чекбокса\n\nЯ ознакомлен(а) и согласен(на) с условиями\n\n## Кнопка\n\nПринять и продолжить",
+          "processing_text": "# Тексты этапов страницы сдачи\n\n**Пайплайн:** `voice-p1-cpt-delta` — П1 «ЦПТ. Дельта метод. Построение оценок и доверительных интервалов».\n\n## Знакомство\n\n- **Надзаголовок:** Курс «Дизайн и анализ экспериментов».\n- **Заголовок:** Голосовая защита: П1 «ЦПТ. Дельта метод. Построение оценок и доверительных интервалов».\n- **Приветствие:** Здравствуйте, {student}. Вы сдаёте практику П1 «ЦПТ. Дельта метод. Построение оценок и доверительных интервалов». Загрузите ноутбук и ответьте на вопросы экзаменатора.\n- **Описание:** Сначала загрузите материалы, затем пройдите голосовую защиту. После диалога проверяющая модель подготовит черновик оценки, а преподаватель примет итоговое решение.\n\n### Карточки этапов\n\n1. **Материалы** — Загрузите ноутбук практики и, если нужно, отчёт или лог.\n2. **Голосовая защита** — Ответьте на вопросы экзаменатора по своим расчётам и решениям.\n3. **Проверка** — Проверяющая модель подготовит черновик, преподаватель финализирует оценку.\n\n## Материалы\n\n- **Заголовок:** Материалы практики П1.\n- **Описание:** Прикрепите ноутбук с выполненными шагами; при необходимости добавьте отчёт или лог.\n- **Заголовок загрузки:** Перетащите материалы сюда.\n- **Подпись загрузки:** или выберите файлы на диске.\n\n## Голосовая защита\n\n- **Надзаголовок:** Голосовая защита.\n- **Заголовок экрана старта:** Готовы начать защиту?\n- **Текст экрана старта:** Микрофон включится только после нажатия кнопки. Если понадобится пауза, её можно поставить во время диалога.\n- **Заголовок в диалоге:** Защита практики П1.\n- **Подсказка в диалоге:** Отвечайте своими словами; экзаменатор подождёт, пока вы закончите.\n- **Подсказка на паузе:** Запись приостановлена. Продолжите, когда будете готовы.\n\n## Завершение\n\n- **Надзаголовок:** Готово.\n- **Заголовок:** Защита завершена.\n- **Текст:** Ваши материалы и запись диалога отправлены на проверку. Спасибо!\n- **Примечание:** Можно закрыть эту страницу.",
+          "assignment_text": "Это устный билет практики П1. Правила: без подготовки, без ИИ и заметок; примерно 7 минут. Экзаменатор-агент задаст один вопрос; уточняющие вопросы будут по вашему ответу. Отвечайте вслух, одной мыслью за раз. Если вы просите подсказку — получите вежливый отказ. Сеанс закончится, когда агент скажет, что время вышло.",
+          "status": "active"
+        }
+      },
+      "status": 201,
+      "response": {
+        "id": "33333333-3333-4333-8333-333333333333",
+        "name": "aith2027-p1-ticket-p1-01-f67be3db",
+        "status": "active",
+        "dialog_model_id": "11111111-1111-4111-8111-111111111111",
+        "verifier_model_id": "22222222-2222-4222-8222-222222222222",
+        "allowed_file_types": [
+          "txt"
+        ]
+      }
+    },
+    {
+      "name": "create_link",
+      "method": "POST",
+      "path": "/api/v1/admin/pipelines/33333333-3333-4333-8333-333333333333/links",
+      "request": {
+        "json": {
+          "count": 1,
+          "student_labels": [
+            "Студент Тестовый"
+          ],
+          "expires_at": "2027-01-16T10:10:00+03:00"
+        }
+      },
+      "status": 201,
+      "response": {
+        "links": [
+          {
+            "id": "44444444-4444-4444-8444-444444444444",
+            "pipeline_id": "33333333-3333-4333-8333-333333333333",
+            "student_label": "Студент Тестовый",
+            "status": "created",
+            "expires_at": "2027-01-16T07:10:00+00:00",
+            "consent_accepted_at": null,
+            "created_at": "2027-01-16T06:50:00.000000+00:00",
+            "url": "/i/TESTTOKENLINK0001"
+          }
+        ]
+      }
+    },
+    {
+      "name": "list_links",
+      "method": "GET",
+      "path": "/api/v1/admin/pipelines/33333333-3333-4333-8333-333333333333/links",
+      "query": {
+        "limit": 100,
+        "offset": 0
+      },
+      "request": null,
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "44444444-4444-4444-8444-444444444444",
+            "pipeline_id": "33333333-3333-4333-8333-333333333333",
+            "student_label": "Студент Тестовый",
+            "status": "created",
+            "expires_at": "2027-01-16T07:10:00+00:00",
+            "consent_accepted_at": null,
+            "created_at": "2027-01-16T06:50:00.000000+00:00"
+          }
+        ],
+        "total": 1
+      }
+    },
+    {
+      "name": "revoke_link",
+      "method": "POST",
+      "path": "/api/v1/admin/links/44444444-4444-4444-8444-444444444444/revoke",
+      "request": null,
+      "status": 200,
+      "response": {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "pipeline_id": "33333333-3333-4333-8333-333333333333",
+        "student_label": "Студент Тестовый",
+        "status": "revoked",
+        "expires_at": "2027-01-16T07:10:00+00:00",
+        "consent_accepted_at": null,
+        "created_at": "2027-01-16T06:50:00.000000+00:00"
+      }
+    },
+    {
+      "name": "list_sessions",
+      "method": "GET",
+      "path": "/api/v1/admin/sessions",
+      "query": {
+        "pipeline_id": "33333333-3333-4333-8333-333333333333",
+        "limit": 100,
+        "offset": 0
+      },
+      "request": null,
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "55555555-5555-4555-8555-555555555555",
+            "pipeline_id": "33333333-3333-4333-8333-333333333333",
+            "link_id": "44444444-4444-4444-8444-444444444444",
+            "student_label": "Студент Тестовый",
+            "status": "completed",
+            "assessment": {
+              "id": "66666666-6666-4666-8666-666666666666",
+              "session_id": "55555555-5555-4555-8555-555555555555",
+              "status": "draft",
+              "criteria_results": [
+                {
+                  "id": "answer",
+                  "level": 5,
+                  "evidence": [
+                    {
+                      "ref": "turn-1",
+                      "quote": "ЭФР — доля наблюдений не больше x."
+                    }
+                  ],
+                  "justification": "Определение ЭФР дано, связь с бутстрепом не раскрыта."
+                }
+              ],
+              "summary": null,
+              "gaps": null,
+              "recommended_followup": null
+            }
+          }
+        ],
+        "total": 1
+      }
+    },
+    {
+      "name": "get_session",
+      "method": "GET",
+      "path": "/api/v1/admin/sessions/55555555-5555-4555-8555-555555555555",
+      "request": null,
+      "status": 200,
+      "response": {
+        "id": "55555555-5555-4555-8555-555555555555",
+        "pipeline_id": "33333333-3333-4333-8333-333333333333",
+        "link_id": "44444444-4444-4444-8444-444444444444",
+        "student_label": "Студент Тестовый",
+        "status": "completed",
+        "assessment": {
+          "id": "66666666-6666-4666-8666-666666666666",
+          "session_id": "55555555-5555-4555-8555-555555555555",
+          "status": "draft",
+          "criteria_results": [
+            {
+              "id": "answer",
+              "level": 5,
+              "evidence": [
+                {
+                  "ref": "turn-1",
+                  "quote": "ЭФР — доля наблюдений не больше x."
+                }
+              ],
+              "justification": "Определение ЭФР дано, связь с бутстрепом не раскрыта."
+            }
+          ],
+          "summary": null,
+          "gaps": null,
+          "recommended_followup": null
+        }
+      }
+    }
+  ],
+  "error_examples": [
+    {
+      "when": "login с неверным паролем",
+      "status": 401,
+      "response": {
+        "error": {
+          "code": "unauthorized",
+          "message": "Invalid credentials"
+        }
+      }
+    },
+    {
+      "when": "POST links на archived/draft пайплайн",
+      "status": 409,
+      "response": {
+        "error": {
+          "code": "conflict",
+          "message": "Pipeline is not active"
+        }
+      }
+    },
+    {
+      "when": "revoke completed/in_progress или повторный revoke",
+      "status": 409,
+      "response": {
+        "error": {
+          "code": "conflict",
+          "message": "Cannot revoke link in status completed"
+        }
+      }
+    },
+    {
+      "when": "GET /api/v1/admin/... без Bearer",
+      "status": 401,
+      "response": {
+        "error": {
+          "code": "unauthorized",
+          "message": "Missing or invalid Authorization header"
+        }
+      }
+    }
+  ],
+  "field_map": {
+    "note": "D5A-6: что уходит в сервис V0. Имена полей — по openapi.json.",
+    "ticket": {
+      "dialog_model": {
+        "name": "<pipeline_name>-dialog",
+        "provider": "ticket.dialog_model.provider",
+        "model_id": "ticket.dialog_model.model_id",
+        "voice": "ticket.dialog_model.voice",
+        "language": "ticket.dialog_model.language",
+        "role_prompt": "ticket.dialog_model.role_prompt (побайтно)",
+        "question_bank": "[{id: card.id, text: card.question}] — QuestionItem V0",
+        "probing_instructions": "ticket.dialog_model.probing_static + card.hints + якоря 0/5/10 из card.criteria + «Уточнения формулируйте сами»",
+        "max_turns": "ticket.dialog_model.max_turns",
+        "max_duration_s": "ticket.dialog_model.max_duration_s"
+      },
+      "verifier_model": {
+        "name": "<pipeline_name>-verifier",
+        "provider": "ticket.verifier_model.provider",
+        "model_id": "ticket.verifier_model.model_id",
+        "role_prompt": "ticket.verifier_model.role_prompt (побайтно)",
+        "criteria": "[{id: 'answer', label: ticket.verifier_model.criteria[0].label, levels: [{level, description}]}] — description из card.criteria[].text (CriterionLevel V0: поле description, не text!)"
+      },
+      "pipeline": {
+        "name": "<course>-<slug>-ticket-<ticket_id>-<hash8>",
+        "dialog_model_id": "id create_model(dialog)",
+        "verifier_model_id": "id create_model(verifier)",
+        "allowed_file_types": "ticket.pipeline.allowed_file_types",
+        "consent_text": "ticket.pipeline.consent_text (побайтно)",
+        "processing_text": "ticket.pipeline.processing_text (побайтно) — НЕТ в PipelineIn V0, см. service_gaps",
+        "assignment_text": "ticket.pipeline.assignment_text (побайтно) — НЕТ в PipelineIn V0, см. service_gaps",
+        "status": "active — обязательно, иначе POST links → 409 (Pipeline is not active)"
+      }
+    },
+    "case": {
+      "dialog_model": {
+        "name": "<pipeline_name>-dialog",
+        "provider": "case.dialog_model.provider",
+        "model_id": "case.dialog_model.model_id",
+        "voice": "case.dialog_model.voice",
+        "language": "case.dialog_model.language",
+        "role_prompt": "case.dialog_model.role_prompt (побайтно)",
+        "max_turns": "case.dialog_model.max_turns",
+        "max_duration_s": "case.dialog_model.max_duration_s",
+        "note": "question_bank/probing_instructions не передаём — у кейса их нет (дефолты сервиса)"
+      },
+      "verifier_model": {
+        "name": "<pipeline_name>-verifier",
+        "provider": "case.verifier_model.provider",
+        "model_id": "case.verifier_model.model_id",
+        "role_prompt": "case.verifier_model.role_prompt (побайтно)",
+        "criteria": "[{id, label, levels: [{level, description}]}] — description = case.verifier_model.criteria[].descriptions[str(level)]; порядок criteria из pipeline.json (approach/conditions/artifact/decision)"
+      },
+      "pipeline": {
+        "name": "<course>-<slug>-case-<hash8>",
+        "dialog_model_id": "id create_model(dialog)",
+        "verifier_model_id": "id create_model(verifier)",
+        "allowed_file_types": "case.pipeline.allowed_file_types",
+        "consent_text": "case.pipeline.consent_text (побайтно)",
+        "processing_text": "case.pipeline.processing_text (побайтно) — НЕТ в PipelineIn V0, см. service_gaps",
+        "assignment_text": "case.pipeline.assignment_text (побайтно) — НЕТ в PipelineIn V0, см. service_gaps",
+        "status": "active — обязательно для links"
+      }
+    },
+    "link_request": {
+      "count": 1,
+      "student_labels": "[student_label] — ФИО как в списке",
+      "expires_at": "ISO 8601; сервер нормализует к UTC",
+      "no_extra": "вариант, seed, student_ref, вопрос кейса не передаются"
+    },
+    "response_fields": {
+      "link_create": "links[0]: id, pipeline_id, student_label, status, expires_at, consent_accepted_at, created_at, url (относительный /i/<token>, только здесь)",
+      "link_list": "items[]: id, pipeline_id, student_label, status, expires_at, consent_accepted_at, created_at (без url/token)",
+      "session": "id, link_id, pipeline_id, status, assessment{status, criteria_results[{id, level}]} — остальные поля обрезаны",
+      "pagination": "{items, total}; limit ≤ 100, offset; фильтр sessions по pipeline_id"
+    },
+    "service_gaps": [
+      "PipelineIn V0 (openapi.json) НЕ имеет processing_text/assignment_text: D5A-6/F5A-I8 требуют класть их в тело побайтно — клиент кладёт их верхним уровнем; Pydantic V0 молча игнорирует лишние поля (как external_ref в smoke §6.2), поэтому они не сохраняются сервисом и не показываются студенту.",
+      "CriterionLevel V0: {level, description}; поля text нет — уровень карточки {level, text} отображается в description.",
+      "QuestionItem V0: {id, text}; question_bank = [{'id': ticket_id, 'text': card.question}].",
+      "status пайплайна по умолчанию draft; POST links разрешён только для active — create_pipeline шлёт status='active'.",
+      "student_texts (UI-строки) не передаём — поля сервиса, которых у нас нет; processing_text в него не маппится."
+    ]
+  }
+}

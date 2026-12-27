@@ -32,6 +32,7 @@ tickets = 30
 
 [voice]
 base_url = "https://voice.example"
+# student_base_url = "https://voice.example"   # адрес для студенческих ссылок; по умолчанию = base_url
 api_level = "auto"                 # auto | v0 | v1
 admin_user_env = "VOICE_ADMIN_USER"
 admin_password_env = "VOICE_ADMIN_PASSWORD"
