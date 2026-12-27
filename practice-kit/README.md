@@ -153,7 +153,8 @@ python site/publish_reader.py --export /tmp/aith-reader \
 case × N → submission`. Открыватель — `{id, title, kind}` без `minutes`/`bank`; `ticket` несёт опорную лекцию
 (`ticket_lecture`, `ticket_order`), `case` — один шаг с прежними полями `step`. Эталоны, проверки, рубрики и разборы
 лежат только в Teacher-версии; студент получает на каждый `case` две пустые заглушки (`placeholder`). Комплект
-`/3` дополнительно содержит `tickets.toml` (банк `practice-tickets/1`), `tickets.md` (то же для чтения) и
+`/3` дополнительно содержит `tickets.toml` (банк `practice-tickets/2`: 30 карточек, якоря критериев 0/5/10 и
+`hints` вместо `followup`), `tickets.md` (то же для чтения) и
 `assessment.md` (правило оценивания). В манифесте у `skeleton` есть `schema`.
 
 **Правило перегенерации.** После любого изменения `case.toml`, `domain.toml`, `skeleton.toml`, `llm/templates.toml`,
@@ -202,9 +203,10 @@ case × N → submission`. Открыватель — `{id, title, kind}` без
 
 Каркас `/3` (сейчас — `p1-clt-delta`) собирается иначе: вверху `ticket_lecture` (две цифры, входит в `lectures`),
 `ticket_order`, `tickets = "tickets.toml"`, `assessment = "assessment.md"`; блоки открываются `brief` → `ticket` →
-`method`/`tool` → `case` × N → `submission`, без минут. `tickets.toml` — `schema = "practice-tickets/1"`, `lecture`,
-`practice`, `topics` и ровно 30 карточек `[[ticket]]` (`id` вида `p1-NN`, `topic`, `question`, `followup`,
-`[ticket.criteria]` → `not_reached`/`partial`/`reached`). Организационные числа текстов `brief`/`ticket`/`submission`,
+`method`/`tool` → `case` × N → `submission`, без минут. `tickets.toml` — `schema = "practice-tickets/2"`, `lecture`,
+`practice`, `topics` и ровно 30 карточек `[[ticket]]` (`id` вида `p1-NN`, `topic`, `question`, `hints` — подсказки
+экзаменатору; `[[ticket.criteria]]` — ровно три якоря: `level` ∈ {0, 5, 10} и `text`; поля `followup` нет).
+Организационные числа текстов `brief`/`ticket`/`submission`,
 критериев билетов и `assessment.md` — только закрытый `schema.ORG_CONSTANTS` (плюс `allowed_constants`); новое
 организационное число — только с задачей. `{{n.*}}` в этих текстах запрещён, `{{case.brief}}` — только в `brief`.
 
