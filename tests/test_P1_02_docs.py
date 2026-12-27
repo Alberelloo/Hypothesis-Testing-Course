@@ -45,7 +45,7 @@ def _issue_section(readme_text: str) -> str:
 
 
 def test_tc7_1_adr_0057_exists_and_links():
-    """F7-I1: ADR 0057 есть, ссылается на спеку и ADR 0051–0053, фиксирует В-1/2/5/14/15 и .gitattributes."""
+    """F7-I1: ADR 0057 есть, ссылается на спеку и ADR 0051–0053, фиксирует R1–R15, В-1/2/5/14/15 и .gitattributes."""
     assert ADR.is_file()
     text = ADR.read_text(encoding="utf-8")
 
@@ -66,6 +66,11 @@ def test_tc7_1_adr_0057_exists_and_links():
     assert re.search(r"(?m)^#{2,3} .*\.gitattributes", text), "нет подраздела о .gitattributes"
     assert "-c core.autocrlf=false" in text
     assert "test_autocrlf_true_blob_mirror_still_green" in text
+    for n in range(1, 16):
+        assert re.search(rf"(?m)^### R{n}\b", text), f"в ADR нет подраздела R{n}"
+    assert "пункта R14" not in text
+    r14 = text.split("### R14.", 1)[1].split("### R15.", 1)[0]
+    assert "expires_at" in r14 and "--attempt" in r14
 
 
 def test_tc7_2_teacher_readme_section_and_no_jargon():
@@ -179,7 +184,7 @@ def _help_texts(parser: argparse.ArgumentParser) -> list[str]:
 
 
 def test_tc7_7_cli_help_has_no_phase_numbers():
-    """R7: в help/description парсера, аргументов и подпарсеров нет номеров фаз и инвариантов."""
+    """R7: в help/description парсера, аргументов и подпарсеров нет номеров фаз, инвариантов и кодов В-N."""
     gp = _load_site_module("generate_and_publish")
     parser = gp.build_parser()
     texts = _help_texts(parser)
@@ -187,6 +192,7 @@ def test_tc7_7_cli_help_has_no_phase_numbers():
     for text in texts:
         assert not re.search(r"(?i)\bфаз", text), text
         assert not re.search(r"\b\d{1,2}[AB]\b", text), text
+        assert not re.search(r"\bВ-\d+\b", text), text
 
     for rendered in [
         parser.format_help(),
@@ -194,6 +200,7 @@ def test_tc7_7_cli_help_has_no_phase_numbers():
     ]:
         assert not re.search(r"(?i)\bфаз", rendered)
         assert not re.search(r"\b\d{1,2}[AB]\b", rendered)
+        assert not re.search(r"\bВ-\d+\b", rendered)
 
 
 def _subparsers(parser: argparse.ArgumentParser) -> list[argparse.ArgumentParser]:

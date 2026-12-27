@@ -2355,7 +2355,7 @@ def build_parser() -> argparse.ArgumentParser:
     publish.add_argument("--recreate-links", action="store_true",
                          help="отозвать осиротевшие created/opened и выдать новые")
     publish.add_argument("--draft-texts", action="store_true",
-                         help="разрешить билетные тексты в статусе draft (В-17)")
+                         help="разрешить черновые билетные тексты, пока они не согласованы")
 
     status = sub.add_parser("status", help="статусы и оценки из голосового сервиса")
     status.add_argument("--practice", default=PRACTICE_DISPLAY)
