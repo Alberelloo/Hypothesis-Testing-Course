@@ -17,6 +17,7 @@ import json
 import shutil
 import subprocess
 import sys
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -39,6 +40,10 @@ SOURCE_ROOT = Path(__file__).resolve().parents[1]
 
 class VariantError(Exception):
     """Человеческая ошибка вариантной части (неверный variant_id, битый manifest)."""
+
+
+class SolutionExistsError(VariantError):
+    """``solutions/<variant>/`` уже существует — перезапись запрещена (P-Inv 1)."""
 
 
 @dataclass(frozen=True)
@@ -232,9 +237,27 @@ def ensure_variant(
     return result
 
 
-def collect_used_seeds(solutions_root: str | Path) -> set[int]:
-    """``{RESERVED_SEED} ∪ {seed из всех solutions/*/build-info.json}``."""
+def seeds_from_registry(rows: Iterable[dict]) -> set[int]:
+    """Seed из колонки «вариант» всех строк реестра (реестр — источник правды, R2)."""
+    seeds: set[int] = set()
+    for row in rows:
+        value = (row.get("вариант") or "").strip()
+        if value:
+            seeds.add(variant_seed(value))
+    return seeds
+
+
+def collect_used_seeds(
+    solutions_root: str | Path, rows: Iterable[dict] | None = None
+) -> set[int]:
+    """``{RESERVED_SEED} ∪ seed из solutions/*/build-info.json ∪ seed из «вариант» реестра``.
+
+    Реестр — источник правды (уточнение R2 2026-12-27): без него пересборка
+    без ``build-info.json`` оставляла бы seed «свободным» и нарушала P-Inv 1.
+    """
     used: set[int] = {RESERVED_SEED}
+    if rows is not None:
+        used |= seeds_from_registry(rows)
     root = Path(solutions_root)
     if not root.is_dir():
         return used
@@ -260,16 +283,27 @@ def collect_used_seeds(solutions_root: str | Path) -> set[int]:
 
 
 def install_solution(
-    build_dir: str | Path, solutions_root: str | Path, variant: str
+    build_dir: str | Path,
+    solutions_root: str | Path,
+    variant: str,
+    *,
+    overwrite: bool = False,
 ) -> Path:
     """Разложить комплект сборки в ``solutions/<variant>/`` (§2.4).
 
     Копируется всё, кроме ``student/``, ``tickets.toml``, ``tickets.md``,
     ``assessment.md``; ``practice.ipynb`` → ``teacher-solution.ipynb``,
     ``manifest.json`` → ``build-info.json``.
+
+    Существующий ``solutions/<variant>/`` НЕ перезаписывается (P-Inv 1,
+    уточнение R2 §2.5.1): ``SolutionExistsError``. ``overwrite=True`` —
+    только в ветке пересборки той же строки реестра (вариант уже записан
+    за этой строкой, ``seed`` совпадает).
     """
     build = Path(build_dir)
     dest = Path(solutions_root) / variant
+    if dest.exists() and not overwrite:
+        raise SolutionExistsError(f"solutions/{variant} уже существует")
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True, exist_ok=True)

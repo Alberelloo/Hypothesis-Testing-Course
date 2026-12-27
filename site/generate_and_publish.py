@@ -215,13 +215,10 @@ def cmd_generate(
     rows = registry.read(clone / "assignments.csv")
     solutions = clone / "solutions"
     students_root = clone / "students"
-    used_seeds = variants.collect_used_seeds(solutions)
-
-    # Все неверные variant_id в реестре — до любой записи (rc 2).
-    for student in students:
-        row = registry.find(rows, student.student_ref, practice_display, 1)
-        if row and (row.get("вариант") or "").strip():
-            variants.variant_seed(row["вариант"].strip())
+    # used_seeds = {5100} ∪ seed из solutions/*/build-info.json ∪ seed из
+    # колонки «вариант» ВСЕХ строк реестра (реестр — источник правды, R2);
+    # неверный variant_id в реестре → VariantError до любой записи (rc 2).
+    used_seeds = variants.collect_used_seeds(solutions, rows)
 
     if args.dry_run:
         return _dry_run(students, cfg, rows, practice_display)
@@ -305,7 +302,11 @@ def cmd_generate(
                                 f"кит изменился: {existing_variant} собран на "
                                 f"{str(prev_commit)[:12]}, сейчас {head[:12]}"
                             )
-                        variants.install_solution(out_dir, solutions, existing_variant)
+                        # Перезапись разрешена только здесь: та же строка реестра
+                        # уже владеет вариантом, пересборка с тем же seed.
+                        variants.install_solution(
+                            out_dir, solutions, existing_variant, overwrite=True
+                        )
                         variants.install_student(out_dir, students_root / student.name)
                         shutil.rmtree(out_dir, ignore_errors=True)
                         already_count += 1
@@ -326,11 +327,20 @@ def cmd_generate(
                 if result.seed is None:
                     failed_reason = result.reason or "не удалось подобрать вариант"
                 else:
-                    variant = course_paths.variant_id(practice_key, result.seed)
-                    variants.install_solution(result.out_dir, solutions, variant)
-                    variants.install_student(result.out_dir, students_root / student.name)
+                    candidate = course_paths.variant_id(practice_key, result.seed)
+                    try:
+                        variants.install_solution(result.out_dir, solutions, candidate)
+                    except variants.SolutionExistsError as exc:
+                        # Чужой/частичный solutions/<variant>/ не трогаем (P-Inv 1):
+                        # строка — «сбой», вариант в реестре не присваивается.
+                        failed_reason = _one_line(str(exc))
+                    else:
+                        variant = candidate
+                        variants.install_student(
+                            result.out_dir, students_root / student.name
+                        )
+                        new_count += 1
                     shutil.rmtree(result.out_dir, ignore_errors=True)
-                    new_count += 1
 
             if failed_reason is not None:
                 fail_count += 1

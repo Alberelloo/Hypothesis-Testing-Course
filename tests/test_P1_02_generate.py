@@ -1186,6 +1186,84 @@ def test_existing_variant_is_reused_as_is(tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# R2 M1 (P-Inv 1): used_seeds из реестра и запрет перезаписи solutions/<variant>
+# ---------------------------------------------------------------------------
+
+
+def test_r2_m1_registry_seed_blocks_new_student_and_same_row_rebuilds(
+    tmp_path, monkeypatch
+):
+    """R2 M1 (P-Inv 1): строка A с p1-X без build-info + новый B, фейк принимает X.
+
+    X из колонки «вариант» реестра входит в used_seeds → B пропускает X
+    (старт X не собирается) и получает другой seed; A пересобирается в свой X
+    (ветка пересборки той же строки — перезапись разрешена).
+    """
+    world = World(tmp_path / "w", ["Строка А"])
+    assert world.generate(FakeBuilder()) == 0
+    rows = world.rows()
+    variant_a = rows[0]["вариант"]
+    x = VR.variant_seed(variant_a)
+    info_a = world.clone / "solutions" / variant_a / "build-info.json"
+    info_a.unlink()  # A: p1-X в реестре есть, build-info.json нет
+
+    _write_list(world.clone / "students_list.csv", ["Строка А", "Новый Б"])
+    original_seed_start = VR.seed_start
+
+    def patched_seed_start(secret, student_ref, attempt):
+        if student_ref == CP.student_ref("Новый Б"):
+            return x  # B стартует с занятого X (как «фейк принимает X»)
+        return original_seed_start(secret, student_ref, attempt)
+
+    monkeypatch.setattr(VR, "seed_start", patched_seed_start)
+
+    fake = FakeBuilder()
+    assert world.generate(fake) == 0
+    by_name = {row["фио"]: row for row in world.rows()}
+    assert by_name["Строка А"]["вариант"] == variant_a == f"p1-{x}"
+    assert by_name["Новый Б"]["вариант"] == f"p1-{x + 1}"
+    assert by_name["Новый Б"]["вариант"] != f"p1-{x}"
+
+    # A пересобран в X: build-info восстановлен; B получил X+1.
+    assert json.loads(info_a.read_text(encoding="utf-8"))["seed"] == x
+    info_b = world.clone / "solutions" / f"p1-{x + 1}" / "build-info.json"
+    assert json.loads(info_b.read_text(encoding="utf-8"))["seed"] == x + 1
+    # X собирался только для пересборки A; для B старт X пропущен (в used_seeds)
+    assert fake.calls == [x, x + 1]
+
+
+def test_r2_m1_partial_solution_dir_is_not_overwritten(tmp_path, monkeypatch, capsys):
+    """R2 M1 (P-Inv 1): чужой частичный solutions/p1-X без build-info и строки → B на X → сбой rc 1.
+
+    Каталог не тронут побайтно (нет перезаписи/удаления), в реестре строка
+    «сбой: solutions/p1-X уже существует», вариант пуст, билет присвоен.
+    """
+    x = 2_500_000
+    world = World(tmp_path / "w", ["Студент Б"])
+    partial = world.clone / "solutions" / f"p1-{x}"
+    (partial / "data").mkdir(parents=True)
+    (partial / "notes.txt").write_bytes(b"chuzhoy partial solution")
+    (partial / "data" / "truth.json").write_bytes(b'{"seed": 1}')
+    snapshot = _tree_bytes(world.clone / "solutions")
+    head_before = _head(world.bare)
+
+    monkeypatch.setattr(VR, "seed_start", lambda secret, student_ref, attempt: x)
+    fake = FakeBuilder()
+    assert world.generate(fake) == 1
+    out = capsys.readouterr().out
+    assert f"сбой: solutions/p1-{x} уже существует" in out
+    assert fake.calls == [x]
+
+    rows = world.rows()
+    assert len(rows) == 1
+    assert rows[0]["вариант"] == ""
+    assert rows[0]["билет"], "билет присваивается и при сбое"
+    assert rows[0]["примечание"] == f"сбой: solutions/p1-{x} уже существует"
+    assert _head(world.bare) != head_before, "коммит со строкой сбоя должен быть"
+    assert _tree_bytes(world.clone / "solutions") == snapshot, "каталог не должен измениться"
+
+
+# ---------------------------------------------------------------------------
 # Медленные тесты — реальные сборки кита (запускает тестер)
 # ---------------------------------------------------------------------------
 
