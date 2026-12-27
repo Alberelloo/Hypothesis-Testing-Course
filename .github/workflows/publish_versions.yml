@@ -17,6 +17,7 @@ on:
       - "docs/design/voice-defense/pipelines/**"
       - "site/build_versions.py"
       - "site/publish_versions.py"
+      - "site/course_paths.py"
       - "site/version_export/**"
       - "PLAN.md"
       - ".github/workflows/publish_versions.yml"

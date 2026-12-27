@@ -1,13 +1,17 @@
-"""Скрипт преподавателя: ``setup`` и ``generate`` (P1-02, фаза 2).
+"""Скрипт преподавателя: ``setup``, ``generate``, ``publish``, ``verify`` (P1-02).
 
 Запуск из корня клона Source::
 
     python site/generate_and_publish.py setup --teacher-repo <url|путь>
     python site/generate_and_publish.py generate [--practice П1] [--dry-run]
+    python site/generate_and_publish.py publish --component materials [--dry-run]
+    python site/generate_and_publish.py verify [--offline]
 
-``publish``/``status``/``verify`` — заглушки фазы 2 (код возврата 2,
-текст «реализуется в фазе N»). Рабочий клон Teacher лежит в
-``.course-tools/work/teacher``, кэш — в ``.course-tools/teacher.json``;
+Фаза 3: ``publish --component materials`` доводит ``generate`` и зеркалит
+``students/<ФИО>/`` в Student; ``verify`` проверяет список/конфиг,
+персональный слой и зеркало без записи. ``status`` и ``verify --privacy`` —
+заглушки фаз 5A и 6A. Рабочие клоны лежат в ``.course-tools/work/teacher``
+и ``.course-tools/work/student``, кэш — в ``.course-tools/teacher.json``;
 временные сборки — в ``.course-tools/work/builds`` (git-ignored).
 
 Коды возврата: 0 — успех (в т. ч. «нет изменений»); 1 — есть строки
@@ -26,6 +30,11 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+_SITE_DIR = Path(__file__).resolve().parent
+if str(_SITE_DIR) not in sys.path:
+    sys.path.insert(0, str(_SITE_DIR))
+
+import build_versions
 import course_config
 import course_paths
 import registry
@@ -38,6 +47,51 @@ REVIEW_FILE = SOURCE_ROOT / "practice-kit" / "reviews" / "p1-clt-delta-ecom@1.js
 PRACTICE_DISPLAY = "П1"
 
 
+def teacher_clone_path(root: Path) -> Path:
+    return root / ".course-tools" / "work" / "teacher"
+
+
+def student_clone_path(root: Path) -> Path:
+    return root / ".course-tools" / "work" / "student"
+
+
+def load_config_for_command(root: Path | str | None = None) -> course_config.CourseConfig:
+    """Конфиг курса из клона Teacher (общий разбор для команд и гейта 6A)."""
+    root_path = Path(root) if root is not None else SOURCE_ROOT
+    config_path = teacher_clone_path(root_path) / "course_config.toml"
+    if not config_path.is_file():
+        raise course_config.ConfigError(
+            "в клоне Teacher нет course_config.toml", "запустите setup"
+        )
+    return course_config.load(config_path)
+
+
+def teacher_url(root: Path | str | None = None) -> str | None:
+    """URL Teacher: origin существующего клона, иначе — кэш teacher.json."""
+    root_path = Path(root) if root is not None else SOURCE_ROOT
+    clone = teacher_clone_path(root_path)
+    if (clone / ".git").exists():
+        origin = teacher_repo.origin_url(clone)
+        if origin:
+            return origin
+    cache = teacher_repo.read_cache(root_path / ".course-tools" / "teacher.json")
+    if cache:
+        value = cache.get("teacher_repo")
+        if isinstance(value, str) and value.strip():
+            return value
+    return None
+
+
+def student_url(config: course_config.CourseConfig) -> str:
+    """URL Student из [repositories] student конфига Teacher."""
+    return config.student_repo
+
+
+def _gate(config, *, command, teacher_url=None, student_url=None):
+    """Заглушка фазы 3: встраивание гейта видимости 6A — кодер D (T6A.2)."""
+    return None
+
+
 def _one_line(value: object) -> str:
     return " ".join(str(value or "").split())[:500]
 
@@ -48,7 +102,7 @@ def _source_head() -> str | None:
 
     try:
         proc = subprocess.run(
-            ["git", "-C", str(SOURCE_ROOT), "rev-parse", "HEAD"],
+            ["git", "-C", str(SOURCE_ROOT), "-c", "core.autocrlf=false", "rev-parse", "HEAD"],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -126,27 +180,36 @@ def cmd_setup(args: argparse.Namespace, root: Path) -> int:
     clone = tools / "work" / "teacher"
     url = args.teacher_repo
 
+    # --- 6A (кодер D): гейт видимости перед записью ---
+    gate = _gate(None, command="setup", teacher_url=url, student_url=None)
+    if gate is not None:
+        rc, message = gate
+        print(message)
+        return rc
+
     teacher_repo.clone_teacher(url, clone)
-    teacher_repo.install_templates(clone)
-    config_path = clone / "course_config.toml"
-    cfg = course_config.load(config_path, require_secret=False)
+    branch = teacher_repo.default_branch(clone)
 
-    if not cfg.secret.strip():
-        secret = secrets.token_hex(32)
-        teacher_repo.set_secret(config_path, secret)
-        # Перечитать: secret 64 hex и конфиг валиден как обычный.
-        cfg = course_config.load(config_path)
-        del secret
+    def mutate(c: Path) -> str:
+        teacher_repo.install_templates(c)
+        config_path = c / "course_config.toml"
+        cfg = course_config.load(config_path, require_secret=False)
+        if not cfg.secret.strip():
+            secret = secrets.token_hex(32)
+            teacher_repo.set_secret(config_path, secret)
+            del secret
+        tz = ZoneInfo(cfg.timezone)
+        now = datetime.now(tz)
+        return f"Выдача П1: инициализация курса ({now.date().isoformat()})"
 
-    tz = ZoneInfo(cfg.timezone)
-    now = datetime.now(tz)
-    message = f"Выдача П1: инициализация курса ({now.date().isoformat()})"
-    sha = teacher_repo.commit_if_changed(clone, message, teacher_repo.teacher_line(clone))
-    if sha is not None:
-        teacher_repo.push(clone)
-        print(f"коммит {sha[:10]} — изменения отправлены в Teacher")
-    else:
-        print("нет изменений — коммит не создан")
+    teacher_repo.push_with_retry(
+        url, branch, clone, mutate,
+        commit_pathspecs=sorted(course_paths.TEACHER_TEACHER),
+        commit_body=teacher_repo.teacher_line,
+    )
+
+    cfg_after = course_config.load(clone / "course_config.toml")
+    tz = ZoneInfo(cfg_after.timezone)
 
     teacher_repo.write_cache(
         tools / "teacher.json",
@@ -189,24 +252,16 @@ def _dry_run(
     return 0
 
 
-def cmd_generate(
-    args: argparse.Namespace, root: Path, builder=variants.run_build
-) -> int:
-    practice_display = args.practice or PRACTICE_DISPLAY
-    if practice_display not in variants.PRACTICE_KEYS:
-        print(
-            f"ошибка: неизвестная практика «{practice_display}» — "
-            "поддерживается только П1",
-            file=sys.stderr,
-        )
-        return 2
-    practice_key = variants.PRACTICE_KEYS[practice_display]
-
+def _generate_in_clone(
+    clone: Path,
+    root: Path,
+    args: argparse.Namespace,
+    builder,
+    practice_display: str,
+    practice_key: str,
+) -> tuple[int, str]:
+    """Один прогон generate в клоне Teacher; возвращает (rc, сообщение коммита)."""
     tools = root / ".course-tools"
-    clone = tools / "work" / "teacher"
-    if not (clone / ".git").exists():
-        print("ошибка: нет клона Teacher — запустите setup", file=sys.stderr)
-        return 2
 
     students = students_list.read(clone / "students_list.csv")
     cfg = course_config.load(clone / "course_config.toml")
@@ -219,9 +274,6 @@ def cmd_generate(
     # колонки «вариант» ВСЕХ строк реестра (реестр — источник правды, R2);
     # неверный variant_id в реестре → VariantError до любой записи (rc 2).
     used_seeds = variants.collect_used_seeds(solutions, rows)
-
-    if args.dry_run:
-        return _dry_run(students, cfg, rows, practice_display)
 
     reviewer = _read_reviewer()
     head = _source_head()
@@ -365,14 +417,6 @@ def cmd_generate(
             f"Выдача {practice_display}: подготовлено {new_count + already_count} "
             f"вариантов ({today})"
         )
-        sha = teacher_repo.commit_if_changed(
-            clone, message, teacher_repo.teacher_line(clone)
-        )
-        if sha is None:
-            print("нет изменений — коммит не создан")
-        else:
-            teacher_repo.push(clone)
-            print(f"коммит {sha[:10]} — изменения отправлены в Teacher")
 
         print(
             f"Итого: подготовлено {new_count}, уже было {already_count}, "
@@ -381,10 +425,290 @@ def cmd_generate(
         _print_missing(
             rows, practice_display, {s.student_ref for s in students}
         )
-        return 1 if fail_count else 0
+        return (1 if fail_count else 0), message
     finally:
         if run_dir_ready:
             shutil.rmtree(run_dir, ignore_errors=True)
+
+
+def cmd_generate(
+    args: argparse.Namespace, root: Path, builder=variants.run_build
+) -> int:
+    practice_display = args.practice or PRACTICE_DISPLAY
+    if practice_display not in variants.PRACTICE_KEYS:
+        print(
+            f"ошибка: неизвестная практика «{practice_display}» — "
+            "поддерживается только П1",
+            file=sys.stderr,
+        )
+        return 2
+    practice_key = variants.PRACTICE_KEYS[practice_display]
+
+    clone = teacher_clone_path(root)
+    if not (clone / ".git").exists():
+        print("ошибка: нет клона Teacher — запустите setup", file=sys.stderr)
+        return 2
+
+    if getattr(args, "dry_run", False):
+        students = students_list.read(clone / "students_list.csv")
+        cfg = course_config.load(clone / "course_config.toml")
+        cfg.practice(practice_display)
+        rows = registry.read(clone / "assignments.csv")
+        return _dry_run(students, cfg, rows, practice_display)
+
+    cfg = load_config_for_command(root)
+    cfg.practice(practice_display)
+    url = teacher_url(root)
+    if not url:
+        print("ошибка: не удалось определить URL Teacher — запустите setup", file=sys.stderr)
+        return 2
+    branch = teacher_repo.default_branch(clone)
+
+    # --- 6A (кодер D): гейт видимости перед записью ---
+    gate = _gate(
+        cfg, command="generate", teacher_url=url, student_url=student_url(cfg)
+    )
+    if gate is not None:
+        rc, message = gate
+        print(message)
+        return rc
+
+    outcome = {"rc": 0}
+
+    def mutate(c: Path) -> str:
+        rc, message = _generate_in_clone(
+            c, root, args, builder, practice_display, practice_key
+        )
+        outcome["rc"] = rc
+        return message
+
+    teacher_repo.push_with_retry(
+        url, branch, clone, mutate,
+        commit_pathspecs=sorted(course_paths.TEACHER_TEACHER),
+        commit_body=teacher_repo.teacher_line,
+    )
+    return outcome["rc"]
+
+
+def _print_report(report: build_versions.PersonalReport) -> None:
+    for warning in report.warnings:
+        print(f"warning: {warning}")
+    for problem in report.problems:
+        print(f"problem: {problem}")
+
+
+def _tree_files(root: Path) -> dict[str, bytes]:
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes()
+        for p in root.rglob("*") if p.is_file()
+    }
+
+
+def _mirror_students(teacher_clone: Path, student_clone: Path) -> None:
+    """Скопировать students/<ФИО>/ Teacher в Student побайтно (каждая папка целиком)."""
+    src_root = teacher_clone / "students"
+    dst_root = student_clone / "students"
+    if not src_root.is_dir():
+        return
+    for src in sorted(src_root.iterdir(), key=lambda p: p.name):
+        if not src.is_dir():
+            continue
+        dst = dst_root / src.name
+        if dst.exists():
+            teacher_repo.remove_tree(dst)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(src, dst)
+
+
+def _publish_dry_run(root: Path, practice_display: str) -> int:
+    """План публикации материалов без git/сети/записи (только чтение кэша)."""
+    clone = teacher_clone_path(root)
+    student_clone = student_clone_path(root)
+    students_dir = clone / "students"
+    try:
+        names = [item.name for item in students_list.read(clone / "students_list.csv")]
+    except students_list.StudentListError:
+        names = []
+    if not names:
+        names = (
+            sorted(p.name for p in students_dir.iterdir() if p.is_dir())
+            if students_dir.is_dir() else []
+        )
+    planned = same = 0
+    for name in names:
+        src = students_dir / name
+        dst = student_clone / "students" / name
+        if src.is_dir() and dst.is_dir() and _tree_files(src) == _tree_files(dst):
+            print(f"{name} → уже равно")
+            same += 1
+        else:
+            print(f"{name} → будет скопировано")
+            planned += 1
+    print(
+        f"Итого (dry-run): будет скопировано {planned}, уже равно {same}. "
+        "Ничего не записано."
+    )
+    return 0
+
+
+def cmd_publish(
+    args: argparse.Namespace, root: Path, builder=variants.run_build
+) -> int:
+    """Фаза 3: `publish --component materials` — зеркало students/<ФИО>/ в Student."""
+    component = getattr(args, "component", None)
+    if component != "materials":
+        print(f"компонент {component if component else 'не указан'} — фаза 4")
+        return 2
+    practice_display = args.practice or PRACTICE_DISPLAY
+    if practice_display not in variants.PRACTICE_KEYS:
+        print(
+            f"ошибка: неизвестная практика «{practice_display}» — "
+            "поддерживается только П1",
+            file=sys.stderr,
+        )
+        return 2
+    clone = teacher_clone_path(root)
+    if not (clone / ".git").exists():
+        print("ошибка: нет клона Teacher — запустите setup", file=sys.stderr)
+        return 2
+    if getattr(args, "dry_run", False):
+        return _publish_dry_run(root, practice_display)
+
+    # 1. Синхронизировать клон Teacher (fetch + ff-only; расхождение → свежий клон)
+    url = teacher_url(root)
+    if not url:
+        print("ошибка: не удалось определить URL Teacher — запустите setup", file=sys.stderr)
+        return 2
+    branch = teacher_repo.default_branch(clone)
+    teacher_repo.ensure_clone(url, clone, branch=branch, fetch=True)
+    students_list.read(clone / "students_list.csv")
+    cfg = course_config.load(clone / "course_config.toml")
+    cfg.practice(practice_display)
+
+    # 2. Довести generate (та же логика, функцией; коммит/push — через retry)
+    rc = cmd_generate(args, root, builder)
+    if rc != 0:
+        return rc
+    cfg = course_config.load(clone / "course_config.toml")
+
+    # --- 6A (кодер D): гейт видимости перед записью ---
+    gate = _gate(
+        cfg, command="publish", teacher_url=teacher_url(root),
+        student_url=student_url(cfg),
+    )
+    if gate is not None:
+        rc, message = gate
+        print(message)
+        return rc
+
+    # 4. Проверки персонального слоя Teacher ДО записи в Student (F3-I4)
+    report = build_versions._check_personal(clone, None)
+    _print_report(report)
+    if report.problems:
+        print("ошибка: персональный слой Teacher не прошёл проверки — Student не тронут")
+        return 1
+
+    # 5. Зеркало students/<ФИО>/ в Student через retry-push
+    s_url = student_url(cfg)
+    s_clone = student_clone_path(root)
+    s_branch = "main"
+    if (s_clone / ".git").exists():
+        try:
+            s_branch = teacher_repo.default_branch(s_clone)
+        except teacher_repo.TeacherRepoError:
+            s_branch = "main"
+
+    def mutate_student(c: Path) -> str:
+        _mirror_students(clone, c)
+        now = datetime.now(ZoneInfo(cfg.timezone))
+        return f"Выдача {practice_display}: материалы ({now.date().isoformat()})"
+
+    teacher_repo.push_with_retry(
+        s_url, s_branch, s_clone, mutate_student,
+        commit_pathspecs=("students",),
+    )
+
+    # 6. Проверка зеркала после push (это уже проверка результата, не «до записи»)
+    report2 = build_versions._check_personal(clone, s_clone)
+    _print_report(report2)
+    if report2.problems:
+        print("ошибка: зеркало Student не прошло проверки")
+        return 1
+
+    count = sum(1 for p in (clone / "students").iterdir() if p.is_dir())
+    print(f"материалы опубликованы: {count} студентов")
+    return 0
+
+
+def cmd_verify(args: argparse.Namespace, root: Path) -> int:
+    """`verify` фазы 3: список/конфиг, персональный слой, зеркало, экспорт — без записи."""
+    if getattr(args, "privacy", False):
+        # --- 6A (кодер D): тело verify --privacy ---
+        print("verify --privacy: реализуется в фазе 3, шаг 2")
+        return 2
+    offline = bool(getattr(args, "offline", False))
+    clone = teacher_clone_path(root)
+    s_clone = student_clone_path(root)
+    if not (clone / ".git").exists():
+        print("ошибка: нет клона Teacher — запустите setup", file=sys.stderr)
+        return 2
+
+    if not offline:
+        url = teacher_url(root)
+        if url:
+            branch = teacher_repo.default_branch(clone)
+            teacher_repo.ensure_clone(url, clone, branch=branch, fetch=True)
+
+    problems: list[str] = []
+    warnings: list[str] = []
+
+    cfg = None
+    try:
+        cfg = course_config.load(clone / "course_config.toml")
+    except course_config.ConfigError as exc:
+        problems.append(f"course_config.toml: {exc}")
+    try:
+        students_list.read(clone / "students_list.csv")
+    except students_list.StudentListError as exc:
+        problems.append(f"students_list.csv: {exc}")
+
+    if cfg is not None and not offline:
+        s_url = cfg.student_repo
+        if (s_clone / ".git").exists():
+            try:
+                s_branch = teacher_repo.default_branch(s_clone)
+            except teacher_repo.TeacherRepoError:
+                s_branch = "main"
+            teacher_repo.ensure_clone(s_url, s_clone, branch=s_branch, fetch=True)
+        else:
+            teacher_repo.ensure_clone(s_url, s_clone, branch="main", fetch=True)
+
+    student_for_check = s_clone if s_clone.is_dir() else None
+    if student_for_check is None:
+        problems.append(
+            "нет клона Student — опубликуйте материалы (publish --component materials)"
+        )
+
+    report = build_versions._check_personal(clone, student_for_check)
+    problems.extend(report.problems)
+    warnings.extend(report.warnings)
+
+    try:
+        build_versions._check_outputs(
+            s_clone, clone, allow_personal=True, allow_unknown=True
+        )
+    except SystemExit as exc:
+        message = str(exc.code) if getattr(exc, "code", None) is not None else str(exc)
+        problems.append(message or "экспорт не прошёл _check_outputs")
+    except Exception as exc:  # noqa: BLE001
+        problems.append(f"_check_outputs: {exc}")
+
+    for item in warnings:
+        print(f"warning: {item}")
+    for item in problems:
+        print(f"problem: {item}")
+    print(f"problems: {len(problems)}, warnings: {len(warnings)}")
+    return 0 if not problems else 1
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -401,7 +725,7 @@ def build_parser() -> argparse.ArgumentParser:
     generate.add_argument("--practice", default=PRACTICE_DISPLAY)
     generate.add_argument("--dry-run", action="store_true")
 
-    publish = sub.add_parser("publish", help="заглушка фазы 4")
+    publish = sub.add_parser("publish", help="публикация (фаза 3: materials; фаза 4: компоненты)")
     publish.add_argument(
         "--component", choices=("ticket", "case", "all", "materials"), default=None
     )
@@ -413,15 +737,15 @@ def build_parser() -> argparse.ArgumentParser:
     status = sub.add_parser("status", help="заглушка фазы 5A")
     status.add_argument("--practice", default=PRACTICE_DISPLAY)
 
-    verify = sub.add_parser("verify", help="заглушка фазы 3+6")
+    verify = sub.add_parser("verify", help="проверки без записи (фаза 3; --privacy — фаза 6A)")
     verify.add_argument("--privacy", action="store_true")
+    verify.add_argument("--offline", action="store_true",
+                        help="не ходить в сеть: работать с кэшем клонов")
     return parser
 
 
 STUB_MESSAGES = {
-    "publish": "publish: реализуется в фазе 4",
     "status": "status: реализуется в фазе 5A",
-    "verify": "verify: реализуется в фазе 3+6",
 }
 
 
@@ -438,6 +762,10 @@ def main(
             return cmd_setup(args, root_path)
         if args.command == "generate":
             return cmd_generate(args, root_path, builder)
+        if args.command == "publish":
+            return cmd_publish(args, root_path, builder)
+        if args.command == "verify":
+            return cmd_verify(args, root_path)
         print(STUB_MESSAGES[args.command])
         return 2
     except (
