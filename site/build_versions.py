@@ -609,15 +609,9 @@ def _check_personal_impl(teacher: Path, student: Path | None) -> PersonalReport:
         if s_all is None or t_all is None:
             problems.append("Student/Teacher: git ls-files не удался — зеркало не проверено")
             return report
-        t_lectures = {p for p in t_all if p.startswith("lectures/")}
         for p in s_all:
-            if not course_paths.is_teacher_only_path(p):
-                continue
-            # Легитимный общий CI-артефакт лекций (figures/manifest.json):
-            # имя teacher-only, но файл — часть CI-слоя и есть в Teacher.
-            if p.startswith("lectures/") and p in t_lectures:
-                continue
-            problems.append(f"Student: teacher-only путь: {p}")
+            if course_paths.is_teacher_only_path(p):
+                problems.append(f"Student: teacher-only путь: {p}")
 
         t_paths = [p for p in t_all if p.startswith("students/")]
         s_paths = [p for p in s_all if p.startswith("students/")]

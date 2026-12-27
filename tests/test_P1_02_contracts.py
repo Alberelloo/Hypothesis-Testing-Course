@@ -94,6 +94,10 @@ def test_f1_i5_is_teacher_only_path():
         "numbers.md",
         "report.md",
         "manifest.json",
+        "solutions/p1-1/manifest.json",
+        "practices/p1/teacher/manifest.json",
+        "students/Иванов/data/manifest.json",
+        "lectures/x/truth.json",
         "build-info.json",
         "check/state.json",
         "solution/answer.py",
@@ -113,6 +117,7 @@ def test_f1_i5_is_teacher_only_path():
         "students/Иванов Иван Иванович/data/sessions.csv",
         "practices/p1/student/practice.ipynb",
         "voice/pipelines/voice-p1-cpt-delta/role-voice.md",
+        "lectures/03. A-B/figures/manifest.json",
     ]
     for path in allowed:
         assert CP.is_teacher_only_path(path) is False, path

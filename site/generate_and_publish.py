@@ -881,13 +881,7 @@ def _verify_privacy(args: argparse.Namespace, root: Path) -> int:
                 "Student: git ls-files не удался — teacher-only пути не проверены"
             )
         else:
-            t_paths = _git_tracked_paths(clone) or []
-            t_lectures = {p for p in t_paths if p.startswith("lectures/")}
             for path in privacy.teacher_only_leaks(s_paths):
-                # Легитимный общий CI-артефакт lectures/**/figures/manifest.json
-                # (та же оговорка, что в build_versions._check_personal).
-                if path.startswith("lectures/") and path in t_lectures:
-                    continue
                 problems.append(f"Student: teacher-only путь: {path}")
     else:
         problems.append("нет клона Student — проверка Student пропущена")
