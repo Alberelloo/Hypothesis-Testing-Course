@@ -2727,6 +2727,16 @@ PINNED_EDITS_P104_NEW = {
     ("02", "l02-delta-method"): {"task": P104_TASK, "after": "gM_Ap0KwRdda", "exec": None,
                                  "sha256": "3e0122324b6f5f4d422797053f017516ae7b912e5fcbd11cbb99be0362b464e7"},
 }
+# P1-04-1b (specs/P1-04.md §12, R2): тот же блок `l02-delta-method` — условие применимости «при положительной
+# корреляции внутри пользователя … (при ρ<0 — завышается)» и сноска о обозначениях t/c в таблице «Когда какой метод».
+# Следующее зарегистрированное состояние ячейки (прецедент ENV-58a/VIS-08a: `_vis08a_supersedes`): запись {task, sha256};
+# `_pinned_p104_new_cell_errors` принимает на дереве и исходное состояние P1-04-1, и это (`_pinned_p104_1b_ok`),
+# а коммит задачи P1-04-1 по-прежнему сверяется с sha256 записи PINNED_EDITS_P104_NEW.
+P104_1B_TASK = "P1-04-1b"
+PINNED_EDITS_P104_1B = {
+    ("02", "l02-delta-method"): {"task": P104_1B_TASK,
+                                 "sha256": "31214278d092d8e1d8e14125e70e2b49377f669d95c4362d5342746458892403"},
+}
 # README л02 — одна строка о практике П1 (specs/P1-04.md §6 п.5): следующее звено цепочки состояний README после
 # ENV-60 (`_pinned_p104_lesson_file_ok`; цепочка — как у README л01 после L01-01).
 PINNED_EDITS_P104_FILES = {
@@ -6931,6 +6941,13 @@ def _pinned_p104_new_cells(key: str) -> dict:
     return {cid: rec for (k, cid), rec in PINNED_EDITS_P104_NEW.items() if k == key}
 
 
+def _pinned_p104_1b_ok(key: str, cid: str, cell: dict) -> bool:
+    """True, если новая ячейка P1-04-1 в следующем зарегистрированном состоянии P1-04-1b (точный sha256 `source`)."""
+    rec = PINNED_EDITS_P104_1B.get((key, cid))
+    return rec is not None and rec.get("task") == P104_1B_TASK \
+        and _sha256(_src(cell).encode("utf-8")) == rec["sha256"]
+
+
 def _pinned_p104_file_rec(key: str, rel: str) -> dict | None:
     """Запись PINNED_EDITS_P104_FILES для файла rel занятия key или None."""
     rec = PINNED_EDITS_P104_FILES.get((key, rel))
@@ -6946,7 +6963,8 @@ def _pinned_p104_lesson_file_ok(key: str, rel: str, data: bytes) -> bool:
 def _pinned_p104_new_cell_errors(tag: str, key: str, h_nb: dict, new: dict) -> list[str]:
     """Записанная новая markdown-ячейка P1-04-1 на дереве (пустой список = норма): встречается ровно один раз и стоит
     сразу после якоря; тип `markdown`, top-level `id` и `metadata == {"id": cid}`, `execution_count`/`outputs`
-    отсутствуют, `source` — ровно зарегистрированный sha256 (ключи только `cell_type`, `id`, `metadata`, `source`).
+    отсутствуют, `source` — ровно зарегистрированный sha256 состояния P1-04-1 либо следующего зарегистрированного
+    состояния P1-04-1b (`_pinned_p104_1b_ok`); ключи только `cell_type`, `id`, `metadata`, `source`.
     Пропавшую новую ячейку критерий 1 не видит — её ловит защита записи `_pinned_p104_layer_errors`."""
     errs: list[str] = []
     ids = [_cell_id(c) for c in h_nb["cells"]]
@@ -6963,7 +6981,8 @@ def _pinned_p104_new_cell_errors(tag: str, key: str, h_nb: dict, new: dict) -> l
                 errs.append(f"{label}: {k} не совпадает с зарегистрированным {P104_TASK}")
         if set(h) != {"cell_type", "id", "metadata", "source"}:
             errs.append(f"{label}: ключи новой markdown-ячейки {sorted(set(h))}")
-        if _sha256(_src(h).encode("utf-8")) != rec["sha256"]:
+        sha_h = _sha256(_src(h).encode("utf-8"))
+        if sha_h != rec["sha256"] and not _pinned_p104_1b_ok(key, cid, h):
             errs.append(f"{label}: source не совпадает с зарегистрированным {P104_TASK} (sha256)")
     return errs
 
@@ -9950,7 +9969,11 @@ def test_p104_pinned_layer_guards(base, p104_pristine, tmp_path):
     assert set(h) == {"cell_type", "id", "metadata", "source"} and h["cell_type"] == "markdown"      # (1)
     assert h["id"] == new_id and h["metadata"] == {"id": new_id}
     assert "execution_count" not in h and "outputs" not in h and "slideshow" not in h["metadata"]
-    assert hashlib.sha256(_src(h).encode("utf-8")).hexdigest() == new_rec["sha256"]
+    # P1-04-1b (R2): дерево — следующее зарегистрированное состояние того же блока (точный sha256 записи 1b)
+    assert set(PINNED_EDITS_P104_1B) == {(key, new_id)}
+    assert {r["task"] for r in PINNED_EDITS_P104_1B.values()} == {P104_1B_TASK}
+    assert hashlib.sha256(_src(h).encode("utf-8")).hexdigest() == PINNED_EDITS_P104_1B[(key, new_id)]["sha256"]
+    assert PINNED_EDITS_P104_1B[(key, new_id)]["sha256"] != new_rec["sha256"] and _pinned_p104_1b_ok(key, new_id, h)
     assert _pinned_p104_new_cell_errors(f"{key}: lecture.ipynb", key, h_nb, _pinned_p104_new_cells(key)) == []
     sha = _later_commit(rel, P104_TASK, LATER_FROM)                                                    # (2)
     assert sha is not None and _is_ancestor(base, sha)
