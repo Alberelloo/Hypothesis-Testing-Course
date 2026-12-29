@@ -2,8 +2,8 @@
 
 **Задачи:** `P1-03-1` — контракт `practice-skeleton/4` (волна 1) и `P1-03-2` — две фразы голосового задания (В-1).
 **Вход:** HEAD `8188ac51`, main. **Спека:** `specs/P1-03.md`; бриф: `reports-local/p1-03-briefs-step1.md`.
-**Коммиты:** `P1-03-1` — `P1-03-1: контракт practice-skeleton/4 — минимальный студенческий ноутбук П1 (ADR 0058)`;
-`P1-03-2` — `P1-03-2: голосовые тексты задания под формат /4`. Не push.
+**Коммиты:** `c04648bb` — `P1-03-1: контракт practice-skeleton/4 — минимальный студенческий ноутбук П1 (ADR 0058)`;
+`P1-03-2: голосовые тексты задания под формат /4 (В-1)` (хэш — в ответе lead). Не push.
 
 ## Что сделано (P1-03-1)
 
@@ -47,7 +47,12 @@
 - `pytest tests/test_P1_02_kit_seed.py tests/test_P1_02_contracts.py -q` → 37 passed; единственный сбой
   `test_seed_override_free_start_cli` был из-за ещё не закоммиченного `blocks.json` (грязное дерево); после коммита
   `pytest tests/test_P1_02_kit_seed.py -q` → 5 passed.
-- `python site/build_site.py` → см. итоговый прогон ниже (запускался отдельно; вывод — в чате lead).
+- `python site/build_site.py` → без ошибок; последние строки: `lessons: 24`, `playbook pages: 5`, `bank pages: 9`,
+  `env: lessons 24, slides 503`.
+- `pytest tests/test_P1_02_contracts.py -q` → зелёный (в том числе контракт `assignment_text == texts-assignment.md`).
+  `tests/test_P1_02_voice.py` — 50 passed / 1 failed: `test_f5a_config_voice_section` ждёт `https://voice.example`,
+  а в `site/teacher_setup/course_config.toml` на `8188ac51` стоит `http://hypothesis_testing_voice_defence`
+  (пре-существующее расхождение, к P1-03 не относится; механика голоса не тронута). Полный прогон — у тестера.
 
 ## Расхождения со спекой / решения сверх буквы
 
@@ -80,4 +85,4 @@
 
 `docs/design/voice-defense/pipelines/voice-p1-cpt-delta/texts-assignment.md`: две фразы (стр. 4, 19, 27) под новый
 формат; `pipeline.json.case.pipeline.assignment_text` синхронно равен md байт-в-байт. Механика голоса не менялась.
-Подробности — в сообщении lead и в `git show P1-03-2`.
+Коммит `P1-03-2` (в него же дописан итог этого отчёта).
