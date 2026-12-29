@@ -5,7 +5,7 @@
   "model": null,
   "attempts": 1,
   "prompt_sha256": "20971c32e861c1c6ddedebc0162cde35b13984c4abdffebe00459974944eb93c",
-  "wrapper_sha256": "f3155fce56d1e1faa821a840f1bb16270a09d42fb76d5bfcd414a23e2f65d43a",
+  "wrapper_sha256": "9ec528532773b0aaa731511f1d737d2bddc5d2e91f499aa9313559b5fa858730",
   "sources": [
     {
       "path": "practice-kit/cases/p3-offline-ecom/case.toml",
@@ -13,7 +13,7 @@
     },
     {
       "path": "practice-kit/domains/ecom-marketplace/domain.toml",
-      "sha256": "6a99408f622e8b39ea24b430a2468772ff84e0d92b9e5fa06ee678b87e2b5a00"
+      "sha256": "62bcef9573a83f50373179c5d83b8cc744abf105cf4d8c808562eeab55546efe"
     },
     {
       "path": "practice-kit/skeletons/p3-offline/skeleton.toml",
