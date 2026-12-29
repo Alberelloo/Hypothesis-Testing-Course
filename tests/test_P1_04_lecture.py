@@ -17,7 +17,7 @@ NB = (ROOT / "1. Дизайн и анализ экспериментов"
       / "02. Введение в тестирование гипотез и дизайн AB" / "lecture.ipynb")
 CID = "l02-delta-method"
 ANCHOR = "gM_Ap0KwRdda"
-SHA256 = "6df85bb40fd18e512ffeb456f876a2d85aa08756a32d98c6b6c1923e96a302bb"   # состояние P1-05-1
+SHA256 = "3b9b42b4f1085291e3197d27e1ed6848512d3a1146879f18ca2234a1cdd825ec"   # состояние P1-05-7a
 
 
 def _src(cell):
