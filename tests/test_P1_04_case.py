@@ -8,6 +8,9 @@
   P4-I6  формат /4: 5 case-блоков, lectures, ticket_lecture, allowed_constants; assessment.md не изменён.
   P4-I8  20 оценок (5 × 4 × 3); рубрики по 4 аспекта; machine_checks — идентификаторы в check.
   P4-I9  числа студенческих текстов — только allowed ∪ ORG; горизонт и MDE плана — из plan.json.
+  §12 R1 строковые выводы об объёме и следующий шаг вычисляются из чисел; тексты 5100/5103/5104
+         согласованы с числами своей сборки; «прокраситься» — нейтрально, без «на этом сиде».
+  §12 R3 в «Условиях» записки названо допущение прогноза: прежний дневной объём и сохранение эффекта.
 """
 import hashlib
 import json
@@ -39,7 +42,7 @@ BASE_SHA = {
     "orders.csv": "9b2dea59dc9503ac56b64e2eb14a159622b8b2e0a2334ca62dbe7de28e858777",
     "truth.json": "f25dcf68568d4ff9338a05013d376bd2373a1414893af63e15534e04d61998c4",
 }
-NUMBERS_COUNT = 64
+NUMBERS_COUNT = 67
 ALLOWED = [0.001, 0.05, 0.95, 1.0, 2.0]
 
 
@@ -146,11 +149,12 @@ def test_p4_i4_numbers_registry_new_and_all_used(kit):
                         "coverage_mcse", "curves", "n_min_value", "n_min_ratio", "n_min_q", "pop_value",
                         "cov_value_small", "n_small"})
     assert {"srm_pvalue", "p_pool", "mde_share_abs", "mde_share_rel", "mde_ratio_abs", "mde_ratio_rel",
-            "n_min_share", "mde_abs_plan", "conv_a", "conv_b", "conv_effect", "conv_rel", "conv_se", "conv_p",
+            "mde_ratio_vs_effect", "volume_share", "n_min_share", "mde_abs_plan",
+            "conv_a", "conv_b", "conv_effect", "conv_rel", "conv_se", "conv_p",
             "conv_ci_lo", "conv_ci_hi", "ratio_a", "ratio_b", "ratio_effect", "ratio_rel", "ratio_rel_ci_lo",
             "ratio_rel_ci_hi", "ratio_se", "ratio_p", "ratio_ci_lo", "ratio_ci_hi", "table_rows", "panels",
             "ci_half_share", "ci_half_ratio", "orders_per_day", "rev_user_a", "rev_user_b", "rev_user_effect",
-            "revenue_per_day", "horizon_days", "projection", "decision"} <= keys
+            "revenue_per_day", "horizon_days", "projection", "decision", "next_step"} <= keys
     # каждый ключ реестра (кроме allowed-констант) назван в текстах или шаблонах через {{n.*}}
     texts = TPL.read_text(encoding="utf-8") + "".join(
         p.read_text(encoding="utf-8") for p in (SKEL / "text").glob("*.md"))
@@ -161,6 +165,89 @@ def test_p4_i4_numbers_registry_new_and_all_used(kit):
 
 
 # ---------------------------------------------------------------- P4-I5: ratio-математика
+
+
+def _stream_text(cell):
+    parts = []
+    for out in cell.get("outputs", []):
+        text = out.get("text")
+        if isinstance(text, list):
+            text = "".join(text)
+        if text:
+            parts.append(text)
+    return "\n".join(parts)
+
+
+def _decision_text(nb):
+    """Текст записки K3 из вывода code-ячейки эталона (`print(decision_text)`)."""
+    cell = next(c for c in nb["cells"] if c["cell_type"] == "code" and "decision_text = f" in _src(c))
+    return _stream_text(cell)
+
+
+def _assert_discussions_follow_numbers(numbers, nb):
+    """§12 R1: строковые выводы и текст разбора согласованы с числами именно этой сборки."""
+    values = {row["key"]: row["value"] for row in numbers}
+    texts = {row["key"]: row["text"] for row in numbers}
+    assert values["volume_share"] == ("хватает" if values["mde_share_abs"] <= values["mde_abs_plan"]
+                                      else "не хватает")
+    assert values["mde_ratio_vs_effect"] == ("больше" if values["mde_ratio_rel"] > values["ratio_rel"]
+                                             else "не больше")
+    md = "\n".join(_src(c) for c in nb["cells"] if c["cell_type"] == "markdown")
+    a1_disc = next(_src(c) for c in nb["cells"]
+                   if c["cell_type"] == "markdown" and "SRM: доля B" in _src(c))
+    # A1: вывод об объёме — по плановому MDE и оговоркой о границе приближения, без «на этом сиде».
+    assert (f"по MDE против планового объём {texts['volume_share']} "
+            f"(объём по инструменту {texts['n_min_share']} при фактическом {texts['n_users']}: "
+            "на границе приближения могут расходиться)") in md
+    assert (f"относительный MDE {texts['mde_ratio_rel']} от базы — "
+            f"{texts['mde_ratio_vs_effect']} фактического относительного эффекта {texts['ratio_rel']}") in md
+    assert "MDE — не порог значимости: эффект меньше MDE может прокраситься или нет" in md
+    assert "на этом сиде" not in a1_disc
+    assert "прокрасился" not in a1_disc
+    # K3: следующий шаг — тот же, что в ключе (и соответствует решению), а не всегда «выкатить».
+    out = _decision_text(nb)
+    assert f"## Следующий шаг\n{texts['next_step']}" in out
+    if values["decision"] == "rollout":
+        assert values["next_step"].startswith("Выкатить изменение поэтапно")
+    else:
+        assert values["next_step"].startswith("Не выкатывать")
+    assert f"от базы — {texts['mde_ratio_vs_effect']} фактического относительного эффекта {texts['ratio_rel']}" in out
+    if values["mde_ratio_vs_effect"] == "больше":
+        assert "мощность на таком эффекте ниже плановой" in out
+        assert "мощность на таком эффекте не ниже плановой" not in out
+    else:
+        assert "эффект не меньше MDE — мощность на таком эффекте не ниже плановой" in out
+    conditions = out.split("## Условия", 1)[1].split("## Следующий шаг", 1)[0]
+    assert ("Прогноз исходит из прежнего дневного объёма пользователей и сохранения эффекта на горизонте; "
+            "при смене объёма или выгорании эффекта — пересчитать.") in conditions
+
+
+def test_p1_04_r1_r3_strings_and_assumptions(kit):
+    """§12 R1/R3: вычисляемые строки (не под сид 5100), нейтральное «прокраситься», допущение прогноза."""
+    tpl = TPL.read_text(encoding="utf-8")
+    for key in ("volume_share", "mde_ratio_vs_effect", "next_step"):
+        assert "{{n." + key + "}}" in tpl, key
+    assert "— объёма хватает" not in tpl
+    assert "хотя на этом сиде он прокрасился" not in tpl
+    assert "выкатить поэтапно" not in tpl
+    assert "MDE — не порог значимости" in tpl
+    k3_src = (SKEL / "solution" / "K3.py").read_text(encoding="utf-8")
+    assert "Выкатить изменение поэтапно" in k3_src
+    assert "Не выкатывать:" in k3_src  # ветка hold — по decision_code, не константа
+    _assert_discussions_follow_numbers(kit["numbers"], kit["nb"])
+
+
+@pytest.mark.parametrize("seed", [5103, 5104])
+def test_p1_04_r1_neighbor_seeds_texts_match_numbers(tmp_path, seed):
+    """§12 R1: на соседних сидах (5103, 5104) тексты разбора и записки согласованы с числами сборки."""
+    out = tmp_path / f"kit{seed}"
+    summary = B.build(CASE, out=out, reviewer="tests/test_P1_04_case.py", seed=seed)
+    assert summary["seed"] == seed
+    numbers = json.loads((out / "numbers.json").read_text(encoding="utf-8"))
+    nb = json.loads((out / "practice.ipynb").read_text(encoding="utf-8"))
+    assert len(numbers) == NUMBERS_COUNT
+    _assert_discussions_follow_numbers(numbers, nb)
+
 
 def test_p4_i5_ratio_math_independent(kit):
     import numpy as np

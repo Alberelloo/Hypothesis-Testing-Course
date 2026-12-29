@@ -4,7 +4,7 @@
   I2  каркас П1: /4, brief → data → task → criteria → tool → method → case×5, без минут;
   I3/P1-04 A1: SRM и MDE двух метрик; MDE доли — обращение sample_size, дисперсия отношения — дельта-метод;
   I4  teacher-ноутбук: 32 ячейки; преамбула, справочник, эталоны, проверки, «Рубрика модуля» и разборы — здесь;
-      64 числа; сид 5100;
+      67 чисел; сид 5100;
   I5  student-ноутбук: 8 ячеек; [0..3] = teacher[0..3] побайтно; «# Решение» + 3 пустые code-ячейки; без цифр
       вне `кода`, без ролей/тегов эталона и без процесса;
   I6  комплект: tickets.toml, tickets.md, assessment.md; I9 — две сборки побайтно равны;
@@ -334,7 +334,7 @@ def test_env136_build_reproducible_and_cli(kit, tmp_path):
     assert {"practice.ipynb", "manifest.json", "numbers.json", "data/truth.json", "data/plan.json",
             "student/practice.ipynb", "tickets.toml", "tickets.md", "assessment.md"} <= set(files)
     assert kit["summary"]["seed"] == kit["manifest"]["seed"] == SEED
-    assert kit["summary"]["numbers"] == len(kit["numbers"]) == 64
+    assert kit["summary"]["numbers"] == len(kit["numbers"]) == 67
 
 
 def test_env146_plausibility_and_scenario_green(kit):
@@ -383,7 +383,7 @@ def test_i6_teacher_notebook_structure(kit):
     src = kit["manifest"]["sources"]
     assert any(k.endswith("p1-clt-delta/tickets.toml") for k in src)
     assert any(k.endswith("p1-clt-delta/assessment.md") for k in src)
-    assert kit["manifest"]["seed"] == SEED and len(kit["numbers"]) == 64
+    assert kit["manifest"]["seed"] == SEED and len(kit["numbers"]) == 67
 
 
 def test_i7_student_notebook_structure(kit):
@@ -516,12 +516,13 @@ def test_env135_numbers_only_from_registry(kit):
     assert keys >= {"rows_raw", "dup_rows", "users_excluded", "rows_clean", "n_a", "n_b", "srm_pvalue",
                     "share_b_hat", "p_pool", "mde_share_abs", "mde_share_rel", "mde_abs_plan", "n_min_share",
                     "r_a", "se_ratio_a", "r_b", "se_ratio_b", "mde_ratio_abs", "mde_ratio_rel",
+                    "volume_share", "mde_ratio_vs_effect",
                     "conv_a", "conv_b", "conv_effect", "conv_rel", "conv_se", "conv_p", "conv_ci_lo", "conv_ci_hi",
                     "ratio_a", "ratio_b", "ratio_effect", "ratio_rel", "ratio_rel_ci_lo", "ratio_rel_ci_hi",
                     "ratio_se", "ratio_p", "ratio_ci_lo", "ratio_ci_hi", "table_rows", "panels",
                     "ci_half_share", "ci_half_ratio", "orders_per_day", "rev_user_a", "rev_user_b",
                     "rev_user_effect", "revenue_per_day", "horizon_days", "projection", "orders_projection",
-                    "decision", "decision_sections"}
+                    "decision", "next_step", "decision_sections"}
     assert kit["summary"]["numbers"] == len(kit["numbers"])
 
 

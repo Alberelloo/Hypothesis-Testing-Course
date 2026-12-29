@@ -23,6 +23,8 @@ NUMBERS = (
     "se_ratio_b",
     "mde_ratio_abs",
     "mde_ratio_rel",
+    "volume_share",
+    "mde_ratio_vs_effect",
     "n_min_share",
     "mde_abs_plan",
 )
@@ -94,16 +96,21 @@ mde_ratio_abs = publish("mde_ratio_abs", (z_alpha + z_power) * ratio_se_mde, "f1
 mde_ratio_rel = publish("mde_ratio_rel", mde_ratio_abs / r_a, "pct2")
 ratio_effect_preview = r_b - r_a
 ratio_rel_preview = r_b / r_a - 1.0
+# Выводы об объёме — строки по правилу плана, а не утверждения под конкретный сид:
+# основная метрика — MDE не выше планового; отношение — относительный MDE против фактического относительного эффекта.
+volume_share = publish("volume_share", "хватает" if mde_share_abs <= mde_abs_plan else "не хватает", "str")
+mde_ratio_vs_effect = publish(
+    "mde_ratio_vs_effect", "больше" if mde_ratio_rel > ratio_rel_preview else "не больше", "str")
 
 mde_table = pd.DataFrame([
     {"метрика": metrics[0]["name"], "единица": metrics[0]["unit"], "базовый уровень": format_number(p_a_hat, "pct2"),
      "SE": format_number(se_share, "f4"), "MDE абс.": format_number(mde_share_abs, "pp2"),
      "MDE отн.": format_number(mde_share_rel, "pct2"), "плановый MDE": format_number(mde_abs_plan, "pp2"),
-     "объём": "хватает" if mde_share_abs <= mde_abs_plan else "не хватает"},
+     "объём": volume_share},
     {"метрика": metrics[1]["name"], "единица": metrics[1]["unit"], "базовый уровень": format_number(r_a, "f1") + " ₽",
      "SE": format_number(ratio_se_mde, "f1") + " ₽", "MDE абс.": format_number(mde_ratio_abs, "f1") + " ₽",
      "MDE отн.": format_number(mde_ratio_rel, "pct2"), "плановый MDE": "—",
-     "объём": "MDE > эффекта" if mde_ratio_abs > ratio_effect_preview else "MDE ≤ эффекта"},
+     "объём": "MDE > эффекта" if mde_ratio_vs_effect == "больше" else "MDE ≤ эффекта"},
 ])
 print(f"A1: MDE доли {format_number(mde_share_abs, 'f4')} ({format_number(mde_share_rel, 'pct2')}) при плановом "
       f"{format_number(mde_abs_plan, 'f4')}; плановый объём {format_number(n_min_share, 'int')} при фактическом "

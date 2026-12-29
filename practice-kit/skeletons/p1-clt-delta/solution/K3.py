@@ -18,6 +18,7 @@ NUMBERS = (
     "projection",
     "orders_projection",
     "decision",
+    "next_step",
     "decision_sections",
 )
 
@@ -38,6 +39,22 @@ orders_projection = publish("orders_projection", orders_per_day * horizon_days, 
 decision_code = "rollout" if (conv_p < alpha and conv_ci_lo > 0.0) else "hold"
 decision = publish("decision", decision_code, "decision")
 
+# Следующий шаг — по коду решения плана: rollout и hold получают разные рекомендации.
+if decision_code == "rollout":
+    next_step = publish("next_step",
+                        "Выкатить изменение поэтапно и следить за обеими метриками; при смене метрики или горизонта "
+                        "пересчитать прогноз.", "str")
+else:
+    next_step = publish("next_step",
+                        "Не выкатывать: эффект по основной метрике не проходит правило плана; собрать объём или "
+                        "изменить изменение, при пересчёте — то же правило.", "str")
+
+# Вторая половина фразы о мощности — по вычисленному сравнению MDE с эффектом, а не по сиду.
+if mde_ratio_vs_effect == "больше":
+    power_note = "мощность на таком эффекте ниже плановой"
+else:
+    power_note = "эффект не меньше MDE — мощность на таком эффекте не ниже плановой"
+
 decision_text = f"""## Решение
 {format_number(decision, 'decision')}: по основной метрике двусторонний p-value {format_number(conv_p, 'p5')} при alpha {format_number(alpha, 'f2')} и нижняя граница интервала {format_number(conv_ci_lo, 'pp2')}. Правило плана: выкатка, если по основной метрике p-value ниже alpha и нижняя граница интервала выше нуля; вторая метрика зафиксирована заранее и приведена справочно.
 
@@ -45,10 +62,10 @@ decision_text = f"""## Решение
 Конверсия в заказ: A — {format_number(conv_a, 'pct2')}, B — {format_number(conv_b, 'pct2')}, эффект {format_number(conv_effect, 'pp2')} ({format_number(conv_rel, 'pct1')}), интервал {format_number((conv_ci_lo, conv_ci_hi), 'ci:pp2')}, p-value {format_number(conv_p, 'p5')}. Выручка на сессию: A — {format_number(ratio_a, 'f1')} ₽, B — {format_number(ratio_b, 'f1')} ₽, эффект {format_number(ratio_effect, 'f1')} ₽ ({format_number(ratio_rel, 'pct2')}), интервал {format_number((ratio_ci_lo, ratio_ci_hi), 'ci:f1')} ₽, p-value {format_number(ratio_p, 'p3')}; вторая метрика — справочно. На пользователя: {format_number(rev_user_effect, 'f1')} ₽ выручки. На день: {format_number(orders_per_day, 'f1')} заказа и {format_number(revenue_per_day, 'f0')} ₽. Горизонт плана {format_number(horizon_days, 'int')} дней: {format_number(orders_projection, 'f1')} заказа и {format_number(projection, 'f0')} ₽.
 
 ## Условия
-Метрики зафиксированы заранее, поправок на множественность нет. SRM проверен до оценок: p-value {format_number(srm_pvalue, 'p3')} при пороге {format_number(float(plan['srm_threshold']), 'p3')}. MDE основной метрики {format_number(mde_share_abs, 'f4')} при плановом {format_number(mde_abs_plan, 'f4')}; MDE отношения {format_number(mde_ratio_abs, 'f1')} ₽ ({format_number(mde_ratio_rel, 'pct2')}) больше фактического относительного эффекта {format_number(ratio_rel, 'pct2')} — мощность на таком эффекте ниже плановой. Интервал — частотная процедура; правило решения — из плана теста.
+Метрики зафиксированы заранее, поправок на множественность нет. SRM проверен до оценок: p-value {format_number(srm_pvalue, 'p3')} при пороге {format_number(float(plan['srm_threshold']), 'p3')}. MDE основной метрики {format_number(mde_share_abs, 'f4')} при плановом {format_number(mde_abs_plan, 'f4')}; относительный MDE отношения {format_number(mde_ratio_rel, 'pct2')} от базы — {mde_ratio_vs_effect} фактического относительного эффекта {format_number(ratio_rel, 'pct2')} — {power_note}. Прогноз исходит из прежнего дневного объёма пользователей и сохранения эффекта на горизонте; при смене объёма или выгорании эффекта — пересчитать. Интервал — частотная процедура; правило решения — из плана теста.
 
 ## Следующий шаг
-Выкатить изменение поэтапно и следить за обеими метриками; при смене метрики или горизонта пересчитать прогноз."""
+{next_step}"""
 
 decision_sections = publish("decision_sections",
                             sum(1 for line in decision_text.splitlines() if line.startswith("## ")), "int")
