@@ -2,6 +2,6 @@
   "schema": "practice-review/1",
   "case": "p1-clt-delta-ecom",
   "version": 1,
-  "reviewer": "P1-02-1a: PASS — R1 (архитектор p102-glm-spec, specs/P1-02.md §3 фаза 1), тестер T1 (reports/P1-02-1.md, F1-I1…I9), teacher-ноутбук изменён только шкалой билета @ b27013ed",
-  "notebook_sha256": "ec31a257d3ea3de425b182d5423f29b361006b99d0aa75f0c43afd779d193945"
+  "reviewer": "P1-02: темы билетов — 11 тем (T.md); ранее: P1-02-1a: PASS — R1 (архитектор p102-glm-spec, specs/P1-02.md §3 фаза 1), тестер T1 (reports/P1-02-1.md, F1-I1…I9) @ b27013ed",
+  "notebook_sha256": "b19fbf3fbdca7a954c3be5d254868b0a344e7491eb770303236fc91391af21c4"
 }

@@ -233,7 +233,7 @@ def test_n3_bad_tickets_turn_red(tmp_path):
     copy = _copy_skeleton(tmp_path / "topic")
     p = copy / "tickets.toml"
     p.write_text(p.read_text(encoding="utf-8").replace(
-        "topic = 'Эмпирическая функция распределения и наивный бутстреп'",
+        "topic = 'Эмпирическая функция распределения'",
         "topic = 'Тема, которой нет в topics'", 1), encoding="utf-8")
     r = V.validate(copy)
     assert any("не входит в topics" in i.reason for i in r.errors), [i.reason for i in r.errors]
