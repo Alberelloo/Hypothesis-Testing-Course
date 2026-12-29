@@ -1,8 +1,9 @@
-"""P1-02, фаза 1A: билеты `practice-tickets/2` — механическая конверсия `/1` (F1-I3) и N-контроль валидатора (F1-I4).
+"""P1-02, фаза 1A: билеты `practice-tickets/2` — новая авторская редакция (11 тем, 30 вопросов) и N-контроль валидатора (F1-I4).
 
-Фикстура `/1` — `tests/fixtures/p1-clt-delta-ecom-tickets-v1.toml` (копия `practice-kit/skeletons/p1-clt-delta/tickets.toml`
-с HEAD `14bf7585`, sha256 `4cbbd13c…286f`). На каждый: `question` и три дескриптора дословно равны `/1`; hints —
-прежний followup, обёрнутый префиксом; поле `followup` отсутствует.
+Банк П1 переписан по новому списку заказчика: 11 тем, 30 вопросов, критерии-якоря 0/5/10 —
+про понимание своими словами. Прежний инвариант «question и дескрипторы дословно равны `/1`»
+отменён: старая `/1`-фикстура удалена, а списки тем и вопросов новой редакции закреплены ниже.
+Структура карточки та же: 30 записей, id p1-01…p1-30, ровно один hint, три якоря, нет followup.
 """
 import re
 import shutil
@@ -19,71 +20,104 @@ from practice_kit import validate as V   # noqa: E402
 
 SKEL = ROOT / "practice-kit" / "skeletons" / "p1-clt-delta"
 TICKETS = SKEL / "tickets.toml"
-FIXTURE = ROOT / "tests" / "fixtures" / "p1-clt-delta-ecom-tickets-v1.toml"
-HINT_PREFIX = "Если ответ неполный, выясните: "
+
+EXPECTED_TOPICS = [
+    "Эмпирическая функция распределения",
+    "Наивный бутстреп",
+    "Доверительные интервалы бутстрепа",
+    "Бутстреп t-статистики",
+    "Бутстреп в бутстрепе (двойной)",
+    "Парный бутстреп",
+    "Дикий бутстреп",
+    "Пуассоновский бутстреп",
+    "Кластерный бутстреп",
+    "Блочный бутстреп",
+    "Применение бутстрепа",
+]
+TOPIC_COUNTS = [2, 4, 3, 2, 3, 2, 2, 3, 2, 3, 4]
+EXPECTED_QUESTIONS = [
+    "Что такое эмпирическая функция распределения и зачем она нужна для бутстрепа?",
+    "Что утверждает теорема Гливенко–Кантелли?",
+    "Опишите алгоритм бутстрепа",
+    "Что происходит со стандартной ошибкой оценки при росте числа бутстреп-выборок и при росте размера бутстреп-выборок?",
+    "Чему должен быть равен размер бутстреп-выборок? С чем это связано?",
+    "Когда наивный бутстреп даёт плохие результаты?",
+    "Расскажите о перцентильном доверительном интервале: 1. какой его алгоритм построения 2. когда его хорошо применять",
+    "Расскажите о центральном доверительном интервале: 1. какой его алгоритм построения 2. когда его хорошо применять",
+    "Расскажите о нормальном доверительном интервале: 1. какой его алгоритм построения 2. когда его хорошо применять",
+    "Опишите алгоритм бутстрепа t-статистики",
+    "Зачем нужен бутстреп t-статистики?",
+    "Опишите алгоритм двойного бутстрепа",
+    "Зачем нужен двойной бутстреп?",
+    "В чём плюсы и минусы двойного бутстрепа?",
+    "Опишите алгоритм парного бутстрепа",
+    "Для каких задач и статистик применяют парный бутстреп?",
+    "Опишите алгоритм дикого бутстрепа",
+    "Для каких задач и статистик применяют дикий бутстреп?",
+    "Опишите алгоритм пуассоновского бутстрепа",
+    "В чём плюсы пуассоновского бутстрепа при работе с большими данными?",
+    "Когда пуассоновский бутстреп может быть плохим выбором и чем его лучше заменить?",
+    "Опишите алгоритм кластерного бутстрепа",
+    "Когда нужен кластерный бутстреп и что именно в нём ресемплируется?",
+    "Опишите алгоритм блочного бутстрепа",
+    "Когда нужен блочный бутстреп и почему наивный бутстреп не подходит для временного ряда?",
+    "Как в блочном бутстрепе выбирают длину блока и собирают бутстреп-ряд?",
+    "Зачем нужен бутстреп при тестировании гипотез?",
+    "Какой бутстреп нужно применять, если мы работаем с временными рядами?",
+    "Почему мы не можем всегда использовать бутстреп для оценки эффекта в тестах?",
+    "Какие плюсы и минусы бутстрепа как метода?",
+]
 
 
 def _doc(path=TICKETS):
     return tomllib.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def _themes_from_t_md():
-    """Темы билетов — нумерованный список `**Темы` из text/T.md (как в test_P1_01_tickets.py)."""
-    lines = (SKEL / "text" / "T.md").read_text(encoding="utf-8").splitlines()
-    start = next(i for i, line in enumerate(lines) if line.startswith("**Темы"))
-    topics = []
-    for line in lines[start + 1:]:
-        m = re.match(r"^\d+\.\s+(.+?)\s*$", line)
-        if not m:
-            if topics:
-                break
-            continue
-        topics.append(m.group(1).rstrip("."))
-    return topics
-
-
 def test_f1_i3_tickets_schema_and_header():
-    """F1-I3: schema `/2`, 30 записей p1-01…p1-30, 8 тем из text/T.md, каждая ≥ 3 билетов."""
+    """F1-I3: schema `/2`, 30 записей p1-01…p1-30, 11 тем заказчика в его порядке, счётчики 2/4/3/2/3/2/2/3/2/3/4."""
     doc = _doc()
-    old = _doc(FIXTURE)
-    assert old["schema"] == "practice-tickets/1"
     assert doc["schema"] == S.TICKETS_SCHEMA == "practice-tickets/2"
     assert S.TICKET_ANCHORS == (0, 5, 10)
-    assert doc["lecture"] == old["lecture"] == "01"
-    assert doc["practice"] == old["practice"] == "p1-clt-delta"
+    assert doc["lecture"] == "01"
+    assert doc["practice"] == "p1-clt-delta"
     cards = doc["ticket"]
     assert len(cards) == S.TICKET_COUNT == 30
     ids = [c["id"] for c in cards]
     assert ids == [f"p1-{i:02d}" for i in range(1, 31)]
     assert len(set(ids)) == 30
-    themes = _themes_from_t_md()
-    assert len(themes) == 8
-    assert doc["topics"] == old["topics"] == themes
-    counts = {t: sum(1 for c in cards if c["topic"] == t) for t in themes}
-    assert all(n >= 3 for n in counts.values()), counts
-    assert all(c["topic"] in themes for c in cards)
+    assert doc["topics"] == EXPECTED_TOPICS
+    assert len(doc["topics"]) == len(EXPECTED_TOPICS) == S.TICKET_TOPICS_COUNT == 11
+    counts = [sum(1 for c in cards if c["topic"] == t) for t in EXPECTED_TOPICS]
+    assert counts == TOPIC_COUNTS
+    assert all(n >= 1 for n in counts), counts
+    assert all(c["topic"] in EXPECTED_TOPICS for c in cards)
+    seen_topics = []
+    for card in cards:
+        if not seen_topics or seen_topics[-1] != card["topic"]:
+            seen_topics.append(card["topic"])
+    assert seen_topics == EXPECTED_TOPICS
 
 
-def test_f1_i3_all_30_cards_are_verbatim_v1_with_hints():
-    """F1-I3: `question`, topic, три `text` дословно = `/1`; `hints[0]` = префикс + бывший followup; нет `followup`."""
-    doc, old = _doc(), _doc(FIXTURE)
-    for new, prev in zip(doc["ticket"], old["ticket"]):
-        assert new["id"] == prev["id"]
-        assert new["topic"] == prev["topic"]
-        assert new["question"] == prev["question"], new["id"]
+def test_f1_i3_all_30_cards_follow_new_authorship():
+    """F1-I3: вопросы — новый список заказчика; у карточки ровно один hint, три разных якоря 0/5/10, нет `followup`."""
+    doc = _doc()
+    cards = doc["ticket"]
+    assert [c["question"] for c in cards] == EXPECTED_QUESTIONS
+    assert len(set(EXPECTED_QUESTIONS)) == 30
+    expected_topic_by_card = [t for t, n in zip(EXPECTED_TOPICS, TOPIC_COUNTS) for _ in range(n)]
+    assert [c["topic"] for c in cards] == expected_topic_by_card
+    for new in cards:
         assert set(new) == {"id", "topic", "question", "hints", "criteria"}, new["id"]
         assert "followup" not in new and "followup" not in new["criteria"], new["id"]
-        assert isinstance(new["hints"], list) and len(new["hints"]) >= 1, new["id"]
+        assert isinstance(new["hints"], list) and len(new["hints"]) == 1, new["id"]
         assert all(isinstance(h, str) and h.strip() for h in new["hints"]), new["id"]
-        assert new["hints"][0] == HINT_PREFIX + prev["followup"], new["id"]
         anchors = new["criteria"]
         assert isinstance(anchors, list) and len(anchors) == 3, new["id"]
         assert all(set(a) == {"level", "text"} for a in anchors), new["id"]
         assert [a["level"] for a in anchors] == [0, 5, 10], new["id"]
-        by_level = {a["level"]: a["text"] for a in anchors}
-        assert by_level[0] == prev["criteria"]["not_reached"], new["id"]
-        assert by_level[5] == prev["criteria"]["partial"], new["id"]
-        assert by_level[10] == prev["criteria"]["reached"], new["id"]
+        texts = [a["text"] for a in anchors]
+        assert all(isinstance(t, str) and t.strip() for t in texts), new["id"]
+        assert len(set(texts)) == 3, new["id"]
 
 
 def test_f1_i3_tickets_md_has_anchor_table_and_examiner_hints():

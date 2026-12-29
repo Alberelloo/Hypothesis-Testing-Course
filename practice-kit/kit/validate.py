@@ -362,30 +362,6 @@ class _Skeleton:
             return tok, line_no
         return None
 
-    def _ticket_themes(self):
-        """Темы билетов — нумерованный список `**Темы` из text/T.md (блок kind=ticket)."""
-        blocks = self.doc.get("block") if isinstance(self.doc.get("block"), list) else []
-        block = next((b for b in blocks if isinstance(b, dict) and b.get("kind") == "ticket"), None)
-        if block is None or not isinstance(block.get("text"), str):
-            return None
-        try:
-            text = (self.root / block["text"]).read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            return None
-        lines = text.splitlines()
-        start = next((i for i, line in enumerate(lines) if line.startswith("**Темы")), None)
-        if start is None:
-            return None
-        topics = []
-        for line in lines[start + 1:]:
-            match = re.match(r"^\d+\.\s+(.+?)\s*$", line)
-            if not match:
-                if topics:
-                    break
-                continue
-            topics.append(match.group(1).rstrip("."))
-        return topics
-
     def _tickets(self, path):
         """`tickets.toml` формата practice-tickets/2 (P1-02 §2.6): 30 карточек, якоря 0/5/10, hints, без followup."""
         def bad(reason, line=None):
@@ -407,9 +383,6 @@ class _Skeleton:
         if not isinstance(doc, dict):
             bad("tickets.toml — не таблица")
             return
-        themes = self._ticket_themes() or []
-        if len(themes) != 8:
-            bad(f"tickets.toml: тем в text/T.md — {len(themes)}, а нужно 8 (нумерованный список «**Темы»)")
         top = {"schema", "lecture", "practice", "topics", "ticket"}
         unknown = sorted(set(doc) - top)
         missing = sorted(top - set(doc))
@@ -427,8 +400,8 @@ class _Skeleton:
         if not _str_list(topics, at_least=1, unique=True):
             bad("tickets.toml: topics — непустой список уникальных непустых тем")
             topics = []
-        elif themes and topics != themes:
-            bad("tickets.toml: topics не совпадают с темами text/T.md")
+        elif len(topics) != S.TICKET_TOPICS_COUNT:
+            bad(f"tickets.toml: тем {len(topics)}, а нужно {S.TICKET_TOPICS_COUNT}")
         cards = doc.get("ticket")
         if not isinstance(cards, list):
             bad("tickets.toml: [[ticket]] — массив таблиц")
@@ -458,8 +431,8 @@ class _Skeleton:
                 bad(f"{where}: id {cid!r} повторяется")
             else:
                 seen.add(cid)
-            if not _text(card.get("topic")) or card.get("topic") not in themes:
-                bad(f"{where}: topic = {card.get('topic')!r} не входит в topics (темы text/T.md)")
+            if not _text(card.get("topic")) or card.get("topic") not in topics:
+                bad(f"{where}: topic = {card.get('topic')!r} не входит в topics")
             if not _text(card.get("question")):
                 bad(f"{where}: question — непустая строка")
             else:
@@ -528,10 +501,10 @@ class _Skeleton:
         if extra or lack:
             bad(f"tickets.toml: id должны быть ровно {prefix}-01…{prefix}-{S.TICKET_COUNT:02d} без повторов"
                 + (f"; лишние {extra}" if extra else "") + (f"; нет {lack}" if lack else ""))
-        for topic in themes:
+        for topic in topics if isinstance(topics, list) else []:
             count = sum(1 for card in cards if isinstance(card, dict) and card.get("topic") == topic)
-            if count < 3:
-                bad(f"tickets.toml: тема «{topic}» — билетов {count}, а нужно не меньше 3")
+            if count < 1:
+                bad(f"tickets.toml: тема «{topic}» — нет ни одного билета")
         for i, topic in enumerate(topics if isinstance(topics, list) else []):
             if _text(topic):
                 bad_num = self._bad_number(topic, org=True)
