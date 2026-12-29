@@ -30,6 +30,9 @@ NUMBERS = (
     "aov_p",
     "aov_ci_lo",
     "aov_ci_hi",
+    "naive_se_a",
+    "naive_se_b",
+    "naive_vs_delta",
     "decision",
     "aov_vs_zero",
 )
@@ -73,6 +76,18 @@ aov_se = publish("aov_se", aov_eff["se"], "f1")
 aov_p = publish("aov_p", aov_eff["p_value"], "p3")
 aov_ci_lo = publish("aov_ci_lo", aov_eff["ci"][0], "f1")
 aov_ci_hi = publish("aov_ci_hi", aov_eff["ci"][1], "f1")
+
+# ---- Наивная SE по первым заказам: SD выручки первых заказов / sqrt(число первых заказов).
+# При одном первом заказе на посетителя формулы совпадают; при нескольких событиях на посетителя
+# и положительной корреляции значений внутри него наивная формула занижает (лекция 02, «Где ошибаются»).
+rev_first_a = u_a.loc[u_a["first_order"] == 1, "first_revenue"].to_numpy(dtype=float)
+rev_first_b = u_b.loc[u_b["first_order"] == 1, "first_revenue"].to_numpy(dtype=float)
+naive_se_a = publish("naive_se_a", float(rev_first_a.std(ddof=1)) / math.sqrt(len(rev_first_a)), "f2")
+naive_se_b = publish("naive_se_b", float(rev_first_b.std(ddof=1)) / math.sqrt(len(rev_first_b)), "f2")
+naive_same = (format_number(naive_se_a, "f1") == format_number(se_ratio_a, "f1")
+              and format_number(naive_se_b, "f1") == format_number(se_ratio_b, "f1"))
+naive_vs_delta = publish("naive_vs_delta",
+                         "совпадают до округления" if naive_same else "расходятся", "str")
 
 if aov_ci_lo > 0.0:
     aov_zero = "нижняя граница выше нуля"
@@ -123,6 +138,8 @@ print(f"K1: средний чек первого заказа {format_number(aov
       f"эффект {format_number(aov_effect, 'f1')} ₽ ({format_number(aov_rel, 'pct2')}), SE дельта-метода "
       f"{format_number(aov_se, 'f1')} ₽, ДИ {format_number((aov_ci_lo, aov_ci_hi), 'ci:f1')} ₽, p-value "
       f"{format_number(aov_p, 'p3')}; {aov_zero}")
+print(f"K1: наивная SE по первым заказам A {format_number(naive_se_a, 'f2')} ₽, B {format_number(naive_se_b, 'f2')} ₽ "
+      f"против дельта-метода A {format_number(se_ratio_a, 'f2')} ₽, B {format_number(se_ratio_b, 'f2')} ₽ — {naive_vs_delta}")
 print(f"K1: решение по правилу плана — {format_number(decision, 'decision')}")
 print(estimates.to_string(index=False))
 print(ratio_components.to_string(index=False))

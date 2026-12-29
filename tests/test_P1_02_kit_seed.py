@@ -86,7 +86,7 @@ def test_canonical_matches_phase_1a_baseline(canonical):
     assert mf["seed"] == BASE.CANONICAL_SEED
     assert mf["seed_override"] is None
     assert mf["seed_search"]["from"] == BASE.CANONICAL_START
-    assert len(_json(canonical / "numbers.json")) == 85
+    assert len(_json(canonical / "numbers.json")) == 88
 
 
 def test_seed_5100_override_is_byte_identical_to_canonical(canonical, canonical_as_override):

@@ -22,7 +22,7 @@ alpha = float(plan["alpha"])
 visitors_per_day = int(plan["visitors_per_day"])
 horizon_days = publish("horizon_days", int(plan["horizon_days"]), "int")
 
-# ---- Выручка на нового посетителя = конверсия × средний чек первого заказа; перевод на день и горизонт
+# ---- Выручка на нового посетителя по первым заказам (повторные не включены) = конверсия × средний чек первого заказа; перевод на день и горизонт
 rev_per_visitor_a = publish("rev_per_visitor_a", conv_a * aov_a, "f0")
 rev_per_visitor_b = publish("rev_per_visitor_b", conv_b * aov_b, "f0")
 delta_rev_per_visitor = publish("delta_rev_per_visitor", rev_per_visitor_b - rev_per_visitor_a, "f1")
@@ -67,7 +67,7 @@ decision_text = f"""## Решение
 Конверсия в первый заказ у новых посетителей: A — {format_number(conv_a, 'pct2')}, B — {format_number(conv_b, 'pct2')}, эффект {format_number(conv_effect, 'pp2')} ({format_number(conv_rel, 'pct1')}); это {format_number(delta_first_orders_per_day, 'f1')} первых заказов в день при прежнем потоке новых посетителей. Доля регистраций: A — {format_number(reg_a, 'pct2')}, B — {format_number(reg_b, 'pct2')}, эффект {format_number(reg_effect, 'pp2')}.
 
 ## Деньги
-Выручка на нового посетителя = конверсия × средний чек первого заказа: A — {format_number(rev_per_visitor_a, 'f0')} ₽, B — {format_number(rev_per_visitor_b, 'f0')} ₽, разность {format_number(delta_rev_per_visitor, 'f1')} ₽. Выручка в день при полной раскатке — {format_number(delta_rev_per_day_full, 'f0')} ₽; прогноз на горизонт {format_number(horizon_days, 'int')} дней — {format_number(forecast_delta_30d, 'f0')} ₽ и {format_number(forecast_first_orders_30d, 'f1')} первых заказов. Средний чек первого заказа {aov_direction}: A — {format_number(aov_a, 'f1')} ₽, B — {format_number(aov_b, 'f1')} ₽, эффект {format_number(aov_effect, 'f1')} ₽ ({format_number(aov_rel, 'pct2')}), интервал {format_number((aov_ci_lo, aov_ci_hi), 'ci:f1')} ₽ — {aov_vs_zero}; метрика зафиксирована заранее и приводится справочно.
+Выручка на нового посетителя по первым заказам, повторные не включены = конверсия × средний чек первого заказа: A — {format_number(rev_per_visitor_a, 'f0')} ₽, B — {format_number(rev_per_visitor_b, 'f0')} ₽, разность {format_number(delta_rev_per_visitor, 'f1')} ₽. Выручка в день при полной раскатке — {format_number(delta_rev_per_day_full, 'f0')} ₽; прогноз на горизонт {format_number(horizon_days, 'int')} дней — {format_number(forecast_delta_30d, 'f0')} ₽ и {format_number(forecast_first_orders_30d, 'f1')} первых заказов. Средний чек первого заказа {aov_direction}: A — {format_number(aov_a, 'f1')} ₽, B — {format_number(aov_b, 'f1')} ₽, эффект {format_number(aov_effect, 'f1')} ₽ ({format_number(aov_rel, 'pct2')}), интервал {format_number((aov_ci_lo, aov_ci_hi), 'ci:f1')} ₽ — {aov_vs_zero}; метрика зафиксирована заранее и приводится справочно.
 
 ## Риски и условия
 Guardrail: доля новых регистраций, верхняя граница одностороннего интервала {format_number(reg_upper, 'pp2')} не выше границы плана {format_number(reg_margin_abs, 'pp2')} — {ni_sentence}. Допущения прогноза: прежний дневной объём новых посетителей и сохранение эффекта на горизонте; при смене объёма или выгорании эффекта — пересчитать. После раскатки наблюдать за конверсией в первый заказ, долей регистраций и средним чеком первого заказа. Сплит проверен до оценок; метрики зафиксированы заранее; интервал — частотная процедура.
@@ -90,7 +90,8 @@ business_table = pd.DataFrame([
     {"показатель": "решение по правилу плана", "значение": format_number(decision, "decision")},
 ])
 
-print(f"K3: решение {format_number(decision, 'decision')}; выручка на посетителя {format_number(delta_rev_per_visitor, 'f1')} ₽, "
+print(f"K3: решение {format_number(decision, 'decision')}; выручка на нового посетителя по первым заказам "
+      f"(повторные не включены) {format_number(delta_rev_per_visitor, 'f1')} ₽, "
       f"на день {format_number(delta_first_orders_per_day, 'f1')} первых заказов и {format_number(delta_rev_per_day_full, 'f0')} ₽, "
       f"за {format_number(horizon_days, 'int')} дней {format_number(forecast_first_orders_30d, 'f1')} первых заказов и "
       f"{format_number(forecast_delta_30d, 'f0')} ₽")

@@ -145,7 +145,7 @@ def test_env136_build_reproducible_and_cli(kit, tmp_path):
     assert {"practice.ipynb", "manifest.json", "numbers.json", "data/truth.json", "data/plan.json",
             "student/practice.ipynb", "tickets.toml", "tickets.md", "assessment.md"} <= set(files)
     assert kit["summary"]["seed"] == kit["manifest"]["seed"] == 5101
-    assert kit["summary"]["numbers"] == len(kit["numbers"]) == 85
+    assert kit["summary"]["numbers"] == len(kit["numbers"]) == 88
     assert kit["manifest"]["dgp"]["id"] == "ecom-prepay/1"
     assert kit["manifest"]["dgp"]["sha256"] == hashlib.sha256((KIT / "kit" / "dgp_prepay.py").read_bytes()).hexdigest()
 

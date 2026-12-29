@@ -93,6 +93,27 @@ assert abs(aov_ci_lo - OBS["ci_ratio"][0]) < 1e-6 and abs(aov_ci_hi - OBS["ci_ra
 assert abs(aov_p - OBS["p_ratio"]) < 1e-8 and abs(aov_se - OBS["se_ratio"]) < 1e-6, \
     "ratio_matches_key: SE или p-value отношения не совпадают с ключом"
 
+# naive_vs_delta: наивная SE по первым заказам = SD выручки первых заказов / sqrt(число первых заказов);
+# при одном первом заказе на посетителя она совпадает с дельта-методом до округления (R2).
+for group, x_group, naive_hat, delta_hat in (("A", x_a, naive_se_a, se_ratio_a),
+                                              ("B", x_b, naive_se_b, se_ratio_b)):
+    frame = visitor_level.loc[visitor_level["group"] == group]
+    rev = frame.loc[frame["first_order"] == 1, "first_revenue"].to_numpy(dtype=float)
+    assert len(rev) == x_group, f"naive_vs_delta: число первых заказов группы {group} не равно x_{group.lower()}"
+    naive_expected = float(rev.std(ddof=1)) / math.sqrt(len(rev))
+    assert abs(naive_hat - naive_expected) < 1e-9, \
+        f"naive_vs_delta: наивная SE группы {group} не равна SD/√n заказов"
+    assert abs(delta_hat - math.sqrt(ratio_var_a if group == "A" else ratio_var_b)) < 1e-9, \
+        f"naive_vs_delta: SE дельта-метода группы {group} не из дисперсии"
+    assert naive_hat > 0.0 and abs(naive_hat - delta_hat) <= 0.01 * delta_hat, \
+        f"naive_vs_delta: наивная SE группы {group} расходится с дельта-методом больше 1 %"
+expected_vs = ("совпадают до округления" if (
+    format_number(naive_se_a, "f1") == format_number(se_ratio_a, "f1")
+    and format_number(naive_se_b, "f1") == format_number(se_ratio_b, "f1")) else "расходятся")
+assert naive_vs_delta == expected_vs, \
+    "naive_vs_delta: строка сравнения не согласована с числами naive_se/SE дельта-метода"
+assert naive_vs_delta in ("совпадают до округления", "расходятся")
+
 # decision_matches_key
 expected_decision = apply_decision_rule(primary, ni, alpha)
 assert decision == expected_decision == KEY["verdict"]["decision"], \

@@ -81,6 +81,8 @@ assert "неухудшение доказано" in decision_text or "неуху
 assert "не выше границы плана" in decision_text, "business_numbers_consistent: граница guardrail не названа числом"
 assert "средний чек первого заказа" in decision_text and "справочно" in decision_text, \
     "business_numbers_consistent: средний чек не разобран отдельно"
+assert "по первым заказам, повторные не включены" in decision_text, \
+    "business_numbers_consistent: не уточнено, что выручка на нового посетителя — по первым заказам без повторных"
 
 print("K3: записка из пяти разделов; решение по правилу плана; числа на посетителя, день и горизонт согласованы; "
       "средний чек и guardrail названы")

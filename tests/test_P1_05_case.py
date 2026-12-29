@@ -29,7 +29,7 @@ CASE_DIR = KIT / "cases" / CASE
 TPL = CASE_DIR / "llm" / "templates.toml"
 REVIEW = KIT / "reviews" / f"{CASE}@1.json"
 ALLOWED = [0.001, 0.05, 0.95, 1.0, 2.0]
-NUMBERS_COUNT = 85
+NUMBERS_COUNT = 88
 HINTS = ["дубл", "обеих группах", "пересечени", "дельта-метод", "z-тест", "srm", "mde",
          "хи-квадрат", "non-inferiority"]
 LEGEND_START = "На маркетплейсе есть предоплата, обязательная от некоторого порога стоимости заказа в рублях."
@@ -189,6 +189,7 @@ def test_numbers_registry_count_and_all_used(kit):
         "conv_a", "conv_b", "conv_effect", "conv_rel", "conv_se", "conv_p", "conv_ci_lo", "conv_ci_hi",
         "reg_a", "reg_b", "reg_effect", "reg_se", "reg_p_harm", "reg_upper", "p_ni",
         "aov_a", "aov_b", "aov_effect", "aov_rel", "aov_se", "aov_p", "aov_ci_lo", "aov_ci_hi",
+        "naive_se_a", "naive_se_b", "naive_vs_delta",
         "decision", "aov_vs_zero", "table_rows", "panels", "ci_half_share", "ci_half_reg", "ci_half_ratio",
         "horizon_days", "rev_per_visitor_a", "rev_per_visitor_b", "delta_rev_per_visitor",
         "delta_first_orders_per_day", "delta_rev_per_day_full", "forecast_delta_30d",
@@ -243,6 +244,12 @@ def test_canonical_numbers_and_verdict(kit):
     assert values["n_min_share"] == 39153
     assert values["volume_share"] == "хватает" and values["mde_ratio_vs_effect"] == "больше"
     assert values["aov_vs_zero"] == "интервал накрывает ноль"
+    # R2: наивная SE по первым заказам и строка сравнения с дельта-методом
+    assert values["naive_se_a"] == pytest.approx(27.3257, abs=1e-3)
+    assert values["naive_se_b"] == pytest.approx(25.6571, abs=1e-3)
+    assert values["naive_vs_delta"] == "совпадают до округления"
+    assert abs(values["naive_se_a"] - values["se_ratio_a"]) < 0.01
+    assert abs(values["naive_se_b"] - values["se_ratio_b"]) < 0.01
     assert values["decision_sections"] == 5
     assert values["next_step"].startswith("Выкатить снижение порога")
     # счётчики ключа
@@ -292,6 +299,7 @@ def test_k3_note_has_five_sections_and_numbers(kit):
     note = "## Решение" + out.split("## Решение", 1)[1]
     assert note.count("\n## ") == 4 and note.startswith("## Решение")
     assert "p-value" not in out and "p-value" not in out.lower()
+    assert "по первым заказам, повторные не включены" in out  # N2
     nums = _nums(kit)
     for key in ("conv_effect", "rev_per_visitor_a", "forecast_delta_30d", "delta_first_orders_per_day"):
         assert nums[key]["text"] in out, key
@@ -321,6 +329,7 @@ def test_i10_neighbor_seed_starts_texts_follow_numbers(tmp_path):
         assert texts["aov_vs_zero"] in md
         assert f"решение по правилу плана — {texts['decision']}" in md
         assert "p-value отношения — на шаге оценки" in md
+        assert texts["naive_vs_delta"] in md and "наивная SE" in md
         assert "на этом сиде" not in md
         dec = "rollout" if (values["conv_p"] < values["alpha"] and values["conv_ci_lo"] > 0
                              and values["reg_upper"] <= values["reg_margin_abs"]) else "hold"
