@@ -573,11 +573,9 @@ def test_tools_format_rub_and_pct1():
 
 # ---------------------------------------------------------------- I11: П2–П7 побайтно прежние
 @pytest.mark.parametrize("case_id", P27)
-def test_i11_p2_p7_build_matches_review_sha(case_id):
+def test_i11_p2_p7_build_matches_review_sha(case_id, tmp_path):
     """sha256 practice.ipynb П2–П7 = записи practice-kit/reviews/<case>@1.json (сборка заново)."""
-    out = WORK / "i11" / case_id
-    if out.exists():
-        shutil.rmtree(out)
+    out = tmp_path / case_id
     summary = B.build(case_id, out=out, reviewer="tests/test_P1_05_kit.py")
     review = json.loads((REVIEWS / f"{case_id}@1.json").read_text(encoding="utf-8"))
     sha = _sha((out / "practice.ipynb").read_bytes())
