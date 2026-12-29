@@ -173,7 +173,7 @@ def test_f1_i4_validator_red_on_broken_tickets(tmp_path):
 
 
 # ---------------------------------------------------------------- A3: тексты П1 о шкале билета
-TEXT_FILES = {name: SKEL / "text" / f"{name}.md" for name in ("T", "I", "SUB")}
+TEXT_FILES = {name: SKEL / "text" / f"{name}.md" for name in ("I", "DATA", "TASK", "CRIT")}
 ASSESSMENT = SKEL / "assessment.md"
 TEMPLATES = ROOT / "site" / "version_export" / "teacher"
 ARCHITECTURE = ROOT / "docs" / "design" / "product-architecture.md"
@@ -182,18 +182,15 @@ NOTE = ("Билет: сырой балл 0–10 хранится в реестр
 
 
 def test_a3_texts_ticket_scale_is_zero_to_ten_and_old_scale_gone():
-    """A3/P1: в T/I/SUB шкала билета — от нуля до десяти; «0/1/2»/«0–2»/«0-2» про билет не осталось."""
+    """A3/P1-03: в /4-текстах (I, DATA, TASK, CRIT) нет старых маркеров шкалы билета «0/1/2»/«0–2»/«0-2»;
+    числовые токены — только allowed ∪ ORG_CONSTANTS. Шкала билета «0–10» — в assessment.md и Teacher README
+    (см. соседний тест)."""
     for name, path in TEXT_FILES.items():
         text = path.read_text(encoding="utf-8")
-        assert "от нуля до десяти" in text, name
-        assert "каждый по шкале «не достигнут / частично / достигнут»" not in text, name
         for bad in ("0/1/2", "0–2", "0-2"):
             assert bad not in text, (name, bad)
         for tok, value, _line in S.number_tokens(text):
             assert value in (0.001, 0.05, 0.95, 1.0, 2.0) or tok in S.ORG_CONSTANTS, (name, tok)
-    # шкалы кейса и голоса не тронуты: «не достигнут / частично / достигнут» осталась там, где про кейс/голос
-    assert "не достигнут / частично / достигнут" in TEXT_FILES["I"].read_text(encoding="utf-8")
-    assert "не достигнут / частично / достигнут" in TEXT_FILES["SUB"].read_text(encoding="utf-8")
 
 
 def test_a3_assessment_templates_and_architecture_note():

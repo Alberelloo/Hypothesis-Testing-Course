@@ -1240,7 +1240,7 @@ def test_tc5a_4_connection_error_on_login_refuses_publish(tmp_path, capsys):
     captured = capsys.readouterr()
     text = captured.out + captured.err
     assert "сервис голосовой защиты недоступен (" in text
-    assert "https://voice.example" in text
+    assert "http://hypothesis_testing_voice_defence" in text
     assert fake.links == {} and fake.pipelines == {}
     assert fake.posts == 0
     assert _head(world.teacher_bare) == teacher_head
