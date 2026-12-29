@@ -149,6 +149,15 @@ python site/publish_reader.py --export /tmp/aith-reader \
    `BuildError`. В манифесте: сид и его поиск, устойчивость на сидах, sha256 таблиц, ключа, реестра, ноутбуков
    и исходников, окружение (python, numpy, pandas), стадия text (провайдер, модель, хеш промпта) или `null`.
 
+**Необязательная таблица `[plan]` кейса (P1-04).** Кейс `practice-case/2` может объявить `[plan]`:
+`[[plan.metrics]]` — фиксированные метрики плана (`role`, `metric` — ключ `entities`, `kind` ∈
+`share|value|ratio|percentile`, `unit`), `[plan.fields]` — скалярные числа плана (`horizon_days`,
+`mde_abs_plan`), `show` — ключи `[params]`/`[data]`, копируемые в `data/plan.json`, строки `decision_rule` и
+`srm_rule`. Тогда `data/plan.json` = `metrics` (имена из `entities`), показываемые ключи, поля и правила.
+Без `[plan]` сборка пишет прежний словарь (П2–П7) побайтно как раньше. Вместе с `[plan]` кейс вправе не
+указывать ключи контекста `if_harm_detected`, `if_harm_missed`, `if_ni_failed`, `if_ni_proven` — они
+необязательны. Версия схемы кейса не меняется — `practice-case/2`.
+
 **Контракт `/3` (P1, ADR 0056).** `practice-skeleton/3` — практика без фаз и минут: `brief → ticket → справочник →
 case × N → submission`. Открыватель — `{id, title, kind}` без `minutes`/`bank`; `ticket` несёт опорную лекцию
 (`ticket_lecture`, `ticket_order`), `case` — один шаг с прежними полями `step`. Эталоны, проверки, рубрики и разборы

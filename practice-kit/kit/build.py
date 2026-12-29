@@ -44,13 +44,17 @@ DOMAIN_SCHEMA = "practice-domain/1"
 MANIFEST_SCHEMA = "practice-kit-manifest/1"
 CASE_KEYS = frozenset(("schema", "id", "version", "title", "domain", "skeleton", "seed", "brief", "context",
                        "params", "data", "expect"))
+CASE_OPTIONAL = frozenset(("plan",))           # P1-04: необязательная таблица [plan]; без неё — прежний план
 CONTEXT_KEYS = frozenset(("history", "change", "owner", "risk", "units", "if_primary_significant",
-                          "if_primary_missed", "if_harm_detected", "if_harm_missed", "if_ni_failed",
-                          "if_ni_proven", "next_step_hold", "next_step_rollout"))
+                          "if_primary_missed", "next_step_hold", "next_step_rollout"))
+CONTEXT_OPTIONAL = frozenset(("if_harm_detected", "if_harm_missed", "if_ni_failed", "if_ni_proven"))
 PARAM_KEYS = frozenset(("p_base", "effect_primary", "guard_base", "effect_guard", "share_b", "alpha", "power",
                         "mde_abs", "ni_margin", "srm_threshold", "n_dup_rows", "n_both_groups", "mobile_share"))
 DATA_KEYS = frozenset(("users_per_day", "days", "start_date"))
 EXPECT_KEYS = frozenset(("primary_significant", "guard_harm_detected", "ni_proven"))
+PLAN_KEYS = frozenset(("metrics", "fields", "show", "decision_rule", "srm_rule"))
+PLAN_METRIC_KEYS = frozenset(("role", "metric", "kind", "unit"))
+PLAN_METRIC_KINDS = ("share", "value", "ratio", "percentile")
 DOMAIN_KEYS = frozenset(("schema", "id", "version", "title", "entities", "dgp", "mc", "p7", "seed", "fmt",
                          "tables", "plausible"))
 TOL = 1e-12
@@ -98,13 +102,54 @@ def _load_toml(path):
         raise BuildError(f"{path}: не читается как TOML: {exc}")
 
 
-def _check_keys(doc, allowed, where):
+def _check_keys(doc, required, where, optional=frozenset()):
+    allowed = set(required) | set(optional)
     unknown = sorted(k for k in doc if k not in allowed)
     if unknown:
         raise BuildError(f"{where}: неизвестные поля {unknown}; допустимы только {sorted(allowed)}")
-    missing = sorted(allowed - doc.keys())
+    missing = sorted(set(required) - doc.keys())
     if missing:
         raise BuildError(f"{where}: нет обязательных полей {missing}")
+
+
+def _validate_plan(case, entities, where):
+    """Необязательная таблица `[plan]` кейса (P1-04, §4): метрики, поля плана, показ и правила."""
+    plan = case["plan"]
+    _check_keys(plan, PLAN_KEYS, f"{where}: case.plan")
+    metrics = plan["metrics"]
+    if not isinstance(metrics, list) or not metrics:
+        raise BuildError(f"{where}: case.plan.metrics — непустой список метрик плана")
+    roles = []
+    for i, m in enumerate(metrics):
+        if not isinstance(m, dict):
+            raise BuildError(f"{where}: case.plan.metrics[{i}] — таблица {{role, metric, kind, unit}}")
+        _check_keys(m, PLAN_METRIC_KEYS, f"{where}: case.plan.metrics[{i}]")
+        if not isinstance(m["role"], str) or not m["role"].strip():
+            raise BuildError(f"{where}: case.plan.metrics[{i}].role — непустая строка")
+        if m["metric"] not in entities:
+            raise BuildError(f"{where}: case.plan.metrics[{i}].metric = {m['metric']!r} — нет в entities домена")
+        if m["kind"] not in PLAN_METRIC_KINDS:
+            raise BuildError(f"{where}: case.plan.metrics[{i}].kind = {m['kind']!r} — не из {list(PLAN_METRIC_KINDS)}")
+        if not isinstance(m["unit"], str) or not m["unit"].strip():
+            raise BuildError(f"{where}: case.plan.metrics[{i}].unit — непустая строка")
+        roles.append(m["role"])
+    if len(set(roles)) != len(roles):
+        raise BuildError(f"{where}: case.plan.metrics — роли метрик повторяются: {roles}")
+    fields = plan["fields"]
+    if not isinstance(fields, dict):
+        raise BuildError(f"{where}: case.plan.fields — таблица чисел")
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in fields.values()):
+        raise BuildError(f"{where}: case.plan.fields — значения только числа")
+    show = plan["show"]
+    if not isinstance(show, list) or not all(isinstance(k, str) for k in show):
+        raise BuildError(f"{where}: case.plan.show — список ключей [params]/[data]")
+    known = set(case["params"]) | set(case["data"])
+    unknown_show = [k for k in show if k not in known]
+    if unknown_show:
+        raise BuildError(f"{where}: case.plan.show — ключей нет в params/data: {unknown_show}")
+    for key in ("decision_rule", "srm_rule"):
+        if not isinstance(plan[key], str) or not plan[key].strip():
+            raise BuildError(f"{where}: case.plan.{key} — непустая строка")
 
 
 def resolve_case(ref):
@@ -119,12 +164,12 @@ def resolve_case(ref):
 def load_inputs(case_path):
     """Читает и проверяет кейс, домен и каркас. Возвращает пути и документы."""
     case = _load_toml(case_path)
-    _check_keys(case, CASE_KEYS, case_path.name)
+    _check_keys(case, CASE_KEYS, case_path.name, optional=CASE_OPTIONAL)
     if case["schema"] != CASE_SCHEMA:
         raise BuildError(f"{case_path}: schema = {case['schema']!r}: ожидается {CASE_SCHEMA!r}")
     if not isinstance(case["id"], str) or not ID_RX.fullmatch(case["id"]) or case["id"] != case_path.parent.name:
         raise BuildError(f"{case_path}: id = {case.get('id')!r} не совпадает с каталогом кейса")
-    _check_keys(case["context"], CONTEXT_KEYS, "case.context")
+    _check_keys(case["context"], CONTEXT_KEYS, "case.context", optional=CONTEXT_OPTIONAL)
     _check_keys(case["params"], PARAM_KEYS, "case.params")
     _check_keys(case["data"], DATA_KEYS, "case.data")
     _check_keys(case["expect"], EXPECT_KEYS, "case.expect")
@@ -144,6 +189,8 @@ def load_inputs(case_path):
         raise BuildError(f"{domain_path}: schema/id домена не совпадают с кейсом")
     if domain["dgp"]["id"] != DGP.DGP_ID:
         raise BuildError(f"{domain_path}: dgp.id = {domain['dgp']['id']!r}, а генератор {DGP.DGP_ID!r}")
+    if "plan" in case:
+        _validate_plan(case, domain["entities"], case_path.name)
     skel_dir = KIT / "skeletons" / str(case["skeleton"])
     skel = _load_toml(skel_dir / "skeleton.toml")
     return {"case_path": case_path, "case": case, "domain_path": domain_path, "domain": domain,
@@ -177,8 +224,24 @@ def declared_numbers(skel_dir):
 
 
 # ---------------------------------------------------------------- план и данные
-def make_plan(case, entities):
-    """`data/plan.json` — условия плана до данных: параметры, роли метрик, правило решения. Числа — из кейса."""
+def _plan(case, entities):
+    """`data/plan.json` — условия плана до данных.
+
+    Кейс с необязательной таблицей `[plan]` (P1-04, §4) отдаёт план как есть: список метрик с именами домена,
+    показываемые ключи `[params]`/`[data]`, скалярные поля плана и правила. Без `[plan]` — прежний словарь
+    дословно (П2–П7, байты `data/plan.json` не меняются).
+    """
+    if "plan" in case:
+        raw = case["plan"]
+        plan = {"metrics": [{"role": str(m["role"]), "name": entities[m["metric"]], "kind": str(m["kind"]),
+                             "unit": str(m["unit"])} for m in raw["metrics"]]}
+        for key in raw["show"]:
+            plan[key] = case["params"][key] if key in case["params"] else case["data"][key]
+        for key, value in raw["fields"].items():
+            plan[key] = value
+        plan["decision_rule"] = str(raw["decision_rule"])
+        plan["srm_rule"] = str(raw["srm_rule"])
+        return plan
     p, d = case["params"], case["data"]
     return {
         "metric_primary": entities["metric_primary"],
@@ -201,6 +264,9 @@ def make_plan(case, entities):
                           "верхняя граница одностороннего интервала не выше ni_margin; иначе hold"),
         "srm_rule": "p-value критерия хи-квадрат против сплита плана ниже srm_threshold — эффекты не считаются",
     }
+
+
+make_plan = _plan     # прежнее имя для внешних вызовов
 
 
 def _dump_json(obj):
@@ -728,7 +794,7 @@ def build(case_ref, out=None, reviewer="", seed=None):
     stab = DGP.stability(case, domain, requires, seed=seed)
     if stab["accepted"] < math.ceil(stab["min_accept"] * stab["total"] - TOL):
         raise BuildError(f"сид-устойчивость {stab['accepted']}/{stab['total']} ниже нормы {stab['min_accept']}")
-    plan = make_plan(case, entities)
+    plan = _plan(case, entities)
 
     # ---- код: ячейки и исполнение
     ctx = {"skel": skel, "skel_dir": inp["skel_dir"], "domain": domain}
