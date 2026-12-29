@@ -1,12 +1,13 @@
-"""Эталон шага L1 «Два уровня данных: журнал сессий и пользователь» — каркас p1-clt-delta, тип шага data-prep.
+"""Эталон шага L1 «Валидация данных: дубли, пересечения групп, сходимость таблиц» — каркас p1-clt-delta,
+тип шага data-prep.
 
 КОНТРАКТ (ENV-34a): реализация (ENV-34c) написана поверх данных генератора домена и инструментов каркаса
 и исполняется на стадии `code` — код считает, в тексты уходят только ключи из NUMBERS.
 
-Входы: table_assign, table_events, table_orders; сплит и порог SRM — data/plan.json.
+Входы: table_assign, table_events, table_orders; план — data/plan.json (SRM проверяется в шаге A1).
 Артефакт: таблица качества, таблица «пользователь × группа», счётчики групп.
 Инструменты: не требуются.
-Проверки: check/L1.py — counts_consistent, one_row_per_user, orders_match_sessions, srm_ok.
+Проверки: check/L1.py — counts_consistent, one_row_per_user, orders_match_sessions.
 """
 NUMBERS = (
     "rows_raw",
@@ -19,21 +20,10 @@ NUMBERS = (
     "n_b",
     "n_orders",
     "mismatch_rows",
-    "share_b_hat",
-    "srm_pvalue",
     "sessions_per_user_mean",
 )
 
 plan = json.loads(Path("data/plan.json").read_text(encoding="utf-8"))
-
-
-def srm_p(n_a, n_b, share):
-    """p-value хи-квадрат (одна степень свободы) счётчиков групп против сплита плана."""
-    total = n_a + n_b
-    expected_b = total * share
-    chi2 = (n_b - expected_b) ** 2 / expected_b + (n_a - (total - expected_b)) ** 2 / (total - expected_b)
-    return math.erfc(math.sqrt(chi2 / 2.0))
-
 
 sessions_raw = pd.read_csv("data/sessions.csv")
 assign_raw = pd.read_csv("data/assignments.csv")
@@ -65,13 +55,10 @@ mismatch_rows = publish(
 )
 
 # Два уровня: сессия — строка журнала, пользователь — единица рандомизации.
-# Сумма квадратов выручки нужна для наивной дисперсии по сессиям на шаге карты покрытия.
-sessions["revenue_sq"] = sessions["revenue"].astype(float) ** 2
 users = sessions.groupby("user_id", as_index=False).agg(
     group=("group", "first"),
     sessions=("session_id", "count"),
     revenue=("revenue", "sum"),
-    revenue_sq=("revenue_sq", "sum"),
     orders=("order", "sum"),
     payment_error=("payment_error", "max"),
     pages=("pages", "sum"),
@@ -83,8 +70,6 @@ users = users.sort_values("user_id").reset_index(drop=True)
 n_users = publish("n_users", len(users), "int")
 n_a = publish("n_a", int((users["group"] == "A").sum()), "int")
 n_b = publish("n_b", int((users["group"] == "B").sum()), "int")
-share_b_hat = publish("share_b_hat", n_b / (n_a + n_b), "f4")
-srm_pvalue = publish("srm_pvalue", srm_p(n_a, n_b, float(plan["share_b"])), "p3")
 sessions_per_user_mean = publish("sessions_per_user_mean", float(users["sessions"].mean()), "f2")
 
 quality = pd.DataFrame([
@@ -99,7 +84,7 @@ quality = pd.DataFrame([
      "что сделано": "сверено по числу, сумме, группе и пользователю", "строк затронуто": 0},
 ])
 print(f"L1: строк было {rows_raw}, стало {rows_clean}; пользователей {n_users} (A {n_a}, B {n_b}); "
-      f"p-value SRM {srm_pvalue:.3f} при пороге {plan['srm_threshold']}; сессий на пользователя в среднем "
-      f"{sessions_per_user_mean:.2f}")
+      f"сессий на пользователя в среднем {sessions_per_user_mean:.2f}; "
+      f"расхождений группы с назначением {mismatch_rows}")
 print(quality.to_string(index=False))
 users.head()

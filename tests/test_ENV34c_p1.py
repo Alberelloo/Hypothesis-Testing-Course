@@ -1,14 +1,14 @@
-"""P1-03: практика П1 на контракте `practice-skeleton/4` — минимальный студенческий ноутбук (ADR 0058).
+"""P1-03/P1-04: практика П1 на контракте `practice-skeleton/4` — минимальный студенческий ноутбук (ADR 0058).
 
 Инварианты:
-  I2  каркас П1: /4, brief → data → task → criteria → method×3 → tool×2 → case×5, без минут;
-  I3  шаги и машинные проверки A1: small_n_undercovers + naive_below, MCSE построчно;
-  I4  teacher-ноутбук: 35 ячеек; преамбула, справочник, эталоны, проверки, «Рубрика модуля» и разборы — здесь;
-      85 чисел; сид 5100;
+  I2  каркас П1: /4, brief → data → task → criteria → tool → method → case×5, без минут;
+  I3/P1-04 A1: SRM и MDE двух метрик; MDE доли — обращение sample_size, дисперсия отношения — дельта-метод;
+  I4  teacher-ноутбук: 32 ячейки; преамбула, справочник, эталоны, проверки, «Рубрика модуля» и разборы — здесь;
+      64 числа; сид 5100;
   I5  student-ноутбук: 8 ячеек; [0..3] = teacher[0..3] побайтно; «# Решение» + 3 пустые code-ячейки; без цифр
       вне `кода`, без ролей/тегов эталона и без процесса;
   I6  комплект: tickets.toml, tickets.md, assessment.md; I9 — две сборки побайтно равны;
-  I10 math: колонка mcse = sqrt(cov·(1−cov)/R), R = 400 / 150; машинные проверки A1 зелёные;
+  I10 math: MDE доли — формула и обращение sample_size; дисперсия отношения — формула и альтернативная форма;
   N1–N10 — негативные контроли (/3- и /2-схема, порядок, билеты, студент-проекция, числа, guard, детекторы).
 """
 import json
@@ -65,10 +65,6 @@ def _copy_skeleton(tmp_path):
     return copy
 
 
-def _mcse(cov, repeats):
-    return math.sqrt(cov * (1.0 - cov) / repeats)
-
-
 # ---------------------------------------------------------------- каркас: валиден и /3
 
 def test_skeleton_valid_strict():
@@ -87,11 +83,12 @@ def test_p1_v4_layout():
     assert skel["tickets"] == "tickets.toml" and skel["assessment"] == "assessment.md"
     assert skel["allowed_constants"] == ["0.001", "0.05", "0.95", "1", "2"]
     assert set(skel["needs"]) == {"unit", "session", "order", "metric_primary", "metric_secondary",
+                                  "metric_ratio", "metric_ratio_unit", "metric_primary_unit",
                                   "table_assign", "table_events", "table_orders"}
     blocks = skel["block"]
     by_id = {b["id"]: b for b in blocks}
     seq = [b.get("kind") or b.get("role") for b in blocks]
-    assert seq == ["brief", "data", "task", "criteria", "method", "method", "method", "tool", "tool",
+    assert seq == ["brief", "data", "task", "criteria", "tool", "method",
                    "case", "case", "case", "case", "case"]
     assert all("minutes" not in b and "bank" not in b for b in blocks)
     for b in blocks:
@@ -99,8 +96,8 @@ def test_p1_v4_layout():
     case_ids = [b["id"] for b in blocks if b.get("kind") == "case"]
     assert case_ids == ["L1", "A1", "K1", "K2", "K3"]
     assert [b["id"] for b in blocks if b.get("kind") in T_V4] == ["I", "DATA", "TASK", "CRIT"]
-    assert [b["id"] for b in blocks if b.get("role") == "method"] == ["M-clt", "M-delta", "M-bootstrap"]
-    assert [b.get("tool") for b in blocks if b.get("role") == "tool"] == ["z_test_props", "z_test_means"]
+    assert [b["id"] for b in blocks if b.get("role") == "method"] == ["M-delta"]
+    assert [b.get("tool") for b in blocks if b.get("role") == "tool"] == ["z_test_props"]
     steps = _steps(skel)
     assert [(bid, st["type"]) for bid, _kind, st in steps] == [
         ("L1", "data-prep"), ("A1", "validate"), ("K1", "estimate"), ("K2", "present"), ("K3", "decide")]
@@ -130,21 +127,47 @@ def test_p1_v4_layout():
         assert not (SKEL / name).exists(), name
 
 
-def test_p1_v3_a1_checks_split_and_mcse_per_row():
-    """I3: A1.machine_checks — small_n_undercovers и naive_below; допуск строк — по mcse строки."""
+def test_p1_v4_a1_checks_srm_and_two_mde():
+    """P1-04 I3: A1 — SRM и MDE двух метрик; доля сверяется с sample_size, отношение — с дельта-методом."""
     skel = tomllib.loads((SKEL / "skeleton.toml").read_text(encoding="utf-8"))
     a1 = next(b for b in skel["block"] if b["id"] == "A1")
     checks = a1["step"]["machine_checks"]
-    assert "small_n_undercovers" in checks and "naive_below" in checks and "coverage_correct" in checks
-    assert checks.index("small_n_undercovers") < checks.index("naive_below")
+    assert checks == ["srm_ok", "two_metrics_fixed", "mde_share_consistent", "mde_ratio_consistent"]
     check = (SKEL / "check" / "A1.py").read_text(encoding="utf-8")
-    assert "3.0 * coverage_mcse" not in check and "3.0 * coverage_mcse_q" not in check
-    assert 'row["mcse"]' in check and "small_n_undercovers" in check
+    assert "sample_size" in check and "mde_share_consistent" in check
     sol = (SKEL / "solution" / "A1.py").read_text(encoding="utf-8")
-    assert '"mcse": math.sqrt(' in sol and "coverage_mcse_q" in sol
-    # смысл новой проверки: ниже уровня на малом n — и value, и ratio delta; naive_below — только naive
-    assert '_row("value", "normal", n_small)' in check and '_row("ratio", "delta_cluster", n_small)' in check
-    assert '_row("ratio", "naive_sessions", n_small)' in check
+    assert "sample_size(p_pool" in sol and "def srm_p(" in sol
+    # дисперсия отношения — явная формула отношения через s_X², s_Y², s_XY, без наивного расчёта по сессиям
+    assert "sxx / my ** 2" in sol and "sxy" in sol and "syy" in sol
+    assert "ratio_delta_stats" in sol
+    assert "coverage" not in sol and "bootstrap" not in sol
+
+
+def test_p1_v4_k1_delta_method_is_not_linearization(kit):
+    """P1-04 I5/D1: дисперсия отношения — формула отношения; линеаризация не способ расчёта дисперсии."""
+    nums = {row["key"]: row["value"] for row in kit["numbers"]}
+    assert nums["ratio_effect"] == pytest.approx(64.16286815093144, abs=1e-6)
+    assert nums["ratio_p"] == pytest.approx(0.03007638609548887, abs=1e-6)
+    assert nums["ratio_p"] < nums["alpha"]
+    assert nums["mde_share_abs"] == pytest.approx(0.019736882938088056, abs=1e-9)
+    # MDE доли — обращение sample_size: при том же n инструмент даёт размер, согласованный с формулой
+    from practice_kit import tools as T
+    n_total = nums["n_a"] + nums["n_b"]
+    mde_tool = nums["mde_share_abs"]
+    lo, hi = 1e-6, 0.2
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        if T.sample_size(nums["p_pool"], mid, nums["share_b_hat"], nums["alpha"], nums["power"]) > n_total:
+            lo = mid
+        else:
+            hi = mid
+    assert abs((lo + hi) / 2 - mde_tool) < 5e-4
+    check = (SKEL / "check" / "K1.py").read_text(encoding="utf-8")
+    for name in ("delta_method_consistent", "ratio_effect_consistent", "scenario_ratio_significant"):
+        assert name in check
+    sol = (SKEL / "solution" / "K1.py").read_text(encoding="utf-8")
+    assert "ratio_delta_stats" not in sol and "ratio_var_a" in sol
+    assert "z_lin" not in sol and "z_i" not in sol
 
 
 def test_p1_v3_org_constants_and_numeric_org_texts():
@@ -311,7 +334,7 @@ def test_env136_build_reproducible_and_cli(kit, tmp_path):
     assert {"practice.ipynb", "manifest.json", "numbers.json", "data/truth.json", "data/plan.json",
             "student/practice.ipynb", "tickets.toml", "tickets.md", "assessment.md"} <= set(files)
     assert kit["summary"]["seed"] == kit["manifest"]["seed"] == SEED
-    assert kit["summary"]["numbers"] == len(kit["numbers"]) == 85
+    assert kit["summary"]["numbers"] == len(kit["numbers"]) == 64
 
 
 def test_env146_plausibility_and_scenario_green(kit):
@@ -325,60 +348,10 @@ def test_env146_plausibility_and_scenario_green(kit):
     assert stab["accepted"] >= stab["min_accept"] * stab["total"] and stab["failed"]
 
 
-def _coverage_rows(kit):
-    """Таблица покрытия из execute_result эталона A1: список словарей с float-колонками."""
-    for cell in kit["nb"]["cells"]:
-        for out in cell.get("outputs") or []:
-            data = out.get("data") or {}
-            txt = data.get("text/plain", "")
-            if isinstance(txt, list):
-                txt = "".join(txt)
-            head = txt.split("\n", 1)[0].split() if txt else []
-            if "coverage" in head and "mcse" in head and "metric" in head:
-                lines = txt.strip().splitlines()
-                rows = []
-                for line in lines[1:]:
-                    parts = line.split()
-                    assert len(parts) == len(head) + 1, (parts, head)
-                    rows.append(dict(zip(head, parts[1:])))
-                for row in rows:
-                    for col in ("n", "coverage", "mcse", "width"):
-                        row[col] = float(row[col])
-                    row["n"] = int(row["n"])
-                return rows
-    raise AssertionError("в выводе эталона A1 нет таблицы покрытия")
-
-
-def test_i10_coverage_mcse_per_row(kit):
-    """I10: mcse строки = sqrt(cov·(1−cov)/R), R = 400 (value/ratio) или 150 (перцентиль); 18 строк."""
-    rows = _coverage_rows(kit)
-    assert len(rows) == 18
-    for row in rows:
-        R = 150 if row["metric"] == "percentile" else 400
-        assert abs(row["mcse"] - math.sqrt(row["coverage"] * (1 - row["coverage"]) / R)) < 5e-6, row
-    nums = {r["key"]: r["value"] for r in kit["numbers"]}
-    pairs = [("cov_value_small", "value", "normal", 30, 400),
-             ("cov_value_large", "value", "normal", 1000, 400),
-             ("cov_ratio_delta_small", "ratio", "delta_cluster", 30, 400),
-             ("cov_ratio_delta_large", "ratio", "delta_cluster", 1000, 400),
-             ("cov_ratio_naive_small", "ratio", "naive_sessions", 30, 400),
-             ("cov_q_cluster_large", "percentile", "bootstrap_cluster", 1000, 150),
-             ("cov_q_naive_small", "percentile", "bootstrap_naive", 100, 150)]
-    for key, metric, method, n, R in pairs:
-        row = next(r for r in rows if r["metric"] == metric and r["method"] == method and r["n"] == n)
-        assert abs(row["coverage"] - nums[key]) < 5e-6, key
-        assert abs(row["mcse"] - _mcse(nums[key], R)) < 5e-6, key
-    # не одна величина на все строки: у малой строки MCSE заметно больше уровня 0.95
-    row_small = next(r for r in rows if r["metric"] == "value" and r["n"] == 30)
-    assert abs(row_small["mcse"] - nums["coverage_mcse"]) > 1e-3
-    assert abs(nums["coverage_mcse"] - math.sqrt(0.95 * 0.05 / 400)) < 1e-12
-    assert abs(nums["coverage_mcse_q"] - math.sqrt(0.95 * 0.05 / 150)) < 1e-12
-
-
 def test_i6_teacher_notebook_structure(kit):
-    """I4: teacher 35 ячеек; [0..3] — общие открыватели /4, затем преамбула, 5 справочных, 5×(case+4)."""
+    """I4: teacher 32 ячейки; [0..3] — общие открыватели /4, затем преамбула, tool → method, 5×(case+4)."""
     cells = kit["nb"]["cells"]
-    assert len(cells) == 35
+    assert len(cells) == 32
     assert [cells[i]["metadata"]["practice"]["kind"] for i in range(4)] == ["brief", "data", "task", "criteria"]
     assert [cells[i]["metadata"]["practice"]["id"] for i in range(4)] == ["I", "DATA", "TASK", "CRIT"]
     for i in range(4):
@@ -387,16 +360,13 @@ def test_i6_teacher_notebook_structure(kit):
         assert "minutes" not in cells[i]["metadata"]["practice"]
     assert cells[4]["cell_type"] == "code" and cells[4]["metadata"]["tags"] == ["tool"]
     assert cells[4]["metadata"]["practice"]["role"] == "tool"
-    refs = cells[5:10]
-    assert len(refs) == 5
+    refs = cells[5:7]
+    assert len(refs) == 2
     assert all(c["cell_type"] == "markdown" for c in refs)
-    assert [c["metadata"]["practice"]["role"] for c in refs] == [
-        "method", "method", "method", "tool", "tool"]
-    assert [c["metadata"]["practice"]["id"] for c in refs] == [
-        "M-clt", "M-delta", "M-bootstrap", "T-props", "T-means"]
-    assert [c["metadata"]["tags"] for c in refs] == [
-        ["method"], ["method"], ["method"], ["tool"], ["tool"]]
-    starts = [10, 15, 20, 25, 30]
+    assert [c["metadata"]["practice"]["role"] for c in refs] == ["tool", "method"]
+    assert [c["metadata"]["practice"]["id"] for c in refs] == ["T-props", "M-delta"]
+    assert [c["metadata"]["tags"] for c in refs] == [["tool"], ["method"]]
+    starts = [7, 12, 17, 22, 27]
     assert [cells[i]["metadata"]["practice"]["id"] for i in starts] == ["L1", "A1", "K1", "K2", "K3"]
     for i, cid in zip(starts, ["L1", "A1", "K1", "K2", "K3"]):
         assert cells[i]["metadata"]["practice"]["kind"] == "case"
@@ -413,7 +383,7 @@ def test_i6_teacher_notebook_structure(kit):
     src = kit["manifest"]["sources"]
     assert any(k.endswith("p1-clt-delta/tickets.toml") for k in src)
     assert any(k.endswith("p1-clt-delta/assessment.md") for k in src)
-    assert kit["manifest"]["seed"] == SEED and len(kit["numbers"]) == 85
+    assert kit["manifest"]["seed"] == SEED and len(kit["numbers"]) == 64
 
 
 def test_i7_student_notebook_structure(kit):
@@ -455,7 +425,7 @@ def test_i7_student_notebook_structure(kit):
     assert data_names == ["assignments.csv", "orders.csv", "plan.json", "sessions.csv"]
     assert not (kit["out"] / "student" / "data" / "truth.json").exists()
     # маркеры кода решений: есть в teacher-коде и отсутствуют в коде student
-    markers = ("rev_sess_se_delta", "picture_table", "library_table")
+    markers = ("ratio_components", "summary_table", "decision_text")
     tcode = [c for c in kit["nb"]["cells"] if c["cell_type"] == "code"]
     for marker in markers:
         assert any(marker in _src(c) for c in tcode), marker
@@ -464,7 +434,7 @@ def test_i7_student_notebook_structure(kit):
     env = S.env_practice()
     analysis = env.analyze_practice(kit["nb"])
     assert analysis["schema"] == "practice-skeleton/4" and "total" not in analysis and "stages" not in analysis
-    assert analysis["removed"] == list(range(4, 35))
+    assert analysis["removed"] == list(range(4, 32))
     env.check_student(kit["nb"], analysis, key_dir=kit["out"] / "data")
     s_analysis = env.analyze_practice(kit["student"])
     assert s_analysis["schema"] == "practice-skeleton/4" and s_analysis["removed"] == []
@@ -485,7 +455,7 @@ def test_i8_package_tickets_assessment(kit):
 
 
 def test_scenario_matches_practice_story(kit):
-    """Сюжет П1: оценки сходятся с ключом; наивные/корректные интервалы — по построчной MCSE; n_min — из сетки."""
+    """Сюжет П1-04: две метрики; доля — к ключу; отношение — дельта-метод; MDE; бизнес-числа записки."""
     nums = {row["key"]: row["value"] for row in kit["numbers"]}
     truth = kit["truth"]
     assert kit["manifest"]["seed_search"]["tries"][0]["seed"] == SEED
@@ -498,27 +468,31 @@ def test_scenario_matches_practice_story(kit):
     obs = truth["observed"]
     assert nums["n_orders"] == obs["x_a"] + obs["x_b"]
     assert nums["conv_effect"] == pytest.approx(obs["effect_primary"], abs=1e-8)
-    assert nums["conv_ci"] == pytest.approx(obs["ci_primary"], abs=1e-8)
-    assert nums["aov_a"] == pytest.approx(obs["aov_a"], abs=1e-6)
-    assert nums["aov_b"] == pytest.approx(obs["aov_b"], abs=1e-6)
-    assert nums["aov_effect"] == pytest.approx(obs["effect_secondary"], abs=1e-6)
-    assert nums["aov_ci"] == pytest.approx(obs["ci_secondary"], abs=1e-6)
-    assert nums["rev_sess_se_delta"] > 0 and nums["rev_sess_se_naive"] > 0
-    assert nums["q95_ci_a"][0] <= nums["q95_a"] <= nums["q95_ci_a"][1]
-    assert nums["q95_ci_b"][0] <= nums["q95_b"] <= nums["q95_ci_b"][1]
-    # карта покрытия: построчная MCSE; малые строки ниже, большие — в допуске
-    assert nums["n_small"] < nums["n_large"] and nums["q_n_small"] < nums["q_n_large"]
-    assert nums["cov_value_small"] < 0.95 - 3 * _mcse(nums["cov_value_small"], 400)
-    assert abs(nums["cov_value_large"] - 0.95) <= 3 * _mcse(nums["cov_value_large"], 400)
-    assert nums["cov_ratio_delta_small"] < 0.95 - 3 * _mcse(nums["cov_ratio_delta_small"], 400)
-    assert abs(nums["cov_ratio_delta_large"] - 0.95) <= 3 * _mcse(nums["cov_ratio_delta_large"], 400)
-    assert nums["cov_ratio_naive_small"] < 0.95 - 3 * _mcse(nums["cov_ratio_naive_small"], 400)
-    assert abs(nums["cov_q_cluster_large"] - 0.95) <= 3 * _mcse(nums["cov_q_cluster_large"], 150)
-    assert abs(nums["cov_q_cluster_small"] - 0.95) <= 3 * _mcse(nums["cov_q_cluster_small"], 150)
-    # картина и решение: кривых не меньше трёх, ширина убывает, порог — первая точка сетки
-    assert nums["curves"] >= 3 and 0 < nums["width_shrink"] < 1
-    assert nums["n_min_value"] == 300 and nums["n_min_ratio"] == 300 and nums["n_min_q"] == 100
-    assert nums["n_min_all"] == max(nums["n_min_value"], nums["n_min_ratio"], nums["n_min_q"])
+    assert nums["conv_ci_lo"] == pytest.approx(obs["ci_primary"][0], abs=1e-8)
+    assert nums["conv_ci_hi"] == pytest.approx(obs["ci_primary"][1], abs=1e-8)
+    assert nums["conv_p"] == pytest.approx(obs["p_primary"], abs=1e-7)
+    assert nums["conv_a"] == pytest.approx(obs["p_a"], abs=1e-10)
+    assert nums["conv_b"] == pytest.approx(obs["p_b"], abs=1e-10)
+    # отношение: значения §1.4 спецификации P1-04 (сид 5100)
+    assert nums["ratio_a"] == pytest.approx(644.4927, abs=1e-3)
+    assert nums["ratio_b"] == pytest.approx(708.6556, abs=1e-3)
+    assert nums["ratio_effect"] == pytest.approx(64.1629, abs=1e-3)
+    assert nums["ratio_se"] == pytest.approx(29.5806, abs=1e-3)
+    assert nums["ratio_p"] == pytest.approx(0.030076, abs=1e-4)
+    assert nums["ratio_ci_lo"] == pytest.approx(6.1859, abs=1e-3)
+    assert nums["ratio_ci_hi"] == pytest.approx(122.1399, abs=1e-3)
+    assert nums["ratio_p"] < nums["alpha"]
+    assert nums["srm_pvalue"] == pytest.approx(obs["srm_pvalue"], abs=1e-8)
+    assert nums["srm_pvalue"] >= nums["srm_threshold"]
+    assert nums["mde_share_abs"] == pytest.approx(0.0197369, abs=1e-6)
+    assert nums["mde_share_abs"] <= nums["mde_abs_plan"]
+    assert nums["mde_ratio_abs"] == pytest.approx(82.87, abs=0.01)
+    assert nums["mde_ratio_rel"] > nums["ratio_rel"]
+    # бизнес-числа записки
+    assert nums["orders_per_day"] == pytest.approx(obs["effect_primary_daily"], abs=1e-6)
+    assert nums["revenue_per_day"] == pytest.approx(nums["rev_user_effect"] * 1200, abs=1e-6)
+    assert nums["projection"] == pytest.approx(nums["revenue_per_day"] * nums["horizon_days"], abs=1e-6)
+    assert nums["decision"] == truth["verdict"]["decision"] == "rollout"
     assert nums["decision_sections"] == 4
     verdict = truth["verdict"]
     case = tomllib.loads((KIT / "cases" / CASE / "case.toml").read_text(encoding="utf-8"))
@@ -540,12 +514,14 @@ def test_env135_numbers_only_from_registry(kit):
                     assert sig < 2 or any(B._same(value, k) for k in known), (name, cell.get("id"), tok)
     keys = {row["key"] for row in kit["numbers"]}
     assert keys >= {"rows_raw", "dup_rows", "users_excluded", "rows_clean", "n_a", "n_b", "srm_pvalue",
-                    "n_small", "n_large", "q_n_small", "q_n_large", "cov_value_small", "cov_value_large",
-                    "cov_ratio_delta_small", "cov_ratio_delta_large", "cov_ratio_naive_small", "cov_ratio_naive_large",
-                    "cov_q_cluster_small", "cov_q_cluster_large", "cov_q_naive_small", "cov_q_naive_large",
-                    "conv_effect", "conv_ci", "aov_effect", "aov_ci", "rev_user_effect", "rev_sess_effect",
-                    "rev_sess_se_delta", "rev_sess_se_naive", "q95_a", "q95_ci_a", "curves", "table_rows",
-                    "width_shrink", "n_min_value", "n_min_ratio", "n_min_q", "n_min_all", "decision_sections"}
+                    "share_b_hat", "p_pool", "mde_share_abs", "mde_share_rel", "mde_abs_plan", "n_min_share",
+                    "r_a", "se_ratio_a", "r_b", "se_ratio_b", "mde_ratio_abs", "mde_ratio_rel",
+                    "conv_a", "conv_b", "conv_effect", "conv_rel", "conv_se", "conv_p", "conv_ci_lo", "conv_ci_hi",
+                    "ratio_a", "ratio_b", "ratio_effect", "ratio_rel", "ratio_rel_ci_lo", "ratio_rel_ci_hi",
+                    "ratio_se", "ratio_p", "ratio_ci_lo", "ratio_ci_hi", "table_rows", "panels",
+                    "ci_half_share", "ci_half_ratio", "orders_per_day", "rev_user_a", "rev_user_b",
+                    "rev_user_effect", "revenue_per_day", "horizon_days", "projection", "orders_projection",
+                    "decision", "decision_sections"}
     assert kit["summary"]["numbers"] == len(kit["numbers"])
 
 
@@ -554,13 +530,13 @@ def test_env135_replaced_number_turns_red(kit):
     cells = json.loads(json.dumps(kit["nb"]["cells"]))
     rows = {row["key"]: row for row in kit["numbers"]}
     B.check_markdown(cells, rows, ALLOWED)                         # контроль: исходный проходит
-    needle = rows["pop_value"]["text"] + " ₽"
+    needle = rows["ratio_effect"]["text"] + " ₽"
     target = [c for c in cells if c["cell_type"] == "markdown" and needle in _src(c)]
-    assert target, "в ноутбуке нет текста с истиной популяции по средней выручке"
+    assert target, "в ноутбуке нет текста с эффектом отношения"
     cell = target[0]
-    assert "17305 ₽" not in _src(cell)
-    cell["source"] = _src(cell).replace(needle, "17305 ₽", 1)
-    assert "17305 ₽" in _src(cell)
+    assert "12345 ₽" not in _src(cell)
+    cell["source"] = _src(cell).replace(needle, "12345 ₽", 1)
+    assert "12345 ₽" in _src(cell)
     with pytest.raises(B.BuildError, match="ENV-135"):
         B.check_markdown(cells, rows, ALLOWED)
 
@@ -572,8 +548,8 @@ def test_discussion_follows_declared_expectation(kit):
     assert (verdict["primary_significant"], verdict["guard_harm_detected"], verdict["ni_proven"]) == (
         case["expect"]["primary_significant"], case["expect"]["guard_harm_detected"], case["expect"]["ni_proven"])
     md = "\n".join(_src(c) for c in kit["nb"]["cells"] if c["cell_type"] == "markdown")
-    for phrase in ("if_primary_significant", "if_harm_missed", "if_ni_proven", "next_step_rollout",
-                   "if_primary_missed", "if_harm_detected", "if_ni_failed", "next_step_hold"):
+    assert not ({"if_harm_detected", "if_harm_missed", "if_ni_failed", "if_ni_proven"} & set(case["context"]))
+    for phrase in ("if_primary_significant", "if_primary_missed", "next_step_rollout", "next_step_hold"):
         assert case["context"][phrase] not in md, phrase
 
 
@@ -616,7 +592,7 @@ def test_n4_student_projection_removes_teacher_only(kit):
 
 
 def test_n5_org_numbers_and_build_stage(kit, tmp_path):
-    """N5: 8 в CRIT.md (/4-оргтекст) проходит, в M-clt.md — ошибка; {{n.*}} в CRIT.md — ошибка валидатора;
+    """N5: 8 в CRIT.md (/4-оргтекст) проходит, в M-delta.md — ошибка; {{n.*}} в CRIT.md — ошибка валидатора;
     число вне реестра в brief — ошибка стадии ENV-135 сборки."""
     copy = _copy_skeleton(tmp_path / "ok8")
     (copy / "text" / "CRIT.md").write_text((copy / "text" / "CRIT.md").read_text(encoding="utf-8") + "\n8\n",
@@ -624,8 +600,8 @@ def test_n5_org_numbers_and_build_stage(kit, tmp_path):
     assert V.validate(copy).errors == []
 
     copy = _copy_skeleton(tmp_path / "a1-8")
-    (copy / "text" / "M-clt.md").write_text((copy / "text" / "M-clt.md").read_text(encoding="utf-8") + "\n8\n",
-                                            encoding="utf-8")
+    (copy / "text" / "M-delta.md").write_text((copy / "text" / "M-delta.md").read_text(encoding="utf-8") + "\n8\n",
+                                              encoding="utf-8")
     r = V.validate(copy)
     assert any("число «8» вне allowed_constants" in i.reason for i in r.errors), [i.reason for i in r.errors]
 
@@ -809,8 +785,8 @@ def test_r2_1_assessment_v_rule_unique_for_all_81_vectors():
     assert v_level((0, 0, 1, 1)) == 0
 
 
-def test_n10_k3_discussion_is_about_library_not_ab_verdict(kit):
-    """N10: K3.discussion не содержит выводов A/B по case.expect и case.next_step; контекст-блоки прежние."""
+def test_n10_k3_discussion_is_business_note(kit):
+    """N10: K3.discussion — бизнес-записка по {{n.*}}; ветвления case.expect/case.next_step нет; контекст-блоки прежние."""
     templates = tomllib.loads((KIT / "cases" / CASE / "llm" / "templates.toml").read_text(encoding="utf-8"))
     by_id = {b["id"]: b["text"] for b in templates["block"]}
     k3 = by_id["K3.discussion"]
@@ -818,7 +794,8 @@ def test_n10_k3_discussion_is_about_library_not_ab_verdict(kit):
                         "{{case.next_step}}"):
         assert placeholder not in k3, placeholder
     assert "{{case.expect" not in k3
-    assert "пересчитать карту покрытия при смене метрики" in k3
+    assert "решение по правилу плана" in k3 and "{{n.decision}}" in k3
+    assert "{{n.orders_per_day}}" in k3 and "{{n.projection}}" in k3
     skel = tomllib.loads((SKEL / "skeleton.toml").read_text(encoding="utf-8"))
     assert set(by_id) == set(skel["context_blocks"])
     assert "{{case.next_step}}" not in k3 and "{{case.expect" not in k3
@@ -828,5 +805,6 @@ def test_n10_k3_discussion_is_about_library_not_ab_verdict(kit):
                     if c.get("metadata", {}).get("practice", {}).get("id") == "K3")
     disc = _src(cells[k3_start + 4])
     case = tomllib.loads((KIT / "cases" / CASE / "case.toml").read_text(encoding="utf-8"))
-    for key in ("if_primary_significant", "if_harm_missed", "if_ni_proven", "next_step_rollout"):
+    for key in ("if_primary_significant", "next_step_rollout"):
         assert case["context"][key] not in disc, key
+    assert "Записка для заказчика" in disc and "выкатывать (rollout)" in disc

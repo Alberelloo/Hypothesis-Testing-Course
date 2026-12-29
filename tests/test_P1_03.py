@@ -26,7 +26,7 @@ KIT = ROOT / "practice-kit"
 SKEL = KIT / "skeletons" / "p1-clt-delta"
 CASE = "p1-clt-delta-ecom"
 DOMAIN = KIT / "domains" / "ecom-marketplace" / "domain.toml"
-KEYWORDS = ["пользователь × группа", "покрыти", "интервал", "ширин", "библиотек"]
+KEYWORDS = ["дубл", "srm", "интервал", "график", "записк"]
 
 
 def _src(cell):

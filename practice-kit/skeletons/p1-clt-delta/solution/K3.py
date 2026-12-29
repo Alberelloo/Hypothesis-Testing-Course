@@ -1,79 +1,73 @@
-"""Эталон шага K3 «Какой ДИ отдать в библиотеку метрик» — каркас p1-clt-delta, тип шага decide.
+"""Эталон шага K3 «Бизнес-записка: эффект на пользователя, на день, прогноз» — каркас p1-clt-delta, тип шага decide.
 
 КОНТРАКТ (ENV-34a): реализация (ENV-34c) написана поверх данных генератора домена и инструментов каркаса
 и исполняется на стадии `code` — код считает, в тексты уходят только ключи из NUMBERS.
 
-Входы: карта покрытия (A1), таблица для графиков (K2), оценки и интервалы (K1).
-Артефакт: решение для библиотеки метрик (четыре раздела) и таблица «метрика → процедура → минимальный n →
-условия → запрет».
+Входы: оценки и интервалы (K1); таблицы и фигура (K2); план — правило решения, users_per_day, horizon_days.
+Артефакт: бизнес-записка markdown в выводе и таблица «показатель → значение».
 Инструменты: format_number.
-Проверки: check/K3.py — report_sections, decision_consistent.
+Проверки: check/K3.py — report_sections, decision_consistent, business_numbers_consistent.
 """
 NUMBERS = (
-    "n_min_value",
-    "n_min_ratio",
-    "n_min_q",
-    "n_min_all",
+    "orders_per_day",
+    "rev_user_a",
+    "rev_user_b",
+    "rev_user_effect",
+    "revenue_per_day",
+    "horizon_days",
+    "projection",
+    "orders_projection",
+    "decision",
     "decision_sections",
 )
 
-LEVEL = 0.95
+alpha = float(plan["alpha"])
+users_per_day = int(plan["users_per_day"])
+horizon_days = publish("horizon_days", int(plan["horizon_days"]), "int")
 
+# ---- Эффект на пользователя и перевод на день и горизонт плана
+orders_per_day = publish("orders_per_day", (conv_b - conv_a) * users_per_day, "f1")
+rev_user_a = publish("rev_user_a", float(u_a["revenue"].mean()), "f0")
+rev_user_b = publish("rev_user_b", float(u_b["revenue"].mean()), "f0")
+rev_user_effect = publish("rev_user_effect", rev_user_b - rev_user_a, "f1")
+revenue_per_day = publish("revenue_per_day", rev_user_effect * users_per_day, "f0")
+projection = publish("projection", revenue_per_day * horizon_days, "f0")
+orders_projection = publish("orders_projection", orders_per_day * horizon_days, "f1")
 
-def first_n(metric, method):
-    """Первая точка сетки, где покрытие входит в допуск трёх MCSE своей строки."""
-    part = coverage_table[(coverage_table["metric"] == metric) & (coverage_table["method"] == method)].sort_values("n")
-    ok = part[(part["coverage"] - LEVEL).abs() <= 3.0 * part["mcse"]]
-    assert len(ok) > 0, f"first_n: для {metric}/{method} покрытие не вошло в допуск"
-    return int(ok["n"].iloc[0])
-
-
-n_min_value = publish("n_min_value", first_n("value", "normal"), "int")
-n_min_ratio = publish("n_min_ratio", first_n("ratio", "delta_cluster"), "int")
-n_min_q = publish("n_min_q", first_n("percentile", "bootstrap_cluster"), "int")
-n_min_all = publish("n_min_all", max(n_min_value, n_min_ratio, n_min_q), "int")
-mcse_value_small = float(coverage_table.loc[
-    (coverage_table["metric"] == "value") & (coverage_table["method"] == "normal")
-    & (coverage_table["n"] == n_small), "mcse"].iloc[0])
-mcse_q_large = float(coverage_table.loc[
-    (coverage_table["metric"] == "percentile") & (coverage_table["method"] == "bootstrap_cluster")
-    & (coverage_table["n"] == q_n_large), "mcse"].iloc[0])
+# ---- Решение по правилу плана: по основной метрике p-value ниже alpha и нижняя граница ДИ выше нуля
+decision_code = "rollout" if (conv_p < alpha and conv_ci_lo > 0.0) else "hold"
+decision = publish("decision", decision_code, "decision")
 
 decision_text = f"""## Решение
-В библиотеку метрик отдаём три процедуры. Для value-метрик — нормальный интервал по пользователям с минимальным n = {format_number(n_min_value, 'int')}. Для ratio-метрик — дельта-метод с кластерной дисперсией по пользователям с минимальным n = {format_number(n_min_ratio, 'int')}. Для перцентилей — кластерный бутстреп по пользователям с минимальным n = {format_number(n_min_q, 'int')}. Наивный расчёт по сессиям в библиотеку не отдаём.
+{format_number(decision, 'decision')}: по основной метрике двусторонний p-value {format_number(conv_p, 'p5')} при alpha {format_number(alpha, 'f2')} и нижняя граница интервала {format_number(conv_ci_lo, 'pp2')}. Правило плана: выкатка, если по основной метрике p-value ниже alpha и нижняя граница интервала выше нуля; вторая метрика зафиксирована заранее и приведена справочно.
 
 ## Основание
-На малом n = {format_number(n_small, 'int')} нормальный интервал для средней выручки накрывал цель в {format_number(cov_value_small, 'f3')} случаев при заявленном уровне 0.95 — покрытие недобирает больше трёх MCSE своей строки ({format_number(mcse_value_small, 'f4')}). На большом n = {format_number(n_large, 'int')} покрытие {format_number(cov_value_large, 'f3')} входит в допуск трёх MCSE в этой сетке. Дельта-метод на большом n даёт {format_number(cov_ratio_delta_large, 'f3')}, кластерный бутстреп перцентиля — {format_number(cov_q_cluster_large, 'f3')} при MCSE строки {format_number(mcse_q_large, 'f4')}. Общий минимальный объём в этой сетке — n не меньше {format_number(n_min_all, 'int')}.
+Конверсия в заказ: A — {format_number(conv_a, 'pct2')}, B — {format_number(conv_b, 'pct2')}, эффект {format_number(conv_effect, 'pp2')} ({format_number(conv_rel, 'pct1')}), интервал {format_number((conv_ci_lo, conv_ci_hi), 'ci:pp2')}, p-value {format_number(conv_p, 'p5')}. Выручка на сессию: A — {format_number(ratio_a, 'f1')} ₽, B — {format_number(ratio_b, 'f1')} ₽, эффект {format_number(ratio_effect, 'f1')} ₽ ({format_number(ratio_rel, 'pct2')}), интервал {format_number((ratio_ci_lo, ratio_ci_hi), 'ci:f1')} ₽, p-value {format_number(ratio_p, 'p3')}; вторая метрика — справочно. На пользователя: {format_number(rev_user_effect, 'f1')} ₽ выручки. На день: {format_number(orders_per_day, 'f1')} заказа и {format_number(revenue_per_day, 'f0')} ₽. Горизонт плана {format_number(horizon_days, 'int')} дней: {format_number(orders_projection, 'f1')} заказа и {format_number(projection, 'f0')} ₽.
 
 ## Условия
-Минимальный n получен на этом логе и этой единице рандомизации; при смене метрики, единицы или хвоста покрытие пересчитывается заново. Интервал читается как частотная процедура и не является высказыванием о вероятности для фиксированного параметра. Прогон показывает следствие при данных предпосылках и не является доказательством для других данных. Наивный расчёт по сессиям запрещён как основная процедура.
+Метрики зафиксированы заранее, поправок на множественность нет. SRM проверен до оценок: p-value {format_number(srm_pvalue, 'p3')} при пороге {format_number(float(plan['srm_threshold']), 'p3')}. MDE основной метрики {format_number(mde_share_abs, 'f4')} при плановом {format_number(mde_abs_plan, 'f4')}; MDE отношения {format_number(mde_ratio_abs, 'f1')} ₽ ({format_number(mde_ratio_rel, 'pct2')}) больше фактического относительного эффекта {format_number(ratio_rel, 'pct2')} — мощность на таком эффекте ниже плановой. Интервал — частотная процедура; правило решения — из плана теста.
 
 ## Следующий шаг
-Зафиксировать процедуры в библиотеке метрик с этим порогом и пересчитывать карту покрытия при добавлении метрики, смене единицы рандомизации или изменении устройства хвоста."""
+Выкатить изменение поэтапно и следить за обеими метриками; при смене метрики или горизонта пересчитать прогноз."""
 
 decision_sections = publish("decision_sections",
                             sum(1 for line in decision_text.splitlines() if line.startswith("## ")), "int")
 
-library_table = pd.DataFrame([
-    {"метрика": "value-метрики (средняя выручка на пользователя)",
-     "процедура": "нормальный интервал по пользователям",
-     "минимальный n": format_number(n_min_value, "int"),
-     "условие применимости": "покрытие проверено на этой метрике и этом хвосте",
-     "запрещённый приём": "переносить порог на другую метрику без пересчёта"},
-    {"метрика": "ratio-метрики (выручка на сессию)",
-     "процедура": "дельта-метод с кластерной дисперсией по пользователям",
-     "минимальный n": format_number(n_min_ratio, "int"),
-     "условие применимости": "знаменатель положителен, единицы независимы, кластеры учтены",
-     "запрещённый приём": "наивная SE по сессиям как основная"},
-    {"метрика": "перцентили (верхний перцентиль выручки сессии)",
-     "процедура": "кластерный бутстреп по пользователям",
-     "минимальный n": format_number(n_min_q, "int"),
-     "условие применимости": "пересэмплируется единица рандомизации, число сэмплов названо",
-     "запрещённый приём": "бутстреп по сессиям без проверки покрытия"},
+business_table = pd.DataFrame([
+    {"показатель": "эффект на пользователя, конверсия", "значение": format_number(conv_effect, "pp2")},
+    {"показатель": "эффект на пользователя, выручка", "значение": format_number(rev_user_effect, "f1") + " ₽"},
+    {"показатель": "заказы в день", "значение": format_number(orders_per_day, "f1")},
+    {"показатель": "выручка в день", "значение": format_number(revenue_per_day, "f0") + " ₽"},
+    {"показатель": "горизонт плана, дней", "значение": format_number(horizon_days, "int")},
+    {"показатель": "прогноз заказов за горизонт", "значение": format_number(orders_projection, "f1")},
+    {"показатель": "прогноз выручки за горизонт", "значение": format_number(projection, "f0") + " ₽"},
+    {"показатель": "решение по правилу плана", "значение": format_number(decision, "decision")},
 ])
 
-print(f"K3: минимальные объёмы — value {format_number(n_min_value, 'int')}, ratio {format_number(n_min_ratio, 'int')}, "
-      f"перцентиль {format_number(n_min_q, 'int')}; общий порог {format_number(n_min_all, 'int')}; "
-      f"разделов в решении {format_number(decision_sections, 'int')}")
+print(f"K3: решение {format_number(decision, 'decision')}; на пользователя {format_number(rev_user_effect, 'f1')} ₽, "
+      f"на день {format_number(orders_per_day, 'f1')} заказа и {format_number(revenue_per_day, 'f0')} ₽, "
+      f"за {format_number(horizon_days, 'int')} дней {format_number(orders_projection, 'f1')} заказа и "
+      f"{format_number(projection, 'f0')} ₽")
 print(decision_text)
-library_table
+print(business_table.to_string(index=False))
+business_table

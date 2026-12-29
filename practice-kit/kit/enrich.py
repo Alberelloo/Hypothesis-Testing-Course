@@ -186,8 +186,9 @@ def template_blocks(inp):
     expect = case["expect"]
     hold = not (expect["primary_significant"] and expect["ni_proven"])
     ctx["expect_primary"] = ctx.pop("if_primary_significant" if expect["primary_significant"] else "if_primary_missed")
-    ctx["expect_guard"] = ctx.pop("if_harm_detected" if expect["guard_harm_detected"] else "if_harm_missed")
-    ctx["expect_ni"] = ctx.pop("if_ni_proven" if expect["ni_proven"] else "if_ni_failed")
+    # P1-04: if_harm_* и if_ni_* — необязательные ключи контекста: новый кейс их не объявляет, разборы не ветвятся.
+    ctx["expect_guard"] = ctx.pop("if_harm_detected" if expect["guard_harm_detected"] else "if_harm_missed", "")
+    ctx["expect_ni"] = ctx.pop("if_ni_proven" if expect["ni_proven"] else "if_ni_failed", "")
     ctx["next_step"] = ctx.pop("next_step_hold" if hold else "next_step_rollout")
     for name in ("if_primary_significant", "if_primary_missed", "if_harm_detected", "if_harm_missed",
                  "if_ni_failed", "if_ni_proven", "next_step_hold", "next_step_rollout"):

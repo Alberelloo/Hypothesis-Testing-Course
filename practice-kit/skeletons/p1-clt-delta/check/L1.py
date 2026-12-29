@@ -1,10 +1,9 @@
-"""Машинные проверки шага L1 «Два уровня данных: журнал сессий и пользователь» — каркас p1-clt-delta,
-тип шага data-prep.
+"""Машинные проверки шага L1 «Валидация данных: дубли, пересечения групп, сходимость таблиц» — каркас
+p1-clt-delta, тип шага data-prep.
 
 counts_consistent      — счётчики до и после очистки сходятся; пользователи = A + B; заказы = числу заказов журнала.
 one_row_per_user       — в очищенном журнале нет дублей, одна строка назначения на пользователя, строки пользователей уникальны.
 orders_match_sessions  — заказы сходятся с журналом по числу, сумме, группе, пользователю и дате.
-srm_ok                 — p-value SRM не ниже порога плана; расхождений группы с назначением нет.
 """
 # counts_consistent
 assert rows_raw == len(sessions_raw), "counts_consistent: число строк до очистки не совпадает с журналом"
@@ -13,7 +12,6 @@ both_after_dedup = int(sessions_dedup[sessions_dedup["user_id"].isin(bad_users)]
 assert rows_after_dups - rows_clean == both_after_dedup, "counts_consistent: исключение двойных групп не сходится по строкам"
 assert n_users == n_a + n_b == len(users), "counts_consistent: пользователи не равны сумме групп"
 assert n_orders == len(orders) == int(sessions["order"].sum()), "counts_consistent: заказы не сходятся с журналом"
-assert abs(share_b_hat - n_b / (n_a + n_b)) < 1e-12, "counts_consistent: доля B не равна счётчикам групп"
 assert abs(sessions_per_user_mean - float(users["sessions"].mean())) < 1e-12, "counts_consistent: сессий на пользователя не сходится"
 
 # one_row_per_user
@@ -38,9 +36,7 @@ for column in ("user_id", "date", "group", "revenue"):
         f"orders_match_sessions: расхождение поля {column}"
 assert float(orders["revenue"].sum()) == float(sessions["revenue"].sum()), "orders_match_sessions: сумма выручки не сходится"
 assert mismatch_rows == 0, "orders_match_sessions: группа события расходится с назначением"
+assert set(users["group"]) <= {"A", "B"}, "orders_match_sessions: в данных группа вне A/B"
+assert n_a > 0 and n_b > 0, "orders_match_sessions: пустая группа"
 
-# srm_ok
-assert srm_pvalue >= float(plan["srm_threshold"]), "srm_ok: p-value SRM ниже порога плана — оценки не считаются"
-assert set(users["group"]) <= {"A", "B"}, "srm_ok: в данных группа вне A/B"
-
-print("L1: счётчики, уникальность, сходимость заказов и SRM проверены")
+print("L1: счётчики, уникальность, сходимость заказов и групп проверены; SRM — на шаге A1")

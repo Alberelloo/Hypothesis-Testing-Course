@@ -2,6 +2,6 @@
   "schema": "practice-review/1",
   "case": "p1-clt-delta-ecom",
   "version": 1,
-  "reviewer": "P1-02: темы билетов — 11 тем (T.md); ранее: P1-02-1a: PASS — R1 (архитектор p102-glm-spec, specs/P1-02.md §3 фаза 1), тестер T1 (reports/P1-02-1.md, F1-I1…I9) @ b27013ed; P1-03: /4 — минимальный студент (архитектор p102-glm-spec, specs/P1-03.md)",
-  "notebook_sha256": "cc2774c8ee6426198eb34b080744b30e8feaf0adbf5fec91f9f31f012f58b20b"
+  "reviewer": "P1-02: темы билетов — 11 тем (T.md); ранее: P1-02-1a: PASS — R1 (архитектор p102-glm-spec, specs/P1-02.md §3 фаза 1), тестер T1 (reports/P1-02-1.md, F1-I1…I9) @ b27013ed; P1-03: /4 — минимальный студент (архитектор p102-glm-spec, specs/P1-03.md); P1-04: новый кейс (архитектор p102-glm-spec, specs/P1-04.md)",
+  "notebook_sha256": "b7af18fd87e6ef7d5f98ae052d64749b56c132ac8488577a7a30341a74bddedb"
 }
