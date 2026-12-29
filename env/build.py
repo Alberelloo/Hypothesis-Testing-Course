@@ -11,6 +11,7 @@
 Функции: `BuildError`, `split_slides(nb)`, `build_lesson_data(nb, lesson)`,
 `build_bundle(modules, out)`. Ошибки модели — `BuildError` (называют ячейку).
 """
+import argparse
 import ast
 import base64
 import copy
@@ -1906,3 +1907,78 @@ def build_bundle(modules, out):
     }
     _write_json(env_dst / 'manifest.json', manifest)
     return manifest
+
+
+# --- P1-05-5 (I13): «Лекторий» = ноутбуки — механическая сверка артефакта с источниками ---
+
+def check_bundle(root=None, out=None):
+    """Сверяет `site_build/env/manifest.json` с ноутбуками-источниками и копиями в бандле, без сборки.
+
+    Для каждого `lessons[i]` пересчитывает sha256 источника (`<root>/<folder>/<notebook.name>`), сверяет
+    с `notebook.sha256` манифеста и с sha256 копии `notebooks/<slug>/<name>` в бандле. Ничего не пишет.
+    `root` — корень репозитория (по умолчанию корень `env/build.py`), `out` — каталог сборки (по умолчанию
+    `<root>/site_build`), манифест — `<out>/env/manifest.json`. Возвращает `(ok, rows)`: `ok` — все
+    предметы сошлись, `rows` — список словарей `{id, slug, ok, source, manifest, artifact}` с sha256
+    (None — файла нет). Нет манифеста, он битый или пустой — `ok = False`."""
+    root = Path(root).resolve() if root is not None else Path(__file__).resolve().parent.parent
+    out = Path(out).resolve() if out is not None else root / 'site_build'
+    env_dst = out / 'env'
+    manifest_path = env_dst / 'manifest.json'
+    if not manifest_path.is_file():
+        print(f'РАСХОЖДЕНИЕ: нет манифеста {manifest_path} — пересоберите: python site/build_site.py')
+        return False, []
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as e:
+        print(f'РАСХОЖДЕНИЕ: не читается манифест {manifest_path}: {e}')
+        return False, []
+    lessons = manifest.get('lessons') if isinstance(manifest, dict) else None
+    if not isinstance(lessons, list) or not lessons:
+        print(f'РАСХОЖДЕНИЕ: в манифесте {manifest_path} нет списка lessons')
+        return False, []
+    print(f'Проверка «Лекторий» = ноутбуки: {manifest_path}')
+    rows = []
+    for lesson in lessons:
+        lid = lesson.get('id') if isinstance(lesson, dict) else None
+        slug = lesson.get('slug') if isinstance(lesson, dict) else None
+        nb = lesson.get('notebook') if isinstance(lesson, dict) else None
+        nb = nb if isinstance(nb, dict) else {}
+        name = nb.get('name')
+        folder = lesson.get('folder') if isinstance(lesson, dict) else None
+        src = root / folder / name if folder and name else None
+        art = env_dst / 'notebooks' / slug / name if slug and name else None
+        sha_src = _sha256(src) if src is not None and src.is_file() else None
+        sha_art = _sha256(art) if art is not None and art.is_file() else None
+        sha_manifest = nb.get('sha256')
+        ok = bool(sha_src) and sha_src == sha_manifest == sha_art
+        rows.append({'id': lid, 'slug': slug, 'ok': ok, 'source': sha_src,
+                     'manifest': sha_manifest, 'artifact': sha_art})
+        print(f'{lid} · {slug} · {"ok" if ok else "РАСХОЖДЕНИЕ"}')
+        if not ok:
+            print(f'    источник: {sha_src or "ФАЙЛА НЕТ"} ({src})')
+            print(f'    манифест: {sha_manifest or "НЕТ sha256"}')
+            print(f'    бандл:    {sha_art or "ФАЙЛА НЕТ"} ({art})')
+    good = sum(1 for r in rows if r['ok'])
+    print(f'Итог: {good} из {len(rows)} ok' + ('' if good == len(rows) else f', расхождений {len(rows) - good}'))
+    return good == len(rows), rows
+
+
+def main(argv=None):
+    """CLI: `python env/build.py --check` — сверка артефакта с источниками (сборка — `site/build_site.py`)."""
+    parser = argparse.ArgumentParser(description='«Лекторий»: сверка site_build/env с ноутбуками-источниками')
+    parser.add_argument('--check', action='store_true',
+                        help='прочитать site_build/env/manifest.json и сверить sha256 всех предметов (без сборки)')
+    parser.add_argument('--root', default=None,
+                        help='корень репозитория (по умолчанию — корень env/build.py); нужно для тестов и чужой копии')
+    parser.add_argument('--out', default=None,
+                        help='каталог сборки (по умолчанию <root>/site_build)')
+    args = parser.parse_args(argv)
+    if not args.check:
+        parser.error('нужен --check (сборка бандла — python site/build_site.py)')
+    ok, _rows = check_bundle(args.root, args.out)
+    return 0 if ok else 1
+
+
+if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8')
+    sys.exit(main())

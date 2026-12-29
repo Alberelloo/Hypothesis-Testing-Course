@@ -137,6 +137,7 @@ course_checks({ tests: "fast" })              # сборка и тесты
 | **Пилот — не блокер** | не писать «заблокировано пилотом»; использовать реестр PPA |
 | **`plan/two-courses` и `main`** | не пушить напрямую; `plan/two-courses` — чистая база, `main` — старая версия |
 | **`build_versions.py` только в `.venv-tests`** | системный `python` (numpy 2.3.5) даёт ложный «notebook_sha256 не совпал» на p2 — проверять экспорт только в `.venv-tests` |
+| **«Лекторий» не пересобирается сам** | `site_build/env/` — производный артефакт (не коммитится): после каждой правки ноутбуков `python site/build_site.py` → `python env/build.py --check` (таблица «id · slug · ok/РАСХОЖДЕНИЕ», код 1 при расхождении, 24/24 ok) → открыть `site_build/env/read.html`. Без пересборки «Лекторий» показывает старый ноутбук (P1-05-5: л02 отставал от источника на один коммит) |
 
 ## 7. Последние коммиты
 
@@ -161,7 +162,7 @@ b1a3b9f DSH: сохранить последние мандаты с вывод�
 ## Состояние на 2026-12-24 (финал плана 10 дней)
 
 - `main` приватного репо: VIS-26 закрыт (17/17 колод, `VIS26_DEBT == {}`), VIS-29, VIS-23, VIS-24, VIS-21, README-PR закрыты; корпус: чтение 512, колода 515, ячеек 2119, меток 594, only 348, layouts 112/382/2/19, герои 19; ADR 0047 рев. 34, 0034 рев. 27; реестр 506.
-- Сайт и «Лекторий» онлайн: https://alberelloo.github.io/Design_and_Analysis_of_Experiments-AITH-2027/ и …/env/read.html (ветка gh-pages публичного AITH-2027; собирается вручную: `site/build_site.py` → `mkdocs build -f site_build/mkdocs.yml -d ../site_out` → скопировать `site_build/env` в `site_out/env` → orphan-ветка gh-pages; export: `python -m practice_kit export --out site_out/reader-export` → `site/publish_reader.py --export … --remote https://github.com/Alberelloo/Design_and_Analysis_of_Experiments-AITH-2027.git`).
+- Сайт онлайн: https://alberelloo.github.io/Design_and_Analysis_of_Experiments-AITH-2027/ — MkDocs-сборка (ветка gh-pages публичного AITH-2027; собирается вручную: `site/build_site.py` → `mkdocs build -f site_build/mkdocs.yml -d ../site_out` → orphan-ветка gh-pages; export: `python -m practice_kit export --out site_out/reader-export` → `site/publish_reader.py --export … --remote https://github.com/Alberelloo/Design_and_Analysis_of_Experiments-AITH-2027.git`). **«Лекторий» онлайн не опубликован** (P1-05-5, проверено 30.12.2026: `/env/read.html` и `/env/manifest.json` на Pages — 404; gh-pages содержит только сайт MkDocs). «Лекторий» — локальный артефакт `site_build/env/` (в git не коммитится): `python site/build_site.py` → `python env/build.py --check` (24/24 sha) → открыть `site_build/env/read.html` (статический сервер, см. `env/README.md`).
 - Pages для приватного репо недоступен по плану; .venv-site содержит mkdocs-стек (поставлен офлайн из wheelhouse).
 - Колоды: все 17 лекций `marked/draft=false`; тезисы — slides-only (`metadata.slideshow.only=true`), чтение = оригинальные ноутбуки (VIS-30); правила/стандарт — `specs/VIS-26.md`, пакетные спеки `specs/VIS-26-*.md`.
 - voice-defense — внутренние материалы в docs/design/voice-defense/ (+research/voice-agent/), не для студентов; в публичную читку не экспортируются.
