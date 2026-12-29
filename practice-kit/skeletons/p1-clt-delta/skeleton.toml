@@ -1,7 +1,7 @@
 # Каркас практики: метод, а не кейс (ADR 0043 D1). Формат — practice-kit/README.md.
 # Здесь нет ни компании, ни контекста, ни одного числа-результата: имена приходят плейсхолдерами
 # {{entities.*}} (словарь домена) и {{case.*}} (вход кейса), числа — {{n.*}} (реестр чисел эталонов).
-schema = "practice-skeleton/3"
+schema = "practice-skeleton/4"
 id = "p1-clt-delta"
 version = 1
 title = "ЦПТ, дельта-метод и доверительные интервалы: оценки, покрытие и выбор процедуры"
@@ -57,10 +57,22 @@ title = "Практика: доверительные интервалы для 
 text = "text/I.md"
 
 [[block]]
-id = "T"
-kind = "ticket"
-title = "Устный билет"
-text = "text/T.md"
+id = "DATA"
+kind = "data"
+title = "Данные"
+text = "text/DATA.md"
+
+[[block]]
+id = "TASK"
+kind = "task"
+title = "Задание"
+text = "text/TASK.md"
+
+[[block]]
+id = "CRIT"
+kind = "criteria"
+title = "Что оценивается"
+text = "text/CRIT.md"
 
 [[block]]
 id = "M-clt"
@@ -271,9 +283,3 @@ machine_checks = ["report_sections", "decision_consistent"]
 rubric = "rubrics/decide.md"
 solution = "solution/K3.py"
 check = "check/K3.py"
-
-[[block]]
-id = "SUB"
-kind = "submission"
-title = "Сдача и оценивание"
-text = "text/SUB.md"

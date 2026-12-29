@@ -192,6 +192,7 @@ class _Skeleton:
         self.used = {}                    # resolves-путь файла → id блока, который на него ссылается
         self.hours = None
         self.v3 = False                    # контракт /3 (ADR 0056); /2 — прежние правила
+        self.v4 = False                    # контракт /4 (ADR 0058); /3 — заморожен
         self.tickets = None                # разобранный tickets.toml для /3
 
     # ---- общий ход
@@ -218,6 +219,7 @@ class _Skeleton:
             self.rep.error(self.toml, f"skeleton.toml не читается как TOML: {exc}")
             return False
         self.v3 = self.doc.get("schema") == S.SCHEMA_V3
+        self.v4 = self.doc.get("schema") == S.SCHEMA_V4
         return True
 
     def _keys(self, table, allowed, required, where):
@@ -235,7 +237,7 @@ class _Skeleton:
             self.rep.error(self.root, "каталог каркаса не существует")
             return
         allowed = {"skeleton.toml", *S.MANAGED_DIRS}
-        if self.v3:
+        if self.v3 or self.v4:
             allowed |= {"tickets.toml", "assessment.md"}
         for p in sorted(self.root.iterdir()):
             if p.name not in allowed:
@@ -247,9 +249,9 @@ class _Skeleton:
     # ---- верхний уровень
     def _top(self):
         d, rep, t = self.doc, self.rep, self.toml
-        keys = S.TOP_KEYS_V3 if self.v3 else S.TOP_KEYS
+        keys = S.TOP_KEYS_V4 if self.v4 else S.TOP_KEYS_V3 if self.v3 else S.TOP_KEYS
         self._keys(d, keys, keys, "skeleton.toml")
-        expected = S.SCHEMA_V3 if self.v3 else S.SCHEMA
+        expected = S.SCHEMA_V4 if self.v4 else S.SCHEMA_V3 if self.v3 else S.SCHEMA
         if d.get("schema") != expected:
             rep.error(t, f"schema = {d.get('schema')!r}: ожидается {expected!r}")
         sid = d.get("id")
@@ -307,7 +309,7 @@ class _Skeleton:
                 rep.error(t, f"{where}: коридор пуст — lo > hi")
         if not isinstance(d.get("block"), list) or not d.get("block"):
             rep.error(t, "нет ни одного [[block]]")
-        if self.v3:
+        if self.v3 or self.v4:
             self._top_v3()
 
     def _top_v3(self):
@@ -557,7 +559,7 @@ class _Skeleton:
             if not isinstance(b, dict):
                 self.rep.error(self.toml, f"{where}: блок — не таблица")
                 continue
-            phase_keys = S.PHASE_KEYS_V3 if self.v3 else S.PHASE_KEYS
+            phase_keys = S.PHASE_KEYS_V4 if self.v4 else S.PHASE_KEYS_V3 if self.v3 else S.PHASE_KEYS
             self._keys(b, phase_keys | S.CONTENT_KEYS, frozenset(), where)
             bid = b.get("id")
             if not isinstance(bid, str) or not re.fullmatch(S.ID_RX, bid):
@@ -584,6 +586,21 @@ class _Skeleton:
     def _phase(self, b, bid):
         """Фаза practice (ENV-08 §B) или открыватель /3. Возвращает kind из закрытого множества или None."""
         where = f"block {bid!r}"
+        if self.v4:
+            self._keys(b, S.PHASE_KEYS_V4, frozenset(("id", "kind", "title", "text")), where)
+            kind = b.get("kind")
+            if kind not in S.KINDS_V4:
+                self.rep.error(self.toml, f"{where}: kind = {kind!r}; допустимы {', '.join(S.KINDS_V4)}")
+                return None
+            if kind == "case":
+                if isinstance(b.get("step"), dict):
+                    self.steps[bid] = b["step"]
+                    self._step(b["step"], bid, kind)
+                else:
+                    self.rep.error(self.toml, f"{where}: в case нет [block.step] — шаг несёт ровно один кейс")
+            elif "step" in b:
+                self.rep.error(self.toml, f"{where}: [block.step] есть только у case, не у {kind}")
+            return kind
         if self.v3:
             self._keys(b, S.PHASE_KEYS_V3, frozenset(("id", "kind", "title", "text")), where)
             kind = b.get("kind")
@@ -626,7 +643,7 @@ class _Skeleton:
         where = f"block {bid!r}"
         self._keys(b, S.CONTENT_KEYS, frozenset(("id", "role", "title", "text")), where)
         role = b.get("role")
-        allowed_roles = S.ROLES_V3 if self.v3 else S.ROLES
+        allowed_roles = S.ROLES_V4 if self.v4 else S.ROLES_V3 if self.v3 else S.ROLES
         if role not in allowed_roles:
             self.rep.error(self.toml, f"{where}: role = {role!r}; допустимы {', '.join(allowed_roles)}")
             return
@@ -763,6 +780,9 @@ class _Skeleton:
 
     # ---- фазы: порядок и минуты (ENV-08 §B, ENV-28)
     def _phases(self):
+        if self.v4:
+            self._phases_v4()
+            return
         if self.v3:
             self._phases_v3()
             return
@@ -833,6 +853,25 @@ class _Skeleton:
             for k, bid in bad:
                 self.rep.error(self.toml, f"block {bid!r}: kind {k!r} вне /3")
 
+    def _phases_v4(self):
+        """Порядок /4 (ADR 0058): brief → data → task → criteria → [method|tool]* → case+."""
+        seq = [b.get("kind") or b.get("role") for bid in self.order for b in (self.blocks[bid],)]
+        first = list(S.STUDENT_KINDS_V4)
+        if seq[:4] != first:
+            self.rep.error(self.toml, "порядок /4: первые четыре блока — " + " → ".join(first) + "; сейчас: "
+                                      + (" → ".join(seq[:4]) if seq[:4] else "блоков нет"))
+        for kind in first:
+            if seq.count(kind) != 1:
+                self.rep.error(self.toml, f"порядок /4: ровно один {kind}, сейчас {seq.count(kind)}")
+        rest = seq[4:]
+        i = 0
+        while i < len(rest) and rest[i] in S.ROLES_V4:
+            i += 1
+        tail = rest[i:]
+        if not tail or any(k != "case" for k in tail):
+            self.rep.error(self.toml, "порядок /4: после справочника и инструментов — только case (≥ 1); "
+                                      f"сейчас: {' → '.join(rest) if rest else 'пусто'}")
+
     # ---- context_blocks: только то, что кейс вправе переписать
     def _context_blocks(self):
         refs = self.doc.get("context_blocks", [])
@@ -844,7 +883,7 @@ class _Skeleton:
             if b is None:
                 self.rep.error(self.toml, f"context_blocks: {ref!r} — такого блока нет")
             elif not dot:
-                whole = "brief" if self.v3 else "intro"
+                whole = "brief" if (self.v3 or self.v4) else "intro"
                 if b.get("kind") != whole:
                     self.rep.error(self.toml, f"context_blocks: {ref!r} — целиком кейс переписывает только блок {whole}; "
                                               f"шаг — как {ref}.task или {ref}.discussion; определения, формулы, условия "
@@ -893,6 +932,12 @@ class _Skeleton:
                 if path is not None and kind in ("brief", "ticket", "submission"):
                     org_files[path.resolve()] = kind
             org_files[(self.root / "assessment.md").resolve()] = None
+        elif self.v4:
+            for bid, path in self.text_path.items():
+                kind = (self.blocks.get(bid) or {}).get("kind")
+                if path is not None and kind in S.STUDENT_KINDS_V4:
+                    org_files[path.resolve()] = kind
+            org_files[(self.root / "assessment.md").resolve()] = None
         for path in sorted(self.root.rglob("*.md")):
             try:
                 text = path.read_text(encoding="utf-8")
@@ -907,6 +952,8 @@ class _Skeleton:
                 self._placeholder(line, path, line_no)
                 if is_org:
                     self._org_placeholder(line, path, line_no, org_kind)
+                    if self.v4:
+                        self._v4_org_markers(line, path, line_no)
                 self._legacy(line, path, line_no)
             for tok, value, line_no in S.number_tokens(text):
                 if value in self.allowed:
@@ -933,6 +980,17 @@ class _Skeleton:
             elif ns == "case" and not (kind == "brief" and key == "brief"):
                 self.rep.error(path, f"плейсхолдер {{{{{ns}.{key}}}}} разрешён только как {{{{case.brief}}}} "
                                      f"в brief", line)
+
+    def _v4_org_markers(self, line, path, line_no):
+        """Текст студента /4 не говорит о процессе сдачи и не несёт структуры шагов."""
+        low = line.lower()
+        for marker in S.PROCESS_MARKERS_V4:
+            if marker in low:
+                self.rep.error(path, f"процесс/структура шагов в тексте студента: маркер «{marker}»", line_no)
+                break
+        if re.search(S.STEP_STRUCTURE_RX_V4, line):
+            self.rep.error(path, "процесс/структура шагов в тексте студента: идентификатор или заголовок шага",
+                           line_no)
 
     def _files(self):
         for sub in S.MANAGED_DIRS:
@@ -962,7 +1020,16 @@ def cli(argv=None):
     parser.add_argument("--strict", action="store_true", help="предупреждения считать ошибками")
     parser.add_argument("--json", action="store_true", help="отчёт машиночитаемым JSON")
     args = parser.parse_args(argv)
-    targets = sorted(S.skeleton_paths()) if args.all else [Path(p) for p in args.paths]
+    def _target(p):
+        # id каркаса — краткая форма пути `practice-kit/skeletons/<id>` (брифы и спеки пишут `validate p1-clt-delta`).
+        path = Path(p)
+        if not path.exists() and not path.is_absolute() and len(path.parts) == 1:
+            cand = S.SKELETON_DIR / p
+            if cand.is_dir():
+                return cand
+        return path
+
+    targets = sorted(S.skeleton_paths()) if args.all else [_target(p) for p in args.paths]
     if not targets:
         parser.error("укажите каркас или --all")
     reports = [(Path(t), validate(t)) for t in targets]

@@ -13,12 +13,18 @@ ROOT = Path(__file__).resolve().parents[2]          # корень репози�
 SCHEMA = "practice-skeleton/2"
 # Контракт /3 (ADR 0056): практика без фаз и минут — билет, кейс, сдача. /2 заморожен для П2–П7.
 SCHEMA_V3 = "practice-skeleton/3"
+# Контракт /4 (ADR 0058): минимальный студенческий ноутбук — brief → data → task → criteria,
+# эталон, проверки, справочник и инструменты — teacher-only. /3 заморожен без носителя.
+SCHEMA_V4 = "practice-skeleton/4"
 ENV_MODULE = "practice_env_source"                  # имя модуля env/practice.py в sys.modules
 
 # Фазы практики — те же kind, что metadata.practice (ENV-08 §B).
 KINDS = ("self", "warmup", "intro", "checkpoint", "wrapup")
 # Открыватели /3: brief → ticket → case × N → submission (порядок проверяет validate.py).
 KINDS_V3 = ("brief", "ticket", "case", "submission")
+# Открыватели /4: четыре общих открывателя и teacher-only case; остальное — teacher-only содержимое.
+KINDS_V4 = ("brief", "data", "task", "criteria", "case")
+STUDENT_KINDS_V4 = ("brief", "data", "task", "criteria")
 # Блоки-содержимое внутри фазы (у блока ровно одно из kind / role):
 #   method   — определения, формулы, условия применимости; LLM их не переписывает (спека ENV-34, раздел C);
 #   tool     — готовый код инструмента (функция по формуле) + тот же метод-текст; «реализуй функцию» — не шаг;
@@ -26,6 +32,17 @@ KINDS_V3 = ("brief", "ticket", "case", "submission")
 ROLES = ("method", "tool", "exercise")
 # В /3 решений в student нет: exercise запрещён, остаются только справочник и инструменты.
 ROLES_V3 = ("method", "tool")
+ROLES_V4 = ROLES_V3
+# Поле решения /4: заголовок и пустые code-ячейки, которые студент заполняет сам.
+SOLUTION_FIELD_TITLE = "# Решение"
+SOLUTION_FIELD_CELLS = 3
+# Организационные тексты /4 — только про задачу и данные; процесс сдачи и структуры шагов в них нет.
+PROCESS_MARKERS_V4 = (
+    "билет", "дедлайн", "защит", "сдач", "пересдач", "апелляц", "лог сессии", "ваш ответ", "эталон",
+    "рубрик", "не достигнут", "частично", "достигнут",
+)
+STEP_STRUCTURE_RX_V4 = r"(?m)^#{1,6}\s*Шаг\b|\bШаг\s+[A-ZА-Я]?\d+\b|\b[LAK]\d\b"
+STEP_ID_RX_V4 = STEP_STRUCTURE_RX_V4
 # Тип крупного шага (ADR 0043 D2).
 STEP_TYPES = ("data-prep", "design", "validate", "estimate", "present", "decide")
 HOURS = (1.5, 3.0)
@@ -49,6 +66,8 @@ TOP_KEYS = frozenset(("schema", "id", "version", "title", "lectures", "hours", "
 PHASE_KEYS = frozenset(("id", "kind", "minutes", "title", "text", "bank", "step"))
 TOP_KEYS_V3 = TOP_KEYS | {"ticket_lecture", "ticket_order", "tickets", "assessment"}
 PHASE_KEYS_V3 = frozenset(("id", "kind", "title", "text", "step"))     # без minutes и bank
+TOP_KEYS_V4 = TOP_KEYS_V3
+PHASE_KEYS_V4 = PHASE_KEYS_V3
 # Порядок билета и разбора предыдущего кейса (ADR 0051 D1). П1 — ticket-first: предыдущего кейса нет.
 TICKET_ORDERS = ("ticket-first", "review-then-ticket", "ticket-then-review")
 TICKET_COUNT = 30                                              # ADR 0051 D4

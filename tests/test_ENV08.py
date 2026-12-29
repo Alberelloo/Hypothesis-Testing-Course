@@ -840,3 +840,78 @@ def test_ENV73_student_executes_to_first_checkpoint(tmp_path):
     proc = subprocess.run([sys.executable, "-I", str(script)], cwd=handout_dir, capture_output=True)
     assert proc.returncode == 0, proc.stderr.decode(errors="replace")[-2000:]
     assert b"Traceback" not in proc.stderr
+
+
+# ---------------------------------------------------------------- P1-03 (ADR 0058): синтетика /3 и /4
+
+def _synthetic_v3_notebook():
+    """Синтетический /3: brief, ticket, преамбула, case, solution, check, рубрика, разбор, submission."""
+    return {"cells": [
+        _md("# I", practice={"id": "I", "title": "Постановка", "kind": "brief"}),
+        _md("# T", practice={"id": "T", "title": "Билет", "kind": "ticket"}),
+        _code("x = 1", practice={"role": "task"}, tags=["tool"]),
+        _md("# L1", practice={"id": "L1", "title": "Шаг", "kind": "case"}),
+        _code("solution = 1", practice={"role": "solution"}),
+        _code("check = 1", practice={"role": "check"}),
+        _md("рубрика", practice={"role": "discussion"}),
+        _md("разбор", practice={"role": "discussion"}),
+        _md("# SUB", practice={"id": "SUB", "title": "Сдача", "kind": "submission"}),
+    ]}
+
+
+def _synthetic_v4_notebook():
+    """Синтетический /4: 4 общих открывателя, преамбула, method, case + 4 teacher-only ячейки."""
+    return {"cells": [
+        _md("# I", practice={"id": "I", "title": "Постановка", "kind": "brief"}),
+        _md("# DATA", practice={"id": "DATA", "title": "Данные", "kind": "data"}),
+        _md("# TASK", practice={"id": "TASK", "title": "Задание", "kind": "task"}),
+        _md("# CRIT", practice={"id": "CRIT", "title": "Критерии", "kind": "criteria"}),
+        _code("print(1)", practice={"role": "tool"}, tags=["tool"]),
+        _md("# M", practice={"id": "M", "role": "method", "title": "Справка"}, tags=["method"]),
+        _md("# L1", practice={"id": "L1", "title": "Модуль", "kind": "case"}),
+        _code("x = 1", practice={"role": "solution"}, tags=["solution"]),
+        _code("y = 2", practice={"role": "check"}, tags=["check"]),
+        _md("<details>рубрика</details>", practice={"role": "discussion"}),
+        _md("<details>разбор</details>", practice={"role": "discussion"}),
+    ]}
+
+
+def test_P1_03_synthetic_v3_stays_alive():
+    """P3-I13: /3 заморожен, но жив: analyze → /3, student = 5 teacher-ячеек + 2 заглушки на case."""
+    nb = _synthetic_v3_notebook()
+    info = practice.analyze_practice(nb)
+    assert info["schema"] == "practice-skeleton/3"
+    assert [p["kind"] for p in info["plan"]] == ["brief", "ticket", "case", "submission"]
+    assert info["removed"] == [4, 5, 6, 7]
+    student, report = practice.student_notebook(nb)
+    placeholders = [c for c in student["cells"]
+                    if "placeholder" in ((c.get("metadata") or {}).get("tags") or [])]
+    assert len(placeholders) == 2 and len(student["cells"]) == 7
+    kept = [c for c in student["cells"] if c not in placeholders]
+    assert len(kept) == 5
+    assert [c["metadata"]["practice"].get("kind") for c in kept] == [
+        "brief", "ticket", None, "case", "submission"]
+    assert report["schema"] == "practice-skeleton/3"
+    assert [c["id"] for c in placeholders] == ["stub-L1-code", "stub-L1-answer"]
+
+
+def test_P1_03_synthetic_v4_gives_eight_cells():
+    """P3-I13: синтетический /4 → analyze /4, student = 8 ячеек: 4 открывателя + поле решения из 4 ячеек."""
+    nb = _synthetic_v4_notebook()
+    info = practice.analyze_practice(nb)
+    assert info["schema"] == "practice-skeleton/4"
+    assert info["removed"] == list(range(4, 11))
+    assert [p["kind"] for p in info["plan"]] == ["brief", "data", "task", "criteria", "case"]
+    student, report = practice.student_notebook(nb)
+    assert len(student["cells"]) == 8
+    assert report["schema"] == "practice-skeleton/4"
+    assert report["inserted"] == ["stub-solution-title", "stub-solution-1",
+                                  "stub-solution-2", "stub-solution-3"]
+    assert [c["metadata"]["practice"].get("kind") for c in student["cells"][:4]] == [
+        "brief", "data", "task", "criteria"]
+    assert [c["id"] for c in student["cells"][4:]] == report["inserted"]
+    assert all(c["metadata"]["practice"] == {"role": "task", "field": "solution"}
+               for c in student["cells"][4:])
+    # студент после проекции сам проходит analyze_practice (/4), его поле решения не вырезается
+    s_info = practice.analyze_practice(student)
+    assert s_info["schema"] == "practice-skeleton/4" and s_info["removed"] == []

@@ -34,6 +34,11 @@ KINDS = ('self', 'warmup', 'intro', 'checkpoint', 'wrapup')
 ROLES = ('task', 'starter', 'solution', 'check', 'discussion')
 # Контракт practice-skeleton/3 (ADR 0056): brief → ticket → case × N → submission, без минут.
 KINDS_V3 = ('brief', 'ticket', 'case', 'submission')
+# Контракт practice-skeleton/4 (ADR 0058): краткий студенческий ноутбук и teacher-only эталон.
+KINDS_V4 = ('brief', 'data', 'task', 'criteria', 'case')
+STUDENT_KINDS_V4 = ('brief', 'data', 'task', 'criteria')
+SOLUTION_FIELD_TITLE = '# Решение'
+SOLUTION_FIELD_CELLS = 3
 # Роли ячеек /3: решение, проверка и разбор teacher-only; task — открыватель/справочник/заглушка.
 ROLES_V3 = ('task', 'starter', 'solution', 'check', 'discussion')
 
@@ -154,6 +159,11 @@ def analyze_practice(nb):
       }
     """
     cells = nb['cells']
+    # /4 узнаётся по kind, которых нет в /3 (data/task/criteria): brief и case общие для обоих контрактов.
+    for cell in cells:
+        p = (cell.get('metadata') or {}).get('practice')
+        if isinstance(p, dict) and p.get('kind') in STUDENT_KINDS_V4[1:]:
+            return _analyze_practice_v4(nb)
     for cell in cells:
         p = (cell.get('metadata') or {}).get('practice')
         if isinstance(p, dict) and p.get('kind') in KINDS_V3:
@@ -397,6 +407,111 @@ def _analyze_practice_v3(nb):
             'cell_prole': cell_prole, 'removed': removed}
 
 
+_V4_TEACHER_ROLES = ('solution', 'check', 'discussion', 'method', 'tool')
+
+
+def _eff_role_v4(cell, role):
+    """Роль ячейки /4: тег solution/check/discussion равнозначен роли, method/tool — как объявлены."""
+    return _eff_role_v3(cell, role)
+
+
+def _is_solution_field(cell):
+    """Ячейка поля решения /4: metadata.practice.field == 'solution' (заголовок и пустые code-ячейки)."""
+    p = (cell.get('metadata') or {}).get('practice')
+    return isinstance(p, dict) and p.get('field') == 'solution'
+
+
+def _analyze_practice_v4(nb):
+    """Разметка practice-skeleton/4 (ADR 0058): четыре общих открывателя, остальное — teacher-only.
+
+    Ячейки 0–3 — markdown-открыватели brief → data → task → criteria (kind без role, без minutes/bank).
+    После них: teacher-only (kind=case, role/tag solution/check/discussion, role method/tool) — `removed`;
+    поле решения студента (`field == 'solution'`) и произвольные студенческие ячейки остаются.
+    Возвращает plan открывателей, карты фаз/ролей и removed; без total/stages.
+    """
+    cells = nb['cells']
+    n = len(cells)
+    if n < 4:
+        raise BuildError('в /4 меньше четырёх открывателей: нужны brief → data → task → criteria', cell=0)
+    plan = []
+    cell_phase = [None] * n
+    cell_prole = [None] * n
+    ids = set()
+    current = None
+    for i, expected in enumerate(STUDENT_KINDS_V4):
+        cell = cells[i]
+        p = (cell.get('metadata') or {}).get('practice')
+        if not isinstance(p, dict) or 'kind' not in p:
+            raise BuildError(f'порядок /4: ячейка {i} — не открыватель {expected}', cell=i)
+        if 'role' in p:
+            raise BuildError('открыватель не должен иметь role', cell=i)
+        if cell.get('cell_type') != 'markdown':
+            raise BuildError('открыватель не markdown', cell=i)
+        if p.get('kind') != expected:
+            raise BuildError(f'порядок /4: ячейка {i} — kind {p.get("kind")!r}, ожидается {expected!r}', cell=i)
+        for k in ('id', 'title'):
+            if k not in p:
+                raise BuildError(f'открыватель без ключа {k}', cell=i)
+        for k in ('minutes', 'bank'):
+            if k in p:
+                raise BuildError(f'у открывателя /4 поле {k} запрещено', cell=i)
+        if not isinstance(p['id'], str) or not ID_RX.match(p['id']):
+            raise BuildError(f'id {p["id"]!r} вне {ID_RX.pattern}', cell=i)
+        if p['id'] in ids:
+            raise BuildError('id открывателей не уникальны', cell=i)
+        ids.add(p['id'])
+        if not isinstance(p['title'], str) or not p['title'].strip():
+            raise BuildError('title открывателя пуст', cell=i)
+        if KEY_RX.search(''.join(cell.get('source', []))):
+            raise BuildError(f'чтение ключа в открывателе {expected}', cell=i)
+        plan.append({'id': p['id'], 'title': p['title'], 'kind': expected, 'cells': [i]})
+        cell_phase[i] = p['id']
+        current = p['id']
+    removed = []
+    for i in range(4, n):
+        cell = cells[i]
+        p = (cell.get('metadata') or {}).get('practice')
+        if p is not None and not isinstance(p, dict):
+            raise BuildError('metadata.practice не словарь', cell=i)
+        if isinstance(p, dict) and 'kind' in p:
+            if p.get('kind') != 'case':
+                raise BuildError(f'порядок /4: после открывателей допустим только case, а не {p.get("kind")!r}', cell=i)
+            if 'role' in p:
+                raise BuildError('открыватель не должен иметь role', cell=i)
+            if cell.get('cell_type') != 'markdown':
+                raise BuildError('открыватель не markdown', cell=i)
+            for k in ('id', 'title'):
+                if k not in p:
+                    raise BuildError(f'открыватель без ключа {k}', cell=i)
+            for k in ('minutes', 'bank'):
+                if k in p:
+                    raise BuildError(f'у открывателя /4 поле {k} запрещено', cell=i)
+            if not isinstance(p['id'], str) or not ID_RX.match(p['id']):
+                raise BuildError(f'id {p["id"]!r} вне {ID_RX.pattern}', cell=i)
+            if p['id'] in ids:
+                raise BuildError('id открывателей не уникальны', cell=i)
+            ids.add(p['id'])
+            if not isinstance(p['title'], str) or not p['title'].strip():
+                raise BuildError('title открывателя пуст', cell=i)
+            plan.append({'id': p['id'], 'title': p['title'], 'kind': 'case', 'cells': [i]})
+            cell_phase[i] = p['id']
+            current = p['id']
+            removed.append(i)
+            continue
+        role = _eff_role_v4(cell, p.get('role') if isinstance(p, dict) else None)
+        cell_phase[i] = current or 'student'
+        cell_prole[i] = role
+        if role in _V4_TEACHER_ROLES:
+            removed.append(i)
+            continue
+        # студенческое поле решения и собственные ячейки студента остаются
+        if cell.get('cell_type') == 'code' and role in ('task', 'starter') \
+                and KEY_RX.search(''.join(cell.get('source', []))):
+            raise BuildError(f'чтение ключа в {role}-ячейке', cell=i)
+    return {'schema': 'practice-skeleton/4', 'plan': plan, 'cell_phase': cell_phase,
+            'cell_prole': cell_prole, 'removed': sorted(removed)}
+
+
 def _inserted_cells(k):
     """Две ячейки-заготовки для точки k (spec C.2): code `work-<K>` и markdown `answer-<K>`."""
     work = {
@@ -477,6 +592,39 @@ def student_notebook(nb, key_dir=None):
                     work, answer = _inserted_cells_v3(ph['id'], ph['title'])
                     student_cells.extend([work, answer])
                     report['inserted'].extend([work['id'], answer['id']])
+        student = {
+            'cells': student_cells,
+            'metadata': json.loads(json.dumps(nb.get('metadata', {}))),
+            'nbformat': nb.get('nbformat'),
+            'nbformat_minor': nb.get('nbformat_minor'),
+        }
+        return student, report
+
+    if analysis.get('schema') == 'practice-skeleton/4':
+        student_cells = []
+        report = {'schema': 'practice-skeleton/4', 'removed': list(analysis['removed']), 'inserted': []}
+        for i, cell in enumerate(cells):
+            if i not in removed:
+                student_cells.append(json.loads(json.dumps(cell)))
+        title = {
+            'cell_type': 'markdown',
+            'metadata': {'practice': {'role': 'task', 'field': 'solution'}, 'tags': ['placeholder']},
+            'source': SOLUTION_FIELD_TITLE + '\n',
+            'id': 'stub-solution-title',
+        }
+        student_cells.append(title)
+        report['inserted'].append(title['id'])
+        for k in range(1, SOLUTION_FIELD_CELLS + 1):
+            stub = {
+                'cell_type': 'code',
+                'execution_count': None,
+                'metadata': {'practice': {'role': 'task', 'field': 'solution'}, 'tags': ['placeholder']},
+                'outputs': [],
+                'source': '',
+                'id': f'stub-solution-{k}',
+            }
+            student_cells.append(stub)
+            report['inserted'].append(stub['id'])
         student = {
             'cells': student_cells,
             'metadata': json.loads(json.dumps(nb.get('metadata', {}))),
@@ -719,7 +867,7 @@ def _answer_marker(cell):
 
 def _check_leaks(nb, analysis, key_dir=None):
     """C.1: нарушение → BuildError (файл, ячейка, число/признак). Пусто → None."""
-    if analysis.get('schema') == 'practice-skeleton/3':
+    if analysis.get('schema') in ('practice-skeleton/3', 'practice-skeleton/4'):
         return _check_leaks_v3(nb, analysis, key_dir)
     cells = nb['cells']
     removed = set(analysis['removed'])

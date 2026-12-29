@@ -1,12 +1,12 @@
-"""P1-02, фаза 1A: канонический baseline v2 сборки П1 после A1–A3 (только константы, без логики).
+"""P1-02, фаза 1A: канонический baseline v3 сборки П1 после P1-03 (практика на `practice-skeleton/4`).
 
-Заполнено кодерам A одной сборкой без `--seed` на коммите фазы 1A
-(`build p1-clt-delta-ecom --reviewer … --out practice-kit/out/p1-02-v2-canonical-a`);
-тестер T1 независимо пересобирает каноническую сборку и сверяет эти константы (TC1-6, F1-I2).
+Заполнено одной канонической сборкой без `--seed` после P1-03 (`build p1-clt-delta-ecom --reviewer "P1-03: /4"
+--out practice-kit/out/p1-03-canonical`); тестер независимо пересобирает каноническую сборку и сверяет
+эти константы (TC1-6, F1-I2).
 Поздние фазы импортируют их как источник правды (F2-I6 и др.).
 """
-CANONICAL_TEACHER_NB_SHA256 = "b19fbf3fbdca7a954c3be5d254868b0a344e7491eb770303236fc91391af21c4"
-CANONICAL_STUDENT_NB_SHA256 = "a93181b906945b14cf23b7076162c28fa3682b59770a23d7c3cb371ec208fce4"
-CANONICAL_NUMBERS_SHA256 = "d0e08dc4f0e6f13d9cbe003a578776b2473e4e955f73dfbda5a2fea026108dfb"
+CANONICAL_TEACHER_NB_SHA256 = "4f823503ac5d072d1890e902976adf3747576b57300831959a5257e75c34a9fd"
+CANONICAL_STUDENT_NB_SHA256 = "d2966d07e8430cbf437c53be19b75a8666f3f532e69e0c61ef348eaacdbe4c9f"
+CANONICAL_NUMBERS_SHA256 = "92ba0de90a8cd274062e5389d6a9e7f77380a870b8503fecbf999f347fd4605d"
 CANONICAL_SEED = 5100
 SEED_FREE_START = 5103

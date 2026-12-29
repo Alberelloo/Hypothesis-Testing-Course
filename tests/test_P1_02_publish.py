@@ -46,8 +46,8 @@ STUDENT_URL = "https://github.com/Alberelloo/Design_and_Analysis_of_Experiments-
 def make_ci_export(base: Path) -> Path:
     """Минимальное CI-дерево по образцу `_fake_versions_tree` (без импорта теста).
 
-    p1 — /3 с каноническим student-ноутбуком (тот же sha, что пишет FakeBuilder),
-    p2–p7 — /2. Этого достаточно `_check_outputs`/`_check_v3_practice`.
+    p1 — /4 с каноническим student-ноутбуком (тот же sha, что пишет FakeBuilder),
+    p2–p7 — /2. Этого достаточно `_check_outputs`/`_check_v4_practice`.
     """
     base = Path(base)
     if base.exists():
@@ -71,17 +71,17 @@ def make_ci_export(base: Path) -> Path:
         (part / "teacher").mkdir()
         if number == 1:
             (part / "student" / "practice.ipynb").write_bytes(FB._NB_BYTES)
-            cells = (
-                [{"cell_type": "markdown", "metadata": {"practice": {"kind": "case"}}, "source": "case"}]
-                * 5
-                + [{"cell_type": "markdown", "metadata": {"practice": {"role": "solution"}}, "source": "sol"}]
-                * 5
-            )
+            student_cells = json.loads(FB._NB_BYTES)["cells"]
+            cells = json.loads(json.dumps(student_cells[:4])) + [
+                {"cell_type": "markdown", "metadata": {"practice": {"kind": "case"}}, "source": "case"},
+                {"cell_type": "code", "metadata": {"practice": {"role": "solution"}, "tags": ["solution"]},
+                 "source": "sol"},
+            ]
             (part / "teacher" / "practice.ipynb").write_text(
                 json.dumps({"cells": cells}), encoding="utf-8"
             )
             (part / "teacher" / "manifest.json").write_text(
-                json.dumps({"skeleton": {"schema": "practice-skeleton/3"}}), encoding="utf-8"
+                json.dumps({"skeleton": {"schema": "practice-skeleton/4"}}), encoding="utf-8"
             )
             (part / "teacher" / "tickets.md").write_text("ok\n", encoding="utf-8")
             (part / "teacher" / "assessment.md").write_text("ok\n", encoding="utf-8")

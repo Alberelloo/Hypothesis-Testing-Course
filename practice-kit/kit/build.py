@@ -328,6 +328,8 @@ def _same(a, b):
 def assemble(ctx, blocks):
     """Ячейки ноутбука по порядку блоков каркаса; markdown — с плейсхолдерами (подстановка после исполнения)."""
     skel, skel_dir = ctx["skel"], ctx["skel_dir"]
+    if skel.get("schema") == S.SCHEMA_V4:
+        return _assemble_v4(ctx, blocks)
     if skel.get("schema") == S.SCHEMA_V3:
         return _assemble_v3(ctx, blocks)
     cells = []
@@ -451,6 +453,76 @@ def _assemble_v3(ctx, blocks):
     cells.insert(ticket_at, {"cell_type": "code", "id": "", "execution_count": None, "outputs": [],
                              "metadata": {"practice": {"role": "task"}, "tags": ["tool"]},
                              "source": PREAMBLE_HEAD + tools.strip("\n") + PREAMBLE_TAIL})
+    for i, cell in enumerate(cells):
+        cell["id"] = f"cell-{i:03d}"
+    return cells
+
+
+def _assemble_v4(ctx, blocks):
+    """Ячейки practice-skeleton/4 (ADR 0058).
+
+    Первые четыре открывателя — общие для студента и учителя (brief → data → task → criteria):
+    короткие markdown-ячейки без кода. Дальше teacher-only: преамбула инструментов и реестра,
+    справочник и инструменты (method/tool), затем case × N с эталоном, проверкой, рубрикой модуля и разбором.
+    """
+    skel, skel_dir = ctx["skel"], ctx["skel_dir"]
+    cells = []
+
+    def md(source, practice, extra=None):
+        cell = {"cell_type": "markdown", "id": "", "metadata": {"practice": practice}, "source": source}
+        if extra:
+            cell["metadata"].update(extra)
+        cells.append(cell)
+
+    def code(source, practice, extra=None):
+        cell = {"cell_type": "code", "id": "", "metadata": {"practice": practice}, "execution_count": None,
+                "outputs": [], "source": source}
+        if extra:
+            cell["metadata"].update(extra)
+        cells.append(cell)
+
+    def read(ref):
+        return (skel_dir / ref).read_text(encoding="utf-8")
+
+    def rubric(block):
+        text = read(block["step"]["rubric"])
+        md(f'<details>\n<summary>Рубрика модуля</summary>\n\n{text.strip()}\n\n</details>', {"role": "discussion"})
+
+    def step_files(block):
+        solution = _strip_docstring(read(block["step"]["solution"]))
+        check = _strip_docstring(read(block["step"]["check"]))
+        return solution, check
+
+    preamble_done = False
+    for block in skel["block"]:
+        if "kind" in block:
+            kind = block["kind"]
+            meta = {"id": block["id"], "title": block["title"], "kind": kind}
+            text = read(block["text"]).strip()
+            if kind in S.STUDENT_KINDS_V4:
+                md(text, meta)
+            elif kind == "case":
+                task_llm = blocks.get(f"{block['id']}.task", "")
+                md(f"{text}\n\n{task_llm}".strip(), meta)
+                solution, check = step_files(block)
+                code(f"# @title Решение (нажмите, чтобы раскрыть)\n{solution}", {"role": "solution"},
+                     {"tags": ["solution"], "cellView": "form", "jupyter": {"source_hidden": True}})
+                code(check, {"role": "check"}, {"tags": ["check"]})
+                rubric(block)
+                md(f'<details>\n<summary>Разбор</summary>\n\n{blocks.get(block["id"] + ".discussion", "")}\n\n</details>',
+                   {"role": "discussion"})
+            else:
+                raise BuildError(f"блок {block['id']!r}: kind {kind!r} вне {S.KINDS_V4}")
+        elif block.get("role") in ("method", "tool"):
+            if not preamble_done:
+                tools = (KIT / ctx["domain"]["dgp"]["path"]).with_name("tools.py").read_text(encoding="utf-8")
+                code(PREAMBLE_HEAD + tools.strip("\n") + PREAMBLE_TAIL, {"role": "tool"}, {"tags": ["tool"]})
+                preamble_done = True
+            role = block["role"]
+            md(read(block["text"]).strip(), {"id": block["id"], "role": role, "title": block["title"]},
+               {"tags": [role]})
+        else:
+            raise BuildError(f"блок {block.get('id')!r}: в /4 допустимы открыватели и method/tool")
     for i, cell in enumerate(cells):
         cell["id"] = f"cell-{i:03d}"
     return cells
@@ -746,7 +818,7 @@ def build(case_ref, out=None, reviewer="", seed=None):
     _write(out_dir / "rubrics.md", "\n\n".join(
         f"## {b['title']}\n\n{(inp['skel_dir'] / b['step']['rubric']).read_text(encoding='utf-8').strip()}"
         for b in step_of.values()) + "\n")
-    if skel.get("schema") == S.SCHEMA_V3:
+    if skel.get("schema") in (S.SCHEMA_V3, S.SCHEMA_V4):
         tickets_src = inp["skel_dir"] / skel["tickets"]
         assessment_src = inp["skel_dir"] / skel["assessment"]
         _write(out_dir / "tickets.toml", tickets_src.read_bytes())

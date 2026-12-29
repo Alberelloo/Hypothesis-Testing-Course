@@ -102,21 +102,37 @@ def test_env127_schema_matches_env08():
     assert S.KINDS_V3 == tuple(env.KINDS_V3)
     assert S.ROLES_V3 == ("method", "tool")
     assert (S.TICKETS_SCHEMA, S.TICKET_COUNT, S.TICKET_ANCHORS) == ("practice-tickets/2", 30, (0, 5, 10))
+    # P1-03 (ADR 0058): /4 — паритет констант с env/practice.py; /2 и /3 заморожены
+    assert S.SCHEMA_V4 == "practice-skeleton/4"
+    assert S.KINDS_V4 == tuple(env.KINDS_V4) == ("brief", "data", "task", "criteria", "case")
+    assert S.STUDENT_KINDS_V4 == tuple(env.STUDENT_KINDS_V4) == ("brief", "data", "task", "criteria")
+    assert S.ROLES_V4 == S.ROLES_V3 == ("method", "tool")
+    assert S.TOP_KEYS_V4 == S.TOP_KEYS_V3 and S.PHASE_KEYS_V4 == S.PHASE_KEYS_V3
+    assert S.SOLUTION_FIELD_TITLE == "# Решение" and S.SOLUTION_FIELD_CELLS == 3
 
 
 def test_p1_01_v3_org_texts_numbers_only_closed_set():
-    """P1-01: в /3-каркасах организационные тексты не содержат чисел вне allowed ∪ ORG_CONSTANTS."""
+    """P1-03: в /4-каркасах организационные тексты не содержат чисел вне allowed ∪ ORG_CONSTANTS.
+
+    /3 заморожен без носителя: его оргтексты остаются в синтетических тестах env, а единственный
+    реальный каркас П1 теперь /4.
+    """
     import tomllib
-    found = 0
+    found_v3 = found_v4 = 0
     for path in S.skeleton_paths():
         doc = tomllib.loads(path.read_text(encoding="utf-8"))
-        if doc.get("schema") != S.SCHEMA_V3:
+        if doc.get("schema") == S.SCHEMA_V3:
+            found_v3 += 1
+            org_kinds = ("brief", "ticket", "submission")
+        elif doc.get("schema") == S.SCHEMA_V4:
+            found_v4 += 1
+            org_kinds = tuple(S.STUDENT_KINDS_V4)
+        else:
             continue
-        found += 1
         root = path.parent
         allowed = {float(x) for x in doc["allowed_constants"]}
         org = set(S.ORG_CONSTANTS)
-        for bid, block in ((b["id"], b) for b in doc["block"] if b.get("kind") in ("brief", "ticket", "submission")):
+        for bid, block in ((b["id"], b) for b in doc["block"] if b.get("kind") in org_kinds):
             text = (root / block["text"]).read_text(encoding="utf-8")
             for tok, value, _line in S.number_tokens(text):
                 assert value in allowed or tok in org, (path, bid, tok)
@@ -125,7 +141,8 @@ def test_p1_01_v3_org_texts_numbers_only_closed_set():
         if assess.is_file():
             for tok, value, _line in S.number_tokens(assess.read_text(encoding="utf-8")):
                 assert value in allowed or tok in org, (path, "assessment", tok)
-    assert found == 1, "на этом этапе /3 — только П1"
+    assert found_v3 == 0, "/3 заморожен без носителя: реальных /3-каркасов нет"
+    assert found_v4 == 1, "на этом этапе /4 — только П1"
 
 
 def test_env127_tokenizer_is_env08():

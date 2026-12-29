@@ -150,7 +150,7 @@ def _assemble_teacher(reader: Path, builds: dict[str, Path], teacher: Path) -> N
         slug = "p" + lesson.removeprefix("П").lower()
         build = builds[f"{case}@{version}"]
         manifest = json.loads((build / "manifest.json").read_text(encoding="utf-8"))
-        if manifest.get("skeleton", {}).get("schema") == "practice-skeleton/3":
+        if manifest.get("skeleton", {}).get("schema") in ("practice-skeleton/3", "practice-skeleton/4"):
             shutil.copy2(build / "tickets.toml", teacher / "tickets" / f"{slug}.toml")
 
 
@@ -206,8 +206,11 @@ def _check_outputs(
         if not (base / "student" / "practice.ipynb").is_file() or not (base / "teacher" / "practice.ipynb").is_file():
             raise SystemExit(f"{base}: нет student/teacher practice.ipynb")
         manifest = json.loads((base / "teacher" / "manifest.json").read_text(encoding="utf-8"))
-        if manifest.get("skeleton", {}).get("schema") == "practice-skeleton/3":
+        schema = manifest.get("skeleton", {}).get("schema")
+        if schema == "practice-skeleton/3":
             _check_v3_practice(name, base, student, teacher)
+        elif schema == "practice-skeleton/4":
+            _check_v4_practice(name, base, student, teacher)
 
     for p in teacher.rglob("student"):
         if p.is_dir() and any(p.rglob("truth*")):
@@ -257,6 +260,97 @@ def _check_v3_practice(name: str, base: Path, student: Path, teacher: Path) -> N
     for fname in ("tickets.md", "assessment.md"):
         if not (base / "teacher" / fname).is_file():
             raise SystemExit(f"{base}/teacher/{fname}: нет файла комплекта /3")
+
+
+def _cell_src(cell: dict) -> str:
+    src = cell.get("source") or ""
+    return src if isinstance(src, str) else "".join(src)
+
+
+def _check_v4_practice(name: str, base: Path, student: Path, teacher: Path) -> None:
+    """Предохранители /4 (ADR 0058): минимальный студент — 8 ячеек без кода и процесса.
+
+    Teacher: открыватели [0..3] побайтно равны студенту; solution-ячеек столько же, сколько case-открывателей;
+    банк билетов 30 записей; tickets.md и assessment.md на месте.
+    """
+    import re
+
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from practice_kit import schema as S
+
+    sp = json.loads((base / "student" / "practice.ipynb").read_text(encoding="utf-8"))
+    cells = sp.get("cells", [])
+    if len(cells) != 8:
+        raise SystemExit(f"{base}/student: в /4 студенте ячеек {len(cells)}, а нужно ровно 8")
+    for i, kind in enumerate(S.STUDENT_KINDS_V4):
+        cell = cells[i]
+        practice = (cell.get("metadata") or {}).get("practice") or {}
+        if cell.get("cell_type") != "markdown" or practice.get("kind") != kind or "role" in practice:
+            raise SystemExit(f"{base}/student: ячейка {i} — не открыватель {kind} /4")
+    title = cells[4]
+    title_practice = (title.get("metadata") or {}).get("practice") or {}
+    if (title.get("cell_type") != "markdown" or _cell_src(title) != S.SOLUTION_FIELD_TITLE + "\n"
+            or title_practice.get("role") != "task" or title_practice.get("field") != "solution"
+            or (title.get("metadata") or {}).get("tags") != ["placeholder"]):
+        raise SystemExit(f"{base}/student: ячейка 4 — не заголовок поля решения «{S.SOLUTION_FIELD_TITLE}»")
+    for i in range(5, 8):
+        cell = cells[i]
+        practice = (cell.get("metadata") or {}).get("practice") or {}
+        if (cell.get("cell_type") != "code" or _cell_src(cell) != ""
+                or practice.get("role") != "task" or practice.get("field") != "solution"
+                or (cell.get("metadata") or {}).get("tags") != ["placeholder"]):
+            raise SystemExit(f"{base}/student: ячейка {i} — не пустая code-заготовка поля решения /4")
+
+    needles = ("Разбор эталона", "Рубрика шага", "РАБОТА ГРУППЫ", "Ответ группы", "Достигнут",
+               "Устный билет", "Сдача и оценивание", "truth")
+    for cell in cells:
+        practice = (cell.get("metadata") or {}).get("practice") or {}
+        tags = (cell.get("metadata") or {}).get("tags") or []
+        if practice.get("role") in ("solution", "check", "discussion") \
+                or any(t in ("solution", "check", "discussion") for t in tags):
+            raise SystemExit(f"{base}/student: ячейка с ролью/тегом эталона {cell.get('id')}")
+        text = _cell_src(cell)
+        for needle in needles:
+            if needle in text:
+                raise SystemExit(f"{base}/student: в student-ноутбуке строка «{needle}»")
+        low = text.lower()
+        for marker in S.PROCESS_MARKERS_V4:
+            if marker in low:
+                raise SystemExit(f"{base}/student: в student-ноутбуке маркер процесса «{marker}»")
+        if re.search(S.STEP_STRUCTURE_RX_V4, text):
+            raise SystemExit(f"{base}/student: в student-ноутбуке структура шагов")
+        if cell.get("cell_type") == "markdown":
+            stripped = re.sub(r"`[^`]*`", "", text)
+            stripped = re.sub(r"\{\{[^{}]*\}\}", "", stripped)
+            if re.search(r"\d", stripped):
+                raise SystemExit(f"{base}/student: в markdown-ячейке {cell.get('id')} цифра вне кода")
+
+    tp = json.loads((base / "teacher" / "practice.ipynb").read_text(encoding="utf-8"))
+    tcells = tp.get("cells", [])
+    if len(tcells) < 4:
+        raise SystemExit(f"{base}/teacher: в ноутбуке /4 меньше четырёх открывателей")
+    for i in range(4):
+        if _cell_src(tcells[i]) != _cell_src(cells[i]):
+            raise SystemExit(f"{base}/teacher: ячейка {i} не совпадает с student[0..3] побайтно")
+    cases = sum(1 for cell in tcells
+                if ((cell.get("metadata") or {}).get("practice") or {}).get("kind") == "case")
+    if cases < 1:
+        raise SystemExit(f"{base}/teacher: нет ни одного case-открывателя")
+    solutions = sum(1 for cell in tcells
+                    if ((cell.get("metadata") or {}).get("practice") or {}).get("role") == "solution"
+                    or "solution" in ((cell.get("metadata") or {}).get("tags") or []))
+    if solutions != cases:
+        raise SystemExit(f"{base}/teacher: solution-ячеек {solutions}, а case-открывателей {cases}")
+    tfile = teacher / "tickets" / f"{name}.toml"
+    if not tfile.is_file():
+        raise SystemExit(f"{tfile}: нет банка билетов /4")
+    bank = tomllib.loads(tfile.read_text(encoding="utf-8"))
+    if not isinstance(bank.get("ticket"), list) or len(bank["ticket"]) != 30:
+        raise SystemExit(f"{tfile}: записей {len(bank.get('ticket') or [])}, а нужно 30")
+    for fname in ("tickets.md", "assessment.md"):
+        if not (base / "teacher" / fname).is_file():
+            raise SystemExit(f"{base}/teacher/{fname}: нет файла комплекта /4")
 
 
 class PersonalReport(NamedTuple):
