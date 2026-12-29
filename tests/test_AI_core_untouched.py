@@ -635,6 +635,8 @@ def core_files_errors(base: str, head: Path, keys=CORE_KEYS, indent: bool = True
                     continue   # ENV-56a: состояние следующего звена цепочки (П1/README.md после ENV-37d)
                 if _pinned60_lesson_file_ok(key, path[len(folder) + 1:], _head_bytes(head, path)):
                     continue   # ENV-60: состояние звена ENV-60 (README.md занятий ядра после ENV-56a / базы)
+                if _pinned_p104_lesson_file_ok(key, path[len(folder) + 1:], _head_bytes(head, path)):
+                    continue   # P1-04-1: README л02 — строка о практике П1 (следующее звено после ENV-60)
                 if _pinned37b_file_rec(key, path[len(folder) + 1:]) is not None:
                     errors += _pinned37b_file_errors(key, folder, path, _head_bytes(head, path))
                 elif _pinned37c_file_rec(key, path[len(folder) + 1:]) is not None:
@@ -2656,6 +2658,8 @@ def _pinned60_layer_errors(base: str, head: Path = REPO, later_from: str = LATER
             if (key, rel) == ("01", "README.md") and _pinned_l0101_file_rec("01", "README.md") is not None \
                     and _sha256(data) == _pinned_l0101_file_rec("01", "README.md")["sha256"]:
                 pass   # L01-01: README лекции 01 — следующее звено цепочки (specs/L01-01.md)
+            elif _pinned_p104_lesson_file_ok(key, rel, data):
+                pass   # P1-04-1: README лекции 02 — следующее звено цепочки (specs/P1-04.md §6)
             else:
                 errors.append(f"{ENV60_TASK}: запись {path}: sha256 на дереве не совпадает с зарегистрированным")
     return errors
@@ -2722,6 +2726,12 @@ P104_KEYS = ["02"]
 PINNED_EDITS_P104_NEW = {
     ("02", "l02-delta-method"): {"task": P104_TASK, "after": "gM_Ap0KwRdda", "exec": None,
                                  "sha256": "3e0122324b6f5f4d422797053f017516ae7b912e5fcbd11cbb99be0362b464e7"},
+}
+# README л02 — одна строка о практике П1 (specs/P1-04.md §6 п.5): следующее звено цепочки состояний README после
+# ENV-60 (`_pinned_p104_lesson_file_ok`; цепочка — как у README л01 после L01-01).
+PINNED_EDITS_P104_FILES = {
+    ("02", "README.md"): {"task": P104_TASK,
+                          "sha256": "39d6959a8ef33fb92eec16e613ec4efb0bf9b5be795437aa55b25e1afda6fd50"},
 }
 # ENV-67: раздел «## Источники» в конце каждой лекции Курса I — строки из README занятия, дословно (ADR 0042, «Слой ENV-67»).
 # В занятиях критерия 1 это новая markdown-ячейка `lNN-sources` после последней ячейки базы: запись {task, after, sha256,
@@ -6921,6 +6931,18 @@ def _pinned_p104_new_cells(key: str) -> dict:
     return {cid: rec for (k, cid), rec in PINNED_EDITS_P104_NEW.items() if k == key}
 
 
+def _pinned_p104_file_rec(key: str, rel: str) -> dict | None:
+    """Запись PINNED_EDITS_P104_FILES для файла rel занятия key или None."""
+    rec = PINNED_EDITS_P104_FILES.get((key, rel))
+    return rec if rec is not None and rec.get("task") == P104_TASK else None
+
+
+def _pinned_p104_lesson_file_ok(key: str, rel: str, data: bytes) -> bool:
+    """Файл занятия — ровно в зарегистрированном состоянии P1-04-1 (следующее звено после ENV-60): README л02."""
+    rec = _pinned_p104_file_rec(key, rel)
+    return rec is not None and _sha256(data) == rec["sha256"]
+
+
 def _pinned_p104_new_cell_errors(tag: str, key: str, h_nb: dict, new: dict) -> list[str]:
     """Записанная новая markdown-ячейка P1-04-1 на дереве (пустой список = норма): встречается ровно один раз и стоит
     сразу после якоря; тип `markdown`, top-level `id` и `metadata == {"id": cid}`, `execution_count`/`outputs`
@@ -7001,6 +7023,19 @@ def _pinned_p104_layer_errors(base: str, head: Path = REPO, later_from: str = LA
     # дерево: репозиторий целиком (head=REPO) или копия папки лекции (детекторы защиты, как у ENV-43)
     h_nb = _head_nb(head, rel) if Path(head) == Path(REPO) else _load(_lec_nb(Path(head), base, key))
     errs += [f"запись {cid}: новой ячейки нет на дереве" for cid in new if _pinned_cell(h_nb, cid) is None]
+    for (k, relname), rec in sorted(PINNED_EDITS_P104_FILES.items()):
+        if k != key:
+            continue
+        path = f"{_folder(base, key)}/{relname}"
+        if _sha256(_show_bytes(sha, path)) != rec["sha256"]:
+            errs.append(f"запись {relname}: зарегистрированный sha256 не совпадает с содержимым в коммите задачи {sha7}")
+        if _show_bytes(sha, path) == _show_bytes(f"{sha}^", path):
+            errs.append(f"запись {relname} мертва: коммит задачи её не меняет")
+        f = Path(head) / path
+        if not f.is_file():
+            errs.append(f"запись {relname}: файла на дереве нет")
+        elif _sha256(f.read_bytes()) != rec["sha256"]:
+            errs.append(f"запись {relname}: sha256 на дереве не совпадает с зарегистрированным")
     return errs
 
 
@@ -9917,11 +9952,21 @@ def test_p104_pinned_layer_guards(base, p104_pristine, tmp_path):
     assert "execution_count" not in h and "outputs" not in h and "slideshow" not in h["metadata"]
     assert hashlib.sha256(_src(h).encode("utf-8")).hexdigest() == new_rec["sha256"]
     assert _pinned_p104_new_cell_errors(f"{key}: lecture.ipynb", key, h_nb, _pinned_p104_new_cells(key)) == []
-    assert core_files_errors(base, REPO, keys=P104_KEYS) == []
     sha = _later_commit(rel, P104_TASK, LATER_FROM)                                                    # (2)
     assert sha is not None and _is_ancestor(base, sha)
     subj = _git("log", "-1", "--format=%s", sha).decode("utf-8").strip()
     assert _is_task(subj, P104_TASK), subj
+    # README л02 — записанная строка о практике П1 (следующее звено цепочки README после ENV-60)
+    assert set(PINNED_EDITS_P104_FILES) == {(key, "README.md")}
+    assert {r["task"] for r in PINNED_EDITS_P104_FILES.values()} == {P104_TASK}
+    readme_rel = f"{_folder(base, key)}/README.md"
+    readme_rec = PINNED_EDITS_P104_FILES[(key, "README.md")]
+    readme_bytes = (REPO / readme_rel).read_bytes()
+    assert _sha256(readme_bytes) == readme_rec["sha256"]
+    assert _sha256(_show_bytes(sha, readme_rel)) == readme_rec["sha256"]
+    assert _show_bytes(sha, readme_rel) != _show_bytes(f"{sha}^", readme_rel)
+    assert _pinned_p104_lesson_file_ok(key, "README.md", readme_bytes)
+    assert not _pinned_p104_lesson_file_ok(key, "README.md", _show_bytes(f"{sha}^", readme_rel))
     p_nb, e_nb = _base_nb(f"{sha}^", rel), _base_nb(sha, rel)
     p_ids = [_cell_id(c) for c in p_nb["cells"]]
     e_ids = [_cell_id(c) for c in e_nb["cells"]]
@@ -9935,11 +9980,23 @@ def test_p104_pinned_layer_guards(base, p104_pristine, tmp_path):
     errs = _pinned_p104_layer_errors(base, later_from=f"{sha}^")
     assert errs == [f"{key}: нет коммита задачи {P104_TASK!r}, меняющего ноутбук позже базы "
                     f"(достижимого из {sha}^)"], errs
-    assert core_files_errors(base, p104_pristine[("HEAD", key)], keys=[key]) == []                    # (3)
+    # (3) критерий 1: запись не добавляет ошибок к предсуществующим красным VIS-30 базы (тот же список, что
+    # без нашей ячейки/README); на копии базы по-прежнему пусто
+    ctrl = Path(tempfile.mkdtemp(dir=tmp_path, prefix="p104-ctrl-"))
+    shutil.copytree(p104_pristine[("HEAD", key)], ctrl, dirs_exist_ok=True)
+    cp = _lec_nb(ctrl, base, key)
+    cnb = _load(cp)
+    cnb["cells"] = [c for c in cnb["cells"] if _cell_id(c) != new_id]
+    _save(cp, cnb)
+    (ctrl / readme_rel).write_bytes(_show_bytes(f"{sha}^", readme_rel))
+    head_errors = core_files_errors(base, p104_pristine[("HEAD", key)], keys=[key])
+    assert core_files_errors(base, ctrl, keys=[key]) == head_errors
+    assert not [e for e in head_errors if new_id in e or "README" in e]
     assert core_files_errors(base, p104_pristine[(base, key)], keys=[key]) == []
     assert _pinned_p104_layer_errors(base, head=p104_pristine[("HEAD", key)]) == []
     assert _pinned_p104_layer_errors(base, head=p104_pristine[(base, key)]) == \
-        [f"запись {new_id}: новой ячейки нет на дереве"]
+        [f"запись {new_id}: новой ячейки нет на дереве",
+         "запись README.md: sha256 на дереве не совпадает с зарегистрированным"]
 
 
 def test_neg_p104_pinned_detectors(base, p104_pristine, tmp_path):
@@ -10002,7 +10059,9 @@ def test_neg_p104_pinned_detectors(base, p104_pristine, tmp_path):
     def core(root):
         return core_files_errors(base, root, keys=[key])
 
-    assert core(mut(lambda nb: None)) == [] and core(mut(lambda nb: None, rev=base)) == []
+    assert core(mut(lambda nb: None, rev=base)) == []
+    pre = core(mut(lambda nb: None))   # предсуществующие красные VIS-30 (input HEAD) — не от нашей записи
+    assert pre and all("VIS-30" in e for e in pre), pre
     for fn, want in (
             (lambda nb: _env42b_append(_pinned_cell(nb, new_id), "x = 1\n"),
              f"{key}: lecture.ipynb: запись {new_id}: source не совпадает с зарегистрированным {P104_TASK} (sha256)"),
@@ -10020,12 +10079,20 @@ def test_neg_p104_pinned_detectors(base, p104_pristine, tmp_path):
             (lambda nb: nb["cells"].append(json.loads(json.dumps(_pinned_cell(nb, new_id)))),
              f"{key}: lecture.ipynb: запись {new_id}: новая ячейка встречается 2 раз(а) или стоит не после "
              f"{new_rec['after']}")):
-        errs = core(mut(fn))
+        errs = [e for e in core(mut(fn)) if e not in pre]
         assert errs == [want], (fn, errs, want)
     # критерий 1 пропажу новой ячейки не видит (дерево выглядит как база) — её ловит защита записи
-    assert core(mut(lambda nb: nb["cells"].pop(ids.index(new_id)))) == []
+    assert [e for e in core(mut(lambda nb: nb["cells"].pop(ids.index(new_id)))) if e not in pre] == []
     root = mut(lambda nb: nb["cells"].pop(ids.index(new_id)))
     assert _pinned_p104_layer_errors(base, head=root) == [f"запись {new_id}: новой ячейки нет на дереве"]
+    # README л02 возвращён к состоянию ENV-60 (предыдущее звено): критерий 1 его принимает, защита P1-04-1 — нет
+    root = Path(tempfile.mkdtemp(dir=tmp_path, prefix="p104-readme-"))
+    shutil.copytree(p104_pristine[("HEAD", key)], root, dirs_exist_ok=True)
+    readme_rel = f"{_folder(base, key)}/README.md"
+    (root / readme_rel).write_bytes(_show_bytes(f"{sha}^", readme_rel))
+    assert [e for e in core(root) if e not in pre] == []
+    assert _pinned_p104_layer_errors(base, head=root) == \
+        ["запись README.md: sha256 на дереве не совпадает с зарегистрированным"]
 
 
 # ---------------------------------------------------------------- слой ENV-67 (все занятия критерия 1: раздел «## Источники»)
@@ -11727,6 +11794,11 @@ def test_env60_pinned_layer_guards(base, env60_pristine, tmp_path):
         if key == "01" and rel == "README.md":
             # L01-01: следующее звено цепочки README лекции 01 — зарегистрировано слоем L01-01
             assert _sha256(data) == _pinned_l0101_file_rec("01", "README.md")["sha256"], path
+            assert _sha256(_show_bytes(ENV60_COMMIT, path)) == rec["sha256"], path
+            continue
+        if key == "02" and rel == "README.md":
+            # P1-04-1: следующее звено цепочки README лекции 02 — зарегистрировано слоем P1-04-1
+            assert _pinned_p104_lesson_file_ok(key, rel, data), path
             assert _sha256(_show_bytes(ENV60_COMMIT, path)) == rec["sha256"], path
             continue
         assert _sha256(data) == rec["sha256"] == _sha256(_show_bytes(ENV60_COMMIT, path)), path
