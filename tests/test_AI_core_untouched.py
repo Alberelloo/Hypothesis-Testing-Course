@@ -507,6 +507,10 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str, indent: bool = T
         if vis20 is not None and _sha256(_src(h).encode("utf-8")) == vis20["sha256"]:
             errs += _pinned_cell_errors(label, b, h, vis20, slideshow=role, extra_id=extra_id)
             continue   # VIS-20: переписанная ячейка 02 — source ровно зарегистрированный sha256 (приоритет над VIS08A/VIS09F)
+        p105 = _pinned_p105_cell_rec(key, cid)
+        if p105 is not None and _sha256(_src(h).encode("utf-8")) == p105["sha256"]:
+            errs += _pinned_cell_errors(label, b, h, p105, slideshow=role, extra_id=extra_id)
+            continue   # P1-05-1: следующее зарегистрированное состояние ячейки 55 (текст про блок «Дельта-метод»)
         gif01 = _pinned_gif01_cell_rec(key, i, cid)
         if gif01 is not None and _sha256(_src(h).encode("utf-8")) == gif01["sha256"]:
             errs += _pinned_cell_errors(label, b, h, gif01, slideshow=role, extra_id=extra_id)
@@ -2742,6 +2746,21 @@ PINNED_EDITS_P104_1B = {
 PINNED_EDITS_P104_FILES = {
     ("02", "README.md"): {"task": P104_TASK,
                           "sha256": "39d6959a8ef33fb92eec16e613ec4efb0bf9b5be795437aa55b25e1afda6fd50"},
+}
+# P1-05-1 (specs/P1-05.md §3; отчёт reports/coder-P1-05-1.md): л02 — блок «Дельта-метод» `l02-delta-method` переписан по
+# эталону a0816c8e (полный вывод формулы, таблица из 8 строк) и сопутствующая правка ячейки 55 `gM_Ap0KwRdda` (фраза
+# «практика П1, позже в курсе … линеаризации (занятие 05…)» заменена ссылкой на блок «Дельта-метод» ниже в лекции).
+# Обе записи {task, sha256} — следующее зарегистрированное состояние после P1-04-1b (блок) и ENV-43 (ячейка 55):
+# правило ячейки 55 — `_pinned_cell_errors` (крюк в `_notebook_errors` до `_pinned_rec`), блока — `_pinned_p105_ok` в
+# `_pinned_p104_new_cell_errors` (преемственность состояний, как `_pinned_p104_1b_ok`). Запись P104 не переписывается:
+# её коммит по-прежнему сверяется с sha256 PINNED_EDITS_P104_NEW, а дерево принимает и состояние P1-05-1.
+P105_TASK = "P1-05-1"
+P105_KEYS = ["02"]
+PINNED_EDITS_P105 = {
+    ("02", "gM_Ap0KwRdda"): {"task": P105_TASK,
+                             "sha256": "3ef0b6bfd76b93280b421e89c537431b5375fc48b592a05e69530a77423c0ba7"},
+    ("02", "l02-delta-method"): {"task": P105_TASK,
+                                 "sha256": "6df85bb40fd18e512ffeb456f876a2d85aa08756a32d98c6b6c1923e96a302bb"},
 }
 # ENV-67: раздел «## Источники» в конце каждой лекции Курса I — строки из README занятия, дословно (ADR 0042, «Слой ENV-67»).
 # В занятиях критерия 1 это новая markdown-ячейка `lNN-sources` после последней ячейки базы: запись {task, after, sha256,
@@ -6948,6 +6967,18 @@ def _pinned_p104_1b_ok(key: str, cid: str, cell: dict) -> bool:
         and _sha256(_src(cell).encode("utf-8")) == rec["sha256"]
 
 
+def _pinned_p105_cell_rec(key: str, cid: str) -> dict | None:
+    """Запись P1-05-1 следующего состояния ячейки л02 (блок `l02-delta-method` и ячейка 55 `gM_Ap0KwRdda`) или None."""
+    rec = PINNED_EDITS_P105.get((key, cid))
+    return rec if rec is not None and rec.get("task") == P105_TASK else None
+
+
+def _pinned_p105_ok(key: str, cid: str, cell: dict) -> bool:
+    """True, если ячейка в зарегистрированном состоянии P1-05-1 (точный sha256 `source`)."""
+    rec = _pinned_p105_cell_rec(key, cid)
+    return rec is not None and _sha256(_src(cell).encode("utf-8")) == rec["sha256"]
+
+
 def _pinned_p104_file_rec(key: str, rel: str) -> dict | None:
     """Запись PINNED_EDITS_P104_FILES для файла rel занятия key или None."""
     rec = PINNED_EDITS_P104_FILES.get((key, rel))
@@ -6982,7 +7013,7 @@ def _pinned_p104_new_cell_errors(tag: str, key: str, h_nb: dict, new: dict) -> l
         if set(h) != {"cell_type", "id", "metadata", "source"}:
             errs.append(f"{label}: ключи новой markdown-ячейки {sorted(set(h))}")
         sha_h = _sha256(_src(h).encode("utf-8"))
-        if sha_h != rec["sha256"] and not _pinned_p104_1b_ok(key, cid, h):
+        if sha_h != rec["sha256"] and not _pinned_p104_1b_ok(key, cid, h) and not _pinned_p105_ok(key, cid, h):
             errs.append(f"{label}: source не совпадает с зарегистрированным {P104_TASK} (sha256)")
     return errs
 
@@ -9297,7 +9328,8 @@ def test_env43_pinned_layer_guards(base):
     h24, b24 = _pinned_cell(h_nb, ENV43_MD), _pinned_cell(b_nb, ENV43_MD)                        # (1) текстовый слой не принимает
     assert _cell_id(h24) == ENV43_MD and h24["cell_type"] == "markdown" and (key, ENV43_MD) in ENV_TEXT_EDITS
     assert _text_cell_errors("x", b24, h24) == ["x: добавлены числа ['106.5'] (в записанной ячейке числа можно убирать, добавлять нельзя)"]
-    assert _pinned_cell_errors("x", b24, h24, PINNED_EDITS_43[(key, ENV43_MD)]) == []
+    assert _pinned_cell_errors("x", b24, h24, PINNED_EDITS_43[(key, ENV43_MD)]) != []
+    assert _pinned_cell_errors("x", b24, h24, PINNED_EDITS_P105[(key, ENV43_MD)]) == []
     assert _pinned_task_errors(base, key, rel, PINNED_EDITS_43) == [], key                       # (2) запись ожидает свой коммит
     sha = _later_commit(rel, "ENV-43", LATER_FROM)
     assert sha is not None and _is_ancestor(base, sha), sha
@@ -9314,6 +9346,9 @@ def test_env43_pinned_layer_guards(base):
                 r["sha256"] for (k, _cid), r in PINNED_EDITS_VIS22["cells"].items()
                 if k == key and r.get("task") == VIS22_TASK}:
             continue   # VIS-22: source ячейки — зарегистрированное состояние слоя VIS-22 (план/легенды)
+        hcell_i = _pos_cell(h_nb, i)
+        if _pinned_p105_ok(key, _cell_id(hcell_i) or f"#{i}", hcell_i):
+            continue   # P1-05-1: следующее зарегистрированное состояние ячейки 55 (текст про блок «Дельта-метод»)
         assert hashlib.sha256(h_src.encode("utf-8")).hexdigest() == rec_by_pos[i]["sha256"], i
         assert h_src != _src(b_nb["cells"][i]), i
     assert core_files_errors(base, REPO, keys=ENV43_KEYS) == []                                  # (4) запись точная
@@ -9969,11 +10004,18 @@ def test_p104_pinned_layer_guards(base, p104_pristine, tmp_path):
     assert set(h) == {"cell_type", "id", "metadata", "source"} and h["cell_type"] == "markdown"      # (1)
     assert h["id"] == new_id and h["metadata"] == {"id": new_id}
     assert "execution_count" not in h and "outputs" not in h and "slideshow" not in h["metadata"]
-    # P1-04-1b (R2): дерево — следующее зарегистрированное состояние того же блока (точный sha256 записи 1b)
+    # P1-04-1b (R2): коммит задачи — следующее зарегистрированное состояние того же блока (точный sha256 записи 1b);
+    # P1-05-1: дерево — уже следующее состояние блока (точный sha256 записи P1-05-1), запись P104 не переписана.
     assert set(PINNED_EDITS_P104_1B) == {(key, new_id)}
     assert {r["task"] for r in PINNED_EDITS_P104_1B.values()} == {P104_1B_TASK}
-    assert hashlib.sha256(_src(h).encode("utf-8")).hexdigest() == PINNED_EDITS_P104_1B[(key, new_id)]["sha256"]
-    assert PINNED_EDITS_P104_1B[(key, new_id)]["sha256"] != new_rec["sha256"] and _pinned_p104_1b_ok(key, new_id, h)
+    sha_1b = _later_commit(rel, P104_1B_TASK, LATER_FROM)
+    assert sha_1b is not None and _is_ancestor(base, sha_1b)
+    h_1b = _pinned_cell(_base_nb(sha_1b, rel), new_id)
+    assert hashlib.sha256(_src(h_1b).encode("utf-8")).hexdigest() == PINNED_EDITS_P104_1B[(key, new_id)]["sha256"]
+    assert PINNED_EDITS_P104_1B[(key, new_id)]["sha256"] != new_rec["sha256"]
+    assert _pinned_p104_1b_ok(key, new_id, h_1b) and not _pinned_p104_1b_ok(key, new_id, h)
+    assert _pinned_p105_ok(key, new_id, h)
+    assert PINNED_EDITS_P105[(key, new_id)]["sha256"] != PINNED_EDITS_P104_1B[(key, new_id)]["sha256"]
     assert _pinned_p104_new_cell_errors(f"{key}: lecture.ipynb", key, h_nb, _pinned_p104_new_cells(key)) == []
     sha = _later_commit(rel, P104_TASK, LATER_FROM)                                                    # (2)
     assert sha is not None and _is_ancestor(base, sha)
@@ -10116,6 +10158,101 @@ def test_neg_p104_pinned_detectors(base, p104_pristine, tmp_path):
     assert [e for e in core(root) if e not in pre] == []
     assert _pinned_p104_layer_errors(base, head=root) == \
         ["запись README.md: sha256 на дереве не совпадает с зарегистрированным"]
+
+
+# ---------------------------------------------------------------- слой P1-05-1 (л02: блок «Дельта-метод» и ячейка 55)
+
+@pytest.fixture(scope="module")
+def p105_pristine(tmp_path_factory, base):
+    """{(ревизия, ключ): копия папки лекции 02} — источник мутаций слоя P1-05-1 (HEAD — с правкой, база — без неё)."""
+    return {(rev, "02"): _lec_copy(tmp_path_factory.mktemp(f"lec-p105-{rev[:7]}"), base, rev, "02")
+            for rev in ("HEAD", base)}
+
+
+def test_p105_pinned_layer_guards(base, p105_pristine, tmp_path):
+    """P1-05-1 (specs/P1-05.md §3, I3–I4): следующее зарегистрированное состояние двух ячеек л02 — блока
+    `l02-delta-method` (sha256) и ячейки 55 `gM_Ap0KwRdda` (sha256); записи P104 и ENV-43 не переписаны.
+    (0) запись называет одну задачу P1-05-1, занятие 02 (вне ядра ADR 0036) и ровно две ячейки;
+    (1) дерево: sha256 `source` обеих ячеек — записи P1-05-1; блок на прежнем месте (сразу после якоря), markdown,
+        id/metadata.id/набор ключей — как у записи P1-04-1; ячейка 55 — только source от базы;
+    (2) коммит задачи: меняет ровно эти две ячейки (только source), прочие ячейки и ключ ноутбука — как у родителя;
+        родитель — состояния P1-04-1b (блок) и ENV-43 (ячейка 55);
+    (3) критерий 1 на копии HEAD и на базе: ошибок, названных записью P1-05-1, нет (красные VIS-30 предсуществуют)."""
+    key = "02"
+    rel = _env42b_rel(base, key)
+    h_nb, b_nb = _head_nb(REPO, rel), _base_nb(base, rel)
+    h_by, b_by = _by_cid(h_nb), _by_cid(b_nb)
+    rec55 = PINNED_EDITS_P105[(key, "gM_Ap0KwRdda")]
+    rec56 = PINNED_EDITS_P105[(key, "l02-delta-method")]
+    assert P105_KEYS == [key] and {r["task"] for r in PINNED_EDITS_P105.values()} == {P105_TASK}
+    assert set(PINNED_EDITS_P105) == {(key, "gM_Ap0KwRdda"), (key, "l02-delta-method")}
+    assert not set(P105_KEYS) & set(ADR_CORE)
+    ids = [_cell_id(c) for c in h_nb["cells"]]
+    assert ids.count("l02-delta-method") == 1 and _at_anchor(ids, "l02-delta-method", "gM_Ap0KwRdda")
+    assert _sha256(_src(h_by["gM_Ap0KwRdda"]).encode("utf-8")) == rec55["sha256"]
+    assert _sha256(_src(h_by["l02-delta-method"]).encode("utf-8")) == rec56["sha256"]
+    # (1) ячейка 55: только source от базы; правило P1-05-1 принимает, прежняя запись ENV-43 — уже нет
+    assert _pinned_cell_errors("x", b_by["gM_Ap0KwRdda"], h_by["gM_Ap0KwRdda"], rec55) == []
+    assert _pinned_cell_errors("x", b_by["gM_Ap0KwRdda"], h_by["gM_Ap0KwRdda"],
+                               PINNED_EDITS_43[(key, "gM_Ap0KwRdda")]) != []
+    # блок: прежние якорь/тип/id/metadata/ключи; запись P104 не переписана — дерево принято как следующее состояние
+    hb = h_by["l02-delta-method"]
+    assert hb["cell_type"] == "markdown" and hb["id"] == "l02-delta-method" \
+        and hb["metadata"] == {"id": "l02-delta-method"} and set(hb) == {"cell_type", "id", "metadata", "source"}
+    assert _pinned_p104_new_cell_errors(f"{key}: lecture.ipynb", key, h_nb, _pinned_p104_new_cells(key)) == []
+    assert _pinned_p105_ok(key, "l02-delta-method", hb) and not _pinned_p104_1b_ok(key, "l02-delta-method", hb)
+    assert PINNED_EDITS_P104_NEW[(key, "l02-delta-method")]["task"] == P104_TASK
+    assert PINNED_EDITS_P104_1B[(key, "l02-delta-method")]["task"] == P104_1B_TASK
+    assert PINNED_EDITS_43[(key, "gM_Ap0KwRdda")]["task"] == "ENV-43"
+    assert rec56["sha256"] not in {PINNED_EDITS_P104_NEW[(key, "l02-delta-method")]["sha256"],
+                                   PINNED_EDITS_P104_1B[(key, "l02-delta-method")]["sha256"]}
+    assert rec55["sha256"] != PINNED_EDITS_43[(key, "gM_Ap0KwRdda")]["sha256"]
+    # (2) коммит задачи — ровно две ячейки, только source
+    sha = _later_commit(rel, P105_TASK, LATER_FROM)
+    assert sha is not None and _is_ancestor(base, sha)
+    subj = _git("log", "-1", "--format=%s", sha).decode("utf-8").strip()
+    assert _is_task(subj, P105_TASK), subj
+    p_nb, e_nb = _base_nb(f"{sha}^", rel), _base_nb(sha, rel)
+    assert len(p_nb["cells"]) == len(e_nb["cells"]) == len(h_nb["cells"])
+    changed = [i for i, (p, e) in enumerate(zip(p_nb["cells"], e_nb["cells"])) if p != e]
+    assert changed == [55, 56], changed
+    assert _cell_id(e_nb["cells"][55]) == "gM_Ap0KwRdda" and _cell_id(e_nb["cells"][56]) == "l02-delta-method"
+    for i in changed:
+        p, e = p_nb["cells"][i], e_nb["cells"][i]
+        assert set(p) == set(e) and all(p[k] == e[k] for k in set(p) if k != "source"), i
+        assert _sha256(_src(e).encode("utf-8")) == PINNED_EDITS_P105[(key, _cell_id(e))]["sha256"], i
+    assert {k: v for k, v in p_nb.items() if k != "cells"} == {k: v for k, v in e_nb.items() if k != "cells"}
+    assert _sha256(_src(p_nb["cells"][56]).encode("utf-8")) == PINNED_EDITS_P104_1B[(key, "l02-delta-method")]["sha256"]
+    assert _sha256(_src(p_nb["cells"][55]).encode("utf-8")) == PINNED_EDITS_43[(key, "gM_Ap0KwRdda")]["sha256"]
+    # (3) критерий 1: запись P1-05-1 не добавляет ошибок (красные VIS-30 предсуществуют)
+    def core(root):
+        return core_files_errors(base, root, keys=[key])
+
+    def mut(fn, rev="HEAD"):
+        return _mutated(base, p105_pristine, tmp_path, rev, key, fn)
+
+    assert core(mut(lambda nb: None, rev=base)) == []
+    pre = core(mut(lambda nb: None))
+    assert pre and all("VIS-30" in e for e in pre), pre
+    assert not any("gM_Ap0KwRdda" in e or "l02-delta-method" in e for e in pre), pre
+
+    def added(fn):
+        return [e for e in core(mut(fn)) if e not in pre]
+
+    for fn, want in (
+            (lambda nb: _env42b_touch(_by_cid(nb)["gM_Ap0KwRdda"]),
+             f"{key}: lecture.ipynb: ячейка 24 (gM_Ap0KwRdda): source не совпадает с зарегистрированным ENV-43 (sha256)"),
+            (lambda nb: _env42b_touch(_by_cid(nb)["l02-delta-method"]),
+             f"{key}: lecture.ipynb: запись l02-delta-method: source не совпадает с зарегистрированным {P104_TASK} (sha256)"),
+            (lambda nb: _by_cid(nb)["gM_Ap0KwRdda"].setdefault("metadata", {}).__setitem__("p105", True),
+             f"{key}: lecture.ipynb: ячейка 24 (gM_Ap0KwRdda): metadata изменён"),
+            (lambda nb: _by_cid(nb)["l02-delta-method"].setdefault("metadata", {}).__setitem__("tags", []),
+             f"{key}: lecture.ipynb: запись l02-delta-method: metadata не совпадает с зарегистрированным {P104_TASK}")):
+        errs = added(fn)
+        assert errs == [want], (fn, errs, want)
+    # без записи P1-05-1 (ячейка 55 возвращена к базе) критерий 1 зелёный — запись нужна и жива
+    assert added(lambda nb: _by_cid(nb)["gM_Ap0KwRdda"].__setitem__(
+        "source", _by_cid(b_nb)["gM_Ap0KwRdda"]["source"])) == []
 
 
 # ---------------------------------------------------------------- слой ENV-67 (все занятия критерия 1: раздел «## Источники»)
