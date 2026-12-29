@@ -756,7 +756,7 @@ def test_tc4_3_attempt_two_new_variant_ticket_folder_and_readme(tmp_path):
     assert new_row["вариант"] not in old_variants
     assert len([d for d in (world.tclone / "solutions").iterdir() if d.is_dir()]) == 4
     # данные папки = variant2, а README — рендер строки попытки 2
-    for fname in ("assignments.csv", "sessions.csv", "orders.csv", "plan.json"):
+    for fname in ("visitors.csv", "users.csv", "orders.csv", "plan.json"):
         folder_file = world.tclone / "students" / name / "data" / fname
         sol_file = world.tclone / "solutions" / new_row["вариант"] / "data" / fname
         assert folder_file.read_bytes() == sol_file.read_bytes(), fname

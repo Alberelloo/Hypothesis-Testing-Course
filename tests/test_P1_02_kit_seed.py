@@ -59,7 +59,7 @@ def canonical(tmp_path_factory):
 def canonical_as_override(tmp_path_factory):
     """`build --seed 5100`: тот же старт, что и канонический, но как явный override."""
     out = tmp_path_factory.mktemp("p102_seed5100") / "kit"
-    summary = B.build(CASE, out=out, reviewer=REVIEWER, seed=BASE.CANONICAL_SEED)
+    summary = B.build(CASE, out=out, reviewer=REVIEWER, seed=BASE.CANONICAL_START)
     assert summary["seed"] == BASE.CANONICAL_SEED
     return out
 
@@ -83,10 +83,10 @@ def test_canonical_matches_phase_1a_baseline(canonical):
     assert mf["notebook_sha256"] == BASE.CANONICAL_TEACHER_NB_SHA256
     assert mf["student_sha256"] == BASE.CANONICAL_STUDENT_NB_SHA256
     assert mf["numbers_sha256"] == BASE.CANONICAL_NUMBERS_SHA256
-    assert mf["seed"] == BASE.CANONICAL_SEED == 5100
+    assert mf["seed"] == BASE.CANONICAL_SEED
     assert mf["seed_override"] is None
-    assert mf["seed_search"]["from"] == BASE.CANONICAL_SEED
-    assert len(_json(canonical / "numbers.json")) == 67
+    assert mf["seed_search"]["from"] == BASE.CANONICAL_START
+    assert len(_json(canonical / "numbers.json")) == 85
 
 
 def test_seed_5100_override_is_byte_identical_to_canonical(canonical, canonical_as_override):
@@ -95,10 +95,10 @@ def test_seed_5100_override_is_byte_identical_to_canonical(canonical, canonical_
     assert set(a) == set(b)
     assert [rel for rel in sorted(a) if a[rel] != b[rel]] == ["manifest.json"]
     ma, mb = _json(canonical / "manifest.json"), _json(canonical_as_override / "manifest.json")
-    assert ma["seed_override"] is None and mb["seed_override"] == 5100
+    assert ma["seed_override"] is None and mb["seed_override"] == BASE.CANONICAL_START
     diff = sorted(k for k in set(ma) | set(mb) if ma.get(k) != mb.get(k))
     assert diff == ["seed_override"], diff
-    assert ma["seed"] == mb["seed"] == 5100
+    assert ma["seed"] == mb["seed"] == BASE.CANONICAL_SEED
 
 
 def test_seed_override_free_start_cli(seed_free):
@@ -124,7 +124,7 @@ def test_seed_override_really_changes_data(canonical, seed_free):
     assert _sha(seed_free / "numbers.json") != BASE.CANONICAL_NUMBERS_SHA256
     assert _sha(seed_free / "numbers.json") != _sha(canonical / "numbers.json")
     assert _sha(seed_free / "data" / "truth.json") != _sha(canonical / "data" / "truth.json")
-    for name in ("assignments.csv", "sessions.csv", "orders.csv"):
+    for name in ("visitors.csv", "users.csv", "orders.csv"):
         assert _sha(seed_free / "data" / name) != _sha(canonical / "data" / name), name
     # F1-I9 (решение архитектора): plan.json от seed не зависит — побайтно равен каноническому.
     assert _sha(seed_free / "data" / "plan.json") == _sha(canonical / "data" / "plan.json")
@@ -136,6 +136,6 @@ def test_seed_override_really_changes_data(canonical, seed_free):
 
 def test_seed_5100_override_keeps_data(canonical, canonical_as_override):
     """F1-I9 (вторая половина): при `--seed 5100` numbers.json, truth.json, data/* равны каноническим."""
-    for rel in ("numbers.json", "data/truth.json", "data/plan.json", "data/assignments.csv",
-                "data/sessions.csv", "data/orders.csv"):
+    for rel in ("numbers.json", "data/truth.json", "data/plan.json", "data/visitors.csv",
+                "data/users.csv", "data/orders.csv"):
         assert _sha(canonical_as_override / rel) == _sha(canonical / rel), rel

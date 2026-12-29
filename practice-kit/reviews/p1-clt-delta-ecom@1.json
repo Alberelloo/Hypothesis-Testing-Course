@@ -2,6 +2,6 @@
   "schema": "practice-review/1",
   "case": "p1-clt-delta-ecom",
   "version": 1,
-  "reviewer": "P1-02: темы билетов — 11 тем (T.md); ранее: P1-02-1a: PASS — R1 (архитектор p102-glm-spec, specs/P1-02.md §3 фаза 1), тестер T1 (reports/P1-02-1.md, F1-I1…I9) @ b27013ed; P1-03: /4 — минимальный студент (архитектор p102-glm-spec, specs/P1-03.md); P1-04: новый кейс (архитектор p102-glm-spec, specs/P1-04.md); P1-04: R1–R3 (архитектор p102-glm-spec, specs/P1-04.md §12)",
-  "notebook_sha256": "b049c83297ee6e5ff246a4118e713ff2df854a152ed011264a32a4db7c13d93e"
+  "reviewer": "P1-02: темы билетов — 11 тем (T.md); ранее: P1-02-1a: PASS — R1 (архитектор p102-glm-spec, specs/P1-02.md §3 фаза 1), тестер T1 (reports/P1-02-1.md, F1-I1…I9) @ b27013ed; P1-03: /4 — минимальный студент (архитектор p102-glm-spec, specs/P1-03.md); P1-04: новый кейс (архитектор p102-glm-spec, specs/P1-04.md); P1-04: R1–R3 (архитектор p102-glm-spec, specs/P1-04.md §12); P1-05: кейс «снижение порога предоплаты для новых пользователей» — генератор ecom-prepay/1, три метрики плана (архитектор p102-glm-spec, specs/P1-05.md, волна 2)",
+  "notebook_sha256": "a3f96e52c6403251159c403cd3b43e82ffb3d859f85ae90d5d7dbefe294e5ace"
 }

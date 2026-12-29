@@ -27,7 +27,7 @@ RESERVED_SEED = 5100
 SEED_BASE = 1_000_000
 SEED_MOD = 2**31 - SEED_BASE
 
-STUDENT_DATA_FILES = ("assignments.csv", "sessions.csv", "orders.csv", "plan.json")
+STUDENT_DATA_FILES = ("visitors.csv", "users.csv", "orders.csv", "plan.json")
 # Что НЕ попадает в solutions/<variant>/ (practice-level файлы кита).
 SOLUTION_EXCLUDE = frozenset({"student", "tickets.toml", "tickets.md", "assessment.md"})
 SOLUTION_RENAME = {

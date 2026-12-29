@@ -47,51 +47,53 @@ TEST_SECRET = "0123456789abcdef" * 4  # 64 hex, как token_hex(32)
 DEFAULT_NAMES = ["Иванов Иван Иванович", "Петров Пётр Петрович", "Сидорова Анна Сергеевна"]
 STUDENT_TREE = frozenset({
     "practice.ipynb",
-    "data/assignments.csv",
     "data/orders.csv",
     "data/plan.json",
-    "data/sessions.csv",
+    "data/users.csv",
+    "data/visitors.csv",
 })
 
-# Канонический student-ноутбук (10437 байт, sha256 = CANONICAL_STUDENT_NB_SHA256, /4, P1-04):
+# Канонический student-ноутбук (sha256 = CANONICAL_STUDENT_NB_SHA256, /4, P1-05-3):
 # одинаков при любом seed (F2-I6). Сжат zlib+base64, чтобы фейковый сборщик
 # писал настоящий канонический ноутбук без реальной сборки.
 _NB_B64 = (
-    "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"
+    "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"
 )
 
 _NB_BYTES = zlib.decompress(base64.b64decode(_NB_B64))
@@ -274,7 +276,7 @@ def _write_fake_build(
     out = Path(out)
     (out / "student" / "data").mkdir(parents=True, exist_ok=True)
     (out / "data").mkdir(exist_ok=True)
-    for name in ("assignments.csv", "sessions.csv", "orders.csv"):
+    for name in ("visitors.csv", "users.csv", "orders.csv"):
         blob = f"student,seed\n{name},{accepted}\n".encode("utf-8")
         (out / "data" / name).write_bytes(blob)
         (out / "student" / "data" / name).write_bytes(blob)

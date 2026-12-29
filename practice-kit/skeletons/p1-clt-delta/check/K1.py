@@ -1,42 +1,66 @@
-"""Машинные проверки шага K1 «Эффект и доверительный интервал по двум метрикам» — каркас p1-clt-delta,
-тип шага estimate.
+"""Машинные проверки шага K1 «Эффект и доверительный интервал по трём метрикам» — каркас p1-clt-delta,
+тип estimate.
 
-counts_match_key         — счётчики очистки и групп сходятся с ключом.
-conversion_matches_key   — доли, эффект, интервал и p-value доли совпадают с ключом.
-delta_method_consistent  — дисперсия отношения по группам равна формуле через s_X², s_Y², s_XY и равна
-                           Var(X−r̂Y)/(n·Ȳ²); эффект, SE и интервал согласованы.
-ratio_effect_consistent  — разность, SE, интервал и p-value отношения независимо пересчитаны из CSV.
-scenario_ratio_significant — p-value отношения ниже уровня значимости плана на этом сиде.
+counts_match_key       — счётчики очистки и групп сходятся с ключом.
+primary_matches_key    — доли, эффект, интервал, SE и p-value основной метрики совпадают с ключом.
+guardrail_matches_key  — доли регистраций, эффект, SE, верхняя граница и p-value неухудшения сходятся с ключом.
+ratio_matches_key      — отношение, дисперсии по формуле, эффект, интервал и p-value совпадают с ключом.
+decision_matches_key   — строки decision и aov_vs_zero согласованы с числами и планом.
 """
 KEY = json.loads(Path("data/truth.json").read_text(encoding="utf-8"))
+OBS = KEY["observed"]
+COUNTS = KEY["counts"]
 
 # counts_match_key
-assert n_a == KEY["counts"]["n_a"] and n_b == KEY["counts"]["n_b"], "counts_match_key: размеры групп не совпадают с ключом"
-assert x_a == KEY["observed"]["x_a"] and x_b == KEY["observed"]["x_b"], "counts_match_key: покупатели не совпадают с ключом"
-assert n_orders == int(KEY["observed"]["x_a"]) + int(KEY["observed"]["x_b"]), \
-    "counts_match_key: очищенные заказы не равны числу покупателей из ключа"
-assert n_users == KEY["counts"]["n_a"] + KEY["counts"]["n_b"], "counts_match_key: пользователи не совпадают с ключом"
-assert rows_raw == KEY["counts"]["rows_raw"] and rows_clean == KEY["counts"]["rows_clean"], \
-    "counts_match_key: строки очистки не совпадают с ключом"
-assert dup_rows == KEY["counts"]["dup_rows"] and users_excluded == KEY["counts"]["users_excluded"], \
+assert n_a == COUNTS["n_a"] and n_b == COUNTS["n_b"], "counts_match_key: размеры групп не совпадают с ключом"
+assert x_a == OBS["x_a"] and x_b == OBS["x_b"], "counts_match_key: первые заказы не совпадают с ключом"
+assert g_a == OBS["g_a"] and g_b == OBS["g_b"], "counts_match_key: регистрации не совпадают с ключом"
+assert visitors_clean == n_a + n_b == COUNTS["visitors_rows_clean"], \
+    "counts_match_key: население не совпадает с ключом"
+assert first_orders == OBS["x_a"] + OBS["x_b"] and first_orders == COUNTS["first_orders"], \
+    "counts_match_key: первые заказы не из ключа"
+assert dup_rows == COUNTS["dup_rows"] and both_group_visitors == COUNTS["both_group_visitors"], \
     "counts_match_key: дубли или двойные группы не совпадают с ключом"
+assert users_new == COUNTS["users_new_clean"] and users_existing == COUNTS["users_existing"], \
+    "counts_match_key: пользователи не совпадают с ключом"
+assert orders_clean == COUNTS["first_orders"] + COUNTS["repeat_orders"] + COUNTS["existing_orders"]
 
-# conversion_matches_key
-obs = KEY["observed"]
-assert abs(conv_a - obs["p_a"]) < 1e-8 and abs(conv_b - obs["p_b"]) < 1e-8, \
-    "conversion_matches_key: доли групп не совпадают с ключом"
-assert abs(conv_effect - obs["effect_primary"]) < 1e-8, "conversion_matches_key: эффект не совпадает с ключом"
-assert abs(conv_ci_lo - obs["ci_primary"][0]) < 1e-8 and abs(conv_ci_hi - obs["ci_primary"][1]) < 1e-8, \
-    "conversion_matches_key: интервал не совпадает с ключом"
-assert abs(conv_p - obs["p_primary"]) < 1e-8, "conversion_matches_key: p-value не совпадает с ключом"
-assert abs(conv_rel - obs["relative_primary"]) < 1e-8, "conversion_matches_key: относительный эффект не совпадает с ключом"
-assert abs(conv_se - obs["se_primary"]) < 1e-8, "conversion_matches_key: SE разности не совпадает с ключом"
+# primary_matches_key
+assert abs(conv_a - OBS["p_a"]) < 1e-8 and abs(conv_b - OBS["p_b"]) < 1e-8, \
+    "primary_matches_key: доли групп не совпадают с ключом"
+assert abs(conv_effect - OBS["effect_primary"]) < 1e-8, "primary_matches_key: эффект не совпадает с ключом"
+assert abs(conv_rel - OBS["relative_primary"]) < 1e-8, "primary_matches_key: относительный эффект не совпадает"
+assert abs(conv_se - OBS["se_primary"]) < 1e-8, "primary_matches_key: SE разности не совпадает с ключом"
+assert abs(conv_p - OBS["p_primary"]) < 1e-8, "primary_matches_key: p-value не совпадает с ключом"
+assert abs(conv_ci_lo - OBS["ci_primary"][0]) < 1e-8 and abs(conv_ci_hi - OBS["ci_primary"][1]) < 1e-8, \
+    "primary_matches_key: интервал не совпадает с ключом"
+assert conv_p == primary["p_value"], "primary_matches_key: p-value не из z_test_props"
+assert abs(conv_effect - (x_b / n_b - x_a / n_a)) < 1e-12, "primary_matches_key: эффект не B − A"
+assert abs(conv_a - x_a / n_a) < 1e-12 and abs(conv_b - x_b / n_b) < 1e-12, \
+    "primary_matches_key: знаменатель не все назначенные очищенные посетители"
 
-# delta_method_consistent — две алгебраически эквивалентные формы дисперсии отношения по группам
-for group, r_hat, var_hat, se_hat in (("A", r_a, ratio_var_a, se_ratio_a), ("B", r_b, ratio_var_b, se_ratio_b)):
-    frame = users.loc[users["group"] == group]
-    x = frame["revenue"].to_numpy(dtype=float)
-    y = frame["sessions"].to_numpy(dtype=float)
+# guardrail_matches_key
+assert abs(reg_a - OBS["reg_a"]) < 1e-8 and abs(reg_b - OBS["reg_b"]) < 1e-8, \
+    "guardrail_matches_key: доли регистраций не совпадают с ключом"
+assert abs(reg_effect - OBS["effect_guard"]) < 1e-8, "guardrail_matches_key: эффект не совпадает с ключом"
+assert abs(reg_se - OBS["se_guard"]) < 1e-8, "guardrail_matches_key: SE не совпадает с ключом"
+assert abs(reg_upper - OBS["ni_upper"]) < 1e-8, "guardrail_matches_key: верхняя граница не совпадает с ключом"
+assert abs(p_ni - OBS["p_ni"]) < 1e-8, "guardrail_matches_key: p_ni не совпадает с ключом"
+assert abs(reg_margin_abs - OBS["guard_margin_abs"]) < 1e-8, \
+    "guardrail_matches_key: граница не совпадает с ключом"
+assert bool(ni["proven"]) == bool(OBS["ni_proven"]), "guardrail_matches_key: вердикт не совпадает с ключом"
+assert abs(reg_a - g_a / n_a) < 1e-12 and abs(reg_b - g_b / n_b) < 1e-12, \
+    "guardrail_matches_key: знаменатель не назначенные новые посетители"
+z_one = NormalDist().inv_cdf(1.0 - alpha)
+assert abs(reg_upper - (reg_effect + z_one * reg_se)) < 1e-9, \
+    "guardrail_matches_key: верхняя граница не из одностороннего интервала"
+
+# ratio_matches_key — дисперсия отношения дельта-методом по посетителям (две эквивалентные формы)
+for group, r_hat, var_hat, se_hat in (("A", aov_a, ratio_var_a, se_ratio_a),
+                                       ("B", aov_b, ratio_var_b, se_ratio_b)):
+    frame = visitor_level.loc[visitor_level["group"] == group]
+    x = frame["first_revenue"].to_numpy(dtype=float)
+    y = frame["first_order"].to_numpy(dtype=float)
     n = len(x)
     mx, my = float(x.mean()), float(y.mean())
     sxx, syy = float(x.var(ddof=1)), float(y.var(ddof=1))
@@ -44,63 +68,45 @@ for group, r_hat, var_hat, se_hat in (("A", r_a, ratio_var_a, se_ratio_a), ("B",
     expected_ratio = float(x.sum() / y.sum())
     closed = (sxx / my ** 2 - 2.0 * mx * sxy / my ** 3 + mx ** 2 * syy / my ** 4) / n
     linearized = float((x - expected_ratio * y).var(ddof=1)) / (n * my ** 2)
-    assert abs(r_hat - expected_ratio) < 1e-9, f"delta_method_consistent: отношение группы {group} не равно ΣX/ΣY"
-    assert abs(var_hat - closed) < 1e-9, f"delta_method_consistent: Var группы {group} не равна формуле отношения"
-    assert abs(var_hat - linearized) < 1e-9, \
-        f"delta_method_consistent: Var группы {group} не равна Var(X−r̂Y)/(n·Ȳ²)"
-    assert abs(se_hat - math.sqrt(var_hat)) < 1e-9, f"delta_method_consistent: SE группы {group} не из дисперсии"
-    assert var_hat > 0.0, f"delta_method_consistent: дисперсия группы {group} не положительна"
+    assert abs(r_hat - expected_ratio) < 1e-9, f"ratio_matches_key: отношение группы {group} не ΣX/ΣY"
+    assert abs(var_hat - closed) < 1e-9, f"ratio_matches_key: Var группы {group} не по формуле отношения"
+    assert abs(var_hat - linearized) < 1e-9, f"ratio_matches_key: Var группы {group} не Var(X−r̂Y)/(n·Ȳ²)"
+    assert abs(se_hat - math.sqrt(var_hat)) < 1e-9, f"ratio_matches_key: SE группы {group} не из дисперсии"
+    assert var_hat > 0.0, f"ratio_matches_key: дисперсия группы {group} не положительна"
+    assert abs(r_hat - OBS["r_a" if group == "A" else "r_b"]) < 1e-8, \
+        f"ratio_matches_key: r̂ группы {group} не совпадает с ключом"
+    assert abs(var_hat - OBS["var_ratio_a" if group == "A" else "var_ratio_b"]) < 1e-4 * max(1.0, var_hat), \
+        f"ratio_matches_key: Var группы {group} не совпадает с ключом"
 expected_se = math.sqrt(ratio_var_a + ratio_var_b)
-assert abs(ratio_se - expected_se) < 1e-9, "delta_method_consistent: SE разности не равна sqrt(Var_A + Var_B)"
-assert abs(ratio_effect - (r_b - r_a)) < 1e-9, "delta_method_consistent: эффект отношения не равен r_B − r_A"
-assert abs(ratio_ci_lo - (ratio_effect - z_alpha * expected_se)) < 1e-9, \
-    "delta_method_consistent: нижняя граница интервала отношения не из нормальной аппроксимации"
-assert abs(ratio_ci_hi - (ratio_effect + z_alpha * expected_se)) < 1e-9, \
-    "delta_method_consistent: верхняя граница интервала отношения не из нормальной аппроксимации"
-assert abs(ratio_p - math.erfc(abs(ratio_effect / expected_se) / math.sqrt(2.0))) < 1e-9, \
-    "delta_method_consistent: p-value отношения не из z-статистики"
-# относительный эффект и его ДИ — второй шаг дельта-метода
-expected_rel = r_b / r_a - 1.0
-expected_rel_se = math.sqrt((r_b ** 2 / r_a ** 4) * ratio_var_a + ratio_var_b / r_a ** 2)
-assert abs(ratio_rel - expected_rel) < 1e-9, "delta_method_consistent: относительный эффект не r_B/r_A − 1"
-assert abs(ratio_rel_ci_lo - (expected_rel - z_alpha * expected_rel_se)) < 1e-9 and \
-    abs(ratio_rel_ci_hi - (expected_rel + z_alpha * expected_rel_se)) < 1e-9, \
-    "delta_method_consistent: интервал относительного эффекта не из второго шага дельта-метода"
+assert abs(aov_se - expected_se) < 1e-9, "ratio_matches_key: SE разности не sqrt(Var_A + Var_B)"
+assert abs(aov_effect - (aov_b - aov_a)) < 1e-9, "ratio_matches_key: эффект не r_B − r_A"
+assert abs(aov_rel - (aov_b / aov_a - 1.0)) < 1e-12, "ratio_matches_key: относительный эффект не r_B/r_A − 1"
+assert abs(aov_ci_lo - (aov_effect - z_alpha * expected_se)) < 1e-9 and \
+    abs(aov_ci_hi - (aov_effect + z_alpha * expected_se)) < 1e-9, \
+    "ratio_matches_key: интервал не из нормальной аппроксимации"
+assert abs(aov_p - math.erfc(abs(aov_effect / expected_se) / math.sqrt(2.0))) < 1e-9, \
+    "ratio_matches_key: p-value не из z-статистики"
+assert abs(aov_effect - OBS["effect_ratio"]) < 1e-6 and abs(aov_rel - OBS["relative_ratio"]) < 1e-8, \
+    "ratio_matches_key: эффект отношения не совпадает с ключом"
+assert abs(aov_ci_lo - OBS["ci_ratio"][0]) < 1e-6 and abs(aov_ci_hi - OBS["ci_ratio"][1]) < 1e-6, \
+    "ratio_matches_key: интервал отношения не совпадает с ключом"
+assert abs(aov_p - OBS["p_ratio"]) < 1e-8 and abs(aov_se - OBS["se_ratio"]) < 1e-6, \
+    "ratio_matches_key: SE или p-value отношения не совпадают с ключом"
 
-# ratio_effect_consistent — независимый пересчёт из CSV (без переменных эталонов)
-raw_sessions = pd.read_csv("data/sessions.csv")
-raw_assign = pd.read_csv("data/assignments.csv")
-dedup = raw_sessions.drop_duplicates()
-multi = raw_assign.groupby("user_id")["group"].nunique()
-bad = multi[multi > 1].index
-clean = dedup[~dedup["user_id"].isin(bad)]
-by_user = clean.groupby("user_id").agg(group=("group", "first"), revenue=("revenue", "sum"),
-                                       sessions=("session_id", "count"))
-res = {}
-for group in ("A", "B"):
-    part = by_user.loc[by_user["group"] == group]
-    xx = part["revenue"].to_numpy(dtype=float)
-    yy = part["sessions"].to_numpy(dtype=float)
-    rr = float(xx.sum() / yy.sum())
-    vv = float((xx - rr * yy).var(ddof=1)) / (len(xx) * float(yy.mean()) ** 2)
-    res[group] = (rr, vv)
-ra, va = res["A"]
-rb, vb = res["B"]
-delta = rb - ra
-se_csv = math.sqrt(va + vb)
-p_csv = math.erfc(abs(delta / se_csv) / math.sqrt(2.0))
-assert abs(ratio_a - ra) < 1e-9 and abs(ratio_b - rb) < 1e-9, "ratio_effect_consistent: оценки не сходятся с CSV"
-assert abs(ratio_effect - delta) < 1e-9, "ratio_effect_consistent: разность не сходится с CSV"
-assert abs(ratio_se - se_csv) < 1e-9, "ratio_effect_consistent: SE не сходится с CSV"
-assert abs(ratio_ci_lo - (delta - z_alpha * se_csv)) < 1e-9 and \
-    abs(ratio_ci_hi - (delta + z_alpha * se_csv)) < 1e-9, "ratio_effect_consistent: интервал не сходится с CSV"
-assert abs(ratio_p - p_csv) < 1e-9, "ratio_effect_consistent: p-value не сходится с CSV"
+# decision_matches_key
+expected_decision = apply_decision_rule(primary, ni, alpha)
+assert decision == expected_decision == KEY["verdict"]["decision"], \
+    "decision_matches_key: решение не следует правилу плана или ключу"
+assert decision in ("rollout", "hold"), "decision_matches_key: решение вне rollout/hold"
+if decision == "rollout":
+    assert conv_p < alpha and conv_ci_lo > 0.0 and bool(ni["proven"]), \
+        "decision_matches_key: выкатка без условий правила"
+else:
+    assert not (conv_p < alpha and conv_ci_lo > 0.0 and bool(ni["proven"])), \
+        "decision_matches_key: hold при выполненных условиях"
+expected_zero = ("нижняя граница выше нуля" if aov_ci_lo > 0.0
+                 else "интервал накрывает ноль" if aov_ci_hi > 0.0 else "верхняя граница ниже нуля")
+assert aov_vs_zero == expected_zero, "decision_matches_key: строка aov_vs_zero не по интервалу среднего чека"
+assert aov_vs_zero in ("нижняя граница выше нуля", "интервал накрывает ноль", "верхняя граница ниже нуля")
 
-# scenario_ratio_significant — сценарий канонического сида 5100: p-value отношения ниже alpha.
-# На соседних сидах (--seed для kit_seed) значимость отношения не гарантирована (например, 5103: p = 0.158),
-# поэтому проверка сценария не валит сборку соседнего сида.
-if KEY["seed"] == 5100:
-    assert ratio_p < alpha, "scenario_ratio_significant: p-value отношения не ниже alpha на каноническом сиде"
-
-print("K1: счётчики и конверсия совпали с ключом; дисперсия отношения — формула и альтернативная форма; "
-      "эффект, интервал и p-value пересчитаны из CSV; p_ratio < alpha")
+print("K1: счётчики, основная метрика, guardrail и отношение совпали с ключом; решение и aov_vs_zero — по числам")

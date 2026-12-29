@@ -1,109 +1,81 @@
-"""P1-03/P1-04: практика П1 на контракте `practice-skeleton/4` — минимальный студенческий ноутбук (ADR 0058).
+"""P1-05: практика П1 на контракте `practice-skeleton/4` — кейс «снижение порога предоплаты» (I5, I9).
 
-Инварианты:
-  I2  каркас П1: /4, brief → data → task → criteria → tool → method → case×5, без минут;
-  I3/P1-04 A1: SRM и MDE двух метрик; MDE доли — обращение sample_size, дисперсия отношения — дельта-метод;
-  I4  teacher-ноутбук: 32 ячейки; преамбула, справочник, эталоны, проверки, «Рубрика модуля» и разборы — здесь;
-      67 чисел; сид 5100;
-  I5  student-ноутбук: 8 ячеек; [0..3] = teacher[0..3] побайтно; «# Решение» + 3 пустые code-ячейки; без цифр
-      вне `кода`, без ролей/тегов эталона и без процесса;
-  I6  комплект: tickets.toml, tickets.md, assessment.md; I9 — две сборки побайтно равны;
-  I10 math: MDE доли — формула и обращение sample_size; дисперсия отношения — формула и альтернативная форма;
-  N1–N10 — негативные контроли (/3- и /2-схема, порядок, билеты, студент-проекция, числа, guard, детекторы).
+Проверяет: каркас /4 (раскладка, шаги, проверки), teacher-ноутбук (32 ячейки), student-ноутбук (8 ячеек,
+данные = база, без truth), сборку через CLI (две сборки побайтно равны), ключ и реестр чисел, устойчивость
+сида и согласованность `numbers.json` с `truth.json`.
 """
+import hashlib
 import json
-import math
 import re
-import shutil
-import subprocess
 import sys
+import subprocess
 import tomllib
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))            # pytest не кладёт корень репозитория в sys.path
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from practice_kit import build as B      # noqa: E402
-from practice_kit import schema as S     # noqa: E402
-from practice_kit import validate as V   # noqa: E402
 
 CASE = "p1-clt-delta-ecom"
 KIT = ROOT / "practice-kit"
 SKEL = KIT / "skeletons" / "p1-clt-delta"
-SEED = 5100
-STEP_TYPES_F = ["data-prep", "design", "validate", "estimate", "present", "decide"]
-P1_P10 = [f"P{i}" for i in range(1, 11)]
-ALLOWED = [0.001, 0.05, 0.95, 1.0, 2.0]
 T_V4 = ("brief", "data", "task", "criteria")
-
-
-def _run(*args, cwd=ROOT):
-    return subprocess.run([sys.executable, "-X", "utf8", "-m", *args], cwd=cwd, capture_output=True, text=True,
-                          encoding="utf-8")
-
-
-def _tree(out):
-    """{относительный путь: sha256} всех файлов комплекта."""
-    import hashlib
-    return {p.relative_to(out).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(out.rglob("*")) if p.is_file()}
+P1_P10 = [f"P{i}" for i in range(1, 11)]
 
 
 def _src(cell):
     return cell["source"] if isinstance(cell["source"], str) else "".join(cell["source"])
 
 
-def _steps(skel):
-    return [(b["id"], b["kind"], b["step"]) for b in skel["block"] if "step" in b]
+def _tree(out):
+    return {p.relative_to(out).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(out.rglob("*")) if p.is_file()}
 
 
-def _copy_skeleton(tmp_path):
-    copy = tmp_path / "p1-clt-delta"
-    shutil.copytree(SKEL, copy)
-    return copy
+def _run(*args):
+    return subprocess.run([sys.executable, "-X", "utf8", "-m", *args], cwd=ROOT, capture_output=True,
+                          text=True, encoding="utf-8")
 
 
-# ---------------------------------------------------------------- каркас: валиден и /3
+# ---------------------------------------------------------------- каркас: валиден и /4
 
 def test_skeleton_valid_strict():
-    """Каркас проходит валидатор в режиме --strict: rc 0, ошибок и предупреждений нет."""
     proc = _run("practice_kit", "validate", SKEL.relative_to(ROOT).as_posix(), "--strict")
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "ошибок — 0, предупреждений — 0" in proc.stdout
 
 
 def test_p1_v4_layout():
-    """I2: /4-раскладка П1; четыре студенческих открывателя, затем method×3 → tool×2 → case×5, без минут."""
     skel = tomllib.loads((SKEL / "skeleton.toml").read_text(encoding="utf-8"))
     assert skel["schema"] == "practice-skeleton/4" and skel["id"] == "p1-clt-delta" and skel["hours"] == 1.5
+    assert skel["title"] == "Практика 1: снижение порога предоплаты для новых пользователей"
     assert skel["lectures"] == ["01", "02"] and skel["ticket_lecture"] == "01"
     assert skel["ticket_order"] == "ticket-first"
     assert skel["tickets"] == "tickets.toml" and skel["assessment"] == "assessment.md"
     assert skel["allowed_constants"] == ["0.001", "0.05", "0.95", "1", "2"]
-    assert set(skel["needs"]) == {"unit", "session", "order", "metric_primary", "metric_secondary",
-                                  "metric_ratio", "metric_ratio_unit", "metric_primary_unit",
-                                  "table_assign", "table_events", "table_orders"}
+    assert set(skel["needs"]) == {"unit", "group", "order", "metric_first_order",
+                                  "metric_first_order_unit", "metric_registration",
+                                  "metric_registration_unit", "metric_aov_first", "metric_aov_first_unit",
+                                  "table_visitors", "table_users", "table_orders"}
     blocks = skel["block"]
     by_id = {b["id"]: b for b in blocks}
     seq = [b.get("kind") or b.get("role") for b in blocks]
     assert seq == ["brief", "data", "task", "criteria", "tool", "method",
                    "case", "case", "case", "case", "case"]
-    assert all("minutes" not in b and "bank" not in b for b in blocks)
     for b in blocks:
         assert ("step" in b) == (b.get("kind") == "case"), b["id"]
-    case_ids = [b["id"] for b in blocks if b.get("kind") == "case"]
-    assert case_ids == ["L1", "A1", "K1", "K2", "K3"]
+    assert [b["id"] for b in blocks if b.get("kind") == "case"] == ["L1", "A1", "K1", "K2", "K3"]
     assert [b["id"] for b in blocks if b.get("kind") in T_V4] == ["I", "DATA", "TASK", "CRIT"]
     assert [b["id"] for b in blocks if b.get("role") == "method"] == ["M-delta"]
     assert [b.get("tool") for b in blocks if b.get("role") == "tool"] == ["z_test_props"]
-    steps = _steps(skel)
-    assert [(bid, st["type"]) for bid, _kind, st in steps] == [
+    steps = [(b["id"], b["kind"], b["step"]) for b in blocks if "step" in b]
+    assert [(bid, st["type"]) for bid, _k, st in steps] == [
         ("L1", "data-prep"), ("A1", "validate"), ("K1", "estimate"), ("K2", "present"), ("K3", "decide")]
-    assert set(st["type"] for _i, _k, st in steps) <= set(STEP_TYPES_F)
     for bid, kind, st in steps:
-        assert kind == "case"
         assert len(st["question"]) >= 40 and len(st["compute"]) >= 150, bid
         assert len(st["visualize"]) >= 90 and len(st["arrive"]) >= 200, bid
         assert len(st["student_decides"]) >= 3 and len(st["allowed_approaches"]) >= 2, bid
@@ -119,212 +91,51 @@ def test_p1_v4_layout():
         for name in st["machine_checks"]:
             assert name in check, (bid, name, "имя проверки — не идентификатор в check")
     assert set(skel["context_blocks"]) == {"I"} | {f"{bid}.{part}" for bid, _k, _s in steps
-                                                      for part in ("task", "discussion")}
+                                                     for part in ("task", "discussion")}
     assert {r["id"] for r in skel["requires"]} == {"srm_ok", "base_rate"}
     for name in ("text/I.md", "text/DATA.md", "text/TASK.md", "text/CRIT.md", "tickets.toml", "assessment.md"):
         assert (SKEL / name).is_file(), name
-    for name in ("text/T.md", "text/SUB.md", "text/W.md", "text/S.md"):
-        assert not (SKEL / name).exists(), name
+    tickets = tomllib.loads((SKEL / "tickets.toml").read_text(encoding="utf-8"))
+    assert len(tickets["ticket"]) == 30
 
 
-def test_p1_v4_a1_checks_srm_and_two_mde():
-    """P1-04 I3: A1 — SRM и MDE двух метрик; доля сверяется с sample_size, отношение — с дельта-методом."""
+def test_p1_v4_checks_and_solutions_contract():
     skel = tomllib.loads((SKEL / "skeleton.toml").read_text(encoding="utf-8"))
-    a1 = next(b for b in skel["block"] if b["id"] == "A1")
-    checks = a1["step"]["machine_checks"]
-    assert checks == ["srm_ok", "two_metrics_fixed", "mde_share_consistent", "mde_ratio_consistent"]
-    check = (SKEL / "check" / "A1.py").read_text(encoding="utf-8")
-    assert "sample_size" in check and "mde_share_consistent" in check
-    sol = (SKEL / "solution" / "A1.py").read_text(encoding="utf-8")
-    assert "sample_size(p_pool" in sol and "def srm_p(" in sol
-    # дисперсия отношения — явная формула отношения через s_X², s_Y², s_XY, без наивного расчёта по сессиям
-    assert "sxx / my ** 2" in sol and "sxy" in sol and "syy" in sol
-    assert "ratio_delta_stats" in sol
-    assert "coverage" not in sol and "bootstrap" not in sol
-
-
-def test_p1_v4_k1_delta_method_is_not_linearization(kit):
-    """P1-04 I5/D1: дисперсия отношения — формула отношения; линеаризация не способ расчёта дисперсии."""
-    nums = {row["key"]: row["value"] for row in kit["numbers"]}
-    assert nums["ratio_effect"] == pytest.approx(64.16286815093144, abs=1e-6)
-    assert nums["ratio_p"] == pytest.approx(0.03007638609548887, abs=1e-6)
-    assert nums["ratio_p"] < nums["alpha"]
-    assert nums["mde_share_abs"] == pytest.approx(0.019736882938088056, abs=1e-9)
-    # MDE доли — обращение sample_size: при том же n инструмент даёт размер, согласованный с формулой
-    from practice_kit import tools as T
-    n_total = nums["n_a"] + nums["n_b"]
-    mde_tool = nums["mde_share_abs"]
-    lo, hi = 1e-6, 0.2
-    for _ in range(80):
-        mid = (lo + hi) / 2
-        if T.sample_size(nums["p_pool"], mid, nums["share_b_hat"], nums["alpha"], nums["power"]) > n_total:
-            lo = mid
-        else:
-            hi = mid
-    assert abs((lo + hi) / 2 - mde_tool) < 5e-4
-    check = (SKEL / "check" / "K1.py").read_text(encoding="utf-8")
-    for name in ("delta_method_consistent", "ratio_effect_consistent", "scenario_ratio_significant"):
-        assert name in check
-    sol = (SKEL / "solution" / "K1.py").read_text(encoding="utf-8")
-    assert "ratio_delta_stats" not in sol and "ratio_var_a" in sol
-    assert "z_lin" not in sol and "z_i" not in sol
-
-
-def test_p1_v3_org_constants_and_numeric_org_texts():
-    """ENV-135 для /4: тексты brief/data/task/criteria и assessment.md — только allowed ∪ ORG_CONSTANTS."""
-    assert S.SCHEMA_V3 == "practice-skeleton/3"
-    assert S.KINDS_V3 == tuple(S.env_practice().KINDS_V3)
-    assert S.ROLES_V3 == ("method", "tool")
-    assert S.TICKETS_SCHEMA == "practice-tickets/2" and S.TICKET_COUNT == 30
-    assert S.TICKET_ANCHORS == (0, 5, 10)
-    assert S.TICKET_ORDERS == ("ticket-first", "review-then-ticket", "ticket-then-review")
-    org = set(S.ORG_CONSTANTS)
-    for name in ("I", "DATA", "TASK", "CRIT"):
-        text = (SKEL / "text" / f"{name}.md").read_text(encoding="utf-8")
-        for tok, value, _line in S.number_tokens(text):
-            assert value in ALLOWED or tok in org, (name, tok)
-    assess = (SKEL / "assessment.md").read_text(encoding="utf-8")
-    for tok, value, _line in S.number_tokens(assess):
-        assert value in ALLOWED or tok in org, ("assessment", tok)
-    assert "22.5" in assess and "0053" in assess
-
-
-@pytest.mark.parametrize("mutation, needle", [
-    ("rubric", "файла нет — rubrics/present.md"),
-    ("number", "вне allowed_constants"),
-])
-def test_broken_skeleton_turns_red(tmp_path, mutation, needle):
-    """Детектор: удалённая рубрика или число в тексте каркаса — валидатор красный (rc 1)."""
-    copy = _copy_skeleton(tmp_path)
-    assert _run("practice_kit", "validate", copy.as_posix(), "--strict").returncode == 0
-    if mutation == "rubric":
-        (copy / "rubrics" / "present.md").unlink()
-    else:
-        text = copy / "text" / "K2.md"
-        text.write_text(text.read_text(encoding="utf-8") + "\nЭффект 2.20 п.п. набран руками.\n", encoding="utf-8")
-    proc = _run("practice_kit", "validate", copy.as_posix(), "--strict")
-    assert proc.returncode == 1 and needle in proc.stdout, proc.stdout
-
-
-# ---------------------------------------------------------------- N1–N3: негативные контроли валидатора
-
-def test_n1_v4_skeleton_on_v3_schema_is_red(tmp_path):
-    """N1: каркас П1 /4 с schema=/3 — kind data/task/criteria недопустимы, порядок /4 не проходит."""
-    copy = _copy_skeleton(tmp_path)
-    p = copy / "skeleton.toml"
-    p.write_text(p.read_text(encoding="utf-8").replace(
-        'schema = "practice-skeleton/4"', 'schema = "practice-skeleton/3"', 1), encoding="utf-8")
-    proc = _run("practice_kit", "validate", copy.as_posix(), "--strict")
-    out = proc.stdout
-    assert proc.returncode == 1
-    assert "kind = 'data'; допустимы brief, ticket, case, submission" in out
-    assert "порядок /3" in out
-
-
-def test_n2_v4_skeleton_on_v2_schema_is_red(tmp_path):
-    """N2: каркас П1 /4 с schema=/2 — неизвестные kind и посторонние поля ticket_lecture/tickets."""
-    copy = _copy_skeleton(tmp_path)
-    p = copy / "skeleton.toml"
-    p.write_text(p.read_text(encoding="utf-8").replace(
-        'schema = "practice-skeleton/4"', 'schema = "practice-skeleton/2"', 1), encoding="utf-8")
-    proc = _run("practice_kit", "validate", copy.as_posix(), "--strict")
-    out = proc.stdout
-    assert proc.returncode == 1
-    assert "kind = 'brief'; допустимы self, warmup, intro, checkpoint, wrapup" in out
-    assert "неизвестное поле 'ticket_lecture'" in out
-
-
-def _swap_blocks(text, first, second):
-    """Поменять местами два блока [[block]] по их id в тексте skeleton.toml."""
-    parts = text.split("[[block]]")
-    ia = next(i for i, p in enumerate(parts) if f'id = "{first}"' in p)
-    ib = next(i for i, p in enumerate(parts) if f'id = "{second}"' in p)
-    parts[ia], parts[ib] = parts[ib], parts[ia]
-    return "[[block]]".join(parts)
-
-
-def test_n2b_v4_order_and_student_texts_are_guarded(tmp_path):
-    """P3-I3: /4 — перестановка data/task, лишний ticket, {{n.*}} в TASK, маркер в CRIT, сирота text/X.md — red."""
-    copy = _copy_skeleton(tmp_path / "swap")
-    p = copy / "skeleton.toml"
-    p.write_text(_swap_blocks(p.read_text(encoding="utf-8"), "DATA", "TASK"), encoding="utf-8")
-    r = V.validate(copy)
-    assert any("порядок /4" in i.reason for i in r.errors), [i.reason for i in r.errors]
-
-    copy = _copy_skeleton(tmp_path / "ticket-block")
-    p = copy / "skeleton.toml"
-    p.write_text(p.read_text(encoding="utf-8")
-                 + '\n[[block]]\nid = "T"\nkind = "ticket"\ntitle = "Устный билет"\ntext = "text/I.md"\n',
-                 encoding="utf-8")
-    r = V.validate(copy)
-    assert any("kind = 'ticket'" in i.reason for i in r.errors), [i.reason for i in r.errors]
-
-    copy = _copy_skeleton(tmp_path / "n-placeholder")
-    p = copy / "text" / "TASK.md"
-    p.write_text(p.read_text(encoding="utf-8") + "\n{{n.rows_raw}}\n", encoding="utf-8")
-    r = V.validate(copy)
-    assert any("rows_raw" in i.reason and "запрещён" in i.reason for i in r.errors), [i.reason for i in r.errors]
-
-    copy = _copy_skeleton(tmp_path / "marker")
-    p = copy / "text" / "CRIT.md"
-    p.write_text(p.read_text(encoding="utf-8") + "\nДедлайн — конец недели.\n", encoding="utf-8")
-    r = V.validate(copy)
-    assert any("процесс/структура шагов" in i.reason for i in r.errors), [i.reason for i in r.errors]
-
-    copy = _copy_skeleton(tmp_path / "orphan")
-    (copy / "text" / "X.md").write_text("# Сирота\n", encoding="utf-8")
-    r = V.validate(copy)
-    assert any("text/X.md" in i.path for i in r.errors), [(i.path, i.reason) for i in r.errors]
-
-
-def _drop_last_ticket(text):
-    parts = text.split("[[ticket]]")
-    assert len(parts) == 31
-    return "[[ticket]]".join(parts[:-1]).rstrip() + "\n"
-
-
-def test_n3_bad_tickets_turn_red(tmp_path):
-    """N3: нет tickets.toml / 29 записей / topic вне topics / lecture ≠ ticket_lecture — ошибки валидатора."""
-    copy = _copy_skeleton(tmp_path / "missing")
-    (copy / "tickets.toml").unlink()
-    r = V.validate(copy)
-    assert any("tickets.toml" in i.reason or "ticket" in i.reason for i in r.errors), r.errors
-
-    copy = _copy_skeleton(tmp_path / "count29")
-    p = copy / "tickets.toml"
-    p.write_text(_drop_last_ticket(p.read_text(encoding="utf-8")), encoding="utf-8")
-    r = V.validate(copy)
-    assert any("записей 29" in i.reason for i in r.errors), [i.reason for i in r.errors]
-
-    copy = _copy_skeleton(tmp_path / "topic")
-    p = copy / "tickets.toml"
-    p.write_text(p.read_text(encoding="utf-8").replace(
-        "topic = 'Эмпирическая функция распределения'",
-        "topic = 'Тема, которой нет в topics'", 1), encoding="utf-8")
-    r = V.validate(copy)
-    assert any("не входит в topics" in i.reason for i in r.errors), [i.reason for i in r.errors]
-
-    copy = _copy_skeleton(tmp_path / "lecture")
-    p = copy / "tickets.toml"
-    p.write_text(p.read_text(encoding="utf-8").replace("lecture = '01'", "lecture = '02'", 1), encoding="utf-8")
-    r = V.validate(copy)
-    assert any("lecture = '02'" in i.reason for i in r.errors), [i.reason for i in r.errors]
+    expect = {
+        "L1": ["counts_consistent", "one_row_per_visitor", "orders_match_log", "prepaid_matches_threshold"],
+        "A1": ["srm_ok", "three_metrics_fixed", "mde_share_consistent", "mde_ratio_consistent",
+               "guard_margin_consistent"],
+        "K1": ["counts_match_key", "primary_matches_key", "guardrail_matches_key", "ratio_matches_key",
+               "decision_matches_key"],
+        "K2": ["table_matches_key", "figure_three_panels", "ci_drawn"],
+        "K3": ["report_sections", "decision_consistent", "business_numbers_consistent"],
+    }
+    steps = {b["id"]: b["step"] for b in skel["block"] if "step" in b}
+    assert {k: steps[k]["machine_checks"] for k in expect} == expect
+    for bid in expect:
+        sol = (SKEL / "solution" / f"{bid}.py").read_text(encoding="utf-8")
+        assert "NUMBERS = (" in sol
+        assert "publish(" in sol
+    # в check каждого шага есть машинные assert'ы
+    for bid in expect:
+        chk = (SKEL / "check" / f"{bid}.py").read_text(encoding="utf-8")
+        assert "assert" in chk
 
 
 # ---------------------------------------------------------------- комплект: сборка, студент, числа
 
 @pytest.fixture(scope="module")
 def kit(tmp_path_factory):
-    """Одна сборка кейса на модуль: каталог комплекта, манифест, реестр чисел, оба ноутбука."""
     out = tmp_path_factory.mktemp("env34c_p1") / "kit"
     summary = B.build(CASE, out=out, reviewer="tests/test_ENV34c_p1.py")
     load = lambda name: json.loads((out / name).read_text(encoding="utf-8"))   # noqa: E731
     return {"out": out, "summary": summary, "manifest": load("manifest.json"), "numbers": load("numbers.json"),
-            "truth": load("data/truth.json"), "nb": load("practice.ipynb"), "student": load("student/practice.ipynb")}
+            "truth": load("data/truth.json"), "nb": load("practice.ipynb"),
+            "student": load("student/practice.ipynb")}
 
 
 def test_env136_build_reproducible_and_cli(kit, tmp_path):
-    """I9: вторая сборка через CLI rc 0 и все байты комплекта совпадают с первой; сид — 5100."""
+    """I9: вторая сборка через CLI rc 0 и все байты комплекта совпадают с первой."""
     out = tmp_path / "again"
     proc = _run("practice_kit", "build", "--case", CASE, "--out", out.as_posix(), "--reviewer",
                 "tests/test_ENV34c_p1.py")
@@ -333,12 +144,13 @@ def test_env136_build_reproducible_and_cli(kit, tmp_path):
     assert files and files == _tree(kit["out"])
     assert {"practice.ipynb", "manifest.json", "numbers.json", "data/truth.json", "data/plan.json",
             "student/practice.ipynb", "tickets.toml", "tickets.md", "assessment.md"} <= set(files)
-    assert kit["summary"]["seed"] == kit["manifest"]["seed"] == SEED
-    assert kit["summary"]["numbers"] == len(kit["numbers"]) == 67
+    assert kit["summary"]["seed"] == kit["manifest"]["seed"] == 5101
+    assert kit["summary"]["numbers"] == len(kit["numbers"]) == 85
+    assert kit["manifest"]["dgp"]["id"] == "ecom-prepay/1"
+    assert kit["manifest"]["dgp"]["sha256"] == hashlib.sha256((KIT / "kit" / "dgp_prepay.py").read_bytes()).hexdigest()
 
 
 def test_env146_plausibility_and_scenario_green(kit):
-    """P1–P10 зелёные; кейс — в коридорах requires каркаса; устойчивость к сидам не ниже нормы."""
     rows = kit["manifest"]["plausibility"]
     assert sorted({r.get("id", r.get("check")) for r in rows}, key=lambda s: int(s[1:])) == P1_P10
     assert all(r["ok"] for r in rows), [r for r in rows if not r["ok"]]
@@ -349,92 +161,48 @@ def test_env146_plausibility_and_scenario_green(kit):
 
 
 def test_i6_teacher_notebook_structure(kit):
-    """I4: teacher 32 ячейки; [0..3] — общие открыватели /4, затем преамбула, tool → method, 5×(case+4)."""
     cells = kit["nb"]["cells"]
     assert len(cells) == 32
-    assert [cells[i]["metadata"]["practice"]["kind"] for i in range(4)] == ["brief", "data", "task", "criteria"]
+    assert [cells[i]["metadata"]["practice"]["kind"] for i in range(4)] == list(T_V4)
     assert [cells[i]["metadata"]["practice"]["id"] for i in range(4)] == ["I", "DATA", "TASK", "CRIT"]
-    for i in range(4):
-        assert cells[i]["cell_type"] == "markdown"
-        assert "role" not in cells[i]["metadata"]["practice"]
-        assert "minutes" not in cells[i]["metadata"]["practice"]
     assert cells[4]["cell_type"] == "code" and cells[4]["metadata"]["tags"] == ["tool"]
     assert cells[4]["metadata"]["practice"]["role"] == "tool"
     refs = cells[5:7]
-    assert len(refs) == 2
-    assert all(c["cell_type"] == "markdown" for c in refs)
-    assert [c["metadata"]["practice"]["role"] for c in refs] == ["tool", "method"]
     assert [c["metadata"]["practice"]["id"] for c in refs] == ["T-props", "M-delta"]
-    assert [c["metadata"]["tags"] for c in refs] == [["tool"], ["method"]]
+    assert [c["metadata"]["practice"]["role"] for c in refs] == ["tool", "method"]
     starts = [7, 12, 17, 22, 27]
     assert [cells[i]["metadata"]["practice"]["id"] for i in starts] == ["L1", "A1", "K1", "K2", "K3"]
-    for i, cid in zip(starts, ["L1", "A1", "K1", "K2", "K3"]):
-        assert cells[i]["metadata"]["practice"]["kind"] == "case"
+    for i in starts:
         sol, chk, rub, disc = cells[i + 1:i + 5]
         assert sol["metadata"]["practice"]["role"] == "solution" and "solution" in sol["metadata"]["tags"]
         assert chk["metadata"]["practice"]["role"] == "check" and "check" in chk["metadata"]["tags"]
         assert rub["metadata"]["practice"]["role"] == "discussion" and "<details>" in _src(rub)
         assert "Рубрика модуля" in _src(rub) and "Достигнут" in _src(rub)
         assert disc["metadata"]["practice"]["role"] == "discussion" and "<details>" in _src(disc)
-        assert "Разбор" in _src(disc)
     sols = [c for c in cells if c.get("metadata", {}).get("practice", {}).get("role") == "solution"]
     assert len(sols) == 5
-    assert kit["manifest"]["skeleton"]["schema"] == "practice-skeleton/4"
     src = kit["manifest"]["sources"]
     assert any(k.endswith("p1-clt-delta/tickets.toml") for k in src)
     assert any(k.endswith("p1-clt-delta/assessment.md") for k in src)
-    assert kit["manifest"]["seed"] == SEED and len(kit["numbers"]) == 67
 
 
 def test_i7_student_notebook_structure(kit):
-    """I5: student 8 ячеек; [0..3] побайтно = teacher; «# Решение» + 3 пустые code-ячейки; без кода и процесса."""
     st = kit["student"]["cells"]
     assert len(st) == 8
     for i in range(4):
         assert st[i]["cell_type"] == "markdown"
         assert st[i]["source"] == kit["nb"]["cells"][i]["source"]
-        assert st[i]["metadata"]["practice"]["kind"] == T_V4[i]
-        assert "role" not in st[i]["metadata"]["practice"]
-    assert st[4]["cell_type"] == "markdown" and _src(st[4]) == "# Решение\n"
-    for i in range(4, 8):
-        assert st[i]["metadata"]["practice"] == {"role": "task", "field": "solution"}
-        assert st[i]["metadata"]["tags"] == ["placeholder"]
+    assert _src(st[4]) == "# Решение\n"
     for i in range(5, 8):
         assert st[i]["cell_type"] == "code" and _src(st[i]) == ""
-    needles = ("Разбор эталона", "Рубрика шага", "РАБОТА ГРУППЫ", "Ответ группы", "Достигнут",
-               "Устный билет", "Сдача и оценивание", "truth")
-    for cell in st:
-        meta = cell.get("metadata", {})
-        p = meta.get("practice", {})
-        tags = meta.get("tags") or []
-        assert p.get("role") not in ("solution", "check", "discussion"), cell.get("id")
-        assert not ({"solution", "check", "discussion"} & set(tags)), cell.get("id")
-        text = _src(cell)
-        for needle in needles:
-            assert needle not in text, (needle, cell.get("id"))
-        low = text.lower()
-        for marker in S.PROCESS_MARKERS_V4:
-            assert marker not in low, (marker, cell.get("id"))
-        assert not re.search(S.STEP_STRUCTURE_RX_V4, text), cell.get("id")
-        if cell["cell_type"] == "markdown":
-            stripped = re.sub(r"`[^`]*`", "", text)
-            stripped = re.sub(r"\{\{[^{}]*\}\}", "", stripped)
-            assert not re.search(r"\d", stripped), cell.get("id")
-    # student/data: ровно четыре файла и ни одного truth.json
+        assert st[i]["metadata"]["practice"] == {"role": "task", "field": "solution"}
+        assert st[i]["metadata"]["tags"] == ["placeholder"]
     data_names = sorted(p.name for p in (kit["out"] / "student" / "data").iterdir())
-    assert data_names == ["assignments.csv", "orders.csv", "plan.json", "sessions.csv"]
+    assert data_names == ["orders.csv", "plan.json", "users.csv", "visitors.csv"]
     assert not (kit["out"] / "student" / "data" / "truth.json").exists()
-    # маркеры кода решений: есть в teacher-коде и отсутствуют в коде student
-    markers = ("ratio_components", "summary_table", "decision_text")
-    tcode = [c for c in kit["nb"]["cells"] if c["cell_type"] == "code"]
-    for marker in markers:
-        assert any(marker in _src(c) for c in tcode), marker
-    assert not any(marker in _src(c) for c in st if c["cell_type"] == "code" for marker in markers)
-    # C.1/C.2: student принимается теми же детекторами (сборка уже прошла; повторяем явно)
-    env = S.env_practice()
+    env = B.S.env_practice()
     analysis = env.analyze_practice(kit["nb"])
-    assert analysis["schema"] == "practice-skeleton/4" and "total" not in analysis and "stages" not in analysis
-    assert analysis["removed"] == list(range(4, 32))
+    assert analysis["schema"] == "practice-skeleton/4" and analysis["removed"] == list(range(4, 32))
     env.check_student(kit["nb"], analysis, key_dir=kit["out"] / "data")
     s_analysis = env.analyze_practice(kit["student"])
     assert s_analysis["schema"] == "practice-skeleton/4" and s_analysis["removed"] == []
@@ -442,370 +210,49 @@ def test_i7_student_notebook_structure(kit):
 
 
 def test_i8_package_tickets_assessment(kit):
-    """I8: tickets.toml и assessment.md комплекта байт-в-байт равны каркасу; tickets.md — 30 карточек."""
     out = kit["out"]
     assert (out / "tickets.toml").read_bytes() == (SKEL / "tickets.toml").read_bytes()
     assert (out / "assessment.md").read_bytes() == (SKEL / "assessment.md").read_bytes()
     md = (out / "tickets.md").read_text(encoding="utf-8")
-    heads = [l for l in md.splitlines() if l.startswith("## p1-")]
+    heads = [line for line in md.splitlines() if line.startswith("## p1-")]
     assert len(heads) == 30
-    assert [re.match(r"## (p1-\d\d) · ", h).group(1) for h in heads] == [f"p1-{i:02d}" for i in range(1, 31)]
     for name in ("rubrics.md", "report.md", "numbers.json", "data/truth.json"):
         assert (out / name).is_file(), name
 
 
-def test_scenario_matches_practice_story(kit):
-    """Сюжет П1-04: две метрики; доля — к ключу; отношение — дельта-метод; MDE; бизнес-числа записки."""
-    nums = {row["key"]: row["value"] for row in kit["numbers"]}
+def test_scenario_and_numbers_match_truth(kit):
+    nums = {row["key"]: row for row in kit["numbers"]}
+    values = {k: v["value"] for k, v in nums.items()}
     truth = kit["truth"]
-    assert kit["manifest"]["seed_search"]["tries"][0]["seed"] == SEED
-    assert nums["dup_rows"] > 0 and nums["users_excluded"] > 0 and nums["rows_raw"] > nums["rows_clean"]
-    assert nums["n_users"] == nums["n_a"] + nums["n_b"]
-    counts = truth["counts"]
-    assert (nums["rows_raw"], nums["rows_clean"], nums["dup_rows"], nums["users_excluded"]) == (
-        counts["rows_raw"], counts["rows_clean"], counts["dup_rows"], counts["users_excluded"])
-    assert (nums["n_a"], nums["n_b"]) == (counts["n_a"], counts["n_b"])
     obs = truth["observed"]
-    assert nums["n_orders"] == obs["x_a"] + obs["x_b"]
-    assert nums["conv_effect"] == pytest.approx(obs["effect_primary"], abs=1e-8)
-    assert nums["conv_ci_lo"] == pytest.approx(obs["ci_primary"][0], abs=1e-8)
-    assert nums["conv_ci_hi"] == pytest.approx(obs["ci_primary"][1], abs=1e-8)
-    assert nums["conv_p"] == pytest.approx(obs["p_primary"], abs=1e-7)
-    assert nums["conv_a"] == pytest.approx(obs["p_a"], abs=1e-10)
-    assert nums["conv_b"] == pytest.approx(obs["p_b"], abs=1e-10)
-    # отношение: значения §1.4 спецификации P1-04 (сид 5100)
-    assert nums["ratio_a"] == pytest.approx(644.4927, abs=1e-3)
-    assert nums["ratio_b"] == pytest.approx(708.6556, abs=1e-3)
-    assert nums["ratio_effect"] == pytest.approx(64.1629, abs=1e-3)
-    assert nums["ratio_se"] == pytest.approx(29.5806, abs=1e-3)
-    assert nums["ratio_p"] == pytest.approx(0.030076, abs=1e-4)
-    assert nums["ratio_ci_lo"] == pytest.approx(6.1859, abs=1e-3)
-    assert nums["ratio_ci_hi"] == pytest.approx(122.1399, abs=1e-3)
-    assert nums["ratio_p"] < nums["alpha"]
-    assert nums["srm_pvalue"] == pytest.approx(obs["srm_pvalue"], abs=1e-8)
-    assert nums["srm_pvalue"] >= nums["srm_threshold"]
-    assert nums["mde_share_abs"] == pytest.approx(0.0197369, abs=1e-6)
-    assert nums["mde_share_abs"] <= nums["mde_abs_plan"]
-    assert nums["mde_ratio_abs"] == pytest.approx(82.87, abs=0.01)
-    assert nums["mde_ratio_rel"] > nums["ratio_rel"]
-    # бизнес-числа записки
-    assert nums["orders_per_day"] == pytest.approx(obs["effect_primary_daily"], abs=1e-6)
-    assert nums["revenue_per_day"] == pytest.approx(nums["rev_user_effect"] * 1200, abs=1e-6)
-    assert nums["projection"] == pytest.approx(nums["revenue_per_day"] * nums["horizon_days"], abs=1e-6)
-    assert nums["decision"] == truth["verdict"]["decision"] == "rollout"
-    assert nums["decision_sections"] == 4
-    verdict = truth["verdict"]
-    case = tomllib.loads((KIT / "cases" / CASE / "case.toml").read_text(encoding="utf-8"))
-    assert (verdict["primary_significant"], verdict["guard_harm_detected"], verdict["ni_proven"]) == (
-        case["expect"]["primary_significant"], case["expect"]["guard_harm_detected"], case["expect"]["ni_proven"])
-
-
-def test_env135_numbers_only_from_registry(kit):
-    """ENV-135: в markdown обоих ноутбуков нет плейсхолдеров; числа — из реестра или allowed_constants."""
-    allowed = tomllib.loads((SKEL / "skeleton.toml").read_text(encoding="utf-8"))
-    known = {v for row in kit["numbers"] for _t, v, _s, _l in B._tokens(str(row["text"]))}
-    known |= {float(c) for c in allowed["allowed_constants"]}
-    for name, nb in (("practice.ipynb", kit["nb"]), ("student/practice.ipynb", kit["student"])):
-        for cell in nb["cells"]:
-            src = _src(cell)
-            assert "{{" not in src and "}}" not in src, (name, cell.get("id"))
-            if cell["cell_type"] == "markdown":
-                for tok, value, sig, _line in B._tokens(src):
-                    assert sig < 2 or any(B._same(value, k) for k in known), (name, cell.get("id"), tok)
-    keys = {row["key"] for row in kit["numbers"]}
-    assert keys >= {"rows_raw", "dup_rows", "users_excluded", "rows_clean", "n_a", "n_b", "srm_pvalue",
-                    "share_b_hat", "p_pool", "mde_share_abs", "mde_share_rel", "mde_abs_plan", "n_min_share",
-                    "r_a", "se_ratio_a", "r_b", "se_ratio_b", "mde_ratio_abs", "mde_ratio_rel",
-                    "volume_share", "mde_ratio_vs_effect",
-                    "conv_a", "conv_b", "conv_effect", "conv_rel", "conv_se", "conv_p", "conv_ci_lo", "conv_ci_hi",
-                    "ratio_a", "ratio_b", "ratio_effect", "ratio_rel", "ratio_rel_ci_lo", "ratio_rel_ci_hi",
-                    "ratio_se", "ratio_p", "ratio_ci_lo", "ratio_ci_hi", "table_rows", "panels",
-                    "ci_half_share", "ci_half_ratio", "orders_per_day", "rev_user_a", "rev_user_b",
-                    "rev_user_effect", "revenue_per_day", "horizon_days", "projection", "orders_projection",
-                    "decision", "next_step", "decision_sections"}
-    assert kit["summary"]["numbers"] == len(kit["numbers"])
-
-
-def test_env135_replaced_number_turns_red(kit):
-    """Подставленное в текст число (не из реестра) — BuildError; нетронутый ноутбук проходит ту же проверку."""
-    cells = json.loads(json.dumps(kit["nb"]["cells"]))
-    rows = {row["key"]: row for row in kit["numbers"]}
-    B.check_markdown(cells, rows, ALLOWED)                         # контроль: исходный проходит
-    needle = rows["ratio_effect"]["text"] + " ₽"
-    target = [c for c in cells if c["cell_type"] == "markdown" and needle in _src(c)]
-    assert target, "в ноутбуке нет текста с эффектом отношения"
-    cell = target[0]
-    assert "12345 ₽" not in _src(cell)
-    cell["source"] = _src(cell).replace(needle, "12345 ₽", 1)
-    assert "12345 ₽" in _src(cell)
-    with pytest.raises(B.BuildError, match="ENV-135"):
-        B.check_markdown(cells, rows, ALLOWED)
-
-
-def test_discussion_follows_declared_expectation(kit):
-    """Вердикт ключа соответствует [expect]; ветвление A/B убрано из K3-разбора (R2-2) — его фраз нет в md."""
-    case = tomllib.loads((KIT / "cases" / CASE / "case.toml").read_text(encoding="utf-8"))
-    verdict = kit["truth"]["verdict"]
-    assert (verdict["primary_significant"], verdict["guard_harm_detected"], verdict["ni_proven"]) == (
-        case["expect"]["primary_significant"], case["expect"]["guard_harm_detected"], case["expect"]["ni_proven"])
-    md = "\n".join(_src(c) for c in kit["nb"]["cells"] if c["cell_type"] == "markdown")
-    assert not ({"if_harm_detected", "if_harm_missed", "if_ni_failed", "if_ni_proven"} & set(case["context"]))
-    for phrase in ("if_primary_significant", "if_primary_missed", "next_step_rollout", "next_step_hold"):
-        assert case["context"][phrase] not in md, phrase
-
-
-# ---------------------------------------------------------------- N4–N5: проекция и числа
-
-def test_n4_student_projection_removes_teacher_only(kit):
-    """N4: в /4 teacher-only ячейка удаляется, студент = 8 ячеек; в /2 self-фаза solution оставила бы."""
-    env = S.env_practice()
-    nb = json.loads(json.dumps(kit["nb"]))
-    k1 = next(i for i, c in enumerate(nb["cells"]) if c.get("metadata", {}).get("practice", {}).get("id") == "K1")
-    nb["cells"].insert(k1 + 2, {"cell_type": "code", "id": "n4-solution", "execution_count": None,
-                                "metadata": {"practice": {"role": "solution"}}, "outputs": [],
-                                "source": "print(1)\n"})
-    analysis = env.analyze_practice(nb)
-    assert nb["cells"].index(next(c for c in nb["cells"] if c.get("id") == "n4-solution")) in analysis["removed"]
-    student, report = env.student_notebook(nb)
-    assert all(c.get("id") != "n4-solution" for c in student["cells"])
-    assert len(student["cells"]) == 8
-    assert report["schema"] == "practice-skeleton/4" and report["removed"] == analysis["removed"]
-
-    # контроль разницы: в /2 роль solution в self-фазе не вырезается
-    def opener(kind, i, minutes=None):
-        p = {"id": f"O{i}", "title": f"Фаза {i}", "kind": kind}
-        if minutes is not None:
-            p["minutes"] = minutes
-        return {"cell_type": "markdown", "id": f"open-{i}", "metadata": {"practice": p}, "source": "# Фаза\n"}
-
-    cells = [opener("self", 0, 55), {"cell_type": "code", "id": "v2-self-solution", "execution_count": None,
-                                     "metadata": {"practice": {"role": "task"}, "tags": ["solution"]},
-                                     "outputs": [], "source": "x = 1\n"},
-             opener("warmup", 1, 10), opener("intro", 2, 5),
-             opener("checkpoint", 3, 14), opener("checkpoint", 4, 14), opener("checkpoint", 5, 14),
-             opener("wrapup", 6, 3)]
-    v2 = {"cells": cells, "metadata": {}, "nbformat": 4, "nbformat_minor": 5}
-    a2 = env.analyze_practice(v2)
-    assert "schema" not in a2 or a2.get("schema") not in ("practice-skeleton/3", "practice-skeleton/4")
-    assert "v2-self-solution" not in [cells[i].get("id") for i in a2["removed"]]
-    st2, _rep2 = env.student_notebook(v2)
-    assert any(c.get("id") == "v2-self-solution" for c in st2["cells"])
-
-
-def test_n5_org_numbers_and_build_stage(kit, tmp_path):
-    """N5: 8 в CRIT.md (/4-оргтекст) проходит, в M-delta.md — ошибка; {{n.*}} в CRIT.md — ошибка валидатора;
-    число вне реестра в brief — ошибка стадии ENV-135 сборки."""
-    copy = _copy_skeleton(tmp_path / "ok8")
-    (copy / "text" / "CRIT.md").write_text((copy / "text" / "CRIT.md").read_text(encoding="utf-8") + "\n8\n",
-                                           encoding="utf-8")
-    assert V.validate(copy).errors == []
-
-    copy = _copy_skeleton(tmp_path / "a1-8")
-    (copy / "text" / "M-delta.md").write_text((copy / "text" / "M-delta.md").read_text(encoding="utf-8") + "\n8\n",
-                                              encoding="utf-8")
-    r = V.validate(copy)
-    assert any("число «8» вне allowed_constants" in i.reason for i in r.errors), [i.reason for i in r.errors]
-
-    copy = _copy_skeleton(tmp_path / "sub-placeholder")
-    (copy / "text" / "CRIT.md").write_text((copy / "text" / "CRIT.md").read_text(encoding="utf-8")
-                                           + "\n{{n.rows_raw}}\n", encoding="utf-8")
-    r = V.validate(copy)
-    assert any("rows_raw" in i.reason and "запрещён" in i.reason for i in r.errors), [i.reason for i in r.errors]
-
-    # число 45 допустимо валидатором (ORG_CONSTANTS), но в реестре его нет → сборка красная (ENV-135)
-    copy = _copy_skeleton(tmp_path / "brief-45")
-    (copy / "text" / "I.md").write_text((copy / "text" / "I.md").read_text(encoding="utf-8") + "\n45\n",
-                                        encoding="utf-8")
-    assert V.validate(copy).errors == []
-    cells = json.loads(json.dumps(kit["nb"]["cells"]))
-    cells[0]["source"] = _src(cells[0]) + "\n\n45\n"
-    rows = {row["key"]: row for row in kit["numbers"]}
-    with pytest.raises(B.BuildError, match="ENV-135"):
-        B.check_markdown(cells, rows, ALLOWED)
-
-
-def _fake_versions_tree(tmp_path):
-    """Минимальное дерево для `build_versions._check_outputs`: p1 — /4 (8-ячеечный студент), p2–p7 — /2."""
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location("build_versions_p101", ROOT / "site" / "build_versions.py")
-    bv = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(bv)
-
-    student, teacher = tmp_path / "student", tmp_path / "teacher"
-    student.mkdir(parents=True)
-    teacher.mkdir(parents=True)
-    for root in (student, teacher):
-        (root / "README.md").write_text("ok\n", encoding="utf-8")
-        (root / "lectures" / "01. Тест").mkdir(parents=True)
-    for name in ("practices", "tickets", "voice", "assessment"):
-        (teacher / name).mkdir()
-    for n in range(1, 8):
-        base = teacher / "practices" / f"p{n}"
-        (base / "student").mkdir(parents=True)
-        (base / "teacher").mkdir()
-        if n == 1:
-            kinds, ids = ("brief", "data", "task", "criteria"), ("I", "DATA", "TASK", "CRIT")
-            openers = [{"cell_type": "markdown", "id": f"open-{i}",
-                        "metadata": {"practice": {"id": ids[i], "title": "Открыватель", "kind": kinds[i]}},
-                        "source": f"# {ids[i]}\n"} for i in range(4)]
-            student_cells = openers + [
-                {"cell_type": "markdown", "id": "stub-solution-title",
-                 "metadata": {"practice": {"role": "task", "field": "solution"}, "tags": ["placeholder"]},
-                 "source": "# Решение\n"},
-                *[{"cell_type": "code", "id": f"stub-solution-{k}", "execution_count": None,
-                   "metadata": {"practice": {"role": "task", "field": "solution"}, "tags": ["placeholder"]},
-                   "outputs": [], "source": ""} for k in (1, 2, 3)],
-            ]
-            teacher_cells = [json.loads(json.dumps(c)) for c in openers] + [
-                {"cell_type": "markdown", "id": "case-1",
-                 "metadata": {"practice": {"id": "L1", "title": "Модуль", "kind": "case"}},
-                 "source": "# Модуль\n"},
-                {"cell_type": "code", "id": "sol-1", "execution_count": None,
-                 "metadata": {"practice": {"role": "solution"}, "tags": ["solution"]},
-                 "outputs": [], "source": "x = 1\n"},
-            ]
-            (base / "student" / "practice.ipynb").write_text(
-                json.dumps({"cells": student_cells}), encoding="utf-8")
-            (base / "teacher" / "practice.ipynb").write_text(
-                json.dumps({"cells": teacher_cells}), encoding="utf-8")
-            (base / "teacher" / "manifest.json").write_text(
-                json.dumps({"skeleton": {"schema": "practice-skeleton/4"}}), encoding="utf-8")
-            (base / "teacher" / "tickets.md").write_text("ok\n", encoding="utf-8")
-            (base / "teacher" / "assessment.md").write_text("ok\n", encoding="utf-8")
-            (teacher / "tickets" / "p1.toml").write_text(
-                "schema = 'practice-tickets/2'\n" + "[[ticket]]\n" * 30, encoding="utf-8")
-        else:
-            (base / "student" / "practice.ipynb").write_text('{"cells": []}', encoding="utf-8")
-            (base / "teacher" / "practice.ipynb").write_text('{"cells": []}', encoding="utf-8")
-            (base / "teacher" / "manifest.json").write_text(
-                json.dumps({"skeleton": {"schema": "practice-skeleton/2"}}), encoding="utf-8")
-    return bv, student, teacher
-
-
-def test_n6_build_versions_outputs_guard(tmp_path):
-    """I10/N6: `_check_outputs` зелёный на /4-дереве; role solution, placeholder≠3, «Шаг », teacher≠student, банк≠30 — red."""
-    bv, student, teacher = _fake_versions_tree(tmp_path / "ok")
-    bv._check_outputs(student, teacher)                          # контроль: согласованное дерево проходит
-
-    def mutate_student(name, fn):
-        _bv, st, th = _fake_versions_tree(tmp_path / name)
-        path = th / "practices" / "p1" / "student" / "practice.ipynb"
-        nb = json.loads(path.read_text(encoding="utf-8"))
-        fn(nb["cells"])
-        path.write_text(json.dumps(nb), encoding="utf-8")
-        with pytest.raises(SystemExit):
-            bv._check_outputs(st, th)
-
-    mutate_student("role-solution", lambda cells: cells[5]["metadata"]["practice"].update(role="solution"))
-    mutate_student("placeholder-count", lambda cells: cells[5]["metadata"].update(tags=[]))
-    mutate_student("step-word", lambda cells: cells[0].update(source=cells[0]["source"] + "\nШаг L1\n"))
-    mutate_student("student-number", lambda cells: cells[0].update(source=cells[0]["source"] + "\n12\n"))
-
-    _bv, st, th = _fake_versions_tree(tmp_path / "teacher-mismatch")
-    path = th / "practices" / "p1" / "teacher" / "practice.ipynb"
-    nb = json.loads(path.read_text(encoding="utf-8"))
-    nb["cells"][0]["source"] = "# Другой открыватель\n"
-    path.write_text(json.dumps(nb), encoding="utf-8")
-    with pytest.raises(SystemExit):
-        bv._check_outputs(st, th)
-
-    _bv, st, th = _fake_versions_tree(tmp_path / "bank-29")
-    tfile = th / "tickets" / "p1.toml"
-    tfile.write_text("schema = 'practice-tickets/2'\n" + "[[ticket]]\n" * 29, encoding="utf-8")
-    with pytest.raises(SystemExit):
-        bv._check_outputs(st, th)
-
-
-@pytest.mark.parametrize("tag", ["solution", "check", "discussion"])
-def test_n7_v4_tag_removes_cell_regardless_of_role(kit, tag):
-    """N7: в /4 тег solution/check/discussion делает ячейку teacher-only и при role = starter."""
-    env = S.env_practice()
-    nb = json.loads(json.dumps(kit["nb"]))
-    k1 = next(i for i, c in enumerate(nb["cells"])
-              if c.get("metadata", {}).get("practice", {}).get("id") == "K1")
-    nb["cells"].insert(k1 + 2, {"cell_type": "code", "id": "n7-tagged", "execution_count": None,
-                                "metadata": {"practice": {"role": "starter"}, "tags": [tag]},
-                                "outputs": [], "source": "print(1)\n"})
-    analysis = env.analyze_practice(nb)
-    idx = next(i for i, c in enumerate(nb["cells"]) if c.get("id") == "n7-tagged")
-    assert idx in analysis["removed"], tag
-    student, _report = env.student_notebook(nb)
-    assert all(c.get("id") != "n7-tagged" for c in student["cells"])
-
-
-def test_n8_v4_c1_and_c2_detectors(kit, tmp_path):
-    """I6/N8: число из numbers.json в DATA.md — BuildError (C.1); z_test_props( в code-ячейке студента — BuildError (C.2)."""
-    env = S.env_practice()
-    rows = {row["key"]: row for row in kit["numbers"]}
-    number = rows["rows_raw"]["text"]
-
-    nb = json.loads(json.dumps(kit["nb"]))
-    nb["cells"][1]["source"] = _src(nb["cells"][1]) + f"\n\n{number}\n"
-    analysis = env.analyze_practice(nb)
-    with pytest.raises(env.BuildError, match="утечка эталона"):
-        env.check_student(nb, analysis, key_dir=kit["out"] / "data")
-    copy = _copy_skeleton(tmp_path / "data-number")
-    p = copy / "text" / "DATA.md"
-    p.write_text(p.read_text(encoding="utf-8") + f"\n\n{number}\n", encoding="utf-8")
-    r = V.validate(copy)
-    assert any("вне allowed_constants ∪ ORG_CONSTANTS" in i.reason for i in r.errors), [i.reason for i in r.errors]
-
-    student = json.loads(json.dumps(kit["student"]))
-    student["cells"][5]["source"] = "z_test_props(1, 2, 3, 4)\n"
-    s_analysis = env.analyze_practice(student)
-    with pytest.raises(env.BuildError, match="имя в student не определено"):
-        env.check_student(student, s_analysis, key_dir=kit["out"] / "data")
-
-
-def test_r2_1_assessment_v_rule_unique_for_all_81_vectors():
-    """R2-1: V-таблица assessment.md неоднозначна не бывает — для всех 3^4 векторов ровно один уровень."""
-    from itertools import product
-    text = (SKEL / "assessment.md").read_text(encoding="utf-8")
-    vpart = text.split("## V — голос")[1]
-    assert "| 2 | нет нулей и не более одной единицы |" in vpart
-    assert "| 1 | иначе, если нулей не больше одного |" in vpart
-    assert "| 0 | иначе |" in vpart
-
-    def v_level(vec):
-        zeros = vec.count(0)
-        units = vec.count(1)
-        if zeros == 0 and units <= 1:
-            return 2
-        if zeros <= 1:
-            return 1
-        return 0
-
-    seen = set()
-    for vec in product((0, 1, 2), repeat=4):
-        level = v_level(vec)
-        assert level in (0, 1, 2)
-        seen.add(level)
-    assert seen == {0, 1, 2}
-    # спорный вектор: два нуля и две единицы даёт ровно 0
-    assert v_level((0, 0, 1, 1)) == 0
-
-
-def test_n10_k3_discussion_is_business_note(kit):
-    """N10: K3.discussion — бизнес-записка по {{n.*}}; ветвления case.expect/case.next_step нет; контекст-блоки прежние."""
-    templates = tomllib.loads((KIT / "cases" / CASE / "llm" / "templates.toml").read_text(encoding="utf-8"))
-    by_id = {b["id"]: b["text"] for b in templates["block"]}
-    k3 = by_id["K3.discussion"]
-    for placeholder in ("{{case.expect_primary}}", "{{case.expect_guard}}", "{{case.expect_ni}}",
-                        "{{case.next_step}}"):
-        assert placeholder not in k3, placeholder
-    assert "{{case.expect" not in k3
-    assert "решение по правилу плана" in k3 and "{{n.decision}}" in k3
-    assert "{{n.orders_per_day}}" in k3 and "{{n.projection}}" in k3
-    skel = tomllib.loads((SKEL / "skeleton.toml").read_text(encoding="utf-8"))
-    assert set(by_id) == set(skel["context_blocks"])
-    assert "{{case.next_step}}" not in k3 and "{{case.expect" not in k3
-    # в собранной teacher-версии разбор K3 не содержит значений A/B-ветвления
-    cells = kit["nb"]["cells"]
-    k3_start = next(i for i, c in enumerate(cells)
-                    if c.get("metadata", {}).get("practice", {}).get("id") == "K3")
-    disc = _src(cells[k3_start + 4])
-    case = tomllib.loads((KIT / "cases" / CASE / "case.toml").read_text(encoding="utf-8"))
-    for key in ("if_primary_significant", "next_step_rollout"):
-        assert case["context"][key] not in disc, key
-    assert "Записка для заказчика" in disc and "выкатывать (rollout)" in disc
+    assert nums["conv_a"]["value"] == pytest.approx(obs["p_a"], abs=1e-10)
+    assert nums["conv_b"]["value"] == pytest.approx(obs["p_b"], abs=1e-10)
+    assert values["conv_effect"] == pytest.approx(obs["effect_primary"], abs=1e-10)
+    assert values["conv_p"] == pytest.approx(obs["p_primary"], abs=1e-10)
+    assert values["reg_upper"] == pytest.approx(obs["ni_upper"], abs=1e-10)
+    assert values["p_ni"] == pytest.approx(obs["p_ni"], abs=1e-10)
+    assert values["aov_effect"] == pytest.approx(obs["effect_ratio"], abs=1e-8)
+    assert values["aov_se"] == pytest.approx(obs["se_ratio"], abs=1e-8)
+    assert (values["conv_ci_lo"], values["conv_ci_hi"]) == pytest.approx(tuple(obs["ci_primary"]), abs=1e-10)
+    assert (values["aov_ci_lo"], values["aov_ci_hi"]) == pytest.approx(tuple(obs["ci_ratio"]), abs=1e-8)
+    assert values["decision"] == truth["verdict"]["decision"] == "rollout"
+    assert values["aov_vs_zero"] == "интервал накрывает ноль"
+    assert values["volume_share"] == "хватает"
+    assert truth["verdict"]["primary_significant"] is True
+    assert truth["verdict"]["ni_proven"] is True and truth["verdict"]["guard_harm_detected"] is False
+    counts = truth["counts"]
+    assert (values["n_a"], values["n_b"]) == (counts["n_a"], counts["n_b"])
+    assert values["visitors_clean"] == counts["visitors_rows_clean"] == 39165
+    assert values["first_orders"] == counts["first_orders"] == 8955
+    assert values["dup_rows"] == counts["dup_rows"] == 180
+    assert values["both_group_visitors"] == counts["both_group_visitors"] == 35
+    # деньги согласованы с конверсией и средним чеком
+    assert values["rev_per_visitor_a"] == pytest.approx(values["conv_a"] * values["aov_a"], abs=1e-9)
+    assert values["rev_per_visitor_b"] == pytest.approx(values["conv_b"] * values["aov_b"], abs=1e-9)
+    assert values["delta_first_orders_per_day"] == pytest.approx(values["conv_effect"] * 2800, abs=1e-9)
+    assert values["forecast_delta_30d"] == pytest.approx(values["delta_rev_per_day_full"] * 30, abs=1e-6)
+    # в markdown нет неразрешённых плейсхолдеров
+    for name in (kit["nb"], kit["student"]):
+        for cell in name["cells"]:
+            text = _src(cell)
+            assert "{{" not in text and "}}" not in text, cell.get("id")

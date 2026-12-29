@@ -51,10 +51,10 @@ SOLUTION_FILES = frozenset({
     "report.md",
     "rubrics.md",
     "teacher-solution.ipynb",
-    "data/assignments.csv",
+    "data/visitors.csv",
+    "data/users.csv",
     "data/orders.csv",
     "data/plan.json",
-    "data/sessions.csv",
     "data/truth.json",
 })
 
@@ -364,22 +364,22 @@ _STUDENT_FOLDER_ALLOWED = frozenset({
     "practice.ipynb",
     "README.md",
     "data",
-    "data/assignments.csv",
-    "data/sessions.csv",
+    "data/visitors.csv",
+    "data/users.csv",
     "data/orders.csv",
     "data/plan.json",
 })
 _STUDENT_FOLDER_REQUIRED = frozenset({
     "practice.ipynb",
     "data",
-    "data/assignments.csv",
-    "data/sessions.csv",
+    "data/visitors.csv",
+    "data/users.csv",
     "data/orders.csv",
     "data/plan.json",
 })
 _STUDENT_FORBIDDEN_ROLES = ("solution", "check", "discussion")
 _STUDENT_NEEDLES = ("Разбор эталона", "Рубрика шага", "РАБОТА ГРУППЫ", "Ответ группы", "Достигнут")
-_STUDENT_DATA_FILES = ("assignments.csv", "sessions.csv", "orders.csv", "plan.json")
+_STUDENT_DATA_FILES = ("visitors.csv", "users.csv", "orders.csv", "plan.json")
 
 
 def _sha256_bytes(data: bytes) -> str:

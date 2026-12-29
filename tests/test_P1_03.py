@@ -26,7 +26,7 @@ KIT = ROOT / "practice-kit"
 SKEL = KIT / "skeletons" / "p1-clt-delta"
 CASE = "p1-clt-delta-ecom"
 DOMAIN = KIT / "domains" / "ecom-marketplace" / "domain.toml"
-KEYWORDS = ["дубл", "srm", "интервал", "график", "записк"]
+KEYWORDS = ["логи", "планом", "эффект", "график", "денег"]
 
 
 def _src(cell):
@@ -82,7 +82,7 @@ def kit(tmp_path_factory):
 def _student_columns(kit):
     out = kit["out"] / "student" / "data"
     cols = set()
-    for name in ("assignments", "sessions", "orders"):
+    for name in ("visitors", "users", "orders"):
         with (out / f"{name}.csv").open(encoding="utf-8", newline="") as f:
             cols.update(next(csv.reader(f)))
     return cols
@@ -102,10 +102,10 @@ def test_i7_data_dictionary(kit):
     for token in sorted(set(re.findall(r"`([^`]+)`", text))):
         if re.fullmatch(r"[a-z_]+", token):
             assert token in cols or token in keys or token == "data", token
-    # слова зерна из domain.toml: пользователь / сессия / заказ
+    # слова зерна из domain.toml (секция генератора ecom-prepay/1): посетитель / пользователь / заказ
     domain = tomllib.loads(DOMAIN.read_text(encoding="utf-8"))
-    grains = " ".join(t["grain"] for t in domain["tables"]).lower()
-    for word, stem in (("пользователь", "пользовател"), ("сессия", "сесси"), ("заказ", "заказ")):
+    grains = " ".join(t["grain"] for t in domain["dgp_prepay"]["tables"]).lower()
+    for word, stem in (("посетитель", "посетител"), ("пользователь", "пользовател"), ("заказ", "заказ")):
         assert stem in grains, word
         assert stem in text.lower(), word
 

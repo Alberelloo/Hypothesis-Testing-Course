@@ -1,13 +1,10 @@
-"""Эталон шага K1 «Эффект и доверительный интервал по двум метрикам» — каркас p1-clt-delta, тип шага estimate.
+"""Эталон шага K1 «Эффект и доверительный интервал по трём метрикам» — каркас p1-clt-delta, тип estimate.
 
-КОНТРАКТ (ENV-34a): реализация (ENV-34c) написана поверх данных генератора домена и инструментов каркаса
-и исполняется на стадии `code` — код считает, в тексты уходят только ключи из NUMBERS.
-
-Входы: очищенный журнал и таблица «пользователь × группа» (L1); дисперсии отношения по группам (A1); план.
-Артефакт: таблица оценок (метрика, единица, A, B, эффект, ДИ, p-value) и таблица компонент дисперсии отношения.
-Инструменты: z_test_props (доля).
-Проверки: check/K1.py — counts_match_key, conversion_matches_key, delta_method_consistent,
-ratio_effect_consistent, scenario_ratio_significant.
+Входы: очищенное население посетителей (L1); дисперсии отношения по группам (A1); план.
+Артефакт: таблица оценок по трём метрикам, таблица компонент дисперсии отношения и строки-выводы.
+Инструменты: z_test_props (основная доля), ni_test (guardrail), ratio_effect (отношение), apply_decision_rule.
+Проверки: check/K1.py — counts_match_key, primary_matches_key, guardrail_matches_key,
+ratio_matches_key, decision_matches_key.
 """
 NUMBERS = (
     "conv_a",
@@ -18,25 +15,34 @@ NUMBERS = (
     "conv_p",
     "conv_ci_lo",
     "conv_ci_hi",
-    "ratio_a",
-    "ratio_b",
-    "ratio_effect",
-    "ratio_rel",
-    "ratio_rel_ci_lo",
-    "ratio_rel_ci_hi",
-    "ratio_se",
-    "ratio_p",
-    "ratio_ci_lo",
-    "ratio_ci_hi",
+    "reg_a",
+    "reg_b",
+    "reg_effect",
+    "reg_se",
+    "reg_p_harm",
+    "reg_upper",
+    "p_ni",
+    "aov_a",
+    "aov_b",
+    "aov_effect",
+    "aov_rel",
+    "aov_se",
+    "aov_p",
+    "aov_ci_lo",
+    "aov_ci_hi",
+    "decision",
+    "aov_vs_zero",
 )
 
 alpha = float(plan["alpha"])
-u_a = users.loc[users["group"] == "A"]
-u_b = users.loc[users["group"] == "B"]
-x_a = int(u_a["orders"].sum())
-x_b = int(u_b["orders"].sum())
+u_a = visitor_level.loc[visitor_level["group"] == "A"]
+u_b = visitor_level.loc[visitor_level["group"] == "B"]
+x_a = int(u_a["first_order"].sum())
+x_b = int(u_b["first_order"].sum())
+g_a = int(u_a["registered"].sum())
+g_b = int(u_b["registered"].sum())
 
-# ---- Основная метрика: доля пользователей с заказом, z_test_props двух долей
+# ---- Основная метрика: ITT-доля назначенных новых посетителей с первым заказом, z_test_props
 primary = z_test_props(x_a, n_a, x_b, n_b, alpha)
 conv_a = publish("conv_a", primary["p_a"], "pct2")
 conv_b = publish("conv_b", primary["p_b"], "pct2")
@@ -47,49 +53,77 @@ conv_p = publish("conv_p", primary["p_value"], "p5")
 conv_ci_lo = publish("conv_ci_lo", primary["ci"][0], "pp2")
 conv_ci_hi = publish("conv_ci_hi", primary["ci"][1], "pp2")
 
-# ---- Отношение «выручка на сессию»: оценка и дисперсия — из шага A1 (дельта-метод по пользователям)
-ratio_a = publish("ratio_a", r_a, "f1")
-ratio_b = publish("ratio_b", r_b, "f1")
-ratio_effect = publish("ratio_effect", r_b - r_a, "f1")
-ratio_rel = publish("ratio_rel", r_b / r_a - 1.0, "pct2")
-ratio_se = publish("ratio_se", math.sqrt(ratio_var_a + ratio_var_b), "f1")
-ratio_z = (r_b - r_a) / ratio_se
-ratio_p = publish("ratio_p", math.erfc(abs(ratio_z) / math.sqrt(2.0)), "p3")
-ratio_ci_lo = publish("ratio_ci_lo", (r_b - r_a) - z_alpha * ratio_se, "f1")
-ratio_ci_hi = publish("ratio_ci_hi", (r_b - r_a) + z_alpha * ratio_se, "f1")
+# ---- Guardrail: доля зарегистрировавшихся среди назначенных новых посетителей, ni_test против границы
+ni = ni_test(g_a, n_a, g_b, n_b, reg_margin_abs, alpha)
+reg_a = publish("reg_a", ni["p_a"], "pct2")
+reg_b = publish("reg_b", ni["p_b"], "pct2")
+reg_effect = publish("reg_effect", ni["effect"], "pp2")
+reg_se = publish("reg_se", ni["se"], "pp4")
+reg_p_harm = publish("reg_p_harm", ni["p_harm"], "p3")
+reg_upper = publish("reg_upper", ni["upper"], "pp2")
+p_ni = publish("p_ni", ni["p_ni"], "p3")
 
-# ---- Относительный эффект и его ДИ: второй шаг дельта-метода для h(r_A, r_B) = r_B / r_A
-ratio_rel_var = (r_b ** 2 / r_a ** 4) * ratio_var_a + ratio_var_b / r_a ** 2
-ratio_rel_se = math.sqrt(ratio_rel_var)
-ratio_rel_ci_lo = publish("ratio_rel_ci_lo", (r_b / r_a - 1.0) - z_alpha * ratio_rel_se, "pct2")
-ratio_rel_ci_hi = publish("ratio_rel_ci_hi", (r_b / r_a - 1.0) + z_alpha * ratio_rel_se, "pct2")
+# ---- Вторичная метрика: средний чек первого заказа = Σвыручки первых заказов / Σ первых заказов
+aov_eff = ratio_effect(r_a, ratio_var_a, r_b, ratio_var_b, alpha)
+aov_a = publish("aov_a", r_a, "f1")
+aov_b = publish("aov_b", r_b, "f1")
+aov_effect = publish("aov_effect", aov_eff["effect"], "f1")
+aov_rel = publish("aov_rel", aov_eff["relative"], "pct2")
+aov_se = publish("aov_se", aov_eff["se"], "f1")
+aov_p = publish("aov_p", aov_eff["p_value"], "p3")
+aov_ci_lo = publish("aov_ci_lo", aov_eff["ci"][0], "f1")
+aov_ci_hi = publish("aov_ci_hi", aov_eff["ci"][1], "f1")
+
+if aov_ci_lo > 0.0:
+    aov_zero = "нижняя граница выше нуля"
+elif aov_ci_hi > 0.0:
+    aov_zero = "интервал накрывает ноль"
+else:
+    aov_zero = "верхняя граница ниже нуля"
+aov_vs_zero = publish("aov_vs_zero", aov_zero, "str")
+
+# ---- Решение по правилу плана: основная метрика значима и нижняя граница выше нуля + неухудшение доказано
+decision = publish("decision", apply_decision_rule(primary, ni, alpha), "decision")
 
 estimates = pd.DataFrame([
-    {"метрика": metrics[0]["name"], "единица": metrics[0]["unit"],
+    {"роль": "primary", "метрика": metrics[0]["name"], "единица": metrics[0]["unit"],
      "A": format_number(conv_a, "pct2"), "B": format_number(conv_b, "pct2"),
      "эффект": format_number(conv_effect, "pp2"), "эффект, отн.": format_number(conv_rel, "pct1"),
-     "ДИ": format_number((conv_ci_lo, conv_ci_hi), "ci:pp2"), "p-value": format_number(conv_p, "p5")},
-    {"метрика": metrics[1]["name"], "единица": metrics[1]["unit"],
-     "A": format_number(ratio_a, "f1") + " ₽", "B": format_number(ratio_b, "f1") + " ₽",
-     "эффект": format_number(ratio_effect, "f1") + " ₽", "эффект, отн.": format_number(ratio_rel, "pct2"),
-     "ДИ": format_number((ratio_ci_lo, ratio_ci_hi), "ci:f1") + " ₽", "p-value": format_number(ratio_p, "p3")},
+     "интервал": format_number((conv_ci_lo, conv_ci_hi), "ci:pp2"), "p-value": format_number(conv_p, "p5")},
+    {"роль": "guardrail", "метрика": metrics[1]["name"], "единица": metrics[1]["unit"],
+     "A": format_number(reg_a, "pct2"), "B": format_number(reg_b, "pct2"),
+     "эффект": format_number(reg_effect, "pp2"),
+     "эффект, отн.": format_number(reg_effect / reg_a, "pct2"),
+     "интервал": "верхняя граница " + format_number(reg_upper, "pp2"),
+     "p-value": format_number(p_ni, "p3")},
+    {"роль": "secondary", "метрика": metrics[2]["name"], "единица": metrics[2]["unit"],
+     "A": format_number(aov_a, "f1") + " ₽", "B": format_number(aov_b, "f1") + " ₽",
+     "эффект": format_number(aov_effect, "f1") + " ₽", "эффект, отн.": format_number(aov_rel, "pct2"),
+     "интервал": format_number((aov_ci_lo, aov_ci_hi), "ci:f1") + " ₽", "p-value": format_number(aov_p, "p3")},
 ])
 ratio_components = pd.DataFrame([
-    {"группа": "A", "n": n_ratio_a, "среднее X, ₽": format_number(mx_a, "f1"), "среднее Y, сессий": format_number(my_a, "f3"),
-     "s_X²": format_number(sxx_a, "f0"), "s_Y²": format_number(syy_a, "f3"), "s_XY": format_number(sxy_a, "f2"),
-     "r̂, ₽": format_number(r_a, "f1"), "Var(r̂)": format_number(ratio_var_a, "f1"), "SE(r̂)": format_number(se_ratio_a, "f2")},
-    {"группа": "B", "n": n_ratio_b, "среднее X, ₽": format_number(mx_b, "f1"), "среднее Y, сессий": format_number(my_b, "f3"),
-     "s_X²": format_number(sxx_b, "f0"), "s_Y²": format_number(syy_b, "f3"), "s_XY": format_number(sxy_b, "f2"),
-     "r̂, ₽": format_number(r_b, "f1"), "Var(r̂)": format_number(ratio_var_b, "f1"), "SE(r̂)": format_number(se_ratio_b, "f2")},
+    {"группа": "A", "n": n_ratio_a, "среднее X, ₽": format_number(mx_a, "f1"),
+     "среднее Y": format_number(my_a, "f3"), "s_X²": format_number(sxx_a, "f0"),
+     "s_Y²": format_number(syy_a, "f3"), "s_XY": format_number(sxy_a, "f2"),
+     "r̂, ₽": format_number(r_a, "f1"), "Var(r̂)": format_number(ratio_var_a, "f1"),
+     "SE(r̂)": format_number(se_ratio_a, "f2")},
+    {"группа": "B", "n": n_ratio_b, "среднее X, ₽": format_number(mx_b, "f1"),
+     "среднее Y": format_number(my_b, "f3"), "s_X²": format_number(sxx_b, "f0"),
+     "s_Y²": format_number(syy_b, "f3"), "s_XY": format_number(sxy_b, "f2"),
+     "r̂, ₽": format_number(r_b, "f1"), "Var(r̂)": format_number(ratio_var_b, "f1"),
+     "SE(r̂)": format_number(se_ratio_b, "f2")},
 ])
-print(f"K1: конверсия {format_number(conv_a, 'pct2')} → {format_number(conv_b, 'pct2')}, эффект "
-      f"{format_number(conv_effect, 'pp2')} ({format_number(conv_rel, 'pct1')}), ДИ "
+print(f"K1: конверсия в первый заказ {format_number(conv_a, 'pct2')} → {format_number(conv_b, 'pct2')}, "
+      f"эффект {format_number(conv_effect, 'pp2')} ({format_number(conv_rel, 'pct1')}), ДИ "
       f"{format_number((conv_ci_lo, conv_ci_hi), 'ci:pp2')}, p-value {format_number(conv_p, 'p5')}")
-print(f"K1: выручка на сессию {format_number(ratio_a, 'f1')} → {format_number(ratio_b, 'f1')} ₽, эффект "
-      f"{format_number(ratio_effect, 'f1')} ₽ ({format_number(ratio_rel, 'pct2')}), SE дельта-метода "
-      f"{format_number(ratio_se, 'f1')} ₽, ДИ {format_number((ratio_ci_lo, ratio_ci_hi), 'ci:f1')} ₽, "
-      f"p-value {format_number(ratio_p, 'p3')}; относительный эффект ДИ "
-      f"{format_number((ratio_rel_ci_lo, ratio_rel_ci_hi), 'ci:pct2')}")
+print(f"K1: регистрации {format_number(reg_a, 'pct2')} → {format_number(reg_b, 'pct2')}, эффект "
+      f"{format_number(reg_effect, 'pp2')}, верхняя граница {format_number(reg_upper, 'pp2')} при границе "
+      f"{format_number(reg_margin_abs, 'pp2')}, p_ni {format_number(p_ni, 'p3')}")
+print(f"K1: средний чек первого заказа {format_number(aov_a, 'f1')} → {format_number(aov_b, 'f1')} ₽, "
+      f"эффект {format_number(aov_effect, 'f1')} ₽ ({format_number(aov_rel, 'pct2')}), SE дельта-метода "
+      f"{format_number(aov_se, 'f1')} ₽, ДИ {format_number((aov_ci_lo, aov_ci_hi), 'ci:f1')} ₽, p-value "
+      f"{format_number(aov_p, 'p3')}; {aov_zero}")
+print(f"K1: решение по правилу плана — {format_number(decision, 'decision')}")
 print(estimates.to_string(index=False))
 print(ratio_components.to_string(index=False))
 estimates

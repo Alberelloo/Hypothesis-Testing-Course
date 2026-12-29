@@ -1,90 +1,107 @@
-"""Эталон шага L1 «Валидация данных: дубли, пересечения групп, сходимость таблиц» — каркас p1-clt-delta,
-тип шага data-prep.
+"""Эталон шага L1 «Данные: очистка журнала заказов и население теста» — каркас p1-clt-delta, тип data-prep.
 
-КОНТРАКТ (ENV-34a): реализация (ENV-34c) написана поверх данных генератора домена и инструментов каркаса
-и исполняется на стадии `code` — код считает, в тексты уходят только ключи из NUMBERS.
-
-Входы: table_assign, table_events, table_orders; план — data/plan.json (SRM проверяется в шаге A1).
-Артефакт: таблица качества, таблица «пользователь × группа», счётчики групп.
-Инструменты: не требуются.
-Проверки: check/L1.py — counts_consistent, one_row_per_user, orders_match_sessions.
+Входы: visitors.csv, users.csv, orders.csv; план — data/plan.json.
+Артефакт: таблица качества, таблица «посетитель × группа», счётчики трёх файлов.
+Проверки: check/L1.py — counts_consistent, one_row_per_visitor, orders_match_log, prepaid_matches_threshold.
 """
 NUMBERS = (
-    "rows_raw",
-    "dup_rows",
-    "rows_after_dups",
-    "users_excluded",
-    "rows_clean",
-    "n_users",
+    "visitors_raw",
+    "both_group_visitors",
+    "visitors_clean",
     "n_a",
     "n_b",
-    "n_orders",
-    "mismatch_rows",
-    "sessions_per_user_mean",
+    "users_raw",
+    "users_new",
+    "users_existing",
+    "orders_raw",
+    "dup_rows",
+    "orders_after_dups",
+    "orders_clean",
+    "first_orders",
+    "repeat_orders",
+    "existing_orders",
+    "prepaid_mismatches",
 )
 
 plan = json.loads(Path("data/plan.json").read_text(encoding="utf-8"))
+visitors_raw_df = pd.read_csv("data/visitors.csv")
+users_raw_df = pd.read_csv("data/users.csv")
+orders_raw_df = pd.read_csv("data/orders.csv")
 
-sessions_raw = pd.read_csv("data/sessions.csv")
-assign_raw = pd.read_csv("data/assignments.csv")
-orders_raw = pd.read_csv("data/orders.csv")
-rows_raw = publish("rows_raw", len(sessions_raw), "int")
+visitors_raw = publish("visitors_raw", int(len(visitors_raw_df)), "int")
 
-# Правило 1 — точный дубль строки: повторная отправка сессии, новых наблюдений не несёт
-sessions_dedup = sessions_raw.drop_duplicates()
-dup_rows = publish("dup_rows", rows_raw - len(sessions_dedup), "int")
-rows_after_dups = publish("rows_after_dups", len(sessions_dedup), "int")
+# Правило 1 — точный дубль строки заказа: повторная отправка, новых наблюдений не несёт
+orders_dedup = orders_raw_df.drop_duplicates().copy()
+orders_raw = publish("orders_raw", int(len(orders_raw_df)), "int")
+dup_rows = publish("dup_rows", int(orders_raw - len(orders_dedup)), "int")
+orders_after_dups = publish("orders_after_dups", int(len(orders_dedup)), "int")
 
-# Правило 2 — пользователь в обеих группах: назначение неоднозначно, пользователь исключается целиком
-groups_per_user = assign_raw.groupby("user_id")["group"].nunique()
-bad_users = groups_per_user[groups_per_user > 1].index
-users_excluded = publish("users_excluded", int(len(bad_users)), "int")
+# Правило 2 — посетитель назначен в обе группы: назначение неоднозначно, он исключается целиком
+groups_per_visitor = visitors_raw_df.groupby("visitor_id")["group"].nunique()
+both_ids = groups_per_visitor[groups_per_visitor > 1].index
+both_group_visitors = publish("both_group_visitors", int(len(both_ids)), "int")
+visitors_ok = (visitors_raw_df[~visitors_raw_df["visitor_id"].isin(both_ids)]
+               .drop_duplicates("visitor_id").sort_values("visitor_id").reset_index(drop=True).copy())
+visitors_clean = publish("visitors_clean", int(len(visitors_ok)), "int")
+n_a = publish("n_a", int((visitors_ok["group"] == "A").sum()), "int")
+n_b = publish("n_b", int((visitors_ok["group"] == "B").sum()), "int")
+assert visitors_clean == n_a + n_b == len(visitors_ok)
 
-sessions = sessions_dedup[~sessions_dedup["user_id"].isin(bad_users)].copy()
-orders = orders_raw[~orders_raw["user_id"].isin(bad_users)].copy()
-assignments = assign_raw[~assign_raw["user_id"].isin(bad_users)].drop_duplicates("user_id").copy()
-rows_clean = publish("rows_clean", len(sessions), "int")
-n_orders = publish("n_orders", len(orders), "int")
+# Пользователи: новые — visitor_id > 0 и reg_date в окне; существующие — visitor_id = 0, до окна
+start = str(plan["start_date"])
+end = (pd.Timestamp(start) + pd.Timedelta(days=int(plan["days"]) - 1)).strftime("%Y-%m-%d")
+span = (users_raw_df["reg_date"] >= start) & (users_raw_df["reg_date"] <= end)
+users_raw = publish("users_raw", int(len(users_raw_df)), "int")
+users_new_df = users_raw_df[(users_raw_df["visitor_id"] > 0) & span
+                            & users_raw_df["visitor_id"].isin(visitors_ok["visitor_id"])].copy()
+users_new_df = users_new_df.merge(visitors_ok[["visitor_id", "group"]], on="visitor_id", how="left")
+users_existing_df = users_raw_df[users_raw_df["visitor_id"] == 0].copy()
+users_new = publish("users_new", int(len(users_new_df)), "int")
+users_existing = publish("users_existing", int(len(users_existing_df)), "int")
+assert users_new_df["user_id"].is_unique and users_existing_df["user_id"].is_unique
 
-# Сверка группы события с назначением
-assigned = assignments.set_index("user_id")["group"]
-mismatch_rows = publish(
-    "mismatch_rows",
-    int((sessions["group"].to_numpy() != assigned.loc[sessions["user_id"]].to_numpy()).sum()),
-    "int",
-)
+new_ids = set(users_new_df["user_id"])
+existing_ids = set(users_existing_df["user_id"])
+orders_ok = orders_dedup[orders_dedup["user_id"].isin(new_ids | existing_ids)].copy()
+orders_clean = publish("orders_clean", int(len(orders_ok)), "int")
 
-# Два уровня: сессия — строка журнала, пользователь — единица рандомизации.
-users = sessions.groupby("user_id", as_index=False).agg(
-    group=("group", "first"),
-    sessions=("session_id", "count"),
-    revenue=("revenue", "sum"),
-    orders=("order", "sum"),
-    payment_error=("payment_error", "max"),
-    pages=("pages", "sum"),
-    first_date=("date", "min"),
-)
-users["platform"] = assigned.loc[users["user_id"]].to_numpy()
-users = users.sort_values("user_id").reset_index(drop=True)
+# Проверка воздействия: prepaid согласован с порогом группы; существующие — threshold_a
+orders_grp = orders_ok.merge(users_new_df[["user_id", "visitor_id", "group"]], on="user_id", how="left")
+threshold = np.where(orders_grp["group"].to_numpy() == "B", int(plan["threshold_b"]), int(plan["threshold_a"]))
+expected_prepaid = (orders_grp["revenue"].to_numpy() >= threshold).astype(int)
+prepaid_mismatches = publish(
+    "prepaid_mismatches", int((orders_grp["prepaid"].to_numpy() != expected_prepaid).sum()), "int")
 
-n_users = publish("n_users", len(users), "int")
-n_a = publish("n_a", int((users["group"] == "A").sum()), "int")
-n_b = publish("n_b", int((users["group"] == "B").sum()), "int")
-sessions_per_user_mean = publish("sessions_per_user_mean", float(users["sessions"].mean()), "f2")
+# Первый заказ — самый ранний заказ пользователя в окне; повторные — всё остальное
+orders_new = orders_grp[orders_grp["user_id"].isin(new_ids)].copy()
+orders_new = orders_new.sort_values(["user_id", "order_date", "order_id"], kind="stable").reset_index(drop=True)
+first_orders_df = orders_new.drop_duplicates("user_id", keep="first").copy()
+first_orders = publish("first_orders", int(len(first_orders_df)), "int")
+repeat_orders = publish("repeat_orders", int(len(orders_new) - len(first_orders_df)), "int")
+existing_orders = publish("existing_orders", int(orders_grp["user_id"].isin(existing_ids).sum()), "int")
+assert orders_clean == first_orders + repeat_orders + existing_orders
+
+# Один уровень на посетителя: группа, регистрация, первый заказ, выручка первого заказа
+first_by_visitor = first_orders_df.set_index("visitor_id")["revenue"]
+visitor_level = visitors_ok[["visitor_id", "group", "assign_date", "platform"]].copy()
+visitor_level["registered"] = visitor_level["visitor_id"].isin(users_new_df["visitor_id"]).astype(int)
+visitor_level["first_order"] = visitor_level["visitor_id"].isin(first_by_visitor.index).astype(int)
+visitor_level["first_revenue"] = visitor_level["visitor_id"].map(first_by_visitor).fillna(0).astype(float)
 
 quality = pd.DataFrame([
-    {"проверка": "точные дубли строк", "что найдено": f"{dup_rows}", "что сделано": "оставлена одна копия",
+    {"проверка": "точные дубли строк заказов", "что найдено": f"{dup_rows}", "что сделано": "оставлена одна копия",
      "строк затронуто": dup_rows},
-    {"проверка": "пользователь в обеих группах", "что найдено": f"{users_excluded}",
-     "что сделано": "пользователь исключён целиком, обеими группами одинаково",
-     "строк затронуто": rows_after_dups - rows_clean},
-    {"проверка": "группа события против назначения", "что найдено": f"{mismatch_rows}",
-     "что сделано": "расхождение — признак поломки логирования", "строк затронуто": mismatch_rows},
-    {"проверка": "заказы против журнала", "что найдено": f"{n_orders} заказов",
-     "что сделано": "сверено по числу, сумме, группе и пользователю", "строк затронуто": 0},
+    {"проверка": "посетитель в обеих группах", "что найдено": f"{both_group_visitors}",
+     "что сделано": "посетитель исключён целиком вместе с пользователями и заказами",
+     "строк затронуто": visitors_raw - visitors_clean},
+    {"проверка": "prepaid против порога группы", "что найдено": f"{prepaid_mismatches}",
+     "что сделано": "расхождение — признак поломки логирования", "строк затронуто": prepaid_mismatches},
+    {"проверка": "заказы: первые, повторные, существующие", "что найдено": f"{orders_clean}",
+     "что сделано": "сверено по числу и сумме", "строк затронуто": 0},
 ])
-print(f"L1: строк было {rows_raw}, стало {rows_clean}; пользователей {n_users} (A {n_a}, B {n_b}); "
-      f"сессий на пользователя в среднем {sessions_per_user_mean:.2f}; "
-      f"расхождений группы с назначением {mismatch_rows}")
+print(f"L1: посетителей {visitors_raw} → {visitors_clean} (A {n_a}, B {n_b}); пользователей {users_raw}: "
+      f"новых {users_new}, существующих {users_existing}; заказов {orders_raw} → {orders_after_dups} → "
+      f"{orders_clean}; дублей {dup_rows}, обе группы {both_group_visitors}, расхождений prepaid "
+      f"{prepaid_mismatches}; первых {first_orders}, повторных {repeat_orders}, существующих {existing_orders}")
 print(quality.to_string(index=False))
-users.head()
+visitor_level.head()
