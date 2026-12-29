@@ -138,3 +138,59 @@ def format_number(value, fmt):
     if fmt.startswith("f"):
         return f"{float(value):.{int(fmt[1:])}f}"
     raise ValueError(f"формат {fmt!r}: допустимы int, f<d>, p<d>, pp<d>, pct<d>, ci:<формат>, decision, str")
+
+# ---- P1-05: инструменты сценария предоплаты (в преамбуле только у кейсов ecom-prepay/1).
+# ---- До этого маркера build.py обрезает tools.py для преамбул П2–П7 и прежних кейсов — инвариант I11.
+def var_ratio_delta(x, y):
+    """Дельта-метод для отношения сумм: r̂ = Σx / Σy и Var(r̂) по паре (X_i, Y_i) на уровне единицы.
+
+    Явная форма: Var(r̂) = (s_X²/Ȳ² − 2·X̄·s_XY/Ȳ³ + X̄²·s_Y²/Ȳ⁴)/n; выборочные (ко)дисперсии — ddof = 1.
+    Условия: пары независимы и одинаково распределены; n достаточно для ЦПТ вектора средних (X̄, Ȳ);
+    μ_Y > 0. Возвращает (r̂, Var(r̂)).
+    """
+    n = len(x)
+    if n != len(y) or n < 2:
+        raise ValueError("var_ratio_delta: нужны два массива одинаковой длины, n >= 2")
+    xs, ys = [], []
+    for v in x:
+        xs.append(float(v))
+    for v in y:
+        ys.append(float(v))
+    mx, my = sum(xs) / n, sum(ys) / n
+    if my == 0.0:
+        raise ValueError("var_ratio_delta: среднее знаменателя должно быть положительным (μ_Y > 0)")
+    sxx = syy = sxy = 0.0
+    for i in range(n):
+        dx, dy = xs[i] - mx, ys[i] - my
+        sxx += dx * dx
+        syy += dy * dy
+        sxy += dx * dy
+    sxx, syy, sxy = sxx / (n - 1), syy / (n - 1), sxy / (n - 1)
+    var = (sxx / my ** 2 - 2.0 * mx * sxy / my ** 3 + mx ** 2 * syy / my ** 4) / n
+    return sum(xs) / sum(ys), var
+
+
+def ratio_effect(ra, var_a, rb, var_b, alpha=0.05):
+    """Разность двух отношений по дельта-методу: effect = r_B − r_A, relative, SE, ДИ, z и p-value.
+
+    Вход — оценки отношений и их дисперсии `var_ratio_delta` по независимым группам. Нормальная
+    аппроксимация (теорема Слуцкого): SE = sqrt(var_a + var_b), интервал effect ± z_{1−α/2}·SE.
+    Условия: группы независимы, в каждой достаточно наблюдений для ЦПТ вектора средних и μ_Y > 0.
+    """
+    effect = rb - ra
+    se = math.sqrt(var_a + var_b)
+    z = effect / se
+    z_crit = _NORM.inv_cdf(1.0 - alpha / 2.0)
+    return {"r_a": ra, "r_b": rb, "effect": effect, "relative": effect / ra, "se": se, "z": z,
+            "ci": (effect - z_crit * se, effect + z_crit * se),
+            "p_value": math.erfc(abs(z) / _SQRT2)}
+
+
+_format_number_v1 = format_number
+
+
+def format_number(value, fmt):
+    """`format_number` прежних каркасов + `rub<d>` — рубли с `d` знаками и пробелом между разрядами."""
+    if fmt.startswith("rub"):
+        return f"{float(value):,.{int(fmt[3:])}f}".replace(",", " ") + " ₽"
+    return _format_number_v1(value, fmt)

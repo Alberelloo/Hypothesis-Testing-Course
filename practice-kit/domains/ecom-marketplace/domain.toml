@@ -22,6 +22,15 @@ metric_primary_unit = "доля пользователей с заказом"
 table_assign = "assignments.csv"
 table_events = "sessions.csv"
 table_orders = "orders.csv"
+# P1-05: аддитивные имена новых метрик плана и файлов сценария ecom-prepay/1.
+metric_first_order = "конверсия в первый заказ у новых пользователей"
+metric_first_order_unit = "доля назначенных новых посетителей, совершивших ≥ 1 заказ в окне теста"
+metric_registration = "доля регистраций"
+metric_registration_unit = "доля назначенных новых посетителей, зарегистрировавшихся в окне теста"
+metric_aov_first = "средний чек первого заказа"
+metric_aov_first_unit = "отношение суммы выручки первых заказов к числу первых заказов; дисперсия считается по посетителям"
+table_visitors = "visitors.csv"
+table_users = "users.csv"
 
 # ---- константы генератора: объявленные параметры дизайна, общие для кейсов домена (в коде их нет)
 [dgp]
@@ -64,6 +73,9 @@ alpha = "f2"
 power = "f2"
 ni_margin = "pp3"
 srm_threshold = "p3"
+guard_margin_rel = "pct1"
+threshold_a = "rub0"
+threshold_b = "rub0"
 
 # ---- схема таблиц комплекта (ENV-141): колонки и типы; «нет покупки» = 0, даты ISO, группа — A|B.
 [[tables]]
@@ -139,3 +151,85 @@ metric = "tail_mass_1pct"
 lo = 0.03
 hi = 0.2
 source = "П2 (аудит): 0.065 среди покупателей"
+
+# ---- P1-05: генератор сценария «снижение порога предоплаты» (ecom-prepay/1) — отдельная секция домена:
+# верхние [[tables]]/[[plausible]]/[dgp] — схема ecom-checkout/1 для П2–П7 и не меняются.
+[dgp_prepay]
+id = "ecom-prepay/1"
+path = "kit/dgp_prepay.py"
+# Корзина первого/повторного заказа, ₽: решётка значений и целые веса (сумма = 1000). Тяжёлый правый хвост,
+# основная масса — ниже 1500 ₽; корзины [threshold_b, threshold_a) — «средние», на них действует effect_mid.
+basket_values = [290, 490, 690, 890, 1090, 1290, 1590, 1990, 2490, 3290, 4290, 5690, 7490, 9990, 14900]
+basket_weights = [80, 100, 110, 110, 100, 90, 90, 90, 80, 60, 35, 25, 15, 10, 5]
+# Число товаров в заказе 1…6 — целые веса (сумма = 1000).
+item_weights = [450, 270, 160, 70, 35, 15]
+repeat_share = 0.18          # доля покупателей первого заказа, у кого будет повторный заказ в более поздний день
+n_existing_orders = 300      # заказов существующих пользователей (visitor_id = 0, reg_date до окна)
+existing_reg_days_max = 540  # у существующего пользователя reg_date — за 1…540 дней до начала окна
+
+[[dgp_prepay.tables]]
+name = "visitors"
+file = "visitors.csv"
+grain = "одно назначение нового посетителя группой лога; посетитель из обеих групп — две строки"
+
+[dgp_prepay.tables.columns]
+visitor_id = "int"
+group = "A|B"
+assign_date = "date"
+platform = "mobile|desktop"
+
+[[dgp_prepay.tables]]
+name = "users"
+file = "users.csv"
+grain = "пользователь, появившийся в журнале заказов за окно: новый зарегистрировавшийся посетитель или существующий (visitor_id = 0)"
+
+[dgp_prepay.tables.columns]
+user_id = "int"
+visitor_id = "int; 0 — если пришёл не из теста"
+reg_date = "date; у существующих — до начала окна"
+platform = "mobile|desktop"
+
+[[dgp_prepay.tables]]
+name = "orders"
+file = "orders.csv"
+grain = "один заказ"
+
+[dgp_prepay.tables.columns]
+order_id = "int"
+user_id = "int"
+order_date = "date"
+revenue = "money>0"
+prepaid = "0|1"
+items = "int>=1"
+
+# Коридоры правдоподобия P5 новых метрик (доля нулей, CV/асимметрия/хвост выручки первых заказов) —
+# объявленные параметры дизайна со ссылкой на источник: решётка корзины [dgp_prepay] и стартовые
+# вероятности сценария (p_base, effect_mid, p_reg_base). На стартовых параметрах: доля нулей ≈ 0.87,
+# CV ≈ 0.99, асимметрия ≈ 3.4, масса верхнего 1 % заказов ≈ 0.07.
+[[dgp_prepay.plausible]]
+id = "P5"
+metric = "zero_share"
+lo = 0.5
+hi = 0.95
+source = "зеркально коридору base_rate каркаса 0.05–0.5: хвост 1 − (0.55·0.22) ≈ 0.87 на стартовых параметрах"
+
+[[dgp_prepay.plausible]]
+id = "P5"
+metric = "cv_check"
+lo = 0.6
+hi = 1.6
+source = "решётка корзины [dgp_prepay] (basket_values/basket_weights), стартовые p_base, effect_mid: CV ≈ 0.99"
+
+[[dgp_prepay.plausible]]
+id = "P5"
+metric = "skew_check"
+lo = 1.5
+hi = 6.0
+source = "решётка корзины [dgp_prepay] (basket_values/basket_weights), стартовые p_base, effect_mid: асимметрия ≈ 3.4"
+
+[[dgp_prepay.plausible]]
+id = "P5"
+metric = "tail_mass_1pct"
+lo = 0.03
+hi = 0.2
+source = "решётка корзины [dgp_prepay] (basket_values/basket_weights): масса верхнего 1 % заказов ≈ 0.07"

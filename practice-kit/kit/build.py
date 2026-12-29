@@ -33,6 +33,7 @@ import tomllib
 from pathlib import Path
 
 from . import dgp as DGP
+from . import dgp_prepay as DGP_PREPAY
 from . import enrich
 from . import schema as S
 from .validate import NUMBERS_MISSING, NumbersError, numbers_keys, numbers_problem, validate
@@ -44,7 +45,7 @@ DOMAIN_SCHEMA = "practice-domain/1"
 MANIFEST_SCHEMA = "practice-kit-manifest/1"
 CASE_KEYS = frozenset(("schema", "id", "version", "title", "domain", "skeleton", "seed", "brief", "context",
                        "params", "data", "expect"))
-CASE_OPTIONAL = frozenset(("plan",))           # P1-04: необязательная таблица [plan]; без неё — прежний план
+CASE_OPTIONAL = frozenset(("plan", "dgp"))     # P1-04: [plan]; P1-05: dgp — id генератора (нет = ecom-checkout/1)
 CONTEXT_KEYS = frozenset(("history", "change", "owner", "risk", "units", "if_primary_significant",
                           "if_primary_missed", "next_step_hold", "next_step_rollout"))
 CONTEXT_OPTIONAL = frozenset(("if_harm_detected", "if_harm_missed", "if_ni_failed", "if_ni_proven"))
@@ -57,6 +58,9 @@ PLAN_METRIC_KEYS = frozenset(("role", "metric", "kind", "unit"))
 PLAN_METRIC_KINDS = ("share", "value", "ratio", "percentile")
 DOMAIN_KEYS = frozenset(("schema", "id", "version", "title", "entities", "dgp", "mc", "p7", "seed", "fmt",
                          "tables", "plausible"))
+DOMAIN_OPTIONAL = frozenset(("dgp_prepay",))   # P1-05: секция второго генератора (ecom-prepay/1)
+DGP_IDS = (DGP.DGP_ID, DGP_PREPAY.DGP_ID)
+TOOLS_P1_05_MARKER = "# ---- P1-05: инструменты сценария предоплаты"
 TOL = 1e-12
 ID_RX = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 BuildError = S.build_error()
@@ -161,6 +165,42 @@ def resolve_case(ref):
     raise BuildError(f"кейс {ref!r} не найден: ожидается id, каталог или путь к case.toml в practice-kit/cases/")
 
 
+def _case_dgp_id(case):
+    """id генератора кейса: необязательный `case.dgp`, отсутствие = прежний `ecom-checkout/1`."""
+    return str(case.get("dgp", DGP.DGP_ID))
+
+
+def _dgp_module(case):
+    """Модуль генератора по id кейса (диспетчер generate/search_seed/stability)."""
+    ident = _case_dgp_id(case)
+    if ident == DGP_PREPAY.DGP_ID:
+        return DGP_PREPAY
+    if ident == DGP.DGP_ID:
+        return DGP
+    raise BuildError(f"case.dgp = {ident!r}: неизвестный генератор, допустимы {list(DGP_IDS)}")
+
+
+def _dgp_path(case, domain):
+    """Путь (от practice-kit/) к модулю фактического генератора — для sha манифеста."""
+    return domain["dgp_prepay"]["path"] if _case_dgp_id(case) == DGP_PREPAY.DGP_ID else domain["dgp"]["path"]
+
+
+def _preamble_tools(ctx):
+    """Текст `kit/tools.py` для преамбулы ноутбука.
+
+    P1-05 добавляет в tools.py блок `var_ratio_delta`/`ratio_effect`/`rub<d>` под маркером; печатать его
+    в преамбулах старых каркасов нельзя — иначе меняются байты practice.ipynb П2–П7 (инвариант I11).
+    Поэтому блок остаётся только у кейсов генератора ecom-prepay/1, а прочим достаётся прежний текст.
+    """
+    src = (KIT / ctx["domain"]["dgp"]["path"]).with_name("tools.py").read_text(encoding="utf-8")
+    if _case_dgp_id(ctx["case"]) == DGP_PREPAY.DGP_ID:
+        return src
+    cut = src.find(TOOLS_P1_05_MARKER)
+    if cut == -1:
+        return src
+    return src[:cut].rstrip("\n") + "\n"
+
+
 def load_inputs(case_path):
     """Читает и проверяет кейс, домен и каркас. Возвращает пути и документы."""
     case = _load_toml(case_path)
@@ -169,10 +209,18 @@ def load_inputs(case_path):
         raise BuildError(f"{case_path}: schema = {case['schema']!r}: ожидается {CASE_SCHEMA!r}")
     if not isinstance(case["id"], str) or not ID_RX.fullmatch(case["id"]) or case["id"] != case_path.parent.name:
         raise BuildError(f"{case_path}: id = {case.get('id')!r} не совпадает с каталогом кейса")
+    dgp_id = _case_dgp_id(case)
+    if dgp_id not in DGP_IDS:
+        raise BuildError(f"{case_path}: case.dgp = {dgp_id!r}: допустимы {list(DGP_IDS)}")
     _check_keys(case["context"], CONTEXT_KEYS, "case.context", optional=CONTEXT_OPTIONAL)
-    _check_keys(case["params"], PARAM_KEYS, "case.params")
-    _check_keys(case["data"], DATA_KEYS, "case.data")
-    _check_keys(case["expect"], EXPECT_KEYS, "case.expect")
+    if dgp_id == DGP_PREPAY.DGP_ID:
+        _check_keys(case["params"], DGP_PREPAY.PARAM_KEYS, "case.params")
+        _check_keys(case["data"], DGP_PREPAY.DATA_KEYS, "case.data")
+        _check_keys(case["expect"], DGP_PREPAY.EXPECT_KEYS, "case.expect")
+    else:
+        _check_keys(case["params"], PARAM_KEYS, "case.params")
+        _check_keys(case["data"], DATA_KEYS, "case.data")
+        _check_keys(case["expect"], EXPECT_KEYS, "case.expect")
     if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in case["params"].values()):
         raise BuildError(f"{case_path}: params — числа")
     if not all(isinstance(v, bool) for v in case["expect"].values()):
@@ -184,10 +232,16 @@ def load_inputs(case_path):
     if not domain_path.is_file():
         raise BuildError(f"домен {case['domain']!r}: нет {domain_path}")
     domain = _load_toml(domain_path)
-    _check_keys(domain, DOMAIN_KEYS, domain_path.name)
+    _check_keys(domain, DOMAIN_KEYS, domain_path.name, optional=DOMAIN_OPTIONAL)
     if domain["schema"] != DOMAIN_SCHEMA or domain["id"] != case["domain"]:
         raise BuildError(f"{domain_path}: schema/id домена не совпадают с кейсом")
-    if domain["dgp"]["id"] != DGP.DGP_ID:
+    if dgp_id == DGP_PREPAY.DGP_ID:
+        if "dgp_prepay" not in domain:
+            raise BuildError(f"{domain_path}: нет секции dgp_prepay для генератора {DGP_PREPAY.DGP_ID!r}")
+        if domain["dgp_prepay"]["id"] != DGP_PREPAY.DGP_ID:
+            raise BuildError(f"{domain_path}: dgp_prepay.id = {domain['dgp_prepay']['id']!r}, "
+                             f"а генератор {DGP_PREPAY.DGP_ID!r}")
+    elif domain["dgp"]["id"] != DGP.DGP_ID:
         raise BuildError(f"{domain_path}: dgp.id = {domain['dgp']['id']!r}, а генератор {DGP.DGP_ID!r}")
     if "plan" in case:
         _validate_plan(case, domain["entities"], case_path.name)
@@ -452,7 +506,7 @@ def assemble(ctx, blocks):
         else:
             md(read(block["text"]).strip(), {"role": "task"})
     # Преамбула — сразу после открывателя первой фазы: инструменты и реестр объявлены до любого шага.
-    tools = (KIT / ctx["domain"]["dgp"]["path"]).with_name("tools.py").read_text(encoding="utf-8")
+    tools = _preamble_tools(ctx)
     cells.insert(1, {"cell_type": "code", "id": "", "execution_count": None, "outputs": [],
                      "metadata": {"practice": {"role": "task"}, "tags": ["tool"]},
                      "source": PREAMBLE_HEAD + tools.strip("\n") + PREAMBLE_TAIL})
@@ -515,7 +569,7 @@ def _assemble_v3(ctx, blocks):
     if ticket_at is None:
         raise BuildError("каркас /3 без открывателя ticket")
     # Преамбула — после ticket, перед справочником: постановка и билет без кода.
-    tools = (KIT / ctx["domain"]["dgp"]["path"]).with_name("tools.py").read_text(encoding="utf-8")
+    tools = _preamble_tools(ctx)
     cells.insert(ticket_at, {"cell_type": "code", "id": "", "execution_count": None, "outputs": [],
                              "metadata": {"practice": {"role": "task"}, "tags": ["tool"]},
                              "source": PREAMBLE_HEAD + tools.strip("\n") + PREAMBLE_TAIL})
@@ -581,7 +635,7 @@ def _assemble_v4(ctx, blocks):
                 raise BuildError(f"блок {block['id']!r}: kind {kind!r} вне {S.KINDS_V4}")
         elif block.get("role") in ("method", "tool"):
             if not preamble_done:
-                tools = (KIT / ctx["domain"]["dgp"]["path"]).with_name("tools.py").read_text(encoding="utf-8")
+                tools = _preamble_tools(ctx)
                 code(PREAMBLE_HEAD + tools.strip("\n") + PREAMBLE_TAIL, {"role": "tool"}, {"tags": ["tool"]})
                 preamble_done = True
             role = block["role"]
@@ -783,21 +837,22 @@ def build(case_ref, out=None, reviewer="", seed=None):
     allowed = [float(x) for x in skel["allowed_constants"]]
     blocks, llm = enrich.load_blocks(inp, n_keys, allowed)
 
-    # ---- данные
+    # ---- данные: генератор выбирается по id (case.dgp; отсутствие = ecom-checkout/1)
+    dgp_mod = _dgp_module(case)
     requires = skel.get("requires", [])
-    seed, tries, state = DGP.search_seed(case, domain, requires)
+    seed, tries, state = dgp_mod.search_seed(case, domain, requires)
     if seed is None:
         raise BuildError(f"сид не найден за {len(tries)} попыток от {case['seed']}: {tries[-1]['failed']}")
-    gen = DGP.generate(seed, case, domain, requires, state=state)
+    gen = dgp_mod.generate(seed, case, domain, requires, state=state)
     if gen["failed"]:
         raise BuildError(f"сид {seed}: правдоподобие не сошлось: {gen['failed']}")
-    stab = DGP.stability(case, domain, requires, seed=seed)
+    stab = dgp_mod.stability(case, domain, requires, seed=seed)
     if stab["accepted"] < math.ceil(stab["min_accept"] * stab["total"] - TOL):
         raise BuildError(f"сид-устойчивость {stab['accepted']}/{stab['total']} ниже нормы {stab['min_accept']}")
     plan = _plan(case, entities)
 
     # ---- код: ячейки и исполнение
-    ctx = {"skel": skel, "skel_dir": inp["skel_dir"], "domain": domain}
+    ctx = {"skel": skel, "skel_dir": inp["skel_dir"], "domain": domain, "case": case}
     cells = assemble(ctx, blocks)
     out_dir = Path(out).resolve() if out else OUT_ROOT / f"{case['id']}@{case['version']}"
     work = out_dir / "data"
@@ -902,7 +957,7 @@ def build(case_ref, out=None, reviewer="", seed=None):
         "skeleton": {"id": skel["id"], "version": skel["version"],
                      "sha256": _sha(_read(inp["skel_dir"] / "skeleton.toml")),
                      "schema": skel["schema"]},
-        "dgp": {"id": DGP.DGP_ID, "sha256": _sha(_read(KIT / domain["dgp"]["path"]))},
+        "dgp": {"id": _case_dgp_id(case), "sha256": _sha(_read(KIT / _dgp_path(case, domain)))},
         "seed": seed,
         "seed_override": seed_override,
         "seed_search": {"from": case["seed"], "max_tries": int(domain["seed"]["max_tries"]), "tries": tries},

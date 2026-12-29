@@ -51,7 +51,8 @@ def _case(case_id):
 
 
 def test_constants_optional_sets():
-    assert B.CASE_OPTIONAL == frozenset(("plan",))
+    # P1-05: к необязательным полям кейса добавился id генератора `dgp` (отсутствие = ecom-checkout/1).
+    assert B.CASE_OPTIONAL == frozenset(("plan", "dgp"))
     assert B.CONTEXT_OPTIONAL == frozenset(("if_harm_detected", "if_harm_missed", "if_ni_failed", "if_ni_proven"))
     assert B.PLAN_METRIC_KINDS == ("share", "value", "ratio", "percentile")
 
