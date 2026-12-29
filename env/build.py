@@ -1764,24 +1764,33 @@ def _build_lesson(lesson, nb, env_dst, block_id=None):
             handout = practice.write_handout(nb, lesson, env_dst)
         except practice.BuildError as e:
             raise BuildError(str(e), lesson=lesson.id, cell=e.cell) from None
-        practice_manifest = {
-            'plan': practice_info['plan'],
-            'stages': practice_info['stages'],
-            'total': practice_info['total'],
-            'student': handout['student'],
-            'handout': handout['handout'],
-            'warmup_bank': None,
-        }
-        bank_name = practice_info['warmup_bank']
-        if bank_name:
-            bank_dir = getattr(lesson, 'bank_dir', None) or (lesson.folder.parent / 'bank')
-            bank_src = Path(bank_dir) / bank_name
-            if not bank_src.is_file():
-                raise BuildError(f'нет банка разминки {bank_name}', lesson=lesson.id)
-            bank_dst = env_dst / 'bank' / bank_name
-            bank_dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(bank_src, bank_dst)
-            practice_manifest['warmup_bank'] = {'path': f'bank/{bank_name}', 'sha256': _sha256(bank_dst)}
+        if practice_info.get('schema') == 'practice-skeleton/4':
+            # P1-03 (ADR 0058): /4 — минимальный студент, без stages/total/warmup_bank (как /3, но без них).
+            practice_manifest = {
+                'plan': practice_info['plan'],
+                'student': handout['student'],
+                'handout': handout['handout'],
+                'warmup_bank': None,
+            }
+        else:
+            practice_manifest = {
+                'plan': practice_info['plan'],
+                'stages': practice_info['stages'],
+                'total': practice_info['total'],
+                'student': handout['student'],
+                'handout': handout['handout'],
+                'warmup_bank': None,
+            }
+            bank_name = practice_info['warmup_bank']
+            if bank_name:
+                bank_dir = getattr(lesson, 'bank_dir', None) or (lesson.folder.parent / 'bank')
+                bank_src = Path(bank_dir) / bank_name
+                if not bank_src.is_file():
+                    raise BuildError(f'нет банка разминки {bank_name}', lesson=lesson.id)
+                bank_dst = env_dst / 'bank' / bank_name
+                bank_dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(bank_src, bank_dst)
+                practice_manifest['warmup_bank'] = {'path': f'bank/{bank_name}', 'sha256': _sha256(bank_dst)}
 
     return {
         'id': lesson.id,

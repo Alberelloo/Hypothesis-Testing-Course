@@ -81,6 +81,24 @@
    маркер в CRIT, сирота). Тесты `/2`/`/3`-кода в env не менялись (синтетика `/3` добавлена в `test_ENV08.py`).
 8. **`specs/P1-03.md`** остался неотслеживаемым (файл архитектора, в явный список коммита не входил) — не коммитил.
 
+## P1-03-3 — `env/build.py`: `/4` без `stages` (регрессия repo-режима `build_site`)
+
+`_build_lesson` (`env/build.py`) для `/4` больше не читает `practice_info['stages']`, `['total']` и
+`['warmup_bank']`: у `/4` их нет (спека §5.4), в манифест пишутся `plan`, `student`, `handout`, `warmup_bank: None`.
+Ветка `/2` (и `/3`) не менялась: там по-прежнему `stages`/`total`/`warmup_bank` и копирование банка разминки.
+Коммит `P1-03-3: env/build.py — /4 без stages (repo-режим build_site)`.
+
+Проверка repo-режима (копия `site/`+`env/`+`export.py`, `--source repo --reader` из экспорта ENV34e_b) → `rc 0`,
+`verify: OK`, `lessons: 24`, `env: lessons 24, slides 500`; в `env/manifest.json` практика П1 имеет
+`practice = {plan, student, handout, warmup_bank}` без `stages`/`total`, у П2–П7 набор прежний.
+`pytest tests/test_ENV34e_b.py -m "not slow" -q` в этом окружении: `5 passed, 2 failed` (ошибки `KeyError: 'stages'`
+ушли). Два оставшихся падения — окружение/ссылки, не `/4`: (а) `test_env163_repo_build_reads_only_reader` —
+`tempfile.gettempdir()` в песочнице отдаёт корень репозитория, поэтому `tmp_path` pytest лежит внутри ROOT и
+аудит видит копию кода под ROOT; (б) `test_env163_links_rewritten_to_stand_and_reader` — `source`-сборка
+переписывает ссылки ADR в `bank/index.md` в GitHub-URL, `repo`-сборка оставляет относительные (расхождение
+до P1-03, `env/build.py` в этот раз не при чём). Целевые тесты `/4` после правки: 36 passed
+(`test_ENV34c_p1.py`, `test_P1_03.py`, `test_P1_03_docs.py`).
+
 ## P1-03-2 (В-1)
 
 `docs/design/voice-defense/pipelines/voice-p1-cpt-delta/texts-assignment.md`: две фразы (стр. 4, 19, 27) под новый
