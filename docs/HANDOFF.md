@@ -136,6 +136,7 @@ course_checks({ tests: "fast" })              # сборка и тесты
 | **Грейдер — Linux-only** | POSIX-аудит, `os.killpg`, `/usr/bin`. Поэтому Docker; образ `ai-track-runner` (python 3.12 + git + зависимости) |
 | **Пилот — не блокер** | не писать «заблокировано пилотом»; использовать реестр PPA |
 | **`plan/two-courses` и `main`** | не пушить напрямую; `plan/two-courses` — чистая база, `main` — старая версия |
+| **`build_versions.py` только в `.venv-tests`** | системный `python` (numpy 2.3.5) даёт ложный «notebook_sha256 не совпал» на p2 — проверять экспорт только в `.venv-tests` |
 
 ## 7. Последние коммиты
 
