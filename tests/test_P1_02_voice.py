@@ -272,7 +272,7 @@ def test_f5a_config_voice_section(tmp_path):
     template = (SITE / "teacher_setup" / "course_config.toml").read_text(encoding="utf-8")
     cfg = CC.load(SITE / "teacher_setup" / "course_config.toml", require_secret=False)
     assert cfg.voice is not None
-    assert cfg.voice.base_url == "https://voice.example"
+    assert cfg.voice.base_url == "http://hypothesis_testing_voice_defence"
     assert cfg.voice.api_level == "auto"
     assert cfg.voice.student_base_url == cfg.voice.base_url
     assert cfg.voice.admin_user_env == "VOICE_ADMIN_USER"
@@ -316,8 +316,8 @@ def test_f5a_config_voice_section(tmp_path):
     assert isinstance(no_voice_client, VC.NoVoiceClient)
     real_client = VC.build_voice_client(cfg)
     assert isinstance(real_client, VC.VoiceServiceClient)
-    assert real_client.base_url == "https://voice.example"
-    assert real_client.student_base_url == "https://voice.example"
+    assert real_client.base_url == "http://hypothesis_testing_voice_defence"
+    assert real_client.student_base_url == "http://hypothesis_testing_voice_defence"
     assert real_client.timeout == 30
     # секретов в repr нет
     assert "TESTPASSWORD" not in repr(real_client) and "Bearer" not in repr(real_client)
