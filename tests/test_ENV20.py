@@ -332,18 +332,15 @@ def test_env98_read_mode_is_the_single_interface(built_site):
         assert kept in html, kept
     css = _src("env", "css", "app.css")
     assert ".kernel-strip" not in css and ".kernel-btn" not in css
-    assert "@keyframes lectorium-spin { to { transform: rotate(360deg); } }" in css  # индикация ведущего не тронута
-
     # read.html: AMD-загрузчик остаётся статическим файлом бандла (plotly грузится тем же путём, что на
-    # служебных страницах, ENV-100); CSP тот же, что у служебных страниц.
+    # служебных страницах, ENV-100); CSP тот же, что у главной.
     assert '<script src="vendor/jupyter/require.js"></script>' in html
-    assert _csp(html) == _csp(_src("env", "presenter.html")) == _csp(_src("env", "audience.html"))
+    assert _csp(html) == _csp(_src("env", "index.html"))
     assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html)
 
-    # Служебные страницы остаются в бандле со своим клиентом ядра; бандл несёт те же исходники чтения.
-    for name in ("presenter.html", "audience.html", "js/presenter.js", "js/audience.js", "js/read.js", "read.html"):
+    # Бандл несёт те же исходники чтения.
+    for name in ("js/read.js", "read.html"):
         assert (env_dir / name).is_file(), name
-    assert "from './kernel.js'" in _src("env", "js", "presenter.js")
     from test_L01_03 import _versioning_problems
     assert _versioning_problems("js/read.js", (env_dir / "js" / "read.js").read_text(encoding="utf-8"), rjs) == []
     assert _versioning_problems("read.html", (env_dir / "read.html").read_text(encoding="utf-8"), html) == []

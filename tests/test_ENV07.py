@@ -98,7 +98,7 @@ def test_ENV25_blocks_cover_all_lessons_with_type_and_hours(built_site):
 def test_ENV26_no_passport_plaque_on_pages(built_site):
     env_dir = _env_dir(built_site)
     bad = ("Мини-блок", "Время:", "Статус:")
-    page_files = ["index.html", "read.html", "audience.html", "presenter.html", "manifest.json"]
+    page_files = ["index.html", "read.html", "manifest.json"]
     for rel in page_files:
         text = (env_dir / rel).read_text(encoding="utf-8")
         for token in bad:

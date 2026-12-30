@@ -67,14 +67,12 @@ def _rules(css):
             for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", body)]
 
 
-def source_problems(render_js, read_js, presenter_js, audience_js, css):
+def source_problems(render_js, read_js, css):
     """Нарушения ENV-176/176.1 в исходниках (пусто — всё выполнено)."""
     out = []
     # чтение сворачивает весь код; ведущий и аудитория — дефолт прежний
     if not re.search(r"foldCode:\s*true", _fn(read_js, "function renderOpts()")):
         out.append("ENV-176: renderOpts() чтения не передаёт foldCode: true — код не свёрнут по умолчанию")
-    if "foldCode" in presenter_js or "foldCode" in audience_js:
-        out.append("ENV-176: foldCode задан у ведущего/аудитории — дефолт слайдов должен остаться прежним")
     if "foldCode: opts.foldCode" not in _fn(render_js, "export function renderCellList("):
         out.append("ENV-176: renderCellList не передаёт foldCode в опции ячеек")
     practice = _fn(render_js, "function renderPracticeList(")
@@ -140,10 +138,10 @@ def source_problems(render_js, read_js, presenter_js, audience_js, css):
 
 def _sources():
     return tuple((ENV / p).read_text(encoding="utf-8") for p in
-                 ("js/render.js", "js/read.js", "js/presenter.js", "js/audience.js", "css/app.css"))
+                 ("js/render.js", "js/read.js", "css/app.css"))
 
 
-RENDER, READ, PRESENTER, AUDIENCE, CSS = range(5)
+RENDER, READ, CSS = range(3)
 
 
 def test_env176_sources_structure():
@@ -170,7 +168,6 @@ def test_env176_detectors_are_red_sources():
         ((RENDER, "for (const idx of cells) det.appendChild(codePre(data.cells[idx], opts));",
                   "for (const idx of cells) det.appendChild(codePre(data.cells[idx], opts)); det.appendChild(outputsFor(data.cells[first], opts));"), "ENV-176"),
         ((RENDER, "const template = cells.some((idx) => isTemplate(data.cells[idx]));", "const template = false;"), "ENV-176"),
-        ((PRESENTER, "runControls: true,", "runControls: true, foldCode: true,"), "ENV-176"),
         ((CSS, "summary.code-toggle {", "button.code-toggle {"), "ENV-176.1"),
         ((CSS, "summary.code-toggle {\n  font-size: 0.82em;", "summary.code-toggle {\n  font-size: 0.82em;\n  padding: 0.25em 0.7em;\n  border: 1px solid var(--border);"), "ENV-176.1"),
         ((CSS, "summary.code-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }", ""), "ENV-176.1"),
@@ -483,44 +480,6 @@ def test_env176_toggle_persists(browser, built_site):
         _open(t26, browser, origin, "l06", "light", tag="c")
         assert not t26._evaluate(browser, f"document.querySelector('{sel}').open"), "закрытие не пережило перезагрузку"
         assert json.loads(t26._evaluate(browser, f"localStorage.getItem('{REVEAL_KEY}')"))["l06"][str(i)] is False
-
-
-def test_env176_presenter_default_kept(browser, built_site):
-    """presenter.html#l10 без ядра: короткий код (≤ LONG_CODE_LINES) раскрыт, длинный, группы и `collapse`
-    закрыты — дефолт ведущего прежний; сводки те же, кнопок нет."""
-    assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
-    t26 = pytest.importorskip("test_ENV26")
-    env_dir = built_site.out / "env"
-    lesson = next(l for l in _manifest(built_site) if l["slug"] == "l10")
-    data = _lesson_data(built_site, lesson)
-    collapse = {c["i"] for c in data["cells"] if c["type"] == "code" and c.get("code") == "collapse"}
-    assert len(collapse) == 2
-    with t26._static_server(env_dir) as origin:
-        browser.call("Page.navigate", {"url": f"{origin}/presenter.html?theme=light&env57b=1#l10"})
-        assert t26._wait(browser, "/^\\d+ \\/ \\d+$/.test((document.getElementById('counter') || {}).textContent || '')"
-                                   " && document.querySelectorAll('#stage .slide-title, #stage .cell').length > 0", 60), \
-            "сцена ведущего не отрисовалась"
-        total = t26._evaluate(browser, "document.getElementById('counter').textContent.split('/')[1].trim()")
-        seen = {}
-        for _ in range(120):
-            for r in t26._evaluate(browser, """(() => Array.from(document.querySelectorAll('#stage details.code-block')).map((d) => ({
-              open: d.open, sum: d.firstElementChild.textContent, button: !!d.querySelector('button'),
-              cell: d.closest('.cell') ? Number(d.closest('.cell').getAttribute('data-cell')) : null })))()"""):
-                seen[(r["cell"], r["sum"])] = r
-            if t26._evaluate(browser, "document.getElementById('counter').textContent.split('/')[0].trim()") == total:
-                break
-            _key(browser, "ArrowRight", "ArrowRight", 39)
-            time.sleep(0.12)
-        assert seen, "на слайдах l10 нет кода — проверка пуста"
-        assert any(r["open"] for r in seen.values()) and any(not r["open"] for r in seen.values()), seen
-        for r in seen.values():
-            n = int(re.search(r"· (\d+) строк", r["sum"]).group(1))
-            assert re.search(SUMMARY_RE, r["sum"]), r["sum"]
-            assert r["open"] == (n <= LONG_CODE_LINES and r["cell"] not in collapse), r  # дефолт ведущего
-            assert not r["button"], r
-        for i in collapse:
-            r = next((x for x in seen.values() if x["cell"] == i), None)
-            assert r is not None and not r["open"], (i, "collapse-ячейка на слайде не найдена или раскрыта")
 
 
 def test_env176_1_keyboard_and_no_display_none(browser, built_site):

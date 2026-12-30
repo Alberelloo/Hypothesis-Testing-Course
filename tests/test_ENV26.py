@@ -169,12 +169,11 @@ def test_env103_read_has_no_run_controls_in_sources_and_bundle(built_site):
     for token in ("opts.readStatic ? 'Интерактив доступен в ноутбуке занятия' : 'Виджет доступен при исполнении'",
                   "? 'Интерактив · доступен в ноутбуке занятия'",
                   "? 'Интерактив: доступен в ноутбуке занятия'",
-                  "const inNotebook = (opts || {}).readStatic ? ' · интерактив доступен в ноутбуке' : '';",
                   "? 'Тип ' + mime + ' в чтении не отображается'"):
         assert token in r, token
     # Пометка статичного чтения — без подсказок о запуске (▶ и подсказка про ведущего остались служебным страницам).
     for token in ("'Интерактив доступен в ноутбуке занятия'", "'Интерактив · доступен в ноутбуке занятия'",
-                  "'Интерактив: доступен в ноутбуке занятия'", "' · интерактив доступен в ноутбуке'",
+                  "'Интерактив: доступен в ноутбуке занятия'",
                   "'Тип ' + mime + ' в чтении не отображается'"):
         line = next(ln for ln in r.splitlines() if token in ln)
         assert "\u25b6" not in line and "запустит" not in line, line
@@ -184,10 +183,8 @@ def test_env103_read_has_no_run_controls_in_sources_and_bundle(built_site):
     css = _text("env", "css", "app.css")
     for gone in (".kernel-strip", ".kernel-btn", ".read.kernel-busy"):
         assert gone not in css, gone
-    for kept in (".kernel-notice {", ".run-button {", ".outputs.precalc {", ".precalc-range {", "@keyframes lectorium-spin"):
+    for kept in (".kernel-notice {", ".run-button {"):
         assert kept in css, kept
-    for page in ("presenter.html", "audience.html"):
-        assert (env_dir / page).is_file() and (env_dir / "js" / page.replace(".html", ".js")).is_file(), page
 
 
 def test_env103_detector_is_red_on_old_read_mode():
@@ -595,48 +592,3 @@ def headless_report(env_dir, slug=SLUG, shots_dir=None):
     return report
 
 
-def test_env104_headless_read_makes_no_kernel_requests_slider_changes_frame(built_site):
-    """ENV-104 (исполняемая часть): read.html#l06 — нет узлов запуска и подсказок, 0 запросов к ядру,
-    ползунок предрасчитанных кадров меняет кадр (дальний кадр — GET статики, готов сразу), темы работают."""
-    assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
-    env_dir = built_site.out / "env"
-    rep = headless_report(env_dir, shots_dir=os.environ.get("ENV26_SHOTS_DIR"))
-    dom = rep["dom"]
-    assert dom["cells"] > 0 and dom["codeCells"] > 0
-    assert dom["runNodes"] == 0 and not dom["kernelStrip"]
-    assert dom["hints"] == [], dom["hints"]
-    for button in dom["buttons"]:
-        assert "run" not in button and "\u25b6" not in button, button
-
-    assert rep["kernel_requests"] == [], rep["kernel_requests"]
-    assert rep["http_failures"] == [], rep["http_failures"]
-    assert rep["js_exceptions"] == [], rep["js_exceptions"]
-    assert all(u.startswith(("http://", "data:", "blob:")) for u in rep["requests"])
-    assert any(u.endswith("/manifest.json") for u in rep["requests"])  # журнал не пуст: чтение грузит статику
-
-    # Слайдер: кадр по умолчанию на месте; движение ползунка меняет кадр сразу (файл соседа предзагружен),
-    # дальний кадр страница запрашивает сама — у раздающего бандл источника, и это файл бандла.
-    near, far = rep["move_near"], rep["move_far"]
-    assert near and far, "в занятии нет слайдера предрасчитанного интерактива"
-    assert dom["precards"] >= 1 and dom["controls"], dom
-    assert near["ms"] < 2000, near  # «меняются сразу»: сосед предзагружен, кадр подставляется без запроса к ядру
-    for step in (near, far):
-        before, after = step["from"], step["state"]
-        assert before["label"] != after["label"] or before["srcs"] != after["srcs"], step
-    new = [s for s in far["state"]["srcs"] if s not in near["state"]["srcs"]]
-    assert len(new) == 2, (near["state"], far["state"])  # пара light/dark дальнего кадра
-    for src in new:
-        path = urllib.parse.urlsplit(src).path.lstrip("/")
-        assert (env_dir / path).is_file(), src  # кадр лежит в бандле — это статика
-    asked = [u for u in rep["far_new_requests"] if any(urllib.parse.urlsplit(u).path.endswith("/" + s.lstrip("./")) for s in new)]
-    assert asked, (new, rep["far_new_requests"])
-
-    # Темы: переключатель ставит data-theme light/dark и меняет палитру; пара кадров light/dark
-    # выбирается темой, тёмный кадр загружен.
-    themes = rep["themes"]
-    assert themes["light"]["theme"] == "light" and themes["dark"]["theme"] == "dark", themes
-    assert themes["light"]["bg"] != themes["dark"]["bg"], themes
-    assert themes["dark_loaded"], "тёмный кадр не загрузился"
-    assert themes["light"]["light"] != "none" and themes["light"]["dark"] == "none", themes["light"]
-    assert themes["dark"]["light"] == "none" and themes["dark"]["dark"] != "none", themes["dark"]
-    assert themes["back"] == "light", themes

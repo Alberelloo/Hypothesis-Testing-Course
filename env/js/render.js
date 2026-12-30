@@ -329,10 +329,9 @@ function highlightFences(root) {
 
 // ENV-13: медиа и ссылки markdown-ячеек. Страницы лежат в корне бандла, а файлы занятия — в копии
 // `notebooks/<slug>/` (ENV-01 §A), поэтому относительный путь получал базу `asset_base` и был битым.
-// `media.base` — база (data.asset_base) для `src`/`poster` без пары; `media.pairs` — {ссылка: {light, dark}}:
-// рядом с файлом лежат `<stem>-light<ext>`/`<stem>-dark<ext>` — показываем пару, видимость переключает тема
-// (CSS, без фильтров); `media.links` — {ссылка: путь в бандле} для `href` на файлы копии занятия.
-// Пути в `pairs` и `links` сборка уже записала от корня бандла — базу к ним не добавляем.
+// `media.base` — база (data.asset_base) для `src`/`poster`; `media.links` — {ссылка: путь в бандле}
+// для `href` на файлы копии занятия. Пути в `links` сборка уже записала от корня бандла — базу к ним
+// не добавляем.
 function isRelativeRef(ref) {
   return !!ref && !/^[A-Za-z][A-Za-z0-9+.-]*:/.test(ref) && ref.charAt(0) !== '/' && ref.charAt(0) !== '#';
 }
@@ -344,9 +343,8 @@ function decodeRef(ref) {
 // ENV-45: предел высоты без искажения пропорций. Фигура «квадратная или высокая», если отношение ширины
 // к высоте её файла меньше TALL_ASPECT: во всю колонку (ENV-27) она выходит выше 62vh — «огромный
 // квадрат». Такой карточке — data-aspect="tall" и --figure-aspect (CSS вписывает её в колонку И в 62vh);
-// широкая — data-aspect="wide", во всю колонку, как в ENV-27. Порог один для всех видов фигур; пропорция
-// берётся из данных сборки (cell.figures и кадры interact — без скачка вёрстки) либо, если её нет
-// (PNG-вывод без артефакта, медиа markdown, живое исполнение), из натуральных размеров загруженной картинки.
+// широкая — data-aspect="wide", во всю колонку, как в ENV-27. Пропорция берётся из натуральных размеров
+// загруженной картинки.
 // Порог 1,65 — решение заказчика 2026-12-18 (круг 2 VIS-02b): после перехода фигур на шрифт Inter
 // пример заказчика l01:Gf7CoFW24qyR-1 стал 1,634 по tight-bbox, и порог 1,6 (8:5) перестал считать его tall.
 const TALL_ASPECT = 1.65;
@@ -367,44 +365,15 @@ function markFigureByLoad(fig, img) {
   else img.addEventListener('load', mark, { once: true });
 }
 
-function listAt(list, k) {
-  return Array.isArray(list) ? list[k] : undefined;
-}
-
-// Карточка на место картинки: картинка одна в абзаце (`![…](x)` отдельной строкой) — абзац заменяем
-// карточкой; иначе карточка встаёт на место самой картинки.
-function swapCard(img, fig) {
-  const parent = img.parentNode;
-  const sole = !!parent && parent.tagName === 'P' && parent.childNodes.length === 1;
-  (sole ? parent : img).parentNode.replaceChild(fig, sole ? parent : img);
-}
-
 export function resolveMedia(root, media) {
   media = media || {};
   const base = media.base || '';
-  const pairs = media.pairs || {};
   const links = media.links || {};
   for (const img of Array.from(root.querySelectorAll('img[src]'))) {
     const src = img.getAttribute('src');
     if (!isRelativeRef(src)) continue;
-    const pair = pairs[decodeRef(src)];
-    if (pair) {
-      const fig = document.createElement('figure');
-      fig.className = 'figure-media';
-      for (const theme of ['light', 'dark']) {
-        const v = document.createElement('img');
-        v.className = 'figure-media-' + theme;
-        if (theme === 'light') { v.alt = img.alt; } else { v.alt = ''; v.setAttribute('aria-hidden', 'true'); }
-        v.src = pair[theme];
-        fig.appendChild(v);
-      }
-      markFigureAspect(fig, pair.aspect); // ENV-45
-      if (!(pair.aspect > 0)) markFigureByLoad(fig, fig.firstChild);
-      swapCard(img, fig);
-      continue;
-    }
     img.setAttribute('src', base + src);
-    // Растровая картинка без пары тем — карточка как у PNG-выводов (ENV-06 G.3).
+    // Растровая картинка — карточка как у PNG-выводов (ENV-06 G.3).
     const parent = img.parentNode;
     if (parent && parent.tagName === 'P' && parent.childNodes.length === 1) {
       const fig = document.createElement('figure');
@@ -735,36 +704,6 @@ function htmlOutStyle(containerEl) {
   return ':root{' + parts.join('; ') + '; color-scheme: ' + scheme + ';}';
 }
 
-// ENV-09b: figures на ячейке — одна пара {light, dark} или список пар (мульти-фигуры <cell>-1/-2).
-function figureList(figures) {
-  if (Array.isArray(figures)) return figures;
-  return figures ? [figures] : [];
-}
-
-// ENV-09: пара light/dark в одной фигуре; видимость переключает CSS по теме.
-// Работает и для SVG-пары, и для PNG-карточки тяжёлой ячейки (format: "png"): светлая версия
-// непрозрачна (белый фон вшит), тёмная — прозрачна (restyle + transparent=True).
-// ENV-45: пропорция — figures.aspect (кадр interact: сборка ставит её паре в renderFrameMedia) либо третий
-// аргумент aspect (фигура ячейки: cell.figure_aspects по порядку); нет и её — натуральные размеры светлой картинки.
-function renderFigurePair(el, figures, aspect) {
-  if (aspect === undefined) aspect = figures.aspect;
-  const fig = document.createElement('figure');
-  fig.className = 'figure-svg';
-  const light = document.createElement('img');
-  light.className = 'figure-svg-light';
-  light.alt = '';
-  light.src = figures.light;
-  const dark = document.createElement('img');
-  dark.className = 'figure-svg-dark';
-  dark.alt = '';
-  dark.src = figures.dark;
-  fig.appendChild(light);
-  fig.appendChild(dark);
-  markFigureAspect(fig, aspect);
-  if (!(aspect > 0)) markFigureByLoad(fig, light);
-  el.appendChild(fig);
-}
-
 function renderHtml(el, html) {
   const iframe = document.createElement('iframe');
   iframe.className = 'html-output';
@@ -814,12 +753,7 @@ function renderRich(el, data, suppressText, opts) {
     if (isBlank(data[mime])) return; // ENV-57c: пустой HTML — без пустого iframe
     renderHtml(el, data[mime]);
   } else if (mime === 'image/png') {
-    // ENV-09: у ячейки с артефактом — пара light/dark (SVG; у тяжёлой ячейки format: "png" —
-    // пара PNG-карточек), иначе PNG-карточка (ENV-06 G.3).
-    if (opts.figures && opts.figures.light && opts.figures.dark) {
-      renderFigurePair(el, opts.figures, opts.figureAspect);
-      return;
-    }
+    // PNG-карточка (ENV-06 G.3).
     const fig = document.createElement('figure');
     fig.className = 'figure';
     const img = document.createElement('img');
@@ -857,12 +791,6 @@ export function renderOutputs(el, outputs, opts) {
   const hasWidget = list.some((o) => o
     && (o.output_type === 'execute_result' || o.output_type === 'display_data')
     && o.data && Object.prototype.hasOwnProperty.call(o.data, WIDGET_VIEW));
-  // ENV-09b: фигуры идут по порядку image/png-выводов (одна пара light/dark — один вывод);
-  // мульти-ячейка отдаёт пары по одной, без дублей.
-  const figures = figureList(opts.figures);
-  let figCursor = 0;
-  let twinOf = null; // ENV-31: скрытый статичный дубль кадра interact (пометка на ячейку — одна)
-  let twinWhere = 'выше';
   let i = 0;
   while (i < list.length) {
     const o = list[i];
@@ -898,34 +826,12 @@ export function renderOutputs(el, outputs, opts) {
     }
     if (type === 'execute_result' || type === 'display_data') {
       const data = o.data || {};
-      const isImage = Object.prototype.hasOwnProperty.call(data, 'image/png');
-      const fig = isImage ? figures[figCursor] : undefined;
-      const figAspect = isImage ? listAt(opts.figureAspects, figCursor) : undefined; // ENV-45
-      if (isImage) figCursor += 1;
-      // ENV-31: в чтении (readStatic) статичный дубль кадра по умолчанию interact не показываем — тот же
-      // график уже стоит в интерактивной карточке рядом, выше или ниже (twin_of от build.py: обе темы
-      // байт в байт равны). Прочие выводы ячейки (печать, таблицы) остаются: на них ссылаются слова занятия.
-      if (fig && fig.twin_of && opts.readStatic) {
-        twinOf = fig.twin_of;
-        twinWhere = fig.twin_dir === 'below' ? 'ниже' : 'выше';
-        i += 1;
-        continue;
-      }
-      renderRich(el, data, hasWidget, Object.assign({}, opts, { figures: fig, figureAspect: figAspect }));
+      renderRich(el, data, hasWidget, opts);
     }
     i += 1;
   }
-  if (twinOf) el.appendChild(dupNote(twinWhere));
 }
 
-// ENV-31: пометка на месте скрытого дубля — куда делся график ячейки (интерактив выше или ниже).
-function dupNote(where) {
-  const note = document.createElement('div');
-  note.className = 'output dup-note';
-  note.textContent = 'График этой ячейки — тот же, что в интерактиве ' + where
-    + ' в положении «эталон»; здесь не повторяется';
-  return note;
-}
 
 // ENV-14: адрес блока выводов ячейки в DOM — patchCellOutputs обновляет его на месте.
 function cellOut(box, i) {
@@ -936,7 +842,7 @@ function cellOut(box, i) {
 function outputsDiv(cell, opts) {
   const outputs = document.createElement('div');
   outputs.className = 'outputs';
-  renderOutputs(outputs, cell.outputs, Object.assign({}, opts, { figures: cell.figures, figureAspects: cell.figure_aspects }));
+  renderOutputs(outputs, cell.outputs, opts);
   return cellOut(outputs, cell.i);
 }
 
@@ -1085,34 +991,12 @@ function renderGroupBlock(el, data, cells, opts) {
   el.appendChild(groupDiv);
 }
 
-// ENV-13: маркер интерактива — в выводах ячейки есть виджет (widget-view), до запуска на его месте заглушка.
-// ENV-14: маркер и у кода с interact() без сохранённых выводов (карточка запуска вместо пустоты).
-// Помечаем ячейку и подсказываем, как получить виджет: ▶ есть только в окне ведущего (runControls).
-// ENV-21b: у ячейки с записью interact (figures/<slug>/manifest.json) — «предрасчитан при сборке (N значений)»
-// либо «не предрасчитан (причина)»; где есть ▶ — подсказка, что живой расчёт по нему.
-// ENV-26: чтение статично (readStatic) — подсказок о запуске в нём нет: только пометка, что интерактив
-// доступен в ноутбуке. Кнопки запуска остались у ведущего (runControls), подсказка про ведущего — у аудитории.
+// ENV-13: маркер интерактива — в выводах ячейки есть виджет (widget-view) или код строит interact().
+// ENV-26: чтение статично (readStatic) — только пометка, что интерактив доступен в ноутбуке.
 function interactiveMark(cell, opts) {
-  const pre = precomputedInteract(cell);
-  const it = cell && cell.interact;
-  if (!isInteractive(cell) && !it) return null;
+  if (!isInteractive(cell)) return null;
   const mark = document.createElement('div');
   mark.className = 'interactive-mark';
-  const run = (opts || {}).runControls ? '; ▶ — живой расчёт' : '';
-  const inNotebook = (opts || {}).readStatic ? ' · интерактив доступен в ноутбуке' : '';
-  if (pre) {
-    mark.classList.add('precalc-mark');
-    mark.textContent = 'Интерактив · предрасчитан при сборке ('
-      + pre.grid.length + ' ' + pluralRu(pre.grid.length, ['значение', 'значения', 'значений']) + ')' + run;
-    return mark;
-  }
-  if (it && it.status === 'static') {
-    mark.classList.add('precalc-mark');
-    const why = STATIC_REASONS[it.reason];
-    mark.textContent = 'Интерактив не предрасчитан (' + it.reason + (why ? '): ' + why : ')') + run + inNotebook;
-    if (it.detail) mark.title = String(it.detail).slice(0, 300);
-    return mark;
-  }
   mark.textContent = (opts || {}).readStatic
     ? 'Интерактив · доступен в ноутбуке занятия'
     : ((opts || {}).runControls
@@ -1150,323 +1034,12 @@ function interactiveCard(cell, opts) {
   return card;
 }
 
-// ---- ENV-21b: предрасчитанные кадры interact (specs/ENV-21.md F) — среда без ядра ----
-// Кадры сняты при сборке фигур (figures/<slug>/interact/) и лежат в бандле; слайдер только подставляет
-// готовый файл: это GET статики, а не запрос к ядру. Живой расчёт — по ▶ в окне ведущего, как раньше
-// (ENV-14); чтение статично (ENV-26) и живого расчёта не делает.
-
-// Запись `interact` ячейки с готовыми кадрами: status "ok", сетка и кадры 1:1, ось именована.
-export function precomputedInteract(cell) {
-  const it = (cell && cell.interact) || null;
-  if (!it || it.status !== 'ok' || !Array.isArray(it.grid) || !Array.isArray(it.frames)) return null;
-  if (!it.grid.length || it.frames.length !== it.grid.length) return null;
-  if (!it.axis || !it.axis.name) return null;
-  return it;
-}
-
-// ENV-21 E: причина `static` (закрытое множество) — короткая расшифровка для пометки.
-const STATIC_REASONS = {
-  manual: 'функция выполняется только по кнопке (interact_manual)',
-  decorator: 'вызов через декоратор @interact(…)',
-  in_function: 'вызов внутри определения функции',
-  unsupported_widget: 'тип параметра не поддерживается',
-  no_parameter: 'все аргументы — fixed(..)',
-  unsupported_output: 'тип вывода не предрасчитывается',
-  no_output: 'вызов не даёт вывода',
-  mixed_output: 'типы кадров различаются по сетке',
-  slow: 'функция слишком медленная для сетки кадров',
-  timeout: 'бюджет времени кадров исчерпан',
-  too_heavy: 'кадры тяжелее лимита',
-  error: 'ошибка при исполнении',
-  not_executed: 'вызов не исполнен при сборке',
-};
-
 function pluralRu(n, forms) {
   const m10 = n % 10;
   const m100 = n % 100;
   if (m10 === 1 && m100 !== 11) return forms[0];
   if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return forms[1];
   return forms[2];
-}
-
-// Подпись значения как в ноутбуке (True/False, строки в кавычках), а не в JS-нотации.
-function fmtValue(v) {
-  if (typeof v === 'boolean') return v ? 'True' : 'False';
-  if (typeof v === 'string') return JSON.stringify(v);
-  return String(v);
-}
-
-// Текстовые кадры (txt/html/plotly) и их соседи: один запрос на файл, промис кэшируется.
-const _frameText = new Map();
-function frameText(url) {
-  if (!_frameText.has(url)) {
-    const p = fetch(url).then((r) => {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.text();
-    });
-    p.catch(() => { _frameText.delete(url); }); // сбой сети — в следующий раз спросим снова
-    _frameText.set(url, p);
-  }
-  return _frameText.get(url);
-}
-
-// Пары тем кадра: одна {light, dark} или список (мульти-фигура кадра).
-function framePairs(fr) {
-  const files = fr && fr.files;
-  if (!files) return [];
-  return (Array.isArray(files) ? files : [files]).filter((p) => p && p.light && p.dark);
-}
-
-function defaultIndex(it) {
-  if (Number.isInteger(it.axis.default_index) && it.grid[it.axis.default_index]) return it.axis.default_index;
-  const d = it.frames.findIndex((fr) => fr.default);
-  return d >= 0 ? d : 0;
-}
-
-// Кадр по индексу сетки: позиции grid и frames соответствуют друг другу (ENV-93).
-function frameAt(it, k) {
-  const g = it.grid[k];
-  const byIndex = g && it.frames.find((fr) => fr.index === g.index);
-  return byIndex || it.frames[k];
-}
-
-function frameError(el, e) {
-  const note = document.createElement('div');
-  note.className = 'output';
-  note.textContent = 'Кадр не загрузился: ' + (e && e.message ? e.message : e);
-  el.appendChild(note);
-}
-
-// ENV-45: пропорция j-й фигуры кадра — fr.aspect (сборка): число у одной пары, список у мульти-фигуры
-// (по индексу в `files`).
-function frameAspect(fr, j) {
-  const a = fr && fr.aspect;
-  return Array.isArray(a) ? a[j] : a;
-}
-
-// Медиа кадра (таблица D): svg/png — пара тем <img> как фигуры ENV-09; text — <pre> (длинный — файл);
-// html — iframe srcdoc; plotly — vendored plotly в статичном режиме (живой виджет не строится).
-function renderFrameMedia(el, fr) {
-  el.textContent = '';
-  if (!fr) return;
-  const pairs = framePairs(fr);
-  if (pairs.length) {
-    for (let j = 0; j < pairs.length; j += 1) {
-      const p = Object.assign({}, pairs[j], { aspect: frameAspect(fr, j) }); // ENV-45: пропорция кадра
-      renderFigurePair(el, p);
-    }
-    return;
-  }
-  if (fr.kind === 'html' && fr.html) {
-    frameText(fr.html).then((html) => renderHtml(el, html)).catch((e) => frameError(el, e));
-    return;
-  }
-  if (fr.kind === 'plotly' && fr.plotly) {
-    frameText(fr.plotly).then((spec) => renderPlotly(el, spec, false)).catch((e) => frameError(el, e));
-    return;
-  }
-  if (fr.kind === 'text') {
-    const pre = document.createElement('pre');
-    pre.className = 'output';
-    el.appendChild(pre);
-    if (fr.text) {
-      pre.textContent = fr.text;
-    } else if (fr.txt) {
-      frameText(fr.txt).then((t) => { pre.textContent = t; }).catch((e) => frameError(el, e));
-    }
-  }
-}
-
-// Соседи k±1 предзагружаются: первый сдвиг ползунка не ждёт файл. Тема — текущая (вторая подгрузится
-// после переключения темы, когда чтение перерисует ячейку с кадром по умолчанию).
-function preloadFrame(it, k) {
-  const fr = frameAt(it, k);
-  if (!fr) return;
-  const dark = resolvedTheme() === 'dark';
-  for (const p of framePairs(fr)) {
-    const img = new Image();
-    img.src = dark ? p.dark : p.light;
-  }
-  for (const key of ['txt', 'html', 'plotly']) {
-    if (fr[key]) frameText(fr[key]).catch(() => { /* сосед не обязателен — кадр спросит сам */ });
-  }
-}
-
-// Подстановка кадра k — мгновенная, без дебаунса: у единственной пары <img> меняется только src
-// (узел кадра живёт, старая картинка стоит до загрузки новой); иной тип/число фигур — перестройка.
-function showFrame(box, it, k) {
-  const fr = frameAt(it, k);
-  const pairs = framePairs(fr);
-  const imgs = box.media.querySelectorAll('figure.figure-svg img');
-  if (pairs.length && pairs.length * 2 === imgs.length) {
-    pairs.forEach((p, j) => {
-      if (imgs[2 * j].getAttribute('src') !== p.light) imgs[2 * j].src = p.light;
-      if (imgs[2 * j + 1].getAttribute('src') !== p.dark) imgs[2 * j + 1].src = p.dark;
-      // ENV-45: пропорция кадра может отличаться от прежнего — карточка пересчитывает предел высоты.
-      const fig = imgs[2 * j].closest('figure');
-      const aspect = frameAspect(fr, j);
-      if (fig) {
-        markFigureAspect(fig, aspect);
-        if (!(aspect > 0)) markFigureByLoad(fig, imgs[2 * j]);
-      }
-    });
-  } else {
-    renderFrameMedia(box.media, fr);
-  }
-  const text = pairs.length && fr && fr.text ? fr.text : '';
-  box.text.hidden = !text;
-  if (box.text.textContent !== text) box.text.textContent = text;
-  preloadFrame(it, k - 1);
-  preloadFrame(it, k + 1);
-}
-
-function updateControl(box, it, k) {
-  const g = it.grid[k];
-  box.value.textContent = g.label;
-  box.input.setAttribute('aria-label', it.axis.name + ' = ' + g.label);
-  if (box.input.type === 'range') { // заполненная часть дорожки — до ползунка (CSS: --precalc-fill)
-    const pct = it.grid.length > 1 ? (100 * k) / (it.grid.length - 1) : 100;
-    box.input.style.setProperty('--precalc-fill', pct + '%');
-  }
-  if (box.ref) box.ref.setAttribute('data-at-ref', String(k === box.k0)); // ENV-31: ползунок на эталоне?
-}
-
-// Ось кадра: непрерывный параметр — нативный <input type="range"> по индексам сетки (клавиатура —
-// нативная, ведущий не листает слайд стрелками внутри input); Dropdown/SelectionSlider — <select>;
-// Checkbox — флажок. <output> показывает текущее значение.
-function axisControl(box, it, cell, k0) {
-  const axis = it.axis;
-  const discrete = axis.type === 'Dropdown' || axis.type === 'SelectionSlider' || Array.isArray(axis.options);
-  let input;
-  const set = (k) => {
-    const n = Math.max(0, Math.min(it.grid.length - 1, k));
-    // ENV-31: возврат к эталону двигает и сам ползунок (иначе кадр вернулся, а ручка осталась в стороне)
-    if (input.type !== 'checkbox' && input.value !== String(n)) input.value = String(n);
-    showFrame(box, it, n);
-    updateControl(box, it, n);
-  };
-  box.set = set; // ENV-31: возврат к эталону — та же подстановка кадра, что у управления осью
-  box.k0 = k0;
-  if (axis.type === 'Checkbox') {
-    input = document.createElement('input');
-    input.type = 'checkbox';
-    input.className = 'precalc-check';
-    input.checked = !!it.grid[k0].value;
-    input.addEventListener('change', () => {
-      const k = it.grid.findIndex((g) => !!g.value === input.checked);
-      set(k >= 0 ? k : k0);
-    });
-  } else if (discrete) {
-    input = document.createElement('select');
-    input.className = 'precalc-select';
-    it.grid.forEach((g, k) => {
-      const o = document.createElement('option');
-      o.value = String(k);
-      o.textContent = g.label;
-      input.appendChild(o);
-    });
-    input.value = String(k0);
-    input.addEventListener('change', () => set(parseInt(input.value, 10)));
-  } else {
-    input = document.createElement('input');
-    input.type = 'range';
-    input.className = 'precalc-range';
-    input.min = '0';
-    input.max = String(it.grid.length - 1);
-    input.step = '1';
-    input.value = String(k0);
-    input.addEventListener('input', () => set(parseInt(input.value, 10)));
-  }
-  input.id = 'precalc-' + cell.i + '-' + axis.name;
-  return input;
-}
-
-// ENV-31: метка «эталон» на оси — предусмотренное лекцией значение (`axis.default`: кадр по умолчанию, на нём
-// ползунок стоит при открытии). На дорожке — риска в положении k0 из n-1 и подпись «эталон»; подпись — кнопка
-// (клик, Tab и Enter/Space): возвращает кадр по умолчанию. У Dropdown/флажка дорожки нет — та же кнопка рядом
-// с управлением. Риска не ловит указатель: ползунок в положении эталона берётся мышью как обычно.
-function refControl(box, it, cell, k0, input) {
-  const n = it.grid.length;
-  const range = input.type === 'range';
-  const frac = String(n > 1 ? k0 / (n - 1) : 1);
-  const wrap = document.createElement('div');
-  wrap.className = 'precalc-slider ' + (range ? 'precalc-slider-range' : 'precalc-slider-inline');
-  wrap.appendChild(input);
-  if (range) {
-    const tick = document.createElement('span');
-    tick.className = 'precalc-ref-tick';
-    tick.setAttribute('aria-hidden', 'true');
-    tick.style.setProperty('--precalc-ref', frac); // доля дорожки: центр ползунка при k0
-    wrap.appendChild(tick);
-  }
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'precalc-ref';
-  btn.setAttribute('data-ref-index', String(k0));
-  btn.setAttribute('data-at-ref', 'true');
-  if (range) { // у краёв дорожки подпись не вылезает за панель
-    btn.setAttribute('data-ref-edge', n > 1 && k0 === 0 ? 'start' : (k0 >= n - 1 ? 'end' : 'none'));
-    btn.style.setProperty('--precalc-ref', frac);
-  }
-  btn.textContent = 'эталон';
-  btn.title = 'Вернуть значение из лекции';
-  btn.setAttribute('aria-label', 'Вернуть эталон: ' + it.axis.name + ' = ' + it.grid[k0].label);
-  btn.addEventListener('click', () => box.set(box.k0));
-  box.ref = btn;
-  wrap.appendChild(btn);
-  return wrap;
-}
-
-// Карточка предрасчитанного интерактива: кадр по умолчанию + управление осью + строка «зафиксировано
-// при сборке: …». Заглушки ENV-13/14 у такой ячейки не показываются.
-function precalcBox(cell, it) {
-  it = it || precomputedInteract(cell);
-  const k0 = defaultIndex(it);
-  const fr0 = frameAt(it, k0);
-  const box = document.createElement('div');
-  box.className = 'outputs precalc';
-  box.setAttribute('data-precalc', it.axis.name);
-
-  const media = document.createElement('div');
-  media.className = 'precalc-media';
-  renderFrameMedia(media, fr0);
-  box.appendChild(media);
-
-  // Печать рядом с фигурой — в кадре (ENV-94: text кадра по умолчанию == first_text живого вызова).
-  const text = document.createElement('pre');
-  text.className = 'stream precalc-text';
-  const text0 = framePairs(fr0).length && fr0.text ? fr0.text : '';
-  text.textContent = text0;
-  text.hidden = !text0;
-  box.appendChild(text);
-
-  const value = document.createElement('output');
-  value.className = 'precalc-value';
-  const parts = { media, text, value, input: null };
-  const input = axisControl(parts, it, cell, k0);
-  parts.input = input;
-  updateControl(parts, it, k0); // подпись, aria-label и заполнение дорожки
-  value.htmlFor = input.id;
-  const name = document.createElement('span');
-  name.className = 'precalc-name';
-  name.textContent = it.axis.name;
-  const control = document.createElement('div');
-  control.className = 'precalc-control';
-  control.appendChild(name);
-  control.appendChild(value);
-  control.appendChild(refControl(parts, it, cell, k0, input)); // ENV-31: управление + метка «эталон»
-  box.appendChild(control);
-
-  if (Array.isArray(it.fixed) && it.fixed.length) {
-    const fixed = document.createElement('div');
-    fixed.className = 'precalc-fixed';
-    fixed.textContent = 'зафиксировано при сборке: '   // «a = 1.0 · b = 1000»: подпись — repr значения
-      + it.fixed.map((p) => p.name + ' = ' + (p.label || fmtValue(p.value))).join(' · ');
-    box.appendChild(fixed);
-  }
-  preloadFrame(it, k0 - 1);
-  preloadFrame(it, k0 + 1);
-  return box;
 }
 
 function solutionDetails(cellIndex, reveal, onToggle) {
@@ -1714,10 +1287,6 @@ function outputsFor(cell, opts) {
     box.appendChild(mark);
     return cellOut(box, cell.i);
   }
-  // ENV-21b: предрасчитанные кадры interact — раньше заглушек ENV-13/14 (и вместо сохранённых выводов
-  // ячейки): кадр по умолчанию + слайдер, файлы — статика бандла, ядро не нужно. После ▶ ведущего (runState
-  // done/error выше) показываются живые выводы, как раньше; в чтении (ENV-26) runState не бывает.
-  if (precomputedInteract(cell)) return cellOut(precalcBox(cell), cell.i);
   if (isInteractive(cell) && !(cell.outputs && cell.outputs.length)) return cellOut(interactiveCard(cell, opts), cell.i);
   return outputsDiv(cell, Object.assign({}, opts, { cellIndex: cell.i }));
 }
@@ -1759,9 +1328,8 @@ export function patchCellOutputs(root, cell, opts) {
 
 function renderCode(el, cell, opts) {
   opts = opts || {};
-  if (isInteractive(cell) || cell.interact) {
-    // ENV-13: в выводах есть виджет (widget-view) — до запуска на его месте заглушка; помечаем ячейку
-    // и подсказываем, как получить виджет. ENV-21b: запись interact — своя пометка (кадры или причина).
+  if (isInteractive(cell)) {
+    // ENV-13: виджет в выводах или вызов interact() в коде — помечаем ячейку.
     el.classList.add('cell-interactive');
     el.appendChild(interactiveMark(cell, opts));
   }
@@ -1781,10 +1349,10 @@ function renderCode(el, cell, opts) {
   el.appendChild(outputs);
 }
 
-// Контекст медиа markdown-ячейки (ENV-13): база путей + пары тем и ссылки этой ячейки.
+// Контекст медиа markdown-ячейки (ENV-13): база путей + ссылки этой ячейки.
 function mediaContext(cell, opts) {
   opts = opts || {};
-  return { base: opts.mediaBase || '', pairs: cell.media || null, links: cell.links || null };
+  return { base: opts.mediaBase || '', links: cell.links || null };
 }
 
 export function renderCell(el, cell, opts) {

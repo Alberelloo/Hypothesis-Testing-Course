@@ -107,14 +107,11 @@ def test_ENV55_toc_levels_distinguished_by_three_properties(built_site):
 # ---------------------------------------------------------------- ENV-56 (нет дубля номера)
 
 def test_ENV56_no_double_numbering_in_toc(built_site):
-    presenter = _src("env", "js", "presenter.js")
     read = _src("env", "js", "read.js")
     css = _src("env", "css", "app.css")
     # Префикс-номер слайда (span.toc-num «N. ») убран; заголовок несёт свою нумерацию сам.
-    assert "toc-num" not in presenter
     assert "toc-num" not in read
     assert "toc-num" not in css
-    assert "(n + 1)" not in presenter
 
 
 # ---------------------------------------------------------------- ENV-57 (сдержанный активный пункт)

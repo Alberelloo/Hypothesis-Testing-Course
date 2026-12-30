@@ -13,7 +13,6 @@ on:
     paths:
       - "1. Дизайн и анализ экспериментов/**"
       - "practice-kit/**"
-      - "figures/**"
       - "docs/design/voice-defense/pipelines/**"
       - "site/build_versions.py"
       - "site/publish_versions.py"

@@ -5,8 +5,6 @@ I1  12 разделов §3.2 по порядку; таблица «когда �
 I2  в блоке нет «линеаризац», «позже», «практик», «занятие 05»; нет чисел-результатов.
 I3  ячейка 55 `gM_Ap0KwRdda` указывает на блок ниже и не упоминает линеаризацию;
     все прочие ячейки л02 (кроме 55 и 56) побайтно равны базе 0c9f0519.
-I4  figures/l02/manifest.json: notebook_sha256 = sha256(lecture.ipynb), cache_key сходится.
-
 P1-05-7a (specs/P1-05.md §12.1, R3–R5) — точечные правки текста блока: остаток R_n при одной/двух
 производных, условие положительной корреляции в «Правиле» и «Главных выводах», обозначения K и z.
 """
@@ -24,8 +22,6 @@ ANCHOR = "gM_Ap0KwRdda"
 BASE = "0c9f0519"
 SHA256_BLOCK = "3b9b42b4f1085291e3197d27e1ed6848512d3a1146879f18ca2234a1cdd825ec"   # состояние P1-05-7a
 SHA256_55 = "3ef0b6bfd76b93280b421e89c537431b5375fc48b592a05e69530a77423c0ba7"
-MANIFEST = ROOT / "figures" / "l02" / "manifest.json"
-
 FORBIDDEN = ("линеаризац", "позже", "практик", "занятие 05")
 
 SECTIONS = (
@@ -186,16 +182,6 @@ def test_i3_cell55_and_other_cells_equal_base():
     assert _cid(cells[56]) == CID and 56 == 55 + 1
     # ячейка 55 — markdown; блок тоже; прочие ячейки не тронуты (сравнение выше)
     assert cells[55]["cell_type"] == cells[56]["cell_type"] == "markdown"
-
-
-def test_i4_figures_manifest_matches_notebook():
-    """I4: figures/l02/manifest.json — свежий: notebook_sha256 = sha256 ноутбука, cache_key = _cache_key(...)."""
-    man = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    nb_sha = hashlib.sha256(NB.read_bytes()).hexdigest()
-    assert man["notebook_sha256"] == nb_sha
-    key = hashlib.sha256("\n".join([man["notebook_sha256"], man["requirements_sha256"], man["tool_sha256"],
-                                     man["docker_image_id"]]).encode("utf-8")).hexdigest()
-    assert man["cache_key"] == key
 
 
 def test_r3_r4_r5_round_fixes():

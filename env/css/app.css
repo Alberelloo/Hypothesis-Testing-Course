@@ -79,388 +79,6 @@
   unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
 }
 
-/* @tokens:slide:begin */
-/* VIS-09b: токены слайда (slide.* в design/tokens.json). Блок генерируется design/build_tokens.py;
-   темо-независим — значений цветов нет, вне трёх блоков палитры (ENV-35/38). */
-:root {
-  --slide-canvas-w: 1920px;
-  --slide-canvas-h: 1080px;
-  --slide-canvas-pad: 48px;
-  --slide-canvas-min-width: 1280px;
-  --slide-font-title: 48px;
-  --slide-font-body: 32px;
-  --slide-font-caption: 20px;
-  --slide-font-min: 20px;
-  --slide-hero-max-text-chars: 280;
-  --slide-hero-min-aspect: 1.2;
-  --slide-layout-columns-max: 2;
-  --slide-footer-height: 44px;
-  --slide-footer-gap: 12px;
-  --slide-figure-text-height: 55;
-  --slide-fill-min-ratio: 0.5;
-}
-/* @tokens:slide:end */
-
-/* @slide:begin */
-/* VIS-09b: вид «Слайды» (решение заказчика 2026-12-18). Холст 16:9 и кегль — из --slide-* (design/tokens.json),
-   тема — var(--bg)/var(--text)/var(--border)/var(--muted), семейство — var(--font). Слайдовый слой лежит поверх
-   страницы отдельным контейнером; DOM чтения не разрушается (переключение видов без перезагрузки). Кегль
-   любого текста слайда ≥ N = --slide-font-min: все правила font-size слайдового блока — var(--slide-*).
-   Печати/PDF нет (VIS-37). max-height у фигур нет (ENV-27): фигуру вписывает слот-контейнер.
-   Переполнение тела не обрезается (overflow не hidden) и не масштабируется ниже N — его показывает .deck-overflow.
-   VIS-19 (ADR 0048): шкала 56/40/32/20/20, pad 48, футер block-label/dots/номер (44 + gap 12), фигура 55% тела
-   с текстом, .katex = body (скрипты — естественные 0.5em), left-align по умолчанию, вложенные списки.
-   VIS-22 (ADR 0048, дополнение): шкала 48/32/20/20 без lead, единый кегль тела 32 (h1–h6/pre/code/.katex в теле —
-   body), заголовок 48, хром (футер/кнопки/overflow/draft/error) — caption 20; футер = строка навигации
-   (.deck-controls — колонка 3 сетки футера, не fixed); полная ширина строк (нет measure_chars/max-width/ch);
-   title-раскладка — левый край (вертикальное центрирование остаётся). */
-#btn-slides {
-  position: fixed;
-  right: 3.4rem;
-  top: 0.6rem;
-  z-index: 50;
-  font: inherit;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 0.35rem 0.8rem;
-  cursor: pointer;
-}
-#btn-slides:hover { border-color: var(--muted); }
-#btn-slides[aria-pressed="true"] { border-color: var(--muted); }
-.deck-layer {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 45;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font);
-}
-.deck-layer.deck-open { display: block; }
-body.slides-view #app,
-body.slides-view .toc-sidebar,
-body.slides-view #btn-toc { display: none; }
-.deck-stage {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: var(--slide-canvas-w);
-  height: var(--slide-canvas-h);
-  transform-origin: 0 0;
-}
-.deck-canvas {
-  position: relative;
-  box-sizing: border-box;
-  width: 100%;
-  height: 100%;
-  padding: var(--slide-canvas-pad);
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font);
-  font-size: var(--slide-font-body);
-  line-height: 1.35;
-  text-align: left;
-}
-.deck-title {
-  flex: none;
-  margin: 0 0 calc(var(--slide-canvas-pad) / 4);
-  color: var(--text);
-  font-family: var(--font);
-  font-size: var(--slide-font-title);
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-}
-.deck-body {
-  position: relative;
-  flex: 1 1 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--slide-canvas-pad) / 4);
-  container-type: size;
-  text-align: left;
-}
-.deck-cell { margin: 0; min-width: 0; }
-/* VIS-19/22: футер — строка навигации: блок-подпись слева (колонка 1), точки и номер по центру (колонка 2),
-   стрелки (.deck-controls) справа (колонка 3) в той же строке внутри холста. Вне .deck-body: в замер
-   переполнения не входит, высота и отступ зарезервированы flex-ом. */
-.deck-footer {
-  flex: none;
-  align-self: stretch;
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  height: var(--slide-footer-height);
-  margin-top: var(--slide-footer-gap);
-  border-top: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--muted);
-  font-family: var(--font);
-  font-size: var(--slide-font-caption);
-  line-height: 1;
-  text-align: left;
-  min-width: 0;
-}
-.deck-block {
-  grid-column: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--muted);
-}
-.deck-progress {
-  grid-column: 2;
-  display: flex;
-  align-items: center;
-  gap: 0.6em;
-  min-width: 0;
-  white-space: nowrap;
-}
-.deck-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25em;
-}
-.deck-dot {
-  display: inline-block;
-  width: 0.4em;
-  height: 0.4em;
-  border-radius: 50%;
-  background: var(--border);
-}
-.deck-dot-current { background: var(--text); }
-.deck-num {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.deck-canvas .markdown {
-  color: var(--text);
-  font-family: var(--font);
-  font-size: var(--slide-font-body);
-  line-height: 1.35;
-  text-align: left;
-}
-.deck-canvas p,
-.deck-canvas li,
-.deck-canvas td,
-.deck-canvas th,
-.deck-canvas strong,
-.deck-canvas em {
-  font-family: var(--font);
-  font-size: var(--slide-font-body);
-}
-/* VIS-22 (правило 2 заказчика): единый кегль тела — заголовки h1–h6 внутри тела равны body (иерархия только
-   «заголовок слайда > текст»); pre/code (включая inline)/.stream/.output/.error — тоже body. */
-.deck-canvas h1,
-.deck-canvas h2,
-.deck-canvas h3,
-.deck-canvas h4,
-.deck-canvas h5,
-.deck-canvas h6 {
-  font-family: var(--font);
-  font-size: var(--slide-font-body);
-  line-height: 1.2;
-  margin: 0.2em 0 0.3em;
-}
-.deck-canvas pre,
-.deck-canvas code,
-.deck-canvas .stream,
-.deck-canvas .output,
-.deck-canvas .error {
-  font-size: var(--slide-font-body);
-}
-/* VIS-19/22: математика = текст (правило 15): база формулы как body (в теле — везде, в т.ч. в h1–h6 и
-   title-раскладке); скрипты KaTeX естественно меньше (замер min .mtight = 0,7·base, 22,4/32; правила .mtight
-   в вендорном katex.min.css нет) — здесь правила для скриптов не добавляются (контроль ≥ 0,5·base и < base).
-   Scoped-правила «title-раскладка → lead», «h1–h3 → title», «h4–h6 → lead» удалены (VIS-22). */
-.deck-canvas .katex { font-size: var(--slide-font-body); }
-/* VIS-19: вложенные списки markdown-it (правило 7): отступ и зазор, маркер — muted. */
-.deck-canvas .markdown ul,
-.deck-canvas .markdown ol {
-  margin: 0.35em 0;
-  padding-left: 1.4em;
-}
-.deck-canvas .markdown li + li { margin-top: 0.25em; }
-.deck-canvas .markdown li > ul,
-.deck-canvas .markdown li > ol { margin: 0.2em 0 0; padding-left: 1.3em; }
-.deck-canvas .markdown li::marker { color: var(--muted); }
-/* VIS-19/22: title-раскладка — левый край (правило 12 заказчика), вертикальное центрирование остаётся
-   (margin auto у title/body); без align-items:center — title/body тянутся на всю ширину тела. */
-.deck-canvas[data-layout="title"] { text-align: left; }
-.deck-canvas[data-layout="title"] .deck-title { margin-top: auto; }
-.deck-canvas[data-layout="title"] .deck-body {
-  flex: 0 1 auto;
-  margin-bottom: auto;
-  container-type: normal;
-  text-align: left;
-}
-.deck-canvas[data-layout="title"] .deck-footer { text-align: left; }
-/* VIS-19 круг 2 (правило 1 — видимая иерархия): заголовок рендерится кеглем заголовка во всех раскладках
-   (title/text/columns/hero). .deck-title оборачивает .markdown, иначе его перебивает
-   .deck-canvas .markdown { font-size: body }. Математика в заголовке — кегль заголовка; в теле — body. */
-.deck-canvas .deck-title .markdown,
-.deck-canvas .deck-title p,
-.deck-canvas .deck-title li,
-.deck-canvas .deck-title h1,
-.deck-canvas .deck-title h2,
-.deck-canvas .deck-title h3,
-.deck-canvas .deck-title .katex { font-size: var(--slide-font-title); }
-/* line-height заголовка — 1.15 (как .deck-title), иначе .markdown приносит 1.35 и заголовок «толще»:
-   body_h = 1080 − 2·48 − 48·1.15 − 12 − 44 − 12 = 860,8 сходится с формулой hero-слота (VIS-22). */
-.deck-canvas .deck-title .markdown,
-.deck-canvas .deck-title p,
-.deck-canvas .deck-title li,
-.deck-canvas .deck-title h1,
-.deck-canvas .deck-title h2,
-.deck-canvas .deck-title h3 { line-height: 1.15; }
-/* VIS-22 (правило 4 заказчика): полная ширина строк — ограничение measure_chars/max-width/ch удалено,
-   .markdown тянется на всю ширину .deck-cell (в text — на всю ширину тела 1824). */
-.deck-canvas[data-layout="columns"] .deck-body {
-  display: grid;
-  grid-template-columns: repeat(var(--slide-layout-columns-max), minmax(0, 1fr));
-  gap: calc(var(--slide-canvas-pad) / 2);
-  align-items: start;
-}
-.deck-canvas .deck-cell .outputs { margin: 0; }
-.deck-canvas figure.figure,
-.deck-canvas figure.figure-svg,
-.deck-canvas figure.figure-media {
-  margin: 0 auto;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: var(--bg);
-}
-.deck-canvas figure.figure-svg img,
-.deck-canvas figure.figure img,
-.deck-canvas figure.figure-media img {
-  width: auto;
-  max-width: 100%;
-  height: min(100cqh, calc(100cqw / var(--figure-aspect, 1.6)));
-  margin: 0 auto;
-}
-.deck-canvas[data-layout="hero"] .deck-body figure.figure-svg img,
-.deck-canvas[data-layout="hero"] .deck-body figure.figure img,
-.deck-canvas[data-layout="hero"] .deck-body figure.figure-media img {
-  height: min(65cqh, calc(100cqw / var(--figure-aspect, 1.6)));
-}
-.deck-canvas[data-layout="columns"] .deck-body figure.figure-svg img,
-.deck-canvas[data-layout="columns"] .deck-body figure.figure img,
-.deck-canvas[data-layout="columns"] .deck-body figure.figure-media img {
-  height: min(100cqh, calc((100cqw - var(--slide-canvas-pad)) / var(--slide-layout-columns-max)
-    / var(--figure-aspect, 1.6)));
-}
-/* VIS-19: фигура в text-слое при наличии текста (≥2 непустых .deck-cell) — до 55% тела (--slide-figure-text-height),
-   но не шире тела по пропорции; без max-height и обрезки. */
-.deck-canvas[data-layout="text"] .deck-body.deck-body-with-text figure.figure-svg img,
-.deck-canvas[data-layout="text"] .deck-body.deck-body-with-text figure.figure img,
-.deck-canvas[data-layout="text"] .deck-body.deck-body-with-text figure.figure-media img {
-  height: min(calc(var(--slide-figure-text-height) * 1cqh), calc(100cqw / var(--figure-aspect, 1.6)));
-}
-/* VIS-09e: две фигуры одной code-ячейки — сетка 2 колонок; высота картинки — от ширины колонки. */
-.deck-canvas[data-layout="text"] .deck-figure-grid {
-  display: grid;
-  grid-template-columns: repeat(var(--slide-layout-columns-max), minmax(0, 1fr));
-  gap: calc(var(--slide-canvas-pad) / 2);
-  align-items: start;
-  width: 100%;
-}
-.deck-canvas[data-layout="text"] .deck-figure-col { min-width: 0; }
-.deck-canvas[data-layout="text"] .deck-body .deck-figure-grid figure.figure-svg img,
-.deck-canvas[data-layout="text"] .deck-body .deck-figure-grid figure.figure img,
-.deck-canvas[data-layout="text"] .deck-body .deck-figure-grid figure.figure-media img {
-  height: min(calc(var(--slide-figure-text-height) * 1cqh),
-    calc((100cqw - var(--slide-canvas-pad)) / var(--slide-layout-columns-max) / var(--figure-aspect, 1.6)));
-}
-.deck-overflow {
-  position: absolute;
-  left: var(--slide-canvas-pad);
-  bottom: calc(var(--slide-canvas-pad) / 4);
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.2em 0.5em;
-  font-family: var(--font);
-  font-size: var(--slide-font-caption);
-}
-.deck-draft {
-  position: fixed;
-  left: 1rem;
-  bottom: 1rem;
-  z-index: 55;
-  background: var(--bg);
-  color: var(--muted);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.25em 0.6em;
-  pointer-events: none;
-  font-family: var(--font);
-  font-size: var(--slide-font-caption);
-}
-.deck-error {
-  position: fixed;
-  left: 1rem;
-  top: 1rem;
-  z-index: 56;
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.25em 0.6em;
-  font-family: var(--font);
-  font-size: var(--slide-font-caption);
-}
-/* VIS-22: .deck-controls — не fixed, а колонка 3 сетки .deck-footer (строка навигации внутри холста):
-   кнопки справа на одной вертикальной оси с block-label и dots+номером; кегль кнопок — caption (20 = N),
-   высота 100% строки (44 холста = 29,3 CSS px на 1280×720 ≥ 24 px цели нажатия), nowrap. */
-.deck-controls {
-  grid-column: 3;
-  justify-self: end;
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-  height: 100%;
-}
-.deck-controls button {
-  font: inherit;
-  font-size: var(--slide-font-caption);
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0 0.7em;
-  height: 100%;
-  box-sizing: border-box;
-  line-height: 1;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.deck-controls button:hover { border-color: var(--muted); }
-.deck-narrow {
-  display: none;
-  position: absolute;
-  inset: 0;
-  align-items: center;
-  justify-content: center;
-  padding: var(--slide-canvas-pad);
-  color: var(--text);
-  font-family: var(--font);
-  font-size: var(--slide-font-body);
-  text-align: left;
-}
-.deck-layer.deck-too-narrow .deck-narrow { display: flex; }
-.deck-layer.deck-too-narrow .deck-stage { display: none; }
-/* @slide:end */
-
 /* --- Светлая тема (по умолчанию и явно data-theme="light") --- */
 :root,
 :root[data-theme="light"] {
@@ -634,52 +252,14 @@ figure.figure {
   margin: 0.6em 0;
 }
 
-/* ENV-09: SVG-фигура в двух темах — прозрачный фон (светлая/тёмная SVG несут свой фон). */
-figure.figure-svg {
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.6rem;
-  box-shadow: var(--shadow);
-  margin: 0.6em 0;
-}
-.figure-svg-dark { display: none; }
-:root[data-theme="dark"] .figure-svg-light { display: none; }
-:root[data-theme="dark"] .figure-svg-dark { display: block; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="dark"]) .figure-svg-light { display: none; }
-  :root:not([data-theme="light"]):not([data-theme="dark"]) .figure-svg-dark { display: block; }
-}
-
-/* ENV-13: медиа из markdown-ячеек. Пара light/dark — файлы `<stem>-light.<ext>`/`<stem>-dark.<ext>` рядом
-   с картинкой; видимый вариант выбирает тема (как у SVG-пар), без CSS-фильтров. Фон прозрачный: каждая
-   версия несёт свой (светлая — белый, тёмная — --bg тёмной темы). */
-figure.figure-media {
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.6rem;
-  box-shadow: var(--shadow);
-  margin: 0.6em 0;
-}
-figure.figure-media .figure-media-dark { display: none; }
-:root[data-theme="dark"] figure.figure-media .figure-media-light { display: none; }
-:root[data-theme="dark"] figure.figure-media .figure-media-dark { display: block; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="dark"]) figure.figure-media .figure-media-light { display: none; }
-  :root:not([data-theme="light"]):not([data-theme="dark"]) figure.figure-media .figure-media-dark { display: block; }
-}
-
-/* ENV-27: единый размер фигур. Картинка каждой фигурной карточки — PNG-вывод, пара SVG light/dark (ENV-09),
-   медиа markdown (ENV-13), кадры интерактива (ENV-21) — занимает ширину контентной колонки. Прежние
-   `max-width: 100%` оставляли мелкие figsize (349pt против 979pt) мелкими рядом с широкими.
-   Пропорции всегда из файла: height: auto, без object-fit и без max-height — при width: 100% предел
-   высоты ужимает только высоту (замер в Chrome: 1403×665 вместо пропорции 466×352), т.е. растягивает.
-   :where() обнуляет специфичность части с figure — видимость пары light/dark по-прежнему задают
-   правила темы выше (иначе display: block показал бы оба варианта). SVG вставляется как <img>
-   (render.js), селектор `svg` — на случай встроенного SVG. */
-:where(figure.figure, figure.figure-svg, figure.figure-media) img,
-:where(figure.figure-svg) svg {
+/* ENV-27: единый размер фигур. Картинка каждой карточки — PNG-вывод или медиа markdown (ENV-13) —
+   занимает ширину контентной колонки. Прежние `max-width: 100%` оставляли мелкие figsize
+   (349pt против 979pt) мелкими рядом с широкими. Пропорции всегда из файла: height: auto, без
+   object-fit и без max-height — при width: 100% предел высоты ужимает только высоту (замер в Chrome:
+   1403×665 вместо пропорции 466×352), т.е. растягивает. SVG вставляется как <img> (render.js),
+   селектор `svg` — на случай встроенного SVG. */
+:where(figure.figure) img,
+:where(figure.figure) svg {
   display: block;
   width: 100%;
   max-width: 100%;
@@ -802,35 +382,6 @@ iframe.html-output {
 
 /* ---- plotly ---- */
 .plotly { width: 100%; }
-
-/* ---- слайд (аудитория) ---- */
-.slide {
-  width: 100%;
-  max-width: none;
-  margin: 0 auto;
-  padding: 3vh 2vw;
-  font-size: clamp(1.05rem, 2.2vw, 1.5rem);
-  line-height: 1.5;
-}
-.slide h1 { font-size: clamp(1.6rem, 4.2vw, 3rem); }
-.slide h2 { font-size: clamp(1.35rem, 3.2vw, 2.2rem); }
-.slide h3 { font-size: clamp(1.15rem, 2.6vw, 1.7rem); }
-.slide p { margin: 0.35em 0; }
-.slide ul, .slide ol { margin: 0.3em 0; padding-left: 1.4em; }
-.slide li { margin: 0.2em 0; }
-.slide .katex-display { margin: 0.5em 0; }
-.slide-title {
-  font-size: clamp(1.6rem, 4.2vw, 3rem);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  margin: 0 0 0.35em;
-  line-height: 1.15;
-}
-.slide-subtitle {
-  font-size: clamp(1.05rem, 2vw, 1.4rem);
-  color: var(--muted);
-  margin: 0 0 0.6em;
-}
 
 /* ---- чтение ---- */
 .read {
@@ -978,7 +529,6 @@ iframe.html-output {
   --box-muted: var(--muted);
 }
 aside.box { margin: 1em 0; }
-.slide aside.box { margin: 0.35em 0; }
 .read :is(.box, details[data-box]) { --box-c: var(--box-muted); } /* умолчание: remark/solution — нейтральные */
 .read .box {
   margin: 0.9em 0;
@@ -1019,68 +569,6 @@ aside.box { margin: 1em 0; }
 .read .markdown hr { border: 0; border-top: 1px solid var(--border); margin: 1.6em 0; }
 .read .markdown p.subhead { margin: 1.2em 0 0.3em; font-weight: 650; }
 
-/* ---- ведущий ---- */
-.presenter {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  grid-template-rows: auto auto 1fr;
-  gap: 0.9rem;
-  padding: 0.9rem;
-  height: 100vh;
-}
-.presenter .stage {
-  grid-column: 1 / 2;
-  grid-row: 1 / 4;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  overflow: auto;
-}
-.presenter .next {
-  grid-column: 2 / 3;
-  grid-row: 1 / 2;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.7rem 0.9rem;
-  overflow: auto;
-}
-.presenter .next h3 { margin-top: 0; color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; }
-.presenter .notes {
-  grid-column: 2 / 3;
-  grid-row: 2 / 3;
-  background: var(--bg-soft);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.7rem 0.9rem;
-  overflow: auto;
-  font-size: 0.95em;
-}
-.presenter .controls {
-  grid-column: 2 / 3;
-  grid-row: 3 / 4;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.7rem 0.9rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.presenter .timer { font-variant-numeric: tabular-nums; font-size: 1.4em; font-weight: 700; }
-.presenter .counter { color: var(--muted); }
-.presenter button {
-  font-family: var(--font);
-  font-size: 0.95em;
-  padding: 0.5em 0.9em;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-soft);
-  color: var(--text);
-  cursor: pointer;
-}
-.presenter button:hover { background: var(--accent-soft); }
 /* ---- боковое оглавление (сквозная панель, ENV-05 п.2 + ENV-06 B) ---- */
 .toc-sidebar {
   position: fixed;
@@ -1125,8 +613,6 @@ aside.box { margin: 1em 0; }
 .toc-sidebar .toc-deep { font-size: 0.79em; font-weight: 400; }
 
 body.toc-hidden .toc-sidebar { transform: translateX(-100%); }
-.presenter.with-toc { margin-left: 17rem; }
-body.toc-hidden .presenter.with-toc { margin-left: 0; }
 .read.with-toc {
   margin-left: 17rem;
   margin-right: auto;
@@ -1136,12 +622,10 @@ body.toc-hidden .read.with-toc {
   margin: 0 auto;
   max-width: 92rem;
 }
-.presenter { transition: margin-left 0.2s ease; }
 .read { transition: margin-left 0.2s ease; }
 
 /* ENV-06 B.5: узкое окно — панель накладывается на контент. */
 @media (max-width: 60rem) {
-  .presenter.with-toc { margin-left: 0; }
   .read.with-toc { margin-left: 0; }
 }
 
@@ -1162,8 +646,7 @@ body.toc-hidden .read.with-toc {
 }
 .toc-toggle:hover { background: var(--accent-soft); color: var(--accent); }
 
-/* MATH-01: ссылка «к списку занятий» (главная страница «Лектория», index.html) — под кнопкой оглавления.
-   В виде «Слайды» скрыта (там своя строка навигации; назад — переключателем «Слайды ↔ Чтение»). */
+/* MATH-01: ссылка «к списку занятий» (главная страница «Лектория», index.html) — под кнопкой оглавления. */
 .home-link {
   position: fixed;
   left: 8.6rem;
@@ -1182,7 +665,6 @@ body.toc-hidden .read.with-toc {
 }
 .home-link:hover { background: var(--accent-soft); color: var(--accent); }
 /* В виде «Слайды» кнопка оглавления скрыта — ссылка встаёт в верхний ряд рядом с переключателем «Слайды ↔ Чтение». */
-body.slides-view .home-link { top: 0.6rem; left: auto; right: 13.6rem; white-space: nowrap; z-index: 50; }
 
 /* ENV-10: переключатель темы — компактная кнопка в правом верхнем углу, не мешает
    оглавлению (слева) и таймеру/панели ведущего. */
@@ -1485,23 +967,8 @@ a.lesson-title:hover { color: var(--accent); text-decoration-color: var(--accent
 .run-mark { color: var(--muted); font-size: 0.85em; margin: 0.35rem 0 0.2rem; }
 .outputs.live { border-left: 3px solid var(--accent); padding-left: 0.5rem; }
 
-/* ---- ENV-14: живой интерактив — расчёт на слайде, карточка незапущенного интерактива, плашка о ядре ---- */
+/* ---- ENV-14: карточка незапущенного интерактива, плашка о ядре ---- */
 
-.slide-run-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 0.15rem 0.8rem;
-  margin: 0 0 0.6rem;
-  color: var(--muted);
-  background: var(--bg-soft);
-  font-size: 0.85em;
-}
-.slide-run-state .spin { display: inline-block; animation: lectorium-spin 1.1s linear infinite; }
-@keyframes lectorium-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .slide-run-state .spin { animation: none; } }
 /* Карточка — та же заглушка (widget-stub), но с кнопкой запуска в окне ведущего. */
 div.output.widget-card {
   display: flex;
@@ -1532,132 +999,3 @@ div.output.widget-card {
 }
 
 .hidden { display: none; }
-
-/* ---- ENV-21b: предрасчитанный интерактив — кадр-пара тем + слайдер по сетке кадров (без ядра) ---- */
-.outputs.precalc { display: flex; flex-direction: column; gap: 0.45rem; }
-.precalc-media > * { margin-top: 0; margin-bottom: 0; }
-pre.precalc-text { margin: 0; }
-pre.precalc-text[hidden] { display: none; }
-.precalc-control {
-  display: grid;
-  grid-template-columns: auto minmax(4.5ch, auto) 1fr;
-  align-items: center;
-  gap: 0.3rem 0.7rem;
-  padding: 0.45rem 0.7rem;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-.precalc-name { font-family: var(--mono); font-size: 0.9em; color: var(--text); overflow-wrap: anywhere; }
-.precalc-value {
-  min-width: 4.5ch;
-  text-align: center;
-  font-family: var(--mono);
-  font-size: 0.9em;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  color: var(--accent);
-  background: var(--bg-soft);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.05rem 0.5rem;
-}
-/* Нативный range: дорожка — var(--border), заполненная часть — var(--accent) (долю задаёт скрипт через
-   --precalc-fill), ползунок — акцент с ободком цвета панели; в обеих темах без системного серого. */
-.precalc-range {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 1.5rem;
-  margin: 0;
-  background: transparent;
-  cursor: pointer;
-}
-.precalc-range:focus-visible,
-.precalc-select:focus-visible,
-.precalc-check:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.precalc-range::-webkit-slider-runnable-track {
-  height: 6px;
-  border-radius: 999px;
-  background: linear-gradient(var(--accent), var(--accent)) 0 0 / var(--precalc-fill, 0%) 100% no-repeat, var(--border);
-}
-.precalc-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 18px;
-  height: 18px;
-  margin-top: -6px;
-  border-radius: 50%;
-  background: var(--accent);
-  border: 2px solid var(--panel);
-  box-shadow: var(--shadow);
-}
-.precalc-range::-moz-range-track { height: 6px; border-radius: 999px; background: var(--border); }
-.precalc-range::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--accent); }
-.precalc-range::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--accent);
-  border: 2px solid var(--panel);
-  box-shadow: var(--shadow);
-}
-.precalc-select {
-  justify-self: start;
-  font-family: var(--font);
-  font-size: 0.92em;
-  color: var(--text);
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.2rem 0.5rem;
-}
-.precalc-check { justify-self: start; width: 1.1rem; height: 1.1rem; accent-color: var(--accent); cursor: pointer; }
-.precalc-fixed { color: var(--muted); font-size: 0.85em; overflow-wrap: anywhere; }
-
-/* ---- ENV-31: метка «эталон» на дорожке предрасчитанного интерактива; пометка скрытого дубля графика ---- */
-/* Долю дорожки --precalc-ref (0…1 = k0 из n-1) задаёт скрипт. Центр ползунка проходит от половины ширины
-   ползунка до (100% − половина), поэтому риска и подпись стоят на
-   --precalc-ref × (100% − ползунок) + ползунок / 2; у краёв подпись прижата к краю дорожки. Подпись живёт
-   ниже дорожки и ползунок не перекрывает, риска указатель не ловит; ползунок на эталоне — подпись тише.
-   Обе темы — из палитры. */
-.precalc-slider { --precalc-thumb: 18px; }
-.precalc-slider-range { position: relative; padding-bottom: 1.35em; }
-.precalc-slider-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; }
-.precalc-control:has(.precalc-slider-range) { align-items: start; }
-.precalc-control:has(.precalc-slider-range) > .precalc-name { margin-top: 0.1rem; }
-.precalc-slider-range .precalc-ref-tick,
-.precalc-slider-range .precalc-ref {
-  left: calc(var(--precalc-ref, 0) * (100% - var(--precalc-thumb)) + var(--precalc-thumb) / 2);
-}
-.precalc-slider-range .precalc-ref-tick {
-  position: absolute;
-  top: 0.25rem;
-  bottom: 1.35em;
-  width: 2px;
-  transform: translateX(-50%);
-  border-radius: 1px;
-  background: var(--accent);
-  opacity: 0.6;
-  pointer-events: none;
-}
-.precalc-ref {
-  font: inherit;
-  font-size: 0.78em;
-  line-height: 1.2;
-  color: var(--accent);
-  background: transparent;
-  border: 0;
-  border-radius: 3px;
-  padding: 0 0.35em;
-  cursor: pointer;
-}
-.precalc-slider-range .precalc-ref { position: absolute; bottom: 0; transform: translateX(-50%); white-space: nowrap; }
-.precalc-ref[data-ref-edge="start"] { transform: translateX(calc(var(--precalc-thumb) / -2)); }
-.precalc-ref[data-ref-edge="end"] { transform: translateX(calc(-100% + var(--precalc-thumb) / 2)); }
-.precalc-ref[data-at-ref="true"] { color: var(--muted); }
-.precalc-ref:hover,
-.precalc-ref:focus-visible { color: var(--accent); }
-.precalc-ref:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.output.dup-note { color: var(--muted); font-size: 0.85em; font-style: italic; }
-@supports (-moz-appearance: none) { .precalc-slider { --precalc-thumb: 14px; } } /* ползунок Firefox (ENV-21b) */

@@ -8,7 +8,7 @@
 Проверки:
 - экспорт во временный каталог (полный, как в test_ENV34e.py, из неглубокого клона HEAD);
 - сборка `--source repo --reader <экспорт>` копией кода стенда (site/, env/, practice-kit/kit/export.py)
-  без каталога курса, figures/, PLAN.md и остальных исходников; аудит `open` через sys.addaudithook
+  без каталога курса, PLAN.md и остальных исходников; аудит `open` через sys.addaudithook
   подтверждает, что ни один файл исходного репозитория не открывался;
 - бандл из repo для тех же материалов (лекции) совпадает с бандлом из source побайтно; расхождения —
   только материалы практик (экспорт пересобирает практики китом) и провенанс `lesson.folder` в manifest;
@@ -177,7 +177,7 @@ def test_env163_repo_build_reads_only_reader(built, exported):
         assert not _under(path, ROOT), f'сборка читала исходный репозиторий: {path}'
     paths = _paths(exported['doc'])
     for rel in ('README.md', 'lectures/README.md', 'practices/README.md', f"{paths['01']}/lecture.ipynb",
-                f"{paths['01']}/figures/manifest.json", f"{paths['П1']}/practice.ipynb", 'bank/index.md'):
+                f"{paths['01']}/README.md", f"{paths['П1']}/practice.ipynb", 'bank/index.md'):
         assert any(_under(path, reader / rel) for path in opened), f'не читался материал читки: {rel}'
     for rel in ('site/build_site.py', 'env/build.py', 'practice-kit/kit/export.py'):
         assert any(_under(path, built['code'] / rel) for path in opened), f'не читался код стенда: {rel}'
@@ -188,7 +188,7 @@ def test_env163_bundle_matches_source_for_same_materials(built, exported):
     repo_env = _tree(built['repo_out'] / 'env')
 
     # Материалы лекций — один и тот же снимок: файлы бандла совпадают побайтно.
-    lec_rx = re.compile(r'^(?:data|notes)/l\d{2}\.json$|^(?:notebooks|figures)/l\d{2}/')
+    lec_rx = re.compile(r'^(?:data|notes)/l\d{2}\.json$|^notebooks/l\d{2}/')
     lec_src = {k: v for k, v in src_env.items() if lec_rx.match(k)}
     lec_repo = {k: v for k, v in repo_env.items() if lec_rx.match(k)}
     assert lec_src == lec_repo
@@ -196,17 +196,16 @@ def test_env163_bundle_matches_source_for_same_materials(built, exported):
     # Всё, что не является материалами занятий, совпадает (статика, шаблоны, css/js/vendor).
     def shared(tree):
         return {k: v for k, v in tree.items()
-                if not k.startswith(('data/', 'notes/', 'notebooks/', 'figures/', 'handout/', 'bank/'))
+                if not k.startswith(('data/', 'notes/', 'notebooks/', 'handout/', 'bank/'))
                 and k != 'manifest.json'}
     assert shared(src_env) == shared(repo_env)
 
-    # Расходятся только материалы практик (экспорт собирает практики китом; фигуры старых практик
-    # не экспортируются) и провенанс manifest.json.
+    # Расходятся только материалы практик (экспорт собирает практики китом) и провенанс manifest.json.
     for rel in sorted(set(src_env) | set(repo_env)):
         if src_env.get(rel) == repo_env.get(rel):
             continue
         assert rel == 'manifest.json' or re.match(r'^(?:data|notes)/p\d+\.json$', rel) or rel.startswith(
-            ('notebooks/p', 'figures/p', 'handout/p', 'bank/')), f'неожиданное расхождение: {rel}'
+            ('notebooks/p', 'handout/p', 'bank/')), f'неожиданное расхождение: {rel}'
 
     ma = json.loads(src_env['manifest.json'])
     mb = json.loads(repo_env['manifest.json'])

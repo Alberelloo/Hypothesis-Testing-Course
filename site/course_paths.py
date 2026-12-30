@@ -125,9 +125,7 @@ def is_teacher_only_path(path: str) -> bool:
     `course_config.toml`, имена `tickets*`, `truth*`, `rubrics*`, `numbers*`,
     `report.md`, `manifest.json`, `build-info.json`, `assessment.md` и каталоги
     `check`/`solution`. Учебный `data/assignments.csv` — не корневой, запретом не
-    считается. `manifest.json` под `lectures/` — общий артефакт фигур лекций —
-    не teacher-only; остальные запрещённые имена под `lectures/` запрещены.
-    Регистр и разделитель пути (`/` или `\\`) не важны.
+    считается. Регистр и разделитель пути (`/` или `\\`) не важны.
     """
     if not isinstance(path, str):
         raise TypeError("is_teacher_only_path ожидает str")
@@ -143,8 +141,6 @@ def is_teacher_only_path(path: str) -> bool:
     for name in low:
         if name in _TEACHER_ONLY_DIRS:
             return True
-        if name == "manifest.json" and low[0] == "lectures":
-            continue
         if name in _TEACHER_ONLY_FILES:
             return True
         if name.startswith(_TEACHER_ONLY_PREFIXES):

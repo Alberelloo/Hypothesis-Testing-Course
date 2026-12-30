@@ -153,13 +153,6 @@ def test_ENV3_synthetic_auto_and_marked():
     assert r["slides"][0]["cells"] == [0, 1]
     assert r["slides"][1]["cells"] == [2]
 
-    nb2 = {"cells": [_md("# A"), _md("text", slideshow={"slide_type": "slide"}), _md("## B")]}
-    r2 = env.split_slides(nb2)
-    assert r2["split"] == "marked"
-    assert len(r2["slides"]) == 2
-    assert r2["slides"][0]["cells"] == [0]  # немаркированный пролог
-    assert r2["slides"][1]["cells"] == [1, 2]  # заголовок в marked слайд не начинает
-
 
 def test_ENV3_setext_and_indent_not_headers():
     nb = {"cells": [_md("==="), _md("    # title"), _md("# Real")]}
@@ -170,27 +163,7 @@ def test_ENV3_setext_and_indent_not_headers():
     assert r["slides"][1]["cells"] == [2]
 
 
-def test_ENV3_subslide_parent():
-    nb = {"cells": [_md("# A"), _md("x", slideshow={"slide_type": "subslide"}), _md("y")]}
-    r = env.split_slides(nb)
-    assert len(r["slides"]) == 2
-    assert r["slides"][0]["kind"] == "slide" and r["slides"][0]["parent"] is None
-    assert r["slides"][1]["kind"] == "subslide"
-    assert r["slides"][1]["parent"] == r["slides"][0]["n"]
-
-
 def test_ENV3_build_errors():
-    with pytest.raises(env.BuildError):  # notes на code-ячейке
-        env.split_slides({"cells": [_md("# A"), _code("x = 1", slideshow={"slide_type": "notes"})]})
-    with pytest.raises(env.BuildError):  # notes до первого слайда
-        env.split_slides({"cells": [_md("n", slideshow={"slide_type": "notes"})]})
-    with pytest.raises(env.BuildError):  # пустой слайд (метка slide на raw-ячейке)
-        env.split_slides({"cells": [
-            {"cell_type": "raw", "source": ["x"], "metadata": {"slideshow": {"slide_type": "slide"}}, "id": "r"},
-            _md("# B", slideshow={"slide_type": "slide"}),
-        ]})
-    with pytest.raises(env.BuildError):  # slide_type вне закрытого множества
-        env.split_slides({"cells": [_md("# A", slideshow={"slide_type": "bogus"})]})
     with pytest.raises(env.BuildError):  # lecture.code вне закрытого множества
         env.split_slides({"cells": [_code("x = 1", lecture={"code": "nope"})]})
     with pytest.raises(env.BuildError):  # lecture.run вне закрытого множества
@@ -223,33 +196,6 @@ def test_ENV4_notes_verbatim_only_in_notes_file(built_site):
                 assert notes["notes"][str(c["i"])] == src, l["id"]
 
 
-def test_ENV4_synthetic_notes_via_build(tmp_path):
-    nb = {"cells": [
-        _md("# A"),
-        _md("заметка ведущего", slideshow={"slide_type": "notes"}),
-        _md("скрыто", slideshow={"slide_type": "skip"}),
-    ]}
-    folder = tmp_path / "x"
-    folder.mkdir()
-    nbpath = folder / "lecture.ipynb"
-    nbpath.write_text(json.dumps(nb, ensure_ascii=False), encoding="utf-8")
-    readme = folder / "README.md"
-    readme.write_text("# X\n\n> **Курс:** Тест · **Время:** 1.5 ч\n", encoding="utf-8")
-
-    lesson = SimpleNamespace(id="9.99", slug="x99", kind="theory", course_no=9, number=99,
-                             title="X", rel="x", folder=folder, notebook=nbpath, readme=readme)
-    out = tmp_path / "out"
-    env.build_bundle([(9, folder, [lesson])], out)
-
-    data = json.loads((out / "env" / "data" / "x99.json").read_text(encoding="utf-8"))
-    notes = json.loads((out / "env" / "notes" / "x99.json").read_text(encoding="utf-8"))
-    by_i = {c["i"]: c for c in data["cells"]}
-    assert "source" not in by_i[1] and "outputs" not in by_i[1]  # notes
-    assert "source" not in by_i[2] and "outputs" not in by_i[2]  # skip
-    assert notes["notes"]["1"] == "заметка ведущего"
-    assert (out / "env" / "notebooks" / "x99" / "lecture.ipynb").is_file()
-
-
 def _js_imports(path):
     text = path.read_text(encoding="utf-8")
     out = set()
@@ -272,16 +218,6 @@ def _graph_reaches(js_dir, start, target):
             if imp.endswith(".js") and (js_dir / imp.replace("./", "")).is_file():
                 stack.append(imp.replace("./", ""))
     return False
-
-
-def test_ENV4_import_graph_notes_only_presenter():
-    js_dir = ROOT / "env" / "js"
-    readers = [p.name for p in js_dir.glob("*.js") if "notes/" in p.read_text(encoding="utf-8")]
-    assert readers == ["notes.js"]
-
-    for entry in ("read.js", "index.js", "audience.js"):
-        assert not _graph_reaches(js_dir, entry, "notes.js"), entry
-    assert _graph_reaches(js_dir, "presenter.js", "notes.js")
 
 
 # ---------------------------------------------------------------- ENV-01-A
@@ -392,7 +328,7 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
 
 def test_ENV01C_scaffold(built_site):
     env_dir = _env_dir(built_site)
-    for name in ("index.html", "read.html", "audience.html", "presenter.html"):
+    for name in ("index.html", "read.html"):
         text = (env_dir / name).read_text(encoding="utf-8")
         assert CSP in text, name
         assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", text), name
@@ -1265,32 +1201,16 @@ def test_ENV13_widget_view_no_text_plain():
 
 
 def test_ENV14_sidebar_toc_present_and_persistent():
-    presenter = _src("env", "presenter.html")
     read = _src("env", "read.html")
-    pjs = _src("env", "js", "presenter.js")
     rjs = _src("env", "js", "read.js")
-    for html in (presenter, read):
-        assert 'class="toc-sidebar"' in html, html
-        assert 'id="toc"' in html, html
-    # Состояние панели запоминается (один и тот же ключ в обоих режимах).
-    assert "lectorium.toc.v1" in pjs and "lectorium.toc.v1" in rjs
-    assert "toc-hidden" in pjs and "toc-hidden" in rjs
-    # Presenter и read: иерархия по уровням заголовков (ENV-18); read — якоря #cell-.
-    assert "toc-l" in pjs and "toc-l" in rjs
+    assert 'class="toc-sidebar"' in read, read
+    assert 'id="toc"' in read, read
+    # Состояние панели запоминается.
+    assert "lectorium.toc.v1" in rjs
+    assert "toc-hidden" in rjs
+    # Иерархия по уровням заголовков (ENV-18); read — якоря #cell-.
+    assert "toc-l" in rjs
     assert "headingOf" in rjs and "#cell-" in rjs
-
-
-def test_ENV15_audience_full_width_and_read_wider():
-    css = _src("env", "css", "app.css")
-    m = re.search(r"\.slide\s*\{([^}]*)\}", css)
-    assert m, "нет правила .slide"
-    # Аудитория: контент занимает всю ширину окна (нет капса 62rem) → ≥ 90%.
-    assert "max-width: none" in m.group(1)
-    assert "width: 100%" in m.group(1)
-    m2 = re.search(r"\.read\s*\{([^}]*)\}", css)
-    assert m2, "нет правила .read"
-    # Чтение: шире прежних 56rem — до 92rem.
-    assert "max-width: 92rem" in m2.group(1)
 
 
 # ---------------------------------------------------------------- MATH-01: формулы и навигация «Лектория»
@@ -1316,12 +1236,9 @@ def test_ENV01_math_inline_display_dollars():
 
 
 def test_ENV01_home_link_to_index():
-    """MATH-01: из «Чтения» и «Ведущего» есть ссылка на главную «Лектория» (index.html) — список занятий."""
-    for name in ("read.html", "presenter.html"):
-        html = _src("env", name)
-        assert 'class="home-link" id="home-link" href="index.html"' in html, name
-        assert "← Все занятия" in html, name
+    """MATH-01: из «Чтения» есть ссылка на главную «Лектория» (index.html) — список занятий."""
+    html = _src("env", "read.html")
+    assert 'class="home-link" id="home-link" href="index.html"' in html
+    assert "← Все занятия" in html
     css = _src("env", "css", "app.css")
     assert ".home-link {" in css and ".home-link:hover" in css
-    # В «Слайдаx» кнопка оглавления скрыта — ссылка встаёт в верхний ряд рядом с переключателем вида.
-    assert "body.slides-view .home-link { top: 0.6rem; left: auto; right: 13.6rem; white-space: nowrap; z-index: 50; }" in css

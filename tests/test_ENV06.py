@@ -199,12 +199,8 @@ def test_ENV18_toc_levels():
     assert m and "padding: 3.6rem" in m.group(1), "нет padding-top 3.6rem"
     assert "@media (max-width: 60rem)" in css
 
-    pjs = _src("env", "js", "presenter.js")
     rjs = _src("env", "js", "read.js")
-    for js in (pjs, rjs):
-        assert "toc-l" in js, js
-        assert "aria-current" in js, js
-    assert "Math.min(h.level, 4) - 1" in pjs
+    assert "toc-l" in rjs and "aria-current" in rjs
     # ENV-40 (литерал формулы min(h.level, 4) - 1) заменён по решению ведущего, 2026-12-12): в чтении глубина
     # пункта считается относительно структуры занятия, показ — не глубже третьего уровня. Инвариант тот же
     # («в чтении есть оглавление с уровнями и ограничением глубины»), проверяется новое правило.
@@ -426,7 +422,7 @@ def test_ENV21_highlight_vendor(built_site):
     assert (env_dir / "vendor" / "highlight.js" / "highlight.min.js").is_file()
     assert (env_dir / "vendor" / "highlight.js" / "LICENSE").is_file()
 
-    for name in ("read.html", "audience.html", "presenter.html"):
+    for name in ("read.html",):
         assert "vendor/highlight.js/highlight.min.js" in (env_dir / name).read_text(encoding="utf-8"), name
 
     r = _src("env", "js", "render.js")
@@ -474,9 +470,8 @@ def test_ENV22_solution_head(built_site):
                     and "Эталон" in (c.get("source", "") or "")):
                 p6_etalon = True
     assert total_tagged == 55
-    # Фактически в l01 пять разделов «##### Решение» (клетки 17, 21, 25, 29, 33) → 15 клеток;
-    # в спеке (ENV-22) написано 3/9 — счётчик спеки расходится с данными ноутбука.
-    assert l01_solutions == 15
+    # P1-06: only-ячейки л01 (среди них разделы «##### Решение») удалены — решений в чтении л01 нет.
+    assert l01_solutions == 0
     assert p6_etalon
 
     r = _src("env", "js", "render.js")
@@ -517,14 +512,6 @@ def test_ENV23_html_output_css(built_site):
 def test_ENV24_reveal_state():
     store = _src("env", "js", "store.js")
     assert "reveal" in store
-
-    pjs = _src("env", "js", "presenter.js")
-    assert "state.reveal" in pjs
-    assert "reveal: {}" in pjs
-    assert "setState({ reveal" in pjs
-
-    ajs = _src("env", "js", "audience.js")
-    assert "state.reveal" in ajs
 
     rjs = _src("env", "js", "read.js")
     assert "lectorium.reveal.v1" in rjs

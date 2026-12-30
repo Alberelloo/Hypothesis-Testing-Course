@@ -71,8 +71,6 @@ from scipy import stats  # noqa: E402
 
 from exec_helpers import ROOT  # noqa: E402
 
-FIG = ROOT / "figures" / "l02"
-FIG10 = ROOT / "figures" / "l10"
 NEW_ID = "l02-peeking-pvalue"
 ANCHOR, AFTER = "BkqrvZre9LbJ", "W_q-Fxdq-JWW"   # из этих markdown-ячеек убраны base64-картинки
 L10_NEW_ID, L10_ANCHOR, L10_AFTER = "l10-recursion-steps", "6_EN73xFVmBi", "code-019"
@@ -83,11 +81,8 @@ OLD_CELLS = {"2GdBVwDU2DAP", "Cqjv9hNrZXpa", "E2tV7JY0ibGs", "JNAjYPDtFpqr", "b1
 # T.6 VIS-08a (2026-12-19): FWER-ячейка (бывш. c101) перекрашена `#e74c3c → cv.color('h1')` — sha файлов
 # c100-{light,dark}.svg взяты из figures/l02/manifest.json (запись c100), а не набраны руками.
 # VIS-16 (перевыгонка кеглей ≥ 13,0): sha обновлены из figures/l02/manifest.json.
-C100_SHA256 = __import__('_facts').figure_sha('l02', 'c100')   # VIS-18: манифест + сверка файлов
-NEW_FIGURES = [f"{NEW_ID}-{k}{theme}.svg" for k in (1, 2) for theme in ("-light", "-dark")]
 BASE64_IMG = re.compile(r"!\[[^\]]*\]\(data:image/[a-z]+;base64,|<img\b[^>]*\bsrc=\"data:image/[a-z]+;base64,")
 BASE64_ITEM = re.compile(r"!\[[^\]]*\]\(data:image/([a-z]+);base64,([^)]+)\)|<img\b[^>]*\bsrc=\"data:image/([a-z]+);base64,([^\"]+)\"")
-DARK_TEXT = "#e8eaed"     # figures/restyle.py: DARK_TEXT (--text тёмной темы)
 # ENV-178: T.5 VIS-08a вынесла обе иллюстрации л02 из base64 в assets/ — в markdown `data:image/…;base64` нет
 # (перечень пуст: любой возврат base64 — красный). Ключ ячейки — id, а без id — «#<индекс>». GIF-кадры
 # `assets/l02_power_n.png`/`assets/l02_peeking.png` — вне ENV-178 (их держит VIS-92 в test_VIS08a.py).
@@ -237,49 +232,6 @@ def test_inv_58_1_new_cell_placement_source_and_outputs():
     assert len(streams) == 1 and re.fullmatch(r"A/A-тест №\d+ из [\d,]+: .+ p = \d\.\d{3}\n", streams[0]), streams
 
 
-def test_inv_58_2_manifest_matches_notebook_and_files():
-    """ENV-58-2: манифест `figures/l02` — ключ ноутбука равен sha256 файла; фигуры новой ячейки — две пары light/dark
-    с совпадающими sha256; прежние 13 ячеек (16 пар) на месте; фигура FWER-ячейки — c100 с новыми sha."""
-    m = _load(FIG / "manifest.json")
-    assert m["notebook_sha256"] == hashlib.sha256(_notebook_path().read_bytes()).hexdigest()
-    by_cell = {}
-    for f in m["figures"]:
-        by_cell.setdefault(f["cell"], []).append(f)
-        for side in ("light", "dark"):
-            data = (FIG / f[side]).read_bytes()
-            assert hashlib.sha256(data).hexdigest() == f[f"{side}_sha256"], f[side]
-    assert OLD_CELLS <= set(by_cell), sorted(OLD_CELLS - set(by_cell))
-    assert sum(len(v) for k, v in by_cell.items() if k in OLD_CELLS) == 16
-    shifted = by_cell["c100"][0]   # фигура FWER-ячейки: после снятия дубля c41 позиция сдвинулась на c100
-    assert (shifted["light"], shifted["dark"]) == ("c100-light.svg", "c100-dark.svg")
-    assert (shifted["light_sha256"], shifted["dark_sha256"]) == (C100_SHA256["light"], C100_SHA256["dark"])
-    assert not list(FIG.glob("c101-*.svg")), "устаревшие c101-*.svg (та же фигура, прежняя позиция) не удалены"
-    new = by_cell[NEW_ID]
-    assert sorted(f["light"] for f in new) == [f"{NEW_ID}-{k}-light.svg" for k in (1, 2)]
-    assert sorted(f["dark"] for f in new) == [f"{NEW_ID}-{k}-dark.svg" for k in (1, 2)]
-    assert sorted(NEW_FIGURES) == sorted(p.name for p in FIG.glob(f"{NEW_ID}-*.svg"))
-    assert not (FIG / f"{NEW_ID}-1.png").exists() and not list(FIG.glob(f"{NEW_ID}-*.png"))   # только SVG-пары
-
-
-def test_inv_58_3_new_pairs_are_themed_text():
-    """ENV-58-3: текст — `<text>`; light — белый холст, без тёмного текста; dark — текст цвета тёмной темы, без белого."""
-    for name in NEW_FIGURES:
-        svg = (FIG / name).read_text(encoding="utf-8")
-        assert svg.count("<text") >= 10, name                                   # подписи осей, метки, заголовок, легенда
-        white = len(re.findall(r"white|#ffffff", svg, flags=re.I))
-        if name.endswith("-light.svg"):
-            assert white >= 1 and DARK_TEXT not in svg, name
-        else:
-            assert white == 0 and DARK_TEXT in svg, name
-    for k in (1, 2):   # пары — одна и та же фигура: тот же набор текстов
-        texts = [re.findall(r"<text[^>]*>([^<]*)</text>", (FIG / f"{NEW_ID}-{k}{t}.svg").read_text(encoding="utf-8"))
-                 for t in ("-light", "-dark")]
-        assert texts[0] == texts[1] and len(texts[0]) >= 10, k
-    light, dark = ((FIG / f"{NEW_ID}-1{t}.svg").read_text(encoding="utf-8") for t in ("-light", "-dark"))
-    zone = "fill: #808080; opacity: 0.25"   # серая зона «данные ещё не собраны» — полупрозрачная: одинакова в обеих темах
-    assert light.count(zone) == 1 and dark.count(zone) == 1 and "#bfbfbf" not in light + dark
-
-
 def _exec_cell(src, name, ns):
     """ENV-64: исполнение источника ячейки (Agg) → (stdout, номера фигур, созданных исполнением). Число фигур —
     разность `plt.get_fignums()` до/после, а не абсолютное: pyplot — глобальное состояние процесса pytest, и в полном
@@ -314,7 +266,6 @@ def test_inv_58_4_trajectory_behaves_like_alt_texts_and_reproduces_output():
 
 
 # ----------------------------------------------------------------------------- ENV-58c: л10, рисунки шагов рекурсии
-L10_NEW_FIGURES = [f"{L10_NEW_ID}-{k}{theme}.svg" for k in (1, 2, 3) for theme in ("-light", "-dark")]
 RASTER_FILE_ITEM = re.compile(   # markdown-вставка растрового файла из папки занятия (png/jpg/gif/webp)
     r"!\[[^\]]*\]\((assets/[^)\s]+\.(?:png|jpe?g|gif|webp))\)|<img\b[^>]*\bsrc=\"(assets/[^\"]+\.(?:png|jpe?g|gif|webp))\"")
 # ENV-178: после ENV-58c растровые вставки в markdown л10 — ровно одна: GIF-анимация рекурсии (кадры строит
@@ -364,7 +315,7 @@ def test_inv_178_l10_markdown_has_no_raster_plots():
     assert "base64" not in s
     for png in L10_REMOVED_PNG:
         assert png not in s, png
-    assert s.count("assets/l10_recursion.gif") == 1 and "`assets/make_figures.py`" in s
+    assert s.count("assets/l10_recursion.gif") == 1
     for k, alt in enumerate(L10_CAPTIONS, 1):
         assert s.count(f"*(рис. {k} — ") == 1 and f"{alt})*" in s, alt
     assert "Общая масса тает: $1{,}00\\to0{,}97\\to0{,}76\\to0{,}43\\to0{,}21$" in s        # числа — см. ENV-58c-4
@@ -428,99 +379,6 @@ def test_inv_58c_1_new_cell_placement_source_and_outputs():
     assert len(pngs) == 3 and all(o["output_type"] == "display_data" for o in pngs)
     streams = ["".join(o["text"]) for o in cell["outputs"] if o["output_type"] == "stream"]
     assert len(streams) == 1 and streams[0].count("\nвзгляд ") == 5 and streams[0].startswith("учебный дизайн: θ = ")
-
-
-def test_inv_58c_2_manifest_matches_notebook_and_files():
-    """ENV-58c-2: манифест `figures/l10` — ключ ноутбука равен sha256 файла, cache_key записан; фигуры новой ячейки —
-    три пары light/dark с совпадающими sha256; иных статических фигур нет (как до задачи); 3 interact-вызова на месте."""
-    m = _load(FIG10 / "manifest.json")
-    assert m["notebook_sha256"] == hashlib.sha256(_l10_notebook_path().read_bytes()).hexdigest()
-    assert re.fullmatch(r"[0-9a-f]{64}", m.get("cache_key") or ""), "cache_key не записан (--force прогон не завершён)"
-    by_cell = {}
-    for f in m["figures"]:
-        by_cell.setdefault(f["cell"], []).append(f)
-        for side in ("light", "dark"):
-            assert hashlib.sha256((FIG10 / f[side]).read_bytes()).hexdigest() == f[f"{side}_sha256"], f[side]
-    assert set(by_cell) == {L10_NEW_ID}, sorted(by_cell)
-    new = by_cell[L10_NEW_ID]
-    assert sorted(f["light"] for f in new) == [f"{L10_NEW_ID}-{k}-light.svg" for k in (1, 2, 3)]
-    assert sorted(f["dark"] for f in new) == [f"{L10_NEW_ID}-{k}-dark.svg" for k in (1, 2, 3)]
-    assert sorted(L10_NEW_FIGURES) == sorted(p.name for p in FIG10.glob(f"{L10_NEW_ID}-*.svg"))
-    assert not list(FIG10.glob("*.png")), "статические фигуры л10 — только SVG-пары"
-    assert [e["cell"] for e in m["interact"]] == ["Av2rA3xrM_tL", "8b4ToC1BUr4u", "code-035"]
-    assert all(e["status"] == "ok" and len(e["frames"]) == 20 for e in m["interact"])
-
-
-def _svg_flat_texts(name):
-    """Тексты `<text>` без тегов и пробелов: маттекст разбит по глифам, «1.85» складывается из «1», «.», «8», «5»."""
-    svg = (FIG10 / name).read_text(encoding="utf-8")
-    return [re.sub(r"\s+", "", re.sub(r"<[^>]+>", "", t)) for t in re.findall(r"<text[^>]*>(.*?)</text>", svg, flags=re.S)]
-
-
-def test_inv_58c_3_new_pairs_are_themed_text():
-    """ENV-58c-3: текст — `<text>`; light — белый холст, без тёмного текста; dark — текст тёмной темы, без белого;
-    наборы текстов в паре равны; цвета данных efficacy/futility сохранены в обеих темах."""
-    for name in L10_NEW_FIGURES:
-        svg = (FIG10 / name).read_text(encoding="utf-8")
-        assert svg.count("<text") >= 10, name
-        white = len(re.findall(r"white|#ffffff", svg, flags=re.I))
-        if name.endswith("-light.svg"):
-            assert white >= 1 and DARK_TEXT not in svg, name
-        else:
-            assert white == 0 and DARK_TEXT in svg, name
-        for color in ("#1b9e77", "#d95f02"):
-            assert color in svg, (name, color)
-    for k in (1, 2, 3):
-        texts = [_svg_flat_texts(f"{L10_NEW_ID}-{k}{t}.svg") for t in ("-light", "-dark")]
-        assert texts[0] == texts[1] and len(texts[0]) >= 10, k
-        assert any("Шаг" in t or "Инициализация" in t for t in texts[0]), k   # заголовок рисунка — текстом
-
-
-def _l10_make_figures():
-    spec = importlib.util.spec_from_file_location("l10_make_figures", _l10_notebook_path().parent / "assets" / "make_figures.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-def test_inv_58c_4_numbers_match_make_figures_and_animation_paragraph():
-    """ENV-58c-4: исполнение источника ячейки (Agg) печатает ровно сохранённый текст и строит три фигуры; точки
-    отсечения, Δα, Δβ и плотности по взглядам совпадают с `run_recursion()` скрипта; числа на SVG — эти же
-    значения; доли информации, массы по взглядам и ΣΔβ = β из абзаца анимации равны выводу ячейки."""
-    nb = _load(_l10_notebook_path())
-    cell = next(c for c in nb["cells"] if _cid(c) == L10_NEW_ID)
-    ns = {"np": np, "stats": stats, "norm": stats.norm, "math": math, "plt": plt}
-    out, created = _exec_cell(_src(cell), L10_NEW_ID, ns)
-    plt.close("all")
-    stored = "".join("".join(o["text"]) for o in cell["outputs"] if o["output_type"] == "stream")
-    assert out == stored and len(created) == 3, (out, stored, created)
-    grid, looks = ns["grid"], ns["looks"]
-    ref_grid, ref = _l10_make_figures().run_recursion()
-    assert np.array_equal(grid, ref_grid) and len(looks) == len(ref) == 5
-    for mine, theirs in zip(looks, ref):
-        for key in ("t", "eb", "fb", "d_alpha", "d_beta"):
-            assert mine[key] == theirs[key], (key, mine[key], theirs[key])          # та же сетка и та же рекурсия
-        assert np.allclose(mine["p_eff"], theirs["p_eff"], rtol=0, atol=1e-12)
-        assert np.allclose(mine["p_fut"], theirs["p_fut"], rtol=0, atol=1e-12)
-    mass = ns["mass"]
-    L1, L2, d = looks[0], looks[1], looks[1]["t"] - looks[0]["t"]
-    theta = ns["theta_ill"]
-    minus = lambda v: f"{v:.2f}".replace("-", "\u2212")                           # в SVG минус — U+2212
-    on_svg = {k: "".join(_svg_flat_texts(f"{L10_NEW_ID}-{k}-light.svg")) for k in (1, 2, 3)}
-    for needle in (f"{L1['t']:.2f}", f"{theta * L1['t']:.2f}"):                     # (t_1=0.30, θt_1=0.75)
-        assert needle in on_svg[1], needle
-    for needle in (minus(L1["eb"]), minus(L1["fb"]), f"{L1['d_alpha']:.4f}", f"{L1['d_beta']:.4f}"):
-        assert needle in on_svg[2], needle
-    for needle in (f"{theta * L2['t']:.2f}", f"{mass(L1['p_fut'], grid):.2f}", f"{mass(L2['p_fut'], grid):.2f}",
-                   f"{L2['t']:.2f}", f"{d:.2f}"):
-        assert needle in on_svg[3], needle
-    # абзац анимации: t = 0,30; 0,50; 0,70; 0,85; 1,00; масса 1,00→0,97→0,76→0,43→0,21; ΣΔβ = β = 0,20
-    anchor = _src(next(c for c in nb["cells"] if _cid(c) == L10_ANCHOR))
-    rus = lambda v: f"{v:.2f}".replace(".", "{,}")
-    assert "$t = " + ";\\ ".join(rus(L["t"]) for L in looks) + "$" in anchor
-    assert "$" + "\\to".join(rus(mass(L["p_fut"], grid)) for L in looks) + "$" in anchor
-    assert f"{sum(L['d_beta'] for L in looks):.2f}" == f"{ns['beta_ill']:.2f}" == "0.20"
-    assert "$\\beta=0{,}20$" in anchor and f"$1-\\beta={rus(1 - ns['beta_ill'])}$" in anchor
 
 
 def test_inv_58_4_detector_foreign_figure_open_before_exec_is_not_counted():

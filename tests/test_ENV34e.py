@@ -211,8 +211,8 @@ CASES = [
     ("extra", _add_file(f"{_pp(2)}/notes.txt"), "лишний файл"),
     ("missing", _remove_file("bank/index.md"), "отсутствует"),
     ("truth", _add_file(f"{_pp(2)}/data/truth.json", '{"a": 1}'), "истина"),
-    ("code", _add_file(f"{_lp('10')}/figures/make_figures.py"), "код"),
-    ("numbers", _add_file(f"{_lp('01')}/figures/numbers.md"), "numbers"),
+    ("code", _add_file(f"{_lp('10')}/make_figures.py"), "код"),
+    ("numbers", _add_file(f"{_lp('01')}/numbers.md"), "numbers"),
     ("extra_doc", _add_file("lectures/extra.md"), "лишний файл"),
     ("sha_in_manifest", _edit_manifest(lambda d: d["items"][0]["files"][0].__setitem__("sha256", "0" * 64)),
      "sha256 не совпал"),
@@ -271,7 +271,7 @@ def test_env162_no_truth_or_internals(exported):
     assert not [rel for rel in tree if rel.endswith((".py", ".pyc", ".key", "numbers.md", "report.md", "rubrics.md"))]
     assert not [rel for rel in tree if "truth" in rel.lower() or "closed" in rel or "student" in rel.split("/")]
     manifests = [rel for rel in tree if rel.endswith("manifest.json")]
-    assert manifests and all("/figures/" in rel for rel in manifests)       # манифесты — только фигур
+    assert not manifests                                                    # манифестов сборки/данных в читке нет
     for key in ("seed_search", "seed_stability", "variants", "closed", "truth"):
         assert key not in text, key
     for item in doc["items"]:
@@ -308,14 +308,10 @@ def test_env164_composition_matches_source(exported):
                     if rel.startswith(base + "/") and not X._lecture_excluded(rel[len(base) + 1:])}
         got = by_path[lp]
         assert expected <= set(got) and f"{lp}/lecture.ipynb" in got and f"{lp}/README.md" in got
-        assert any(p.startswith(f"{lp}/figures/") for p in got)      # фигуры лекции — внутри item
+        assert not any("/figures/" in p for p in got)               # фигур в читке нет (Q6)
         assert not any(p.endswith(".py") or "truth" in p for p in got)
         for rel in expected:                                                   # снимок = источник, байт в байт
             snapshot_equals_source(rel, (src / rel.replace(lp, base, 1)).read_bytes())
-        fig = src / f"figures/l{lid}"
-        for p in sorted(fig.rglob("*")):
-            if p.is_file() and p.name not in X.FIGURES_INTERNAL and p.relative_to(src).as_posix() in tracked:
-                assert got[f"{lp}/figures/{p.relative_to(fig).as_posix()}"] == hashlib.sha256(p.read_bytes()).hexdigest()
     for n in range(1, 8):
         lid = f"П{n}"
         folder = next(p for p in course.iterdir() if p.is_dir() and p.name.startswith(f"{lid}. "))

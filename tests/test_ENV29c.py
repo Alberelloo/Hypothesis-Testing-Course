@@ -36,15 +36,12 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 NB = ROOT / "1. Дизайн и анализ экспериментов" / "16. Мета-анализ AB тестов" / "lecture.ipynb"
-MANIFEST = ROOT / "figures" / "l16" / "manifest.json"
 REQS = ROOT / "tests" / "requirements-tests.txt"
 CODE_ID, TEXT_ID = "gen026", "gen027"
 MARKER = "# --- Ловушка усечения"
 HEADER = "Ловушка усечения τ²:"
 SEED_COURSE = 2026
 BUDGET_S = 10.0            # бюджет брифа — 3–5 с на ячейку; порог теста с запасом от шума тайминга
-# sha256 фигуры gen026 — эталон после VIS-02b (перевыгонка под шрифт Inter)
-GEN026_SHA = __import__('_facts').figure_sha('l16', 'gen026')   # VIS-18: манифест + сверка файлов
 # Первые четыре строки вывода gen026 до правки ENV-29c: числа 0.2957 / 0.2954 / 0.9977 не изменились
 OLD_LINES = [
     "Оценка τ²: 0.013",
@@ -246,11 +243,3 @@ def test_env119_demo_reproduces_saved_output():
 
 
 # ---------------------------------------------------------------- 119.5 фигура и манифест
-def test_env119_figure_unchanged_and_manifest_fresh():
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    entry = [f for f in manifest["figures"] if f["cell"] == CODE_ID]
-    assert len(entry) == 1, entry
-    assert entry[0]["light_sha256"] == GEN026_SHA["light"], "светлая фигура gen026 изменилась"
-    assert entry[0]["dark_sha256"] == GEN026_SHA["dark"], "тёмная фигура gen026 изменилась"
-    digest = hashlib.sha256(NB.read_bytes()).hexdigest()
-    assert manifest["notebook_sha256"] == digest, "манифест l16 устарел: пересоберите python figures/build.py --lesson 16 --force"

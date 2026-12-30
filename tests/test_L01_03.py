@@ -36,6 +36,30 @@ SLUGS = [f"l{n:02d}" for n in range(1, 18)] + [f"p{n}" for n in range(1, 8)]
 CSS_SELECTOR = ".read .markdown li > .li-scroll"
 CSS_RULE = CSS_SELECTOR + " { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; }"
 
+
+def _css_problems(css):
+    """L01-03 (бывш. VIS-28): правило обёртки вне @media, без старых правил на li."""
+    rules = t57._rules(css)
+    hits = [(s, d) for s, d in rules if s == CSS_SELECTOR or s.startswith(CSS_SELECTOR + " @")]
+    if not hits:
+        return [f"L01-03: нет правила {CSS_SELECTOR}"]
+    out = []
+    for s, d in hits:
+        if s != CSS_SELECTOR:
+            out.append(f"L01-03: {CSS_SELECTOR} — только в @media: {s.split(' @')[1]}")
+        for prop, want in (("display", "block"), ("max-width", "100%"), ("overflow-x", "auto"),
+                           ("overflow-y", "hidden")):
+            if d.get(prop) != want:
+                out.append(f"L01-03: {CSS_SELECTOR} {prop} = {d.get(prop)!r}, нужно {want!r}")
+    old = sorted(s for s, _ in rules if s.startswith(".read .markdown li:has("))
+    if old:
+        out.append(f"L01-03: старый li:has(.katex) снова скроллит li: {old[:3]}")
+    inside = sorted(s for s, d in rules if s.startswith(".read .markdown li") and "list-style-position" in d)
+    if inside:
+        out.append(f"L01-03: list-style-position снова задан для li: {inside[:3]}")
+    return out
+
+
 t26 = pytest.importorskip("test_ENV26")
 t57 = pytest.importorskip("test_ENV57a")
 browser = t57.browser
@@ -146,10 +170,8 @@ def test_l0103_css_and_render_source():
 
 
 def test_l0103_vis28_css_detector_and_mutants():
-    import test_VIS28 as v28
     css = (ENV / "css" / "app.css").read_text(encoding="utf-8")
-    assert v28.vis28_css_problems(css) == []
-    assert v28.CSS_SELECTOR == CSS_SELECTOR and v28.CSS_RULE == CSS_RULE
+    assert _css_problems(css) == []
     mutants = [
         css.replace(CSS_RULE, "", 1),
         css.replace(CSS_RULE, "@media (max-width: 60rem) { " + CSS_RULE + " }", 1),
@@ -158,7 +180,7 @@ def test_l0103_vis28_css_detector_and_mutants():
         css + "\n.read .markdown li { list-style-position: inside; }\n",
     ]
     for mut in mutants:
-        assert mut != css and v28.vis28_css_problems(mut), mut[:200]
+        assert mut != css and _css_problems(mut), mut[:200]
 
 
 def _independent_static_version(env_src):
@@ -189,7 +211,7 @@ def test_l0103_static_version_is_content_hash_and_stamp_helpers(tmp_path):
         f.write(b"\n")
     assert build._static_version(copy) != v
 
-    for name in ("index.html", "read.html", "audience.html", "presenter.html"):
+    for name in ("index.html", "read.html"):
         src = (ENV / name).read_text(encoding="utf-8")
         assert "?v=" not in src
         stamped = build._stamp_html(src, v)
@@ -218,7 +240,7 @@ def test_l0103_built_bundle_has_one_version_and_verbatim_sources(built_site):
     build = _load_build()
     v = build._static_version(ENV)
     versions = set()
-    for name in ("index.html", "read.html", "audience.html", "presenter.html"):
+    for name in ("index.html", "read.html"):
         b = (env_dir / name).read_text(encoding="utf-8")
         s = (ENV / name).read_text(encoding="utf-8")
         assert _versioning_problems(name, b, s) == [], name
@@ -606,243 +628,6 @@ def test_l0103_synthetic_stress_wrapper_scrolls_at_390(browser, built_site):
     assert r["overflowX"] == "auto", r
     assert r["liOverflowX"] == "visible" and r["liOverflowY"] == "visible", r
     assert r["deSW"] <= r["deCW"], r
-
-
-# ---------------------------------------------------------------- I9: вне .read обёрток нет
-
-BASELINE_REV = "23f7927f"
-SLIDE_TITLE = "Бутстреп t-статистики"
-PRESENTER_STATE = {"lesson": "l01", "slide": 4, "fragment": 0, "reveal": {}, "kernel": None, "queue": [], "edits": {}}
-PRESENTER_STATE_JS = json.dumps(json.dumps(PRESENTER_STATE, ensure_ascii=False), ensure_ascii=False)
-
-
-def _baseline_env(tmp_path, built_env):
-    """Baseline-бандл 23f7927f: готовый tester baseline-env или сборка из git + текущие data."""
-    preferred = ROOT / "reports-local" / "l01-03-tester" / "baseline-env"
-    if preferred.is_dir():
-        return preferred
-    base = tmp_path / "baseline-env"
-    shutil.copytree(built_env, base)
-    for sub in ("css", "js", "vendor"):
-        shutil.rmtree(base / sub)
-    for name in ("index.html", "read.html", "audience.html", "presenter.html"):
-        (base / name).unlink()
-    raw = subprocess.run(["git", "archive", "--format=tar", BASELINE_REV, "env"], cwd=ROOT,
-                         capture_output=True, check=True).stdout
-    with tarfile.open(fileobj=io.BytesIO(raw)) as tf:
-        members = [m for m in tf.getmembers()
-                   if m.name.startswith(("env/css/", "env/js/", "env/vendor/"))
-                   or m.name in ("env/index.html", "env/read.html", "env/audience.html", "env/presenter.html")]
-        for m in members:
-            dest = base / Path(m.name).relative_to("env")
-            if m.isdir():
-                dest.mkdir(parents=True, exist_ok=True)
-            elif m.isfile():
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_bytes(tf.extractfile(m).read())
-    assert "li-scroll" not in (base / "css" / "app.css").read_text(encoding="utf-8")
-    assert "wrapListScroll" not in (base / "js" / "render.js").read_text(encoding="utf-8")
-    return base
-
-
-def _capture_raw(cdp):
-    res = cdp.call("Page.captureScreenshot", {"format": "png"}, timeout=90)
-    return base64.b64decode(res["data"])
-
-
-def _pixel_diff(raw_a, raw_b, crop=None):
-    a = Image.open(io.BytesIO(raw_a)).convert("RGB")
-    b = Image.open(io.BytesIO(raw_b)).convert("RGB")
-    assert a.size == b.size, (a.size, b.size)
-    if crop:
-        box = (int(crop["x"]), int(crop["y"]), int(crop["x"] + crop["width"]), int(crop["y"] + crop["height"]))
-        a, b = a.crop(box), b.crop(box)
-    d = ImageChops.difference(a, b)
-    if d.getbbox() is None:
-        return 0
-    return sum(1 for px in d.getdata() if max(px[:3]) > 0)
-
-
-def _set_view(cdp, width=1600, height=1000):
-    cdp.call("Emulation.setDeviceMetricsOverride",
-             {"width": width, "height": height, "deviceScaleFactor": 1, "mobile": False})
-
-
-def _set_presenter_state(cdp, origin):
-    cdp.call("Page.navigate", {"url": origin + "/manifest.json"})
-    assert t26._wait(cdp, "document.readyState === 'complete'", 30)
-    t26._evaluate(cdp, "localStorage.setItem('lectorium.state.v1', " + PRESENTER_STATE_JS + ");"
-                       " localStorage.setItem('lectorium.toc.v1','0'); 1")
-
-
-def _open_deck_slide(cdp, origin, n, theme="light"):
-    _set_view(cdp)
-    cdp.call("Page.navigate", {"url": f"{origin}/read.html?view=slides&slide={n}&theme={theme}#l01"})
-    ok = t26._wait(cdp, "document.readyState === 'complete' && document.body.classList.contains('slides-view')"
-                        " && !!document.querySelector('.deck-canvas') && !!document.querySelector('.deck-canvas .deck-title')"
-                        " && document.fonts.status === 'loaded'", 90)
-    assert ok, f"deck slide {n} не открылся"
-    t26._wait(cdp, "[...document.images].every((i) => i.complete)", 30)
-    t26._settle(cdp, seconds=0.35)
-    time.sleep(0.15)
-
-
-def _open_audience(cdp, origin, theme="light"):
-    _set_view(cdp)
-    _set_presenter_state(cdp, origin)
-    cdp.call("Page.navigate", {"url": f"{origin}/audience.html?theme={theme}&kernel=off#l01"})
-    ok = t26._wait(cdp, "document.readyState === 'complete' && document.querySelectorAll('#slide .cell').length > 0"
-                        " && document.fonts.status === 'loaded'", 90)
-    assert ok, "audience не отрисовался"
-    t26._settle(cdp, seconds=0.5)
-    time.sleep(0.2)
-
-
-def _open_presenter(cdp, origin, theme="light"):
-    _set_view(cdp)
-    _set_presenter_state(cdp, origin)
-    cdp.call("Page.navigate", {"url": f"{origin}/presenter.html?theme={theme}#l01"})
-    ok = t26._wait(cdp, "document.readyState === 'complete'"
-                        " && document.querySelectorAll('#stage .cell, #stage .slide-title').length > 0"
-                        " && document.fonts.status === 'loaded'", 90)
-    assert ok, "presenter не отрисовался"
-    t26._settle(cdp, seconds=0.6)
-    time.sleep(0.3)
-
-
-DECK_OUTSIDE_JS = r"""
-(() => {
-  const all = [...document.querySelectorAll('.li-scroll')];
-  return {total: all.length, outside: all.filter((w) => !w.closest('.read')).length,
-          deck: document.querySelectorAll('.deck-canvas .li-scroll, .slide .li-scroll').length,
-          title: ((document.querySelector('.deck-canvas .deck-title') || {}).innerText || '').trim()};
-})()
-"""
-
-AUDIENCE_INFO_JS = r"""
-(() => {
-  const root = document.querySelector('#slide');
-  const all = [...document.querySelectorAll('.li-scroll')];
-  return {wraps: all.length, title: root ? ((root.querySelector('.slide-title') || {}).innerText || '').trim() : ''};
-})()
-"""
-
-PRESENTER_INFO_JS = r"""
-(() => {
-  const stage = document.querySelector('#stage');
-  const next = document.querySelector('#next');
-  const notes = document.querySelector('#notes');
-  const all = [...document.querySelectorAll('.li-scroll')];
-  return {
-    wraps: all.length, outside: all.filter((w) => !w.closest('.read')).length,
-    stage: stage ? stage.querySelectorAll('.li-scroll').length : -1,
-    next: next ? next.querySelectorAll('.li-scroll').length : -1,
-    notes: notes ? notes.querySelectorAll('.li-scroll').length : -1,
-    stageTitle: stage ? ((stage.querySelector('.slide-title') || {}).innerText || '').trim() : '',
-    nextTitle: next ? ((next.querySelector('.slide-title') || {}).innerText || '').trim() : '',
-    nextCells: next ? next.querySelectorAll('.cell').length : 0,
-    notesChildren: notes ? notes.children.length : 0,
-    notesText: notes ? (notes.innerText || '').trim() : '',
-  };
-})()
-"""
-
-
-def test_l0103_no_wrappers_outside_read_all_views(built_site):
-    assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
-    with t26._static_server(built_site.out / "env") as origin, t26._headless() as cdp:
-        for n in range(23):
-            _open_deck_slide(cdp, origin, n, "light")
-            r = t26._evaluate(cdp, DECK_OUTSIDE_JS)
-            assert r["outside"] == 0 and r["deck"] == 0, (n, r)
-        _open_audience(cdp, origin, "light")
-        a = t26._evaluate(cdp, AUDIENCE_INFO_JS)
-        assert a["wraps"] == 0 and SLIDE_TITLE in a["title"], a
-        _open_presenter(cdp, origin, "light")
-        p = t26._evaluate(cdp, PRESENTER_INFO_JS)
-        assert p["wraps"] == 0 and p["outside"] == 0, p
-        assert p["stage"] == p["next"] == p["notes"] == 0, p
-        assert SLIDE_TITLE in p["stageTitle"], p
-        assert p["nextCells"] > 0 and p["nextTitle"], p
-        assert p["notesChildren"] > 0 and "Заметки" in p["notesText"], p
-
-
-def _deck_png(env_dir, n=9, theme="light"):
-    with t26._static_server(env_dir) as origin, t26._headless() as cdp:
-        _open_deck_slide(cdp, origin, n, theme)
-        return _capture_raw(cdp)
-
-
-def _presenter_snapshot(env_dir, theme="light"):
-    with t26._static_server(env_dir) as origin, t26._headless() as cdp:
-        _open_presenter(cdp, origin, theme)
-        info = t26._evaluate(cdp, PRESENTER_INFO_JS)
-        rect = t26._evaluate(cdp, "(() => { const r = document.querySelector('#stage').getBoundingClientRect();"
-                                  " return {x: r.left, y: r.top, width: r.width, height: r.height}; })()")
-        return {"raw": _capture_raw(cdp), "info": info, "rect": rect}
-
-
-def _audience_snapshot(env_dir, theme="light"):
-    with t26._static_server(env_dir) as origin, t26._headless() as cdp:
-        _open_audience(cdp, origin, theme)
-        return {"raw": _capture_raw(cdp), "info": t26._evaluate(cdp, AUDIENCE_INFO_JS)}
-
-
-def test_l0103_deck_slide9_pixels_equal_baseline(tmp_path, built_site):
-    assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
-    final_env = built_site.out / "env"
-    baseline_env = _baseline_env(tmp_path, final_env)
-    final = _deck_png(final_env, 9, "light")
-    baseline = _deck_png(baseline_env, 9, "light")
-    assert _pixel_diff(final, baseline) == 0
-
-
-def test_l0103_presenter_and_audience_pixels_equal_baseline(tmp_path, built_site):
-    assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
-    final_env = built_site.out / "env"
-    baseline_env = _baseline_env(tmp_path, final_env)
-    fp = _presenter_snapshot(final_env)
-    bp = _presenter_snapshot(baseline_env)
-    assert fp["info"]["outside"] == 0 and fp["info"]["stage"] == fp["info"]["next"] == fp["info"]["notes"] == 0, fp
-    assert bp["info"]["wraps"] == 0, bp
-    assert _pixel_diff(fp["raw"], bp["raw"], fp["rect"]) == 0
-    fa = _audience_snapshot(final_env)
-    ba = _audience_snapshot(baseline_env)
-    assert fa["info"]["wraps"] == 0 and ba["info"]["wraps"] == 0, (fa, ba)
-    assert _pixel_diff(fa["raw"], ba["raw"]) == 0
-
-
-@contextmanager
-def _mutant_render_server(directory, render_path):
-    class Handler(http.server.SimpleHTTPRequestHandler):
-        def translate_path(self, path):
-            if urllib.parse.urlsplit(path).path == "/js/render.js":
-                return str(render_path)
-            return super().translate_path(path)
-        def log_message(self, *args):
-            pass
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
-    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(Handler, directory=str(directory)))
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    try:
-        yield f"http://127.0.0.1:{port}"
-    finally:
-        httpd.shutdown(); httpd.server_close()
-
-
-def test_l0103_unconditional_render_markdown_wrapper_mutant_is_red(tmp_path, built_site):
-    assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
-    src = (built_site.out / "env" / "js" / "render.js").read_text(encoding="utf-8")
-    needle = "  renderMathInElement(node);\n  highlightFences(node);"
-    assert src.count(needle) == 1
-    mutated = src.replace(needle, "  renderMathInElement(node);\n  wrapListScroll(node);\n  highlightFences(node);", 1)
-    mutant = tmp_path / "render-mutant.js"
-    mutant.write_text(mutated, encoding="utf-8")
-    with _mutant_render_server(built_site.out / "env", mutant) as origin, t26._headless() as cdp:
-        _open_deck_slide(cdp, origin, 9, "light")
-        r = t26._evaluate(cdp, DECK_OUTSIDE_JS)
-    assert r["deck"] > 0 and r["outside"] > 0, r
 
 
 # ---------------------------------------------------------------- I12: тёплый HTTP-кэш

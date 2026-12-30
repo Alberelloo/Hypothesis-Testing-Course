@@ -27,9 +27,9 @@ from pathlib import Path
 from exec_helpers import ROOT
 
 RENDER = ROOT / "env" / "js" / "render.js"
-PAGES = ("index.html", "read.html", "presenter.html", "audience.html")
-# Страница → входной модуль; все три импортируют общий render.js (ENV-100).
-ENTRIES = {"read.html": "read.js", "presenter.html": "presenter.js", "audience.html": "audience.js"}
+PAGES = ("index.html", "read.html")
+# Страница → входной модуль; чтение импортирует общий render.js (ENV-100).
+ENTRIES = {"read.html": "read.js"}
 
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
        "img-src 'self' data: blob:; font-src 'self'; connect-src 'self' ws://127.0.0.1:* http://127.0.0.1:*; "

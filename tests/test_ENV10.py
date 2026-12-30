@@ -24,8 +24,8 @@ def _load_env_build():
 
 env = _load_env_build()
 
-FOUR_PAGES = ("index.html", "read.html", "audience.html", "presenter.html")
-ENTRY_JS = ("index.js", "read.js", "audience.js", "presenter.js")
+FOUR_PAGES = ("index.html", "read.html")
+ENTRY_JS = ("index.js", "read.js")
 
 
 def _src(*parts):

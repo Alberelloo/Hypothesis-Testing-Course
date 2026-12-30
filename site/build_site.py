@@ -46,7 +46,7 @@ def write(path, text):
 
 
 class Lesson:
-    def __init__(self, course_no, course_dir, kind, number, folder, figures_dir=None, bank_dir=None, hours=None):
+    def __init__(self, course_no, course_dir, kind, number, folder, bank_dir=None, hours=None):
         self.course_no, self.kind, self.folder = course_no, kind, folder
         self.number = number
         self.id = f'{course_no}.{number:02d}' if kind == 'theory' else f'{course_no}.П{number}'
@@ -57,7 +57,6 @@ class Lesson:
         self.page = f'course-{course_no}/{self.slug}.ipynb'
         self.playbook = sorted((folder / 'playbook').glob('*.md'))
         self.playbook_dir = f'course-{course_no}/{self.slug}-playbook'
-        self.figures_dir = figures_dir  # ENV-34e-b: у режима repo фигуры лежат внутри item-каталога
         self.bank_dir = bank_dir        # ENV-34e-b: банк разминок репозитория читки (bank/ в корне)
         self.hours = hours              # ENV-56b: из export.json (режим repo); None — канон PLAN.md (env/build.py)
         title_line = read(self.readme).split('\n')[0] if self.readme.exists() else ''
@@ -84,8 +83,8 @@ class ReaderSource:
     """Режим `--source repo` (ENV-34e-b): стенд читает только репозиторий читки по `export.json`.
 
     Сначала `verify` (импорт `practice-kit/kit/export.py` из кода стенда) — ошибка отменяет сборку.
-    Затем материалы берутся из item-каталогов (`lectures/<NN. имя>`, `practices/<17+N. имя>`, `bank/`), фигуры —
-    из `figures/` внутри item, часы занятий — из `items[].hours`, блоки M1–M7 — из `lectures/README.md`.
+    Затем материалы берутся из item-каталогов (`lectures/<NN. имя>`, `practices/<17+N. имя>`, `bank/`),
+    часы занятий — из `items[].hours`, блоки M1–M7 — из `lectures/README.md`.
     Ссылки источника на папки занятий в снимках переписываются в страницы стенда, остальные — в URL репозитория
     читки; Mermaid-карта страницы курса (GitHub рендерит сам, MkDocs — нет) заменяется ссылкой на «Лекторий» (ENV-56).
     """
@@ -156,7 +155,6 @@ class ReaderSource:
                 continue
             folder = self.reader / item['path']
             bucket.append(Lesson(self.course_no, course, kind, number, folder,
-                                 figures_dir=folder / 'figures',
                                  bank_dir=self.reader / 'bank', hours=item['hours']))
         return [(self.course_no, course, sorted(lectures, key=lambda l: l.number)
                  + sorted(practices, key=lambda l: l.number))]
@@ -224,7 +222,6 @@ class ReaderSource:
         для папок занятий и URL репозитория читки для остальных путей (ENV-34e-b)."""
         lessons = [lesson for _, _, items in modules for lesson in items]
         by_key = {(f'{l.number:02d}' if l.kind == 'theory' else f'П{l.number}'): l for l in lessons}
-        by_slug = {l.slug: l for l in lessons}
         course_folder = self.course_folder()
         course_page = f'course-{self.course_no}/index.md'
         source_base = f'https://github.com/{self.SOURCE_REPO}'
@@ -258,12 +255,6 @@ class ReaderSource:
                 lesson = by_key.get(key_of(folder))
                 if lesson:
                     return lesson.rel + (('/' + suffix) if slash else '')
-                return ''
-            if path.startswith('figures/'):
-                slug, slash, suffix = path[len('figures/'):].partition('/')
-                lesson = by_slug.get(slug)
-                if lesson:
-                    return lesson.rel + '/figures' + (('/' + suffix) if slash else '')
                 return ''
             return ''
 

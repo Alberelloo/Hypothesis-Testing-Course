@@ -117,7 +117,6 @@ def test_f1_i5_is_teacher_only_path():
         "students/Иванов Иван Иванович/data/sessions.csv",
         "practices/p1/student/practice.ipynb",
         "voice/pipelines/voice-p1-cpt-delta/role-voice.md",
-        "lectures/03. A-B/figures/manifest.json",
     ]
     for path in allowed:
         assert CP.is_teacher_only_path(path) is False, path
