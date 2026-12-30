@@ -1,0 +1,6 @@
+def fgraph_to_python(scalar_variable):
+    # neg(<float64>)
+    scalar_variable_1 = _perform(scalar_variable)
+    # log1p(neg.0)
+    scalar_variable_2 = _perform_1(scalar_variable_1)
+    return scalar_variable_2, scalar_variable_1

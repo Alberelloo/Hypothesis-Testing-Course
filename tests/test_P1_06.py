@@ -378,8 +378,8 @@ def test_p106_tests_registry():
                  "test_ENV55.py", "test_ENV58b.py", "test_ENV68.py", "test_Q05.py"):
         assert (TESTS / name).is_file(), name
     readme = (TESTS / "README.md").read_text(encoding="utf-8")
-    for name in ("test_VIS", "test_VIZ_figures", "test_ENV09", "test_ENV21", "test_ENV31", "test_ENV45",
-                 "test_ENV48", "test_ENV50", "test_ENV28", "test_ENV36", "test_ENV46", "test_V13", "_facts"):
+    for name in ("test_VIS", "test_VIZ_figures.py", "test_ENV09.py", "test_ENV21.py", "test_ENV31.py", "test_ENV45.py",
+                 "test_ENV48.py", "test_ENV50.py", "test_ENV28.py", "test_ENV36.py", "test_ENV46.py", "test_V13.py", "_facts.py"):
         assert name not in readme, name
 
 

@@ -1,0 +1,8 @@
+def fgraph_to_python(scalar_variable_3, scalar_variable, scalar_variable_1):
+    # Maximum(<float64>, <float64>)
+    scalar_variable_2 = _perform(scalar_variable, scalar_variable_1)
+    # true_div(<float64>, Maximum.0)
+    scalar_variable_4 = _perform_1(scalar_variable_3, scalar_variable_2)
+    # add(-1.0, true_div.0)
+    scalar_variable_5 = _perform_2(scalar_constant, scalar_variable_4)
+    return (scalar_variable_5,)
