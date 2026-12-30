@@ -1,8 +1,0 @@
-def fgraph_to_python(scalar_variable_2, scalar_variable):
-    # exp(<float64>)
-    scalar_variable_1 = _perform(scalar_variable)
-    # sigmoid(<float64>)
-    scalar_variable_3 = _perform_1(scalar_variable_2)
-    # true_div(sigmoid.0, exp.0)
-    scalar_variable_4 = _perform_2(scalar_variable_3, scalar_variable_1)
-    return scalar_variable_4, scalar_variable_3, scalar_variable_1

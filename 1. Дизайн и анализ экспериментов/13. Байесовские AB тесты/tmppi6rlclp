@@ -1,6 +1,0 @@
-def fgraph_to_python(scalar_variable):
-    # sub(1.0, <float64>)
-    scalar_variable_1 = _perform(scalar_constant, scalar_variable)
-    # EQ(sub.0, 0)
-    scalar_variable_2 = _perform_1(scalar_variable_1, scalar_constant_1)
-    return (scalar_variable_2,)
