@@ -167,3 +167,5 @@ b1a3b9f DSH: сохранить последние мандаты с вывод�
 - Колоды: все 17 лекций `marked/draft=false`; тезисы — slides-only (`metadata.slideshow.only=true`), чтение = оригинальные ноутбуки (VIS-30); правила/стандарт — `specs/VIS-26.md`, пакетные спеки `specs/VIS-26-*.md`.
 - voice-defense — внутренние материалы в docs/design/voice-defense/ (+research/voice-agent/), не для студентов; в публичную читку не экспортируются.
 - Открытые долги/известные красные: VIS09f::vis134, VIS09e self-guard var:VIS26_12_BASE, docker-узлы из .venv-tests, браузерные VIS22::vis181 и VIS25::vis191 (нет ignored скриншотов), VIS28::vis199_l02_cell36_dom+детектор, B05/B13_P5/ENV34e_b (среда), 2 env-падения полного AI_core; бэклог: VIS-21/23/24/29/26 закрыты.
+
+P1-06 (2026-12-30): презентационный слой удалён — course_viz/figures/слайды/VIS-тесты отменены.

@@ -26,6 +26,7 @@ Q3 черта --accent, Q4 h5/h6 не мельче текста, Q5 главну
 темах и на 1400/390 px (без браузера — skip, стенд test_ENV26). Детекторы: без правила/с иным значением
 `css_problems` не пуст.
 """
+import functools
 import json
 import re
 import time
@@ -33,8 +34,83 @@ import time
 import pytest
 
 from exec_helpers import ROOT
-import test_ENV27 as t27
 import test_ENV41 as t41
+
+
+# ENV-27 (CSS фигур) удалён P1-06; для ENV-51 нужны только разбор CSS и проверка @media-условий.
+# Хелперы перенесены сюда дословно из tests/test_ENV27.py (ревизия pre-p1-06).
+KNOWN_MEDIA = {
+    "(prefers-color-scheme: dark)",
+    "(max-width: 60rem)",
+    "(max-height: 53rem)",
+    "(prefers-reduced-motion: reduce)",
+}
+
+
+def _split_top(text, sep):
+    parts, buf, depth = [], "", 0
+    for ch in text:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        if ch == sep and depth == 0:
+            parts.append(buf)
+            buf = ""
+        else:
+            buf += ch
+    parts.append(buf)
+    return parts
+
+
+def _blocks(text, media=None):
+    i, n = 0, len(text)
+    while i < n and text[i] != "}":
+        if text[i].isspace():
+            i += 1
+            continue
+        j = text.find("{", i)
+        if j == -1:
+            break
+        head, depth, k = text[i:j].strip(), 1, j + 1
+        while k < n and depth:
+            depth += (text[k] == "{") - (text[k] == "}")
+            k += 1
+        body = text[j + 1:k - 1]
+        if head.startswith("@"):
+            m = re.match(r"@media\s+(.*)$", head, flags=re.S)
+            if m:
+                yield from _blocks(body, (media or []) + [re.sub(r"\s+", " ", m.group(1))])
+        else:
+            yield head, body, media
+        i = k
+
+
+@functools.lru_cache(maxsize=None)
+def parse_css(css):
+    rules = []
+    for order, (head, body, media) in enumerate(_blocks(re.sub(r"/\*.*?\*/", "", css, flags=re.S))):
+        decls = {}
+        for item in body.split(";"):
+            if ":" in item:
+                prop, value = item.split(":", 1)
+                decls[prop.strip().lower()] = re.sub(r"\s+", " ", value.strip())
+        if decls:
+            rules.append({"selectors": [re.sub(r"\s+", " ", s.strip()) for s in _split_top(head, ",")],
+                          "decls": decls, "media": media, "order": order})
+    return rules
+
+
+def _media_conditions(css):
+    return {re.sub(r"\s+", " ", cond.strip()) for rule in parse_css(css)
+            if rule["media"] for cond in rule["media"]}
+
+
+def media_problems(css):
+    conditions = _media_conditions(css)
+    return ([f"новое условие @media, разбор не проверен: {cond!r}" for cond in sorted(conditions - KNOWN_MEDIA)]
+            + [f"условие в app.css отсутствует — запись разбора мёртвая: {cond!r}"
+               for cond in sorted(KNOWN_MEDIA - conditions)])
 
 ENV = ROOT / "env"
 CSS = ENV / "css" / "app.css"
@@ -53,7 +129,7 @@ MIN_FONT_EM = {"h4": 1.02, "h5": 1.02, "h6": 1.0}  # ENV-160 / решение Q4
 def _decls(css, selector, media=None, include_media=False):
     """Объединённые объявления правил с селектором selector: без @media либо с условием media."""
     out, found = {}, False
-    for rule in t27.parse_css(css):
+    for rule in parse_css(css):
         if media is None:
             if rule["media"] is not None and not include_media:
                 continue
@@ -67,7 +143,7 @@ def _decls(css, selector, media=None, include_media=False):
 
 def _order(css, selector):
     """Порядковый номер последнего правила с селектором selector (для проверки каскада исключений)."""
-    orders = [r["order"] for r in t27.parse_css(css) if selector in r["selectors"]]
+    orders = [r["order"] for r in parse_css(css) if selector in r["selectors"]]
     return max(orders) if orders else None
 
 
@@ -87,7 +163,7 @@ def _length_px(value, base=None):
 def _palette(css):
     """Палитра двух явных тем: (light, dark) {--имя: значение} из корневых блоков app.css."""
     light, dark = {}, {}
-    for rule in t27.parse_css(css):
+    for rule in parse_css(css):
         if rule["media"] is not None:
             continue
         for sel in rule["selectors"]:
@@ -243,7 +319,7 @@ def css_problems(css):
     else:
         if pr_mob.get("position") != "fixed" or pr_mob.get("bottom") != "0" or pr_mob.get("left") != "0" or pr_mob.get("right") != "0":
             out.append(f"ENV-162: на мобильном полоса не fixed снизу: {pr_mob}")
-    if any(r["decls"].get("transition") or r["decls"].get("animation") for r in t27.parse_css(css)
+    if any(r["decls"].get("transition") or r["decls"].get("animation") for r in parse_css(css)
            if ".read-progress" in r["selectors"]):
         out.append("ENV-162: у полосы анимация/переход — дизайн-решение требует статичности")
 
@@ -267,7 +343,7 @@ def css_problems(css):
         out.append(f"ENV-163: разделитель модулей главной изменился: {divider.get('background')!r}")
 
     # ENV-162: медиа-условия не выходят за разбор test_ENV27.
-    media = t27.media_problems(css)
+    media = media_problems(css)
     if media:
         out.append("ENV-162: @media-условия: " + "; ".join(media))
     return out

@@ -69,7 +69,7 @@ def _git(*args, cwd=ROOT):
 # ---------------------------------------------------------------- ENV-181: литерал числа слайдов
 SLIDES_LITERAL_RX = re.compile("slides" + r"\s+" + r"\d+")      # «slides <число>» — литерал, не вычисленное значение
 ENV67_SLIDES_RX = re.compile(r"\b(?:494|510)\b")               # числа слайдов до/после ENV-67 — в ENV55/ENV60 их быть не должно
-SLIDES_TESTS = ("test_ENV55.py", "test_ENV60.py")
+SLIDES_TESTS = ("test_ENV60.py",)   # P1-06: проверка slides в ENV55 удалена вместе с фигурами практик
 
 
 def slides_literal_lines(text):
@@ -83,7 +83,7 @@ def slides_literal_lines(text):
 
 
 def test_env181_env55_env60_expect_slides_from_manifest_without_literal():
-    """ENV-181: в tests/test_ENV55.py и tests/test_ENV60.py нет литерала «slides <число>» (ни в коде, ни в комментариях,
+    """ENV-181: в tests/test_ENV60.py нет литерала «slides <число>» (ни в коде, ни в комментариях,
     ни в docstring) и нет чисел 494/510; сверка — с env/manifest.json (само поведение сверки — ENV-182)."""
     for name in SLIDES_TESTS:
         text = (TESTS / name).read_text(encoding="utf-8")
@@ -174,7 +174,6 @@ def _run_slides_check(mod_name, func_name, built_site, manifest, stdout=None):
 
 
 SLIDES_CHECKS = [
-    pytest.param("test_ENV55", "test_env168_source_practice_figures_intact", id="ENV55_env168"),
     pytest.param("test_ENV60", "test_env60_4_site_build_ok_and_header_without_readme_passport", id="ENV60_4"),
 ]
 

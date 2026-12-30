@@ -2,6 +2,6 @@
   "schema": "practice-review/1",
   "case": "p1-clt-delta-ecom",
   "version": 1,
-  "reviewer": "P1-02: темы билетов — 11 тем (T.md); ранее: P1-02-1a: PASS — R1 (архитектор p102-glm-spec, specs/P1-02.md §3 фаза 1), тестер T1 (reports/P1-02-1.md, F1-I1…I9) @ b27013ed; P1-03: /4 — минимальный студент (архитектор p102-glm-spec, specs/P1-03.md); P1-04: новый кейс (архитектор p102-glm-spec, specs/P1-04.md); P1-04: R1–R3 (архитектор p102-glm-spec, specs/P1-04.md §12); P1-05: кейс «снижение порога предоплаты для новых пользователей» — генератор ecom-prepay/1, три метрики плана (архитектор p102-glm-spec, specs/P1-05.md, волна 2)",
-  "notebook_sha256": "df4e3a4d7f0b98c90513175277fb45d7ae1c5768d3fa09893d9e8ce76a861301"
+  "reviewer": "P1-02: темы билетов — 11 тем (T.md); ранее: P1-02-1a: PASS — R1 (архитектор p102-glm-spec, specs/P1-02.md §3 фаза 1), тестер T1 (reports/P1-02-1.md, F1-I1…I9) @ b27013ed; P1-03: /4 — минимальный студент (архитектор p102-glm-spec, specs/P1-03.md); P1-04: новый кейс (архитектор p102-glm-spec, specs/P1-04.md); P1-04: R1–R3 (архитектор p102-glm-spec, specs/P1-04.md §12); P1-05: кейс «снижение порога предоплаты для новых пользователей» — генератор ecom-prepay/1, три метрики плана (архитектор p102-glm-spec, specs/P1-05.md, волна 2); P1-06: Q11 — якорь vis30-02-t-R-nEelZILGkU (only-ячейка удалена) заменён на обычную ячейку л02 PsZii5EdGQID, teacher пересобран (specs/P1-06.md §4 Q11)",
+  "notebook_sha256": "8c282c573a6d476a87e0760731fcfefc5c7c8e0aa3c7e5b8c7dcbf4a9ac16911"
 }

@@ -103,7 +103,7 @@ def test_m_delta_is_navigator_card(kit):
     text = _src(nav)
     assert "Value absolute" in text and "Ratio absolute" in text and "non-inferiority" in text
     assert "Таблица «Когда какой метод»" in text
-    assert "l02-delta-method" in text and "vis30-02-t-R-nEelZILGkU" in text
+    assert "l02-delta-method" in text and "PsZii5EdGQID" in text
     assert "X_i" in text and "Y_i" in text
     # это карточка (три строки), а не пересказ: нет вывода формул
     assert text.count("| ") >= 3 and len(text) < 3500

@@ -189,47 +189,6 @@ def test_inv_58_6_l16_cells_placement_source_and_outputs():
     assert m and f"{float(m.group(2)):.3f}" == "0.018", streams      # доля красных округляется до числа в тексте лекции
 
 
-def test_inv_58_7_l16_manifest_matches_notebook_and_files():
-    """ENV-58b-7: манифест `figures/l16` — ключ ноутбука равен sha256 файла; пять новых ячеек — по одной паре
-    light/dark `<id>-{light,dark}.svg` с совпадающими sha256, без PNG; прежние 6 ячеек на месте (всего 11 записей)."""
-    m = _load(L16_FIG / "manifest.json")
-    assert m["notebook_sha256"] == hashlib.sha256(_l16_notebook_path().read_bytes()).hexdigest()
-    by_cell = {}
-    for f in m["figures"]:
-        by_cell.setdefault(f["cell"], []).append(f)
-        for side in ("light", "dark"):
-            data = (L16_FIG / f[side]).read_bytes()
-            assert hashlib.sha256(data).hexdigest() == f[f"{side}_sha256"], f[side]
-    assert L16_OLD_CELLS <= set(by_cell) and sum(len(v) for k, v in by_cell.items() if k in L16_OLD_CELLS) == 6
-    assert set(by_cell) == L16_OLD_CELLS | set(L16_NEW_CODE), sorted(set(by_cell) - L16_OLD_CELLS - set(L16_NEW_CODE))
-    for cid in L16_NEW_CODE:
-        assert [(f["light"], f["dark"]) for f in by_cell[cid]] == [(f"{cid}-light.svg", f"{cid}-dark.svg")], cid
-        assert not list(L16_FIG.glob(f"{cid}-[0-9]-*.svg")) and not list(L16_FIG.glob(f"{cid}*.png")), cid
-
-
-def test_inv_58_8_l16_pairs_are_themed_text_and_light():
-    """ENV-58b-8: у каждой новой пары текст — `<text>`; light — белый холст, без тёмного текста темы; dark — текст
-    цвета тёмной темы, без белого (data-URI растрового слоя перед подсчётом вырезается: base64 может содержать «white»);
-    светлая и тёмная — одна и та же фигура (тот же набор текстов). Вес: каждый файл ≤ 250 КБ; облако из 100 500 точек —
-    один встроенный растровый слой `<image>` (векторные маркеры весили бы мегабайты), у фигуры с двумя парами его нет."""
-    def plain(svg):
-        return DATA_URI.sub("DATAURI", svg)
-    for cid in L16_NEW_CODE:
-        light = (L16_FIG / f"{cid}-light.svg").read_text(encoding="utf-8")
-        dark = (L16_FIG / f"{cid}-dark.svg").read_text(encoding="utf-8")
-        for name, svg in ((f"{cid}-light.svg", light), (f"{cid}-dark.svg", dark)):
-            assert (L16_FIG / name).stat().st_size <= 250_000, name
-            assert svg.count("<text") >= 10, name                              # заголовок, подписи осей, 12 меток делений
-        assert plain(light).count("white") + plain(light).lower().count("#ffffff") >= 1 and DARK_TEXT not in plain(light), cid
-        assert plain(dark).count("white") == 0 and plain(dark).lower().count("#ffffff") == 0 and DARK_TEXT in plain(dark), cid
-        texts = [re.findall(r"<text[^>]*>([^<]*)</text>", plain(s)) for s in (light, dark)]
-        assert texts[0] == texts[1] and len(texts[0]) >= 10, cid
-        n_images = 1 if cid in L16_CLOUD else 0                                     # облако — один растровый слой
-        assert light.count("<image") == n_images and dark.count("<image") == n_images, cid
-        assert ("data:image/png;base64," in light) == (cid in L16_CLOUD), cid
-        assert light.startswith("<?xml") and dark.startswith("<?xml") and "viewBox" in light
-
-
 def _exec_cell(src, name, ns):
     """ENV-64b: исполнение источника ячейки (Agg) → (stdout, номера фигур, созданных исполнением). Число фигур —
     разность `plt.get_fignums()` до/после, а не абсолютное (тот же приём, что `test_ENV58._exec_cell`, ENV-64): pyplot —

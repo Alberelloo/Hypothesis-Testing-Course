@@ -43,8 +43,7 @@ from test_ENV26 import _evaluate, _headless, _settle, _static_server, _wait
 
 L01_REL = "1. Дизайн и анализ экспериментов/01. Статистика в Python. Бутстрап/lecture.ipynb"
 L01_NB = ROOT / L01_REL
-L01_MANIFEST = ROOT / "figures" / "l01" / "manifest.json"
-L01_CELL = 40           # L01-01: индекс ячейки «Бутстреп в бутстрепе» после переработки лекции 01 (было 80 до L01-01)
+L01_CELL = 29           # P1-06: индекс ячейки «Бутстреп в бутстрепе» после удаления only-ячеек (было 40)
 ENV40_CELL = 62         # индекс той же ячейки в историческом коммите ENV-40
 SOLUTION_ROLES = ("solution", "check", "discussion")  # PRACTICE_SOLUTION_ROLES в render.js
 MAX_DEPTH = 2
@@ -143,7 +142,7 @@ def test_a_heading_beyond_first_line_is_in_toc(built_site):
     assert heading_first_line("\n\n### Второй строкой") is None  # прежнее правило его теряло
     item, data = next((it, d) for it, d in _lessons(built_site) if it["slug"] == "l01")
     entry = [e for e in toc_entries(data, item.get("practice")) if e["text"] == "Бутстреп в A/B-тесте"]
-    assert len(entry) == 1 and entry[0]["i"] == 76 and entry[0]["line"] > 0
+    assert len(entry) == 1 and entry[0]["i"] == 55 and entry[0]["line"] > 0
 
 
 def test_a_headings_inside_code_and_math_are_skipped():
@@ -239,29 +238,6 @@ def test_d_l01_edit_is_only_cell62_heading():
     assert _src(was_nb["cells"][ENV40_CELL]) == "#### " + now[4:], "в ячейке 62 меняется только уровень заголовка"
     if mine:
         assert _changed_cells(was_nb, commit_nb) == [(ENV40_CELL, "source")], "коммит ENV-40 меняет и другое"
-
-
-def test_d_l01_manifest_matches_notebook(tmp_path):
-    """Манифест фигур л01 называет sha256 ноутбука; ключ кэша — _cache_key из figures/build.py по окружению,
-    записанному в том же манифесте (без пересборки фигур ключ считается от sha ноутбука). Пары «ноутбук — манифест»
-    согласованы и в рабочем дереве (его правит соседняя задача), и в коммите ENV-40, если он уже есть."""
-    log = subprocess.run(["git", "log", "--format=%H%x09%s", "-n", "300", "--", L01_REL], cwd=ROOT,
-                         capture_output=True, check=True).stdout.decode("utf-8")
-    pairs = [(L01_NB, json.loads(L01_MANIFEST.read_text(encoding="utf-8")))]
-    mine = [line.split("\t", 1)[0] for line in log.splitlines() if line.split("\t", 1)[1].startswith("ENV-40")]
-    if mine:
-        def show(rel):
-            return subprocess.run(["git", "show", f"{mine[0]}:{rel}"], cwd=ROOT, capture_output=True, check=True).stdout
-        nb_file = tmp_path / "lecture.ipynb"
-        nb_file.write_bytes(show(L01_REL))
-        pairs.append((nb_file, json.loads(show("figures/l01/manifest.json").decode("utf-8"))))
-    fb = _load("figures/build.py")
-    for nb, manifest in pairs:
-        nb_sha = fb._sha256(nb)
-        assert manifest["notebook_sha256"] == nb_sha
-        assert manifest["cache_key"] == fb._cache_key(nb_sha, manifest["requirements_sha256"], manifest["tool_sha256"],
-                                                      manifest["docker_image_id"])
-        assert re.fullmatch(r"[0-9a-f]{64}", nb_sha)
 
 
 # ---------------------------------------------------------------- исходник read.js и сверка с JS
@@ -413,9 +389,9 @@ def test_headless_l01_toc(browser, built_site):
         facts = _evaluate(browser, TOC_FACTS)
         targets = _evaluate(browser, TOC_TARGETS)
     by_text = {text: (href, cls, deep, alive) for href, cls, text, deep, alive in facts}
-    assert by_text["Бутстреп в A/B-тесте"][0] == "#head-76" and by_text["Бутстреп в A/B-тесте"][3]
+    assert by_text["Бутстреп в A/B-тесте"][0] == "#head-55" and by_text["Бутстреп в A/B-тесте"][3]
     a, b = by_text["Бутстреп в бутстрепе"], by_text["Бутстреп t-статистики"]
-    assert a[0] == "#cell-40" and a[1] == b[1] == "toc-l2" and a[2] is None and b[2] is None
+    assert a[0] == "#cell-29" and a[1] == b[1] == "toc-l2" and a[2] is None and b[2] is None
     assert [f[0] for f in facts] == [_link(e["i"], e) for e in entries]
     # каждая цель — в своей ячейке; заголовок не в начале ячейки — элемент H1–H6 с тем же текстом, что пункт
     assert [t[2] for t in targets] == [e["i"] for e in entries]

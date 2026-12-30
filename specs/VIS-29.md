@@ -1,3 +1,5 @@
+> **Отменено ADR 0061** (P1-06: презентационный слой удалён).
+
 # VIS-29 · Техдолг VIS-27: `test_VIS27` без ignored `run-outputs.json`; `PROGRESS_LINE` ловит tqdm с desc-префиксом; warnings P4/l13
 
 **Источник:** `IMPROVEMENT-BACKLOG.md` → `### VIS-29` (найдено ревьюером VIS-27, не блокирует PASS).

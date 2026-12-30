@@ -9,7 +9,7 @@ description: Визуальный язык объясняющих фигур к�
 и любой правки графической ячейки. Источники правил: ADR 0047,
 `reviews/visual-style/narrative.md` §3, `docs/VISUAL-AUDIT.md` §5.1/§6,
 `specs/VIS-03.md` Т.3. Здесь — как выбирать и оформлять фигуру, а не пересказ ADR.
-Эталон обеих тем — `figures/viz/demo.ipynb` и 16 SVG рядом с ним.
+Эталон обеих тем — `matplotlib-фигуры и 16 SVG рядом с ним.
 
 ## 1. Когда загружать
 
@@ -45,10 +45,10 @@ description: Визуальный язык объясняющих фигур к�
 ## 3. Каталог «мотив → архетип → обязательные подписи»
 
 12 сквозных мотивов — дословно из `reviews/visual-style/narrative.md` §3; 8 архетипов —
-`course_viz/` (`course_viz/archetypes.py`); обязательные подписи — `specs/VIS-03.md` Т.3.
+`matplotlib` (`matplotlib.py`); обязательные подписи — `specs/VIS-03.md` Т.3.
 У мотивов 8 и 10 архетипа v1 нет — новый архетип не выдумывается.
 
-| № | Мотив (`narrative.md` §3) | Архетип `course_viz` | Обязательные подписи |
+| № | Мотив (`narrative.md` §3) | Архетип `matplotlib` | Обязательные подписи |
 |---|---|---|---|
 | 1 | Два распределения H0/H1 и зона перекрытия | `two_bells` | `title_takeaway`; оси «θ», «плотность»; `stamp_assumption`; `legend_outside` |
 | 2 | Обмен α / β / n / MDE | `power_curve`, `design_plane` | `title_takeaway`; `power_curve`: оси «n», «мощность», `log_axis` при n на декадах, `legend_outside`; `design_plane`: оси «n», «MDE», colorbar, `stamp_assumption` |
@@ -68,18 +68,18 @@ description: Визуальный язык объясняющих фигур к�
 Для VIS-07/VIS-08; в VIS-04 только описан.
 
 - Код ячейки считает статистику сам и передаёт в библиотеку готовые массивы; импорт —
-  `import course_viz` (например, `import course_viz as cv`); расчёт — в ноутбуке.
+  `import matplotlib` (например, `import matplotlib as cv`); расчёт — в ноутбуке.
 - У ячейки **устойчивый** id (top-level `id` или `metadata.id`, например `l06-design-plane`),
   а не `c<индекс>`; id не переименовывать — от него имена `<id>-light.svg`/`<id>-dark.svg`
   и запись манифеста.
-- Ячейка показывает фигуру выводом (`fig`/`plt.show()`); `course_viz` сам применяет
+- Ячейка показывает фигуру выводом (`fig`/`plt.show()`); `matplotlib` сам применяет
   `setup('light')`.
 - В ячейке занятия **не** вызывать `save_pair(save=...)` и не ставить `setup('dark')`:
-  пару light/dark снимает `figures/runner.py` при сборке. `save=` — для автономных
+  пару light/dark снимает `matplotlib-фигуры при сборке. `save=` — для автономных
   генераторов (демо).
-- После правки — `python figures/build.py --lesson <slug>` (slug: 06 / 6 / l06;
+- После правки — `python matplotlib-фигуры --lesson <slug>` (slug: 06 / 6 / l06;
   Docker `course-tests`), свежесть — `--lesson <slug> --verify`.
-- Манифест `figures/<slug>/manifest.json` и `reports/viz-figures.json` руками не править.
+- Манифест `matplotlib-фигуры и `reports/viz-фигуры.json` руками не править.
 - Правка ноутбука — только JSON-моделью; новые ячейки — дополнения, существующие
   не менять (VIS-19).
 
@@ -91,16 +91,16 @@ description: Визуальный язык объясняющих фигур к�
 | Требование | Машинная проверка |
 |---|---|
 | Кегль ≥ 13 px (в колонке 900 px) и шрифт Inter | `tests/test_VIS02b.py` — `VIS-6` (`vis6_problems`) |
-| Цвета данных — только токены, без чужих hex | `tests/test_VIS03.py` — `VIS-9`; `tests/test_VIZ_figures.py` — `VIS-16`, `reports/viz-figures.json` |
+| Цвета данных — только токены, без чужих hex | `tests/test_VIS03.py` — `VIS-9`; `tests/test_VIZ_figures.py` — `VIS-16`, `reports/viz-фигуры.json` |
 | 8 архетипов рисуют пару light/dark одной фигурой | `tests/test_VIS03.py` — `VIS-10`, `VIS-58` |
 | Число нарушений не растёт (пилот, храповик) | `tests/test_VIS06.py` — `VIS-18` |
 | API/архетипы, пути и упоминания в скилле | `tests/test_VIS04.py` — `VIS-60`, `VIS-61`, `VIS-62` |
-| Свежесть фигур: ноутбук не разошёлся с манифестом | `python figures/build.py --lesson <slug> --verify`; манифест `figures/<slug>/manifest.json` |
+| Свежесть фигур: ноутбук не разошёлся с манифестом | `python matplotlib-фигуры --lesson <slug> --verify`; манифест `matplotlib-фигуры |
 | `title_takeaway`, `stamp_assumption`, `log_axis`, `legend_outside`, отсутствие заглушек осей | по исходнику ячейки и тестам — не на глаз |
 | Новые ячейки с устойчивыми id, старые не изменены | будущий `VIS-19` (бэклог; автотеста пока нет) |
 | Числа в абзаце после фигуры — из вывода ячейки | будущий `VIS-20` (бэклог; автотеста пока нет) |
 | «Одна идея на фигуру» и эстетика | критерий спеки и ревью, не автотест |
-| Человеческая приёмка обеих тем | `figures/viz/preview.html` или собранный сайт |
+| Человеческая приёмка обеих тем | `matplotlib-фигуры или собранный сайт |
 
 Честно: «одна идея», читаемость и композиция автоматически не проверяются — их оценивает
 ревьюер по критериям спеки. Всё, что можно проверить машинно, проверяется тестом или
@@ -108,13 +108,13 @@ description: Визуальный язык объясняющих фигур к�
 
 ## 6. Чего не делать
 
-- Не считать статистику в `course_viz` (VIS-11: без scipy, pandas и numpy.random) —
+- Не считать статистику в `matplotlib` (VIS-11: без scipy, pandas и numpy.random) —
   библиотека только рисует.
 - Не хардкодить hex-литералы: цвет — только `color(role)` и токены `design/tokens.json`.
-- Не менять `course_viz` в VIS-04: нехватка API — VIS-07 или отдельная задача.
+- Не менять `matplotlib` в VIS-04: нехватка API — VIS-07 или отдельная задача.
 - Не менять ноутбуки ядра `03/07/12/15` и `П1–П2` сверх разрешённого спекой.
 - Не добавлять зависимости.
-- Не менять `TOOL_FILES`, `figures/runner.py`, `restyle*` (иначе 24 манифеста STALE)
+- Не менять `TOOL_FILES`, `matplotlib-фигуры `restyle*` (иначе 24 манифеста STALE)
   и не перевыгонять фигуры.
 - Не править ADR 0047 и `design/tokens.json`.
 - Не править тесты-стражи VIS-01/02b/03/05/06.

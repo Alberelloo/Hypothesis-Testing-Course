@@ -706,23 +706,22 @@ def test_inv_4_detector_removed_xxhash_fails():
 
 
 def test_inv_4_local_repo_modules_and_dist_map_are_proven():
-    """ENV-25b (диагноз INV-4 (в): `websocket` и `runner` — не пробелы пинов, а ошибки самого теста): (1) локальные
-    модули репозитория — отслеживаемые `<каталог>/<модуль>.py` верхнего уровня (figures/runner.py -> runner: импорт
-    test_ENV09 — код репозитория); (2) каждая запись DIST_MAP подтверждена метаданными установленного окружения
+    """ENV-25b (диагноз INV-4 (в): `websocket` — не пробел пинов, а ошибка самого теста): (1) локальные
+    модули репозитория — отслеживаемые `<каталог>/<модуль>.py` верхнего уровня (P1-06: figures/ удалён,
+    поэтому пример — пакет верхнего уровня practice_kit); (2) каждая запись DIST_MAP подтверждена метаданными окружения
     (importlib.metadata.packages_distributions): модуль -> дистрибутив; (3) детектор: без строки websocket-client==
     проверка (в) обязана упасть по websocket. ENV-63b: (1) дополнено пакетом верхнего уровня practice_kit
     (practice_kit/__init__.py; импорты test_ENV34a/b/c_p1 — код репозитория ENV-34, не дистрибутив practice-kit)."""
     local = repo_local_modules()
-    assert "runner" in local and (ROOT / "figures" / "runner.py").is_file(), sorted(local)
     assert "practice_kit" in local and (ROOT / "practice_kit" / "__init__.py").is_file(), sorted(local)
     assert "__init__" not in local, sorted(local)
-    assert local <= local_modules() and "runner" not in missing_distributions(REQ.read_text(encoding="utf-8"))
+    assert local <= local_modules()
     assert "practice_kit" not in missing_distributions(REQ.read_text(encoding="utf-8"))
-    assert {"runner", "practice_kit"} <= set(corpus_imports())
+    assert "practice_kit" in set(corpus_imports())
     dists = importlib.metadata.packages_distributions()
     for mod, dist in DIST_MAP.items():
         assert norm(dist) in {norm(d) for d in dists.get(mod, [])}, (mod, dist, dists.get(mod))
-    assert "websocket" in {m for m in corpus_imports()} and "runner" in set(corpus_imports())
+    assert "websocket" in {m for m in corpus_imports()}
     text = REQ.read_text(encoding="utf-8")
     assert norm(DIST_MAP["websocket"]) in pin_map(text)
     mutated = "\n".join(ln for ln in text.splitlines() if not ln.startswith("websocket-client=="))

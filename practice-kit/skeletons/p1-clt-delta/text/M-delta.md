@@ -8,9 +8,9 @@
 |---|---|
 | Value absolute — конверсия в первый заказ | лекция 02, ячейка `l02-delta-method`, раздел «Таблица «Когда какой метод»» |
 | Ratio absolute — средний чек первого заказа | лекция 02, ячейка `l02-delta-method`, раздел «Эффект между группами» |
-| Non-inferiority — guardrail | лекция 02, ячейка `vis30-02-t-R-nEelZILGkU`, раздел «Проверка различий, эквивалентности и non-inferiority» |
+| non-inferiority — guardrail | лекция 02, ячейка `PsZii5EdGQID`, раздел «Non-inferiority Tests (тест не меньшей эффективности)» |
 
-Для проверки границы guardrail смотрите также лекцию 02, ячейку `vis30-02-t-R-nEelZILGkU`;
+Для проверки границы guardrail смотрите также лекцию 02, ячейку `PsZii5EdGQID`, раздел «Non-inferiority Tests (тест не меньшей эффективности)»;
 условия применимости дельта-метода — лекция 02, ячейка `l02-delta-method`, раздел «Условия
 применимости и проверка». MDE и объём — лекция 02, ячейка `uTzY45NLdXCm`, раздел «MDE & sample size
 calculation».

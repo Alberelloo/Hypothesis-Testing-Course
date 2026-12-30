@@ -204,46 +204,6 @@ def test_env167_export_single_notice(exported):
     assert proc.returncode == 0 and "практик 7" in proc.stdout, proc.stderr
 
 
-def test_env167_stale_lecture_figures_still_fail(tmp_path):
-    """Расхождение манифеста фигур лекции — по-прежнему ошибка экспорта (лекции трогали только убрав «strict»)."""
-    src = _clone(ROOT, tmp_path / "src")
-    manifest = src / "figures/l01/manifest.json"
-    doc = json.loads(manifest.read_text(encoding="utf-8"))
-    doc["notebook_sha256"] = "0" * 64
-    manifest.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    _git(src, "commit", "-qam", "stale figures")                 # чистое дерево: экспорт дойдёт до фигур лекции
-    out = tmp_path / "reader"
-    proc = _run(["export", "--out", str(out)], cwd=src)
-    assert proc.returncode == 1 and proc.stdout == "", proc.stdout
-    assert "figures/l01/manifest.json: notebook_sha256 не совпадает" in proc.stderr and "фигуры устарели" in proc.stderr
-    assert not out.exists()
-
-
-# ---------------------------------------------------------------- ENV-168: фигуры практик источника не тронуты
-def test_env168_source_practice_figures_intact(built_site):
-    lessons = X._lessons(ROOT / COURSE)
-    assert [f"П{n}" for n in range(1, 8)] == [lid for lid in lessons if not lid[0].isdigit()]
-    for n in range(1, 8):
-        slug = f"p{n}"
-        base = ROOT / "figures" / slug
-        manifest = json.loads((base / "manifest.json").read_text(encoding="utf-8"))
-        assert manifest["slug"] == slug
-        notebook = lessons[f"П{n}"] / "practice.ipynb"
-        assert manifest["notebook_sha256"] == _sha(notebook.read_bytes()), f"{slug}: манифест не от ноутбука курса"
-        assert isinstance(manifest["figures"], list) and isinstance(manifest["interact"], list)   # у П5 фигур 0
-        for fig in manifest["figures"]:
-            for side in ("light", "dark"):
-                path = base / fig[side]
-                assert path.is_file() and _sha(path.read_bytes()) == fig[f"{side}_sha256"], f"{slug}/{fig[side]}"
-    assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
-    # ENV-68 (ENV-181): число занятий и слайдов — из манифеста сборки (`env/manifest.json`, `lessons[*].slides`),
-    # а не литералом: следующее добавление слайда тестов не трогает; расхождение печати с манифестом — красный.
-    manifest = json.loads((built_site.out / "env" / "manifest.json").read_text(encoding="utf-8"))
-    lessons = manifest["lessons"]
-    slides = sum(l["slides"] for l in lessons)
-    assert f"env: lessons {len(lessons)}, slides {slides}" in built_site.proc.stdout
-
-
 # ---------------------------------------------------------------- ENV-169: решение записано
 def test_env169_decision_documented():
     adr = list((ROOT / "docs/decisions").glob("0045-*.md"))
