@@ -9,7 +9,7 @@
 
 ## Материалы
 - [Лекция](lecture.ipynb)
-- [Данные мини-демо](demo/wb_new_year_express_daily.csv)
+- [Данные мини-демо](data/wb_new_year_express_daily.csv)
 
 ## Источники
 ### Основные источники
