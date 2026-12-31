@@ -1,21 +1,25 @@
-"""ENV-55: фигуры практик в экспорте — осознанно без фигур и страж (specs/ENV-55.md, ADR 0045).
+"""ENV-55: фигуры практик в экспорте — страж для /2,/3 и разрешённая графика /4 (specs/ENV-55.md, ADR 0045).
 
-Решение B: экспорт не читает `figures/p*` (это фигуры ноутбуков каталога курса, source-режим), сборки кита
-графических выводов не порождают (`kit/build.py::exec_cell` пишет только stream и text/plain), поэтому в репозитории
-читки практики идут без фигур, README читки их не обещает, а в stderr — одна строка `ИНФО`. Страж
-`_practice_media_guard`: вывод `image/*` или импорт библиотеки графиков в собранной практике — rc 1 с путём и
-ячейкой (графика не пропадает молча). Лекции — по-прежнему строго: расхождение манифеста фигур — rc 1.
+P1-07-4c (2026-12-31): у практик `/4` (П1 «аналитик в ноутбуке», ADR 0062) механизм фигур появился —
+`exec_cell` пишет `display_data image/png` (matplotlib, Agg), teacher-ноутбук экспортируется байт в байт, PNG
+остаются в выводах. Страж ENV-166 (`_practice_media_guard`) для `/4` вызывается с `allow_media=True` (по
+`manifest.skeleton.schema == "practice-skeleton/4"`), для `/2,/3` — прежний строгий страж: вывод `image/*`
+или импорт библиотеки графиков в сборке — rc 1 с путём и ячейкой (графика не пропадает молча). Экспорт не
+читает `figures/p*` (это фигуры ноутбуков каталога курса, source-режим); в stderr — одна строка `ИНФО`.
+Лекции — по-прежнему строго: расхождение манифеста фигур — rc 1.
 
-Инварианты: ENV-166 у практик в экспорте нет `figures/**`, выводов `image/*` и импортов графиков; подсаженный
-в сборку вывод или импорт останавливает export (rc 1, путь и ячейка). ENV-167 export на чистом дереве: rc 0,
-в stderr нет «ПРЕДУПРЕЖДЕНИЕ», ровно одна строка «ИНФО» о фигурах практик с «ENV-55»; устаревший манифест
-фигур лекции — по-прежнему rc 1. ENV-168 `figures/p1…p7` не тронуты: `notebook_sha256` = sha256 `practice.ipynb`
-каталога курса, файлы фигур на месте с совпавшим sha256, `interact` — список; source-сборка rc 0, число слайдов — из манифеста (ENV-68).
-ENV-169 решение записано: ADR 0045 с триггером A2, README кита, README читки без `figures/` в строке практик.
+Инварианты (ревизия): у `/2,/3` практик в экспорте нет `figures/**`, выводов `image/*` и импортов графиков;
+подсаженный в `/2,/3`-сборку вывод или импорт останавливает export (rc 1, путь и ячейка); у `/4` (П1) PNG и
+импорт matplotlib в экспортированном ноутбуке есть, `figures/**` нет, `_practice_media_guard(..., allow_media=True)`
+молчит. ENV-167 export на чистом дереве: rc 0, в stderr нет «ПРЕДУПРЕЖДЕНИЕ», ровно одна строка «ИНФО» о
+фигурах практик с «ENV-55»; устаревший манифест фигур лекции — по-прежнему rc 1. ENV-169: решение записано —
+ADR 0045 с ревизией P1-07-4c, README кита говорит о страже `/2,/3` и разрешённой графике `/4`; README читки
+не обещает `figures/` у практик.
 
 Экспорт отказывает на изменённом дереве (E6), поэтому fixture делает неглубокий клон HEAD и экспортирует в клоне
 (как tests/test_ENV34e.py). Отрицательный контроль ENV-166 — тот же клон и подмена `build.build` в процессе
-экспорта: после настоящей сборки в ноутбук П1 подсаживается вывод или импорт (скелетоны и записи ревью не трогаются).
+экспорта: после настоящей сборки в ноутбук П2 (`/2`) подсаживается вывод или импорт (скелетоны и записи ревью
+не трогаются).
 """
 import hashlib
 import json
@@ -32,6 +36,7 @@ from practice_kit import export as X  # noqa: E402
 
 COURSE = "1. Дизайн и анализ экспериментов"
 P1_CASE = "p1-clt-delta-ecom"
+P2_CASE = "p2-checkout-ecom"
 
 
 def _git(cwd, *args):
@@ -94,14 +99,24 @@ def test_env166_practice_export_has_no_figures_and_guard(exported):
         assert not any("/figures/" in p for p in paths), paths
         rel = f"{item['path']}/practice.ipynb"
         nb = json.loads((exported["out"] / rel).read_text(encoding="utf-8"))
-        assert _image_mimes(nb) == []
         code_cells = [c for c in nb["cells"] if c["cell_type"] == "code"]
-        assert code_cells and all(X._plot_imports(_source(c)) == [] for c in code_cells)
-        X._practice_media_guard(nb, rel)                                   # чистая сборка — страж молчит
+        assert code_cells
+        if item["id"] == "П1":
+            # /4 (P1-07, ADR 0062): механизм фигур есть — PNG display_data в выводах teacher-ноутбука
+            assert "image/png" in _image_mimes(nb)
+            assert any(X._plot_imports(_source(c)) for c in code_cells)
+            X._practice_media_guard(nb, rel, allow_media=True)
+            with pytest.raises(X.ExportError):                              # по умолчанию страж строгий
+                X._practice_media_guard(nb, rel)
+        else:
+            # /2,/3: механизма фигур нет — страж по-прежнему строгий
+            assert _image_mimes(nb) == []
+            assert all(X._plot_imports(_source(c)) == [] for c in code_cells)
+            X._practice_media_guard(nb, rel)                           # чистая сборка — страж молчит
     reader = (exported["out"] / "README.md").read_text(encoding="utf-8")
     line = next(l for l in reader.splitlines() if l.startswith("practices/<NN. название>/"))
-    assert "figures/" not in line and "без фигур" in line                   # README читки фигур не обещает
-    assert "отдельных фигур у практик нет" in reader                        # и в «как читать» — то же
+    assert "figures/" not in line and "в выводах ноутбука" in line    # README не обещает figures/ у практик
+    assert "рисунки (если есть)" in reader                           # и в «как читать» — про рисунки в выводах
     assert not [l for l in reader.splitlines() if l.startswith("practices/<ПN>/")], "старые пути практик"
 
 
@@ -174,18 +189,18 @@ sys.exit(X.cli_export(sys.argv[3:]))
 @pytest.mark.parametrize("kind,expected", [("image", "вывод image/png"), ("import", "импорт matplotlib")],
                          ids=["image_png_output", "matplotlib_import"])
 def test_env166_guard_stops_export(kind, expected, exported, tmp_path):
-    """Подсаженный в сборку вывод/импорт → export rc 1: путь практики (каталожный, ENV-56b), ячейка, ENV-55;
-    репозиторий читки не записан."""
-    p1 = next(i for i in exported["doc"]["items"] if i["id"] == "П1")
-    assert p1["path"].startswith("practices/18. "), p1["path"]          # не прежний practices/П1/
+    """Подсаженный в `/2`-сборку (П2) вывод/импорт → export rc 1: путь практики (каталожный, ENV-56b), ячейка,
+    ENV-55; репозиторий читки не записан. Для `/4` (П1) графика разрешена (P1-07-4c), страж там не срабатывает."""
+    p2 = next(i for i in exported["doc"]["items"] if i["id"] == "П2")
+    assert p2["path"].startswith("practices/19. "), p2["path"]          # не прежний practices/П2/
     out = tmp_path / "reader"
-    proc = subprocess.run([sys.executable, "-X", "utf8", "-c", INJECT, kind, P1_CASE, "--out", str(out)],
+    proc = subprocess.run([sys.executable, "-X", "utf8", "-c", INJECT, kind, P2_CASE, "--out", str(out)],
                           cwd=exported["src"], capture_output=True, text=True, encoding="utf-8")
     assert proc.returncode == 1, proc.stdout + proc.stderr
     injected = next(l for l in proc.stderr.splitlines() if l.startswith("INJECTED "))
     cell_id = injected.split()[-1]
-    assert f"{p1['path']}/practice.ipynb:{cell_id}: {expected}" in proc.stderr, proc.stderr
-    assert "practices/П1/" not in proc.stderr
+    assert f"{p2['path']}/practice.ipynb:{cell_id}: {expected}" in proc.stderr, proc.stderr
+    assert "practices/П2/" not in proc.stderr
     assert "ОШИБКА ЭКСПОРТА" in proc.stderr and "ENV-55" in proc.stderr and "ADR 0045" in proc.stderr
     assert "notebook_sha256 не совпал" not in proc.stderr       # остановил страж, а не запись ревью
     assert proc.stdout == "" and not out.exists()
@@ -209,16 +224,17 @@ def test_env169_decision_documented():
     adr = list((ROOT / "docs/decisions").glob("0045-*.md"))
     assert [p.name for p in adr] == ["0045-practice-figures-in-export.md"]
     text = adr[0].read_text(encoding="utf-8")
-    for needle in ("ENV-55", "ENV-166", "34c", "A2", "Триггер пересмотра", "без фигур"):
+    for needle in ("ENV-55", "ENV-166", "34c", "A2", "Триггер пересмотра", "без фигур", "P1-07-4c"):
         assert needle in text, needle
     readme = (ROOT / "practice-kit/README.md").read_text(encoding="utf-8")
     assert "без фигур" in readme and "ENV-55" in readme and "0045-practice-figures-in-export.md" in readme
+    assert "P1-07-4c" in readme
     # `_readme(cfg, commit, rows)` (ENV-56b): строки «Состав» — id, имя папки, каталожный путь, вид, часы
     rows = [{"id": "01", "kind": "лекция", "name": "01. t", "path": "lectures/01. t", "hours": 2},
             {"id": "П1", "kind": "практика", "name": "18. t", "path": "practices/18. t", "hours": 1.5}]
     reader = X._readme({"course": "c", "reader_repo": "a/b"}, "0" * 40, rows).decode("utf-8")
     line = next(l for l in reader.splitlines() if l.startswith("practices/<NN. название>/"))
-    assert "figures/" not in line and "без фигур" in line
-    assert "отдельных фигур у практик нет" in reader                        # «как читать»: фигур у практик нет
+    assert "figures/" not in line and "в выводах ноутбука" in line
+    assert "рисунки (если есть)" in reader                                 # «как читать»: рисунки — в выводах
     assert "figures/" not in "\n".join(l for l in reader.splitlines() if l.startswith("practices"))
     assert "| П1 | [18. t](<practices/18. t/>) | практика | 1.5 ч |" in reader   # каталожный путь, не <ПN>

@@ -137,6 +137,10 @@ https в `check_markdown` удалены: относительный путь �
   открывает, GitHub-рендер открывает ноутбук без прокрутки (Ctrl+F по тексту ссылки). Сайт не
   публикуется (В-1 пересмотрен: gh-pages = указатель); при изменении раскладки экспорта — править
   `TEACHER_NB_DEPTH`.
+- Экспорт репозитория читки (`practice-kit/kit/export.py`, ревизия P1-07-4c): страж ENV-55/ADR 0045 для `/4`
+  teacher-практик разрешает графику (`_practice_media_guard(..., allow_media=True)` по
+  `manifest.skeleton.schema == "practice-skeleton/4"`): PNG `display_data` и `import matplotlib` teacher-ноутбука
+  экспортируются как есть; для `/2,/3` страж прежний (ENV-55 §7, ADR 0045 «Ревизия P1-07-4c»).
 - Тесты: `tests/test_P1_07_kit.py` (I5: `manifest.checks` 5/5, sha, отрицательный тест с подменой ключа,
   `exec_cell` display_data ≥ 1200 px, порядок выводов, `# %%`, `part`, `role: check` в /4 допустим),
   `tests/test_P1_07_teacher.py` (I1, I2, I6).

@@ -16,10 +16,11 @@
 `lectures/README.md` (снимок README курса со ссылками практик по каталожным номерам — `_reader_links`),
 `practices/README.md` (генерируется из PLAN.md и README исходника — `_practices_readme`),
 `lectures/<NN. имя папки исходника>/` (снимок занятия без `*.py`, `truth*`, `data/manifest.json`, кэшей),
-`practices/<17+N. имя>/` (`practice.ipynb` и `data/*` сборки без истины, README занятия — **без фигур**: сборки кита
-не порождают графических выводов, результаты читаются по таблицам в выводах ноутбука; если в сборке появится
-графика — вывод `image/*` или импорт библиотеки графиков — экспорт останавливается с rc 1, не теряя её молча
-(`_practice_media_guard`, ENV-55, ADR 0045); в stderr — одна строка `ИНФО`), `bank/*.md`. Каталожный номер —
+`practices/<17+N. имя>/` (`practice.ipynb` и `data/*` сборки без истины, README занятия; у `/4` (П1, «аналитик в
+ноутбуке», P1-07) teacher-ноутбук несёт PNG-рисунки в выводах `display_data` и экспортируется как есть — ADR 0062;
+у `/2,/3` фигур нет: если в сборке появится вывод `image/*` или импорт библиотеки графиков — экспорт
+останавливается с rc 1, не теряя её молча (`_practice_media_guard`, ENV-55, ADR 0045); в stderr — одна строка
+`ИНФО`), `bank/*.md`. Каталожный номер —
 идентификатор (П1 → 18, …, П7 → 24), а не порядок прохождения:
 порядок — в карте `lectures/README.md`; `id` занятий не меняются (`01`…`17`, `П1`…`П7`). Снимок `README.md` занятия =
 исходник минус строки, начинающиеся с `> **Курс:**` (`_strip_passport` — предохранитель: после ENV-60 паспорта в README
@@ -680,12 +681,20 @@ def _plot_imports(source):
     return found
 
 
-def _practice_media_guard(nb, where):
+def _practice_media_guard(nb, where, allow_media=False):
     """Страж ENV-166: в собранной практике нет ни выводов `image/*`, ни импортов библиотек графиков.
 
-    Механизм фигур практик не реализован (ENV-55, ADR 0045): графика в сборке в репозитории читки пропала бы
-    молча. Любая находка — `ExportError` с путём ноутбука и id ячейки; `nb` — разобранный JSON ноутбука.
+    Механизм фигур практик не реализован для `/2,/3` (ENV-55, ADR 0045): графика в сборке в репозитории читки
+    пропала бы молча. Любая находка — `ExportError` с путём ноутбука и id ячейки; `nb` — разобранный JSON
+    ноутбука. `allow_media=False` по умолчанию — строгий страж.
+
+    `/4` (P1-07, ADR 0062): механизм фигур есть — `exec_cell` пишет `display_data image/png` (matplotlib,
+    backend Agg), а экспорт кладёт teacher-ноутбук байт в байт. Поэтому для `/4` (`allow_media=True` от экспорта
+    по `manifest.skeleton.schema == "practice-skeleton/4"`) графика разрешена и не теряется: PNG остаются в
+    выводах экспортируемого ноутбука. Для `/2,/3` страж прежний.
     """
+    if allow_media:
+        return
     found = []
     for cell in nb.get("cells", []):
         if cell.get("cell_type") != "code":
@@ -798,7 +807,7 @@ def _readme(cfg, commit, rows, audience=None, prereqs=None, detail=None):
         "lectures/README.md         обзор курса: карта прохождения по семи темам и таблицы «Лекции»/«Практики»",
         "lectures/<NN. название>/   лекция: lecture.ipynb, README.md, assets/, data/, playbook/",
         "practices/README.md        практики: о чём каждая, что отрабатывает и на чём основывается",
-        "practices/<NN. название>/  практика: practice.ipynb, README.md, data/ — без фигур: таблицы в выводах ноутбука",
+        "practices/<NN. название>/  практика: practice.ipynb, README.md, data/ — таблицы и рисунки (если есть) в выводах ноутбука",
         "bank/*.md                  разминки (index.md первой)",
         "```",
         "",
@@ -811,8 +820,8 @@ def _readme(cfg, commit, rows, audience=None, prereqs=None, detail=None):
         "- Начните с `lectures/README.md`: карта прохождения по семи темам (уровни «база»/«продвинутый»,",
         "  рекомендуемый порядок), а подробно по занятиям — цели, умения и термины в таблицах «Лекции» и «Практики».",
         "- Лекция — ноутбук `lecture.ipynb`; цели и материалы — в `README.md` рядом.",
-        "- Практика — ноутбук `practice.ipynb` с данными `data/`: результаты — таблицы в выводах ноутбука,",
-        "  отдельных фигур у практик нет; что отрабатывается и на чём основывается — в `practices/README.md`.",
+        "- Практика — ноутбук `practice.ipynb` с данными `data/`: результаты — таблицы и рисунки (если есть) в",
+        "  выводах ноутбука; что отрабатывается и на чём основывается — в `practices/README.md`.",
         "- Разминки — `bank/index.md` и файлы рядом.",
         "- Целостность копии: `export.json` хранит sha256 каждого файла и коммит источника (`source.commit`).",
     ]
@@ -960,8 +969,8 @@ def export(out, config_path=CONFIG, warn=_warn, work_root=None):
                       "files": item_files})
 
     # --- практики: детерминированная сборка во временный каталог; истина и внутренности комплекта не выходят.
-    # Фигур у практик нет (ENV-55, ADR 0045): сборки кита графических выводов не порождают; страж ниже
-    # останавливает экспорт, если это изменится.
+    # Фигуры: у `/4` (П1, P1-07, ADR 0062) механизм есть — PNG `display_data` из teacher-сборки идут в экспорт
+    # как есть; у `/2,/3` графика по-прежнему страж (ENV-55, ADR 0045).
     from . import build as B                     # импорт здесь: verify не зависит от сборщика и env/practice.py
 
     for lid, case, version in rows:
@@ -976,7 +985,9 @@ def export(out, config_path=CONFIG, warn=_warn, work_root=None):
             manifest = summary["manifest"]
             prefix = _item_path(lid, lessons[lid].name)
             nb_bytes = (summary["out"] / "practice.ipynb").read_bytes()
-            _practice_media_guard(json.loads(nb_bytes), f"{prefix}/practice.ipynb")
+            schema = (manifest.get("skeleton") or {}).get("schema")
+            _practice_media_guard(json.loads(nb_bytes), f"{prefix}/practice.ipynb",
+                                  allow_media=schema == "practice-skeleton/4")
             if manifest["notebook_sha256"] != review["notebook_sha256"]:
                 raise ExportError(f"practice-kit/reviews/{case}@{version}.json: notebook_sha256 не совпал с ноутбуком "
                                   f"сборки ({manifest['notebook_sha256']}) — запись ревью устарела, комплект не экспортируется")
@@ -1010,7 +1021,8 @@ def export(out, config_path=CONFIG, warn=_warn, work_root=None):
             practice_rows.append({"id": lid, "name": _folder_name(lid, lessons[lid].name), "hours": hours, "deps": deps,
                                   "about": _first_sentence(readme_text), "goals": _section(readme_text, "Цели занятия")})
             built.append((lid, case, version, manifest["seed"]))
-    _info("фигуры практик: не экспортируются — в сборках кита нет графических выводов (ENV-55, ADR 0045)")
+    _info("фигуры практик: /4 (П1) — PNG-рисунки в выводах ноутбука экспортируются как есть; /2,/3 — без фигур и "
+          "под стражем (ENV-55, ADR 0045)")
 
     # --- банк: все bank/*.md курса, index.md первым, далее по имени; один item на файл
     bank_rel = f"{course_rel}/bank"
