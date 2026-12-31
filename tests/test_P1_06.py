@@ -6,6 +6,11 @@
     8 cv.archetypes; см. примечание в отчёте — спецификация называла 31 по неполному инвентарю),
     эталонные хэши модели чтения и numcheck до P1-06;
   * `reports/P1-06-baseline-outputs.json` — выводы ячеек pre-p1-06: kinds, sha256 stream/text, image/png.
+
+P1-07-3b: граница перебазирована на состояние после P1-07 — в реестре л02 cells 17/32 (ATX-заголовки,
+`<details open>`) помечены changed с новыми sha256, reading visible_sha256 л02 — из пересобранного
+build_site; I12/I13 переписаны под новое состояние (ссылки `{{ref.*}}` вместо id ячейки, practice-kit
+изменён P1-07 — разрешён P1-07-скоуп, папки практик П1–П7 по-прежнему не тронуты).
 """
 from __future__ import annotations
 
@@ -344,35 +349,46 @@ def test_p106_ported_cells():
 # ---------------------------------------------------------------- I12–I15: П1, практики, тесты, токены
 
 def test_p106_p105_refs():
-    """I12: M-delta.md и K1.md ссылаются на существующую не-only ячейку л02 PsZii5EdGQID и её раздел."""
+    """I12 (граница P1-06 → P1-07): ссылки «ячейка PsZii5EdGQID / её раздел» в M-delta.md и K1.md
+    заменены на {{ref.*}} → разделы лекции 02 (specs/P1-07.md §4); старых id ячеек в текстах нет."""
+    import tomllib
+
+    refs = tomllib.loads((ROOT / "practice-kit" / "kit" / "refs.toml").read_text(encoding="utf-8"))["refs"]
+    assert refs and all(item["lecture"] == "02" for item in refs.values())
+    nb = _nb("02")
+    md = "\n".join(_src(c) for c in nb["cells"] if c["cell_type"] == "markdown")
+    for ref_id, item in refs.items():
+        assert item["heading"] in md, (ref_id, item["heading"])
     for rel in ("practice-kit/skeletons/p1-clt-delta/text/M-delta.md",
                 "practice-kit/skeletons/p1-clt-delta/text/K1.md"):
         text = (ROOT / rel).read_text(encoding="utf-8")
         assert "vis30-02-t-R-nEelZILGkU" not in text, rel
-        assert "PsZii5EdGQID" in text, rel
-    cell = next(c for c in _nb("02")["cells"] if _cid(c) == "PsZii5EdGQID")
-    assert "slideshow" not in (cell.get("metadata") or {})
+        assert "PsZii5EdGQID" not in text, rel
+        used = set(re.findall(r"\{\{ref\.([A-Za-z0-9_-]+)\}\}", text))
+        assert used and used <= set(refs), (rel, sorted(used - set(refs)))
+    # якорь ni-test — заголовок non-inferiority в лекции 02 (бывший раздел ячейки PsZii5EdGQID)
     norm = lambda s: re.sub(r"\s+", " ", s).strip().lower()  # noqa: E731
-    assert norm("Non-inferiority Tests (тест не меньшей эффективности)") in norm(_src(cell))
+    assert norm(refs["ni-test"]["heading"]) in norm(md)
 
 
 def test_p106_practices_untouched():
-    """I13: с pre-p1-06 изменены только разрешённые файлы: export.py (Q13), два текста и review P1 (Q11)."""
+    """I13 (граница P1-06 → P1-07): папки практик П1–П7 не менялись с pre-p1-06.
+
+    Исторический allowlist P1-06 (export.py, M-delta.md, K1.md, review) заменён: P1-07 по
+    specs/P1-07.md переписал кит, кейс и каркас П1. Новая граница: изменения practice-kit с
+    pre-p1-06 лежат только в P1-07-скоупе (kit/**, README, кейс и каркас П1) — П2–П7 не тронуты.
+    """
     def git(*args):
         return subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=ROOT,
                               capture_output=True, check=True).stdout.decode("utf-8")
 
-    allowed = {
-        "practice-kit/kit/export.py",
-        "practice-kit/skeletons/p1-clt-delta/text/M-delta.md",
-        "practice-kit/skeletons/p1-clt-delta/text/K1.md",
-        "practice-kit/reviews/p1-clt-delta-ecom@1.json",
-    }
     changed = set(git("diff", "--name-only", BASE, "--", "practice-kit").splitlines())
     changed |= set(git("ls-files", "--others", "--exclude-standard", "--", "practice-kit").splitlines())
-    assert changed <= allowed, sorted(changed - allowed)
-    kit_changed = {p for p in changed if p.startswith("practice-kit/kit/")}
-    assert kit_changed == {"practice-kit/kit/export.py"}, kit_changed
+    allowed = {"practice-kit/README.md", "practice-kit/reviews/p1-clt-delta-ecom@1.json"}
+    prefixes = ("practice-kit/kit/", "practice-kit/cases/p1-clt-delta-ecom/",
+                "practice-kit/skeletons/p1-clt-delta/")
+    extra = sorted(n for n in changed if n not in allowed and not n.startswith(prefixes))
+    assert extra == [], extra
     # П1–П7 (папки занятий): ни один файл не изменён и не добавлен относительно pre-p1-06
     names = git("diff", "--name-only", BASE, "--", "1. Дизайн и анализ экспериментов").splitlines()
     names += git("ls-files", "--others", "--exclude-standard", "--", "1. Дизайн и анализ экспериментов").splitlines()
