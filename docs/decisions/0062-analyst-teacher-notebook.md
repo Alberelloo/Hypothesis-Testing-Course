@@ -76,6 +76,18 @@ true`). Никакого «схлопывания» дефисов pymdownx не
 `mde--sample-size-calculation` (в устаревшем `site_out` было `mde-sample-size-calculation` — это старая
 сборка). Тест сверяет с реальным pymdownx, если тот установлен.
 
+**Хук mkdocs-jupyter (находка волны 0).** `toc.slugify` действует только на markdown-страницы: id
+заголовков ноутбуков назначает mkdocs-jupyter своей ASCII-функцией (`mkdocs_jupyter.convert.slugify`:
+NFKD + ascii-ignore — кириллица из id исчезает), а `nbconvert.filters.strings._convert_header_id`
+percent-кодирует результат. Одной правки `toc.slugify` мало. `site/unicode_slugs.py` (копируется в
+`site_build/hooks/unicode_slugs.py`, подключается в `hooks:` после `img_alt`) на `on_config` подменяет
+`mkdocs_jupyter.convert.slugify` на pymdownx-эквивалент и `_convert_header_id` — на вариант без
+percent-кодирования; получаются те же id, что считает `kit/refs.py::slug` (включая
+`non-inferiority-tests-тест-не-меньшей-эффективности`). Кэш `.cache/mkdocs-jupyter` хук не учитывает:
+после изменения хука его нужно очистить, иначе в HTML останутся старые id. Из 22 чисто-латинских
+заголовков курса изменился только MDE (см. выше); смешанные/кириллические заголовки получают
+кириллические id — это и есть цель.
+
 При сборке `refs.resolve` проверяет: id объявлен в `refs.toml`, заголовок есть в `lecture.ipynb` лекции
 `lecture` (ATX-строка), иначе `BuildError` — ссылка не может вести в никуда. `validate.py` (без сборки)
 проверяет только, что id объявлен. `check_markdown` дополнительно запрещает ссылку внутри строки таблицы

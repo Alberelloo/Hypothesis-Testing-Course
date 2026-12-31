@@ -9,6 +9,10 @@ AI-04 (`AI04_BASE = d74dd70`, тег content-accepted) заморожена ка
 (перевыполнение: outputs, строка SEED, числа markdown, явный сид вызова вне ядра ADR) и
 общий запрет правок ядра (критерий 1) сохранены для будущих правок относительно новой базы.
 
+Слой P1-07-0 (`p107`): л02 — шесть заголовков ATX (ячейки 17 и 32) и `<details open>` блока
+«Дельта-метод». Это зарегистрированное состояние двух markdown-ячеек (`P107_CELLS`, точный
+sha256 `source`); прочие ячейки л02 по-прежнему равны базе, любая другая правка — красная.
+
 Инварианты AI-04 (как их проверяет этот файл):
   INV-1 (INV-5) — ядро 01–08, П1, П2: файлы занятия равны базе; ноутбук отличается только
       перевыполнением ENV-09 (outputs code-ячеек, строка SEED в первой code-ячейке, числа
@@ -40,6 +44,16 @@ REPO = Path(__file__).resolve().parents[1]
 
 AI04_BASE = "d74dd70"                      # историческая база AI-04 (content-accepted), заморожена ADR 0061
 BASE = "959e04f7a114e5cdd24a4def99fdd294bef4a5c2"   # P1-06, волна 1 (ADR 0061, Q9) — новая база сторожа
+
+# P1-07-0 (specs/P1-07.md §4.1, I7): слой p107 — л02, только заголовки ATX в ячейках 17 и 32.
+# P107_BASE — состояние л02 до волны 0 (родитель коммита P1-07-0); относительно него изменены
+# ровно эти две ячейки. P107_CELLS — зарегистрированный sha256 `source` после волны 0.
+P107_TASK = "P1-07-0"
+P107_BASE = "9b1b2d990f52f86a0110276706f5ea1aa3ec14c6"
+P107_CELLS = {
+    ("02", "PsZii5EdGQID"): "f10b8aa03556a3b7b191b750c7152bfe77e73af5c62801645deef44173a9b2ae",
+    ("02", "l02-delta-method"): "9553a1f731b135db85469ff9e729da68ca163b2d1b9454a51e0b95488dd284ae",
+}
 
 C1 = "1. Дизайн и анализ экспериментов"
 CORE_KEYS = ["01", "02", "03", "04", "05", "06", "07", "08", "П1", "П2"]
@@ -220,6 +234,8 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str) -> list[str]:
                 errs.append(f"{label}: outputs не список")
         elif b["cell_type"] == "markdown":
             if b.get("source") != h.get("source") \
+                    and P107_CELLS.get((key, _cell_id(b))) != hashlib.sha256(
+                        _src(h).encode("utf-8")).hexdigest() \
                     and NUM.sub("#", _src(b)) != NUM.sub("#", _src(h)):
                 errs.append(f"{label}: source изменён вне чисел")
         elif b.get("source") != h.get("source"):
@@ -438,6 +454,84 @@ def test_inv_5_base_is_p106_wave1():
     assert resolve_base().startswith(BASE[:12])
     # новая база — потомок исторической базы AI-04
     assert subprocess.run(["git", "merge-base", "--is-ancestor", AI04_BASE, BASE], cwd=REPO).returncode == 0
+
+
+# ---------------------------------------------------------------- слой P1-07-0 (p107): л02
+
+
+def _p107_changed_cells(base: str, head: Path) -> list[int]:
+    """Индексы ячеек л02, отличающихся от P107_BASE (состояние л02 до волны 0)."""
+    rel = f"{_folder(base, '02')}/lecture.ipynb"
+    was = json.loads(_git("show", f"{P107_BASE}:{rel}").decode("utf-8"))
+    now = _head_nb(head, rel)
+    return [i for i, (a, b) in enumerate(zip(was["cells"], now["cells"]))
+            if json.dumps(a, ensure_ascii=False, sort_keys=True)
+            != json.dumps(b, ensure_ascii=False, sort_keys=True)]
+
+
+def test_p107_layer_is_registered_and_live(base):
+    """P1-07-0: слой p107 — ровно две ячейки л02 (17, 32); их source = зарегистрированному sha256."""
+    assert P107_TASK == "P1-07-0"
+    assert set(P107_CELLS) == {("02", "PsZii5EdGQID"), ("02", "l02-delta-method")}
+    rel = f"{_folder(base, '02')}/lecture.ipynb"
+    now = _head_nb(REPO, rel)
+    was = json.loads(_git("show", f"{P107_BASE}:{rel}").decode("utf-8"))
+    assert len(now["cells"]) == len(was["cells"]) == 128
+    assert {k: v for k, v in now.items() if k != "cells"} == {k: v for k, v in was.items() if k != "cells"}
+    changed = _p107_changed_cells(base, REPO)
+    assert changed == [17, 32], changed
+    assert [_cell_id(now["cells"][i]) for i in changed] == ["PsZii5EdGQID", "l02-delta-method"]
+    for (key, cid), sha in P107_CELLS.items():
+        cell = next(c for c in now["cells"] if _cell_id(c) == cid)
+        assert hashlib.sha256(_src(cell).encode("utf-8")).hexdigest() == sha, cid
+        assert cell["cell_type"] == "markdown"
+    assert core_files_errors(base, REPO, ["02"]) == []
+
+
+def test_neg_p107_layer_detectors(base, tmp_path):
+    """P1-07-0: слой принимает только зарегистрированные sha256; правка вне записи — красная."""
+    folder = _folder(base, "02")
+    rel = f"{folder}/lecture.ipynb"
+
+    def copy_l02(name: str) -> Path:
+        root = tmp_path / name
+        dest = root / folder
+        dest.parent.mkdir(parents=True)
+        shutil.copytree(REPO / folder, dest)
+        return root
+
+    def mutate(root: Path, idx: int, fn) -> None:
+        path = root / rel
+        nb = json.loads(path.read_text(encoding="utf-8"))
+        fn(nb["cells"][idx])
+        path.write_text(json.dumps(nb, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+    # чистая копия дерева — зелёная (слой её принимает)
+    assert core_files_errors(base, copy_l02("clean"), ["02"]) == []
+
+    # изменённый символ в зарегистрированной ячейке — уже не зарегистрированное состояние
+    r = copy_l02("cell17")
+    mutate(r, 17, lambda c: c["source"].append("x"))
+    assert any("source изменён вне чисел" in e for e in core_files_errors(base, r, ["02"]))
+
+    # metadata зарегистрированной ячейки — красная
+    r = copy_l02("meta")
+    mutate(r, 32, lambda c: c.setdefault("metadata", {}).__setitem__("x", 1))
+    assert any("metadata изменён" in e for e in core_files_errors(base, r, ["02"]))
+
+    # незарегистрированная markdown-ячейка л02 — по-прежнему только числа
+    r = copy_l02("other-md")
+    other = next(i for i, c in enumerate(_head_nb(REPO, rel)["cells"])
+                 if c["cell_type"] == "markdown" and i not in (17, 32))
+    mutate(r, other, lambda c: c["source"].append("лишнее слово"))
+    assert any("source изменён вне чисел" in e for e in core_files_errors(base, r, ["02"]))
+
+    # code-ячейка л02 — по-прежнему только строка SEED / явный сид
+    r = copy_l02("code")
+    code = next(i for i, c in enumerate(_head_nb(REPO, rel)["cells"]) if c["cell_type"] == "code")
+    mutate(r, code, lambda c: c["source"].append("\n# лишняя строка\n"))
+    assert any("source изменён (сверх строки SEED и явного сида)" in e
+               for e in core_files_errors(base, r, ["02"]))
 
 
 # ---------------------------------------------------------------- контроль качества детекторов

@@ -3,8 +3,9 @@
 I1  12 разделов §3.2 по порядку; таблица «когда какой метод» — 8 строк, начинающихся с `| **`;
     шаги 1–4: асимптотика → градиент (Тейлор) → квадратичная форма → подстановка.
 I2  в блоке нет «линеаризац», «позже», «практик», «занятие 05»; нет чисел-результатов.
-I3  ячейка 55 `gM_Ap0KwRdda` указывает на блок ниже и не упоминает линеаризацию;
-    все прочие ячейки л02 (кроме 55 и 56) побайтно равны базе 0c9f0519.
+I3  (P1-07-0) база 9b1b2d99 — 128 ячеек; изменены ровно ячейки 17 (заголовок non-inferiority)
+    и 32 (блок «Дельта-метод»: 5 заголовков ATX и `<details open>`); якорь `gM_Ap0KwRdda`
+    (индекс 31) указывает на блок ниже; все прочие ячейки побайтно равны базе.
 P1-05-7a (specs/P1-05.md §12.1, R3–R5) — точечные правки текста блока: остаток R_n при одной/двух
 производных, условие положительной корреляции в «Правиле» и «Главных выводах», обозначения K и z.
 """
@@ -19,8 +20,8 @@ REL = "1. Дизайн и анализ экспериментов/02. Введе
 NB = ROOT / REL
 CID = "l02-delta-method"
 ANCHOR = "gM_Ap0KwRdda"
-BASE = "0c9f0519"
-SHA256_BLOCK = "3b9b42b4f1085291e3197d27e1ed6848512d3a1146879f18ca2234a1cdd825ec"   # состояние P1-05-7a
+BASE = "9b1b2d99"
+SHA256_BLOCK = "9553a1f731b135db85469ff9e729da68ca163b2d1b9454a51e0b95488dd284ae"   # состояние P1-07-0
 SHA256_55 = "3ef0b6bfd76b93280b421e89c537431b5375fc48b592a05e69530a77423c0ba7"
 FORBIDDEN = ("линеаризац", "позже", "практик", "занятие 05")
 
@@ -30,12 +31,12 @@ SECTIONS = (
     "**Шаг 2. Градиент (разложение Тейлора).**",
     "**Шаг 3. Квадратичная форма.**",
     "**Шаг 4. Подстановка (plug-in).**",
-    "**Сквозной пример: отношение двух средних — шаги 1–4.**",
-    "**Эффект между группами.**",
-    "**Таблица «Когда какой метод».**",
-    "**Где ошибаются.**",
+    "#### Сквозной пример: отношение двух средних — шаги 1–4",
+    "#### Эффект между группами",
+    "#### Таблица «Когда какой метод»",
+    "#### Где ошибаются",
     "**Когда дельта-метод работает плохо:**",
-    "**Условия применимости и проверка.**",
+    "#### Условия применимости и проверка",
     "**Рецепт.**",
 )
 
@@ -79,9 +80,11 @@ def test_i1_block_structure_12_sections_and_8_rows():
 
     src = _src(cell)
     # <details>: внешняя обёртка блока + справка «Что значит O_p(1)» (шаг 2)
-    assert src.startswith("<details><summary>Дельта-метод: вывод, отношение двух средних и таблица «когда какой метод»</summary>")
+    assert src.startswith("<details open><summary>Дельта-метод: вывод, отношение двух средних и таблица «когда какой метод»</summary>")
     assert src.rstrip().endswith("</details>")
-    assert src.count("<details>") == src.count("</details>") == 2
+    assert src.count("<details open>") == 1          # P1-07-0 (В-2): внешняя обёртка раскрыта
+    assert src.count("<details>") == 1                # вложенная справка «Что значит O_p(1)» закрыта
+    assert src.count("<details") == src.count("</details>") == 2
     assert src.count("<summary>") == src.count("</summary>") == 2
     assert re.search(r"</summary>\n\n", src) and "\n\n</details>" in src
     assert "<summary>Что значит $O_p(1)$</summary>" in src
@@ -153,35 +156,32 @@ def test_i2_forbidden_words_and_no_result_numbers():
 
 
 def test_i3_cell55_and_other_cells_equal_base():
-    """I3: ячейка 55 `gM_Ap0KwRdda` указывает на блок ниже и не упоминает линеаризацию; изменены ровно две
-    ячейки (55 и 56), все прочие побайтно равны базе 0c9f0519; ключ ноутбука тот же."""
+    """I3 (P1-07-0): база 9b1b2d99 — 128 ячеек; изменены ровно ячейки 17 и 32 (заголовки ATX,
+    `<details open>`), все прочие побайтно равны базе; якорь `gM_Ap0KwRdda` (31) → блок (32)."""
     nb = _load()
     base = _base_nb()
     cells, b_cells = nb["cells"], base["cells"]
-    assert len(cells) == len(b_cells) == 173
+    assert len(cells) == len(b_cells) == 128
     assert {k: v for k, v in nb.items() if k != "cells"} == {k: v for k, v in base.items() if k != "cells"}
     changed = [i for i, (a, b) in enumerate(zip(cells, b_cells))
                if json.dumps(a, ensure_ascii=False, sort_keys=True) != json.dumps(b, ensure_ascii=False, sort_keys=True)]
-    assert changed == [55, 56], changed
-    assert _cid(cells[55]) == ANCHOR and _cid(cells[56]) == CID
-    # на базе 0c9f0519 блок — состояние P1-04-1b; ячейка 55 — состояние ENV-43
-    assert hashlib.sha256(_src(b_cells[56]).encode("utf-8")).hexdigest() == \
-        "31214278d092d8e1d8e14125e70e2b49377f669d95c4362d5342746458892403"
-    assert hashlib.sha256(_src(b_cells[55]).encode("utf-8")).hexdigest() == \
-        "9bffef28696d2204476d174fe9ebebcae7e937515350bd269bf49ae9c822dc16"
-    # ячейка 55: только source изменён (metadata/id/тип — как на базе)
-    for k in set(cells[55]) | set(b_cells[55]):
-        if k != "source":
-            assert cells[55].get(k) == b_cells[55].get(k), k
-    assert hashlib.sha256(_src(cells[55]).encode("utf-8")).hexdigest() == SHA256_55
-    old = _src(cells[55])
+    assert changed == [17, 32], changed
+    assert _cid(cells[17]) == "PsZii5EdGQID" and _cid(cells[31]) == ANCHOR and _cid(cells[32]) == CID
+    # изменены только source двух ячеек (metadata/id/тип — как на базе)
+    for i in (17, 32):
+        for k in set(cells[i]) | set(b_cells[i]):
+            if k != "source":
+                assert cells[i].get(k) == b_cells[i].get(k), (i, k)
+        assert cells[i]["cell_type"] == b_cells[i]["cell_type"] == "markdown"
+    # якорь 31 (бывшая ячейка 55) не менялся с P1-05-7a; блок 32 — состояние P1-07-0
+    assert hashlib.sha256(_src(cells[31]).encode("utf-8")).hexdigest() == SHA256_55
+    assert hashlib.sha256(_src(cells[32]).encode("utf-8")).hexdigest() == SHA256_BLOCK
+    old = _src(cells[31])
     assert "дельта-методом (вывод и таблица «когда какой метод» — в блоке «Дельта-метод» ниже в этой лекции; обзор — [X5 Tech](https://habr.com/ru/companies/X5Tech/articles/740476/)), либо бутстрепом по пользователям." in old
     assert "линеаризац" not in old.lower()
     assert "практика П1" not in old and "занятие 05" not in old and "позже в курсе), либо с помощью" not in old
-    # блок 56 — следующая ячейка после 55, ссылка «ниже» разрешается
-    assert _cid(cells[56]) == CID and 56 == 55 + 1
-    # ячейка 55 — markdown; блок тоже; прочие ячейки не тронуты (сравнение выше)
-    assert cells[55]["cell_type"] == cells[56]["cell_type"] == "markdown"
+    # блок 32 — следующая ячейка после якоря 31, ссылка «ниже» разрешается
+    assert 32 == 31 + 1
 
 
 def test_r3_r4_r5_round_fixes():

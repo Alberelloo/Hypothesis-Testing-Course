@@ -17,7 +17,7 @@ NB = (ROOT / "1. Дизайн и анализ экспериментов"
       / "02. Введение в тестирование гипотез и дизайн AB" / "lecture.ipynb")
 CID = "l02-delta-method"
 ANCHOR = "gM_Ap0KwRdda"
-SHA256 = "3b9b42b4f1085291e3197d27e1ed6848512d3a1146879f18ca2234a1cdd825ec"   # состояние P1-05-7a
+SHA256 = "9553a1f731b135db85469ff9e729da68ca163b2d1b9454a51e0b95488dd284ae"   # состояние P1-07-0
 
 
 def _src(cell):
@@ -56,15 +56,16 @@ def test_p104_lecture_block():
     assert nb["nbformat"] == 4
 
     src = _src(cell)
-    assert src.startswith("<details><summary>")
+    assert src.startswith("<details open><summary>")
     assert src.rstrip().endswith("</details>")
-    assert src.count("<details>") == src.count("</details>") == 2
+    assert src.count("<details") == src.count("</details>") == 2
+    assert src.count("<details open>") == 1 and src.count("<details>") == 1
     assert src.count("<summary>") == src.count("</summary>") == 2
     assert re.search(r"</summary>\n\n", src), "после summary нужна пустая строка"
     assert "\n\n</details>" in src, "перед </details> нужна пустая строка"
     assert "metadata" not in src and "slideshow" not in src
-    for anchor in ("**Задача.**", "**Шаг 2. Градиент (разложение Тейлора).**", "**Таблица «Когда какой метод».**",
-                   "**Где ошибаются.**", "**Условия применимости и проверка.**", "**Рецепт.**"):
+    for anchor in ("**Задача.**", "**Шаг 2. Градиент (разложение Тейлора).**", "#### Таблица «Когда какой метод»",
+                   "#### Где ошибаются", "#### Условия применимости и проверка", "**Рецепт.**"):
         assert anchor in src, anchor
 
 

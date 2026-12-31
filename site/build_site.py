@@ -656,7 +656,7 @@ markdown_extensions:
   - pymdownx.details
   - toc:
       permalink: true
-      slugify: !!python/object/apply:pymdownx.slugs.slugify {{kwds: {{case: lower}}}}
+      slugify: !!python/object/apply:pymdownx.slugs.slugify {{kwds: {{case: lower, unicode: true}}}}
 plugins:
   - search:
       lang: ru
@@ -669,6 +669,7 @@ plugins:
           - hide-input
 hooks:
   - hooks/img_alt.py
+  - hooks/unicode_slugs.py
 nav:
 ''' + '\n'.join(nav) + '\n'
     write(OUT / 'mkdocs.yml', config)
@@ -744,6 +745,7 @@ def main():
             print(f'practices page: {practices_page}, nav lines added: {added}')
         (OUT / 'hooks').mkdir()
         shutil.copyfile(code_root / 'site' / 'img_alt.py', OUT / 'hooks' / 'img_alt.py')
+        shutil.copyfile(code_root / 'site' / 'unicode_slugs.py', OUT / 'hooks' / 'unicode_slugs.py')
         print('lessons:', sum(len(l) for _, _, l in modules))
         print('playbook pages:', sum(len(l.playbook) for _, _, ls in modules for l in ls))
         print('bank pages:', sum(len(bank_files(d)) for _, d, _ in modules))
