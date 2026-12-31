@@ -215,7 +215,7 @@ def test_f1_i7_pipeline_json_structure():
     case = doc["case"]
     case_criteria = case["verifier_model"]["criteria"]
     assert len(case_criteria) == 4
-    assert [c["id"] for c in case_criteria] == ["approach", "conditions", "artifact", "decision"]
+    assert [c["id"] for c in case_criteria] == ["approach", "decision", "explanation", "process"]
     for criterion in case_criteria:
         assert criterion["levels"] == [0, 1, 2], criterion["id"]
         assert set(criterion["descriptions"]) == {"0", "1", "2"}

@@ -1176,9 +1176,9 @@ def test_tc5a_3_status_maps_sessions_and_is_idempotent(tmp_path, capsys):
             "status": "finalized",
             "criteria_results": [
                 {"id": "approach", "level": 2},
-                {"id": "conditions", "level": 1},
-                {"id": "artifact", "level": 2},
-                {"id": "decision", "level": 0},
+                {"id": "decision", "level": 1},
+                {"id": "explanation", "level": 2},
+                {"id": "process", "level": 0},
             ],
         },
     )
@@ -1190,9 +1190,9 @@ def test_tc5a_3_status_maps_sessions_and_is_idempotent(tmp_path, capsys):
             "status": "draft",
             "criteria_results": [
                 {"id": "approach", "level": 1},
-                {"id": "conditions", "level": 0},
-                {"id": "artifact", "level": 2},
-                {"id": "decision", "level": 1},
+                {"id": "decision", "level": 0},
+                {"id": "explanation", "level": 2},
+                {"id": "process", "level": 1},
             ],
         },
     )

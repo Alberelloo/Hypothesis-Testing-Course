@@ -1,13 +1,12 @@
-"""P1-05-3: кейс П1 «Снижение порога предоплаты для новых пользователей» (specs/P1-05.md §4–§5).
+"""P1-05-3 / P1-07-3: кейс П1 «Снижение порога предоплаты для новых пользователей» — план, числа, сид.
 
-Проверяет: case.toml (легенда, план из трёх метрик, параметры DGP), отсутствие подсказок в студенческих
-текстах, студенческий /4-ноутбук (8 ячеек, данные = база), реестр чисел и его использование, ключ и
-числа канонического сида, стабильность вердиктов, тексты разбора на соседних сидах (I10), отчёт K3
-из пяти разделов и согласованность чисел с ключом.
+Структурные инварианты формата «аналитик в ноутбуке» (student 8 ячеек, ссылки, фигуры, проверки на
+сборке) живут в tests/test_P1_07_*.py. Здесь — то, что осталось от P1-05: case.toml (план из трёх
+метрик, параметры DGP), реестр чисел (90 записей) и его использование, ключ и числа канонического
+сида, стабильность вердиктов, тексты разбора на соседних сидах (I10), отчёт K3 и запись ревью.
 """
 import hashlib
 import json
-import re
 import sys
 import tomllib
 from pathlib import Path
@@ -29,11 +28,7 @@ CASE_DIR = KIT / "cases" / CASE
 TPL = CASE_DIR / "llm" / "templates.toml"
 REVIEW = KIT / "reviews" / f"{CASE}@1.json"
 ALLOWED = [0.001, 0.05, 0.95, 1.0, 2.0]
-NUMBERS_COUNT = 88
-HINTS = ["дубл", "обеих группах", "пересечени", "дельта-метод", "z-тест", "srm", "mde",
-         "хи-квадрат", "non-inferiority"]
-LEGEND_START = "На маркетплейсе есть предоплата, обязательная от некоторого порога стоимости заказа в рублях."
-LEGEND_GUARD = "Guardrail — доля новых регистраций не выросла больше чем на пять процентов"
+NUMBERS_COUNT = 90
 
 
 @pytest.fixture(scope="module")
@@ -71,6 +66,7 @@ def test_case_toml_contract():
         "p_base": 0.22, "effect_mid": 0.048, "p_reg_base": 0.55, "effect_reg": 0.004, "share_b": 0.5,
         "alpha": 0.05, "power": 0.8, "mde_abs": 0.012, "srm_threshold": 0.001,
         "threshold_a": 3000, "threshold_b": 1500, "n_dup_rows": 180, "n_both_groups": 35, "mobile_share": 0.55,
+        "prepay_voluntary": 0.35,
     }
     assert case["data"] == {"visitors_per_day": 2800, "days": 14, "start_date": "2026-09-07"}
     assert case["expect"] == {"primary_significant": True, "guard_harm_detected": False, "ni_proven": True}
@@ -91,27 +87,6 @@ def test_case_toml_contract():
     assert set(B.CONTEXT_KEYS) <= set(case["context"])
 
 
-def test_brief_legend_and_no_hints():
-    case = _case()
-    brief, context = case["brief"], case["context"]
-    assert LEGEND_START in brief and LEGEND_GUARD in brief
-    assert "один заказ на аккаунт и бросили" in brief
-    assert "трёх тысяч" in brief and "полутора тысяч" in brief
-    assert "3000" not in brief and "1500" not in brief  # пороги словами; цифры — только в plan.json
-    texts = {"brief": brief, **context, "I": (SKEL / "text" / "I.md").read_text(encoding="utf-8"),
-             "DATA": (SKEL / "text" / "DATA.md").read_text(encoding="utf-8"),
-             "TASK": (SKEL / "text" / "TASK.md").read_text(encoding="utf-8")}
-    for name, text in texts.items():
-        low = text.lower()
-        for word in HINTS:
-            # латинские аббревиатуры ищем целым словом: srm_threshold/mde_abs_plan — это ключи плана
-            pattern = rf"(?<![a-z_]){re.escape(word)}(?![a-z_])" if word.isascii() else re.escape(word)
-            assert not re.search(pattern, low), (name, word)
-    assert "{{n." not in texts["I"] and "{{n." not in texts["DATA"] and "{{n." not in texts["TASK"]
-    # нейтральные факты: рандомизация — новый посетитель, пороги и оплата при получении
-    assert "новый посетитель" in brief and "при получении" in brief
-
-
 def test_plan_json_three_metrics(kit):
     plan = kit["plan"]
     assert [m["role"] for m in plan["metrics"]] == ["primary", "guardrail", "secondary"]
@@ -130,49 +105,19 @@ def test_plan_json_three_metrics(kit):
     assert "справочно" in plan["decision_rule"] and "guardrail" in plan["decision_rule"]
 
 
-def test_student_notebook_8_cells_and_data(kit):
-    st = kit["student"]["cells"]
-    assert len(st) == 8
-    assert all(c["cell_type"] == "markdown" for c in st[:5])
-    assert _src(st[4]) == "# Решение\n"
-    assert all(c["cell_type"] == "code" and _src(c) == "" for c in st[5:])
-    # первые четыре ячейки — те же, что у teacher
-    for i in range(4):
-        assert st[i]["source"] == kit["nb"]["cells"][i]["source"]
+def test_student_notebook_data_is_base(kit):
+    """Student-данные = teacher-база без truth.json (студенту доступны только четыре файла)."""
     names = sorted(p.name for p in (kit["out"] / "student" / "data").iterdir())
     assert names == ["orders.csv", "plan.json", "users.csv", "visitors.csv"]
     assert not (kit["out"] / "student" / "data" / "truth.json").exists()
-    # в студентских markdown-ячейках — только числа allowed ∪ ORG и нет плейсхолдеров
-    for cell in st:
-        if cell["cell_type"] != "markdown":
-            continue
-        text = _src(cell)
-        assert "{{" not in text and "}}" not in text
-        for tok, value, _sig, _line in B._tokens(text):
-            assert value in ALLOWED or tok in S.ORG_CONSTANTS, (cell.get("id"), tok)
-    story = _src(st[0]).split("\n\n", 1)[1].strip().split("\n", 1)[0]
-    assert story.startswith("Вы — аналитик маркетплейса")
-    # студентские данные = побайтно teacher-базе (кроме truth.json)
     for name in ("visitors.csv", "users.csv", "orders.csv", "plan.json"):
         assert (kit["out"] / "student" / "data" / name).read_bytes() == (kit["out"] / "data" / name).read_bytes()
-
-
-def test_task_five_questions_and_crit_four_aspects(kit):
-    st = kit["student"]["cells"]
-    task = _src(st[2])
-    items = re.findall(r"(?m)^- (.+)$", task)
-    assert len(items) == 5
-    assert "Решение → основание → условия → следующий шаг" in task.split("\n- ", 1)[0]
-    assert "Логи за окно теста" in items[0] and items[0].endswith("доверять?")
-    assert "планом" in items[1] and "эффекта хватит" in items[1]
-    assert items[2].startswith("Какой эффект по каждой метрике")
-    assert "таблица и график" in items[3]
-    assert "сколько денег" in items[4] and "риски" in items[4]
-    crit = _src(st[3])
-    for aspect in ("Выбор подхода и основание", "Условия применимости", "Артефакт", "Решение и следующий шаг"):
-        assert aspect in crit
-    for word in HINTS:
-        assert word not in task.lower() and word not in crit.lower()
+    # в студенческих markdown-ячейках — только числа allowed ∪ ORG (запрет плейсхолдеров — I3)
+    for cell in kit["student"]["cells"]:
+        if cell["cell_type"] != "markdown":
+            continue
+        for tok, value, _sig, _line in B._tokens(_src(cell)):
+            assert value in ALLOWED or tok in S.ORG_CONSTANTS, (cell.get("id"), tok)
 
 
 def test_numbers_registry_count_and_all_used(kit):
@@ -182,7 +127,7 @@ def test_numbers_registry_count_and_all_used(kit):
     required = {
         "visitors_raw", "both_group_visitors", "visitors_clean", "n_a", "n_b", "users_new", "users_existing",
         "orders_raw", "dup_rows", "orders_after_dups", "orders_clean", "first_orders", "repeat_orders",
-        "existing_orders", "prepaid_mismatches",
+        "existing_orders", "prepaid_mismatches", "postpay_eligible_a", "postpay_eligible_b",
         "srm_chi2", "share_b_hat", "srm_p", "p_a_hat", "p_pool", "mde_share_abs", "mde_share_rel",
         "mde_abs_plan", "n_min_share", "volume_share", "r_a", "se_ratio_a", "r_b", "se_ratio_b",
         "mde_ratio_abs", "mde_ratio_rel", "mde_ratio_vs_effect", "reg_margin_abs",
@@ -268,38 +213,21 @@ def test_canonical_numbers_and_verdict(kit):
     assert stab["accepted"] / stab["total"] >= stab["min_accept"] and stab["failed"]
 
 
-def test_teacher_notebook_32_cells(kit):
-    cells = kit["nb"]["cells"]
-    assert len(cells) == 32
-    assert [cells[i]["metadata"]["practice"]["kind"] for i in range(4)] == ["brief", "data", "task", "criteria"]
-    assert [cells[i]["metadata"]["practice"]["id"] for i in range(4)] == ["I", "DATA", "TASK", "CRIT"]
-    assert cells[4]["cell_type"] == "code" and cells[4]["metadata"]["practice"]["role"] == "tool"
-    refs = cells[5:7]
-    assert [c["metadata"]["practice"]["id"] for c in refs] == ["T-props", "M-delta"]
-    starts = [7, 12, 17, 22, 27]
-    assert [cells[i]["metadata"]["practice"]["id"] for i in starts] == ["L1", "A1", "K1", "K2", "K3"]
-    for i in starts:
-        sol, chk, rub, disc = cells[i + 1:i + 5]
-        assert sol["metadata"]["practice"]["role"] == "solution"
-        assert chk["metadata"]["practice"]["role"] == "check"
-        assert "Рубрика модуля" in _src(rub)
-        assert "<details>" in _src(disc)
-    sols = [c for c in cells if c.get("metadata", {}).get("practice", {}).get("role") == "solution"]
-    assert len(sols) == 5
-    assert kit["manifest"]["skeleton"]["schema"] == "practice-skeleton/4"
-
-
 def test_k3_note_has_five_sections_and_numbers(kit):
-    def stream(cell):
-        return "\n".join("".join(o.get("text", "")) for o in cell.get("outputs", []) if o.get("output_type") == "stream")
-    cell = next(c for c in kit["nb"]["cells"] if c["cell_type"] == "code" and "decision_text = f" in _src(c))
-    out = stream(cell)
-    for title in ("Решение", "Что это значит для продукта", "Деньги", "Риски и условия", "Следующий шаг"):
+    """Записка K3 — display(Markdown): пять разделов B7/B8 и числа из реестра своей сборки."""
+    def note_md(cell):
+        return "\n".join(o["data"]["text/markdown"] for o in (cell.get("outputs") or [])
+                         if o.get("output_type") == "display_data"
+                         and "text/markdown" in (o.get("data") or {}))
+    step = [c for c in kit["nb"]["cells"]
+            if ((c.get("metadata") or {}).get("practice") or {}).get("id") == "K3"]
+    out = "\n".join(note_md(c) for c in step)
+    for title in ("Решение", "Что это значит для бизнеса", "Деньги", "Риски и допущения", "Следующий шаг"):
         assert f"## {title}" in out
     note = "## Решение" + out.split("## Решение", 1)[1]
     assert note.count("\n## ") == 4 and note.startswith("## Решение")
-    assert "p-value" not in out and "p-value" not in out.lower()
-    assert "по первым заказам, повторные не включены" in out  # N2
+    assert "p-value" not in out.lower()
+    assert "по первым заказам, повторные не включены" in out  # деньги — только первые заказы (B8)
     nums = _nums(kit)
     for key in ("conv_effect", "rev_per_visitor_a", "forecast_delta_30d", "delta_first_orders_per_day"):
         assert nums[key]["text"] in out, key
@@ -345,3 +273,4 @@ def test_review_record_matches_build(kit):
     assert review["notebook_sha256"] == kit["manifest"]["notebook_sha256"] == _sha(kit["out"] / "practice.ipynb")
     assert review["notebook_sha256"] == BASE.CANONICAL_TEACHER_NB_SHA256
     assert review["case"] == CASE and review["version"] == 1
+    assert "P1-07" in review["reviewer"] and "specs/P1-07.md" in review["reviewer"]

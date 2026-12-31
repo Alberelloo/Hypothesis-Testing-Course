@@ -1,8 +1,12 @@
-"""P1-05: практика П1 на контракте `practice-skeleton/4` — кейс «снижение порога предоплаты» (I5, I9).
+"""P1-05 / P1-07-3: практика П1 на контракте `practice-skeleton/4` — кейс «снижение порога предоплаты» (I5, I9).
 
-Проверяет: каркас /4 (раскладка, шаги, проверки), teacher-ноутбук (32 ячейки), student-ноутбук (8 ячеек,
-данные = база, без truth), сборку через CLI (две сборки побайтно равны), ключ и реестр чисел, устойчивость
-сида и согласованность `numbers.json` с `truth.json`.
+Проверяет: каркас /4 (раскладка, шаги, проверки), teacher-ноутбук «аналитик в ноутбуке» (4 открывателя,
+преамбула, T-props, M-delta, шаги L1→K3; число ячеек — не инвариант), student-ноутбук (8 ячеек,
+данные = база, без truth), сборку через CLI (две сборки побайтно равны), ключ и реестр чисел (90 записей),
+устойчивость сида и согласованность `numbers.json` с `truth.json`.
+
+Макет teacher по шагам (роли, `<details>`, фигуры) и `manifest.checks` — tests/test_P1_07_teacher.py,
+tests/test_P1_07_kit.py (дублей нет).
 """
 import hashlib
 import json
@@ -150,7 +154,7 @@ def test_env136_build_reproducible_and_cli(kit, tmp_path):
     assert {"practice.ipynb", "manifest.json", "numbers.json", "data/truth.json", "data/plan.json",
             "student/practice.ipynb", "tickets.toml", "tickets.md", "assessment.md"} <= set(files)
     assert kit["summary"]["seed"] == kit["manifest"]["seed"] == 5101
-    assert kit["summary"]["numbers"] == len(kit["numbers"]) == 88
+    assert kit["summary"]["numbers"] == len(kit["numbers"]) == 90
     assert kit["manifest"]["dgp"]["id"] == "ecom-prepay/1"
     assert kit["manifest"]["dgp"]["sha256"] == hashlib.sha256((KIT / "kit" / "dgp_prepay.py").read_bytes()).hexdigest()
 
@@ -165,9 +169,13 @@ def test_env146_plausibility_and_scenario_green(kit):
     assert stab["accepted"] >= stab["min_accept"] * stab["total"] and stab["failed"]
 
 
-def test_i6_teacher_notebook_structure(kit):
+def test_teacher_notebook_layout_v4(kit):
+    """Teacher /4 после P1-07: открыватели, преамбула, T-props, M-delta, затем шаги L1→K3.
+
+    Число ячеек — не инвариант (P1-07 §3); порядок ролей внутри шага проверяет test_P1_07_teacher.py.
+    """
     cells = kit["nb"]["cells"]
-    assert len(cells) == 32
+    assert len(cells) > 8
     assert [cells[i]["metadata"]["practice"]["kind"] for i in range(4)] == list(T_V4)
     assert [cells[i]["metadata"]["practice"]["id"] for i in range(4)] == ["I", "DATA", "TASK", "CRIT"]
     assert cells[4]["cell_type"] == "code" and cells[4]["metadata"]["tags"] == ["tool"]
@@ -175,17 +183,16 @@ def test_i6_teacher_notebook_structure(kit):
     refs = cells[5:7]
     assert [c["metadata"]["practice"]["id"] for c in refs] == ["T-props", "M-delta"]
     assert [c["metadata"]["practice"]["role"] for c in refs] == ["tool", "method"]
-    starts = [7, 12, 17, 22, 27]
-    assert [cells[i]["metadata"]["practice"]["id"] for i in starts] == ["L1", "A1", "K1", "K2", "K3"]
-    for i in starts:
-        sol, chk, rub, disc = cells[i + 1:i + 5]
-        assert sol["metadata"]["practice"]["role"] == "solution" and "solution" in sol["metadata"]["tags"]
-        assert chk["metadata"]["practice"]["role"] == "check" and "check" in chk["metadata"]["tags"]
-        assert rub["metadata"]["practice"]["role"] == "discussion" and "<details>" in _src(rub)
-        assert "Рубрика модуля" in _src(rub) and "Достигнут" in _src(rub)
-        assert disc["metadata"]["practice"]["role"] == "discussion" and "<details>" in _src(disc)
-    sols = [c for c in cells if c.get("metadata", {}).get("practice", {}).get("role") == "solution"]
-    assert len(sols) == 5
+    # шаги идут блоками в порядке L1 → A1 → K1 → K2 → K3, без kind=case и role=check (P1-07)
+    order = []
+    for cell in cells[7:]:
+        practice = (cell.get("metadata") or {}).get("practice") or {}
+        if practice.get("id") and practice["id"] not in order:
+            order.append(practice["id"])
+    assert order == ["L1", "A1", "K1", "K2", "K3"]
+    assert not any((c.get("metadata", {}).get("practice") or {}).get("kind") == "case" for c in cells)
+    sols = [c for c in cells if (c.get("metadata", {}).get("practice") or {}).get("role") == "solution"]
+    assert sols and all("solution" in (c["metadata"].get("tags") or []) for c in sols)
     src = kit["manifest"]["sources"]
     assert any(k.endswith("p1-clt-delta/tickets.toml") for k in src)
     assert any(k.endswith("p1-clt-delta/assessment.md") for k in src)
@@ -207,7 +214,8 @@ def test_i7_student_notebook_structure(kit):
     assert not (kit["out"] / "student" / "data" / "truth.json").exists()
     env = B.S.env_practice()
     analysis = env.analyze_practice(kit["nb"])
-    assert analysis["schema"] == "practice-skeleton/4" and analysis["removed"] == list(range(4, 32))
+    assert analysis["schema"] == "practice-skeleton/4" and analysis["removed"] == list(
+        range(4, len(kit["nb"]["cells"])))
     env.check_student(kit["nb"], analysis, key_dir=kit["out"] / "data")
     s_analysis = env.analyze_practice(kit["student"])
     assert s_analysis["schema"] == "practice-skeleton/4" and s_analysis["removed"] == []

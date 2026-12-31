@@ -384,9 +384,17 @@ def _md_doc_sections(text: str) -> dict:
 
 
 def _md_strip_document(text: str) -> str:
+    """Как ``voice_pipelines.strip_document_meta``: убрать первый H1 и штамп «Пайплайн».
+
+    Вложенный `# Задание` из TASK.md (P1-07) — уже тело документа, а не метаданные.
+    """
     kept = []
+    title_removed = False
     for line in text.splitlines():
-        if line.startswith("# ") or line.startswith("**Пайплайн:**"):
+        if not title_removed and line.startswith("# "):
+            title_removed = True
+            continue
+        if line.startswith("**Пайплайн:**"):
             continue
         kept.append(line)
     while kept and not kept[0].strip():
@@ -485,9 +493,9 @@ def test_f5a_i8_pipeline_json_verbatim_in_payloads():
                 assert "probing_instructions" not in dialog
                 assert [item["id"] for item in verifier["criteria"]] == [
                     "approach",
-                    "conditions",
-                    "artifact",
                     "decision",
+                    "explanation",
+                    "process",
                 ]
                 for built, source in zip(
                     verifier["criteria"], section["verifier_model"]["criteria"]
@@ -985,7 +993,7 @@ def test_f5a_map_status():
     assert "оценка_билета" not in updates
     assert updates.get("статус_билета") == "завершено"
 
-    # case: критерии a/b/c/d в порядке criteria_ids (approach/conditions/artifact/decision)
+    # case: критерии в порядке criteria_ids (approach/decision/explanation/process)
     row = _row()
     sessions = [
         {
@@ -994,7 +1002,7 @@ def test_f5a_map_status():
             "status": "completed",
             "assessment": _assessment(
                 "finalized",
-                {"decision": 0, "conditions": 1, "approach": 2, "artifact": 2},
+                {"process": 0, "explanation": 2, "approach": 2, "decision": 1},
             ),
         }
     ]
@@ -1012,7 +1020,7 @@ def test_f5a_map_status():
             "link_id": "l10",
             "status": "completed",
             "assessment": _assessment(
-                "draft", {"approach": 1, "conditions": 0, "artifact": 2, "decision": 1}
+                "draft", {"approach": 1, "decision": 0, "explanation": 2, "process": 1}
             ),
         }
     ]

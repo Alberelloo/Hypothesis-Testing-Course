@@ -39,7 +39,7 @@ if _added_site_path:
 PIPELINES_REL = Path("docs") / "design" / "voice-defense" / "pipelines"
 SKELETONS_REL = Path("practice-kit") / "skeletons"
 CASES_REL = Path("practice-kit") / "cases"
-CASE_CRITERIA_IDS: tuple[str, ...] = ("approach", "conditions", "artifact", "decision")
+CASE_CRITERIA_IDS: tuple[str, ...] = ("approach", "decision", "explanation", "process")
 TICKET_ANSWER_ID = "answer"
 
 _CARD_KEYS = ("id", "question", "hints", "criteria")

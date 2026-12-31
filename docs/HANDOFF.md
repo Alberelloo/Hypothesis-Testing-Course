@@ -138,6 +138,8 @@ course_checks({ tests: "fast" })              # сборка и тесты
 | **`plan/two-courses` и `main`** | не пушить напрямую; `plan/two-courses` — чистая база, `main` — старая версия |
 | **`build_versions.py` только в `.venv-tests`** | системный `python` (numpy 2.3.5) даёт ложный «notebook_sha256 не совпал» на p2 — проверять экспорт только в `.venv-tests` |
 | **«Лекторий» не пересобирается сам** | `site_build/env/` — производный артефакт (не коммитится): после каждой правки ноутбуков `python site/build_site.py` → `python env/build.py --check` (таблица «id · slug · ok/РАСХОЖДЕНИЕ», код 1 при расхождении, 24/24 ok) → открыть `site_build/env/read.html`. Без пересборки «Лекторий» показывает старый ноутбук (P1-05-5: л02 отставал от источника на один коммит) |
+| **П1-07: ссылки teacher на лекцию работают только после публикации сайта** | якоря `practice-kit/kit/refs.toml` (`.../course-1/l02/#<slug>`, кириллические — `site/unicode_slugs.py`, после правки хука чистить `.cache/mkdocs-jupyter`) появляются на сайте после `python site/build_site.py` → `mkdocs build -f site_build/mkdocs.yml -d ../site_out` → gh-pages (см. §«Состояние»). До публикации ссылки ведут на старую страницу без якорей; после слияния волн P1-07 — шаг DoD lead: пересобрать, опубликовать, проверить онлайн все 7 id |
+| **П1-07: проверки П1 исполняются на сборке** | `skeleton.toml` `checks_mode = "build"`: `check/<шаг>.py` исполняются при сборке в общем `ns` и в тетрадь не попадают (в teacher нет `role: check`); результат — `manifest.json.checks` (`ok`, `names`, `sha256`), в `report.md` — «проверки: 5/5 ok». Ассерт → `BuildError`, комплект не собран. Смотреть `manifest.checks`, а не ячейки тетради |
 
 ## 7. Последние коммиты
 
@@ -169,3 +171,5 @@ b1a3b9f DSH: сохранить последние мандаты с вывод�
 - Открытые долги/известные красные: VIS09f::vis134, VIS09e self-guard var:VIS26_12_BASE, docker-узлы из .venv-tests, браузерные VIS22::vis181 и VIS25::vis191 (нет ignored скриншотов), VIS28::vis199_l02_cell36_dom+детектор, B05/B13_P5/ENV34e_b (среда), 2 env-падения полного AI_core; бэклог: VIS-21/23/24/29/26 закрыты.
 
 P1-06 (2026-12-30): презентационный слой удалён — course_viz/figures/слайды/VIS-тесты отменены.
+
+**P1-07 (2026-12-31):** практика П1 — «аналитик в ноутбуке» (69 ячеек teacher / 8 student), проверки на сборке, 7 ссылок-якорей на разделы лекции 02, голос синхронизирован (`texts-assignment.md` = TASK.md, `criteria-verifier.md` = CRIT.md). **DoD lead:** пересобрать и опубликовать сайт (`site/build_site.py` → `mkdocs build -f site_build/mkdocs.yml -d ../site_out` → gh-pages), проверить онлайн id из `refs.toml`; перевыдать «Тест Тест Тестович» (specs/P1-03.md §10.3).

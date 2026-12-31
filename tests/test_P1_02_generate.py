@@ -880,7 +880,9 @@ def test_tc2_1_real_generate_three_and_repeat(tmp_path, capsys):
         teacher_sha = _sha(sol / "teacher-solution.ipynb")
         assert teacher_sha == manifest["notebook_sha256"]
         cells = json.loads((sol / "teacher-solution.ipynb").read_text(encoding="utf-8"))["cells"]
-        assert len(cells) == 32
+        # P1-07: число ячеек — не инвариант; teacher — «аналитик в ноутбуке» с solution-ячейками
+        assert len(cells) > 8 and any(
+            ((c.get("metadata") or {}).get("practice") or {}).get("role") == "solution" for c in cells)
         # ВНИМАНИЕ: teacher-solution зависит от seed (F1-I9), поэтому НЕ равен
         # CANONICAL_TEACHER_NB_SHA256 (тот — для seed 5100, который не назначается).
         assert teacher_sha != BASE.CANONICAL_TEACHER_NB_SHA256

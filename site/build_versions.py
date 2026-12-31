@@ -270,8 +270,11 @@ def _cell_src(cell: dict) -> str:
 def _check_v4_practice(name: str, base: Path, student: Path, teacher: Path) -> None:
     """Предохранители /4 (ADR 0058): минимальный студент — 8 ячеек без кода и процесса.
 
-    Teacher: открыватели [0..3] побайтно равны студенту; solution-ячеек столько же, сколько case-открывателей;
-    банк билетов 30 записей; tickets.md и assessment.md на месте.
+    Teacher: открыватели [0..3] побайтно равны студенту. Формат P1-07 «аналитик в ноутбуке» (case-открывателей
+    нет): шаги — ``metadata.practice.id``, внутри шага discussion + solution с ``part = 1..n``, role=check в
+    тетрадь не попадает (проверки — на сборке, ``manifest.checks``). Исторический /4 с case-открывателями:
+    solution-ячеек столько же, сколько case-открывателей. Банк билетов 30 записей; tickets.md и
+    assessment.md на месте.
     """
     import re
 
@@ -323,6 +326,8 @@ def _check_v4_practice(name: str, base: Path, student: Path, teacher: Path) -> N
         if cell.get("cell_type") == "markdown":
             stripped = re.sub(r"`[^`]*`", "", text)
             stripped = re.sub(r"\{\{[^{}]*\}\}", "", stripped)
+            # P1-07: нумерация списка «1. … 4.» в CRIT — не число-утверждение
+            stripped = re.sub(r"(?m)^\s*\d+[.)]\s+", "", stripped)
             if re.search(r"\d", stripped):
                 raise SystemExit(f"{base}/student: в markdown-ячейке {cell.get('id')} цифра вне кода")
 
@@ -335,13 +340,43 @@ def _check_v4_practice(name: str, base: Path, student: Path, teacher: Path) -> N
             raise SystemExit(f"{base}/teacher: ячейка {i} не совпадает с student[0..3] побайтно")
     cases = sum(1 for cell in tcells
                 if ((cell.get("metadata") or {}).get("practice") or {}).get("kind") == "case")
-    if cases < 1:
-        raise SystemExit(f"{base}/teacher: нет ни одного case-открывателя")
     solutions = sum(1 for cell in tcells
                     if ((cell.get("metadata") or {}).get("practice") or {}).get("role") == "solution"
                     or "solution" in ((cell.get("metadata") or {}).get("tags") or []))
-    if solutions != cases:
-        raise SystemExit(f"{base}/teacher: solution-ячеек {solutions}, а case-открывателей {cases}")
+    if cases:
+        # исторический контракт /4: по solution-ячейке на case-открыватель
+        if solutions != cases:
+            raise SystemExit(f"{base}/teacher: solution-ячеек {solutions}, а case-открывателей {cases}")
+    else:
+        # P1-07, «аналитик в ноутбуке»: case-открывателей нет; шаги — metadata.practice.id
+        # (L1, A1, K1, K2, K3), внутри шага discussion → solution с part = 1..n; ячейки check
+        # в тетрадь не попадают (проверки исполняются на сборке — manifest.checks).
+        steps: list[str] = []
+        by_step: dict[str, list[dict]] = {}
+        for cell in tcells[4:]:
+            practice = (cell.get("metadata") or {}).get("practice") or {}
+            if practice.get("role") not in ("discussion", "solution"):
+                continue
+            step = str(practice.get("id") or "")
+            if not step:
+                raise SystemExit(f"{base}/teacher: ячейка {cell.get('id')} шага без practice.id")
+            if step not in by_step:
+                by_step[step] = []
+                steps.append(step)
+            by_step[step].append(cell)
+        if solutions < 1 or not steps:
+            raise SystemExit(f"{base}/teacher: нет ни одного solution-шага «аналитика в ноутбуке»")
+        for step in steps:
+            step_cells = by_step[step]
+            roles = [((c.get("metadata") or {}).get("practice") or {}).get("role") for c in step_cells]
+            if "discussion" not in roles:
+                raise SystemExit(f"{base}/teacher: в шаге {step} нет discussion-ячейки")
+            parts = [((c.get("metadata") or {}).get("practice") or {}).get("part")
+                     for c in step_cells if ((c.get("metadata") or {}).get("practice") or {}).get("role") == "solution"]
+            if parts != list(range(1, len(parts) + 1)):
+                raise SystemExit(f"{base}/teacher: шаг {step} — части решения не 1..{len(parts)}: {parts}")
+        if any(((c.get("metadata") or {}).get("practice") or {}).get("role") == "check" for c in tcells):
+            raise SystemExit(f"{base}/teacher: role=check в тетради /4 (проверки — на сборке)")
     tfile = teacher / "tickets" / f"{name}.toml"
     if not tfile.is_file():
         raise SystemExit(f"{tfile}: нет банка билетов /4")
