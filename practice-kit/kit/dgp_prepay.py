@@ -25,7 +25,7 @@ DGP_ID = "ecom-prepay/1"
 PARAM_KEYS = frozenset((
     "p_base", "effect_mid", "p_reg_base", "effect_reg", "share_b", "alpha", "power",
     "mde_abs", "srm_threshold", "threshold_a", "threshold_b", "n_dup_rows", "n_both_groups",
-    "mobile_share"))
+    "mobile_share", "prepay_voluntary"))
 DATA_KEYS = frozenset(("visitors_per_day", "days", "start_date"))
 EXPECT_KEYS = frozenset(("primary_significant", "guard_harm_detected", "ni_proven"))
 
@@ -121,8 +121,20 @@ def _simulate(seed, case, domain):
     o_both = np.concatenate([both[first_idx], both[repeat_idx], np.zeros(m, dtype=bool)])
     o_kind = np.concatenate([np.zeros(k_first, dtype=np.int64), np.ones(k_repeat, dtype=np.int64),
                              np.full(m, 2, dtype=np.int64)])
+    # Предоплата: от порога и выше — обязательна; ниже порога — выбор покупателя с одной и той же
+    # вероятностью в обеих группах (B5, P1-07 §5.2). Это единственное место, где решается prepaid.
     thr = np.where(o_b, threshold_b, threshold_a)
     o_prepaid = (o_rev >= thr).astype(np.int64)
+    below = o_rev < thr
+    o_prepaid[below] = (rng.random(int(below.sum())) < float(params["prepay_voluntary"])).astype(np.int64)
+
+    # Доли постоплаты среди правомочных (заказы ниже порога своей группы) — только новые посетители
+    # без посетителей из обеих групп; повторные заказы входят: это все заказы очищенного населения.
+    clean_new_base = (o_kind < 2) & ~o_both
+    elig_a = clean_new_base & (~o_b) & (o_rev < threshold_a)
+    elig_b = clean_new_base & o_b & (o_rev < threshold_b)
+    postpay_eligible_a = float(np.mean(o_prepaid[elig_a] == 0))
+    postpay_eligible_b = float(np.mean(o_prepaid[elig_b] == 0))
 
     # Грязь: точные дубли строк заказов (не у посетителей из обеих групп).
     n_dup = int(params["n_dup_rows"])
@@ -181,6 +193,7 @@ def _simulate(seed, case, domain):
         "first": first, "first_day": first_day, "repeat": repeat, "repeat_day": repeat_day,
         "both": both, "n_dup": n_dup, "n_existing": m,
         "threshold_a": threshold_a, "threshold_b": threshold_b,
+        "postpay_eligible_a": postpay_eligible_a, "postpay_eligible_b": postpay_eligible_b,
         "visitor_rows": visitor_rows, "user_rows": user_rows, "order_rows": order_rows, "rows": rows,
     }
 
@@ -336,6 +349,8 @@ def _truth(st, case, domain, seed):
         "delta_rev_per_day_full": delta_rev_visitor * visitors_per_day,
         "forecast_delta_30d": delta_rev_visitor * visitors_per_day * horizon,
         "horizon_days": horizon,
+        "postpay_eligible_a": float(st["postpay_eligible_a"]),
+        "postpay_eligible_b": float(st["postpay_eligible_b"]),
     }
     verdict = {
         "primary_significant": bool(primary["p_value"] < alpha and primary["ci"][0] > 0.0),
@@ -353,6 +368,7 @@ def _truth(st, case, domain, seed):
             "share_b": share_b, "threshold_a": int(params["threshold_a"]),
             "threshold_b": int(params["threshold_b"]), "mobile_share": float(params["mobile_share"]),
             "n_dup_rows": int(params["n_dup_rows"]), "n_both_groups": int(params["n_both_groups"]),
+            "prepay_voluntary": float(params["prepay_voluntary"]),
             "p_a": pop["p_a"], "p_b": pop["p_b"], "effect_primary": pop["p_b"] - pop["p_a"],
             "relative_primary": (pop["p_b"] - pop["p_a"]) / pop["p_a"],
             "p_reg_a": pop["p_reg_a"], "p_reg_b": pop["p_reg_b"], "effect_guard": pop["p_reg_b"] - pop["p_reg_a"],
@@ -370,8 +386,11 @@ def _truth(st, case, domain, seed):
 
 # ---------------------------------------------------------------- правдоподобие P1–P8
 def _prepaid_violations(st):
-    """Нерасхождений `prepaid` с порогом группы — по таблицам, а не по массивам генерации.
+    """Нарушений одностороннего правила `prepaid` — по таблицам, а не по массивам генерации.
 
+    От порога группы и выше предоплата обязательна (`prepaid = 1`); ниже порога — выбор покупателя,
+    допустимы оба значения (`prepay_voluntary`, P1-07 §5.2). Нарушение — постоплата там, где она
+    обязательна: `prepaid = 0` при `revenue >= threshold`.
     У посетителей из обеих групп группа не определена (их и исключает очистка) — такие строки пропускаются.
     Существующие пользователи (visitor_id = 0) сравниваются с threshold_a.
     """
@@ -391,7 +410,7 @@ def _prepaid_violations(st):
         if vid != 0 and len(gs) != 1:
             continue
         is_b = bool(next(iter(gs))) if gs else False
-        if int(pre) != int(int(rev) >= (b if is_b else a)):
+        if int(pre) == 0 and int(rev) >= (b if is_b else a):
             bad += 1
     return bad
 

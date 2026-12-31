@@ -75,6 +75,7 @@ threshold_b = 1500
 n_dup_rows = 180
 n_both_groups = 35
 mobile_share = 0.55
+prepay_voluntary = 0.35
 [data]
 visitors_per_day = 2800
 days = 14
@@ -152,6 +153,7 @@ def test_dgp_id_and_closed_key_sets():
     assert DP.EXPECT_KEYS == B.EXPECT_KEYS
     assert {"effect_mid", "p_reg_base", "effect_reg", "threshold_a", "threshold_b"} <= set(DP.PARAM_KEYS)
     assert {"p_base", "p_reg_base"} <= set(DP.PARAM_KEYS)
+    assert "prepay_voluntary" in DP.PARAM_KEYS
     assert DP.DATA_KEYS == frozenset(("visitors_per_day", "days", "start_date"))
     # новые наборы закрытые и не смешаны со старыми
     assert "guard_base" not in DP.PARAM_KEYS and "effect_primary" not in DP.PARAM_KEYS
@@ -460,7 +462,11 @@ def test_population_truth_matches_grid(probe, domain):
 
 
 def test_prepaid_matches_group_threshold_all_rows(probe):
-    """prepaid = revenue ≥ порога своей группы; существующие — threshold_a; у обеих групп — хотя бы одна."""
+    """P1-07 §5.2: от порога и выше prepaid = 1; ниже порога — выбор покупателя (оба значения).
+
+    Одностороннее правило: нарушение — только постоплата там, где она обязательна. Доли постоплаты
+    среди правомочных в обеих группах — в коридоре I4 (0.3; 0.9) и совпадают с ключом.
+    """
     gen, case = probe["gen"], probe["case"]
     obs = gen["truth"]["observed"]
     v = _clean_view(gen, case)
@@ -474,20 +480,38 @@ def test_prepaid_matches_group_threshold_all_rows(probe):
         vid = v["user_visitor"][uid]
         rev, pre = int(o["revenue"]), int(o["prepaid"])
         if vid == 0:
-            assert pre == int(rev >= ta), uid
+            if rev >= ta:
+                assert pre == 1, uid
+            else:
+                assert pre in (0, 1), uid
         elif vid in groups:
             thr = tb if groups[vid] == "B" else ta
-            assert pre == int(rev >= thr), (vid, rev, pre)
+            if rev >= thr:
+                assert pre == 1, (vid, rev, pre)
+            else:
+                assert pre in (0, 1), (vid, rev, pre)
             seen.add(vid)
         elif vid in v["both"]:
-            # у посетителя из обеих групп обе возможные границы: строка согласована хотя бы с одной
-            assert pre in (int(rev >= ta), int(rev >= tb)), vid
+            # у посетителя из обеих групп граница неоднозначна: проверяем только безусловное — выше
+            # обеих границ предоплата обязательна
+            if rev >= max(ta, tb):
+                assert pre == 1, vid
     assert seen, "в очищенном населении не оказалось ни одного заказа"
     # и счётчик нарушений в ключе — ноль
     p1 = {r["metric"]: r["value"] for r in gen["plausibility"] if r["id"] == "P1"}
     assert p1["prepaid_threshold_violations"] == 0
     # границы порогов в ключе — те, что в case
     assert (tp["threshold_a"], tp["threshold_b"]) == (3000, 1500)
+    assert tp["prepay_voluntary"] == 0.35 == float(case["params"]["prepay_voluntary"])
+    # доли постоплаты среди правомочных (заказы ниже порога своей группы) — по CSV и по ключу
+    for group, thr in (("A", ta), ("B", tb)):
+        eligible = [int(o["prepaid"]) for o in v["unique"]
+                    if v["user_visitor"][int(o["user_id"])] in groups
+                    and groups[v["user_visitor"][int(o["user_id"])]] == group
+                    and int(o["revenue"]) < thr]
+        assert eligible and 0.3 < 1.0 - sum(eligible) / len(eligible) < 0.9, group
+        share = 1.0 - sum(eligible) / len(eligible)
+        assert obs["postpay_eligible_a" if group == "A" else "postpay_eligible_b"] == pytest.approx(share)
 
 
 def test_truth_counts_and_money(probe):
