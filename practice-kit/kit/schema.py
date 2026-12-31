@@ -96,7 +96,8 @@ SKELETON_DIR = ROOT / "practice-kit" / "skeletons"
 # --- плейсхолдеры: {{entities.*}} → needs (словарь домена), {{case.*}} → вход кейса, {{n.*}} → реестр чисел,
 # {{ref.*}} → id ссылки из kit/refs.toml (P1-07 §4: https-ссылка на раздел лекции сайта)
 PLACEHOLDER_RX = re.compile(r"\{\{([^{}]*)\}\}")
-PLACEHOLDER_OK_RX = re.compile(r"(entities|case|n|ref)\.([A-Za-z_][A-Za-z0-9_]*)")
+# id ссылки на раздел лекции может содержать дефис (`delta-table`, `ni-test` — kit/refs.toml).
+PLACEHOLDER_OK_RX = re.compile(r"(entities|case|n|ref)\.([A-Za-z_][A-Za-z0-9_-]*)")
 REF_PLACEHOLDER_PREFIX = "ref."
 NUMBER_LITERAL_RX = re.compile(r"[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?")   # формат записи allowed_constants
 

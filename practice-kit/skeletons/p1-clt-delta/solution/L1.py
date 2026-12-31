@@ -1,9 +1,13 @@
 """Эталон шага L1 «Данные: очистка журнала заказов и население теста» — каркас p1-clt-delta, тип data-prep.
 
 Входы: visitors.csv, users.csv, orders.csv; план — data/plan.json.
-Артефакт: таблица качества, таблица «посетитель × группа», счётчики трёх файлов.
-Проверки: check/L1.py — counts_consistent, one_row_per_visitor, orders_match_log, prepaid_matches_threshold.
+Артефакт: таблица качества, таблица «посетитель × группа», доли постоплаты среди правомочных и
+PNG-фигура «доля предоплаты по бакетам суммы» (проверка реализма B5).
+Части `# %%` — ячейки teacher-ноутбука; проверки — check/L1.py (исполняются на сборке).
 """
+
+# %% Загрузка данных и очистка назначений
+
 NUMBERS = (
     "visitors_raw",
     "both_group_visitors",
@@ -21,7 +25,10 @@ NUMBERS = (
     "repeat_orders",
     "existing_orders",
     "prepaid_mismatches",
+    "postpay_eligible_a",
+    "postpay_eligible_b",
 )
+
 
 plan = json.loads(Path("data/plan.json").read_text(encoding="utf-8"))
 visitors_raw_df = pd.read_csv("data/visitors.csv")
@@ -45,7 +52,10 @@ visitors_ok = (visitors_raw_df[~visitors_raw_df["visitor_id"].isin(both_ids)]
 visitors_clean = publish("visitors_clean", int(len(visitors_ok)), "int")
 n_a = publish("n_a", int((visitors_ok["group"] == "A").sum()), "int")
 n_b = publish("n_b", int((visitors_ok["group"] == "B").sum()), "int")
-assert visitors_clean == n_a + n_b == len(visitors_ok)
+
+visitors_ok.head()
+
+# %% Пользователи и очищенный журнал заказов
 
 # Пользователи: новые — visitor_id > 0 и reg_date в окне; существующие — visitor_id = 0, до окна
 start = str(plan["start_date"])
@@ -58,19 +68,38 @@ users_new_df = users_new_df.merge(visitors_ok[["visitor_id", "group"]], on="visi
 users_existing_df = users_raw_df[users_raw_df["visitor_id"] == 0].copy()
 users_new = publish("users_new", int(len(users_new_df)), "int")
 users_existing = publish("users_existing", int(len(users_existing_df)), "int")
-assert users_new_df["user_id"].is_unique and users_existing_df["user_id"].is_unique
 
 new_ids = set(users_new_df["user_id"])
 existing_ids = set(users_existing_df["user_id"])
 orders_ok = orders_dedup[orders_dedup["user_id"].isin(new_ids | existing_ids)].copy()
 orders_clean = publish("orders_clean", int(len(orders_ok)), "int")
 
-# Проверка воздействия: prepaid согласован с порогом группы; существующие — threshold_a
+orders_ok.head()
+
+# %% Воздействие: предоплата и порог
+
+# Одностороннее правило: от порога группы и выше предоплата обязательна (prepaid = 1), ниже порога —
+# выбор покупателя: можно заплатить заранее, можно при получении. Нарушение — только постоплата выше порога.
 orders_grp = orders_ok.merge(users_new_df[["user_id", "visitor_id", "group"]], on="user_id", how="left")
 threshold = np.where(orders_grp["group"].to_numpy() == "B", int(plan["threshold_b"]), int(plan["threshold_a"]))
-expected_prepaid = (orders_grp["revenue"].to_numpy() >= threshold).astype(int)
-prepaid_mismatches = publish(
-    "prepaid_mismatches", int((orders_grp["prepaid"].to_numpy() != expected_prepaid).sum()), "int")
+prepaid_required = orders_grp["revenue"].to_numpy() >= threshold
+prepaid_violations = (orders_grp["prepaid"].to_numpy() == 0) & prepaid_required
+prepaid_mismatches = publish("prepaid_mismatches", int(prepaid_violations.sum()), "int")
+
+# Доля постоплаты среди правомочных — заказов ниже порога своей группы (новые посетители, все их заказы)
+eligible_a = orders_grp[(orders_grp["group"] == "A") & (orders_grp["revenue"] < int(plan["threshold_a"]))]
+eligible_b = orders_grp[(orders_grp["group"] == "B") & (orders_grp["revenue"] < int(plan["threshold_b"]))]
+postpay_eligible_a = publish("postpay_eligible_a", float((eligible_a["prepaid"] == 0).mean()), "pct1")
+postpay_eligible_b = publish("postpay_eligible_b", float((eligible_b["prepaid"] == 0).mean()), "pct1")
+
+pd.DataFrame([
+    {"группа": "A", "правомочных заказов": int(len(eligible_a)),
+     "доля постоплаты среди правомочных": postpay_eligible_a},
+    {"группа": "B", "правомочных заказов": int(len(eligible_b)),
+     "доля постоплаты среди правомочных": postpay_eligible_b},
+])
+
+# %% Первый заказ и уровень посетителя
 
 # Первый заказ — самый ранний заказ пользователя в окне; повторные — всё остальное
 orders_new = orders_grp[orders_grp["user_id"].isin(new_ids)].copy()
@@ -79,7 +108,6 @@ first_orders_df = orders_new.drop_duplicates("user_id", keep="first").copy()
 first_orders = publish("first_orders", int(len(first_orders_df)), "int")
 repeat_orders = publish("repeat_orders", int(len(orders_new) - len(first_orders_df)), "int")
 existing_orders = publish("existing_orders", int(orders_grp["user_id"].isin(existing_ids).sum()), "int")
-assert orders_clean == first_orders + repeat_orders + existing_orders
 
 # Один уровень на посетителя: группа, регистрация, первый заказ, выручка первого заказа
 first_by_visitor = first_orders_df.set_index("visitor_id")["revenue"]
@@ -88,20 +116,62 @@ visitor_level["registered"] = visitor_level["visitor_id"].isin(users_new_df["vis
 visitor_level["first_order"] = visitor_level["visitor_id"].isin(first_by_visitor.index).astype(int)
 visitor_level["first_revenue"] = visitor_level["visitor_id"].map(first_by_visitor).fillna(0).astype(float)
 
+visitor_level.head()
+
+# %% Таблица качества и доля предоплаты по бакетам суммы
+
 quality = pd.DataFrame([
     {"проверка": "точные дубли строк заказов", "что найдено": f"{dup_rows}", "что сделано": "оставлена одна копия",
      "строк затронуто": dup_rows},
     {"проверка": "посетитель в обеих группах", "что найдено": f"{both_group_visitors}",
      "что сделано": "посетитель исключён целиком вместе с пользователями и заказами",
      "строк затронуто": visitors_raw - visitors_clean},
-    {"проверка": "prepaid против порога группы", "что найдено": f"{prepaid_mismatches}",
-     "что сделано": "расхождение — признак поломки логирования", "строк затронуто": prepaid_mismatches},
+    {"проверка": "предоплата выше порога обязательна", "что найдено": f"{prepaid_mismatches}",
+     "что сделано": "нарушение — признак поломки логирования", "строк затронуто": prepaid_mismatches},
     {"проверка": "заказы: первые, повторные, существующие", "что найдено": f"{orders_clean}",
      "что сделано": "сверено по числу и сумме", "строк затронуто": 0},
 ])
-print(f"L1: посетителей {visitors_raw} → {visitors_clean} (A {n_a}, B {n_b}); пользователей {users_raw}: "
-      f"новых {users_new}, существующих {users_existing}; заказов {orders_raw} → {orders_after_dups} → "
-      f"{orders_clean}; дублей {dup_rows}, обе группы {both_group_visitors}, расхождений prepaid "
-      f"{prepaid_mismatches}; первых {first_orders}, повторных {repeat_orders}, существующих {existing_orders}")
-print(quality.to_string(index=False))
-visitor_level.head()
+
+ta, tb = int(plan["threshold_a"]), int(plan["threshold_b"])
+bands = [
+    ("ниже порога B", orders_new["revenue"] < tb),
+    ("между порогами", (orders_new["revenue"] >= tb) & (orders_new["revenue"] < ta)),
+    ("от порога A и выше", orders_new["revenue"] >= ta),
+]
+bucket_rows = []
+for label, mask in bands:
+    for group in ("A", "B"):
+        part = orders_new[mask & (orders_new["group"] == group)]
+        bucket_rows.append({
+            "бакет суммы": label, "группа": group, "заказов": int(len(part)),
+            "доля предоплаты": float(part["prepaid"].mean()) if len(part) else float("nan"),
+        })
+bucket_table = pd.DataFrame(bucket_rows)
+
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(13, 6.0))
+fig.patch.set_facecolor("white")
+ax.set_facecolor("white")
+x = np.arange(len(bands))
+width = 0.36
+for i, group in enumerate(("A", "B")):
+    vals = bucket_table.loc[bucket_table["группа"] == group, "доля предоплаты"].to_numpy() * 100.0
+    bars = ax.bar(x + (i - 0.5) * width, vals, width, label=f"Группа {group}",
+                  color="tab:blue" if group == "A" else "tab:orange",
+                  hatch="" if group == "A" else "//", edgecolor="white")
+    for bar, value in zip(bars, vals):
+        ax.text(bar.get_x() + bar.get_width() / 2.0, value + 1.5, f"{value:.0f}%",
+                ha="center", va="bottom", fontsize=10, color="black")
+ax.set_xticks(x)
+ax.set_xticklabels([b[0] for b in bands])
+ax.set_ylim(0, 112)
+ax.set_xlabel("Сумма заказа, ₽ (бакеты по порогам плана)")
+ax.set_ylabel("Доля заказов с предоплатой, %")
+ax.set_title("Ниже порога предоплата добровольная, от порога — обязательна")
+ax.legend(loc="upper left", frameon=False)
+fig.tight_layout()
+
+display(quality)
+display(bucket_table)
+plt.show()

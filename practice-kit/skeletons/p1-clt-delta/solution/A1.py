@@ -3,11 +3,12 @@
 Входы: очищенное население посетителей (L1); план — data/plan.json (три метрики, alpha, power, share_b,
 srm_threshold, mde_abs_plan, guard_margin_rel, guard_margin_abs).
 Артефакт: таблица SRM, таблица MDE, граница guardrail в п.п.
-Инструменты: sample_size (сверка MDE доли), var_ratio_delta (дисперсия отношения).
-Проверки: check/A1.py — srm_ok, three_metrics_fixed, mde_share_consistent, mde_ratio_consistent,
-guard_margin_consistent.
+Части `# %%` — ячейки teacher-ноутбука; проверки — check/A1.py (исполняются на сборке).
 """
+
 from statistics import NormalDist
+
+# %% SRM: сплит против плана
 
 NUMBERS = (
     "srm_chi2",
@@ -30,13 +31,12 @@ NUMBERS = (
     "reg_margin_abs",
 )
 
+
 alpha = float(plan["alpha"])
 power = float(plan["power"])
 z_alpha = NormalDist().inv_cdf(1.0 - alpha / 2.0)
 z_power = NormalDist().inv_cdf(power)
 metrics = plan["metrics"]
-assert len(metrics) == 3, "план фиксирует три метрики"
-assert [m["role"] for m in metrics] == ["primary", "guardrail", "secondary"]
 
 # ---- SRM: сплит против плана; пока p-value ниже порога, оценки не считаются
 total = n_a + n_b
@@ -46,14 +46,14 @@ chi2 = (n_b - expected_b) ** 2 / expected_b + (n_a - (total - expected_b)) ** 2 
 srm_chi2 = publish("srm_chi2", chi2, "f2")
 share_b_hat = publish("share_b_hat", n_b / total, "f4")
 srm_p = publish("srm_p", math.erfc(math.sqrt(chi2 / 2.0)), "p3")
-assert srm_p >= float(plan["srm_threshold"]), "SRM сработал: оценки не считаются"
 srm_table = pd.DataFrame([
     {"группа": "A", "посетителей": n_a, "доля": format_number(n_a / total, "f4")},
     {"группа": "B", "посетителей": n_b, "доля": format_number(share_b_hat, "f4")},
 ])
-print(f"A1: SRM chi2 {format_number(srm_chi2, 'f2')}, p-value {format_number(srm_p, 'p3')} при пороге "
-      f"{plan['srm_threshold']}; доля B {share_b_hat:.4f}")
-print(srm_table.to_string(index=False))
+
+display(srm_table)
+
+# %% MDE основной доли
 
 # ---- MDE основной метрики (ITT-доля первого заказа): объединённая доля, фактические объёмы групп
 u_a = visitor_level.loc[visitor_level["group"] == "A"]
@@ -67,9 +67,12 @@ mde_share_abs = publish("mde_share_abs", (z_alpha + z_power) * se_share, "f4")
 mde_share_rel = publish("mde_share_rel", mde_share_abs / p_a_hat, "pct2")
 mde_abs_plan = publish("mde_abs_plan", float(plan["mde_abs_plan"]), "f3")
 n_min_share = publish("n_min_share", sample_size(p_pool, mde_abs_plan, share_b_hat, alpha, power), "int")
+volume_share = publish("volume_share", "хватает" if mde_share_abs <= mde_abs_plan else "не хватает", "str")
+
+# %% Дисперсия отношения дельта-методом
 
 # ---- Дисперсия отношения дельта-методом по посетителям: r̂ = ΣX/ΣY; формула — лекция 02,
-# ячейка l02-delta-method, раздел «Сквозной пример: отношение двух средних — шаги 1–4».
+# раздел «Сквозной пример: отношение двух средних — шаги 1–4».
 def ratio_delta_stats(frame):
     x = frame["first_revenue"].to_numpy(dtype=float)
     y = frame["first_order"].to_numpy(dtype=float)
@@ -93,13 +96,13 @@ mde_ratio_abs = publish("mde_ratio_abs", (z_alpha + z_power) * ratio_se_mde, "f1
 mde_ratio_rel = publish("mde_ratio_rel", mde_ratio_abs / r_a, "pct2")
 ratio_effect_preview = r_b - r_a
 ratio_rel_preview = r_b / r_a - 1.0
-volume_share = publish("volume_share", "хватает" if mde_share_abs <= mde_abs_plan else "не хватает", "str")
 mde_ratio_vs_effect = publish(
     "mde_ratio_vs_effect", "больше" if mde_ratio_rel > ratio_rel_preview else "не больше", "str")
 
+# %% Таблица MDE и граница guardrail
+
 # ---- Граница guardrail в абсолютных единицах: та же граница плана, что и guard_margin_rel × p_reg_base
 reg_margin_abs = publish("reg_margin_abs", float(plan["guard_margin_abs"]), "pp2")
-assert reg_margin_abs > 0.0
 
 mde_table = pd.DataFrame([
     {"метрика": metrics[0]["name"], "единица": metrics[0]["unit"], "базовый уровень": format_number(p_a_hat, "pct2"),
@@ -117,13 +120,5 @@ mde_table = pd.DataFrame([
      "MDE отн.": format_number(mde_ratio_rel, "pct2"), "плановый MDE": "—",
      "объём": "MDE > эффекта" if mde_ratio_vs_effect == "больше" else "MDE ≤ эффекта"},
 ])
-print(f"A1: MDE доли {format_number(mde_share_abs, 'f4')} ({format_number(mde_share_rel, 'pct2')}) при плановом "
-      f"{format_number(mde_abs_plan, 'f4')}; плановый объём {format_number(n_min_share, 'int')} при фактическом "
-      f"{format_number(n_a + n_b, 'int')}; вывод об объёме: {volume_share}")
-print(f"A1: отношение A {format_number(r_a, 'f1')} ₽ (SE {format_number(se_ratio_a, 'f1')}), "
-      f"B {format_number(r_b, 'f1')} ₽ (SE {format_number(se_ratio_b, 'f1')}); MDE {format_number(mde_ratio_abs, 'f1')} ₽ "
-      f"({format_number(mde_ratio_rel, 'pct2')}) против фактического эффекта {format_number(ratio_effect_preview, 'f1')} ₽ "
-      f"({format_number(ratio_rel_preview, 'pct1')}) — {mde_ratio_vs_effect}")
-print(f"A1: граница guardrail {format_number(reg_margin_abs, 'pp2')}")
-print(mde_table.to_string(index=False))
+
 mde_table

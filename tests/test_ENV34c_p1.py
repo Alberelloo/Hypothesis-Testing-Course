@@ -90,8 +90,13 @@ def test_p1_v4_layout():
         check = (SKEL / st["check"]).read_text(encoding="utf-8")
         for name in st["machine_checks"]:
             assert name in check, (bid, name, "имя проверки — не идентификатор в check")
-    assert set(skel["context_blocks"]) == {"I"} | {f"{bid}.{part}" for bid, _k, _s in steps
-                                                     for part in ("task", "discussion")}
+    # /4 (P1-07): у кейса есть ещё абзацы n<k> — перед каждой частью эталона, разрезанного по `# %%`
+    expected_blocks = {"I"} | {f"{bid}.{part}" for bid, _k, _s in steps
+                               for part in ("task", "discussion")}
+    for bid, _kind, st in steps:
+        parts = len(re.findall(r"(?m)^# %%", (SKEL / st["solution"]).read_text(encoding="utf-8")))
+        expected_blocks |= {f"{bid}.n{k}" for k in range(1, parts + 1)}
+    assert set(skel["context_blocks"]) == expected_blocks
     assert {r["id"] for r in skel["requires"]} == {"srm_ok", "base_rate"}
     for name in ("text/I.md", "text/DATA.md", "text/TASK.md", "text/CRIT.md", "tickets.toml", "assessment.md"):
         assert (SKEL / name).is_file(), name

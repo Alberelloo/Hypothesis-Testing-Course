@@ -1,11 +1,12 @@
 """Машинные проверки шага L1 «Данные: очистка журнала заказов и население теста» — каркас p1-clt-delta,
 тип data-prep.
 
-counts_consistent        — счётчики трёх файлов до и после очистки сходятся; посетители = A + B.
-one_row_per_visitor      — в очищенном населении один посетитель — одна строка; дублей и посетителей из обеих
-                           групп не осталось; у посетителя одна регистрация и один первый заказ.
-orders_match_log         — заказы сходятся с журналом по пользователю, числу и сумме; первый заказ — самый ранний.
-prepaid_matches_threshold — prepaid согласован с порогом группы на всех очищенных строках.
+counts_consistent          — счётчики трёх файлов до и после очистки сходятся; посетители = A + B.
+one_row_per_visitor        — в очищенном населении один посетитель — одна строка; дублей и посетителей
+                             из обеих групп не осталось; у посетителя одна регистрация и один первый заказ.
+orders_match_log           — заказы сходятся с журналом по пользователю, числу и сумме; первый заказ — самый ранний.
+prepaid_matches_threshold  — односторонне: от порога и выше prepaid = 1; ниже порога — выбор покупателя.
+                             Доли постоплаты среди правомочных (eligible) — в коридоре I4 и совпадают с ключом.
 """
 KEY = json.loads(Path("data/truth.json").read_text(encoding="utf-8"))
 OBS = KEY["observed"]
@@ -70,11 +71,34 @@ assert repeat_orders == len(orders_new) - first_orders, "orders_match_log: по�
 assert (orders_ok["revenue"] > 0).all() and (orders_ok["items"] >= 1).all() and set(orders_ok["prepaid"]) <= {0, 1}, \
     "orders_match_log: значения заказа вне допустимых"
 
-# prepaid_matches_threshold
-assert prepaid_mismatches == 0, "prepaid_matches_threshold: prepaid расходится с порогом группы"
-assert (orders_grp["prepaid"].to_numpy() == expected_prepaid).all(), \
-    "prepaid_matches_threshold: есть строка, где prepaid не равен revenue ≥ порога"
-assert set(orders_grp.loc[orders_grp["group"] == "B", "prepaid"]) <= {0, 1}
-assert int(plan["threshold_a"]) > int(plan["threshold_b"]) > 0, "prepaid_matches_threshold: пороги не из плана"
+# prepaid_matches_threshold — одностороннее правило: выше порога постоплата запрещена
+ta, tb = int(plan["threshold_a"]), int(plan["threshold_b"])
+assert ta > tb > 0, "prepaid_matches_threshold: пороги не из плана"
+thr_orders = np.where(orders_grp["group"].to_numpy() == "B", tb, ta)
+rev_orders = orders_grp["revenue"].to_numpy()
+pre_orders = orders_grp["prepaid"].to_numpy()
+must_prepay = rev_orders >= thr_orders
+assert set(np.unique(pre_orders)) <= {0, 1}, "prepaid_matches_threshold: prepaid вне 0/1"
+assert (pre_orders[must_prepay] == 1).all(), \
+    "prepaid_matches_threshold: есть постоплата при сумме выше порога — воздействие не применено"
+assert int(((pre_orders == 0) & must_prepay).sum()) == prepaid_mismatches == 0, \
+    "prepaid_matches_threshold: счётчик нарушений не совпадает с числом постоплат выше порога"
+# ниже порога допустимы оба исхода — это выбор покупателя (B5)
+assert set(np.unique(pre_orders[~must_prepay])) <= {0, 1}
+eligible_a_mask = (orders_grp["group"] == "A") & (rev_orders < ta)
+eligible_b_mask = (orders_grp["group"] == "B") & (rev_orders < tb)
+assert int(eligible_a_mask.sum()) > 0 and int(eligible_b_mask.sum()) > 0, \
+    "prepaid_matches_threshold: нет правомочных заказов ниже порога"
+share_a = float((pre_orders[eligible_a_mask] == 0).mean())
+share_b = float((pre_orders[eligible_b_mask] == 0).mean())
+assert 0.3 < share_a < 0.9 and 0.3 < share_b < 0.9, \
+    "prepaid_matches_threshold: доля постоплаты среди правомочных вне коридора I4 (0.3; 0.9)"
+assert abs(postpay_eligible_a - share_a) < 1e-12 and abs(postpay_eligible_b - share_b) < 1e-12, \
+    "prepaid_matches_threshold: postpay_eligible_a/b не равны доле постоплаты среди правомочных"
+assert abs(OBS["postpay_eligible_a"] - share_a) < 1e-9 and abs(OBS["postpay_eligible_b"] - share_b) < 1e-9, \
+    "prepaid_matches_threshold: postpay_eligible_a/b не совпадают с ключом"
+assert abs(KEY["params"]["prepay_voluntary"] - 0.35) < 1e-12, \
+    "prepaid_matches_threshold: параметр prepay_voluntary в ключе не 0.35"
 
-print("L1: счётчики трёх файлов, один уровень на посетителя, первый заказ и prepaid проверены; SRM — на шаге A1")
+print("L1: счётчики трёх файлов, один уровень на посетителя, первый заказ и prepaid (односторонне) проверены; "
+      "доли постоплаты среди правомочных — в коридоре; SRM — на шаге A1")
