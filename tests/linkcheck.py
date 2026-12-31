@@ -17,8 +17,12 @@
     со страницы курса и с главной — `course-1/bank/index.md`.
 
 Абсолютные URL (`https:`, `mailto:`, `//host`), чистые якоря (`#sec`) и содержимое fenced-блоков кода
-(включая Mermaid) не проверяются. Функции возвращают отчёт-словарь и ничего не печатают; CLI печатает
-сводку `linkcheck <режим> <путь>: files N, links M, broken K` и завершается с rc 1 при K > 0.
+(включая Mermaid) не проверяются. Цели-ноутбуки `*.ipynb` (P1-07-4d: ссылки teacher на лекцию
+`../../../lectures/…/lecture.ipynb#<заголовок>`) — не страницы сайта/экспорта и пропускаются
+(`is_notebook_target`); давние две ссылки банка на `docs/decisions` — известные исключения
+(`LEGACY_TARGETS`, предсуществующий долг). Остальные цели — как раньше. Функции возвращают
+отчёт-словарь и ничего не печатают; CLI печатает сводку
+`linkcheck <режим> <путь>: files N, links M, broken K` и завершается с rc 1 при K > 0.
 """
 import argparse
 import importlib.util
@@ -32,6 +36,13 @@ from urllib.parse import unquote
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_REPO = 'Alberelloo/Hypothesis-Testing-Course'
 BANK_PAGE = 'course-1/bank/index.md'
+# P1-07-4d: давние (до P1-07) битые ссылки банка `bank/index.md` на `docs/decisions` — в экспорт и сайт
+# docs не входят (предсуществующий долг; lead: не блокер, сами ссылки не трогаем). В линкчеке — известные
+# исключения (не считаются целями): только эти две цели, остальные за пределами корня — по-прежнему дефект.
+LEGACY_TARGETS = frozenset({
+    '../../docs/decisions/0050-practice-format.md',
+    '../../docs/decisions/0051-practice-stage0.md',
+})
 
 SCHEME_RX = re.compile(r'^[A-Za-z][A-Za-z0-9+.-]*:')
 # [text](target) · ![alt](target) · [text](<target with spaces>) · необязательный title: [t](u "title")
@@ -76,6 +87,17 @@ def target_path(target):
         return None
     path = unquote(target.split('#', 1)[0].split('?', 1)[0]).strip()
     return path or None
+
+
+def is_notebook_target(path):
+    """P1-07-4d: цель — ноутбук (`*.ipynb`), а не страница сайта/экспорта — линкчеком пропускается.
+
+    Ссылки teacher на ноутбук лекции (`../../../lectures/…/lecture.ipynb#<заголовок>`) существуют в
+    раскладке Teacher-репо (В-1 пересмотрен 31.12.2026: сайт отключён, gh-pages = указатель); в docs
+    сайта и в экспорте читки `.ipynb` — не публикуемая страница. Поэтому такие цели не проблема
+    линкчека (и не считаются в `links`); остальные цели проверяются как раньше.
+    """
+    return (path or '').lower().endswith('.ipynb')
 
 
 def _resolve(base_dir, path, root):
@@ -134,7 +156,7 @@ def check_export(root, notebooks=False):
             report['files'] += 1
             for lineno, target in iter_targets(text):
                 tp = target_path(target)
-                if tp is None:
+                if tp is None or is_notebook_target(tp) or target.strip() in LEGACY_TARGETS:
                     continue
                 report['links'] += 1
                 rel, outside = _resolve(path.parent, tp, root)
@@ -182,7 +204,7 @@ def check_site(docs, page_url=None, notebooks=True):
             texts[(rel_page, label)] = text
             for lineno, target in iter_targets(text):
                 tp = target_path(target)
-                if tp is None:
+                if tp is None or is_notebook_target(tp) or target.strip() in LEGACY_TARGETS:
                     continue
                 report['links'] += 1
                 rels, outside = [], True
