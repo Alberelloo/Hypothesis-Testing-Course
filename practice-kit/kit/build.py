@@ -692,24 +692,38 @@ def _assemble_v3(ctx, blocks):
 PART_MARK_RX = re.compile(r"^\s*#\s*%%(.*)$")
 
 
-def _split_solution(source):
-    """Эталон шага → части по строкам `# %%`: `[(заголовок части | None, код части), …]`.
+def _split_solution(source, where=""):
+    """Эталон шага → части по строкам `# %% <заголовок>`: `[(заголовок части, код части), …]`.
 
-    `# %%` — процент-конвенция Jupyter/VS Code; текст после маркера — заголовок части (P1-07 §3).
-    Код до первого маркера — первая часть без заголовка. Пустые части отбрасываются.
+    `# %%` — процент-конвенция Jupyter/VS Code; текст после маркера — обязательный заголовок части.
+    Код до первого маркера не становится отдельной частью: он приклеивается к части 1 — иначе нарративы
+    `<шаг>.n<k>` съезжают на часть (P1-07 I12, дефект A1). Маркер без заголовка или эталон без маркеров →
+    `BuildError`. Пустые части отбрасываются.
     """
-    parts, heading, buf, seen = [], None, [], False
+    label = f"{where}: " if where else ""
+    parts, prelude, cur = [], [], None
     for line in source.split("\n"):
         m = PART_MARK_RX.match(line)
         if m:
-            if seen or any(x.strip() for x in buf):
-                parts.append((heading, "\n".join(buf).strip("\n")))
-            heading, buf, seen = (m.group(1).strip() or None), [], True
+            heading = m.group(1).strip()
+            if not heading:
+                raise BuildError(f"{label}маркер `# %%` без заголовка — часть эталона обязана называться "
+                                 f"(P1-07 I12)")
+            cur = [heading, []]
+            parts.append(cur)
+        elif cur is None:
+            prelude.append(line)
         else:
-            buf.append(line)
-    if seen or any(x.strip() for x in buf):
-        parts.append((heading, "\n".join(buf).strip("\n")))
-    return [(h, code) for h, code in parts if code.strip()]
+            cur[1].append(line)
+    if not parts:
+        raise BuildError(f"{label}в эталоне нет ни одного маркера `# %% <заголовок>` (P1-07 I12)")
+    head, body = parts[0]
+    code = "\n".join(body).strip("\n")
+    lead = "\n".join(prelude).strip("\n")
+    if lead.strip():
+        code = lead + "\n\n" + code if code.strip() else lead
+    merged = [(head, code)] + [(h, "\n".join(buf).strip("\n")) for h, buf in parts[1:]]
+    return [(h, part) for h, part in merged if part.strip()]
 
 
 def _assemble_v4(ctx, blocks):
@@ -765,11 +779,20 @@ def _assemble_v4(ctx, blocks):
                 rubric_text = read(block["step"]["rubric"]).strip()
                 md(f'<details>\n<summary>Что проверяли</summary>\n\n{rubric_text}\n\n</details>', dict(base))
                 solution = _strip_docstring(read(block["step"]["solution"]))
-                for k, (heading, part_src) in enumerate(_split_solution(solution), 1):
-                    lead = blocks.get(f"{step}.n{k}", "").strip()
-                    chunks = ([f"### {heading}"] if heading else []) + ([lead] if lead else [])
-                    if chunks:
-                        md("\n\n".join(chunks), dict(base))
+                parts = _split_solution(solution, where=f"solution/{step}.py")
+                # P1-07 I12: у каждой части эталона свой нарратив <шаг>.n<k> — число частей и число
+                # непустых нарративов совпадают (иначе текст под заголовком описывал бы чужой код).
+                narrative = {}
+                for key, text in blocks.items():
+                    m = re.fullmatch(re.escape(step) + r"\.n(\d+)", key)
+                    if m and str(text).strip():
+                        narrative[int(m.group(1))] = str(text).strip()
+                if sorted(narrative) != list(range(1, len(parts) + 1)):
+                    raise BuildError(f"{step}: частей эталона {len(parts)}, а непустых <шаг>.n<k> — "
+                                     f"{sorted(narrative)}: нарратив ↔ код разъехались (P1-07 I12)")
+                for k, (heading, part_src) in enumerate(parts, 1):
+                    lead = narrative.get(k, "")
+                    md("\n\n".join([f"### {heading}"] + ([lead] if lead else [])), dict(base))
                     code(part_src, {**base, "role": "solution", "part": k}, {"tags": ["solution"]})
                 discussion = blocks.get(f"{step}.discussion", "").strip()
                 if discussion:

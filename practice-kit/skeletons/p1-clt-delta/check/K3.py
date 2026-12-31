@@ -67,10 +67,10 @@ assert abs(forecast_first_orders_30d - delta_first_orders_per_day * horizon_days
     "business_numbers_consistent: прогноз первых заказов не равен заказам в день × horizon_days"
 assert horizon_days == int(plan["horizon_days"]), "business_numbers_consistent: горизонт не из плана"
 assert visitors_per_day == int(plan["visitors_per_day"]), "business_numbers_consistent: поток не из плана"
-for text_value in (format_number(rev_per_visitor_a, "f0"), format_number(rev_per_visitor_b, "f0"),
-                   format_number(delta_rev_per_visitor, "f1"), format_number(delta_first_orders_per_day, "f1"),
-                   format_number(delta_rev_per_day_full, "f0"), format_number(horizon_days, "int"),
-                   format_number(forecast_delta_30d, "f0"), format_number(forecast_first_orders_30d, "f1")):
+for text_value in (format_number(rev_per_visitor_a, "rub0"), format_number(rev_per_visitor_b, "rub0"),
+                   format_number(delta_rev_per_visitor, "rub0"), format_number(delta_first_orders_per_day, "f1"),
+                   format_number(delta_rev_per_day_full, "rub0"), format_number(horizon_days, "int"),
+                   format_number(forecast_delta_30d, "rub0"), format_number(forecast_first_orders_30d, "f1")):
     assert text_value in decision_text, f"business_numbers_consistent: числа {text_value!r} нет в записке"
 assert next_step in decision_text, "business_numbers_consistent: следующего шага нет в записке"
 for row in business_table.itertuples(index=False):

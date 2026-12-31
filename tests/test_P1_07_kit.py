@@ -161,8 +161,27 @@ def test_exec_cell_plain_outputs_are_unchanged():
 def test_split_solution_by_percent_markers():
     src = "# %% Первая часть\nx = 1\n\n# %% Вторая часть\ny = 2\n"
     assert B._split_solution(src) == [("Первая часть", "x = 1"), ("Вторая часть", "y = 2")]
-    assert B._split_solution("x = 1\ny = 2\n") == [(None, "x = 1\ny = 2")]
-    assert B._split_solution("# %%\n\n# %% Заголовок\nx = 1\n") == [("Заголовок", "x = 1")]
+    # P1-07 I12: код до первого маркера — не отдельная часть, а часть 1 (иначе нарративы съезжают)
+    assert B._split_solution("import math\n\n# %% Часть\nx = 1\n") == [("Часть", "import math\n\nx = 1")]
+    # маркер без заголовка → BuildError
+    with pytest.raises(B.BuildError):
+        B._split_solution("# %%\n\n# %% Заголовок\nx = 1\n")
+    with pytest.raises(B.BuildError):
+        B._split_solution("# %% Первая\nx = 1\n# %%\ny = 2\n")
+    # эталон без маркеров (весь код — «до первого # %%», которого нет) → BuildError
+    with pytest.raises(B.BuildError):
+        B._split_solution("x = 1\ny = 2\n")
+
+
+def test_i12_no_code_before_first_marker_in_solution_files():
+    """I12: в solution/<шаг>.py нет кода до первого `# %%`; у каждого маркера есть заголовок."""
+    for step in STEPS:
+        source = B._strip_docstring((SKEL / "solution" / f"{step}.py").read_text(encoding="utf-8"))
+        lines = source.split("\n")
+        first = next(i for i, line in enumerate(lines) if B.PART_MARK_RX.match(line))
+        assert "\n".join(lines[:first]).strip() == "", (step, "код до первого # %%")
+        parts = B._split_solution(source, where=f"solution/{step}.py")
+        assert parts and all(heading and heading.strip() for heading, _src in parts), step
 
 
 def test_v4_solution_cells_carry_part_and_check_role_is_allowed(built):

@@ -6,9 +6,9 @@ srm_threshold, mde_abs_plan, guard_margin_rel, guard_margin_abs).
 Части `# %%` — ячейки teacher-ноутбука; проверки — check/A1.py (исполняются на сборке).
 """
 
-from statistics import NormalDist
-
 # %% SRM: сплит против плана
+
+from statistics import NormalDist
 
 NUMBERS = (
     "srm_chi2",
@@ -61,11 +61,11 @@ u_b = visitor_level.loc[visitor_level["group"] == "B"]
 x_a = int(u_a["first_order"].sum())
 x_b = int(u_b["first_order"].sum())
 p_a_hat = publish("p_a_hat", x_a / n_a, "pct2")
-p_pool = publish("p_pool", (x_a + x_b) / total, "f4")
+p_pool = publish("p_pool", (x_a + x_b) / total, "pct2")
 se_share = math.sqrt(p_pool * (1.0 - p_pool) * (1.0 / n_a + 1.0 / n_b))
-mde_share_abs = publish("mde_share_abs", (z_alpha + z_power) * se_share, "f4")
+mde_share_abs = publish("mde_share_abs", (z_alpha + z_power) * se_share, "pp2")
 mde_share_rel = publish("mde_share_rel", mde_share_abs / p_a_hat, "pct2")
-mde_abs_plan = publish("mde_abs_plan", float(plan["mde_abs_plan"]), "f3")
+mde_abs_plan = publish("mde_abs_plan", float(plan["mde_abs_plan"]), "pp2")
 n_min_share = publish("n_min_share", sample_size(p_pool, mde_abs_plan, share_b_hat, alpha, power), "int")
 volume_share = publish("volume_share", "хватает" if mde_share_abs <= mde_abs_plan else "не хватает", "str")
 

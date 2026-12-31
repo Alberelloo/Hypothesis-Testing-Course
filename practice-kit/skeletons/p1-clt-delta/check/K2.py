@@ -71,9 +71,9 @@ for p in forest["panels"]:
     assert p["lo"] < p["point"] < p["hi"], "ci_drawn: интервал не содержит точку или вырожден"
 assert abs(ci_half_share - (conv_ci_hi - conv_ci_lo) / 2.0) < 1e-12 and \
     abs(ci_half_share - z_alpha * conv_se) < 1e-12, "ci_drawn: полуширина интервала доли не из оценки"
-assert abs(ci_half_reg - (reg_upper - reg_effect)) < 1e-12 and \
-    abs(ci_half_reg - NormalDist().inv_cdf(1.0 - alpha) * reg_se) < 1e-12, \
-    "ci_drawn: полуширина интервала guardrail не из оценки"
+assert abs(ci_half_reg - z_alpha * reg_se) < 1e-12 and \
+    abs(ci_half_reg - (reg_effect + z_alpha * reg_se - (reg_effect - z_alpha * reg_se)) / 2.0) < 1e-12, \
+    "ci_drawn: полуширина двустороннего интервала guardrail не из оценки"
 assert abs(ci_half_ratio - (aov_ci_hi - aov_ci_lo) / 2.0) < 1e-12 and \
     abs(ci_half_ratio - z_alpha * aov_se) < 1e-12, "ci_drawn: полуширина интервала отношения не из оценки"
 

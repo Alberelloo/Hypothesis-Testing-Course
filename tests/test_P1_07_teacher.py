@@ -145,6 +145,57 @@ def test_i1_every_solution_part_is_preceded_by_discussion(built):
     assert not missing
 
 
+# ---------------------------------------------------------------- I12: нарратив ↔ код
+def test_i12_solution_parts_match_heading_and_narrative(built):
+    """I12: перед каждой solution-ячейкой — md с `### <заголовок # %%>` и нарративом <шаг>.n<k> этого шага;
+    число solution-ячеек = числу непустых <шаг>.n<k>; код части = части из solution-файла."""
+    nb, blocks = built["nb"], _blocks()
+    for step in STEPS:
+        cells = _step_cells(nb, step)
+        sols = [c for c in cells if _role(c) == "solution"]
+        narr = {}
+        for key, text in blocks.items():
+            m = re.fullmatch(re.escape(step) + r"\.n(\d+)", key)
+            if m and str(text).strip():
+                narr[int(m.group(1))] = str(text).strip()
+        assert sorted(narr) == list(range(1, len(sols) + 1)), (step, sorted(narr), len(sols))
+        source = B._strip_docstring((SKEL / "solution" / f"{step}.py").read_text(encoding="utf-8"))
+        parts = B._split_solution(source)
+        assert len(parts) == len(sols), step
+        for k, (heading, part_src) in enumerate(parts, 1):
+            sol = sols[k - 1]
+            prev = cells[cells.index(sol) - 1]
+            assert prev["cell_type"] == "markdown" and _role(prev) == "discussion", (step, k)
+            text = _src(prev)
+            assert text.split("\n", 1)[0] == f"### {heading}", (step, k)
+            assert narr[k] in text, (step, k, "нарратив не перед своей частью")
+            assert _src(sol) == part_src, (step, k, "код части не из solution")
+            assert _practice(sol).get("part") == k
+            assert "<details" not in text
+
+
+def test_i12_a1_has_four_parts_and_code_matches_narrative(built):
+    """A1 = 4 части (импорт NormalDist — внутри части 1 «SRM: сплит против плана»), у каждой свой нарратив."""
+    nb = built["nb"]
+    cells = _step_cells(nb, "A1")
+    sols = [c for c in cells if _role(c) == "solution"]
+    assert len(sols) == 4
+    headings = [_src(cells[cells.index(sol) - 1]).split("\n", 1)[0] for sol in sols]
+    assert headings == ["### SRM: сплит против плана", "### MDE основной доли",
+                        "### Дисперсия отношения дельта-методом", "### Таблица MDE и граница guardrail"]
+    blocks = _blocks()
+    for k, sol in enumerate(sols, 1):
+        prev = cells[cells.index(sol) - 1]
+        assert blocks[f"A1.n{k}"].strip() in _src(prev), k
+    # код части k — свой: импорт NormalDist в части 1, MDE доли — во 2-й, дельта — в 3-й, таблица — в 4-й
+    assert "from statistics import NormalDist" in _src(sols[0]) and "srm_chi2" in _src(sols[0])
+    assert "mde_share_abs" in _src(sols[1]) and "sample_size(" in _src(sols[1])
+    assert "var_ratio_delta" in _src(sols[2])
+    assert "mde_table" in _src(sols[3]) and "reg_margin_abs" in _src(sols[3])
+    source = B._strip_docstring((SKEL / "solution" / "A1.py").read_text(encoding="utf-8"))
+    assert source.lstrip().startswith("# %% "), "код до первого маркера # %% в A1.py"
+
+
 def test_i1_teacher_markdown_has_no_cell_ids_or_service_wording(built):
     bad = []
     for cell in _markdown_cells(built["nb"]):

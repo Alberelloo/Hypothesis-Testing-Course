@@ -141,8 +141,10 @@ def test_numbers_registry_count_and_all_used(kit):
         "forecast_first_orders_30d", "decision_sections", "next_step",
     }
     assert required <= keys
-    texts = TPL.read_text(encoding="utf-8") + "".join(
-        p.read_text(encoding="utf-8") for p in (SKEL / "text").glob("*.md"))
+    # контекст кейса (`{{case.change}}` в L1.task) тоже называет числа реестра: пороги threshold_a/b
+    # остались только в `case.change` — дубль «Порог предоплаты: …» из L1.task убран в P1-07-5a.
+    texts = (TPL.read_text(encoding="utf-8") + (CASE_DIR / "case.toml").read_text(encoding="utf-8") + "".join(
+        p.read_text(encoding="utf-8") for p in (SKEL / "text").glob("*.md")))
     for row in rows:
         if row["kind"] == "constant":
             continue

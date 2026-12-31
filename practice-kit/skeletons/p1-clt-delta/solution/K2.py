@@ -41,7 +41,7 @@ display(summary_table)
 
 panels = publish("panels", int(len(forest["panels"])), "int")
 ci_half_share = publish("ci_half_share", (conv_ci_hi - conv_ci_lo) / 2.0, "pp2")
-ci_half_reg = publish("ci_half_reg", (reg_upper - reg_effect), "pp2")
+ci_half_reg = publish("ci_half_reg", z_alpha * reg_se, "pp2")   # двусторонний, как на панели; reg_upper — односторонняя
 ci_half_ratio = publish("ci_half_ratio", (aov_ci_hi - aov_ci_lo) / 2.0, "f1")
 
 import matplotlib.pyplot as plt

@@ -27,12 +27,12 @@ horizon_days = publish("horizon_days", int(plan["horizon_days"]), "int")
 
 # ---- Выручка на нового посетителя по первым заказам (повторные не включены) = конверсия × средний чек
 # первого заказа; перевод на день и месяц при текущем потоке новых посетителей
-rev_per_visitor_a = publish("rev_per_visitor_a", conv_a * aov_a, "f0")
-rev_per_visitor_b = publish("rev_per_visitor_b", conv_b * aov_b, "f0")
-delta_rev_per_visitor = publish("delta_rev_per_visitor", rev_per_visitor_b - rev_per_visitor_a, "f1")
+rev_per_visitor_a = publish("rev_per_visitor_a", conv_a * aov_a, "rub0")
+rev_per_visitor_b = publish("rev_per_visitor_b", conv_b * aov_b, "rub0")
+delta_rev_per_visitor = publish("delta_rev_per_visitor", rev_per_visitor_b - rev_per_visitor_a, "rub0")
 delta_first_orders_per_day = publish("delta_first_orders_per_day", conv_effect * visitors_per_day, "f1")
-delta_rev_per_day_full = publish("delta_rev_per_day_full", delta_rev_per_visitor * visitors_per_day, "f0")
-forecast_delta_30d = publish("forecast_delta_30d", delta_rev_per_day_full * horizon_days, "f0")
+delta_rev_per_day_full = publish("delta_rev_per_day_full", delta_rev_per_visitor * visitors_per_day, "rub0")
+forecast_delta_30d = publish("forecast_delta_30d", delta_rev_per_day_full * horizon_days, "rub0")
 forecast_first_orders_30d = publish("forecast_first_orders_30d", delta_first_orders_per_day * horizon_days, "f1")
 
 # %% Решение и записка для бизнес-заказчика
@@ -76,7 +76,7 @@ decision_text = f"""## Решение
 
 ## Деньги
 
-Выручка на нового посетителя по первым заказам, повторные не включены = конверсия × средний чек первого заказа: A — {format_number(rev_per_visitor_a, 'f0')} ₽, B — {format_number(rev_per_visitor_b, 'f0')} ₽, разность {format_number(delta_rev_per_visitor, 'f1')} ₽. При текущем потоке новых посетителей прирост выручки — {format_number(delta_rev_per_day_full, 'f0')} ₽ в день и {format_number(forecast_delta_30d, 'f0')} ₽ за месяц ({format_number(horizon_days, 'int')} дней); это {format_number(forecast_first_orders_30d, 'f1')} дополнительных первых заказов за месяц. Допущение: в деньги входят только первые заказы, повторные не включены; поток новых посетителей и эффект сохраняются на месяц. Средний чек первого заказа {aov_direction}: A — {format_number(aov_a, 'f1')} ₽, B — {format_number(aov_b, 'f1')} ₽, эффект {format_number(aov_effect, 'f1')} ₽ ({format_number(aov_rel, 'pct2')}), интервал {format_number((aov_ci_lo, aov_ci_hi), 'ci:f1')} ₽ — {aov_vs_zero}; метрика зафиксирована заранее и приводится справочно.
+Выручка на нового посетителя по первым заказам, повторные не включены = конверсия × средний чек первого заказа: A — {format_number(rev_per_visitor_a, 'rub0')}, B — {format_number(rev_per_visitor_b, 'rub0')}, разность {format_number(delta_rev_per_visitor, 'rub0')}. При текущем потоке новых посетителей прирост выручки — {format_number(delta_rev_per_day_full, 'rub0')} в день и {format_number(forecast_delta_30d, 'rub0')} за месяц ({format_number(horizon_days, 'int')} дней); это {format_number(forecast_first_orders_30d, 'f1')} дополнительных первых заказов за месяц. Допущение: в деньги входят только первые заказы, повторные не включены; поток новых посетителей и эффект сохраняются на месяц. Средний чек первого заказа {aov_direction}: A — {format_number(aov_a, 'f1')} ₽, B — {format_number(aov_b, 'f1')} ₽, эффект {format_number(aov_effect, 'f1')} ₽ ({format_number(aov_rel, 'pct2')}), интервал {format_number((aov_ci_lo, aov_ci_hi), 'ci:f1')} ₽ — {aov_vs_zero}; метрика зафиксирована заранее и приводится справочно.
 
 ## Риски и допущения
 
@@ -96,14 +96,14 @@ display(Markdown(decision_text))
 # %% Таблица денег
 
 business_table = pd.DataFrame([
-    {"показатель": "выручка на нового посетителя, A", "значение": format_number(rev_per_visitor_a, "f0") + " ₽"},
-    {"показатель": "выручка на нового посетителя, B", "значение": format_number(rev_per_visitor_b, "f0") + " ₽"},
+    {"показатель": "выручка на нового посетителя, A", "значение": format_number(rev_per_visitor_a, "rub0")},
+    {"показатель": "выручка на нового посетителя, B", "значение": format_number(rev_per_visitor_b, "rub0")},
     {"показатель": "разность выручки на нового посетителя (только первые заказы)",
-     "значение": format_number(delta_rev_per_visitor, "f1") + " ₽"},
+     "значение": format_number(delta_rev_per_visitor, "rub0")},
     {"показатель": "разность выручки в день при текущем потоке",
-     "значение": format_number(delta_rev_per_day_full, "f0") + " ₽"},
+     "значение": format_number(delta_rev_per_day_full, "rub0")},
     {"показатель": "прогноз выручки за месяц при текущем потоке",
-     "значение": format_number(forecast_delta_30d, "f0") + " ₽"},
+     "значение": format_number(forecast_delta_30d, "rub0")},
     {"показатель": "прогноз первых заказов за месяц",
      "значение": format_number(forecast_first_orders_30d, "f1")},
     {"показатель": "горизонт плана, дней", "значение": format_number(horizon_days, "int")},
