@@ -409,15 +409,69 @@ def _mpl_figures():
     return [m.canvas.figure for m in managers()] if callable(managers) else []
 
 
+def _png_repack(png):
+    """PNG (после Pillow) → PNG с IDAT, пережатым `zlib.compress(raw, 6)` — байты одинаковы на Windows и Linux.
+
+    Pillow выравнивает пиксели и фильтры scanline между ОС, но его zlib-поток всё ещё различается
+    (Windows 42473 против Linux 48032 байт IDAT на тех же данных); `zlib.compress` из Python на обоих
+    окружениях (zlib 1.3.1) даёт идентичный поток. IHDR и прочие чанки не меняются.
+    """
+    import struct
+    import zlib
+    sig = b"\x89PNG\r\n\x1a\n"
+    if not png.startswith(sig):
+        raise ValueError("не PNG")
+    chunks, i = [], 8
+    while i < len(png):
+        length = struct.unpack(">I", png[i:i + 4])[0]
+        chunks.append((png[i + 4:i + 8], png[i + 8:i + 8 + length]))
+        i += 12 + length
+    raw = zlib.decompress(b"".join(data for typ, data in chunks if typ == b"IDAT"))
+
+    def chunk(typ, data):
+        return struct.pack(">I", len(data)) + typ + data + struct.pack(">I", zlib.crc32(typ + data) & 0xFFFFFFFF)
+
+    out = [sig]
+    idat_done = False
+    for typ, data in chunks:
+        if typ == b"IDAT":
+            if not idat_done:
+                out.append(chunk(b"IDAT", zlib.compress(raw, 6)))
+                idat_done = True
+            continue
+        out.append(chunk(typ, data))
+    return b"".join(out)
+
+
 def _figure_png(fig):
-    """PNG фигуры (base64): ширина не меньше 1200 px — dpi поднимается, если фигура уже (P1-07 I6)."""
+    """PNG фигуры (base64): ширина не меньше 1200 px — dpi поднимается, если фигура уже (P1-07 I6).
+
+    P1-07-5c: байты PNG от matplotlib.savefig различаются между ОС (сжатие/метаданные) при одинаковых
+    пикселях — перекодируем через Pillow (Image.open → save PNG), а затем пережимаем IDAT через
+    `zlib.compress(raw, 6)` (Pillow-поток на Windows и Linux тоже различается), чтобы sha teacher
+    совпадал на Windows и Linux CI. Pillow — зависимость matplotlib; импорт в try: нет Pillow/сбой —
+    остаются байты matplotlib.
+    """
     width = float(fig.get_figwidth())
     dpi = float(fig.get_dpi())
     if width > 0 and width * dpi < 1200:
         dpi = math.ceil(1200.0 / width)
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=dpi)
-    return base64.b64encode(buf.getvalue()).decode("ascii")
+    raw = buf.getvalue()
+    try:
+        from PIL import Image
+        with Image.open(io.BytesIO(raw)) as img:
+            out = io.BytesIO()
+            img.save(out, format="PNG")
+        raw = out.getvalue()
+    except Exception:                     # noqa: BLE001 — Pillow нет/сбой: не ломать сборку
+        return base64.b64encode(raw).decode("ascii")
+    try:
+        raw = _png_repack(raw)
+    except Exception:                     # noqa: BLE001 — перепаковка не удалась: остаются байты Pillow
+        pass
+    return base64.b64encode(raw).decode("ascii")
 
 
 def _close_figure(fig):
