@@ -56,13 +56,14 @@ def test_no_theory_restatement_in_teacher_markdown(kit):
 
 
 def test_m_delta_is_prose_with_section_links(kit):
-    """M-delta — абзац прозы со ссылками на сайт-разделы лекции 02, а не таблица-навигатор."""
+    """M-delta — абзац прозы со ссылками на разделы лекции 02 (относительные href), а не таблица-навигатор."""
     nav = next(c for c in kit["nb"]["cells"]
                if ((c.get("metadata") or {}).get("practice") or {}).get("id") == "M-delta")
     text = _src(nav)
-    urls = re.findall(r"https?://[^\s)\]>]+", text)
-    assert set(urls) == {R.resolve(ref_id) for ref_id in R.load_refs()}, urls
-    assert len(urls) == 7
+    hrefs = re.findall(r"\]\(((?:[^()\s]|\([^()\s]*\))+)\)", text)
+    assert set(hrefs) == {R.resolve(ref_id) for ref_id in R.load_refs()}, hrefs
+    assert len(hrefs) == 7
+    assert "https://" not in text and "http://" not in text
     assert "{{" not in text and "}}" not in text
     assert not any(line.lstrip().startswith("|") for line in text.splitlines()), "таблица ссылок запрещена"
     assert "Когда какой метод" in text

@@ -1,13 +1,20 @@
-"""Резолвер ссылок teacher-ноутбука П1 на разделы лекции сайта (P1-07 §4, инвариант I2).
+"""Резолвер ссылок teacher-ноутбука П1 на разделы лекции (P1-07 §4, инвариант I2).
 
-`{{ref.<id>}}` → `https://alberelloo.github.io/Design_and_Analysis_of_Experiments-AITH-2027/course-1/l<lecture>/#<slug>`,
-где `<id> → {lecture, heading}` объявлено в `kit/refs.toml`. Заголовок обязан быть ATX-заголовком в
-`lecture.ipynb` лекции `<lecture>`: иначе `BuildError` — ссылка вела бы в никуда.
+`{{ref.<id>}}` → относительный путь из teacher-тетради экспорта Teacher-репозитория
+(`teacher/practices/p1/teacher/practice.ipynb`, `site/build_versions.py:206`):
 
-`slug()` — та же функция, что `pymdownx.slugs.slugify(case='lower', unicode=True)` (`site/build_site.py`:
-`toc.slugify` в mkdocs.yml): нормализация NFC, обрезка, нижний регистр, удаление не-слов/дефисов/пробелов,
-пробел → `-`. Никакого «схлопывания» и обрезки дефисов pymdownx не делает: `MDE & sample size calculation`
-→ `mde--sample-size-calculation`. Тест сверяет с реальным pymdownx, если он доступен.
+    ../../../lectures/<папка лекции NN>/lecture.ipynb#<заголовок>
+
+— якорь JupyterLab: hash + текст заголовка, пробелы → `-` (пунктуация без изменений). Имя папки лекции
+берётся из каталога курса (`1. Дизайн и анализ экспериментов/<NN>. …`), пробелы в нём кодируются `%20`,
+кириллица остаётся как есть. `<id> → {lecture, heading}` объявлено в `kit/refs.toml`.
+
+Заголовок обязан быть ATX-заголовком в `lecture.ipynb` лекции `<lecture>` **и единственным** среди её
+ATX-заголовков: иначе `BuildError` — якорь неоднозначен или ведёт в никуда. На GitHub-рендере якоря у
+заголовков `.ipynb` нет: ссылка открывает ноутбук, раздел ищется Ctrl+F по тексту ссылки (= заголовку).
+
+`slug()` — эквивалент `pymdownx.slugs.slugify(case='lower')` (`site/build_site.py`: `toc.slugify` в
+mkdocs.yml): оставлен только для сайта и теста `test_site_slugify_unicode_true`; в ссылках не участвует.
 """
 import json
 import re
@@ -21,8 +28,12 @@ from . import schema as S
 ROOT = Path(__file__).resolve().parents[2]
 REFS_PATH = Path(__file__).resolve().with_name("refs.toml")
 COURSE_DIR = ROOT / "1. Дизайн и анализ экспериментов"
-SITE = "https://alberelloo.github.io/Design_and_Analysis_of_Experiments-AITH-2027"
-COURSE = "course-1"
+
+# Из `teacher/practices/p1/teacher/practice.ipynb` экспорта Teacher-репозитория (`site/build_versions.py:206`)
+# три уровня вверх — корень teacher/, где лежат `lectures/<папка лекции NN>/lecture.ipynb`.
+TEACHER_NB_DEPTH = "../../../"
+LECTURES_DIR = "lectures"
+LECTURE_FILE = "lecture.ipynb"
 
 # Тот же порядок и те же классы, что в pymdownx.slugs (MIT): RE_TAGS → normalize → strip → lower →
 # RE_INVALID → replace(' ', sep). Нормализация — NFC: так у pymdownx по умолчанию (`normalize='NFC'`).
@@ -32,7 +43,7 @@ _HEADING_RX = re.compile(r"^ {0,3}#{1,6}[ \t]+(.+?)[ \t]*$")
 
 
 def slug(text):
-    """Slug заголовка — эквивалент `pymdownx.slugs.slugify(case='lower')(text, '-')`."""
+    """Slug заголовка — эквивалент `pymdownx.slugs.slugify(case='lower')(text, '-')` (для сайта, не ссылок)."""
     value = _RE_TAGS.sub("", unicodedata.normalize("NFC", str(text))).strip().lower()
     return _RE_INVALID.sub("", value).replace(" ", "-")
 
@@ -68,15 +79,30 @@ def lecture_path(lecture):
     return matches[0]
 
 
+def lecture_dirname(lecture):
+    """Имя папки лекции в каталоге курса (= имя папки `lectures/<…>` экспорта Teacher-репо)."""
+    return lecture_path(lecture).parent.name
+
+
+def lecture_folder_href(lecture):
+    """Имя папки лекции для href: пробелы → `%20`, кириллица и пунктуация — как есть."""
+    return lecture_dirname(lecture).replace(" ", "%20")
+
+
+def heading_fragment(heading):
+    """Фрагмент якоря JupyterLab: текст заголовка, пробелы → `-`; пунктуация без изменений."""
+    return str(heading).replace(" ", "-")
+
+
 @lru_cache(maxsize=None)
 def _headings(lecture):
-    """Множество текстов ATX-заголовков лекции (по markdown-ячейкам `lecture.ipynb`)."""
+    """Все тексты ATX-заголовков лекции (кортеж, дубли сохраняются) — по markdown-ячейкам `lecture.ipynb`."""
     path = lecture_path(lecture)
     try:
         nb = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise S.build_error()(f"ссылка: {path.name} лекции {lecture} не читается: {exc}")
-    found = set()
+    found = []
     for cell in nb.get("cells", []):
         if cell.get("cell_type") != "markdown":
             continue
@@ -85,37 +111,41 @@ def _headings(lecture):
         for line in text.split("\n"):
             m = _HEADING_RX.match(line)
             if m:
-                found.add(m.group(1).rstrip("#").strip())
-    return frozenset(found)
+                found.append(m.group(1).rstrip("#").strip())
+    return tuple(found)
 
 
 def check_heading(lecture, heading, where=""):
-    """`BuildError`, если ATX-заголовка `heading` нет в `lecture.ipynb` лекции `lecture`."""
-    if heading not in _headings(lecture):
+    """`BuildError`, если ATX-заголовка `heading` нет в `lecture.ipynb` лекции `lecture` или он не единствен."""
+    count = _headings(lecture).count(heading)
+    label = where + ": " if where else ""
+    if count == 0:
         raise S.build_error()(
-            f"{where + ': ' if where else ''}заголовка «{heading}» нет в lecture.ipynb лекции {lecture}: "
+            f"{label}заголовка «{heading}» нет в lecture.ipynb лекции {lecture}: "
             f"ссылка {{ref.*}} вела бы в никуда")
+    if count > 1:
+        raise S.build_error()(
+            f"{label}заголовок «{heading}» встречается в lecture.ipynb лекции {lecture} {count} раз(а): "
+            f"якорь неоднозначен — ссылка {{ref.*}} должна вести к единственному заголовку")
     return heading
 
 
 def url(lecture, heading, where=""):
-    """URL раздела: `<SITE>/course-1/l<lecture>/#<slug>`, заголовок проверяется по ноутбуку лекции."""
+    """Относительный href раздела лекции: `../../../lectures/<папка>/lecture.ipynb#<фрагмент>`.
+
+    Заголовок проверяется по ноутбуку лекции (есть и единствен). Глубина `TEACHER_NB_DEPTH` — раскладка
+    Teacher-репозитория: `<out>/teacher/practices/p1/teacher/practice.ipynb`.
+    """
     check_heading(lecture, heading, where)
-    return f"{SITE}/{COURSE}/l{lecture}/#{slug(heading)}"
+    return (f"{TEACHER_NB_DEPTH}{LECTURES_DIR}/{lecture_folder_href(lecture)}/"
+            f"{LECTURE_FILE}#{heading_fragment(heading)}")
 
 
 def resolve(ref_id, refs=None, where=""):
-    """URL по id ссылки; неизвестный id или отсутствующий заголовок → `BuildError`."""
+    """Относительный href по id ссылки; неизвестный id или негодный заголовок → `BuildError`."""
     table = load_refs() if refs is None else refs
     if ref_id not in table:
         raise S.build_error()(
             f"{where + ': ' if where else ''}ссылка {{{{ref.{ref_id}}}}} не объявлена в kit/refs.toml")
     item = table[ref_id]
     return url(item["lecture"], item["heading"], where)
-
-
-def candidate_urls(refs=None):
-    """Множество URL всех объявленных ссылок (без проверки заголовка) — для маскировки в детекторах текста."""
-    table = load_refs() if refs is None else refs
-    return frozenset(
-        f"{SITE}/{COURSE}/l{item['lecture']}/#{slug(item['heading'])}" for item in table.values())

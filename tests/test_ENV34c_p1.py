@@ -198,6 +198,43 @@ def test_teacher_notebook_layout_v4(kit):
     assert any(k.endswith("p1-clt-delta/assessment.md") for k in src)
 
 
+def test_i2_teacher_links_resolve_in_teacher_export_layout(kit):
+    """I2 (P1-07-4a): href teacher-тетради — относительный путь из `practices/p1/teacher/` экспорта
+    Teacher-репозитория (`site/build_versions.py`): ../../../lectures/<папка 02>/lecture.ipynb#<заголовок>.
+    Развёрнутый от `teacher/practices/p1/teacher/`, он указывает на существующий файл лекции; текст
+    ссылки = текст заголовка из refs.toml; https-ссылок нет."""
+    import posixpath
+    from urllib.parse import unquote
+
+    from practice_kit import refs as R
+
+    md = "\n".join(_src(c) for c in kit["nb"]["cells"] if c["cell_type"] == "markdown")
+    assert not re.search(r"https?://", md), "в teacher-тетради не должно быть https-ссылок"
+    links = re.findall(r"(?<!!)\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)", md)
+    expected = {(item["heading"], R.resolve(ref_id)) for ref_id, item in R.load_refs().items()}
+    assert set(links) == expected, sorted(set(links) ^ expected)
+    course = ROOT / "1. Дизайн и анализ экспериментов"
+    for text, href in links:
+        assert href.startswith("../../../lectures/"), href
+        target_from_teacher = posixpath.normpath(
+            posixpath.join("practices/p1/teacher", unquote(href.split("#", 1)[0])))
+        assert target_from_teacher.startswith("lectures/"), target_from_teacher
+        target = course / target_from_teacher[len("lectures/"):]
+        assert target.is_file() and target.name == "lecture.ipynb", target
+        fragment = href.split("#", 1)[1]
+        assert fragment == text.replace(" ", "-"), (text, fragment)
+        nb_target = json.loads(target.read_text(encoding="utf-8"))
+        headings = []
+        for cell in nb_target["cells"]:
+            if cell.get("cell_type") != "markdown":
+                continue
+            src = cell.get("source", "")
+            for line in ("".join(src) if isinstance(src, list) else str(src)).split("\n"):
+                if re.match(r"^ {0,3}#{1,6}\s+", line):
+                    headings.append(line.lstrip("#").strip())
+        assert headings.count(text) == 1, (text, "заголовок не единствен в лекции 02")
+
+
 def test_i7_student_notebook_structure(kit):
     st = kit["student"]["cells"]
     assert len(st) == 8

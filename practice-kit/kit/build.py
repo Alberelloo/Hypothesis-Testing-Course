@@ -720,7 +720,7 @@ def _assemble_v4(ctx, blocks):
     (method/tool), затем шаги-кейсы. Каждый шаг — блок:
 
         discussion (постановка: text/<шаг>.md + <шаг>.task)
-        discussion (<details>Что проверивали: rubrics/<шаг>.md)
+        discussion (<details>Что проверяли: rubrics/<шаг>.md)
         для каждой части k эталона (solution/<шаг>.py по `# %%`):
             discussion (заголовок части + <шаг>.n<k> из templates, если непусто)
             solution (код части, metadata.practice.part = k)
@@ -763,7 +763,7 @@ def _assemble_v4(ctx, blocks):
                 task_llm = blocks.get(f"{step}.task", "").strip()
                 md(f"{text}\n\n{task_llm}".strip(), {**base, "title": block["title"]})
                 rubric_text = read(block["step"]["rubric"]).strip()
-                md(f'<details>\n<summary>Что проверивали</summary>\n\n{rubric_text}\n\n</details>', dict(base))
+                md(f'<details>\n<summary>Что проверяли</summary>\n\n{rubric_text}\n\n</details>', dict(base))
                 solution = _strip_docstring(read(block["step"]["solution"]))
                 for k, (heading, part_src) in enumerate(_split_solution(solution), 1):
                     lead = blocks.get(f"{step}.n{k}", "").strip()
@@ -853,7 +853,7 @@ def render(text, values, where):
         if name in values:
             return values[name]
         if name.startswith(S.REF_PLACEHOLDER_PREFIX):
-            # P1-07 §4: {{ref.<id>}} → https-ссылка на раздел лекции сайта; заголовок проверяется по ноутбуку
+            # P1-07 §4: {{ref.<id>}} → относительный href на раздел лекции; заголовок проверяется по ноутбуку
             return R.resolve(name[len(S.REF_PLACEHOLDER_PREFIX):], where=where)
         raise BuildError(f"{where}: плейсхолдер {{{{{name}}}}} не разрешается (entities / case / n / ref)")
     for _ in range(6):   # легенда кейса сама содержит имена домена: подставляем до полного разрешения
@@ -866,23 +866,22 @@ def render(text, values, where):
     return text
 
 
-TABLE_LINK_RX = re.compile(r"\[[^\]]*\]\(https?://")
+TABLE_LINK_RX = re.compile(r"\[[^\]]*\]\([^)]+\)")
+LINK_TARGET_RX = re.compile(r"\]\([^)]*\)")     # адреса ссылок — не «числа текста» (ENV-135 их не считает)
 
 
 def check_markdown(cells, rows, allowed):
     """ENV-135 и текстовые детекторы: по всем markdown-ячейкам собранного ноутбука.
 
-    P1-07 §4: ссылка внутри строки таблицы (|…[...](<url>)) — BuildError: переходы встраиваются в прозу.
-    URL, порождённые резолвером {{ref.*}}, — не сетевое обращение: перед детектором они маскируются.
+    P1-07 §4: ссылка внутри строки таблицы (|…[...](…)) — BuildError: переходы встраиваются в прозу.
+    Ссылки-якоря резолвера — относительные пути (`../../../lectures/…`), сетевого обращения нет;
+    посторонний https-адрес по-прежнему ловит детектор `enrich.check_text`. Адрес ссылки (относительный
+    путь с цифрами «02», «%20») в проверку чисел ENV-135 не входит — как и https-URL раньше.
     """
     known = set()
     for row in rows.values():
         known.update(float(v) for _tok, v, _sig, _line in _tokens(str(row["text"])) if isinstance(v, (int, float)))
     known.update(float(c) for c in allowed)
-    try:
-        ref_urls = R.candidate_urls()
-    except Exception:                     # noqa: BLE001 — refs.toml нет/битый: маскировать нечего
-        ref_urls = frozenset()
     for cell in cells:
         if cell["cell_type"] != "markdown":
             continue
@@ -894,11 +893,9 @@ def check_markdown(cells, rows, allowed):
             if line.lstrip().startswith("|") and TABLE_LINK_RX.search(line):
                 raise BuildError(f"{where}: ссылка внутри строки таблицы (строка {line_no}) — ссылки только в прозе "
                                  f"(P1-07 §4)", cell=cell["id"])
-        clean = text
-        for ref_url in sorted(ref_urls, key=len, reverse=True):
-            clean = clean.replace(ref_url, "")
-        enrich.check_text(clean, where)
-        for tok, value, sig, line in _tokens(text):
+        enrich.check_text(text, where)
+        scan = LINK_TARGET_RX.sub("]", text)
+        for tok, value, sig, line in _tokens(scan):
             if sig >= 2 and not any(_same(value, k) for k in known):
                 raise BuildError(f"{where}: число {tok!r} (строка {line}) вне реестра чисел и allowed_constants "
                                  f"(ENV-135)", cell=cell["id"])

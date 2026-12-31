@@ -48,6 +48,15 @@ def _text(x):
     return isinstance(x, str) and x.strip() != ""
 
 
+# P1-07 §4: текст ссылки = заголовок раздела лекции (в нём бывают цифры, напр. «шаги 1–4»). Это название
+# раздела, а не число-утверждение каркаса: для ENV-135 ссылка `[…]({{ref.<id>}})` вырезается целиком.
+REF_LINK_RX = re.compile(r"\[[^\]]*\]\(\{\{ref\.[^{}]+\}\}\)")
+
+
+def _mask_ref_links(text):
+    return REF_LINK_RX.sub(lambda m: " " * len(m.group(0)), text)
+
+
 def _str_list(x, at_least=0, unique=False):
     return (isinstance(x, list) and len(x) >= at_least and all(_text(i) for i in x)
             and (not unique or len(set(x)) == len(x)))
@@ -977,7 +986,7 @@ class _Skeleton:
                     if self.v4:
                         self._v4_org_markers(line, path, line_no)
                 self._legacy(line, path, line_no)
-            for tok, value, line_no in S.number_tokens(text):
+            for tok, value, line_no in S.number_tokens(_mask_ref_links(text)):
                 if value in self.allowed:
                     continue
                 if is_org and tok in S.ORG_CONSTANTS:

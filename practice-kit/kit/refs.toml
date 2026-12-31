@@ -1,7 +1,10 @@
-# P1-07 §4: резолвер ссылок teacher-ноутбука П1 на разделы сайта.
-# {{ref.<id>}} → <SITE>/course-1/l<lecture>/#<slug(heading)>.
-# heading — точный текст ATX-заголовка в lecture.ipynb лекции <lecture>: сборка проверяет его наличие
-# (BuildError, если заголовка нет). slug — kit/refs.py::slug ≡ pymdownx.slugs.slugify(case="lower").
+# P1-07 §4 (В-1 пересмотрен): относительные ссылки teacher-ноутбука П1 на разделы лекции.
+# {{ref.<id>}} → из teacher/practices/p1/teacher/practice.ipynb (экспорт Teacher-репо, build_versions.py):
+#   ../../../lectures/<папка лекции NN>/lecture.ipynb#<заголовок>
+#   (пробелы в имени папки → %20; в фрагменте пробелы → -, пунктуация без изменений — якорь JupyterLab;
+#    на GitHub ноутбук открывается, прокрутки к заголовку нет — раздел ищется Ctrl+F по тексту ссылки).
+# heading — точный текст ATX-заголовка lecture.ipynb лекции <lecture>: сборка проверяет, что он есть и
+# единствен (BuildError иначе). Поля не меняются: id → {lecture, heading}.
 
 [refs.delta-example]
 lecture = "02"
