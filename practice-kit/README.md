@@ -175,7 +175,7 @@ case × N → submission`. Открыватель — `{id, title, kind}` без
 | Ячейка | Роль (`metadata.practice.role`) | Вид | Источник |
 |---|---|---|---|
 | постановка словами | `discussion` | видимый md | `text/<шаг>.md` + блок `<шаг>.task` |
-| «Что проверивали» | `discussion` | свёрнутый `<details>` | `rubrics/<шаг>.md` (шапка «Критерий \| Что нужно было сделать \| Что не нужно \| Средне») |
+| «Что проверяли» | `discussion` | свёрнутый `<details>` | `rubrics/<шаг>.md` (шапка «Критерий \| Что нужно было сделать \| Что не нужно \| Средне») |
 | перед частью *k* | `discussion` | видимый md | заголовок части (`# %%`-комментарий, `### …`) + блок `<шаг>.n<k>` |
 | часть *k* эталона | `solution` | code, `tags: [solution]`, `metadata.practice.part = k` | `solution/<шаг>.py` между строками `# %%` |
 | «Что получилось» | `discussion` | видимый md `### Что получилось` | блок `<шаг>.discussion` |
@@ -194,13 +194,16 @@ case × N → submission`. Открыватель — `{id, title, kind}` без
   {ok, names, sha256}`; `report.md` — «проверки: 5/5 ok». Падение ассерта → `BuildError("<шаг>: проверка
   <name>: …")`. Ячеек `role: check` в teacher нет; роль `check` в `/4` валидатором допустима, но не
   обязательна.
-- **`{{ref.<id>}}`** → `https://alberelloo.github.io/Design_and_Analysis_of_Experiments-AITH-2027/course-1/
-  l<lecture>/#<slug>`; таблица `[refs.<id>] {lecture, heading}` — `kit/refs.toml` (7 разделов лекции 02:
-  `delta-example`, `delta-between-groups`, `delta-table`, `delta-conditions`, `delta-mistakes`, `ni-test`,
-  `mde`). `heading` — точный текст ATX-заголовка в `lecture.ipynb`; сборка проверяет его наличие
-  (`BuildError`). `slug` — `kit/refs.py::slug()` ≡ `pymdownx.slugs.slugify(case="lower")`. Ссылка — только
-  в прозе: `check_markdown` отвергает `|…[...](http…)` (строка таблицы). В `refs.toml` — только `{lecture,
-  heading}` (закрытая таблица).
+- **`{{ref.<id>}}`** → относительная ссылка на ноутбук лекции в раскладке Teacher-репо:
+  `../../../lectures/<папка лекции>/lecture.ipynb#<заголовок>` (пробелы в пути → `%20`, в фрагменте → `-`;
+  `TEACHER_NB_DEPTH` — глубина от `practices/p1/teacher/`). Таблица `[refs.<id>] {lecture, heading}` —
+  `kit/refs.toml` (7 разделов лекции 02: `delta-example`, `delta-between-groups`, `delta-table`,
+  `delta-conditions`, `delta-mistakes`, `ni-test`, `mde`). `heading` — точный текст ATX-заголовка в
+  `lecture.ipynb`; сборка проверяет его наличие и единственность (`BuildError`). Работает в JupyterLab
+  (прокрутка к заголовку), VS Code и GitHub (открывает ноутбук; на GitHub — Ctrl+F по названию раздела);
+  сайт не публикуется (В-1 пересмотрен: gh-pages = указатель). Ссылка — только в прозе: `check_markdown`
+  отвергает ссылку в строке таблицы; https-ссылок в teacher-тетради нет. В `refs.toml` — только
+  `{lecture, heading}` (закрытая таблица).
 - **`display_data`** (`exec_cell`): в `ns` инъецируется `display(obj)`; `Figure` → `image/png` + `text/plain`
   (backend Agg, ширина PNG ≥ 1200 px — dpi поднимается), `IPython.display.Markdown/HTML` →
   `text/markdown`/`text/html`, прочее → `text/plain`. Фигуры, оставшиеся в `Gcf` после ячейки, тоже
@@ -302,7 +305,7 @@ case × N → submission`. Открыватель — `{id, title, kind}` без
 | `{{entities.<имя>}}` | словарь домена | имя объявлено в `needs` |
 | `{{case.<параметр>}}` | вход кейса (`case.toml`) | только синтаксис; сборка проверяет по реестру (R2) |
 | `{{n.<ключ>}}` | `numbers.json` сборки | ключ объявлен в `NUMBERS` эталонов и проверок каркаса |
-| `{{ref.<id>}}` | `kit/refs.toml` → https-ссылка на раздел лекции сайта (P1-07 §4) | id объявлен в `refs.toml`; заголовок проверяет сборка (ATX-заголовок в `lecture.ipynb`) |
+| `{{ref.<id>}}` | `kit/refs.toml` → относительная ссылка на ноутбук лекции (P1-07 §4) | id объявлен в `refs.toml`; заголовок (ATX, единствен) проверяет сборка по `lecture.ipynb` |
 
 Сборка передаёт реестры параметром: `validate(path, registry={"entities": {...}, "case": {...}, "n": {...}})` —
 тогда указанное пространство имён разрешается только из него.
