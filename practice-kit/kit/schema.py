@@ -66,8 +66,12 @@ TOP_KEYS = frozenset(("schema", "id", "version", "title", "lectures", "hours", "
 PHASE_KEYS = frozenset(("id", "kind", "minutes", "title", "text", "bank", "step"))
 TOP_KEYS_V3 = TOP_KEYS | {"ticket_lecture", "ticket_order", "tickets", "assessment"}
 PHASE_KEYS_V3 = frozenset(("id", "kind", "title", "text", "step"))     # без minutes и bank
-TOP_KEYS_V4 = TOP_KEYS_V3
+# P1-07 §6: `checks_mode = "build"` — проверки шага (`check/<шаг>.py`) исполняются на сборке, а не ячейками
+# в тетради; поле только у /4, отсутствие = прежнее поведение (ячейки role=check остаются в тетради).
+TOP_KEYS_V4 = TOP_KEYS_V3 | {"checks_mode"}
 PHASE_KEYS_V4 = PHASE_KEYS_V3
+CHECKS_MODES = ("cells", "build")
+DEFAULT_CHECKS_MODE = "cells"
 # Порядок билета и разбора предыдущего кейса (ADR 0051 D1). П1 — ticket-first: предыдущего кейса нет.
 TICKET_ORDERS = ("ticket-first", "review-then-ticket", "ticket-then-review")
 TICKET_COUNT = 30                                              # ADR 0051 D4
@@ -89,9 +93,11 @@ CONTEXT_PARTS = ("task", "discussion")   # части шага, которые �
 
 SKELETON_DIR = ROOT / "practice-kit" / "skeletons"
 
-# --- плейсхолдеры: {{entities.*}} → needs (словарь домена), {{case.*}} → вход кейса, {{n.*}} → реестр чисел
+# --- плейсхолдеры: {{entities.*}} → needs (словарь домена), {{case.*}} → вход кейса, {{n.*}} → реестр чисел,
+# {{ref.*}} → id ссылки из kit/refs.toml (P1-07 §4: https-ссылка на раздел лекции сайта)
 PLACEHOLDER_RX = re.compile(r"\{\{([^{}]*)\}\}")
-PLACEHOLDER_OK_RX = re.compile(r"(entities|case|n)\.([A-Za-z_][A-Za-z0-9_]*)")
+PLACEHOLDER_OK_RX = re.compile(r"(entities|case|n|ref)\.([A-Za-z_][A-Za-z0-9_]*)")
+REF_PLACEHOLDER_PREFIX = "ref."
 NUMBER_LITERAL_RX = re.compile(r"[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?")   # формат записи allowed_constants
 
 # --- рубрика: 4–6 критериев × 3 уровня; четыре аспекта обязательны (ADR 0043 D3)

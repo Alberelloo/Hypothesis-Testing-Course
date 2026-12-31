@@ -28,6 +28,7 @@ from collections import namedtuple
 from pathlib import Path
 
 from practice_kit import schema as S
+from practice_kit import refs as R
 
 Issue = namedtuple("Issue", ["path", "reason"])
 
@@ -254,6 +255,10 @@ class _Skeleton:
         expected = S.SCHEMA_V4 if self.v4 else S.SCHEMA_V3 if self.v3 else S.SCHEMA
         if d.get("schema") != expected:
             rep.error(t, f"schema = {d.get('schema')!r}: ожидается {expected!r}")
+        if self.v4:
+            mode = d.get("checks_mode", S.DEFAULT_CHECKS_MODE)
+            if mode not in S.CHECKS_MODES:
+                rep.error(t, f"checks_mode = {mode!r}: допустимы {', '.join(S.CHECKS_MODES)}")
         sid = d.get("id")
         if not isinstance(sid, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", sid):
             rep.error(t, "id — латиница нижнего регистра, цифры и дефисы")
@@ -701,6 +706,12 @@ class _Skeleton:
             for name in st.get("machine_checks", []) if isinstance(st.get("machine_checks"), list) else []:
                 if isinstance(name, str) and name not in idents:
                     self.rep.error(check, f"{where}: машинная проверка {name!r} не описана в check/{check.name}")
+        if self.v4:
+            # P1-07 §3: необязательный разбор шага text/<шаг>-notes.md (свёрнут в <details>); файл может
+            # отсутствовать — тогда ячейки разбора в тетради нет.
+            notes = self.root / "text" / f"{bid}-notes.md"
+            if notes.is_file():
+                self.used[notes.resolve()] = bid
         if kind in ("checkpoint", "case"):
             self._no_stub(st, bid, where, kind)
 
@@ -888,8 +899,9 @@ class _Skeleton:
                     self.rep.error(self.toml, f"context_blocks: {ref!r} — целиком кейс переписывает только блок {whole}; "
                                               f"шаг — как {ref}.task или {ref}.discussion; определения, формулы, условия "
                                               f"применимости и рубрики контекстом не бывают")
-            elif part not in S.CONTEXT_PARTS:
-                self.rep.error(self.toml, f"context_blocks: {ref!r} — часть шага называется task или discussion")
+            elif part not in S.CONTEXT_PARTS and not (self.v4 and re.fullmatch(r"n[1-9]\d*", part)):
+                self.rep.error(self.toml, f"context_blocks: {ref!r} — часть шага называется task или discussion "
+                                          f"(в /4 ещё n<k> — абзац перед частью k эталона, P1-07 §3)")
             elif bid not in self.steps:
                 self.rep.error(self.toml, f"context_blocks: {ref!r} — у блока нет шага")
 
@@ -901,7 +913,7 @@ class _Skeleton:
             label = f"{'строка ' + str(line) + ': ' if line else ''}{where + ': ' if where else ''}"
             if ok is None:
                 self.rep.error(path, f"{label}неизвестный плейсхолдер {{{{{inner}}}}}: допустимы {{{{entities.*}}}}, "
-                                     f"{{{{case.*}}}}, {{{{n.*}}}} с именем [A-Za-z_][A-Za-z0-9_]*", line)
+                                     f"{{{{case.*}}}}, {{{{n.*}}}}, {{{{ref.*}}}} с именем [A-Za-z_][A-Za-z0-9_]*", line)
                 continue
             ns, key = ok.groups()
             if ns in self.registry:
@@ -912,6 +924,16 @@ class _Skeleton:
             elif ns == "n" and key not in self.numbers:
                 self.rep.error(path, f"{label}плейсхолдер {{{{{ns}.{key}}}}} не разрешается из реестра: ключ не объявлен "
                                      f"в NUMBERS эталонов", line)
+            elif ns == "ref":
+                # P1-07 §4: ссылка на раздел лекции сайта — id объявлен в kit/refs.toml; заголовок и slug
+                # проверяет сборка (build.render → refs.resolve: заголовок обязан быть в lecture.ipynb).
+                try:
+                    known_refs = R.load_refs()
+                except Exception as exc:                       # noqa: BLE001 — причина уже в тексте
+                    self.rep.error(path, f"{label}ссылка {{{{ref.{key}}}}} не проверяется: {exc}", line)
+                    known_refs = {}
+                if known_refs and key not in known_refs:
+                    self.rep.error(path, f"{label}ссылка {{{{ref.{key}}}}} не объявлена в kit/refs.toml", line)
             # `case.*` без реестра кейса проверяется на сборке (R2): здесь — только синтаксис.
 
     def _legacy(self, text, path, line=None):

@@ -107,7 +107,8 @@ def test_env127_schema_matches_env08():
     assert S.KINDS_V4 == tuple(env.KINDS_V4) == ("brief", "data", "task", "criteria", "case")
     assert S.STUDENT_KINDS_V4 == tuple(env.STUDENT_KINDS_V4) == ("brief", "data", "task", "criteria")
     assert S.ROLES_V4 == S.ROLES_V3 == ("method", "tool")
-    assert S.TOP_KEYS_V4 == S.TOP_KEYS_V3 and S.PHASE_KEYS_V4 == S.PHASE_KEYS_V3
+    # P1-07: /4 добавляет checks_mode (по умолчанию "cells" — прежнее поведение ячеек check)
+    assert S.TOP_KEYS_V4 == S.TOP_KEYS_V3 | {"checks_mode"} and S.PHASE_KEYS_V4 == S.PHASE_KEYS_V3
     assert S.SOLUTION_FIELD_TITLE == "# Решение" and S.SOLUTION_FIELD_CELLS == 3
 
 

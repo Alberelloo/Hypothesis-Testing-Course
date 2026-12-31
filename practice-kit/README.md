@@ -166,6 +166,52 @@ case × N → submission`. Открыватель — `{id, title, kind}` без
 `hints` вместо `followup`), `tickets.md` (то же для чтения) и
 `assessment.md` (правило оценивания). В манифесте у `skeleton` есть `schema`.
 
+### /4.1. Макет teacher-ноутбука «аналитик в ноутбуке» (P1-07, ADR 0062)
+
+`practice-skeleton/4` (ADR 0058) — студент = 4 открывателя + поле решения (8 ячеек). Teacher П1 (P1-07 §3):
+4 открывателя → преамбула инструментов (`jupyter.source_hidden: true`) → `method`/`tool` → шаги `case`.
+Каждый шаг собирается из блока:
+
+| Ячейка | Роль (`metadata.practice.role`) | Вид | Источник |
+|---|---|---|---|
+| постановка словами | `discussion` | видимый md | `text/<шаг>.md` + блок `<шаг>.task` |
+| «Что проверивали» | `discussion` | свёрнутый `<details>` | `rubrics/<шаг>.md` (шапка «Критерий \| Что нужно было сделать \| Что не нужно \| Средне») |
+| перед частью *k* | `discussion` | видимый md | заголовок части (`# %%`-комментарий, `### …`) + блок `<шаг>.n<k>` |
+| часть *k* эталона | `solution` | code, `tags: [solution]`, `metadata.practice.part = k` | `solution/<шаг>.py` между строками `# %%` |
+| «Что получилось» | `discussion` | видимый md `### Что получилось` | блок `<шаг>.discussion` |
+| «Разбор» | `discussion` | свёрнутый `<details>` `Разбор: где ошибаются и почему` | `text/<шаг>-notes.md` (файл необязателен) |
+
+- **`# %%`** — процент-конвенция Jupyter/VS Code: `solution/<шаг>.py` режется по строкам `# %%`; текст после
+  маркера — заголовок части. Код до первого маркера — первая часть без заголовка. Пустые части отбрасываются.
+  Перед частью *k* — блок `<шаг>.n<k>` из `templates.toml` → `blocks.json` → `skeleton.context_blocks`
+  (1–3 предложения рассуждения; нет или пуст — md-ячейки нет). В `context_blocks` часть `n<k>` допустима
+  только у `/4`.
+- **`-notes.md`** — `text/<шаг>-notes.md`: типичная ошибка, почему привлекательна, что было бы, следующий
+  шаг (без чисел). Файл необязателен: нет — ячейки `<details>Разбор</details>` нет; есть — валидатор считает
+  его использованным (он не «посторонний файл»).
+- **`checks_mode = "build"`** (поле `/4`, по умолчанию `"cells"` = прежнее поведение П2–П7). `check/<шаг>.py`
+  исполняется на сборке после ячеек шага в том же `ns`, в тетрадь не попадает; `manifest.checks[<шаг>] =
+  {ok, names, sha256}`; `report.md` — «проверки: 5/5 ok». Падение ассерта → `BuildError("<шаг>: проверка
+  <name>: …")`. Ячеек `role: check` в teacher нет; роль `check` в `/4` валидатором допустима, но не
+  обязательна.
+- **`{{ref.<id>}}`** → `https://alberelloo.github.io/Design_and_Analysis_of_Experiments-AITH-2027/course-1/
+  l<lecture>/#<slug>`; таблица `[refs.<id>] {lecture, heading}` — `kit/refs.toml` (7 разделов лекции 02:
+  `delta-example`, `delta-between-groups`, `delta-table`, `delta-conditions`, `delta-mistakes`, `ni-test`,
+  `mde`). `heading` — точный текст ATX-заголовка в `lecture.ipynb`; сборка проверяет его наличие
+  (`BuildError`). `slug` — `kit/refs.py::slug()` ≡ `pymdownx.slugs.slugify(case="lower")`. Ссылка — только
+  в прозе: `check_markdown` отвергает `|…[...](http…)` (строка таблицы). В `refs.toml` — только `{lecture,
+  heading}` (закрытая таблица).
+- **`display_data`** (`exec_cell`): в `ns` инъецируется `display(obj)`; `Figure` → `image/png` + `text/plain`
+  (backend Agg, ширина PNG ≥ 1200 px — dpi поднимается), `IPython.display.Markdown/HTML` →
+  `text/markdown`/`text/html`, прочее → `text/plain`. Фигуры, оставшиеся в `Gcf` после ячейки, тоже
+  отдаются `display_data` и закрываются. Порядок выводов — порядок печати/`display`; без `display` — прежний
+  `stderr → stdout → execute_result`.
+- **`validate.py`**: `checks_mode` только у `/4` (`cells|build`); `context_blocks` — `<шаг>.n<k>`;
+  необязательный `text/<шаг>-notes.md`; `{{ref.*}}` — id объявлен в `refs.toml`; у `/4` можно не иметь
+  блоков `n<k>` (пустые допустимы).
+- **`env/practice.py`**: `metadata.practice.part = k` — целое ≥ 1 и только у solution-ячейки; student-версия
+  не изменилась (8 ячеек).
+
 **Правило перегенерации.** После любого изменения `case.toml`, `domain.toml`, `skeleton.toml`, `llm/templates.toml`,
 `kit/enrich.py` или `kit/prompt.md` повторите `compose`: сборка сверяет хеши и останавливается с `BuildError`,
 если `blocks.json` устарел.
@@ -256,6 +302,7 @@ case × N → submission`. Открыватель — `{id, title, kind}` без
 | `{{entities.<имя>}}` | словарь домена | имя объявлено в `needs` |
 | `{{case.<параметр>}}` | вход кейса (`case.toml`) | только синтаксис; сборка проверяет по реестру (R2) |
 | `{{n.<ключ>}}` | `numbers.json` сборки | ключ объявлен в `NUMBERS` эталонов и проверок каркаса |
+| `{{ref.<id>}}` | `kit/refs.toml` → https-ссылка на раздел лекции сайта (P1-07 §4) | id объявлен в `refs.toml`; заголовок проверяет сборка (ATX-заголовок в `lecture.ipynb`) |
 
 Сборка передаёт реестры параметром: `validate(path, registry={"entities": {...}, "case": {...}, "n": {...}})` —
 тогда указанное пространство имён разрешается только из него.

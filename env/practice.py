@@ -499,6 +499,14 @@ def _analyze_practice_v4(nb):
             removed.append(i)
             continue
         role = _eff_role_v4(cell, p.get('role') if isinstance(p, dict) else None)
+        # P1-07 §3: эталон шага режется на части `# %%`; `metadata.practice.part = k` — номер части (>= 1)
+        # и только у solution-ячейки. Проверка (role check) в /4 допустима, но не обязательна.
+        part = p.get('part') if isinstance(p, dict) else None
+        if part is not None:
+            if role != 'solution':
+                raise BuildError(f'metadata.practice.part только у solution-ячейки, а роль {role!r}', cell=i)
+            if not isinstance(part, int) or isinstance(part, bool) or part < 1:
+                raise BuildError(f'metadata.practice.part {part!r} — целое >= 1 (номер части эталона)', cell=i)
         cell_phase[i] = current or 'student'
         cell_prole[i] = role
         if role in _V4_TEACHER_ROLES:

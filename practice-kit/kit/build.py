@@ -19,6 +19,7 @@
 """
 import argparse
 import ast
+import base64
 import contextlib
 import hashlib
 import io
@@ -36,6 +37,7 @@ from . import dgp as DGP
 from . import dgp_prepay as DGP_PREPAY
 from . import enrich
 from . import schema as S
+from . import refs as R
 from .validate import NUMBERS_MISSING, NumbersError, numbers_keys, numbers_problem, validate
 
 KIT = S.ROOT / "practice-kit"
@@ -380,10 +382,80 @@ def _repr(value):
     return repr(value)
 
 
+def _mpl_agg():
+    """matplotlib → Agg (P1-07 §6): фигуры собираются после ячейки, без GUI. Нет matplotlib — None."""
+    try:
+        import matplotlib
+    except Exception:                     # noqa: BLE001 — matplotlib не установлен: фигур нет
+        return None
+    try:
+        if str(matplotlib.get_backend()).lower() != "agg":
+            matplotlib.use("Agg", force=True)
+    except Exception:                     # noqa: BLE001 — backend уже зафиксирован: работаем как есть
+        pass
+    return matplotlib
+
+
+def _mpl_figures():
+    """Открытые фигуры matplotlib в порядке Gcf — как inline-backend ноутбука после ячейки."""
+    try:
+        from matplotlib._pylab_helpers import Gcf
+    except Exception:                     # noqa: BLE001
+        try:
+            from matplotlib._pylab_states import Gcf      # имя из P1-07 §6 (в matplotlib 3.10 — _pylab_helpers)
+        except Exception:                 # noqa: BLE001
+            return []
+    managers = getattr(Gcf, "get_all_fig_managers", None)
+    return [m.canvas.figure for m in managers()] if callable(managers) else []
+
+
+def _figure_png(fig):
+    """PNG фигуры (base64): ширина не меньше 1200 px — dpi поднимается, если фигура уже (P1-07 I6)."""
+    width = float(fig.get_figwidth())
+    dpi = float(fig.get_dpi())
+    if width > 0 and width * dpi < 1200:
+        dpi = math.ceil(1200.0 / width)
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=dpi)
+    return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def _close_figure(fig):
+    try:
+        import matplotlib.pyplot as plt
+        plt.close(fig)
+    except Exception:                     # noqa: BLE001 — закрытие не должно ронять ячейку
+        pass
+
+
+def _display_data(obj):
+    """display(obj) → data вывода ноутбука: Figure → PNG, Markdown/HTML → свой MIME, прочее → text/plain."""
+    if obj is None:
+        return None
+    cls = type(obj)
+    if cls.__name__ == "Figure" and str(cls.__module__).startswith("matplotlib"):
+        data = {"image/png": _figure_png(obj), "text/plain": repr(obj)}
+        _close_figure(obj)               # явный display не должен повториться сбором Gcf после ячейки
+        return data
+    try:
+        from IPython.display import HTML, Markdown
+    except Exception:                     # noqa: BLE001 — IPython нет: только text/plain
+        HTML = Markdown = None
+    if Markdown is not None and isinstance(obj, Markdown):
+        return {"text/markdown": str(obj.data)}
+    if HTML is not None and isinstance(obj, HTML):
+        return {"text/html": str(obj.data)}
+    return {"text/plain": _repr(obj)}
+
+
 def exec_cell(ns, source, cell_id):
     """Исполняет код ячейки как ноутбук: последний оператор-выражение → результат. Возвращает outputs.
 
     Печать и результат — выводы ячейки; stderr уходит выводом `stderr` (как в ноутбуке), исключение — наверх.
+    P1-07 §6: в `ns` инъецируется `display(obj)`; `display(Figure)` и фигуры matplotlib, оставшиеся открытыми
+    после ячейки (Gcf, backend Agg), → `display_data {image/png, text/plain}`; `IPython.display.Markdown/HTML` →
+    `text/markdown | text/html`. Порядок выводов — порядок печати и display; без display выводы прежние
+    (stderr → stdout → execute_result), поэтому байты П2–П7 не меняются.
     """
     ns.setdefault("_CELL", {"id": None})["id"] = cell_id
     tree = ast.parse(source)
@@ -392,15 +464,54 @@ def exec_cell(ns, source, cell_id):
         last = ast.Expression(tree.body.pop().value)
     out, err = io.StringIO(), io.StringIO()
     result = None
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+    shown = []                   # stream/display_data в порядке появления
+    out_pos = err_pos = 0
+
+    def flush(data=None):
+        nonlocal out_pos, err_pos
+        text = err.getvalue()[err_pos:]
+        if text:
+            shown.append({"output_type": "stream", "name": "stderr", "text": text})
+            err_pos += len(text)
+        text = out.getvalue()[out_pos:]
+        if text:
+            shown.append({"output_type": "stream", "name": "stdout", "text": text})
+            out_pos += len(text)
+        if data is not None:
+            shown.append({"output_type": "display_data", "data": data, "metadata": {}})
+
+    def display(*objs):
+        for obj in objs:
+            data = _display_data(obj)
+            if data is not None:
+                flush(data)
+
+    ns["display"] = display
+    _mpl_agg()
+    import warnings
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), warnings.catch_warnings():
+        # Agg-показ фигуры: plt.show() в неинтерактивном backend — не ошибка и не вывод ячейки
+        warnings.filterwarnings("ignore", message=r".*non-interactive.*")
         exec(compile(tree, f"<{cell_id}>", "exec"), ns)
         if last is not None:
             result = _repr(eval(compile(last, f"<{cell_id}>", "eval"), ns))
-    outputs = []
-    if err.getvalue():
-        outputs.append({"output_type": "stream", "name": "stderr", "text": err.getvalue()})
-    if out.getvalue():
-        outputs.append({"output_type": "stream", "name": "stdout", "text": out.getvalue()})
+    # фигуры, оставшиеся открытыми после ячейки (plt.plot / plt.show) — как inline-backend ноутбука
+    for fig in _mpl_figures():
+        data = _display_data(fig)
+        if data is not None:
+            flush(data)
+    if not shown:
+        outputs = []
+        if err.getvalue():
+            outputs.append({"output_type": "stream", "name": "stderr", "text": err.getvalue()})
+        if out.getvalue():
+            outputs.append({"output_type": "stream", "name": "stdout", "text": out.getvalue()})
+    else:
+        outputs = shown
+        if err.getvalue()[err_pos:]:
+            outputs.append({"output_type": "stream", "name": "stderr", "text": err.getvalue()[err_pos:]})
+        if out.getvalue()[out_pos:]:
+            outputs.append({"output_type": "stream", "name": "stdout", "text": out.getvalue()[out_pos:]})
     if result is not None:
         outputs.append({"output_type": "execute_result", "execution_count": None, "data": {"text/plain": result},
                         "metadata": {}})
@@ -578,12 +689,46 @@ def _assemble_v3(ctx, blocks):
     return cells
 
 
-def _assemble_v4(ctx, blocks):
-    """Ячейки practice-skeleton/4 (ADR 0058).
+PART_MARK_RX = re.compile(r"^\s*#\s*%%(.*)$")
 
-    Первые четыре открывателя — общие для студента и учителя (brief → data → task → criteria):
-    короткие markdown-ячейки без кода. Дальше teacher-only: преамбула инструментов и реестра,
-    справочник и инструменты (method/tool), затем case × N с эталоном, проверкой, рубрикой модуля и разбором.
+
+def _split_solution(source):
+    """Эталон шага → части по строкам `# %%`: `[(заголовок части | None, код части), …]`.
+
+    `# %%` — процент-конвенция Jupyter/VS Code; текст после маркера — заголовок части (P1-07 §3).
+    Код до первого маркера — первая часть без заголовка. Пустые части отбрасываются.
+    """
+    parts, heading, buf, seen = [], None, [], False
+    for line in source.split("\n"):
+        m = PART_MARK_RX.match(line)
+        if m:
+            if seen or any(x.strip() for x in buf):
+                parts.append((heading, "\n".join(buf).strip("\n")))
+            heading, buf, seen = (m.group(1).strip() or None), [], True
+        else:
+            buf.append(line)
+    if seen or any(x.strip() for x in buf):
+        parts.append((heading, "\n".join(buf).strip("\n")))
+    return [(h, code) for h, code in parts if code.strip()]
+
+
+def _assemble_v4(ctx, blocks):
+    """Ячейки practice-skeleton/4: «аналитик в ноутбуке» (P1-07 §3, I1).
+
+    Четыре общих открывателя — brief → data → task → criteria (студент = они + поле решения).
+    Дальше teacher-only: преамбула инструментов и реестра (jupyter.source_hidden), справочник и инструменты
+    (method/tool), затем шаги-кейсы. Каждый шаг — блок:
+
+        discussion (постановка: text/<шаг>.md + <шаг>.task)
+        discussion (<details>Что проверивали: rubrics/<шаг>.md)
+        для каждой части k эталона (solution/<шаг>.py по `# %%`):
+            discussion (заголовок части + <шаг>.n<k> из templates, если непусто)
+            solution (код части, metadata.practice.part = k)
+        discussion (что получилось: <шаг>.discussion)
+        discussion (<details>Разбор: где ошибаются и почему: text/<шаг>-notes.md, если файл есть)
+
+    Проверок `check/<шаг>.py` в тетради нет (checks_mode = "build": они исполняются на сборке, §6).
+    Все ячейки шага несут metadata.practice.id = id шага — по нему сборщик исполняет проверку шага.
     """
     skel, skel_dir = ctx["skel"], ctx["skel_dir"]
     cells = []
@@ -604,15 +749,6 @@ def _assemble_v4(ctx, blocks):
     def read(ref):
         return (skel_dir / ref).read_text(encoding="utf-8")
 
-    def rubric(block):
-        text = read(block["step"]["rubric"])
-        md(f'<details>\n<summary>Рубрика модуля</summary>\n\n{text.strip()}\n\n</details>', {"role": "discussion"})
-
-    def step_files(block):
-        solution = _strip_docstring(read(block["step"]["solution"]))
-        check = _strip_docstring(read(block["step"]["check"]))
-        return solution, check
-
     preamble_done = False
     for block in skel["block"]:
         if "kind" in block:
@@ -622,21 +758,35 @@ def _assemble_v4(ctx, blocks):
             if kind in S.STUDENT_KINDS_V4:
                 md(text, meta)
             elif kind == "case":
-                task_llm = blocks.get(f"{block['id']}.task", "")
-                md(f"{text}\n\n{task_llm}".strip(), meta)
-                solution, check = step_files(block)
-                code(f"# @title Решение (нажмите, чтобы раскрыть)\n{solution}", {"role": "solution"},
-                     {"tags": ["solution"], "cellView": "form", "jupyter": {"source_hidden": True}})
-                code(check, {"role": "check"}, {"tags": ["check"]})
-                rubric(block)
-                md(f'<details>\n<summary>Разбор</summary>\n\n{blocks.get(block["id"] + ".discussion", "")}\n\n</details>',
-                   {"role": "discussion"})
+                step = block["id"]
+                base = {"role": "discussion", "id": step}
+                task_llm = blocks.get(f"{step}.task", "").strip()
+                md(f"{text}\n\n{task_llm}".strip(), {**base, "title": block["title"]})
+                rubric_text = read(block["step"]["rubric"]).strip()
+                md(f'<details>\n<summary>Что проверивали</summary>\n\n{rubric_text}\n\n</details>', dict(base))
+                solution = _strip_docstring(read(block["step"]["solution"]))
+                for k, (heading, part_src) in enumerate(_split_solution(solution), 1):
+                    lead = blocks.get(f"{step}.n{k}", "").strip()
+                    chunks = ([f"### {heading}"] if heading else []) + ([lead] if lead else [])
+                    if chunks:
+                        md("\n\n".join(chunks), dict(base))
+                    code(part_src, {**base, "role": "solution", "part": k}, {"tags": ["solution"]})
+                discussion = blocks.get(f"{step}.discussion", "").strip()
+                if discussion:
+                    md(f"### Что получилось\n\n{discussion}", dict(base))
+                notes = skel_dir / "text" / f"{step}-notes.md"
+                if notes.is_file():
+                    notes_text = notes.read_text(encoding="utf-8").strip()
+                    if notes_text:
+                        md(f'<details>\n<summary>Разбор: где ошибаются и почему</summary>\n\n{notes_text}\n\n</details>',
+                           dict(base))
             else:
                 raise BuildError(f"блок {block['id']!r}: kind {kind!r} вне {S.KINDS_V4}")
         elif block.get("role") in ("method", "tool"):
             if not preamble_done:
                 tools = _preamble_tools(ctx)
-                code(PREAMBLE_HEAD + tools.strip("\n") + PREAMBLE_TAIL, {"role": "tool"}, {"tags": ["tool"]})
+                code(PREAMBLE_HEAD + tools.strip("\n") + PREAMBLE_TAIL, {"role": "tool"},
+                     {"tags": ["tool"], "jupyter": {"source_hidden": True}})
                 preamble_done = True
             role = block["role"]
             md(read(block["text"]).strip(), {"id": block["id"], "role": role, "title": block["title"]},
@@ -700,9 +850,12 @@ def render_values(rows, entities, case, blocks):
 def render(text, values, where):
     def sub(m):
         name = m.group(1).strip()
-        if name not in values:
-            raise BuildError(f"{where}: плейсхолдер {{{{{name}}}}} не разрешается (entities / case / n)")
-        return values[name]
+        if name in values:
+            return values[name]
+        if name.startswith(S.REF_PLACEHOLDER_PREFIX):
+            # P1-07 §4: {{ref.<id>}} → https-ссылка на раздел лекции сайта; заголовок проверяется по ноутбуку
+            return R.resolve(name[len(S.REF_PLACEHOLDER_PREFIX):], where=where)
+        raise BuildError(f"{where}: плейсхолдер {{{{{name}}}}} не разрешается (entities / case / n / ref)")
     for _ in range(6):   # легенда кейса сама содержит имена домена: подставляем до полного разрешения
         if "{{" not in text:
             break
@@ -713,12 +866,23 @@ def render(text, values, where):
     return text
 
 
+TABLE_LINK_RX = re.compile(r"\[[^\]]*\]\(https?://")
+
+
 def check_markdown(cells, rows, allowed):
-    """ENV-135 и текстовые детекторы: по всем markdown-ячейкам собранного ноутбука."""
+    """ENV-135 и текстовые детекторы: по всем markdown-ячейкам собранного ноутбука.
+
+    P1-07 §4: ссылка внутри строки таблицы (|…[...](<url>)) — BuildError: переходы встраиваются в прозу.
+    URL, порождённые резолвером {{ref.*}}, — не сетевое обращение: перед детектором они маскируются.
+    """
     known = set()
     for row in rows.values():
         known.update(float(v) for _tok, v, _sig, _line in _tokens(str(row["text"])) if isinstance(v, (int, float)))
     known.update(float(c) for c in allowed)
+    try:
+        ref_urls = R.candidate_urls()
+    except Exception:                     # noqa: BLE001 — refs.toml нет/битый: маскировать нечего
+        ref_urls = frozenset()
     for cell in cells:
         if cell["cell_type"] != "markdown":
             continue
@@ -726,7 +890,14 @@ def check_markdown(cells, rows, allowed):
         where = cell["id"]
         if "{{" in text or "}}" in text:
             raise BuildError(f"{where}: остался плейсхолдер", cell=cell["id"])
-        enrich.check_text(text, where)
+        for line_no, line in enumerate(text.split("\n"), 1):
+            if line.lstrip().startswith("|") and TABLE_LINK_RX.search(line):
+                raise BuildError(f"{where}: ссылка внутри строки таблицы (строка {line_no}) — ссылки только в прозе "
+                                 f"(P1-07 §4)", cell=cell["id"])
+        clean = text
+        for ref_url in sorted(ref_urls, key=len, reverse=True):
+            clean = clean.replace(ref_url, "")
+        enrich.check_text(clean, where)
         for tok, value, sig, line in _tokens(text):
             if sig >= 2 and not any(_same(value, k) for k in known):
                 raise BuildError(f"{where}: число {tok!r} (строка {line}) вне реестра чисел и allowed_constants "
@@ -769,6 +940,10 @@ def report_markdown(mf, gen, stab, plan, checks):
                      [f"| {r['id']} | {r['metric']} | {r['value']:.6g} | [{r['lo']:g}; {r['hi']:g}] | "
                       f"{'ок' if r['ok'] else 'ПРОВАЛ'} |" for r in gen["requires"]])
     step_checks = "\n".join(f"- **{step}**: " + ", ".join(f"`{name}` — ок" for name in names) for step, names in checks.items())
+    if "checks" in mf:      # checks_mode = "build": проверки исполнены на сборке (P1-07 §6)
+        records = mf["checks"]
+        ok = sum(1 for rec in records.values() if rec.get("ok"))
+        step_checks = f"проверки: {ok}/{len(records)} ok\n\n{step_checks}"
     return f"""# Отчёт о сборке: {mf["case"]["id"]} (версия {mf["case"]["version"]})
 
 Комплект собран из каркаса `{mf["skeleton"]["id"]}` (версия {mf["skeleton"]["version"]}), кейса и домена
@@ -802,6 +977,32 @@ def report_markdown(mf, gen, stab, plan, checks):
 
 Ревьюёр: {mf["review"]["reviewer"]}. Числа тетради — в `numbers.md`; рубрики шагов — в `rubrics.md`.
 """
+
+
+# ---------------------------------------------------------------- проверки шага на сборке
+def _build_step_check(skel_dir, step, ns, names):
+    """P1-07 §6: `check/<шаг>.py` исполняется на сборке после ячеек шага, в том же `ns`, без записи в тетрадь.
+
+    Падение ассерта → `BuildError("<шаг>: проверка <name>: …")`, где `<name>` — имя машинной проверки из
+    сообщения ассерта (`"<name>: …"`). Возвращает sha256 файла check для `manifest.checks`.
+    """
+    path = skel_dir / "check" / f"{step}.py"
+    source = _strip_docstring(path.read_text(encoding="utf-8"))
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            exec(compile(source, f"<check {step}>", "exec"), ns)
+    except AssertionError as exc:
+        message = str(exc) or "assert без сообщения"
+        name = message.split(":", 1)[0].strip()
+        if name in names:
+            detail = message.split(":", 1)[1].strip() if ":" in message else message
+            raise BuildError(f"{step}: проверка {name}: {detail}")
+        raise BuildError(f"{step}: проверка: {message}")
+    except BuildError:
+        raise
+    except Exception as exc:                  # noqa: BLE001 — проверка упала не на ассерте: комплект не собран
+        raise BuildError(f"{step}: проверка упала: {type(exc).__name__}: {exc}")
+    return _sha(path.read_bytes())
 
 
 # ---------------------------------------------------------------- главная функция
@@ -854,6 +1055,9 @@ def build(case_ref, out=None, reviewer="", seed=None):
     # ---- код: ячейки и исполнение
     ctx = {"skel": skel, "skel_dir": inp["skel_dir"], "domain": domain, "case": case}
     cells = assemble(ctx, blocks)
+    checks_mode = (skel.get("checks_mode", S.DEFAULT_CHECKS_MODE)
+                   if skel.get("schema") == S.SCHEMA_V4 else S.DEFAULT_CHECKS_MODE)
+    build_checks = checks_mode == "build"
     out_dir = Path(out).resolve() if out else OUT_ROOT / f"{case['id']}@{case['version']}"
     work = out_dir / "data"
     work.mkdir(parents=True, exist_ok=True)
@@ -862,11 +1066,31 @@ def build(case_ref, out=None, reviewer="", seed=None):
     _write(work / "truth.json", _dump_json(gen["truth"]))
     _write(work / "plan.json", _dump_json(plan))
     cwd, ns, count, checks = os.getcwd(), {"__name__": "__main__"}, 0, {}
+    check_records = {}
     os.chdir(out_dir)   # относительные пути `data/…` в ячейках — как в каталоге комплекта
     try:
         with _canonical_options():   # опции процесса — как во свежем интерпретаторе, как у CLI-сборки
+            current = None
+
+            def finish_step(step):
+                """checks_mode = "build": check/<шаг>.py — после ячеек шага, в том же ns (P1-07 §6)."""
+                names = list(skel_next_step(skel, step)["step"]["machine_checks"])
+                sha = _build_step_check(inp["skel_dir"], step, ns, names)
+                check_records[step] = {"ok": True, "names": names, "sha256": sha}
+                checks[step] = names
+
             for cell in cells:
+                step = None
+                if build_checks:
+                    p = (cell.get("metadata") or {}).get("practice") or {}
+                    if p.get("id") in declared:
+                        step = p.get("id")
+                    if current is not None and step != current:
+                        finish_step(current)
+                        current = None
                 if cell["cell_type"] != "code":
+                    if step is not None:
+                        current = step
                     continue
                 count += 1
                 try:
@@ -879,6 +1103,10 @@ def build(case_ref, out=None, reviewer="", seed=None):
                 for out_item in cell["outputs"]:
                     if out_item["output_type"] == "execute_result":
                         out_item["execution_count"] = count
+                if step is not None:
+                    current = step
+            if build_checks and current is not None:
+                finish_step(current)
     finally:
         os.chdir(cwd)
     published = {key: (num, num["cell"]) for key, num in ns["REGISTRY"].items()}
@@ -888,9 +1116,17 @@ def build(case_ref, out=None, reviewer="", seed=None):
         by_cell.setdefault(cell_id, set()).add(key)
     solution_cells = {c["source"]: c["id"] for c in cells if c["cell_type"] == "code"}
     for step, keys in declared.items():
-        src = _strip_docstring((inp["skel_dir"] / "solution" / f"{step}.py").read_text(encoding="utf-8"))
-        cell_id = next((cid for source, cid in solution_cells.items() if source.endswith(src)), None)
-        got = by_cell.get(cell_id, set())
+        if build_checks:
+            # эталон шага — несколько ячеек-частей (`# %%`): ключи NUMBERS собираются по всем его solution-ячейкам
+            got = set()
+            for c in cells:
+                p = (c.get("metadata") or {}).get("practice") or {}
+                if c["cell_type"] == "code" and p.get("id") == step and p.get("role") == "solution":
+                    got |= by_cell.get(c["id"], set())
+        else:
+            src = _strip_docstring((inp["skel_dir"] / "solution" / f"{step}.py").read_text(encoding="utf-8"))
+            cell_id = next((cid for source, cid in solution_cells.items() if source.endswith(src)), None)
+            got = by_cell.get(cell_id, set())
         if got != set(keys):
             raise BuildError(f"эталон {step}: в реестре {sorted(got)}, объявлено NUMBERS {sorted(keys)}")
         checks[step] = list(skel_next_step(skel, step)["step"]["machine_checks"])
@@ -981,6 +1217,8 @@ def build(case_ref, out=None, reviewer="", seed=None):
         "llm": llm["manifest"],
         "review": {"reviewer": reviewer},
     }
+    if build_checks:
+        manifest["checks"] = check_records
     _write(out_dir / "manifest.json", _dump_json(manifest))
     _write(out_dir / "report.md", report_markdown(manifest, gen, stab, plan, checks))
     return {"out": out_dir, "seed": seed, "cells": len(cells), "numbers": len(number_list), "manifest": manifest}
