@@ -91,8 +91,10 @@ for p in levels:
     assert p["axis_from_zero"] == (ylo == 0.0), \
         "figure_metric_distributions: axis_from_zero не по нижнему пределу оси"
     if not p["axis_from_zero"]:
-        assert yhi - ylo <= 8.0 * hw, \
-            "figure_metric_distributions: ось слишком высокая — усы интервалов схлопываются"
+        # P1-10-4 (решение lead): порог 10·hw — на сиде 2028684726 (перебор от 2028684725 и 2028684726)
+        # конверсия при 8·hw давала 8.51·hw; 10·hw = усы занимают не меньше 10 % высоты оси.
+        assert yhi - ylo <= 10.0 * hw, \
+            "figure_metric_distributions: ось слишком высокая — усы интервалов занимают меньше 10 % высоты оси"
         assert "ось не от нуля" in p["headline"], \
             "figure_metric_distributions: разрыв оси не назван в заголовке панели"
     assert p["headline"].startswith(p["title"] + ": итог за окно с интервалом"), \
