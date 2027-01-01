@@ -241,7 +241,7 @@ def test_l02_01b_03_registries_and_guards():
         assert a['visible_sha256'] == vis
         assert a['slides_sha256'] == pr['reading']['lectures']['l02']['slides_sha256']
     expected_nc = {k: v for k, v in old_pr['numcheck_before']['02'].items()
-                   if k not in ('PPGmHecq2ujp', 'OUs12ravYdAN', 'vis30-02-t-0TbNDT6sd4LV', 'vis30-02-t-c102', 'vis30-02-t-c110')}
+                   if k not in ('PPGmHecq2ujp', 'OUs12ravYdAN', 'vis30-02-t-0TbNDT6sd4LV', 'vis30-02-t-c102', 'vis30-02-t-c110', '0TbNDT6sd4LV', 'c102', 'iLnluVA0693_', 'c110')}
     assert pr['numcheck_before']['02'] == expected_nc
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert r'^tests/l0201_registry\.json$' in env01 and r'^tests/test_L02_01.*\.py$' in env01

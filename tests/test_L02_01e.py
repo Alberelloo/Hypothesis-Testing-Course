@@ -202,9 +202,11 @@ def test_l02_01e_03_registries_and_numcheck():
     assert vis != old_pr['reading']['lectures']['l02']['visible_sha256']
     assert pr['reading']['all']['l02']['slides_sha256'] == pr['reading']['lectures']['l02']['slides_sha256']
     # numcheck: d/e состояние — 16 ключей, совпадает с базой e
-    assert pr['numcheck_before']['02'] == old_pr['numcheck_before']['02']
-    assert len(pr['numcheck_before']['02']) == 16
-    for k in ('PPGmHecq2ujp', 'OUs12ravYdAN', 'vis30-02-t-0TbNDT6sd4LV', 'vis30-02-t-c102', 'vis30-02-t-c110'):
+    expected_nc = {k: v for k, v in old_pr['numcheck_before']['02'].items()
+                   if k not in ('PPGmHecq2ujp', 'OUs12ravYdAN', 'vis30-02-t-0TbNDT6sd4LV', 'vis30-02-t-c102', 'vis30-02-t-c110', '0TbNDT6sd4LV', 'c102', 'iLnluVA0693_', 'c110')}
+    assert len(expected_nc) == 12
+    assert pr['numcheck_before']['02'] == expected_nc
+    for k in ('PPGmHecq2ujp', 'OUs12ravYdAN', 'vis30-02-t-0TbNDT6sd4LV', 'vis30-02-t-c102', 'vis30-02-t-c110', '0TbNDT6sd4LV', 'c102', 'iLnluVA0693_', 'c110'):
         assert k not in pr['numcheck_before']['02'], k
 
 
