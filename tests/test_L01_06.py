@@ -156,6 +156,23 @@ def test_l0106_02_naive_plots_and_efr():
     assert 'проверять, а не предполагать' in _paras(s22)[1]
 
 
+def test_l0106_02_legacy_l0104_guards():
+    """L01-04 §8.5: сохраняющиеся проверки наивного блока/ввода к графикам не удалены."""
+    cells = _nb()['cells']
+    all_text = '\n'.join(_src(c) for c in cells)
+    s = _src(_by_id(cells, 'l01-04-plots-intro'))
+    for w in ('отдельно', '$B$', '$n$'):
+        assert w in s, w
+    s = _src(_by_id(cells, 'l01-04-naive-limits'))
+    for w in ('Экстремальные статистики', 'Тяжёлые хвосты', 'Зависимые данные'):
+        assert w in s, w
+    for bad in ('(см. код ниже)', 'Проверим первый пункт', '0.632', '63%'):
+        assert bad not in s, bad
+    assert 'Если доступна аналитическая формула' not in all_text
+    assert not any('bootstrap_maxima' in _src(c) or 'max* = max' in _src(c)
+                   for c in cells if c['cell_type'] == 'code')
+
+
 # ---------------------------------------------------------------- INV-03
 
 def test_l0106_03_bootstrap_t_and_double():
@@ -204,6 +221,55 @@ def test_l0106_03_bootstrap_t_and_double():
         assert bad not in s, bad
     for tok in _decimal_tokens(s):
         assert numcheck.confirm(tok, [code], ('id', 'neg', 'abs')), tok
+
+
+def test_l0106_03_legacy_l0104_t_paired_wild_guards():
+    """L01-04 §8.5: t-код [26], парный/регрессия и дикое покрытие сохраняют старые проверки."""
+    cells = _nb()['cells']
+    tcode = _by_id(cells, 'JTHQL7SAxONi')
+    s = _src(tcode)
+    block = s[s.index('stats_text = ('):s.index('plt.annotate(stats_text')]
+    for fld in ('sample_mean', 'std_error_analytical', 'ci_lower', 'ci_upper'):
+        assert f'{fld}:.2f' in block, fld
+    assert ':.1f' not in block
+    for w in ('$t^*$', '$N(0,1)$', 'Квантили $t^*$'):
+        assert w in s, w
+    assert 'np.random.seed(42)' in s and 'B = 10000' in s
+    out_t = _outputs_text(tcode)
+    for w in ('90.39', '89.15', '91.58'):
+        assert w in out_t, w
+
+    s = _src(_by_id(cells, 'lExc3hfhfP7J'))
+    for bad in ('в следующем разделе', 'бутстреп остатков', 'перемешивает', 'Некоторые исходные пары'):
+        assert bad not in s, bad
+    reg = _by_id(cells, 'v3-01-regboot')
+    s = _src(reg)
+    assert s.startswith('**Что показывает вывод.** ')
+    for w in ('1.97', '1.93', '2.00', 'накрывает истинное значение'):
+        assert w in s, w
+    for bad in ('Ошибки здесь одинаковы', 'Ниже ошибки станут'):
+        assert bad not in s, bad
+    for tok in _decimal_tokens(s):
+        assert numcheck.confirm(tok, [_by_id(cells, '1sHUYctqGG6B')], ('id', 'pct')), tok
+
+    wv = _src(_by_id(cells, 'l01-04-wild-verdict'))
+    assert wv.startswith('**Что показывает вывод.** ')
+    assert 'аналитический интервал заметно уже' in wv
+    assert 'покрытие' in wv and 'парный и дикий бутстреп' in wv
+    assert 'бутстреп остатков' not in wv.lower()
+    wc = _by_id(cells, 'l01-04-wild-coverage')
+    s = _src(wc)
+    assert 'Бутстреп остатков' not in s and 'residual' not in s
+    for w in ("'OLS, аналитический'", "'Парный бутстреп'", "'Дикий бутстреп'", 'Дикий минус парный'):
+        assert w in s, w
+    wcv = _src(_by_id(cells, 'l01-04-wild-coverage-verdict'))
+    for tok in _decimal_tokens(wcv):
+        assert numcheck.confirm(tok, [wc], ('id', 'neg', 'abs')), tok
+    assert 'бутстреп остатков' not in wcv.lower() and 'residual' not in wcv
+    out = _outputs_text(wc)
+    m = re.search(r'то есть ([0-9.]+) SE', out)
+    if 'в пределах шума' in wcv:
+        assert m and float(m.group(1)) < 2.0, out
 
 
 # ---------------------------------------------------------------- INV-04
@@ -294,6 +360,24 @@ def test_l0106_04_poisson_algorithms_ab_power_table():
         assert bad not in when, bad
 
 
+def test_l0106_04_legacy_l0104_ab_text_guards():
+    """L01-04 §8.5: десятичные токены A/B-текста и запрещённые имена остаются под проверкой."""
+    nb = _nb()
+    cells = nb['cells']
+    all_text = '\n'.join(_src(c) for c in cells)
+    for bad in ('Что учесть', 'Ситуация | Метод'):
+        assert bad not in all_text, bad
+    s = _src(_by_id(cells, 'l01-04-ab-text'))
+    assert '**Алгоритм.**' in s and 'P-value при верной $H_0$' in s
+    for n in range(1, 5):
+        assert f'\n{n}. ' in s, n
+    ab_calc = _by_id(cells, 'l01-04-ab-calc')
+    for tok in _decimal_tokens(s):
+        assert numcheck.confirm(tok, [ab_calc], ('id', 'neg', 'abs')), tok
+    aas = _src(_by_id(cells, 'l01-04-ab-aa'))
+    assert 'tqdm' not in aas
+
+
 # ---------------------------------------------------------------- INV-05
 
 def test_l0106_05_verdict_boxes_structural():
@@ -322,6 +406,56 @@ def test_l0106_05_verdict_boxes_structural():
     for rel in ('env/js/render.js', 'env/css/app.css', 'env/build.py'):
         head = subprocess.check_output(['git', 'show', f'{BASE_REV}:{rel}'], cwd=ROOT)
         assert (ROOT / rel).read_bytes() == head, rel
+
+
+def test_l0106_05_rendered_boxes_and_table(built_site):
+    """INV-05/INV-04: в чтении бокс содержит только первый абзац verdict; таблица рендерит bullet-<br>."""
+    from test_ENV26 import _headless, _evaluate, _wait, _static_server
+    nb = _nb()
+    expected_extra = {i: len(_paras(_src(nb['cells'][i]))) - 1 for i in VERDICTS}
+    with _headless() as cdp, _static_server(built_site.out / 'env') as base:
+        cdp.call('Page.navigate', {'url': base + '/read.html#l01'})
+        assert _wait(cdp, "document.querySelectorAll('.cell').length > 10", 90)
+        assert _wait(cdp, "document.querySelectorAll('.box[data-box=\"walkthrough\"]').length === 12 "
+                          "&& document.querySelectorAll('#cell-57 table tr').length === 10", 60)
+        got = _evaluate(cdp, r"""(() => {
+          const verdicts = %s;
+          const verdictInfo = verdicts.map(i => {
+            const cell = document.getElementById('cell-' + i);
+            const boxes = cell ? cell.querySelectorAll('.box[data-box="walkthrough"]') : [];
+            const box = boxes[0];
+            const boxParas = box ? Array.from(box.querySelectorAll('p:not(.box-label)')).length : -1;
+            const outside = cell ? Array.from(cell.querySelectorAll('p')).filter(p => !p.closest('.box')).length : -1;
+            return {i, boxes: boxes.length,
+                    label: box && box.querySelector('.box-label') ? box.querySelector('.box-label').textContent.trim() : null,
+                    boxParas, outside};
+          });
+          const table = document.querySelector('#cell-57 table');
+          const rows = table ? Array.from(table.querySelectorAll('tr')).map(tr =>
+            Array.from(tr.querySelectorAll('th,td')).map(td => ({text: td.innerText.trim(), html: td.innerHTML}))) : [];
+          return {verdicts: verdictInfo, rows,
+                  boxes: document.querySelectorAll('.box[data-box="walkthrough"]').length,
+                  overflow: Array.from(document.querySelectorAll('.katex-display'))
+                    .filter(e => e.scrollWidth > e.clientWidth + 1).length};
+        })()""" % json.dumps(list(VERDICTS)))
+    assert got['boxes'] == len(VERDICTS)
+    assert got['overflow'] == 0
+    for v in got['verdicts']:
+        assert not v.get('missing') and v['boxes'] == 1, v
+        assert v['label'] == 'Что показывает вывод', v
+        assert v['boxParas'] == 1, v
+        if expected_extra[v['i']] > 0:
+            assert v['outside'] >= 1, v  # менее важные абзацы остаются вне бокса
+        else:
+            assert v['outside'] == 0, v
+    assert len(got['rows']) == 10
+    for row in got['rows'][1:]:
+        assert len(row) == 3, row
+        for td in row[1:]:
+            assert td['text'].startswith('• '), td
+            assert '<br>' not in td['text'], td
+            if td['text'].count('• ') > 1:
+                assert '<br>' in td['html'], td
 
 
 # ---------------------------------------------------------------- INV-06
@@ -417,6 +551,40 @@ def test_l0106_06_frames_off_and_general_mechanism(tmp_path):
         (frames_dir / 'xx' / 'manifest.json').write_text(json.dumps(m, ensure_ascii=False), encoding='utf-8')
         with pytest.raises(env.BuildError):
             env._attach_frames({'cells': [{'id': 'xx-demo'}]}, 'xx')
+
+
+@pytest.mark.parametrize('case', [
+    'manifest_absent_noop', 'duplicate_cell', 'manifest_cell_id_missing',
+    'values_not_list', 'values_duplicate',
+])
+def test_l0106_06_attach_frames_extra_variants(tmp_path, monkeypatch, case):
+    """INV-06: недостающие кейсы прежнего L01-04 (no-op, дубликат, cell_id/values) на синтетике."""
+    env = _load_env_build()
+    frames_root = tmp_path / 'frames'
+    case_dir = frames_root / 'xx'
+    case_dir.mkdir(parents=True)
+    png = _png_bytes(case_dir)
+    manifest = _manifest_for(png)
+    data = {'cells': [{'id': 'xx-demo'}]}
+
+    if case == 'manifest_absent_noop':
+        monkeypatch.setattr(env, 'FRAMES_DIR', frames_root)
+        env._attach_frames(data, 'xx')
+        assert data == {'cells': [{'id': 'xx-demo'}]}
+        return
+    if case == 'duplicate_cell':
+        data = {'cells': [{'id': 'xx-demo'}, {'id': 'xx-demo'}]}
+    elif case == 'manifest_cell_id_missing':
+        manifest.pop('cell_id', None)
+    elif case == 'values_not_list':
+        manifest['values'] = '1'
+    elif case == 'values_duplicate':
+        manifest['values'] = [1, 1]
+    (case_dir / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False), encoding='utf-8')
+    monkeypatch.setattr(env, 'FRAMES_DIR', frames_root)
+    with pytest.raises(env.BuildError) as exc:
+        env._attach_frames(data, 'xx')
+    assert 'xx' in str(exc.value)
 
 
 def test_l0106_06_built_site_and_headless(built_site):
