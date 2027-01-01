@@ -432,6 +432,57 @@ def test_l0108_06_rendered_boxes_code_lists_table(built_site):
 
 # ---------------------------------------------------------------- INV-08
 
+def test_l0108_06_rendered_nested_lists_and_kernel_free(built_site):
+    """INV-03/06: вложенные ul/ol [53], отдельный ul [55], отсутствие сырой разметки и запросов к ядру."""
+    from test_ENV26 import _headless, _evaluate, _wait, _static_server
+    with _headless() as cdp, _static_server(built_site.out / 'env') as base:
+        cdp.call('Page.navigate', {'url': base + '/read.html#l01'})
+        assert _wait(cdp, "document.querySelectorAll('.cell').length > 10", 90)
+        assert _wait(cdp, "document.querySelectorAll('.box[data-box=\"walkthrough\"]').length === 10 "
+                          "&& document.querySelectorAll('#cell-59 table tr').length === 9", 60)
+        got = _evaluate(cdp, r"""(() => {
+          const c53 = document.getElementById('cell-53');
+          const top = Array.from(c53.querySelectorAll('ul')).find(u =>
+            u.querySelectorAll(':scope > li').length === 2 && u.textContent.includes('Эффект и доверительный интервал'));
+          const topItems = top ? Array.from(top.querySelectorAll(':scope > li')).map(li => ({
+            strong: li.querySelector('strong') ? li.querySelector('strong').textContent.trim() : null,
+            steps: li.querySelectorAll('ol > li').length,
+            nested: li.querySelectorAll('li ul > li').length})) : [];
+          const gen = Array.from(c53.querySelectorAll('ul')).find(u => u.textContent.includes('Группы по 20 000'));
+          const c55 = document.getElementById('cell-55');
+          const ul55 = Array.from(c55.querySelectorAll('ul'));
+          const ps55 = Array.from(c55.querySelectorAll('p')).map(p => p.innerText.trim());
+          const code = [54, 56, 58].map(i => {
+            const d = document.querySelector('#cell-' + i + ' details.code-block');
+            return {i, summary: d && d.querySelector('summary') ? d.querySelector('summary').innerText.trim() : null,
+                    open: d ? d.open : null};
+          });
+          return {topItems, genLi: gen ? gen.querySelectorAll(':scope > li').length : -1,
+                  ul55Count: ul55.length,
+                  ul55Direct: ul55.map(u => u.querySelectorAll(':scope > li').length),
+                  ul55Strong: ul55.length ? Array.from(ul55[0].querySelectorAll(':scope > li strong')).map(s => s.textContent.trim()) : [],
+                  ps55, code, text53: c53.innerText,
+                  pan: document.querySelectorAll('.frames-panel').length,
+                  ranges: document.querySelectorAll('input[type=range]').length};
+        })()""")
+        urls = cdp.urls()
+        bad_urls = [u for u in urls if '/api/' in u or u.startswith('ws://') or u.startswith('wss://') or 'server.json' in u]
+    assert [x['strong'] for x in got['topItems']] == ['Эффект и доверительный интервал', 'p-value']
+    assert [x['steps'] for x in got['topItems']] == [3, 4], got['topItems']
+    assert all(x['nested'] >= 2 for x in got['topItems']), got['topItems']
+    assert got['genLi'] == 3, got['genLi']
+    for raw in ('**', '$', '\\sigma', '\\frac'):
+        assert raw not in got['text53'], raw
+    assert got['ul55Count'] == 1 and got['ul55Direct'] == [2], got
+    assert got['ul55Strong'] == ['Ошибка I рода (A/A):', 'Мощность (A/B с эффектом):'], got['ul55Strong']
+    heading_i = got['ps55'].index('Проверка валидности критерия.')
+    assert got['ps55'][heading_i + 1].startswith('Проверим два свойства бутстреп-критерия:'), got['ps55']
+    assert [c['i'] for c in got['code']] == [54, 56, 58]
+    assert all(c['summary'] and re.match(r'^Код · \d+ строк', c['summary']) for c in got['code']), got['code']
+    assert got['pan'] == 0 and got['ranges'] == 0
+    assert bad_urls == [], bad_urls
+
+
 def _stdout_clean(cell, env):
     outs, _ = env._clean_streams(cell.get('outputs') or [])
     parts = []
