@@ -174,7 +174,7 @@ case × N → submission`. Открыватель — `{id, title, kind}` без
 ### /4.1. Макет teacher-ноутбука «аналитик в ноутбуке» (P1-07, ADR 0062)
 
 `practice-skeleton/4` (ADR 0058) — студент = 4 открывателя + поле решения (8 ячеек). Teacher П1 (P1-07 §3):
-4 открывателя → преамбула инструментов (`jupyter.source_hidden: true`) → `method`/`tool` → шаги `case`.
+4 открывателя → `tools-doc` (свёрнутая fenced-копия, F-1) → преамбула инструментов (`jupyter.source_hidden: true`) → шаги `case` (P1-09: `M-delta`/`T-props`/`method`/`tool` удалены).
 Каждый шаг собирается из блока:
 
 | Ячейка | Роль (`metadata.practice.role`) | Вид | Источник |
@@ -201,8 +201,8 @@ case × N → submission`. Открыватель — `{id, title, kind}` без
 - **`{{ref.<id>}}`** → относительная ссылка на ноутбук лекции в раскладке Teacher-репо:
   `../../../lectures/<папка лекции>/lecture.ipynb#<заголовок>` (пробелы в пути → `%20`, в фрагменте → `-`;
   `TEACHER_NB_DEPTH` — глубина от `practices/p1/teacher/`). Таблица `[refs.<id>] {lecture, heading}` —
-  `kit/refs.toml` (7 разделов лекции 02: `delta-example`, `delta-between-groups`, `delta-table`,
-  `delta-conditions`, `delta-mistakes`, `ni-test`, `mde`). `heading` — точный текст ATX-заголовка в
+  `kit/refs.toml` (6 разделов лекции 02 — P1-09 §4.8: `delta-example`, `ni-test`, `mde`, `srm-chi2`,
+  `z-share`, `alt-direction`). `heading` — точный текст ATX-заголовка в
   `lecture.ipynb`; сборка проверяет его наличие и единственность (`BuildError`). Работает в JupyterLab
   (прокрутка к заголовку), VS Code и GitHub (открывает ноутбук; на GitHub — Ctrl+F по названию раздела);
   сайт не публикуется (В-1 пересмотрен: gh-pages = указатель). Ссылка — только в прозе: `check_markdown`
@@ -213,7 +213,9 @@ case × N → submission`. Открыватель — `{id, title, kind}` без
   `text/html` + `text/plain`: html — `to_html(index=False, border=1)` без `style="…"` (сетка на GitHub,
   P1-08 §4.3), plain — `to_string(index=False)`; `IPython.display.Markdown/HTML` →
   `text/markdown`/`text/html`, прочее → `text/plain`. `execute_result` последнего выражения — прежний
-  `text/plain`. Фигуры, оставшиеся в `Gcf` после ячейки, тоже отдаются `display_data` и закрываются.
+  `text/plain`; в `/4` при `df_result="error"` голый DataFrame последним выражением — `BuildError`
+  («оберните в display(...)», P1-09 §4.3), у `/2`–`/3` — прежнее `allow`. Фигуры, оставшиеся в `Gcf` после
+  ячейки, тоже отдаются `display_data` и закрываются.
   Порядок выводов — порядок печати/`display`; без `display` — прежний `stderr → stdout → execute_result`.
 - **`validate.py`**: `checks_mode` только у `/4` (`cells|build`); `context_blocks` — `<шаг>.n<k>`;
   необязательный `text/<шаг>-notes.md`; `{{ref.*}}` — id объявлен в `refs.toml`; у `/4` можно не иметь
@@ -228,7 +230,9 @@ case × N → submission`. Открыватель — `{id, title, kind}` без
 в тетрадь не идут; `<шаг>.task` убран из тетради, `context_blocks`, `templates.toml`: `CONTEXT_PARTS` у
 `/4` — `("discussion",)` (у `/2`–`/3` `task` остаётся).
 
-**Ревизия P1-09-1 (kit, волна 1):** критерии шага — markdown-таблица `| Критерий | Что нужно было сделать |`
+
+
+**Ревизия P1-09-2 (контент и переключатели, волна 2):** `P1_TOOLS_MODE = "block"` (преамбула П1 = шапка + блок P1-09 ниже `TOOLS_P1_05_MARKER`), `P1_DF_RESULT = "error"`, `P1_TOOLS_DOC = True` (F-1: `tools-doc` — `<details><summary>Инструменты каркаса: код функций (раскрыть)</summary>` + fenced-копия того же `tools` перед преамбулой). Теория на месте — 6 нарративов с формулами (`A1.n1–n3`, `K1.n1–n3`), `M-delta`/`T-props`/`*-notes.md` удалены, refs — 6 id; критерии — markdown-таблица `| Критерий | Что нужно было сделать |` (`• …<br>• …`); `display(DataFrame)` → `text/html`+`text/plain`; K2 — одна фигура 2×3, K3 — сетка 3×2 накопленных счётчиков по дате события (+9 `cum_*`); `effect_estimate` (share/ratio, superiority/non-inferiority), `ratio_effect` удалён; teacher — 59 ячеек, 97 чисел, 4 PNG, 12 html-таблиц; student `a8a39744…` не изменился.**Ревизия P1-09-1 (kit, волна 1):** критерии шага — markdown-таблица `| Критерий | Что нужно было сделать |`
 (`_rubric_table`: 4 строки в порядке `RUBRIC_ASPECTS`, ячейка 2 — `• …<br>• …`, 2–4 пункта, иначе
 `BuildError`); ветка «Разбор» (`*-notes.md`) удалена; `PREAMBLE_TAIL_V4` — типизированный `publish` для `/4`
 (`PREAMBLE_HEAD`/`PREAMBLE_TAIL` не тронуты); `exec_cell(..., df_result="allow")` — при `"error"` голый
