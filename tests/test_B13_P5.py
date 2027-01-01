@@ -1,13 +1,13 @@
-"""Тесты задачи B13-P5 (семинар П5 «Кластерные A/B тесты на практике»).
+"""Тесты задачи B13-P5 (семинар П6 «Кластерные A/B тесты на практике»).
 
 Спека: specs/B13-P5.md, раздел «Инварианты для тестов» (INV-1…INV-6). С учётом «Решения формана 2»:
-- опора П5 — только «12» (паспорт, cells[0], README курса, PLAN.md, hours_canon);
+- опора П6 — только «12» (паспорт, cells[0], README курса, PLAN.md, hours_canon);
 - полоса C5 для кластерной и агрегатной долей — пересечение [0.025; 0.0838] (п. 4 решения формана 2);
 - ключ `placebo_seed` в truth.csv допустим сверх обязательного списка (п. 4 решения формана 2).
 Дополнительно: проверка механизма заданий (заглушка падает на «Проверке»), ADR 0031 и ADR 0004 (ревизия).
 
 Не-slow: INV-1, INV-2, INV-5, INV-6, ADR. Slow (запуск генератора, 20 seed, исполнение ноутбука): INV-3, INV-4.
-Исполнение ноутбука — в подпроцессе с `stdin=DEVNULL` и таймаутом 300 с, во временной копии папки П5.
+Исполнение ноутбука — в подпроцессе с `stdin=DEVNULL` и таймаутом 300 с, во временной копии папки П6.
 """
 import ast
 import copy
@@ -35,7 +35,7 @@ import hours_canon  # noqa: E402
 import numcheck  # noqa: E402
 import later_edits as le  # noqa: E402  (ENV-25b: записи поздних правок)
 
-P5 = ROOT / "1. Дизайн и анализ экспериментов" / "П5. Кластерные AB тесты на практике"
+P5 = ROOT / "1. Дизайн и анализ экспериментов" / "П6. Кластерные AB тесты на практике"
 README = P5 / "README.md"
 NB = P5 / "practice.ipynb"
 DATA = P5 / "data"
@@ -100,18 +100,18 @@ def test_inv_1_files_exist():
 
 
 def test_inv_1_h1_and_passport_line():
-    """INV-1: H1 README и cells[0] начинаются с «# П5. »; паспорт — строка спеки — есть в cells[0] (ноутбук
-    не меняется). ENV-60: из README паспорт убран (канон часов/опор — PLAN.md I.П5, test_inv_6_plan_row_p5);
+    """INV-1: H1 README и cells[0] начинаются с «# П6. »; паспорт — строка спеки — есть в cells[0] (ноутбук
+    не меняется). ENV-60: из README паспорт убран (канон часов/опор — PLAN.md I.П6, test_inv_6_plan_row_p5);
     строка шапки ноутбука сверяется с PLAN.md здесь. Детектор возврата паспорта в README — красный."""
     lines = README.read_text(encoding="utf-8").splitlines()
-    assert lines[0] == "# П5. Кластерные AB тесты на практике", lines[0]
-    assert not [l for l in lines if l.startswith("> **Курс:**")], "паспорт вернулся в README П5 (ENV-60)"
+    assert lines[0] == "# П6. Кластерные AB тесты на практике", lines[0]
+    assert not [l for l in lines if l.startswith("> **Курс:**")], "паспорт вернулся в README П6 (ENV-60)"
     for mark in ("**Время:**", "**Опирается на:**", "**Статус:**"):
-        assert mark not in "\n".join(lines), f"в README П5 осталось «{mark}»"
+        assert mark not in "\n".join(lines), f"в README П6 осталось «{mark}»"
     c0 = _src(_cells()[0])
-    assert c0.startswith("# П5. "), c0[:60]
+    assert c0.startswith("# П6. "), c0[:60]
     assert PASSPORT in c0.splitlines(), "в cells[0] нет строки паспорта"
-    rows = [l for l in PLAN.read_text(encoding="utf-8").splitlines() if l.startswith("| I.П5 |")]
+    rows = [l for l in PLAN.read_text(encoding="utf-8").splitlines() if l.startswith("| I.П6 |")]
     assert len(rows) == 1, rows
     cells = [c.strip() for c in rows[0].strip().strip("|").split("|")]
     deps = ", ".join(x.strip()[2:] for x in cells[4].split(","))
@@ -666,20 +666,20 @@ def test_inv_5_integers_at_least_10_confirmed_by_named_cells():
 
 
 def test_inv_5_no_old_regex_in_markdown_and_no_p6():
-    """INV-5: в markdown П5 (README и ноутбук) нет совпадений с OLD из test_B01; нет «П6», пока папки П6 нет."""
+    """INV-5: в markdown П6 (README и ноутбук) нет совпадений с OLD из test_B01; нет «П5», пока папки П5 нет."""
     md = README.read_text(encoding="utf-8") + "\n" + "\n".join(_src(c) for c in _cells() if c["cell_type"] == "markdown")
     assert not re.search(r"(?<![\d.])" + OLD + r"(?!\d)", md), re.search(r"(?<![\d.])" + OLD + r"(?!\d)", md)
-    p6 = list((ROOT / "1. Дизайн и анализ экспериментов").glob("П6*"))
+    p6 = list((ROOT / "1. Дизайн и анализ экспериментов").glob("П5*"))
     if not p6:
         folder_text = (README.read_text(encoding="utf-8") + NB.read_text(encoding="utf-8")
                        + GEN.read_text(encoding="utf-8"))
-        assert "П6" not in folder_text, "упоминание П6 в П5 до появления папки П6"
+        assert "П5" not in folder_text, "упоминание П5 в П6 до появления папки П5"
 
 
 # ================================================================ INV-6: переходный учёт (R1)
-# B13-P6: переходное состояние B13-P5 (PLANNED_PAIRS == {П6}, RESERVED_SEMINARS == {П6}) законно ушло вперёд, когда
-# создан П6. По прецеденту Q31/V2 оно проверяется на ревизии последнего коммита «B13-P5:», меняющего файл
-# (env B13P5_REV переопределяет), а инварианты самого П5 — и на ревизии, и на HEAD. Ожидание не ослаблено.
+# B13-P6: переходное состояние B13-P5 (PLANNED_PAIRS == {П5}, RESERVED_SEMINARS == {П5}) законно ушло вперёд, когда
+# создан П5. По прецеденту Q31/V2 оно проверяется на ревизии последнего коммита «B13-P5:», меняющего файл
+# (env B13P5_REV переопределяет), а инварианты самого П6 — и на ревизии, и на HEAD. Ожидание не ослаблено.
 def _b13p5_rev(path):
     env = os.environ.get("B13P5_REV")
     if env:
@@ -696,42 +696,42 @@ def _git_show(rev, path):
 
 
 def test_inv_6_hours_canon_transitional_state():
-    """INV-6: на ревизии B13-P5 hours_canon.PAIRS['П5'] == 1; 'П5' не в PLANNED_PAIRS; 'П5' в SEMINARS;
-    PLANNED_PAIRS == {'П6'}. На HEAD П5 по-прежнему 1 пара, не планируемый и в SEMINARS (B13-P6: П6 создан)."""
+    """INV-6: на ревизии B13-P5 hours_canon.PAIRS['П6'] == 1; 'П6' не в PLANNED_PAIRS; 'П6' в SEMINARS;
+    PLANNED_PAIRS == {'П5'}. На HEAD П6 по-прежнему 1 пара, не планируемый и в SEMINARS (B13-P6: П5 создан)."""
     ns = {}
     exec(_git_show(_b13p5_rev("tests/hours_canon.py"), "tests/hours_canon.py"), ns)
     for canon in (ns, vars(hours_canon)):
-        assert canon["PAIRS"]["П5"] == 1
-        assert "П5" not in canon["PLANNED_PAIRS"]
-        assert "П5" in canon["SEMINARS"]
-    assert set(ns["PLANNED_PAIRS"]) == {"П6"}, ns["PLANNED_PAIRS"]
+        assert canon["PAIRS"]["П6"] == 1
+        assert "П6" not in canon["PLANNED_PAIRS"]
+        assert "П6" in canon["SEMINARS"]
+    assert set(ns["PLANNED_PAIRS"]) == {"П5"}, ns["PLANNED_PAIRS"]
 
 
 def test_inv_6_course_readme_row_m5_and_objem():
     """INV-6 (README-PR): таблицы README курса заменены на «Лекции»/«Практики» со стр. 2 презентации; строка
-    практики 5 — «| 5 | [Кластерные A/B тесты на практике](<П5. …/>) | … |», новый маршрут ADR 0051 содержит
-    «10 → 11 → 12 → П5 → 13», строка «Объём» равна канону. Уровни/опоры/часы живут в Mermaid-карте и PLAN.md."""
+    практики 5 — «| 5 | [Кластерные A/B тесты на практике](<П6. …/>) | … |», новый маршрут ADR 0051 содержит
+    «10 → 11 → 12 → П6 → 13», строка «Объём» равна канону. Уровни/опоры/часы живут в Mermaid-карте и PLAN.md."""
     lines = COURSE_README.read_text(encoding="utf-8").splitlines()
     rows = [l.strip() for l in lines if l.startswith("| 5 |")]
     assert len(rows) == 1, rows
     cells = [c.strip() for c in rows[0].strip("|").split("|")]
     assert len(cells) == 4, cells
-    assert cells[1] == "[Кластерные A/B тесты на практике](<П5. Кластерные AB тесты на практике/>)", cells[1]
+    assert cells[1] == "[Кластерные A/B тесты на практике](<П6. Кластерные AB тесты на практике/>)", cells[1]
     rec = [l for l in lines if l.startswith("Рекомендуемый порядок:")]
-    assert len(rec) == 1 and "10 → 11 → 12 → П5 → 13" in rec[0], rec
+    assert len(rec) == 1 and "10 → 11 → 12 → П6 → 13" in rec[0], rec
     objem = [ln for ln in lines if ln.startswith("**Объём:**")]
     assert objem == [hours_canon.OBJEM_LINE], objem
 
 
 def test_inv_6_plan_row_hours_dependency_status():
-    """INV-6: в PLAN.md одна строка «| I.П5 |»: время 1.5, «Опирается на» I.12 (решение формана 1), статус ✅."""
-    rows = [ln for ln in PLAN.read_text(encoding="utf-8").splitlines() if ln.startswith("| I.П5 |")]
+    """INV-6: в PLAN.md одна строка «| I.П6 |»: время 1.5, «Опирается на» I.12 (решение формана 1), статус ✅."""
+    rows = [ln for ln in PLAN.read_text(encoding="utf-8").splitlines() if ln.startswith("| I.П6 |")]
     assert len(rows) == 1, rows
     cols = [c.strip() for c in rows[0].strip().strip("|").split("|")]
     assert cols[3] == "1.5", cols
     assert cols[4] == "I.12", cols
     assert cols[-1] == "✅", cols
-    assert "10 → 11 → 12 → П5" in PLAN.read_text(encoding="utf-8").splitlines()
+    assert "10 → 11 → 12 → П6" in PLAN.read_text(encoding="utf-8").splitlines()
 
 
 def _reserved(text):
@@ -741,15 +741,15 @@ def _reserved(text):
 
 
 def test_inv_6_reserved_seminars_is_p6():
-    """INV-6: на ревизии B13-P5 RESERVED_SEMINARS в test_meta_structure.py == {'П6'} (смена ожидаемого состояния, R1);
-    на HEAD П5 не зарезервирован (B13-P6: П6 создан, резерв пуст)."""
+    """INV-6: на ревизии B13-P5 RESERVED_SEMINARS в test_meta_structure.py == {'П5'} (смена ожидаемого состояния, R1);
+    на HEAD П6 не зарезервирован (B13-P6: П5 создан, резерв пуст)."""
     rel = "tests/test_meta_structure.py"
     vals = [ast.literal_eval(v) for v in _reserved(_git_show(_b13p5_rev(rel), rel))]
-    assert vals == [{"П6"}], vals
+    assert vals == [{"П5"}], vals
     head = _reserved(META.read_text(encoding="utf-8"))
     assert len(head) == 1, head
     head_val = set() if ast.unparse(head[0]) == "set()" else ast.literal_eval(head[0])
-    assert "П5" not in head_val, head_val
+    assert "П6" not in head_val, head_val
 
 
 # ================================================================ ADR 0031 и ADR 0004 (бриф формана; не INV спеки)
@@ -764,11 +764,11 @@ def test_adr_0031_exists_with_decisions_d1_d5():
 
 
 def test_adr_0004_revision_and_m5_order():
-    """ADR 0004: таблица M5 = «11 → 12 → П3 → П5»; раздел «Ревизия «B13-P5»» с новым правилом порядка;
-    в «Планируемых местах» нет П5. Смена ожидаемого состояния — B13h: «П6 — в M6 есть в списке» проверяется на
-    ревизии B13-P5 (прецедент Q31/V2), на HEAD — «нет П6 в списке»."""
+    """ADR 0004: таблица M5 = «11 → 12 → П3 → П6»; раздел «Ревизия «B13-P5»» с новым правилом порядка;
+    в «Планируемых местах» нет П6. Смена ожидаемого состояния — B13h: «П5 — в M6 есть в списке» проверяется на
+    ревизии B13-P5 (прецедент Q31/V2), на HEAD — «нет П5 в списке»."""
     lines = ADR4.read_text(encoding="utf-8").splitlines()
-    assert "| M5 | Сложные единицы рандомизации | 11 → 12 → П3 → П5 |" in lines
+    assert "| M5 | Сложные единицы рандомизации | 11 → 12 → П3 → П6 |" in lines
     assert any(ln.startswith("### Ревизия «B13-P5»") for ln in lines)
 
     def planned_of(text):
@@ -779,11 +779,11 @@ def test_adr_0004_revision_and_m5_order():
 
     rev_planned = planned_of(_git_show(_b13p5_rev("docs/decisions/0004-learning-order.md"),
                                        "docs/decisions/0004-learning-order.md"))
-    assert any(ln.startswith("- П6 — в M6") for ln in rev_planned), rev_planned
-    assert not any(ln.startswith("- П5") for ln in rev_planned), rev_planned
+    assert any(ln.startswith("- П5 — в M6") for ln in rev_planned), rev_planned
+    assert not any(ln.startswith("- П6") for ln in rev_planned), rev_planned
     planned = planned_of(ADR4.read_text(encoding="utf-8"))
-    assert not any(ln.startswith("- П5") for ln in planned), planned
     assert not any(ln.startswith("- П6") for ln in planned), planned
+    assert not any(ln.startswith("- П5") for ln in planned), planned
 
 
 # ================================================================ Круг 2 (ревьюер B13-P5, D1–D2; коммит 0bf2947)

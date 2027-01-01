@@ -97,3 +97,44 @@
 - `pytest tests/test_ENV37.py tests/test_ENV37b.py` → 37 passed, 3 failed (см. выше).
 - родитель `a67de6f4^` (тот же список 18 файлов): 16 failed, 523 passed — отсюда список
   предсуществующего.
+
+## Догон (второй коммит в PLAN-REG-2, по указанию lead)
+
+Сделано после первого коммита:
+
+- **`env/schema_convert.py`** — свап ключей `П5`↔`П6` в `CONV_TABLE` и `TRUTH_META` (4 ключа):
+  теперь П5 = Байесовские (users.csv/second_run.csv/plan.csv/truth.csv), П6 = Кластерные
+  (assignments.csv/orders.csv/truth.csv). `tests/test_ENV37.py` — в `test_env37_convert_table_is_idempotent`
+  `'П6'`→`'П5'` (эталон для Байеса). Итог: `pytest tests/test_ENV37.py` → **22 passed**.
+- **Банк разминок** (дыра REG-1): `bank/05a-p5-clusters.md` — H1 «к П6…», `[П6](URL новой папки
+  П6. Кластерные…)`; `bank/05b-p6-bayes.md` — H1 «к П5…», `[П5](URL новой папки П5. Байесовские…)`;
+  `bank/index.md` — строки 05a/05b (заголовки, ссылки, URL) на новые номера, хвостовая фраза про
+  нумерацию переписана (П5 — после 13, П6 — после 12). `tests/test_AI_01.py` — H1/SEM_FOLDER/regex
+  на П6, порядок: `order.index("12") < order.index("П6") < order.index("16")`, «late» — П6;
+  `tests/test_AI_02.py` — H1/SEM_FOLDER/regex на П5, `S["seminar"]=="П5"`, late — П5.
+  Итог: `pytest tests/test_AI_01.py tests/test_AI_02.py` → **32 passed**.
+- **`tests/test_ENV08.py`** — сквозная замена `p5`→`p6` и `П5`→`П6` (слаг/хендаут/путь папки
+  кластерной практики теперь П6; в файле не было строк, где встречаются оба номера).
+  Итог: **25 passed, 1 failed** — `test_ENV29_part1_generator_reproducible` (предсуществующее,
+  было на родителе).
+- **`tests/test_B13_P5.py` / `tests/test_B13_P6.py`** — механический свап `П5`↔`П6` в тексте
+  (семантика прежняя: B13_P5 = кластерная, B13_P6 = байесовская).
+  Итог: `test_B13_P5.py` → **25 passed, 8 failed**; `test_B13_P6.py` → **36 passed, 9 failed + 2 errors**
+  (было 0 passed / 29 и 32 failed).
+  Осталось (не доведено): исторические проверки — `test_inv_6_hours_canon_transitional_state`
+  (KeyError на старом `hours_canon` ревизии), `test_inv_6_reserved_seminars_is_p6`,
+  `test_adr_0004_revision_*` (ADR 0004 не переписывался — исторический), `test_inv_6_course_readme_row_*`,
+  `test_inv_6_plan_row_*` (цифровые номера строк «| 5 |»/«| 6 |» и порядок «→» после свапа букв не
+  переставлены), `test_inv_5_course_readme_row_p6_and_hours_pair`, `test_inv_3_generate_*`
+  (`KeyError` ключей truth после свапа) и `test_detectors_*`; плюс предсуществующие
+  `test_inv_2a_generator_reproducible_bytes`, `test_inv_3_generator_runs_c0_c5`.
+- Предсуществующие (V1, ENV01, B13h, generators_reproduce) — не трогались.
+
+### Прогоны догона (PYTHONUTF8=1)
+
+- `pytest tests/test_ENV37.py -q` → 22 passed.
+- `pytest tests/test_AI_01.py tests/test_AI_02.py -q` → 32 passed.
+- `pytest tests/test_ENV08.py -q` → 25 passed, 1 failed (предсуществующее).
+- `pytest tests/test_B13_P5.py -q` → 25 passed, 8 failed; `tests/test_B13_P6.py -q` → 36 passed,
+  9 failed, 2 errors.
+- `tests/test_ENV37b.py` — 1 failed (`generators_reproduce_committed_data`, предсуществующее).

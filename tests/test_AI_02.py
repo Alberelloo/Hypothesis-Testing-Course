@@ -14,8 +14,8 @@ from exec_helpers import build_site
 NAME = "05b-p6-bayes.md"
 PATH = H.set_path(NAME)
 EXPECTED_CORRECT = ["B", "D", "A", "C"]
-H1 = "# Разминка к П6: что даёт байесовский A/B-тест"
-SEM_FOLDER = f"{H.C1}/П6. Байесовские AB тесты"
+H1 = "# Разминка к П5: что даёт байесовский A/B-тест"
+SEM_FOLDER = f"{H.C1}/П5. Байесовские AB тесты"
 L13_FOLDER = f"{H.C1}/13. Байесовские AB тесты"
 ALLOWED_L13_HEADINGS = {
     "Сравнение байесовского и частотного A/B-тестирования", "Байесовский A/B на конверсиях",
@@ -44,9 +44,9 @@ def test_inv1_four_questions_four_options_one_correct_fixed_letters(S):
 def test_inv1_header_lines(S):
     lines = S["text"].splitlines()
     assert lines[0] == H1
-    assert S["seminar"] == "П6"
+    assert S["seminar"] == "П5"
     assert lines[2] == S["sem_line"]
-    assert re.fullmatch(r"> \*\*Семинар:\*\* \[П6\]\([^)]+\) · \*\*Занятия:\*\* 13 · \*\*Время:\*\* 10–12 минут",
+    assert re.fullmatch(r"> \*\*Семинар:\*\* \[П5\]\([^)]+\) · \*\*Занятия:\*\* 13 · \*\*Время:\*\* 10–12 минут",
                         lines[2]), lines[2]
     assert lines[4] == "[← Банк разминок](index.md)"
     url = H.D3_LINK.findall(lines[2])
@@ -125,10 +125,10 @@ def test_inv3_header_lessons_equal_where_and_precede_seminar(S):
     where = set().union(*(q["where_lessons"] for q in S["questions"]))
     assert S["header_lessons"] == {"13"} == where, (S["header_lessons"], where)
     order = H.course_order()
-    assert "П6" in order and len(order) == len(set(order)), order
+    assert "П5" in order and len(order) == len(set(order)), order
     mentioned = where | {k for _, k, _ in H.section_refs(S["text"])}
     mentioned |= set(re.findall(r"занятие (\d\d|П\d)\b", S["text"]))
-    late = [n for n in mentioned if n not in order or order.index(n) >= order.index("П6")]
+    late = [n for n in mentioned if n not in order or order.index(n) >= order.index("П5")]
     assert not late, late
 
 

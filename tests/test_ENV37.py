@@ -300,22 +300,22 @@ def test_env152_obs_metric_declared_without_money(tmp_path):
 
 def test_env37_convert_table_is_idempotent():
     """§F/ENV-37b-fix: новая схема не конвертируется второй раз; `start_date` — параметр с `unit=date`."""
-    spec = conv.table_spec('П6', 'users.csv')
+    spec = conv.table_spec('П5', 'users.csv')
     header = ['user_id', 'group', 'date', 'converted']
     rows = [['1', 'A', '2026-11-02', '1'], ['2', 'B', '2026-11-03', '0']]
-    new_header, new_rows, report = conv.convert_table(header, rows, spec, 'П6', start_date='2026-11-02')
+    new_header, new_rows, report = conv.convert_table(header, rows, spec, 'П5', start_date='2026-11-02')
     assert new_header == header and new_rows == rows, (new_header, new_rows)
     assert any('day→date не нужен' in n for n in report['notes']), report['notes']
 
-    truth_spec = conv.table_spec('П6', 'truth.csv')
+    truth_spec = conv.table_spec('П5', 'truth.csv')
     long_header = ['scope', 'key', 'value', 'kind', 'unit']
     long_rows = [['global', 'start_date', '2026-11-02', 'param', 'date'],
                  ['global', 'theta_A', '0.04', 'param', 'доля']]
-    h, r, _ = conv.convert_table(long_header, long_rows, truth_spec, 'П6')
+    h, r, _ = conv.convert_table(long_header, long_rows, truth_spec, 'П5')
     assert h == long_header and r == long_rows, (h, r)
 
     wide_header, wide_rows = ['parameter', 'value'], [['start_date', '2026-11-02'], ['theta_A', '0.04']]
-    _, r, _ = conv.convert_table(wide_header, wide_rows, truth_spec, 'П6')
+    _, r, _ = conv.convert_table(wide_header, wide_rows, truth_spec, 'П5')
     assert r[0] == ['global', 'start_date', '2026-11-02', 'param', 'date'], r[0]
     assert r[1] == ['global', 'theta_A', '0.04', 'param', 'доля'], r[1]
 

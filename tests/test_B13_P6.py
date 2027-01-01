@@ -1,10 +1,10 @@
-"""Тесты задачи B13-P6 (семинар П6 «Байесовские AB тесты»).
+"""Тесты задачи B13-P6 (семинар П5 «Байесовские AB тесты»).
 
 Спека: specs/B13-P6.md, раздел «Инварианты для тестов» (INV-1…INV-6). Решения формана 1–2 (спека, конец файла):
 - файл тестов — tests/test_B13_P6.py (не B13P6), отчёт — reports/tester-B13-P6.md;
-- опора П6 — «13» (не «02, 13»); статус ✅ (принят форманом);
+- опора П5 — «13» (не «02, 13»); статус ✅ (принят форманом);
 - учёт 24 занятия · 46.5 ч, 7 семинаров · 15 ч — через tests/hours_canon.py;
-- белый список коммитов: папка П6, README курса, PLAN.md, hours_canon, NUMBERING, ADR 0004 и 0032,
+- белый список коммитов: папка П5, README курса, PLAN.md, hours_canon, NUMBERING, ADR 0004 и 0032,
   tests/README.md и не более 8 тестовых файлов часов/структуры (INV-6).
 Отступления кодера (отчёт reports/coder-B13-P6.md), которые тест фиксирует как факт, а не как дефект:
 - EARLY_DAYS = 1 (спека: 2; правило «Рисков» допускает 1–3; ADR 0032 D6);
@@ -13,7 +13,7 @@
 Не-slow: INV-1, INV-2, INV-3, INV-4, INV-6, ADR, учёт, детекторы test_B03.
 Slow (запускаются один раз): INV-5 (исполнение копии ноутбука через nbclient, timeout 60 с на ячейку;
 задания на заглушках) и подбор SEED (перебор зёрен 1…SEED).
-Исполнение — во временной копии папки П6, без записи в репозиторий.
+Исполнение — во временной копии папки П5, без записи в репозиторий.
 """
 import ast
 import importlib.util
@@ -39,7 +39,7 @@ sys.path.insert(0, str(TESTS))
 import hours_canon  # noqa: E402
 import numcheck  # noqa: E402
 
-P6 = ROOT / "1. Дизайн и анализ экспериментов" / "П6. Байесовские AB тесты"
+P6 = ROOT / "1. Дизайн и анализ экспериментов" / "П5. Байесовские AB тесты"
 README = P6 / "README.md"
 NB = P6 / "practice.ipynb"
 DATA = P6 / "data"
@@ -230,7 +230,7 @@ def _is_exempt(tok):
 
 # ================================================================ INV-1: структура и паспорт
 def test_inv_1_folder_contains_exactly_expected_files():
-    """INV-1: папка П6 существует; в ней ровно README.md, practice.ipynb и data/ с 5 файлами (без кэша Python)."""
+    """INV-1: папка П5 существует; в ней ровно README.md, practice.ipynb и data/ с 5 файлами (без кэша Python)."""
     assert P6.is_dir(), P6
     names = {p.name for p in P6.iterdir() if p.name != "__pycache__"}
     assert names == {"README.md", "practice.ipynb", "data"}, names
@@ -239,23 +239,23 @@ def test_inv_1_folder_contains_exactly_expected_files():
 
 
 def test_inv_1_readme_h1_and_passport_equals_notebook_cell0():
-    """INV-1: H1 README «# П6. Байесовские AB тесты»; паспорт — та же строка, что в cells[0] ноутбука:
+    """INV-1: H1 README «# П5. Байесовские AB тесты»; паспорт — та же строка, что в cells[0] ноутбука:
     «Тип: семинар», «Время: 1.5 ч», «Опирается на: 13» (решение формана 2), «Статус: ✅».
-    ENV-60: из README паспорт убран (канон — PLAN.md I.П6); строка шапки ноутбука сверяется с PLAN.md
+    ENV-60: из README паспорт убран (канон — PLAN.md I.П5); строка шапки ноутбука сверяется с PLAN.md
     здесь. Детектор возврата паспорта в README — красный."""
     lines = README.read_text(encoding="utf-8").splitlines()
-    assert lines[0] == "# П6. Байесовские AB тесты", lines[0]
+    assert lines[0] == "# П5. Байесовские AB тесты", lines[0]
     passports = [ln for ln in lines if ln.startswith("> **Курс:**")]
-    assert passports == [], f"паспорт вернулся в README П6 (ENV-60): {passports}"
+    assert passports == [], f"паспорт вернулся в README П5 (ENV-60): {passports}"
     for mark in ("**Курс:**", "**Время:**", "**Опирается на:**", "**Статус:**"):
-        assert mark not in "\n".join(lines), f"в README П6 осталось «{mark}»"
+        assert mark not in "\n".join(lines), f"в README П5 осталось «{mark}»"
     c0 = _src(_cells()[0]).splitlines()
-    assert c0[0] == "# П6. Байесовские AB тесты", c0[0]
+    assert c0[0] == "# П5. Байесовские AB тесты", c0[0]
     pl = [ln for ln in c0 if ln.startswith("> **Курс:**")]
     assert len(pl) == 1, pl
     pl = pl[0]
     assert pl.startswith(PASSPORT_PREFIX) and pl.endswith("✅ готово"), pl
-    rows = [ln for ln in PLAN.read_text(encoding="utf-8").splitlines() if ln.startswith("| I.П6 |")]
+    rows = [ln for ln in PLAN.read_text(encoding="utf-8").splitlines() if ln.startswith("| I.П5 |")]
     assert len(rows) == 1, rows
     cells = [c.strip() for c in rows[0].strip().strip("|").split("|")]
     deps = ", ".join(x.strip()[2:] for x in cells[4].split(","))
@@ -424,7 +424,7 @@ def test_inv_1_readme_goals_equal_notebook_goals():
 
 
 def test_inv_1_no_warmup_bank_and_no_extra_folder_bank():
-    """INV-1: блока «Разминка» нет (заменён «Проверьте себя»), папки bank/ в П6 нет."""
+    """INV-1: блока «Разминка» нет (заменён «Проверьте себя»), папки bank/ в П5 нет."""
     cells = _cells()
     assert not any(_src(c).startswith("## Разминка") for c in cells if c["cell_type"] == "markdown")
     assert not (P6 / "bank").exists()
@@ -879,7 +879,7 @@ def test_inv_5_assignment_checks_fail_on_stubs(nb_stub):
 
 
 # ================================================================ INV-6: изоляция коммитов
-ALLOWED_PREFIXES = ("1. Дизайн и анализ экспериментов/П6. Байесовские AB тесты/",)
+ALLOWED_PREFIXES = ("1. Дизайн и анализ экспериментов/П5. Байесовские AB тесты/",)
 ALLOWED_FILES = {
     "1. Дизайн и анализ экспериментов/README.md", "PLAN.md", "tests/hours_canon.py", "docs/NUMBERING.md",
     "docs/decisions/0004-learning-order.md", "docs/decisions/0032-b13-p6-bayes-seminar.md", "tests/README.md",
@@ -905,11 +905,11 @@ def test_inv_6_changed_files_only_in_whitelist():
 
 
 def test_inv_6_lecture_13_and_other_lectures_untouched():
-    """INV-6: лекция 13 и другие занятия (папки Курса I вне П6) не менялись коммитами семинара."""
+    """INV-6: лекция 13 и другие занятия (папки Курса I вне П5) не менялись коммитами семинара."""
     base = _base()
     changed = _git("-c", "core.quotePath=off", "diff", "--name-only", f"{base}..{COMMIT_REPORT}").splitlines()
     course = [f for f in changed if f.startswith("1. Дизайн и анализ экспериментов/")]
-    assert all(f.startswith("1. Дизайн и анализ экспериментов/П6. Байесовские AB тесты/")
+    assert all(f.startswith("1. Дизайн и анализ экспериментов/П5. Байесовские AB тесты/")
                or f == "1. Дизайн и анализ экспериментов/README.md" for f in course), course
 
 
@@ -925,19 +925,19 @@ def test_adr_0032_exists_with_decisions_d1_d8():
 
 
 def test_adr_0004_revision_b13_p6_and_m6_order():
-    """ADR 0004: ревизия «B13-P6» есть; M6 = 13 → П6 → 14 → 15 (таблица); исключение именованное (только П6)."""
+    """ADR 0004: ревизия «B13-P6» есть; M6 = 13 → П5 → 14 → 15 (таблица); исключение именованное (только П5)."""
     text = ADR4.read_text(encoding="utf-8")
     assert "### Ревизия «B13-P6»" in text
-    assert re.search(r"\| M6 \|[^\n]*\| 13 → П6 → 14 → 15 \|", text), "строка M6 не совпадает"
+    assert re.search(r"\| M6 \|[^\n]*\| 13 → П5 → 14 → 15 \|", text), "строка M6 не совпадает"
     rev = text.split("### Ревизия «B13-P6»", 1)[1]
-    assert "П6" in rev and "только" in rev
+    assert "П5" in rev and "только" in rev
 
 
 def test_hours_canon_accounting_via_hours_canon():
-    """Учёт через tests/hours_canon.py: 24 занятия · 46.5 ч; семинары 7 · 15 ч; П6 — 1 пара; планируемых нет."""
-    assert hours_canon.PAIRS["П6"] == 1
+    """Учёт через tests/hours_canon.py: 24 занятия · 46.5 ч; семинары 7 · 15 ч; П5 — 1 пара; планируемых нет."""
+    assert hours_canon.PAIRS["П5"] == 1
     assert hours_canon.PLANNED_PAIRS == {}
-    assert "П6" in hours_canon.SEMINARS and len(hours_canon.SEMINARS) == 7
+    assert "П5" in hours_canon.SEMINARS and len(hours_canon.SEMINARS) == 7
     assert len(hours_canon.PAIRS) == 24
     total = sum(hours_canon.HOURS.values())
     seminars = sum(hours_canon.HOURS[s] for s in hours_canon.SEMINARS)
@@ -946,20 +946,20 @@ def test_hours_canon_accounting_via_hours_canon():
 
 
 def test_course_readme_and_plan_rows_for_p6():
-    """README-PR: строка практики 6 в README курса — «| 6 | [Байесовские A/B тесты](<П6. …/>) | … |»
-    (таблицы «Лекции»/«Практики» со стр. 2 презентации, без уровня/опор/часов); PLAN.md — канон (I.П6, опора 13,
-    1.5 ч, ✅). Порядок темы «Байес и бандиты» — 13 → П6 → 14 → 15."""
+    """README-PR: строка практики 6 в README курса — «| 6 | [Байесовские A/B тесты](<П5. …/>) | … |»
+    (таблицы «Лекции»/«Практики» со стр. 2 презентации, без уровня/опор/часов); PLAN.md — канон (I.П5, опора 13,
+    1.5 ч, ✅). Порядок темы «Байес и бандиты» — 13 → П5 → 14 → 15."""
     course = COURSE_README.read_text(encoding="utf-8")
     rows = [l.strip() for l in course.splitlines() if l.startswith("| 6 |")]
     assert len(rows) == 1, rows
     cells = [c.strip() for c in rows[0].strip("|").split("|")]
     assert len(cells) == 4, cells
-    assert cells[1] == "[Байесовские A/B тесты](<П6. Байесовские AB тесты/>)", cells[1]
+    assert cells[1] == "[Байесовские A/B тесты](<П5. Байесовские AB тесты/>)", cells[1]
     rec = [l for l in course.splitlines() if l.startswith("Рекомендуемый порядок:")]
-    assert len(rec) == 1 and "13 → П6 → 14 → 15" in rec[0], rec
+    assert len(rec) == 1 and "13 → П5 → 14 → 15" in rec[0], rec
     plan = PLAN.read_text(encoding="utf-8")
-    assert "13 → П6 → 14 → 15" in plan
-    assert "| I.П6 |" in plan
+    assert "13 → П5 → 14 → 15" in plan
+    assert "| I.П5 |" in plan
 
 
 def test_test_readme_has_b13_p6_history_row():
@@ -968,7 +968,7 @@ def test_test_readme_has_b13_p6_history_row():
 
 
 def test_detectors_in_test_b03_inv2_exception_named_and_red_on_mutants():
-    """test_B03 INV-2: исключение для П6 именованное (INSIDE_MODULE_EXCEPTIONS = {П6: (M6, 13)}); детекторы
+    """test_B03 INV-2: исключение для П5 именованное (INSIDE_MODULE_EXCEPTIONS = {П5: (M6, 13)}); детекторы
     p6_not_after_13 и other_inside_module — красные на мутантах (функция берётся из коммита 4eb333f)."""
     src = _git("show", f"{COMMIT_P6}:tests/test_B03.py")
     mod = ast.parse(src)
@@ -978,24 +978,24 @@ def test_detectors_in_test_b03_inv2_exception_named_and_red_on_mutants():
             exec(compile(ast.Module([node], []), "b03", "exec"), ns)
         if isinstance(node, ast.FunctionDef) and node.name == "inv2_problems":
             exec(compile(ast.Module([node], []), "b03", "exec"), ns)
-    assert ns["INSIDE_MODULE_EXCEPTIONS"] == {"П6": ("M6", "13")}
+    assert ns["INSIDE_MODULE_EXCEPTIONS"] == {"П5": ("M6", "13")}
     inv2 = ns["inv2_problems"]
     ORDER = [("M4", "x", ["09", "10", "П4"]), ("M5", "y", ["11", "12", "П3"]),
              ("M6", "z", ["13", "14", "15"]), ("M7", "w", ["16", "17", "П7"])]
-    # p6_not_after_13: П6 в M6 не сразу после 13
-    o1 = [(m, n, ([x for x in ns_] if m != "M6" else ["13", "14", "П6", "15"])) for m, n, ns_ in ORDER]
+    # p6_not_after_13: П5 в M6 не сразу после 13
+    o1 = [(m, n, ([x for x in ns_] if m != "M6" else ["13", "14", "П5", "15"])) for m, n, ns_ in ORDER]
     assert any("не подряд в конце модуля" in p for p in inv2(o1, {})), o1
     # other_inside_module: другой семинар внутри модуля сразу после лекции
     o2 = [(m, n, (["09", "П4", "10"] if m == "M4" else ns_)) for m, n, ns_ in ORDER]
     assert any("не подряд в конце модуля" in p for p in inv2(o2, {})), o2
-    # исключение действует: П6 сразу после 13 — нарушения нет
-    o3 = [(m, n, (["13", "П6", "14", "15"] if m == "M6" else ns_)) for m, n, ns_ in ORDER]
-    assert not any("П6" in p for p in inv2(o3, {})), inv2(o3, {})
+    # исключение действует: П5 сразу после 13 — нарушения нет
+    o3 = [(m, n, (["13", "П5", "14", "15"] if m == "M6" else ns_)) for m, n, ns_ in ORDER]
+    assert not any("П5" in p for p in inv2(o3, {})), inv2(o3, {})
 
 
 def test_detectors_on_base_without_exception_flag_p6_placement():
-    """Детекторы на BASE (родитель 4eb333f): правило BASE без исключения П6 помечает П6 сразу после 13 как нарушение —
-    т.е. исключение действительно нужно и именованно; текущий порядок README курса на BASE без П6 — без нарушений."""
+    """Детекторы на BASE (родитель 4eb333f): правило BASE без исключения П5 помечает П5 сразу после 13 как нарушение —
+    т.е. исключение действительно нужно и именованно; текущий порядок README курса на BASE без П5 — без нарушений."""
     base = _base()
     src = _git("show", f"{base}:tests/test_B03.py")
     mod = ast.parse(src)
@@ -1007,24 +1007,24 @@ def test_detectors_on_base_without_exception_flag_p6_placement():
             exec(compile(ast.Module([node], []), "b03base", "exec"), ns)
     if "inv2_problems" not in ns:
         pytest.skip("на BASE нет inv2_problems")
-    orderP6 = [("M6", "m", ["13", "П6", "14", "15"]), ("M7", "p", ["16", "17", "П7"])]
+    orderP6 = [("M6", "m", ["13", "П5", "14", "15"]), ("M7", "p", ["16", "17", "П7"])]
     probs = ns["inv2_problems"](orderP6, {})
-    assert any("П6" in p for p in probs), probs
+    assert any("П5" in p for p in probs), probs
 
 
 # ================================================================ INV-5 (быстрая часть): ссылки на паспорт в README курса
 def test_inv_5_course_readme_row_p6_and_hours_pair():
-    """README-PR: в README курса строка практики 6 — ссылка на папку П6 и тексты презентации, без статуса,
-    часов и опор (они — в PLAN.md: I.П6, 1.5 ч, опора I.13, ✅; статус ✅ — и в шапке ноутбука)."""
+    """README-PR: в README курса строка практики 6 — ссылка на папку П5 и тексты презентации, без статуса,
+    часов и опор (они — в PLAN.md: I.П5, 1.5 ч, опора I.13, ✅; статус ✅ — и в шапке ноутбука)."""
     course = COURSE_README.read_text(encoding="utf-8")
     row = next(ln for ln in course.splitlines() if ln.startswith("| 6 |"))
     cells = [c.strip() for c in row.strip("|").split("|")]
-    assert len(cells) == 4 and cells[1] == "[Байесовские A/B тесты](<П6. Байесовские AB тесты/>)", row
+    assert len(cells) == 4 and cells[1] == "[Байесовские A/B тесты](<П5. Байесовские AB тесты/>)", row
     assert not any(s in row for s in ("✅", "🛠", "🚧")), row
     readme_text = README.read_text(encoding="utf-8")
-    assert "**Статус:**" not in readme_text and "✅" not in readme_text, "статус вернулся в README П6 (ENV-60)"
+    assert "**Статус:**" not in readme_text and "✅" not in readme_text, "статус вернулся в README П5 (ENV-60)"
     assert "✅ готово" in _src(_cells()[0]), "копия статуса — шапка ноутбука (сверена с PLAN.md в INV-1)"
     plan = PLAN.read_text(encoding="utf-8")
-    plan_row = next(ln for ln in plan.splitlines() if ln.startswith("| I.П6 |"))
+    plan_row = next(ln for ln in plan.splitlines() if ln.startswith("| I.П5 |"))
     cols = [c.strip() for c in plan_row.strip("|").split("|")]
     assert cols[3] == "1.5" and cols[4] == "I.13" and cols[-1] == "✅", cols
