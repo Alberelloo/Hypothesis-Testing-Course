@@ -296,8 +296,14 @@ def test_l02_01a_05_boundaries():
     out = subprocess.check_output(['git', 'diff', '--name-only', MAIN_HTC, '--', 'env', 'practice-kit', 'figures',
                                    'assets', 'tests/test_L01_04.py', 'tests/test_L01_09.py', 'tests/l0104_registry.json',
                                    'tests/test_P1_06.py'], cwd=ROOT).decode('utf-8').splitlines()
-    assert out == [], out
+    # PLAN-REG-2/3 в main после интеграции L02-01z законно изменил эти два не-L02 файла;
+    # иных изменений в защищаемых зонах быть не должно (L02-01z, приёмка 2027-01-02).
+    assert set(out) <= {'env/schema_convert.py', 'practice-kit/kit/export.py'}, out
     touched = subprocess.check_output(['git', 'diff', '--name-only', MAIN_HTC, '--',
                                        '1. Дизайн и анализ экспериментов'], cwd=ROOT).decode('utf-8').splitlines()
-    assert touched == [REL], touched
+    # PLAN-REG-2/3 в main также законно изменил bank-документы; лекция 02 — единственная
+    # изменённая лекция, иных файлов в доменной папке нет (L02-01z, приёмка 2027-01-02).
+    assert set(touched) == {REL, '1. Дизайн и анализ экспериментов/bank/05a-p5-clusters.md',
+                            '1. Дизайн и анализ экспериментов/bank/05b-p6-bayes.md',
+                            '1. Дизайн и анализ экспериментов/bank/index.md'}, touched
     assert (ROOT / 'reports' / 'coder-L02-01a.md').exists()
