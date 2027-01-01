@@ -13,6 +13,7 @@
 """
 import argparse
 import ast
+import base64
 import hashlib
 import importlib.util
 import json
@@ -608,6 +609,7 @@ def _lesson_hours(readme_text):
 # --- ENV-60-fix2: часы занятий source-режима — канон PLAN.md (паспорт README с ENV-60 убран)
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+FRAMES_DIR = Path(__file__).resolve().parent / 'frames'
 PLAN_PATH = ROOT_DIR / 'PLAN.md'
 KIT_EXPORT = ROOT_DIR / 'practice-kit' / 'kit' / 'export.py'
 _PLAN = {}
@@ -838,6 +840,75 @@ def _parse_reader_blocks(text):
     return blocks
 
 
+def _attach_frames(data, slug):
+    """Встраивает предрасчитанные кадры демо (L01-04) в ячейку `cell_id` из `env/frames/<slug>/manifest.json`.
+
+    Манифеста нет — ничего не делает (остальные занятия не меняются). Манифест есть — проверяет схему,
+    файлы PNG и sha256 и записывает в ячейку `frames` с base64-картинками; путей `env/frames` в данных чтения нет.
+    """
+    frames_dir = FRAMES_DIR / slug
+    manifest_path = frames_dir / 'manifest.json'
+    if not manifest_path.is_file():
+        return
+
+    def bad(message, cell=None):
+        return BuildError(f'кадры {slug}: {message}', lesson=slug, cell=cell)
+
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as e:
+        raise bad(f'не читается манифест: {e}') from None
+    if not isinstance(manifest, dict) or manifest.get('schema') != 'frames/1':
+        raise bad('схема манифеста не frames/1')
+    if manifest.get('lesson') != slug:
+        raise bad(f'lesson={manifest.get("lesson")!r} не совпадает с {slug!r}')
+    cell_id = manifest.get('cell_id')
+    if not isinstance(cell_id, str) or not cell_id:
+        raise bad('нет cell_id')
+    for key in ('param', 'label'):
+        if not isinstance(manifest.get(key), str) or not manifest[key]:
+            raise bad(f'нет поля {key}')
+    values = manifest.get('values')
+    if not isinstance(values, list) or not values or len(set(json.dumps(v, sort_keys=True) for v in values)) != len(values):
+        raise bad('values: нужен непустой список уникальных значений')
+    default = manifest.get('default')
+    if default not in values:
+        raise bad('default отсутствует в values')
+    fixed = manifest.get('fixed')
+    if (not isinstance(fixed, list) or not all(isinstance(f, dict) and f.get('name') and 'value' in f for f in fixed)
+            or not any(f.get('name') == 'B' for f in fixed)):
+        raise bad('fixed: нужен непустой список с фиксированным B')
+    frames = manifest.get('frames')
+    if not isinstance(frames, list) or len(frames) != len(values):
+        raise bad('frames: длина не совпадает с values')
+    images = []
+    for i, (frame, value) in enumerate(zip(frames, values)):
+        name = f'frame-{i:02d}.png'
+        if not isinstance(frame, dict) or frame.get('value') != value:
+            raise bad(f'frames[{i}].value не совпадает с values[{i}]')
+        if frame.get('file') != name:
+            raise bad(f'frames[{i}].file должен быть {name}')
+        path = frames_dir / name
+        if not path.is_file():
+            raise bad(f'нет файла {name}')
+        blob = path.read_bytes()
+        if not blob.startswith(b'\x89PNG\r\n\x1a\n'):
+            raise bad(f'{name}: нет сигнатуры PNG')
+        if len(blob) <= 1000:
+            raise bad(f'{name}: слишком маленький PNG')
+        if frame.get('sha256') != hashlib.sha256(blob).hexdigest():
+            raise bad(f'{name}: sha256 не совпадает с манифестом')
+        images.append('data:image/png;base64,' + base64.b64encode(blob).decode('ascii'))
+
+    cells = [c for c in data['cells'] if c.get('id') == cell_id]
+    if len(cells) != 1:
+        raise bad(f'ячейка {cell_id!r} найдена {len(cells)} раз, нужна ровно одна', cell=cell_id)
+    cells[0]['frames'] = {
+        'param': manifest['param'], 'label': manifest['label'], 'default': default,
+        'fixed': fixed, 'values': values, 'images': images,
+    }
+
+
 def _build_lesson(lesson, nb, env_dst, block_id=None):
     slug = lesson.slug
     try:
@@ -845,6 +916,7 @@ def _build_lesson(lesson, nb, env_dst, block_id=None):
     except practice.BuildError as e:
         raise BuildError(str(e), lesson=lesson.id, cell=e.cell) from None
     data = build_lesson_data(nb, lesson, practice_info)
+    _attach_frames(data, slug)
     readme_text = lesson.readme.read_text(encoding='utf-8').replace('\r\n', '\n') if lesson.readme.exists() else ''
     hours = getattr(lesson, 'hours', None)      # ENV-56b: режим repo — из export.json (паспорта в снимках нет)
     if hours is None:

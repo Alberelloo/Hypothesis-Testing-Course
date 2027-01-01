@@ -29,6 +29,8 @@ from exec_helpers import NOTEBOOK_BACKEND, ROOT, execute_notebook
 TESTS = Path(__file__).resolve().parent
 REG = json.loads((TESTS / "p106_registry.json").read_text(encoding="utf-8"))
 BASE_OUT = json.loads((ROOT / "reports" / "P1-06-baseline-outputs.json").read_text(encoding="utf-8"))
+# L01-04 (v1.3 §6.E.2a/2b): новый эталон выводов ported-ячейки rWVQEMQKDMKY (изменена по спеке).
+L0104_REG = json.loads((TESTS / "l0104_registry.json").read_text(encoding="utf-8"))
 BASE = REG["base"]
 WAVE1 = REG["wave1"]
 
@@ -168,8 +170,8 @@ def test_p106_cells_registry():
                 assert rec["sha256"] == rec["before_sha256"], (num, i, _cid(c))
         assert r["slideshow_after"] == 0
     assert sum(r["before_cells"] for r in REG["lectures"].values()) == 1625
-    assert sum(r["only_removed"] for r in REG["lectures"].values()) == 343
-    assert sum(r["after_cells"] for r in REG["lectures"].values()) == 1282
+    assert sum(r["only_removed"] for r in REG["lectures"].values()) == 344  # L01-04: 343 + 1 (ячейка 24 l01)
+    assert sum(r["after_cells"] for r in REG["lectures"].values()) == 1281  # L01-04: 1282 - 1
     assert sum(r["slideshow_before"] for r in REG["lectures"].values()) == 587
     assert sum(r["slideshow_nononly"] for r in REG["lectures"].values()) == 244
 
@@ -336,12 +338,18 @@ def test_p106_ported_cells():
             later = " ".join(_src(c) for c in _nb(num)["cells"][i + 1:])
             for name in missing:
                 assert not re.search(r"\b" + re.escape(name) + r"\b", later), (num, i, name)
-        b = BASE_OUT["lectures"][num]["cells"][i]
-        assert _kinds(cell) == b["kinds"], (num, i, "kinds")
-        assert _has_png(cell) == b["image_png"], (num, i, "png")
-        assert _sha(_stream_text(cell)) == b["stream_sha256"], (num, i, "stream")
-        assert _sha(_plain_text(cell)) == b["text_sha256"], (num, i, "text")
-        if not b["kinds"]:
+        # L01-04 v1.3: baseline ищется по прежнему индексу base_i; для перебазированной ячейки — новый эталон.
+        base_i = rec.get("base_i", i)
+        if rec.get("rebased") == "L01-04":
+            ref = L0104_REG["ported_outputs"][rec["id"]]
+            assert ref["lecture"] == num and ref["i"] == i and ref["base_i"] == base_i, rec["id"]
+        else:
+            ref = BASE_OUT["lectures"][num]["cells"][base_i]
+        assert _kinds(cell) == ref["kinds"], (num, i, "kinds")
+        assert _has_png(cell) == ref["image_png"], (num, i, "png")
+        assert _sha(_stream_text(cell)) == ref["stream_sha256"], (num, i, "stream")
+        assert _sha(_plain_text(cell)) == ref["text_sha256"], (num, i, "text")
+        if not ref["kinds"]:
             noout.append((num, i))
     assert noout == [("02", 35), ("04", 2)]
 

@@ -1002,6 +1002,8 @@ function interactiveMark(cell, opts) {
     : ((opts || {}).runControls
       ? 'Интерактив · нажмите ▶, чтобы получить виджет'
       : 'Интерактив · виджет появится, когда ведущий запустит код (▶)');
+  // L01-04: у ячейки с предрасчитанными кадрами пометка говорит про ползунок, а не про живой виджет.
+  if ((opts || {}).readStatic && cell.frames) mark.textContent = 'Интерактив · ползунок переключает кадры';
   return mark;
 }
 
@@ -1265,8 +1267,60 @@ function runToolbar(cell, opts) {
   return bar;
 }
 
+// L01-04: предрасчитанные кадры демо (cell.frames из env/frames/<slug>/manifest.json). Только чтение:
+// ползунок переключает картинку и подпись значения мгновенно, без ядра и без сети (data:image/png).
+function framesPanel(cell) {
+  const f = cell.frames;
+  const box = document.createElement('div');
+  box.className = 'frames-panel output';
+  const head = document.createElement('div');
+  head.className = 'frames-head';
+  const caption = document.createElement('label');
+  caption.className = 'frames-caption';
+  caption.appendChild(document.createTextNode(f.label + ': '));
+  const valueEl = document.createElement('span');
+  valueEl.className = 'frames-value';
+  caption.appendChild(valueEl);
+  const input = document.createElement('input');
+  input.type = 'range';
+  input.min = '0';
+  input.max = String(f.values.length - 1);
+  input.step = '1';
+  input.setAttribute('aria-label', f.label);
+  let idx = Math.max(0, f.values.indexOf(f.default));
+  input.value = String(idx);
+  head.appendChild(caption);
+  head.appendChild(input);
+  box.appendChild(head);
+  const fig = document.createElement('figure');
+  fig.className = 'figure frames-figure';
+  const img = document.createElement('img');
+  img.alt = f.label + ': ' + f.values[idx];
+  img.src = f.images[idx];
+  markFigureByLoad(fig, img);
+  fig.appendChild(img);
+  box.appendChild(fig);
+  const meta = document.createElement('div');
+  meta.className = 'frames-fixed';
+  meta.textContent = (f.fixed || []).map((x) => x.name + ' = ' + x.value).join(', ')
+    + ' — зафиксировано при сборке';
+  box.appendChild(meta);
+  const show = (i) => {
+    const k = Math.min(f.values.length - 1, Math.max(0, i));
+    img.src = f.images[k];
+    img.alt = f.label + ': ' + f.values[k];
+    valueEl.textContent = String(f.values[k]);
+  };
+  valueEl.textContent = String(f.values[idx]);
+  const onInput = () => { idx = Number(input.value) || 0; show(idx); };
+  input.addEventListener('input', onInput);
+  input.addEventListener('change', onInput);
+  return box;
+}
+
 // Вывод ячейки: до запуска — сохранённый; после — только новый с пометкой «исполнено сейчас · ЧЧ:ММ».
 function outputsFor(cell, opts) {
+  if (cell.frames && opts && opts.readStatic) return cellOut(framesPanel(cell), cell.i);
   const st = runStateFor(opts, cell.i);
   if (st && (st.status === 'done' || st.status === 'error')) {
     const box = document.createElement('div');

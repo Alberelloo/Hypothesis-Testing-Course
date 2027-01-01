@@ -999,3 +999,24 @@ div.output.widget-card {
 }
 
 .hidden { display: none; }
+
+/* L01-04: панель предрасчитанных кадров демо в режиме чтения (без ядра). */
+.frames-panel {
+  margin: 0.8em 0;
+  padding: 0.8em 1em 0.6em;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.frames-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8em;
+  margin-bottom: 0.5em;
+}
+.frames-caption { font-weight: 600; }
+.frames-value { font-variant-numeric: tabular-nums; }
+.frames-head input[type="range"] { flex: 1 1 240px; min-width: 160px; accent-color: var(--accent); }
+.frames-figure { margin: 0.4em 0; }
+.frames-fixed { color: var(--muted); font-size: 0.85em; margin-top: 0.3em; }

@@ -557,6 +557,7 @@ ENV58_RASTERS = {
     ("l16.ipynb", "l16-fisher-swap"): 1,
     ("l16.ipynb", "l16-fisher-region"): 1,
     ("l16.ipynb", "l16-fisher-region-0051"): 1,
+    ("l01.ipynb", "l01-04-ab-calc"): 1,  # L01-04: один PNG нового A/B-расчёта (два распределения и бутстреп-разность)
 }
 
 

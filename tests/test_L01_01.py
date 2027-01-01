@@ -225,19 +225,25 @@ def test_l01_new_sections_have_code_with_saved_outputs_and_words():
 
 
 def test_l01_block_section_mentions_length_7_and_algorithm():
+    # L01-04 §6.E.6: блочный бутстреп остатков/circular/stationary удалены заказчиком.
     nb = _nb()
     text = "\n".join(_src(c) for c in nb["cells"]
                      if str(_cid(c) or "").startswith("l01-01-block"))
-    for word in ("Алгоритм", "7", "остатк", "стационарн", "circular"):
+    for word in ("Алгоритм", "7", "стационарн", "блочн"):
         assert word in text, f"в блочном разделе нет {word!r}"
+    for banned in ("остатк", "circular", "stationary"):
+        assert banned not in text, f"в блочном разделе не должно быть {banned!r}"
 
 
 def test_l01_cluster_section_mentions_algorithm_and_ab():
+    # L01-04 §6.E.6: абзац про A/B и G_C/G_T удалён; алгоритм кластерного бутстрепа — через G и g*.
     nb = _nb()
     text = "\n".join(_src(c) for c in nb["cells"]
                      if str(_cid(c) or "").startswith("l01-01-cluster"))
-    for word in ("Алгоритм", "A/B", "кластер", "возвращением"):
+    for word in ("Алгоритм", "G", "возвращением", "кластер"):
         assert word in text, f"в кластерном разделе нет {word!r}"
+    for banned in ("G_C", "G_T", "A/B"):
+        assert banned not in text, f"в кластерном разделе не должно быть {banned!r}"
 
 
 # ---------------------------------------------------------------- 5. демо без готового ответа

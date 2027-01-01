@@ -55,6 +55,43 @@ P107_CELLS = {
     ("02", "l02-delta-method"): "9553a1f731b135db85469ff9e729da68ca163b2d1b9454a51e0b95488dd284ae",
 }
 
+# L01-04 (specs/L01-04.md §6.E.5): зарегистрированный слой l01 — все 71 ячейка финального ноутбука
+# (id, type, sha256 source, sha256 канонических metadata) и метаданные ноутбука без cells.
+# Только точное совпадение с реестром принимается для ключа "01"; иначе — прежнее сравнение с BASE.
+L0104_REGISTRY = REPO / "tests" / "l0104_registry.json"
+
+
+def _canon(obj) -> str:
+    return json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+
+def _sha_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def l0104_problems(nb: dict) -> list[str]:
+    """Отклонения ноутбука l01 от tests/l0104_registry.json: число, порядок, id, type, source/meta sha."""
+    reg = json.loads(L0104_REGISTRY.read_text(encoding="utf-8"))
+    errs = []
+    meta = {k: v for k, v in nb.items() if k != "cells"}
+    if _sha_text(_canon(meta)) != reg["notebook_meta_sha256"]:
+        errs.append("01: метаданные ноутбука не совпадают с реестром L01-04")
+    cells = nb.get("cells") or []
+    if len(cells) != len(reg["cells"]):
+        errs.append(f"01: число ячеек {len(cells)} != {len(reg['cells'])} (реестр L01-04)")
+    for i, (cell, rec) in enumerate(zip(cells, reg["cells"])):
+        label = f"01: ячейка {i}"
+        if _cell_id(cell) != rec["id"]:
+            errs.append(f"{label}: id не совпадает с реестром L01-04")
+        if cell.get("cell_type") != rec["type"]:
+            errs.append(f"{label}: тип не совпадает с реестром L01-04")
+        if _sha_text(_src(cell)) != rec["source_sha256"]:
+            errs.append(f"{label}: source не совпадает с реестром L01-04")
+        if _sha_text(_canon(cell.get("metadata") or {})) != rec["metadata_sha256"]:
+            errs.append(f"{label}: metadata не совпадает с реестром L01-04")
+    return errs
+
+
 C1 = "1. Дизайн и анализ экспериментов"
 CORE_KEYS = ["01", "02", "03", "04", "05", "06", "07", "08", "П1", "П2"]
 CALC_KEYS = ["П3", "П4"]
@@ -201,6 +238,11 @@ def _code_source_errors(b: dict, h: dict, first_code: bool, seed_calls: bool) ->
 def _notebook_errors(base: str, head: Path, key: str, rel: str) -> list[str]:
     """Ноутбук занятия отличается от базы только разрешённым перевыполнением ENV-09."""
     b_nb, h_nb = _base_nb(base, rel), _head_nb(head, rel)
+    if key == "01":
+        # L01-04: точное совпадение головы с зарегистрированным слоем — ошибок по ноутбуку нет;
+        # иначе ниже работает прежнее сравнение с BASE.
+        if not l0104_problems(h_nb):
+            return []
     tag = f"{key}: {Path(rel).name}"
     errs = [f"{tag}: ключ ноутбука {k!r} изменён" for k in sorted(set(b_nb) | set(h_nb))
             if k != "cells" and b_nb.get(k) != h_nb.get(k)]
