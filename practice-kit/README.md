@@ -174,7 +174,7 @@ case × N → submission`. Открыватель — `{id, title, kind}` без
 ### /4.1. Макет teacher-ноутбука «аналитик в ноутбуке» (P1-07, ADR 0062)
 
 `practice-skeleton/4` (ADR 0058) — студент = 4 открывателя + поле решения (8 ячеек). Teacher П1 (P1-07 §3):
-4 открывателя → `tools-doc` (свёрнутая fenced-копия, F-1) → преамбула инструментов (`jupyter.source_hidden: true`) → шаги `case` (P1-09: `M-delta`/`T-props`/`method`/`tool` удалены).
+4 открывателя → преамбула инструментов (`jupyter.source_hidden: true`; P1-10: без строк-комментариев, без T-code) → шаги `case` (P1-09: `M-delta`/`T-props`/`method`/`tool` удалены; P1-10: шаг K3 удалён, шагов четыре — `L1, A1, K1, K2`).
 Каждый шаг собирается из блока:
 
 | Ячейка | Роль (`metadata.practice.role`) | Вид | Источник |
@@ -232,18 +232,13 @@ case × N → submission`. Открыватель — `{id, title, kind}` без
 
 
 
-**Ревизия P1-09-2 (контент и переключатели, волна 2):** `P1_TOOLS_MODE = "block"` (преамбула П1 = шапка + блок P1-09 ниже `TOOLS_P1_05_MARKER`), `P1_DF_RESULT = "error"`, `P1_TOOLS_DOC = True` (F-1: `tools-doc` — `<details><summary>Инструменты каркаса: код функций (раскрыть)</summary>` + fenced-копия того же `tools` перед преамбулой). Теория на месте — 6 нарративов с формулами (`A1.n1–n3`, `K1.n1–n3`), `M-delta`/`T-props`/`*-notes.md` удалены, refs — 6 id; критерии — markdown-таблица `| Критерий | Что нужно было сделать |` (`• …<br>• …`); `display(DataFrame)` → `text/html`+`text/plain`; K2 — одна фигура 2×3, K3 — сетка 3×2 накопленных счётчиков по дате события (+9 `cum_*`); `effect_estimate` (share/ratio, superiority/non-inferiority), `ratio_effect` удалён; teacher — 59 ячеек, 97 чисел, 4 PNG, 12 html-таблиц; student `a8a39744…` не изменился.**Ревизия P1-09-1 (kit, волна 1):** критерии шага — markdown-таблица `| Критерий | Что нужно было сделать |`
-(`_rubric_table`: 4 строки в порядке `RUBRIC_ASPECTS`, ячейка 2 — `• …<br>• …`, 2–4 пункта, иначе
-`BuildError`); ветка «Разбор» (`*-notes.md`) удалена; `PREAMBLE_TAIL_V4` — типизированный `publish` для `/4`
-(`PREAMBLE_HEAD`/`PREAMBLE_TAIL` не тронуты); `exec_cell(..., df_result="allow")` — при `"error"` голый
-DataFrame последним выражением → `BuildError`; `check_markdown` пропускает fenced-блоки только у ячейки
-`kind == "tools-doc"` (F-1); `tools.py` ниже маркера P1-05 — самодостаточный типизированный блок P1-09
-(`sample_size`, `var_ratio_delta`, `RatioStats`, `ratio_delta_stats`, `effect_estimate`, `format_number`;
-выше маркера — байты П2–П7); `P1_TOOLS_MODE = "legacy"` (`_preamble_tools`: `"legacy"` — весь файл,
-`"block"` — шапка + блок P1-09), `P1_DF_RESULT = "allow"` — переключатели волны 2 (волна 1 зелёная на
-прежнем контенте); teacher — 60 ячеек, 88 чисел.
+**Ревизия P1-10 (kit + контент, волны 1–2):** teacher П1 — **четыре шага** `L1, A1, K1, K2`; шаг K3 («Отчёт для бизнес-заказчика») удалён (§4.3): нет `text/K3.md`, `solution/K3.py`, `check/K3.py`, `K3.*` в `skeleton.toml`/`templates.toml`/`blocks.json`; 18 K3-ключей ушли — в реестре 79 чисел (значения 79 прежних — те же). Рубрика записки сохранена как `rubrics/decide.md` и подключена новым необязательным ключом `/4` `skeleton.toml: extra_rubrics = ["rubrics/decide.md"]` (schema/validate; у `/2`–`/3` ключа нет): `rubrics.md` получает пятую секцию «## Рубрика записи для бизнес-заказчика» (таблица 4 строки), в тетрадь рубрика без шага не рендерится; у П2–П7 без `extra_rubrics` вывод `rubrics.md` байт-в-байт прежний. Преамбула П1 — шапка + блок P1-09 ниже `TOOLS_P1_05_MARKER`; `_drop_comment_lines` удаляет из её текста только целые строки-комментарии (`# …`; инлайн и `#` в докстрингах остаются; ≥ 3 пустых строк → 2), `tools.py` не менялся (I11). Переключатели `P1_TOOLS_MODE` / `P1_TOOLS_DOC` и ячейка `tools-doc`/`T-code` удалены; `check_markdown` снова проверяет fenced-блоки во всех markdown-ячейках.
 
-**Ревизия P1-08-2 (кейс):** содержимое П1 под второй фидбек: рубрики-действия (2–4 пункта через `<br>`), таблицы по правилу T (≤ 7 столбцов, ячейка ≤ 28 знаков, `text/plain`-строка ≤ 100 знаков; 8 html-таблиц), фигуры без леса эффектов — L1 столбцы, K1 гистограмма AOV, K2 1×3 «Метрики в группах» + 3×1 «Накопленный эффект по дням», K3 сетка 3×2; записка — markdown-ячейка `K3.n2` (ровно два абзаца) над сеткой, без `display(Markdown)` и PNG-таблицы денег; реестр — 88 чисел (−`panels`, −`decision_sections`, −`next_step`, +`max_conversion_delay_days`), teacher — 65 ячеек. Student (8 ячеек, sha `a8a39744…`) не менялся.
+Преамбула П1 скрыта в Jupyter/Colab (`jupyter.source_hidden`); на GitHub код скрытой ячейки виден — это не дубль, а единственная копия (P1-10, ADR 0068)
+
+K2: строка 1 — столбцы A/B с усами (`errorbar`), подписи над усами, ось не от нуля (`ylim = [max(0, lo_all − 1.5·hw_max), hi_all + 1.5·hw_max]`, `yhi − ylo ≤ 8·hw`), при `axis_from_zero=False` — линии `gid="axis-break"` и суффикс «(ось не от нуля)» в заголовке панели; строка 2 — накопленный эффект (не менялась; 6 записей легенды, A/B — `Patch`). Teacher: 51 ячейка, 79 чисел, 3 PNG, 12 html-таблиц; sha `0a6bae4c…`, numbers `c27f788a…`, student `a8a39744…` не изменился.
+
+**Ревизия P1-08-2 (кейс) — история (P1-10):** второй фидбек (html-таблицы, критерии, фигуры без леса, записка `K3.n2`) затем пересмотрен P1-09 (теория на месте, критерии таблицей, кумулятив) и P1-10 (K3/записка-эталон удалены, 4 шага, K2 2×3 со столбцами и осью не от нуля); актуальное — «Ревизия P1-10» выше.
 
 **Правило перегенерации.** После любого изменения `case.toml`, `domain.toml`, `skeleton.toml`, `llm/templates.toml`,
 `kit/enrich.py` или `kit/prompt.md` повторите `compose`: сборка сверяет хеши и останавливается с `BuildError`,
