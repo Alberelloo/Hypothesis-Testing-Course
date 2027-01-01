@@ -224,11 +224,12 @@ def test_l0108_03_ab_text_lists_generator_pvalue():
     # генератор — отдельный блок перед «Как считаем:»
     gen_block = s.split('Генератор:')[1].split('**Как считаем:**')[0].strip()
     gen_bullets = [ln for ln in gen_block.split('\n') if ln.startswith('- ')]
-    assert len(gen_bullets) == 3, gen_bullets
+    assert len(gen_bullets) == 2, gen_bullets
     assert 'Группы по 20 000 пользователей в каждой;' in gen_bullets[0]
     assert 'Логнормальная генерация с истинными медианами 40 мин (контроль) и 36 мин (тест)' in gen_bullets[1]
     assert '\\sigma = 0.8' in gen_bullets[1]
-    assert '40.00 и 36.00' in gen_bullets[2] and '−4.00' in gen_bullets[2]
+    for bad in ('Истинные медианы — 40.00 и 36.00', 'знает только симуляция', '−4.00'):
+        assert bad not in s, bad
     first_para = s.split('\n\n')[1].strip()
     assert first_para.endswith('Мы восстановим разность по выборке, построим 95% ДИ перцентильным бутстрепом и посчитаем p-value; проверим, накрывает ли интервал истину.')
     for bad in ('Генератор', '20 000', 'логнормальн'):
@@ -251,10 +252,12 @@ def test_l0108_04_ab_verdict_validity_structure():
     cells = _nb()['cells']
     s = _src(_by_id(cells, 'l01-04-ab-verdict'))
     for bad in ('На рисунке', 'пунктиры', 'сплошная линия', 'левее нуля', 'сравним с целями',
-                'долю отвержений (p<0.05', 'Проверка на A/A-тестах', 'Почему бутстреп', 'Оговорка:'):
+                'долю отвержений (p<0.05', 'Проверка на A/A-тестах', 'Почему бутстреп', 'Оговорка:',
+                'Истинная разность', 'известная из генератора', 'интервал её накрывает', '−4.00'):
         assert bad not in s, bad
     paras = _paras(s)
     assert paras[0].startswith('**Что показывает вывод.** ')
+    assert paras[0].endswith('равно 0.0002.')
     assert paras[1] == '**Проверка валидности критерия.**'
     assert paras[2].startswith('Проверим два свойства бутстреп-критерия:')
     assert '- **Ошибка I рода (A/A):**' in paras[2] and '- **Мощность (A/B с эффектом):**' in paras[2]
@@ -470,7 +473,8 @@ def test_l0108_06_rendered_nested_lists_and_kernel_free(built_site):
     assert [x['strong'] for x in got['topItems']] == ['Эффект и доверительный интервал', 'p-value']
     assert [x['steps'] for x in got['topItems']] == [3, 4], got['topItems']
     assert all(x['nested'] >= 2 for x in got['topItems']), got['topItems']
-    assert got['genLi'] == 3, got['genLi']
+    assert got['genLi'] == 2, got['genLi']
+    assert 'Истинные медианы' not in got['text53'] and '−4.00' not in got['text53']
     for raw in ('**', '$', '\\sigma', '\\frac'):
         assert raw not in got['text53'], raw
     assert got['ul55Count'] == 1 and got['ul55Direct'] == [2], got

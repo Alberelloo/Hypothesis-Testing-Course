@@ -323,7 +323,7 @@
   {
    "id": "l01-04-ab-text",
    "type": "markdown",
-   "source_sha256": "9e125f4c4464588e66f1101a05c3421048656025c5fe910535f8bbf3c7b29d78",
+   "source_sha256": "fea1c7ae0ce8adcbca6a75a5433827a09b0709b26b864f7a736ee37cd969726f",
    "metadata_sha256": "930a9389e01ff979f5549bcae9ee2559ebd04f25218d45d99694890efb4c7a98"
   },
   {
@@ -335,7 +335,7 @@
   {
    "id": "l01-04-ab-verdict",
    "type": "markdown",
-   "source_sha256": "656431711e6ed050e216bea90db77acae05f524c1bcec72f95de45d796902bf5",
+   "source_sha256": "577e5b598ec50cde6dad88c293a8b158426d4694cf127a5cf88bd94a7b35a7ce",
    "metadata_sha256": "f0e5a4ab12519d234e09c06883962344df0df7f12242983580094c425c04a296"
   },
   {

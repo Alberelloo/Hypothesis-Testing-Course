@@ -1150,6 +1150,14 @@ ALLOWED_RX += [
     r"^reports/cycles/L01-08-.*\.json$",
 ]
 
+# L01-09: узкие пути задачи; литерал ALLOWED_RX не меняется (append extension).
+ALLOWED_RX += [
+    r"^specs/L01-09.*\.md$",
+    r"^tests/test_L01_09.*\.py$",
+    r"^reports/.*L01-09.*\.md$",
+    r"^reports/cycles/L01-09-.*\.json$",
+]
+
 
 def test_ENV01E_diff_within_whitelist():
     base = _env_base()
