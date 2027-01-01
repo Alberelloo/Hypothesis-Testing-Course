@@ -3,7 +3,7 @@
 Проверяет: новый генератор ecom-prepay/1 детерминирован (P10), проходит P1–P9 и requires;
 `prepaid` согласован с порогом группы на всех строках; ключ фиксирует контракты трёх метрик
 (ITT-доля, guardrail-регистрация, отношение «средний чек первого заказа» через дельта-метод);
-tools.var_ratio_delta / ratio_effect считают по явной формуле; диспетчер выбрал модуль по
+tools.var_ratio_delta / effect_estimate считают по явной формуле; диспетчер выбрал модуль по
 `case.dgp`, а кейс без `dgp` идёт прежним путём; sha practice.ipynb П2–П7 равны записям ревью
 (инвариант побайтности I11).
 
@@ -216,8 +216,8 @@ def test_dispatch_by_case_dgp_and_legacy_default(probe, domain):
 def test_preamble_tools_only_for_prepay_keeps_i11(probe, domain, monkeypatch):
     """Новый блок tools.py печатается в преамбуле только у кейсов ecom-prepay/1; старым — прежний текст.
 
-    P1-09-1: переключатель `P1_TOOLS_MODE`: в волне 1 «legacy» — преамбула П1 = весь файл; «block» —
-    шапка + типизированный блок P1-09 от маркера (включает волна 2).
+    P1-09-1/2: переключатель `P1_TOOLS_MODE`: волна 2 включила «block» — преамбула П1 = шапка +
+    типизированный блок P1-09 от маркера; «legacy» (весь файл) остался только как переходный режим.
     """
     legacy = B.load_inputs(KIT / "cases" / "p2-checkout-ecom" / "case.toml")
     old = B._preamble_tools({"domain": legacy["domain"], "case": legacy["case"]})
@@ -226,21 +226,25 @@ def test_preamble_tools_only_for_prepay_keeps_i11(probe, domain, monkeypatch):
     assert old.strip("\n") == head
     assert "def var_ratio_delta" not in old and "def ratio_effect" not in old
     assert "_format_number_v1" not in old
+    assert B.P1_TOOLS_MODE == "block"
     new = B._preamble_tools({"domain": domain, "case": probe["case"]})
-    for needle in ("def var_ratio_delta", "def ratio_effect", "def effect_estimate", "rub"):
+    for needle in ("def var_ratio_delta", "def effect_estimate", "rub"):
         assert needle in new
+    assert "def ratio_effect" not in new
     # прежние функции в общем блоке не переписаны: до маркера — исходный текст
     assert "def z_test_means(" in old and "def sample_size(" in old
     # block-режим (P1-09 §4.7.3): шапка + типизированный блок ниже маркера
-    monkeypatch.setattr(B, "P1_TOOLS_MODE", "block")
-    block = B._preamble_tools({"domain": domain, "case": probe["case"]})
+    block = new
     for needle in ("def effect_estimate", "def sample_size", "def var_ratio_delta",
                    "class RatioStats", "def ratio_delta_stats", "def format_number"):
         assert needle in block, needle
     for legacy_def in ("def z_test_props", "def ni_test", "def z_test_means", "def apply_decision_rule",
-                       "def _diff_props", "def _format_number_v1"):
+                       "def _diff_props", "def _format_number_v1", "def ratio_effect"):
         assert legacy_def not in block, legacy_def
     assert "_NORM" in block.split("def sample_size")[0]
+    # переходный legacy-режим по-прежнему отдаёт весь файл
+    monkeypatch.setattr(B, "P1_TOOLS_MODE", "legacy")
+    assert B._preamble_tools({"domain": domain, "case": probe["case"]}).strip() == full.strip()
 
 
 # ---------------------------------------------------------------- DGP: P1–P10, детерминизм, P9
@@ -427,12 +431,19 @@ def test_metric_contracts_against_csv(probe, domain):
     assert obs["r_b"] == pytest.approx(rb, rel=1e-9, abs=1e-8)
     assert obs["var_ratio_a"] == pytest.approx(va, rel=1e-8, abs=1e-10)
     assert obs["var_ratio_b"] == pytest.approx(vb, rel=1e-8, abs=1e-10)
-    eff = T.ratio_effect(ra, va, rb, vb, float(case["params"]["alpha"]))
-    assert obs["effect_ratio"] == pytest.approx(eff["effect"], rel=1e-8, abs=1e-8)
-    assert obs["relative_ratio"] == pytest.approx(eff["relative"], rel=1e-8, abs=1e-10)
-    assert obs["se_ratio"] == pytest.approx(eff["se"], rel=1e-8, abs=1e-8)
-    assert obs["p_ratio"] == pytest.approx(eff["p_value"], rel=1e-8, abs=1e-10)
-    assert tuple(obs["ci_ratio"]) == pytest.approx(eff["ci"], rel=1e-8, abs=1e-8)
+    # оракул легаси-формулы ratio_effect (удалена из tools.py в P1-09-2): нормальная аппроксимация
+    from statistics import NormalDist
+    eff_alpha = float(case["params"]["alpha"])
+    eff = rb - ra
+    eff_se = math.sqrt(va + vb)
+    eff_z = eff / eff_se
+    eff_ci = (eff - NormalDist().inv_cdf(1 - eff_alpha / 2) * eff_se,
+              eff + NormalDist().inv_cdf(1 - eff_alpha / 2) * eff_se)
+    assert obs["effect_ratio"] == pytest.approx(eff, rel=1e-8, abs=1e-8)
+    assert obs["relative_ratio"] == pytest.approx(eff / ra, rel=1e-8, abs=1e-10)
+    assert obs["se_ratio"] == pytest.approx(eff_se, rel=1e-8, abs=1e-8)
+    assert obs["p_ratio"] == pytest.approx(math.erfc(abs(eff_z) / math.sqrt(2.0)), rel=1e-8, abs=1e-10)
+    assert tuple(obs["ci_ratio"]) == pytest.approx(eff_ci, rel=1e-8, abs=1e-8)
     # ratio — именно отношение сумм, а не среднее индивидуальных отношений
     assert ra == pytest.approx(sum(xa) / sum(ya), rel=1e-12)
 
@@ -558,7 +569,7 @@ def test_truth_counts_and_money(probe):
     assert 0.0 <= tr["mc"]["fpr"] <= 1.0 and 0.0 <= tr["mc"]["power"] <= 1.0
 
 
-# ---------------------------------------------------------------- tools: var_ratio_delta / ratio_effect
+# ---------------------------------------------------------------- tools: var_ratio_delta / effect_estimate
 def test_var_ratio_delta_explicit_formula():
     x = [12.0, 0.0, 30.5, 0.0, 7.25, 0.0, 18.0, 41.0]
     y = [1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0]
@@ -581,8 +592,12 @@ def test_var_ratio_delta_explicit_formula():
 
 
 def test_ratio_effect_normal_approximation():
+    """Оракул легаси-формулы ratio_effect: effect = r_B − r_A, SE = sqrt(var_a + var_b), нормальный ДИ."""
     ra, var_a, rb, var_b, alpha = 1700.0, 900.0, 1800.0, 1100.0, 0.05
-    out = T.ratio_effect(ra, var_a, rb, var_b, alpha)
+    # пары (x, y) с y = [1, 1] и n = 2 дают r̂ = mean(x) и Var(r̂) = выборочной дисперсии x
+    xa, ya = [ra - math.sqrt(var_a), ra + math.sqrt(var_a)], [1.0, 1.0]
+    xb, yb = [rb - math.sqrt(var_b), rb + math.sqrt(var_b)], [1.0, 1.0]
+    out = T.effect_estimate((xa, ya), (xb, yb), metric="ratio", alpha=alpha)
     eff = rb - ra
     se = math.sqrt(var_a + var_b)
     z = eff / se
@@ -594,9 +609,9 @@ def test_ratio_effect_normal_approximation():
     assert out["z"] == pytest.approx(z)
     assert tuple(out["ci"]) == pytest.approx((eff - zc * se, eff + zc * se))
     assert out["p_value"] == pytest.approx(math.erfc(abs(z) / math.sqrt(2.0)))
-    assert out["r_a"] == ra and out["r_b"] == rb
+    assert out["estimate_a"] == pytest.approx(ra) and out["estimate_b"] == pytest.approx(rb)
     # alpha меняет только интервал, не p-value
-    narrow = T.ratio_effect(ra, var_a, rb, var_b, 0.01)
+    narrow = T.effect_estimate((xa, ya), (xb, yb), metric="ratio", alpha=0.01)
     assert tuple(narrow["ci"])[1] > out["ci"][1] and narrow["p_value"] == out["p_value"]
 
 

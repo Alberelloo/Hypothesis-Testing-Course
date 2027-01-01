@@ -1,0 +1,706 @@
+[
+  {
+    "key": "visitors_raw",
+    "value": 39235,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-010",
+    "text": "39235"
+  },
+  {
+    "key": "orders_raw",
+    "value": 10357,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-010",
+    "text": "10357"
+  },
+  {
+    "key": "dup_rows",
+    "value": 180,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-010",
+    "text": "180"
+  },
+  {
+    "key": "orders_after_dups",
+    "value": 10177,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-010",
+    "text": "10177"
+  },
+  {
+    "key": "both_group_visitors",
+    "value": 35,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-010",
+    "text": "35"
+  },
+  {
+    "key": "visitors_clean",
+    "value": 39165,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-010",
+    "text": "39165"
+  },
+  {
+    "key": "n_a",
+    "value": 19578,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-010",
+    "text": "19578"
+  },
+  {
+    "key": "n_b",
+    "value": 19587,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-010",
+    "text": "19587"
+  },
+  {
+    "key": "users_raw",
+    "value": 21958,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-012",
+    "text": "21958"
+  },
+  {
+    "key": "users_new",
+    "value": 21638,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-012",
+    "text": "21638"
+  },
+  {
+    "key": "users_existing",
+    "value": 300,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-012",
+    "text": "300"
+  },
+  {
+    "key": "orders_clean",
+    "value": 10165,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-012",
+    "text": "10165"
+  },
+  {
+    "key": "prepaid_mismatches",
+    "value": 0,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-014",
+    "text": "0"
+  },
+  {
+    "key": "postpay_eligible_a",
+    "value": 0.6347422428536525,
+    "fmt": "pct1",
+    "kind": "output",
+    "cell": "cell-014",
+    "text": "63.5 %"
+  },
+  {
+    "key": "postpay_eligible_b",
+    "value": 0.6455830388692579,
+    "fmt": "pct1",
+    "kind": "output",
+    "cell": "cell-014",
+    "text": "64.6 %"
+  },
+  {
+    "key": "first_orders",
+    "value": 8955,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-016",
+    "text": "8955"
+  },
+  {
+    "key": "repeat_orders",
+    "value": 910,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-016",
+    "text": "910"
+  },
+  {
+    "key": "existing_orders",
+    "value": 300,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-016",
+    "text": "300"
+  },
+  {
+    "key": "srm_chi2",
+    "value": 0.002068173113749521,
+    "fmt": "f2",
+    "kind": "output",
+    "cell": "cell-023",
+    "text": "0.00"
+  },
+  {
+    "key": "share_b_hat",
+    "value": 0.5001148985063194,
+    "fmt": "f4",
+    "kind": "output",
+    "cell": "cell-023",
+    "text": "0.5001"
+  },
+  {
+    "key": "srm_p",
+    "value": 0.9637269706944271,
+    "fmt": "p3",
+    "kind": "output",
+    "cell": "cell-023",
+    "text": "0.964"
+  },
+  {
+    "key": "p_a_hat",
+    "value": 0.22177954847277556,
+    "fmt": "pct2",
+    "kind": "output",
+    "cell": "cell-025",
+    "text": "22.18 %"
+  },
+  {
+    "key": "p_pool",
+    "value": 0.2286480275756415,
+    "fmt": "pct2",
+    "kind": "output",
+    "cell": "cell-025",
+    "text": "22.86 %"
+  },
+  {
+    "key": "mde_share_abs",
+    "value": 0.0118903545803494,
+    "fmt": "pp2",
+    "kind": "output",
+    "cell": "cell-025",
+    "text": "1.19 п.п."
+  },
+  {
+    "key": "mde_share_rel",
+    "value": 0.053613395203611365,
+    "fmt": "pct2",
+    "kind": "output",
+    "cell": "cell-025",
+    "text": "5.36 %"
+  },
+  {
+    "key": "mde_abs_plan",
+    "value": 0.012,
+    "fmt": "pp2",
+    "kind": "output",
+    "cell": "cell-025",
+    "text": "1.20 п.п."
+  },
+  {
+    "key": "n_min_share",
+    "value": 39153,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-025",
+    "text": "39153"
+  },
+  {
+    "key": "volume_share",
+    "value": "хватает",
+    "fmt": "str",
+    "kind": "output",
+    "cell": "cell-025",
+    "text": "хватает"
+  },
+  {
+    "key": "r_a",
+    "value": 1752.6347305389222,
+    "fmt": "f1",
+    "kind": "output",
+    "cell": "cell-027",
+    "text": "1752.6"
+  },
+  {
+    "key": "se_ratio_a",
+    "value": 27.323271107868866,
+    "fmt": "f2",
+    "kind": "output",
+    "cell": "cell-027",
+    "text": "27.32"
+  },
+  {
+    "key": "r_b",
+    "value": 1773.6678950791243,
+    "fmt": "f1",
+    "kind": "output",
+    "cell": "cell-027",
+    "text": "1773.7"
+  },
+  {
+    "key": "se_ratio_b",
+    "value": 25.654991378959036,
+    "fmt": "f2",
+    "kind": "output",
+    "cell": "cell-027",
+    "text": "25.65"
+  },
+  {
+    "key": "mde_ratio_abs",
+    "value": 105.00301506547773,
+    "fmt": "f1",
+    "kind": "output",
+    "cell": "cell-027",
+    "text": "105.0"
+  },
+  {
+    "key": "mde_ratio_rel",
+    "value": 0.05991152248431712,
+    "fmt": "pct2",
+    "kind": "output",
+    "cell": "cell-027",
+    "text": "5.99 %"
+  },
+  {
+    "key": "mde_ratio_vs_effect",
+    "value": "больше",
+    "fmt": "str",
+    "kind": "output",
+    "cell": "cell-027",
+    "text": "больше"
+  },
+  {
+    "key": "reg_margin_abs",
+    "value": 0.0275,
+    "fmt": "pp2",
+    "kind": "output",
+    "cell": "cell-029",
+    "text": "2.75 п.п."
+  },
+  {
+    "key": "conv_a",
+    "value": 0.22177954847277556,
+    "fmt": "pct2",
+    "kind": "output",
+    "cell": "cell-034",
+    "text": "22.18 %"
+  },
+  {
+    "key": "conv_b",
+    "value": 0.23551335069178536,
+    "fmt": "pct2",
+    "kind": "output",
+    "cell": "cell-034",
+    "text": "23.55 %"
+  },
+  {
+    "key": "conv_effect",
+    "value": 0.0137338022190098,
+    "fmt": "pp2",
+    "kind": "output",
+    "cell": "cell-034",
+    "text": "1.37 п.п."
+  },
+  {
+    "key": "conv_rel",
+    "value": 0.061925467490505266,
+    "fmt": "pct1",
+    "kind": "output",
+    "cell": "cell-034",
+    "text": "6.2 %"
+  },
+  {
+    "key": "conv_se",
+    "value": 0.004243564369326499,
+    "fmt": "pp2",
+    "kind": "output",
+    "cell": "cell-034",
+    "text": "0.42 п.п."
+  },
+  {
+    "key": "conv_p",
+    "value": 0.001212448921465172,
+    "fmt": "p5",
+    "kind": "output",
+    "cell": "cell-034",
+    "text": "0.0012124"
+  },
+  {
+    "key": "conv_ci_lo",
+    "value": 0.005416568889052434,
+    "fmt": "pp2",
+    "kind": "output",
+    "cell": "cell-034",
+    "text": "0.54 п.п."
+  },
+  {
+    "key": "conv_ci_hi",
+    "value": 0.022051035548967167,
+    "fmt": "pp2",
+    "kind": "output",
+    "cell": "cell-034",
+    "text": "2.21 п.п."
+  },
+  {
+    "key": "reg_a",
+    "value": 0.5514352845030136,
+    "fmt": "pct2",
+    "kind": "output",
+    "cell": "cell-036",
+    "text": "55.14 %"
+  },
+  {
+    "key": "reg_b",
+    "value": 0.5535304028181958,
+    "fmt": "pct2",
+    "kind": "output",
+    "cell": "cell-036",
+    "text": "55.35 %"
+  },
+  {
+    "key": "reg_effect",
+    "value": 0.002095118315182165,
+    "fmt": "pp2",
+    "kind": "output",
+    "cell": "cell-036",
+    "text": "0.21 п.п."
+  },
+  {
+    "key": "reg_se",
+    "value": 0.0050250946112926995,
+    "fmt": "pp4",
+    "kind": "output",
+    "cell": "cell-036",
+    "text": "0.5025 п.п."
+  },
+  {
+    "key": "reg_p_harm",
+    "value": 0.3383643957896711,
+    "fmt": "p3",
+    "kind": "output",
+    "cell": "cell-036",
+    "text": "0.338"
+  },
+  {
+    "key": "reg_upper",
+    "value": 0.010360663412341257,
+    "fmt": "pp2",
+    "kind": "output",
+    "cell": "cell-036",
+    "text": "1.04 п.п."
+  },
+  {
+    "key": "p_ni",
+    "value": 2.145168804539304e-07,
+    "fmt": "p3",
+    "kind": "output",
+    "cell": "cell-036",
+    "text": "<0.001"
+  },
+  {
+    "key": "aov_a",
+    "value": 1752.6347305389222,
+    "fmt": "f1",
+    "kind": "output",
+    "cell": "cell-038",
+    "text": "1752.6"
+  },
+  {
+    "key": "aov_b",
+    "value": 1773.6678950791243,
+    "fmt": "f1",
+    "kind": "output",
+    "cell": "cell-038",
+    "text": "1773.7"
+  },
+  {
+    "key": "aov_effect",
+    "value": 21.03316454020205,
+    "fmt": "f1",
+    "kind": "output",
+    "cell": "cell-038",
+    "text": "21.0"
+  },
+  {
+    "key": "aov_rel",
+    "value": 0.012000883112555066,
+    "fmt": "pct2",
+    "kind": "output",
+    "cell": "cell-038",
+    "text": "1.20 %"
+  },
+  {
+    "key": "aov_se",
+    "value": 37.47985761297078,
+    "fmt": "f1",
+    "kind": "output",
+    "cell": "cell-038",
+    "text": "37.5"
+  },
+  {
+    "key": "aov_p",
+    "value": 0.5746708701491339,
+    "fmt": "p3",
+    "kind": "output",
+    "cell": "cell-038",
+    "text": "0.575"
+  },
+  {
+    "key": "aov_ci_lo",
+    "value": -52.42600652691003,
+    "fmt": "f1",
+    "kind": "output",
+    "cell": "cell-038",
+    "text": "-52.4"
+  },
+  {
+    "key": "aov_ci_hi",
+    "value": 94.49233560731413,
+    "fmt": "f1",
+    "kind": "output",
+    "cell": "cell-038",
+    "text": "94.5"
+  },
+  {
+    "key": "naive_se_a",
+    "value": 27.32572014904733,
+    "fmt": "f2",
+    "kind": "output",
+    "cell": "cell-038",
+    "text": "27.33"
+  },
+  {
+    "key": "naive_se_b",
+    "value": 25.657117580780973,
+    "fmt": "f2",
+    "kind": "output",
+    "cell": "cell-038",
+    "text": "25.66"
+  },
+  {
+    "key": "naive_vs_delta",
+    "value": "совпадают до округления",
+    "fmt": "str",
+    "kind": "output",
+    "cell": "cell-038",
+    "text": "совпадают до округления"
+  },
+  {
+    "key": "aov_vs_zero",
+    "value": "интервал накрывает ноль",
+    "fmt": "str",
+    "kind": "output",
+    "cell": "cell-038",
+    "text": "интервал накрывает ноль"
+  },
+  {
+    "key": "decision",
+    "value": "rollout",
+    "fmt": "decision",
+    "kind": "output",
+    "cell": "cell-040",
+    "text": "выкатывать (rollout)"
+  },
+  {
+    "key": "table_rows",
+    "value": 3,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-047",
+    "text": "3"
+  },
+  {
+    "key": "ci_half_share",
+    "value": 0.008317233329957367,
+    "fmt": "pp2",
+    "kind": "output",
+    "cell": "cell-049",
+    "text": "0.83 п.п."
+  },
+  {
+    "key": "ci_half_reg",
+    "value": 0.00984900445703999,
+    "fmt": "pp2",
+    "kind": "output",
+    "cell": "cell-049",
+    "text": "0.98 п.п."
+  },
+  {
+    "key": "ci_half_ratio",
+    "value": 73.45917106711208,
+    "fmt": "f1",
+    "kind": "output",
+    "cell": "cell-049",
+    "text": "73.5"
+  },
+  {
+    "key": "horizon_days",
+    "value": 30,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-056",
+    "text": "30"
+  },
+  {
+    "key": "rev_per_visitor_a",
+    "value": 388.6985391766268,
+    "fmt": "rub0",
+    "kind": "output",
+    "cell": "cell-056",
+    "text": "389 ₽"
+  },
+  {
+    "key": "rev_per_visitor_b",
+    "value": 417.72246898453056,
+    "fmt": "rub0",
+    "kind": "output",
+    "cell": "cell-056",
+    "text": "418 ₽"
+  },
+  {
+    "key": "delta_rev_per_visitor",
+    "value": 29.023929807903755,
+    "fmt": "rub0",
+    "kind": "output",
+    "cell": "cell-056",
+    "text": "29 ₽"
+  },
+  {
+    "key": "delta_first_orders_per_day",
+    "value": 38.45464621322744,
+    "fmt": "f1",
+    "kind": "output",
+    "cell": "cell-056",
+    "text": "38.5"
+  },
+  {
+    "key": "delta_rev_per_day_full",
+    "value": 81267.00346213051,
+    "fmt": "rub0",
+    "kind": "output",
+    "cell": "cell-056",
+    "text": "81 267 ₽"
+  },
+  {
+    "key": "forecast_delta_30d",
+    "value": 2438010.1038639154,
+    "fmt": "rub0",
+    "kind": "output",
+    "cell": "cell-056",
+    "text": "2 438 010 ₽"
+  },
+  {
+    "key": "forecast_first_orders_30d",
+    "value": 1153.6393863968233,
+    "fmt": "f1",
+    "kind": "output",
+    "cell": "cell-056",
+    "text": "1153.6"
+  },
+  {
+    "key": "max_conversion_delay_days",
+    "value": 13,
+    "fmt": "int",
+    "kind": "output",
+    "cell": "cell-056",
+    "text": "13"
+  },
+  {
+    "key": "alpha",
+    "value": 0.05,
+    "text": "0.05",
+    "cell": "data/plan.json",
+    "kind": "condition",
+    "fmt": "f2"
+  },
+  {
+    "key": "power",
+    "value": 0.8,
+    "text": "0.80",
+    "cell": "data/plan.json",
+    "kind": "condition",
+    "fmt": "f2"
+  },
+  {
+    "key": "srm_threshold",
+    "value": 0.001,
+    "text": "0.001",
+    "cell": "data/plan.json",
+    "kind": "condition",
+    "fmt": "p3"
+  },
+  {
+    "key": "threshold_a",
+    "value": 3000,
+    "text": "3 000 ₽",
+    "cell": "data/plan.json",
+    "kind": "condition",
+    "fmt": "rub0"
+  },
+  {
+    "key": "threshold_b",
+    "value": 1500,
+    "text": "1 500 ₽",
+    "cell": "data/plan.json",
+    "kind": "condition",
+    "fmt": "rub0"
+  },
+  {
+    "key": "guard_margin_rel",
+    "value": 0.05,
+    "text": "5.0 %",
+    "cell": "data/plan.json",
+    "kind": "condition",
+    "fmt": "pct1"
+  },
+  {
+    "key": "0.001",
+    "value": 0.001,
+    "text": "0.001",
+    "cell": null,
+    "kind": "constant",
+    "fmt": "str"
+  },
+  {
+    "key": "0.05",
+    "value": 0.05,
+    "text": "0.05",
+    "cell": null,
+    "kind": "constant",
+    "fmt": "str"
+  },
+  {
+    "key": "0.95",
+    "value": 0.95,
+    "text": "0.95",
+    "cell": null,
+    "kind": "constant",
+    "fmt": "str"
+  },
+  {
+    "key": "1",
+    "value": 1.0,
+    "text": "1",
+    "cell": null,
+    "kind": "constant",
+    "fmt": "str"
+  },
+  {
+    "key": "2",
+    "value": 2.0,
+    "text": "2",
+    "cell": null,
+    "kind": "constant",
+    "fmt": "str"
+  }
+]

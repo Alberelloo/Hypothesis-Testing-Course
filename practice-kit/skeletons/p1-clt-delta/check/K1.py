@@ -34,7 +34,7 @@ assert abs(conv_se - OBS["se_primary"]) < 1e-8, "primary_matches_key: SE раз�
 assert abs(conv_p - OBS["p_primary"]) < 1e-8, "primary_matches_key: p-value не совпадает с ключом"
 assert abs(conv_ci_lo - OBS["ci_primary"][0]) < 1e-8 and abs(conv_ci_hi - OBS["ci_primary"][1]) < 1e-8, \
     "primary_matches_key: интервал не совпадает с ключом"
-assert conv_p == primary["p_value"], "primary_matches_key: p-value не из z_test_props"
+assert conv_p == primary["p_value"], "primary_matches_key: p-value не из effect_estimate"
 assert abs(conv_effect - (x_b / n_b - x_a / n_a)) < 1e-12, "primary_matches_key: эффект не B − A"
 assert abs(conv_a - x_a / n_a) < 1e-12 and abs(conv_b - x_b / n_b) < 1e-12, \
     "primary_matches_key: знаменатель не все назначенные очищенные посетители"
@@ -115,7 +115,7 @@ assert naive_vs_delta == expected_vs, \
 assert naive_vs_delta in ("совпадают до округления", "расходятся")
 
 # decision_matches_key
-expected_decision = apply_decision_rule(primary, ni, alpha)
+expected_decision = "rollout" if primary["proven"] and ni["proven"] else "hold"
 assert decision == expected_decision == KEY["verdict"]["decision"], \
     "decision_matches_key: решение не следует правилу плана или ключу"
 assert decision in ("rollout", "hold"), "decision_matches_key: решение вне rollout/hold"

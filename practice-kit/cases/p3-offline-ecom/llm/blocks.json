@@ -5,7 +5,7 @@
   "model": null,
   "attempts": 1,
   "prompt_sha256": "20971c32e861c1c6ddedebc0162cde35b13984c4abdffebe00459974944eb93c",
-  "wrapper_sha256": "9ec528532773b0aaa731511f1d737d2bddc5d2e91f499aa9313559b5fa858730",
+  "wrapper_sha256": "fc0f620e52007dec6b82a324d14b9a11461c55ea2112bf32ea84ef5a55b0c1de",
   "sources": [
     {
       "path": "practice-kit/cases/p3-offline-ecom/case.toml",

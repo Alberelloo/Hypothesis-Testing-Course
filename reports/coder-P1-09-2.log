@@ -1,0 +1,50 @@
+P1-09-2 — лог прогонов (worktree .course-tools/work/p109-b2, ветка P1-09-2, base e13832f2)
+
+== build canonical (после правок) ==
+python -m practice_kit build --case p1-clt-delta-ecom --out .course-tools/work/p109/w2 --reviewer "P1-09-2: контент — формулы на месте, display, итоги, фигуры 2×3 и кумулятив, эталоны на effect_estimate"
+OK .../.course-tools/work/p109/w2 — ячеек 59, чисел 97, сид 5101
+
+== validate --strict ==
+OK   practice-kit/skeletons/p1-clt-delta
+итог: каркасов — 1, ошибок — 0, предупреждений — 0; --strict: предупреждения считаются ошибками
+
+== sha256 ==
+до:      teacher 43502dcf690d2029c38263da6d53d838d2ebf4bd553e3f9edbb5cb97ff1915d8
+         numbers 7de47af3a012abc8e4821350beacc19e88bf2cd2bdb679c48f2b8ac23faf8c73
+после:   teacher e31d0081e54d6d1f18bac014e175f8dbabe10fae72dd8db684e78025bf416f8f
+         numbers c0a6aa6289813cf6902fa3ffa7860e452bf74d909b387058478a9d0dd7f5dc8a
+student: a8a39744ba0770b597333c51f936d5fe9a7b3c47f93ff2fe8108a2eb2f2c667c (не изменился)
+truth.json до/после: cec099525dfc5778f6cc649bca550cd60eb06476d71711e9578c0bc79c26563f (равны)
+реестр: 88 прежних ключей — значения не изменились; +9 cum_* → 97
+
+== nbconvert ==
+python -m nbconvert --to html --output-dir .course-tools/work/p109/nbc --output w2 .course-tools/work/p109/w2/practice.ipynb
+w2.html: <img 4; <details 6; <table 18
+criteria details 5 with table 5 (4 строки тела у каждого)
+tools-doc details 1 with pre 1
+$ 54; \( 1; <pre> вне tools-doc без <span> — 0
+suptitle K2 найден; suptitle K3 найден
+
+== site/build_site.py ==
+rc=0, lessons: 24, playbook pages: 5, bank pages: 9
+
+== pytest: 12 файлов волны 2 (cwd X:\ = subst на worktree; --basetemp X:\ptfull109) ==
+tests/test_P1_09_teacher.py tests/test_P1_09_kit.py tests/test_P1_09_tools.py
+tests/test_P1_05_teacher.py tests/test_P1_07_teacher.py tests/test_ENV34c_p1.py
+tests/test_P1_05_kit.py tests/test_P1_05_case.py tests/test_P1_02_kit_seed.py
+tests/test_P1_02_voice.py tests/test_P1_02_publish.py tests/test_AI_core_untouched.py
+........................................................................ [ 43%]
+........................................................................ [ 86%]
+.......................                                                  [100%]
+167 passed in 638.66s (0:10:38)
+
+== pytest: test_AI_core_untouched отдельно, короткий basetemp ==
+pytest tests/test_AI_core_untouched.py -q --no-header --basetemp X:\pt109   (cwd X:\)
+17 passed in 4.65s
+
+== pytest до коммита (тот же набор 12 файлов, без короткого basetemp) ==
+162 passed, 5 failed in 727.54s — все 5 от окружения:
+  test_P1_02_kit_seed.py::test_seed_override_free_start_cli — требует чистого git status -- practice-kit/cases
+      (падал на незакоммиченных правках; после коммита — passed in 17.49s)
+  test_AI_core_untouched.py (4 теста) — WinError 3/5: длина пути во вложенном worktree;
+      с --basetemp X:\pt109 — 17 passed

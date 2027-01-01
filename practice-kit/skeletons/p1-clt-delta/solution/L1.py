@@ -53,7 +53,7 @@ visitors_clean = publish("visitors_clean", int(len(visitors_ok)), "int")
 n_a = publish("n_a", int((visitors_ok["group"] == "A").sum()), "int")
 n_b = publish("n_b", int((visitors_ok["group"] == "B").sum()), "int")
 
-visitors_ok.head()
+display(visitors_ok.head(5))
 
 # %% Пользователи и очищенный журнал заказов
 
@@ -74,7 +74,7 @@ existing_ids = set(users_existing_df["user_id"])
 orders_ok = orders_dedup[orders_dedup["user_id"].isin(new_ids | existing_ids)].copy()
 orders_clean = publish("orders_clean", int(len(orders_ok)), "int")
 
-orders_ok.head()
+display(orders_ok.head(5))
 
 # %% Воздействие: предоплата и порог
 
@@ -92,12 +92,12 @@ eligible_b = orders_grp[(orders_grp["group"] == "B") & (orders_grp["revenue"] < 
 postpay_eligible_a = publish("postpay_eligible_a", float((eligible_a["prepaid"] == 0).mean()), "pct1")
 postpay_eligible_b = publish("postpay_eligible_b", float((eligible_b["prepaid"] == 0).mean()), "pct1")
 
-pd.DataFrame([
+display(pd.DataFrame([
     {"группа": "A", "правомочных заказов": int(len(eligible_a)),
-     "доля постоплаты среди правомочных": postpay_eligible_a},
+     "доля постоплаты": postpay_eligible_a},
     {"группа": "B", "правомочных заказов": int(len(eligible_b)),
-     "доля постоплаты среди правомочных": postpay_eligible_b},
-])
+     "доля постоплаты": postpay_eligible_b},
+]))
 
 # %% Первый заказ и уровень посетителя
 
@@ -116,7 +116,7 @@ visitor_level["registered"] = visitor_level["visitor_id"].isin(users_new_df["vis
 visitor_level["first_order"] = visitor_level["visitor_id"].isin(first_by_visitor.index).astype(int)
 visitor_level["first_revenue"] = visitor_level["visitor_id"].map(first_by_visitor).fillna(0).astype(float)
 
-visitor_level.head()
+display(visitor_level.head(5))
 
 # %% Таблица качества и доля предоплаты по бакетам суммы
 

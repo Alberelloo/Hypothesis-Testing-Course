@@ -454,32 +454,3 @@ def format_number(value: float | int | str, fmt: str) -> str:
         return f"{float(value):.{int(fmt[1:])}f}"
     raise ValueError(f"формат {fmt!r}: допустимы int, f<d>, p<d>, pp<d>, pct<d>, rub<d>, ci:<формат>, decision, str")
 
-
-# P1-09: переходная копия до волны 2 — K1 ещё вызывает ratio_effect (удаляется в волне 2).
-def ratio_effect(ra: float, var_a: float, rb: float, var_b: float, alpha: float = 0.05) -> dict[str, float | tuple[float, float]]:
-    """Разность двух отношений по дельта-методу: effect = r_B − r_A, relative, SE, ДИ, z и p-value.
-
-    Вход — оценки отношений и их дисперсии `var_ratio_delta` по независимым группам. Нормальная
-    аппроксимация (теорема Слуцкого): SE = sqrt(var_a + var_b), интервал effect ± z_{1−α/2}·SE.
-    Условия: группы независимы, в каждой достаточно наблюдений для ЦПТ вектора средних и μ_Y > 0.
-
-    Аргументы:
-        ra — оценка отношения в группе A.
-        var_a — дисперсия оценки отношения в группе A (из var_ratio_delta).
-        rb — оценка отношения в группе B.
-        var_b — дисперсия оценки отношения в группе B.
-        alpha — уровень значимости, в (0, 1).
-
-    Возвращает:
-        Словарь r_a, r_b, effect, relative, se, z, ci, p_value.
-
-    Вызывает:
-        ValueError — не проверяется здесь (входы — числа); деление на ra = 0 — ZeroDivisionError.
-    """
-    effect = rb - ra
-    se = math.sqrt(var_a + var_b)
-    z = effect / se
-    z_crit = _NORM.inv_cdf(1.0 - alpha / 2.0)
-    return {"r_a": ra, "r_b": rb, "effect": effect, "relative": effect / ra, "se": se, "z": z,
-            "ci": (effect - z_crit * se, effect + z_crit * se),
-            "p_value": math.erfc(abs(z) / _SQRT2)}

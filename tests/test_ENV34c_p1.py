@@ -1,8 +1,8 @@
 """P1-05 / P1-07-3: практика П1 на контракте `practice-skeleton/4` — кейс «снижение порога предоплаты» (I5, I9).
 
 Проверяет: каркас /4 (раскладка, шаги, проверки), teacher-ноутбук «аналитик в ноутбуке» (4 открывателя,
-преамбула, T-props, M-delta, шаги L1→K3; число ячеек — не инвариант), student-ноутбук (8 ячеек,
-данные = база, без truth), сборку через CLI (две сборки побайтно равны), ключ и реестр чисел (90 записей),
+tools-doc сверху, преамбула, шаги L1→K3; число ячеек — не инвариант), student-ноутбук (8 ячеек,
+данные = база, без truth), сборку через CLI (две сборки побайтно равны), ключ и реестр чисел (97 записей),
 устойчивость сида и согласованность `numbers.json` с `truth.json`.
 
 Макет teacher по шагам (роли, `<details>`, фигуры) и `manifest.checks` — tests/test_P1_07_teacher.py,
@@ -68,14 +68,14 @@ def test_p1_v4_layout():
     blocks = skel["block"]
     by_id = {b["id"]: b for b in blocks}
     seq = [b.get("kind") or b.get("role") for b in blocks]
-    assert seq == ["brief", "data", "task", "criteria", "tool", "method",
+    assert seq == ["brief", "data", "task", "criteria",
                    "case", "case", "case", "case", "case"]
     for b in blocks:
         assert ("step" in b) == (b.get("kind") == "case"), b["id"]
     assert [b["id"] for b in blocks if b.get("kind") == "case"] == ["L1", "A1", "K1", "K2", "K3"]
     assert [b["id"] for b in blocks if b.get("kind") in T_V4] == ["I", "DATA", "TASK", "CRIT"]
-    assert [b["id"] for b in blocks if b.get("role") == "method"] == ["M-delta"]
-    assert [b.get("tool") for b in blocks if b.get("role") == "tool"] == ["z_test_props"]
+    assert [b["id"] for b in blocks if b.get("role") == "method"] == []
+    assert [b["id"] for b in blocks if b.get("role") == "tool"] == []
     steps = [(b["id"], b["kind"], b["step"]) for b in blocks if "step" in b]
     assert [(bid, st["type"]) for bid, _k, st in steps] == [
         ("L1", "data-prep"), ("A1", "validate"), ("K1", "estimate"), ("K2", "present"), ("K3", "decide")]
@@ -156,7 +156,7 @@ def test_env136_build_reproducible_and_cli(kit, tmp_path):
     assert {"practice.ipynb", "manifest.json", "numbers.json", "data/truth.json", "data/plan.json",
             "student/practice.ipynb", "tickets.toml", "tickets.md", "assessment.md"} <= set(files)
     assert kit["summary"]["seed"] == kit["manifest"]["seed"] == 5101
-    assert kit["summary"]["numbers"] == len(kit["numbers"]) == 88
+    assert kit["summary"]["numbers"] == len(kit["numbers"]) == 97
     assert kit["manifest"]["dgp"]["id"] == "ecom-prepay/1"
     assert kit["manifest"]["dgp"]["sha256"] == hashlib.sha256((KIT / "kit" / "dgp_prepay.py").read_bytes()).hexdigest()
 
@@ -172,7 +172,7 @@ def test_env146_plausibility_and_scenario_green(kit):
 
 
 def test_teacher_notebook_layout_v4(kit):
-    """Teacher /4 после P1-07: открыватели, преамбула, T-props, M-delta, затем шаги L1→K3.
+    """Teacher /4 после P1-09: открыватели, tools-doc (F-1), преамбула, затем шаги L1→K3.
 
     Число ячеек — не инвариант (P1-07 §3); порядок ролей внутри шага проверяет test_P1_07_teacher.py.
     """
@@ -180,14 +180,15 @@ def test_teacher_notebook_layout_v4(kit):
     assert len(cells) > 8
     assert [cells[i]["metadata"]["practice"]["kind"] for i in range(4)] == list(T_V4)
     assert [cells[i]["metadata"]["practice"]["id"] for i in range(4)] == ["I", "DATA", "TASK", "CRIT"]
-    assert cells[4]["cell_type"] == "code" and cells[4]["metadata"]["tags"] == ["tool"]
+    assert cells[4]["cell_type"] == "markdown"
+    assert cells[4]["metadata"]["practice"]["kind"] == "tools-doc"
     assert cells[4]["metadata"]["practice"]["role"] == "tool"
-    refs = cells[5:7]
-    assert [c["metadata"]["practice"]["id"] for c in refs] == ["T-props", "M-delta"]
-    assert [c["metadata"]["practice"]["role"] for c in refs] == ["tool", "method"]
+    assert cells[4]["metadata"]["practice"]["id"] == "T-code"
+    assert cells[5]["cell_type"] == "code" and cells[5]["metadata"]["tags"] == ["tool"]
+    assert cells[5]["metadata"]["practice"]["role"] == "tool"
     # шаги идут блоками в порядке L1 → A1 → K1 → K2 → K3, без kind=case и role=check (P1-07)
     order = []
-    for cell in cells[7:]:
+    for cell in cells[6:]:
         practice = (cell.get("metadata") or {}).get("practice") or {}
         if practice.get("id") and practice["id"] not in order:
             order.append(practice["id"])
@@ -307,4 +308,4 @@ def test_scenario_and_numbers_match_truth(kit):
     for name in (kit["nb"], kit["student"]):
         for cell in name["cells"]:
             text = _src(cell)
-            assert "{{" not in text and "}}" not in text, cell.get("id")
+            assert not re.search(r"\{\{[^{}]*\}\}", text), cell.get("id")

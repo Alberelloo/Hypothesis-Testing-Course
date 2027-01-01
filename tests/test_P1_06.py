@@ -357,8 +357,9 @@ def test_p106_ported_cells():
 # ---------------------------------------------------------------- I12–I15: П1, практики, тесты, токены
 
 def test_p106_p105_refs():
-    """I12 (граница P1-06 → P1-07): ссылки «ячейка PsZii5EdGQID / её раздел» в M-delta.md и K1.md
-    заменены на {{ref.*}} → разделы лекции 02 (specs/P1-07.md §4); старых id ячеек в текстах нет."""
+    """I12 (граница P1-06 → P1-07): ссылки «ячейка PsZii5EdGQID / её раздел» в текстах шагов
+    заменены на {{ref.*}} → разделы лекции 02 (specs/P1-07.md §4); старых id ячеек в текстах нет.
+    P1-09 §4.7.4: M-delta.md удалён (формулы — на месте применения), поэтому здесь тексты A1 и K1."""
     import tomllib
 
     refs = tomllib.loads((ROOT / "practice-kit" / "kit" / "refs.toml").read_text(encoding="utf-8"))["refs"]
@@ -367,7 +368,7 @@ def test_p106_p105_refs():
     md = "\n".join(_src(c) for c in nb["cells"] if c["cell_type"] == "markdown")
     for ref_id, item in refs.items():
         assert item["heading"] in md, (ref_id, item["heading"])
-    for rel in ("practice-kit/skeletons/p1-clt-delta/text/M-delta.md",
+    for rel in ("practice-kit/skeletons/p1-clt-delta/text/A1.md",
                 "practice-kit/skeletons/p1-clt-delta/text/K1.md"):
         text = (ROOT / rel).read_text(encoding="utf-8")
         assert "vis30-02-t-R-nEelZILGkU" not in text, rel

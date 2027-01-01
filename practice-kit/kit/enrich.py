@@ -28,6 +28,10 @@ KIT = S.ROOT / "practice-kit"
 BLOCKS_SCHEMA = "practice-llm-blocks/1"
 PROMPT_PATH = KIT / "kit" / "prompt.md"
 URL_RX = re.compile(r"https?://\S+|www\.\S+")
+# P1-09 §4.1/§4.8: текст markdown-ссылки = заголовок раздела лекции (например, «… — шаги 1–4»),
+# а validate.py маскирует такие ссылки перед проверкой чисел (`REF_LINK_RX` там же). Здесь — то же
+# правило для блоков нарративов: цифры заголовка ссылки не «собственное число модели».
+REF_LINK_RX = re.compile(r"\[[^\]]*\]\(\{\{ref\.[^{}]+\}\}\)")
 NETWORK_RX = re.compile(r"https?://|raw\.githubusercontent\.com|kagglehub"
                         r"|\b(?:urllib|requests|httpx|socket|openai|anthropic)\b|\bhttp\.", re.I)
 # Текстовые детекторы курса — закрытый список (новая строка — только с задачей и источником). Отрицание
@@ -61,11 +65,13 @@ def _rel(path):
 
 # ---------------------------------------------------------------- проверки текста
 def _numbers(text):
-    """Числовые токены текста после вырезания плейсхолдеров и URL: `[(токен, значение, значащих цифр, строка)]`."""
+    """Числовые токены текста после вырезания плейсхолдеров, URL и markdown-ссылок на разделы:
+    `[(токен, значение, значащих цифр, строка)]`."""
     env = S.env_practice()
     out = []
     for line_no, line in enumerate(text.split("\n"), 1):
-        cut = S.PLACEHOLDER_RX.sub(lambda m: " " * len(m.group(0)), URL_RX.sub(" ", line))
+        cut = REF_LINK_RX.sub(lambda m: " " * len(m.group(0)), line)
+        cut = S.PLACEHOLDER_RX.sub(lambda m: " " * len(m.group(0)), URL_RX.sub(" ", cut))
         out.extend((tok, value, sig, line_no)
                    for tok, value, _unit, sig in env._iter_numbers(env._normalize(cut)))
     return out

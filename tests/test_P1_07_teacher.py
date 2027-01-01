@@ -10,8 +10,7 @@ I2: все `{{ref.*}}` разрешаются; заголовок есть в `l
 I6: ≥ 1 `display_data` с `image/png` на шагах L1, K1, K2, K3; PNG ≥ 1200 px по ширине, непустой;
 в `stream` нет SVG-строки.
 
-До волны 2 (тексты и эталоны кейса) часть проверок I1/I6 — ожидаемый xfail с причиной: тексты ещё старые.
-После волны 2 те же тесты идут без xfail и проверяют инвариант по существу.
+После волны 2 (P1-09-2) все проверки идут без xfail и проверяют инвариант по существу.
 """
 import base64
 import json
@@ -36,8 +35,7 @@ SKEL = KIT / "skeletons" / "p1-clt-delta"
 CASE_DIR = KIT / "cases" / CASE
 STEPS = ["L1", "A1", "K1", "K2", "K3"]
 FIG_STEPS = ["L1", "K1", "K2", "K3"]
-REF_IDS = {"delta-example", "delta-between-groups", "delta-table", "delta-conditions",
-           "delta-mistakes", "ni-test", "mde"}
+REF_IDS = {"delta-example", "ni-test", "mde", "srm-chi2", "z-share", "alt-direction"}
 # id ячейки из Colab-ноутбука: 11+ [A-Za-z0-9], есть и заглавная, и строчная, и цифра (PsZii5EdGQID).
 CELL_ID_RX = re.compile(r"(?<![A-Za-z0-9])(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Z])(?=[A-Za-z0-9]*[a-z])"
                         r"[A-Za-z0-9]{11,}(?![A-Za-z0-9])")
@@ -136,10 +134,7 @@ def test_i1_every_solution_part_is_preceded_by_discussion(built):
             prev = cells[idx - 1] if idx else None
             if prev is None or _role(prev) != "discussion" or "<details" in _src(prev):
                 missing.append((step, _practice(cell).get("part")))
-    if missing:
-        pytest.xfail("волна 2: блоки <шаг>.n<k> ещё не добавлены — перед частью эталона нет discussion: %r"
-                     % (missing[:4],))
-    assert not missing
+    assert not missing, missing[:4]
 
 
 # ---------------------------------------------------------------- I12: нарратив ↔ код
@@ -170,6 +165,8 @@ def test_i12_solution_parts_match_heading_and_narrative(built):
             narr_text = narr[k]
             for row in numbers:
                 narr_text = narr_text.replace("{{n." + row["key"] + "}}", row["text"])
+            for rid in R.load_refs():
+                narr_text = narr_text.replace("{{ref." + rid + "}}", R.resolve(rid))
             assert narr_text in text, (step, k, "нарратив не перед своей частью")
             assert _src(sol) == part_src, (step, k, "код части не из solution")
             assert _practice(sol).get("part") == k
@@ -186,13 +183,19 @@ def test_i12_a1_has_four_parts_and_code_matches_narrative(built):
     assert headings == ["### SRM: сплит против плана", "### MDE основной доли",
                         "### Дисперсия отношения дельта-методом", "### Таблица MDE и граница guardrail"]
     blocks = _blocks()
+    numbers = json.loads((built["out"] / "numbers.json").read_text(encoding="utf-8"))
     for k, sol in enumerate(sols, 1):
         prev = cells[cells.index(sol) - 1]
-        assert blocks[f"A1.n{k}"].strip() in _src(prev), k
+        narr_text = blocks[f"A1.n{k}"].strip()
+        for row in numbers:
+            narr_text = narr_text.replace("{{n." + row["key"] + "}}", row["text"])
+        for rid in R.load_refs():
+            narr_text = narr_text.replace("{{ref." + rid + "}}", R.resolve(rid))
+        assert narr_text in _src(prev), k
     # код части k — свой: импорт NormalDist в части 1, MDE доли — во 2-й, дельта — в 3-й, таблица — в 4-й
     assert "from statistics import NormalDist" in _src(sols[0]) and "srm_chi2" in _src(sols[0])
     assert "mde_share_abs" in _src(sols[1]) and "sample_size(" in _src(sols[1])
-    assert "var_ratio_delta" in _src(sols[2])
+    assert "ratio_delta_stats" in _src(sols[2])
     assert "mde_table" in _src(sols[3]) and "reg_margin_abs" in _src(sols[3])
     source = B._strip_docstring((SKEL / "solution" / "A1.py").read_text(encoding="utf-8"))
     assert source.lstrip().startswith("# %% "), "код до первого маркера # %% в A1.py"
@@ -209,28 +212,21 @@ def test_i1_teacher_markdown_has_no_cell_ids_or_service_wording(built):
         m = CELL_ID_RX.search(text)
         if m:
             bad.append((cell["id"], m.group(0)))
-    if bad:
-        pytest.xfail("волна 2: тексты ещё ссылаются на ячейки лекции: %r" % (bad[:5],))
-    assert not bad
+    assert not bad, bad[:5]
 
 
 def test_i1_no_asserts_in_teacher_code_outside_preamble(built):
     offenders = [c["id"] for c in built["nb"]["cells"]
                  if c["cell_type"] == "code" and _role(c) == "solution"
                  and re.search(r"(?m)^\s*assert\b", _src(c))]
-    if offenders:
-        pytest.xfail("волна 2: эталоны ещё не очищены от assert: %r" % (offenders[:5],))
-    assert not offenders
+    assert not offenders, offenders[:5]
 
 
 # ---------------------------------------------------------------- I2: ссылки на разделы лекции
 def _wave0_headings_ready():
-    """Если ATX-заголовков ещё нет в lecture.ipynb — ожидаемый xfail, не ошибка."""
-    try:
-        for item in R.load_refs().values():
-            R.check_heading(item["lecture"], item["heading"])
-    except B.BuildError as exc:
-        pytest.xfail("л02: заголовок для ссылки ещё не добавлен в лекцию — %s" % exc)
+    """ATX-заголовки для всех ссылок есть в lecture.ipynb лекции 02 и единственны (иначе BuildError)."""
+    for item in R.load_refs().values():
+        R.check_heading(item["lecture"], item["heading"])
 
 
 LECTURE02_DIR = next((ROOT / "1. Дизайн и анализ экспериментов").glob("02. */lecture.ipynb")).parent.name
@@ -259,9 +255,11 @@ def test_i2_refs_table_and_headings_exist_and_unique_in_lecture():
 
 def test_i2_concrete_hrefs():
     _wave0_headings_ready()
-    assert R.resolve("delta-mistakes") == LECTURE02_PATH + "Где-ошибаются"
-    assert R.resolve("delta-table") == LECTURE02_PATH + "Таблица-«Когда-какой-метод»"
+    assert R.resolve("delta-example") == LECTURE02_PATH + "Сквозной-пример:-отношение-двух-средних-—-шаги-1–4"
     assert R.resolve("ni-test") == LECTURE02_PATH + "Non-inferiority-Tests-(тест-не-меньшей-эффективности)"
+    assert R.resolve("srm-chi2") == LECTURE02_PATH + "$\\chi^2$-тест"
+    assert R.resolve("z-share") == LECTURE02_PATH + "$z$-тест"
+    assert R.resolve("alt-direction") == LECTURE02_PATH + "Направленность-альтернативной-гипотезы"
 
 
 def test_i2_missing_heading_and_unknown_ref_are_build_errors(monkeypatch):
@@ -279,8 +277,8 @@ def test_i2_missing_heading_and_unknown_ref_are_build_errors(monkeypatch):
 
 def test_i2_render_resolves_ref_to_relative_href():
     _wave0_headings_ready()
-    got = B.render("см. [Где ошибаются]({{ref.delta-mistakes}})", {}, "cell-000")
-    assert got == "см. [Где ошибаются](" + R.resolve("delta-mistakes") + ")"
+    got = B.render("см. [MDE & sample size calculation]({{ref.mde}})", {}, "cell-000")
+    assert got == "см. [MDE & sample size calculation](" + R.resolve("mde") + ")"
     with pytest.raises(B.BuildError):
         B.render("{{ref.no-such-ref}}", {}, "cell-001")
 
@@ -301,9 +299,9 @@ def test_i2_table_link_is_build_error():
 def test_i2_relative_link_is_not_a_network_call():
     """Относительный href резолвера не сетевое обращение; посторонний https — по-прежнему ошибка."""
     _wave0_headings_ready()
-    href = R.resolve("delta-table")
+    href = R.resolve("mde")
     cells = [{"cell_type": "markdown", "id": "cell-000",
-              "source": f"Подробнее — [Таблица «Когда какой метод»]({href})."}]
+              "source": f"Подробнее — [MDE & sample size calculation]({href})."}]
     B.check_markdown(cells, {}, [])      # не должно бросить BuildError (и цифры пути «02», «%20» — не числа текста)
     with pytest.raises(B.BuildError):
         B.check_markdown([{"cell_type": "markdown", "id": "cell-001", "source": "см. https://example.org/x"}], {}, [])
@@ -313,7 +311,7 @@ def test_i2_teacher_links_are_relative_heading_anchors(built):
     """В teacher-тетради только относительные ссылки вида ../../../lectures/<02…>/lecture.ipynb#<заголовок>;
     https-ссылок нет; текст ссылки = текст заголовка; ссылка не в таблице."""
     md = _markdown(built["nb"])
-    assert "{{" not in md and "}}" not in md
+    assert not S.PLACEHOLDER_RX.search(md)
     assert not re.search(r"https?://", md)
     links = re.findall(r"(?<!!)\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)", md)
     assert links, "в teacher-тетради нет ссылок"
@@ -351,13 +349,10 @@ def test_i6_png_figures_on_steps(built):
             assert "text/plain" in out["data"]
             width, height, size = _png_size(out["data"]["image/png"])
             assert width >= 1200 and height > 0 and size > 1000, (step, width, height, size)
-    if missing:
-        pytest.xfail("волна 2: PNG-фигур ещё нет на шагах %r (эталоны пока без matplotlib)" % (missing,))
+    assert not missing, missing
 
 
 def test_i6_no_svg_strings_in_stream(built):
     offenders = [c["id"] for c in built["nb"]["cells"] for o in (c.get("outputs") or [])
                  if o.get("output_type") == "stream" and "<svg" in str(o.get("text", "")).lower()]
-    if offenders:
-        pytest.xfail("волна 2: SVG-строка в stream ещё не убрана: %r" % (offenders[:5],))
-    assert not offenders
+    assert not offenders, offenders[:5]

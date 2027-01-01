@@ -2,7 +2,7 @@
 
 Структурные инварианты формата «аналитик в ноутбуке» (student 8 ячеек, ссылки, фигуры, проверки на
 сборке) живут в tests/test_P1_07_*.py. Здесь — то, что осталось от P1-05: case.toml (план из трёх
-метрик, параметры DGP), реестр чисел (88 записей) и его использование, ключ и числа канонического
+метрик, параметры DGP), реестр чисел (97 записей) и его использование, ключ и числа канонического
 сида, стабильность вердиктов, тексты разбора на соседних сидах (I10), отчёт K3 и запись ревью.
 """
 import hashlib
@@ -29,7 +29,7 @@ CASE_DIR = KIT / "cases" / CASE
 TPL = CASE_DIR / "llm" / "templates.toml"
 REVIEW = KIT / "reviews" / f"{CASE}@1.json"
 ALLOWED = [0.001, 0.05, 0.95, 1.0, 2.0]
-NUMBERS_COUNT = 88
+NUMBERS_COUNT = 97
 
 
 @pytest.fixture(scope="module")
@@ -140,6 +140,9 @@ def test_numbers_registry_count_and_all_used(kit):
         "horizon_days", "rev_per_visitor_a", "rev_per_visitor_b", "delta_rev_per_visitor",
         "delta_first_orders_per_day", "delta_rev_per_day_full", "forecast_delta_30d",
         "forecast_first_orders_30d", "max_conversion_delay_days",
+        "cum_first_orders_a", "cum_first_orders_b", "cum_registered_a", "cum_registered_b",
+        "cum_revenue_a", "cum_revenue_b", "cum_diff_first_orders", "cum_diff_registered",
+        "cum_diff_revenue",
     }
     assert required <= keys
     # контекст кейса (`{{case.change}}` в L1.task) тоже называет числа реестра: пороги threshold_a/b
@@ -229,11 +232,12 @@ def test_k3_report_facts_asserted(kit):
     assert len(paras) == 2, len(paras)
     assert "\n## " not in text and "p-value" not in text.lower()
     assert "выкатывать" in text
-    assert "по первым заказам, повторные не включены" in text  # деньги — только первые заказы (B8)
-    assert "накопленным значениям" in text  # оговорка про «по дням»: решение — по накопленному
+    assert "Повторные заказы не включены" in text  # деньги — только первые заказы (B8)
+    assert "накопленные значения" in text  # оговорка про «по дням»: решение — по накопленному
     nums = _nums(kit)
     for key in ("conv_effect", "rev_per_visitor_a", "forecast_delta_30d", "delta_first_orders_per_day",
-                "max_conversion_delay_days"):
+                "max_conversion_delay_days", "cum_diff_first_orders", "cum_diff_registered",
+                "cum_diff_revenue"):
         assert nums[key]["text"] in text, key
     # во всей тетради нет display_data с text/markdown: записка — markdown-ячейка, а не вывод кода
     assert not any(o.get("output_type") == "display_data" and "text/markdown" in (o.get("data") or {})
@@ -262,22 +266,27 @@ def test_i10_neighbor_seed_starts_texts_follow_numbers(tmp_path):
         md = "\n".join(_src(c) for c in nb["cells"] if c["cell_type"] == "markdown")
         assert values["volume_share"] == ("хватает" if values["mde_share_abs"] <= values["mde_abs_plan"]
                                           else "не хватает")
-        assert f"объём {texts['volume_share']}" in md
-        assert f"относительный MDE {texts['mde_ratio_rel']} от базы — {texts['mde_ratio_vs_effect']}" in md
+        assert texts["volume_share"] in md
+        assert texts["mde_ratio_rel"] in md and texts["mde_ratio_vs_effect"] in md
         assert values["aov_vs_zero"] == (
             "нижняя граница выше нуля" if values["aov_ci_lo"] > 0
             else "интервал накрывает ноль" if values["aov_ci_hi"] > 0 else "верхняя граница ниже нуля")
         assert texts["aov_vs_zero"] in md
-        assert f"решение по правилу плана — {texts['decision']}".lower() in md.lower()
-        assert "p-value отношения — на шаге оценки" in md
-        assert texts["naive_vs_delta"] in md and "наивная SE" in md
+        assert texts["decision"] in md
+        for key in ("conv_a", "conv_b", "conv_effect", "cum_diff_revenue", "max_conversion_delay_days",
+                    "share_b_hat", "mde_share_abs", "mde_ratio_abs"):
+            assert texts[key] in md, (start, key)
         assert "на этом сиде" not in md
+        assert "окончание" not in md and "{{" not in md
         dec = "rollout" if (values["conv_p"] < values["alpha"] and values["conv_ci_lo"] > 0
                              and values["reg_upper"] <= values["reg_margin_abs"]) else "hold"
         assert values["decision"] == dec
     # разные старты могут сойтись к одному сиду, но набор ключей реестра один и тот же
     keysets = [set(r["key"] for r in outs[s][0]) for s in outs]
     assert all(ks == keysets[0] for ks in keysets)
+    # числа соседних стартов не все совпадают — подстановка идёт из своей сборки (старты могут сойтись)
+    signatures = {tuple((r["key"], r["text"]) for r in outs[s][0]) for s in outs}
+    assert len(signatures) >= 2
 
 
 def test_review_record_matches_build(kit):

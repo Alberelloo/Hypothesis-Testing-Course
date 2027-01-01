@@ -7,6 +7,7 @@ I2/I3: `_rubric_table` → markdown-таблица 2 колонки с `• …<
 `check_markdown`: формулы LaTeX, «95»/«1.96» — BuildError, fenced-блок — только tools-doc.
 """
 import ast
+import json
 import re
 import sys
 from pathlib import Path
@@ -40,8 +41,7 @@ def ctx():
 
 
 def test_preamble_block_mode_composition(ctx, monkeypatch):
-    assert B.P1_TOOLS_MODE == "legacy"          # волна 1: переключатель ещё не включён
-    monkeypatch.setattr(B, "P1_TOOLS_MODE", "block")
+    assert B.P1_TOOLS_MODE == "block"           # волна 2: переключатель включён
     block = B._preamble_tools(ctx)
     for needle in ("def effect_estimate", "def sample_size", "def var_ratio_delta",
                    "def ratio_delta_stats", "def format_number"):
@@ -50,11 +50,15 @@ def test_preamble_block_mode_composition(ctx, monkeypatch):
                    "def _diff_props"):
         assert legacy not in block, legacy
     assert "from typing import Literal, NamedTuple, Sequence" in block
-    assert "def ratio_effect" in block           # волна 1: K1 ещё вызывает (удаляет волна 2)
+    assert "def ratio_effect" not in block       # волна 2: ratio_effect удалён (§4.7.2)
+    # переходный legacy-режим остаётся: весь файл tools.py
+    monkeypatch.setattr(B, "P1_TOOLS_MODE", "legacy")
+    full = B._preamble_tools(ctx)
+    assert "def z_test_props" in full and "def ratio_effect" not in full
 
 
 def test_preamble_typing_and_docstrings():
-    """Волна 1: проверяем текст блока ниже маркера (преамбула ещё legacy)."""
+    """Текст блока ниже маркера — он и есть преамбула П1 в режиме `block`."""
     tree = ast.parse(_block_src())
     funcs = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]
     assert len(funcs) >= 5, [f.name for f in funcs]
@@ -162,3 +166,33 @@ def test_preamble_tail_v4_typed():
     old = ast.parse(B.PREAMBLE_TAIL)
     old_fn = next(n for n in ast.walk(old) if isinstance(n, ast.FunctionDef) and n.name == "publish")
     assert old_fn.returns is None
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    out = tmp_path_factory.mktemp("p1_09_kit_built") / "kit"
+    B.build(CASE, out=out, reviewer="tests/test_P1_09_kit.py")
+    return json.loads((out / "practice.ipynb").read_text(encoding="utf-8"))
+
+
+def test_tools_doc_cell(built):
+    """F-1 (§4.7.5): свёрнутая копия кода функций — тот же текст, что уходит в преамбулу."""
+    assert B.P1_TOOLS_DOC is True
+    ctx = B.load_inputs(B.resolve_case(CASE))
+    src = B._preamble_tools(ctx)
+    cell = B._tools_doc_cell(src)
+    assert cell["cell_type"] == "markdown"
+    assert cell["metadata"]["practice"] == {"kind": "tools-doc", "role": "tool", "id": "T-code"}
+    text = cell["source"]
+    assert "<details>" in text and "<summary>Инструменты каркаса: код функций (раскрыть)</summary>" in text
+    m = re.search(r"```python\n(.*?)\n```", text, flags=re.S)
+    assert m is not None and m.group(1).strip("\n") == src.strip("\n")
+    cells = built["cells"]
+    assert cells[4]["metadata"]["practice"]["kind"] == "tools-doc"
+    assert cells[4]["metadata"]["practice"]["role"] == "tool"
+    assert cells[4]["metadata"]["practice"]["id"] == "T-code"
+    assert cells[5]["cell_type"] == "code" and cells[5]["metadata"]["tags"] == ["tool"]
+    assert cells[5]["metadata"]["practice"]["role"] == "tool"
+    # копия в собранной тетради (после render) равна тексту tools-части преамбулы
+    m2 = re.search(r"```python\n(.*?)\n```", cells[4]["source"], flags=re.S)
+    assert m2 is not None and m2.group(1).strip("\n") == src.strip("\n")

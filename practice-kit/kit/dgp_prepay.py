@@ -287,7 +287,9 @@ def _truth(st, case, domain, seed):
     xb, yb = rev_first[in_b], first[in_b].astype(float)
     r_a, var_a = tools.var_ratio_delta(xa, ya)
     r_b, var_b = tools.var_ratio_delta(xb, yb)
-    ratio = tools.ratio_effect(r_a, var_a, r_b, var_b, alpha)
+    # P1-09 §4.7.2: ratio_effect удалён — та же оценка через единый effect_estimate (metric="ratio");
+    # те же операции в том же порядке, ключи estimate_a/estimate_b — прежние r_a/r_b.
+    ratio = tools.effect_estimate((xa, ya), (xb, yb), metric="ratio", alpha=alpha)
 
     total = n_a + n_b
     share_b = float(params["share_b"])
@@ -336,7 +338,7 @@ def _truth(st, case, domain, seed):
         "guard_margin_abs": guard_margin_abs, "reg_margin_abs": guard_margin_abs,
         "ni_upper": ni["upper"], "reg_upper": ni["upper"],
         "ni_p": ni["p_ni"], "p_ni": ni["p_ni"], "ni_proven": bool(ni["proven"]),
-        "r_a": ratio["r_a"], "r_b": ratio["r_b"],
+        "r_a": ratio["estimate_a"], "r_b": ratio["estimate_b"],
         "var_ratio_a": var_a, "var_ratio_b": var_b,
         "se_ratio_a": math.sqrt(var_a), "se_ratio_b": math.sqrt(var_b),
         "effect_ratio": ratio["effect"], "relative_ratio": ratio["relative"],

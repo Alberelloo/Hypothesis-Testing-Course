@@ -63,11 +63,15 @@ DOMAIN_KEYS = frozenset(("schema", "id", "version", "title", "entities", "dgp", 
 DOMAIN_OPTIONAL = frozenset(("dgp_prepay",))   # P1-05: секция второго генератора (ecom-prepay/1)
 DGP_IDS = (DGP.DGP_ID, DGP_PREPAY.DGP_ID)
 TOOLS_P1_05_MARKER = "# ---- P1-05: инструменты сценария предоплаты"
-# P1-09 §4.7.3: переключатель кита. "legacy" — преамбула П1 = весь tools.py (волна 1, старый контент);
-# "block" — шапка + типизированный блок P1-09 ниже маркера (включает волна 2).
-P1_TOOLS_MODE = "legacy"
-# P1-09 §4.3: "allow" — голый DataFrame в конце ячейки → execute_result (волна 1); "error" — BuildError (волна 2).
-P1_DF_RESULT = "allow"
+# P1-09 §4.7.3: переключатель кита. "block" — преамбула П1 = шапка + типизированный блок P1-09
+# ниже маркера (волна 2 включила); "legacy" — весь tools.py (оставлен для переходных проверок).
+P1_TOOLS_MODE = "block"
+# P1-09 §4.3: "error" — голый DataFrame в конце ячейки → BuildError (волна 2 включила);
+# "allow" — прежний execute_result.
+P1_DF_RESULT = "error"
+# P1-09 §4.7.5 F-1: перед преамбулой П1 — markdown-ячейка `tools-doc` со свёрнутой fenced-копией кода
+# функций (волна 2 включила; текст копии — тот же `tools`, что уходит в исполняемую ячейку).
+P1_TOOLS_DOC = True
 TOL = 1e-12
 ID_RX = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 BuildError = S.build_error()
@@ -880,6 +884,20 @@ def _rubric_table(rubric_text, where=""):
     return "\n".join(lines)
 
 
+def _tools_doc_cell(tools):
+    """Свёрнутая markdown-копия кода функций перед преамбулой П1 (P1-09 §4.7.5 F-1).
+
+    `tools` — тот же текст, что уходит в исполняемую ячейку преамбулы (без `PREAMBLE_HEAD` и
+    `PREAMBLE_TAIL_V4`): второй источник не создаётся. Ячейка `practice.kind == "tools-doc"` —
+    единственная, для которой `check_markdown` пропускает fenced-блок (код уже исполнен и проверен).
+    """
+    lines = ["<details>", "<summary>Инструменты каркаса: код функций (раскрыть)</summary>", "",
+             "```python", *tools.strip("\n").split("\n"), "```", "", "</details>", ""]
+    return {"cell_type": "markdown", "id": "",
+            "metadata": {"practice": {"kind": "tools-doc", "role": "tool", "id": "T-code"}},
+            "source": "\n".join(lines)}
+
+
 def _assemble_v4(ctx, blocks):
     """Ячейки practice-skeleton/4: «аналитик в ноутбуке» (P1-07 §3, P1-08 §4.2, I1).
 
@@ -894,7 +912,7 @@ def _assemble_v4(ctx, blocks):
             solution (код части, metadata.practice.part = k)
         discussion (что получилось: <шаг>.discussion)
 
-    P1-09 §4.5: ветки `<шаг>-notes.md` («Разбор: где ошибаются и почему») больше нет — последняя ячейка
+    P1-09 §4.5: ветки заметок («Разбор: где ошибаются и почему») больше нет — последняя ячейка
     шага = «Что получилось». Преамбула — `PREAMBLE_TAIL_V4` (типизированный publish, §4.7.3).
     Проверок `check/<шаг>.py` в тетради нет (checks_mode = "build": они исполняются на сборке, §6).
     Все ячейки шага несут metadata.practice.id = id шага — по нему сборщик исполняет проверку шага.
@@ -918,6 +936,22 @@ def _assemble_v4(ctx, blocks):
     def read(ref):
         return (skel_dir / ref).read_text(encoding="utf-8")
 
+    def emit_preamble():
+        """Преамбула П1 — до первого шага-кейса (блоков role=method/tool в скелете больше нет).
+
+        P1-09 §4.7.4: `T-props`/`M-delta` удалены — преамбула встаёт после четырёх открывателей и
+        перед первым шагом; F-1 (§4.7.5): при `P1_TOOLS_DOC` перед ней — свёрнутая копия кода функций.
+        """
+        nonlocal preamble_done
+        if preamble_done:
+            return
+        tools = _preamble_tools(ctx)
+        if P1_TOOLS_DOC:
+            cells.append(_tools_doc_cell(tools))
+        code(PREAMBLE_HEAD + tools.strip("\n") + PREAMBLE_TAIL_V4, {"role": "tool"},
+             {"tags": ["tool"], "jupyter": {"source_hidden": True}})
+        preamble_done = True
+
     preamble_done = False
     for block in skel["block"]:
         if "kind" in block:
@@ -927,6 +961,7 @@ def _assemble_v4(ctx, blocks):
             if kind in S.STUDENT_KINDS_V4:
                 md(text, meta)
             elif kind == "case":
+                emit_preamble()
                 step = block["id"]
                 base = {"role": "discussion", "id": step}
                 md(text, {**base, "title": block["title"]})      # P1-08 §4.1: без <шаг>.task
@@ -955,11 +990,7 @@ def _assemble_v4(ctx, blocks):
             else:
                 raise BuildError(f"блок {block['id']!r}: kind {kind!r} вне {S.KINDS_V4}")
         elif block.get("role") in ("method", "tool"):
-            if not preamble_done:
-                tools = _preamble_tools(ctx)
-                code(PREAMBLE_HEAD + tools.strip("\n") + PREAMBLE_TAIL_V4, {"role": "tool"},
-                     {"tags": ["tool"], "jupyter": {"source_hidden": True}})
-                preamble_done = True
+            emit_preamble()
             role = block["role"]
             md(read(block["text"]).strip(), {"id": block["id"], "role": role, "title": block["title"]},
                {"tags": [role]})
@@ -1062,7 +1093,9 @@ def check_markdown(cells, rows, allowed):
             continue
         text = cell["source"]
         where = cell["id"]
-        if "{{" in text or "}}" in text:
+        # P1-09 §4.1: LaTeX-формулы дают «}}» вложенными фигурными скобками (\widehat{\operatorname{Var}});
+        # остаток плейсхолдера — это совпадение PLACEHOLDER_RX ({{…}}), а не подстрока «}}» сама по себе.
+        if S.PLACEHOLDER_RX.search(text):
             raise BuildError(f"{where}: остался плейсхолдер", cell=cell["id"])
         practice = (cell.get("metadata") or {}).get("practice") or {}
         if practice.get("kind") == "tools-doc":
