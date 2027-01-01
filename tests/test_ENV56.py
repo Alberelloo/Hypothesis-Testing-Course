@@ -34,17 +34,16 @@ ROOT_README = ROOT / "README.md"
 PLAN = ROOT / "PLAN.md"
 DIR_RE = re.compile(r"^(\d\d|П\d)\. ")
 
-THEMES = [
-    "Основы вывода", "Метрики и множественные проверки", "Ускорение, размер выборки и пилот",
-    "Мощность, графические и последовательные дизайны", "Альтернативные дизайны и сложные единицы",
-    "Байес, бандиты, ранжирование", "Культура экспериментов",
+THEMES = [   # PLAN-REG (ADR 0069): 6 модулей, короткие имена — как в PLAN.md/README
+    "Основы A/B тестов", "Множественное тестирование гипотез", "Подробнее о компонентах тестов",
+    "Последовательные дизайны", "Альтернативные дизайны", "Культура экспериментов",
 ]
 BASE = ["01", "02", "П1", "04", "06", "07", "П2", "05", "03", "17", "П7"]
 ADVANCED = ["08", "09", "10", "П4", "11", "12", "П3", "П5", "13", "П6", "14", "15", "16"]
 # Опоры практик — канон PLAN.md (строки «| I.ПN |»), проверяется ниже через plan_deps().
 DEPS = {
     "П1": ["01", "02"], "П2": ["02", "04", "П1"], "П3": ["02", "05"], "П4": ["04", "07", "09", "П2"],
-    "П5": ["12"], "П6": ["13"], "П7": ["02", "03", "04", "05", "06", "П2"],
+    "П5": ["13"], "П6": ["12"], "П7": ["02", "03", "04", "05", "06", "П2"],   # PLAN-REG: П5↔П6
 }
 # Регексы внутренних упоминаний. «спек»/«ревизи» — с левой границей слова: иначе ловят «раскрывает»,
 # «эффективности», «Конспект» (04, 10, 16). Коды задач B../Q.. — не внутри латиницы/кириллицы.
@@ -80,7 +79,8 @@ H3 = re.compile(r"^### (.+)$", re.M)
 
 # L01-01: отображаемое имя лекции 01 — «01. Бутстреп» (PLAN I.01), а имя папки/URL не менялось;
 # ссылки таблиц и узлы карты показывают отображаемое имя, href ведёт в папку.
-DISPLAY = {"01": "01. Бутстреп"}
+DISPLAY = {"01": "01. Бутстреп",
+           "П2": "П2. Тестирование новой страницы чекаута. A/B-тест на z-тесте"}  # PLAN-REG В-6: имя П2
 
 
 def display(num):
@@ -325,10 +325,16 @@ def test_env174_seven_themes_without_module_codes():
     assert not re.search(r"^### M\d", text(), re.M), "в заголовках карты остались коды модулей"
 
 
+PRAC_TITLE_V6 = {"П2": "Тестирование новой страницы чекаута. A/B-тест на z-тесте"}
+
+
 def test_env174_tables_match_presentation_and_folder_links():
     """README-PR: вместо семи тематических таблиц — «Лекции» (17) и «Практики» (7) со стр. 2 презентации;
     «Цель и умения» и «Термины» — дословно из презентации, ссылки ведут в папки всех 24 занятий."""
     lec_pres, prac_pres = presentation_tables()
+    # PLAN-REG: в README курса практики перенумерованы (П5 ↔ П6); строки презентации идут по старым
+    # номерам — сопоставляем по новому порядку номеров: 1,2,3,4, през-6 (Байес), през-5 (кластеры), 7.
+    prac_pres = [prac_pres[i] for i in (0, 1, 2, 3, 5, 4, 6)]
     assert len(lec_pres) == 17 and len(prac_pres) == 7
     tables = material_tables()
     assert [t for t, _, _ in tables] == ["Лекции", "Практики"], [t for t, _, _ in tables]
@@ -343,11 +349,12 @@ def test_env174_tables_match_presentation_and_folder_links():
         assert link == f"[{display(num)}](<{CORPUS[num].name}/>)", (num, link)
         assert goal == p[2] and terms == p[3], (num, goal[:60], p[2][:60])
         seen.append(num)
-    for r, p in zip(prac_rows, prac_pres):
+    for i, (r, p) in enumerate(zip(prac_rows, prac_pres)):
         num, link, goal, terms = r
-        pnum = "П" + p[0]
-        assert len(r) == 4 and num == p[0], (r, p[0])
-        assert link == f"[{p[1]}](<{CORPUS[pnum].name}/>)", (pnum, link)
+        pnum = "П" + str(i + 1)
+        assert len(r) == 4 and num == str(i + 1), (r, i + 1)
+        title = PRAC_TITLE_V6.get(pnum, p[1])     # В-6 PLAN-REG: П2 — «… A/B-тест на z-тесте»
+        assert link == f"[{title}](<{CORPUS[pnum].name}/>)", (pnum, link)
         assert goal == p[2] and terms == p[3], (pnum, goal[:60], p[2][:60])
         seen.append(pnum)
     assert sorted(seen) == sorted(ALL_NUMS) and len(set(seen)) == 24, seen
@@ -359,7 +366,7 @@ def test_env174_theme_card_follows_plan_order_within_theme():
     (PLAN.md), а плоский порядок карты равен строке «Рекомендуемый порядок»."""
     order = plan_order()
     card = theme_card(text())
-    assert len(card) == 7 and sum(len(ns) for _, ns in card) == 24, card
+    assert len(card) == 6 and sum(len(ns) for _, ns in card) == 24, card
     pos = {n: i for i, n in enumerate(order)}
     for theme, nums in card:
         ps = [pos[n] for n in nums]
@@ -380,11 +387,11 @@ def test_env174_recommended_order_line_equals_plan():
 
 def test_env174_route_linear_and_culture_last():
     sec = section("Список материалов")
-    assert "Рекомендуемый порядок: 01 → 02 → П1 → 03 → 04 → П2 → 05 → 06 → П3 → 07 → 08 → 09 → П4 → 10 → 11 → 12 → П5 → 13 → П6 → 14 → 15 → 16 → 17 → П7" in sec
+    assert "Рекомендуемый порядок: 01 → 02 → П1 → 04 → 08 → П2 → 05 → 03 → 06 → 07 → П3 → 09 → 10 → П4 → 11 → 13 → П5 → 14 → 15 → 12 → П6 → 16 → 17 → П7" in sec
     assert re.search(r"Культура экспериментов.{0,80}последн", sec, re.S | re.I), "«Культура экспериментов» не объявлена последней"
     order = plan_order()
-    assert order == ["01", "02", "П1", "03", "04", "П2", "05", "06", "П3", "07", "08", "09", "П4",
-                     "10", "11", "12", "П5", "13", "П6", "14", "15", "16", "17", "П7"]
+    assert order == ["01", "02", "П1", "04", "08", "П2", "05", "03", "06", "07", "П3", "09", "10", "П4",
+                     "11", "13", "П5", "14", "15", "12", "П6", "16", "17", "П7"]
     assert order[-3:] == ["16", "17", "П7"], order[-3:]
 
 
@@ -403,7 +410,7 @@ def test_env174_mermaid_flowchart_lr_24_nodes_click_folders_and_levels():
         assert (COURSE / href).is_dir(), f"click ведёт не в папку занятия: {href}"
         num = re.match(r"^(\d\d|П\d)", nodes[node]).group(1)   # L01-01: подпись узла — отображаемое имя
         assert href.rstrip("/") == CORPUS[num].name, (node, nodes[node], href)
-    assert block.count("subgraph") == 7, block.count("subgraph")
+    assert block.count("subgraph") == 6, block.count("subgraph")
     for theme in THEMES:
         assert f'"{theme}"' in block, f"в Mermaid нет темы «{theme}»"
     base_cls = re.search(r"^\s*class ([\w,]+) base\s*$", block, re.M)

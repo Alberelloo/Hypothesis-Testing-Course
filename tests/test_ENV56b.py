@@ -211,7 +211,7 @@ def test_env171_no_passport_in_reader_readmes(exported, built):
         for mark in ("**Курс:**", "**Мини-блок:**", "**Время:**", "**Статус:**"):
             assert mark not in text, f"{rel}: {mark}"
     course = (docs / "course-1" / "index.md").read_text(encoding="utf-8")
-    assert "```mermaid" not in course and "\nКарта прохождения по семи темам" in course \
+    assert "```mermaid" not in course and "\nКарта прохождения по шести темам" in course \
         and "в таблицах «Лекции» и «Практики» ниже" in course
     assert "«Лекторий»" not in course and "env/index.html" not in course     # ENV-56c: бандл страницами не публикуется
     assert "(<" not in course and "](l01.ipynb)" in course and "](p1.ipynb)" in course
@@ -234,7 +234,7 @@ def test_env56b_parse_blocks_reader_equals_plan(exported):
     from_plan = B._parse_blocks(ROOT / "PLAN.md")
     from_reader = B._parse_blocks(exported["out"] / "lectures" / "README.md", reader=True)
     assert [(b["id"], b["slugs"]) for b in from_reader] == [(b["id"], b["slugs"]) for b in from_plan]
-    assert [b["id"] for b in from_reader] == [f"M{k}" for k in range(1, 8)]
+    assert [b["id"] for b in from_reader] == [f"M{k}" for k in range(1, 7)]
     assert all(b["title"] == b["short"] and b["title"] for b in from_reader)
     assert len({s for b in from_reader for s in b["slugs"]}) == 24
     # Режим source не изменился: PLAN.md — по-прежнему токены «01 → 02» и MODULE_SHORT

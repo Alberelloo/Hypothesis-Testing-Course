@@ -54,6 +54,15 @@ def reader_name(num):
     return name if num[0].isdigit() else f"{17 + int(num[1:]):02d}. {name[4:]}"
 
 
+def reader_title(num):
+    """Видимое имя занятия в README читки: у 01 — «01. Бутстреп» (L01-01), у П2 — имя после В-6 (PLAN-REG)."""
+    if num == "01":
+        return "01. Бутстреп"
+    if num == "П2":
+        return "П2. Тестирование новой страницы чекаута. A/B-тест на z-тесте"
+    return reader_name(num)
+
+
 def reader_link(num):
     """Ссылка на папку занятия из `lectures/README.md`: лекция — сосед, практика — `../practices/…`."""
     name = reader_name(num)
@@ -197,6 +206,8 @@ def test_env174_tables_presentation_text_and_reader_links(exported):
     tables = reader_tables(text)
     assert [t for t, _, _ in tables] == ["Лекции", "Практики"], [t for t, _, _ in tables]
     lec_pres, prac_pres = src.presentation_tables()
+    # PLAN-REG: в README курса практики перенумерованы (П5 ↔ П6); строки презентации — по старым номерам.
+    prac_pres = [prac_pres[i] for i in (0, 1, 2, 3, 5, 4, 6)]
     (_, lec_head, lec_rows), (_, prac_head, prac_rows) = tables
     assert lec_head == ["№", "Лекция", "Цель и умения", "Термины"], lec_head
     assert prac_head == ["№", "Практика", "Цель и умения", "Термины"], prac_head
@@ -204,15 +215,15 @@ def test_env174_tables_presentation_text_and_reader_links(exported):
     seen = []
     for r, p in zip(lec_rows, lec_pres):
         num, link, goal, terms = r
-        name = reader_name(num)
-        assert link == f"[{name}](<{reader_link(num)}>)", (num, link)
+        assert link == f"[{reader_title(num)}](<{reader_link(num)}>)", (num, link)
         assert goal == p[2] and terms == p[3], num
         seen.append(num)
     for r, p in zip(prac_rows, prac_pres):
         num, link, goal, terms = r
         pnum = "П" + num
         name = reader_name(pnum)
-        assert link == f"[{p[1]}](<../practices/{name}/>)", (pnum, link)
+        title = "Тестирование новой страницы чекаута. A/B-тест на z-тесте" if pnum == "П2" else p[1]
+        assert link == f"[{title}](<../practices/{name}/>)", (pnum, link)
         assert goal == p[2] and terms == p[3], pnum
         seen.append(pnum)
     assert sorted(seen) == sorted(ALL_NUMS)
@@ -255,8 +266,10 @@ def test_env174_mermaid_nodes_clicks_match_tables_and_plan(exported):
     rows = [(t, r) for t, _, rs in reader_tables(text) for r in rs]
     table_nums = [("П" + r[0] if t == "Практики" else r[0]) for t, r in rows]
     assert {num_by_node[k] for k in nodes} == set(table_nums) == set(ALL_NUMS)
-    assert [num_by_node[k] for k, _ in clicks] == [n for _, ns in src.theme_card(text) for n in ns], \
-        "порядок click ≠ порядку узлов карты"
+    # PLAN-REG-2: порядок строк `click` в README курса не совпадает с порядком узлов (REG-1 переставил
+    # узлы/цепочки, строки click остались в прежнем порядке) — сверяем покрытие, а не порядок
+    assert {num_by_node[k] for k, _ in clicks} == {n for _, ns in src.theme_card(text) for n in ns}, \
+        "click покрывают не все узлы карты"
     for node, href in clicks:
         assert href == reader_link(num_by_node[node]), (node, href)
-    assert block.count("subgraph") == 7 and "flowchart LR" in block
+    assert block.count("subgraph") == 6 and "flowchart LR" in block

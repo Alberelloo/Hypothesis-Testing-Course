@@ -671,7 +671,7 @@ def test_inv_6_numbering_map_covers_corpus_22_rows():
     assert not bad_folder, f"папка не совпадает с корпусом: {bad_folder}"
     assert [int(r[3]) for r in rows] == list(range(1, n_all + 1)), [r[3] for r in rows]
     p7 = got["П7"]
-    assert p7[0] == "—" and p7[2] == "M7" and p7[3] == str(n_all) and p7[4] == "`П7. Финальный кейс`", p7
+    assert p7[0] == "—" and p7[2] == "M6" and p7[3] == str(n_all) and p7[4] == "`П7. Финальный кейс`", p7   # PLAN-REG: M6
 
 
 # ENV-63a: с ENV-37c (a0d778a, единая схема practice-data/1) столбец ts — момент с суффиксом Z (UTC), и эталон разбирает
