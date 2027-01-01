@@ -15,8 +15,8 @@ from exec_helpers import build_site
 NAME = "05a-p5-clusters.md"
 PATH = H.set_path(NAME)
 EXPECTED_CORRECT = ["C", "A", "D", "B"]
-H1 = "# Разминка к П5: мощность и анализ кластерных тестов"
-SEM_FOLDER = f"{H.C1}/П5. Кластерные AB тесты на практике"
+H1 = "# Разминка к П6: мощность и анализ кластерных тестов"
+SEM_FOLDER = f"{H.C1}/П6. Кластерные AB тесты на практике"
 L12_FOLDER = f"{H.C1}/12. Кластерные AB тесты"
 
 
@@ -41,7 +41,7 @@ def test_inv1_header_lines(S):
     lines = S["text"].splitlines()
     assert lines[0] == H1
     assert lines[2] == S["sem_line"]
-    assert re.fullmatch(r"> \*\*Семинар:\*\* \[П5\]\([^)]+\) · \*\*Занятия:\*\* 12 · \*\*Время:\*\* 10–12 минут",
+    assert re.fullmatch(r"> \*\*Семинар:\*\* \[П6\]\([^)]+\) · \*\*Занятия:\*\* 12 · \*\*Время:\*\* 10–12 минут",
                         lines[2]), lines[2]
     assert lines[4] == "[← Банк разминок](index.md)"
     url = H.D3_LINK.findall(lines[2])
@@ -115,14 +115,14 @@ def test_inv3_header_lessons_equal_where_and_precede_seminar(S):
     where = set().union(*(q["where_lessons"] for q in S["questions"]))
     assert S["header_lessons"] == {"12"} == where, (S["header_lessons"], where)
     order = H.course_order()
-    assert "П5" in order and len(order) == len(set(order)), order
-    late = [n for n in where if n not in order or order.index(n) >= order.index("П5")]
+    assert "П6" in order and len(order) == len(set(order)), order
+    late = [n for n in where if n not in order or order.index(n) >= order.index("П6")]
     assert not late, late
 
 
 def test_inv3_selfcheck_course_order():
     order = H.course_order()
-    assert order[:3] == ["01", "02", "П1"] and order.index("12") < order.index("П5") < order.index("13")
+    assert order[:3] == ["01", "02", "П1"] and order.index("12") < order.index("П6") < order.index("16")
 
 
 # ---------------------------------------------------------------- AI01-INV-4 (критерий 6, INV-4 ADR)

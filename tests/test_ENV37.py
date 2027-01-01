@@ -300,22 +300,22 @@ def test_env152_obs_metric_declared_without_money(tmp_path):
 
 def test_env37_convert_table_is_idempotent():
     """§F/ENV-37b-fix: новая схема не конвертируется второй раз; `start_date` — параметр с `unit=date`."""
-    spec = conv.table_spec('П6', 'users.csv')
+    spec = conv.table_spec('П5', 'users.csv')
     header = ['user_id', 'group', 'date', 'converted']
     rows = [['1', 'A', '2026-11-02', '1'], ['2', 'B', '2026-11-03', '0']]
-    new_header, new_rows, report = conv.convert_table(header, rows, spec, 'П6', start_date='2026-11-02')
+    new_header, new_rows, report = conv.convert_table(header, rows, spec, 'П5', start_date='2026-11-02')
     assert new_header == header and new_rows == rows, (new_header, new_rows)
     assert any('day→date не нужен' in n for n in report['notes']), report['notes']
 
-    truth_spec = conv.table_spec('П6', 'truth.csv')
+    truth_spec = conv.table_spec('П5', 'truth.csv')
     long_header = ['scope', 'key', 'value', 'kind', 'unit']
     long_rows = [['global', 'start_date', '2026-11-02', 'param', 'date'],
                  ['global', 'theta_A', '0.04', 'param', 'доля']]
-    h, r, _ = conv.convert_table(long_header, long_rows, truth_spec, 'П6')
+    h, r, _ = conv.convert_table(long_header, long_rows, truth_spec, 'П5')
     assert h == long_header and r == long_rows, (h, r)
 
     wide_header, wide_rows = ['parameter', 'value'], [['start_date', '2026-11-02'], ['theta_A', '0.04']]
-    _, r, _ = conv.convert_table(wide_header, wide_rows, truth_spec, 'П6')
+    _, r, _ = conv.convert_table(wide_header, wide_rows, truth_spec, 'П5')
     assert r[0] == ['global', 'start_date', '2026-11-02', 'param', 'date'], r[0]
     assert r[1] == ['global', 'theta_A', '0.04', 'param', 'доля'], r[1]
 
@@ -512,10 +512,10 @@ def test_env37_converter_p5_new_schema_and_numbers(tmp_path):
     ENV-37b перевёл П5 на схему, поэтому «старый» каталог здесь — уже каталог схемы:
     конвертер обязан отработать как no-op по числам, а источник остаться байт-в-байт.
     """
-    old = _copy_data(tmp_path, 'П5', 'old')
+    old = _copy_data(tmp_path, 'П6', 'old')
     before = _tree(old)
-    new = _copy_data(tmp_path, 'П5', 'new')
-    res = conv.apply_dir(new, 'П5')
+    new = _copy_data(tmp_path, 'П6', 'new')
+    res = conv.apply_dir(new, 'П6')
     assert res['problems'] == [], res['problems']
     assert sorted(res['applied']) == ['assignments.csv', 'orders.csv', 'truth.csv']
 
@@ -530,11 +530,11 @@ def test_env37_converter_p5_new_schema_and_numbers(tmp_path):
     assert _read(new / 'assignments.csv')[0] == ['store_id', 'group']
     assert _read(new / 'orders.csv')[0] == ['order_id', 'store_id', 'delivery_min']
 
-    res = conv.diff_dirs(old, new, 'П5')
+    res = conv.diff_dirs(old, new, 'П6')
     assert res['problems'] == [], res['problems']
     assert _column_sum(old / 'orders.csv', 'delivery_min') == _column_sum(new / 'orders.csv', 'delivery_min')
 
-    manifest = schema.manifest_for_dir(new, 'П5',
+    manifest = schema.manifest_for_dir(new, 'П6',
                                        {'assignments.csv': 'assign_cluster', 'orders.csv': 'obs_cluster'},
                                        4, truth_file='truth.csv')
     assert schema.validate_practice_data(new, manifest) == []
@@ -567,12 +567,12 @@ def test_env37_converter_p2_rename_and_numbers(tmp_path):
 
 def test_env37_check_writes_nothing(tmp_path):
     """`--check` ничего не пишет в `data/` и печатает отчёт по ролям и нарушениям."""
-    d = _copy_data(tmp_path, 'П5', 'check')
+    d = _copy_data(tmp_path, 'П6', 'check')
     before = _tree(d)
     proc = subprocess.run([sys.executable, str(ENV / 'schema_convert.py'), '--check', str(d)],
                           capture_output=True, text=True, encoding='utf-8', cwd=str(ROOT))
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert 'practice П5' in proc.stdout
+    assert 'practice П6' in proc.stdout
     assert 'truth.csv → truth' in proc.stdout
     assert 'нарушений 0' in proc.stdout
     assert _tree(d) == before

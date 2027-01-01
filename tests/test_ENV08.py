@@ -51,8 +51,8 @@ def _sha256(path):
     return h.hexdigest()
 
 
-def _p5(site):
-    return next(l for l in _all_lessons(site) if l["slug"] == "p5")
+def _p6(site):
+    return next(l for l in _all_lessons(site) if l["slug"] == "p6")
 
 
 def _checkpoints(practice_manifest):
@@ -67,12 +67,12 @@ def _canon(cell):
     return json.dumps(cell, ensure_ascii=False, sort_keys=True)
 
 
-def _p5_folder():
-    return ROOT / "1. Дизайн и анализ экспериментов" / "П5. Кластерные AB тесты на практике"
+def _p6_folder():
+    return ROOT / "1. Дизайн и анализ экспериментов" / "П6. Кластерные AB тесты на практике"
 
 
-def _p5_teacher():
-    folder = _p5_folder()
+def _p6_teacher():
+    folder = _p6_folder()
     return json.loads((folder / "practice.ipynb").read_text(encoding="utf-8")), folder
 
 
@@ -130,10 +130,10 @@ def _output_has_key_number(cell, s1):
 
 def test_ENV27_student_is_teacher_minus_solutions(built_site):
     env_dir = _env_dir(built_site)
-    p5 = _p5(built_site)
-    assert p5["practice"] is not None
-    teacher = _nb(p5)
-    student = json.loads((env_dir / p5["practice"]["student"]["path"]).read_text(encoding="utf-8"))
+    p6 = _p6(built_site)
+    assert p6["practice"] is not None
+    teacher = _nb(p6)
+    student = json.loads((env_dir / p6["practice"]["student"]["path"]).read_text(encoding="utf-8"))
 
     info = practice.analyze_practice(teacher)
     removed = set(info["removed"])
@@ -160,7 +160,7 @@ def test_ENV27_student_is_teacher_minus_solutions(built_site):
     assert set(report["removed"]) == removed
 
     # (в) вставленных ровно 2 на точку с id work-<K>/answer-<K> и маркером.
-    checkpoints = _checkpoints(p5["practice"])
+    checkpoints = _checkpoints(p6["practice"])
     ids = [c["id"] for c in student["cells"]]
     assert len(ids) == len(set(ids))  # id уникальны
     inserted = [c for c in student["cells"] if _is_inserted(c)]
@@ -179,8 +179,8 @@ def test_ENV27_student_is_teacher_minus_solutions(built_site):
 
 def test_ENV27_diff_is_only_removals_and_insertions(built_site):
     """Детектор: правка одной оставшейся ячейки в student → красный (ENV-27)."""
-    p5 = _p5(built_site)
-    teacher = _nb(p5)
+    p6 = _p6(built_site)
+    teacher = _nb(p6)
     student, report = practice.student_notebook(teacher)
     removed = set(report["removed"])
     kept_teacher = [c for i, c in enumerate(teacher["cells"]) if i not in removed]
@@ -192,8 +192,8 @@ def test_ENV27_diff_is_only_removals_and_insertions(built_site):
 
 def test_ENV28_three_checkpoints_minutes_12(built_site):
     env_dir = _env_dir(built_site)
-    p5 = _p5(built_site)
-    pr = p5["practice"]
+    p6 = _p6(built_site)
+    pr = p6["practice"]
 
     checkpoints = _checkpoints(pr)
     assert len(checkpoints) == 3
@@ -211,9 +211,9 @@ def test_ENV28_three_checkpoints_minutes_12(built_site):
     assert next(s for s in pr["stages"] if s["id"] == "explain")["teams"] == 1
 
     # Метаданные совпадают с манифестом: phase/prole в data/<slug>.json = analyze_practice.
-    teacher = _nb(p5)
+    teacher = _nb(p6)
     info = practice.analyze_practice(teacher)
-    data = json.loads((env_dir / p5["data"]["path"]).read_text(encoding="utf-8"))
+    data = json.loads((env_dir / p6["data"]["path"]).read_text(encoding="utf-8"))
     for i, c in enumerate(data["cells"]):
         assert c["phase"] == info["cell_phase"][i], i
         assert c["prole"] == info["cell_prole"][i], i
@@ -250,9 +250,9 @@ def test_ENV28_time_plan_in_cell000_equals_manifest(built_site):
     Заголовки блоков попадают на карточку задания аудитории (`plan.tasks`) под таймером точки, поэтому минут
     в них нет. Числа таблицы — не ручные: построчно равны `metadata.practice` ячеек.
     """
-    p5 = _p5(built_site)
-    pr = p5["practice"]
-    teacher = _nb(p5)
+    p6 = _p6(built_site)
+    pr = p6["practice"]
+    teacher = _nb(p6)
     src0 = "".join(teacher["cells"][0]["source"])
     rows = _plan_table(src0)
     info = practice.analyze_practice(teacher)
@@ -282,8 +282,8 @@ def test_ENV28_time_plan_in_cell000_equals_manifest(built_site):
 
 def test_ENV65_handout_no_key_no_generator(built_site):
     env_dir = _env_dir(built_site)
-    p5 = _p5(built_site)
-    pr = p5["practice"]
+    p6 = _p6(built_site)
+    pr = p6["practice"]
 
     # sha256 студенческого ноутбука и файлов handout совпадают с файлами бандла.
     assert _sha256(env_dir / pr["student"]["path"]) == pr["student"]["sha256"]
@@ -291,7 +291,7 @@ def test_ENV65_handout_no_key_no_generator(built_site):
         assert (env_dir / h["path"]).is_file(), h["path"]
         assert _sha256(env_dir / h["path"]) == h["sha256"]
 
-    data_dir = env_dir / "handout" / "p5" / "data"
+    data_dir = env_dir / "handout" / "p6" / "data"
     assert data_dir.is_dir()
     for f in data_dir.rglob("*"):
         if not f.is_file():
@@ -300,21 +300,21 @@ def test_ENV65_handout_no_key_no_generator(built_site):
         assert not (f.name.startswith("generate") and f.name.endswith(".py")), f.name
         # файлы данных побайтно равны источнику.
         rel = f.relative_to(data_dir)
-        assert _sha256(f) == _sha256(ROOT / p5["folder"] / "data" / rel), rel
+        assert _sha256(f) == _sha256(ROOT / p6["folder"] / "data" / rel), rel
 
 
 # ---------------------------------------------------------------- ENV-66
 
 def test_ENV66_part1_removed_lines_not_in_student(built_site):
     env_dir = _env_dir(built_site)
-    p5 = _p5(built_site)
-    teacher = _nb(p5)
-    student = json.loads((env_dir / p5["practice"]["student"]["path"]).read_text(encoding="utf-8"))
+    p6 = _p6(built_site)
+    teacher = _nb(p6)
+    student = json.loads((env_dir / p6["practice"]["student"]["path"]).read_text(encoding="utf-8"))
     info = practice.analyze_practice(teacher)
     removed = set(info["removed"])
 
     # Текст оставшихся ячеек (задания/заготовки могут цитировать фрагмент решения — например,
-    # `rng = np.random.default_rng(seed)` в формулировке задания 4 П5). Строка вырезанной ячейки —
+    # `rng = np.random.default_rng(seed)` в формулировке задания 4 П6). Строка вырезанной ячейки —
     # не утечка, если она целиком входит в текст оставшихся ячеек: смысл инварианта ENV-66(1) —
     # «текст вырезанных решений не утёк», а не «ни одна строка не совпала».
     kept_text = "\n".join(
@@ -332,8 +332,8 @@ def test_ENV66_part1_removed_lines_not_in_student(built_site):
 
 def test_ENV66_part2_no_solution_tag_or_role(built_site):
     env_dir = _env_dir(built_site)
-    p5 = _p5(built_site)
-    student = json.loads((env_dir / p5["practice"]["student"]["path"]).read_text(encoding="utf-8"))
+    p6 = _p6(built_site)
+    student = json.loads((env_dir / p6["practice"]["student"]["path"]).read_text(encoding="utf-8"))
     for c in student["cells"]:
         md = c.get("metadata") or {}
         assert "solution" not in (md.get("tags") or []), c["id"]
@@ -342,9 +342,9 @@ def test_ENV66_part2_no_solution_tag_or_role(built_site):
 
 def test_ENV66_part3_assert_subset_of_task_starter(built_site):
     env_dir = _env_dir(built_site)
-    p5 = _p5(built_site)
-    student = json.loads((env_dir / p5["practice"]["student"]["path"]).read_text(encoding="utf-8"))
-    teacher = _nb(p5)
+    p6 = _p6(built_site)
+    student = json.loads((env_dir / p6["practice"]["student"]["path"]).read_text(encoding="utf-8"))
+    teacher = _nb(p6)
     info = practice.analyze_practice(teacher)
 
     allowed_asserts = set()
@@ -371,21 +371,21 @@ def test_ENV68_unmarked_lessons_no_handout_and_build_ok(built_site):
     assert len(lessons) == 24
 
     marked = [l["slug"] for l in lessons if l.get("practice") is not None]
-    assert marked == ["p5"]
+    assert marked == ["p6"]
 
     for l in lessons:
-        if l["kind"] == "practice" and l["slug"] != "p5":
+        if l["kind"] == "practice" and l["slug"] != "p6":
             assert l.get("practice") is None, l["slug"]
             assert not (env_dir / "handout" / l["slug"]).exists()
 
     handout_dirs = [p.name for p in (env_dir / "handout").iterdir() if p.is_dir()]
-    assert handout_dirs == ["p5"]
+    assert handout_dirs == ["p6"]
 
 
 # ---------------------------------------------------------------- ENV-69 (ключ)
 
 def test_ENV69_key_only_in_check_cell(built_site):
-    teacher = _nb(_p5(built_site))
+    teacher = _nb(_p6(built_site))
     by_id = {c["id"]: c for c in teacher["cells"]}
     assert not practice.KEY_RX.search("".join(by_id["cell-003"].get("source", [])))
     assert practice.KEY_RX.search("".join(by_id["cell-007"].get("source", [])))
@@ -545,10 +545,10 @@ def test_ENV133_skeleton_minutes_in_class_plus_sub_is_90():
     assert [_canon(c) for c in student["cells"] if not _is_inserted(c)] == [_canon(c) for c in nb["cells"]]
 
 
-def test_ENV133_p5_layout_unchanged_total_90_self_0():
-    """ENV-28 / ENV-133: действующая П5 (без self-фаз) — прежняя раскладка 10 + 5 + 3 × (12 + 2 + 3 + 5) + 9:
+def test_ENV133_p6_layout_unchanged_total_90_self_0():
+    """ENV-28 / ENV-133: действующая П6 (без self-фаз) — прежняя раскладка 10 + 5 + 3 × (12 + 2 + 3 + 5) + 9:
     `total` = 90, self = 0; пока self-фаз нет, Σ `plan.minutes` = минуты в аудитории (прежняя формула ENV-28)."""
-    teacher, _folder = _p5_teacher()
+    teacher, _folder = _p6_teacher()
     info = practice.analyze_practice(teacher)
     assert not [p for p in info["plan"] if p["kind"] == "self"]
     assert info["minutes_self"] == 0
@@ -576,9 +576,9 @@ def test_ENV133_self_phases_at_edges_stay_outside_90():
 
 def test_ENV133_detector_self_minutes_counted_in_class_is_red(monkeypatch):
     """Детектор: если self-минуты посчитать «в аудитории» (правило до ENV-34a-fix — сумма минут всех фаз + подфазы),
-    раскладка каркаса краснеет; П5 старое правило не различает — поэтому дефект был виден только на каркасе."""
+    раскладка каркаса краснеет; П6 старое правило не различает — поэтому дефект был виден только на каркасе."""
     _phases, nb = _skeleton_nb()
-    teacher, _folder = _p5_teacher()
+    teacher, _folder = _p6_teacher()
 
     def old_rule(phases):   # до ENV-34a-fix: в сумме 90 участвовали и self-фазы
         return sum(p["meta"]["minutes"] for p in phases), 0
@@ -587,7 +587,7 @@ def test_ENV133_detector_self_minutes_counted_in_class_is_red(monkeypatch):
     with pytest.raises(practice.BuildError, match="сумма минут в аудитории 145 != 90"):   # 25 + 30 + 60 + 30
         practice.analyze_practice(nb)
     info = practice.analyze_practice(teacher)
-    assert (info["total"], info["minutes_in_class"], info["minutes_self"]) == (90, 60, 0)  # П5 — как прежде
+    assert (info["total"], info["minutes_in_class"], info["minutes_self"]) == (90, 60, 0)  # П6 — как прежде
 
 
 # ---------------------------------------------------------------- ENV-29
@@ -595,7 +595,7 @@ def test_ENV133_detector_self_minutes_counted_in_class_is_red(monkeypatch):
 @pytest.mark.slow
 def test_ENV29_part1_generator_reproducible(tmp_path):
     """Два прогона data/generate*.py → одинаковый sha256, равный закоммиченным файлам."""
-    folder = _p5_folder()
+    folder = _p6_folder()
     gen = folder / "data" / "generate_data.py"
     assert gen.is_file()
     outs = []
@@ -614,25 +614,25 @@ def test_ENV29_part1_generator_reproducible(tmp_path):
 
 def test_ENV29_part2_handout_data_equals_source(built_site):
     env_dir = _env_dir(built_site)
-    p5 = _p5(built_site)
-    data_dir = env_dir / "handout" / "p5" / "data"
+    p6 = _p6(built_site)
+    data_dir = env_dir / "handout" / "p6" / "data"
     assert data_dir.is_dir()
     for f in data_dir.rglob("*"):
         if not f.is_file():
             continue
         rel = f.relative_to(data_dir)
-        assert _sha256(f) == _sha256(ROOT / p5["folder"] / "data" / rel), rel
+        assert _sha256(f) == _sha256(ROOT / p6["folder"] / "data" / rel), rel
 
 
 # ---------------------------------------------------------------- ENV-71
 
-def test_ENV71_leak_detector_empty_on_p5():
-    teacher, folder = _p5_teacher()
+def test_ENV71_leak_detector_empty_on_p6():
+    teacher, folder = _p6_teacher()
     practice.student_notebook(teacher, key_dir=folder / "data")  # не кидает
 
 
 def test_ENV71_mutation_remove_role_leaks():
-    teacher, folder = _p5_teacher()
+    teacher, folder = _p6_teacher()
     s1 = practice.key_numbers(folder / "data")
     analysis = practice.analyze_practice(teacher)
     mutated = 0
@@ -766,15 +766,15 @@ def test_ENV71_leak_detector_sentence_end_punctuation():
         _md("# S", practice=_opener("S", "wrapup", 9)),
     ]})  # не кидает
 
-    # П5 с настоящим ключом (S1): число, которое есть только в truth.csv, в конце фразы → BuildError.
-    teacher, folder = _p5_teacher()
+    # П6 с настоящим ключом (S1): число, которое есть только в truth.csv, в конце фразы → BuildError.
+    teacher, folder = _p6_teacher()
     nb = json.loads(json.dumps(teacher))
     by_id = {c["id"]: c for c in nb["cells"]}
     by_id["cell-044"]["source"][-1] += "\nСтандартная ошибка оценки ICC ≈ 0.011198.\n"
     with pytest.raises(practice.BuildError, match=r"cell-044: число 0\.011198 совпадает с эталоном 0\.0111983"):
         practice.student_notebook(nb, key_dir=folder / "data")
 
-    # данные условия П5 с точкой — не ошибка (19016 — вывод intro-ячейки `cell-003`).
+    # данные условия П6 с точкой — не ошибка (19016 — вывод intro-ячейки `cell-003`).
     nb = json.loads(json.dumps(teacher))
     nb["cells"][9]["source"][-1] += "\nВ тесте k = 40 дарксторов, всего 19016. заказов; α = 0.05.\n"
     practice.student_notebook(nb, key_dir=folder / "data")  # не кидает
@@ -819,10 +819,10 @@ def test_ENV72_static_names_synthetic():
 
 @pytest.mark.slow
 def test_ENV73_student_executes_to_first_checkpoint(tmp_path):
-    teacher, folder = _p5_teacher()
-    lesson = SimpleNamespace(slug="p5", notebook=folder / "practice.ipynb", folder=folder)
+    teacher, folder = _p6_teacher()
+    lesson = SimpleNamespace(slug="p6", notebook=folder / "practice.ipynb", folder=folder)
     practice.write_handout(teacher, lesson, tmp_path)
-    handout_dir = tmp_path / "handout" / "p5"
+    handout_dir = tmp_path / "handout" / "p6"
     student = json.loads((handout_dir / "practice.ipynb").read_text(encoding="utf-8"))
 
     first_checkpoint = None

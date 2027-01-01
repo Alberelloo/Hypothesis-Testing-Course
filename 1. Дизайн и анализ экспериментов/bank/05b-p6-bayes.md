@@ -1,6 +1,6 @@
-# Разминка к П6: что даёт байесовский A/B-тест
+# Разминка к П5: что даёт байесовский A/B-тест
 
-> **Семинар:** [П6](https://github.com/Alberelloo/Hypothesis-Testing-Course/tree/main/1.%20%D0%94%D0%B8%D0%B7%D0%B0%D0%B9%D0%BD%20%D0%B8%20%D0%B0%D0%BD%D0%B0%D0%BB%D0%B8%D0%B7%20%D1%8D%D0%BA%D1%81%D0%BF%D0%B5%D1%80%D0%B8%D0%BC%D0%B5%D0%BD%D1%82%D0%BE%D0%B2/%D0%9F6.%20%D0%91%D0%B0%D0%B9%D0%B5%D1%81%D0%BE%D0%B2%D1%81%D0%BA%D0%B8%D0%B5%20AB%20%D1%82%D0%B5%D1%81%D1%82%D1%8B) · **Занятия:** 13 · **Время:** 10–12 минут
+> **Семинар:** [П5](https://github.com/Alberelloo/Hypothesis-Testing-Course/tree/main/1.%20%D0%94%D0%B8%D0%B7%D0%B0%D0%B9%D0%BD%20%D0%B8%20%D0%B0%D0%BD%D0%B0%D0%BB%D0%B8%D0%B7%20%D1%8D%D0%BA%D1%81%D0%BF%D0%B5%D1%80%D0%B8%D0%BC%D0%B5%D0%BD%D1%82%D0%BE%D0%B2/%D0%9F5.%20%D0%91%D0%B0%D0%B9%D0%B5%D1%81%D0%BE%D0%B2%D1%81%D0%BA%D0%B8%D0%B5%20AB%20%D1%82%D0%B5%D1%81%D1%82%D1%8B) · **Занятия:** 13 · **Время:** 10–12 минут
 
 [← Банк разминок](index.md)
 

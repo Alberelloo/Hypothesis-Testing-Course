@@ -50,8 +50,10 @@ schema = _load('schema')
 conv = _load('schema_convert')
 practice = _load('practice')
 
-P5_FOLDER = next(d for d in COURSE.iterdir() if d.is_dir() and d.name.startswith('П5.'))
-P6_FOLDER = next(d for d in COURSE.iterdir() if d.is_dir() and d.name.startswith('П6.'))
+# PLAN-REG: номера П5 ↔ П6 поменялись (П5 — Байесовские, П6 — Кластерные). Переменные ниже — по
+# смысловому имени старой нумерации: P5 = кластерная практика (папка П6), P6 = байесовская (папка П5).
+P5_FOLDER = next(d for d in COURSE.iterdir() if d.is_dir() and d.name.startswith('П6.'))
+P6_FOLDER = next(d for d in COURSE.iterdir() if d.is_dir() and d.name.startswith('П5.'))
 P5, P6 = P5_FOLDER / 'data', P6_FOLDER / 'data'
 
 P5_GRAIN = {'assignments.csv': 'assign_cluster', 'orders.csv': 'obs_cluster', 'truth.csv': 'truth'}

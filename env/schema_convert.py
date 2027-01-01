@@ -70,12 +70,12 @@ TABLES = {
                             'rename': {'revenue': 'revenue_rub', 'booked': 'converted'}},
         'truth.csv': {'role': 'truth', 'truth_long': True},
     },
-    'П5': {
+    'П6': {
         'assignments.csv': {'role': 'assign_cluster'},
         'orders.csv': {'role': 'obs_cluster'},
         'truth.csv': {'role': 'truth', 'truth_long': True},
     },
-    'П6': {
+    'П5': {
         # ENV-37b-fix: `users.csv` — конверсия без выручки (денег в данных нет по построению),
         # поэтому метрика объявляется в манифесте, а `revenue_rub` для неё не обязателен (§A).
         'users.csv': {'role': 'obs', 'rename': {'variant': 'group'}, 'day_to_date': True,
@@ -138,7 +138,7 @@ TRUTH_META = {
         'aov_rub': ('realised', '₽'),
         'p95_order_rub': ('realised', '₽'),
     },
-    'П5': {
+    'П6': {
         'seed': ('seed', '—'),
         'k': ('count', 'пользователь'),
         'm_mean_realized': ('param', '₽'),
@@ -160,7 +160,7 @@ TRUTH_META = {
         'placebo_cluster_rate': ('rate', 'доля'),
         'placebo_agg_rate': ('rate', 'доля'),
     },
-    'П6': {
+    'П5': {
         'theta_A': ('param', 'доля'),
         'theta_B': ('param', 'доля'),
         'theta2_A': ('param', 'доля'),
