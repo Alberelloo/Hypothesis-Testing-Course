@@ -105,20 +105,20 @@ mde_ratio_vs_effect = publish(
 reg_margin_abs = publish("reg_margin_abs", float(plan["guard_margin_abs"]), "pp2")
 
 mde_table = pd.DataFrame([
-    {"метрика": metrics[0]["name"], "единица": metrics[0]["unit"], "базовый уровень": format_number(p_a_hat, "pct2"),
+    {"метрика (единица)": "конверсия (п.п.)", "базовый уровень": format_number(p_a_hat, "pct2"),
      "SE": format_number(se_share, "f4"), "MDE абс.": format_number(mde_share_abs, "pp2"),
      "MDE отн.": format_number(mde_share_rel, "pct2"), "плановый MDE": format_number(mde_abs_plan, "pp2"),
      "объём": volume_share},
-    {"метрика": metrics[1]["name"], "единица": metrics[1]["unit"],
+    {"метрика (единица)": "регистрации (п.п.)",
      "базовый уровень": format_number(float(u_a["registered"].mean()), "pct2"),
      "SE": format_number(math.sqrt(float(u_a["registered"].mean()) * (1 - float(u_a["registered"].mean())) / n_a
                                    + float(u_b["registered"].mean()) * (1 - float(u_b["registered"].mean())) / n_b),
                          "f4"),
      "MDE абс.": "—", "MDE отн.": "—", "плановый MDE": "—", "объём": "—"},
-    {"метрика": metrics[2]["name"], "единица": metrics[2]["unit"], "базовый уровень": format_number(r_a, "f1") + " ₽",
+    {"метрика (единица)": "средний чек (₽)", "базовый уровень": format_number(r_a, "f1") + " ₽",
      "SE": format_number(ratio_se_mde, "f1") + " ₽", "MDE абс.": format_number(mde_ratio_abs, "f1") + " ₽",
      "MDE отн.": format_number(mde_ratio_rel, "pct2"), "плановый MDE": "—",
      "объём": "MDE > эффекта" if mde_ratio_vs_effect == "больше" else "MDE ≤ эффекта"},
 ])
 
-mde_table
+display(mde_table)

@@ -1,8 +1,9 @@
 """Эталон шага K1 «Эффект и доверительный интервал по трём метрикам» — каркас p1-clt-delta, тип estimate.
 
 Входы: очищенное население посетителей (L1); дисперсии отношения по группам (A1); план.
-Артефакт: таблица оценок по трём метрикам, таблица компонент дисперсии отношения, лес эффектов с
-интервалами и гистограмма выручки первого заказа (PNG).
+Артефакт: таблица оценок по трём метрикам, таблица компонент дисперсии отношения и гистограмма
+выручки первого заказа по группам (PNG). Леса эффектов нет (P1-08 §4.4): эффекты по метрикам живут
+в сводной таблице K2, а распределение выручки показывает эта гистограмма.
 Части `# %%` — ячейки teacher-ноутбука; проверки — check/K1.py (исполняются на сборке).
 """
 
@@ -109,89 +110,52 @@ aov_vs_zero = publish("aov_vs_zero", aov_zero, "str")
 # ---- Решение по правилу плана: основная метрика значима и нижняя граница выше нуля + неухудшение доказано
 decision = publish("decision", apply_decision_rule(primary, ni, alpha), "decision")
 
+# Короткие имена для таблиц: роль метрики — в имени, единица — в заголовке столбца (правило T, P1-08 §4.3)
+metric_labels = ["конверсия (основная)", "регистрации (guardrail)", "средний чек (справочно)"]
+
 estimates = pd.DataFrame([
-    {"роль": "primary", "метрика": metrics[0]["name"], "единица": metrics[0]["unit"],
+    {"метрика": metric_labels[0],
      "A": format_number(conv_a, "pct2"), "B": format_number(conv_b, "pct2"),
-     "эффект": format_number(conv_effect, "pp2"), "эффект, отн.": format_number(conv_rel, "pct1"),
+     "эффект": format_number(conv_effect, "pp2"), "отн.": format_number(conv_rel, "pct1"),
      "интервал": format_number((conv_ci_lo, conv_ci_hi), "ci:pp2"), "p-value": format_number(conv_p, "p5")},
-    {"роль": "guardrail", "метрика": metrics[1]["name"], "единица": metrics[1]["unit"],
+    {"метрика": metric_labels[1],
      "A": format_number(reg_a, "pct2"), "B": format_number(reg_b, "pct2"),
      "эффект": format_number(reg_effect, "pp2"),
-     "эффект, отн.": format_number(reg_effect / reg_a, "pct2"),
+     "отн.": format_number(reg_effect / reg_a, "pct2"),
      "интервал": "верхняя граница " + format_number(reg_upper, "pp2"),
      "p-value": format_number(p_ni, "p3")},
-    {"роль": "secondary", "метрика": metrics[2]["name"], "единица": metrics[2]["unit"],
+    {"метрика": metric_labels[2],
      "A": format_number(aov_a, "f1") + " ₽", "B": format_number(aov_b, "f1") + " ₽",
-     "эффект": format_number(aov_effect, "f1") + " ₽", "эффект, отн.": format_number(aov_rel, "pct2"),
+     "эффект": format_number(aov_effect, "f1") + " ₽", "отн.": format_number(aov_rel, "pct2"),
      "интервал": format_number((aov_ci_lo, aov_ci_hi), "ci:f1") + " ₽", "p-value": format_number(aov_p, "p3")},
 ])
 ratio_components = pd.DataFrame([
     {"группа": "A", "n": n_ratio_a, "среднее X, ₽": format_number(mx_a, "f1"),
      "среднее Y": format_number(my_a, "f3"), "s_X²": format_number(sxx_a, "f0"),
-     "s_Y²": format_number(syy_a, "f3"), "s_XY": format_number(sxy_a, "f2"),
-     "r̂, ₽": format_number(r_a, "f1"), "Var(r̂)": format_number(ratio_var_a, "f1"),
-     "SE(r̂)": format_number(se_ratio_a, "f2")},
+      "s_Y²": format_number(syy_a, "f3"), "s_XY": format_number(sxy_a, "f2"),
+     },
     {"группа": "B", "n": n_ratio_b, "среднее X, ₽": format_number(mx_b, "f1"),
      "среднее Y": format_number(my_b, "f3"), "s_X²": format_number(sxx_b, "f0"),
-     "s_Y²": format_number(syy_b, "f3"), "s_XY": format_number(sxy_b, "f2"),
-     "r̂, ₽": format_number(r_b, "f1"), "Var(r̂)": format_number(ratio_var_b, "f1"),
+      "s_Y²": format_number(syy_b, "f3"), "s_XY": format_number(sxy_b, "f2"),
+     },
+])
+ratio_estimates = pd.DataFrame([
+    {"группа": "A", "r̂, ₽": format_number(r_a, "f1"), "Var(r̂)": format_number(ratio_var_a, "f1"),
+     "SE(r̂)": format_number(se_ratio_a, "f2")},
+    {"группа": "B", "r̂, ₽": format_number(r_b, "f1"), "Var(r̂)": format_number(ratio_var_b, "f1"),
      "SE(r̂)": format_number(se_ratio_b, "f2")},
 ])
 
 display(estimates)
 display(ratio_components)
+display(ratio_estimates)
 
-# %% Лес эффектов и гистограмма выручки первого заказа
-
-import textwrap
+# %% Гистограмма выручки первого заказа
 
 import matplotlib.pyplot as plt
 
-# Лес эффектов: одна панель на метрику; доли — в п.п., чек — в рублях. Для guardrail на панели
-# показан двусторонний интервал эффекта и отдельной линией — граница плана; вердикт остаётся за
-# односторонней верхней границей reg_upper.
-forest = {"panels": [
-    {"title": metrics[0]["name"], "unit": "п.п.", "point": conv_effect * 100.0,
-     "lo": conv_ci_lo * 100.0, "hi": conv_ci_hi * 100.0, "zero": 0.0, "reference": None,
-     "reference_label": ""},
-    {"title": metrics[1]["name"], "unit": "п.п.", "point": reg_effect * 100.0,
-     "lo": (reg_effect - z_alpha * reg_se) * 100.0, "hi": (reg_effect + z_alpha * reg_se) * 100.0,
-     "zero": 0.0, "reference": reg_margin_abs * 100.0, "reference_label": "граница плана"},
-    {"title": metrics[2]["name"], "unit": "₽", "point": aov_effect,
-     "lo": aov_ci_lo, "hi": aov_ci_hi, "zero": 0.0, "reference": None, "reference_label": ""},
-]}
-forest_table = pd.DataFrame([
-    {"метрика": p["title"], "единица": p["unit"], "эффект": p["point"],
-     "нижняя граница": p["lo"], "верхняя граница": p["hi"], "граница плана": p["reference"]}
-    for p in forest["panels"]
-])
-
-
-def draw_effect_forest(data):
-    fig, axes = plt.subplots(1, len(data["panels"]), figsize=(16.0, 5.8))
-    fig.patch.set_facecolor("white")
-    for ax, panel in zip(axes, data["panels"]):
-        ax.set_facecolor("white")
-        ax.errorbar([panel["point"]], [0],
-                    xerr=[[panel["point"] - panel["lo"]], [panel["hi"] - panel["point"]]],
-                    fmt="o", color="tab:blue", ecolor="tab:blue", capsize=5, markersize=7)
-        ax.axvline(panel["zero"], color="0.35", linewidth=1.0, label="ноль")
-        if panel["reference"] is not None:
-            ax.axvline(panel["reference"], color="tab:red", linewidth=1.5, linestyle="--",
-                       label="граница плана")
-        ax.set_yticks([])
-        ax.set_title(textwrap.fill(panel["title"], 34), fontsize=11)
-        ax.set_xlabel("Эффект, " + panel["unit"])
-        ax.legend(loc="best", frameon=False, fontsize=8)
-    fig.suptitle("Эффект по трём метрикам плана: оценка и интервал", fontsize=13)
-    fig.tight_layout()
-    return fig
-
-
-draw_effect_forest(forest)
-plt.show()
-
-# Гистограмма выручки первого заказа по группам: длинный правый хвост в обеих группах
+# Гистограмма выручки первого заказа по группам: длинный правый хвост в обеих группах.
+# Одна идея — распределение выручки; эффект и интервал по метрикам — в сводной таблице K2.
 upper = float(max(rev_first_a.max(), rev_first_b.max()))
 bins = np.arange(0.0, upper + 500.0, 500.0)
 fig, ax = plt.subplots(figsize=(13.0, 5.8))
@@ -203,8 +167,7 @@ ax.hist(rev_first_b, bins=bins, color="tab:orange", alpha=0.55, label="Груп�
 ax.set_xlabel("Выручка первого заказа, ₽")
 ax.set_ylabel("Число первых заказов")
 ax.set_title("Выручка первого заказа: длинный правый хвост в обеих группах")
+ax.grid(True, alpha=0.3)
 ax.legend(frameon=False)
 fig.tight_layout()
-
-display(forest_table)
 plt.show()

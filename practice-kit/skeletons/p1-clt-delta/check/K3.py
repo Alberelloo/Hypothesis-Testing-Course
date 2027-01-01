@@ -1,47 +1,46 @@
 """Машинные проверки шага K3 «Отчёт для бизнес-заказчика» — каркас p1-clt-delta, тип decide.
 
-report_sections             — в записке пять непустых разделов формата: «Решение», «Что это значит для
-                              бизнеса», «Деньги», «Риски и допущения», «Следующий шаг».
+report_consistent           — факты, которые утверждает записка: выкатка, значимый эффект конверсии с нижней
+                              границей выше нуля, неухудшение доказано, средний чек незначим, деньги
+                              положительны; max_conversion_delay_days — максимум задержки первого заказа.
 decision_consistent         — решение следует правилу плана и согласовано с ключом.
-business_numbers_consistent — числа записки согласованы с оценками и планом: на нового посетителя,
-                              в день и за месяц при текущем потоке; только первые заказы.
+business_numbers_consistent — формулы денег: на нового посетителя, в день и за месяц при текущем потоке;
+                              только первые заказы.
+dynamics_grid_drawn         — сетка 3×2: три метрики × накопленное и по дням; последние накопленные
+                              значения групп равны оценкам K1 (1e-9).
 """
 KEY = json.loads(Path("data/truth.json").read_text(encoding="utf-8"))
 OBS = KEY["observed"]
-TITLES = ["Решение", "Что это значит для бизнеса", "Деньги", "Риски и допущения", "Следующий шаг"]
 
-# report_sections
-lines = decision_text.splitlines()
-headings = [line[3:].strip() for line in lines if line.startswith("## ")]
-assert decision_sections == 5, "report_sections: разделов не пять"
-assert headings == TITLES, f"report_sections: заголовки разделов не совпадают с форматом: {headings}"
-for title in TITLES:
-    start = next(j for j, line in enumerate(lines) if line.strip() == f"## {title}")
-    end = next((j for j in range(start + 1, len(lines)) if lines[j].startswith("## ")), len(lines))
-    body = "\n".join(lines[start + 1:end]).strip()
-    assert body, f"report_sections: раздел «{title}» пуст"
-assert set(business_table.columns) == {"показатель", "значение"}, "report_sections: в таблице записки не те столбцы"
-assert len(business_table) >= 6, "report_sections: в таблице записки меньше шести показателей"
-assert "p-value" not in decision_text, "report_sections: в записке жаргон p-value"
-assert "p_value" not in decision_text and "p-value" not in " ".join(business_table["показатель"].tolist())
+# report_consistent — факты, которые утверждает записка (нарратив K3.n2, P1-08 §4.5)
+assert decision == "rollout", "report_consistent: записка утверждает выкатку, а решение плана — hold"
+assert conv_p < alpha, "report_consistent: записка называет эффект значимым, а p-value не ниже alpha"
+assert conv_ci_lo > 0.0, "report_consistent: записка называет интервал выше нуля — нижняя граница не выше"
+assert bool(ni["proven"]), "report_consistent: записка говорит о доказанном неухудшении — вердикт иной"
+assert aov_p > alpha, "report_consistent: записка называет средний чек незначимым, а p-value не выше alpha"
+assert delta_rev_per_visitor > 0.0, "report_consistent: прирост выручки на посетителя не положителен"
+assert forecast_delta_30d > 0.0, "report_consistent: прогноз выручки в месяц не положителен"
+_d = first_orders_df[["visitor_id", "order_date"]].merge(
+    visitor_level[["visitor_id", "assign_date"]], on="visitor_id", how="left")
+_delay = (pd.to_datetime(_d["order_date"]) - pd.to_datetime(_d["assign_date"])).dt.days
+assert (_delay >= 0).all(), "report_consistent: задержка первого заказа отрицательна"
+assert max_conversion_delay_days == int(_delay.max()), \
+    "report_consistent: max_conversion_delay_days не максимум задержки первого заказа"
 
 # decision_consistent
 expected = apply_decision_rule(primary, ni, alpha)
 assert decision == expected == KEY["verdict"]["decision"], "decision_consistent: решение не по правилу плана или ключу"
 assert decision in ("rollout", "hold"), "decision_consistent: решение вне rollout/hold"
-assert format_number(decision, "decision") in decision_text, "decision_consistent: решения нет в записке"
 if decision == "rollout":
     assert conv_p < alpha and conv_ci_lo > 0.0 and bool(ni["proven"]), \
         "decision_consistent: выкатка без обоих условий правила"
 else:
     assert not (conv_p < alpha and conv_ci_lo > 0.0 and bool(ni["proven"])), \
         "decision_consistent: hold при выполненных условиях"
-assert "метрики зафиксированы заранее" in decision_text, "decision_consistent: не названы условия плана"
-assert "справочно" in decision_text, "decision_consistent: средний чек не назван справочной метрикой"
-assert "решение по правилу плана" in " ".join(business_table["показатель"].tolist()), \
-    "decision_consistent: таблица записки не называет решение"
+assert conv_p == primary["p_value"] and conv_ci_lo == primary["ci"][0], \
+    "decision_consistent: условия правила не из оценок основной метрики"
 
-# business_numbers_consistent
+# business_numbers_consistent — только формулы и ключ; текст записки проверяет check_markdown на сборке
 assert abs(delta_first_orders_per_day - OBS["delta_first_orders_per_day"]) < 1e-6, \
     "business_numbers_consistent: первые заказы в день не совпадают с ключом"
 assert abs(delta_first_orders_per_day - conv_effect * visitors_per_day) < 1e-9, \
@@ -67,29 +66,30 @@ assert abs(forecast_first_orders_30d - delta_first_orders_per_day * horizon_days
     "business_numbers_consistent: прогноз первых заказов не равен заказам в день × horizon_days"
 assert horizon_days == int(plan["horizon_days"]), "business_numbers_consistent: горизонт не из плана"
 assert visitors_per_day == int(plan["visitors_per_day"]), "business_numbers_consistent: поток не из плана"
-for text_value in (format_number(rev_per_visitor_a, "rub0"), format_number(rev_per_visitor_b, "rub0"),
-                   format_number(delta_rev_per_visitor, "rub0"), format_number(delta_first_orders_per_day, "f1"),
-                   format_number(delta_rev_per_day_full, "rub0"), format_number(horizon_days, "int"),
-                   format_number(forecast_delta_30d, "rub0"), format_number(forecast_first_orders_30d, "f1")):
-    assert text_value in decision_text, f"business_numbers_consistent: числа {text_value!r} нет в записке"
-assert next_step in decision_text, "business_numbers_consistent: следующего шага нет в записке"
-for row in business_table.itertuples(index=False):
-    assert "₽" not in row.значение or row.значение.endswith("₽"), "business_numbers_consistent: единица строки таблицы"
-assert any("прогноз выручки" in v for v in business_table["показатель"]), \
-    "business_numbers_consistent: в таблице нет прогноза выручки"
-assert "неухудшение доказано" in decision_text or "неухудшение не доказано" in decision_text, \
-    "business_numbers_consistent: вердикт guardrail не назван словами"
-assert "не выше границы плана" in decision_text, "business_numbers_consistent: граница guardrail не названа числом"
-assert "средний чек первого заказа" in decision_text and "справочно" in decision_text, \
-    "business_numbers_consistent: средний чек не разобран отдельно"
-assert "по первым заказам, повторные не включены" in decision_text, \
-    "business_numbers_consistent: не уточнено, что выручка на нового посетителя — по первым заказам без повторных"
-assert "за месяц" in decision_text.lower() and "при текущем потоке" in decision_text.lower(), \
-    "business_numbers_consistent: деньги на месяц при текущем потоке не названы"
-assert any("на нового посетителя" in v for v in business_table["показатель"]) and \
-    any("в день" in v for v in business_table["показатель"]) and \
-    any("за месяц" in v for v in business_table["показатель"]), \
-    "business_numbers_consistent: в таблице денег нет посетителя, дня или месяца"
 
-print("K3: записка из пяти разделов; решение по правилу плана; деньги на посетителя, в день и за месяц "
-      "при текущем потоке согласованы; средний чек и guardrail названы")
+# dynamics_grid_drawn — сетка 3×2: метрики плана × (накопленное | по дням), последнее накопленное = K1
+assert dynamics["cols"] == ["accumulated", "daily"], "dynamics_grid_drawn: столбцы сетки не накопленное/по дням"
+assert dynamics["days"] == list(range(1, int(plan["days"]) + 1)), \
+    "dynamics_grid_drawn: дни сетки не покрывают окно плана"
+drows = dynamics["rows"]
+assert len(drows) == 3, "dynamics_grid_drawn: строк сетки не три"
+assert [r["key"] for r in drows] == ["conv", "reg", "aov"], \
+    "dynamics_grid_drawn: строки сетки не конверсия/регистрации/средний чек"
+assert [r["metric"] for r in drows] == [m["name"] for m in metrics], \
+    "dynamics_grid_drawn: строки сетки не по метрикам плана"
+assert [r["unit"] for r in drows] == ["%", "%", "₽"], "dynamics_grid_drawn: единицы строк не %/%/₽"
+for row, (_key, est_a, est_b) in zip(drows, (("conv", conv_a, conv_b), ("reg", reg_a, reg_b),
+                                             ("aov", aov_a, aov_b))):
+    for g in ("a", "b"):
+        for col in ("accumulated", "daily"):
+            vals = row[col][g]
+            assert len(vals) == len(dynamics["days"]), \
+                "dynamics_grid_drawn: длина ряда не равна числу дней окна"
+            assert all(np.isfinite(v) for v in vals), "dynamics_grid_drawn: в ряду сетки не конечное значение"
+    assert abs(row["accumulated"]["a"][-1] - est_a * (100.0 if row["key"] != "aov" else 1.0)) < 1e-9, \
+        "dynamics_grid_drawn: последнее накопленное значение A не равно оценке K1"
+    assert abs(row["accumulated"]["b"][-1] - est_b * (100.0 if row["key"] != "aov" else 1.0)) < 1e-9, \
+        "dynamics_grid_drawn: последнее накопленное значение B не равно оценке K1"
+
+print("K3: факты записки подтверждены числами; решение по правилу плана; деньги на посетителя, в день и за "
+      "месяц при текущем потоке согласованы; сетка 3×2 сходится с оценками K1")

@@ -2,11 +2,12 @@
 
 Структурные инварианты формата «аналитик в ноутбуке» (student 8 ячеек, ссылки, фигуры, проверки на
 сборке) живут в tests/test_P1_07_*.py. Здесь — то, что осталось от P1-05: case.toml (план из трёх
-метрик, параметры DGP), реестр чисел (90 записей) и его использование, ключ и числа канонического
+метрик, параметры DGP), реестр чисел (88 записей) и его использование, ключ и числа канонического
 сида, стабильность вердиктов, тексты разбора на соседних сидах (I10), отчёт K3 и запись ревью.
 """
 import hashlib
 import json
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -28,7 +29,7 @@ CASE_DIR = KIT / "cases" / CASE
 TPL = CASE_DIR / "llm" / "templates.toml"
 REVIEW = KIT / "reviews" / f"{CASE}@1.json"
 ALLOWED = [0.001, 0.05, 0.95, 1.0, 2.0]
-NUMBERS_COUNT = 90
+NUMBERS_COUNT = 88
 
 
 @pytest.fixture(scope="module")
@@ -135,10 +136,10 @@ def test_numbers_registry_count_and_all_used(kit):
         "reg_a", "reg_b", "reg_effect", "reg_se", "reg_p_harm", "reg_upper", "p_ni",
         "aov_a", "aov_b", "aov_effect", "aov_rel", "aov_se", "aov_p", "aov_ci_lo", "aov_ci_hi",
         "naive_se_a", "naive_se_b", "naive_vs_delta",
-        "decision", "aov_vs_zero", "table_rows", "panels", "ci_half_share", "ci_half_reg", "ci_half_ratio",
+        "decision", "aov_vs_zero", "table_rows", "ci_half_share", "ci_half_reg", "ci_half_ratio",
         "horizon_days", "rev_per_visitor_a", "rev_per_visitor_b", "delta_rev_per_visitor",
         "delta_first_orders_per_day", "delta_rev_per_day_full", "forecast_delta_30d",
-        "forecast_first_orders_30d", "decision_sections", "next_step",
+        "forecast_first_orders_30d", "max_conversion_delay_days",
     }
     assert required <= keys
     # контекст кейса (`{{case.change}}` в L1.task) тоже называет числа реестра: пороги threshold_a/b
@@ -197,8 +198,7 @@ def test_canonical_numbers_and_verdict(kit):
     assert values["naive_vs_delta"] == "совпадают до округления"
     assert abs(values["naive_se_a"] - values["se_ratio_a"]) < 0.01
     assert abs(values["naive_se_b"] - values["se_ratio_b"]) < 0.01
-    assert values["decision_sections"] == 5
-    assert values["next_step"].startswith("Выкатить снижение порога")
+    assert values["max_conversion_delay_days"] == 13
     # счётчики ключа
     cnt = truth["counts"]
     assert values["visitors_raw"] == cnt["visitors_rows_raw"] == 39235
@@ -215,25 +215,36 @@ def test_canonical_numbers_and_verdict(kit):
     assert stab["accepted"] / stab["total"] >= stab["min_accept"] and stab["failed"]
 
 
-def test_k3_note_has_five_sections_and_numbers(kit):
-    """Записка K3 — display(Markdown): пять разделов B7/B8 и числа из реестра своей сборки."""
-    def note_md(cell):
-        return "\n".join(o["data"]["text/markdown"] for o in (cell.get("outputs") or [])
-                         if o.get("output_type") == "display_data"
-                         and "text/markdown" in (o.get("data") or {}))
+def test_k3_report_facts_asserted(kit):
+    """I7/I8: записка K3 — markdown-ячейка «### Записка для бизнес-заказчика» ровно двумя абзацами над
+    сеткой 3×2; числа — из реестра своей сборки; без p-value и без display(Markdown)."""
     step = [c for c in kit["nb"]["cells"]
             if ((c.get("metadata") or {}).get("practice") or {}).get("id") == "K3"]
-    out = "\n".join(note_md(c) for c in step)
-    for title in ("Решение", "Что это значит для бизнеса", "Деньги", "Риски и допущения", "Следующий шаг"):
-        assert f"## {title}" in out
-    note = "## Решение" + out.split("## Решение", 1)[1]
-    assert note.count("\n## ") == 4 and note.startswith("## Решение")
-    assert "p-value" not in out.lower()
-    assert "по первым заказам, повторные не включены" in out  # деньги — только первые заказы (B8)
+    report = [c for c in step if c["cell_type"] == "markdown"
+              and "### Записка для бизнес-заказчика" in _src(c)]
+    assert len(report) == 1
+    text = _src(report[0])
+    body = text.split("\n", 1)[1].strip()
+    paras = [p for p in re.split(r"\n\s*\n", body) if p.strip()]
+    assert len(paras) == 2, len(paras)
+    assert "\n## " not in text and "p-value" not in text.lower()
+    assert "выкатывать" in text
+    assert "по первым заказам, повторные не включены" in text  # деньги — только первые заказы (B8)
+    assert "накопленным значениям" in text  # оговорка про «по дням»: решение — по накопленному
     nums = _nums(kit)
-    for key in ("conv_effect", "rev_per_visitor_a", "forecast_delta_30d", "delta_first_orders_per_day"):
-        assert nums[key]["text"] in out, key
-    assert nums["next_step"]["text"] in out
+    for key in ("conv_effect", "rev_per_visitor_a", "forecast_delta_30d", "delta_first_orders_per_day",
+                "max_conversion_delay_days"):
+        assert nums[key]["text"] in text, key
+    # во всей тетради нет display_data с text/markdown: записка — markdown-ячейка, а не вывод кода
+    assert not any(o.get("output_type") == "display_data" and "text/markdown" in (o.get("data") or {})
+                   for c in kit["nb"]["cells"] for o in (c.get("outputs") or []))
+    # записка стоит выше code-ячейки с PNG того же шага
+    idx = kit["nb"]["cells"].index(report[0])
+    png_cells = [i for i, c in enumerate(kit["nb"]["cells"])
+                 if ((c.get("metadata") or {}).get("practice") or {}).get("id") == "K3"
+                 and any(o.get("output_type") == "display_data" and "image/png" in (o.get("data") or {})
+                         for o in (c.get("outputs") or []))]
+    assert png_cells and idx < min(png_cells)
 
 
 def test_i10_neighbor_seed_starts_texts_follow_numbers(tmp_path):
@@ -257,14 +268,13 @@ def test_i10_neighbor_seed_starts_texts_follow_numbers(tmp_path):
             "нижняя граница выше нуля" if values["aov_ci_lo"] > 0
             else "интервал накрывает ноль" if values["aov_ci_hi"] > 0 else "верхняя граница ниже нуля")
         assert texts["aov_vs_zero"] in md
-        assert f"решение по правилу плана — {texts['decision']}" in md
+        assert f"решение по правилу плана — {texts['decision']}".lower() in md.lower()
         assert "p-value отношения — на шаге оценки" in md
         assert texts["naive_vs_delta"] in md and "наивная SE" in md
         assert "на этом сиде" not in md
         dec = "rollout" if (values["conv_p"] < values["alpha"] and values["conv_ci_lo"] > 0
                              and values["reg_upper"] <= values["reg_margin_abs"]) else "hold"
         assert values["decision"] == dec
-        assert texts["next_step"] in md
     # разные старты могут сойтись к одному сиду, но набор ключей реестра один и тот же
     keysets = [set(r["key"] for r in outs[s][0]) for s in outs]
     assert all(ks == keysets[0] for ks in keysets)

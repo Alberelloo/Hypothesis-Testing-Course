@@ -92,8 +92,8 @@ def test_rubrics_four_aspects_and_numbers(kit):
             assert label in rubric, (block["id"], label)
         for tok, value, _line in S.number_tokens(rubric):
             assert value in allowed or tok in S.ORG_CONSTANTS, (block["id"], tok)
-        # язык «что видно в ноутбуке»
-        assert "В ноутбуке" in rubric or "в ноутбуке" in rubric
+        # P1-08 §4.2: рубрика — действия «что нужно было сделать», а не язык «что видно в ноутбуке»
+        assert "В ноутбуке" not in rubric and "в ноутбуке" not in rubric, block["id"]
 
 
 def test_theory_markers_not_in_any_teacher_template_block():

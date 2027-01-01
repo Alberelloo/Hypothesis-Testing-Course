@@ -1,15 +1,14 @@
-"""P1-08-1 (волна 1, kit): teacher П1 после второго фидбека — html-таблицы, критерии списком действий,
-без дубля `<шаг>.task`.
+"""P1-08 (волны 1–2): teacher П1 после второго фидбека — html-таблицы, критерии списком действий,
+без дубля `<шаг>.task`, новые фигуры и записка markdown-ячейкой.
 
 I2 — нет дубля кейса (`**Кейс.**` нет; «Вы — аналитик маркетплейса» только в brief; `.task` нет);
-I3 — нет старого/сервисного языка (закрытый список стоп-фраз; волна 1 — xfail до волны 2);
+I3 — нет старого/сервисного языка (закрытый список стоп-фраз);
 I4 — критерии: ровно одна discussion-ячейка `<details><summary>Что нужно было сделать</summary>` на шаг,
-4 аспекта в порядке `RUBRIC_ASPECTS`, ≥ 1 пункт (2–4 и строчная буква — xfail до волны 2);
+4 аспекта в порядке `RUBRIC_ASPECTS`, 2–4 пункта со строчной буквы;
 I5 — таблицы: display_data `text/html` (сетка `border="1"`, без `style=`) + `text/plain`; ширина/длина
-ячеек — xfail до волны 2; I13 — nbconvert рендерит `<table>` и `<img>`, нет длинных табличных `<pre>`.
-
-До волны 2 (контент кейса) часть проверок — динамический xfail с причиной: условие вычисляется по
-сборке. После волны 2 те же тесты идут без xfail и проверяют инвариант по существу.
+ячеек по правилу T; I6/I11 — фигуры по контракту и с оформлением; I7/I8 — записка markdown-ячейкой
+над фигурой и без ветвления в коде; I9 — ключи реестра; I12 — оговорка про «по дням»;
+I13 — nbconvert рендерит `<table>` и `<img>`, нет длинных табличных `<pre>`.
 """
 import ast
 import html as html_lib
@@ -102,8 +101,6 @@ def test_i2_no_case_duplicate(built):
 def test_i3_no_legacy_or_service_language(built):
     md = _markdown(built["nb"])
     hits = [phrase for phrase in STOP_PHRASES if phrase in md]
-    if hits:
-        pytest.xfail("волна 2: тексты/рубрики ещё старые — стоп-фразы в markdown teacher: %r" % (hits,))
     assert not hits
 
 
@@ -139,7 +136,6 @@ def test_i4_criteria_are_action_lists(built):
             assert needle in head.lower(), (step, head, needle)
         assert all(items for _h, items in sections), (step, "пустой аспект")
         assert "Что не нужно" not in text and "Средне" not in text, step
-    # волна 2: 2–4 пункта-действия со строчной буквы (сейчас по одному, с «В ноутбуке…»)
     bad = []
     for step in STEPS:
         cell = next(c for c in _step_cells(nb, step) if f"<summary>{SUMMARY}</summary>" in _src(c))
@@ -149,8 +145,6 @@ def test_i4_criteria_are_action_lists(built):
             for item in items:
                 if not item or not item[0].islower():
                     bad.append((step, head, "не со строчной: " + item[:40]))
-    if bad:
-        pytest.xfail("волна 2: критерии ещё не действия (2–4 пункта со строчной буквы): %r" % (bad[:4],))
     assert not bad
 
 
@@ -182,7 +176,6 @@ def test_i5_tables_html_and_plain_readable(built):
                 continue
             n_display += 1
     assert len(tables) == n_display, (len(tables), n_display)
-    # волна 2: правило T — plain-строки ≤ 100 знаков, столбцов ≤ 7, ячейка ≤ 28 знаков
     bad = []
     for data in tables:
         plain = data["text/plain"]
@@ -196,8 +189,6 @@ def test_i5_tables_html_and_plain_readable(built):
         heads = re.findall(r"<th[^>]*>(.*?)</th>", data["text/html"], flags=re.S)
         if len(heads) > 7:
             bad.append(("столбцов > 7", len(heads)))
-    if bad:
-        pytest.xfail("волна 2: таблицы ещё не по правилу T (≤100/28, ≤7 столбцов): %r" % (bad[:4],))
     assert not bad
 
 
@@ -222,9 +213,6 @@ def test_i13_nbconvert_renders_tables_and_images(built, rendered):
     pres = [html_lib.unescape(p) for p in re.findall(r"<pre[^>]*>(.*?)</pre>", rendered, flags=re.S)
             if "<span" not in p]
     bad = [t for t in pres if any(len(line.rstrip()) > 100 for line in t.split("\n"))]
-    if bad:
-        pytest.xfail("волна 2: text/plain-таблицы ещё широкие — табличный <pre> длиннее 100 знаков (%d)"
-                     % len(bad))
     assert not bad
 
 
@@ -285,8 +273,6 @@ def test_i6_figures_contract(captured):
     if len(k3) != 1 or len(k3[0].axes) != 6 or _ncols(k3[0]) != 2:
         bad.append("K3: одна фигура 3×2 (6 осей, ncols=2), а сейчас %r" % (
             [(len(f.axes), _ncols(f)) for f in k3],))
-    if bad:
-        pytest.xfail("волна 2: фигуры ещё старые (лес эффектов, таблица денег): %s" % "; ".join(bad))
     assert not bad
 
 
@@ -294,28 +280,26 @@ def test_i11_figure_axes_labelled_grid_legend_markers(captured):
     bad = []
     for step in STEPS:
         for fig in captured["by_step"].get(step, []):
+            has_legend = bool(fig.legends) or any(ax.get_legend() is not None for ax in fig.axes)
+            if not has_legend:
+                bad.append((step, "нет легенды"))
             for ax in fig.axes:
                 xl, yl = ax.get_xlabel(), ax.get_ylabel()
                 if not xl.strip() or not yl.strip():
                     bad.append((step, "пустая подпись оси"))
-                if not any(u in (xl + " " + yl) for u in ("%", "₽", "день")):
+                if not any(u in (xl + " " + yl) for u in ("%", "₽", "п.п.", "день")):
                     bad.append((step, "единица оси: %r / %r" % (xl[:30], yl[:30])))
                 if not ax.get_title().strip():
                     bad.append((step, "нет заголовка"))
                 lines = ax.get_lines()
-                if not lines:
-                    bad.append((step, "нет линий"))
-                elif not any(line.get_marker() not in (None, "None", "") for line in lines):
+                # у линии-графика маркер обязателен; гистограмма и столбцы — не линии (столбцы/патчи)
+                if lines and not any(line.get_marker() not in (None, "None", "") for line in lines):
                     bad.append((step, "у линий нет маркеров"))
+                if not lines and not ax.patches:
+                    bad.append((step, "нет ни линий, ни столбцов"))
                 grids = ax.get_xgridlines() + ax.get_ygridlines()
                 if not grids or not grids[0].get_visible():
                     bad.append((step, "сетка выключена"))
-        if step == "K3":
-            figs = captured["by_step"].get("K3", [])
-            if figs and not any(ax.get_legend() is not None for ax in figs[0].axes):
-                bad.append((step, "нет легенды"))
-    if bad:
-        pytest.xfail("волна 2: оформление фигур ещё старое: %r" % (bad[:5],))
     assert not bad
 
 
@@ -327,14 +311,13 @@ def test_i7_report_is_markdown_cell_above_figure(built):
               and any(line.strip() == "### Записка для бизнес-заказчика" for line in _src(c).split("\n"))]
     md_outputs = [o for c in nb["cells"] for o in (c.get("outputs") or [])
                   if o.get("output_type") == "display_data" and "text/markdown" in (o.get("data") or {})]
-    if len(report) != 1 or md_outputs:
-        pytest.xfail("волна 2: записка ещё display(Markdown) в коде; md-ячейки «### Записка для бизнес-заказчика» "
-                     "нет (найдено %d), text/markdown-выводов %d" % (len(report), len(md_outputs)))
+    assert len(report) == 1 and not md_outputs, (len(report), len(md_outputs))
     text = _src(report[0])
     body = text.split("\n", 1)[1].strip() if "\n" in text else ""
     paras = [p for p in re.split(r"\n\s*\n", body) if p.strip()]
     assert len(paras) == 2, len(paras)
-    assert "##" not in text and "p-value" not in text.lower()
+    # заголовок записки — ровно «### Записка для бизнес-заказчика»; других заголовков (## …) нет
+    assert "\n## " not in text and "p-value" not in text.lower()
     # записка стоит выше code-ячейки с PNG того же шага
     idx = nb["cells"].index(report[0])
     png_cells = [i for i, c in enumerate(nb["cells"]) if _practice(c).get("id") == "K3"
@@ -354,8 +337,6 @@ def test_i8_no_decision_branching_in_k3(built):
             if "decision" in names:
                 branches.append(node.lineno)
     pubs = [key for key in ("next_step", "decision_sections") if f'publish("{key}"' in src]
-    if branches or pubs:
-        pytest.xfail("волна 2: в K3 ещё ветвление по decision (строки %r) и publish %r" % (branches, pubs))
     assert not branches and not pubs
 
 
@@ -363,8 +344,7 @@ def test_i8_no_decision_branching_in_k3(built):
 def test_i9_registry_keys_added_and_removed(built):
     keys = {r["key"] for r in built["numbers"]}
     removed = {"panels", "decision_sections", "next_step"} & keys
-    if removed or "max_conversion_delay_days" not in keys:
-        pytest.xfail("волна 2: реестр ещё старый — есть %r, нет max_conversion_delay_days" % (sorted(removed),))
+    assert not removed, sorted(removed)
     assert "max_conversion_delay_days" in keys
     assert not (keys & {"panels", "decision_sections", "next_step"})
 
@@ -373,8 +353,6 @@ def test_i9_registry_keys_added_and_removed(built):
 def test_i12_daily_exposure_caveat_present(built):
     blocks = _blocks()
     k3_narr = "\n".join(v for k, v in blocks.items() if k.startswith("K3.n"))
-    if "max_conversion_delay_days" not in k3_narr:
-        pytest.xfail("волна 2: оговорки про «по дням» (max_conversion_delay_days) ещё нет")
     assert "{{n.max_conversion_delay_days}}" in k3_narr
     k3_md = "\n".join(_src(c) for c in built["nb"]["cells"]
                       if _practice(c).get("id") == "K3" and c["cell_type"] == "markdown")

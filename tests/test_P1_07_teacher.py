@@ -150,6 +150,7 @@ def test_i12_solution_parts_match_heading_and_narrative(built):
     """I12: перед каждой solution-ячейкой — md с `### <заголовок # %%>` и нарративом <шаг>.n<k> этого шага;
     число solution-ячеек = числу непустых <шаг>.n<k>; код части = части из solution-файла."""
     nb, blocks = built["nb"], _blocks()
+    numbers = json.loads((built["out"] / "numbers.json").read_text(encoding="utf-8"))
     for step in STEPS:
         cells = _step_cells(nb, step)
         sols = [c for c in cells if _role(c) == "solution"]
@@ -168,7 +169,11 @@ def test_i12_solution_parts_match_heading_and_narrative(built):
             assert prev["cell_type"] == "markdown" and _role(prev) == "discussion", (step, k)
             text = _src(prev)
             assert text.split("\n", 1)[0] == f"### {heading}", (step, k)
-            assert narr[k] in text, (step, k, "нарратив не перед своей частью")
+            # нарратив K3.n2 (записка) содержит {{n.*}} — сравнение с подставленными числами реестра
+            narr_text = narr[k]
+            for row in numbers:
+                narr_text = narr_text.replace("{{n." + row["key"] + "}}", row["text"])
+            assert narr_text in text, (step, k, "нарратив не перед своей частью")
             assert _src(sol) == part_src, (step, k, "код части не из solution")
             assert _practice(sol).get("part") == k
             assert "<details" not in text

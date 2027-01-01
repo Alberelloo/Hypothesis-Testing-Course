@@ -117,8 +117,9 @@ def test_p1_v4_checks_and_solutions_contract():
                "guard_margin_consistent"],
         "K1": ["counts_match_key", "primary_matches_key", "guardrail_matches_key", "ratio_matches_key",
                "decision_matches_key"],
-        "K2": ["table_matches_key", "figure_three_panels", "ci_drawn"],
-        "K3": ["report_sections", "decision_consistent", "business_numbers_consistent"],
+        "K2": ["table_matches_key", "figure_metric_distributions", "effect_band_drawn"],
+        "K3": ["report_consistent", "decision_consistent", "business_numbers_consistent",
+               "dynamics_grid_drawn"],
     }
     steps = {b["id"]: b["step"] for b in skel["block"] if "step" in b}
     assert {k: steps[k]["machine_checks"] for k in expect} == expect
@@ -155,7 +156,7 @@ def test_env136_build_reproducible_and_cli(kit, tmp_path):
     assert {"practice.ipynb", "manifest.json", "numbers.json", "data/truth.json", "data/plan.json",
             "student/practice.ipynb", "tickets.toml", "tickets.md", "assessment.md"} <= set(files)
     assert kit["summary"]["seed"] == kit["manifest"]["seed"] == 5101
-    assert kit["summary"]["numbers"] == len(kit["numbers"]) == 90
+    assert kit["summary"]["numbers"] == len(kit["numbers"]) == 88
     assert kit["manifest"]["dgp"]["id"] == "ecom-prepay/1"
     assert kit["manifest"]["dgp"]["sha256"] == hashlib.sha256((KIT / "kit" / "dgp_prepay.py").read_bytes()).hexdigest()
 
