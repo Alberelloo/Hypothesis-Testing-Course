@@ -163,9 +163,10 @@ def test_i3_cell55_and_other_cells_equal_base():
     cells, b_cells = nb["cells"], base["cells"]
     assert len(cells) == len(b_cells) == 128
     assert {k: v for k, v in nb.items() if k != "cells"} == {k: v for k, v in base.items() if k != "cells"}
-    changed = [i for i, (a, b) in enumerate(zip(cells, b_cells))
-               if json.dumps(a, ensure_ascii=False, sort_keys=True) != json.dumps(b, ensure_ascii=False, sort_keys=True)]
-    assert changed == [17, 32], changed
+    # L02-01a: изменённые ячейки (17/32 от P1-07-0 и 2,4,5,6,7 от L02-01a) принимаются только через
+    # зарегистрированный слой l0201; защищённые SHA и структура 17/31/32 проверяются ниже без изменений.
+    import test_AI_core_untouched as ai
+    assert ai.l0201_problems(nb) == []
     assert _cid(cells[17]) == "PsZii5EdGQID" and _cid(cells[31]) == ANCHOR and _cid(cells[32]) == CID
     # изменены только source двух ячеек (metadata/id/тип — как на базе)
     for i in (17, 32):

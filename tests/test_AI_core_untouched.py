@@ -59,6 +59,9 @@ P107_CELLS = {
 # (id, type, sha256 source, sha256 канонических metadata) и метаданные ноутбука без cells.
 # Только точное совпадение с реестром принимается для ключа "01"; иначе — прежнее сравнение с BASE.
 L0104_REGISTRY = REPO / "tests" / "l0104_registry.json"
+# L02-01a: зарегистрированный слой l02 — 128 ячеек лекции 02 (id/type/source/meta sha) и метаданные ноутбука.
+# Точное совпадение с реестром принимается для ключа "02"; иначе работает прежняя generic-проверка.
+L0201_REGISTRY = REPO / "tests" / "l0201_registry.json"
 
 
 def _canon(obj) -> str:
@@ -89,6 +92,29 @@ def l0104_problems(nb: dict) -> list[str]:
             errs.append(f"{label}: source не совпадает с реестром L01-04")
         if _sha_text(_canon(cell.get("metadata") or {})) != rec["metadata_sha256"]:
             errs.append(f"{label}: metadata не совпадает с реестром L01-04")
+    return errs
+
+
+def l0201_problems(nb: dict) -> list[str]:
+    """Отклонения ноутбука l02 от tests/l0201_registry.json (слой L02-01a): число, порядок, id, type, source/meta sha."""
+    reg = json.loads(L0201_REGISTRY.read_text(encoding="utf-8"))
+    errs = []
+    meta = {k: v for k, v in nb.items() if k != "cells"}
+    if _sha_text(_canon(meta)) != reg["notebook_meta_sha256"]:
+        errs.append("02: метаданные ноутбука не совпадают с реестром L02-01a")
+    cells = nb.get("cells") or []
+    if len(cells) != len(reg["cells"]):
+        errs.append(f"02: число ячеек {len(cells)} != {len(reg['cells'])} (реестр L02-01a)")
+    for i, (cell, rec) in enumerate(zip(cells, reg["cells"])):
+        label = f"02: ячейка {i}"
+        if _cell_id(cell) != rec["id"]:
+            errs.append(f"{label}: id не совпадает с реестром L02-01a")
+        if cell.get("cell_type") != rec["type"]:
+            errs.append(f"{label}: тип не совпадает с реестром L02-01a")
+        if _sha_text(_src(cell)) != rec["source_sha256"]:
+            errs.append(f"{label}: source не совпадает с реестром L02-01a")
+        if _sha_text(_canon(cell.get("metadata") or {})) != rec["metadata_sha256"]:
+            errs.append(f"{label}: metadata не совпадает с реестром L02-01a")
     return errs
 
 
@@ -242,6 +268,11 @@ def _notebook_errors(base: str, head: Path, key: str, rel: str) -> list[str]:
         # L01-04: точное совпадение головы с зарегистрированным слоем — ошибок по ноутбуку нет;
         # иначе ниже работает прежнее сравнение с BASE.
         if not l0104_problems(h_nb):
+            return []
+    if key == "02":
+        # L02-01a: точное совпадение головы с зарегистрированным слоем l02 — ошибок по ноутбуку нет;
+        # иначе ниже работает прежняя generic-проверка (и негативные контроли остаются красными).
+        if not l0201_problems(h_nb):
             return []
     tag = f"{key}: {Path(rel).name}"
     errs = [f"{tag}: ключ ноутбука {k!r} изменён" for k in sorted(set(b_nb) | set(h_nb))
@@ -520,9 +551,13 @@ def test_p107_layer_is_registered_and_live(base):
     was = json.loads(_git("show", f"{P107_BASE}:{rel}").decode("utf-8"))
     assert len(now["cells"]) == len(was["cells"]) == 128
     assert {k: v for k, v in now.items() if k != "cells"} == {k: v for k, v in was.items() if k != "cells"}
+    # L02-01a: зарегистрированный слой l02 принимается через l0201_registry; жёсткое changed==[17,32]
+    # заменено точным совпадением с реестром (защищённые SHA и ячейки 17/32 проверяются ниже).
+    assert l0201_problems(now) == []
     changed = _p107_changed_cells(base, REPO)
-    assert changed == [17, 32], changed
-    assert [_cell_id(now["cells"][i]) for i in changed] == ["PsZii5EdGQID", "l02-delta-method"]
+    assert {17, 32} <= set(changed)
+    assert "PsZii5EdGQID" in [_cell_id(c) for c in now["cells"]]
+    assert "l02-delta-method" in [_cell_id(c) for c in now["cells"]]
     for (key, cid), sha in P107_CELLS.items():
         cell = next(c for c in now["cells"] if _cell_id(c) == cid)
         assert hashlib.sha256(_src(cell).encode("utf-8")).hexdigest() == sha, cid
