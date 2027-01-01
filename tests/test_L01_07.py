@@ -407,6 +407,16 @@ def test_l0107_06_table_exact_and_banned():
 
 # ---------------------------------------------------------------- INV-07
 
+def test_l0107_07_code_cells_only_double_and_aa_changed():
+    """INV-07: среди code-ячеек source изменён только у [29] double и [56] A/A+power."""
+    cur = _nb()['cells']
+    base = _base_nb()['cells']
+    assert len(cur) == len(base) == 70
+    changed = [i for i, (old, new) in enumerate(zip(base, cur))
+               if new['cell_type'] == 'code' and _src(old) != _src(new)]
+    assert changed == [29, 56], changed
+
+
 def _stdout_clean(cell, env):
     outs, _ = env._clean_streams(cell.get('outputs') or [])
     parts = []
