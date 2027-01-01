@@ -230,6 +230,8 @@ case × N → submission`. Открыватель — `{id, title, kind}` без
 в тетрадь не идут; `<шаг>.task` убран из тетради, `context_blocks`, `templates.toml`: `CONTEXT_PARTS` у
 `/4` — `("discussion",)` (у `/2`–`/3` `task` остаётся).
 
+**Ревизия P1-08-2 (кейс):** содержимое П1 под второй фидбек: рубрики-действия (2–4 пункта через `<br>`), таблицы по правилу T (≤ 7 столбцов, ячейка ≤ 28 знаков, `text/plain`-строка ≤ 100 знаков; 8 html-таблиц), фигуры без леса эффектов — L1 столбцы, K1 гистограмма AOV, K2 1×3 «Метрики в группах» + 3×1 «Накопленный эффект по дням», K3 сетка 3×2; записка — markdown-ячейка `K3.n2` (ровно два абзаца) над сеткой, без `display(Markdown)` и PNG-таблицы денег; реестр — 88 чисел (−`panels`, −`decision_sections`, −`next_step`, +`max_conversion_delay_days`), teacher — 65 ячеек. Student (8 ячеек, sha `a8a39744…`) не менялся.
+
 **Правило перегенерации.** После любого изменения `case.toml`, `domain.toml`, `skeleton.toml`, `llm/templates.toml`,
 `kit/enrich.py` или `kit/prompt.md` повторите `compose`: сборка сверяет хеши и останавливается с `BuildError`,
 если `blocks.json` устарел.
