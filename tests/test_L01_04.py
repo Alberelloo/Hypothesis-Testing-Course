@@ -497,6 +497,68 @@ def test_l0104_05_broken_manifest_is_build_error(tmp_path, monkeypatch):
     assert 'l01-04-demo' in str(exc.value)
 
 
+@pytest.mark.parametrize(('case', 'expected'), [
+    ('png_missing', 'нет файла frame-00.png'),
+    ('frames_short', 'frames: длина не совпадает с values'),
+    ('frame_file_wrong', 'frames[0].file должен быть frame-00.png'),
+    ('frame_value_wrong', 'frames[0].value не совпадает с values[0]'),
+    ('png_bad_signature', 'frame-00.png: нет сигнатуры PNG'),
+    ('png_too_small', 'frame-00.png: слишком маленький PNG'),
+    ('manifest_cell_id_missing', 'нет cell_id'),
+    ('cell_missing_in_data', 'найдена 0 раз'),
+    ('values_not_list', 'values: нужен непустой список уникальных значений'),
+    ('values_empty', 'values: нужен непустой список уникальных значений'),
+    ('values_duplicate', 'values: нужен непустой список уникальных значений'),
+    ('default_missing_in_values', 'default отсутствует в values'),
+    ('fixed_without_B', 'fixed: нужен непустой список с фиксированным B'),
+])
+def test_l0104_05_broken_manifest_variants(tmp_path, monkeypatch, case, expected):
+    """§10A/§3.3 приёмки: каждая непокрытая ветка _attach_frames даёт BuildError с уроком l01."""
+    env = _load_env_build()
+    frames_root = tmp_path / 'frames'
+    shutil.copytree(FRAMES, frames_root / 'l01')
+    monkeypatch.setattr(env, 'FRAMES_DIR', frames_root)
+    case_dir = frames_root / 'l01'
+    manifest_path = case_dir / 'manifest.json'
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    data = {'cells': [{'id': 'l01-04-demo'}]}
+
+    if case == 'png_missing':
+        (case_dir / 'frame-00.png').unlink()
+    elif case == 'frames_short':
+        manifest['frames'] = manifest['frames'][:-1]
+    elif case == 'frame_file_wrong':
+        manifest['frames'][0]['file'] = 'frame-99.png'
+    elif case == 'frame_value_wrong':
+        manifest['frames'][0]['value'] = manifest['values'][0] + 1
+    elif case == 'png_bad_signature':
+        (case_dir / 'frame-00.png').write_bytes(b'not a PNG file')
+    elif case == 'png_too_small':
+        (case_dir / 'frame-00.png').write_bytes(b'\x89PNG\r\n\x1a\n' + b'\x00' * 8)
+    elif case == 'manifest_cell_id_missing':
+        manifest.pop('cell_id', None)
+    elif case == 'cell_missing_in_data':
+        data = {'cells': [{'id': 'l01-04-not-demo'}]}
+    elif case == 'values_not_list':
+        manifest['values'] = '10, 30, 110'
+    elif case == 'values_empty':
+        manifest['values'] = []
+    elif case == 'values_duplicate':
+        manifest['values'][1] = manifest['values'][0]
+    elif case == 'default_missing_in_values':
+        manifest['default'] = max(manifest['values']) + 1
+    elif case == 'fixed_without_B':
+        manifest['fixed'] = [{'name': 'C', 'value': 1}]
+    else:
+        raise AssertionError(f'неизвестный случай: {case}')
+
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding='utf-8')
+    with pytest.raises(env.BuildError) as exc:
+        env._attach_frames(data, 'l01')
+    message = str(exc.value)
+    assert 'l01' in message and expected in message, message
+
+
 # ---------------------------------------------------------------- INV-06
 
 def test_l0104_06_reading_static_structure(built_site):

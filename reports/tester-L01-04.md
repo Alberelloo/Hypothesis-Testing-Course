@@ -179,8 +179,8 @@ assert '24 из 24 ok' in chk.stdout
 
 ### INV-L0104-06 — чтение без ядра: подтверждён
 
-Тесты: `test_l0104_06_reading_static_structure` (L502–512) и `test_l0104_06_reading_slider_headless`
-(L515–581). Лог: `fast_L01_04_after.log` (passed; headless Edge доступен, skip не было), `ENV26.log` (3 passed).
+Тесты: `test_l0104_06_reading_static_structure` (на v2 L564–574) и `test_l0104_06_reading_slider_headless`
+(на v2 L577–643). Лог: `fast_L01_04_after.log` (passed; headless Edge доступен, skip не было), `ENV26.log` (3 passed).
 
 ```python
 assert 'frames-panel' in js and 'cell.frames' in js and '.frames-panel' in css
@@ -198,7 +198,7 @@ Headless: один `.frames-panel`, range 0…19/value=1, непустой aria-
 
 ### INV-L0104-07 — исполняемость и перебазированные стражи: подтверждён
 
-Тест: `@pytest.mark.slow test_l0104_07_execution_and_rebased_guards` (L584–646). Логи:
+Тест: `@pytest.mark.slow test_l0104_07_execution_and_rebased_guards` (на v2 L646–708). Логи:
 `slow_l0104_07.log` (passed, 66.10 с), `fresh_exec_audit.log`, `AI-core-ext.log`, `V1-short.log` и логи стражей.
 
 ```python
@@ -305,6 +305,10 @@ widget-view+json`); stdout A/B/A-A/покрытия побайтно совпа�
 
 ## 6. Открытые вопросы и непокрытое (без исправления кода)
 
+> **Статус на ветке v2:** см. §7. Для финального состояния `l01-04-v2` пункты 1, 3, 4 и 5 этого
+> раздела закрыты/сняты (ветка перенесена на `main`, тексты и ADR исправлены, §10A покрыт тестом).
+> Пункты 2, 6, 7 остаются справочными/организационными.
+
 1. **Ветка не содержит текущий `main`.** `merge-base(HEAD, main) = 9f314725`; коммит кодера стоит на
    `2d6b495a` (альтернативный P1-08-5), которого нет в текущем `main f2f8df88`. В `main` есть
    параллельный `74cfb921` (тот же P1-08-5) и два последующих P1-08-документа. Мои тесты запускались
@@ -332,3 +336,96 @@ widget-view+json`); stdout A/B/A-A/покрытия побайтно совпа�
 7. Рабочее дерево на старте содержало чужие `IMPROVEMENT-BACKLOG.md` (M) и неотслеживаемый
    `specs/L01-04.md`; они не изменялись и в мой коммит не включаются. `site_build/`, `site_out/` и tmp —
    игнорируются, коммитятся только `tests/test_L01_04.py` и этот отчёт.
+
+## 7. Доработка по приёмке: ветка `l01-04-v2`, HEAD `3330510f`
+
+**Основание:** `reports/orchestrator-L01-04.md` §3.3 и сообщение оркестратора о переносе ветки.
+**Worktree:** `.course-tools/work/l01-04-v2` (старый `l01-04` не использовался).
+**Коммиты v2:** `9a3e0881` (кодер, перенос L01-04), `8bddd28c` (cherry-pick моего коммита
+`2ae6dce7`), `3330510f` (доработка кодера). `git merge-base HEAD main == f2f8df88` и
+`main` является предком HEAD — прежний дубль P1-08-5 в ветку не перенесён.
+
+### 7.1. Что изменил кодер и почему медленный тест не перезапускался
+
+`3330510f` изменил только `source` трёх markdown-ячеек: [16] `v5-01-se-loglog` («Главное» вместо
+обращения «Подчеркнуть»), [56] `l01-04-ab-verdict` (заглавная «На рисунке справа»), [58] `l01-04-when`
+(«согласуется… проверка на одном генераторе, а не доказательство калибровки»). Независимая сверка
+`8bddd28c..3330510f` подтвердила: 71 ячейка, изменены только `source` этих трёх markdown-ячеек,
+`outputs`, code-ячейки, metadata и RNG не менялись; code-ячейки вообще не входят в дифф. Кодер также
+обновил хеши `tests/l0104_registry.json`/`tests/p106_registry.json`, ADR 0065 и свой отчёт.
+
+По разрешению «медленный можно не перезапускать, если изменения только в тестах/текстах» **INV-07
+на v2 не перезапускался**: исполняемая часть ноутбука, выводы и RNG не изменены; предыдущий
+`backend=None`-прогон на `6516b51f` был 1 passed (66.10 с), а оркестратор независимо повторил slow на
+доработочном дереве (1 passed, 169.64 с, см. его отчёт). Это явная граница: фактического slow-лога
+именно с HEAD `3330510f` в этом отчёте нет. Быстрый набор, стражи и сборка на v2 перезапущены.
+
+### 7.2. Новый параметризованный тест §10A
+
+В `tests/test_L01_04.py` **добавлен** `test_l0104_05_broken_manifest_variants` (L500–559) с
+`@pytest.mark.parametrize(("case", "expected"), [...])`; существующий
+`test_l0104_05_broken_manifest_is_build_error` (L465–499) и все прежние assert'ы не изменены и не
+ослаблены. Каждый кейс работает на `tmp_path`-копии `env/frames/l01` и подменяет `FRAMES_DIR`;
+реальные файлы не трогаются. Для каждого случая проверяется `pytest.raises(env.BuildError)` и что
+сообщение содержит `l01` **и** ожидаемую ветку-причину (чтобы мутация не срабатывала через другую
+проверку):
+
+```python
+with pytest.raises(env.BuildError) as exc:
+    env._attach_frames(data, 'l01')
+message = str(exc.value)
+assert 'l01' in message and expected in message, message
+```
+
+| `case` | Мутация в копии | Ожидаемый фрагмент `BuildError` |
+|---|---|---|
+| `png_missing` | удалён `frame-00.png` | `нет файла frame-00.png` |
+| `frames_short` | `frames` короче `values` на один | `frames: длина не совпадает с values` |
+| `frame_file_wrong` | `frames[0].file = 'frame-99.png'` | `frames[0].file должен быть frame-00.png` |
+| `frame_value_wrong` | `frames[0].value != values[0]` | `frames[0].value не совпадает с values[0]` |
+| `png_bad_signature` | в `frame-00.png` записано `not a PNG file` | `frame-00.png: нет сигнатуры PNG` |
+| `png_too_small` | PNG-сигнатура + 8 байт (≤1000) | `frame-00.png: слишком маленький PNG` |
+| `manifest_cell_id_missing` | из манифеста удалён `cell_id` | `нет cell_id` |
+| `cell_missing_in_data` | в данных нет ячейки с `cell_id` (0 совпадений) | `найдена 0 раз` |
+| `values_not_list` | `values` — строка | `values: нужен непустой список уникальных значений` |
+| `values_empty` | `values = []` | `values: нужен непустой список уникальных значений` |
+| `values_duplicate` | `values[1] = values[0]` | `values: нужен непустой список уникальных значений` |
+| `default_missing_in_values` | `default = max(values) + 1` | `default отсутствует в values` |
+| `fixed_without_B` | `fixed = [{"name":"C","value":1}]` | `fixed: нужен непустой список с фиксированным B` |
+
+Итого ветка §10A покрыта машинно: отсутствие манифеста (no-op), нечитаемый/битый манифест,
+несовпадение sha256, дубликат ячейки (прежний тест) и все 13 перечисленных вариантов нового теста.
+Отсутствие PNG и битая сигнатура проверяются после `frames[0]` и имени; ожидаемые фрагменты взяты
+непосредственно из сообщений `_attach_frames` в `env/build.py:861–905`.
+
+### 7.3. Фактические команды и результаты на v2
+
+Все команды — из `l01-04-v2`, `TEMP=TMP=TMPDIR=<v2>/site_out/L01-04-tester-v2/tmp`;
+логи — `site_out/L01-04-tester-v2/logs/`.
+
+| Команда | rc | Результат / время pytest |
+|---|---:|---|
+| `pytest tests/test_L01_04.py -q -m "not slow" -k "broken_manifest"` | 0 | **14 passed, 8 deselected** (1.05 с; прежний тест + 13 параметров) |
+| `pytest tests/test_L01_04.py -q -m "not slow"` | 0 | **21 passed, 1 deselected** (15.01 с) |
+| `pytest tests/test_P1_06.py -q -m "not slow and not aggregator"` | 0 | **16 passed, 18 deselected** (9.91 с) |
+| `pytest tests/test_ENV40.py -q -m "not slow and not aggregator"` | 0 | **11 passed** (45.90 с) |
+| `pytest tests/test_ENV26.py -q` | 0 | **3 passed** (5.54 с) |
+| `pytest tests/test_AI_core_untouched.py -q --basetemp=\\?\...\bai` | 0 | **17 passed** (5.40 с; extended-length путь для Windows) |
+| `pytest tests/test_L01_01.py -q -k "block_section or cluster_section"` | 0 | **2 passed, 18 deselected** (0.82 с) |
+| `python site/build_site.py` | 0 | `env: lessons 24, slides 503`; wall 5.16 с |
+| `python env/build.py --check` | 0 | **«Итог: 24 из 24 ok»**; wall 0.89 с |
+| `pytest tests/test_L01_04.py -q -k "l0104_07"` | — | **не перезапускался** (см. §7.1; прежний slow 1 passed, 66.10 с) |
+
+Логи v2: `broken_manifest_variants.log`, `fast_L01_04_v2.log`, `P1_06_v2.log`, `ENV40_v2.log`,
+`ENV26_v2.log`, `AI-core_v2.log`, `L01_01-target_v2.log`, `build_site_v2.log`, `env_check_v2.log`.
+
+### 7.4. Актуальные открытые вопросы после v2
+
+- **Slow на v2 не запускался** — см. явную границу в §7.1. Если оркестратор требует свежий slow-лог
+  именно с `3330510f` до приёмки, его нужно запустить отдельно; по диффу исполняемый код и выводы не
+  менялись.
+- **Критерий §8.8** (три репозитория и Lectoria) остаётся не подтверждён — отдельный этап оркестратора.
+- Пункт §6.2 (`test_ENV40` дополнительная константа `55→54`) оркестратор уже признал допустимым в
+  `reports/orchestrator-L01-04.md` §3.4; функционально ничего не меняется.
+- `reports/orchestrator-L01-04.md` и `specs/L01-04.md` — чужие untracked-файлы; мой коммит их не
+  включает. Коммитятся только `tests/test_L01_04.py` и этот отчёт.
