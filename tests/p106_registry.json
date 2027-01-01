@@ -865,7 +865,13 @@ null,
 16,
 17,
 18,
+19,
+21,
 22,
+23,
+25,
+28,
+30,
 32,
 35,
 42,
@@ -1038,9 +1044,9 @@ null,
 "i": 19,
 "id": "vis20-02-test-goals",
 "type": "markdown",
-"sha256": "f0332c4d706a2584428d0924cfc10993feb30a840b288ff852a9466f89d7d79a",
+"sha256": "5904583d0435a98ed1e3e96b8ba3f840e5b1a32a5f4128fac4099995ca9121bb",
 "before_sha256": "f0332c4d706a2584428d0924cfc10993feb30a840b288ff852a9466f89d7d79a",
-"changed": false
+"changed": true
 },
 {
 "i": 20,
@@ -1054,9 +1060,9 @@ null,
 "i": 21,
 "id": "g1aJcvXavB1A",
 "type": "markdown",
-"sha256": "fce9168a9a8bc6b3078a9c88e91eb44f96ad116c4a1aad4e7252b064daee1847",
+"sha256": "f27a2cec37194bdc26c79cc8d5140716390e9d8ab6297cf9c2ab26cd1e8ec023",
 "before_sha256": "fce9168a9a8bc6b3078a9c88e91eb44f96ad116c4a1aad4e7252b064daee1847",
-"changed": false
+"changed": true
 },
 {
 "i": 22,
@@ -1070,9 +1076,9 @@ null,
 "i": 23,
 "id": "vis20-02-test-direction",
 "type": "markdown",
-"sha256": "f2dab1569bda567ca2ab57af131f5ec91db8134edb58e66c62ce315db992cd52",
+"sha256": "c19ca30d3c6b653432b0396f411dd5ab184db9226ff1d5af6d2752f1853ba529",
 "before_sha256": "f2dab1569bda567ca2ab57af131f5ec91db8134edb58e66c62ce315db992cd52",
-"changed": false
+"changed": true
 },
 {
 "i": 24,
@@ -1086,9 +1092,9 @@ null,
 "i": 25,
 "id": "OUs12ravYdAN",
 "type": "markdown",
-"sha256": "b5a88cddcef6892c0f0f4c7aa501780ab00fe3ff1b171b5d2bca5898bd5b7096",
+"sha256": "bc05d0f70fc993c5830a6353d8c114119100dd109e908d4e1ba820b59261ad29",
 "before_sha256": "b5a88cddcef6892c0f0f4c7aa501780ab00fe3ff1b171b5d2bca5898bd5b7096",
-"changed": false
+"changed": true
 },
 {
 "i": 26,
@@ -1110,9 +1116,9 @@ null,
 "i": 28,
 "id": "noTrRxbrvB5m",
 "type": "markdown",
-"sha256": "6c143b4fa82c44e31ed4c5f88d710a79a038aca0df8ee37b211b0747cc040567",
+"sha256": "c9f40896b481d2bf3ed572ce22140cb70b59ed74a231a0d328b3df03c5039677",
 "before_sha256": "6c143b4fa82c44e31ed4c5f88d710a79a038aca0df8ee37b211b0747cc040567",
-"changed": false
+"changed": true
 },
 {
 "i": 29,
@@ -1126,9 +1132,9 @@ null,
 "i": 30,
 "id": "vis20-02-metrics-plan",
 "type": "markdown",
-"sha256": "9d3182faab268e96f335967ffd8b173bda9078e2aeb21787beb82e5f5902490e",
+"sha256": "cee2baf9874fd48afd086736a94b52cda05b2d5e03e670d1b8fcb476e00b864f",
 "before_sha256": "9d3182faab268e96f335967ffd8b173bda9078e2aeb21787beb82e5f5902490e",
-"changed": false
+"changed": true
 },
 {
 "i": 31,
@@ -12216,7 +12222,7 @@ null,
 "l02": {
 "slides": 30,
 "visible": 128,
-"visible_sha256": "c8307aa9800bf8740249811044dd42ca0106caf3c7c2b6a6f6778ef56d3f53e9",
+"visible_sha256": "dc632035c8324cb76e80fb9304705e19c8f2ce7dc3c90823d716d53ed792ba90",
 "slides_sha256": "bfdcd26e39f4184b2657a12629849fd8658d93c9e23d639a692c2d4cbedff09c"
 },
 "l03": {
@@ -12320,7 +12326,7 @@ null,
 "l02": {
 "slides": 30,
 "visible": 128,
-"visible_sha256": "c8307aa9800bf8740249811044dd42ca0106caf3c7c2b6a6f6778ef56d3f53e9",
+"visible_sha256": "dc632035c8324cb76e80fb9304705e19c8f2ce7dc3c90823d716d53ed792ba90",
 "slides_sha256": "bfdcd26e39f4184b2657a12629849fd8658d93c9e23d639a692c2d4cbedff09c"
 },
 "l03": {

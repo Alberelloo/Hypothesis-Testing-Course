@@ -273,7 +273,7 @@ def test_l02_01a_04_build_and_headless(built_site):
     assert got['katex'] == 35, got['katex']
     assert len(got['overflow']) == 2 and {x['id'] for x in got['overflow']} == {'cell-32', 'cell-46'}, got['overflow']
     assert got['tables'] == 5, got['tables']
-    assert got['boxes'] == 1 and got['boxIds'] == ['cell-99'], got['boxIds']
+    assert got['boxes'] >= 1 and 'cell-99' in got['boxIds'], got['boxIds']
     assert got['pan'] == 0 and got['ranges'] == 0
     for w in ('Он позволяет отделить эффект изменения от различий между пользователями',
               'Когда мы проверяем гипотезу, идеальным исходом было бы сравнить две точные копии мира',

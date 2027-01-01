@@ -119,7 +119,7 @@
   {
    "id": "vis20-02-test-goals",
    "type": "markdown",
-   "source_sha256": "f0332c4d706a2584428d0924cfc10993feb30a840b288ff852a9466f89d7d79a",
+   "source_sha256": "5904583d0435a98ed1e3e96b8ba3f840e5b1a32a5f4128fac4099995ca9121bb",
    "metadata_sha256": "e2e756f2fe5b7c6444373b34303d74201ecc99dc3a09952d0f0614fe2df59644"
   },
   {
@@ -131,7 +131,7 @@
   {
    "id": "g1aJcvXavB1A",
    "type": "markdown",
-   "source_sha256": "fce9168a9a8bc6b3078a9c88e91eb44f96ad116c4a1aad4e7252b064daee1847",
+   "source_sha256": "f27a2cec37194bdc26c79cc8d5140716390e9d8ab6297cf9c2ab26cd1e8ec023",
    "metadata_sha256": "78473afa0a7edfe222b953a72875afdbffc362820a70d47382e5456a1703a01a"
   },
   {
@@ -143,7 +143,7 @@
   {
    "id": "vis20-02-test-direction",
    "type": "markdown",
-   "source_sha256": "f2dab1569bda567ca2ab57af131f5ec91db8134edb58e66c62ce315db992cd52",
+   "source_sha256": "c19ca30d3c6b653432b0396f411dd5ab184db9226ff1d5af6d2752f1853ba529",
    "metadata_sha256": "ee8a6bea0112402e97297fc2649e4adc2f141b01c54bfc8162408482b5032867"
   },
   {
@@ -155,7 +155,7 @@
   {
    "id": "OUs12ravYdAN",
    "type": "markdown",
-   "source_sha256": "b5a88cddcef6892c0f0f4c7aa501780ab00fe3ff1b171b5d2bca5898bd5b7096",
+   "source_sha256": "bc05d0f70fc993c5830a6353d8c114119100dd109e908d4e1ba820b59261ad29",
    "metadata_sha256": "962276bf534c21ef6bc6097e89abbd8c38c53fa5b07bbcff5c9a52176bf7b1b0"
   },
   {
@@ -173,7 +173,7 @@
   {
    "id": "noTrRxbrvB5m",
    "type": "markdown",
-   "source_sha256": "6c143b4fa82c44e31ed4c5f88d710a79a038aca0df8ee37b211b0747cc040567",
+   "source_sha256": "c9f40896b481d2bf3ed572ce22140cb70b59ed74a231a0d328b3df03c5039677",
    "metadata_sha256": "46c6f6efee3667dc0dbf10843aea35e83ee4f42d9c057c5d3737239e5b514b14"
   },
   {
@@ -185,7 +185,7 @@
   {
    "id": "vis20-02-metrics-plan",
    "type": "markdown",
-   "source_sha256": "9d3182faab268e96f335967ffd8b173bda9078e2aeb21787beb82e5f5902490e",
+   "source_sha256": "cee2baf9874fd48afd086736a94b52cda05b2d5e03e670d1b8fcb476e00b864f",
    "metadata_sha256": "9cbc3ee5e1563b055616196ccfa5443080b3114d6af2a2e7bfba3d75205b5b0f"
   },
   {
