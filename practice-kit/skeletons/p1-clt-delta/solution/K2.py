@@ -54,31 +54,48 @@ def _share_half(p, n):
     return z_alpha * math.sqrt(p * (1.0 - p) / n)
 
 
+def _interval_verdict(lo, hi):
+    """Заголовок-вывод по интервалу эффекта: где ноль относительно границ — а не знак разницы точек."""
+    if lo > 0.0:
+        return "интервал выше нуля"
+    if hi < 0.0:
+        return "интервал ниже нуля"
+    return "интервал накрывает ноль"
+
+
 # Данные фигуры: три метрики плана. Для долей — значение группы и усы её интервала; для среднего чека —
 # среднее группы и эмпирическая функция распределения выручки первых заказов.
-dists = {"panels": [
+dists = {"metrics": [
     {"kind": "share", "metric": metrics[0]["name"], "title": "Конверсия в первый заказ", "unit": "%",
+     "effect_lo": conv_ci_lo, "effect_hi": conv_ci_hi,
+     "verdict": _interval_verdict(conv_ci_lo, conv_ci_hi),
      "a": conv_a * 100.0, "b": conv_b * 100.0,
      "a_lo": (conv_a - _share_half(conv_a, n_a)) * 100.0,
      "a_hi": (conv_a + _share_half(conv_a, n_a)) * 100.0,
      "b_lo": (conv_b - _share_half(conv_b, n_b)) * 100.0,
      "b_hi": (conv_b + _share_half(conv_b, n_b)) * 100.0},
     {"kind": "share", "metric": metrics[1]["name"], "title": "Доля регистраций", "unit": "%",
+     "effect_lo": reg_effect - ci_half_reg, "effect_hi": reg_effect + ci_half_reg,
+     "verdict": _interval_verdict(reg_effect - ci_half_reg, reg_effect + ci_half_reg),
      "a": reg_a * 100.0, "b": reg_b * 100.0,
      "a_lo": (reg_a - _share_half(reg_a, n_a)) * 100.0,
      "a_hi": (reg_a + _share_half(reg_a, n_a)) * 100.0,
      "b_lo": (reg_b - _share_half(reg_b, n_b)) * 100.0,
      "b_hi": (reg_b + _share_half(reg_b, n_b)) * 100.0},
     {"kind": "ecdf", "metric": metrics[2]["name"], "title": "Средний чек первого заказа", "unit": "₽",
+     "effect_lo": aov_ci_lo, "effect_hi": aov_ci_hi,
+     "verdict": _interval_verdict(aov_ci_lo, aov_ci_hi),
      "a": aov_a, "b": aov_b,
      "a_lo": aov_a - z_alpha * math.sqrt(ratio_var_a), "a_hi": aov_a + z_alpha * math.sqrt(ratio_var_a),
      "b_lo": aov_b - z_alpha * math.sqrt(ratio_var_b), "b_hi": aov_b + z_alpha * math.sqrt(ratio_var_b),
      "values_a": rev_first_a, "values_b": rev_first_b},
 ]}
+for _panel in dists["metrics"]:
+    _panel["headline"] = _panel["title"] + ": " + _panel["verdict"]
 
 fig, axes = plt.subplots(1, 3, figsize=(19.0, 6.8))
 fig.patch.set_facecolor("white")
-for ax, panel in zip(axes, dists["panels"]):
+for ax, panel in zip(axes, dists["metrics"]):
     ax.set_facecolor("white")
     if panel["kind"] == "share":
         vals = [panel["a"], panel["b"]]
@@ -98,13 +115,6 @@ for ax, panel in zip(axes, dists["panels"]):
             ax.text(x_, hi_ + max(hi) * 0.015, f"{v_:.2f} %", ha="center", va="bottom", fontsize=10)
         ax.set_xlabel("Группа")
         ax.set_ylabel(panel["title"] + ", " + panel["unit"])
-        if panel["b"] > panel["a"]:
-            direction = "B выше A"
-        elif panel["b"] < panel["a"]:
-            direction = "A выше B"
-        else:
-            direction = "группы совпадают"
-        ax.set_title(panel["title"] + ": " + direction, fontsize=12)
     else:
         for group, values, mean in (("A", panel["values_a"], panel["a"]),
                                     ("B", panel["values_b"], panel["b"])):
@@ -119,7 +129,7 @@ for ax, panel in zip(axes, dists["panels"]):
         ax.set_xlabel(panel["title"] + ", " + panel["unit"])
         ax.set_ylabel("Доля первых заказов, %")
         ax.set_ylim(0.0, 105.0)
-        ax.set_title(panel["title"] + ": распределения A и B", fontsize=12)
+    ax.set_title(panel["headline"], fontsize=12)
     ax.grid(True, alpha=0.3)
 
 handles = [Patch(facecolor="tab:blue", label="Группа A"),

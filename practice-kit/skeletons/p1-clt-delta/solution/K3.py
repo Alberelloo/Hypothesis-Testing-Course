@@ -99,14 +99,19 @@ for i, row in enumerate(dynamics["rows"]):
         ax = axes[i, j]
         ax.set_facecolor("white")
         top = 0.0
+        last_a = float(row[col]["a"][-1])
+        last_b = float(row[col]["b"][-1])
         for group, color, marker in (("A", "tab:blue", "o"), ("B", "tab:orange", "s")):
             vals = np.asarray(row[col][group.lower()], dtype=float)
             top = max(top, float(np.nanmax(vals)))
             ax.plot(days, vals, color=color, marker=marker, markersize=5, linewidth=2.0,
                     label=f"Группа {group}")
-            off_y = 7 if group == "B" else -14
-            ax.annotate(f"{vals[-1]:.2f} {row['unit']}", xy=(days[-1], vals[-1]), xytext=(6, off_y),
-                        textcoords="offset points", ha="left", fontsize=9)
+            # подпись большей из двух последних точек — над точкой, меньшей — под ней: так две подписи
+            # расходятся в разные стороны и не накладываются, даже когда значения почти равны
+            is_upper = vals[-1] >= last_b if group == "A" else vals[-1] > last_a
+            ax.annotate(f"{vals[-1]:.2f} {row['unit']}", xy=(days[-1], vals[-1]),
+                        xytext=(6, 6 if is_upper else -6), textcoords="offset points",
+                        ha="left", va="bottom" if is_upper else "top", fontsize=9)
         ax.set_title(row["title"] + (": накоплено к дню" if col == "accumulated" else ": по дням назначения"),
                      fontsize=11)
         ax.set_xlabel("День назначения в окне (1–14)")

@@ -274,6 +274,10 @@ def test_i6_figures_contract(captured):
         bad.append("K3: одна фигура 3×2 (6 осей, ncols=2), а сейчас %r" % (
             [(len(f.axes), _ncols(f)) for f in k3],))
     assert not bad
+    # I6: леса эффектов нет — ни имени forest, ни ключа/локального имени panels в solution
+    src = "\n".join(p.read_text(encoding="utf-8") for p in sorted((SKEL / "solution").glob("*.py")))
+    assert "forest" not in src, "в solution остался forest"
+    assert "panels" not in src, "в solution остался panels"
 
 
 def test_i11_figure_axes_labelled_grid_legend_markers(captured):

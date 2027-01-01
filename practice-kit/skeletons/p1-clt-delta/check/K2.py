@@ -38,15 +38,15 @@ assert r2["интервал"] == format_number((aov_ci_lo, aov_ci_hi), "ci:f1") 
 assert r2["p-value"] == format_number(aov_p, "p3"), "table_matches_key: p-value среднего чека не из оценки"
 
 # figure_metric_distributions — данные фигуры «Метрики в группах»: три метрики плана, доли и ECDF
-panels = dists["panels"]
-assert len(panels) == 3, "figure_metric_distributions: панелей не три"
-assert [p["metric"] for p in panels] == [m["name"] for m in metrics], \
+gmetrics = dists["metrics"]
+assert len(gmetrics) == 3, "figure_metric_distributions: панелей не три"
+assert [p["metric"] for p in gmetrics] == [m["name"] for m in metrics], \
     "figure_metric_distributions: панели не по метрикам плана"
-assert [p["kind"] for p in panels] == ["share", "share", "ecdf"], \
+assert [p["kind"] for p in gmetrics] == ["share", "share", "ecdf"], \
     "figure_metric_distributions: вид панели не доля/доля/ECDF"
-assert [p["unit"] for p in panels] == ["%", "%", "₽"], \
+assert [p["unit"] for p in gmetrics] == ["%", "%", "₽"], \
     "figure_metric_distributions: единицы панелей не %/%/₽"
-p0, p1, p2 = panels
+p0, p1, p2 = gmetrics
 for p, a_hat, b_hat in ((p0, conv_a, conv_b), (p1, reg_a, reg_b)):
     assert abs(p["a"] - a_hat * 100.0) < 1e-9 and abs(p["b"] - b_hat * 100.0) < 1e-9, \
         "figure_metric_distributions: столбцы групп не из оценок K1"
@@ -77,6 +77,24 @@ assert np.array_equal(np.sort(np.asarray(p2["values_b"], dtype=float)), np.sort(
 assert abs(float(np.mean(p2["values_a"])) - aov_a) < 1e-9 and \
     abs(float(np.mean(p2["values_b"])) - aov_b) < 1e-9, \
     "figure_metric_distributions: среднее группы не равно среднему чеку K1"
+
+# Заголовок-вывод следует интервалу эффекта (границы K1), а не знаку разницы точек групп
+for p, lo, hi in ((p0, conv_ci_lo, conv_ci_hi),
+                  (p1, reg_effect - ci_half_reg, reg_effect + ci_half_reg),
+                  (p2, aov_ci_lo, aov_ci_hi)):
+    if lo > 0.0:
+        exp = "интервал выше нуля"
+    elif hi < 0.0:
+        exp = "интервал ниже нуля"
+    else:
+        exp = "интервал накрывает ноль"
+    assert abs(p["effect_lo"] - lo) < 1e-12 and abs(p["effect_hi"] - hi) < 1e-12, \
+        "figure_metric_distributions: границы эффекта заголовка не из оценок K1"
+    assert p["verdict"] == exp, "figure_metric_distributions: заголовок-вывод не следует интервалу эффекта"
+    assert p["headline"] == p["title"] + ": " + exp, \
+        "figure_metric_distributions: headline не собран из метрики и вывода по интервалу"
+assert all(("B выше A" not in p["headline"]) and ("A выше B" not in p["headline"]) for p in gmetrics), \
+    "figure_metric_distributions: заголовок-вывод всё ещё по знаку разницы точек, а не по интервалу"
 
 # effect_band_drawn — полоса накопленного эффекта: дни, ряды, последняя точка = K1, опорные линии
 days_band = effect_band["days"]
