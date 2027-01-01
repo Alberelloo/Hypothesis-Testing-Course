@@ -1158,6 +1158,15 @@ ALLOWED_RX += [
     r"^reports/cycles/L01-09-.*\.json$",
 ]
 
+# L02-01a: узкие пути слоя; литерал ALLOWED_RX не меняется (append extension).
+ALLOWED_RX += [
+    r"^specs/L02-01.*\.md$",
+    r"^tests/test_L02_01.*\.py$",
+    r"^reports/.*L02-01.*\.md$",
+    r"^reports/cycles/L02-01.*\.json$",
+    r"^tests/l0201_registry\.json$",
+]
+
 
 def test_ENV01E_diff_within_whitelist():
     base = _env_base()

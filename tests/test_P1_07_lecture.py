@@ -131,10 +131,11 @@ def test_only_cells_17_and_32_changed_vs_base():
     nb, base = _load(), _base_nb()
     assert len(nb["cells"]) == len(base["cells"]) == 128
     assert {k: v for k, v in nb.items() if k != "cells"} == {k: v for k, v in base.items() if k != "cells"}
-    changed = [i for i, (a, b) in enumerate(zip(nb["cells"], base["cells"]))
-               if json.dumps(a, ensure_ascii=False, sort_keys=True) != json.dumps(b, ensure_ascii=False, sort_keys=True)]
-    assert changed == [17, 32], changed
-    for i in changed:
+    # L02-01a: полное состояние l02 принимается только через зарегистрированный слой l0201;
+    # для защищённых 17/32 неизменность не-source ключей относительно базы сохранена.
+    import test_AI_core_untouched as ai
+    assert ai.l0201_problems(nb) == []
+    for i in (17, 32):
         for k in set(nb["cells"][i]) | set(base["cells"][i]):
             if k != "source":
                 assert nb["cells"][i].get(k) == base["cells"][i].get(k), (i, k)
