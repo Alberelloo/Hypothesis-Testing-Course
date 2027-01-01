@@ -1,0 +1,525 @@
+# -*- coding: utf-8 -*-
+"""L01-06 — инварианты INV-L0106-01…07 (specs/L01-06.md v1.0)."""
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from exec_helpers import ROOT, execute_notebook
+import numcheck
+
+TESTS = Path(__file__).resolve().parent
+NB_PATH = ROOT / '1. Дизайн и анализ экспериментов' / '01. Статистика в Python. Бутстрап' / 'lecture.ipynb'
+BASE_REV = '7761de99'
+VERDICTS = {8: 'x8GkdlvqKZbI', 16: 'v5-01-se-loglog', 20: None, 22: None, 30: 'v3-01-double',
+            34: 'v3-01-regboot', 38: 'l01-04-wild-verdict', 40: 'l01-04-wild-coverage-verdict',
+            44: 'v3-01-poisson', 48: 'l01-01-cluster-verdict', 52: 'l01-01-block-verdict',
+            55: 'l01-04-ab-verdict'}
+
+
+def _load_env_build():
+    spec = importlib.util.spec_from_file_location('env_build', str(ROOT / 'env' / 'build.py'))
+    env = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(env)
+    return env
+
+
+def _nb():
+    return json.loads(NB_PATH.read_text(encoding='utf-8'))
+
+
+def _src(c):
+    s = c.get('source', '')
+    return ''.join(s) if isinstance(s, list) else s
+
+
+def _cid(c):
+    return (c.get('metadata') or {}).get('id') or c.get('id')
+
+
+def _by_id(cells, ident):
+    found = [c for c in cells if _cid(c) == ident]
+    assert len(found) == 1, (ident, len(found))
+    return found[0]
+
+
+def _outputs_text(cell, name='stdout'):
+    parts = []
+    for o in cell.get('outputs') or []:
+        if o.get('output_type') == 'stream' and o.get('name', 'stdout') == name:
+            t = o.get('text', '')
+            parts.append(''.join(t) if isinstance(t, list) else t)
+    return ''.join(parts)
+
+
+def _pngs(cell):
+    return [d['image/png'] for o in cell.get('outputs') or [] for d in [o.get('data') or {}] if 'image/png' in d]
+
+
+def _decimal_tokens(text):
+    return re.findall(r'[-+−]?\d+\.\d+', text)
+
+
+def _paras(text):
+    return [p.strip() for p in re.split(r'\n\s*\n', text.strip()) if p.strip()]
+
+
+def _base_nb():
+    raw = subprocess.check_output(['git', 'show', BASE_REV + ':' + NB_PATH.relative_to(ROOT).as_posix()], cwd=ROOT)
+    return json.loads(raw.decode('utf-8'))
+
+
+# ---------------------------------------------------------------- INV-01
+
+def test_l0106_01_structure_and_anchors():
+    nb = _nb()
+    cells = nb['cells']
+    assert len(cells) == 70
+    ids = [_cid(c) for c in cells]
+    assert 'v3-01-tboot' not in ids
+    base_ids = {_cid(c) for c in _base_nb()['cells'] if _cid(c) and _cid(c) != 'v3-01-tboot'}
+    assert set(i for i in ids if i) == base_ids
+    assert _cid(cells[13]) == 'l01-04-demo'
+    s = _src(cells[13])
+    assert 'interact(bootstrap_demo' in s
+    assert 'IntSlider(value=30, min=10, max=1000, step=10' in s
+    assert 'IntSlider(value=200, min=20, max=5000, step=20' in s
+    assert _cid(cells[27]) == 'iu3BvJosDBxp' and '### Бутстреп в бутстрепе' in _src(cells[27])
+    assert _cid(cells[44]) == 'v3-01-poisson'
+    assert _cid(cells[45]) == 'l01-01-cluster'
+    assert _cid(cells[46]) == 'l01-01-cluster-text'
+    assert _cid(cells[48]) == 'l01-01-cluster-verdict'
+    assert _cid(cells[52]) == 'l01-01-block-verdict'
+    assert _cid(cells[53]) == 'l01-04-ab-text'
+    assert _src(cells[53]).lstrip().startswith('### Бутстреп в A/B-тесте')
+    assert _cid(cells[55]) == 'l01-04-ab-verdict'
+    assert _cid(cells[59]) == 'l01-01-demo'
+    # мини-демо [59]–[69] побайтно равно 7761de99 по source/id/type
+    base = _base_nb()
+    base_by_id = {_cid(c): c for c in base['cells'] if _cid(c)}
+    for c in cells[59:]:
+        old = base_by_id[_cid(c)]
+        assert _src(c) == _src(old), _cid(c)
+        assert c['cell_type'] == old['cell_type'], _cid(c)
+    # реестры: 70 записей
+    p106 = json.loads((TESTS / 'p106_registry.json').read_text(encoding='utf-8'))
+    l104 = json.loads((TESTS / 'l0104_registry.json').read_text(encoding='utf-8'))
+    assert p106['lectures']['01']['after_cells'] == 70
+    assert len(p106['lectures']['01']['cells']) == 70
+    assert p106['lectures']['01']['only_removed'] == 25
+    assert len(l104['cells']) == 70
+
+
+# ---------------------------------------------------------------- INV-02
+
+def test_l0106_02_naive_plots_and_efr():
+    cells = _nb()['cells']
+    s = _src(cells[10])
+    old2 = s[s.index('2. Число бутстреп-итераций'):s.index('\n3. Бутстреп-статистика')]
+    assert len(old2) <= 460, len(old2)
+    for w in ('ошибк', 'Монте-Карло', 'разброс', '$B$', 'стандартной ошибки', 'границ',
+              'ЭФР', '$n$', 'влияет размер исходной выборки $n$, а не $B$'):
+        assert w in old2, w
+    for bad in ('вызванный конечным числом итераций', 'Близость ЭФР к истинной функции распределения определяется размером выборки $n$'):
+        assert bad not in old2, bad
+    assert '1. Сэмплинг должен быть обязательно с повторениями;' in s
+    assert '3. Бутстреп-статистика должна считаться именно на $n$ элементах выборки' in s
+
+    s = _src(cells[16])
+    paras = _paras(s)
+    assert len(paras) == 2
+    assert paras[0].startswith('**Что показывает вывод.** ')
+    for w in ('лев', 'B', 'SE', 'сходятся', 'стабилиз', 'не уменьшается', 'не устремляется'):
+        assert w in paras[0], w
+    assert not paras[1].startswith('**')
+    for w in ('прав', 'n', '1/\\sqrt{n}', 'c/\\sqrt{n}'):
+        assert w in paras[1], w
+    all_text = '\n'.join(_src(c) for c in cells)
+    for bad in ('Как читать графики', 'логарифмическ', 'каждое деление', 'наклон −1/2'):
+        assert bad not in all_text, bad
+
+    s = _src(cells[8])
+    p = _paras(s)
+    assert p[0].startswith('**Что показывает вывод.** ') and 'ЭФР' in p[0] and 'n' in p[0]
+    s20 = _src(cells[20])
+    assert _paras(s20)[0].startswith('**Что показывает вывод.** ') and 'зеркальное отражение' in _paras(s20)[0]
+    assert 'Столбики идут группами' in _paras(s20)[1]
+    s22 = _src(cells[22])
+    assert _paras(s22)[0].startswith('**Что показывает вывод.** ') and 'накрывает истину заметно реже' in _paras(s22)[0]
+    assert 'проверять, а не предполагать' in _paras(s22)[1]
+
+
+# ---------------------------------------------------------------- INV-03
+
+def test_l0106_03_bootstrap_t_and_double():
+    nb = _nb()
+    cells = nb['cells']
+    md = '\n'.join(_src(c) for c in cells if c['cell_type'] == 'markdown')
+    for bad in ('90.39', '89.15', '91.58'):
+        assert bad not in md, bad
+    assert 'v3-01-tboot' not in [_cid(c) for c in cells]
+
+    for ident, phrase in (('ds0xVrHNmdZI', 'стандартная ошибка, посчитанная на бутстреп-выборке $X^*$'),
+                          ('uPv5zbq-DLwI', 'стандартная ошибка, посчитанная на бутстреп-выборке $X^*$ по внутренним бутстреп-выборкам $X^{**}$')):
+        s = _src(_by_id(cells, ident))
+        assert phrase in s, ident
+        for block in re.findall(r'\$\$(.+?)\$\$', s, re.S):
+            if '\\dfrac{\\hat{S}^*' in block:
+                assert '\\text{ где }' not in block, ident
+                assert '\\dfrac{\\hat{S}^* - \\hat{S}}{\\text{se}^*(\\hat{S}^*)}' in block, ident
+                assert 'X^*' not in block, ident
+
+    code = _by_id(cells, 'rWVQEMQKDMKY')
+    cs = _src(code)
+    assert 'np.random.default_rng(42)' in cs
+    assert 'np.random.seed' not in cs and 'np.random.choice' not in cs and 'np.random.normal' not in cs
+    for w in ('n = 30', 'B_se = 5000', 'B1 = 1000', 'B2 = 200', 'lognormal(mean=0.0, sigma=1.5, size=n)',
+              'np.median', 'se_hat = boot_stats.std(ddof=1)', 'np.quantile(boot_stats', 'B_se'):
+        assert w in cs, w
+    out = _outputs_text(code)
+    for w in ('n = 30', 'S_hat = 1.16', 'Истинная медиана: 1.00', 'se_hat = 0.36', 'Количество t-статистик: 1000',
+              'Двойной 95% ДИ: (0.25, 2.05)', 'Ширина: 1.81', 'Двойной ДИ накрывает истинную медиану: да',
+              'Перцентильный 95% ДИ: (0.69, 1.88)', 'Ширина перцентильного: 1.19',
+              'Перцентильный ДИ накрывает истинную медиану: да', 'Отношение ширин (двойной / перцентильный): 1.52'):
+        assert w in out, w
+    assert len(_pngs(code)) == 2
+    assert not [o for o in code.get('outputs') or [] if o.get('output_type') == 'error']
+
+    dbl = _by_id(cells, 'v3-01-double')
+    s = _src(dbl)
+    assert s.startswith('**Что показывает вывод.** ')
+    for w in ('двойной', 'перцентильн', 'шире', '0.25, 2.05', '1.81', '0.69, 1.88', '1.19', '1.52',
+              'накрывает', 'студентизует', 'se}^*', 't^*', 'B_1 \\cdot B_2', 'один прогон', 'покрытие',
+              'не доказывает'):
+        assert w in s, w
+    for bad in ('89.14', '92.05', '2.91', '89.09', '91.92', '2.83', '90.51', '90.00', '90.39',
+                'не точнее обычного перцентильного', 'вверх 1.54', 'вниз 1.37'):
+        assert bad not in s, bad
+    for tok in _decimal_tokens(s):
+        assert numcheck.confirm(tok, [code], ('id', 'neg', 'abs')), tok
+
+
+# ---------------------------------------------------------------- INV-04
+
+def _nested_alg_ok(src, needles):
+    lines = src.split('\n')
+    steps = [ln for ln in lines if re.match(r'^\d+\. ', ln)]
+    nested = [ln for ln in lines if re.match(r'^\s{3,}[-*] ', ln)]
+    assert len(steps) >= 3, steps
+    assert len(nested) >= 2, nested
+    for w in needles:
+        assert w in src, w
+
+
+def test_l0106_04_poisson_algorithms_ab_power_table():
+    nb = _nb()
+    cells = nb['cells']
+    poisson = _by_id(cells, 'v3-01-poisson')
+    s = _src(poisson)
+    assert s.startswith('**Что показывает вывод.** ')
+    assert len(_paras(s)) >= 2
+    for w in ('25.44', '25.38, 25.50', '25.42', '25.59', 'слева', 'справа', 'скошен', 'поток', 'накрывает'):
+        assert w in s, w
+    code43 = _by_id(cells, 'M39Ha70c7zkY')
+    for tok in ('25.44', '25.38', '25.50', '25.42', '25.59'):
+        assert numcheck.confirm(tok, [code43], ('id', 'neg', 'abs')), tok
+    # [43] Poisson-текст не изменён относительно 7761de99
+    base_by_id = {_cid(c): c for c in _base_nb()['cells'] if _cid(c)}
+    assert _src(_by_id(cells, 'vDePzPnL7zdS')) == _src(base_by_id['vDePzPnL7zdS'])
+
+    _nested_alg_ok(_src(_by_id(cells, 'l01-01-cluster-text')),
+                   ('G', 'g^*', 'm_g', '\\hat{S}^*_b', 'возвращением'))
+    _nested_alg_ok(_src(_by_id(cells, 'l01-01-block-text')),
+                   ('T', 'l', 'K', 's_{b', 'возвращением', 'обрезать', '\\hat{S}^*'))
+    ab_text = _src(_by_id(cells, 'l01-04-ab-text'))
+    _nested_alg_ok(ab_text, ('X^C', 'X^T', 'n_C', 'n_T', '\\hat{\\Delta}^*_b', 'перцентильн', 'независимо'))
+    assert '**P-value при верной $H_0$.**' in ab_text and 'X_C^0' in ab_text
+
+    abv = _src(_by_id(cells, 'l01-04-ab-verdict'))
+    assert abv.startswith('**Что показывает вывод.** ')
+    assert 'Как читать графики' not in abv
+    assert _paras(abv)[1].startswith('На рисунке слева')
+
+    aa = _by_id(cells, 'l01-04-ab-aa')
+    aas = _src(aa)
+    for w in ('np.random.default_rng(43)', 'R_pow = 300', 'n_pow = 1000', 'B_pow = 400', 'lognormal',
+              'bootstrap_effect', 'reject_p', 'reject_ci'):
+        assert w in aas, w
+    out = _outputs_text(aa)
+    for w in ('A/A-тесты: R = 300, n = 2000 на группу, B = 400', 'Доля p-value < 0.05: 0.057',
+              'Доля 95% ДИ, не накрывших 0: 0.063', 'Мощность (альтернатива): R = 300, n = 1000 на группу, B = 400; медианы 40.00 и 36.00'):
+        assert w in out, w
+    shares = re.findall(r'Доля (?:p-value < 0\.05|95% ДИ, не накрывших 0): (\d+\.\d{3})', out)
+    assert shares == ['0.057', '0.063', '0.583', '0.617'], shares
+
+    when = _src(_by_id(cells, 'l01-04-when'))
+    assert when.startswith('В 300 A/A-испытаниях')
+    for w in ('0.057', '0.063', 'согласуется с номинальными 5%', 'одном генераторе', 'не доказательство калибровки',
+              '0.583', '0.617', 'R = 300', '1000', '40.00', '36.00', 'мощность', 'доля отвержений',
+              'размера эффекта', 'не гарантия'):
+        assert w in when, w
+    assert when.index('мощность') < when.index('### Какой бутстреп когда применять')
+    # таблица
+    lines = when.split('\n')
+    assert '| Метод | Предпосылки | Случаи применения |' in lines
+    start = lines.index('| Метод | Предпосылки | Случаи применения |')
+    assert re.fullmatch(r'\|(?:\s*:?-{3,}:?\s*\|){3}', lines[start + 1].strip())
+    rows = []
+    for ln in lines[start + 2:]:
+        if not ln.startswith('|'):
+            break
+        rows.append([x.strip() for x in ln.strip().strip('|').split('|')])
+    assert len(rows) == 9
+    assert all(len(r) == 3 for r in rows)
+    assert rows[0][0] == 'Наивный бутстреп'
+    assert '(перцентильный' not in when
+    names = ['Наивный бутстреп', 'Бутстреп t-статистики', 'Двойной бутстреп', 'Парный бутстреп', 'Дикий бутстреп',
+             'Пуассоновский бутстреп', 'Кластерный бутстреп', 'Блочный бутстреп', 'Двухвыборочный бутстреп для A/B']
+    for r, name in zip(rows, names):
+        assert r[0] == name, (r[0], name)
+        for cellv in r[1:]:
+            assert cellv.startswith('• '), cellv
+            if '<br>' in cellv:
+                parts = cellv.split('<br>')
+                assert all(p.startswith('• ') for p in parts), cellv
+            assert len(cellv) <= 220, (name, len(cellv))
+    for bad in ('Ситуация', 'Что учесть', 'Перцентильный ДИ — базовый выбор', 'ресэмплируем блоки длины'):
+        assert bad not in when, bad
+
+
+# ---------------------------------------------------------------- INV-05
+
+def test_l0106_05_verdict_boxes_structural():
+    nb = _nb()
+    cells = nb['cells']
+    for idx, ident in VERDICTS.items():
+        c = cells[idx]
+        if ident is not None:
+            assert _cid(c) == ident, (idx, _cid(c), ident)
+        s = _src(c)
+        paras = _paras(s)
+        assert paras, idx
+        assert paras[0].startswith('**Что показывает вывод.** '), (idx, paras[0][:80])
+        assert sum(1 for p in paras if p.startswith('**Что показывает вывод')) == 1, idx
+        for p in paras[1:]:
+            # обычный текст не должен начинаться с box-вводной; тематические жирные лид-фразы
+            # вроде «**Проверка на A/A-тестах.**» не входят в BOX_TYPES и остаются обычным абзацем.
+            assert not p.startswith('**Что показывает вывод'), (idx, p[:60])
+        if idx in (16, 30, 40, 44, 48, 52, 55):
+            assert len(paras) >= 2, idx
+    assert _src(cells[16]).startswith('**Что показывает вывод.** ')
+    all_text = '\n'.join(_src(c) for c in cells if c['cell_type'] == 'markdown')
+    for bad in ('class="box"', 'data-box', '<div', '<aside', '<style', 'style='):
+        assert bad not in all_text, bad
+
+    for rel in ('env/js/render.js', 'env/css/app.css', 'env/build.py'):
+        head = subprocess.check_output(['git', 'show', f'{BASE_REV}:{rel}'], cwd=ROOT)
+        assert (ROOT / rel).read_bytes() == head, rel
+
+
+# ---------------------------------------------------------------- INV-06
+
+def _png_bytes(tmp_path):
+    import os
+    from PIL import Image
+    # случайный шум не сжимается PNG, поэтому файл заведомо больше 1000 байт
+    img = Image.frombytes('RGB', (48, 48), os.urandom(48 * 48 * 3))
+    p = tmp_path / 'frame-00.png'
+    img.save(p)
+    assert p.stat().st_size > 1000
+    return p
+
+
+def _manifest_for(png, **over):
+    m = {
+        'schema': 'frames/1', 'lesson': 'xx', 'cell_id': 'xx-demo', 'param': 'n', 'label': 'Размер выборки n',
+        'default': 1, 'fixed': [{'name': 'B', 'value': 200}], 'values': [1],
+        'frames': [{'value': 1, 'file': 'frame-00.png', 'sha256': hashlib.sha256(png.read_bytes()).hexdigest()}],
+    }
+    m.update(over)
+    return m
+
+
+def test_l0106_06_frames_off_and_general_mechanism(tmp_path):
+    assert not (ROOT / 'env' / 'frames' / 'l01').exists()
+    assert not (ROOT / 'env' / 'frames_l01.py').exists()
+    for rel in ('env/build.py', 'env/js/render.js', 'env/css/app.css'):
+        head = subprocess.check_output(['git', 'show', f'{BASE_REV}:{rel}'], cwd=ROOT)
+        assert (ROOT / rel).read_bytes() == head, rel
+    cells = _nb()['cells']
+    base_by_id = {_cid(c): c for c in _base_nb()['cells'] if _cid(c)}
+    assert _src(cells[13]) == _src(base_by_id['l01-04-demo'])
+    t12 = _src(cells[12])
+    assert 'Лекторий' not in t12 and 'кадр' not in t12
+    for w in ('Jupyter', 'Colab', 'ползунки'):
+        assert w in t12, w
+
+    env = _load_env_build()
+    frames_dir = tmp_path / 'frames'
+    (frames_dir / 'xx').mkdir(parents=True)
+    png = _png_bytes(frames_dir / 'xx')
+    (frames_dir / 'xx' / 'manifest.json').write_text(
+        json.dumps(_manifest_for(png), ensure_ascii=False), encoding='utf-8')
+    env.FRAMES_DIR = frames_dir
+    data = {'cells': [{'id': 'xx-demo'}]}
+    env._attach_frames(data, 'xx')
+    f = data['cells'][0]['frames']
+    assert len(f['images']) == 1 and f['images'][0].startswith('data:image/png;base64,')
+    assert f['param'] == 'n' and f['label'] == 'Размер выборки n' and f['values'] == [1]
+
+    # Битые манифесты — BuildError с указанием занятия.
+    def broken(mutator, put_file=True):
+        d = tmp_path / ('bad-' + str(abs(hash(str(mutator)))))
+        (d / 'xx').mkdir(parents=True)
+        p = d / 'xx' / 'frame-00.png'
+        if put_file:
+            p.write_bytes(png.read_bytes())
+        m = _manifest_for(p if put_file else png)
+        mutator(m, p)
+        (d / 'xx' / 'manifest.json').write_text(json.dumps(m, ensure_ascii=False), encoding='utf-8')
+        env.FRAMES_DIR = d
+        dd = {'cells': [{'id': 'xx-demo'}]}
+        with pytest.raises(env.BuildError) as ei:
+            env._attach_frames(dd, 'xx')
+        assert 'xx' in str(ei.value)
+        return d
+
+    broken(lambda m, p: m['frames'][0].__setitem__('file', 'other.png'))
+    broken(lambda m, p: m['frames'][0].__setitem__('value', 2))
+    broken(lambda m, p: m['frames'].clear())
+    broken(lambda m, p: m['frames'][0].__setitem__('sha256', '0' * 64))
+    broken(lambda m, p: None, put_file=False)
+    d = broken(lambda m, p: m.update(values=[], default=None))
+    # нет PNG-сигнатуры
+    def non_png(m, p):
+        p.write_bytes(b'not a png' * 200)
+        m['frames'][0]['sha256'] = hashlib.sha256(p.read_bytes()).hexdigest()
+    env.FRAMES_DIR = broken(non_png)
+    # слишком маленький PNG
+    def tiny(m, p):
+        p.write_bytes(b'\x89PNG\r\n\x1a\n' + b'0' * 50)
+        m['frames'][0]['sha256'] = hashlib.sha256(p.read_bytes()).hexdigest()
+    env.FRAMES_DIR = broken(tiny)
+    # нет ячейки cell_id
+    env.FRAMES_DIR = frames_dir
+    with pytest.raises(env.BuildError):
+        env._attach_frames({'cells': [{'id': 'other'}]}, 'xx')
+    # неверные values/default/fixed
+    for over in ({'values': [1, 2], 'frames': []}, {'default': 2}, {'fixed': []}, {'fixed': [{'name': 'C', 'value': 1}]}):
+        m = _manifest_for(png, **over)
+        (frames_dir / 'xx' / 'manifest.json').write_text(json.dumps(m, ensure_ascii=False), encoding='utf-8')
+        with pytest.raises(env.BuildError):
+            env._attach_frames({'cells': [{'id': 'xx-demo'}]}, 'xx')
+
+
+def test_l0106_06_built_site_and_headless(built_site):
+    assert built_site.proc.returncode == 0, built_site.proc.stderr[-2000:]
+    assert 'slides 503' in built_site.proc.stdout
+    data_dir = built_site.out / 'env' / 'data'
+    d = json.loads((data_dir / 'l01.json').read_text(encoding='utf-8'))
+    assert len(d['cells']) == 70 and len(d['slides']) == 21
+    assert not any('frames' in c for c in d['cells'])
+    demo = next(c for c in d['cells'] if c['id'] == 'l01-04-demo')
+    assert any('application/vnd.jupyter.widget-view+json' in (o.get('data') or {}) for o in demo['outputs'])
+    for p in data_dir.glob('*.json'):
+        other = json.loads(p.read_text(encoding='utf-8'))
+        assert not any('frames' in c for c in other['cells']), p.name
+    chk = subprocess.run([sys.executable, str(ROOT / 'env' / 'build.py'), '--check', '--root', str(ROOT),
+                          '--out', str(built_site.out)], capture_output=True, text=True, encoding='utf-8')
+    assert chk.returncode == 0, chk.stdout + chk.stderr
+    assert '24 из 24 ok' in chk.stdout
+
+    from test_ENV26 import _headless, _evaluate, _wait, _static_server
+    with _headless() as cdp, _static_server(built_site.out / 'env') as base:
+        cdp.call('Page.navigate', {'url': base + '/read.html#l01'})
+        assert _wait(cdp, "document.querySelectorAll('.cell').length > 10", 90)
+        got = _evaluate(cdp, r"""(() => {
+          const demo = document.getElementById('cell-13');
+          return {
+            panels: document.querySelectorAll('.frames-panel').length,
+            ranges: demo ? demo.querySelectorAll('input[type=range]').length : -1,
+            frame: !!document.querySelector('.frames-panel img'),
+            boxes: document.querySelectorAll('.box[data-box="walkthrough"]').length,
+            bodyHasKak: document.body.innerText.includes('Как читать графики'),
+            katexOverflow: Array.from(document.querySelectorAll('.katex-display')).filter(e => e.scrollWidth > e.clientWidth + 1).length,
+            tables: Array.from(document.querySelectorAll('#cell-57 table')).map(t => ({rows: t.querySelectorAll('tr').length,
+                     htmlHasBr: Array.from(t.querySelectorAll('td')).some(td => td.innerHTML.includes('<br>')),
+                     rawBr: Array.from(t.querySelectorAll('td')).some(td => td.innerText.includes('<br>')),
+                     text: t.innerText})),
+          };
+        })()""")
+        assert got['panels'] == 0 and got['ranges'] == 0 and got['frame'] is False, got
+        assert got['boxes'] >= 12, got
+        assert got['bodyHasKak'] is False
+        assert got['katexOverflow'] == 0, got
+        assert len(got['tables']) == 1
+        tb = got['tables'][0]
+        assert tb['rows'] == 10 and tb['htmlHasBr'] and not tb['rawBr']
+        assert 'Наивный бутстреп' in tb['text'] and '(перцентильный' not in tb['text']
+        urls = cdp.urls()
+        assert not [u for u in urls if '/api/' in u or u.startswith('ws://') or u.startswith('wss://')
+                    or 'server.json' in u], urls
+        assert not [f for f in cdp.http_failures() if not f[1].endswith('/favicon.ico')], cdp.http_failures()
+        cdp.call('Page.navigate', {'url': 'about:blank'})
+        assert _wait(cdp, "location.href === 'about:blank'", 30)
+        cdp.call('Page.navigate', {'url': base + '/read.html#l06'})
+        assert _wait(cdp, "location.hash === '#l06' && document.querySelectorAll('.frames-panel').length === 0 "
+                          "&& document.querySelectorAll('.cell').length > 10", 90)
+        assert _evaluate(cdp, "document.querySelectorAll('.frames-panel').length") == 0
+
+
+# ---------------------------------------------------------------- INV-07
+
+def _stdout_clean(cell, env):
+    outs, _ = env._clean_streams(cell.get('outputs') or [])
+    parts = []
+    for o in outs:
+        if o.get('output_type') == 'stream' and o.get('name', 'stdout') == 'stdout':
+            t = o.get('text', '')
+            parts.append(''.join(t) if isinstance(t, list) else t)
+    return ''.join(parts)
+
+
+@pytest.mark.slow
+def test_l0106_07_execution_numbers_registries_guards():
+    env = _load_env_build()
+    nb = _nb()
+    run = json.loads(json.dumps(nb))
+    for c in run['cells']:
+        c['source'] = ''.join(c['source'])
+    done = execute_notebook(run, cwd=NB_PATH.parent, backend=None, cell_timeout=1800,
+                            total_timeout=7200, lesson='01')
+    assert len(done['cells']) == 70
+    errors = [i for i, c in enumerate(done['cells']) for o in c.get('outputs') or [] if o.get('output_type') == 'error']
+    assert errors == [], errors
+    for i, (fresh, saved) in enumerate(zip(done['cells'], nb['cells'])):
+        if saved['cell_type'] != 'code':
+            continue
+        assert _stdout_clean(fresh, env) == _stdout_clean(saved, env), i
+    fresh_by = {_cid(c): c for c in done['cells']}
+    assert len(_pngs(fresh_by['rWVQEMQKDMKY'])) == 2
+    assert len(_pngs(fresh_by['l01-04-ab-calc'])) == 1
+    assert len(_pngs(fresh_by['rWVQEMQKDMKY'] if False else _by_id(nb['cells'], 'rWVQEMQKDMKY'))) == 2
+    demo = _by_id(nb['cells'], 'l01-04-demo')
+    assert any('application/vnd.jupyter.widget-view+json' in (o.get('data') or {}) for o in demo.get('outputs') or [])
+
+    REG = json.loads((TESTS / 'p106_registry.json').read_text(encoding='utf-8'))
+    assert REG['lectures']['01']['after_cells'] == 70 and REG['lectures']['01']['only_removed'] == 25
+    lreg = json.loads((TESTS / 'l0104_registry.json').read_text(encoding='utf-8'))
+    assert len(lreg['cells']) == 70
+    import test_AI_core_untouched as ai
+    assert '01' in ai.CORE_KEYS
+    assert ai.l0104_problems(nb) == []
+    mutated = json.loads(json.dumps(nb))
+    mutated['cells'][5]['source'] = ''.join(mutated['cells'][5]['source']) + '!'
+    assert ai.l0104_problems(mutated) != []
+    assert sum(r['after_cells'] for r in REG['lectures'].values()) == 1280
+    assert sum(r['only_removed'] for r in REG['lectures'].values()) == 345
+    assert not list(ROOT.glob('1. */*/figures')) and not list(ROOT.glob('1. */*/course_viz'))

@@ -43,7 +43,7 @@ from test_ENV26 import _evaluate, _headless, _settle, _static_server, _wait
 
 L01_REL = "1. Дизайн и анализ экспериментов/01. Статистика в Python. Бутстрап/lecture.ipynb"
 L01_NB = ROOT / L01_REL
-L01_CELL = 28           # L01-04: после удаления ячейки проверки экстремальных статистик (было 29)
+L01_CELL = 27           # L01-06: после удаления v3-01-tboot (было 28)
 ENV40_CELL = 62         # индекс той же ячейки в историческом коммите ENV-40
 SOLUTION_ROLES = ("solution", "check", "discussion")  # PRACTICE_SOLUTION_ROLES в render.js
 MAX_DEPTH = 2
@@ -142,7 +142,7 @@ def test_a_heading_beyond_first_line_is_in_toc(built_site):
     assert heading_first_line("\n\n### Второй строкой") is None  # прежнее правило его теряло
     item, data = next((it, d) for it, d in _lessons(built_site) if it["slug"] == "l01")
     entry = [e for e in toc_entries(data, item.get("practice")) if e["text"] == "Бутстреп в A/B-тесте"]
-    assert len(entry) == 1 and entry[0]["i"] == 54 and entry[0]["line"] > 0  # L01-04: было 55 (удалена ячейка 24)
+    assert len(entry) == 1 and entry[0]["i"] == 53 and entry[0]["line"] > 0  # L01-06: было 54 (удалена v3-01-tboot)
 
 
 def test_a_headings_inside_code_and_math_are_skipped():
@@ -389,9 +389,9 @@ def test_headless_l01_toc(browser, built_site):
         facts = _evaluate(browser, TOC_FACTS)
         targets = _evaluate(browser, TOC_TARGETS)
     by_text = {text: (href, cls, deep, alive) for href, cls, text, deep, alive in facts}
-    assert by_text["Бутстреп в A/B-тесте"][0] == "#head-54" and by_text["Бутстреп в A/B-тесте"][3]
+    assert by_text["Бутстреп в A/B-тесте"][0] == "#head-53" and by_text["Бутстреп в A/B-тесте"][3]
     a, b = by_text["Бутстреп в бутстрепе"], by_text["Бутстреп t-статистики"]
-    assert a[0] == "#cell-28" and a[1] == b[1] == "toc-l2" and a[2] is None and b[2] is None
+    assert a[0] == "#cell-27" and a[1] == b[1] == "toc-l2" and a[2] is None and b[2] is None
     assert [f[0] for f in facts] == [_link(e["i"], e) for e in entries]
     # каждая цель — в своей ячейке; заголовок не в начале ячейки — элемент H1–H6 с тем же текстом, что пункт
     assert [t[2] for t in targets] == [e["i"] for e in entries]
