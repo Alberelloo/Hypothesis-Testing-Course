@@ -11,6 +11,7 @@ import hashlib
 import importlib.util
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -350,6 +351,7 @@ def test_l0104_04_ab_case_and_table():
     true_d = float(re.search(r'Истинная разность (-?\d+\.\d+) мин', out).group(1))
     cov = re.search(r'95% ДИ накрывает истину: (да|нет)', out).group(1)
     assert abs(d - (m_t - m_c)) < 0.011 and d < 0
+    assert abs(true_d + 4.0) < 1e-9
     assert lo < hi and (lo > 0 or hi < 0)
     assert lo <= true_d <= hi and cov == 'да'
     assert p < 0.05
@@ -369,6 +371,7 @@ def test_l0104_04_ab_case_and_table():
         assert w in aas, w
     assert 'tqdm' not in aas
     out_aa = _outputs_text(ab_aa)
+    assert 'A/A-тесты: R = 300, n = 2000 на группу, B = 400' in out_aa
     shares = re.findall(r'Доля [^:]+: (\d+\.\d{3})', out_aa)
     assert len(shares) == 2, out_aa
     assert all(0.02 <= float(x) <= 0.09 for x in shares), shares
@@ -459,15 +462,52 @@ def test_l0104_05_manifest_generator_and_build(built_site, tmp_path):
     assert 'Предрасчитанные кадры демо (L01-04)' in readme
 
 
+def test_l0104_05_broken_manifest_is_build_error(tmp_path, monkeypatch):
+    """§10A: нет манифеста — no-op; битый манифест — BuildError с уроком/ячейкой, не молчаливый пропуск."""
+    env = _load_env_build()
+    frames_root = tmp_path / 'frames'
+    shutil.copytree(FRAMES, frames_root / 'l01')
+    monkeypatch.setattr(env, 'FRAMES_DIR', frames_root)
+    manifest_path = frames_root / 'l01' / 'manifest.json'
+    good = json.loads(manifest_path.read_text(encoding='utf-8'))
+
+    data = {'cells': [{'id': 'l01-04-demo'}]}
+    env._attach_frames(data, 'l01')
+    assert len(data['cells'][0]['frames']['images']) == 20
+
+    # Манифеста нет — no-op, даже если ячейки нет в данных.
+    empty = {'cells': []}
+    monkeypatch.setattr(env, 'FRAMES_DIR', tmp_path / 'frames-absent')
+    env._attach_frames(empty, 'l01')
+    assert empty == {'cells': []}
+    monkeypatch.setattr(env, 'FRAMES_DIR', frames_root)
+
+    # Несовпадение sha256.
+    bad = json.loads(json.dumps(good))
+    bad['frames'][0]['sha256'] = '0' * 64
+    manifest_path.write_text(json.dumps(bad, ensure_ascii=False), encoding='utf-8')
+    with pytest.raises(env.BuildError) as exc:
+        env._attach_frames({'cells': [{'id': 'l01-04-demo'}]}, 'l01')
+    assert 'l01' in str(exc.value) and 'frame-00.png' in str(exc.value)
+
+    # Валидный манифест, но нет ровно одной ячейки cell_id.
+    manifest_path.write_text(json.dumps(good, ensure_ascii=False), encoding='utf-8')
+    with pytest.raises(env.BuildError) as exc:
+        env._attach_frames({'cells': [{'id': 'l01-04-demo'}, {'id': 'l01-04-demo'}]}, 'l01')
+    assert 'l01-04-demo' in str(exc.value)
+
+
 # ---------------------------------------------------------------- INV-06
 
 def test_l0104_06_reading_static_structure(built_site):
     js = (ROOT / 'env' / 'js' / 'render.js').read_text(encoding='utf-8')
     css = (ROOT / 'env' / 'css' / 'app.css').read_text(encoding='utf-8')
     html = (ROOT / 'env' / 'read.html').read_text(encoding='utf-8')
+    read_js = (ROOT / 'env' / 'js' / 'read.js').read_text(encoding='utf-8')
     assert 'frames-panel' in js and 'cell.frames' in js
     assert '.frames-panel' in css
     assert 'kernel.js' not in html and 'widgets.js' not in html
+    assert not re.search(r'kernel\.js|widgets\.js|server\.json|/api/', read_js)
     d = json.loads((built_site.out / 'env' / 'data' / 'l01.json').read_text(encoding='utf-8'))
     assert any(c['id'] == 'l01-04-demo' and 'frames' in c for c in d['cells'])
 
@@ -555,6 +595,14 @@ def test_l0104_07_execution_and_rebased_guards(tmp_path):
                             total_timeout=7200, lesson='01')
     assert len(done['cells']) == 71
     fresh = {_cid(c): c for c in done['cells']}
+    # §9 INV-07: ни одной error-выдачи во всём свежем прогоне, не только в A/B-ячейках.
+    errors = [(i, _cid(c)) for i, c in enumerate(done['cells']) for o in (c.get('outputs') or [])
+              if o.get('output_type') == 'error']
+    assert not errors, errors
+    # §4.1.4/§8.2: сохранённый stdout каждого code-вывода — от того же финального прогона.
+    for i, c in enumerate(nb['cells']):
+        if c['cell_type'] == 'code':
+            assert _stdout_clean(done['cells'][i], env) == _stdout_clean(c, env), (i, _cid(c))
     for ident in ('l01-04-ab-calc', 'l01-04-ab-aa'):
         assert not [o for o in fresh[ident].get('outputs') or [] if o.get('output_type') == 'error'], ident
         assert _stdout_clean(fresh[ident], env) == _stdout_clean(saved[ident], env), ident
