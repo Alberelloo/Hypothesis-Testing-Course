@@ -77,6 +77,27 @@ assert p2["a_ci"][0] < p2["a"] < p2["a_ci"][1] and p2["b_ci"][0] < p2["b"] < p2[
 assert abs(math.sqrt(ratio_var_a) - se_ratio_a) < 1e-9 and abs(math.sqrt(ratio_var_b) - se_ratio_b) < 1e-9, \
     "figure_metric_distributions: SE групп не из дисперсии дельта-метода"
 
+# P1-10 §4.4: строка 1 — столбцы с усами; масштаб оси — по правилу полуширины, усы видимы, разрыв назван
+for p in levels:
+    hw, (ylo, yhi) = p["hw_max"], p["ylim"]
+    assert hw > 0.0 and abs(hw - max(p["a_ci"][1] - p["a"], p["b_ci"][1] - p["b"])) < 1e-12, \
+        "figure_metric_distributions: hw_max не равен наибольшей полуширине интервалов групп"
+    assert abs(ylo - max(0.0, min(p["a_ci"][0], p["b_ci"][0]) - 1.5 * hw)) < 1e-9 * max(1.0, abs(ylo)), \
+        "figure_metric_distributions: нижний предел оси не «min lo − 1,5·hw»"
+    assert abs(yhi - (max(p["a_ci"][1], p["b_ci"][1]) + 1.5 * hw)) < 1e-9 * max(1.0, abs(yhi)), \
+        "figure_metric_distributions: верхний предел оси не «max hi + 1.5·hw»"
+    assert p["a_ci"][0] > ylo and p["b_ci"][0] > ylo and p["a_ci"][1] < yhi and p["b_ci"][1] < yhi, \
+        "figure_metric_distributions: интервал группы выходит за пределы оси"
+    assert p["axis_from_zero"] == (ylo == 0.0), \
+        "figure_metric_distributions: axis_from_zero не по нижнему пределу оси"
+    if not p["axis_from_zero"]:
+        assert yhi - ylo <= 8.0 * hw, \
+            "figure_metric_distributions: ось слишком высокая — усы интервалов схлопываются"
+        assert "ось не от нуля" in p["headline"], \
+            "figure_metric_distributions: разрыв оси не назван в заголовке панели"
+    assert p["headline"].startswith(p["title"] + ": итог за окно с интервалом"), \
+        "figure_metric_distributions: заголовок панели не «<метрика>: итог за окно с интервалом»"
+
 # effect_band_drawn — полоса накопленного эффекта: дни, ряды, последняя точка = K1, опорные линии
 days_band = effect_band["days"]
 assert days_band == list(range(1, int(plan["days"]) + 1)), \

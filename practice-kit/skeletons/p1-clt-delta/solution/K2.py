@@ -129,32 +129,48 @@ effect_band = {"days": days, "rows": [
 ]}
 
 tick_labels = [(start_ts + pd.Timedelta(days=d - 1)).strftime("%d.%m") for d in days]
-shown_labels = [lab if (i % 2 == 0 or i == len(days) - 1) else "" for i, lab in enumerate(tick_labels)]
+shown_labels = [lab if i % 2 == 0 else "" for i, lab in enumerate(tick_labels)]
 
 fig, axes = plt.subplots(2, 3, figsize=(17.0, 11.0))
 fig.patch.set_facecolor("white")
 
-# Строка 1: итоговые значения групп A и B с интервалами 1−α — по метрике в колонке.
+# Строка 1: итоговые значения групп A и B с интервалами 1−α — столбцы A и B, усы интервала, подписи значений.
+# Ось значений не от нуля: разрыв отмечен на оси и назван в заголовке панели — иначе усы в долях процента не видны.
 for j, panel in enumerate(levels):
     ax = axes[0, j]
     ax.set_facecolor("white")
-    for i, (y, ci, color, marker) in enumerate(((panel["a"], panel["a_ci"], "tab:blue", "o"),
-                                                (panel["b"], panel["b_ci"], "tab:orange", "s"))):
-        ax.errorbar([i], [y], yerr=[[y - ci[0]], [ci[1] - y]], fmt=marker, color=color,
-                    markersize=9, elinewidth=1.8, capsize=7)
-        ax.annotate(f"{y:.2f} {panel['unit']}", xy=(i, y), xytext=(12, 0), textcoords="offset points",
-                    ha="left", va="center", fontsize=10)
-    ax.set_xticks([0, 1])
-    ax.set_xticklabels(["A", "B"])
-    ax.set_xlim(-0.5, 1.85)
+    hw_max = max(panel["a_ci"][1] - panel["a"], panel["b_ci"][1] - panel["b"])
     lo_all = min(panel["a_ci"][0], panel["b_ci"][0])
     hi_all = max(panel["a_ci"][1], panel["b_ci"][1])
-    if panel["unit"] == "%":
-        ax.set_ylim(0.0, hi_all * 1.18)
+    ylim_lo = max(0.0, lo_all - 1.5 * hw_max)
+    ylim_hi = hi_all + 1.5 * hw_max
+    panel["hw_max"] = hw_max
+    panel["ylim"] = (ylim_lo, ylim_hi)
+    panel["axis_from_zero"] = ylim_lo == 0.0
+    vals = [panel["a"], panel["b"]]
+    los = [panel["a_ci"][0], panel["b_ci"][0]]
+    his = [panel["a_ci"][1], panel["b_ci"][1]]
+    ax.bar([0], [vals[0] - ylim_lo], bottom=ylim_lo, width=0.55, color="tab:blue", label="Группа A")
+    ax.bar([1], [vals[1] - ylim_lo], bottom=ylim_lo, width=0.55, color="tab:orange", hatch="//",
+           edgecolor="white", label="Группа B")
+    ax.errorbar([0, 1], vals, yerr=[[vals[k] - los[k] for k in range(2)], [his[k] - vals[k] for k in range(2)]],
+                fmt="none", ecolor="0.2", elinewidth=1.5, capsize=7)
+    for x_, v_, hi_ in zip((0, 1), vals, his):
+        label = f"{v_:.2f} %" if panel["unit"] == "%" else f"{v_:.1f} ₽"
+        ax.text(x_, hi_ + 0.3 * hw_max, label, ha="center", va="bottom", fontsize=10)
+    ax.set_xticks([0, 1])
+    ax.set_xticklabels(["A", "B"])
+    ax.set_xlim(-0.7, 1.7)
+    ax.set_ylim(ylim_lo, ylim_hi)
+    if panel["axis_from_zero"]:
+        headline = panel["title"] + ": итог за окно с интервалом"
     else:
-        pad = (hi_all - lo_all) * 0.6
-        ax.set_ylim(lo_all - pad, hi_all + pad)
-    ax.set_title(panel["title"] + ": итог за окно с интервалом", fontsize=12)
+        for dy in (0.0, 0.03):
+            ax.plot([-0.012, 0.012], [dy - 0.012, dy + 0.012], transform=ax.transAxes, color="0.3",
+                    linewidth=1.0, clip_on=False, gid="axis-break")
+        headline = panel["title"] + ": итог за окно с интервалом\n(ось не от нуля)"
+    panel["headline"] = headline
+    ax.set_title(headline, fontsize=12)
     ax.set_xlabel("Группа")
     ax.set_ylabel(panel["title"] + ", " + panel["unit"])
     ax.grid(True, alpha=0.3)
@@ -173,7 +189,7 @@ for j, row in enumerate(effect_band["rows"]):
         ax.axhline(row["reference"], color="tab:red", linestyle="--", linewidth=1.4,
                    label="граница плана регистраций")
     verdict = _interval_verdict(float(lo[-1]), float(hi[-1]))
-    ax.set_title(row["title"] + ": к концу окна " + verdict, fontsize=12)
+    ax.set_title(row["title"] + ": к концу окна\n" + verdict, fontsize=12)
     ax.set_xlabel("День назначения в окне (1–14)")
     ax.set_ylabel("Эффект B − A, " + row["unit"])
     ax.set_xticks(days)
@@ -185,8 +201,8 @@ for j, row in enumerate(effect_band["rows"]):
                 textcoords="offset points", ha="right", fontsize=10)
     ax.grid(True, alpha=0.3)
 
-handles = [Line2D([0], [0], color="tab:blue", marker="o", linestyle="none", markersize=9, label="Группа A"),
-           Line2D([0], [0], color="tab:orange", marker="s", linestyle="none", markersize=9, label="Группа B"),
+handles = [Patch(facecolor="tab:blue", label="Группа A"),
+           Patch(facecolor="tab:orange", hatch="//", edgecolor="white", label="Группа B"),
            Line2D([0], [0], color="tab:blue", marker="o", label="эффект B − A"),
            Patch(facecolor="tab:blue", alpha=0.2, label="интервал 1−α"),
            Line2D([0], [0], color="0.35", linestyle="--", label="ноль"),
