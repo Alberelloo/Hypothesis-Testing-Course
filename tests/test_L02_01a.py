@@ -119,9 +119,9 @@ def test_l02_01a_01_structure_protected_anchors():
 
     refs = tomllib.loads((ROOT / 'practice-kit/kit/refs.toml').read_text(encoding='utf-8'))['refs']
     texts = [_src(c) for c in cells]
-    for ref in refs.values():
-        if ref['lecture'] != '02':
-            continue
+    refs02 = [ref for ref in refs.values() if ref['lecture'] == '02']
+    assert len(refs02) == 6, [r['heading'] for r in refs02]
+    for ref in refs02:
         heading = ref['heading']
         occurrences = sum(1 for t in texts for ln in _atx(t) if ln == heading)
         assert occurrences == 1, (heading, occurrences)
@@ -230,6 +230,16 @@ def test_l02_01a_04_build_and_headless(built_site):
     d = json.loads((data_dir / 'l02.json').read_text(encoding='utf-8'))
     assert len(d['cells']) == 128 and len(d['slides']) == 30
     assert not any('frames' in c for c in d['cells'])
+    # L02-01a: чтение зарегистрировано по фактическому l02.json — visible sha по source+'\0',
+    # slides sha по канонизированному списку слайдов; оба значения сверяются с p106_registry.
+    pr = json.loads((TESTS / 'p106_registry.json').read_text(encoding='utf-8'))
+    expected = pr['reading']['lectures']['l02']
+    vh = hashlib.sha256()
+    for c in d['cells']:
+        vh.update(c['source'].encode('utf-8') + b'\x00')
+    assert vh.hexdigest() == expected['visible_sha256'] == pr['reading']['all']['l02']['visible_sha256']
+    assert hashlib.sha256(_canon(d['slides']).encode('utf-8')).hexdigest() == expected['slides_sha256']
+    assert pr['reading']['all']['l02']['slides_sha256'] == expected['slides_sha256']
     chk = subprocess.run([sys.executable, str(ROOT / 'env' / 'build.py'), '--check', '--root', str(ROOT),
                           '--out', str(built_site.out)], capture_output=True, text=True, encoding='utf-8')
     assert chk.returncode == 0, chk.stdout + chk.stderr
