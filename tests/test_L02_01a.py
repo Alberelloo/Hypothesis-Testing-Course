@@ -211,7 +211,9 @@ def test_l02_01a_03_registries_and_guards():
         {k: pr['reading']['all']['l02'][k] for k in ('visible', 'slides', 'visible_sha256', 'slides_sha256')} == \
         {k: pr['reading']['lectures']['l02'][k] for k in ('visible', 'slides', 'visible_sha256', 'slides_sha256')}
     assert pr['reading']['lectures']['l02']['visible_sha256'] != base_pr['reading']['lectures']['l02']['visible_sha256']
-    assert pr['numcheck_before']['02'] == base_pr['numcheck_before']['02']
+    expected_nc = {k: v for k, v in base_pr['numcheck_before']['02'].items()
+                   if k not in ('PPGmHecq2ujp', 'OUs12ravYdAN', 'vis30-02-t-0TbNDT6sd4LV', 'vis30-02-t-c102', 'vis30-02-t-c110')}
+    assert pr['numcheck_before']['02'] == expected_nc
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     for rx in (r'^specs/L02-01.*\.md$', r'^tests/test_L02_01.*\.py$', r'^reports/.*L02-01.*\.md$',
                r'^reports/cycles/L02-01.*\.json$', r'^tests/l0201_registry\.json$'):
@@ -271,7 +273,7 @@ def test_l02_01a_04_build_and_headless(built_site):
     assert sum(1 for c in d['cells'] if c['type'] == 'code') == 23
     assert got['codeCells'] == 20 and got['interactiveCells'] == 2 and got['codeBlocks'] == 21, got
     assert got['katex'] == 35, got['katex']
-    assert len(got['overflow']) == 2 and {x['id'] for x in got['overflow']} == {'cell-32', 'cell-46'}, got['overflow']
+    assert {x['id'] for x in got['overflow']} == {'cell-32'}, got['overflow']
     assert got['tables'] == 5, got['tables']
     assert got['boxes'] >= 1 and 'cell-99' in got['boxIds'], got['boxIds']
     assert got['pan'] == 0 and got['ranges'] == 0

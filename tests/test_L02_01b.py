@@ -240,7 +240,9 @@ def test_l02_01b_03_registries_and_guards():
         assert a['visible'] == 128 and a['slides'] == 30
         assert a['visible_sha256'] == vis
         assert a['slides_sha256'] == pr['reading']['lectures']['l02']['slides_sha256']
-    assert pr['numcheck_before']['02'] == old_pr['numcheck_before']['02']
+    expected_nc = {k: v for k, v in old_pr['numcheck_before']['02'].items()
+                   if k not in ('PPGmHecq2ujp', 'OUs12ravYdAN', 'vis30-02-t-0TbNDT6sd4LV', 'vis30-02-t-c102', 'vis30-02-t-c110')}
+    assert pr['numcheck_before']['02'] == expected_nc
     env01 = (TESTS / 'test_ENV01.py').read_text(encoding='utf-8')
     assert r'^tests/l0201_registry\.json$' in env01 and r'^tests/test_L02_01.*\.py$' in env01
     # стражи, защищающие protected 17/31/32, не менялись в этом слое
@@ -298,7 +300,7 @@ def test_l02_01b_04_build_and_headless(built_site):
         bad_urls = [u for u in urls if '/api/' in u or u.startswith('ws://') or u.startswith('wss://') or 'server.json' in u]
         assert not [f for f in cdp.http_failures() if not f[1].endswith('/favicon.ico')], cdp.http_failures()
     assert got['codeBlocks'] == 21 and got['katex'] == 35
-    assert len(got['overflow']) == 2 and {x['id'] for x in got['overflow']} == {'cell-32', 'cell-46'}, got['overflow']
+    assert {x['id'] for x in got['overflow']} == {'cell-32'}, got['overflow']
     assert got['tables'] == 5 and got['boxes'] >= 1 and 'cell-99' in got['boxIds']
     assert got['pan'] == 0 and got['ranges'] == 0
     for w in ('В A/B-тесте мы сами создаём различие', 'РКИ остаются надёжным инструментом причинного вывода',
