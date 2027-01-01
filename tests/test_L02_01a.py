@@ -15,6 +15,7 @@ from exec_helpers import ROOT
 TESTS = Path(__file__).resolve().parent
 REL = '1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb'
 NB = ROOT / REL
+MAIN_HTC = 'a67de6f4'  # main HTC до интеграции L02-01z: baseline для проверки границ
 BASE_REV = '06d750a3'
 CHANGED = [2, 4, 5, 6, 7]
 PROTECTED = (17, 31, 32)
@@ -292,11 +293,11 @@ def test_l02_01a_04_build_and_headless(built_site):
 # ---------------------------------------------------------------- INV-05
 
 def test_l02_01a_05_boundaries():
-    out = subprocess.check_output(['git', 'diff', '--name-only', BASE_REV, '--', 'env', 'practice-kit', 'figures',
+    out = subprocess.check_output(['git', 'diff', '--name-only', MAIN_HTC, '--', 'env', 'practice-kit', 'figures',
                                    'assets', 'tests/test_L01_04.py', 'tests/test_L01_09.py', 'tests/l0104_registry.json',
                                    'tests/test_P1_06.py'], cwd=ROOT).decode('utf-8').splitlines()
     assert out == [], out
-    touched = subprocess.check_output(['git', 'diff', '--name-only', BASE_REV, '--',
+    touched = subprocess.check_output(['git', 'diff', '--name-only', MAIN_HTC, '--',
                                        '1. Дизайн и анализ экспериментов'], cwd=ROOT).decode('utf-8').splitlines()
     assert touched == [REL], touched
     assert (ROOT / 'reports' / 'coder-L02-01a.md').exists()

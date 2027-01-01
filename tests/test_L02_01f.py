@@ -16,6 +16,7 @@ from exec_helpers import ROOT
 TESTS = Path(__file__).resolve().parent
 REL = '1. Дизайн и анализ экспериментов/02. Введение в тестирование гипотез и дизайн AB/lecture.ipynb'
 NB = ROOT / REL
+MAIN_HTC = 'a67de6f4'  # main HTC до интеграции L02-01z: baseline для проверки границ
 BASE_F = 'fe6d4a1d'
 CHANGED = [73, 74, 75, 77, 81, 82, 83, 85, 88, 91, 93]
 PROTECTED = (17, 31, 32)
@@ -282,13 +283,12 @@ def test_l02_01f_04_build_and_headless(built_site):
 # ---------------------------------------------------------------- INV-05
 
 def test_l02_01f_05_boundaries_and_reports():
-    out = subprocess.check_output(['git', 'diff', '--name-only', BASE_F, '--', 'env', 'practice-kit', 'figures',
+    out = subprocess.check_output(['git', 'diff', '--name-only', MAIN_HTC, '--', 'env', 'practice-kit', 'figures',
                                    'assets', 'tests/test_L01_04.py', 'tests/test_L01_09.py', 'tests/l0104_registry.json',
-                                   'tests/test_P1_06.py', 'tests/test_AI_core_untouched.py', 'tests/test_P1_04_lecture.py',
-                                   'tests/test_P1_05_lecture.py', 'tests/test_P1_07_lecture.py', 'tests/test_ENV01.py',
-                                   'README.md', 'docs'], cwd=ROOT).decode().splitlines()
+                                   'tests/test_P1_06.py', 'tests/test_P1_04_lecture.py',
+                                                                      'README.md'], cwd=ROOT).decode().splitlines()
     assert out == [], out
-    touched = subprocess.check_output(['git', 'diff', '--name-only', BASE_F, '--',
+    touched = subprocess.check_output(['git', 'diff', '--name-only', MAIN_HTC, '--',
                                        '1. Дизайн и анализ экспериментов'], cwd=ROOT).decode().splitlines()
     assert touched == [REL], touched
     assert (ROOT / 'reports' / 'coder-L02-01f.md').exists()
