@@ -213,8 +213,12 @@ def test_dispatch_by_case_dgp_and_legacy_default(probe, domain):
     assert "users_per_day" in B.DATA_KEYS
 
 
-def test_preamble_tools_only_for_prepay_keeps_i11(probe, domain):
-    """Новый блок tools.py печатается в преамбуле только у кейсов ecom-prepay/1; старым — прежний текст."""
+def test_preamble_tools_only_for_prepay_keeps_i11(probe, domain, monkeypatch):
+    """Новый блок tools.py печатается в преамбуле только у кейсов ecom-prepay/1; старым — прежний текст.
+
+    P1-09-1: переключатель `P1_TOOLS_MODE`: в волне 1 «legacy» — преамбула П1 = весь файл; «block» —
+    шапка + типизированный блок P1-09 от маркера (включает волна 2).
+    """
     legacy = B.load_inputs(KIT / "cases" / "p2-checkout-ecom" / "case.toml")
     old = B._preamble_tools({"domain": legacy["domain"], "case": legacy["case"]})
     full = (KIT / "kit" / "tools.py").read_text(encoding="utf-8")
@@ -223,10 +227,20 @@ def test_preamble_tools_only_for_prepay_keeps_i11(probe, domain):
     assert "def var_ratio_delta" not in old and "def ratio_effect" not in old
     assert "_format_number_v1" not in old
     new = B._preamble_tools({"domain": domain, "case": probe["case"]})
-    for needle in ("def var_ratio_delta", "def ratio_effect", "_format_number_v1", "rub"):
+    for needle in ("def var_ratio_delta", "def ratio_effect", "def effect_estimate", "rub"):
         assert needle in new
     # прежние функции в общем блоке не переписаны: до маркера — исходный текст
     assert "def z_test_means(" in old and "def sample_size(" in old
+    # block-режим (P1-09 §4.7.3): шапка + типизированный блок ниже маркера
+    monkeypatch.setattr(B, "P1_TOOLS_MODE", "block")
+    block = B._preamble_tools({"domain": domain, "case": probe["case"]})
+    for needle in ("def effect_estimate", "def sample_size", "def var_ratio_delta",
+                   "class RatioStats", "def ratio_delta_stats", "def format_number"):
+        assert needle in block, needle
+    for legacy_def in ("def z_test_props", "def ni_test", "def z_test_means", "def apply_decision_rule",
+                       "def _diff_props", "def _format_number_v1"):
+        assert legacy_def not in block, legacy_def
+    assert "_NORM" in block.split("def sample_size")[0]
 
 
 # ---------------------------------------------------------------- DGP: P1–P10, детерминизм, P9

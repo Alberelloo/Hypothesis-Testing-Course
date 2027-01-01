@@ -104,23 +104,21 @@ def test_i3_no_legacy_or_service_language(built):
     assert not hits
 
 
-# ---------------------------------------------------------------- I4: критерии — списки действий
-_BOLD_LINE_RX = re.compile(r"^\*\*(.+)\*\*\s*$")
+# ---------------------------------------------------------------- I4: критерии — таблица с • пунктами
+_TABLE_ROW_RX = re.compile(r"^\|\s*\*\*(.+?)\*\*\s*\|\s*(.*?)\s*\|\s*$")
 
 
-def _criteria_sections(text):
-    """Разобрать ячейку критериев: `[(заголовок аспекта, [пункты]), …]`."""
-    sections = []
+def _criteria_table(text):
+    """Разобрать ячейку критериев P1-09 §4.2: `[(критерий, '• …<br>• …'), …]`."""
+    rows = []
     for line in text.split("\n"):
-        m = _BOLD_LINE_RX.match(line.strip())
-        if m and m.group(1) != SUMMARY:
-            sections.append([m.group(1), []])
-        elif sections and line.strip().startswith("- "):
-            sections[-1][1].append(line.strip()[2:].strip())
-    return [(head, items) for head, items in sections]
+        m = _TABLE_ROW_RX.match(line.strip())
+        if m:
+            rows.append((m.group(1), m.group(2)))
+    return rows
 
 
-def test_i4_criteria_are_action_lists(built):
+def test_i4_criteria_tables_with_bullets(built):
     nb = built["nb"]
     for step in STEPS:
         cells = [c for c in _step_cells(nb, step)
@@ -130,22 +128,18 @@ def test_i4_criteria_are_action_lists(built):
         assert cell["cell_type"] == "markdown" and _role(cell) == "discussion"
         text = _src(cell)
         assert "<details>" in text and "<summary>" + SUMMARY + "</summary>" in text
-        sections = _criteria_sections(text)
-        assert len(sections) == 4, (step, [h for h, _ in sections])
-        for (head, _items), (needle, _label) in zip(sections, S.RUBRIC_ASPECTS):
+        assert "| Критерий | Что нужно было сделать |" in text and "|---|---|" in text
+        rows = _criteria_table(text)
+        assert len(rows) == 4, (step, [h for h, _ in rows])
+        for (head, body), (needle, _label) in zip(rows, S.RUBRIC_ASPECTS):
             assert needle in head.lower(), (step, head, needle)
-        assert all(items for _h, items in sections), (step, "пустой аспект")
+            parts = body.split("<br>")
+            assert 2 <= len(parts) <= 4, (step, head, "пунктов: %d" % len(parts))
+            for part in parts:
+                assert part.startswith("• "), (step, head, part[:40])
+                rest = part[2:].strip()
+                assert rest and rest[0].islower(), (step, head, "не со строчной: " + rest[:40])
         assert "Что не нужно" not in text and "Средне" not in text, step
-    bad = []
-    for step in STEPS:
-        cell = next(c for c in _step_cells(nb, step) if f"<summary>{SUMMARY}</summary>" in _src(c))
-        for head, items in _criteria_sections(_src(cell)):
-            if not 2 <= len(items) <= 4:
-                bad.append((step, head, "пунктов: %d" % len(items)))
-            for item in items:
-                if not item or not item[0].islower():
-                    bad.append((step, head, "не со строчной: " + item[:40]))
-    assert not bad
 
 
 # ---------------------------------------------------------------- I5: таблицы html + plain
@@ -208,7 +202,16 @@ def test_i13_nbconvert_renders_tables_and_images(built, rendered):
     pngs = [o for cell in nb["cells"] for o in (cell.get("outputs") or [])
             if o.get("output_type") == "display_data" and "image/png" in (o.get("data") or {})]
     assert rendered.count("<table") >= len(html_tables)
-    assert rendered.count("<img") >= len(pngs)
+    assert rendered.count("<img") >= len(pngs) and rendered.count("<img") >= 4
+    # P1-09 §4.2/§5 I13: у каждого критериального <details> внутри <table> с 4 строками тела
+    details = re.findall(r"<details[^>]*>.*?</details>", rendered, flags=re.S)
+    criteria_details = [d for d in details if SUMMARY in d]
+    assert len(criteria_details) == 5, len(criteria_details)
+    for block in criteria_details:
+        assert "<table" in block
+        body_rows = re.findall(r"<tr[^>]*>", block.split("<tbody")[-1]) if "<tbody" in block else []
+        assert len(body_rows) == 4, len(body_rows)
+    assert rendered.count("<details") == 5, rendered.count("<details")
     # <pre> табличных выводов (не исходники кода — в них <span>) не длиннее 100 знаков
     pres = [html_lib.unescape(p) for p in re.findall(r"<pre[^>]*>(.*?)</pre>", rendered, flags=re.S)
             if "<span" not in p]
@@ -229,10 +232,10 @@ def captured(tmp_path_factory):
             seen.append((state["cell"], obj))
         return orig_display(obj)
 
-    def spy_exec(ns, source, cell_id):
+    def spy_exec(ns, source, cell_id, *args, **kwargs):
         state["cell"] = cell_id
         try:
-            return orig_exec(ns, source, cell_id)
+            return orig_exec(ns, source, cell_id, *args, **kwargs)
         finally:
             state["cell"] = None
 
