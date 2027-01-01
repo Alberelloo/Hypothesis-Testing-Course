@@ -1,6 +1,6 @@
 """P1-07-1 (I1, I2, I6): teacher-сборка П1 — «аналитик в ноутбуке», ссылки на лекцию, фигуры.
 
-I1: для каждого шага порядок ролей discussion(постановка) → discussion(details «Что проверяли») →
+I1: для каждого шага порядок ролей discussion(постановка) → discussion(details «Что нужно было сделать») →
 (discussion, solution)+ → discussion(«Что получилось») → discussion(details «Разбор»); нет role: check;
 нет `assert ` в code вне преамбулы; нет `# @title`; в md нет `cell-`, «ячейк», id ячеек вида Colab.
 I2: все `{{ref.*}}` разрешаются; заголовок есть в `lecture.ipynb` лекции 02 и единствен; в тетради только
@@ -101,9 +101,9 @@ def test_i1_step_role_order(built):
         # 1. постановка словами — видимый discussion
         assert _role(cells[0]) == "discussion" and cells[0]["cell_type"] == "markdown"
         assert "<details" not in _src(cells[0])
-        # 2. таблица критериев — discussion в <details> «Что проверяли»
+        # 2. критерии — discussion в <details> «Что нужно было сделать» (P1-08 §4.2)
         assert _role(cells[1]) == "discussion" and cells[1]["cell_type"] == "markdown"
-        assert "<details" in _src(cells[1]) and "<summary>Что проверяли</summary>" in _src(cells[1])
+        assert "<details" in _src(cells[1]) and "<summary>Что нужно было сделать</summary>" in _src(cells[1])
         rest = cells[2:]
         sols = [c for c in rest if _role(c) == "solution"]
         assert sols, step

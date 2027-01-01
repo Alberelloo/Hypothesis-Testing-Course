@@ -179,18 +179,19 @@ case × N → submission`. Открыватель — `{id, title, kind}` без
 
 | Ячейка | Роль (`metadata.practice.role`) | Вид | Источник |
 |---|---|---|---|
-| постановка словами | `discussion` | видимый md | `text/<шаг>.md` + блок `<шаг>.task` |
-| «Что проверяли» | `discussion` | свёрнутый `<details>` | `rubrics/<шаг>.md` (шапка «Критерий \| Что нужно было сделать \| Что не нужно \| Средне») |
+| постановка словами | `discussion` | видимый md | `text/<шаг>.md` целиком (блока `<шаг>.task` больше нет — P1-08 §4.1) |
+| «Что нужно было сделать» | `discussion` | свёрнутый `<details>`, список действий | `rubrics/<шаг>.md`, колонки 1–2: `**критерий**` + пункты `- …` (ячейка 2 режется по `<br>`); колонки «Что не нужно»/«Средне» в тетрадь не рендерятся |
 | перед частью *k* | `discussion` | видимый md | заголовок части (`# %%`-комментарий, `### …`) + блок `<шаг>.n<k>` |
 | часть *k* эталона | `solution` | code, `tags: [solution]`, `metadata.practice.part = k` | `solution/<шаг>.py` между строками `# %%` |
 | «Что получилось» | `discussion` | видимый md `### Что получилось` | блок `<шаг>.discussion` |
 | «Разбор» | `discussion` | свёрнутый `<details>` `Разбор: где ошибаются и почему` | `text/<шаг>-notes.md` (файл необязателен) |
 
-- **`# %%`** — процент-конвенция Jupyter/VS Code: `solution/<шаг>.py` режется по строкам `# %%`; текст после
-  маркера — заголовок части. Код до первого маркера — первая часть без заголовка. Пустые части отбрасываются.
+- **`# %%`** — процент-конвенция Jupyter/VS Code: `solution/<шаг>.py` режется по строкам `# %% <заголовок>`;
+  текст после маркера — обязательный заголовок части (маркер без заголовка → `BuildError`). Код до первого
+  маркера приклеивается к части 1 (нарратив ↔ код, P1-07 I12); эталон без маркеров — `BuildError`.
   Перед частью *k* — блок `<шаг>.n<k>` из `templates.toml` → `blocks.json` → `skeleton.context_blocks`
-  (1–3 предложения рассуждения; нет или пуст — md-ячейки нет). В `context_blocks` часть `n<k>` допустима
-  только у `/4`.
+  (1–3 предложения рассуждения). В `context_blocks` `/4` части шага — только `discussion` (`CONTEXT_PARTS`)
+  и `n<k>`; `<шаг>.task` убран (P1-08 §4.1), у `/2`–`/3` (П2–П7) `task` остаётся.
 - **`-notes.md`** — `text/<шаг>-notes.md`: типичная ошибка, почему привлекательна, что было бы, следующий
   шаг (без чисел). Файл необязателен: нет — ячейки `<details>Разбор</details>` нет; есть — валидатор считает
   его использованным (он не «посторонний файл»).
@@ -210,15 +211,24 @@ case × N → submission`. Открыватель — `{id, title, kind}` без
   отвергает ссылку в строке таблицы; https-ссылок в teacher-тетради нет. В `refs.toml` — только
   `{lecture, heading}` (закрытая таблица).
 - **`display_data`** (`exec_cell`): в `ns` инъецируется `display(obj)`; `Figure` → `image/png` + `text/plain`
-  (backend Agg, ширина PNG ≥ 1200 px — dpi поднимается), `IPython.display.Markdown/HTML` →
-  `text/markdown`/`text/html`, прочее → `text/plain`. Фигуры, оставшиеся в `Gcf` после ячейки, тоже
-  отдаются `display_data` и закрываются. Порядок выводов — порядок печати/`display`; без `display` — прежний
-  `stderr → stdout → execute_result`.
+  (backend Agg, ширина PNG ≥ 1200 px — dpi поднимается), объект с `to_html` (DataFrame/Series) →
+  `text/html` + `text/plain`: html — `to_html(index=False, border=1)` без `style="…"` (сетка на GitHub,
+  P1-08 §4.3), plain — `to_string(index=False)`; `IPython.display.Markdown/HTML` →
+  `text/markdown`/`text/html`, прочее → `text/plain`. `execute_result` последнего выражения — прежний
+  `text/plain`. Фигуры, оставшиеся в `Gcf` после ячейки, тоже отдаются `display_data` и закрываются.
+  Порядок выводов — порядок печати/`display`; без `display` — прежний `stderr → stdout → execute_result`.
 - **`validate.py`**: `checks_mode` только у `/4` (`cells|build`); `context_blocks` — `<шаг>.n<k>`;
   необязательный `text/<шаг>-notes.md`; `{{ref.*}}` — id объявлен в `refs.toml`; у `/4` можно не иметь
   блоков `n<k>` (пустые допустимы).
 - **`env/practice.py`**: `metadata.practice.part = k` — целое ≥ 1 и только у solution-ячейки; student-версия
   не изменилась (8 ячеек).
+
+**Ревизия P1-08-1 (kit):** таблицы — `display(DataFrame)` → `text/html` с сеткой (`border="1"`, без
+`style="…"`) + `text/plain` (`to_string(index=False)`), `execute_result` — как прежде; критерии шага —
+свёрнутый список действий `<details><summary>Что нужно было сделать</summary>`: `**критерий**` + пункты
+`- …` из `rubrics/<шаг>.md` (колонки 1–2, ячейка 2 режется по `<br>`), колонки «Что не нужно»/«Средне»
+в тетрадь не идут; `<шаг>.task` убран из тетради, `context_blocks`, `templates.toml`: `CONTEXT_PARTS` у
+`/4` — `("discussion",)` (у `/2`–`/3` `task` остаётся).
 
 **Правило перегенерации.** После любого изменения `case.toml`, `domain.toml`, `skeleton.toml`, `llm/templates.toml`,
 `kit/enrich.py` или `kit/prompt.md` повторите `compose`: сборка сверяет хеши и останавливается с `BuildError`,

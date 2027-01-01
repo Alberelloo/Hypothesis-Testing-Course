@@ -482,8 +482,20 @@ def _close_figure(fig):
         pass
 
 
+def _table_html(obj):
+    """HTML таблицы для display_data (P1-08 §4.3): `border="1"` даёт сетку, `style="…"` снимается.
+
+    GitHub режет инлайновые стили; `border` — атрибут, без CSS. `index=False` — без служебного индекса.
+    """
+    return re.sub(r'\sstyle="[^"]*"', "", obj.to_html(index=False, border=1))
+
+
 def _display_data(obj):
-    """display(obj) → data вывода ноутбука: Figure → PNG, Markdown/HTML → свой MIME, прочее → text/plain."""
+    """display(obj) → data вывода ноутбука.
+
+    Figure → PNG, объект с `to_html` (DataFrame/Series) → `text/html` + `text/plain` (P1-08 §4.3),
+    `IPython.display.Markdown/HTML` → свой MIME, прочее → text/plain.
+    """
     if obj is None:
         return None
     cls = type(obj)
@@ -491,6 +503,9 @@ def _display_data(obj):
         data = {"image/png": _figure_png(obj), "text/plain": repr(obj)}
         _close_figure(obj)               # явный display не должен повториться сбором Gcf после ячейки
         return data
+    if hasattr(obj, "to_html") and callable(getattr(obj, "to_html")) and hasattr(obj, "to_string"):
+        # P1-08 §4.3: таблица — html (сетка, читается GitHub/nbconvert/Jupyter) + текстовый близнец
+        return {"text/html": _table_html(obj), "text/plain": obj.to_string(index=False)}
     try:
         from IPython.display import HTML, Markdown
     except Exception:                     # noqa: BLE001 — IPython нет: только text/plain
@@ -508,7 +523,9 @@ def exec_cell(ns, source, cell_id):
     Печать и результат — выводы ячейки; stderr уходит выводом `stderr` (как в ноутбуке), исключение — наверх.
     P1-07 §6: в `ns` инъецируется `display(obj)`; `display(Figure)` и фигуры matplotlib, оставшиеся открытыми
     после ячейки (Gcf, backend Agg), → `display_data {image/png, text/plain}`; `IPython.display.Markdown/HTML` →
-    `text/markdown | text/html`. Порядок выводов — порядок печати и display; без display выводы прежние
+    `text/markdown | text/html`. P1-08 §4.3: `display(DataFrame)` (объект с `to_html`) →
+    `display_data {text/html, text/plain}` — html с сеткой (`border="1"`), без `style="…"`, plain — `to_string`.
+    Порядок выводов — порядок печати и display; без display выводы прежние
     (stderr → stdout → execute_result), поэтому байты П2–П7 не меняются.
     """
     ns.setdefault("_CELL", {"id": None})["id"] = cell_id
@@ -780,15 +797,45 @@ def _split_solution(source, where=""):
     return [(h, part) for h, part in merged if part.strip()]
 
 
+def _rubric_actions(rubric_text, where=""):
+    """Рубрика 4×3 → список действий для тетради (P1-08 §4.2, В-1).
+
+    Берутся строки таблицы `| **критерий** | что нужно было сделать | … | … |`: столбцы 1–2; ячейка 2
+    режется по `<br>`, лидер `• `/`- ` снимается. H1 и вступление в тетрадь не попадают; колонки
+    «Что не нужно»/«Средне» не рендерятся. Нет таблицы критериев → BuildError.
+    """
+    rows = []
+    for line in str(rubric_text).split("\n"):
+        s = line.strip()
+        if not s.startswith("| **"):
+            continue
+        cells = [c.strip() for c in s.strip("|").split("|")]
+        if len(cells) < 2 or not cells[0]:
+            continue
+        items = []
+        for part in re.split(r"<br\s*/?>", cells[1], flags=re.I):
+            item = part.strip()
+            if item.startswith(("• ", "- ", "– ")):
+                item = item[2:].strip()
+            if item:
+                items.append(item)
+        if not items:
+            continue
+        rows.append(cells[0] + "\n\n" + "\n".join(f"- {item}" for item in items))
+    if not rows:
+        raise BuildError(f"{where + ': ' if where else ''}в рубрике нет таблицы критериев (P1-08 §4.2)")
+    return "\n\n".join(rows)
+
+
 def _assemble_v4(ctx, blocks):
-    """Ячейки practice-skeleton/4: «аналитик в ноутбуке» (P1-07 §3, I1).
+    """Ячейки practice-skeleton/4: «аналитик в ноутбуке» (P1-07 §3, P1-08 §4.2, I1).
 
     Четыре общих открывателя — brief → data → task → criteria (студент = они + поле решения).
     Дальше teacher-only: преамбула инструментов и реестра (jupyter.source_hidden), справочник и инструменты
     (method/tool), затем шаги-кейсы. Каждый шаг — блок:
 
-        discussion (постановка: text/<шаг>.md + <шаг>.task)
-        discussion (<details>Что проверяли: rubrics/<шаг>.md)
+        discussion (постановка = text/<шаг>.md целиком; абзацев `<шаг>.task` больше нет — P1-08 §4.1)
+        discussion (<details>Что нужно было сделать: rubrics/<шаг>.md → `_rubric_actions`, список действий)
         для каждой части k эталона (solution/<шаг>.py по `# %%`):
             discussion (заголовок части + <шаг>.n<k> из templates, если непусто)
             solution (код части, metadata.practice.part = k)
@@ -828,10 +875,10 @@ def _assemble_v4(ctx, blocks):
             elif kind == "case":
                 step = block["id"]
                 base = {"role": "discussion", "id": step}
-                task_llm = blocks.get(f"{step}.task", "").strip()
-                md(f"{text}\n\n{task_llm}".strip(), {**base, "title": block["title"]})
+                md(text, {**base, "title": block["title"]})      # P1-08 §4.1: без <шаг>.task
                 rubric_text = read(block["step"]["rubric"]).strip()
-                md(f'<details>\n<summary>Что проверяли</summary>\n\n{rubric_text}\n\n</details>', dict(base))
+                actions = _rubric_actions(rubric_text, where=step)
+                md(f'<details>\n<summary>Что нужно было сделать</summary>\n\n{actions}\n\n</details>', dict(base))
                 solution = _strip_docstring(read(block["step"]["solution"]))
                 parts = _split_solution(solution, where=f"solution/{step}.py")
                 # P1-07 I12: у каждой части эталона свой нарратив <шаг>.n<k> — число частей и число

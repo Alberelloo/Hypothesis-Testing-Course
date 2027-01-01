@@ -89,7 +89,10 @@ STEP_KEYS = frozenset(("type", "question", "compute", "visualize", "arrive", "in
                        "rubric", "solution", "check"))
 REQUIRES_KEYS = frozenset(("id", "metric", "lo", "hi"))
 MANAGED_DIRS = ("text", "solution", "check", "rubrics")
-CONTEXT_PARTS = ("task", "discussion")   # части шага, которые кейс вправе переписать
+# Части шага, которые кейс вправе переписать. /4 (P1-08 §4.1): только discussion — абзац `<шаг>.task`
+# в тетрадь не идёт; `n<k>` у /4 допустимы отдельно (validate.py). /2 и /3 (П2–П7) не меняем: у них task есть.
+CONTEXT_PARTS = ("discussion",)
+CONTEXT_PARTS_LEGACY = ("task", "discussion")
 
 SKELETON_DIR = ROOT / "practice-kit" / "skeletons"
 

@@ -905,12 +905,17 @@ class _Skeleton:
             elif not dot:
                 whole = "brief" if (self.v3 or self.v4) else "intro"
                 if b.get("kind") != whole:
+                    via = f"{bid}.discussion" + (f" или {bid}.n<k>" if self.v4 else f" или {bid}.task")
                     self.rep.error(self.toml, f"context_blocks: {ref!r} — целиком кейс переписывает только блок {whole}; "
-                                              f"шаг — как {ref}.task или {ref}.discussion; определения, формулы, условия "
+                                              f"шаг — как {via}; определения, формулы, условия "
                                               f"применимости и рубрики контекстом не бывают")
-            elif part not in S.CONTEXT_PARTS and not (self.v4 and re.fullmatch(r"n[1-9]\d*", part)):
-                self.rep.error(self.toml, f"context_blocks: {ref!r} — часть шага называется task или discussion "
-                                          f"(в /4 ещё n<k> — абзац перед частью k эталона, P1-07 §3)")
+            elif part not in (S.CONTEXT_PARTS if self.v4 else S.CONTEXT_PARTS_LEGACY) \
+                    and not (self.v4 and re.fullmatch(r"n[1-9]\d*", part)):
+                if self.v4:
+                    self.rep.error(self.toml, f"context_blocks: {ref!r} — часть шага называется discussion "
+                                              f"(в /4 ещё n<k> — абзац перед частью k эталона, P1-07 §3)")
+                else:
+                    self.rep.error(self.toml, f"context_blocks: {ref!r} — часть шага называется task или discussion")
             elif bid not in self.steps:
                 self.rep.error(self.toml, f"context_blocks: {ref!r} — у блока нет шага")
 

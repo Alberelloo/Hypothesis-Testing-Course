@@ -28,11 +28,11 @@ allowed_constants = ["0.001", "0.05", "0.95", "1", "2"]
 # Определения, формулы, условия применимости, машинные проверки и рубрики сюда не входят.
 context_blocks = [
     "I",
-    "L1.task", "L1.n1", "L1.n2", "L1.n3", "L1.n4", "L1.n5", "L1.discussion",
-    "A1.task", "A1.n1", "A1.n2", "A1.n3", "A1.n4", "A1.discussion",
-    "K1.task", "K1.n1", "K1.n2", "K1.n3", "K1.n4", "K1.n5", "K1.discussion",
-    "K2.task", "K2.n1", "K2.n2", "K2.n3", "K2.discussion",
-    "K3.task", "K3.n1", "K3.n2", "K3.n3", "K3.discussion",
+    "L1.n1", "L1.n2", "L1.n3", "L1.n4", "L1.n5", "L1.discussion",
+    "A1.n1", "A1.n2", "A1.n3", "A1.n4", "A1.discussion",
+    "K1.n1", "K1.n2", "K1.n3", "K1.n4", "K1.n5", "K1.discussion",
+    "K2.n1", "K2.n2", "K2.n3", "K2.discussion",
+    "K3.n1", "K3.n2", "K3.n3", "K3.discussion",
 ]
 
 # ---- требования к кейсу: коридоры — объявленные параметры дизайна, каждый со ссылкой на источник

@@ -130,10 +130,13 @@ def test_exec_cell_matplotlib_plot_gives_png_over_1200px():
 def test_exec_cell_display_order_and_mime_types():
     ns = {"__name__": "__main__"}
     source = ("from IPython.display import Markdown, HTML\n"
+              "import pandas as pd\n"
+              "df = pd.DataFrame({'метрика': ['доля'], 'A': ['22.18 %']})\n"
               'print("a")\n'
               'display(Markdown("**жирно**"))\n'
               'print("b")\n'
-              'display(HTML("<b>x</b>"))\n')
+              'display(HTML("<b>x</b>"))\n'
+              'display(df)\n')
     outs = B.exec_cell(ns, source, "cell-display")
     kinds = [(o["output_type"], o.get("name"), sorted((o.get("data") or {}).keys())) for o in outs]
     assert kinds == [
@@ -141,11 +144,17 @@ def test_exec_cell_display_order_and_mime_types():
         ("display_data", None, ["text/markdown"]),
         ("stream", "stdout", []),
         ("display_data", None, ["text/html"]),
+        ("display_data", None, ["text/html", "text/plain"]),
     ], kinds
     assert outs[0]["text"] == "a\n"
     assert outs[1]["data"]["text/markdown"] == "**жирно**"
     assert outs[2]["text"] == "b\n"
     assert outs[3]["data"]["text/html"] == "<b>x</b>"
+    # P1-08 §4.3: DataFrame → text/html (сетка, без style=) + text/plain (без индекса)
+    table = outs[4]["data"]
+    assert "<table" in table["text/html"] and "style=" not in table["text/html"], table["text/html"][:200]
+    assert 'border="1"' in table["text/html"]
+    assert "метрика" in table["text/plain"] and "22.18 %" in table["text/plain"]
 
 
 def test_exec_cell_plain_outputs_are_unchanged():
