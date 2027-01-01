@@ -170,8 +170,8 @@ def test_p106_cells_registry():
                 assert rec["sha256"] == rec["before_sha256"], (num, i, _cid(c))
         assert r["slideshow_after"] == 0
     assert sum(r["before_cells"] for r in REG["lectures"].values()) == 1625
-    assert sum(r["only_removed"] for r in REG["lectures"].values()) == 345  # L01-06: L01-04 344 + удалённая ячейка 27 (v3-01-tboot)
-    assert sum(r["after_cells"] for r in REG["lectures"].values()) == 1280  # L01-06: L01-04 1281 - 1 (70 ячеек l01)
+    assert sum(r["only_removed"] for r in REG["lectures"].values()) == 343  # L01-08: сплит [56] → +2 ячейки, −2 удалённых относительно базы
+    assert sum(r["after_cells"] for r in REG["lectures"].values()) == 1282  # L01-08: 70 + 2 ячейки split (72 ячейки l01)
     assert sum(r["slideshow_before"] for r in REG["lectures"].values()) == 587
     assert sum(r["slideshow_nononly"] for r in REG["lectures"].values()) == 244
 

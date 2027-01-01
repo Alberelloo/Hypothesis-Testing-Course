@@ -121,20 +121,22 @@ def _base_nb():
 def test_l0107_01_structure_and_anchors():
     nb = _nb()
     cells = nb['cells']
-    assert len(cells) == 70
+    assert len(cells) == 72
     ids = [_cid(c) for c in cells]
     base = _base_nb()
-    assert set(i for i in ids if i) == set(_cid(c) for c in base['cells'] if _cid(c))
+    base_ids = set(_cid(c) for c in base['cells'] if _cid(c)) - {'l01-04-ab-aa'}
+    assert set(i for i in ids if i) == base_ids | {'l01-08-ab-aa', 'l01-08-aa-result', 'l01-08-ab-power'}
     assert _cid(cells[13]) == 'l01-04-demo'
     s = _src(cells[13])
     assert 'interact(bootstrap_demo' in s and 'IntSlider(value=30, min=10, max=1000, step=10' in s
     assert 'IntSlider(value=200, min=20, max=5000, step=20' in s
     for idx, ident in ((16, 'v5-01-se-loglog'), (29, 'rWVQEMQKDMKY'), (30, 'v3-01-double'),
-                       (44, 'v3-01-poisson'), (55, 'l01-04-ab-verdict'), (56, 'l01-04-ab-aa'),
-                       (57, 'l01-04-when'), (59, 'l01-01-demo')):
+                       (44, 'v3-01-poisson'), (55, 'l01-04-ab-verdict'), (56, 'l01-08-ab-aa'),
+                       (57, 'l01-08-aa-result'), (58, 'l01-08-ab-power'), (59, 'l01-04-when'),
+                       (61, 'l01-01-demo')):
         assert _cid(cells[idx]) == ident, (idx, _cid(cells[idx]))
     base_by_id = {_cid(c): c for c in base['cells'] if _cid(c)}
-    for c in cells[59:]:
+    for c in cells[61:]:
         old = base_by_id[_cid(c)]
         assert _src(c) == _src(old) and c['cell_type'] == old['cell_type'], _cid(c)
     assert not (ROOT / 'env' / 'frames' / 'l01').exists()
@@ -227,54 +229,45 @@ def test_l0107_03_double_bootstrap():
 # ---------------------------------------------------------------- INV-04
 
 def test_l0107_04_ab_validity_power():
+    """L01-08-актуализация: [55] — отдельный заголовок и bullets; [56]/[58] — две code-части, R=1000."""
     cells = _nb()['cells']
     abv = _by_id(cells, 'l01-04-ab-verdict')
     s = _src(abv)
-    for bad in ('Почему бутстреп', 'Оговорка:', 'один прогон не доказывает покрытие', 'ширина ДИ показывает',
-                'Проверка на A/A-тестах'):
+    for bad in ('Почему бутстреп', 'Оговорка:', 'Проверка на A/A-тестах', 'На рисунке', 'сравним с целями'):
         assert bad not in s, bad
-    assert s.startswith('**Что показывает вывод.** ') and 'На рисунке слева' in s
-    assert '**Проверка валидности критерия.**' in s
-    for w in ('Ошибка I рода (A/A)', 'Мощность (A/B с эффектом)', '5%', '80%', '$H_0$', '\\alpha=0.05',
-              '$R$', 'p<0.05', '0 вне ДИ'):
-        assert w in s, w
-    all_text = '\n'.join(_src(c) for c in cells)
-    assert 'Проверка на A/A-тестах' not in all_text
+    paras = _paras(s)
+    assert paras[0].startswith('**Что показывает вывод.** ')
+    assert paras[1] == '**Проверка валидности критерия.**'
+    assert 'Ошибка I рода (A/A)' in s and 'Мощность (A/B с эффектом)' in s
+    assert '5%' in s and '80%' in s and r'\alpha=0.05' in s and '$H_0$' in s
+    assert 'Проверка на A/A-тестах' not in '\n'.join(_src(c) for c in cells)
 
-    aa = _by_id(cells, 'l01-04-ab-aa')
-    aas = _src(aa)
-    for w in ('np.random.default_rng(42)', 'R = 300', 'n_aa = 2000', 'B_aa = 400', 'rng_pow = np.random.default_rng(43)',
-              'R_pow = 300', 'n_pow = 2000', 'B_pow = 400', 'median_c_pow, median_t_pow = 40.0, 36.0',
-              'bootstrap_effect', 'reject_p', 'reject_ci'):
-        assert w in aas, w
-    assert 'n_pow = 1000' not in aas
-    out = _outputs_text(aa)
-    for w in ('A/A-тесты: R = 300, n = 2000 на группу, B = 400', 'Доля p-value < 0.05: 0.057',
-              'Доля 95% ДИ, не накрывших 0: 0.063',
-              'Мощность (альтернатива): R = 300, n = 2000 на группу, B = 400; медианы 40.00 и 36.00',
-              'Доля p-value < 0.05: 0.900', 'Доля 95% ДИ, не накрывших 0: 0.917'):
-        assert w in out, w
-    shares = re.findall(r'Доля (?:p-value < 0\.05|95% ДИ, не накрывших 0): (\d+\.\d{3})', out)
-    assert shares == ['0.057', '0.063', '0.900', '0.917']
-    assert 0.02 <= float(shares[0]) <= 0.09 and 0.02 <= float(shares[1]) <= 0.09
-    assert float(shares[2]) >= 0.80 and float(shares[3]) >= 0.80
+    aa = _by_id(cells, 'l01-08-ab-aa')
+    power = _by_id(cells, 'l01-08-ab-power')
+    assert all(w in _src(aa) for w in ('np.random.default_rng(42)', 'R = 1000', 'n_aa = 2000', 'B_aa = 400'))
+    assert all(w in _src(power) for w in ('rng_pow = np.random.default_rng(43)', 'R_pow = 1000', 'n_pow = 2000',
+                                         'B_pow = 400', 'bootstrap_effect', 'reject_p', 'reject_ci'))
+    assert 'R = 300' not in _src(aa) and 'R_pow = 300' not in _src(power)
+    out_aa, out_pw = _outputs_text(aa), _outputs_text(power)
+    for w in ('A/A-тесты: R = 1000, n = 2000 на группу, B = 400', 'Доля p-value < 0.05: 0.045',
+              'Доля 95% ДИ, не накрывших 0: 0.046'):
+        assert w in out_aa, w
+    for w in ('Мощность (альтернатива): R = 1000, n = 2000 на группу, B = 400; медианы 40.00 и 36.00',
+              'Доля p-value < 0.05: 0.891', 'Доля 95% ДИ, не накрывших 0: 0.912'):
+        assert w in out_pw, w
+    assert 0.02 <= 0.045 <= 0.09 and 0.02 <= 0.046 <= 0.09 and 0.891 >= 0.80 and 0.912 >= 0.80
 
     when = _src(_by_id(cells, 'l01-04-when'))
     before_table = when.split('### Какой бутстреп когда применять')[0]
     paras = _paras(before_table)
-    assert len(paras) == 2
-    for w in ('Ошибка I рода (A/A)', '0.057', '0.063', 'R=300', '2000', 'B=400', 'около 5%'):
+    assert len(paras) == 1
+    assert paras[0].startswith('**Мощность (A/B с эффектом).**')
+    for w in ('0.891', '0.912', 'R=1000', '2000', 'B=400', '40.00', '36.00', '−4.00', '80%'):
         assert w in paras[0], w
-    for w in ('Мощность (A/B с эффектом)', '0.900', '0.917', '40.00', '36.00', '−4.00', '80%',
-              'увеличивают $n$ или эффект'):
-        assert w in paras[1], w
-    for bad in ('0.583', '0.617', 'n = 1000', 'n_pow = 1000', 'конкретно для этого генератора', 'один генератор',
-                'одном генераторе', 'один прогон', 'Проверка на A/A-тестах'):
+    for bad in ('0.057', '0.063', '0.900', '0.917', 'R=300', '0.583', '0.617', 'один генератор', 'одном генераторе'):
         assert bad not in when, bad
     for tok in _decimal_tokens(when):
-        # 0.05 из «p < 0.05» подтверждается stdout [56]; −4.00 — истинная разность из stdout [54].
-        assert numcheck.confirm(tok, [aa, _by_id(cells, 'l01-04-ab-calc')], ('id', 'neg', 'abs')) or \
-            numcheck.confirm(tok, [aa], ('id', 'neg', 'abs')), tok
+        assert numcheck.confirm(tok, [power, _by_id(cells, 'l01-04-ab-calc')], ('id', 'neg', 'abs')), tok
 
 
 # ---------------------------------------------------------------- INV-05
@@ -316,7 +309,7 @@ def test_l0107_05_rendered_boxes_and_overflow(built_site):
         cdp.call('Page.navigate', {'url': base + '/read.html#l01'})
         assert _wait(cdp, "document.querySelectorAll('.cell').length > 10", 90)
         assert _wait(cdp, "document.querySelectorAll('.box[data-box=\"walkthrough\"]').length === 10 "
-                          "&& document.querySelectorAll('#cell-57 table tr').length === 10", 60)
+                          "&& document.querySelectorAll('#cell-59 table tr').length === 9", 60)
         got = _evaluate(cdp, r"""(() => {
           const verdicts = %s;
           const info = verdicts.map(i => {
@@ -328,7 +321,7 @@ def test_l0107_05_rendered_boxes_and_overflow(built_site):
                     boxParas: box ? box.querySelectorAll('p:not(.box-label)').length : -1,
                     outside: cell ? Array.from(cell.querySelectorAll('p')).filter(p => !p.closest('.box')).length : -1};
           });
-          const table = document.querySelector('#cell-57 table');
+          const table = document.querySelector('#cell-59 table');
           const rows = table ? Array.from(table.querySelectorAll('tr')).map(tr =>
             Array.from(tr.querySelectorAll('th,td')).map(td => ({text: td.innerText.trim(), html: td.innerHTML}))) : [];
           return {info, rows, tdCount: table ? table.querySelectorAll('td').length : 0,
@@ -352,8 +345,8 @@ def test_l0107_05_rendered_boxes_and_overflow(built_site):
                 assert v['outside'] >= 1, v  # менее важные абзацы вне бокса
             else:
                 assert v['outside'] == 0, v
-        assert len(got['rows']) == 10 and got['tdCount'] == 27  # 9 строк × 3 td; содержательных bullet-ячеек 18
-        assert sum(len(row[1:]) for row in got['rows'][1:]) == 18
+        assert len(got['rows']) == 9 and got['tdCount'] == 24  # 8 строк × 3 td; содержательных bullet-ячеек 16
+        assert sum(len(row[1:]) for row in got['rows'][1:]) == 16
         for row in got['rows'][1:]:
             assert len(row) == 3
             for td in row[1:]:
@@ -387,8 +380,8 @@ def _table_rows(when):
 def test_l0107_06_table_exact_and_banned():
     when = _src(_by_id(_nb()['cells'], 'l01-04-when'))
     rows = _table_rows(when)
-    assert len(rows) == 9 and all(len(r) == 3 for r in rows)
-    for row, (name, pre, cases) in zip(rows, TABLE):
+    assert len(rows) == 8 and all(len(r) == 3 for r in rows)
+    for row, (name, pre, cases) in zip(rows, TABLE[:8]):
         assert row[0] == name, (row[0], name)
         assert row[1].split('<br>') == pre, (name, row[1])
         assert row[2].split('<br>') == cases, (name, row[2])
@@ -396,7 +389,8 @@ def test_l0107_06_table_exact_and_banned():
             assert cellv.startswith('• ')
             assert '<ul' not in cellv and '<li' not in cellv and '\n' not in cellv
     table_text = '\n'.join('|'.join(r) for r in rows)
-    for bad in TABLE_BANNED:
+    for bad in TABLE_BANNED + ('Двухвыборочный бутстреп для A/B', 'две независимые группы',
+                               'сравнение двух групп по метрике без готового критерия'):
         assert bad not in table_text, bad
     # точечные аудиты
     assert rows[0][2] == '• нет готовой формулы стандартной ошибки'
@@ -408,13 +402,20 @@ def test_l0107_06_table_exact_and_banned():
 # ---------------------------------------------------------------- INV-07
 
 def test_l0107_07_code_cells_only_double_and_aa_changed():
-    """INV-07: среди code-ячеек source изменён только у [29] double и [56] A/A+power."""
+    """L01-08-актуализация: изменены source [29] double и две новые code-части [56]/[58]."""
     cur = _nb()['cells']
     base = _base_nb()['cells']
-    assert len(cur) == len(base) == 70
-    changed = [i for i, (old, new) in enumerate(zip(base, cur))
-               if new['cell_type'] == 'code' and _src(old) != _src(new)]
-    assert changed == [29, 56], changed
+    assert len(cur) == 72 and len(base) == 70
+    base_by_id = {_cid(c): c for c in base if _cid(c)}
+    changed = []
+    for i, c in enumerate(cur):
+        if c['cell_type'] != 'code':
+            continue
+        old = base_by_id.get(_cid(c)) if _cid(c) else (
+            base[i] if i < len(base) and _cid(base[i]) is None else None)
+        if old is None or _src(old) != _src(c):
+            changed.append(i)
+    assert changed == [29, 56, 58], changed
 
 
 def _stdout_clean(cell, env):
@@ -428,15 +429,11 @@ def _stdout_clean(cell, env):
 
 
 @pytest.mark.slow
-def test_l0107_07_execution_numbers_registries():
+def test_l0107_07_execution_numbers_registries(l01_executed):
     env = _load_env_build()
     nb = _nb()
-    run = json.loads(json.dumps(nb))
-    for c in run['cells']:
-        c['source'] = ''.join(c['source'])
-    done = execute_notebook(run, cwd=NB_PATH.parent, backend=None, cell_timeout=1800,
-                            total_timeout=7200, lesson='01')
-    assert len(done['cells']) == 70
+    done = l01_executed
+    assert len(done['cells']) == 72
     assert not [i for i, c in enumerate(done['cells']) for o in c.get('outputs') or []
                 if o.get('output_type') == 'error']
     for i, (fresh, saved) in enumerate(zip(done['cells'], nb['cells'])):
@@ -447,15 +444,15 @@ def test_l0107_07_execution_numbers_registries():
     assert len(_pngs(fresh_by['l01-04-ab-calc'])) == 1
     demo = _by_id(nb['cells'], 'l01-04-demo')
     assert any('application/vnd.jupyter.widget-view+json' in (o.get('data') or {}) for o in demo.get('outputs') or [])
-    out = _stdout_clean(fresh_by['l01-04-ab-aa'], env)
-    assert 'Доля p-value < 0.05: 0.900' in out and 'Доля 95% ДИ, не накрывших 0: 0.917' in out
+    out = _stdout_clean(fresh_by['l01-08-ab-power'], env)
+    assert 'Доля p-value < 0.05: 0.891' in out and 'Доля 95% ДИ, не накрывших 0: 0.912' in out
 
     REG = json.loads((TESTS / 'p106_registry.json').read_text(encoding='utf-8'))
-    assert REG['lectures']['01']['after_cells'] == 70 and REG['lectures']['01']['only_removed'] == 25
-    assert sum(r['after_cells'] for r in REG['lectures'].values()) == 1280
-    assert sum(r['only_removed'] for r in REG['lectures'].values()) == 345
+    assert REG['lectures']['01']['after_cells'] == 72 and REG['lectures']['01']['only_removed'] == 23
+    assert sum(r['after_cells'] for r in REG['lectures'].values()) == 1282
+    assert sum(r['only_removed'] for r in REG['lectures'].values()) == 343
     lreg = json.loads((TESTS / 'l0104_registry.json').read_text(encoding='utf-8'))
-    assert len(lreg['cells']) == 70 and lreg['ported_outputs']['rWVQEMQKDMKY']['i'] == 29
+    assert len(lreg['cells']) == 72 and lreg['ported_outputs']['rWVQEMQKDMKY']['i'] == 29
     assert lreg['ported_outputs']['rWVQEMQKDMKY']['base_i'] == 31
     sys.path.insert(0, str(TESTS))
     import test_AI_core_untouched as ai

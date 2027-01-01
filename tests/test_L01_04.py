@@ -32,7 +32,7 @@ OLD_IDS = [
     'l01-01-cluster-code', 'l01-01-cluster-text', 'l01-01-cluster-verdict', 'l01-01-demo', 'l01-01-demo-data',
     'l01-01-demo-goals', 'l01-01-demo-load', 'l01-01-demo-q1', 'l01-01-demo-q2', 'l01-01-demo-q3',
     'l01-01-demo-q4', 'l01-01-demo-q5', 'l01-01-demo-story', 'l01-01-imports', 'l01-01-why',
-    'l01-04-ab-aa', 'l01-04-ab-calc', 'l01-04-ab-text', 'l01-04-ab-verdict', 'l01-04-demo',
+    'l01-08-ab-aa', 'l01-08-aa-result', 'l01-08-ab-power', 'l01-04-ab-calc', 'l01-04-ab-text', 'l01-04-ab-verdict', 'l01-04-demo',
     'l01-04-naive-limits', 'l01-04-plots-intro', 'l01-04-when', 'l01-04-wild-coverage',
     'l01-04-wild-coverage-verdict', 'l01-04-wild-verdict', 'l01-sources', 'lExc3hfhfP7J', 'rWVQEMQKDMKY',
     'sMhHp7OSHyG4', 'uPv5zbq-DLwI', 'v3-01-double', 'v3-01-poisson', 'v3-01-regboot', 'v5-01-se-loglog',
@@ -88,7 +88,7 @@ def _decimal_tokens(text):
 def test_l0104_01_structure_and_anchors():
     nb = _nb()
     cells = nb['cells']
-    assert len(cells) == 70
+    assert len(cells) == 72
     assert _cid(cells[13]) == 'l01-04-demo'
     demo_src = _src(cells[13])
     assert 'interact(bootstrap_demo' in demo_src
@@ -102,12 +102,16 @@ def test_l0104_01_structure_and_anchors():
     assert _cid(cells[52]) == 'l01-01-block-verdict'
     assert _src(cells[53]).lstrip().startswith('### Бутстреп в A/B-тесте')
     assert _cid(cells[55]) == 'l01-04-ab-verdict'
-    assert _cid(cells[59]) == 'l01-01-demo'
+    assert _cid(cells[56]) == 'l01-08-ab-aa'
+    assert _cid(cells[57]) == 'l01-08-aa-result'
+    assert _cid(cells[58]) == 'l01-08-ab-power'
+    assert _cid(cells[59]) == 'l01-04-when'
+    assert _cid(cells[61]) == 'l01-01-demo'
     assert 'v3-01-tboot' not in [_cid(c) for c in cells]
     ids = [_cid(c) for c in cells]
     assert set(i for i in ids if i) == set(OLD_IDS)
-    for ident in ('l01-04-ab-calc', 'l01-04-ab-aa'):
-        assert _by_id(cells, ident)['metadata']['lecture']['code'] == 'hide'
+    for ident in ('l01-04-ab-calc', 'l01-08-ab-aa', 'l01-08-ab-power'):
+        assert _by_id(cells, ident)['metadata']['lecture']['code'] == 'show'
     all_text = '\n'.join(_src(c) for c in cells)
     assert 'Как читать графики' not in all_text
     assert 'Проверим первый пункт' not in all_text
@@ -127,7 +131,7 @@ def test_l0104_02_imports_and_ab_case_numbers():
         assert bad not in all_text, bad
 
     ab_calc = _by_id(cells, 'l01-04-ab-calc')
-    ab_aa = _by_id(cells, 'l01-04-ab-aa')
+    ab_aa = _by_id(cells, 'l01-08-ab-aa')
     cs = _src(ab_calc)
     for w in ('20000', '40.0', '36.0', '0.8', 'np.median', 'lognormal', 'get_percentile_ci', 'B = 5000'):
         assert w in cs, w
@@ -148,8 +152,8 @@ def test_l0104_02_imports_and_ab_case_numbers():
 
     av = _src(_by_id(cells, 'l01-04-ab-verdict'))
     assert av.startswith('**Что показывает вывод.** ')
-    # L01-07: абзацы «Почему бутстреп»/«Оговорка» удалены заказчиком; остаются график и валидность.
-    assert 'слева' in av and 'справа' in av
+    # L01-08: «На рисунке…», «Почему бутстреп», «Оговорка» удалены; остаются box и валидность.
+    assert 'На рисунке' not in av
     assert 'Проверка валидности критерия.' in av
     for bad in ('115.5', '40.3', '60.9', '184.4', '-14.3', '39.7', '16.6'):
         assert bad not in av, bad
@@ -157,8 +161,8 @@ def test_l0104_02_imports_and_ab_case_numbers():
         assert numcheck.confirm(tok, [ab_calc, ab_aa], ('id', 'neg', 'abs')), tok
 
     out_aa = _outputs_text(ab_aa)
-    assert 'A/A-тесты: R = 300, n = 2000 на группу, B = 400' in out_aa
-    assert 'Доля p-value < 0.05: 0.057' in out_aa and 'Доля 95% ДИ, не накрывших 0: 0.063' in out_aa
+    assert 'A/A-тесты: R = 1000, n = 2000 на группу, B = 400' in out_aa
+    assert 'Доля p-value < 0.05: 0.045' in out_aa and 'Доля 95% ДИ, не накрывших 0: 0.046' in out_aa
 
 
 def test_l0104_03_didactic_residual_ban_and_demo_bytes():
@@ -208,17 +212,13 @@ def _stdout_clean(cell, env):
 
 
 @pytest.mark.slow
-def test_l0104_07_execution_and_rebased_guards():
+def test_l0104_07_execution_and_rebased_guards(l01_executed):
     env = _load_env_build()
     nb = _nb()
-    run = json.loads(json.dumps(nb))
-    for c in run['cells']:
-        c['source'] = ''.join(c['source'])
-    done = execute_notebook(run, cwd=NB_PATH.parent, backend=None, cell_timeout=1800,
-                            total_timeout=7200, lesson='01')
-    assert len(done['cells']) == 70
+    done = l01_executed
+    assert len(done['cells']) == 72
     fresh = {_cid(c): c for c in done['cells']}
-    for ident in ('l01-04-ab-calc', 'l01-04-ab-aa'):
+    for ident in ('l01-04-ab-calc', 'l01-08-ab-aa', 'l01-08-ab-power'):
         assert not [o for o in fresh[ident].get('outputs') or [] if o.get('output_type') == 'error'], ident
         assert _stdout_clean(fresh[ident], env) == _stdout_clean(_by_id(nb['cells'], ident), env), ident
     for ident in ('rWVQEMQKDMKY',):
@@ -229,15 +229,15 @@ def test_l0104_07_execution_and_rebased_guards():
                for o in demo.get('outputs') or [])
 
     REG = json.loads((TESTS / 'p106_registry.json').read_text(encoding='utf-8'))
-    assert REG['lectures']['01']['after_cells'] == 70
-    assert REG['lectures']['01']['only_removed'] == 25
-    assert sum(r['after_cells'] for r in REG['lectures'].values()) == 1280
-    assert sum(r['only_removed'] for r in REG['lectures'].values()) == 345
+    assert REG['lectures']['01']['after_cells'] == 72
+    assert REG['lectures']['01']['only_removed'] == 23
+    assert sum(r['after_cells'] for r in REG['lectures'].values()) == 1282
+    assert sum(r['only_removed'] for r in REG['lectures'].values()) == 343
     p106_src = (TESTS / 'test_P1_06.py').read_text(encoding='utf-8')
-    assert '== 345' in p106_src and '== 1280' in p106_src
+    assert '== 343' in p106_src and '== 1282' in p106_src
 
     reg = json.loads((TESTS / 'l0104_registry.json').read_text(encoding='utf-8'))
-    assert reg['lesson'] == '01' and len(reg['cells']) == 70
+    assert reg['lesson'] == '01' and len(reg['cells']) == 72
     import test_P1_06 as p106
     po = reg['ported_outputs']
     assert set(po) == {'rWVQEMQKDMKY'}

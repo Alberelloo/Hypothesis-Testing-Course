@@ -82,11 +82,11 @@ def _base_nb():
 def test_l0106_01_structure_and_anchors():
     nb = _nb()
     cells = nb['cells']
-    assert len(cells) == 70
+    assert len(cells) == 72
     ids = [_cid(c) for c in cells]
-    assert 'v3-01-tboot' not in ids
-    base_ids = {_cid(c) for c in _base_nb()['cells'] if _cid(c) and _cid(c) != 'v3-01-tboot'}
-    assert set(i for i in ids if i) == base_ids
+    assert 'v3-01-tboot' not in ids and 'l01-04-ab-aa' not in ids
+    base_ids = {_cid(c) for c in _base_nb()['cells'] if _cid(c) and _cid(c) not in ('v3-01-tboot', 'l01-04-ab-aa')}
+    assert set(i for i in ids if i) == base_ids | {'l01-08-ab-aa', 'l01-08-aa-result', 'l01-08-ab-power'}
     assert _cid(cells[13]) == 'l01-04-demo'
     s = _src(cells[13])
     assert 'interact(bootstrap_demo' in s
@@ -101,21 +101,25 @@ def test_l0106_01_structure_and_anchors():
     assert _cid(cells[53]) == 'l01-04-ab-text'
     assert _src(cells[53]).lstrip().startswith('### Бутстреп в A/B-тесте')
     assert _cid(cells[55]) == 'l01-04-ab-verdict'
-    assert _cid(cells[59]) == 'l01-01-demo'
+    assert _cid(cells[56]) == 'l01-08-ab-aa'
+    assert _cid(cells[57]) == 'l01-08-aa-result'
+    assert _cid(cells[58]) == 'l01-08-ab-power'
+    assert _cid(cells[59]) == 'l01-04-when'
+    assert _cid(cells[61]) == 'l01-01-demo'
     # мини-демо [59]–[69] побайтно равно 7761de99 по source/id/type
     base = _base_nb()
     base_by_id = {_cid(c): c for c in base['cells'] if _cid(c)}
-    for c in cells[59:]:
+    for c in cells[61:]:
         old = base_by_id[_cid(c)]
         assert _src(c) == _src(old), _cid(c)
         assert c['cell_type'] == old['cell_type'], _cid(c)
     # реестры: 70 записей
     p106 = json.loads((TESTS / 'p106_registry.json').read_text(encoding='utf-8'))
     l104 = json.loads((TESTS / 'l0104_registry.json').read_text(encoding='utf-8'))
-    assert p106['lectures']['01']['after_cells'] == 70
-    assert len(p106['lectures']['01']['cells']) == 70
-    assert p106['lectures']['01']['only_removed'] == 25
-    assert len(l104['cells']) == 70
+    assert p106['lectures']['01']['after_cells'] == 72
+    assert len(p106['lectures']['01']['cells']) == 72
+    assert p106['lectures']['01']['only_removed'] == 23
+    assert len(l104['cells']) == 72
 
 
 # ---------------------------------------------------------------- INV-02
@@ -295,7 +299,7 @@ def test_l0106_03_legacy_l0104_t_paired_wild_guards():
 
 def _nested_alg_ok(src, needles):
     lines = src.split('\n')
-    steps = [ln for ln in lines if re.match(r'^\d+\. ', ln)]
+    steps = [ln for ln in lines if re.match(r'^\s*\d+\. ', ln)]
     nested = [ln for ln in lines if re.match(r'^\s{3,}[-*] ', ln)]
     assert len(steps) >= 3, steps
     assert len(nested) >= 2, nested
@@ -325,41 +329,35 @@ def test_l0106_04_poisson_algorithms_ab_power_table():
                    ('T', 'l', 'K', 's_{b', 'возвращением', 'обрезать', '\\hat{S}^*'))
     ab_text = _src(_by_id(cells, 'l01-04-ab-text'))
     _nested_alg_ok(ab_text, ('X^C', 'X^T', 'n_C', 'n_T', '\\hat{\\Delta}^*_b', 'перцентильн', 'независимо'))
-    assert '**P-value при верной $H_0$.**' in ab_text and 'X_C^0' in ab_text
+    assert '- **p-value**' in ab_text and 'X_C^0' in ab_text and 'P-value при верной' not in ab_text
 
     abv = _src(_by_id(cells, 'l01-04-ab-verdict'))
     assert abv.startswith('**Что показывает вывод.** ')
-    assert 'Как читать графики' not in abv
-    assert _paras(abv)[1].startswith('На рисунке слева')
+    assert 'Как читать графики' not in abv and 'На рисунке' not in abv
+    assert _paras(abv)[1] == '**Проверка валидности критерия.**'
 
-    aa = _by_id(cells, 'l01-04-ab-aa')
-    aas = _src(aa)
-    for w in ('np.random.default_rng(43)', 'R_pow = 300', 'n_pow = 2000', 'B_pow = 400', 'lognormal',
-              'bootstrap_effect', 'reject_p', 'reject_ci'):
-        assert w in aas, w
-    assert 'n_pow = 1000' not in aas
-    out = _outputs_text(aa)
-    for w in ('A/A-тесты: R = 300, n = 2000 на группу, B = 400', 'Доля p-value < 0.05: 0.057',
-              'Доля 95% ДИ, не накрывших 0: 0.063', 'Мощность (альтернатива): R = 300, n = 2000 на группу, B = 400; медианы 40.00 и 36.00'):
-        assert w in out, w
-    shares = re.findall(r'Доля (?:p-value < 0\.05|95% ДИ, не накрывших 0): (\d+\.\d{3})', out)
-    assert shares == ['0.057', '0.063', '0.900', '0.917'], shares
-
-    # L01-07 §10.2: [55] удалил «Почему бутстреп»/«Оговорка» и получил блок валидности.
-    for bad in ('Почему бутстреп', 'Оговорка:', 'Проверка на A/A-тестах'):
-        assert bad not in _src(_by_id(cells, 'l01-04-ab-verdict')), bad
-    assert 'Проверка валидности критерия.' in _src(_by_id(cells, 'l01-04-ab-verdict'))
+    aa = _by_id(cells, 'l01-08-ab-aa')
+    power = _by_id(cells, 'l01-08-ab-power')
+    for w in ('rng = np.random.default_rng(42)', 'R = 1000', 'n_aa = 2000', 'B_aa = 400', 'fp_p', 'fp_ci'):
+        assert w in _src(aa), w
+    for w in ('rng_pow = np.random.default_rng(43)', 'R_pow = 1000', 'n_pow = 2000', 'B_pow = 400',
+              'lognormal', 'bootstrap_effect', 'reject_p', 'reject_ci'):
+        assert w in _src(power), w
+    out_aa, out_pw = _outputs_text(aa), _outputs_text(power)
+    for w in ('A/A-тесты: R = 1000, n = 2000 на группу, B = 400', 'Доля p-value < 0.05: 0.045',
+              'Доля 95% ДИ, не накрывших 0: 0.046'):
+        assert w in out_aa, w
+    for w in ('Мощность (альтернатива): R = 1000, n = 2000 на группу, B = 400; медианы 40.00 и 36.00',
+              'Доля p-value < 0.05: 0.891', 'Доля 95% ДИ, не накрывших 0: 0.912'):
+        assert w in out_pw, w
 
     when = _src(_by_id(cells, 'l01-04-when'))
-    assert when.startswith('**Ошибка I рода (A/A).**')
-    for w in ('0.057', '0.063', '0.900', '0.917', 'R=300', '2000', 'B=400', '40.00', '36.00', '−4.00',
-              '80%', 'около 5%', 'увеличивают $n$ или эффект'):
+    assert when.startswith('**Мощность (A/B с эффектом).**')
+    for w in ('0.891', '0.912', 'R=1000', '2000', 'B=400', '40.00', '36.00', '−4.00', '80%'):
         assert w in when, w
-    for bad in ('0.583', '0.617', 'n = 1000', 'n_pow = 1000', 'конкретно для этого генератора', 'один генератор',
+    for bad in ('0.057', '0.063', '0.900', '0.917', 'R=300', '0.583', '0.617', 'один генератор',
                 'одном генераторе', 'один прогон'):
         assert bad not in when, bad
-    assert when.index('### Какой бутстреп когда применять') > when.index('Мощность (A/B с эффектом)')
-    # таблица
     lines = when.split('\n')
     assert '| Метод | Предпосылки | Случаи применения |' in lines
     start = lines.index('| Метод | Предпосылки | Случаи применения |')
@@ -369,12 +367,12 @@ def test_l0106_04_poisson_algorithms_ab_power_table():
         if not ln.startswith('|'):
             break
         rows.append([x.strip() for x in ln.strip().strip('|').split('|')])
-    assert len(rows) == 9
+    assert len(rows) == 8
     assert all(len(r) == 3 for r in rows)
     assert rows[0][0] == 'Наивный бутстреп'
-    assert '(перцентильный' not in when
+    assert '(перцентильный' not in when and 'Двухвыборочный бутстреп для A/B' not in when
     names = ['Наивный бутстреп', 'Бутстреп t-статистики', 'Двойной бутстреп', 'Парный бутстреп', 'Дикий бутстреп',
-             'Пуассоновский бутстреп', 'Кластерный бутстреп', 'Блочный бутстреп', 'Двухвыборочный бутстреп для A/B']
+             'Пуассоновский бутстреп', 'Кластерный бутстреп', 'Блочный бутстреп']
     for r, name in zip(rows, names):
         assert r[0] == name, (r[0], name)
         for cellv in r[1:]:
@@ -395,13 +393,13 @@ def test_l0106_04_legacy_l0104_ab_text_guards():
     for bad in ('Что учесть', 'Ситуация | Метод'):
         assert bad not in all_text, bad
     s = _src(_by_id(cells, 'l01-04-ab-text'))
-    assert '**Алгоритм.**' in s and 'P-value при верной $H_0$' in s
-    for n in range(1, 5):
-        assert f'\n{n}. ' in s, n
+    assert '**Как считаем:**' in s and '- **Эффект и доверительный интервал**' in s and '- **p-value**' in s
+    assert '**Алгоритм.**' not in s and 'P-value при верной' not in s
+    assert len(re.findall(r'^\s+\d+\. ', s, re.M)) == 7
     ab_calc = _by_id(cells, 'l01-04-ab-calc')
     for tok in _decimal_tokens(s):
         assert numcheck.confirm(tok, [ab_calc], ('id', 'neg', 'abs')), tok
-    aas = _src(_by_id(cells, 'l01-04-ab-aa'))
+    aas = _src(_by_id(cells, 'l01-08-ab-aa')) + _src(_by_id(cells, 'l01-08-ab-power'))
     assert 'tqdm' not in aas
 
 
@@ -427,7 +425,7 @@ def test_l0106_05_verdict_boxes_structural():
         assert sum(1 for p in paras if p.startswith('**Что показывает вывод')) == 1, idx
         for p in paras[1:]:
             assert not p.startswith('**Что показывает вывод'), (idx, p[:60])
-        if idx in (30, 40, 44, 48, 52, 55):
+        if idx in (30, 44, 55):
             assert len(paras) >= 2, idx
     all_text = '\n'.join(_src(c) for c in cells if c['cell_type'] == 'markdown')
     for bad in ('class="box"', 'data-box', '<div', '<aside', '<style', 'style='):
@@ -454,7 +452,7 @@ def test_l0106_05_rendered_boxes_and_table(built_site):
         cdp.call('Page.navigate', {'url': base + '/read.html#l01'})
         assert _wait(cdp, "document.querySelectorAll('.cell').length > 10", 90)
         assert _wait(cdp, "document.querySelectorAll('.box[data-box=\"walkthrough\"]').length === 10 "
-                          "&& document.querySelectorAll('#cell-57 table tr').length === 10", 60)
+                          "&& document.querySelectorAll('#cell-59 table tr').length === 9", 60)
         got = _evaluate(cdp, r"""(() => {
           const verdicts = %s;
           const verdictInfo = verdicts.map(i => {
@@ -467,7 +465,7 @@ def test_l0106_05_rendered_boxes_and_table(built_site):
                     label: box && box.querySelector('.box-label') ? box.querySelector('.box-label').textContent.trim() : null,
                     boxParas, outside};
           });
-          const table = document.querySelector('#cell-57 table');
+          const table = document.querySelector('#cell-59 table');
           const rows = table ? Array.from(table.querySelectorAll('tr')).map(tr =>
             Array.from(tr.querySelectorAll('th,td')).map(td => ({text: td.innerText.trim(), html: td.innerHTML}))) : [];
           return {verdicts: verdictInfo, rows,
@@ -485,7 +483,7 @@ def test_l0106_05_rendered_boxes_and_table(built_site):
             assert v['outside'] >= 1, v  # менее важные абзацы остаются вне бокса
         else:
             assert v['outside'] == 0, v
-    assert len(got['rows']) == 10
+    assert len(got['rows']) == 9
     for row in got['rows'][1:]:
         assert len(row) == 3, row
         for td in row[1:]:
@@ -629,7 +627,7 @@ def test_l0106_06_built_site_and_headless(built_site):
     assert 'slides 503' in built_site.proc.stdout
     data_dir = built_site.out / 'env' / 'data'
     d = json.loads((data_dir / 'l01.json').read_text(encoding='utf-8'))
-    assert len(d['cells']) == 70 and len(d['slides']) == 21
+    assert len(d['cells']) == 72 and len(d['slides']) == 21
     assert not any('frames' in c for c in d['cells'])
     demo = next(c for c in d['cells'] if c['id'] == 'l01-04-demo')
     assert any('application/vnd.jupyter.widget-view+json' in (o.get('data') or {}) for o in demo['outputs'])
@@ -654,7 +652,7 @@ def test_l0106_06_built_site_and_headless(built_site):
             boxes: document.querySelectorAll('.box[data-box="walkthrough"]').length,
             bodyHasKak: document.body.innerText.includes('Как читать графики'),
             katexOverflow: Array.from(document.querySelectorAll('.katex-display')).filter(e => e.scrollWidth > e.clientWidth + 1).length,
-            tables: Array.from(document.querySelectorAll('#cell-57 table')).map(t => ({rows: t.querySelectorAll('tr').length,
+            tables: Array.from(document.querySelectorAll('#cell-59 table')).map(t => ({rows: t.querySelectorAll('tr').length,
                      htmlHasBr: Array.from(t.querySelectorAll('td')).some(td => td.innerHTML.includes('<br>')),
                      rawBr: Array.from(t.querySelectorAll('td')).some(td => td.innerText.includes('<br>')),
                      text: t.innerText})),
@@ -666,7 +664,7 @@ def test_l0106_06_built_site_and_headless(built_site):
         assert got['katexOverflow'] == 0, got
         assert len(got['tables']) == 1
         tb = got['tables'][0]
-        assert tb['rows'] == 10 and tb['htmlHasBr'] and not tb['rawBr']
+        assert tb['rows'] == 9 and tb['htmlHasBr'] and not tb['rawBr']
         assert 'Наивный бутстреп' in tb['text'] and '(перцентильный' not in tb['text']
         urls = cdp.urls()
         assert not [u for u in urls if '/api/' in u or u.startswith('ws://') or u.startswith('wss://')
@@ -693,15 +691,11 @@ def _stdout_clean(cell, env):
 
 
 @pytest.mark.slow
-def test_l0106_07_execution_numbers_registries_guards():
+def test_l0106_07_execution_numbers_registries_guards(l01_executed):
     env = _load_env_build()
     nb = _nb()
-    run = json.loads(json.dumps(nb))
-    for c in run['cells']:
-        c['source'] = ''.join(c['source'])
-    done = execute_notebook(run, cwd=NB_PATH.parent, backend=None, cell_timeout=1800,
-                            total_timeout=7200, lesson='01')
-    assert len(done['cells']) == 70
+    done = l01_executed
+    assert len(done['cells']) == 72
     errors = [i for i, c in enumerate(done['cells']) for o in c.get('outputs') or [] if o.get('output_type') == 'error']
     assert errors == [], errors
     for i, (fresh, saved) in enumerate(zip(done['cells'], nb['cells'])):
@@ -716,15 +710,15 @@ def test_l0106_07_execution_numbers_registries_guards():
     assert any('application/vnd.jupyter.widget-view+json' in (o.get('data') or {}) for o in demo.get('outputs') or [])
 
     REG = json.loads((TESTS / 'p106_registry.json').read_text(encoding='utf-8'))
-    assert REG['lectures']['01']['after_cells'] == 70 and REG['lectures']['01']['only_removed'] == 25
+    assert REG['lectures']['01']['after_cells'] == 72 and REG['lectures']['01']['only_removed'] == 23
     lreg = json.loads((TESTS / 'l0104_registry.json').read_text(encoding='utf-8'))
-    assert len(lreg['cells']) == 70
+    assert len(lreg['cells']) == 72
     import test_AI_core_untouched as ai
     assert '01' in ai.CORE_KEYS
     assert ai.l0104_problems(nb) == []
     mutated = json.loads(json.dumps(nb))
     mutated['cells'][5]['source'] = ''.join(mutated['cells'][5]['source']) + '!'
     assert ai.l0104_problems(mutated) != []
-    assert sum(r['after_cells'] for r in REG['lectures'].values()) == 1280
-    assert sum(r['only_removed'] for r in REG['lectures'].values()) == 345
+    assert sum(r['after_cells'] for r in REG['lectures'].values()) == 1282
+    assert sum(r['only_removed'] for r in REG['lectures'].values()) == 343
     assert not list(ROOT.glob('1. */*/figures')) and not list(ROOT.glob('1. */*/course_viz'))
