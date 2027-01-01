@@ -148,7 +148,9 @@ def test_l0104_02_imports_and_ab_case_numbers():
 
     av = _src(_by_id(cells, 'l01-04-ab-verdict'))
     assert av.startswith('**Что показывает вывод.** ')
-    assert 'слева' in av and 'справа' in av and 'один прогон' in av
+    # L01-07: абзацы «Почему бутстреп»/«Оговорка» удалены заказчиком; остаются график и валидность.
+    assert 'слева' in av and 'справа' in av
+    assert 'Проверка валидности критерия.' in av
     for bad in ('115.5', '40.3', '60.9', '184.4', '-14.3', '39.7', '16.6'):
         assert bad not in av, bad
     for tok in _decimal_tokens(av):

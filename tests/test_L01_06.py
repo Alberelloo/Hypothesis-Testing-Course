@@ -18,7 +18,8 @@ import numcheck
 TESTS = Path(__file__).resolve().parent
 NB_PATH = ROOT / '1. Дизайн и анализ экспериментов' / '01. Статистика в Python. Бутстрап' / 'lecture.ipynb'
 BASE_REV = '7761de99'
-VERDICTS = {8: 'x8GkdlvqKZbI', 16: 'v5-01-se-loglog', 20: None, 22: None, 30: 'v3-01-double',
+# L01-07: [20]/[22] больше не verdict; [16] — blockquote из 3 абзацев в одном боксе.
+VERDICTS = {8: 'x8GkdlvqKZbI', 16: 'v5-01-se-loglog', 30: 'v3-01-double',
             34: 'v3-01-regboot', 38: 'l01-04-wild-verdict', 40: 'l01-04-wild-coverage-verdict',
             44: 'v3-01-poisson', 48: 'l01-01-cluster-verdict', 52: 'l01-01-block-verdict',
             55: 'l01-04-ab-verdict'}
@@ -132,15 +133,23 @@ def test_l0106_02_naive_plots_and_efr():
     assert '1. Сэмплинг должен быть обязательно с повторениями;' in s
     assert '3. Бутстреп-статистика должна считаться именно на $n$ элементах выборки' in s
 
+    # L01-07 §2.1: [16] — blockquote из 3 абзацев, все три в одном боксе; без описания осей.
     s = _src(cells[16])
-    paras = _paras(s)
-    assert len(paras) == 2
+    lines16 = [ln for ln in s.split('\n') if ln.strip()]
+    assert lines16 and all(ln.startswith('>') for ln in lines16)
+    plain16 = '\n'.join(ln[2:] if ln.startswith('> ') else ln[1:] for ln in s.split('\n'))
+    paras = _paras(plain16)
+    assert len(paras) == 3
     assert paras[0].startswith('**Что показывает вывод.** ')
-    for w in ('лев', 'B', 'SE', 'сходятся', 'стабилиз', 'не уменьшается', 'не устремляется'):
+    for w in ('На левом графике', 'каждая линия', 'B', 'сходятся', 'стабилизируется', 'не уменьшается',
+              'не устремляется к нулю'):
         assert w in paras[0], w
-    assert not paras[1].startswith('**')
-    for w in ('прав', 'n', '1/\\sqrt{n}', 'c/\\sqrt{n}'):
+    for w in ('На правом графике', 'n', '1/\\sqrt{n}'):
         assert w in paras[1], w
+    for w in ('Таким образом', 'B', 'n', 'точность оценки разброса', 'сам разброс статистики'):
+        assert w in paras[2], w
+    for bad in ('по горизонтали', 'по вертикали', 'пунктир', 'c/\\sqrt{n}', 'Как читать'):
+        assert bad not in s, bad
     all_text = '\n'.join(_src(c) for c in cells)
     for bad in ('Как читать графики', 'логарифмическ', 'каждое деление', 'наклон −1/2'):
         assert bad not in all_text, bad
@@ -148,12 +157,15 @@ def test_l0106_02_naive_plots_and_efr():
     s = _src(cells[8])
     p = _paras(s)
     assert p[0].startswith('**Что показывает вывод.** ') and 'ЭФР' in p[0] and 'n' in p[0]
-    s20 = _src(cells[20])
-    assert _paras(s20)[0].startswith('**Что показывает вывод.** ') and 'зеркальное отражение' in _paras(s20)[0]
-    assert 'Столбики идут группами' in _paras(s20)[1]
-    s22 = _src(cells[22])
-    assert _paras(s22)[0].startswith('**Что показывает вывод.** ') and 'накрывает истину заметно реже' in _paras(s22)[0]
-    assert 'проверять, а не предполагать' in _paras(s22)[1]
+    # L01-07 §2.2: [20]/[22] — точные обычные фразы без box-вводной.
+    assert _src(cells[20]).strip() == ('Один пример ничего не доказывает, поэтому сравним методы по покрытию: '
+                                       'как часто 95% ДИ накрывает истинное значение на множестве новых выборок.')
+    assert _src(cells[22]).strip() == ('Ни один из методов не даёт ровно 95%, поэтому на малых выборках с тяжёлым '
+                                       'хвостом покрытие стоит проверять, а не предполагать.')
+    for idx in (20, 22):
+        assert not _src(cells[idx]).lstrip().startswith('**Что показывает вывод')
+    assert 'зеркальное отражение' not in _src(cells[20]) and 'Столбики идут группами' not in _src(cells[20])
+    assert 'накрывает истину заметно реже' not in _src(cells[22])
 
 
 def test_l0106_02_legacy_l0104_guards():
@@ -197,27 +209,34 @@ def test_l0106_03_bootstrap_t_and_double():
     cs = _src(code)
     assert 'np.random.default_rng(42)' in cs
     assert 'np.random.seed' not in cs and 'np.random.choice' not in cs and 'np.random.normal' not in cs
-    for w in ('n = 30', 'B_se = 5000', 'B1 = 1000', 'B2 = 200', 'lognormal(mean=0.0, sigma=1.5, size=n)',
+    for w in ('n = 500', 'B_se = 5000', 'B1 = 1000', 'B2 = 200', 'lognormal(mean=0.0, sigma=0.5, size=n)',
               'np.median', 'se_hat = boot_stats.std(ddof=1)', 'np.quantile(boot_stats', 'B_se'):
         assert w in cs, w
+    assert 'n = 30' not in cs and 'sigma=1.5' not in cs and 'sigma = 1.5' not in cs
     out = _outputs_text(code)
-    for w in ('n = 30', 'S_hat = 1.16', 'Истинная медиана: 1.00', 'se_hat = 0.36', 'Количество t-статистик: 1000',
-              'Двойной 95% ДИ: (0.25, 2.05)', 'Ширина: 1.81', 'Двойной ДИ накрывает истинную медиану: да',
-              'Перцентильный 95% ДИ: (0.69, 1.88)', 'Ширина перцентильного: 1.19',
-              'Перцентильный ДИ накрывает истинную медиану: да', 'Отношение ширин (двойной / перцентильный): 1.52'):
+    for w in ('n = 500', 'S_hat = 1.00', 'Истинная медиана: 1.00', 'se_hat = 0.03', 'Количество t-статистик: 1000',
+              'Двойной 95% ДИ: (0.93, 1.09)', 'Ширина: 0.16', 'Двойной ДИ накрывает истинную медиану: да',
+              'Перцентильный 95% ДИ: (0.94, 1.07)', 'Ширина перцентильного: 0.13',
+              'Перцентильный ДИ накрывает истинную медиану: да', 'Отношение ширин (двойной / перцентильный): 1.22'):
         assert w in out, w
     assert len(_pngs(code)) == 2
     assert not [o for o in code.get('outputs') or [] if o.get('output_type') == 'error']
 
+    # L01-07 §4.2: [30] — ровно два абзаца: box + «Мы видим разницу, т.к. …».
     dbl = _by_id(cells, 'v3-01-double')
     s = _src(dbl)
-    assert s.startswith('**Что показывает вывод.** ')
-    for w in ('двойной', 'перцентильн', 'шире', '0.25, 2.05', '1.81', '0.69, 1.88', '1.19', '1.52',
-              'накрывает', 'студентизует', 'se}^*', 't^*', 'B_1 \\cdot B_2', 'один прогон', 'покрытие',
-              'не доказывает'):
-        assert w in s, w
-    for bad in ('89.14', '92.05', '2.91', '89.09', '91.92', '2.83', '90.51', '90.00', '90.39',
-                'не точнее обычного перцентильного', 'вверх 1.54', 'вниз 1.37'):
+    paras = _paras(s)
+    assert len(paras) == 2, len(paras)
+    assert paras[0].startswith('**Что показывает вывод.** ')
+    for w in ('0.93, 1.09', '0.16', '0.94, 1.07', '0.13', '1.22', '1.00', 'n=500', '\\sigma=0.5'):
+        assert w in paras[0], w
+    assert paras[1].startswith('Мы видим разницу')
+    for w in ('студентизует', 'se}^*', 't^*'):
+        assert w in paras[1], w
+    for bad in ('Почему разница есть', 'Зачем это нужно', 'Честная оговорка', 'один прогон', 'покрытие',
+                'не доказывает', 'B_1', 'B_2', 'B1', 'B2', 'цена', 'вычислений', '1.16', '0.36', '0.25, 2.05',
+                '1.81', '0.69, 1.88', '1.19', '1.52', '89.14', '92.05', '2.91', '89.09', '91.92', '2.83',
+                '90.51', '90.00', '90.39', 'не точнее обычного перцентильного'):
         assert bad not in s, bad
     for tok in _decimal_tokens(s):
         assert numcheck.confirm(tok, [code], ('id', 'neg', 'abs')), tok
@@ -315,23 +334,31 @@ def test_l0106_04_poisson_algorithms_ab_power_table():
 
     aa = _by_id(cells, 'l01-04-ab-aa')
     aas = _src(aa)
-    for w in ('np.random.default_rng(43)', 'R_pow = 300', 'n_pow = 1000', 'B_pow = 400', 'lognormal',
+    for w in ('np.random.default_rng(43)', 'R_pow = 300', 'n_pow = 2000', 'B_pow = 400', 'lognormal',
               'bootstrap_effect', 'reject_p', 'reject_ci'):
         assert w in aas, w
+    assert 'n_pow = 1000' not in aas
     out = _outputs_text(aa)
     for w in ('A/A-тесты: R = 300, n = 2000 на группу, B = 400', 'Доля p-value < 0.05: 0.057',
-              'Доля 95% ДИ, не накрывших 0: 0.063', 'Мощность (альтернатива): R = 300, n = 1000 на группу, B = 400; медианы 40.00 и 36.00'):
+              'Доля 95% ДИ, не накрывших 0: 0.063', 'Мощность (альтернатива): R = 300, n = 2000 на группу, B = 400; медианы 40.00 и 36.00'):
         assert w in out, w
     shares = re.findall(r'Доля (?:p-value < 0\.05|95% ДИ, не накрывших 0): (\d+\.\d{3})', out)
-    assert shares == ['0.057', '0.063', '0.583', '0.617'], shares
+    assert shares == ['0.057', '0.063', '0.900', '0.917'], shares
+
+    # L01-07 §10.2: [55] удалил «Почему бутстреп»/«Оговорка» и получил блок валидности.
+    for bad in ('Почему бутстреп', 'Оговорка:', 'Проверка на A/A-тестах'):
+        assert bad not in _src(_by_id(cells, 'l01-04-ab-verdict')), bad
+    assert 'Проверка валидности критерия.' in _src(_by_id(cells, 'l01-04-ab-verdict'))
 
     when = _src(_by_id(cells, 'l01-04-when'))
-    assert when.startswith('В 300 A/A-испытаниях')
-    for w in ('0.057', '0.063', 'согласуется с номинальными 5%', 'одном генераторе', 'не доказательство калибровки',
-              '0.583', '0.617', 'R = 300', '1000', '40.00', '36.00', 'мощность', 'доля отвержений',
-              'размера эффекта', 'не гарантия'):
+    assert when.startswith('**Ошибка I рода (A/A).**')
+    for w in ('0.057', '0.063', '0.900', '0.917', 'R=300', '2000', 'B=400', '40.00', '36.00', '−4.00',
+              '80%', 'около 5%', 'увеличивают $n$ или эффект'):
         assert w in when, w
-    assert when.index('мощность') < when.index('### Какой бутстреп когда применять')
+    for bad in ('0.583', '0.617', 'n = 1000', 'n_pow = 1000', 'конкретно для этого генератора', 'один генератор',
+                'одном генераторе', 'один прогон'):
+        assert bad not in when, bad
+    assert when.index('### Какой бутстреп когда применять') > when.index('Мощность (A/B с эффектом)')
     # таблица
     lines = when.split('\n')
     assert '| Метод | Предпосылки | Случаи применения |' in lines
@@ -388,17 +415,20 @@ def test_l0106_05_verdict_boxes_structural():
         if ident is not None:
             assert _cid(c) == ident, (idx, _cid(c), ident)
         s = _src(c)
-        paras = _paras(s)
+        if idx == 16:
+            assert all(ln.startswith('>') for ln in s.split('\n') if ln.strip()), 'blockquote'
+            plain = '\n'.join(ln[2:] if ln.startswith('> ') else ln[1:] for ln in s.split('\n'))
+            paras = _paras(plain)
+            assert len(paras) == 3
+        else:
+            paras = _paras(s)
         assert paras, idx
         assert paras[0].startswith('**Что показывает вывод.** '), (idx, paras[0][:80])
         assert sum(1 for p in paras if p.startswith('**Что показывает вывод')) == 1, idx
         for p in paras[1:]:
-            # обычный текст не должен начинаться с box-вводной; тематические жирные лид-фразы
-            # вроде «**Проверка на A/A-тестах.**» не входят в BOX_TYPES и остаются обычным абзацем.
             assert not p.startswith('**Что показывает вывод'), (idx, p[:60])
-        if idx in (16, 30, 40, 44, 48, 52, 55):
+        if idx in (30, 40, 44, 48, 52, 55):
             assert len(paras) >= 2, idx
-    assert _src(cells[16]).startswith('**Что показывает вывод.** ')
     all_text = '\n'.join(_src(c) for c in cells if c['cell_type'] == 'markdown')
     for bad in ('class="box"', 'data-box', '<div', '<aside', '<style', 'style='):
         assert bad not in all_text, bad
@@ -412,11 +442,18 @@ def test_l0106_05_rendered_boxes_and_table(built_site):
     """INV-05/INV-04: в чтении бокс содержит только первый абзац verdict; таблица рендерит bullet-<br>."""
     from test_ENV26 import _headless, _evaluate, _wait, _static_server
     nb = _nb()
-    expected_extra = {i: len(_paras(_src(nb['cells'][i]))) - 1 for i in VERDICTS}
+    expected_extra = {}
+    for i in VERDICTS:
+        s = _src(nb['cells'][i])
+        if i == 16:
+            plain = '\n'.join(ln[2:] if ln.startswith('> ') else ln[1:] for ln in s.split('\n'))
+            expected_extra[i] = 0  # [16]: все 3 абзаца внутри одного бокса
+        else:
+            expected_extra[i] = len(_paras(s)) - 1
     with _headless() as cdp, _static_server(built_site.out / 'env') as base:
         cdp.call('Page.navigate', {'url': base + '/read.html#l01'})
         assert _wait(cdp, "document.querySelectorAll('.cell').length > 10", 90)
-        assert _wait(cdp, "document.querySelectorAll('.box[data-box=\"walkthrough\"]').length === 12 "
+        assert _wait(cdp, "document.querySelectorAll('.box[data-box=\"walkthrough\"]').length === 10 "
                           "&& document.querySelectorAll('#cell-57 table tr').length === 10", 60)
         got = _evaluate(cdp, r"""(() => {
           const verdicts = %s;
@@ -443,7 +480,7 @@ def test_l0106_05_rendered_boxes_and_table(built_site):
     for v in got['verdicts']:
         assert not v.get('missing') and v['boxes'] == 1, v
         assert v['label'] == 'Что показывает вывод', v
-        assert v['boxParas'] == 1, v
+        assert v['boxParas'] == (3 if v['i'] == 16 else 1), v
         if expected_extra[v['i']] > 0:
             assert v['outside'] >= 1, v  # менее важные абзацы остаются вне бокса
         else:
@@ -624,7 +661,7 @@ def test_l0106_06_built_site_and_headless(built_site):
           };
         })()""")
         assert got['panels'] == 0 and got['ranges'] == 0 and got['frame'] is False, got
-        assert got['boxes'] >= 12, got
+        assert got['boxes'] == 10, got
         assert got['bodyHasKak'] is False
         assert got['katexOverflow'] == 0, got
         assert len(got['tables']) == 1
