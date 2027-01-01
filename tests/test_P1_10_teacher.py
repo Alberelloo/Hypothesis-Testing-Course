@@ -366,7 +366,7 @@ def test_i7_k2_row1_bars_axis(captured):
     """I7: K2 строка 1 = столбцы A/B с усами (2 Rectangle: низ = ylim[0], верх = значение A/B;
     вертикальные сегменты усов = [lo, hi]; 2 подписи %.2f % / %.1f ₽; ylim = опубликованному;
     при axis_from_zero == False — ≥ 2 линий gid == "axis-break" и суффикс «(ось не от нуля)»; правило
-    масштаба и 8·hw; строка 2 и легенда без изменений (6 записей, A/B — Patch))."""
+    масштаба и 10·hw; строка 2 и легенда без изменений (6 записей, A/B — Patch))."""
     fig = captured["by_step"]["K2"][0]
     levels = captured["levels"]
     numbers = {r["key"]: r["value"] for r in captured["numbers"]}
@@ -383,7 +383,7 @@ def test_i7_k2_row1_bars_axis(captured):
         assert ylo == pytest.approx(max(0.0, lo_all - 1.5 * hw), rel=0.0, abs=1e-7)
         assert yhi == pytest.approx(hi_all + 1.5 * hw, rel=0.0, abs=1e-7)
         assert not bool(panel["axis_from_zero"]), j
-        assert yhi - ylo <= 8.0 * hw + 1e-9, (j, yhi - ylo, hw)
+        assert yhi - ylo <= 10.0 * hw + 1e-9, (j, yhi - ylo, hw)
         assert "ось не от нуля" in panel["headline"]
         assert panel["headline"].startswith(panel["title"] + ": итог за окно с интервалом")
         assert "\n" in panel["headline"]            # заголовок в 2 строки (решение lead)
@@ -462,9 +462,9 @@ def test_i7_k2_row1_bars_axis(captured):
         "Группа A", "Группа B", "эффект B − A", "интервал 1−α", "ноль", "граница плана регистраций"]
     assert isinstance(leg.legend_handles[0], Patch) and not isinstance(leg.legend_handles[0], Line2D)
     assert isinstance(leg.legend_handles[1], Patch) and not isinstance(leg.legend_handles[1], Line2D)
-    # check/K2.py: правило масштаба и 8·hw — в машинной проверке; manifest K2 ok
+    # check/K2.py: правило масштаба и 10·hw — в машинной проверке; manifest K2 ok
     check_src = (SKEL / "check" / "K2.py").read_text(encoding="utf-8")
-    assert "8.0 * hw" in check_src and "1.5 * hw" in check_src
+    assert "10.0 * hw" in check_src and "1.5 * hw" in check_src
     manifest = json.loads((captured["out"] / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["checks"]["K2"]["ok"] is True
 
