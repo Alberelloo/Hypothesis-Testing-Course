@@ -38,13 +38,14 @@
 (е) `extra_rubrics` у `/4` — уже есть; (ж) compose: `templates.toml` для `/4` — только `n<k>` и `discussion`
 (как П1), `context_blocks` без `task`. Проверка: сборки П1 байт-в-байт прежние; П2 (старый `/2`) — прежние.
 
-> **Спека PF-00 написана:** `specs/PF-00.md` v1.0 (`draft`, 2027-01-02, база `main` `2190b010`): точные правки
+> **Спека PF-00:** `specs/PF-00.md` v1.1 (`ready`, решения по §12 приняты lead 2027-01-02; база `main` `2190b010`): точные правки
 > `schema.py` (`tool_segments`/`tool_names`, `TOP_KEYS_V4 += tools`), `build.py` (`_preamble_tools(ctx, tools=None)`),
 > `validate.py` (обязательный `tools`, имена и порядок), `refs.toml` (+25 id лекций 02–13, каждый заголовок
 > проверен), `refs.py` (формат id), полный код `tests/test_PF_common.py` (I1–I13 как функции над `Expect`, П1 в
 > списке) и `tests/test_PF_00_kit.py`; инвариант побайтности П1 (teacher `0a6bae4c…`, student `a8a39744…`, numbers
-> `c27f788a…`, truth `cec09952…`) и П2–П7 (`reviews/*@1.json`) проверен прототипом на `2190b010`. Открытые вопросы
-> к выдаче — §12 спеки (ADR, порядок `tools` как ошибка, принцип именования id, `STOP_PHRASES_COMMON`, README).
+> `c27f788a…`, truth `cec09952…`) и П2–П7 (`reviews/*@1.json`) проверен прототипом на `2190b010`. Решения §12:
+> ADR 0070 пишет lead при закрытии; порядок `tools` — ошибка валидатора; 25 id по смыслу шага; `STOP_PHRASES_COMMON`
+> с `K3`/`P1-0x` оставить; в README — абзац `tools` в разделе `/4`.
 
 ## 3. Декомпозиция: одна практика = одна спека = 4–5 волн
 
