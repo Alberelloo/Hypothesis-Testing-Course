@@ -69,7 +69,7 @@ class ReaderCourse:
     def __init__(self, reader):
         self.reader = Path(reader)
         self.name = 'lectures'
-        self.blocks_path = self.reader / 'lectures' / 'README.md'  # вместо PLAN.md: блоки M1–M7
+        self.blocks_path = self.reader / 'lectures' / 'README.md'  # вместо PLAN.md: блоки M1–M6
 
     def __truediv__(self, part):
         if part == 'README.md':
@@ -84,7 +84,7 @@ class ReaderSource:
 
     Сначала `verify` (импорт `practice-kit/kit/export.py` из кода стенда) — ошибка отменяет сборку.
     Затем материалы берутся из item-каталогов (`lectures/<NN. имя>`, `practices/<17+N. имя>`, `bank/`),
-    часы занятий — из `items[].hours`, блоки M1–M7 — из `lectures/README.md`.
+    часы занятий — из `items[].hours`, блоки M1–M6 — из `lectures/README.md`.
     Ссылки источника на папки занятий в снимках переписываются в страницы стенда, остальные — в URL репозитория
     читки; Mermaid-карта страницы курса (GitHub рендерит сам, MkDocs — нет) заменяется ссылкой на «Лекторий» (ENV-56).
     """
@@ -164,7 +164,7 @@ class ReaderSource:
     # странице нет — ENV-56c. Переписали легенду в README — тест ENV-171 (на странице нет «Сплошная рамка
     # узла») станет красным: обновить регулярное выражение.
     MAP_LEGEND_RX = re.compile(r'(?m)^Сплошная рамка узла —[^\n]*\n\n?')
-    MAP_NOTE = ('Карта прохождения по семи темам (уровни «база»/«продвинутый», рекомендуемый порядок) — в Mermaid-схеме '
+    MAP_NOTE = ('Карта прохождения по шести темам (уровни «база»/«продвинутый», рекомендуемый порядок) — в Mermaid-схеме '
                 'README курса на GitHub; подробно по занятиям — в таблицах «Лекции» и «Практики» ниже.\n')
 
     def rewrite_course_page(self, docs_dir):

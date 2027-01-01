@@ -732,20 +732,19 @@ def _token_slug(token):
 
 
 # ENV-12: короткие человекочитаемые подписи модулей для чипов навигации главной.
-# Ключи — технические id блоков (M1…M7 в PLAN.md); значения — имена без кода.
+# Ключи — технические id блоков (M1…M6 в PLAN.md); значения — имена без кода.
 MODULE_SHORT = {
-    'M1': 'Основы вывода',
-    'M2': 'Ошибки и мощность',
-    'M3': 'Метрики и доверие',
+    'M1': 'Основы A/B',
+    'M2': 'Множественное тестирование',
+    'M3': 'Компоненты тестов',
     'M4': 'Последовательные дизайны',
-    'M5': 'Единицы рандомизации',
-    'M6': 'Байес и бандиты',
-    'M7': 'Культура экспериментов',
+    'M5': 'Альтернативные дизайны',
+    'M6': 'Культура экспериментов',
 }
 
 
 def _parse_blocks(plan_path, reader=False):
-    """Модули M1–M7: режим source — раздел «Порядок прохождения» PLAN.md; режим repo (`reader=True`, ENV-56b) —
+    """Модули M1–M6: режим source — раздел «Порядок прохождения» PLAN.md; режим repo (`reader=True`, ENV-56b) —
     раздел «Список материалов» `lectures/README.md` репозитория читки.
 
     PLAN.md: токены строк вида «01 → 02 → П1» переводятся в слаги; порядок модулей и занятий внутри
@@ -814,7 +813,7 @@ def _parse_reader_mermaid(text):
 
 
 def _parse_reader_blocks(text):
-    """Блоки README читки (ENV-56b; README-PR): карта Mermaid (7 subgraph'ов) → блоки M1…M7: тема = подпись
+    """Блоки README читки (ENV-56b; README-PR): карта Mermaid (6 subgraph'ов) → блоки M1…M6: тема = подпись
     subgraph, слаги — узлы в порядке строк. Таблицы «Лекции»/«Практики» (стр. 2 презентации) тематических строк не
     несут, поэтому основной формат — карта. Fallback, если карты нет (старый формат README): `### <тема>` внутри
     `## Список материалов` открывает блок, строки `| NN |`/`| ПN |` добавляют слаги; вне раздела строки не читаются."""
@@ -1067,7 +1066,7 @@ def build_bundle(modules, out):
             shutil.copyfile(src, dst)
 
     root = Path(__file__).resolve().parent.parent
-    # ENV-34e-b/ENV-56b: в режиме repo блоки M1–M7 — из «Списка материалов» `lectures/README.md`,
+    # ENV-34e-b/ENV-56b: в режиме repo блоки M1–M6 — из «Списка материалов» `lectures/README.md`,
     # путь передаёт course_dir (ReaderCourse.blocks_path); в режиме source — прежний PLAN.md.
     blocks_path = getattr(modules[0][1], 'blocks_path', None) if modules else None
     blocks = _parse_blocks(Path(blocks_path) if blocks_path is not None else root / 'PLAN.md',

@@ -1,16 +1,16 @@
-# Реестр переноса учебных элементов практики П5 в комплект practice-kit (ENV-34d, инвариант ENV-134).
+# Реестр переноса учебных элементов практики П6 в комплект practice-kit (ENV-34d, инвариант ENV-134).
 # Один источник правды о судьбе каждого элемента: ровно один статус у каждого (carry | tool | drop).
 # Правила элементов и проверки — tests/test_ENV34d.py; сводка — reports/migration-ENV-34d.md.
 schema = "practice-migration/1"
-practice = "П5"
-title = "Кластерные AB тесты на практике"
-notebook = "1. Дизайн и анализ экспериментов/П5. Кластерные AB тесты на практике/practice.ipynb"
-generator = "1. Дизайн и анализ экспериментов/П5. Кластерные AB тесты на практике/data/generate_data.py"
-skeleton = "p5-cluster"
-case = "p5-cluster-ecom"
+practice = "П6"
+title = "Байесовские AB тесты"
+notebook = "1. Дизайн и анализ экспериментов/П6. Байесовские AB тесты/practice.ipynb"
+generator = "1. Дизайн и анализ экспериментов/П6. Байесовские AB тесты/data/generate_data.py"
+skeleton = "p6-bayes"
+case = "p6-bayes-ecom"
 blocked_by = ""
 base = "fe30963"
-note = "Каркас p5-cluster и кейс p5-cluster-ecom: кластер — пользователь, единица наблюдения — сессия; наивный анализ — по сессиям, корректный — по пользователю (агрегация или CR1). Кластер старой практики — даркстор — в домене ecom-marketplace не воспроизводится (рандомизация по пользователям), поэтому наивный t-тест по заказам стал тестом по сессиям, а элементы перенесены в шаги A1, K1, K2, K3."
+note = "Шаги каркаса p6-bayes: D1 (design), A1 (validate), K1 (estimate), K2 (present), K3 (decide)."
 
 [[element]]
 id = "cell:cell-003:infra"
@@ -20,354 +20,320 @@ kind = "infra"
 title = "load"
 status = "drop"
 reason = "загрузка из raw.githubusercontent.com (запасной путь для Colab): комплект читает локальные CSV по схеме домена (practice-kit/domains/ecom-marketplace/domain.toml, ENV-141), сети нет"
-note = "Загрузка assignments.csv / orders.csv / pre_period.csv"
+note = "Загрузка users.csv / plan.csv / second_run.csv / truth.csv"
 
 [[element]]
-id = "cell:cell-005:stub"
-cell = 5
-cell_id = "cell-005"
-kind = "stub"
-title = "size_summary"
-status = "carry"
-step = "L1"
-note = "Задание 0: размеры кластеров (size_summary) — data-prep"
-
-[[element]]
-id = "cell:cell-006:solution"
-cell = 6
-cell_id = "cell-006"
-kind = "solution"
-title = "size_summary"
-status = "carry"
-step = "L1"
-note = "Задание 0: решение size_summary"
-
-[[element]]
-id = "cell:cell-007:check"
+id = "cell:cell-007:stub"
 cell = 7
 cell_id = "cell-007"
-kind = "check"
-title = ""
-status = "carry"
-step = "L1"
-note = "Задание 0: проверка"
-
-[[element]]
-id = "cell:cell-010:stub"
-cell = 10
-cell_id = "cell-010"
 kind = "stub"
-title = "naive_welch"
+title = "eps_theta"
 status = "carry"
-step = "A1"
-note = "Задание 1: наивный t-тест по заказам (naive_welch) — estimate, анти-пример"
+step = "D1"
+note = "Задание 1: порог в шкале конверсии (eps_theta) → D1 «План до данных»"
 
 [[element]]
-id = "cell:cell-011:solution"
-cell = 11
-cell_id = "cell-011"
+id = "cell:cell-008:solution"
+cell = 8
+cell_id = "cell-008"
 kind = "solution"
-title = "naive_welch"
+title = "eps_theta"
 status = "carry"
-step = "A1"
-note = "Задание 1: решение naive_welch"
+step = "D1"
+note = "Задание 1: решение eps_theta"
 
 [[element]]
-id = "cell:cell-012:check"
-cell = 12
-cell_id = "cell-012"
-kind = "check"
+id = "cell:cell-009:assert"
+cell = 9
+cell_id = "cell-009"
+kind = "assert"
 title = ""
 status = "carry"
-step = "A1"
+step = "D1"
 note = "Задание 1: проверка"
 
 [[element]]
-id = "cell:cell-015:stub"
+id = "cell:cell-014:stub"
+cell = 14
+cell_id = "cell-014"
+kind = "stub"
+title = "posterior"
+status = "carry"
+step = "K1"
+note = "Задание 2: апостериор и его сводка (posterior) → K1 / M-bayes"
+
+[[element]]
+id = "cell:cell-015:solution"
 cell = 15
 cell_id = "cell-015"
-kind = "stub"
-title = "anova_icc"
+kind = "solution"
+title = "posterior"
 status = "carry"
 step = "K1"
-note = "Задание 2: ICC и две формулы DE (anova_icc) — estimate"
+note = "Задание 2: решение posterior"
 
 [[element]]
-id = "cell:cell-016:solution"
+id = "cell:cell-016:assert"
 cell = 16
 cell_id = "cell-016"
-kind = "solution"
-title = "anova_icc"
-status = "carry"
-step = "K1"
-note = "Задание 2: решение anova_icc"
-
-[[element]]
-id = "cell:cell-017:check"
-cell = 17
-cell_id = "cell-017"
-kind = "check"
+kind = "assert"
 title = ""
 status = "carry"
 step = "K1"
 note = "Задание 2: проверка"
 
 [[element]]
-id = "cell:cell-020:stub"
-cell = 20
-cell_id = "cell-020"
-kind = "stub"
-title = "cluster_means_ttest"
-status = "carry"
-step = "K1"
-note = "Задание 3: два корректных метода (cluster_means_ttest, CR1) — estimate"
-
-[[element]]
-id = "cell:cell-021:solution"
-cell = 21
-cell_id = "cell-021"
-kind = "solution"
-title = "cluster_means_ttest"
-status = "carry"
-step = "K1"
-note = "Задание 3: решение cluster_means_ttest"
-
-[[element]]
-id = "cell:cell-022:check"
+id = "cell:cell-021:stub"
 cell = 22
+cell_id = "cell-021"
+kind = "stub"
+title = "p_b_gt_a_exact"
+status = "carry"
+step = "K1"
+note = "Задание 3: P(B > A) интегралом и Монте-Карло (p_b_gt_a_exact) → K1"
+
+[[element]]
+id = "cell:cell-022:solution"
+cell = 23
 cell_id = "cell-022"
-kind = "check"
-title = ""
-status = "carry"
-step = "K1"
-note = "Задание 3: проверка"
-
-[[element]]
-id = "cell:cell-024:solution"
-cell = 24
-cell_id = "cell-024"
 kind = "solution"
-title = "эмпирический DE против de_unequal"
+title = "p_b_gt_a_exact"
 status = "carry"
 step = "K1"
-note = "Задание 3: эмпирический DE против de_unequal"
+note = "Задание 3: решение p_b_gt_a_exact"
 
 [[element]]
-id = "cell:cell-027b:check"
+id = "cell:cell-023:assert"
+cell = 24
+cell_id = "cell-023"
+kind = "assert"
+title = "p_b_gt_a_miller"
+status = "carry"
+step = "K1"
+note = "Задание 3: проверка (p_b_gt_a_miller)"
+
+[[element]]
+id = "cell:cell-027:stub"
 cell = 28
-cell_id = "cell-027b"
-kind = "check"
-title = ""
+cell_id = "cell-027"
+kind = "stub"
+title = "prior_sensitivity"
 status = "carry"
 step = "A1"
-note = "Задание 3: сравнение с эталоном (check)"
+note = "Задание 4: таблица чувствительности к приору (prior_sensitivity) → A1"
 
 [[element]]
-id = "cell:cell-029:stub"
+id = "cell:cell-028:solution"
+cell = 29
+cell_id = "cell-028"
+kind = "solution"
+title = "prior_sensitivity"
+status = "carry"
+step = "A1"
+note = "Задание 4: решение prior_sensitivity"
+
+[[element]]
+id = "cell:cell-029:assert"
 cell = 30
 cell_id = "cell-029"
-kind = "stub"
-title = "placebo_rates"
-status = "carry"
-step = "A1"
-note = "Задание 4: доля p < α на многих перестановках (placebo_rates) — validate"
-
-[[element]]
-id = "cell:cell-030:solution"
-cell = 31
-cell_id = "cell-030"
-kind = "solution"
-title = "placebo_rates"
-status = "carry"
-step = "A1"
-note = "Задание 4: решение placebo_rates"
-
-[[element]]
-id = "cell:cell-031:check"
-cell = 32
-cell_id = "cell-031"
-kind = "check"
+kind = "assert"
 title = ""
 status = "carry"
 step = "A1"
 note = "Задание 4: проверка"
 
 [[element]]
-id = "cell:cell-034:stub"
+id = "cell:cell-033:stub"
+cell = 34
+cell_id = "cell-033"
+kind = "stub"
+title = "z_test"
+status = "tool"
+step = "K1"
+tool = "z_test_props"
+note = "Задание 5: z-тест рядом с P(B > A) → T-ztest (M-pvalue)"
+
+[[element]]
+id = "cell:cell-034:solution"
 cell = 35
 cell_id = "cell-034"
-kind = "stub"
-title = "clusters_per_group"
-status = "carry"
-step = "K2"
-note = "Задание 5: число кластеров (clusters_per_group) — design/decide"
+kind = "solution"
+title = "z_test"
+status = "tool"
+step = "K1"
+tool = "z_test_props"
+note = "Задание 5: решение z_test"
 
 [[element]]
-id = "cell:cell-035:solution"
+id = "cell:cell-035:assert"
 cell = 36
 cell_id = "cell-035"
-kind = "solution"
-title = "clusters_per_group"
-status = "carry"
-step = "K2"
-note = "Задание 5: решение clusters_per_group"
+kind = "assert"
+title = ""
+status = "tool"
+step = "K1"
+tool = "z_test_props"
+note = "Задание 5: проверка"
 
 [[element]]
-id = "cell:cell-036:check"
-cell = 37
-cell_id = "cell-036"
-kind = "check"
-title = "_reference"
-status = "carry"
-step = "K2"
-note = "Задание 5: проверка (_reference)"
-
-[[element]]
-id = "cell:cell-039:solution"
+id = "cell:cell-039:stub"
 cell = 40
 cell_id = "cell-039"
+kind = "stub"
+title = "expected_loss_exact"
+status = "carry"
+step = "K1"
+note = "Задание 6: L(B) точно и Монте-Карло, решение по плану (expected_loss_exact) → K1"
+
+[[element]]
+id = "cell:cell-040:solution"
+cell = 41
+cell_id = "cell-040"
 kind = "solution"
-title = "сводка чисел для письменного вывода"
+title = "expected_loss_exact"
 status = "carry"
-step = "K3"
-note = "сводка чисел для письменного вывода — present"
+step = "K1"
+note = "Задание 6: решение expected_loss_exact"
 
 [[element]]
-id = "cell:cell-042:task"
-cell = 44
-cell_id = "cell-042"
+id = "cell:cell-041:assert"
+cell = 42
+cell_id = "cell-041"
+kind = "assert"
+title = ""
+status = "carry"
+step = "K1"
+note = "Задание 6: проверка"
+
+[[element]]
+id = "cell:cell-046:task"
+cell = 48
+cell_id = "cell-046"
 kind = "task"
-title = "Письменный вывод"
+title = "7. Письменный вывод"
 status = "carry"
 step = "K3"
-note = "письменный вывод для продакта — decide"
+note = "Задание 7: решение для продакта → K3 «Вывод для продакта и ответ коллеге»"
 
 [[element]]
-id = "cell:cell-042:rubric"
-cell = 44
-cell_id = "cell-042"
+id = "cell:cell-046:rubric"
+cell = 48
+cell_id = "cell-046"
 kind = "rubric"
-title = "Письменный вывод"
+title = "7. Письменный вывод"
 status = "carry"
 step = "K3"
-note = "рубрика письменного вывода (5 критериев, правило «продолжай, если») — decide"
+note = "рубрика письменного вывода (6 критериев) → K3"
+
+[[element]]
+id = "cell:cell-051:extra"
+cell = 53
+cell_id = "cell-051"
+kind = "extra"
+title = "Дополнительные задания (вне 90 минут)"
+status = "carry"
+step = "K1"
+note = "Доп. 1 «второй запуск: общая V под вопросом» — текст задания к T-means (K1)"
+
+[[element]]
+id = "cell:cell-052:stub"
+cell = 54
+cell_id = "cell-052"
+kind = "stub"
+title = "welch_amount"
+status = "tool"
+step = "K1"
+tool = "z_test_means"
+note = "Доп. 1: welch_amount → T-means (нормальная аппроксимация к Уэлчу, K1.py каркаса)"
+
+[[element]]
+id = "cell:cell-053:solution"
+cell = 55
+cell_id = "cell-053"
+kind = "solution"
+title = "welch_amount"
+status = "tool"
+step = "K1"
+tool = "z_test_means"
+note = "Доп. 1: решение welch_amount"
+
+[[element]]
+id = "cell:cell-054:assert"
+cell = 56
+cell_id = "cell-054"
+kind = "assert"
+title = ""
+status = "tool"
+step = "K1"
+tool = "z_test_means"
+note = "Доп. 1: проверка"
 
 # Условия сценария генератора: по одному assert; requires — ключ из skeleton.toml каркаса,
 # «schema» (гарантируется схемой комплекта ENV-141) или «TBD» (ключа нет — предложение в note).
 
 [[element]]
-id = "gen:C0:1"
-line = 210
-kind = "gen"
-label = "C0"
-title = "C0: неположительное время доставки"
-status = "carry"
-requires = "schema"
-note = "структура таблиц и корректность значений (дубли, обе группы, уникальность, диапазоны, даты) — гарантируется схемой домена ENV-141 и DGP"
-
-[[element]]
-id = "gen:C0:2"
-line = 211
-kind = "gen"
-label = "C0"
-title = "C0: не 20/20"
-status = "carry"
-requires = "schema"
-note = "структура таблиц и корректность значений (дубли, обе группы, уникальность, диапазоны, даты) — гарантируется схемой домена ENV-141 и DGP"
-
-[[element]]
-id = "gen:C0:3"
-line = 212
-kind = "gen"
-label = "C0"
-title = "C0: order_id не уникален"
-status = "carry"
-requires = "schema"
-note = "структура таблиц и корректность значений (дубли, обе группы, уникальность, диапазоны, даты) — гарантируется схемой домена ENV-141 и DGP"
-
-[[element]]
 id = "gen:C1:1"
-line = 215
+line = 225
 kind = "gen"
 label = "C1"
-title = "C1: naive_p="
+title = "C1: e['p']=, e['loss_rub']="
 status = "carry"
-step = "K1"
-note = "наивный тест по сессиям на сессионной копии конверсии ложнозначим — машинная проверка naive_vs_correct_level шага K1"
+requires = "TBD"
+note = "после первого дня p ∈ [0.90; 0.99) и L₽ > ε₽ — решение преждевременно; предлагается `early_not_decisive`"
 
 [[element]]
 id = "gen:C2:1"
-line = 217
+line = 227
 kind = "gen"
 label = "C2"
-title = "C2: df="
+title = "C2: f['p']=, f['loss_rub']="
 status = "carry"
-step = "K1"
-note = "основной тест на уровне пользователя и CR1 не отвергают нулевую — машинная проверка naive_vs_correct_level шага K1"
-
-[[element]]
-id = "gen:C2:2"
-line = 218
-kind = "gen"
-label = "C2"
-title = "C2: cluster_p=, agg_p="
-status = "carry"
-step = "K1"
-note = "основной тест на уровне пользователя и CR1 не отвергают нулевую — машинная проверка naive_vs_correct_level шага K1"
+requires = "TBD"
+note = "на итоговом срезе L₽ < ε₽ и p > 0.99 — решение «запускаем B»; предлагается `final_decisive`"
 
 [[element]]
 id = "gen:C3:1"
-line = 220
+line = 231
 kind = "gen"
 label = "C3"
-title = "C3: icc_hat=, tol="
+title = "C3: d_early=, d_final="
 status = "carry"
-step = "K1"
-note = "ICC сессионной копии исхода равен единице и оценивается ANOVA с поправкой на неравные размеры — машинная проверка icc_de_consistent шага K1"
+requires = "TBD"
+note = "расхождение Монте-Карло с точным расчётом: рано ≥ 0.05, в финале < 0.02; свойство процедуры + кейса"
 
 [[element]]
 id = "gen:C4:1"
-line = 224
+line = 234
 kind = "gen"
 label = "C4"
-title = "C4: de_emp="
+title = "C4: gap="
 status = "carry"
-step = "K1"
-note = "эмпирический DE согласуется с формулой для неравных размеров в пределах 10% — машинная проверка icc_de_consistent шага K1"
-
-[[element]]
-id = "gen:nolabel:1"
-line = 232
-kind = "gen"
-label = "nolabel"
-title = "закрытая формула  != "
-status = "carry"
-step = "A1"
-note = "свойство процедуры (совпадение закрытых формул с расчётом по сессиям) — не условие кейса; переносится в машинные проверки шага A1"
+requires = "TBD"
+note = "чувствительность к приору на финале: разница < 0.01 — предлагается `prior_insensitive`"
 
 [[element]]
 id = "gen:C5:1"
-line = 237
-kind = "gen"
-label = "C5"
-title = "C5: naive="
-status = "carry"
-step = "A1"
-note = "доли p < α на перестановках: наивный тест по сессиям завышает уровень, агрегация и CR1 держат — машинные проверки naive_inflates и correct_hold шага A1"
-
-[[element]]
-id = "gen:C5:2"
 line = 239
 kind = "gen"
 label = "C5"
-title = "C5: =, полоса "
+title = "C5: [, ]"
 status = "carry"
-step = "A1"
-note = "доли p < α на перестановках: наивный тест по сессиям завышает уровень, агрегация и CR1 держат — машинные проверки naive_inflates и correct_hold шага A1"
+requires = "TBD"
+note = "95% апостериорный интервал θ_B − θ_A не накрывает 0 — предлагается `ci_excludes_zero`"
+
+[[element]]
+id = "gen:C6:1"
+line = 246
+kind = "gen"
+label = "C6"
+title = "C6 : mean=, sd="
+status = "carry"
+requires = "TBD"
+note = "выборочные средние Монте-Карло в пределах 4 SD от истины — свойство процедуры Монте-Карло (M-mc, MCSE), не кейса"
 
 [[element]]
 id = "context:sphere"
 kind = "context"
-title = "доставка (дарксторы)"
+title = "подписка/SaaS, тарифы"
 status = "drop"
 reason = "сфера как сфера не переносится: один домен ecom-marketplace (ADR 0043 D1); формулировки контекста хранятся для справки в practice-kit/examples/legacy-contexts.md и сборкой не читаются"
