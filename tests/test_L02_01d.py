@@ -232,6 +232,31 @@ def test_l02_01d_03_registries_and_numcheck():
     assert not {'OUs12ravYdAN', 'vis30-02-t-0TbNDT6sd4LV', 'vis30-02-t-c102', 'vis30-02-t-c110'} & set(pr['numcheck_before']['02'])
 
 
+def test_l02_01d_03_numcheck_before_equals_actual():
+    """L02-01d: numcheck_before["02"] — фактический пересчёт, а не только diff со старым реестром.
+
+    Удалённые ключи (PPGmHecq2ujp, OUs12ravYdAN и три vis30-02-t-*) не должны находиться в текущем
+    ноутбуке; все оставшиеся unconfirmed-токены обязаны совпадать с реестром ровно.
+    """
+    sys.path.insert(0, str(TESTS))
+    import numcheck
+    cells = _nb()['cells']
+    code = [c for c in cells if c.get('cell_type') == 'code']
+    actual = {}
+    for c in cells:
+        if c.get('cell_type') != 'markdown':
+            continue
+        tokens = [m.group(0) for m in numcheck.NUM_RE.finditer(_src(c))]
+        u = numcheck.unconfirmed(tokens, code, ('id', 'pct'))
+        if u:
+            actual[_cid(c) or '#'] = sorted(set(u))
+    pr = json.loads((TESTS / 'p106_registry.json').read_text(encoding='utf-8'))
+    expected = pr['numcheck_before']['02']
+    assert actual == expected, (sorted(set(actual) ^ set(expected)), actual, expected)
+    for key in REMOVED_NC:
+        assert key not in actual, key
+
+
 # ---------------------------------------------------------------- INV-04
 
 def test_l02_01d_04_build_and_headless(built_site):
