@@ -213,11 +213,11 @@ def test_dispatch_by_case_dgp_and_legacy_default(probe, domain):
     assert "users_per_day" in B.DATA_KEYS
 
 
-def test_preamble_tools_only_for_prepay_keeps_i11(probe, domain, monkeypatch):
+def test_preamble_tools_only_for_prepay_keeps_i11(probe, domain):
     """Новый блок tools.py печатается в преамбуле только у кейсов ecom-prepay/1; старым — прежний текст.
 
-    P1-09-1/2: переключатель `P1_TOOLS_MODE`: волна 2 включила «block» — преамбула П1 = шапка +
-    типизированный блок P1-09 от маркера; «legacy» (весь файл) остался только как переходный режим.
+    P1-09: преамбула П1 = шапка (до `def sample_size`) + типизированный блок P1-09 от маркера.
+    P1-10: строки-комментарии из преамбулы удалены (переключателя `P1_TOOLS_MODE` больше нет).
     """
     legacy = B.load_inputs(KIT / "cases" / "p2-checkout-ecom" / "case.toml")
     old = B._preamble_tools({"domain": legacy["domain"], "case": legacy["case"]})
@@ -226,14 +226,14 @@ def test_preamble_tools_only_for_prepay_keeps_i11(probe, domain, monkeypatch):
     assert old.strip("\n") == head
     assert "def var_ratio_delta" not in old and "def ratio_effect" not in old
     assert "_format_number_v1" not in old
-    assert B.P1_TOOLS_MODE == "block"
+    assert not hasattr(B, "P1_TOOLS_MODE")
     new = B._preamble_tools({"domain": domain, "case": probe["case"]})
     for needle in ("def var_ratio_delta", "def effect_estimate", "rub"):
         assert needle in new
     assert "def ratio_effect" not in new
     # прежние функции в общем блоке не переписаны: до маркера — исходный текст
     assert "def z_test_means(" in old and "def sample_size(" in old
-    # block-режим (P1-09 §4.7.3): шапка + типизированный блок ниже маркера
+    # преамбула П1: шапка + типизированный блок ниже маркера, без строк-комментариев (P1-10 §4.1)
     block = new
     for needle in ("def effect_estimate", "def sample_size", "def var_ratio_delta",
                    "class RatioStats", "def ratio_delta_stats", "def format_number"):
@@ -242,9 +242,8 @@ def test_preamble_tools_only_for_prepay_keeps_i11(probe, domain, monkeypatch):
                        "def _diff_props", "def _format_number_v1", "def ratio_effect"):
         assert legacy_def not in block, legacy_def
     assert "_NORM" in block.split("def sample_size")[0]
-    # переходный legacy-режим по-прежнему отдаёт весь файл
-    monkeypatch.setattr(B, "P1_TOOLS_MODE", "legacy")
-    assert B._preamble_tools({"domain": domain, "case": probe["case"]}).strip() == full.strip()
+    for line in block.split("\n"):
+        assert not line.lstrip().startswith("#"), line
 
 
 # ---------------------------------------------------------------- DGP: P1–P10, детерминизм, P9
@@ -636,3 +635,11 @@ def test_i11_p2_p7_build_matches_review_sha(case_id, tmp_path):
     assert summary["manifest"]["notebook_sha256"] == sha
     assert summary["manifest"]["dgp"]["id"] == DGP.DGP_ID
     assert summary["manifest"]["dgp"]["sha256"] == _sha((KIT / "kit" / "dgp.py").read_bytes())
+    # P1-10 §4.3.4/I6: у П2–П7 extra_rubrics нет — rubrics.md байт-в-байт по прежней формуле
+    skel_dir = B.load_inputs(KIT / "cases" / case_id / "case.toml")["skel_dir"]
+    skel = tomllib.loads((skel_dir / "skeleton.toml").read_text(encoding="utf-8"))
+    step_of = {b["id"]: b for b in skel["block"] if "kind" in b and "step" in b}
+    expect = "\n\n".join(
+        f"## {b['title']}\n\n{(skel_dir / b['step']['rubric']).read_text(encoding='utf-8').strip()}"
+        for b in step_of.values()) + "\n"
+    assert (out / "rubrics.md").read_text(encoding="utf-8") == expect, case_id

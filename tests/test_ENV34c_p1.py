@@ -2,7 +2,7 @@
 
 Проверяет: каркас /4 (раскладка, шаги, проверки), teacher-ноутбук «аналитик в ноутбуке» (4 открывателя,
 tools-doc сверху, преамбула, шаги L1→K3; число ячеек — не инвариант), student-ноутбук (8 ячеек,
-данные = база, без truth), сборку через CLI (две сборки побайтно равны), ключ и реестр чисел (97 записей),
+данные = база, без truth), сборку через CLI (две сборки побайтно равны), ключ и реестр чисел (79 записей),
 устойчивость сида и согласованность `numbers.json` с `truth.json`.
 
 Макет teacher по шагам (роли, `<details>`, фигуры) и `manifest.checks` — tests/test_P1_07_teacher.py,
@@ -69,16 +69,16 @@ def test_p1_v4_layout():
     by_id = {b["id"]: b for b in blocks}
     seq = [b.get("kind") or b.get("role") for b in blocks]
     assert seq == ["brief", "data", "task", "criteria",
-                   "case", "case", "case", "case", "case"]
+                   "case", "case", "case", "case"]
     for b in blocks:
         assert ("step" in b) == (b.get("kind") == "case"), b["id"]
-    assert [b["id"] for b in blocks if b.get("kind") == "case"] == ["L1", "A1", "K1", "K2", "K3"]
+    assert [b["id"] for b in blocks if b.get("kind") == "case"] == ["L1", "A1", "K1", "K2"]
     assert [b["id"] for b in blocks if b.get("kind") in T_V4] == ["I", "DATA", "TASK", "CRIT"]
     assert [b["id"] for b in blocks if b.get("role") == "method"] == []
     assert [b["id"] for b in blocks if b.get("role") == "tool"] == []
     steps = [(b["id"], b["kind"], b["step"]) for b in blocks if "step" in b]
     assert [(bid, st["type"]) for bid, _k, st in steps] == [
-        ("L1", "data-prep"), ("A1", "validate"), ("K1", "estimate"), ("K2", "present"), ("K3", "decide")]
+        ("L1", "data-prep"), ("A1", "validate"), ("K1", "estimate"), ("K2", "present")]
     for bid, kind, st in steps:
         assert len(st["question"]) >= 40 and len(st["compute"]) >= 150, bid
         assert len(st["visualize"]) >= 90 and len(st["arrive"]) >= 200, bid
@@ -118,8 +118,6 @@ def test_p1_v4_checks_and_solutions_contract():
         "K1": ["counts_match_key", "primary_matches_key", "guardrail_matches_key", "ratio_matches_key",
                "decision_matches_key"],
         "K2": ["table_matches_key", "figure_metric_distributions", "effect_band_drawn"],
-        "K3": ["report_consistent", "decision_consistent", "business_numbers_consistent",
-               "dynamics_grid_drawn"],
     }
     steps = {b["id"]: b["step"] for b in skel["block"] if "step" in b}
     assert {k: steps[k]["machine_checks"] for k in expect} == expect
@@ -156,7 +154,7 @@ def test_env136_build_reproducible_and_cli(kit, tmp_path):
     assert {"practice.ipynb", "manifest.json", "numbers.json", "data/truth.json", "data/plan.json",
             "student/practice.ipynb", "tickets.toml", "tickets.md", "assessment.md"} <= set(files)
     assert kit["summary"]["seed"] == kit["manifest"]["seed"] == 5101
-    assert kit["summary"]["numbers"] == len(kit["numbers"]) == 97
+    assert kit["summary"]["numbers"] == len(kit["numbers"]) == 79
     assert kit["manifest"]["dgp"]["id"] == "ecom-prepay/1"
     assert kit["manifest"]["dgp"]["sha256"] == hashlib.sha256((KIT / "kit" / "dgp_prepay.py").read_bytes()).hexdigest()
 
@@ -172,7 +170,7 @@ def test_env146_plausibility_and_scenario_green(kit):
 
 
 def test_teacher_notebook_layout_v4(kit):
-    """Teacher /4 после P1-09: открыватели, tools-doc (F-1), преамбула, затем шаги L1→K3.
+    """Teacher /4 после P1-10: открыватели, преамбула (cells[4]), затем шаги L1→K2; T-code нет.
 
     Число ячеек — не инвариант (P1-07 §3); порядок ролей внутри шага проверяет test_P1_07_teacher.py.
     """
@@ -180,19 +178,18 @@ def test_teacher_notebook_layout_v4(kit):
     assert len(cells) > 8
     assert [cells[i]["metadata"]["practice"]["kind"] for i in range(4)] == list(T_V4)
     assert [cells[i]["metadata"]["practice"]["id"] for i in range(4)] == ["I", "DATA", "TASK", "CRIT"]
-    assert cells[4]["cell_type"] == "markdown"
-    assert cells[4]["metadata"]["practice"]["kind"] == "tools-doc"
+    assert cells[4]["cell_type"] == "code" and cells[4]["metadata"]["tags"] == ["tool"]
     assert cells[4]["metadata"]["practice"]["role"] == "tool"
-    assert cells[4]["metadata"]["practice"]["id"] == "T-code"
-    assert cells[5]["cell_type"] == "code" and cells[5]["metadata"]["tags"] == ["tool"]
-    assert cells[5]["metadata"]["practice"]["role"] == "tool"
-    # шаги идут блоками в порядке L1 → A1 → K1 → K2 → K3, без kind=case и role=check (P1-07)
+    assert cells[4]["metadata"]["jupyter"]["source_hidden"] is True
+    assert not any((c.get("metadata", {}).get("practice") or {}).get("kind") == "tools-doc" for c in cells)
+    assert cells[5]["metadata"]["practice"]["id"] == "L1"
+    # шаги идут блоками в порядке L1 → A1 → K1 → K2, без kind=case и role=check (P1-07)
     order = []
-    for cell in cells[6:]:
+    for cell in cells[5:]:
         practice = (cell.get("metadata") or {}).get("practice") or {}
         if practice.get("id") and practice["id"] not in order:
             order.append(practice["id"])
-    assert order == ["L1", "A1", "K1", "K2", "K3"]
+    assert order == ["L1", "A1", "K1", "K2"]
     assert not any((c.get("metadata", {}).get("practice") or {}).get("kind") == "case" for c in cells)
     sols = [c for c in cells if (c.get("metadata", {}).get("practice") or {}).get("role") == "solution"]
     assert sols and all("solution" in (c["metadata"].get("tags") or []) for c in sols)
@@ -299,11 +296,10 @@ def test_scenario_and_numbers_match_truth(kit):
     assert values["first_orders"] == counts["first_orders"] == 8955
     assert values["dup_rows"] == counts["dup_rows"] == 180
     assert values["both_group_visitors"] == counts["both_group_visitors"] == 35
-    # деньги согласованы с конверсией и средним чеком
-    assert values["rev_per_visitor_a"] == pytest.approx(values["conv_a"] * values["aov_a"], abs=1e-9)
-    assert values["rev_per_visitor_b"] == pytest.approx(values["conv_b"] * values["aov_b"], abs=1e-9)
-    assert values["delta_first_orders_per_day"] == pytest.approx(values["conv_effect"] * 2800, abs=1e-9)
-    assert values["forecast_delta_30d"] == pytest.approx(values["delta_rev_per_day_full"] * 30, abs=1e-6)
+    # P1-10 §4.3.3: K3 (записка) удалён — денежные ключи ушли из реестра, но остались в truth для преподавателя
+    assert "cum_first_orders_a" not in values
+    assert "rev_per_visitor_a" in truth["observed"]
+    assert "forecast_delta_30d" in truth["observed"] and "horizon_days" in truth["observed"]
     # в markdown нет неразрешённых плейсхолдеров
     for name in (kit["nb"], kit["student"]):
         for cell in name["cells"]:

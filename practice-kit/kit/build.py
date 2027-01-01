@@ -30,6 +30,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tokenize
 import tomllib
 from pathlib import Path
 
@@ -63,15 +64,9 @@ DOMAIN_KEYS = frozenset(("schema", "id", "version", "title", "entities", "dgp", 
 DOMAIN_OPTIONAL = frozenset(("dgp_prepay",))   # P1-05: секция второго генератора (ecom-prepay/1)
 DGP_IDS = (DGP.DGP_ID, DGP_PREPAY.DGP_ID)
 TOOLS_P1_05_MARKER = "# ---- P1-05: инструменты сценария предоплаты"
-# P1-09 §4.7.3: переключатель кита. "block" — преамбула П1 = шапка + типизированный блок P1-09
-# ниже маркера (волна 2 включила); "legacy" — весь tools.py (оставлен для переходных проверок).
-P1_TOOLS_MODE = "block"
 # P1-09 §4.3: "error" — голый DataFrame в конце ячейки → BuildError (волна 2 включила);
 # "allow" — прежний execute_result.
 P1_DF_RESULT = "error"
-# P1-09 §4.7.5 F-1: перед преамбулой П1 — markdown-ячейка `tools-doc` со свёрнутой fenced-копией кода
-# функций (волна 2 включила; текст копии — тот же `tools`, что уходит в исполняемую ячейку).
-P1_TOOLS_DOC = True
 TOL = 1e-12
 ID_RX = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 BuildError = S.build_error()
@@ -213,6 +208,26 @@ def _dgp_path(case, domain):
     return domain["dgp_prepay"]["path"] if _case_dgp_id(case) == DGP_PREPAY.DGP_ID else domain["dgp"]["path"]
 
 
+def _drop_comment_lines(source: str) -> str:
+    """Убрать из текста Python строки, целиком занятые комментарием (`# …`).
+
+    P1-10 §4.1: внутренние комментарии tools.py (номера задач, инварианты, имена файлов) — не текст
+    тетради. Инлайн-комментарии и строки внутри докстрингов/литералов не трогаются: разбор — по токенам
+    `tokenize`, а не по префиксу строки. Три и более пустых строк подряд схлопываются в две.
+    """
+    lines = source.split("\n")
+    remove = set()
+    for tok in tokenize.generate_tokens(io.StringIO(source).readline):
+        if tok.type == tokenize.COMMENT and not lines[tok.start[0] - 1][: tok.start[1]].strip():
+            remove.add(tok.start[0] - 1)
+    out, blank = [], 0
+    for i, line in enumerate(lines):
+        blank = blank + 1 if not line.strip() else 0
+        if i not in remove and blank <= 2:
+            out.append(line)
+    return "\n".join(out)
+
+
 def _preamble_tools(ctx):
     """Текст `kit/tools.py` для преамбулы ноутбука.
 
@@ -220,24 +235,19 @@ def _preamble_tools(ctx):
     иначе меняются байты practice.ipynb П2–П7 (инвариант I11). Поэтому блок остаётся только у кейсов
     генератора ecom-prepay/1, а прочим достаётся прежний текст.
 
-    P1-09 §4.7.3: у ecom-prepay/1 `P1_TOOLS_MODE = "legacy"` — весь файл (волна 1, старый контент);
-    `"block"` — шапка (до `def sample_size`) + типизированный блок P1-09 от маркера (волна 2).
+    P1-09: у ecom-prepay/1 преамбула = шапка (до `def sample_size`) + типизированный блок P1-09
+    от маркера, без легаси-функций. P1-10 §4.1: обе части печатаются без строк-комментариев —
+    инженерные заметки к сборке не текст тетради; `tools.py` при этом не меняется.
     """
     src = (KIT / ctx["domain"]["dgp"]["path"]).with_name("tools.py").read_text(encoding="utf-8")
-    if _case_dgp_id(ctx["case"]) == DGP_PREPAY.DGP_ID:
-        if P1_TOOLS_MODE == "block":
-            try:
-                i_func = src.index("def sample_size")
-                i_marker = src.index(TOOLS_P1_05_MARKER)
-            except ValueError:
-                raise BuildError("tools.py: P1_TOOLS_MODE = 'block', но не найден def sample_size или маркер "
-                                 "P1-05 — блок P1-09 не собрать")
-            return src[:i_func] + src[i_marker:]
-        return src
     cut = src.find(TOOLS_P1_05_MARKER)
-    if cut == -1:
-        return src
-    return src[:cut].rstrip("\n") + "\n"
+    if _case_dgp_id(ctx["case"]) != DGP_PREPAY.DGP_ID or cut == -1:
+        return src if cut == -1 else src[:cut].rstrip("\n") + "\n"
+    try:
+        i_func = src.index("def sample_size")
+    except ValueError:
+        raise BuildError("tools.py: нет `def sample_size` — шапку преамбулы П1 не собрать")
+    return _drop_comment_lines(src[:i_func]) + "\n" + _drop_comment_lines(src[cut:])
 
 
 def load_inputs(case_path):
@@ -884,20 +894,6 @@ def _rubric_table(rubric_text, where=""):
     return "\n".join(lines)
 
 
-def _tools_doc_cell(tools):
-    """Свёрнутая markdown-копия кода функций перед преамбулой П1 (P1-09 §4.7.5 F-1).
-
-    `tools` — тот же текст, что уходит в исполняемую ячейку преамбулы (без `PREAMBLE_HEAD` и
-    `PREAMBLE_TAIL_V4`): второй источник не создаётся. Ячейка `practice.kind == "tools-doc"` —
-    единственная, для которой `check_markdown` пропускает fenced-блок (код уже исполнен и проверен).
-    """
-    lines = ["<details>", "<summary>Инструменты каркаса: код функций (раскрыть)</summary>", "",
-             "```python", *tools.strip("\n").split("\n"), "```", "", "</details>", ""]
-    return {"cell_type": "markdown", "id": "",
-            "metadata": {"practice": {"kind": "tools-doc", "role": "tool", "id": "T-code"}},
-            "source": "\n".join(lines)}
-
-
 def _assemble_v4(ctx, blocks):
     """Ячейки practice-skeleton/4: «аналитик в ноутбуке» (P1-07 §3, P1-08 §4.2, I1).
 
@@ -940,14 +936,12 @@ def _assemble_v4(ctx, blocks):
         """Преамбула П1 — до первого шага-кейса (блоков role=method/tool в скелете больше нет).
 
         P1-09 §4.7.4: `T-props`/`M-delta` удалены — преамбула встаёт после четырёх открывателей и
-        перед первым шагом; F-1 (§4.7.5): при `P1_TOOLS_DOC` перед ней — свёрнутая копия кода функций.
+        перед первым шагом. P1-10 §4.2: ячейки `tools-doc` (T-code) больше нет.
         """
         nonlocal preamble_done
         if preamble_done:
             return
         tools = _preamble_tools(ctx)
-        if P1_TOOLS_DOC:
-            cells.append(_tools_doc_cell(tools))
         code(PREAMBLE_HEAD + tools.strip("\n") + PREAMBLE_TAIL_V4, {"role": "tool"},
              {"tags": ["tool"], "jupyter": {"source_hidden": True}})
         preamble_done = True
@@ -1071,7 +1065,6 @@ def render(text, values, where):
 
 TABLE_LINK_RX = re.compile(r"\[[^\]]*\]\([^)]+\)")
 LINK_TARGET_RX = re.compile(r"\]\([^)]*\)")     # адреса ссылок — не «числа текста» (ENV-135 их не считает)
-FENCED_BLOCK_RX = re.compile(r"```.*?```", re.S)
 
 
 def check_markdown(cells, rows, allowed):
@@ -1081,8 +1074,6 @@ def check_markdown(cells, rows, allowed):
     Ссылки-якоря резолвера — относительные пути (`../../../lectures/…`), сетевого обращения нет;
     посторонний https-адрес по-прежнему ловит детектор `enrich.check_text`. Адрес ссылки (относительный
     путь с цифрами «02», «%20») в проверку чисел ENV-135 не входит — как и https-URL раньше.
-    P1-09 §4.7.5 F-1: fenced-блоки (```…```) пропускаются `_tokens`/ссылками только у ячеек с
-    `metadata.practice.kind == "tools-doc"`: код функций — не текст; код уже исполнен и проверен как код.
     """
     known = set()
     for row in rows.values():
@@ -1097,10 +1088,6 @@ def check_markdown(cells, rows, allowed):
         # остаток плейсхолдера — это совпадение PLACEHOLDER_RX ({{…}}), а не подстрока «}}» сама по себе.
         if S.PLACEHOLDER_RX.search(text):
             raise BuildError(f"{where}: остался плейсхолдер", cell=cell["id"])
-        practice = (cell.get("metadata") or {}).get("practice") or {}
-        if practice.get("kind") == "tools-doc":
-            # исключение P1-09 §4.7.5 F-1: код функций — не текст; код уже исполнен и проверен как код
-            text = FENCED_BLOCK_RX.sub(" ", text)
         for line_no, line in enumerate(text.split("\n"), 1):
             if line.lstrip().startswith("|") and TABLE_LINK_RX.search(line):
                 raise BuildError(f"{where}: ссылка внутри строки таблицы (строка {line_no}) — ссылки только в прозе "
@@ -1383,9 +1370,14 @@ def build(case_ref, out=None, reviewer="", seed=None):
         [f"| `{r['key']}` | {r['text']} | {r['value']!r} | {r['kind']} | {r['fmt']} | {r['cell'] or '—'} |"
          for r in number_list]) + "\n")
     step_of = {b["id"]: b for b in skel["block"] if "kind" in b and "step" in b}
-    _write(out_dir / "rubrics.md", "\n\n".join(
+    rubric_parts = [
         f"## {b['title']}\n\n{(inp['skel_dir'] / b['step']['rubric']).read_text(encoding='utf-8').strip()}"
-        for b in step_of.values()) + "\n")
+        for b in step_of.values()]
+    # P1-10 §4.3.4: рубрики без шага (extra_rubrics) — после рубрик шагов, заголовок = H1 файла без «# »
+    for ref in skel.get("extra_rubrics", []):
+        text = (inp['skel_dir'] / ref).read_text(encoding="utf-8").strip()
+        rubric_parts.append(f"## {text.split(chr(10), 1)[0].lstrip('# ').strip()}\n\n{text}")
+    _write(out_dir / "rubrics.md", "\n\n".join(rubric_parts) + "\n")
     if skel.get("schema") in (S.SCHEMA_V3, S.SCHEMA_V4):
         tickets_src = inp["skel_dir"] / skel["tickets"]
         assessment_src = inp["skel_dir"] / skel["assessment"]

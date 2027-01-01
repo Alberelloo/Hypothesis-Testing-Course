@@ -68,7 +68,8 @@ TOP_KEYS_V3 = TOP_KEYS | {"ticket_lecture", "ticket_order", "tickets", "assessme
 PHASE_KEYS_V3 = frozenset(("id", "kind", "title", "text", "step"))     # без minutes и bank
 # P1-07 §6: `checks_mode = "build"` — проверки шага (`check/<шаг>.py`) исполняются на сборке, а не ячейками
 # в тетради; поле только у /4, отсутствие = прежнее поведение (ячейки role=check остаются в тетради).
-TOP_KEYS_V4 = TOP_KEYS_V3 | {"checks_mode"}
+# extra_rubrics — рубрики без шага (P1-10 §4.3.4): файл проверяется как рубрика шага и печатается в rubrics.md после шагов; только /4.
+TOP_KEYS_V4 = TOP_KEYS_V3 | {"checks_mode", "extra_rubrics"}
 PHASE_KEYS_V4 = PHASE_KEYS_V3
 CHECKS_MODES = ("cells", "build")
 DEFAULT_CHECKS_MODE = "cells"

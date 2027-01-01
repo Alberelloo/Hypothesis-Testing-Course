@@ -32,7 +32,7 @@ CASE = "p1-clt-delta-ecom"
 KIT = ROOT / "practice-kit"
 SKEL = KIT / "skeletons" / "p1-clt-delta"
 CASE_DIR = KIT / "cases" / CASE
-STEPS = ["L1", "A1", "K1", "K2", "K3"]
+STEPS = ["L1", "A1", "K1", "K2"]
 SUMMARY = "Что нужно было сделать"
 
 FORMULA_BLOCKS = {
@@ -55,11 +55,11 @@ NEW_STOP_PHRASES = ("Разбор: где ошибаются", "Типичная
 # старая записка; «лес эффектов», «панел» — убранный лес эффектов; «на светлом фоне», «обеих темах» —
 # старые слова о фигурах; «В ноутбуке» — язык рубрик; «Что не нужно», «Средне» — колонки грейдера;
 # «display(Markdown» — старая записка; P1-09 §6 — удалённые разборы и справочник T-props.
-STOP_PHRASES = ("Что проверяли", "Машина", "Формат ответа", "check/", ".py", "пять разделов",
-                "лес эффектов", "панел", "на светлом фоне", "обеих темах", "В ноутбуке", "в ноутбуке",
-                "Что не нужно", "Средне", "display(Markdown",
-                "Разбор: где ошибаются", "Типичная ошибка", "Почему привлекательно", "Что было бы",
-                "Инструменты: входы и выходы", "куда смотреть в лекции")
+# P1-10 §6: закрытый список стоп-фраз (заменяет список P1-08/P1-09; «панел» и старые слова о фигурах
+# из списка ушли — новая рубрика present.md говорит «панели» и «ось не от нуля»)
+STOP_PHRASES = ("P1-0", "P1-05", "P1-09", "I11", "build.py", "tests/", "инвариант", "маркер",
+                "tools-doc", "T-code", "K3", "Отчёт для бизнес-заказчика", "Записка для бизнес-заказчика",
+                "записке следующего шага", "уходит в записку", "эффект на день словами")
 
 
 def _src(cell):
@@ -74,9 +74,8 @@ def _role(cell):
     return _practice(cell).get("role")
 
 
-def _markdown(nb, include_tools_doc=True):
-    return "\n".join(_src(c) for c in nb["cells"] if c["cell_type"] == "markdown"
-                     and (include_tools_doc or _practice(c).get("kind") != "tools-doc"))
+def _markdown(nb):
+    return "\n".join(_src(c) for c in nb["cells"] if c["cell_type"] == "markdown")
 
 
 def _blocks():
@@ -148,8 +147,7 @@ def test_i2_no_case_duplicate(built):
 
 # ---------------------------------------------------------------- I3: старый/сервисный язык
 def test_i3_no_legacy_or_service_language(built):
-    # tools-doc — fenced-копия кода функций (P1-09 §4.7.5 F-1): это код, не проза; стоп-фразы — к тексту.
-    md = _markdown(built["nb"], include_tools_doc=False)
+    md = _markdown(built["nb"])
     hits = [phrase for phrase in STOP_PHRASES if phrase in md]
     assert not hits, hits
 
@@ -205,9 +203,9 @@ def test_i4_summaries_plain_language(built):
         if head.strip() == "### Записка для бизнес-заказчика":
             reports.append((c["id"], body.strip()))
     bad = []
-    if len(summaries) != 5:
+    if len(summaries) != 4:
         bad.append("«Что получилось»: %d" % len(summaries))
-    if len(reports) != 1:
+    if len(reports) != 0:
         bad.append("записка: %d" % len(reports))
     for cid, body in summaries:
         wc = len(body.split())
@@ -340,34 +338,11 @@ def test_i6_figures_contract(captured):
     if len(k2) != 1 or len(k2[0].axes) != 6 or _grid(k2[0]) != (2, 3):
         bad.append("K2: одна фигура 2×3 (6 осей), а сейчас %r" % (
             [(len(f.axes), _grid(f)) for f in k2],))
-    k3 = by_step.get("K3", [])
-    if len(k3) != 1 or len(k3[0].axes) != 6 or _grid(k3[0]) != (3, 2):
-        bad.append("K3: одна фигура 3×2 (6 осей), а сейчас %r" % (
-            [(len(f.axes), _grid(f)) for f in k3],))
     assert not bad, bad
     src = "\n".join(p.read_text(encoding="utf-8") for p in sorted((SKEL / "solution").glob("*.py")))
     assert "forest" not in src, "в solution остался forest"
     assert "panels" not in src, "в solution остался panels"
     assert "ECDF" not in src and "ecdf" not in src, "в K2 остался ECDF"
-
-
-def test_i7_k3_cumulative(built, captured):
-    numbers = {r["key"]: r for r in built["numbers"]}
-    missing = [k for k in NEW_KEYS if k not in numbers]
-    assert not missing, missing
-    for key, key_a, key_b in (("cum_diff_first_orders", "cum_first_orders_a", "cum_first_orders_b"),
-                              ("cum_diff_registered", "cum_registered_a", "cum_registered_b")):
-        assert numbers[key]["value"] == numbers[key_b]["value"] - numbers[key_a]["value"]
-    assert numbers["cum_diff_revenue"]["value"] == (
-            numbers["cum_revenue_b"]["value"] - numbers["cum_revenue_a"]["value"])
-    blocks = _blocks()
-    assert "max_conversion_delay_days" in str(blocks.get("K3.n2", ""))
-    k3 = captured["by_step"].get("K3", [])
-    assert len(k3) == 1 and _grid(k3[0]) == (3, 2)
-    src = (SKEL / "solution" / "K3.py").read_text(encoding="utf-8")
-    assert '"cumulative", "diff"' in src.replace("'", '"')
-    assert "drawstyle=\"steps-post\"" in src
-    assert "def _pct(" not in src
 
 
 # ---------------------------------------------------------------- I9: 88 прежних ключей не изменились
@@ -383,8 +358,14 @@ def test_i9_old_keys_unchanged(built):
         base = {r["key"]: r["value"] for r in doc}
     assert len(base) == 88
     cur = {r["key"]: r["value"] for r in built["numbers"]}
-    changed = [k for k, v in base.items() if cur.get(k) != v]
+    assert len(cur) == 79, len(cur)
+    changed = [k for k, v in base.items() if k in cur and cur[k] != v]
     assert not changed, changed[:10]
+    # P1-10: 18 K3-ключей ушли; из снимка 88 (до 9 новых cum_*) отсутствуют 9 старых K3-ключей
+    missing = set(base) - set(cur)
+    assert missing == {"horizon_days", "rev_per_visitor_a", "rev_per_visitor_b", "delta_rev_per_visitor",
+                       "delta_first_orders_per_day", "delta_rev_per_day_full", "forecast_delta_30d",
+                       "forecast_first_orders_30d", "max_conversion_delay_days"}, sorted(missing)
 
 
 # ---------------------------------------------------------------- I10: ссылки
@@ -403,9 +384,9 @@ def test_i10_refs(built):
         assert "lectures/" in href
 
 
-# ---------------------------------------------------------------- I12: 97 ключей
+# ---------------------------------------------------------------- I12: 79 ключей
 def test_i12_numbers_count(built):
-    assert len(built["numbers"]) == 97
+    assert len(built["numbers"]) == 79
 
 
 # ---------------------------------------------------------------- I13: nbconvert
@@ -413,33 +394,29 @@ def test_i13_nbconvert(built, rendered):
     html = rendered
     bad = []
     n_img = html.count("<img")
-    if n_img != 4:
+    if n_img != 3:
         bad.append("<img: %d" % n_img)
-    if html.count("<details") != 6:
+    if html.count("<details") != 4:
         bad.append("<details: %d" % html.count("<details"))
     details = re.findall(r"<details[^>]*>.*?</details>", html, flags=re.S)
     crit = [d for d in details if "Что нужно было сделать" in d]
-    if len(crit) != 5 or any("<table" not in d for d in crit):
+    if len(crit) != 4 or any("<table" not in d for d in crit):
         bad.append("критериальные <details> без <table>")
-    tcode = [d for d in details if "Инструменты каркаса: код функций" in d]
-    if len(tcode) != 1 or "<pre" not in tcode[0]:
-        bad.append("tools-doc <details> без <pre> с кодом")
-    # <pre> табличных/иных выходов (не исходники кода — в них <span> и не tools-doc) быть не должно
-    no_tcode = re.sub(r"<details[^>]*>.*?Инструменты каркаса: код функций.*?</details>", " ", html, flags=re.S)
-    pres = re.findall(r"<pre[^>]*>.*?</pre>", no_tcode, flags=re.S)
+    # P1-10: tools-doc (T-code) удалён — <pre> выходов не должно быть
+    pres = re.findall(r"<pre[^>]*>.*?</pre>", html, flags=re.S)
     out_pre = [p for p in pres if "<span" not in p]
     if out_pre:
         bad.append("выходных <pre>: %d" % len(out_pre))
     if "$" not in html and "\\(" not in html:
         bad.append("в HTML нет формул")
-    if html.count("<table") < 18:
-        bad.append("<table: %d < 18" % html.count("<table"))
+    if html.count("<table") < 14:
+        bad.append("<table: %d < 14" % html.count("<table"))
     assert not bad, bad
 
 
 # ---------------------------------------------------------------- I14: стоп-фразы §6
 def test_i14_stop_phrases(built):
-    md = _markdown(built["nb"], include_tools_doc=False)
+    md = _markdown(built["nb"])
     hits = [p for p in NEW_STOP_PHRASES if p in md]
     assert not hits, hits
 
@@ -542,18 +519,17 @@ def test_i13_nbconvert_renders_tables_and_images(built, rendered):
     pngs = [o for cell in nb["cells"] for o in (cell.get("outputs") or [])
             if o.get("output_type") == "display_data" and "image/png" in (o.get("data") or {})]
     assert rendered.count("<table") >= len(html_tables)
-    assert rendered.count("<img") >= len(pngs) and rendered.count("<img") >= 4
+    assert rendered.count("<img") >= len(pngs) and rendered.count("<img") >= 3
     details = re.findall(r"<details[^>]*>.*?</details>", rendered, flags=re.S)
     criteria_details = [d for d in details if SUMMARY in d]
-    assert len(criteria_details) == 5, len(criteria_details)
+    assert len(criteria_details) == 4, len(criteria_details)
     for block in criteria_details:
         assert "<table" in block
         body_rows = re.findall(r"<tr[^>]*>", block.split("<tbody")[-1]) if "<tbody" in block else []
         assert len(body_rows) == 4, len(body_rows)
-    assert rendered.count("<details") == 6, rendered.count("<details")
-    # <pre> табличных выводов (не исходники кода — в них <span>, не tools-doc) не длиннее 100 знаков
-    no_tcode = re.sub(r"<details[^>]*>.*?Инструменты каркаса: код функций.*?</details>", " ", rendered, flags=re.S)
-    pres = [html_lib.unescape(p) for p in re.findall(r"<pre[^>]*>(.*?)</pre>", no_tcode, flags=re.S)
+    assert rendered.count("<details") == 4, rendered.count("<details")
+    # <pre> табличных выводов (не исходники кода — в них <span>) не длиннее 100 знаков
+    pres = [html_lib.unescape(p) for p in re.findall(r"<pre[^>]*>(.*?)</pre>", rendered, flags=re.S)
             if "<span" not in p]
     bad = [t for t in pres if any(len(line.rstrip()) > 100 for line in t.split("\n"))]
     assert not bad
@@ -587,54 +563,6 @@ def test_i11_figure_axes_labelled_grid_legend_markers(captured):
 
 
 # ---------------------------------------------------------------- I7: записка — md-ячейка над фигурой
-def test_i7_report_is_markdown_cell_above_figure(built):
-    nb = built["nb"]
-    k3 = [c for c in nb["cells"] if _practice(c).get("id") == "K3"]
-    report = [c for c in k3 if c["cell_type"] == "markdown"
-              and any(line.strip() == "### Записка для бизнес-заказчика" for line in _src(c).split("\n"))]
-    md_outputs = [o for c in nb["cells"] for o in (c.get("outputs") or [])
-                  if o.get("output_type") == "display_data" and "text/markdown" in (o.get("data") or {})]
-    assert len(report) == 1 and not md_outputs, (len(report), len(md_outputs))
-    text = _src(report[0])
-    body = text.split("\n", 1)[1].strip() if "\n" in text else ""
-    paras = [p for p in re.split(r"\n\s*\n", body) if p.strip()]
-    assert len(paras) == 2, len(paras)
-    assert "\n## " not in text and "p-value" not in text.lower()
-    idx = nb["cells"].index(report[0])
-    png_cells = [i for i, c in enumerate(nb["cells"]) if _practice(c).get("id") == "K3"
-                 and any(o.get("output_type") == "display_data" and "image/png" in (o.get("data") or {})
-                         for o in (c.get("outputs") or []))]
-    assert png_cells and idx < min(png_cells)
-
-
 # ---------------------------------------------------------------- I8: нет ветвления записки в K3 по decision
-def test_i8_no_decision_branching_in_k3(built):
-    src = (SKEL / "solution" / "K3.py").read_text(encoding="utf-8")
-    tree = ast.parse(src)
-    branches = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.If):
-            names = [n.id for n in ast.walk(node.test) if isinstance(n, ast.Name)]
-            if "decision" in names:
-                branches.append(node.lineno)
-    pubs = [key for key in ("next_step", "decision_sections") if f'publish("{key}"' in src]
-    assert not branches and not pubs
-
-
 # ---------------------------------------------------------------- I9: ключи реестра
-def test_i9_registry_keys_added_and_removed(built):
-    keys = {r["key"] for r in built["numbers"]}
-    removed = {"panels", "decision_sections", "next_step"} & keys
-    assert not removed, sorted(removed)
-    assert "max_conversion_delay_days" in keys
-    assert set(NEW_KEYS) <= keys
-
-
 # ---------------------------------------------------------------- I12: оговорка про «по дням»
-def test_i12_daily_exposure_caveat_present(built):
-    blocks = _blocks()
-    k3_narr = "\n".join(v for k, v in blocks.items() if k.startswith("K3.n"))
-    assert "{{n.max_conversion_delay_days}}" in k3_narr
-    k3_md = "\n".join(_src(c) for c in built["nb"]["cells"]
-                      if _practice(c).get("id") == "K3" and c["cell_type"] == "markdown")
-    assert "накоплен" in k3_md.lower(), "нет фразы, что решение — по накопленным значениям за окно"

@@ -2,8 +2,8 @@
 
 Структурные инварианты формата «аналитик в ноутбуке» (student 8 ячеек, ссылки, фигуры, проверки на
 сборке) живут в tests/test_P1_07_*.py. Здесь — то, что осталось от P1-05: case.toml (план из трёх
-метрик, параметры DGP), реестр чисел (97 записей) и его использование, ключ и числа канонического
-сида, стабильность вердиктов, тексты разбора на соседних сидах (I10), отчёт K3 и запись ревью.
+метрик, параметры DGP), реестр чисел (79 записей, P1-10: без шага K3) и его использование, ключ и числа канонического
+сида, стабильность вердиктов, тексты разбора на соседних сидах (I10) и запись ревью.
 """
 import hashlib
 import json
@@ -29,7 +29,7 @@ CASE_DIR = KIT / "cases" / CASE
 TPL = CASE_DIR / "llm" / "templates.toml"
 REVIEW = KIT / "reviews" / f"{CASE}@1.json"
 ALLOWED = [0.001, 0.05, 0.95, 1.0, 2.0]
-NUMBERS_COUNT = 97
+NUMBERS_COUNT = 79
 
 
 @pytest.fixture(scope="module")
@@ -137,14 +137,10 @@ def test_numbers_registry_count_and_all_used(kit):
         "aov_a", "aov_b", "aov_effect", "aov_rel", "aov_se", "aov_p", "aov_ci_lo", "aov_ci_hi",
         "naive_se_a", "naive_se_b", "naive_vs_delta",
         "decision", "aov_vs_zero", "table_rows", "ci_half_share", "ci_half_reg", "ci_half_ratio",
-        "horizon_days", "rev_per_visitor_a", "rev_per_visitor_b", "delta_rev_per_visitor",
-        "delta_first_orders_per_day", "delta_rev_per_day_full", "forecast_delta_30d",
-        "forecast_first_orders_30d", "max_conversion_delay_days",
-        "cum_first_orders_a", "cum_first_orders_b", "cum_registered_a", "cum_registered_b",
-        "cum_revenue_a", "cum_revenue_b", "cum_diff_first_orders", "cum_diff_registered",
-        "cum_diff_revenue",
     }
     assert required <= keys
+    # P1-10 §4.3.3: шаг K3 удалён — 18 K3-ключей из реестра ушли
+    assert not ({"cum_first_orders_a", "forecast_delta_30d", "horizon_days"} & keys)
     # контекст кейса (`{{case.change}}` в L1.task) тоже называет числа реестра: пороги threshold_a/b
     # остались только в `case.change` — дубль «Порог предоплаты: …» из L1.task убран в P1-07-5a.
     texts = (TPL.read_text(encoding="utf-8") + (CASE_DIR / "case.toml").read_text(encoding="utf-8") + "".join(
@@ -183,12 +179,7 @@ def test_canonical_numbers_and_verdict(kit):
              "r_a": obs["r_a"], "r_b": obs["r_b"], "se_ratio_a": obs["se_ratio_a"],
              "se_ratio_b": obs["se_ratio_b"],
              "share_b_hat": obs["share_b_hat"], "srm_p": obs["srm_p"], "srm_chi2": obs["srm_chi2"],
-             "reg_margin_abs": obs["guard_margin_abs"], "rev_per_visitor_a": obs["rev_per_visitor_a"],
-             "rev_per_visitor_b": obs["rev_per_visitor_b"],
-             "delta_rev_per_visitor": obs["delta_rev_per_visitor"],
-             "delta_first_orders_per_day": obs["delta_first_orders_per_day"],
-             "delta_rev_per_day_full": obs["delta_rev_per_day_full"],
-             "forecast_delta_30d": obs["forecast_delta_30d"], "horizon_days": obs["horizon_days"]}
+             "reg_margin_abs": obs["guard_margin_abs"]}
     for key, want in pairs.items():
         assert values[key] == pytest.approx(want, rel=1e-8, abs=1e-9), key
     assert values["mde_share_rel"] == pytest.approx(values["mde_share_abs"] / values["p_a_hat"], abs=1e-12)
@@ -201,7 +192,6 @@ def test_canonical_numbers_and_verdict(kit):
     assert values["naive_vs_delta"] == "совпадают до округления"
     assert abs(values["naive_se_a"] - values["se_ratio_a"]) < 0.01
     assert abs(values["naive_se_b"] - values["se_ratio_b"]) < 0.01
-    assert values["max_conversion_delay_days"] == 13
     # счётчики ключа
     cnt = truth["counts"]
     assert values["visitors_raw"] == cnt["visitors_rows_raw"] == 39235
@@ -216,39 +206,6 @@ def test_canonical_numbers_and_verdict(kit):
     assert all(r["ok"] for r in kit["manifest"]["plausibility"])
     stab = kit["manifest"]["seed_stability"]
     assert stab["accepted"] / stab["total"] >= stab["min_accept"] and stab["failed"]
-
-
-def test_k3_report_facts_asserted(kit):
-    """I7/I8: записка K3 — markdown-ячейка «### Записка для бизнес-заказчика» ровно двумя абзацами над
-    сеткой 3×2; числа — из реестра своей сборки; без p-value и без display(Markdown)."""
-    step = [c for c in kit["nb"]["cells"]
-            if ((c.get("metadata") or {}).get("practice") or {}).get("id") == "K3"]
-    report = [c for c in step if c["cell_type"] == "markdown"
-              and "### Записка для бизнес-заказчика" in _src(c)]
-    assert len(report) == 1
-    text = _src(report[0])
-    body = text.split("\n", 1)[1].strip()
-    paras = [p for p in re.split(r"\n\s*\n", body) if p.strip()]
-    assert len(paras) == 2, len(paras)
-    assert "\n## " not in text and "p-value" not in text.lower()
-    assert "выкатывать" in text
-    assert "Повторные заказы не включены" in text  # деньги — только первые заказы (B8)
-    assert "накопленные значения" in text  # оговорка про «по дням»: решение — по накопленному
-    nums = _nums(kit)
-    for key in ("conv_effect", "rev_per_visitor_a", "forecast_delta_30d", "delta_first_orders_per_day",
-                "max_conversion_delay_days", "cum_diff_first_orders", "cum_diff_registered",
-                "cum_diff_revenue"):
-        assert nums[key]["text"] in text, key
-    # во всей тетради нет display_data с text/markdown: записка — markdown-ячейка, а не вывод кода
-    assert not any(o.get("output_type") == "display_data" and "text/markdown" in (o.get("data") or {})
-                   for c in kit["nb"]["cells"] for o in (c.get("outputs") or []))
-    # записка стоит выше code-ячейки с PNG того же шага
-    idx = kit["nb"]["cells"].index(report[0])
-    png_cells = [i for i, c in enumerate(kit["nb"]["cells"])
-                 if ((c.get("metadata") or {}).get("practice") or {}).get("id") == "K3"
-                 and any(o.get("output_type") == "display_data" and "image/png" in (o.get("data") or {})
-                         for o in (c.get("outputs") or []))]
-    assert png_cells and idx < min(png_cells)
 
 
 def test_i10_neighbor_seed_starts_texts_follow_numbers(tmp_path):
@@ -273,7 +230,7 @@ def test_i10_neighbor_seed_starts_texts_follow_numbers(tmp_path):
             else "интервал накрывает ноль" if values["aov_ci_hi"] > 0 else "верхняя граница ниже нуля")
         assert texts["aov_vs_zero"] in md
         assert texts["decision"] in md
-        for key in ("conv_a", "conv_b", "conv_effect", "cum_diff_revenue", "max_conversion_delay_days",
+        for key in ("conv_a", "conv_b", "conv_effect",
                     "share_b_hat", "mde_share_abs", "mde_ratio_abs"):
             assert texts[key] in md, (start, key)
         assert "на этом сиде" not in md
