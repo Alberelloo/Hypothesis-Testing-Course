@@ -298,6 +298,9 @@ class _Skeleton:
                 rep.error(t, "allowed_constants: значения повторяются")
         if "context_blocks" in d and not _str_list(d["context_blocks"], unique=True):
             rep.error(t, "context_blocks — список уникальных ссылок на блоки")
+        extra = d.get("extra_rubrics")
+        if extra is not None and not _str_list(extra, at_least=1, unique=True):
+            rep.error(t, "extra_rubrics — непустой список уникальных ссылок на рубрики")
         requires = d.get("requires", [])
         if not isinstance(requires, list):
             rep.error(t, "requires — массив таблиц [[requires]]")
@@ -596,6 +599,10 @@ class _Skeleton:
                 self._content(b, bid, current)
             else:
                 current = self._phase(b, bid)
+        for ref in self.doc.get("extra_rubrics", []) if isinstance(self.doc.get("extra_rubrics"), list) else []:
+            path = self._file(ref, "extra_rubrics", "rubrics", "extra_rubrics", required=False)
+            if path is not None:
+                self._rubric(path, "extra_rubrics")
 
     def _phase(self, b, bid):
         """Фаза practice (ENV-08 §B) или открыватель /3. Возвращает kind из закрытого множества или None."""

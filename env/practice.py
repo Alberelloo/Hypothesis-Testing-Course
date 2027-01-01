@@ -474,17 +474,6 @@ def _analyze_practice_v4(nb):
         if p is not None and not isinstance(p, dict):
             raise BuildError('metadata.practice не словарь', cell=i)
         if isinstance(p, dict) and 'kind' in p:
-            if p.get('kind') == 'tools-doc':
-                # P1-09 §4.7.5 F-1: teacher-only markdown-копия кода функций перед преамбулой
-                # (kind=tools-doc, role=tool, id=T-code). Студенту не публикуется — в removed.
-                if p.get('role') != 'tool':
-                    raise BuildError(f'tools-doc должен иметь role tool, а не {p.get("role")!r}', cell=i)
-                if cell.get('cell_type') != 'markdown':
-                    raise BuildError('tools-doc не markdown', cell=i)
-                cell_phase[i] = current or 'student'
-                cell_prole[i] = 'tool'
-                removed.append(i)
-                continue
             if p.get('kind') != 'case':
                 raise BuildError(f'порядок /4: после открывателей допустим только case, а не {p.get("kind")!r}', cell=i)
             if 'role' in p:

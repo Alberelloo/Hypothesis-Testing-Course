@@ -100,7 +100,7 @@ def test_rubrics_four_aspects_and_numbers(kit):
     assert "**Объяснение и подача (артефакты: таблицы, график, записка)**" in (
         SKEL / "rubrics" / "data-prep.md").read_text(encoding="utf-8")
     steps = [b for b in skel["block"] if "step" in b]
-    assert len(steps) == 5
+    assert len(steps) == 4     # P1-10: шаг K3 удалён; rubric decide.md — extra_rubrics (не шаг)
     for block in steps:
         rubric = (SKEL / block["step"]["rubric"]).read_text(encoding="utf-8")
         assert rubric.startswith("# Рубрика шага «")

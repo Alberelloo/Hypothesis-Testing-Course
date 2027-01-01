@@ -7,7 +7,7 @@ I2: все `{{ref.*}}` разрешаются; заголовок есть в `l
 относительные ссылки `../../../lectures/<папка 02>/lecture.ipynb#<заголовок>` (пробелы пути → `%20`,
 пробелы фрагмента → `-`), https-ссылок нет; текст ссылки = текст заголовка; ссылка не внутри строки
 таблицы; неизвестный id / отсутствующий или не единственный заголовок → BuildError.
-I6: ≥ 1 `display_data` с `image/png` на шагах L1, K1, K2, K3; PNG ≥ 1200 px по ширине, непустой;
+I6: ≥ 1 `display_data` с `image/png` на шагах L1, K1, K2; PNG ≥ 1200 px по ширине, непустой;
 в `stream` нет SVG-строки.
 
 После волны 2 (P1-09-2) все проверки идут без xfail и проверяют инвариант по существу.
@@ -33,8 +33,8 @@ CASE = "p1-clt-delta-ecom"
 KIT = ROOT / "practice-kit"
 SKEL = KIT / "skeletons" / "p1-clt-delta"
 CASE_DIR = KIT / "cases" / CASE
-STEPS = ["L1", "A1", "K1", "K2", "K3"]
-FIG_STEPS = ["L1", "K1", "K2", "K3"]
+STEPS = ["L1", "A1", "K1", "K2"]
+FIG_STEPS = ["L1", "K1", "K2"]
 REF_IDS = {"delta-example", "ni-test", "mde", "srm-chi2", "z-share", "alt-direction"}
 # id ячейки из Colab-ноутбука: 11+ [A-Za-z0-9], есть и заглавная, и строчная, и цифра (PsZii5EdGQID).
 CELL_ID_RX = re.compile(r"(?<![A-Za-z0-9])(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Z])(?=[A-Za-z0-9]*[a-z])"
@@ -161,7 +161,7 @@ def test_i12_solution_parts_match_heading_and_narrative(built):
             assert prev["cell_type"] == "markdown" and _role(prev) == "discussion", (step, k)
             text = _src(prev)
             assert text.split("\n", 1)[0] == f"### {heading}", (step, k)
-            # нарратив K3.n2 (записка) содержит {{n.*}} — сравнение с подставленными числами реестра
+            # нарратив содержит {{n.*}} — сравнение с подставленными числами реестра
             narr_text = narr[k]
             for row in numbers:
                 narr_text = narr_text.replace("{{n." + row["key"] + "}}", row["text"])
