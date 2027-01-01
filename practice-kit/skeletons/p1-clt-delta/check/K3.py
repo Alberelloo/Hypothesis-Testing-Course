@@ -6,8 +6,9 @@ report_consistent           — факты, которые утверждает 
 decision_consistent         — решение следует правилу плана и согласовано с ключом.
 business_numbers_consistent — формулы денег: на нового посетителя, в день и за месяц при текущем потоке;
                               только первые заказы.
-dynamics_grid_drawn         — сетка 3×2: три метрики × накопленное и по дням; последние накопленные
-                              значения групп равны оценкам K1 (1e-9).
+dynamics_grid_drawn         — сетка 3×2: три метрики × накоплено к дню | разность накопленного B − A;
+                              ряды не убывают, последние точки равны независимому пересчёту итогов окна,
+                              девять новых ключей реестра опубликованы.
 """
 KEY = json.loads(Path("data/truth.json").read_text(encoding="utf-8"))
 OBS = KEY["observed"]
@@ -28,7 +29,7 @@ assert max_conversion_delay_days == int(_delay.max()), \
     "report_consistent: max_conversion_delay_days не максимум задержки первого заказа"
 
 # decision_consistent
-expected = apply_decision_rule(primary, ni, alpha)
+expected = "rollout" if primary["proven"] and ni["proven"] else "hold"
 assert decision == expected == KEY["verdict"]["decision"], "decision_consistent: решение не по правилу плана или ключу"
 assert decision in ("rollout", "hold"), "decision_consistent: решение вне rollout/hold"
 if decision == "rollout":
@@ -67,29 +68,58 @@ assert abs(forecast_first_orders_30d - delta_first_orders_per_day * horizon_days
 assert horizon_days == int(plan["horizon_days"]), "business_numbers_consistent: горизонт не из плана"
 assert visitors_per_day == int(plan["visitors_per_day"]), "business_numbers_consistent: поток не из плана"
 
-# dynamics_grid_drawn — сетка 3×2: метрики плана × (накопленное | по дням), последнее накопленное = K1
-assert dynamics["cols"] == ["accumulated", "daily"], "dynamics_grid_drawn: столбцы сетки не накопленное/по дням"
+# dynamics_grid_drawn — сетка 3×2: метрики плана × (накопленные счётчики к дню | разность накопленного)
+assert dynamics["cols"] == ["cumulative", "diff"], \
+    "dynamics_grid_drawn: столбцы сетки не накоплено к дню / разность накопленного"
 assert dynamics["days"] == list(range(1, int(plan["days"]) + 1)), \
     "dynamics_grid_drawn: дни сетки не покрывают окно плана"
 drows = dynamics["rows"]
 assert len(drows) == 3, "dynamics_grid_drawn: строк сетки не три"
 assert [r["key"] for r in drows] == ["conv", "reg", "aov"], \
-    "dynamics_grid_drawn: строки сетки не конверсия/регистрации/средний чек"
-assert [r["metric"] for r in drows] == [m["name"] for m in metrics], \
-    "dynamics_grid_drawn: строки сетки не по метрикам плана"
-assert [r["unit"] for r in drows] == ["%", "%", "₽"], "dynamics_grid_drawn: единицы строк не %/%/₽"
-for row, (_key, est_a, est_b) in zip(drows, (("conv", conv_a, conv_b), ("reg", reg_a, reg_b),
-                                             ("aov", aov_a, aov_b))):
+    "dynamics_grid_drawn: строки сетки не первые заказы / регистрации / выручка"
+assert [r["title"] for r in drows] == ["Первые заказы", "Регистрации новых посетителей",
+                                       "Выручка первых заказов"], \
+    "dynamics_grid_drawn: заголовки строк не по метрикам плана"
+assert [r["unit"] for r in drows] == ["шт.", "шт.", "₽"], "dynamics_grid_drawn: единицы строк не шт./шт./₽"
+for row in drows:
     for g in ("a", "b"):
-        for col in ("accumulated", "daily"):
-            vals = row[col][g]
-            assert len(vals) == len(dynamics["days"]), \
-                "dynamics_grid_drawn: длина ряда не равна числу дней окна"
-            assert all(np.isfinite(v) for v in vals), "dynamics_grid_drawn: в ряду сетки не конечное значение"
-    assert abs(row["accumulated"]["a"][-1] - est_a * (100.0 if row["key"] != "aov" else 1.0)) < 1e-9, \
-        "dynamics_grid_drawn: последнее накопленное значение A не равно оценке K1"
-    assert abs(row["accumulated"]["b"][-1] - est_b * (100.0 if row["key"] != "aov" else 1.0)) < 1e-9, \
-        "dynamics_grid_drawn: последнее накопленное значение B не равно оценке K1"
+        vals = np.asarray(row[g], dtype=float)
+        assert len(vals) == len(dynamics["days"]), \
+            "dynamics_grid_drawn: длина ряда не равна числу дней окна"
+        assert np.all(np.isfinite(vals)), "dynamics_grid_drawn: в ряду сетки не конечное значение"
+        assert np.all(np.diff(vals) >= 0), "dynamics_grid_drawn: накопленный ряд убывает"
+    d = np.asarray(row["diff"], dtype=float)
+    assert len(d) == len(dynamics["days"]), "dynamics_grid_drawn: длина разности не равна числу дней окна"
+    assert np.allclose(d, np.asarray(row["b"], dtype=float) - np.asarray(row["a"], dtype=float),
+                       atol=1e-9, rtol=0.0), "dynamics_grid_drawn: разность не равна B − A по дням"
+    assert d[-1] == row["b"][-1] - row["a"][-1], "dynamics_grid_drawn: последняя разность не равна b[-1] − a[-1]"
+
+# Последние точки — независимый пересчёт итогов окна из данных первого заказа и регистраций.
+_fo = first_orders_df
+assert drows[0]["a"][-1] == int((_fo["group"] == "A").sum()) == cum_first_orders_a, \
+    "dynamics_grid_drawn: итог первых заказов A не равен числу строк first_orders_df"
+assert drows[0]["b"][-1] == int((_fo["group"] == "B").sum()) == cum_first_orders_b, \
+    "dynamics_grid_drawn: итог первых заказов B не равен числу строк first_orders_df"
+assert drows[1]["a"][-1] == int((users_new_df["group"] == "A").sum()) == \
+    int(visitor_level.loc[visitor_level["group"] == "A", "registered"].sum()) == cum_registered_a, \
+    "dynamics_grid_drawn: итог регистраций A не равен числу новых пользователей группы A"
+assert drows[1]["b"][-1] == int((users_new_df["group"] == "B").sum()) == \
+    int(visitor_level.loc[visitor_level["group"] == "B", "registered"].sum()) == cum_registered_b, \
+    "dynamics_grid_drawn: итог регистраций B не равен числу новых пользователей группы B"
+assert abs(drows[2]["a"][-1] - float(_fo.loc[_fo["group"] == "A", "revenue"].sum())) < 1e-6 and \
+    abs(drows[2]["a"][-1] - cum_revenue_a) < 1e-6, \
+    "dynamics_grid_drawn: итог выручки A не равен сумме revenue первых заказов группы A"
+assert abs(drows[2]["b"][-1] - float(_fo.loc[_fo["group"] == "B", "revenue"].sum())) < 1e-6 and \
+    abs(drows[2]["b"][-1] - cum_revenue_b) < 1e-6, \
+    "dynamics_grid_drawn: итог выручки B не равен сумме revenue первых заказов группы B"
+assert cum_diff_first_orders == drows[0]["diff"][-1] and cum_diff_registered == drows[1]["diff"][-1] \
+    and cum_diff_revenue == drows[2]["diff"][-1], \
+    "dynamics_grid_drawn: разности реестра не равны последним точкам строк"
+for _key in ("cum_first_orders_a", "cum_first_orders_b", "cum_registered_a", "cum_registered_b",
+             "cum_revenue_a", "cum_revenue_b", "cum_diff_first_orders", "cum_diff_registered",
+             "cum_diff_revenue"):
+    assert _key in REGISTRY, ("dynamics_grid_drawn: ключ реестра не опубликован: " + _key)
 
 print("K3: факты записки подтверждены числами; решение по правилу плана; деньги на посетителя, в день и за "
-      "месяц при текущем потоке согласованы; сетка 3×2 сходится с оценками K1")
+      "месяц при текущем потоке согласованы; сетка 3×2 — накопленные счётчики и разность B − A, ряды не "
+      "убывают, последние точки = итоги окна")

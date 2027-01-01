@@ -2,7 +2,7 @@
 
 Регрессия против T0 (F1-I1) в pytest не зашита: её запускает тестер T1 через помощника
 `tests/p1_02_build_compare.py` с baseline `reports-local/p1-02-baseline/`. Здесь — постоянные проверки:
-канонические SHA после P1-09-1 (60 ячеек teacher, 88 чисел), изоляция `--seed 5100` (побайтное равенство канонической сборке, манифесты
+канонические SHA после P1-09-2 (59 ячеек teacher, 97 чисел), изоляция `--seed 5100` (побайтное равенство канонической сборке, манифесты
 различаются только `seed_override`), сборка `--seed SEED_FREE_START` через CLI, реальное изменение данных.
 
 Маркеры: как в `tests/test_ENV34c_p1.py` — сборки (~5 с) там не помечены `slow`; здесь так же.
@@ -86,7 +86,7 @@ def test_canonical_matches_phase_1a_baseline(canonical):
     assert mf["seed"] == BASE.CANONICAL_SEED
     assert mf["seed_override"] is None
     assert mf["seed_search"]["from"] == BASE.CANONICAL_START
-    assert len(_json(canonical / "numbers.json")) == 88
+    assert len(_json(canonical / "numbers.json")) == 97
 
 
 def test_seed_5100_override_is_byte_identical_to_canonical(canonical, canonical_as_override):

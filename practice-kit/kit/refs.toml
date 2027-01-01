@@ -5,26 +5,11 @@
 #    на GitHub ноутбук открывается, прокрутки к заголовку нет — раздел ищется Ctrl+F по тексту ссылки).
 # heading — точный текст ATX-заголовка lecture.ipynb лекции <lecture>: сборка проверяет, что он есть и
 # единствен (BuildError иначе). Поля не меняются: id → {lecture, heading}.
+# P1-09 §4.8: итоговый набор из 6 id — по одной ссылке у каждой формулы; дубли на [32] удалены.
 
 [refs.delta-example]
 lecture = "02"
 heading = "Сквозной пример: отношение двух средних — шаги 1–4"
-
-[refs.delta-between-groups]
-lecture = "02"
-heading = "Эффект между группами"
-
-[refs.delta-table]
-lecture = "02"
-heading = "Таблица «Когда какой метод»"
-
-[refs.delta-conditions]
-lecture = "02"
-heading = "Условия применимости и проверка"
-
-[refs.delta-mistakes]
-lecture = "02"
-heading = "Где ошибаются"
 
 [refs.ni-test]
 lecture = "02"
@@ -33,3 +18,15 @@ heading = "Non-inferiority Tests (тест не меньшей эффектив�
 [refs.mde]
 lecture = "02"
 heading = "MDE & sample size calculation"
+
+[refs.srm-chi2]
+lecture = "02"
+heading = '$\chi^2$-тест'
+
+[refs.z-share]
+lecture = "02"
+heading = '$z$-тест'
+
+[refs.alt-direction]
+lecture = "02"
+heading = "Направленность альтернативной гипотезы"

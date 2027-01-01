@@ -49,10 +49,11 @@ x_b = int(u_b["first_order"].sum())
 g_a = int(u_a["registered"].sum())
 g_b = int(u_b["registered"].sum())
 
-# ---- Основная метрика: ITT-доля назначенных новых посетителей с первым заказом, z_test_props
-primary = z_test_props(x_a, n_a, x_b, n_b, alpha)
-conv_a = publish("conv_a", primary["p_a"], "pct2")
-conv_b = publish("conv_b", primary["p_b"], "pct2")
+# ---- Основная метрика: ITT-доля назначенных новых посетителей с первым заказом, effect_estimate
+primary = effect_estimate(u_a["first_order"].to_numpy(dtype=float), u_b["first_order"].to_numpy(dtype=float),
+                          alpha=alpha)
+conv_a = publish("conv_a", primary["estimate_a"], "pct2")
+conv_b = publish("conv_b", primary["estimate_b"], "pct2")
 conv_effect = publish("conv_effect", primary["effect"], "pp2")
 conv_rel = publish("conv_rel", primary["relative"], "pct1")
 conv_se = publish("conv_se", primary["se"], "pp2")
@@ -62,20 +63,25 @@ conv_ci_hi = publish("conv_ci_hi", primary["ci"][1], "pp2")
 
 # %% Guardrail: доля регистраций против границы плана
 
-# ---- Guardrail: доля зарегистрировавшихся среди назначенных новых посетителей, ni_test против границы
-ni = ni_test(g_a, n_a, g_b, n_b, reg_margin_abs, alpha)
-reg_a = publish("reg_a", ni["p_a"], "pct2")
-reg_b = publish("reg_b", ni["p_b"], "pct2")
+# ---- Guardrail: доля зарегистрировавшихся среди назначенных новых посетителей, effect_estimate против границы
+ni = effect_estimate(u_a["registered"].to_numpy(dtype=float), u_b["registered"].to_numpy(dtype=float),
+                     test="non-inferiority", alternative="greater", margin=reg_margin_abs, alpha=alpha)
+reg_a = publish("reg_a", ni["estimate_a"], "pct2")
+reg_b = publish("reg_b", ni["estimate_b"], "pct2")
 reg_effect = publish("reg_effect", ni["effect"], "pp2")
 reg_se = publish("reg_se", ni["se"], "pp4")
 reg_p_harm = publish("reg_p_harm", ni["p_harm"], "p3")
-reg_upper = publish("reg_upper", ni["upper"], "pp2")
+reg_upper = publish("reg_upper", ni["bound"], "pp2")
 p_ni = publish("p_ni", ni["p_ni"], "p3")
 
 # %% Средний чек первого заказа: дельта-метод и наивная SE
 
 # ---- Вторичная метрика: средний чек первого заказа = Σвыручки первых заказов / Σ первых заказов
-aov_eff = ratio_effect(r_a, ratio_var_a, r_b, ratio_var_b, alpha)
+aov_eff = effect_estimate((u_a["first_revenue"].to_numpy(dtype=float),
+                           u_a["first_order"].to_numpy(dtype=float)),
+                          (u_b["first_revenue"].to_numpy(dtype=float),
+                           u_b["first_order"].to_numpy(dtype=float)),
+                          metric="ratio", alpha=alpha)
 aov_a = publish("aov_a", r_a, "f1")
 aov_b = publish("aov_b", r_b, "f1")
 aov_effect = publish("aov_effect", aov_eff["effect"], "f1")
@@ -108,7 +114,7 @@ aov_vs_zero = publish("aov_vs_zero", aov_zero, "str")
 # %% Правило плана и таблица оценок
 
 # ---- Решение по правилу плана: основная метрика значима и нижняя граница выше нуля + неухудшение доказано
-decision = publish("decision", apply_decision_rule(primary, ni, alpha), "decision")
+decision = publish("decision", "rollout" if primary["proven"] and ni["proven"] else "hold", "decision")
 
 # Короткие имена для таблиц: роль метрики — в имени, единица — в заголовке столбца (правило T, P1-08 §4.3)
 metric_labels = ["конверсия (основная)", "регистрации (guardrail)", "средний чек (справочно)"]

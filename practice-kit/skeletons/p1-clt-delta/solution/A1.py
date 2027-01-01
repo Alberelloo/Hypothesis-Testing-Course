@@ -71,22 +71,12 @@ volume_share = publish("volume_share", "хватает" if mde_share_abs <= mde_
 
 # %% Дисперсия отношения дельта-методом
 
-# ---- Дисперсия отношения дельта-методом по посетителям: r̂ = ΣX/ΣY; формула — лекция 02,
-# раздел «Сквозной пример: отношение двух средних — шаги 1–4».
-def ratio_delta_stats(frame):
-    x = frame["first_revenue"].to_numpy(dtype=float)
-    y = frame["first_order"].to_numpy(dtype=float)
-    n = len(x)
-    mx, my = float(x.mean()), float(y.mean())
-    sxx = float(x.var(ddof=1))
-    syy = float(y.var(ddof=1))
-    sxy = float(np.cov(x, y, ddof=1)[0, 1])
-    r, var = var_ratio_delta(x, y)
-    return float(r), float(var), n, mx, my, sxx, syy, sxy
-
-
-ratio_a_raw, ratio_var_a, n_ratio_a, mx_a, my_a, sxx_a, syy_a, sxy_a = ratio_delta_stats(u_a)
-ratio_b_raw, ratio_var_b, n_ratio_b, mx_b, my_b, sxx_b, syy_b, sxy_b = ratio_delta_stats(u_b)
+# ---- Дисперсия отношения дельта-методом по посетителям: r̂ = ΣX/ΣY; формула и условия — в нарративе
+# выше, функция `ratio_delta_stats` (RatioStats) — в типизированном блоке преамбулы P1-09.
+ratio_a_raw, ratio_var_a, n_ratio_a, mx_a, my_a, sxx_a, syy_a, sxy_a = ratio_delta_stats(
+    u_a["first_revenue"].to_numpy(dtype=float), u_a["first_order"].to_numpy(dtype=float))
+ratio_b_raw, ratio_var_b, n_ratio_b, mx_b, my_b, sxx_b, syy_b, sxy_b = ratio_delta_stats(
+    u_b["first_revenue"].to_numpy(dtype=float), u_b["first_order"].to_numpy(dtype=float))
 r_a = publish("r_a", ratio_a_raw, "f1")
 se_ratio_a = publish("se_ratio_a", math.sqrt(ratio_var_a), "f2")
 r_b = publish("r_b", ratio_b_raw, "f1")

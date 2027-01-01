@@ -1,10 +1,10 @@
-"""P1-05 / P1-07-3: Teacher-версия П1 — теория не пересказана, рубрики в языке студента.
+"""P1-05 / P1-07-3 / P1-09: Teacher-версия П1 — теория на месте, рубрики в языке студента.
 
 I1/I2 (макет «аналитик в ноутбуке», ссылки на разделы лекции, фигуры) — в tests/test_P1_07_teacher.py.
-Здесь осталось то, что туда не перенесено: в markdown teacher нет пересказа теории; M-delta — проза
-со ссылками на все разделы лекции 02, а не таблица-навигатор; рубрики — четыре критерия × три уровня
-в шапке заказчика (В-7), третий критерий — «Объяснение и подача (артефакты: …)», числа рубрик —
-только allowed_constants ∪ ORG; в шаблонах кейса маркеров теории нет.
+Здесь: теория на месте — ровно шесть нарративов с формулами (A1.n1–n3, K1.n1–n3), в остальном markdown
+доллара нет; формулы не выведены («Шаг 1», «выведем», «доказательств», align, cases — нельзя);
+рубрики — четыре критерия × три уровня в шапке заказчика, третий критерий — «Объяснение и подача
+(артефакты: …)», числа рубрик — только allowed_constants ∪ ORG; маркеров теории нет вне шести формул.
 """
 import json
 import re
@@ -29,6 +29,18 @@ THEORY_MARKERS = ("\\nabla", "\\Sigma", "O_p", "Слуцкого")
 ASPECTS = ["Выбор подхода и основание", "Условия применимости",
            "Объяснение и подача (артефакты: таблицы, график, записка)", "Решение и следующий шаг"]
 RUBRIC_HEADER = "| Критерий | Что нужно было сделать | Что не нужно | Средне |"
+FORMULA_HEADS = {
+    "A1.n1": "### SRM: сплит против плана",
+    "A1.n2": "### MDE основной доли",
+    "A1.n3": "### Дисперсия отношения дельта-методом",
+    "K1.n1": "### Основная метрика: конверсия в первый заказ",
+    "K1.n2": "### Guardrail: доля регистраций против границы плана",
+    "K1.n3": "### Средний чек первого заказа: дельта-метод и наивная SE",
+}
+FORMULA_REFS = {
+    "A1.n1": {"srm-chi2"}, "A1.n2": {"mde"}, "A1.n3": {"delta-example"},
+    "K1.n1": {"z-share"}, "K1.n2": {"ni-test", "alt-direction"}, "K1.n3": {"delta-example"},
+}
 
 
 @pytest.fixture(scope="module")
@@ -46,29 +58,38 @@ def _markdown(kit):
     return "\n".join(_src(c) for c in kit["nb"]["cells"] if c["cell_type"] == "markdown")
 
 
-def test_no_theory_restatement_in_teacher_markdown(kit):
+def _blocks():
+    doc = json.loads((KIT / "cases" / CASE / "llm" / "blocks.json").read_text(encoding="utf-8"))
+    return doc["blocks"]
+
+
+def test_theory_on_place(kit):
+    """P1-09 §4.1: шесть формул — в шести нарративах (A1.n1–n3, K1.n1–n3); в остальном markdown `$` нет."""
+    md_cells = [_src(c) for c in kit["nb"]["cells"] if c["cell_type"] == "markdown"]
+    formula_cells = [t for t in md_cells if "$" in t]
+    assert len(formula_cells) == 6, len(formula_cells)
+    refs = R.load_refs()
+    for key, head in FORMULA_HEADS.items():
+        cell = next((t for t in md_cells if t.startswith(head)), None)
+        assert cell is not None, (key, "нет нарратива с заголовком")
+        assert "$" in cell, key
+        assert cell.count("$$") <= 2, (key, "больше одного $$…$$")
+        links = re.findall(r"\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)", cell)
+        got = {(text, href) for text, href in links}
+        expected = {(refs[rid]["heading"], R.resolve(rid)) for rid in FORMULA_REFS[key]}
+        assert got == expected, (key, got, expected)
     md = _markdown(kit)
-    for marker in THEORY_MARKERS:
-        assert marker not in md, marker
-    # нет и характерных формул/определений из лекции
-    for needle in ("\\nabla g", "\\Sigma", "O_p", "теорема Слуцкого"):
-        assert needle not in md, needle
+    for word in ("Шаг 1", "выведем", "доказательств", "align", "cases"):
+        assert word not in md, word
 
 
-def test_m_delta_is_prose_with_section_links(kit):
-    """M-delta — абзац прозы со ссылками на разделы лекции 02 (относительные href), а не таблица-навигатор."""
-    nav = next(c for c in kit["nb"]["cells"]
-               if ((c.get("metadata") or {}).get("practice") or {}).get("id") == "M-delta")
-    text = _src(nav)
-    hrefs = re.findall(r"\]\(((?:[^()\s]|\([^()\s]*\))+)\)", text)
-    assert set(hrefs) == {R.resolve(ref_id) for ref_id in R.load_refs()}, hrefs
-    assert len(hrefs) == 7
-    assert "https://" not in text and "http://" not in text
-    assert "{{" not in text and "}}" not in text
-    assert not any(line.lstrip().startswith("|") for line in text.splitlines()), "таблица ссылок запрещена"
-    assert "Когда какой метод" in text
-    assert "X_i" in text and "Y_i" in text
-    assert len(text) < 3500
+def test_other_markdown_has_no_dollar(kit):
+    blocks = _blocks()
+    others = [k for k, v in blocks.items() if "$" in str(v) and k not in FORMULA_HEADS]
+    assert not others, others
+    md_cells = [_src(c) for c in kit["nb"]["cells"] if c["cell_type"] == "markdown"]
+    formula_cells = [t for t in md_cells if "$" in t]
+    assert len(formula_cells) == 6
 
 
 def test_rubrics_four_aspects_and_numbers(kit):
@@ -96,8 +117,10 @@ def test_rubrics_four_aspects_and_numbers(kit):
         assert "В ноутбуке" not in rubric and "в ноутбуке" not in rubric, block["id"]
 
 
-def test_theory_markers_not_in_any_teacher_template_block():
-    """templates.toml — источник текстов разбора; маркеров теории нет и в нём."""
-    tpl = (KIT / "cases" / CASE / "llm" / "templates.toml").read_text(encoding="utf-8")
-    for marker in THEORY_MARKERS:
-        assert marker not in tpl, marker
+def test_theory_markers_only_in_six_formula_blocks():
+    r"""templates.toml — источник текстов; \nabla, \Sigma и т. п. — только в шести формульных блоках."""
+    blocks = _blocks()
+    for key, text in blocks.items():
+        for marker in THEORY_MARKERS:
+            if marker in str(text):
+                assert key in FORMULA_HEADS, (key, marker)

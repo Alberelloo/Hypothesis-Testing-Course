@@ -8,6 +8,7 @@ import json
 import math
 import random
 import sys
+from statistics import NormalDist
 from pathlib import Path
 
 import pytest
@@ -104,7 +105,15 @@ def test_effect_estimate_matches_legacy(reg):
         ra, va = T.var_ratio_delta(xa, ya)
         rb, vb = T.var_ratio_delta(xb, yb)
         got = T.effect_estimate((xa, ya), (xb, yb), metric="ratio", alpha=alpha)
-        leg = T.ratio_effect(ra, va, rb, vb, alpha)
+        # оракул легаси-формулы ratio_effect (удалена из tools.py в P1-09-2): та же нормальная
+        # аппроксимация, те же операции — effect = r_B − r_A, SE = sqrt(var_a + var_b)
+        _eff = rb - ra
+        _se = math.sqrt(va + vb)
+        _z = _eff / _se
+        _zc = NormalDist().inv_cdf(1.0 - alpha / 2.0)
+        leg = {"r_a": ra, "r_b": rb, "effect": _eff, "relative": _eff / ra, "se": _se, "z": _z,
+               "ci": (_eff - _zc * _se, _eff + _zc * _se),
+               "p_value": math.erfc(abs(_z) / math.sqrt(2.0))}
         for ok, lk in (("estimate_a", "r_a"), ("estimate_b", "r_b"), ("effect", "effect"),
                        ("relative", "relative"), ("se", "se"), ("z", "z"), ("p_value", "p_value")):
             assert _close(got[ok], leg[lk]), (ok, got[ok], leg[lk])
