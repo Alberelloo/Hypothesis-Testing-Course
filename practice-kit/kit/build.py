@@ -63,6 +63,11 @@ DOMAIN_KEYS = frozenset(("schema", "id", "version", "title", "entities", "dgp", 
 DOMAIN_OPTIONAL = frozenset(("dgp_prepay",))   # P1-05: секция второго генератора (ecom-prepay/1)
 DGP_IDS = (DGP.DGP_ID, DGP_PREPAY.DGP_ID)
 TOOLS_P1_05_MARKER = "# ---- P1-05: инструменты сценария предоплаты"
+# P1-09 §4.7.3: переключатель кита. "legacy" — преамбула П1 = весь tools.py (волна 1, старый контент);
+# "block" — шапка + типизированный блок P1-09 ниже маркера (включает волна 2).
+P1_TOOLS_MODE = "legacy"
+# P1-09 §4.3: "allow" — голый DataFrame в конце ячейки → execute_result (волна 1); "error" — BuildError (волна 2).
+P1_DF_RESULT = "allow"
 TOL = 1e-12
 ID_RX = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 BuildError = S.build_error()
@@ -86,6 +91,23 @@ _CELL = {"id": None}          # id текущей ячейки — ставит 
 
 def publish(key, value, fmt="f4", kind="output"):
     """Занести число шага в реестр и вернуть значение — чтобы присвоить его переменной шага."""
+    REGISTRY[key] = {"key": key, "value": value, "fmt": fmt, "kind": kind, "cell": _CELL["id"],
+                     "text": format_number(value, fmt)}
+    return value
+'''
+
+# P1-09 §4.7.3: типизированная копия хвоста преамбулы для /4 (P1). Тело publish — то же, что в
+# PREAMBLE_TAIL (байты П2–П7 не трогаем): добавлены аннотации и докстринг.
+PREAMBLE_TAIL_V4 = '''
+
+
+# ---- реестр чисел: каждое число тетради публикуется шагом; текст для тетради считается из значения
+REGISTRY = {}
+_CELL = {"id": None}          # id текущей ячейки — ставит сборщик перед исполнением
+
+
+def publish(key: str, value: float | int | str, fmt: str = "f4", kind: str = "output") -> float | int | str:
+    """Публикует число в реестр тетради и возвращает исходное значение — так оно печатается в тексте и попадает в numbers.json."""
     REGISTRY[key] = {"key": key, "value": value, "fmt": fmt, "kind": kind, "cell": _CELL["id"],
                      "text": format_number(value, fmt)}
     return value
@@ -190,12 +212,23 @@ def _dgp_path(case, domain):
 def _preamble_tools(ctx):
     """Текст `kit/tools.py` для преамбулы ноутбука.
 
-    P1-05 добавляет в tools.py блок `var_ratio_delta`/`ratio_effect`/`rub<d>` под маркером; печатать его
-    в преамбулах старых каркасов нельзя — иначе меняются байты practice.ipynb П2–П7 (инвариант I11).
-    Поэтому блок остаётся только у кейсов генератора ecom-prepay/1, а прочим достаётся прежний текст.
+    P1-05 добавляет в tools.py блок под маркером; печатать его в преамбулах старых каркасов нельзя —
+    иначе меняются байты practice.ipynb П2–П7 (инвариант I11). Поэтому блок остаётся только у кейсов
+    генератора ecom-prepay/1, а прочим достаётся прежний текст.
+
+    P1-09 §4.7.3: у ecom-prepay/1 `P1_TOOLS_MODE = "legacy"` — весь файл (волна 1, старый контент);
+    `"block"` — шапка (до `def sample_size`) + типизированный блок P1-09 от маркера (волна 2).
     """
     src = (KIT / ctx["domain"]["dgp"]["path"]).with_name("tools.py").read_text(encoding="utf-8")
     if _case_dgp_id(ctx["case"]) == DGP_PREPAY.DGP_ID:
+        if P1_TOOLS_MODE == "block":
+            try:
+                i_func = src.index("def sample_size")
+                i_marker = src.index(TOOLS_P1_05_MARKER)
+            except ValueError:
+                raise BuildError("tools.py: P1_TOOLS_MODE = 'block', но не найден def sample_size или маркер "
+                                 "P1-05 — блок P1-09 не собрать")
+            return src[:i_func] + src[i_marker:]
         return src
     cut = src.find(TOOLS_P1_05_MARKER)
     if cut == -1:
@@ -517,7 +550,7 @@ def _display_data(obj):
     return {"text/plain": _repr(obj)}
 
 
-def exec_cell(ns, source, cell_id):
+def exec_cell(ns, source, cell_id, df_result="allow"):
     """Исполняет код ячейки как ноутбук: последний оператор-выражение → результат. Возвращает outputs.
 
     Печать и результат — выводы ячейки; stderr уходит выводом `stderr` (как в ноутбуке), исключение — наверх.
@@ -525,6 +558,8 @@ def exec_cell(ns, source, cell_id):
     после ячейки (Gcf, backend Agg), → `display_data {image/png, text/plain}`; `IPython.display.Markdown/HTML` →
     `text/markdown | text/html`. P1-08 §4.3: `display(DataFrame)` (объект с `to_html`) →
     `display_data {text/html, text/plain}` — html с сеткой (`border="1"`), без `style="…"`, plain — `to_string`.
+    P1-09 §4.3: при `df_result="error"` голый DataFrame последним выражением — `BuildError` (оберните в
+    `display(...)`): в тетради тогда нет html-таблицы; по умолчанию `"allow"` — прежний `execute_result`.
     Порядок выводов — порядок печати и display; без display выводы прежние
     (stderr → stdout → execute_result), поэтому байты П2–П7 не меняются.
     """
@@ -565,7 +600,11 @@ def exec_cell(ns, source, cell_id):
         warnings.filterwarnings("ignore", message=r".*non-interactive.*")
         exec(compile(tree, f"<{cell_id}>", "exec"), ns)
         if last is not None:
-            result = _repr(eval(compile(last, f"<{cell_id}>", "eval"), ns))
+            value = eval(compile(last, f"<{cell_id}>", "eval"), ns)
+            if df_result == "error" and hasattr(value, "to_html"):
+                raise BuildError(f"{cell_id}: DataFrame как результат ячейки — оберните в display(...): "
+                                 f"в тетради нет html-таблицы (P1-09 I3)")
+            result = _repr(value)
     # фигуры, оставшиеся открытыми после ячейки (plt.plot / plt.show) — как inline-backend ноутбука
     for fig in _mpl_figures():
         data = _display_data(fig)
@@ -797,12 +836,13 @@ def _split_solution(source, where=""):
     return [(h, part) for h, part in merged if part.strip()]
 
 
-def _rubric_actions(rubric_text, where=""):
-    """Рубрика 4×3 → список действий для тетради (P1-08 §4.2, В-1).
+def _rubric_table(rubric_text, where=""):
+    """Рубрика 4×3 → markdown-таблица критериев для тетради (P1-09 §4.2, В-4).
 
-    Берутся строки таблицы `| **критерий** | что нужно было сделать | … | … |`: столбцы 1–2; ячейка 2
-    режется по `<br>`, лидер `• `/`- ` снимается. H1 и вступление в тетрадь не попадают; колонки
-    «Что не нужно»/«Средне» не рендерятся. Нет таблицы критериев → BuildError.
+    Колонки 1–2 `rubrics/<шаг>.md`: `**<критерий>** | • пункт<br>• пункт …`. Строки — в порядке
+    `RUBRIC_ASPECTS` (по игле аспекта); ячейка 2 режется по `<br>`, каждый пункт получает префикс `• `,
+    пункты склеиваются `<br>`; 2–4 пункта, иначе `BuildError`. H1 и вступление не попадают; колонки
+    «Что не нужно»/«Средне» в тетрадь не рендерятся. Нет таблицы критериев → `BuildError`.
     """
     rows = []
     for line in str(rubric_text).split("\n"):
@@ -819,12 +859,25 @@ def _rubric_actions(rubric_text, where=""):
                 item = item[2:].strip()
             if item:
                 items.append(item)
-        if not items:
-            continue
-        rows.append(cells[0] + "\n\n" + "\n".join(f"- {item}" for item in items))
+        if items:
+            rows.append((cells[0], items))
     if not rows:
-        raise BuildError(f"{where + ': ' if where else ''}в рубрике нет таблицы критериев (P1-08 §4.2)")
-    return "\n\n".join(rows)
+        raise BuildError(f"{where + ': ' if where else ''}в рубрике нет таблицы критериев (P1-09 §4.2)")
+    ordered = []
+    for needle, _label in S.RUBRIC_ASPECTS:
+        matches = [row for row in rows if needle in row[0].lower()]
+        if not matches:
+            raise BuildError(f"{where + ': ' if where else ''}в рубрике нет аспекта «{needle}» (P1-09 §4.2)")
+        ordered.append(matches[0])
+    if len(ordered) != len(rows):
+        raise BuildError(f"{where + ': ' if where else ''}в рубрике лишние строки критериев (P1-09 §4.2)")
+    lines = ["| Критерий | Что нужно было сделать |", "|---|---|"]
+    for criterion, items in ordered:
+        if not 2 <= len(items) <= 4:
+            raise BuildError(f"{where + ': ' if where else ''}критерий {criterion!r}: пунктов {len(items)}, "
+                             f"нужно 2–4 (P1-09 §4.2)")
+        lines.append(f"| {criterion} | " + "<br>".join("• " + item for item in items) + " |")
+    return "\n".join(lines)
 
 
 def _assemble_v4(ctx, blocks):
@@ -835,13 +888,14 @@ def _assemble_v4(ctx, blocks):
     (method/tool), затем шаги-кейсы. Каждый шаг — блок:
 
         discussion (постановка = text/<шаг>.md целиком; абзацев `<шаг>.task` больше нет — P1-08 §4.1)
-        discussion (<details>Что нужно было сделать: rubrics/<шаг>.md → `_rubric_actions`, список действий)
+        discussion (<details>Что нужно было сделать: rubrics/<шаг>.md → `_rubric_table`, таблица 2 колонки)
         для каждой части k эталона (solution/<шаг>.py по `# %%`):
             discussion (заголовок части + <шаг>.n<k> из templates, если непусто)
             solution (код части, metadata.practice.part = k)
         discussion (что получилось: <шаг>.discussion)
-        discussion (<details>Разбор: где ошибаются и почему: text/<шаг>-notes.md, если файл есть)
 
+    P1-09 §4.5: ветки `<шаг>-notes.md` («Разбор: где ошибаются и почему») больше нет — последняя ячейка
+    шага = «Что получилось». Преамбула — `PREAMBLE_TAIL_V4` (типизированный publish, §4.7.3).
     Проверок `check/<шаг>.py` в тетради нет (checks_mode = "build": они исполняются на сборке, §6).
     Все ячейки шага несут metadata.practice.id = id шага — по нему сборщик исполняет проверку шага.
     """
@@ -877,8 +931,8 @@ def _assemble_v4(ctx, blocks):
                 base = {"role": "discussion", "id": step}
                 md(text, {**base, "title": block["title"]})      # P1-08 §4.1: без <шаг>.task
                 rubric_text = read(block["step"]["rubric"]).strip()
-                actions = _rubric_actions(rubric_text, where=step)
-                md(f'<details>\n<summary>Что нужно было сделать</summary>\n\n{actions}\n\n</details>', dict(base))
+                table = _rubric_table(rubric_text, where=step)
+                md(f'<details>\n<summary>Что нужно было сделать</summary>\n\n{table}\n\n</details>', dict(base))
                 solution = _strip_docstring(read(block["step"]["solution"]))
                 parts = _split_solution(solution, where=f"solution/{step}.py")
                 # P1-07 I12: у каждой части эталона свой нарратив <шаг>.n<k> — число частей и число
@@ -898,18 +952,12 @@ def _assemble_v4(ctx, blocks):
                 discussion = blocks.get(f"{step}.discussion", "").strip()
                 if discussion:
                     md(f"### Что получилось\n\n{discussion}", dict(base))
-                notes = skel_dir / "text" / f"{step}-notes.md"
-                if notes.is_file():
-                    notes_text = notes.read_text(encoding="utf-8").strip()
-                    if notes_text:
-                        md(f'<details>\n<summary>Разбор: где ошибаются и почему</summary>\n\n{notes_text}\n\n</details>',
-                           dict(base))
             else:
                 raise BuildError(f"блок {block['id']!r}: kind {kind!r} вне {S.KINDS_V4}")
         elif block.get("role") in ("method", "tool"):
             if not preamble_done:
                 tools = _preamble_tools(ctx)
-                code(PREAMBLE_HEAD + tools.strip("\n") + PREAMBLE_TAIL, {"role": "tool"},
+                code(PREAMBLE_HEAD + tools.strip("\n") + PREAMBLE_TAIL_V4, {"role": "tool"},
                      {"tags": ["tool"], "jupyter": {"source_hidden": True}})
                 preamble_done = True
             role = block["role"]
@@ -992,6 +1040,7 @@ def render(text, values, where):
 
 TABLE_LINK_RX = re.compile(r"\[[^\]]*\]\([^)]+\)")
 LINK_TARGET_RX = re.compile(r"\]\([^)]*\)")     # адреса ссылок — не «числа текста» (ENV-135 их не считает)
+FENCED_BLOCK_RX = re.compile(r"```.*?```", re.S)
 
 
 def check_markdown(cells, rows, allowed):
@@ -1001,6 +1050,8 @@ def check_markdown(cells, rows, allowed):
     Ссылки-якоря резолвера — относительные пути (`../../../lectures/…`), сетевого обращения нет;
     посторонний https-адрес по-прежнему ловит детектор `enrich.check_text`. Адрес ссылки (относительный
     путь с цифрами «02», «%20») в проверку чисел ENV-135 не входит — как и https-URL раньше.
+    P1-09 §4.7.5 F-1: fenced-блоки (```…```) пропускаются `_tokens`/ссылками только у ячеек с
+    `metadata.practice.kind == "tools-doc"`: код функций — не текст; код уже исполнен и проверен как код.
     """
     known = set()
     for row in rows.values():
@@ -1013,6 +1064,10 @@ def check_markdown(cells, rows, allowed):
         where = cell["id"]
         if "{{" in text or "}}" in text:
             raise BuildError(f"{where}: остался плейсхолдер", cell=cell["id"])
+        practice = (cell.get("metadata") or {}).get("practice") or {}
+        if practice.get("kind") == "tools-doc":
+            # исключение P1-09 §4.7.5 F-1: код функций — не текст; код уже исполнен и проверен как код
+            text = FENCED_BLOCK_RX.sub(" ", text)
         for line_no, line in enumerate(text.split("\n"), 1):
             if line.lstrip().startswith("|") and TABLE_LINK_RX.search(line):
                 raise BuildError(f"{where}: ссылка внутри строки таблицы (строка {line_no}) — ссылки только в прозе "
@@ -1215,7 +1270,9 @@ def build(case_ref, out=None, reviewer="", seed=None):
                     continue
                 count += 1
                 try:
-                    cell["outputs"] = exec_cell(ns, cell["source"], cell["id"])
+                    cell["outputs"] = exec_cell(
+                        ns, cell["source"], cell["id"],
+                        df_result=(P1_DF_RESULT if skel.get("schema") == S.SCHEMA_V4 else "allow"))
                 except BuildError:
                     raise
                 except Exception as exc:  # исполнение шага — часть валидации: падение = комплект не собран

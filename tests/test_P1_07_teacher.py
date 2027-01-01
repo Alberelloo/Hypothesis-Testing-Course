@@ -110,10 +110,7 @@ def test_i1_step_role_order(built):
         assert [_practice(c).get("part") for c in sols] == list(range(1, len(sols) + 1)), step
         assert all(c["cell_type"] == "code" for c in sols)
         assert all("solution" in ((c.get("metadata") or {}).get("tags") or []) for c in sols)
-        # по спеке §3 (таблица): сначала видимая «Что получилось», затем необязательный <details> «Разбор»
-        if rest and _role(rest[-1]) == "discussion" and "<details" in _src(rest[-1]):
-            assert "Разбор" in _src(rest[-1]) and "где ошибаются и почему" in _src(rest[-1]), step
-            rest = rest[:-1]
+        # P1-09 §4.5: последняя ячейка шага — видимая «Что получилось», без <details>; «Разбора» больше нет
         assert _role(rest[-1]) == "discussion" and "<details" not in _src(rest[-1]), step
         assert "Что получилось" in _src(rest[-1]), step
         seq = rest[:-1]

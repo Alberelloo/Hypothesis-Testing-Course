@@ -141,12 +141,65 @@ def format_number(value, fmt):
 
 # ---- P1-05: инструменты сценария предоплаты (в преамбуле только у кейсов ecom-prepay/1).
 # ---- До этого маркера build.py обрезает tools.py для преамбул П2–П7 и прежних кейсов — инвариант I11.
-def var_ratio_delta(x, y):
+# ---- P1-09: инструменты П1 (типизированные). В преамбуле П1 — блок целиком, без легаси-функций выше маркера.
+# Копии `sample_size`/`format_number` здесь — потому что I11 P1-05: выше маркера — байты П2–П7; эквивалентность
+# копий легаси-функциям закрыта тестом tests/test_P1_09_tools.py.
+from typing import Literal, NamedTuple, Sequence
+
+DECISION_TEXT = {"hold": "не выкатывать (hold)", "rollout": "выкатывать (rollout)"}
+
+
+def sample_size(p_base: float, mde_abs: float, share_b: float, alpha: float = 0.05, power: float = 0.8) -> int:
+    """Размер выборки (обе группы вместе): двусторонний z-тест замечает MDE с заданной мощностью.
+
+    Нормальная аппроксимация для двух долей: при H0 — объединённая оценка дисперсии, при H1 — без объединения.
+    Доля группы B в выборке — `share_b`; при неравном сплите выборка нужна больше.
+
+    Аргументы:
+        p_base — базовая доля (группа A).
+        mde_abs — минимальный обнаруживаемый эффект в абсолютных долях.
+        share_b — доля группы B в выборке, в (0, 1).
+        alpha — уровень значимости, в (0, 1).
+        power — мощность, в (0, 1).
+
+    Возвращает:
+        Размер выборки (обе группы вместе), целое число.
+
+    Вызывает:
+        ValueError — mde_abs <= 0; share_b вне (0, 1); alpha или power вне (0, 1).
+    """
+    if mde_abs <= 0:
+        raise ValueError("mde_abs должен быть > 0")
+    if not 0.0 < share_b < 1.0:
+        raise ValueError("share_b должен быть в (0, 1)")
+    if not 0.0 < alpha < 1.0 or not 0.0 < power < 1.0:
+        raise ValueError("alpha и power должны быть в (0, 1)")
+    z_a = _NORM.inv_cdf(1.0 - alpha / 2.0)
+    z_p = _NORM.inv_cdf(power)
+    s_a, s_b = 1.0 - share_b, share_b
+    p_a, p_b = p_base, p_base + mde_abs
+    pooled = s_a * p_a + s_b * p_b
+    under_h0 = math.sqrt(pooled * (1.0 - pooled) * (1.0 / s_a + 1.0 / s_b))
+    under_h1 = math.sqrt(p_a * (1.0 - p_a) / s_a + p_b * (1.0 - p_b) / s_b)
+    return math.ceil(((z_a * under_h0 + z_p * under_h1) / mde_abs) ** 2)
+
+
+def var_ratio_delta(x: Sequence[float], y: Sequence[float]) -> tuple[float, float]:
     """Дельта-метод для отношения сумм: r̂ = Σx / Σy и Var(r̂) по паре (X_i, Y_i) на уровне единицы.
 
     Явная форма: Var(r̂) = (s_X²/Ȳ² − 2·X̄·s_XY/Ȳ³ + X̄²·s_Y²/Ȳ⁴)/n; выборочные (ко)дисперсии — ddof = 1.
     Условия: пары независимы и одинаково распределены; n достаточно для ЦПТ вектора средних (X̄, Ȳ);
     μ_Y > 0. Возвращает (r̂, Var(r̂)).
+
+    Аргументы:
+        x — числители на уровне наблюдения.
+        y — знаменатели той же длины (n >= 2).
+
+    Возвращает:
+        Кортеж (r̂, Var(r̂)).
+
+    Вызывает:
+        ValueError — длины не совпадают или n < 2; среднее знаменателя равно нулю.
     """
     n = len(x)
     if n != len(y) or n < 2:
@@ -170,12 +223,258 @@ def var_ratio_delta(x, y):
     return sum(xs) / sum(ys), var
 
 
-def ratio_effect(ra, var_a, rb, var_b, alpha=0.05):
+class RatioStats(NamedTuple):
+    """Компоненты дисперсии отношения сумм: для таблицы дельта-метода шага A1."""
+
+    r: float
+    var: float
+    n: int
+    mean_x: float
+    mean_y: float
+    var_x: float
+    var_y: float
+    cov_xy: float
+
+
+def ratio_delta_stats(x: Sequence[float], y: Sequence[float]) -> RatioStats:
+    """Компоненты дисперсии отношения сумм: для таблицы дельта-метода шага A1.
+
+    Повторяет циклы `var_ratio_delta` в том же порядке: r и var совпадают с ней побайтно; добавляет
+    средние, выборочные дисперсии (ddof = 1) и ковариацию.
+
+    Аргументы:
+        x — числители на уровне наблюдения.
+        y — знаменатели той же длины (n >= 2).
+
+    Возвращает:
+        RatioStats: r, var, n, mean_x, mean_y, var_x, var_y, cov_xy.
+
+    Вызывает:
+        ValueError — длины не совпадают или n < 2; среднее знаменателя равно нулю.
+    """
+    n = len(x)
+    if n != len(y) or n < 2:
+        raise ValueError("var_ratio_delta: нужны два массива одинаковой длины, n >= 2")
+    xs, ys = [], []
+    for v in x:
+        xs.append(float(v))
+    for v in y:
+        ys.append(float(v))
+    mx, my = sum(xs) / n, sum(ys) / n
+    if my == 0.0:
+        raise ValueError("var_ratio_delta: среднее знаменателя должно быть положительным (μ_Y > 0)")
+    sxx = syy = sxy = 0.0
+    for i in range(n):
+        dx, dy = xs[i] - mx, ys[i] - my
+        sxx += dx * dx
+        syy += dy * dy
+        sxy += dx * dy
+    sxx, syy, sxy = sxx / (n - 1), syy / (n - 1), sxy / (n - 1)
+    var = (sxx / my ** 2 - 2.0 * mx * sxy / my ** 3 + mx ** 2 * syy / my ** 4) / n
+    return RatioStats(sum(xs) / sum(ys), var, n, mx, my, sxx, syy, sxy)
+
+
+def effect_estimate(
+    group_a: Sequence[float] | tuple[Sequence[float], Sequence[float]],
+    group_b: Sequence[float] | tuple[Sequence[float], Sequence[float]],
+    *,
+    metric: Literal["share", "ratio"] = "share",
+    alpha: float = 0.05,
+    alternative: Literal["two-sided", "greater", "less"] = "two-sided",
+    margin: float | None = None,
+    test: Literal["superiority", "non-inferiority"] = "superiority",
+) -> dict[str, float | int | bool | str | None | tuple[float | None, float | None]]:
+    """Оценка эффекта B − A: доля или отношение сумм, двусторонний/односторонний тест, интервал, неухудшение.
+
+    Для доли группы — массивы 0/1 по наблюдениям; для отношения — пары (x, y) одинаковой длины.
+    Статистика z для долей — по объединённой стандартной ошибке при H0, интервал и неухудшение —
+    по стандартной ошибке без объединения. Возвращает словарь с ключами в фиксированном порядке:
+    n_a, n_b, estimate_a, estimate_b, effect, relative, se, se_null, z, test, alternative, margin,
+    p_value, p_harm, p_ni, bound, ci, proven.
+
+    Аргументы:
+        group_a — наблюдения группы A: доли (0/1) или пара (x, y).
+        group_b — наблюдения группы B: доли (0/1) или пара (x, y).
+        metric — "share" (доля) или "ratio" (отношение сумм).
+        alpha — уровень значимости, в (0, 1).
+        alternative — "two-sided" | "greater" (рост в B) | "less" (снижение в B).
+        margin — граница плана δ в единицах метрики; обязательна для non-inferiority.
+        test — "superiority" (H0: эффект = 0) или "non-inferiority" (H0: вред >= δ).
+
+    Возвращает:
+        Словарь: n_a, n_b (int); estimate_a, estimate_b; effect = estimate_b − estimate_a;
+        relative = effect / estimate_a; se — без объединения; se_null — при H0 (share — объединённая,
+        ratio — = se); z = effect / se_null; test, alternative, margin; p_value (или None);
+        p_harm, p_ni, bound (только non-inferiority, иначе None); ci — кортеж границ (None — открытая
+        сторона); proven — bool.
+
+    Вызывает:
+        ValueError — пустая группа; значения доли вне {0, 1}; длины пар не совпадают или < 2;
+        среднее знаменателя = 0; alpha вне (0, 1); неизвестные metric/alternative/test;
+        margin is None при non-inferiority; alternative="two-sided" при non-inferiority.
+        ZeroDivisionError — relative при estimate_a == 0.
+
+    Условия: наблюдения независимы, n достаточно для нормального приближения, μ_Y > 0 для отношения;
+    статистика для долей — по объединённой SE при H0, интервал — без объединения, поэтому у границы
+    решения p-value и интервал могут разойтись.
+    """
+    if metric not in ("share", "ratio"):
+        raise ValueError(f"metric = {metric!r}: допустимы share, ratio")
+    if alternative not in ("two-sided", "greater", "less"):
+        raise ValueError(f"alternative = {alternative!r}: допустимы two-sided, greater, less")
+    if test not in ("superiority", "non-inferiority"):
+        raise ValueError(f"test = {test!r}: допустимы superiority, non-inferiority")
+    if not 0.0 < alpha < 1.0:
+        raise ValueError(f"alpha = {alpha!r}: допустимо (0, 1)")
+    if test == "non-inferiority":
+        if alternative == "two-sided":
+            raise ValueError("non-inferiority: допустимы alternative greater, less (two-sided нельзя)")
+        if margin is None:
+            raise ValueError("non-inferiority: нужна margin — граница плана δ в единицах метрики")
+    if metric == "share":
+        n_a, n_b = len(group_a), len(group_b)
+        if n_a == 0 or n_b == 0:
+            raise ValueError("share: пустая группа — нужны наблюдения 0/1 в обеих группах")
+        for value in list(group_a) + list(group_b):
+            if value not in (0, 1):
+                raise ValueError("share: значение доли %r вне {0, 1} — допустимы только 0 и 1" % (value,))
+        x_a, x_b = sum(group_a), sum(group_b)
+        estimate_a = x_a / n_a
+        estimate_b = x_b / n_b
+        pooled = (x_a + x_b) / (n_a + n_b)
+        se_null = math.sqrt(pooled * (1.0 - pooled) * (1.0 / n_a + 1.0 / n_b))
+        se = math.sqrt(estimate_a * (1.0 - estimate_a) / n_a + estimate_b * (1.0 - estimate_b) / n_b)
+    else:
+        try:
+            xa, ya = group_a
+            xb, yb = group_b
+        except (TypeError, ValueError):
+            raise ValueError("ratio: группы — пары (x, y) одинаковой длины >= 2") from None
+        if len(xa) != len(ya) or len(xb) != len(yb) or len(xa) < 2 or len(xb) < 2:
+            raise ValueError("ratio: длины пар должны совпадать и быть >= 2: допустимы пары равной длины")
+        n_a, n_b = len(xa), len(xb)
+        estimate_a, var_a = var_ratio_delta(xa, ya)
+        estimate_b, var_b = var_ratio_delta(xb, yb)
+        se = math.sqrt(var_a + var_b)
+        se_null = se
+    effect = estimate_b - estimate_a
+    relative = effect / estimate_a
+    z = effect / se_null
+    z_crit = _NORM.inv_cdf(1.0 - alpha / 2.0) if alternative == "two-sided" else _NORM.inv_cdf(1.0 - alpha)
+    p_value = None
+    p_harm = None
+    p_ni = None
+    bound = None
+    if test == "superiority":
+        if alternative == "two-sided":
+            p_value = math.erfc(abs(z) / _SQRT2)
+            ci = (effect - z_crit * se, effect + z_crit * se)
+            proven = bool(p_value < alpha and ci[0] > 0.0)
+        elif alternative == "greater":
+            p_value = 0.5 * math.erfc(z / _SQRT2)
+            ci = (effect - z_crit * se, None)
+            proven = bool(p_value < alpha and ci[0] > 0.0)
+        else:
+            p_value = 0.5 * math.erfc(-z / _SQRT2)
+            ci = (None, effect + z_crit * se)
+            proven = bool(p_value < alpha and ci[1] < 0.0)
+    else:
+        z_harm = effect / se
+        if alternative == "greater":
+            p_harm = 0.5 * math.erfc(z_harm / _SQRT2)
+            bound = effect + _NORM.inv_cdf(1.0 - alpha) * se
+            p_ni = 0.5 * math.erfc((margin - effect) / se / _SQRT2)
+            proven = bool(bound <= margin)
+            ci = (None, bound)
+        else:
+            p_harm = 0.5 * math.erfc(-effect / se / _SQRT2)
+            bound = effect - _NORM.inv_cdf(1.0 - alpha) * se
+            p_ni = 0.5 * math.erfc((effect - margin) / se / _SQRT2)
+            proven = bool(bound >= margin)
+            ci = (bound, None)
+    return {
+        "n_a": n_a,
+        "n_b": n_b,
+        "estimate_a": estimate_a,
+        "estimate_b": estimate_b,
+        "effect": effect,
+        "relative": relative,
+        "se": se,
+        "se_null": se_null,
+        "z": z,
+        "test": test,
+        "alternative": alternative,
+        "margin": margin,
+        "p_value": p_value,
+        "p_harm": p_harm,
+        "p_ni": p_ni,
+        "bound": bound,
+        "ci": ci,
+        "proven": proven,
+    }
+
+
+def format_number(value: float | int | str, fmt: str) -> str:
+    """Число → текст тетради по формату реестра: один формат для numbers.json и плейсхолдеров вида «n.<ключ>».
+
+    `int` — целое; `f<d>` — `d` знаков после запятой; `p<d>` — p-value с `<d>` значащими цифрами, ниже порога —
+    «<порог»; `pp<d>`, `pct<d>` — ×100 с единицей (процентные пункты, проценты) и `d` знаками; `ci:<формат>` —
+    интервал «[a; b]»; `decision` — текст правила плана; `str` — как есть; `rub<d>` — рубли с `d` знаками
+    и пробелом между разрядами.
+    """
+    if fmt == "str":
+        return str(value)
+    if fmt == "decision":
+        return DECISION_TEXT[str(value)]
+    if fmt == "int":
+        return str(int(round(float(value))))
+    if fmt.startswith("ci:"):
+        inner, unit = fmt[3:], ""
+        if inner.startswith("pp"):            # единица — одна на весь интервал
+            inner, unit = inner[2:], " п.п."
+        elif inner.startswith("pct"):
+            inner, unit = inner[3:], " %"
+        parts = []
+        for part in value:
+            parts.append(f"{part * 100:.{int(inner)}f}" if unit else f"{part:.{int(inner[1:])}f}")
+        return "[" + "; ".join(parts) + "]" + unit
+    if fmt.startswith("pp"):
+        return f"{float(value) * 100.0:.{int(fmt[2:])}f} п.п."
+    if fmt.startswith("pct"):
+        return f"{float(value) * 100.0:.{int(fmt[3:])}f} %"
+    if fmt.startswith("rub"):
+        return f"{float(value):,.{int(fmt[3:])}f}".replace(",", " ") + " ₽"
+    if fmt.startswith("p"):
+        digits = int(fmt[1:])
+        floor = 10.0 ** (-digits)
+        if 0.0 < float(value) < floor:
+            return "<" + format_number(floor, f"f{digits}")
+        return f"{float(value):.{digits}g}"
+    if fmt.startswith("f"):
+        return f"{float(value):.{int(fmt[1:])}f}"
+    raise ValueError(f"формат {fmt!r}: допустимы int, f<d>, p<d>, pp<d>, pct<d>, rub<d>, ci:<формат>, decision, str")
+
+
+# P1-09: переходная копия до волны 2 — K1 ещё вызывает ratio_effect (удаляется в волне 2).
+def ratio_effect(ra: float, var_a: float, rb: float, var_b: float, alpha: float = 0.05) -> dict[str, float | tuple[float, float]]:
     """Разность двух отношений по дельта-методу: effect = r_B − r_A, relative, SE, ДИ, z и p-value.
 
     Вход — оценки отношений и их дисперсии `var_ratio_delta` по независимым группам. Нормальная
     аппроксимация (теорема Слуцкого): SE = sqrt(var_a + var_b), интервал effect ± z_{1−α/2}·SE.
     Условия: группы независимы, в каждой достаточно наблюдений для ЦПТ вектора средних и μ_Y > 0.
+
+    Аргументы:
+        ra — оценка отношения в группе A.
+        var_a — дисперсия оценки отношения в группе A (из var_ratio_delta).
+        rb — оценка отношения в группе B.
+        var_b — дисперсия оценки отношения в группе B.
+        alpha — уровень значимости, в (0, 1).
+
+    Возвращает:
+        Словарь r_a, r_b, effect, relative, se, z, ci, p_value.
+
+    Вызывает:
+        ValueError — не проверяется здесь (входы — числа); деление на ra = 0 — ZeroDivisionError.
     """
     effect = rb - ra
     se = math.sqrt(var_a + var_b)
@@ -184,13 +483,3 @@ def ratio_effect(ra, var_a, rb, var_b, alpha=0.05):
     return {"r_a": ra, "r_b": rb, "effect": effect, "relative": effect / ra, "se": se, "z": z,
             "ci": (effect - z_crit * se, effect + z_crit * se),
             "p_value": math.erfc(abs(z) / _SQRT2)}
-
-
-_format_number_v1 = format_number
-
-
-def format_number(value, fmt):
-    """`format_number` прежних каркасов + `rub<d>` — рубли с `d` знаками и пробелом между разрядами."""
-    if fmt.startswith("rub"):
-        return f"{float(value):,.{int(fmt[3:])}f}".replace(",", " ") + " ₽"
-    return _format_number_v1(value, fmt)
