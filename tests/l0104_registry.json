@@ -101,7 +101,7 @@
   {
    "id": "v5-01-se-loglog",
    "type": "markdown",
-   "source_sha256": "f3fa2e51535e241fbea70e696ed9e4577706adb0ad0de363ae0f368d355985a4",
+   "source_sha256": "438c6c227538e7931e147564afa5bf051ce5cc1f7726449bcc0a6a78a1bc3f45",
    "metadata_sha256": "f04768e634c9750f8c6d1ae670d5db52e7112245bcfcbc4a6032e54899fb8e9d"
   },
   {
@@ -341,7 +341,7 @@
   {
    "id": "l01-04-ab-verdict",
    "type": "markdown",
-   "source_sha256": "2ba1deda44e585fdf91002ae7169b818231f67f37010c7bb2e57355ca0458fd7",
+   "source_sha256": "4498d8ae5bbc465e375a7fe8fb230bb885782febb2f5429ce1114dbee32f2137",
    "metadata_sha256": "f0e5a4ab12519d234e09c06883962344df0df7f12242983580094c425c04a296"
   },
   {
@@ -353,7 +353,7 @@
   {
    "id": "l01-04-when",
    "type": "markdown",
-   "source_sha256": "689ed19f693505b30ef172ba8a770afefc9fb247f41f72555e6f3c2de0c6d434",
+   "source_sha256": "24a01d02c62faf423d3fc49dd5299e04df3d479bfd21cf24a6361f8aab8f414b",
    "metadata_sha256": "b8b2c121bf79a655b772157f4b46af934d363b87063a6bf551c3816e01a7d783"
   },
   {

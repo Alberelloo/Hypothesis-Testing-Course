@@ -89,3 +89,32 @@
 v1.1; `backend=None` для image/png — v1.2; перебазирование `ported`/`ported_outputs` — v1.3)
 зафиксированы и реализованы по решениям оркестратора. Вне L01-04 остаются давние красные из F7 и
 расхождение счётчика `test_V1` (п. 1 выше).
+
+## Доработка по приёмке оркестратора (ветка `l01-04-v2`, от main `f2f8df88`)
+
+В новом worktree `.course-tools/work/l01-04-v2` по `reports/orchestrator-L01-04.md` §3.1–3.2:
+
+- `l01-04-ab-verdict` (ячейка 56): «…мин). на рисунке справа» → «…мин). На рисунке справа»; числа и смысл
+  не менялись.
+- `l01-04-when` (ячейка 58): «A/A-проверка подтверждает, что…» заменено на честную формулировку:
+  «Это согласуется с номинальными 5%: в этой симуляции доли близки к 5%, но это проверка на одном
+  генераторе, а не доказательство калибровки критерия и интервала.» Числа 0.057/0.063 и 300 сохранены.
+- `v5-01-se-loglog` (ячейка 16): «Подчеркнуть:» → «Главное:»; остальной текст не менялся.
+- `docs/decisions/0065-l01-predframes.md`: статус — «в рамках L01-04 (спека v1.3)» вместо v1.1.
+- Перегенерированы зависимые хеши: `tests/p106_registry.json` — `cells[16/56/58].sha256`, `changed`
+  (16, 56, 58 уже были changed), `reading.lectures.l01.visible_sha256` =
+  `reading.all.l01.visible_sha256` = `c94972baff5b930597a99da0186c2300bca54838addc9755965f4ec5005bc823`;
+  `numcheck_before["01"]` пересчитан — без изменений; `tests/l0104_registry.json` — `source_sha256`
+  ячеек 16/56/58; `notebook_meta_sha256` и `ported_outputs` не менялись. Форматирование реестров
+  (CRLF/compact) сохранено, дифф минимальный.
+
+| Команда (worktree `l01-04-v2`) | rc | Результат |
+|---|---:|---|
+| `.venv-tests/Scripts/python.exe site/build_site.py` | 0 | `env: lessons 24, slides 503` (после правок и восстановления CRLF ноутбука) |
+| `.venv-tests/Scripts/python.exe env/build.py --check` | 0 | «Итог: 24 из 24 ok» |
+| `pytest tests/test_L01_04.py tests/test_P1_06.py tests/test_ENV40.py -q -m "not slow and not aggregator"` | 0 | 35 passed, 19 deselected (63.26 с) |
+| `pytest tests/test_AI_core_untouched.py -q --basetemp=R:\b` (TEMP на subst → `site_out\t`) | 0 | 17 passed (5.36 с) |
+
+Старые артефакты `specs/L01-04.md` и `reports/orchestrator-L01-04.md` в коммит доработки не включены.
+Пункт §3.3 (новый параметризованный тест битых манифестов §10A) — зона тестера, в этот коммит не входит.
+Синхронизация §11 не выполнялась; задача остаётся in progress.

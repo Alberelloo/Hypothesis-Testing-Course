@@ -267,7 +267,7 @@ null,
 "i": 16,
 "id": "v5-01-se-loglog",
 "type": "markdown",
-"sha256": "f3fa2e51535e241fbea70e696ed9e4577706adb0ad0de363ae0f368d355985a4",
+"sha256": "438c6c227538e7931e147564afa5bf051ce5cc1f7726449bcc0a6a78a1bc3f45",
 "before_sha256": null,
 "changed": true
 },
@@ -587,7 +587,7 @@ null,
 "i": 56,
 "id": "l01-04-ab-verdict",
 "type": "markdown",
-"sha256": "2ba1deda44e585fdf91002ae7169b818231f67f37010c7bb2e57355ca0458fd7",
+"sha256": "4498d8ae5bbc465e375a7fe8fb230bb885782febb2f5429ce1114dbee32f2137",
 "before_sha256": null,
 "changed": true
 },
@@ -603,7 +603,7 @@ null,
 "i": 58,
 "id": "l01-04-when",
 "type": "markdown",
-"sha256": "689ed19f693505b30ef172ba8a770afefc9fb247f41f72555e6f3c2de0c6d434",
+"sha256": "24a01d02c62faf423d3fc49dd5299e04df3d479bfd21cf24a6361f8aab8f414b",
 "before_sha256": null,
 "changed": true
 },
@@ -12201,7 +12201,7 @@ null,
 "l01": {
 "slides": 21,
 "visible": 71,
-"visible_sha256": "1d99cecf034c1154b4cac35441f80f4063956dfc6bd772cd8538413fe509144f",
+"visible_sha256": "c94972baff5b930597a99da0186c2300bca54838addc9755965f4ec5005bc823",
 "slides_sha256": "0101041acf3974244e3c1a86762cbd966531934a9bd3f7d1578c067705b4b5aa"
 },
 "l02": {
@@ -12305,7 +12305,7 @@ null,
 "l01": {
 "slides": 21,
 "visible": 71,
-"visible_sha256": "1d99cecf034c1154b4cac35441f80f4063956dfc6bd772cd8538413fe509144f",
+"visible_sha256": "c94972baff5b930597a99da0186c2300bca54838addc9755965f4ec5005bc823",
 "slides_sha256": "0101041acf3974244e3c1a86762cbd966531934a9bd3f7d1578c067705b4b5aa"
 },
 "l02": {
