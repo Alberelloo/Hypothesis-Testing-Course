@@ -1,34 +1,34 @@
 # L02-02z — отчёт тестера (интегрированный результат)
 
-**Спека:** `specs/L02-02z.md` v1.4 · **Родитель:** `specs/L02-02.md` v2.10 · **Стандарт:** `specs/STYLE-01.md` v1.0.
+**Спека:** `specs/L02-02z.md` v1.5 · **Родитель:** `specs/L02-02.md` v2.10 · **Стандарт:** `specs/STYLE-01.md` v1.0.
 **Проверяемый HTC:** integration worktree `.course-tools/work/l02-02-integration`, ветка
-`l02-02-integration`, **HEAD `93cbe511`**; **MAIN_PRE** (база сравнения) — `1ffc8872`. **Роль:** тестер z;
+`l02-02-integration`, **HEAD `75a3ba4f`** (было `93cbe511`; v1.5 test-only доработка поверх merge main
+`8f5badea`); **MAIN_PRE** для сравнения — `b3874b4f`; main = `b3874b4f`. **Роль:** тестер z;
 окончательный PASS выносит оркестратор GLM 5.4.
 
 ## 0. Сводка и рекомендация
 
-**Production-содержимое, сборка, Lectoria и синхронизация подтверждены; НО на integrated HEAD есть
-новые падения относительно MAIN_PRE, не входящие в известный baseline.** Поэтому рекомендовать
-безусловный PASS нельзя — нужен возврат/точечная адаптация стражей или явное решение оркестратора.
+**Production-содержимое, сборка, Lectoria и синхронизация подтверждены. В первой проверке `93cbe511`
+были новые падения AI-core (14/3 vs 16/1) и L01 fast (41/18 vs 44/15); доработка v1.5 (HEAD `75a3ba4f`)
+— test-only адаптация стражей — их устранила. На `75a3ba4f` новых падений относительно baseline нет:
+AI-core **16 passed/1 failed** (только baseline inv1), L01 fast **44 passed/15 failed/5 deselected**
+(те же 15 baseline-имён), L02 **71 passed**, P1_04/05/07_lecture **11 passed**, P1_06 **12 passed/4 failed**
+(те же 4 baseline-имени), ENV06+ENV40 **23 passed/1 failed** (только baseline ENV22), build **24/501**,
+env-check **24/24**, Lectoria HTTP/headless — **OK**. Рекомендация: **принять** (окончательный PASS —
+за оркестратором).
 
-**Новые падения (не baseline; проверено сравнением с MAIN_PRE `1ffc8872`):**
-1. **AI-core: `14 passed, 3 failed`** вместо baseline `16 passed, 1 failed`.
-   - baseline: `test_inv_1_core_bytes_equal_base` (03/06/07 vs PIN) — единственное падение;
-   - **новые:** `test_p107_layer_is_registered_and_live` и `test_neg_p107_layer_detectors` — оба падают
-     на `core_files_errors(...): ['02: файл изменён: …/README.md']`: z закономерно изменил README 02
-     (`Две пары` → `Содержание`), а `core_files_errors`/P107-стражи считают README 02 core-файлом и не
-     имеют разрешённого исключения. На MAIN_PRE AI-core — **16 passed/1 failed** (воспроизведено).
-     `l0201_problems(now)==[]`, P107 SHA [17]/[32] не менялись — поломка именно в guard-ожидании README.
-2. **L01 fast: `41 passed, 18 failed, 5 deselected`** вместо baseline `44 passed, 15 failed, 5 deselected`.
-   - **новые:** `test_L01_06::test_l0106_06_built_site_and_headless` — ожидает `slides 503`, фактически
-     build после f даёт **`slides 501`**; `test_L01_08::test_l0108_08_registries_static` и
-     `test_L01_09::test_l0109_03_registries_and_env01` — ожидают `sum(after_cells)==1282`, фактически
-     **1273** после f (L02 119). На MAIN_PRE — 44/15 (15 прежних baseline-падений), т.е. эти три —
-     новые, вызваны удалением b14-ячеек f и не адаптированными глобальными константами L01-стражей.
-     Содержимое L01 не менялось; production L02 здесь не виноват, но по правилу z «новые падения = FAIL/стоп».
-3. Остальные проверенные контуры — в пределах baseline: P1-стражи 35/1 (`P1_07_teacher` refs),
-   P1_06 12/4 (те же 4 имени), ENV06+ENV40 23/1 (только `ENV22_solution_head`; ENV16 53/117 зелёный),
-   ENV58 7/1, V1 25/2, ENV01E только F7, Q17 target passed. Cм. §5.
+**История первой проверки `93cbe511` (до v1.5; для протокола):** на `93cbe511` без test-only адаптации
+AI-core давал 14/3 (новые `test_p107_layer_is_registered_and_live` и `test_neg_p107_layer_detectors`
+падали на `core_files_errors: 02 README.md изменён` — z закономерно изменил README 02), а L01 fast —
+41/18 (новые L01_06 slides 503 vs 501; L01_08/L01_09 sum after_cells 1282 vs 1273). На MAIN_PRE
+`1ffc8872` было AI-core 16/1 и L01 44/15. Доработка v1.5 точечно адаптировала именно эти стражи
+(README allowlist 25d430/7496 + негатив README+байт; L01/P1_06 totals; boundary MAIN_PRE→`b3874b4f`),
+production/лекция/README/реестры не меняла — см. §8.
+
+**Текущие (на `75a3ba4f`) подтверждённые контуры:** P1-стражи 35/1 (`P1_07_teacher` refs),
+P1_06 12/4 (те же 4 имени), ENV06+ENV40 23/1 (только `ENV22_solution_head`; ENV16 53/117 зелёный),
+Q17 target passed; ENV58 7/1 и V1 25/2 — известные baseline (перепроверены на `93cbe511`, production
+между `93cbe511` и `75a3ba4f` не менялся); ENV01E только F7. Cм. §5/§8.
 
 **Подтверждено (независимо):**
 - HTC lecture 02: **119 cells** (18 code + 101 markdown), **28 slides**, **1 interact** c34/cell-42,
@@ -178,17 +178,14 @@ V5 B07c, B22 named/mutants и др.) — зафиксировано как ог�
    изменённого README 02) и L01 fast `41/18` вместо `44/15` (L01_06 slides 503→501, L01_08/L01_09
    sum after_cells 1282→1273). Требуется решение оркестратора: точечно адаптировать константы/guard
    (README 02 как разрешённое изменение z; L01-агрегаты 501/1273) или вернуть на доработку.
-2. **HTC main ушёл во время проверки:** на старте/по заданию main=`93cbe511` (и в main worktree тогда
-   были чужие untracked `specs/P3-01.md` и `specs/PF-PLAN.md` — не трогались); на момент отчёта main =
-   **`cd6c6025`** (`7b9a9741` P3-01 v1.1 + `cd6c6025` PF-3-2 p3-offline; изменены practice-kit,
-   specs P3-01/PF-PLAN, reports/coder-PF-3-2; L02-файлов в дельте нет). Main worktree теперь clean
-   (чужие файлы стали коммитами других агентов). Проверен integration HEAD `93cbe511`; перед
-   вливанием/финальным PASS нужен перенос на `cd6c6025` и повтор затронутых проверок.
+2. **HTC main:** на первой проверке main=`93cbe511` (с чужими untracked `specs/P3-01.md`/`PF-PLAN.md`,
+   не трогались), затем ушёл до `cd6c6025`; в доработке v1.5 integration влил main `b3874b4f`
+   (merge `8f5badea`) и получил HEAD `75a3ba4f`; сейчас main = **`b3874b4f`** (PF-3-3), L02-файлов
+   в дельте main нет; main worktree clean. Проверен HEAD `75a3ba4f`, см. §8.
 3. **Документы:** `reports/coder-L02-02z.md`, `reports/sync-L02-02z.md` есть; `reports/orchestrator-L02-02z.md`,
-   `reports/acceptance-L02-02z.md` и `reports/tester-L02-02z.md` на момент проверки отсутствуют (этот
-   отчёт — последний из ожидаемых); `docs/PROGRESS.md` содержит запись «z-часть кодера; ожидает
-   финальной приёмки оркестратора», т.е. PASS ещё не объявлен — корректно. Оркестратору подписать
-   acceptance/закрытие после решения п.1–2.
+   `reports/acceptance-L02-02z.md` на момент проверки отсутствуют; `docs/PROGRESS.md` содержит запись
+   «z-часть кодера; ожидает финальной приёмки оркестратора», т.е. PASS ещё не объявлен — корректно.
+   Оркестратору подписать acceptance/закрытие и ff main.
 4. **README CRLF:** см. §4 — git-blob README во всех трёх репозиториях `25d43077…56201` (7496 байт),
    отличие рабочего файла в main checkout Teacher/student (7551/A0E2…) — только CRLF-autocrlf.
 5. Slow/fresh-прогоны не выполнялись; Lectoria проверена только локально; push не выполнялся.
@@ -196,8 +193,51 @@ V5 B07c, B22 named/mutants и др.) — зафиксировано как ог�
 
 ## 7. Рекомендация
 
-**Не выдавать окончательный PASS до устранения/явного решения по новым падениям AI-core (2 P107-теста
-из-за README 02) и L01 fast (3 теста: слайды 503→501, суммы 1282→1273), а также до переноса
-интеграции на актуальный main `cd6c6025`.** По содержимому лекции, реестрам, сборке, Lectoria и
-синхронизации замечаний нет; после адаптации стражей/подтверждения оркестратором production-часть
-L02-02 может быть принята. Окончательный вердикт — за оркестратором GLM 5.4.
+**На HEAD `75a3ba4f` (после test-only v1.5) новых падений относительно baseline нет; production-
+содержимое, сборка, Lectoria и синхронизация подтверждены — рекомендую принять L02-02 и разрешить
+оркестратору ff main/подписать PASS.** Окончательный вердикт — за оркестратором GLM 5.4.
+
+## 8. Доработка v1.5 (test-only) — проверка на HEAD `75a3ba4f`
+
+**Состав:** merge main `b3874b4f` → `8f5badea`, затем коммит `75a3ba4f`. Дифф `8f5badea..75a3ba4f` —
+ровно 8 тестовых файлов + 2 отчёта (`reports/coder-L02-02z.md`, `reports/sync-L02-02z.md`):
+`tests/test_AI_core_untouched.py` (README02_TARGET_SHA256=`25d43077…`, точный allowlist key02/README/len 7496/sha;
+негатив README+байт; `P107_CELLS`/`P107_BASE` не тронуты), `tests/test_L01_04/06/07/08/09.py`
+(глобальные тоталы 1282→1273, 343→353; slides 503→501; total_visible 1753→1744; total_slides 503→501;
+локальные L01-значения не тронуты), `tests/test_P1_06.py` (reading_model 382→380, total_slides 503→501,
+docs/slow builds 503→501), `tests/test_L02_02f.py::check_05` (MAIN_PRE→`b3874b4f`, allowed + L01-файлы).
+`git diff b3874b4f..75a3ba4f` — только эти тесты и отчёты (production/ноутбук/README/реестры/спеки не
+отличаются от main); `b3874b4f..HEAD` не затрагивает env/лекцию/README. Проверено чтением диффа:
+README-allowlist узкий (только key `02`, путь README 02, len 7496, sha `25d43077…`; любое изменение
+README — негатив), P107 SHA [17]/[32] не менялись.
+
+**Результаты на `75a3ba4f`:**
+- `pytest test_AI_core_untouched.py -q --basetemp=\\?\...` (`core.longpaths`) → **16 passed, 1 failed**
+  (единственное — baseline `test_inv_1_core_bytes_equal_base`); `test_p107_layer_is_registered_and_live`
+  и `test_neg_p107_layer_detectors` (включая новый README-негатив) зелёные. 4.73 с.
+- `pytest test_L01_03/04/06/07/08/09.py -q -m "not slow and not aggregator"` → **44 passed, 15 failed,
+  5 deselected** (119.05 с; 119.66 с wall) — ровно те же 15 baseline-имён, что на MAIN_PRE `1ffc8872`
+  (L01_03 ×8, L01_04 ×1, L01_06 ×2, L01_07 ×2, L01_08 ×1, L01_09 ×1); новых нет.
+- L02 (`02a–f` + `01a–h`) → **71 passed** (49.20 с; 49.84 с wall);
+  P1_04/05/07_lecture → **11 passed** (0.64 с); L02+P1 = 82.
+- P1_06 fast → **12 passed, 4 failed, 18 deselected** (9.17 с) — те же baseline-имена `cells_registry` 03,
+  `reading_model`, `p106_p105_refs`, `practices_untouched`.
+- ENV06+ENV40 → **23 passed, 1 failed** (46.43 с) — только baseline `ENV22_solution_head`; ENV16 53/117
+  зелёный.
+- `site/build_site.py` → rc0, **24 занятия, 501 слайд** (5.29 с); `env/build.py --check` → **24/24**
+  (0.82 с). `curl` HTTP `data/l02.json`: **1 999 254 байта**, sha **`2FCEB5EC…C5E4`** = локальному
+  `site_build/env/data/l02.json`; свежий headless на живом `http://127.0.0.1:8000/read.html#l02`
+  (1258×802) → DOM 119, 12 боксов, 18 codeBlocks, 34 katex, overflow ровно `cell-32 955/874` и
+  `cell-47 994/906`, 5 таблиц, 1 interact, TOC 25 (после «Типы метрик» — «Матрица ошибок…»),
+  9 скрытых пунктов в TOC нет, b14/калькулятор/«Конец пары»/Futility/старые MDE-выводы отсутствуют,
+  [43]/[45]/[46]/[47]/[91–94] и restored old texts на месте; kernel-URL 0, ошибок загрузки нет →
+  **`LECTORIA_CHECK: OK`**.
+- Не перепроверялись в v1.5: P1-стражи/AI-прочие/P1_09/Q17/ENV58/V1/ENV57c/V2/V3/V5/B22 — их
+  результаты на `93cbe511` (P1-стражи 35/1 baseline, P1_09 5 passed, Q17 target passed, ENV58 7/1,
+  V1 25/2; остальные не запускались) остаются в силе, т.к. `b3874b4f..75a3ba4f` production/эти тесты
+  не меняет, а main-коммиты `7b9a9741`/`cd6c6025`/`b3874b4f` L02-файлов не затрагивают.
+
+**Вывод v1.5:** прежние новые падения AI-core (2 P107) и L01 fast (3 тотала/слайда) устранены
+точечной test-only адаптацией; baseline не ослаблен (README-allowlist узкий, суммы соответствуют
+фактическим реестрам f, P107/P1-06 baseline-имена не тронуты). На `75a3ba4f` новых падений нет —
+L02-02 готова к окончательному PASS/ff оркестратором.
