@@ -549,42 +549,6 @@
    "metadata_sha256": "7cb7325ca9388b2f255b481861d03d8b0ed1a6a65862c1558acb0a76f3164be9"
   },
   {
-   "id": "b14-func-md",
-   "type": "markdown",
-   "source_sha256": "bdb102f6723aca24cd53585b92021043574add7643d3d4d0199e32de0153c9a1",
-   "metadata_sha256": "0f976c240ac06d39fb4a8703b2c52493eb8972d9671ff9cc67ab78b70920cd3d"
-  },
-  {
-   "id": "b14-func",
-   "type": "code",
-   "source_sha256": "8f86f416b150f959eafa36adc11501fe82c3ade52b7804b1ae9f19f15552edee",
-   "metadata_sha256": "a2e96aa90c7ef09cc12bccc222227f93bc847959dcf68a0c675c9f56ecaeb87c"
-  },
-  {
-   "id": "b14-demo",
-   "type": "code",
-   "source_sha256": "f4f373a7fa0f499be9e07d646f77ba9277bd9c530e9bf889322fca208a21be9a",
-   "metadata_sha256": "88e71250e228a0380f9f665690102c1c7b78108b1c55745745fcf1daa7bf446b"
-  },
-  {
-   "id": "b14-check",
-   "type": "code",
-   "source_sha256": "48dea04aa7bd28780828142be6b5c6a5efa21b764c384b5c8ec749372eba3645",
-   "metadata_sha256": "0982e79632726e2c9e95d532508ccb3d26c2506547673d71051bad9fe340dfbd"
-  },
-  {
-   "id": "b14-plot",
-   "type": "code",
-   "source_sha256": "affcda5bc98da9000e439c1338197914d79350bbdc3ae3a7e9af1eff6b04105d",
-   "metadata_sha256": "17825bb88b45806f773475e779562b7e11126837fa3516ad242afe9e703a1a02"
-  },
-  {
-   "id": "b14-demo-md",
-   "type": "markdown",
-   "source_sha256": "da4e9bee521f692c04cea7802e076f9281333579c7ec407aa363ca4b2d6ec79b",
-   "metadata_sha256": "0d25dce45abb8681b3a1327c868bdefe53ba16c90fc44f2c195147f50a171ac4"
-  },
-  {
    "id": "UgEBVPWRdk0F",
    "type": "markdown",
    "source_sha256": "6cb6625065ead9553307858dbb675a408f3121979f71f99e46b3257c160de4c8",

@@ -175,8 +175,8 @@ def test_p106_cells_registry():
                 assert rec["sha256"] == rec["before_sha256"], (num, i, _cid(c))
         assert r["slideshow_after"] == 0
     assert sum(r["before_cells"] for r in REG["lectures"].values()) == 1625
-    assert sum(r["only_removed"] for r in REG["lectures"].values()) == 347  # L01-08: сплит [56] → +2 ячейки, −2 удалённых относительно базы
-    assert sum(r["after_cells"] for r in REG["lectures"].values()) == 1279  # L01-08: 70 + 2 ячейки split (72 ячейки l01)
+    assert sum(r["only_removed"] for r in REG["lectures"].values()) == 353  # L01-08: сплит [56] → +2 ячейки, −2 удалённых относительно базы
+    assert sum(r["after_cells"] for r in REG["lectures"].values()) == 1273  # L01-08: 70 + 2 ячейки split (72 ячейки l01)
     assert sum(r["slideshow_before"] for r in REG["lectures"].values()) == 587
     assert sum(r["slideshow_nononly"] for r in REG["lectures"].values()) == 244
 
@@ -322,8 +322,8 @@ def test_p106_ported_cells():
     """I11: 33 перенесённые ячейки (25 cv.color + 8 cv.archetypes): нет cv; выводы как в базе
     (kinds, stream/text побайтно, image/png там же, где был); 2 ячейки без выводов остались без них."""
     ported = REG["ported"]
-    assert len(ported) == 32
-    assert sum(p["kind"] == "color" for p in ported) == 25
+    assert len(ported) == 31
+    assert sum(p["kind"] == "color" for p in ported) == 24
     assert sum(p["kind"] == "archetype" for p in ported) == 7
     for num in NUMS:
         for c in _nb(num)["cells"]:

@@ -130,8 +130,8 @@ def test_details_open_outer_and_inner_stays_closed():
 def test_only_cells_17_and_32_changed_vs_base():
     """Волна 0 правит только ячейки 17 и 32; число ячеек и ключи ноутбука — как на базе `9b1b2d99`."""
     nb, base = _load(), _base_nb()
-    assert len(nb["cells"]) == 125 and len(base["cells"]) == 128
-    assert [_cid(c) for c in nb["cells"]] == ([_cid(c) for c in base["cells"] if _cid(c) not in ("b15-session-break", "c39", "c40", "v3-02-sample-size")][:43] + ["mde-effect-takeaway"] + [_cid(c) for c in base["cells"] if _cid(c) not in ("b15-session-break", "c39", "c40", "v3-02-sample-size")][43:])
+    assert len(nb["cells"]) == 119 and len(base["cells"]) == 128
+    assert [_cid(c) for c in nb["cells"]] == ([_cid(c) for c in base["cells"] if _cid(c) not in ("b15-session-break", "c39", "c40", "v3-02-sample-size", "b14-func-md", "b14-func", "b14-demo", "b14-check", "b14-plot", "b14-demo-md")][:43] + ["mde-effect-takeaway"] + [_cid(c) for c in base["cells"] if _cid(c) not in ("b15-session-break", "c39", "c40", "v3-02-sample-size", "b14-func-md", "b14-func", "b14-demo", "b14-check", "b14-plot", "b14-demo-md")][43:])
     assert not any(_cid(c) == "b15-session-break" for c in nb["cells"])
     assert {k: v for k, v in nb.items() if k != "cells"} == {k: v for k, v in base.items() if k != "cells"}
     # L02-01a: полное состояние l02 принимается только через зарегистрированный слой l0201;

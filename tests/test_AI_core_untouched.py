@@ -549,7 +549,7 @@ def test_p107_layer_is_registered_and_live(base):
     rel = f"{_folder(base, '02')}/lecture.ipynb"
     now = _head_nb(REPO, rel)
     was = json.loads(_git("show", f"{P107_BASE}:{rel}").decode("utf-8"))
-    assert len(now["cells"]) == 125 and len(was["cells"]) == 128
+    assert len(now["cells"]) == 119 and len(was["cells"]) == 128
     assert {k: v for k, v in now.items() if k != "cells"} == {k: v for k, v in was.items() if k != "cells"}
     # L02-01a: зарегистрированный слой l02 принимается через l0201_registry; жёсткое changed==[17,32]
     # заменено точным совпадением с реестром (защищённые SHA и ячейки 17/32 проверяются ниже).

@@ -161,8 +161,8 @@ def test_i3_cell55_and_other_cells_equal_base():
     base = _base_nb()
     cells, b_cells = nb["cells"], base["cells"]
     # L02-02b: [68] b15-session-break удалён (128→127), остальные survivor-id в том же порядке.
-    assert len(cells) == 125 and len(b_cells) == 128
-    assert [_cid(c) for c in cells] == ([_cid(c) for c in b_cells if _cid(c) not in ("b15-session-break", "c39", "c40", "v3-02-sample-size")][:43] + ["mde-effect-takeaway"] + [_cid(c) for c in b_cells if _cid(c) not in ("b15-session-break", "c39", "c40", "v3-02-sample-size")][43:])
+    assert len(cells) == 119 and len(b_cells) == 128
+    assert [_cid(c) for c in cells] == ([_cid(c) for c in b_cells if _cid(c) not in ("b15-session-break", "c39", "c40", "v3-02-sample-size", "b14-func-md", "b14-func", "b14-demo", "b14-check", "b14-plot", "b14-demo-md")][:43] + ["mde-effect-takeaway"] + [_cid(c) for c in b_cells if _cid(c) not in ("b15-session-break", "c39", "c40", "v3-02-sample-size", "b14-func-md", "b14-func", "b14-demo", "b14-check", "b14-plot", "b14-demo-md")][43:])
     assert not any(_cid(c) == "b15-session-break" for c in cells)
     assert {k: v for k, v in nb.items() if k != "cells"} == {k: v for k, v in base.items() if k != "cells"}
     # L02-01a: изменённые ячейки (17/32 от P1-07-0 и 2,4,5,6,7 от L02-01a) принимаются только через
