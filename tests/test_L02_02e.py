@@ -19,6 +19,8 @@ DEL={'c39','c40','v3-02-sample-size'}
 CHANGED_SRC={'6Ef-yx3Tjbls','F5iuu1ofk41B','25FE4zGfdhzl','2GdBVwDU2DAP'}
 BOX=['cell-19','cell-23','cell-40','cell-43','cell-57','cell-65','cell-74','cell-82','cell-85','cell-90','cell-96','cell-100','cell-111']
 TOC_SKIP=['Сквозной пример','Код для демонстрации','Объяснение','z-тест','t-тест','χ²-тест','Mann–Whitney','Бутреп']
+TOC25=['02. Введение в тестирование гипотез и дизайн A/B','Идеальное тестирование','Ключевая идея РКИ','Почему РКИ — золотой стандарт','Пайплайн тестирования гипотез','Виды тестов','Цель тестирования','Superiority Tests (тест на превосходство)','Направленность альтернативной гипотезы','Стратегия проведения','Формализация A/B тестирования','Типы метрик','Матрица ошибок (Confusion matrix), ошибки 1 и 2 рода','MDE & sample size calculation','Статистические критерии','Параметрические тесты','Непараметрические тесты','Проверка корректности критерия','Основные проблемы тестов','Проблема подглядывания (peeking problem)','Несоблюдение требований RCT','Итоги','Проверьте себя','Задание','Источники']
+HIDDEN_TOC=['Сквозной пример: отношение двух средних — шаги 1–4','Код для демонстрации','Объяснение','$z$-тест','$t$-тест','$\\chi^2$-тест','Mann–Whitney $U$ test','Бутстреп','Функция: сравнение двух групп по своему логу']
 def _nb(): return json.loads(NB.read_text(encoding='utf-8'))
 def _base(): return json.loads(subprocess.check_output(['git','show',f'{BASE_E}:{REL}'],cwd=ROOT).decode('utf-8'))
 def _src(c):
@@ -131,6 +133,7 @@ def check_04(built_site):
     codeBlocks:document.querySelectorAll('details.code-block').length,katex:document.querySelectorAll('.katex-display').length,
     overflow:Array.from(document.querySelectorAll('.katex-display')).map(e=>({id:e.closest('.cell')?e.closest('.cell').id:'',sw:e.scrollWidth,cw:e.clientWidth,over:e.scrollWidth>e.clientWidth+1})).filter(x=>x.over),
     tables:document.querySelectorAll('.cell table').length,interactive:document.querySelectorAll('.cell-interactive').length,pan:document.querySelectorAll('.frames-panel').length,ranges:document.querySelectorAll('input[type=range]').length,
+    tocLinks:Array.from(document.querySelectorAll('#toc a')).map(a=>a.innerText.trim()),toc:(document.querySelector('#toc')||{innerText:''}).innerText,
     text:document.body.innerText,cell40:document.getElementById('cell-40').innerText,box40p:document.querySelectorAll('#cell-40 .box p:not(.box-label)').length,box40li:document.querySelectorAll('#cell-40 .box li').length,outsideP:Array.from(document.querySelectorAll('#cell-40 > p')).length,
     t43:ct('cell-43'),t45:ct('cell-45'),t46:ct('cell-46'),img46:document.querySelectorAll('#cell-46 img').length,widget42:document.querySelectorAll('#cell-42 .widget-view').length,t47:ct('cell-47')};
   })()""")
@@ -142,6 +145,11 @@ def check_04(built_site):
   assert b['label']=='Что показывает вывод',b
   if b['id']=='cell-40': assert b['li']==3 and b['paras']==0,b
   else: assert b['paras']==1,(b)
+ # DOM TOC: ровно 25 пунктов §5 d/e; скрытые d-пункты отсутствуют в оглавлении, оставаясь в теле.
+ assert got['tocLinks']==TOC25,got['tocLinks']
+ assert not any(x in got['toc'] for x in HIDDEN_TOC),got['toc']
+ idx=got['tocLinks'].index('Типы метрик'); assert got['tocLinks'][idx+1]=='Матрица ошибок (Confusion matrix), ошибки 1 и 2 рода'
+ assert not any('Конец первой пары' in x for x in got['tocLinks'])
  assert [(x['id'],x['sw'],x['cw']) for x in got['overflow']]==[('cell-32',955,874),('cell-47',994,906)],got['overflow']
  assert got['widget42']>=1 and got['img46']>=1 and 'Чем больше эффект' in got['t43'] and 'MDE (Minimum Detectable Effect)' in got['t45'] and 'Для дизайна теста MDE' in got['t47']
  for badw in ('Калькулятор для конверсии','115 520','57 760','sample_size_calculator','conversion_sample_size','0.16679780437430508','MDE ≈ 0.167','Конец первой пары'): assert badw not in got['text'],badw
@@ -152,7 +160,7 @@ def check_04(built_site):
 def check_05():
  out=subprocess.check_output(['git','diff','--name-only',BASE_E,'--','env','practice-kit','figures','assets','README.md','docs','practice-kit/kit/refs.toml','STYLE-01.md'],cwd=ROOT).decode().splitlines(); assert out==[],out
  names=subprocess.check_output(['git','diff','--name-only',BASE_E],cwd=ROOT).decode().splitlines()
- allowed={REL,'IMPROVEMENT-BACKLOG.md','tests/l0201_registry.json','tests/p106_registry.json','tests/test_L02_02a.py','tests/test_L02_02b.py','tests/test_L02_02c.py','tests/test_L02_02d.py','tests/test_L02_02e.py','reports/coder-L02-02e.md','reports/tester-L02-02e.md'}|{f'tests/test_L02_01{s}.py' for s in 'abcdefgh'}|{f'tests/test_L02_02{s}.py' for s in 'abcde'}
+ allowed={REL,'IMPROVEMENT-BACKLOG.md','tests/l0201_registry.json','tests/p106_registry.json','tests/test_L02_02a.py','tests/test_L02_02b.py','tests/test_L02_02c.py','tests/test_L02_02d.py','tests/test_L02_02e.py','reports/coder-L02-02e.md','reports/tester-L02-02e.md','tests/test_P1_06.py','tests/test_P1_05_lecture.py','tests/test_P1_07_lecture.py','tests/test_AI_core_untouched.py'}|{f'tests/test_L02_01{s}.py' for s in 'abcdefgh'}|{f'tests/test_L02_02{s}.py' for s in 'abcde'}
  assert [f for f in names if f not in allowed and not f.startswith('specs/L02-02')]==[],names
  assert (ROOT/'reports/coder-L02-02e.md').exists()
 
