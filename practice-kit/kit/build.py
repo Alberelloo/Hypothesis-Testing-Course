@@ -422,6 +422,7 @@ def _canonical_options():
             pd.reset_option("all")
         np.set_printoptions(**{k: v for k, v in _NUMPY_PRINT_DEFAULTS.items() if k in saved_np})
         with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
             yield
     finally:
         config._global_config.clear()
@@ -1104,7 +1105,9 @@ def check_markdown(cells, rows, allowed):
                 raise BuildError(f"{where}: ссылка внутри строки таблицы (строка {line_no}) — ссылки только в прозе "
                                  f"(P1-07 §4)", cell=cell["id"])
         enrich.check_text(text, where)
-        scan = LINK_TARGET_RX.sub("]", text)
+        # P2-01: текст markdown-ссылки — заголовок раздела лекции, а не число текста (validate.py уже
+        # маскирует такие ссылки; ENV-135 не должен считать «40» из «(≈40 мин)» числом тетради).
+        scan = TABLE_LINK_RX.sub("] ", text)
         for tok, value, sig, line in _tokens(scan):
             if sig >= 2 and not any(_same(value, k) for k in known):
                 raise BuildError(f"{where}: число {tok!r} (строка {line}) вне реестра чисел и allowed_constants "
