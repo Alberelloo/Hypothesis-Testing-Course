@@ -107,7 +107,7 @@
   {
    "id": "PsZii5EdGQID",
    "type": "markdown",
-   "source_sha256": "f10b8aa03556a3b7b191b750c7152bfe77e73af5c62801645deef44173a9b2ae",
+   "source_sha256": "e1b8f21fbbd566886eec74eff9edc35dd0c06f32943a7bd67ac0af41371a1de3",
    "metadata_sha256": "69753bec8ca81a4ee42e59e9286c2cd87f6018748c4d221191f84a0552dc808d"
   },
   {
@@ -409,12 +409,6 @@
    "type": "markdown",
    "source_sha256": "c455399034b1c939748e97ab169ad1de1b14c03388baf19d4ee7a306a176f20a",
    "metadata_sha256": "1cb6f463975580f25ea7a9e3f9b5f0497882b8dec6b929d30cf51826c327dc94"
-  },
-  {
-   "id": "b15-session-break",
-   "type": "markdown",
-   "source_sha256": "426e28c83757436caac3dae1c3a26b4ef7eb88dc7ca50ced726efca5e6261bdf",
-   "metadata_sha256": "a6c2b14ff0999ad83e4ad57f5e6b47ccee631e459745b90cd13856850b22dd62"
   },
   {
    "id": "--ELfN5-UO55",

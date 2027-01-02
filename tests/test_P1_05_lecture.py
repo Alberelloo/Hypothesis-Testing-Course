@@ -161,7 +161,10 @@ def test_i3_cell55_and_other_cells_equal_base():
     nb = _load()
     base = _base_nb()
     cells, b_cells = nb["cells"], base["cells"]
-    assert len(cells) == len(b_cells) == 128
+    # L02-02b: [68] b15-session-break удалён (128→127), остальные survivor-id в том же порядке.
+    assert len(cells) == 127 and len(b_cells) == 128
+    assert [_cid(c) for c in cells] == [_cid(c) for c in b_cells if _cid(c) != "b15-session-break"]
+    assert not any(_cid(c) == "b15-session-break" for c in cells)
     assert {k: v for k, v in nb.items() if k != "cells"} == {k: v for k, v in base.items() if k != "cells"}
     # L02-01a: изменённые ячейки (17/32 от P1-07-0 и 2,4,5,6,7 от L02-01a) принимаются только через
     # зарегистрированный слой l0201; защищённые SHA и структура 17/31/32 проверяются ниже без изменений.
