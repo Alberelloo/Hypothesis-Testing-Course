@@ -1,180 +1,204 @@
-"""Эталон шага K1 «Прогон логов по дням и остановка» — каркас p4-sequential, тип шага estimate.
+"""Эталон шага K1 «Оценка по плану взглядов: траектория, день остановки, честный интервал, решение» — каркас p4-sequential, тип estimate.
 
-КОНТРАКТ (ENV-34a): реализация (ENV-34c) написана поверх данных генератора домена и инструментов каркаса
-и исполняется на стадии `code` — код считает, в тексты уходят только ключи из NUMBERS.
-
-Входы: таблица «пользователь × группа» с дневной сеткой (L1); границы, τ, минимальная длительность (D1);
-всегда-валидные функции (A1); ключ кейса data/truth.json (для сверки, не для расчёта).
-Артефакт: таблица траектории, таблица остановки, таблица «если бы подождали».
-Инструменты: z_test_props.
-Проверки: check/K1.py — stop_day_matches_replay, full_log_matches_key, intervals_consistent, guardrail_follows_rule.
+Входы: таблица «пользователь × группа» с днём входа (L1); границы, τ, окно (D1); пороги плана (ni_margin, уровни).
+Инструменты: msprt_log_lambda, msprt_radius, always_valid_p, apply_decision_rule_sequential.
+Артефакт: таблица взглядов (день, n, эффект, SE, Z, граница, повторный интервал, всегда-валидный p), таблица условий
+остановки по контрольной метрике, таблица трёх оценок (остановка / конец окна / весь лог) с тремя интервалами, решение.
+Части `# %%` — ячейки teacher-ноутбука; проверки — check/K1.py (исполняются на сборке).
 """
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+plan = json.loads(Path("data/plan.json").read_text(encoding="utf-8"))
+
+# %% Дневная кумулятивная траектория основной метрики против границ плана
+
 NUMBERS = (
-    "cross_day",
-    "stop_day_gst",
-    "ni_day",
-    "harm_day",
-    "stop_day",
-    "last_condition",
-    "n_stop",
-    "effect_stop",
-    "se_stop",
-    "ci_naive_stop",
-    "ci_repeat_stop",
-    "z_stop",
-    "b_stop",
-    "p_always_stop",
-    "tau_msprt",
-    "tau_g",
-    "ci_cs_stop",
-    "ni_upper_stop",
-    "effect_at_nmax",
-    "ci_at_nmax",
-    "effect_full",
-    "ci_full",
-    "optimism_se",
-    "optimism_phrase",
+    "p_a_stop", "p_b_stop", "effect_cross", "se_cross", "z_cross", "b_cross", "cross_day", "cross_verdict",
+    "g_a_stop", "g_b_stop", "effect_g_stop", "se_g_stop", "tau_g", "g_radius_stop", "ni_upper_stop",
+    "ni_day", "ni_verdict", "g_log_lambda_stop", "harm_threshold", "harm_day", "harm_verdict", "stop_day",
+    "stopped_early", "last_condition", "stop_verdict", "n_stop", "n_stop_a", "n_stop_b", "effect_stop", "se_stop",
+    "z_stop", "b_stop", "ci_naive_stop_lo", "ci_naive_stop_hi", "ci_repeat_stop_lo", "ci_repeat_stop_hi", "ci_cs_stop_lo",
+    "ci_cs_stop_hi", "p_always_stop", "msprt_day", "radius_cs_stop", "effect_at_nmax", "se_at_nmax", "ci_at_nmax_lo",
+    "ci_at_nmax_hi", "effect_full", "se_full", "ci_full_lo", "ci_full_hi", "optimism_se", "optimism_phrase",
+    "primary_ok_phrase", "decision", "effect_point_daily", "effect_lb_daily",
 )
 
-truth = json.loads(Path("data/truth.json").read_text(encoding="utf-8"))
-key = truth["observed"]
+alpha = float(plan["alpha"])
 ni_margin = float(plan["ni_margin"])
-day_idx = users["day"].to_numpy() - 1
-is_b = (users["group"] == "B").to_numpy()
+look_days = np.arange(min_days, days_window + 1)
+group = users["group"].to_numpy()
+day_u = users["day"].to_numpy()
 
 
-def daily_cumulative(metric):
-    """Накопленные к каждому дню объёмы, доли, эффект, SE (без объединения), z (с объединением) и информация V."""
-    m = users[metric].to_numpy().astype(float)
-    n_b = np.cumsum(np.bincount(day_idx, weights=is_b.astype(float), minlength=days_total))
-    x_b = np.cumsum(np.bincount(day_idx, weights=is_b * m, minlength=days_total))
-    x_all = np.cumsum(np.bincount(day_idx, weights=m, minlength=days_total))
-    n_all = np.cumsum(np.bincount(day_idx, minlength=days_total))
-    n_a, x_a = n_all - n_b, x_all - x_b
-    p_a, p_b = x_a / n_a, x_b / n_b
-    p_bar = x_all / n_all
-    return pd.DataFrame({
-        "день": np.arange(1, days_total + 1), "n_a": n_a, "n_b": n_b, "x_a": x_a, "x_b": x_b,
-        "p_a": p_a, "p_b": p_b, "эффект": p_b - p_a,
-        "se": np.sqrt(p_a * (1.0 - p_a) / n_a + p_b * (1.0 - p_b) / n_b),
-        "z": (p_b - p_a) / np.sqrt(p_bar * (1.0 - p_bar) * (1.0 / n_a + 1.0 / n_b)),
-        "V": 1.0 / (p_bar * (1.0 - p_bar) * (1.0 / n_a + 1.0 / n_b)),
-    })
+def daily_cumulative(flag: str) -> pd.DataFrame:
+    """Кумулятивные оценки эффекта B − A по дням входа: все пользователи, вошедшие не позже дня d.
+
+    SE считается без объединения (для оценки и интервалов), Z — с объединением по доле в обоих группах (для теста H0).
+    """
+    x = users[flag].to_numpy(dtype=float)
+    rows = []
+    for d in range(1, days_total + 1):
+        m = day_u <= d
+        n_a_d, n_b_d = int(((group == "A") & m).sum()), int(((group == "B") & m).sum())
+        x_a, x_b = x[(group == "A") & m].sum(), x[(group == "B") & m].sum()
+        p_a_d, p_b_d = x_a / n_a_d, x_b / n_b_d
+        se = math.sqrt(p_a_d * (1.0 - p_a_d) / n_a_d + p_b_d * (1.0 - p_b_d) / n_b_d)
+        p_pool = (x_a + x_b) / (n_a_d + n_b_d)
+        se0 = math.sqrt(p_pool * (1.0 - p_pool) * (1.0 / n_a_d + 1.0 / n_b_d))
+        rows.append({"день": d, "n": n_a_d + n_b_d, "p_a": p_a_d, "p_b": p_b_d, "эффект": p_b_d - p_a_d, "se": se,
+                     "z": (p_b_d - p_a_d) / se0, "V": 1.0 / se ** 2})
+    return pd.DataFrame(rows)
 
 
-# Траектория основной метрики и границы плана: границы стоят только в дни взглядов — с дня минимальной
-# длительности до конца окна; раньше и позже окна взглядов нет
-cum = daily_cumulative("order")
-z_k = cum["z"].to_numpy()
-V_k = cum["V"].to_numpy()
-diff_k = cum["эффект"].to_numpy()
-se_k = cum["se"].to_numpy()
-b_k = np.full(days_total, np.nan)
-b_k[min_days - 1:days_window] = boundaries
-crossed_k = np.zeros(days_window, dtype=bool)
-crossed_k[min_days - 1:] = np.abs(z_k[min_days - 1:days_window]) >= boundaries
-cross_day = publish("cross_day", int(np.argmax(crossed_k)) + 1 if crossed_k.any() else days_window, "int")
+traj = daily_cumulative("order")
+traj["граница"] = np.nan
+traj.loc[look_days - 1, "граница"] = boundaries
+looks_table = traj.loc[look_days - 1].copy()
+display(looks_table.round(4))
 
-# Остановка по границе: первый день взгляда с пересечением — расписание взглядов уже начинается не раньше min_days
-stop_day_gst = publish("stop_day_gst", cross_day, "int")
+in_looks = traj.loc[look_days - 1]
+crossed_mask = in_looks["z"].abs().to_numpy() >= np.asarray(boundaries)
+primary_crossed = bool(crossed_mask.any())
+cross_idx = int(crossed_mask.argmax()) if primary_crossed else len(look_days) - 1
+cross_day = publish("cross_day", int(look_days[cross_idx]) if primary_crossed else 0, "int")
+z_cross = publish("z_cross", float(in_looks["z"].iloc[cross_idx]), "f2")
+b_cross = publish("b_cross", float(boundaries[cross_idx]), "f2")
+effect_cross = publish("effect_cross", float(in_looks["эффект"].iloc[cross_idx]), "f4")
+se_cross = publish("se_cross", float(in_looks["se"].iloc[cross_idx]), "f4")
+cross_verdict = publish("cross_verdict",
+                        f"граница пересечена в день {look_days[cross_idx]}" if primary_crossed else "граница не пересечена за окно",
+                        "str")
+# Всегда-валидный p-value основной метрики по дням с первого (резерв для отчёта вне расписания)
+log_lambda_primary = [msprt_log_lambda(float(r["z"]), float(r["V"]), tau) for _, r in traj.iterrows()]
+msprt_day = publish("msprt_day", int(next((i + 1 for i, ll in enumerate(log_lambda_primary) if ll >= math.log(1.0 / alpha)), 0)),
+                    "int")
 
-# Неухудшение по контрольной метрике: верхняя граница одностороннего последовательного интервала по дням.
-# τ для контрольной метрики — из её же максимальной информации (та же постоянная c из плана): масштаб эффекта
-# контрольной метрики; правило — текущий минимум границы
-cum_g = daily_cumulative("payment_error")
-z_g, V_g, diff_g = cum_g["z"].to_numpy(), cum_g["V"].to_numpy(), cum_g["эффект"].to_numpy()
-g_bar = float(users["payment_error"].mean())
-v_max_g = 1.0 / (g_bar * (1.0 - g_bar) * (1.0 / n_max_a + 1.0 / n_max_b))
-tau_g = publish("tau_g", math.sqrt(c_tau / v_max_g), "f4")
-upper_g = diff_g + msprt_radius(V_g, tau_g, 2.0 * alpha) / np.sqrt(V_g)      # односторонняя граница уровня α
-upper_run = np.minimum.accumulate(upper_g)
-ni_ok = upper_run <= ni_margin
-ni_day = publish("ni_day", int(np.argmax(ni_ok)) + 1 if ni_ok.any() else days_total, "int")
-log_lambda_g = msprt_log_lambda(z_g, V_g, tau_g)
-harm_k = (log_lambda_g >= math.log(1.0 / (2.0 * alpha))) & (diff_g > 0)
-harm_day = publish("harm_day", int(np.argmax(harm_k)) + 1 if harm_k.any() else 0, "int")
+# %% Контрольная метрика: всегда-валидная верхняя граница для неухудшения и тест на вред
 
-# Полное правило остановки: пересечение границы в день взгляда и неухудшение — к одному дню
-both = crossed_k & ni_ok[:days_window]
-stop_day = publish("stop_day", int(np.argmax(both)) + 1 if both.any() else days_window, "int")
-if not both.any():
-    last_condition = "не выполнено: тест дошёл до конца окна"
-elif stop_day_gst >= ni_day:
-    last_condition = "граница основной метрики"
+traj_g = daily_cumulative("payment_error")
+g_window = traj_g.loc[days_window - 1]
+g_bar = (g_window["p_a"] + g_window["p_b"]) / 2.0
+# V_g,max — информация контрольной метрики к концу окна по плану (сплит 1:1): n_max / (4·ḡ·(1 − ḡ)); τ — то же правило, что для основной
+v_g_max = n_max / (4.0 * g_bar * (1.0 - g_bar))
+tau_g = publish("tau_g", math.sqrt(c_tau / v_g_max), "f5")
+harm_threshold = publish("harm_threshold", math.log(2.0 / alpha), "f2")
+radius_g = np.asarray([msprt_radius(float(v), tau_g, 2.0 * alpha) for v in traj_g["V"]])
+upper_g = traj_g["эффект"].to_numpy() + radius_g
+log_lambda_g = [msprt_log_lambda(float(r["z"]), float(r["V"]), tau_g) for _, r in traj_g.iterrows()]
+ni_mask = np.asarray([upper_g[d - 1] <= ni_margin for d in look_days])
+harm_looks = np.asarray([d for d in look_days if log_lambda_g[d - 1] >= harm_threshold and traj_g["эффект"].iloc[d - 1] > 0])
+ni_day = publish("ni_day", int(look_days[ni_mask.argmax()]) if ni_mask.any() else 0, "int")
+ni_verdict = publish("ni_verdict", f"неухудшение доказано в день {look_days[ni_mask.argmax()]}" if ni_mask.any()
+                     else "неухудшение не доказано за окно", "str")
+harm_day = publish("harm_day", int(harm_looks[0]) if len(harm_looks) else 0, "int")
+harm_verdict = publish("harm_verdict", f"тест на вред сработал в день {harm_looks[0]}" if len(harm_looks)
+                       else "тест на вред не сработал за окно", "str")
+harm_ok = bool(len(harm_looks) == 0)
+guard_table = traj_g.loc[look_days - 1].copy()
+guard_table["верхняя граница"] = upper_g[look_days - 1]
+guard_table["ln Λ"] = [log_lambda_g[d - 1] for d in look_days]
+guard_table["порог вреда"] = harm_threshold
+display(guard_table[["день", "p_a", "p_b", "эффект", "se", "верхняя граница", "ln Λ", "порог вреда"]].round(4))
+
+# %% День остановки по правилу плана: пересечение ∧ неухудшение доказано ∧ вреда нет
+
+ready = crossed_mask & ni_mask & np.asarray([d not in set(harm_looks) for d in look_days])
+stopped = bool(ready.any())
+stop_pos = int(ready.argmax()) if stopped else len(look_days) - 1
+stop_day = publish("stop_day", int(look_days[stop_pos]), "int")
+stopped_early = publish("stopped_early", int(stopped), "int")
+if stopped:
+    last_condition = publish("last_condition", "пересечение границы" if cross_day >= ni_day else "неухудшение по контрольной метрике",
+                             "str")
 else:
-    last_condition = "неухудшение по контрольной метрике"
-publish("last_condition", last_condition, "str")
+    missing = [name for name, ok in (("пересечение границы", primary_crossed), ("неухудшение по контрольной метрике", bool(ni_mask[stop_pos])),
+                                     ("отсутствие вреда", harm_ok)) if not ok]
+    last_condition = publish("last_condition", "не выполнено: " + ", ".join(missing), "str")
+stop_verdict = publish("stop_verdict", f"тест остановлен в день {look_days[stop_pos]}" if stopped
+                       else f"до конца окна условия не выполнены, отчёт на {look_days[stop_pos]}-й день", "str")
+row_stop = traj.loc[look_days[stop_pos] - 1]
+n_stop = publish("n_stop", int(row_stop["n"]), "int")
+n_stop_a = publish("n_stop_a", int((group[day_u <= stop_day] == "A").sum()), "int")
+n_stop_b = publish("n_stop_b", int((group[day_u <= stop_day] == "B").sum()), "int")
+p_a_stop = publish("p_a_stop", float(row_stop["p_a"]), "pct2")
+p_b_stop = publish("p_b_stop", float(row_stop["p_b"]), "pct2")
+effect_stop = publish("effect_stop", float(row_stop["эффект"]), "f4")
+se_stop = publish("se_stop", float(row_stop["se"]), "f4")
+z_stop = publish("z_stop", float(row_stop["z"]), "f2")
+b_stop = publish("b_stop", float(boundaries[stop_pos]), "f2")
+row_g_stop = traj_g.loc[look_days[stop_pos] - 1]
+g_a_stop = publish("g_a_stop", float(row_g_stop["p_a"]), "pct2")
+g_b_stop = publish("g_b_stop", float(row_g_stop["p_b"]), "pct2")
+effect_g_stop = publish("effect_g_stop", float(row_g_stop["эффект"]), "f4")
+se_g_stop = publish("se_g_stop", float(row_g_stop["se"]), "f4")
+g_radius_stop = publish("g_radius_stop", float(radius_g[stop_day - 1]), "f4")
+ni_upper_stop = publish("ni_upper_stop", float(upper_g[look_days[stop_pos] - 1]), "f4")
+g_log_lambda_stop = publish("g_log_lambda_stop", float(log_lambda_g[look_days[stop_pos] - 1]), "f2")
+ni_ok = bool(ni_mask[stop_pos])
+effect_positive = bool(effect_stop > 0)
 
-# Оценка в день остановки: наивный, повторный (граница взгляда) и всегда-валидный интервалы; всегда-валидный p-value
-s = stop_day - 1
-n_stop = publish("n_stop", int(cum["n_a"].iloc[s] + cum["n_b"].iloc[s]), "int")
-effect_stop = publish("effect_stop", float(diff_k[s]), "pp2")
-se_stop = publish("se_stop", float(se_k[s]), "pp2")
-ci_naive_stop = publish("ci_naive_stop", (float(diff_k[s] - z_two * se_k[s]), float(diff_k[s] + z_two * se_k[s])), "ci:pp2")
-z_stop = publish("z_stop", float(z_k[s]), "f2")
-b_stop = publish("b_stop", float(boundaries[s - min_days + 1]), "f2")
-ci_repeat_stop = publish("ci_repeat_stop", (float(diff_k[s] - boundaries[s - min_days + 1] * se_k[s]),
-                                            float(diff_k[s] + boundaries[s - min_days + 1] * se_k[s])), "ci:pp2")
-log_lambda_k = msprt_log_lambda(z_k, V_k, tau)
-p_always_stop = publish("p_always_stop", float(always_valid_p(log_lambda_k)[s]), "p3")
-crossed_msprt = log_lambda_k >= math.log(1.0 / alpha)
-tau_msprt = publish("tau_msprt", int(np.argmax(crossed_msprt)) + 1 if crossed_msprt.any() else 0, "int")
-radius_cs = float(msprt_radius(V_k[s], tau, alpha) / math.sqrt(V_k[s]))
-ci_cs_stop = publish("ci_cs_stop", (float(diff_k[s] - radius_cs), float(diff_k[s] + radius_cs)), "ci:pp2")
-ni_upper_stop = publish("ni_upper_stop", float(upper_run[s]), "pp2")
+# %% Честный интервал в день остановки: наивный, повторный, всегда-валидный; цена ожидания
 
-# Если бы подождали: фиксированный анализ в конце окна и по всему логу — инструментом каркаса
-at_nmax = z_test_props(int(cum["x_a"].iloc[days_window - 1]), int(cum["n_a"].iloc[days_window - 1]),
-                       int(cum["x_b"].iloc[days_window - 1]), int(cum["n_b"].iloc[days_window - 1]), alpha)
-full = z_test_props(int(cum["x_a"].iloc[-1]), int(cum["n_a"].iloc[-1]),
-                    int(cum["x_b"].iloc[-1]), int(cum["n_b"].iloc[-1]), alpha)
-effect_at_nmax = publish("effect_at_nmax", float(at_nmax["effect"]), "pp2")
-def ci_pair(res):
-    """Доверительный интервал из результата z_test_props как пара float — для публикации в реестр."""
-    lo, hi = res["ci"]
-    return (float(lo), float(hi))
-
-
-ci_at_nmax = publish("ci_at_nmax", ci_pair(at_nmax), "ci:pp2")
-effect_full = publish("effect_full", float(full["effect"]), "pp2")
-ci_full = publish("ci_full", ci_pair(full), "ci:pp2")
-optimism_se = publish("optimism_se", float((diff_k[s] - at_nmax["effect"]) / se_k[s]), "f2")
-if abs(optimism_se) <= 2.0:
-    optimism_phrase = f"в пределах двух SE от оценки конца окна (разница {optimism_se:.2f} SE)"
-else:
-    optimism_phrase = f"{'выше' if optimism_se > 0 else 'ниже'} оценки конца окна на {abs(optimism_se):.2f} SE"
-publish("optimism_phrase", optimism_phrase, "str")
-
-trajectory = cum[["день", "n_a", "n_b", "эффект", "se", "z"]].copy()
-trajectory["граница"] = b_k
-trajectory["взгляд"] = (trajectory["день"] >= min_days) & (trajectory["день"] <= days_window)
-trajectory["пересёк"] = crossed_k.tolist() + [False] * (days_total - days_window)
-trajectory["за окном"] = trajectory["день"] > days_window
-stop_table = pd.DataFrame([
-    {"величина": "день пересечения границы", "значение": f"{cross_day}"},
-    {"величина": "день остановки по границе (взгляды с дня минимальной длительности)", "значение": f"{stop_day_gst}"},
-    {"величина": "первый день с доказанным неухудшением", "значение": f"{ni_day}"},
-    {"величина": "первый день с сигналом вреда (односторонний mSPRT)", "значение": "нет" if harm_day == 0 else f"{harm_day}"},
-    {"величина": "день остановки по правилу", "значение": f"{stop_day} — последним сработало: {last_condition}"},
-    {"величина": "накопленный объём в день остановки", "значение": f"{n_stop}"},
-    {"величина": "оценка в день остановки", "значение": f"{effect_stop:.4f} (SE {se_stop:.4f}); z {z_stop:.2f} против границы {b_stop:.2f}"},
-    {"величина": "наивный интервал в день остановки", "значение": f"[{ci_naive_stop[0]:.4f}; {ci_naive_stop[1]:.4f}]"},
-    {"величина": "повторный интервал в день остановки", "значение": f"[{ci_repeat_stop[0]:.4f}; {ci_repeat_stop[1]:.4f}]"},
-    {"величина": "всегда-валидный интервал в день остановки", "значение": f"[{ci_cs_stop[0]:.4f}; {ci_cs_stop[1]:.4f}]"},
-    {"величина": "всегда-валидный p-value в день остановки", "значение": f"{p_always_stop:.3f}; mSPRT остановился бы в день "
-                                                                         f"{'—' if tau_msprt == 0 else tau_msprt}"},
-    {"величина": "верхняя граница по контрольной метрике в день остановки", "значение": f"{ni_upper_stop:.4f} против границы {ni_margin:.4f}"},
+ci_naive_stop_lo = publish("ci_naive_stop_lo", effect_stop - z_fixed * se_stop, "f4")
+ci_naive_stop_hi = publish("ci_naive_stop_hi", effect_stop + z_fixed * se_stop, "f4")
+ci_repeat_stop_lo = publish("ci_repeat_stop_lo", effect_stop - b_stop * se_stop, "f4")
+ci_repeat_stop_hi = publish("ci_repeat_stop_hi", effect_stop + b_stop * se_stop, "f4")
+radius_cs_stop = publish("radius_cs_stop", float(msprt_radius(float(row_stop["V"]), tau, alpha)), "f4")
+ci_cs_stop_lo = publish("ci_cs_stop_lo", effect_stop - radius_cs_stop, "f4")
+ci_cs_stop_hi = publish("ci_cs_stop_hi", effect_stop + radius_cs_stop, "f4")
+p_always_stop = publish("p_always_stop", float(always_valid_p(log_lambda_primary[: int(look_days[stop_pos])])), "p3")
+row_nmax = traj.loc[days_window - 1]
+effect_at_nmax = publish("effect_at_nmax", float(row_nmax["эффект"]), "f4")
+se_at_nmax = publish("se_at_nmax", float(row_nmax["se"]), "f4")
+ci_at_nmax_lo = publish("ci_at_nmax_lo", float(row_nmax["эффект"] - boundaries[-1] * row_nmax["se"]), "f4")
+ci_at_nmax_hi = publish("ci_at_nmax_hi", float(row_nmax["эффект"] + boundaries[-1] * row_nmax["se"]), "f4")
+row_full = traj.loc[days_total - 1]
+effect_full = publish("effect_full", float(row_full["эффект"]), "f4")
+se_full = publish("se_full", float(row_full["se"]), "f4")
+ci_full_lo = publish("ci_full_lo", float(row_full["эффект"] - z_fixed * row_full["se"]), "f4")
+ci_full_hi = publish("ci_full_hi", float(row_full["эффект"] + z_fixed * row_full["se"]), "f4")
+optimism_se = publish("optimism_se", (effect_stop - effect_at_nmax) / se_stop, "f2")
+optimism_phrase = publish("optimism_phrase", "оценка на остановке выше оценки конца окна" if optimism_se > 0
+                          else "оценка на остановке не выше оценки конца окна", "str")
+estimates_table = pd.DataFrame([
+    {"оценка": "день остановки", "день": int(look_days[stop_pos]), "n": int(row_stop["n"]), "эффект": format_number(effect_stop, "f4"),
+     "наивный 95%": f"[{format_number(ci_naive_stop_lo, 'f4')}; {format_number(ci_naive_stop_hi, 'f4')}]",
+     "повторный 95%": f"[{format_number(ci_repeat_stop_lo, 'f4')}; {format_number(ci_repeat_stop_hi, 'f4')}]",
+     "всегда-валидный 95%": f"[{format_number(ci_cs_stop_lo, 'f4')}; {format_number(ci_cs_stop_hi, 'f4')}]",
+     "p": format_number(p_always_stop, "p3")},
+    {"оценка": "конец окна (если бы не останавливались)", "день": days_window, "n": int(row_nmax["n"]),
+     "эффект": format_number(effect_at_nmax, "f4"), "наивный 95%": f"[{format_number(ci_at_nmax_lo, 'f4')}; {format_number(ci_at_nmax_hi, 'f4')}]",
+     "повторный 95%": f"[{format_number(ci_at_nmax_lo, 'f4')}; {format_number(ci_at_nmax_hi, 'f4')}]",
+     "всегда-валидный 95%": "—", "p": "—"},
+    {"оценка": "весь лог (за окном — только для владельца, не для решения)", "день": days_total, "n": int(row_full["n"]),
+     "эффект": format_number(effect_full, "f4"), "наивный 95%": f"[{format_number(ci_full_lo, 'f4')}; {format_number(ci_full_hi, 'f4')}]",
+     "повторный 95%": "—", "всегда-валидный 95%": "—", "p": "—"},
 ])
-wait_table = pd.DataFrame([
-    {"оценка": "день остановки (повторный интервал)", "эффект": f"{effect_stop:.4f}",
-     "интервал": f"[{ci_repeat_stop[0]:.4f}; {ci_repeat_stop[1]:.4f}]", "правило": f"день {stop_day}"},
-    {"оценка": "конец окна (фиксированный анализ)", "эффект": f"{effect_at_nmax:.4f}",
-     "интервал": f"[{ci_at_nmax[0]:.4f}; {ci_at_nmax[1]:.4f}]", "правило": f"день {days_window}"},
-    {"оценка": "весь лог (фиксированный анализ)", "эффект": f"{effect_full:.4f}",
-     "интервал": f"[{ci_full[0]:.4f}; {ci_full[1]:.4f}]", "правило": f"день {days_total}"},
+display(estimates_table)
+
+# %% Решение по правилу плана и единицы владельца: заказы в день по нижней границе повторного интервала
+
+ni_result = {"proven": ni_ok, "upper": ni_upper_stop, "margin": ni_margin, "day": ni_day}
+primary_ok_phrase = publish("primary_ok_phrase", "да" if (primary_crossed and stopped) else "нет", "str")
+decision = publish("decision", apply_decision_rule_sequential(primary_crossed and stopped, effect_positive, ni_result, not harm_ok),
+                   "str")
+effect_point_daily = publish("effect_point_daily", float(effect_stop * users_per_day), "f0")
+effect_lb_daily = publish("effect_lb_daily", float(ci_repeat_stop_lo * users_per_day), "f0")
+decision_table = pd.DataFrame([
+    {"условие правила": "статистика пересекла границу плана взглядов", "значение": f"|Z| = {abs(z_stop):.2f} против {b_stop:.2f}",
+     "выполнено": "да" if (primary_crossed and stopped) else "нет"},
+    {"условие правила": "эффект положителен", "значение": f"{format_number(effect_stop, 'f4')}", "выполнено": "да" if effect_positive else "нет"},
+    {"условие правила": "неухудшение доказано: верхняя граница ≤ ni_margin",
+     "значение": f"{format_number(ni_upper_stop, 'f4')} против {format_number(ni_margin, 'pp3')}", "выполнено": "да" if ni_ok else "нет"},
+    {"условие правила": "тест на вред не сработал", "значение": f"ln Λ = {g_log_lambda_stop:.2f} против {harm_threshold:.2f}",
+     "выполнено": "да" if harm_ok else "нет"},
+    {"условие правила": "решение", "значение": decision, "выполнено": "—"},
+    {"условие правила": "эффект владельца, заказов в день (точка; низ повторного интервала)",
+     "значение": f"{format_number(effect_point_daily, 'f0')}; {format_number(effect_lb_daily, 'f0')}", "выполнено": "—"},
 ])
-print(f"K1: пересечение в день {cross_day}, по правилу с минимальной длительностью {stop_day_gst}, неухудшение с дня {ni_day}; "
-      f"остановка в день {stop_day} ({last_condition}); оценка {effect_stop:.4f} (z {z_stop:.2f} ≥ {b_stop:.2f}), "
-      f"всегда-валидный p {p_always_stop:.3f}, mSPRT — день {tau_msprt or '—'}; конец окна {effect_at_nmax:.4f}, "
-      f"весь лог {effect_full:.4f}; завышение {optimism_se:.2f} SE")
-trajectory, stop_table, wait_table
+display(decision_table)

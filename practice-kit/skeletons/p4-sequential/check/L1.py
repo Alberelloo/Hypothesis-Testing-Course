@@ -1,59 +1,56 @@
-"""Машинные проверки шага L1 «Логи под последовательный анализ» — каркас p4-sequential, тип шага data-prep.
+"""Машинные проверки шага L1 «Логи под последовательный анализ» — каркас p4-sequential, тип data-prep.
 
-counts_consistent     — счётчики складываются; после очистки у каждого пользователя одна группа и нет копий строк.
-orders_match_events   — каждый заказ ссылается на событие с заказом, суммы и группы совпадают.
-srm_ok                — p-value SRM в целом не ниже порога плана.
-diagnosis_complete    — разрезы покрывают всю таблицу; минимальный p-value по разрезам не ниже порога плана.
-daily_grid_complete   — в сетке все дни окна, накопленные объёмы растут и в конце равны таблице пользователей.
+counts_consistent    — счётчики правил сходятся: было − дубли = после дубли; − двойные − расхождения = чисто; заказы сырые −
+                        исключённые = заказы; таблица качества построена из тех же чисел.
+users_match_key      — таблица «пользователь × группа» сходится с truth.json: пользователи, группы, строки.
+orders_match_events  — каждый заказ связан с событием с признаком заказа, суммы и группы совпадают.
+daily_grid_complete  — дневная сетка покрывает все дни плана; накопления к концу равны числам пользователей; день первого
+                        визита и неделя — из дат плана.
 """
+import math
+
+KEY = json.loads(Path("data/truth.json").read_text(encoding="utf-8"))
+COUNTS = KEY["counts"]
+
 # counts_consistent
-assert rows_raw == dup_rows + rows_after_dups, "counts_consistent: сырые строки не равны сумме дублей и строк после дублей"
-assert rows_after_dups == rows_clean + both_rows, "counts_consistent: строки после дублей не равны сумме чистых и исключённых"
-assert users_excluded == len(bad_users) and users_excluded > 0, "counts_consistent: пользователи в обеих группах не найдены"
-assert both_rows >= 2 * users_excluded, "counts_consistent: исключённые пользователи уносят меньше строк, чем у них есть"
-assert mismatch_rows == 0, "counts_consistent: группа события расходится с назначением — эффекты не считаются"
-assert missing_cells == 0, "counts_consistent: в ключевых колонках есть пропуски"
-assert len(events) == rows_clean and not events.duplicated().any(), "counts_consistent: в чистых событиях остались дубли"
-assert not events.duplicated(["session_id", "group"]).any(), "counts_consistent: копия сессии в одной группе"
-assert events.groupby("user_id")["group"].nunique().max() == 1, "counts_consistent: пользователь остался в двух группах"
-assert not events["user_id"].isin(bad_users).any(), "counts_consistent: строки исключённого пользователя остались в событиях"
-assert not orders["user_id"].isin(bad_users).any(), "counts_consistent: заказы исключённого пользователя остались в заказах"
-assert len(users) == events["user_id"].nunique() == n_users == n_a + n_b, "counts_consistent: таблица пользователей не совпадает с событиями"
-assert set(users["user_id"]) == set(events["user_id"]), "counts_consistent: состав пользователей отличается от событий"
-assert int(users["order"].sum()) == int(events["order"].sum()), "counts_consistent: заказы в таблице пользователей не равны заказам в событиях"
-assert math.isclose(users["revenue"].sum(), events["revenue"].sum()), "counts_consistent: выручка в таблице пользователей не равна выручке событий"
+assert rows_raw - dup_rows == rows_after_dups and rows_after_dups - both_rows - mismatch_rows == rows_clean, \
+    "counts_consistent: счётчики правил не сходятся"
+assert n_orders_raw - orders_excluded == n_orders, "counts_consistent: заказы сырые − исключённые ≠ заказы"
+assert rows_raw == COUNTS["rows_raw"] and dup_rows == COUNTS["dup_rows"] and rows_after_dups == COUNTS["rows_after_dups"] \
+    and users_excluded == COUNTS["users_excluded"] and both_rows == COUNTS["both_rows"] and rows_clean == COUNTS["rows_clean"] \
+    and mismatch_rows == COUNTS["mismatch_rows"] and n_orders_raw == COUNTS["n_orders"], \
+    "counts_consistent: счётчики не совпадают с truth.json"
+assert list(quality["строк до"]) == [rows_raw, rows_after_dups, rows_after_dups - both_rows, rows_clean] \
+    and list(quality["удалено"])[:3] == [dup_rows, both_rows, mismatch_rows], "counts_consistent: таблица качества не из счётчиков"
+assert int(quality.loc[3, "удалено"]) == int(sessions[["user_id", "session_id", "date", "group", "order", "revenue", "payment_error"]]
+                                            .isna().any(axis=1).sum()) and missing_cells == 0, \
+    "counts_consistent: пропуски в ключевых колонках не нуль или не из таблицы"
+
+# users_match_key
+assert n_users == len(users) == n_a + n_b and n_a == COUNTS["n_a"] and n_b == COUNTS["n_b"], \
+    "users_match_key: пользователи и группы не совпадают с truth.json"
+assert users["user_id"].is_unique and set(users["group"]) == {"A", "B"} and int(users["sessions"].sum()) == rows_clean, \
+    "users_match_key: таблица не по одному пользователю, группы не A/B или число сессий ≠ чистых строк"
+assert not set(sessions["user_id"]) & both_ids, "users_match_key: в чистых сессиях остались пользователи из обеих групп"
 
 # orders_match_events
-assert orders_without_event == 0, "orders_match_events: есть заказ без события"
-assert sessions_without_order == 0, "orders_match_events: есть событие с заказом без строки заказа"
-assert revenue_mismatch == 0 and group_mismatch == 0, "orders_match_events: сумма или группа заказа расходится с событием"
-
-# srm_ok
-assert 0.0 <= srm_pvalue <= 1.0, "srm_ok: p-value вне [0, 1]"
-assert srm_pvalue >= plan["srm_threshold"], "srm_ok: SRM против сплита плана — данные нельзя использовать до локализации причины"
-assert abs(share_b_hat - n_b / (n_a + n_b)) < 1e-12, "srm_ok: доля группы B не соответствует таблице пользователей"
-
-# diagnosis_complete
-assert srm_segments == len(diagnosis) == 2 + users["platform"].nunique() + users["week"].nunique(), \
-    "diagnosis_complete: в таблице диагноза не все разрезы"
-assert diagnosis["p-value SRM"].between(0.0, 1.0).all(), "diagnosis_complete: p-value по разрезу вне [0, 1]"
-for label in ("платформа", "неделя первого визита"):
-    part = diagnosis[diagnosis["разрез"] == label]
-    assert int(part["A"].sum()) == n_a and int(part["B"].sum()) == n_b, f"diagnosis_complete: разрез «{label}» не покрывает таблицу"
-assert int(diagnosis.loc[diagnosis["разрез"] == "популяция: все назначенные", "A"].iloc[0]) \
-    + int(diagnosis.loc[diagnosis["разрез"] == "популяция: все назначенные", "B"].iloc[0]) == n_users + users_excluded, \
-    "diagnosis_complete: назначенные пользователи не равны вошедшим в анализ плюс исключённые"
-assert srm_min_pvalue >= plan["srm_threshold"], "diagnosis_complete: SRM сработал в разрезе — локализуйте поломку"
+assert orders_link_problems == orders_without_event + sessions_without_order + revenue_mismatch + group_mismatch == 0, \
+    "orders_match_events: не все заказы связаны с событиями"
+assert n_orders == int(users["order"].sum()) and int(sessions["order"].sum()) == n_orders, \
+    "orders_match_events: число заказов ≠ число пользователей с заказом ≠ число событий с заказом"
 
 # daily_grid_complete
-assert days_total == len(daily_grid) == len(grid_days), "daily_grid_complete: в сетке не все дни окна"
-assert list(daily_grid["день"]) == list(range(1, days_total + 1)), "daily_grid_complete: дни окна идут не подряд"
-assert users["day"].between(1, days_total).all(), "daily_grid_complete: день первого визита вышел за окно"
-assert (np.diff(daily_grid["накоплено A"]) >= 0).all() and (np.diff(daily_grid["накоплено B"]) >= 0).all(), \
-    "daily_grid_complete: накопленный объём убывает"
-assert int(daily_grid["накоплено A"].iloc[-1]) == n_a and int(daily_grid["накоплено B"].iloc[-1]) == n_b, \
-    "daily_grid_complete: накопленный объём в конце не равен таблице пользователей"
-assert int(daily_grid["вошло A"].sum()) == n_a and int(daily_grid["вошло B"].sum()) == n_b, \
-    "daily_grid_complete: вошедшие за окно не равны таблице пользователей"
-assert day_entries_min > 0, "daily_grid_complete: есть день без пользователей"
-print("L1: счётчики складываются, заказы сверены с событиями, SRM в целом и по разрезам не ниже порога, дневная сетка полная")
+assert days_total == int(plan["days"]) and list(daily_grid["день"]) == list(range(1, days_total + 1)), \
+    "daily_grid_complete: сетка не покрывает дни плана"
+assert int(daily_grid["накоплено всего"].iloc[-1]) == n_users and int(daily_grid["накоплено A"].iloc[-1]) == n_a \
+    and int(daily_grid["накоплено B"].iloc[-1]) == n_b, "daily_grid_complete: накопления к концу не равны пользователям"
+assert daily_grid["вошло всего"].sum() == n_users and int(daily_grid["вошло всего"].min()) == day_entries_min \
+    and int(daily_grid["вошло всего"].max()) == day_entries_max, "daily_grid_complete: входы по дням не из сетки"
+assert abs(flow_ratio_max - day_entries_max / day_entries_mean) < 1e-9 and abs(first_week_share - entered[:7].sum() / n_users) < 1e-12, \
+    "daily_grid_complete: отношение потока и доля первой недели не из сетки"
+assert users["day"].min() == 1 and users["day"].max() == days_total and (users["week"] == (users["day"] - 1) // 7 + 1).all(), \
+    "daily_grid_complete: день или неделя первого визита не из дат плана"
+assert (pd.to_datetime(users["first_date"]) == start + pd.to_timedelta(users["day"] - 1, unit="D")).all(), \
+    "daily_grid_complete: день входа не совпадает с датой первого визита и датой старта плана"
+
+print("L1: счётчики правил и заказов сходятся с truth.json, таблица «пользователь × группа» полна, дневная сетка покрывает окно")

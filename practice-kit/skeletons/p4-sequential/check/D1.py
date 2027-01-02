@@ -1,47 +1,64 @@
-"""Машинные проверки шага D1 «План последовательного теста» — каркас p4-sequential, тип шага design.
+"""Машинные проверки шага D1 «План последовательного теста» — каркас p4-sequential, тип design.
 
-n_fixed_matches_tool  — размер выборки совпадает с инструментом каркаса и разделён по сплиту плана.
-window_covers_fixed   — окно в целых неделях покрывает объём фиксированного теста; максимальный объём — поток на дни окна.
-boundaries_spend_alpha — трата монотонна и в сумме равна α; границы положительны, последняя не ниже порога фиксированного теста.
-power_at_nmax_ok      — мощность при максимальном объёме не ниже плановой; инфляция не меньше единицы и объём с инфляцией влезает в окно.
+plan_window_consistent — фиксированный объём из инструмента; окно из целых недель вмещает его и не длиннее лога;
+                         максимальный объём из потока; взгляды ежедневные с минимальной длительности до конца окна,
+                         доли информации растут до 1.
+boundaries_valid       — первая граница равна квантилю потраченного уровня; границы OBF убывают и не ниже порога
+                         фиксированного теста; Pocock почти горизонтальны; потраченное к концу равно уровню; таблица
+                         границ построена из массивов.
+power_and_inflation    — мощность из траекторий с MCSE; Pocock теряет в мощности; запас выборки — бисекция: слева мощность
+                         ниже плановой, справа не ниже; объём, дни и недели запаса — из множителя; вердикт окна согласован.
+reserve_consistent     — информация, константа и τ плана всегда-валидного резерва по формулам; граница резерва к концу
+                         окна выше последней границы плана.
 """
-z_two = NormalDist().inv_cdf(1.0 - alpha / 2.0)
+# plan_window_consistent
+assert n_fixed == int(sample_size(p_base, mde_abs, share_b, alpha, power_plan)) and n_fixed_a + n_fixed_b == n_fixed, \
+    "plan_window_consistent: фиксированный объём не из инструмента"
+assert days_needed == math.ceil(n_fixed / users_per_day) and weeks_window == math.ceil(days_needed / DAYS_PER_WEEK) \
+    and days_window == DAYS_PER_WEEK * weeks_window and days_window <= days_total, \
+    "plan_window_consistent: окно не целые недели под фиксированный объём или длиннее лога"
+assert n_max == int(round(users_per_day * days_window)) and n_max_a + n_max_b == n_max, \
+    "plan_window_consistent: максимальный объём не из потока и окна"
+assert looks == days_window - min_days + 1 == len(look_days) and look_first == min_days and look_last == days_window, \
+    "plan_window_consistent: расписание взглядов не ежедневное от минимальной длительности до конца окна"
+assert all(b > a for a, b in zip(t_k, t_k[1:])) and abs(t_k[-1] - 1.0) < 1e-12 and abs(t_k[0] - min_days / days_window) < 1e-12, \
+    "plan_window_consistent: доли информации не растут до 1"
 
-# n_fixed_matches_tool
-assert n_fixed == int(sample_size(plan["p_base"], mde_abs, share_b, alpha, power_plan)), "n_fixed_matches_tool: размер не совпадает с инструментом каркаса"
-assert n_fixed_a + n_fixed_b == n_fixed and n_fixed_b == math.ceil(n_fixed * share_b), "n_fixed_matches_tool: деление по сплиту не сходится"
-assert abs(n_fixed_b / n_fixed - share_b) < 1.0 / n_fixed, "n_fixed_matches_tool: доля B в объёме отличается от сплита плана больше чем на одного пользователя"
+# boundaries_valid
+assert abs(obf_b_first - _NORM.inv_cdf(1.0 - alpha_spent_first_obf / 2.0)) < 1e-9, \
+    "boundaries_valid: первая граница OBF не равна квантилю потраченного уровня"
+assert abs(alpha_spent_first_pocock - alpha * math.log(1.0 + (math.e - 1.0) * t_k[0])) < 1e-12, "boundaries_valid: трата Pocock не по формуле"
+assert all(b > b_next for b, b_next in zip(boundaries_obf, boundaries_obf[1:])) and boundaries_obf[-1] >= z_fixed, \
+    "boundaries_valid: границы OBF не убывают или ниже порога фиксированного теста"
+assert boundaries_pocock[0] == pocock_b_min and pocock_b_last > pocock_b_first and pocock_b_last < obf_b_first, \
+    "boundaries_valid: границы Pocock не почти горизонтальны"
+assert abs(spent_obf[-1] - alpha) < 1e-12 and abs(spent_pocock[-1] - alpha) < 1e-12, "boundaries_valid: к концу потрачено не уровень"
+assert len(boundary_table) == looks and list(boundary_table["день"]) == [int(d) for d in look_days] \
+    and boundary_table["граница OBF"].tolist() == [f"{b:.2f}" for b in boundaries_obf] \
+    and boundary_table["граница Pocock"].tolist() == [f"{b:.2f}" for b in boundaries_pocock], \
+    "boundaries_valid: таблица границ не из массивов"
+assert boundaries == boundaries_obf, "boundaries_valid: план теста не на границах O'Brien–Fleming"
 
-# window_covers_fixed
-assert days_needed == math.ceil(n_fixed / per_day) and per_day == int(plan["users_per_day"]), "window_covers_fixed: дни фиксированного теста считаны неверно"
-assert weeks_window == math.ceil(days_needed / 7) and days_window == 7 * weeks_window, "window_covers_fixed: окно не в целых неделях"
-assert n_max == days_window * per_day and n_max >= n_fixed, "window_covers_fixed: максимальный объём не покрывает объём фиксированного теста"
-assert n_max - per_day * 7 < n_fixed, "window_covers_fixed: окно больше, чем нужно для объёма фиксированного теста"
-assert n_max_a + n_max_b == n_max and n_max_b == math.ceil(n_max * share_b), "window_covers_fixed: максимальный объём не разделён по сплиту"
-assert looks == days_window - min_days + 1 == len(t_k) == len(boundaries) == len(boundaries_obf) == len(look_days), \
-    "window_covers_fixed: число взглядов не равно дням окна с дня минимальной длительности"
-assert math.isclose(float(t_k[-1]), 1.0) and math.isclose(float(t_k[0]), min_days / days_window) and (np.diff(t_k) > 0).all(), \
-    "window_covers_fixed: доли информации не идут от первого взгляда до единицы"
+# power_and_inflation
+assert abs(power_mcse - math.sqrt(power_at_nmax * (1.0 - power_at_nmax) / N_PATHS)) < 1e-12, "power_and_inflation: MCSE не из мощности"
+assert power_at_nmax >= power_plan - 3.0 * power_mcse and power_pocock_nmax < power_at_nmax \
+    and abs(power_gap_pocock - (power_at_nmax - power_pocock_nmax)) < 1e-12, \
+    "power_and_inflation: мощность к концу окна ниже плановой или Pocock не теряет"
+assert 1.0 <= inflation_factor <= 1.6 and power_if(inflation_factor) >= power_plan and power_if(lo_if) < power_plan \
+    and inflation_factor - lo_if < 1e-6, "power_and_inflation: множитель запаса не решает бисекцию"
+assert n_gst_required == math.ceil(n_fixed * inflation_factor) and days_gst_required == math.ceil(n_gst_required / users_per_day) \
+    and weeks_gst_required == math.ceil(days_gst_required / DAYS_PER_WEEK), "power_and_inflation: объём, дни и недели запаса не из множителя"
+assert window_ok == ("окно вмещает запас" if days_window >= days_gst_required else "окно короче запаса"), \
+    "power_and_inflation: вердикт окна не согласован с запасом"
 
-# boundaries_spend_alpha
-for name, cumulative, bounds in (("O'Brien-Fleming", alpha_obf, boundaries_obf), ("Pocock", alpha_pocock, boundaries_pocock)):
-    assert (np.diff(cumulative) > 0).all(), f"boundaries_spend_alpha: трата {name} не монотонна"
-    assert math.isclose(float(cumulative[-1]), alpha, abs_tol=1e-12), f"boundaries_spend_alpha: суммарная трата {name} не равна α"
-    assert (bounds > 0).all() and bounds[-1] >= z_two, f"boundaries_spend_alpha: последняя граница {name} ниже порога фиксированного теста"
-assert math.isclose(float(boundaries_obf[0]), NormalDist().inv_cdf(1.0 - alpha_obf[0] / 2.0), abs_tol=1e-12), \
-    "boundaries_spend_alpha: граница первого взгляда O'Brien-Fleming не равна точному квантилю"
-assert math.isclose(float(boundaries_pocock[0]), NormalDist().inv_cdf(1.0 - alpha_pocock[0] / 2.0), abs_tol=1e-12), \
-    "boundaries_spend_alpha: граница первого взгляда Pocock не равна точному квантилю"
-assert boundaries_obf[0] > boundaries_pocock[0], "boundaries_spend_alpha: граница первого взгляда O'Brien-Fleming не строже Pocock"
-assert math.isclose(boundaries_obf[0], obf_b_first) and math.isclose(boundaries_pocock[-1], pocock_b_last), "boundaries_spend_alpha: опубликованные границы не совпадают с таблицей"
-assert (boundaries == (boundaries_pocock if spending_name == "Pocock" else boundaries_obf)).all(), "boundaries_spend_alpha: границы плана не совпадают с выбранной функцией траты"
+# reserve_consistent
+assert abs(v_max - 1.0 / (p_bar_max * (1.0 - p_bar_max) * (1.0 / n_max_a + 1.0 / n_max_b))) < 1e-6, "reserve_consistent: V_max не по формуле"
+assert abs(c_tau - (math.log(1.0 / alpha ** 2) + math.log(1.0 + math.log(1.0 / alpha ** 2)))) < 1e-12 \
+    and abs(tau - math.sqrt(c_tau / v_max)) < 1e-12 and abs(tau_over_mde - tau / mde_abs) < 1e-12, \
+    "reserve_consistent: константа или τ резерва не по формулам"
+assert abs(msprt_z_max - msprt_radius(v_max, tau, alpha) * math.sqrt(v_max)) < 1e-9 and msprt_z_max > obf_b_last \
+    and abs(msprt_vs_obf_last - (msprt_z_max - obf_b_last)) < 1e-12, "reserve_consistent: граница резерва к концу окна не выше плана"
+assert len(plan_table) == 11, "reserve_consistent: в таблице плана не 11 строк"
 
-# power_at_nmax_ok
-assert 0.0 <= power_mcse <= 0.01, "power_at_nmax_ok: MCSE мощности больше допустимой"
-assert power_at_nmax + 3 * power_mcse >= power_plan, "power_at_nmax_ok: мощность при максимальном объёме ниже плановой"
-assert math.isclose(inflation_factor, hi_if) and 1.0 <= inflation_factor <= 1.6, "power_at_nmax_ok: инфляция вне коридора поиска"
-assert n_gst_required == math.ceil(n_fixed * inflation_factor) and n_gst_required <= n_max, "power_at_nmax_ok: объём с инфляцией не влезает в окно"
-assert min_days == 7 and min_days < days_window, "power_at_nmax_ok: минимальная длительность не целая неделя внутри окна"
-assert tau > 0 and math.isclose(tau, math.sqrt(c_tau / v_max)), "power_at_nmax_ok: τ не согласован с максимальным объёмом"
-print("D1: объём фиксированного теста совпадает с инструментом, окно в целых неделях покрывает его, границы тратят α точно, "
-      "мощность при максимальном объёме не ниже плановой")
+print("D1: окно и взгляды из фиксированного объёма, границы Лана–ДеМетса валидны, мощность и запас из траекторий, "
+      "резерв mSPRT по формулам")
